@@ -1,0 +1,27 @@
+{
+ "filed": [
+  "sched-164343-batch-slope-and-binding-census-closes-the-lane",
+  "attn-164343-b1-view-miss-counter-zero-misses-no-candidate",
+  "linear-164343-no-candidate",
+  "memory-164343-no-candidate-kv-write-ceiling",
+  "decode-sampling-164343-ban-row-attribution-tests",
+  "evidence-164343-a243-recompute-declared-intersection",
+  "correctness-164343-inf-penalty-nan-on-a-greedy-row",
+  "release-164343-run-tree-final-tree-unverified"
+ ],
+ "required": 8,
+ "approved": "release-164343-run-tree-final-tree-unverified",
+ "approved_build": "release-164343-published-tree-must-be-its-heads-tree",
+ "lane_verdicts": {
+  "sched-164343-batch-slope-and-binding-census-closes-the-lane": "REJECTED_QUEUED",
+  "attn-164343-b1-view-miss-counter-zero-misses-no-candidate": "REJECTED_QUEUED",
+  "linear-164343-no-candidate": "REJECTED_QUEUED",
+  "memory-164343-no-candidate-kv-write-ceiling": "REJECTED_QUEUED",
+  "decode-sampling-164343-ban-row-attribution-tests": "REJECTED_QUEUED",
+  "evidence-164343-a243-recompute-declared-intersection": "REJECTED_QUEUED",
+  "correctness-164343-inf-penalty-nan-on-a-greedy-row": "REJECTED_QUEUED",
+  "release-164343-run-tree-final-tree-unverified": "APPROVED"
+ },
+ "proposal_dir": "/data/home/lucasbai/dsh_output/164343",
+ "note": "八份提案原文各自保留在 `dsh_output/164343/lane{A..H}/proposal.json`（八份全到，无缺号；lane G 17:02:57 最后落盘），filed 列的是顶层 id；verdicts 按 id 记。七条被否的 lane 全部记了具体理由（见 `proposals_decision.json` 的 `rejection_reasons` 与各 lane 的 proposal.json）。"
+}

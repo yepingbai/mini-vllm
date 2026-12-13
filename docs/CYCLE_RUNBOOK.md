@@ -38934,3 +38934,169 @@ JSON、1 份是新台账行、1 段是 §7.377 A-F 的散文、9 份是发布器
 和它上下那些 no_gate 行形成对照——这是**真的跑了**，不是抄来的读数。
 
 本段是 docs-only 提交（M3），它会让分支与 prerelease 各自再前进一格，收束点就是它。
+
+## §7.378 `published.final_tree` 没人拿它和 `published.final_head` 的树比：一份档案可以给自己的头配别人的树，盖戳还会把不一致就地改写成一致（cycle 164343，2026-12-13 16:43，agent1）
+
+### §7.378.A 缺陷
+
+契约 `run-tree-sha/1` 只有一条承诺：**记下的树就是那个 head 上的字节**。发布器确实把 `published.final_head` 与
+`published.final_tree` 成对写进每份门禁档案，但没有任何一处校验这一对**自洽**。三个各自都讲得通的理由叠起来，
+正好把这条等式漏掉：
+
+- `scripts/prelease_publish.py:753-760` 在一个 `run_tree_stamp()` 里把 `final_head`/`final_tree` **一起**从同一个 HEAD
+  派生，路径上只保证「我写的这两个数各自都从 git 来」，不保证「档案里**已有的**那两个数是同一个 commit 的两个数」；
+- `run_tree_problem()` 在 `:876-887` 只问每个 claim 的 commit 在**某个 ref** 上可达、在 `:891-892` 只问源码有没有漂移
+  —— 两条都不问「`final_tree` 是不是 `final_head` 的树」；
+- 读侧 `scripts/check_evidence.py:18812-18820` 的 A314 镜像了同一个排除。
+
+于是 `final_head = X, final_tree = Y`（Y 是**另一个** commit 的树，或一个看着像 40 位十六进制的串）能原样通过
+发布与校验两道闸。这不是纯想象的：这一对是档案里最容易被手改的一行，先例就是 `benchmarks/ledger/051401.json:12`
+（040355 手改过同一对）。
+
+更糟的是**盖戳本身**。`stamp_run_tree()` 的 `:1103-1109` 会用当前 HEAD 把 `final_head`/`final_tree` **两半**都重写
+（步骤 0g 在 `:1516-1535` 调它），
+所以一条活记录里的不一致在发布时不是被拒绝，而是被**改成一致**——盖戳把它洗白了。这就是为什么本轮的谓词只对
+**原始落盘**的 `record` 求值，绝不对盖戳/合并后的 `effective` 求值：对 `effective` 校验是**自证**（那个块永远是
+刚写下去的 HEAD 的树），它会把「陈旧配对被盖成合格」洗成「通过」。本轮初稿同时校验两半，写完之后自己发现这一半
+是死代码兼洗白通道，删掉它，并留了一条测试钉住这个风险方向
+（`test_a_stale_published_head_cannot_be_overwritten_into_a_pass`）。
+
+还有一处同形的洞，修这一条时顺带补上：步骤 `0f`（`:1473-1485`）只校验 `args.run_id`，而不可变 `vNNN` 快照冻结的是
+`version_snapshot --latest` 指向的那个 run（0d-bis 在 `:1445-1458` 才看它），`violation_before_freeze:415-441`
+明写两者「不必相同」。
+也就是说「即将被冻结的那条记录」可能根本不在 `args.run_id` 的检查范围里——谓词因此要覆盖那个目标，而不是只覆盖
+`--run-id` 那一个。
+
+存量普查（lane H 的 `dsh_output/164343/lane-h/proposal.json`）：62 份 `published` 块、61 份同时带 `final_tree`、
+**61/61** 都能 `rev-parse <final_head>^{tree}` 且与 `final_tree` 逐字符相同、**0 份不一致**；`gates/121851` 是契约前
+那份没有 pair 的块；0 个待冻结目标（v001–v011 全部 accepted）。所以这条修法是**预防性**的：存量半径 0，红只能靠造。
+
+### §7.378.B 为什么这一轮合法地不打门禁（以及一处旧简报错的纠正）
+
+本轮改动只有 4 个文件（`git diff --numstat 465603a9 6bf270cd`）：`scripts/check_evidence.py`、
+`scripts/prelease_publish.py`、`tests/test_check_evidence_run_tree_sha.py`、`tests/test_prelease_publish_run_tree.py`。
+TIMED 三元组是 `mini_vllm/`、`benchmarks/bench_gate.py`、`scripts/run_gate.py`。四个路径没有命中任何一个，
+交集是**空集**，`timed_path_proof.json` 写 `intersection: []`、`timed_path_untouched: true`。
+
+**这里必须记一条旧简报的硬错误，本轮被两条 lane 独立纠正。** 流传的简报说「`scripts/` 在 TIMED 里」。实测：
+`grep -c -i timed scripts/run_gate.py` = **0** —— 那个文件里根本没有 `TIMED` 这个名字。canonical 元组只存在一处，
+`benchmarks/results/gates/075006/nonperf_landing_inventory.py:17`，`docs/CYCLE_RUNBOOK.md:36357` 引用它。元组里
+`scripts/` 只以 `scripts/run_gate.py` **一个文件**的身份出现；`scripts/` 目录与 `tests/` 都不在其中。lane F 与
+lane H 从不同起点（F 在重算 A243 的声明交集时、H 在做范围自证时）各自发现了同一件事。
+
+这条纠正有直接后果：若照旧简报判，本轮会被当成「改了 TIMED 路径」，从而被迫去跑一个**按构造**只能给
+`perf_index = 1.0` 的门禁，产出一条 0 tok/s 的 rejected 行——**那正是 152355 刚烧掉的一轮**（§7.377 与
+`gates/152355/no_gate.json` 记着那次代价）。本轮 G lane 的 rank-1 之所以被否，理由完全同构：它是真·活缺陷，
+但文件在 TIMED 内，走门禁就只能换到 `index 1.0`。
+
+`perf_index` 因此是恒等 1.0，不是拟合值：`rounds` 0、`metrics`/`baseline`/`candidate` 全 null、`gate_duration_s` null（1089/1089 份 no_gate 台账行都是 null：没跑门禁就没有门禁时长；`0` 只出现在档案的 `no_gate.json` 字段里）。
+把 CV 噪声写进历史、再拿它冒充「发布证据检查的性能代价」，比不测更糟。
+
+四条 TIMED lane 的实测天花板（这是「没有可测变量」的依据，不是估算）：A 每步整段包络 4.0 us/行斜率落在 222 us 截距上、
+0.2775 ms@bs16，四个决策点在三个门禁案例里全部未绑定（0 抢占、0 `can_append` 失败、16 个 seq 用 8 个、至少 256 块
+里 216 块空闲），全删也只值 index 1.00257；B 的计数器是**跑**出来的——4/4 次门禁顺序运行、420 次 `_cache_view`、
+**0 miss**、0 gather，b1 镜像分支定义域为空，§7.377.F#4 以「answered: 0 misses」结案，`gates/115006` 的 812/812
+与此相符而 152355 记的 420/420 miss 在该形状下不可能出现；C 三条都是对实测分母的算术闭包，
+`r_b1 1.0899 < 1.0927`（差 0.15 ms）、b8 已在 139.2 GFLOP/s 平台的 93–96% ⇒ `1.0100`、prefill 586 GFLOP/s 是平台的
+68–72% 而破线要 78%（整个 block 对布局的总响应只有 4.5–5.4%）；D 把两处 KV 写全部 no-op 也只有 b8 2.66 / b1 1.08
+ms/步（3 对中位数）⇒ ≤1.014，可实现的 bit-exact 子集只值 1.0014–1.0020。
+
+### §7.378.C 修法
+
+一个谓词，三处调用。`_peeled_tree(rev)` 用 `git rev-parse --verify <rev>^{tree}` 剥树并**只接受 40 位十六进制**；
+解析不动的表达式原样返回、不冒充树（初稿用裸 `rev-parse <rev>^{tree}`，把「解析失败」回声成「树」，两条降级用例
+当场红，这就是为什么要 `--verify` 加形状校验）。`published_tree_problem(record)` 在两侧都是可解析字符串时要求
+逐字符相等，否则返回 `None`——降级为今天的判定（可达性归 `_claim_problem`/A314 管，不在这一条里重复判）。
+
+调用点：
+
+1. `run_tree_problem()` 里，可达性循环之后（`:888`）、`source_drift_problem`（`:891`）**之前**；只对 `record` 求值
+   （理由见 §7.378.A）。
+2. 步骤 **0d-bis**：`published_tree_problem_before_freeze()`（`:442-467`）对 `version_snapshot.snapshot(..., latest_only=True)`
+   将要冻结的每一条**先 dry-run 再判**，插在 0d 的 `violation_before_freeze` 拒绝之后、0f 盖戳之前。
+3. 读侧 `check_evidence.py`：`_published_tree_pairs():18876` 枚举同时写了 `final_head`/`final_tree` 的记录，
+   `_tree_objects():18908` 用**一次** `git cat-file --batch-check=%(objectname)` 批量剥树（逐条 `rev-parse` 会把 61 条
+   变成 61 次进程），`_check_published_tree_pairs():19052` 把不一致记成 ERROR（计数在 `:19073`），并在
+   `check_gate_run_tree_sha:18935` 的计数
+   列表里加第 7 格「published pair(s) naming another commit's tree」。
+
+为什么只**追加**一格而不改既有 6 格：那 6 格的含义已经被 18 条测试钉住，加一格是追加、不是重定义；本轮把那 18 条
+里的 14 处 `assert counts == [...]` 全部扩到 7 长，正是为了让「追加」这件事被测试本身见证。ERROR 文案写成
+`pytest.json publishes final_tree %s beside final_head %s, but that head's tree is %s` —— 三个 sha 都写出来，
+看的人不用再去 `git rev-parse`。
+
+### §7.378.D 红→绿
+
+红先测先在 `/tmp/lane-h-164343/repo` 的**副本**上做（不在仓里造脏树）：未改代码上 `2 failed, 2 passed`，加约 20 行
+原型后 `4 passed`。读侧计数断言的代价也量了：`13 failed, 1 passed` —— 这条数字决定了验收口径必须「连计数
+assertions 一起改」，否则绿是假绿。
+
+真实仓里的两遍（`dsh_output/164343/prod/`）：
+
+- 红：`pytest_red_before.log` = **19 failed, 25 passed**。新加的不一致用例在旧代码上是**真的**红的（谓词不存在
+  ⇒ 该拒绝的没拒绝），不是 AttributeError 式假红；另外两条 publish 文件失败分别是同一个新用例与校准脚本的
+  AttributeError。
+- 绿：`pytest_green_after.log` = **44 passed**。
+- 本轮没有另跑更宽的 `-k` 切片：红/绿两遍之后直接上了全量套件（§7.378.E），所以这里只有三个读数——副本上的 2/2、真仓的 19 red、25 passed、改后的 44 passed，加上一次 `4909 passed`。没跑过的组合不写成读数。
+
+用例数：`tests/test_check_evidence_run_tree_sha.py` 14 → **18**（+4：`test_a_published_tree_from_another_commit_is_an_error`
+断言 `[1,2,2,0,0,0,1]`、`..._that_is_the_heads_tree_is_clean`、`test_an_unresolvable_published_tree_keeps_todays_verdict`、
+`test_a_pair_naming_an_abbreviated_tree_still_matches`）；`tests/test_prelease_publish_run_tree.py` 21 → **26**（+5，
+其中 `test_no_archived_publish_declared_another_commits_tree` 直接在最老的档案上断言 `pairs >= 60`：它不是「跑一遍
+看看」，它把普查结论钉进了套件）。
+
+### §7.378.E 工序与全套件口径
+
+八份只读提案先各自落盘 `dsh_output/164343/lane{A..H}/proposal.json`（8/8 全部返回，lane G 17:02:57 最后），随后
+`.orchestrator/tl/164343.json`（`decided_clock` **17:04:01**）与 `.orchestrator/proposals/164343/{proposals.json,agent1.json}`，
+第一笔仓内改动在其后——所以本轮 `code_existed_at_decision_time=false`、`decision_precedes_b1=true` 是文件 mtime
+实测，不是补记。裁决那一刻工作树干净、HEAD = `465603a9`。
+
+**本轮超时**，如实记：cycle 16:43:43 起跑，T+6min 窗口内没有落下 M1。原因不是等待，而是这条施工要先做红先测
+（副本 + 真仓两遍）、再跑全量套件；没有跳过任何一步，也没有为此改任何阈值。lock 在长跑期间用
+`cycle_guard.py heartbeat --run-id 164343` 续期（TTL 30 min，续到 `age_s: 0`）。
+
+全套件在 M1 `6bf270cd` 之后的干净树上跑一次：`env -u MINI_VLLM_PREFILL_THREADS python -m pytest -q -p no:cacheprovider`，
+`4909 passed, 1 xfailed, 1 warning in 1195.63s`，日志 `dsh_output/164343/prod/full_suite.log`。**日志里没有 `FULL_SUITE_EXIT` 那一行**——本轮的启动命令没有像 152355 那样追加它；退出码 0 是按 pytest 的 `ExitCode.OK` 从摘要行**推出来**的（没有 failed、没有 error、没有 collection error），这一点写在 `pytest.json.exit_code_source` 里，不伪造日志行。期望 4909（143245 的 4895 + 152355 的 5
++ 本轮 9 条新用例），实测就是它。跑前 `prod/pretest_snapshot.txt` 记的是当时的 `git rev-parse HEAD HEAD^{tree}` = `6bf270cd` / `5b7a7a2b`，
+与提交的 M1 **完全相同**（构建脚本里是断言；跑前 `git status --porcelain -uall` 为空）。命令里**没有** `OMP_NUM_THREADS`——钉它会与
+`tests/test_prefill_threads.py` 冲突，§7.377.E 已把这条写成操作教训，本轮直接遵守。
+
+accuracy：`benchmarks/check_accuracy.py` 在 M1 提交后的干净树上跑，`exact 12/12`、`token_agreement 1.0000`、
+`invalid 0`，payload 的 `git_commit` 就是 `run_head`、`git_dirty=false`、`git_branch` 是本轮分支；原样存进
+`benchmarks/results/gates/164343/accuracy.json`。它测的是 token 序列、不是时间——本轮唯一跑在 TIMED 路径上的检查。
+
+`check_evidence.py` 在施工树上 PASS：`ERRORS: 0 (0 baselined, 0 new); WARNINGS: 501`，run-tree-sha 行是
+`64 record(s) naming a run-tree commit, 192 claim(s) read, 188 anchored to a ref, 0 unanchored (ERROR),
+4 unanchored (advisory), 0 not classifiable, 0 published pair(s) naming another commit's tree`——**最后一格正是本轮
+新加的那一格，0 命中**，与普查一致。发布盖戳之后同一行读数是 `65 record(s) / 195 claim(s) / 191 anchored`，
+多出来的正是本轮这份带 `published` 块的记录；两遍都是 0 ERROR，且本轮自己的行与档案没有贡献任何一条
+warning（`grep 164343` 在 checker 输出里 0 行）。501 条 warning 与既有 4 条 A315 / A273 / A306 / proposal binding(151003) 都是
+史前账，本轮不修、如实报告（`grep 164343` 在 checker 输出里 0 行）。
+
+### §7.378.F 队列（下一轮起）
+
+1. **`correctness-164343-inf-penalty-nan-on-a-greedy-row`（置顶正确性，标签已改正）**：`repetition_penalty = 1e40`
+   在 fp32 溢出成 `inf`，`sampler.py:64` 的 `0 * inf = NaN`，贪心短路在非有限守卫之前返回 `argmax`，于是把被惩罚的
+   token 本身画出来（`1e9` 时返回 3，`1e40` 时返回被惩罚的那个 id）。真·活缺陷、一行可修、对有限 penalty
+   bit-identical（0/300 logit、0/400 token）。**它是 TIMED 路径**（`mini_vllm/layers/sampler.py`），所以下一轮按
+   timed-path 正确性轮走：跑门禁、诚实记录 `perf_index 1.0`、不得再自称 no_gate。
+2. **`evidence-164343-a243-recompute-declared-intersection`（切片 2）**：A243 读的是 witness 自报的
+   `timed_path_intersection`（`check_evidence.py:23733-23740`）。重算结论是「无人可算」而不是「算错」：1059 行里
+   751 行没有机器可读 witness，0 份 witness 带 head sha（116 份只带 `base_sha`），851 个字符串型 proof 里只有 304
+   指向真 JSON、其余 547 是散文，269 行缺 `timed_path_intersection`；能重算的 48 行 48/48 与声明一致。它点名的三个
+   逃逸样本只是 8 个窄 tuple 行的子集。**前置条件**：先落一个谁都没定义的 canonical TIMED 常量，否则任何在不可变行
+   上新增 ERROR 的动作都会打破以后每一次 `ERRORS: 0`。
+3. **`decode-sampling-164343-ban-row-attribution-tests`**：纯 tests/ 覆盖缺口。所有 ban 测试都用 `ban_rows=[0]`，
+   两个变异体（`zeros_like(ban_rows)`、`blocked[0,:]`）能活过 106/133 个测试；三行分歧夹具已给出，生产实现对逐行
+   python 参考 500 批 0 分歧。本轮名额给了队列第 1 的 H，它顺延。
+4. **`memory-164343-no-candidate-kv-write-ceiling`**：int64 元数据提升（hoist int64 slots + flat view），只值
+   index 1.0014–1.0020，是 1.0423 MDE 的 1/25。仅在拿到成对 A/B（> 1.0423 MDE）时再做。
+5. **`linear-164343-no-candidate` 的 BF16 shadow（维护者决策，不在队列内可施工）**：311 个 checkpoint 张量本来就是
+   BF16，loader 用 `param.data.copy_`（`mini_vllm/utils/loader.py:31`）转 fp32，所以「bf16 读 + fp32-FMA 融合」在格式上
+   无损、估算 index ~1.13——但它需要编译扩展，超出本循环的施工范围，登记为待维护者决策。
+6. lane A **关门**直到门禁换形状：需要一个 batch > 16、或 KV 池小到 `can_append` 真的绑定、或混批 prefill+decode
+   到达模式的案例。lane B 已结案为「answered: 0 misses」，不再重提。lane C 的 plan-cache shape-complete 键
+   （0.9994×、strict xfail）只在有人要「正确性优先」时做。
+7. 承前队列未变：`seed-replay` 的承重断言、`get_rope` 的 `lru_cache` 缺 device 键、
+   `gates/135001-r2/step_profile.py` 的 `"mm" == n` 归账错误；`exact-rows 2/3/4` 那条收紧**不安全**，不要再提。
