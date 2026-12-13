@@ -12,9 +12,11 @@
  "new_tests_count": 1,
  "note": "Base 4976 passed (041952's count) + 1 net new test = 4977. The suite ran single-track; no gate and no microbenchmark was alive. The first pass found exactly one failure (tests/test_check_evidence_ledger.py::test_an_emptied_bundle_witness_fails_closed, the third witness described above), the allow-list was widened, and the whole suite was re-run on the final tree rather than assuming the one-file fix was enough.",
  "published": {
-  "final_head": null,
-  "final_tree": null,
-  "refs_containing": [],
+  "final_head": "a47a8bdd53576a4545aa1eeff2be70af56929919",
+  "final_tree": "ab647e486e4272b57d96e3cc990c820def5aa25c",
+  "refs_containing": [
+   "refs/heads/prerelease"
+  ],
   "contract": "run-tree-sha/1"
  },
  "doc_tests_rerun": "89 passed in 171.71s (0:02:51) -- tests/test_check_evidence.py, test_check_evidence_doc_links.py, test_check_evidence_document_references.py, test_check_evidence_markdown_table.py, run on the final tree after the ledger row and after prelease_publish.py regenerated the nine projections. No pre-publish attempt was needed: the projections were regenerated first (2.5 s), so the doc tests never saw a stale dashboard. check_evidence.py then reported ERRORS: 0 (0 baselined, 0 new) / WARNINGS: 511 with `kpi: 11 board(s) considered, 66 headline value(s) compared, 66 matched, 0 unreadable` and RESULT: PASS -- the new A21 arm emits nothing on the healthy archive."

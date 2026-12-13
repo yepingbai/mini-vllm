@@ -1,9 +1,9 @@
 {
- "generated_at": "2026-12-14T06:25:49+0800",
+ "generated_at": "2026-12-14T06:39:21+0800",
  "git": {
-  "branch": "bench-dev-improved-051007-r2-agent1",
-  "head_sha": "9a9e136e",
-  "head_subject": "bench: publish artifacts for 041952 (v011)"
+  "branch": "prerelease",
+  "head_sha": "a47a8bdd",
+  "head_subject": "Merge branch 'bench-dev-improved-051007-r2-agent1': A21 unreadable KPI is emitted"
  },
  "summary": {
   "cycles": 1219,
