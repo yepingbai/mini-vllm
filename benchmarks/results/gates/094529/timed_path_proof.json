@@ -1,0 +1,30 @@
+{
+ "schema_version": 1,
+ "run_id": "094529",
+ "base_sha": "69f6512137112db6e21ce4e6561d4dbed556a214",
+ "head": "b9e5cd7a8427bc32a77cc37f6fc0ab3fc8d4443a",
+ "numstat_base_to_head": {
+  "files": 2,
+  "added": 94,
+  "deleted": 8,
+  "rows": {
+   "scripts/check_evidence.py": {
+    "added": 56,
+    "deleted": 7
+   },
+   "tests/test_check_evidence_b8_provenance.py": {
+    "added": 38,
+    "deleted": 1
+   }
+  }
+ },
+ "timed_tuples": [
+  "mini_vllm/",
+  "benchmarks/bench_gate.py",
+  "scripts/run_gate.py"
+ ],
+ "intersection": [],
+ "timed_path_untouched": true,
+ "method": "`git diff --numstat <base> <head>` 在施工提交上跑一次，把每个路径与 TIMED 三个前缀逐个比对；本轮 authored 文件是 scripts/check_evidence.py 与 tests/test_check_evidence_b8_provenance.py （runbook 散文在随后的 docs 提交里，见 pytest.json 的 run-tree 说明），两者都不以 mini_vllm/、benchmarks/bench_gate.py、scripts/run_gate.py 为前缀，交集为空。",
+ "note": "A121 的判据只读 benchmarks/ 下的证据与 versions/ 下的冻结表，不被 mini_vllm/ 导入，也不被 bench_gate.py / run_gate.py 导入，所以它连「间接影响计时」的路径都没有：perf_index 是恒等 1.0，不是拟合值。"
+}
