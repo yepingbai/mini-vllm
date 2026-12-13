@@ -15,12 +15,10 @@
   "note": "4968 on the base tree (the 021359 count) + 5 new = 4973; the 5 new tests pin the relocated pin preflight. Also changed inside the suite's coverage: scripts/prelease_publish.py (the 0d-ter block) and one 4-line fixture edit in tests/test_prelease_publish_run_tree.py (a pin stub in test_check_mode_never_writes_the_stamp, explained in docs/CYCLE_RUNBOOK.md §7.387.G). The one warning is the pre-existing StarletteDeprecationWarning from fastapi.testclient, present on the base tree too. The suite ran on the code-only tree with the gate dir parked outside the repo; the docs edits landed while it ran, so the four doc-reading files were re-run afterwards on the final tree (doc_tests_rerun). System load was shared with unrelated jobs, hence 1221 s rather than the fast end of the archive's 995-1253 s band; load is reported as load, not as a CV cause.",
   "doc_tests_rerun": "89 passed in 172.52s (0:02:52) -- tests/test_check_evidence.py, test_check_evidence_doc_links.py, test_check_evidence_document_references.py, test_check_evidence_markdown_table.py, run on the final tree after the ledger row and after the publish regeneration of the nine projections. No pre-publish attempt was needed this round: the projections were regenerated first (prelease_publish.py, 2.8 s), so the doc tests never saw a stale dashboard.",
   "published": {
-    "final_head": "e39923f4601e2fd48ac7c66d4b729cdcde8a5105",
-    "final_tree": "7924c4792b51a7640ad81b1f8e284db5215c1351",
+    "final_head": "a996a4a08e2ef30088daf2fe05b47f2a3daddb93",
+    "final_tree": "dd0bc68992e7e487a5e82625bb4c1f2baa497ae2",
     "refs_containing": [
-      "refs/heads/bench-dev-improved-031039-agent1",
-      "refs/heads/prerelease",
-      "refs/remotes/origin/prerelease"
+      "refs/heads/prerelease"
     ],
     "contract": "run-tree-sha/1"
   }

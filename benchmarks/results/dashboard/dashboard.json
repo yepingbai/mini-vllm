@@ -1,9 +1,9 @@
 {
- "generated_at": "2026-12-14T04:05:34+0800",
+ "generated_at": "2026-12-14T04:16:59+0800",
  "git": {
-  "branch": "bench-dev-improved-031039-agent1",
-  "head_sha": "e39923f4",
-  "head_subject": "bench: publish artifacts for 021359 (v011)"
+  "branch": "prerelease",
+  "head_sha": "a996a4a0",
+  "head_subject": "Merge branch bench-dev-improved-031039-agent1: no_gate cycle (publisher pin preflight moved ahead of the version freeze)"
  },
  "summary": {
   "cycles": 1217,
