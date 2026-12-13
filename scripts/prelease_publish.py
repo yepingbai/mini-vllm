@@ -42,6 +42,7 @@ Usage::
 from __future__ import annotations
 
 import argparse
+import ast
 from dataclasses import dataclass
 import html
 import json
@@ -393,6 +394,84 @@ def registry_blocks_publish(run_id: str, registry: dict) -> bool:
     if not run_id or not registry:
         return False
     return run_id in registry.get("invariant", {}).get("violations", [])
+
+
+PIN_TEST = ROOT / "tests" / "test_gate_registry.py"
+
+
+def pinned_unstable_ids(path: Path | None = None) -> tuple[str, ...] | None:
+    """The G4=false id set ``tests/test_gate_registry.py`` pins, or None.
+
+    ``tests/test_gate_registry.py`` asserts ``derived == list(MEASURED_UNSTABLE)``
+    with the order load-bearing, so that literal *is* the contract.  A publish
+    that rewrites the registry without consulting it can leave the tree holding a
+    registry its own test rejects -- and still exit 0 (191509).  Read the literal
+    statically: importing the test would execute torch-pulling module code.
+
+    None means "could not read it", which callers must treat as a refusal, not a
+    pass: a missing pin is not evidence that the pin holds.
+    """
+    source = PIN_TEST if path is None else Path(path)
+    try:
+        tree = ast.parse(source.read_text(encoding="utf-8"))
+    except (OSError, SyntaxError, UnicodeDecodeError):
+        return None
+    for node in tree.body:
+        if isinstance(node, ast.Assign):
+            targets = node.targets
+        elif isinstance(node, ast.AnnAssign):
+            targets = [node.target]
+        else:
+            continue
+        if not any(isinstance(t, ast.Name) and t.id == "MEASURED_UNSTABLE" for t in targets):
+            continue
+        value = node.value
+        if not isinstance(value, ast.Tuple):
+            return None
+        ids: list[str] = []
+        for element in value.elts:
+            if not (isinstance(element, ast.Constant) and isinstance(element.value, str)):
+                return None
+            ids.append(element.value)
+        return tuple(ids)
+    return None
+
+
+def unstable_pin_problem(registry: dict, pinned: tuple[str, ...] | None = None) -> str | None:
+    """Would publishing this registry leave ``MEASURED_UNSTABLE`` stale?
+
+    The derived set is exactly what the pin test derives: entries whose
+    ``structural_g4`` is ``False``, in registry order.  ``null`` is not ``False``,
+    so appending a ``no_gate`` row can never trip this.
+    """
+    if pinned is None:
+        pinned = pinned_unstable_ids()
+    relative = PIN_TEST.relative_to(ROOT) if PIN_TEST.is_relative_to(ROOT) else PIN_TEST
+    if pinned is None:
+        return (
+            f"! cannot read MEASURED_UNSTABLE from {relative}; "
+            "refusing to write a registry no pin test can judge"
+        )
+    derived = [row["run_id"] for row in registry.get("entries", []) if row["structural_g4"] is False]
+    if derived == list(pinned):
+        return None
+    pinned_only = [run_id for run_id in pinned if run_id not in derived]
+    derived_only = [run_id for run_id in derived if run_id not in pinned]
+    lines = [
+        f"! unstable pin drift: {relative} pins {len(pinned)} ids, "
+        f"this ledger derives {len(derived)}",
+    ]
+    if pinned_only:
+        lines.append("!   pinned but not derived: " + ", ".join(pinned_only))
+    if derived_only:
+        lines.append("!   derived but not pinned: " + ", ".join(derived_only))
+    if not pinned_only and not derived_only:
+        lines.append("!   same ids, different order (the assertion is order-sensitive)")
+    lines.append("! refusing to write GATE_REGISTRY.md/gate_registry.json; update the literal to:")
+    lines.append("MEASURED_UNSTABLE = (")
+    lines.extend(f'    "{run_id}",' for run_id in derived)
+    lines.append(")")
+    return "\n".join(lines)
 
 
 def sparkline(values: list[float]) -> str:
@@ -1568,6 +1647,15 @@ def main() -> int:
             registry = gate_registry.build_registry()
             say(f"gate_registry: {registry['summary']['entries']} entries (in memory, nothing written)")
         else:
+            # Build first, refuse second, write last.  A writing run used to
+            # rewrite both registry files and only report the invariant, so it
+            # exited 0 on a tree whose own pin test was red (191509).
+            registry = gate_registry.build_registry()
+            problem = unstable_pin_problem(registry)
+            if problem:
+                for line in problem.splitlines():
+                    say(line)
+                return 1
             registry = gate_registry.write_registry()
             say(f"gate_registry: {registry['summary']['entries']} entries — {len(REGISTRY_FILES)} files written")
         violations = registry["invariant"]["violations"]
