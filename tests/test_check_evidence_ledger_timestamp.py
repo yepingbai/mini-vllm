@@ -1,8 +1,12 @@
 """A306 -- a ledger row's created_at must name the offset it was written in."""
 
+import datetime
 import json
 import os
+import re
 import sys
+
+import pytest
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "scripts"))
 
@@ -122,3 +126,67 @@ def test_no_ledger_root_reads_nothing(tmp_path):
     ce.check_ledger_timestamp(rep, [str(tmp_path / "nowhere" / "x.json")], counts)
     assert counts == [0, 0, 0]
     assert rep == []
+
+# --- the verdict must not be a function of the interpreter -----------------
+#
+# ``datetime.fromisoformat`` only learned the ``%z`` spelling (``+0800``, no
+# colon) and the ``Z`` suffix in 3.11.  This project declares ``>=3.10``
+# (pyproject.toml:10) and runs the suite on 3.10/3.11/3.12, and every writer
+# here stamps ``%z`` -- so the raw parse would accuse 1199 of the 1200
+# archived rows on the 3.10 leg while the identical bytes pass on 3.11.
+# These tests replay the 3.10 grammar on whatever interpreter runs them.
+
+_TRAILING_OFFSET = re.compile(r"[+-]\d{4}$")
+_REAL_FROMISOFORMAT = datetime.datetime.fromisoformat
+
+
+class _Py310DateTime(datetime.datetime):
+    """``fromisoformat`` as 3.10 implements it: no ``Z``, offset needs a colon."""
+
+    @classmethod
+    def fromisoformat(cls, text):
+        if text[-1:] in ("Z", "z"):
+            raise ValueError("3.10 fromisoformat does not know the Z suffix")
+        if _TRAILING_OFFSET.search(text):
+            raise ValueError("3.10 fromisoformat needs the offset colon")
+        return _REAL_FROMISOFORMAT(text)
+
+
+@pytest.fixture
+def py310_grammar(monkeypatch):
+    monkeypatch.setattr(ce.datetime, "datetime", _Py310DateTime)
+    return _Py310DateTime
+
+
+@pytest.mark.parametrize("stamp", [
+    "2026-12-06T10:52:00+0800",
+    "2026-12-06T02:52:00Z",
+    "2026-12-06T10:52:00-0500",
+    "2026-12-06T10:52:00+08:00",
+    "2026-12-06T10:52:00-05:00",
+])
+def test_an_offset_carrying_row_stays_clean_under_the_310_grammar(tmp_path, py310_grammar, stamp):
+    rep, counts = _scan(tmp_path, {"1.json": _row(stamp)})
+    assert counts == [1, 1, 0], "%r was refused by the 3.10 grammar" % (stamp,)
+    assert rep == []
+
+
+@pytest.mark.parametrize("stamp", [
+    "2026-11-30T08:52:29",
+    "2026-11-30",
+    "2026-11-30 08:52:29",
+])
+def test_a_row_without_an_offset_still_warns_under_the_310_grammar(tmp_path, py310_grammar, stamp):
+    rep, counts = _scan(tmp_path, {"1.json": _row(stamp)})
+    assert counts == [1, 0, 1]
+    assert len(rep) == 1
+
+
+def test_both_grammars_reach_the_same_verdict_on_every_spelling(tmp_path):
+    spellings = ["2026-12-06T10:52:00+0800", "2026-12-06T02:52:00Z",
+                 "2026-12-06T10:52:00-0500", "2026-11-30T08:52:29",
+                 "2026-11-30", "2026-11-30 08:52:29", 1765000000]
+    rows = {"%d.json" % index: _row(stamp) for index, stamp in enumerate(spellings)}
+    native = _scan(tmp_path, rows)[1]
+    monkey = _scan(tmp_path / "monkey", rows)[1]
+    assert native == monkey == [len(spellings), 3, 4]

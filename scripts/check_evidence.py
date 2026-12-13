@@ -19117,12 +19117,39 @@ def check_regex_literal(rep, paths, rxc_counts=None):
 _A306_SKIP = ("results", "figs", "__pycache__")
 
 
+#: ``%z`` writes ``+0800``; ``datetime.fromisoformat`` only learned that
+#: spelling (and the ``Z`` suffix) in 3.11, while this project declares
+#: ``>=3.10`` and runs its suite on 3.10/3.11/3.12.
+_A306_OFFSET_COLON = re.compile(r"([+-]\d{2})(\d{2})$")
+
+
 def _carries_offset(value):
-    """True when an ISO-8601 timestamp names the zone it was written in."""
+    """True when an ISO-8601 timestamp names the zone it was written in.
+
+    The verdict has to be a property of the row, not of the interpreter that
+    reads it.  ``datetime.fromisoformat`` accepted only the ``isoformat()``
+    spellings -- an offset with its colon, no ``Z`` -- until 3.11 widened it to
+    the ``%z`` output every writer here stamps (``strftime("%Y-%m-%dT%H:%M:%S%z")``)
+    and to ``Z``.  Parsing the raw string therefore splits the archive by
+    runtime: on 3.11 one archived row of 1200 lacks an offset, on the declared
+    3.10 floor the same bytes make *every* row look offset-less, so the arm
+    would accuse 1199 rows of the reader's own limits.  Spelling is normalised
+    first -- ``+HHMM`` to ``+HH:MM``, a trailing ``Z``/``z`` to ``+00:00`` -- and
+    only a value that still names no zone, does not parse, or is not a string
+    is reported.  Normalising a spelling never invents an offset: a naive stamp
+    (``2026-11-30T08:52:29``), a date alone, and a non-string all still fail.
+    """
     if not isinstance(value, str):
         return False
+    text = value.strip()
+    if not text:
+        return False
+    if text[-1] in ("Z", "z"):
+        text = text[:-1] + "+00:00"
+    else:
+        text = _A306_OFFSET_COLON.sub(r"\1:\2", text)
     try:
-        stamp = datetime.datetime.fromisoformat(value)
+        stamp = datetime.datetime.fromisoformat(text)
     except ValueError:
         return False
     return stamp.tzinfo is not None and stamp.utcoffset() is not None
