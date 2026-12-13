@@ -1,0 +1,31 @@
+{
+ "schema_version": 1,
+ "cycle": "114026",
+ "passed": 4872,
+ "failed": 0,
+ "skipped": 0,
+ "xfailed": 1,
+ "errors": 0,
+ "raw": "4872 passed, 1 xfailed, 1 warning in 1177.47s (0:19:37)",
+ "command": "env -u MINI_VLLM_PREFILL_THREADS python -m pytest -q -p no:cacheprovider > /data/home/lucasbai/dsh_output/114026/prod/pytest_full.log 2>&1; echo FULL_SUITE_EXIT=$? >> 同一份日志",
+ "head": "19c85551",
+ "run_head": "19c85551",
+ "note": "实测：`4872 passed, 1 xfailed, 1 warning in 1177.47s (0:19:37)`，`FULL_SUITE_EXIT=0`（日志末行自己写出退出码）。这一遍跑在干净的已提交树 `19c855510fff4f97e63578373b084ec880832a80`（树 `901be01580ffd2c6d986d9f704116a6ad747df55`，`git status --porcelain` 为空）上，且跑之前 `benchmarks/results/gates/114026/` 尚不存在。`4872 = 4867 + 5` 正好是本轮在 `tests/test_check_evidence_ledger_timestamp.py` 新增的五条用例（4 条缩进参数化 + 1 条「键在第 8 行」），其余节点数与 102604 逐位相同；`xfailed` 仍是那 1 条。日志：`/data/home/lucasbai/dsh_output/114026/prod/pytest_full.log`。",
+ "exit_code": 0,
+ "exit_code_source": "日志末行 `FULL_SUITE_EXIT=0`。",
+ "flake": {
+  "runs_this_cycle": 1,
+  "result": "one full run this cycle, on the construction tree `19c85551`.  Before it, the two touched files were run alone twice: red on the old code (4 failed, 24 passed) and green after the fix (28 passed). No test node failed and then passed with the tree unchanged."
+ },
+ "doc_reading_tests": null,
+ "doc_reading_tests_note": "沿用前几轮留 null：没有 arm 读它、`scripts/` 里也没有写它的地方。本轮改的是 A306 告警的指针与它的测试，套件里没有读 runbook 的测试节点。",
+ "created_at": "2026-12-13T11:51:37+0800",
+ "published": {
+  "final_head": "6342698406c0485f67d290204825fd0539aa2ad5",
+  "final_tree": "bab9968f18a8a82e985d49036a061871de59c694",
+  "refs_containing": [
+   "refs/heads/bench-dev-improved-114026-agent1"
+  ],
+  "contract": "run-tree-sha/1"
+ }
+}

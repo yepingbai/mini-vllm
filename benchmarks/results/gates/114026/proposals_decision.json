@@ -1,0 +1,70 @@
+{
+ "schema_version": 1,
+ "kind": "no_gate",
+ "cycle": "114026",
+ "run_id": "114026",
+ "agent": "agent1",
+ "branch": "bench-dev-improved-114026-agent1",
+ "base_sha": "7f99e00b5b67ab70a7a111b2a6316318fa85eb87",
+ "decision": "rejected",
+ "passed": false,
+ "perf_index": 1.0,
+ "b8_tok_s": 78.76,
+ "approved_proposal": "laneF-114026-a306-created-at-line-pointer",
+ "one_variable": "`scripts/check_evidence.py` 里 A306 告警的**指针**：不再写死 `line = 1`，而是查该行文件里写 `\"created_at\"` 的那一行（`loc(row_path, '\"created_at\"') or \":1\"`）。判定逻辑、计数器、WARN 阈值一律不动：有偏移仍是 clean，naive/date-only/非字符串/不可解析仍报 WARN，缺键仍静默跳过。",
+ "main_touched": false,
+ "failure_reasons": [
+  "no_timed_path_change: builds only scripts/check_evidence.py's A306 pointer + tests/test_check_evidence_ledger_timestamp.py; the intersection with the timed tuples is empty (timed_path_proof)",
+  "perf_index placeholder 1.0: a no_gate round measures nothing, so the 1.03 bar cannot be met by construction",
+  "the approved defect is a diagnostic pointer, not a kernel: it moves one WARN from line 1 to line 4 without changing a single tok/s"
+ ],
+ "lane_verdicts": {
+  "laneA-114026-scheduler-stats-prefilling": "REJECTED_QUEUED",
+  "laneB-114026-profiler-module-classifier": "REJECTED_QUEUED",
+  "laneC-114026-exact-rows-234-atol-4e4": "REJECTED_QUEUED",
+  "laneD-114026-rope-cache-device-key": "REJECTED_QUEUED",
+  "laneE-114026-greedy-doc-threshold": "REJECTED_QUEUED",
+  "laneF-114026-a306-created-at-line-pointer": "APPROVED",
+  "laneG-114026-mirror-budget-ignores-cgroup-headroom": "REJECTED_QUEUED",
+  "laneH-114026-stamp-run-head": "REJECTED_QUEUED"
+ },
+ "proposals": {
+  "filed": [
+   "laneA-114026-scheduler-stats-prefilling",
+   "laneB-114026-profiler-module-classifier",
+   "laneC-114026-exact-rows-234-atol-4e4",
+   "laneD-114026-rope-cache-device-key",
+   "laneE-114026-greedy-doc-threshold",
+   "laneF-114026-a306-created-at-line-pointer",
+   "laneG-114026-mirror-budget-ignores-cgroup-headroom",
+   "laneH-114026-stamp-run-head"
+  ],
+  "required": 8,
+  "approved": "laneF-114026-a306-created-at-line-pointer",
+  "lane_verdicts": {
+   "laneA-114026-scheduler-stats-prefilling": "REJECTED_QUEUED",
+   "laneB-114026-profiler-module-classifier": "REJECTED_QUEUED",
+   "laneC-114026-exact-rows-234-atol-4e4": "REJECTED_QUEUED",
+   "laneD-114026-rope-cache-device-key": "REJECTED_QUEUED",
+   "laneE-114026-greedy-doc-threshold": "REJECTED_QUEUED",
+   "laneF-114026-a306-created-at-line-pointer": "APPROVED",
+   "laneG-114026-mirror-budget-ignores-cgroup-headroom": "REJECTED_QUEUED",
+   "laneH-114026-stamp-run-head": "REJECTED_QUEUED"
+  },
+  "proposal_dir": "/data/home/lucasbai/dsh_output/114026",
+  "note": "八份提案原文各自保留在 dsh_output/114026/lane{A..H}/proposal.json，filed 列的是 id；verdicts 按 id 记。七条被否的 lane 全部记了具体理由（TIMED 需 build-time 证明 / 需迁移历史脚本 / 与上一轮同变量已排队 / 需先定 1148 个历史目录的豁免口径），不是一句「下轮再说」。"
+ },
+ "decided_at": "2026-12-13T11:49:03+08:00",
+ "decided_clock": "11:49:03",
+ "decided_at_note": "八份提案 11:48:39 落盘（八份文件同一秒），`tl/decision.json` 11:49:03 落盘、施工第一笔编辑在其后（本轮修正了 102604 的反序：那一轮决策文件晚于编辑，只在散文里披露）。",
+ "approved": {
+  "id": "laneF-114026-a306-created-at-line-pointer",
+  "title": "A306 的告警指针写死成第 1 行，唯一阳性的 created_at 其实在第 4 行",
+  "kind": "evidence-tooling diagnostic pointer",
+  "verdict_reason": "`line = 1` 是常量：1201 行档案里 `created_at` 落在第 1 行的有 0 行（实测 第 4 行 1069 行、第 18 行 130 行、第 27 行 1 行、第 94 行 1 行）。指针是该告警唯一的定位手段，修法是一行取值加一条测试，判定与计数不动。"
+ },
+ "lane_count": 8,
+ "code_existed_at_decision_time": false,
+ "decision_precedes_b1": true,
+ "decision_conditions_quote_implementation": true
+}

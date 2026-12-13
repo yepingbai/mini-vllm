@@ -7,7 +7,7 @@
 
 - 最近 accepted：`033005`，perf_index **1.100**
 - 累计 accepted 倍数（几何链乘，非端到端）：**2.837×**——11 版逐轮同轮 ABBA 比值连乘，非端到端 A/B；端点实测 2.01×（95% CI 1.90–2.11，gates/204001）
-- accepted / 总轮次：**11 / 1201**
+- accepted / 总轮次：**11 / 1202**
 - 最新 B1：**15.94 tok/s**；B8：**78.76 tok/s**；prefill512 TTFT：**902 ms**
 
 ## perf_index 曲线
@@ -1298,6 +1298,7 @@ TL 批的是 `lane7-030321-row-dependent-decode-panel-count`：把 `mini_vllm/la
 | 1199 | `085743` | 2026-12-13T09:34:16 | rejected | 1.000 | — → — | — → — | — → — | None/None |  |
 | 1200 | `094529` | 2026-12-13T10:19:06 | rejected | 1.000 | — → — | — → — | — → — | None/None | A121 reads the accepted-vNNN-level claim form and checks the cited ledger row's candidate cell; 10 archived rows quote a rejected row's baseline as the accepted level (b8-provenance 362/362/0 -> 450/440/10), no timed path touched so no gate |
 | 1201 | `102604` | 2026-12-13T11:23:03 | rejected | 1.000 | — → — | — → — | — → — | None/None | no_gate: approved variable is an evidence-tooling predicate outside TIMED; A306's offset verdict was a function of the interpreter |
+| 1202 | `114026` | 2026-12-13T12:11:58 | rejected | 1.000 | — → — | — → — | — → — | None/None | no_gate: the approved variable is A306's diagnostic pointer, which is evidence tooling outside TIMED; it moves one WARN from ledger row 084008 line 1 to line 4 without touching a measured path. |
 
 ## 读图规则
 

@@ -1,0 +1,30 @@
+{
+ "schema_version": 1,
+ "run_id": "114026",
+ "base_sha": "7f99e00b5b67ab70a7a111b2a6316318fa85eb87",
+ "head": "19c855510fff4f97e63578373b084ec880832a80",
+ "numstat_base_to_head": {
+  "files": 2,
+  "added": 37,
+  "deleted": 3,
+  "rows": {
+   "scripts/check_evidence.py": {
+    "added": 9,
+    "deleted": 3
+   },
+   "tests/test_check_evidence_ledger_timestamp.py": {
+    "added": 28,
+    "deleted": 0
+   }
+  }
+ },
+ "timed_tuples": [
+  "mini_vllm/",
+  "benchmarks/bench_gate.py",
+  "scripts/run_gate.py"
+ ],
+ "intersection": [],
+ "timed_path_untouched": true,
+ "method": "`git diff --numstat 7f99e00b 19c85551` 在施工树上跑一次，把每个路径与 TIMED 三个前缀逐个比对；本轮 authored 文件是 scripts/check_evidence.py 与 tests/test_check_evidence_ledger_timestamp.py（runbook 散文在随后的 docs 提交里，见 pytest.json 的 run-tree 说明），两者都不以 mini_vllm/、benchmarks/bench_gate.py、scripts/run_gate.py 为前缀，交集为空。",
+ "note": "A306 只读 benchmarks/ledger/*.json 的 created_at，不被 mini_vllm/ 导入，也不被 bench_gate.py / run_gate.py 导入；本轮连它的判定都没动，只动了告警里指向的行号，所以 perf_index 是恒等 1.0，不是拟合值。"
+}
