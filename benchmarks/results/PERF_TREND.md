@@ -7,7 +7,7 @@
 
 - 最近 accepted：`033005`，perf_index **1.100**
 - 累计 accepted 倍数（几何链乘，非端到端）：**2.837×**——11 版逐轮同轮 ABBA 比值连乘，非端到端 A/B；端点实测 2.01×（95% CI 1.90–2.11，gates/204001）
-- accepted / 总轮次：**11 / 1219**
+- accepted / 总轮次：**11 / 1220**
 - 最新 B1：**15.94 tok/s**；B8：**78.76 tok/s**；prefill512 TTFT：**902 ms**
 
 ## perf_index 曲线
@@ -1316,6 +1316,7 @@ TL 批的是 `lane7-030321-row-dependent-decode-panel-count`：把 `mini_vllm/la
 | 1217 | `031039` | 2026-12-14T04:05:22 | rejected | 1.000 | — → — | — → — | — → — | None/None | no perf lane constructed a single variable above the 1.03 bar (best constructible 1.0229-1.0257 on b8 panels, highest lane ceiling 1.0278 already shipped, lane D's forced copy caps at 1.0063, lanes A and E structurally cap at 1.0022); the one approved change is relocating the publisher's pin preflight ahead of the version freeze and into --check, which touches no timed path, so no gate was burned and perf_index stays the no_gate sentinel 1.0 |
 | 1218 | `041952` | 2026-12-14T04:59:20 | rejected | 1.000 | — → — | — → — | — → — | None/None | no perf lane constructed a single variable above the 1.03 bar (A caps at 1.00007, B's 1.0278 is already merged and its leftover blocks cap at 1.0159, D at 1.0078, E at 1.002054); the one approved change relocates the publisher's own G4 refusal ahead of the 0g stamp and the vNNN freeze and closes the --no-registry escape, which touches no timed path, so no gate was burned and perf_index stays the no_gate sentinel 1.0 |
 | 1219 | `051007-r2` | 2026-12-14T06:25:40 | rejected | 1.000 | — → — | — → — | — → — | None/None | no perf lane constructed a single variable above the 1.03 bar (A caps at 1.001402, B 1.0053, C 1.0289 = the top of the A/A null band, D 1.0055, E 1.00561); the one approved change turns A21's declared-but-never-emitted A21-kpi-unreadable into a real finding, which touches no timed path, so no gate was burned and perf_index stays the no_gate sentinel 1.0 |
+| 1220 | `064215` | 2026-12-14T07:18:47 | rejected | 1.000 | — → — | — → — | — → — | None/None | no perf lane constructed a single variable above the 1.03 bar (A caps at 1.00512 legal / 1.02329 illegal, C 1.00435 with a b1 read-wall best case of 1.0289 inside the A/A null band, D 1.00012, E 1.00103); lanes B and F filed real buildable work that touches the TIMED set and cannot land as no_gate, so the one approved change is lane G: A23's declared-but-never-emitted A23-trend-report-unreadable becomes a real finding and the parse that made the skip inevitable becomes a line state machine, which touches no timed path, so no gate was burned and perf_index stays the no_gate sentinel 1.0 |
 
 ## 读图规则
 

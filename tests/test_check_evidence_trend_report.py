@@ -161,8 +161,38 @@ def test_a_report_with_an_extra_row_is_unreadable(tmp_path):
 
     rep, counts = _scan(_tree(tmp_path, report=report))
 
-    assert rep == []
     assert counts[3] == 1
+    assert counts[0] == 0
+    assert len(rep) == 1
+    assert rep[0]["level"] == "ERROR"
+    assert rep[0]["check"] == "A23-trend-report-unreadable"
+    assert "2 numbered row(s)" in rep[0]["msg"]
+    assert "1 ledger entr" in rep[0]["msg"]
+
+
+def test_a_wrapped_reason_cell_does_not_blind_the_arm(tmp_path):
+    """A verbatim `reason` may contain newlines; the table wraps, the arm must not break.
+
+    ``make_trend.py`` copies each ledger row's ``reason`` into its last cell, so
+    a reason with real newlines spills into continuation lines that do not open
+    with a pipe.  Breaking at the first such line is what left the arm with 1189
+    readable rows against 1219 ledger entries on the real archive: it compared
+    zero cells for the whole history and printed ``1 unreadable`` beside PASS.
+    """
+    first, second = _row(), _row(run_id="900002")
+    wrapped = (f"| 1 | `{first['run_id']}` | {first['created_at'][:19]} | accepted | "
+               f"1.097 | 15.10 → 15.94 | 70.00 → 78.76 | 880 → 902 | 12/12 | "
+               f"evidence: the reason wraps\nonto a second line\nand a third |")
+    report = _report(rows=[wrapped, _line(2, second, perf_index=1.031)])
+
+    rep, counts = _scan(_tree(tmp_path, rows=[first, second], report=report))
+
+    assert counts[0] == 1
+    assert counts[3] == 0
+    assert len(rep) == 1
+    assert rep[0]["check"] == "A23-trend-report-drift"
+    assert "perf_index" in rep[0]["msg"]
+    assert "1.031" in rep[0]["msg"] and "1.097" in rep[0]["msg"]
 
 
 def test_summary_accepted_and_total_bind_to_bundles_and_rows(tmp_path):
