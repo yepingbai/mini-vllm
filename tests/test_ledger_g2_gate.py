@@ -151,7 +151,10 @@ def _run(tmp_path, acc, decision="accepted", reasons=()):
         [sys.executable, str(ROOT / "scripts" / "record_ledger.py"),
          "--comparison", str(cmp_path), "--out-dir", str(tmp_path / "ledger"),
          "--run-id", "990001", "--branch", "b", "--decision", decision,
-         "--tl-approval", "APPROVED:x", "--tl-signoff", "SIGNED:x", "--reason", "t"],
+         # G5 wants a receipt that names the row's own proposal (133005); the
+         # id is incidental here -- these tests pin the G2 accuracy gate.
+         "--proposal-id", "p-990001", "--tl-approval", "APPROVED:p-990001",
+         "--tl-signoff", "SIGNED:p-990001", "--reason", "t"],
         capture_output=True, text=True)
 
 
@@ -197,7 +200,10 @@ def _run_payload(tmp_path, payload, decision="accepted"):
         [sys.executable, str(ROOT / "scripts" / "record_ledger.py"),
          "--comparison", str(cmp_path), "--out-dir", str(tmp_path / "ledger"),
          "--run-id", "990001", "--branch", "b", "--decision", decision,
-         "--tl-approval", "APPROVED:x", "--tl-signoff", "SIGNED:x", "--reason", "t"],
+         # G5 wants a receipt that names the row's own proposal (133005); the
+         # id is incidental here -- these tests pin the G2 accuracy gate.
+         "--proposal-id", "p-990001", "--tl-approval", "APPROVED:p-990001",
+         "--tl-signoff", "SIGNED:p-990001", "--reason", "t"],
         capture_output=True, text=True)
 
 

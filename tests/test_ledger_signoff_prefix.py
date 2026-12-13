@@ -150,8 +150,55 @@ def test_a_rejected_row_keeps_todays_behaviour_for_a_bare_signoff(
 
 def test_the_helper_is_the_single_source_of_the_rule():
     """The CLI path and the helper agree, so no caller can bypass the rule."""
-    assert rl.signoff_format_error(GOOD_SIGNOFF) is None
-    assert rl.signoff_format_error("SIGNED") is not None
-    assert rl.signoff_format_error("SIGNED:") is not None
-    assert rl.signoff_format_error("SIGNED :x") is not None
-    assert rl.signoff_format_error("signed:x") is not None
+    assert rl.signoff_format_error(GOOD_SIGNOFF, PROPOSAL_ID) is None
+    assert rl.signoff_format_error("SIGNED", PROPOSAL_ID) is not None
+    assert rl.signoff_format_error("SIGNED:", PROPOSAL_ID) is not None
+    assert rl.signoff_format_error("SIGNED :x", PROPOSAL_ID) is not None
+    assert rl.signoff_format_error("signed:x", PROPOSAL_ID) is not None
+    # The binding half: shaped right, but naming another proposal or none.
+    assert rl.signoff_format_error("SIGNED:proposal-someone-else", PROPOSAL_ID) is not None
+    assert rl.signoff_format_error(GOOD_SIGNOFF, "") is not None
+    assert rl.signoff_format_error("SIGNED:x", "   ") is not None
+    # A receipt is the token, so whitespace around it is not the difference.
+    assert rl.signoff_format_error("  " + GOOD_SIGNOFF + "\n", PROPOSAL_ID) is None
+
+
+def test_a_receipt_for_another_proposal_is_refused(tmp_path, monkeypatch):
+    """(f) the receipt must name *this* row's proposal, not merely be shaped right.
+
+    ``SIGNOFF_FORM`` is ``SIGNED:<proposal_id>`` (``RELEASE_STANDARD.md:351``),
+    so a payload that parses but names a different proposal binds nothing: the
+    row would record ``G5_review: true`` on someone else's signature, and no
+    reader in the chain compares the two (``grep -c tl_signoff`` is 0 in
+    ``check_evidence.py``, ``prelease_publish.py``, ``check_release_state.py``
+    and ``make_dashboard.py``).  The 033606 rule below this one only closed the
+    shape half -- ``SIGNED:`` with an empty payload is refused, ``SIGNED:x`` is
+    not.
+    """
+    comparison, ledger, gates = _tree(tmp_path)
+    with pytest.raises(SystemExit) as excinfo:
+        _record(monkeypatch, comparison, ledger, gates,
+                signoff="SIGNED:proposal-someone-else")
+    message = str(excinfo.value)
+    assert PROPOSAL_ID in message            # names the proposal it must cite
+    assert repr("SIGNED:proposal-someone-else") in message
+    assert not (ledger / f"{RUN_ID}.json").exists()
+
+
+def test_an_empty_proposal_id_cannot_be_satisfied(tmp_path, monkeypatch):
+    """(g) a bound receipt is impossible when the row names no proposal.
+
+    Degrading the expected token to ``SIGNED:`` when ``--proposal-id`` is blank
+    would accept exactly the unbound receipt 033606 exists to refuse -- and any
+    ``SIGNED:<anything>`` with it, since nothing else in the chain compares the
+    two fields -- so the empty id has to fail closed on its own.
+    """
+    comparison, ledger, gates = _tree(tmp_path)
+    monkeypatch.setattr(rl, "GATE_EVIDENCE_ROOT", gates)
+    argv = _argv(comparison, ledger, "accepted", "SIGNED:x")
+    argv[argv.index("--proposal-id") + 1] = ""
+    monkeypatch.setattr(sys, "argv", argv)
+    with pytest.raises(SystemExit) as excinfo:
+        rl.main()
+    assert "--proposal-id" in str(excinfo.value)
+    assert not (ledger / f"{RUN_ID}.json").exists()

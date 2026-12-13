@@ -234,30 +234,45 @@ def accuracy_identity_mismatches(comparison) -> list:
 
 
 SIGNOFF_FORM = "SIGNED:<proposal_id>"
-_SIGNOFF_RE = re.compile(r"SIGNED:\S+", re.ASCII)
 
 
-def signoff_format_error(signoff: str) -> str | None:
-    """G5: an accepted row's ``--tl-signoff`` must be ``SIGNED:<proposal_id>``.
+def signoff_format_error(signoff: str, proposal_id: str = "") -> str | None:
+    """G5: an accepted row's ``--tl-signoff`` must be ``SIGNED:<its proposal>``.
 
     ``RELEASE_STANDARD.md:351`` defines the receipt as ``SIGNED:<proposal_id>``
     ("缺签名不 merge"), and the recorded sample carries
-    ``"SIGNED:attn-kv-20261130-113000"``.  The writer only tested truthiness
-    (``not args.tl_signoff``), so the bare token ``SIGNED`` -- which binds no
-    proposal and cannot be tied to the row's ``--proposal-id`` -- recorded a
-    G5 pass.  ``SIGNED:`` with an empty payload, ``SIGNED :x`` (space before the
-    colon) and lowercase ``signed:x`` are equally unbound and equally accepted.
-    The value is matched and then stored after ``.strip()``: a receipt is the
-    token, not the whitespace around it, and a row holding ``"SIGNED:x\n"``
-    would fail a reader's ``startswith("SIGNED:")`` -- the very unreadable-row
-    class this check exists to prevent.
+    ``"SIGNED:attn-kv-20261130-113000"``.  Two halves of that contract were
+    missing.  The writer first tested only truthiness (``not args.tl_signoff``),
+    so the bare token ``SIGNED`` recorded a G5 pass; that half was closed by
+    matching the *shape* ``SIGNED:\S+``, which still accepts a receipt that
+    parses but names a **different** proposal -- ``--tl-signoff
+    SIGNED:proposal-someone-else`` for a row whose ``--proposal-id`` is
+    ``proposal-999777``.  Nothing downstream compares the two fields
+    (``grep -c tl_signoff`` is 0 in ``check_evidence.py``,
+    ``prelease_publish.py``, ``check_release_state.py`` and
+    ``make_dashboard.py``), and the receipt collapses to the single boolean
+    ``G5_review``; ``check_release_state.py:45`` only requires that key to be
+    present, so a row can carry ``G5_review: true`` beside a receipt that names
+    somebody else's proposal.  So the shape has to be the bound token itself:
+    ``SIGNED:`` followed by exactly this row's ``--proposal-id``.
+
+    A blank ``--proposal-id`` therefore fails closed rather than degrading the
+    expected token to ``SIGNED:`` -- which is precisely the unbound receipt this
+    check exists to refuse.  The value is compared and then stored after
+    ``.strip()``: a receipt is the token, not the whitespace around it, and a row
+    holding ``"SIGNED:x\n"`` would fail a reader's ``startswith("SIGNED:")`` --
+    the very unreadable-row class this check exists to prevent.
     """
     if not signoff:
         return (f"refusing to record accepted: missing --tl-signoff "
                 f"(expected {SIGNOFF_FORM})")
-    if _SIGNOFF_RE.fullmatch(signoff.strip()) is None:
+    if not proposal_id.strip():
+        return ("refusing to record accepted: --proposal-id is empty, so no "
+                f"receipt can name the proposal it signs (expected {SIGNOFF_FORM})")
+    expected = "SIGNED:" + proposal_id.strip()
+    if signoff.strip() != expected:
         return (f"refusing to record accepted: --tl-signoff {signoff!r} is not "
-                f"{SIGNOFF_FORM}")
+                f"{SIGNOFF_FORM} for this row (expected {expected!r})")
     return None
 
 
@@ -482,7 +497,7 @@ def main() -> None:
     if accepted and not (perf_ok and accuracy_ok):
         raise SystemExit("refusing to record accepted: performance or accuracy gate did not pass")
     if accepted:
-        signoff_error = signoff_format_error(args.tl_signoff)
+        signoff_error = signoff_format_error(args.tl_signoff, args.proposal_id)
         if signoff_error:
             raise SystemExit(signoff_error)
         # Store the receipt, not the whitespace around it (see the docstring).
