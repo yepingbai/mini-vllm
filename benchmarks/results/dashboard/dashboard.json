@@ -1,9 +1,9 @@
 {
- "generated_at": "2026-12-14T02:09:04+0800",
+ "generated_at": "2026-12-14T02:12:15+0800",
  "git": {
   "branch": "prerelease",
-  "head_sha": "37e10ca0",
-  "head_subject": "merge cycle 012114: 0/2100 is b1 under prefix caching, not a b8 layer-step count"
+  "head_sha": "57f53b87",
+  "head_subject": "bench(012114): declare the 89 files the round shipped and name the new test path"
  },
  "summary": {
   "cycles": 1215,
