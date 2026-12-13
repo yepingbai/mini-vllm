@@ -2492,7 +2492,11 @@ def check_dashboard_kpi(rep, paths, kpi_counts=None):
     and ``candidate_sha`` for the current prerelease.  The chain cell is found
     by its ``x`` suffix rather than by label, because the label was renamed
     once and the eight boards that predate the rename are not wrong.  Codes:
-    ``A21-kpi-unreadable`` (a cell is missing) and ``A21-kpi-drift``.
+    ``A21-kpi-unreadable`` (the block cannot be read: a cell is missing, or the
+    manifest carries too few values to bind) and ``A21-kpi-drift``.  An
+    unreadable block is a finding, never a skip: otherwise deleting a tile
+    would be cheaper than forging one, and this arm would go quiet exactly when
+    the page lost the numbers it exists to re-read.
 
     ``kpi_counts`` is [boards, cells compared, matched, unreadable].
     """
@@ -2553,6 +2557,11 @@ def check_dashboard_kpi(rep, paths, kpi_counts=None):
         cells = _a21_cells(text)
         if len(cells) != 6 or len(want) < 4:
             kpi_counts[3] += 1
+            add(rep, name, "ERROR", "A21-kpi-unreadable",
+                f"versions/{name}/dashboard.html headline KPI block cannot be "
+                f"read against the manifest beside it: {len(cells)} cell(s) and "
+                f"{len(want)} manifest value(s), need 6 and at least 4",
+                dpath, "")
             continue
         # The block's order is fixed by the writer: chain, B1, B8, prefill,
         # merged/cycles, current prerelease.  Compare by position so a wrong

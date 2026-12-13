@@ -1039,8 +1039,12 @@ def test_an_emptied_bundle_witness_fails_closed(tmp_path):
         report, _, bad = scan(gates)
         # A21 may restate the version the board was built at alongside the A13
         # finding; the point is that the named arm speaks, not that it is alone.
+        # When the witness itself is emptied A21 has nothing to bind against, so
+        # its block is *unreadable* rather than *drifting* -- a more accurate
+        # second voice, not a second cause.
         checks = [f["check"] for f in bad]
-        assert set(checks) <= {expected, "A21-kpi-drift"}, (name, checks)
+        assert set(checks) <= {expected, "A21-kpi-drift", "A21-kpi-unreadable"}, \
+            (name, checks)
         assert expected in checks, (name, checks)
         assert bad[checks.index(expected)]["level"] == "ERROR"
         assert a13(report) != []

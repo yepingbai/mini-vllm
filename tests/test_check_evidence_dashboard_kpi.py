@@ -12,7 +12,8 @@ precision the page prints -- the board's own ``_fmt_num`` rule: 0dp at >=100,
 1dp at >=10, else 2dp; the chain at 3dp -- against ``cases.<case>.candidate``,
 ``cumulative``, ``int(version[1:])`` with the trend's last ``n``, and
 ``candidate_sha``.  A wrong number is always a drift, never "a cell we could not
-find"; only a wrong *number of cells* is unreadable.
+find"; a block that cannot be read at all -- a missing cell, or a manifest too
+thin to bind -- is ``A21-kpi-unreadable``, and it is a finding, not a skip.
 """
 
 from __future__ import annotations
@@ -151,10 +152,35 @@ def test_prefill_is_read_at_the_boards_zero_decimal_rule(tmp_path):
     assert "901.63 ms" in rep[0]["msg"] and "902 ms" in rep[0]["msg"]
 
 
-def test_a_block_missing_a_cell_is_unreadable_not_a_drift(tmp_path):
+def test_a_block_missing_a_cell_is_unreadable_and_reported(tmp_path):
+    # Before this was a finding the branch only bumped kpi_counts[3] and moved
+    # on, so dropping a tile from the block was cheaper than forging one: a
+    # forged number was an ERROR while a truncated block was a silent PASS.
+    # An unreadable witness is never a skip -- it names the page it could not
+    # read.
     rep, counts = _scan(_tree(tmp_path, cells=GOOD[:5]))
 
-    assert rep == []
+    assert len(rep) == 1
+    assert rep[0]["level"] == "ERROR"
+    assert rep[0]["check"] == "A21-kpi-unreadable"
+    assert "v900" in rep[0]["msg"]
+    assert "5 cell(s)" in rep[0]["msg"] and "6 manifest value(s)" in rep[0]["msg"]
+    assert counts[3] == 1
+    assert counts[1] == 0
+
+
+def test_a_manifest_too_thin_to_bind_is_unreadable_too(tmp_path):
+    # the same guard has two directions: six tiles over a manifest that carries
+    # only three bindable values (chain, merged/cycles, prerelease) cannot be
+    # checked either, and must not pass quietly.
+    thin = {"version": "v900", "candidate_sha": "deadbee",
+            "cumulative": 2.8371683108159402}
+
+    rep, counts = _scan(_tree(tmp_path, manifest=thin))
+
+    assert len(rep) == 1
+    assert rep[0]["check"] == "A21-kpi-unreadable"
+    assert "3 manifest value(s)" in rep[0]["msg"]
     assert counts[3] == 1
     assert counts[1] == 0
 
