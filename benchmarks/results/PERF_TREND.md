@@ -7,7 +7,7 @@
 
 - 最近 accepted：`033005`，perf_index **1.100**
 - 累计 accepted 倍数（几何链乘，非端到端）：**2.837×**——11 版逐轮同轮 ABBA 比值连乘，非端到端 A/B；端点实测 2.01×（95% CI 1.90–2.11，gates/204001）
-- accepted / 总轮次：**11 / 1198**
+- accepted / 总轮次：**11 / 1199**
 - 最新 B1：**15.94 tok/s**；B8：**78.76 tok/s**；prefill512 TTFT：**902 ms**
 
 ## perf_index 曲线
@@ -1295,6 +1295,7 @@ TL 批的是 `lane7-030321-row-dependent-decode-panel-count`：把 `mini_vllm/la
 `docs/` 不在 `scripts/run_gate.py` 的 `TIMED` 元组（`mini_vllm/`、`benchmarks/bench_gate.py`、`scripts/run_gate.py`）里，本轮也没有改任何一行 `scripts/`、`mini_vllm/`、`benchmarks/bench_gate.py`，所以按口径不需要门禁：`perf_index` 记占位 1.0、`kind` 记 `no_gate`、`decision` 记 `rejected`、`b8_tok_s` 沿用 78.76（本轮零计时用例），版本仍是 v011（只有 accepted 行才冻结）。自检 `ERRORS: 0 (0 baselined, 0 new)`、`RESULT: PASS`；施工后出现的 A102（文档让读者跑 `gates/081148/estimator_centers.py`，脚本还没落盘）与两条 A114（文档/runbook 引用 `gates/081148/`，目录还没写）是「证据还没落盘」的时序产物，gate 目录 + 脚本落盘后回到 491。
 
 本轮另外七份提案都不施工，逐条理由在 `tl/decision.json` 的 `not_approved_ids` / `verdicts`：laneA 复核 scheduler+batching 的关闭结论成立（全零该块 `r_b1 = 1.00326`/`r_b8 = 1.00353` ⇒ `index ≤ 1.00226`，占 step 0.325%/0.352%；连 sampler 一起归零也只 1.00548；唯一可施工的 staging 缓冲 21–25 µs/step 值 1.00020）；laneB 把 attention 的 KV 写派发重测到真实门禁形状上，硬上限 0.632 ms/step（b8 0.633%）⇒ `index ≤ 1.00226`，即便删光整个 scatter 也只 1.0226、attention 全免费才 1.0455；laneC 复核 rows-aware panel：b1 八面板 9.048 ms = 9.008 ms 纯读地板的 99.6%，机制天花板 `index 1.025444`（上一轮记 1.0247 漏了 prefill 的 rows==1 head 项），而唯一被真门禁实测过的完整形态是 `170725` 的 **1.027783**（pooled 1.035101 × 1.028399 × 1.019904），距 1.092727 的 bar product 还差 0.63–0.65%，不可达；laneD 分配线算术关闭（全零分配 `index ≤ 1.0048`，边际分配实测 0.324–0.387 µs，要到 1.03 得从 b1 每步删 5.233 ms、是实测块总数的 9.7 倍）；laneE 采样尾关闭（可删 0.13–0.28 ms ⇒ ≤1.00241，且比仪器分辨力低 10–20 倍）；laneG 的 A198 WARN 文案仍插值行内第一个 `scripts/<name>.py`（`:17590` 的 `A198_SCRIPT.search(line).group(1)`，约 `:17593`），而谓词早已按 inline-code span 的 owner 判定，只动消息分支、不动谓词，19 个测试在探针里全绿，排下一轮第一顺位；laneH 审计上一轮 073056 的发布证据，19/19 检查 PASS、0 FAIL，无工件可改。 |
+| 1199 | `085743` | 2026-12-13T09:34:16 | rejected | 1.000 | — → — | — → — | — → — | None/None |  |
 
 ## 读图规则
 
