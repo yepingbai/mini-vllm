@@ -37676,3 +37676,54 @@ runbook 对「跑的不是 tip」这件事是如实披露的；当前树的 `doc
 
 下一轮队列：laneG（A306 的 `created_at` 行号，一行修复 + 一条钉真推导的测试）第一位；其后 laneD（`get_rope` 的 device 键）、
 laneA（`prefilling` 观测计数）、laneC（`EXACT_ROWS`/`TOLERANCE` 收紧）。
+
+### §7.370.L 发布后记（cycle 094529，2026-12-13 10:21，agent1）
+
+本轮已发布，**没有被接受**：唯一被批准的变量是 A121 的第二条声称语法（外加钉它的 3 条测试），
+它不在 `TIMED` 集合内，没有性能变量可测，所以账本行按 `decision: rejected`、`kind: no_gate`、
+`perf_index` 写占位 1.0、`b8_tok_s` 写 carried 的 78.76（v011 冻结 candidate 78.7644，差 0.0044 < 0.0051 容差），
+版本仍是 `v011`。本节写在**推送之后**，引用的 tip 是 `git rev-parse` 实测值而不是推断值（§7.370.C 的教训）。
+
+| 事实 | 实测值 |
+| --- | --- |
+| 账本行 | `benchmarks/ledger/094529.json`（第 **1200** 行，26 键，键集与 1199 行相同） |
+| B1 | **无** —— 批准物不在 `TIMED` 内，本轮不开门禁；`timed_path_proof.json` 的两个交集都是空数组，`kind no_gate`、`rounds 0` |
+| 施工提交 | `b9e5cd7a`（"fix(evidence): A121 also reads \"accepted vNNN level = ledger/<row>.json ...\""，2 文件 **+94/−8**） |
+| 散文提交 | `f0095810`（"docs(runbook): §7.370 A121 second claim grammar + §7.369.L erratum"，1 文件 **+104/−0**） |
+| 发布提交（M2） | `095f67f1`（10:19，"cycle 094529 M2: 发布 1200 行与 §7.370 面板"，18 文件 **+627/−43**） |
+| 全量套件 | `4858 passed, 1 xfailed, 1 warning in 1176.62s (0:19:36)`、`FULL_SUITE_EXIT=0`，跑在干净的 `b9e5cd7a` 树上（树 `971fe6f0`），且**跑之前** `benchmarks/results/gates/094529/` 尚不存在（只有这一遍，无自伤） |
+| 发布后自检 | `ERRORS: 0 (0 baselined, 0 new)`、`WARNINGS: 501`、`RESULT: PASS`；`b8-provenance: 450 self-identified, 440 matching, 10 drifted`；`doc-cli-flags: 606 page line(s) read, 749 claim(s) resolved, 12 unknown`（`postpublish_check_m3.log`） |
+| `check_release_state.py` | `ok: true`、`ledger_cycles 1200`、`accepted 11`、`versions 11`、`dashboard_accepted 11`、`cumulative 2.8371683108159402`、`ahead_of_main 2308`、`problems []`（`postpublish_release_state.json`） |
+| `git rev-parse` 实测 | `bench-dev-improved-094529-agent1` = `prerelease` = `origin/prerelease` = `origin/bench-dev-improved-094529-agent1` = **`095f67f1`**；`main` = `origin/main` = `882232ae`；`main..095f67f1` = **2308**（本节作为 M3 落盘后这条命令会读 2309，差的那一格就是本节自身） |
+| 区间账 | `69f65121..095f67f1` = **18 文件 +627/−43**（3 个 authored：`scripts/check_evidence.py` +63/−7、`tests/test_check_evidence_b8_provenance.py` +39/−1、`docs/CYCLE_RUNBOOK.md` +104/−0；15 个发布重生成） |
+| 版本目录 | 仍是 `v011`（11 个快照；`benchmarks/results/versions/` 没有新目录） |
+| `published` 块 | `final_head f0095810`、`final_tree 0379d049`、`refs_containing` 只有 `refs/heads/bench-dev-improved-094529-agent1`、`contract run-tree-sha/1` |
+| 提案绑定 | `proposal-decision-binding: 310 claim(s) ... 0 drift`、`sibling-decision: 4041 field(s) ... 0 disagreeing`、`gate-dir-copy-pairing: 815 gate dir(s) ... 0 with the two copies disagreeing`、`approval: 1200 row(s) considered, 502 bindable, 502 matched, 0 unbound` |
+
+**两处必须自己先说清楚的偏差。**
+
+其一，`doc-cli-flags` 的基线本轮动了：`603/746/12 → 606/749/12`。「page line(s) read」与「claim(s) resolved」
+各 +3，是 §7.370 正文自己引用的三条 CLI 说法被读进来；`12 unknown` 一格没动，且那 12 条 page:line
+全部早于本轮（23367/31486/31695/31915/32111/32176/32260/32368/32431/32705/33744/33837）。
+换句话说这 3 条是**读得懂、解得开**的，不是新增假阳性。本节自己落盘之后再读一遍是 `607/750/12`
+（再 +1，`12 unknown` 仍一格未动），可见这两个计数会随每写一节自己长，读它要看的是
+「`unknown` 变没变」，不是「`read` 有多少」。
+
+其二，`published.final_head` 记的是 `f0095810`，而**套件跑在 `b9e5cd7a`** —— `pytest.json` 自己的
+`head`/`run_head` 两个字段和 `pytest_full.log` 都写的是 `b9e5cd7a`（树 `971fe6f0`），
+`f0095810` 是它后面那次纯文档提交（树 `0379d049`，就是盖章里的 `final_tree`）。
+`run_tree_stamp()` 的语义是「发布那一刻的 HEAD」，本轮发布发生在散文提交之后，于是盖章记的是
+散文提交；两个 SHA 与两棵树都在本表里，A314 只校验「ref 能否到达」，所以没有一条记录被伪造，
+但把 `final_head` 当成「套件跑的那棵树」来读的人会读错。这与 040355、085743 是同一形状的已知边界，
+**不回改**（改了就变成「用一个好 SHA 盖掉坏 SHA」），只在这里如实登记：查套件跑在哪棵树上，
+看 `pytest.json` 的 `head`/`run_head`，不看 `published.final_head`。
+
+**普查前进一格**：`approval` 从 §7.364.L 的 `496/496` 走到 `502/502`（+6 全部是本轮之前新增的行，
+本轮自己是 +1）；`config-provenance: 1200 row(s) read, 75 stating config, 71 stating provenance, 71 stating both,
+4 config without provenance` —— 那 4 条是既有欠账，本轮 `no_gate` 行按 `record_ledger._ledger_provenance`
+写成 `{"kind": "unavailable", "why": ...}`，所以不进这 4 条。
+`ERRORS 0` 之外只剩 `501` 条 WARN，其中 **10 条是本轮故意点亮的永久欠账**（§7.370.B 的十个 run id），
+其余 491 条与本轮无关。
+
+**下一轮队列不变**：laneG（A306 `created_at` 行号硬编码 `line = 1`）→ laneD（`get_rope` 进程级 LRU 未按 device 分键）
+→ laneA（`Scheduler.stats()` 把 chunked-prefill 头算进 waiting）→ laneC（`tests/test_linear_layout.py` 只钉 2 行）。
