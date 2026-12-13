@@ -15,12 +15,10 @@
   "note": "Base 4977 passed (051007-r2's count) + 1 net new test = 4978. The suite ran single-track on the final tree; no gate and no microbenchmark was alive. The first pass was green, so no re-run was needed.",
   "doc_tests_rerun": "89 passed in 175.10s (0:02:55) -- tests/test_check_evidence.py, test_check_evidence_doc_links.py, test_check_evidence_document_references.py, test_check_evidence_markdown_table.py, run on the final tree after the ledger row and after prelease_publish.py regenerated the nine projections. A first attempt before the ledger row existed failed exactly two tests (test_repo_gate_dirs_pass, test_repo_gate_dirs_exit_zero) with `RESULT: FAIL (2 new error(s))` -- the gate directory was on disk and its ledger row was not, which is the documented A6 ordering, not a code defect; the row was written and the same four files then passed 89/89. check_evidence.py on that tree reported ERRORS: 0 (0 baselined, 0 new) / WARNINGS: 514 with `trend-report: 1 report(s) considered, 10986 value(s) re-derived from the ledger, 10986 matched, 0 unreadable` and `post-freeze-append: 1 calibration file(s) read, 14 identit(ies) replayed, 0 drift`, RESULT: PASS.",
   "published": {
-    "final_head": "bd8ae6833606e51710190cc26f65d1704fe3f150",
-    "final_tree": "9952fa95eb1057b3747f599f9f636f2dc03b4fdd",
+    "final_head": "738b9802d858c5f8c52460eea474e4efa5a78a45",
+    "final_tree": "30c05e5e1d78b124d9bf406a4444ce369e70b6c4",
     "refs_containing": [
-      "refs/heads/bench-dev-improved-064215-agent1",
-      "refs/heads/prerelease",
-      "refs/remotes/origin/prerelease"
+      "refs/heads/prerelease"
     ],
     "contract": "run-tree-sha/1"
   }

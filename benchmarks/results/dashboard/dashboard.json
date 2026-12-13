@@ -1,9 +1,9 @@
 {
- "generated_at": "2026-12-14T07:18:53+0800",
+ "generated_at": "2026-12-14T07:27:57+0800",
  "git": {
-  "branch": "bench-dev-improved-064215-agent1",
-  "head_sha": "bd8ae683",
-  "head_subject": "bench: publish artifacts for 051007-r2 (v011)"
+  "branch": "prerelease",
+  "head_sha": "738b9802",
+  "head_subject": "merge bench-dev-improved-064215-agent1: A23 reads the whole trend archive"
  },
  "summary": {
   "cycles": 1220,
