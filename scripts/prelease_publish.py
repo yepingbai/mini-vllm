@@ -1521,6 +1521,36 @@ def main() -> int:
             "cannot be given back, so this would ship a version for a row the registry calls broken")
         return 1
 
+    # 0d-ter) the pin this registry would be written against ---------------- #
+    # The write-side preflight added for 191509 lived only in step 2, i.e.
+    # *after* 0g stamps the gate record and after step 1 hands out an immutable
+    # vNNN: a run whose new row moved the derived G4 set froze a version and
+    # then refused, consuming a version number that cannot be given back and
+    # leaving a bundle the next cycle's `git add -A benchmarks` sweeps into an
+    # unrelated commit.  Same predicate, evaluated on the registry already in
+    # memory above, so drift is decided before the first write; and because
+    # this block runs for --check too, the preview now carries the writer's
+    # verdict instead of calling a tree green that the writer refuses.
+    # A registry that could not be built is left to step 2, which is where an
+    # unreadable archive is reported: 0d turns that into {}, and {} carries no
+    # "entries", so this cannot invent a pin verdict out of a failed build.
+    # The literal describes the archive this repo ships, so this half only
+    # speaks for that archive: a test (or a user) pointing --run-id at a
+    # fabricated ledger elsewhere has a legitimately different derived set and
+    # must not be told its pin is stale.  The write-time check in step 2 keeps
+    # its own, unscoped behaviour.
+    # ``--no-registry`` opts out of writing that registry at all, so its pin is
+    # not this run's to enforce (the stamp/freeze-only shapes use it).
+    committed_archive = LEDGER.resolve() == (ROOT / "benchmarks" / "ledger").resolve()
+    if not args.no_registry and committed_archive and "entries" in preflight:
+        pin_problem = unstable_pin_problem(preflight)
+        if pin_problem is not None:
+            for line in pin_problem.splitlines():
+                say(line)
+            say("refusing to publish: the registry's own pin would be stale the moment it was "
+                "written, and by step 2 an immutable vNNN is already on disk")
+            return 1
+
     # 0d-bis) the cycle the freeze would pick must describe one commit's tree - #
     # Same reasoning as 0d above and as 0f below: the freeze target is chosen by
     # version_snapshot --latest (the newest accepted cycle with no bundle) and

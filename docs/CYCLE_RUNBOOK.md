@@ -40227,3 +40227,172 @@ monkeypatch 出一个漂移的 registry，把 `write_registry` 换成抛哨兵�
 只有成对/交错比值与 op 计数可移植；门禁没有烧，所以本轮没有任何微基准与门禁并发。
 `mini_vllm/`、`benchmarks/bench_gate.py`、`scripts/run_gate.py` **一行未改**（timed_path_untouched），
 `main` 一格未动。
+
+## §7.387 pin 预检的**位置**：021359 修了「写之前拒绝」，但没修「冻结之前拒绝」
+
+### §7.387.A 缺陷：main() 里最后一个「先写后判」的拒绝
+
+021359 给发布器加了 pin 预检（`unstable_pin_problem`），把「注册表写了才发现自己的 pin 过期」变成
+「不一致就不写」。但那次改动的**求值位置**留在 step 2 的写分支里：
+
+```
+:1601-1607  stamp_run_tree()            写 #1  —— 改 gates/<run>/pytest.json
+:1626       py("scripts/version_snapshot.py", "--latest")
+            → version_snapshot.build_bundle() → os.rename 到 versions/vNNN
+            （scripts/version_snapshot.py:775-787，不可变，版本号不可回收）
+:1653       registry = gate_registry.build_registry()
+:1654       problem = unstable_pin_problem(registry)
+:1658       return 1                      ← 拒绝发生在冻结之后
+```
+
+于是「本轮新行移动了 G4 派生集」的发布路径是：**先冻结一个 vNNN，再以 rc=1 拒绝**。后果有三层，
+一层比一层难回收：
+
+1. 版本号被一次「拒绝发布」的运行动用掉，而 `versions/vNNN` 是不可变的；
+2. 那个 bundle 本身没有写错（它的 manifest 来自合法行），错的是它**存在**——一个拒绝发布的运行留下的产物；
+3. `benchmarks/results/` 是 `DERIVED_ROOT`（`:1385`），所以下一轮的 `git add -A benchmarks`（`:1785`）
+   会把它扫进一个**与本轮无关**的提交。
+
+同一调用点还有第二个面：`--check` 走 `:1646-1648` 的 check 分支，**从不过问 pin**。在 191509 形状
+（pin literal 过期、注册表产物刚渲染过）上，`--check` 返回 0，而写者返回 1——一个比它要预览的写者
+**验得更少**的检查模式。`stale_registry_paths` 只在「注册表本身也过期」时挡住它，所以这条缝只在
+「literal 过期 + 产物新鲜」时才露出来。
+
+对照：0c/0d/0d-bis/0e/0f/0h 每一条都已经被提到第一个写之前，而且每条都有 `py`=boom 的负控测试
+（`tests/test_prelease_freeze_violation.py:50-53`、`tests/test_prelease_manifest_preflight.py:47`、
+`tests/test_prelease_proposal_binding.py:49`）。pin 预检是**后加的**，它的负控把 `py` 换成了 no-op
+（`tests/test_prelease_unstable_pin_preflight.py:171`），所以结构上就看不到这个顺序问题。
+
+### §7.387.B 修法：挪同一次调用，不新写谓词
+
+0d 已经在内存里 build 过 registry（`preflight = gate_registry.build_registry(LEDGER, GATES)`，`:1513`），
+而 step 2 的 `build_registry()` 用的是同一组默认参数（`gate_registry.py:167/357`），所以**同一个
+`unstable_pin_problem(preflight)` 判的就是写者将要写的那个注册表**。新增 0d-ter 块：
+
+```python
+committed_archive = LEDGER.resolve() == (ROOT / "benchmarks" / "ledger").resolve()
+if not args.no_registry and committed_archive and "entries" in preflight:
+    pin_problem = unstable_pin_problem(preflight)
+    if pin_problem is not None:
+        for line in pin_problem.splitlines():
+            say(line)
+        say("refusing to publish: the registry's own pin would be stale the moment it "
+            "was written, and by step 2 an immutable vNNN is already on disk")
+        return 1
+```
+
+三处刻意的细节：
+
+- `if "entries" in preflight`：0d 在 build 失败时把 `preflight` 置成 `{}`，而**部分**注册表（例如
+  `tests/test_prelease_freeze_violation.py:25` 只造 `{"invariant": {...}}`）也是没有 `entries` 的。
+  不设这道门，那些测试会收到一条伪造的 pin 漂移消息；设了它们照旧收到自己的 invariant 消息。
+- `committed_archive and not args.no_registry`：这道作用域是**被测试逼出来的**，不是先验设计（见 §7.387.G）。
+  一个在 `tmp_path` 里造账本的夹具，其 registry 与仓库里那份 31 条 `MEASURED_UNSTABLE` 字面量本来就不该一致；
+  把「真实档案的 pin」这条不变量强加给它们，等于让测试去满足一个它没在测的契约。
+- **不删** step 2 的写时兜底：`tests/test_prelease_unstable_pin_preflight.py:129-135` 钉的是
+  `check < return 1 < write_registry` 的源码顺序，删了就红；保留的代价是 2.35 ms（§7.386.E 实测）。
+- 消息文案逐字复用，所以任何按文本断言的测试（含上一轮的 17 个）不受影响。
+
+### §7.387.C 证据与变异对照
+
+新文件 `tests/test_prelease_pin_preflight_precedes_freeze.py`，5 个测试：
+
+| 测试 | 断言 |
+| --- | --- |
+| `test_a_drifted_pin_refuses_before_the_freeze` | rc=1、输出含 `unstable pin drift`、调用表里**没有** `version_snapshot --latest` |
+| `test_check_mode_carries_the_writer_verdict` | `--check` + 漂移 ⇒ rc=1（今天这是 0） |
+| `test_a_matching_pin_still_freezes` | pin 一致 ⇒ rc=0 且 `version_snapshot --latest` **在**调用表里（预检不是常开） |
+| `test_an_unbuildable_registry_never_reaches_the_pin` | `build_registry` 抛 ValueError ⇒ `pinned_unstable_ids` 一次都没被调用 |
+| `test_the_relocated_check_precedes_the_freeze_in_the_source` | 源码顺序 `committed_archive and "entries" in preflight` < `unstable_pin_problem(preflight)` < `py(... --latest)`，且 step 2 的调用仍在 |
+
+**变异对照**（在**最终形状**上重跑，即 §7.387.G 加完作用域之后）：把
+`if not args.no_registry and committed_archive and "entries" in preflight:` 整行换成 `if False:`，
+恰好 3 个测试同时变红（两个行为 + 一个源码顺序），另外 2 个（`matching pin`、`unbuildable`）保持绿——变红的是我想钉的三条，
+不是「整个文件因为 import 失败而红」。恢复后该文件 5 passed，与 `test_prelease_publish_run_tree.py` 合计 **31 passed**。
+
+这里又踩到一次 §7.386.F 记过的同一个坑：第一版负控把 `git` stub 成对**所有**子命令返回 `"prerelease"`，
+于是「ledger 行被改写（应为只追加）」的检查先开火，`main()` 返回 1 与 pin 预检毫无关系，测试是绿的但
+证明不了任何事。改法照旧：`git` 只回答 `rev-parse --abbrev-ref`，其余返回空串，并断言输出里的
+`unstable pin drift` 与「冻结没跑」两件事**同时**成立。同一个仓库、同一个坑、隔一轮又踩一次，
+说明「窄 stub」这条纪律光写在 runbook 里不够——新写的负控应当照抄上一轮已经修好的 stub 形状。
+
+### §7.387.G 作用域是测试逼出来的：一次「把所有夹具当成真实档案」的教训
+
+第一版 0d-ter 只有 `if "entries" in preflight:`，跑全量立刻 **8 failed / 4965 passed**：
+
+| 红的文件 | 条数 | 它们造的东西 |
+| --- | --- | --- |
+| `tests/test_prelease_version_gate.py` | 3（`test_check_fails_when_an_accepted_cycle_has_no_bundle`、`test_check_passes_when_every_accepted_cycle_is_frozen`、`test_check_passes_on_an_archive_with_no_accepted_cycle`） | `tmp_path` 里 0–1 条 accepted cycle 的合成账本 |
+| `tests/test_prelease_publish_run_tree.py` | 3（`test_a_writing_run_refuses_an_unanchored_record_before_any_write`、`test_the_writer_stamps_the_publish_head`、`test_check_mode_never_writes_the_stamp`） | 1–2 条 `no_gate` 行的合成账本 |
+
+两组的红都不是行为回归，而是**作用域错误**：这些夹具的 registry 条目数是 0–2，而 `MEASURED_UNSTABLE`
+是 31 条字面量，于是新预检对每一个都报「派生集与 pin 不一致」——它们测的是「冻结/盖章/写盘顺序」，
+却因为一个与主题无关的不变量被提前挡下。修法是给预检加上「这是仓库里那份真实档案」的条件：
+`LEDGER.resolve() == ROOT/benchmarks/ledger`，再加 `not args.no_registry`（显式声明「别管注册表」的运行，
+本来就不该被注册表的不变量拦住）。加上之后前 3 条自然转绿——它们的 `preflight` 来自合成 `tmp_path`。
+
+最后 1 条 `test_check_mode_never_writes_the_stamp` 不走 `tmp_path`：它只把 `run_tree_problem` 与
+`stale_derived_paths` stub 掉，`build_registry` 仍是真函数、`LEDGER` 仍是真档案，所以 `committed_archive`
+为真，预检照常开火，输出 `this ledger derives 0`。这条测试的主题是「`--check` 绝不写 stamp」，pin 不是它的
+主语，因此**改夹具而不是改守卫**：加一行
+`monkeypatch.setattr(pp, "unstable_pin_problem", lambda registry: None)` 并注明理由。这与 §7.387.C 里
+「窄 stub」是同一条纪律的另一面——**夹具要 stub 它不是主角的协作者**；反过来，为了迁就夹具而放宽守卫，
+会让这条不变量在落地的第一秒就自我作废。改完 `tests/test_prelease_*.py` **185 passed in 32.41s**。
+
+被改的这条测试同时是本轮 `changed_files` 里唯一一个「既有测试」：
+`scripts/prelease_publish.py`、`tests/test_prelease_pin_preflight_precedes_freeze.py`（新）、
+`tests/test_prelease_publish_run_tree.py`（一行 stub + 三行注释）、`docs/CYCLE_RUNBOOK.md`。
+
+### §7.387.D 本轮没有烧门禁
+
+八条 lane 里 7 条返回（B 结束时无任何返回，照实记，不替它编造）；A/D/E 三条的结论是「本 lane 无可测变量」，C 与 G 的交付
+晚于裁决但都已复核为真（见 §7.387.F），本轮只落 H 一个变量。A/D/E 的原话：A 实测 schedule+postprocess = 3.4 us/16.3 us 每步（0.005%/0.016%）；D 把 b8 panel
+重排的强制拷贝定价为 15.9 MB/步 = 1.87 ms = 1.9% b8，index 上限 1.0063，且该拷贝是 2.17x panel 设计的
+价格；E 证明门禁路径上 sampler/detokenizer **结构性为 0**（harness 不调 `generate()`、greedy 在
+`sampler.py:166-167` 短路），该 lane 绝对上限 1.0022。唯一有可施工缺陷的是 H（本节）。
+所以 `mini_vllm/`、`benchmarks/bench_gate.py`、`scripts/run_gate.py` 一行未改，**没有变量被测量**，
+`perf_index` 记 no_gate 哨兵 1.0，`decision` 记 rejected。
+
+F 的统计发现是这一轮最值钱的东西，但它改的是**判决单元**而不是代码，且需要 3 次同 sha 门禁
+（~12 min）才能验证「draw 间独立」这个假设，本轮按 deferred 记：18 个同 sha 4 轮 draw 的方差分解给出
+draw 级 sd 1.694%、draw 内轮级 sd 2.151%（4 轮 SE 1.076%）、between-draw 1.309% 占 **59.7%** 方差；
+rounds 4/8/16/64 的 MDE90 是 4.96/4.43/4.14/3.91pp，渐近 3.83pp 仍高于证明 3.0pp 所需，所以
+「加 rounds」这条路在数学上封顶；k=3 次 draw 取均值才是 3.0x 方差缩减（sd 0.978%、MDE90 2.86pp、
+P(pass|no change) 5.78%→0.32%）。111224 是 18 个里唯一同时满足 median>1.0 与 ≥1.03 的同 sha draw
+（只因无关的 `ttft_cv=0.090>0.08` 被挡），经验假接受率 ≥1/18，用档案自己的产物反证了已发布的 0.003。
+下一轮若要做这件事，先跑「同 sha 连续 3 次」测 sd 落在 0.978% 还是 1.694%，再动 `decide()`。
+
+### §7.387.F 两条未批准但已复核的真发现（下一轮的现成入口）
+
+**lane G：A23 一格都没验过。** `check_evidence.py` 的 `check_trend_report` 声称逐格校验
+`PERF_TREND.md`，本轮实测复核它的计数器：`trend-report: 0 report(s) considered, 0 value(s) re-derived
+from the ledger, 0 matched, 1 unreadable`——**0/1216 行、0/9728 格**，而同一份运行仍然
+`ERRORS: 0 / WARNINGS: 508 / RESULT: PASS`。两个独立缺陷叠在一起：
+
+1. 扫描单位错了：它把「物理行」当成「表格行」，而写者 `benchmarks/make_trend.py:198` 只转义 `\|`、
+   不转义 `\n`，所以 10 条 reason 含换行的 ledger 行被渲染成多行（232842 的 reason 有 14 个换行，
+   `PERF_TREND.md:1213-1227` 是「一行」15 个物理行），扫描器在第一个被包裹的单元格处 `break`，
+   1189 行后停住，`len(rows) != len(entries)` 直接走 unreadable 分支。
+2. 读不懂是**静默**的：unreadable 只做 `trend_counts[3] += 1; return`，不往 `rep` 里加 finding，
+   docstring 承诺的 `A23-trend-report-unreadable` 这个 slug 在整个文件里**一次都没被 emit 过**，
+   而 A278 只复核 arm id，不复核 `Codes:` 行，所以这个「承诺」从来没被武装。
+3. 更糟的是 `tests/test_check_evidence_trend_report.py:158-165` 把 fail-open 钉成了**正确行为**
+   （断言 `rep == []`、`counts[3] == 1`）。
+
+独立证人：A192（`check_trend_summary`）用不换行的扫描读同一页，打印
+`trend-summary: 1 page(s) read, 4 claim(s) recomputed, 0 ... disagree`，即它看得见 1216 行；把 A23 的
+扫描接上续行后重放得到 1216 行 / 9728 格 / 0 drift——**文档是对的，是校验器一直没看**。这与 §7.374
+（A161 把「没有戳」和「读不懂戳」折成同一个 None，越界的行从分母里消失）是同一类：分母被悄悄缩小。
+
+**lane C：panel-plan 缓存键不含 shape。** `linear.py:109` 的键是 `(weight.data_ptr(), bias is None)`，
+同一 storage 的更窄视图会命中宽权重的计划并静默返回更宽的 `out_features`（实测
+`wide(4096,8)` 之后 `narrow(0,0,1024)` 返回 `(1,4096)`，与 `F.linear` 的最大差无异常抛出）。
+仓库自己已经在 `tests/test_linear_panel_plan_cache.py:152-176` 用 `strict=True` 的 xfail 钉住了它，
+reason 里写着「when a shape-complete key lands this becomes XPASS」。修法是把 shape 纳入键并翻这个 xfail；
+算术代价 54 us/步（键构造 + 哈希 0.216→0.455 us / 0.265→0.502 us × 113 次调用），即 0.085% 的 b1 步，
+**不是性能项**，不能拿它去烧门禁。两条都不在本轮落地：一轮一个变量，而且 G 要改 28k 行 checker 的
+「行」定义 + 一个已有契约，值得单独一轮。
+
+### §7.387.E 时间盒
+
+同样远超声明值（8 个 lane 并发 + 全量套件 1200 s 量级），照实记；没有与门禁并发的微基准（本轮无门禁）。

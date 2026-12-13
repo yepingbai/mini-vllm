@@ -326,6 +326,10 @@ def test_the_writer_refuses_an_unanchored_record_before_any_write(publishable, m
 def test_check_mode_never_writes_the_stamp(publishable, monkeypatch):
     monkeypatch.setattr(pp, "run_tree_problem", lambda run_id: None)
     monkeypatch.setattr(pp, "stale_derived_paths", lambda provenances: [])
+    # The fixture fabricates a registry, so the pin invariant (derived G4 set vs
+    # MEASURED_UNSTABLE) is not its subject and would refuse before the stamp;
+    # the pin has its own tests in test_prelease_pin_preflight_precedes_freeze.py.
+    monkeypatch.setattr(pp, "unstable_pin_problem", lambda registry: None)
     monkeypatch.setattr(sys, "argv", ["prelease_publish.py", "--run-id", "134302", "--check"])
     assert pp.main() == 0
     assert json.loads(publishable.path.read_text(encoding="utf-8")) == {"head": publishable.head}
