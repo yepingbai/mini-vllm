@@ -7,7 +7,7 @@
 
 - 最近 accepted：`033005`，perf_index **1.100**
 - 累计 accepted 倍数（几何链乘，非端到端）：**2.837×**——11 版逐轮同轮 ABBA 比值连乘，非端到端 A/B；端点实测 2.01×（95% CI 1.90–2.11，gates/204001）
-- accepted / 总轮次：**11 / 1205**
+- accepted / 总轮次：**11 / 1206**
 - 最新 B1：**15.94 tok/s**；B8：**78.76 tok/s**；prefill512 TTFT：**902 ms**
 
 ## perf_index 曲线
@@ -1302,6 +1302,7 @@ TL 批的是 `lane7-030321-row-dependent-decode-panel-count`：把 `mini_vllm/la
 | 1203 | `121713` | 2026-12-13T12:46:28 | rejected | 1.000 | — → — | — → — | — → — | None/None | no_gate: the approved variable is one publish-time refusal predicate in scripts/prelease_publish.py's run_tree_problem, which is evidence tooling outside TIMED; it changes which tree may be stamped, not a measured path. |
 | 1204 | `124959` | 2026-12-13T13:25:50 | rejected | 1.000 | — → — | — → — | — → — | None/None | no_gate: variable is in scripts/ (outside TIMED), perf_index=1.0 |
 | 1205 | `133005` | 2026-12-13T14:23:49 | rejected | 1.000 | — → — | — → — | — → — | None/None | no_gate: variable is in scripts/ (outside TIMED), perf_index=1.0; G5 accepted rows now require the receipt to name their own proposal |
+| 1206 | `143245` | 2026-12-13T15:18:34 | rejected | 1.000 | — → — | — → — | — → — | None/None | no_gate: the round's only variable is a ledger identity check (--branch must equal comparison.candidate.branch), so nothing here can move a tok/s; the five TIMED lanes were measured read-only and report no gate-visible lever |
 
 ## 读图规则
 

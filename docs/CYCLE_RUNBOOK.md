@@ -38580,3 +38580,124 @@ M2，即分支与 prerelease 在同一处收束；`main` 未动（仍是 `882232
 多了一层——M1 切出来之后、amend 之前，`scripts/record_ledger.py` 因一句 docstring 与跑过的字节不同（三个测试文件
 相同），改完重跑三个文件 `43 passed` 才 amend，所以「跑过的字节 = 提交的字节」在测试与判据上成立、在那一句散文上
 不成立，已写进 §7.375.E 与 `no_gate.json` 的 `test_suite.note`。
+
+## §7.376 台账行的分支是自由字符串，没人拿它和被复印的 candidate 比：`--branch main` 能把一份分支上的测量记成 main 上的（cycle 143245，2026-12-13 14:44，agent1）
+
+### §7.376.A 缺陷
+
+台账行同时携带**两个分支**：一个是操作者手打的 `--branch`，一个是 `record_ledger.py` 从 `comparison.json` 里整块复印进来的
+`candidate` 块里的 `branch`——后者是 `run_gate.py:579` 在**被测的那棵树上** `git rev-parse --abbrev-ref HEAD` 采样、`:608`
+写进工件的，也就是真正被测的那条分支。改前的写者里 `branch` 只有两处：`:471` 的 `add_argument("--branch", required=True)`
+与 `:540` 的 `"branch": args.branch`，全是**自由字符串、零校验**；`:559` 的 `"candidate": comparison.get("candidate")` 把
+工件块原样搬进行，两个字段从此并肩存放，而全仓没有任何一处比较它们。
+
+后果不是纸面风险。本轮在 `/tmp/rel143245` 的影子仓里用 033005 的真实 comparison（`candidate.branch =
+bench-dev-improved-033005-agent1`）配 `--branch main` 跑旧代码，它照常写出了一行 `decision=accepted`、
+`perf_index=1.0995`、`G2/G3` 双真、`accuracy=12/12` 的记录：行的顶层说本轮在 `main` 上跑，行里复印的工件说在分支上跑。
+`accepted` 行会被冻进 `benchmarks/results/versions/vNNN/`，所以那个分支是**此后每个读者被告知的测量环境**的一部分，
+而它可以是错的。
+
+### §7.376.B 普查：五条读者臂都读它，没有一条把两个字段对照
+
+- **A162**（`scripts/check_evidence.py:14440` `check_candidate_identity`）确实要求「工件的 candidate 块」与「行的
+  candidate 块」三字段（`repo`/`branch`/`sha`）逐字相等——但行里那一块就是 `:603` 从该工件复印的，所以对 `branch`
+  这个字段而言它是**同义反复**；该臂自己的 docstring 也承认「nothing compares the artifact's `candidate` block against
+  the row's own top-level fields」。
+- **A55**（`:5820` `check_ledger_branch_exists`）只问「这个 ref 在不在」（`:5868` 的 `if branch in refs`）——一条错但存在的
+  分支照样绿。
+- **A313**（`:18524` `check_ledger_branch_present`）同样只查本地 ref 存在性，且会跳过不合周期命名格式的分支。
+- **A311**（`:18393` `check_ledger_branch_stamp`）只从 `branch` 里抠出周期戳与 `run_id` 对照——同戳的别的周期分支是绿的。
+- **A137**（`:12356` `check_accuracy_branch`）把行的 `branch` 与 `accuracy.json` 的 `git_branch` 比，那是**另一个工件**，
+  挡不住「行与门禁被测树不一致」。
+- 发布侧：`scripts/check_release_state.py:3` 明写「the branch is reported, never asserted」；`prelease_publish.py` 的
+  `source_drift_problem` 只用 `HEAD` 绑定发布自有路径；`make_dashboard.py:241` 把 `branch` 原样搬到看板上展示。
+  也就是说错绑**既不会被抓，也不会被发布链拦**。
+
+所以这是一条「文档承诺 vs 代码行为」的对立：`docs/RELEASE_STANDARD.md:495` 的行样例把 `"branch":
+"bench-dev-improved-113000-agent1"` 钉成契约的一部分，读的人有理由相信它是被测分支；写的人却可以从 argv 里随便填。
+
+### §7.376.C 修法
+
+`scripts/record_ledger.py` 增加 `branch_identity_mismatch(comparison, branch)`，紧邻既有的两条身份判据
+（`citation_identity_mismatch` 的跨轮 comparison、`accuracy_identity_mismatches` 的 G2 绑定），在写盘之前拒写：
+
+- comparison 的 `candidate.branch` 是**非空字符串**且与 `--branch`（strip 后）不一致 → `SystemExit`，消息同时给出
+  收到的 `--branch` 与工件里的 `candidate.branch`；`--branch` 为空时单独一句话（fail closed，不把空串当「没声明」）。
+- `candidate` 缺席、`branch` 键缺席、`branch` 不是字符串、`branch` 是空白串 → **不猜、不作判断**，回到今天的行为。
+  `no_gate` 行的 `candidate` 就是 `null`，本轮自己那行走的正是这条分支。
+- 判据通过后把 `args.branch` 存成 strip 后的值（`args.branch = args.branch.strip()`），免得「比较用一个值、落盘用另一个值」
+  的缝隙重新打开；`test_a_matching_branch_records_the_artifacts_string` 用 `"  <branch>\n"` 输入钉住它——写出的行里
+  `branch` 与 `candidate.branch` 都是**工件的原字符串**，不是带着补白的 argv 原文。
+
+rejected 路径不受影响：历史 rejected 行写的是 `REJECTED`、`APPROVED_ONE` 这类词，身份规则不该去管它们；本轮也**没有**
+给 rejected 加规则（写者里 accepted/rejected 的分叉仍在 G1–G5 那段，判据在更早的入口）。
+
+### §7.376.D 红→绿，以及哪些红是真红
+
+新用例 `tests/test_ledger_branch_binding.py`（11 条：矛盾拒写且不落盘、空 `--branch` 拒写、`"  main\n"` 这种补白拒写、
+逐字相等才写、四种「没声明」形状仍写、`decision=rejected` 下规则同样生效、以及一个直接钉 `branch_identity_mismatch` 的
+单元用例）。改前 `6 failed, 5 passed`（`RED_EXIT=1`，`dsh_output/143245/prod/red_before.log`）。六条红里 **5 条真的写出了
+`ledger/999245.json`**（日志里每条都有 `wrote .../999245.json` 那一行）：三条「本该拒写」的（`main`、空串、`"  main\n"`）
+在旧代码上照常落盘——这就是实质缺陷本身，不是断言先拦；`test_a_matching_branch_records_the_artifacts_string` 落盘但把
+**带补白的 argv 原文**写进了行（`row["branch"] == TIMED_BRANCH` 因此红）；`test_the_rule_is_unconditional_not_merely_accepted`
+写出了一行 `rejected` 的错分支行。第 6 条 `test_the_predicate_itself_skips_an_artifact_without_a_string_branch` 是
+`AttributeError: module 'scripts.record_ledger' has no attribute 'branch_identity_mismatch'`——结构性的红（函数还不存在），
+如实记在这里，不当成行为证据。
+改后 `11 passed`（`GREEN_EXIT=0`，`green_after.log`）。
+
+收紧的直接后果必须记：4 条**既有正向**用例由绿转红，而它们不是回归，是**夹具自相矛盾**——
+`tests/test_ledger_g2_gate.py` 的 `test_a_stale_payload_cannot_be_recorded_as_accepted` /
+`test_a_rejected_row_records_which_identity_was_unbound` / `test_a_matching_real_payload_still_records_accepted` 与
+`tests/test_record_ledger_atomic.py` 的 `test_recording_another_cycles_comparison_is_refused` /
+`test_the_rows_own_comparison_is_accepted` 都拿真实的 `gates/172002/comparison.json` 当输入，却写 `--branch b` 或
+`--branch bench-dev` 这种占位值——正好是本轮要拒的那种行。修法：夹具的 `--branch` 改成它自己那份 comparison 的
+`candidate.branch`（`bench-dev-improved-172002-agent1`；`_run_payload` 直接读 payload 的 `candidate.branch`，缺席才回落
+`"b"`），每条断言的**意图**一字未改：G2 的精度判定、跨轮 comparison 的 run-id 拒绝、原子写各自还在检同一样东西。
+这与 133005 给 G2/G3 夹具补 `--proposal-id` 是同一形状——收紧一条写者规则，代价就是给「顺手写的占位值」补上被收紧的前提。
+
+### §7.376.E 工序与全套件口径
+
+八份只读提案先落盘 `dsh_output/143245/lane{A..H}/proposal.json`（14:44:20 之前，八份全到、无缺号），随后
+`.orchestrator/proposals/143245/{proposals.json,agent1.json}` 与 `.orchestrator/tl/143245.json`（`decided_clock` 14:44:38，
+同一进程写），第一次改仓内文件在其后——所以本轮 `code_existed_at_decision_time=false`、`decision_precedes_b1=true`
+是文件 mtime 实测，不是补记。
+
+全套件在施工工作树上跑一次：`env -u MINI_VLLM_PREFILL_THREADS python -m pytest -q -p no:cacheprovider`，
+`4895 passed, 1 xfailed, 1 warning in 1196.66s (0:19:56)`，`FULL_SUITE_EXIT=0`，日志 `dsh_output/143245/prod/full_suite.log`；跑之前
+`benchmarks/results/gates/143245/` 尚不存在（§7.364.H）。基线 133005 是 4884 passed / 1 xfailed，本轮新增 11 条、
+另两个文件只改夹具，期望 4895。跑完之后、切 M1 之前有一处**散文改动**，如实记：新代码与测试模块 docstring 里的三个行号是从提案里抄的**改前锚点**
+（`:471` / `:540` / `:559`），而新函数插在 `:356`，提交后的文件里它们是 `:508` / `:584` / `:603`；跑完后改成提交后的锚点，
+重跑了 13 个相关文件 `160 passed`（`green_after.log`）。所以「跑过的字节 = 提交的字节」在**函数体与断言**上成立、在两处
+docstring 的行号散文上不成立（与 133005 的 §7.375.E 同一形状）。本轮也**没有**在跑前留 `pretest_snapshot.txt`
+（133005 有），替代证据是 `suite_bytes_snapshot.txt`：套件结束后立刻记的四个文件 sha256 与 `git write-tree`
+（`7a655222`），与 M1 的树 `63217d54` 的差正是那一处 docstring 散文。
+
+### §7.376.F 队列（下一轮起）
+
+1. **`decode-sampling-143245-top-p-row-noop`（本轮最强发现，仍不是本轮变量）**：`_apply_top_p` 的 `top_p >= 1.0` 快路径是
+   **批级**的（`.all()`），只要批里有一行 `top_p < 1`，所有 `top_p == 1.0` 的行都要过核掩码；判据
+   `(probs.cumsum(-1) - probs) > top_p` 拿 fp32 独占前缀和与精确 `1.0` 比、零容差，于是尖峰行的尾部被整片判 `-inf`。
+   本轮用**真实 logits** 复现：139,528 / 151,936 个 id 保留，24,170 个被丢掉，携带 3.16e-5 的真实质量；同一行在
+   全 `top_p==1.0` 的批里一个都不掉。修法一行（`drop &= (top_p < 1.0).unsqueeze(1)`）。**为什么不本轮做**：门禁全用例
+   贪心，`sampler.py:145` 在 `_apply_top_p` 之前 return，量到 1.000；只能等维护者批准的 no_gate 正确性构建，或与一个
+   真能动的量配对。**下一轮首位**。
+2. **`attention-kv-143245-no-mutating-block-table-clamp`**：`attention.py:343` 的 `.to(torch.long).clamp_(min=0)` 在 int64 块表上
+   原地改**调用方**的 `context.block_tables`（28 层每步写同一个张量，把 `-1` 哨兵改成块 0），今天只因
+   `prepare_block_tables` 固定 int32 而侥幸。bit-exact、非量化、TIMED——所以同样量到 1.000，需要与 laneE 同一个裁决。
+   与它**必须一起审计**的是 laneB 报出的那条：`_cache_view` 在 **420/420** 次 decode_b1 调用上返回 `None`（碎片表
+   `[0,1,2,55,56]`），也就是 `model_runner.py:412-413` 的 batch-1 镜像跳过建立在一个**假前提**上；修复后 b1 上限
+   65.3→57.9 ms（**b1 1.1287×，geomean ≈1.041**）。这条的机制可能在已记录的 1.0257 读侧门之外，**先重审那道门再动工**。
+3. **`prefill-sched-143245-admission-headroom`**：`_schedule` 给新人做预算时不把驻留行的**下一块** decode 算进占用，
+   于是刚接进来的请求下一步就可能被抢占、整段 prefill 白做。三组 gate trace 有无改动**逐字段相同**
+   （16/128/15、16/1024/120、1/512/0，preemption 0，峰值 5/40/17 块共 256），17409→16384 的丢 token 只出现在 16×1024
+   扫描里。TIMED，排队。
+4. **`linear-143245-panel-plan-shape-complete-key`**：plan-cache 的键只有 `(weight.data_ptr(), bias is None)`，同一 storage 的
+   窄视图会命中旧 plan（静默返回 4096 宽而不是 1024）；验收已预登记 strict xfail。predicted 0.9994×，TIMED。
+5. **`memory-143245-one-budget-pool-first`**：池与镜像两本账（0.5·available 只约束池），需要维护者为容量语义签字；
+   顺带更正 001511 的 OOM 说法（超配违反旋钮，不可能越过物理内存），块表构造实测 33.6 µs/step = 0.033%。
+6. **`correctness-143245-ban-row-attribution`**：`min_tokens` 的 ban 行归属，两处突变在 12 条既有 + 101 条 sampler 测试下
+   全绿却是错的。真、便宜、非 TIMED；价值排序在 2 之后。
+7. 承前队列未变：A243 从 `changed_files` 自算 TIMED 交集（laneF：`check_evidence.py:23628` 的 `hit` 是**照抄 witness**，
+   `:23613` 在解引用之上 `continue`，所以 1058 条声明行里 208 条带非字符串 proof 的永远到不了 witness）、`seed-replay` 的
+   承重断言、`get_rope` 的 `lru_cache` 缺 device 键、`gates/135001-r2/step_profile.py` 的 `"mm" == n` 归账错误、
+   以及 `exact-rows 2/3/4`（同一变量第四次，`5/6/7` 的差是线程数伪影，那条收紧**不安全**，不要再提）。
