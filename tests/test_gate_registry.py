@@ -135,6 +135,17 @@ MEASURED_UNSTABLE = (
     # registry after the only suite that could have caught the stale literal.
     # 203837's suite is what surfaced it (1 failed, 4945 passed).
     "191509",
+    # 225740: a correctness-only round whose bool prompt-token guard is a real
+    # fix with accuracy 12/12, but the perf claim resolved nothing --
+    # perf_index 0.9952 (b8 82.7785->81.8926) sits inside the A/A null band and
+    # three ttft CV guards fired on a rising load (b8 baseline 0.089, b1
+    # baseline 0.083, b1 candidate 0.082, all over 0.08), with rounds
+    # 1.000/1.031/0.981/0.971 not consistent.  G4 is false for a *measured*
+    # reason, which is what this list means.  Same publish-ordering bug as
+    # 191509 above: `prelease_publish.py` rebuilds gate_registry.json after the
+    # suite has already run, so a cycle that lands a G4=false row reds the next
+    # cycle's suite.  cycle 000158's second full-suite pass surfaced it.
+    "225740",
 )
 
 
