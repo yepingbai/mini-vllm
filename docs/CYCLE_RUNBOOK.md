@@ -40684,3 +40684,107 @@ post-freeze draw 重算 n=15/1.002031/1.4280%/bounds FALSE）；panel-plan 缓�
 
 同样远超声明值（8 个 lane 并发 + 全量套件 1200 s 量级），照实记。本轮无门禁，所以没有微基准与门禁
 并发；全量套件单轨运行，其间没有 lane 存活。
+
+### 7.390 一条 `break` 就是一次放行：A23 在整份归档上比对了 0 个单元格却报 PASS（`scripts/check_evidence.py:29296`），以及 §7.389 的两处订正
+
+#### §7.390.A 缺陷表
+
+| 项 | 内容 |
+| --- | --- |
+| 位置 | `scripts/check_evidence.py` 的 `check_trend_report`（`:29239`），行解析循环 `:29296-29312`，计数灭口分支 `:29309-29313`，短行分支 `:29345-29350` |
+| 声明 | docstring `:29248` 写死了两个 code：`A23-trend-report-drift` 与 `A23-trend-report-unreadable` |
+| 实际 | 解析循环遇到第一条不以 `|` 开头的行就 `break`；`len(rows) != len(entries)` 时只 `trend_counts[3] += 1` 然后 `return`，**没有任何 `add()`** |
+| 后果 | 今日归档 `PERF_TREND.md` 有 1219 行数据、`benchmarks/ledger/` 有 1219 个 `.json`，但第 1189 行（run_id `232842`）的 `reason` 单元格里带真实换行，把表格撑出约 30 行续行 ⇒ 解析停在 `rows=1189` ⇒ 每轮都走灭口分支 ⇒ **A23 对整份历史比对了 0 个单元格**，而 `RESULT` 由 `rep` 推出，于是照常 `PASS` |
+| 为什么危险 | `RESULT` 只看 `rep`，不看计数器。计数器说「1 unreadable」，屏幕上却是 `0 report(s) considered, 0 matched` 加一个绿色的 PASS：唯一一条能发现 PERF_TREND 被改脏的臂，用它自己最该报警的那种方式安静地关掉了 |
+| 归属 | 上一轮 §7.389 把它列为「继续携带」（当时行号记为 `:29296-29298`、`:29309-29312`），本轮 lane G 复现并定位到换行续行这一根因 |
+
+这条缺陷的形状与 §7.389 的 A21 完全同族：**声明了 `-unreadable`，可达分支却只动计数器**。区别在于 A21 只是「少报一条」，A23 是「整条臂空转」。`-unreadable` 系列的共同病根是：一个读不懂自己主体的臂**没有验证任何东西**，所以它必须产出一条 finding，而不是把计数加一就继续。
+
+#### §7.390.A.1 对 §7.389 携带条目的两处订正（复核后不落）
+
+**A84 不是现症。** §7.389 写 `check_post_freeze_append` 只读 `block['draws']`（导致 n=4/mean 1.012612 与 15 个同 sha draw 重算的 n=15/1.002031 打架）。本轮现场复核：该臂现在从 `draws` 重算 n/mean/min/max/sample_sd，live 输出是
+
+```
+post-freeze-append: 1 calibration file(s) read, 14 identit(ies) replayed, 0 drift
+```
+
+即 14 条身份全部重放、0 漂移。lane G 独立复核结论同样是 A84 CLEAN。**该条从携带清单移除**，不再作为下一轮入口。
+
+**A23 的行号订正。** §7.389 记的 `:29309-29312` 是灭口分支本体，`:29296-29298` 是 `if not header_seen: continue` 附近；真正的 `break` 在 `:29312`，而丢行发生在 `:29311`（`if line.startswith("#"): break` 之前那条对非 `|` 行的处理缺失）。修完后行号整体下移，本节的引用以修后文件为准。
+
+#### §7.390.B 修法，以及它为什么可以进 no_gate 轮次
+
+一处函数、两个 hunk，都不改任何阈值、容差、分母或总体：
+
+1. **解析改成分行状态机。** 数字开头的行开一条新 row（`re.match(r"^\|\s*\d+\s*\|", line)`）；`| ---` 分隔行跳过；`#` 开头的标题**结束**表格；其余任何非空行都**追加到上一条 row 的最后一格**（`rows[-1][-1] = (rows[-1][-1] + " " + line.strip()).strip()`）。这正是 `make_trend.py` 的写者行为：`reason` 是从 ledger 逐字复制的，带换行就会撑开表格，续行属于上面那一行，不是「表格变短了」。
+2. **读不懂就报，不再灭口。** 行数对不上时，除 `trend_counts[3] += 1` 外还 `add(rep, "trend", "ERROR", "A23-trend-report-unreadable", ...)`，消息里写明「report yields N numbered row(s) against M ledger entr(ies)」；短行（`len(cells) < 11`）分支同样发 `A23-trend-report-unreadable` 并点名行号、run_id 与实测格数。两条都以 `continue`/`return` 收尾，不新增比对面。
+
+**为什么这是 no_gate 而不是门禁轮。** `mini_vllm/`、`benchmarks/bench_gate.py`、`scripts/run_gate.py` 一行未改（`git status --porcelain` 只有 `scripts/check_evidence.py` 与 `tests/test_check_evidence_trend_report.py`），所以本轮**没有变量被测量**，`perf_index` 只能是 no_gate 哨兵 1.0，写成「NOT MEASURED」而不是任何读数。`scripts/check_evidence.py` 在 TIMED 之外（它是校验器，不进推理热路径），历史上一律按非计时改动处理。
+
+**修法在健康归档上是惰性的（先探针，后实现）。** 先用一个 scratch 脚本把修正后的解析跑一遍：1219 行与 1219 条 ledger 逐条 1:1 绑定，`number`/`run_id`/`created_at`/`decision`/`perf_index`/`accuracy`/B1/B8/prefill **0 漂移**。也就是说这次改动不会让任何历史行突然「漂移」，它只是让本来就应该发生的比对真的发生。
+
+#### §7.390.C 红先与变异（实测，不是假设）
+
+**红先**（未打补丁的基线）：`git archive bd8ae683` 解到 `/tmp/base064215`，把新的测试文件拷进去跑，得到 `2 failed, 8 passed in 0.84s`。修完的树上 `10 passed in 0.76s`（该文件从 9 条测试变 10 条）。
+
+两个红点各自对应一个 hunk：
+
+- `test_a_report_with_an_extra_row_is_unreadable`（**翻转**）：上一轮它钉的是「多一行要静默跳过」，现在钉 `counts[3]==1`、`counts[0]==0`、`len(rep)==1`、`rep[0]["level"]=="ERROR"`、`rep[0]["check"]=="A23-trend-report-unreadable"`、消息里含 `"2 numbered row(s)"` 与 `"1 ledger entr"`。这就是把 fail-open 的既有用例翻成 fail-closed。
+- `test_a_wrapped_reason_cell_does_not_blind_the_arm`（**新增**）：两条 ledger 行，第一条 report 行的 `reason` 里嵌真实换行续行，第二条 `perf_index=1.031` 而 ledger 是 `1.097`；断言 `counts[0]==1`、`counts[3]==0`、恰好一条 `A23-trend-report-drift`，且消息里同时出现 `"1.031"` 与 `"1.097"`——即续行不再让后面那一行消失。
+
+**三个变异见证**（每次改完从 `/tmp/ce_good.py` 还原，确认树干净）：
+
+| 变异 | 结果 | 说明 |
+| --- | --- | --- |
+| 解析换成 `line.startswith("|")`（不区分数字行） | `10 passed` | 不是行为回归：今日归档里没有以 `|` 开头的续行，替换后行数仍对得上 |
+| 把 `break` 恢复到第一条溢出续行处 | `1 failed, 9 passed` | 失败者 `test_a_wrapped_reason_cell_does_not_blind_the_arm` |
+| 删掉行数不匹配分支里的 `add(...)` | `1 failed, 9 passed` | 失败者 `test_a_report_with_an_extra_row_is_unreadable` |
+
+前两个变异合起来说明：新测试确实各自钉住了一个 hunk，而不是被另一个 hunk 顺带满足。
+
+#### §7.390.D 现场：修前/修后的两行输出
+
+修前（`scripts/check_evidence.py` 未改，同一棵树、同一份归档）：
+
+```
+trend-report: 0 report(s) considered, 0 value(s) re-derived from the ledger, 0 matched, 1 unreadable
+...
+RESULT: PASS
+```
+
+修后：
+
+```
+trend-report: 1 report(s) considered, 10977 value(s) re-derived from the ledger, 10977 matched, 0 unreadable
+...
+ERRORS: 0   WARNINGS: 512   RESULT: PASS
+```
+
+10977 = 1219 行 × 9 个逐行比对字段（number/run_id/created_at/decision/perf_index/accuracy/B1/B8/prefill）再加汇总块的 6 次独立见证。本轮自己的账本行落盘后归档变成 1220 行，同一棵树上的输出是 `1 report(s) considered, 10986 value(s) re-derived from the ledger, 10986 matched, 0 unreadable`——差别只有那一行，0 漂移不变。修前这 10977 次比较**一次都没有发生**，而屏幕上写的是 `0 matched`——这一行本身就是缺陷的自白，只是没有人读它，因为 `RESULT` 不读它。
+
+#### §7.390.E 本轮没有烧门禁：八条 lane 的算术账
+
+8 条 lane 全部返回（8/8），全部是只读提案。**没有一条构造出高于 1.03 的单一变量**，每条的封闭值都记进了 `benchmarks/results/gates/064215/proposals_decision.json`：
+
+- **A（attn/kv）**：合法上限 **1.00512**；把正确性全删掉的非法上限也只有 1.02329。b8 要过线需要在 attention/KV 里省出 8.50 ms，是整条 lane 预算 6.68 ms 的 **127%**。
+- **B（gemm/linear）**：实测——LM head 的 `_panel_plan` 缓存（`embed_head.py:72`，`cache=None` → `self._linear_cache`）把 7.111 µs/次降到 0.316 µs/次命中，每步省 6.79 µs ⇒ index **1.000060**；外加 `linear.py:109` 缓存键补 shape/stride。**这是计时路径，过不了门禁**，且效应落在 A/A 零假设带（0.9694–1.0290）内。
+- **C（runtime/threads）**：每步 host 尾部全部 0.504 ms ⇒ 上限 **1.00435**；b1 读墙最好情况 1.0289，仍在零假设带上沿 1.0290 之下。弃权。
+- **D（prefill/sched）**：scheduler + postprocess 每步 0.031 / 0.053 ms ⇒ 上限 **1.00012**；附带发现 `scheduler.py:179` 是无测试的防御性分支，不是错误行为。弃权。
+- **E（decode/sampling）**：sampler + detok 在 b1 是 0.2469 ms ⇒ 上限 **1.00103**；argmax 已有 91% 关闭。NO-GO。
+- **F（memory/capacity）**：提出拒绝 block-table 的 `-1` 空洞——`_gather_cached`（`attention.py:184-193`）与 `_naive_decode`（`:343` 的 `clamp_(min=0)`）——**改的是计时路径**，无法作为 no_gate 落地。
+- **G（verification）**：本轮落地的 A23 缺陷，带实测红先。
+- **H（api/server）**：`scripts/prelease_publish.py` 的 `--commit` commit-sweep 拒绝在 `:1826-1835`，把所有写（0g 戳 `:1651`、vNNN 冻结 `:1676`、registry `:1709`、trend `:1721`、dashboard `:1736`）甩在身后；提出搬到 `:1643` 之后的 preflight。是真缺陷、可施工，但本轮让位给更窄的一条。
+
+TL 的判定是 `APPROVED:A23-trend-report-never-compares`（lane G），其余 7 条不批：B 与 F 动计时路径、且预测效应深在零假设带内；A/C/D/E 是算术封闭与弃权；H 是更窄的真缺陷，留给后续轮次。
+
+#### §7.390.F 未批准但已复核的真发现（下一轮的现成入口）
+
+**lane H：`--commit` 的 commit-sweep 拒绝发生在所有写之后。** 提案 `PROP-064215-api-server-sweep-refusal-preflight`，修法是纯搬移（移到 `:1643` 之后、0g 戳 `:1651` 之前，保留 `if args.commit:` 与 `exit 3`），已备 4 条测试计划，红先 T1/T2 已设计。与 §7.389 的 lane H 是同一类「先写后拒」，两轮都因一轮一变量而被推迟。
+
+**lane F：paged-read 的 `-1` 空洞。** `_gather_cached`（`attention.py:184-193`）与 `_naive_decode`（`:343`）对非法 block id 的处理是静默读到第 0 块而不是拒绝。需要一轮门禁可用的窗口，或一次显式的决策，才能落地。
+
+**携带（未批、未变）**：panel-plan 缓存键不含 shape（`linear.py:109-113`，strict xfail 钉住，+2.35 µs/步，属正确性）；A273 `check_ledger_accuracy` 声明 A16 却报 A17；`scripts/check_evidence.py` 里 `-unreadable` 家族仍有约 16 条臂在 docstring 里声明、臂内不 emit（本轮修掉的是 A23 这一条）。
+
+#### §7.390.G 时间盒
+
+同样远超声明值：8 条 lane 并发 + 全量套件 **4978 passed, 1 xfailed in 1228.35s**（0:20:28），单轨运行，其间没有 lane 存活。本轮无门禁，所以没有微基准与门禁并发，也没有任何计时读数被写进账本——`perf_index=1.0` 在本轮的含义只有「NOT MEASURED」。

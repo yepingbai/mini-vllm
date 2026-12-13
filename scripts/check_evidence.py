@@ -29256,6 +29256,16 @@ def check_trend_report(rep, paths, trend_counts=None):
     the writer's ``(canonical ...)`` suffix, so it is matched by its prefix.
     Codes: ``A23-trend-report-drift`` and ``A23-trend-report-unreadable``.
 
+    A row's ``reason`` cell is copied verbatim from the ledger, so a reason that
+    contains real newlines wraps the table into continuation lines that do not
+    start with ``|``.  Those lines belong to the row above: a numbered line
+    starts a row, a heading ends the table, and any other non-blank line is
+    appended to the row it wrapped out of.  A report that still cannot be bound
+    row for row -- one row too many, too few, or too short to read -- is a
+    finding (``A23-trend-report-unreadable``), never a silent skip: an arm that
+    cannot read its subject has not verified it, and this one compared nothing
+    at all for the whole archive while reporting PASS.
+
     ``trend_counts`` is [reports, values compared, matched, unreadable].
     """
     trend_counts = trend_counts if trend_counts is not None else []
@@ -29296,14 +29306,31 @@ def check_trend_report(rep, paths, trend_counts=None):
         if line.startswith("| # | run_id |"):
             header_seen = True
             continue
-        if header_seen and line.startswith("| ---"):
+        if not header_seen:
             continue
-        if header_seen and line.startswith("|"):
+        if line.startswith("| ---"):
+            continue
+        if re.match(r"^\|\s*\d+\s*\|", line):
             rows.append([c.strip() for c in line.split("|")])
-        elif header_seen and rows:
+            continue
+        if line.startswith("#"):
             break
+        if rows and line.strip():
+            # The writer copies a ledger row's ``reason`` verbatim, so a reason
+            # that contains real newlines wraps the table: the spill lines do
+            # not start with ``|``.  They belong to the row above, not to a
+            # shorter table -- breaking here is what made this arm compare
+            # nothing at all for the whole archive once row 1189 carried a
+            # multi-line reason.
+            rows[-1][-1] = (rows[-1][-1] + " " + line.strip()).strip()
     if not header_seen or len(rows) != len(entries):
         trend_counts[3] += 1
+        add(rep, "trend", "ERROR", "A23-trend-report-unreadable",
+            f"benchmarks/results/PERF_TREND.md cannot be bound to the ledger it "
+            f"projects: the report yields {len(rows)} numbered row(s) against "
+            f"{len(entries)} ledger entr(ies); a report this arm cannot read is not "
+            f"a report that agrees, and the stale cell it would hide is the only "
+            f"thing A23 exists to catch", tpath, loc(tpath, "table"))
         return
     trend_counts[0] = 1
     out = []
@@ -29318,6 +29345,11 @@ def check_trend_report(rep, paths, trend_counts=None):
     for index, (cells, entry) in enumerate(zip(rows, entries), start=1):
         if len(cells) < 11:
             trend_counts[3] += 1
+            add(rep, "trend", "ERROR", "A23-trend-report-unreadable",
+                f"benchmarks/results/PERF_TREND.md row {index} "
+                f"({str(entry.get('run_id') or '')!r}) carries only {len(cells)} cell(s) "
+                f"where the table's header promises 11; a row too short to read is not "
+                f"a row that agrees with its ledger entry", tpath, loc(tpath, "table"))
             continue
         rid = str(entry.get("run_id") or "")
         compare(f"row {index} number", cells[1], str(index))
