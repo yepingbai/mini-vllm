@@ -39817,3 +39817,102 @@ G4 自己的定义在 `docs/RELEASE_STANDARD.md:321` §5：元数据完整（com
 A 1.0003（greedy 下采样元数据白建）、B 1.019（b8 KV 读路径已到底）、C 1.0227（建议关闭 lane C）、D 1.085 nominal / 1.031 去偏 / 1.019 悲观（核心成本来自 loadavg-12.2 的 pre-mirror profiler，与轮内 16 线程实测差约 8 倍）、E 1.0035、F 1.0（4 轮 MDE 1.0309 > 1.03 bar）、G 1.0（`LLMEngine.add_request([])` 静默读到别的请求的 logits 行——**下一轮第一个候选**，但 `mini_vllm/` 在 TIMED 内，落地必须真打门禁）。七条全部低于 bar，因此本轮没有可测变量。
 
 ref：base `f260490de1b7fe94ffd34df5c931b3f09a1d5da6`，分支 `bench-dev-improved-215217-agent1`（无提交），账本行 `benchmarks/ledger/215217.json`（`kind no_gate`、`decision rejected`、`timed_path_untouched true`、`G4 null`），裁决 `.orchestrator/tl/215217.json`（`decided_at_kind: upper_bound_first_edit`、`withdrawn_at_kind: restore_clock`），撤回档案 `dsh_output/215217/withdrawn/`。`main` 未动。
+
+## §7.383 门禁必须跑在「改了计时路径」上，哪怕它注定失败；而 0.9952 既不是退步也不是进步（cycle 225740，2026-12-13 23:57，agent1）
+
+一句话：本轮八条提案里七条用**测量**把各自 lane 关掉（1.0003–1.0228，bar 1.03），第八条（G）交的是一个**正确性**修补——`bool` 是 `int` 的子类，`add_request([True, 5])` 会被接纳并嵌入成 `[1, 5]`——TL 只批准它；因为 `mini_vllm/` 是计时路径，门禁**照跑**（不引用 §7.331 的位中性豁免），拿 `perf_index 0.9952 / acc 12/12 / 4 轮 1.000·1.031·0.981·0.971`，落 `rejected`，一行源码没进 `prerelease`。
+
+### 1. 被批准的那一行
+
+```python
+for token in token_ids:
+-    if not isinstance(token, numbers.Integral):
++    if isinstance(token, bool) or not isinstance(token, numbers.Integral):
+         raise ValueError(
+             f"prompt token id {token!r} ({type(token).__name__}) is not an integer"
+         )
+```
+
+守卫自己的注释早就写着它要拦的是「a fractional id is silently truncated by `torch.tensor(..., dtype=torch.int64)`（serving a prompt the caller never sent）」，而 `bool` 恰好从 `numbers.Integral` 的缝里漏过去：`torch.tensor([True, 5, False, 6], dtype=torch.int64).tolist() == [1, 5, 0, 6]`（本轮实测）。现实里的触发形状是 `[t > 0 for t in ids]` 或 numpy 布尔掩码，而同一个请求的 `SamplingParams` 早就对每个字段拒 bool（`sampling_params.py:68`）——一个请求不该在自己的参数拒绝的东西上放行。
+
+红先是真的红，且在**真的回滚过的树**上跑（不是 monkeypatch 伪造旧行为）：
+
+| 项 | 值 |
+| --- | --- |
+| 改前 | `9 failed, 5 passed in 0.21s`（EXIT=1），日志 `dsh_output/225740/verify/red.log` |
+| 改后 | `14 passed in 0.15s`（EXIT=0），日志 `dsh_output/225740/verify/green.log` |
+| 家族 | `tests/test_llm_engine_admission.py` + 新模块 = `28 passed in 1.14s` |
+| 新测试 | `tests/test_sequence_bool_token_id.py`，14 条 |
+
+红里**通过**的 5 条是边界证据，不是噪声：真整数、`IntEnum`/`int` 子类、`numpy` 标量、既有的 float 拒绝、非可迭代的形状错误——它们改前就该通过、改后必须仍然通过，正是这次修补不能越界的四条边界（第 5 条是既有行为）。
+
+顺带把被排队的那条**前提**证伪了：`add_request([])` 不会让零 token 序列别名别人的 logits 行，也不会在 `scheduler.py:126` 收过费之后抛 `IndexError`——`Sequence.__init__` 在 `sequence.py:34` 就抛 `ValueError`，位置在 `llm_engine.py:105`，早于 `:106` 的 `scheduler.add`，而且 `tests/test_llm_engine_admission.py::test_empty_prompt_still_reports_its_own_error` 早就钉住了它。所以本轮记的是「前提被证伪」，不是「那个 bug 被修了」。
+
+### 2. 为什么不能不起门禁
+
+§7.331（cycle 002315）给过一条合法豁免：改动落在计时路径**文件**里，但计时**分支的文本一个字符都没变**（float32 路径 `orig_dtype is _f32` 与 `in (_f32, float64)` 同一条 else-free 路径），于是 `timed_path_untouched` 写 `False` 而门禁不必跑。本轮**不满足**这个条件，理由在代码里：
+
+- `benchmarks/bench_gate.py:144` 是 `start = time.perf_counter()`，`:147-153` 的 `engine.add_request()` 循环在它**之后**——准入是在计时窗口**里面**，不是外面；
+- 所以「守卫只跑一次、可以当免费」这句话是错的，正确说法是「每次准入每个 prompt token 多一次 `isinstance`」，本轮 worker 自报 0.08–0.19 ms / 2048 token，折算 gate 的三个 case（128/1024/512 token）是 **0.012 / 0.095 / 0.047 ms**，对 1329 / 4387 / 1327 ms 的墙 → `perf_index ≈ 1.00002`。
+
+一个注定 < 1.03 的读数为什么还要烧门禁？因为「注定」是**算术**给的，而算术需要被检验：本轮门禁要证明的不是「它变快」，而是「它没有变慢」——这条在正确性修补上是**实质问题**（新增一次每-token 调用），而且只有同基线的四轮 ABBA 能回答。§7.330/§7.331 允许在**已有量测上限**时放弃烧门禁（102001/103009/110009 的形状）；本轮的上限是**下界已知为 0 的效应**，不是「已知很小的效应」，两者不是一回事：前者不跑门禁是省时间，后者不跑门禁是省证据。
+
+### 3. 0.9952 该怎么读（既不退步，也不进步）
+
+| 项 | baseline | candidate | 比值 |
+| --- | --- | --- | --- |
+| decode_b1 | 15.8355 tok/s | 15.7162 tok/s | 0.992469 |
+| decode_b8 | 82.7785 tok/s | 81.8926 tok/s | 0.989298 |
+| prefill_512 | 1.1066 tok/s | 1.1109 tok/s | 1.003874 |
+| `perf_index` | — | — | **0.995186**（= (0.992469·0.989298·1.003874)^⅓ = 0.985652^⅓，本轮从 `metrics` 复算） |
+| 逐轮 | — | — | 0.9995 / 1.0308 / 0.9813 / 0.9713（均值 0.9957） |
+| accuracy | — | — | 12/12 exact，`token_agreement 1.0` |
+
+读法三条，缺一条就是撒谎：
+
+1. **0.9952 在归档的 A/A 空分布带里**（0.9694–1.0290，8 次同 sha），逐轮值跨 0.971–1.031，方向两侧都有；本轮**不记回归、也不记改进**。
+2. **门禁自己报了三次 CV 守卫违约**：`decode_b8.baseline.ttft_cv=0.089`、`decode_b1.baseline.ttft_cv=0.083`、`decode_b1.candidate.ttft_cv=0.082`（限 0.08）。`comparison.provenance` 把原因写在脸上：`env_start [2.25, 2.30, 2.67]` → `env_end [10.15, 6.71, 4.36]`，负载在门禁跑的 204.65 s 里从 2.25 爬到 10.15。这不是本轮的进程（门禁期间没有子代理、没有微基准），但它确实污染了 ttft 这一维，所以 `G4_reproducibility` 记 `false` 是对的。
+3. **`perf_index` 是三个 case 比值的立方根（`:418`），不是逐轮值的均值**——这两个统计量在本轮差了 0.0005（0.995186 vs 0.9957），本轮把两个都写进 `gate.json` 的 `round_estimator`，并明确说前者的口径来自 pooled 中位数。把均值当 `perf_index` 引用会是一次口径错误（§7.379 的同类）。
+
+### 4. 本轮自己踩的坑：门禁目录不能先于判词存在
+
+第一次全量套件 **`9 failed, 4951 passed`**（EXIT=1，999.17 s）。这不是树坏了，是我把 `benchmarks/results/gates/225740/` 连同 `proposals.json` / `proposals_decision.json` 一起 commit 了，而那时门禁还没跑、目录里既没有 `no_gate.json` 也没有 `gate.json`：
+
+```
+225740   ERROR A0-no-evidence  .../gates/225740: gate dir has neither no_gate.json nor gate.json;
+         nothing was scanned, so a deleted or unmerged evidence file would otherwise turn this dir green
+```
+
+`tests/test_check_evidence*.py` 与 `test_repo_gate_dirs_*` 断言「真实归档里没有 ERROR」，于是这一条 A0 把 9 条自检打红。修法是**顺序**，不是内容：把两份裁决文件先放在仓外（`dsh_output/225740/decision/`），`git commit --amend` 让 WIP 提交里根本没有那个目录，等判词产出后连 `gate.json` 一起进仓。重跑 **`4960 passed, 1 xfailed`**（EXIT=0，1250.15 s），`4960 = 4946 + 14` 是算术恒等式，不是推断。
+
+两次通过都留在 `pytest.json` 的 `history` 里，红的没有改写成绿的；被 amend 掉的那个 sha（`184d9c67`）**照实引用**，并注明它已经不在任何分支上（tree `c2833c41` 仍可解析，所以两个字段都能引）。这跟 §7.382 同一条口径：自己造成的红也是红，写进 `history` 和本节，而不是重跑一次装作没发生。
+
+### 5. 七条 lane 关了什么，以及一扇必须重新打开的门
+
+| lane | 结论 | 依据 |
+| --- | --- | --- |
+| A 调度/批处理 | 1.0017 | 每步 Python 0.1635 ms / 62.3 ms（b1）、0.2465 / 97.4（b8），删光也只有 1.0017 |
+| B Attention | 1.0138（不可实现上限 1.014–1.026） | 唯一剩下的变量是删掉 SDPA 本身 |
+| C Linear | 1.0228 | M=8 sgemm 平台 139.2 GFLOP/s 上跑到 129.7（93.2%），panel 方案按 `data_ptr` 记忆化、无 per-call 转置 |
+| D 内存/拷贝 | 1.0225 | b1 改走镜像行，实测 r_b1 1.0689，仍差 bar |
+| E Tokenizer/采样 | 1.00031 | 门禁把 `prompt_token_ids` 直接送进 `add_request`，tokenizer 路径成本 **0** |
+| F 线程/摆放 | 1.0 | 唯一有正收益的旋钮（prefill 加宽）**已经是基线**，其余实测 −1.2%…−31% |
+| H 服务/可观测 | 1.00044 | 删光计时窗口内**全部**非 forward 时间（准入 + schedule + postprocess）也只有 1.00044，差 70 倍 |
+
+D 的结论里有一条比它的数字重要，必须单独记：`model_runner.py:412` 的注释声称 b1 decode 已经通过 `_cache_view` 零拷贝读分页 cache，**本轮实测不成立**——`_cache_view` 命中 `0 / 2100` 次调用，84 次 `/layer-step` 的 index 调用全走 gather。这条注释是 `CLOSED_DOORS.md` 第 1、8 行「1680/1680 命中 = 0 ms」的依据，也就是说那两扇门是**按一个不复现的前提**关上的。本轮**没有**据此改任何东西（改正后的上限仍是 1.0225，而不是 >1.03），把它列进下一轮候选：先做**声明修正**（文档 + 注释），要不要动代码得先有一份干净的逐步交错 A/B。
+
+同理记一条**不动**的：F 用归档的 12 个 A/A 值把验收线的 MDE 从 1.0309 重算成 1.048–1.052（`sd_log 0.01667`），并指出 1.0309 需要 0.00068 的统计 sd，比 pooled 值小约 20 倍。这不是本轮能动的东西——验收线与估计量属**评测口径**（`SCHEDULED_CYCLE_PROMPT.md:180`），只能单独提案 + 重测 A/A 包络；本轮只把它记进 `proposals_decision.json` 的 F 条目，不进台账。
+
+### 6. 产物、发布链与留在分支上的东西
+
+| 项 | 值 |
+| --- | --- |
+| 分支 | `bench-dev-improved-225740-agent1` @ `862bb22e`（WIP 提交：一行守卫 + 14 条测试），**未合入** |
+| 台账行 | `benchmarks/ledger/225740.json`：`kind gate_comparison`、`decision rejected`、`perf_index 0.995186`、`rounds` 四轮全在、`gates {G0 true, G1 true, G2 true, G3 false, G4 false, G5 false, G6 false}`、`tl_signoff REJECTED` |
+| 门禁证据 | `benchmarks/results/gates/225740/`：`comparison.json`、`raw.json`、`accuracy.json`、`pytest.json`、`gate.json`、`proposals.json`、`proposals_decision.json`、4 份 server 日志 |
+| `timed_path_untouched` | **`false`**（`mini_vllm/engine/sequence.py` 被改；豁免不适用，见 §2） |
+| `published` 块 | `final_head d1d62587`（发布时 HEAD = `prerelease` 尖 = base_sha）、`final_tree 27d1e49c`、`refs_containing` 含 `prerelease` 与两条 cycle 分支；**不是**被测试的 `862bb22e`，`pytest.json` 的 `published_note` 把这件事写清楚 |
+| 登记表 | `gates_assessed_clean 59`、`true_to_false 0`、`measured_entries_that_move 0`、`entries 1213`、版本仍是 **v011（11 个快照）** |
+| 时间盒 | 本轮远超 10 分钟（全量套件单次就 16–21 min），照实记：诚实优先于速度，但门禁期间确实只有一个进程在跑 |
+
+`main` 未动（`882232ae`）。`prerelease` 上只多了本轮的证据与派生产物，没有代码。

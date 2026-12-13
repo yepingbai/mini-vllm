@@ -1,0 +1,41 @@
+{
+ "agent": "agent1",
+ "approval_rationale": "APPROVED. One file (mini_vllm/engine/sequence.py), a guard whose own docstring already claims to do this and does not, and a red-first test that can prove it: a bool is an int in Python, so add_request([True, 5, False, 6]) is admitted and embedded as [1, 5, 0, 6], serving a prompt the caller never sent -- the exact defect the guard was written for, and the same class sampling_params.py:68 already refuses. The lane also REFUTED the queued premise it was opened with (add_request([]) does raise ValueError at sequence.py:34 before scheduler.add at llm_engine.py:106), so this is the sibling that survives. No perf claim is made or possible: expected perf_index 1.0.",
+ "approval_withdrawn": false,
+ "approved_build": "p-225740-lane-g-bool-prompt-token-id",
+ "approved_proposal": "p-225740-lane-g-bool-prompt-token-id",
+ "base_sha": "d1d62587cf8dc364c0ea899f08c4aebaeb1054d2",
+ "branch": "bench-dev-improved-225740-agent1",
+ "cycle": "225740",
+ "decided_at": "2026-12-13T23:13:06+0800",
+ "decided_at_kind": "upper_bound_first_edit",
+ "decided_clock": "23:13:06",
+ "expected_perf_basis": "estimated",
+ "expected_perf_index": 1.0,
+ "lane_verdicts": {
+  "A": "REJECTED",
+  "B": "REJECTED",
+  "C": "REJECTED",
+  "D": "REJECTED",
+  "E": "REJECTED",
+  "F": "REJECTED",
+  "G": "APPROVED",
+  "H": "REJECTED"
+ },
+ "next_queued_candidate": "Re-open CLOSED_DOORS rows 1 and 8 on Lane D's re-measurement (model_runner.py:412 _cache_view claim: 0 hits / 2100 calls measured this cycle). That is a documentation/claim correction first -- it must not become a perf round without a fresh interleaved A/B, since the corrected ceiling is still 1.0225.",
+ "perf_claim": "none. This is a correctness round: the approved variable removes an admitted-but-mis-served prompt, and its only timing effect is one isinstance() per prompt token on the admission path (measured by the worker at 0.08-0.19 ms per 2048-token admission, i.e. 0.012/0.095/0.047 ms for the gate's 128/1024/512-token cases against 1329/4387/1327 ms walls). perf_index is therefore expected at 1.00002, far below the 1.03 bar, and the gate verdict is rejected by construction. The gate is still RUN rather than skipped: the change edits text inside the timed file, so the 002315 exemption (float32 branch text unchanged) does not apply.",
+ "proposals_received": 8,
+ "rejected_premise": "The queued Lane G premise -- add_request([]) admitting a zero-token sequence that aliases another request's logits row, or raising IndexError after scheduler.py:126 charged the step -- does not reproduce: Sequence.__init__ raises ValueError at sequence.py:34 from llm_engine.py:105, before scheduler.add at :106, and tests/test_llm_engine_admission.py::test_empty_prompt_still_reports_its_own_error already pins it. Recorded as refuted, not as fixed.",
+ "rejection_reasons": {
+  "A": "measured null, and the lane closed itself with the number: per-step Python is 0.1635 ms of a 62.3 ms b1 step and 0.2465 ms of a 97.4 ms b8 step (0.26%), so deleting 100% of it is 1.0017, and the absolute cap including the sampler is 1.0052. The bar needs one case at 1.0927 (5.29 ms/step at b1), 9.4x the entire Python tail. Figures are the worker's self-reported in-situ probe (dsh_output/225740/lane-a/probe_step_python.json); the TL did not re-time them.",
+  "B": "unrealizable ceiling: the only variable left in the lane is deleting SDPA itself, worth 1.014-1.026, and a realistic 25-30% kernel win is 1.009-1.015. In-situ per-step SDPA is 9.61-13.32 ms of a 144-162 ms b8 step (6.0-8.2%). Self-reported probe; no in-repo kernel change exists that closes the gap, so nothing to approve.",
+  "C": "measured null and consistent with the earlier closure: the fp32 projections run at 93.2% of the measured M=8 sgemm platform (129.7 GFLOP/s of 139.2), the panel plan is memoised on weight.data_ptr() with no per-call transpose, qkv and gate/up are already fused, and the one .contiguous() left is dead for all five gate weights. Worker's recomputation is perf_index 1.0228 against a 1.03 bar; the lane itself recommends closing lane C, and the TL agrees.",
+  "D": "measured 1.0225, below bar, but the finding matters more than the number: the lane re-measured the b1 path and reports that model_runner.py:412's claim that batch-1 decode reads the paged cache zero-copy through _cache_view is false in practice (_cache_view 0 hits / 2100 calls, gather on all 84 index calls per layer-step), i.e. CLOSED_DOORS rows 1 and 8 were closed on a premise that does not reproduce. Even with that premise corrected the ceiling is 1.0225 (b1-only, needs r_b1 1.0927), so the round does not approve it; the correction is filed as the next queued candidate.",
+  "E": "measured null with an unusually clean denominator: the gate passes prompt_token_ids straight into add_request, so the tokenizer path costs 0, and the whole Python prompt path is 0.82 ms against an 876.6 ms TTFT anchor (1.00031). Deleting the entire isinstance loop is 1.00011. No variable above noise.",
+  "F": "nothing landable: every thread knob is either already in the tree (prefill widening, ttft 1157.5 -> 901.6 ms, which is part of the baseline), owned by the harness (bench_gate.py:298 re-pins 8 threads), unreachable from inside the repo, or measured negative (-1.2% to -31%). The lane also disputes the archive's 1.0309 MDE with its own arithmetic (1.048-1.052 from the archived A/A vector) -- a documentation issue, not a proposal, and not something this cycle may act on: the bar and the estimator are evaluation-caliber and need their own round.",
+  "G": "APPROVED. One file (mini_vllm/engine/sequence.py), a guard whose own docstring already claims to do this and does not, and a red-first test that can prove it: a bool is an int in Python, so add_request([True, 5, False, 6]) is admitted and embedded as [1, 5, 0, 6], serving a prompt the caller never sent -- the exact defect the guard was written for, and the same class sampling_params.py:68 already refuses. The lane also REFUTED the queued premise it was opened with (add_request([]) does raise ValueError at sequence.py:34 before scheduler.add at llm_engine.py:106), so this is the sibling that survives. No perf claim is made or possible: expected perf_index 1.0.",
+  "H": "hard ceiling, correctly labelled as such rather than as a proposal: deleting every non-forward second in the timed region -- all of admission plus all of schedule and postprocess -- is 1.00044, 70x short. It also establishes where the untimed work went (async_engine.py, never imported by bench_gate.py), which closes the lane."
+ },
+ "run_id": "225740",
+ "schema_version": 1
+}
