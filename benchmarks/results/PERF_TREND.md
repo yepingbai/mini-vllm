@@ -7,7 +7,7 @@
 
 - 最近 accepted：`033005`，perf_index **1.100**
 - 累计 accepted 倍数（几何链乘，非端到端）：**2.837×**——11 版逐轮同轮 ABBA 比值连乘，非端到端 A/B；端点实测 2.01×（95% CI 1.90–2.11，gates/204001）
-- accepted / 总轮次：**11 / 1215**
+- accepted / 总轮次：**11 / 1216**
 - 最新 B1：**15.94 tok/s**；B8：**78.76 tok/s**；prefill512 TTFT：**902 ms**
 
 ## perf_index 曲线
@@ -1312,6 +1312,7 @@ TL 批的是 `lane7-030321-row-dependent-decode-panel-count`：把 `mini_vllm/la
 | 1213 | `225740` | 2026-12-13T23:57:29 | rejected | 0.995 | 15.84 → 15.72 | 82.78 → 81.89 | 904 → 900 | 12/12 | correctness-only round: the bool prompt-token guard is a real fix with accuracy 12/12, but perf_index 0.9952 is inside the A/A null band and three ttft CV guards fired on a rising load, so the gate resolves nothing and the 1.03 bar refuses the merge |
 | 1214 | `000158` | 2026-12-14T01:18:50 | rejected | 1.000 | — → — | — → — | — → — | None/None | no constructible single variable reaches 1.03: eight read-only lanes price every remaining lever at 1.003-1.0228, inside the measured A/A null band 0.9694-1.0290 and below the 1.038 burn threshold; the approved proposal changes no timed byte (docs scope for the _cache_view hit-rate reading + a greedy determinism pin), so the round lands as no_gate with perf_index 1.0 as the not-measured sentinel, never as a measurement |
 | 1215 | `012114` | 2026-12-14T02:08:55 | rejected | 1.000 | — → — | — → — | — → — | None/None | No constructible single variable clears 1.03: the best measurable lever is 1.0229-1.0257 (b8 panels, rows==8 guard) and every other ceiling sits between 1.0044 and 1.026, all inside the A/A null band 0.9694-1.0290 and >=5 pp below the 1.0794 burn line. Approved lane H only: correct the published record (0/2100 is decode_b1 under prefix caching, not b8's layer-step count) and pin it with four tests. No gate burned, no timing ran, perf_index is the no_gate sentinel 1.0. |
+| 1216 | `021359` | 2026-12-14T02:51:21 | rejected | 1.000 | — → — | — → — | — → — | None/None | no perf lane constructed a single variable above the 1.03 bar (best 1.0229-1.0257 on b8 panels, highest ceiling 1.0278 on the already-shipped mirror, lane D's only realisable variable 1.0014 inside the A/A band); the one approved change is the publisher's write-side pin preflight, which touches no timed path, so no gate was burned and perf_index stays the no_gate sentinel 1.0 |
 
 ## 读图规则
 

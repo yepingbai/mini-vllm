@@ -1,0 +1,81 @@
+{
+  "cycle": "021359",
+  "run_id": "021359",
+  "kind": "no_gate",
+  "branch": "bench-dev-improved-021359-agent1",
+  "base_sha": "29ff92c9",
+  "approved_proposal": "p-021359-lane-h",
+  "decision": "rejected",
+  "passed": false,
+  "perf_index": 1.0,
+  "b8_tok_s": 78.7643590802359,
+  "b8_basis": "unchanged; accepted v011 level = benchmarks/results/versions/v011/manifest.json cases.decode_b8.candidate 78.7643590802359 tok/s. No engine byte changed this round, so this is the last accepted reading, not a measurement taken now.",
+  "one_variable": "The write-side order in the release publisher: from \"build the registry -> write GATE_REGISTRY.md/gate_registry.json -> report only the invariant\" to \"build in memory -> derive the G4=false set exactly as tests/test_gate_registry.py does (structural_g4 is False, registry order) -> compare it with the MEASURED_UNSTABLE literal read statically via ast -> exit 1 with a paste-ready tuple if they differ, before either file is touched -> only then write\". No timing path, threshold, gate config or printed number changes: mini_vllm/, benchmarks/bench_gate.py and scripts/run_gate.py are untouched (`git diff --stat 29ff92c9 -- mini_vllm/ benchmarks/bench_gate.py scripts/run_gate.py` prints nothing), so no variable was measured and perf_index stays the no_gate sentinel 1.0.",
+  "reason": "No perf lane constructed a single variable above the 1.03 bar this round: the best constructible lever is lane C's panel width at 1.0229-1.0257 (cap 1.026), the highest lane ceiling is lane B's already-shipped b8 dense mirror at 1.0278 (1.0292 even with the prefill penalty removed), and lane D's one realisable variable (hoisting slot_mapping.to(long) out of the 28-layer loop) is 1.0014 -- inside the 0.9694-1.0290 A/A band, so it cannot be booked as a move. Burning a gate on any of them would only add a row the ledger cannot certify. The single approved change is the publisher defect instead: prelease_publish.py rewrote both registry files without ever comparing the derived unstable set against the pin its own test asserts, which is the 191509 failure mode (publish exits 0 on a tree whose pin test is red).",
+  "changed_files": [
+    "benchmarks/ledger/021359.json",
+    "benchmarks/results/gates/021359/no_gate.json",
+    "benchmarks/results/gates/021359/proposals.json",
+    "benchmarks/results/gates/021359/proposals_decision.json",
+    "benchmarks/results/gates/021359/pytest.json",
+    "docs/CLOSED_DOORS.md",
+    "docs/CYCLE_RUNBOOK.md",
+    "scripts/prelease_publish.py",
+    "tests/test_prelease_unstable_pin_preflight.py"
+  ],
+  "timed_path_untouched": true,
+  "timed_path_proof": [
+    "`git diff --stat 29ff92c9 -- mini_vllm/ benchmarks/bench_gate.py scripts/run_gate.py` prints nothing (0 lines).",
+    "The changed set is scripts/prelease_publish.py, tests/test_prelease_unstable_pin_preflight.py, docs/CYCLE_RUNBOOK.md, docs/CLOSED_DOORS.md and this run's own artifacts -- all outside the TIMED set.",
+    "scripts/prelease_publish.py is invoked by the cycle, never by the gate: scripts/run_gate.py collect/decide imports nothing from it.",
+    "No gate was run this round, so no microbenchmark or subagent overlapped a gate."
+  ],
+  "defect_provenance": [
+    "scripts/prelease_publish.py:1571 (before this round) called gate_registry.write_registry(), which builds and writes GATE_REGISTRY.md + gate_registry.json in one call (scripts/gate_registry.py:358-370); :1572 only reported how many files were written.",
+    "The only registry predicate on that path was registry_blocks_publish (scripts/prelease_publish.py:387), which judges the *invariant* violation set, not the pin.",
+    "tests/test_gate_registry.py:250-251 asserts `unstable == list(MEASURED_UNSTABLE)` with the order load-bearing; the literal is at :81.",
+    "Precedent: incident 191509 (docs/CYCLE_RUNBOOK.md §7.380 context) -- a writing publish exited 0 while the pin test was red.",
+    "Carried from 012114's deferred_findings (lane G option 1: 'publish-time pin preflight: read MEASURED_UNSTABLE via ast, compare against the derived set, refuse before write'); that proposal named an insertion point at :1572 that is a no-op, and this round lands the correct shape instead."
+  ],
+  "correctness_evidence": {
+    "bite": "The preflight derives the set the pin test derives and compares it before the write, so a ledger row that moves the unstable set can no longer be published silently. Measured: with the guard removed, both the source-order pin and the behavioural control go red; restored, all 17 pass.",
+    "before_after": "Before: `registry = gate_registry.write_registry()` then `say(...)` -- a drifted pin was published with exit 0. After: `build_registry()` -> `unstable_pin_problem(registry)` -> `return 1` on drift -> `write_registry()`. Cost: one extra build, measured 0.281 s over 1215 entries; the comparison itself is 2.35 ms; the --check branch is unchanged at 0 s.",
+    "positive_control": "unstable_pin_problem(build_registry()) on today's archive returns None (31 pinned == 31 derived), so the guard is not simply always-on; the same call on a synthetic registry with an extra structural_g4=False row returns a refusal naming that row.",
+    "red_control": "Two independent reds under mutation: setting `problem = None` in the writing branch turns test_the_refusal_precedes_the_registry_write_in_the_source and test_a_writing_run_refuses_before_it_rewrites_the_registry red, with the other 15 still green.",
+    "red_first": "The file is red on the base tree by construction: `git show 29ff92c9:scripts/prelease_publish.py | grep -c 'pinned_unstable_ids\\|unstable_pin_problem'` is 0, so every one of the 17 tests raises AttributeError there. It is not a pin that already passed.",
+    "self_inflicted_defect": "The first version of the behavioural control was vacuous: a catch-all `git` stub answered \"prerelease\" to every subcommand, which tripped the earlier append-only ledger refusal, so main() returned 1 with the guard disabled and the test was green for the wrong reason. Caught by mutation, fixed by stubbing only the branch probe and asserting the exact 'unstable pin drift' text. Recorded in docs/CYCLE_RUNBOOK.md §7.386.F.",
+    "scope_of_change": "scripts/prelease_publish.py (two helpers + the writing-branch order), one new test file, two docs files. mini_vllm/, benchmarks/bench_gate.py and scripts/run_gate.py untouched; no proposal asked for a gate; main untouched.",
+    "why_not_lane_g": "Lane G proposed a CLOSED_DOORS evidence-column containment arm and a 3-finding negative control against benchmarks/results/gates/110009/no_gate.json. docs/CLOSED_DOORS.md:6 fixes the resolution rule -- `115006` means the gate dir, every other NNNNNN means benchmarks/ledger/NNNNNN.json -- and benchmarks/ledger/110009.json (6712 B) does contain `_cache_view`, 0.0082 and 0.0177, i.e. what rows 8/10/11 cite it for. The arm's negative control therefore only fires by mis-resolving the path, which is the pass-on-an-absent-input defect it was meant to prevent. A118 is also already the README-reference arm (scripts/check_evidence.py:28083)."
+  },
+  "test_suite": {
+    "result": "4968 passed, 1 xfailed",
+    "failed": 0,
+    "errors": 0,
+    "command": "python -m pytest -q",
+    "duration_s": 1211.38,
+    "artifact": "benchmarks/results/gates/021359/pytest.json",
+    "note": "4951 on the base tree + 17 new = 4968. Started on the code-only tree with the gate dir parked at /data/home/lucasbai/dsh_output/021359/_hold/; docs edits landed during the run.",
+    "doc_tests_rerun": "89 passed in 170.83s (0:02:50) on the final tree; the pre-publish attempt was 2 failed / 87 passed and both failures were the nine stale projections (A22-A37, A44/A45), i.e. the lag publish clears."
+  },
+  "proposals": {
+    "approved": "p-021359-lane-h",
+    "filed": [
+      "p-021359-lane-a",
+      "p-021359-lane-b",
+      "p-021359-lane-c",
+      "p-021359-lane-d",
+      "p-021359-lane-e",
+      "p-021359-lane-f",
+      "p-021359-lane-g",
+      "p-021359-lane-h"
+    ],
+    "record": "benchmarks/results/gates/021359/proposals_decision.json"
+  },
+  "deferred_findings": [
+    "Lane F (A/A envelope population): benchmarks/results/gates/111224/comparison.json has candidate.sha == baseline.sha, dirty=false, rounds=4 and perf_index 1.0316442212805603, which is outside aa_calibration/summary.json envelope.max 1.0290213670611388, while post_freeze_same_sha.all_inside_frozen_bounds is true over a hand-listed n=4. The defect is real but the population rule is not settled: re-scanning gates/**/comparison.json by the proposal's own rule gives 20 same-sha rows / 19 after deduping run_id aa-105009 (gates/105009 and gates/aa_calibration/gate_aa105009 are byte-identical), not the 18 stated, and the extra draws 122003 1.0037, 113627 1.0017, 073009/aa 0.9949, 022341 0.9950, 023149 0.9891, 035008 0.9862 are not in its list. A n that the next scan contradicts would replace one false statement in a released calibration artifact with another, so it must be derived by a test rather than asserted.",
+    "Lane G (evidence-column containment arm): the direction is right -- docs/CLOSED_DOORS.md's 证据 column should be re-derived, not trusted -- but it has to implement the document's own :6 resolution rule first, or it reports PASS on inputs the rows never pointed at.",
+    "Lane D's 1.0014 hoist is real but unbookable inside the A/A band; it stays a code-cleanliness candidate, not a perf row."
+  ],
+  "main_touched": false,
+  "failure_reasons": []
+}
