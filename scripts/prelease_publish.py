@@ -439,6 +439,33 @@ def violation_before_freeze(registry: dict) -> str | None:
     return None
 
 
+def published_tree_problem_before_freeze() -> str | None:
+    """Name the foreign tree the cycle ``version_snapshot --latest`` would freeze.
+
+    ``run_tree_problem`` asks the question about the row ``--run-id`` names, and
+    the freeze picks its own target.  The dry run is the same call step 1 makes,
+    so the verdict is about the bundle that is actually about to be written.
+    """
+    try:
+        result = version_snapshot.snapshot(
+            ledger_dir=LEDGER, versions_dir=VERSIONS, latest_only=True, dry_run=True
+        )
+    except version_snapshot.BundleError:
+        return None  # step 1 and unfrozen_bundles() already refuse this archive
+    for item in result["created"]:
+        path = gate_pytest_path(item["run_id"])
+        if not path.is_file():
+            continue
+        try:
+            record = json.loads(path.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            continue
+        problem = published_tree_problem(record)
+        if problem is not None:
+            return f"{_shown(path)} {problem}"
+    return None
+
+
 def proposal_approval_mismatch(run_id: str) -> str | None:
     """Why the row's proposal is not the one its decision file approved.
 
@@ -733,6 +760,67 @@ def run_tree_stamp(head: str | None = None) -> tuple[dict | None, str | None]:
     }, None
 
 
+def _peeled_tree(rev: str) -> str | None:
+    """The tree id ``rev`` peels to, or ``None`` when git cannot peel it.
+
+    ``--verify`` is load-bearing: plain ``git rev-parse <expr>^{tree}`` echoes an
+    expression it cannot resolve instead of failing, so a blob or an unknown id
+    would come back looking like a tree and turn a degradation case into a false
+    refusal.
+    """
+    out = git("rev-parse", "--verify", f"{rev}^{{tree}}", check=False)
+    if len(out) != 40 or not _SHA_RE.fullmatch(out):
+        return None
+    return out
+
+
+def published_tree_problem(record) -> str | None:
+    """Why a record's ``published`` pair does not describe one commit's tree.
+
+    :func:`run_tree_stamp` derives ``final_head`` and ``final_tree`` together and
+    every reader has since treated the pair as one fact, but nothing compared the
+    two halves: reachability (:func:`_claim_problem`) asks whether each named
+    object exists and is reachable, and :func:`source_drift_problem` compares the
+    *commits* it can see.  A record naming a real, reachable commit beside a real,
+    reachable tree that belongs to a different commit therefore passes both, and
+    ``final_tree`` is exactly the field a reader reaches for when the counts need
+    a tree to be re-run on (``ledger/051401.json:12`` is the hand-edit precedent
+    for a ``published`` block being edited after the fact).
+
+    Read the record as it stands, never the merged/stamped view 0g is about to
+    write: a bad pair that publication would silently repair is still a claim
+    somebody made, and repairing it destroys the evidence of the claim -- the
+    rule ``test_a_stale_published_head_cannot_be_overwritten_into_a_pass`` pins.
+
+    Degradation is deliberate, exactly like 0f's: a prose or abbreviated
+    ``final_tree``, a pre-contract block (``gates/121851`` has neither field), a
+    value git cannot resolve, and a value that resolves to a non-tree (a blob)
+    all keep today's verdict.  Those are reachability's and A314's questions, and
+    a second quieter refusal here would only make the same defect digestible
+    twice.
+    """
+    if not isinstance(record, dict):
+        return None
+    block = record.get(PUBLISHED_BLOCK)
+    if not isinstance(block, dict):
+        return None
+    head = block.get("final_head")
+    tree = block.get("final_tree")
+    if not (isinstance(head, str) and isinstance(tree, str)):
+        return None
+    head, tree = head.strip(), tree.strip()
+    if not (_SHA_RE.fullmatch(head) and _SHA_RE.fullmatch(tree)):
+        return None
+    head_tree = _peeled_tree(head)
+    declared_tree = _peeled_tree(tree)
+    if head_tree is None or declared_tree is None:
+        return None
+    if head_tree.lower() == declared_tree.lower():
+        return None
+    return (f"published.final_tree {tree} is not the tree of published.final_head "
+            f"{head} ({head} is {head_tree})")
+
+
 def run_tree_problem(run_id: str, gates_dir: Path | None = None, head: str | None = None) -> str | None:
     """Why this run's record cannot be published, or ``None`` when it can.
 
@@ -754,6 +842,13 @@ def run_tree_problem(run_id: str, gates_dir: Path | None = None, head: str | Non
     publish looks like; a post-run *source* edit means the tree being certified
     is not the tree that was measured, so :func:`source_drift_problem` refuses
     it rather than stamp a gate over code the gate never ran.
+
+    The pair 0g stamps is a claim as well: :func:`published_tree_problem` refuses
+    a record whose ``published.final_tree`` is not the tree of its
+    ``published.final_head``.  That one is read on the record as it *stands*,
+    never on the merged view: the stamp rewrites both halves from HEAD, so a bad
+    pair checked only after merging would be laundered into a pass -- the same
+    reason a stale ``final_head`` cannot be overwritten into one.
 
     A gate dir with no ``pytest.json``, or one that does not parse, is not this
     check's turf -- ledger_integrity and A314 own those, and a second quieter
@@ -790,6 +885,9 @@ def run_tree_problem(run_id: str, gates_dir: Path | None = None, head: str | Non
         problem = _claim_problem(key)
         if problem is not None:
             return f"{_shown(path)} ({', '.join(fields[key])}) {problem}"
+    pair = published_tree_problem(record)
+    if pair is not None:
+        return f"{_shown(path)} {pair}"
     drift = source_drift_problem(record, merged["final_head"])
     if drift is not None:
         return f"{_shown(path)} {drift}"
@@ -1342,6 +1440,21 @@ def main() -> int:
             "version_snapshot --latest would freeze it next")
         say("refusing to publish: a frozen vNNN bundle is immutable and its version number "
             "cannot be given back, so this would ship a version for a row the registry calls broken")
+        return 1
+
+    # 0d-bis) the cycle the freeze would pick must describe one commit's tree - #
+    # Same reasoning as 0d above and as 0f below: the freeze target is chosen by
+    # version_snapshot --latest (the newest accepted cycle with no bundle) and
+    # need not be the cycle --run-id names, so a hand-edited ``published`` pair on
+    # an older pending row would be handed an immutable vNNN that carries a tree
+    # for a commit it does not belong to.  A pair the predicate cannot resolve is
+    # left to 0f and A314, exactly as they leave it.
+    frozen_tree = published_tree_problem_before_freeze()
+    if frozen_tree is not None:
+        say(frozen_tree)
+        say("refusing to publish: version_snapshot --latest would freeze a record whose "
+            "published tree is not the tree of its published head, and a frozen vNNN bundle "
+            "is immutable")
         return 1
 
     # 0e) the approval the row cites must be the one on file ----------------- #

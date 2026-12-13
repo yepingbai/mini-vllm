@@ -409,3 +409,76 @@ def test_no_archived_publish_stamped_source_the_gate_never_ran():
         problem = pp.source_drift_problem(record, head)
         assert problem is None, "%s: %s" % (path, problem)
     assert checked >= 50, "only %d published block(s) found; the census stopped reading" % checked
+
+
+# --------------------------------- the published pair names one commit's tree -- #
+
+
+def _published_pair(repo: Path, run_id: str, gates: Path, head: str, tree: str) -> str:
+    _record(gates, run_id, {"head": head, "published": {"final_head": head, "final_tree": tree}})
+    return str(gates / run_id / "pytest.json")
+
+
+def test_a_published_tree_from_another_commit_is_refused(tmp_path, monkeypatch):
+    """``final_head`` and ``final_tree`` are stamped as a pair and never compared."""
+    repo = _init(tmp_path)
+    first = _write_commit(repo, "a.txt", "1\n", "one")
+    second = _write_commit(repo, "a.txt", "2\n", "two")
+    tree_first = _g(repo, "rev-parse", first + "^{tree}")
+    tree_second = _g(repo, "rev-parse", second + "^{tree}")
+    assert tree_first != tree_second
+    gates = _point_at(monkeypatch, repo)
+    _published_pair(repo, "001", gates, second, tree_first)
+    problem = pp.run_tree_problem("001", gates_dir=gates)
+    assert problem is not None, "a record whose final_tree belongs to another commit was publishable"
+    assert tree_first in problem and second in problem
+    assert "published.final_tree" in problem
+
+
+def test_a_published_pair_from_the_same_commit_is_publishable(tmp_path, monkeypatch):
+    repo = _init(tmp_path)
+    head = _write_commit(repo, "a.txt", "1\n", "one")
+    tree = _g(repo, "rev-parse", head + "^{tree}")
+    gates = _point_at(monkeypatch, repo)
+    _published_pair(repo, "002", gates, head, tree)
+    assert pp.run_tree_problem("002", gates_dir=gates) is None
+
+
+def test_an_unresolvable_published_tree_keeps_todays_verdict(tmp_path, monkeypatch):
+    """Degradation matches 0f: reachability is the other check's turf."""
+    repo = _init(tmp_path)
+    head = _write_commit(repo, "a.txt", "1\n", "one")
+    gates = _point_at(monkeypatch, repo)
+    _published_pair(repo, "003", gates, head, "deadbeefdeadbeefdeadbeefdeadbeefdeadbeef")
+    assert pp.run_tree_problem("003", gates_dir=gates) is None
+
+
+def test_a_declared_tree_that_is_not_a_tree_object_keeps_todays_verdict(tmp_path, monkeypatch):
+    repo = _init(tmp_path)
+    head = _write_commit(repo, "a.txt", "1\n", "one")
+    blob = _g(repo, "rev-parse", head + ":a.txt")
+    gates = _point_at(monkeypatch, repo)
+    _published_pair(repo, "004", gates, head, blob)
+    assert pp.run_tree_problem("004", gates_dir=gates) is None
+
+
+def test_no_archived_publish_declared_another_commits_tree():
+    """Calibration: the refusal must fire on the archive it was derived from, never."""
+    repo = Path(pp.__file__).resolve().parent.parent
+    gates = repo / "benchmarks" / "results" / "gates"
+    if not gates.is_dir():
+        pytest.skip("no archive in this checkout")
+    pairs = 0
+    for path in sorted(gates.glob("*/pytest.json")):
+        try:
+            record = json.loads(path.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            continue
+        block = record.get("published") if isinstance(record, dict) else None
+        if not isinstance(block, dict):
+            continue
+        problem = pp.published_tree_problem(record)
+        assert problem is None, path.parent.name + ": " + str(problem)
+        if isinstance(block.get("final_head"), str) and isinstance(block.get("final_tree"), str):
+            pairs += 1
+    assert pairs >= 60, "only %d published pairs found; the archive moved" % pairs

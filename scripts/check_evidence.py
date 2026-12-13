@@ -18873,6 +18873,65 @@ def _unreached_commits(repo, shas):
     return unreached
 
 
+def _published_tree_pairs(repo):
+    """Yield (path, final_head, final_tree) for records naming both halves of the pair.
+
+    Only the ``published`` block is read: the stamp in ``scripts/prelease_publish.py``
+    writes ``final_head`` and ``final_tree`` together, so the two values are one
+    claim about one commit and a reader may compare them.  A record that names
+    just one half (every pre-contract record, and ``gates/121851`` which names
+    neither) has nothing to compare and is left alone.
+    """
+    gates = os.path.join(repo, "benchmarks", "results", "gates")
+    if not os.path.isdir(gates):
+        return
+    for name in sorted(os.listdir(gates)):
+        path = os.path.join(gates, name, "pytest.json")
+        if not os.path.isfile(path):
+            continue
+        try:
+            with open(path, encoding="utf-8") as handle:
+                row = json.load(handle)
+        except (OSError, ValueError):
+            continue
+        if not isinstance(row, dict):
+            continue
+        block = row.get("published")
+        if not isinstance(block, dict):
+            continue
+        head = block.get("final_head")
+        tree = block.get("final_tree")
+        if isinstance(head, str) and isinstance(tree, str) and head.strip() and tree.strip():
+            yield path, head.strip(), tree.strip()
+
+
+def _tree_objects(repo, revs):
+    """Map each rev that peels to a tree to its full tree id.
+
+    One ``cat-file --batch-check`` answers for every id: ``<rev>^{tree}`` peels a
+    commit to its tree and leaves a tree id alone, while a blob, a prose field and
+    a name no object holds all come back as a line that is not a 40-hex id, so
+    they are absent from the map and the caller degrades instead of accusing.
+    """
+    wanted = sorted({rev for rev in revs if rev})
+    resolved = {}
+    if not wanted:
+        return resolved
+    stdin = "".join(rev + "^{tree}\n" for rev in wanted)
+    try:
+        done = subprocess.run(["git", "-C", repo, "cat-file", "--batch-check=%(objectname)"],
+                              input=stdin, capture_output=True, text=True, timeout=300)
+    except (OSError, subprocess.SubprocessError):
+        return resolved
+    if done.returncode != 0:
+        return resolved
+    for rev, line in zip(wanted, done.stdout.splitlines()):
+        name = line.strip()
+        if _A314_SHA.fullmatch(name) and len(name) == 40:
+            resolved[rev] = name
+    return resolved
+
+
 def check_gate_run_tree_sha(rep, paths, rtsha_counts=None):
     """A314: the commit a gate record says it ran on must be reachable from a ref.
 
@@ -18909,12 +18968,27 @@ def check_gate_run_tree_sha(rep, paths, rtsha_counts=None):
     arm cannot see the difference; what it removes is the strictly weaker state
     where the named tree cannot be checked out at all.
 
+    The pair the writer stamps is a claim too.  ``final_head`` and ``final_tree``
+    are derived together and read together (a reader who wants to re-run the
+    counts checks out the tree), but reachability asks about each object
+    separately and never whether one belongs to the other: a record naming a
+    reachable commit beside a reachable tree that belongs to a *different* commit
+    passes every check in this arm, A314's own anchor test included.  That is the
+    one field where a ``published`` block can be edited after the fact and stay
+    green (``ledger/051401.json:12`` is the precedent for hand-editing one), and
+    the tree the numbers get re-run on would then be the wrong tree.  The pair is
+    compared only when both halves peel to a tree; a prose value, a blob, an
+    unresolvable id or a pre-contract record degrades to today's verdict, because
+    reachability owns those and a second accusation here would double-report the
+    same defect.
+
     ``rtsha_counts`` is [record(s) naming a commit, claim(s) read, claim(s)
     anchored to a ref, claim(s) unanchored and held to ERROR, claim(s)
-    unanchored and advisory, claim(s) this arm could not classify].
+    unanchored and advisory, claim(s) this arm could not classify, published
+    pair(s) naming another commit's tree].
     """
     rtsha_counts = rtsha_counts if rtsha_counts is not None else []
-    rtsha_counts[:] = [0, 0, 0, 0, 0, 0]
+    rtsha_counts[:] = [0, 0, 0, 0, 0, 0, 0]
     root = ledger_root(paths)
     if root is None:
         return
@@ -18971,6 +19045,37 @@ def check_gate_run_tree_sha(rep, paths, rtsha_counts=None):
             "contract (it carries no `published` block, so no machine wrote or re-checked the "
             "field); scripts/prelease_publish.py now stamps that block from HEAD and refuses to "
             "publish a record whose claims it cannot anchor",
+            path, "")
+    _check_published_tree_pairs(rep, repo, rtsha_counts)
+
+
+def _check_published_tree_pairs(rep, repo, rtsha_counts):
+    """A314's second question: is ``published.final_tree`` the head's own tree?
+
+    Split out only so the reachability arm above stays the function a reader can
+    hold in their head; the population, the severity and the degradation rule are
+    as documented on :func:`check_gate_run_tree_sha`.  Every archived pair is
+    consistent today (61 of 61), so this is the check that would have caught the
+    hand-edit rather than one that caught one.
+    """
+    pairs = list(_published_tree_pairs(repo))
+    if not pairs:
+        return
+    trees = _tree_objects(repo, [value for _path, head, tree in pairs for value in (head, tree)])
+    for path, head, tree in pairs:
+        head_tree = trees.get(head)
+        declared_tree = trees.get(tree)
+        if head_tree is None or declared_tree is None:
+            continue
+        if head_tree.lower() == declared_tree.lower():
+            continue
+        rtsha_counts[6] += 1
+        cycle = os.path.basename(os.path.dirname(path))
+        add(rep, cycle, "ERROR", "A314-run-tree-sha",
+            "pytest.json publishes final_tree %s beside final_head %s, but that head's tree is %s: "
+            "the pair the publish stamp derives together has been split, so the tree a reader would "
+            "re-run the counts on belongs to a different commit than the one the record says ran "
+            "them" % (tree, head, head_tree),
             path, "")
 
 
@@ -31443,7 +31548,8 @@ def main(argv=None):
     print(f"run-tree-sha: {rtsha_counts[0]} record(s) naming a run-tree commit, "
           f"{rtsha_counts[1]} claim(s) read, {rtsha_counts[2]} anchored to a ref, "
           f"{rtsha_counts[3]} unanchored (ERROR), {rtsha_counts[4]} unanchored (advisory), "
-          f"{rtsha_counts[5]} not classifiable")
+          f"{rtsha_counts[5]} not classifiable, "
+         f"{rtsha_counts[6]} published pair(s) naming another commit's tree")
     print(f"doc-cycle-id: {dci_counts[0]} document(s) read, {dci_counts[1]} cycle id citation(s), "
           f"{dci_counts[2]} nothing holds")
     print(f"ledger-branch-stamp: {lbs_counts[0]} row(s) read, {lbs_counts[1]} cycle "
