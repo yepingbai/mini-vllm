@@ -39159,3 +39159,192 @@ M1 之间只有 check_evidence 那一遍。它是我打算跑、却在写散文�
 同一性在写侧（`prelease_publish.py` 的 0d/0d-bis/0g）与读侧（`check_evidence.py` 的 A314 第 7 格）各查一遍，
 61 份历史 pair 全部自洽所以存量半径是 0，而 `0` 命中本身就是它值得存在的理由——**一条从来不响的拒绝，只有在
 它的分母被数字化之后才算证据**。
+
+## §7.379 `changed_files` 被当成「本轮改了什么」的证明在读，却从来没人拿它和自己那一轮的 diff 比：一份档案可以少列五个文件，A50 只问「列了的还在不在」，方向恰好相反（cycle 181715，2026-12-13 18:17，agent1）
+
+### §7.379.A 缺陷
+
+`changed_files` 是门禁档案对「这一轮动了哪些文件」的唯一陈述，而整条发布链都在**读**它当证明：
+
+- **A19/A50**（`scripts/check_evidence.py:5394` 起）用它判「落盘的文件都被声明了」，然后逐条把**列出来的**路径解析到树上，
+  报告「已不在盘上」的条目；
+- **A10** 用它找这一轮的门禁档案；
+- **轮次合同**用它证明「没有碰计时路径」（`timed_path_untouched` 那一族字段）。
+
+三处都把它当**完整性**主张在读，**没有一处**把它和它描述的那一轮的实际 diff 比。A50 的 docstring 自己就写着这句话：
+「All three read the list as a claim; none re-reads the list against the tree.」`docs/CYCLE_RUNBOOK.md:4539` 也自认
+「我没有拿它跟每一轮的 `git diff` 逐条对账」。唯一会做 `git diff-tree` 的 A174（`check_proposal_landed_work`，
+`:15452` 起）把它用在 **proposal 的 `landed.files`** 上，从来不用在门禁档案上；新臂的 docstring 记着它点名的两个
+先例——§7.114 的自认，以及此后有两轮**用一次性脚本**手工补过这个比较，却没有沉淀成机制。
+
+这个错在本仓**已经发生过并记在账上**：§7.310 的 `changed_files` 只列 9 条，而发布提交实改 18 条，漏的正是 9 个由
+发布器重生成的产物（`docs/CYCLE_RUNBOOK.md:24300-24305`）。当时的兜法是人工约定：「`changed_files`（作者手写）+
+`regenerated_artifacts_by_publish`（发布重写）两个集合分列，发布后按 `git diff --name-only` 回填」——**约定不是检查**。
+A50 的方向恰好相反：它只问「你列的那些还在不在」，不问「你没列的那些是不是被改过」。于是「少列五个文件」可以
+一路绿灯通过发布与校验两道闸。
+
+**方向为什么不能做成等式（实测，不是口味）**：今天 63 份在合同内的记录里，有 **13 份**声明了「该 anchor 的 diff 里没有」
+的路径（手写 `base_sha` 取得太晚、或某个投影被重写成逐字节相同的另一份），等式会把这 13 份全部误报成缺陷；
+覆盖方向不会——「少列」才是缺陷，「多列」只是历史。这就是本轮检查只做单向覆盖的直接理由。
+
+存量普查（`dsh_output/181715/prod/verify_coverage.py`，只读，全仓）：**63** 份记录在合同内、**62** 份被自己发的 diff
+覆盖、**1** 份欠声明、**0** 份无法分类。唯一那条 under 是 `gates/211602`（anchor `aedee70d`），它漏掉了自己的账本行
+`benchmarks/ledger/211602.json`、自己的 `no_gate.json`、`proposals.json`、`proposals_decision.json`、
+`timed_path_proof.json` 五个路径——**恰好是「档案自己的散文」这一类**，也就是最容易在收尾时忘记加进清单的一类。
+它是合同之前的行，账本不可变、**修不了也不该改**，所以它作为 WARN 长期挂着，而不是被抹掉。
+
+### §7.379.B 为什么这一轮合法地不打门禁（以及 G 为什么被登记而不是被批准）
+
+本轮改动只有 2 个文件（`git diff --numstat 7c6b176e 31dfc7e8`）：`scripts/check_evidence.py`（+204）、
+`tests/test_check_evidence_changed_files_coverage.py`（+219）。TIMED 三元组是 `mini_vllm/`、`benchmarks/bench_gate.py`、
+`scripts/run_gate.py`。两个路径没有命中任何一个——`scripts/` 作为目录**不在**元组里，只有 `scripts/run_gate.py` 那一个
+文件在；`tests/` 整个目录不在元组里。交集是**空集**，`timed_path_proof.json` 写 `intersection: []`、
+`timed_path_untouched: true`。
+
+`perf_index` 因此是恒等 1.0，不是拟合值：`rounds` 0、`metrics`/`baseline`/`candidate` 全 null、`gate_duration_s` null。
+把 CV 噪声写进历史、再拿它冒充「证据检查的性能代价」，比不测更糟。
+
+「没有可测变量」是六条互相独立的实测，不是估算：
+
+- **A**：整段调度包络在门禁配置下 0.2158/0.2707 ms（bs=1/8）⇒ `index 1.002185`（配最宽的归档分子 1.003324）。并且本轮
+  把 164343 留下的 reopen 条件**逐条打绑**：门禁三例最多 8 个 seq（b8=8x128）、16 例上限无人触及；KV 池 256x32=8192
+  slot，b8 峰值 40 块、216/256 空闲，`can_append` 只在 0 空闲块时绑定，池要缩到 <=40 块（6.4x）才绑；三例都在首个
+  `step()` 之前把请求全加完、逐例串行，故各 1 次 prefill、0 次 chunk split。强行造绑定（池 36/33/32 块）量到 1/2/2 次
+  抢占、每个事件 0.192–0.389 ms，而抢占真正的代价是它逼出来的 re-prefill 前向——调度只能加不能减。
+- **B**：唯一剩下的面是 b8 KV 写的非连续源（`qkv.split()/view()` 出来的 stride (4096,128,1)），in vitro
+  `index_copy_` 79.1→26.0 µs/layer（3.04x、逐字节相同），但同形状 in-situ 已被 `ledger/094009` 的 A/B/C/D/A2 五臂量成
+  112.6/116.8/121.9/114.4/116.4 ms、全在 3.3% A/A 漂移内 ⇒ 真实收益 0；就算整块全删也只有 1.0129。
+- **C**：b1 的 body 已是 8 panel = 8 线程饱和（P8/P16/P32 = 28.93/28.90/29.23 ms，读墙 69.8 GB/s、P8 已 87.3%），
+  b8 的 panel 天花板 137.1 GFLOP/s = M=8 平台 98.5% ⇒ 1.0202；prefill 要平台 78% 而布局只给 4.5–5.4%。
+- **D**：把 head reshape 的隐藏拷贝量出来（4.64 MB，只被 `argmax` 消费）：b8 2.11 ms/步、b1 0.08 ms，全删
+  `index <=1.00738`，其余微分配全删 `<=1.00082`。
+- **E**：门禁计时窗（`bench_gate.py:143-168`）里只有 `engine.step()`，根本没有 tokenizer/detokenizer 工作；整条 lane
+  0.14–0.24%，全删 1.0014。
+- **F**：唯一的 harness 自有开销 65.2 µs/例 ⇒ `index 1.000015`；按 `docs/RELEASE_STANDARD.md:214` 的 power 曲线，
+  「bar 等于效应」在任意轮数下都只有 ~50%，加成数轮也修不了。
+
+**G 的 `eos=None` 是本轮发现的第二个活缺陷**（第一个是 164343 登记的 `repetition_penalty=1e40`）：`llm_engine.py:44`
+在 ban 窗口里把 eos 装成 `None`，`model_runner.py:636-639` 直接
+`TypeError: '<=' not supported between instances of 'int' and 'NoneType'`；async 路径的 `_engine_loop` 在
+`async_engine.py:305-309` 把异常记成 `self._fatal`，**一个 HTTP POST 就能让整个 server 死掉**，而 `-1` 哨兵是安全的。
+它是真的、一行可修，但修法落在 `mini_vllm/engine/llm_engine.py:44` —— **在 TIMED 内**。按规则施工就必须走门禁，
+而 0 tok/s 的门禁只能产出 `index 1.0`，就是 152355 与 164343 已经烧过两次的那一轮。所以它被**登记**为下一轮正确性
+队列的第二位（附复现脚本与回归测试位置），不是被批准。
+
+### §7.379.C 修法
+
+一条只读审计臂，四个函数，全部在 `scripts/check_evidence.py` 里：
+
+1. `_gate_changed_files_claims():19082` —— 枚举「同目录 `pytest.json` 带机器盖戳 `published` 块」的门禁档案，产出
+   `(artifact, run, base_sha, changed_files, regenerated_artifacts_by_publish)`。**没有 `published` 块就不入册**：合同之前
+   的记录（例如 `gates/121851`）不在射程内，不猜。
+2. `_coverage_anchor():19154` —— `git log -1 --format=%H -- <账本行>`，即「最后动了这一行账」的那笔提交，正常情况就是
+   该轮的 M2。**为什么不用 `run_head`**：`run_head` 是施工提交（M1），而散文（runbook、账本行、六个档案）是 M2 才落盘
+   的，拿 M1 当右端会把每一份档案自己的散文全判成漏列。**为什么不用 `published.final_head`**：那是发布盖戳时写的，
+   等于把「发布提交改了什么」混进「这一轮改了什么」。账本行的最后一笔改动才是「这一轮的散文落盘」的可复算锚点。
+3. `_coverage_diff():19176` —— `git diff --name-only <base>..<anchor>`，按 `(base, anchor)` 缓存（同一轮的档案共用一次
+   diff，63 份记录只跑几十次 git，不是 63 次）。
+4. `check_gate_changed_files_coverage():19194` —— 逐册：减去档案自己声明的 `regenerated_artifacts_by_publish`（发布器
+   重生成的产物不需要作者手写进 `changed_files`），剩下的每个路径都必须在 `changed_files` 里；缺了记一条 **WARN**
+   `A317-changed-files-coverage`（`:19269`），点名缺了哪几个（最多 6 个 + 「and N more」）。四个计数槽
+   `cfcov_counts = [enrolled, covered, under-declared, not classifiable]`，在 `:31754` 打一行
+   `changed-files-coverage: … record(s) enrolled, … covered by the diff they shipped, … under-declared, … not classifiable`；
+   接线在 `:30391`，紧接 `check_gate_run_tree_sha`。
+
+**六个降级条件全是沉默，不是指控**（各自计入 `not classifiable`）：`base_sha` 缺失/解析不动、anchor 是 merge 提交、
+`base_sha` 不是 anchor 的祖先、账本行不在盘上、`changed_files` 缺失、git 拒绝回答。这不是宽松，是诚实：这些情况下
+无法确定「这一轮的 diff」是什么，猜一个就是制造假警报。anchor 的 merge 语义也在 `_coverage_anchor` 里处理：
+`git log -1 -- path` 会**跨过** merge 落到真正改过该文件的侧分支提交上，那是对的；只有「git 直接报这笔提交本身是
+merge」才降级。
+
+**为什么是 WARN 而不是 ERROR**（如实写，不藏）：`scripts/evidence_baseline.json` 的 `_doc` 明写不允许往 baseline 里加
+条目，而这条新臂在存量上就有 1 条命中；做成 ERROR 会让 `check_evidence.py` 在存量上直接红，等于用一个改不了的历史行
+否掉整个校验器。诚实的能力边界：这条臂只比**名字**、只做一个方向；`base_sha` 是手写的（A309 记录的字段），取得太晚
+就会把漏列藏起来；它修不了 953 份合同之前的行，也修不了 211602。
+
+### §7.379.D 红→绿
+
+红先在 `/tmp` 的副本上造出来（不在仓里造脏树），在本仓的读数是（`dsh_output/181715/prod/`）：
+
+- 红：`pytest_red_before.log` = **14 failed**。新加的不一致用例在旧代码上是**真的**红的（臂不存在 ⇒ 该警告的没警告），
+  不是 AttributeError 式假红。
+- 绿：`pytest_green_after.log` = **15 passed**。
+- 另跑一次与既有 `tests/test_check_evidence_run_tree_sha.py` 的**成对聚焦片**：**33 passed**（15 + 18），用来确认新增的
+  计数槽没有打断既有臂。本轮没有另跑更宽的 `-k` 切片：这三个读数之后直接上了全量套件（§7.379.E），没跑过的组合不
+  写成读数。
+
+`tests/test_check_evidence_changed_files_coverage.py` 的 15 条，按它们钉的东西分四组：
+
+- **判定**：`test_a_fully_declared_record_is_clean`、`test_an_undeclared_shipped_file_is_a_warning`、
+  `test_a_declared_but_unshipped_path_is_not_an_offence`（钉住「多列不是缺陷」这一半）、
+  `test_a_path_only_publish_rewrote_is_not_required`（钉住减 `regenerated`）；
+- **入册与降级**：`test_a_record_without_the_published_block_is_not_enrolled`、`test_a_missing_base_sha_is_skipped`、
+  `test_a_record_file_that_does_not_exist_is_skipped`、`test_a_record_without_changed_files_is_skipped`、
+  `test_an_unclassifiable_anchor_is_skipped_not_accused`、`test_an_unclassifiable_diff_is_skipped_not_accused`、
+  `test_a_base_that_is_not_an_ancestor_is_not_classifiable`；
+- **anchor 语义（真 tmp-git）**：`test_the_anchor_is_the_commit_that_last_touched_the_record`、
+  `test_the_anchor_steps_past_a_merge_to_the_commit_that_changed_the_file`、
+  `test_an_anchor_that_git_reports_as_a_merge_is_not_classifiable`（monkeypatch）；
+- **diff 语义**：`test_the_diff_is_the_shipped_name_set`。
+
+其中 `..._steps_past_a_merge_...` 是写完才发现要改的：初版断言「merge 之后 anchor 不可分类」，实测 `git log -1 -- path`
+会**跨过** merge 落到侧分支那笔提交上，于是把断言改成「等于侧分支提交」，另加一条 monkeypatch 用例专门钉「git 说这
+笔提交本身是 merge」的降级路径。**这是红先抓出来的，不是我预想的语义。**
+
+### §7.379.E 工序与全套件口径
+
+八份只读提案先各自落盘 `dsh_output/181715/lane{A..H}/proposal.json`（8/8 全部返回，无缺号；lane C `18:24:11` 最早、
+lane H `18:37:11` 最后），随后 `.orchestrator/tl/181715.json`（`decided_clock` **18:52:00**）与
+`.orchestrator/proposals/181715/{proposals.json,agent1.json}`，第一笔仓内改动在其后——所以本轮
+`code_existed_at_decision_time=false`、`decision_precedes_first_edit=true` 是文件 mtime 实测，不是补记。裁决那一刻工作树
+干净、HEAD = `7c6b176e`。TL 在写裁决前**独立重算**了一遍人口（同一份 `verify_coverage.py`，只读），得到同样的
+enrolled 63 / covered 62 / under 1 / not-classifiable 0 与同一条 under（211602），并量出「13/63 行存在声明了但 anchor 的
+diff 里没有的路径」——这正是覆盖而非等式的实测理由；它不采信提案自报的数字。
+
+**本轮超时，如实记**：cycle 18:17:15 起跑，T+6min 窗口内没有落下 M1。原因不是等待，而是八份提案跑到 18:37:11、
+裁决 18:52:00，之后这条施工要先做红先测（副本 + 真仓）、绿、成对聚焦片、再跑全量套件；没有跳过任何一步，也没有为此
+改任何阈值。lock 在长跑期间用 `cycle_guard.py heartbeat --run-id 181715` 续期（TTL 30 min）。
+
+全套件在 M1 `31dfc7e8` 之后的干净树上跑一次：`env -u MINI_VLLM_PREFILL_THREADS python -m pytest -q -p no:cacheprovider`，
+`4924 passed, 1 xfailed, 1 warning in 1248.71s`，日志 `dsh_output/181715/prod/full_suite.log`。期望 4924（164343 的 4909 + 本轮 15 条新用例），实测就是它。
+`prod/pretest_snapshot.txt` 记的是 `git rev-parse HEAD HEAD^{tree}` = `31dfc7e8` / `efb7e13c`，与提交的 M1
+**完全相同**（构建脚本里是断言）。如实的口径：这份快照是在套件**已经在跑**时抓的（抓取时刻与当时的
+`git status --porcelain -uall` = 0 行都写在文件头），所以它证明的是「跑的过程中工作树没有动」，而不是
+「跑之前抓过」——本轮从头到尾没有改过 M1 的一个字节。命令里**没有** `OMP_NUM_THREADS`——钉它会与
+`tests/test_prefill_threads.py` 冲突，§7.377.E 已把这条写成操作教训，本轮直接遵守。
+
+accuracy：`benchmarks/check_accuracy.py --repo . --golden benchmarks/golden/golden.json --out …/prod/accuracy.json` 在 M1
+提交后的干净树上跑，`started_at 2026-12-13T19:07:59+0800, duration_s 12.08, mode exact, exact 12/12, token_agreement 1.0000, invalid_token_ids [], git_commit 31dfc7e8031add6d3d43b886d0f9dc176a2c3640, git_dirty False`，payload 的 `git_commit` 就是 `run_head`、`git_dirty=false`；原样存进
+`benchmarks/results/gates/181715/accuracy.json`。它测的是 token 序列、不是时间。
+
+`check_evidence.py` 在施工树上 PASS：`ERRORS: 0 (0 baselined, 0 new); WARNINGS: 502`，`changed-files-coverage:` 行读数是
+`63 record(s) enrolled, 62 covered by the diff they shipped, 1 under-declared, 0 not classifiable`，唯一一条本轮新的
+`A317-changed-files-coverage` 落在 `211602` 上、点名它那五个路径；`grep 164343` 在 checker 输出里 0 行，既有的
+A220(151003) / A273 / A306(084008) / 4 条 A315 一字未动。**WARNINGS 从 501 涨到 502 就是这一轮自己的臂**，不是回归：
+它是新增的一行、落在一条改不了的历史记录上，值与位置都与普查一致。502 条 warning 与既有 4 条 A315 / A273 / A306 /
+A220 都是史前账，本轮不修、如实报告。
+
+### §7.379.F 队列（下一轮起）
+
+1. **`correctness-181715-repetition-penalty-inf-nan`（承前，置顶正确性）**：`repetition_penalty = 1e40` 在 fp32 溢出成
+   `inf`，`sampler.py:64` 的 `0 * inf = NaN`，贪心短路在非有限守卫之前返回 `argmax`，于是把被惩罚的 token 本身画出来。
+   真·活缺陷、一行可修、对有限 penalty bit-identical。**它在 TIMED 路径上**，按 timed-path 正确性轮走：跑门禁、诚实
+   记录 `perf_index 1.0`、不得再自称 no_gate。
+2. **`correctness-181715-none-eos-ban-window-crash`（本轮新登记）**：`llm_engine.py:44` 把 ban 窗口里的 eos 装成 `None`，
+   `model_runner.py:636-639` 的 `token_id <= eos` 直接 `TypeError`；async 的 `_engine_loop` 把它记成 `self._fatal`，
+   **一个 HTTP POST 打死整个 server**。`-1` 哨兵安全；修法在 `llm_engine.py:44`，也在 TIMED 内 ⇒ 同样是 timed-path 正确性轮。
+3. **`evidence-181715-a243-recompute-slice-2`（承前）**：A243 读的是 witness 自报的 `timed_path_intersection`。1059 行里
+   751 行没有机器可读 witness，269 行缺 `timed_path_intersection`，能重算的 48 行 48/48 与声明一致。**前置条件**：先落一个
+   谁都没定义的 canonical TIMED 常量，否则任何在不可变行上新增 ERROR 的动作都会打破以后每一次 `ERRORS: 0`。
+4. **`decode-sampling-181715-ban-row-attribution-tests`（承前）**：纯 tests/ 覆盖缺口。所有 ban 测试都用 `ban_rows=[0]`，
+   两个变异体（`zeros_like(ban_rows)`、`blocked[0,:]`）能活过 106/133 个测试。
+5. **`d181715-head-panel-major-consume`（新数值，暂不入队）**：head reshape 的隐藏拷贝 = b8 2.11 ms/步、b1 0.08 ms，
+   `index <=1.00738`，是 1.0423 MDE 的 1/6。只在拿到成对 A/B（> 1.0423 MDE）时再做。
+6. **`c181715-body-panel` 的 BF16 shadow（维护者决策，不在队列内可施工）**：估算 ~1.13 但需要编译扩展，超出本循环范围。
+7. lane A 直到门禁换形状前**关门**（batch > 16、或 KV 池小到 `can_append` 真的绑定、或混批 prefill+decode 到达模式）；
+   lane B 的 in-situ 收益已被 `ledger/094009` 量成 0，不再重提；`exact-rows 2/3/4` 那条收紧**不安全**，不要再提。
+
+最后，本轮的结论与它的证据是同一件事：一份门禁档案的 `changed_files` 现在要对自己的 diff 负责——不是等式，是覆盖；
+不是指控，是沉默优先。63 份在合同内的记录里 62 份当天就被自己发的 diff 覆盖，唯一欠声明的那份是合同之前的历史行、
+修不了也不该改，所以它作为一条 WARN 长期挂着。**一条只对新记录不响的审计，只有在它的分母被数字化之后才算证据**：
+`63 / 62 / 1 / 0` 与那 13 行「声明了但 anchor 的 diff 里没有」，就是这套检查为什么是覆盖而不是等式的全部理由。
