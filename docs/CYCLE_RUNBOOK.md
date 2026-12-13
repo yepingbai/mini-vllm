@@ -40396,3 +40396,137 @@ reason 里写着「when a shape-complete key lands this becomes XPASS」。修�
 ### §7.387.E 时间盒
 
 同样远超声明值（8 个 lane 并发 + 全量套件 1200 s 量级），照实记；没有与门禁并发的微基准（本轮无门禁）。
+
+---
+
+## §7.388 「这一行自己的 G4 违规」也必须在盖章与冻结之前拒绝：`--no-registry` 曾是这条拒绝的逃生门
+
+§7.387 修的是 pin 判定（派生集会不会在写盘那一刻就过期）的位置。同一个文件里还剩下**同一个形状的
+另一条拒绝**：`registry_blocks_publish(args.run_id, ...)`——「这一行自己就是 G4 违规」。它比 pin 更靠后，
+而且多了一个进不去的入口。
+
+### §7.388.A 缺陷：最后一个「先写后判」，加上一个把谓词喂空的开关
+
+`scripts/prelease_publish.py` 的 step 2 在 `:1784` 求 `blocked = registry_blocks_publish(args.run_id,
+registry)`，在 `:1798` 用 `if stale or blocked: return 1` 拒绝。这个点之前，本轮发布已经做完这些不可回收
+的写：
+
+| 顺序 | 位置 | 写的是什么 |
+| --- | --- | --- |
+| 0g | `:1632` | `stamp_run_tree(args.run_id)` 把 `published.{commit,tree_sha,...}` 写进 `gates/<run>/pytest.json` |
+| step 1 | `:1656` | `version_snapshot.py --latest`：经 `version_snapshot.py:785` 的 `os.rename` 发布**不可变** `vNNN` |
+| step 2 | `:1689` | 两个 registry 文件落盘 |
+| step 3 | `:1701` | `PERF_TREND.md` |
+| step 4 | `:1716` | dashboard / live 页 |
+
+也就是说：一次「本轮的行本身是 G4 违规」的发布会**先盖好章、先吃掉一个版本号、先重写派生集**，然后
+才说 refusing to publish。版本号给不回来，而且那个已经改名存在但下游没人认的 bundle 会被下一轮的
+`git add -A benchmarks` 扫进一个无关提交——这正是 §7.387 为 pin 判定修掉的那类后果，只是这次的谓词
+换成了「这一行」。
+
+#### `--no-registry` 让这条拒绝**永远不可能**触发
+
+step 2 的 `registry` 变量只在 `if not args.no_registry:` 分支里被赋值（`:1676-1690`），所以
+`--no-registry` 的运行传进来的是空 dict；而 `registry_blocks_publish` 的第一行就是
+`if not run_id or not registry: return False`（`:387`）。于是**恰恰是那些「只盖章、只冻结」的运行**
+（runbook 里指引 `--no-registry` 的形状）上，这条拒绝是死代码——它检查的那个谓词被自己关掉了，
+而 0d 明明在 `:1513` 就已经把同一份 registry build 在内存里了。
+
+### §7.388.B 修法：把同一次求值挪到 0d 预检块，不新写规则
+
+新增 0d-quater（在 0d-ter 之后、0d-bis 之前，即 pin 判定之后、任何写之前），复用 0d 已经 build 好的
+`preflight`：
+
+```python
+    # 0d-quater) the run this publish is for must not be a G4 violation ---- #
+    if registry_blocks_publish(args.run_id, preflight):
+        say("")
+        say(f"invariant: run {args.run_id} would be published as a G4 violation; refusing to publish")
+        return 1
+```
+
+三件事逐字不动：谓词本身（`registry_blocks_publish`）、message 文案、以及 step 2 的那次调用——它被
+保留为**兜底**，覆盖 0d 无法解析档案时 `preflight = {}` 的形状（`{}` 不含 `violations`，因此这里
+绝不会从一次失败的 build 里编出判决），以及 step 1 冻结/回填之后重建的那份 registry。
+
+#### 为什么这次**不**像 §7.387 那样加作用域
+
+§7.387 的 pin 判定必须限制在「仓库里那份真实档案」上，因为 pin 比的是**仓库里的一个列表字面量**
+（`tests/test_gate_registry.py` 的 `MEASURED_UNSTABLE`），一个往 `tmp_path` 里造档案的夹具天然会推导出
+另一套派生集，不用作用域就会把 8 个测试烧成红的（§7.387.G）。
+
+这一条不是这样：`registry_blocks_publish` 只回答「这份 registry 有没有**直接把 `args.run_id` 列为
+违规**」，与「派生集的顺序对不对」无关。夹具要造出这个答案，必须显式把那个 run_id 写进 `violations`，
+而没有任何夹具在期望「发布成功」的同时这么做。所以这里按 0d 的规则**无条件**求值（`--no-registry`
+不豁免不变量，`{}` 才豁免），并且用整个 prelease 子集实测过：19 个文件 188 passed。
+
+### §7.388.C 证据与变异对照
+
+**红先（base `40e110c8` 的 `scripts/prelease_publish.py` + 新测试文件，放在 `/tmp/base041952` 的
+detached worktree 里跑）**：
+
+| 测试 | base 树 | 补丁后 |
+| --- | --- | --- |
+| `test_a_no_registry_run_cannot_escape_the_refusal` | **FAILED**（rc 0，不拒绝） | passed |
+| `test_the_refusal_lands_before_the_stamp_and_the_freeze` | **FAILED** | passed |
+| `test_a_clean_run_still_stamps_and_commits` | passed | passed |
+
+即 `2 failed, 1 passed`——正向对照在 base 上本来就该绿（它证明的是「补丁没有吞掉所有发布」），所以
+红先的证据是**两条**，不是三条。
+
+**变异（把 shipped 的那行改成 `if False:`）**：`2 failed, 1 passed`，两条红、正向对照仍绿，与红先
+完全同一对——说明这两条测试钉的确实是这个 guard，不是别的东西。
+
+`--no-registry` 那条测试用的是**真的** `registry_blocks_publish`（只 stub `build_registry` 返回一份
+含该 run_id 的 registry），所以它对 `{}` 的回答是 shipped 语义，不是 stub 的意见：base 上它照样
+rc 0。
+
+### §7.388.D 本轮没有烧门禁
+
+八条 lane 本轮 **8/8** 都返回了结构化 JSON（上一轮 B 无交付，这轮没有缺勤）。四条是算术封闭的
+「无法构造变量」，不是「没看」：
+
+- **A（调度）**：`Scheduler._schedule()+postprocess()+prepare_decode` = 3.4 us/步(b1)、16.3 us/步(b8)，
+  占 63.45/96.64 ms 的 0.005%/0.017%；整条 lane 全删上限 1.00007，把 `prepare_decode` 0.082 ms
+  全额记进来也只有 1.00108。
+- **B（attention/KV）**：密排镜像**已经在树上**（`attention.py:326-339`、`model_runner.py:406-456`），
+  本轮实测单层 block 读取 200.7 us = 5.62 ms/步，不是合并前 gather 的 12.83 ms——上一轮 1.0278 的
+  收益已兑现，不能再计一次；剩余 block 上限 1.0012–1.0159。
+- **D（内存）**：唯一强制拷贝 `linear.py:119`（b8 15.87 MB/步、b1 1.98 MB/步、prefill 0 B 因为
+  rows=512 > `_BMM_PANELS=8`），lane 上限 1.0014–1.0078；两个「疑似缺陷」复核后都不是。
+- **E（sampling）**：greedy 前向 0.2224 ms(rows=1)/0.2379 ms(rows=8)，100% 是裸 `logits.argmax`；
+  整条 lane 全删 1.002054。
+
+三条是真缺陷但不改计时路径（见 §7.388.F），本轮只落 H 一个变量。所以 `mini_vllm/`、
+`benchmarks/bench_gate.py`、`scripts/run_gate.py` 一行未改，**没有变量被测量**，`perf_index` 记
+no_gate 哨兵 1.0，`decision` 记 rejected。
+
+### §7.388.F 三条未批准但已复核的真发现（下一轮的现成入口）
+
+**lane G：A23 的 fail-open 精确到行。** `check_evidence.py:29296-29298` 读不出表头/行数、
+`:29309-29312` 遇到短行，两处都只做 `trend_counts[3] += 1` 然后 `return`，不往 `rep` 里加 finding；
+`A23-trend-report-unreadable` 这个 slug 只出现在 docstring `:29248`，**从未被 emit 过**；`RESULT` 只由
+`rep` 推（`:31876-31883`），所以现场是 `0 report(s) considered … 1 unreadable` 同时 `RESULT: PASS`。
+修法=两处 guard 各发一条 `add(rep,'trend','ERROR','A23-trend-report-unreadable',...)`，写者与解析器
+不动；代价是归档在根因修好前**诚实地变红**，且 `tests/test_check_evidence_trend_report.py:158-165`
+目前把 `rep == []` 钉成了正确行为，要一起翻。
+
+**lane F：A84 只校验 `block['draws']`，冻结后的 draw 全部漏检。** `check_evidence.py:8777`（调用点
+`:30142`）只读 `draws`，于是 `aa_calibration/summary.json` 至今仍写 n=4、mean 1.012612、
+sd 1.2139%、`all_inside_frozen_bounds: true`，而树上实际有 **15** 个同 sha 的 post-freeze draw
+（重算 n=15、mean 1.002031、sd 1.4280%，且 bounds 应为 **FALSE**：111224 = 1.031644 > 1.029021）。
+顺手把悬着的 draw census 结算了：18 = 14 条 ledger 行 + 4 个 envelope；19 = 再加
+`gates/073009/aa/comparison.json`（run_id `073009-aa`，0.9949494040688022，无 ledger 行）；
+20 = 去重前的产物路径数（`gates/105009` 与 `aa_calibration/gate_aa105009` 逐字节相同）。提案是一条
+只报 WARN 的新臂 A318，用递归枚举自行推导 census。
+
+**lane C：panel-plan 缓存键不含 shape。** `linear.py:109-113` 的键是 `(weight.data_ptr(), bias is None)`，
+`wide(4096,8)` → `narrow(0,0,1024)` 实测返回 `(1,4096)` 且无异常；仓库已用 strict xfail 钉住
+（`tests/test_linear_panel_plan_cache.py:152-176`）。提出的修法 `if entry is not None and not
+(entry[0] is weight or entry[0].shape == weight.shape): entry = None` 实测 +21 ns/次调用 =
++2.35 us/步（index 0.999988）；严格 3-tuple 版 +27.7 us/步。计时路径本轮再次封闭：b1 读墙最好情况
+1.029247，仍不到 1.03。这是正确性修复，不是性能项。
+
+### §7.388.E 时间盒
+
+同样远超声明值（8 个 lane 并发 + 全量套件 1200 s 量级），照实记；没有与门禁并发的微基准（本轮无门禁）。

@@ -1,0 +1,60 @@
+{
+ "run_id": "041952",
+ "cycle": "041952",
+ "branch": "bench-dev-improved-041952-agent1",
+ "base_sha": "40e110c87617f79355f6a471531bb9a7ca955b47",
+ "dispatched": 8,
+ "returned": 8,
+ "no_proposal_returned": [],
+ "note": "8 个只读 lane 在同一消息里全部派发，8/8 都在时限内返回了结构化 JSON（本轮无 no proposal returned）。其中 A/B/D/E 四条是算术封闭的「无法构造变量」（不是没看，是量到上限低于零假设带），C/F/G 三条是真缺陷但都是正确性或方法论修复、不改计时路径，本轮不落；H 是唯一既真实、可施工、又能红先证明的一条，故批准。一轮只落一个变量。",
+ "lanes": [
+  {
+   "id": "p-041952-lane-a",
+   "role": "scheduling/batching",
+   "verdict": "closed",
+   "finding": "lane 自有时间已实测到微秒级：Scheduler._schedule()+postprocess() 加上 prepare_decode 合计 3.4 us/步(b1)、16.3 us/步(b8)，占 63.45/96.64 ms 的 0.005%/0.017%。整条 lane 全删的算术上限是 1.00007，即使把 prepare_decode 的 0.082 ms 全额记到本 lane 也只有 1.00108 —— 比 gates/ 的 A/A 零假设带（0.9694–1.0290）窄两个数量级。无可构造变量；四个 scheduler bug 形状（空批、全 finished、block 边界、chunked prefill 交界）已有 pinned 测试覆盖，不建议为凑变量改动已封顶的调度器"
+  },
+  {
+   "id": "p-041952-lane-b",
+   "role": "attention/KV",
+   "verdict": "closed",
+   "finding": "密排镜像其实已经在树上：attention.py:326-339（dense mirror 选择）与 model_runner.py:406-456（镜像生命周期）在当前 HEAD 就是已合并状态，所以本轮实测的单层 block 读取是 200.7 us/层 = 5.62 ms/步，而不是合并前 gather 路径的 12.83 ms —— 上一轮 1.0278 的收益已经兑现，不能重复计。剩余 block 全删的上限 1.0012–1.0159，仍够不到 1.03。附带记录一处潜在别名风险：attention.py:343 的 clamp_ 原地写入依赖调用方不复用同一 tensor，该风险已在 ledger 143901 中记录为 deferred，当前 producers 都发 int32 故不触发；本 lane 不再提变量"
+  },
+  {
+   "id": "p-041952-lane-c",
+   "role": "linear/GEMM",
+   "verdict": "defect (correctness-only)",
+   "finding": "计时路径再次算术封闭：b1 读墙最好情况重算（整条线性流免费）也只有 index 1.029247，仍在 1.03 之下；b8 的 decode GEMM 已在实测 sgemm 平台的 93–104%，无杠杆。真缺陷在同代码里：mini_vllm/layers/linear.py:109-113 的 panel-plan 缓存键 (weight.data_ptr(), bias is None) 不含 shape，同一 storage 的更窄视图会命中宽权重的计划并静默返回更宽的 out_features —— 实测 wide(4096,8) → narrow(0,0,1024) 返回 (1,4096) 且无异常，仓库已用 strict xfail 钉住（tests/test_linear_panel_plan_cache.py:152-176）。提出的修法是加一句 `if entry is not None and not (entry[0] is weight or entry[0].shape == weight.shape): entry = None`，实测 +21 ns/次调用 = +2.35 us/步（b1 的 3.72e-5，index 0.999988）；严格的 3-tuple 版本要 +27.7 us/步。这是正确性修复，不是性能项，未批准（本轮落 H）"
+  },
+  {
+   "id": "p-041952-lane-d",
+   "role": "memory/allocation",
+   "verdict": "closed",
+   "finding": "全步唯一的强制拷贝是 linear.py:119 的 panel 重排：b8 每步 15.87 MB、b1 每步 1.98 MB、prefill_512 为 0 B（rows=512 > _BMM_PANELS=8，走不拷贝的分支）。lane 全删上限 1.0014–1.0078。核实了两个看似缺陷的点，结论都不是缺陷：(1) attention.py:343 的 clamp_ 别名由 producers 全 int32 保证；(2) 密排行生命周期由 model_runner 的分配器持有，不存在悬垂。不提案"
+  },
+  {
+   "id": "p-041952-lane-e",
+   "role": "sampling",
+   "verdict": "closed",
+   "finding": "本轮重测 greedy 前向：0.2224 ms(rows=1) / 0.2379 ms(rows=8)，其中 100% 是裸 logits.argmax，没有任何可省的包装。整条 lane 全删的 index 上限 1.002054。计时路径上的真实文件是 mini_vllm/layers/sampler.py、mini_vllm/utils/detokenizer.py、mini_vllm/sampling_params.py。唯一遗留是 SamplingParams.max_stop_len 已成死字段（无读者），属于清理不属性能，未提案"
+  },
+  {
+   "id": "p-041952-lane-f",
+   "role": "benchmark methodology",
+   "verdict": "defect (methodology)",
+   "finding": "A84 check_post_freeze_append（check_evidence.py:8777，调用点 :30142）只校验 block['draws']，于是 aa_calibration/summary.json 至今仍写 n=4、mean 1.012612、sd 1.2139%、all_inside_frozen_bounds: true，而树上实际有 15 个同 sha 的 post-freeze draw（重算 n=15、mean 1.002031、sd 1.4280%，且 bounds 应为 FALSE，因为 111224 = 1.031644 > 1.029021 越界）。同时把悬而未决的 draw census 结算清楚：18 = 14 条 ledger 行 + 4 个 envelope；19 是再加 gates/073009/aa/comparison.json（run_id 073009-aa，0.9949494040688022，无 ledger 行）；20 是去重前的产物路径数（gates/105009 与 aa_calibration/gate_aa105009 逐字节相同）。提出的是一条只报 WARN 的新臂 A318，用递归枚举自行推导 census。真实但改动面大，本轮不动，记 deferred"
+  },
+  {
+   "id": "p-041952-lane-g",
+   "role": "correctness/tests",
+   "verdict": "defect (verified)",
+   "finding": "A23 check_trend_report 的静默 fail-open 定位到行：check_evidence.py:29296-29298 读不出表头/行数时只 +1 计数、:29309-29312 遇到短行同样只计数，而 slug \"A23-trend-report-unreadable\" 只出现在 docstring :29248，从未被 add() 发射；RESULT 只由 rep 推出（:31876-31883），所以实测现场是 `0 report(s) considered … 1 unreadable` 同时 `RESULT: PASS`。tests/test_check_evidence_trend_report.py:158-165 把 rep == [] 钉成了正确行为。提出的修法是在两处 guard 各发一条 add(rep,'trend','ERROR','A23-trend-report-unreadable',...)，写者与解析器不动；代价是归档会在根因修好前诚实地变红。真实但需要连同契约一起翻，未批准"
+  },
+  {
+   "id": "p-041952-lane-h",
+   "role": "release engineering",
+   "verdict": "approved",
+   "finding": "真缺陷且可证：prelease_publish.py:1784 的 `blocked = registry_blocks_publish(args.run_id, registry)` 走到 :1798 的 `return 1`，而这个点位于 0g 盖章（:1632）、vNNN 冻结（:1656 经 version_snapshot.py:785 的 os.rename 发布不可变版本）、registry 写盘（:1689）、趋势（:1701）与 dashboard（:1716）之后 —— 尽管 0d 在 :1513 就已经 build 了同一份 registry。后果是一次「新行动了 G4 派生集」的发布会先消耗不可回收的版本号再拒绝，留下一个会被下一轮 git add -A 扫进无关提交的 bundle。更糟的是 --no-registry 的运行传入 {}，registry_blocks_publish 对 {} 恒返回 False（:387），于是这条拒绝路径在这种运行下根本不可能触发。修法是把同一个判定挪到 0d 预检块（不是新规则），并补 3 个测试。"
+  }
+ ]
+}

@@ -7,7 +7,7 @@
 
 - 最近 accepted：`033005`，perf_index **1.100**
 - 累计 accepted 倍数（几何链乘，非端到端）：**2.837×**——11 版逐轮同轮 ABBA 比值连乘，非端到端 A/B；端点实测 2.01×（95% CI 1.90–2.11，gates/204001）
-- accepted / 总轮次：**11 / 1217**
+- accepted / 总轮次：**11 / 1218**
 - 最新 B1：**15.94 tok/s**；B8：**78.76 tok/s**；prefill512 TTFT：**902 ms**
 
 ## perf_index 曲线
@@ -1314,6 +1314,7 @@ TL 批的是 `lane7-030321-row-dependent-decode-panel-count`：把 `mini_vllm/la
 | 1215 | `012114` | 2026-12-14T02:08:55 | rejected | 1.000 | — → — | — → — | — → — | None/None | No constructible single variable clears 1.03: the best measurable lever is 1.0229-1.0257 (b8 panels, rows==8 guard) and every other ceiling sits between 1.0044 and 1.026, all inside the A/A null band 0.9694-1.0290 and >=5 pp below the 1.0794 burn line. Approved lane H only: correct the published record (0/2100 is decode_b1 under prefix caching, not b8's layer-step count) and pin it with four tests. No gate burned, no timing ran, perf_index is the no_gate sentinel 1.0. |
 | 1216 | `021359` | 2026-12-14T02:51:21 | rejected | 1.000 | — → — | — → — | — → — | None/None | no perf lane constructed a single variable above the 1.03 bar (best 1.0229-1.0257 on b8 panels, highest ceiling 1.0278 on the already-shipped mirror, lane D's only realisable variable 1.0014 inside the A/A band); the one approved change is the publisher's write-side pin preflight, which touches no timed path, so no gate was burned and perf_index stays the no_gate sentinel 1.0 |
 | 1217 | `031039` | 2026-12-14T04:05:22 | rejected | 1.000 | — → — | — → — | — → — | None/None | no perf lane constructed a single variable above the 1.03 bar (best constructible 1.0229-1.0257 on b8 panels, highest lane ceiling 1.0278 already shipped, lane D's forced copy caps at 1.0063, lanes A and E structurally cap at 1.0022); the one approved change is relocating the publisher's pin preflight ahead of the version freeze and into --check, which touches no timed path, so no gate was burned and perf_index stays the no_gate sentinel 1.0 |
+| 1218 | `041952` | 2026-12-14T04:59:20 | rejected | 1.000 | — → — | — → — | — → — | None/None | no perf lane constructed a single variable above the 1.03 bar (A caps at 1.00007, B's 1.0278 is already merged and its leftover blocks cap at 1.0159, D at 1.0078, E at 1.002054); the one approved change relocates the publisher's own G4 refusal ahead of the 0g stamp and the vNNN freeze and closes the --no-registry escape, which touches no timed path, so no gate was burned and perf_index stays the no_gate sentinel 1.0 |
 
 ## 读图规则
 
