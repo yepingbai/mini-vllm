@@ -19079,6 +19079,203 @@ def _check_published_tree_pairs(rep, repo, rtsha_counts):
             path, "")
 
 
+def _gate_changed_files_claims(repo):
+    """Yield (artifact_path, run, base_sha, changed_files, regenerated) per published record.
+
+    Enrollment is the machine-stamped ``published`` block in the sibling
+    ``pytest.json``, the same population A314 uses and for the same reason: that
+    block is written by ``scripts/prelease_publish.py``, so a record carrying it
+    asserts publish-time provenance and its ``changed_files`` is a claim a
+    machine can be held to.  A record without the block predates the contract --
+    nothing mechanical wrote the list, and 953 such rows cannot be re-derived --
+    so it is not enrolled rather than accused.
+
+    ``changed_files`` and ``base_sha`` live in the gate artifact (``no_gate.json``
+    for a rejected round, ``gate.json`` for a merged one), not in the ledger row;
+    the ledger row is used only to find the commit that archived the cycle.
+    """
+    gates = os.path.join(repo, "benchmarks", "results", "gates")
+    if not os.path.isdir(gates):
+        return
+    for name in sorted(os.listdir(gates)):
+        gate = os.path.join(gates, name)
+        stamp = os.path.join(gate, "pytest.json")
+        if not os.path.isfile(stamp):
+            continue
+        try:
+            with open(stamp, encoding="utf-8") as handle:
+                row = json.load(handle)
+        except (OSError, ValueError):
+            continue
+        if not isinstance(row, dict) or not isinstance(row.get("published"), dict):
+            continue
+        artifact = None
+        for filename in ("no_gate.json", "gate.json"):
+            candidate = os.path.join(gate, filename)
+            if os.path.isfile(candidate):
+                artifact = candidate
+                break
+        if artifact is None:
+            continue
+        try:
+            with open(artifact, encoding="utf-8") as handle:
+                body = json.load(handle)
+        except (OSError, ValueError):
+            continue
+        if not isinstance(body, dict):
+            continue
+        base = body.get("base_sha")
+        declared = body.get("changed_files")
+        if not isinstance(base, str) or not base.strip():
+            yield artifact, name, None, None, None
+            continue
+        if not isinstance(declared, list) or not all(isinstance(x, str) for x in declared):
+            yield artifact, name, base.strip(), None, None
+            continue
+        regenerated = body.get("regenerated_artifacts_by_publish")
+        if not isinstance(regenerated, list):
+            regenerated = []
+        yield (artifact, name, base.strip(), declared,
+               [x for x in regenerated if isinstance(x, str)])
+
+
+def _git_answer(repo, args, timeout=300):
+    """stdout of one git read, or ``None`` when git declines to answer."""
+    try:
+        done = subprocess.run(["git", "-C", repo, *args], capture_output=True, text=True,
+                              timeout=timeout)
+    except (OSError, subprocess.SubprocessError):
+        return None
+    if done.returncode != 0:
+        return None
+    return done.stdout
+
+
+def _coverage_anchor(repo, relpath):
+    """The commit that last touched ``relpath``, or ``None`` when it is not a plain commit.
+
+    The anchor is the RECORD file, never the gate directory: 28 of 63 directories
+    are touched by later cycles that added a sibling file, so anchoring on the
+    directory blames a cycle for someone else's diff.  A merge commit has no one
+    diff to compare against the list, so it degrades to unclassifiable.
+    """
+    out = _git_answer(repo, ["log", "-1", "--format=%H", "--", relpath])
+    if out is None:
+        return None
+    anchor = out.strip()
+    if not anchor:
+        return None
+    parents = _git_answer(repo, ["rev-list", "--parents", "-n", "1", anchor])
+    if parents is None:
+        return None
+    if len(parents.split()) > 2:
+        return None
+    return anchor
+
+
+def _coverage_diff(repo, base, anchor):
+    """Names ``base..anchor`` changed, or ``None`` when the question is ill-posed.
+
+    ``None`` covers the two ways this arm must stay silent rather than accuse: a
+    ``base_sha`` that is not an ancestor of the anchor (the list describes a
+    different history), and git refusing to answer (no repository, a shallow
+    clone, a pruned object).  ``--name-only`` is deliberately not
+    ``--no-renames``-pinned: a rename counts as both names, which is the
+    conservative direction for a coverage test.
+    """
+    if _git_answer(repo, ["merge-base", "--is-ancestor", base, anchor]) is None:
+        return None
+    out = _git_answer(repo, ["diff", "--name-only", base + ".." + anchor])
+    if out is None:
+        return None
+    return sorted(name for name in out.splitlines() if name)
+
+
+def check_gate_changed_files_coverage(rep, paths, cfcov_counts=None):
+    """A317: a record's ``changed_files`` must cover the diff its cycle shipped.
+
+    ``changed_files`` is what the release chain reads to prove what a cycle
+    changed: A19 (``check_artifact_changed_files``) uses it to decide that every
+    landed file is declared, A50 resolves each listed path against the tree, and
+    the cycle contract leans on it to show that no timed path moved.  All three
+    read the list as a claim about *completeness* and none re-reads it against
+    history, so a cycle can publish a record that declares three files while its
+    own archive commit shipped nine -- ``gates/211602`` does exactly that,
+    omitting its own ledger row, its own ``no_gate.json``, ``proposals.json``,
+    ``proposals_decision.json`` and ``timed_path_proof.json``.  ``A174`` owns
+    ``git diff-tree`` but applies it to a *proposal's* ``landed.files``, never to
+    a gate record; the runbook admits the gap in its own words (§7.114: "I never
+    reconciled it with each round's ``git diff``") and two later cycles closed it
+    with a throwaway script instead of a mechanism.
+
+    What this arm is and is not, stated as limits rather than as coverage:
+
+    * It compares NAMES, one direction only.  Equality is wrong -- 13 of today's
+      63 enrolled rows legitimately declare a path their anchor commit does not
+      contain (a projection rewritten to identical bytes, or a runbook section
+      that landed after the record) -- so only a shipped name that the list omits
+      is reported, and a declared name that shipped earlier is not.
+    * ``regenerated_artifacts_by_publish`` is excluded from what is required,
+      because publish itself rewrites those nine projections and a cycle that
+      reports them honestly would otherwise be accused of not authoring them.
+    * It cannot repair history and does not try: the 953 pre-contract rows and
+      ``211602`` itself stay byte-identical.  Hidden paths are worse than a late
+      warning (see ``scripts/evidence_baseline.json``, whose ``_doc`` forbids
+      adding a cycle to the grandfather list), so the severity is WARN on
+      purpose: ERRORS stays ``0 (0 baselined, 0 new)`` and the finding is
+      visible on every run.
+    * ``base_sha`` is hand-written.  A base taken too late would hide omissions
+      from this arm -- that is A309's field, and this arm cannot see it.
+
+    ``cfcov_counts`` is [record(s) enrolled, covered, under-declared, not
+    classifiable].
+    """
+    cfcov_counts = cfcov_counts if cfcov_counts is not None else []
+    cfcov_counts[:] = [0, 0, 0, 0]
+    root = ledger_root(paths)
+    if root is None:
+        return
+    repo = os.path.dirname(os.path.dirname(root))
+    diffs = {}
+    for artifact, run, base, declared, regenerated in _gate_changed_files_claims(repo):
+        cfcov_counts[0] += 1
+        if base is None or declared is None:
+            cfcov_counts[3] += 1
+            continue
+        record = os.path.join(root, run + ".json")
+        if not os.path.isfile(record):
+            cfcov_counts[3] += 1
+            continue
+        relpath = os.path.relpath(record, repo)
+        anchor = _coverage_anchor(repo, relpath)
+        if anchor is None:
+            cfcov_counts[3] += 1
+            continue
+        key = (base, anchor)
+        if key not in diffs:
+            diffs[key] = _coverage_diff(repo, base, anchor)
+        shipped = diffs[key]
+        if shipped is None:
+            cfcov_counts[3] += 1
+            continue
+        skip = set(regenerated)
+        missing = [name for name in shipped if name not in skip and name not in set(declared)]
+        if not missing:
+            cfcov_counts[1] += 1
+            continue
+        cfcov_counts[2] += 1
+        shown = missing[:6]
+        more = "" if len(missing) <= len(shown) else " (and %d more)" % (len(missing) - len(shown))
+        add(rep, run, "WARN", "A317-changed-files-coverage",
+            "changed_files does not cover what this cycle shipped: %d path(s) in %s..%s are "
+            "absent from the list -- %s%s. The list is what A19/A50 and the cycle contract read to "
+            "prove what the round changed, so an undeclared file is a change no reader of the "
+            "record can see; advisory rather than an error because the archive cannot be rewritten "
+            "and this arm reports names only, not whether a listed path was shipped in substance"
+            % (len(missing), base[:8], anchor[:8], ", ".join(shown), more),
+            artifact)
+
+
 _A308_SKIP = ("results", "figs", "__pycache__", ".git", "versions", "node_modules")
 
 
@@ -29561,6 +29758,7 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
         fua_counts=None,
         feo_counts=None, fpj_counts=None, fec_counts=None, lto_counts=None,
         rxc_counts=None, mdt_counts=None, gbs_counts=None, rtsha_counts=None, dci_counts=None,
+        cfcov_counts=None,
         lbs_counts=None, ccc_counts=None,
         lbp_counts=None, cfgp_counts=None, cfgt_counts=None):
     """Scan the gate dirs; ``ledger_counts`` (optional list) receives A10's
@@ -30190,6 +30388,7 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
     check_markdown_table(rep, paths, mdt_counts)
     check_gate_base_sha(rep, paths, gbs_counts)
     check_gate_run_tree_sha(rep, paths, rtsha_counts)
+    check_gate_changed_files_coverage(rep, paths, cfcov_counts)
     check_doc_cycle_id(rep, paths, dci_counts)
     check_ledger_branch_stamp(rep, paths, lbs_counts)
     check_commit_cycle_citation(rep, paths, ccc_counts)
@@ -30413,6 +30612,7 @@ def main(argv=None):
     mdt_counts = []
     gbs_counts = []
     rtsha_counts = []
+    cfcov_counts = []
     dci_counts = []
     lbs_counts = []
     ccc_counts = []
@@ -30829,6 +31029,7 @@ def main(argv=None):
         mdt_counts=mdt_counts,
         gbs_counts=gbs_counts,
         rtsha_counts=rtsha_counts,
+        cfcov_counts=cfcov_counts,
         dci_counts=dci_counts,
         lbs_counts=lbs_counts,
         ccc_counts=ccc_counts,
@@ -31550,6 +31751,9 @@ def main(argv=None):
           f"{rtsha_counts[3]} unanchored (ERROR), {rtsha_counts[4]} unanchored (advisory), "
           f"{rtsha_counts[5]} not classifiable, "
          f"{rtsha_counts[6]} published pair(s) naming another commit's tree")
+    print(f"changed-files-coverage: {cfcov_counts[0]} record(s) enrolled, "
+          f"{cfcov_counts[1]} covered by the diff they shipped, "
+          f"{cfcov_counts[2]} under-declared, {cfcov_counts[3]} not classifiable")
     print(f"doc-cycle-id: {dci_counts[0]} document(s) read, {dci_counts[1]} cycle id citation(s), "
           f"{dci_counts[2]} nothing holds")
     print(f"ledger-branch-stamp: {lbs_counts[0]} row(s) read, {lbs_counts[1]} cycle "
