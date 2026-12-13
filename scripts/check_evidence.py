@@ -14292,14 +14292,32 @@ def check_gate_duration_containment(rep, paths, durc_counts=None):
             path, loc(path, '"duration_s"'))
 
 
+_A161_ABSENT = "absent"
+_A161_UNPARSEABLE = "unparseable"
+_A161_OK = "ok"
+
+
 def _a161_when(text):
-    """The datetime an ISO-8601 record states, or ``None`` when it will not parse."""
-    if not isinstance(text, str) or not text.strip():
-        return None
+    """The datetime an ISO-8601 record states, and why it is not one.
+
+    Returns ``(value, state)``.  ``state`` is ``"absent"`` when the record does
+    not carry the clock at all (or carries a blank string), ``"unparseable"``
+    when it carries something that is not an ISO-8601 stamp, and ``"ok"`` when
+    ``value`` is the parsed datetime.  Folding the middle state into the first
+    -- returning one ``None`` for every failure, as this reader used to -- makes
+    a corrupted clock indistinguishable from an unrecorded one, and the caller
+    skips both; see ``check_gate_clock_order``.
+    """
+    if text is None:
+        return None, _A161_ABSENT
+    if not isinstance(text, str):
+        return None, _A161_UNPARSEABLE
+    if not text.strip():
+        return None, _A161_ABSENT
     try:
-        return datetime.datetime.fromisoformat(text.strip().replace("Z", "+00:00"))
+        return datetime.datetime.fromisoformat(text.strip().replace("Z", "+00:00")), _A161_OK
     except ValueError:
-        return None
+        return None, _A161_UNPARSEABLE
 
 
 def check_gate_clock_order(rep, paths, clock_counts=None):
@@ -14321,13 +14339,21 @@ def check_gate_clock_order(rep, paths, clock_counts=None):
     The arm parses both stamps and requires the accuracy pass to have started at
     or after the verdict's clock, with the pass's own end (``started_at`` plus
     ``duration_s``, when recorded) no earlier than its start.  A gate that
-    records only one of the two clocks, or a stamp that will not parse, is left
-    to the other arms rather than accused.
+    records neither clock, or that has no ``accuracy`` block to read a pass
+    clock from, is left to the other arms rather than accused.
 
-    ``clock_counts`` is [comparisons read, pair(s) compared, drifted].
+    A stamp that is *present but unreadable* is not that case and is reported:
+    an absent key cannot be confused with a corrupted one only if the arm says
+    which it saw.  Folding "junk" into "absent" let a hand-edited clock leave
+    both the findings and the count of claims the summary says were compared,
+    so the coverage the arm reports could be narrowed by editing one field of
+    an immutable artifact.
+
+    ``clock_counts`` is [comparisons read, clock claim(s) compared, drifted,
+    stamps that would not parse].
     """
     clock_counts = clock_counts if clock_counts is not None else []
-    clock_counts[:] = [0, 0, 0]
+    clock_counts[:] = [0, 0, 0, 0]
     root = ledger_root(paths)
     if root is None:
         return
@@ -14350,8 +14376,31 @@ def check_gate_clock_order(rep, paths, clock_counts=None):
         accuracy = data.get("accuracy")
         if not isinstance(accuracy, dict):
             continue
-        verdict_at = _a161_when(data.get("created_at"))
-        started_at = _a161_when(accuracy.get("started_at"))
+        verdict_at, verdict_state = _a161_when(data.get("created_at"))
+        started_at, started_state = _a161_when(accuracy.get("started_at"))
+        junk = [(key, raw) for key, state, raw in (
+            ("created_at", verdict_state, data.get("created_at")),
+            ("started_at", started_state, accuracy.get("started_at")),
+        ) if state == _A161_UNPARSEABLE]
+        if junk:
+            clock_counts[3] += 1
+            if len(junk) == 1:
+                detail = "%r as its %s, which is not an ISO-8601 stamp" % (
+                    junk[0][1], junk[0][0])
+            else:
+                detail = "%r as its %s and %r as its %s, neither of which is an " \
+                         "ISO-8601 stamp" % (junk[0][1], junk[0][0], junk[1][1],
+                                             junk[1][0])
+            add(rep, name, "WARN", "A161-gate-clock-order",
+                "%s records %s; a clock that cannot be read is not a gate that "
+                "records no clock -- an absent key is left to the other arms, "
+                "but a key carrying junk used to be folded into that same skip, "
+                "which kept the artifact out of the clock claims this arm "
+                "reports having compared, so the coverage the summary states "
+                "could be narrowed by editing one field of an immutable "
+                "artifact" % (name, detail),
+                path, loc(path, '"%s"' % junk[0][0]))
+            continue
         if verdict_at is None or started_at is None:
             continue
         clock_counts[1] += 1
@@ -31057,7 +31106,8 @@ def main(argv=None):
           f"{durc_counts[2]} with the accuracy pass longer than the gate")
     print(f"gate-clock-order: {clock_counts[0]} comparison(s) read, "
           f"{clock_counts[1]} clock claim(s) compared, "
-          f"{clock_counts[2]} with the certification out of order")
+          f"{clock_counts[2]} with the certification out of order, "
+          f"{clock_counts[3]} with a stamp that will not parse")
     print(f"candidate-identity: {cmpid_counts[0]} comparison(s) with a ledger row, "
           f"{cmpid_counts[1]} candidate field(s) compared, "
           f"{cmpid_counts[2]} disagreeing with the row")
