@@ -37572,3 +37572,107 @@ M2 `7425821d` 的 numstat 是 **17 文件 +1785/−35**（不是 +1125/−34）�
 
 下一轮队列：laneF（A121 扩 claim 语法，10 份归档工件会新增 10 条永久 WARN，实测 0 误报）第一位；
 其后是 laneC 建议的 `docs/CLOSED_DOORS.md` 追加一行 rows-aware 记录（只追加、不重排）。
+
+## §7.370 A121 只认一种写法：另外 88 行「accepted vNNN level = ledger/<row>.json …」从来没有判据读过（cycle 094529，2026-12-13 09:54，agent1）
+
+### §7.370.A 落地的是什么
+
+`scripts/check_evidence.py` 的 A121（`check_b8_provenance`）原本只认一种自证句式：
+
+```
+<n> is vNNN's decode_b8 candidate
+```
+
+归档里同一件事还有第二种写法，88 份 `no_gate.json` 的 `b8_basis` 用它：
+
+```
+unchanged; accepted vNNN level = [benchmarks/]ledger/<row>.json metrics.decode_b8.candidate.primary_tok_s <n>
+```
+
+这 88 行的发行口径**一个判据都没读过**——A121 不匹配，A113 只解行 id、不动数字。本轮把第二种写法加成同一个臂的第二条正则
+（`A121_LEVEL_CLAIM`），仍然拿版本号去解 `versions/vNNN/metrics.csv` 的冻结 `candidate` 单元格；并且这句话自己点了
+一个账本行与一个字段名，所以那个行内单元格也读（`_a121_row_primary`）。版本→冻结尾、0.0051 的两位小数容差、
+`[checked, ok, drifted]` 三格计数、id/严重度/path/line 全部不变，`change_scope` 就这两处加法。
+
+为什么第二种要读两份：这句话能撒的谎有两种，而且归档里两种都真出现过——「版本对不上」和「引了某行的 candidate 却抄了它的
+baseline」。只读冻结尾能抓到前者，抓不到后者。
+
+| 事 | 数 |
+| --- | --- |
+| `b8_basis` 携带的工件 | 1048 |
+| 旧语法命中 | 362（全清） |
+| 新语法另读 | 88（78 一致 + 10 不一致） |
+| 计数三格 | `362/362/0` → **`450/440/10`** |
+| `check_evidence.py` | `ERRORS: 0 (0 baselined, 0 new)`、`WARNINGS: 491 → 501`、`RESULT: PASS` |
+| 目标测试 | `tests/test_check_evidence_b8_provenance.py` 8 → 11 passed |
+| 施工 | `b9e5cd7a`：`scripts/check_evidence.py` +56/−7、`tests/test_check_evidence_b8_provenance.py` +38/−1 |
+
+### §7.370.B 那 10 条不是误报，是永久欠账
+
+命中的 10 个 run id：`214206 / 220932 / 222029 / 223004 / 224237 / 225002 / 230001 / 231008 / 232002 / 233002`。
+它们写的是同一句：
+
+> unchanged; accepted v010 level = ledger/212458.json metrics.decode_b8.candidate.primary_tok_s **77.27144111523819**
+
+三件事同时不成立：
+
+1. **v010 的冻结 candidate 是 80.2502**（`benchmarks/results/versions/v010/metrics.csv:3`），不是 77.2714；
+2. 它点名的 `ledger/212458.json` 的 `metrics.decode_b8.candidate.primary_tok_s` 是 **77.2285**，也不是 77.2714；
+3. 77.2714 是那一行的 **baseline 侧**（77.27138420415903，差 5.7e-5）——换句话说，这句话把 baseline 标成了 candidate。
+
+`212458` 本身还是一行 `rejected` 的 gate。所以这 10 条是「复述的历史口径错了」，而不是判据过敏：同样句式在 `v008/172002` 上有 78 行，
+数字与冻结单元格逐位对得上，一条都不响——这 78 行就是本轮的阴性对照，也是「A121 不会把正确写法当成错误」的证明。
+
+工件不可改写（归档只追加），所以 `WARNINGS` 从 491 变 501 是**永久**的，记在这里当欠账，不改归档、不把判据放宽。
+
+### §7.370.C 上一轮 §7.369.L 的更正（laneH 独立审计，4 PASS / 2 FAIL）
+
+laneH 逐条复算了 §7.369.L 的每个数，抓到两处真错，本轮如实更正（append-only，不回改 §7.369.L 的历史行）：
+
+1. **标题句写错了引用**：§7.369.L 写 `prerelease == origin/prerelease == origin/bench-dev-improved-085743-agent1 == 9efc7729`，
+   实际四个 ref **都指 `69f65121`（M3）**，`9efc7729`（M2）作为祖先存在但没有任何 ref 指向它。
+   连带两个数也错：`ahead_of_main` 是 **2305**（`main..69f65121`）不是 2304，`46a0ab17..tip` 是 **18 文件 +800/−43** 不是 +757/−43。
+   根因是那句话写在 M3 之前：§7.369.L 是先写后提交的，写下时 M2 确实是 tip，提交后 M3 就成了 tip。**教训：引用一句话所在的提交，
+   就是能让这句话变假的提交本身**——发布后记如果要在里面点 ref，就必须在 M3 之后另起一段（本轮即如此）。
+2. **`b8_tok_s 78.76` 的归属写含糊了**：表里把它挂在账本行 1199 旁边，而 1199 有 26 个键、没有这个字段（no_gate 行的
+   `metrics` 是 null）。78.76 的出处是 `015712` 那行发布物与 v011 冻结 candidate 78.7644，不在 1199 里。
+
+其余 4 项 PASS：`pytest.json` 的 `final_head 9a265d70` 确实是套件实际跑过的树、且是 tip 的祖先（`final_tree d8bb9a27` 与它一致），
+runbook 对「跑的不是 tip」这件事是如实披露的；当前树的 `doc-cli-flags 603/746/12` 与那 12 个 `page:line` 全部早于本轮
+（base→tip 的 runbook 差异是一次纯追加）；A18/A169/A19 的绑定（`run_id`/`cycle`/`base_sha 46a0ab17`/`branch`/`approved.id`/
+`filed` 8=8/`lane_count 8`/`proposals.record`/`changed_files 18`/可达性）全部成立；§7.369.F 的两处 §7.368.L 更正是对的
+（`7425821d` = 17 文件 +1785/−35，`a92f6045..7425821d` = 19 文件 +1949/−44 且只有 1785/35 能与之相加成立，
+`"ahead_of_main": 2300` 只在 `dsh_output/081148/prod/release_state_m2.log:10` 存世）。
+
+### §7.370.D 这一轮的八条 lane 与裁决
+
+批准 1 条（laneF），其余 7 条按类型记档：
+
+| lane | 提案 | 裁决 | 一句话 |
+| --- | --- | --- | --- |
+| A | `stats-prefill-head`：chunked-prefill 头被 `/metrics` 记成 `waiting` | REJECTED_QUEUED | 真观测缺陷（`scheduler.py:62-70` 统计与 `:122-129` 的 KV 记账矛盾），但本轮优先证据工具链 |
+| B | `b1-prefix-reuse-view-closed` | REJECTED_CLOSED | 实测前缀复用下 `_cache_view` 每请求 0 命中 / 10 次 gather 回退，替代必是拷贝 = 已测死的 dense-mirror 1.0278 |
+| C | `linear-panel-rows-pin`：`EXACT_ROWS`/`TOLERANCE` 收紧 | REJECTED_QUEUED | 真测试缺口（5 个 rows 只钉住 2 个、容差比实测最大漂移松 6 倍），队列 |
+| D | `rope-cache-device-key`：`get_rope` 的 lru_cache 未按 device 做键 | REJECTED_QUEUED | 真缺陷（同进程第二个引擎会拿到第一个引擎 device 上的表，`hits=1`），队列 |
+| E | `sampler-tail-door-closed` | REJECTED_CLOSED | greedy 全程 0.256 ms（裸 argmax 0.236），整尾删掉折算 1.0081，够不到 1.03 |
+| F | `a121-accepted-level-grammar` | **APPROVED** | 本轮唯一施工项，见 §7.370.A |
+| G | `a306-created-at-line`：A306 的 `created_at` 行号硬写成 1 | REJECTED_QUEUED | 真缺陷（缩进两格的账本行第 1 行是 `{`，值在第 4 行；runbook 27416 已复述了这个假指针），队列 |
+| H | `audit-085743` | AUDIT | 4 PASS / 2 FAIL，见 §7.370.C |
+
+为什么批 F 而不是 A/C/D/G：F 是上一轮排队的第一位；它修的病正是本轮审计暴露的那一类——**一句话声称了出处，而没有任何判据
+去读它**；它覆盖 88 行此前被读 0 行的归档工件、落地后新增 10 条真 WARN / 0 误报，且完全不在计时路径上。A/D/G 都是真缺陷，
+但每条都只值一行到几十行，按队列排后，不并进同一轮（一轮只许一个变量）。
+
+### §7.370.E 门禁与记账
+
+本轮**不跑门禁**：批准物与测试都不在 `TIMED = ('mini_vllm/', 'benchmarks/bench_gate.py', 'scripts/run_gate.py')` 内，
+没有性能变量可测；起门禁只会把 CV 噪声写进历史（`RELEASE_STANDARD.md:361` 的对照表：no_gate 行写 `rejected`、
+`perf_index` 是占位的 1.0）。台账行因此是 `rejected` / `no_gate` / `perf_index 1.0`，`b8_tok_s` 沿用 v011 的 78.76
+（v011 冻结 candidate 78.7644，差 0.0044，在 A121 的 0.0051 容差内——这句复述本轮正好被自己的新判据读到，是干净的）。
+
+全套件跑在施工提交 `b9e5cd7a` 的干净树上，跑之前 `benchmarks/results/gates/094529/` 不存在（§7.364.H 的教训）。
+`pytest.json` 的 `published.final_head` 记的是**套件实际跑过的那棵树**（`b9e5cd7a`），不是本节的提交——
+本节是散文，写在套件跑完之后，从头到尾没有测试节点读 runbook（与 §7.369.L 同一约定，`run-tree-sha/1`）。
+
+下一轮队列：laneG（A306 的 `created_at` 行号，一行修复 + 一条钉真推导的测试）第一位；其后 laneD（`get_rope` 的 device 键）、
+laneA（`prefilling` 观测计数）、laneC（`EXACT_ROWS`/`TOLERANCE` 收紧）。
