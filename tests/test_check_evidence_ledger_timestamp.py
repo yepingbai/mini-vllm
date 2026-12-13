@@ -195,3 +195,31 @@ def test_both_grammars_reach_the_same_verdict_on_every_spelling(tmp_path, monkey
     monkeypatch.setattr(ce.datetime, "datetime", _Py310DateTime)
     monkey = _scan(tmp_path / "py310", rows)[1]
     assert native == monkey == [len(spellings), 3, 4]
+
+
+# --- the pointer must land on the line that names the key ------------------
+#
+# A306's message is the only thing that tells a reader where to look, and the
+# archive is not written compactly: of the 1201 filed rows, ``created_at`` sits
+# on line 4 in 1069, on line 18 in 130, on line 27 in 1, on line 94 in 1 -- and
+# on line 1 in exactly none.  The pointer used to be the constant ``:1``, i.e.
+# the opening brace of the row it accuses.
+
+def _indented_row(indent):
+    return json.dumps({"schema_version": 1, "run_id": "000000",
+                       "created_at": "2026-11-30T08:52:29", "branch": "b"}, indent=indent)
+
+
+@pytest.mark.parametrize("indent,expected", [(None, ":1"), (1, ":4"), (2, ":4"), (4, ":4")])
+def test_the_pointer_names_the_line_that_files_created_at(tmp_path, indent, expected):
+    rep, counts = _scan(tmp_path, {"1.json": _indented_row(indent)})
+    assert counts == [1, 0, 1]
+    assert rep[0]["line"] == expected, "pointer %r, but created_at is on line %r" % (rep[0]["line"], expected)
+
+
+def test_the_pointer_follows_the_key_past_the_first_three_lines(tmp_path):
+    """A row that files created_at after six other members points at line 8."""
+    body = {"schema_version": 1, "run_id": "000000", "branch": "b", "proposal_id": "p",
+            "agent": "a", "cycle": "114026", "created_at": "2026-11-30T08:52:29"}
+    rep, _counts = _scan(tmp_path, {"1.json": json.dumps(body, indent=2)})
+    assert rep[0]["line"] == ":8"

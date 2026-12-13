@@ -19167,7 +19167,8 @@ def check_ledger_timestamp(rep, paths, lto_counts=None):
     Nothing re-reads the value after it is filed.  The arm reads every ``*.json`` row under
     ``benchmarks/ledger`` and reports a ``created_at`` that is not a string, does not parse as
     ISO-8601, or parses without an offset; a row with no ``created_at`` makes no such claim and
-    is skipped.
+    is skipped.  The report points at the line that files ``created_at``, so an indented row is
+    reported at its key's line rather than at the opening brace.
 
     ``lto_counts`` is [row(s) read, timestamp(s) naming their offset, timestamp(s) that do not].
     """
@@ -19190,14 +19191,19 @@ def check_ledger_timestamp(rep, paths, lto_counts=None):
             lto_counts[1] += 1
             continue
         lto_counts[2] += 1
-        line = 1
+        # Point at the line that files the key, not at line 1.  The archive is
+        # written indented: ``created_at`` is line 4 of 1069 rows, line 18 of
+        # 130, line 27/94 of one each -- and line 1 of none.  A hard-coded
+        # ``:1`` aimed every one of those reports at the opening brace, and the
+        # pointer is the only thing that tells a reader where to look.
+        pointer = loc(row_path, '"created_at"') or ":1"
         add(rep, "scripts", "WARN", "A306-ledger-timestamp",
             "the row at %s files created_at %r, which does not name the offset it was written "
             "in: every writer stamps %s, and a value without an offset parses as naive time, "
             "so the row cannot be ordered against rows from other zones -- restamp it with the "
             "offset the cycle actually ran in"
             % (os.path.basename(row_path), stamp, "%Y-%m-%dT%H:%M:%S%z"),
-            row_path, ":%d" % line)
+            row_path, pointer)
 
 
 _A305_SKIP = ("results", "figs", "__pycache__")
