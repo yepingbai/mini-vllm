@@ -1,0 +1,159 @@
+{
+  "schema_version": 2,
+  "kind": "gate",
+  "cycle": "191509",
+  "run_id": "191509",
+  "branch": "bench-dev-improved-191509-agent1",
+  "base_sha": "77aca1edae2fbd26636d2d7825d006df39b9f63d",
+  "candidate_sha": "231d0c29b433ef764f463b936454309917973d69",
+  "base_sha_note": "prerelease was 77aca1ed (the artifact commit of 181715) when the cycle opened at 19:15:10 and it is still 77aca1ed now; the candidate ran from bench-dev-improved-191509-agent1 at 231d0c29, dirty=false. main was never touched. Timing, recorded because this cycle missed the T+6 stop: T0 19:15:10; the eight proposals were filed 19:21:48-19:25:28 (per-lane proposal.json mtimes), the last of them 10 min 18 s in; the TL decision is on disk at 19:26:18.736 (the mtime of .orchestrator/tl/191509.json, whose decided_at is that instant -- an earlier draft of this record said 19:30:00 and was wrong); red_first.log, the first in-repo artifact, 19:28:22; M1 231d0c29 committed 19:28:59 = T+13:49; gate started 19:30:2x = T+15:1x and finished 19:34:24. The box was missed at the proposal stage, not at a build retry.",
+  "approved_proposal": "p-191509-lane-e-greedy-nonfinite-penalty-scrub",
+  "tl_approval": "APPROVED:p-191509-lane-e-greedy-nonfinite-penalty-scrub",
+  "tl_verdict": ".orchestrator/tl/191509.json (8 verdicts: 1 APPROVED, 7 REJECTED)",
+  "proposals_received": 8,
+  "decision": "rejected",
+  "passed": false,
+  "perf_index": 0.9713700740860978,
+  "min_perf_index": 1.03,
+  "b8_baseline_tok_s": 79.15618348529603,
+  "b8_tok_s": 77.67903042465505,
+  "b8_basis": "decode_b8 primary_tok_s 79.1562 -> 77.6790 tok/s (ratio 0.98134, CV 3.82% / 4.02%, ttft CV 10.68% / 8.99%).  Flat and inside its own dispersion: the eight candidate samples (77.31 / 79.18 / 82.18 / 81.87 / 75.66 / 71.95 / 76.52 / 78.05) straddle the eight baseline samples (74.63 / 76.60 / 81.40 / 84.24 / 81.07 / 75.80 / 78.80 / 79.52) and the ratio is computed from medians.  decode_b8 is also the case where the edited function cannot run at all -- the gate asks for repetition_penalty 1.0 -- so a move here would have to be the machine.",
+  "b1_basis": "decode_b1 primary_tok_s 16.0725 -> 15.1053 tok/s (ratio 0.93982, CV 4.88% / 5.14%, ttft CV 6.72% / 5.23%).  This is the one case the gate names as a regression (`decode_b1_regressed:0.93982`, floor 0.98), and it is the reading this record refuses to attribute: the four round ratios are 0.902 / 0.956 / 0.979 / 0.973, i.e. they climb monotonically through the run while the host load fell (loadavg 13.35/7.61/4.50 when the gate started), and the edited lines are not executed by this configuration at all.  At 8 samples per side with CV ~5% this case cannot resolve a 6% difference; the bit-exactness tests and the prefill control are what say the diff did not do it.",
+  "prefill_basis": "prefill_512 ttft 910.8822 -> 916.5856 ms (ratio_ttft base/candidate 0.99378; primary_tok_s 1.0979 -> 1.0910, CV 1.76% / 1.53%).  Prefill does not sample, so the edited function is not on this path in any configuration; this is the cleanest control the gate has, and it says the candidate side of the machine ran about 0.6% slower.",
+  "one_variable": "Where a non-finite repetition penalty's patch slice is written into the logits row.  _apply_repetition_penalty computed `torch.where(row > 0, row / penalty, row * penalty)` and assigned it verbatim, so a penalty that overflows fp32 (1e40 is legal -- SamplingParams only requires > 0 and finiteness in float64, and model_runner.py:579 casts to float32, where 1e40 is +inf) turned a logit of exactly 0.0 into `0.0 * inf = NaN`; NaN wins torch.argmax's reduction, and both the all-greedy short-circuit (sampler.py:151-153) and the mixed tail (sampler.py:214) argmax those logits before the file's only finiteness guard (:161, temperature>0 branch), so the drawn token was the id the client asked to suppress.  Now the same expression is scrubbed by `torch.nan_to_num(..., nan=-inf, posinf=+inf, neginf=-inf)` before the assignment.  Same ids, same expression, same two early returns, same penalty window; +inf and -inf keep their existing meaning (the default nan_to_num would clamp them to +-float32 max and change the degenerate path's support set), and for every finite penalty the scrub is an exact identity.",
+  "timed_path_untouched": false,
+  "timed_path_proof": [
+    "This round edits a TIMED file on purpose -- mini_vllm/layers/sampler.py, and TIMED = (mini_vllm/, benchmarks/bench_gate.py, scripts/run_gate.py) -- so the comparison was measured rather than skipped: 4 rounds, warm engines, two passes with opposite start order, 8 samples per side, run alone on the host, duration_s 214.96.  perf_index 0.97137 is a measurement, not a sentinel: rounds, metrics, baseline, candidate and gate_duration_s are all populated.",
+    "The gate's own configuration never enters the edited lines.  benchmarks/bench_gate.py:152 builds `SamplingParams(temperature=0.0, max_tokens=..., ignore_eos=True)` and repetition_penalty defaults to 1.0 (mini_vllm/sampling_params.py:99); _apply_repetition_penalty then returns at sampler.py:51-52 (`bool((penalties - 1.0).abs().le(1e-5).all())`) BEFORE the clone, the loop and the scrub.  The candidate's decode loop therefore issues the same instructions as the baseline's, and the only thing the gate could time different is a branch that already existed.",
+    "For a request that does carry a penalty the added work is one nan_to_num over the penalised slice of one row per active row per step -- and only for rows whose |p-1| > 1e-5, which is exactly the case that already cloned the whole logits tensor two lines earlier.  It runs on no other path.",
+    "Bit-exactness for finite penalties is pinned, not asserted: tests/test_sampler_greedy_nonfinite_penalty.py::test_finite_penalties_are_bit_identical compares torch.equal against the pre-fix formula over 3 penalties x 2 rows, ::test_penalty_inside_the_noop_window_stays_untouched pins the no-op window to the identical tensor, ::test_reward_overflow_keeps_its_plus_inf_behaviour pins +inf passing through.  The gate's own accuracy check reads 12/12 exact, token_agreement 1.0, git_commit 231d0c29b433ef764f463b936454309917973d69, git_dirty false.",
+    "prefill_512 is the case with no sampling on its measured path at all and it has the tightest dispersion of the three (CV 1.76% baseline / 1.53% candidate): it reads ratio 0.99378 (910.8822 -> 916.5856 ms ttft).  That is the honest size of the environment shift this run carries, and it is the denominator for reading the other two cases."
+  ],
+  "rounds": [
+    0.9777266802182965,
+    0.9814804114474944,
+    0.9748190978656666,
+    0.9738058471609675
+  ],
+  "round_details": [
+    {
+      "round": 1,
+      "order": "ABBA",
+      "start_order": "baseline-first",
+      "decode_b8": 1.0347906066927621,
+      "decode_b1": 0.9024608784011678,
+      "prefill_512": 1.0008558616563128,
+      "perf_index": 0.9777266802182965
+    },
+    {
+      "round": 2,
+      "order": "BAAB",
+      "start_order": "baseline-first",
+      "decode_b8": 0.990403739406562,
+      "decode_b1": 0.9560558722356165,
+      "prefill_512": 0.998502977233495,
+      "perf_index": 0.9814804114474944
+    },
+    {
+      "round": 3,
+      "order": "ABBA",
+      "start_order": "candidate-first",
+      "decode_b8": 0.9409784056076044,
+      "decode_b1": 0.9791181389388803,
+      "prefill_512": 1.0054427191852966,
+      "perf_index": 0.9748190978656666
+    },
+    {
+      "round": 4,
+      "order": "BAAB",
+      "start_order": "candidate-first",
+      "decode_b8": 0.9763532363225321,
+      "decode_b1": 0.9732151538085604,
+      "prefill_512": 0.971854614124822,
+      "perf_index": 0.9738058471609675
+    }
+  ],
+  "failure_reasons": [
+    "decode_b8.baseline.ttft_cv=0.107>0.08",
+    "decode_b8.candidate.ttft_cv=0.090>0.08",
+    "decode_b1_regressed:0.940",
+    "perf_index=0.971<1.03",
+    "rounds_not_consistent:0.978,0.981,0.975,0.974"
+  ],
+  "why_not_accepted": "perf_index 0.97137 < 1.03, and there was no performance claim to begin with: all eight lane proposals this cycle filed ceiling_index 1.0, i.e. every perf lever is measured closed, so the approved proposal was a correctness one.  The rejection is therefore decided by the release standard (no gate pass, no merge), not by a failed optimisation.  The reading itself is not attributable to the diff: the gate's configuration never executes the edited lines (temperature 0.0, repetition_penalty 1.0 -> the early return at sampler.py:51), the host was contended (loadavg 13.35/7.61/4.50 at gate start), and 0.97137 sits at the lower edge of the archived A/A band 0.97-1.03.  The honest statement is that this measurement cannot resolve the change in either direction -- not that it cost 2.9%.  Kept on the branch; not merged into prerelease.",
+  "test_suite": {
+    "command": "env -u MINI_VLLM_PREFILL_THREADS python -m pytest -q -p no:cacheprovider",
+    "result": "4931 passed, 1 xfailed, 1 warning in 1245.47s (0:20:45)",
+    "passed": 4931,
+    "failed": 0,
+    "errors": 0,
+    "skipped": 0,
+    "xfailed": 1,
+    "green": true,
+    "detail": "benchmarks/results/gates/191509/pytest.json",
+    "new_tests": 7
+  },
+  "accuracy": {
+    "passed": true,
+    "exact": 12,
+    "total": 12,
+    "token_agreement": 1.0,
+    "mode": "exact",
+    "invalid": 0,
+    "git_commit": "231d0c29b433ef764f463b936454309917973d69"
+  },
+  "main_touched": false,
+  "candidate_changed_files": [
+    "mini_vllm/layers/sampler.py",
+    "tests/test_sampler_greedy_nonfinite_penalty.py"
+  ],
+  "changed_files": [
+    "benchmarks/ledger/191509.json",
+    "benchmarks/results/GATE_REGISTRY.md",
+    "benchmarks/results/PERF_TREND.md",
+    "benchmarks/results/dashboard/dashboard.json",
+    "benchmarks/results/dashboard/index.html",
+    "benchmarks/results/dashboard/ledger-index.json",
+    "benchmarks/results/dashboard/live-cycles-data.js",
+    "benchmarks/results/dashboard/live.html",
+    "benchmarks/results/figs/perf_abs.svg",
+    "benchmarks/results/figs/perf_trend.svg",
+    "benchmarks/results/gate_registry.json",
+    "benchmarks/results/gates/191509/accuracy.json",
+    "benchmarks/results/gates/191509/baseline_server_p1.log",
+    "benchmarks/results/gates/191509/baseline_server_p2.log",
+    "benchmarks/results/gates/191509/candidate_server_p1.log",
+    "benchmarks/results/gates/191509/candidate_server_p2.log",
+    "benchmarks/results/gates/191509/comparison.json",
+    "benchmarks/results/gates/191509/gate.json",
+    "benchmarks/results/gates/191509/proposals.json",
+    "benchmarks/results/gates/191509/proposals_decision.json",
+    "benchmarks/results/gates/191509/pytest.json",
+    "benchmarks/results/gates/191509/raw.json",
+    "mini_vllm/layers/sampler.py",
+    "tests/test_sampler_greedy_nonfinite_penalty.py"
+  ],
+  "regenerated_artifacts_by_publish": [
+    "benchmarks/ledger/191509.json",
+    "benchmarks/results/GATE_REGISTRY.md",
+    "benchmarks/results/PERF_TREND.md",
+    "benchmarks/results/dashboard/dashboard.json",
+    "benchmarks/results/dashboard/index.html",
+    "benchmarks/results/dashboard/ledger-index.json",
+    "benchmarks/results/dashboard/live-cycles-data.js",
+    "benchmarks/results/dashboard/live.html",
+    "benchmarks/results/figs/perf_abs.svg",
+    "benchmarks/results/figs/perf_trend.svg",
+    "benchmarks/results/gate_registry.json"
+  ],
+  "ledger_decision": "rejected",
+  "reason": "rejected on the performance bar (perf_index=0.97137 < 1.03), but this was a correctness round with no performance claim -- all eight lanes filed ceiling_index 1.0 -- and the reading is not attributable to the diff: the gate's own params (temperature 0.0, repetition_penalty 1.0 at bench_gate.py:152) hit the early return at sampler.py:51 before the clone/loop/scrub, the host carried loadavg 13.35, and 0.97137 is the lower edge of the archived A/A band 0.97-1.03 (prefill_512, the no-sampling control with 1.7% CV on both sides, reads 0.99378).  Accuracy 12/12 exact, suite green, branch kept unmerged.",
+  "notes": "A non-finite repetition penalty is legal in float64 and +inf after the runner's fp32 cast, and CTRL's rule then computes 0.0 * inf = NaN on a logit of exactly 0.0 at the penalised id.  NaN wins torch.argmax, and both the all-greedy short-circuit (sampler.py:151-153) and the mixed tail (:214) argmax before the file's only finiteness guard (:161, temperature>0 branch), so a greedy request with repetition_penalty=1e40 returned the very id the client asked to suppress -- reproduced on the parent commit: logits [[2.0, 0.0, 1.0]], penalised id 1, row becomes [[2.0, nan, 1.0]], argmax returns 1.  The scrub is placed where the NaN is made (inside the per-row patch, before the assignment), passes +inf/-inf through explicitly (the default nan_to_num would clamp them to +-float32 max and change the degenerate path's support set), and is an exact identity for every finite penalty.  Red first on the parent commit: 3 of the 7 new cases fail (test_infinite_penalty_leaves_no_nan_on_the_penalised_id, test_greedy_inf_penalty_zero_logit_does_not_return_penalised_id, test_mixed_batch_greedy_row_does_not_return_penalised_id) and the 4 identity/guard cases pass, which is what makes the red reading about the defect rather than about the test; the 73 pre-existing sampler tests are green before and after.  Trigger size is measure-zero and that is stated rather than hidden: only a logit of exactly 0.0 becomes NaN (positive logits clamp to 0.0, negative ones to -inf), so this is a reachable but narrow defect -- it was item 1 of §7.379.F, carried from 164343.",
+  "post_gate_test_only_changes": [],
+  "gate_duration_s": 214.95772206038237,
+  "loadavg": [
+    13.34619140625,
+    7.60595703125,
+    4.49755859375
+  ]
+}
