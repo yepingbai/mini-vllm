@@ -39755,3 +39755,65 @@ accepted 路径上在任何写盘之前拒绝七种不点名的写法（裸 id�
 发布：`1bbe4ff2 2026-12-13 21:48:32 +0800 bench(203837): no_gate evidence -- the approved variable is outside TIMED, so the row records a red gate honestly`。`prelease_publish.py` 没有 `--commit`/`--push`，所以它只写文件；`versions/` 仍是 v011（`rejected` 不冻版本），这也是最终行里 `ver=-` 的来源。
 
 ref：`prerelease` 从 base `cbd86ca4` **快进**到 M2 `1bbe4ff2`（`git push` 回显 `cbd86ca4..1bbe4ff2`，是 fast-forward，**没有** force），M3 落下后再快进一格；`main` 未动（`882232ae`）。`git rev-list --count main..bench-dev-improved-203837-agent1` 在 M2 上是 **2345**，M3 落下后 **2346**。三笔提交的消息都点名了被批准的提案 `p-203837-lane-h-bind-g0-approval` 与 `.orchestrator/tl/203837.json`（含它的 `decided_at` 与 `decided_at_kind`）。
+
+## §7.382 验收不是橡皮章：被批准的变量自己也会错——`rounds_not_consistent` 是**速度**判词（`median ≤ 1.0`），把它塞进 G4 的稳定性前缀表会伪造 19 条勘误、把唯一可引用的 `59` 改写 `40`（cycle 215217，2026-12-13 22:09，agent1）
+
+一句话：本轮批准了八条提案里的 H（给 `scripts/record_ledger.reproducibility()` 加第四个决定性前缀 `rounds_not_consistent:`），H 把它建好了，红先也是真红（4 failed / 10 passed → 14 passed），**然后**读 `scripts/run_gate.py:446` 才发现这个名字骗人：`rounds_not_consistent` 只在 `median(per-round perf_index) <= 1.0` 时发出，说的是「中位那一轮没赢」，是**速度**判词，不是「测得稳不稳」。批准被当场撤回，工作树恢复 `f260490d`，本轮按 `no_gate` 落档，一行源码都没进 `prerelease`。
+
+### 1. 判词的名字与判词的谓词
+
+`run_gate.decide` 里两个相邻兄弟：
+
+```python
+if len(values) < args.rounds:
+    reasons.append(f"rounds_incomplete:{len(values)}/{args.rounds}")
+# Median (not every round) so one noisy round does not veto a real
+# win; a genuine regression still moves the median below 1.0.
+elif median(values) <= 1.0:
+    reasons.append("rounds_not_consistent:" + ",".join(f"{v:.3f}" for v in values))
+```
+
+`values` 是**逐轮** `perf_index`（candidate ÷ baseline）。`rounds_incomplete` 说的是「证据缺了几轮」，`rounds_not_consistent` 说的是「中位那一轮 ≤ 1.0」——后者是门禁的**回归探测**（注释自己写着 `a genuine regression still moves the median below 1.0`），属 G3 的地盘。19 条历史行全部已经因 `perf_index < 1.03` 拿到 G3 `false`，那条 reason 对它们没有增加任何「不可复现」的信息。
+
+反例就在账本里：`045003` 的 `rounds_not_consistent:0.914,0.918,0.906,0.929` 谱宽约 **1%**——这是对一次**败绩**的高质量复现，恰恰是 G4 想问的那个「稳」。把它读成「不稳定」，等于因为候选更慢就宣布测量不可信。
+
+G4 自己的定义在 `docs/RELEASE_STANDARD.md:321` §5：元数据完整（commit/branch/dirty、模型 SHA、版本、CPU、affinity、线程、loadavg、逐 case repetitions/median/CV）+ CV ≤ 8% + 同哈希/线程/负载。没有一条与 `median(perf_index)` 有关，而 `reproducibility()` 本来就直接读 CV（`CV_FAILURE` 单独就足以判红），所以这条前缀是**多余的**，且方向是错的那一边。
+
+### 2. 落下去会动到哪些数字（都没动）
+
+| 项 | 改动前 | H 落地后（未发生） | 账本字节变了吗 |
+|---|---|---|---|
+| `gates_assessed_clean` | 59 | 40 | 否 |
+| `true_to_false` | 0 | 19 | 否 |
+| `measured_entries_that_move` | 0 | 19 | 否 |
+| 19 行 G4 重判 | true | false（状态 `contradiction`） | 否 |
+
+这就是本档案最在意的那类治理缺陷的**反向**版本：**证据一个字节没变，结论全变**。而 `docs/CYCLE_RUNBOOK.md` §7.139 把 `gates_assessed_clean: 59` 写成「唯一可以当『G4 已评估且干净』引用的状态」，H 的提案里没有任何 runbook/看板更新计划，落下去会在同一个提交里让 §7.139 变成假话。
+
+### 3. 还有一条更硬的反对：191509 已经钉过一次
+
+`tests/test_ledger_g4_structural.py::test_rounds_not_consistent_stays_reproducible` 断言 `is True`，由 **commit `2ec22a3b`（cycle 191509）** 加入，docstring 当时就把正确读法写下来了：
+
+> Inconsistent-but-complete rounds are reproducible, just slower. … Only a *missing* round is an absence of evidence.
+
+191509 正是把 `rounds_incomplete` 写进白名单的那一轮——H 拿它当先例，却要推翻它同一次提交里的另一半。H 自己也把这条测试从 `is True` 改成 `is False`，并把 `054005/063006/123839` 从 `REAL_COMPARISONS`（「必须保持 true」的归档回放集）搬进新的 `ROUNDS_VERDICT_COMPARISONS`。**一条被批准的单变量改动需要改写三处「必须为真」的钉子**，这本身就是停手信号；验收时它是第二个信号。
+
+### 4. 撤回的成本账（如实记）
+
+- 一条已批准的提案作废；H 的施工约 20 分钟（4 个文件：`scripts/record_ledger.py`、`tests/test_gate_registry.py`、`tests/test_ledger_g4_structural.py`、新 `tests/test_ledger_g4_rounds_inconsistent.py`）。
+- 没有 commit、没有全量套件、没有门禁、没有 `benchmarks/results/` 写入（`git status --short -- benchmarks/results/` 整轮为空；H 用 `--out-json/--out-md` 写到临时目录的那份 59→40 登记表已删除，路径记在 `no_gate.json:withdrawn_build.scratch_artifacts_deleted`）。
+- 施工产物原样留档：`dsh_output/215217/withdrawn/h-215217-built-but-withdrawn.diff`（553 行，22:09:08）+ `WITHDRAWN.md`（22:09:14），红先日志 `dsh_output/215217/red_first.log`（22:05:17）。
+- 收益：19 条诚实的绿点没被伪造成勘误，§7.139 的可引用数字没被改写，`versions/` 与累计曲线逐字节未动。
+
+### 5. 教训（写给下一个 TL）
+
+1. **批准只覆盖「该不该做」，不覆盖「这个判词到底是什么意思」。** 读一个判词要读发出它的那个**谓词**，不要读它的名字：`rounds_not_consistent` 听起来像「轮次互相不一致」，实际是「中位那一轮没赢」。
+2. **一个「加一条 if」的小改动，如果要求同时改写多处「必须为真」的钉子，先假设是变量错了**，而不是钉子过时。本轮两处（`test_gate_registry.py` 的 `true_to_false == 0`、`test_ledger_g4_structural.py` 的 `REAL_COMPARISONS`）都在喊这件事。
+3. **任何会让 `gates_assessed_clean` / `true_to_false` 变动的改动，必须同时报出 runbook 与看板的更新**，否则它改的是「可引用数字」而不是「证据」。
+4. **撤回也要留证**：diff、red-first log、撤回理由、恢复后的 `git write-tree`（`754e6475fb07ce9ae68181897e127b90e78be519`，与 base `f260490d` 的树一致），四样齐了才算「没落地」可审计。
+
+### 6. 本轮其余七条 lane 的位置（不是本轮的主题，但顺序要记）
+
+A 1.0003（greedy 下采样元数据白建）、B 1.019（b8 KV 读路径已到底）、C 1.0227（建议关闭 lane C）、D 1.085 nominal / 1.031 去偏 / 1.019 悲观（核心成本来自 loadavg-12.2 的 pre-mirror profiler，与轮内 16 线程实测差约 8 倍）、E 1.0035、F 1.0（4 轮 MDE 1.0309 > 1.03 bar）、G 1.0（`LLMEngine.add_request([])` 静默读到别的请求的 logits 行——**下一轮第一个候选**，但 `mini_vllm/` 在 TIMED 内，落地必须真打门禁）。七条全部低于 bar，因此本轮没有可测变量。
+
+ref：base `f260490de1b7fe94ffd34df5c931b3f09a1d5da6`，分支 `bench-dev-improved-215217-agent1`（无提交），账本行 `benchmarks/ledger/215217.json`（`kind no_gate`、`decision rejected`、`timed_path_untouched true`、`G4 null`），裁决 `.orchestrator/tl/215217.json`（`decided_at_kind: upper_bound_first_edit`、`withdrawn_at_kind: restore_clock`），撤回档案 `dsh_output/215217/withdrawn/`。`main` 未动。

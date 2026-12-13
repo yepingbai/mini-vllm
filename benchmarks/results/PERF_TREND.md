@@ -7,7 +7,7 @@
 
 - 最近 accepted：`033005`，perf_index **1.100**
 - 累计 accepted 倍数（几何链乘，非端到端）：**2.837×**——11 版逐轮同轮 ABBA 比值连乘，非端到端 A/B；端点实测 2.01×（95% CI 1.90–2.11，gates/204001）
-- accepted / 总轮次：**11 / 1211**
+- accepted / 总轮次：**11 / 1212**
 - 最新 B1：**15.94 tok/s**；B8：**78.76 tok/s**；prefill512 TTFT：**902 ms**
 
 ## perf_index 曲线
@@ -1308,6 +1308,7 @@ TL 批的是 `lane7-030321-row-dependent-decode-panel-count`：把 `mini_vllm/la
 | 1209 | `181715` | 2026-12-13T19:08:10 | rejected | 1.000 | — → — | — → — | — → — | 12/12 | no_gate: the round's only variable is an evidence coverage audit -- an artifact's `changed_files` must be a superset of the diff of the cycle it describes, measured against the commit that last touched its ledger row and minus the paths publish regenerates, one direction only and WARN only. `scripts/` as a directory is NOT in the TIMED tuple (only `scripts/run_gate.py` is, and it carries zero `timed` occurrences), so the timed intersection is empty and nothing here can move a tok/s; the six timed-adjacent lanes were measured read-only and report no gate-visible lever (ceilings 1.002185 / 1.0129 / 1.0172 / 1.0202 / 1.00738 / 1.0014 / 1.000015). |
 | 1210 | `191509` | 2026-12-13T20:31:15 | rejected | 0.971 | 16.07 → 15.11 | 79.16 → 77.68 | 911 → 917 | 12/12 | rejected on the performance bar (perf_index=0.97137 < 1.03), but this was a correctness round with no performance claim -- all eight lanes filed ceiling_index 1.0 -- and the reading is not attributable to the diff: the gate's own params (temperature 0.0, repetition_penalty 1.0 at bench_gate.py:152) hit the early return at sampler.py:51 before the clone/loop/scrub, the host carried loadavg 13.35, and 0.97137 is the lower edge of the archived A/A band 0.97-1.03 (prefill_512, the no-sampling control with 1.7% CV on both sides, reads 0.99378).  Accuracy 12/12 exact, suite green, branch kept unmerged. |
 | 1211 | `203837` | 2026-12-13T21:45:21 | rejected | 1.000 | — → — | — → — | — → — | 12/12 | no_measurable_timed_variable: the approved variable is a ledger-writer receipt check outside TIMED; perf_index 1.0 is the no_gate sentinel, not a reading |
+| 1212 | `215217` | 2026-12-13T22:53:41 | rejected | 1.000 | — → — | — → — | — → — | 12/12 | approved variable withdrawn at verification: 'rounds_not_consistent:' is a SPEED verdict (emitted only at median(per-round perf_index) <= 1.0, scripts/run_gate.py:446), not a stability verdict, so making it a fourth decisive prefix in record_ledger.reproducibility() would have marked 19 honestly-stable measurements unstable, reversed cycle 191509's deliberate is-True pin (commit 2ec22a3b, whose docstring already stated the correct reading), and moved gates_assessed_clean 59 -> 40 / true_to_false 0 -> 19 over an append-only ledger whose bytes did not change. The build was reverted before any commit, any full-suite pass or any benchmarks/results/ write; the worktree is byte-identical to base_sha f260490d. Nothing landed, so no gate was run: perf_index 1.0 is the machine sentinel, rounds 0, metrics/baseline/candidate null, timed_path_untouched true. |
 
 ## 读图规则
 
