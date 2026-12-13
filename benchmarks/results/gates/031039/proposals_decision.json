@@ -1,0 +1,137 @@
+{
+  "run_id": "031039",
+  "cycle": "031039",
+  "branch": "bench-dev-improved-031039-agent1",
+  "base_sha": "e39923f4",
+  "dispatched": 8,
+  "returned": 7,
+  "no_proposal_returned": [
+    "p-031039-lane-b"
+  ],
+  "note": "8 个只读 lane 在同一消息里全部派发；B 结束时没有返回任何内容（既无 JSON 也无文字），照实记为 no proposal returned，不替它编造发现；C 与 G 的交付晚于本轮裁决（C 提出 panel-plan 缓存键的正确性隐患，G 证明 A23 校验了 0/9728 格），两者都已复核为真，但一轮只落一个变量，故记为未批准。返回的 7 份里只有 H 是可施工且不改计时路径的那一个。",
+  "lanes": [
+    {
+      "id": "p-031039-lane-a",
+      "role": "scheduling/batching",
+      "verdict": "closed",
+      "finding": "无可构造变量：实测 Scheduler._schedule()+postprocess() = 1.8+1.6 us(b1)/7.3+9.0 us(b8) 每步，占 63.4455/99.69 ms 的 0.005%/0.016%；cd#11 的整条尾部全删 0.504 ms 也只 1.0081*，整条 lane 全删上限 1.0004–1.0006。提案退化为证据修正：cd#11 行 11 的 1.0081* 是把 sampler 0.357 ms + argmax 0.217 ms 算进 lane A 的越界投影，lane A 自己的三件（schedule 0.0117 + postprocess 0.0280 + prepare_decode 0.082 = 0.1217 ms）算术上限只有 1.0022*"
+    },
+    {
+      "id": "p-031039-lane-b",
+      "role": "attention/KV",
+      "verdict": "no proposal returned",
+      "finding": "该 lane 的 agent 结束时没有返回任何内容（既无 JSON 也无说明）。本行照实记：不是「无发现」，是「无交付」。上一轮同 lane 的天花板仍是本轮可用的最强证据：b8 密排镜像 1.0278（已上线），b1 attention+SDPA+KV ≤2.6%"
+    },
+    {
+      "id": "p-031039-lane-c",
+      "role": "linear/GEMM",
+      "verdict": "correctness-only",
+      "finding": "计时路径已算术封闭：b1 线性流 2.3839 GB @ 62/58 GB/s = 39.14 ms = 步长 61.7%，即使整条流免费也只 1.0291；b8 需要砍掉 8.59 ms = 12.0% 的 GEMM，而 decode GEMM 已经在 129.6 GFLOP/s = 实测 M=8 sgemm 平台的 93–104%，最好的 panel 杠杆 5.65 ms 只值 1.019。提出的不是性能变量而是同代码里的正确性隐患：`_linear` 的 panel-plan 缓存键 `(weight.data_ptr(), bias is None)`（linear.py:109）不含 shape，同一 storage 的更窄视图会命中宽权重的缓存计划并静默返回更宽的 out_features（实测 wide(4096,8) → narrow(0,0,1024) 返回 (1,4096)，无异常）。仓库已用 strict xfail 把它钉住（tests/test_linear_panel_plan_cache.py:152-176）。未批准：一轮只能落一个变量，本轮落 H"
+    },
+    {
+      "id": "p-031039-lane-d",
+      "role": "memory/allocation",
+      "verdict": "below bar",
+      "finding": "唯一被强制复制的是 b8 panel 重排：linear.py:116 产出 [C,rows,N/C]，linear.py:119 的 transpose+reshape 在 rows==1 是 view、rows>=2 是全拷贝（data_ptr 验证）。b8 每步 15.9 MB 拷贝（11.0 MB body + 4.86 MB head），实测 0.067 ms/层 ×28 = 1.87 ms = 99.69 ms 的 1.9% ⇒ index 上限 1.0063，且该拷贝是 2.17x 更快的 panel 设计的价格（panel/F.linear at rows=8 = 0.656/0.629/0.489/0.637/0.328），不可回收。其余全是 ≤8 元素元数据。提案退化为拷贝账本证据行"
+    },
+    {
+      "id": "p-031039-lane-e",
+      "role": "tokenizer/sampling",
+      "verdict": "closed",
+      "finding": "结构性惰性，不是「弱」：bench_gate.run_case 直接 engine.add_request+engine.step，从不调 generate()，故 IncrementalDetokenizer.update 与 tokenizer.decode 不在计时窗口内；greedy 在 sampler.py:166-167 短路，top-k/top-p/softmax/multinomial/penalty 全部不执行。计时路径上该 lane 只剩 logits.argmax（sampler.py:167）+ 一次 identity float + 一次 bool()，合计 0.2469 ms(b1)/0.2670 ms(b8)；全删上限 index 1.0022，bit-exact 分块 argmax 只到 1.0011"
+    },
+    {
+      "id": "p-031039-lane-f",
+      "role": "benchmark methodology",
+      "verdict": "deferred",
+      "finding": "把 18 个同 sha 4 轮 draw 做方差分解：draw 级 sd 1.694%、draw 内轮级 sd 2.151%（4 轮 SE 1.076%），between-draw 分量 1.309% 占 59.7% 方差 —— 加轮数买不到它：rounds 4/8/16/64 的 MDE90 是 4.96/4.43/4.14/3.91pp，渐近 3.83pp 仍高于证明 3.0pp 所需的 3.0pp，所以「加 rounds」这条路在数学上封顶。提案改为 k=3 次独立 draw 取均值（sd 0.978%、MDE90 2.86pp、P(pass|no change) 5.78%→0.32%），并用 111224（唯一同时满足 median>1.0 与 ≥1.03 的同 sha draw，只因无关的 ttft_cv=0.090>0.08 被挡）作为 1/18 的经验假接受率，反证已发布的 0.003。真实且是档案里最强的统计发现，但它改的是判决单元、需要 3 次门禁（~12 min）才能验证独立性假设，本轮不动，写入 deferred"
+    },
+    {
+      "id": "p-031039-lane-g",
+      "role": "correctness/tests",
+      "verdict": "correctness-only (verified)",
+      "finding": "A23（check_trend_report）声称逐格校验全历史报告，实际校验了 0/1216 行、0/9728 格，且完全静默：它的扫描把「物理行」当「行」，遇到首个换行包裹的单元格就 break，而 unreadable 只是计数器 +1、不产生 finding。本轮实测复核：完整 checker 打印 `trend-report: 0 report(s) considered, 0 value(s) re-derived from the ledger, 0 matched, 1 unreadable`，同时 `ERRORS: 0 / WARNINGS: 508 / RESULT: PASS`。触发源是写者自己：benchmarks/make_trend.py:198 只转义 `\\|` 不转义 `\\n`，10 条 ledger 行的 reason 含换行，232842 的 15 行被渲染成 PERF_TREND.md:1213-1227 的「一行」。修复=把「行」的定义改成 row、并把读不懂变成 finding；tests/test_check_evidence_trend_report.py:158-165 目前把这个 fail-open 钉成了正确行为。未批准：同一轮只能落一个变量，而且它要改 28k 行的 checker 与一个已有契约，值得单独一轮"
+    },
+    {
+      "id": "p-031039-lane-h",
+      "role": "release engineering",
+      "verdict": "approved",
+      "finding": "真缺陷且可证：021359 加的 pin 预检仍落在 step 2 的写分支（prelease_publish.py:1653-1658），也就是在 0g 盖章（:1601-1607）与 step 1 的 version_snapshot --latest（:1626，经 os.rename 发布不可变 vNNN，version_snapshot.py:775-787）之后 —— 一次「新行动了 G4 派生集」的发布先冻结版本再拒绝，消耗掉不可回收的版本号，还留下一个会被下一轮 git add -A 扫进无关提交的 bundle；同一调用点还使 --check 完全不过问 pin（:1646-1648 的 check 分支），在 191509 形状上预览返回 0 而写者返回 1。修法是把同一个 unstable_pin_problem 调用挪到 0d 预检块、作用在内存里已有的 registry 上（2.35 ms，零额外 build，不动计时路径）"
+    }
+  ],
+  "kind": "no_gate",
+  "decision": "rejected",
+  "passed": false,
+  "perf_index": 1.0,
+  "b8_tok_s": 78.7643590802359,
+  "approved_proposal": "p-031039-lane-h",
+  "one_variable": "发布器里同一个 pin 判定谓词（unstable_pin_problem）的求值位置：从 step 2 的写分支挪到 0d 预检块，作用在 0d 已经 build 在内存里的同一个 registry 上，从而在 0g 盖章与 step 1 冻结 vNNN 之前就拒绝；`--check` 因为走同一条 0d 路径而第一次带上写者的判决。谓词本身、message 文案、pinned_unstable_ids、step 2 的写时兜底全部逐字不动。不改任何计时路径：mini_vllm/、benchmarks/bench_gate.py、scripts/run_gate.py 一行未改，所以没有变量被测量，perf_index 保持 no_gate 哨兵 1.0。",
+  "main_touched": false,
+  "failure_reasons": [],
+  "proposals": {
+    "approved": "p-031039-lane-h",
+    "filed": [
+      "p-031039-lane-a",
+      "p-031039-lane-b",
+      "p-031039-lane-c",
+      "p-031039-lane-d",
+      "p-031039-lane-e",
+      "p-031039-lane-f",
+      "p-031039-lane-g",
+      "p-031039-lane-h"
+    ],
+    "record": "benchmarks/results/gates/031039/proposals_decision.json"
+  },
+  "filed": [
+    "p-031039-lane-a",
+    "p-031039-lane-b",
+    "p-031039-lane-c",
+    "p-031039-lane-d",
+    "p-031039-lane-e",
+    "p-031039-lane-f",
+    "p-031039-lane-g",
+    "p-031039-lane-h"
+  ],
+  "lane_count": 8,
+  "record": "benchmarks/results/gates/031039/proposals_decision.json",
+  "not_approved": 7,
+  "deferred_findings": [
+    {
+      "lane": "G",
+      "finding": "A23 校验 0/1216 行、0/9728 格且静默（trend-report 计数器实测 0 matched / 1 unreadable，同时 RESULT PASS）；根因是 make_trend.py:198 只转义 | 不转义换行，232842 的 15 行渲染成一行，扫描器遇包裹就 break；修复需同时改 28k 行 checker 的「行」定义与把 unreadable 变成 finding，并与 test_check_evidence_trend_report.py:158-165 的现有契约一起翻"
+    },
+    {
+      "lane": "C",
+      "finding": "panel-plan 缓存键 (data_ptr, bias is None) 不含 shape（linear.py:109）：同一 storage 的窄视图命中宽权重计划、静默返回更宽 out_features；仓库已用 strict xfail 钉住（test_linear_panel_plan_cache.py:152-176）。修复是把 shape 纳入键并翻 xfail，算术代价 54 us/步（0.085% b1），不是性能项"
+    },
+    {
+      "lane": "F",
+      "finding": "判决单元从 1 次 draw 改为 k=3 次同 sha draw 取均值（between-draw sd 1.309% 占 59.7% 方差，加 rounds 封顶在 3.83pp MDE90）；需要 3 次门禁验证独立性假设，本轮不动"
+    },
+    {
+      "lane": "A",
+      "finding": "cd#11 行 11 的 1.0081* 把 sampler 0.357 ms + argmax 0.217 ms 算进 lane A 的尾部，越界投影；lane A 自己的三件（0.1217 ms）算术上限 1.0022*"
+    },
+    {
+      "lane": "D",
+      "finding": "b8 panel 重排每步 15.9 MB 强制拷贝 = 1.87 ms = 1.9% b8，是 2.17x panel 设计的价格，不可回收；index 上限 1.0063"
+    },
+    {
+      "lane": "E",
+      "finding": "门禁路径上 sampler/detokenizer 结构性为 0（harness 不调 generate()、greedy 在 sampler.py:166-167 短路），该 lane 绝对上限 1.0022"
+    }
+  ],
+  "approved": {
+    "id": "p-031039-lane-h",
+    "note": "只批准 H：把 021359 已经建好、但被放在 step 2 写分支里的同一个 pin 判定挪到 0d 预检块，让它在 0g 盖章与 step 1 冻结 vNNN **之前**就拒绝，并让 `--check` 第一次带上写者的判决。谓词、文案、pinned_unstable_ids 与 step 2 的兜底全部逐字不动；不改任何计时路径。",
+    "landed": {
+      "files": [
+        "scripts/prelease_publish.py",
+        "tests/test_prelease_pin_preflight_precedes_freeze.py",
+        "tests/test_prelease_publish_run_tree.py",
+        "docs/CYCLE_RUNBOOK.md"
+      ],
+      "what": "0d-ter 预检块（在 0d 的 vNNN 违规检查之后、0d-bis 之前）复用 0d 已 build 的 registry 求 pin，作用域限定为仓库里那份真实档案（committed_archive 且未传 --no-registry）；加 5 个新测试；tests/test_prelease_publish_run_tree.py 的 test_check_mode_never_writes_the_stamp 补一行 pin stub（该夹具的主题是「--check 不写 stamp」，pin 已有自己的 5 条用例）；runbook §7.387 记录缺陷、修法、作用域教训与变异对照"
+    }
+  }
+}
