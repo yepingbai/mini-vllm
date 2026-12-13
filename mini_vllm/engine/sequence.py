@@ -38,8 +38,17 @@ class Sequence:
         # comparison, then raises inside ``prepare_prefill`` -- after the
         # scheduler already charged its blocks, leaving the sequence stranded and
         # wedging every later ``generate()``.  Refuse it here, before any of that.
+        #
+        # ``bool`` is the one exception inside ``numbers.Integral``: it is a
+        # subclass of ``int``, so ``True``/``False`` would pass the check below
+        # and be embedded as 1/0 -- a prompt the caller never sent, by the same
+        # mechanism this guard exists to prevent.  A prompt built from a
+        # comparison (``[t > 0 for t in ids]``, ``numpy`` boolean masks) is the
+        # realistic way to hit it.  ``SamplingParams`` refuses booleans for every
+        # field it validates for the same reason, so refusing them here keeps one
+        # request from accepting what its own parameters reject.
         for token in token_ids:
-            if not isinstance(token, numbers.Integral):
+            if isinstance(token, bool) or not isinstance(token, numbers.Integral):
                 raise ValueError(
                     f"prompt token id {token!r} ({type(token).__name__}) is not an integer"
                 )
