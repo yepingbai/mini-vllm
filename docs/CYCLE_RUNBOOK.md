@@ -38889,3 +38889,48 @@ accuracy：`benchmarks/check_accuracy.py` 在 **M1 提交之后**的干净树上
    实现正确但会掉速，只在有人要「正确性优先」时做。
 8. 承前队列未变：`seed-replay` 的承重断言、`get_rope` 的 `lru_cache` 缺 device 键、
    `gates/135001-r2/step_profile.py` 的 `"mm" == n` 归账错误；`exact-rows 2/3/4` 那条收紧**不安全**，不要再提。
+
+### §7.377.L 发布链后记（cycle 152355）
+
+施工提交 M1 `998b657690357f5733127547d171b2abe27c63d7`（tree `9caad3770ec81eae2a7cb7ceef6d6dd3a5714827`，
+2 files changed / 108 insertions / 1 deletion），发布提交 M2 `7a927d813f531adb40742757e7e6715872150047`
+（tree `abbe3a6169eb9ec9b8d37b2675e652fd8c7a72a3`，17 files / 1602 insertions / 35 deletions，其中 6 份是本轮新建的门禁
+JSON、1 份是新台账行、1 段是 §7.377 A-F 的散文、9 份是发布器重生成的登记表/趋势/图/看板）。
+`git ls-remote origin` 复查：`refs/heads/bench-dev-improved-152355-agent1` 与 `refs/heads/prerelease` 的远端尖
+都是 `7a927d81`；`main` 未动（仍是 `882232ae`）。
+
+**这一轮把 143245 那条顺序瑕疵修掉了**：全套件跑在 **M1 提交之后的干净树**上，而不是施工工作树上。于是
+`pretest_snapshot.txt` 记的 `git write-tree`（`9caad377`）与 `git rev-parse HEAD^{tree}` 逐字节相同——构建脚本里
+现在是断言，不是散文承诺；`pytest.json` 的 `published` 块也自然写 `final_head 998b6576` / `final_tree 9caad377`。
+`refs_containing` 只有分支一个 ref：盖章时 `prerelease` 还停在 base `f5dcb89a`，M2 尚未存在，这是那一瞬间的实况。
+`run_tree_problem` 没有开火，因为盖章时 M1→工作树之间只差尚未生成的本轮产物（`benchmarks/results/gates/152355/`
+与台账行），发布器把它们当自己的路径。
+
+发布前 `check_evidence.py` 报的是 **13 条 error，全部是「派生物比台账少一行」**：A22/A25/A26/A27/A28/A29/A30/A31/A32/A35/A37
+十一条看板漂移（`board prints 1206, ledger implies 1207`）、A44 登记表 digest 落后、A45 登记表少了 `152355` 这一行。发布器
+覆盖这些路径之后，同一个 checker 报 `RESULT: PASS`、`ERRORS: 0 (0 baselined, 0 new)`、`WARNINGS: 501`——与 143245 的
+501 完全一致，说明本轮 6 份门禁 JSON、新台账行与 §7.377 的散文没有点亮任何新条目（`grep 152355` 在 checker 输出里 0 行）。
+这 13 条不是事故，是 §7.364.H 那条顺序（先记台账、再发布）的**预期中间态**；值得记下来的是它们**全都在
+`benchmarks/results/` 下**，也就是全都能被 `prelease_publish.py --run-id` 一条命令清掉，没有一条指向本轮 authored 的文件。
+
+仪表盘 1207 轮 / accepted 11 / 累计 2.837×（143245 报的是 1206 / 11 / 2.837×，多出来的正是本轮这一行 rejected；
+`measured` 1156）。`versions` 未变：`v011`，11 个快照——本轮 `perf_index` 是恒等 1.0，不构成新版本。发布器自报
+`elapsed 2.3s`、`changed 9`，与 `changed_files` 里 `regenerated_artifacts_by_publish` 那 9 个路径逐条相同（那条列表
+现在是**发布后**用 `git status --porcelain -uall` 实测重写的，不是施工时猜的）。
+`check_release_state.py`：`{"ok": true, "run_id": "152355", "branch": "bench-dev-improved-152355-agent1",
+"ledger_cycles": 1207, "accepted": 11, "versions": 11, "dashboard_accepted": 11,
+"cumulative": 2.8371683108159402, "ahead_of_main": 2332, "problems": []}`——`ahead_of_main` 从 143245 的 2330 涨到 2332，
+正好是本轮的 M1 与 M2 两个提交。
+
+两件值得记的观察。第一，**我自己造过一次红，把它撤了**：第一遍全套件带着 `OMP_NUM_THREADS=8` 跑，
+`tests/test_prefill_threads.py::test_only_a_long_single_sequence_widens` 报 `assert [16] == [8]`；读 `platform.py:62-102`
+才看清窄 prefill 取的是**物理核数**、`MINI_VLLM_PREFILL_THREADS` 只覆盖 wide 计数，所以在官方命令行（不钉 OMP）下
+它绿、钉成 8 就必红。同一份代码在 pristine `f5dcb89a` worktree 上复现同一个红，去掉钉之后 `8 passed in 0.14s`；
+按 no-OMP 重跑全套件才得到 `4900 passed, 1 xfailed in 1197.47s`（= 143245 的 4895 + 本轮 5 条）。细节在 §7.377.E。
+教训是操作性的，已写进 runbook 的调用处：**这条命令行不能加 `OMP_NUM_THREADS`**。第二，本轮的台账行是本仓库第一份
+`timed_path_untouched: false` **且** `accuracy.passed: true` 的 no_gate 行（9 份 false 行的 accuracy 全为 null，
+28 份 accuracy 12/12 的行 intersection 全为空）；也就是说这条组合此前没有先例，A243 按 `timed_path_untouched is True`
+门控所以跳过它，A220 的 approved-id 归属照样成立。看板上这一行的 accuracy 列因此是 `12/12` 而不是 `—`，
+和它上下那些 no_gate 行形成对照——这是**真的跑了**，不是抄来的读数。
+
+本段是 docs-only 提交（M3），它会让分支与 prerelease 各自再前进一格，收束点就是它。
