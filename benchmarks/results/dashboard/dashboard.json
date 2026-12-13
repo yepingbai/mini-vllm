@@ -1,9 +1,9 @@
 {
- "generated_at": "2026-12-14T04:59:24+0800",
+ "generated_at": "2026-12-14T05:09:31+0800",
  "git": {
-  "branch": "bench-dev-improved-041952-agent1",
-  "head_sha": "40e110c8",
-  "head_subject": "bench: publish artifacts for 031039 (v011)"
+  "branch": "prerelease",
+  "head_sha": "5f089e76",
+  "head_subject": "merge: 041952 (no_gate) — G4 publish refusal before the stamp and the version freeze"
  },
  "summary": {
   "cycles": 1218,

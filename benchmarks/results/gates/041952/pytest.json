@@ -14,12 +14,10 @@
  "new_tests_count": 3,
  "note": "4973 on the base tree (the 031039 count) + 3 new = 4976; the 3 new tests pin the relocated G4 publish refusal. Also inside the suite's coverage: scripts/prelease_publish.py (the 0d-quater block) and docs/CYCLE_RUNBOOK.md §7.388. The one warning is the pre-existing StarletteDeprecationWarning from fastapi.testclient, present on the base tree too. The suite ran single-track on the code-only tree with the gate dir parked outside the repo; no gate and no microbenchmark ran concurrently. 1226 s is inside the archive's 995-1253 s band; system load was shared with unrelated jobs, reported as load and not offered as a CV cause.",
  "published": {
-  "final_head": "40e110c87617f79355f6a471531bb9a7ca955b47",
-  "final_tree": "6c225cdb65b7fb45c643f3ac661c90fa3cdbc26c",
+  "final_head": "5f089e769338d11d36cd9ea153e0d57d129cd3c5",
+  "final_tree": "7bd3e541c7fce39dff88f18ab35b976b04569645",
   "refs_containing": [
-   "refs/heads/bench-dev-improved-041952-agent1",
-   "refs/heads/prerelease",
-   "refs/remotes/origin/prerelease"
+   "refs/heads/prerelease"
   ],
   "contract": "run-tree-sha/1"
  },
