@@ -19,5 +19,13 @@
  },
  "doc_reading_tests": null,
  "doc_reading_tests_note": "沿用前几轮留 null：没有 arm 读它、`scripts/` 里也没有写它的地方。本轮改的是 A306 谓词与它的测试，套件里没有读 runbook 的测试节点。",
- "created_at": "2026-12-13T10:57:45+0800"
+ "created_at": "2026-12-13T10:57:45+0800",
+ "published": {
+  "final_head": "be7819c3e7913a6f31e0ba070dea8b0f81f9a2d9",
+  "final_tree": "61743428717e6d2adbaaa7b791cb569f74fe2b18",
+  "refs_containing": [
+   "refs/heads/bench-dev-improved-102604-agent1"
+  ],
+  "contract": "run-tree-sha/1"
+ }
 }

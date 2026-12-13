@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-13T10:19:12+0800",
+ "generated_at": "2026-12-13T11:23:15+0800",
  "git": {
-  "branch": "bench-dev-improved-094529-agent1",
-  "head_sha": "f0095810",
-  "head_subject": "docs(runbook): §7.370 A121 second claim grammar + §7.369.L erratum"
+  "branch": "bench-dev-improved-102604-agent1",
+  "head_sha": "be7819c3",
+  "head_subject": "docs(runbook): §7.371 A306 offset grammar + §7.370.L erratum"
  },
  "summary": {
-  "cycles": 1200,
+  "cycles": 1201,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 1.0995477010754384,
@@ -14411,6 +14411,18 @@
    "n": 1200,
    "run_id": "094529",
    "created_at": "2026-12-13T10:19:06+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 1201,
+   "run_id": "102604",
+   "created_at": "2026-12-13T11:23:03+0800",
    "decision": "rejected",
    "perf_index": 1.0,
    "cumulative": 2.8371683108159402,
