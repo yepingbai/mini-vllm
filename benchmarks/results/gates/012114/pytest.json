@@ -1,0 +1,15 @@
+{
+ "artifact": "benchmarks/results/gates/012114/pytest.json",
+ "passed": 4951,
+ "failed": 0,
+ "errors": 0,
+ "skipped": 0,
+ "baseline": 4947,
+ "raw": "4951 passed, 1 xfailed, 1 warning in 1244.78s (0:20:44)",
+ "command": "python -m pytest -q -p no:cacheprovider",
+ "tree": "2aad5492 (d32d32c1) — code-only tree, gate dir absent while the suite ran",
+ "new_tests": [
+  "tests/test_cache_view_scope.py (4 tests)"
+ ],
+ "note": "4947 on base ba87a826 + 4 new = 4951; the 4 new tests are the _cache_view scope pins. Run was started on the code-only tree 2aad5492 (benchmarks/results/gates/012114/ absent, per the mid-run-gate-dir rule). Two docs files were edited while the suite was finishing; the 89 doc-reading tests were therefore re-run on the final tree afterwards: tests/test_check_evidence.py + test_check_evidence_doc_links.py + test_check_evidence_document_references.py + test_check_evidence_markdown_table.py = 89 passed in 177.33s. No mini_vllm/ or gate-path file was edited in either window."
+}

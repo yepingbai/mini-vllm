@@ -1,0 +1,13 @@
+{
+ "recovered_from": "probe5.py first run, loadavg 12.62/12.06/6.69 -> 11.93/11.92/6.67",
+ "note": "probe5.json was overwritten by a second run at loadavg 13->22 whose per-rep ratios were 0.36-3.2 (noise, discarded). These are the first run's numbers, transcribed from its stdout.",
+ "min_ms": {"p8": 52.65, "p32": 45.504, "p64": 45.283, "head": 18.696},
+ "median_ms": {"p8": 53.852, "p32": 46.737, "p64": 46.653},
+ "paired_ratio_p8_over_p64": {"median": 1.1498, "per_rep": [1.185, 1.15, 1.15, 1.146, 1.133, 1.194, 1.115, 1.165, 1.15]},
+ "paired_ratio_p8_over_p32": {"median": 1.1456, "per_rep": [1.162, 1.14, 1.135, 1.174, 1.146, 1.178, 1.129, 1.162, 1.129]},
+ "linear_shipped_ms": 71.35,
+ "linear_share_of_96.6": 0.739,
+ "lever_8->32": {"delta_ms": 7.15, "r_b8": 1.0799, "index": 1.0259},
+ "lever_8->64": {"delta_ms": 7.37, "r_b8": 1.0826, "index": 1.0268},
+ "caveat": "delta/index here are computed from min-of-9 absolute ms inside this loaded window; only the paired ratios are portable (they give 6.3-7.1 ms on the archive's 54.29 ms body)."
+}
