@@ -11142,6 +11142,15 @@ def check_ballot_evidence(rep, paths, ballot_counts=None):
 
 
 A121_CLAIM = re.compile(r"(\d+(?:\.\d+)?)\s+is\s+v(\d{3})'s decode_b8 candidate")
+#: The same claim in the second phrasing the archive actually uses: the
+#: *accepted level* of vNNN is the ``candidate`` cell of a named ledger row.
+#: Six literals in order ("accepted", a version id, "level =", a concrete
+#: ledger/<row>.json, the exact frozen cell name, the number) keep a sentence
+#: that merely mentions a version or a row from matching; 78 archived rows
+#: already write it and all 78 agree with their version's frozen cell.
+A121_LEVEL_CLAIM = re.compile(
+    r"accepted\s+v(\d{3})\s+level\s*=\s*(?:benchmarks/)?ledger/(\d{6})\.json"
+    r"\s+metrics\.decode_b8\.candidate\.primary_tok_s\s+(\d+(?:\.\d+)?)")
 A121_VERSIONS = os.path.join('benchmarks', 'results', 'versions')
 #: b8_tok_s is printed to two decimals while metrics.csv keeps four, so a row
 #: that rounds has to be accepted as agreeing with its source.
@@ -11164,6 +11173,25 @@ def _a121_case_value(path, case):
     return None
 
 
+def _a121_row_primary(repo, run, case):
+    """The ``candidate.primary_tok_s`` of *case* in a named ledger row, or None."""
+    path = os.path.join(repo, 'benchmarks', 'ledger', run + '.json')
+    try:
+        with open(path, encoding='utf-8') as f:
+            data = json.load(f)
+    except (OSError, ValueError):
+        return None
+    if not isinstance(data, dict):
+        return None
+    metrics = data.get('metrics')
+    cell = metrics.get(case) if isinstance(metrics, dict) else None
+    cand = cell.get('candidate') if isinstance(cell, dict) else None
+    value = cand.get('primary_tok_s') if isinstance(cand, dict) else None
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        return None
+    return float(value)
+
+
 def check_b8_provenance(rep, paths, b8prov_counts=None):
     """A121: a B8 stated as a version's candidate must be that version's candidate.
 
@@ -11173,11 +11201,16 @@ def check_b8_provenance(rep, paths, b8prov_counts=None):
     so the sentence tying the row's headline number to a frozen bundle is read
     by nothing: the version could be republished on other measurements, or the
     prose copied from another cycle, and the B8 keeps its claimed provenance.
-    This arm reads only the self-identifying form ``X is vNNN's decode_b8
-    candidate`` -- the looser prose that merely mentions a version is left
-    alone, because it does not claim to quote it -- and requires both the
-    quoted number and the artifact's own ``b8_tok_s`` to equal the frozen
-    ``candidate`` cell, within the half-unit the two-decimal print rounds.
+    This arm reads the two self-identifying forms the archive uses -- ``X is
+    vNNN's decode_b8 candidate`` and ``accepted vNNN level = ledger/<row>.json
+    metrics.decode_b8.candidate.primary_tok_s X`` -- and leaves the looser
+    prose that merely mentions a version or names a row alone, because it does
+    not claim to quote it.  For both forms the quoted number and the
+    artifact's own ``b8_tok_s`` must equal the frozen ``candidate`` cell, within
+    the half-unit the two-decimal print rounds; the second form additionally
+    names the row it copied from, so that cell is read too -- a sentence can
+    quote a row's *baseline* side while calling it the candidate (ten archived
+    rows do), and the row's own cell is the only place that shows it.
     """
     b8prov_counts = b8prov_counts if b8prov_counts is not None else []
     b8prov_counts[:] = [0, 0, 0]
@@ -11203,9 +11236,15 @@ def check_b8_provenance(rep, paths, b8prov_counts=None):
         if not isinstance(basis, str) or not basis:
             continue
         claim = A121_CLAIM.search(basis)
+        level = None
         if claim is None:
-            continue
-        quoted, version = float(claim.group(1)), 'v' + claim.group(2)
+            level = A121_LEVEL_CLAIM.search(basis)
+            if level is None:
+                continue
+            version, row = 'v' + level.group(1), level.group(2)
+            quoted = float(level.group(3))
+        else:
+            quoted, version, row = float(claim.group(1)), 'v' + claim.group(2), None
         source = os.path.join(repo, A121_VERSIONS, version, 'metrics.csv')
         frozen = _a121_case_value(source, 'decode_b8')
         b8prov_counts[0] += 1
@@ -11223,6 +11262,16 @@ def check_b8_provenance(rep, paths, b8prov_counts=None):
                 f'but the frozen candidate is {frozen}; the prose quotes a number the bundle '
                 f'does not hold', artifact)
             continue
+        if row is not None:
+            cell = _a121_row_primary(repo, row, 'decode_b8')
+            if cell is not None and abs(quoted - cell) > A121_TOL:
+                b8prov_counts[2] += 1
+                add(rep, 'gates', 'WARN', 'A121-b8-provenance',
+                    f'{name}/no_gate.json says its B8 is the number it names in '
+                    f'ledger/{row}.json metrics.decode_b8.candidate.primary_tok_s, but that '
+                    f'cell holds {cell}; the prose quotes a number the cited row does not '
+                    f'hold', artifact)
+                continue
         field = data.get('b8_tok_s')
         if isinstance(field, (int, float)) and abs(float(field) - quoted) > A121_TOL:
             b8prov_counts[2] += 1

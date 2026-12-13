@@ -16,7 +16,8 @@ BASIS = ("not re-measured. 78.76 is v011's decode_b8 candidate (row 033005); thi
          "cycle changed no engine file.")
 
 
-def _repo(tmp_path, basis=BASIS, b8=78.76, cycles=("001000",), csv=CSV, version="v011"):
+def _repo(tmp_path, basis=BASIS, b8=78.76, cycles=("001000",), csv=CSV, version="v011",
+          row=None, row_primary=None):
     repo = tmp_path / "repo"
     (repo / "benchmarks" / "ledger").mkdir(parents=True)
     (repo / "benchmarks" / "results" / "gates").mkdir(parents=True)
@@ -25,6 +26,13 @@ def _repo(tmp_path, basis=BASIS, b8=78.76, cycles=("001000",), csv=CSV, version=
         vdir.mkdir(parents=True)
         if csv is not None:
             (vdir / "metrics.csv").write_text(csv, encoding="utf-8")
+    if row is not None:
+        cell = 78.7644 if row_primary is None else row_primary
+        (repo / "benchmarks" / "ledger" / (row + ".json")).write_text(json.dumps({
+            "run_id": row, "decision": "accepted",
+            "metrics": {"decode_b8": {"candidate": {"primary_tok_s": cell},
+                                      "baseline": {"primary_tok_s": 80.3032}}},
+        }), encoding="utf-8")
     for cycle in cycles:
         gdir = repo / "benchmarks" / "results" / "gates" / cycle
         gdir.mkdir(parents=True)
@@ -96,3 +104,32 @@ def test_a_tree_without_gate_dirs_makes_no_claim(tmp_path):
     rep, counts = _scan(repo)
     assert rep == []
     assert counts == [0, 0, 0]
+
+
+LEVEL_BASIS = ("unchanged; accepted v011 level = ledger/033005.json "
+               "metrics.decode_b8.candidate.primary_tok_s 78.7644. No timing is claimed.")
+
+
+def test_accepted_version_level_ledger_phrase_is_checked(tmp_path):
+    """The second phrasing the archive uses is read, and this one is clean."""
+    rep, counts = _scan(_repo(tmp_path, basis=LEVEL_BASIS, row="033005"))
+    assert rep == []
+    assert counts == [1, 1, 0]
+
+
+def test_accepted_version_level_phrase_cannot_quote_the_baseline_side(tmp_path):
+    """Quoting the row's baseline while calling it the candidate still fires."""
+    rep, counts = _scan(_repo(tmp_path, basis=LEVEL_BASIS.replace("78.7644", "80.3032"),
+                             row="033005"))
+    assert len(rep) == 1
+    assert "does not hold" in rep[0]["msg"]
+    assert counts == [1, 0, 1]
+
+
+def test_the_named_row_cell_is_read_not_just_the_version(tmp_path):
+    """A quote can match the frozen bundle and still contradict the row it cites."""
+    rep, counts = _scan(_repo(tmp_path, basis=LEVEL_BASIS, row="033005",
+                             row_primary=70.0))
+    assert len(rep) == 1
+    assert "the cited row does not hold" in rep[0]["msg"]
+    assert counts == [1, 0, 1]
