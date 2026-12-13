@@ -329,3 +329,83 @@ def test_check_mode_never_writes_the_stamp(publishable, monkeypatch):
     monkeypatch.setattr(sys, "argv", ["prelease_publish.py", "--run-id", "134302", "--check"])
     assert pp.main() == 0
     assert json.loads(publishable.path.read_text(encoding="utf-8")) == {"head": publishable.head}
+
+
+# ------------------------------- what the stamp certifies: tested, or merely HEAD -- #
+
+
+def _write_commit(repo: Path, rel: str, text: str, message: str) -> str:
+    path = repo / rel
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(text, encoding="utf-8")
+    _g(repo, "add", "-A")
+    return _commit(repo, message)
+
+
+def test_a_source_edit_after_the_run_refuses_the_publish(tmp_path, monkeypatch):
+    """Reachability is not enough: the stamp must certify the tree that was measured."""
+    repo = _init(tmp_path)
+    run_head = _write_commit(repo, "mini_vllm/core.py", "x = 1\n", "the measured tree")
+    head = _write_commit(repo, "mini_vllm/core.py", "x = 2\n", "an edit the gate never ran")
+    gates = _point_at(monkeypatch, repo)
+    _record(gates, "121713", {"run_head": run_head})
+    problem = pp.run_tree_problem("121713", gates_dir=gates)
+    assert problem is not None, "a source edit after the run was stamped as certified"
+    assert "mini_vllm/core.py" in problem
+    assert run_head[:8] in problem and head[:8] in problem
+    assert "re-gated" in problem
+
+
+def test_artifact_and_prose_commits_after_the_run_still_publish(tmp_path, monkeypatch):
+    """The ordinary publish commit (renders + runbook prose) is not drift."""
+    repo = _init(tmp_path)
+    run_head = _write_commit(repo, "mini_vllm/core.py", "x = 1\n", "the measured tree")
+    _write_commit(repo, "benchmarks/results/gates/121713/pytest.json", "{}\n", "artifacts")
+    _write_commit(repo, "docs/CYCLE_RUNBOOK.md", "section\n", "the cycle prose")
+    gates = _point_at(monkeypatch, repo)
+    _record(gates, "121713", {"run_head": run_head})
+    assert pp.run_tree_problem("121713", gates_dir=gates) is None
+
+
+def test_an_abbreviated_run_head_is_resolved_before_the_diff(tmp_path, monkeypatch):
+    repo = _init(tmp_path)
+    run_head = _write_commit(repo, "mini_vllm/core.py", "x = 1\n", "the measured tree")
+    head = _write_commit(repo, "mini_vllm/engine.py", "y = 1\n", "untested")
+    _point_at(monkeypatch, repo)
+    assert pp.source_drift_problem({"run_head": run_head[:8]}, head) is not None
+    assert pp.source_drift_problem({"head": run_head[:8]}, run_head) is None
+
+
+def test_a_record_without_a_resolvable_tested_head_keeps_todays_verdict(tmp_path, monkeypatch):
+    """Degradation matches 0f: silence, not an invented accusation."""
+    repo = _init(tmp_path)
+    head = _write_commit(repo, "mini_vllm/core.py", "x = 1\n", "the measured tree")
+    gates = _point_at(monkeypatch, repo)
+    _record(gates, "121713", {})
+    assert pp.run_tree_problem("121713", gates_dir=gates) is None
+    assert pp.source_drift_problem({}, head) is None
+    assert pp.source_drift_problem({"run_head": "deadbeef" * 5}, head) is None
+
+
+def test_no_archived_publish_stamped_source_the_gate_never_ran():
+    """Calibration: the refusal must fire on the archive it was derived from, never."""
+    repo = Path(pp.__file__).resolve().parent.parent
+    gates = repo / "benchmarks" / "results" / "gates"
+    if not gates.is_dir():
+        pytest.skip("no archive in this checkout")
+    checked = 0
+    for path in sorted(gates.glob("*/pytest.json")):
+        try:
+            record = json.loads(path.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            continue
+        block = record.get("published") if isinstance(record, dict) else None
+        if not isinstance(block, dict):
+            continue
+        head = block.get("final_head")
+        if not isinstance(head, str):
+            continue
+        checked += 1
+        problem = pp.source_drift_problem(record, head)
+        assert problem is None, "%s: %s" % (path, problem)
+    assert checked >= 50, "only %d published block(s) found; the census stopped reading" % checked

@@ -602,6 +602,73 @@ def run_tree_claims(record) -> list[tuple[str, str]]:
     return claims
 
 
+#: Roots a publish commit may legitimately add on top of the tested tree: the
+#: renders :func:`is_derived_artifact` owns, plus the runbook prose that records
+#: the cycle.  Everything else a reader could re-run is source.
+PUBLICATION_PROSE_ROOT = "docs/"
+
+
+def publication_owned(path: str) -> bool:
+    """Whether publication itself writes ``path``, i.e. not a source edit."""
+    return is_derived_artifact(path) or path.startswith(PUBLICATION_PROSE_ROOT)
+
+
+def _resolve_commit(sha: str) -> str | None:
+    """The full commit ``sha`` names, or ``None`` when git cannot resolve it."""
+    if not isinstance(sha, str) or not sha.strip():
+        return None
+    out = git("rev-parse", "--verify", "--quiet", f"{sha.strip()}^{{commit}}", check=False)
+    return out.strip() or None
+
+
+def source_drift_problem(record, head: str) -> str | None:
+    """Why ``head`` is not the source tree the record's tests ran on.
+
+    ``published`` records which commit was stamped at publish time, and 0f makes
+    every sha the record names reachable -- but reachable is not the same
+    question as *tested*.  Publication happens after the gate, so the publish
+    HEAD is normally one or two commits of artifacts and runbook prose on top of
+    the tested tree; nothing checked that those commits stayed inside what
+    publication owns, so a source edit made after the run (or an amend that
+    replaced the measured file) could be stamped ``final_head`` and shipped as
+    the certified tree.  The archive shows what the honest shape looks like: of
+    the records carrying a ``published`` block, every ``run_head..final_head``
+    diff lands in ``benchmarks/results/``, ``benchmarks/ledger/``,
+    ``benchmarks/figs/``, ``benchmarks/PERF_TREND.md`` or ``docs/`` -- so a
+    disagreement on any other path is the drift this refuses.
+
+    Degradation is deliberate and matches 0f: a record with no ``run_head``/
+    ``head``, one whose sha git cannot resolve, or a ``git diff`` that fails,
+    keeps today's verdict rather than inventing an accusation.  A run whose
+    tested tree is a *parent* of ``head`` yields an empty diff and passes, which
+    is the ordinary case.
+    """
+    tested = None
+    for field in ("run_head", "head"):
+        value = record.get(field) if isinstance(record, dict) else None
+        tested = _resolve_commit(value)
+        if tested is not None:
+            break
+    if tested is None:
+        return None
+    published = _resolve_commit(head)
+    if published is None or published == tested:
+        return None
+    diff = git("diff", "--name-only", tested, published, check=False)
+    if not isinstance(diff, str):
+        return None
+    drifted = [line for line in diff.splitlines() if line.strip() and not publication_owned(line.strip())]
+    if not drifted:
+        return None
+    shown = ", ".join(drifted[:4]) + (f", +{len(drifted) - 4} more" if len(drifted) > 4 else "")
+    return (
+        f"records its tests on {tested[:8]} but HEAD {published[:8]} changes {len(drifted)} "
+        f"path(s) the publish does not own ({shown}); a gate certifies the source it "
+        "measured, so a tree that moved after the run has to be re-gated before it is "
+        "stamped as the certified one"
+    )
+
+
 def _refs_containing(sha: str) -> list[str] | None:
     """Every ref that can reach ``sha``, or ``None`` when git cannot answer.
 
@@ -680,6 +747,14 @@ def run_tree_problem(run_id: str, gates_dir: Path | None = None, head: str | Non
     (101251, 105523) and the ledger is append-only, so a bare refusal to publish
     at all would wedge the cycle.  ``check_evidence`` A314 reports them instead.
 
+    Reachability is not the whole question: the record's ``run_head`` names the
+    source the gate measured, and the stamp about to be written names HEAD.  A
+    post-run commit that stays inside what publication owns (the renders and the
+    runbook prose) leaves the tested source intact and is what every archived
+    publish looks like; a post-run *source* edit means the tree being certified
+    is not the tree that was measured, so :func:`source_drift_problem` refuses
+    it rather than stamp a gate over code the gate never ran.
+
     A gate dir with no ``pytest.json``, or one that does not parse, is not this
     check's turf -- ledger_integrity and A314 own those, and a second quieter
     refusal here would only make the same defect digestible twice.
@@ -715,6 +790,9 @@ def run_tree_problem(run_id: str, gates_dir: Path | None = None, head: str | Non
         problem = _claim_problem(key)
         if problem is not None:
             return f"{_shown(path)} ({', '.join(fields[key])}) {problem}"
+    drift = source_drift_problem(record, merged["final_head"])
+    if drift is not None:
+        return f"{_shown(path)} {drift}"
     return None
 
 
