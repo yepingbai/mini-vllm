@@ -61,7 +61,21 @@ def _apply_repetition_penalty(
             continue
         ids = token_ids[start:end].unique()
         row = logits[i, ids]
-        logits[i, ids] = torch.where(row > 0, row / penalty, row * penalty)
+        patched = torch.where(row > 0, row / penalty, row * penalty)
+        # ``penalty`` only has to be positive and finite in float64
+        # (``SamplingParams``, the HTTP schema's ``gt=0``), so the runner's fp32
+        # cast can hand us ``+inf``; a logit of exactly ``0.0`` then becomes
+        # ``0.0 * inf == NaN``.  NaN wins ``torch.argmax``'s reduction and the
+        # greedy short-circuit below returns before the only finiteness guard in
+        # this file (which lives on the ``temperature > 0`` branch), so the drawn
+        # token would be the very id the client asked to suppress.  Scrub where
+        # the NaN is made, and only that slice: for every finite penalty this is
+        # an exact identity, and ``+inf`` / ``-inf`` must be passed through
+        # explicitly because the default ``nan_to_num`` clamps them to
+        # +-float32 max, which would change the degenerate path's support set.
+        logits[i, ids] = torch.nan_to_num(
+            patched, nan=float("-inf"), posinf=float("inf"), neginf=float("-inf")
+        )
     return logits
 
 
