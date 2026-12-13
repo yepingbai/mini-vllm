@@ -37882,3 +37882,27 @@ laneH 把 §7.370.L 的每个数逐条复算，抓到两处真错。按 append-o
 再谈加速）→ A306 的行号指针（`line = 1` → 真第 4 行，`docs/CYCLE_RUNBOOK.md:27416` 与
 `tests/test_check_evidence_ledger_timestamp.py:45` 两处都要跟着改）→ laneD 的 `get_rope` device 键 → laneA 的
 `prefilling` 观测 → A161 的 fail-open（`check_evidence.py:14295-14300`、`:14355`）。
+
+### §7.371.L 发布链的旁证（M3 补记）
+
+发布链按 `docs/RELEASE_STANDARD.md` 的顺序走完，每一步都留了可复算的锚点：
+
+| 步骤 | 结果 |
+| --- | --- |
+| 全套件（发行记录那一遍） | `000cb902` × 树 `958ecd22`，`4867 passed, 1 xfailed`，`FULL_SUITE_EXIT=0` |
+| 暂存工件 → `gates/102604/` | 5 个 JSON（`no_gate` / `proposals` / `proposals_decision` / `pytest` / `timed_path_proof`） |
+| `record_ledger.py` | 行 1201，`created_at 2026-12-13T11:23:03+0800`（26 键） |
+| `prelease_publish.py --run-id 102604` | 重生成 10 个看板/注册表/趋势工件 + 给 `pytest.json` 盖 `published` 戳；`versions v011`（11 个快照，无新目录） |
+| `check_evidence.py` | `ERRORS: 0 (0 baselined, 0 new); WARNINGS: 501`、`RESULT: PASS`（发布前后两次同值） |
+| M2 提交 | `d46ba90d`，`000cb902..d46ba90d` 16 个文件 +576/−35（15 个重生成工件；同区间还见到 `docs/CYCLE_RUNBOOK.md` 的 +155，那是上一笔散文提交 `be7819c3`，不是 M2 改的） |
+| 分支与 `prerelease` | 两者在 M2 后同为 `d46ba90de44c20f1727400b091102a938db2e44e`，已推 origin |
+
+`no_gate.json` 的 `changed_files` 记的是**整轮口径**的 18 个文件 = authored 3（`scripts/check_evidence.py`、
+`tests/test_check_evidence_ledger_timestamp.py`、`docs/CYCLE_RUNBOOK.md`）∪ 发布时重生成的 15（台账行、9 个看板工件、
+5 个门禁 JSON），并另列 `regenerated_artifacts_by_publish` 把这 15 个单独点名；它不等于 M2 那一个提交的文件数，
+因为两个源码文件与 runbook 散文在更早的 `fed421c2`/`000cb902`/`be7819c3` 里就已经落地了。
+
+A306 自己的证据在发布后不变：修好之后计数器是 `[1201, 1200, 1]`（读 1201 行、1200 行写出时区、1 行没有），
+把 `datetime.datetime` 换回 3.10 严格语法重放则整份档案 1200 条全判「无时区」——两者之差就是这一轮的价值。
+唯一剩下的 A306 告警仍是 `benchmarks/ledger/084008.json` 的 `'2026-11-30T08:52:29'`，它的指针仍写着 `:1`（真第 4 行），
+这个假指针是下一轮队列里的独立变量，本轮不顺手改。
