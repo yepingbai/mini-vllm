@@ -37727,3 +37727,158 @@ laneA（`prefilling` 观测计数）、laneC（`EXACT_ROWS`/`TOLERANCE` 收紧�
 
 **下一轮队列不变**：laneG（A306 `created_at` 行号硬编码 `line = 1`）→ laneD（`get_rope` 进程级 LRU 未按 device 分键）
 → laneA（`Scheduler.stats()` 把 chunked-prefill 头算进 waiting）→ laneC（`tests/test_linear_layout.py` 只钉 2 行）。
+
+## §7.371 A306 的时区判定原本是解释器的函数：同一份 1200 行档案，3.11 判 1 条、3.10 判 1200 条（cycle 102604，2026-12-13 10:26，agent1）
+
+### §7.371.A 落地的是什么
+
+`scripts/check_evidence.py` 的 A306（`check_ledger_timestamp`）问的是「这行的 `created_at` 有没有说自己写在哪个时区」，
+但它是这么问的：
+
+```python
+def _carries_offset(value):
+    if not isinstance(value, str):
+        return False
+    try:
+        stamp = datetime.datetime.fromisoformat(value)
+    except ValueError:
+        return False
+    return stamp.tzinfo is not None and stamp.utcoffset() is not None
+```
+
+`datetime.fromisoformat` 的**语法随解释器变过**：3.11 才把它放宽到接受 `isoformat()` 以外的写法——也就是本仓库每个写者
+实际用的 `strftime("%Y-%m-%dT%H:%M:%S%z")`（`+0800`，偏移不带冒号）与 `Z`。而 `pyproject.toml:10` 声明
+`requires-python = ">=3.10"`，`.github/workflows/ci.yml:36-37` 与 `:65` 三条 leg 跑 3.10/3.11/3.12。于是同一个函数、
+同一份档案，判定结果是**运行时的函数**：
+
+| 读它的解释器 | 计数三格 `[读到的行, 说了偏移的, 没说的]` | 后果 |
+| --- | --- | --- |
+| 3.11 语法 | `[1200, 1199, 1]` | 1 条 WARN，点的正是真的没写偏移的 `084008` |
+| 3.10 语法 | `[1200, 0, 1200]` | 1199 条 WARN，全部是读它的人自己的语法限制 |
+
+修法不是「容差」「忽略」，而是**先把拼写归一化，再交给解析器**：串尾的 `±HHMM` 插上冒号（`+0800` → `+08:00`），
+串尾的 `Z`/`z` 换成 `+00:00`；然后照旧解析，照旧要求 `tzinfo` 与 `utcoffset()` 都非空。归一化拼写**不会造出偏移**：
+naive 戳（`2026-11-30T08:52:29`）、只有日期（`2026-12-05`）、非字符串、解析不了的值，四条路一条都没放宽，`084008` 在
+三个解释器上都会照旧被点名。这也是为什么 `WARNINGS` 计数本轮**一格没动**（501 → 501）：修的是 1199 条假阳性，
+真阳性本来就那 1 条。
+
+语文上的分寸：这个臂问的是「这行有没有说自己写在哪个时区」，不是「这个串长得像不像 Python 3.11 认的格式」。
+前者是档案的属性，后者是读者的属性——把后者写进判据，等于让 CI 的 3.10 leg 去指控 1199 行历史。
+
+**没有一起修的东西**：A306 的 WARN 指针写的行号是硬编码的 `line = 1`，而目标值在缩进两格的账本 JSON 的第 4 行
+（`docs/CYCLE_RUNBOOK.md:27416` 还把这个假指针复述了一遍）。那是另一个变量（laneG），排队，不并进这一轮。
+
+施工两笔：`fed421c2`（"fix(evidence): A306 offset grammar stops depending on the interpreter"，
+`scripts/check_evidence.py` **+29/−2**、`tests/test_check_evidence_ledger_timestamp.py` **+68/−0**）与
+`000cb902`（"test(evidence): the A306 equivalence test really replays the 3.10 grammar"，
+同一个测试文件 **+8/−3**）。两笔合起来，区间 `201ef594..000cb902` 是 2 文件 **+102/−2**（两笔各自 +97/−2 与 +8/−3 的净效果：第二笔换掉了
+第一笔里的三行，所以逐笔相加会多出 3 行加、3 行删）。
+`git diff --stat 201ef594..000cb902 -- mini_vllm benchmarks/bench_gate.py scripts/run_gate.py` **输出为空**——
+`TIMED = ('mini_vllm/', 'benchmarks/bench_gate.py', 'scripts/run_gate.py')` 一个字节都没动。
+
+### §7.371.B 红 → 绿，以及「两种语法同判」是怎么钉住的
+
+新增的测试不去猜解释器，而是**把 3.10 的语法装回来**：一个 `_Py310DateTime` 子类，它的 `fromisoformat` 对 `Z`
+与不带冒号的 `±HHMM` 一律抛 `ValueError`（3.11 之前的真实行为），测试用 `monkeypatch.setattr(ce.datetime, "datetime", …)`
+把它换进去。在这个装置下：
+
+| 阶段 | 结果 |
+| --- | --- |
+| 红（`_carries_offset` 用改前那一版） | **4 failed, 19 passed** |
+| 绿（改完之后） | **23 passed in 0.47s** |
+
+新用例的分工：5 条参数化正例（`+0800`、`Z`、`-0500`、`+08:00`、`-05:00`）要判「说了偏移」；3 条参数化反例
+（naive 戳、只有日期、`2026-11-30 08:52:29`）要判「没说」；第 9 条
+`test_both_grammars_reach_the_same_verdict_on_every_spelling` 把 7 种拼写（5 正 + 2 反 + 一个整数时间戳）排成一行账本，
+**同一份字节跑两遍**——一遍原生语法、一遍把 `datetime.datetime` 换成 3.10 语法——断言两边都等于 `[7, 3, 4]`
+（7 行读到、3 行说了偏移、4 行没说）。红的那 4 条里，3 条是参数化正例，第 4 条正是这个等价性测试：
+换句话说「判定与解释器无关」这句话本身有一条判据在读，而不是只在散文里声称。
+
+**这里踩了两个坑，都写下来。** 其一，`_Py310DateTime.fromisoformat` 里必须调模块级捕获的**真**
+`datetime.datetime.fromisoformat`（`_REAL_FROMISOFORMAT`），否则 monkeypatch 之后会无限递归。其二更要紧：等价性测试的
+**第一版是空的**——它调了两次 `_scan` 却没把语法换进去，等于拿原生解释器跟自己比，在未修的代码上也是绿的（23 passed，
+红只剩 3 条）。这是我在跑完第一遍全套件、回头补测「红到底红在哪几条」时才发现的；修法是把 `monkeypatch` 拿进测试体、
+在两遍之间换实现（而不是挂一个测试根本没请求的 fixture）。修完红才是 4 条、绿才是 23 条，第二遍全套件也跑在这次修正之后。
+教训与 §7.371.C 同源：**一条测试声称它在重放另一种语法，就得有人按它声称的方式去失败一次**。
+
+全档实测（改完之后）：`ledger-timestamp: 1200 row(s) read, 1199 timestamp(s) naming their offset, 1 that do not`，
+A306 只点 `benchmarks/ledger/084008.json`；`ERRORS: 0 (0 baselined, 0 new)`、`WARNINGS: 501`、`RESULT: PASS`。
+同一份档案再用 3.10 语法重放一遍（把归一化关掉、只留严格解析），计数回到 `[1200, 0, 1200]`——两个方向都实测过，
+不是推断。
+
+### §7.371.C 上一轮 §7.370.L 的更正（laneH 独立审计：4 PASS / 2 FAIL）
+
+laneH 把 §7.370.L 的每个数逐条复算，抓到两处真错。按 append-only 的规矩，不回改 §7.370.L 的历史行，在这里更正：
+
+1. **「与 040355、085743 同一形状」是错的**。§7.370.L 用这两行给「`published.final_head` ≠ 套件跑过的树」找先例，
+   但这两行的 `final_head` 与 `head` **完全相等**（`040355`：`6fde5356`；`085743`：`9a265d70`），runbook 自己给它们的
+   盖章是合格的——它们不是先例，是反例。可复算的普查：`benchmarks/results/gates/*/pytest.json` 里 **54** 份记录同时带
+   `published.final_head` 与 `head`/`run_head`，其中 **47 份两者不同、7 份相同**（`121851` 那份是更早的 `recorded` 结构，
+   没有 `final_head` 字段，不计入）。所以「这种偏差很少见」这个印象是错的，它才是多数；§7.370.L 少数派当成了多数派、
+   还把两个相等的历史行说成同类。**laneH 报的 39/55 我复现不出来**（它大概用了别的口径，例如只数 `final_head` 是
+   `head` 后代的那些），这里用我能逐条点名、任何人可以重跑的那组数，并如实记下两个数字不一致这件事。
+2. **M2 提交的体量记成了区间体量**。§7.370.L 表里写「发布提交（M2）`095f67f1`（10:19 …）18 文件 **+627/−43**」，
+   而 `095f67f1` 自己只有 **15 文件 +429/−35**，且 15 个全是发布重生成的工件（`benchmarks/ledger/094529.json` 等），
+   **不含任何 authored 源码**。`18 文件 +627/−43` 是 `69f65121..095f67f1` 这个**三段区间**的合计
+   （`b9e5cd7a` 2 文件 +94/−8 + `f0095810` 1 文件 +104/−0 + `095f67f1` 15 文件 +429/−35 = 18 文件 +627/−43，
+   加得起来，所以区间数本身没错，错在把它挂在单个提交旁边）。同一行的 authored 分项也错了两格：
+   `scripts/check_evidence.py` 记成 **+63/−7**、`tests/test_check_evidence_b8_provenance.py` 记成 **+39/−1**，
+   实测是 **+56/−7** 与 **+38/−1**（把 `git show --numstat` 的加/删两列写成了「总改动/+删」），于是分项和
+   `635/43` 与区间 `627/43` 对不上——这个 8 的缺口就是那两格错账，不是历史被改写。
+
+其余 4 项 PASS（laneH 与我复算一致）：`pytest.json` 的 `head`/`run_head` 确实是套件跑过的那棵树且是 tip 的祖先；
+`doc-cli-flags` 的 12 个 `page:line` 全部早于那一轮；A18/A169/A19 的绑定（`run_id`/`cycle`/`base_sha`/`branch`/
+`approved.id`/`filed 8=8`/`lane_count 8`/`changed_files 18`/可达性）全部成立；§7.370.F 对 §7.369.L 的两处更正是对的。
+
+**教训（写给自己）**：发布后记里的每个数字都要标清「这是单个提交还是区间」；`--numstat` 的两列是加与删，
+不是「改动行数」与「删」。这两条与本轮修的 A306 是同一类病——**一个数声称了出处，而没有人按那个出处去读它**。
+
+### §7.371.D 这一轮的八条 lane 与裁决
+
+批准 1 条（laneF），其余 7 条按类型记档。八份提案原文在 `/data/home/lucasbai/dsh_output/102604/lane{A..H}/proposal.json`。
+
+| lane | 提案 | 裁决 | 一句话 |
+| --- | --- | --- | --- |
+| A | `scheduler-stats-prefilling`：`Scheduler.stats()` 把 chunked-prefill 头算进 `waiting` | REJECTED_QUEUED | 真观测缺陷，但 `mini_vllm/` 落在 `TIMED` 内，要单独一轮并带 build-time 证明 |
+| B | `attn-attribution-headroom`：现役 profiler 把 attention 记成 0.3684（真值 0.130） | REJECTED_QUEUED | 归因错得很实（`aten::mm` 永远匹配不上 `"mm"`、`bmm` 被算成 decode 线性、带宽低 17 倍），但修 profiler 不产生加速，排下一轮 |
+| C | `exact-rows-234`：`EXACT_ROWS` (1,8) → (1,2,3,4,8) | REJECTED_QUEUED | 真测试缺口（实测 rows 2/3/4 本来就精确、5/6/7 漂移 ≤1.696e-4，容差 1e-3 松 6 倍），与 laneG 同一文件同一变量，合并成下一轮一个变量 |
+| D | `rope-cache-device-key`：`get_rope` 的 `lru_cache` 没把 device 放进键 | REJECTED_QUEUED | 真缺陷且可复现（同进程第二个引擎拿到第一个引擎 device 上的表，`RuntimeError: Tensor on device meta ...`；每张表 20 MiB、上限 160 MiB），排在 135744 的 dtype 项之后 |
+| E | `greedy-threshold-doc`：文档写 `== 0`，实现是 `<= 1e-5` | REJECTED_QUEUED | 两处文件不一致且无判据读这条联动，是文档/实现缺陷，排队 |
+| F | `a306-offset-grammar-interpreter` | **APPROVED** | 本轮唯一施工项，见 §7.371.A |
+| G | `linear-layout-row2-4-unpinned-and-6x-loose-atol` | REJECTED_QUEUED | 与 laneC 撞同一变量（`EXACT_ROWS`/`TOLERANCE`），合并 |
+| H | `stamp-run-tree-not-head`：`run_tree_stamp()` 应盖 `run_head` | AUDIT | 4 PASS / 2 FAIL，见 §7.371.C；它自己这条（印章语义）排队，要先有 A315 普查臂与冻结基线 |
+
+为什么批 F：它是上一轮排队的第二位，且是**唯一一条能把「判定是解释器的函数」这件事在本机红→绿完整重现**的缺陷；
+它不动 `TIMED`、不动归档、修完 `ERRORS 0` 不变而假阳性归零。五条性能 lane 这一轮仍然全被算术关在门外——
+单 case 要 1.0927，已测天花板最高 1.0278（dense-mirror），最好的观测侧 1.0257（attention 读侧），
+连「把 b8 的 attention 与 KV 全删掉」也只值 1.0523；在这种量级下开一轮门禁只会把 CV 噪声写进历史。
+
+### §7.371.E 门禁与记账
+
+本轮**不跑门禁**：批准物与测试都不在 `TIMED` 内，没有性能变量可测（`RELEASE_STANDARD.md:361`：no_gate 行写
+`rejected`、`perf_index` 是占位的 1.0）。台账行 `benchmarks/ledger/102604.json` 因此是 `rejected` / `no_gate` /
+`perf_index 1.0`，`b8_tok_s` 沿用 v011 的 78.76（v011 冻结 candidate 78.7644，差 0.0044，在 A121 的 0.0051 容差内），
+版本仍是 `v011`（11 个快照，没有新目录）。
+
+全套件本轮跑了**两遍**，都跑在各自提交的干净树上，且**跑之前** `benchmarks/results/gates/102604/` 都不存在
+（§7.364.H 的教训：先建门禁目录再跑套件，等于让套件去读自己这一轮的产物）：
+
+| 遍 | 树 | 结果 |
+| --- | --- | --- |
+| 第一遍 | `fed421c2` | `4867 passed, 1 xfailed, 1 warning in 1179.42s (0:19:39)`、`FULL_SUITE_EXIT=0` |
+| 第二遍（发行记录） | `000cb902`（树 `958ecd22`） | `4867 passed, 1 xfailed, 1 warning in 1186.86s (0:19:46)`、`FULL_SUITE_EXIT=0` |
+
+`4867 = 4858 + 9`，正好是新增的九条用例（5 正例 + 3 反例 + 1 等价性），其余节点数与 094529 逐位相同。
+`pytest.json` 的 `head`/`run_head` 记 `000cb902`，`published.final_head` 记发布那一刻的 HEAD——本轮发布发生在散文提交之后，
+两者不同，这与 §7.370.L 是同一形状；查「套件跑在哪棵树上」看 `head`/`run_head`，不看 `published.final_head`。
+为什么跑两遍：第一遍暴露了等价性测试是空的（§7.371.B），修完必须整套重跑，不能拿旧树的全绿冒充新树的。
+
+**一处必须自己先说清楚的偏差**：本轮把「裁决落盘」放在了施工第一笔编辑**之后**。八份提案 10:31:25 齐、裁决内容
+10:32:40 定下、施工编辑 10:34 起，但 `tl/decision.json` 是 10:34 之后才写盘的（写盘前先读了提案、确认了 laneF 的归属）。
+文件证据能证明「提案早于裁决」，不能证明「决策文件早于编辑」——这一点如实登记，不靠改 mtime 去补。下一轮恢复
+「裁决先落盘、再动手」的顺序。
+
+下一轮队列：laneC+laneG 合并的 `EXACT_ROWS`/`TOLERANCE` 收紧（一个变量）→ laneB 的 profiler 修正（先证明它能测对，
+再谈加速）→ A306 的行号指针（`line = 1` → 真第 4 行，`docs/CYCLE_RUNBOOK.md:27416` 与
+`tests/test_check_evidence_ledger_timestamp.py:45` 两处都要跟着改）→ laneD 的 `get_rope` device 键 → laneA 的
+`prefilling` 观测 → A161 的 fail-open（`check_evidence.py:14295-14300`、`:14355`）。

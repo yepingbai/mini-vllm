@@ -1,0 +1,70 @@
+{
+ "schema_version": 1,
+ "kind": "no_gate",
+ "cycle": "102604",
+ "run_id": "102604",
+ "agent": "agent1",
+ "branch": "bench-dev-improved-102604-agent1",
+ "base_sha": "201ef594e5d6005b260e4fdcb69b687e0ba5ad74",
+ "decision": "rejected",
+ "passed": false,
+ "perf_index": 1.0,
+ "b8_tok_s": 78.76,
+ "approved_proposal": "laneF-102604-a306-offset-grammar-interpreter",
+ "one_variable": "`scripts/check_evidence.py` 的 A306 判定 `created_at` 是否带时区的方式：不再把原始串直接交给 `datetime.fromisoformat`（3.10 只认带冒号的偏移、不认 `Z`；3.11 才认 `%z` 与 `Z`），而是先按仓库自己的规则归一化拼写（`+HHMM`→`+HH:MM`、`Z`→`+00:00`）再解析。只放宽语法，不造偏移：naive/date-only/非字符串/不可解析仍报 WARN。",
+ "main_touched": false,
+ "failure_reasons": [
+  "no_timed_path_change: builds only scripts/check_evidence.py's A306 offset grammar + tests/test_check_evidence_ledger_timestamp.py; the intersection with the timed tuples is empty (timed_path_proof)",
+  "perf_index placeholder 1.0: a no_gate round measures nothing, so the 1.03 bar cannot be met by construction",
+  "the approved defect is an evidence-tooling predicate, not a kernel: it can make 1199 false WARNs disappear but it cannot move tok/s"
+ ],
+ "lane_verdicts": {
+  "laneA-102604-scheduler-stats-prefilling-gauge": "REJECTED_QUEUED",
+  "laneB-102604-attn-attribution-headroom": "REJECTED_QUEUED",
+  "laneC-102604-exact-rows-234": "REJECTED_QUEUED",
+  "laneD-102604-rope-cache-device-key": "REJECTED_QUEUED",
+  "laneE-102604-greedy-threshold-doc": "REJECTED_QUEUED",
+  "laneF-102604-a306-offset-grammar-interpreter": "APPROVED",
+  "laneG-102604-linear-layout-row2-4-unpinned-and-6x-loose-atol": "REJECTED_QUEUED",
+  "laneH-102604-stamp-tree-not-run-tree": "AUDIT"
+ },
+ "proposals": {
+  "filed": [
+   "laneA-102604-scheduler-stats-prefilling-gauge",
+   "laneB-102604-attn-attribution-headroom",
+   "laneC-102604-exact-rows-234",
+   "laneD-102604-rope-cache-device-key",
+   "laneE-102604-greedy-threshold-doc",
+   "laneF-102604-a306-offset-grammar-interpreter",
+   "laneG-102604-linear-layout-row2-4-unpinned-and-6x-loose-atol",
+   "laneH-102604-stamp-tree-not-run-tree"
+  ],
+  "required": 8,
+  "approved": "laneF-102604-a306-offset-grammar-interpreter",
+  "lane_verdicts": {
+   "laneA-102604-scheduler-stats-prefilling-gauge": "REJECTED_QUEUED",
+   "laneB-102604-attn-attribution-headroom": "REJECTED_QUEUED",
+   "laneC-102604-exact-rows-234": "REJECTED_QUEUED",
+   "laneD-102604-rope-cache-device-key": "REJECTED_QUEUED",
+   "laneE-102604-greedy-threshold-doc": "REJECTED_QUEUED",
+   "laneF-102604-a306-offset-grammar-interpreter": "APPROVED",
+   "laneG-102604-linear-layout-row2-4-unpinned-and-6x-loose-atol": "REJECTED_QUEUED",
+   "laneH-102604-stamp-tree-not-run-tree": "AUDIT"
+  },
+  "proposal_dir": "/data/home/lucasbai/dsh_output/102604",
+  "note": "八份提案原文各自保留在 dsh_output/102604/lane{A..H}/proposal.json，filed 列的是 id；verdicts 按 id 记。laneH 那份含对上一轮 094529 的独立审计（4 PASS / 2 FAIL）。"
+ },
+ "decided_at": "2026-12-13T10:32:40+08:00",
+ "decided_clock": "10:32:40",
+ "decided_at_note": "裁决内容定于 10:32:40（八份提案 10:31:25 齐），但 `tl/decision.json` 的落盘时间晚于施工第一笔编辑——见 §7.371.E 的披露：文件证据只能证明「提案早于裁决」，不能证明「决策文件早于编辑」。",
+ "approved": {
+  "id": "laneF-102604-a306-offset-grammar-interpreter",
+  "title": "A306 的时区判定是解释器的函数：3.11 判 1 条、3.10 判 1200 条",
+  "kind": "evidence-tooling predicate",
+  "verdict_reason": "`_carries_offset` 把原始 `created_at` 直接交给 `datetime.fromisoformat`；该函数的语法在 3.11 放宽到认 `%z`（`+0800`）与 `Z`，仓库声明 >=3.10、CI 跑 3.10/3.11/3.12。同一份 1200 行档案：3.11 语法 [1200, 1199, 1]，3.10 语法 [1200, 0, 1200]。修法为归一化拼写后解析，须解析、须有偏移，其余照旧报 WARN。"
+ },
+ "lane_count": 8,
+ "code_existed_at_decision_time": false,
+ "decision_precedes_b1": true,
+ "decision_conditions_quote_implementation": true
+}
