@@ -39348,3 +39348,53 @@ A220 都是史前账，本轮不修、如实报告。
 不是指控，是沉默优先。63 份在合同内的记录里 62 份当天就被自己发的 diff 覆盖，唯一欠声明的那份是合同之前的历史行、
 修不了也不该改，所以它作为一条 WARN 长期挂着。**一条只对新记录不响的审计，只有在它的分母被数字化之后才算证据**：
 `63 / 62 / 1 / 0` 与那 13 行「声明了但 anchor 的 diff 里没有」，就是这套检查为什么是覆盖而不是等式的全部理由。
+
+### §7.379.L 收束：三笔提交、一次发布、一次发生在自己那行上的「不可分类」（cycle 181715，2026-12-13 19:10，agent1）
+
+收束点是本段（docs-only 的 M3），它让分支与 prerelease 各自再前进一格。三笔提交：
+
+| 提交 | 时刻 | 树 | 内容 |
+| --- | --- | --- | --- |
+| M1 `31dfc7e8` | 18:42:30 | `efb7e13c` | 谓词本体 + 15 条用例，2 文件 +423/−0 |
+| M2 `450b97e8` | 19:10:21 | `9507d1cf` | 6 份档案 + 台账行 + §7.379 A–F + 9 份派生物，17 文件 +1637/−35 |
+| M3（本段） | 见 `git log -1` | — | 只有 `docs/CYCLE_RUNBOOK.md` |
+
+发布器只跑了一次（在 M2 之前，`publish_1.log`）：`elapsed 2.7s`、`changed 9`，把台账重建成
+`1209 cycles · accepted 11 · measured 1158 · 累计 2.837×`，`versions` 仍是 `v011`（11 个快照）——本轮 `perf_index` 是
+恒等 1.0，不构成新版本。`changed` 那 9 条就是 `no_gate.json` 里 `regenerated_artifacts_by_publish` 的 9 条，而后者是
+发布后用「发布前后两次 `git status --porcelain -uall` 的差集」实测重写的；`changed_files` 19 条 = 2 个 M1 文件 +
+6 份档案 + 台账行 + 本段之前的 runbook + 那 9 条派生物，逐条都能在 `450b97e8` 的 diff 里找到——**这是本谓词第一次
+审计一条与它同日诞生的记录，且那条记录通过了**（64 份里 63 份当天覆盖，唯一欠声明的仍是 211602）。
+
+`check_evidence.py` 在本轮跑了三遍，三次的读数连起来本身就是这段的论据：
+
+| 时点 | 日志 | enrolled / covered / under / not-classifiable |
+| --- | --- | --- |
+| 发布前（M1 树，档案还没写） | `check_evidence_1.log` | 63 / 62 / 1 / 0 |
+| 发布后、M2 前（档案已落盘但未提交） | `check_evidence_2.log` | 64 / 62 / 1 / **1** |
+| M2 后（最终树） | `check_evidence_3.log` | 64 / **63** / 1 / **0** |
+
+中间那一格是本轮最该记的一课：`no_gate.json` 一旦落盘，181715 就被**登记**进分母（63→64），可它的字节还在工作树里、
+`git` 的 diff 里没有它，于是检查器把它归到 `not classifiable` 而不是 `under-declared`——**它没有指控一条自己看不见
+diff 的记录，它选择了沉默**。一个只会喊「少列了」的审计在这里会立刻误报，因为当时「少列」的东西恰恰是它自己刚写
+下的那六份文件。等 M2 把字节交进历史，同一行自动变成 covered，`not classifiable` 归零。这就是 A317 为什么是 WARN、
+为什么必须先有「不可分类」这个格子：**沉默优先不是宽容，是让检查器在证据不足时不出声**。
+
+三次的 `ERRORS: 0 (0 baselined, 0 new); WARNINGS: 502` 完全相同，唯一一条 `A317-changed-files-coverage` 全程落在
+`211602` 上、点名它那五个路径（`grep 181715` 在 checker 输出里 0 行，本轮自己的行没有贡献任何一条 warning）。
+`run-tree-sha` 那一行随发布从 `65 record(s) … 191 anchored` 变成 `66 … 194 anchored`：多出来的正是本轮
+`pytest.json` 被 `prelease_publish.py` 盖上 `published.contract` 之后才成为「点名 run-tree 提交」的记录——
+**发布这一步不是补手续，它把一条本来无法被锚定的读数变成了可锚定的**。
+
+`check_release_state.py`：`{"ok": true, "run_id": "181715", "ledger_cycles": 1209, "accepted": 11, "versions": 11,
+"dashboard_accepted": 11, "cumulative": 2.8371683108159402, "ahead_of_main": 2338, "problems": []}`——这是在 M2 树上量的，
+本段（M3）落下后再涨一格到 2339；164343 收在 2336，所以本轮三笔提交、`main` 一格未动。
+
+**超时照记**：cycle 18:17:15 开，M1 18:42:30、M2 19:10:21，整轮约一小时，远超 T+6min 框。八份提案跑到 18:37:11、
+裁决 18:52:00 已写在 §7.379.E；这里只补一句：M1 之后没有任何一步是等待，红→绿、成对聚焦片、全量套件（1248.71s）、
+accuracy、三遍 checker、发布、M2 都串行做完，没有跳过一步，也没有为此改任何阈值；lock 全程用
+`cycle_guard.py heartbeat --run-id 181715` 续期（TTL 30 min）。
+
+最后，本轮的结论与它的证据是同一件事：`changed_files` 不再是一句自述，它要覆盖自己那一轮的 diff——不是等式，是覆盖；
+不是指控，是沉默优先。而这条谓词第一次被执行，就是在它自己的记录上，并且给出了那个唯一诚实的中间读数：
+`not classifiable 1`。
