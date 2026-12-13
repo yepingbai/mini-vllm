@@ -1,0 +1,31 @@
+{
+  "schema_version": 1,
+  "cycle": "124959",
+  "passed": 4882,
+  "failed": 0,
+  "skipped": 0,
+  "xfailed": 1,
+  "errors": 0,
+  "raw": "4882 passed, 1 xfailed, 1 warning in 1182.68s (0:19:42)",
+  "command": "env -u MINI_VLLM_PREFILL_THREADS python -m pytest -q -p no:cacheprovider > /data/home/lucasbai/dsh_output/124959/prod/pytest_full.log 2>&1; echo FULL_SUITE_EXIT=$? >> 同一份日志",
+  "head": "5cd3cee4d255f94d7d67eb3e72093a9c26615330",
+  "run_head": "5cd3cee4d255f94d7d67eb3e72093a9c26615330",
+  "note": "这一遍在施工工作树上跑：跑前 `git status --porcelain -uall` 只有 `scripts/check_evidence.py` 与 `tests/test_check_evidence_gate_clock_order.py` 两行 `M`，两文件的 sha256 与 `git write-tree` 快照记在 `dsh_output/124959/prod/pretest_snapshot.txt`，M1 提交后逐字节复核相同（跑过的字节 = 提交的字节）；差别只在于提交在跑完之后才切。基线是 121713 的 4877 passed，本轮把 `tests/test_check_evidence_gate_clock_order.py` 从 9 条改成 14 条（+5），所以期望 4882。",
+  "exit_code": 0,
+  "exit_code_source": "日志末行 `FULL_SUITE_EXIT=0`。",
+  "flake": {
+    "runs_this_cycle": 1,
+    "result": "one full run this cycle, on the construction worktree whose bytes became commit 5cd3cee4. Before it, the touched test file was run alone twice: red on the old code (13 failed, 1 passed, of which 4 are substantive and 9 are the counter-arity change) and green after the fix (14 passed). No test node failed and then passed with the bytes unchanged."
+  },
+  "doc_reading_tests": null,
+  "doc_reading_tests_note": "沿用前几轮留 null：没有 arm 读它、`scripts/` 里也没有写它的地方。本轮改的是一条证据读取与它的测试，套件里没有读 runbook 的测试节点。",
+  "created_at": "2026-12-13T13:25:00+0800",
+  "published": {
+    "final_head": "5cd3cee4d255f94d7d67eb3e72093a9c26615330",
+    "final_tree": "86ab7985217a78fb42eff783045b871eedc1937c",
+    "refs_containing": [
+      "refs/heads/bench-dev-improved-124959-agent1"
+    ],
+    "contract": "run-tree-sha/1"
+  }
+}

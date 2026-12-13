@@ -38159,3 +38159,179 @@ sha 可达（0f 绿）、账本只追加（`ledger_history_violations` 绿）、
   `A121 b8-provenance`、`A273-arm-id-ownership`（`scripts/check_evidence.py:1958`）、A306 唯一阳性
   `benchmarks/ledger/084008.json:4`。
 - **计时口径**：本轮一次计时用例都没跑，`B8` 沿用上一份已发布基线的 `78.76 tok/s`，没有新测量值可以报。
+
+## §7.374 A161 把「没有戳」和「戳读不动」折成同一个 None：坏时间戳不只不被报告，还从分母里消失（cycle 124959，2026-12-13 13:02，agent1）
+
+### §7.374.A 缺陷
+
+A161 读两个时钟：`comparison.json` 的 `created_at`（裁定时刻）与它内嵌的 `accuracy.started_at`（认证开始的时刻），
+要求后者不早于前者。两个键都由 `_a161_when` 解析，而这个读取器只回一个值：
+
+```python
+def _a161_when(text):
+    """The datetime an ISO-8601 record states, or ``None`` when it will not parse."""
+    if not isinstance(text, str) or not text.strip():
+        return None
+    try:
+        return datetime.datetime.fromisoformat(...)
+    except ValueError:
+        return None
+```
+
+三种不同的状态——**键不存在**、**键存在但是空串**、**键存在但不是 ISO-8601**——共用同一个 `None`。调用方：
+
+```python
+verdict_at = _a161_when(data.get("created_at"))
+started_at = _a161_when(accuracy.get("started_at"))
+if verdict_at is None or started_at is None:
+    continue
+clock_counts[1] += 1
+```
+
+`continue` 在 `clock_counts[1] += 1` **之前**。所以往两个键里任意一个写一句垃圾，得到的不是一条告警，而是：
+
+1. 这件工件**不出现在 `rep` 里**（`_a161_when` 回 `None`，没有 `add()` 调用）；
+2. 这件工件**不出现在 `clock_counts[1]` 里**——而 `clock_counts[1]` 正是摘要行自报「比较过多少条时钟主张」的那个数，
+   也就是这道门的覆盖率分母。
+
+于是「坏戳」比「诚实漂移」更安全：漂移会被 WARN，坏戳连分母都不占。而 docstring 给出的理由是假的：
+
+> A gate that records only one of the two clocks, or a stamp that will not parse, is left to the other arms rather
+> than accused.
+
+grep 实测：`started_at` 在整个 `scripts/check_evidence.py` 里**只出现在 `check_gate_clock_order` 内部**（`_a161_when`、
+调用、两处 `add()` 消息、docstring）；`created_at` 同样没有第二个读者。所以「其它 arm」不存在，这句话把一个可以
+手改制造的状态推给了一组不存在的检查。同一段 docstring 上面还写着「neither reads `created_at` or `started_at` ——
+the words appear nowhere else in this checker」，那句是真的，恰好证明了下一句是空的。
+
+这个缺陷的形状值得记住：**它不在判据里，在读入里**。作者已经把判据写对了（顺序、时长、锚点、措辞全对），但只要
+读取器把「没有数据」和「数据坏了」压成同一个哨兵，任何「解析失败就跳过」的写法都会同时失去发现与分母。同类形状
+在别处也可能存在（任何 `except ValueError: return None` 后接 `if x is None: continue` 的读者）。
+
+### §7.374.B 普查
+
+在 `benchmarks/results/gates/*/comparison.json` 上实测（本轮，`scripts/check_evidence.py` 全文跑一遍）：
+
+| 量 | 值 |
+|---|---|
+| `comparison.json` 读到 | 69 |
+| 其中带可读 `accuracy` 块（进入配对） | 67 |
+| 其中没有 `accuracy` 块（在配对之前就跳过，两轮前已登记） | 2（`113627`、`122003`） |
+| `clock_counts[1]` 时钟主张 | 134（= 67 件 × 2：一次顺序主张、一次时长主张） |
+| `clock_counts[2]` 漂移 | 0 |
+| **不可解析的戳** | **0** |
+
+所以新增的 WARN 在**历史档案上 0 次触发**：它只把「坏戳」这个唯一能靠一行手改制造出来的状态变吵，不会把诚实
+发布的工件翻成告警。0 这一格也是本轮的诚实边界——它说明这条门今天没有漏过任何东西，修的是**明天手改一件工件
+之后**的可见性。
+
+顺带修正一处 docstring 事实错误：`clock_counts` 原文写 `[comparisons read, pair(s) compared, drifted]`，但
+`clock_counts[1]` 对一件干净工件**加两次**（`:14357` 的顺序主张 + `:14379` 的时长主张），所以它记的是 claim 不是
+pair——`69` 件读、`134` 条主张这个比例就是证据。新 docstring 写 `clock claim(s) compared` 并加第 4 格。
+
+### §7.374.C 修法
+
+一处读取语义 + 一条发现形状 + 一个计数器（`scripts/check_evidence.py` +62/-12）：
+
+```python
+_A161_ABSENT = "absent"
+_A161_UNPARSEABLE = "unparseable"
+_A161_OK = "ok"
+
+def _a161_when(text):
+    """The datetime an ISO-8601 record states, and why it is not one."""
+    if text is None:
+        return None, _A161_ABSENT
+    if not isinstance(text, str):
+        return None, _A161_UNPARSEABLE
+    if not text.strip():
+        return None, _A161_ABSENT
+    try:
+        return datetime.datetime.fromisoformat(text.strip().replace("Z", "+00:00")), _A161_OK
+    except ValueError:
+        return None, _A161_UNPARSEABLE
+```
+
+调用方按状态分派：`absent`（键缺失或空串）仍然跳过——那是「门没记这个戳」，留给别的 arm 是对的；`unparseable`
+发一条 WARN，锚在**出错的那个键**上（`loc(path, '"created_at"')` 或 `loc(path, '"started_at"')`），并给
+`clock_counts[3]` 加一。两个键同时是垃圾时只报一条、消息里同时点名两者。摘要行从
+
+```
+gate-clock-order: 69 comparison(s) read, 134 clock claim(s) compared, 0 with the certification out of order
+```
+
+变成
+
+```
+gate-clock-order: 69 comparison(s) read, 134 clock claim(s) compared, 0 with the certification out of order, 0 with a stamp that will not parse
+```
+
+被判据读的东西一个字节都没动：顺序比较、时长比较、两处既有 WARN 的消息与锚点、`absent` 的跳过路径全部原样。
+
+### §7.374.D 红→绿，以及哪些红是真红
+
+红前（HEAD `8b7ccf3b`，`tests/test_check_evidence_gate_clock_order.py` 改过断言之后）：`13 failed, 1 passed`
+（`RED_EXIT=1`）。绿后：`14 passed`（`GREEN_EXIT=0`）。
+
+这 13 条红要分开读，否则会被误读成十三个 bug：
+
+- **4 条是真红**：`test_an_unparseable_pass_stamp_is_reported` / `..._verdict_stamp_...` / `test_a_non_string_stamp_is_reported` /
+  `test_both_stamps_unparseable_are_reported_once`。它们的第一个断言是 `len(rep) == 1`，排在 counts 之前，日志里红在
+  `assert 0 == 1`——也就是「今天这件工件根本不被报告」这个实质缺陷。
+- **9 条是 arity 红**：既有用例断言 `[1, 2, 0]`，新契约是 4 格 `[1, 2, 0, 0]`，日志里红在 `assert [1, 2, 0] == [1, 2, 0, 0]`。
+  它们红在计数器形状变了，不是独立缺陷。
+
+新增的 5 条里，`test_a_blank_stamp_is_treated_as_absent` 与 `test_the_archive_census_holds` 是**改前改后都绿**的
+钉（前者钉「空串仍算缺失」，后者钉 `69/134/0/0` 的普查），不是红灯——写清楚，免得 14 条绿看起来像 14 条新覆盖。
+`test_the_archive_census_holds` 跑的是真档案（`counts[0] >= 50`），所以它会在档案增长时继续成立，而
+`counts[2] == 0` / `counts[3] == 0` 两格会在历史真的出现漂移或坏戳时变红——那是它该做的事。
+
+### §7.374.E 工序与全套件口径
+
+本轮把 121713 做反的次序**做对了**：八份只读提案（`dsh_output/124959/lane{A..H}/proposal.json`）、提案索引
+（`.orchestrator/proposals/124959/{proposals,agent1}.json`）与 TL 裁决（`.orchestrator/tl/124959.json`）的 mtime
+全是 `13:02:19`，**第一次改仓内文件在其后**。所以 `proposals_decision.json` 写
+`code_existed_at_decision_time: false` / `decision_precedes_b1: true`——这两格是实测 mtime，不是补记。
+
+一处形式瑕疵，如实写下来：全套件是在**施工工作树**上跑的，不是一个已经切好的提交树。跑前 `git status --porcelain -uall`
+只有那两个文件的 `M`，跑前快照（`dsh_output/124959/prod/pretest_snapshot.txt`）记了两个文件的 sha256 与
+`git write-tree` 的 `9d91aba70ade17e8eefe3709d77d7c95268b9284`；M1 提交 `5cd3cee4` 之后 `git show HEAD:<path> | sha256sum`
+与快照逐字节相同，`git status` 为空。即「跑过的字节 = 提交的字节」成立，成立不了的只有「pytest 运行期间树上没有
+未提交改动」这条形式声明。跑之前 `benchmarks/results/gates/124959/` 尚不存在（§7.364.H）。
+
+`4882 passed, 1 xfailed, 1 warning in 1182.68s (0:19:42)`，`FULL_SUITE_EXIT=0`。基线 121713 是 4877，本轮把那个测试
+文件从 9 条改成 14 条（+5），所以 4882 是期望值而不是凑出来的数。
+
+另有两份提案**自报的 `timed_path` 是错的**，已在各自的 `proposal.json` 里改正并写明：`laneD-124959` 改
+`mini_vllm/config.py`、`laneG-124959` 改 `mini_vllm/engine/model_runner.py`，都自称 `timed_path: false`，而两个文件都在
+`mini_vllm/` 前缀下。被否的理由因此多了一条「会以未计时的身份改计时路径」。这是子 agent 的错误，登记在这里而不是
+悄悄改掉。
+
+### §7.374.F 队列（下一轮起）
+
+1. **`laneE-124959-topp-one-mixed-batch`（本轮最强发现，但不是本轮变量）**：`_apply_top_p` 的 `top_p >= 1.0` 快路径是
+   **批级**的（`.all()`），只要批里有一行 `top_p < 1`，所有 `top_p == 1.0` 的行都要过核掩码；判据
+   `(probs.cumsum(-1) - probs) > top_p` 是拿 fp32 独占前缀和与精确 `1.0` 比、零容差，而 151,936 词表的 fp32 softmax
+   归一化不精确等于 1（实测尖峰行 `1.000047803`），于是尖峰行的尾部 99,705 个 id 被判 `-inf`（首个在词表下标 52,231，
+   携带 4.8e-5 的真实概率）。同一行在全 `top_p==1.0` 的批里逐位相同、一个 id 都不掉（`torch.equal` 为 False）——
+   采样支撑集成了**同批内容**的函数，违背 `top_p==1.0` 的无操作语义、已钉的 top_k tie 批不变性、以及 `9c755dc5` 的
+   每行 seed 契约。修法一行（`drop &= (top_p < 1.0).unsqueeze(1)`）。**为什么不本轮做**：它在 TIMED 的采样热路径上，
+   而门禁走贪心、在 `_apply_top_p` 之前 return，所以量不到任何 index——只能等一个维护者批准的 no_gate build，或与
+   一个真能动的量配对。这是下一轮首位。
+2. **`laneG-124959-kvcache-zero-blocks-autosize`**：`num_kvcache_blocks=0` 被 `<= 0` 吞进「按主机空闲内存自动定容」，
+   与文档写的「精确 `max_model_len`」差 45.6x（实测 `-1` → 365 块 / 19.96 GiB，`0` → 365 块 / 19.96 GiB，文档语义
+   是 8 块 / 448 MiB）。落地前需要维护者先定 0 的语义（`lane` 自己给了两条互相矛盾的收敛方式，其中一条只改注释）。
+3. **`laneA-124959-prefill-streak-predicate-newcomer`**：已落地的 161031 反饿死守卫把计数判据接在「本 pass 有 seq
+   走完 prompt」上，而「短提示词到达」正好走完 prompt，于是 streak 每步清零、`scheduler.py:86-93` 的守卫不可达
+   （实测常驻者 20/20 步零进展）；判据应改成「pass 开始时 running 非空」。这是策略取舍（prefill 让出 `1/(N+1)`），
+   且同一缺陷形状已被 203302 / 204426 各提一次，需要维护者先定 N。
+4. **`laneB-124959-kv-read-coverage-guard`**：`_cache_view` 静默越读、`_gather_cached` 静默读短、b>=2 的 `clamp_(min=0)`
+   把 `-1` 当块 0——同一输入三处三种静默答案。引擎当前产不出不满足覆盖的表，所以是 fail-closed 行为变更，需要单独决定。
+5. **`laneD-124959-float64-string-spelling`** / **`laneC-124959-head-4panel-mod8-guard`**：都是对出货模型不可达、
+   预期 index 1.000 的潜伏面（`%8` 入口守卫让 `%4` 分支成死码；`float64`/`double` 拼写缺失）。排在行为类之后。
+6. **`laneH-124959-final-head-ancestry`**：给 `source_drift_problem` 加 `merge-base --is-ancestor`。比 laneF 弱：当
+   `tested..published` 只差发布拥有的路径时源码相同，所以被漏掉的情形大多无害。
+7. 承前队列未变：A243 从 `changed_files` 自己算 TIMED 交集（需先读回 witness 语义 + 1202 行普查）、`seed-replay` 的
+   承重断言（今天把 `mix_seed_with_step` 改回 `return seed` 它仍绿）、`get_rope` 的 `lru_cache` 缺 device 键、
+   `gates/135001-r2/step_profile.py` 的 `"mm" == n` 归账错误、以及 `exact-rows 2/3/4`（同一变量第四次，且
+   `5/6/7` 的差是线程数伪影，那条收紧**不安全**，不要再提）。

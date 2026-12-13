@@ -1,0 +1,30 @@
+{
+  "schema_version": 1,
+  "run_id": "124959",
+  "base_sha": "8b7ccf3bca77f53ad33775f5681c87770b05304d",
+  "head": "5cd3cee4d255f94d7d67eb3e72093a9c26615330",
+  "numstat_base_to_head": {
+    "files": 2,
+    "added": 117,
+    "deleted": 21,
+    "rows": {
+      "scripts/check_evidence.py": {
+        "added": 62,
+        "deleted": 12
+      },
+      "tests/test_check_evidence_gate_clock_order.py": {
+        "added": 55,
+        "deleted": 9
+      }
+    }
+  },
+  "timed_tuples": [
+    "mini_vllm/",
+    "benchmarks/bench_gate.py",
+    "scripts/run_gate.py"
+  ],
+  "intersection": [],
+  "timed_path_untouched": true,
+  "method": "`git diff --numstat 8b7ccf3b 5cd3cee4` 在施工树上跑一次，把每个路径与 TIMED 三个前缀逐个比对；本轮 authored 文件是 `scripts/check_evidence.py` 与 `tests/test_check_evidence_gate_clock_order.py`（runbook 散文在随后的 docs 提交里），都不以 `mini_vllm/`、`benchmarks/bench_gate.py`、`scripts/run_gate.py` 为前缀，交集为空。",
+  "note": "`scripts/check_evidence.py` 只在发布/检查时跑，不被 `mini_vllm/` 导入，也不被 `bench_gate.py` / `run_gate.py` 导入；本轮加的是一个证据读取的三态语义，所以 `perf_index` 是恒等 1.0，不是拟合值。"
+}
