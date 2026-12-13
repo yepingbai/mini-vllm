@@ -282,7 +282,10 @@ def test_recording_another_cycles_comparison_is_refused(tmp_path, monkeypatch):
         "--comparison", str(foreign),
         "--out-dir", str(tmp_path / "ledger"),
         "--run-id", "160658",
-        "--branch", "bench-dev",
+        # The branch the comparison itself timed (143245): a bare placeholder
+        # would now trip the writer's branch-binding rule and mask the run-id
+        # refusal this test pins.
+        "--branch", "bench-dev-improved-172002-agent1",
         "--decision", "rejected",
         "--reason", "synthetic",
     ])
@@ -301,7 +304,9 @@ def test_the_rows_own_comparison_is_accepted(tmp_path, monkeypatch):
         "--comparison", str(own),
         "--out-dir", str(tmp_path / "ledger"),
         "--run-id", "172002",
-        "--branch", "bench-dev",
+        # Its own branch, so this green guard stays green for the reason it was
+        # written for (own-cycle id) after 143245 bound --branch to the payload.
+        "--branch", "bench-dev-improved-172002-agent1",
         "--decision", "rejected",
         "--reason", "synthetic",
     ])

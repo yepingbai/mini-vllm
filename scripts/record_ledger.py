@@ -353,6 +353,43 @@ def proposal_approval_mismatch(run_id: str, proposal_id: str) -> str | None:
             f"{decision_path} approved {approved}")
 
 
+def branch_identity_mismatch(comparison, branch: str) -> str | None:
+    """Why the branch this row claims is not the branch its comparison timed.
+
+    ``run_gate`` samples the branch it measured
+    (``scripts/run_gate.py:579`` ``git rev-parse --abbrev-ref HEAD``) and writes
+    it into ``comparison["candidate"]["branch"]`` (:608); this writer copied that
+    whole block into the row (:603) while stamping ``--branch`` -- a free-form
+    argv string (:508, :584) -- beside it, and nothing compared the two.  A row
+    could therefore state one branch at the top level and a different one inside
+    the candidate block it carries, and no reader arm notices: A162 compares the
+    copied block against itself, A55/A313 ask only whether the ref exists, A311
+    reads the cycle stamp out of the name, A137 compares a different artifact,
+    and ``check_release_state.py:3`` states the branch is "reported, never
+    asserted".  ``accepted`` rows are frozen into ``versions/vNNN``, so the
+    branch is part of what a later reader is told the numbers were measured on.
+
+    The artifact is the authority when it makes a claim; a comparison that
+    states no string ``candidate.branch`` -- the ``no_gate`` shape, where
+    ``candidate`` is ``null`` -- makes no claim and is not guessed at.  The
+    comparison is on the stripped value and the caller stores that value, so a
+    padded ``--branch`` cannot launder a different branch into the row.
+    """
+    candidate = comparison.get("candidate")
+    timed = candidate.get("branch") if isinstance(candidate, dict) else None
+    if not isinstance(timed, str) or not timed.strip():
+        return None
+    timed = timed.strip()
+    claimed = str(branch or "").strip()
+    if claimed == timed:
+        return None
+    if not claimed:
+        return (f"refusing to record: --branch is empty, but the comparison's "
+                f"candidate.branch is {timed!r}")
+    return (f"refusing to record: --branch {claimed!r} is not the branch the "
+            f"comparison timed ({timed!r})")
+
+
 def citation_identity_mismatch(comparison, comparison_path, run_id):
     """Refuse a comparison that belongs to a different cycle than this row.
 
@@ -487,6 +524,13 @@ def main() -> None:
     approval_mismatch = proposal_approval_mismatch(args.run_id, args.proposal_id)
     if approval_mismatch:
         raise SystemExit(approval_mismatch)
+    branch_mismatch = branch_identity_mismatch(comparison, args.branch)
+    if branch_mismatch:
+        raise SystemExit(branch_mismatch)
+    # Store the branch the comparison timed, not the whitespace around the flag
+    # (see branch_identity_mismatch); the row must state the value it was
+    # compared on, or the two fields can disagree again.
+    args.branch = args.branch.strip()
     unbound = accuracy_identity_mismatches(comparison)
     if unbound:  # surface the contradiction as a reason, so the row records why
         comparison["failure_reasons"] = list(comparison.get("failure_reasons") or []) + unbound

@@ -196,10 +196,16 @@ def test_run_gate_drops_the_payload_before_the_check_and_binds_it_after():
 def _run_payload(tmp_path, payload, decision="accepted"):
     cmp_path = tmp_path / "comparison.json"
     cmp_path.write_text(json.dumps(payload))
+    # Pass the branch this payload itself names (143245): a real comparison
+    # carries candidate.branch, and the writer now refuses a row whose --branch
+    # contradicts it. The payloads here are real gate artifacts, so the flag has
+    # to agree with them; the shapes pinned below are about G2, not identity.
+    cand = payload.get("candidate") if isinstance(payload, dict) else None
+    branch = (cand.get("branch") if isinstance(cand, dict) else None) or "b"
     return subprocess.run(
         [sys.executable, str(ROOT / "scripts" / "record_ledger.py"),
          "--comparison", str(cmp_path), "--out-dir", str(tmp_path / "ledger"),
-         "--run-id", "990001", "--branch", "b", "--decision", decision,
+         "--run-id", "990001", "--branch", branch, "--decision", decision,
          # G5 wants a receipt that names the row's own proposal (133005); the
          # id is incidental here -- these tests pin the G2 accuracy gate.
          "--proposal-id", "p-990001", "--tl-approval", "APPROVED:p-990001",
