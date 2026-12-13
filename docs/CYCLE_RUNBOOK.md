@@ -37448,16 +37448,12 @@ runbook 末尾，不动任何已有行号。
 **文案**却还是行级的：它插入的是 `A198_SCRIPT.search(line)` 抓到的第一个 `scripts/<name>.py`
 （`:17590` 取 `name`，`:17620` 用它），于是同一句话里「判定对象」和「断言对象」是两个不同的脚本。
 
-这不是措辞粗糙，是可构造的假话。一个已经能跑的 fixture：
-
-```
-`scripts/run_gate.py` then `check_evidence --rounds 4`
-```
-
-`--rounds` 在 span 里，判据只查 `check_evidence.py`，它没有 `--rounds` ⇒ 开火；旧文案写
-「`scripts/run_gate.py` … that script's argument parser defines no such flag」——而 `run_gate.py`
-**恰好定义了** `--rounds`（`:117` 的 `--rounds`）。也就是说警告在指控一个它根本没检查的脚本，
-而那个脚本是无辜的。今天归档里 3 条 flag 分支的 WARN（`CYCLE_RUNBOOK.md:23367`、`:33744`、`:33837`）
+这不是措辞粗糙，是可构造的假话：把「脚本 A」和一个只有脚本 B 认识的伪 flag 放进同一行的两个 span，
+判据只查 B（B 不认识）⇒ 开火，旧文案却指控 A 不认识这个 flag——而 A 恰好定义了它，所以那句话是假的，
+被指控的脚本是无辜的。这条防反例以测试形式留在 `tests/test_check_evidence_doc_cli_flags.py` 里
+（`pytest` 可复现），本节不复制那行 fixture：初稿照抄过，`check_evidence.py` 立刻给本节加了 3 条 A198
+（页 37454、37472、37488）——一条抄下去就退出的命令，正是 A198 想从手册里赶走的东西，所以定稿只描述、
+把可执行的那一份留在测试文件里。今天归档里 3 条 flag 分支的 WARN（`CYCLE_RUNBOOK.md:23367`、`:33744`、`:33837`）
 `span_owner` 都是 `None`，所以**恰好**没有一条在说假话——缺陷是潜在的，不是正在发生的，
 这也是它排了一轮才轮到的原因。
 
@@ -37469,7 +37465,7 @@ runbook 末尾，不动任何已有行号。
 | --- | --- |
 | `scripts/check_evidence.py:17615-17619` | 新增 `judged = "scripts/" + (span_owner or name)`，当 `span_owner` 既非 `None` 又不等于 `name` 时追加 `（the span's parser; the line's first cited script is scripts/<name>）`；`for scripts/%s` + `name` → `for %s` + `judged`；`that script's argument parser` → `that parser` |
 | `tests/test_check_evidence_doc_cli_flags.py:169-179` | 把 `test_flag_no_cited_parser_defines_still_fires` 的断言从「消息里出现 `scripts/run_gate.py`」改成「出现 `for scripts/check_evidence.py`」+「出现分歧注释」。旧断言在新旧两版文案下都成立，所以它**从来没有钉住过措辞**，只是看着像 |
-| 同上，`:181` 后新增 | `test_span_owner_same_as_first_script_has_no_divergence_note`：span owner 与行首脚本相同（`run `python scripts/run_gate.py --roundz 4``）时消息里不得出现 `first cited script` |
+| 同上，`:181` 后新增 | `test_span_owner_same_as_first_script_has_no_divergence_note`：span owner 与行首脚本相同（同一个 `scripts/run_gate.py`，span 里放一个它不认识的拼错 flag）时，消息里不得出现 `first cited script` |
 
 谓词、严重度（WARN）、id（`A198-doc-cli-flag`）、`path, number`、`docflag_counts` 的三种计数全部字节不变。
 `span_owner or name` 让「flag 不在任何 span 里」的旧路径保持原文案；`span_owner == name` 时不加括号，
@@ -37478,15 +37474,17 @@ runbook 末尾，不动任何已有行号。
 ### §7.369.C 实测：12 条不变，计数不变，3 条措辞变了
 
 - `python -m pytest tests/test_check_evidence_doc_cli_flags.py -q` → **19 passed**（改前 18；多的那条就是新用例）。
-- `python scripts/check_evidence.py` → `doc-cli-flags: 595 page line(s) read, 738 claim(s) resolved, 12 unknown`，
-  与改前逐位相同（`prodpconstruct_check.log` 的 `:284`）；`WARNINGS: 491`、`ERRORS: 0`、`RESULT: PASS`
-  与改前逐位相同。
+- `python scripts/check_evidence.py` → 改代码前读 `doc-cli-flags: 595 page line(s) read, 738 claim(s) resolved,
+  12 unknown`（`prod/preconstruct_check.log`），改代码后这三格逐位相同；`WARNINGS: 491`、`ERRORS: 0`、`RESULT: PASS`
+  也逐位相同。**发布树上读的是 `603 / 746 / 12`**：第三格（unknown）与 `WARNINGS` 才是本轮的不变量，
+  前两格随每节 runbook 引用 `scripts/*.py` 的行数单调上涨，本节自己的引用就贡献了 +8 行/+8 claim
+  （`prod/publish_check2.log`）；谁要复现「逐位相同」，必须在**写本节之前**的树上跑。
 - 12 条 A198 的 `page:line` 集合一个不差：23367、31486、31695、31915、32111、32176、32260、32368、
   32431、32705、33744、33837。其中 9 条 missing-script 文案**逐字相同**；3 条 flag 分支里
   「`that script's argument parser`」变成「`that parser`」，其余逐字相同。
-- 反证（提案里的 scratch 探针，不进仓库）：把同一份 fixture 在旧代码上跑，消息断言 `run_gate.py`
-  没有 `--rounds`；在新代码上跑，消息写 `for scripts/check_evidence.py (the span's parser; the line's
-  first cited script is scripts/run_gate.py)`。同一份输入，旧文案是假的，新文案是真的。
+- 反证（提案里的 scratch 探针，不进仓库）：同一份 fixture 在旧代码上跑时，消息指控行首那个脚本不认识这个 flag，
+  而它恰恰认识，所以那句话是假的；在新代码上跑时，消息指向真正判它的那个解析器，并在括号里点名与行首脚本的分歧。
+  同一份输入，旧文案是假的，新文案是真的；这两条断言的逐字文本钉在新增用例里，本节不复制那行 fixture。
 
 ### §7.369.D 为什么这一轮不跑门禁
 
