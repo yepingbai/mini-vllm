@@ -38040,3 +38040,101 @@ A161 的 fail-open（`scripts/check_evidence.py:14295-14302` 的 `_a161_when` �
 `4 config without provenance` 一格没动（`1202 row(s) read, 77 stating config, 73 stating provenance, 73 stating both`）。
 `ERRORS 0` 之外仍是 `501` 条 WARN，与上一轮逐条同集合：本轮新增的 5 个门禁 JSON 与 1 行账本没有点亮任何新告警，
 `084008` 那条也只是从 `:1` 挪到 `:4`。
+
+## §7.373 发布盖的是「能 checkout 的树」，不是「门禁量过的树」：56 份档案里 0 份有源码漂移，所以这条拒绝可以真的响（cycle 121713，2026-12-13 12:26，agent1）
+
+本轮批准的唯一变量是 `run_tree_problem`（`scripts/prelease_publish.py`）里的**一个新判定**：发布时的 HEAD 与被测树
+（`run_head`，退回 `head`）之间，只允许差在发布自己写的路径上。判定逻辑的其余部分（0f 的可达性、block 结构、
+退出码形状）、账本、门禁、`benchmarks/golden/` 一律不动。
+
+### §7.373.A 缺陷的形状：可达性回答了另一个问题
+
+0f 让 `run_tree_problem` 对记录里每个 sha 问「有没有 ref 能到它」。这回答的是「读者能不能 checkout 出来」，
+不是「门禁跑的是不是这份源码」。发布发生在门禁之后，所以 HEAD 天然比被测树多一两笔 commit；`stamp_run_tree`
+把 HEAD 写进 `published.final_head`，于是这个字段的含义在档案里其实是「发布那一刻的树」，
+而所有下游读者都把它当成「受证树」。中间那几笔 commit 里如果有一笔改了 `mini_vllm/`，就没有任何 arm 会说话：
+sha 可达（0f 绿）、账本只追加（`ledger_history_violations` 绿）、`pytest.json` 的计数与那次真实运行一致（A 系列绿）。
+
+历史证据不是假设：121851 是**唯一**一份把这件事写下来的记录，而且是六个人工散文字段
+（`run_tree_claims` / `data_commit` / `published_commit` / `published_commit_is_a_child` /
+`diff_run_head_to_published` / `no_source_change_after_the_run`），其中 `git diff --name-only 5ba25f87… 51622662…`
+是人手敲的。57 份带 `published` block 的记录里，其余 56 份只盖了 `contract: run-tree-sha/1` 加一个 head。
+
+### §7.373.B 普查：诚实发布的形状，实测 56/56 干净
+
+对 `benchmarks/results/gates/*/pytest.json` 逐份读 `published` block，`git diff --name-only run_head..final_head`，
+把 243 个不同路径按根归类：
+
+| 路径根 | 出现次数 |
+| --- | --- |
+| `benchmarks/results/gates/` | **195** |
+| `docs/` | **41** |
+| `benchmarks/ledger/` | **38** |
+| `benchmarks/results/`（dashboard / versions / figs） | **12** |
+| `benchmarks/results/` 下的登记表文件（`GATE_REGISTRY.md`、`gate_registry.json`、`PERF_TREND.md` 等） | **6** |
+| `mini_vllm/` / `scripts/` / `tests/` / 其它 | **0** |
+
+`benchmarks/results/gates/*/pytest.json` 里带 `published` block 的共 **57** 份，其中 **56** 份机器盖的章两个 head 都在
+（`final_head` + `run_head`/`head`），这 56 份 0 份 diff 失败、0 条落在发布范围之外；第 57 份是 121851 那份手写的记录，
+它的 block 里只有 `run_head` / `data_commit` / `published_commit`、没有 `final_head`，新判定在那里按降级沉默
+（它自己的散文字段已经写了这次 diff）。这张表同时给出两件事：新判定的白名单不是猜的（就是上表这些根），
+以及**它在现有档案上一发不响**——所以这条拒绝不是「把历史全判红」的那种 arm，它是把 121851 手写的那句话变成写侧强制。
+
+### §7.373.C 红→绿（测试先写，先红后绿，原件在 `dsh_output/121713/prod/`）
+
+`tests/test_prelease_publish_run_tree.py` 加 5 条，全部在 `tmp_path` 的**真 git 仓库**里跑（沿用文件已有的
+`_init` / `_point_at` / `_record` 夹具，不碰本 checkout）：
+
+- `test_a_source_edit_after_the_run_refuses_the_publish`：`run_head` 提交 `mini_vllm/core.py` 的 `x = 1`，
+  HEAD 再提交 `x = 2`；未修的代码返回 `None`（也就是「这份源码没被量过，但可以盖成受证树」），修后返回拒绝，
+  消息里点名 `mini_vllm/core.py` 与两个短 sha，并要求 re-gate；
+- `test_artifact_and_prose_commits_after_the_run_still_publish`：门禁后只提交 `benchmarks/results/gates/…/pytest.json`
+  与 `docs/CYCLE_RUNBOOK.md`，仍返回 `None`——这就是全部 56 份档案的形状；
+- `test_an_abbreviated_run_head_is_resolved_before_the_diff`：8 位短 sha 先 rev-parse 到全 sha 再 diff
+  （档案里 11 份记录写的是短 sha，不解析就会全部误判）；
+- `test_a_record_without_a_resolvable_tested_head_keeps_todays_verdict`：没有 `run_head`/`head`、或 sha 解析不了时，
+  保持今天的裁决（沉默），与 0f 的降级一致——不发明指控；
+- `test_no_archived_publish_stamped_source_the_gate_never_ran`：上面 §7.373.B 的普查变成断言（`checked >= 50`，
+  今日 56），任何未来把源码漂移盖进 `final_head` 的发布都会让它红。
+
+红（`git stash push -- scripts/prelease_publish.py`）：`4 failed, 17 passed in 1.27s`，`RED_EXIT=1`。
+绿（`git stash pop`）：`21 passed in 1.76s`，`GREEN_EXIT=0`。红的那 4 条是承重的 3 条加普查那条，
+其余 17 条（0f 原有 16 条 + 降级条的另一半）在两边都绿，说明新判定没有动既有语义。
+
+### §7.373.D 实现：一次解析、一次 diff、一个白名单
+
+`source_drift_problem(record, head)`：`run_head` 优先、`head` 退回，用 `git rev-parse --verify --quiet <sha>^{commit}`
+解析成全 sha（失败即降级返回 `None`）；相等即 `None`；否则 `git diff --name-only <tested> <published>`，
+逐行用 `publication_owned()` 判定——`is_derived_artifact()`（既有的 `DERIVED_ROOTS`/`DERIVED_FILES`，发布本来就用它
+判「这算不算产物」）**加上** `docs/`（本轮新增的 `PUBLICATION_PROSE_ROOT`，因为 runbook 散文是发布的一部分且不在
+`DERIVED_ROOTS` 里）。命中即返回一句点名路径与两个 head 的拒绝理由；`run_tree_problem` 在既有 claims 循环之后
+调用它，前缀仍是 `_shown(path)`，与 0e/0d/0f 同一个 `refusing to publish` 出口。
+
+### §7.373.E 记账次序：本轮的文件 mtime 比施工晚 16–24 秒，如实披露
+
+- laneH 自己的红前探针 `/data/home/lucasbai/dsh_output/laneH_probe/probe_red.py` 落盘 **12:20:57**（它的红前证据）；
+- 首笔施工 commit `993e7f0f`：**12:26:12**；
+- 八份提案文件落盘 **12:26:28**、TL 文件 **12:26:36**。
+
+也就是说：红前证据是在施工之前跑出来的（`12:20:57` 的探针），但**纸面**（八份提案与 TL 裁决）是施工之后批量
+补写的，于是档案里的次序看起来是反的。这不是「裁决晚于施工所以裁决被施工污染」——红→绿两份日志都在施工之内、
+日期与 mtime 都不倒填——而是**工序没执行**：114026 刚记过同一课（提案 11:48:39、裁决 11:49:03、施工在其后），
+本轮该先落盘提案与裁决再动手。此处不改写 git 时间、不重写 mtime、不改提交，只把真实数字写下来——读者应当知道
+`tl/121713.json` 的 mtime 是纸面补写时刻，提案文件的 mtime 也是；`proposals_decision.json` 因此如实写
+`code_existed_at_decision_time: true` / `decision_precedes_b1: false`。
+
+### §7.373.F 队列
+
+1. `laneF-121713-a161-unparseable-stamp`：A161 把「缺失」和「存在但解析不了」都折成 `None`，于是往 `created_at`
+   或 `accuracy.started_at` 里写垃圾就能让唯一读这两个键的 arm 静默放行（普查 69 份 comparison 读、67 对比较、0 漂移，
+   今天 0 份走这条分支）。下一轮首位。
+2. `laneA-121713-evidence-timed-path-audit`：A243 应当从 `changed_files` 自己算 TIMED 交集，而不是信候选者自报的
+   `timed_path_untouched`——前提（现行 witness 语义）要先读回来，并给出 1202 行普查。
+3. `laneG-121713-seed-replay-teeth`：`test_the_same_seed_sequence_replays_exactly` 是 AST 相同的自比较，把
+   `mix_seed_with_step` 改回 `return seed` 它仍然绿；承重断言要用与版本无关的那半。
+4. `laneB-121713-attrib-classifier`：`gates/135001-r2/step_profile.py` 的 `"mm" == n` 与 bmm→attention 归账
+   （改正后 linear 0.8010 / attention 0.0612，档案里的 0.0002 / 0.3684 / 0.6301 是错的）；载体要先搬出历史门禁目录。
+5. `laneD-121713-rope-cache-device-key`：`get_rope` 的 `lru_cache` 键不含 device，`set_default_device('meta')`
+   下两次相同调用返回同一张表；meta 复现可以直接做成交付物。
+6. `laneC-121713-exact-rows-234-thread-stable`：同一变量第四次；`5/6/7` 的差是线程数伪影（1/4 线程为 0），
+   所以队列里那条 `1e-3 → 4e-4` 的收紧**不安全**，不要再提。

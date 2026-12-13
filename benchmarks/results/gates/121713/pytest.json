@@ -1,0 +1,31 @@
+{
+  "schema_version": 1,
+  "cycle": "121713",
+  "passed": 4877,
+  "failed": 0,
+  "skipped": 0,
+  "xfailed": 1,
+  "errors": 0,
+  "raw": "4877 passed, 1 xfailed, 1 warning in 1178.88s (0:19:38)",
+  "command": "env -u MINI_VLLM_PREFILL_THREADS python -m pytest -q -p no:cacheprovider > /data/home/lucasbai/dsh_output/121713/prod/pytest_full.log 2>&1; echo FULL_SUITE_EXIT=$? >> 同一份日志",
+  "head": "993e7f0fbe0d46f04fc58402dfddc3836b17a30c",
+  "run_head": "993e7f0fbe0d46f04fc58402dfddc3836b17a30c",
+  "note": "这一遍跑在干净的已提交树 `993e7f0fbe0d46f04fc58402dfddc3836b17a30c`（树 `087e7e2f7eb2f912b90acf01c65a32792b5acf8d`，`git status --porcelain` 为空）上，且跑之前 `benchmarks/results/gates/121713/` 尚不存在。基线是 114026 的 4872 passed，本轮在 `tests/test_prelease_publish_run_tree.py` 新增 5 条用例（源码漂移拒绝 / 工件与散文提交仍放行 / 缩写 sha 先解析 / 不可解析的 tested head 保持旧判据 / 档案 census），所以期望 4877。",
+  "exit_code": 0,
+  "exit_code_source": "日志末行 `FULL_SUITE_EXIT=0`。",
+  "flake": {
+    "runs_this_cycle": 1,
+    "result": "one full run this cycle, on the construction tree `993e7f0f`. Before it, the two touched files were run alone twice: red on the old code (4 failed, 17 passed) and green after the fix (21 passed). No test node failed and then passed with the tree unchanged."
+  },
+  "doc_reading_tests": null,
+  "doc_reading_tests_note": "沿用前几轮留 null：没有 arm 读它、`scripts/` 里也没有写它的地方。本轮改的是发布拒绝谓词与它的测试，套件里没有读 runbook 的测试节点。",
+  "created_at": "2026-12-13T12:46:12+0800",
+  "published": {
+    "final_head": "993e7f0fbe0d46f04fc58402dfddc3836b17a30c",
+    "final_tree": "087e7e2f7eb2f912b90acf01c65a32792b5acf8d",
+    "refs_containing": [
+      "refs/heads/bench-dev-improved-121713-agent1"
+    ],
+    "contract": "run-tree-sha/1"
+  }
+}
