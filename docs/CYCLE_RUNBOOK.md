@@ -37433,3 +37433,101 @@ G 的改动会让 A198 的 WARN 面重置，那需要一整轮的全量套件与
 是为了让 `docs/ANALYSIS_ROUNDS_VS_REPEATS.md:26` 这条被三处引用的指针继续解析到同一句话
 （`CYCLE_RUNBOOK.md:37176`、`:37198` 两处引用本节之前就指向 `:26`）；本轮 `.L` 只追加在
 runbook 末尾，不动任何已有行号。
+
+## §7.369 A198 的 WARN 文案点错了脚本：它判定的是 span 的解析器，写出来却是该行第一个 `scripts/*.py`（cycle 085743，2026-12-13 09:12，agent1）
+
+§7.368.F 的队列第 1 项是 laneG 在 081148 提的「A198 span-owner 消息」（当时记 `REJECTED_QUEUED`，
+探针 19/19 绿）。本轮照此施工，登记变量为 `laneG-085743-a198-span-owner-msg`
+（`decision: rejected`、`kind: no_gate`）——改动只有 `scripts/check_evidence.py` 里一条 WARN 的 f-string
+与钉它的测试，与两个 timed tuple（`mini_vllm/`、`benchmarks/bench_gate.py`、`scripts/run_gate.py`）的交集为空。
+
+### §7.369.A 错在哪：一个 fixture 就能让它撒谎
+
+`check_doc_cli_flags` 的**判据**是 span 感知的：flag 落在行内 code span 里时，它只拿该 span 的 owner
+当候选（`scripts/check_evidence.py:17608-17614`，`candidates = [span_owner] if span_owner is not None else owners`）。
+**文案**却还是行级的：它插入的是 `A198_SCRIPT.search(line)` 抓到的第一个 `scripts/<name>.py`
+（`:17590` 取 `name`，`:17620` 用它），于是同一句话里「判定对象」和「断言对象」是两个不同的脚本。
+
+这不是措辞粗糙，是可构造的假话。一个已经能跑的 fixture：
+
+```
+`scripts/run_gate.py` then `check_evidence --rounds 4`
+```
+
+`--rounds` 在 span 里，判据只查 `check_evidence.py`，它没有 `--rounds` ⇒ 开火；旧文案写
+「`scripts/run_gate.py` … that script's argument parser defines no such flag」——而 `run_gate.py`
+**恰好定义了** `--rounds`（`:117` 的 `--rounds`）。也就是说警告在指控一个它根本没检查的脚本，
+而那个脚本是无辜的。今天归档里 3 条 flag 分支的 WARN（`CYCLE_RUNBOOK.md:23367`、`:33744`、`:33837`）
+`span_owner` 都是 `None`，所以**恰好**没有一条在说假话——缺陷是潜在的，不是正在发生的，
+这也是它排了一轮才轮到的原因。
+
+### §7.369.B 三行改动，只动文案，不动判据
+
+一个变量：把消息里「被断言的那个解析器」换成判据真正用过的那个，两者不同时点名分歧。
+
+| 位置 | 改动 |
+| --- | --- |
+| `scripts/check_evidence.py:17615-17619` | 新增 `judged = "scripts/" + (span_owner or name)`，当 `span_owner` 既非 `None` 又不等于 `name` 时追加 `（the span's parser; the line's first cited script is scripts/<name>）`；`for scripts/%s` + `name` → `for %s` + `judged`；`that script's argument parser` → `that parser` |
+| `tests/test_check_evidence_doc_cli_flags.py:169-179` | 把 `test_flag_no_cited_parser_defines_still_fires` 的断言从「消息里出现 `scripts/run_gate.py`」改成「出现 `for scripts/check_evidence.py`」+「出现分歧注释」。旧断言在新旧两版文案下都成立，所以它**从来没有钉住过措辞**，只是看着像 |
+| 同上，`:181` 后新增 | `test_span_owner_same_as_first_script_has_no_divergence_note`：span owner 与行首脚本相同（`run `python scripts/run_gate.py --roundz 4``）时消息里不得出现 `first cited script` |
+
+谓词、严重度（WARN）、id（`A198-doc-cli-flag`）、`path, number`、`docflag_counts` 的三种计数全部字节不变。
+`span_owner or name` 让「flag 不在任何 span 里」的旧路径保持原文案；`span_owner == name` 时不加括号，
+所以 9 条 missing-script WARN 与 3 条 flag 分支里的非分歧行仍然逐字相同。
+
+### §7.369.C 实测：12 条不变，计数不变，3 条措辞变了
+
+- `python -m pytest tests/test_check_evidence_doc_cli_flags.py -q` → **19 passed**（改前 18；多的那条就是新用例）。
+- `python scripts/check_evidence.py` → `doc-cli-flags: 595 page line(s) read, 738 claim(s) resolved, 12 unknown`，
+  与改前逐位相同（`prodpconstruct_check.log` 的 `:284`）；`WARNINGS: 491`、`ERRORS: 0`、`RESULT: PASS`
+  与改前逐位相同。
+- 12 条 A198 的 `page:line` 集合一个不差：23367、31486、31695、31915、32111、32176、32260、32368、
+  32431、32705、33744、33837。其中 9 条 missing-script 文案**逐字相同**；3 条 flag 分支里
+  「`that script's argument parser`」变成「`that parser`」，其余逐字相同。
+- 反证（提案里的 scratch 探针，不进仓库）：把同一份 fixture 在旧代码上跑，消息断言 `run_gate.py`
+  没有 `--rounds`；在新代码上跑，消息写 `for scripts/check_evidence.py (the span's parser; the line's
+  first cited script is scripts/run_gate.py)`。同一份输入，旧文案是假的，新文案是真的。
+
+### §7.369.D 为什么这一轮不跑门禁
+
+`scripts/check_evidence.py` 与 `tests/` 都不在 `TIMED` 内，本轮跑门禁测的是一份没动的二进制：
+它只会把 A/A 噪声当成结论。按 `RELEASE_STANDARD.md` §4.2 记 `no_gate`、`perf_index` 沿用 **1.0**、
+`decision: rejected`、`b8_tok_s` 沿用 **78.76**，版本仍 `v011`。
+
+### §7.369.E 八份提案：五条性能 lane 自我关死，两条真候选，一条审计
+
+8 份只读提案在裁决前全部落盘（`dsh_output/085743/lane{A..H}/proposal.json`，mtime 08:58–09:06，
+裁决 `tl/decision.json` 09:12:00）。
+
+| lane | 提案 | 去向 | 一句话理由 |
+| --- | --- | --- | --- |
+| A | `sched-batching-ceiling-final` | `REJECTED_CLOSED` | 整块 0.2285/0.3687 ms，归零也只到 1.002503；gate 的两种形状让调度器全部决策分支成为 no-op |
+| B | `attn-read-side-ceiling` | `REJECTED_CLOSED` | 读侧残差 3.32/2.37 ms，全免也只到 1.0257（低于 1.03 与 1.0382 MDE）；KV 字节必须读 |
+| C | `kernel-list-b1-panel-merge` | `REJECTED_CLOSED` | 面板已是**一次** `torch.bmm`（batch=8），残差 0.040 ms = 5.0 µs/panel；家族上限 1.025446，最好实测 1.027783 |
+| D | `alloc-count-measured` | `REJECTED_CLOSED` | 数出来的 1,584/1,613 次分配与归档 1,533/1,564 同量级，天花板 1.0048 |
+| E | `greedy-tail-no-excluded-sync` | `REJECTED_CLOSED` | 尾里没有漏掉的 sync（`.item()` 在不可达 top-k 分支），天花板 1.00238 |
+| F | `carried-b8-side-claim` | `REJECTED_QUEUED` | 扩 A121 的 claim 语法可暴露 10 份把**基线**当 v010 候选的工件（实测 0 误报），但会给 1092 份工件加 10 条永久 WARN：排下一轮第一位 |
+| G | `a198-span-owner-msg` | **本轮施工** | 见 §7.369.A–C |
+| H | `audit-081148-release` | `AUDIT` | 24/26 PASS + 2 处**真错**，见 §7.369.F |
+
+laneC 顺带纠正了一句 HEAD 上的事实：`_panel_plan` 仍按 `weight.numel()` 选面板（`linear.py:59-63`），
+行桶守卫（`:99`）只是守卫，面板表本身**没有**合入——§7.368.F 队列第 2 项说的「行感知调度已落地」
+只对了一半。它建议在 `docs/CLOSED_DOORS.md` 追加一行 rows-aware 记录（只追加、不重排），进队列。
+
+### §7.369.F 上一轮 §7.368.L 的两处更正（append-only，不改历史行）
+
+laneH 的只读审计逐条对读了 §7.368.L 表里的六个数，其中两个与该表自己的引用不一致。runbook 只追加，
+所以这里更正，而不是回去改第 37394 行：
+
+1. **M2 发布提交的文件行数写错了**。§7.368.L 写 `7425821d`（M2）是「17 文件 **+1125/−34**」，
+   实测 `git show --numstat --format= 7425821d` 汇总是 **17 文件 +1785/−35**。这不是笔误级差异：
+   同一个单元格里还写着 `a92f6045..7425821d` 合计 +1949/−44，而施工提交 `41e87eb1` 是 +164/−9，
+   只有 `164+1785=1949`、`9+35=44` 才成立；`164+1125=1289 ≠ 1949`。正确值 **+1785/−35**。
+2. **`postpublish_release_state.json` 的数字被自己的复跑覆盖了**。§7.368.L 拿它当 `ahead_of_main 2300`
+   的出处，但那份文件在 M3（`46a0ab17`，08:57:13）之后 4 秒被复跑重写过（mtime 08:57:17），现在读
+   **2301**；2300 那一格只活在 `prod/release_state_m2.log:10`。两处都对（2300 是 M2 时刻、2301 是 M3 后），
+   错的是「用哪个文件当证据」这一句。
+
+第一条是我上一轮手工汇总 `git diff --cached --numstat` 时把 17 行加起来算错的（866+192+246+126+118+67+31+66+17+19+16+8+5+4+2+1+1），
+不是工具给的数；第二条是收尾顺序造成的（先写 `.L`、后复跑 release state，却把复跑覆盖后的文件名写进了 `.L`）。
+两条都留在这里，历史行不动。

@@ -17613,11 +17613,14 @@ def check_doc_cli_flags(rep, paths, docflag_counts=None):
                 if any(flag in accepted[owner] for owner in candidates):
                     continue
                 docflag_counts[2] += 1
+                judged = "scripts/" + (span_owner or name) + (
+                    "" if span_owner in (None, name) else
+                    " (the span's parser; the line's first cited script is scripts/%s)" % name)
                 add(rep, "docs", "WARN", "A198-doc-cli-flag",
-                    "%s:%d quotes %s for scripts/%s, but that script's argument parser defines no "
-                    "such flag; the page is the command an operator copies, so the quoted line "
-                    "would exit on an unknown argument -- the page and the parser are both "
-                    "committed, so the drift stays advisory" % (page, number, flag, name), path, number)
+                    "%s:%d quotes %s for %s, but that parser defines no such flag; the page is "
+                    "the command an operator copies, so the quoted line would exit on an unknown "
+                    "argument -- the page and the parser are both committed, so the drift stays "
+                    "advisory" % (page, number, flag, judged), path, number)
 
 
 A199_ROUNDING = 1e-3

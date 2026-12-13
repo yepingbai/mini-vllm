@@ -173,7 +173,17 @@ def test_flag_no_cited_parser_defines_still_fires(tmp_path):
         docs={"a.md": "`scripts/run_gate.py` then `check_evidence --bogus 1`\n"})
     assert counts == [1, 2, 1]
     assert "--bogus" in rep[0]["msg"]
-    # the message still names the line's first cited script (run_gate.py) even
-    # though the flag was judged against check_evidence.py; only the wording is
-    # coarser than the judgement -- recorded as a residual in the runbook.
-    assert "scripts/run_gate.py" in rep[0]["msg"]
+    # A198 judges the flag against the span's parser (check_evidence.py), so the
+    # message must name *that* parser and say where the line's first script went;
+    # naming run_gate.py alone would state a falsehood about run_gate.py.
+    assert "for scripts/check_evidence.py" in rep[0]["msg"]
+    assert ("the span's parser; the line's first cited script is scripts/run_gate.py"
+            in rep[0]["msg"])
+
+
+def test_span_owner_same_as_first_script_has_no_divergence_note(tmp_path):
+    body = "run `python scripts/run_gate.py --roundz 4`\n"
+    rep, counts = _scan(tmp_path, docs={"CYCLE_RUNBOOK.md": body})
+    assert counts == [1, 2, 1]
+    assert "for scripts/run_gate.py," in rep[0]["msg"]
+    assert "first cited script" not in rep[0]["msg"]
