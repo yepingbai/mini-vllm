@@ -37214,3 +37214,45 @@ HEAD 的 `_contract()`（`scripts/version_snapshot.py:336`）只用了三行就�
 - 提交后 `git status --porcelain` 为空；全量套件跑在干净树上、且**跑之前**
   `benchmarks/results/gates/073056/` 还不存在（§7.364.H 的自伤教训）。
 - `benchmarks/bench_gate.py` sha256 与冻结值一致；`mini_vllm/` 零改动；`main` 未触碰（仍是 `882232ae`）。
+
+### §7.367.L 发布后记（cycle 073056，2026-12-13 08:09，agent1）
+
+本轮已发布，**没有被接受**：唯一被批准的变量是写侧契约判定（`version_snapshot._contract()` 不再把
+「说了 `threads` 但说的不是正整数」洗成 8），不在 TIMED 集合内，没有性能变量可测，
+所以账本行按 `decision: rejected`、`kind: no_gate`、`perf_index` 写占位 1.0，
+`b8_tok_s` 不落行（carried 的 78.76 只在 `no_gate.json` 与散文里），版本仍是 `v011`。
+
+| 事实 | 实测值 |
+| --- | --- |
+| 账本行 | `benchmarks/ledger/073056.json`（第 **1197** 行，26 键，与 1196 行逐键相同） |
+| B1 | **无**——批准物不在 TIMED 内，本轮不开门禁（`timed_path_proof.json` 的两个交集都是空数组） |
+| 施工提交 | `d9152bf3`（"cycle 073056: version_snapshot refuses a stated config.threads that is not a positive integer"，4 文件 +355/−19；树 `3099eeb7`） |
+| 发布提交（M2） | `f9329662`（08:09，"bench(073056): ledger row 1197 + dashboard (version_snapshot stated-threads refusal, no gate)"，15 文件 +623/−35；`ba2aa128..f9329662` 合计 19 文件 +978/−54） |
+| 全量套件 | `4854 passed, 1 xfailed, 1 warning in 1169.85s (0:19:29)`，`FULL_SUITE_EXIT=0`，跑在干净 `d9152bf3` 树上（**只有一遍**：本轮施工提交一开始就带着 §7.367，没有 amend；跑套件时 `gates/073056/` 尚未创建） |
+| 发布后自检 | `ERRORS: 0 (0 baselined, 0 new)`、`WARNINGS: 491`、`RESULT: PASS`（`prodpublish_check.log`） |
+| `check_release_state.py` | `ok: true`、`ledger_cycles 1197`、`accepted 11`、`versions 11`、`dashboard_accepted 11`、`cumulative 2.8371683108159402`、`ahead_of_main 2297`、`problems []`（`postpublish_release_state.json`） |
+| `git rev-list --count main..prerelease` | **2297**，这是 **M2 发布时刻**的计数（`main` 仍是 `882232ae`）。两档可核：`main..d9152bf3` 2296、`main..f9329662` 2297；§7.367.L 这个纯文档提交在其后，所以今天直接跑这条命令会多出一格（2298），差距全部是本节 |
+| 版本目录 | 仍是 `v011`（11 个快照；`benchmarks/results/versions/` 里没有新目录） |
+| `published` 块 | `final_head d9152bf3`、`final_tree 3099eeb7`（= `d9152bf3^{tree}` 逐字相同；盖章记的是**套件跑的那棵树**，发布提交 `f9329662` 是它的子提交）、`refs_containing` 只有 `refs/heads/bench-dev-improved-073056-agent1`（盖章那一刻只有 cycle 分支；`prerelease` 与 `origin` 两条是推送之后才包含它，不在记录里） |
+| 提案绑定 | `proposal-decision-binding: 308 claim(s) ... 0 drift`、`sibling-decision: 4014 field(s) ... 0 disagreeing`、`gate-dir-copy-pairing: 5267 ... 0 with the two copies disagreeing`、`approval: 1197 bindable ... 499 matched, 0 unbound` |
+
+**发布后的普查前进一格**：摘要行是
+`1197 row(s) read, 72 stating config, 68 stating provenance, 68 stating both, 4 config without provenance`
+——上一轮（063438）是 `1196 / 71 / 67 / 67 / 4`。差的那一格就是本轮：config +1、provenance +1、both +1。
+`config-threads: 1197 row(s) read, 72 stating threads, 72 a positive integer, 0 present but not a positive integer`
+——72 行写了 `threads`、全是正整数、今天 0 命中：这正是写侧那条拒绝分支**一次都没有被真实行触发**的证据，
+与施工前的实测（1196 行里 71 行、0 行会被拒）逐位衔接。
+
+**两处瞬时警告没有观测到数字，如实记**：施工提交后没有再跑自检（省掉一次全量扫描），
+所以本轮不报「493」这个中间态；A114（§7.367 引用 `gates/073056/` 但目录还没写）与
+A312（`d9152bf3` 自报 cycle 073056 但账本还没有这一行）是本轮必然存在的两条时序产物，
+账本行 + gate 目录落盘后回到 **491**，与本轮开跑前逐位相同（`prodpublish_check.log`）。
+
+**自普查位移（施工后 → 发布后不变，全部来自新增的字符串与测试调用）**：
+`host-path 14017→14022`（10 个脚本不变）、`call-signature 11564→11584`（文件 494→495）、
+`doc-cli-flags [584,727,12]→[590,733,12]`（§7.367 的 6 条 claim 全是本节引用的脚本，无新增未知）、
+`id-citation 1811`、`definition-shadow 800`、`dead-statement 6697`、`regex-literal 271` 全部不变。
+
+**本轮不占证据更正位**：施工里顺带改的两处散文（`_freeze_preconditions` 里关于 `True` 与
+「66 行」的注释）与 `_contract` 是同一个函数里的同一个变量，属于同一格（`no_gate.json` 的
+`evidence_repair` 是空数组）。
