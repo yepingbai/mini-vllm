@@ -1,0 +1,118 @@
+{
+ "torch": "2.15.0+cpu",
+ "threads": 8,
+ "loadavg_start": [
+  "8.46",
+  "3.94",
+  "2.92"
+ ],
+ "panel_curve": {
+  "8": {
+   "per_shape_ms": {
+    "qkv": 15.388,
+    "gate_up": 23.563,
+    "o_proj": 7.441,
+    "down": 10.143
+   },
+   "total_ms": 56.535,
+   "gflops": 124.6,
+   "gbs": 0.0
+  },
+  "32": {
+   "per_shape_ms": {
+    "qkv": 13.639,
+    "gate_up": 20.361,
+    "o_proj": 7.098,
+    "down": 9.968
+   },
+   "total_ms": 51.066,
+   "gflops": 138.0,
+   "gbs": 0.0
+  },
+  "64": {
+   "per_shape_ms": {
+    "qkv": 13.348,
+    "gate_up": 19.669,
+    "o_proj": 6.924,
+    "down": 9.822
+   },
+   "total_ms": 49.763,
+   "gflops": 141.6,
+   "gbs": 0.0
+  }
+ },
+ "stream_s": 0.83,
+ "decomp": {
+  "qkv": {
+   "p8_bmm_expand": 0.332,
+   "p8_bmm_precontig": 0.322,
+   "p8_full": 0.359,
+   "p8_reshape_is_view": false,
+   "p64_bmm_expand": 0.311,
+   "p64_bmm_precontig": 0.316,
+   "p64_full": 0.354,
+   "p64_reshape_is_view": false
+  },
+  "gate_up": {
+   "p8_bmm_expand": 0.532,
+   "p8_bmm_precontig": 0.51,
+   "p8_full": 0.603,
+   "p8_reshape_is_view": false,
+   "p64_bmm_expand": 0.486,
+   "p64_bmm_precontig": 0.492,
+   "p64_full": 0.545,
+   "p64_reshape_is_view": false
+  },
+  "o_proj": {
+   "p8_bmm_expand": 0.164,
+   "p8_bmm_precontig": 0.163,
+   "p8_full": 0.191,
+   "p8_reshape_is_view": false,
+   "p64_bmm_expand": 0.182,
+   "p64_bmm_precontig": 0.175,
+   "p64_full": 0.203,
+   "p64_reshape_is_view": false
+  },
+  "down": {
+   "p8_bmm_expand": 0.232,
+   "p8_bmm_precontig": 0.23,
+   "p8_full": 0.259,
+   "p8_reshape_is_view": false,
+   "p64_bmm_expand": 0.258,
+   "p64_bmm_precontig": 0.3,
+   "p64_full": 0.3,
+   "p64_reshape_is_view": false
+  }
+ },
+ "bitexact_rows8": {
+  "qkv": {
+   "p8_vs_Flinear": 0.0,
+   "p8_vs_p64": 0.0,
+   "equal_p8_p64": true
+  },
+  "gate_up": {
+   "p8_vs_Flinear": 0.0,
+   "p8_vs_p64": 0.0,
+   "equal_p8_p64": true
+  },
+  "o_proj": {
+   "p8_vs_Flinear": 0.0,
+   "p8_vs_p64": 0.0,
+   "equal_p8_p64": true
+  },
+  "down": {
+   "p8_vs_Flinear": 0.0,
+   "p8_vs_p64": 0.0,
+   "equal_p8_p64": true
+  }
+ },
+ "per_step_extra_ms": {
+  "p8": 5.236,
+  "p64": 3.332
+ },
+ "loadavg_end": [
+  "8.46",
+  "3.94",
+  "2.92"
+ ]
+}

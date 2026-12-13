@@ -1,0 +1,140 @@
+{
+ "id": "p-012114-lane-e",
+ "hypothesis": "The per-step Python surface of a decode step (scheduling, block-table bookkeeping, SamplingParams plumbing, sampling-metadata/bans/seeds tensor building, _to_device, StepOutput assembly) is large enough to hide a >=5.6% wall-time lever. MEASURED: it is not. Substituting a stub for the transformer body (and optionally for the sampler) on the real gate geometry gives the integral cost of EVERYTHING that is not the model: 0.095 ms/step of pure Python (b1) and 0.144 ms (b8), or 0.369 / 0.448 ms if the mandatory greedy argmax/where tensor work is included. That is 0.58% / 0.44% of a gate step: deleting 100% of it yields index 1.0059 (b1) / 1.0044 (b8).",
+ "single_variable": "Cache the per-resident-Sequence sampling tensors in ModelRunner (bonus/allowed-token bans, min_tokens window mask, per-request seeds, temperatures/top_k/top_p/repetition-penalty vectors and the _to_device copies of all of them) keyed by (SamplingParams identity, generated-length bucket), rebuilding them only when that key changes instead of on every decode step.",
+ "files": [
+  "mini_vllm/engine/model_runner.py",
+  "mini_vllm/engine/sequence.py"
+ ],
+ "expected_effect": "Budget the variable can touch: the entire non-model Python path is 0.0948 ms (b1) / 0.1439 ms (b8) per step (measured by stubbing ModelRunner.run_model AND Sampler.forward). prepare_sample (0.071/0.078 ms), prepare_bans (0.014/0.016), prepare_seeds (0.002/0.003) and roughly half of the 9-12 _to_device calls (~0.05/0.06 ms) are the cacheable part; a realistic capture is ~0.05 ms (b1) / ~0.06 ms (b8) because the rest (schedule, postprocess, block tables, StepOutput) is not sampling metadata. index = 1/(1 - saved/gate_step): b1 1/(1-0.05/63.13) = 1.00079; b8 1/(1-0.06/101.3) = 1.00059. Absolute upper bound if the cache removed the WHOLE non-model python path: 1/(1-0.0948/63.13) = 1.00150 (b1), 1/(1-0.1439/101.3) = 1.00142 (b8). For reference, 1.058 needs 63.13*(1-1/1.058) = 3.461 ms removed at b1 and 101.3*(1-1/1.058) = 5.553 ms at b8, i.e. 9.4x / 12.4x the entire non-model surface, and even at the 33.9 ms pure-read memory wall it would need 1.858 ms of removable Python, 5.0x what exists.",
+ "risk": "(1) The cache is exact only when the key captures every per-step input: prepare_seeds mixes num_completion_tokens in (mix_seed_with_step), and the bans depend on the min_tokens window, so a version key plus a fallback path is mandatory; greedy/unseeded/min_tokens=0 is the only geometry where the gate numbers apply. (2) CLOSED_DOORS #14/#15 measured that removing the tensor builds themselves (op count) is neutral-to-negative, so most of the residual gain here is Python frames only - expect a null or slightly negative A/B. (3) Cache invalidation bugs silently change tokens, which is worse than losing the 0.08% - the exactness check must be bit-exact golden, not near-exact.",
+ "test_plan": "Implement behind MINI_VLLM_SAMPLE_CACHE=0/1 in model_runner (and a Sequence hook for the generated-length key). Paired ABBA, 3 rounds per arm, threads=8, same box: `python benchmarks/bench_gate.py --repo . --tag A --out a.json` / `--tag B --out b.json`, plus a baseline checkout via --repo /tmp/mini-vllm-base. Accept only if (a) golden token ids are bit-identical for decode_b1, decode_b8, prefill_512, (b) median itl_p50 ratio B/A >= 1.005 with the ratio stable across all 6 pairs, (c) the seeded and min_tokens>0 paths are covered by a unit test that forces both cache hit and invalidate. Reject on any token mismatch regardless of speed.",
+ "python_share_ms": {
+  "decode_b1": 0.0948,
+  "decode_b8": 0.1439
+ },
+ "ceiling_index": 1.00587,
+ "verdict": "no lever reaches 1.058",
+ "measurements": {
+  "method": "Runtime monkeypatching only (no repo edits): phase 1 real decode steps; phase 2 ModelRunner.run_model replaced by a stub returning the last real logits (engine path intact, sampler still does real argmax/where); phase 3 also Sampler.forward stubbed to return cached tokens. Median of 20 steps, 2 warmup, gate geometry (Qwen3-0.6B/fp32/cpu/8 threads/prefix cache, 128-token prompts, greedy).",
+  "real_step_ms": {
+   "b1": 66.77,
+   "b8": 99.78
+  },
+  "gate_step_ms": {
+   "b1": 63.13,
+   "b8": 101.3
+  },
+  "non_model_total_ms": {
+   "decode_b1": 0.36868,
+   "decode_b8": 0.44844
+  },
+  "pure_python_ms": {
+   "b1": 0.09477,
+   "b8": 0.14392
+  },
+  "sampler_tensor_work_ms": {
+   "decode_b1": 0.27391,
+   "decode_b8": 0.30452
+  },
+  "shares_of_gate_step": {
+   "decode_b1": {
+    "pure_python": 0.001502,
+    "non_model_total": 0.00584
+   },
+   "decode_b8": {
+    "pure_python": 0.001421,
+    "non_model_total": 0.004426
+   }
+  },
+  "ceiling_index_delete_all_non_model": {
+   "decode_b1": 1.005874,
+   "decode_b8": 1.004446
+  },
+  "ceiling_index_delete_all_pure_python": {
+   "decode_b1": 1.001503,
+   "decode_b8": 1.001423
+  },
+  "saving_required_for_1.058_ms": {
+   "decode_b1": 3.461,
+   "decode_b8": 5.553
+  },
+  "non_model_budget_multiple_of_required_saving": {
+   "decode_b1": 9.39,
+   "decode_b8": 12.39
+  },
+  "memory_wall_floor_ms": 33.9,
+  "removable_python_needed_at_memory_wall_for_1.058_ms": 1.858,
+  "aten_dispatches_per_step": {
+   "decode_b1": 2695,
+   "decode_b8": 2525
+  },
+  "component_breakdown_ms_per_step": {
+   "decode_b1": {
+    "schedule": 0.011,
+    "postprocess": 0.0124,
+    "plan_kv_mirror": 0.008,
+    "prepare_decode": 0.15,
+    "prepare_sample": 0.071,
+    "prepare_seeds": 0.002,
+    "prepare_bans": 0.014,
+    "block_tables": 0.0231,
+    "to_device_total": 0.178,
+    "run_model": 94.09,
+    "sampler": 0.274
+   },
+   "decode_b8": {
+    "schedule": 0.0176,
+    "postprocess": 0.026,
+    "plan_kv_mirror": 0.0214,
+    "prepare_decode": 0.178,
+    "prepare_sample": 0.078,
+    "prepare_seeds": 0.003,
+    "prepare_bans": 0.016,
+    "block_tables": 0.0297,
+    "to_device_total": 0.204,
+    "run_model": 133.26,
+    "sampler": 0.305
+   }
+  },
+  "model_side_python_replay_us_per_call": {
+   "_linear_small_shapes": [
+    2.21,
+    1.7,
+    3.09,
+    4.94
+   ],
+   "_norm": 0.011,
+   "note": "113 _linear + 113 _norm + 56 rope calls/step; ~0.3-0.9 ms/step bound, inseparable from the body without touching layer code (closed doors #14/#15)."
+  },
+  "cprofile_upper_bound_engine_python_ms": {
+   "decode_b1": 0.236,
+   "decode_b8": 0.418
+  },
+  "tolist_us_8_ints": 0.548,
+  "module_call_vs_forward_delta_ms": {
+   "decode_b1": [
+    -1.29,
+    0.21
+   ],
+   "decode_b8": [
+    0.1,
+    0.69
+   ],
+   "note": "bit-exact (max_abs_logit_diff 0.0), deltas at noise."
+  },
+  "artifacts": [
+   "base.json",
+   "base_r2.json",
+   "cprofile.json",
+   "module_call.json",
+   "layer_python.json",
+   "noop.json",
+   "probe_python_share.py",
+   "probe_cprofile.py",
+   "probe_module_call.py",
+   "probe_layer_python.py",
+   "probe_noop.py"
+  ]
+ }
+}

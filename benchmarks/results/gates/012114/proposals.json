@@ -1,0 +1,74 @@
+[
+ {
+  "id": "p-012114-lane-a",
+  "agent": "agent1",
+  "lane": "b1 step budget / single-variable hunt",
+  "measured": true,
+  "verdict": "no lever reaches 1.058; the constructible ceiling is 1.0185 and the 1.034 delete-upper-bound is not a variable",
+  "ceiling": 1.034,
+  "claim": "decode_b1's 63.2 ms is 76% an unavoidable fp32 weight stream (2.3839 GB/step = 1.7616 GB body + 0.6223 GB tied LM head) and 24% glue. Block ceilings deleted one at a time: attention+KV 6.00->1.0338, rmsnorm->1.0157, rope->1.0145, qk_norm->1.0117, body GEMM gap 3.39 ms->1.0185, LM head 2.30 ms->1.0124. Only unclosed single variable: the per-layer int32->int64 cast of slot_mapping inside _store_kvcache_torch, rebuilt 28x/step = 0.118 ms = index 1.0006. Two pricing corrections: the body's own 1.7616 GB chunked read is 48.8 GB/s in the same window (36.11 ms; 57.1 GB/s was a whole-2.3839-GB single-arm read, a different shape, re-read at 58.2 this round), and attention+KV is 4.20 ms on the shipped tree, not 6.00."
+ },
+ {
+  "id": "p-012114-lane-b",
+  "agent": "agent1",
+  "lane": "b8 linear panels",
+  "measured": true,
+  "verdict": "close: inside the A/A null band and 5 pp below the corrected burn line",
+  "ceiling": 1.026,
+  "claim": "_BMM_PANELS 8 is the only gate-configurable literal in mini_vllm/layers/linear.py (:38); _panel_plan (:50-65) keys on weight size only and never on rows, dispatch guard 0 < x.size(0) <= 8 (:99), _linear_cache keys on (weight.data_ptr(), bias is None) (:109-113). Paired same-loop ratios for the body flow: p8/p32 1.1456, p8/p64 1.1498 (9 reps), 1.136 and 1.132 under min-of-5 interleaved quiet runs; p128/p64 1.045 and p256/p64 1.067 say 64 is the peak, not a plateau. Delta 6.3-7.1 ms of the 96.6 ms step => index 1.0229-1.0257. The transpose+reshape copy is 2.40 ms and is not constructible; cache keying is negligible."
+ },
+ {
+  "id": "p-012114-lane-c",
+  "agent": "agent1",
+  "lane": "prefill_512",
+  "measured": true,
+  "verdict": "no lever reaches 1.058",
+  "ceiling": 1.022,
+  "claim": "prefill_512 (916 ms anchor, gate geometry, 24 threads) is 69.4% body GEMM at 710 GFLOP/s, i.e. 91% of the 793 GFLOP/s sgemm peak - immovable. Merging same-input projections is a 9% loss and M-chunking a 27% loss; 24 threads is the measured optimum (8/16/20 threads are 1.566/1.261/1.108x slower). The one real bit-exact lever is mini_vllm/layers/layernorm.py:20-22 -> F.rms_norm(x, (D,), None, eps): prefill ratio 1.0200 => index 1.0066; all bit-exact prefill levers stacked = 1.0371 => index 1.0122. The best prefill lever ever measured (hand-written causal attention, not bit-exact) is 1.0215 and is already closed as door #12."
+ },
+ {
+  "id": "p-012114-lane-d",
+  "agent": "agent1",
+  "lane": "KV / paged write",
+  "measured": true,
+  "verdict": "1.0143 refuted; the ceiling is a delete-upper-bound, not a variable",
+  "ceiling": 1.0186,
+  "claim": "The archived price for deleting the redundant paged KV write (5.33 ms/step, ledger 133419) is arithmetically reproducible but its numerator is refuted: the paged index_copy_ at gate geometry costs 0.543 ms/step for b8 (0.239 for b1), and 1.308/0.925 ms/step with the engine's faithful per-layer view and slot conversion, so the variable is worth index 1.0017 (1.0033 loaded), not 1.0143. Gating it would pass the gate and break production, because _rebuild_mirror_row re-reads the paged cache. The remaining inventory is all delete-upper-bounds: b8 SDPA 5.11 ms = 1.0137, whole b8 attention+KV = 1.0684 archived / 1.0219 on the mirror-live step, b8 gather 12.83 ms already shipped as the dense mirror. The SDPA shape change is a dead end by mechanism (contiguize costs more than it saves)."
+ },
+ {
+  "id": "p-012114-lane-e",
+  "agent": "agent1",
+  "lane": "dispatch / allocation / Python",
+  "measured": true,
+  "verdict": "no lever reaches 1.058; removes 9-12x less than one case needs",
+  "ceiling": 1.0059,
+  "claim": "With ModelRunner.run_model stubbed to return the last real logits, the ENTIRE non-model surface of a decode step is 0.369 ms (b1) / 0.448 ms (b8) = 0.58%/0.44% of the gate step; the pure-Python part is 0.0948/0.1439 ms = 0.15%/0.14%; sampler tensor work is 0.274/0.305 ms. 2695 aten dispatches per b1 step, 2525 per b8. Ceiling if 100% vanished: index 1.0059/1.0044. The named residual variable (cache the per-resident-Sequence sampling tensors) is worth 1.0008."
+ },
+ {
+  "id": "p-012114-lane-f",
+  "agent": "agent1",
+  "lane": "decision envelope (methodology, no code)",
+  "measured": false,
+  "verdict": "no variable; the decision rule is the deliverable",
+  "ceiling": 1.0,
+  "claim": "Recomputed from the archived A/A draws only: null band 0.9694-1.0290 (centre 1.0080, sd 1.75 pp), one-sided 1.0368 at 5% and 1.0487 at 1%, so bar 1.03 sits 1.26 sample-sd above the null centre and 0 of 8 extended draws reached it. MDE50 1.0301 / MDE80 1.0474 are the INSTRUMENT figures; once the shipped CV guard is priced (it clears 7/15 zero-effect draws, false-reject 46.7%, 4 of the 7 on the baseline arm) the burn lines are 1.0794 as shipped and 1.0435 if the two untouched cases are declared sentinel at max_cv 0.20. P(pass) as shipped is 0.268/0.413/0.465/0.488 at 1.03/1.045/1.056/1.07. This supersedes 000158's 1.038/1.056, which priced the instrument and not the tax."
+ },
+ {
+  "id": "p-012114-lane-g",
+  "agent": "agent1",
+  "lane": "publish ordering (deferred)",
+  "measured": true,
+  "verdict": "deferred: mini_vllm-adjacent infra, needs its own approved round",
+  "ceiling": 1.0,
+  "claim": "The publish-ordering defect has exactly one owner: tests/test_gate_registry.py:81 MEASURED_UNSTABLE, the only hand-maintained expectation whose subject prelease_publish.py rewrites after the suite has run. The unfixed code is provably blind: driving the real main() at ba87a826 with one extra G4=false id returns rc=0. Recommended option 1, a publish-time pin preflight that reads MEASURED_UNSTABLE via ast and refuses with exit 1 plus a ready-to-paste tuple, inserted at scripts/prelease_publish.py:1572, i.e. between the in-memory build_registry() at :1568 and write_registry() at :1571, with the helpers unstable_pin_problem()/pinned_unstable_ids() added near :396. Cost +0.25 s per writing publish (0 s under --check) versus +1255.7 s for option 4's post-publish suite. Siblings (dashboard/, PERF_TREND.md, versions/) are not load-bearing for a green suite."
+ },
+ {
+  "id": "p-012114-lane-h",
+  "agent": "agent1",
+  "lane": "read-only evidence audit (approved)",
+  "measured": true,
+  "verdict": "approved: record correction only, no timed byte moves",
+  "ceiling": 1.0,
+  "claim": "check_evidence.py on the 000158 tree: RESULT PASS, 0 errors, 506 warnings (11 naming 000158, all advisory); the gates/000158 bundle is internally consistent. Three published defects, all now corrected: (1) HIGH - 225740's 0/2100 is decode_b1, not b8: proposals[3].measured.instrumentation says '0 hit / 420 miss on each of the 5 baseline runs (420 = 15 decode steps x 28 layers)' and b8 calls _cache_view 0 times; (2) 812/812 lives in gates/115006/no_gate.json's b1_correction, and gates/110009 is a 618-byte file with neither the number nor the symbol; (3) the anchors are :300 / :301-302, not :302 / :305-307. Re-probed at gate geometry this cycle (see cache_view_scope_probe.json): b1 prefix-OFF 2100/2100 over five sequential requests, b1 prefix-ON 420/2100, b8 0 calls in both."
+ }
+]
