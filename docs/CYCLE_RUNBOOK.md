@@ -38701,3 +38701,47 @@ docstring 的行号散文上不成立（与 133005 的 §7.375.E 同一形状）
    `:23613` 在解引用之上 `continue`，所以 1058 条声明行里 208 条带非字符串 proof 的永远到不了 witness）、`seed-replay` 的
    承重断言、`get_rope` 的 `lru_cache` 缺 device 键、`gates/135001-r2/step_profile.py` 的 `"mm" == n` 归账错误、
    以及 `exact-rows 2/3/4`（同一变量第四次，`5/6/7` 的差是线程数伪影，那条收紧**不安全**，不要再提）。
+
+### §7.376.L 发布链后记（cycle 143245）
+
+施工提交 M1 `ab767ce0b97c3b661a31e9d7e9e470332d78f30e`（tree `63217d5444337ff51a76138584defc7aaa1534ed`，
+4 files changed / 227 insertions / 3 deletions），发布提交 M2 `ac3d3765b140b540728c83c7bf8d416054042d8c`
+（tree `4409e93e45d3ced341522ec5bb441f526a1aac8a`，本段之前的树，16 files changed / 539 insertions / 35 deletions，
+其中 5 份是本轮新建的门禁 JSON、1 份是台账行）。`git ls-remote origin` 复查：`refs/heads/bench-dev-improved-143245-agent1`
+与 `refs/heads/prerelease` 的远端尖都是 `ac3d3765`，即分支与 prerelease 在同一处收束；`main` 未动（仍是 `882232ae`）。
+
+`prelease_publish.py --run-id 143245` 在 M1 上盖章，所以 `pytest.json` 的 published 块写 `final_head ab767ce0` /
+`final_tree 63217d54`——那是跑全套件的那棵树（跑前快照的 `git write-tree` 是 `7a655222`，与 M1 的树 `63217d54` 不同，
+差的正是 §7.376.E 说的那处 docstring 锚点散文），不是 M2。`refs_containing` 只列了
+`refs/heads/bench-dev-improved-143245-agent1`：盖章时 `prerelease` 还停在 base `26b1a1e2`，M2 尚未存在，这是那一瞬间的
+实况而不是漏记。`run_tree_problem` 没有开火，因为 M1→工作树之间只差 `docs/`（发布拥有的路径）与尚未生成的产物。
+发布器自己只吐了两行非致命提示：一行是「当前分支不是 prerelease」（本轮按契约在分支上施工、发布产物照常落盘），
+另一行是 151003 那条**存量**的 proposal binding 警告（`gates/151003/proposals_decision.json` 的
+`approved 151003-profile-attribution` vs 行里的 `profile-attribution`），与 133005 同一行、同一措辞、append-only 不修。
+
+`versions` 未变：`v011`，11 个快照——本轮 `perf_index` 是恒等 1.0，不构成新版本。仪表盘 1206 轮 / accepted 11 /
+累计 2.837×（133005 报的是 1205 / 11 / 2.837×，多出来的正是本轮这一行 rejected）。
+
+`check_evidence.py`：`RESULT: PASS`，`ERRORS: 0 (0 baselined, 0 new)`，`WARNINGS: 501`——与 133005、124959 同一警告集，
+说明本轮 5 份门禁 JSON、新台账行与 §7.376 的散文没有点亮任何新条目（`grep 143245` 在 checker 输出里是 0 行）。
+`check_release_state.py`：`{"ok": true, "run_id": "143245", "branch": "bench-dev-improved-143245-agent1",
+"ledger_cycles": 1206, "accepted": 11, "versions": 11, "dashboard_accepted": 11, "cumulative": 2.8371683108159402,
+"ahead_of_main": 2329, "problems": []}`。
+
+两条值得记的观察。第一，本轮又是**收紧一条写者规则**的周期，而收紧后的规则第一次出场就是在记录本轮自己：
+`record_ledger.py` 写 `benchmarks/ledger/143245.json` 时走的就是新代码。它走 `rejected` 分支、`candidate` 是 `null`，
+所以新判据按设计**跳过**（§7.376.C 第三例）；这既说明「新规则不误伤历史」在台账行层面被实测了一次
+（102 条带 candidate 块的存量行逐条对照，0 条不一致、0 条空分支），也说明本轮的行**不可能**自己踩到自己。
+第二，`no_gate` 周期里 `perf_index` 的 1.0 不是量出来的：`b8_tok_s 79.2357` 是从 accepted 的 v008 水平
+（`ledger/172002.json` 的 `metrics.decode_b8.candidate.primary_tok_s`）承接下来的；本轮 `changed_files` 与 `TIMED`
+的交集为空——`scripts/record_ledger.py` 不在 `TIMED` 里（`TIMED` 只含 `mini_vllm/`、`benchmarks/bench_gate.py`、
+`scripts/run_gate.py`），两个测试文件与新台账行、门禁 JSON、发布产物同样不在，所以门禁三件套没有开火的余地。八份提案里的五条 TIMED 车道仍是只读测量的，结论写在
+§7.376.F 的队列里，不是本轮的变量。
+
+发布链的顺序瑕疵与 §7.374.L / §7.375.L 同源，这里再说一次以免被读成顺利：全套件跑在施工工作树上，M1 是跑完之后才切的；
+本轮多一层——跑完之后、切 M1 之前，`scripts/record_ledger.py` 与两个测试模块 docstring 里的三个行号是从提案里抄的
+**改前锚点**，改成提交后的锚点后重跑 13 个文件 `160 passed` 才切 M1，所以「跑过的字节 = 提交的字节」在函数体与断言上
+成立、在三处行号散文上不成立，已写进 §7.376.E 与 `no_gate.json` 的 `test_suite.note`。本轮也**没有**在跑前留
+`pretest_snapshot.txt`（133005 有），替代证据是 `suite_bytes_snapshot.txt`（四个文件 sha256 + 跑后 `git write-tree`
+`7a655222`）。最后，本段是 docs-only 提交，它会让分支与 prerelease 各自再前进一格——133005 的收束点 `26b1a1e2`
+就是那个提交，本轮同形。
