@@ -1,9 +1,9 @@
 {
- "generated_at": "2026-12-14T03:00:31+0800",
+ "generated_at": "2026-12-14T03:05:51+0800",
  "git": {
-  "branch": "bench-dev-improved-021359-agent1",
-  "head_sha": "07eaf99c",
-  "head_subject": "prelease: refuse to write the gate registry when its own pin is stale"
+  "branch": "prerelease",
+  "head_sha": "4a90651c",
+  "head_subject": "merge: cycle 021359 — publisher pin preflight (rejected, no gate burned)"
  },
  "summary": {
   "cycles": 1216,
