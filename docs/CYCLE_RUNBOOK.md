@@ -39100,3 +39100,62 @@ warning（`grep 164343` 在 checker 输出里 0 行）。501 条 warning 与既�
    （0.9994×、strict xfail）只在有人要「正确性优先」时做。
 7. 承前队列未变：`seed-replay` 的承重断言、`get_rope` 的 `lru_cache` 缺 device 键、
    `gates/135001-r2/step_profile.py` 的 `"mm" == n` 归账错误；`exact-rows 2/3/4` 那条收紧**不安全**，不要再提。
+
+### §7.378.L 收束：三笔提交、三次发布、一次被我删掉的读数（cycle 164343，2026-12-13 16:43，agent1）
+
+收束点是本段（docs-only 的 M3），它让分支与 prerelease 各自再前进一格。三笔提交：
+
+| 提交 | 时刻 | 树 | 内容 |
+| --- | --- | --- | --- |
+| M1 `6bf270cd` | 17:26:31 | `5b7a7a2b` | 谓词本体 + 两侧测试，4 个文件 +364/−24 |
+| M2 `86628bff` | 18:13:03 | `ff8fb740` | 6 份门禁档案 + 台账行 + §7.378 A–F + 9 份派生物 |
+| M3（本段） | 见 `git log -1` | — | 只有 `docs/CYCLE_RUNBOOK.md` |
+
+M2 是**改写过一次**的：第一版 `ee3b213b` 已经推到分支与 prerelease，之后发现台账散文与字段对不上（下面第二条），
+修完用 `--amend` 换成了 `86628bff`，两条 ref 都是 `--force`。这里写明是因为「推上去的提交被改写过」本身是读者
+需要知道的事实，不是可以抹掉的施工细节；改写的也只是 M2 自己，M1 与 `main` 都没有动。
+
+发布器跑了**三次**（第一次在 M2 之前：`elapsed 2.4s`；最末一次 `elapsed 2.5s`、`changed 9`），每次都把台账重建成
+`1208 cycles · accepted 11 · measured 1157 · 累计 2.837×`，`versions` 未变（`v011`，11 个快照）——本轮 `perf_index`
+是恒等 1.0，不构成新版本。`changed` 那 9 条与 `no_gate.json` 的 `regenerated_artifacts_by_publish` 逐条相同，而那条
+列表是**发布后**用两次 `git status --porcelain -uall` 的差集实测重写的，不是施工时猜的（`changed_files` 21 条 =
+4 个 M1 文件 + 6 份档案 + 台账 + 本段之前的 runbook + 那 9 条派生物）。
+
+`check_evidence.py` 在最终树上 PASS：`ERRORS: 0 (0 baselined, 0 new); WARNINGS: 501`，run-tree-sha 行
+`65 record(s) naming a run-tree commit, 195 claim(s) read, 191 anchored to a ref, 0 unanchored (ERROR),
+4 unanchored (advisory), 0 not classifiable, 0 published pair(s) naming another commit's tree`——最后一格是本轮
+新加的，0 命中，与 61/61 的普查一致。`grep 164343` 在 checker 输出里 0 行：本轮自己的行与档案没有贡献任何一条
+warning。501 条与既有 4 条（A315 / A273 / A306 / proposal binding 151003）都是史前账，本轮不修、如实报告。
+`check_release_state.py`：`{"ok": true, "run_id": "164343", "ledger_cycles": 1208, "accepted": 11,
+"versions": 11, "dashboard_accepted": 11, "cumulative": 2.8371683108159402, "ahead_of_main": 2335,
+"problems": []}`——`ahead_of_main` 从 152355 的 2332 涨到 2335（M2 落下后实测），本段（M3）落下后再涨一格到 2336：本轮三笔提交，M3 只动 runbook。
+
+**第一件要记的是我删掉的一个读数。** §7.378.D/E 与 `no_gate.json` 里原本写着「更宽切片
+`-k "publish or run_tree or evidence"` = `3422 passed, 1488 deselected, 1 warning in 1088.95s`，exit 0」。这个组合
+本轮**没有跑过**：`prod/` 里没有它的日志，全量套件日志的 6061 字节里也没有它，时间线上 17:06 的聚焦绿与 17:26 的
+M1 之间只有 check_evidence 那一遍。它是我打算跑、却在写散文时按「已经跑过」的语气写下去的。发布前逐字核对
+读数来源时发现，三处（runbook 两处 + `build_gates.py` 的 notes/flake）全部改成「本轮没有另跑更宽的 `-k` 切片，
+红/绿之后直接上了全量套件」并只保留能指到文件的三个读数（副本 2/2、真仓 19 red/25 passed、改后 44 passed，加一次
+`4909 passed`）。教训很直白：**读数必须能指到一个文件**，否则它就是散文里的一个数字，而不是测量。
+
+**第二件是台账字节不能事后改，以及 0 与 null 的区别。** `no_gate.json` 的散文原本写
+「`gate_duration_s` 记 0」，而台账里是 `null`。第一反应是改字段，结果 `check_evidence.py` 立刻报 A44：registry
+钉的是台账的 sha256（`b5f5f7f6…`），把它改成 0 之后台账哈希变成 `247b9b22…`，registry 就落后一行——
+**已发布的台账字节是钉住的，改它等于给下一轮留一条假 ERROR**。于是退回台账字节，改散文：`null` 才是对的，
+1089/1089 份 no_gate 行都是 `null`（没跑门禁就没有门禁时长），`0` 只出现在档案自己的字段里。这条纠正顺手证实了
+`prelease_publish.py` 步骤 0h 为什么只拒绝被改过的**已跟踪**台账行：它挡的正是这个动作。
+
+同一段工序里还有一个只伤读数、不伤语义的坑：`build_gates.py --published` 用「发布前后两次 `git status` 的差集」
+量 `regenerated_artifacts_by_publish`，而我在重跑发布之前那 9 个派生物**已经是脏的**，于是它报 `regenerated: 0`。
+把 9 个文件 `git checkout` 回已提交状态、重新发布一次，才量到 9。第一次写 `0` 的时候它看起来完全正常——
+这正是这类「差集测量」的陷阱：它的 0 不代表发布没写文件，只代表写之前就没干净。
+
+**第三件是超时的量级。** cycle 16:43:43 开，M1 17:26:31 落下，M2 18:13:03，整轮约 90 分钟，远超 T+6min 框。
+原因不是等待：红先测要两遍（副本 + 真仓）、全量套件 19:55、发布链与两次重测各若干分钟，另外还有上面两次
+自我纠正（删读数、退台账字节）都发生在发布之前。没有跳过任何一步，也没有为此改过任何阈值；lock 全程用
+`cycle_guard.py heartbeat --run-id 164343` 续期（TTL 30 min）。
+
+最后，本轮的结论与它的证据是同一件事：`published.final_tree` 现在必须等于 `published.final_head` 的树，这条
+同一性在写侧（`prelease_publish.py` 的 0d/0d-bis/0g）与读侧（`check_evidence.py` 的 A314 第 7 格）各查一遍，
+61 份历史 pair 全部自洽所以存量半径是 0，而 `0` 命中本身就是它值得存在的理由——**一条从来不响的拒绝，只有在
+它的分母被数字化之后才算证据**。
