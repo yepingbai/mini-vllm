@@ -125,6 +125,16 @@ MEASURED_UNSTABLE = (
     # decode_b1.ttft_cv=0.092 (perf_index 1.0124, acc 12/12). It is the draw
     # that made the CV census 7-of-14 = 50% -- see docs/ANALYSIS_CV_FALSE_REJECT.
     "125002",
+    # 191509: the round that closed as a rejected perf claim with a *measured*
+    # reason -- decode_b8.baseline.ttft_cv=0.107 and
+    # decode_b8.candidate.ttft_cv=0.090 (both over the 0.08 guard) plus a
+    # decode_b1 regression at 0.940.  G4 is false because the harness could not
+    # certify the measurement, which is exactly what this list means.  It was
+    # omitted when 191509 published: its second full-suite pass ran *before*
+    # `prelease_publish.py` rebuilt gate_registry.json, so the row entered the
+    # registry after the only suite that could have caught the stale literal.
+    # 203837's suite is what surfaced it (1 failed, 4945 passed).
+    "191509",
 )
 
 
