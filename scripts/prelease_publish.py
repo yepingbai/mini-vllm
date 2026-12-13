@@ -1551,6 +1551,26 @@ def main() -> int:
                 "written, and by step 2 an immutable vNNN is already on disk")
             return 1
 
+    # 0d-quater) the run this publish is for must not be a G4 violation ---- #
+    # This decision used to live only at step 2, i.e. *after* 0g stamped this
+    # run's gate record and after step 1 handed out an immutable vNNN: the
+    # publish it refuses had already written evidence of a publication it then
+    # declined to perform, and the version number it spent cannot be given back.
+    # Same predicate on the registry 0d already built in memory, so the refusal
+    # lands before the first write (the shape 031039 landed for the pin).
+    # ``--no-registry`` opts out of the registry *files*, not of the invariant
+    # they record (0d's rule), and it used to be a hole in this one: that shape
+    # builds no registry at all, so step 2 evaluated the predicate on ``{}`` and
+    # ``registry_blocks_publish`` answers False for ``{}`` -- the refusal was
+    # unreachable on exactly the runs that stamp and freeze.
+    # A build that could not be parsed stays with step 2, which is where an
+    # unreadable archive is reported and refused: ``{}`` carries no
+    # "violations", so this block cannot invent a verdict out of a failed build.
+    if registry_blocks_publish(args.run_id, preflight):
+        say("")
+        say(f"invariant: run {args.run_id} would be published as a G4 violation; refusing to publish")
+        return 1
+
     # 0d-bis) the cycle the freeze would pick must describe one commit's tree - #
     # Same reasoning as 0d above and as 0f below: the freeze target is chosen by
     # version_snapshot --latest (the newest accepted cycle with no bundle) and
@@ -1781,6 +1801,10 @@ def main() -> int:
     # `--commit --push` used to commit and push origin/prerelease and only then
     # report "refusing to publish" with exit 1 -- the tree the tool refused to
     # publish was already on the remote, and re-running cannot undo it.
+    # 0d-quater decides this run's own G4 violation before the first write; this
+    # evaluation is the backstop for the one shape that block cannot cover, a
+    # registry 0d could not parse (``{}``), and for the registry this step
+    # rebuilds after the freeze/backfill.
     blocked = registry_blocks_publish(args.run_id, registry)
     if blocked:
         say("")
