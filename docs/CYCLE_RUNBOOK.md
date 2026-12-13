@@ -38138,3 +38138,24 @@ sha 可达（0f 绿）、账本只追加（`ledger_history_violations` 绿）、
    下两次相同调用返回同一张表；meta 复现可以直接做成交付物。
 6. `laneC-121713-exact-rows-234-thread-stable`：同一变量第四次；`5/6/7` 的差是线程数伪影（1/4 线程为 0），
    所以队列里那条 `1e-3 → 4e-4` 的收紧**不安全**，不要再提。
+
+### §7.373.L 发布链后记（cycle 121713）
+
+- **M1 施工**：`993e7f0f`（2 文件 +158/-0）。
+- **M2 发布**：`594b8d00`（18 文件：2 个 authored + `docs/CYCLE_RUNBOOK.md` + 5 个门禁 JSON + 1 行账本 +
+  发布重生成的 9 个注册表/趋势图/仪表盘）。分支 `bench-dev-improved-121713-agent1` 与 `prerelease` 都在
+  `594b8d00`，`git ls-remote` 复核过；`main` 仍是 `882232ae`，未碰。
+- **账本**：`benchmarks/ledger/121713.json`，`decision: rejected`、`kind: no_gate`、`perf_index: 1.0`、
+  `tl_signoff: REJECTED`（TL 批准的是变量，不是结果；没有门禁就没有 1.03 可过）。
+- **`published` 块**（发布时机器盖章）：`final_head 993e7f0f`、`final_tree 087e7e2f`、
+  `contract run-tree-sha/1`、`refs_containing ["refs/heads/bench-dev-improved-121713-agent1"]`。
+  注意 `final_head` 与被测树相等——所以本轮**新加的漂移谓词自己没有被触发**（`tested == published` 直接返回
+  `None`），它今天只在「相等即放行」这条路径上跑过；证明它真的会拒绝的是那 5 条 tmp-repo 测试与普查断言，
+  不是这次发布。这一句写在这里，免得后记读起来像「新谓词在生产上立了功」。
+- **`versions/`**：仍 `v011`，11 个快照，本轮不新增版本（`rejected` 不是发布版本）。
+- **`check_evidence.py`**：`RESULT: PASS`、`ERRORS: 0`、`WARNINGS: 501`——与 114026 逐条同集合，
+  本轮 5 个新门禁 JSON 与 1 行账本没有点亮任何新告警。历史告警照旧上报不修：
+  `proposal binding: 1 archived row (151003)`、4 条 `A220-filed-approval`、4 条 `config without provenance`、
+  `A121 b8-provenance`、`A273-arm-id-ownership`（`scripts/check_evidence.py:1958`）、A306 唯一阳性
+  `benchmarks/ledger/084008.json:4`。
+- **计时口径**：本轮一次计时用例都没跑，`B8` 沿用上一份已发布基线的 `78.76 tok/s`，没有新测量值可以报。
