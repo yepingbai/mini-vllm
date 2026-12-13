@@ -40530,3 +40530,157 @@ sd 1.2139%、`all_inside_frozen_bounds: true`，而树上实际有 **15** 个同
 ### §7.388.E 时间盒
 
 同样远超声明值（8 个 lane 并发 + 全量套件 1200 s 量级），照实记；没有与门禁并发的微基准（本轮无门禁）。
+
+### 7.389 一条 `continue` 就是一次放行：A21 声明了 `A21-kpi-unreadable` 却从不发出（`scripts/check_evidence.py:2558`），以及 §7.388 的两处订正
+
+#### §7.389.A 缺陷表
+
+全部可逐行核对，不需要推理：
+
+| 位置 | 现状 |
+| --- | --- |
+| `check_evidence.py:2495` | docstring 承诺两个 code：`A21-kpi-unreadable`（cell 缺失）与 `A21-kpi-drift` |
+| `check_evidence.py:2558-2564` | 唯一能触发 unreadable 的 guard `if len(cells) != 6 or len(want) < 4:` 只做 `kpi_counts[3] += 1` 然后 `continue`，**没有 `add()`** |
+| `check_evidence.py:2582` | drift 路径 `add(rep, name, "ERROR", "A21-kpi-drift", ...)`，所以只有「数字错了」进得了报告 |
+| `check_evidence.py:31063-31064` | 汇总行印 `kpi: ... {kpi_counts[3]} unreadable`——计数器自己的标签是诚实的，它数的是一个从不存在的 finding |
+| `tests/test_check_evidence_dashboard_kpi.py:157`（旧） | `assert rep == []` + `counts[3] == 1`：fail-open 被一条绿测试钉成正确行为 |
+
+后果不是纸面上的。A21 的对象是看板开头那六个数字（cumulative、B1、B8、prefill、merged/cycles、
+prerelease），它们存在的理由就是「读者会引用它们」。**伪造**其中一个 → `A21-kpi-drift` ERROR；
+**删掉**其中一个 → 整块变成不可读，只涨一个没人读的计数器，`RESULT` 仍 PASS。对想蒙混的写者，
+删格子严格优于改数字——一个专门抓漂移的臂，恰好在这个页面丢掉它要复读的那几个数时安静。
+
+#### §7.389.A.1 对 lane F 提法的一处订正（复核后不落）
+
+lane F 对同一个缺陷的分析是对的（同一行、同一修法），但它附带要求「同一次编辑里改掉 `:31774`
+那句贴错标签的汇总」。核对结果：`:31774` 的 `dashboard-kpis:` 行用的是 **`vkpi_counts`**，属于
+A210 `check_version_dashboard_kpis`（`:26698`，其 slot 3 在 `:26815` 是真的 disagreement）；A21 自己
+的汇总行在 `:31063`，早就写的是 `unreadable`。照 lane F 的说法去改，改的是**另一条臂**的标签，
+所以这一步被删掉，本轮不动 A210。这条订正记在这里，因为它是 §7.316「先打开 witness 再引用」的
+同类：引用的行号必须与计数器落在同一个函数里。
+
+#### §7.389.B 修法，以及它为什么可以进 no_gate 轮次
+
+三处改动：
+
+1. `check_evidence.py:2560-2564` 的 guard 内加
+   `add(rep, name, "ERROR", "A21-kpi-unreadable", ...)`，消息写明 page 与两侧计数
+   （`... cannot be read against the manifest beside it: 5 cell(s) and 6 manifest value(s), need 6
+   and at least 4`），再接原来的 `continue`；
+2. 同一函数的 docstring 补一句：unreadable 是 finding，不是 skip——否则删格子比伪造便宜，
+   而这个臂会在页面丢掉它存在的理由时安静；
+3. `tests/test_check_evidence_dashboard_kpi.py`：旧的 fail-open 测试翻成
+   `test_a_block_missing_a_cell_is_unreadable_and_reported`（钉 level/code/page 与两个计数），
+   并新增 `test_a_manifest_too_thin_to_bind_is_unreadable_too` 覆盖**同一个 guard 的另一半**
+   （manifest 可绑定值不足 4 条）。命名也从 `_not_a_drift` 改成 `_and_reported`：原来那条名字只
+   承诺「不是 drift」，而它真正的病是「也不报告」。
+4. `tests/test_check_evidence_ledger.py:1043` 的 allow-list 从 `{expected, "A21-kpi-drift"}` 扩到
+   再加 `"A21-kpi-unreadable"`。这条**不是**为了让套件变绿而放宽断言：那个用例把 manifest 清空
+   （`{}`/`[]`/`{oops`）后，A13 报 bundle 不可读，而 A21 过去把「无 manifest 可比」说成 **drift**；
+   现在它说 **unreadable**——在同一个 witness 上更准确的第二个声音。用例自己的注释已经写着
+   「重点是具名臂开口，不是它独自开口」。这是本轮唯一一处既有断言被改动，改的是期望的 code 名，
+    `expected in checks`、`level == "ERROR"`、`a13(report) != []`、`main(...) == 1` 四条断言一条没松。
+
+一个 no_gate 轮次凭什么落它：`scripts/check_evidence.py` 不在 TIMED 集合里（TIMED 是
+`mini_vllm/`、`benchmarks/bench_gate.py`、`scripts/run_gate.py`），
+`git diff --stat <base> -- mini_vllm/ benchmarks/bench_gate.py scripts/run_gate.py` 为 0 行；本轮
+没有变量被测量，`perf_index` 记 no_gate 哨兵 1.0，`decision` 记 rejected。
+
+它今天为什么是**惰性**的（这是它能进 no_gate 的前提）：现场归档 11 块看板、66 个格子、66 个 claim
+全部可读，`kpi: ... 0 unreadable`，新臂在今天的树上不发任何 finding，`RESULT` 仍 PASS（实测见 D）。
+变化只发生在 fixture 和将来某次半写坏的发布上——而那正是它该变红的时刻。
+
+#### §7.389.C 红先与变异（实测，不是假设）
+
+- 正向对照：补丁后的树上 `python3 -m pytest -q tests/test_check_evidence_dashboard_kpi.py` =
+  `10 passed`。
+- 红先：base `9a9e136e` 的 detached worktree `/tmp/base051007`，只替换该测试文件（代码保持 base），
+  `python3 -m pytest -q tests/test_check_evidence_dashboard_kpi.py` = `2 failed, 8 passed`；红的是
+  两条 unreadable 测试，绿的 8 条是既有 drift 测试与正向对照，它们本来就不依赖本次修复。
+- 变异 1（删掉 `add()`，即回到 base 形状）：`2 failed, 8 passed`，与红先同一对。
+- 变异 2（`"ERROR"` → `"WARN"`）：`1 failed, 9 passed`——证明翻转后的测试钉的是 severity，
+  不是只钉「rep 非空」。
+- 恢复后 `10 passed`。
+- 额外的一个见证（全量套件第一遍当场抓到）：`tests/test_check_evidence_ledger.py::
+  test_an_emptied_bundle_witness_fails_closed` 在同一轮变红，`1 failed, 4976 passed`——它把 manifest
+  清空后 A13 报 `A13-bundle-unreadable`，而 A21 过去把「无 manifest 可比」称作 `A21-kpi-drift`；
+  新臂把同一件事称作 `A21-kpi-unreadable`。这不是新缺陷，而是同一行代码在**第三个见证**上的表现，
+  处理方式是扩 allow-list（见 §7.389.B 第 4 条），不是把臂改回去。
+
+#### §7.389.D 现场、套件与红先之后再红的第三个见证
+
+- 现场归档：`python3 scripts/check_evidence.py` → **ERRORS: 0**（0 baselined, 0 new）、**WARNINGS: 511**、
+  `kpi: 11 board(s) considered, 66 headline value(s) compared, 66 matched, 0 unreadable`、
+  **RESULT: PASS**。新臂在 11 块健康看板上不发任何 finding——这是它能进 no_gate 轮次的**前提**，
+  不是结果。
+- 全量套件：`python3 -m pytest -q` 在最终树上 **4977 passed, 1 xfailed, 1 warning in 1216.63s
+  (0:20:16)**；base 4976 + 净新增 1。第一遍是 `1 failed, 4976 passed`，失败项
+  `tests/test_check_evidence_ledger.py::test_an_emptied_bundle_witness_fails_closed` 记在 §7.389.C；
+  修好之后**整轮重跑**，不是「改了一个文件就当套件还绿」。
+- 文档测试：`89 passed in 171.71s`（四个读文档/产物的文件），在账本行写入之后、`prelease_publish.py`
+  重建九个投影之后运行；本轮不需要 pre-publish 重试（先重建投影，doc tests 没见过过期看板）。
+- 时间线的诚实交代：§7.389 的正文先落、全量套件先起跑，套件跑完之后才用重跑覆盖；两次套件都是
+  单轨，其间没有任何 lane 存活、也没有门禁或微基准并发。
+
+#### §7.389.E 本轮没有烧门禁：八条 lane 的算术账
+
+八条 lane **8/8** 都返回了结构化 JSON（没有缺勤，也没有「无交付」）。五条算术封闭，不是「没看」：
+
+- **A（调度/批处理）**：本 lane 自有时间实测 0.1176 ms/步(b1)、0.1785 ms/步(b8)、0.4303 ms
+  (prefill_512)，整条删掉上限 `perf_index ≤ 1.001402`（把邻近的 prepare 全额记进来也只有 1.002006）；
+  一个 1.03 需要 2.724 ms(b1)/4.169 ms(b8)，差 23.2 倍。附带记录一处**无测试**的可达分支：
+  `mini_vllm/engine/scheduler.py:179` 的 `scheduler has nothing to run`。
+- **B（attention/KV）**：b8 的密排镜像已合并（`attention.py:326-339`），一层里只剩零拷贝 view +
+  libtorch SDPA + 两次 `index_copy_`：view 16.1 us + SDPA 184.6 us + paged store 18.9 + mirror store
+  18.9 = 238.5 us/层 = 6.68 ms/步（占 96.6–99.7 ms 的 6.9%）。**全删**（会破坏正确性）才有
+  1.0743 → index 1.0242；**只删合法部分**（view+两次 store，1.51 ms）= 1.0159 → index 1.0053。
+  prefill 侧 SDPA 已默认走 CPU flash kernel（强制 FLASH_ATTENTION 输出逐位相同），手写 math-bmm
+  慢 1.40×。lane 封闭。
+- **C（linear/GEMM）**：b1 每步流 2.3839 GB，即便按安静主机实测读墙 70.3 GB/s 也只要 33.91 ms，
+  对今天 39.1 ms ⇒ `r_b1 ≤ 1.0891` ⇒ index ≤ **1.0289**，正好落在 A/A 零假设带上沿 1.0290 之下；
+  而且今天同机 `torch.sum` 1.76 GB 只有 57.6 GB/s（loadavg 8.31），比门禁里 62 GB/s 的在位流还低，
+  即在位余量是负的。b8 要 1.03 需要 4.32 ms = GEMM 71.55 ms 的 6.0%，等于 141.9 GFLOP/s =
+  实测 M=8 sgemm 平台 139.2 的 1.019×——那是 kernel 问题，不是分块/shape 问题。三条具名候选
+  （按层拆线程、跨层合组、融合）实测 0.00%/+2.56%、结构上不可能、已经做完。
+- **D（内存/分配）**：`torch.profiler(profile_memory=True)` 真引擎 census：b8 decode 每步 2,922 次
+  分配 / 113.9 MiB、b1 2,385 / 6.87 MiB、prefill_512 2,677 / 4,777 MiB，**零** `torch.zeros`、零惰性
+  分配；扣掉已定价的 panel 重排（15.87 MB）后剩 ~82 MiB/步 = 70.3 GB/s 下 1.23 ms ⇒ `r_b8 ≤ 1.0129`，
+  三例合成 index ≤ **1.0055**。附带记录一个**离门禁即崩**的悬崖：第 9 条常驻序列会让
+  `plan_kv_mirror` 拒给镜像（`model_runner.py:410`）并让 M=9 > `_BMM_PANELS=8` 掉出 panel，约 −10%。
+- **E（采样/分词）**：LM head 输出 151936 宽，无法收窄；fused panel argmax 省 0.281 ms(b1) /
+  1.15 ms(b8)（无损）⇒ 1.00264–1.00561；SamplingParams 记账 0.034/0.062 ms ⇒ 1.00041。
+
+两条 lane 撞在**同一个缺陷**上：F（方法学）与 G（正确性）都指向 `check_evidence.py:2558` 那一行，
+修法一致（G 额外给出测试翻转）。一轮只落一个变量，所以批 G；F 独有的「同族 16 条臂」留作后续入口。
+H（发布工程）是真缺陷、可施工、有红先证据，但它改的是发布器写序，本轮让位给更窄的一条。
+所以 `mini_vllm/`、`benchmarks/bench_gate.py`、`scripts/run_gate.py` 一行未改，**没有变量被测量**。
+
+#### §7.389.F 三条未批准但已复核的真发现（下一轮的现成入口）
+
+**lane H：`--commit` 的 commit-sweep 拒绝发生在所有写之后。** `commit_sweep_violations` 的拒绝在
+`prelease_publish.py:1826`（`swept = ...` + `return 3`），而 0g 的 `published` 戳在 `:1651`
+（→ `:1188` `_write_text_atomic`）、vNNN 冻结在 `:1676`、registry 写在 `:1709`、trend `:1721`、
+dashboard `:1736` 都在它之前。§7.388 的形状完全相同（同一类「先写后拒」）。已实测红先：未打补丁的
+树上 rc 仍是 3，但 recorder 显示 `('STAMP_WRITE','999001')` 与 `('py','scripts/version_snapshot.py',
+'--latest')` 都在拒绝之前发生。修法是**纯搬移**（把该判定移到 0h `:1643` 之后、0g 之前，保留
+`if args.commit:` 与 exit 3），`DERIVED_ROOTS/DERIVED_FILES`（`:1385-1386`）保证搬移两侧判定等价，
+既有 `tests/test_prelease_publish_commit_scope.py:118` 仍绿。
+
+**lane F：同族 16 条臂的 `-unreadable` 只声明、从不 emit。** AST 扫描 `scripts/check_evidence.py`
+得：A21、A22、A24–A35、A38、A39 共 16 个 `check_*` 臂在 docstring 里声明了 `-unreadable` code，
+臂内没有任何 `add()` 发它（A23 同族但归上一轮 lane G 的 trend fail-open）。本轮只翻 A21 一条，
+其余一次一轮，不合并成一次「批量修 bug」。
+
+**lane A 的附带发现：`scheduler.py:179` 无测试。** `scheduler has nothing to run` 这条可达分支
+（空批/全 finished 后的下一轮）没有任何 pinned 测试；不是性能项，是覆盖率缺口。
+
+**继续携带（未批、未变）**：A23 `check_trend_report` 的静默 fail-open（`check_evidence.py:29296-29298`、
+`:29309-29312`，slug 只在 docstring `:29248`，`RESULT` 由 `rep` 推）；A84 `check_post_freeze_append`
+只读 `block['draws']`（`aa_calibration/summary.json` 写 n=4/mean 1.012612/bounds true，而 15 个同 sha
+post-freeze draw 重算 n=15/1.002031/1.4280%/bounds FALSE）；panel-plan 缓存键不含 shape
+（`linear.py:109-113`，strict xfail 钉住，+2.35 us/步，属正确性）。
+
+#### §7.389.G 时间盒
+
+同样远超声明值（8 个 lane 并发 + 全量套件 1200 s 量级），照实记。本轮无门禁，所以没有微基准与门禁
+并发；全量套件单轨运行，其间没有 lane 存活。
