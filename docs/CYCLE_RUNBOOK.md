@@ -38549,3 +38549,34 @@ M1：`9baa3d0e`，`git diff --numstat b1709372 9baa3d0e` = 4 文件 +96/-26。
 
 本轮没有性能变量落地，所以 `perf_index` 是恒等 1.0、`acc -/12`、`ver=-`、`b8_tok_s` 沿用 78.76；这不是测量结果，
 是「这一轮没测」的如实写法。
+
+### §7.375.L 发布链后记（cycle 133005）
+
+施工提交 M1 `9baa3d0ee922d7c75abbbe8826418e95a41230bc`（tree `dde0759a1297098fe1c8625be4bee4503c532f20`，
+`docs/CYCLE_RUNBOOK.md` 之前的树），发布提交 M2 `4a03c860fb53573cced0230845047447e0f1574e`（本段之前的树）。
+`git ls-remote origin` 复查：`refs/heads/bench-dev-improved-133005-agent1` 与 `refs/heads/prerelease` 的远端尖都是
+M2，即分支与 prerelease 在同一处收束；`main` 未动（仍是 `882232ae`）。
+
+`prelease_publish.py` 在 M1 上盖章，所以 `pytest.json` 的 published 块写 `final_head 9baa3d0e` / `final_tree dde0759a`
+——那是跑全套件的那棵树（跑前快照的 `git write-tree` 是 `f56c4724`，与 M1 的树 `dde0759a` 不同，差的正是 §7.375.E
+第 3 条那句 docstring），不是 M2。`refs_containing` 只列了 `refs/heads/bench-dev-improved-133005-agent1`：盖章时
+`prerelease` 还停在 base `b1709372`，M2 尚未存在，这是那一瞬间的实况而不是漏记。`run_tree_problem` 没有开火，
+因为 M1→工作树之间只差 `docs/`（发布拥有的路径）与尚未生成的产物。
+
+`versions` 未变：`v011`，11 个快照——本轮 `perf_index 1.0`，不构成新版本。仪表盘 1205 轮 / accepted 11 / 累计
+2.837×。
+
+`check_evidence.py`：`RESULT: PASS`，`ERRORS: 0 (0 baselined, 0 new)`，`WARNINGS: 501`——与 124959 同一警告集，
+说明本轮 5 份门禁 JSON、新台账行与 §7.375 的散文没有点亮任何新条目（`grep 133005` 在 checker 输出里是 0 行）。
+`check_release_state.py`：`{"ok": true, "run_id": "133005", "ledger_cycles": 1205, "accepted": 11, "versions": 11,
+"dashboard_accepted": 11, "cumulative": 2.8371683, "ahead_of_main": 2326, "problems": []}`。
+
+一条值得记的观察：本轮是**收紧一条写者规则**的周期，而收紧后的规则第一次出场就是在记录本轮自己——
+`record_ledger.py` 写 `benchmarks/ledger/133005.json` 时走的就是新代码。它走的是 `rejected` 分支，所以格式规则
+不参与；但这意味着「新规则不误伤历史」这件事在台账行层面又被实测了一次（`decision=rejected`，
+`tl_signoff=REJECTED`，与 121713 / 102604 / 114026 同一写法）。
+
+发布链的顺序瑕疵与 §7.374.L 同源，这里再说一次以免被读成顺利：全套件跑在施工工作树上，M1 是跑完之后才切的；本轮
+多了一层——M1 切出来之后、amend 之前，`scripts/record_ledger.py` 因一句 docstring 与跑过的字节不同（三个测试文件
+相同），改完重跑三个文件 `43 passed` 才 amend，所以「跑过的字节 = 提交的字节」在测试与判据上成立、在那一句散文上
+不成立，已写进 §7.375.E 与 `no_gate.json` 的 `test_suite.note`。
