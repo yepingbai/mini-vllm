@@ -42327,3 +42327,105 @@ live-chain           [1, 3693, 3693, 0]
 - 审计：**ERRORS: 0 (0 baselined, 0 new); WARNINGS: 517; RESULT: PASS**，`aa-calibration: 1 file, 67 identities, 0 drift`，`A83-aa-calibration-drift` 行数 **0**；两次运行逐字相同（倒数第二次与最终字节上）（`audit.log`、`audit2.log`）
 
 **记账顺序：账本行改字 → 必须重跑 publish（7.406.J 的同一条规则）**。这一轮的账本行先按「套件已跑、文档组与审计未跑」落盘，publish 之后才拿到文档组与审计的读数，于是 notes 又改了一次——改完立刻重跑 `prelease_publish.py --run-id 020726`（幂等），再在新投影上跑文档组与最终审计。教训不变：**账本行只要动过一个字，publish 必须再跑一次，文档组与最终审计都要排在最后一次 publish 之后**。
+
+
+### 7.410 cycle 030427（no_gate：给 `no_gate` 行加「仅测量类改动」声明臂 `A319`）
+
+轮次号 `030427`，分支 `bench-dev-improved-030427-agent1`，base `3562b65d4e9b45a11c765112a9f9802953a4d73a`（`prerelease`，020726 合并后的提交）。裁决 **`rejected`**（`no_gate` 约定），`perf_index = 1.0`（**NOT MEASURED**），`b8_tok_s = 78.7643590802359`（v011 冻结档水平，不是本轮测量），`ver = -`，`main` 未动（仍在 `882232ae`）。
+
+#### 7.410.A 这一轮唯一变量
+
+**一条 no_gate 行能不能用「声明 + 复算」的形式发布一个受控的仅测量类改动**——也就是一个在构造上不可能移动 `perf_index` 的改动——而不是只能用「`timed_path_untouched: true` + 定时集合 `git diff --stat` 为空」这个二值凭据。
+
+这条臂（`check_measurement_only_declaration`，`A319`）读 `gates/<id>/no_gate.json` 上的 `measurement_only_change` 块（schema `measurement-only/1`，恰好 6 个键），然后**自己推导**两半，而不是读一句声明：
+
+1. 门禁自己的路径在 `base_sha..anchor` 上逐字节未动（anchor 是最后触碰该行文件的提交，由臂从 git 里取，不是行里写的）；
+2. 声明的文件清单**等于**该区间内限定到 `MEASUREMENT_ONLY_FILES` 的真实 diff（两个方向都拒：动了没声明、声明了没动）；
+3. `perf_index` 恰为 `1.0` 且 `timed_path_untouched` 为 true——对这个形状来说，门禁路径确实没动；
+4. 行树里必须带着重新生成的 `benchmarks/results/summary.csv`，且它的 `out_tok_s == n_requests * output_len / wall_s` 同一性要复算出声明的 0 违规——这条同一性正是 `bench_cpu` 缺陷自己的签名（今天 20 行里 11 行不闭合），所以一行不能声张一个表自己否认的干净基线；
+5. 必须有补偿证明（点名该缺陷的回归测试，或 `timed_path_intersection` 记录了该改动的 witness）；
+6. 行必须用散文说明**为什么**这个改动不影响任何测量数。
+
+`MEASUREMENT_ONLY_FILES` **只有一个条目**（`benchmarks/bench_cpu.py`），而且这是刻意的：放宽它是改一个模块常量（要过评审的 diff），不是行可以给自己设的参数。能许可第 7 条车道那个引擎修法的「引擎惰性类」**故意不在这一轮建**——它是队列里的下一个 schema 决定，一轮里做两个 schema 决定就是两个变量。
+
+#### 7.410.B 为什么需要它：凭据是二值的，归档已经在被拉伸
+
+归档的普查（本轮实测，不是引用）：**1087** 行带 `timed_path_untouched: true`，**11** 行是 `false`，**32** 行没有这个字段；94 条 true 行点名了一个定时路径（其中 79 条在 `mini_vllm/` 下），并且**恰好 2 行**（`114552`、`115705`）列了 `scripts/run_gate.py` 却完全没有 `timed_path_proof`。也就是说这个二值凭据不只是「严格」，它已经在被拉伸。
+
+两个已确认缺陷因此被连续两轮推迟或撤回，**原因不是价值**：
+
+- `bench_cpu` 的 R=2 重复不独立（第 6 条车道，020726 与 030427 各报一次）：`build_prompts()` 在 `for rep in range(reps)` 外面只建一次（`:658` vs `:661`），一个 engine 服务所有 rep，`enable_prefix_caching` 在 `:581` 默认 True 且没有 CLI 关闭口，`median_row`（`:634`）取 `values[len(values)//2]`——在出厂的 `--reps 2` 下这就是最大值。于是 20 行里有 14 行是「一次冷跑 + 一次热跑」的逐列拼接，11 行在 2% 容差下不满足 `out_tok_s == n_requests*output_len/wall_s`（S3/B1/L2048 prefill 在 decode 完全相同的情况下 3999.54 → 289.08 ms）。
+- `LLMEngine.__init__` 静默丢弃未知关键字（第 7 条车道，同两轮）：`num_kvcache_block=16`（单数）本轮再次实测确实建出默认的 2048 块池，`prefix_cache=False` 确实让前缀缓存保持打开。
+
+两个修法都**必然**改到定时集合点名的文件（`benchmarks/bench_cpu.py`、`mini_vllm/engine/llm_engine.py`），所以诚实的行写不出来，替代方案只剩「写一个假的 `true`」或「再推一轮」——这一轮就是把这个替代方案本身修掉。
+
+#### 7.410.C 臂拒绝的形状（11 个 id，全部 `A319-measurement-only-*`）
+
+不是对象的块、未知键或缺失键、未来的 schema 版本、不是 40 位提交 id 的 `base_sha`、顶层 `base_sha` 与声明内不一致、git 解析不出的 base、不是精确非空集合的声明清单、超出许可清单的声明文件、与 `timed_path_untouched: false` 并存的声明、同一区间内门禁路径也动了、声明清单与许可 diff 不相等、声明的改动被行自己的 `changed_files` 隐藏、被测出来的 `perf_index`、不是 test/witness 的补偿证明、证明路径里点名的测试不存在、rebaseline 不点名 `summary.csv`、计数不是整数、重基线低于 2 次重复、表的行数或同一性违规数与声明不符、以及少于 80 字符的 inertness 论证。
+
+**臂检查不了的声明是 ERROR，不是 skip**——块是行的正面断言。
+
+#### 7.410.D 为什么读数不可能动：实测，不是假设
+
+出厂归档里**没有**任何一行带这个块，所以臂一次 git 调用都不发，在打补丁后的字节上打印：
+
+```
+measurement-only: 0 row(s) declaring a confined diff, 0 whose declaration holds, 0 refused
+```
+
+于是审计读数与 base 提交逐格一致：`ERRORS: 0 (0 baselined, 0 new); WARNINGS: 517; RESULT: PASS`，`aa-calibration: 1 calibration file(s) read, 67 identities replayed, 0 drift`。
+
+唯一**文字**会变的是 A119（README 写 4489 个测试，套件现在收集 5114 而不是 5098）——它本来就在，只是数字变了；这里明写出来，而不是把它说成「输出逐字节相同」。
+
+#### 7.410.E 红先做，以及被本模块自己的元臂改造过的设计
+
+新增的 `tests/test_check_evidence_measurement_only.py` 有 **16** 支测试，跑在真实的 `git init` 树上（base 提交、`bench_cpu.py` 的改动、重新生成的 `summary.csv`、行本身和它的补偿测试都提交进去，这样 `_coverage_anchor` 能解析到普通提交），每支只改一处：块的形状、schema 版本、`base_sha` 的长度与可解析性、声明清单、`timed_path_untouched`、门禁路径也动（**恰好 1 条** ERROR `harness-moved`——这正是第 7 条车道的修法会呈现的形状）、许可 diff 不匹配、被测出来的 `perf_index`、rebaseline 计数、被拼接的表、补偿证明、inertness 论证；外加一支「安静行」测试：不带这个键的行必须让 `mdecl_counts == [0, 0, 0]` 且不碰 parity 臂的格子。
+
+**四个元臂在写的时候就改了设计，不是等审计报错再补**：
+
+1. `A281`（一个臂只写一个计数器）→ 把声明拆成**独立臂与独立计数器**，而不是给 `check_no_gate_parity` 加第二个 `*_counts`；
+2. `A287`（臂 id 唯一）→ 用 **`A319`**，而不是第二个声称 `A243` 的 docstring；
+3. `A266`（docstring 声称的 id 必须由该函数用常量发出）与 `A276`（只动计数器、从不 `add()` 的臂要报）→ 把 24 个拒绝点从本地 `refuse()` 包装改成**在臂内直接 `add(..., "A319-...", ...)`**。
+
+前两稿正是栽在 `A281`/`A287` 和 `A266`/`A276` 上，这两次失败如实记在这里，不抹掉。
+
+#### 7.410.F 为什么是 no_gate 轮
+
+**没有 tok/s 变量可造**：这一轮改的是一个只读审计器和一支测试模块。`perf_index = 1.0` 是**哨兵**（NOT MEASURED），不是「测了没变」。`timed_path_untouched` 写 `true`，且声明可核查：`git diff --stat 3562b65d -- mini_vllm/ benchmarks/bench_gate.py scripts/run_gate.py benchmarks/bench_cpu.py benchmarks/golden/` **什么都不打印**。`check_evidence.py` 既不被引擎 import，也不被门禁 harness import，且不写任何产物。
+
+#### 7.410.G 八条车道：这一轮为什么批「证明形式」而不是「提速」
+
+8/8 返回（最后一条 l3 在裁决窗口内返回，记为 viable-not-selected）。所有测量车道都在自己的算术里弃权，并且每一个上限都是已有上限的复核：
+
+1. **调度/批处理**：b1 每步 0.10 ms、b8 每步 0.11 ms 可移除，而单案例 +9.2727% 需要 1.90 / 2.99 ms → `index` 上限 **1.0009**。
+2. **注意力/KV**：合法残余 **≤ 1.0053**；剩下唯一的大数（block delete-all **1.0236**）已关闭，且仍在 1.0423 的四轮 MDE 之内。
+3. **线性/GEMM**：(a) 4.03/6.36 µs 的 reshape + 7.36 µs/步重规划（乘积 ≤ 1.0003），唯一的代码杠杆是 `CLOSED_DOORS #5`；(b) 六处 prose 更正（`linear.py:40-43`、`:101-105`、`:82-83`、`:84-94`、`config.py:63/:86/:94-95`、`platform.py:255`——最后一个是死守卫，因为 `is_cuda(None)` 是 `str(None).startswith('cuda')` = `False`），落地条件是「剥掉 docstring 后 AST 与 base 逐字节相同」的证明。**零 tok/s 队列第一顺位**。
+4. **内存**：整类拷贝 **≤ 1.0198**，自 011755 以来的天花板。
+5. **采样**：bit-exact 内容 ~0.029 ms → **≤ 1.0021**（`argmax` 0.2244 ms、`.max().indices` 0.0617 ms，都在已关闭的族里）。
+6. **方法学**：`bench_cpu` 重复独立性（见 7.410.B）——**本轮被批准的臂正是它的落地凭据**，所以它从「被凭据卡住」变成「下一轮队列头」。
+7. **正确性**：`LLMEngine` kwarg 静默丢弃（见 7.410.B）——本轮只许可测量/harness 类，所以它需要「引擎惰性类」这个下一个 schema 决定，或者一个门禁轮。
+8. **发布/审计（本轮批准）**：`A319` + `measurement_only_change` 声明块。
+
+**为什么批第 8 条**：它是唯一一条**在不移动任何测量数的前提下**把两个连续两轮被卡的缺陷变成可落地的提案；它今天开张 **0 declaring rows**，所以审计读数不可能移动；它的落地单位是一个模块常量（一个条目）加一条臂加一支测试，没有阈值、没有 baseline 条目、没有 `scripts/evidence_baseline.json` 改动。
+
+#### 7.410.H 携带与下一步第一顺位
+
+**携带（未批、未变）**：`bench_cpu` 的重复独立性 + 整份 `results/` 重做基线（**下一轮队列头**，安静主机，现在可以在 `A319` 下发布）；`LLMEngine` 的 kwarg 静默丢弃（需要「引擎惰性类」或门禁轮）；文档真话（`linear.py:40-43`、`:101-105`、`:82-83`、`:84-94`、`config.py`、`platform.py:255`）；`prelease_publish.py:87` 的 `RUN_DIR_RE`（本轮复算 **1203** 个门禁目录 / 排除 `aa_calibration` 后 **1202** / **1010** 匹配 / **192** 不匹配，放大后 **0** 个裁决翻转，`:85-86` 记明严格形状是刻意的）；A243 三态（517 → 551，+34 无法从归档重新推出，是契约修订而不是缺陷）；标定 `findings` 块的取整与 z 值（5.9571 pp / 4.2365 pp 被写成 6.0 / 4.2 与 4.3，sd 是 1.9 pp 不是 1.8，z=1.3178 给的是 **9.38%** 而不是引用的 8%，「~1.3 sd」）；引用错（`docs/CLOSED_DOORS.md:304` 与 `gates/072010/calibration_options.py:5,63` 把 `estimator_comparison` 记在 `115006` 名下，而那份产物里没有这个键）。
+
+**下一步第一顺位**：`bench_cpu` 的重复独立性——每 rep 一个 engine、`enable_prefix_caching=False`、真中位数替换 `values[len // 2]`，然后整份 `RESULTS.md`/`summary.csv`/`raw/`/`figs`/README 重做基线，用本轮的 `A319` 声明块发布。
+
+#### 7.410.I 最终字节上的审计：517 → 517，`measurement-only: 0`，0 条 drift
+
+这一轮**必须**不动读数：归档里没有声明行，所以 `ERRORS: 0 (0 baselined, 0 new); WARNINGS: 517; RESULT: PASS` 必须逐格与基线一致，并多一行 `measurement-only: 0 row(s) declaring a confined diff, 0 whose declaration holds, 0 refused`。读数一旦动了，说明我改坏了别的东西，而不是说明这条臂有用。**没有动 `scripts/evidence_baseline.json`**。
+
+#### 7.410.J 定型读数（都在最后一次 publish 之后）
+
+- 整轮套件：**5113 passed, 1 xfailed, 1 warning in 1313.61s (0:21:53)**（`pytest_full.log`；baseline 5097 + 16 条新测试 = 5113）
+- 文档组：**89 passed**（最后一次 publish 之前 183.24s）（`quartet.log`）
+- 审计：**ERRORS: 0 (0 baselined, 0 new); WARNINGS: 517; RESULT: PASS**，`measurement-only: 0 ... 0 ... 0`，`aa-calibration: 1 file, 67 identities, 0 drift`（`audit.log`）
+
+**记账顺序（A6）**：套件（门禁目录缺席）→ 账本行 → 四件产物 → `prelease_publish.py --run-id 030427` → 文档组 → runbook → **再 publish 一次** → 文档组与审计排在其后 → `git add -A && git commit` → 推分支 → `--no-ff` 合并进 `prerelease` → 推 → 释放锁。账本行只要动过一个字，publish 必须再跑一次。
+
+#### 7.410.K 时间盒披露
+
+锁在 **03:04:27** 取得（TTL 30 分钟，全程 heartbeat），这一轮跑过了 10 分钟的时间盒，超出的部分是**整轮测试套件 + 两次 publish + 文档组 + 审计**的实际耗时，账本行与本节都如实写明，锁在本行之后释放。**没有为了塞进时间盒而跳过任何一步**：套件只跑一次、跑在最终字节上，跑的时候没有任何车道、微基准或门禁进程活着。臂的成本高于车道估计，原因是四个元臂（`A281`/`A287`/`A266`/`A276`）都要满足——这里明确记一笔，不静默吸收。
