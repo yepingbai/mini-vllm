@@ -90,6 +90,23 @@ def _scan(tree: Path):
     return rep, counts
 
 
+def _write(tree: Path, text: str):
+    """Replace the bundle's bytes, leaving the ledger the tree already has."""
+    (tree / "results" / "dashboard" / "live-cycles-data.js").write_text(text)
+    return tree
+
+
+def _one_unreadable(rep, counts, tmp_path, considered=0):
+    """Assert the single finding A25 owes for a bundle it cannot read."""
+    assert len(rep) == 1
+    assert rep[0]["check"] == "A25-live-cycles-unreadable"
+    assert rep[0]["level"] == "ERROR"
+    assert "live-cycles-data.js" in rep[0]["msg"]
+    assert rep[0]["path"] == str(
+        tmp_path / "benchmarks" / "results" / "dashboard" / "live-cycles-data.js")
+    assert counts == [considered, 0, 0, 1]
+
+
 def test_a_bundle_projected_from_the_ledger_is_bound(tmp_path):
     rep, counts = _scan(_tree(tmp_path))
 
@@ -144,11 +161,93 @@ def test_the_payload_gate_and_ledger_dir_bind(tmp_path):
 
 
 def test_an_unparseable_bundle_is_unreadable(tmp_path):
+    tree = _write(_tree(tmp_path), "window.__CYCLES__ = {not json;")
+
+    rep, counts = _scan(tree)
+
+    _one_unreadable(rep, counts, tmp_path)
+    assert "but not JSON" in rep[0]["msg"]
+
+
+def test_a_bundle_that_cannot_be_decoded_is_unreadable(tmp_path):
     tree = _tree(tmp_path)
-    (tree / "results" / "dashboard" / "live-cycles-data.js").write_text(
-        "window.__CYCLES__ = {not json;")
+    (tree / "results" / "dashboard" / "live-cycles-data.js").write_bytes(
+        b"\xff\xfe\x00window.__CYCLES__ = {};")
+
+    rep, counts = _scan(tree)
+
+    _one_unreadable(rep, counts, tmp_path)
+    assert "could not be opened" in rep[0]["msg"]
+
+
+def test_a_bundle_without_the_cycles_marker_is_unreadable(tmp_path):
+    tree = _write(_tree(tmp_path), "<!doctype html><html>board only</html>")
+
+    rep, counts = _scan(tree)
+
+    _one_unreadable(rep, counts, tmp_path)
+    assert "carries no" in rep[0]["msg"]
+    assert "window.__CYCLES__" in rep[0]["msg"]
+
+
+def test_a_bundle_whose_assignment_is_not_an_object_is_unreadable(tmp_path):
+    tree = _write(_tree(tmp_path), "window.__CYCLES__ = null;\n")
+
+    rep, counts = _scan(tree)
+
+    _one_unreadable(rep, counts, tmp_path)
+    assert "to no JSON object" in rep[0]["msg"]
+
+
+def test_a_payload_whose_cycles_is_not_a_list_is_unreadable(tmp_path):
+    # The writer's parse rule starts at the first ``{``, so the top-level
+    # payload is always an object: the reachable half of the shape guard is a
+    # ``cycles`` that is present but not a list.
+    tree = _write(_tree(tmp_path),
+                  "window.__CYCLES__ = " + json.dumps({"cycles": {"a": 1}}) + ";\n")
+
+    rep, counts = _scan(tree)
+
+    _one_unreadable(rep, counts, tmp_path)
+    assert "its ``cycles`` is not a list" in rep[0]["msg"]
+
+
+def test_a_payload_without_a_cycles_list_is_unreadable(tmp_path):
+    tree = _write(_tree(tmp_path),
+                  "window.__CYCLES__ = " + json.dumps({"gate": 1.03}) + ";\n")
+
+    rep, counts = _scan(tree)
+
+    _one_unreadable(rep, counts, tmp_path)
+    assert "its ``cycles`` is not a list" in rep[0]["msg"]
+
+
+def test_a_payload_row_that_is_not_an_object_is_unreadable(tmp_path):
+    payload = {"gate": 1.03, "ledger_dir": "benchmarks/ledger",
+               "cycles": ["not an object"]}
+    tree = _write(_tree(tmp_path),
+                  "window.__CYCLES__ = " + json.dumps(payload) + ";\n")
+
+    rep, counts = _scan(tree)
+
+    _one_unreadable(rep, counts, tmp_path, considered=1)
+    assert "1 cycle row(s) that are not JSON objects" in rep[0]["msg"]
+
+
+def test_an_absent_bundle_stays_silent_and_uncounted(tmp_path):
+    tree = _tree(tmp_path)
+    (tree / "results" / "dashboard" / "live-cycles-data.js").unlink()
 
     rep, counts = _scan(tree)
 
     assert rep == []
-    assert counts == [0, 0, 0, 1]
+    assert counts == [0, 0, 0, 0]
+
+
+def test_a_bundle_that_is_unreadable_is_not_a_drift(tmp_path):
+    tree = _write(_tree(tmp_path), "window.__CYCLES__ = {not json;")
+
+    rep, _ = _scan(tree)
+
+    assert len(rep) == 1
+    assert rep[0]["check"] != "A25-live-cycles-drift"
