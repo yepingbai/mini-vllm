@@ -100,17 +100,28 @@ def main() -> None:
 
     tokenizer = AutoTokenizer.from_pretrained(str(model), use_fast=True)
     vocab_size = len(tokenizer)
-    engine = LLMEngine(
-        str(model),
-        device="cpu",
-        dtype="float32",
-        max_model_len=2048,
-        max_num_seqs=16,
-        max_num_batched_tokens=2048,
-        kvcache_block_size=32,
-        num_kvcache_blocks=256,
-        enforce_eager=True,
-    )
+    # The engine configuration is explicit and recorded, not inherited from
+    # ``mini_vllm/config.py`` and then forgotten.  ``benchmarks/bench_gate.py:219-230``
+    # builds the timed server from the same eight keys, so a key that drifts here
+    # (or a default that flips upstream) is visible in the payload and caught by
+    # ``tests/test_accuracy_engine_config_parity.py``.
+    engine_config = {
+        "device": "cpu",
+        "dtype": "float32",
+        "max_model_len": 2048,
+        "max_num_seqs": 16,
+        "max_num_batched_tokens": 2048,
+        "kvcache_block_size": 32,
+        "num_kvcache_blocks": 256,
+        "enforce_eager": True,
+        # Explicit False, never inherited: ``mini_vllm/config.py:47`` defaults
+        # this to True, while every timed case runs cache-off (``scripts/run_gate.py``
+        # appends ``--no-prefix-cache`` to the ``BenchServer`` command and the
+        # comparison records ``config.prefix_cache: false``).  Left implicit, the
+        # 12/12 certificate described an engine the perf gate never timed.
+        "enable_prefix_caching": False,
+    }
+    engine = LLMEngine(str(model), **engine_config)
 
     started = time.perf_counter()
     cases = []
@@ -173,6 +184,11 @@ def main() -> None:
         "model_sha256": actual_model,
         "golden_sha256": sha256_file(Path(ARGS.golden)),
         "mode": "approx" if ARGS.allow_approx else "exact",
+        # What the verdict was measured on.  Until this key existed the payload
+        # named the model and both hashes but never the engine, so a certificate
+        # for a cache-ON engine could sit in the archive beside a cache-OFF timed
+        # run and nothing could tell them apart.
+        "engine_config": dict(engine_config),
         "exact": exact,
         "total": total,
         "token_agreement": agreement,

@@ -40960,11 +40960,13 @@ doc 测试（`tests/test_check_evidence.py`、`test_check_evidence_doc_links.py`
 - **G（correctness/tests）**：A26 同族缺陷（本轮落地的这条），带实测红先、三个变异与真实副本 bite；另把整族重新数了一遍（见 §7.392.F 的订正）。
 - **H（release engineering）**：**封死**。`--commit` 的 sweep 拒绝（`:1825-1835`，`commit_sweep_violations` `:1398`）已经落地并有 `tests/test_prelease_publish_commit_scope.py` 钉住；「无 `--commit` 也写 published 戳」是**文档化的发布步**（`docs/CYCLE_RUNBOOK.md:208` 就是裸跑 `--run-id` 再 `git add -A && git commit`），并由 `tests/test_prelease_publish_run_tree.py:307-313` 钉住；把戳挪到拒绝之后要同时挪 `changed` 采集（`:1781`），是两个变量。
 
-TL 的判定是 `APPROVED:p-082950-lane-g`，其余 7 条不批：A/B/C/D/E 是算术封闭（A 与 D 的上限还落在零假设带内）；F 是真缺陷但落在 TIMED 文件（`benchmarks/check_accuracy.py` 在 `scripts/land_verified.py` 的 `TIMED_FILES` 里，G3-N 类）且要跑门禁，不是一个 no_gate 轮次能收的；H 已封死。
+TL 的判定是 `APPROVED:p-082950-lane-g`，其余 7 条不批：A/B/C/D/E 是算术封闭（A 与 D 的上限还落在零假设带内）；F 是真缺陷且修它要动计时路径（`scripts/run_gate.py` 里起 `benchmarks/check_accuracy.py` 的那条命令），必须走门禁轮，不是一个 no_gate 轮次能收的——原先写的「在 `scripts/land_verified.py` 的 `TIMED_FILES` 里」是幽灵引用，订正见 §7.392.F；H 已封死。
 
 #### §7.392.F 未批准但已复核的真发现（下一轮的现成入口）
 
 **lane F：`--accuracy` 认证的是另一套引擎配置。** `scripts/run_gate.py:752-773` 起 `benchmarks/check_accuracy.py` 时只传 `--repo/--model/--golden/--out/--threads`，该脚本在 `benchmarks/check_accuracy.py:103-113` 构造 `LLMEngine(..., enforce_eager=True)`，**不传 `enable_prefix_caching`**，于是继承 `mini_vllm/config.py:47` 的默认 `True`；而计时侧 `scripts/run_gate.py:475` 恒加 `--no-prefix-cache`，`benchmarks/bench_gate.py:229` 把它翻成 `False`，记录里写死 `"prefix_cache": False`（`:619`）。两条路径的行为确实不同：cache 关时 `block_manager.can_allocate` 提前返回 `0/-1`（`:143`）、`hash_blocks` 立即返回（`:219`）。lane F 实测这个改动在 12 条 golden 上**数值惰性**（caching on == off == golden，12/12 逐 token 相同），所以它是「把认证范围对齐到被测对象」，不是改判据。**下一轮第一顺位**：单变量、需要门禁轮（TIMED 文件）+ 一条不加载模型的新测试（recorder 断言 `enable_prefix_caching is False`）。
+
+**订正（100015 轮）**：上一条与 TL 段曾把 `benchmarks/check_accuracy.py` 说成在 `scripts/land_verified.py` 的 `TIMED_FILES` 里，那是**幽灵引用**——两者在本仓库都不存在（`git ls-files` 为空，`git log --all -- scripts/land_verified.py` 为空）。仓库里唯一成文的 TIMED 元组是 `benchmarks/results/gates/075006/nonperf_landing_inventory.py:17` 的一行字面量：`mini_vllm/`、`benchmarks/bench_gate.py`、`scripts/run_gate.py`——`benchmarks/check_accuracy.py` 并不在其中。门禁仍然必须跑，但理由是另一条：修复要改 `scripts/run_gate.py`，它确实在这三个路径里。另记一条 A198 的边界：它只把旗标绑到**存在**的解析器，引用了不存在的脚本时按「外部程序」跳过，所以「手册引用幽灵文件」这类错误它不拦。
 
 **lane G 的订正（本轮同时修正 §7.391 的两处计数）。** 用 AST 复扫：`scripts/check_evidence.py` 的 docstring 里声明 `A##-slug` 却从不 `add()` 的 token 在本轮修完后剩 **15 个**，其中 **13 条是真臂**（A24、A25、A27–A35、A38、A39）、2 个不是臂（`A123-something` 是示例、`A156-era` 是散文）。所以 §7.391.A / §7.391.F 里「20 条 / 还有 19 条」是**高估**：A87/A88/A90/A91/A94 其实都 emit 了自己的 `-unreadable` id（`:9262`/`:9434`/`:9639`/`:9761`/`:10001`）。修掉 A22、A26 之后，这一族还剩 **13 条**。另一处元审计盲区也在此订正：`check_arm_id_emission` 比的是**臂前缀**（`emitted.add(tag.value.split("-")[0])`，`:22192`），所以 `A26-ledger-index-drift` 就能满足一条同时承诺 `A26-ledger-index-unreadable` 的 docstring——`counts=[304,341,304,0]` 的正确读法是「0 条臂既没声明也没发」，不是「比对了 0 条臂」；下一轮请以这份 AST 清单为准，不要以 docstring 声明为准。
 
@@ -40982,3 +40984,76 @@ TL 的判定是 `APPROVED:p-082950-lane-g`，其余 7 条不批：A/B/C/D/E 是�
 doc 测试（`tests/test_check_evidence.py`、`test_check_evidence_doc_links.py`、`test_check_evidence_document_references.py`、`test_check_evidence_markdown_table.py`）按 A6 的顺序在**账本行与九份投影落盘之后**重跑，读数记在 `benchmarks/results/gates/082950/pytest.json` 的 `doc_tests_rerun` 与 `no_gate.json` 的 `test_suite.doc_tests_rerun`：门禁目录先于账本行存在时 `test_repo_gate_dirs_pass` / `test_repo_gate_dirs_exit_zero` 会红（§7.390 记下的 A6 顺序，不是代码缺陷），行落盘后同一组文件恢复全绿。
 
 锁在本轮结束时释放，`main` 未被触碰（`main` 仍在 882232ae）。
+
+## §7.393 100015：把 12/12 认证的引擎钉到被测对象上（no_gate 轮，落 lane F）
+
+**本轮只落一条，且不烧门禁。** 八条 lane 全部返回（8/8 结构化 JSON），TL 判 `APPROVED:p-100015-lane-f`。缺陷是：`benchmarks/check_accuracy.py` 起引擎时不传 `enable_prefix_caching`，于是静默继承 `mini_vllm/config.py:47` 的默认 `True`，而三个计时 case 全部在 cache 关的路径上跑。修法不是改判据，而是把「认证的是哪台引擎」变成显式、被记录、被测试钉住的事实。
+
+### §7.393.A 单变量
+
+改动面三处，全部在非计时路径上：`benchmarks/check_accuracy.py:108-124` 用一份 `engine_config` 字典显式构造 `LLMEngine`（九键；其中八个字面值与计时侧 `benchmarks/bench_gate.py:219-230` 的 `LLMEngine(...)` 逐个相同，第九键 `enable_prefix_caching` 钉成字面 `False`，不再继承默认）；`:191` 把 `dict(engine_config)` 写进 payload；新增 `tests/test_accuracy_engine_config_parity.py`（5 条测试，不加载模型）逐键比对两个构造点、钉住字面 `False`、并钉住 `scripts/run_gate.py:469-476` 里给计时服务器的那条命令行含关缓存旗标（该旗标由 `benchmarks/bench_gate.py:47` 定义，`:229` 翻成 `not ARGS.no_prefix_cache`）。
+
+**没有第二个变量**：阈值、三个 case、golden token id、采样器、计时服务器、记录字段全部未动。计时路径一个字都没改——`git diff --stat 3fc1a023 -- mini_vllm/ benchmarks/bench_gate.py scripts/run_gate.py` 输出 0 行。第一版修法曾改成在 `scripts/run_gate.py` 的命令行里显式加旗标，改完发现那样就把修复塞进了 TIMED 文件（见 §7.393.E），已 `git checkout -- scripts/run_gate.py` 撤回。
+
+### §7.393.B 红先与绿（实测，不是假设）
+
+`git stash push -q -- benchmarks/check_accuracy.py`（只留新测试文件、退回到未修状态）后 `python -m pytest tests/test_accuracy_engine_config_parity.py -q` 读 **`4 failed, 1 passed in 0.20s`**：
+
+- `test_accuracy_engine_names_every_timed_key` 红——树里没有 `engine_config` 字典可比；
+- `test_shared_literal_values_agree` 红——八个共享字面量根本取不到；
+- `test_prefix_cache_is_off_on_both_sides` 红——accuracy 侧没有那个字面 `False`（计时侧那条断言在改前就成立，所以它红的原因只是半边）；
+- `test_accuracy_payload_records_the_engine_it_built` 红——payload 里没有 `engine_config` 键；
+- `test_accuracy_script_still_parses` 绿——它只证明改完的脚本还能 `--help`，两棵树都绿，是**对照**而不是证词。
+
+改完同文件 `5 passed in 0.24s`。四条红是四个独立证人：键集合、字面值、缓存开关、payload 记录，缺哪一样都单独红。
+
+### §7.393.C 实测惰性（这是它能进 no_gate 轮的根据）
+
+真机跑改后的脚本（cache 关、模型与 golden 都用仓库里的真件）：`PASS: exact=12/12, token_agreement=1.0000, invalid=0`，20.2 s，payload 的 `engine_config` 是 `{device: cpu, dtype: float32, enable_prefix_caching: false, enforce_eager: true, kvcache_block_size: 32, max_model_len: 2048, max_num_batched_tokens: 2048, max_num_seqs: 16, num_kvcache_blocks: 256}`。
+
+数值惰性不是本轮才测的：082950 轮的 lane F 已把同一组 12 条 prompt 在 cache on / cache off / golden 三方比过，逐 token 相同（§7.392.F）。本轮我在改后的树上重跑了 cache 关这一侧，仍然是 12/12。所以这次改动不改变判据的任何一位——它改变的是「判据描述的是哪台引擎」。这也是它为什么能以 `no_gate` 落地：一个可证惰性的改动，`perf_index` 恒为 1.0，过不了 1.03 的门禁 bar，而它要修的正是「归档里看不出认证对象」这件事。
+
+### §7.393.D 现场：payload 修前/修后
+
+修前 payload 共 18 个键：`schema_version`、`kind`、`started_at`、`duration_s`、`repo`、`git_commit`、`git_branch`、`git_dirty`、`model`、`model_sha256`、`golden_sha256`、`mode`、`exact`、`total`、`token_agreement`、`invalid`、`cases`、`passed`——**没有一处提引擎**。修后多一个 `engine_config`（9 键）。这就是缺陷的现场：`scripts/check_evidence.py` 的十二条 accuracy 臂即使全部跑一遍，也说不出这份 12/12 是哪台引擎挣的（该文件全文不提 `engine_config`，也不提 `enable_prefix_caching`）。缺陷能活这么久，不是因为没人查，而是因为要查的东西没被写下来。
+
+### §7.393.E 为什么这不烧门禁（并订正 §7.392.F 的末句）
+
+§7.392.F 的订正段末句写的是「门禁仍然必须跑，但理由是另一条：修复要改 `scripts/run_gate.py`，它确实在这三个路径里」。**这句在落地版本上不成立**，必须订正：本轮最终采用的修法不碰 `scripts/run_gate.py`，而是把配置钉在认证脚本内部、再用一条测试把两侧连起来。
+
+仍然成立的只有一半：仓库里唯一成文的 TIMED 三元组是 `benchmarks/results/gates/075006/nonperf_landing_inventory.py:17` 的一行字面量（`mini_vllm/`、`benchmarks/bench_gate.py`、`scripts/run_gate.py`），`benchmarks/check_accuracy.py` 与 `tests/` 都不在其中；`scripts/land_verified.py` 与 `TIMED_FILES` 在本仓库依然不存在（幽灵引用，见 §7.392.F 的订正）。所以「改 run_gate 才要门禁」这句话是对的，只是本轮不必改它。
+
+留给后面的判据（这条比修好的代码更值得抄）：**修「A 描述的对象不是 B」这类缺陷，应该改 A 的描述，而不是改 B**。计时脚本一直是对的（它从头就传关缓存旗标），错的是认证脚本没跟上；把修复放进计时脚本，等于为了让两份配置一致而去动被测对象——那才会把惰性改动推进 1.03 的 bar 里，物理上过不去。唯一要守的底线是：A 不在 TIMED 集合里，且改动可证惰性（§7.393.B / §7.393.C）。
+
+### §7.393.F 八条 lane 的算术账（五条封死，三条给缺陷）
+
+- **A（scheduling/batching）**：把 b8 一步里的 Python 面全量测了——`plan_kv_mirror` 31 µs + `prepare_decode` 150 µs + `prepare_sample`/seeds/bans 86 µs + `Scheduler.schedule`/`postprocess` 63 µs = **330 µs/步**，对 ~100.7 ms 的一步是 0.33%（b1 是 180 µs/步，prefill 每次前向 444 µs / 3.0 s）⇒ index ~1.002，落在零假设带内。结构上也没得批了：b8 的 140/140 个 layer-step 全走镜像批量 SDPA，b1 的 140/140 全走 paged 零拷贝视图，`hash_blocks` 在 cache 关时本来就直接返回（`block_manager.py:219-220`）。只有形状真的撞上调度判定（batch > 16、KV 池小到 `can_append` 失败、prefill/decode 混批）才值得重开。
+- **B（attention/KV）**：`prefill_512` 是**一个** 512-token chunk（那几次 64-token 调用是 `model_runner.py:196-200` 的 warmup）。真实 gate step 内测：总 926–935 ms，其中 SDPA 110–118 ms（11.8–12.6%）、`store_kvcache` 25.4 ms（2.7%）、linear/MLP 668–677 ms（72%）。prefill 是 GEMM-bound：把 prefill 注意力**全删**（已不保数值）才 1.17×、单 case 折 index 1.054；bit-exact 的核已经没有了（注意力在 8 线程上已跑 ~274 GFLOPS，`attention.py:219-251` 在 `is_causal=True` 时 mask 已是 `None`，强行 contiguous q/k/v 实测 935.2 vs 926.1 ms 无差别，`MINI_VLLM_KV_MIRROR_MB=0` 实测 930.65 vs 923.48 ms，说明镜像在 prefill 里是免费的）。
+- **C（linear/GEMM）**：首次把 prefill 定价：body = 2·512·(4096+6144+3072+2048)·1024·28 = **451.0 GFLOP**，两次实测壁钟 915/937 ms，其中 `_linear` 662/674 ms（72%）、attention 143/146 ms（16%）、head 13 ms（1.4%）⇒ prefill GEMM 实际 **681/669 GFLOP/s = 8 核 Zen2 fp32 FMA 屋顶（768 GFLOP/s）的 87–89%**。所以 prefill 是算力屋顶 bound，不是 b1/b8 那种 53.1 GB/s 的读墙 bound；即使 GEMM 完美也只省 11% × 72% = 8%（index ~1.026，仍在 bar 下）。2.384 GB 流里没有一处废弃或重算，head 就算归零也只占 1.4%。
+- **D（memory/capacity）**：计时区内**没有** major fault，但每一轮都在为 KV 池的首次触碰付账：每 token 224 KiB（2·28·8·128·4 B），`decode_b1` 56 faults/步（896/轮）、`prefill_512` 连续五次调用每次都 28,672 faults（112 MiB）而 RSS 从 2949 爬到 3289 MB（+112 MB/次）——因为 `kv_cache` 是 `torch.empty`（`model_runner.py:271`），页是惰性 fault 的，而 FIFO block 列表在一次 gate pass 内根本转不满 256 块的池（`run_gate.py:674` 的 burn-in 只覆盖 ~656 / 8192 token-slot）。`kv_cache.fill_()` 把下一次调用的增量打到 0（RSS +1.35 GB），这就是归因。按实测 2.115 µs/fault（loadavg 67 下偏高）算，这张账单是 prefill_512 的 1313 ms 里的 61 ms、b8 的 4.2 s 里的 17 ms、b1 的 1.34 s 里的 1.9 ms ⇒ **index ≤ 1.017，现实值 1.005**；要 1.03 得让 prefill ×1.0927 = 122 ms，是整个 fault 账单的两倍。
+- **E（decode/sampling）**：两个没定价的面被关掉。(1) 计时区里 harness 自己的记账（`perf_counter` + 逐输出 dict 循环，`bench_gate.py:154-165`）是 b1 0.47 µs/步、b8 1.39 µs/步，对 ~101 ms 一步是 0.0014%，上限 index 1.0000005。(2) `prefill_512` 自己的 host 路径合计 1.05 ms（`prepare_prefill` 0.383、sampler 0.437、`wide_prefill_applies` 0.073、schedule 0.046，其余各 ≤0.045）= 已记录的 852.4 ms TTFT 的 0.12%，上限 1.0004。唯一新账是 prefill 的 KV store：512 行用 `index_copy_` 散着写（`attention.py:61-78`），而新 prefill 的槽位本就是一段升序 run——0.222 vs 0.056 ms/layer（4.0×，28 层 = 4.6 ms = TTFT 的 0.54%）⇒ index 贡献 ~1.0018，仍在 gate 自己的 MDE 下。
+- **F（methodology）**：本轮批准并落地，见 §7.393.A–D。
+- **G（correctness/tests）**：A33 同族缺陷（`check_dashboard_chain` 声明 `A33-dashboard-chain-unreadable` 却只 `chain_counts[4] += 1` 后 return），红先方案与三条测试已就绪，**本轮不批**——一个轮次只落一个变量。见 §7.393.G。
+- **H（release engineering）**：失败的 push 不会重试（`prelease_publish.py:1836-1845` 的 push 在 `if not changed:` 的 else 里，重试看到干净树、打印 `nothing to commit`、退出 0），已在仓库外用真实 `main()` + 桩 git 层复现，**本轮不批**。见 §7.393.G。
+
+### §7.393.G 未批但已复核的真发现（下一轮的现成入口）
+
+**lane G：A33 的 fail-open。** `scripts/check_evidence.py:3855` 的 `check_dashboard_chain` 在 docstring 里声明 `A33-dashboard-chain-unreadable`，并在 `:3892-3894`（json `OSError`/`ValueError`）与 `:3895-3898`（`cycles` 不是 list 或为空）两个「什么也没读到」的分支里只 `chain_counts[4] += 1` 然后 return，从不 `add()`。读数：真实归档上 `counts=[1,1222,3667,3667,0]`、findings 0、PASS。bite 实测：把真实 `dashboard.json` 拷出来截断到 40000 字节后 `counts=[0,0,0,0,1]`、findings 0，而打印行 `0 board(s) considered, 0 row(s), 0 value(s) ... 1 unreadable` 与一棵从未发布的树完全一样。`tests/test_check_evidence_dashboard_chain.py:109` 现在**钉住的正是这个 fail-open**（空 cycles 时 `rep == []`）。下一轮第一顺位：三个 hunk、翻一条测试、加两条测试。
+
+**lane G 的族计数（本轮复核，未变）**：AST 复扫 `scripts/check_evidence.py`，docstring 声明 `A##-slug` 却从不 `add()` 的 token 仍是 **15 个，其中 13 条是真臂**（A24、A25、A27–A35、A38、A39），2 个不是臂（`A123-...` 是示例、`A156-era` 是散文）。修完 A33 之后还剩 **12 条**。元审计盲区照旧：`check_arm_id_emission` 比的是臂前缀（`:22213` 的 `emitted.add(tag.value.split("-")[0])`），所以 `A266` 读 `[304,305,304,0]`，而按完整 id 比会点名 22 条未 emit 的声明。
+
+**lane H：发布链的退出码谎报。** `scripts/prelease_publish.py` 在 `:1781` 采集 `changed`、`:1652-1662` 写 published 戳、`:1836-1845` 只在 `if not changed:` 的 else 分支里 push。一次失败的 `git push` 会在本地 commit 之后抛 `SystemExit`（`:128-132`），留下「有 commit、记录说已发布、远端没有」的状态；对同一个 run id 重跑 `--commit --push` 看到干净树，打印 `nothing to commit`、**push 一次都不执行**、退出 0。仓库外已用 `/tmp/repro_push.py`（真实 `main()` + 桩 git 层）复现：run 1 抛 `SystemExit`，调用序列 `[add, commit, push]`；run 2 rc=0，序列 `[]`。只有 `check_release_state` 的 `ahead_by` 能暴露它。修法是把 push 移出 else，但这会改变 no-op 重跑的退出码语义，需要自己的测试，故留到下轮。
+
+**A317 的边界（复核，未变）**：`regenerated_artifacts_by_publish` 的排除对刚发布的行走空——A317 锚在「最后一次改动账本文件的那个 commit」（cycle 分支 tip），而不是 `published.final_head`（它的子 merge）或 publish commit（孙）；`no_gate.json` 里也没有 `regenerated_artifacts_by_publish` 键。082950 的 diff 因此包含 9 份重生成的投影，这是该行确实漏报 changed_files 的后果，不是 A317 算错。
+
+**携带（未批、未变）**：`linear.py:109` 面板缓存键不含 shape/stride（正确性，+2.35 µs/步）；`attention.py:184-193`/`:343` 的 `-1` 空洞（TIMED 内，需门禁窗口）；`embed_head.py:72` 的 `_panel_plan` 缓存（TIMED 内、1.000061）；容量悬崖（`mirror_seqs=8` 与 `_BMM_PANELS=8` 使 M=9 掉出面板路径，实测 2.22×；gate 无 >8 用例）；`scheduler.py:179` 无测试防御分支；A273 声明 A16 却报 A17；`check_ledger_index` 同一函数里还有两处静默返回（`:3099-3102` 的 `listdir` OSError 由 A10 名义上拥有；`:3106-3114` 的非对象账本行被跳过，会让 `count` 差异被误记成 `A26-ledger-index-drift` 而不是「某一行读不懂」）。
+
+### §7.393.H 时间盒与读数
+
+全量 `python -m pytest -q`：`4988 passed, 1 xfailed, 1 warning in 1245.15s`（`1245.15s`），日志 `dsh_output/cycle-100015/pytest_full.log`，读数同时写进 `benchmarks/results/gates/100015/pytest.json` 与本轮 `no_gate.json` 的 `test_suite`。
+
+doc 四件套按 A6 的顺序在**账本行与投影落盘之后**重跑：`89 passed in 176.08s（0:02:56）`。
+
+`python3 scripts/check_evidence.py` 落盘后：`ERRORS: 0 (0 baselined, 0 new); WARNINGS: 521; RESULT: PASS`——与落盘前**同数**。这一点值得单独记：本轮账本行与产物已经在树里，而 521 一条没涨，因为 `no_gate.json` 的 `changed_files` 把 `publish` 会重写的九份投影也逐个列了出来，A317 因此认定「覆盖」。此前每一轮 no_gate 行（含 082950）都只列自己author的八个文件，于是每次发布后都必然多出一条 A317；现在最新的那条 A317 仍是 082950 的（`a6328aff..7ca9c1cd`，9 条投影缺席），它是历史行，不是本轮引入。本轮新增的 doc 段落没有再添 A198——凡是引用关缓存旗标的句子都同时点了定义它的 `benchmarks/bench_gate.py`，A198 因此能把旗标绑到一个真实解析器上。
+
+时间盒如实记：锁在 10:00:15 拿到（TTL 30 分钟，中途心跳续期），本轮墙钟 **54 分钟（3248s）**，超出 30 分钟的时间盒，超时几乎全部由全量测试 `1245.15s` 造成——本轮是 no_gate，没有门禁、没有微基准，唯一的顺序依赖是「全量测试必须在门禁目录缺席时跑」（§7.390 的 A6），而它必须在本轮产物落盘之前跑完。`main` 未被触碰（仍是 `882232ae`），`prerelease` 从 `3fc1a023` 前进到本轮的 `--no-ff` merge；`no_gate` 轮不产出 `versions/vNNN`，`perf_index=1.0` 只表示**未测量**，`b8_tok_s` 沿用 v011 的冻结值 78.7643590802359，不是读数。
