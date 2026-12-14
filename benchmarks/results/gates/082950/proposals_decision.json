@@ -1,0 +1,156 @@
+{
+  "run_id": "082950",
+  "cycle": "082950",
+  "branch": "bench-dev-improved-082950-agent1",
+  "base_sha": "a6328aff372b1dfa18d6b3dc36303054f2017377",
+  "dispatched": 8,
+  "returned": 8,
+  "no_proposal_returned": [],
+  "note": "Eight read-only lanes were dispatched in one message and 8/8 returned structured JSON (no absences). A/B/C/D/E are arithmetically closed 'no constructible variable' verdicts: every lane's measured upper bound is far below the 1.03 bar, and two of them (A's 1.00257, D's 1.0201) sit inside the A/A null band 0.9694-1.0290. This round the lanes measured rather than read: C compared the shipped b1 GEMM against a pure torch.sum of the same 1.762 GB (53.4 vs 53.1 GB/s -- at the wall), B probed the one uncovered SDPA mapping with an interleaved A/B (grouped-bmm 0.108-0.113 ms vs native 0.129-0.134 ms, not bit-exact), D re-ran a profile_memory census and attributed only ~416 B/step to model_runner, E re-used the in-situ stub probe (0.36868/0.44844 ms per step = 20.0%/15.4% of the needed 3%), F found a real defect, G found the A26 fail-open, H closed both its carrying items by code and by pinned test. Two real defects (F, G) and one deliverable: TL approved p-082950-lane-g because it is the same file, same family and same red-first recipe as last round's A22, it is provably inert on the healthy tree, and its existing test pins the fail-open; F is real but lands in a TIMED file and needs a gate round, so it is deferred as next round's first entry.",
+  "lanes": [
+    {
+      "id": "p-082950-lane-a",
+      "role": "scheduling/batching",
+      "verdict": "closed",
+      "finding": "The four scheduler decision points are unbound in every gate case on this tree (0 preemptions, 0 can_append failures, 16 seqs use 8 blocks, 216/256 blocks free), so deleting the ENTIRE lane is index 1.00257 -- inside the A/A null band 0.9694-1.0290. CLOSED_DOORS.md:20 prices the whole host side at 0.504 ms => index 1.0081*, and scheduler.py:179 is a correctness-only raise reachable only by out-of-bounds direct calls. No constructible variable."
+    },
+    {
+      "id": "p-082950-lane-b",
+      "role": "attention/KV",
+      "verdict": "closed",
+      "finding": "b8 costs 237-238.5 us/layer (view 10.9-16.1 + libtorch SDPA 168.5-184.6 + paged index_copy_ 18.9-30.4 + mirror index_copy_ 18.9-27.1) = 6.63-6.68 ms/step, so deleting every value-preserving part is index 1.0053-1.0064 and even the correctness-breaking deletion only 1.0228-1.0242. The one untried rewrite (grouped-bmm GQA, measured 0.108-0.113 ms vs native enable_gqa 0.129-0.134 ms) is ~15% of the attention block = index ~1.0026 and is NOT bit-exact against libtorch SDPA. The decode-time paged scatter cannot be parked: _rebuild_mirror_row (model_runner.py:374-394), the >8-seq/mixed-length gather fallback (attention.py:340-346) and prefix-on prefill all read the paged cache."
+    },
+    {
+      "id": "p-082950-lane-c",
+      "role": "linear/GEMM",
+      "verdict": "closed",
+      "finding": "b1 is at the read wall first-hand this window: the 28-layer body stream (1.762 GB) runs 33.01 ms = 53.4 GB/s while a pure torch.sum over the SAME bytes is 33.20 ms = 53.1 GB/s, and the whole 2.384 GB linear stream is 43.47 ms vs 44.18 ms to merely read it => 0 ms recoverable short of reading fewer bytes (quantization = accuracy-closed). b8 is at the M=8 sgemm platform (113-115 GFLOP/s measured vs 139.2 platform); the only uncovered mapping (M=8 split into 8x M=1 panel bmms, linear.py:116) measured 1.023x SLOWER (2.176 -> 2.227 ms). Remaining linear.py:109 / embed_head.py:72 items are correctness (2.35 us/step, 6.82 us/step)."
+    },
+    {
+      "id": "p-082950-lane-d",
+      "role": "memory/capacity",
+      "verdict": "closed",
+      "finding": "The ceiling is arithmetic, not a null measurement: freeing 100% of the cited allocation work gives b8 1.0088 / b1 1.0012 / prefill 1.0511, whose geometric mean is 1.0201 -- below the 1.03 bar and below the gate's own MDE. A one-step profile_memory census on this tree attributes only ~10-13 allocation events / ~416 B per step to model_runner (the 63.19 MiB is per-layer kernel churn), so the lane's own maximum is 1.00000006. The dense KV mirror is already a preallocated reused buffer (model_runner.py:319-328) read zero-copy (attention.py:326-339)."
+    },
+    {
+      "id": "p-082950-lane-e",
+      "role": "decode/sampling",
+      "verdict": "closed",
+      "finding": "The whole non-model surface (schedule + postprocess + prepare_decode/sample/seeds/bans/block_tables + every _to_device + tolist + the sampler tensors) measures 0.36868 ms/step at b1 and 0.44844 at b8 against the frozen 63.4455/99.69 ms denominators = 20.0%/15.4% of the saving a 3% win needs; deleting 100% of it ceilings at index ~1.0034. 74.3%/67.9% of that surface is the one mandatory greedy argmax (sampler.py:167). The only removable vehicle is the closed 'greedy sampling metadata overhead' door, worth index 1.00137."
+    },
+    {
+      "id": "p-082950-lane-f",
+      "role": "benchmark methodology",
+      "verdict": "defect-deferred",
+      "finding": "REAL DEFECT, NOT THIS ROUND: the accuracy subprocess certifies an engine configuration the perf gate never times. scripts/run_gate.py:752-773 passes only --repo/--model/--golden/--out/--threads to benchmarks/check_accuracy.py, whose LLMEngine(...) at check_accuracy.py:103-113 does not pass enable_prefix_caching and therefore inherits mini_vllm/config.py:47's default True, while the timed servers are hard-pinned --no-prefix-cache (run_gate.py:475) and the record writes \"prefix_cache\": False (:619). The two paths differ in code (block_manager.can_allocate early-returns 0/-1 at :143 and hash_blocks returns at :219 when caching is off), so a candidate that only corrupts the cache-disabled path can bank a fast perf_index and a green 12/12 from a different object. Measured numerically inert today (12/12 golden token ids identical with caching on, off and golden), so it re-scopes coverage without moving a number. Deferred because benchmarks/check_accuracy.py is in TIMED_FILES and needs a gate round plus a new no-model test."
+    },
+    {
+      "id": "p-082950-lane-g",
+      "role": "correctness/tests",
+      "verdict": "defect-approved",
+      "finding": "A26 in check_ledger_index (def :3045) declares A26-ledger-index-unreadable at :3061 and that string appears nowhere else in the tree: all three unreadable branches (:3086-3090 unparsable index, :3093-3097 index is not an object, :3121-3126 runs is not a list) only do index_counts[3] += 1 and return, so RESULT (derived from rep alone) prints PASS over zero compared values. Truncating the real ledger-index.json, replacing it with a list, or replacing runs with an object each printed `0 index(es) considered, 0 value(s) re-derived ... 1 unreadable` and PASS -- the first two byte-identical to a checkout that never published. tests/test_check_evidence_ledger_index.py:100-104 pins the fail-open (rep == []). Also corrected the family count by AST: 13 arms remain, not 19/20, and A266 compares only the arm prefix (:22192) so the suffix blindness hides the family."
+    },
+    {
+      "id": "p-082950-lane-h",
+      "role": "release engineering",
+      "verdict": "closed",
+      "finding": "Both carrying items die on inspection. (1) The --commit sweep refusal is already landed: is_derived_artifact/commit_sweep_violations at prelease_publish.py:1393/:1398, preflight :1825-1835 exiting 3 before any git add, pinned by tests/test_prelease_publish_commit_scope.py. (2) The 'stamp without --commit' observation is the DOCUMENTED publish step, not a defect: main() :1651 `if args.run_id and not args.check:` calls stamp_run_tree at :1652, which is exactly docs/CYCLE_RUNBOOK.md:208's bare `prelease_publish --run-id <id>` followed by `git add -A && git commit`, and tests/test_prelease_publish_run_tree.py:307-313 pins it. Gating the stamp on --commit would red that test and leave every documented publish unstamped. The stale/unfrozen twin needs the stamp (:1652) and the changed capture (:1781) to move together."
+    }
+  ],
+  "kind": "no_gate",
+  "decision": "rejected",
+  "passed": false,
+  "perf_index": 1.0,
+  "b8_tok_s": 78.7643590802359,
+  "b8_basis": "unchanged; the accepted v011 level = benchmarks/results/versions/v011/manifest.json cases.decode_b8.candidate (78.7643590802359 tok/s). No gate was run this round, so this is the frozen version's number, not a measurement.",
+  "approved_proposal": "p-082950-lane-g",
+  "one_variable": "WHERE an unreadable A26 subject goes, not what counts as unreadable and not any number. `check_ledger_index` keeps its three readability tests, its counter semantics (`index_counts[0] = 1` stays after the `runs` type gate, so a not-a-list `runs` still reports `[1,0,0,1]` and the other two branches `[0,0,0,1]`), its `(created_at, run_id)` order, its 1.03 bar comparison and its absent-index early return; the only change is that each of the three branches that bumps `index_counts[3]` now also calls `add(...)` with the `A26-ledger-index-unreadable` code its docstring has always promised, naming the level that could not be read. No threshold, tolerance, denominator or population moves; the healthy tree's '1 index(es) considered, 1223 value(s) re-derived, 1223 matched, 0 unreadable' is unchanged.",
+  "main_touched": false,
+  "failure_reasons": [],
+  "proposals": {
+    "approved": "p-082950-lane-g",
+    "filed": [
+      "p-082950-lane-a",
+      "p-082950-lane-b",
+      "p-082950-lane-c",
+      "p-082950-lane-d",
+      "p-082950-lane-e",
+      "p-082950-lane-f",
+      "p-082950-lane-g",
+      "p-082950-lane-h"
+    ],
+    "record": "benchmarks/results/gates/082950/proposals_decision.json"
+  },
+  "filed": [
+    "p-082950-lane-a",
+    "p-082950-lane-b",
+    "p-082950-lane-c",
+    "p-082950-lane-d",
+    "p-082950-lane-e",
+    "p-082950-lane-f",
+    "p-082950-lane-g",
+    "p-082950-lane-h"
+  ],
+  "lane_count": 8,
+  "record": "benchmarks/results/gates/082950/no_gate.json",
+  "not_approved": [
+    "p-082950-lane-a",
+    "p-082950-lane-b",
+    "p-082950-lane-c",
+    "p-082950-lane-d",
+    "p-082950-lane-e",
+    "p-082950-lane-f",
+    "p-082950-lane-h"
+  ],
+  "approved": {
+    "id": "p-082950-lane-g",
+    "note": "只批 G：把 A26 的三条 unreadable 分支从「只加计数器」变成各自 add(...) 一条 A26-ledger-index-unreadable ERROR，点名读不懂在哪一层，并把 docstring 里「清单不存在 ⇒ 静默」与「清单存在但读不懂 ⇒ ERROR」的边界写清。三条 hunk 在同一函数内，外加一条既有 fail-open 测试翻转、两条新测试、§7.392。计时路径一行未改。",
+    "landed": {
+      "files": [
+        "scripts/check_evidence.py",
+        "tests/test_check_evidence_ledger_index.py",
+        "docs/CYCLE_RUNBOOK.md"
+      ],
+      "what": "check_ledger_index 的三条 unreadable 分支（:3086-3090 解析失败、:3093-3097 清单不是对象、:3121-3126 runs 不是 list）各自 add(rep, \"dashboard\", \"ERROR\", \"A26-ledger-index-unreadable\", ...) 并写明读不懂在哪一层；docstring :3063-3071 补上「unreadable 是 ERROR 不是 skip、只有清单不在盘上才静默返回」；index_counts[0] = 1 留在原处（:3117），三条分支的计数器语义一个字没变（[0,0,0,1] / [0,0,0,1] / [1,0,0,1]）。tests/test_check_evidence_ledger_index.py 的 _tree 增加 raw= 参数，test_an_index_without_runs_is_unreadable 从钉住 `rep == []` 翻转为断言 finding，新增 test_a_truncated_index_is_unreadable_not_absent 与 test_a_listing_that_is_not_an_object_is_unreadable（6 → 8 条）；§7.392 记录缺陷表、修法、红绿、变异、真实产物 bite 与族账更正。"
+    }
+  },
+  "deferred_findings": [
+    {
+      "lane": "F",
+      "finding": "The accuracy gate certifies an engine configuration the perf gate never times: benchmarks/check_accuracy.py:103-113 builds LLMEngine(..., enforce_eager=True) with no enable_prefix_caching, inheriting mini_vllm/config.py:47's default True, while scripts/run_gate.py:475 always appends --no-prefix-cache (benchmarks/bench_gate.py:229 -> False) and the record writes the literal \"prefix_cache\": False (:619). The paths differ in code (block_manager.can_allocate early-returns 0/-1 at :143, hash_blocks returns at :219 when caching is off), and check_accuracy.py's payload records no engine configuration at all, so nothing in the archive can reveal the mismatch. Measured numerically inert today (12/12 golden token ids identical with caching on, off and golden), so it is a coverage-scope fix, not a verdict change. NEXT ROUND'S FIRST ENTRY; needs a gate round because benchmarks/check_accuracy.py is in TIMED_FILES (G3-N class) plus a no-model recorder test asserting enable_prefix_caching is False."
+    },
+    {
+      "lane": "G",
+      "finding": "Family bookkeeping corrected: an AST scan over scripts/check_evidence.py finds 15 docstring `A##-slug` tokens that no add() emits, of which 13 are real arms (A24, A25, A27-A35, A38, A39) and 2 are not (A123-something illustrative at the docstring of check_id_citation, A156-era prose in check_provenance_identity). A87/A88/A90/A91/A94 do emit their -unreadable ids, so §7.391's '20 arms / ~19 remaining' was an overcount; after A22 and A26, 13 remain. Next rounds should drive off this AST list, not off docstring claims."
+    },
+    {
+      "lane": "G",
+      "finding": "check_arm_id_emission compares only the arm PREFIX: `emitted.add(tag.value.split(\"-\")[0])` (:22192) against `arm` (:22195), so 'A26-ledger-index-drift' satisfies a docstring that also promises 'A26-ledger-index-unreadable'. The blind spot is the code suffix, not the arm; counts=[304,341,304,0] means 'no arm is both undeclared and unemitted', not 'compared 0 arms'. Any fix to the meta-audit has to compare full ids."
+    },
+    {
+      "lane": "H",
+      "finding": "Both carrying items are closed, not open. The --commit sweep refusal is already landed (is_derived_artifact/commit_sweep_violations at prelease_publish.py:1393/:1398, preflight :1825-1835 exiting 3 before any git add, pinned by tests/test_prelease_publish_commit_scope.py). The 'stamp without --commit' behaviour is the documented publish step (docs/CYCLE_RUNBOOK.md:208 is a bare `--run-id` run followed by `git add -A && git commit`) and is pinned by tests/test_prelease_publish_run_tree.py:307-313, so gating the stamp on --commit would red that test and leave every documented publish unstamped. The stale/unfrozen twin needs the stamp (:1652) and the changed capture (:1781) moved together -- two variables."
+    },
+    {
+      "lane": "B",
+      "finding": "The only uncovered SDPA rewrite is grouped-bmm GQA: measured 0.108-0.113 ms vs native enable_gqa 0.129-0.134 ms on the exact b8 decode shape (median of 40, interleaved), i.e. ~15% of a 4.7-5.2 ms/step attention block = index ~1.0026, and it is NOT bit-exact against libtorch SDPA (it changes the rounding path), so it would need the G2 12/12 exact proof before it could even be proposed."
+    },
+    {
+      "lane": "C",
+      "finding": "b1 has no headroom left to recover: the shipped panel GEMM runs the 1.762 GB body stream at 53.4 GB/s while torch.sum over the identical bytes runs 33.20 ms = 53.1 GB/s, and the whole 2.384 GB linear stream is 43.47 ms against a 44.18 ms pure-read floor. Any future b1 claim above the read wall has to explain which bytes it stopped reading."
+    },
+    {
+      "lane": "D",
+      "finding": "The allocation lane's ceiling is now an identity, not a measurement: (1.0012 x 1.0088 x 1.0511)^(1/3) = 1.0201 with 100% of the cited work freed, and a one-step profile_memory census attributes only ~10-13 events / ~416 B per step to model_runner, whose share is 1.00000006. The 63.19 MiB is per-layer kernel churn under linear.py/rotary_embedding.py, not reusable buffers; and the census itself nests 3.53-3.83x, so any MiB budget built on it is inflated before it meets a step time."
+    },
+    {
+      "lane": "E",
+      "finding": "The non-model surface is now pinned by an in-situ differential on this tree (stub ModelRunner.run_model, then Sampler.forward, inside the real engine): 0.36868 ms/step at b1 and 0.44844 at b8, i.e. 20.0%/15.4% of what a 3% win would need, with 74.3%/67.9% of it the mandatory greedy argmax. The lane cannot be reopened without a paired measurement showing >=1.85 ms/step (b1) or >=2.90 ms/step (b8) of removable non-model time."
+    },
+    {
+      "lane": "A",
+      "finding": "The scheduler's four decision points are all unbound in the gate geometry on this tree (0 preemptions, 0 can_append failures, 16 seqs use 8 blocks, 216/256 blocks free), so the lane is closed until the gate runs a shape that binds one of them (batch > 16, a KV pool small enough for can_append to fail, or mixed prefill+decode arrival). scheduler.py:179's `scheduler has nothing to run` raise is a correctness-only branch reachable by out-of-bounds direct calls."
+    }
+  ],
+  "record_only_note": "no_gate round: no variable was measured. perf_index 1.0 means NOT MEASURED and b8_tok_s is the frozen v011 level, not a reading. The round landed one fail-open repair (A26) with red-first, three mutations and a real-artifact bite; no TIMED file was touched."
+}

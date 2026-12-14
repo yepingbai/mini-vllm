@@ -7,7 +7,7 @@
 
 - 最近 accepted：`033005`，perf_index **1.100**
 - 累计 accepted 倍数（几何链乘，非端到端）：**2.837×**——11 版逐轮同轮 ABBA 比值连乘，非端到端 A/B；端点实测 2.01×（95% CI 1.90–2.11，gates/204001）
-- accepted / 总轮次：**11 / 1221**
+- accepted / 总轮次：**11 / 1222**
 - 最新 B1：**15.94 tok/s**；B8：**78.76 tok/s**；prefill512 TTFT：**902 ms**
 
 ## perf_index 曲线
@@ -1318,6 +1318,7 @@ TL 批的是 `lane7-030321-row-dependent-decode-panel-count`：把 `mini_vllm/la
 | 1219 | `051007-r2` | 2026-12-14T06:25:40 | rejected | 1.000 | — → — | — → — | — → — | None/None | no perf lane constructed a single variable above the 1.03 bar (A caps at 1.001402, B 1.0053, C 1.0289 = the top of the A/A null band, D 1.0055, E 1.00561); the one approved change turns A21's declared-but-never-emitted A21-kpi-unreadable into a real finding, which touches no timed path, so no gate was burned and perf_index stays the no_gate sentinel 1.0 |
 | 1220 | `064215` | 2026-12-14T07:18:47 | rejected | 1.000 | — → — | — → — | — → — | None/None | no perf lane constructed a single variable above the 1.03 bar (A caps at 1.00512 legal / 1.02329 illegal, C 1.00435 with a b1 read-wall best case of 1.0289 inside the A/A null band, D 1.00012, E 1.00103); lanes B and F filed real buildable work that touches the TIMED set and cannot land as no_gate, so the one approved change is lane G: A23's declared-but-never-emitted A23-trend-report-unreadable becomes a real finding and the parse that made the skip inevitable becomes a line state machine, which touches no timed path, so no gate was burned and perf_index stays the no_gate sentinel 1.0 |
 | 1221 | `072942` | 2026-12-14T08:11:31 | rejected | 1.000 | — → — | — → — | — → — | None/None | no perf lane constructed a single variable above the 1.03 bar (A caps the whole scheduler+postprocess lane at 1.000233, B's legal attention/KV deletion at 1.0064 and 1.0228 even if correctness is deleted, C's LM-head panel-plan cache at 1.000061, D's impossible all-allocation-free ceiling at 1.0201, E's whole sampler+detokenizer at 1.00362, with B and D inside the A/A null band 0.9694-1.0290); lanes B/C/D also filed real buildable work that touches the TIMED set and cannot land as no_gate, so the one approved change is lane F: A22's declared-but-never-emitted A22-dashboard-unreadable becomes a real finding at all four of its unreadable branches, which touches no timed path, so no gate was burned and perf_index stays the no_gate sentinel 1.0 |
+| 1222 | `082950` | 2026-12-14T09:18:46 | rejected | 1.000 | — → — | — → — | — → — | None/None | no perf lane constructed a single variable above the 1.03 bar this round (A: the whole scheduler decision surface is unbound in the gate geometry, deleting it is index 1.00257; B: deleting every value-preserving attention/KV part is 1.0053-1.0064; C: b1 already runs the 1.762 GB body stream at 53.4 GB/s against a 53.1 GB/s pure torch.sum of the same bytes; D: the arithmetic ceiling with 100% of the cited allocation work freed is 1.0201; E: the whole non-model surface is 0.36868/0.44844 ms per step = index ~1.0034), so the round landed the sixteenth declared-but-never-emitted arm instead: A26 printed PASS over zero compared values whenever ledger-index.json was on disk but unreadable |
 
 ## 读图规则
 
