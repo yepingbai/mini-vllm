@@ -1,0 +1,84 @@
+{
+  "run_id": "060754",
+  "cycle": "060754",
+  "branch": "bench-dev-improved-060754-agent1",
+  "base_sha": "cd1e0dfe3bcda1edcadbf8401e0ab703bde87566",
+  "dispatched": 8,
+  "returned": 8,
+  "no_proposal_returned": null,
+  "note": "All eight read-only lanes returned one JSON proposal each. Two abstained with arithmetic (lane5, lane6) and six filed landable zero-tok work (lane1, lane2, lane3, lane4, lane7, lane8). TL approved exactly one (lane1) and rejected the other seven for this round; none was rejected for being wrong. lane1 is the only one that changes a published measurement, and it lands as a measurement-only round (A319) because the gate path itself is untouched.",
+  "lanes": [
+    {
+      "lane": 1,
+      "role": "benchmark / measurement",
+      "proposal_id": "060754-lane1-benchcpu-rep-independence",
+      "viable": true,
+      "ceiling_index": 1.0,
+      "no_gate": false,
+      "summary": "bench_cpu repetitions are not independent (one engine, prompts built once, prefix caching on by default) and the published table splices columns across repetitions; fix + full core re-baseline under the A319 measurement-only credential"
+    },
+    {
+      "lane": 2,
+      "role": "correctness / API contract",
+      "proposal_id": "060754-lane2-kwarg-ast-guard",
+      "viable": true,
+      "ceiling_index": 1.0,
+      "no_gate": true,
+      "summary": "LLMEngine.__init__ still silently drops unknown kwargs; AST guard ready (2 green + 1 strict xfail, 0 source edits, 82-83 call sites / 26 spreads / 0 violations) -- fifth carry"
+    },
+    {
+      "lane": 3,
+      "role": "linear / docs truth",
+      "proposal_id": "060754-lane3-docs-numeric-truth",
+      "viable": true,
+      "ceiling_index": 1.0,
+      "no_gate": true,
+      "summary": "docs numeric truth: README.md:252/284 test counts, README.md:6 LOC claim, README.md:199 stop cap 4, platform.py:192-204 Case-E docstring, SCHEDULED_CYCLE_PROMPT.md:31-32 and :14 line pointers"
+    },
+    {
+      "lane": 4,
+      "role": "release / registry",
+      "proposal_id": "060754-lane4-closed-doors-staleness",
+      "viable": true,
+      "ceiling_index": 1.0,
+      "no_gate": true,
+      "summary": "CLOSED_DOORS staleness: :10 row 1 inverted (mirror shipped, accepted index 1.0436, v008, gate 172002), :20 0.015% -> 0.041%/0.026%, :21 #12 ceiling 1.0280 is a pre-091641 denominator (876.6 ms => 1.0445 / elementwise-only 1.0311), :309 P(pass)=0.003 is the 8-round cell (4-round 0.0186)"
+    },
+    {
+      "lane": 5,
+      "role": "scheduling / batching",
+      "proposal_id": "060754-lane5-decode-budget-abstain",
+      "viable": false,
+      "ceiling_index": 1.005,
+      "no_gate": true,
+      "summary": "measured the b1 decode budget; the whole reachable path is inside the 1.0423 four-round MDE, so the lane abstains with ceiling ~1.000-1.005"
+    },
+    {
+      "lane": 6,
+      "role": "attention / prefill",
+      "proposal_id": "060754-lane6-prefill-roofline-abstain",
+      "viable": false,
+      "ceiling_index": 1.039,
+      "no_gate": true,
+      "summary": "prefill roofline: GEMM is 71% of TTFT at 84-92% of the machine's own 826 GFLOP/s ceiling; the only surviving lever (panel-bmm, +3.9%) is closed door #12, so the lane abstains"
+    },
+    {
+      "lane": 7,
+      "role": "release / ledger shape",
+      "proposal_id": "060754-lane7-ledger-thin-row-shape",
+      "viable": true,
+      "ceiling_index": 1.0,
+      "no_gate": true,
+      "summary": "15 ledger rows carry only 11 keys, including the last four rounds (020726, 030427, 040840, 045851); A170 skips missing fields and A246 needs gate_artifact, so those rows cannot be reconciled against the registry"
+    },
+    {
+      "lane": 8,
+      "role": "linear / docs truth",
+      "proposal_id": "060754-lane8-readme-test-count",
+      "viable": true,
+      "ceiling_index": 1.0,
+      "no_gate": true,
+      "summary": "README advertises 4489 tests against 5123 collected; overlaps lane3's numeric-truth pass"
+    }
+  ]
+}

@@ -42583,3 +42583,87 @@ measurement-only: 0 row(s) declaring a confined diff, 0 whose declaration holds,
 #### 7.412.I 时间盒披露
 
 锁在 **04:58:51** 取得（TTL 30 分钟，全程 heartbeat），这一轮跑过了 10 分钟的时间盒；超出的部分是**整轮套件（约 22 分钟）+ 两次 publish + 两次文档组 + 审计**的实际耗时。为了不把时间盒挤掉的是完整性：套件只在最终字节上跑一次，跑的时候没有任何车道、微基准或门禁进程活着；两次 publish 与两次文档组都是 A6 要求的顺序，没有合并。
+### 7.413 cycle 060754（no_gate：`bench_cpu` 的重复不是独立样本，发布的表把一次重复的延迟和另一次的吞吐拼在一行）
+
+轮次号 `060754`，分支 `bench-dev-improved-060754-agent1`，base `cd1e0dfe3bcda1edcadbf8401e0ab703bde87566`（`prerelease`，045851 合并后的提交）。裁决 **`rejected`**（`no_gate` 约定：`perf_index 1.0` = **未测量**，`failure_reasons: []`，`b8_tok_s = 78.7643590802359` 是 v011 冻结档水平而不是本轮测量，`ver=-`），`main` 未动（仍在 `882232ae`）。八条车道全部返回：六条交了可落地的零 tok/s 工作（l1、l2、l3、l4、l7、l8），两条在自己的算术里弃权（l5、l6）；TL 批**恰好一条**（l1），其余七条本轮拒绝。
+
+#### 7.413.A 这一轮唯一变量
+
+**「一次重复能不能被当成一个独立观测」以及「从这些观测建出来的表有没有说它测的是什么」**——`benchmarks/bench_cpu.py` 原来一次跑 `--reps N` 只建**一个** engine、`build_prompts` 也在 rep 循环**外面**，而且 `Ctx` 的 prefix caching 默认是**开**的。于是第 2 次重复不是第 1 次的重跑，而是**接着第 1 次的 KV 跑**：提示词的前缀已经在缓存里，第 2 次只 prefill 剩下的尾巴。这不是「快了一点」，是**两次测的不是同一个东西**。
+
+改动只有一个量，落地单位是：`benchmarks/bench_cpu.py`（`Ctx.enable_prefix_caching` 默认 `False`、`build_ctx` 读 CLI、新增 `--enable-prefix-cache`、S9 的 server 命令在关缓存时补 `--no-prefix-caching`、`median_row` 改成真中位数、三个比值列按写进表的那一行 `wall_s` 重导）+ `tests/test_benchmarks.py`（38 支 → **41** 支）+ `benchmarks/BENCHMARK.md` §6.2/§10 + 整份 `benchmarks/results/` 重做基线。
+
+门禁路径这一轮**一个字节不动**：`mini_vllm/`、`benchmarks/bench_gate.py`、`scripts/run_gate.py`、`benchmarks/golden/` 与 base 逐字节相同，所以门禁几何在构造上不可能移动。
+
+#### 7.413.B 缺陷是从已发布的产物里数出来的，不是从 profile 里推出来的
+
+三处独立的证据，全部来自 **base 提交里已经躺在树上的字节**：
+
+1. **raw 里的 `n_tokens`**：`raw/S3_B1_L2048_out32_T16_r0.jsonl` 的 prefill `n_tokens` 是 **1536**，不是 2048；`raw/S3_B1_L512_out32_T16_r0.jsonl` 是 **384**，不是 512。差值正好是**上一个更短的点**（128 ⊂ 512 ⊂ 2048 的前缀链），也就是缓存把上一次留下的前缀吃掉了。
+2. **同一性不闭合**：`summary.csv` 的 `out_tok_s` 不等于 `n_requests*output_len/wall_s`。最坏的是 `S3_B1_L2048`：表里 **4.04**，同一行自己的 `wall_s` 与 `output_len` 算出来是 **2.747**（47.07%）。原因正是「延迟列取了一次重复、吞吐列取了另一次重复」的拼接。
+3. **它在被 1.03 校准的表上**：`summary.csv` 是这台机器上唯一一张 canonical 表，`RESULTS.md`、dashboard、趋势图都从它派生。所以这张表不能「描述一下」了事，必须**重做**。
+
+顺带把一条旧说法退役：旧 `RESULTS.md` 的 headline「L_in=2048 -> 4,000.0 ms TTFT」其实是 **1536 个新 token** 的 TTFT（见 1），新表对**完整 2048** 给出 **4,462.7 ms**。绝对水平整体也移动了很多，因为旧表早于最近十几个解码轮次：它的 S1 B=1 是 181 ms ITL / 5.5 tok/s，同一个点现在 **62 ms / 15.1 tok/s**，与门禁自己的 `decode_b1` 几何（63.4455 ms/step）一致。
+
+#### 7.413.C 形状与测试：红先，而且两半各自独立地咬
+
+三支新测试，每一支都钉一个**独立的**失效方式（`tests/test_benchmarks.py` 从 38 支变 41 支，连同模块里的 helper 跑 `47 passed in 0.82s`）：
+
+1. `test_repetitions_are_independent_samples`——默认必须是关缓存、block manager 必须是关的、两次重复的 prefill `n_tokens` 必须都是 `[64, 64]`（而不是 `[64, 32]`），且只写一行 summary。
+2. `test_median_row_averages_the_two_middle_samples`——偶数样本的真中位数：`10/30 -> 20`、`9/5 -> 7`（原来取的是某一次样本，不是中位数）。
+3. `test_median_row_recomputes_rates_so_the_table_identity_closes`——`3.2 tok/s @10.0 s` 与 `5.333 tok/s @6.0 s` 必须发布 **4.0 / 68.0 / 0.125**（按 `wall_s = 8.0` 重导），而**不是** 4.267（两个比值的算术平均，偏 6.7%）。
+
+**红先是真的红了，而且红在对的地方**：第一支的 trace 级证明是一个一次性驱动（在进程内建 tiny model）：`enable_prefix_caching=False` 给 prefill `n_tokens [64, 64]`，`=True` 给 `[64, 32]`。把 dataclass 默认翻回 `True`，第一支变 `1 failed, 1 passed`（失败的是「重复不独立」那一半），改回来 `2 passed`；中位数那一半由第二支钉住，比值那一半由第三支钉住。三支互不覆盖：只修中位数不改比值列，第三支仍然红。
+
+#### 7.413.D 重做基线：为什么必须重跑，以及我第一次跑出来的表是错的
+
+`python benchmarks/bench_cpu.py --scenario core --reps 2 --model /data/home/lucasbai/models/Qwen3-0.6B --fresh`（**5m04.69s**，`logs/bench_core2.log`）然后 `python benchmarks/make_report.py`。shipped `summary.csv` 是 **20 行、0 处同一性违反**。
+
+**第一次重跑（`logs/bench_core.log`）留下的表有一处违反，我当场抓到了它**：S1 `T=32, B=1` 的 `out_tok_s` 发布 1.42，而同一性给 1.316。原因是：即使 `median_row` 改成了真中位数，**三个比值列仍然是对每个样本的比值取中位数**，而「比值的中位数」不等于「中位墙时间的比值」（2 个样本时正好是两个比值的算术平均）。这就是 7.413.C 第 3 支测试存在的原因。修法是让 `median_row` 从写进表的那一行 `wall_s` 重算 `out_tok_s = n_requests*output_len/wall`、`total_tok_s`、`req_s`，然后**整份 `core` 重跑一遍**（不是补一行）。这张被我自己丢掉的第一版表留在 `logs/summary_pre.csv` 与 `logs/env_pre.json`，没有删。
+
+`env.json` 的 `extra` 现在是这次重跑的 pre/post 标记：`{tier: core, scenarios: [S0,S1,S2,S3,S6,S8,S9], reps: 2, enable_prefix_caching: false}`。`RESULTS.md` 与三张图从新表重生成。
+
+#### 7.413.E 为什么是 no_gate 轮，以及 A319 声明块
+
+**没有 tok/s 变量可造**：这一轮改的是「一个数是怎么产生的」，不是「引擎有多快」。`perf_index = 1.0` 是**哨兵**（NOT MEASURED），不是「测了没变」。
+
+`timed_path_untouched` 写 `true`，且声明可核查：`git diff --stat cd1e0dfe -- mini_vllm benchmarks/bench_gate.py scripts/run_gate.py benchmarks/golden/` **什么都不打印**，而 `git diff --name-only cd1e0dfe -- benchmarks/bench_cpu.py` 只打印 `benchmarks/bench_cpu.py`。
+
+但 `bench_cpu.py` 本身是一个**被测量数的生产者**，所以这一行同时带 A319 的 `measurement_only_change` 声明：`declared_files: ["benchmarks/bench_cpu.py"]`（正是 `MEASUREMENT_ONLY_FILES` 授权的那一个文件）、`perf_index` 恰好 `1.0`、重基线块 `{artifact: benchmarks/results/summary.csv, rows: 20, identity_violations: 0, reps: 2}`（`reps >= 2` 满足，同一性由 `_rebaseline_identity` 逐行现算 `n_requests*output_len/wall_s` 复算，容差 1%）、补偿性测试 `test_repetitions_are_independent_samples` + `test_median_row_recomputes_rates_so_the_table_identity_closes`（路径与函数都必须存在），以及 `inertness` 的文字论证：门禁的命令由 `scripts/run_gate.py:467-476` 拼出来（单次重复、并且显式关掉前缀缓存；这两个开关定义在 `benchmarks/bench_gate.py` 的解析器里，`run_gate.py` 自己不定义它们，只是转发），`bench_gate.py` **从不 import** `bench_cpu`，所以新旧默认值都到不了门禁。
+
+#### 7.413.F 八条车道：为什么批「怎么测」而不是「怎么快」
+
+8/8 返回，两条弃权的算术都是复核，没有一条给出新机制：
+
+1. **方法学（本轮批准）**：见 7.413.A/B/D。它是这一轮唯一一条**缺陷能从已发布的产物里证出来**、而不是从 profile 里argue出来的提案。
+2. **正确性（可行未批）**：`LLMEngine.__init__` 仍然静默丢弃未知 kwarg（`llm_engine.py:35-37` 按 Config 字段集过滤）。AST 守卫已备好、**0 处源码改动**、82-83 个调用点 / 26 处 spread / 0 处违反，价值小于本轮这一条。**第五次携带**。
+3. **文档真话（可行未批）**：`README.md:252/284` 的测试计数、`README.md:6` 的 LOC、`README.md:199` 的 stop 上限 4、`platform.py:192-204` 的 Case-E docstring、`SCHEDULED_CYCLE_PROMPT.md:31-32` 与 `:14` 的行指针。真，但它是多 hunk 的 prose 轮，和 l8 是同一件落地单位。
+4. **发布/注册表（可行未批）**：`CLOSED_DOORS.md` 的陈旧——`:10` 第 1 行把已发布的镜像写成 closed（accepted index 1.0436、v008、gate `172002`）、`:20` 的 0.015% 应为 0.041%/0.026%、`:21` 第 12 条天花板 1.0280 用的是 091641 之前的分母（876.6 ms ⇒ 1.0445，仅 elementwise 1.0311）、`:309` 的 P(pass)=0.003 是 8 轮那一格（4 轮是 0.0186）。注册表收益最大，但纯 prose，任何零 tok/s 轮都能落。
+5. **调度/批处理（弃权）**：把 b1 的 decode 预算整个量了一遍，可移除的部分落在 **1.0423** 的四轮 MDE 之内，天花板 **~1.000–1.005**。
+6. **注意力/prefill（弃权）**：prefill roofline——GEMM 已占 TTFT 的 **71%**，而那是机器自己 **826 GFLOP/s** 峰值的 **84–92%**；唯一还活着的杠杆（panel-bmm，+3.9%）正好是被关闭的第 12 条门。
+7. **账本形状（可行未批）**：**15** 行只有 11 个基础键，且包含最近四轮（`020726`、`030427`、`040840`、`045851`）；A170 会跳过缺失字段、A246 要 `gate_artifact`，所以这些薄行无法和注册表对账。修旧行需要跨四个历史轮次的一次回填决定，不是同一轮能改的。
+8. **文档真话（可行未批）**：`README` 说 4489 支测试，实际收集 **5123**。一个数，而且每轮自己会飘，归到 l3 的数值真话一起做。
+
+**为什么批第 1 条**：它是唯一一条「这张表本身在骗人」的提案——不是少一个数，而是**发布的字节里有 1 处可证的同一性违反、raw 里有 4 处可证的 `n_tokens` 不等于标称长度**；而这张表正是 1.03 那条线被校准所对着的东西。批「把测量修对」，比批一个注定落在门槛之下的提速改动更有价值，而且它**不需要烧掉一次门禁**。
+
+#### 7.413.G 携带，以及这一轮没做完的部分
+
+**明确没做完**：重基线只跑了 `core` 层（20 行，S0/S1/S2/S3/S6/S8/S9）。`full` 层（S4 输出长度、S5 dtype、S7 chunk 预算）里仍然是**修前的行**，`make_trend` 也没有重跑那三层的图，所以 S4/S5/S7 在下一轮之前**不应被引用**。这是有意的取舍：core 层已经 5 分 04 秒，full 层在同一台机器上要长得多的墙时间，而这一轮的价值在于「canonical 表不再拼列」，不在于「20 行都换成重跑的行」。**下一轮队列头**。
+
+**其余携带项（未批、未变）**：`LLMEngine` 的 kwarg 守卫（第五次）；`CLOSED_DOORS` 的四处陈旧；ledger 薄行（15 行 / 最近四轮）；147/148 的 `gates/230536` 仍在引用陈旧的 1336 ms TTFT；A243 三态（517 → 551 的 +34 无法从归档重新推出，是契约修订而不是缺陷）；标定 `findings` 的取整与 z 值（已由 7.412 登记 `AA1-E1`，本轮未动）。
+
+#### 7.413.H 最终字节上的套件、文档组与审计（以及 A319 在提交前不可审计这件事）
+
+- 整轮套件：**跑了三趟，三趟的日志都留着，红的一趟都没有删**。每一趟都红在**一个结构性**的地方，而那个地方在它自己解锁的那一步之前**不可能**是绿的：
+  1. **A6 顺序的那一趟**（`benchmarks/results/gates/060754/` 不在树上）：`4 failed, 5116 passed, 2 errors`——6 处全在 `tests/test_prelease_check.py`（4 支）与 `tests/test_prelease_trend_check.py`（2 支），每一处说的都只是「`benchmarks/results/` 刚被重做基线，派生的 dashboard / `GATE_REGISTRY.md` / `perf_trend.svg` / `perf_abs.svg` 还是旧字节」。**这一趟在构造上必红**，而修它的 publish 在账本行缺失时会拒绝运行。
+  2. **publish 之后的那一趟**：`9 failed, 5113 passed`，全部在 `tests/test_check_evidence.py`、`test_check_evidence_ledger.py`、`test_check_evidence_scan_scope.py`，只有**一个**发现——`A319` 的锚点是通过**提交**解析的（`_coverage_anchor`），所以一条「仅测量类改动」声明在它所在的目录被提交之前**永远**是 `A319-measurement-only-unverifiable`。也就是说 `docs/SCHEDULED_CYCLE_PROMPT.md` 第 9 步「提交前跑 `check_evidence.py`」对**第一条**使用这张凭证的行是**做不到**的。
+  3. **提交之后、在被提交的那份字节上**：**5122 passed, 1 xfailed, 1 warning in 1303.90s (0:21:43)**，`0 failed`、`0 errors`。跑之前先把失败的那三个模块单独重跑了一次：**121 passed in 1153.44s**，把原因钉在那一根锚点上，没有别的东西。
+- 文档组：**89 passed**（最后一次 publish 之后，`quartet_final.log`）。
+- 审计：**ERRORS: 0 (0 baselined, 0 new); WARNINGS: 531; RESULT: PASS**，`measurement-only: 1 row(s) declaring a confined diff, 1 whose declaration holds, 0 refused`（本轮第一次真正走到 A319 那一臂），`aa-calibration: 1 file, 67 identities, 0 drift`（`audit4.log`）。没有动 `scripts/evidence_baseline.json`。
+  相对 045851 的 517，多出来的 **14** 条**全部**是同一类：`A185-raw-trace-summary`，落在本轮重新生成的 `raw/*.jsonl` 上。那些文件把 `wall_s` 打到 3 位小数、三个比值打到 2 位，于是 A185 的「末位一个单位」（0.01）在**新的、快了三倍的**速率下不够用了（最坏 `total_tok_s` 发布 74.58，而它自己的计数除以 `wall_s=2.145` 是 74.5921，差 0.016%）。这不是本轮改出来的公式错，是原来就有的写入顺序问题（先按未取整的墙时间算比值、再打印取整后的墙时间），被本轮把速率推高之后**暴露**出来；修法是让打印的比值由打印的墙时间导出，那需要一次新的 core 层重跑加一整趟套件，所以它被登记为**下一轮队列头**，本轮**没有**顺手改，也不假装它是零。
+  同一份审计的前两趟还抓到过另外 4 条**我自己的**错：**3** 条 `A198-doc-cli-flag`（把 CLI 开关写在了同一行引用 `scripts/run_gate.py` 的地方，审计当成那个 parser 的开关）与 **1** 条 `A240-pytest-new-tests`（`new_tests=3` 配 `baseline 5115` 给出 +7 的差，baseline 应为 **5119**，即 5115 加 045851 的 4 支）。这 4 条都已就地改掉、重新发布并重跑审计，所以**shipped 读数是 531 而不是 535**。
+- 因为 2 的存在，这一轮的实际顺序是**套件 → 账本 → publish → 套件 → 提交 → 套件 → 审计 → amend**，而不是 prompt 写的那一条直线。这条顺序差本身已经登记进本行的 `deferred_findings`（`docs/SCHEDULED_CYCLE_PROMPT.md` 第 9 步的措辞，下一轮零 tok/s 修）。
+
+#### 7.413.I 时间盒披露
+
+锁在 **06:07:54** 取得（TTL 30 分钟，全程 heartbeat），这一轮**远远跑过了 10 分钟的时间盒**。超出的部分是实打实的：**两次 core 重基线（各约 5 分钟）+ 三趟整轮套件（21:47 + 17:18 + 最后一趟）+ 三个 check_evidence 模块的单独重跑（19:13）+ 三次 publish + 两次文档组 + 审计**。为了不把时间盒挤掉的是完整性：三趟套件各自红的理由都在 7.413.H 里写清楚了，而且**没有一趟红的被删掉或合并掉**；`core` 层重跑了两遍是因为第一版表有一处同一性违反被我自己抓到；提交之后还要再跑一趟，是因为 A319 的锚点要求目录已经在提交里。**没有为了塞进时间盒而跳过任何一步**。

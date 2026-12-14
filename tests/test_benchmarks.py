@@ -530,6 +530,27 @@ def test_median_row_averages_the_two_middle_samples():
     assert median["wall_s"] == 7.0
 
 
+def test_median_row_recomputes_rates_so_the_table_identity_closes():
+    """A published row must satisfy ``out_tok_s == n_requests*output_len/wall_s``.
+
+    ``out_tok_s`` is a ratio, so averaging two reps' rates does not equal the rate
+    implied by their averaged wall: 32/10.0 and 32/6.0 average to 4.267 tok/s
+    while 32/8.0 is 4.0, a 6.7% gap.  The published table is what the A319
+    measurement-only credential recomputes, so the row has to close its own
+    identity instead of carrying a mean of ratios.
+    """
+    base = {"scenario": "S3", "batch": 1, "status": "ok", "n_requests": 1,
+            "output_len": 32, "prompt_len": 512}
+    rows = [dict(base, wall_s=10.0, out_tok_s=3.2, total_tok_s=54.4, req_s=0.1),
+            dict(base, wall_s=6.0, out_tok_s=5.333, total_tok_s=90.667, req_s=0.167)]
+    median = median_row(rows)
+    assert median["wall_s"] == 8.0
+    assert median["out_tok_s"] == 4.0
+    assert median["total_tok_s"] == 68.0
+    assert median["req_s"] == 0.125
+    assert abs(median["out_tok_s"] - median["n_requests"] * median["output_len"] / median["wall_s"]) <= 1e-9
+
+
 # --------------------------------------------------------------------------- #
 # Output lifecycle: --fresh must not leave stale artefacts behind
 # --------------------------------------------------------------------------- #

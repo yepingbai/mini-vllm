@@ -144,8 +144,17 @@ prompt 一律用**固定语料切片再 tokenize**，不用随机 token（随机
    已提交的 `results/raw/S3_B1_L2048_*_r0.jsonl` 只 prefill 了 1536 个 token
    而不是 2048（`L=512` 的 r0 是 384 / 512），`RESULTS.md` 里那条
    "2048 token → 4000 ms TTFT" 其实是 1536 个新 token 的 TTFT。
-   这一条已在本轮修掉（harness 默认关缓存 + 真中位数），但 `results/` 下的
-   已提交产物是修复前生成的，需要用 `--fresh` 重跑 `core` 后才会对齐。
+   这一条已在本轮修掉（harness 默认关缓存 + 真中位数 + 速率列重算），`results/`
+   也已用 `--fresh` 按新口径重跑（`env.json.extra.enable_prefix_caching=false`
+   就是这次重跑的标记）。
+   **速率列不是"中位数的均值"**：`out_tok_s` / `total_tok_s` / `req_s` 都是比值，
+   两次重复的速率均值不等于其 wall 均值所对应的速率（32/10.0 与 32/6.0 的平均是
+   4.267 tok/s，而 32/8.0 是 4.0，差 6.7%）。所以 `median_row` 先取各测量列的
+   中位数，再用中位 `wall_s` 和 `n_requests*output_len` 重算这三列，让 `summary.csv`
+   的每一行都满足自己的恒等式 `out_tok_s == n_requests*output_len/wall_s`。
+   这不是口径松动而是口径收紧：跨重复拼接列正是 A319 凭据复算的那条恒等式要
+   拒掉的东西，重跑后 `--reps 2` 的 `core` 表 0 违反（旧表在 S3 L=2048 上是
+   4.04 对 2.747）。
 3. **隔离**：同一时刻只跑一个压测进程；`OMP_NUM_THREADS`、`MKL_NUM_THREADS`、
    `torch.set_num_threads()` 三者显式对齐并记录（默认 16，之前用 32 是超订）。
 4. **时钟**：`time.perf_counter()`；每 step 打点，不靠"总时长 ÷ token 数"倒推。
@@ -286,7 +295,8 @@ python benchmarks/make_report.py                   # 生成 RESULTS.md + figs/*.
 ```
 
 `--fresh` 会清空 `results/`（含上次的 `RESULTS.md`/`figs`），保证产物只对应一次运行。
-`--reps N` 控制重复次数（默认 2，报中位数且偶数取中间两个的均值），
+`--reps N` 控制重复次数（默认 2，报中位数且偶数取中间两个的均值；速率列见 §6
+第 2 条，按中位 wall 重算而不是取速率的均值），
 `--enable-prefix-cache` 打开前缀缓存（**默认关**：重复共用同一个 engine，
 开着缓存时第 2 次重复只 prefill 未命中的部分，重复就不独立了；S6 场景自己开），
 `--threads N` 控制 torch intra-op 线程数（默认跟随 torch，本机 16）。

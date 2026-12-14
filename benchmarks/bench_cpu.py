@@ -624,6 +624,12 @@ LABEL_COLUMNS = frozenset(
 )
 
 
+#: Throughput columns are ratios (tokens / wall); ``median_row`` recomputes them from the
+#: median wall instead of averaging them, because the mean of ratios is not the ratio of
+#: the means and the published table must satisfy its own identity (BENCHMARK.md §6.2).
+RATE_COLUMNS = ("out_tok_s", "total_tok_s", "req_s")
+
+
 def median_row(rows: list[dict]) -> dict:
     """Median across repetitions, per measured column; labels come from row 0."""
     if len(rows) == 1:
@@ -640,6 +646,14 @@ def median_row(rows: list[dict]) -> dict:
             else:
                 point = 0.5 * (float(values[mid - 1]) + float(values[mid]))
             out[key] = round(point, 3)
+    wall = out.get("wall_s")
+    n_requests = out.get("n_requests")
+    if isinstance(wall, (int, float)) and wall and isinstance(n_requests, int):
+        out_tokens = n_requests * out.get("output_len", 0)
+        prompt_tokens = n_requests * out.get("prompt_len", 0)
+        out["out_tok_s"] = round(out_tokens / wall, 3)
+        out["total_tok_s"] = round((prompt_tokens + out_tokens) / wall, 3)
+        out["req_s"] = round(n_requests / wall, 3)
     return out
 
 
