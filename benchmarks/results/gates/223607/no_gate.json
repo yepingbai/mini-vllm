@@ -1,0 +1,114 @@
+{
+ "cycle": "223607",
+ "run_id": "223607",
+ "kind": "no_gate",
+ "branch": "bench-dev-improved-223607-agent1",
+ "base_sha": "972bd9ef5ad7d913a5f5b743031dd17a475c6f8c",
+ "approved_proposal": "223607-correct-a131-agreement-denominator",
+ "decision": "rejected",
+ "passed": false,
+ "perf_index": 1.0,
+ "b8_tok_s": 78.7643590802359,
+ "b8_basis": "unchanged; the accepted v011 level = benchmarks/results/versions/v011/manifest.json cases.decode_b8.candidate (78.7643590802359 tok/s). No gate was run this round, so this is the frozen version's number, not a measurement.",
+ "one_variable": "The denominator A131 re-derives `token_agreement` with. `benchmarks/check_accuracy.py:148` sizes the producer's denominator as `total_tokens += max(len(expected), len(actual))` and counts matches over `zip(...)`, i.e. matching positions over the summed LONGER width, while `check_token_agreement` (`scripts/check_evidence.py`, A131) recomputed the same scalar over the summed `min(len(want), len(got))`. One expression changes: `width = min(len(want), len(got))` -> `width = max(len(want), len(got))` at `scripts/check_evidence.py:12405`; the match term stays `zip(want[:width], got[:width])`, which already stops at the shorter prefix, so only the denominator moves. The arm's docstring sentence follows it, and the one test that pinned the old width inverts (plus two new tests for the two directions the old width got wrong). No production module, no gate file, no threshold, no baseline changes.",
+ "reason": "no_gate round (audit-correctness variable): perf_index 1.0 means NOT MEASURED. All eight lanes returned; not one of them could construct a performance variable above the bar. Six lane reports close their own arithmetic under 1.03 (scheduler index <= 1.00037, attention/KV 1.02582 for deleting the whole b8 block and 1.0141 for the legally unspent subset, memory 1.0183 for deleting the whole KV read, sampling 1.0010 and a 1.0048 fantasy ceiling, linear at the measured stream roof), one filed a measurement-honesty fix (bench_cpu prefix caching) whose effect on every published number is negative, and one filed a prophylactic release net. TL approved exactly one proposal -- 223607-correct-a131-agreement-denominator -- because it repairs an observed fail-open in the one scalar `record_ledger.accuracy_gate()` refuses a row on, it is a single expression with red-first evidence in both directions, and the real-tree reading is bit-identical (129 files / 1548 cases / 0 unequal widths), so it cannot move a tok/s number.",
+ "changed_files": [
+  "scripts/check_evidence.py",
+  "tests/test_check_evidence_token_agreement.py",
+  "benchmarks/ledger/223607.json",
+  "benchmarks/results/gates/223607/proposals.json",
+  "benchmarks/results/gates/223607/proposals_decision.json",
+  "benchmarks/results/gates/223607/no_gate.json",
+  "benchmarks/results/gates/223607/pytest.json",
+  "benchmarks/results/GATE_REGISTRY.md",
+  "benchmarks/results/PERF_TREND.md",
+  "benchmarks/results/gate_registry.json",
+  "benchmarks/results/dashboard/index.html",
+  "benchmarks/results/dashboard/dashboard.json",
+  "benchmarks/results/dashboard/ledger-index.json",
+  "benchmarks/results/dashboard/live.html",
+  "benchmarks/results/dashboard/live-cycles.html",
+  "benchmarks/results/dashboard/live-cycles-data.js",
+  "docs/CYCLE_RUNBOOK.md"
+ ],
+ "timed_path_untouched": true,
+ "timed_path_proof": [
+  "`git diff --stat 972bd9ef -- mini_vllm/ benchmarks/bench_gate.py scripts/run_gate.py benchmarks/bench_cpu.py benchmarks/golden/` prints nothing: no timed-path file, no gate harness, no golden file moved.",
+  "The only source file that changed is `scripts/check_evidence.py`, the read-only auditor the release step runs after the gate; it is not imported by the engine, by run_gate, or by bench_gate, and it does not write to any artifact.",
+  "The other changed file is `tests/test_check_evidence_token_agreement.py`, which only imports the auditor.",
+  "The remaining hunks are this run's ledger row, its four artifacts, the projections the publish step rewrites, and docs/CYCLE_RUNBOOK.md. No gate was run and no microbenchmark or subagent overlapped the full test suite."
+ ],
+ "defect_provenance": {
+  "proposal_id": "223607-correct-a131-agreement-denominator",
+  "source": "lane 7 (correctness) proposal, which re-read the arm's own docstring promise against the producer it claims to reproduce; the same item was filed as a deferred finding by the correctness lane of round 214357 ('A131 divides by the summed `min(...)` where the writer divides by `max`; archive-inert today') and is landed now because no perf variable survived this round",
+  "pre_existing": true,
+  "introduced_this_round": false,
+  "how_found": "cross-reading the two implementations of one scalar: `benchmarks/check_accuracy.py:148` (`total_tokens += max(len(expected), len(actual))`) and `:149` (`sum(1 for want, got in zip(expected, actual) if want == got)`) against `scripts/check_evidence.py:12402-12403` before this round (`width = min(len(want), len(got))`, `compared += width`, matches over the same `zip`)",
+  "faces": [
+   "False accuse: an honest truncated answer, expected [1, 2, 3] against actual [1, 2], is 2 of 3 to the producer (0.666...) but 2 of 2 (1.0) to the old arm, so a correct artifact is reported as contradicting its own ids.",
+   "Fail open, and worse: the same width makes a scalar copied or scaled to 1.0 read clean on that artifact -- the exact shape the arm's docstring says it exists to catch ('a value the archived ids contradict decides a release'). Both directions were reproduced on the base bytes, not argued.",
+   "Invisible on today's archive: 129 accuracy.json files carry 1548 cases with both id lists and every one of them has equal-width lists, so min and max agree and the real-tree reading is unchanged (WARNINGS stay 517). The defect meta-arms exist for is precisely this: an audit whose numbers move only when it matters."
+  ],
+  "measurement": "Red first on the base bytes: the two new tests fail there. `min` gives '2 of 2 positions matching (1.0)' for an honest 2/3 and no row at all for a forged 1.0 on a truncated answer, and symmetrically for an over-long actual list (honest 0.5 refused, forged 1.0 accepted). On the patched bytes the module is `10 passed in 0.72s` (8 before: one inverted, two added)."
+ },
+ "correctness_evidence": [
+  "Red-first, not green-first: against the base bytes of `scripts/check_evidence.py` (exported with `git show HEAD:scripts/check_evidence.py` into `dsh_output/cycle-223607/check_evidence_HEAD.py` and imported directly) the arm reports the honest value 2/3 as 'states token_agreement 0.6666666666666666 but its own cases' ids give 2 of 2 positions matching (1.0)' and reports nothing at all for a forged 1.0 on the same case; the over-long case (expected [1, 2], actual [1, 2, 3, 4]) behaves the same way (honest 0.5 refused, forged 1.0 clean). After the change the honest values are clean and both forged values are refused with '2 of 3' and '2 of 4' respectively.",
+  "The tests assert the arm's public behaviour (`rep` rows and the `tokagree_counts` triple), not the expression: `test_the_longer_list_sets_the_width_like_the_producer` pins the honest 2/3 as clean, `test_a_forged_ratio_on_a_truncated_answer_is_refused` and `test_an_over_long_answer_is_refused_symmetrically` pin the fail-closed direction. An equivalent rewrite of the denominator would satisfy all three.",
+  "Real-tree identity is argued from a fresh census, not assumed: 129 `accuracy.json` files under `benchmarks/results/gates` carry 1548 cases with both id lists, 0 of them with unequal widths, and the summed matched/short/long totals are 24768/24768/24768, so the derived ratio is 1.0 under either width and A131 emits the identical verdict for every file. This is why the round's audit reading must stay at 517 warnings / 0 errors.",
+  "No accuracy run and no gate case was run: this is a no_gate round and perf_index 1.0 is NOT MEASURED, not measured-no-change. `timed_path_untouched` is written true because only `scripts/check_evidence.py` (a read-only auditor) and one test module moved -- no `mini_vllm/` module, no `benchmarks/bench_gate.py`, no `scripts/run_gate.py`, no `benchmarks/bench_cpu.py`, and no `benchmarks/golden/` file."
+ ],
+ "test_suite": {
+  "baseline": 5075,
+  "passed": 5077,
+  "xfailed": 1,
+  "result": "5077 passed, 1 xfailed, 1 warning in 1272.09s (0:21:12)",
+  "failed": 0,
+  "errors": 0,
+  "command": "python -B -m pytest -p no:cacheprovider -q tests/",
+  "duration_s": 1272.09,
+  "artifact": "benchmarks/results/gates/223607/pytest.json",
+  "note": "full suite on branch bench-dev-improved-223607-agent1 with the round's gate directory absent from the tree (A6 order: suite, then ledger row, then artifacts, then the regenerated projections, then the doc/artifact test group). 5077 = 5075 passed last round + 2 net new tests, all in tests/test_check_evidence_token_agreement.py (one inverted assertion, two added; collection 5076 + 2). The 1 xfailed is pre-existing. This is the run whose bytes ship. No lane, microbenchmark or gate process was alive during the run."
+ },
+ "main_touched": false,
+ "failure_reasons": [],
+ "proposals": {
+  "approved": "223607-correct-a131-agreement-denominator",
+  "filed": [
+   "223607-sched-no-lever",
+   "223607-attn-decode-kv-block-ceiling",
+   "223607-linear-panel-doc-truth",
+   "223607-mem-kv-traffic-ceiling",
+   "223607-sample-greedy-tail",
+   "223607-bench-rep-independence",
+   "223607-correct-a131-agreement-denominator",
+   "223607-release-a318-arm-slug-reach"
+  ],
+  "record": "benchmarks/results/gates/223607/proposals_decision.json"
+ },
+ "deferred_findings": [
+  {
+   "lane": "release",
+   "finding": "A318 (meta-arm over an arm's own docstring slugs, own-number-only cross-reference exemption): PATCH_READY, 0 findings today, 19 arms / 33 declared / 33 emitted / 0 unreachable; deferred only because it is six meta-arm edit sites rather than one live defect."
+  },
+  {
+   "lane": "benchmark",
+   "finding": "bench_cpu measures with prefix caching on (`Ctx.enable_prefix_caching=True`, no CLI switch) on a reused engine, so reps are not independent and the published S1-S3 rows mix cold and cached runs; needs its own round plus a RESULTS.md re-baseline."
+  },
+  {
+   "lane": "release",
+   "finding": "`scripts/prelease_publish.py:87` `RUN_DIR_RE` excludes every `<id>-rN` re-gate directory: guard surface 1005/1196 -> 1196/1196 with 191/191 suffix dirs already ledger-backed and 0 new refusals; one regex line, but it edits the script the publish step itself runs."
+  },
+  {
+   "lane": "linear",
+   "finding": "Documentation truth: `linear.py:40-47` quotes the M=2/M=8 panel bandwidth ordering as shape-independent while CLOSED_DOORS #5 measures the reverse for the rows==1 head (52.4-53.5 vs 64.6-65.0 GB/s); `linear.py:96-97` says biased/non-2D weights 'fall through unchanged' when they take the pad branch at :121-125; `embed_head.py:70-71` claims a shared fast path the head cannot reach (always-on plan, 4 panels, no plan cache)."
+  },
+  {
+   "lane": "memory",
+   "finding": "`mini_vllm/config.py:94-95` claims 0 means 'size the pool exactly from max_model_len' while `config.py:86` and `model_runner.py:233` treat <=0 as auto and 0 == -1 bit-identically across 6 configs (175339, 175853, 233337)."
+  },
+  {
+   "lane": "benchmark",
+   "finding": "ERRATA for round 214357's deferred list, verified this round: the dashboard `cv_max` 6-vs-12 item is not a defect (`make_dashboard.py:183-214`, column at `:779`, is max over 3 cases x 2 sides, exactly what `run_gate.decide()` enforces), and the A318 premise 'own-id form is vacuous / 0 of 305 arms declare a slug set' is false (19 arms, 33 slugs, 0 unreachable). The `preemptions` lifetime-counter item stands but is a label column the gate never scores."
+  }
+ ]
+}

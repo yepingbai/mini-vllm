@@ -41860,3 +41860,115 @@ live-chain           [1, 3693, 3693, 0]
 **最终字节上的 doc 组**：因为账本行与本节在第一次 doc 组之后又改过，交卷前在最终字节上**又整跑一次** doc 组，读数 `dsh_output/cycle-214357/quartet_final.log`：**89 passed in 178.75s（wall 184.77s）**。审计的同一道以 `audit_final3.txt` 为准（它在本节写到树上之后、最后一次 doc 组之前整跑，读数与 `audit_final2.txt` 相同，都是 517；`audit_final.txt` 518 是修时间戳之前那次，`audit_final2.txt` 517 是修完之后、本节之前那次，三份都留在原地，不删、不改）。
 
 **一条口径教训（写在这里给下一轮）**：`WARNINGS` 的数量**不是**一个只能保持不变的量——本轮它**降了 4**，而合同里真正的红线是 `ERRORS: 0 (0 baselined, 0 new)` 与「没有新增告警被塞进基线」。下一轮若再看到数字动了，先按 check 名逐族 diff（本轮：A50 −1、A57 −3、A306 +1 后 −1，其余各族逐条相同），再决定这是欠账还清还是新开红灯；**不要**为了让数字好看去改基线，也**不要**因为数字变了就当成回归。
+
+### 7.405 cycle 223607 — A131 用了一个生产者从来没用过的分母：`min` 宽度的 `token_agreement` 让伪造的 1.0 通过、让诚实的 2/3 被拒（审计正确性轮）
+
+| 位置 | `scripts/check_evidence.py:12405`（`check_token_agreement`，A131）与 `benchmarks/check_accuracy.py:148-149`（生产者） |
+| 修前 | 生产者的分母是 `total_tokens += max(len(expected), len(actual))`、匹配数取 `zip(expected, actual)`；A131 重算同一个标量时用 `width = min(len(want), len(got))`、`compared += width`，匹配数同样取 `zip`。**两个口径只在「同一 case 的两串 id 等长」时一致** |
+| 后果 | 不等宽时审计双向都错：期望 `[1, 2, 3]`、实得 `[1, 2]` 这一 case，生产者写的是 2/3，A131 算出来是 2/2 = 1.0，于是**诚实的 0.666… 被判成「与自己的 id 矛盾」，而伪造/拷贝来的 1.0 一声不响地通过** |
+| 为什么危险 | A131 的 docstring 自己写明它存在的理由就是「有人把这个数抄过来或缩放到 1.0 时，id 会说话」；`min` 宽度恰好在这个形状上把 1.0 变成正确答案，**臂在它专门要抓的那一类上失明**，而它守的是 `record_ledger.accuracy_gate()` 唯一据以拒绝一行的标量 |
+| 归属 | 修前就有的缺陷，随 A131 引入；上一轮（214357）正确性车道把它作为 deferred finding 记下（「全档 0 条不等宽，`index = 1.000`」），本轮因为没有性能变量存活而落地 |
+
+#### 7.405.A 缺陷的形状：一条表达式、两个方向、今天不可见
+
+这不是「审计不够严」的泛泛之谈，是一条可复现的错值，形状三句话：
+
+1. **分母的来源**：`check_accuracy.py:148` 写 `total_tokens += max(len(expected), len(actual))`，`:149` 写 `sum(1 for want, got in zip(expected, actual) if want == got)`——**分子取短前缀，分母取长的那条**。截断的回答因此是「部分一致」，不是「完全一致」。
+2. **A131 的口径**：`scripts/check_evidence.py:12402-12403` 修前是 `width = min(len(want), len(got))`、`compared += width`，匹配数同样取 `zip(want[:width], got[:width])`。于是分母被压到短的那条，`2/2` 成了一个合法的 1.0。
+3. **两个方向**（都在基线字节上实测，见 7.405.C）：`min` 让诚实的 2/3 被拒（**假红**），让伪造的 1.0 通过（**假绿**）。假绿这一侧才是这条臂存在的理由，也正是它失明的地方。
+
+**今天为什么看不见**：`benchmarks/results/gates` 下 129 个 `accuracy.json` 里，带两串 id 的 case 共 1548 条，**不等宽的是 0 条**，逐档加总的 matched/min/long 是 `24768/24768/24768`。两个口径在每一条上都给出 1.0，所以这个缺陷**只在它能害人的时候才动数**——这也意味着本轮改完之后，整份审计的读数必须逐字节不动（见 7.405.I）。
+
+#### 7.405.B 修法：一个宽度、一句 docstring、三条断言
+
+**一处表达式**：`width = min(len(want), len(got))` → `width = max(len(want), len(got))`（`scripts/check_evidence.py:12405`）。匹配项 `zip(want[:width], got[:width])` **一个字没动**——`zip` 本来就在短前缀处停下，所以动的只有分母，分子不变。切片的 `[:width]` 用 `max` 也不会越界（切片本来就截断），这一点由既有的 8 条用例继续钉住。
+
+**一句 docstring**：把「summed shorter length … all 122 archived files」改成「summed *longer* length」，并把生产者的那行表达式抄进注释、把「为什么短的会 fail-open」用一个具体例子写死（`[1, 2, 3]` vs `[1, 2]` → 2/2 = 1.0），顺带把过期的 `122` 更正为在这个提交上实测的 `129`。写这一句不是装饰：下一轮读这段的人必须能一眼看到**分母属于谁**。
+
+**三条断言**（`tests/test_check_evidence_token_agreement.py`）：原来那条 `test_the_shorter_list_sets_the_width` 把错的口径钉成了契约，本轮**反转**成 `test_the_longer_list_sets_the_width_like_the_producer`（诚实的 2/3 必须干净），并**新增两条**钉住旧宽度错掉的两个方向——`test_a_forged_ratio_on_a_truncated_answer_is_refused`（伪造 1.0 必须被拒，消息里出现 `2 of 3`）与 `test_an_over_long_answer_is_refused_symmetrically`（实得更长的对称情形，`2 of 4`）。三条都断言臂的**公开行为**（`rep` 行与 `tokagree_counts` 三元组），不是「我新写的那行被调用了」：把分母换成任何等价写法，这三条仍然成立。
+
+**没动的**：`record_ledger.accuracy_gate()`、`check_accuracy.py`、任何阈值、任何 `benchmarks/golden/` 文件、`scripts/evidence_baseline.json`、以及 A131 的计数三元组语义（`[state a ratio, follows from ids, does not follow]`）。
+
+#### 7.405.C 红先，而且要求两个方向都先红
+
+**基线字节上的见证不是跑测试，是直接看臂说什么**：把 `git show HEAD:scripts/check_evidence.py` 导出到 `dsh_output/cycle-223607/check_evidence_HEAD.py`，用 `importlib` 直接加载（repo 一个字节不动），构造最小假 repo 再调 `check_token_agreement`：
+
+| 输入 | 修前 A131 的说法 | 应该是 |
+| --- | --- | --- |
+| 期望 `[1, 2, 3]` / 实得 `[1, 2]`，声明 `2/3` | `states token_agreement 0.6666666666666666 but its own cases' ids give 2 of 2 positions matching (1.0)`（**假红**） | 干净 |
+| 同上，声明 `1.0` | 无行（**假绿**） | 一条 WARN：`2 of 3` |
+| 期望 `[1, 2]` / 实得 `[1, 2, 3, 4]`，声明 `0.5` | `… give 2 of 2 positions matching (1.0)`（**假红**） | 干净 |
+| 同上，声明 `1.0` | 无行（**假绿**） | 一条 WARN：`2 of 4` |
+
+**补丁字节上**：同一个文件 `python -B -m pytest -q tests/test_check_evidence_token_agreement.py` 实测 **`10 passed in 0.72s`**（修前 8 条：一条反转、两条新增）。四个输入的两侧读数在上面那张表里各自被一条用例钉住。
+
+#### 7.405.D 为什么是 no_gate 轮，以及为什么这一轮 `timed_path_untouched` 写 `true`
+
+两个理由，各自足够：
+
+1. **没有可构造的 tok/s 变量**。本轮改的是一个只读审计器和一支测试模块，`mini_vllm/` 一个字节没动。`perf_index` 记 1.0 的含义是 **NOT MEASURED**，不是「测了没变」；要让「测了没变」成立就得烧一次 4 轮 × 3 case 的门禁，把一个**没被测量的问题**伪装成被测量过的答案。
+2. **门禁与它无关**。`scripts/check_evidence.py` 不被引擎 import、不被 `run_gate.py`/`bench_gate.py` import、不写任何工件；它只在发布步骤之后被当作校验器跑一次。
+
+**`timed_path_untouched` 本轮写 `true`，和 214357 相反**，而且这句话是可检查的：`git diff --stat 972bd9ef -- mini_vllm/ benchmarks/bench_gate.py scripts/run_gate.py benchmarks/bench_cpu.py benchmarks/golden/` **什么都不打印**。上一轮写 `false` 是因为 `model_runner.py` 真的动了；这一轮动的是审计器与测试，A243 的 parity 校验读到的就是「计时路径上没有文件动过」，所以 `true` 是**可核对的事实**，不是省事的写法。
+
+#### 7.405.E 八条车道：为什么这一轮没有性能变量可批，批的是审计缺陷
+
+八条只读车道全部返回（`proposals.json`），逐条算术上限如下（单 case 需要 `1.09273`，混合口径 `perf_index ≥ 1.03`，四轮 MDE `1.0423`）：
+
+| 车道 | 提案 | 上限 / 结论 |
+| --- | --- | --- |
+| 1 scheduler/batching | `223607-sched-no-lever` | 整段 per-step host 路径实测 **0.0082–0.0280 ms**，对照分母 63.4455 ms（b1）与 99.69 ms（b8）⇒ `perf_index ≤ 1.00037`。**车道自己 abstain** |
+| 2 attention/kv | `223607-attn-decode-kv-block-ceiling` | 整个 b8 decode attention+KV 块 = 237–238.5 us/层 = **7.56 ms/步**（100.96 ms），删掉 100% 是 `r_b8 1.0809 → index 1.02582`（133419 已记）；两个 decode case 全删 1.0368 但会拆掉 prefill 与 `_rebuild_mirror_row` 读的 KV；**合法未花掉的那部分 ~3.05 ms ⇒ index 1.0141** |
+| 3 linear/GEMM | `223607-linear-panel-doc-truth` | 核已经在流屋顶上（b1 body 62 GB/s、head 58 GB/s，同进程纯读屋顶 54.9–70.3 GB/s），b8 是 M=8 sgemm 平台的 93–104%，prefill 是 fp32 屋顶的 90.4–96.9%；整条非核残余 110008 已定价 1.0166，head 计划缓存 1.000061。**只有散文是错的**（`linear.py:40-47`、`:96-97`、`embed_head.py:70-71`） |
+| 4 memory/kv | `223607-mem-kv-traffic-ceiling` | 整个 KV 读 = b8 每步 252.0 MiB、b1 每步 31.5 MiB，在实测 45.7 GB/s gather 墙上分别是 5.78 ms/103.31 ms 与 0.72 ms/62.29 ms ⇒ **`perf_index` 上限 1.0183**；定容代码在钉死的 256 块下根本不在计时窗口里 |
+| 5 sampling | `223607-sample-greedy-tail` | greedy 可摘除的 non-argmax 尾巴 **0.181 ms/步** ⇒ `index ~1.0010`；把整个采样器换成裸 argmax 的幻想上限也只有 1.0048 |
+| 6 benchmark/measurement | `223607-bench-rep-independence` | **真实缺陷、零 tok/s**：`bench_cpu` 全程开着 prefix cache 且复用同一个引擎，重复不是独立运行（S3 L2048 第 0 轮只 prefill 1536/2048，第 1 轮只 32/2048；S2 B16 是 1280/2048 与 512/2048），已发表的 S1–S3 行把冷跑与「1.6% 预填」跑混在一起。修了会让头条数字**变差**，必须先重做 `RESULTS.md`，不能搭性能轮 |
+| 7 correctness/tests | **`223607-correct-a131-agreement-denominator`** | **批准**：`min` → `max` 分母。一个表达式、一句 docstring、三条断言；`index = 1.000` 精确（全档 129/1548/0），不构造任何 tok/s 声称 |
+| 8 release/audit | `223607-release-a318-arm-slug-reach` | A318 的 slug 粒度回归网（带 own-number 交叉引用豁免）：今天 **19 条臂 / 33 条声明 / 33 条可发 / 0 条不可达**，开张 0 finding。**正确但 prophylactic**，且要在 `check_evidence.py` 里动六个 meta-arm 兼容点，所以不进本轮 |
+
+第 7 条是本轮**唯一变量**。批它的理由不是「顺手」，而是三条同时成立：它修的是**已经被实测到的两个错方向**（不是「还没测的性能」）、它的真实读数**必须逐字节不动**（所以可以证明无副作用）、它只动一条表达式加一句注释。其余七条**为了本轮**拒（不是永远拒）：`proposals_decision.json` 逐条写明理由，`no_gate.json` 的 `deferred_findings` 保留下一步形状。
+
+**本轮顺手纠正上一轮携带表里的两条（自己复核，没有直接采信车道）**：
+
+1. 214357 记「A318 的 own-id 形态空转、305 条臂里 0 条声明 slug 集合」——**这一条是错的**。本轮独立 AST 扫描（同一份 `scripts/check_evidence.py`，`972bd9ef`）读出：305 条 `check_*`、304 条有 docstring 主导 id、**19 条臂用自己的编号声明 slug、33 条声明、33 条都能发出、0 条不可达**。上一轮那条结论是在 `A##-code` 这个更粗的粒度上量的（27 行，几乎全是兄弟交叉引用），把「字面等值形态假红」误记成了「own-id 形态空转」。A318 因此**不是**空转的网，它是一条有 19 条臂作证的活规则，仍留在队列第一位。
+2. 214357 记「看板 `cv_max` 六格 vs 门禁十二格」——**不是缺陷**：`make_dashboard.py:183-214`（列在 `:779`）取的是 3 case × 2 side 的逐 case CV 的最大值，与 `run_gate.decide()` 在 `:372-385` 强制的口径**完全一致**。`bench_cpu` 的 `preemptions` 那条仍然成立，但它是 `LABEL_COLUMNS` 里的一列、门禁从不打分，而那条车道里真正大的是上面的 prefix cache。
+
+#### 7.405.F 门禁读数与裁决
+
+- **`decision: rejected`**，`passed: false`，`failure_reasons: []`——`rejected` 在这里的含义是「本轮没有性能准入」，不是「改动是错的」：改动随分支落地，账本行如实记 `rejected`。
+- **`perf_index: 1.0` = NOT MEASURED**；没有跑 `run_gate.py`，没有 4 轮、没有 12 条 golden。
+- **`b8_tok_s: 78.7643590802359`** 沿用冻结的 `v011` 水平（`benchmarks/results/versions/v011/manifest.json` → `cases.decode_b8.candidate`），**不是本轮读数**；`ver=-`（no_gate 轮不产新版本快照）。
+- **`kind: no_gate`**，`no_gate.json` 23 个键，与 `pytest.json` / `proposals_decision.json` 三份互相自洽（A242 读 `test_suite` 与 `pytest.json` 的一致性）。
+- **`main` 未被触碰**（仍是 `882232ae`），本轮只动 `prerelease` 线上的分支。
+
+#### 7.405.G 时间盒与读数
+
+锁在 **22:36:07** 拿到（30 分钟 TTL），本节定稿于 **23:22**，从拿锁到本节定稿约 **约 46 分钟**，**超过 30 分钟的时间盒**——如实记，不美化。超时来自三笔实数：八条只读车道的派遣与回收、一次**最终字节**上的全量套件（5077 passed, 1 xfailed, 1 warning in 1272.09s (0:21:12)），以及 A6 顺序里必须在全量之后才跑的 doc 组与整份审计。锁在期间持续心跳（`python scripts/cycle_guard.py heartbeat --run-id 223607`），释放在本节之后。
+
+**全量**：`python -B -m pytest -p no:cacheprovider -q tests/`，**5077 passed, 1 xfailed, 1 warning in 1272.09s (0:21:12)**，日志 `dsh_output/cycle-223607/pytest_full.log`，读数同时写进 `benchmarks/results/gates/223607/pytest.json`。这一次跑的是**最终代码字节**，且在**本轮门禁目录缺席**时跑（A6 顺序：套件 → 账本行 → 工件 → 投影 → doc 组）。`5077 = 5075 passed（上一轮）+ 2 条净新增`（全部在 `tests/test_check_evidence_token_agreement.py`：一条反转、两条新增），`baseline` 字段写的是上一轮真正 **passed** 的数 `5075`（不是 collected——201416 的 `A240-pytest-new-tests` 就是在这个字段上红过一次）。
+
+**doc 组**（A6 顺序：账本行与投影重算之后）：`tests/test_check_evidence.py`、`_doc_links.py`、`_document_references.py`、`_markdown_table.py` = **89 passed in 178.83 s（0:02:58）**，日志 `dsh_output/cycle-223607/quartet2.log`。
+
+**一次红读数，留着不删**：doc 组第一次是在 publish 之前启动的，读数 **`1 failed, 88 passed in 180.88s`**，红的是 `test_repo_gate_dirs_pass` 的 `A22-dashboard-drift`——「`dashboard.json` 印 1233，账本隐含 1234」。这是**顺序**问题而不是改动问题：账本行已经落盘，而投影还没重建（`prelease_publish.py` 正是干这件事的）。处理办法是把投影重建完再整跑一次（`quartet2.log`，89 passed），**没有改任何东西去把它弄绿**；那份红读数留在 `dsh_output/cycle-223607/quartet.log` 与账本行里，供下一轮判读。
+
+**审计**：`python3 scripts/check_evidence.py` 的整跑读数写在 7.405.I——本节先于那次整跑定稿，所以数字在下一段里。
+
+#### 7.405.H 携带与下一步第一顺位
+
+**本轮批准并落地的**：`223607-correct-a131-agreement-denominator`——A131 的分母改用生产者自己的口径（`max` 宽度的和），截断与超长两个方向都从「假红/假绿」变成「诚实值干净、伪造值被拒」；全档读数逐字节不动。
+
+**携带（未批、未变）**：**A318 作为 A286 扩展**（带 own-number 交叉引用豁免，今天是 19 条臂 / 33 条声明的活规则、0 finding，见 7.405.E 的勘误）——队列第一位；`bench_cpu` 的 prefix cache 重复独立性（要连 `RESULTS.md` 一起重做）；`prelease_publish.py:87` 的 `RUN_DIR_RE`（`<id>-rN` 全部落在形状之外，191 条后缀目录全部有账本行支持，0 条新拒绝）；attention 的 paged scatter（`index ≤ 1.0017`）；文档真话（`linear.py:40-47` 与 `:96-97`、`embed_head.py:70-71`、本文件 `:8812`）；`config.py:83-86` vs `:93-97` 的 0 值语义；`platform.py:255` 无参 `is_cuda()` 死守卫；A243 三态（521 → 555，本轮契约禁止）。
+
+**下一步第一顺位**：**A318 作为 A286 扩展**落地为 0 finding 回归网（活规则、非空转、必须带兄弟交叉引用豁免，否则今天就是 27 条假红）——它是本轮第 8 条车道的结论，也是队列里唯一一条「机制而非补丁」的活；次顺位是 `bench_cpu` 的重复独立性（测量诚实性，必须先重做 `RESULTS.md`）。
+
+**已关死的门**：与 `7.402.F`／`7.403.F`／`7.404.H` 同一张表（量化/bf16、oneDNN、THP、packed bmm 操作数、转置权重、RoPE、`torch.compile`、手写 causal attention、prefix cache、池化中位数估计器、mirror 预算钳制、KV-scatter 融合、greedy 采样元数据、`.contiguous()` 去除、融合/分块 argmax、`SamplingParams` 开销、线程/亲和性/OMP 旋钮、scheduler/block-manager 的 Python 工作、`_BMM_PANELS` 8→32、b1 LM-head 面板加宽、block-table 升序 run、M=8 行拆分、分配器环境变量、split-K/行拆 GEMV、`is_causal=True` on decode、prefill 首次触页、head-major KV mirror 重排、`index_copy_`→`index_put_` 的镜像写），本轮没有一条被重新打开。
+
+#### 7.405.I 最终字节上的审计：517 → **517**，以及为什么这一轮**必须**不动
+
+**读数**：`python3 scripts/check_evidence.py` 在最终字节上 **`ERRORS: 0 (0 baselined, 0 new); WARNINGS: 517; RESULT: PASS`**（整跑 **80.98 s**），日志 `dsh_output/cycle-223607/audit_final.log`（publish 之后、本节之前那次 `audit.log` 读数相同，两份都留着；整份报告里**没有任何一行提到 223607**，`grep -c 223607` 为 0）。**与 214357 交付时的 517 逐条相同**，`ERRORS: 0 (0 baselined, 0 new)`。
+
+**为什么这一轮「不动」本身就是正确答案**：A131 改的是分母，而分母在今天的档上**不产生任何差异**——129 个 `accuracy.json`、1548 条带双 id 的 case、**0 条不等宽**，逐档 matched/min/long 都是 `24768/24768/24768`。所以 A131 对每个文件的判定逐字节相同，`A131-token-agreement` 的 0 条 WARN 也不变。**如果审计读数动了，就说明我改坏了什么**（要么分母错到了等宽 case 上，要么 docstring 撞了别的臂），那时候该做的是回滚而不是解释。这也是本轮为什么可以放心把「读数不动」写进合同：它不是运气，是 census 算出来的。
+
+**基线没有被碰**：`scripts/evidence_baseline.json` 本轮**一个字节没动**。上一轮 521 → 517 的 −4 是**还旧账**（把 `gates/001511` 承诺过的文件与三支测试原样带来，`A50` 42→41、`A57` 126→123），不是放宽基线；这一轮没有再出现那种账，所以数字必须原地不动。
+
+**一条给下一轮的口径**（承接 §7.404.I）：`WARNINGS` 的数量可以因为**还旧账**而下、可以因为**新开红灯**而上，唯一不变的红线是 `ERRORS: 0 (0 baselined, 0 new)` 与「没有新增告警被塞进基线」。看到数字动了，先按 check 名逐族 diff，再决定这是还账还是回归；**不要**为了让数字好看去改基线。
