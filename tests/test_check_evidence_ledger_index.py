@@ -28,7 +28,7 @@ def _entry(run_id, created_at):
             "perf_index": 1.0}
 
 
-def _tree(tmp_path, index=None) -> Path:
+def _tree(tmp_path, index=None, raw=None) -> Path:
     root = tmp_path / "benchmarks"
     (root / "ledger").mkdir(parents=True, exist_ok=True)
     rows = [_entry("900001", "2026-12-03T00:55:53+0800"),
@@ -40,7 +40,7 @@ def _tree(tmp_path, index=None) -> Path:
     if index is None:
         index = {"generated_at": "2026-12-03T02:00:00+0800", "gate": 1.03,
                  "count": 2, "runs": ["900001", "900002"]}
-    (dash / "ledger-index.json").write_text(json.dumps(index))
+    (dash / "ledger-index.json").write_text(raw if raw is not None else json.dumps(index))
     return root
 
 
@@ -100,5 +100,25 @@ def test_a_stale_gate_bar_is_a_drift(tmp_path):
 def test_an_index_without_runs_is_unreadable(tmp_path):
     rep, counts = _scan(_tree(tmp_path, index={"gate": 1.03, "count": 2}))
 
-    assert rep == []
+    assert len(rep) == 1
+    assert rep[0]["check"] == "A26-ledger-index-unreadable"
+    assert "NoneType" in rep[0]["msg"] and "run_id list" in rep[0]["msg"]
     assert counts == [1, 0, 0, 1]
+
+
+def test_a_truncated_index_is_unreadable_not_absent(tmp_path):
+    rep, counts = _scan(_tree(tmp_path, raw='{"gate": 1.03, "count": 2, "runs": ["9000'))
+
+    assert len(rep) == 1
+    assert rep[0]["check"] == "A26-ledger-index-unreadable"
+    assert "not readable JSON" in rep[0]["msg"]
+    assert counts == [0, 0, 0, 1]
+
+
+def test_a_listing_that_is_not_an_object_is_unreadable(tmp_path):
+    rep, counts = _scan(_tree(tmp_path, index=["900001", "900002"]))
+
+    assert len(rep) == 1
+    assert rep[0]["check"] == "A26-ledger-index-unreadable"
+    assert "list" in rep[0]["msg"] and "listing object" in rep[0]["msg"]
+    assert counts == [0, 0, 0, 1]

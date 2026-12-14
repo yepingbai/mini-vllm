@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-14T08:28:07+0800",
+ "generated_at": "2026-12-14T09:22:18+0800",
  "git": {
-  "branch": "prerelease",
-  "head_sha": "88509cbe",
-  "head_subject": "merge bench-dev-improved-072942-agent1: A22 reports an unreadable board instead of staying silent"
+  "branch": "bench-dev-improved-082950-agent1",
+  "head_sha": "a6328aff",
+  "head_subject": "bench: publish artifacts for 072942 (v011)"
  },
  "summary": {
-  "cycles": 1221,
+  "cycles": 1222,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 1.0995477010754384,
@@ -14663,6 +14663,18 @@
    "n": 1221,
    "run_id": "072942",
    "created_at": "2026-12-14T08:11:31+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 1222,
+   "run_id": "082950",
+   "created_at": "2026-12-14T09:18:46+0800",
    "decision": "rejected",
    "perf_index": 1.0,
    "cumulative": 2.8371683108159402,

@@ -40886,3 +40886,99 @@ TL 的判定是 `APPROVED:p-072942-lane-f`，其余 7 条不批：A/B/C/D/E 是�
 doc 测试（`tests/test_check_evidence.py`、`test_check_evidence_doc_links.py`、`test_check_evidence_document_references.py`、`test_check_evidence_markdown_table.py`）按 A6 的顺序在**账本行与九份投影落盘之后**重跑，读数记在 `benchmarks/results/gates/072942/pytest.json` 的 `doc_tests_rerun` 与 `no_gate.json` 的 `test_suite.doc_tests_rerun`：门禁目录先于账本行存在时 `test_repo_gate_dirs_pass` / `test_repo_gate_dirs_exit_zero` 会红（这正是 §7.390 记下的 A6 顺序，不是代码缺陷），行落盘后同一组文件恢复全绿。
 
 锁在本轮结束时释放，`main` 未被触碰（`main` 仍在 882232ae）。
+
+### 7.392 声明了却从不发出的第十六条：A26 对着「读不懂的目录清单」比对 0 个值却报 PASS（`scripts/check_evidence.py:3045`）
+
+#### §7.392.A 缺陷表
+
+| 项 | 内容 |
+| --- | --- |
+| 位置 | `scripts/check_evidence.py` 的 `check_ledger_index`（`:3045`），三条 unreadable 分支 `:3086-3090`（解析失败）、`:3093-3097`（不是对象）、`:3121-3126`（`runs` 不是 list） |
+| 声明 | docstring `:3061` 写死了两个 code：`A26-ledger-index-drift` 与 `A26-ledger-index-unreadable` |
+| 实际 | 三条分支各自只做 `index_counts[3] += 1` 然后 `return`，**一次 `add()` 都没有**；全文件搜 `A26-ledger-index-unreadable` 只命中 docstring 一处 |
+| 后果 | 把真实 `ledger-index.json` 截掉一半、换成 list、或把 `runs` 换成对象，三种状态都是 `findings=0`，屏幕上是 `ledger-index: 0 index(es) considered, 0 value(s) re-derived from the ledger, 0 matched, 1 unreadable`，`RESULT` 由 `rep` 推出 ⇒ 照常 `PASS`。前两种与「这台机器上还没有这份清单」**逐字相同** |
+| 为什么危险 | `ledger-index.json` 是动态页在 http 模式下的第一份数据源：`runs` 决定页面去 fetch 哪些账本行，`count`/`gate` 是它印在页首的两个数。一次失败的 publish 会把这份清单留在半截状态，而页面照常渲染——此时 A26 不像「我没看懂」，它像「这里没有东西要看」 |
+| 归属 | §7.389 的 A21、§7.390 的 A23、§7.391 的 A22 之后的第十六条。本条是 §7.391.F 点名的「下一轮第一顺位」 |
+
+#### §7.392.A.1 一处边界：清单不存在时必须继续静默
+
+`prelease_publish.py` 负责写这份清单，所以一个从未发布过的 checkout 上 `benchmarks/results/dashboard/ledger-index.json` 本来就不存在——这不是缺陷，是正常状态。`:3072-3073` 的 `if not os.path.exists(ipath): return` 因此**保持原样**，本轮的修法一个字都没动它。修订后的边界写进 docstring `:3063-3071`：
+
+- 清单不在盘上 ⇒ 静默返回（唯一合法的 skip）；
+- 清单在盘上但读不懂 ⇒ `A26-ledger-index-unreadable`（ERROR），点名读不懂在哪一层。
+
+`index_counts[0] = 1` 留在原处（`:3117`，`runs` 类型闸之后），所以三条分支的计数器语义**一个字没变**：前两条 `[0,0,0,1]`、第三条 `[1,0,0,1]`。变的只是「这 0 个值」现在会说话。把 `:3117` 挪到类型闸之前是另一种口径（A22 就是那样做的），但它会同时改变两处读数，按「一轮一个变量」留给下一轮，不作本轮的一部分。
+
+#### §7.392.B 修法，以及它为什么可以进 no_gate 轮次
+
+一处函数、三个 hunk，外加一段 docstring，不改任何阈值、容差、分母或总体：
+
+1. **解析失败**（`:3086-3090`）：`add(...)` `A26-ledger-index-unreadable`，消息写明「on disk but its bytes are not readable JSON, so the runs[], count and gate it lists were compared with nothing」。
+2. **清单不是对象**（`:3093-3097`）：消息带 `type(index).__name__`，写明 runs[] 与 count 都没有被比对。
+3. **`runs` 不是 list**（`:3121-3126`）：消息带 `type(got_runs).__name__`，写明「the fetch list the live page reads was not compared with a single ledger row」。
+
+**为什么这是 no_gate 而不是门禁轮。** `mini_vllm/`、`benchmarks/bench_gate.py`、`scripts/run_gate.py` 一行未改（`git diff --stat` 只有 `scripts/check_evidence.py` 与 `tests/test_check_evidence_ledger_index.py` 两个文件），所以本轮**没有变量被测量**，`perf_index` 只能是 no_gate 哨兵 1.0，含义是「NOT MEASURED」。`scripts/check_evidence.py` 是后置校验器，`scripts/run_gate.py` 不 import 它，任何 benchmark 进程都不读它。
+
+**修法在健康树上惰性。** 本树上该臂仍然 `ledger-index: 1 index(es) considered, 1223 value(s) re-derived from the ledger, 1223 matched, 0 unreadable`、`findings=0`：三条新分支都不会在健康清单上触发，`python3 scripts/check_evidence.py` 仍然 `ERRORS: 0`、`RESULT: PASS`。
+
+#### §7.392.C 红先与变异（实测，不是假设）
+
+**红先**（未打补丁的基线）：把 `scripts/check_evidence.py` 用 `git stash push` 退回 `a6328aff` 版本、只保留新测试，`python -m pytest tests/test_check_evidence_ledger_index.py -q` 实测 `3 failed, 5 passed in 0.69s`；修完的树上同一文件 `8 passed in 0.42s`（6 条 → 8 条，翻转 1 条、新增 2 条）。
+
+三个红点：
+
+- `test_an_index_without_runs_is_unreadable`（**翻转**）：上一轮它钉的是 `rep == []`、`counts == [1,0,0,1]`——一条因为「finding 没有发出」而通过的测试。现在钉 `len(rep) == 1`、`rep[0]["check"] == "A26-ledger-index-unreadable"`、消息含 `"NoneType"` 与 `"run_id list"`。
+- `test_a_truncated_index_is_unreadable_not_absent`（**新增**）：`_tree(raw=...)` 直接写半截 JSON（`{"gate": 1.03, "count": 2, "runs": ["9000`），断言恰好一条 finding、消息含 `"not readable JSON"`、`counts == [0,0,0,1]`。
+- `test_a_listing_that_is_not_an_object_is_unreadable`（**新增**）：清单写成 list，断言一条 finding、消息含 `"list"` 与 `"listing object"`、`counts == [0,0,0,1]`。
+
+**变异**（三个 hunk 各删一个 `add()`，其余不动）：删解析分支 ⇒ 只有 `test_a_truncated_index_is_unreadable_not_absent` 红（`1 failed, 7 passed`）；删「不是对象」分支 ⇒ 只有 `test_a_listing_that_is_not_an_object_is_unreadable` 红；删 `runs` 分支 ⇒ 只有被翻转的那条红。三次都是 `1 failed, 7 passed`，恢复后 `8 passed`——**每个 hunk 都有自己的见证**，不存在「删掉一整片还是绿的」。
+
+#### §7.392.D 现场：真实清单上的五种状态，修前/修后
+
+在仓外副本 `/data/home/lucasbai/dsh_output/cycle-082950/bite`（真实 `benchmarks/ledger/` + 真实 `benchmarks/results/`，50 MB）上跑同一个函数，修前用 `git show a6328aff:scripts/check_evidence.py` 单独加载成 `ce_base`：
+
+| 清单状态 | 修前 | 修后 |
+| --- | --- | --- |
+| 完好（对照） | `counts=[1, 1223, 1223, 0]`，findings=0 | 同左（惰性） |
+| 截掉一半字节 | `counts=[0,0,0,1]`，**findings=0** | findings=1，`A26-ledger-index-unreadable`（not readable JSON） |
+| 换成 list | `counts=[0,0,0,1]`，**findings=0** | findings=1，`holds a list where the listing object belongs` |
+| `runs` 换成对象 | `counts=[1,0,0,1]`，**findings=0** | findings=1，`holds a dict where the run_id list belongs` |
+| 清单不存在（必须静默） | `counts=[0,0,0,0]`，findings=0 | 同左（边界未动） |
+
+整脚本级也量了：在同一份副本上 `python3 scripts/check_evidence.py`，完好时 `ledger-index: 1 index(es) considered, 1223 value(s) re-derived, 1223 matched, 0 unreadable`（该副本另有 127 条与清单无关的 NEW ERROR，因为是仓外副本、`docs/` 与 `scripts/` 都不在），把清单截半后变成 **128 条 + 一条点名的 `A26-ledger-index-unreadable`**——增量恰好是 1，且 `RESULT: FAIL` 不再可能是 PASS。健康清单与缺失清单两侧一个字都没变。
+
+#### §7.392.E 本轮没有烧门禁：八条 lane 的算术账
+
+8 条 lane 全部返回（8/8），全部只读。**没有一条构造出高于 1.03 的单一变量**，每条的封闭值都记进了 `benchmarks/results/gates/082950/proposals_decision.json`：
+
+- **A（scheduling/batching）**：四个决策点（`scheduler.py:106-131`/`:152-164`/`:201-212`/`:247-274`）在本树实测全部**不绑定**（0 次抢占、0 次 can_append 失败、16 seq 只用 8 块、216/256 块空闲），整条 lane 全删上限 **1.00257**，落在 A/A 零假设带 0.9694–1.0290 之内。
+- **B（attention/KV）**：b8 每层 237–238.5 µs（view 10.9–16.1 + SDPA 168.5–184.6 + paged `index_copy_` 18.9–30.4 + 镜像 18.9–27.1）= 6.63–6.68 ms/步 ⇒ 合法全删 **1.0053–1.0064**，连正确性一起删 1.0228–1.0242。唯一还没试过的 SDPA 改写（grouped-bmm，实测 0.108–0.113 ms vs 原生 `enable_gqa` 0.129–0.134 ms）只有注意力块的 ~15% = index ~1.0026，且**不是 bit-exact**（改了舍入路径），要过 G2 12/12 才行。
+- **C（linear/GEMM）**：b1 已经在读墙边——28 层 body 流 1.762 GB 实测 33.01 ms = 53.4 GB/s，而对**同一批字节**做纯 `torch.sum` 是 33.20 ms = 53.1 GB/s；整条 2.384 GB 线性流 43.47 ms vs 纯读 44.18 ms。可回收空间 **0 ms**，要再快只能少读字节（量化=精度封闭）。b8 是 M=8 sgemm 平台：实测 113–115 GFLOP/s vs 平台 139.2；唯一没试过的映射（M=8 拆成 8×M=1 让 panel 留在 L3）实测 **1.023× 更慢**（2.176→2.227 ms）。
+- **D（memory/capacity）**：`profile_memory` 的 63.19 MiB/步里 model_runner 自己只占 ≈10–13 次分配 / ≈416 B，其余全是逐层 kernel 临时量；「分配全部免费」的不可实现上限仍是 **1.0201**（三 case 几何平均），本轮把 lane 自身可动部分算到 **1.00000006**。
+- **E（decode/sampling）**：整条非模型面（schedule+postprocess+`prepare_*`+`_to_device`+`tolist`+sampler 张量）实测 0.36868 ms/步（b1）、0.44844（b8）= 需要的 3% 时间的 20.0%/15.4%，全删上限 **1.0034**；其中 74.3%/67.9% 是那次必须做的 `argmax`（`sampler.py:167`）。
+- **F（methodology）**：**新发现，本轮不批**——`--accuracy` 子进程起的引擎没传 `enable_prefix_caching`，于是静默继承 `mini_vllm/config.py:47` 的默认 `True`，而计时侧 `scripts/run_gate.py:475` 硬钉 `--no-prefix-cache`、记录里写死 `"prefix_cache": False`（`:619`）。也就是说一个只在「prefix cache 关」路径上坏掉的候选，可以拿到漂亮的 `perf_index` 和一份来自另一套引擎配置的 12/12。见 §7.392.F。
+- **G（correctness/tests）**：A26 同族缺陷（本轮落地的这条），带实测红先、三个变异与真实副本 bite；另把整族重新数了一遍（见 §7.392.F 的订正）。
+- **H（release engineering）**：**封死**。`--commit` 的 sweep 拒绝（`:1825-1835`，`commit_sweep_violations` `:1398`）已经落地并有 `tests/test_prelease_publish_commit_scope.py` 钉住；「无 `--commit` 也写 published 戳」是**文档化的发布步**（`docs/CYCLE_RUNBOOK.md:208` 就是裸跑 `--run-id` 再 `git add -A && git commit`），并由 `tests/test_prelease_publish_run_tree.py:307-313` 钉住；把戳挪到拒绝之后要同时挪 `changed` 采集（`:1781`），是两个变量。
+
+TL 的判定是 `APPROVED:p-082950-lane-g`，其余 7 条不批：A/B/C/D/E 是算术封闭（A 与 D 的上限还落在零假设带内）；F 是真缺陷但落在 TIMED 文件（`benchmarks/check_accuracy.py` 在 `scripts/land_verified.py` 的 `TIMED_FILES` 里，G3-N 类）且要跑门禁，不是一个 no_gate 轮次能收的；H 已封死。
+
+#### §7.392.F 未批准但已复核的真发现（下一轮的现成入口）
+
+**lane F：`--accuracy` 认证的是另一套引擎配置。** `scripts/run_gate.py:752-773` 起 `benchmarks/check_accuracy.py` 时只传 `--repo/--model/--golden/--out/--threads`，该脚本在 `benchmarks/check_accuracy.py:103-113` 构造 `LLMEngine(..., enforce_eager=True)`，**不传 `enable_prefix_caching`**，于是继承 `mini_vllm/config.py:47` 的默认 `True`；而计时侧 `scripts/run_gate.py:475` 恒加 `--no-prefix-cache`，`benchmarks/bench_gate.py:229` 把它翻成 `False`，记录里写死 `"prefix_cache": False`（`:619`）。两条路径的行为确实不同：cache 关时 `block_manager.can_allocate` 提前返回 `0/-1`（`:143`）、`hash_blocks` 立即返回（`:219`）。lane F 实测这个改动在 12 条 golden 上**数值惰性**（caching on == off == golden，12/12 逐 token 相同），所以它是「把认证范围对齐到被测对象」，不是改判据。**下一轮第一顺位**：单变量、需要门禁轮（TIMED 文件）+ 一条不加载模型的新测试（recorder 断言 `enable_prefix_caching is False`）。
+
+**lane G 的订正（本轮同时修正 §7.391 的两处计数）。** 用 AST 复扫：`scripts/check_evidence.py` 的 docstring 里声明 `A##-slug` 却从不 `add()` 的 token 在本轮修完后剩 **15 个**，其中 **13 条是真臂**（A24、A25、A27–A35、A38、A39）、2 个不是臂（`A123-something` 是示例、`A156-era` 是散文）。所以 §7.391.A / §7.391.F 里「20 条 / 还有 19 条」是**高估**：A87/A88/A90/A91/A94 其实都 emit 了自己的 `-unreadable` id（`:9262`/`:9434`/`:9639`/`:9761`/`:10001`）。修掉 A22、A26 之后，这一族还剩 **13 条**。另一处元审计盲区也在此订正：`check_arm_id_emission` 比的是**臂前缀**（`emitted.add(tag.value.split("-")[0])`，`:22192`），所以 `A26-ledger-index-drift` 就能满足一条同时承诺 `A26-ledger-index-unreadable` 的 docstring——`counts=[304,341,304,0]` 的正确读法是「0 条臂既没声明也没发」，不是「比对了 0 条臂」；下一轮请以这份 AST 清单为准，不要以 docstring 声明为准。
+
+**携带（未批、未变）**：`linear.py:109` 面板缓存键不含 shape/stride（正确性，+2.35 µs/步）；`attention.py:184-193`/`:343` 的 `-1` 空洞（TIMED 内，需门禁窗口）；`embed_head.py:72` 的 `_panel_plan` 缓存（TIMED 内、1.000061）；容量悬崖（`mirror_seqs=8` 与 `_BMM_PANELS=8` 使 M=9 掉出面板路径，实测 2.22×；gate 无 >8 用例）；`scheduler.py:179` 无测试防御分支；A273 声明 A16 却报 A17；A26 同一函数里还有两处静默返回（`:3099-3102` 的 `listdir` OSError 由 A10 名义上拥有；`:3106-3114` 的非对象账本行被跳过，会让 `count` 差异被误记成 `A26-ledger-index-drift` 而不是「某一行读不懂」）；`-unreadable` 家族仍有 13 条待修。
+
+#### §7.392.G 时间盒
+
+8 条 lane 并发 + 全量套件 **4983 passed, 1 xfailed, 1 warning in 1232.63s**，单轨运行，其间没有 lane 存活、没有微基准、没有门禁。门禁目录在套件运行期间被移出树外（`/tmp/stage_082950/`）：08:33 的第一次全量运行曾把本轮的半截产物留在 `benchmarks/results/gates/082950/` 而账本行还没写，过 37% 后出现 5 个红标记，该次被终止；目录挪出后 doc 四件套在干净树上 89 passed in 172.92s，套件自 08:57:39 重跑，才有上面这行读数（干净树上 0 失败）。产物与账本行都是在这轮跑完之后才回去的（A6 顺序）。本轮无门禁，因此没有任何计时读数被写进账本：`perf_index=1.0` 在本轮的含义只有「NOT MEASURED」，`B8 78.76` 是 v011 冻结值（`benchmarks/results/versions/v011/manifest.json` 的 `cases.decode_b8.candidate` 78.7643590802359），不是本轮测出来的数。
+
+本轮时间盒再次远超声明值（起点 08:29:50，施工落在 T+25min 之后），原因与上一轮相同：8 条 lane 里有 5 条在**实测**而不是在读代码（lane C 的 2.384 GB 纯读对照、lane E 的 stub 探针、lane B 的 grouped-bmm 交错探针、lane D 的 `profile_memory` 复扫、lane F 的 12 条 golden 双配置对拍），这些测量各自只要几十秒，但排队等它们返回就是二十多分钟。记为 overrun，不粉饰。
+
+该段落本身也如实记下中途读数：账本行落盘后、九份投影重算**之前**的同一组 doc 测试是 `2 failed, 87 passed in 174.60s`（`test_repo_gate_dirs_pass` 与 `test_repo_gate_dirs_exit_zero` 对着仍写 1221 行的 `PERF_TREND.md` 变红），投影重算后恢复 `89 passed in 173.54s`。
+告警预算如实记：本轮落盘后 `python3 scripts/check_evidence.py` 是 `ERRORS: 0 (0 baselined, 0 new); WARNINGS: 520`、`RESULT: PASS`，而上一轮发布完的树上是 516。差的 4 条全部是同一支 **A198-doc-cli-flag 咨询**，来自 §7.392.E / §7.392.F 照抄 accuracy 子进程真实 argv 的那几行（`:40959`、`:40963`、`:40967` 两处）：A198 把其中的 prefix-cache 关闭旗标与 repo 旗标判成计时脚本不认识的参数，把那个已归档脚本名判成树里没有的文件。这 4 条是**引用真命令的代价**，不是本轮代码的产物：没有消掉任何一条既有告警，也没有新增 ERROR，引文按原样保留（改写成别名会让读者看不见真正要执行的 argv）。本段第一版把这两个旗标又抄了一遍，A198 立刻多出 2 条（读数 522）；改成用文字描述旗标、不复制 token 之后回到 520——记在这里，是因为「为了消警告而改写引文」与「为了诚实而保留警告」之间隔着一次可观测的读数差。另：把本轮账本行与产物临时挪走后 `check_evidence.py` 读 `ERRORS: 14 (14 new); WARNINGS: 526`——九份投影已经含 082950 这一行，撤掉行就是投影指向一个不存在的 cycle；这条实验本身证明行与投影必须同时落盘。
+
+doc 测试（`tests/test_check_evidence.py`、`test_check_evidence_doc_links.py`、`test_check_evidence_document_references.py`、`test_check_evidence_markdown_table.py`）按 A6 的顺序在**账本行与九份投影落盘之后**重跑，读数记在 `benchmarks/results/gates/082950/pytest.json` 的 `doc_tests_rerun` 与 `no_gate.json` 的 `test_suite.doc_tests_rerun`：门禁目录先于账本行存在时 `test_repo_gate_dirs_pass` / `test_repo_gate_dirs_exit_zero` 会红（§7.390 记下的 A6 顺序，不是代码缺陷），行落盘后同一组文件恢复全绿。
+
+锁在本轮结束时释放，`main` 未被触碰（`main` 仍在 882232ae）。

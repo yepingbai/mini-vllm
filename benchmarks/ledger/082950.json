@@ -1,0 +1,49 @@
+{
+  "schema_version": 1,
+  "run_id": "082950",
+  "created_at": "2026-12-14T09:18:46+0800",
+  "branch": "bench-dev-improved-082950-agent1",
+  "proposal_id": "p-082950-lane-g",
+  "agent": "agent1",
+  "tl_approval": "APPROVED:p-082950-lane-g",
+  "tl_signoff": "REJECTED",
+  "decision": "rejected",
+  "reason": "no perf lane constructed a single variable above the 1.03 bar this round (A: the whole scheduler decision surface is unbound in the gate geometry, deleting it is index 1.00257; B: deleting every value-preserving attention/KV part is 1.0053-1.0064; C: b1 already runs the 1.762 GB body stream at 53.4 GB/s against a 53.1 GB/s pure torch.sum of the same bytes; D: the arithmetic ceiling with 100% of the cited allocation work freed is 1.0201; E: the whole non-model surface is 0.36868/0.44844 ms per step = index ~1.0034), so the round landed the sixteenth declared-but-never-emitted arm instead: A26 printed PASS over zero compared values whenever ledger-index.json was on disk but unreadable",
+  "notes": "kind=no_gate: perf_index 1.0 means NOT MEASURED, not measured-no-change; b8_tok_s 78.7643590802359 is the frozen v011 level (versions/v011/manifest.json cases.decode_b8.candidate), no gate was run. Suite 4983 passed / 1 xfailed / 1 warning in 1232.63s on the final code tree with the round's gate directory staged out of the tree (a first 08:33 attempt had the half-written artifacts in tree and reddened 5 tests past 37%; it was killed, the dir was moved to /tmp/stage_082950/, the doc quartet read 89 passed in 172.92s, and the suite was re-run from a clean tree at 08:57:39 -- 0 failures on the clean tree). 8/8 lanes returned (proposals.json). TL approved exactly one proposal (p-082950-lane-g) and rejected the other seven. The repair: check_ledger_index now emits the A26-ledger-index-unreadable ERROR its docstring has always promised from all three unreadable branches (unparsable bytes, not an object, runs not a list), which previously only bumped index_counts[3] and returned, so RESULT derived from rep alone printed PASS over zero compared values; red-first 3 failed/5 passed -> 8 passed, three single-hunk mutations each red only their own witness, and the bite on a 50 MB copy of the real ledger flips 127 -> 128 NEW ERRORs with the +1 named. Deferred to next round as first entry: lane F's real defect -- benchmarks/check_accuracy.py builds LLMEngine without enable_prefix_caching, inheriting config.py:47 True, while run_gate.py:475 pins --no-prefix-cache and the record writes prefix_cache False, so the accuracy gate certifies an engine the perf gate never times (numerically inert today, but a TIMED file needs a gate round). Family bookkeeping corrected by AST: 13 declared-but-never-emitted arms remain (A24, A25, A27-A35, A38, A39) plus 2 non-arm tokens; §7.391's 20/~19 was an overcount because A87/A88/A90/A91/A94 do emit. main untouched at 882232ae.",
+  "kind": "no_gate",
+  "config": null,
+  "provenance": null,
+  "rounds": null,
+  "model": {
+    "path": null,
+    "sha256": null
+  },
+  "gate_artifact": "benchmarks/results/gates/082950/no_gate.json",
+  "perf_index": 1.0,
+  "candidate": null,
+  "baseline": null,
+  "metrics": null,
+  "accuracy": {
+    "passed": null,
+    "exact": null,
+    "total": null,
+    "token_agreement": null,
+    "mode": null,
+    "git_commit": null,
+    "model_sha256": null,
+    "golden_sha256": null,
+    "invalid_token_ids": null
+  },
+  "failure_reasons": [],
+  "gates": {
+    "G0_scope": true,
+    "G1_tests": true,
+    "G2_accuracy": false,
+    "G3_performance": false,
+    "G4_reproducibility": null,
+    "G5_review": false,
+    "G6_merge": false
+  },
+  "main_touched": false,
+  "gate_duration_s": null
+}

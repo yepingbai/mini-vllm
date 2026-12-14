@@ -3060,6 +3060,14 @@ def check_ledger_index(rep, paths, index_counts=None):
     1.03 bar.  Codes: ``A26-ledger-index-drift`` and
     ``A26-ledger-index-unreadable``.
 
+    ``A26-ledger-index-unreadable`` is an ERROR, not a skip: an index that is on
+    disk but whose bytes do not parse, that is not an object, or whose ``runs``
+    is not a list describes no comparison at all, and the counter alone is
+    invisible to ``RESULT`` (which is derived from ``rep``).  Only an index that
+    is *absent* returns silently -- that is the one state a checkout that never
+    published produces, and it is reported by the arm that owns the missing
+    listing rather than by this one.
+
     ``index_counts`` is [indexes, values compared, matched, unreadable].
     """
     index_counts = index_counts if index_counts is not None else []
@@ -3075,9 +3083,17 @@ def check_ledger_index(rep, paths, index_counts=None):
         with open(ipath, encoding="utf-8") as f:
             index = json.load(f)
     except (OSError, ValueError):
+        add(rep, "dashboard", "ERROR", "A26-ledger-index-unreadable",
+            "benchmarks/results/dashboard/ledger-index.json is on disk but its bytes "
+            "are not readable JSON, so the runs[], count and gate it lists were "
+            "compared with nothing", ipath, "")
         index_counts[3] += 1
         return
     if not isinstance(index, dict):
+        add(rep, "dashboard", "ERROR", "A26-ledger-index-unreadable",
+            "benchmarks/results/dashboard/ledger-index.json holds a "
+            f"{type(index).__name__} where the listing object belongs, so neither "
+            "its runs[] nor its count was compared with the ledger", ipath, "")
         index_counts[3] += 1
         return
     found = []
@@ -3102,6 +3118,11 @@ def check_ledger_index(rep, paths, index_counts=None):
     out = []
     got_runs = index.get("runs")
     if not isinstance(got_runs, list):
+        add(rep, "dashboard", "ERROR", "A26-ledger-index-unreadable",
+            "benchmarks/results/dashboard/ledger-index.json holds a "
+            f"{type(got_runs).__name__} where the run_id list belongs, so the fetch "
+            "list the live page reads was not compared with a single ledger row",
+            ipath, "")
         index_counts[3] += 1
         return
     id_bad = 0
