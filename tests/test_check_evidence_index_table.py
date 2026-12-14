@@ -8,6 +8,9 @@ cycle or the wrong verdict for every row it shows.
 
 A29 binds the row count, the newest-first order, and each row's ordinal, run_id,
 ``_stamp``, ``perf_index`` (3dp) and accuracy (``exact/total``).
+
+The page is this arm's own artifact, so a table it cannot read is a finding --
+reported under its own ``A29-index-table-unreadable`` id, not merely counted.
 """
 
 from __future__ import annotations
@@ -114,6 +117,74 @@ def test_a_stale_accuracy_cell_is_reported(tmp_path):
 
 def test_a_page_without_the_table_is_unreadable(tmp_path):
     rep, counts = _scan(_tree(tmp_path, page="<html><body>none</body></html>"))
+
+    assert [r["check"] for r in rep] == ["A29-index-table-unreadable"]
+    assert counts[4] == 1
+
+
+def test_a_table_without_a_tbody_is_unreadable(tmp_path):
+    page = ('<table class="cycles"><thead><tr><th>#</th></tr></thead>'
+            '<tr id="cycle-900001"><td>1</td></tr></table>')
+    rep, counts = _scan(_tree(tmp_path, page=page))
+
+    assert [r["check"] for r in rep] == ["A29-index-table-unreadable"]
+    assert "no ``<tbody>``" in rep[0]["msg"]
+    assert counts[4] == 1
+
+
+def test_a_table_whose_body_has_no_rows_is_unreadable(tmp_path):
+    page = ('<table class="cycles"><thead><tr><th>#</th></tr></thead>'
+            "<tbody></tbody></table>")
+    rep, counts = _scan(_tree(tmp_path, page=page))
+
+    assert [r["check"] for r in rep] == ["A29-index-table-unreadable"]
+    assert "no ``<tr id=\"cycle-...\">``" in rep[0]["msg"]
+    assert counts[4] == 1
+
+
+def test_a_page_that_cannot_be_opened_is_unreadable(tmp_path):
+    tree = _tree(tmp_path)
+    page = tree / "results" / "dashboard" / "index.html"
+    page.chmod(0o000)
+    rep, counts = _scan(tree)
+
+    assert [r["check"] for r in rep] == ["A29-index-table-unreadable"]
+    assert "could not be opened" in rep[0]["msg"]
+    assert counts[4] == 1
+
+
+def test_a_page_that_is_not_utf8_is_unreadable(tmp_path):
+    tree = _tree(tmp_path)
+    page = tree / "results" / "dashboard" / "index.html"
+    page.write_bytes(b'<table class="cycles"><tbody>\xff\xfe</tbody></table>')
+    rep, counts = _scan(tree)
+
+    assert [r["check"] for r in rep] == ["A29-index-table-unreadable"]
+    assert counts[4] == 1
+
+
+def test_an_absent_page_stays_silent_and_uncounted(tmp_path):
+    tree = _tree(tmp_path)
+    (tree / "results" / "dashboard" / "index.html").unlink()
+    rep, counts = _scan(tree)
+
+    assert rep == []
+    assert counts == [0, 0, 0, 0, 0]
+
+
+def test_a_table_that_is_unreadable_is_not_a_drift(tmp_path):
+    rep, _ = _scan(_tree(tmp_path, page="<html><body>none</body></html>"))
+
+    assert "A29-index-table-drift" not in [r["check"] for r in rep]
+
+def test_a_ledger_directory_that_cannot_be_listed_is_counted_not_reported(tmp_path):
+    tree = _tree(tmp_path)
+    ledger = tree / "ledger"
+    for f in ledger.iterdir():
+        f.unlink()
+    ledger.rmdir()
+    ledger.write_text("not a directory")
+    rep, counts = _scan(tree)
 
     assert rep == []
     assert counts[4] == 1
