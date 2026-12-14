@@ -83,8 +83,10 @@ IN_FLIGHT = "in_flight.json"
 #: ``run_gate`` names a directory either ``--run-id`` or ``%Y%m%d-%H%M%S`` when
 #: none is given (``benchmarks/ledger/20261130-004831.json`` is such a cycle), so
 #: a digits-only shape would be fail-open for every timestamp-form gate dir.
-#: Re-gates are ``<id>-r2`` and *are* recorded, so the shape stays strict.
-RUN_DIR_RE = re.compile(r"\d{6}|\d{8}-\d{6}")
+#: Re-gates are ``<id>-rN`` and are recorded under that same name, so they are
+#: checked too: 191 of the archive's 1204 dirs carry that suffix, and leaving
+#: them outside this shape was a fail-open over 15.8% of the archive.
+RUN_DIR_RE = re.compile(r"\d{6}(?:-r\d+)?|\d{8}-\d{6}")
 
 SPARK = "▁▂▃▄▅▆▇█"
 

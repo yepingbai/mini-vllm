@@ -42429,3 +42429,81 @@ measurement-only: 0 row(s) declaring a confined diff, 0 whose declaration holds,
 #### 7.410.K 时间盒披露
 
 锁在 **03:04:27** 取得（TTL 30 分钟，全程 heartbeat），这一轮跑过了 10 分钟的时间盒，超出的部分是**整轮测试套件 + 两次 publish + 文档组 + 审计**的实际耗时，账本行与本节都如实写明，锁在本行之后释放。**没有为了塞进时间盒而跳过任何一步**：套件只跑一次、跑在最终字节上，跑的时候没有任何车道、微基准或门禁进程活着。臂的成本高于车道估计，原因是四个元臂（`A281`/`A287`/`A266`/`A276`）都要满足——这里明确记一笔，不静默吸收。
+
+### 7.411 cycle 040840（no_gate：发布守卫的 run 目录形状漏掉了 191 个 `<id>-rN` 复判目录）
+
+轮次号 `040840`，分支 `bench-dev-improved-040840-agent1`，base `40a3594b72737e887d16feee6b8e59655a2fadc6`（`prerelease`，030427 合并后的提交）。裁决 **`rejected`**（`no_gate` 约定），`perf_index = 1.0`（**NOT MEASURED**），`b8_tok_s = 78.7643590802359`（v011 冻结档水平，不是本轮测量），`ver = -`，`main` 未动（仍在 `882232ae`）。
+
+#### 7.411.A 这一轮唯一变量
+
+**发布守卫认得哪些 run 目录名**——`scripts/prelease_publish.py` 的 `unrecorded_gate_dir()` 用 `RUN_DIR_RE` 在归档里找门禁目录，凡是「树上有目录、账本里没有行」的都必须拒绝发布。原来的形状是 `\d{6}|\d{8}-\d{6}`，也就是说它只认 `030427` 这种轮次号和 `20260701-120000` 这种时间戳；一个**复判**目录 `<id>-rN`（例如 `102001-r2`）整个落在形状之外，于是它的证据既不会被检查、也不会被拒绝，而是被**静默跳过**：不进程注册表、不进趋势、不进 dashboard、不进任何冻结版本包。
+
+改动只有一个量：把第一个分支从 `\d{6}` 放宽到 `\d{6}(?:-r\d+)?`。时间戳分支、in-flight 豁免、证据文件清单、`unrecorded_run`、账本、归档、以及每一个测量数都不动。
+
+这不是「把守卫放松」，是把守卫的**判据对齐它自己注释里写的理由**。原注释说这些 `-rN` 目录「是被记录的，所以形状保持严格」——而「被记录」恰恰是它们应该被**检查**的理由，不是跳过它们的理由。严格性用错了方向，就是把「我检查过」换成了「我没看」。
+
+#### 7.411.B 为什么需要它：不是推理，是数出来的
+
+本轮在真实归档上重数（不是引用上一轮，上一轮的数也已经飘了，见 7.411.H）：
+
+- **1204** 个直接门禁目录；
+- 放进放宽后的形状是 **1203** 个（唯一在形状外的是 `aa_calibration`，它是标定目录不是轮次目录，本来就不该有账本行）；
+- 其中 **191** 个是 `<id>-rN` 复判目录——**15.8%** 的归档；
+- **1012** 个能被严格形状匹配，**192** 个不能（191 个 `-rN` + `aa_calibration`），两个数相加正好 1204；
+- 这 191 个**全部**带着精确的 `<id>-rN` 账本行，所以放宽之后 `unrecorded_gate_dir()` 仍然返回 `None`，**0 个裁决翻转、0 次拒绝**。
+
+也就是说：这个洞今天没有伤人，但它是一条**fail-open**——只要有人跑一次 `-rN` 复判却没写账本行，证据就会照常发布，而没有任何东西会说话。守卫的价值全在「它会在坏的那天说话」，而它今天在最常见的复判形状上是聋的。
+
+`scripts/prelease_publish.py` 不在任何测量路径上（`scripts/run_gate.py`、`benchmarks/bench_gate.py` 都不 import 它，`mini_vllm/` 也不），所以这个改动在构造上不可能移动 tok/s。
+
+#### 7.411.C 形状与测试：红先，而且红得对
+
+新增两支测试在 `tests/test_prelease_unrecorded_gate_dir.py`（模块从 11 支变 **13** 支）：
+
+1. `test_an_unrecorded_regate_dir_blocks`——树上一个 `102001-r2` 目录、账本里没有对应行，`unrecorded_gate_dir()` 必须返回 `"102001-r2"`；
+2. `test_a_regate_dir_in_flight_does_not_block`——同一个目录但标成 in-flight 时必须返回 `None`，钉住「放宽形状不等于把正在跑的复判变成拒绝」。
+
+**红先是真的红了，红在对的地方**：只把 `scripts/prelease_publish.py` 回退到 `40a3594b`、保留两支新测试，`-k regate` 是 `1 failed, 1 passed`——失败的是第 1 支（严格形状根本不看 `102001-r2`，于是「没有账本行的复判目录被发布了」），第 2 支两边都过（它钉的是不回归，本来就该两边都过）。如果第 2 支也红，说明我改出了「in-flight 会被拒」的新缺陷。
+
+绿之后模块 **13 passed**，五个守卫模块合起来 **88 passed in 26.79s**（`test_prelease_unrecorded_gate_dir`、`test_prelease_proposal_binding`、`test_prelease_check`、`test_prelease_publish_run_tree`、`test_prelease_refusal_before_commit`）。
+
+#### 7.411.D 为什么读数一格都不会动
+
+`scripts/check_evidence.py` 这一轮**一个字节都没改**，所以审计读数必须在最终字节上与 base 提交逐格一致：`ERRORS: 0 (0 baselined, 0 new); WARNINGS: 517; RESULT: PASS`，`aa-calibration: 1 calibration file(s) read, 67 identities replayed, 0 drift`，`measurement-only: 0 row(s) declaring a confined diff, 0 whose declaration holds, 0 refused`。读数一旦动了，说明我碰到了别的东西。
+
+`prelease_publish.py --check` 在放宽后的形状上打印的摘要与它在 base 提交上打印的相同（产物已是最新）。**没有动 `scripts/evidence_baseline.json`**。
+
+#### 7.411.E 为什么是 no_gate 轮
+
+**没有 tok/s 变量可造**：这一轮改的是一个发布守卫的一条正则分支加两支测试。`perf_index = 1.0` 是**哨兵**（NOT MEASURED），不是「测了没变」。`timed_path_untouched` 写 `true`，且声明可核查：`git diff --stat 40a3594b -- mini_vllm/ benchmarks/bench_gate.py scripts/run_gate.py benchmarks/bench_cpu.py benchmarks/golden/` **什么都不打印**。
+
+#### 7.411.F 八条车道：为什么批「守卫的判据」而不是「提速」
+
+8/8 返回：四条当场弃权（l1、l2、l4、l5），四条交了可落地的零 tok/s 工作（l3、l6、l7、l8），TL 只批一条（l8）。四条弃权的算术都是复核，没有一条给出新机制：
+
+1. **调度/批处理**：可移除的是 b1 每步 0.10 ms、b8 每步 0.11 ms，而单案例要 1.0927 需要 1.90 / 2.99 ms；把整条可追踪的 Python 步进路径加起来只有 **0.17 ms**（63.4455 ms 的一步的 0.27%）→ `index` 上限 **1.0020**，离门槛差 25.4 倍，也远在 1.0423 的四轮 MDE 之下。
+2. **注意力/KV**：唯一没被关掉的 bit-exact 机制是「按精确 token 数做 b8 的 KV gather」——它确实能把 12.83 ms 的 block 粒度 gather 削掉 **46.9%**（b8 比值 1.0493），但折成三案例几何平均只有 **1.0162**，而且被已关闭的 1.0278 密集镜像压着。合法残余上限仍是 1.0053。
+3. **线性/GEMM**：b1 的线性层占读墙的 88%，b8 已经贴住 sgemm 峰值，所以这一轮没有修法，只有六处 prose 更正（`linear.py:40-43`、`:82-83`、`:84-94`、`:96-97`、`:101-105`、`config.py:63/:86/:94-95`、`platform.py:255` 的死守卫）——**可行但未批**，落地条件是「剥掉 docstring 后 AST 与 base 逐字节相同」的机械证明，而最危险的那一块正好在 `_linear` 的 docstring 里（剥/不剥会改 AST）。
+4. **内存/拷贝**：整类拷贝 **≤ 1.0198**，最后一个没定价的候选（panel bmm 的 stride-0 `expand` A 操作数）本轮实测 **0 字节分配、0 内核时间**（两支臂 `aten::bmm` 的 self CPU mem 都是 192 KB），所以这条车道没有残余可拿。
+5. **采样**：贪心门禁把采样塌成一次 `argmax`，bit-exact 残余 **0.029 ms** → **≤ 1.0021**。
+6. **方法学（可行未批）**：`bench_cpu` 的重复仍不独立，修法（每 rep 一个 engine、prompts 每 rep 重建、`enable_prefix_caching=False` 加 CLI 开关、真中位数、三个比值列按真正写进表的 `wall_s` 重导）会把 20 行里 **13** 行在 1% 容差下违反 `out_tok_s == n_requests*output_len/wall_s` 同一性（11 行在 2% 下也违规，最坏 `S3_B1_L2048` 47.07%）变成 0 行——但这需要一次约 20 分钟的 core 跑和一张干净的 20/20 表，而**本机是忙的**（一个 weengine 的 pytest 加两个 13 天的 `mini_vllm serve`），在这种主机上重做基线等于把这个负载烤进 canonical 表。**下一轮队列头**。
+7. **正确性（可行未批）**：`LLMEngine.__init__` 静默丢弃未知 kwarg（`llm_engine.py:35-37` 按 Config 字段集过滤），本轮实测树上**0 个**调用点会传未知键，所以是潜在公共 API 洞而不是活的漏网；诚实的单位是一支 strict-xfail 钉住「应该抛 TypeError」加两支绿守卫加一条 AST 检查，价值小于本轮这个守卫洞。
+8. **发布/审计（本轮批准）**：`RUN_DIR_RE` 的复判形状——见 7.411.A/B。
+
+**为什么批第 8 条**：它是这一轮唯一一条**在不移动任何测量数、不制造任何审计 drift、不引入任何阈值或 baseline 条目**的前提下，关掉一个真实 fail-open 的提案；而且它顺便把上一轮**记错的数**摆正（见下）。批一个「让守卫在坏的那天会说话」的改动，比批一个注定落在 1.03 门槛之下的提速改动更有价值。
+
+#### 7.411.G 携带，以及上一轮携带数字的更正
+
+`docs/CYCLE_RUNBOOK.md` 的 7.410.G 与 7.410.H 两节写下的 `RUN_DIR_RE` 数字（**1203** 个门禁目录 / 排除 `aa_calibration` 后 **1202** / **1010** 匹配 / **192** 不匹配）本轮重数后是 **1204 / 1203 / 1011 带门禁记录（严格形状匹配 1012）/ 192 不匹配**，即每个计数都偏了 1–2。不变的是那些**不变量**：192 个不匹配 = 191 个 `-rN` + `aa_calibration`，191 个 `-rN` 全部带精确账本行，放宽后 0 个裁决翻转。上一轮的数不是从树上现读的，是带着走的；这一轮是现读的，所以以本节为准，并在此明写更正而不是静默覆盖。
+
+**其余携带项（未批、未变）**：`bench_cpu` 的重复独立性 + 整份 `results/` 重做基线（**下一轮队列头**，安静主机，可在 `A319` 声明块下发布）；`LLMEngine` 的 kwarg 静默丢弃（需要「引擎惰性类」这个 schema 决定或一个门禁轮）；文档真话（六处 prose，AST 证明已备好）；A243 三态（517 → 551 的 +34 无法从归档重新推出：候选推导给 32、35、39，没有一个是 34，所以是契约修订而不是缺陷）；标定 `findings` 块的取整与 z 值（sd 是 **1.9 pp** 不是 1.8，z = `(1.03-1.0050022)/0.0189699 = 1.3178` 给 **9.38%** 而不是引用的 8%，配对区间 4.2365 pp 被写成 4.3）；引用错（`docs/CLOSED_DOORS.md:304` 与 `gates/072010/calibration_options.py:5,63` 把 `estimator_comparison` 记在 `115006` 名下，而那份产物里没有这个键——只有 `gates/aa_calibration/summary.json` 有）；`gates/230536` 的注意力臂仍在引用陈旧的 1336 ms TTFT。
+
+#### 7.411.H 最终字节上的套件、文档组与审计
+
+- 整轮套件：**5115 passed, 1 xfailed, 1 warning in 1295.01s (0:21:35)**（`pytest_full.log`；baseline 5113 + 2 条新测试 = 5115），跑在最终代码字节上、且跑的时候 `benchmarks/results/gates/040840/` **不在树上**（A6 顺序）。
+- 文档组：**89 passed**（最后一次 publish 之后重跑，`quartet.log`）。
+- 审计：**ERRORS: 0 (0 baselined, 0 new); WARNINGS: 517; RESULT: PASS**，`measurement-only: 0 ... 0 ... 0`，`aa-calibration: 1 file, 67 identities, 0 drift`（`audit.log`），与 base 逐格一致。
+
+#### 7.411.I 时间盒披露
+
+锁在 **04:08:27** 取得（TTL 30 分钟，全程 heartbeat），这一轮跑过了 10 分钟的时间盒，超出的部分是**整轮测试套件 + 两次 publish + 文档组 + 审计**的实际耗时（套件一项就约 22 分钟），账本行与本节都如实写明，锁在本行之后释放。**没有为了塞进时间盒而跳过任何一步**：套件只跑一次、跑在最终字节上，跑的时候没有任何车道、微基准或门禁进程活着；`bench_cpu` 的重基线**没有**在这台忙主机上抢跑，宁可携带一轮也不把负载写进 canonical 表。
