@@ -15,5 +15,13 @@
   ],
   "new_tests_count": 3,
   "note": "Base 4978 passed (064215's count) + 3 net new tests = 4981 (the module went from 8 to 11 tests: one existing fail-open test flipped from `rep == []` to asserting the A22-dashboard-unreadable finding, three tests added). The suite ran single-track on the final code tree; no gate and no microbenchmark was alive. The first pass was green, so no re-run was needed.",
-  "doc_tests_rerun": "89 passed in 171.35s (0:02:51) — doc-test quartet (test_check_evidence, test_check_evidence_doc_links, test_check_evidence_document_references, test_check_evidence_markdown_table) re-run on the artifact tree AFTER this cycle's ledger row"
+  "doc_tests_rerun": "89 passed in 171.35s (0:02:51) — doc-test quartet (test_check_evidence, test_check_evidence_doc_links, test_check_evidence_document_references, test_check_evidence_markdown_table) re-run on the artifact tree AFTER this cycle's ledger row",
+  "published": {
+    "final_head": "88509cbe16e354a8eae8973b5054ff292ec0e4ad",
+    "final_tree": "cdfb9d70a295820690cd941fae48909ff3808e66",
+    "refs_containing": [
+      "refs/heads/prerelease"
+    ],
+    "contract": "run-tree-sha/1"
+  }
 }

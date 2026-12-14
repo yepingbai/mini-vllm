@@ -1,9 +1,9 @@
 {
- "generated_at": "2026-12-14T08:11:35+0800",
+ "generated_at": "2026-12-14T08:28:07+0800",
  "git": {
-  "branch": "bench-dev-improved-072942-agent1",
-  "head_sha": "b896f886",
-  "head_subject": "bench: publish artifacts for 064215 (v011)"
+  "branch": "prerelease",
+  "head_sha": "88509cbe",
+  "head_subject": "merge bench-dev-improved-072942-agent1: A22 reports an unreadable board instead of staying silent"
  },
  "summary": {
   "cycles": 1221,
