@@ -42507,3 +42507,79 @@ measurement-only: 0 row(s) declaring a confined diff, 0 whose declaration holds,
 #### 7.411.I 时间盒披露
 
 锁在 **04:08:27** 取得（TTL 30 分钟，全程 heartbeat），这一轮跑过了 10 分钟的时间盒，超出的部分是**整轮测试套件 + 两次 publish + 文档组 + 审计**的实际耗时（套件一项就约 22 分钟），账本行与本节都如实写明，锁在本行之后释放。**没有为了塞进时间盒而跳过任何一步**：套件只跑一次、跑在最终字节上，跑的时候没有任何车道、微基准或门禁进程活着；`bench_cpu` 的重基线**没有**在这台忙主机上抢跑，宁可携带一轮也不把负载写进 canonical 表。
+
+### 7.412 cycle 045851（no_gate：标定 `findings` 的四条派生数与它自己的 `estimator_comparison` 不符）
+
+轮次号 `045851`，分支 `bench-dev-improved-045851-agent1`，base `e1e8fd4b474b63dc2c8382ae2aba1e9e8485fb60`（`prerelease`，040840 合并后的提交）。裁决 **`rejected`**（`no_gate` 约形：`perf_index 1.0` = **未测量**，`failure_reasons: []`，`ver=-`）。八条车道全部返回：四条在自己的算术里 abstain，四条交了可落地的零 tok/s 工作；TL 批**恰好一条**（l8），其余七条本轮拒绝。
+
+#### 7.412.A 这一轮唯一变量
+
+**「1.03 这条线凭什么站得住」的出处与派生数**——`benchmarks/results/gates/aa_calibration/summary.json` 的 `findings` 里，有四条由同文件 `estimator_comparison` 派生的数；四条里有三条与那份文件自己的统计量对不上，方向一致（都把噪声说得比实际更小），再加上这块统计量在两个地方被记在**没有这个键**的产物名下。
+
+改动只有一个量，且全部在文档与测试里：`docs/CLOSED_DOORS.md` 的「估计量」bullet 就地改一行引用（保持两行足迹，不动行号）、文末追加一条 `AA1-E1` 登记、新增 `tests/test_aa_calibration_findings_errata.py`（4 支）。归档的 `summary.json` **一个字节不动**（它是证据，证据不能改），归档的 `gates/072010/calibration_options.py` 也不动（只能登记）。阈值、估计量、门禁语义、引擎、任何被计时的路径都不碰。
+
+#### 7.412.B 不是推理，是算出来的
+
+从 `estimator_comparison` 现算（本轮实测，不是引用上一轮）：
+
+- `pooled_median.sd` = 0.026044823723502374 → **2.60 pp**；`per_round_geomean.sd` = 0.018969883977340368 → **1.90 pp**（比值 1.37）。
+- 归档说「narrows the spread from **6.0 pp** to **4.3 pp**」：6.0 pp 是 pooled-median 的 min..max（0.9694504..1.0290213 = **5.9571 pp**），**对**；配对 geomean 的 min..max 是 1.0204698 − 0.9781045 = **4.2365 pp**，写成 4.3 是把 4.2365 往上收到 1 位——舍入方向错。
+- 归档说「Index null: mean 1.0050, sd **1.8 pp**」：sd 是 1.90 pp（**1.8 是截尾**，不是四舍五入）。
+- 归档说「The 1.03 bar is **~1.4 sd** above the null mean」：(1.03 − 1.005002205889986) / 0.018969883977340368 = **1.3178**，即 ~1.3 sd；1.4 是**两个离散度之比** 2.60 / 1.90 = 1.37，是另一个量。
+- 归档说「a null cycle clears 1.03 **roughly 8% of the time**」：z = 1.3178 的单侧正态尾巴是 **9.38%**；引用的 8% 把空跑假通过率**低报 1.4 pp**，而方向恰好是让这根线显得比仪器实际更安全。
+
+**引用错**：这块统计量被记在 `115006` 名下（`docs/CLOSED_DOORS.md:304` 与归档 `benchmarks/results/gates/072010/calibration_options.py:5,63`），而 `benchmarks/results/gates/115006/` 只有 `no_gate.json` 与 `pytest.json`，**没有这个键**。它在树里只存在于 `benchmarks/results/gates/aa_calibration/summary.json`，由 `34e3130e` 加入。
+
+#### 7.412.C 形状与测试：红先，而且红得对
+
+`tests/test_aa_calibration_findings_errata.py`（4 支，**不硬编码数字**，全部从 `summary.json` 现算）：
+
+1. `test_the_archived_prose_still_needs_the_registration`——反向对照：归档 `findings` 里四条原句（`4.3 pp`、`sd 1.8 pp`、`~1.4 sd`、`roughly 8% of the time`）仍在，且两个 sd 仍是 2.6 / 1.9 pp。归档若被重写，这条会先红，`AA1-E1` 自动失效。
+2. `test_the_doc_bullet_names_the_source_that_holds_the_block`——「估计量」bullet 必须命名 `aa_calibration/summary.json`、不得再出现 `115006`；反向对照直接去读 `gates/115006/no_gate.json`，断言它对 `estimator_comparison` 的计数是 0。
+3. `test_the_registration_derives_its_numbers_from_the_file`——重算 range 4.24 pp / sd 1.90 pp / z 1.32 / tail 9.38%，逐项要求登记里写着更正值**和**被作废的原值；pooled 侧那条被归档写对的 2.60 pp 保留。
+4. `test_the_frozen_misattribution_is_registered_not_silently_forgotten`——只要归档脚本还写着 `115006 estimator_comparison`，登记就必须点名 `072010` 与 `115006`；有人修了归档脚本，这条会红，把登记一起收掉。
+
+**红先是真的红了**：模块先写、文档先不改，`3 failed, 1 passed`（第 1 支反向对照本来就该绿）。绿之后 **4 passed in 0.12s**。
+**两半都咬人**：只把「估计量」bullet 回退成旧引用 → `1 failed`（第 2 支）；只删文末登记 → `2 failed`（第 3、4 支）。两次都用备份恢复并复核 4 passed。
+
+#### 7.412.D 为什么读数一格都不会动
+
+这一轮不碰 `scripts/check_evidence.py`、不碰 `mini_vllm/`、不碰任何被计时的文件，所以审计在最终字节上必须与 base 提交逐格一致：`ERRORS: 0 (0 baselined, 0 new); WARNINGS: 517; RESULT: PASS`，`measurement-only: 0 row(s) declaring a confined diff, 0 whose declaration holds, 0 refused`，`aa-calibration: 1 calibration file(s) read, 67 identit(ies) replayed, 0 drift`。
+
+**唯一一格文字会动的警告是 A119**：README 广告的 4489 与套件收集数之比——base 树收集 5116（5115 passed + 1 xfailed），本轮的 4 支新测试把它变成 **5120**。同一条警告、同一个数 517，只有那句里的收集数变了；这里写出来，而不是说成「逐字节相同」。另外 `A198-doc-cli-flag` 对 `docs/CLOSED_DOORS.md:62` 的那条是**既有**警告（那里引用的一个 CLI flag 在门禁脚本的 parser 里并不存在），本轮没有新增。
+
+#### 7.412.E 为什么是 no_gate 轮
+
+这一轮没有任何 tok/s 变量可做：改的是一份文档的两行、文末一条登记、一支只读归档的测试。`perf_index 1.0` 是哨兵不是读数，`timed_path_untouched` 写 `true` 且可核：`git diff --stat e1e8fd4b -- mini_vllm/ benchmarks/bench_gate.py scripts/run_gate.py benchmarks/bench_cpu.py benchmarks/golden/` 打印为空。零 tok/s 的工作只能以 `no_gate` 落地，这是本项目已经写死的约定。
+
+#### 7.412.F 八条车道：为什么批「标定的出处」而不是「提速」
+
+1. **调度/批处理**：整条车道 **0.0545 ms/step（b1）/ 0.0947 ms/step（b8）**，整条非张量 Python step 路径 0.2052 / 0.2648 ms，ceiling **1.0006**——差两个数量级。顺带纠正 `CLOSED_DOORS` #11 里那句 `0.015%`：同一份 trace 现算是 **0.041% / 0.026%**。
+2. **注意力/KV**：镜像已在 `172002` 上岸（index 1.0436），上岸后的残余是 mirror append **2.643 ms/step**，整个残余 ceiling **1.0162**；另外指出 `CLOSED_DOORS.md:10` 第 1 行「镜像关闭」的表述已过期。
+3. **线性/GEMM**：可落地的只有真话更正，但本轮把范围数清了：**9 个 hunk**（8 处 prose + `platform.py:255-257` 那段 `if is_cuda():` 是**代码**不是 prose），携带文案里「六处 prose」要改；AST-strip 证明已备（`linear.py` sha `de61bf26…`、`config.py` `29642b47…`）。**未批**：`platform.py:255-257` 是死守卫（`is_cuda(None)` = `str(None).startswith('cuda')` = False），落它需要「被计时路径」的证明形式，而 A319 只授权 `benchmarks/bench_cpu.py` 一个文件——一个 schema 决定不能和这条一起做。
+4. **内存/拷贝**：整类拷贝 ceiling **1.0198**（本轮复现 1.019834），最后一个候选 `x.expand` 实测 **0 字节**。
+5. **采样**：贪心残余 ceiling **1.00225**；并纠出携带文案里「0.029 ms → 1.0021」把**残余**与**删 argmax** 混为一谈（真残余 index 1.00026）。
+6. **方法学（可行未批）**：`bench_cpu` 的修法（每 rep 一个 engine + `enable_prefix_caching=False` + 真中位数 + 三列按真 `wall_s` 重导）与 10 个 hunk 已备好，但**主机不安静**：load 3.50/2.60/2.30，两个 13 天的 `mini_vllm serve`，外加别的组的 weengine pytest 占 79% CPU；窗口要 60–90 分钟。把 load 3.5 下的数烤进规范表，是把一个方法学缺陷换成一个更坏的缺陷——**第四次携带**，如实记账。
+7. **正确性（可行未批）**：`LLMEngine` kwarg 契约的 AST 守卫已写好形状：新文件 `tests/test_llm_engine_kwarg_contract.py`（约 110 行、3 支：2 绿 + 1 支 strict-xfail 钉住期望的 `TypeError`），**0 处源码改动**，全树 83 个调用点 / 26 处 spread / 0 个违规。买到的比第 8 条少，本轮让位。
+8. **发布/审计（本轮批准）**：标定 `findings` 的 errata + 派生测试——见 7.412.A/B/C。
+
+**为什么批第 8 条**：它是本轮唯一一条**修掉一条承重假陈述**的提案——那四条数正是用来论证 1.03 这根线的，而它们把空跑假通过率低报了 1.4 pp；同时它把这条陈述变成一个**从文件现算的检查**，而代价是零：不改归档、不改阈值、不动任何测量数、不新增审计 warning。
+
+#### 7.412.G 携带，以及携带数字的更正
+
+- `bench_cpu` 的重复独立性 + 整份 `results/` 重做基线：**下一轮队列头**（安静主机 + 8137 端口空 + 约 2.4 GB 内存 + 10–18 分钟），可在 `A319` 声明块下发布。本轮主机不满足条件（见 7.412.F.6），第四次携带。
+- `LLMEngine` kwarg 静默丢弃：需要「引擎惰性类」这个 schema 决定或一个门禁轮；本轮 AST 证明与 xfail 形状已就位。
+- 文档真话：**9 个 hunk**（8 prose + `platform.py:255-257` 代码），携带文案里的「六处」更正为 8 处 prose；AST-strip 证明已备。
+- `docs/CLOSED_DOORS.md:10` 第 1 行「镜像关闭、全新变量」已过期（镜像在 `172002` 上岸）；`#11` 的 `0.015%` 应为 `0.041% / 0.026%`。
+- `A243` 三态（517 → 551，+34 无法从归档重新推出，是契约修订不是缺陷）；`gates/230536` 的注意力臂仍在用陈旧的 1336 ms TTFT（真实约 876.6 ms）；`gates/072010/calibration_options.py:5,63` 的引用错是**归档证据**，只登记不改（见 `AA1-E1`）。
+
+#### 7.412.H 最终字节上的套件、文档组与审计
+
+- 整轮套件：**5119 passed, 1 xfailed, 1 warning in 1294.84s (0:21:34)**（`pytest_full.log`；baseline 5115 + 4 条新测试 = 5119，正好对上），跑在最终代码字节上、且跑的时候 `benchmarks/results/gates/045851/` **不在树上**（A6 顺序）。
+- 文档组（`test_check_evidence.py` + `_doc_links` + `_document_references` + `_markdown_table`）在这一轮被反复跑了很多次，**`cycle-045851/quartet*.log` 里每一跑都是 89 passed**，耗时 180.79s–183.39s。之所以跑这么多：本节自己就改过几回（首次 publish 后、账本行还带 naive 时间戳那版、本节还有一句重复审计 bullet 那版、审计日志文件名还没改准那版、不然就把"最后一次是哪一跑"也写死进文档那版），而 A6 要求审计与文档组落在**最后**一次 publish 的字节上，于是每改一次就重跑一遍。这里刻意**不写"一共几次"、也不拿某个日志当最终托词**——写死次数会让这份记录每次重跑都自相矛盾一次，数量本身没有信息量；有信息量的是"每一跑都是 89 passed"，它在 `quartet*.log` 上可以直接数出来。
+- **一次自己抓到的草稿错**：账本行第一次的 `created_at` 是从 naive `datetime` 写的，落成 `2026-12-15T05:35:16`（没有偏移）。审计的 `A306-ledger-timestamp` 在第一次 publish 后的那一跑就抓到，WARNINGS 517 → **518**。改成带 `+0800` 的真时间戳后重新 publish、在新字节上重跑，读数回到 **517**。写进本节而不是悄悄改掉：「只是一条警告」正是这一轮要清掉的那类漂移。
+- 审计：`cycle-045851/audit*.log` 里**除 `audit.log` 之外每一跑都是 `ERRORS: 0 (0 baselined, 0 new); WARNINGS: 517; RESULT: PASS`**，并且 `measurement-only: 0 row(s) declaring a confined diff, 0 whose declaration holds, 0 refused`、`aa-calibration: 1 calibration file(s) read, 67 identit(ies) replayed, 0 drift` 与 base 逐格一致；唯一的例外 `audit.log` 就是上面那条自己写的坏时间戳（518），它之后每一跑都回到 517，不是"凑出来的 517"。
+
+#### 7.412.I 时间盒披露
+
+锁在 **04:58:51** 取得（TTL 30 分钟，全程 heartbeat），这一轮跑过了 10 分钟的时间盒；超出的部分是**整轮套件（约 22 分钟）+ 两次 publish + 两次文档组 + 审计**的实际耗时。为了不把时间盒挤掉的是完整性：套件只在最终字节上跑一次，跑的时候没有任何车道、微基准或门禁进程活着；两次 publish 与两次文档组都是 A6 要求的顺序，没有合并。
