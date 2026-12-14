@@ -301,8 +301,8 @@ ceiling 写成"该 case 比值 / 折算 index"；`*` 表示由实测差值算出
 - `docs/RELEASE_STANDARD.md:243`（§4.4 阈值表里「每个 round 的几何均值」那一行；`:227-233` 是 `perf_index` 的定义，不是这条规则）要求"每一轮 geomean > 1.0"，而 `scripts/run_gate.py:434-448`（判定在 `:446`）
   实际只要求 `median(round perf_index) > 1.0`；代码是更弱的规则。任何 P(pass|no change) 都必须
   说明按哪条算。修它要改门禁语义，属于单独提案，本轮不动。
-- 估计量：pooled-median 的空分布 sd 2.6pp vs per-round 配对 geomean 1.9pp（115006
-  `estimator_comparison`）。换估计量同样是改评测口径，需单独提案。
+- 估计量：pooled-median 的空分布 sd 2.6pp vs per-round 配对 geomean 1.9pp（来源是
+  `benchmarks/results/gates/aa_calibration/summary.json` 的 `estimator_comparison`，不是任何 ledger 行）。换估计量同样是改评测口径，需单独提案；该块 `findings` 的派生数另有作废登记，见文末 `AA1-E1`。
 - **门禁分辨率：1.03 这条线落在仪器自己的噪声里（`065005` `gate_resolution.json`；本轮不动阈值）**：
   用归档三次 A/A 空跑（`035008`/`113627`/`122003`）**自己的逐轮 perf_index** 反推噪声，不新跑基准：
   逐轮 log-sd 2.49%/2.32%/2.66%、pooled **2.59%**（每轮 ±2.6%）。按现行判决规则（4 轮 median>1.0 且
@@ -314,3 +314,18 @@ ceiling 写成"该 case 比值 / 折算 index"；`*` 表示由实测差值算出
   b8/prefill 复核），全部落在 MDE 之下 ⇒ 阈值重标定（含 0.98 case floor 与 CV veto）升级为**人类决策项**，
   未作决定前继续在单 case 上施工等于把真实效应喂给分辨不出来的仪器。证据
   `benchmarks/results/gates/065005/gate_resolution.json`（生成脚本同目录 `gate_resolution.py`）。
+
+- **AA1-E1：标定 `findings` 的四条派生数与同文件 `estimator_comparison` 不符（归档原句保留，冲突以本条为准）**：
+  `gates/aa_calibration/summary.json` 是归档证据、不改；四条更正后的数从同文件的 `estimator_comparison` 现算。
+  (1) 「narrows the spread from 6.0 pp to 4.3 pp」：6.0 pp 是 pooled-median 的 min..max（0.96945..1.02902 = 5.96 pp），对；
+  配对 geomean 的 min..max 是 1.0204698−0.9781045 = **4.24 pp**，写成 4.3 是把 4.2365 往上收到 1 位（舍入方向错）。
+  (2) 「sd 1.8 pp」：`per_round_geomean.sd` = 0.0189699，是 **1.90 pp**（截尾成 1.8，不是四舍五入）。
+  (3) 「~1.4 sd」：(1.03−1.0050022)/0.0189699 = **1.32**，即 ~1.3 sd；1.4 是两个离散度之比 2.60 pp ÷ 1.90 pp = 1.37，
+  是另一个量。门禁用哪个估计量、两种口径各差多少，本身已由 2.60 pp / 1.90 pp 这两条（见上面「估计量」bullet）钉住。
+  (4) 「clears 1.03 roughly 8% of the time」：z = 1.32 的单侧正态尾巴是 **9.38%**；引用的 8% 把空跑假通过率低报 1.4 pp，
+  方向恰好是让 1.03 这条线显得比仪器实际更安全。四条都朝同一方向（把噪声说得更小），故合记为一条 errata，不拆成四次措辞修订。
+  同一块的引用错：`estimator_comparison` 被记在 `115006` 名下，而 `gates/115006/` 只有 `no_gate.json` 与 `pytest.json`，没有这个键
+  （该块由 `34e3130e` 加进标定 summary）。可改的一处本轮已就地改到 `aa_calibration/summary.json`（「估计量」bullet）；
+  另一处 `benchmarks/results/gates/072010/calibration_options.py:5,63` 是归档证据，只登记不改。
+  pin：`tests/test_aa_calibration_findings_errata.py`——四条数从文件现算，归档 `findings` 若被重写，本登记自动失效并报错。
+  本条追加在文末而不插进「作废登记」：插进去会把上述 `:304` 那一行整体下移，而树里有 20 处引用写的正是 `:304`。

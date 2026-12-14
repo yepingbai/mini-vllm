@@ -1,0 +1,23 @@
+{
+  "passed": 5119,
+  "failed": 0,
+  "errors": 0,
+  "skipped": 0,
+  "xfailed": 1,
+  "baseline": 5115,
+  "raw": "5119 passed, 1 xfailed, 1 warning in 1294.84s (0:21:34)",
+  "command": "python -m pytest -q",
+  "duration_s": 1294.84,
+  "new_tests": 4,
+  "note": "full suite on the final code bytes with benchmarks/results/gates/045851 absent from the tree (A6 order); baseline 5115 + 4 new tests in tests/test_aa_calibration_findings_errata.py",
+  "published": {
+    "final_head": "e1e8fd4b474b63dc2c8382ae2aba1e9e8485fb60",
+    "final_tree": "6d73c161eb36bcf0c1e8931b43fa5afaac95bbc6",
+    "refs_containing": [
+      "refs/heads/bench-dev-improved-045851-agent1",
+      "refs/heads/prerelease",
+      "refs/remotes/origin/prerelease"
+    ],
+    "contract": "run-tree-sha/1"
+  }
+}
