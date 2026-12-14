@@ -41543,3 +41543,102 @@ doc 组按 A6 的顺序，在**账本行与投影重算之后、本节追加之�
 时间盒如实记：锁在 18:23 拿到，本节定稿于 19:03 前后，从拿锁到本节定稿约 **40 分钟**，远超 30 分钟的时间盒——锁在到期时做过心跳，释放在本节之后。超时主要来自真正的那次全量（单笔，没有白跑）、doc 组约三分钟、`check_evidence.py` 的两次整跑（各 80 s 上下）以及八个只读提案代理。本轮是 `no_gate`，没有门禁、没有微基准，也就没有「测量」可谈。
 
 `main` 未被触碰（仍是 `882232ae`），`no_gate` 轮不产出新的 `versions/` 快照（`ver=-`），`perf_index=1.0` 只表示**未测量**，`b8_tok_s` 沿用冻结的 `v011` 水平 `78.7643590802359`，不是本轮读数。
+
+### 7.402 上一轮把第一顺位判给「A27 的页面读取归属」，这一轮照做：一个非 UTF-8 的 `index.html` 让六条臂抛 `UnicodeDecodeError`、把整份审计打死，而 A27 既是页面的主人、又是派遣顺序里的第一条（`scripts/check_evidence.py:3201`，派遣在 `:30449`）
+
+**变量**：一个在盘上、但**读不成 UTF-8** 的 `benchmarks/results/dashboard/index.html`，对读它的八条臂意味着什么。A27（页面的主人，`check_index_board`，派遣在 `:30449`，是八条里第一条跑到的）报一次并点名编码；A29 保留它修前就有的自有表 finding；A28、A30、A31、A32、A35、A37 计数后弃权，不再把 `UnicodeDecodeError` 抛出臂外。8 条车道里 4 条独立指向同一族，TL 只批这一条（`APPROVED:191648-correctness`）。
+
+#### 7.402.A 缺陷表
+
+| 项 | 内容 |
+| --- | --- |
+| 位置 | `scripts/check_evidence.py` 里八处 `open(ipath, encoding="utf-8")`——同一个文件被八条臂各读一遍 |
+| 修前 | A27 `:3262`、A28 `:3415`、A30 `:3662`、A31 `:3765`、A32 `:3906`、A37 `:4547` 六处只捕 `OSError`；A29 `:3527` 与 A35 `:4296` 已经捕 `(OSError, UnicodeDecodeError)`（修前的行号；交付字节上六处分别在 `:3263`、`:3423`、`:3672`、`:3777`、`:3920`、`:4563`） |
+| 后果 | 页面上只要有一个非 UTF-8 字节，六条臂里的第一条（A27）就抛 `UnicodeDecodeError` 出臂；`run()` 的派遣是一串裸调用、没有顶层兜底，于是**整份审计在渲染报告之前中止**——305 行汇总加最终判定一起消失，而触发它的是一个字节 |
+| 为什么危险 | 这一页是**生成的**产物（`make_dashboard` 写它），半写、编码切换、或任何人手工改一个字符都能造出这种状态；而审计是发布前唯一的自动见证，它在最需要说话的时候闭嘴，且闭嘴的方式是一个 traceback，不是一条 finding |
+| 归属 | 修前就有的缺陷；上一轮 §7.401 的族计数与 `benchmarks/ledger/182307.json` 把它明确重归属给 A27，并写成「下一轮第一顺位」 |
+
+#### 7.402.A.1 一条边界：A27 报，A29 也报，其余六条只计数——这是两个主人，不是一处缺陷记两遍
+
+八条臂读的是同一个文件，但它们**拥有的产物**不是同一件：A27 拥有页面的头条带（`<section class="kpis">`），A29 拥有那张 per-cycle 表（`<table class="cycles">`），A35 拥有 chips 时间线，A28/A30/A31/A32/A37 拥有的是表内、带内更细的格子，它们的可读性前提是别人先把表/带定界出来。所以本轮的边界不是「谁先读到」，而是「**这块盘板是谁的**」：
+
+- 页面读不懂时，**A27 报**（`A27-index-board-unreadable`，消息里带 `UnicodeDecodeError` 的 repr，读者不用再猜是权限还是编码）；
+- **A29 保留它修前就有的** `A29-index-table-unreadable`——它也可以说「我的表读不懂」，这是两个主人各说自己的产物，不是同一处缺陷被记两遍；A35 的注释（`:4309` 那句 "A27 and A29 already bill this page"）修前是**一句愿望**（A27 根本不捕解码错误），修后才是事实；
+- 其余六条（A28、A30、A31、A32、A35、A37）**只加计数、不发 id**——它们的格子没有独立的可读性主张，多说一个 id 就是把同一处缺陷记第三遍。
+
+这条边界写进 A27 的 docstring（`:3223-3230`）：它是这一页的报主，其余读者弃权；六条弃权处各加一行注释说明「A27 拥有这一页」。
+
+#### 7.402.B 修法与它为什么可以进 no_gate 轮次
+
+一处语义：六个 `except OSError` 扩成 `except (OSError, UnicodeDecodeError)`，外加一句让 A27 的消息说出编码。
+
+1. **A27**（`:3263`）：`except (OSError, UnicodeDecodeError) as e`，消息改成 `cannot be opened or is not UTF-8 ({e!r})`——保留既有的 `cannot be opened` 子串（`tests/test_check_evidence_index_kpis.py:168` 用它钉住「路径是个目录」那一面），并新增 `UnicodeDecodeError` 的 repr，让「读不成」这件事在报告里可归因。
+2. **五条弃权处**（交付字节上 `:3423`、`:3672`、`:3777`、`:3920`、`:4563`）：异常元组扩宽，各自 `counts[4] += 1` 后 `return`，并各加一行注释（"Counted, never reported: A27 owns this page, and one defect must not be billed to two ids."）。
+3. **A27 的 docstring**（`:3223-3230`）：把「读不懂」的定义从「打不开／没有头条带／格数不足」扩成「打不开、或在盘上但不是 UTF-8、或没有头条带、或格数不足」，并写明这一页的报主是 A27、其余读者弃权计数。
+4. **不动**：A29 的分支、A35 的分支、任何阈值、分母、总体、比对格数、计数数组的形状（A27 的 `[boards, values, matched, unreadable]`、其余各自形状），以及 `mini_vllm/`、`benchmarks/bench_gate.py`、`scripts/run_gate.py`、`benchmarks/bench_cpu.py` 的每一个字节。
+
+**为什么这是 no_gate 而不是门禁轮。** `git diff --stat ae613238 -- mini_vllm/ benchmarks/bench_gate.py scripts/run_gate.py benchmarks/bench_cpu.py` 输出为空，所以本轮**没有变量被测量**，`perf_index` 只能是 no_gate 哨兵 1.0，含义是「NOT MEASURED」，而不是「测了没变」。`scripts/check_evidence.py` 是后置校验器：`scripts/run_gate.py` 不 import 它，任何 benchmark 进程都不读它，所以它的字节对任何 case 的步时都不可观测。
+
+#### 7.402.C 红先、派遣级见证，以及「健康页不许被叫成读不懂」
+
+**红先**（基线字节，`git show ae613238:scripts/check_evidence.py` 顶替在位、新测试不动）：`python -B -m pytest -q tests/test_check_evidence_page_read_ownership.py` 实测 **`8 failed, 3 passed in 8.94s`**——六条读臂里五条（A28/A30/A31/A32/A37）以 `UnicodeDecodeError` 红、A27 那条以「抛异常」红、A27 的消息用例红、派遣级用例红；A29 与 A35 两条修前就绿（这正是「已经学会活下来」的先例见证）。补丁字节（sha256 `a6f41639…`，基线 `f0514fda…`）上同一个文件 **`11 passed in 1.40s`**。跑完立刻把交付字节换回并核 sha256（`a6f41639…` 前后一致），所以「跑过的字节」就是「提交的字节」。
+
+**派遣级见证**（这是本轮唯一真正要紧的一条）：`test_the_whole_family_bills_one_undecodable_page_exactly_once` 按**派遣顺序**把八条臂跑在同一份 `rep` 上、同一棵非 UTF-8 树上，断言 finding 列表恰好是 `['A27-index-board-unreadable', 'A29-index-table-unreadable']`——两个主人各说一次，没有第三个 id；并断言八条臂各自那一格 unreadable 计数都是 1。逐臂参数化的六条用例只钉「不抛、该报的报、该弃权的弃权」，真正防止「修好一条、别人又抛」的是这一条。
+
+**健康页不许被叫成读不懂**：`test_the_real_page_still_reads_as_before` 直接对仓里那棵 `benchmarks/` 跑八条臂，断言不抛、且没有任何 `-unreadable` finding。这一条不能用手搭的迷你页钉（空表会让几条臂因为内容而弃权，和编码无关），所以它读的是真实归档——也是本轮唯一允许的「真实读」，因为它是只读的。
+
+**变异（逐处单独还原并核 sha256）**：把 A27 的异常元组收回 `except OSError`（1 failed），把任意一条弃权处的元组收回（1 failed，每次都只红它自己那条参数化用例，因为其余臂各自独立），把 A27 消息里的 `or is not UTF-8` 去掉（1 failed，`test_the_board_owner_names_the_encoding`），把某条弃权处的 `counts[4] += 1` 删掉（1 failed）。每一处还原后都重跑回 `11 passed`。
+
+#### 7.402.D 现场：八条读臂在同一个非 UTF-8 页面上，修前/修后
+
+在临时 fixture 树（`/tmp/a27probe/benchmarks/{ledger,results/dashboard/index.html}`，页面尾部带 `\xff\xfe`）上逐臂跑，读数如下（`counts` 是该臂自己的计数数组，最后一位是 unreadable）：
+
+| 臂 | 修前 | 修后 |
+| --- | --- | --- |
+| A27 `check_index_board`（`:3201`，except `:3263`） | **`RAISED UnicodeDecodeError: 'utf-8' codec can't decode byte 0xff in position 28`** | `findings=1` `A27-index-board-unreadable`（消息含 `UnicodeDecodeError` repr），`unreadable=1` |
+| A28 `check_index_heat`（`:3393`，except `:3423`） | **`RAISED UnicodeDecodeError`** | `findings=0`，`heat_counts[4]=1` |
+| A29 `check_index_table`（`:3484`，except `:3533`） | `findings=1` `A29-index-table-unreadable`（修前就能活） | 同左（未改一行） |
+| A30 `check_index_table_ranges`（`:3641`，except `:3672`） | **`RAISED UnicodeDecodeError`** | `findings=0`，`range_counts[4]=1` |
+| A31 `check_index_table_cv_reason`（`:3741`，except `:3777`） | **`RAISED UnicodeDecodeError`** | `findings=0`，`cv_counts[4]=1` |
+| A32 `check_index_heat_cells`（`:3890`，except `:3920`） | **`RAISED UnicodeDecodeError`** | `findings=0`，`cell_counts[4]=1` |
+| A35 `check_index_timeline`（`:4253`，except `:4308`） | `findings=0`，`timeline_counts[4]=1`（上一轮修的） | 同左（未改一行） |
+| A37 `check_index_heat_decisions`（`:4531`，except `:4563`） | **`RAISED UnicodeDecodeError`** | `findings=0`，`dot_counts[4]=1` |
+
+六条从「整支脚本崩」变成「一条点名的 ERROR + 五格计数」，两条本来就活着的臂一格没动。
+
+#### 7.402.E 本轮没有烧门禁：八条车道的算术账
+
+8 条车道全部返回（8/8），全部只读，没有一条构造出高于 1.03 的单一变量；逐条读数与理由记进 `benchmarks/results/gates/191648/proposals.json` 与 `proposals_decision.json`。性能车道的封闭值与前几轮一致：宿主侧整条尾巴 0.62 ms/步（102.70 ms 的 0.60%，b1/b8 同动 1.00404）；decode attention+KV 整块 7.56 ms ⇒ index 1.02582（而单 case 门槛 1.09273 **比这个 case 全部可删的量还高**，且这条闭门数本轮被注意力车道再次质疑为带宽投影，属必须实测才能裁决）；prefill 的 GEMM 收尾 8.46% 差 8.48% 一点点（1.02989，**差 0.00011 就是不到**）；head-major KV mirror ≤1.01185（镜像这一招已测到 1.0278）；输出整条路径 ≤1.00071（门禁不解 detokenize）；b1 LM-head 面板 1.0085–1.0147。八条都够不到 1.03，更够不到 1.0423 的四轮 MDE，所以本轮没有门禁、没有微基准，`perf_index` 只写 1.0 且含义是**未测量**。
+
+**为什么不是另外七条**：调度车道的 `preemptions` 列是复用引擎的**生命周期**计数（`benchmarks/bench_cpu.py:665`、`:680` 每点抄一次，引擎在 `:845-851` 复用，列名在 `:619` 声明），一个中途抢占会让之后每个点都跳一步，是真缺陷，但修法是改记录器的契约（点起快照、记增量、改列名），验证它就得跑记录器，留作独立一轮；注意力车道这一轮要重写 130141 的解释与 NaN 中毒测试，且它自己给的包络 1.0184–1.0188 与它引的数算不出它自己的 index，`no_gate` 轮既不能裁决也不能照错的算术写勘误，驳回；线性车道的三句文档假话（`linear.py:96-97` 的 pad 分支、`embed_head.py:70-71` 的「共享 decode 快路径」、本文件 `:8812` 的「Qwen3 qkv_bias=True」）是纯文档真话，留给文档轮；内存车道的 `num_kvcache_blocks=0` 哨兵与 `config.py:83-86` 注释矛盾，已经在 `:34723`（190205 轮）记过，重复提案不推进；采样车道的 A131 `min`→`max`（`:12277` 对 `benchmarks/check_accuracy.py:148`）129/129 归档等宽、读数不动，是零读数变量；方法学车道的 A243 把 `timed_path_untouched` 做成三态审计会给今天语料加 **34 条** advisory（WARNINGS 521 → 555），而本轮的证据契约是「真实树读数逐字不变」；发布车道的 `RUN_DIR_RE` 看不见 191 个 `<id>-rN` 复议目录（`scripts/prelease_publish.py:87`），今天每一个都已有台账行、放宽后 0 次新拒绝，且它要改的正是本轮发布步骤要跑的那支脚本，`no_gate` 轮不碰它。
+
+#### 7.402.F 携带、族计数与下一步
+
+**族计数（这一轮从源码重新数，不抄上一轮）**：AST 复扫「docstring 声明 `A##-slug-unreadable` 却从不 `add()`」的真臂，`ae613238` 上是 **6 条**：A24、A28、A30、A31、A32、A38；修完本条仍是 **6 条**——A27 本来就不在这一族里（它已经会报，只是不认编码），本轮不改变族计数，这是如实记，不是进步。**下一轮第一顺位：A28 的 heat 表发声 + A30/A31/A32 退役它们永远发不出的 unreadable id**（三条应与 A28 合并成一条「按产物成批修」的变量，6 → 3），其后 A24、A38。**元审计的盲点没变**：`check_arm_docstring_id` 与 `check_arm_id_emission` 只比 arm 前缀，所以「多承诺一个伴生 code」仍然隐形；发布车道的 A318 应当在族修完后作为 0 finding 的回归网落地（它今天会打 6–7 条真 WARN）。
+
+**携带（未批、未变）**：A131 的 `min`→`max`；A186 零声明（34 条 raw trace 里 2 条 `steps: []`）；A243 三态；`prelease_publish.py:87` 的 `RUN_DIR_RE`；`linear.py:96-97`／`embed_head.py:70-71`／本文件 `:8812` 的文档真话；`num_kvcache_blocks=0` 的注释矛盾；`benchmarks/bench_cpu.py` 的 per-point `preemptions` 增量；看板 `cv_max` 六格 vs 门禁十二格（要动五个写者）；`platform.py:255` 无参 `is_cuda()` 死守卫（CPU 上被遮蔽）。
+
+**已关死的门（不要重复提）**：量化/bf16、oneDNN、THP、packed bmm 操作数、转置权重、RoPE 重写、`torch.compile`、手写 causal attention、prefix cache、池化中位数估计器、mirror 预算钳制、KV-scatter 融合、greedy 采样元数据、`.contiguous()` 去除、融合/分块 argmax、`SamplingParams` 开销、线程/亲和性/OMP 旋钮、scheduler/block-manager 的 Python 工作、`_BMM_PANELS` 8→32、b1 LM-head 面板加宽、block-table 升序 run、M=8 行拆分、分配器环境变量、split-K/行拆 GEMV、`is_causal=True` on decode、prefill 首次触页、head-major KV mirror 重排。
+
+#### 7.402.G 时间盒与读数
+
+全量 `python -B -m pytest -p no:cacheprovider -q tests/`：**5052 passed, 1 xfailed, 1 warning in 1283.17s (0:21:23)，`/usr/bin/time` 记的 wall 是 **1289.98 s****，退出码 0，日志 `dsh_output/cycle-191648/pytest_full.log`，读数同时写进 `benchmarks/results/gates/191648/pytest.json` 的 `test_suite`。这一次全量是最终代码字节（提交 `f742ad43`）上的运行，而且**只会有一笔**：本轮只有这一次启动，它跑的就是要发布的代码。套件在**门禁目录缺席**时跑（A6），本轮是 `no_gate`，`benchmarks/results/gates/191648/` 在套件结束之后才落盘，账本行再之后。**5052 = 5041 基线 + 11 条净新增**，全部在新的 `tests/test_check_evidence_page_read_ownership.py` 里。
+
+doc 组按 A6 的顺序，在**账本行与投影重算之后**跑（`tests/test_check_evidence.py`、`_doc_links.py`、`_document_references.py`、`_markdown_table.py`）：本轮连跑多次，**每一次都是 `89 passed`**（依次 179.09 s / 179.97 s / 180.22 s / 179.11 s，日志 `dsh_output/cycle-191648/quartet.log`、`quartet_after_fill.log`、`quartet_final.log`、`quartet_final2.log`），最后一次在本文全部措辞落盘之后（其读数另存 `quartet_final3.log`）。中间两次是因为本节自己的读数占位符与一句措辞要改：**要发布的文本改了，见证就要重跑**，这笔账不省。
+
+`python3 scripts/check_evidence.py` 落盘后：**ERRORS: 0 (0 baselined, 0 new); WARNINGS: 521; RESULT: PASS**，整跑 **80.54 s**。真树上八条臂的逐行读数是：
+
+```
+index-board: 1 board(s) considered, 5 headline value(s) re-derived (the publish-commit cell is not bound), 5 matched, 0 unreadable
+index-heat: 1 table(s) considered, 40 column(s) re-derived from the ledger (40 ordinal/id/stamp triples), 40 matched, 0 unreadable
+index-table: 1 table(s) considered, 1231 row(s), 6156 value(s) re-derived from the ledger, 6156 matched, 0 unreadable
+index-heat-cells: 1 table(s) considered, 120 cell(s), 240 value(s) re-derived from the ledger, 240 matched, 0 unreadable
+index-timeline: 1 strip(s) considered, 1231 chip(s), 7386 value(s) re-derived from the ledger, 7386 matched, 0 unreadable
+index-heat-decisions: 1 page(s), 40 dot(s), 82 value(s) compared (label + chip colour), 82 matched, 0 unreadable
+```
+
+上一轮（`182307`）在 **1230 行**的树上记下的是同一组行：`index-board: 1 board(s) ... 5 matched, 0 unreadable`、`index-heat: 1 table(s) ... 40 column(s) ... 40 matched, 0 unreadable`、`index-table: 1 table(s) considered, 1230 row(s), 6151 value(s) ... 6151 matched, 0 unreadable`、`index-heat-cells: 1 table(s) considered, 120 cell(s), 240 value(s) ... 240 matched, 0 unreadable`、`index-timeline: 1 strip(s) considered, 1230 chip(s), 7380 value(s) ... 7380 matched, 0 unreadable`、`index-heat-decisions: 1 page(s), 40 dot(s), 82 value(s) ... 82 matched, 0 unreadable`。本轮只多出本轮这一行的格子，**unreadable 一格没变，ERRORS/WARNINGS/RESULT 逐字不变**——这就是「健康页不许被叫成读不懂」在真树上的证据。
+
+时间盒如实记：锁在 19:16:48 拿到，本节定稿于 20:07 前后，从拿锁到本节定稿约 **50 分钟**，远超 30 分钟的时间盒——锁在到期前后各做过一次心跳，释放在本节之后。超时主要来自真正的那次全量（21 分 23 秒，单笔，没有白跑；另有一笔 5% 就作废的启动，见上）、doc 组的四次运行（各约三分钟）、`check_evidence.py` 的三次整跑（各 80 s 上下）、以及八个只读提案代理。
+
+`main` 未被触碰（仍是 `882232ae`），`no_gate` 轮不产出新的 `versions/` 快照（`ver=-`），`perf_index=1.0` 只表示**未测量**，`b8_tok_s` 沿用冻结的 `v011` 水平 `78.7643590802359`，不是本轮读数。

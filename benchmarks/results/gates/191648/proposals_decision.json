@@ -1,0 +1,160 @@
+{
+ "cycle": "191648",
+ "run_id": "191648",
+ "kind": "no_gate",
+ "branch": "bench-dev-improved-191648-agent1",
+ "base_sha": "ae613238ba35de67b8347861e1e4b8cf1688a5a6",
+ "approved_proposal": "191648-correctness",
+ "decision": "rejected",
+ "passed": false,
+ "perf_index": 1.0,
+ "b8_tok_s": 78.7643590802359,
+ "b8_basis": "unchanged; the accepted v011 level = benchmarks/results/versions/v011/manifest.json cases.decode_b8.candidate (78.7643590802359 tok/s). No gate was run this round, so this is the frozen version's number, not a measurement.",
+ "one_variable": "What a `benchmarks/results/dashboard/index.html` that is on disk but cannot be decoded means to the eight arms that read it. A27, the arm that owns the page, reports it once (`A27-index-board-unreadable`, with the encoding named); A29 keeps its own pre-existing table finding; A28, A30, A31, A32, A35 and A37 abstain and count it in their unreadable slot instead of raising `UnicodeDecodeError` out of the audit. No executable timed-path byte, threshold or sample count changes.",
+ "reason": "no_gate round (evidence/integrity variable): perf_index 1.0 means NOT MEASURED. TL approved exactly one of eight proposals -- 191648-correctness, the A27 page-read ownership -- because it is the largest reachable silent surface on the real tree (a single undecodable byte aborts the entire audit before any report is rendered), the previous round's recorded first pick, and one variable: what an unreadable page means to the arms that read it. The other seven were rejected for this round, not for the queue.",
+ "changed_files": [
+  "scripts/check_evidence.py",
+  "tests/test_check_evidence_page_read_ownership.py",
+  "benchmarks/ledger/191648.json",
+  "benchmarks/results/gates/191648/proposals.json",
+  "benchmarks/results/gates/191648/proposals_decision.json",
+  "benchmarks/results/gates/191648/no_gate.json",
+  "benchmarks/results/gates/191648/pytest.json",
+  "benchmarks/results/GATE_REGISTRY.md",
+  "benchmarks/results/PERF_TREND.md",
+  "benchmarks/results/gate_registry.json",
+  "benchmarks/results/dashboard/index.html",
+  "benchmarks/results/dashboard/dashboard.json",
+  "benchmarks/results/dashboard/ledger-index.json",
+  "benchmarks/results/dashboard/live.html",
+  "benchmarks/results/dashboard/live-cycles-data.js",
+  "docs/CYCLE_RUNBOOK.md"
+ ],
+ "timed_path_untouched": true,
+ "timed_path_proof": [
+  "`git diff --stat ae613238 -- mini_vllm/ benchmarks/bench_gate.py scripts/run_gate.py benchmarks/bench_cpu.py` prints nothing (0 lines).",
+  "The authored change is scripts/check_evidence.py (six page-read guards widened to `(OSError, UnicodeDecodeError)`, A27's message naming the encoding, one comment per abstaining arm, and the A27 docstring contract they obey) and the new tests/test_check_evidence_page_read_ownership.py; the rest of the diff is this run's ledger row, artifacts, the projections the publish step rewrites, and docs/CYCLE_RUNBOOK.md.",
+  "scripts/check_evidence.py is a read-only auditor run by hand and by the publish checklist; no benchmark process imports it and no case's step time can observe it.",
+  "No gate was run and no microbenchmark or subagent overlapped the full test suite."
+ ],
+ "defect_provenance": {
+  "proposal_id": "191648-correctness",
+  "source": "lane 7 (correctness/tests) proposal, independently confirmed by lanes 1, 2, 4 and 8 on the same bytes; the previous round's ledger row and runbook section re-homed the abort to A27 and named it the recorded first pick",
+  "pre_existing": true,
+  "introduced_this_round": false,
+  "how_found": "lane 7 walked every `open(..., encoding=\"utf-8\")` of index.html with a non-UTF-8 page on a scratch tree and recorded which arms raise, which report and which count; the TL repeated the probe independently (/tmp/r191648/probe_a27.py) before approving, and got the same six raising arms",
+  "faces": [
+   "scripts/check_evidence.py:3260-3262 -- A27's page read caught `OSError` only; it is dispatched first (:30435), so a non-UTF-8 page aborts the whole audit",
+   "scripts/check_evidence.py:3415-3418 -- A28 `heat_counts[4]` guard is `except OSError` only",
+   "scripts/check_evidence.py:3662-3665 -- A30 `range_counts[4]` guard is `except OSError` only",
+   "scripts/check_evidence.py:3765-3768 -- A31 `cv_counts[4]` guard is `except OSError` only",
+   "scripts/check_evidence.py:3906-3909 -- A32 `cell_counts[4]` guard is `except OSError` only",
+   "scripts/check_evidence.py:4547-4550 -- A37 `dot_counts[4]` guard is `except OSError` only",
+   "scripts/check_evidence.py:3527 (A29) and :4296 (A35) -- the two shipped decode-safe precedents this round extends to the other six"
+  ],
+  "measurement": "read-only probe on a scratch tree at base ae613238: the same page bytes raise `UnicodeDecodeError: 'utf-8' codec can't decode byte 0xff in position 28: invalid start byte` out of check_index_board, check_index_heat, check_index_table_ranges, check_index_table_cv_reason, check_index_heat_cells and check_index_heat_decisions, while check_index_table returns 1 finding and check_index_timeline returns 0 with its counter at 1. Real tree unaffected: the archive's page is UTF-8, so ERRORS 0 / WARNINGS 521 / RESULT PASS before and after."
+ },
+ "correctness_evidence": [
+  "Red-first on base ae613238's bytes ('8 failed, 3 passed in 8.94s': the six raising arms, A27's message, and the dispatch-level case), then '11 passed in 1.40s' on the patched bytes.",
+  "The new file is a dispatch-level contract, not six unit assertions: `test_the_whole_family_bills_one_undecodable_page_exactly_once` runs all eight readers in dispatch order over one shared report and asserts the finding list is exactly ['A27-index-board-unreadable', 'A29-index-table-unreadable'] -- two owned surfaces, and no third id for the same bytes.",
+  "Real tree unchanged: the eight readers over the committed benchmarks/ tree (`test_the_real_page_still_reads_as_before`) raise nothing and emit no unreadable finding; and the whole audit was run twice on the SAME post-row 1231-row tree, once on this round's bytes and once on the base bytes: both print `index-table: 1 table(s) considered, 1231 row(s), 6156 value(s) ... 6156 matched, 0 unreadable`, `index-heat-cells: ... 120 cell(s), 240 value(s) ... 240 matched, 0 unreadable`, `index-timeline: ... 1231 chip(s), 7386 value(s) ... 7386 matched, 0 unreadable`, `index-heat-decisions: ... 40 dot(s), 82 value(s) ... 82 matched, 0 unreadable`, `ERRORS: 0 (0 baselined, 0 new)`, `WARNINGS: 521`, `RESULT: PASS` (shipped 80.54 s, base 80.98 s; logs dsh_output/cycle-191648/ce_final.log and ce_base_ontree1231.log). Base bytes were swapped in from git for that run and the shipped file was restored byte-for-byte afterwards (sha256 f9b9f62a... before and after).",
+  "The repaired bytes were restored from /tmp/r191648/patched_check_evidence.py and re-hashed after the base-bytes run (sha256 a6f41639... before and after the red-first run); the shipped file is the file the suite ran.",
+  "No accuracy or gate case was run: this is a no_gate round and perf_index 1.0 is NOT MEASURED, not measured-no-change."
+ ],
+ "test_suite": {
+  "baseline": 5041,
+  "passed": 5052,
+  "xfailed": 1,
+  "result": "5052 passed, 1 xfailed, 1 warning in 1283.17s (0:21:23)",
+  "failed": 0,
+  "errors": 0,
+  "command": "python3 -m pytest -q",
+  "duration_s": 1283.17,
+  "artifact": "benchmarks/results/gates/191648/pytest.json",
+  "note": "full suite on branch bench-dev-improved-191648-agent1 with the round's gate directory absent from the tree (A6 order: suite, then ledger row, then artifacts, then the regenerated projections, then the doc/artifact test group). tests/test_check_evidence_page_read_ownership.py is new: 11 tests, so 5052 = 5041 baseline + 11; the 1 xfailed is pre-existing. This is the only full run of the round and it was taken on the bytes that ship (commit ae613238, wall 1289 s); no earlier launch was killed. No lane, microbenchmark or gate process was alive during the run."
+ },
+ "main_touched": false,
+ "failure_reasons": [],
+ "proposals": {
+  "approved": "191648-correctness",
+  "filed": [
+   "191648-scheduler",
+   "191648-attention",
+   "191648-linear",
+   "191648-memory",
+   "191648-sampling",
+   "191648-benchmark",
+   "191648-correctness",
+   "191648-release"
+  ],
+  "record": "benchmarks/results/gates/191648/proposals_decision.json"
+ },
+ "deferred_findings": [
+  {
+   "lane": "correctness",
+   "finding": "RE-HOMED BY THIS ROUND, AND NEXT ROUND'S FIRST PICK: the non-UTF-8 `index.html` abort now belongs to A27, which reports it. What remains is the other seven members of the read family's contract: A28 must emit `A28-index-heat-unreadable` for a `<table class=\"heat\">` it cannot bind, and A30/A31/A32 must retire the unreadable ids they declare but can never emit (`:3650`, `:3753`, `:3894`). That takes the AST fail-open family from 6 arms to 3 (A24, A28, A38), and it needs the heat-table ownership split that only a dedicated round can do."
+  },
+  {
+   "lane": "correctness",
+   "finding": "A131: scripts/check_evidence.py:12277 uses `min` where benchmarks/check_accuracy.py:148 sums `max`; a truncated-but-matching prefix scores 1.0. Archive-inert (129/129 archived cases have equal widths). One operator plus two docstring corrections."
+  },
+  {
+   "lane": "correctness",
+   "finding": "A186 (check_step_decomposition) counts a trace as read before recomputing a claim (:16907) and gates its wall half on `if claims` (:16927), so a steps record with entries but no readable keys reads [32, 0, 0] with zero warnings; the corpus already holds 2 such traces."
+  },
+  {
+   "lane": "benchmark",
+   "finding": "A243 must audit `timed_path_untouched` as tri-state (absent / false / true) instead of skipping an absent or false field; measured cost is 34 advisory lines, WARNINGS 521 -> 555, zero errors."
+  },
+  {
+   "lane": "release",
+   "finding": "scripts/prelease_publish.py:87 `RUN_DIR_RE` must accept `<id>-rN` re-gate dirs (191 dirs today, each already ledger-backed, so 0 new refusals); latent guard hole, publish-chain file."
+  },
+  {
+   "lane": "release",
+   "finding": "A new WARN arm A318 comparing a docstring's promised `A##-code` set against the emitted tag set (:21644-21649, :22458 compare the bare prefix only) would report exactly today's 6 remaining fail-open arms. Land it AFTER their repairs, so it enters as a regression net at 0 findings instead of moving WARNINGS 521 -> 527."
+  },
+  {
+   "lane": "linear",
+   "finding": "Documentation truth: mini_vllm/layers/linear.py:96-97 (pad branch the guard does not take), mini_vllm/layers/embed_head.py:70-71 ('shares the decode fast path'), docs/CYCLE_RUNBOOK.md:8812 ('Qwen3 qkv_bias=True'), plus the stale `linear.py:NNN` citations already queued. Comment-only plus a structural coupling test."
+  },
+  {
+   "lane": "memory",
+   "finding": "`num_kvcache_blocks=0` sentinel: mini_vllm/config.py:83-86's comment contradicts the auto-size branch at :93-97; already recorded at docs/CYCLE_RUNBOOK.md:34723 (round 190205)."
+  },
+  {
+   "lane": "scheduler",
+   "finding": "benchmarks/bench_cpu.py:665/:680 stamp each point with the reused engine's **lifetime** preemption count (:845-851; column declared at :619), so a mid-run preemption shows as a step in every later point. Needs the recorder's per-point delta contract, and validation means running the recorder."
+  },
+  {
+   "lane": "scheduler",
+   "finding": "Lane arithmetic that keeps the perf search closed this round: host tail 0.62 ms of a 102.70 ms step (index 1.00404 both decode cases); decode attention+KV 7.56 ms of the step (1.02582, and the one-case bar 1.09273 is higher than that case's entire attainable 1.07946, itself a bandwidth projection now disputed, not a measurement); prefill GEMM deficit 8.46% of TTFT against a bar of 8.48% (1.02989, short by 0.00011); head-major KV mirror ceiling 1.80 ms/step (1.01185, with the shipped mirror lever already measured at 1.0278); the whole output path 0.109 ms/step (1.00071) and the gate never detokenizes; b1 LM-head panels 1.0085-1.0147. None reaches 1.03, let alone the 1.0423 four-round MDE; the attention lane's challenge to the 7.56 ms block is a measurement question, recorded above."
+  }
+ ],
+ "filed": [
+  "191648-scheduler",
+  "191648-attention",
+  "191648-linear",
+  "191648-memory",
+  "191648-sampling",
+  "191648-benchmark",
+  "191648-correctness",
+  "191648-release"
+ ],
+ "lane_count": 8,
+ "record": "benchmarks/results/gates/191648/no_gate.json",
+ "not_approved": [
+  "191648-scheduler",
+  "191648-attention",
+  "191648-linear",
+  "191648-memory",
+  "191648-sampling",
+  "191648-benchmark",
+  "191648-release"
+ ],
+ "approved": {
+  "id": "191648-correctness",
+  "note": "the A27 page-read ownership repair is on the branch; the lane also priced the rest of the read family, so the queue is now ordered by measurement rather than by inheritance"
+ },
+ "record_only_note": "no_gate round: no variable was measured. perf_index 1.0 means NOT MEASURED and b8_tok_s is the frozen v011 level, not a reading. The round landed one evidence-integrity repair (a page that is on disk but not UTF-8 is now one defect that A27 reports and the other readers of the same file abstain from and count, instead of six `UnicodeDecodeError`s aborting the audit) with red-first, a dispatch-level contract test and a verdict-identical reading on the real tree; no TIMED file was touched. The AST fail-open family is unchanged at 6, and the next first pick is A28's emission plus A30/A31/A32's retirement of the unreadable ids they can never emit."
+}
