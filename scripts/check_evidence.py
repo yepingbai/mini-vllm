@@ -24596,6 +24596,416 @@ def check_suite_artifact_resolution(rep, paths, sres_counts=None):
         sres_counts[1] += 1
 
 
+#: Everything the perf gate executes while producing ``perf_index``: the engine, the
+#: gate driver, the round runner and the golden accuracy set.  A measurement-only
+#: declaration is worth nothing unless every one of these is byte-identical to the
+#: row's ``base_sha``, so the arm derives that half from git and reads no claim for it.
+GATE_TIMED_ROOTS = ("mini_vllm", "benchmarks/bench_gate.py", "scripts/run_gate.py",
+                    "benchmarks/golden")
+
+#: The measured-number producers a declaration may move.  ``bench_cpu.py`` writes the
+#: published baseline (``summary.csv`` -> ``RESULTS.md`` -> the README quotes); it is not
+#: the gate harness -- ``scripts/run_gate.py:38`` runs ``bench_gate.py`` -- so a change
+#: here cannot move ``perf_index``, which is why the declaration has to carry the
+#: regenerated table instead.  One entry on purpose: a second producer is a schema
+#: decision for a later cycle, not a list edit.
+MEASUREMENT_ONLY_FILES = ("benchmarks/bench_cpu.py",)
+
+#: Bumped, never reused: an older arm must refuse a block it does not understand rather
+#: than read a future revision's keys as absent.
+MEASUREMENT_ONLY_SCHEMA = "measurement-only/1"
+
+MEASUREMENT_ONLY_KEYS = ("schema", "base_sha", "declared_files", "rebaseline",
+                         "compensating_proof", "inertness")
+
+#: The published table a measurement-only row must ship, and the tolerance its own G4
+#: already uses.  ``REBASELINE_ARTIFACT`` is read, never written.
+REBASELINE_ARTIFACT = "benchmarks/results/summary.csv"
+REBASELINE_TOL = 0.01
+
+
+def _rebaseline_identity(artifact):
+    """``[rows, identity violation(s)]`` of a published summary, or ``None`` if unreadable.
+
+    ``bench_cpu`` derives ``out_tok_s`` as ``n_requests * output_len / wall_s``, so a row
+    where that identity does not close is a row whose columns were taken from different
+    repetitions -- the exact defect a measurement-only declaration exists to prove gone.
+    Recomputing it from the shipped table is the difference between a credential and a
+    sentence: the row cannot assert a clean re-baseline the table itself contradicts.
+    """
+    try:
+        with open(artifact, encoding="utf-8", newline="") as f:
+            rows = list(csv.DictReader(f))
+    except (OSError, ValueError, csv.Error):
+        return None
+    violations = 0
+    for row in rows:
+        try:
+            want = float(row["n_requests"]) * float(row["output_len"]) / float(row["wall_s"])
+            got = float(row["out_tok_s"])
+        except (KeyError, TypeError, ValueError, ZeroDivisionError):
+            return None
+        if want <= 0 or abs(got - want) > REBASELINE_TOL * want:
+            violations += 1
+    return [len(rows), violations]
+
+
+def check_measurement_only_declaration(rep, paths, mdecl_counts=None):
+    """A319: a row may declare a measurement-only change instead of swearing none.
+
+    ``check_no_gate_parity`` beside it owns the strong claim: ``timed_path_untouched`` plus a
+    ``git diff --stat`` over the timed set that prints nothing.  Two confirmed defects sit in
+    files that set names (``bench_cpu``'s non-independent R=2 repetitions and
+    ``LLMEngine``'s silent unknown-kwarg drop), so both were deferred rather than sworn
+    falsely, and until now no row had a proof form that could carry them.
+
+    This arm walks the same gate directories and reads only the rows that carry a
+    ``measurement_only_change`` block; it derives both halves of that block and refuses when
+    they disagree.  The block names exactly which measured-number producer moved; the arm
+    re-derives the confinement from git and the regenerated table, so the credential is a
+    check rather than a sentence.  Rows without the key are invisible here -- no git call,
+    no counter -- which is what keeps a git-less archive audit reading as it does today.
+
+    ``mdecl_counts`` is [row(s) carrying a declaration, row(s) whose declaration holds,
+    row(s) refused].
+    """
+
+    def _measurement_only(rep, name, path, data, repo, counts):
+        """One no_gate row's measurement-only declaration, checked half by half.
+
+        A243's existing credential is all-or-nothing: ``timed_path_untouched: true`` plus a
+        ``git diff --stat`` over the timed set that prints nothing.  Two confirmed defects --
+        ``bench_cpu``'s non-independent R=2 repetitions (which publishes a per-column splice
+        of one cold and one warm run) and ``LLMEngine``'s silent unknown-kwarg drop -- were
+        deferred or withdrawn for one reason only: each lives in a file that set names, so
+        the honest proof form did not exist and the alternative was a false ``true``.
+
+        This block is that form, scoped to the case the queue actually needs.  The row
+        declares exactly which measured-number producer moved; the arm derives everything
+        else and refuses when the halves disagree:
+
+        * the gate's own path (``GATE_TIMED_ROOTS``) is byte-identical to ``base_sha`` -- so
+          nothing the gate executes changed and no ``perf_index`` could have moved;
+        * the declared list equals the diff ``base_sha..anchor`` restricted to
+          ``MEASUREMENT_ONLY_FILES``, where the anchor is the commit that last touched the
+          row, so a later cycle adding a sibling file cannot be blamed for this diff;
+        * ``perf_index`` is exactly 1.0 (NOT MEASURED) and ``timed_path_untouched`` is true,
+          because the gate path really is untouched by this shape;
+        * the regenerated ``summary.csv`` is present in the row's tree, its row count is the
+          declared one, and its identity violations recompute to the declared 0;
+        * a compensating proof exists -- a regression test that names the defect or a
+          witness whose ``timed_path_intersection`` records the change.
+
+        Historical rows without the key never reach any of this and no git call is made for
+        them, so a git-less tarball audit reads the archive exactly as it does today.  A row
+        that MAKES the claim and cannot be checked is an ERROR, not a skip: the declaration
+        is the row's positive assertion.
+
+        ``counts`` is [row(s) declaring, row(s) accepted, row(s) refused].
+        """
+        counts[0] += 1
+        before = len(rep)
+        where = loc(path, '"measurement_only_change"')
+
+        block = data.get("measurement_only_change")
+        if not isinstance(block, dict):
+            add(rep, name, "ERROR", "A319-measurement-only-schema",
+                f"benchmarks/results/gates/{name}/no_gate.json carries a "
+                f"measurement_only_change that is not an object ({block!r}); the block is the "
+                "row's licence, so an unreadable one licenses nothing -- the arm cannot tell "
+                "a malformed declaration from an absent one and must not fall through to the "
+                "stronger claim the block was meant to replace",
+                path, where)
+            counts[2] += 1
+            return
+        extra = sorted(set(block) - set(MEASUREMENT_ONLY_KEYS))
+        missing = sorted(set(MEASUREMENT_ONLY_KEYS) - set(block))
+        if extra or missing:
+            add(rep, name, "ERROR", "A319-measurement-only-schema",
+                f"benchmarks/results/gates/{name}/no_gate.json declares unknown key(s) "
+                f"{extra} and omits {missing} of the {MEASUREMENT_ONLY_SCHEMA} block; a key "
+                "this arm does not read is a claim nobody checks, and a missing one is a "
+                "check that silently passes",
+                path, where)
+            counts[2] += 1
+            return
+        if block.get("schema") != MEASUREMENT_ONLY_SCHEMA:
+            add(rep, name, "ERROR", "A319-measurement-only-schema",
+                f"benchmarks/results/gates/{name}/no_gate.json declares schema "
+                f"{block.get('schema')!r}; this arm reads {MEASUREMENT_ONLY_SCHEMA!r} only, so a "
+                "future revision cannot be silently read under an older arm's rules",
+                path, where)
+            counts[2] += 1
+            return
+
+        base = block.get("base_sha")
+        if not isinstance(base, str) or not re.fullmatch(r"[0-9a-f]{40}", base):
+            add(rep, name, "ERROR", "A319-measurement-only-base-sha",
+                f"benchmarks/results/gates/{name}/no_gate.json declares base_sha {base!r}, "
+                "which is not a 40-character lowercase commit id, so the diff the whole "
+                "credential rests on has no defined left-hand side",
+                path, where)
+            counts[2] += 1
+            return
+        stated = data.get("base_sha")
+        if isinstance(stated, str) and stated and stated != base:
+            add(rep, name, "ERROR", "A319-measurement-only-base-sha",
+                f"benchmarks/results/gates/{name}/no_gate.json names base_sha {stated!r} at "
+                f"the top level and {base!r} inside the declaration; one row cannot rest on two "
+                "different bases, and the arm diffs the declaration's",
+                path, where)
+            counts[2] += 1
+            return
+        if _git_answer(repo, ["cat-file", "-e", base + "^{commit}"]) is None:
+            add(rep, name, "ERROR", "A319-measurement-only-unverifiable",
+                f"benchmarks/results/gates/{name}/no_gate.json declares base_sha {base} but "
+                "git cannot resolve it in this tree (no repository, a shallow clone or a pruned "
+                "object), so the confinement it licenses was never checked; a declaration that "
+                "cannot be verified is refused rather than skipped",
+                path, where)
+            counts[2] += 1
+            return
+
+        declared = block.get("declared_files")
+        if (not isinstance(declared, list) or not declared
+                or any(not isinstance(one, str) or not one for one in declared)
+                or len(set(declared)) != len(declared)):
+            add(rep, name, "ERROR", "A319-measurement-only-declared-files",
+                f"benchmarks/results/gates/{name}/no_gate.json declares declared_files "
+                f"{declared!r}; the list must be a non-empty set of exact repository-relative "
+                "paths, because it is compared against a diff and a directory, a glob or a "
+                "duplicate cannot be compared",
+                path, where)
+            counts[2] += 1
+            return
+        if any(one not in MEASUREMENT_ONLY_FILES for one in declared):
+            allowed = sorted(MEASUREMENT_ONLY_FILES)
+            add(rep, name, "ERROR", "A319-measurement-only-declared-files",
+                f"benchmarks/results/gates/{name}/no_gate.json declares {sorted(declared)} but "
+                f"this arm licenses {allowed} only; the set is a decision about which "
+                "measured-number producers may move under this credential, not a parameter a "
+                "row may widen for itself",
+                path, where)
+            counts[2] += 1
+            return
+        if data.get("timed_path_untouched") is not True:
+            add(rep, name, "ERROR", "A319-measurement-only-on-false",
+                f"benchmarks/results/gates/{name}/no_gate.json carries a measurement-only "
+                f"declaration beside timed_path_untouched="
+                f"{data.get('timed_path_untouched')!r}; the two claims contradict each other -- "
+                "this class exists for a row whose gate path IS untouched and whose published "
+                "table is not, and a row that touched the gate path has the witness credential "
+                "instead",
+                path, where)
+            counts[2] += 1
+            return
+
+        anchor = _coverage_anchor(repo, os.path.relpath(path, repo))
+        if anchor is None:
+            add(rep, name, "ERROR", "A319-measurement-only-unverifiable",
+                f"benchmarks/results/gates/{name}/no_gate.json is not reachable through a plain "
+                "commit in this tree (uncommitted, or last touched by a merge), so there is no "
+                "right-hand side to diff and the declaration cannot be checked",
+                path, where)
+            counts[2] += 1
+            return
+        dirty = _git_answer(repo, ["diff", "--name-only", base, anchor, "--", *GATE_TIMED_ROOTS])
+        if dirty is None:
+            add(rep, name, "ERROR", "A319-measurement-only-unverifiable",
+                f"benchmarks/results/gates/{name}/no_gate.json could not be diffed against "
+                f"{base} ({anchor}); git declined to answer, so the arm will not assume the "
+                "gate path is clean",
+                path, where)
+            counts[2] += 1
+            return
+        moved = sorted(one for one in dirty.split("\n") if one.strip())
+        if moved:
+            shown = ", ".join(moved[:4]) + ("" if len(moved) <= 4 else f", +{len(moved) - 4} more")
+            add(rep, name, "ERROR", "A319-measurement-only-harness-moved",
+                f"benchmarks/results/gates/{name}/no_gate.json declares a measurement-only "
+                f"change while {base}..{anchor} also moves {shown} on the gate's own path; a "
+                "measurement-only row must leave every file the gate executes byte-identical, "
+                "because otherwise the published index is a number the gate could have "
+                "measured and did not",
+                path, where)
+            counts[2] += 1
+            return
+
+        real = _git_answer(repo, ["diff", "--name-only", base, anchor, "--",
+                                  *MEASUREMENT_ONLY_FILES])
+        actual = sorted(one for one in (real or "").split("\n") if one.strip())
+        if actual != sorted(declared):
+            add(rep, name, "ERROR", "A319-measurement-only-undeclared",
+                f"benchmarks/results/gates/{name}/no_gate.json declares {sorted(declared)} but "
+                f"{base}..{anchor} moved {actual} among the licensed producers; the declaration "
+                "must name the diff exactly, or the row is licensed for a change it does not "
+                "describe",
+                path, where)
+            counts[2] += 1
+            return
+        changed = data.get("changed_files")
+        if isinstance(changed, list) and any(one not in changed for one in declared):
+            hidden = sorted(one for one in declared if one not in changed)
+            add(rep, name, "ERROR", "A319-measurement-only-undeclared",
+                f"benchmarks/results/gates/{name}/no_gate.json declares {hidden} as moved but "
+                "its own changed_files does not list them; a row may not hide a declared change "
+                "from the list every other arm reads",
+                path, where)
+            counts[2] += 1
+            return
+
+        index = data.get("perf_index")
+        if not num(index) or float(index) != 1.0:
+            add(rep, name, "ERROR", "A319-measurement-only-perf-index",
+                f"benchmarks/results/gates/{name}/no_gate.json declares a measurement-only "
+                f"change and publishes perf_index={index!r}; the declaration asserts the diff "
+                "cannot move a measured number, so a measured index beside it is a "
+                "contradiction rather than the parity warning A243-no-gate-parity raises for "
+                "an undeclared row",
+                path, where)
+            counts[2] += 1
+            return
+
+        proof = block.get("compensating_proof")
+        if not isinstance(proof, dict) or proof.get("kind") not in ("test", "witness"):
+            add(rep, name, "ERROR", "A319-measurement-only-compensating-proof",
+                f"benchmarks/results/gates/{name}/no_gate.json declares compensating_proof "
+                f"{proof!r}; it must be an object of kind 'test' (a regression test that names "
+                "the defect) or 'witness' (a JSON whose timed_path_intersection records the "
+                "change), otherwise the row proves the change is confined but not that it is "
+                "sane",
+                path, where)
+            counts[2] += 1
+            return
+        proof_path = proof.get("path")
+        if not isinstance(proof_path, str) or not proof_path.strip():
+            add(rep, name, "ERROR", "A319-measurement-only-compensating-proof",
+                f"benchmarks/results/gates/{name}/no_gate.json declares compensating_proof "
+                "without a path, so the proof it points at cannot be opened",
+                path, where)
+            counts[2] += 1
+            return
+        full = proof_path if os.path.isabs(proof_path) else os.path.join(repo, proof_path)
+        if proof.get("kind") == "test":
+            test_name = proof.get("test")
+            text = None
+            try:
+                with open(full, encoding="utf-8") as f:
+                    text = f.read()
+            except OSError:
+                text = None
+            if not isinstance(test_name, str) or not test_name or text is None \
+                    or f"def {test_name}(" not in text:
+                add(rep, name, "ERROR", "A319-measurement-only-compensating-proof",
+                    f"benchmarks/results/gates/{name}/no_gate.json points its compensating "
+                    f"test at {proof_path!r} / {test_name!r}, which does not name a function "
+                    "defined in that file; the credential's sanity half would otherwise be a "
+                    "path nobody can follow",
+                    path, where)
+                counts[2] += 1
+                return
+        else:
+            try:
+                with open(full, encoding="utf-8") as f:
+                    witness = json.load(f)
+            except (OSError, ValueError):
+                witness = None
+            if not isinstance(witness, dict) or not isinstance(
+                    witness.get("timed_path_intersection"), list):
+                add(rep, name, "ERROR", "A319-measurement-only-compensating-proof",
+                    f"benchmarks/results/gates/{name}/no_gate.json points its compensating "
+                    f"witness at {proof_path!r}, which is unreadable or carries no "
+                    "timed_path_intersection list",
+                    path, where)
+                counts[2] += 1
+                return
+
+        rebaseline = block.get("rebaseline")
+        if not isinstance(rebaseline, dict) or rebaseline.get("artifact") != REBASELINE_ARTIFACT:
+            add(rep, name, "ERROR", "A319-measurement-only-rebaseline",
+                f"benchmarks/results/gates/{name}/no_gate.json declares rebaseline "
+                f"{rebaseline!r}; a row that moves bench_cpu.py publishes a new table, and the "
+                f"declaration must name {REBASELINE_ARTIFACT} so the arm can re-read the "
+                "numbers the change produced instead of only the diff it produced",
+                path, where)
+            counts[2] += 1
+            return
+        claimed_rows = rebaseline.get("rows")
+        claimed_violations = rebaseline.get("identity_violations")
+        reps = rebaseline.get("reps")
+        if (not isinstance(claimed_rows, int) or not isinstance(claimed_violations, int)
+                or not isinstance(reps, int) or claimed_rows <= 0 or claimed_violations < 0
+                or reps < 2):
+            add(rep, name, "ERROR", "A319-measurement-only-rebaseline",
+                f"benchmarks/results/gates/{name}/no_gate.json declares rows="
+                f"{claimed_rows!r}, identity_violations={claimed_violations!r}, reps={reps!r}; "
+                "the counts must be integers, and a re-baseline below 2 repetitions cannot "
+                "show independent repetitions at all",
+                path, where)
+            counts[2] += 1
+            return
+        seen = _rebaseline_identity(os.path.join(repo, REBASELINE_ARTIFACT))
+        if seen is None:
+            add(rep, name, "ERROR", "A319-measurement-only-rebaseline",
+                f"benchmarks/results/gates/{name}/no_gate.json declares a re-baseline but "
+                f"{REBASELINE_ARTIFACT} is missing or unreadable in this tree, so the table the "
+                "credential rests on cannot be recomputed",
+                path, where)
+            counts[2] += 1
+            return
+        if seen != [claimed_rows, claimed_violations]:
+            add(rep, name, "ERROR", "A319-measurement-only-rebaseline",
+                f"benchmarks/results/gates/{name}/no_gate.json declares rows="
+                f"{claimed_rows}, identity_violations={claimed_violations} but "
+                f"{REBASELINE_ARTIFACT} recomputes to rows={seen[0]}, "
+                f"identity_violations={seen[1]}; the row asserts a clean re-baseline the shipped "
+                "table contradicts, and the identity is the defect's own signature",
+                path, where)
+            counts[2] += 1
+            return
+
+        inertness = block.get("inertness")
+        if not isinstance(inertness, str) or len(inertness.strip()) < 80:
+            add(rep, name, "ERROR", "A319-measurement-only-inertness",
+                f"benchmarks/results/gates/{name}/no_gate.json declares an inertness argument "
+                f"of {0 if not isinstance(inertness, str) else len(inertness.strip())} "
+                "character(s); the mechanical halves say the change was confined, not why it "
+                "leaves every measured number alone, and that reason is the part a reader "
+                "needs in the row rather than in a commit message",
+                path, where)
+            counts[2] += 1
+            return
+
+        if len(rep) == before:
+            counts[1] += 1
+
+    mdecl_counts = mdecl_counts if mdecl_counts is not None else []
+    mdecl_counts[:] = [0, 0, 0]
+    root = ledger_root(paths)
+    if root is None:
+        return
+    repo = os.path.dirname(os.path.dirname(root))
+    gates = os.path.join(repo, "benchmarks", "results", "gates")
+    if not os.path.isdir(gates):
+        return
+    try:
+        names = sorted(os.listdir(gates))
+    except OSError:
+        return
+    for name in names:
+        path = os.path.join(gates, name, "no_gate.json")
+        if not os.path.isfile(path):
+            continue
+        try:
+            with open(path, encoding="utf-8") as f:
+                data = json.load(f)
+        except (OSError, ValueError):
+            continue
+        if not isinstance(data, dict) or "measurement_only_change" not in data:
+            continue
+        _measurement_only(rep, name, path, data, repo, mdecl_counts)
+
+
 def check_no_gate_parity(rep, paths, ngpar_counts=None):
     """A243: a row that ran no timed path must pin its index at parity.
 
@@ -24639,6 +25049,10 @@ def check_no_gate_parity(rep, paths, ngpar_counts=None):
         except (OSError, ValueError):
             continue
         if not isinstance(data, dict):
+            continue
+        if "measurement_only_change" in data:
+            # The declaration is its own credential, so it is its own arm: one counter per
+            # arm (A281), and a declared row must not also be counted as a parity row.
             continue
         if data.get("timed_path_untouched") is not True:
             continue
@@ -30506,6 +30920,7 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
         gvpair_counts=None,
         gspair_counts=None,
         ngpar_counts=None,
+        mdecl_counts=None,
         sres_counts=None,
         grlp_counts=None,
         lgal_counts=None,
@@ -31102,6 +31517,7 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
     check_gate_verdict_pair(rep, paths, gvpair_counts)
     check_gate_suite_pair(rep, paths, gspair_counts)
     check_no_gate_parity(rep, paths, ngpar_counts)
+    check_measurement_only_declaration(rep, paths, mdecl_counts)
     check_suite_artifact_resolution(rep, paths, sres_counts)
     check_gate_round_list_pair(rep, paths, grlp_counts)
     check_ledger_gate_artifact_link(rep, paths, lgal_counts)
@@ -31327,6 +31743,7 @@ def main(argv=None):
     gvpair_counts = []
     gspair_counts = []
     ngpar_counts = []
+    mdecl_counts = []
     sres_counts = []
     grlp_counts = []
     lgal_counts = []
@@ -31744,6 +32161,7 @@ def main(argv=None):
         gvpair_counts=gvpair_counts,
         gspair_counts=gspair_counts,
         ngpar_counts=ngpar_counts,
+        mdecl_counts=mdecl_counts,
         sres_counts=sres_counts,
         grlp_counts=grlp_counts,
         lgal_counts=lgal_counts,
@@ -32379,6 +32797,8 @@ def main(argv=None):
           f"{gspair_counts[3]} whose verbatim line differs")
     print(f"no-gate-parity: {ngpar_counts[0]} row(s) swearing the timed path untouched, "
           f"{ngpar_counts[1]} pinned at parity, {ngpar_counts[2]} publishing some other index")
+    print(f"measurement-only: {mdecl_counts[0]} row(s) declaring a confined diff, "
+          f"{mdecl_counts[1]} whose declaration holds, {mdecl_counts[2]} refused")
     print(f"suite-artifact-resolution: {sres_counts[0]} record(s) naming an artifact, "
           f"{sres_counts[1]} that resolve to their own pytest.json, {sres_counts[2]} naming another path, "
           f"{sres_counts[3]} whose file is gone")
