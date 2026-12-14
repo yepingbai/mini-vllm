@@ -4555,10 +4555,50 @@ def check_version_trend(rep, paths, vtrend_counts=None):
     the manifest it sits beside.  Codes: ``A39-version-trend-drift`` and
     ``A39-version-trend-unreadable``.
 
+    ``A39-version-trend-unreadable`` is an ERROR, not a skip.  The two codes make
+    two different claims about one edit and must never be swapped: drift says "this
+    curve disagrees with the archive", unreadable says "this curve could not be
+    read".  Before this repair the second claim could not be made at all -- the
+    literal existed only in this docstring.  A trend that will not parse, a trend
+    that is not an object and a trend with no ``points`` list each counted the
+    bundle and then printed it under ``A39-version-trend-drift``, accusing the
+    curve of disagreeing with an archive it had never been compared with; the two
+    directory listings counted and said nothing, and the versions listing was not
+    even inside a try, so an unlistable ``versions/`` took the whole script down.
+    All five of those surfaces now emit, naming the file or directory that failed.
+    What this arm must NOT do is accuse the manifest: every manifest-side surface
+    -- absent, unparsable, not an object, no readable cycle, or naming a run this
+    ledger holds no row for -- is A13's finding (its bundle inventory and scalar
+    binding, ``_a13_bundle_files``) or ``check_release_state.py``'s (:201,
+    :209-222, an orphan bundle or a partial copy), and
+    ``tests/test_check_evidence_ledger.py`` pins T1/T6/T7 on exactly that
+    division.  Those, an absent ``trend.json`` and an unparsable ledger row
+    (``ledger_integrity``) are counted in the unreadable slot and stay silent: the
+    line stays honest without one defect being reported under two ids.  The line
+    between them is whose file it is, not how broken it looks.
+    Absence is not unreadability: a bundle with no ``trend.json`` is not a bundle
+    that had one and could not read it.
+
     ``vtrend_counts`` is [bundles, values compared, matched, unreadable].
     """
     vtrend_counts = vtrend_counts if vtrend_counts is not None else []
     vtrend_counts[:] = [0, 0, 0, 0]
+
+    def _unreadable(path, what):
+        """A subject this arm cannot read is an ERROR, never a silent skip.
+
+        Every surface below either counted the bundle unreadable and then accused
+        its ``trend.json`` of drift -- two different claims about one edit -- or
+        bumped the counter and skipped the bundle with no finding at all.  Naming
+        the code this docstring has always promised is the whole point of the arm:
+        a reader must be able to tell "the curve disagrees with the archive" from
+        "this archive could not be read".
+        """
+        vtrend_counts[3] += 1
+        add(rep, "dashboard", "ERROR", "A39-version-trend-unreadable",
+            what + "; a subject this arm cannot read is a finding, never a skip",
+            path, "")
+
     root = ledger_root(paths)
     if root is None:
         return
@@ -4568,7 +4608,10 @@ def check_version_trend(rep, paths, vtrend_counts=None):
     entries = []
     try:
         names = sorted(os.listdir(root))
-    except OSError:
+    except OSError as exc:
+        _unreadable(root, "the archive's ledger directory cannot be listed ("
+                    + type(exc).__name__ + "), so no version bundle's trend.json "
+                    "could be bound to the rows it claims to freeze")
         return
     for fname in names:
         if not fname.endswith(".json"):
@@ -4583,49 +4626,59 @@ def check_version_trend(rep, paths, vtrend_counts=None):
             entries.append(entry)
     entries.sort(key=lambda e: (str(e.get("created_at") or ""), str(e["run_id"])))
     out = []
-    for version in sorted(os.listdir(vroot)):
+    try:
+        versions = sorted(os.listdir(vroot))
+    except OSError as exc:
+        _unreadable(vroot, "the archive's versions directory cannot be listed ("
+                    + type(exc).__name__ + "), so no bundle's trend.json was read at all")
+        return
+    for version in versions:
         vdir = os.path.join(vroot, version)
         man_path = os.path.join(vdir, "manifest.json")
         tr_path = os.path.join(vdir, "trend.json")
         if not os.path.isdir(vdir) or not os.path.exists(tr_path):
             continue
         if not os.path.exists(man_path):
+            # SILENT: manifest.json is A13's subject (``_a13_bundle_files`` reports a
+            # file the bundle should carry and does not).  Emitting here would put one
+            # defect under two ids.
             vtrend_counts[3] += 1
-            out.append(f"{version}: no manifest beside its trend.json")
             continue
         try:
             with open(tr_path, encoding="utf-8") as f:
                 trend = json.load(f)
-        except (OSError, ValueError):
-            vtrend_counts[3] += 1
-            out.append(f"{version}: trend.json will not parse")
+        except (OSError, ValueError) as exc:
+            _unreadable(tr_path, f"{version}: trend.json could not be read as JSON ("
+                        f"{type(exc).__name__}), so not one of the points it froze was "
+                        f"compared with the row that names it")
             continue
         try:
             with open(man_path, encoding="utf-8") as f:
                 manifest = json.load(f)
         except (OSError, ValueError):
-            # A13 already names a manifest that will not parse; the trend beside it
-            # cannot be judged without the prefix the manifest states.
+            # SILENT: A13 names a manifest that will not parse (T7 in
+            # tests/test_check_evidence_ledger.py pins that division of labour).
             vtrend_counts[3] += 1
             continue
         if not isinstance(trend, dict):
-            vtrend_counts[3] += 1
-            out.append(f"{version}: trend.json is not an object")
+            _unreadable(tr_path, f"{version}: trend.json is {type(trend).__name__}, not a "
+                        f"JSON object, so it carries no points list to re-derive")
             continue
         if not isinstance(manifest, dict):
-            vtrend_counts[3] += 1
+            vtrend_counts[3] += 1          # A13's finding, not a second one
             continue
         points = trend.get("points")
         if not isinstance(points, list):
-            vtrend_counts[3] += 1
-            out.append(f"{version}: trend.json has no points list")
+            _unreadable(tr_path, f"{version}: trend.json carries no 'points' list (got "
+                        f"{type(points).__name__}), so the archive prefix it froze was "
+                        f"never re-derived")
             continue
         vtrend_counts[0] += 1
         cut = _a22_num(manifest.get("cycle"))
         if cut is None:
-            # A manifest that no longer states how many cycles it froze cannot say
-            # which prefix its trend claims to be; A13 owns the manifest's own
-            # readability, so this bundle is counted unreadable rather than accused.
+            # SILENT: a manifest that states no cycle is a manifest A13 has already
+            # declared unreadable (T7's 'empty-object' case), and an absent cycle is
+            # not a corrupt curve.  Counted, not accused.
             vtrend_counts[3] += 1
             continue
         vtrend_counts[1] += 1
@@ -4643,6 +4696,9 @@ def check_version_trend(rep, paths, vtrend_counts=None):
         by_run = {str(e["run_id"]): e for e in entries}
         anchor = by_run.get(str(manifest.get("run_id") or ""))
         if anchor is None:
+            # SILENT: an orphan bundle, or a partial copy that keeps one row of a
+            # fuller archive, is check_release_state.py's account (:201, :209-222)
+            # and T6 in tests/test_check_evidence_ledger.py pins it as a PASS.
             vtrend_counts[3] += 1
             continue
         # The version's headline index is the row the manifest names, not the
@@ -4661,11 +4717,17 @@ def check_version_trend(rep, paths, vtrend_counts=None):
         unbound = [p for p in points
                    if not isinstance(p, dict) or str(p.get("run_id") or "") not in by_run]
         if unbound:
-            # A bundle copied into a partial checkout (or frozen when its prefix
-            # included rows this archive no longer holds) cannot be judged: the
-            # chain cannot be re-accumulated and the point's row cannot be named.
-            # Counting it unreadable is the honest answer; inventing a mismatch by
-            # comparing against whatever row happens to sit at that position is not.
+            # Deliberately SILENT, and the one surface of this arm that is: a bundle
+            # frozen at cycle N carries N points, so any checkout whose ledger keeps
+            # fewer rows leaves most of them unbound -- the writer's own output in a
+            # mini archive is exactly that state (tests/test_check_evidence_ledger.py
+            # ::test_a_bundle_that_still_matches_its_row_is_a_pass copies one row out
+            # of a 76-point bundle and expects a PASS).  That is a scope difference,
+            # not an unreadable file: the points parse, they simply name rows this
+            # tree does not hold.  Counting it in the unreadable slot keeps the line
+            # honest ("N unreadable") without accusing a partial copy of corruption;
+            # inventing a mismatch by comparing against whatever row happens to sit
+            # at that position would be worse still.
             vtrend_counts[3] += 1
             continue
         chain = 1.0
