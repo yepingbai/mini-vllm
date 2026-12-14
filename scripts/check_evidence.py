@@ -12361,8 +12361,15 @@ def check_token_agreement(rep, paths, tokagree_counts=None):
     the only value in the file nothing re-derives: a run whose cases all match
     but whose scalar was copied from another arm (or scaled to 1.0) reads as a
     clean pass while the ids beside it disagree.  This arm recomputes the field
-    from the archived ids -- matching positions over the summed shorter length
-    of each case, which reproduces all 122 archived files exactly.
+    from the archived ids -- matching positions over the summed *longer* length
+    of each case, the same denominator the producer sums
+    (``check_accuracy.py``: ``total_tokens += max(len(expected), len(actual))``,
+    matches taken over ``zip``), which reproduces all 129 archived files exactly
+    because every archived case has equal-length id lists (1548 cases, 0
+    unequal at the commit that changed this width).  A shorter width is
+    fail-open: expected ``[1, 2, 3]`` against actual ``[1, 2]`` derives 2/2 = 1.0,
+    so a scalar copied or scaled to 1.0 reads clean while the producer's honest
+    2/3 is the value this arm would refuse.
     """
     tokagree_counts = tokagree_counts if tokagree_counts is not None else []
     tokagree_counts[:] = [0, 0, 0]
@@ -12395,7 +12402,7 @@ def check_token_agreement(rep, paths, tokagree_counts=None):
             got = case.get("actual_token_ids")
             if not isinstance(want, list) or not isinstance(got, list):
                 continue
-            width = min(len(want), len(got))
+            width = max(len(want), len(got))
             compared += width
             matched += sum(1 for a, b in zip(want[:width], got[:width]) if a == b)
         if not compared:

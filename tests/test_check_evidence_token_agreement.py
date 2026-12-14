@@ -47,11 +47,30 @@ def test_a_ratio_that_is_not_the_ids_ratio_is_reported(tmp_path):
     assert counts == [1, 0, 1]
 
 
-def test_the_shorter_list_sets_the_width(tmp_path):
+def test_the_longer_list_sets_the_width_like_the_producer(tmp_path):
+    # check_accuracy.py sums total_tokens += max(len(expected), len(actual)) and
+    # takes matches over zip, so a truncated answer is 2/3, never 2/2.
     cases = [{"expected_token_ids": [1, 2, 3], "actual_token_ids": [1, 2]}]
-    rep, counts = _scan(_repo(tmp_path, {"token_agreement": 1.0, "cases": cases}))
+    rep, counts = _scan(_repo(tmp_path, {"token_agreement": 2 / 3, "cases": cases}))
     assert rep == []
     assert counts == [1, 1, 0]
+
+
+def test_a_forged_ratio_on_a_truncated_answer_is_refused(tmp_path):
+    cases = [{"expected_token_ids": [1, 2, 3], "actual_token_ids": [1, 2]}]
+    rep, counts = _scan(_repo(tmp_path, {"token_agreement": 1.0, "cases": cases}))
+    assert len(rep) == 1
+    assert "A131-token-agreement" in rep[0]["check"]
+    assert "2 of 3" in rep[0]["msg"]
+    assert counts == [1, 0, 1]
+
+
+def test_an_over_long_answer_is_refused_symmetrically(tmp_path):
+    cases = [{"expected_token_ids": [1, 2], "actual_token_ids": [1, 2, 3, 4]}]
+    rep, counts = _scan(_repo(tmp_path, {"token_agreement": 1.0, "cases": cases}))
+    assert len(rep) == 1
+    assert "2 of 4" in rep[0]["msg"]
+    assert counts == [1, 0, 1]
 
 
 def test_cases_without_ids_are_skipped(tmp_path):
