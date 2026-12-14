@@ -1,9 +1,9 @@
 {
- "generated_at": "2026-12-14T09:22:18+0800",
+ "generated_at": "2026-12-14T09:57:03+0800",
  "git": {
-  "branch": "bench-dev-improved-082950-agent1",
-  "head_sha": "a6328aff",
-  "head_subject": "bench: publish artifacts for 072942 (v011)"
+  "branch": "prerelease",
+  "head_sha": "6bffe279",
+  "head_subject": "merge bench-dev-improved-082950-agent1: A26 reports an unreadable ledger index"
  },
  "summary": {
   "cycles": 1222,

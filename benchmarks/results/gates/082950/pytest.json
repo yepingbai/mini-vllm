@@ -14,5 +14,13 @@
   ],
   "new_tests_count": 2,
   "note": "Base 4981 passed (072942's count) + 2 net new tests = 4983 (the module went from 6 to 8 tests: test_an_index_without_runs_is_unreadable flipped from pinning `rep == []` to asserting the A26-ledger-index-unreadable finding, and two tests added). The suite ran single-track on the final code tree with no gate directory present; no gate and no microbenchmark was alive. Abandoned-attempt disclosure: the 08:33 run was killed at 38% after 5 red markers appeared, all of them caused by this round's own unfinished gate artifacts sitting in benchmarks/results/gates/082950/ before their ledger row existed (A6 ordering); the directory was moved out, the doc quartet came back 89 passed in 172.92s, and the suite was re-run clean -- 0 failures on the clean tree.",
-  "doc_tests_rerun": "89 passed in 174.54s (0:02:54) — doc-test quartet (test_check_evidence, test_check_evidence_doc_links, test_check_evidence_document_references, test_check_evidence_markdown_table) re-run on the artifact tree AFTER this cycle's ledger row and the nine regenerated projections were in place. Disclosure: a first run of the same quartet taken right after the ledger row but BEFORE the projections were regenerated read `2 failed, 87 passed in 174.60s` (test_repo_gate_dirs_pass and test_repo_gate_dirs_exit_zero red against a PERF_TREND.md that still listed 1221 rows for 1222 ledger rows); the projections were regenerated (make_trend + gate_registry + make_dashboard + make_live_dashboard + make_live_cycles) and the quartet came back green; the FINAL run recorded here is the one taken on the finished tree, after the last edits to §7.392.G (the warning-budget paragraph)."
+  "doc_tests_rerun": "89 passed in 174.54s (0:02:54) — doc-test quartet (test_check_evidence, test_check_evidence_doc_links, test_check_evidence_document_references, test_check_evidence_markdown_table) re-run on the artifact tree AFTER this cycle's ledger row and the nine regenerated projections were in place. Disclosure: a first run of the same quartet taken right after the ledger row but BEFORE the projections were regenerated read `2 failed, 87 passed in 174.60s` (test_repo_gate_dirs_pass and test_repo_gate_dirs_exit_zero red against a PERF_TREND.md that still listed 1221 rows for 1222 ledger rows); the projections were regenerated (make_trend + gate_registry + make_dashboard + make_live_dashboard + make_live_cycles) and the quartet came back green; the FINAL run recorded here is the one taken on the finished tree, after the last edits to §7.392.G (the warning-budget paragraph).",
+  "published": {
+    "final_head": "6bffe27981cb7dccb8165da99ba3847ba59f80ba",
+    "final_tree": "b4e44dd124170ebd1a8e70649095554be932121f",
+    "refs_containing": [
+      "refs/heads/prerelease"
+    ],
+    "contract": "run-tree-sha/1"
+  }
 }
