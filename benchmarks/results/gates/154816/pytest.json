@@ -1,0 +1,31 @@
+{
+ "passed": 5019,
+ "failed": 0,
+ "errors": 0,
+ "skipped": 0,
+ "xfailed": 1,
+ "baseline": 5012,
+ "raw": "5019 passed, 1 xfailed, 1 warning in 1268.48s (0:21:08)",
+ "command": "python3 -m pytest -q",
+ "duration_s": 1268.48,
+ "new_tests": [
+  "tests/test_check_evidence_dashboard_summary.py::test_board_that_is_not_an_object_is_unreadable",
+  "tests/test_check_evidence_dashboard_summary.py::test_summary_that_is_not_an_object_is_unreadable",
+  "tests/test_check_evidence_dashboard_summary.py::test_cycles_that_are_not_a_list_are_unreadable",
+  "tests/test_check_evidence_dashboard_summary.py::test_board_that_does_not_parse_is_unreadable",
+  "tests/test_check_evidence_dashboard_summary.py::test_absent_board_stays_silent",
+  "tests/test_check_evidence_dashboard_summary.py::test_row_that_is_not_an_object_is_left_to_a22_and_a33",
+  "tests/test_check_evidence_dashboard_summary.py::test_unreadable_first_row_does_not_invent_drift"
+ ],
+ "note": "full suite on branch bench-dev-improved-154816-agent1 with the round's gate directory absent from the tree (A6 order: suite, then ledger row, then artifacts, then the regenerated projections, then the doc/artifact test group). 5019 = 5012 baseline + 7 net new tests, all in the existing tests/test_check_evidence_dashboard_summary.py (8 -> 15: the empty-cycles case that used to pin the fail-open now expects the A34-dashboard-summary-unreadable finding, and seven cases were added -- four shapes of an unreadable board, the unparsable bytes, the absent board, the non-object row and the unreadable first row). The 1 xfailed is pre-existing. Red-first reading on the same tests against base 93ee3323's scripts/check_evidence.py: '7 failed, 8 passed in 0.74s'. The mutation matrix over the four changed sites is recorded in no_gate.json. No lane, microbenchmark or gate process was alive during the run.",
+ "published": {
+  "final_head": "93ee3323734d6b34342dedfbb52425bf9996b256",
+  "final_tree": "a1f782484158a3ffaa697908bb298156a26da03f",
+  "refs_containing": [
+   "refs/heads/bench-dev-improved-154816-agent1",
+   "refs/heads/prerelease",
+   "refs/remotes/origin/prerelease"
+  ],
+  "contract": "run-tree-sha/1"
+ }
+}

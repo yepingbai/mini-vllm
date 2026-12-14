@@ -4060,7 +4060,16 @@ def check_dashboard_summary(rep, paths, summary_counts=None):
     ``latest_cycle``/``latest_perf_index``/``b1``/``b8``/``prefill_ms`` to that row,
     and recomputes each delta at the writer's ``%+.1f%% vs #1`` against the board's
     own first row -- an empty string when either side is unmeasured.
+
     Codes: ``A34-dashboard-summary-drift`` and ``A34-dashboard-summary-unreadable``.
+    The unreadable code is emitted on both input-failure paths: when the board
+    cannot be opened or parsed, and when it has no ``cycles`` list or no
+    ``summary`` object to re-derive.  A row that is not a JSON object is *not*
+    this arm's to report -- the two arms that bind the board's own rows already
+    name such a row -- so A34 counts it once, as one unreadable board, and stops
+    comparing: with a row it cannot read, neither the walk for ``measured`` nor the
+    delta against the board's first row is derivable, and guessing at them would
+    report drift the board never stated.
 
     ``summary_counts`` is [boards, values, matched, unreadable].
     """
@@ -4076,15 +4085,34 @@ def check_dashboard_summary(rep, paths, summary_counts=None):
     try:
         with open(bpath, encoding="utf-8") as f:
             board = json.load(f)
-    except (OSError, ValueError):
+    except (OSError, ValueError) as exc:
         summary_counts[3] += 1
+        add(rep, "dashboard", "ERROR", "A34-dashboard-summary-unreadable",
+            "benchmarks/results/dashboard/dashboard.json could not be read, so the "
+            "row its summary speaks about and its three deltas were compared with "
+            f"nothing: {exc!r}", bpath, "")
         return
     rows = board.get("cycles") if isinstance(board, dict) else None
     summary = board.get("summary") if isinstance(board, dict) else None
     if not isinstance(rows, list) or not rows or not isinstance(summary, dict):
         summary_counts[3] += 1
+        why = ("the board is not a JSON object" if not isinstance(board, dict)
+               else "``cycles`` is not a list" if not isinstance(rows, list)
+               else "``cycles`` is empty" if not rows
+               else "``summary`` is not an object")
+        add(rep, "dashboard", "ERROR", "A34-dashboard-summary-unreadable",
+            "benchmarks/results/dashboard/dashboard.json cannot be re-derived from "
+            f"its own rows because {why}, so the row its summary speaks about and "
+            "its three deltas were compared with nothing", bpath, "")
         return
     summary_counts[0] = 1
+    # A22 and A33 already name rows that are not JSON objects; A34 counts such a
+    # board once and stops here instead of re-walking it, because a row it cannot
+    # read may be the measured row and may be the board's first row -- the two
+    # anchors every comparison below rests on.
+    if not all(isinstance(row, dict) for row in rows):
+        summary_counts[3] += 1
+        return
     # Same rule as ``make_dashboard.build_model``: the headline row is the
     # newest accepted row that measured something, falling back to the newest
     # measured row when the archive never accepted anything.  See A24 above for
@@ -4092,8 +4120,6 @@ def check_dashboard_summary(rep, paths, summary_counts=None):
     measured = None
     accepted_measured = None
     for row in reversed(rows):
-        if not isinstance(row, dict):
-            continue
         if not any(_a22_num(row.get(key)) is not None
                    for key in ("b1", "b8", "prefill_ms")):
             continue
@@ -4103,7 +4129,7 @@ def check_dashboard_summary(rep, paths, summary_counts=None):
             accepted_measured = row
             break
     measured = accepted_measured or measured
-    first = rows[0] if isinstance(rows[0], dict) else {}
+    first = rows[0]
     out = []
     wants = [("latest_cycle", measured.get("run_id") if measured else None),
              ("latest_perf_index", measured.get("perf_index") if measured else None)]

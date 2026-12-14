@@ -41326,3 +41326,61 @@ doc 组按 A6 的顺序，在**账本行与九份投影重算之后**重跑（`t
 时间盒如实记：锁在 14:44:36 拿到，本节定稿于 15:41 前后（已约 57 分钟），远超 30 分钟的时间盒；锁的释放比本节更晚，那之后的墙钟不写进本节。开销主要在五处：唯一一次全量套件 `1279.05s`（21 分 19 秒，且这台机器比上一轮同规模的 `1255.05s` 更慢）、doc 组两笔（`180.40s` 与追加本节后的那次）、`check_evidence.py` 的四次整跑（含发布前那次 15 条投影陈旧的读数，和发布后回到 0 error 的读数）、以及一次九处变异的矩阵。若把这些全部拿掉，本轮的实际构造与证据时间约 25 分钟——本轮是 `no_gate`，没有门禁、没有微基准，也就没有「测量」可谈。
 
 `main` 未被触碰（仍是 `882232ae`），`no_gate` 轮不产出 `versions/vNNN`（`ver=-`），`perf_index=1.0` 只表示**未测量**，`b8_tok_s` 沿用冻结版本的 `78.7643590802359`，不是本轮读数。
+
+### 7.398 上一轮的族计数是「按源码数出来」的，这一轮也一样：A34 声明了 `A34-dashboard-summary-unreadable`，却在两条读失败路径上只加计数、从不发 finding（`scripts/check_evidence.py`）
+
+A34（`def check_dashboard_summary`，`scripts/check_evidence.py:4046`，基线 `93ee3323` 上的行号）读的是看板的 `benchmarks/results/dashboard/dashboard.json` 摘要区：它先按 `make_dashboard.build_model` 的规则倒着走一遍 `cycles`，挑出「最新**accepted** 且测到了东西」的那一行（归档里没有 accepted 行时退回最新测量行），再把 `latest_cycle`/`latest_perf_index`/`b1`/`b8`/`prefill_ms` 五个值和三个 `%+.1f%% vs #1` 增量（分母是看板自己的第一行）一起重算，八格。上一轮 §7.397 的末段把下一轮第一顺位判给 A34，但顺手写的行号 `:3990` 是 `bf8d8f5c` 上另一处的位置，A34 在 `93ee3323` 上是 `:4046`——本节按 `93ee3323` 的字节重新定位，不动上一节的文字。
+
+**修前它有两条读失败路径，两条都是「加了计数就 return」。**
+
+1. `dashboard.json` 打不开或解析不了（`:4079-4081`）：`summary_counts[3] += 1`，裸 `return`；
+2. 看板不是 JSON 对象、`cycles` 不是非空 list、或 `summary` 不是对象（`:4084-4086`）：同样只加计数，裸 `return`。
+
+docstring 从写下的第一天起就写着 `Codes: ``A34-dashboard-summary-drift`` and ``A34-dashboard-summary-unreadable``.`，`summary_counts` 的第四个格子（`[boards, values, matched, unreadable]`）也一直在被喂——**但那个计数只出现在最后那行 `dashboard-summary: … 0 unreadable` 的打印里，从不影响 `rep`**。于是「A34 读不懂这块看板」这件事，在整套证据审计的结论里根本不存在：退出码照样 0，`RESULT: PASS` 照样成立。这正是上一轮 A27 的同一种病（声明了却从不发出），只是 A34 比 A27 更隐蔽一层——它连计数都做了，只差最后那一步 `add()`。
+
+**比沉默更糟的是第三条路径：它把「读不懂」当成「空」。** 修前 `first = rows[0] if isinstance(rows[0], dict) else {}`（`:4106`），而 `_a34_delta` 在任一侧为空时返回空串。于是看板的第一行只要不是一个 JSON 对象，三个增量的「应有值」全变成 `""`，而摘要里那三个**真实**的增量（例如 `+198.9% vs #1`）就会被逐条报成 `A34-dashboard-summary-drift`。这不是理论：红先用例 `test_unreadable_first_row_does_not_invent_drift` 在修前字节上红在这里，消息原文是 `summary.b1_delta is '+198.9% vs #1'; the board's own rows imply ''`。同一条路径上的第二半是 `cycles` 里夹一个非对象行：它被 `:4094-4096` 静默跳过，行数缩小、`measured` 可能落到错误的行上，而 A34 对此一个字都不说。
+
+**修法只有一条判据，就是上一轮已经写进 docstring 的那一句：两个 arm 的分界是文件归谁，不是它坏得多难看。**
+
+- `dashboard.json` 是 A34 自己的文件，它读不懂就该自己发声：两条失败路径都改成 `add(rep, "dashboard", "ERROR", "A34-dashboard-summary-unreadable", …)`，消息里点名 `dashboard.json` 并写清是哪一类（`could not be read: …` / `the board is not a JSON object` / `` ``cycles`` is not a list `` / `` ``cycles`` is empty `` / `` ``summary`` is not an object ``），计数照旧加一。
+- `cycles` 里的非对象行**不是** A34 的账：A22（`A22-dashboard-unreadable`）与 A33（`A33-dashboard-chain-unreadable`）各自按行发 finding，A34 若再发一遍就是同一块坏数据被记三次。所以这里只把 `summary_counts[3]` 加一（一块看板记一次，不按行累加），然后整段停下——因为一行读不懂的行既可能是 `measured`，也可能是看板的 `first`，而这两个锚点就是下面全部比对的全部依据；拿一个猜出来的锚点去比对，只会再造一条假 drift。
+- 「不存在」与「读不懂」继续分开：没有 `dashboard.json` 的树（`tests/test_check_evidence_ledger.py` 的 T1/T6/T7 就建这种迷你树）保持沉默且**不加计数**。变异矩阵第四条专门钉这一点：把「缺席」改成「记一次 unreadable」，唯一红点就是 `test_absent_board_stays_silent`。
+
+判据落地后那段走板代码里两处防御性分支成了死代码，一并删掉（走板循环里的 `if not isinstance(row, dict): continue`、以及 `first` 的三元表达式），让「所有行都是对象」这条不变式在函数入口显式成立一次，而不是在四个地方各自兜一次。
+
+**红先**：把 `scripts/check_evidence.py` 换回 `93ee3323` 的字节（sha256 `e6d7399f…`，存档 `dsh_output/cycle-154816/`），新测试不动，`tests/test_check_evidence_dashboard_summary.py` 读 **`7 failed, 8 passed in 0.74s`**——两条发声路径的四条用例、计数一次的两条用例全红，八条既有见证（匹配的摘要、accepted 行可以比最新测量行旧、增量按第一行重算、空增量、缺键、rejected 行占头条即漂移）在修前修后都绿。换回补丁字节（sha256 `4984d2e9…`）后同一文件 **`15 passed in 0.77s`**（8 → 15：把原来钉死 fail-open 的 `test_board_without_rows_is_unreadable` 改成期望 finding，另加七条）。
+
+**变异矩阵（四处改动，逐处单独还原并比对 sha256）**：
+
+| 变异 | 读数 | 唯一红点 |
+|---|---|---|
+| `emit-parse`（去掉解析失败处的发声，只留计数） | 1 failed, 14 passed | 解析不了的看板 |
+| `emit-shape`（去掉形状不对处的发声，只留计数） | 4 failed, 11 passed | 空 `cycles`、看板非对象、`summary` 非对象、`cycles` 非 list（一处四输入类） |
+| `count-once`（删掉非对象行那段「记一次并停下」） | 2 failed, 13 passed | 非对象行只计数不发声、坏首行不造 drift |
+| `absent`（把「缺席」改成记一次 unreadable） | 1 failed, 14 passed | 缺席的看板必须沉默且不计 |
+
+**族计数（这一轮从源码重新数，不抄上一轮）**：AST 复扫「docstring 声明 `A##-slug-unreadable` 却从不 `add()`」的真臂，`93ee3323` 上是 **10 条**：A24、A25、A28、A29、A30、A31、A32、A34、A35、A38；修完本条降到 **9 条**。上一轮说「A34 之后是 A29、A28、A30、A31、A32、A24、A25、A35」，复扫的名单与顺序一致，只是 A38（`check_live_cycles_chain`，`:4506`）比上一轮记录的更靠后**而且上一轮没有把它写进名单**——上一轮数出 9 条时漏了 A38，所以那一轮「10 → 9」的算法本身没错，错在名单。**下一轮第一顺位：A29**（`scripts/check_evidence.py:3435`），其后 A28、A30、A31、A32、A24、A25、A35、A38。
+
+**元审计的盲点这一轮还多出一条注脚**：把「docstring 里出现的每一个 A-code 都比对一遍」加进 `check_arm_docstring_id` / `check_arm_id_emission` 确实只要一行，但必须是「只看本 arm 前缀的 code」或「只看 `Codes:` 那一行」——本轮第一节修法最初在 A34 的 docstring 里引用了 A22 与 A33 的 code 名字（说明它们各自记账），AST 复扫立刻把 A34 又读成「声明了却从不发出」。改成用自然语言说「记账的两支」之后复扫才回到 9 条。这条注脚留给规则层，本轮不动它（它本身就是一条独立变量）。
+
+**本轮未批但真实的两个变量**（都是「下一轮该单独做」，不是「不行」）：其一，看板的 `cv_max` 是**六格**最大（`benchmarks/make_dashboard.py:184-214` 只算 b1/b8 两侧的 `primary_tok_s_cv` 与 prefill 两侧的 `ttft_cv`），而门禁由 `scripts/run_gate.py:372-387` 判的是**十二格**（两个键、两侧、三个 case 全算）；w6 复算 90 行指标里有 51 行两边不等，其中 16 行看板印出的 `cv_max` ≤8% 却带着一条决定性的 `…_cv=x>0.08` 失败理由（最利的是 `111224`：看板印 4.3%，唯一失败理由是 `decode_b1.baseline.ttft_cv=0.090>0.08`），而 `scripts/check_evidence.py:_a13_cv_max`（`:963`）与 `_a41_cv_max`（`:5176`，本节改后的行号）回放的也是六格规则，所以审计结构性地看不见这个差（`_a13_cv_max(111224)=4.27`，门禁侧是 9.05）。它要动 `benchmarks/make_dashboard.py`、`scripts/version_snapshot.py`（`cv_max` 会被冻进 `manifest.json`）和 `scripts/check_evidence.py`（A13/A41 要么继续回放六格以兼容 11 份已冻 bundle、要么做版本化），已经是一处定义变更带三个写者，不是「一处一站」。其二，`scripts/prelease_publish.py:87` 的 `RUN_DIR_RE = re.compile(r"\d{6}|\d{8}-\d{6}")` 看不见 `<id>-rN` 形式的复议门禁目录，`unrecorded_gate_dir()`（`:1313-1345`）会静默 `continue` 掉 1191 个门禁目录里的 191 个（16.0%）；今天这 191 个都已有台账行，所以把正则放宽成 `\d{6}(?:-r\d+)?|\d{8}-\d{6}(?:-r\d+)?` 之后 `--check` 仍是 0 与「changed : 无」。这条是真的守卫缺口（唯一消费者在 `:1334`），但它是发布守卫，另一个变量。
+
+**携带（未批、未变）**：`linear.py:109` 面板计划缓存键不含 shape/stride（正确性，+2.35 µs/步）；`embed_head.py:72` 的 `cache=None` 每步重建 622 MB 面板视图（1.000061）；`attention.py:184-193`/`:343` 的 `-1` 空洞（TIMED 内，需门禁窗口）；`attention.py:355` 每层 `arange`/`key_mask`（1.00205）；容量悬崖（`mirror_seqs=8`、`_BMM_PANELS=8`，M=9 ⇒ 2.22×）；`scheduler.py:179` 无测试的防御分支；A273 声明 A16 却报 A17（`:1958`）；`model_runner.py:418-427` 的不齐批防护；`model_runner.py:271` 的 KV slab 惰性分配；`scripts/run_gate.py:446` 的 `median(values) <= 1.0` 字面量（门禁自己的判决表达式，需单独一轮加 67 份归档复算）。
+
+**已关死的门（不要重复提）**：量化/bf16、oneDNN、THP、packed bmm 操作数、转置权重、RoPE 重写、`torch.compile`、手写 causal attention、prefix cache、池化中位数估计器、mirror 预算钳制、KV-scatter 融合、greedy 采样元数据、`.contiguous()` 去除、融合/分块 argmax、`SamplingParams` 开销、线程/亲和性/OMP 旋钮、scheduler/block-manager 的 Python 工作、`_BMM_PANELS` 8→32、b1 LM-head 面板加宽、block-table 升序 run、M=8 行拆分、分配器环境变量、split-K GEMV、行拆 GEMV、`is_causal=True` on decode（错，不是平）、head-major KV mirror 重排（已测 1.0278）。
+
+**本轮五条性能车道也全由算术关死，而且这一轮是逐条把「天花板」算到小数点后四位才关的**：宿主侧整条尾巴 0.62 ms/步（102.70 ms 的 0.60%，单 case 1.00607 ⇒ index 1.00202；就算 b1/b8 同时动也只有 1.00404），其中真正可删的 0.14 ms 是 1.00137，折叠 `_needs_new_block` 的重复判断只有 3.13 µs/步（1.00003）；decode attention+KV 整块 7.56 ms（262.4 MB/步的 KV 读按 34.7 GB/s 算出，删掉整块 r_b8=1.07946 ⇒ index 1.02582），而单 case 的门槛是 1.09273，**比这个 case 全部可删的量还高**；prefill 的 GEMM 收尾占 TTFT 的 88.08%，效率亏空只剩 9.6%，乘起来 8.46% 差 8.48% 一点点（r_pre 天花板 1.09237 ⇒ index 1.02989，**差 0.00011 就是不到**），实测最好的 96.9% 效率只值 r_pre 1.0281；head-major KV mirror 的上限 1.80 ms/步 = 1.75%（b1/b8 同时动 ⇒ index ≤1.01185），而且三次探针连符号都不一致（L3 重放偏 head-major 1.19×，全尺寸重放 0.80×）；采样输出整条路径 0.109 ms/步（`update()` 在 b1 是 0.0099 ms/步、b8 是 0.0745 ms/步），index ≤1.00071，**而且门禁根本不解 detokenize**（`benchmarks/bench_gate.py:149`/`:159` 只驱动 `add_request` 与 `step`，只读 `token_id`）。五条都够不到 1.03，更够不到 1.0423 的四轮 MDE。
+
+### §7.398.G 时间盒与读数
+
+全量 `python -m pytest -q`：**5019 passed, 1 xfailed, 1 warning in 1268.48s (0:21:08)**，日志 `dsh_output/cycle-154816/pytest_full.log`，读数同时写进 `benchmarks/results/gates/154816/no_gate.json` 的 `test_suite`。**这一次全量是最终字节上的运行**：第一次全量在 16:05 启动，跑到 4% 时发现 A34 的 docstring 还引用着 A22/A33 的 code 名字（会让迁移扫描把 A34 读成没修好），当场 SIGTERM 掉重跑；被 kill 的那次不计入任何读数，如实记在这里。套件在**门禁目录缺席**时跑（A6）：本轮是 `no_gate`，`benchmarks/results/gates/154816/` 在套件结束之后才落盘，账本行再之后。
+
+红先与变异两笔小账：红先 `0.74s`，四处变异各约 `0.45–2.7s`（`count-once` 那条会真的走一遍走板），补丁后同一文件 `0.77s`。
+
+doc 组按 A6 的顺序，在**账本行与投影重算之后**重跑（`tests/test_check_evidence.py`、`_doc_links.py`、`_document_references.py`、`_markdown_table.py` 四个读文档/产物的文件）：追加本节之前 **89 passed in 180.87s (0:03:00)**，追加本节之后 **89 passed in 181.52s (0:03:01)**——本节文本没有引出任何告警，`scripts/check_evidence.py` 的 WARNINGS 在追加前后都是 521。随后本节改了两句读数（本段的 181.52 与时间盒那一句），在改完的字节上又跑了一次：**89 passed in 179.71s (0:02:59)**；这一次重跑之后的字节只改了本段这一句，没有再跑第四遍——与上一轮同样的处理，如实记在这里。本节刻意不写反引号包裹的脚本路径（A198 会把它当可运行命令），也不写任何版本字面号（A262 要求它真有快照）。
+
+`python3 scripts/check_evidence.py` 在提交流程末尾的读数：**ERRORS: 0 (0 baselined, 0 new); WARNINGS: 521; RESULT: PASS**。看板摘要那行在修前修后逐字未变：`dashboard-summary: 1 board(s) considered, 8 value(s) re-derived from the board's own rows, 8 matched, 0 unreadable`——真实看板没有一条读不懂的行，所以这轮的修法在真树上的读数必须是零变化，这一条本身就是回归证据。
+
+时间盒如实记：锁在 15:48:16 拿到，本节定稿于 16:43 前后（约 55 分钟），远超 30 分钟的时间盒；锁的释放比本节更晚。开销主要在四处：一次被 SIGTERM 掉的全量（4%，白跑）、真正的那次全量 `1268.48s`、doc 组三笔、以及 `check_evidence.py` 的多次整跑。若把被 kill 的那次拿掉，本轮的实际构造与证据时间约 24 分钟——本轮是 `no_gate`，没有门禁、没有微基准，也就没有「测量」可谈。
+
+`main` 未被触碰（仍是 `882232ae`），`no_gate` 轮不产出新的 `versions/` 快照（`ver=-`），`perf_index=1.0` 只表示**未测量**，`b8_tok_s` 沿用冻结的 `v011` 水平 `78.7643590802359`，不是本轮读数。
