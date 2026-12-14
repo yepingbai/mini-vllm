@@ -1,0 +1,60 @@
+{
+  "run_id": "114733",
+  "cycle": "114733",
+  "branch": "bench-dev-improved-114733-agent1",
+  "base_sha": "8204d8a2712b9bcff00c42f4764824c5ba9a1a6f",
+  "dispatched": 8,
+  "returned": 8,
+  "no_proposal_returned": [],
+  "note": "Eight read-only lanes were dispatched in one message and 8/8 returned structured JSON. Five perf lanes closed by arithmetic rather than by restatement: the whole scheduler/batching Python is 1.001092 if deleted, attention's largest single-variable legal ceiling is 1.0164 with an all-case product of 1.0255, the linear lane's best implementable move is an already-closed panel widening at 1.0158, allocator cost is 0.377/0.806/10.16 ms per case (index 1.0080 even with a perfect allocator) and the detokenizer is never executed in the timed path at all (1.003438 if deleted). The methodology lane replayed decide() over all 71 archived comparisons and found no harness defect, only the already-registered rubric questions. Two defects were filed: G the A38 fail-open (twelve-branch family's next member, and the one whose file no other arm reads) and H four publish/live-bundle defects. TL approved G only: it is a correctness repair on a read-only auditor, it cannot move a timed byte, it is provable red-first by six independent witnesses, and it leaves the real tree byte-identical. H stays deferred because (2)-(4) are separate variables and (1) rewrites the tool this round's publish runs.",
+  "lanes": [
+    {
+      "id": "p-114733-w1",
+      "role": "scheduling/batching",
+      "verdict": "closed",
+      "finding": "The whole in-lane lever is per-step scheduler/batching Python. Measured per step at the gate config (median of 15 steps x 200 reps): decode_b8 0.1473 ms (schedule 0.0264 + prepare_decode 0.0596 + prepare_sample/seeds/bans 0.0385 + postprocess 0.0228) against a 100.16 ms step (79.8706 tok/s, gate row 231304) = 1.001472; decode_b1 0.0936 ms against 61.64 ms = 1.001521; prefill_512 0.376 ms against 1325.24 ms TTFT = 1.000284. honest_upper_bound_index = 1.001092 for deleting 100% of the lane, so the single-case requirement (+9.2727% = 8.50 / 5.23 / 112.46 ms) is 57.7x / 55.9x / 299x the entire lane budget. With prefix caching off the block manager is O(1) no-ops (block_manager.py:143-144, 217-220) and >83% of every step is GEMM+SDPA (docs/ANALYSIS_STEP_PROFILE_2026.md); the two adjacent in-lane candidates are already taken (embed_head.py:66-69 last-token prefill logits, attention.py:326-339 zero-copy mirror)."
+    },
+    {
+      "id": "p-114733-w2",
+      "role": "attention/KV",
+      "verdict": "closed",
+      "finding": "Lane B is closed by arithmetic. honest_upper_bound_index = 1.0164 = 1.050^(1/3), the largest single-variable legal ceiling; the all-three-case envelope is 1.011 x 1.0159 x 1.050 = 1.0784 => index 1.0255, still under the bar. b8: the lane is 6.63-6.68 ms of a 99.69 ms step (6.7%) but legally removable is only 1.51 ms (view 12.8 us + paged store 30.7 us + mirror store 30.2 us per layer) => r_b8 1.0159, because SDPA itself is 0.209 ms/call x 28 = 5.85 ms of maths. b1: ~2.9 ms of 63.4455 ms, legal portion the paged store 0.239 ms/step (view = 0 ms, 812/812 hits) => r_b1 1.004-1.011. prefill: SDPA is 16.3% of 852.4 ms = 139 ms and the bar needs 72.3 ms = 2.08x, but the shipped call IS the CPU flash kernel (FLASH 19.053 vs DEFAULT 19.386 ms, maxdiff 0.000e+00; MATH 7.6x slower) and the pure-sgemm floor buys at most 1.42x => r_pre <= 1.050."
+    },
+    {
+      "id": "p-114733-w3",
+      "role": "linear/GEMM",
+      "verdict": "closed",
+      "finding": "The best implementable in-lane variable is the already-closed _BMM_PANELS_LARGE 4->8 at index 1.0158 (repriced up from 1.0147 because prefill_512's head is also rows==1, 12.718 ms of 876.6 ms). Measured in-run against the gate denominators (63.4455 / 99.69 / 876.6, r needed 1.092727): b1 in-situ _linear 40.993 ms of a 57.591 ms step (71.2%) = 55.3 GB/s vs the same-process pure-read roof 67.5 GB/s (33.578 ms) = 0.819 of roof, so even deletion bounds at 1.0254; b8 body linear 58.734 ms = 112 GFLOP/s = 80% of the 139.2 platform, head 93%, deletion bound 1.0380; prefill_512 linear 680.5-720.1 GFLOP/s = 88.5-93.8% of the 768 GFLOP/s fp32 roof, best case saves 60 ms = 6.8% < the 8.49% needed. The panel reorder copy is 4.04-4.08 us/call x 110 = 0.45 ms/step b1 (0.78%), already closed. Every mechanism that would close the remaining gap (oneDNN, packed/transposed operands, P8-P32, 16-thread GEMM, compile) is measured flat or worse (0.9206)."
+    },
+    {
+      "id": "p-114733-w4",
+      "role": "memory/allocation",
+      "verdict": "closed",
+      "finding": "Nothing here can clear 1.03 and the arithmetic closes the door: after inventorying every allocation, memset and first-touch in the per-step hot path, total allocator cost is 0.377 ms of a 67.4 ms b1 step, 0.806 ms of 116.3 ms b8 and 10.16 ms of 901.5 ms prefill (0.56% / 0.69% / 1.13%), because the marginal cost of an allocation is a 36 ns malloc/free pair plus a 0.32 us first-touch page. Measured: b1 9,976 pairs / 7.218 MB per step / 56 minor faults, b8 10,931 / 64.249 MB / 1,288, prefill 27,254 / 3,031.7 MB / 28,672 (112 MB of brand-new pages each prefill, invariant across MALLOC_* arms with 0 mmap/0 munmap interposed, i.e. glibc heap/arena churn). A perfect allocator caps the index at (1.00563 x 1.00698 x 1.01139)^(1/3) = 1.0080; even serialising every prefill fault at 2.05 us/page gives prefill 1.071 => index 1.0274, under the bar with no case near 1.0927. Env arms are flat (MMAP_THRESHOLD_/TRIM_THRESHOLD_=256 MB: 902.8/933.7 ms vs 895.7-933.2 default, identical 28,672 faults) or catastrophic (TRIM_THRESHOLD_=-1: 1691-1742 ms, 0.52x, 782k-797k faults). The one untested idea, a persistent prefill scratch arena, is worth <=59.8 ms = 1.071 on prefill, so it should not consume a gate cycle."
+    },
+    {
+      "id": "p-114733-w5",
+      "role": "tokenizer/sampling",
+      "verdict": "closed",
+      "finding": "Detokenization is not merely outside the timed region, it is never executed in it: a real run_case(decode_b1,16) drives engine.step() only and counts detok_update=0, detok_finalize=0, tokenizer_decode=0, while the untimed warm() generate() path counts 8 / 1 / 15. Lane-E in-window cost is 0.3135 ms (b1) / 0.4957 ms (b8) = 0.4941% / 0.4972% of the 63.4455 / 99.69 ms steps, of which the greedy sampler is 289.9 us / 465.2 us and argmax alone 274.7 / 335.3 us against a torch.sum read floor of 14.3 / 23.4 us (19.2x / 14.3x the floor, 93% / 72% of the sampler call). honest_upper_bound_index = 1.003438 for deleting 100% of the lane including the argmax that cannot be deleted, against a 5.883 ms (b1) / 9.244 ms (b8) single-case requirement -- a ~19x shortfall. The proposal itself (prepare_* memoization, 23.6/30.5 us) is index 1.0002260."
+    },
+    {
+      "id": "p-114733-w6",
+      "role": "benchmark methodology",
+      "verdict": "no-bug",
+      "finding": "No harness defect found. Over the 67 archived gates carrying raw.json the lane recomputed collect()'s pooled medians/CVs, case_ratio()'s three ratios, every per-round ratio from the [-2*args.reps:] window and every sample count: 0 mismatches; over all 71 comparison.json, passed == (not failure_reasons), argv and config agree field for field, and perf_index equals the cube root of the three case ratios, 0 issues. What actually rejects runs is the registered rubric: the CV veto (27/71 gates carry at least one breach, 7 of them with perf_index >= 1.03 and no other failure, 3 killed exclusively by decode ttft_cv, a metric that cannot enter perf_index), the pooled-median estimator, and a 1.03 bar sitting inside a null band whose sd is 1.6pp (19 same-sha A/A runs in the archive: mean 1.0029, sd 0.0161, 1/19 >= 1.03). Corr(prefill speedup, candidate_CV/baseline_CV) = -0.140 (n=71), so the CV veto is not mechanically biased against winners. The apparent off-by-one in the per-round slice is unreachable (samples == 2*rounds*reps on 67/67), and 0/71 gates ever used --sentinel-cases."
+    },
+    {
+      "id": "p-114733-w7",
+      "role": "correctness/tests",
+      "verdict": "defect-approved",
+      "finding": "A38 check_live_cycles_chain declares A38-live-chain-unreadable (docstring scripts/check_evidence.py:4442 at base 8204d8a2, def at :4424) and emits it nowhere: all six unreadable branches only bump livechain_counts[3] and return/continue -- the open/parse failure of either file :4464, a page with no window.__CYCLES__ marker :4468, a marker with no '{' after it :4472, a body that is not JSON :4480, a payload whose cycles is not a list :4484, and a cycles[] row that is not an object :4494. So a truncated or half-written live bundle prints '1 unreadable' and RESULT: PASS with zero findings, and this arm's counted line is its only claim. Its file has no other witness: A25 check_live_cycles_data (:2901) fails open on the same payload too, whereas dashboard.json already has non-silent unreadable reporters (A22, A33) and A39's trend branches mostly surface under drift. Real tree before any change: 'live-chain: 1 bundle(s), 3672 value(s) compared with the board, 3672 matched, 0 unreadable', ERRORS 0, WARNINGS 521, PASS -- so the fix is silent where it should be. Proposed: emit the declared code on all six surfaces (the per-row case as one bounded summary), and rewrite tests/test_check_evidence_live_chain.py:116 (which pins rep == []) into a per-branch parametrized test."
+    },
+    {
+      "id": "p-114733-w8",
+      "role": "release engineering",
+      "verdict": "defect-deferred",
+      "finding": "Four publish/live-bundle defects, all deferred. (1) The push is gated on the wrong predicate: `changed` is captured at scripts/prelease_publish.py:1781, the stamp is written at :1652-1662, and `git push` lives only inside the else of `if not changed:` at :1836-1845 (commit :1841, push :1844, SystemExit via run():129-130), so a run whose commit landed and whose push failed leaves a clean tree plus a local commit, and the retry computes changed == '', prints 'nothing to commit', never pushes and exits 0 -- reproduced by driving the real main() against a stubbed git layer: run 1 SystemExit with [add, commit, push], run 2 rc=0 with [] and still_ahead=1. Recommended predicate: push when `git rev-list --count origin/prerelease..HEAD` != '0' (explicitly not `in ('', '0')`), then re-verify origin/prerelease == HEAD. (2) `--push` without `--commit` is silently inert (:1825, :1843). (3) The stamp is written before the stale/unfrozen refusal (:1652-1662 vs :1812-1823): a probe returns rc=1 with stamp_written=True and no git writes. (4) `--check --commit --push` actually writes and publishes, because :1825 lacks an args.check guard, contradicting :27, :39, :1456; a probe returns rc=0 with git_writes=[add, commit, push]. And benchmarks/make_dashboard.py:348 embeds HEAD's sha before the commit that carries it, so a default rerun is never clean -- which sometimes masks (1) by accident. (2)-(4) are separate one-to-three-line changes and must not share one variable; (1) needs its own test file and review."
+    }
+  ]
+}

@@ -1,0 +1,49 @@
+{
+ "schema_version": 1,
+ "run_id": "114733",
+ "created_at": "2026-12-14T12:34:53+0800",
+ "branch": "bench-dev-improved-114733-agent1",
+ "proposal_id": "p-114733-w7",
+ "agent": "agent1",
+ "tl_approval": "APPROVED:p-114733-w7",
+ "tl_signoff": "REJECTED",
+ "decision": "rejected",
+ "reason": "No perf lane produced a single variable above the 1.03 bar and the methodology lane found no harness defect, so the round landed the next member of the fail-open family: A38 declared A38-live-chain-unreadable and never emitted it. The five perf lanes closed by arithmetic rather than by failing to find an idea: the whole scheduler/batching surface is 1.001092 even if deleted entirely (b8 0.1473 ms of a 100.16 ms step), attention's largest legal single-variable ceiling is 1.0164 with an all-case product of 1.0255 (the shipped prefill call already IS the CPU flash kernel, FLASH 19.053 vs DEFAULT 19.386 ms), the linear lane's only implementable move is an already-closed _BMM_PANELS_LARGE 4->8 at 1.0158 with b1 _linear at 0.819 of its same-process read roof and prefill at 88.5-93.8% of the 768 GFLOP/s fp32 roof, the total allocator cost is 0.377/0.806/10.16 ms per case (a perfect allocator is 1.0080, and serialising every prefill fault still lands at 1.0274) and the detokenizer is never executed in the timed path at all (0 calls in a real run_case; 1.003438 if its entire class were deleted). A38 was the right pick because its file has no other witness -- the live-cycles-data.js payload it parses is also fail-open in A25, whereas dashboard.json already has non-silent unreadable reporters in A22 and A33 -- so a truncated live bundle was being certified PASS by its only auditor",
+ "notes": "kind=no_gate: perf_index 1.0 means NOT MEASURED, not measured-no-change; b8_tok_s 78.7643590802359 is the frozen v011 level (versions/v011/manifest.json cases.decode_b8.candidate), no gate was run. Suite 4997 passed, 1 xfailed, 1 warning in 1231.77 on the final code tree with no gate directory staged in it (A6 order: full suite first, then the ledger row, then the gate artifacts, then the six regenerated projections, then the doc/artifact test group). 8/8 lanes returned (proposals.json). TL approved exactly one proposal (p-114733-w7) and rejected the other seven. The repair closes the deferred lane-G entry from 110008: scripts/check_evidence.py's A38 check_live_cycles_chain (def at :4424) declared A38-live-chain-unreadable in its docstring and emitted it nowhere -- all six read-failure surfaces only bumped livechain_counts[3], so a live bundle that could not be read at all printed the same counted line ('live-chain: 0 bundle(s), 0 value(s) ... 1 unreadable') as a tree that never published, with zero findings and RESULT: PASS. The six surfaces were the open/parse failure of either file (:4464 at base), no window.__CYCLES__ marker (:4468), a marker with no '{' after it (:4472), a body that is not JSON (:4480), a payload whose 'cycles' is not a list (:4484) and a row that is not an object (:4494). All six now add(...) at ERROR (patched add sites :4489/:4498/:4507/:4519/:4528/:4580); the file-level surface was split into two try blocks so the message and the finding's path name whichever file actually failed, and the per-row surface emits one bounded summary with positions capped at 5 instead of one finding per row; the docstring states the rule ('unreadable is an ERROR, not a skip') and keeps an absent file silent, because absence is not unreadability. tests/test_check_evidence_live_chain.py: the fail-open pin test_an_unreadable_payload_is_counted_not_passed (rep == [] for payload=['not','a','dict']) becomes the seven-case parametrized test_an_unreadable_subject_is_an_error_not_a_skip -- six branch sites, seven provokable surfaces (the read/parse site covers both files). Red-first measured on base 8204d8a2: '7 failed, 5 passed'; patched: '12 passed'. A six-pass single-site mutation matrix (rename the emitted code at one site, run the file) reddens exactly the case(s) that site answers for -- site 0 two cases, sites 1-5 one each -- so no case passes on a neighbour's emission and no site is dead. The real tree is provably unaffected: check_evidence prints 'live-chain: 1 bundle(s), 3672 value(s) compared with the board, 3672 matched, 0 unreadable', identical to the pre-change reading; truncating the real 312929-byte dashboard.json to 40000 bytes flips it to '1 unreadable', 'ERRORS: 3 (0 baselined, 3 new); WARNINGS: 522', 'RESULT: FAIL (3 new error(s))' with A22, A33 and A38 all naming that file (A38's path finally points at dashboard.json, not live-cycles-data.js), and the file was restored byte-identically (sha256 verified). No TIMED file was touched (the on-disk TIMED tuple remains benchmarks/results/gates/075006/nonperf_landing_inventory.py:17 = mini_vllm/, benchmarks/bench_gate.py, scripts/run_gate.py; `git diff --stat 8204d8a2 -- mini_vllm/ benchmarks/bench_gate.py scripts/run_gate.py` is empty), so no gate window was burned and this round's honest perf reading is 'not measured'. Five perf lanes closed by arithmetic with ceilings 1.001092 (all scheduler/batching Python deleted) to 1.0164 (attention's largest legal single-variable ceiling; all-case product 1.0255), the linear lane's only implementable move is an already-closed panel widening at 1.0158, allocator cost is 0.377/0.806/10.16 ms per case (perfect-allocator index 1.0080) and the detokenizer is never executed in the timed path at all (0 calls; 1.003438 if deleted). The methodology lane replayed decide() over 67 raw.json and 71 comparison.json with 0 mismatches and found no harness defect. After A38 the fail-open family is 11 arms by AST (A24, A25, A27-A32, A34, A35, A39); A39 is next round's first entry, ahead of A34. check_evidence after landing: ERRORS: 0 (0 baselined, 0 new); WARNINGS: 521; RESULT: PASS. main untouched at 882232ae.",
+ "kind": "no_gate",
+ "config": null,
+ "provenance": null,
+ "rounds": null,
+ "model": {
+  "path": null,
+  "sha256": null
+ },
+ "gate_artifact": "benchmarks/results/gates/114733/no_gate.json",
+ "perf_index": 1.0,
+ "candidate": null,
+ "baseline": null,
+ "metrics": null,
+ "accuracy": {
+  "passed": null,
+  "exact": null,
+  "total": null,
+  "token_agreement": null,
+  "mode": null,
+  "git_commit": null,
+  "model_sha256": null,
+  "golden_sha256": null,
+  "invalid_token_ids": null
+ },
+ "failure_reasons": [],
+ "gates": {
+  "G0_scope": true,
+  "G1_tests": true,
+  "G2_accuracy": false,
+  "G3_performance": false,
+  "G4_reproducibility": null,
+  "G5_review": false,
+  "G6_merge": false
+ },
+ "main_touched": false,
+ "gate_duration_s": null
+}

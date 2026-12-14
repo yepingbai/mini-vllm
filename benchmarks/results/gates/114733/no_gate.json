@@ -1,0 +1,133 @@
+{
+  "cycle": "114733",
+  "run_id": "114733",
+  "kind": "no_gate",
+  "branch": "bench-dev-improved-114733-agent1",
+  "base_sha": "8204d8a2712b9bcff00c42f4764824c5ba9a1a6f",
+  "approved_proposal": "p-114733-w7",
+  "decision": "rejected",
+  "passed": false,
+  "perf_index": 1.0,
+  "b8_tok_s": 78.7643590802359,
+  "b8_basis": "unchanged; the accepted v011 level = benchmarks/results/versions/v011/manifest.json cases.decode_b8.candidate (78.7643590802359 tok/s). No gate was run this round, so this is the frozen version's number, not a measurement.",
+  "one_variable": "WHETHER A38's DECLARED unreadable code is reachable. scripts/check_evidence.py's check_live_cycles_chain now calls add(..., 'A38-live-chain-unreadable') on the six surfaces where it cannot read the live bundle it audits (either file failing to open or parse, no window.__CYCLES__ marker, no '{' after the marker, a body that is not JSON, a payload whose cycles is not a list, a row that is not a JSON object) instead of only bumping livechain_counts[3]. The accepted/stamp/cumulative drift predicate, the 1.03 bar, the livechain_counts shape [bundles, values compared, matched, unreadable], every other arm and every threshold are untouched; the only other edited file is the test that used to pin the fail-open.",
+  "reason": "No perf lane produced a single variable above the 1.03 bar -- all five closed by arithmetic with ceilings 1.001092 to 1.0164 and an all-case product of at most 1.0255 -- and the methodology lane found no harness defect, so the round landed the next member of the fail-open family: A38 declared A38-live-chain-unreadable and never emitted it, which meant the only auditor of the live bundle's per-cycle chain said PASS while comparing nothing whenever the bundle could not be read. Rejected as a matter of kind (no_gate: nothing measured, perf_index 1.0 means NOT MEASURED), not as a failed experiment.",
+  "changed_files": [
+    "benchmarks/ledger/114733.json",
+    "benchmarks/results/GATE_REGISTRY.md",
+    "benchmarks/results/PERF_TREND.md",
+    "benchmarks/results/dashboard/dashboard.json",
+    "benchmarks/results/dashboard/index.html",
+    "benchmarks/results/dashboard/ledger-index.json",
+    "benchmarks/results/dashboard/live-cycles-data.js",
+    "benchmarks/results/dashboard/live.html",
+    "benchmarks/results/figs/perf_trend.svg",
+    "benchmarks/results/gate_registry.json",
+    "benchmarks/results/gates/114733/no_gate.json",
+    "benchmarks/results/gates/114733/proposals.json",
+    "benchmarks/results/gates/114733/proposals_decision.json",
+    "benchmarks/results/gates/114733/pytest.json",
+    "docs/CYCLE_RUNBOOK.md",
+    "scripts/check_evidence.py",
+    "tests/test_check_evidence_live_chain.py"
+  ],
+  "timed_path_untouched": true,
+  "timed_path_proof": [
+    "`git diff --stat 8204d8a2 -- mini_vllm/ benchmarks/bench_gate.py scripts/run_gate.py` prints nothing (0 lines).",
+    "The authored change is scripts/check_evidence.py (six add() calls, the path that names the file that failed, and the docstring rule they now obey) and tests/test_check_evidence_live_chain.py (one fail-open pin replaced by a seven-case parametrized test); the rest of the diff is this run's ledger row, artifacts, the nine projections the publish step rewrites, and docs/CYCLE_RUNBOOK.md.",
+    "scripts/check_evidence.py is a read-only auditor run by hand and by the publish checklist; no benchmark process imports it and no case's step time can observe it.",
+    "No gate was run and no microbenchmark or subagent overlapped the full test suite."
+  ],
+  "defect_provenance": [
+    "The declaration was in the docstring from the start: scripts/check_evidence.py:4441-4442 lists 'Codes: A38-live-chain-drift and A38-live-chain-unreadable'.",
+    "The emission was absent on all six read-failure surfaces at base 8204d8a2: :4464 (open/parse of either file), :4468 (no window.__CYCLES__ marker), :4472 (no '{' after the marker), :4480 (body not JSON), :4484 ('cycles' not a list), :4494 (row not an object) -- each only did livechain_counts[3] += 1 then return/continue.",
+    "The consequence is structural, not speculative: the arm's report is the counted line 'live-chain: N bundle(s), M value(s) compared with the board, K matched, U unreadable', so an unreadable bundle printed the same line a tree that never published would print, with zero findings and RESULT: PASS.",
+    "The existing test pinned the fail-open: tests/test_check_evidence_live_chain.py:116-119 asserted rep == [] and counts[3] == 1 for payload=['not','a','dict'].",
+    "Precedent for the fix shape: A22 (check_dashboard_chain's neighbour) and A33 (repaired in commit 1eab8d38, round 110008) both report unreadability as an ERROR instead of a skip.",
+    "The family is real and larger: an AST re-scan at base 8204d8a2 finds 12 arms still declaring a *-unreadable code they never emit (A24, A25, A27-A32, A34, A35, A38, A39), matching docs/CYCLE_RUNBOOK.md 7.394.G's count; this round removes A38, leaving 11."
+  ],
+  "correctness_evidence": {
+    "bite": "The arm's own line can no longer claim a comparison it did not make. Red-first on base 8204d8a2 (scripts/check_evidence.py checked out to base, new tests in place): tests/test_check_evidence_live_chain.py reads '7 failed, 5 passed' -- one case per unreadable surface, each red because the declared code is never emitted. On the patched tree the same file reads '12 passed'.",
+    "before_after": "Before: a live-cycles-data.js that cannot be read as UTF-8, a dashboard.json that is not JSON, a page with no window.__CYCLES__ marker, a marker with no '{' after it, a body that is not JSON, a payload whose 'cycles' is not a list and a row that is not an object all produced livechain_counts[3] += 1 and no finding, so the auditor printed PASS while the accepted/stamp/cumulative cells went unbound; the only witness was a counter nobody reads. After: each surface emits A38-live-chain-unreadable at ERROR, the finding points at the file that actually failed (dashboard.json when the board is the one that could not be parsed), and the per-row case is summarised once with the offending positions capped at 5 so a fully corrupt 3672-row bundle cannot flood the report.",
+    "positive_control": "The real tree proves the change is silent where it should be: `python scripts/check_evidence.py` prints 'live-chain: 1 bundle(s), 3672 value(s) compared with the board, 3672 matched, 0 unreadable' and 'ERRORS: 0 (0 baselined, 0 new); WARNINGS: 521' / 'RESULT: PASS' -- identical to the reading taken before the edit, so no baseline was moved and no existing warning was consumed.",
+    "red_first": "Measured, not assumed: `git checkout -- scripts/check_evidence.py` (the new test file left in place) makes all seven unreadable cases red -- '7 failed, 5 passed in 0.76s'; restoring the patched file gives '12 passed in 0.43s'. The five drift tests pass on both trees, so the rewrite neither weakened nor duplicated an existing witness.",
+    "red_control": "A six-pass single-site mutation matrix proves one-to-one attribution: renaming the emitted code at each site in turn reddens only the case(s) that site answers for (site 0 = the read/parse surface covers the two file-level cases, sites 1-5 redden exactly one case each), so no case is passing on a neighbour's emission and no site is dead code.",
+    "fail_loud_on_the_real_bundle": "Biting the real tree: with benchmarks/results/dashboard/dashboard.json truncated to its first 40000 bytes (from 312929), check_evidence prints 'live-chain: 0 bundle(s), 0 value(s) compared with the board, 0 matched, 1 unreadable', 'ERRORS: 3 (0 baselined, 3 new); WARNINGS: 522', 'RESULT: FAIL (3 new error(s))' and names all three readers of that file (A22-dashboard-unreadable, A33-dashboard-chain-unreadable, A38-live-chain-unreadable). The file was then restored byte-identically (sha256 verified)."
+  },
+  "test_suite": {
+    "result": "4997 passed, 1 xfailed, 1 warning in 1231.77s (0:20:31)",
+    "failed": 0,
+    "errors": 0,
+    "command": "python3 -m pytest -q",
+    "duration_s": "1231.77",
+    "artifact": "benchmarks/results/gates/114733/pytest.json",
+    "note": "full suite on branch bench-dev-improved-114733-agent1 with the round's gate directory absent from the tree (A6 order: suite, then ledger row, then artifacts, then the six regenerated projections, then the doc/artifact test group). The tests/test_check_evidence_live_chain.py file went 6 -> 12 tests (the fail-open pin replaced by seven cases, the five drift witnesses unchanged); the 1 xfailed is pre-existing. No lane, microbenchmark or gate process was alive during the run.",
+    "doc_tests_rerun": "re-run after the ledger row, the artifacts and the six regenerated projections were in the tree; the reading is recorded in docs/CYCLE_RUNBOOK.md 7.395.G"
+  },
+  "proposals": {
+    "approved": "p-114733-w7",
+    "filed": [
+      "p-114733-w1",
+      "p-114733-w2",
+      "p-114733-w3",
+      "p-114733-w4",
+      "p-114733-w5",
+      "p-114733-w6",
+      "p-114733-w7",
+      "p-114733-w8"
+    ],
+    "record": "benchmarks/results/gates/114733/proposals_decision.json"
+  },
+  "deferred_findings": [
+    {
+      "lane": "G",
+      "finding": "NEXT ROUND'S FIRST ENTRY: A34 check_dashboard_summary (scripts/check_evidence.py:3960 at base) and A39 check_version_trend (:4506 at base) are the remaining members of the family whose unreadable branches still only bump a counter. A34 is largely redundant with A22/A33's report of the same board; A39 reads versions/vNNN/trend.json, which A13's A13_UNOWNED_FILES says outright is never opened by any arm, so A39 has the stronger claim to the next slot."
+    },
+    {
+      "lane": "G",
+      "finding": "The family is now 11 arms by AST at base (A24, A25, A27-A32, A34, A35, A39), down from 12 after this round's A38 fix. The meta-audit blind spot is unchanged: check_arm_id_emission (:22243 at base) and check_test_arm_binding (:21869) compare only the arm prefix, so a docstring promising a *-unreadable companion is invisible to them."
+    },
+    {
+      "lane": "H",
+      "finding": "(1) Publish push retry, still the release lane's open item and still the highest-value one: `changed` at scripts/prelease_publish.py:1781, stamp at :1652-1662, push only inside the else of `if not changed:` at :1836-1845. Fix is one predicate (`git rev-list --count origin/prerelease..HEAD` != '0', never `in ('', '0')`) plus a re-verify that origin/prerelease == HEAD, but it rewrites the tool every round's publish runs, so it needs its own test file and a round where publish is not the last step."
+    },
+    {
+      "lane": "H",
+      "finding": "(2)-(4) are separate one-to-three-line changes that must not share a variable with (1): `--push` without `--commit` is silently inert (:1825, :1843); the stamp is written before the stale/unfrozen refusal (:1652-1662 vs :1812-1823, probe: rc=1 with stamp_written=True and no git writes); and `--check --commit --push` actually writes and publishes because :1825 lacks an args.check guard (:27, :39, :1456 say otherwise; probe: rc=0 with git_writes=[add, commit, push])."
+    },
+    {
+      "lane": "H",
+      "finding": "benchmarks/make_dashboard.py:348 embeds HEAD's sha before the commit that carries it, so a default rerun is never byte-clean and sometimes masks the unretried push by accident. It needs its own round: the fix changes what the projections claim about provenance."
+    },
+    {
+      "lane": "F",
+      "finding": "The rubric questions stay closed this round and are not defects: the CV veto (27/71 gates breaching, 7 with perf_index >= 1.03 and nothing else wrong, 3 killed exclusively by the unpriced decode ttft_cv), the pooled-median estimator, and a 1.03 bar inside a 1.6pp-sd null band where 1/19 archived same-sha A/A runs already reached 1.03. Any change voids the A/A calibration, so it needs a fresh null rather than a code patch."
+    },
+    {
+      "lane": "F",
+      "finding": "Stale calibration prose is the live hazard the methodology lane flags: benchmarks/results/gates/aa_calibration/summary.json still asserts a persistent +2.2% b1 candidate bias worth ~+0.7% of free index from a 4-draw fit, which the archive's 19 same-sha runs disprove (b1 mean 1.0062, sd 0.0319); a future lane that 'corrects' by that number would penalise every candidate. A11 keys its advisory envelope on the same 4-draw max (1.02902) while the 19 draws reach 1.0316 -- documentation drift, not a wrong comparison."
+    },
+    {
+      "lane": "D",
+      "finding": "The allocator finding is real but out of the perf path: VmRSS climbs 14-119 MB per prefill_512 call (3,061 -> 3,623 MB over six calls) with VmData flat, 0 mmap/0 munmap and 28,672 fresh pages per call -- heap/arena churn, not a single retained tensor, so 'just free it' is not an available fix. It belongs in a memory-growth ticket with an assertion (RSS growth < 16 MB/call over ten calls), not in a gate proposal; and docs/ANALYSIS_ALLOCATOR_PROBE.md's 'trim neutral' conclusion must be scoped to decode, because on prefill MALLOC_TRIM_THRESHOLD_=-1 is a 0.52x regression with 27x the faults."
+    },
+    {
+      "lane": "D",
+      "finding": "Two per-step allocation defects in mixed-length serving only: attention.py:355 rebuilds torch.arange(max_len) and the key_mask once per layer although _step_memo already caches lens/max_len/uniform (:312-317, :350-351), and attention.py:220-222 redoes three .tolist() calls per layer in _naive_prefill although _naive_decode has a memo for exactly this (:289-299). Invisible to the gate because its decode batches are uniform and its prefill does one step, which is why they survive."
+    },
+    {
+      "lane": "C",
+      "finding": "Two micro-wins remain available and both are far below the floor: the linear.py:109 panel-plan cache key (+2.35 us/step, index ~1.0004) and embed_head.py:72's `cache=None` (a 622 MB panel view rebuilt every step, 1.000061). Worth landing only as incidental hygiene inside a round that has another reason to touch those files."
+    },
+    {
+      "lane": "B",
+      "finding": "The attention.py -1 block-table hole (:184-193 filters b<0 then slices [:length]; :343 clamp_(min=0) silently substitutes block 0) is a bounds/correctness defect in TIMED code, so it can only be fixed inside a gate window: any change there is measured, and a mask that costs traffic would be judged by the 1.03 bar."
+    },
+    {
+      "lane": "A",
+      "finding": "A273 still reports A16's invariant under A17's name (scripts/check_evidence.py:1958, check_ledger_accuracy declares A16 but reports under A17 which check_ledger_approval already owns). It is a committed WARN in the 521, so it stays advisory; fixing it means renaming an id in a 30000-line auditor and re-baselining."
+    }
+  ],
+  "main_touched": false,
+  "failure_reasons": []
+}

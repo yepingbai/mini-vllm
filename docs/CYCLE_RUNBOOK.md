@@ -41147,3 +41147,91 @@ doc 组按 A6 的顺序，在**账本行与九份投影重算之后**重跑：`8
 `python3 scripts/check_evidence.py` 落盘后：`ERRORS: 0 (0 baselined, 0 new); WARNINGS: 521; RESULT: PASS`——与落盘前**同数**（521 一条没涨：`no_gate.json` 的 `changed_files` 把 publish 会重写的九份投影逐个列出，A317 因此认定覆盖），`dashboard-chain: 1 board(s) considered, 1224 row(s), 3673 value(s) … 0 unreadable`。
 
 时间盒如实记：锁在 11:00:08 拿到，11:45:41 释放，本轮墙钟 **2733s（45 分 33 秒）**，超出 30 分钟的时间盒。超时几乎全部由两笔顺序依赖的开销造成：全量套件 `1226.08s`（必须在产物落盘前、门禁目录缺席时跑）与 doc 组 `175.76s` ×2（九份投影前后各一次，第一次是落盘前对着旧投影确认「红的是陈旧看板而不是本轮改动」）。若把这两笔拿掉，本轮的实际构造与证据时间约 6 分钟——本轮是 no_gate，没有门禁、没有微基准，唯一的顺序依赖是「全量测试必须在产物落盘之前跑完」。`main` 未被触碰（仍是 `882232ae`），`prerelease` 从 `2835fec1` 前进到本轮的 `--no-ff` merge；`no_gate` 轮不产出 `versions/vNNN`（`ver=-`），`perf_index=1.0` 只表示**未测量**，`b8_tok_s` 沿用 v011 的冻结值 `78.7643590802359`，不是本轮读数。
+
+## §7.395 114733：A38 声明了却从不发出的 unreadable code——六个面、一个码、六条各自独立的红
+
+### §7.395.A 本轮唯一的变量
+
+上一轮（§7.394.F）把 A38 排成「下一轮第一顺位」，理由有两条：它是 fail-open 族里唯一**文件没有第二见证**的臂（它解析的 `benchmarks/results/dashboard/live-cycles-data.js` 在 A25 `check_live_cycles_data` 那边同样 fail-open，而 `dashboard.json` 已经被 A22/A33 两条非静默臂盯着），且它六条「什么也没读到」的分支全走 `counter[x] += 1; return/continue`。本轮只动这一处：
+
+- 文件：`scripts/check_evidence.py`，函数 `check_live_cycles_chain`（基线 8204d8a2 上 `def` 在 `:4424`）。
+- 六处「读不出」的面，各自补一条 `add(rep, "dashboard", "ERROR", "A38-live-chain-unreadable", …)`：
+  - `:4464`（补丁后 `add` 在 `:4489`）—— 两个文件任一打不开或解析失败。这条在基线里是**一个** `try` 包住 `live-cycles-data.js` 的 `read()` 与 `dashboard.json` 的 `json.load()`，本轮把它拆成两个 `try`、一个 `problem` 串 + 一个 `where` 变量，消息里点名是哪一份（`could not be read as UTF-8 text` / `could not be read as JSON`），**finding 的路径也跟着换**（看板读不出就指向 `dashboard.json`，不再一律指 `live-cycles-data.js`）；
+  - `:4468`（`:4498`）—— 页面里没有 `window.__CYCLES__` 标记；
+  - `:4472`（`:4507`）—— 有标记但标记后没有 `{`；
+  - `:4480`（`:4519`）—— `{` 之后的正文不是 JSON（消息里带异常类型）；
+  - `:4484`（`:4528`）—— 正文解析出来了但 `cycles` 不是列表（消息里带 `type(rows).__name__`）；
+  - `:4494`（`:4580`）—— 行级：循环里逐行读不懂时不再静默 `continue`，收集到 `unreadable_rows`（`:4540` 初始化、`:4544` 追加），循环后发**一条有界汇总**：`f"{len(unreadable_rows)} of {len(rows)} rows …"`，位置最多列 5 个。
+- docstring 里补一段「`A38-live-chain-unreadable` is an ERROR, not a skip」，并写清这条臂的唯一主张就是它那行计数（`live-chain: N bundle(s), M value(s) compared with the board, K matched, U unreadable`）：读不出的 bundle 与从未发布过的树不能打印同一行；顺带写清「文件根本不在盘上仍然静默」——那是「没有 bundle」，不是「读不懂 bundle」。
+
+没有第二个变量。本轮没碰 `mini_vllm/`、没碰 `benchmarks/bench_gate.py`、没碰 `scripts/run_gate.py`，没碰任何计时路径，也没碰发布器。
+
+### §7.395.B 红先：基线上 7 failed / 5 passed，然后每个面各自红一次
+
+`tests/test_check_evidence_live_chain.py` 从 6 条变成 12 条。红先证据是在**真实基线**上取的，取法是把补丁先挪开（`cp scripts/check_evidence.py /tmp/a38/check_evidence.py && git checkout -- scripts/check_evidence.py`），跑完再挪回去：
+
+- 基线（未打补丁，新测试已在位）：`7 failed, 5 passed in 0.76s`；
+- 打完补丁：`12 passed in 0.43s`。
+
+七条新例里的五条直接对上五个载荷层面，另外两条对上文件层面的两个面（`live-cycles-data.js` 读不成 UTF-8、`dashboard.json` 不是 JSON）——所以是**六个分支位点、七个可触发的面**：拆 `try` 之前这七个面在代码里共用一个计数点，拆之后两面的消息与路径各不相同。五条 drift 测试（匹配、accepted 落后、stamp 不符、链与看板不符、看板漏行）在**两棵树上都通过**，说明重写没有削弱也没有重复既有的见证。
+
+一对一用变异验证过（把某一条 `add()` 的 code 串改成 `A38-MUTANT-n`，其余不动，再跑整份文件）：
+
+| 抑制哪个位点 | 变红的测试 | 读数 |
+| --- | --- | --- |
+| `:4464`（两文件读/解析失败） | `[live-cycles-data.js is not UTF-8]`、`[dashboard.json is not JSON]` | `2 failed, 10 passed` |
+| `:4468`（无 marker） | `[no window.__CYCLES__ marker]` | `1 failed, 11 passed` |
+| `:4472`（marker 后无 `{`） | `[a marker with no object after it]` | `1 failed, 11 passed` |
+| `:4480`（正文非 JSON） | `[a body that is not JSON]` | `1 failed, 11 passed` |
+| `:4484`（cycles 非列表） | `[a payload without a cycles list]` | `1 failed, 11 passed` |
+| `:4494`（行非对象） | `[a cycles list of non-objects]` | `1 failed, 11 passed` |
+
+六个位点互不代偿：没有任何一个位点多余，也没有哪条测试同时靠两个位点才红。翻的那一条是原来钉住 fail-open 的 `test_an_unreadable_payload_is_counted_not_passed`（`rep == []` + `counts[3] == 1`），它对 `payload=["not","a","dict"]` 断言「读不懂就是静默」——那正是本轮要否掉的行为。
+
+### §7.395.C 现场：真实归档上修前修后**同数**，这正是它无权进门禁的理由
+
+`python3 scripts/check_evidence.py` 在真实树上，补丁前后是同一组读数：
+
+- `live-chain: 1 bundle(s), 3672 value(s) compared with the board, 3672 matched, 0 unreadable`；
+- `ERRORS: 0 (0 baselined, 0 new); WARNINGS: 521`；`RESULT: PASS`（单次运行约 1 分 20 秒）。
+
+修前修后逐字节相同，是因为真实 bundle **每一行都读得懂**——一个只在「读不懂」时才有话说的臂，在一棵健康的树上必然一言不发。所以它的价值只能用 B 节的红先与下面的 bite 证明，不能用「树上多了几条 finding」证明。
+
+### §7.395.D bite：把真实看板截断，沉默变成三条 ERROR
+
+`benchmarks/results/dashboard/dashboard.json` 真实大小 312929 字节，截到前 40000 字节再跑同一条命令：
+
+- `live-chain: 0 bundle(s), 0 value(s) compared with the board, 0 matched, 1 unreadable`；
+- `ERRORS: 3 (0 baselined, 3 new); WARNINGS: 522`；`RESULT: FAIL (3 new error(s))`；
+- 三条 finding 分别来自 `A22-dashboard-unreadable`、`A33-dashboard-chain-unreadable`、`A38-live-chain-unreadable`，第三条的路径指向 `benchmarks/results/dashboard/dashboard.json`（而不是 `live-cycles-data.js`），消息是 `dashboard.json could not be read as JSON (JSONDecodeError)`。
+
+截断前后的文件 sha256 校验一致（`sha256sum -c` 通过），归档没有被改动。这一条同时证明了三件事：新分支可达、消息点名的是真正读不出的那份文件、以及「同一份坏文件被三条臂各自指责」——A38 与 A22/A33 不重复，因为它读的是另一个文件里的另一组单元（`accepted` / `stamp` / `cumulative`）。
+
+### §7.395.E 为什么本轮不烧门禁
+
+五条性能 lane 全部用算术关门，没有一条留下「值得试一次」的变量：
+
+- A（调度/批处理）：整条 lane 全删（100%）`honest_upper_bound_index = 1.001092`；单例要求 8.50 / 5.23 / 112.46 ms 是整条 lane 预算（b8 0.1473 ms/step）的 57.7x / 55.9x / 299x；
+- B（attention/KV）：单变量合法上限 1.0164（= 1.050^(1/3)），三例全乘 1.0784 ⇒ 1.0255，仍在门下；唯一有理论余量的 prefill 也顶到 1.42x（出厂就是 CPU flash kernel：FLASH 19.053 vs DEFAULT 19.386 ms，maxdiff 0）；
+- C（linear/GEMM）：唯一可实现的动作（`_BMM_PANELS_LARGE` 4→8）已关，重估后 1.0158；b1 的 `_linear` 已在同进程纯读屋顶的 0.819、prefill 在 768 GFLOP/s fp32 屋顶的 88.5–93.8%；
+- D（内存/分配）：整个分配器成本 0.377 / 0.806 / 10.16 ms，完美分配器的上限就是 1.0080；连把 28,672 次缺页全序列化也只到 prefill 1.071 ⇒ index 1.0274；
+- E（tokenizer/sampling）：detokenizer 在计时路径里**一次都没执行**（真实 `run_case` 里 `detok_update=0 / detok_finalize=0 / tokenizer_decode=0`，只有不计时的 `warm()` 里 8 / 1 / 15），整条 lane 全删 1.003438。
+
+F（方法论）复算 67 份 `raw.json` 与 71 份 `comparison.json`：0 处不符，没有 harness 缺陷，剩下的都是已登记的 rubric 问题。所以本轮落 H/G 里唯一能落的那一条：**G 的 A38**。它不是性能改动，不烧门禁窗口（TIMED 元组仍是 `benchmarks/results/gates/075006/nonperf_landing_inventory.py:17` 的 `mini_vllm/`、`benchmarks/bench_gate.py`、`scripts/run_gate.py`，`git diff --stat 8204d8a2 -- mini_vllm/ benchmarks/bench_gate.py scripts/run_gate.py` 为空）。
+
+### §7.395.F 未批但已复核的真发现
+
+H（发布器）本轮又复核出四条，全部**故意不落**，因为它们各自都是独立变量，不能挤进本轮：
+
+- push 的判据错：`changed` 在 `scripts/prelease_publish.py:1781` 取、stamp 在 `:1652-1662` 写，而 `git push` 只在 `if not changed:` 的 else 里（`:1836-1845`）。提交成功、push 失败的那一轮会因为工作树干净而在**重试时打印 `nothing to commit` 并 exit 0**，远端正本永远落后；建议判据是 `git rev-list --count origin/prerelease..HEAD` != `'0'`（**不是** `in ('', '0')`，不可解析时仍要 push），push 后再复核 `origin/prerelease == HEAD`；
+- `--push` 不带 `--commit` 是静默无效（`:1825`、`:1843`）；
+- stamp 在 stale/unfrozen 拒绝**之前**就写了（`:1652-1662` vs `:1812-1823`，探针：`rc=1` 但 `stamp_written=True`、无 git 写）；
+- `--check --commit --push` 真会写并真会发布（`:1825` 缺 `args.check` 守卫，与 `:27`/`:39`/`:1456` 的说明相反，探针：`rc=0`、`git_writes=[add, commit, push]`）。
+
+另外 H 指出 `benchmarks/make_dashboard.py:348` 把 HEAD 的 sha 写进投影、而携带这行 sha 的 commit 尚未产生，所以默认重跑**永远不会**逐字节干净——它有时会掩盖上面第一条。A38 之后的族计数由 AST 复扫定为 **11 条**（A24、A25、A27–A32、A34、A35、A39），下一轮第一顺位是 A39（`check_version_trend`，它读的 `versions/vNNN/trend.json` 被 A13 的 `A13_UNOWNED_FILES` 明说没有任何 arm 打开），其后是 A34。
+
+### §7.395.G 时间盒与读数
+
+全量测试在**门前目录不在树里**的最终代码树上跑（A6 顺序：全量测试 → 账本行 → 门禁产物 → 六份投影重算 → 文档四件套 → `check_evidence.py`）：`4997 passed, 1 xfailed, 1 warning in 1231.77s (0:20:31)`。文档组在账本行与九份投影落盘后重跑：`89 passed in 174.45s (0:02:54)`。`check_evidence.py` 落盘后 `ERRORS: 0 (0 baselined, 0 new); WARNINGS: 521; RESULT: PASS`——与落盘前同数（`no_gate.json` 的 `changed_files` 把 publish 会重写的九份投影全部申报，所以 A317 那条 diff 覆盖检查不涨）。
+
+时间盒：锁在 11:47:33 拿到，本轮墙钟与分解记在紧随本节的 `docs(runbook)` 提交里。超时结构与上一轮相同：全量测试 ~20 分钟 + 文档组两份 ~3 分钟/份 + `check_evidence.py` ~1.5 分钟/次，都是顺序依赖、无法并行的尾巴；其中 A38 的红先/变异/截断三轮各要跑一次真实的 `check_evidence.py`。如实记：`pytest` 在 37% 附近停了很久（`check_evidence` 那一族测试本身慢），不是死锁，日志见 `/tmp/pytest_114733.log`。

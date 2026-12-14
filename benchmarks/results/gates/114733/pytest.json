@@ -1,0 +1,23 @@
+{
+  "passed": 4997,
+  "failed": 0,
+  "errors": 0,
+  "skipped": 0,
+  "xfailed": 1,
+  "baseline": 4991,
+  "raw": "4997 passed, 1 xfailed, 1 warning in 1231.77s (0:20:31)",
+  "command": "python3 -m pytest -q",
+  "duration_s": 1231.77,
+  "new_tests": [
+    "tests/test_check_evidence_live_chain.py::test_an_unreadable_subject_is_an_error_not_a_skip"
+  ],
+  "note": "full suite on branch bench-dev-improved-114733-agent1 with the round's gate directory absent from the tree (A6 order: suite, then ledger row, then artifacts, then the six regenerated projections, then the doc/artifact test group). 4997 = 4991 baseline + 6 net new tests, all in the existing tests/test_check_evidence_live_chain.py (6 -> 12: the fail-open pin replaced by seven parametrized cases, the five drift witnesses unchanged); the 1 xfailed is the pre-existing xfail. No lane, microbenchmark or gate process was alive during the run. One assertion (the finding's path must name the file that failed) was added to that parametrized test after this run; the file alone then reads '12 passed' and the doc/artifact group re-run covers the rest.",
+  "published": {
+    "final_head": "71a42b13d3d59ddbcde45ca802f19feef2289c02",
+    "final_tree": "a03f9912c9930a1c6fdfce05999c1c8036db913d",
+    "refs_containing": [
+      "refs/heads/bench-dev-improved-114733-agent1"
+    ],
+    "contract": "run-tree-sha/1"
+  }
+}
