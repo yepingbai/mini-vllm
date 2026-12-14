@@ -3176,6 +3176,18 @@ def check_index_board(rep, paths, board_counts=None):
     git, not the archive); it is stated in the print line.  Codes:
     ``A27-index-board-drift`` and ``A27-index-board-unreadable``.
 
+    A board this arm cannot read is a finding, never a skip: an ``index.html``
+    that cannot be opened, that carries no ``<section class="kpis">`` strip, or
+    that prints fewer than five ``kpi-value`` cells in that strip emits
+    ``A27-index-board-unreadable``.  Every input *behind* the strip belongs to
+    another arm -- the versions root is A13's (``A13-unscanned``), the ledger's
+    own listability is A39's and a single ledger row is the ledger reader's --
+    so those are counted in ``board_counts[3]`` without being reported a second
+    time, and the comparisons that needed them are skipped rather than run
+    against a guess.  The line between two arms is whose file it is, not how
+    broken it looks: a board whose cells are right must never be accused of
+    drift because an input this arm does not own went bad.
+
     ``board_counts`` is [boards, values compared, matched, unreadable].
     """
     board_counts = board_counts if board_counts is not None else []
@@ -3187,30 +3199,47 @@ def check_index_board(rep, paths, board_counts=None):
     ipath = os.path.join(repo, "benchmarks", "results", "dashboard", "index.html")
     if not os.path.exists(ipath):
         return
+
+    def unreadable(what):
+        board_counts[3] += 1
+        add(rep, "dashboard", "ERROR", "A27-index-board-unreadable",
+            what + "; a board this arm cannot read is a finding, never a skip",
+            ipath, "")
+
+    def unreadable_elsewhere():
+        # Counted, never reported: another arm owns the file that failed, and
+        # one defect must not be billed to two ids.
+        board_counts[3] += 1
+
     try:
         with open(ipath, encoding="utf-8") as f:
             page = f.read()
-    except OSError:
-        board_counts[3] += 1
-        return
+    except OSError as e:
+        return unreadable(
+            f"benchmarks/results/dashboard/index.html cannot be opened ({e})")
     section = page.split('<section class="kpis">', 1)
     if len(section) != 2:
-        board_counts[3] += 1
-        return
+        return unreadable(
+            "benchmarks/results/dashboard/index.html carries no "
+            '<section class="kpis"> headline strip')
     cells = re.findall(r'<div class="kpi-value">(.*?)</div>',
                        section[1].split("</section>", 1)[0], re.S)
     if len(cells) < 5:
-        board_counts[3] += 1
-        return
+        return unreadable(
+            "benchmarks/results/dashboard/index.html prints only "
+            f"{len(cells)} kpi-value cell(s) in its headline strip, fewer than "
+            "the five this arm binds")
     # Each cell may carry a trailing <span class="delta ..."> badge; the drift
     # witness is the headline figure, not the comparison badge.
     plain = [re.sub(r"<[^>]+>", "", re.sub(
         r'<span class="delta[^"]*">.*?</span>', "", c, flags=re.S)).strip()
         for c in cells]
     entries = []
+    rows_readable = True
     try:
         names = sorted(os.listdir(root))
     except OSError:
+        unreadable_elsewhere()
         return
     for fname in names:
         if not fname.endswith(".json"):
@@ -3219,18 +3248,30 @@ def check_index_board(rep, paths, board_counts=None):
             with open(os.path.join(root, fname), encoding="utf-8") as f:
                 entry = json.load(f)
         except (OSError, ValueError):
+            rows_readable = False
+            unreadable_elsewhere()
             continue
-        if isinstance(entry, dict):
-            entry["run_id"] = entry.get("run_id") or fname[:-5]
-            entries.append(entry)
+        if not isinstance(entry, dict):
+            rows_readable = False
+            unreadable_elsewhere()
+            continue
+        entry["run_id"] = entry.get("run_id") or fname[:-5]
+        entries.append(entry)
     entries.sort(key=lambda e: (str(e.get("created_at") or ""), str(e["run_id"])))
     vroot = os.path.join(repo, "benchmarks", "results", "versions")
     bundles = []
-    try:
-        bundles = sorted(n for n in os.listdir(vroot)
-                         if os.path.exists(os.path.join(vroot, n, "manifest.json")))
-    except OSError:
-        bundles = []
+    bundles_readable = True
+    if not os.path.isdir(vroot):
+        # A young archive has no versions root yet: absent is not unreadable.
+        pass
+    else:
+        try:
+            bundles = sorted(n for n in os.listdir(vroot)
+                             if os.path.exists(os.path.join(vroot, n, "manifest.json")))
+        except OSError:
+            bundles = []
+            bundles_readable = False
+            unreadable_elsewhere()
     board_counts[0] = 1
     out = []
 
@@ -3242,15 +3283,30 @@ def check_index_board(rep, paths, board_counts=None):
             out.append(f"{where}: board prints {got!r}, the archive implies {want!r}")
 
     newest = {}
+    cumulative_readable = True
     if bundles:
         try:
             with open(os.path.join(vroot, bundles[-1], "manifest.json"), encoding="utf-8") as f:
                 newest = json.load(f)
         except (OSError, ValueError):
             newest = {}
+        if not isinstance(newest, dict) or not newest:
+            # A13 owns a bundle whose manifest cannot be read; comparing the
+            # board against the stand-in would invent a drift it never had.
+            newest = {}
+            cumulative_readable = False
+            unreadable_elsewhere()
     cum = _a22_num(newest.get("cumulative")) if isinstance(newest, dict) else None
-    compare("cumulative", plain[0], "\u2014" if cum is None else f"{cum:.3f}\u00d7")
-    compare("accepted / total", plain[4], f"{len(bundles)} / {len(entries)}")
+    if cumulative_readable and cum is None and bundles:
+        # A manifest that parsed but carries no numeric cumulative is A13's
+        # finding as well; an empty archive legitimately prints the dash, a
+        # populated one does not.
+        cumulative_readable = False
+        unreadable_elsewhere()
+    if cumulative_readable and bundles_readable:
+        compare("cumulative", plain[0], "\u2014" if cum is None else f"{cum:.3f}\u00d7")
+    if bundles_readable and rows_readable:
+        compare("accepted / total", plain[4], f"{len(bundles)} / {len(entries)}")
     # Same headline rule as ``make_dashboard.build_model`` (and as A24/A34
     # above): the newest *accepted* row that measured something, falling back
     # to the newest measured row only when the archive never accepted anything.
@@ -3270,7 +3326,7 @@ def check_index_board(rep, paths, board_counts=None):
         if str(entry.get("decision") or "") == "accepted":
             latest_accepted = entry
     latest = latest_accepted or latest
-    if latest is not None:
+    if rows_readable and latest is not None:
         b1 = _a22_case(latest, "decode_b1", "primary_tok_s", "out_tok_s")
         b8 = _a22_case(latest, "decode_b8", "primary_tok_s", "out_tok_s")
         pf = _a22_case(latest, "prefill_512", "ttft_p50_ms")
