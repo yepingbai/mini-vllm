@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-14T18:17:17+0800",
+ "generated_at": "2026-12-14T19:07:32+0800",
  "git": {
-  "branch": "bench-dev-improved-173826-agent1",
-  "head_sha": "2825d93d",
-  "head_subject": "fix(evidence): make A29's declared unreadable code reachable"
+  "branch": "bench-dev-improved-182307-agent1",
+  "head_sha": "7f8964c1",
+  "head_subject": "fix(evidence): report A35's unreadable timeline strip instead of a fabricated drift"
  },
  "summary": {
-  "cycles": 1229,
+  "cycles": 1230,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 1.0995477010754384,
@@ -14759,6 +14759,18 @@
    "n": 1229,
    "run_id": "173826",
    "created_at": "2026-12-14T18:14:36+0800",
+   "decision": "rejected",
+   "perf_index": null,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 1230,
+   "run_id": "182307",
+   "created_at": "2026-12-14T18:58:00+0800",
    "decision": "rejected",
    "perf_index": null,
    "cumulative": 2.8371683108159402,
