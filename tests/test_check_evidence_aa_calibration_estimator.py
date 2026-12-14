@@ -138,5 +138,5 @@ def test_the_archived_calibration_replays_with_no_drift():
     assert counts[0] == 1
     assert counts[2] == 0
     # 4 runs x (11 + 1 per-round geomean) + 8 estimator scalars
-    # + 3 cases x 4 per_case_null cells.
-    assert counts[1] == 59
+    # + 3 cases x 4 per_case_null cells + 4 runs x 2 same_sha/sha identities.
+    assert counts[1] == 67
