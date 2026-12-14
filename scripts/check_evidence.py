@@ -3875,6 +3875,14 @@ def check_dashboard_chain(rep, paths, chain_counts=None):
 
     Codes: ``A33-dashboard-chain-drift`` and ``A33-dashboard-chain-unreadable``.
 
+    ``A33-dashboard-chain-unreadable`` is an ERROR, not a skip.  A22 reads the same
+    file, but it reads the *projection*: it asks whether the board agrees with the
+    ledger it was built from.  This arm is the only reader of the 425 per-row
+    ``cumulative`` cells, so a board whose chain it never read must not print the
+    same "0 board(s) considered" line as a tree that never published -- that line
+    is the arm's only claim, and "1 unreadable" beside it used to be the whole
+    finding.
+
     ``chain_counts`` is [boards, rows, values, matched, unreadable].
     """
     chain_counts = chain_counts if chain_counts is not None else []
@@ -3891,17 +3899,31 @@ def check_dashboard_chain(rep, paths, chain_counts=None):
             board = json.load(f)
     except (OSError, ValueError):
         chain_counts[4] += 1
+        add(rep, "dashboard", "ERROR", "A33-dashboard-chain-unreadable",
+            "benchmarks/results/dashboard/dashboard.json is on disk but is not "
+            "readable JSON, so not one of its per-row cumulative cells was "
+            "re-derived from its own rows; a chain this arm cannot read is a "
+            "finding, never a skip", bpath, "")
         return
     rows = board.get("cycles") if isinstance(board, dict) else None
     if not isinstance(rows, list) or not rows:
         chain_counts[4] += 1
+        add(rep, "dashboard", "ERROR", "A33-dashboard-chain-unreadable",
+            "benchmarks/results/dashboard/dashboard.json carries no non-empty "
+            f"'cycles' list (got {type(rows).__name__} with "
+            f"{len(rows) if isinstance(rows, list) else 0} entr"
+            f"{'y' if isinstance(rows, list) and len(rows) == 1 else 'ies'}), so "
+            "the cumulative chain and summary it reports were re-derived from no "
+            "row at all", bpath, "")
         return
     chain_counts[0] = 1
     out = []
+    unreadable_rows = []
     previous = 1.0
     for position, row in enumerate(rows, start=1):
         if not isinstance(row, dict):
             chain_counts[4] += 1
+            unreadable_rows.append(position)
             continue
         chain_counts[1] += 1
         run_id = row.get("run_id")
@@ -3936,6 +3958,14 @@ def check_dashboard_chain(rep, paths, chain_counts=None):
                 out.append(f"{run_id}: {what} is {value!r}, the board's own rows imply "
                            f"{expected!r}")
         previous = got if isinstance(got, (int, float)) else previous
+    if unreadable_rows:
+        shown = ", ".join(str(p) for p in unreadable_rows[:5])
+        add(rep, "dashboard", "ERROR", "A33-dashboard-chain-unreadable",
+            f"{len(unreadable_rows)} of {len(rows)} rows in benchmarks/results/"
+            "dashboard/dashboard.json are not JSON objects (position(s) "
+            f"{shown}{', ...' if len(unreadable_rows) > 5 else ''}), so the "
+            "cumulative step and the n/perf_ok cells those rows state were never "
+            "re-derived from the board's own rows", bpath, "")
     summary = board.get("summary") if isinstance(board.get("summary"), dict) else {}
     final = rows[-1].get("cumulative") if isinstance(rows[-1], dict) else None
     chain_counts[2] += 1
