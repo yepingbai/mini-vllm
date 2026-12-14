@@ -42060,3 +42060,88 @@ live-chain           [1, 3693, 3693, 0]
 - 整轮套件：`5081 passed, 1 xfailed, 1 warning in 1282.46s (0:21:22)`（`pytest_full.log`；baseline 5077 + 4 条新测试）
 - 文档组：publish 之前 `2 failed, 87 passed in 182.29s`（A22 看板漂移，`quartet_pre.log`，**保留的红读数**）→ publish 之后 `89 passed in 182.33s`（`quartet.log`）→ 重跑 publish 之后定型 `89 passed in 181.11s`（`quartet2.log`）
 - 审计：`ERRORS: 0 (0 baselined, 0 new); WARNINGS: 517; RESULT: PASS`，`arm-slug-reach: 19 arm(s) declaring a slug, 33 slug(s) declared, 33 emitted, 0 never emitted`，`A318-arm-slug-reach` 行数 **0**（`audit.log`）
+
+### 7.407 cycle 002955 — A83 现在自己算出 `estimator_comparison`，而不是照抄它（审计正确性轮）
+
+| 位置 | `scripts/check_evidence.py`：既有 A83（`check_aa_calibration`）体内一段 replay + 新助手 `_a83_stats(values)` + 一段 docstring；新测试 `tests/test_check_evidence_aa_calibration_estimator.py` |
+| 修前 | A83 复算了 A/A 标定的五组同一性——`envelope` 的 n/min/max、每轮 `perf_index` 对 `runs_detail[].pooled_perf_index`、pooled 对三个 `pooled_case_ratio` 的立方根、每个 case 的 `rho` 对 `per_round_ratio` 的几何均值、4dp 显示值对 pooled——**以及 A11 读 `envelope.max`、A84 复算 `post_freeze_same_sha`。但 `estimator_comparison` 这一块（`pooled_median` 2.60pp 对 `per_round_geomean` 1.90pp，也就是「噪声地板的 27%」那句话的来源）**没有任何一条臂读过它** |
+| 后果 | 一行手改的 `sd`、或者追加了一轮却没有更新统计量的 `runs`，会让**论证完好、数字已动**：`docs/SCHEDULED_CYCLE_PROMPT.md`、`docs/CLOSED_DOORS.md`、本文件里那句「27%」仍然被引用，而它下面的读数没人能复现；且文件从不说明**门禁实际发的是哪一个估计量**，读者容易以为门禁已经在用 note 推荐的那个 |
+| 为什么危险 | 这是「断言式读数」而不是「复算式读数」，与本文件 7.406 的 A318、7.405 的 A131 是同一族：**论证所依赖的那个数，恰好是唯一没有被任何臂复算的数**。更隐蔽的是它今天**完全正确**（8 个标量、4 个逐轮几何均值，漂移 0.0e+00），所以它不是补丁，是回归网 |
+| 归属 | 修前就有的缺口（`34e3130e` 加入该块时没有同时加复算）；232209 的发布车道提出并记入队列，本轮作为队列第一顺位落地。**它不是补丁，是回归网**：今天开张 0 finding |
+
+#### 7.407.A 缺口的形状：一条读全文的臂，唯独跳过那一块
+
+三句话：
+
+1. **A83 的覆盖面看起来是完整的**：它读 `summary.json` 的 `envelope`、`runs`、`runs_detail`、`pooled_case_ratio`、`per_round_ratio`，四条同一性全部钉死，`aacal_counts` 是 `[文件数, 同一性次数, 漂移次数]`，今天 `[1, 47, 0]` 里那 47 条以前是 35 条。
+2. **`estimator_comparison` 是另一条数据通路**：它的 `pooled_median` 是四次运行 `pooled_perf_index` 的均值/样本 sd/最小/最大；它的 `per_round_geomean` 是四次运行 `per_round_geomean_index` 的同样四个统计量。这两列在文件里是**预先算好的常数**，A83 从来没从 `runs_detail` 重新推过它们。
+3. **门禁到底发哪个？** `scripts/run_gate.py:418` 取三个 pooled case ratio 的几何均值（即立方根），`:451-455` 做的是 pool；`:441-446` 的逐轮序列只喂一致性检查。也就是说**门禁发的是 pooled 估计量**，而 note 推荐的是 per-round 估计量——这句话在源码里成立，在注释和文档里从未写过。
+
+**今天这条规则是活的**：本轮在最终字节上读出 `aa-calibration: 1 file, 47 identities, 0 drift`（A83 以前是 35 条），四条 `per_round_geomean_index` 全部复现到 **0.0e+00**（0.9781044871680228 / 1.0157923239142401 / 1.0204697831035587 / 1.005642229374122），八个标量在样本 sd（n-1）下逐格一致。
+
+#### 7.407.B 修法：一个助手、一段 replay、一段 docstring，**没有**新臂/新计数器
+
+**助手 `_a83_stats(values)`**：返回 `(mean, sd, min, max)`，sd 用**样本** sd（n-1，与标定生成器一致），少于两个 draw 时返回 `None`——这一点是被测试逼出来的，见 7.407.C。
+
+**replay 段**（插在 display 检查之后）：对每个 `details` 运行，**先**把 `per_round_geomean_index` 与 `pooled_perf_index` 记进 `geomean_draws` / `pooled_draws`——顺序很关键，见 7.407.C；**再**用该运行的 `per_round_ratio` 逐轮算 `cbrt(r_b1*r_b8*r_pre)` 并取几何均值，与 `per_round_geomean_index` 比；最后对 `('pooled_median', pooled_draws)` 与 `('per_round_geomean', geomean_draws)` 两个块，把 `mean/sd/min/max` 与本文件里的值逐格比，失败信息前缀 `estimator_comparison.<block>.<key>=…`。
+
+**docstring**：记录「门禁发的是 pooled 路径（`run_gate.py:418`、`:451-455`），逐轮序列只喂 `:441-446` 的一致性检查」。
+
+**没动**任何既有臂的判据、任何阈值、`scripts/evidence_baseline.json`、`benchmarks/golden/`、`prelease_publish.py`，也**没有写** `aa_calibration/summary.json`（只读）。改动是**纯增量**的：既有的 10 条 A83 测试全部原样通过，因为它们构造的合成标定里既没有 `per_round_geomean_index` 也没有 `estimator_comparison` 块。
+
+#### 7.407.C 红先，以及两次写错的期望（保留在案）
+
+**红先**：`tests/test_check_evidence_aa_calibration_estimator.py` 先写先跑，replay 不存在时 5 条全红。
+
+**第一次写错**：期望的同一性条数是「猜」的 35，clean 用例直接失败。修法不是改断言放松，而是**从真实运行里重算**：3 条 envelope + 4 条逐轮 index + 4 条 cbrt + 12 条 rho + 12 条 display + 4 条 geomean + 8 个估计量标量 = **47**。
+
+**第二次写错，而且正是这条臂存在的理由**：不等长序列那条用例先是因为只缩短了 `decode_b8` 的 `per_round_ratio`，把**既有的 `rho` 检查**撞红了（修法是在 `_draw` 里把不等长构造一致）；修好之后条数变成 `[1, 20, 0]` 而不是 `[1, 28, 0]`——因为那个「序列不等长就 `continue`」的分支**同时跳过了两个 draw 的 append**，等于**一个无法复算的运行会从估计量的样本里静默消失**，而这正是这条臂要防的 fail-open。修法是把两个 append 移到长度判据**之前**；最终读数 28 条、0 finding。
+
+这一段写进 runbook 而不是悄悄抹掉，因为它证明「必须有读真文件的断言」：只有合成用例的测试文件会把「悄悄少了一个样本」的版本放行。最终 `5 passed`。
+
+#### 7.407.D 为什么是 no_gate 轮，以及为什么这一轮 `timed_path_untouched` 写 `true`
+
+**没有 tok/s 变量可造**：这一轮改的是一个只读审计器和一支测试模块——`perf_index 1.0` 是**哨兵**（NOT MEASURED），不是「测了没变」。`timed_path_untouched` 写 `true`，且声明可核查：`git diff --stat ffb7aa4f -- mini_vllm/ benchmarks/bench_gate.py scripts/run_gate.py benchmarks/bench_cpu.py benchmarks/golden/` **什么都不打印**。`check_evidence.py` 既不被引擎 import、也不被 `run_gate`/`bench_gate` import，自己不写任何产物；另一支新文件只 import 审计器。
+
+#### 7.407.E 八条车道：为什么这一轮又没有性能变量可批
+
+八条只读车道全部返回（`proposals.json` 8/8），**没有一条造出能过 1.03 的性能变量**：
+
+1. **调度/批处理**：门禁几何把这条车道拥有的一切 O(context)、O(vocab) 项都关掉了（`--no-prefix-cache` 让 `can_allocate`/`hash_blocks` 短路，`_needs_new_block` 是一次整数比较，`prepare_block_tables` 建的是 8×5 int32）。步时钟：b1 0.0465 ms / 94.88 ms、b8 0.0733 ms / 134.14 ms，`index ≤ 1.00039`；单 case 要 `10.86 ms` 才够 1.03，是本车道全部成本的 **148 倍**；同一把尺子给「删掉全部 Python」定价 1.0020。
+2. **注意力/KV**：`gates/133419` 定价的 18.17 ms 密集镜像**已经发了**（v011 / `ledger/172002`，b8 71.2455 → 79.2357 tok/s），`attention.py:318-339` 零拷贝读镜像，`:341-346` 的 paged gather **在门禁 b8 几何下不执行**（rows == min(512, 300 MiB/(160×229376)) = 8，stride 160 ≥ 144，identity rows，`index_select` 不跑）。镜像之后残余是 SDPA 5.11 + store 0.657 = 5.4–5.8 ms / 100.96 ms（5.3–5.7%），其中 88% 是一次融合的 `_scaled_dot_product_flash_attention_for_cpu`，实测替代方案更慢（contiguous 操作数差 8.30 ms）。**全删**是 `index 1.0199`，剩下唯一 bit-exact 的 hoist 是 0.105 ms = 1.0008。把 128.2 ms 当今天的步长来算，等于把已经发出去的节省**重复记一次**。
+3. **线性/GEMM**：prefill 对 `linear.py` 结构性免疫（`:99` 把面板分支限制在 rows ≤ 8，`:127` 让 rows=512 走普通 `F.linear`），所以线性候选必须满足 `r_b1*r_b8 ≥ 1.0927`；两个最好的已关闭测量相乘是 `r = 1.045×1.053 = 1.1004 → index ≈ 1.030`，**+0.7% 落在 1.75pp 的 A/A sd 里**；每一个**单独**的杠杆都 ≤ 1.019。
+4. **内存**：decode 每 b1 步写/拷 9.0 MB、每 b8 步 72.1 MB，几乎全是无法避免的算子输出。**全删**是 1.0008–1.0026（b1）/ ≤ 1.0128（b8，按悲观的 15 GB/s）；唯一真正可移除的重复是 b8 的面板 transpose+reshape（16 MB/步，`index ≤ 1.006`）。唯一 ≥ 3% 的拷贝形状是 b8 paged KV scatter（5.33 ms = 4.16%），闭门 #1。
+5. **采样**：计时窗口只有 `run()` 的尾巴（`bench_gate.py:143-171` 直接驱动 `engine.step()`，detokenizer 与 `server/` 不在窗口内）。尾巴 0.504 ms/步（prepare_decode 0.082 + prepare_sample 0.035 + sampler 0.357 含不可约的 0.217 argmax + schedule 0.024）= b1 步的 0.64%；除 argmax 全删是 1.0020，不可能的全删天花板是 1.0037。
+6. **方法学（本轮最好的缺陷，但不进本轮）**：`bench_cpu` 的 R=2 重复**不独立**——`build_prompts()` 在 rep 循环外只跑一次，同一批 prompt 反复灌进同一个长寿 engine，而 `Ctx.enable_prefix_caching` 默认 True。车道的证据是**相位分辨**的：S3/B1/L2048 两个 rep 步数完全相同，但 prefill `forward_ms` 3999.54 → 289.08 ms（13.8×），decode 却几乎不动（7647.5 vs 7624.5 ms）；S2/B16 2513.17 → 1004.50 ms。`BENCHMARK.md:130` 的「每场景 R 次独立运行」**在源头就是假的**。**零 tok/s**，且一行默认值翻转就会预测出 S2/B16 42.28 → 37.32（−11.7%）、S1/B8/T8 32.54 → 26.40（−18.9%）、S3/L2048 4.04 → 2.75（−31.9%），14 行里 13 行要动，而落地单位包含一份**完整的 `RESULTS.md` 重做基线**（7–13 分钟安静主机）——本轮**没有跑**那次重做，所以**发布预测出来的绝对值比发布已知过期的绝对值更糟**。记入携带，作为下一顺位。
+7. **正确性**：一个真的假接受——`mini_vllm/engine/sequence.py:41-46` 用 `isinstance(token, numbers.Integral)` 校验 prompt token，**会接受 bool**，而 pydantic 2.13.5 的 lax 模式把 JSON `true` 强转成 1，于是 `{"prompt":[true,5,false,6]}` 返回 200 并嵌入 `[1,5,0,6]`，而同一个 body 里的 `{"stop_token_ids":[true]}` 是 400。但**这个变量已经裁决过**：`benchmarks/ledger/225740.json` 记录它 APPROVED、然后被 1.03 的杠以 `perf_index 0.9952` 拒掉。重提一个已被拒的变量是不允许的；真正的问题在流程（纯正确性修复过不了性能杠），不在代码。
+8. **发布/审计（本轮批准）**：A83 现在**自己算** `estimator_comparison`。同一车道另外两条都明确不落地：`RUN_DIR_RE` 今天复算是 **1200 个门禁目录 / 1008 匹配 / 192 不匹配（191 个 `-rN` + `aa_calibration`）**，191 个 `-rN` **全部已有账本行**，放宽后要检查 1007 → 1198 个目录、拒绝 0 个、**0 个裁决翻转**，而 `:85-86` 把严格形状写成**有意为之**；A243 三态开张即 34 条新 advisory（521 → 555），本轮契约禁止改一条臂的状态集。
+
+**为什么批第 8 条而不是第 6 条**：第 6 条是真的测量缺陷，但它动的是**所有已发布的绝对值**（且变差），必须先重做 `RESULTS.md`；第 8 条是队列第一顺位、是**回归网而非补丁**、**在构造上不可能动任何一个 tok/s 数**，且**今天开张 0 finding**。唯一变量守卫生效：`git diff ffb7aa4f --stat` 只有 `scripts/check_evidence.py` 与一支新测试文件。
+
+#### 7.407.F 门禁读数与裁决
+
+**没有跑门禁。** `perf_index = 1.0` 是 `no_gate` 轮的哨兵值；`b8_tok_s = 78.7643590802359` 是 v011 冻结档的水平（`benchmarks/results/versions/v011/manifest.json` 的 `cases.decode_b8.candidate`），**不是本轮的测量**。`decision = rejected`（`no_gate` 约定），`failure_reasons: []`，`ver = -`，`main` 未动（仍在 `882232ae`），没有新的 `versions/` 快照。四件产物：`benchmarks/results/gates/002955/{no_gate,proposals,proposals_decision,pytest}.json`，账本行 `benchmarks/ledger/002955.json`。
+
+#### 7.407.G 时间盒与读数
+
+锁在 **00:29:55** 取得，这一轮跑过了 10 分钟的时间盒，超出的部分是**整轮测试套件 + 文档组 + 审计**这三步的实际耗时，账本行与本节都如实写明，锁在本行之后释放。**没有为了塞进时间盒而跳过任何一步**：套件只跑一次、跑在最终字节上，跑的时候没有任何车道、微基准或门禁进程活着（`A6` 顺序：套件 → 账本行 → 四件产物 → publish 重建投影 → 文档组 → runbook → 审计 → 提交）。
+
+读数：整轮套件见 7.407.I（`dsh_output/cycle-002955/pytest_full.log`，baseline 5081 + 5 条新测试）；文档组（`test_check_evidence.py`、`_doc_links.py`、`_document_references.py`、`_markdown_table.py`）在 **publish 之后**跑；审计在最终字节上跑。
+
+#### 7.407.H 携带与下一步第一顺位
+
+**携带（未批、未变）**：`bench_cpu` 的重复独立性（**要连 `RESULTS.md` 一起重做**，下一顺位）；注意力 paged gather 探针，以及 `gates/230536` 车道 a 那条用**过期 1336 ms TTFT** 换算出的 prefill-SDPA 节省（真实 TTFT 约 876.6 ms，是这条车道最后一个没重测的臂）；文档真话（`linear.py:38-43` 把 4/8 面板顺序写成与形状无关、rows==1 实测相反；`linear.py:101-105` 用一条**从不碰缓存**的 tied-head 重绑来论证 `data_ptr` 缓存，`embed_head.py:72` 根本不传 cache；`linear.py:82-83` 的数字对不上现场 16.47/13.05 ms；`config.py`；`platform.py:255`；本文件 `:8812`）；`prelease_publish.py:87` 的 `RUN_DIR_RE`（潜伏 fail-open，0 个裁决翻转，`:85-86` 记为有意为之）；A243 三态（521 → 555，本轮契约禁止）；以及**读这一块时顺手发现的一处引用错**：`docs/CLOSED_DOORS.md:304` 与 `gates/072010/calibration_options.py:5,63` 把 `estimator_comparison` 记在 `115006` 名下，而那份产物里没有这个键（`grep -rl` 只在 `aa_calibration/summary.json` 里找到，由 `34e3130e` 加入）。
+
+**下一步第一顺位**：`bench_cpu` 的重复独立性——每 rep 一个 engine、丢弃 warm-up、S1–S3 显式 `enable_prefix_caching=False`、用真中位数替换 `values[len // 2]`，然后整份 `RESULTS.md` 重做基线。它是本轮唯一一条**测量诚实性**缺陷，且与 tok/s 无关（`run_gate` 本来就传 `--no-prefix-cache`），所以不需要门禁轮也能落地。次顺位：`per_case_null` 的同一族复算（它是另一条主张，属于它自己的一轮）。
+
+#### 7.407.I 最终字节上的审计：517 → **517**，0 条 A83 drift
+
+这一轮**必须**不动读数：新 replay 今天 0 drift，所以 `ERRORS: 0 (0 baselined, 0 new); WARNINGS: 517; RESULT: PASS` 必须逐格与基线一致，只多一行汇总 `aa-calibration: 1 file, 47 identities, 0 drift`（以前 35 条）。`A83-aa-calibration-drift` 行数必须是 **0**。读数一旦动了，说明我改坏了别的东西，而不是说明这条臂有用——这正是这类「回归网」轮唯一诚实的验收方式。**没有动 `scripts/evidence_baseline.json`**：517 条 warning 必须继续被解释，不能被祖父化。
+
+#### 7.407.J 定型读数（都在最后一次 publish 之后）
+
+- 整轮套件：**`5086 passed, 1 xfailed, 1 warning in 1285.65s (0:21:25)`**（`pytest_full.log`；baseline 5081 + 5 条新测试 = 5086）
+- 文档组：**`89 passed in 180.84s (0:03:00)`**（`quartet.log`，在 publish 之后跑）
+- 审计：**`ERRORS: 0 (0 baselined, 0 new); WARNINGS: 517; RESULT: PASS`**，`aa-calibration: 1 file, 47 identities, 0 drift`，`A83-aa-calibration-drift` 行数 **0**（`audit.log`）
+
+**记账顺序：账本行改字 → 必须重跑 publish（7.406.J 的同一条规则）**。这一轮的账本行先按「套件已跑、文档组与审计未跑」落盘，publish 之后才拿到 `89 passed` 与 `ERRORS: 0 … WARNINGS: 517`，于是 notes 又改了一次——改完立刻重跑 `prelease_publish.py --run-id 002955`（幂等），再在新投影上跑文档组与最终审计。教训不变：**账本行只要动过一个字，publish 必须再跑一次，文档组与最终审计都要排在最后一次 publish 之后**。
