@@ -106,7 +106,8 @@ def test_ordinal_and_endpoint_are_bound(tmp_path):
     assert "summary.cumulative" in rep[0]["msg"]
 
 
-def test_missing_board_is_unreadable(tmp_path):
+def test_missing_board_is_silent(tmp_path):
+    """No board at all is not this arm's finding: the tree simply never published."""
     root = tmp_path / "benchmarks"
     (root / "ledger").mkdir(parents=True, exist_ok=True)
     (root / "results" / "dashboard").mkdir(parents=True, exist_ok=True)
@@ -114,7 +115,32 @@ def test_missing_board_is_unreadable(tmp_path):
     assert rep == []
     assert counts == [0, 0, 0, 0, 0]
 
-    (root / "results" / "dashboard" / "dashboard.json").write_text('{"cycles": []}')
-    rep, counts = _scan(root)
-    assert rep == []
-    assert counts[4] == 1
+
+def test_empty_cycles_is_unreadable(tmp_path):
+    """A board that exists but names no row is unreadable, not a skip."""
+    rep, counts = _scan(_tree(tmp_path, {"cycles": []}))
+    assert [r["check"] for r in rep] == ["A33-dashboard-chain-unreadable"]
+    assert counts == [0, 0, 0, 0, 1]
+    assert "cycles" in rep[0]["msg"]
+
+
+def test_truncated_board_is_unreadable(tmp_path):
+    """The 40000-byte bite: json.load fails, and the chain was compared with nothing."""
+    board = _board(SPEC)
+    tree = _tree(tmp_path, board)
+    path = tree / "results" / "dashboard" / "dashboard.json"
+    path.write_text(json.dumps(board)[:40000][:-12])
+    rep, counts = _scan(tree)
+    assert [r["check"] for r in rep] == ["A33-dashboard-chain-unreadable"]
+    assert counts == [0, 0, 0, 0, 1]
+    assert "not readable JSON" in rep[0]["msg"]
+
+
+def test_non_object_row_is_unreadable(tmp_path):
+    """One corrupt row must not cost the other rows their verification."""
+    board = _board(SPEC)
+    board["cycles"][1] = "900001"
+    rep, counts = _scan(_tree(tmp_path, board))
+    assert [r["check"] for r in rep] == ["A33-dashboard-chain-unreadable"]
+    assert "1 of 3 rows" in rep[0]["msg"]
+    assert counts == [1, 2, 7, 7, 1]
