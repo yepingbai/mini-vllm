@@ -41738,3 +41738,125 @@ live-chain           [1, 3693, 3693, 0]
 最后一笔也是同一类，一并记下来：`no_gate.json` 的 `baseline` 是在**重算投影之后**才改的，于是 `gate_registry.json` 的摘要立刻落后于它汇总的账本行，最终字节上的第一次 doc 组整跑被 `A44-registry-digest-drift` 拦红（`2 failed, 87 passed in 177.27s`，两条都是 `tests/test_check_evidence.py` 的 `test_repo_gate_dirs_pass` / `_exit_zero`；那一版日志被随后的通过版复跑覆盖了，红读数只留在本节这段引文里，不补造）；再跑一次 `prelease_publish.py --run-id 201416`（幂等，2.7 s）把投影对齐到新字节后，`tests/test_check_evidence.py -k repo_gate_dirs` 单跑 **2 passed in 176.08s**，随后整组复跑 **89 passed in 176.77s（wall 182.71s）**。顺序上的教训与 7.403.H 开头那条是一回事：**工件要在最后一次 `prelease_publish.py` 之前定稿**，投影之后再改动工件，红的是摘要臂（A44），不是内容臂。
 
 这一段是在它所引用的那次 doc 组复跑之后才写的，所以它的字节没有被那次复跑覆盖；交卷前还有一次在最终字节上的 doc 组整跑作为最后一道，读数以 `dsh_output/cycle-201416/quartet_final2.log` 为准，`check_evidence.py` 的同一道以 `dsh_output/cycle-201416/audit_final3.txt` 为准。
+
+### 7.404 cycle 214357 — 那 280 MiB 的密集镜像从来没记在它兄弟的预算上：001511 那笔 `exit 137` 换到本轮的树上（内存正确性轮）
+
+| 位置 | `mini_vllm/engine/model_runner.py:245-257`（自动定容分支）与 `:294-327`（镜像分配） |
+| 修前 | `budget = int(available_memory_bytes() * min(0.5, config.gpu_memory_utilization))`，随后 `config.num_kvcache_blocks = min(worst_case, budget // block_bytes)`；同一函数链上的 `allocate_kv_mirror()` 又按 `MIRROR_BUDGET_MB_DEFAULT = 300` 独立分出一块密集镜像（`max_num_seqs=8`、`MINI_VLLM_KV_MIRROR_MAXLEN` 未设时实测 **280 MiB**），**没有任何一行把这个字节数记进上面那个 `budget`** |
+| 后果 | 在一个「模型加载后剩余 headroom 小于镜像」的 scope 里，引擎按预算定容完分页池、再把镜像叠上去，于是**预留得比 cgroup 允许的还多**，进程被 SIGKILL（`exit 137`），**没有 traceback、没有 `RuntimeError`、没有一行日志说它为什么死**——这正是 `benchmarks/ledger/001511.json` 记下的现场（3 GiB cgroup v2 scope） |
+| 为什么危险 | 它是 fail-closed 世界里的一个 fail-silent：引擎在应该**立刻**说「`gpu_memory_utilization` 定得太大」的地方，选择把整台机器拖进 OOM killer，而 OOM killer 的判决书上不写函数名。更糟的是它**只在紧 scope 里出现**，而紧 scope 正是别人部署时会用到的形状；宽 scope 上它一直是「碰巧没事」 |
+| 归属 | 修前就有的缺陷，不早于 `allocate_kv_mirror` 引入镜像的那一轮；第一次被量到是 cycle **001511**（`bench-dev-improved-001511-agent1`，提交 `ebd04ecf`），那一轮**判 rejected**、分支从未合并，`benchmarks/ledger/001511.json` 把「把镜像记进预算」写成它自己的下一步 |
+
+#### 7.404.A 缺陷的形状：一次 SIGKILL，两笔预留，零行日志
+
+这一轮没有去找新的性能变量，而是把上一笔被拒的**正确性**工作从死分支上取回来。取回的理由不是「它看着对」，而是它的现场是可复现的三个数：
+
+- **3 GiB**：cgroup v2 的 `MemoryMax`，`available_memory_bytes()` 读到的手上余量；
+- **280 MiB**：模型加载后真正还能安全分配的 headroom，也是 `_kv_mirror_plan()` 在 `max_num_seqs=8`、默认窗口下要的字节数；
+- **137**：SIGKILL 的退出码，进程**没有机会**抛异常。
+
+代码上的因果链只有三行，读一遍就闭合：
+
+1. `:251`：预算 = `util × available`，除 `block_bytes` 得块数——这里**只有分页池**在花钱；
+2. `:294`：`allocate_kv_cache()` 紧接着调 `self.allocate_kv_mirror(num_kv_heads, head_dim)`；
+3. `:312-318`：镜像按 `budget_mb = 300`（或 `MINI_VLLM_KV_MIRROR_MB`）算 `rows`，`torch.empty((2, layers, rows, stride, kv_heads, head_dim))`——**这笔钱从来没进过第 1 步的分母**。
+
+于是「预算」这个词在两个函数之间是**两种口径**：分页池按 `util × available` 定容，镜像按一个固定 300 MiB 的独立额度定容，两者相加可以超过 `available`。宽 scope 上相加也还在余量内，所以这个缺陷只能靠**紧 scope** 暴露；一旦暴露，形状就是 OOM kill 而不是异常。
+
+**本轮没有重新测这个 OOM**：3 GiB cgroup 要在容器里重放，那不是本仓库的测试面；001511 的账本行是这份证据的所有者，本轮做的是把**代码**改对，并用一支不依赖 cgroup 的单测把「和 ≤ util × available」这条不变量钉住（见 7.404.C）。
+
+#### 7.404.B 修法：把镜像计划提成纯函数，再从预算里扣掉它
+
+一处语义，两个动作：
+
+1. **提出纯函数**：`ModelRunner._kv_mirror_plan(num_kv_heads, head_dim) -> tuple[int, int, int]`，返回 `(stride, rows, bytes)`，或 `(0, 0, 0)`。函数体就是原来 `allocate_kv_mirror` 前半段那几行：`enforce_eager` 守卫、`MINI_VLLM_KV_MIRROR_MB`、`MINI_VLLM_KV_MIRROR_MAXLEN`、`max(1, min(stride, max_model_len))`、`rows = min(max_num_seqs, budget // (stride * per_token))`、`rows < 2` 的拒绝。**一个数都没改**，只是把「计划」从「执行」里分出来。
+2. **先扣再除**：`allocate_kv_cache()` 在 `budget` 算出来之后、除以 `block_bytes` 之前，插入 `budget = max(0, budget - self._kv_mirror_plan(num_kv_heads, head_dim)[2])`。于是「分页池 + 镜像 ≤ util × available」成为**恒等式**，而不是一句愿望；紧 scope 上块数会相应变少，少到 0 时既有的 `RuntimeError`（消息里点名 `gpu_memory_utilization`）就会在**分配之前**说出来，而不是让 OOM killer 事后说。
+
+`allocate_kv_mirror()` 现在只负责后半段：`stride, rows, _ = self._kv_mirror_plan(...)`，`rows < 2` 直接 return，然后 `self.mirror_stride, self.mirror_seqs = stride, rows` 与 `torch.empty(...)`。**镜像的形状、dtype、布局、环境变量语义、`rows < 2` 的拒绝条件全部逐字不变**——这一点由既有的 `tests/test_kv_mirror_budget.py`、`test_kv_mirror_alloc.py`、`test_kv_mirror.py`、`test_kv_mirror_mixed_length.py` 与本轮新增文件一起钉住（`35 passed in 1.83s`）。
+
+**一处必须说出来的改动**（写进 `proposals_decision.json` 的 `amendment`）：抽出计划时，`if not self.enforce_eager:` 变成了 `if not getattr(self, "enforce_eager", False):`。这不是纯重构：计划现在会从 `allocate_kv_cache()` 里被调用，而那个时点上属性缺失的含义应该是「计时路径上没有镜像」，不是 `AttributeError`。行为只在「属性不存在」这一种情况下不同（原来是抛，现在是当镜像关闭），而该属性在 `__init__` 里无条件设置，所以真实路径上零差异；把它写出来是为了让 diff 不被读成一次纯搬家。
+
+**没动的**：`num_kvcache_blocks` 显式指定时的分支（`bench_gate` 就是这一支）、CUDA 路径、`block_bytes`/`worst_case` 的算法、镜像的 `(2, layers, rows, stride, kv_heads, head_dim)` 形状、任何阈值与任何环境变量。
+
+#### 7.404.C 红先、见证，以及「宽 scope 上必须逐字不变」
+
+**红先**（基线字节 `3154ec5c` 上的 `model_runner.py`，新测试文件不动）：`python -B -m pytest -q tests/test_kv_budget_charges_mirror.py` 实测 **`2 failed, 1 passed in 0.18s`**——`test_tight_scope_is_never_sized_past_its_limit` 红在「预算定容后，池 + 镜像超过 `util × available`」这条断言上（修前定容根本不看镜像），`test_when_the_budget_binds_the_mirror_is_still_charged` 红在「预算已经花光时镜像仍然按 300 MiB 全额分」这条断言上；剩下那条修前就绿（宽 scope 上块数与镜像都不该变，这正是本轮的「逐字不变」见证）。补丁字节上同一个文件 **`3 passed in 0.13s`**，KV/镜像邻近文件（`test_kv_mirror_budget.py`、`test_kv_mirror_alloc.py`、`test_kv_mirror.py`、`test_kv_mirror_mixed_length.py`、`test_kv_budget_charges_mirror.py`、`test_attention_kv.py`、`test_block_manager.py`）合计 **`35 passed in 1.83s`**。
+
+**测试为什么不是「断言自己刚写的那行」**：`test_tight_scope_is_never_sized_past_its_limit` 用 monkeypatch 换掉的是 `available_memory_bytes()`，**不是** `budget`——它把 cgroup 会说的话模拟成一个很小的 `available`，然后断言的是那条**属性**：`config.num_kvcache_blocks * block_bytes + mirror_bytes <= util * available`，并把 `mirror_bytes` 取自 `_kv_mirror_plan()[2]`（与池共用同一个口径）；紧到连一块都放不下时，断言 `RuntimeError` 的消息里出现 `gpu_memory_utilization`。这样它钉的是「两笔预留之和守住预算」，而不是「我新加的那次减法被调用了」——修法换成任何等价的记账方式，这条测试仍然成立。
+
+**宽 scope 上的逐字不变**由第三条用例与七个既有文件共同承担：`available` 很大时 `_kv_mirror_plan()` 返回的 `(stride, rows)` 与旧代码算出来的同两个数，`torch.empty` 的 shape/dtype 不变，`rows < 2` 时仍然拒绝，`MINI_VLLM_KV_MIRROR_MB=0` 仍然等于关闭镜像。**镜像的字节数没有变**——这正是 7.404.D 里那条「不构造任何 tok/s 变量」的说法能被检查的原因：变的是**谁记账**，不是**记多少**。
+
+#### 7.404.D 为什么是 no_gate 轮：本轮没有变量可测，也不该假装有
+
+两个独立的理由，各自都足够：
+
+1. **门禁根本不走被改的那条分支**。`benchmarks/bench_gate.py` 在构造引擎前把 `config.num_kvcache_blocks = 256` 钉死，于是 `allocate_kv_cache()` 里 `if config.num_kvcache_blocks <= 0:` 的自动定容整段**不执行**，`:251-257` 那三行（本轮真正改的语义）在门禁的任何一个 case 里都是死代码，`_kv_mirror_plan` 也不会在那条路径上被调用。镜像本身在门禁里照样分配——**本轮的改动保证它分配得与修前逐字节相同**（同一 `rows`、同一 `stride`、同一 shape）。
+2. **它是正确性轮，不是性能轮**。`perf_index` 记 1.0 的含义是 **NOT MEASURED**，不是「测了没变」。要让「测了没变」成立，得跑一次门禁并在噪声里读出 1.0，那既浪费 4 轮 × 3 case 的机时，又把一个**没有被测量的问题**伪装成被测量过的答案。
+
+**`timed_path_untouched` 写 `false`，不是 `true`。** `mini_vllm/engine/model_runner.py` 是计时路径上的文件，它**动了**；诚实的写法只有 `false`。这不是第一轮这么做：`gates/002315`（`layernorm.py`）、`044045`（`detokenizer.py`）、`103610`（`linear.py`）、`152355`（`sampler.py`）、`163446`/`172746`（`llm_engine.py`）、`175339`（`block_manager.py`）、`200001`（含 `model_runner.py`）、`234634`（`attention.py`）都是引擎文件动过而 `timed_path_untouched: false` 的先例。A243 只对**恰好为 `true`** 的行做 parity 校验，A5 只查它是不是布尔，所以 `false` 是 schema 合法且审计干净的写法；`timed_path_proof` 里则逐条写明「哪个文件动了、为什么被改的分支不在任何 case 里、为什么镜像字节数不变」——那四条不是套话，是本轮可被复核的边界。
+
+#### 7.404.E 八条车道：为什么这一轮只批了一条，而且批的不是性能
+
+八条只读车道全部返回（`proposals.json`），逐条的算术上限如下（单 case 需要 `1.09273`，混合口径需要 `perf_index ≥ 1.03`，估计器四轮 MDE 是 `1.0423`）：
+
+| 车道 | 提案 | 上限 / 结论 |
+| --- | --- | --- |
+| 1 scheduler/batching | `214357-sched-abstain` | 整段 host Python（schedule + postprocess + block-manager）实测 **0.0285 ms**／b8 步（106.5 ms）、b1 步（57 ms）⇒ `perf_index ≤ 1.0003`，比单 case 门槛低三个数量级。**车道自己 abstain** |
+| 2 attention/kv | `214357-attn-kvstore-index` | 镜像写入 `index_copy_` → `index_put_(accumulate=False)` + 预置 index 张量：b8 上 0.71–0.79 ms/step，最好一轮 delta ≈1.3 ms ⇒ `r_b8 ≤ 1.0124`、`perf_index ≤ 1.0041`，**低于 1.03，也低于 MDE** |
+| 3 linear/lm-head | `214357-linear-panel-comment` | 只有注释：`linear.py:40-47` 把 CLOSED_DOORS #5 量到的面板顺序写反了（52.4 vs 64.6 GB/s）——**文档真话，不动一个可执行字节** |
+| 4 memory/kv | **`214357-mem-mirror-budget-charge`** | **批准**：镜像记账，门禁分支不可达、镜像字节数不变，无 tok/s 声称 |
+| 5 correctness/verifier | `214357-a131-reach` | A131 的 `min`/`max` 分母差：全档 129 文件 / 1548 case 里 **0 条不等宽** ⇒ `index = 1.000` 精确（今天改与不改同数） |
+| 6 benchmark/measurement | `214357-bench-preemptions` | `bench_cpu.py:665/:680/:845-851` 的 `preemptions` 口径不一致：**只改日志口径**，任何 case 的步时都观察不到 |
+| 7 release/audit | `214357-a318-premise` | A318 的前提被自己证伪：**305 条臂里 0 条声明 slug 集合**，字面等值形态今天会打 **27 条**兄弟交叉引用，own-id 形态则空转 |
+| 8 release/audit | `214357-a318-docstring-codes` | 同一条臂的另一面：宁可要 A318 也不要放宽 `RUN_DIR_RE`（后者只是守卫计数 1004/1196 → 1195/1196，0 条新拒绝） |
+
+第 4 条是本轮的**唯一变量**，理由与 001511 的账本行一致：它不是「还没测的性能」，是**已经被测到的失败**（`exit 137`），而修法可证明地不触碰门禁路径。批一条、其余七条**为了本轮**拒（不是永远拒）——`proposals_decision.json` 里逐条写明理由，`no_gate.json` 的 `deferred_findings` 保留它们的下一步形状。
+
+**自己复核第 7/8 条**（没有直接采信车道）：临时 AST 扫描 `/tmp/r214357_a318.py` 读出 **304/305 条臂有 docstring 主导的 id**、**19 条臂提到一个自身编号的 code**、`LOOSE_DEAD_ARMS 0 / STRICT_DEAD_ARMS 0`——与车道结论一致，且说明 201416 之后这个族**今天是空的**，所以 A318 只能作为 0 finding 的回归网进，不能作为「修 27 条假红」的补丁进。
+
+#### 7.404.F 门禁读数与裁决
+
+- **`decision: rejected`**，`passed: false`，`failure_reasons: []`——`rejected` 在这里的含义是「本轮没有性能准入」，不是「改动是错的」：改动随分支落地，账本行如实记 `rejected`。
+- **`perf_index: 1.0` = NOT MEASURED**；没有跑 `run_gate.py`，没有 4 轮、没有 12 条 golden。
+- **`b8_tok_s: 78.7643590802359`** 沿用冻结的 `v011` 水平（`benchmarks/results/versions/v011/manifest.json` → `cases.decode_b8.candidate`），**不是本轮读数**；`ver=-`（no_gate 轮不产新版本快照）。
+- **`kind: no_gate`**，`no_gate.json` 23 个键，与 `pytest.json` / `proposals_decision.json` 三份互相自洽（A242 `A242-gate-suite-pair` 读 `test_suite` 与 `pytest.json` 的一致性）。
+- **`main` 未被触碰**（仍是 `882232ae`），本轮只动 `prerelease` 线上的分支。
+
+#### 7.404.G 时间盒与读数
+
+锁在 **21:43:57** 拿到，本节定稿于 **22:23**，从拿锁到本节定稿约 **约 40 分钟**，**远超 30 分钟的时间盒**——如实记，不美化。超时来自三笔实数：八条只读提案车道的派遣与回收、一次**最终字节**上的全量套件（5075 passed，1270.06 s（0:21:10）），以及 A6 顺序里那份必须在全量之后才跑的 doc 组与整份审计。锁在期间持续心跳（`scripts/cycle_guard.py heartbeat --run-id 214357`），释放在本节之后。
+
+**全量**：`python -B -m pytest -p no:cacheprovider -q tests/`，**5075 passed, 1 xfailed, 1 warning in 1270.06s (0:21:10)**，日志 `dsh_output/cycle-214357/pytest_full.log`，读数同时写进 `benchmarks/results/gates/214357/pytest.json`。这一次跑的是**最终代码字节**，且在**本轮门禁目录缺席**时跑（A6 顺序：套件 → 账本行 → 工件 → 投影 → doc 组）。`5075 = 5072 passed（上一轮）+ 3 条净新增`（全部在新的 `tests/test_kv_budget_charges_mirror.py` 里），`baseline` 字段写的是上一轮真正 **passed** 的数 `5072`（不是 collected——201416 的 `A240-pytest-new-tests` 就是在这个字段上红过一次，教训留在 §7.403.H）。跑的期间没有车道、微基准或门禁进程在跑。
+
+**doc 组**（A6 顺序：账本行与投影重算之后）：`tests/test_check_evidence.py`、`_doc_links.py`、`_document_references.py`、`_markdown_table.py` = **89 passed in 179.72 s（wall 185.65 s）**，日志 `dsh_output/cycle-214357/quartet_final.log`。
+
+**审计**：`python3 scripts/check_evidence.py` 的整跑读数写在 §7.404.I——本节先于那次整跑定稿，所以数字不在这一段里，而在下一段里。
+
+#### 7.404.H 携带与下一步第一顺位
+
+**本轮批准并落地的**：`214357-mem-mirror-budget-charge`——镜像记账进 CPU 自动定容预算；`_kv_mirror_plan()` 成为纯函数；紧 scope 从 SIGKILL 变成点名 `gpu_memory_utilization` 的 `RuntimeError`；镜像字节数与布局逐字不变。
+
+**携带（未批、未变）**：A318 作为 **A286 扩展**（带兄弟交叉引用豁免，今天开张 0 finding）；attention 的 `index_copy_` → `index_put_`（`index ≤ 1.0124`，需要更肥的变量才够 1.03）；A131 的 `min`→`max`（全档 0 条不等宽，`index = 1.000`）；`prelease_publish.py:87` 的 `RUN_DIR_RE`；`bench_cpu.py` 的 per-point `preemptions`；A243 三态（521 → 555，本轮契约禁止）；文档真话（`linear.py:40-47` 与 `:96-97`、`embed_head.py:70-71`、本文件 `:8812`、`config.py:83-86` vs `:93-97`）；看板 `cv_max` 六格 vs 门禁十二格；`platform.py:255` 无参 `is_cuda()` 死守卫。
+
+**下一步第一顺位**：**A318 作为 A286 扩展**落地为 0 finding 回归网（前提是 201416 之后死承诺族为空，且必须带兄弟交叉引用豁免，否则今天就是 27 条假红）——它是本轮第 7/8 条车道合并后的结论，也是 001511 那笔账在本轮结清之后、队列里唯一一条「机制而非补丁」的活。
+
+**已关死的门**：与 `7.402.F`／`7.403.F` 同一张表（量化/bf16、oneDNN、THP、packed bmm 操作数、转置权重、RoPE、`torch.compile`、手写 causal attention、prefix cache、池化中位数估计器、mirror 预算钳制、KV-scatter 融合、greedy 采样元数据、`.contiguous()` 去除、融合/分块 argmax、`SamplingParams` 开销、线程/亲和性/OMP 旋钮、scheduler/block-manager 的 Python 工作、`_BMM_PANELS` 8→32、b1 LM-head 面板加宽、block-table 升序 run、M=8 行拆分、分配器环境变量、split-K/行拆 GEMV、`is_causal=True` on decode、prefill 首次触页、head-major KV mirror 重排），本轮没有一条被重新打开。
+
+#### 7.404.I 最终字节上的审计：521 → **517**，以及这个 -4 是怎么来的
+
+**读数**：`python3 scripts/check_evidence.py` 在最终字节上 **ERRORS: 0 (0 baselined, 0 new); WARNINGS: 517; RESULT: PASS**，整跑 **80.7 s**，日志 `dsh_output/cycle-214357/audit_final2.txt`。**比 521 基线少 4 条**，所以「与基线逐字节一致」这句话本轮**不成立**，本节就是交代它为什么不成立、以及为什么这不是放宽基线。
+
+**-4 的来源：本轮落地的文件，正好是 `gates/001511` 当年承诺却没有交付的那个文件。** 001511 的 `no_gate.json` 与 `pytest.json` 里点名了三支测试、一个文件名：`tests/test_kv_budget_charges_mirror.py`，节点 id 分别是 `test_kv_pool_plus_mirror_stays_inside_the_cpu_budget`、`test_tight_scope_is_never_sized_past_its_limit`、`test_when_the_budget_binds_the_mirror_is_still_charged`。那一轮的分支从未合并，于是树上一直挂着四条**针对一条旧记录**的告警：
+
+- `A50-changed-file-missing` **42 → 41**：001511 声明了一个不存在的路径；
+- `A57-new-test-file-missing` **126 → 123**：它 credited 的三个节点 id 一个都不存在（每支一条）。
+
+本轮把 001511 的提交 `ebd04ecf` 移植过来，**顺手把那个文件名和三支测试原样带来了**（同一个缺陷、同一份红先证据，名字是从原提交里取的，不是为消警告起的），于是四条告警一起消失：文件存在了，三支测试也存在了。**这不是给旧记录开脱，是把旧记录欠的账还上**——A50/A57 读的是「声明的路径/节点在当前树上存不存在」，本轮让它们存在了，而且存在的那三支测试**正是**那三支。
+
+**本轮自己开过一条告警，已修掉而不是被豁免。** 第一次整跑（`audit_final.txt`）读 **518**：`A306-ledger-timestamp` 报 `benchmarks/ledger/214357.json:4` 的 `created_at` 写成 `2026-12-14T22:14:16`，没有时区偏移——是我自己的手误（`strftime("%z")` 用在 naive `datetime.now()` 上得到空串）。修法是把这一行重打成 `2026-12-14T22:19:31+0800`（本轮确实跑在 +0800），**改完之后重算投影**（`prelease_publish.py --run-id 214357`，幂等，2.7 s，只重写 `GATE_REGISTRY.md`），再整跑得到 517。518 到 517 的那 1 条就是它；`A306` 在树上还剩 1 条（`084008.json`，修前就有，不属于本轮）。
+
+**所以三份读数的关系是**：`521（基线，201416 交付字节）− 4（001511 欠账还清）+ 1（我自己的时间戳手误）− 1（同一手误修掉）= 517`。**ERRORS 仍是 0 (0 baselined, 0 new)**：少掉的四条是**别人的旧欠账**，多出的一条是**我自己的**且已修，没有一条被加进 `scripts/evidence_baseline.json`——本轮没有动那份文件的一个字节。
+
+**最终字节上的 doc 组**：因为账本行与本节在第一次 doc 组之后又改过，交卷前在最终字节上**又整跑一次** doc 组，读数 `dsh_output/cycle-214357/quartet_final.log`：**89 passed in 178.75s（wall 184.77s）**。审计的同一道以 `audit_final3.txt` 为准（它在本节写到树上之后、最后一次 doc 组之前整跑，读数与 `audit_final2.txt` 相同，都是 517；`audit_final.txt` 518 是修时间戳之前那次，`audit_final2.txt` 517 是修完之后、本节之前那次，三份都留在原地，不删、不改）。
+
+**一条口径教训（写在这里给下一轮）**：`WARNINGS` 的数量**不是**一个只能保持不变的量——本轮它**降了 4**，而合同里真正的红线是 `ERRORS: 0 (0 baselined, 0 new)` 与「没有新增告警被塞进基线」。下一轮若再看到数字动了，先按 check 名逐族 diff（本轮：A50 −1、A57 −3、A306 +1 后 −1，其余各族逐条相同），再决定这是欠账还清还是新开红灯；**不要**为了让数字好看去改基线，也**不要**因为数字变了就当成回归。
