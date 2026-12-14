@@ -1,0 +1,47 @@
+{
+ "cycle": "214357",
+ "run_id": "214357",
+ "kind": "no_gate",
+ "branch": "bench-dev-improved-214357-agent1",
+ "base_sha": "3154ec5cf3a79e09ebbb6716fe94d148390d7c7f",
+ "approved_proposal": "214357-mem-mirror-budget-charge",
+ "decision": "rejected",
+ "passed": false,
+ "perf_index": 1.0,
+ "b8_tok_s": 78.7643590802359,
+ "b8_basis": "unchanged; the accepted v011 level = benchmarks/results/versions/v011/manifest.json cases.decode_b8.candidate (78.7643590802359 tok/s). No gate was run this round, so this is the frozen version's number, not a measurement.",
+ "one_variable": "Whether the dense KV mirror is charged to the same CPU auto-size budget it is a sibling of. `allocate_kv_cache()` sized `config.num_kvcache_blocks` as `int(available_memory_bytes() * min(0.5, gpu_memory_utilization)) // block_bytes` and then `allocate_kv_mirror()` handed out an independent tensor of up to `MIRROR_BUDGET_MB_DEFAULT` (300) MiB on top of it (280 MiB measured at `max_num_seqs=8`, `MINI_VLLM_KV_MIRROR_MAXLEN` unset). The mirror plan is now a pure function, `ModelRunner._kv_mirror_plan()` -> `(stride, rows, bytes)`, and the sizer subtracts `[2]` before dividing by `block_bytes`, so the two allocations fit `util * available` or the engine raises `RuntimeError` naming `gpu_memory_utilization` instead of being SIGKILLed. Nothing else moves: the mirror is byte-identical in size and layout when it fits, the explicit-block path is untouched (`bench_gate` pins `num_kvcache_blocks=256`, so the branch this edits is not on the gate path at all), and the CUDA path is untouched.",
+ "reason": "no_gate round (memory-correctness variable, ported from the rejected round 001511): perf_index 1.0 means NOT MEASURED. TL approved exactly one of the eight proposals -- 214357-mem-mirror-budget-charge -- because it repairs a defect with an observed production shape (cycle 001511 died with exit 137 on a 3 GiB cgroup v2 scope while reserving a 280 MiB mirror no code charged to the budget) and because it is provably off the gate path, so it cannot move a tok/s reading. Seven lanes were rejected for this round: none constructed a performance variable above the 1.03 bar (best ceilings: attention 1.012, host Python 1.0001, A131 1.000) and three were measurement-only or documentation-only.",
+ "approved_as_filed": true,
+ "amendment": "None on the logic; one amendment on scope. The lane filed the port as written in ebd04ecf, which also replaced `if not self.enforce_eager:` with `if not getattr(self, \"enforce_eager\", False):` inside the extracted plan. The TL kept it because the extraction makes the plan callable from `allocate_kv_cache()`, where a missing attribute must mean \"no mirror on the timed path\" rather than an AttributeError, but recorded it here so the byte diff is not read as a pure refactor. Everything else landed as filed: same env vars, same clamps, same `rows < 2` refusal, same tensor, same explicit-block path.",
+ "rejected": [
+  {
+   "proposal_id": "214357-sched-abstain",
+   "why": "closed: deleting 100% of scheduler + postprocess + block-manager is <=1.0003 index (0.0285 ms of a ~100 ms step), ~370x short of the 1.09273 single-case requirement."
+  },
+  {
+   "proposal_id": "214357-attn-kvstore-index",
+   "why": "closed for this round: `index_copy_` -> `index_put_` reads index <=1.0124 on b8 / <=1.0041 on the product, under the 1.03 bar and under the 4-round MDE 1.0423."
+  },
+  {
+   "proposal_id": "214357-linear-panel-comment",
+   "why": "deferred: a comment that reverses a measured ordering; no executable byte and no tok/s variable."
+  },
+  {
+   "proposal_id": "214357-a131-reach",
+   "why": "deferred: min-vs-max denominator is a real defect but index 1.000 today (0 of 129 artifacts and 0 of 1548 cases have unequal widths); better as its own verifier round."
+  },
+  {
+   "proposal_id": "214357-bench-preemptions",
+   "why": "deferred: measurement-only bookkeeping inside the harness; cannot ride a round and cannot move a case."
+  },
+  {
+   "proposal_id": "214357-a318-premise",
+   "why": "rejected on its premise: 0 of 305 arms declare a slug set, so the literal form fires 27 cross-reference rows and the own-id form is vacuous; defer as an A286 extension."
+  },
+  {
+   "proposal_id": "214357-a318-docstring-codes",
+   "why": "deferred with 214357-a318-premise (same arm, other comparison form); preferred over widening RUN_DIR_RE, which is guard-count-only with 0 new refusals."
+  }
+ ]
+}

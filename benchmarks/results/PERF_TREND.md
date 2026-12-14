@@ -7,7 +7,7 @@
 
 - 最近 accepted：`033005`，perf_index **1.100**
 - 累计 accepted 倍数（几何链乘，非端到端）：**2.837×**——11 版逐轮同轮 ABBA 比值连乘，非端到端 A/B；端点实测 2.01×（95% CI 1.90–2.11，gates/204001）
-- accepted / 总轮次：**11 / 1232**
+- accepted / 总轮次：**11 / 1233**
 - 最新 B1：**15.94 tok/s**；B8：**78.76 tok/s**；prefill512 TTFT：**902 ms**
 
 ## perf_index 曲线
@@ -1329,6 +1329,7 @@ TL 批的是 `lane7-030321-row-dependent-decode-panel-count`：把 `mini_vllm/la
 | 1230 | `182307` | 2026-12-14T18:58:00 | rejected | — | — → — | — → — | — → — | None/None | no_gate round (evidence/integrity variable): perf_index 1.0 means NOT MEASURED. TL approved exactly one of eight proposals -- 182307-correctness, the A35 fail-open repair -- because it is the largest reachable silent surface on the real tree (7374 cell-by-cell comparisons on the base tree, 7380 after this round's row), the previous round's recorded first pick, and one function's contract. The other seven were rejected for this round, not for the queue. |
 | 1231 | `191648` | 2026-12-14T19:50:35 | rejected | — | — → — | — → — | — → — | None/None | no_gate round (evidence/integrity variable): perf_index 1.0 means NOT MEASURED. TL approved exactly one of eight proposals -- 191648-correctness, the A27 page-read ownership -- because it is the largest reachable silent surface on the real tree (a single undecodable byte aborts the entire audit before any report is rendered), the previous round's recorded first pick, and one variable: what an unreadable page means to the arms that read it. The other seven were rejected for this round, not for the queue. |
 | 1232 | `201416` | 2026-12-14T21:18:30 | rejected | — | — → — | — → — | — → — | None/None | no_gate round (evidence/integrity variable): perf_index 1.0 means NOT MEASURED. TL approved exactly one of eight proposals -- 201416-unreadable-owner-is-reader-not-carrier, the unreadable-ownership rule -- because it is the first pick the previous round's ledger row and runbook section recorded by name, it is the largest remaining reachable silent surface on the real tree (an arm that promises a finding it can never make is an audit that says nothing where it claims to say something), and it is one variable: which arm owns a structure's unreadable half. The other seven were rejected for this round, not for the queue. |
+| 1233 | `214357` | 2026-12-14T22:19:31 | rejected | — | — → — | — → — | — → — | None/None | no_gate round (memory-correctness variable, ported from the rejected round 001511): perf_index 1.0 means NOT MEASURED. TL approved exactly one of the eight proposals -- 214357-mem-mirror-budget-charge -- because it repairs a defect with an observed production shape (cycle 001511 died with exit 137 on a 3 GiB cgroup v2 scope while reserving a 280 MiB mirror no code charged to the budget) and because it is provably off the gate path, so it cannot move a tok/s reading. Seven lanes were rejected for this round: none constructed a performance variable above the 1.03 bar (best ceilings: attention 1.012, host Python 1.0001, A131 1.000) and three were measurement-only or documentation-only. |
 
 ## 读图规则
 

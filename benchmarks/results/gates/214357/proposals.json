@@ -1,0 +1,84 @@
+{
+ "run_id": "214357",
+ "cycle": "214357",
+ "branch": "bench-dev-improved-214357-agent1",
+ "base_sha": "3154ec5cf3a79e09ebbb6716fe94d148390d7c7f",
+ "dispatched": 8,
+ "returned": 8,
+ "no_proposal_returned": [],
+ "note": "Eight read-only lanes were dispatched in one message; 8/8 returned structured JSON. Entries are the TL's faithful digests of the returned proposals. The round's own arithmetic puts every performance lane under the bar before any microbenchmark is burned: the scheduler lane measured the entire per-step host Python at 0.0285 ms of a ~100 ms b8 step (index 1.0001), the attention lane's best construct (`index_copy_` -> `index_put_`) is index ~1.012, and A131 reaches index 1.000 because the archive has 0 unequal widths. Two lanes filed text-only/measurement-only findings, and two filed the same A318 arm from different sides. The one approved lane is a memory-correctness fix ported from the unmerged 001511 branch; it edits a branch the gate never executes (`bench_gate` pins num_kvcache_blocks=256), so it constructs no tok/s variable at all.",
+ "lanes": [
+  {
+   "id": "214357-sched-abstain",
+   "role": "scheduler/batching (read-only)",
+   "verdict": "abstained",
+   "viable": false,
+   "finding": "The lane did not file a performance variable and said so: it measured `schedule_ms` + postprocess + block-manager work on the gate configuration with the engine's own trace hook and the three together are ~0.0285 ms of a ~100 ms b8 decode step and of a ~57 ms b1 step (`mini_vllm/engine/scheduler.py:76-145`, `benchmarks/bench_gate.py:238-256`).",
+   "arithmetic": "Deleting 100% of that work moves r_b8 by 1.000285 and r_b1 by 1.0005, so perf_index <= 1.0003; the single-case bar is 1.09273 (1.03^3) and even the weakest mixed requirement is 1.03. It cannot reach the bar by three orders of magnitude in the product.",
+   "recommendation": "abstain; closed by measurement in 063438/073056/072008 and again here. Not queued."
+  },
+  {
+   "id": "214357-attn-kvstore-index",
+   "role": "attention/kv (read-only)",
+   "verdict": "closed",
+   "viable": false,
+   "finding": "The lane's best construct replaces the per-step `index_copy_` into the dense mirror with `index_put_(accumulate=False)` plus a preallocated index tensor, to drop the scatter's Python/setup overhead. It measured the mirror write at 0.71-0.79 ms/step on b8 (106.5 ms), and the best observed delta over 4 rounds was ~1.3 ms.",
+   "arithmetic": "r_b8 <= 1.0124 on the harness's own readings; perf_index <= 1.0041 (1.0124^(1/3) if it were the only case) -- under 1.03 by a wide margin, and the estimator's 4-round MDE is 1.0423, so the effect is not even separable from noise.",
+   "recommendation": "closed for this round; still the largest unspent attention item, but it needs a fatter variable than one scatter's setup."
+  },
+  {
+   "id": "214357-linear-panel-comment",
+   "role": "linear/lm-head (read-only)",
+   "verdict": "docs-only",
+   "viable": false,
+   "finding": "A truth defect, not a speed one: `mini_vllm/layers/linear.py:40-47` states the b1 head panels are slower than the b8 batched panels and quotes 52.4 vs 64.6 GB/s in the opposite order from the closed-doors record, so a future round could re-open a closed door on the strength of a reversed comment.",
+   "arithmetic": "None: the proposal edits a comment, and the code path it describes is CLOSED_DOORS #5 (`_BMM_PANELS` 8 -> 32 and b1 LM-head panel widening are both measured-closed). A pure comment change cannot move a tok/s reading.",
+   "recommendation": "deferred as documentation truth; it is on the docs-truth list with linear.py:96-97 and embed_head.py:70-71."
+  },
+  {
+   "id": "214357-mem-mirror-budget-charge",
+   "role": "memory/kv (read-only)",
+   "verdict": "PATCH_READY",
+   "viable": true,
+   "finding": "The CPU auto-size branch charges the paged pool and then hands out a 280-300 MiB dense mirror that no code charges to the same budget. In a scope with less post-load headroom than the mirror the engine reserves more than the cgroup allows and is SIGKILLed (exit 137) with no traceback. Ported from ebd04ecf (cycle 001511, rejected, branch never merged).",
+   "arithmetic": "No perf claim: `bench_gate` pins `num_kvcache_blocks=256`, so the auto-size branch does not run in a gate case at all; the change is byte-neutral for every scope large enough to hold both allocations (same blocks, same mirror), and it turns an OOM kill into a named RuntimeError in the scopes where they do not fit.",
+   "recommendation": "approve as the round's one variable (memory correctness, off the gate path)."
+  },
+  {
+   "id": "214357-a131-reach",
+   "role": "correctness/verifier (read-only)",
+   "verdict": "deferred",
+   "viable": false,
+   "finding": "A131 divides by the summed `min(len(expected), len(actual))` where the writer divides by `max`, so a truncated-but-matching prefix scores 1.0. The lane measured the archive to check whether the defect is reachable: 0 of 129 artifacts and 0 of 1548 cases have unequal widths.",
+   "arithmetic": "index = 1.000 exactly: with 0 unequal widths the min and max denominators are the same number on every case in the corpus, so the fix changes no printed value and no warning today.",
+   "recommendation": "deferred as A131 `min` -> `max` (one expression, one docstring sentence, one test inversion) for a round that wants a verifier variable; not this one."
+  },
+  {
+   "id": "214357-bench-preemptions",
+   "role": "benchmark/measurement (read-only)",
+   "verdict": "measurement-only",
+   "viable": false,
+   "finding": "`benchmarks/bench_cpu.py:665`, `:680`, `:845-851` and `:619` report `preemptions` as a cumulative counter at some points and as a per-point delta at others, so a reader comparing two points can see a preemption count that belongs to an earlier window.",
+   "arithmetic": "None: the field is bookkeeping inside the harness and no case's step time observes it. Editing it changes what a log claims, not what a run measures.",
+   "recommendation": "deferred; it is a measurement-honesty fix that must not ride a perf round (it edits the harness that produces the numbers)."
+  },
+  {
+   "id": "214357-a318-premise",
+   "role": "release/audit (read-only)",
+   "verdict": "premise-falsified",
+   "viable": false,
+   "finding": "Proposed A318 (an arm whose docstring codes are not the codes it emits) on the premise that arms declare their own slug set. The lane scanned the source: 0 of 305 arms declare a slug set at all, so the literal-equality form fires on 27 rows today (all of them cross-references between sibling arms) and the own-id-only form is vacuous (every arm that names a code names an id it can emit).",
+   "arithmetic": "27 rows / 0 real defects under the literal form; 0 rows under the own-id form. The TL's own scratch scan (304/305 arms docstring-led, 19 arms naming a self-numbered code, LOOSE_DEAD_ARMS 0, STRICT_DEAD_ARMS 0) agrees: the dead-promise family this would police is already empty after 201416.",
+   "recommendation": "deferred as an A286 extension with a scoped comparison (cross-reference vs own id), not as an arm that fires 27 false rows."
+  },
+  {
+   "id": "214357-a318-docstring-codes",
+   "role": "release/audit (read-only)",
+   "verdict": "alternative-filed",
+   "viable": false,
+   "finding": "The same A318 from the other side: the lane prefers it over widening `scripts/prelease_publish.py:87`'s `RUN_DIR_RE` (which is guard-count-only: 1004/1196 -> 1195/1196 with 0 new refusals), because a docstring-code arm would be a permanent regression net rather than a one-off guard widening.",
+   "arithmetic": "None measurable either way: both are audit-side, and the lane's own count shows the net would open at 0 findings (or 27 false ones) today, i.e. WARNINGS stays 521 only if the arm is written with the cross-reference exemption.",
+   "recommendation": "deferred with 214357-a318-premise; the two lanes agree on the shape of the arm and disagree only on which comparison form to ship."
+  }
+ ]
+}
