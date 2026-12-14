@@ -41384,3 +41384,72 @@ doc 组按 A6 的顺序，在**账本行与投影重算之后**重跑（`tests/t
 时间盒如实记：锁在 15:48:16 拿到，本节定稿于 16:43 前后（约 55 分钟），远超 30 分钟的时间盒；锁的释放比本节更晚。开销主要在四处：一次被 SIGTERM 掉的全量（4%，白跑）、真正的那次全量 `1268.48s`、doc 组三笔、以及 `check_evidence.py` 的多次整跑。若把被 kill 的那次拿掉，本轮的实际构造与证据时间约 24 分钟——本轮是 `no_gate`，没有门禁、没有微基准，也就没有「测量」可谈。
 
 `main` 未被触碰（仍是 `882232ae`），`no_gate` 轮不产出新的 `versions/` 快照（`ver=-`），`perf_index=1.0` 只表示**未测量**，`b8_tok_s` 沿用冻结的 `v011` 水平 `78.7643590802359`，不是本轮读数。
+
+### 7.399 上一轮把下一轮第一顺位判给 A29，这一轮按「谁的沉默面最大」改判给 A25：A25 声明了 `A25-live-cycles-unreadable`，却在五条读失败路径上只加计数、从不发 finding（`scripts/check_evidence.py`）
+
+A25（`def check_live_cycles_data`，`scripts/check_evidence.py:2901`，基线 `ec28dd31` 上的行号）读的是**静态轮次页**的数据包 `benchmarks/results/dashboard/live-cycles-data.js`：`make_live_cycles.py` 每次发布都把 `ledger/*.json` 烘成 `window.__CYCLES__`，页面没有任何第二种意见，所以这个包就是那张页面的全部事实。A25 不复用任何 JavaScript：它取赋值号之后的那段 JSON，按写入者的 `(created_at, run_id)` 顺序要求一轮一行，逐行比 `n`/`run_id`/`created_at`/`decision`/`perf_index`/`proposal_id`/`accuracy.exact,total` 与三个 case 的 `baseline`/`candidate`，再把包里的 `gate` 对上古档阈值、把 `ledger_dir` 对上真正被扫的目录。真树上它是这么读的（**修前字节**，`RESULT: PASS`）：
+
+```
+live-cycles-data: 1 bundle(s) considered, 15953 value(s) re-derived from the ledger, 15953 matched, 0 unreadable
+```
+
+1227 轮 × 13 格 + 2 个表头格 = 15953。**这 15953 格是全部承重的**：A25 是它唯一的逐格读者（A38 读同一个包，但只绑累计链与戳——而且 A38 自己就在本轮仍未修的 8 条 fail-open 名单里，所以这个包今天两个读者都可能是哑的）。
+
+**修前它有五条「加了计数就 return」的路径，另外还有一条连计数都不加。**
+
+1. 文件在盘上但打不开（`:2935-2936`）：`live_counts[3] += 1`，裸 `return`；
+2. 文本里没有 `window.__CYCLES__` 赋值（`:2939-2940`）：同样只加计数；
+3. 赋值号后面没有 `{`（`:2943-2944`）：同样只加计数；
+4. 那段 `{` 之后的 JSON 解析不了（`:2951-2952`）：同样只加计数——**这一条正是这个 arm 自己的测试所钉死的**（`tests/test_check_evidence_live_cycles_data.py:146-154` 断言 `rep == []` 且计数 `[0,0,0,1]`）；
+5. 包不是 JSON 对象、或 `cycles` 不是 list（`:2954-2955`）：同样只加计数；
+6. 账本目录 `os.listdir` 失败（`:2958-2961`）：裸 `return`，**连 `live_counts[3]` 都不加**，于是末尾那行 `… 0 unreadable` 在「没数可读」和「读不了」之间连措辞都一样。
+
+docstring 从写下的第一天起就写着 `Codes: ``A25-live-cycles-drift`` and ``A25-live-cycles-unreadable``.`（`:2917-2918`），`live_counts` 的第四格（`[bundles, values compared, matched, unreadable]`）也一直在被喂——**但那个计数只出现在末尾 `live-cycles-data: … N unreadable` 的打印里，从不进 `rep`**。于是「A25 读不懂这个包」在整套证据审计的结论里根本不存在：退出码照样 0，`RESULT: PASS` 照样成立，而 15953 格一格都没比。这与上一轮 A34、再上一轮 A27 是同一种病（声明了却从不发出），只是面更大。
+
+**还有一条更隐蔽的洞：`cycles` 里夹一个非对象行。** 修前 `:3000-3003` 是 `live_counts[3] += 1; continue`——单看没问题（跳过一个坏行），但它意味着**整包全是坏行时一条 finding 都没有**：行数对得上、`out` 保持空、函数在 `if not out: return` 处静静收场。而这个包的身份就是**行序**：坏行站在第 k 位，后面每一行的对照都错位一格，拿错位的锚点去比只会造出假 drift。
+
+**TL 为什么改判给 A25，而不是上一轮排在第一顺位的 A29**（这一条是算术，不是审美）：同一棵干净树上四个候选 arm 的沉默面是**实测**出来的，不是估的——A25 15953 格、A29 6136 格、A30 与 A31 各 3681 格。A25 的沉默面是 A29 的 2.6 倍、A30/A31 的 4.3 倍，而且它是自己那份产物**唯一**的逐格读者；反过来 `index.html` 有四个读者（A29/A30/A31/A32），只修其中一个，产物对另外三个仍然是敞开的——那是「按产物成批修」的一轮，不是这一轮。8 份提案里有 5 份独立收敛到同一个族（A29 四份、A30/A31 各一份），族本身没有争议，分歧只在挑哪一支；本轮挑沉默面最大的那支。
+
+**修法只有一条判据，就是前两轮已经写进 docstring 的那一句：两个 arm 的分界是文件归谁，不是它坏得多难看。**
+
+- `live-cycles-data.js` 是 A25 自己的文件，它读不懂就自己发声：六条路径统一走一个本地 `unreadable(what)` 闭包（照 A27 的写法，`:2947-2954`），既加 `live_counts[3]` 也 `add(rep, "dashboard", "ERROR", "A25-live-cycles-unreadable", …)`，消息里点名 `live-cycles-data.js` 并写清是哪一类（打不开 / 没有 `window.__CYCLES__` 赋值 / 赋值不是对象 / 不是 JSON / `cycles` 不是 list）。打不开那一条现在收 `(OSError, UnicodeDecodeError)`：非 UTF-8 字节抛的是 `UnicodeDecodeError`（`ValueError` 的子类），只收 `OSError` 会让它直接冒出去崩在审计里，而不是变成一条 finding。
+- `cycles` 里的非对象行**不再逐行跳过**：先扫一遍下标，只要存在非对象行就按「一块包记一次」发 `A25-live-cycles-unreadable` 并整段停下——因为这个包的身份是行序，一行读不懂，它下面的每一格都不能归位。这是 A34 对看板行用过的同一条规则（计数一次、停止比对），只是理由更硬：A34 还是「锚点可能错」，这里是「身份本身错位」。
+- 账本目录 `os.listdir` 失败**只计数、不发声**（`:2994-2999`）：那个目录不是 A25 的产物，一个缺陷不能记到两个 id 上——这正是 A27 里 `unreadable_elsewhere()` 的位置。
+- 「不存在」与「读不懂」继续分开：没有 `live-cycles-data.js` 的树（新用例 `test_an_absent_bundle_stays_silent_and_uncounted`）保持沉默且**不加计数**。
+
+**红先**：把 `scripts/check_evidence.py` 换回 `ec28dd31` 的字节（sha256 `4984d2e9…`，存档 `dsh_output/cycle-164738/ce_base.py`），新测试不动，`tests/test_check_evidence_live_cycles_data.py` 读 **`7 failed, 6 passed in 0.54s`**——七条读失败用例全红，六条既有见证（正常包可以绑、b8 候选值漂移、缺轮次、改名乱序、`gate`/`ledger_dir` 绑定）在修前修后都绿。换回补丁字节（sha256 `534d401c…`）后同一文件 **`14 passed in 0.49s`**（6 → 14：把原来钉死 fail-open 的 `test_an_unparseable_bundle_is_unreadable` 改成期望 finding，另加八条）。
+
+**变异矩阵（六处改动，逐处单独还原并比对 sha256）**：
+
+| 变异 | 读数 | 唯一红点 |
+|---|---|---|
+| `read-path`（`except (OSError, UnicodeDecodeError)` 收回成 `except OSError`） | 1 failed, 13 passed | 非 UTF-8 字节的包 |
+| `marker`（关掉「没有 `window.__CYCLES__` 赋值」那条分支） | 1 failed, 13 passed | 只有 HTML 没有数据包的文本 |
+| `no-object`（关掉「赋值不是对象」那条分支） | 1 failed, 13 passed | `window.__CYCLES__ = null;` |
+| `shape-guard`（关掉形状守卫） | 2 failed, 12 passed | `cycles` 缺失、`cycles` 不是 list |
+| `junk-rows`（关掉非对象行那段） | 1 failed, 13 passed | 夹一个非对象行 |
+| `emit-level`（把发声的 `ERROR` 降成 `WARN`） | 7 failed, 7 passed | 全部七条读失败用例 |
+
+**族计数（这一轮从源码重新数，不抄上一轮）**：AST 复扫「docstring 声明 `A##-slug-unreadable` 却从不 `add()`」的真臂，`ec28dd31` 上是 **9 条**：A24、A25、A28、A29、A30、A31、A32、A35、A38；修完本条降到 **8 条**：A24、A28、A29、A30、A31、A32、A35、A38。上一轮那份名单里没有 A25 之外的遗漏，顺序也没变。**下一轮第一顺位：A29**（补丁字节上 `scripts/check_evidence.py:3478`，基线字节上是 `:3435`），其后 A28、A30、A31、A32、A24、A35、A38。
+
+**本轮未批但真实的三个变量**（都是「下一轮该单独做」，不是「不行」）：其一，`index.html` 那一族要**按产物成批修**：A29（6136 格）、A30（3681 格）、A31（3681 格）、A32 四个读者修一个，产物对其余三个仍然敞开，所以那一轮必须同时决定「一块坏看板由谁记账」，而不是发出四条 finding 记同一块数据。其二，w6 与 w8 两位独立复核了 `scripts/prelease_publish.py:87` 的 `RUN_DIR_RE = re.compile(r"\d{6}|\d{8}-\d{6}")`：它确实看不见 `<id>-rN` 形式的复议门禁目录，`unrecorded_gate_dir()`（`:1313-1345`）静默跳过 1191 个门禁目录里的 191 个（16.0%，其中 `-r2` 144 个、`-r3` 39 个、`-r4` 8 个）；但两人把 191 个**逐个**对过台账，191 个都已有行，所以放宽正则今天提出 0 次拒绝、改动 0 个已记录数字——一个在真数据上与 no-op 无法区分的改动，不该占这一轮的变量。其三，看板的 `cv_max` 是六格最大（`benchmarks/make_dashboard.py:184-214`）而门禁判十二格（`scripts/run_gate.py:372-387`），90 行里 51 行不等、16 行印 ≤8% 却带着决定性的 `…_cv=x>0.08` 理由，`_a13_cv_max`/`_a41_cv_max` 回放的也是六格规则；它要动渲染器、`scripts/version_snapshot.py`（`cv_max` 会冻进 manifest）与 A13/A41 三处，是一处定义变更带三个写者，仍留给它自己一轮。
+
+**携带（未批、未变）**：`linear.py:109` 面板计划缓存键不含 shape/stride（正确性，+2.35 µs/步）；`embed_head.py:72` 的 `cache=None` 每步重建 622 MB 面板视图（1.000061）；`attention.py:184-193`/`:343` 的 `-1` 空洞（TIMED 内，需门禁窗口）；`attention.py:355` 每层 `arange`/`key_mask`（1.00205）；容量悬崖（`mirror_seqs=8`、`_BMM_PANELS=8`，M=9 ⇒ 2.22×）；`scheduler.py:179` 无测试的防御分支；A273 声明 A16 却报 A17（`:1958`）；`model_runner.py:418-427` 的不齐批防护；`model_runner.py:271` 的 KV slab 惰性分配；`scripts/run_gate.py:446` 的 `median(values) <= 1.0` 字面量（门禁自己的判决表达式，需单独一轮加 67 份归档复算）。
+
+**已关死的门（不要重复提）**：量化/bf16、oneDNN、THP、packed bmm 操作数、转置权重、RoPE 重写、`torch.compile`、手写 causal attention、prefix cache、池化中位数估计器、mirror 预算钳制、KV-scatter 融合、greedy 采样元数据、`.contiguous()` 去除、融合/分块 argmax、`SamplingParams` 开销、线程/亲和性/OMP 旋钮、scheduler/block-manager 的 Python 工作、`_BMM_PANELS` 8→32、b1 LM-head 面板加宽、block-table 升序 run、M=8 行拆分、分配器环境变量、split-K GEMV、行拆 GEMV、`is_causal=True` on decode、head-major KV mirror 重排（已测 1.0278）。
+
+**本轮八条车道对同一件事没有分歧——性能车道已经关死——而且这一轮把它逐条复述成「天花板」**：宿主侧整条尾巴 0.62 ms/步（102.70 ms 的 0.60%，单 case 1.00607 ⇒ index 1.00202；b1/b8 同时动也只有 1.00404），其中真正可删的 0.14 ms 是 1.00137，折叠 `_needs_new_block` 的重复判断只有 3.13 µs/步（1.00003）；decode attention+KV 整块 7.56 ms（262.4 MB/步的 KV 读按 34.7 GB/s 算出，删掉整块 r_b8=1.07946 ⇒ index 1.02582），而单 case 的门槛 1.09273 **比这个 case 全部可删的量还高**；prefill 的 GEMM 收尾占 TTFT 的 88.08%，效率亏空只剩 9.6%，乘起来 8.46% 差 8.48% 一点点（r_pre 天花板 1.09237 ⇒ index 1.02989，**差 0.00011 就是不到**），实测最好的 96.9% 效率只值 r_pre 1.0281；head-major KV mirror 的上限 1.80 ms/步 = 1.75%（b1/b8 同时动 ⇒ index ≤1.01185），三次探针连符号都不一致（L3 重放偏 head-major 1.19×，全尺寸重放 0.80×）；采样输出整条路径 0.109 ms/步（`update()` 在 b1 是 0.0099 ms/步、b8 是 0.0745 ms/步），index ≤1.00071，**而且门禁根本不解 detokenize**（`benchmarks/bench_gate.py:149`/`:159` 只驱动 `add_request` 与 `step`，只读 `token_id`）。八条都够不到 1.03，更够不到 1.0423 的四轮 MDE，所以这一轮没有门禁、没有微基准，`perf_index` 只写 1.0 且它在这里的含义是**未测量**。
+
+### §7.399.G 时间盒与读数
+
+全量 `python -m pytest -q`：**5027 passed, 1 xfailed, 1 warning in 1273.43s (0:21:13)**，日志 `dsh_output/cycle-164738/pytest_full.log`，读数同时写进 `benchmarks/results/gates/164738/no_gate.json` 的 `test_suite`。这一次全量是最终代码字节上的运行，而且**只会有一笔**：没有像上一轮那样在 4% 处 kill 掉重跑，本轮只有这一次启动，它跑的就是要发布的代码（发布记录里的 `final_head` 就是这次跑过的那个提交，`final_tree` 就是它的树，本节的账本与产物是它的子提交）。套件在**门禁目录缺席**时跑（A6），本轮是 `no_gate`，`benchmarks/results/gates/164738/` 在套件结束之后才落盘，账本行再之后。
+
+红先与变异两笔小账：红先 `0.54s`，六处变异各 `0.47–1.48s`，补丁后同一文件 `0.49s`；六处变异逐处还原后 `filecmp` 与 sha256 都比对过，模块字节在矩阵跑完后与补丁字节一致。
+
+doc 组按 A6 的顺序，在**账本行与投影重算之后**跑（`tests/test_check_evidence.py`、`_doc_links.py`、`_document_references.py`、`_markdown_table.py` 四个读文档/产物的文件）：追加本节之前 **89 passed in 178.26s (0:02:58)**；追加本节之后 **89 passed in 177.53s (0:02:57)**；把这两笔读数回填进本节之后，在最终字节上又补跑一次 **89 passed in 177.80s (0:02:57)**。补跑之后本节只改了这一句里的 `R2` 数字，没有再跑第四遍——与上一轮同样的处理，如实记在这里。下面那次 80 s 的整跑是回填本节读数**之前**做的；回填之后视提交为定性问题，只在本次 quartet 之后又整跑一次确认同一个 ERRORS 0 / WARNINGS 521 / PASS，那一次的时长不写进本节（写下来就得再改一次文档，循环没有尽头）。本节刻意不写反引号包裹的脚本路径（A198 会把它当可运行命令），也不写任何版本字面号（A262 要求它真有快照）。
+
+`python3 scripts/check_evidence.py` 在提交流程末尾的读数：**ERRORS: 0 (0 baselined, 0 new); WARNINGS: 521; RESULT: PASS**，整跑 80 s。A25 那行在同一棵树上修前修后逐字未变：`live-cycles-data: 1 bundle(s) considered, 15953 value(s) re-derived from the ledger, 15953 matched, 0 unreadable`（1227 轮 × 13 格 + 2 个表头）；本轮账本行落盘之后同一个审计读的是 `15966 ... 15966 matched, 0 unreadable`（1228 轮：多出的正是本轮那一行 13 格），匹配数与读不懂数都没有变。真实包没有一个读不懂的字节，所以这轮的修法在真树上的读数必须是零变化，这一条本身就是回归证据（修前那次整跑另一份日志在 `dsh_output/cycle-164738/ce_base.log`，80.9 s，同一个 PASS 与同一个 521）。
+
+时间盒如实记：锁在 16:47:38 拿到（UTC 08:47:38），本节定稿于 17:31 前后，从拿锁到本节定稿约 44 分钟，远超 30 分钟的时间盒；锁的释放在本节之后。开销主要在三处：真正的那次全量 `1273.43 s`（单笔，没有白跑）、doc 组三笔（178.26s / 177.53s / 177.80s，各约三分钟）、`check_evidence.py` 的多次整跑（修前 80.9 s，修后 80–81 s），以及八个只读提案代理。本轮是 `no_gate`，没有门禁、没有微基准，也就没有「测量」可谈。
+
+`main` 未被触碰（仍是 `882232ae`），`no_gate` 轮不产出新的 `versions/` 快照（`ver=-`），`perf_index=1.0` 只表示**未测量**，`b8_tok_s` 沿用冻结的 `v011` 水平 `78.7643590802359`，不是本轮读数。

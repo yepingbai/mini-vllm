@@ -2917,6 +2917,20 @@ def check_live_cycles_data(rep, paths, live_counts=None):
     directory actually scanned.  Codes: ``A25-live-cycles-drift`` and
     ``A25-live-cycles-unreadable``.
 
+    ``A25-live-cycles-unreadable`` is an ERROR, not a skip: this arm is the only
+    reader of the 13 per-cycle cells the bundle inlines, so a payload it cannot
+    parse must not print the same "0 value(s) re-derived" line as a tree that
+    never published.  It is emitted on every path that makes this arm's own
+    artifact unreadable -- the file exists but cannot be opened, it carries no
+    ``window.__CYCLES__`` assignment, that assignment holds no JSON object, the
+    JSON does not parse, the payload is not an object or has no ``cycles`` list,
+    and any cycle row that is not a JSON object (the payload's own row order is
+    its identity, so one unreadable row shifts every comparison below it).  A
+    failed ``os.listdir`` of the ledger directory is counted once and never
+    reported: that directory is not this arm's artifact, and one defect must not
+    be billed to two ids.  An absent bundle stays silent and uncounted -- an
+    artifact this arm's tree never built is not an unreadable one.
+
     ``live_counts`` is [bundles, values compared, matched, unreadable].
     """
     live_counts = live_counts if live_counts is not None else []
@@ -2929,35 +2943,60 @@ def check_live_cycles_data(rep, paths, live_counts=None):
                          "live-cycles-data.js")
     if not os.path.exists(dpath):
         return
+
+    def unreadable(what):
+        # Counted once and reported: the bundle is this arm's own artifact, so a
+        # payload it cannot read is a finding, never a skip.  "0 unreadable" in
+        # the footer used to be the arm's whole claim.
+        live_counts[3] += 1
+        add(rep, "dashboard", "ERROR", "A25-live-cycles-unreadable",
+            what + "; a bundle this arm cannot read is a finding, never a skip",
+            dpath, "")
+
     try:
         with open(dpath, encoding="utf-8") as f:
             text = f.read()
-    except OSError:
-        live_counts[3] += 1
+    except (OSError, UnicodeDecodeError) as exc:
+        unreadable("benchmarks/results/dashboard/live-cycles-data.js is on disk but "
+                   f"could not be opened ({exc!r}), so its 13 per-cycle cells and "
+                   "its two header cells were re-derived from nothing")
         return
     start = text.find("window.__CYCLES__")
     if start < 0:
-        live_counts[3] += 1
+        unreadable("benchmarks/results/dashboard/live-cycles-data.js carries no "
+                   "``window.__CYCLES__`` assignment, so not one cycle the static "
+                   "board renders was re-derived from the ledger")
         return
     start = text.find("{", start)
     if start < 0:
-        live_counts[3] += 1
+        unreadable("benchmarks/results/dashboard/live-cycles-data.js assigns "
+                   "``window.__CYCLES__`` to no JSON object, so not one cycle the "
+                   "static board renders was re-derived from the ledger")
         return
     body = text[start:].rstrip()
     while body.endswith(";"):
         body = body[:-1].rstrip()
     try:
         payload = json.loads(body)
-    except ValueError:
-        live_counts[3] += 1
+    except ValueError as exc:
+        unreadable("benchmarks/results/dashboard/live-cycles-data.js inlines "
+                   f"``window.__CYCLES__`` but not JSON ({exc!r}), so not one cycle "
+                   "the static board renders was re-derived from the ledger")
         return
     if not isinstance(payload, dict) or not isinstance(payload.get("cycles"), list):
-        live_counts[3] += 1
+        why = ("the payload is not a JSON object" if not isinstance(payload, dict)
+               else "its ``cycles`` is not a list")
+        unreadable("benchmarks/results/dashboard/live-cycles-data.js inlines a "
+                   f"payload where {why}, so not one cycle the static board renders "
+                   "was re-derived from the ledger")
         return
     entries = []
     try:
         names = sorted(os.listdir(root))
     except OSError:
+        # Counted, never reported: the directory that failed belongs to the
+        # ledger, not to this arm, and one defect must not be billed to two ids.
+        live_counts[3] += 1
         return
     for fname in names:
         if not fname.endswith(".json"):
@@ -2982,6 +3021,13 @@ def check_live_cycles_data(rep, paths, live_counts=None):
         return False
 
     rows = payload["cycles"]
+    junk = [i for i, row in enumerate(rows) if not isinstance(row, dict)]
+    if junk:
+        unreadable("benchmarks/results/dashboard/live-cycles-data.js inlines "
+                   f"{len(junk)} cycle row(s) that are not JSON objects (first at "
+                   f"index {junk[0]}), so its rows cannot be attributed to the "
+                   "ledger rows they would otherwise be compared against")
+        return
     if len(rows) != len(entries):
         live_counts[1] += 1
         out.append(f"payload inlines {len(rows)} cycle(s), the ledger has {len(entries)}")
@@ -2998,9 +3044,6 @@ def check_live_cycles_data(rep, paths, live_counts=None):
     else:
         out.append(f"payload ledger_dir: prints {ldir!r}, scanned {root!r}")
     for row, entry in zip(rows, entries):
-        if not isinstance(row, dict):
-            live_counts[3] += 1
-            continue
         rid = str(entry["run_id"])
         if not same(str(row.get("run_id") or ""), rid):
             out.append(f"{rid}: payload names run_id {row.get('run_id')!r}")
