@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-14T10:59:11+0800",
+ "generated_at": "2026-12-14T11:34:16+0800",
  "git": {
-  "branch": "prerelease",
-  "head_sha": "25d752d9",
-  "head_subject": "merge bench-dev-improved-100015-agent1: the 12/12 certificate records the engine it builds"
+  "branch": "bench-dev-improved-110008-agent1",
+  "head_sha": "fb813115",
+  "head_subject": "wip(check_evidence): emit A33-dashboard-chain-unreadable on all three read-failure branches"
  },
  "summary": {
-  "cycles": 1223,
+  "cycles": 1224,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 1.0995477010754384,
@@ -14687,6 +14687,18 @@
    "n": 1223,
    "run_id": "100015",
    "created_at": "2026-12-14T10:48:25+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 1224,
+   "run_id": "110008",
+   "created_at": "2026-12-14T11:33:54+0800",
    "decision": "rejected",
    "perf_index": 1.0,
    "cumulative": 2.8371683108159402,

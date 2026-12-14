@@ -41057,3 +41057,93 @@ doc 四件套按 A6 的顺序在**账本行与投影落盘之后**重跑：`89 p
 `python3 scripts/check_evidence.py` 落盘后：`ERRORS: 0 (0 baselined, 0 new); WARNINGS: 521; RESULT: PASS`——与落盘前**同数**。这一点值得单独记：本轮账本行与产物已经在树里，而 521 一条没涨，因为 `no_gate.json` 的 `changed_files` 把 `publish` 会重写的九份投影也逐个列了出来，A317 因此认定「覆盖」。此前每一轮 no_gate 行（含 082950）都只列自己author的八个文件，于是每次发布后都必然多出一条 A317；现在最新的那条 A317 仍是 082950 的（`a6328aff..7ca9c1cd`，9 条投影缺席），它是历史行，不是本轮引入。本轮新增的 doc 段落没有再添 A198——凡是引用关缓存旗标的句子都同时点了定义它的 `benchmarks/bench_gate.py`，A198 因此能把旗标绑到一个真实解析器上。
 
 时间盒如实记：锁在 10:00:15 拿到（TTL 30 分钟，中途心跳续期），本轮墙钟 **54 分钟（3248s）**，超出 30 分钟的时间盒，超时几乎全部由全量测试 `1245.15s` 造成——本轮是 no_gate，没有门禁、没有微基准，唯一的顺序依赖是「全量测试必须在门禁目录缺席时跑」（§7.390 的 A6），而它必须在本轮产物落盘之前跑完。`main` 未被触碰（仍是 `882232ae`），`prerelease` 从 `3fc1a023` 前进到本轮的 `--no-ff` merge；`no_gate` 轮不产出 `versions/vNNN`，`perf_index=1.0` 只表示**未测量**，`b8_tok_s` 沿用 v011 的冻结值 78.7643590802359，不是读数。
+
+## §7.394 110008：A33 声明了却从不发出的 unreadable code——三个分支、一个码、三条各自独立的红
+
+### §7.394.A 本轮唯一的变量
+
+上一轮（§7.393.G）把 A33 排成「下一轮第一顺位」，理由是它既是**声明了却从不发出的 finding code**这一族里唯一「只由自己读那 1223 个累计单元」的臂，又是三条分支全走 `counter[x] += 1; return` 的纯 fail-open。本轮只动这一处：
+
+- 文件：`scripts/check_evidence.py`，函数 `check_dashboard_chain`（`def` 在 `:3855`，本轮之前之后都不变）。
+- 三个「什么也没读到」的分支，各自补一条 `add(rep, "dashboard", "ERROR", "A33-dashboard-chain-unreadable", …)`：
+  - `:3902` —— `benchmarks/results/dashboard/dashboard.json` 在盘上但 `json` 读不出来（`OSError` / `ValueError`），findings 文本含 `not readable JSON`；
+  - `:3911` —— 读出来了但没有非空 `cycles` 列表（消息里点 `cycles` 与 `type(rows).__name__`）；
+  - `:3963` —— 行级：循环里逐行读不懂时不再静默跳过，收集到 `unreadable_rows`（`:3921` 收集、`:3926` 追加），循环后发**一条有界汇总**：`f"{len(unreadable_rows)} of {len(rows)} rows …"`，位置最多列 5 个。
+- docstring 里补一段「unreadable 是 ERROR，不是 skip」，并写清 A33 与 A22 的分工：A22 读的是投影本身，A33 是**唯一**去核对看板自带的 1223 个累计单元与自己重算值是否相等的臂。
+
+没有第二个变量。本轮没碰 `mini_vllm/`、没碰 `benchmarks/bench_gate.py`、没碰 `scripts/run_gate.py`，没碰任何计时路径，也没碰发布器。
+
+### §7.394.B 红先：基线上 3 failed / 6 passed，然后每个 hunk 各自红一次
+
+`tests/test_check_evidence_dashboard_chain.py` 从 6 条变成 9 条。红先证据是在**真实基线**上取的，取法是把补丁先挪开（`cp scripts/check_evidence.py /tmp/ce_fixed_110008.py && git checkout -- scripts/check_evidence.py`），跑完再挪回去：
+
+- 基线（未打补丁）：`3 failed, 6 passed in 0.45s`；
+- 打完补丁：`9 passed in 0.34s`。
+
+三条新/翻测试与三个 hunk 是**一对一**的，这用变异验证过（把某一条 `add()` 的 code 串改成 `A33-MUTANT-disabled`，其余不动，再跑整份文件）：
+
+| 抑制哪个 hunk | 变红的测试 | 读数 |
+| --- | --- | --- |
+| `:3902`（json 读不出） | `test_truncated_board_is_unreadable` | `1 failed, 8 passed` |
+| `:3911`（无非空 cycles） | `test_empty_cycles_is_unreadable` | `1 failed, 8 passed` |
+| `:3963`（行级汇总） | `test_non_object_row_is_unreadable` | `1 failed, 8 passed` |
+
+三条互不代偿：没有任何一个 hunk 是多出来的，也没有哪条测试同时靠两个 hunk 才红。翻的那一条是原来钉住 fail-open 的 `test_missing_board_is_unreadable`，现在拆成 `test_missing_board_is_silent`（看板文件根本不在盘上 ⇒ `rep == []`、`counts == [0,0,0,0,0]`，这是**正确的**静默：没有看板不算读不懂）与 `test_empty_cycles_is_unreadable`（文件在、`{"cycles": []}` ⇒ 正好一条 A33，`counts == [0,0,0,0,1]`）。`test_non_object_row_is_unreadable` 把第 1 行换成字符串 `"900001"`，断言消息里有 `1 of 3 rows`、`counts == [1, 2, 7, 7, 1]`——2 条可核行 × 3 个单元 + 1 条汇总 = 7，不是 8；第一版我写成 `[1, 2, 8, 8, 1]`，被断言打回后改对。
+
+### §7.394.C 现场：真实归档上修前修后**同数**，这正是它无权进门禁的理由
+
+`python3 scripts/check_evidence.py` 在真实树上，补丁前后是同一组读数：
+
+- `dashboard-chain: 1 board(s) considered, 1223 row(s), 3670 value(s) re-derived from the board's own rows, 3670 matched, 0 unreadable`；
+- `ERRORS: 0 (0 baselined, 0 new); WARNINGS: 521`；`RESULT: PASS`（单次运行约 1 分 20 秒）。
+
+修前修后逐字节相同，是因为真实看板**每行都读得懂**——一个只在「读不懂」时才有话说的臂，在一棵健康的树上必然一言不发。所以它的价值不能用「树上多了几条 finding」来证明，只能用 B 节的红先与下面的 bite 来证明。落盘之后（本轮自己那一行进了看板）同一句变成 `1224 row(s), 3673 value(s), 0 unreadable`——多出来的正是 110008 这一行与它的 3 个累计单元。
+
+### §7.394.D bite：把真实看板截断，沉默变成 ERROR
+
+只证明「测试里构造的坏输入会红」还不够，还得证明**真实那份归档**被弄坏时不再沉默。做法是把 `benchmarks/results/dashboard/dashboard.json` 原地截断到 40000 字节跑一次检查器，然后立刻用备份还原（还原后 `git status --porcelain` 对该文件为空，字节与 HEAD 一致）：
+
+把真实 `dashboard.json`（312929 字节）原地截断到 40000 字节后：`dashboard-chain: 0 board(s) considered, 0 row(s), 0 value(s) re-derived …, 1 unreadable`，同时落下两条 ERROR——`A22-dashboard-unreadable`（它读的是投影本身）与本轮新补的 `A33-dashboard-chain-unreadable`（`:3902` 那条，文本为 `… is on disk but is not readable JSON, so not one of its per-row cumulative cells was re-derived from its own rows; a chain this arm cannot read is a finding, never a skip`）——`ERRORS: 2 (0 baselined, 2 new); WARNINGS: 522`、`RESULT: FAIL (2 new error(s))`。还原后该文件与 HEAD 逐字节一致。
+
+这条读数与修前那条「打印行说 `1 unreadable`、findings 却是 0、RESULT 仍是 PASS」的读数是同一份输入的两端：修前 0 条 finding，修后 1 条 ERROR。也就是说，此前任何一次看板损坏都只会让**一行摘要**变得可疑，而 `RESULT` 照样 PASS；现在它会红。
+
+### §7.394.E 为什么本轮不烧门禁
+
+门禁的 TIMED 元组只有一处落盘声明：`benchmarks/results/gates/075006/nonperf_landing_inventory.py:17` → `("mini_vllm/", "benchmarks/bench_gate.py", "scripts/run_gate.py")`。`scripts/check_evidence.py` 不在其中，本轮改的文件也不在其中的任何一个里。`ben(G)` 之外还有一层常识校验：检查器是只读审计器，它连一次前向都不跑，删除整份文件也不可能让 `decode_b8` 的 tok/s 变动——与 §7.383 以来所有 no_gate 轮的判定一致。
+
+八条 lane 的算术账（每条都按「把该处的 Python 工作全部删掉/移到计时区外」算上界）：
+
+| lane | 对象 | 上界读数 | 能不能到 1.03 |
+| --- | --- | --- | --- |
+| A | 调度器每步 Python 工作（`scheduler.py` 步进路径） | 0.912 ms／b8 的 1.592 s 窗口，全删 index **1.00601** | 不能 |
+| B | attention 的 mask/形状分支（`attention.py` padded-tail） | 占 b8 一步的 3.7%（0.352 / 9.6 GFLOP），全免 index **1.0125**；且该分支在统一步长下是死代码（`memo['uniform']` 为 True，`decode_b8` golden 是 8×128 同锁步） | 不能 |
+| C | 面板派发 + 重排拷贝 | 两处合并 ≤ **1.0166**（每步 15.8 MB 拷贝 = 1.25%，113 次调用 × 15 µs = 1.80%）；微切片 1.00005–1.000061 | 不能 |
+| D | KV 首次触碰（`kv_cache.py`） | 每 224 KiB token 18.75 µs，index **1.0020**，天花板 **1.003** | 不能 |
+| E | detokenizer | 实测在计时区**外**；若挪进来 15.23 µs/token ⇒ 1.00049；按实测 0.000000% | 不能 |
+| F | 门禁 harness / 估计器 | 无 bug：210135 池化 1.03113 对中位 0.99985 是已关的估计器门；剩下的是 rubric 问题（`decode` 用例 ttft_cv 34 次越界对 21 次，71 次 CV-only 击杀落在 1.0316–1.1006） | 不是性能项 |
+| G | **A33 fail-open（本轮唯一变量）** | 非计时文件，ben(G)=0 | 不需要 |
+| H | 发布器 push 重试 | 非计时文件 | 不需要 |
+
+单用例要独力把 `perf_index` 顶到 1.03，需要 **+9.2727%**；上表最高的上界是 1.0166。A/A 空转带是 0.9694–1.0290，4 轮的 MDE 是 1.0423，也就是说 1.0166 这种量级即使真去烧门禁，也**落在测不出来**的区间里——那正是 §7.390 起反复拒绝「估算 1.01」的门禁轮的理由。
+
+### §7.394.F 未批但已复核的真发现
+
+**A38 上升为下一轮第一顺位。** `check_live_cycles_chain`（`scripts/check_evidence.py:4394`）在同一族里比 A33 更值：它在 `:4433/:4437/:4441/:4449/:4453/:4463` 有六处裸 `livechain_counts[3] += 1` 而不 `add()`，而它解析的 `live-cycles-data.js` 载荷**没有第二个见证**（A25 在 `:2901` 也 fail-open，`live_counts[3]` 的六处 bump 在 `:2935-2954`）；A33 的看板至少还被 A22 报着一遍。真实树上 A38 是干净的：`live-chain: 1 bundle(s), 3669 value(s) compared, 3669 matched, 0 unreadable`，所以它也够格进 no_gate 轮。其后是 A34（`:3960`）与 A39（`:4506`）。
+
+**lane H 的 push 重试仍未批**，理由不是它不真，而是它改的 `scripts/prelease_publish.py` 正是本轮发布要跑的那支工具，且会改变 no-op 重跑的退出码语义（现在 `--push` 在无改动时静默不执行、退出 0；修完要退出非零或至少真 push）。它的谓词不能用 `in ('', '0')`，要用 `git rev-list --count origin/prerelease..HEAD` != `'0'`。
+
+**lane F 的 rubric 问题**留给规则层：`decode` 用例的 `ttft_cv` 抖动比 `decode_b8` 大得多，71 次「只因为 CV 超限」的击杀不是我能在代码里修的。
+
+**携带（未批、未变）**：`linear.py:109` 面板计划缓存键不含 shape/stride（正确性，+2.35 µs/步）；`embed_head.py:72` 的 `cache=None` 每步重建 622 MB 面板视图（1.000061）；`attention.py:184-193`/`:343` 的 `-1` 空洞（TIMED 内，需门禁窗口）；容量悬崖（`mirror_seqs=8`、`_BMM_PANELS=8`，M=9 ⇒ 2.22×）；`scheduler.py:179` 无测试的防御分支；`check_ledger_index` 邻位两处静默返回（`:3099-3102`、`:3106-3114`）；A273 声明 A16 却报 A17（`:1958`）。
+
+**族计数更新**：修完 A33，AST 复扫「docstring 声明 `A##-slug` 却从不 `add()`」的真臂从 13 条降到 **12 条**（A24:A2760、A25:A2901、A27:A3158、A28:A3290、A29:A3379、A30:A3508、A31:A3606、A32:A3753、A34:A3960、A35:A4058、A38:A4394、A39:A4506）。这个数字是**从源码重新数出来的**，不是从上一轮抄的。
+
+### §7.394.G 时间盒与读数
+
+全量 `python -m pytest -q`：**4991 passed, 1 xfailed, 1 warning in 1226.08s (0:20:26)**，日志 `dsh_output/cycle-110008/pytest_full.log`，读数同时写进 `benchmarks/results/gates/110008/no_gate.json` 的 `test_suite`。套件在**门禁目录缺席**时跑的（A6）：本轮是 no_gate，`benchmarks/results/gates/110008/` 在套件结束之后才落盘，账本行再之后。
+
+doc 组按 A6 的顺序，在**账本行与九份投影重算之后**重跑：`89 passed in 175.76s (0:02:55)`（`tests/test_check_evidence.py`、`_doc_links.py`、`_document_references.py`、`_markdown_table.py` 这四个读文档/产物的文件，与 §7.393 同一组）。
+
+`python3 scripts/check_evidence.py` 落盘后：`ERRORS: 0 (0 baselined, 0 new); WARNINGS: 521; RESULT: PASS`——与落盘前**同数**（521 一条没涨：`no_gate.json` 的 `changed_files` 把 publish 会重写的九份投影逐个列出，A317 因此认定覆盖），`dashboard-chain: 1 board(s) considered, 1224 row(s), 3673 value(s) … 0 unreadable`。
+
+时间盒如实记：锁在 11:00:08 拿到，本轮墙钟 约 2400s（40 分钟），超出 30 分钟的时间盒，超时几乎全部由全量套件 `1226.08s` 造成——本轮是 no_gate，没有门禁、没有微基准，唯一的顺序依赖是「全量测试必须在产物落盘之前跑完」。`main` 未被触碰（仍是 `882232ae`），`prerelease` 从 `2835fec1` 前进到本轮的 `--no-ff` merge；`no_gate` 轮不产出 `versions/vNNN`（`ver=-`），`perf_index=1.0` 只表示**未测量**，`b8_tok_s` 沿用 v011 的冻结值 `78.7643590802359`，不是本轮读数。
