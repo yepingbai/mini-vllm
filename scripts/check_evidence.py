@@ -4255,6 +4255,20 @@ def check_index_timeline(rep, paths, timeline_counts=None):
     as a timeline.  A35 walks the strip in the writer's order, requires one chip
     per ledger row, binds the class, the href, the id the href names, the two
     text runs and the tip, and re-derives the label from the row's decision.
+
+    The strip is this arm's own artifact, so every way of failing to locate it
+    is reported once as ``A35-index-timeline-unreadable``: the page carries no
+    ``<div class="chips">``, that div is never closed, or it yields no chip at
+    all while the ledger has rows.  Three other ways of failing to read are
+    counted in ``timeline_counts[4]`` and then abstained from, because the
+    damaged thing belongs to somebody else: a page that cannot be opened or is
+    not UTF-8 (A27 and A29 already bill it), a failed ``os.listdir`` of the
+    ledger directory (not this arm's artifact), and any ledger row that cannot
+    be parsed or is not a JSON object (A11 owns a malformed ledger row).  An
+    unreadable subject is never re-labelled as drift: a partial projection
+    cannot be compared positionally, so a row that vanished is a skip, not a
+    fabricated ``A35-index-timeline-drift``.  An absent page, and an empty
+    board with no ledger and no chip, stay silent and uncounted.
     Codes: ``A35-index-timeline-drift`` and ``A35-index-timeline-unreadable``.
 
     ``timeline_counts`` is [pages, chips, values compared, matched, unreadable].
@@ -4268,22 +4282,44 @@ def check_index_timeline(rep, paths, timeline_counts=None):
     ipath = os.path.join(repo, "benchmarks", "results", "dashboard", "index.html")
     if not os.path.exists(ipath):
         return
+    def unreadable(what):
+        # Counted once and reported: the strip is this arm's own artifact, so a
+        # strip it cannot locate is a finding, never a skip.
+        timeline_counts[4] += 1
+        add(rep, "dashboard", "ERROR", "A35-index-timeline-unreadable",
+            what + "; a strip this arm cannot read is a finding, never a skip",
+            ipath, "")
+
     try:
         with open(ipath, encoding="utf-8") as f:
             page = f.read()
-    except OSError:
+    except (OSError, UnicodeDecodeError):
+        # Counted, never reported: A27 and A29 already bill this page, and one
+        # defect must not be billed to three ids.
         timeline_counts[4] += 1
         return
     if '<div class="chips">' not in page:
-        timeline_counts[4] += 1
+        unreadable("benchmarks/results/dashboard/index.html carries no "
+                   "``<div class=\"chips\">``, so not one chip of its timeline "
+                   "was re-derived from the ledger")
         return
-    strip = page.split('<div class="chips">', 1)[1].split("</div>", 1)[0]
+    tail = page.split('<div class="chips">', 1)[1].split("</div>", 1)
+    if len(tail) != 2:
+        unreadable("benchmarks/results/dashboard/index.html's ``<div "
+                   "class=\"chips\">`` is never closed, so its timeline strip "
+                   "cannot be delimited")
+        return
+    strip = tail[0]
     chips = A35_CHIP.findall(strip)
     entries = []
     try:
         names = sorted(os.listdir(root))
     except OSError:
+        # Counted, never reported: the directory that failed belongs to the
+        # ledger, not to this arm.
+        timeline_counts[4] += 1
         return
+    malformed = 0
     for fname in names:
         if not fname.endswith(".json"):
             continue
@@ -4291,11 +4327,24 @@ def check_index_timeline(rep, paths, timeline_counts=None):
             with open(os.path.join(root, fname), encoding="utf-8") as f:
                 entry = json.load(f)
         except (OSError, ValueError):
+            malformed += 1
             continue
         if isinstance(entry, dict):
             entry["run_id"] = entry.get("run_id") or fname[:-5]
             entries.append(entry)
+        else:
+            malformed += 1
+    timeline_counts[4] += malformed
+    if malformed:
+        # A11 owns the bad row.  The projection is partial, so a positional
+        # comparison would invent drift where one row simply vanished.
+        return
     entries.sort(key=lambda e: (str(e.get("created_at") or ""), str(e["run_id"])))
+    if not chips and entries:
+        unreadable("benchmarks/results/dashboard/index.html's timeline strip "
+                   f"yields no chip for {len(entries)} ledger row(s), so the "
+                   "strip could not be located")
+        return
     defined = set(re.findall(r'id="([^"]+)"', page))
     timeline_counts[0] = 1
     timeline_counts[1] = len(chips)
@@ -4305,6 +4354,8 @@ def check_index_timeline(rep, paths, timeline_counts=None):
     for position, chip in enumerate(chips):
         css, href, tip, name, perf_text = chip
         if position >= len(entries):
+            out.append(f"chip {position + 1} has no ledger row behind it, so "
+                       f"none of its values was compared")
             break
         entry = entries[len(entries) - 1 - position]
         run_id = str(entry["run_id"])

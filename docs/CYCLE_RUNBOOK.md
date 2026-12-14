@@ -41473,7 +41473,7 @@ A29（`check_index_table`）是把看板那张「每轮一行」的 `<table clas
 | A24 | `:2760` | 60 | 0.01× |
 | A28 `check_index_heat` | `:3389` | 40 | 0.007× |
 
-上一轮把 A35 排在队列第六（「其后 A28、A30、A31、A32、A24、A35、A38」），那是**在没有任何格数的情况下排的**；量完就得改判：**下一轮第一顺位是 A35，不是 A28**。本轮账本行落盘后同一条审计读的是 `index-timeline: 1 strip(s) considered, 1229 chip(s), 7374 value(s) re-derived from the ledger, 7374 matched, 0 unreadable`（多出的正是本轮那一行的 6 格），所以 7368 是基线树上的数、7374 是发布树上的数，两个都记在这里。
+上一轮把 A35 排在队列第六（「其后 A28、A30、A31、A32、A24、A35、A38」），那是**在没有任何格数的情况下排的**；量完就得改判：**下一轮第一顺位是 A35，不是 A28**。数值要分清树：**本轮账本行落盘前**（base `1e6205fb` 的 1229 行树）同一条审计读的是 `index-timeline: 1 strip(s) considered, 1229 chip(s), 7374 value(s) re-derived from the ledger, 7374 matched, 0 unreadable`；**本轮那一行落盘后**（1230 行树）读的是 `1230 chip(s), 7380 value(s) ... 7380 matched, 0 unreadable`，多出的正是本轮那一行的 6 格。所以 7374 是基线树上的数、7380 是发布树上的数，两个都记在这里。
 
 **归属裁定（上一轮留下的那道题，本轮结掉）**：`index.html` 那一族不能「四个读者各发一条」。按「一条缺陷不记两个 id」：`<table class="cycles">` 的容器归 A29——它绑的是这张表的行集；`<table class="heat">` 的容器归 A28——它绑的是那张表的 40 列轴（`:3426-3427` 的 ordinal/run_id/stamp），而 A32 读的是**按这根轴索引的格子**（`:3913` 起，`split` 的也是 heat），它压根不读 cycles 表，所以 A32 不是 A29 这个 id 的竞争者。因此 A30/A31/A32 只保留计数（并要求它们把现在漏掉的台账 `listdir` 失败也计进去，`:3684`/`:3787`/`:3911-3928`），把那三个它们**永远发不出来**的 `-unreadable` 声明收回（`A30-index-range-unreadable` `:3650`、`A31-index-cv-reason-unreadable` `:3753`、`A32-index-heat-cell-unreadable` `:3894`），由 A28 发 `A28-index-heat-unreadable`。这一步做完，AST 复扫的族计数会从 7 降到 3（A24、A35、A38），本轮不顺手做，因为那就是「一块坏看板由谁记账」的批量变量。
 
@@ -41505,5 +41505,41 @@ A29（`check_index_table`）是把看板那张「每轮一行」的 `<table clas
 doc 组按 A6 的顺序，在**账本行与投影重算之后**跑（`tests/test_check_evidence.py`、`_doc_links.py`、`_document_references.py`、`_markdown_table.py`）：追加本节之前 **89 passed in 175.68s (0:02:55)**。
 
 时间盒如实记：锁在 17:38:26 拿到，本节定稿于 18:35 前后，从拿锁到本节定稿约 **57 分钟**，远超 30 分钟的时间盒——锁在到期时做过一次心跳，释放在本节之后。超时主要来自真正的那次全量 `1270.48 s`（单笔，没有白跑）、doc 组约三分钟、`check_evidence.py` 的多次整跑（各 80 s 上下）以及八个只读提案代理。本轮是 `no_gate`，没有门禁、没有微基准，也就没有「测量」可谈。
+
+`main` 未被触碰（仍是 `882232ae`），`no_gate` 轮不产出新的 `versions/` 快照（`ver=-`），`perf_index=1.0` 只表示**未测量**，`b8_tok_s` 沿用冻结的 `v011` 水平 `78.7643590802359`，不是本轮读数。
+
+### 7.401 上一轮把第一顺位判给 A35，这一轮照做：A35 声明了 `A35-index-timeline-unreadable`，却在三条「定位不到自己产物」的路径上只加计数、不发 finding，还把三类别人的坏输入变成伪造的 drift（`scripts/check_evidence.py:4241`）
+
+**变量**：A35（`check_index_timeline`）「可以报什么、必须弃权什么」。它是上一轮 runbook 与账本行共同记录的第一顺位，也是真树上沉默面最大的成员：本轮账本行落盘前它一比一对 **1229 个 chip × 6 个值 = 7374 格**（本轮那一行落盘后是 1230 × 6 = **7380 格**），是 A29 的 6146 格的 1.20 倍、A28 的 40 格的 200 倍。8 条车道里 5 条独立指向同一族，TL 只批这一条（`APPROVED:182307-correctness`），其余 7 条逐条记理由如下。
+
+**修前的七个面（逐个在临时树上实际复现，不是读代码猜的）**：
+
+| 面 | 修前行为 | 修后行为 |
+| --- | --- | --- |
+| 页面打不开 / 非 UTF-8 | 只捕 `OSError`，非 UTF-8 直接抛 `UnicodeDecodeError` 出臂 | 计数 1 后弃权：A27 与 A29 已经在计这一页，一个缺陷不能记三个 id |
+| 没有 `<div class="chips">` | `timeline_counts[4] += 1` 后返回，不发 finding | 发 `A35-index-timeline-unreadable`，并说明是哪种形状 |
+| chips div 从不闭合 | `.split("</div>", 1)[0]` 拿不到就退化成整页 | 发 `A35-index-timeline-unreadable`（strip 无法定界） |
+| strip 为空但台账有行 | 当成总量比对，伪造成 `A35-index-timeline-drift`（实测消息「the strip has 0 chip(s) for 2 ledger row(s)」） | 发 `A35-index-timeline-unreadable`，不再出现基数句 |
+| 台账行读不出 / JSON 不是对象 | `continue` 或丢弃 → entries 变短 → 按位置比对 → 伪造 drift（实测 2 chip / 1 行时报 drift 并比了 5 个假值） | 逐行计 `timeline_counts[4]`，随后整体弃权（A11 拥有「台账行坏」这个缺陷） |
+| 台账目录 `os.listdir` 失败 | 裸 `return`，连计数都不加（实测 counts 全 0） | 计数 1，不发声（目录不是本臂的产物） |
+| chip 比台账行多 | 基数句之后 `break`，多余 chip 的六个值一个都不比（实测 3 chip / 2 行只比 12/18） | 点名「chip 3 没有台账行」，不再静默跳过 |
+
+**为什么不是另外七条**：调度车道的 A186 零声明同样真实（34 条 raw trace 里 2 条 `steps: []` 今天连读都没读，修后 [32,1218,0] → [32,1218,2]），但沉默面只有 2 条、且是 WARN，留作后续；注意力车道这一轮直接挑战上一轮记下的 decode attention+KV **7.56 ms 闭门数**，指出它是带宽投影、而 `mini_vllm/layers/attention.py:342-346` 的按块 gather 实际搬 ~880 MB/步，按它自己的算术整块是 23.07 ms、index 会是 1.0683 而不是 1.02582——这是**必须实测才能裁决**的问题，`no_gate` 轮不允许跑门禁也不允许跑微基准，所以这一轮驳回而不是照它的算术写勘误（那正是它自己指出的错误家族）；线性车道的 `linear.py:40-45` 注释把 rows==1 的实测顺序写反（真树 `docs/CLOSED_DOORS.md` 第 5 行是 8 面板 64.6–65.0 胜过 4 面板 52.4–53.5 GB/s），是纯注释+文档真话，留给「文档说真话」那一轮；内存车道的 `platform.py:255` 无参 `is_cuda()` 死守卫（`is_cuda(None)` 恒 False）在本机 CPU 上完全被遮蔽，是潜伏缺陷；采样车道的 A131 分母 `min`→`max` 在 129 份归档、1548 个 case 上 0 份能区分，改完读数不动；方法学车道的 cv_max 六格 vs 门禁十二格要动五个写者和一个防伪标记，是独立一轮；发布车道的新臂 A318（比较 docstring 承诺的 `A##-code` 与真正 add 的码集）今天会打出正好 7 条真 WARN（521 → 528），在「真实树读数必须零变化」的这一轮里不能落——它应当在本族修完之后作为 0 finding 的回归网落地，而不是作为待办清单。
+
+**红先与变异（逐处单独还原并比对 sha256）**：红先在基线字节上读 **7 failed, 6 passed in 1.42s**（被翻转的那条「没有 strip」旧钉死用例，加六条新发声/弃权用例；其余六条既有见证修前修后都绿），补丁字节上同一个文件 **13 passed in 0.44s**（6 → 13）。五处变异各只红自己的用例：把 unreadable 的 `add()` 降成 WARN（2 failed）、把 `except (OSError, UnicodeDecodeError)` 收回 `except OSError`（1 failed）、关掉「坏台账行整体弃权」（1 failed）、删掉 listdir 的计数（1 failed）、删掉多余 chip 的点名（1 failed）；每一处还原后都重跑回 13 passed。
+
+**真实树上的读数必须是零变化，这就是回归证据**：在**同一棵 1230 行树**（含本轮这一行）上分别跑 base `1e6205fb` 的字节与本次交付的字节，两次都是 `index-timeline: 1 strip(s) considered, 1230 chip(s), 7380 value(s) re-derived from the ledger, 7380 matched, 0 unreadable`，整份审计都是 **ERRORS: 0 (0 baselined, 0 new); WARNINGS: 521; RESULT: PASS**（patch 后整跑 81.3 s，base 字节整跑见 `dsh_output/cycle-182307/ce_base_inrepo.log`）。base 字节是从 `scripts/check_evidence.py` 原地跑的，跑完立刻换回交付字节并核 sha256（`f0514fda…` 前后一致），所以「跑过的字节」就是「提交的字节」。本轮行落盘前的 1229 行树读数是 1229 chip(s) / 7374 value(s)。也就是说这一轮新增的 finding 只在畸形树上可达，在真树上一格都不多、一格都不少。
+
+**族计数（这一轮从源码重新数，不抄上一轮）**：AST 复扫「docstring 声明 `A##-slug-unreadable` 却从不 `add()`」的真臂，`1e6205fb` 上是 **7 条**：A24、A28、A30、A31、A32、A35、A38；修完本条降到 **6 条**：A24、A28、A30、A31、A32、A38。**下一轮第一顺位改成 A27 的页面读取归属**：本轮 A35 已经改成弃权，但非 UTF-8 的 `index.html` 仍然会中止整份审计，而最先读这一页、并且只用 `except OSError` 的是 A27（派遣在 `scripts/check_evidence.py:30384`，读在 `:3257-3262`，且 `run()` 里没有顶层兜底），A28 `:3419`、A30 `:3666`、A31 `:3769`、A32 `:3910`、A37 `:4500` 是同一形状；因此「非 UTF-8 中止」这条**没有**被本轮关掉，它被重新归属并写在下面，不许记在本轮账上。其后是 A28 的 heat 表发声与 A30/A31/A32 的退役（6 → 3），再后是 A24、A38。
+
+**性能车道这一轮仍无变化，八条车道没有分歧**：宿主侧整条尾巴 0.62 ms/步（102.70 ms 的 0.60%，单 case 1.00607 ⇒ index 1.00202；b1/b8 同时动也只有 1.00404）；decode attention+KV 整块按上一轮记的 7.56 ms（262.4 MB/步的 KV 读按 34.7 GB/s 算出，删掉整块 r_b8=1.07946 ⇒ index 1.02582），而单 case 的门槛 1.09273 **比这个 case 全部可删的量还高**——注意这一条本轮被注意力车道质疑为投影（见上），所以它现在只是「上一轮记录」而不是「本轮复核」；prefill 的 GEMM 收尾占 TTFT 的 88.08%，效率亏空只剩 9.6%，乘起来 8.46% 差 8.48% 一点点（r_pre 天花板 1.09237 ⇒ index 1.02989，**差 0.00011 就是不到**）；head-major KV mirror 的上限 1.80 ms/步 ⇒ index ≤1.01185，而镜像这一招上一轮已测到 1.0278；输出整条路径 0.109 ms/步 ⇒ index ≤1.00071，**而且门禁根本不解 detokenize**。八条都够不到 1.03，更够不到 1.0423 的四轮 MDE，所以这一轮没有门禁、没有微基准，`perf_index` 只写 1.0 且它在这里的含义是**未测量**。
+
+### §7.401.G 时间盒与读数
+
+全量 `python -m pytest -q`：**5041 passed, 1 xfailed, 1 warning in 1268.52s (0:21:08)**，`/usr/bin/time` 记的 wall 是 **1275.31 s**，退出码 0，日志 `dsh_output/cycle-182307/pytest_full.log`，读数同时写进 `benchmarks/results/gates/182307/pytest.json` 的 `test_suite`。这一次全量是最终代码字节（提交 `7f8964c1`，树 `3df08585`）上的运行，而且**只会有一笔**：本轮只有这一次启动，它跑的就是要发布的代码。套件在**门禁目录缺席**时跑（A6），本轮是 `no_gate`，`benchmarks/results/gates/182307/` 在套件结束之后才落盘，账本行再之后。**5041 = 5034 基线 + 7 条净新增**，全部在既有的 `tests/test_check_evidence_index_timeline.py` 里（6 → 13）。
+
+doc 组按 A6 的顺序，在**账本行与投影重算之后、本节追加之前**跑（`tests/test_check_evidence.py`、`_doc_links.py`、`_document_references.py`、`_markdown_table.py`）：**89 passed in 181.00s (0:03:01)**。
+
+时间盒如实记：锁在 18:23 拿到，本节定稿于 19:03 前后，从拿锁到本节定稿约 **40 分钟**，远超 30 分钟的时间盒——锁在到期时做过心跳，释放在本节之后。超时主要来自真正的那次全量（单笔，没有白跑）、doc 组约三分钟、`check_evidence.py` 的两次整跑（各 80 s 上下）以及八个只读提案代理。本轮是 `no_gate`，没有门禁、没有微基准，也就没有「测量」可谈。
 
 `main` 未被触碰（仍是 `882232ae`），`no_gate` 轮不产出新的 `versions/` 快照（`ver=-`），`perf_index=1.0` 只表示**未测量**，`b8_tok_s` 沿用冻结的 `v011` 水平 `78.7643590802359`，不是本轮读数。

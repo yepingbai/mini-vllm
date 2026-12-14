@@ -112,7 +112,89 @@ def test_unmeasured_cycle_prints_a_dash(tmp_path):
 
 
 def test_missing_strip_is_unreadable(tmp_path):
+    """The strip is this arm's own artifact: a page without it is a finding.
+
+    A29 binds the table and A35 the strip; "0 unreadable" in the footer used to
+    be the arm's whole claim for a page whose strip was never located.
+    """
     tree = _tree(tmp_path, '<table class="cycles"></table>')
+    rep, counts = _scan(tree)
+    assert [r["check"] for r in rep] == ["A35-index-timeline-unreadable"]
+    assert rep[0]["level"] == "ERROR"
+    assert "carries no" in rep[0]["msg"]
+    assert counts[4] == 1
+    assert counts[1] == 0
+
+
+def test_a_chips_div_with_no_chip_is_unreadable_not_drift(tmp_path):
+    """An empty strip over a non-empty ledger is an unlocatable strip, not 0 chips."""
+    rows = [_row("900000", "accepted", 1.12), _row("900001", "rejected", 0.99)]
+    tree = _tree(tmp_path, _page(rows, []), rows)
+    rep, counts = _scan(tree)
+    assert [r["check"] for r in rep] == ["A35-index-timeline-unreadable"]
+    assert rep[0]["level"] == "ERROR"
+    assert "has 0 chip(s) for" not in rep[0]["msg"]
+    assert counts[1] == 0
+    assert counts[4] == 1
+
+
+def test_a_ledger_row_that_cannot_be_read_is_abstained_from(tmp_path):
+    """A11 owns a malformed ledger row; a partial projection cannot be compared."""
+    rows = [_row("900000", "accepted", 1.12), _row("900001", "rejected", 0.99)]
+    tree = _tree(tmp_path, _page(rows), rows)
+    (tree / "ledger" / "900000.json").write_text("{not json")
     rep, counts = _scan(tree)
     assert rep == []
     assert counts[4] == 1
+    assert counts[2] == 0
+
+
+def test_a_ledger_file_that_is_not_an_object_is_abstained_from(tmp_path):
+    rows = [_row("900001", "rejected", 0.99)]
+    tree = _tree(tmp_path, _page(rows), rows)
+    (tree / "ledger" / "900000.json").write_text("[1, 2, 3]")
+    rep, counts = _scan(tree)
+    assert rep == []
+    assert counts[4] == 1
+
+
+def test_a_page_that_is_not_utf8_is_counted_not_raised(tmp_path):
+    """A page A27 already bills must not be re-billed, and must not raise."""
+    rows = [_row("900000", "accepted", 1.12)]
+    tree = _tree(tmp_path, _page(rows), rows)
+    (tree / "results" / "dashboard" / "index.html").write_bytes(b"\xff\xfe<table>")
+    rep, counts = _scan(tree)
+    assert rep == []
+    assert counts[4] == 1
+
+
+def test_a_failed_listdir_is_counted_not_reported(tmp_path, monkeypatch):
+    """The ledger directory is not this arm's artifact: count once, never bill."""
+    rows = [_row("900000", "accepted", 1.12)]
+    tree = _tree(tmp_path, _page(rows), rows)
+
+    def boom(_path):
+        raise OSError("denied")
+
+    monkeypatch.setattr(ce.os, "listdir", boom)
+    rep, counts = _scan(tree)
+    assert rep == []
+    assert counts == [0, 0, 0, 0, 1]
+
+
+def test_a_surplus_chip_is_named(tmp_path):
+    """A chip with no ledger row behind it was silently skipped after a count complaint."""
+    rows = [_row("900000", "accepted", 1.12), _row("900001", "rejected", 0.99)]
+    extra = _chip(0, _row("899999", "rejected", 1.0))
+    page = _page(rows, [_chip(2, rows[1]), _chip(1, rows[0]), extra])
+    rep, _ = _scan(_tree(tmp_path, page, rows))
+    assert [r["check"] for r in rep] == ["A35-index-timeline-drift"]
+    assert "chip 3" in rep[0]["msg"]
+
+
+def test_an_empty_board_stays_silent(tmp_path):
+    """A board built before any cycle is not an unreadable one."""
+    tree = _tree(tmp_path, _page([], []), [])
+    rep, counts = _scan(tree)
+    assert rep == []
+    assert counts == [1, 0, 0, 0, 0]
