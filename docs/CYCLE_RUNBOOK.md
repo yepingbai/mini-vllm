@@ -41642,3 +41642,99 @@ index-heat-decisions: 1 page(s), 40 dot(s), 82 value(s) compared (label + chip c
 时间盒如实记：锁在 19:16:48 拿到，本节定稿于 20:07 前后，从拿锁到本节定稿约 **50 分钟**，远超 30 分钟的时间盒——锁在到期前后各做过一次心跳，释放在本节之后。超时主要来自真正的那次全量（21 分 23 秒，单笔，没有白跑；另有一笔 5% 就作废的启动，见上）、doc 组的四次运行（各约三分钟）、`check_evidence.py` 的三次整跑（各 80 s 上下）、以及八个只读提案代理。
 
 `main` 未被触碰（仍是 `882232ae`），`no_gate` 轮不产出新的 `versions/` 快照（`ver=-`），`perf_index=1.0` 只表示**未测量**，`b8_tok_s` 沿用冻结的 `v011` 水平 `78.7643590802359`，不是本轮读数。
+
+#### 7.403 谁欠下「读不懂」这笔账：读它的那条臂（run 201416，`no_gate`）
+
+`7.402.F` 记下的下一顺位是「A28 的 heat 表发声 + A30/A31/A32 退役它们永远发不出的 unreadable id」，并预计族计数 6 → 3。本轮做的就是那一条变量，但过程中必须纠正上一条记录里的一处事实错误：**A28 只读到 `</thead>` 为止**（`scripts/check_evidence.py:3445`、`:3451`、`:3459`），heat 表的 `<tbody>` 与 `<th class="rowhead">` 用例行只有 A32 在读（`:3982`、`:3992`）。所以「A28 owns the heat table」这句话是错的；正确的是「**谁读那块，账就记在谁头上**」。按这条规则收口之后，AST fail-open 族是 **6 → 0**，不是 6 → 3，也不是 6 → 2。
+
+##### 7.403.A 规则，和落在规则上的四条臂
+
+| 臂 | 它读的东西 | 修前 | 修后 |
+| --- | --- | --- | --- |
+| A24 `check_dashboard_versions`（`:2770` 起） | 看板 `dashboard.json` 的 `versions[]`——全仓唯一读它的臂（`:16446` 也读 `versions`，但那是 `benchmarks/results/versions/index.json`，不是同一个文件） | 声明 `A24-dashboard-versions-unreadable`，但 `versions` 非 list / 行非 object 只 `versions_counts[3] += 1` | `versions` 非 list 发一条 `A24-dashboard-versions-unreadable`；首个非 object 行发一条、其余只计数；看板解不开或 `summary` 非 object 仍只计数（A22/A33/A34 的账） |
+| A28 `check_index_heat`（`:3413` 起） | heat **轴**：`<table class="heat">` 标记、`</thead>`、`<th title="…">#n</th>` 表头 | 三条结构路径只 `heat_counts[4] += 1` 后 `return`；`os.listdir` 的 `OSError` 连计数都没有（bare `return`） | 三条结构路径各发一条 `A28-index-heat-unreadable`；页面解不开（A27 的账）与 `listdir` 失败（ledger 的账）只计数 |
+| A32 `check_index_heat_cells`（`:3940` 起） | heat **体**：`<tbody>` 与 `<th class="rowhead">` 用例行 | 两条结构路径只 `cell_counts[4] += 1`；声明了 `A32-index-heat-cell-unreadable` 却永远发不出 | 两条结构路径各发一条 `A32-index-heat-cell-unreadable`；缺整张表仍是 A28 的、解不开仍是 A27 的，只计数 |
+| A30 `check_index_table_ranges` / A31 `check_index_table_cv_reason` / A38 `check_live_cycles_chain` | 分别是 A29 表里的格子、A29 表里的格子、live payload 与看板 | 各声明一个 unreadable id，各自的结构拒绝路径全部只计数 | **退役**：docstring 里不再出现该 id，改为写明真正的 owner（A29 / A25+与 A22/A33/A34 / A27） |
+
+**退役的是「承诺」，不是「计数」。** A30/A31/A32 里每一处 `except OSError` 仍然 `*_counts[4] += 1`（原来有两条是 bare `return`，本轮补上计数并注明「这个目录属于账本」）；A38 的六条拒绝路径仍然逐条写进 `livechain_counts[3]`。四条臂在真树上的 unreadable 格全部照旧为 0。
+
+##### 7.403.B 红先、翻红与结构性见证
+
+- **族计数（从源码重数，不抄上一轮）**：同一支 AST 扫描在 base `5905319d` 上得 **6 条**（A24、A28、A30、A31、A32、A38），修后同一次扫描得 **0 条**。扫描器就是新测试里的 `_declared_but_never_emitted()`：把 docstring 抠掉之后，凡声明了 `A##-…-unreadable` 却在函数体里没有对应 `"…"` 字符串的，即「承诺了却发不出」。
+- **翻红一条既有固定测试**：`tests/test_check_evidence_index_heat.py::test_a_page_without_a_heat_table_is_a_finding`（原名 `…_is_unreadable`，原断言 `rep == []` 且 `counts[4] == 1`），现在断言恰好一条 `A28-index-heat-unreadable` 且计数仍是 1——**一条 finding，一格计数**，不是两条。
+- **三条结构性断言**（都在新的 `tests/test_check_evidence_unreadable_ownership.py` 里，20 条测试）：
+  1. `test_no_arm_promises_a_code_it_cannot_fire`：族为空。这不是「把 id 删干净就绿」，所以配了第 2 条；
+  2. `test_every_revived_code_can_actually_fire`：三个复活 id（A24/A28/A32）各自在源码里恰好出现一次，防的是「用退役换静默」；
+  3. `test_the_two_heat_arms_bill_disjoint_shapes`：在同一棵树上按派遣顺序跑 A28 与 A32，三个形状（无表 / 有空表无体 / 有表有体有行）分别得到 `["A28-index-heat-unreadable"]`、`["A32-index-heat-cell-unreadable"]`、`[]`——**恰好一条，不重账，也不漏账**。
+- 定向读数：`tests/test_check_evidence_unreadable_ownership.py` 与 heat / ranges / cv_reason / heat_cells / dashboard_versions / live_chain / page_read_ownership 八个文件一起 **71 passed in 8.93 s**；同一批文件在改动早期的五文件子集上是 39 passed in 7.89 s。
+
+##### 7.403.C 本轮唯一一次自我纠正：A32 不能退
+
+提案代理（`201416-unreadable-owner-is-reader-not-carrier`）的原始建议是「A28 复活 + A30/A31/A32/A38 全部退役，族 6 → 2」。它自己同时给出了反证：A28 的 `split` 停在 `</thead>`。若照原建议办，一个「`<thead>` 与表头都在、`<tbody>` 缺失」的页面将**谁也不报**——用一条「声明了却发不出」的 id，换来一条「没声明的静默路径」，这是把缺陷从可见的欠账变成不可见。所以本轮把 A32 留下并发声，把 A38 退役（它的六条路径已被 A25 与 A22/A33/A34 各自点名），A24 也一并复活（它是 `versions[]` 的唯一读者）。族 6 → 0。
+
+这条更正是**提案与 TL 裁决之间**发生的，提案文件里 `verdict` 写 `APPROVED (amended by the TL)`，`proposals_decision.json` 的 `amendment` 字段写明改了什么、为什么。
+
+##### 7.403.D 真树读数逐字不变
+
+修后六条臂在仓库自身 `benchmarks/` 上的逐行读数（0 条 finding，unreadable 格全 0）：
+
+```
+index-heat           [1, 40, 40, 40, 0]
+index-table(ranges)  [1, 1231, 3693, 3693, 0]
+index-cv-reason      [1, 1231, 3693, 3693, 0]
+index-heat-cells     [1, 120, 240, 240, 0]
+dashboard-versions   [1, 60, 60, 0]
+live-chain           [1, 3693, 3693, 0]
+```
+
+与上一轮记下的同一组元组逐字相同（`index-table 1231 / 6156 / 6156 / 0`、`index-heat-cells 120 / 240 / 240 / 0`、`index-timeline 1231 / 7386 / 7386 / 0`、`index-heat-decisions 40 / 82 / 82 / 0` 那几行走的是另外几条臂，本轮一行未改）。整跑 `python3 scripts/check_evidence.py`：**ERRORS: 0 (0 baselined, 0 new); WARNINGS: 521; RESULT: PASS**，与 base 逐字相同。
+
+##### 7.403.E 本轮没有烧门禁：八条车道的算术账
+
+8 条只读车道全部返回（8/8），逐条落在 `benchmarks/results/gates/201416/proposals.json` 与 `proposals_decision.json`。性能侧的封闭值与前几轮一致，其余三处本轮还更硬：
+
+- **调度**（`201416-sched-decode-fastpath`）：整条车道的天花板是「稳态 decode 步直接绕过 `_schedule`」，实测 `schedule_ms` 0.0123–0.0127（b1）/ 0.0193–0.0194（b8），postprocess 0.0177–0.0280 ms；删光 schedule ⇒ ≤1.000135，连 postprocess 一起删 ⇒ ≤1.00035。而这套删法还会重新打开三个已修缺陷（stranded sequence、decoder 饥饿、preemption/growth），不是保值删除。
+- **注意力/KV**（`201416-attn-kv-closed-read-roof`）：`plan_kv_mirror` 在 gate 上算出 rows = min(16, 300MB/(160×229376B)) = 8 = `len(seqs)`，stride 160 ≥ end 144，镜像分支确实在跑；块成本 237–238.5 µs/层 × 28 = 6.63–6.68 ms/步。把 attention 变成免费也只有 1.07946（case）⇒ index 1.02582 < 1.03；唯一没花的子项是 KV 读带宽 34.7 → 55.08 GB/s（7.56 → 4.76 ms）⇒ 1.00926。
+- **线性/量化**（`201416-linear-panels-closed`）：剩下的最后一块是 rows-conditional 的 LM-head 面板（rows==1 用 8、rows==8 保持 4），归档里已经逐位测过；in-situ 2.0–3.42 ms on 63.4455 ms ⇒ r_b1 1.026–1.045 ⇒ index 1.0086–1.0148。量化/bf16 不是「测不过」而是**资格不允许**（RELEASE_STANDARD §3.3，gate 不带 `--allow-approx`）。
+- **内存**（`201416-mirror-budget-ceiling`）：`MINI_VLLM_KV_MIRROR_MB` 的 300 MiB 已经给出恰好 8 行 = 整个 b8 batch（229,376 B/token，行 36,700,160 B，314,572,800 // 36,700,160 = 8；最小到 8 行是 280 MiB），所以这只旋钮的 delta **恰好 0**。
+- **采样**（`201416-sampler-unit-penalty-none-earlyout`）：全 1.0 惩罚批返回 `penalties=None` 最多省 0.175 ms/步 ⇒ index 1.00114，整条车道硬天花板 1.00259。
+
+三条活着的（都因「本轮只做一个变量」而顺延，不是被否）：
+
+- **方法学 A131**（`201416-a131-agreement-width`）：`scripts/check_evidence.py:12291` 用 `min(len, len)` 当分母，而生产者 `benchmarks/check_accuracy.py:148` 用 `max(...)`；宽度相等时二者逐位相同，所以今天不可见；截断的 actual 在 `min` 下会被算成满分 1.0（`want=[1,2,3,4]`、`got=[1,2]` ⇒ min 2/2、max 2/4）。归档复读 129 文件 / 1548 case / **0 条不等宽** ⇒ 读数不动。一个操作符 + 一句 docstring + 翻一条固定测试。
+- **发布 A318/`RUN_DIR_RE`**（`201416-rundir-rn`）：`scripts/prelease_publish.py:87` 看不见 `<id>-rN` 复议目录，守卫面 1004/1196 → 放宽后 1195/1196（只剩 `aa_calibration`）；191 个后缀目录今天都已账本行齐全 ⇒ 0 次新拒绝、0 个产物变化。它改的正是本轮发布步骤要跑的那支脚本，留独立一轮。
+- **正确性**（`201416-unreadable-owner-is-reader-not-carrier`）：**批准，并按上节 `7.403.C` 修订后落地**。
+
+##### 7.403.F 族计数、携带与下一步
+
+**族计数：6 → 0**（从源码重数）。这是本轮唯一真正的进步，也是它值得占用一个 `no_gate` 轮的原因：从今往后，任何「docstring 承诺了却发不出」的臂都会被一条测试直接判红。
+
+**下一步第一顺位**：发布车道的 A318（比较 docstring 承诺的 `A##-code` 集合与真正 emit 的 tag 集合）现在可以作为**0 finding 的回归网**落地——上一轮记它时它会打 6–7 条真 WARN（521 → 527），今天落地不动 521。落地之后，「族为空」这件事就不再只靠 `tests/` 里的一支自测，而是审计自己每次运行都验一遍。
+
+**携带（未批、未变）**：A131 的 `min`→`max`；A186 零声明（34 条 raw trace 里 2 条 `steps: []`）；A243 三态（WARNINGS 521 → 555，本轮证据契约禁止）；`prelease_publish.py:87` 的 `RUN_DIR_RE`；`linear.py:96-97`／`embed_head.py:70-71`／本文件 `:8812` 的文档真话；`num_kvcache_blocks=0` 的注释矛盾（`config.py:83-86` vs `:93-97`，已在 `:34723` 记过）；`benchmarks/bench_cpu.py:665/:680` 的 per-point `preemptions` 增量；看板 `cv_max` 六格 vs 门禁十二格；`platform.py:255` 无参 `is_cuda()` 死守卫。
+
+**已关死的门**：与 `7.402.F` 同一张表（量化/bf16、oneDNN、THP、packed bmm 操作数、转置权重、RoPE、`torch.compile`、手写 causal attention、prefix cache、池化中位数估计器、mirror 预算钳制、KV-scatter 融合、greedy 采样元数据、`.contiguous()` 去除、融合/分块 argmax、`SamplingParams` 开销、线程/亲和性/OMP 旋钮、scheduler/block-manager 的 Python 工作、`_BMM_PANELS` 8→32、b1 LM-head 面板加宽、block-table 升序 run、M=8 行拆分、分配器环境变量、split-K/行拆 GEMV、`is_causal=True` on decode、prefill 首次触页、head-major KV mirror 重排），本轮没有一条被重新打开。
+
+##### 7.403.G 时间盒与读数
+
+锁在 **20:14:16** 拿到，本节定稿于 **21:21**，从拿锁到本节定稿约 **约 67 分钟**，远超 30 分钟的时间盒——锁在期间多次心跳，释放在本节之后。超时来自真正的那次全量（21 分 11 秒（wall 20:53:12 → 21:15:03，1272 s））、doc 组、`check_evidence.py` 的整跑、八条只读提案代理，以及下面这笔作废的启动。
+
+**全量**：`python -B -m pytest -p no:cacheprovider -q tests/`，**5072 passed, 1 xfailed, 1 warning in 1271.86s (0:21:11)**（`--collect-only` 5073 条 = 上一轮 5053 条 + 本轮净新增 20 条，全在新的 `tests/test_check_evidence_unreadable_ownership.py` 里），日志 `dsh_output/cycle-201416/pytest_full.log`，读数同时写进 `benchmarks/results/gates/201416/pytest.json`。这一次跑的是**最终代码字节**，且在**本轮门禁目录缺席**时跑（A6）。
+
+**有一笔作废的启动，如实记**：第一次全量在 **20:43:12** 启动，跑到 **38%** 时被我自己的操作污染——我在它还在跑的时候把本轮的两份提案文件落进 `benchmarks/results/gates/201416/`，于是 `tests/test_check_evidence_scan_scope.py::test_the_real_archive_still_passes_by_default_discovery` 立刻转红（它按默认发现扫描 `gates/`，一个只有 `proposals.json`、没有 `no_gate.json`/`pytest.json` 的门禁目录，正是「没有账本行的证据」那一类）。A6 要求套件在门禁目录缺席时跑，所以那一笔**整笔作废**，日志原样保留为 `dsh_output/cycle-201416/pytest_full_ABANDONED_gate_dir_staged.log`（38% 处 2 F），产物移出树外，20:53:12 在最终字节、门禁目录缺席的条件下重跑。作废那笔不进 `pytest.json`，也不算任何见证。**这是我造成的污染，不是套件的红**；两次 `F` 的测试名与真实原因在移出目录后单独复跑验证过（`tests/test_check_evidence_scan_scope.py tests/test_check_evidence_unreadable_ownership.py` = 36 passed in 185.06 s）。
+
+**doc 组**（A6 顺序：账本行与投影重算之后）：`tests/test_check_evidence.py`、`_doc_links.py`、`_document_references.py`、`_markdown_table.py` = **89 passed in 177.11 s（wall 182.96 s）**，日志 `dsh_output/cycle-201416/quartet.log`。
+
+**审计**：`python3 scripts/check_evidence.py` 落盘后 **ERRORS: 0 (0 baselined, 0 new); WARNINGS: 521; RESULT: PASS**，整跑 **80.6 s（wall）**，日志 `dsh_output/cycle-201416/audit_final.log`。
+
+`main` 未被触碰（仍是 `882232ae`），`no_gate` 轮不产出新的 `versions/` 快照（`ver=-`），`perf_index=1.0` 只表示**未测量**，`b8_tok_s` 沿用冻结的 `v011` 水平 `78.7643590802359`，不是本轮读数。
+
+##### 7.403.H 一次工件口径修正，如实记（审计 522 → 521）
+
+7.403.G 定稿后，第一次在**最终字节**上整跑 `check_evidence.py` 得到 **ERRORS: 0 (0 baselined, 0 new); WARNINGS: 522; RESULT: PASS**，比基线 521 多一条 `A240-pytest-new-tests`：我在 `benchmarks/results/gates/201416/pytest.json` 里写的 `baseline` 用了上一轮的**收集数** 5053（`5053 collected = 5052 passed + 1 xfailed`），于是 `5072 − 5053 = 19` 与本轮 `new_tests: 20` 差 1。修正是把 `baseline` 改成 5052（上一轮真正 passed 的数，与 `gates/191648/pytest.json` 的 `passed` 一致），`new_tests` 保持 20（`5072 − 5052 = 20`；收集数仍是 5053 → 5073，`--collect-only` 那条不变），并把 `no_gate.json` 里 `test_suite.baseline` 的同一个字段一并改成 5052——不改的话 `A242-gate-suite-pair` 会接着报两份拷贝互相矛盾（522 的位置先由 A240 占，改完 A240 后同一处内容换成 A242 再报一次，两条都是同一次 `baseline` 写错的下游）。改的只是口径字段，不是测量值：`passed: 5072`、`xfailed: 1`、`failed/errors/skipped: 0`、`raw` 行、`duration_s: 1271.86`、`command` 一律没动，仍然就是 `pytest_full.log` 里那次全量的读数。工件在 `prelease_publish.py` 之后被改过，所以投影按新字节又重算了一遍（幂等，2.8 s，改动集合仍是 `GATE_REGISTRY.md` / `PERF_TREND.md` / `dashboard/{dashboard.json,index.html,ledger-index.json,live-cycles-data.js,live.html}` / `gate_registry.json`）；`published.final_head` / `final_tree` 仍成对指向 `5905319d` 的树（发布记录的是发布时的 HEAD，不是工作树），未受影响。
+
+第二次整跑（同一批字节，`baseline` 与 `no_gate.json` 改完之后）**ERRORS: 0 (0 baselined, 0 new); WARNINGS: 521; RESULT: PASS**，整跑 80.6 s，日志 `dsh_output/cycle-201416/audit_final2.txt`；被 522 拦下的那次日志留在 `dsh_output/cycle-201416/audit_final.txt`，不删。结论仍与基线逐字节一致（真实树上六条读数的元组一个数没动），只是把红的那次一并留在账上。教训写在这里：`pytest.json` 的 `baseline` 要的是上一轮 **passed**，不是 collected。
+
+最后一笔也是同一类，一并记下来：`no_gate.json` 的 `baseline` 是在**重算投影之后**才改的，于是 `gate_registry.json` 的摘要立刻落后于它汇总的账本行，最终字节上的第一次 doc 组整跑被 `A44-registry-digest-drift` 拦红（`2 failed, 87 passed in 177.27s`，两条都是 `tests/test_check_evidence.py` 的 `test_repo_gate_dirs_pass` / `_exit_zero`；那一版日志被随后的通过版复跑覆盖了，红读数只留在本节这段引文里，不补造）；再跑一次 `prelease_publish.py --run-id 201416`（幂等，2.7 s）把投影对齐到新字节后，`tests/test_check_evidence.py -k repo_gate_dirs` 单跑 **2 passed in 176.08s**，随后整组复跑 **89 passed in 176.77s（wall 182.71s）**。顺序上的教训与 7.403.H 开头那条是一回事：**工件要在最后一次 `prelease_publish.py` 之前定稿**，投影之后再改动工件，红的是摘要臂（A44），不是内容臂。
+
+这一段是在它所引用的那次 doc 组复跑之后才写的，所以它的字节没有被那次复跑覆盖；交卷前还有一次在最终字节上的 doc 组整跑作为最后一道，读数以 `dsh_output/cycle-201416/quartet_final2.log` 为准，`check_evidence.py` 的同一道以 `dsh_output/cycle-201416/audit_final3.txt` 为准。

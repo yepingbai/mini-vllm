@@ -7,7 +7,10 @@ shorter or reordered run of the ledger would still render -- every cell keeps it
 colour -- and would quietly relabel which cycle each column belongs to.
 
 A28 binds the shown window (``min(40, rows)``), every header's run_id, its stamp
-and its 1-based global ordinal.
+and its 1-based global ordinal.  A board whose heat table is absent, unclosed or
+headerless is the axis itself being unreadable, which this arm owns and reports
+as ``A28-index-heat-unreadable``; a page that cannot be decoded at all is A27's
+finding and this arm only counts it.
 """
 
 from __future__ import annotations
@@ -104,8 +107,9 @@ def test_a_stale_stamp_is_reported(tmp_path):
     assert "column 3" in rep[0]["msg"]
 
 
-def test_a_page_without_a_heat_table_is_unreadable(tmp_path):
+def test_a_page_without_a_heat_table_is_a_finding(tmp_path):
+    """The axis is this arm's own artifact, so losing it is reportable, not a skip."""
     rep, counts = _scan(_tree(tmp_path, page="<html><body>none</body></html>"))
 
-    assert rep == []
+    assert [r["check"] for r in rep] == ["A28-index-heat-unreadable"]
     assert counts[4] == 1

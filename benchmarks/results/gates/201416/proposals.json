@@ -1,0 +1,84 @@
+{
+ "run_id": "201416",
+ "cycle": "201416",
+ "branch": "bench-dev-improved-201416-agent1",
+ "base_sha": "5905319d5a008820a5c575020292b22ac72b2567",
+ "dispatched": 8,
+ "returned": 8,
+ "no_proposal_returned": [],
+ "note": "Eight read-only lanes were dispatched in one message; 8/8 returned structured JSON. Entries are the TL's faithful digests of the returned proposals (the lanes' own JSON is the record behind each 'finding'/'arithmetic' pair; the two approved/deferred ids are quoted verbatim). No perf lane constructed a variable above 1.03 and none is above the 1.0423 four-round MDE, so no gate and no microbenchmark were burned: the scheduler lane's whole ceiling is 1.00035, the attention block's free-attention envelope is 1.02582 on the case and its one unspent sub-item (KV read 34.7 -> 55.08 GB/s) is 1.00926, the linear lane's rows-conditional head panels are 1.0086-1.0148, the mirror-budget knob is exactly 0 because 300 MiB already admits 8 rows = the whole b8 batch, and the sampler's unit-penalty early-out is 1.00114. The two live lanes (A131's min/max denominator, prelease_publish's RUN_DIR_RE) are both warning-inert on today's tree and were deferred so the round keeps one variable.",
+ "lanes": [
+  {
+   "id": "201416-sched-decode-fastpath",
+   "role": "scheduler/batching (read-only)",
+   "verdict": "closed",
+   "viable": false,
+   "finding": "The lane's total ceiling is bypassing `Scheduler._schedule` outright on decode-only steps, and it is two orders of magnitude short: measured with the engine's own trace hook in the gate configuration, `schedule_ms` is 0.0123-0.0127 ms/step on b1 (step 56.8-57.6 ms) and 0.0193-0.0194 ms/step on b8 (106.5 ms), with postprocess at 0.0177-0.0280 ms (`mini_vllm/engine/scheduler.py:76-145`, `benchmarks/bench_gate.py:238-256`). Skipping the fast path also re-opens three repaired defects (stranded sequences `scheduler.py:184-212`, decoder starvation `:16-22,86-93`, preemption/growth through `can_append/may_append`), so the deletion is not even value-preserving.",
+   "arithmetic": "Delete schedule 100%: r_b1 <= 1.000223, r_b8 <= 1.000182, perf_index <= 1.000135. Delete postprocess too: <= 1.00035 (re-derived on the gate denominators b1 63.4455 ms / b8 99.69 ms: 0.040 ms -> 1.000359). The lane's entire per-step Python is 0.063% of a b1 step. Reaching 1.03 needs r_b1*r_b8 >= 1.09273, i.e. ~4.6% of every decode step: 73x the whole lane.",
+   "recommendation": "closed by measurement in three archived rounds (063438 laneA REJECTED_CLOSED; 073056 notes '1.00226 even deleting all of scheduler+batching'; 072008 'prefill scheduler/block-manager <=0.1% of prefill'); not queued."
+  },
+  {
+   "id": "201416-attn-kv-closed-read-roof",
+   "role": "attention/kv (read-only)",
+   "verdict": "closed",
+   "viable": false,
+   "finding": "No constructible variable above the bar. The lane re-verified that the mirrored path runs on the gate workload rather than the paged gather: `plan_kv_mirror` gives rows = min(16, 300MB/(160*229376B)) = 8 exactly = len(seqs), stride 160 >= end 144, all rows equal length, so `attention.py:318-339` runs and `:340-346` never executes -- which defuses the 182307/191648 provenance objection for the gate case only. Inside the mirrored block: 237-238.5 us/layer (view 10.9-16.1 + SDPA 168.5-184.6 + paged index_copy_ 18.9-30.4 + mirror index_copy_ 18.9-27.1) = 6.63-6.68 ms/step over 28 layers, consistent with 262.4 MB @ 34.7 GB/s = 7.56 ms/step.",
+   "arithmetic": "Whole attention+KV block 6.63-6.68 (or 7.56) ms of a 102.70 ms step = 6.5-7.4%; the single-case requirement is 8.72 ms (8.49%). Free attention = 102.70/(102.70-7.56) = 1.07946 case -> index 1.02582 < 1.03. The one unspent sub-item -- 34.7 -> 55.08 GB/s KV read, converting 7.56 to 4.76 ms -- is index 1.00926, 8.3x short of the single-case bar; grouped-bmm GQA is ~1.0026 and not bit-exact.",
+   "recommendation": "closed; pending re-open only if the 7.56 ms block is ever measured rather than projected, which is a measurement question a no_gate round cannot adjudicate."
+  },
+  {
+   "id": "201416-linear-panels-closed",
+   "role": "linear/quant (read-only)",
+   "verdict": "closed",
+   "viable": false,
+   "finding": "The last unmeasured unit is a rows-conditional LM-head panel plan: 8 panels at rows==1, 4 at rows==8, where the shipped code keeps 4 for the 622 MB [151936,1024] head at every row count (`linear.py:46-47`, pinned by `tests/test_linear_panel_dispatch_pin.py:36-38`). The archive already measured the b1 gain bit-exactly and the b8 cost, so the value is known without a gate. Quantisation/bf16/low-precision KV are barred by qualification, not measurement: RELEASE_STANDARD \u00a73.3 requires token_agreement >= 98% plus a 50-prompt task eval on an explicit switch, and the gate passes no --allow-approx.",
+   "arithmetic": "b1 head 4p->8p is bit-exact, in-situ delta 2.0-3.42 ms on the 63.4455 ms b1 denominator -> r_b1 1.026-1.045; r_b8 = r_pre = 1.000 by construction (b8 must keep 4 panels or it regresses 18.85 -> 27.3 ms) -> index 1.0086-1.0148, short of 1.0927 by ~7.1% and of 1.03 by ~2.3%.",
+   "recommendation": "closed; the lane's only live item is documentation truth (`linear.py:96-97`, `embed_head.py:70-71`, runbook `:8812`), which moves no bytes."
+  },
+  {
+   "id": "201416-mirror-budget-ceiling",
+   "role": "memory/allocator (read-only)",
+   "verdict": "closed",
+   "viable": false,
+   "finding": "The last un-burned memory knob is MINI_VLLM_KV_MIRROR_MB, and the allocator read closes it without a measurement: rows = min(max_num_seqs, budget_bytes // (stride * per_token)) with 2*28*8*128*4 = 229,376 B/token and row = 160 * 229,376 = 36,700,160 B, so the shipped 300 MiB (314,572,800 B) already yields exactly 8 rows = the whole b8 gate batch, and the minimum budget that reaches 8 rows is 293,601,280 B = 280 MiB (`model_runner.py:301/304/313`, `:410-411`).",
+   "arithmetic": "Any budget in ~280..330 MiB is bit-identical (r_b1 = r_b8 = r_pre = 1.0000, index 1.0000); 600 MiB gives rows 17 but the b8 step still plans 8 rows and only doubles the resident set; below 280 MiB rows drop to 7 and one row is evicted per step. The lane's shipped win is already spent: dense mirror r_b8 = 1.0901 with r_pre = 0.996 -> index 1.0278.",
+   "recommendation": "closed by arithmetic; the remaining memory findings are documentation (`num_kvcache_blocks=0` comment contradiction, already at runbook `:34723`)."
+  },
+  {
+   "id": "201416-sampler-unit-penalty-none-earlyout",
+   "role": "tokenizer/sampling (read-only)",
+   "verdict": "closed",
+   "viable": false,
+   "finding": "On the gate's all-greedy path the sampler still receives a materialised unit penalty tensor every decode step (`model_runner.py:580`) and pays a 3-op guard plus a `bool()` inside `_apply_repetition_penalty` (`sampler.py:51-52`) before the greedy short-circuit (`:165-167`) that ignores penalties. Returning `penalties=None` for a wholly-unit batch is the lane's last unmeasured variable, and it renegotiates a pinned test (`tests/test_repetition_penalty_below_one.py:107-113`) for 0.035 ms/step. The tokenizer half contributes exactly 0.000: the gate drives `engine.step()` (`benchmarks/bench_gate.py:157-159`) and detokenisation lives in `LLMEngine.generate()` (`llm_engine.py:221-231`).",
+   "arithmetic": "Deletable on-gate surface = prepare_sample 0.035 + sampler 0.140 (its 0.217 ms argmax is irreducible) = 0.175 ms of a 102.70 ms step -> r_b1 = r_b8 = 1.001707 -> index 1.00114 both cases / 1.00057 single; the whole lane's hard ceiling (argmax free as well) is 1.00259. The single-case bar needs 8.71 ms: ~50x this variable.",
+   "recommendation": "closed; recorded here rather than proposed for a gate."
+  },
+  {
+   "id": "201416-a131-agreement-width",
+   "role": "benchmark-methodology (read-only)",
+   "verdict": "open, deferred to a later round",
+   "viable": true,
+   "finding": "A131 re-derives the release-deciding `token_agreement` with a denominator its producer never used: `scripts/check_evidence.py:12291` divides the matched count by the summed `min(len(expected), len(actual))`, while the artifact's writer divides by the summed `max(...)` (`benchmarks/check_accuracy.py:145-148`). For equal widths the two agree bit-for-bit, which is why it is invisible today; for a truncated actual id list the `min` form scores a perfect 1.0 (want [1,2,3,4], got [1,2] -> 2/2 = 1.0 under min, 2/4 = 0.5 under max), i.e. a row whose ids stopped early passes the only arm that re-derives the number `record_ledger.accuracy_gate` refuses a version on. It is also a false-warning generator in the mirror direction.",
+   "arithmetic": "Zero-reading today: every benchmarks/results/gates/*/accuracy.json was re-read -- 129 files, 1548 cases, 0 cases with unequal expected/actual width -- so min == max on every archived case and the finding multiset is unchanged. ERRORS 0 / WARNINGS 521 / PASS would be preserved exactly; the delta is one operator, one docstring sentence (`:13497`) and the inversion of `tests/test_check_evidence_token_agreement.py:50`.",
+   "recommendation": "defer: it is a real defect of the verifier, but a warning-inert one on today's archive, and this round's single variable is the unreadable-ownership family. One expression plus one test flip."
+  },
+  {
+   "id": "201416-unreadable-owner-is-reader-not-carrier",
+   "role": "correctness/tests (read-only)",
+   "verdict": "APPROVED (amended by the TL)",
+   "viable": true,
+   "finding": "The rule the code actually supports is 'the arm that reads the missing structure reports it', and round 191648 half-applied it. A28 stops at `</thead>` (`:3445`, `:3451`, `:3459`) and reads only the heat axis, while the `<tbody>` and the `<th class=\"rowhead\">` case-row set are read only by A32 (`:3982`, `:3992`); the in-flight patch retired A32's id on the false claim that A28 owns those shapes, which would have traded a declared-but-dead id for an undeclared silent one. Conversely A24 is the only reader of the board's `versions[]` (the other `versions` reader at `:16446` is a different file) and A38's six refusal paths are all already billed by A25 or A22/A33/A34.",
+   "arithmetic": "Zero-reading on the real tree by construction: the revivals fire only on shapes the archive does not contain. Measured after the repair: index-heat [1,40,40,40,0], index-table [1,1231,3693,3693,0], index-cv-reason [1,1231,3693,3693,0], index-heat-cells [1,120,240,240,0], dashboard-versions [1,60,60,0], live-chain [1,3693,3693,0], all with 0 findings; audit ERRORS 0 / WARNINGS 521 / PASS.",
+   "recommendation": "approved as filed, with one amendment: keep A32 as the heat-body owner (revive its id and emit from the two guards it owns), retire A30/A31/A38, revive A24's id for the `versions[]` shape it alone reads. End state: the AST fail-open family is empty (6 -> 0), not half-closed at 2."
+  },
+  {
+   "id": "201416-rundir-rn",
+   "role": "release-engineering (read-only)",
+   "verdict": "open, deferred to a later round",
+   "viable": true,
+   "finding": "`scripts/prelease_publish.py:87` is the repo's only surviving narrow run-id shape: `RUN_DIR_RE = r\"\\d{6}|\\d{8}-\\d{6}\"` excludes every collision-rerun gate dir, so `unrecorded_gate_dir()` silently `continue`s past 191 of 1196 dirs under benchmarks/results/gates/ (144 `-r2`, 39 `-r3`, 8 `-r4`). Its own docstring at `:86` says re-gates 'are recorded, so the shape stays strict', `scripts/cycle_guard.py:393` manufactures `<id>-rN` by design, and `check_evidence.py` already uses the canonical shape in A114/A172/A176/A312.",
+   "arithmetic": "Guard surface 1004/1196 -> 1195/1196 gate dirs (the only unmatchable dir is aa_calibration). All 191 suffix dirs already hold a gate record and a ledger row, so `unrecorded_gate_dir()` still returns None: `prelease_publish.py --check` exits 0 with 0 new refusals and 0 changed artifacts, and the audit reading is untouched.",
+   "recommendation": "defer: one regex line plus one red test, safe and measured, but it edits the script this round's publish step runs, and the single variable of this round is the evidence-ownership family."
+  }
+ ]
+}
