@@ -41147,3 +41147,120 @@ doc 组按 A6 的顺序，在**账本行与九份投影重算之后**重跑：`8
 `python3 scripts/check_evidence.py` 落盘后：`ERRORS: 0 (0 baselined, 0 new); WARNINGS: 521; RESULT: PASS`——与落盘前**同数**（521 一条没涨：`no_gate.json` 的 `changed_files` 把 publish 会重写的九份投影逐个列出，A317 因此认定覆盖），`dashboard-chain: 1 board(s) considered, 1224 row(s), 3673 value(s) … 0 unreadable`。
 
 时间盒如实记：锁在 11:00:08 拿到，11:45:41 释放，本轮墙钟 **2733s（45 分 33 秒）**，超出 30 分钟的时间盒。超时几乎全部由两笔顺序依赖的开销造成：全量套件 `1226.08s`（必须在产物落盘前、门禁目录缺席时跑）与 doc 组 `175.76s` ×2（九份投影前后各一次，第一次是落盘前对着旧投影确认「红的是陈旧看板而不是本轮改动」）。若把这两笔拿掉，本轮的实际构造与证据时间约 6 分钟——本轮是 no_gate，没有门禁、没有微基准，唯一的顺序依赖是「全量测试必须在产物落盘之前跑完」。`main` 未被触碰（仍是 `882232ae`），`prerelease` 从 `2835fec1` 前进到本轮的 `--no-ff` merge；`no_gate` 轮不产出 `versions/vNNN`（`ver=-`），`perf_index=1.0` 只表示**未测量**，`b8_tok_s` 沿用 v011 的冻结值 `78.7643590802359`，不是本轮读数。
+
+## §7.396 声明了却从不发出的第十七条：A39 对着「读不懂的 `trend.json`」比对 0 个值却报 PASS（`scripts/check_evidence.py:4536`）
+
+> 编号说明：§7.395 已被未合并分支 `bench-dev-improved-114733-agent1` 上的 A38 条目占用（那一条尚未进 `prerelease`），本条跳过该号，避免两条不同缺陷共用一个节号。
+
+### §7.396.A 缺陷表
+
+| 项 | 内容 |
+| --- | --- |
+| 位置 | `scripts/check_evidence.py` 的 `check_version_trend`（`:4536`），读失败面原本全是「bump 计数器然后 `continue`/`return`」 |
+| 声明 | docstring `:4555-4556` 写死了两个 code：`A39-version-trend-drift` 与 `A39-version-trend-unreadable` |
+| 实际 | 十一个读失败面各自只做 `vtrend_counts[3] += 1`：账本目录列不出来（无 try）、versions 目录列不出来（**根本没有 try**）、bundle 里没有 `manifest.json`、`trend.json` 解析失败、`manifest.json` 解析失败、`trend.json` 不是对象、`manifest.json` 不是对象、没有 `points` 列表、`manifest` 没有可读 cycle、`manifest` 点名的 run 账本里没有、points 点名了账本里没有的 run。其中四个面还把结果记成 `A39-version-trend-drift`（**错标**），其余七个面一个字都不发 |
+| 后果 | 在真实归档上把 v011 的 `trend.json` 截断、换成 `[]`、或抽掉 `points`，三种状态都是 `findings=1` 但顶着 **drift** 的 id（说「这条曲线与归档不一致」，而其实一个字都没比对），`counts` 停在 `[10, 2975, 2975, 1]`，`RESULT` 照常 `PASS` |
+| 更糟的一半 | versions 目录不可列时，修前**不是静默，是整支脚本带着 `PermissionError` 崩掉**（`:4586` 的 `sorted(os.listdir(vroot))` 在 try 之外）——一个读不出的目录把 30 个其它 arm 一起带走 |
+| 为什么危险 | `trend.json` 的可读性**没有第二个见证**：`A13_UNOWNED_FILES`（`:149`）明说 `trend.json` 从不被任何 arm 打开，而 A13 管的只是「bundle 里没有这份文件」（`:1489` 的 `set(A13_UNOWNED_FILES) & (want - on_disk)`），不是「有、但读不懂」 |
+| 归属 | §7.389 的 A21、§7.390 的 A23、§7.391 的 A22、§7.392 的 A26 之后的第十七条；本条是 §7.394.G 点名的「下一轮第一顺位」 |
+
+### §7.396.A.1 一条边界：**谁的文件**，而不是**看起来多坏**
+
+这是本轮最贵的一课，也是第一版修法被全量套件打回来的地方（§7.396.C 的红色读数）。十一个面并不是同一个主人的缺陷：
+
+- **A39 自己的**：`trend.json` 的可读性（解析失败 / 不是对象 / 没有 `points`），以及两份目录的清单。这五个面本轮发 `A39-version-trend-unreadable`。
+- **A13 的**：`manifest.json` 的缺失、解析失败、不是对象、没有可读 cycle。A13 的 bundle 清单与标量绑定读的就是这份文件，`tests/test_check_evidence_ledger.py` 的 T7（`test_an_emptied_bundle_witness_fails_closed`，`:1010`）把它钉成 `A13-bundle-unreadable`／`A13-bundle-layout`，并显式要求「不能出现第三张 voice」。
+- **`check_release_state.py` 的**：manifest 点名的 run 在本归档里没有、以及 points 点名了账本没有的 run。前者是「孤儿 bundle」（`:201`、`:209-222`），后者是**部分归档的正常形状**——一个在 cycle N 冻结的 bundle 带 N 个 point，而一个只留 1 行账本的 mini 归档绑不住其余 N-1 个。T1（`:871`，把 76 点的真实 bundle 配 1 行账本）与 T6（`:978`，把孤儿 bundle 改名成一个归档里根本没有的版本号）都把这两种状态钉成 PASS。
+- **`ledger_integrity` 的**：账本某一行解析不出来；它的后果已经通过上面的 orphan/unbound 面在别处体现。
+
+所以本轮的边界是「**读不懂**是 I/O 或解析失败，而且这份文件必须是本 arm 自己的盘板」；文件别人的、或者数据只是「超出本归档范围」，一律计数但不指控。这条规则写进 docstring（`:4558-4580`）：`A39-version-trend-unreadable` 是 ERROR，不是 skip；但**指控错人**同样是错的——把 A13 的 finding 再发一遍，就是一处缺陷两个 id。
+
+### §7.396.B 修法与它为什么可以进 no_gate 轮次
+
+一处函数：一个本地闭包 + 五个调用点 + 一处新加 try + 一段 docstring，不改任何阈值、容差、分母或总体。
+
+1. **一个闭包**（`:4586`）：`_unreadable(path, what)` 先 `vtrend_counts[3] += 1`，再 `add(rep, "dashboard", "ERROR", "A39-version-trend-unreadable", what + "; a subject this arm cannot read is a finding, never a skip", path, "")`。计数语义因此**一个字没变**：每个面照旧 bump 第三格，`[bundles, values compared, matched, unreadable]` 的形状没动。
+2. **五个面各自点名自己读不出的那一份**：账本目录（`:4611`）、versions 目录（`:4631`）、`trend.json` 解析失败（`:4650`）、`trend.json` 不是对象（`:4663`）、`trend.json` 没有 `points`（`:4671`）。路径指向实际失败的文件或目录。
+3. **删掉四处错标**：原来那四个 `out.append(...)` 用 `A39-version-trend-drift` 记「读不懂」，现在其中三个走闭包（`trend.json` 的三个面），`manifest.json` 缺失那一个改为静默——因为它是 A13 的报告对象（`manifest.json absent` 在修前会得到一条 drift，修后由 A13 说，A39 不再重复）。
+4. **补上缺失的 try**：`versions = sorted(os.listdir(vroot))` 包进 try/except OSError ⇒ 目录不可列从「整支脚本崩」变成「一条点名的 ERROR」。
+5. **docstring 补两条规则**：「unreadable 是 ERROR，不是 skip」，以及「谁的文件」这条边界，并点名 T1/T6/T7 的出处。
+
+**为什么这是 no_gate 而不是门禁轮。** `mini_vllm/`、`benchmarks/bench_gate.py`、`scripts/run_gate.py` 一行未改（`git diff --stat 8204d8a2 -- mini_vllm/ benchmarks/bench_gate.py scripts/run_gate.py` 输出为空），所以本轮**没有变量被测量**，`perf_index` 只能是 no_gate 哨兵 1.0，含义是「NOT MEASURED」。`scripts/check_evidence.py` 是后置校验器，`scripts/run_gate.py` 不 import 它，任何 benchmark 进程都不读它。
+
+**第二个理由：这台机器本轮不是量具。** lane w6 实测两条 same-sha 的 A/A 重放在三个 case 比上差了 7.80× / 1.94× / 15.70×，`loadavg` 在 30.9–46.8 之间（别人的 pytest 约 90 个文件、别人的 CI 脚本、两个 `mini_vllm serve`、`.probe/serve.py`、`server.py`、`server2.py`、`http.server`）。在这样的分母上烧一个门禁窗口，得到的读数是噪声的形状，不是代码的形状。
+
+**修法在健康树上惰性。** 真实归档上该臂仍然 `findings=0`、`counts=[11, 4559, 4559, 0]`，`python3 scripts/check_evidence.py` 仍然 `ERRORS: 0`、`RESULT: PASS`。
+
+### §7.396.C 红先、一次被打回来的全量套件、以及五个面的变异
+
+**红先**（未打补丁的基线，`git show 8204d8a2:scripts/check_evidence.py` 顶替在位上、只保留新测试）：`python -m pytest tests/test_check_evidence_version_trend.py -q` 实测 **`6 failed, 10 passed in 1.40s`**——五条逐面 unreadable 用例全部以 `assert [] == ['A39-version-trend-unreadable']` 红（修前的报告里要么是 drift、要么什么都没有），第六条是边界用例 `manifest_missing`：修前它也确实不静默，而是把「bundle 里没有 `manifest.json`」记成了 `A39-version-trend-drift`，所以它不只是护栏，本身就是一条旧行为的见证。余下五条边界用例在两边都绿（它们钉的是「必须静默」，而修前那五个面正好也是静默的）。修完：**`16 passed in 0.48s`**（6 条 → 16 条：5 条逐面用例 + 6 条边界用例，另 5 条 drift 见证保持原样）。
+
+**打回来的那一次（诚实记录）**：第一版修法把**全部十一个面**都发成 `A39-version-trend-unreadable`。全量套件实测 **`7 failed, 4994 passed, 1 xfailed` in 1230.44s**，七个红点全在 `tests/test_check_evidence_ledger.py`：`test_a_bundle_that_still_matches_its_row_is_a_pass`（T1）、`test_disjoint_from_the_checks_that_own_missing_and_orphan_slots`（T6）、`test_an_emptied_bundle_witness_fails_closed`（T7）以及三个 sha/metrics 绑定用例。读完 fixture 才明白原因不是「测试过时」，而是我的边界画错了：T1 的 fixture 是从真实 `002xxx` bundle 复制的——**76 个 point 配 1 行账本**，也就是「部分归档」的正常形状；T6 造的是孤儿 bundle；T7 造的是**空 manifest**，那是 A13 的 finding。第一版把「别人的文件」和「超出范围的归档」都当成「读不懂」，于是一处缺陷被报了两遍、并且把一个合法的 mini 归档判成坏档。修正后同一批用例 `7 passed in 2.50s`。
+
+**五面变异**（把第 n 个调用点的 `_unreadable(...)` 整段换成 `pass`，其余不动，逐点跑整份测试文件）：**5 个调用点（`:4612`、`:4632`、`:4651`、`:4664`、`:4672`）对 5 条用例，一一对应**——每次只红一条，且红的那条正是该面的用例（`ledger_unlistable` / `versions_unlistable` / `trend_not_json` / `trend_is_array` / `trend_has_no_points`），没有一条用例能在邻居的发出上通过。跑完把文件按字节还原（`sha256` 校验一致）。边界那 6 条在变异下一次都不红，因为它们本来就不该由 `_unreadable` 发出。
+
+### §7.396.D 现场：真实 11 个 bundle 上的十二种状态，修前/修后
+
+在仓外副本 `/tmp/r124747/bite`（真实 `benchmarks/ledger/` 5.9 MB + 真实 `benchmarks/results/versions/` 3.4 MB，共 9.2 MB）上把两个版本的 `check_version_trend` 单独加载（`ce_base` 来自 `git show 8204d8a2:scripts/check_evidence.py`）逐状态跑，`counts` 是 `[bundles, values compared, matched, unreadable]`：
+
+| bundle 状态 | 修前 | 修后 |
+| --- | --- | --- |
+| 完好（对照） | `findings=0`，`[11, 4559, 4559, 0]` | 同左（惰性） |
+| `trend.json` 截断 | `findings=1` **`A39-version-trend-drift`**（错标） | `findings=1` `A39-version-trend-unreadable` |
+| `trend.json` 换成 `[]` | `findings=1` **`A39-version-trend-drift`**（错标） | `findings=1` `A39-version-trend-unreadable` |
+| `trend.json` 没有 `points` | `findings=1` **`A39-version-trend-drift`**（错标） | `findings=1` `A39-version-trend-unreadable` |
+| 账本目录不可列（`chmod 000`） | `findings=0`，`[0,0,0,0]` | `findings=1` `A39-version-trend-unreadable`，`[0,0,0,1]` |
+| versions 目录不可列（`chmod 000`） | **`RAISED PermissionError`（整支脚本崩）** | `findings=1` `A39-version-trend-unreadable`，`[0,0,0,1]` |
+| `manifest.json` 不存在 | `findings=1` **`A39-version-trend-drift`**（错标） | `findings=0`（A13 报；不再重复，见 §7.396.A.1） |
+| `manifest.json` 截掉一半 | `findings=0`，`[10, 2975, 2975, 1]` | `findings=0`（A13 报） |
+| `manifest.json` 换成 `[]` | `findings=0`，`[10, 2975, 2975, 1]` | `findings=0`（A13 报） |
+| manifest 没有可读 cycle | `findings=0`，`[11, 2975, 2975, 1]` | `findings=0`（A13 报） |
+| manifest 点名不存在的 run | `findings=0`，`[11, 2977, 2977, 1]` | `findings=0`（`check_release_state.py` 报） |
+| 某个 point 点名不存在的 run | `findings=0`，`[11, 2978, 2978, 1]` | `findings=0`（部分归档的正常形状） |
+
+三处「读不懂」在修前顶着 drift 的 id，两处（含目录不可列）在修前一个字都不说、其中一处直接把脚本打死；修后归 A39 的五个面全部点名，归别人的面不再抢话——**修前修后 `unreadable` 计数在十二种状态里逐格相同**，变的只是「谁来指控」。
+
+### §7.396.E 本轮没有烧门禁：八条 lane 的算术账
+
+8 条 lane 全部返回（8/8），全部只读。**没有一条构造出高于 1.03 的单一变量**，每条的封闭值都记进了 `benchmarks/results/gates/124747/proposals_decision.json`：
+
+- **w1（b1 decode GEMV）**：这条 lane 已经贴着内存墙，而且墙是量出来的——同样的字节走纯流是 **55.08 GB/s**，LM head 那一支实测 **54.9 GB/s = 墙的 0.997×**，即这个 kernel 与「把同样的字节读一遍」已经不可区分。一个 token 要读 2.384 GB，约 **43.28 ms**，而整步约 61.6 ms；把整个读操作删掉都到不了单 case 的 +9.2727%。可实现上限 **1.0116**，算术上限 1.0508 需要比已经饱和的墙再快 5%，不存在。
+- **w2（prefill GEMM）**：实测 **694–744 GFLOP/s = 768 GFLOP/s fp32 FMA 峰的 90.4–96.9%**，整个 stage 是 853.7 ms CPU 时间。最大的一级是 `gate_up` **259.85 ms（30.44%）**，所以「最大一级快 10%」只有 **1.0103**，把整个 GEMM stage 全删也只有 **1.0304**——两个都在 1.092727 之下。
+- **w3（attention/KV）**：decode 在 `q_len=1` 上**已经是 mask-free**（`attention.py:352-353`，0 次 masked 调用），唯一「更简单」的改法是传 `is_causal=True`，但它在这条路径上是**错的而不是平的**：`max|diff| 4.045`，`q_len=1` 的因果掩码只 attend key 0。整个 attention 块是 102.70 ms 步里的 **7.56 ms**，即便免费也只有 **1.0258**。
+- **w4（memory/alloc）**：prefill 的所有 minor fault 都是 **KV slab 首次触页**，不是分配器抖动——每次 gate 调用 **1792 faults / 7 MiB**，冷进程 **28672 faults / 112 MiB**。预先触页值 **1.0014**，代价是 init 期 **169 ms 与 1.75 GiB**：这是服务进程该做的内存卫生，不是一个吞吐变量。
+- **w5（correctness/tests）**：A39 同族缺陷，本轮落地，带实测红先、五面变异、一次被打回的全量红色读数与真实十二状态现场（见上）。
+- **w6（methodology）**：没找到 harness 缺陷，但把**这台机器**量成了不适合做量具：两条 same-sha A/A 在三个 case 上差 7.80× / 1.94× / 15.70×，`loadavg` 30.9–46.8；归档仍能重放干净（**1189** 个 gate 目录、**67** 份 `raw.json`、**71** 份 `comparison.json`，0 处不一致），same-sha A/A 抽样累计 **15 条，均值 1.004302，sd 0.015711**；被 CV 单独否决的 7 次里 `perf_index` 全部 ≥ 1.03。
+- **w7（docs/data）**：四处文档与数据互相矛盾，全部**不批**：`aa_calibration/summary.json:4` 说 1.03 的门槛落在实测零假设包络之内，而同一份文件里的最大值是 **1.0290213670611388**（门槛在它之上）；`check_evidence.py:745` 的 A11 告警把同一句话说反了；`docs/RELEASE_STANDARD.md:184-186` 还写着「0/8 … 零假设带 0.97–1.03」，而归档已有 19 条抽到 **1.0316**；`summary.json` 的「~1.4 sd」重算是 **1.318 sd（9.4%）**，`RELEASE_STANDARD.md:260` 的「4 轮中位数 > 1.0」与 `scripts/run_gate.py:446` 的实现不一致。这些每一条都在改「验收规则」或「标定结论」，必须各自成一变。
+- **w8（no-regression）**：没找到回归。唯一像回归的那个「prefill 步涨 21.7%」是窗口负载漂移，不是代码：`1124e04c` 的计时 prefill 路径与父提交逐字节相同，重放的比值随机器负载移动；其余候选都落在 A/A 带内。
+
+### §7.396.F 携带、族计数与下一步
+
+**族计数（从源码重新数，不抄上一轮）**：AST 复扫「docstring 声明 `A##-slug` 却从不 `add()`」的真臂，`8204d8a2` 上是 **10 条**：A24（`:2760`）、A25（`:2901`）、A27（`:3158`）、A28（`:3290`）、A29（`:3379`）、A30（`:3508`）、A31（`:3606`）、A32（`:3753`）、A34（`:3990`）、A35（`:4088`）。修完本条（A39）从 11 条降到 10 条；A38 已在未合并的 `bench-dev-improved-114733-agent1` 上修好，两分支都进 `prerelease` 之后是 9 条。
+
+**下一轮第一顺位：A27**（`:3158`），其后 A34（`:3990`）、A29、A28、A30、A31、A32、A24、A25、A35。A34 排在 A27 之后，理由不变：它报的看板已经被 A22/A33 各报过一遍，而 A27 的盘板仍无人重读。
+
+**元审计的盲点仍然没补**：`check_arm_docstring_id`（`:21397`）与 `check_arm_id_emission`（`:22188`）/ `_a273_tags`（`:18211`）只比 arm 前缀（`A39`），所以 docstring 里多许一个 `-unreadable` 伴生 code 对它们完全不可见——这正是这一族能长到十几条的原因。**把「docstring 里出现的每一个 A-code 都比对一遍」加进去只要一行**，上面 10 条会一次全部现形。这条留给规则层，本轮不动它（它本身就是一条独立变量）。本轮还多了一条给这个元审计的教训：**「声明了却从不发出」只是这一族的一半，另一半是「发出去了但指控错人」**——第一版修法就是后者，全量套件把它抓了出来。
+
+**携带（未批、未变）**：`linear.py:109` 面板计划缓存键不含 shape/stride（正确性，+2.35 µs/步）；`embed_head.py:72` 的 `cache=None` 每步重建 622 MB 面板视图（1.000061）；`attention.py:184-193`/`:343` 的 `-1` 空洞（TIMED 内，需门禁窗口）；容量悬崖（`mirror_seqs=8`、`_BMM_PANELS=8`，M=9 ⇒ 2.22×）；`scheduler.py:179` 无测试的防御分支；A273 声明 A16 却报 A17（`:1958`）；`aa_calibration/summary.json` 的陈旧散文（w7，留给文档轮）。
+
+**已关死的门（不要重复提）**：量化/bf16、oneDNN、THP、packed bmm 操作数、转置权重、RoPE 重写、`torch.compile`、手写 causal attention、prefix cache、池化中位数估计器、mirror 预算钳制、KV-scatter 融合、greedy 采样元数据、`.contiguous()` 去除、融合/分块 argmax、`SamplingParams` 开销、线程/亲和性/OMP 旋钮、scheduler/block-manager 的 Python 工作、`_BMM_PANELS` 8→32、b1 LM-head 面板加宽、block-table 升序 run、M=8 行拆分、容量悬崖、分配器环境变量、split-K GEMV、行拆 GEMV，以及本轮新增的 **`is_causal=True` on decode**（错，不是平）。
+
+### §7.396.G 时间盒与读数
+
+全量 `python -m pytest -q`：**5001 passed, 1 xfailed, 1 warning in 1255.05s (0:20:55)**，`1255.05s`，日志 `dsh_output/cycle-124747/pytest_full.log`，读数同时写进 `benchmarks/results/gates/124747/no_gate.json` 的 `test_suite`。这一次是**修正边界、并且修掉 docstring 那句病句之后**在最终字节上的重跑。三笔被记下来的运行：
+
+1. **第一笔（红）**：第一版修法（十一个面全发）上的全量套件 **`7 failed, 4994 passed, 1 xfailed in 1230.44s`**，七个红点全在 `tests/test_check_evidence_ledger.py`（见 §7.396.C）。这份读数不删，留在 `dsh_output/cycle-124747/pytest_full_first_run_FROZEN_READING.log`。
+2. **第二笔（弃）**：13:45:51 起的重跑，跑到约 3.6 分钟时被 kill——不是套件出了问题，而是我在读自己刚写进 `scripts/check_evidence.py` 的 docstring 时发现那句「……or bumped the counter and skipped the bundle with no finding whatsoever (…) now emits, naming the file that failed」把「没有 `points` 列表」同时列进了两个集合，主句也没有谓语。病句要改，而「要发出去的字节」必须是套件真正跑过的字节，所以这笔作废、改完重跑。存档：`dsh_output/cycle-124747/pytest_full_second_attempt_ABANDONED.log`（内容只有启动行和这段说明）。
+3. **第三笔（绿）**：`5001 passed, 1 xfailed, 1 warning in 1255.05s (0:20:55)`，在最终字节上，套件在**门禁目录缺席**时跑（A6）：本轮是 no_gate，`benchmarks/results/gates/124747/` 在套件结束之后才落盘，账本行再之后。
+
+doc 组按 A6 的顺序，在**账本行与九份投影重算之后**重跑：追加本节之前 **89 passed in 180.40s (0:03:00)**，追加本节并修掉本节自己引出的两条告警（下面这段）之后 **89 passed in 177.57s (0:02:57)**（`tests/test_check_evidence.py`、`_doc_links.py`、`_document_references.py`、`_markdown_table.py` 四个读文档/产物的文件）。
+
+**本节自己也踩了两条告警，如实记**：第一次追加之后 `check_evidence.py` 的 WARNINGS 从 521 变成 523——A198 说本节引用的那个 CI 脚本已不在树里（那是别人跑着的脚本名，我把它写成反引号路径，读者会当成可运行的命令），A262 说本节引用的那个假版本号在 versions 目录下没有快照（那是 T6 夹具里「归档根本没有的版本号」，我把它的字面值当成了文档指针）。两条都是「文档把夹具/邻居的名字写成了可跟进的对象」，改法是去掉反引号、不写那个字面号，改完回到 521。改完只重跑了 `check_evidence.py`（它同样审计文档引用与表格），doc 组最后一次是在这次改动**之前**跑的，这一点不藏。
+
+`python3 scripts/check_evidence.py` 落盘后：**ERRORS: 0 (0 baselined, 0 new); WARNINGS: 521; RESULT: PASS（同一份产物上，追加本节文本前与后各跑一次，两次逐字相同）**。真树上 A39 的读数是 `version-trend: 11 bundle(s), 4559 value(s) compared with the frozen prefix, 4559 matched, 0 unreadable`，与仓外副本上修前修后逐格相同。
+
+时间盒如实记：锁在 12:47:46 拿到，本节写于提交之前（12:47:46 → 14:28:51，已 6065 秒），锁按 A6 在提交与推送之后释放，本轮墙钟 **6065 秒（约 101.1 分钟）**，大幅超出 30 分钟的时间盒。超时由五笔造成：第一次全量套件 `1230.44s`（它抓出了第一版修法的边界错误，是这一轮最有价值的一笔开销）、被弃的第二次 `~219s`、最终的全量套件 `1255.05s`、doc 组 `180.40s`，以及一次为了单独确认 `tests/test_check_evidence_ledger.py` 与 `tests/test_check_evidence_version_trend.py` 在改完 docstring 之后仍然全绿而跑的子集 `757.44s`；另有红先（`1.40s`）与五面变异（`5 × ~0.5s`）两笔小账。若把这五笔拿掉，本轮的实际构造与证据时间约 **2418 秒（约 40 分钟）**——本轮是 no_gate，没有门禁、没有微基准。
+
+还有一笔必须记：锁的租约是 30 分钟，而这轮在 13:48（age 2863.5 s）就已经超出，是 `python scripts/cycle_guard.py heartbeat --run-id 124747` 把 `age_s` 打回 0 的。租约是这个 guard 的陈旧判定时钟，不是对「工作做完了没有」的断言；把它续上是诚实的，让另一个 agent 在一个还活着的轮次上把锁抢走才不是。
+
+`main` 未被触碰（仍是 `882232ae`），`no_gate` 轮不产出 `versions/vNNN`（`ver=-`），`perf_index=1.0` 只表示**未测量**，`b8_tok_s` 沿用 v011 的冻结值 `78.7643590802359`，不是本轮读数。
