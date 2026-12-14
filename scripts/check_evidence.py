@@ -3220,11 +3220,14 @@ def check_index_board(rep, paths, board_counts=None):
     ``A27-index-board-drift`` and ``A27-index-board-unreadable``.
 
     A board this arm cannot read is a finding, never a skip: an ``index.html``
-    that cannot be opened, that carries no ``<section class="kpis">`` strip, or
-    that prints fewer than five ``kpi-value`` cells in that strip emits
-    ``A27-index-board-unreadable``.  Every input *behind* the strip belongs to
-    another arm -- the versions root is A13's (``A13-unscanned``), the ledger's
-    own listability is A39's and a single ledger row is the ledger reader's --
+    that cannot be opened, that is on disk but is not UTF-8, that carries no
+    ``<section class="kpis">`` strip, or that prints fewer than five
+    ``kpi-value`` cells in that strip emits ``A27-index-board-unreadable``.
+    This arm owns that page: it is the one reader that reports a page it cannot
+    decode, and every other reader of the same file abstains and counts.
+    Every input *behind* the strip belongs to another arm -- the versions root
+    is A13's (``A13-unscanned``), the ledger's own listability is A39's and a
+    single ledger row is the ledger reader's --
     so those are counted in ``board_counts[3]`` without being reported a second
     time, and the comparisons that needed them are skipped rather than run
     against a guess.  The line between two arms is whose file it is, not how
@@ -3257,9 +3260,10 @@ def check_index_board(rep, paths, board_counts=None):
     try:
         with open(ipath, encoding="utf-8") as f:
             page = f.read()
-    except OSError as e:
+    except (OSError, UnicodeDecodeError) as e:
         return unreadable(
-            f"benchmarks/results/dashboard/index.html cannot be opened ({e})")
+            "benchmarks/results/dashboard/index.html cannot be opened or is "
+            f"not UTF-8 ({e!r})")
     section = page.split('<section class="kpis">', 1)
     if len(section) != 2:
         return unreadable(
@@ -3416,7 +3420,9 @@ def check_index_heat(rep, paths, heat_counts=None):
     try:
         with open(ipath, encoding="utf-8") as f:
             page = f.read()
-    except OSError:
+    except (OSError, UnicodeDecodeError):
+        # Counted, never reported: A27 owns this page, and one defect must not
+        # be billed to two ids.
         heat_counts[4] += 1
         return
     if '<table class="heat">' not in page:
@@ -3663,7 +3669,9 @@ def check_index_table_ranges(rep, paths, range_counts=None):
     try:
         with open(ipath, encoding="utf-8") as f:
             page = f.read()
-    except OSError:
+    except (OSError, UnicodeDecodeError):
+        # Counted, never reported: A27 owns this page, and one defect must not
+        # be billed to two ids.
         range_counts[4] += 1
         return
     if '<table class="cycles">' not in page:
@@ -3766,7 +3774,9 @@ def check_index_table_cv_reason(rep, paths, cv_counts=None):
     try:
         with open(ipath, encoding="utf-8") as f:
             page = f.read()
-    except OSError:
+    except (OSError, UnicodeDecodeError):
+        # Counted, never reported: A27 owns this page, and one defect must not
+        # be billed to two ids.
         cv_counts[4] += 1
         return
     if '<table class="cycles">' not in page:
@@ -3907,7 +3917,9 @@ def check_index_heat_cells(rep, paths, cell_counts=None):
     try:
         with open(ipath, encoding="utf-8") as f:
             page = f.read()
-    except OSError:
+    except (OSError, UnicodeDecodeError):
+        # Counted, never reported: A27 owns this page, and one defect must not
+        # be billed to two ids.
         cell_counts[4] += 1
         return
     if '<table class="heat">' not in page:
@@ -4548,7 +4560,9 @@ def check_index_heat_decisions(rep, paths, dot_counts=None):
     try:
         with open(ipath, encoding="utf-8") as f:
             page = f.read()
-    except OSError:
+    except (OSError, UnicodeDecodeError):
+        # Counted, never reported: A27 owns this page, and one defect must not
+        # be billed to two ids.
         dot_counts[4] += 1
         return
     if '<table class="heat">' not in page:
