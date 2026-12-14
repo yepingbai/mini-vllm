@@ -9146,6 +9146,19 @@ def check_aa_calibration(rep, paths, aacal_counts=None):
     describes an alternative, not the shipped estimator.  A run whose three
     per-round lists differ in length is skipped, not failed: it cannot be replayed.
 
+    The file's ``per_case_null`` block is replayed for the same reason: it is the
+    machine-readable provenance of three of the file's own findings -- ``decode_b1``
+    "mean 1.0221", ``decode_b8`` "sd 5.0 pp", ``prefill_512`` "sd 0.4 pp" -- and of
+    the prose that calls b8 the noise source and the 1.03 bar ineffective, yet
+    nothing recomputed a single cell of it.  Each case's ``mean``/``sd``/``min``/
+    ``max`` is recomputed as the sample statistics of the four per-run draws, where
+    a run's draw for a case is the geometric mean of that case's
+    ``per_round_ratio`` series, falling back to the run's stated ``rho`` when the
+    series cannot be read.  A hand-edited mean or spread therefore keeps the
+    findings' arithmetic intact but no longer passes this arm.  A block that is
+    absent, or a case with fewer than two draws, is skipped rather than failed: a
+    calibration written before the block existed stays valid.
+
     ``aacal_counts`` is [files read, identities compared, drift].
     """
     aacal_counts = aacal_counts if aacal_counts is not None else []
@@ -9195,6 +9208,7 @@ def check_aa_calibration(rep, paths, aacal_counts=None):
     if not isinstance(detail, list):
         return
     details = {str(d.get('run')): d for d in detail if isinstance(d, dict)}
+    case_draws = {case: [] for case in A83_AA_CASES}
     for run in runs:
         if not isinstance(run, dict):
             continue
@@ -9236,8 +9250,12 @@ def check_aa_calibration(rep, paths, aacal_counts=None):
             rho = _a83_number(cell.get('rho'))
             shown = _a83_number(run.get(case))
             pooled_case = _a83_number(cell.get('pooled_case_ratio'))
+            geo = _a83_geomean([_a83_number(v) for v in series]) \
+                if isinstance(series, list) else None
+            draw = geo if geo is not None else rho
+            if draw is not None:
+                case_draws[case].append(draw)
             if isinstance(series, list) and rho is not None:
-                geo = _a83_geomean([_a83_number(v) for v in series])
                 aacal_counts[1] += 1
                 if geo is not None and abs(geo - rho) <= max(A83_TOL, abs(rho) * A83_TOL):
                     pass
@@ -9310,6 +9328,28 @@ def check_aa_calibration(rep, paths, aacal_counts=None):
                       f"claim quoted in the runbook and in RELEASE_STANDARD is read off "
                       f"this block, so a statistic that is not the statistic of its draws "
                       f"quotes a spread no experiment produced")
+
+    per_case_null = data.get('per_case_null')
+    if isinstance(per_case_null, dict):
+        for case in A83_AA_CASES:
+            cell = per_case_null.get(case)
+            stats = _a83_stats(case_draws[case])
+            if not isinstance(cell, dict) or stats is None:
+                continue
+            for key in ('mean', 'sd', 'min', 'max'):
+                said = _a83_number(cell.get(key))
+                aacal_counts[1] += 1
+                want = stats[key]
+                if said is not None and abs(said - want) <= max(A83_TOL, abs(want) * A83_TOL):
+                    continue
+                wrong(case,
+                      f"benchmarks/results/gates/aa_calibration/summary.json states "
+                      f"per_case_null.{case}.{key}={cell.get(key)!r} but the "
+                      f"{len(case_draws[case])} per-run draw(s) of that case give "
+                      f"{want!r}; the findings quote this block as the case's bias and "
+                      f"spread -- b8's 5.0 pp is what makes the 1.03 bar ineffective -- "
+                      f"so a statistic that is not the statistic of its draws quotes a "
+                      f"noise source no experiment produced")
 
 A84_TOL = 1e-12
 
