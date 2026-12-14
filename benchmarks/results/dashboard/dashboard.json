@@ -1,9 +1,9 @@
 {
- "generated_at": "2026-12-14T10:48:31+0800",
+ "generated_at": "2026-12-14T10:59:11+0800",
  "git": {
-  "branch": "bench-dev-improved-100015-agent1",
-  "head_sha": "3fc1a023",
-  "head_subject": "bench: publish artifacts for 082950 (v011)"
+  "branch": "prerelease",
+  "head_sha": "25d752d9",
+  "head_subject": "merge bench-dev-improved-100015-agent1: the 12/12 certificate records the engine it builds"
  },
  "summary": {
   "cycles": 1223,
