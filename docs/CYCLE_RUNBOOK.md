@@ -41453,3 +41453,57 @@ doc 组按 A6 的顺序，在**账本行与投影重算之后**跑（`tests/test
 时间盒如实记：锁在 16:47:38 拿到（UTC 08:47:38），本节定稿于 17:31 前后，从拿锁到本节定稿约 44 分钟，远超 30 分钟的时间盒；锁的释放在本节之后。开销主要在三处：真正的那次全量 `1273.43 s`（单笔，没有白跑）、doc 组三笔（178.26s / 177.53s / 177.80s，各约三分钟）、`check_evidence.py` 的多次整跑（修前 80.9 s，修后 80–81 s），以及八个只读提案代理。本轮是 `no_gate`，没有门禁、没有微基准，也就没有「测量」可谈。
 
 `main` 未被触碰（仍是 `882232ae`），`no_gate` 轮不产出新的 `versions/` 快照（`ver=-`），`perf_index=1.0` 只表示**未测量**，`b8_tok_s` 沿用冻结的 `v011` 水平 `78.7643590802359`，不是本轮读数。
+
+### 7.400 上一轮把第一顺位留给 A29，这一轮照做，但先把整族的沉默面量了一遍：A29 声明了 `A29-index-table-unreadable`，却在四条读失败路径上只加计数、从不发 finding（`scripts/check_evidence.py:3478`）
+
+A29（`check_index_table`）是把看板那张「每轮一行」的 `<table class="cycles">` 逐格对回台账的臂：1228 行、每行 `#`/`cycle`/`时间`/`决策`/`perf_index`/`精度` 五格，加上表头一共 **6141** 格要重算。它从第一天起就在 docstring 里写着 `Codes: ``A29-index-table-drift`` and ``A29-index-table-unreadable``.`（基线字节 `:3493`），但整个函数**只有一处 `add()`**，发的是 drift；四条读失败路径各自 `table_counts[4] += 1` 然后裸 `return`——页面打不开（`:3509-3511`）、没有 `<table class="cycles">`（`:3512-3514`）、表里没有 `<tbody>`（`:3515-3519`）、表体里取不到任何 `<tr id="cycle-...">`（`:3520-3524`）——于是「0 unreadable」只出现在末尾那行 `index-table: ... N unreadable` 的打印里，从不进 findings、从不影响退出码；第五条路径（台账目录 `os.listdir` 失败，`:3526-3529`）连计数都不加。更糟的是那个 `except` 只收 `OSError`：`open(..., encoding='utf-8')` 遇到非 UTF-8 字节抛 `UnicodeDecodeError`，而臂在 `main()` 里是裸调用，一块编码坏掉的看板会让整份证据审计带 traceback 中止，而不是变成一条 finding 或一个 FAIL。这第 4 颗和第 5 颗正是 A25 上一轮已经收进 `(OSError, UnicodeDecodeError)`、并且已经用红先用例钉过的东西。
+
+这一轮改的只有一处语义：函数内部加一个本地闭包 `unreadable(what)`，做两件事——`table_counts[4] += 1`、`add(rep, "dashboard", "ERROR", "A29-index-table-unreadable", what + "; a table this arm cannot read is a finding, never a skip", ipath, "")`，四条把「这张表读不懂」的路径全部改走它，消息里点名 `benchmarks/results/dashboard/index.html` 以及是哪一种读不懂；`except OSError` 扩成 `(OSError, UnicodeDecodeError)`；台账目录 `os.listdir` 失败**只计数不发声**——那个目录不属于这条臂的产物，按 §7.397 的判据（两个 arm 的分界是文件归谁，不是它坏得多难看）它只该让「unreadable」这个数变大；页面**根本不存在**时仍然静默且不计数（这棵树从没生成过看板，不等于看板读不懂）。drift 判据、6141 格的比对、`[tables, rows, values, matched, unreadable]` 这个形状、别的臂、任何阈值都没动。
+
+**这一轮第一次把整族的沉默面在真树上量了出来（这是本轮第二个交付物，也改了下轮的排队）**：同一份审计、同一棵树（基线字节，1228 轮），每条臂各自逐格重算多少：
+
+| arm | 函数入口 | 逐格比对 | 相对 A29 |
+| --- | --- | --- | --- |
+| A35 `check_index_timeline` | `:4213` | **7368**（1 strip × 1228 chip × 6 格） | 1.20× |
+| A29 `check_index_table` | `:3478` | **6141**（1 + 5 × 1228） | 1.00× |
+| A30 `check_index_table_ranges` | `:3635` | 3684 | 0.60× |
+| A31 `check_index_table_cv_reason` | `:3733` | 3684 | 0.60× |
+| A38 | `:4549` | 3684 | 0.60× |
+| A32 `check_index_heat_cells` | `:3880` | 240 | 0.04× |
+| A24 | `:2760` | 60 | 0.01× |
+| A28 `check_index_heat` | `:3389` | 40 | 0.007× |
+
+上一轮把 A35 排在队列第六（「其后 A28、A30、A31、A32、A24、A35、A38」），那是**在没有任何格数的情况下排的**；量完就得改判：**下一轮第一顺位是 A35，不是 A28**。本轮账本行落盘后同一条审计读的是 `index-timeline: 1 strip(s) considered, 1229 chip(s), 7374 value(s) re-derived from the ledger, 7374 matched, 0 unreadable`（多出的正是本轮那一行的 6 格），所以 7368 是基线树上的数、7374 是发布树上的数，两个都记在这里。
+
+**归属裁定（上一轮留下的那道题，本轮结掉）**：`index.html` 那一族不能「四个读者各发一条」。按「一条缺陷不记两个 id」：`<table class="cycles">` 的容器归 A29——它绑的是这张表的行集；`<table class="heat">` 的容器归 A28——它绑的是那张表的 40 列轴（`:3426-3427` 的 ordinal/run_id/stamp），而 A32 读的是**按这根轴索引的格子**（`:3913` 起，`split` 的也是 heat），它压根不读 cycles 表，所以 A32 不是 A29 这个 id 的竞争者。因此 A30/A31/A32 只保留计数（并要求它们把现在漏掉的台账 `listdir` 失败也计进去，`:3684`/`:3787`/`:3911-3928`），把那三个它们**永远发不出来**的 `-unreadable` 声明收回（`A30-index-range-unreadable` `:3650`、`A31-index-cv-reason-unreadable` `:3753`、`A32-index-heat-cell-unreadable` `:3894`），由 A28 发 `A28-index-heat-unreadable`。这一步做完，AST 复扫的族计数会从 7 降到 3（A24、A35、A38），本轮不顺手做，因为那就是「一块坏看板由谁记账」的批量变量。
+
+**族计数（这一轮从源码重新数，不抄上一轮）**：AST 复扫「docstring 声明 `A##-slug-unreadable` 却从不 `add()`」的真臂，`ab0bd0ef` 上是 **8 条**：A24、A28、A29、A30、A31、A32、A35、A38；修完本条降到 **7 条**：A24、A28、A30、A31、A32、A35、A38。**下一轮第一顺位：A35**（这一轮的发布字节上是 `scripts/check_evidence.py:4213`），其后 A28、A30、A31、A32、A24、A38——A30/A31/A32 三条应与 A28 的 heat 表修复合并成一条「按产物成批修」的变量。
+
+**红先与变异（六处，逐处单独还原并比对 sha256）**：红先在基线字节上（把 `scripts/check_evidence.py` 换回 `ab0bd0ef` 的字节，sha256 `534d401c…`，存为 `ce_base.py`；新测试不动）读的是 **5 failed, 7 passed in 1.46s**——被翻转的那条「没有这张表」的旧钉死用例，加上四条新发声用例（无 `<tbody>`、表体空、打不开、非 UTF-8）红，七条既有见证修前修后都绿；补丁字节（sha256 `ad0a057f…`）上同一个文件 **13 passed in 0.46s**（6 → 13 条），定向子集（index-table + arm-id-emission + check_evidence 三个文件）**45 passed in 0.81s**。变异矩阵在最终的 13 条文件上重跑过一遍，六处各只红自己的用例：
+
+| 变异（逐处还原后 sha256 一致） | 读数 | 被红掉的用例 |
+| --- | --- | --- |
+| `emit-level`（把发声的 `add()` 换成 `pass`） | 5 failed, 8 passed | 五条 unreadable 用例 |
+| `marker`（关掉「没有 `<table class="cycles">`」那条分支） | 2 failed, 11 passed | 缺表用例 + 既有的词表见证 |
+| `tbody`（关掉「没有 `<tbody>`」那条分支） | 1 failed, 12 passed | 无 tbody 用例 |
+| `no-rows`（关掉「表体没有行」那条分支） | 1 failed, 12 passed | 空表体用例 |
+| `undecodable`（把 `except (OSError, UnicodeDecodeError)` 收回 `except OSError`） | 1 failed, 12 passed | 非 UTF-8 用例 |
+| `listdir`（删掉台账目录失败那段计数） | 1 failed, 12 passed | 「listdir 只计数不发声」用例 |
+
+**真实树上的读数必须是零变化，这就是回归证据**：本轮账本行落盘前（1228 轮的那棵树上）`index-table: 1 table(s) considered, 1228 row(s), 6141 value(s) re-derived from the ledger, 6141 matched, 0 unreadable`，落盘后 `1 / 1229 / 6146 / 6146 / 0`（多出的正是本轮那一行 5 格），匹配数与读不懂数都没变；整份审计 **ERRORS: 0 (0 baselined, 0 new); WARNINGS: 521; RESULT: PASS**，整跑 80.2 s。修前那条 6141 格的读数是同一份脚本在**本轮账本行落盘之前**跑的（1228 轮的那棵树），修后是 1229 轮的树；两次的读不懂数都是 0，所以修法在真树上的效果是零变化。
+
+**本轮未批但真实的变量**：其一，A35（见上，下一轮第一顺位），它比「沉默」还多两层：空的时间线 strip 今天会被伪造成一条 `A35-index-timeline-drift`，而非 UTF-8 的 `index.html` 会在 `main()` 的裸调用处抛 `UnicodeDecodeError`，把 A36–A52+ 之后的所有臂一起中止。其二，`benchmarks/check_accuracy.py:164` 的 `check_token_agreement` 用 `min(len(a), len(b))` 做分母而生产方按 `max` 出数，是真实的契约缺陷，但 129 份归档里 **0 份**能区分两个分母，所以它在真数据上与 no-op 无法区分，需要一份 min/max 真会打架的红先夹具。其三，看板 `cv_max` 六格 vs 门禁十二格（`benchmarks/make_dashboard.py:184-214` 对 `scripts/run_gate.py:372-387`）：90 行里 51 行不等、16 行印 ≤8% 却带着决定性的 cv 理由、11 份冻结 bundle 里 9 份低估——要动渲染器、`scripts/version_snapshot.py` 与 A13/A41 三个写者，并加一个 `cv_max_cells` 标记让 v001–v011 仍能验。其四，`scripts/prelease_publish.py:87` 的 `RUN_DIR_RE` 看不见 `<id>-rN` 复议目录（1191 个里的 191 个，本轮 release 车道又补了一个 `aa_calibration`，192 个），但每一个都已有台账行，放宽正则提出 0 次拒绝。其五，元审计的盲点没变：`check_arm_docstring_id` 与 `check_arm_id_emission` 只比 arm 前缀（`A29`），所以「docstring 多承诺一个 `-unreadable` 伴生码」对它们是隐形的，而这正是这一族能一直长大的原因。其六，`mini_vllm/layers/linear.py:38-47` 的注释把 M=2/M=8 的读数（8 面板 ~34 GB/s、4 面板 ~52 GB/s）当成 rows==1 的规律，而 `docs/CLOSED_DOORS.md` 第 5 行在同一颗 622 MB 权重上量的 rows==1 是反过来的（8 面板 64.6–65.0 GB/s 胜过 4 面板 52.4–53.5 GB/s），这句还已经抄进本文件（约 19027 行）当作 64M 阈值的理由；注释-only 改法不会动 `perf_index`，但它该由「文档说真话」那一轮做。
+
+**本轮八条车道对同一件事没有分歧——性能车道已经关死——而且这一轮把它逐条复述成「天花板」**：宿主侧整条尾巴 0.62 ms/步（102.70 ms 的 0.60%，单 case 1.00607 ⇒ index 1.00202；b1/b8 同时动也只有 1.00404），可删的 0.14 ms 是 1.00137；decode attention+KV 整块 7.56 ms（262.4 MB/步的 KV 读按 34.7 GB/s 算出，删掉整块 r_b8=1.07946 ⇒ index 1.02582），而单 case 的门槛 1.09273 **比这个 case 全部可删的量还高**；prefill 的 GEMM 收尾占 TTFT 的 88.08%，效率亏空只剩 9.6%，乘起来 8.46% 差 8.48% 一点点（r_pre 天花板 1.09237 ⇒ index 1.02989，**差 0.00011 就是不到**）；head-major KV mirror 的上限 1.80 ms/步 ⇒ index ≤1.01185，而镜像这一招本身上一轮已测到 1.0278；采样输出整条路径 0.109 ms/步 ⇒ index ≤1.00071，**而且门禁根本不解 detokenize**。八条都够不到 1.03，更够不到 1.0423 的四轮 MDE，所以这一轮没有门禁、没有微基准，`perf_index` 只写 1.0 且它在这里的含义是**未测量**。
+
+**顺带结掉的一条旧账**：`scripts/run_gate.py:446` 那个 `median(values) <= 1.0` 的「字面量」怀疑，本轮 methodology 车道证伪了——`CONSISTENCY_THRESHOLD = 1.0`，两种读法逐值相同，所以它是可读性问题，不是缺陷，**从携带清单里删除**。
+
+### §7.400.G 时间盒与读数
+
+全量 `python -m pytest -q`：**5034 passed, 1 xfailed, 1 warning in 1270.48s (0:21:10)**，`/usr/bin/time` 记的 wall 是 **1277.36 s**，退出码 0，日志 `dsh_output/cycle-173826/pytest_full.log`，读数同时写进 `benchmarks/results/gates/173826/pytest.json` 的 `test_suite`。这一次全量是最终代码字节（提交 `2825d93d`，树 `a3a6831…`）上的运行，而且**只会有一笔**：本轮只有这一次启动，它跑的就是要发布的代码。套件在**门禁目录缺席**时跑（A6），本轮是 `no_gate`，`benchmarks/results/gates/173826/` 在套件结束之后才落盘，账本行再之后。**5034 = 5027 基线 + 7 条净新增**，全部在既有的 `tests/test_check_evidence_index_table.py` 里（6 → 13）。
+
+doc 组按 A6 的顺序，在**账本行与投影重算之后**跑（`tests/test_check_evidence.py`、`_doc_links.py`、`_document_references.py`、`_markdown_table.py`）：追加本节之前 **89 passed in 175.68s (0:02:55)**。
+
+时间盒如实记：锁在 17:38:26 拿到，本节定稿于 18:35 前后，从拿锁到本节定稿约 **57 分钟**，远超 30 分钟的时间盒——锁在到期时做过一次心跳，释放在本节之后。超时主要来自真正的那次全量 `1270.48 s`（单笔，没有白跑）、doc 组约三分钟、`check_evidence.py` 的多次整跑（各 80 s 上下）以及八个只读提案代理。本轮是 `no_gate`，没有门禁、没有微基准，也就没有「测量」可谈。
+
+`main` 未被触碰（仍是 `882232ae`），`no_gate` 轮不产出新的 `versions/` 快照（`ver=-`），`perf_index=1.0` 只表示**未测量**，`b8_tok_s` 沿用冻结的 `v011` 水平 `78.7643590802359`，不是本轮读数。

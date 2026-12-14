@@ -3492,6 +3492,15 @@ def check_index_table(rep, paths, table_counts=None):
     run_id, ``_stamp``, ``perf_index`` and accuracy cell.  Codes:
     ``A29-index-table-drift`` and ``A29-index-table-unreadable``.
 
+    The page is this arm's own artifact, so every way of failing to read it is
+    reported and counted once: the file cannot be opened or is not UTF-8, it
+    carries no ``<table class="cycles">``, that table has no ``<tbody>``, and
+    the body holds no ``<tr id="cycle-...">`` row.  A failed ``os.listdir`` of
+    the ledger directory is counted once and never reported: that directory is
+    not this arm's artifact, and one defect must not be billed to two ids.  An
+    absent page stays silent and uncounted -- a board this arm's tree never
+    built is not an unreadable one.
+
     ``table_counts`` is [tables, rows, values compared, matched, unreadable].
     """
     table_counts = table_counts if table_counts is not None else []
@@ -3503,28 +3512,47 @@ def check_index_table(rep, paths, table_counts=None):
     ipath = os.path.join(repo, "benchmarks", "results", "dashboard", "index.html")
     if not os.path.exists(ipath):
         return
+    def unreadable(what):
+        # Counted once and reported: index.html's per-cycle table is this arm's
+        # own artifact, so a table it cannot read is a finding, never a skip.
+        # "0 unreadable" in the footer used to be the arm's whole claim.
+        table_counts[4] += 1
+        add(rep, "dashboard", "ERROR", "A29-index-table-unreadable",
+            what + "; a table this arm cannot read is a finding, never a skip",
+            ipath, "")
+
     try:
         with open(ipath, encoding="utf-8") as f:
             page = f.read()
-    except OSError:
-        table_counts[4] += 1
+    except (OSError, UnicodeDecodeError) as exc:
+        unreadable("benchmarks/results/dashboard/index.html is on disk but could "
+                   f"not be opened ({exc!r}), so not one cell of its per-cycle "
+                   "table was re-derived from the ledger")
         return
     if '<table class="cycles">' not in page:
-        table_counts[4] += 1
+        unreadable("benchmarks/results/dashboard/index.html carries no "
+                   "``<table class=\"cycles\">``, so not one cell of its "
+                   "per-cycle table was re-derived from the ledger")
         return
     body = page.split('<table class="cycles">', 1)[1].split("<tbody>", 1)
     if len(body) != 2:
-        table_counts[4] += 1
+        unreadable("benchmarks/results/dashboard/index.html's per-cycle table has "
+                   "no ``<tbody>``, so not one cell was re-derived from the ledger")
         return
     body = body[1].split("</tbody>", 1)[0]
     rows = re.findall(r"<tr id=\"cycle-([^\"]+)\"[^>]*>(.*?)</tr>", body, re.S)
     if not rows:
-        table_counts[4] += 1
+        unreadable("benchmarks/results/dashboard/index.html's per-cycle table body "
+                   "holds no ``<tr id=\"cycle-...\">`` row, so the six cells it "
+                   "shows per cycle were re-derived from nothing")
         return
     entries = []
     try:
         names = sorted(os.listdir(root))
     except OSError:
+        # Counted, never reported: the directory that failed belongs to the
+        # ledger, not to this arm, and one defect must not be billed to two ids.
+        table_counts[4] += 1
         return
     for fname in names:
         if not fname.endswith(".json"):
