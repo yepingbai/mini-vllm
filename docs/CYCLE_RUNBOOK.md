@@ -41195,7 +41195,7 @@ doc 组按 A6 的顺序，在**账本行与九份投影重算之后**重跑：`8
 - `live-chain: 1 bundle(s), 3672 value(s) compared with the board, 3672 matched, 0 unreadable`；
 - `ERRORS: 0 (0 baselined, 0 new); WARNINGS: 521`；`RESULT: PASS`（单次运行约 1 分 20 秒）。
 
-修前修后逐字节相同，是因为真实 bundle **每一行都读得懂**——一个只在「读不懂」时才有话说的臂，在一棵健康的树上必然一言不发。所以它的价值只能用 B 节的红先与下面的 bite 证明，不能用「树上多了几条 finding」证明。
+修前修后逐字节相同，是因为真实 bundle **每一行都读得懂**——一个只在「读不懂」时才有话说的臂，在一棵健康的树上必然一言不发。所以它的价值只能用 B 节的红先与下面的 bite 证明，不能用「树上多了几条 finding」证明。落盘之后（本轮自己那一行进了 bundle）同一句变成 `live-chain: 1 bundle(s), 3675 value(s) compared with the board, 3675 matched, 0 unreadable`：+3 个值来自本轮这一行的 `accepted`/`stamp`/`cumulative` 三格，依然 0 unreadable。
 
 ### §7.395.D bite：把真实看板截断，沉默变成三条 ERROR
 
@@ -41234,4 +41234,4 @@ H（发布器）本轮又复核出四条，全部**故意不落**，因为它们
 
 全量测试在**门前目录不在树里**的最终代码树上跑（A6 顺序：全量测试 → 账本行 → 门禁产物 → 六份投影重算 → 文档四件套 → `check_evidence.py`）：`4997 passed, 1 xfailed, 1 warning in 1231.77s (0:20:31)`。文档组在账本行与九份投影落盘后重跑：`89 passed in 174.45s (0:02:54)`。`check_evidence.py` 落盘后 `ERRORS: 0 (0 baselined, 0 new); WARNINGS: 521; RESULT: PASS`——与落盘前同数（`no_gate.json` 的 `changed_files` 把 publish 会重写的九份投影全部申报，所以 A317 那条 diff 覆盖检查不涨）。
 
-时间盒：锁在 11:47:33 拿到，本轮墙钟与分解记在紧随本节的 `docs(runbook)` 提交里。超时结构与上一轮相同：全量测试 ~20 分钟 + 文档组两份 ~3 分钟/份 + `check_evidence.py` ~1.5 分钟/次，都是顺序依赖、无法并行的尾巴；其中 A38 的红先/变异/截断三轮各要跑一次真实的 `check_evidence.py`。如实记：`pytest` 在 37% 附近停了很久（`check_evidence` 那一族测试本身慢），不是死锁，日志见 `/tmp/pytest_114733.log`。
+时间盒：锁在 11:47:33 拿到，12:43:44 释放，本轮墙钟 **3371s（56 分 11 秒）**，超出 30 分钟的时间盒。分解（按顺序依赖排）：八条 lane 的派发与回收（两条 straggler 到 12:07/12:09）约 20 分钟；A38 的构造 + 红先 + 六遍变异 + 两次真实树跑约 15 分钟；全量测试 `1231.77s`（20 分 32 秒）是最长的一段串行块，期间只能准备账本/产物脚本；三次 `prelease_publish.py`（`--run-id 114733`，第二次因为 amend 后旧 stamp 指向不可达提交而拒绝，清掉 `published` 再跑）合计约 1 分钟；文档四件套两遍 `174.45s + 173.80s` 约 6 分钟；三次 `check_evidence.py`（红先一轮、截断 bite 一轮、落盘后一轮）各约 80 秒，合计约 4 分钟。超时结构与上一轮相同：全量测试 ~20 分钟 + 文档组两份 ~3 分钟/份 + `check_evidence.py` ~1.5 分钟/次，都是顺序依赖、无法并行的尾巴；其中 A38 的红先/变异/截断三轮各要跑一次真实的 `check_evidence.py`。如实记：`pytest` 在 37% 附近停了很久（`check_evidence` 那一族测试本身慢），不是死锁，日志见 `/tmp/pytest_114733.log`。
