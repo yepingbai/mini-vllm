@@ -9103,6 +9103,16 @@ def _a83_geomean(values):
     return math.exp(sum(math.log(v) for v in values) / len(values))
 
 
+def _a83_stats(values):
+    """mean / sample sd / min / max of a draw list, or None below two draws."""
+    vals = [v for v in values if v is not None]
+    if len(vals) < 2:
+        return None
+    mean = sum(vals) / len(vals)
+    var = sum((v - mean) ** 2 for v in vals) / (len(vals) - 1)
+    return {'mean': mean, 'sd': math.sqrt(var), 'min': min(vals), 'max': max(vals)}
+
+
 def check_aa_calibration(rep, paths, aacal_counts=None):
     """A83: the A/A calibration's envelope must be the max of its own draws.
 
@@ -9123,6 +9133,18 @@ def check_aa_calibration(rep, paths, aacal_counts=None):
     ``runs[i]`` against the pooled ratio it summarises.  It never re-runs a gate
     and never edits the calibration; an unreadable or block-less file is skipped
     because A11 already reports a damaged envelope as an ERROR.
+
+    The file's ``estimator_comparison`` block is replayed too, because the 27%
+    noise-floor claim quoted in the runbook and in RELEASE_STANDARD rests on it:
+    each run's ``per_round_geomean_index`` is recomputed as the geometric mean of
+    its per-round ``cbrt(r_b1*r_b8*r_pre)`` values, and each estimator's
+    ``mean``/``sd``/``min``/``max`` as the sample statistics of its own draws
+    (``pooled_median`` over the runs' ``pooled_perf_index``, ``per_round_geomean``
+    over the runs' recomputed geomeans).  The gate itself ships the pooled path --
+    ``run_gate.py`` pools each case's samples and takes the cube root (:418) -- and
+    the per-round series only feeds the consistency check (:441-446), so the block
+    describes an alternative, not the shipped estimator.  A run whose three
+    per-round lists differ in length is skipped, not failed: it cannot be replayed.
 
     ``aacal_counts`` is [files read, identities compared, drift].
     """
@@ -9235,6 +9257,59 @@ def check_aa_calibration(rep, paths, aacal_counts=None):
                           f"{shown!r} but its own runs_detail pools that case to "
                           f"{pooled_case!r}; the display is what a reader compares with "
                           f"the 4pp spread quoted in the findings")
+
+    geomean_draws, pooled_draws = [], []
+    for name, block in details.items():
+        said = _a83_number(block.get('per_round_geomean_index'))
+        pooled = _a83_number(block.get('pooled_perf_index'))
+        if said is not None:
+            geomean_draws.append(said)
+        if pooled is not None:
+            pooled_draws.append(pooled)
+        cases = block.get('cases') if isinstance(block.get('cases'), dict) else {}
+        series = []
+        for case in A83_AA_CASES:
+            cell = cases.get(case) if isinstance(cases.get(case), dict) else {}
+            value = cell.get('per_round_ratio')
+            series.append(value if isinstance(value, list) else None)
+        if said is None or any(v is None for v in series) \
+                or len({len(v) for v in series}) != 1:
+            continue
+        rounds = [_a83_geomean([_a83_number(s[i]) for s in series])
+                  for i in range(len(series[0]))]
+        if any(v is None for v in rounds):
+            continue
+        derived = _a83_geomean(rounds)
+        aacal_counts[1] += 1
+        if derived is None or abs(derived - said) > max(A83_TOL, abs(said) * A83_TOL):
+            wrong(name,
+                  f"the A/A calibration's run {name!r} states "
+                  f"per_round_geomean_index={said!r} but the geometric mean of its "
+                  f"{len(rounds)} per-round index value(s) is {derived!r}; the "
+                  f"estimator comparison quotes that number as the per-round "
+                  f"estimator's draw, so it must follow from the rounds it summarises")
+
+    estimators = data.get('estimator_comparison')
+    if isinstance(estimators, dict):
+        for block_name, draws in (('pooled_median', pooled_draws),
+                                  ('per_round_geomean', geomean_draws)):
+            cell = estimators.get(block_name)
+            stats = _a83_stats(draws)
+            if not isinstance(cell, dict) or stats is None:
+                continue
+            for key in ('mean', 'sd', 'min', 'max'):
+                said = _a83_number(cell.get(key))
+                aacal_counts[1] += 1
+                want = stats[key]
+                if said is not None and abs(said - want) <= max(A83_TOL, abs(want) * A83_TOL):
+                    continue
+                wrong(block_name,
+                      f"benchmarks/results/gates/aa_calibration/summary.json states "
+                      f"estimator_comparison.{block_name}.{key}={cell.get(key)!r} but its "
+                      f"own {len(draws)} draw(s) give {want!r}; the 27%-of-the-noise-floor "
+                      f"claim quoted in the runbook and in RELEASE_STANDARD is read off "
+                      f"this block, so a statistic that is not the statistic of its draws "
+                      f"quotes a spread no experiment produced")
 
 A84_TOL = 1e-12
 
