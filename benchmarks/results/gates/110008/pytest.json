@@ -9,5 +9,13 @@
   "command": "python3 -m pytest -q",
   "duration_s": 1226.08,
   "new_tests": [],
-  "note": "full suite on branch bench-dev-improved-110008-agent1 with the round's gate directory absent from the tree (A6 order: suite, then ledger row, then artifacts, then the six regenerated projections, then the doc/artifact test group). 4991 = 4988 baseline + 3 net new tests, all in the existing tests/test_check_evidence_dashboard_chain.py (6 -> 9: two tests split out of the former fail-open witness plus two new truncation/non-object cases); 1 xfailed is the pre-existing xfail."
+  "note": "full suite on branch bench-dev-improved-110008-agent1 with the round's gate directory absent from the tree (A6 order: suite, then ledger row, then artifacts, then the six regenerated projections, then the doc/artifact test group). 4991 = 4988 baseline + 3 net new tests, all in the existing tests/test_check_evidence_dashboard_chain.py (6 -> 9: two tests split out of the former fail-open witness plus two new truncation/non-object cases); 1 xfailed is the pre-existing xfail.",
+  "published": {
+    "final_head": "1eab8d38123f863c480a97a2e57755be664210b8",
+    "final_tree": "11b320b14c3ac51217444b7a02ce3a65ccba0c14",
+    "refs_containing": [
+      "refs/heads/bench-dev-improved-110008-agent1"
+    ],
+    "contract": "run-tree-sha/1"
+  }
 }

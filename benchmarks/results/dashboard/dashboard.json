@@ -1,9 +1,9 @@
 {
- "generated_at": "2026-12-14T11:34:16+0800",
+ "generated_at": "2026-12-14T11:43:32+0800",
  "git": {
   "branch": "bench-dev-improved-110008-agent1",
-  "head_sha": "fb813115",
-  "head_subject": "wip(check_evidence): emit A33-dashboard-chain-unreadable on all three read-failure branches"
+  "head_sha": "1eab8d38",
+  "head_subject": "bench: 110008 no_gate -- close the A33 dashboard-chain fail-open"
  },
  "summary": {
   "cycles": 1224,
