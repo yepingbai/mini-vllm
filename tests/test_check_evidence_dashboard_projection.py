@@ -55,7 +55,7 @@ def _summary(cycles=1, accepted=1, cumulative=1.5):
             "latest_perf_index": 1.01}
 
 
-def _tree(tmp_path, rows=None, board=None, bundles=None) -> Path:
+def _tree(tmp_path, rows=None, board=None, bundles=None, raw=None) -> Path:
     root = tmp_path / "benchmarks"
     ledger = root / "ledger"
     ledger.mkdir(parents=True, exist_ok=True)
@@ -74,7 +74,8 @@ def _tree(tmp_path, rows=None, board=None, bundles=None) -> Path:
         "summary": _summary(),
         "cycles": [_board_row("900001")],
     }
-    (dash / "dashboard.json").write_text(json.dumps(payload, indent=1))
+    text = raw if raw is not None else json.dumps(payload, indent=1)
+    (dash / "dashboard.json").write_text(text)
     return root
 
 
@@ -145,7 +146,39 @@ def test_summary_cumulative_must_equal_the_newest_bundle(tmp_path):
 def test_a_board_without_a_cycles_list_is_unreadable(tmp_path):
     rep, counts = _scan(_tree(tmp_path, board={"summary": _summary(), "cycles": {}}))
 
-    assert rep == []
+    assert len(rep) == 1
+    assert rep[0]["check"] == "A22-dashboard-unreadable"
+    assert "cycles[]" in rep[0]["msg"]
+    assert counts[0] == 0
+    assert counts[3] == 1
+
+
+def test_a_truncated_board_is_unreadable_not_absent(tmp_path):
+    rep, counts = _scan(_tree(tmp_path, raw='{"summary": {"cycles": 1}, "cycles": ['))
+
+    assert len(rep) == 1
+    assert rep[0]["check"] == "A22-dashboard-unreadable"
+    assert "not readable JSON" in rep[0]["msg"]
+    assert counts == [0, 0, 0, 1]
+
+
+def test_a_board_that_is_not_an_object_is_unreadable(tmp_path):
+    rep, counts = _scan(_tree(tmp_path, board=[_board_row("900001")]))
+
+    assert len(rep) == 1
+    assert rep[0]["check"] == "A22-dashboard-unreadable"
+    assert "list" in rep[0]["msg"]
+    assert counts[3] == 1
+
+
+def test_a_cycle_row_that_is_not_an_object_is_unreadable(tmp_path):
+    board = {"summary": _summary(), "cycles": [_board_row("900001"), "900001"]}
+
+    rep, counts = _scan(_tree(tmp_path, board=board))
+
+    assert [r["check"] for r in rep] == ["A22-dashboard-unreadable"]
+    assert "cycles[1]" in rep[0]["msg"]
+    assert counts[2] == 8
     assert counts[3] == 1
 
 

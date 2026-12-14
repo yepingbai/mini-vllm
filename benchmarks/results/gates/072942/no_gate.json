@@ -1,0 +1,111 @@
+{
+  "cycle": "072942",
+  "run_id": "072942",
+  "kind": "no_gate",
+  "branch": "bench-dev-improved-072942-agent1",
+  "base_sha": "b896f8867958b37779eb5286272434bb462729ed",
+  "approved_proposal": "p-072942-lane-f",
+  "decision": "rejected",
+  "passed": false,
+  "perf_index": 1.0,
+  "b8_tok_s": 78.7643590802359,
+  "b8_basis": "unchanged; accepted v011 level = benchmarks/results/versions/v011/manifest.json cases.decode_b8.candidate 78.7643590802359 tok/s. No engine byte changed this round, so this is the last accepted reading, not a measurement taken now.",
+  "one_variable": "WHERE an unreadable A22 subject goes, not what counts as unreadable and not any number. `check_dashboard_projection` (scripts/check_evidence.py:2605) declares two codes -- `A22-dashboard-unreadable` at docstring :2623 and `A22-dashboard-drift` -- and it binds the board to the ledger row by row (6103 value comparisons on this tree before this cycle's own row, 6108 after it). Its four unreadable branches, though, only moved the counter: :2657 (dashboard.json does not parse), :2660 (the board is not an object), :2665 (cycles[] is not a list), :2679 (a cycles[] row is not an object) each did `projection_counts[3] += 1` and then returned or continued with no `add()`; because RESULT is derived from `rep` alone, a board truncated to half its bytes printed `dashboard-projection: 0 board(s) considered, 0 value(s) re-derived from the ledger, 0 matched, 1 unreadable` and then PASS -- byte-for-byte the line an absent board prints, which is the one case this arm is meant to stay silent about. The one variable this round is that skip becoming a report: each of the four branches now `add(rep, 'dashboard', 'ERROR', 'A22-dashboard-unreadable', ...)` and names the layer it could not read (not JSON / not an object / no cycles[] series / cycles[N] is not an object), the absent-board early return is untouched, and the docstring records that unreadable is a finding and only an absent board is a skip. No threshold, tolerance, denominator or population changes, and no number moves: on this tree the arm still finds 0 drift over 6103 compared values (1 board, 6103 matched, 0 unreadable) and `check_evidence.py` still ends PASS with ERRORS: 0. The 20 sibling arms with the same shape (A22/A24-A35/A38/A39/A87/A88/A90/A91/A94) are untouched; one per cycle. mini_vllm/, benchmarks/bench_gate.py and scripts/run_gate.py are untouched, so no variable was measured and perf_index stays the no_gate sentinel 1.0.",
+  "reason": "No perf lane constructed a single variable above the 1.03 bar this round; all eight lanes returned (8/8). Five lanes closed arithmetically and their measurements are in proposals_decision.json: lane A's whole scheduler+postprocess deletion caps index at 1.000233, lane B's legal attention/KV deletion at 1.0064 (1.0228 even if correctness is deleted), lane C's LM-head panel-plan cache at 1.000061, lane D's impossible 'all allocation free' ceiling at 1.0201, lane E's whole sampler+detokenizer at 1.00362 -- B and D land inside the A/A null band 0.9694-1.0290, so even a complete implementation could not be measured. Lanes B, C and D also filed real, buildable work (the -1 block-table hole that _gather_cached silently drops, the panel-plan cache key that omits shape/stride, and the capacity cliff where mirror_seqs=8/_BMM_PANELS=8 makes M=9 leave the fast path at 2.22x step time) but all three touch the TIMED set, so none can land as a no_gate change. Lanes F and G converged on the same file and the same family; F was approved because A22 is the lowest un-fixed number in it, has the largest comparison surface (6103 values) and had its fail-open pinned by an existing test. Lane H's publisher write-ordering defect is real and reproduced outside the repo, but this round showed it is not the 'pure move' the previous round recorded, so it was deferred with that correction written down. The approved change touches no timed path (git diff --stat against mini_vllm/, benchmarks/bench_gate.py, scripts/run_gate.py prints nothing), so no variable was measured and perf_index stays the no_gate sentinel 1.0.",
+  "changed_files": [
+    "benchmarks/ledger/072942.json",
+    "benchmarks/results/gates/072942/no_gate.json",
+    "benchmarks/results/gates/072942/proposals.json",
+    "benchmarks/results/gates/072942/proposals_decision.json",
+    "benchmarks/results/gates/072942/pytest.json",
+    "docs/CYCLE_RUNBOOK.md",
+    "scripts/check_evidence.py",
+    "tests/test_check_evidence_dashboard_projection.py"
+  ],
+  "timed_path_untouched": true,
+  "timed_path_proof": [
+    "`git diff --stat b896f886 -- mini_vllm/ benchmarks/bench_gate.py scripts/run_gate.py` prints nothing (0 lines).",
+    "The authored change is scripts/check_evidence.py (A22's four unreadable branches now emit A22-dashboard-unreadable instead of only moving a counter), tests/test_check_evidence_dashboard_projection.py (one test flipped, three added, _tree gained a raw= argument), docs/CYCLE_RUNBOOK.md §7.391 and this run's own artifacts -- all outside the TIMED set.",
+    "scripts/check_evidence.py is a post-gate auditor: scripts/run_gate.py does not import it and no benchmark process reads it, so its cost cannot appear in any case's step time.",
+    "No gate was run this round, so no microbenchmark or subagent overlapped a gate."
+  ],
+  "defect_provenance": [
+    "The arm's docstring declared `A22-dashboard-unreadable` at scripts/check_evidence.py:2623; all four branches that can reach it (:2657 unparsable dashboard.json, :2660 board is not a dict, :2665 cycles is not a list, :2679 a row is not a dict) incremented projection_counts[3] and then returned or continued without add(), so the slug never existed in any report.",
+    "Measured on a 50 MB out-of-repo copy of the real benchmarks/ledger and benchmarks/results (/data/home/lucasbai/dsh_output/cycle-072942/bite): truncating dashboard.json to half its bytes, replacing cycles[] with an object, replacing one row with a string and replacing the board with a list all produced findings=0, and three of those four printed exactly `0 board(s) considered, 0 value(s) re-derived from the ledger, 0 matched, 1 unreadable` -- the same line an absent board prints, which is the only case A22 is supposed to stay silent about.",
+    "The consequence is silent blindness on the release's own account of itself: check_release_state.py:180 reads dashboard.json's summary as the release's self-report, and A22 is the only arm that re-derives its cells (6103 values on this tree: per-cycle decision/perf_index/b1/b8/prefill_ms plus summary.cycles/accepted/cumulative). A publish that failed half way leaves exactly the unparsable board this arm could not report.",
+    "The fail-open was codified: tests/test_check_evidence_dashboard_projection.py:145-149 (test_a_board_without_a_cycles_list_is_unreadable) asserted `rep == []` and `counts[3] == 1`, i.e. a test that passed precisely because the finding was not emitted.",
+    "Same family as §7.389 (A21) and §7.390 (A23): a declared `-unreadable` code whose only reachable branches move a counter. This round's full-repo scan counts 20 arms of that shape (A22/A24-A35/A38/A39/A87/A88/A90/A91/A94); lane G additionally measured that check_arm_id_emission reports 0 arms (counts=[304,305,304,0]), so the family is invisible to the meta-audit.",
+    "Neighbouring claim corrected this round: §7.390.F recorded lane H's publisher fix as a 'pure move'; it is not. tests/test_prelease_refusal_before_commit.py:145 pins the source order with `refusal < source.index(\"if args.commit:\")`, so the move turns it red until the anchor is re-pointed at `git(\"add\", \"-A\", \"benchmarks\")` (then 61 tests green). That correction is carried into §7.391.F and the deferred list."
+  ],
+  "correctness_evidence": {
+    "bite": "A dashboard.json that exists but cannot be read as a projection now produces an ERROR row and moves the exit code, instead of a green PASS over zero comparisons that is indistinguishable from an absent board. On today's tree the arm is inert-but-live: it binds 1 board and compares 6103 cells with 0 drift (6108 once this cycle's own row exists).",
+    "before_after": "Before: each of the four branches did `projection_counts[3] += 1` then return/continue, `rep` unchanged, RESULT from `rep` alone -> PASS with 0 findings and (for three of the four states) the same printed line as an absent board. After: each branch calls `add(rep, 'dashboard', 'ERROR', 'A22-dashboard-unreadable', <the layer that could not be read>, bpath, '')` -- 'is on disk but is not readable JSON' / 'holds a <type> where the board object belongs' / \"cycles[] is a <type> where the per-cycle series belongs\" / 'cycles[N] holds a <type> where a cycle row belongs' -- and the row branch uses enumerate() so the offending index is named. The absent-board early return is unchanged.",
+    "positive_control": "On the real tree check_dashboard_projection returns findings=0 with counts [1, 6103, 6103, 0] and `python3 scripts/check_evidence.py` reports `ERRORS: 0 (0 baselined, 0 new)` / `RESULT: PASS`, and on the 50 MB real-artifact copy the healthy board and the deleted board both stay findings=0 -- the new arm is not always-on.",
+    "red_first": "Measured, not assumed: `git stash push -- scripts/check_evidence.py` (leaving only the new tests) gives `4 failed, 7 passed in 0.52s`; the patched tree gives `11 passed in 0.46s`.",
+    "red_control": "Mutation on the shipped shape, each restored from /data/home/lucasbai/dsh_output/cycle-072942/ce_good.py afterwards: Mutation on the shipped shape, each restored from /data/home/lucasbai/dsh_output/cycle-072942/ce_good.py afterwards, all measured: delete the add() in the unparsable-JSON branch -> `1 failed, 10 passed` (test_a_truncated_board_is_unreadable_not_absent); delete it in the not-an-object branch -> `1 failed, 10 passed` (test_a_board_that_is_not_an_object_is_unreadable); delete it in the no-cycles-series branch -> `1 failed, 10 passed` (test_a_board_without_a_cycles_list_is_unreadable); delete it in the row-not-an-object branch -> `1 failed, 10 passed` (test_a_cycle_row_that_is_not_an_object_is_unreadable); restored -> `11 passed`. Each new test pins its own hunk and none is satisfied by another branch."
+  },
+  "test_suite": {
+    "result": "4981 passed, 1 xfailed, 1 warning",
+    "failed": 0,
+    "errors": 0,
+    "command": "python3 -m pytest -q",
+    "duration_s": 1219.55,
+    "artifact": "benchmarks/results/gates/072942/pytest.json",
+    "note": "Base 4978 passed (064215's count) + 3 net new tests = 4981. The suite ran single-track on the final code tree; no gate and no microbenchmark was alive, and the gate directory was created only after the suite finished so no half-written artifact could be seen by it. The first pass was green, so no re-run was needed. Raw line: `4981 passed, 1 xfailed, 1 warning in 1219.55s (0:20:19)`.",
+    "doc_tests_rerun": "89 passed in 171.35s (0:02:51) — doc-test quartet (test_check_evidence, test_check_evidence_doc_links, test_check_evidence_document_references, test_check_evidence_markdown_table) re-run on the artifact tree AFTER this cycle's ledger row"
+  },
+  "proposals": {
+    "approved": "p-072942-lane-f",
+    "filed": [
+      "p-072942-lane-a",
+      "p-072942-lane-b",
+      "p-072942-lane-c",
+      "p-072942-lane-d",
+      "p-072942-lane-e",
+      "p-072942-lane-f",
+      "p-072942-lane-g",
+      "p-072942-lane-h"
+    ],
+    "record": "benchmarks/results/gates/072942/proposals_decision.json"
+  },
+  "deferred_findings": [
+    {
+      "lane": "G",
+      "finding": "A26 check_ledger_index (check_evidence.py:3017, docstring :3033 declares A26-ledger-index-unreadable, silent branches :3050-3051, :3053-3054, :3077-3078) is the same family as A22 and is next round's first entry: truncating ledger-index.json and deleting its `runs` key both measured findings=0 / `1 unreadable` / RESULT: PASS, and tests/test_check_evidence_ledger_index.py:100-105 pins `rep == []` with counts [1,0,0,1]."
+    },
+    {
+      "lane": "G",
+      "finding": "check_arm_id_emission reports it compared 0 arms (counts=[304,305,304,0]), so the whole `-unreadable` family is invisible to the meta-audit that is supposed to notice a declared-but-never-emitted code."
+    },
+    {
+      "lane": "H",
+      "finding": "prelease_publish.py's `--commit` commit-sweep refusal (:1826-1835) runs after the 0g published stamp (:1652), vNNN freeze (:1676), gate_registry.write_registry (:1709), make_trend.py (:1721) and dashboard (:1736): reproduced outside the repo, `--commit` with an untracked benchmarks/foreign_source.py exits 3 after pytest.json's sha moved 6272f860->4ea6ec52 and :1798 printed `commit : 已提交`, and the full `--run-id 235754 --commit` pipeline exits 3 with PERF_TREND.md/dashboard.json/index.html already rewritten; the stale/unfrozen twin (:1800-1822) writes the stamp, the freeze and 5 dashboard files before exiting 1. NOT a pure move: tests/test_prelease_refusal_before_commit.py:145 pins the source order (`refusal < source.index(\"if args.commit:\")`), and re-anchoring it at `git(\"add\", \"-A\", \"benchmarks\")` leaves 61 tests green."
+    },
+    {
+      "lane": "B",
+      "finding": "The paged read drops `-1` holes silently: _gather_cached(k,[2,-1,3],length=9) measured 8 rows [2,2,2,2,3,3,3,3] -- one row short and misaligned, not merely 'reads block 0' -- and _naive_decode (:343 clamp_(min=0)) maps -1 to block 0. Latent: the engine creates no holes today (model_runner.py:469, block_manager.py:177/215). attention.py is TIMED, so this needs a gate window or an explicit decision."
+    },
+    {
+      "lane": "C",
+      "finding": "linear.py:109's panel-plan cache key is (weight.data_ptr(), bias is None) and omits shape/stride: two silent wrong-shape reproductions were built, and a strict xfail pins the hole at tests/test_linear_panel_plan_cache.py:152-176. Adding shape+stride costs +0.52 us per lookup = +59 us/step (0.1%) -- a correctness fix, not a perf item."
+    },
+    {
+      "lane": "C",
+      "finding": "embed_head.py:72 is the only _linear call site that passes no cache, so _panel_plan is recomputed 7.134 us/call instead of 0.314 us/call: 6.82 us/step = index 1.000061, inside the A/A null band and on the timed path."
+    },
+    {
+      "lane": "D",
+      "finding": "Capacity cliff: model_runner.py:410's `if len(seqs) > self.mirror_seqs: return` makes mirror_seqs=8, and linear.py:38 _BMM_PANELS=8 with linear.py:99 `0 < x.size(0) <= _BMM_PANELS` makes M=9 leave the panel fast path entirely -- measured k=8 102.7 ms/step -> k=9 228.5 ms/step (2.22x), and with the mirror off (MINI_VLLM_KV_MIRROR_MB=0) 117.0 -> 235.0 (2.01x), i.e. the panel exit alone is about +101% while the docs record about -10%. The gate has no >8 case, so perf_index cannot show it."
+    },
+    {
+      "lane": "A",
+      "finding": "mini_vllm/engine/scheduler.py:179's `scheduler has nothing to run` is reachable only by a direct out-of-range call; a coverage gap, not a perf item."
+    },
+    {
+      "lane": "G-carry",
+      "finding": "A273 check_ledger_accuracy declares A16 but reports under A17; of the 20 arms that declare an `-unreadable` code while only moving a counter, A22 is fixed this round and about 19 remain, one per cycle."
+    }
+  ],
+  "main_touched": false,
+  "failure_reasons": []
+}
