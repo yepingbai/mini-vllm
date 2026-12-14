@@ -42232,3 +42232,98 @@ live-chain           [1, 3693, 3693, 0]
 - 审计：**ERRORS: 0 (0 baselined, 0 new); WARNINGS: 517; RESULT: PASS**，`aa-calibration: 1 file, 59 identities, 0 drift`，`A83-aa-calibration-drift` 行数 **0**（`audit.log`）
 
 **记账顺序：账本行改字 → 必须重跑 publish（7.406.J 的同一条规则）**。这一轮的账本行先按「套件已跑、文档组与审计未跑」落盘，publish 之后才拿到文档组与审计的读数，于是 notes 又改了一次——改完立刻重跑 `prelease_publish.py --run-id 011755`（幂等），再在新投影上跑文档组与最终审计。教训不变：**账本行只要动过一个字，publish 必须再跑一次，文档组与最终审计都要排在最后一次 publish 之后**。
+
+### 7.409 cycle 020726 — A83 现在按每个运行自己的 `comparison.json` 复算 `same_sha`/`sha`，而不是照抄它们（审计正确性轮）
+
+| 位置 | `scripts/check_evidence.py`：既有 A83（`check_aa_calibration`，`:9116`）的 `for run in runs:` 循环末尾一段 replay（`:9292-9337`）和一段 docstring（`:9149-9162`，+57 行，其中 12 行是文档）；新测试 `tests/test_check_evidence_aa_calibration_same_sha.py`（5 条，143 行）；`tests/test_check_evidence_aa_calibration_estimator.py` 与 `tests/test_check_evidence_aa_calibration_per_case_null.py` 各只改一处期望（59 → 67） |
+| 修前 | A83 复算了 `envelope` 的 n/min/max、每次运行的 `perf_index` 对 `runs_detail[].pooled_perf_index`、pooled 对三个 `pooled_case_ratio` 的立方根、每个 case 的 `rho` 对 `per_round_ratio` 的几何均值、4dp 显示值对 pooled、`estimator_comparison`（`3c187f6e` 起）与 `per_case_null`（011755 起）。**但 `runs[]` 里的 `sha` 与 `same_sha`——这份文件里唯一一句「这次标定比的是哪两个 commit」——没有任何一条臂打开过对应运行的 `comparison.json`** |
+| 后果 | 手改一个 `same_sha`、或者让 `sha` 指向一个归档里不存在的标签，会让**论证完好、前提已动**：`envelope` 只有当每次抽取两侧都是同一个 commit 时才是空分布，`RELEASE_STANDARD` 的 4 轮 MDE 与 A11 的噪声上限都建立在这个前提上，而它脚下的两个字段没人复算 |
+| 为什么危险 | A84 复算的是 `post_freeze_same_sha`——那是**关于同一批 pair 的二次断言**，不是 pair 本身。两个字段一起写错时，A84 会照着错的 pair 继续为真（它与本文件 7.407、7.408 同族：文件里每一个「机器可读的结论」都该有一条臂复算它） |
+| 归属 | 修前就有的缺口（`34e3130e` 加入 `runs[].sha` 时没有同时加复算）；011755 的发布车道把它记为队列次顺位，本轮落地。**它不是补丁，是回归网**：今天开张 0 finding |
+
+#### 7.409.A 缺口的形状：一次运行的凭据只有 8 个字符和一个布尔
+
+三句话：
+
+1. **summary 只存摘要**：`runs[]` 每项记录运行目录名、`sha`（8 字符）、`same_sha`（裸布尔）和 `perf_index`。两侧完整的 sha 只在 `gates/aa_calibration/<run>/comparison.json` 的 `baseline.sha` / `candidate.sha` 里，而这份文件此前只有 `prelease_publish.py:1324` 提到过（用来解释 `RUN_DIR_RE` 为什么跳过这个子目录）。
+2. **`same_sha` 是承重字段**：它区分「真 A/A」与「基线 vs 候选」。把一次双树运行标成 `same_sha: true`，`envelope` 立刻从噪声上限变成「装了什么就是什么」，而其余每一条 replay 都不动声色。
+3. **差别对无法用一个 sha 表达**：这正是本轮修法里唯一需要判断的地方——两侧不同时，`sha` 只能指向一侧，所以这条臂不上报「相等/不等」，而是**点名两侧**并把这条运行标成不是 envelope 需要的那种同码抽取。
+
+**今天这条规则是活的**：四次运行记录 `b2533b00` / `04e20bd3` / `75c9800f` / `dc5e8a28`，逐个与自己的 `comparison.json` 两侧相符，`same_sha` 四次全为 true，没有一对不同——8 条同一性全部复现，0 drift。
+
+#### 7.409.B 修法：循环末尾一段 replay，**没有**新臂/新计数器
+
+**读取**：对每个 `runs[]` 项拼出 `os.path.join(os.path.dirname(path), name, 'comparison.json')`（`path` 是 `summary.json`），`json.load`；`OSError`/`ValueError` 或任一侧 sha 为空时 `continue`——**跳过，不失败**，所以在这四个文件存在之前归档的标定仍然有效。
+
+**两条同一性**（`:9301-9337`）：`same_sha` 必须等于 `baseline.sha == candidate.sha`；`sha` 在两侧重合时必须同时命名两侧（`startswith` 前缀匹配 8 字符），两侧不同时必须**点名两侧**并说明「一个 runs[] sha 不能代表两个 commit」。每次运行 +2，四次运行共 +8（59 → 67）。
+
+**docstring**（`:9149-9162`）：写明这条 replay 打开的是哪一个见证、为什么 `same_sha` 是承重的、以及「差别对不能用单个 sha 表达」这条判据。
+
+**没动**任何既有臂的判据、任何阈值、`scripts/evidence_baseline.json`、`benchmarks/golden/`、`prelease_publish.py`，也**没有写** `aa_calibration/summary.json` 或四个运行目录（只读）。改动是**纯增量**的：既有 26 条 A83 测试（四个模块）全绿，`A83-aa-calibration-drift` 仍只在 `wrong()` 里出现一次。
+
+#### 7.409.C 红先，以及五条变异文本（保留在案）
+
+**红先**：`tests/test_check_evidence_aa_calibration_same_sha.py` 先写先跑，replay 不存在时 5 条全红；实现后 5 条全绿，四个 A83 模块合计 **26 passed**。它不只读真文件，而是在 `tmp_path` 里造合成标定：
+
+1. `test_shas_that_match_their_own_artifacts_are_clean`——四条运行与自己的产物相符，0 finding；
+2. `test_the_replay_adds_two_identities_per_run_and_none_without_artifacts`——同一份合成标定带产物与不带产物的同一性差恰好 **+8**，算术自校验而不是硬编码；
+3. `test_a_same_sha_flag_the_pair_contradicts_is_flagged`——等值对被标成 `same_sha=False`，**恰好 1 条** WARN，`counts [1, 43, 1]`；
+4. `test_a_sha_that_names_neither_side_is_flagged`——`sha='deadbeef'` 而两侧相等，**恰好 1 条**；
+5. `test_a_pair_that_differs_cannot_be_summarised_by_one_sha`——两侧不同且 `same_sha=True`，**恰好 2 条**（`same_sha` 与「一个 sha 两个 commit」各一条）；
+6. 另外钉住「`comparison.json` 缺失/不可解析时静默跳过、同一性不计数」。
+
+两条单点变异的原文（写进测试，不在这里转述）：
+
+- `A83-aa-calibration-drift | the A/A calibration's run 'gate_a' states same_sha=False but its own comparison.json ran baseline 'b2533b00…' against candidate 'b2533b00…'; …`
+- `A83-aa-calibration-drift | the A/A calibration's run 'gate_a' states sha='deadbeef' but its own comparison.json ran 'b2533b00…' on both sides; a sha that names neither side is a label no artifact in the archive holds`
+
+**成本披露**：车道估 ~28 行，实际 **+57 行**（12 行 docstring），范围未变。
+
+#### 7.409.D 为什么是 no_gate 轮，以及**两次撤回**
+
+**没有 tok/s 变量可造**：这一轮改的是一个只读审计器和四支测试模块——`perf_index 1.0` 是**哨兵**（NOT MEASURED），不是「测了没变」。`timed_path_untouched` 写 `true`，且声明可核查：`git diff --stat 05930a3f -- mini_vllm/ benchmarks/bench_gate.py scripts/run_gate.py benchmarks/bench_cpu.py benchmarks/golden/` **什么都不打印**。
+
+**撤回一（协议原因，不是技术原因）**：第 7 条车道的引擎 kwarg 守卫**先被批准**，在动任何代码之前撤回。理由是这类轮次的可信凭据是「`timed_path_untouched: true` + `mini_vllm/` 的 `git diff --stat` 为空」，而它的修法必然改 `mini_vllm/engine/llm_engine.py`：守卫本身是惰性的（只在构造时、第一个张量算子之前跑一次），但**当前 schema 没有一种诚实写法能表达「惰性的引擎文件改动」**——要么写一个假声明，要么发明一个归档里 1000+ 行从未出现过的字段值。它的两个文件被逐字节还原（模块 `git checkout --`、新测试 `rm`，还原后 `git status --porcelain` 为空），留在正确性队列第一位，等一个能跑门禁、或拥有新凭据形式的轮次。
+
+**撤回二（时机）**：第 7.408.H 节记录的 `bench_cpu` 重复独立性仍是下一顺位，但它要求安静主机 + 一个新臂 + 整份 `RESULTS.md` 重做基线，与 21 分钟的整轮套件不能同处一轮。再次携带，不是拒绝。
+
+#### 7.409.E 八条车道：这一轮为什么批准「复算」而不是「提速」
+
+八条只读车道全部返回（`proposals.json` 8/8），四条在自己的算术里弃权，两条提出可落地但与已批那条相比输在证明形式或时机：
+
+1. **调度/批处理**：整条主机路径 `index 1.00034`（最坏 1.00051/1.00031/1.00021），最大可上提项是 decode 块表张量重建（`model_runner.py:570` → `:488-491`），b1 每步 8 µs、b8 每步 14 µs。
+2. **注意力/KV**：b8 SDPA 操作数是转置的 strided view，预制的连续副本 bit-exact 且 3.844 → 3.204 ms，但内核已经在 63.7 GB/s 读墙上（对同一 264 MB 做 `torch.sum` 是 4.147 ms），步内 `.contiguous()` 是净亏损（4.787 ms），最好可达 `index 1.0085–1.0150`。
+3. **线性/GEMM**：(b) 关闭——剩余是 4.03/6.36 µs 的 reshape 加 7.36 µs/步的重新规划，乘积 ≤ 1.0003；(a) 是 prose-only 的文档真话补丁（`linear.py:40-43`、`:101-105`、`:82-83`、`:84-94`，以及本文件 `:19020-19032` 已经漂移的引用）。
+4. **内存**：分配侧上限 0.90/0.88 ms → `index 1.0077`，整类拷贝+分配仍然复现 1.0197–1.0199 的天花板。
+5. **采样**：~0.029 ms 的 bit-exact 内容 → `index 1.00021`；同时更正记录——门禁路径上 `Sampler.forward` 是 0.2241 ms，而单独 argmax 是 0.2244 ms，所以此前「sampler 0.357 / argmax 0.217」把 ~0.13 ms 归给了**根本不执行**的代码。
+6. **方法学**：本轮最好的缺陷，但自身弃权（见 7.409.D）。
+7. **正确性**：真静默丢弃缺陷，被批准后撤回（见 7.409.D）。
+8. **发布/审计（本轮批准）**：A83 现在按每个运行自己的 `comparison.json` 复算 `sha`/`same_sha`。同一车道另外两条明确不落地：`RUN_DIR_RE` 今天复算 **1202** 个门禁目录 / **1010** 匹配 / **192** 不匹配（此前记账的 1201/1009/192 差一，本轮更正；全部有账本行，放大后 0 个裁决翻转）；A243 三态在这棵树上开张即 517 → 551（+34 无法从归档里重新推出），本轮契约禁止改一条臂的状态集；`findings` 块今天也开不了张（它把 5.9571 pp / 4.2365 pp 写成 6.0 / 4.3，z=1.318 给的是 9.38% 而不是 8%）。
+
+**为什么批第 8 条**：它是唯一一条把「被断言的凭据」变成「被复算的凭据」的提案，今天开张 0 finding，**在构造上不可能动任何一个 tok/s 数或审计的 warning/error 计数**，落地单位只有 4 个文件，且不带来新的臂/计数器。唯一变量守卫生效：`git diff 05930a3f --stat` 只有 `scripts/check_evidence.py`、三支测试模块（其中一支新增）。
+
+#### 7.409.F 门禁读数与裁决
+
+**没有跑门禁。** `perf_index = 1.0` 是 `no_gate` 轮的哨兵值；`b8_tok_s = 78.7643590802359` 是 v011 冻结档的水平（`benchmarks/results/versions/v011/manifest.json` 的 `cases.decode_b8.candidate`），**不是本轮的测量**。`decision = rejected`（`no_gate` 约定），`failure_reasons: []`，`ver = -`，`main` 未动（仍在 `882232ae`），没有新的 `versions/` 快照。四件产物：`benchmarks/results/gates/020726/{no_gate,proposals,proposals_decision,pytest}.json`，账本行 `benchmarks/ledger/020726.json`。
+
+#### 7.409.G 时间盒与读数
+
+锁在 **02:07:26** 取得（TTL 30 分钟，全程 heartbeat），这一轮跑过了 10 分钟的时间盒，超出的部分是**整轮测试套件 + 两次 publish + 文档组 + 审计**的实际耗时，账本行与本节都如实写明，锁在本行之后释放。**没有为了塞进时间盒而跳过任何一步**：套件只跑一次、跑在最终字节上，跑的时候没有任何车道、微基准或门禁进程活着（`A6` 顺序：套件 → 账本行 → 四件产物 → publish 重建投影 → 文档组 → runbook → 审计 → 提交）。
+
+#### 7.409.H 携带与下一步第一顺位
+
+**携带（未批、未变）**：`bench_cpu` 的重复独立性（**要连 `RESULTS.md` 一起重做**，**下一顺位**）；`LLMEngine` 的 kwarg 静默丢弃（本轮撤回，需要门禁轮或新凭据形式）；文档真话（`linear.py:40-43` 把 4/8 面板顺序写成与形状无关、rows==1 实测相反；`linear.py:101-105` 用一条**从不碰缓存**的 tied-head 重绑论证 `data_ptr` 缓存，`embed_head.py:72` 根本不传 cache；`linear.py:82-83` 的数字对不上现场 16.47/13.05 ms；`linear.py:84-94` 的 batch-1 pad 分支对 Qwen3-0.6B 是死代码；`config.py`；`platform.py:255`）；`prelease_publish.py:87` 的 `RUN_DIR_RE`（**1202/1010/192**，0 个裁决翻转）；A243 三态（517 → 551）；`findings` 块的取整与 z 值；以及引用错：`docs/CLOSED_DOORS.md:304` 与 `gates/072010/calibration_options.py:5,63` 把 `estimator_comparison` 记在 `115006` 名下，而那份产物里没有这个键。
+
+**下一步第一顺位**：仍然是 `bench_cpu` 的重复独立性——每 rep 一个 engine、`enable_prefix_caching=False`、用真中位数替换 `values[len // 2]`，然后整份 `RESULTS.md` 重做基线。它是队列里唯一一条**测量诚实性**缺陷，且与 tok/s 无关，所以不需要门禁轮也能落地；但它要求安静主机，必须排在八条车道开跑**之前**。
+
+#### 7.409.I 最终字节上的审计：517 → **517**，0 条 A83 drift
+
+这一轮**必须**不动读数：新 replay 今天 0 drift，所以 `ERRORS: 0 (0 baselined, 0 new); WARNINGS: 517; RESULT: PASS` 必须逐格与基线一致，只多一行汇总 `aa-calibration: 1 file, 67 identities, 0 drift`（011755 是 59 条）。`A83-aa-calibration-drift` 行数必须是 **0**。读数一旦动了，说明我改坏了别的东西，而不是说明这条臂有用——这正是这类「回归网」轮唯一诚实的验收方式。**没有动 `scripts/evidence_baseline.json`**：517 条 warning 必须继续被解释，不能被祖父化。
+
+#### 7.409.J 定型读数（都在最后一次 publish 之后）
+
+- 整轮套件：**5097 passed, 1 xfailed, 1 warning in 1286.50s (0:21:26)**（`pytest_full.log`；baseline 5092 + 5 条新测试 = 5097）
+- 文档组：**89 passed**，两次验证运行（最后一次 publish 之前 181.81s，最终字节上 182.51s）（`quartet.log`、`quartet2.log`）
+- 审计：**ERRORS: 0 (0 baselined, 0 new); WARNINGS: 517; RESULT: PASS**，`aa-calibration: 1 file, 67 identities, 0 drift`，`A83-aa-calibration-drift` 行数 **0**；两次运行逐字相同（倒数第二次与最终字节上）（`audit.log`、`audit2.log`）
+
+**记账顺序：账本行改字 → 必须重跑 publish（7.406.J 的同一条规则）**。这一轮的账本行先按「套件已跑、文档组与审计未跑」落盘，publish 之后才拿到文档组与审计的读数，于是 notes 又改了一次——改完立刻重跑 `prelease_publish.py --run-id 020726`（幂等），再在新投影上跑文档组与最终审计。教训不变：**账本行只要动过一个字，publish 必须再跑一次，文档组与最终审计都要排在最后一次 publish 之后**。

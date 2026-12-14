@@ -9146,6 +9146,20 @@ def check_aa_calibration(rep, paths, aacal_counts=None):
     describes an alternative, not the shipped estimator.  A run whose three
     per-round lists differ in length is skipped, not failed: it cannot be replayed.
 
+    The file's ``runs`` entries are replayed against the one witness that can
+    contradict them: each run's own ``comparison.json`` beside the summary.  A run
+    records a single 8-char ``sha`` plus a bare ``same_sha`` flag and no pair, so
+    the premise the whole file rests on -- that every draw put the SAME commit on
+    both sides, which is what makes ``envelope`` a null and what A11 turns into
+    the dispersion bar -- used to be an assertion.  No other code opens those four
+    artifacts: ``prelease_publish.py:1324`` names the subdirectory only to explain
+    why ``RUN_DIR_RE`` skips it.  Each run's ``same_sha`` must now equal
+    ``baseline.sha == candidate.sha`` and its ``sha`` must name both sides; a pair
+    that differs cannot be summarised by one ``sha`` at all, so that is reported
+    naming the two sides instead of asserting equality.  A run whose artifact is
+    absent or unreadable is skipped, not failed, so a calibration archived before
+    these files existed stays valid.
+
     The file's ``per_case_null`` block is replayed for the same reason: it is the
     machine-readable provenance of three of the file's own findings -- ``decode_b1``
     "mean 1.0221", ``decode_b8`` "sd 5.0 pp", ``prefill_512`` "sd 0.4 pp" -- and of
@@ -9275,6 +9289,49 @@ def check_aa_calibration(rep, paths, aacal_counts=None):
                           f"{shown!r} but its own runs_detail pools that case to "
                           f"{pooled_case!r}; the display is what a reader compares with "
                           f"the 4pp spread quoted in the findings")
+        # The envelope is a null only because every run put one commit on both
+        # sides. That premise used to be an assertion -- a bare ``same_sha`` and a
+        # single 8-char ``sha`` with no pair -- so it is replayed against the one
+        # artifact that records both sides, this run's own ``comparison.json``.
+        art = os.path.join(os.path.dirname(path), name, 'comparison.json')
+        try:
+            with open(art, encoding='utf-8') as f:
+                sides = json.load(f)
+        except (OSError, ValueError):
+            sides = None
+        base = sides.get('baseline') if isinstance(sides, dict) else None
+        cand = sides.get('candidate') if isinstance(sides, dict) else None
+        b_sha = str(base.get('sha') or '') if isinstance(base, dict) else ''
+        c_sha = str(cand.get('sha') or '') if isinstance(cand, dict) else ''
+        if not b_sha or not c_sha:
+            continue              # no runnable pair: skipped, never failed
+        pair_same = b_sha == c_sha
+        aacal_counts[1] += 1
+        if isinstance(run.get('same_sha'), bool) and run.get('same_sha') == pair_same:
+            pass
+        else:
+            wrong(name,
+                  f"the A/A calibration's run {name!r} states "
+                  f"same_sha={run.get('same_sha')!r} but its own comparison.json ran "
+                  f"baseline {b_sha!r} against candidate {c_sha!r}; the envelope is only "
+                  f"a null if every draw put one commit on both sides, and A11 reads it "
+                  f"as the noise ceiling")
+        aacal_counts[1] += 1
+        said_sha = run.get('sha')
+        if pair_same and isinstance(said_sha, str) and said_sha \
+                and b_sha.startswith(said_sha) and c_sha.startswith(said_sha):
+            pass
+        elif pair_same:
+            wrong(name,
+                  f"the A/A calibration's run {name!r} states sha={said_sha!r} but its own "
+                  f"comparison.json ran {b_sha!r} on both sides; a sha that names neither "
+                  f"side is a label no artifact in the archive holds")
+        else:
+            wrong(name,
+                  f"the A/A calibration's run {name!r} states sha={said_sha!r} but its own "
+                  f"comparison.json ran baseline {b_sha!r} against candidate {c_sha!r}; one "
+                  f"runs[] sha cannot stand for two different commits, so this run is not "
+                  f"the same-code draw the envelope needs")
 
     geomean_draws, pooled_draws = [], []
     for name, block in details.items():
