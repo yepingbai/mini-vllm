@@ -41972,3 +41972,91 @@ live-chain           [1, 3693, 3693, 0]
 **基线没有被碰**：`scripts/evidence_baseline.json` 本轮**一个字节没动**。上一轮 521 → 517 的 −4 是**还旧账**（把 `gates/001511` 承诺过的文件与三支测试原样带来，`A50` 42→41、`A57` 126→123），不是放宽基线；这一轮没有再出现那种账，所以数字必须原地不动。
 
 **一条给下一轮的口径**（承接 §7.404.I）：`WARNINGS` 的数量可以因为**还旧账**而下、可以因为**新开红灯**而上，唯一不变的红线是 `ERRORS: 0 (0 baselined, 0 new)` 与「没有新增告警被塞进基线」。看到数字动了，先按 check 名逐族 diff，再决定这是还账还是回归；**不要**为了让数字好看去改基线。
+
+### 7.406 cycle 232209 — A318：一个臂在自己编号下承诺的 slug 必须是它真正发出的那一个（审计可达性轮）
+
+| 位置 | `scripts/check_evidence.py`：新臂 `check_arm_slug_reach`（A318）+ 扫描助手 `_arm_slug_reach` + 计数器 `fasr_counts`（`run()` 参数、`run()` 调用、`main()` 列表、`run(...)` 关键字、汇总 print 共五处接线）；新测试 `tests/test_check_evidence_arm_slug_reach.py` |
+| 修前 | A286（`check_id_citation`）把 `known` 建成 `declared | set(_A286_TAG.findall(text))`，**只到 `A##` 这个臂号**；A266（`claimed.match(doc.strip())`）、A273、A278 比的也是同样两位数字。于是「docstring 承诺 `A123-one-part`、`add()` 却报 `A123-another-part`」这件事**四个臂全都看不见**，因为两边都带着 A123 |
+| 后果 | slug 是读者真正走的那一半：汇总行、registry 页、点名这条臂的测试都重复它。承诺了却从不发出的 slug，等于**文档里写着一条本模块从不报出的规则**；只改一头的重命名（docstring 或 body）会让这条声明静默失联，而所有前缀级臂继续全绿 |
+| 为什么危险 | 这正是 `ae613238` 上六条死掉的 `-unreadable` 臂的形状，只是细一档：A286/A266/A273/A278 是 201416 那一族修完之后留下来的**同族盲点**——「多承诺一个伴生 code」在只比前缀的元审计里是隐形的 |
+| 归属 | 修前就有的缺口，随 A286 引入；214357 提出（当时量在 `A##-code` 这个更粗的粒度上、误记为「own-id 形态空转」），223607 的发布车道独立复扫纠正为**活规则**（19 条臂 / 33 条声明 / 33 条都能发出 / 0 条不可达），本轮作为队列第一位落地。**它不是补丁，是回归网**：今天开张 0 finding |
+
+#### 7.406.A 缺口的形状：前缀级比较停在哪里
+
+三句话把缺口说清楚：
+
+1. **A286 读的是「提到过哪些臂号」**：`_A286_ID = re.compile(r"\bA(\d{2,3})\b")`、`_A286_TAG = re.compile(r'"(A\d{2,3})-')`，`known` 是「臂声明的号」∪「代码里以 `"A##-` 开头的标签」，两处都**只取号**。它回答的是「这个号有没有人认领」，不是「这个 slug 由谁发出」。
+2. **A266/A273/A278 用的是同一个粒度**：`claimed.match(doc.strip())` 只取 docstring 开头的 `A##`，`check_arm_id_ownership`（A273）比的是号有没有被两个函数同时认领，`check_arm_id_emission`（A278 那一族）比的是「声明的号有没有被自己发出过」。**没有任何一条臂读 slug 这一半。**
+3. **这一族曾经真的死过**：`ae613238` 上有六条臂（A24、A28、A30、A31、A32、A38）在 docstring 里声明了 `A##-slug-unreadable` 却从不 `add()` 它——当时的元审计也是全绿。201416 那一族把它们修完了，但**修的是数据，不是比较的粒度**；A318 补的正是粒度。
+
+**今天这条规则是活的，不是空转**：同一次扫描（本轮在最终字节上复现）读出 **19 条臂**在自己的编号下声明 slug、共 **33 条声明**、**33 条都能在臂体内发出**、**0 条不可达**，其中 14 条臂声明了不止一个 slug。另有 **10 条跨臂提及**散落在 8 条臂里（A12→A10 三次、A12→A11、A13→A10、A14→A10、A27→A13、A168→A156、A286→A123、A266→A262）——这些是**兄弟交叉引用**，不是这一条臂能兑现的承诺，所以豁免必须按前缀做：只读「自己编号下的 slug」。若按 `A##-code` 字面等值做，今天就是 10 条假 WARN；若只读 own-id 却豁免「任何不在自己 body 里的提及」，又会把真承诺一起漏掉。
+
+#### 7.406.B 修法：一条臂、一个扫描助手、一个计数器、五处接线
+
+**扫描助手 `_arm_slug_reach(text)`**：`ast.parse` 之后只走模块顶层的 `check_*` 函数，取 `ast.get_docstring`，用 `(A\d{2,3})\b` 取本臂号，再从 docstring 里取**自己编号下**的 slug 集合（`_A318_SLUG = re.compile(r"\bA(\d{2,3})-([a-z0-9]+(?:-[a-z0-9]+)*)")`）；**发出集合**则在臂体内按行扫同一正则，并把 docstring 那一段行号（`node.body[0].lineno` 到 `end_lineno`）排除掉——否则 docstring 里的承诺自己就会把自己「兑现」，这是这条臂唯一真正需要小心的地方。返回 `(arms, declared, emitted, unreachable)`，不可达项是 `(臂号, [slug...], def 行号)`。
+
+**新臂 `check_arm_slug_reach(rep, paths, fasr_counts=None)`**：沿用本模块「读自己源码」的既有形态（A282/A283/A286 同款：`ledger_root(paths)` → `repo/scripts/check_evidence.py`，文件不在就静默返回），每一条不可达项打 **一条 WARN** `A318-arm-slug-reach`，定位到 `def` 行。**只报 WARN，不报 ERROR**：源码可读，读者能自己核。
+
+**计数器 `fasr_counts`**：四格 `[声明 slug 的臂数, 声明的 slug 数, 已发出的 slug 数, 从未发出的 slug 数]`，`fasr_counts[:] = [0, 0, 0, 0]`，docstring 末句按 A282 的格式写死这四格；五处接线与 A286 完全同构（`run()` 形参 `fasr_counts=None`、`run()` 内 `check_arm_slug_reach(rep, paths, fasr_counts)`、`main()` 的 `fasr_counts = []`、调用处关键字、汇总 print `arm-slug-reach: …`）。**没动**任何既有臂、任何阈值、任何 `benchmarks/golden/` 文件、`scripts/evidence_baseline.json`，也没有改 `prelease_publish.py`（见 7.406.E 的弃权）。
+
+**测试 `tests/test_check_evidence_arm_slug_reach.py`**（4 条）：合成源码钉住三个方向——承诺了不发出（必须报，且 `unreachable == [("A900", ["alpha-part"], 2)]`）、每条承诺都兑现（必须干净）、docstring 里提到兄弟的 slug（**必须豁免**）；第四条读**真模块**，要求 `rep == []` 且 `counts[1] == counts[2]`、`counts[3] == 0`。第四条不是装饰，见 7.406.C。
+
+#### 7.406.C 红先，以及第一次写错的那一版（保留在案）
+
+**红先**：测试先写、先跑，在臂不存在时 `4 failed in 0.45s`，失败原因是 `AttributeError: module 'check_evidence' has no attribute '_arm_slug_reach'`——不是断言写错，是行为根本不存在。
+
+**第一次写错的那一版**：臂加上之后，扫描助手把「带前缀的形式」`'A19-landed-files-unlisted'` 和「裸 slug」`'landed-files-unlisted'` 做了交集，交集恒空，于是**19 条臂全部被判成不可达**（读数 `19 / 33 / 0 / 19`）。这是「对每一条臂假红」的最坏形态，而**第四条（读真模块）在审计之前就抓住了它**：合成源码那三条当时全绿，因为它们只钉了方向、钉不住「真树上必须 0 finding」。修法是让发出集合也存裸 slug（一行）。这一段写进 runbook 而不是悄悄抹掉，因为它正好证明「必须有真树断言」——只有合成用例的测试文件会把 19 条假红的版本放行。修完 `4 passed in 0.83s`，真树读数 `19 / 33 / 33 / 0`，与 223607 发布车道的独立 AST 复扫**逐格一致**（305 条 `check_*`、304 条 docstring 主导、25 条提到 slug、19 条 own-numbered、43 条提及中 33 条 own-numbered、33/33 发出）。
+
+#### 7.406.D 为什么是 no_gate 轮，以及为什么这一轮 `timed_path_untouched` 写 `true`
+
+**没有 tok/s 变量可造**：这一轮改的是一个只读审计器和一支测试模块——`perf_index 1.0` 是**哨兵**（NOT MEASURED），不是「测了没变」。`timed_path_untouched` 写 `true`，并且这个声明是可核查的：`git diff --stat 38c478cd -- mini_vllm/ benchmarks/bench_gate.py scripts/run_gate.py benchmarks/bench_cpu.py benchmarks/golden/` **什么都不打印**。`check_evidence.py` 既不被引擎 import、也不被 `run_gate`/`bench_gate` import，自己不写任何产物；另一支新文件只 import 审计器。
+
+#### 7.406.E 八条车道：为什么这一轮没有性能变量可批，批的是可达性
+
+八条只读车道全部返回（`proposals.json` 8/8），**没有一条造出能过 1.03 的性能变量**：
+
+1. **调度**：整条宿主路径（步时钟、block table 准备、调度、postprocess）每步 0.0082–0.0280 ms，对 63.4455 ms（b1）与 99.69 ms（b8）的分母，`index ≤ 1.00037`，车道自己弃权。
+2. **注意力/KV**：整个 b8 attention+KV 块 7.56 ms / 100.96 ms，**全删**是 `index 1.0264`；但这条车道同时把自己上一轮记的 7.56 ms 重新定价为带宽投影，指出 `mini_vllm/layers/attention.py:342-346` 的按块 gather 实搬 ~880 MB/步、按它自己的算术是 23.07 ms、`index 1.0683`。**两个算术互相矛盾，而 no_gate 轮不允许跑微基准或门禁去裁决**——所以这一条作为「探针」出轮，不写勘误（照它的算术写，就会把错误家族再写一遍）。
+3. **线性/GEMM**：内核到头了——b1 body 62 GB/s、LM head 58 GB/s，对同进程纯读屋顶 54.9–70.3 GB/s；b8 是 M=8 sgemm 平台的 93–104%；prefill 88.08% 是 GEMM、在 fp32 屋顶的 90.4–96.9%。剩下的是**散文错**：`linear.py:40-47` 把 4/8 面板顺序写成与形状无关（rows==1 的 head 实测是反的）、`linear.py:96-97` 说带 bias/非 2D 权重会「fall through」（实际走 pad 分支）、`embed_head.py:70-71` 声称 head 共享一条它够不到的快速路径。
+4. **内存**：权重 2.384 GB / 52.2 ms 搬不动，整个 KV 读闭在 `1.0183`，窗口里最后一块没被计量的拷贝（bmm reshape，0.735 ms）是 `1.0071`——都在 null band 里。
+5. **采样**：可移除的 non-argmax 尾巴 0.504 ms，`index 1.0081`。
+6. **方法学（测量诚实性，真缺陷但不进本轮）**：`bench_cpu` 的重复**不独立**——`Ctx.enable_prefix_caching=True` 且没有 CLI 开关、一个 engine 跨 rep 复用，而 `median_row` 取 `values[len // 2]`，R=2 时那是**最大值**不是中位数：归档的 S3 L2048 正是把 rep 0 的 11,649 ms 延迟和 rep 1 的 4.04 tok/s 拼成一行。`BENCHMARK.md` 的「R independent runs」在源头就是假的。**零 tok/s，且会让每一个已发布的绝对值变差、必须连 `RESULTS.md` 一起重做**，所以它不能搭性能轮的车——记入携带，作为下一顺位。
+7. **正确性**：两条排队前提**都被证伪**，不是被确认。`config.py` 的 0 值不是「静默 alias 成 -1 之外的东西」而是 raise 或与文档一致（0 与 -1 在 `model_runner.py:233` 是**逐位同义**的哨兵；错的是两份 docstring 互相矛盾，不是代码与文档矛盾）。`mini_vllm/platform.py:255` 的无参 `is_cuda()` 是**恒 FALSE**（`is_cuda(None)` 永远不以 `cuda` 开头），是一条**死的 CUDA 分支 + 潜伏陷阱**，不是「恒真地护住 CPU 路径」。剩下的只有注释。
+8. **发布/审计（本轮批准）**：A318 的 slug 粒度回归网（带 own-number 交叉引用豁免），今天 **19 / 33 / 33 / 0**，开张 0 finding。**同一车道对 `prelease_publish.py:87` 的 `RUN_DIR_RE` 明确弃权**：前提是真的（191 个 `-rN` 复议目录全在形状之外），但这 191 个**全部已有账本行**，放宽后 0 条新拒绝、0 个产物变化，而且 `:85-86` 把它写成**有意为之**——它是潜伏 fail-open，不是这一轮的变量，也更不该由「发布步骤自己会跑的那支脚本」在同一轮里改。
+
+**为什么批 A318 而不是第 6 条**：第 6 条是真的测量缺陷，但它动的是**所有已发布的绝对值**（且变差），属于「必须先重做 `RESULTS.md`」的独立一轮；A318 是队列第一位、是**活规则而非补丁**、且**在构造上不可能动任何一个 tok/s 数**。唯一变量守卫生效：`git diff 38c478cd --stat` 只有两个源码文件（审计器 + 新测试），没有生产模块。
+
+#### 7.406.F 门禁读数与裁决
+
+**没有跑门禁。** `perf_index = 1.0` 是 `no_gate` 轮的哨兵值；`b8_tok_s = 78.7643590802359` 是 v011 冻结档的水平（`benchmarks/results/versions/v011/manifest.json` 的 `cases.decode_b8.candidate`），**不是本轮的测量**。`decision = rejected`（`no_gate` 约定），`failure_reasons: []`，`ver = -`，`main` 未动（仍在 `882232ae`），没有新的 `versions/` 快照。四件产物：`benchmarks/results/gates/232209/{no_gate,proposals,proposals_decision,pytest}.json`，账本行 `benchmarks/ledger/232209.json`。
+
+#### 7.406.G 时间盒与读数
+
+锁在 **23:22:09** 取得（30 分钟 TTL），全程 heartbeat；这一轮跑过了时间盒，超出的部分是**整轮测试套件 + 文档组 + 审计**这三步的实际耗时，账本行与本节都如实写明，锁在本行之后释放。**没有为了塞进时间盒而跳过任何一步**：套件只跑一次、跑在最终字节上，跑的时候没有任何车道、微基准或门禁进程活着（`A6` 顺序：套件 → 账本行 → 四件产物 → publish 重建投影 → 文档组 → runbook → 审计 → 提交）。
+
+读数：整轮套件 **`5081 passed, 1 xfailed, 1 warning in 1282.46s (0:21:22)`**（`dsh_output/cycle-232209/pytest_full.log`，`baseline 5077 + 4` 新测试 = 5081）；文档组（`test_check_evidence.py`、`_doc_links.py`、`_document_references.py`、`_markdown_table.py`）**`89 passed in 182.33s (0:03:02)`**（`quartet.log`，**在 publish 之后才跑**——A6 顺序的教训这一轮又验了一次：publish 之前先跑是 `2 failed, 87 passed in 182.29s`（`test_repo_gate_dirs_pass` / `test_repo_gate_dirs_exit_zero`，A22 看板漂移），publish 重建投影之后同一组是 `89 passed`；这份红读数留在 `quartet_pre.log` 里）；最终字节上的审计 **`ERRORS: 0 (0 baselined, 0 new); WARNINGS: 517; RESULT: PASS`**（`audit.log`，`82.3 s`）。
+
+#### 7.406.H 携带与下一步第一顺位
+
+**携带（未批、未变）**：`bench_cpu` 的重复独立性（prefix cache + 单 engine 复用 + R=2 取最大值，**要连 `RESULTS.md` 一起重做**，这是下一顺位）；注意力 paged gather 的 880 MB/步探针（7.56 ms vs 23.07 ms 的矛盾只能实测裁决，`index 1.0264` vs `1.0683`）；文档真话（`linear.py:40-47` 与 `:96-97`、`embed_head.py:70-71`、`config.py:86` 与 `:94-95`、`platform.py:255`、本文件 `:8812`）；`prelease_publish.py:87` 的 `RUN_DIR_RE`（潜伏 fail-open，191/191 已有账本行、0 条新拒绝，`:85-86` 记为有意为之）；`aa_calibration` 是放宽后唯一可能剩下的无证据目录（没有直下 `no_gate.json`，所以它从不是残余拒绝的来源）；A243 三态（521 → 555，本轮契约禁止）。
+
+**下一步第一顺位**：`bench_cpu` 的重复独立性——用**每 rep 一个 engine**、丢弃 warm-up、S1–S3 显式 `enable_prefix_caching=False`、真中位数替换 `values[len // 2]`，然后整份 `RESULTS.md` 重做基线。它是本轮唯一一条**测量诚实性**缺陷，且与 tok/s 无关（`run_gate` 本来就传 `--no-prefix-cache`），所以不需要门禁轮也能落地。次顺位：注意力那条探针（先测再判，别再靠算术互证）。
+
+#### 7.406.I 最终字节上的审计：517 → **517**，0 条 A318
+
+这一轮**必须**不动读数：A318 今天 0 finding，所以 `ERRORS: 0 (0 baselined, 0 new); WARNINGS: 517`、`RESULT: PASS` 必须逐格与基线一致，只多一行汇总 `arm-slug-reach: 19 arm(s) declaring a slug, 33 slug(s) declared, 33 emitted, 0 never emitted`。实测 **`ERRORS: 0 (0 baselined, 0 new); WARNINGS: 517; RESULT: PASS`**，`A318-arm-slug-reach` 行数 **0**。读数一旦动了，就说明我改坏了别的东西，而不是说明这条臂有用——这也正是这类「回归网」轮唯一诚实的验收方式。**没有动 `scripts/evidence_baseline.json`**：517 条 warning 必须继续被解释，不能被祖父化。
+
+#### 7.406.J 记账顺序的一个真实插曲：账本行改字 → 注册表摘要落后 → A44 红
+
+这一轮把「顺序」又撞了一次，记下来是因为它不是理论问题：publish 之后我按 7.406.G 的约定**把账本行的 notes 重写成了最终读数**（先落行、后跑文档组与审计，行里的两个数只能事后填），于是
+
+1. publish 已经按**旧**账本行的哈希把 `gate_registry.json` 的归档摘要钉死；
+2. 改完 notes 再审计，`A44-registry-digest-drift` 立刻红：注册表钉的是 `sha256:1b75…`，账本已变成 `sha256:8972…`，**注册表比它概括的行落后一版**（`ERRORS: 1 (0 baselined, 1 new)`, `RESULT: FAIL`）。
+
+修法不是改断言，是**重跑 publish**（幂等）：重建注册表后 `A44` 消失，审计回到 `ERRORS: 0 (0 baselined, 0 new); WARNINGS: 517; RESULT: PASS`。教训写死：**账本行只要改过一个字，publish 必须再跑一次，文档组与最终审计都要排在「最后一次 publish」之后**——这一条与 A6 的顺序（文档组在 publish 之后）是同一条规则的两半。
+
+**最终字节上的定型读数**（都在最后一次 publish 之后）：
+
+- 整轮套件：`5081 passed, 1 xfailed, 1 warning in 1282.46s (0:21:22)`（`pytest_full.log`；baseline 5077 + 4 条新测试）
+- 文档组：publish 之前 `2 failed, 87 passed in 182.29s`（A22 看板漂移，`quartet_pre.log`，**保留的红读数**）→ publish 之后 `89 passed in 182.33s`（`quartet.log`）→ 重跑 publish 之后定型 `89 passed in 181.11s`（`quartet2.log`）
+- 审计：`ERRORS: 0 (0 baselined, 0 new); WARNINGS: 517; RESULT: PASS`，`arm-slug-reach: 19 arm(s) declaring a slug, 33 slug(s) declared, 33 emitted, 0 never emitted`，`A318-arm-slug-reach` 行数 **0**（`audit.log`）

@@ -21329,6 +21329,99 @@ def check_id_citation(rep, paths, fic_counts=None):
                 source, ":%d" % lineno)
 
 
+_A318_SLUG = re.compile(r"\bA(\d{2,3})-([a-z0-9]+(?:-[a-z0-9]+)*)")
+
+
+def _arm_slug_reach(text):
+    """A318's scan: the slugs an arm claims under its own number and emits.
+
+    Returns ``(arms, declared, emitted, unreachable)``, where ``unreachable``
+    holds one ``(arm, [slug, ...], lineno)`` per arm whose docstring promises a
+    slug its body never reports.  Only own-numbered mentions are read: a mention
+    of a sibling's slug is a cross-reference, not a claim this arm can keep.
+    """
+    try:
+        tree = ast.parse(text)
+    except (SyntaxError, ValueError):
+        return 0, 0, 0, []
+    lines = text.splitlines()
+    arms = declared_total = emitted_total = 0
+    unreachable = []
+    for node in tree.body:
+        if not (isinstance(node, ast.FunctionDef) and node.name.startswith("check_")):
+            continue
+        doc = ast.get_docstring(node) or ""
+        lead = re.match(r"(A\d{2,3})\b", doc.strip())
+        if lead is None:
+            continue
+        own = lead.group(1)
+        promised = {slug for num, slug in _A318_SLUG.findall(doc)
+                    if "A" + num == own}
+        if not promised:
+            continue
+        if node.body:
+            doc_span = (node.body[0].lineno - 1, node.body[0].end_lineno or 0)
+        else:
+            doc_span = (0, 0)
+        emitted = set()
+        for index in range(node.lineno - 1, node.end_lineno or node.lineno):
+            if doc_span[0] <= index < doc_span[1]:
+                continue
+            emitted.update(slug for num, slug in _A318_SLUG.findall(lines[index])
+                           if "A" + num == own)
+        arms += 1
+        declared_total += len(promised)
+        emitted_total += len(promised & emitted)
+        missing = sorted(promised - emitted)
+        if missing:
+            unreachable.append((own, missing, node.lineno))
+    return arms, declared_total, emitted_total, unreachable
+
+
+def check_arm_slug_reach(rep, paths, fasr_counts=None):
+    """A318: a slug an arm's docstring declares must be one the arm emits.
+
+    A286 reads the ids this module mentions and stops at the arm prefix, so an
+    arm that promises ``A123-one-part`` in its docstring while its ``add`` calls
+    report ``A123-another-part`` still resolves: both sides carry A123.  The
+    slug is the half a reader travels on -- the summary line, the registry page
+    and the test that names the arm all repeat it -- so a promise the body never
+    keeps documents a rule the module does not report under, and a rename that
+    touches one side only leaves the claim silently unreachable.  The arm reads
+    each ``check_*`` docstring, takes the slugs it claims under its own number,
+    and requires the body to emit each of them.  A mention of a sibling's slug
+    is a cross-reference rather than a claim, so it is exempt; the source can be
+    read, so a finding stays advisory.
+
+    ``fasr_counts`` is [arm(s) declaring a slug, declared slug(s), emitted,
+    never emitted].
+    """
+    fasr_counts = fasr_counts if fasr_counts is not None else []
+    fasr_counts[:] = [0, 0, 0, 0]
+    root = ledger_root(paths)
+    if root is None:
+        return
+    repo = os.path.dirname(os.path.dirname(root))
+    source = os.path.join(repo, "scripts", "check_evidence.py")
+    if not os.path.isfile(source):
+        return
+    try:
+        with open(source, encoding="utf-8", errors="replace") as f:
+            text = f.read()
+    except OSError:
+        return
+    arms, declared, emitted, unreachable = _arm_slug_reach(text)
+    fasr_counts[:] = [arms, declared, emitted, len(unreachable)]
+    for arm, missing, lineno in unreachable:
+        add(rep, "scripts", "WARN", "A318-arm-slug-reach",
+            "%s promises %s in its docstring but never reports it: the slug is how a "
+            "reader travels from a finding back to the rule that raised it, so a promise "
+            "the body does not keep documents a rule this module never raises -- the "
+            "source can be read, so the finding stays advisory"
+            % (arm, ", ".join(missing)),
+            source, ":%d" % lineno)
+
+
 def check_call_binding(rep, paths, fcl_counts=None):
     """A285: a call must hand each arm the argument its parameter expects.
 
@@ -30261,7 +30354,7 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
         find_counts=None, fdoc_counts=None, flocx_counts=None,
         ffa_counts=None, fown_counts=None, fdc_counts=None,
         fdn_counts=None, fpr_counts=None, fcl_counts=None,
-        fic_counts=None, fidu_counts=None,
+        fic_counts=None, fidu_counts=None, fasr_counts=None,
         fsh_counts=None, fdj_counts=None,
         fbe_counts=None, foe_counts=None,
         fde_counts=None, fdk_counts=None,
@@ -30878,6 +30971,8 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
     check_param_read(rep, paths, fpr_counts)
     check_call_binding(rep, paths, fcl_counts)
     check_id_citation(rep, paths, fic_counts)
+    # A318 reads the slugs an arm promises under its own number.
+    check_arm_slug_reach(rep, paths, fasr_counts)
     check_id_uniqueness(rep, paths, fidu_counts)
     check_definition_shadow(rep, paths, fsh_counts)
     check_dead_statement(rep, paths, fdj_counts)
@@ -31102,6 +31197,7 @@ def main(argv=None):
     fpr_counts = []
     fcl_counts = []
     fic_counts = []
+    fasr_counts = []
     fidu_counts = []
     fsh_counts = []
     fdj_counts = []
@@ -31519,6 +31615,7 @@ def main(argv=None):
         fpr_counts=fpr_counts,
         fcl_counts=fcl_counts,
         fic_counts=fic_counts,
+        fasr_counts=fasr_counts,
         fidu_counts=fidu_counts,
         fsh_counts=fsh_counts,
         fdj_counts=fdj_counts,
@@ -32214,6 +32311,9 @@ def main(argv=None):
           f"{fcl_counts[1]} bound argument by argument, {fcl_counts[2]} not")
     print(f"id-citation: {fic_counts[0]} id(s) known, "
           f"{fic_counts[1]} citation(s) resolved, {fic_counts[2]} dangling")
+    print(f"arm-slug-reach: {fasr_counts[0]} arm(s) declaring a slug, "
+          f"{fasr_counts[1]} slug(s) declared, {fasr_counts[2]} emitted, "
+          f"{fasr_counts[3]} never emitted")
     print(f"id-uniqueness: {fidu_counts[0]} arm(s) declaring an id, "
           f"{fidu_counts[1]} id(s) claimed once, {fidu_counts[2]} claimed twice")
     print(f"definition-shadow: {fsh_counts[0]} name(s) bound at module level, "

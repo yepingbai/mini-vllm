@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-14T23:19:12+0800",
+ "generated_at": "2026-12-15T00:13:32+0800",
  "git": {
-  "branch": "bench-dev-improved-223607-agent1",
-  "head_sha": "4bfec9c9",
-  "head_subject": "wip(check_evidence): A131 derives token_agreement with the producer's denominator"
+  "branch": "bench-dev-improved-232209-agent1",
+  "head_sha": "38c478cd",
+  "head_subject": "merge cycle 223607: derive token_agreement with the producer's own denominator"
  },
  "summary": {
-  "cycles": 1234,
+  "cycles": 1235,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 1.0995477010754384,
@@ -14819,6 +14819,18 @@
    "n": 1234,
    "run_id": "223607",
    "created_at": "2026-12-14T23:12:21+0800",
+   "decision": "rejected",
+   "perf_index": null,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 1235,
+   "run_id": "232209",
+   "created_at": "2026-12-15T00:02:24+0800",
    "decision": "rejected",
    "perf_index": null,
    "cumulative": 2.8371683108159402,

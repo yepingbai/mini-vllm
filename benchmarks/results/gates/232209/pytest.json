@@ -1,0 +1,23 @@
+{
+ "passed": 5081,
+ "failed": 0,
+ "errors": 0,
+ "skipped": 0,
+ "xfailed": 1,
+ "baseline": 5077,
+ "raw": "5081 passed, 1 xfailed, 1 warning in 1282.46s (0:21:22)",
+ "command": "python -m pytest -q",
+ "duration_s": 1282.46,
+ "new_tests": 4,
+ "note": "full suite on branch bench-dev-improved-232209-agent1 with the round's gate directory absent from the tree (A6 order: suite, then ledger row, then artifacts, then the regenerated projections, then the doc/artifact test group). 5081 = 5077 passed last round + 4 net new tests, all in tests/test_check_evidence_arm_slug_reach.py (4 added; collection 5078 + 4). The 1 xfailed is pre-existing. This is the run whose bytes ship. No lane, microbenchmark or gate process was alive during the run.",
+ "published": {
+  "final_head": "38c478cd5085d1d43a27a54c67dbb068260f9b20",
+  "final_tree": "590bff4fc2a1f76e8e49bb16d3b47134926f6bfe",
+  "refs_containing": [
+   "refs/heads/bench-dev-improved-232209-agent1",
+   "refs/heads/prerelease",
+   "refs/remotes/origin/prerelease"
+  ],
+  "contract": "run-tree-sha/1"
+ }
+}
