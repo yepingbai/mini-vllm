@@ -125,10 +125,75 @@ def test_missing_summary_keys_are_reported(tmp_path):
 
 
 def test_board_without_rows_is_unreadable(tmp_path):
-    tree = _tree(tmp_path, {"cycles": [], "summary": {}})
-    rep, counts = _scan(tree)
-    assert rep == []
+    """Empty ``cycles``: the arm declares ``-unreadable`` and now says so."""
+    rep, counts = _scan(_tree(tmp_path, {"cycles": [], "summary": {}}))
+    assert [r["check"] for r in rep] == ["A34-dashboard-summary-unreadable"]
+    assert rep[0]["level"] == "ERROR"
+    assert "dashboard.json" in rep[0]["msg"] and "``cycles`` is empty" in rep[0]["msg"]
     assert counts == [0, 0, 0, 1]
+
+
+def test_board_that_is_not_an_object_is_unreadable(tmp_path):
+    rep, counts = _scan(_tree(tmp_path, [ROWS[0], ROWS[1]]))
+    assert [r["check"] for r in rep] == ["A34-dashboard-summary-unreadable"]
+    assert "not a JSON object" in rep[0]["msg"]
+    assert counts == [0, 0, 0, 1]
+
+
+def test_summary_that_is_not_an_object_is_unreadable(tmp_path):
+    board = _board(ROWS)
+    board["summary"] = [board["summary"]]
+    rep, counts = _scan(_tree(tmp_path, board))
+    assert [r["check"] for r in rep] == ["A34-dashboard-summary-unreadable"]
+    assert "``summary`` is not an object" in rep[0]["msg"]
+    assert counts == [0, 0, 0, 1]
+
+
+def test_cycles_that_are_not_a_list_are_unreadable(tmp_path):
+    board = _board(ROWS)
+    board["cycles"] = {"rows": ROWS}
+    rep, counts = _scan(_tree(tmp_path, board))
+    assert [r["check"] for r in rep] == ["A34-dashboard-summary-unreadable"]
+    assert "``cycles`` is not a list" in rep[0]["msg"]
+    assert counts == [0, 0, 0, 1]
+
+
+def test_board_that_does_not_parse_is_unreadable(tmp_path):
+    tree = _tree(tmp_path, _board(ROWS))
+    (tree / "results" / "dashboard" / "dashboard.json").write_text('{"cycles": [')
+    rep, counts = _scan(tree)
+    assert [r["check"] for r in rep] == ["A34-dashboard-summary-unreadable"]
+    assert "could not be read" in rep[0]["msg"]
+    assert counts == [0, 0, 0, 1]
+
+
+def test_absent_board_stays_silent(tmp_path):
+    """A tree that never published a dashboard is not an unreadable dashboard."""
+    root = tmp_path / "benchmarks"
+    (root / "ledger").mkdir(parents=True, exist_ok=True)
+    rep, counts = _scan(root)
+    assert rep == []
+    assert counts == [0, 0, 0, 0]
+
+
+def test_row_that_is_not_an_object_is_left_to_a22_and_a33(tmp_path):
+    """A22 and A33 name the row; A34 counts the board once and stays quiet."""
+    board = _board(ROWS)
+    board["cycles"] = [board["cycles"][0], "garbage", board["cycles"][1]]
+    rep, counts = _scan(_tree(tmp_path, board))
+    assert rep == []
+    assert counts == [1, 0, 0, 1]
+
+
+def test_unreadable_first_row_does_not_invent_drift(tmp_path):
+    """With the board's first row unreadable the deltas are not re-derivable, so
+    the summary's own delta text must not be reported as disagreement."""
+    board = _board([ROWS[0], ROWS[1]])
+    board["cycles"][0] = 17
+    board["summary"]["b1_delta"] = "+198.9% vs #1"
+    rep, counts = _scan(_tree(tmp_path, board))
+    assert rep == []
+    assert counts == [1, 0, 0, 1]
 
 
 RELEASE_AND_ATTEMPT = [

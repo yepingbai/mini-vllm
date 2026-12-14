@@ -1,0 +1,107 @@
+{
+ "cycle": "154816",
+ "run_id": "154816",
+ "kind": "no_gate",
+ "branch": "bench-dev-improved-154816-agent1",
+ "base_sha": "93ee3323734d6b34342dedfbb52425bf9996b256",
+ "approved_proposal": "p-154816-w7",
+ "decision": "rejected",
+ "passed": false,
+ "perf_index": 1.0,
+ "b8_tok_s": 78.7643590802359,
+ "b8_basis": "unchanged; the accepted v011 level = benchmarks/results/versions/v011/manifest.json cases.decode_b8.candidate (78.7643590802359 tok/s). No gate was run this round, so this is the frozen version's number, not a measurement.",
+ "one_variable": "WHETHER A34's DECLARED unreadable code is reachable. scripts/check_evidence.py's check_dashboard_summary now calls add(..., 'A34-dashboard-summary-unreadable') on both input-failure paths whose subject is this arm's own board -- benchmarks/results/dashboard/dashboard.json cannot be opened or parsed, and it carries no non-empty `cycles` list or no `summary` object -- naming which of the five shapes failed, keeping the summary_counts[3] bump; a row inside `cycles` that is not a JSON object is counted once as one unreadable board and left to the two arms that bill such rows (A22 and A33), with the walk for `measured` and the three deltas against the board's first row skipped rather than guessed at; an absent dashboard.json stays silent and uncounted. The walk's now-dead non-dict guards and the `first` fallback were deleted so the 'every row is an object' invariant is established once at the entry. The drift predicate, the eight re-derived values, the [boards, values, matched, unreadable] shape, every A21/A22/A24/A27/A33/A35 surface, every other arm and every threshold are untouched; the only other edited file is the test that used to pin the fail-open.",
+ "reason": "No perf lane produced a single variable above the 1.03 bar or the 1.0423 four-round MDE -- all five closed by arithmetic below the bar, three of them at a measured hardware roof (host tail 0.62 ms of a 102.70 ms step (index 1.00202 single case, 1.00404 both); decode attention+KV 7.56 ms (index 1.02582, and the one-case bar 1.09273 exceeds the case's entire attainable 1.07946); prefill GEMM share 88.08% x 9.6% deficit = 8.46% of TTFT (r_pre 1.09237 -> index 1.02989, short of 1.03 by 0.00011, and 1.0281 at the best measured efficiency); head-major KV mirror 1.80 ms/step (index 1.01185 both cases); whole output path 0.109 ms/step (index 1.00071)) -- and the two correctness lanes that are viable are already different variables (the board's six-vs-twelve-cell cv_max definition, and the publish guard's regex for '<id>-rN' gate directories), so the round landed the next member of the fail-open family at the current base: A34 declared A34-dashboard-summary-unreadable and fed summary_counts[3] on both of its input-failure paths without ever calling add(), so a board the arm could not read produced no finding at all -- and, through `first = rows[0] if isinstance(rows[0], dict) else {}`, an unreadable first row manufactured a drift the board never stated. Rejected as a matter of kind (no_gate: nothing measured, perf_index 1.0 means NOT MEASURED), not as a failed experiment.",
+ "changed_files": [
+  "benchmarks/ledger/154816.json",
+  "benchmarks/results/GATE_REGISTRY.md",
+  "benchmarks/results/PERF_TREND.md",
+  "benchmarks/results/dashboard/dashboard.json",
+  "benchmarks/results/dashboard/index.html",
+  "benchmarks/results/dashboard/ledger-index.json",
+  "benchmarks/results/dashboard/live-cycles-data.js",
+  "benchmarks/results/dashboard/live.html",
+  "benchmarks/results/gate_registry.json",
+  "benchmarks/results/gates/154816/no_gate.json",
+  "benchmarks/results/gates/154816/proposals.json",
+  "benchmarks/results/gates/154816/proposals_decision.json",
+  "benchmarks/results/gates/154816/pytest.json",
+  "docs/CYCLE_RUNBOOK.md",
+  "scripts/check_evidence.py",
+  "tests/test_check_evidence_dashboard_summary.py"
+ ],
+ "timed_path_untouched": true,
+ "timed_path_proof": [
+  "`git diff --stat 93ee3323 -- mini_vllm/ benchmarks/bench_gate.py scripts/run_gate.py` prints nothing (0 lines).",
+  "The authored change is scripts/check_evidence.py (two silent input-failure returns replaced by findings that name the artifact and the failing shape, one count-once-and-stop branch added for rows another arm bills, two now-dead non-dict guards and the `first` fallback deleted, and the docstring rule they obey) and tests/test_check_evidence_dashboard_summary.py (one fail-open pin replaced by its witness, seven cases added); the rest of the diff is this run's ledger row, artifacts, the projections the publish step rewrites, and docs/CYCLE_RUNBOOK.md.",
+  "scripts/check_evidence.py is a read-only auditor run by hand and by the publish checklist; no benchmark process imports it and no case's step time can observe it.",
+  "No gate was run and no microbenchmark or subagent overlapped the full test suite."
+ ],
+ "defect_provenance": [
+  "The declaration was in the docstring from the start: scripts/check_evidence.py:4063 at base reads \"Codes: ``A34-dashboard-summary-drift`` and ``A34-dashboard-summary-unreadable``.\" and :4065 documents summary_counts as [boards, values, matched, unreadable].",
+  "The emission was absent on both read-failure paths at base: the open/parse handler (:4079-4081) and the shape guard (:4084-4086) each executed `summary_counts[3] += 1` followed by a bare `return`, so the unreadable count only ever reached the closing 'dashboard-summary: ... N unreadable' print line -- never `rep`, never the exit code.",
+  "The third path was worse than silent: `first = rows[0] if isinstance(rows[0], dict) else {}` (:4106) combined with _a34_delta's empty-string return for either side null made the three delta `want`s '' whenever the board's first row was unreadable, so a summary stating a real delta was reported as A34-dashboard-summary-drift. Non-object rows in `cycles` were skipped with a bare `continue` (:4094-4096).",
+  "The consequence is structural: this arm's report is its findings, so a board it cannot read certified itself as clean (0 errors, RESULT: PASS) while a board with one unreadable row was accused of drift -- exactly the certification-without-a-comparison the arm exists to prevent."
+ ],
+ "correctness_evidence": {
+  "bite": "Red-first on base 93ee3323 (scripts/check_evidence.py swapped to the base bytes, sha256 recorded, new tests in place): tests/test_check_evidence_dashboard_summary.py reads '7 failed, 8 passed in 0.74s' -- the two emitting paths (six cases) and the count-once pair red, the eight pre-existing witnesses green on both trees. On the patched tree (sha256 4984d2e9987498a54ef6695bbb53cf586dbd04ea89a524c0fec9629d6f119160) the same file reads '15 passed in 0.77s', and the module's sha256 is restored after every mutation.",
+  "mutation_matrix": [
+   "emit-parse: removing the emitting add() at the open/parse failure reddens exactly test_board_that_does_not_parse_is_unreadable (1 failed, 14 passed).",
+   "emit-shape: removing it at the shape guard reddens exactly the four shape cases -- empty cycles, board not an object, summary not an object, cycles not a list (4 failed, 11 passed) -- one site, four input classes.",
+   "count-once: deleting the 'count once and stop' block reddens exactly test_row_that_is_not_an_object_is_left_to_a22_and_a33 and test_unreadable_first_row_does_not_invent_drift, the second one showing the pre-fix false drift (2 failed, 13 passed).",
+   "absent: turning the absent-dashboard early return into an unreadable count reddens exactly test_absent_board_stays_silent (1 failed, 14 passed)."
+  ],
+  "before_after": [
+   "Before: an unopenable, unparsable or shapeless dashboard.json produced no finding at all (count 1 in the print line, ERRORS 0); a board whose first row was not an object accused its own summary of three drifts; a non-object row was dropped silently and the walk continued on a shrunken board.",
+   "After: both input-failure paths emit A34-dashboard-summary-unreadable (ERROR, the artifact named, the failing shape named); a non-object row costs one unreadable count and stops the comparison; an absent board is still silent and still uncounted.",
+   "The real tree does not move by one byte: 'dashboard-summary: 1 board(s) considered, 8 value(s) re-derived from the board's own rows, 8 matched, 0 unreadable', ERRORS 0, WARNINGS 521, RESULT: PASS."
+  ]
+ },
+ "test_suite": {
+  "result": "5019 passed, 1 xfailed, 1 warning in 1268.48s (0:21:08)",
+  "failed": 0,
+  "errors": 0,
+  "command": "python3 -m pytest -q",
+  "duration_s": 1268.48,
+  "artifact": "benchmarks/results/gates/154816/pytest.json",
+  "note": "full suite on branch bench-dev-improved-154816-agent1 with the round's gate directory absent from the tree (A6 order: suite, then ledger row, then artifacts, then the regenerated projections, then the doc/artifact test group). tests/test_check_evidence_dashboard_summary.py went 8 -> 15 tests; the 1 xfailed is pre-existing. This is the only full run that counts and it was taken on the bytes that ship; an earlier launch at 16:05 was SIGTERM'd at 4% after the A34 docstring was reworded (it had quoted A22/A33's code ids, which would have made the fail-open AST scan read A34 as still broken) and is recorded, not counted. No lane, microbenchmark or gate process was alive during the run."
+ },
+ "main_touched": false,
+ "failure_reasons": [],
+ "proposals": {
+  "approved": "p-154816-w7",
+  "filed": [
+   "p-154816-w1",
+   "p-154816-w2",
+   "p-154816-w3",
+   "p-154816-w4",
+   "p-154816-w5",
+   "p-154816-w6",
+   "p-154816-w7",
+   "p-154816-w8"
+  ],
+  "record": "benchmarks/results/gates/154816/proposals_decision.json"
+ },
+ "deferred_findings": [
+  {
+   "lane": "G",
+   "finding": "NEXT ROUND'S FIRST ENTRY: A29 (scripts/check_evidence.py:3435), then A28 (:3346), A30 (:3564), A31 (:3662), A32 (:3809), A24 (:2760), A25 (:2901), A35 (:4170) and A38 (:4506). The family is 9 arms by AST, down from 10 after this round's A34 fix. A38 was missing from last round's printed list (its '10 -> 9' count was right, the names were not)."
+  },
+  {
+   "lane": "G",
+   "finding": "p-154816-w6 stands: benchmarks/make_dashboard.py:184-214 computes cv_max over six CV cells while scripts/run_gate.py:372-387 enforces twelve; 16 of 90 rows print a cv_max <= 8% while carrying a decisive cv_ failure reason, and _a13_cv_max/_a41_cv_max replay the six-cell rule so the audit cannot see it. Own round, versioned definition, three writers."
+  },
+  {
+   "lane": "G",
+   "finding": "p-154816-w8 stands: scripts/prelease_publish.py:87 RUN_DIR_RE cannot match '<id>-rN' re-gate dirs, so 191 of 1191 gate dirs (16.0%) are invisible to unrecorded_gate_dir (:1334). 0 live instances today; the widening changes nothing on the current archive. Own round, red-first fixture."
+  },
+  {
+   "lane": "G",
+   "finding": "The meta-audit blind spot is unchanged and is why this family keeps growing: check_arm_docstring_id (:21397 at base) and check_arm_id_emission (:22188) compare only the arm prefix ('A34'), so a docstring promising an extra '-unreadable' companion code is invisible to them. New footnote from this round: the one-line extension must compare only codes carrying the arm's OWN prefix (or only the 'Codes:' line), because A34's docstring initially cited A22/A33's ids in prose and the AST scan immediately read A34 as still broken."
+  },
+  {
+   "lane": "G",
+   "finding": "Lane arithmetic that closes the perf search this round: host tail 0.62 ms of a 102.70 ms step (index 1.00202 single case, 1.00404 both); decode attention+KV 7.56 ms (index 1.02582, and the one-case bar 1.09273 exceeds the case's entire attainable 1.07946); prefill GEMM share 88.08% x 9.6% deficit = 8.46% of TTFT (r_pre 1.09237 -> index 1.02989, short of 1.03 by 0.00011, and 1.0281 at the best measured efficiency); head-major KV mirror 1.80 ms/step (index 1.01185 both cases); whole output path 0.109 ms/step (index 1.00071). None reaches 1.03, let alone the 1.0423 four-round MDE."
+  }
+ ]
+}
