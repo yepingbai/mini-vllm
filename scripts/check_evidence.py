@@ -4441,6 +4441,18 @@ def check_live_cycles_chain(rep, paths, livechain_counts=None):
     that same ``run_id``.  Codes: ``A38-live-chain-drift`` and
     ``A38-live-chain-unreadable``.
 
+    ``A38-live-chain-unreadable`` is an ERROR, not a skip.  The arm's only claim
+    is its counted line -- "1 bundle(s), N value(s), 0 unreadable" -- so a
+    bundle it never read must not print the same line as a tree that never
+    published.  Six surfaces used to end in ``livechain_counts[3] += 1`` with no
+    finding: either file failing to open or parse, a page with no
+    ``window.__CYCLES__`` marker, a marker with no JSON object after it, a body
+    that is not JSON, a payload whose ``cycles`` is not a list, and a row that is
+    not an object.  Each is a finding now, and the per-row case is reported once
+    as a bounded summary (the first five positions) rather than once per row.
+    An absent file is still silent: this arm reads a bundle that was published,
+    not the tree's promise to publish one.
+
     ``livechain_counts`` is [bundles, values compared, matched, unreadable].
     """
     livechain_counts = livechain_counts if livechain_counts is not None else []
@@ -4455,33 +4467,69 @@ def check_live_cycles_chain(rep, paths, livechain_counts=None):
                          "dashboard.json")
     if not os.path.exists(dpath) or not os.path.exists(bpath):
         return
+    text = board = None
+    problem = ""
+    where = dpath
     try:
         with open(dpath, encoding="utf-8") as f:
             text = f.read()
-        with open(bpath, encoding="utf-8") as f:
-            board = json.load(f)
-    except (OSError, ValueError):
+    except (OSError, ValueError) as exc:
+        problem = ("live-cycles-data.js could not be read as UTF-8 text "
+                   f"({type(exc).__name__})")
+    if not problem:
+        try:
+            with open(bpath, encoding="utf-8") as f:
+                board = json.load(f)
+        except (OSError, ValueError) as exc:
+            problem = ("dashboard.json could not be read as JSON "
+                       f"({type(exc).__name__})")
+            where = bpath
+    if problem:
         livechain_counts[3] += 1
+        add(rep, "dashboard", "ERROR", "A38-live-chain-unreadable",
+            "benchmarks/results/dashboard/" + problem + ", so not one of the "
+            "per-cycle accepted/stamp/cumulative cells the live bundle publishes "
+            "was bound to the board; a bundle this arm cannot read is a finding, "
+            "never a skip", where, "")
         return
     start = text.find("window.__CYCLES__")
     if start < 0:
         livechain_counts[3] += 1
+        add(rep, "dashboard", "ERROR", "A38-live-chain-unreadable",
+            "benchmarks/results/dashboard/live-cycles-data.js carries no "
+            "'window.__CYCLES__' marker, so the page's own payload was never "
+            "found and none of its per-cycle accepted/stamp/cumulative cells was "
+            "bound to the board", dpath, "")
         return
     start = text.find("{", start)
     if start < 0:
         livechain_counts[3] += 1
+        add(rep, "dashboard", "ERROR", "A38-live-chain-unreadable",
+            "benchmarks/results/dashboard/live-cycles-data.js has the "
+            "'window.__CYCLES__' marker but no '{' after it, so there is no "
+            "payload object to read the per-cycle cells out of", dpath, "")
         return
     body = text[start:].rstrip()
     while body.endswith(";"):
         body = body[:-1].rstrip()
     try:
         payload = json.loads(body)
-    except ValueError:
+    except ValueError as exc:
         livechain_counts[3] += 1
+        add(rep, "dashboard", "ERROR", "A38-live-chain-unreadable",
+            "the body after 'window.__CYCLES__' in benchmarks/results/dashboard/"
+            f"live-cycles-data.js is not JSON ({type(exc).__name__}), so none of "
+            "the bundle's per-cycle accepted/stamp/cumulative cells was re-read "
+            "from a row", dpath, "")
         return
     rows = payload.get("cycles") if isinstance(payload, dict) else None
     if not isinstance(rows, list):
         livechain_counts[3] += 1
+        add(rep, "dashboard", "ERROR", "A38-live-chain-unreadable",
+            "the payload in benchmarks/results/dashboard/live-cycles-data.js "
+            f"carries no 'cycles' list (got {type(rows).__name__}), so the "
+            "bundle publishes no per-cycle accepted/stamp/cumulative cell this "
+            "arm can bind to the board", dpath, "")
         return
     known = {}
     for row in (board.get("cycles") or []) if isinstance(board, dict) else []:
@@ -4489,9 +4537,11 @@ def check_live_cycles_chain(rep, paths, livechain_counts=None):
             known[str(row["run_id"])] = row
     livechain_counts[0] = 1
     out = []
-    for row in rows:
+    unreadable_rows = []
+    for position, row in enumerate(rows, start=1):
         if not isinstance(row, dict):
             livechain_counts[3] += 1
+            unreadable_rows.append(position)
             continue
         rid = str(row.get("run_id") or "")
         decision = str(row.get("decision") or "unknown")
@@ -4525,6 +4575,14 @@ def check_live_cycles_chain(rep, paths, livechain_counts=None):
         else:
             out.append(f"{rid}.cumulative: the live bundle prints {got!r}, the "
                        f"board prints {want!r}")
+    if unreadable_rows:
+        shown = ", ".join(str(p) for p in unreadable_rows[:5])
+        add(rep, "dashboard", "ERROR", "A38-live-chain-unreadable",
+            f"{len(unreadable_rows)} of {len(rows)} rows in benchmarks/results/"
+            "dashboard/live-cycles-data.js are not JSON objects (position(s) "
+            f"{shown}{', ...' if len(unreadable_rows) > 5 else ''}), so the "
+            "accepted/stamp/cumulative cells those rows state were never bound to "
+            "the board", dpath, "")
     if not out:
         return
     add(rep, "dashboard", "ERROR", "A38-live-chain-drift",
