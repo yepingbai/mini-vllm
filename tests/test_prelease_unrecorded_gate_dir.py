@@ -173,3 +173,18 @@ def test_a_marker_past_its_own_ttl_is_not_live(tmp_path, monkeypatch):
 def test_a_live_marker_does_not_block_a_recorded_cycle(tmp_path, monkeypatch):
     _archive(tmp_path, monkeypatch, {"999001": ("comparison.json",)}, in_flight=("999001",))
     assert pp.unrecorded_gate_dir() is None
+
+
+# 7 -- a re-gate directory is named ``<id>-rN`` and carries a row under that same
+#      name, so an unrecorded one is the same fail-open as an unrecorded plain id.
+def test_an_unrecorded_regate_dir_blocks(tmp_path, monkeypatch):
+    gates = _archive(tmp_path, monkeypatch, {"102001-r2": ("no_gate.json",)})
+    (gates.parent / "ledger" / "102001-r2.json").unlink()
+    assert pp.unrecorded_gate_dir() == "102001-r2"
+
+
+# 8 -- the in-flight exemption must survive the widened shape, or a running
+#      re-gate turns a legitimate publish into a refusal.
+def test_a_regate_dir_in_flight_does_not_block(tmp_path, monkeypatch):
+    _archive(tmp_path, monkeypatch, {"102001-r2": ("no_gate.json",)}, in_flight=("102001-r2",))
+    assert pp.unrecorded_gate_dir() is None

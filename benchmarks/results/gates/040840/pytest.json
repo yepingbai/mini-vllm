@@ -1,0 +1,23 @@
+{
+  "passed": 5115,
+  "failed": 0,
+  "errors": 0,
+  "skipped": 0,
+  "xfailed": 1,
+  "baseline": 5113,
+  "raw": "5115 passed, 1 xfailed, 1 warning in 1295.01s (0:21:35)",
+  "command": "python -m pytest -q",
+  "duration_s": 1295.01,
+  "new_tests": 2,
+  "note": "full suite on the final code bytes with benchmarks/results/gates/040840 absent from the tree (A6 order); baseline 5113 + 2 new tests in tests/test_prelease_unrecorded_gate_dir.py",
+  "published": {
+    "final_head": "40a3594b72737e887d16feee6b8e59655a2fadc6",
+    "final_tree": "fd89b90fbfb5ab635e0717832c4f4c4477285ad9",
+    "refs_containing": [
+      "refs/heads/bench-dev-improved-040840-agent1",
+      "refs/heads/prerelease",
+      "refs/remotes/origin/prerelease"
+    ],
+    "contract": "run-tree-sha/1"
+  }
+}
