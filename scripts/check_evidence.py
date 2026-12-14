@@ -2777,6 +2777,13 @@ def check_dashboard_versions(rep, paths, versions_counts=None):
     ``prefill_ms`` against that same row.  Codes:
     ``A24-dashboard-versions-drift`` and ``A24-dashboard-versions-unreadable``.
 
+    The ``versions`` block is read here and nowhere else -- the other ``versions``
+    reader (``benchmarks/results/versions/index.json``) is a different file -- so
+    a board whose ``versions`` is not a list, or whose rows are not objects,
+    reports ``A24-dashboard-versions-unreadable`` rather than only counting.  A
+    board that cannot be decoded, or whose ``summary`` is not an object, belongs
+    to A22/A33/A34 and is counted here without a second finding.
+
     ``versions_counts`` is [boards, values compared, matched, unreadable].
     """
     versions_counts = versions_counts if versions_counts is not None else []
@@ -2788,6 +2795,14 @@ def check_dashboard_versions(rep, paths, versions_counts=None):
     bpath = os.path.join(repo, "benchmarks", "results", "dashboard", "dashboard.json")
     if not os.path.exists(bpath):
         return
+
+    def unreadable(what):
+        versions_counts[3] += 1
+        add(rep, "dashboard", "ERROR", "A24-dashboard-versions-unreadable",
+            what + "; the versions block is read only here, so its loss is a "
+                   "finding, never a skip",
+            bpath, "")
+
     try:
         with open(bpath, encoding="utf-8") as f:
             board = json.load(f)
@@ -2800,9 +2815,14 @@ def check_dashboard_versions(rep, paths, versions_counts=None):
     rows = board.get("versions")
     cycles = board.get("cycles")
     summary = board.get("summary") if isinstance(board.get("summary"), dict) else {}
-    if not isinstance(rows, list) or not isinstance(summary, dict):
+    if not isinstance(summary, dict):
+        # Counted, never reported: the summary block is not this arm's artifact.
         versions_counts[3] += 1
         return
+    if not isinstance(rows, list):
+        return unreadable(
+            "benchmarks/results/dashboard/dashboard.json carries no ``versions`` "
+            "list, so not one frozen bundle was re-derived from the board")
     versions_counts[0] = 1
     out = []
 
@@ -2829,9 +2849,17 @@ def check_dashboard_versions(rep, paths, versions_counts=None):
         if isinstance(manifest, dict):
             bundles[name] = manifest
     seen = set()
+    reported_row = False
     for row in rows:
         if not isinstance(row, dict):
-            versions_counts[3] += 1
+            if reported_row:
+                versions_counts[3] += 1
+                continue
+            reported_row = True
+            unreadable(
+                "benchmarks/results/dashboard/dashboard.json's ``versions`` list "
+                "holds a row that is not an object, so the version it names was "
+                "not re-derived from its bundle")
             continue
         name = str(row.get("version") or "")
         manifest = bundles.get(name)
@@ -3406,6 +3434,15 @@ def check_index_heat(rep, paths, heat_counts=None):
     its ``_stamp`` and its 1-based global ordinal.  Codes:
     ``A28-index-heat-drift`` and ``A28-index-heat-unreadable``.
 
+    ``<table class="heat">`` is this arm's own artifact, the way the per-cycle
+    table is A29's, so a heat table it cannot read -- no such table, a ``<thead>``
+    that never closes, or one that yields no ``<th title="...">`` header -- is a
+    finding and not a skip: it emits ``A28-index-heat-unreadable``.  The page
+    itself is A27's: a page that cannot be opened or that is not UTF-8 is counted
+    in ``heat_counts[4]`` and never reported here, because one defect must not be
+    billed to two ids.  The ledger directory that fails to list is the ledger's,
+    and is likewise counted once and never reported.
+
     ``heat_counts`` is [tables, headers, values compared, matched, unreadable].
     """
     heat_counts = heat_counts if heat_counts is not None else []
@@ -3417,6 +3454,14 @@ def check_index_heat(rep, paths, heat_counts=None):
     ipath = os.path.join(repo, "benchmarks", "results", "dashboard", "index.html")
     if not os.path.exists(ipath):
         return
+    def unreadable(what):
+        # Counted once and reported: the heat table is this arm's own artifact,
+        # so a table it cannot read is a finding, never a skip.
+        heat_counts[4] += 1
+        add(rep, "dashboard", "ERROR", "A28-index-heat-unreadable",
+            what + "; a table this arm cannot read is a finding, never a skip",
+            ipath, "")
+
     try:
         with open(ipath, encoding="utf-8") as f:
             page = f.read()
@@ -3426,18 +3471,31 @@ def check_index_heat(rep, paths, heat_counts=None):
         heat_counts[4] += 1
         return
     if '<table class="heat">' not in page:
-        heat_counts[4] += 1
-        return
-    head = page.split('<table class="heat">', 1)[1].split("</thead>", 1)[0]
+        return unreadable(
+            "benchmarks/results/dashboard/index.html carries no "
+            '``<table class="heat">``, so not one header of its cycle axis was '
+            "re-derived from the ledger")
+    tail = page.split('<table class="heat">', 1)[1]
+    if "</thead>" not in tail:
+        return unreadable(
+            "benchmarks/results/dashboard/index.html's heat table has no closing "
+            "``</thead>``, so its cycle axis cannot be delimited and not one "
+            "header was re-derived from the ledger")
+    head = tail.split("</thead>", 1)[0]
     heads = re.findall(
         r'<th title="([^"]*)">#(\d+)</th>', head)
     if not heads:
-        heat_counts[4] += 1
-        return
+        return unreadable(
+            "benchmarks/results/dashboard/index.html's heat table head holds no "
+            '``<th title="...">#n</th>`` header, so the cycle axis it labels was '
+            "re-derived from nothing")
     entries = []
     try:
         names = sorted(os.listdir(root))
     except OSError:
+        # Counted, never reported: the directory that failed belongs to the
+        # ledger, not to this arm, and one defect must not be billed to two ids.
+        heat_counts[4] += 1
         return
     for fname in names:
         if not fname.endswith(".json"):
@@ -3652,8 +3710,14 @@ def check_index_table_ranges(rep, paths, range_counts=None):
     make_dashboard's own number rule.  The row's ``max CV`` and ``原因`` cells stay
     unbound: CV needs the writer's cross-case max and the reason cell is HTML
     -escaped and truncated at 150 chars, and that exception is stated here rather
-    than silently skipped.  Codes: ``A30-index-range-drift`` and
-    ``A30-index-range-unreadable``.
+    than silently skipped.  Code: ``A30-index-range-drift``.
+
+    This arm declares no ``-unreadable`` companion and must not: it reads cells
+    *inside* A29's per-cycle table, so "there is no table", "it has no tbody" and
+    "it has no row" are already billed once by A29, and a page that cannot be
+    decoded is A27's.  Every such shape is counted in ``range_counts[4]`` and
+    never reported here.  A companion id this arm could never emit was a promise
+    the code could not keep; it is retired rather than left standing.
 
     ``range_counts`` is [tables, rows, values compared, matched, unreadable].
     """
@@ -3690,6 +3754,9 @@ def check_index_table_ranges(rep, paths, range_counts=None):
     try:
         names = sorted(os.listdir(root))
     except OSError:
+        # Counted, never reported: the directory that failed belongs to the
+        # ledger, not to this arm, and one defect must not be billed to two ids.
+        range_counts[4] += 1
         return
     for fname in names:
         if not fname.endswith(".json"):
@@ -3757,8 +3824,13 @@ def check_index_table_cv_reason(rep, paths, cv_counts=None):
     print an empty cell.  On today's archive the two reason slots bind vacuously:
     every row stores ``reason`` as "" (the text lives in ``notes``), so the max-CV
     slot is the one carrying signal while the reason slots stand ready for the
-    first row that fills one.  Codes: ``A31-index-cv-reason-drift`` and
-    ``A31-index-cv-reason-unreadable``.
+    first row that fills one.  Code: ``A31-index-cv-reason-drift``.
+
+    This arm declares no ``-unreadable`` companion and must not: like A30 it
+    reads cells *inside* A29's per-cycle table, so a missing table, a missing
+    tbody and an empty row set are A29's findings and a page that cannot be
+    decoded is A27's.  Those shapes are counted in ``cv_counts[4]`` and never
+    reported here; the companion id that could never fire is retired.
 
     ``cv_counts`` is [tables, rows, values compared, matched, unreadable].
     """
@@ -3795,6 +3867,9 @@ def check_index_table_cv_reason(rep, paths, cv_counts=None):
     try:
         names = sorted(os.listdir(root))
     except OSError:
+        # Counted, never reported: the directory that failed belongs to the
+        # ledger, not to this arm, and one defect must not be billed to two ids.
+        cv_counts[4] += 1
         return
     for fname in names:
         if not fname.endswith(".json"):
@@ -3901,7 +3976,16 @@ def check_index_heat_cells(rep, paths, cell_counts=None):
     and still read as the comparison.  The trailing decision-dot row is skipped:
     its claim is a colour and a label, not a number.
 
-    Codes: ``A32-index-heat-cell-drift`` and ``A32-index-heat-cell-unreadable``.
+    Code: ``A32-index-heat-cell-drift``.
+
+    This arm owns the cells, so it owns the half of the heat table A28 does not
+    read: A28 stops at ``</thead>`` and binds the axis, while the ``<tbody>`` and
+    the ``<th class="rowhead">`` case-row set below it are read only here.  A
+    body-less heat table or a body with no recognisable case row is therefore
+    ``A32-index-heat-cell-unreadable``.  What it does *not* own stays counted and
+    unreported: a page that cannot be decoded is A27's, and a page with no
+    ``<table class="heat">`` at all is A28's.  Codes:
+    ``A32-index-heat-cell-drift`` and ``A32-index-heat-cell-unreadable``.
 
     ``cell_counts`` is [tables, cells, values compared, matched, unreadable].
     """
@@ -3923,12 +4007,23 @@ def check_index_heat_cells(rep, paths, cell_counts=None):
         cell_counts[4] += 1
         return
     if '<table class="heat">' not in page:
+        # Counted, never reported: the heat table itself is A28's artifact.
         cell_counts[4] += 1
         return
+
+    def unreadable(what):
+        cell_counts[4] += 1
+        add(rep, "dashboard", "ERROR", "A32-index-heat-cell-unreadable",
+            what + "; the cells under A28's axis are this arm's own artifact, "
+                   "so their loss is a finding, never a skip",
+            ipath, "")
+
     table = page.split('<table class="heat">', 1)[1].split("</table>", 1)[0]
     if "<tbody>" not in table:
-        cell_counts[4] += 1
-        return
+        return unreadable(
+            "benchmarks/results/dashboard/index.html's heat table has a head but "
+            'no ``<tbody>``, so not one case row beneath A28\'s cycle axis was '
+            "re-derived from the ledger")
     body = table.split("<tbody>", 1)[1]
     rows = re.findall(r"<tr>(.*?)</tr>", body, re.S)
     case_rows = []
@@ -3937,12 +4032,17 @@ def check_index_heat_cells(rep, paths, cell_counts=None):
         if head and head.group(1) in CASE_LABELS.values():
             case_rows.append((head.group(1), html_row))
     if not case_rows:
-        cell_counts[4] += 1
-        return
+        return unreadable(
+            "benchmarks/results/dashboard/index.html's heat table body holds no "
+            '``<th class="rowhead">`` row naming a case, so its cells were '
+            "compared against nothing")
     entries = []
     try:
         names = sorted(os.listdir(root))
     except OSError:
+        # Counted, never reported: the directory that failed belongs to the
+        # ledger, not to this arm, and one defect must not be billed to two ids.
+        cell_counts[4] += 1
         return
     for fname in names:
         if not fname.endswith(".json"):
@@ -4656,8 +4756,15 @@ def check_live_cycles_chain(rep, paths, livechain_counts=None):
     A38 reads the same payload and the board's ``dashboard.json``, and binds,
     per cycle, ``accepted`` to ``decision == "accepted"``, ``stamp`` to
     ``created_at[5:16]``, and ``cumulative`` to the figure the board prints for
-    that same ``run_id``.  Codes: ``A38-live-chain-drift`` and
-    ``A38-live-chain-unreadable``.
+    that same ``run_id``.  Code: ``A38-live-chain-drift``.
+
+    This arm declares no ``-unreadable`` companion: the one it used to name was
+    a promise no path here could keep, and it is retired.  Every shape
+    this arm refuses is already billed by the arm that owns that artifact: A25
+    reports the live payload's missing ``window.__CYCLES__``, unparseable JSON,
+    non-list ``cycles`` and non-object row, A22/A33/A34 report
+    ``dashboard.json``'s decode and shape, and A27/A29 the board's page.  Those
+    paths only count in ``livechain_counts[3]`` here.
 
     ``livechain_counts`` is [bundles, values compared, matched, unreadable].
     """
