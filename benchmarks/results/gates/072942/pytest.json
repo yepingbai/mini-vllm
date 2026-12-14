@@ -1,0 +1,19 @@
+{
+  "artifact": "benchmarks/results/gates/072942/pytest.json",
+  "passed": 4981,
+  "failed": 0,
+  "errors": 0,
+  "skipped": 0,
+  "baseline": 4978,
+  "raw": "4981 passed, 1 xfailed, 1 warning in 1219.55s (0:20:19)",
+  "command": "python3 -m pytest -q",
+  "tree": "worktree at base b896f886 with 2 modified files (scripts/check_evidence.py, tests/test_check_evidence_dashboard_projection.py), 0 lines in the TIMED set; the gate directory was created only after the suite finished, so no half-written artifact existed while it ran",
+  "new_tests": [
+    "tests/test_check_evidence_dashboard_projection.py::test_a_truncated_board_is_unreadable_not_absent",
+    "tests/test_check_evidence_dashboard_projection.py::test_a_board_that_is_not_an_object_is_unreadable",
+    "tests/test_check_evidence_dashboard_projection.py::test_a_cycle_row_that_is_not_an_object_is_unreadable"
+  ],
+  "new_tests_count": 3,
+  "note": "Base 4978 passed (064215's count) + 3 net new tests = 4981 (the module went from 8 to 11 tests: one existing fail-open test flipped from `rep == []` to asserting the A22-dashboard-unreadable finding, three tests added). The suite ran single-track on the final code tree; no gate and no microbenchmark was alive. The first pass was green, so no re-run was needed.",
+  "doc_tests_rerun": "89 passed in 171.35s (0:02:51) — doc-test quartet (test_check_evidence, test_check_evidence_doc_links, test_check_evidence_document_references, test_check_evidence_markdown_table) re-run on the artifact tree AFTER this cycle's ledger row"
+}

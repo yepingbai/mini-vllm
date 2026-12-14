@@ -2622,6 +2622,16 @@ def check_dashboard_projection(rep, paths, projection_counts=None):
     ``summary.cumulative`` against the newest bundle's ``cumulative``.
     Codes: ``A22-dashboard-drift`` and ``A22-dashboard-unreadable``.
 
+    ``A22-dashboard-unreadable`` is an ERROR, not a skip.  A board that exists but
+    cannot be parsed, is not an object, has no ``cycles[]`` series, or carries a
+    row that is not an object is exactly the board this arm cannot audit, and the
+    drift it would hide is the only thing A22 exists to catch.  Only a board that
+    is *absent* returns silently: ``prelease_publish`` writes it, and a checkout
+    that has never published has nothing to project.  Emitting nothing for an
+    unreadable board printed the same "0 board(s) considered" line as an absent
+    one, so truncating ``dashboard.json`` was indistinguishable from a fresh
+    tree and passed.
+
     ``projection_counts`` is [boards, values compared, matched, unreadable].
     """
     projection_counts = projection_counts if projection_counts is not None else []
@@ -2655,14 +2665,27 @@ def check_dashboard_projection(rep, paths, projection_counts=None):
             board = json.load(f)
     except (OSError, ValueError):
         projection_counts[3] += 1
+        add(rep, "dashboard", "ERROR", "A22-dashboard-unreadable",
+            "benchmarks/results/dashboard/dashboard.json is on disk but is not "
+            "readable JSON, so not one of its cells was re-derived from the ledger; "
+            "a board this arm cannot read is not a board that agrees with the ledger "
+            "it projects", bpath, "")
         return
     if not isinstance(board, dict):
         projection_counts[3] += 1
+        add(rep, "dashboard", "ERROR", "A22-dashboard-unreadable",
+            f"benchmarks/results/dashboard/dashboard.json holds a "
+            f"{type(board).__name__} where the board object belongs, so neither its "
+            f"cycles[] series nor its summary was compared with the ledger", bpath, "")
         return
     rows = board.get("cycles")
     summary = board.get("summary") if isinstance(board.get("summary"), dict) else {}
     if not isinstance(rows, list) or not isinstance(summary, dict):
         projection_counts[3] += 1
+        add(rep, "dashboard", "ERROR", "A22-dashboard-unreadable",
+            f"benchmarks/results/dashboard/dashboard.json's cycles[] is a "
+            f"{type(rows).__name__} where the per-cycle series belongs, so the board's "
+            f"numbers were not compared with a single ledger row", bpath, "")
         return
     projection_counts[0] = 1
     out = []
@@ -2674,9 +2697,14 @@ def check_dashboard_projection(rep, paths, projection_counts=None):
         else:
             out.append(f"{where}: board prints {fmt.format(got)}, ledger implies {fmt.format(want)}")
 
-    for row in rows:
+    for index, row in enumerate(rows):
         if not isinstance(row, dict):
             projection_counts[3] += 1
+            add(rep, "dashboard", "ERROR", "A22-dashboard-unreadable",
+                f"benchmarks/results/dashboard/dashboard.json cycles[{index}] holds a "
+                f"{type(row).__name__} where a cycle row belongs, so that row's "
+                f"decision/perf_index/b1/b8/prefill_ms were compared with nothing",
+                bpath, "")
             continue
         rid = str(row.get("run_id") or "")
         entry = entries.get(rid)

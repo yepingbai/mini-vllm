@@ -40788,3 +40788,101 @@ TL 的判定是 `APPROVED:A23-trend-report-never-compares`（lane G），其余 
 #### §7.390.G 时间盒
 
 同样远超声明值：8 条 lane 并发 + 全量套件 **4978 passed, 1 xfailed in 1228.35s**（0:20:28），单轨运行，其间没有 lane 存活。本轮无门禁，所以没有微基准与门禁并发，也没有任何计时读数被写进账本——`perf_index=1.0` 在本轮的含义只有「NOT MEASURED」。
+
+### 7.391 声明了却从不发出的第十五条：A22 把「读不懂的盘板」打成和「没有盘板」逐字相同的一行（`scripts/check_evidence.py:2605`）
+
+#### §7.391.A 缺陷表
+
+| 项 | 内容 |
+| --- | --- |
+| 位置 | `scripts/check_evidence.py` 的 `check_dashboard_projection`（`:2605`），四条 unreadable 分支 `:2667-2673`、`:2674-2680`、`:2683-2689`、`:2701-2708` |
+| 声明 | docstring `:2623` 写死了两个 code：`A22-dashboard-drift` 与 `A22-dashboard-unreadable` |
+| 实际 | 四条分支各自只做 `projection_counts[3] += 1`，然后 `return`（前三条）或 `continue`（第四条），**没有一次 `add()`** |
+| 后果 | 把真实 `dashboard.json` 截掉一半后，`counts=[0,0,0,1]`、`findings=0`，屏幕上是 `dashboard-projection: 0 board(s) considered, 0 value(s) re-derived from the ledger, 0 matched, 1 unreadable`，而 `RESULT` 由 `rep` 推出 ⇒ 照常 `PASS`。这一行与「这台机器上从来没有盘板」的输出**逐字相同**，而后者恰恰是本臂唯一应该静默的情形 |
+| 为什么危险 | A22 是盘板与账本之间唯一的重算见证（本树 6103 个值、每个 cycle 的 decision/perf_index/B1/B8/prefill_ms 加三个摘要数）。一次失败的 publish 会把 `dashboard.json` 留在半截状态，`check_release_state.py:180` 仍然会把它的 `summary` 当成发布自己的账来读；此时 A22 不像「我没看懂」，它像「这里没有东西要看」 |
+| 归属 | 与 §7.389 的 A21、§7.390 的 A23 完全同族：**声明了 `-unreadable`，可达分支却只动计数器**。这一族在本树里还有 20 条（A22/A24–A35/A38/A39/A87/A88/A90/A91/A94），一次一轮 |
+
+这一族共同的病根不是「消息写错了」，也不是「阈值太松」，而是**一个读不懂自己主体的臂没有验证任何东西，所以它必须产出一条 finding**。计数器的语义是「我遇到了几个读不懂的东西」，`rep` 的语义是「我发现了什么错」；当读不懂本身不被算作发现时，`RESULT` 就是一次未经检验的通过。
+
+#### §7.391.A.1 一处边界：盘板不存在时必须继续静默
+
+`prelease_publish.py` 负责写这块盘板，所以一个从未发布过的 checkout 上 `benchmarks/results/dashboard/dashboard.json` 本来就不存在——这不是缺陷，是正常状态。`:2634-2635` 的 `if not os.path.exists(bpath): return` 因此**保持原样**，本轮的修法一个字都没动它。修订后的边界写进了 docstring `:2625-2633`：
+
+- 盘板不在盘上 ⇒ 静默返回（唯一合法的 skip）；
+- 盘板在盘上但读不懂 ⇒ `A22-dashboard-unreadable`（ERROR），并点名读不懂在哪一层。
+
+同时把这条边界钉进测试：`test_no_board_on_disk_is_not_counted` 原样保留（断言 `rep == []`、`counts == [0,0,0,0]`），新增的四条测试全部断言「盘板在、读不懂、必须报」。
+
+#### §7.391.B 修法，以及它为什么可以进 no_gate 轮次
+
+一处函数、四个 hunk，外加一段 docstring，不改任何阈值、容差、分母或总体：
+
+1. **解析失败**（`:2667-2673`）：`dashboard.json` 不是可读 JSON 时 `add(...)` `A22-dashboard-unreadable`，消息写明「on disk but is not readable JSON, so not one of its cells was re-derived」。
+2. **盘板不是对象**（`:2674-2680`）：消息带上 `type(board).__name__`，写明 cycles 序列与 summary 都没有被比对。
+3. **没有 `cycles[]` 序列**（`:2683-2689`）：消息带上 `type(rows).__name__`，写明「not compared with a single ledger row」。
+4. **某一行不是对象**（`:2701-2708`）：`for row in rows` 改成 `for index, row in enumerate(rows)`，消息点名 `cycles[N]` 与实测类型，然后 `continue`（坏行不阻断其余行，但必须自己被看见）。
+
+四条都不改变 `projection_counts[0]`（boards considered）的语义：读不懂的盘板仍然是 0 块被考虑，`unreadable` 加一——**变的只是「这 0 块」现在会说话**。
+
+**为什么这是 no_gate 而不是门禁轮。** `mini_vllm/`、`benchmarks/bench_gate.py`、`scripts/run_gate.py` 一行未改（`git diff --stat` 只有 `scripts/check_evidence.py` 与 `tests/test_check_evidence_dashboard_projection.py` 两个文件），所以本轮**没有变量被测量**，`perf_index` 只能是 no_gate 哨兵 1.0，含义是「NOT MEASURED」。`scripts/check_evidence.py` 是后置校验器，`scripts/run_gate.py` 不 import 它，任何 benchmark 进程都不读它，所以它的开销不可能出现在任何 case 的步时里。
+
+**修法在健康树上惰性。** 本树上该臂仍然 `1 board(s) considered, 6103 value(s) re-derived from the ledger, 6103 matched, 0 unreadable`、`findings=0`：四条新分支都不会在健康盘板上触发，`python3 scripts/check_evidence.py` 仍然 `ERRORS: 0`、`RESULT: PASS`。
+
+#### §7.391.C 红先与变异（实测，不是假设）
+
+**红先**（未打补丁的基线）：把 `scripts/check_evidence.py` 用 `git stash push` 退回 `b896f886` 版本、只保留新测试，`python -m pytest tests/test_check_evidence_dashboard_projection.py -q` 实测 `4 failed, 7 passed in 0.52s`；修完的树上同一文件 `11 passed in 0.46s`（8 条 → 11 条，翻转 1 条、新增 3 条）。
+
+四个红点：
+
+- `test_a_board_without_a_cycles_list_is_unreadable`（**翻转**）：上一轮它钉的是 `rep == []`、`counts[3] == 1`——一条因为「finding 没有发出」而通过的测试。现在钉 `len(rep) == 1`、`rep[0]["check"] == "A22-dashboard-unreadable"`、消息含 `"cycles[]"`、`counts[0] == 0`、`counts[3] == 1`。
+- `test_a_truncated_board_is_unreadable_not_absent`（**新增**）：`_tree(raw=...)` 直接写半截 JSON（`{"summary": {"cycles": 1}, "cycles": [`），断言恰好一条 `A22-dashboard-unreadable`、消息含 `"not readable JSON"`、`counts == [0,0,0,1]`。
+- `test_a_board_that_is_not_an_object_is_unreadable`（**新增**）：盘板写成 list，断言一条 finding、消息含 `"list"`、`counts[3] == 1`。
+- `test_a_cycle_row_that_is_not_an_object_is_unreadable`（**新增**）：`cycles` 里第二项写成字符串，断言只有一条 `A22-dashboard-unreadable`、消息含 `"cycles[1]"`、`counts[2] == 8`（好行照常比对 8 个值）、`counts[3] == 1`。
+
+#### §7.391.D 现场：真实盘板上的五种状态，修前/修后
+
+在仓外副本 `/data/home/lucasbai/dsh_output/cycle-072942/bite`（真实 `benchmarks/ledger/` + 真实 `benchmarks/results/`，50 MB）上跑同一个函数，修前用 `git show b896f886:scripts/check_evidence.py` 单独加载成 `ce_base`：
+
+| 盘板状态 | 修前 | 修后 |
+| --- | --- | --- |
+| 完好（对照） | `counts=[1, 6103, 6103, 0]`，findings=0 | 同左（惰性） |
+| 截掉一半字节 | `counts=[0,0,0,1]`，**findings=0** | `counts=[0,0,0,1]`，findings=1，`A22-dashboard-unreadable`（not readable JSON） |
+| `cycles` 被换成对象 | `counts=[0,0,0,1]`，**findings=0** | findings=1，`cycles[] is a dict where the per-cycle series belongs` |
+| 第 4 行被换成字符串 | `counts=[1, 6098, 6098, 1]`，**findings=0** | findings=1，`cycles[3] holds a str where a cycle row belongs` |
+| 盘板换成 list | `counts=[0,0,0,1]`，**findings=0** | findings=1，`holds a list where the board object belongs` |
+| 盘板不存在（必须静默） | `counts=[0,0,0,0]`，findings=0 | 同左（边界未动） |
+
+修前那四行的共同点是**它们全都通过了**，其中三行与「盘板不存在」在屏幕上完全同形。修后每一行都指名了读不懂的层级，而健康盘板与缺失盘板两侧一个字都没变。表里的 6103 是那份副本（本轮账本行落盘之前）的比对面；本轮自己的行落盘后，同一棵树上的输出是 `dashboard-projection: 1 board(s) considered, 6108 value(s) re-derived from the ledger, 6108 matched, 0 unreadable`——差别只有那一行，0 漂移不变。
+
+#### §7.391.E 本轮没有烧门禁：八条 lane 的算术账
+
+8 条 lane 全部返回（8/8），全部只读。**没有一条构造出高于 1.03 的单一变量**，每条的封闭值都记进了 `benchmarks/results/gates/072942/proposals_decision.json`：
+
+- **A（scheduling/batching）**：scheduler + postprocess 实测 0.0327 ms/步（b1）、0.0552（b8）、0.0596（prefill）⇒ 整条 lane 全删上限 **1.000233**；要过线需再快 437×（b8）到 2170×（b1）。附带 `scheduler.py:179` 是只有越界直调可达的防御分支。
+- **B（attention/KV）**：b8 每层 ≈237 µs（SDPA 168.5 + paged 两次 `index_copy_` 30.4 + 镜像两次 27.1 + view 10.9）= 6.63 ms/步 = 6.5% ⇒ 合法全删上限 **1.0064**，连正确性一起删的非法上限 1.0228；b1 该 lane 占 3.0%，prefill 里 SDPA 16.3%。并把上一轮携带的 `-1` 空洞说清：`_gather_cached(k,[2,-1,3],length=9)` 实测返回 **8 行** `[2,2,2,2,3,3,3,3]`——**少一行且错位**，不是「读第 0 块」而是「静默丢洞」。
+- **C（linear/GEMM）**：LM head 的 `_panel_plan` 缓存 7.134 µs → 0.314 µs/次、6.82 µs/步 ⇒ **1.000061**，且在 TIMED 内；要过线需再快 518×。同 lane 的 `linear.py:109` 缓存键不含 shape/stride（两例静默错形状复用，strict xfail 钉住），补键 +0.52 µs/次 = +59 µs/步，属正确性。
+- **D（memory/capacity）**：`profile_memory` 复测把普查高估修正 45%（b8 1847 次 / 63.19 MiB 每步，普查 2922 次 / 113.9 MiB）；剩余分配全在 ATen kernel 内部临时量，Python 侧显式分配 0 次。70 GB/s 全价上限 b8 1.0088 / b1 1.0012 / prefill 1.0511；**「分配全部免费」这个不可实现的上限只有 index 1.0201**，< 1.03 且落在 A/A 零假设带内。
+- **E（decode/sampling）**：采样+反分词整条 lane 0.59 ms/步（b1，0.68%）、0.84（b8，0.35%）⇒ 上限 **1.00362**；反分词在 `bench_gate.run_case` 内是 0 次调用（`benchmarks/bench_gate.py:143,150,159` 只有 `add_request` 与 `engine.step`）。
+- **F（methodology）**：本轮落地的 A22 缺陷，带实测红先与真实盘板 bite。
+- **G（correctness/tests）**：A26 `check_ledger_index` 同族缺陷（truncate 与删 `runs` 键都 PASS，既有测试 `tests/test_check_evidence_ledger_index.py:100-104` 钉住 `rep == []`），并测到元审计盲区：`check_arm_id_emission` 自报比对 **0 条臂**（`counts=[304,305,304,0]`），所以这一整族在「谁声明了却没发」这个问题上是隐形的。
+- **H（release engineering）**：`prelease_publish.py` 先写后拒。仓外副本 `/data/home/lucasbai/lane-h-scratch` 复现：未跟踪的 `benchmarks/foreign_source.py` ⇒ `--commit` **EXIT=3**，但 `pytest.json` 的 sha 已从 `6272f860…` 变成 `4ea6ec52…`，stamp 在拒绝之前就打印；完整管线 `--run-id 235754 --commit` 同样 EXIT=3，而 `PERF_TREND.md`/`dashboard.json`/`index.html` 已被重写，`:1798` 还打印 `commit : 已提交`。
+
+TL 的判定是 `APPROVED:p-072942-lane-f`，其余 7 条不批：A/B/C/D/E 是算术封闭（B 与 D 的上限还落在零假设带内）；G 与 F 同文件同族，一轮只落一个；H 是更窄的真缺陷，且「纯搬移」不成立（见 §7.391.F）。
+
+#### §7.391.F 未批准但已复核的真发现（下一轮的现成入口）
+
+**lane G：A26 与 A22 同族。** `check_ledger_index`（`:3017`）的 docstring `:3033` 声明 `A26-ledger-index-unreadable`，静默分支在 `:3050-3051`、`:3053-3054`、`:3077-3078`；实测截断 `ledger-index.json`、删掉 `runs` 键，两次都是 `findings=0`、`1 unreadable`、`RESULT: PASS`。既有测试 `tests/test_check_evidence_ledger_index.py:100-104` 断言 `rep == []`、`counts == [1,0,0,1]`。**这是下一轮的第一顺位**：同一个文件、同一个变量族、同样的红先配方。
+
+**lane H：`--commit` 的 sweep 拒绝发生在所有写之后，而且不是「纯搬移」。** 拒绝在 `prelease_publish.py:1826-1835`，而 0g 的 published 戳（`:1652`）、vNNN 冻结（`:1676`）、`gate_registry.write_registry`（`:1709`）、`make_trend.py`（`:1721`）、dashboard（`:1736`）全在它之前；孪生缺陷在 stale/unfrozen 拒绝（`:1800-1822`，删 `versions/v001,v002` ⇒ EXIT=1 但戳+冻结+5 个文件已写）。上一轮把它记作「纯搬移」，本轮实测否掉了这个说法：`tests/test_prelease_refusal_before_commit.py:145` 用**源码顺序**钉住 `refusal < source.index("if args.commit:")`，一搬就红；把锚点改到 `git("add", "-A", "benchmarks")` 之后 61 条测试全绿。也就是说这条要落地，必须连同**一条钉住实现顺序的测试**一起改——它本身就是一个「测试钉住了错误的东西」的样本。
+
+**携带（未批、未变）**：`linear.py:109` 面板缓存键不含 shape/stride（正确性，+2.35 µs/步）；`attention.py:184-193`/`:343` 的 `-1` 空洞（TIMED 内，需门禁窗口）；`embed_head.py:72` 的 `_panel_plan` 缓存（TIMED 内、1.000061）；容量悬崖（`mirror_seqs=8` 与 `_BMM_PANELS=8` 使 M=9 掉出面板路径，实测 2.22x，文档记为约 −10%，低报一个数量级，且 gate 无 >8 用例）；`scheduler.py:179` 无测试防御分支；A273 声明 A16 却报 A17；`-unreadable` 家族仍有约 19 条待修。
+
+#### §7.391.G 时间盒
+
+8 条 lane 并发 + 全量套件 **4981 passed, 1 xfailed, 1 warning in 1219.55s（0:20:19）**，单轨运行，其间没有 lane 存活、没有微基准、没有门禁；门禁目录是在套件跑完之后才创建的，所以运行期间树上没有任何半截产物。本轮无门禁，因此没有任何计时读数被写进账本：`perf_index=1.0` 在本轮的含义只有「NOT MEASURED」，`B8 78.76` 是 v011 冻结值（`benchmarks/results/versions/v011/manifest.json` 的 `cases.decode_b8.candidate` 78.7643590802359），不是本轮测出来的数。
+
+改动前后同一棵树上 `check_evidence.py` 都是 `ERRORS: 0`、`WARNINGS: 515`，两边的告警集合逐行比对只差一条文本：A119 报的「套件收集数」随本轮新增测试从 4979 变成 4982（README 报的 4489 早已过期，这条 WARN 本来就存在）。也就是说本轮修法在健康树上没有新增任何 finding，也没有让任何既有告警消失。
+
+doc 测试（`tests/test_check_evidence.py`、`test_check_evidence_doc_links.py`、`test_check_evidence_document_references.py`、`test_check_evidence_markdown_table.py`）按 A6 的顺序在**账本行与九份投影落盘之后**重跑，读数记在 `benchmarks/results/gates/072942/pytest.json` 的 `doc_tests_rerun` 与 `no_gate.json` 的 `test_suite.doc_tests_rerun`：门禁目录先于账本行存在时 `test_repo_gate_dirs_pass` / `test_repo_gate_dirs_exit_zero` 会红（这正是 §7.390 记下的 A6 顺序，不是代码缺陷），行落盘后同一组文件恢复全绿。
+
+锁在本轮结束时释放，`main` 未被触碰（`main` 仍在 882232ae）。
