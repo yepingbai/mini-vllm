@@ -41264,3 +41264,65 @@ doc 组按 A6 的顺序，在**账本行与九份投影重算之后**重跑：�
 还有一笔必须记：锁的租约是 30 分钟，而这轮在 13:48（age 2863.5 s）就已经超出，是 `python scripts/cycle_guard.py heartbeat --run-id 124747` 把 `age_s` 打回 0 的。租约是这个 guard 的陈旧判定时钟，不是对「工作做完了没有」的断言；把它续上是诚实的，让另一个 agent 在一个还活着的轮次上把锁抢走才不是。
 
 `main` 未被触碰（仍是 `882232ae`），`no_gate` 轮不产出 `versions/vNNN`（`ver=-`），`perf_index=1.0` 只表示**未测量**，`b8_tok_s` 沿用 v011 的冻结值 `78.7643590802359`，不是本轮读数。
+
+### 7.397 两个 arm 的分界是「文件归谁」，不是「坏得多难看」：A27 声明了 `A27-index-board-unreadable` 却从不发出（`scripts/check_evidence.py:3158`）
+
+A27（`def check_index_board`，`scripts/check_evidence.py:3158`，位置本轮未动）读的是看板首屏 `benchmarks/results/dashboard/index.html`：它把 `<section class="kpis">` 里六个 `kpi-value` 单元格抠出来，用归档本身重算其中五个——累计链来自最新 bundle（`:.3f` + `×`）、accepted/total 来自 bundle 数与台账行数、B1/B8/prefill 来自最新**accepted** 行（归档里没有 accepted 行时才退回最新测量行，这就是 `make_dashboard.build_model` 的规则）；第六格是发布提交，见证在 git 不在归档，按设计不绑。docstring 一开始就写着 `Codes: ``A27-index-board-drift`` and ``A27-index-board-unreadable``.`，本轮在 `bf8d8f5c` 上按 AST 复扫，「声明了 `A##-slug` 却从不 `add()`」的真臂还剩 **10 条**，A27 排第一。
+
+**修前它有两族读失败面，而且都不是沉默，是静默或指控错人。**
+
+自己的盘板三个面（本轮让它发声，全部走 `add(rep, "dashboard", "ERROR", "A27-index-board-unreadable", …)`，消息里点名 `index.html`）：
+
+1. `index.html` 打不开（`OSError`，`:3194`）——裸 `return`；
+2. 页面里没有 `<section class="kpis">` 头条条带（`:3198`）——裸 `return`；
+3. 条带里的 `kpi-value` 少于五个（`:3203`）——也裸 `return`，**而且比沉默更糟**：接下来的绑定是按位的，五格页面会把发布提交那一格当成 accepted/total，于是「11 / 1225」被拿去和「11 / 1」比，报出一条看板从来没有过的 drift。变异矩阵里这一条最直白：删掉这处发声，`test_a_strip_with_too_few_cells_is_a_finding_not_a_binding` 立刻以 `IndexError` 红在按位绑定那一行。
+
+另外六个面读的是**别人的文件**，本轮只计数不发声（各加一进 `board_counts[3]`，并把依赖它们的比对整段跳过）：账本目录列不出来（A39 的面）、单行台账解析失败或不是对象（台账读取者的面）、`versions` 根列不出来（`A13-unscanned` 与 A39 的面）、最新 `manifest.json` 读不出或不是对象（`A13-bundle-unreadable` 的面）、`manifest.json` 里没有数字 `cumulative`（A13 的面）。
+
+**为什么这六个面不能顺手一起发**：修前它们不是不发，而是把失败伪装成「归档里没有」。`versions` 根读不出时 `bundles` 塌成 `[]`，`cumulative` 变成 `None`、`accepted / total` 变成 `len(bundles) / len(entries)`＝`0 / N`，于是**一块完全正确的看板**被指控两处漂移：`cumulative: board prints '2.837×', the archive implies '—'` 和 `accepted / total: board prints '1 / 1', the archive implies '0 / 1'`。一行台账坏掉则缩短 pair 的分母；最新 manifest 读不出、或读出来没有数字 `cumulative`，是同一条假漂移的第三、第四条来路。上一轮（A39）刚学到的教训在这里翻了个面：那一轮的病是「声明了却从不发出」，这一轮的病是「发出去了但指控错人」——两者的根都是同一个 arm 分不清「我读不懂」和「它不存在」。
+
+于是本轮只有一条判据，写进 docstring 也写进测试：**两个 arm 的分界是文件归谁，不是它坏得多难看。一块单元格正确的看板，绝不能因为一个不归它管的输入坏掉而被指控漂移；一个它自己读不懂的看板，必须是一条 finding，不能是一次 skip。** 所以「不存在」与「读不懂」必须分开：`index.html` 根本不存在、`versions` 根根本不存在时保持沉默且**不加计数**（`tests/test_check_evidence_ledger.py` 的 T1/T6/T7 建的迷你树就没有看板）；存在却读不出才计数。
+
+**红先**：把 `scripts/check_evidence.py` 换回 `bf8d8f5c` 的字节（sha256 `e6d7399f…` 存档），新测试不动，`tests/test_check_evidence_index_kpis.py` 读 **`10 failed, 8 passed in 0.56s`**——三个发声面与七个计数面全红，五条既有 drift 见证与三条缺席面在修前修后都绿。换回补丁字节（sha256 `d4a10af1…`）后同一文件 **`18 passed in 0.45s`**（7 → 18：把原来钉死旧行为的条带用例改成期望 finding，另加十条）。
+
+**变异矩阵（九处改动，逐处单独还原并比对 sha256）**：
+
+| 变异 | 读数 | 唯一红点 |
+|---|---|---|
+| `emit-open`（去掉打开失败处的发声） | 1 failed, 17 passed | 打不开的页面 |
+| `emit-strip`（去掉缺条带处的发声） | 1 failed, 17 passed | 缺条带的页面 |
+| `emit-cells`（去掉不足五格处的发声） | 1 failed, 17 passed，红在 `IndexError` | 五格页面 |
+| `count-ledger`（去掉账本目录计数） | 1 failed, 17 passed | 账本目录列不出 |
+| `count-row-parse`（去掉坏行计数） | 1 failed, 17 passed | 单行解析失败 |
+| `count-row-type`（去掉非对象行计数） | 1 failed, 17 passed | 单行不是对象 |
+| `count-versions`（去掉 `versions` 根计数） | 1 failed, 17 passed | `versions` 根列不出 |
+| `count-manifest`（去掉最新 manifest 计数） | 2 failed, 16 passed | 解析失败 + 非对象（一处两输入类） |
+| `count-cum-num`（去掉无数字 `cumulative` 计数） | 1 failed, 17 passed | 无数字 `cumulative` |
+
+真树上的读数逐字未变：`index-board: 1 board(s) considered, 5 headline value(s) re-derived (the publish-commit cell is not bound), 5 matched, 0 unreadable`；提交的 `index.html` 六格（`2.837×`、`15.9 tok/s`、`78.8 tok/s`、`902 ms`、`11 / 1225`、`8204d8a2`）在投影重算后仍是六格，`benchmarks/make_dashboard.py:1012-1022` 永远发六格。
+
+**族计数（从源码重新数，不抄上一轮）**：AST 复扫「docstring 声明 `A##-slug` 却从不 `add()`」的真臂，`bf8d8f5c` 上是 **10 条**：A24、A25、A27、A28、A29、A30、A31、A32、A34、A35。修完本条从 10 条降到 9 条。**下一轮第一顺位：A34**（`scripts/check_evidence.py:3990`），其后 A29、A28、A30、A31、A32、A24、A25、A35；A34 排第一的理由不变——它是这一族里剩下最靠前的一条，尽管它报的看板与 A22/A33 有重叠。
+
+**本轮未批但真实的两个变量**（都是「下一轮该单独做」，不是「不行」）：其一，`scripts/run_gate.py:446` 把四轮池化中位数门槛写成了字面量 `median(values) <= 1.0`，而它上面一行的同族门槛读的是 `CONSISTENCY_THRESHOLD`；把字面量绑到常量上是真的可读性/耦合修复、取值不变，但那一行**就是门禁自己的判决表达式**，动它必须单独一轮并配 67 份门禁归档的复算，不能混进正确性轮。其二，有一条提案想加一支新 arm 去「预留 runbook 的节号」，那是另一个变量（新规则），也不是本轮。
+
+**元审计的盲点仍然没补**：`check_arm_docstring_id` 与 `check_arm_id_emission` / `_a273_tags` 只比 arm 前缀（`A27`），所以 docstring 里多许一个 `-unreadable` 伴生 code 对它们完全不可见——把「docstring 里出现的每一个 A-code 都比对一遍」加进去只要一行，上面 9 条会一次全部现形。这条留给规则层，本轮不动它（它本身就是一条独立变量）。
+
+**携带（未批、未变）**：`linear.py:109` 面板计划缓存键不含 shape/stride（正确性，+2.35 µs/步）；`embed_head.py:72` 的 `cache=None` 每步重建 622 MB 面板视图（1.000061）；`attention.py:184-193`/`:343` 的 `-1` 空洞（TIMED 内，需门禁窗口）；`attention.py:355` 每层 `arange`/`key_mask`（1.00205）；容量悬崖（`mirror_seqs=8`、`_BMM_PANELS=8`，M=9 ⇒ 2.22×）；`scheduler.py:179` 无测试的防御分支；A273 声明 A16 却报 A17（`:1958`）；`model_runner.py:418-427` 的不齐批防护；`model_runner.py:271` 的 KV slab 惰性分配。
+
+**已关死的门（不要重复提）**：量化/bf16、oneDNN、THP、packed bmm 操作数、转置权重、RoPE 重写、`torch.compile`、手写 causal attention、prefix cache、池化中位数估计器、mirror 预算钳制、KV-scatter 融合、greedy 采样元数据、`.contiguous()` 去除、融合/分块 argmax、`SamplingParams` 开销、线程/亲和性/OMP 旋钮、scheduler/block-manager 的 Python 工作、`_BMM_PANELS` 8→32、b1 LM-head 面板加宽、block-table 升序 run、M=8 行拆分、容量悬崖、分配器环境变量、split-K GEMV、行拆 GEMV、`is_causal=True` on decode（错，不是平）。
+
+**本轮五条性能车道全由算术关死，不是「没找到」**：宿主侧整条尾巴 0.14 ms/步（102.70 ms/步的 0.14%，index 1.00123；连不可动的 Python 一起归零是 1.00442）；decode attention+KV 整块 7.56 ms（1.02582，其中可删的逐层元数据提升 0.63 ms＝1.00205）；prefill 面板收尾是该 stage 的 9.49%、而该 stage 只占该 case 的 27.1%（in-lane 屋顶 1.0250，现实 1.0229–1.0246，并附一条勘误：沿用的 853.7 ms 与「删掉整段＝1.0304」在这台宿主上不可复现）；b8 页式 KV 散射 1.070 ms（1.0036，结构上限 1.01146，并附勘误：`CLOSED_DOORS #1` 的 5.33 ms 存储代价是同一操作孤立测量的 5 倍高估）；detokenizer 0.0137 ms/步（1.00044，整条输出路径 1.00503）。五条都够不到 1.03，更够不到 1.0423 的四轮 MDE。
+
+### §7.397.G 时间盒与读数
+
+全量 `python -m pytest -q`：**5012 passed, 1 xfailed, 1 warning in 1279.05s (0:21:19)**，日志 `dsh_output/cycle-144436/pytest_full.log`，读数同时写进 `benchmarks/results/gates/144436/no_gate.json` 的 `test_suite`。**这是唯一一次全量运行，也是最终字节上的运行**（本轮没有第一版修法返工：边界判据是先把九个面在纸面上分完，再一次性写进代码）。`5012 = 5001 + 11`，十一个新测试全在既有的 `tests/test_check_evidence_index_kpis.py`（7 → 18），1 个 xfailed 是既有豁免。套件在**门禁目录缺席**时跑（A6）：本轮是 `no_gate`，`benchmarks/results/gates/144436/` 在套件结束之后才落盘，账本行再之后。
+
+红先与变异两笔小账：红先 `0.56s`，九处变异各约 `0.45s`（连跑合计约 4 秒），补丁后同一文件 `0.45s`。
+
+doc 组按 A6 的顺序，在**账本行与九份投影重算之后**重跑（`tests/test_check_evidence.py`、`_doc_links.py`、`_document_references.py`、`_markdown_table.py` 四个读文档/产物的文件）：追加本节之前 **89 passed in 180.40s (0:03:00)**，追加本节之后 **89 passed in 178.90s (0:02:58)**——本节文本没有引出任何告警，`check_evidence.py` 的 WARNINGS 在追加前后都是 521。随后本节改了两句读数（本段的 178.90 与时间盒那一句），在改完的字节上又跑了一次：**89 passed in 179.68s (0:02:59)**；这一次重跑之后的字节只改了本段这一句，没有再跑第四遍——与上一轮同样的处理，如实记在这里。
+
+`python3 scripts/check_evidence.py` 落盘后：**ERRORS: 0 (0 baselined, 0 new); WARNINGS: 521; RESULT: PASS**。追加本节文本前是 521，追加后必须仍是 521——本节刻意不写反引号包裹的脚本路径（A198 会把它当可运行命令），也不写任何版本字面号（A262 要求它真有快照）。
+
+时间盒如实记：锁在 14:44:36 拿到，本节定稿于 15:41 前后（已约 57 分钟），远超 30 分钟的时间盒；锁的释放比本节更晚，那之后的墙钟不写进本节。开销主要在五处：唯一一次全量套件 `1279.05s`（21 分 19 秒，且这台机器比上一轮同规模的 `1255.05s` 更慢）、doc 组两笔（`180.40s` 与追加本节后的那次）、`check_evidence.py` 的四次整跑（含发布前那次 15 条投影陈旧的读数，和发布后回到 0 error 的读数）、以及一次九处变异的矩阵。若把这些全部拿掉，本轮的实际构造与证据时间约 25 分钟——本轮是 `no_gate`，没有门禁、没有微基准，也就没有「测量」可谈。
+
+`main` 未被触碰（仍是 `882232ae`），`no_gate` 轮不产出 `versions/vNNN`（`ver=-`），`perf_index=1.0` 只表示**未测量**，`b8_tok_s` 沿用冻结版本的 `78.7643590802359`，不是本轮读数。
