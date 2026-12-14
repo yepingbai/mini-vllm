@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-14T16:31:48+0800",
+ "generated_at": "2026-12-14T17:27:43+0800",
  "git": {
-  "branch": "bench-dev-improved-154816-agent1",
-  "head_sha": "93ee3323",
-  "head_subject": "Merge bench-dev-improved-144436-agent1: close the A27 front-board fail-open"
+  "branch": "bench-dev-improved-164738-agent1",
+  "head_sha": "812c76bf",
+  "head_subject": "fix(evidence): make A25's declared unreadable code reachable"
  },
  "summary": {
-  "cycles": 1227,
+  "cycles": 1228,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 1.0995477010754384,
@@ -14735,6 +14735,18 @@
    "n": 1227,
    "run_id": "154816",
    "created_at": "2026-12-14T16:31:31+0800",
+   "decision": "rejected",
+   "perf_index": null,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 1228,
+   "run_id": "164738",
+   "created_at": "2026-12-14T17:21:21+0800",
    "decision": "rejected",
    "perf_index": null,
    "cumulative": 2.8371683108159402,
