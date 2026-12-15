@@ -622,3 +622,89 @@ def test_stop_within_the_cap_still_finishes(client):
     ).json()
     assert body["choices"][0]["finish_reason"] == "stop"
     assert stop not in body["choices"][0]["text"]
+
+
+def test_unknown_model_is_refused_on_the_completions_door(client):
+    """A `model` the server does not answer for must not produce a 200.
+
+    ``GET /v1/models/{model_id}`` already refuses an unknown id with 404.  The
+    completion doors used to accept the same string and echo it back in the
+    response body, so a placeholder (``gpt-4o-mini``) or a typo answered 200
+    with ``"model": "gpt-4o-mini"`` while the engine was running a different
+    model: the body asserted something the server was not doing, and the two
+    doors disagreed about the same parameter.
+    """
+    response = client.post(
+        "/v1/completions",
+        json={"model": "gpt-4o-mini", "prompt": "w3 w4", "max_tokens": 2, "temperature": 0},
+    )
+    assert response.status_code == 404, response.text
+    error = response.json()["error"]
+    assert error["type"] == "invalid_request_error"
+    assert "gpt-4o-mini" in error["message"]
+    assert "id" not in response.json()
+
+
+def test_unknown_model_is_refused_before_a_stream_is_opened(client):
+    """The refusal must be a status line, not an SSE frame.
+
+    ``StreamingResponse`` commits the 200 before the first body byte, so a check
+    inside the generator can only ever produce a successful-looking stream.
+    """
+    response = client.post(
+        "/v1/completions",
+        json={
+            "model": "gpt-4o-mini",
+            "prompt": "w3 w4",
+            "max_tokens": 2,
+            "temperature": 0,
+            "stream": True,
+        },
+    )
+    assert response.status_code == 404, response.text
+    assert "data:" not in response.text
+
+
+def test_unknown_model_is_refused_on_the_chat_door(client):
+    response = client.post(
+        "/v1/chat/completions",
+        json={
+            "model": "claude-3-opus",
+            "messages": [{"role": "user", "content": "w3 w4"}],
+            "max_tokens": 2,
+            "temperature": 0,
+        },
+    )
+    assert response.status_code == 404, response.text
+    error = response.json()["error"]
+    assert error["type"] == "invalid_request_error"
+    assert "claude-3-opus" in error["message"]
+
+
+def test_the_served_name_and_its_aliases_still_answer(client, tiny_model):
+    """Back-compat: the served name, the model path, ``default`` and an omitted
+    field are all legitimate ways to address the one model this server hosts."""
+    for model in ("tiny", tiny_model, "default"):
+        body = client.post(
+            "/v1/completions",
+            json={"model": model, "prompt": "w3 w4", "max_tokens": 2, "temperature": 0},
+        )
+        assert body.status_code == 200, (model, body.text)
+        assert body.json()["choices"]
+
+    omitted = client.post(
+        "/v1/completions", json={"prompt": "w3 w4", "max_tokens": 2, "temperature": 0}
+    )
+    assert omitted.status_code == 200
+    assert omitted.json()["model"] == "tiny"
+
+    chat = client.post(
+        "/v1/chat/completions",
+        json={
+            "messages": [{"role": "user", "content": "w3 w4"}],
+            "max_tokens": 2,
+            "temperature": 0,
+        },
+    )
+    assert chat.status_code == 200
+    assert chat.json()["model"] == "tiny"

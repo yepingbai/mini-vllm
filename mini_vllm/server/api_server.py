@@ -423,8 +423,7 @@ def create_app(
 
     @app.get("/v1/models/{model_id}")
     async def get_model(model_id: str):
-        if model_id not in (served_model_name, engine.model_path, "default"):
-            raise HTTPException(status_code=404, detail=f"model {model_id!r} not found")
+        _refuse_unknown_model(model_id)
         return {
             "id": served_model_name,
             "object": "model",
@@ -495,9 +494,34 @@ def create_app(
                 )
         return {"text": tokenizer.decode(body.tokens, skip_special_tokens=body.skip_special_tokens)}
 
+    def _refuse_unknown_model(requested: str | None) -> None:
+        """Refuse a client-supplied ``model`` this server does not answer for.
+
+        ``get_model`` has always answered an unknown id with ``404``, but the two
+        completion doors computed ``body.model or served_model_name`` and echoed
+        whatever arrived into the response body: a placeholder such as
+        ``gpt-4o-mini``, or a mistyped model name, produced a 200 whose ``model``
+        field named a model this process is not running.  The same parameter
+        therefore meant two different things on three doors, and a client that
+        branched on ``response["model"]`` was told a falsehood it could not
+        detect.  One predicate shared by all three doors keeps the semantics
+        single.
+
+        The accepted set is exactly ``get_model``'s -- the served name, the model
+        path, and ``"default"`` -- so the aliases keep working.  Raising in the
+        handler, not inside an SSE generator, matters: ``StreamingResponse``
+        commits its 200 before the first body byte, so a check made later could
+        only ever produce a successful-looking stream.
+        """
+        if requested is None:
+            return
+        if requested not in (served_model_name, engine.model_path, "default"):
+            raise HTTPException(status_code=404, detail=f"model {requested!r} not found")
+
     # -------------------------------------------------------------- completions
     @app.post("/v1/completions")
     async def create_completion(body: CompletionRequest):
+        _refuse_unknown_model(body.model)
         prompts = _normalize_prompts(body.prompt)
         if not prompts:
             raise HTTPException(status_code=400, detail="prompt must not be empty")
@@ -672,6 +696,7 @@ def create_app(
     # ----------------------------------------------------------- chat interface
     @app.post("/v1/chat/completions")
     async def create_chat_completion(body: ChatCompletionRequest):
+        _refuse_unknown_model(body.model)
         if not body.messages:
             raise HTTPException(status_code=400, detail="messages must not be empty")
 
