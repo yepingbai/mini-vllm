@@ -622,3 +622,68 @@ def test_stop_within_the_cap_still_finishes(client):
     ).json()
     assert body["choices"][0]["finish_reason"] == "stop"
     assert stop not in body["choices"][0]["text"]
+
+
+def test_explicit_max_tokens_beyond_the_window_is_refused(client):
+    """``prompt_len + max_tokens > max_model_len`` is a client error, not a truncation.
+
+    The prompt side of the sum is bounded (in ``create_completion`` and in
+    ``create_chat_completion``) but the ``max_tokens`` side was not, so the request was admitted with a
+    200 and the engine silently shrank it to the remaining window
+    (``scheduler.py:236`` ``length_limit = min(max_tokens, max_model_len - prompt)``)
+    while still reporting ``finish_reason="length"`` -- the same value that means
+    "you got the cap you asked for".  The caller cannot tell the two apart.
+    """
+    too_many = client.post(
+        "/v1/completions",
+        json={"prompt": "w1 w2 w3 w4 w5", "max_tokens": 1000, "temperature": 0},
+    )
+    assert too_many.status_code == 400, too_many.text
+    error = too_many.json()["error"]
+    assert error["type"] == "invalid_request_error"
+    assert "max_tokens" in error["message"]
+    assert "max_model_len" in error["message"]
+
+
+def test_explicit_max_tokens_is_refused_before_a_stream_is_opened(client):
+    """Same refusal on the streaming door, before the 200 status line is committed."""
+    with client.stream(
+        "POST",
+        "/v1/completions",
+        json={
+            "prompt": "w1 w2 w3 w4 w5",
+            "max_tokens": 1000,
+            "temperature": 0,
+            "stream": True,
+        },
+    ) as response:
+        assert response.status_code == 400
+
+
+def test_chat_explicit_max_tokens_beyond_the_window_is_refused(client):
+    """The chat door bounds ``max_tokens`` against the templated prompt length."""
+    response = client.post(
+        "/v1/chat/completions",
+        json={
+            "messages": [{"role": "user", "content": "w1 w2 w3 w4 w5"}],
+            "max_tokens": 1000,
+            "temperature": 0,
+        },
+    )
+    assert response.status_code == 400, response.text
+    assert "max_tokens" in response.json()["error"]["message"]
+
+
+def test_max_tokens_that_still_fits_the_window_is_accepted(client):
+    """Boundary guard: an explicit cap that fits exactly must keep its 200.
+
+    The omitting-the-field path is deliberately untouched (the default 256 is
+    clamped by the engine, as before), so this test also covers the default.
+    """
+    fits = client.post(
+        "/v1/completions",
+        json={"prompt": "w1 w2 w3 w4 w5", "max_tokens": 8, "temperature": 0},
+    )
+    assert fits.status_code == 200
+    default = client.post("/v1/completions", json={"prompt": "w1 w2 w3 w4 w5", "temperature": 0})
+    assert default.status_code == 200

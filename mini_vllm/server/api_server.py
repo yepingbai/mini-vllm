@@ -135,6 +135,41 @@ def _refuse_unreachable_stop_ids(engine, stop_token_ids: list[int] | None) -> No
         )
 
 
+def _refuse_max_tokens_beyond_window(
+    length: int, requested: int | None, max_model_len: int
+) -> None:
+    """Reject an explicit ``max_tokens`` that cannot fit next to the prompt.
+
+    Both doors bounded the *prompt* side of the window (the ``length`` check in
+    ``create_completion`` and the ``prompt_ids`` check in
+    ``create_chat_completion``) but neither bounded ``max_tokens``.  A
+    request whose prompt plus cap overflowed ``max_model_len`` was admitted
+    with a 200, and the engine then shrank the cap to whatever room was left
+    (``scheduler.py:236``: ``length_limit = min(params.max_tokens,
+    self.max_model_len - seq.num_prompt_tokens)``) while still returning
+    ``finish_reason="length"`` -- the same value that reports "you got the cap
+    you asked for".  A caller asking for 32 tokens with 4 left was told its
+    request had been honoured.
+
+    The refusal is deliberately limited to an *explicit* ``max_tokens``.  When
+    the field is omitted the server default (256) is still clamped by the
+    engine, exactly as before: a short test window must stay usable without
+    every default request needing a 400.
+    """
+    if requested is None:
+        return
+    if length + requested <= max_model_len:
+        return
+    raise HTTPException(
+        status_code=400,
+        detail=(
+            f"prompt has {length} tokens and max_tokens is {requested}, which needs "
+            f"{length + requested} tokens but max_model_len is {max_model_len}; "
+            "shorten the prompt or lower max_tokens"
+        ),
+    )
+
+
 def _unauthorized(detail: str = "invalid or missing API key") -> JSONResponse:
     return JSONResponse(
         status_code=401,
@@ -537,6 +572,7 @@ def create_app(
                     status_code=400,
                     detail=f"prompt has {length} tokens, max_model_len is {max_model_len}",
                 )
+            _refuse_max_tokens_beyond_window(length, body.max_tokens, max_model_len)
 
         params = _build_sampling_params(body, default_max_tokens, body.stop, body.stop_token_ids)
         _refuse_unreachable_stop_ids(engine, body.stop_token_ids)
@@ -686,6 +722,9 @@ def create_app(
                 status_code=400,
                 detail=f"prompt has {len(prompt_ids)} tokens, max_model_len is {max_model_len}",
             )
+        _refuse_max_tokens_beyond_window(
+            len(prompt_ids), body.effective_max_tokens, max_model_len
+        )
 
         params = _build_sampling_params(
             body,
