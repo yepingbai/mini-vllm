@@ -17,10 +17,11 @@
  "skipped": 0,
  "xfailed": 1,
  "published": {
-  "final_head": "b30b084acdfd21179a74fd7bf602a214464fb961",
-  "final_tree": "d35991228f8bf1d05a4f704e219111231560b25d",
+  "final_head": "cd95449623d43d0e9ed348173010f4ad943695f7",
+  "final_tree": "89f69415f7c1bff0a0baebfa5e4382d1d7aa734c",
   "refs_containing": [
-   "refs/heads/bench-dev-improved-024501-agent1"
+   "refs/heads/bench-dev-improved-024501-agent1",
+   "refs/remotes/origin/bench-dev-improved-024501-agent1"
   ],
   "contract": "run-tree-sha/1"
  }

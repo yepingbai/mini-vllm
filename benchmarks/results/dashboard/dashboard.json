@@ -1,9 +1,9 @@
 {
- "generated_at": "2026-12-16T03:53:50+0800",
+ "generated_at": "2026-12-16T03:55:58+0800",
  "git": {
   "branch": "bench-dev-improved-024501-agent1",
-  "head_sha": "b30b084a",
-  "head_subject": "cycle 024501: read pytest's errors count in the ledger writer (no_gate)"
+  "head_sha": "cd954496",
+  "head_subject": "cycle 024501: publish the derived artifacts and the run-tree stamp"
  },
  "summary": {
   "cycles": 1250,
