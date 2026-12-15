@@ -13,8 +13,8 @@
  "artifact": "benchmarks/results/gates/063518/pytest.json",
  "gate_dir_absent": true,
  "published": {
-  "final_head": "088c4cb84e772ee707e4aa976cf603200b1a4d36",
-  "final_tree": "917c6e308748bc84263e60bd19b73f1512821059",
+  "final_head": "52ae3ebc5ead1fab8990b59bfc7ef9d74b9a9b79",
+  "final_tree": "8ae6daea5dc617eb5266e1216f48847885df34b0",
   "refs_containing": [
    "refs/heads/bench-dev-improved-063518-agent1",
    "refs/remotes/origin/bench-dev-improved-063518-agent1"

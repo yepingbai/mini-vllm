@@ -1,9 +1,9 @@
 {
- "generated_at": "2026-12-16T07:42:14+0800",
+ "generated_at": "2026-12-16T07:42:22+0800",
  "git": {
   "branch": "bench-dev-improved-063518-agent1",
-  "head_sha": "088c4cb8",
-  "head_subject": "cycle 063518: republish after the runbook wording fix"
+  "head_sha": "52ae3ebc",
+  "head_subject": "cycle 063518: the warning-disclosure bullet must not quote a flag run_gate.py lacks"
  },
  "summary": {
   "cycles": 1250,
