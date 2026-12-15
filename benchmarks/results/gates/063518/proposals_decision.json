@@ -1,0 +1,44 @@
+{
+ "cycle": "063518",
+ "base_sha": "95232118eec702b38770cc899fe82a3aa8cf59ee",
+ "approved": {
+  "id": "063518-l8-a321-no-gate-witness-binding",
+  "proposal_id": "063518-l8-a321-no-gate-witness-binding",
+  "lane": "release engineering",
+  "cycle": "063518",
+  "tl_approval": "APPROVED:063518-l8-a321-no-gate-witness-binding",
+  "why": "Approved lane 8 over the one other viable unit (lane 7, non-integer prompt-id coercion) and six units that abstained or were measured null, for three reasons. (1) No lane produced a gate-visible perf lever this round, and each closure is now quantified rather than asserted: the scheduler lane's entire removable per-step cost is 0.044 ms against a 99.69 ms b8 step, so its ceiling is 1.0096 on the index -- inside the 0.97-1.03 A/A null band (lane 1); the linear 9-16-row dispatch cliff is a real 1.63x body difference (109.27 vs 62.35 ms) but the gate's b8 case never lands in those rows, so it scores 1.000 and the best b8-wide reconstruction is 1.020-1.023, under the 4-round MDE 1.0423, and it duplicates the panel door already closed at docs/CLOSED_DOORS.md:12 (lane 3); the mirror-row holes are the biggest measured lever (14.921 vs 0.422 ms/step, 205 MB copied, 15-19 ms of the ~112 ms b8 step) but they only form when rows are non-identity, which decode_b8 never produces, and the fix has a silent-wrong-logits failure mode the gate cannot see (lane 4); the prefix-share path is bit-identical over 521 configurations and the gate always runs with --no-prefix-cache (lane 2); the UTF-8 boundary defect has 0/24 end-to-end hits and its fix would sit inside GATE_TIMED_ROOTS for a 1.000 measurement (lane 5); the endpoint CI erratum is exact but can only be corrected by retro-editing an archived gate artifact (lane 6). (2) Between the two remaining correctness-shaped candidates, A321 closes a hole in the release process's own evidence chain, which is the thing every other claim leans on: a no-gate row could today point at a witness that does not exist, contradicts its perf_index, or claims a timed-path hit with an empty intersection, and no arm would notice. (3) It is safe to land on an append-only archive: the arm was run against all 1,248 ledger rows before approval and reports 0 findings, because 311/311 witness pointers resolve and every resolvable witness agrees with its row on all four bound fields; the base_sha clause was deliberately left unbound after probing found 77 legitimate lineage-sha witnesses, and that gap is disclosed in the arm docstring rather than shipped as 77 immutable errors.",
+  "changed_files_expected": [
+   "scripts/check_evidence.py",
+   "tests/test_check_evidence_no_gate_witness_binding.py"
+  ]
+ },
+ "tl_approval": "APPROVED:063518-l8-a321-no-gate-witness-binding",
+ "one_variable": "whether a no-gate ledger row and the witness file its timed_path_proof points at are held to one claim: the arm resolves each path-shaped pointer, requires it to be a JSON object, and requires agreement on timed_path_untouched, perf_index and run_id, with a row that says timed_path_untouched false additionally required to be witnessed by a non-empty timed_path_intersection; every no-gate row in the archive must keep its current verdict",
+ "lanes": 8,
+ "filed": 8,
+ "viable": [
+  "063518-l7-prompt-ids-silently-coerced-from-non-integers",
+  "063518-l8-a321-no-gate-witness-binding"
+ ],
+ "abstained": [
+  "063518-l1-scheduler-lane-ceiling-null",
+  "063518-l2-prefix-share-e2e-closure",
+  "063518-l3-b8-linear-m8-sgemm-ceiling",
+  "063518-l4-mirror-row-compaction",
+  "063518-l5-prompt-boundary-utf8-detok",
+  "063518-l6-endpoint-ci-is-aa-envelope-not-t-interval"
+ ],
+ "rejected": {
+  "063518-l1-scheduler-lane-ceiling-null": "measured null, carried: the lane's whole removable per-step cost is 0.044 ms against a 99.69 ms b8 step, ceiling 1.0096 on the index, inside the A/A null band",
+  "063518-l2-prefix-share-e2e-closure": "measurement-only closure, carried: 521/521 configurations bit-identical and the gate always runs --no-prefix-cache, so any change scores 1.000",
+  "063518-l3-b8-linear-m8-sgemm-ceiling": "perf ceiling below the bar, carried: 1.63x body (109.27 vs 62.35 ms) on 9-16 rows the gate never draws, best index 1.020-1.023 < MDE 1.0423, and a duplicate of docs/CLOSED_DOORS.md:12",
+  "063518-l4-mirror-row-compaction": "non-ledger, deferred with numbers: 14.921 vs 0.422 ms/step and 205 MB copied, but the holes only form on non-identity rows the gate never produces, and a compaction bug is silent-wrong-logits",
+  "063518-l5-prompt-boundary-utf8-detok": "latent defect, carried: 0/24 end-to-end hits and the fix would land inside GATE_TIMED_ROOTS while still measuring 1.000",
+  "063518-l6-endpoint-ci-is-aa-envelope-not-t-interval": "record-only, not admissible: the arithmetic is exact (pstdev 0.046571 vs stdev 0.053776, half-width 0.1020 = 1.96 x 2.6pp envelope) but correcting it requires retro-editing archived gates/204001",
+  "063518-l7-prompt-ids-silently-coerced-from-non-integers": "viable correctness, carried: [1.0,2.0] and [True,False] answer 200 bit-identically to [1,2] and [1,0] while [1.5] is a 400 naming prompt.str; queued behind this round's evidence-integrity unit"
+ },
+ "why_not_lane7": "lane 7 is a genuine one-value-two-answers defect and would have been the pick in a round with no other viable unit. It lost narrowly: its blast radius is a client-input-hygiene coercion on a request that is already legal after coercion, while A321 guards the chain of evidence that every accepted verdict is built from. It is carried with its three measured shapes so the next correctness round starts from a repro rather than from a hypothesis.",
+ "timed_path": "only scripts/check_evidence.py and tests/test_check_evidence_no_gate_witness_binding.py change; GATE_TIMED_ROOTS is (mini_vllm, benchmarks/bench_gate.py, scripts/run_gate.py, benchmarks/golden), so the intersection is empty and timed_path_untouched stays true -- benches/bench_gate.py's sha256 is still the frozen 662ccd3e0be6eb8cf3df9ec81dd51c534f110f6720eb23604953f4dabc716523",
+ "decision_rationale": "no gate, no variable: this is a zero-tok/s evidence-integrity round, so perf_index is 1.0 by construction and is recorded as NOT MEASURED rather than as parity"
+}

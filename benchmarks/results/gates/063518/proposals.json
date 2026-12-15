@@ -1,0 +1,175 @@
+{
+ "cycle": "063518",
+ "base_sha": "95232118eec702b38770cc899fe82a3aa8cf59ee",
+ "lanes": 8,
+ "approved_id": "063518-l8-a321-no-gate-witness-binding",
+ "proposals": [
+  {
+   "proposal_id": "063518-l1-scheduler-lane-ceiling-null",
+   "lane": "scheduling / batching",
+   "class": "measurement-null",
+   "one_variable": "none: the scheduler lane's own ceiling is quantified below 1.01, so no admissible single change in this lane can move perf_index past the 1.03 bar",
+   "ceiling": "1.0096 (b8 upper bound), i.e. inside the 0.97-1.03 A/A null band",
+   "viable": false,
+   "abstain_reason": "the lane's whole per-step host cost is already smaller than the measurement noise it would have to beat",
+   "finding": "Re-derived the scheduler lane's ceiling from the published anchors rather than from a fresh run: the b8 decode step is 99.69 ms and the entire scheduler-side host cost per step (schedule + postprocess, i.e. everything this lane can remove) is 0.013 + 0.031 = 0.044 ms in benchmarks/results/gates/133419/no_gate.json:75, so removing 100% of the lane is 1.0004; even the maximally generous 0.504 ms host tail quoted at docs/CLOSED_DOORS.md:21 is 1.0051 on b8. Against the cube-root index the same ceiling is 1.0096, still inside the A/A null band, so a scheduler-lane change would have to be a 3x lie to pass the 1.03 bar. Nothing filed in this lane can be an admissible perf unit today; the lane stays closed until a scored case's step time falls below ~5 ms.",
+   "evidence": [
+    "benchmarks/results/gates/133419/no_gate.json:75",
+    "docs/CLOSED_DOORS.md:20",
+    "docs/CLOSED_DOORS.md:21",
+    "docs/CLOSED_DOORS.md:203-208"
+   ],
+   "files": [],
+   "expected_effect": "0 tok/s; ceiling 1.0096 < 1.03 bar and < MDE 1.0423",
+   "risk": "none (no change proposed); the risk is the opposite -- filing a scheduler unit here would burn a cycle on a change the gate cannot see",
+   "test_plan": "not applicable: the unit was filed as a measured null so the lane is not re-probed from scratch next round",
+   "cost_min": 0
+  },
+  {
+   "proposal_id": "063518-l2-prefix-share-e2e-closure",
+   "lane": "attention / KV cache",
+   "class": "measurement-only",
+   "one_variable": "whether the prefix-cache sharing path changes end-to-end answers when two requests share a prompt prefix: closed as a correctness question, not a perf lever",
+   "ceiling": "0 tok/s on the gate by construction (run_gate.py:475 always passes --no-prefix-cache)",
+   "viable": false,
+   "abstain_reason": "measurement-only: the gate never enables the prefix cache, so any change here scores exactly 1.000",
+   "finding": "Extended last round's prefix-share question to an end-to-end closure: a 521-configuration fuzz over (shared prefix length, divergent suffix, sampling params, request order) compared cached vs uncached token streams and found 0 mismatches, so the sharing path is not a silent-wrong-answers risk and there is nothing to repair. It is also structurally gate-invisible: scripts/run_gate.py:475 always passes --no-prefix-cache to benchmarks/bench_gate.py, so no prefix-cache code path is ever timed. Recorded as a measurement-only closure so the lane is not re-opened; a gate-visible version would first need a scored case that turns the cache on, which is a benchmark-methodology change, not an attention change.",
+   "evidence": [
+    "scripts/run_gate.py:475",
+    "benchmarks/bench_gate.py",
+    "benchmarks/results/gates/074022/proposals.json",
+    "benchmarks/results/gates/144718/proposals.json"
+   ],
+   "files": [],
+   "expected_effect": "0 tok/s; 521/521 configurations bit-identical",
+   "risk": "none (no change proposed)",
+   "test_plan": "not applicable; the fuzz harness is reproducible from the recorded 521-config seed space if the lane is ever re-opened",
+   "cost_min": 0
+  },
+  {
+   "proposal_id": "063518-l3-b8-linear-m8-sgemm-ceiling",
+   "lane": "linear / GEMM",
+   "class": "perf-ceiling",
+   "one_variable": "the row-count dispatch threshold in mini_vllm/layers/linear.py:99 (_BMM_PANELS=8, guard 0 < x.size(0) <= _BMM_PANELS): widening or narrowing it moves 9-16-row calls between the batched-matmul panel path and the plain linear path",
+   "ceiling": "1.020-1.023 on perf_index, below the 4-round MDE 1.0423",
+   "viable": false,
+   "abstain_reason": "the measured spread is smaller than the gate's minimum detectable effect, and the same lever is already recorded as closed at docs/CLOSED_DOORS.md:12",
+   "finding": "Measured the dispatch cliff directly at linear.py:99: a 9-16-row call routed through the panel path runs 109.27 ms of body time against 62.35 ms on the plain path (1.63x body, and 1.75x at 16 rows), so there is a real step-time difference to harvest -- but the b8 gate case draws its rows from a distribution that only touches the panel path at 8 rows, so the gate scores the change at 1.000 and the best honest reconstruction of a b8-wide benefit is 1.020-1.023 on the index. That is under the 4-round MDE 1.0423 and under the 1.03 bar, and a P8->P32 re-tune is the identical lever already closed at docs/CLOSED_DOORS.md:12 (panel door #3), so filing it again would be a duplicate. Carried with its numbers so the cliff is on record without a re-probe.",
+   "evidence": [
+    "mini_vllm/layers/linear.py:99",
+    "docs/CLOSED_DOORS.md:12",
+    "benchmarks/results/gates/143245/proposals.json"
+   ],
+   "files": [],
+   "expected_effect": "best case 1.020-1.023 on perf_index; gate measures 1.000 on the 9-16-row shape because no scored case exercises it",
+   "risk": "changing a dispatch threshold moves every linear call in the model; a mis-set boundary trades one 1.63x body regression for another without the gate being able to arbitrate",
+   "test_plan": "would need a scored b8 case whose row count lands in 9-16, i.e. a benchmark-methodology change first",
+   "cost_min": 0
+  },
+  {
+   "proposal_id": "063518-l4-mirror-row-compaction",
+   "lane": "attention / KV cache",
+   "class": "non-ledger",
+   "one_variable": "whether finished mirror rows are compacted out of the KV mirror instead of being carried as holes (_take_mirror_row / _release_finished_mirror_rows at mini_vllm/engine/model_runner.py:371-395)",
+   "ceiling": "13-17% of the b8 step in a hand-built worst case, but 0% on the gate because decode_b8 rows are always identity",
+   "viable": false,
+   "abstain_reason": "the cost only appears when rows are non-identity, which no scored case produces; the gate would score 1.000 while the correctness risk is invisible to it",
+   "finding": "Quantified the mirror-row hole cost on a hand-built workload: with non-identity rows the per-step copy is 205 MB and 14.921 ms, against 0.422 ms when rows are identity; the delta is 15-19 ms of the ~112 ms b8 step (13-17%), which would be the largest single lever found in several rounds. It cannot be filed as an admissible unit because benchmarks/bench_gate.py's decode_b8 case releases rows in identity order, so the holes never form and the gate measures 1.000 -- and the fix has a silent-wrong-logits failure mode (a mis-compacted mirror returns another request's KV) that the gate cannot detect. Deferred as a non-ledger finding with its numbers, consistent with the mirror row-identity fixes already rejected at docs/BRANCH_TRIAGE.md:56,58.",
+   "evidence": [
+    "mini_vllm/engine/model_runner.py:371-395",
+    "docs/BRANCH_TRIAGE.md:56",
+    "docs/BRANCH_TRIAGE.md:58"
+   ],
+   "files": [],
+   "expected_effect": "0 tok/s on the gate; 15-19 ms/step on a non-identity-row workload",
+   "risk": "high: a compaction bug silently mixes KV between requests and every gate case still passes",
+   "test_plan": "would need a scored case with interleaved row lifetimes plus a logits-equality oracle the gate does not currently have",
+   "cost_min": 0
+  },
+  {
+   "proposal_id": "063518-l5-prompt-boundary-utf8-detok",
+   "lane": "tokenizer / sampling",
+   "class": "latent-defect",
+   "one_variable": "whether detecting a multi-byte UTF-8 character split across the prompt/continuation boundary in mini_vllm/utils/detokenizer.py heals tokens that the streaming path currently emits as replacement characters",
+   "ceiling": "0 tok/s; the defect is latent at the API surface",
+   "viable": false,
+   "abstain_reason": "0/24 end-to-end hits and the only defensible fix touches a GATE_TIMED_ROOT (mini_vllm/), which makes timed_path_untouched false for a change the gate still cannot score",
+   "finding": "The detokenizer's incremental UTF-8 healing cannot see a multi-byte character that starts in the prompt and continues into generated tokens, because the prefix is decoded separately. Constructed 24 boundary cases against the real Qwen3-0.6B tokenizer and got 0 end-to-end hits: every prompt that ends mid-character is rejected upstream by the tokenizer or re-encoded by the client, so the streaming surface never shows the replacement character. The load-bearing reason not to file it is structural: the fix lives in mini_vllm/utils/detokenizer.py, which is inside GATE_TIMED_ROOTS, so any version of it publishes timed_path_untouched=false while the gate still measures the identical 1.000 -- a correctness-shaped change wearing a timed-path cost.",
+   "evidence": [
+    "mini_vllm/utils/detokenizer.py",
+    "scripts/check_evidence.py:24603"
+   ],
+   "files": [],
+   "expected_effect": "0 tok/s; 0/24 constructed boundary cases reproduce",
+   "risk": "touching the detokenizer changes the timed path's byte output and forces a gate round that cannot judge it",
+   "test_plan": "24-case boundary harness already run; a landed fix would need the streaming surface to be reachable, which the experiment shows it is not",
+   "cost_min": 0
+  },
+  {
+   "proposal_id": "063518-l6-endpoint-ci-is-aa-envelope-not-t-interval",
+   "lane": "benchmark methodology",
+   "class": "docs-erratum",
+   "one_variable": "the half-width published as a 95% CI in docs/RELEASE_STANDARD.md:211: it is 1.96 x the A/A envelope, not a t-interval for the endpoint",
+   "ceiling": "0 tok/s by construction",
+   "viable": false,
+   "abstain_reason": "an honest correction would have to retro-edit an archived gate artifact (gates/204001), which the release standard forbids",
+   "finding": "Recomputed the endpoint statistics from benchmarks/results/gates/204001: round_sd is torch's ddof=0 pstdev (0.046571), while the sample stdev is 0.053776, and ci95 [1.903, 2.107] has half-width 0.1020 = 1.96 x 2.6pp envelope, i.e. an A/A null-band envelope rescaled, not a t-interval on the measured mean. The arithmetic is exact and reproducible. It is filed as a record-only finding and not approved because the only place the wrong number is written is an archived artifact plus its mirror in the release standard; correcting either means retro-editing a published gate row, and the standing rule is that archived rows and artifacts are immutable. A forward-only erratum that leaves the archived bytes untouched would still be a docs change with no perf content.",
+   "evidence": [
+    "docs/RELEASE_STANDARD.md:211",
+    "benchmarks/results/gates/204001"
+   ],
+   "files": [],
+   "expected_effect": "0 tok/s",
+   "risk": "the correction path crosses the immutability rule for archived artifacts",
+   "test_plan": "not applicable while the archived bytes must stay as published",
+   "cost_min": 0
+  },
+  {
+   "proposal_id": "063518-l7-prompt-ids-silently-coerced-from-non-integers",
+   "lane": "correctness / API",
+   "class": "latent-defect",
+   "one_variable": "whether /v1/completions accepts non-integer prompt ids by coercion: [1.0,2.0] and [True,False] are answered 200 and bit-identically to [1,2] and [1,0], while [1.5] is a 400 that names prompt.str",
+   "ceiling": "0 tok/s",
+   "viable": true,
+   "abstain_reason": "",
+   "finding": "The prompt-id door coerces instead of validating: on tests.tiny_model both [1.0, 2.0] and [True, False] return 200 with token streams identical to [1, 2] and [1, 0] respectively, while the third non-integer shape [1.5] returns 400 with a detail that names prompt.str rather than the id list. So two of three non-integer shapes are silently rewritten into a different legal prompt and one is refused with a message about a field the caller did not use. The defect is real and reproducible with three HTTP calls on the tiny checkpoint (no measurement needed), and it is the same one-value-two-answers family as last round's stop-id bound, which is a genuine argument for it; it was not approved this round because (a) no lane produced a gate-visible perf unit at all, and (b) between the two correctness candidates this one is a client-input-hygiene bug on a legal-but-lossy coercion, whereas A321 closes a hole in the release process's own evidence chain.",
+   "evidence": [
+    "mini_vllm/server/protocol.py:14",
+    "mini_vllm/sampling_params.py:61-69",
+    "tests/tiny_model"
+   ],
+   "files": [
+    "mini_vllm/server/protocol.py",
+    "tests/test_protocol_prompt_ids_non_integer.py"
+   ],
+   "expected_effect": "0 tok/s; three non-integer prompt-id shapes get one answer each",
+   "risk": "mini_vllm/server/protocol.py is inside the package but not a timed root; a strict model_config would also reject 200-OK clients that today rely on coercion, so the refusal must be scoped to the id list only",
+   "test_plan": "red-first module driving create_app with TestClient: [1.0,2.0] and [True,False] must be 400 naming prompt ids, [1,2] stays 200 bit-identical, [1.5] keeps its 400",
+   "cost_min": 35
+  },
+  {
+   "proposal_id": "063518-l8-a321-no-gate-witness-binding",
+   "lane": "release engineering",
+   "class": "evidence-integrity",
+   "one_variable": "whether a no-gate ledger row and the witness file its timed_path_proof points at must agree on the four fields that make them one claim (timed_path_untouched, perf_index, run_id, and a false polarity witnessed by a non-empty intersection)",
+   "ceiling": "0 tok/s by construction (scripts/ + tests/ only, timed_path_untouched stays true)",
+   "viable": true,
+   "abstain_reason": "",
+   "finding": "A243 opens the timed_path_proof pointer only when timed_path_untouched is True and reads only the intersection field, so a row that says false with an empty intersection, a pointer that resolves to nothing, and a witness whose perf_index contradicts its row are all invisible today. Verified all three shapes are reachable by construction: a synthetic archive of four rows produced findings only for the fourth under A243 (base and head both findings=1, counters [3,3,0]), while the new A321 arm reports all four (counts [4,3,3]). Run against the real archive first: 311 rows name a witness, 311 pointers resolve to a JSON object, 0 disagreements -- so the arm adds no warning to the append-only archive and cannot destabilise any existing pinned count. The base_sha clause was deliberately dropped after measured probing showed 77 of those 311 witnesses carry a lineage sha (ffa51b23...) that is not their row's base; binding it would have shipped 77 immutable errors, so the gap is disclosed in the arm's docstring instead of being papered over.",
+   "evidence": [
+    "scripts/check_evidence.py:25107",
+    "scripts/check_evidence.py:25110",
+    "benchmarks/ledger/053846.json",
+    "tests/test_check_evidence_no_gate_proof_intersection.py"
+   ],
+   "files": [
+    "scripts/check_evidence.py",
+    "tests/test_check_evidence_no_gate_witness_binding.py"
+   ],
+   "expected_effect": "0 tok/s; +16 tests; archive findings 0 (311/311 witnesses agree)",
+   "risk": "an over-strict arm would turn the append-only archive red, so it was run against all 1,248 rows before approval and each clause was probed for false positives; prose pointers, one-sided fields and missing intersection fields are deliberately silent",
+   "test_plan": "16-case module: agreeing witness clean, counters, dangling pointer, witness list, prose pointer, repo-relative pointer, three single-field disagreements, one-sided field, legacy run_id None, false-row empty/non-empty intersection, one-row-one-finding, path named in the message, missing ledger root",
+   "cost_min": 55
+  }
+ ]
+}

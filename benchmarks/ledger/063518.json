@@ -1,0 +1,49 @@
+{
+  "schema_version": 1,
+  "run_id": "063518",
+  "created_at": "2026-12-16T07:25:26+0800",
+  "branch": "bench-dev-improved-063518-agent1",
+  "proposal_id": "063518-l8-a321-no-gate-witness-binding",
+  "agent": "agent1",
+  "tl_approval": "APPROVED:063518-l8-a321-no-gate-witness-binding",
+  "tl_signoff": "REJECTED",
+  "decision": "rejected",
+  "reason": "no_gate: the approved unit is a read-only evidence-integrity arm, so perf_index 1.0 is NOT MEASURED, not parity",
+  "notes": "A321 binds a no-gate row to its witness on timed_path_untouched/perf_index/run_id plus a false row's non-empty intersection; 0 findings on all 1,248 archived rows (counts 311/311/0); base_sha clause deliberately unbound and disclosed (77 lineage-sha witnesses).",
+  "kind": "no_gate",
+  "config": null,
+  "provenance": null,
+  "rounds": null,
+  "model": {
+    "path": null,
+    "sha256": null
+  },
+  "gate_artifact": "benchmarks/results/gates/063518/no_gate.json",
+  "perf_index": 1.0,
+  "candidate": null,
+  "baseline": null,
+  "metrics": null,
+  "accuracy": {
+    "passed": null,
+    "exact": null,
+    "total": null,
+    "token_agreement": null,
+    "mode": null,
+    "git_commit": null,
+    "model_sha256": null,
+    "golden_sha256": null,
+    "invalid_token_ids": null
+  },
+  "failure_reasons": [],
+  "gates": {
+    "G0_scope": true,
+    "G1_tests": true,
+    "G2_accuracy": false,
+    "G3_performance": false,
+    "G4_reproducibility": null,
+    "G5_review": false,
+    "G6_merge": false
+  },
+  "main_touched": false,
+  "gate_duration_s": null
+}

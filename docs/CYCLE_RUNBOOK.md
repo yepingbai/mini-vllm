@@ -43215,3 +43215,84 @@ A319 的 `measurement_only_change` 这一轮**不申领**：它只授权 `benchm
 #### 7.420.H 时间盒披露
 
 锁在 **13:58** 前后取得（TTL 30 分钟，全程 heartbeat），这一轮同样**跑过了 10 分钟的时间盒**：超出的是整轮套件 + publish + 文档组 + 审计。套件那一段里**没有**并行跑任何门禁或微基准。**没有为了塞进时间盒而跳过任何一步**：红面是先冻结 HEAD 的 `llm_engine.py` 实跑出 5 failed 再换回；`timed_path_untouched=false` 是对着 `GATE_TIMED_ROOTS` 和 `git diff` 现看的；`changed_files` 是四次落盘之后现算的。
+
+### 7.421 cycle 063518（no_gate：no-gate 账本行与它指向的见证件可以各说各话，而归档里没有一条臂看得见）
+
+轮次号 `063518`，分支 `bench-dev-improved-063518-agent1`，base `95232118eec702b38770cc899fe82a3aa8cf59ee`（`prerelease`，135806 合并后的 dashboard 提交）。裁决 **`rejected`**（`no_gate` 约定：`perf_index 1.0` = **未测量**，`failure_reasons: []`，`b8_tok_s` 是 v011 冻结档水平而不是本轮测量，`ver=-`），`main` 未动（仍在 `882232ae`）。八条车道全部返回：**零条**拿到门禁可见的性能变量（每一条的闭包都带数字），两条交了零 tok/s 的正确性/证据单位；TL 批**恰好一条**（l8，证据完整性），其余七条本轮拒绝并携带。
+
+#### 7.421.A 这一轮唯一变量
+
+**「no-gate 账本行与它 `timed_path_proof` 指向的见证件，是否被当作同一个主张来对账」**——一个变量，落在一支新的只读审计臂 `check_no_gate_witness_binding`（`scripts/check_evidence.py`，`+137/-0`）上，外加一支 16 用例的测试模块（`tests/test_check_evidence_no_gate_witness_binding.py`，`+221/-0`）。臂做的事只有四件：
+
+1. 把 `timed_path_proof` 里**形如路径**的值（单个 token、以 `.json` 结尾）解析成文件；候选解析顺序是 `join(dirname(row_path), pointer)` 再 `join(repo, pointer)`；
+2. 要求它解析出一个 JSON **对象**（否则 `A321-no-gate-witness-missing`）；
+3. 要求行与见证件在 `timed_path_untouched`（bool）、`perf_index`（number）、`run_id`（非空 str）三个字段上一致（否则 `A321-no-gate-witness-disagreement`，**一行一条** ERROR，消息里列全所有不一致的字段）；
+4. 要求 `timed_path_untouched: false` 的行必须被一个**非空** `timed_path_intersection` 见证（同一条 disagreement）。
+
+三件事**故意不报**：散文式指针（不是单个 `.json` token）、只有一侧有该字段的配对、缺 `timed_path_intersection` 字段的行。计数器 `ngwit_counts = [命名了见证文件的行, 指针解析成对象的行, 行与见证件不一致的行]`。
+
+#### 7.421.B 为什么是这支臂：今天的三处盲区是**构造出来的**，不是读出来的
+
+`A243`（`check_no_gate_parity`）只在 `timed_path_untouched is True` 时打开指针，而且只读 `timed_path_intersection` 一个字段。于是三种形状在归档里完全不可见：
+
+1. 行写着 `timed_path_untouched: false`，见证件的 `timed_path_intersection` 却是**空数组**；
+2. 指针指向一个**不存在**的路径（`A243` 因为极性条件是 `True` 而根本不打开它）；
+3. 见证件的 `perf_index` 与它自己的行**矛盾**（行 `1.0`、见证件 `1.06`）。
+
+红面是**实跑**的，不是声称的：`dsh_output/cycle-063518/probes/red_proof.py` 用 `git show 95232118:scripts/check_evidence.py` 加载基线模块，造四行合成归档，结果为
+
+```
+base A243 parity:               findings=1  (只有第四行：false + 非空 intersection 的既有形状)
+head A243 parity:               findings=1  (与 base 逐条相同，A243 的行为一个字节没变)
+head no_gate_witness_binding:   findings=4  counts=[4,3,3]
+```
+
+即 A243 的两份计数器在 base 与 head 上都是 `[3,3,0]`、finding 集合不变（这是**必须**成立的：`tests/test_check_evidence_no_gate_proof_intersection.py::test_missing_witness_makes_no_joint_claim` 就是钉「A243 对悬空指针保持沉默」），而新增的三种形状由 A321 报出。两件事都写进了臂的 docstring：A243 沉默是**设计**，A321 把悬空指针当作**坏凭证**报出来。
+
+**先对真归档跑，再批**：`counts [311, 311, 0]`——311 行命名了见证文件、311 个指针解析成对象、**0** 处不一致。所以这支臂在 append-only 归档上**零告警**，不会把 529 抬到 530，也不会动任何既有 pin。
+
+#### 7.421.C 这一轮**故意没有绑定** `base_sha`，以及为什么
+
+第一版设计里还有第五个字段：见证件的 `base_sha` 必须等于它那一行的 base。对真归档的探针给出 **77/311** 处不一致，全部是同一个 lineage sha（`ffa51b23…`）——即这 77 份见证件记录的是**自己那次测量**的起点，而不是账本行的 base，这是合法历史形状，不是错误。绑定它等于向归档**永久**投放 77 条改不掉的 ERROR（归档 append-only，行与见证件都不许回改）。所以这一条**不绑**，并把这个已知缺口写进 docstring，而不是假装它不存在或者悄悄放过。同理，「指针看起来像路径但解析不到」的条款是先对归档验证**零**发现之后才留下的。
+
+#### 7.421.D 八条车道：为什么批「证据完整性」而不是另外七条
+
+8/8 返回，**没有一条**拿到门禁可见的性能杠杆——这一点本身是本轮最重要的结论，而且每一条都带了数字而不是形容词：
+
+1. **调度/批处理（测量为 null）**：调度车道**整条**每步可摘除的主机开销是 schedule 0.013 + postprocess 0.031 = **0.044 ms**（`benchmarks/results/gates/133419/no_gate.json:75`），对着 99.69 ms 的 b8 步长，摘掉 100% 也只有 **1.0004**；即便用 `docs/CLOSED_DOORS.md:21` 那条最宽宏的 0.504 ms 主机尾，b8 是 1.0051。折成三次方根指数上限 **1.0096**，落在 0.97–1.03 的 A/A 空档**里面**。所以今天这条车道的任何单位都过不了 1.03 的横杆，直到某个计分用例的步长掉到 ~5 ms 以下。
+2. **注意力/KV（只做测量收口）**：把上一轮的 prefix-share 问题做成端到端闭包——521 组（共享前缀长度 × 分歧后缀 × 采样参数 × 请求顺序）配置上缓存与不缓存**逐 token 相同，0 处不一致**。它同时是**结构上**门禁不可见的：`scripts/run_gate.py:475` 恒把前缀缓存关掉（它调用 `bench_gate.py` 时带的是 `--no-prefix-cache`），所以没有任何 prefix-cache 代码路径被计时。记成「测量已收口」，防止下一轮从头再摸一遍。
+3. **线性/GEMM（上限在横杆下）**：`mini_vllm/layers/linear.py:99` 的 `_BMM_PANELS=8` 行数分派有一道真实悬崖——9–16 行的调用走 panel 路径是 **109.27 ms** 主体时间，走普通 linear 是 **62.35 ms**（1.63×，16 行处 1.75×）；但门禁的 b8 用例的行数分布只在 8 行处碰到 panel 路径，所以门禁给这个改动打 **1.000**，能诚实重建出的 b8 收益是 **1.020–1.023** 指数，低于四轮最小可检效应 **1.0423**；而 P8→P32 重调正是 `docs/CLOSED_DOORS.md:12` 已经关掉的那道 panel 门，再提一次就是重复。
+4. **内存/KV 池（非账本，带数字deferred）**：镜像行空洞的代价是**本轮找到的最大单杠杆**——非恒等行时每步拷 **205 MB / 14.921 ms**，恒等行时只要 **0.422 ms**，差 **15–19 ms**，占 ~112 ms 的 b8 步长的 **13–17%**。但它不可入账：`benchmarks/bench_gate.py` 的 decode_b8 用例按恒等顺序释放行，空洞**永不成形**，门禁只会给 1.000；而 compactor 写错会**静默串 KV**（把别的请求的 KV 当成自己的），门禁看不见。与已拒的镜像行恒等修复（`docs/BRANCH_TRIAGE.md:56`、`:58`）同族，带数字deferred。
+5. **分词/采样（潜伏缺陷，不该提）**：detokenizer 的增量 UTF-8 修复看不见「多字节字符从前缀跨到生成 token」的情形；对真 Qwen3-0.6B 分词器构造 24 个边界用例，端到端命中 **0/24**——前缀里落在字符中间的 prompt 会被上游分词器拒掉或由客户端重新编码，所以流式面根本走不到。更要命的是结构性的：修法落在 `mini_vllm/utils/detokenizer.py`，而它在 `GATE_TIMED_ROOTS` 里，任何版本都会把 `timed_path_untouched` 打成 `false`，却仍然只测到 1.000。
+6. **方法学（只记录，不可入账）**：`docs/RELEASE_STANDARD.md:211` 发布的「95% CI」半宽 0.1020 其实是 **1.96 × 2.6pp 的 A/A 包络**，不是端点均值的 t 区间：`round_sd` 是 torch 的 ddof=0 `pstdev`（**0.046571**），样本 `stdev` 是 **0.053776**，`ci95 [1.903, 2.107]`。算术精确可复现，但错数只写在**归档件** `benchmarks/results/gates/204001` 及其镜像里，改正等于回改已发布的归档行——站规禁止。所以只记录、不批准。
+7. **正确性/API（可行未批）**：prompt id 门是**强制转换**而不是校验——`[1.0, 2.0]` 与 `[True, False]` 都返回 200，且 token 流分别与 `[1, 2]`、`[1, 0]` **逐 token 相同**；第三种非整数形状 `[1.5]` 返回 400，但消息里点的是 `prompt.str` 而不是 id 列表。一个真缺陷、三次 HTTP 调用即可复现、不需要测量，而且与上一轮的 stop-id 是**同一个「一个值两个答案」家族**——这是它真实的加分项；本轮没批只有一个理由：它是**客户端输入卫生**上的有损强制转换，而 A321 守的是「每一条已判定的结论所依赖的那条证据链」。
+8. **发布工程（本轮批准）**：见 7.421.A–C。
+
+**为什么批第 8 条**：本轮没有一条车道拿到门禁可见的性能变量，所以在两条零 tok/s 的正确性单位之间选，判据只能是「哪一条修的是别的结论赖以成立的东西」。A321 修的是**证据链本身**：今天一条 no-gate 行可以指向一个不存在的见证件、指向一个与它 `perf_index` 矛盾的见证件、或者声称 `false` 却被一个空 intersection 见证，而归档里**没有一条臂**会响。它同时满足「落在 append-only 归档上必须零新告警」这个硬约束——**先对全部 1,248 行跑过、0 发现**才批。
+
+#### 7.421.E 为什么这一轮 `timed_path_untouched` 写 `true`（与上一轮相反）
+
+`GATE_TIMED_ROOTS = ("mini_vllm", "benchmarks/bench_gate.py", "scripts/run_gate.py", "benchmarks/golden")`（`scripts/check_evidence.py:24603`，即审计自己用的那份 tuple，不是手抄的 runbook 注记）。本轮动的是 `scripts/check_evidence.py` 与 `tests/test_check_evidence_no_gate_witness_binding.py`，与它**交集为空**，所以 `timed_path_untouched` 是 **`true`**——而且不是「我认为」，是 `benchmarks/bench_gate.py` 的 sha256 仍是冻结值 `662ccd3e0be6eb8cf3df9ec81dd51c534f110f6720eb23604953f4dabc716523` 逐字节相同，`scripts/run_gate.py` 与 `benchmarks/golden` 也没碰。见证件 `benchmarks/results/gates/063518/timed_path_proof.json` 把 `changed_paths_vs_timed_tuple: []` 与 `authored_plus_regenerated_vs_timed_tuple: []` 两个空数组都写死了。
+
+多一句诚实话：`true` 在这里**不等于**「这支臂能被门禁测到」。臂测的是账本行与见证件之间的一致性，是**证据**，不是速度；这一轮没有构建性能变量，`perf_index` 只能写占位 1.0，它就是**未测量**。
+
+#### 7.421.F 这一轮**没做**什么
+
+- **没跑门禁、没重跑任何 benchmark 层**：`benchmarks/results/summary.csv` 与 `RESULTS.md` 保持原字节。`perf_index` 是**未测量**，不是「持平」——两者在账本里长得像，但这里是前者。
+- **没有 `ver`**：没有行为等级变化，`ver=-`。
+- **没有回改任何归档**：`base_sha` 那 77 份 lineage 见证件**一个字节没动**，`RELEASE_STANDARD.md:211` 的 CI 错字、`084149.json` 的测量块缺口、`RESULTS.md` 的 8.2x 字面量，全部原样留着并记进 `deferred_findings`。
+- **没有把 529 抬成 530**：新臂对真归档 0 发现，`scripts/evidence_baseline.json` 未动。
+- **没有为了凑一条 perf 单位去动一条门禁看不见的路径**：镜像行压缩（4）、线性分派悬崖（3）、调度上限（1）都是**先量化再拒绝**，不是没看见。
+
+#### 7.421.G 最终字节上的套件、文档组与审计
+
+- 整轮套件（A6：跑的时候 `benchmarks/results/gates/063518/` **不在树上**）：``5162 passed, 1 xfailed, 1 warning in 1326.02s (0:22:06)``，`0 failed`、`0 errors`。基线是 135806 合并后的 **5146 passed + 1 xfailed**；本轮**新增**一支模块 **16** 支用例，读数应从 5146 抬到 **5162**（实测 5162 passed）。
+- 文档组：****89 passed**（185.87 s）**（最后一次 publish 之后，跑的是**最终字节**）。
+- 审计：最终字节上 ``**ERRORS: 0 (0 baselined, 0 new); WARNINGS: 529; RESULT: PASS**``，日志里 `063518` 出现 **0** 次；`scripts/evidence_baseline.json` 一个字节没动。
+- 告警总数与上一轮（529）的关系：总数与上一轮**相同**（529），本轮新增的 5 个门禁件与 1 行账本**没有**引入任何新告警——`scripts/evidence_baseline.json` 未动。唯一一次自伤是本节的**第一版措辞**把 `--no-prefix-cache` 直接挂在 `scripts/run_gate.py` 上，A198 判成「引用了该 parser 不存在的 flag」、把总数抬到 530；改成同时点名真正定义它的 `bench_gate.py` 之后该告警消失，改的是本节的一行措辞，不是任何归档件。。
+- `changed_files` 登记 **18** 条，由 `git diff --name-status <base>` 加 `git ls-files --others` **现算**（五个门禁件都落盘之后才算）。
+- 沿用两个形状：`proposals_decision.json` 的 `approved` 写成对象、`pytest.json` 写成平铺；`one_variable` 在两份拷贝里**逐字相同**（同一个脚本从 decision 里取，不是手抄两遍）。
+
+#### 7.421.H 时间盒披露
+
+锁在 **06:35** 取得（TTL 30 分钟，全程 heartbeat），这一轮**跑过了 10 分钟的时间盒**：超出的是整轮套件 + publish + 文档组 + 审计，和上一轮一样。套件那一段里**没有**并行跑任何门禁或微基准。**没有为了塞进时间盒而跳过任何一步**：红面是先加载 `95232118` 的基线模块实跑出 4 findings 再对 head 复跑；`timed_path_untouched=true` 是对着 `GATE_TIMED_ROOTS` 与 `bench_gate.py` 的 sha256 现看的；`changed_files` 是五个门禁件落盘之后现算的。

@@ -1,0 +1,57 @@
+{
+ "schema_version": 1,
+ "cycle": "063518",
+ "timed_path_untouched": true,
+ "timed_tuple": [
+  "mini_vllm",
+  "benchmarks/bench_gate.py",
+  "scripts/run_gate.py",
+  "benchmarks/golden"
+ ],
+ "timed_tuple_source": "scripts/check_evidence.py:24603 GATE_TIMED_ROOTS (the tuple the audit itself uses), not a hand-copied runbook note",
+ "changed_paths": [
+  "scripts/check_evidence.py",
+  "tests/test_check_evidence_no_gate_witness_binding.py"
+ ],
+ "changed_paths_vs_timed_tuple": [],
+ "authored_plus_regenerated": [
+  "benchmarks/ledger/063518.json",
+  "benchmarks/results/GATE_REGISTRY.md",
+  "benchmarks/results/PERF_TREND.md",
+  "benchmarks/results/dashboard/dashboard.json",
+  "benchmarks/results/dashboard/index.html",
+  "benchmarks/results/dashboard/ledger-index.json",
+  "benchmarks/results/dashboard/live-cycles-data.js",
+  "benchmarks/results/dashboard/live.html",
+  "benchmarks/results/figs/perf_trend.svg",
+  "benchmarks/results/gate_registry.json",
+  "benchmarks/results/gates/063518/no_gate.json",
+  "benchmarks/results/gates/063518/proposals.json",
+  "benchmarks/results/gates/063518/proposals_decision.json",
+  "benchmarks/results/gates/063518/pytest.json",
+  "benchmarks/results/gates/063518/timed_path_proof.json",
+  "docs/CYCLE_RUNBOOK.md",
+  "scripts/check_evidence.py",
+  "tests/test_check_evidence_no_gate_witness_binding.py"
+ ],
+ "authored_plus_regenerated_vs_timed_tuple": [],
+ "bench_gate_sha256": "662ccd3e0be6eb8cf3df9ec81dd51c534f110f6720eb23604953f4dabc716523",
+ "bench_gate_sha_frozen": "662ccd3e0be6eb8cf3df9ec81dd51c534f110f6720eb23604953f4dabc716523",
+ "guard_check": "sha256 of benchmarks/bench_gate.py is byte-identical to the frozen value, so the gate driver was not touched this round; run_gate.py and benchmarks/golden are untouched too",
+ "numstat": {
+  "scripts/check_evidence.py": {
+   "added": 137,
+   "deleted": 0
+  },
+  "tests/test_check_evidence_no_gate_witness_binding.py": {
+   "added": 221,
+   "deleted": 0
+  }
+ },
+ "files_changed": 2,
+ "insertions": 358,
+ "deletions": 0,
+ "b1": "95232118eec702b38770cc899fe82a3aa8cf59ee",
+ "b1_clock": "06:35:18",
+ "gate_would_be_blind": "Both edited files sit outside GATE_TIMED_ROOTS -- one audit arm in scripts/check_evidence.py and one test module under tests/ -- so the intersection with the timed tuple is empty on both lists and no gate can score this round: there is no build variable, and perf_index can only be the placeholder 1.0. The arm is read-only over the archive by construction: it opens ledger rows and their witness files, takes no measurement and mutates nothing."
+}

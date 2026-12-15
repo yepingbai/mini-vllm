@@ -25104,6 +25104,136 @@ def check_no_gate_parity(rep, paths, ngpar_counts=None):
                 "is reported ERROR", path, loc(path, '"timed_path_proof"'))
 
 
+_A321_POINTER = re.compile(r"[\w./-]+\.json")
+
+
+def check_no_gate_witness_binding(rep, paths, ngwit_counts=None):
+    """A321: a no-gate row and the witness it points at must be one claim.
+
+    A243 opens ``timed_path_proof`` only for a row that swears the timed path was
+    untouched, and even then reads one field of the witness
+    (``timed_path_intersection``).  The pointer itself is taken on trust: one that
+    names no file is silent, a witness recording that the timed path moved while
+    its row swears it did not is silent, and a witness carrying a different
+    ``perf_index``, ``run_id`` or ``timed_path_untouched`` is silent, because
+    nothing sets the row's own fields against the fields of the document that
+    licenses them.  A row can therefore ship a proof that is missing, unreadable
+    or self-contradicting while every arm stays quiet, and the claim it supports
+    is only as good as a pointer nobody opened.
+
+    The arm resolves every ``timed_path_proof`` that names a file -- a single
+    token ending in ``.json`` -- and requires the file to hold a JSON object: a
+    pointer to nothing is a broken credential rather than an absent claim, which
+    is what ``A321-no-gate-witness-missing`` reports.  It then compares the
+    fields both documents state, ``timed_path_untouched`` as a boolean,
+    ``perf_index`` as a number and ``run_id`` as a string, requires each pair to
+    agree, and requires a row that concedes the timed path moved to be witnessed
+    by a proof listing at least one timed file -- ``A321-no-gate-witness-disagreement``
+    covers all four.  A prose pointer, a field only one side states and a witness
+    with no intersection field make no joint claim and stay silent, and
+    ``base_sha`` is deliberately not compared: of the 311 witnesses that resolve
+    in the archive at the cycle that landed this arm, 77 carry a lineage sha that
+    is not their row's base (all of them the same reference-wide value), so
+    binding it would spend the arm on an immutable copy-paste rather than on the
+    claim, and that gap is recorded rather than closed.
+
+    ``ngwit_counts`` is [row(s) pointing at a witness file, pointer(s) that
+    resolve to an object, row(s) where the row and its witness disagree].
+    """
+    ngwit_counts = ngwit_counts if ngwit_counts is not None else []
+    ngwit_counts[:] = [0, 0, 0]
+    root = ledger_root(paths)
+    if root is None:
+        return
+    repo = os.path.dirname(os.path.dirname(root))
+    gates = os.path.join(repo, "benchmarks", "results", "gates")
+    if not os.path.isdir(gates):
+        return
+    try:
+        names = sorted(os.listdir(gates))
+    except OSError:
+        return  # A10 speaks for a gate root that is gone
+    for name in names:
+        path = os.path.join(gates, name, "no_gate.json")
+        if not os.path.isfile(path):
+            continue
+        try:
+            with open(path, encoding="utf-8") as f:
+                data = json.load(f)
+        except (OSError, ValueError):
+            continue
+        if not isinstance(data, dict):
+            continue
+        proof = data.get("timed_path_proof")
+        if not isinstance(proof, str):
+            continue
+        pointer = proof.strip()
+        if not _A321_POINTER.fullmatch(pointer):
+            continue  # a prose pointer names no file, so it claims nothing here
+        ngwit_counts[0] += 1
+        witness = None
+        wpath = pointer
+        for cand in (os.path.join(os.path.dirname(path), pointer),
+                     os.path.join(repo, pointer)):
+            try:
+                with open(cand, encoding="utf-8") as f:
+                    loaded = json.load(f)
+            except (OSError, ValueError):
+                continue
+            wpath = os.path.relpath(cand, repo)
+            witness = loaded
+            break
+        if not isinstance(witness, dict):
+            add(rep, name, "ERROR", "A321-no-gate-witness-missing",
+                f"benchmarks/results/gates/{name}/no_gate.json points at "
+                f"{wpath!r} as the witness that licenses its record, but that pointer "
+                "resolves to nothing that can be read as a JSON object -- a path that "
+                "names no file, a file that is not JSON, or a JSON document that is not "
+                "an object. A no-gate row publishes no measurement, so its witness is "
+                "the whole of its credential: A243 opens the pointer only for a row "
+                "swearing the timed path untouched and reads it only for "
+                "timed_path_intersection, and A3 reads timed_path_proof only as a "
+                "field, so a pointer to nothing is reported by no arm -- the row is "
+                "immutable, so the broken credential is reported ERROR",
+                path, loc(path, '"timed_path_proof"'))
+            continue
+        ngwit_counts[1] += 1
+        diffs = []
+        row_pol = data.get("timed_path_untouched")
+        wit_pol = witness.get("timed_path_untouched")
+        if isinstance(row_pol, bool) and isinstance(wit_pol, bool) and row_pol != wit_pol:
+            diffs.append("timed_path_untouched row=%r witness=%r" % (row_pol, wit_pol))
+        row_pi = data.get("perf_index")
+        wit_pi = witness.get("perf_index")
+        if num(row_pi) and num(wit_pi) and float(row_pi) != float(wit_pi):
+            diffs.append("perf_index row=%r witness=%r" % (row_pi, wit_pi))
+        row_id = data.get("run_id")
+        wit_id = witness.get("run_id")
+        if (isinstance(row_id, str) and row_id.strip()
+                and isinstance(wit_id, str) and wit_id.strip() and row_id != wit_id):
+            diffs.append("run_id row=%r witness=%r" % (row_id, wit_id))
+        hit = witness.get("timed_path_intersection")
+        if row_pol is False and isinstance(hit, list) and not hit:
+            diffs.append(
+                "timed_path_intersection is empty while the row concedes the timed "
+                "path moved")
+        if not diffs:
+            continue
+        ngwit_counts[2] += 1
+        add(rep, name, "ERROR", "A321-no-gate-witness-disagreement",
+            f"benchmarks/results/gates/{name}/no_gate.json and the witness it points "
+            f"at ({wpath!r}) do not state one claim: "
+            + "; ".join(diffs)
+            + ". The row is the record and the witness is the licence for it, so a "
+            "pair that disagrees on a field both of them state means at least one of "
+            "the two documents is false and a reader cannot tell which -- A243 reads "
+            "the witness only for timed_path_intersection and only when the row swears "
+            "the timed path was untouched, so neither the polarity, the index nor the "
+            "run identity of the two documents was ever set against each other -- the "
+            "row is immutable, so the contradiction is reported ERROR",
+            path, loc(path, '"timed_path_proof"'))
+
+
 def check_gate_suite_pair(rep, paths, gspair_counts=None):
     """A242: the suite two artifacts of one gate directory report must be one suite.
 
@@ -30920,6 +31050,7 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
         gvpair_counts=None,
         gspair_counts=None,
         ngpar_counts=None,
+        ngwit_counts=None,
         mdecl_counts=None,
         sres_counts=None,
         grlp_counts=None,
@@ -31517,6 +31648,7 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
     check_gate_verdict_pair(rep, paths, gvpair_counts)
     check_gate_suite_pair(rep, paths, gspair_counts)
     check_no_gate_parity(rep, paths, ngpar_counts)
+    check_no_gate_witness_binding(rep, paths, ngwit_counts)
     check_measurement_only_declaration(rep, paths, mdecl_counts)
     check_suite_artifact_resolution(rep, paths, sres_counts)
     check_gate_round_list_pair(rep, paths, grlp_counts)
@@ -31743,6 +31875,7 @@ def main(argv=None):
     gvpair_counts = []
     gspair_counts = []
     ngpar_counts = []
+    ngwit_counts = []
     mdecl_counts = []
     sres_counts = []
     grlp_counts = []
@@ -32161,6 +32294,7 @@ def main(argv=None):
         gvpair_counts=gvpair_counts,
         gspair_counts=gspair_counts,
         ngpar_counts=ngpar_counts,
+        ngwit_counts=ngwit_counts,
         mdecl_counts=mdecl_counts,
         sres_counts=sres_counts,
         grlp_counts=grlp_counts,
@@ -32797,6 +32931,9 @@ def main(argv=None):
           f"{gspair_counts[3]} whose verbatim line differs")
     print(f"no-gate-parity: {ngpar_counts[0]} row(s) swearing the timed path untouched, "
           f"{ngpar_counts[1]} pinned at parity, {ngpar_counts[2]} publishing some other index")
+    print(f"no-gate-witness-binding: {ngwit_counts[0]} row(s) naming a witness file, "
+          f"{ngwit_counts[1]} whose pointer resolves to an object, "
+          f"{ngwit_counts[2]} where the row and its witness disagree")
     print(f"measurement-only: {mdecl_counts[0]} row(s) declaring a confined diff, "
           f"{mdecl_counts[1]} whose declaration holds, {mdecl_counts[2]} refused")
     print(f"suite-artifact-resolution: {sres_counts[0]} record(s) naming an artifact, "

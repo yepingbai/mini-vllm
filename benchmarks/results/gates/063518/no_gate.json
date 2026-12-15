@@ -1,0 +1,138 @@
+{
+ "cycle": "063518",
+ "run_id": "063518",
+ "kind": "no_gate",
+ "branch": "bench-dev-improved-063518-agent1",
+ "base_sha": "95232118eec702b38770cc899fe82a3aa8cf59ee",
+ "approved_proposal": "063518-l8-a321-no-gate-witness-binding",
+ "decision": "rejected",
+ "passed": false,
+ "perf_index": 1.0,
+ "b8_tok_s": 78.7643590802359,
+ "b8_basis": "unchanged; the accepted v011 level = benchmarks/results/versions/v011/manifest.json cases.decode_b8.candidate (78.7643590802359 tok/s). No gate was run this round, so this is the frozen version's number, not a measurement.",
+ "one_variable": "whether a no-gate ledger row and the witness file its timed_path_proof points at are held to one claim: the arm resolves each path-shaped pointer, requires it to be a JSON object, and requires agreement on timed_path_untouched, perf_index and run_id, with a row that says timed_path_untouched false additionally required to be witnessed by a non-empty timed_path_intersection; every no-gate row in the archive must keep its current verdict",
+ "reason": "Zero-tok/s evidence-integrity round: the approved unit is the missing binding between a no-gate ledger row and the witness file its timed_path_proof names, so there is no build variable to measure and no gate to run. A243 opens the pointer only when timed_path_untouched is True and reads only timed_path_intersection, so three shapes are invisible in the append-only archive today: a row that says false while its witness records an empty intersection, a pointer that resolves to nothing, and a witness whose perf_index contradicts its row. The new read-only arm resolves each path-shaped pointer, requires a JSON object, requires agreement on timed_path_untouched/perf_index/run_id, and requires a false row to be witnessed by a non-empty intersection. It cannot move perf_index: it is a read-only audit over ledger rows and their witnesses, it is wired into the audit's existing arm loop, and the gate's driver was not touched (bench_gate.py's sha256 is still the frozen 662ccd3e...). No gate ran and no benchmark tier was re-run; full suite green with the gate directory absent, evidence audit PASS with 0 new warnings because the arm reports 0 findings on all 1,248 archived rows (counts [311, 311, 0]).",
+ "changed_files": [
+  "benchmarks/ledger/063518.json",
+  "benchmarks/results/GATE_REGISTRY.md",
+  "benchmarks/results/PERF_TREND.md",
+  "benchmarks/results/dashboard/dashboard.json",
+  "benchmarks/results/dashboard/index.html",
+  "benchmarks/results/dashboard/ledger-index.json",
+  "benchmarks/results/dashboard/live-cycles-data.js",
+  "benchmarks/results/dashboard/live.html",
+  "benchmarks/results/figs/perf_trend.svg",
+  "benchmarks/results/gate_registry.json",
+  "benchmarks/results/gates/063518/no_gate.json",
+  "benchmarks/results/gates/063518/proposals.json",
+  "benchmarks/results/gates/063518/proposals_decision.json",
+  "benchmarks/results/gates/063518/pytest.json",
+  "benchmarks/results/gates/063518/timed_path_proof.json",
+  "docs/CYCLE_RUNBOOK.md",
+  "scripts/check_evidence.py",
+  "tests/test_check_evidence_no_gate_witness_binding.py"
+ ],
+ "timed_path_untouched": true,
+ "timed_path_proof": "benchmarks/results/gates/063518/timed_path_proof.json",
+ "defect_provenance": {
+  "proposal_id": "063518-l8-a321-no-gate-witness-binding",
+  "source": "scripts/check_evidence.py check_no_gate_parity (A243) is the only arm that opens a no-gate row's timed_path_proof, and it does so only for timed_path_untouched is True. The gap is falsifiable with a four-row synthetic archive and no measurement: dsh_output/cycle-063518/probes/red_proof.py builds seats 181000-181003 and runs both the base module (git show 95232118:scripts/check_evidence.py) and the head module over them.",
+  "defect": [
+   "A243's joint claim is one-directional: `if proof.get('timed_path_untouched') is not True: continue`, so a row that claims false is never compared against its witness at all, and the only field it reads is timed_path_intersection. Three shapes therefore pass every existing arm: (a) row false + witness intersection [], (b) timed_path_proof naming a file that does not exist, (c) witness perf_index 1.06 against a row that says 1.0.",
+   "All three are reachable by construction, and the red proof shows the split exactly: base A243 parity findings=1 (only 181003, the pre-existing shape), head A243 parity findings=1 with counters [3,3,0] unchanged, head no_gate_witness_binding findings=4 counts=[4,3,3] -- i.e. the arm adds the three shapes A243 cannot see and leaves A243's own verdicts bit-identical, which tests/test_check_evidence_no_gate_proof_intersection.py::test_missing_witness_makes_no_joint_claim requires.",
+   "The base_sha clause was designed, probed and then deliberately dropped: 77 of the 311 resolvable archive witnesses carry the lineage sha ffa51b23... that is not their row's base, so binding it would have shipped 77 permanent ERRORs on an append-only archive. The gap is disclosed in the arm's docstring instead of being silently tolerated."
+  ],
+  "blast_radius": "read-only over benchmarks/ledger/*.json and the witness files they name; it mutates nothing, opens no network, and runs inside the existing audit loop, so the only thing it can change is the audit's finding list -- which is why the archive run (0 findings) was a precondition for approval.",
+  "fix": "one new arm check_no_gate_witness_binding in scripts/check_evidence.py, wired in five places (signature, call site after check_no_gate_parity, counter init, check_all forwarding, report print line), plus a 16-case test module that pins the clean case, both counters, every refusal shape, and every deliberately silent shape."
+ },
+ "correctness_evidence": [
+  "Red proof executed, not asserted: dsh_output/cycle-063518/probes/red_proof.py loads the base module from git show 95232118:scripts/check_evidence.py and runs it beside the head module over the same four synthetic rows; base A243 parity findings=1 and head A243 parity findings=1 are identical, while head no_gate_witness_binding findings=4 counts=[4,3,3] names the three extra shapes.",
+  "Archive safety measured before approval: 311 rows name a witness file, 311 pointers resolve to a JSON object, 0 rows disagree, so the arm reports 0 findings on all 1,248 ledger rows and the audit's WARNINGS total stays at 529 instead of becoming 530.",
+  "Sixteen tests in tests/test_check_evidence_no_gate_witness_binding.py, all green in 0.18 s: agreeing witness clean, counters [1,1,0], dangling pointer -> A321-no-gate-witness-missing, witness JSON list -> same, prose pointer silent, repo-relative pointer resolves, three single-field disagreements -> A321-no-gate-witness-disagreement, one-sided field silent, legacy run_id null silent, false-row empty intersection red, false-row non-empty intersection clean, one row -> one finding naming all four fields, the row path appears in msg/path, missing ledger root silent.",
+  "The arm-governance and A243 suites stay green together: tests/test_check_evidence_no_gate_proof_intersection.py plus the arm contract suites 95 passed, so the new arm satisfies A266/A273/A276/A278/A285/A318 while leaving the pinned A243 behaviour alone."
+ ],
+ "test_suite": {
+  "passed": 5162,
+  "failed": 0,
+  "errors": 0,
+  "skipped": 0,
+  "xfailed": 1,
+  "baseline": 5146,
+  "raw": "5162 passed, 1 xfailed, 1 warning in 1326.02s (0:22:06)",
+  "command": "python -m pytest -q",
+  "duration_s": 1326.02,
+  "new_tests": 16,
+  "note": "full suite on the round's final code bytes with benchmarks/results/gates/063518 absent from the tree (A6 order); the gate directory was created after the run and before the ledger row was written. Baseline 5146 is the 135806 reading (5146 passed + 1 xfailed, already merged into prerelease at 95232118); this round adds one test module with 16 test cases (agreeing witness clean, counters, dangling pointer, witness that is a list, prose pointer, repo-relative pointer, three single-field disagreements, one-sided field, legacy run_id None, false-row empty and non-empty intersection, one-row-one-finding, path named in the message, missing ledger root), so the expected total is 5162 passed plus 1 xfailed and that is exactly what the run printed.",
+  "artifact": "benchmarks/results/gates/063518/pytest.json",
+  "gate_dir_absent": true
+ },
+ "main_touched": false,
+ "failure_reasons": [],
+ "proposals": {
+  "approved": "063518-l8-a321-no-gate-witness-binding",
+  "filed": [
+   "063518-l1-scheduler-lane-ceiling-null",
+   "063518-l2-prefix-share-e2e-closure",
+   "063518-l3-b8-linear-m8-sgemm-ceiling",
+   "063518-l4-mirror-row-compaction",
+   "063518-l5-prompt-boundary-utf8-detok",
+   "063518-l6-endpoint-ci-is-aa-envelope-not-t-interval",
+   "063518-l7-prompt-ids-silently-coerced-from-non-integers",
+   "063518-l8-a321-no-gate-witness-binding"
+  ],
+  "viable": [
+   "063518-l7-prompt-ids-silently-coerced-from-non-integers",
+   "063518-l8-a321-no-gate-witness-binding"
+  ],
+  "abstained": [
+   "063518-l1-scheduler-lane-ceiling-null",
+   "063518-l2-prefix-share-e2e-closure",
+   "063518-l3-b8-linear-m8-sgemm-ceiling",
+   "063518-l4-mirror-row-compaction",
+   "063518-l5-prompt-boundary-utf8-detok",
+   "063518-l6-endpoint-ci-is-aa-envelope-not-t-interval"
+  ]
+ },
+ "deferred_findings": [
+  {
+   "lane": "scheduling / batching",
+   "finding": "The scheduler lane's whole removable per-step host cost is 0.013 + 0.031 = 0.044 ms (benchmarks/results/gates/133419/no_gate.json:75) against a 99.69 ms b8 step, so removing 100% of the lane is 1.0004 on b8 and even the widest 0.504 ms host tail quoted at docs/CLOSED_DOORS.md:21 is 1.0051; the cube-root index ceiling is 1.0096, inside the 0.97-1.03 A/A null band and far under the 1.03 bar. No admissible scheduler unit exists until a scored step time falls below ~5 ms.",
+   "cost": "closed by arithmetic, not preference"
+  },
+  {
+   "lane": "attention / KV cache",
+   "finding": "Prefix-cache sharing closed as a correctness question: 521 configurations (shared prefix length x divergent suffix x sampling params x request order) compared cached vs uncached token streams with 0 mismatches. It is also structurally gate-invisible -- scripts/run_gate.py:475 always passes --no-prefix-cache -- so any change there scores exactly 1.000 and a gate-visible version first needs a scored case that turns the cache on.",
+   "cost": "measurement-only closure; no change filed"
+  },
+  {
+   "lane": "linear / GEMM",
+   "finding": "mini_vllm/layers/linear.py:99 dispatches 9-16-row calls to the batched panel path at 109.27 ms of body time versus 62.35 ms on the plain linear path (1.63x, 1.75x at 16 rows), a real cliff -- but the b8 gate case only touches the panel path at 8 rows, so the gate scores the change 1.000 and the best honest b8 reconstruction on the index is 1.020-1.023, under the 4-round MDE 1.0423 and a duplicate of the P8->P32 panel door already closed at docs/CLOSED_DOORS.md:12.",
+   "cost": "blocked on a scored case whose row count lands in 9-16"
+  },
+  {
+   "lane": "memory allocation / KV pool",
+   "finding": "Mirror-row holes are the largest measured lever found this round: with non-identity rows the per-step copy is 205 MB and 14.921 ms against 0.422 ms when rows are identity, i.e. 15-19 ms of the ~112 ms b8 step (13-17%). Not admissible: benchmarks/bench_gate.py's decode_b8 releases rows in identity order so the holes never form and the gate measures 1.000, and a compaction bug silently returns another request's KV -- a wrong-logits failure the gate cannot see. Same family as the mirror row-identity fixes already rejected at docs/BRANCH_TRIAGE.md:56,58.",
+   "cost": "needs a scored case with interleaved row lifetimes plus a logits oracle"
+  },
+  {
+   "lane": "tokenizer / sampling",
+   "finding": "The detokenizer's incremental UTF-8 healing cannot see a multi-byte character that starts in the prompt and continues into generated tokens; 24 constructed boundary cases against the real Qwen3-0.6B tokenizer gave 0/24 end-to-end hits because prompts ending mid-character are rejected upstream or re-encoded by the client. Structurally unfileable as well: the only defensible fix sits in mini_vllm/utils/detokenizer.py, inside GATE_TIMED_ROOTS, so it would publish timed_path_untouched=false while the gate still measures 1.000.",
+   "cost": "closed as a latent defect"
+  },
+  {
+   "lane": "benchmark methodology",
+   "finding": "docs/RELEASE_STANDARD.md:211 publishes a 95% CI whose half-width 0.1020 is 1.96 x the 2.6pp A/A envelope, not a t-interval: round_sd is torch's ddof=0 pstdev (0.046571) while the sample stdev is 0.053776, and ci95 [1.903, 2.107] rescales the envelope exactly. The arithmetic is exact and reproducible, but the number only exists in the archived benchmarks/results/gates/204001 and its mirror, and correcting either means retro-editing a published artifact -- forbidden -- so it is recorded and not approved.",
+   "cost": "record-only while archival bytes must stay as published"
+  },
+  {
+   "lane": "correctness / API",
+   "finding": "The prompt-id door coerces instead of validating: [1.0, 2.0] and [True, False] both answer 200 with token streams identical to [1, 2] and [1, 0], while [1.5] answers 400 with a detail naming prompt.str rather than the id list -- the same one-value-two-answers family as last round's stop-id bound, reproducible with three HTTP calls on tests.tiny_model and no measurement. Carried as the next correctness unit rather than this round's, because it is client-input hygiene on a legal-after-coercion request while A321 guards the evidence chain every accepted verdict rests on.",
+   "cost": "35 min plus one red-first module"
+  },
+  {
+   "lane": "release engineering",
+   "finding": "A second, deliberately unbound clause: 77 of the 311 resolvable no-gate witnesses carry a lineage sha (ffa51b23...) that is not their row's base_sha. Binding base_sha would turn 77 legitimate historical rows into permanent ERRORs on an append-only archive, so the clause was dropped and the gap disclosed in the A321 docstring; a forward-only rule (the witness must name its own row's run_id, which A321 does bind) is what was kept.",
+   "cost": "disclosed gap, no code"
+  }
+ ]
+}
