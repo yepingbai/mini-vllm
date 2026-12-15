@@ -1,0 +1,200 @@
+{
+ "cycle": "143550",
+ "base_sha": "6626139b59e8c2a8eae18d122148be1ba6b2ec39",
+ "lanes": 8,
+ "approved_id": "143550-lane3-exact-rows-widen",
+ "proposals": [
+  {
+   "proposal_id": "143550-lane1-laneD-ceiling-erratum",
+   "lane": "scheduling / batching",
+   "class": "docs-erratum",
+   "one_variable": "the lane D per-step scheduler+postprocess ceiling published at docs/CYCLE_RUNBOOK.md:40772 ('0.031 / 0.053 ms => 1.00012'); no code variable in this lane is gate-visible",
+   "ceiling": "0.0004-0.0008 of a case at the component set the archive records",
+   "viable": true,
+   "abstain_reason": "",
+   "finding": "docs/CYCLE_RUNBOOK.md:40772 is a near-verbatim copy of benchmarks/results/gates/064215/proposals.json:33, and the archive it cites -- benchmarks/results/gates/133419/no_gate.json:75 -- records schedule 0.013 + forward 129.76 + postprocess 0.031 ms, with '0.053' appearing nowhere under that gate directory. Recomputed against the anchors already published in docs/CLOSED_DOORS.md (b1 63.4455 ms, b8 99.69 ms, prefill 876.6 ms): 0.044 ms gives 1.00039, 0.084 ms gives 1.00076, a flat 0.013 ms gives 1.00012, 0.0259 ms gives the 1.000233 printed at :40861, and the full 0.504 ms host tail gives 1.00455 -- so the published 1.00012 would need 0.0076 ms on b1, an order below the smallest component the bullet itself names. SECOND, INDEPENDENT DEFECT IN THE SAME FAMILY: :40861 states the inputs 0.0327 / 0.0552 / 0.0596, which arithmetically give 1.00038, not the 1.000233 it prints. :40772 is line-cited twice in-tree (:43108, :43204) and has been deferred four times (:43006, :43085, :43180, :43204), so an in-place edit would shift those citations and the honest carrier is an EOF erratum. Lane perf remains closed: scheduler.py:179 is a defensive branch no test reaches, and linear.py:99's bmm fast path applies only for x.size(0) <= _BMM_PANELS = 8, where the gate's b8 sits exactly on the boundary and M=9 is not gate-visible.",
+   "evidence": [
+    "docs/CYCLE_RUNBOOK.md:40772",
+    "docs/CYCLE_RUNBOOK.md:40861",
+    "benchmarks/results/gates/064215/proposals.json:33",
+    "benchmarks/results/gates/133419/no_gate.json:75",
+    "docs/CYCLE_RUNBOOK.md:43108",
+    "mini_vllm/layers/linear.py:99"
+   ],
+   "files": [
+    "docs/CYCLE_RUNBOOK.md"
+   ],
+   "expected_effect": "0 tok/s by construction: documentation only, and every candidate reading of the component set is 50-90x below the 1.0927 single-case bar.",
+   "risk": "The section is historical prose about a past cycle; an erratum that restates the archive's numbers must not become a claim about that cycle's decision. Every later citation of :40772 must keep resolving, so the carrier is an EOF section, and the correction must not rewrite archival mirrors.",
+   "test_plan": "Recompute the index from the archive's own components and the three anchors, assert the erratum quotes 0.013 + 0.031 ms and the archive path it comes from, assert '0.053' is absent under gates/133419 and present under gates/064215, and sha256-pin the archival mirrors."
+  },
+  {
+   "proposal_id": "143550-lane2-gather-short-table",
+   "lane": "attention / KV cache",
+   "class": "abstention",
+   "one_variable": "whether _gather_cached raises when a block table declares fewer blocks than ceil(length/block_size) instead of silently truncating",
+   "ceiling": "1.0000",
+   "viable": false,
+   "abstain_reason": "The defect is real but unreachable and the guard is net-negative on the tree as it stands. Measured on a [256,32,8,128] cache: _gather_cached([3,4,5,6], 130) returns (128,8,128) -- two tokens lost -- and _gather_cached([0,1,2,-1], 128) returns (96,8,128) -- 32 lost -- while the controls ([3,4,5,6,7], 130) and ([0,1,2,3], 128) return the full rows. No shipped producer emits such a table: model_runner.prepare_block_tables pads a row only after the row's own blocks, block_manager.allocate and _needs_new_block keep len(block_table) >= ceil(len/block_size), and 520 simulated decode steps produced 0 short tables. Both short tables also return None from _cache_view, so 130801's guard converts an out-of-bounds read into a silent truncation rather than fixing it -- but raising would break the pinned case tests/test_attention_kv.py:59 and turn the None fallback into a hard failure for shapes the suite currently exercises.",
+   "finding": "mini_vllm/layers/attention.py:184-193 filters negative ids and then slices [:length] with no coverage check; _cache_view at :196-219 returns None when len(ids) < num_blocks, so the two branches disagree about what a short table means. tests/test_attention_kv.py:24 builds its reference by calling _gather_cached itself, so the oracle is gather-to-gather and the [[0,1,2,-1],128] case at :59 truncates identically on both sides before torch.equal at :62. Zero tok/s: the guard adds one integer compare on a path that already copies a list, and no gate case reaches it.",
+   "evidence": [
+    "mini_vllm/layers/attention.py:184",
+    "mini_vllm/layers/attention.py:196",
+    "mini_vllm/engine/model_runner.py:488",
+    "mini_vllm/engine/block_manager.py:164",
+    "tests/test_attention_kv.py:24",
+    "tests/test_attention_kv.py:59"
+   ],
+   "files": [
+    "mini_vllm/layers/attention.py",
+    "tests/test_attention_kv.py"
+   ],
+   "expected_effect": "0 tok/s by construction; the only observable change would be a raise on a table no producer emits.",
+   "risk": "Fails loud where the tree is currently silent: the pinned short-table case becomes an error by design and must be re-pointed in the same edit, and the 130801 None fallback would need its contract restated.",
+   "test_plan": "Reopen only with a producer: assert one shipped call path emits a short table, then add the refusal plus the control cases and rebuild the oracle from explicit per-block row indexing."
+  },
+  {
+   "proposal_id": "143550-lane3-exact-rows-widen",
+   "lane": "linear / GEMM",
+   "class": "test-only",
+   "one_variable": "EXACT_ROWS in tests/test_linear_layout.py:48 from (1, 8) to (1, 2, 3, 4, 8); TOLERANCE_ROWS=(5,6,7), TOLERANCE=1e-3 and both branch bodies untouched",
+   "ceiling": "1.0000",
+   "viable": true,
+   "abstain_reason": "",
+   "finding": "EXACT_ROWS is consumed by three loops (tests/test_linear_layout.py:95, :135 head, :152 forced four-panel) and TOLERANCE_ROWS only by :109; the rows are looped, not parametrized, so the file collects 14 test ids either way and rows 2/3/4 are asserted nowhere. The file's own comment above the constant already claims bit-exactness at 1,2,3,4,8, so the pin under-delivers against its own documentation. Measured with the file's own fixture (SEED 111014, _randn(rows, in, SEED+rows), four body shapes plus the real [151936,1024] head): rows 2/3/4 are torch.equal to F.linear on all five shapes at 8 threads, at 1/2/4/16/32 threads, and over 45 seed/shape/row combinations. Rows 5/6/7 remain the only inexact rows and their error is thread-count dependent (equal at 1 and 4 threads, 6.1e-05 to 1.62e-04 elsewhere), which is why they stay bounded. Perf face closed: b8 body 32.4 GB/s against a 32.5-34.9 GB/s wall, head 4->8 panels measured as a b8 regression, quantisation forbidden, and prefill-512 falls through to F.linear at M=512 where panelling only shrinks N.",
+   "evidence": [
+    "tests/test_linear_layout.py:48",
+    "tests/test_linear_layout.py:49",
+    "tests/test_linear_layout.py:44",
+    "tests/test_linear_layout.py:95",
+    "tests/test_linear_layout.py:109",
+    "tests/test_linear_layout.py:135",
+    "tests/test_linear_layout.py:152",
+    "mini_vllm/layers/linear.py:99"
+   ],
+   "files": [
+    "tests/test_linear_layout.py"
+   ],
+   "expected_effect": "0 tok/s: assertion-only edit, no runtime path touched, so r_b1 = r_b8 = r_pre = 1.0 and perf_index stays not-measured; the value is that decode batch 2-4 shapes become exactness-pinned instead of unasserted, and that the comment above the constant stops claiming more than the pin delivers.",
+   "risk": "The equality is a host/BLAS fingerprint, not an algorithm invariant: rows 5/6/7 flip with thread count alone, so a CPU, MKL or core-count change could turn rows 2/3/4 inexact with no code edit and red the suite. Mitigated by the bmm_batches assertion, which fails loudly on a fall-through, and by a documented demotion path: move the flipped row to TOLERANCE_ROWS with its measured maxdiff if it stays under 2e-3, block if it exceeds 1e-3. The test ids keep their historical *_rows_1_and_8_ names, which the constant's comment now says out loud.",
+   "test_plan": "Red face first: corrupt rows 2-4 in mini_vllm/layers/linear.py (+1e-2 on the panel output), show the pinned file still green at 14 passed, then apply the widened constant and show 6 failed / 8 passed, then restore the production file byte-identically by sha256 and show 14 passed at 8 threads and at 1/2/16 threads; finally the sibling panel modules and the full suite."
+  },
+  {
+   "proposal_id": "143550-lane4-kvpool-invisible",
+   "lane": "memory allocation / KV pool",
+   "class": "abstention",
+   "one_variable": "none -- no pool geometry variable is gate-visible at the measured utilisation",
+   "ceiling": "3e-05 of a case across the whole schedule phase",
+   "viable": false,
+   "abstain_reason": "Corrected geometry closes the lane. The gate config declares 256 blocks (benchmarks/bench_gate.py:226), not 128, so the pool is 1792 MiB / 8192 tokens and the three scored cases touch 5/256 = 1.95% (b1), 40/256 = 15.6% (b8) and 17/256 = 6.6% (prefill), with 0 preemptions. The pool is one torch.empty of a 6-D tensor (model_runner.py:278-289) whose untouched pages are never faulted, and the entire schedule phase the lane could ever remove is 0.027 ms of an 880.81 ms prefill step and 0.021 ms of a 59.85 ms decode step (model_runner.py:495-537), i.e. about 3e-05 of a case. The one un-spent lever, kvcache_block_size 32 -> 256, is pinned by the gate config and worth approximately nothing because prefill slices contiguous k/v and decode reads the dense mirror.",
+   "finding": "_kv_block_bytes = 2*28*32*8*128*4 = 7,340,032 B (7.00 MiB per block, 224 KiB per token). Utilisation and the schedule phase above were measured, not assumed; preemptions are 0 on all three scored cases. Every variable in this lane is therefore bounded by the schedule phase, which is already three orders of magnitude below the smallest bin the gate can resolve.",
+   "evidence": [
+    "benchmarks/bench_gate.py:222",
+    "benchmarks/bench_gate.py:226",
+    "mini_vllm/engine/model_runner.py:278",
+    "mini_vllm/engine/model_runner.py:495",
+    "benchmarks/bench_cpu.py:583"
+   ],
+   "files": [],
+   "expected_effect": "0 tok/s by construction: the declared pool is address space, not work.",
+   "risk": "No risk taken (no code change). Recorded for whoever reopens it: the pool is a single virtual tensor, so shrinking it does not reduce executed instructions on the gate path and growing it only buys preemption headroom the index does not score.",
+   "test_plan": "Reopen only with a gate-visible constraint: a scored case crossing roughly 0.95 utilisation or showing a preemption, then a same-process interleaved A/B."
+  },
+  {
+   "proposal_id": "143550-lane5-tail-argmax",
+   "lane": "tokenizer / sampling",
+   "class": "correctness-net-negative",
+   "one_variable": "whether the [token_id_upper_bound, 151936) tail of the logits row is masked or the argmax is narrowed before the greedy sampler reads it",
+   "ceiling": "0.0007% of a step (0.176% of the row)",
+   "viable": false,
+   "abstain_reason": "Measured, and the answer is negative in both directions. The greedy path does reach the full-width argmax at mini_vllm/layers/sampler.py:165-167 (temperature 0 and min_tokens 0 make prepare_bans return None at model_runner.py:653), but medians over n=260-400 interleaved samples put the full argmax at 235.1 us (b1) and 246.6 us (b8), and the whole Sampler.forward at 249.9 / 262.4 us -- 0.39% / 0.26% of a step, and the tail is 0.176% of that row, so the lane's entire ceiling is 0.0007% of a step. Narrowing to logits[:, :151669] is SLOWER (+3.3 us b1, +5.1 us b8, non-contiguous stride 151936); an in-place -inf fill costs 7.26/9.21 us alone and 6.96/8.79 us net after the argmax it enables; an out-of-place masked_fill costs +32%/+86%. On the real head the tail maximum stayed 12.66-24.17 nats below the accepted maximum, so no greedy tail emission occurs on the gate. The correct carrier for this defect is a guard on the emit door, not a faster argmax.",
+   "finding": "mini_vllm/layers/sampler.py:167 and :228 reduce over the full 151,936 wide row while every entry point is narrowed to token_id_upper_bound = 151,669 (config.py:163-188), so the emitted support strictly contains the accepted domain -- a latent correctness gap with no measured cost on the gate and no speedup available from closing it.",
+   "evidence": [
+    "mini_vllm/layers/sampler.py:165",
+    "mini_vllm/layers/sampler.py:228",
+    "mini_vllm/engine/model_runner.py:653",
+    "mini_vllm/config.py:163"
+   ],
+   "files": [
+    "mini_vllm/layers/sampler.py"
+   ],
+   "expected_effect": "0.0007% at best, and negative for every measured implementation of the mask.",
+   "risk": "Landing any variant as a perf unit would be a false claim inside the A/A null band.",
+   "test_plan": "If reopened, follow 135806's shape: pin the emit door (a logits row whose maximum sits in the gap must not emit a gap id) and do not present it as a speedup."
+  },
+  {
+   "proposal_id": "143550-lane6-r4-speedup-literal",
+   "lane": "benchmark methodology",
+   "class": "docs-methodology",
+   "one_variable": "the second S6 on/off ratio mention in r4_evidence: benchmarks/results/RESULTS.md:154 prints '8.2x' in the same cell as '8.7x'",
+   "ceiling": "1.0000",
+   "viable": true,
+   "abstain_reason": "",
+   "finding": "Re-rendering benchmarks/results/RESULTS.md from benchmarks/results is byte-identical (sha256 82e8df59..., 9,912 bytes, 0 diff hunks), so the committed page is exactly what the writer produces and it self-contradicts: '8.2x' appears exactly once (:154) and '8.7x' three times (:12, :154, :166), while summary.csv:16/:17 give 490.13 / 4241.09 = 8.6530 -> 8.7x. The cause is provenance drift: 6f6b900a added the hard-coded literal at benchmarks/make_report.py:937 and 7b388d4d re-baselined the CSV from 8.25 to 8.65 without touching the literal. tests/test_make_report.py:816 asserts the derived note against a 3848.94/466.72 fixture and never the :937 literal, so the suite stays green while the page disagrees with itself. A patch spec exists (exactly one hunk, one token) but the durable fix is the writer, because A88's re-render check compares the page to freshly rendered bytes: editing RESULTS.md alone would make that comparison fail. README.md:363 and benchmarks/BENCHMARK.md:337 still print '3,849 -> 467 ms (8.2x)' for their own stale snapshot and are a separate prose decision.",
+   "evidence": [
+    "benchmarks/make_report.py:930",
+    "benchmarks/make_report.py:937",
+    "benchmarks/results/RESULTS.md:154",
+    "benchmarks/results/summary.csv:16",
+    "tests/test_make_report.py:816",
+    "scripts/check_evidence.py:10003"
+   ],
+   "files": [
+    "benchmarks/make_report.py",
+    "benchmarks/results/RESULTS.md"
+   ],
+   "expected_effect": "0 tok/s by construction: a report generator is never on the timing path.",
+   "risk": "The page and the writer must move together or the re-render check breaks; the two out-of-scope pages that print the same stale pair must not be silently left contradicting the new cell without a recorded decision.",
+   "test_plan": "Red-first: assert the rendered report contains no '8.2x' for the current CSV and that both mention sites are f'{8.6530:.1f}x', keep the existing fixture test green to prove the assertion follows the data, then re-render and assert the diff is confined to the one cell."
+  },
+  {
+   "proposal_id": "143550-lane7-gap-stop-id-bound",
+   "lane": "correctness / tests",
+   "class": "correctness-bound",
+   "one_variable": "whether the stop-id admission bound is token_id_upper_bound(vocab, tokenizer) = 151,669 (135806's choice) or config.vocab_size = 151,936",
+   "ceiling": "1.0000",
+   "viable": true,
+   "abstain_reason": "",
+   "finding": "135806 bounded stop ids at the tokenizer-narrowed value, and the falsifier shows the three-way disagreement that leaves: on build_tiny_model(vocab_size=130) with a tokenizer naming 128 tokens and an lm_head row 129 aligned, token_id_upper_bound(130, tokenizer) = 128, generate returns [129, 129, 129] with finish_reason 'length' -- the sampler really does draw the gap id -- while stop_token_ids=[129] raises 'stop token id 129 is outside the model vocabulary [0, 128)'. One value therefore has three answers: sampled, bannable, refused. On Qwen3-0.6B the narrowed bound produces 267 false 400s (151669..151935). Cost is about two code sites plus a new test module, and no existing test changes because both stop-id test modules pin VOCAB=128 where the table and the tokenizer agree.",
+   "evidence": [
+    "mini_vllm/engine/llm_engine.py:118",
+    "mini_vllm/config.py:163",
+    "mini_vllm/server/api_server.py:66",
+    "tests/test_llm_engine_stop_token_id_bounds.py:35",
+    "tests/test_api_server_stop_token_id_bounds.py:26"
+   ],
+   "files": [
+    "mini_vllm/engine/llm_engine.py",
+    "mini_vllm/server/api_server.py"
+   ],
+   "expected_effect": "0 tok/s by construction; the effect is that the refusal window matches the sampler's draw window.",
+   "risk": "It reverses half of a bound landed one cycle ago and would admit ids that decode to an empty string, so it is a policy decision as much as a code change; doing it in the same round as a test-only pin would also make the round two variables.",
+   "test_plan": "Align the tiny fixture so table and tokenizer agree, pin the gap id as sampled and as bannable, and require the engine and HTTP messages for one id to stay equal."
+  },
+  {
+   "proposal_id": "143550-lane8-a320-partial-measurement-block",
+   "lane": "release engineering",
+   "class": "release-tooling",
+   "one_variable": "the audit's arm set: add one read-only arm A320 with predicate 0 < stated 9-key measurement keys < 9 AND decision != accepted, plus its counter/summary line",
+   "ceiling": "audit 86.98 s -> 87.05 s, zero tok/s claimed",
+   "viable": false,
+   "abstain_reason": "The arm is correct and cheap but its only finding is pinned to an immutable append-only ledger row, so it raises a watched total from 529 to 530 forever with no way to retire it: benchmarks/ledger/084149.json:10 states perf_index 1.0 while the other eight measurement keys are missing, record_ledger.py:670 refuses to overwrite a row, and scripts/evidence_baseline.json absorbs only level==ERROR, so a WARN is structurally unbaselineable. Forward prevention is nil (record_ledger.py:645-665 emits all nine keys unconditionally, so only a hand-authored row can be partial) and the information is already published twice (docs/CYCLE_RUNBOOK.md:43092, :43187). The census is also already stale because the ledger only grows (it says 1,247 and 1,248 rows; the tree now holds 1,249). A runbook census line is the right carrier.",
+   "finding": "Read-only census of all 1,249 rows at HEAD: 1,232 carry the full nine-key measurement block, 16 are identity-only rejected rows with 0/9 keys (002955, 011755, 020726, 030427, 040840, 045851, 060754, 154816, 164738, 173826, 182307, 191648, 201416, 214357, 223607, 232209) and exactly 1 is partial: 084149, 1/9 keys, 15 keys total. Load-all costs 0.066 s, the predicate 1.41 ms median, the arm as written 0.071 s; the full audit is 86.98 s.",
+   "evidence": [
+    "benchmarks/ledger/084149.json:10",
+    "scripts/record_ledger.py:645",
+    "scripts/record_ledger.py:670",
+    "scripts/check_evidence.py:33084",
+    "scripts/evidence_baseline.json:4",
+    "docs/CYCLE_RUNBOOK.md:43092"
+   ],
+   "files": [
+    "scripts/check_evidence.py",
+    "tests/test_check_evidence_measurement_block.py"
+   ],
+   "expected_effect": "1 WARN on 084149 forever, WARNINGS 529 -> 530, ERRORS unchanged at 0.",
+   "risk": "A permanent, unretirable +1 in a count used as a health signal, plus a run() signature change inside a 10-minute box.",
+   "test_plan": "Replay the census, assert the predicate returns exactly one row, and pin the pre/post audit totals; do not edit the baseline."
+  }
+ ]
+}

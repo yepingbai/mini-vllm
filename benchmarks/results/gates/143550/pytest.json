@@ -1,0 +1,23 @@
+{
+ "passed": 5146,
+ "failed": 0,
+ "errors": 0,
+ "skipped": 0,
+ "xfailed": 1,
+ "baseline": 5146,
+ "raw": "5146 passed, 1 xfailed, 1 warning in 1360.84s (0:22:40)",
+ "command": "python -m pytest -q",
+ "duration_s": 1360.84,
+ "new_tests": 0,
+ "note": "full suite on the round's final code bytes with benchmarks/results/gates/143550 absent from the tree (A6 order); the gate directory was created after the run and before the ledger row was written. Baseline 5146 is the 135806 reading; this round adds no test case and removes none -- EXACT_ROWS is looped rather than parametrized, so the file still collects 14 ids -- hence the expected total is 5146 passed plus 1 xfailed, and a different number would be a real signal.",
+ "published": {
+  "final_head": "6626139b59e8c2a8eae18d122148be1ba6b2ec39",
+  "final_tree": "57f680f827dc43b3c6a945cdc0893c268f97eb0e",
+  "refs_containing": [
+   "refs/heads/bench-dev-improved-143550-agent1",
+   "refs/heads/prerelease",
+   "refs/remotes/origin/prerelease"
+  ],
+  "contract": "run-tree-sha/1"
+ }
+}

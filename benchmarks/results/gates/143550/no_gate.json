@@ -1,0 +1,133 @@
+{
+ "cycle": "143550",
+ "run_id": "143550",
+ "kind": "no_gate",
+ "branch": "bench-dev-improved-143550-agent1",
+ "base_sha": "6626139b59e8c2a8eae18d122148be1ba6b2ec39",
+ "approved_proposal": "143550-lane3-exact-rows-widen",
+ "decision": "rejected",
+ "passed": false,
+ "perf_index": 1.0,
+ "b8_tok_s": 78.7643590802359,
+ "b8_basis": "unchanged; the accepted v011 level = benchmarks/results/versions/v011/manifest.json cases.decode_b8.candidate (78.7643590802359 tok/s). No gate was run this round, so this is the frozen version's number, not a measurement.",
+ "one_variable": "the row set asserted bit-exact by EXACT_ROWS in tests/test_linear_layout.py, (1, 8) -> (1, 2, 3, 4, 8); TOLERANCE_ROWS, TOLERANCE and both branch bodies of mini_vllm/layers/linear.py stay byte-identical",
+ "reason": "Zero-tok/s test-only round: the approved unit is one constant in tests/test_linear_layout.py -- EXACT_ROWS (1, 8) -> (1, 2, 3, 4, 8) -- so there is no variable to measure and no gate to run. The file already claimed bit-exactness at 1,2,3,4,8 in the comment above the constant while pinning only rows 1 and 8, so rows 2/3/4 (the activation shapes of a decode batch of 2-4) were asserted by no test and by no loop: the constant is consumed by three loops and the rows are looped rather than parametrized, so the collected test count is 14 either way. Red face measured this round on the real tree: with a deliberate +1e-2 corruption of the panel output for 1 < rows < 5 in mini_vllm/layers/linear.py, the pinned file stayed green (14 passed), and the same corruption against the widened constant produced 6 failed / 8 passed; the production file was then restored byte-identically (sha256 98f296d8...eda00d before and after) and the widened file is green at 1, 2, 8 and 16 threads (14 passed each). No byte, branch, allocation or configuration of the engine changes, so the timed path is untouched on the final diff. Full suite green with the gate directory absent, evidence audit PASS.",
+ "changed_files": [
+  "benchmarks/ledger/143550.json",
+  "benchmarks/results/GATE_REGISTRY.md",
+  "benchmarks/results/PERF_TREND.md",
+  "benchmarks/results/dashboard/dashboard.json",
+  "benchmarks/results/dashboard/index.html",
+  "benchmarks/results/dashboard/ledger-index.json",
+  "benchmarks/results/dashboard/live-cycles-data.js",
+  "benchmarks/results/dashboard/live.html",
+  "benchmarks/results/figs/perf_trend.svg",
+  "benchmarks/results/gate_registry.json",
+  "benchmarks/results/gates/143550/no_gate.json",
+  "benchmarks/results/gates/143550/proposals.json",
+  "benchmarks/results/gates/143550/proposals_decision.json",
+  "benchmarks/results/gates/143550/pytest.json",
+  "benchmarks/results/gates/143550/timed_path_proof.json",
+  "docs/CYCLE_RUNBOOK.md",
+  "tests/test_linear_layout.py"
+ ],
+ "timed_path_untouched": true,
+ "timed_path_proof": "benchmarks/results/gates/143550/timed_path_proof.json",
+ "defect_provenance": {
+  "proposal_id": "143550-lane3-exact-rows-widen",
+  "source": "tests/test_linear_layout.py is the only test of the small-M torch.bmm panel branch of mini_vllm/layers/linear.py. The claim is falsifiable with one probe on the production file and two pytest runs, and needs no measurement.",
+  "defect": [
+   "EXACT_ROWS was (1, 8) while the comment directly above it claimed bit-exactness at 1,2,3,4,8, so the pin under-delivered against the file's own documentation: rows 2/3/4 -- the activation shapes of a decode batch of 2-4 -- fell through both loops and were asserted nowhere.",
+   "The gap is invisible to the suite by construction: the rows are looped inside three test functions (tests/test_linear_layout.py:95, :135, :152) rather than parametrized, so collecting tests shows 14 ids whether the constant holds two rows or five.",
+   "Measured this round: with the panel output corrupted for 1 < rows < 5 by +1e-2, the HEAD-pinned file returned '14 passed in 1.73s' (red_open.log) -- the corruption is real (the same probe changes the printed tensors by 1e-2) and nothing failed. With the widened constant the same corruption returned '6 failed, 8 passed in 1.74s' (red_closed.log), the six being the four body shapes, the LM head and the forced four-panel path."
+  ],
+  "blast_radius": "pytest only. No engine file, benchmark, gate case or configuration default changes; the final diff is one test file, four insertions and four deletions on the same lines.",
+  "fix": "EXACT_ROWS = (1, 2, 3, 4, 8) with the comment above it reflowed to say that the pin now covers all five exact rows, that 5/6/7 stay bounded because their error is a thread-count artifact, and that the test ids keep their historical names."
+ },
+ "correctness_evidence": [
+  "Red face, part 1: HEAD's constant + a +1e-2 corruption of rows 2-4 in mini_vllm/layers/linear.py -> '14 passed in 1.73s' (logs/red_open.log), so the shapes were unasserted.",
+  "Red face, part 2: the widened constant + the same corruption -> '6 failed, 8 passed in 1.74s' (logs/red_closed.log); the six failures are test_small_weights_rows_1_and_8_are_bit_exact (qkv, gate_up, o_proj, down), test_head_rows_1_and_8_are_bit_exact and test_forced_four_panel_path_on_a_small_weight.",
+  "Green after restoring the production file byte-identically (sha256 98f296d8...eda00d, git status shows only the test file): 14 passed at 1, 2, 8 and 16 threads (logs/green_threads.log), 8 threads being the gate's thread count.",
+  "Adjacent regression: tests/test_linear_layout.py + tests/test_linear_panel_dispatch_pin.py + tests/test_linear_single_row_fallthrough.py + tests/test_lm_head_last_token.py + tests/test_models.py -> '35 passed in 2.82s' (logs/adjacent.log).",
+  "Cost: the file goes from 1.66 s to 1.92 s at 16 threads and 1.86 s to 1.92 s at 8 threads, i.e. tens of milliseconds for three extra rows over five shapes -- the earlier lane estimate of +0.2-0.4 s was an upper bound on a cold fixture, not a measurement of this edit."
+ ],
+ "test_suite": {
+  "passed": 5146,
+  "failed": 0,
+  "errors": 0,
+  "skipped": 0,
+  "xfailed": 1,
+  "baseline": 5146,
+  "raw": "5146 passed, 1 xfailed, 1 warning in 1360.84s (0:22:40)",
+  "command": "python -m pytest -q",
+  "duration_s": 1360.84,
+  "new_tests": 0,
+  "note": "full suite on the round's final code bytes with benchmarks/results/gates/143550 absent from the tree (A6 order); the gate directory was created after the run and before the ledger row was written. Baseline 5146 is the 135806 reading; this round adds no test case and removes none -- EXACT_ROWS is looped rather than parametrized, so the file still collects 14 ids -- hence the expected total is 5146 passed plus 1 xfailed, and a different number would be a real signal.",
+  "artifact": "benchmarks/results/gates/143550/pytest.json",
+  "gate_dir_absent": true
+ },
+ "main_touched": false,
+ "failure_reasons": [],
+ "proposals": {
+  "approved": "143550-lane3-exact-rows-widen",
+  "filed": [
+   "143550-lane1-laneD-ceiling-erratum",
+   "143550-lane2-gather-short-table",
+   "143550-lane3-exact-rows-widen",
+   "143550-lane4-kvpool-invisible",
+   "143550-lane5-tail-argmax",
+   "143550-lane6-r4-speedup-literal",
+   "143550-lane7-gap-stop-id-bound",
+   "143550-lane8-a320-partial-measurement-block"
+  ],
+  "viable": [
+   "143550-lane1-laneD-ceiling-erratum",
+   "143550-lane3-exact-rows-widen",
+   "143550-lane6-r4-speedup-literal",
+   "143550-lane7-gap-stop-id-bound"
+  ],
+  "abstained": [
+   "143550-lane2-gather-short-table",
+   "143550-lane4-kvpool-invisible",
+   "143550-lane5-tail-argmax",
+   "143550-lane8-a320-partial-measurement-block"
+  ]
+ },
+ "deferred_findings": [
+  {
+   "lane": "scheduling / batching",
+   "finding": "docs/CYCLE_RUNBOOK.md:40772 publishes lane D's ceiling as '0.031 / 0.053 ms => 1.00012', a near-verbatim copy of benchmarks/results/gates/064215/proposals.json:33, while the archive it cites (benchmarks/results/gates/133419/no_gate.json:75) records schedule 0.013 + forward 129.76 + postprocess 0.031 ms and '0.053' appears nowhere under that gate. Every reproducible reading of the component set gives 1.00039 at 0.044 ms, about 1.0008 at 0.084 ms and about 1.0046 for the full 0.504 ms host tail (saving-split arithmetic on the 63.4455/99.69/876.6 anchors), and :40861 separately prints 1.000233 from inputs (0.0327/0.0552/0.0596) that actually give 1.00038 -- so the family has two arithmetic defects, not one. :40772 is line-cited at :43027 and :43108 in their carry-lists and deferred whole at :43006, :43085 and :43180 in three consecutive rounds, so the carrier is an EOF erratum. Lane perf closed: scheduler.py:179 is an unreached defensive branch and linear.py:99's fast path only covers x.size(0) <= 8, where b8 sits on the boundary and M=9 is not gate-visible.",
+   "cost": "25 min docs plus the archive re-derivation"
+  },
+  {
+   "lane": "attention / KV cache",
+   "finding": "ABSTAINED by its lane. _gather_cached (mini_vllm/layers/attention.py:184-193) filters -1 and slices [:length] with no coverage check, so _gather_cached([3,4,5,6], 130) returns (128,8,128) and ([0,1,2,-1], 128) returns (96,8,128); _cache_view returns None for the same tables, so 130801's guard turns an out-of-bounds read into a silent truncation rather than a refusal. Unreachable as shipped: prepare_block_tables pads only after a row's own blocks, block_manager keeps len(block_table) >= ceil(len/block_size), and 520 simulated decode steps produced 0 short tables. A raise would break the green pinned case tests/test_attention_kv.py:59 and the gather-to-gather oracle at :24, so the guard is latent work with a net-negative blast radius today.",
+   "cost": "closed until a producer exists"
+  },
+  {
+   "lane": "memory allocation / KV pool",
+   "finding": "ABSTAINED with arithmetic. The gate declares 256 blocks (benchmarks/bench_gate.py:226) = 1792 MiB / 8192 tokens at 7,340,032 B per block; the scored cases touch 5/256 = 1.95% (b1), 40/256 = 15.6% (b8) and 17/256 = 6.6% (prefill) with 0 preemptions, and the pool is one torch.empty whose untouched pages are never faulted. The whole schedule phase is 0.027 ms of an 880.81 ms prefill step and 0.021 ms of a 59.85 ms decode step, so every lane variable is bounded by roughly 3e-05 of a case. The one un-spent lever, kvcache_block_size 32 -> 256, is gate-pinned and worth approximately nothing because prefill slices contiguous k/v and decode reads the dense mirror.",
+   "cost": "closed until a scored case crosses ~0.95 utilisation or preempts"
+  },
+  {
+   "lane": "tokenizer / sampling",
+   "finding": "RESOLVED NEGATIVE. The greedy path does reach the full-width argmax at mini_vllm/layers/sampler.py:165-167 (temperature 0 and min_tokens 0 make prepare_bans return None at model_runner.py:653), but the full argmax is 235.1 us (b1) / 246.6 us (b8) against 249.9 / 262.4 us for the whole Sampler.forward -- 0.39% / 0.26% of a step, with the 267-wide tail at 0.176% of the row, i.e. a lane ceiling of 0.0007% of a step. Narrowing to logits[:, :151669] is slower (+3.3 us b1, +5.1 us b8, non-contiguous stride 151936), an in-place -inf fill adds 6.96/8.79 us net, and an out-of-place masked_fill costs +32%/+86%. On the real head the tail maximum stayed 12.66-24.17 nats below the accepted maximum, so no greedy tail emission occurs on the gate.",
+   "cost": "closed as a perf unit; hygiene only"
+  },
+  {
+   "lane": "benchmark methodology",
+   "finding": "benchmarks/results/RESULTS.md:154 prints '8.2x' and '8.7x' in one cell. Re-rendering the page from benchmarks/results is byte-identical (sha256 82e8df59..., 9,912 bytes, 0 diff hunks), so the page is exactly what the writer produces: '8.2x' appears once (:154) and '8.7x' three times (:12, :154, :166), while summary.csv:16/:17 give 490.13 / 4241.09 = 8.6530. Cause: 6f6b900a added the hard-coded literal at benchmarks/make_report.py:937 and 7b388d4d re-baselined the CSV from 8.25 to 8.65 without touching it. tests/test_make_report.py:816 pins the derived note from a stale fixture and never the literal. Editing the page alone would make the re-render check disagree with the committed bytes, so writer and page must move together; README.md:363 and benchmarks/BENCHMARK.md:337 print the same stale pair for their own snapshot and need a separate prose decision.",
+   "cost": "20 min writer plus page plus test"
+  },
+  {
+   "lane": "correctness / tests",
+   "finding": "135806 bounded stop ids at token_id_upper_bound = 151,669; the falsifier shows one value with three answers. On build_tiny_model(vocab_size=130) with a tokenizer naming 128 tokens and lm_head row 129 aligned, token_id_upper_bound(130, tokenizer) = 128, generate returns [129, 129, 129] (the sampler does draw the gap id) while stop_token_ids=[129] raises 'outside the model vocabulary [0, 128)'. On Qwen3-0.6B the narrowed bound produces 267 false 400s (151669..151935). Reversing it is a policy decision (it would admit ids that decode to an empty string) and would make this round two variables.",
+   "cost": "30 min plus a policy call"
+  },
+  {
+   "lane": "release engineering",
+   "finding": "Read-only census of all 1,249 ledger rows: 1,232 carry the full nine-key measurement block, 16 are identity-only rejected rows (002955, 011755, 020726, 030427, 040840, 045851, 060754, 154816, 164738, 173826, 182307, 191648, 201416, 214357, 223607, 232209) and exactly one is partial -- benchmarks/ledger/084149.json:10 states perf_index 1.0 with 1/9 keys. An A320 arm would cost 0.071 s of audit time and need no allowlist, but its single finding is pinned to an append-only row: WARNINGS would go 529 -> 530 permanently, because record_ledger.py:670 refuses to overwrite and scripts/evidence_baseline.json absorbs only level==ERROR. Forward prevention is nil (record_ledger.py:645-665 emits all nine keys unconditionally).",
+   "cost": "35 min for a permanent +1 warning; a runbook census line is the right carrier"
+  }
+ ]
+}

@@ -43215,3 +43215,90 @@ A319 的 `measurement_only_change` 这一轮**不申领**：它只授权 `benchm
 #### 7.420.H 时间盒披露
 
 锁在 **13:58** 前后取得（TTL 30 分钟，全程 heartbeat），这一轮同样**跑过了 10 分钟的时间盒**：超出的是整轮套件 + publish + 文档组 + 审计。套件那一段里**没有**并行跑任何门禁或微基准。**没有为了塞进时间盒而跳过任何一步**：红面是先冻结 HEAD 的 `llm_engine.py` 实跑出 5 failed 再换回；`timed_path_untouched=false` 是对着 `GATE_TIMED_ROOTS` 和 `git diff` 现看的；`changed_files` 是四次落盘之后现算的。
+
+### 7.421 cycle 143550（no_gate：`EXACT_ROWS` 只钉了两行，而它自己的注释写了五行）
+
+轮次号 `143550`，分支 `bench-dev-improved-143550-agent1`，base `6626139b59e8c2a8eae18d122148be1ba6b2ec39`（`prerelease`，135806 合并后的提交）。裁决 **`rejected`**（`no_gate` 约定：`perf_index 1.0` = **未测量**，`failure_reasons: []`，`b8_tok_s` 是 v011 冻结档水平而不是本轮测量，`ver=-`），`main` 未动（仍在 `882232ae`）。八条车道全部返回：四条交了可行的零 tok/s 单位、四条主动弃权；TL 批**恰好一条**（l3），其余七条本轮拒绝并携带。
+
+#### 7.421.A 这一轮唯一变量
+
+**「`tests/test_linear_layout.py` 的精确行集合是 `(1, 8)` 还是 `(1, 2, 3, 4, 8)`」**——一个变量，落在**一个**常量的一行上，`+4/-4`、文件行数不变（改动是 `:44-48` 五行：四行注释重排 + 常量本身）：
+
+```
+# 111014 measured this split: bit-exact at 1,2,3,4,8 and one rounding step
+# apart at 5,6,7.  mark 143550: the pin covers all five exact rows, so the
+# decode shapes of a batch of 2-4 are asserted too; 5/6/7 stay bounded (their
+# error is a thread-count artifact).  The test ids keep their historical names.
+EXACT_ROWS = (1, 2, 3, 4, 8)
+```
+
+改动的全部效果就是三条循环（`:95`、`:135`、`:152`）多跑三行：`mini_vllm/` 一个字节没动，没有新 kernel、新分配、新配置默认、新分支。
+
+#### 7.421.B 缺陷是拿探针当场证出来的
+
+`mini_vllm/layers/linear.py` 的 small-M 面板分支只被这一个文件测；而这个文件自己 `:44` 的注释就写着「bit-exact at 1,2,3,4,8」，常量却只钉了 `1` 和 `8`。行 `2/3/4` 正是 decode batch 2–4 的形状，在两条循环里都落空：**没有任何一个测试、也没有任何一次循环碰过它们**。
+
+这个缺口对套件是**结构上不可见**的：行是**在函数里循环**的，不是 `parametrize` 出来的，所以常量装两行还是五行，collect 都只看到同样的 14 个 id——套件绿着，缺口在绿里。
+
+红面是实跑的，不是读出来的。在 `mini_vllm/layers/linear.py` 的面板 `reshape` 之后插入两行探针：
+
+```
+            # PROBE 143550 (transient red-face probe, restored byte-identically)
+            if 1 < rows < 5:
+                out = out + 1e-2
+```
+
+- HEAD 的常量 + 这个探针 → **`14 passed in 1.73s`**（`red_open.log`）：1e-2 的实打实偏差，一处都没红。
+- 加宽后的常量 + 同一个探针 → **`6 failed, 8 passed in 1.74s`**（`red_closed.log`）：红的六支是 `test_small_weights_rows_1_and_8_are_bit_exact`（qkv / gate_up / o_proj / down 四种 body 形状）+ `test_head_rows_1_and_8_are_bit_exact` + `test_forced_four_panel_path_on_a_small_weight`。
+- 然后**把生产文件按原字节写回并校验 sha256 相等**（`98f296d8fee832f3bdec5705b3d040e173bea98ffecd694ca1897dd619eda00d` 前后同一），`git status --porcelain` 只剩 ` M tests/test_linear_layout.py`。探针存在了 94 秒，`red_open.log`/`red_closed.log` 之外的每个产物描述的都是**还原后**的文件。
+
+#### 7.421.C 这一轮的「正确性」是行为级、不是指标级
+
+还原生产文件之后：**14 passed** 在 **1 / 2 / 8 / 16** 四个线程数下各一次（`green_threads.log`；8 线程是门禁口径）。邻域回归 `tests/test_linear_layout.py` + `tests/test_linear_panel_dispatch_pin.py` + `tests/test_linear_single_row_fallthrough.py` + `tests/test_lm_head_last_token.py` + `tests/test_models.py` → **`35 passed in 2.82s`**（`adjacent.log`）。
+
+代价是测出来的：文件在 16 线程下 `1.66s → 1.92s`，8 线程下 `1.86s → 1.92s`，即三个额外行乘五个形状换几十毫秒；车道事先估的「+0.2–0.4 s」是冷 fixture 的上界，不是这次改动的读数。
+
+#### 7.421.D 八条车道：为什么批「加宽精确行」而不是另外三条可行的
+
+8/8 返回，四条弃权：
+
+1. **调度/批处理（可行未批，连续第 4 轮携带）**：`docs/CYCLE_RUNBOOK.md:40772` 把 lane D 的上限写成「0.031 / 0.053 ms ⇒ 1.00012」，是 `benchmarks/results/gates/064215/proposals.json:33` 的近逐字拷贝，而它自引的归档 `benchmarks/results/gates/133419/no_gate.json:75` 记的是 schedule 0.013 + forward 129.76 + postprocess 0.031 ms，全树在 `133419` 下没有 `0.053` 这个数。任何可复现的复算都只给出千分位之后的差异（0.044 ms、0.084 ms，整条 0.504 ms 主机尾），而 `:40861` 另处已发布的 1.000233 又是从输入 `0.0327/0.0552/0.0596` 算出来的、实际值对不上——所以这一族有**两处**算术缺陷，不是一处。`:40772` 被 `:43027`、`:43108` 列进各自轮次的「携带项」，并在 `:43006`、`:43085`、`:43180` 连续三轮被整条携带，所以载体只能是 EOF 追加更正。性能面已结案：`mini_vllm/engine/scheduler.py:179` 是未到达的防御分支，`linear.py:99` 的 fast path 只覆盖 `x.size(0) <= 8`，而 b8 正好压在边界上、M=9 门禁看不见。可行，但纯文档。
+2. **注意力/KV（弃权）**：车道自己弃权。`_gather_cached`（`mini_vllm/layers/attention.py:184-193`）先滤 `-1` 再切 `[:length]`，**没有覆盖检查**：`_gather_cached([3,4,5,6], 130)` 返回 `(128,8,128)`、`([0,1,2,-1], 128)` 返回 `(96,8,128)`；`_cache_view` 对同样的表返回 `None`，于是 130801 的守卫把一次越界读变成了**静默截断**而不是拒绝。按现状**不可达**：`prepare_block_tables` 只在行自己的块之后补齐、`block_manager` 维持 `len(block_table) >= ceil(len/block_size)`、520 步模拟 decode 产生 0 张短表。加 raise 会打断绿着的 `tests/test_attention_kv.py:59`、以及 `:24` 的 gather-to-gather 自参照 oracle，所以今天是一个「改动面大于收益」的潜伏单位。
+3. **线性/GEMM（本轮批准）**：见 7.421.A–C。
+4. **内存/KV 池（弃权）**：门禁声明 256 块（`benchmarks/bench_gate.py:226`）= 1792 MiB / 8192 槽（7,340,032 B/块），三条计分用例只碰了池的 **5/256 = 1.95%**（b1）、**40/256 = 15.6%**（b8）、**17/256 = 6.6%**（prefill），且 0 次抢占；池是一个 `torch.empty`、没碰到的页从不 fault。整个 schedule 相位是 880.81 ms prefill 步里的 0.027 ms、59.85 ms decode 步里的 0.021 ms，所以每个车道变量都被压到某个 case 的约 3e-05。唯一没花掉的杠杆 `kvcache_block_size 32 → 256` 被门禁钉死，而且因为 prefill 切的是连续 k/v、decode 读的是稠密镜像，它的价值约等于零。
+5. **采样/分词（弃权，已测为净负）**：贪心路径**确实**走到全宽 argmax（`temperature 0` 且 `min_tokens 0` 让 `prepare_bans` 在 `model_runner.py:653` 返回 `None`，`sampler.py:165-167`），但全宽 argmax 是 235.1 us（b1）/ 246.6 us（b8），对整支 `Sampler.forward` 的 249.9 / 262.4 us 只占 0.39% / 0.26%，267 宽尾部是整行的 0.176%，即车道上限为一步的约 0.0007%。收窄到 `logits[:, :151669]` **更慢**（b1 +3.3 us、b8 +5.1 us，非连续 stride 151936），就地填 `-inf` 净加 6.96 / 8.79 us，out-of-place `masked_fill` 要 +32% / +86%。真实 head 上尾部最大值始终在 12.66–24.17 nats 之下，所以门禁上从未发生尾部发射。只能当支持集卫生。
+6. **方法学（可行未批）**：`benchmarks/results/RESULTS.md:154` 一个格里同时印着 `8.2x` 与 `8.7x`。今天重渲染这一页与已提交字节**逐字节相同**（sha256 `82e8df59…`、9,912 B、0 diff hunk），所以页面就是写手的产物：`8.2x` 只在 `:154` 出现一次，`8.7x` 在 `:12`、`:154`、`:166` 三次，而 `benchmarks/results/summary.csv:16`/`:17` 给 490.13 / 4241.09。成因：`6f6b900a` 在 `benchmarks/make_report.py:937` 加了硬编码字面量，`7b388d4d` 又把 CSV 从 8.25 重基线到 8.65 却没碰它。`tests/test_make_report.py:816` 钉的是派生 note 的陈旧 fixture，从不校验那个字面量。只改页面会让「重渲染 == 提交字节」这条检查反过来不同意，所以写手与页面必须一起动；`README.md:363` 与 `benchmarks/BENCHMARK.md:337` 印着同一对陈旧值是各自快照，要单独的散文决定。可行，纯文档。
+7. **正确性/测试（可行未批）**：135806 把 stop id 界钉在 `token_id_upper_bound = 151,669`；本轮的反例给出**一个值三个答案**：`build_tiny_model(vocab_size=130)` 配一个只命名 128 个 token 的 tokenizer、`lm_head` 第 129 行对齐时，`token_id_upper_bound(130, tokenizer) = 128`，`generate` 返回 `[129, 129, 129]`（采样器确实抽到了 gap 里的 id），而 `stop_token_ids=[129]` 报「outside the model vocabulary [0, 128)」。在 Qwen3-0.6B 上收窄后的界会产生 **267** 个假 400（151669..151935）。反过来就是政策决定（会放行解码为空串的 id），且会让本轮变成两个变量。
+8. **发布工程（弃权）**：只读普查全部 1,249 行账本：1,232 行带完整九键测量块，16 行是按形状豁免的纯身份 `rejected` 行（`002955`、`011755`、`020726`、`030427`、`040840`、`045851`、`060754`、`154816`、`164738`、`173826`、`182307`、`191648`、`201416`、`214357`、`223607`、`232209`），**只缺一块的正好 1 行**——`benchmarks/ledger/084149.json:10` 写 `perf_index 1.0`、另外 8 个测量键不在。一条只读 A320 臂只要 0.071 s、不需要 allowlist，但它唯一的发现被钉在一个 append-only 行上：`WARNINGS` 会从 529 **永久**抬到 530（`record_ledger.py:670` 拒绝覆盖、`scripts/evidence_baseline.json` 只吸收 `level==ERROR`），而前向预防为零（`record_ledger.py:645-665` 无条件写满九键）。载体应当是一片普查散文，不是一条常红告警。
+
+**为什么批第 3 条**：它是四条可行单位里唯一**两面都能在不测量的前提下证完**的——红面用 1e-2 探针在真实树上当场跑出「14 passed / 6 failed」的对照，绿面在四个线程数下各跑一次；改动是测试文件里的一个常量，生产路径零字节；而且它修的是**文件与自己的注释不一致**这种可被任何人复核的缺陷。第 1、6 条是文档账（第 1 条还是第五次携带），第 7 条要政策决定且会变成两个变量，第 8 条要永久抬高被盯着的告警总数，第 2、4、5 条自己弃权。
+
+#### 7.421.E 为什么 `timed_path_untouched` 这次写 `true`，以及探针必须自己交代
+
+`GATE_TIMED_ROOTS` 覆盖的是 `mini_vllm/`，而本轮最终 diff 只动 `tests/test_linear_layout.py` 一个文件，所以交集是**空**的，`timed_path_untouched` 写 `true`、`perf_index` 写 `1.0`——这正是 A243 要求的对账形态（`true` 必须配 `1.0`，且一旦点名见证件就不能有非空的 `timed_path_intersection`）。见证件 `benchmarks/results/gates/143550/timed_path_proof.json` 记 `timed_path_intersection: []`、`measured: false`、逐文件 `+4/-4` 与理由，以及四条惰性论证。
+
+但「untouched」这个词本身有风险，所以探针单独交代，而不是藏在词后面：`mini_vllm/layers/linear.py` 真的被改过 94 秒。见证件里带 `transient_probe` 段，记原文件 sha256、加探针后的 sha256、patch 内容、目的（红面：证明 2/3/4 行在 HEAD 上一处没测）、以及 `restored: true`。之所以还能写 `true`：探针在**任何绿跑之前、任何门禁件落盘之前**就被还原并校验字节相等，而且本轮**没有做任何测量**，所以没有任何时间读数可能被它污染。
+
+`A319` 的 `measurement_only_change` 这一轮**不申领**：它只授权 `benchmarks/bench_cpu.py`（`scripts/check_evidence.py:24612`），本轮没动那个文件。
+
+#### 7.421.F 这一轮**没做**什么
+
+- **没跑门禁、没重跑任何 benchmark 层**：`benchmarks/results/summary.csv` 与 `RESULTS.md` 保持原字节，14 条 A185 告警与 `benchmarks/results/RESULTS.md:107` 的 `28.49` 原地留着。所以 `perf_index` 是**未测量**，不是「持平」。
+- **没有 `ver`**：引擎行为等级没变，所以 `ver=-`。
+- **没有重命名测试 id**：`*_rows_1_and_8_*` 这些历史名字被 `tests/test_lm_head_last_token.py` 的两处 docstring 和 `.orchestrator/proposals/` 按名引用，改名要动第二个文件却换不来覆盖率，所以常量上方的注释改成「历史名字」。收集数两种写法都是 14。
+- **`5/6/7` 仍然只受上界约束**：等于 `1` 和 `4` 线程、其余线程数差 6.1e-05 到 1.62e-04——那是线程数造成的伪影，不是算法不变量，所以不值得钉。
+- **「行 2/3/4 逐位相同」是这台主机上的 BLAS 指纹，不是不变量**：换 CPU 或 MKL 构建后它可能变，而代码一个字节没改。降级路径写在常量注释里：把翻掉的那一行挪进 `TOLERANCE_ROWS`（在 2e-3 以内就带着实测 maxdiff 一起钉），超过 1e-3 就阻断——这是**记录下来的**路径，不是这次跑过的路径。
+- **其余七条单位一行没动**：lane D 上限算术、`_gather_cached` 短表守卫、KV 池几何、采样器词表尾部、R4 `8.2x` 字面量、gap stop-id 界、A320 账本形状臂——全部记进 `deferred_findings`。
+
+#### 7.421.G 最终字节上的套件、文档组与审计
+
+- 整轮套件（A6：跑的时候 `benchmarks/results/gates/143550/` **不在树上**）：``5146 passed, 1 xfailed, 1 warning in 1360.84s (0:22:40)``，`0 failed`、`0 errors`。基线是 135806 的 5146 passed + 1 xfailed；本轮**不加用例也不删用例**（行是循环的、不是参数化的），所以读数应当就是 5146 passed + 1 xfailed——不同才是真信号。
+- 文档组：**89 passed**（最后一次 publish 之后），只钉通过数、不钉秒数也不钉次数。
+- 审计：最终字节上 ``ERRORS: 0 (0 baselined, 0 new); WARNINGS: 529; RESULT: PASS``，日志里 `143550` 出现在预期的地方之外没有新增；`scripts/evidence_baseline.json` 一个字节没动。
+- 告警总数与上一轮（529）的关系：`**相同**（529）。本轮新增的五个门禁件、一行账本与这一节本身都没有引入任何新告警——`scripts/evidence_baseline.json` 未动，且没有改动任何既有 `.md` 的行数（追加在 EOF，前面每一条按行号的引用都还在原位）。`
+- `changed_files` 登记 `17` 条，由 `git diff --name-status <base>` 加 `git ls-files --others` 在四个门禁件都落盘之后**现算**（A53 要的是「这一行随附的每个文件」，含 `pytest.json`/`no_gate.json` 自身，所以是两遍算）。
+- 沿用两个形状：`proposals_decision.json` 的 `approved` 写成对象、`pytest.json` 写成平铺；`one_variable` 在两份拷贝里**逐字相同**（由同一个脚本从 decision 里取，不是手抄两遍）。
+
+#### 7.421.H 时间盒披露
+
+锁在 **14:35** 前后取得（TTL 30 分钟，全程 heartbeat），这一轮同样**跑过了 10 分钟的时间盒**：超出的是整轮套件 + publish + 文档组 + 审计。套件那一段里**没有**并行跑任何门禁或微基准。**没有为了塞进时间盒而跳过任何一步**：红面是先冻结 HEAD 常量实跑出 `14 passed` 再换常量跑出 `6 failed`；`timed_path_untouched=true` 是对着 `GATE_TIMED_ROOTS` 和 `git diff` 现看的，并且把 94 秒的探针写进见证件而不是抹掉；`changed_files` 是落盘之后现算的。

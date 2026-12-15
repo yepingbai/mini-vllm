@@ -1,0 +1,32 @@
+{
+ "schema": "timed-path-proof/1",
+ "run_id": "143550",
+ "base_sha": "6626139b59e8c2a8eae18d122148be1ba6b2ec39",
+ "timed_path_untouched": true,
+ "measured": false,
+ "perf_index": 1.0,
+ "timed_path_intersection": [],
+ "diff_numstat": {
+  "tests/test_linear_layout.py": {
+   "why": "assertion-only: EXACT_ROWS (1, 8) -> (1, 2, 3, 4, 8) plus a four-line comment reflow above it; the file is reached by no timed process, and the three loops that consume the constant (rows 1/2/3/4/8 instead of 1/8) add assertions only",
+   "added": 4,
+   "removed": 4
+  }
+ },
+ "why_inert": [
+  "GATE_TIMED_ROOTS covers mini_vllm/ only, and the final diff of this round touches exactly one file, tests/test_linear_layout.py, so the intersection with the timed path is empty.",
+  "The edit adds no runtime work: EXACT_ROWS is read by three loops inside pytest functions, nothing under mini_vllm/ imports or reads it, and no benchmark, gate or engine process loads the test module.",
+  "The red face did move a timed-root file for 94 seconds (a two-line probe in mini_vllm/layers/linear.py). It was restored byte-identically before any green run and before any gate artefact was written; sha256 98f296d8...eda00d is identical before and after, and git status shows only tests/test_linear_layout.py as modified.",
+  "No measurement was taken this round, so there is nothing the probe could have biased: the two red runs and the four green runs are pass/fail counts of an assertion file, and no timing number from this round is published anywhere."
+ ],
+ "transient_probe": {
+  "file": "mini_vllm/layers/linear.py",
+  "sha256_before": "98f296d8fee832f3bdec5705b3d040e173bea98ffecd694ca1897dd619eda00d",
+  "sha256_after": "98f296d8fee832f3bdec5705b3d040e173bea98ffecd694ca1897dd619eda00d",
+  "sha256_patched": "aa8f1e2e7c5a4aef5fece361ba0637b5dc07254c2ea4b0649dd76d9fa0a27fc3",
+  "patch": "after the panel reshape: 'if 1 < rows < 5: out = out + 1e-2'",
+  "purpose": "red face: prove rows 2/3/4 are asserted by nothing at HEAD",
+  "restored": true
+ },
+ "compensating_proof": "tests/test_linear_layout.py"
+}

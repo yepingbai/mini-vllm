@@ -42,10 +42,10 @@ SMALL_SHAPES = (
 HEAD_SHAPE = ("head", 151936, 1024)
 
 # 111014 measured this split: bit-exact at 1,2,3,4,8 and one rounding step
-# apart at 5,6,7.  We pin the two rows the gate runs - 1 (batch-1 decode and
-# the prefill LM head) and 8 (small-batch decode) - with torch.equal, and
-# bound the known-inexact middle rows.
-EXACT_ROWS = (1, 8)
+# apart at 5,6,7.  mark 143550: the pin covers all five exact rows, so the
+# decode shapes of a batch of 2-4 are asserted too; 5/6/7 stay bounded (their
+# error is a thread-count artifact).  The test ids keep their historical names.
+EXACT_ROWS = (1, 2, 3, 4, 8)
 TOLERANCE_ROWS = (5, 6, 7)
 
 # 1e-3 is greedy-safe: the smallest golden top-1/top-2 margin over 12 cases x 16

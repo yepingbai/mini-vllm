@@ -1,0 +1,40 @@
+{
+ "cycle": "143550",
+ "base_sha": "6626139b59e8c2a8eae18d122148be1ba6b2ec39",
+ "approved": {
+  "id": "143550-lane3-exact-rows-widen",
+  "proposal_id": "143550-lane3-exact-rows-widen",
+  "lane": "linear / GEMM",
+  "cycle": "143550",
+  "tl_approval": "APPROVED:143550-lane3-exact-rows-widen",
+  "why": "Approved lane 3 over three other viable units and four abstentions/non-viables. (1) It is the queue head: the same one-line pin has been carried by 112845, 114026, 121713, 130801 and 135806, and each of those rounds deferred it in favour of a defect with a red face. This round it is the only filed unit that has one: the file's own comment already claims bit-exactness at 1,2,3,4,8 while EXACT_ROWS pins only 1 and 8, so rows 2/3/4 -- the activation shapes of a decode batch of 2-4 -- are asserted nowhere, and a deliberate corruption of exactly those rows leaves the pinned file green (measured this round: 14 passed with the corruption in place, 6 failed with the widened constant, 14 passed again after the production file was restored byte-identically). (2) The blast radius is one test file: no byte, branch or allocation of the engine changes, so the gate's timed path is untouched on the final diff and the A/A null band cannot be moved by construction. (3) The alternatives are carried, not rejected: lane 1 is a documentation erratum whose correct value has to be re-derived from the archive before it can be written (it is now on its fifth deferral and this round did not have the archive re-derivation behind it); lane 6 is the R4 '8.2x' literal, a one-token page fix that is entangled with the re-render check (benchmarks/results/RESULTS.md is regenerated from benchmarks/make_report.py:937, so editing the page alone would make the re-render disagree with the committed bytes and needs the writer edit plus its own decision about README.md:363); lane 7 would reverse half of 135806's just-landed bound by widening the refusal window to config.vocab_size, which is a policy question, not a test; lanes 2 and 4 abstained with measurements that close their own door (the short block table is unreachable and the pool is at 1.95%/15.6%/6.6% utilisation), lane 5 measured its own unit as net negative, and lane 8's audit arm would raise a watched warning total from 529 to 530 forever on an append-only archive.",
+  "changed_files_expected": [
+   "tests/test_linear_layout.py"
+  ]
+ },
+ "tl_approval": "APPROVED:143550-lane3-exact-rows-widen",
+ "one_variable": "the row set asserted bit-exact by EXACT_ROWS in tests/test_linear_layout.py, (1, 8) -> (1, 2, 3, 4, 8); TOLERANCE_ROWS, TOLERANCE and both branch bodies of mini_vllm/layers/linear.py stay byte-identical",
+ "lanes": 8,
+ "filed": 8,
+ "viable": [
+  "143550-lane1-laneD-ceiling-erratum",
+  "143550-lane3-exact-rows-widen",
+  "143550-lane6-r4-speedup-literal",
+  "143550-lane7-gap-stop-id-bound"
+ ],
+ "abstained": [
+  "143550-lane2-gather-short-table",
+  "143550-lane4-kvpool-invisible",
+  "143550-lane5-tail-argmax",
+  "143550-lane8-a320-partial-measurement-block"
+ ],
+ "rejected": {
+  "143550-lane1-laneD-ceiling-erratum": "viable docs erratum, carried (fifth deferral): the correct value has to be re-derived from the archive before it is written, and this round put the red face in the test file",
+  "143550-lane2-gather-short-table": "abstained by its own lane: real defect, unreachable producer, and the guard would break a currently green pinned case",
+  "143550-lane4-kvpool-invisible": "abstained with arithmetic: 1.95% / 15.6% / 6.6% pool utilisation and a 0.027 ms schedule phase cap every variable in the lane",
+  "143550-lane5-tail-argmax": "not viable: every measured implementation of the mask is slower, and the lane ceiling is 0.0007% of a step",
+  "143550-lane6-r4-speedup-literal": "viable methodology, carried: the page and benchmarks/make_report.py:937 have to move together or the re-render check breaks",
+  "143550-lane7-gap-stop-id-bound": "viable correctness, carried: reverses half of 135806's bound and is a policy decision",
+  "143550-lane8-a320-partial-measurement-block": "not viable: one historical row at a permanent +1 audit warning"
+ }
+}
