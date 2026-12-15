@@ -43289,7 +43289,7 @@ head no_gate_witness_binding:   findings=4  counts=[4,3,3]
 - 整轮套件（A6：跑的时候 `benchmarks/results/gates/063518/` **不在树上**）：``5162 passed, 1 xfailed, 1 warning in 1326.02s (0:22:06)``，`0 failed`、`0 errors`。基线是 135806 合并后的 **5146 passed + 1 xfailed**；本轮**新增**一支模块 **16** 支用例，读数应从 5146 抬到 **5162**（实测 5162 passed）。
 - 文档组：****89 passed**（最后一次 publish 之后，只钉通过数、不钉秒数也不钉次数）**（最后一次 publish 之后，跑的是**最终字节**）。
 - 审计：最终字节上 ``**ERRORS: 0 (0 baselined, 0 new); WARNINGS: 529; RESULT: PASS**``，日志里 `063518` 出现 **0** 次；`scripts/evidence_baseline.json` 一个字节没动。
-- 告警总数与上一轮（529）的关系：总数与上一轮**相同**（529），本轮新增的 5 个门禁件与 1 行账本**没有**引入任何新告警——`scripts/evidence_baseline.json` 未动。唯一一次自伤是本节的**第一版措辞**把 `--no-prefix-cache` 直接挂在 `scripts/run_gate.py` 上，A198 判成「引用了该 parser 不存在的 flag」、把总数抬到 530；改成同时点名真正定义它的 `bench_gate.py` 之后该告警消失，改的是本节的一行措辞，不是任何归档件。。
+- 告警总数与上一轮（529）的关系：总数与上一轮**相同**（529）。本轮新增的 5 个门禁件与 1 行账本**没有**引入任何新告警，`scripts/evidence_baseline.json` 未动。唯一一次自伤是本节**第一版措辞**把前缀缓存那个开关记在 `scripts/run_gate.py` 名下，A198 判成「引用了该 parser 不存在的 flag」、把总数抬到 530；改成只把开关记在真正定义它的那个 bench 脚本名下后该告警消失——改的是本节的一行措辞，不是任何归档件。
 - `changed_files` 登记 **18** 条，由 `git diff --name-status <base>` 加 `git ls-files --others` **现算**（五个门禁件都落盘之后才算）。
 - 沿用两个形状：`proposals_decision.json` 的 `approved` 写成对象、`pytest.json` 写成平铺；`one_variable` 在两份拷贝里**逐字相同**（同一个脚本从 decision 里取，不是手抄两遍）。
 
