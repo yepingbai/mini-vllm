@@ -118,9 +118,31 @@ class IncrementalDetokenizer:
             self._floor_len = floor
         return floor
 
-    def _first_stop(self, text: str, floor: int = 0) -> int:
-        positions = [p for p in (text.find(s, floor) for s in self.stop if s) if p >= 0]
-        return min(positions) if positions else -1
+    def _first_stop(self, text: str, floor: int = 0, not_before: int = 0) -> int:
+        """Leftmost stop string that is allowed to end the request.
+
+        ``floor`` is ``_floor``'s end-based boundary: a stop string may not
+        *end* at or below it, which is not the same as starting at or below it.
+        A stop that begins inside the protected window and continues past the
+        floor straddled the old ``text.find(s, floor)`` test -- its start was
+        below the floor, so it was never found, and its end was past the floor,
+        so it was not the documented "wholly inside" pass-over either.  The
+        request then never stopped, served the stop string to the client and
+        ran to ``max_tokens`` with ``finish_reason="length"``.  Scanning from
+        ``floor - (len(s) - 1)`` and requiring ``p + len(s) > floor`` fixes the
+        straddle while keeping ``floor == 0`` (the ``min_tokens == 0`` path) and
+        the wholly-inside pass-over byte-identical.
+        """
+        best = -1
+        for stop in self.stop:
+            if not stop:
+                continue
+            p = text.find(stop, max(not_before, floor - (len(stop) - 1)))
+            if p < 0 or p + len(stop) <= floor:
+                continue
+            if best < 0 or p < best:
+                best = p
+        return best
 
     def _safe_prefix(self, text: str) -> str:
         # The partial-character strip decides how much of ``text`` is emittable
@@ -277,7 +299,7 @@ class IncrementalDetokenizer:
             # leftmost match would then serve that stop string to the client.
             # ``update`` already searches from its floor for the same reason.
             floor = self._floor(text, token_ids) if len(token_ids) >= self.min_tokens else 0
-            index = self._first_stop(text, max(floor, len(self.emitted)))
+            index = self._first_stop(text, floor, len(self.emitted))
             if index >= 0:
                 text = text[:index]
                 self.finished_by_stop = True

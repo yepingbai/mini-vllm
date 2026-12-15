@@ -1,0 +1,49 @@
+{
+  "schema_version": 1,
+  "run_id": "053846",
+  "created_at": "2026-12-16T06:23:33+0800",
+  "branch": "bench-dev-improved-053846-agent1",
+  "proposal_id": "053846-l5-detok-min-tokens-straddle",
+  "agent": "agent1",
+  "tl_approval": "APPROVED:053846-l5-detok-min-tokens-straddle",
+  "tl_signoff": "REJECTED",
+  "decision": "rejected",
+  "reason": "no_gate: zero-tok/s correctness fix -- a stop string that straddles the min_tokens floor now stops the request instead of being served to the client with the budget burned and finish_reason mislabelled length; perf_index 1.0 means NOT MEASURED, not parity",
+  "notes": "full suite 5155 passed / 1 xfailed with benchmarks/results/gates/053846 absent (= base 5146 + the new module's 9 ids); red proof 6 of 9 ids failed on the base bytes, 3 are two-sided controls; real-tokenizer sweep 1764/1766 straddles missed before vs 0/1766 after, control 300/300 both sides; engine-level repro 16/16 tokens + finish_reason=length before vs 3 tokens + stop after",
+  "kind": "no_gate",
+  "config": null,
+  "provenance": null,
+  "rounds": null,
+  "model": {
+    "path": null,
+    "sha256": null
+  },
+  "gate_artifact": "benchmarks/results/gates/053846/no_gate.json",
+  "perf_index": 1.0,
+  "candidate": null,
+  "baseline": null,
+  "metrics": null,
+  "accuracy": {
+    "passed": null,
+    "exact": null,
+    "total": null,
+    "token_agreement": null,
+    "mode": null,
+    "git_commit": null,
+    "model_sha256": null,
+    "golden_sha256": null,
+    "invalid_token_ids": null
+  },
+  "failure_reasons": [],
+  "gates": {
+    "G0_scope": true,
+    "G1_tests": true,
+    "G2_accuracy": false,
+    "G3_performance": false,
+    "G4_reproducibility": null,
+    "G5_review": false,
+    "G6_merge": false
+  },
+  "main_touched": false,
+  "gate_duration_s": null
+}

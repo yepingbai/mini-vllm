@@ -1,0 +1,27 @@
+{
+ "run_id": "053846",
+ "timed_roots": [
+  "mini_vllm",
+  "benchmarks/bench_gate.py",
+  "scripts/run_gate.py",
+  "benchmarks/golden"
+ ],
+ "timed_path_untouched": false,
+ "timed_path_intersection": [
+  "mini_vllm/utils/detokenizer.py"
+ ],
+ "why_false_is_honest": "mini_vllm/utils/detokenizer.py is under the GATE_TIMED_ROOTS prefix 'mini_vllm', so the flag is false by the rule's own definition even though the timed loop never reaches the patched predicate: benchmarks/bench_gate.py constructs SamplingParams(temperature=0.0, max_tokens=..., ignore_eos=True) at :152 and :256 with no `stop` and no `min_tokens`, and drives `engine.step()` directly at :158-159. IncrementalDetokenizer is constructed only in mini_vllm/engine/llm_engine.py:201 (the blocking generate() path) and mini_vllm/engine/async_engine.py:356 (the async submit path); the gate uses neither. With an empty `stop` list `update()` never enters `if self.stop:`, and `_first_stop` is only called from there and from `finalize`.",
+ "import_witness": {
+  "grep": "grep -n 'SamplingParams(\\|IncrementalDetokenizer\\|min_tokens' benchmarks/bench_gate.py",
+  "sampling_params_lines": [
+   "152: SamplingParams(temperature=0.0, max_tokens=max_tokens, ignore_eos=True)",
+   "256: SamplingParams(temperature=0.0, max_tokens=8, ignore_eos=True)"
+  ],
+  "incremental_detokenizer_hits": 0,
+  "min_tokens_hits": 0,
+  "stop_protocol_hits": "286: if command.get(\"stop\"): break  # the warm-engine shutdown command, not a sampling stop string"
+ },
+ "base_sha": "95232118eec702b38770cc899fe82a3aa8cf59ee",
+ "diff_stat": "mini_vllm/utils/detokenizer.py                |  30 +++-\n tests/test_detokenizer_min_tokens_straddle.py | 192 ++++++++++++++++++++++++++\n 2 files changed, 218 insertions(+), 4 deletions(-)",
+ "head_sha": "95232118eec702b38770cc899fe82a3aa8cf59ee"
+}

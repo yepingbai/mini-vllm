@@ -1,0 +1,136 @@
+{
+ "run_id": "053846",
+ "cycle": "053846",
+ "base_sha": "95232118eec702b38770cc899fe82a3aa8cf59ee",
+ "branch": "bench-dev-improved-053846-agent1",
+ "dispatched": 8,
+ "returned": 8,
+ "no_proposal_returned": [],
+ "note": "Eight read-only lanes were dispatched in one message; 8/8 returned structured JSON. Entries are the lanes' own findings, transcribed without re-ranking. Four lanes measured themselves closed or duplicate on the perf side (l1 prefill streak is real but the fix moves the timed path for a bound no gate case can reach; l2 ragged mirror is dead code but unsealing it rests on two probes; l3 is the already-queued linear-143245 id; l4 priced the whole KV write path at 1.0021). No lane found a gate-visible performance variable, so this is a no_gate correctness round.",
+ "lanes": [
+  {
+   "id": "053846-l1-sched-prefill-streak-resident",
+   "lane": 1,
+   "role": "调度/批处理",
+   "status": "viable-not-approved",
+   "hypothesis": "Scheduler._schedule resets num_prefill_only_streak when any scheduled sequence COMPLETED ITS PROMPT, but the guard it feeds is justified as 'a pass that gave the resident decoders no token' (mini_vllm/engine/scheduler.py:16-22). A short prompt admitted and finished inside its admission pass resets the streak while the pre-existing residents got nothing, so the 8-pass bound is unenforced on steady-arrival traffic: measured 1/3/7/31/511 consecutive starved passes at max_num_seqs=2/4/8/32/512 (Config default 512), and 40/199 engine steps with no resident row on the public AsyncLLMEngine.",
+   "single_variable": "the reset predicate of num_prefill_only_streak (scheduler.py:133-142): resident count at pass entry instead of 'some scheduled sequence completed its prompt'",
+   "files": [
+    "mini_vllm/engine/scheduler.py:105,133-143,38-41",
+    "tests/test_scheduler.py"
+   ],
+   "expected_effect": "no gate-visible change (gate budget 2048 admits every gate prompt whole, streak cannot reach 8); correctness/streaming bound only",
+   "risk": "changes admission throughput under sustained overload (guard would actually fire); touches the timed path (scheduler.py) so timed_path_untouched would be false",
+   "why_not": "strong runner-up, but it changes scheduling behaviour on the timed path for a bound that no gate case can exercise; the approved lane fixes a client-visible wrong answer with zero timed-path involvement."
+  },
+  {
+   "id": "053846-l2-ragged-mirror-dead-code",
+   "lane": 2,
+   "role": "Attention/KV",
+   "status": "viable-not-approved",
+   "hypothesis": "The dense KV mirror is dead code on every ragged decode batch: model_runner.py:439-448 early-returns and cites 'batched SDPA does not exclude them reliably', but a layer probe with adversarial garbage tails shows the key_mask excludes them bit-exactly (max|d| = 0.0 vs the paged gather), and its regression test tests/test_kv_mirror_mixed_length.py:71-99 compares gather against gather (same self-reference class as tests/test_attention_kv.py:23).",
+   "single_variable": "delete the ragged early return in ModelRunner.plan_kv_mirror (model_runner.py:439-448)",
+   "files": [
+    "mini_vllm/engine/model_runner.py:439-448",
+    "tests/test_kv_mirror_mixed_length.py:71-99"
+   ],
+   "expected_effect": "gate 1.000 (no gate case is ragged); real-workload effect only -- the in-situ 10.10 ms/step priced by gates/133419 stops being gate-only",
+   "risk": "re-enables a read path whose correctness depends on the backend honouring attn_mask; non-identity mirror rows only proven for the identity case; touches the timed path",
+   "why_not": "real reachability finding, but the fix re-enables a fast path on the timed path and its safety argument rests on two probes rather than on a contract; the approved lane needs no such argument."
+  },
+  {
+   "id": "053846-l3-panel-plan-stale-hit",
+   "lane": 3,
+   "role": "Linear/GEMM",
+   "status": "duplicate-of-queued",
+   "hypothesis": "the panel-plan cache key (weight.data_ptr(), bias is None) at linear.py:109 is not shape-complete: a same-storage narrower view hits the wide plan and _linear returns the WIDE logits (1,4096) at exit 0 for a (1,1024) call, bit-identical to F.linear(x, wide).",
+   "single_variable": "make the cache key shape-complete (linear.py:109-113)",
+   "files": [
+    "mini_vllm/layers/linear.py:99-127",
+    "tests/test_linear_panel_plan_cache.py:152-176"
+   ],
+   "expected_effect": "correctness only; perf_index 1.000 by construction",
+   "risk": "latent: no in-tree call path passes a narrowed view today (each module passes its own Parameter)",
+   "why_not": "the lane itself records this as the already-queued id linear-143245-panel-plan-shape-complete-key (REJECTED_QUEUED in gates/143245, deferred in five later rounds); a re-filing must not consume this cycle's single slot."
+  },
+  {
+   "id": "053846-l4-memory-ceiling-closed",
+   "lane": 4,
+   "role": "内存分配",
+   "status": "closed-by-measurement",
+   "hypothesis": "measured ceiling: the whole KV write path (paged scatter + dense mirror) is 7.1 ms of the 1350.05 ms prefill_512 TTFT (0.53%) and 0.11 ms of a 112.3 ms b8 step (0.1%), so even deleting every KV write bounds perf_index at 1.0021; the only unlanded redundant write (mirror on 1-sequence prefill, model_runner.py:433 has no is_prefill twin) is 3.5 ms => perf_index 1.0009.",
+   "single_variable": "none filed",
+   "files": [
+    "mini_vllm/engine/model_runner.py:417-477",
+    "mini_vllm/layers/attention.py:142"
+   ],
+   "expected_effect": "perf_index <= 1.0021 for the entire lane (impossible-change bound); best legal unit 1.0009",
+   "risk": "n/a",
+   "why_not": "negative result with numbers: 30x below the bar and below the prefill case's own CV; filing it would burn a gate slot for a claim the lane itself refutes."
+  },
+  {
+   "id": "053846-l5-detok-min-tokens-straddle",
+   "lane": 5,
+   "role": "Tokenizer/采样",
+   "status": "approved",
+   "hypothesis": "IncrementalDetokenizer._first_stop uses a START-based search (text.find(s, floor)) while _floor's documented contract is END-based ('character offset below which a stop string may not END the request', detokenizer.py:76-79). A stop that begins inside the protected min_tokens window and ends after it matches neither branch: the request never stops, the stop string is served to the client verbatim, the budget is burned to max_tokens, and finish_reason is mislabelled 'length'. Verified on the real Qwen3-0.6B tokenizer: 1,764/1,766 (99.9%) of strict straddles are missed; control stops fully past the floor fire 300/300. Engine-level on the real LLM/AsyncLLMEngine path: min_tokens=2 + stop='38 w5' gives finish_reason='length', 16/16 tokens and the stop text in the completion, where min_tokens=0/1 stop on 3 tokens and emit 'w20 w'.",
+   "single_variable": "one predicate inside one function: the stop-string floor test in IncrementalDetokenizer._first_stop (detokenizer.py:121-123) becomes end-based, so a match is legal iff it ends past the floor",
+   "files": [
+    "mini_vllm/utils/detokenizer.py:121-123 (_first_stop)",
+    "mini_vllm/utils/detokenizer.py:280 (finalize's emitted veto carried through explicitly)",
+    "tests/test_detokenizer_min_tokens_straddle.py (new)"
+   ],
+   "expected_effect": "correctness only, perf_index honestly 1.0 = NOT MEASURED (no gate ran; the detokenizer is not on benchmarks/bench_gate.py's path, which drives engine.step() with temperature=0/max_tokens/ignore_eos and never sets stop or min_tokens)",
+   "risk": "for a straddling stop the cut removes characters produced by the first min_tokens tokens (vLLM cuts the same way); min_tokens==0 and stops wholly inside the window keep byte-identical behaviour",
+   "why_not": null
+  },
+  {
+   "id": "053846-l6-aa-null-rate-doc-contradiction",
+   "lane": 6,
+   "role": "基准方法学",
+   "status": "viable-not-approved",
+   "hypothesis": "docs/RELEASE_STANDARD.md:211 publishes P(pass | no change, 4 rounds) = 0.003 / 8 rounds = 0.000, contradicting the artifact it cites (gates/065005/gate_resolution.json monte_carlo 0.0186 / 0.0030, re-run from scratch with the archived noise model), its own z=1.263 (Phi(-1.263)=0.103) and docs/SCHEDULED_CYCLE_PROMPT.md:77/180 (0.185).",
+   "single_variable": "the published A/A pass probability cell (one table row + one provenance sentence)",
+   "files": [
+    "docs/RELEASE_STANDARD.md:211,206-207",
+    "docs/CLOSED_DOORS.md:309,336"
+   ],
+   "expected_effect": "documentation only; no verdict, threshold or archive byte moves",
+   "risk": "publishing one number instead of the 0.019-0.185 range would over-claim from a 3-df sigma",
+   "why_not": "doc-only; a prose erratum must not ride along with a code variable (same rule as the 045602 round's rejected CD2-E1)."
+  },
+  {
+   "id": "053846-l7-no-eos-min-tokens-fatal",
+   "lane": 7,
+   "role": "正确性/测试",
+   "status": "viable-not-approved",
+   "hypothesis": "a tokenizer with eos_token_id=None puts None into config.eos (llm_engine.py:47 overwrites Config's eos: int = -1), and prepare_bans does `banned.add(eos)` then `0 <= token_id < vocab_size`, raising TypeError AFTER the scheduler charged the step's blocks; the exception latches AsyncLLMEngine._fatal, so one schema-legal min_tokens request returns 500 and every later request on that process is lost (measured: 500, 500, then GET /health 503).",
+   "single_variable": "ban eos only when it is an int (model_runner.py:656-657)",
+   "files": [
+    "mini_vllm/engine/model_runner.py:648-660,771",
+    "mini_vllm/engine/llm_engine.py:47",
+    "mini_vllm/config.py:44"
+   ],
+   "expected_effect": "200 + finish_reason='length' instead of a bricked engine; perf_index 1.0, no_gate",
+   "risk": "not reachable on Qwen3-0.6B (its tokenizer has an EOS); population is checkpoints with EOS-less tokenizers",
+   "why_not": "the strongest in-lane finding, but it needs an EOS-less checkpoint to reproduce, so the shipped model's own request path cannot reach it; the approved lane is red on the shipped tokenizer."
+  },
+  {
+   "id": "053846-l8-g4-env-completeness",
+   "lane": 8,
+   "role": "发布工程",
+   "status": "viable-not-approved",
+   "hypothesis": "G4 returns True for evidence RELEASE_STANDARD §5 (:321-334) declares invalid: 33/33 resolvable G4-true artifacts lack transformers_version, cpu_model, physical_cores, affinity, omp/mkl/interop, mem_available and cpu.max, and run_gate.py:512 discards the child's env block one call before :725-737 builds provenance; the validator names none of the fields.",
+   "single_variable": "the input set of the G4 completeness predicate (record_ledger.py:99-152) plus the writer's persisted env members (run_gate.py:512,725-737)",
+   "files": [
+    "scripts/record_ledger.py:99-152",
+    "scripts/run_gate.py:512,725-737",
+    "scripts/gate_registry.py",
+    "scripts/check_evidence.py:14273-14350"
+   ],
+   "expected_effect": "future partial gate artifacts fail G4 instead of passing it; 33 archived rows must be voided by a boundary or 4 accepted cycles are re-verdicted",
+   "risk": "without a boundary the strict predicate flips 33 rows true->false, moves true_to_false 0->33 and invalidates 4 of 11 accepted cycles (the §7.382 failure mode)",
+   "why_not": "the largest true finding this round, but it edits the recorder, needs a void-registry boundary in the same change to avoid re-verdicting the archive, and cannot share a round with a code variable."
+  }
+ ]
+}

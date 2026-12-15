@@ -1,0 +1,27 @@
+{
+ "run_id": "053846",
+ "run": "053846",
+ "decision": "rejected",
+ "command": "python -m pytest tests -q -p no:randomly",
+ "passed": 5155,
+ "failed": 0,
+ "errors": 0,
+ "xfailed": 1,
+ "warnings": 1,
+ "duration_s": 1332.29,
+ "baseline_passed": 5146,
+ "new_test_ids": 9,
+ "new_tests": [
+  "tests/test_detokenizer_min_tokens_straddle.py::test_a_straddling_stop_fires_and_cuts_at_its_start",
+  "tests/test_detokenizer_min_tokens_straddle.py::test_the_floor_is_end_based_not_start_based",
+  "tests/test_detokenizer_min_tokens_straddle.py::test_below_the_straddle_the_stop_still_fires[0]",
+  "tests/test_detokenizer_min_tokens_straddle.py::test_below_the_straddle_the_stop_still_fires[1]",
+  "tests/test_detokenizer_min_tokens_straddle.py::test_a_stop_wholly_inside_the_window_is_still_passed_over",
+  "tests/test_detokenizer_min_tokens_straddle.py::test_the_cut_is_never_behind_what_was_already_streamed",
+  "tests/test_detokenizer_min_tokens_straddle.py::test_finalize_also_honours_the_straddle",
+  "tests/test_detokenizer_min_tokens_straddle.py::test_every_straddle_offset_fires_and_every_wholly_inside_offset_does_not",
+  "tests/test_detokenizer_min_tokens_straddle.py::test_engine_stops_on_a_straddling_stop_instead_of_burning_the_budget"
+ ],
+ "gate_dir_absent_during_run": true,
+ "chronology": "the full suite ran with benchmarks/results/gates/053846/ absent from the tree (A6); the gate artifacts were written afterwards, so the count cannot be an artifact of them"
+}

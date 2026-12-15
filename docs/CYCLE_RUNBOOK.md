@@ -43215,3 +43215,150 @@ A319 的 `measurement_only_change` 这一轮**不申领**：它只授权 `benchm
 #### 7.420.H 时间盒披露
 
 锁在 **13:58** 前后取得（TTL 30 分钟，全程 heartbeat），这一轮同样**跑过了 10 分钟的时间盒**：超出的是整轮套件 + publish + 文档组 + 审计。套件那一段里**没有**并行跑任何门禁或微基准。**没有为了塞进时间盒而跳过任何一步**：红面是先冻结 HEAD 的 `llm_engine.py` 实跑出 5 failed 再换回；`timed_path_untouched=false` 是对着 `GATE_TIMED_ROOTS` 和 `git diff` 现看的；`changed_files` 是四次落盘之后现算的。
+
+### 7.429 cycle 053846（no_gate：`min_tokens` 的下界是**结束**位置，落在它上面的 stop 串必须真的停）
+
+这一轮是**正确性轮**，不是性能轮：单一变量是「`IncrementalDetokenizer._first_stop` 把
+`min_tokens` 的下界当成**起点**来搜（`text.find(s, floor)`），而 `_floor` 的文档写的是**结束**位置」。
+`perf_index` 是**未测量**，`ver=-`，ledger 行的 `decision` 是 `rejected`（收尾词汇见
+`RELEASE_STANDARD.md:355-361` 的表：没有 `gate.json` 的轮次不许写 `accepted`）。
+
+#### 7.429.A 这一轮改了什么
+
+- `mini_vllm/utils/detokenizer.py`：`_first_stop(text, floor=0, not_before=0)` 从
+  `text.find(s, floor)` 改成从 `floor - (len(s) - 1)` 起搜，并且**只接受 `p + len(s) > floor`** 的匹配；
+  `finalize` 的调用点由 `self._first_stop(text, max(floor, len(self.emitted)))` 改成
+  `self._first_stop(text, floor, len(self.emitted))`，把「已经流出去的文本不许被否决」这条既有的
+  veto 作为**独立参数**保留（230802 就是为它加的 `max(...)`，这一轮不能把它折回 floor 里）。
+- `tests/test_detokenizer_min_tokens_straddle.py`（新增，192 行，9 个 id）。
+- 唯一变量：**下界是结束位置还是起点位置**。`min_tokens == 0` 时 floor 恒为 0，
+  搜索起点与过去逐字节相同；stop 正好结束在 floor 上的仍然被保护（文档里的 "wholly inside" 不变）；
+  holdback 仍是 `max(len(stop)) - 1`，所以切点永远落在已经流出去的文本之后，不会撤回字符。
+- 这条结论是同一族缺陷的**第三个也是最后一个成员**：010139 修的是「窗口内先出现的匹配永久否决了
+  后面合法的匹配」，230802 修的是「已经流出的匹配否决了后面合法的匹配」，这一轮修的是
+  **「匹配自己跨在下界上，于是两边都不认」**。
+
+#### 7.429.B 八份提案的裁决（为什么批的是它）
+
+| lane | 结论 | 一句话依据 |
+| --- | --- | --- |
+| 1 scheduler | viable-未批 | `num_prefill_only_streak` 的 reset 谓词是「某条被调度的序列完成了 prompt」，不是「常驻解码器这一趟没拿到 token」；实测 `max_num_seqs=2/4/8/32/512` 下连续饿死 1/3/7/31/511 趟，公共 `AsyncLLMEngine` 上 40/199 步没有任何常驻行。真缺陷，但修它要改 timed path，而门禁预算 2048 使 streak 结构上到不了 8，没有门禁用例能验证 |
+| 2 attention/KV | viable-未批 | `ModelRunner.plan_kv_mirror` 的 ragged early-return 是死代码：对抗性脏尾巴的 layer 探针与 paged gather 逐位相同（`max\|d\| = 0.0`），它的回归测试 `tests/test_kv_mirror_mixed_length.py:71-99` 拿 gather 比 gather；但解封一条 timed path 上的快路径，安全论据只有两个探针，不该在一轮里同时押上 |
+| 3 linear/GEMM | duplicate | panel plan 的缓存键 `(weight.data_ptr(), bias is None)` 不含形状，窄视图命中宽 plan 会返回 `(1,4096)` 的 logits；lane 自己记下这正是已排队的 `linear-143245-panel-plan-shape-complete-key`（在 143245 之后的五轮里各被 defer 一次） |
+| 4 memory | closed | 整条 KV 写路径在 `prefill_512` 的 1350.05 ms TTFT 里只占 7.1 ms（0.53%）、在 112.3 ms 的 b8 步里占 0.11 ms，**全删**也只到 `perf_index ≤ 1.0021`；唯一没落地的冗余写（单序列 prefill 的 mirror）是 3.5 ms ⇒ 1.0009 |
+| 5 tokenizer/decoding | **APPROVED** | stop 串跨在 `min_tokens` 下界上时永远不停：客户端收到自己的 stop 串、预算被烧到 `max_tokens`、`finish_reason` 写成 `length` |
+| 6 methodology | viable-未批 | `RELEASE_STANDARD.md:211` 同时写着 0.003/0.000 与 0.0186/0.003 两组 A/A 空带数字，自相矛盾；纯文档勘误，按规矩不与代码变量同轮 |
+| 7 correctness | viable-未批 | 无 EOS 的 tokenizer（`eos_token_id = None`）让 `prepare_bans` 抛 `TypeError`，异常落在 decode 步里、`async_engine._fatal` 被latch，实测 500/500/503 变砖；但出厂 Qwen3-0.6B 有 EOS，普通请求打不到 |
+| 8 release eng. | viable-未批 | G4 环境完整性：33/33 份门禁件的环境段缺 §5 字段；这是本轮最大的真发现，但它改的是记账器，且必须同一条改动里加 void 边界，否则会重新裁决 33 条归档行与 4 个已 accepted 的轮次 |
+
+批 lane 5 的理由是三条同时成立：**(a)** 普通请求**现在**就能触达——`min_tokens` 与 `stop` 都是
+公开的请求字段，两条 HTTP 门与 `LLMEngine.generate` 都能同时带上（`protocol.py:19,:63` →
+`api_server.py:231` → `async_engine.py:360`）；**(b)** 错的是**客户端看到的三件事**：stop 串被原样
+返回（detokenizer 存在的意义就是不让它出现）、剩下的预算被烧掉、`finish_reason` 说 `length` 而
+客户端要求的是 stop；**(c)** 红面确定：真 Qwen3-0.6B 分词器上 1,764/1,766（99.9%）的严格 straddle
+被漏掉，对照 300/300 命中，新增模块 9 个 id 里有 6 个在 base 字节上就失败。
+修法是**一个函数里的一个谓词**，而且仓库自己在同族缺陷上已经立过两次规矩（010139 / 230802）。
+
+> **重复立项披露（这条要写在最前面：它不是新发现）**：同一个 straddle 缺陷**已经被立过两次**——
+> `220932`（`e220932`，补丁 `7e155f2`，在 `bench-dev-improved-220932-agent1`）与 `224237`（`g224237`，
+> 同一补丁 cherry-pick），两条都已归档 `rejected`，所以 `prerelease` 至今带着这个 bug，普通请求今天
+> 仍然打得到。两次的补丁都是 `text.find(s, max(0, floor - len(s) + 1))`，与本轮落地的谓词等价。
+> 本轮相对那两个文件**新增**的是：(i) 谓词写成显式的**结束**判据 `p + len(stop) > floor`，
+> 「不许切到已流出文本之前」的否决单独用 `not_before` 传，所以放宽后的搜索不会找到落在客户端已有文本
+> 之前的匹配（`7e155f2` 让 `finalize` 把 `max(floor, len(emitted))` 当**起点**上界传进去，那个上界同样
+> 被左移了 `len(stop) - 1`）；(ii) 曝光是在出厂 Qwen3-0.6B 分词器上量的（1,764/1,766 漏掉、对照
+> 300/300 命中），并且有 `LLMEngine.generate` 的引擎级复现，而两次旧立项都只用了一个两片合成分词器；
+> (iii) 新模块的几何来自表驱动分词器、并把 floor 扫过 stop 的整个跨度，不会随 checkpoint 失效。
+> 这次重复**是证据审计查出来的**（两条归档行上的 A57 告警），不是 lane 查出来的：lane 5 把它当新缺陷
+> 上报，TL 也是按新缺陷批的——这一条属于本轮的过程失误，记在 7.429.G。
+> 账本行 `benchmarks/ledger/053846.json` 在发现重复**之前**就已按不可覆盖的规矩写完（`record_ledger.py`
+> 拒绝改写），所以本轮披露落在五份门禁件与本节，账本行本身不再回填。
+
+不批 lane 1 的理由要写在明处：它是**最强的备选**——界限真实、引擎可达、511 次连续饿死不是理论值；
+但它改的是调度器的 admission 行为（timed path），而门禁的 `max_num_tokens=2048` 让一次 pass 就能
+把门禁 prompt 整条吃下，streak 永远到不了 8，**没有任何门禁用例能验证它**。lane 7 是真崩溃，
+但需要非出厂 checkpoint；lane 8 是最大的真发现，但它要动的正是记账器本身。
+
+#### 7.429.C 红面（先写测试，再改代码）
+
+在**未改**的 `detokenizer.py` 上（`git stash push -- mini_vllm/utils/detokenizer.py`，只藏这一个源文件、
+保留新模块）跑 `python -m pytest tests/test_detokenizer_min_tokens_straddle.py -q`：
+``6 failed, 3 passed in 0.33s``。逐条对照：
+
+- `test_a_straddling_stop_fires_and_cuts_at_its_start`：`finished_by_stop=False`，`emitted` 是整句而不是 `"The "`；
+- `test_the_floor_is_end_based_not_start_based`：直接钉谓词——`floor=9` 时匹配位置 4 必须算合法，
+  base 上 `_first_stop` 返回 `-1`；
+- `test_the_cut_is_never_behind_what_was_already_streamed`：base 上永远不停，循环走完也没有 `finished_by_stop`；
+- `test_finalize_also_honours_the_straddle`：`finalize` 第二个调用点同样搜不到，`streamed + tail` 是整句；
+- `test_every_straddle_offset_fires_and_every_wholly_inside_offset_does_not`：把 floor 从 0 扫到 10，
+  base 上「结束位置 > floor 才合法」的期望在 2..5 这一段全错；
+- `test_engine_stops_on_a_straddling_stop_instead_of_burning_the_budget`：`finish_reason='length'`
+  且 completion 里带着 stop 串，实测尾部是 `'w20 w38 w5 w3 w63 w…'`。
+
+另外 3 条是**两侧都绿**的对照，不是凑数：`test_below_the_straddle_the_stop_still_fires[0]`/`[1]`
+（`min_tokens=0/1` 的老路径必须逐字节不变）与 `test_a_stop_wholly_inside_the_window_is_still_passed_over`
+（floor 正好落在 stop 串末尾时仍然保护）。它们钉的是**不许改坏**的那一侧。
+
+#### 7.429.D 绿面
+
+改完后同一个模块：``9 passed in 0.30s``。改动前的**真模型**证据（探针留在
+`dsh_output/cycle-053846/probe_straddle.py` 与 `probe_straddle_fix.py`，用
+`/data/home/lucasbai/models/Qwen3-0.6B` 的真分词器）：
+
+- 改前：1,766 个严格 straddle 里 **1,764 个漏掉**（99.9%），对照（完整落在下界之后的 stop）**300/300** 命中；
+- 改后：同一批 straddle **leaked = 0（0.0%）**，对照仍然 300/300，`min_tokens=3` 时同一个 stop
+  依然被正确越过（下界确实保护住了它该保护的）；
+- 引擎级（`probe_engine_straddle2.py`，真的 `LLMEngine.generate`）：改前 `min_tokens=2` + straddle stop
+  → `finish_reason='length'`、16/16 tokens、completion 里带 stop 串；改后 **3 个 token、`finish_reason='stop'`、
+  文本 `'w20 w'`**，与 `min_tokens=0/1` 的老行为一致。
+
+#### 7.429.E 这一轮**没做**什么
+
+- **没跑门禁、没重跑任何 benchmark 层**：`benchmarks/bench_gate.py` 构造的是
+  `SamplingParams(temperature=0.0, max_tokens=..., ignore_eos=True)`（`:152`、`:256`），**不带 `stop`、不带
+  `min_tokens`**，直接驱动 `engine.step()`（`:158-159`）；文件里唯一的 `command.get("stop")`（`:286`）是
+  warm-engine 协议的停机命令，不是采样 stop 串。`stop` 为空时 `update()` 根本不进 `if self.stop:`，
+  `_first_stop` 只在那里和 `finalize` 里被调用。所以 `perf_index` 是**未测量**，不是「持平」。
+- **`timed_path_untouched` 仍然是 `false`**，而且是**照规矩就该是 false**：`GATE_TIMED_ROOTS` 的前缀
+  `mini_vllm` 覆盖了 `mini_vllm/utils/detokenizer.py`。见证件 `timed_path_proof.json` 把「谁构造
+  detokenizer」（`llm_engine.py:201` 的阻塞 `generate`、`async_engine.py:356` 的异步 submit）与
+  「门禁走哪条路」并排写在一起，供读者自己判。
+- **没有 `ver`**：合法请求的引擎行为等级没变，所以 `ver=-`。
+- **`benchmarks/results/summary.csv` 与 `RESULTS.md` 保持原字节**：本轮没有测量动作，也就没有资格动它们。
+- **没有顺手修 lane 1 的 streak 谓词、lane 7 的 `eos=None`、lane 8 的 G4 完整性**：三条都逐字记在
+  `proposals.json` / `proposals_decision.json` 里，等各自的一轮。
+- **没有回填 `220932` / `224237` 那两轮的账本，也没有把它们的补丁直接 cherry-pick 过来**：两条都是
+  `rejected` 归档行，按「归档行不可变」的规矩一个字节不动；本轮的改动是在当前树上重新写的
+  （含 `not_before` 这个与 `7e155f2` 不同的处理），不是在旧补丁上续。重复立项本身记在 7.429.B。
+
+#### 7.429.F 最终字节上的套件、文档组与审计
+
+- 整轮套件（A6：跑的时候 `benchmarks/results/gates/053846/` **不在树上**）：``5155 passed, 1 xfailed, 1 warning in 1332.29s (0:22:12)``。
+  基线是 130801 的 5146 passed + 1 xfailed；本轮新增一支模块 9 个 id，读数应从 5146 抬到 5155。
+- 文档组：**89 passed**，只钉通过数、不钉秒数。
+- 审计：最终字节上 ``ERRORS: 0 (0 baselined, 0 new); WARNINGS: 529``，日志里 `053846` 出现 **0** 次；`scripts/evidence_baseline.json`
+  一个字节没动。
+  这次审计跑在**除本节这三个数字外**的最终字节上（那行审计读数当时还是占位符、
+  7.429.G 第 2 条的 A308 竖线已修正）：填充动作只是把审计自己打印的那一行抄进来，
+  文档组的 **89 passed** 是在填充后的字节上复跑的。
+- 告警总数与上一轮（529）**相同**：本轮新增的 5 个门禁件与 1 行账本没有引入任何新告警。
+- `changed_files` 登记 **18** 条，由 `git diff --name-status <base>` 加
+  `git ls-files --others` **现算**（五个门禁件与 publish 派生件都落盘之后才算）。
+
+#### 7.429.G 时间盒披露
+
+锁在 **05:38:46** 前后取得（TTL 30 分钟，全程 heartbeat），这一轮同样**跑过了 10 分钟的时间盒**：
+超出的是整轮套件（约 22 分钟）+ publish + 文档组 + 审计。套件那一段里**没有**并行跑任何门禁或
+微基准（八个只读 lane 在施工前就已经全部返回）。
+**没有为了塞进时间盒而跳过任何一步**：红面是**先写测试**、再只藏一个源文件跑出来的（不 reset、
+不 reorganize 整个工作树）；绿面是改完后同一支模块再跑一遍；`timed_path_untouched=false` 是对着
+`GATE_TIMED_ROOTS` 和 `git diff` 现看的；`changed_files` 是派生件都落盘之后现算的。
+
+**这一轮的过程失误有两处，写在这里而不是藏起来**：
+
+1. lane 5 把 `220932` / `224237` 已经立过两次的 straddle 当成新缺陷上报，TL 照单批准——直到最终字节上
+   的审计把两条归档行上的 A57 告警打出来才看见。证据审计对归档行只出 `WARN`（行不可变），没有任何机器
+   闸门会拦「重复立项」，所以这一条只能靠人读归档；7.429.B 的披露与本轮的差异清单都是补写的。
+2. 第一次审计读数是 **530** 条告警（上一轮 529），多出来的那一条是**我自己新写的 runbook 表格行**：
+   43246 行的 `max|d|` 里三根竖线没转义（A308，5 个 cell 落在 3 列表头下），已改成 `max\|d\|`。
+   修正后重跑的读数见 7.429.F；本轮的门禁件与账本**没有**引入任何新告警。
