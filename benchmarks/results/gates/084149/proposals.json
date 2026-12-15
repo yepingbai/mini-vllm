@@ -1,0 +1,157 @@
+{
+ "cycle": "084149",
+ "base_sha": "962a191ccad1dffda7b1454c80faf5963acf1dc8",
+ "lanes": 8,
+ "proposals": [
+  {
+   "proposal_id": "084149-lane1-raw-summary-rates",
+   "lane": "benchmark / measurement",
+   "class": "measurement-integrity",
+   "one_variable": "derive out_tok_s/total_tok_s/req_s from the same 3-dp wall_s the raw row prints (bench_cpu.py:478 vs :486-488)",
+   "evidence": [
+    "benchmarks/bench_cpu.py:478",
+    "benchmarks/bench_cpu.py:486-488",
+    "benchmarks/bench_cpu.py:533-545",
+    "scripts/check_evidence.py:17170-17190"
+   ],
+   "ceiling": "n/a (zero-tok)",
+   "needs_source_edit": true,
+   "viable": true,
+   "abstain_reason": null,
+   "finding": "14/14 A185 raw-summary WARNs trace to one line: the printed wall is rounded to 3 dp, the published rates divide the unrounded wall. Offline recompute over the 34 raw files: max gap falls 0.0567 -> 0.0049 (<= half a printed unit), 27 files change one 2-dp rate, no new flags. Gate cannot move (run_gate.py spawns bench_gate.py only; bench_gate.py never imports bench_cpu.py).",
+   "rejected_because": "deferred: clearing the 14 on-disk warnings needs a core-tier re-run (~6 min + report), and that re-measure would shift the A183-pinned decimals in RESULTS.md/hand-written docs; the writer fix alone leaves the existing artifacts saying what they said. Approved order is lane4 (doc-only, zero measurement churn); this stays the queue head with its offline proof attached."
+  },
+  {
+   "proposal_id": "084149-lane2-kwarg-ast-guard",
+   "lane": "API / correctness",
+   "class": "static-guard",
+   "one_variable": "tests-only AST guard pinning LLMEngine.__init__/generate signatures and requiring literal ctor kwargs to be Config fields",
+   "evidence": [
+    "mini_vllm/engine/llm_engine.py:35",
+    "mini_vllm/engine/llm_engine.py:36-37",
+    "mini_vllm/config.py:35-50",
+    "scripts/check_evidence.py:20634",
+    "scripts/check_evidence.py:20707"
+   ],
+   "ceiling": "n/a (zero-tok)",
+   "needs_source_edit": false,
+   "viable": true,
+   "abstain_reason": null,
+   "finding": "A299 exists but scans only scripts/benchmarks/tests and only module-level functions, and exempts any **kwargs receiver -- which is exactly LLMEngine.__init__. 17 literal ctor sites, 21 spread sites (must be skipped, not failed); the naive bidirectional framing is dead (7 accepted keywords have no call site) and a name-only .generate( scan false-positives on request_id.",
+   "rejected_because": "real value but ~40 min and it needs a new test module plus a README test-count bump; not compatible with this round's time box."
+  },
+  {
+   "proposal_id": "084149-lane3-docs-numeric-truth",
+   "lane": "docs / truth",
+   "class": "docs-truth",
+   "one_variable": "re-bind hand-written numeric claims (README, SCHEDULED_CYCLE_PROMPT, RELEASE_STANDARD, runbook) to the shipped archive",
+   "evidence": [
+    "README.md:6",
+    "README.md:252",
+    "README.md:284",
+    "docs/SCHEDULED_CYCLE_PROMPT.md:31",
+    "docs/RELEASE_STANDARD.md:371",
+    "docs/CYCLE_RUNBOOK.md:2850"
+   ],
+   "ceiling": "n/a (zero-tok)",
+   "needs_source_edit": true,
+   "viable": true,
+   "abstain_reason": null,
+   "finding": "9 provable stalenesses. Headline: README:284 says 504 tests (regex-invisible to A119 because it omits the 测试 suffix; A119 only catches README:252's 4489). Archive counts are 1242 ledger rows, not 834/818/907. Three .py:NNN citations are green-but-wrong (A116 checks range, not semantics): cycle_guard.py:310 -> :423, record_ledger.py:326 -> :553, prelease_publish.py:379 -> :501.",
+   "rejected_because": "largest single payoff but it spans 5 docs + a check_evidence regex widening, and the regex change is a second variable in the same round."
+  },
+  {
+   "proposal_id": "084149-lane4-closed-doors-truth",
+   "lane": "docs / registry",
+   "class": "docs-truth",
+   "one_variable": "docs/CLOSED_DOORS.md rows #1/#11/#12 and the resolution paragraph: re-check each stated reason against current source + archive",
+   "evidence": [
+    "docs/CLOSED_DOORS.md:10",
+    "docs/CLOSED_DOORS.md:20",
+    "docs/CLOSED_DOORS.md:21",
+    "docs/CLOSED_DOORS.md:207",
+    "docs/CLOSED_DOORS.md:309",
+    "docs/CLOSED_DOORS.md:311-312",
+    "benchmarks/ledger/172002.json",
+    "benchmarks/results/gates/121236/no_gate.json:19",
+    "benchmarks/results/gates/104154/no_gate.json:15"
+   ],
+   "ceiling": "n/a (zero-tok)",
+   "needs_source_edit": false,
+   "viable": true,
+   "abstain_reason": null,
+   "finding": "4/4 suspects stale, in two classes. Wrong-reason: #1 presents the dense mirror as an unbuilt candidate though 172002 landed it (accepted, perf_index 1.043554) with only 2.643 ms/step left (045851 -> 1.0162); #12's 1.0280 was computed on the 1356.6 ms pre-091641 8-thread anchor the file itself declares VOID -- at the live 876.6 ms anchor the same deletions are 1.0314 and 1.0445, i.e. above the bar, so the door must stay shut for a different reason (not one variable). Wrong-number-only: :20's 0.015% is 0.041%/0.026%; :309's P(pass)=0.003 is the 8-round column, the 4-round rule gives 0.0186. Also :207 wrongly exempts #12 from the void register, and :311-312's \"1.2% noise / 4.7x sampling\" cannot produce 80% power while the threshold sits at 1.03.",
+   "approved_because": "the only candidate whose defect is a false statement about headroom in the registry future rounds price their proposals from -- lane6 and lane7 both abstained citing ceilings, so a wrong ceiling is the live risk. Doc-only: no timed-path byte, no A319 declaration, no re-bench; no test pins these rows (the two doc-pinning modules lock :304-305 and :318-331, which this round does not touch); the corrected decimals 1.0314/1.0445 are archival strings, so A183 stays clean."
+  },
+  {
+   "proposal_id": "084149-lane5-ledger-thin-rows",
+   "lane": "release / ledger",
+   "class": "invariant",
+   "one_variable": "forward-only ledger shape invariant (grandfather the 16 frozen 11-key rows by run_id)",
+   "evidence": [
+    "scripts/prelease_publish.py:143-163",
+    "scripts/prelease_publish.py:1636-1645",
+    "scripts/record_ledger.py:544",
+    "docs/CYCLE_RUNBOOK.md:783-803"
+   ],
+   "ceiling": "n/a (zero-tok)",
+   "needs_source_edit": false,
+   "viable": true,
+   "abstain_reason": null,
+   "finding": "16 thin rows (11 keys), not 15, and 060754 is one of them -- so this is a live regression, not history: record_ledger.py:544 makes --comparison mandatory and a no_gate round has none, so the writer structurally cannot produce that row shape. Append-only freezes all 16 the moment they are committed (diff-filter=MDR vs HEAD). Runbook 7.21 is also stale: 11 shapes / 1242 files now, not 10 / 850; rows lacking kind are 75, not 59.",
+   "rejected_because": "the forward-only test is the right remedy but a bare key-count assertion would turn permanently red on a tree whose only lawful repair is forbidden; the grandfather allowlist plus root-cause work is a full round of its own."
+  },
+  {
+   "proposal_id": "084149-lane6-decode-headroom",
+   "lane": "decode / batching",
+   "class": "perf",
+   "one_variable": null,
+   "evidence": [
+    "docs/CLOSED_DOORS.md:20",
+    "docs/CLOSED_DOORS.md:23",
+    "docs/CLOSED_DOORS.md:25",
+    "docs/CYCLE_RUNBOOK.md:42114"
+   ],
+   "ceiling": "1.0044",
+   "needs_source_edit": false,
+   "viable": false,
+   "abstain_reason": "arithmetic, not measurement: the entire measured per-step host residue is 0.504 ms; deleting 100% of it on both decode cases gives r_b1 1.00801 and r_b8 1.00508 -> index 1.00436, 6.4x below the 4-round MDE 1.0423 and inside the 0.9694-1.0290 null band. Clearing 1.03 needs a shared 3.359 ms/step (5.29% of the b1 step) = 6.7x the whole host tail. No constructible single variable here is provably >= 3%.",
+   "finding": "2,530 dispatched calls/step statically (repo's in-situ figure 2,816); metadata is already memoised, no mask is built at gate geometry, and the one remaining torch.cat surface measured +0.4 ms when removed."
+  },
+  {
+   "proposal_id": "084149-lane7-prefill-roofline",
+   "lane": "prefill / attention",
+   "class": "perf",
+   "one_variable": null,
+   "evidence": [
+    "mini_vllm/layers/attention.py:219-251",
+    "mini_vllm/engine/model_runner.py:672-693",
+    "benchmarks/results/gates/104154/no_gate.json:15",
+    "docs/CYCLE_RUNBOOK.md:41032"
+   ],
+   "ceiling": "1.0444 (delete all non-GEMM+KV, unimplementable)",
+   "needs_source_edit": false,
+   "viable": false,
+   "abstain_reason": "compute-bound: 610.4 GFLOP / 876.6 ms = 696.3 GFLOP/s = 90.7% of the repo's own 768 GFLOP/s 8-core roof (672.6 GFLOP/s in-GEMM = 87.6%). Every constructible prefill arm is 1.006-1.020; the impossible deletion bounds (1.0407/1.0444) sit at or below the MDE 1.0423, and the one lever that ever measured >= 3% (004224 thread width) is already shipped and worth 2.55% today.",
+   "finding": "Also reports that door #12's closing arithmetic is itself stale -- which lane4 independently confirmed from the archive."
+  },
+  {
+   "proposal_id": "084149-lane8-step9-ordering",
+   "lane": "release / process",
+   "class": "process-truth",
+   "one_variable": "docs/SCHEDULED_CYCLE_PROMPT.md step 9: state that the audit runs after the commit that carries the gate row, and post-audit byte changes land as a child commit, never an amend",
+   "evidence": [
+    "docs/SCHEDULED_CYCLE_PROMPT.md:43-46",
+    "scripts/check_evidence.py:19808-19827",
+    "scripts/prelease_publish.py:809-841",
+    "docs/CYCLE_RUNBOOK.md:42655-42669"
+   ],
+   "ceiling": "n/a (zero-tok)",
+   "needs_source_edit": false,
+   "viable": true,
+   "abstain_reason": null,
+   "finding": "The contradiction is structural, not stylistic: _coverage_anchor resolves gates/<id>/no_gate.json through git log -1 and rejects a merge or an uncommitted tree, so 'audit before commit' is unsatisfiable whenever the measurement-only credential is used; and run_tree_stamp/run_tree_problem refuse any final_head no ref reaches, so the post-audit commit must be a child. No test pins the prompt's wording or numbering; only A101/A106/A109/A110 literals must survive.",
+   "rejected_because": "correct and cheap, but it edits the same file lane3 also wants and would collide with lane4's scope; deferred to a round that also carries the :310/:326/:379 citation fixes."
+  }
+ ]
+}

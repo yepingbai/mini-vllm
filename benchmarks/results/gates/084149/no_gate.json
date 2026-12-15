@@ -1,0 +1,137 @@
+{
+ "cycle": "084149",
+ "run_id": "084149",
+ "kind": "no_gate",
+ "branch": "bench-dev-improved-084149-agent1",
+ "base_sha": "962a191ccad1dffda7b1454c80faf5963acf1dc8",
+ "approved_proposal": "084149-lane4-closed-doors-truth",
+ "decision": "rejected",
+ "passed": false,
+ "perf_index": 1.0,
+ "b8_tok_s": 78.7643590802359,
+ "b8_basis": "unchanged; the accepted v011 level = benchmarks/results/versions/v011/manifest.json cases.decode_b8.candidate (78.7643590802359 tok/s). No gate was run this round, so this is the frozen version's number, not a measurement.",
+ "one_variable": "docs/CLOSED_DOORS.md rows #1/#11/#12 plus the resolution paragraph: re-check each stated closing reason against current source and archive",
+ "reason": "Zero-tok/s round: the approved unit is a documentation-truth correction in the closed-door registry, so there is no variable to measure and no gate to run. The correction itself is the deliverable, and it is falsifiable: each of the four re-checked rows was verified against source (mini_vllm/layers/attention.py mirror branch, mini_vllm/engine/model_runner.py kv mirror plan) or against an archived artifact (benchmarks/results/gates/121236/no_gate.json, benchmarks/results/gates/104154/no_gate.json, benchmarks/ledger/065005). Two rows (docs/CLOSED_DOORS.md #1 and #12) stated a closing reason that is no longer true; two more (#11 and the resolution paragraph) stated a number that does not match the archive while the conclusion holds. Full suite green with the gate directory absent, evidence audit PASS.",
+ "changed_files": [
+  "benchmarks/ledger/084149.json",
+  "benchmarks/results/GATE_REGISTRY.md",
+  "benchmarks/results/PERF_TREND.md",
+  "benchmarks/results/dashboard/dashboard.json",
+  "benchmarks/results/dashboard/index.html",
+  "benchmarks/results/dashboard/ledger-index.json",
+  "benchmarks/results/dashboard/live-cycles-data.js",
+  "benchmarks/results/dashboard/live.html",
+  "benchmarks/results/figs/perf_trend.svg",
+  "benchmarks/results/gate_registry.json",
+  "benchmarks/results/gates/084149/no_gate.json",
+  "benchmarks/results/gates/084149/proposals.json",
+  "benchmarks/results/gates/084149/proposals_decision.json",
+  "benchmarks/results/gates/084149/pytest.json",
+  "docs/CLOSED_DOORS.md"
+ ],
+ "timed_path_untouched": true,
+ "timed_path_proof": [
+  "`git diff --stat 962a191ccad1dffda7b1454c80faf5963acf1dc8 -- mini_vllm/ benchmarks/bench_gate.py benchmarks/bench_cpu.py scripts/run_gate.py benchmarks/golden/` prints nothing: no engine module, no gate harness, no measurement writer and no golden file moved. The only source file touched is docs/CLOSED_DOORS.md (plus this round's own record artifacts).",
+  "The edited document is not on any measured path: it is read by the evidence audit and by humans, never by benchmarks/bench_gate.py, which is the only process inside the timed window, and never by scripts/run_gate.py, whose sole data input is benchmarks/golden/golden.json.",
+  "No benchmark tier was re-run and no file under benchmarks/results/raw/ or benchmarks/results/summary.csv changed, so the shipped readings this round are byte-identical to the ones 060754 published."
+ ],
+ "defect_provenance": {
+  "proposal_id": "084149-lane4-closed-doors-truth",
+  "source": "docs/CLOSED_DOORS.md is the registry future rounds price proposals from, and lane 6 and lane 7 both abstained this round by quoting its ceilings, so a wrong ceiling is the live risk rather than a cosmetic one. Lane 4 re-checked the four rows that prior rounds had flagged as suspects (:10, :20, :21, :309) and found all four stale, in two classes.",
+  "wrong_reason": [
+   "row #1 (docs/CLOSED_DOORS.md:10) presented the dense KV mirror read as an unbuilt candidate. It shipped as 172002 (proposal lin-164007-kv-mirror-b8, decision accepted, perf_index 1.043554161820279) and is live on the gate path: mini_vllm/layers/attention.py takes the `mirrored` branch and mini_vllm/engine/model_runner.py plans the mirror. What is left is 2.643 ms/step (045851) -> ceiling 1.0162, inside the 4-round MDE 1.0423.",
+   "row #12 (docs/CLOSED_DOORS.md:21) closed prefill non-GEMM with 1.0280, computed on the 1356.6 ms pre-091641 8-thread anchor that the same file declares VOID. At the live 876.6 ms anchor the same deletions are 1.0314 (elementwise 77.7 ms, archived in gates/121236) and 1.0445 (elementwise + KV 107.3 ms, archived in gates/104154) - both above the bar. The door still holds, but for the honest reason: it is ~15 mandatory operators, not one variable, and the implementable single-variable ceiling stays 1.017."
+  ],
+  "wrong_number": [
+   "row #11 (docs/CLOSED_DOORS.md:20) called the host tail 0.015% of a step; 0.0259 ms is 0.041% of the 63.4455 ms b1 step and 0.026% of the 99.69 ms b8 step. The ceiling 1.0081 is unchanged and matches gates/133419's b1_host_tail_case_ratio 1.008059 exactly.",
+   "the resolution paragraph (docs/CLOSED_DOORS.md:309) quoted P(pass)=0.003 for a true effect of 1.000 under the 4-round rule. 0.003 is the 8-round column of gates/065005/gate_resolution.json; the 4-round value is 0.0186 - six times larger, i.e. the page understated the gate's own false-accept risk.",
+   "the same paragraph (docs/CLOSED_DOORS.md:311-312) claimed 80% power at 1.03 could be bought by pushing per-round noise to 1.2% (4.7x sampling). Power at a true effect equal to the threshold is ~50% at any noise level; what 1.03 certification needs is MDE <= 1.03, i.e. log-sd ~1.84% (about 2x sampling)."
+  ],
+  "void_register": "the void register (docs/CLOSED_DOORS.md:207) exempted row #12 from its own scope ('1.0280 is another, independent record'). It is the same 1356.6 ms denominator, so the exemption was the mechanism that kept the stale figure alive; it is now corrected in place."
+ },
+ "correctness_evidence": [
+  "Every corrected figure is an archived string, not a new measurement: 1.043554161820279 is benchmarks/ledger/172002.json's perf_index, 1.0314 appears verbatim in benchmarks/results/gates/121236/no_gate.json, 1.0445 in benchmarks/results/gates/104154/no_gate.json, 0.0186 in benchmarks/results/gates/065005/gate_resolution.json, and 1.008059 in benchmarks/results/gates/133419/no_gate.json. The document never asserts a number this round produced.",
+  "The evidence audit was run before and after the edit: `ERRORS: 0 (0 baselined, 0 new); WARNINGS: 531; RESULT: PASS` both times, i.e. the edit added no arm finding and cleared none - which is the correct outcome for a page whose arms check citation form, table shape and quoted decimals, not the truth of the sentence.",
+  "Table shape is preserved by construction: rows #1/#11/#12 still carry exactly five cells, checked mechanically after the edit (each line has six pipes), and the new errata bullet is appended at end of file so no existing `CLOSED_DOORS.md:NNN` reference in the tree shifts by a line. The two doc-pinning test modules lock :304-305 and :318-331; neither range was touched.",
+  "Full suite green with the round's gate directory absent: 5122 passed, 1 xfailed, 1 warning in 1309.56s (0:21:49).",
+  "Honesty note: this round measured nothing, so it produces no evidence about performance. It removes three false statements about headroom and one about the gate's false-accept rate; anyone reading 1.0314/1.0445 out of the registry must also read the sentence that says the deletion is not implementable."
+ ],
+ "test_suite": {
+  "baseline": 5122,
+  "new_tests": 0,
+  "passed": 5122,
+  "xfailed": 1,
+  "failed": 0,
+  "errors": 0,
+  "result": "5122 passed, 1 xfailed, 1 warning in 1309.56s (0:21:49)",
+  "raw": "5122 passed, 1 xfailed, 1 warning in 1309.56s (0:21:49)",
+  "duration_s": 1309.56,
+  "command": "python -m pytest -q",
+  "artifact": "benchmarks/results/gates/084149/pytest.json",
+  "gate_dir_absent": true
+ },
+ "main_touched": false,
+ "failure_reasons": [],
+ "proposals": {
+  "approved": "084149-lane4-closed-doors-truth",
+  "filed": [
+   "084149-lane1-raw-summary-rates",
+   "084149-lane2-kwarg-ast-guard",
+   "084149-lane3-docs-numeric-truth",
+   "084149-lane4-closed-doors-truth",
+   "084149-lane5-ledger-thin-rows",
+   "084149-lane6-decode-headroom",
+   "084149-lane7-prefill-roofline",
+   "084149-lane8-step9-ordering"
+  ],
+  "viable": [
+   "084149-lane1-raw-summary-rates",
+   "084149-lane2-kwarg-ast-guard",
+   "084149-lane3-docs-numeric-truth",
+   "084149-lane4-closed-doors-truth",
+   "084149-lane5-ledger-thin-rows",
+   "084149-lane8-step9-ordering"
+  ],
+  "abstained": [
+   "084149-lane6-decode-headroom",
+   "084149-lane7-prefill-roofline"
+  ]
+ },
+ "deferred_findings": [
+  {
+   "lane": "benchmark",
+   "finding": "bench_cpu.py publishes per-rep rates from the unrounded wall while printing wall_s at 3 dp, so 14 regenerated raw summary lines carry a total_tok_s their own records do not produce (worst 484.36 vs 484.4167). Lane 1 recomputed all 34 files offline: deriving the rates from the printed wall closes 14/14 with max residual 0.0049 (tolerance 0.01) and changes one 2-dp rate in 27 files, all upward by 0.01-0.06 tok/s. This was the queue head and it did not land because clearing the on-disk warnings needs a core-tier re-run, and that re-measure would shift the A183-pinned decimals in RESULTS.md; the writer fix and its unit test are ready and belong in a round that also re-baselines.",
+   "cost": "5 min code + 1 test, then ~6 min core tier and a report render"
+  },
+  {
+   "lane": "docs",
+   "finding": "Nine more provable stalenesses outside this round's scope, all doc-only: README.md:284 says 504 tests where the suite collects 5123, and the A119 regex `(\\d[\\d,]*)\\s*个测试` cannot see it because that sentence omits the 测试 suffix (README.md:252's 4489 is at least WARN-bound); the ledger archive holds 1242 rows, not the 834 / 818 / 907 quoted in docs/SCHEDULED_CYCLE_PROMPT.md:31, docs/RELEASE_STANDARD.md:371 and docs/CYCLE_RUNBOOK.md:2850; and three citations are green-but-wrong because A116 checks line range, not semantics - scripts/cycle_guard.py:310 vs :423, scripts/record_ledger.py:326 vs :553, scripts/prelease_publish.py:379 vs :501.",
+   "cost": "30 min, 5 docs, plus one widening of the A119 regex that is a second variable and was therefore not bundled"
+  },
+  {
+   "lane": "release",
+   "finding": "The ledger has 16 rows at 11 keys, not the 15 carried, and 060754 - this session's own previous round - is one of them, so the thin-row shape is a live regression rather than history: scripts/record_ledger.py:544 makes --comparison mandatory and a no_gate round has none, so the writer structurally cannot produce the full 26-key shape and the row is hand-written. Append-only then freezes it (prelease_publish.py compares tracked ledger paths with diff-filter=MDR against HEAD, so any later edit is refused). Runbook 7.21's census is stale too: 11 shapes across 1242 files now, and 75 rows lack `kind`, not 59.",
+   "cost": "35 min for a forward-only invariant test with a grandfather allowlist; the root-cause fix to the writer is a full round"
+  },
+  {
+   "lane": "release",
+   "finding": "docs/SCHEDULED_CYCLE_PROMPT.md step 9 orders the audit before the commit, which is unsatisfiable for any round using the measurement-only credential: check_evidence's _coverage_anchor resolves gates/<id>/no_gate.json through `git log -1`, so an uncommitted tree raises A319-measurement-only-unverifiable, and prelease_publish stamps published.final_head at publish time and refuses any head no ref reaches, so the post-audit commit must be a child, never an amend. No test pins the prompt's wording or numbering; only the A101/A106/A109/A110 literals must survive.",
+   "cost": "15 min, one file, but it collides with the docs lane's scope"
+  },
+  {
+   "lane": "API",
+   "finding": "LLMEngine.__init__ swallows unknown keywords: `**kwargs` is filtered against fields(Config) and anything not matching is dropped with no error and no warning, so a typo'd engine option is silently ignored. A299 exists but scans only scripts/benchmarks/tests and only module-level functions, and exempts any **kwargs receiver. A tests-only AST guard is feasible (17 literal ctor sites pass clean today, 21 spread sites must be skipped or the guard goes vacuous) but it is a forward-drift guard, not a latent-bug finder.",
+   "cost": "40 min, new test module plus a README test-count bump"
+  },
+  {
+   "lane": "prefill",
+   "finding": "Door #12's arithmetic was re-derived independently of the docs lane and agrees: the 107.7 ms non-GEMM block is 12.2% of the live 876.6 ms TTFT, so deleting it entirely would be 1.0444 - above the bar - and the reason the door stays shut is that it is ~15 mandatory operators. The measured 3-subblock causal tiling is 3.92 vs 4.67 ms/layer (-16% of SDPA = 16-21 ms), i.e. index 1.006-1.008, and the operands are already contiguous.",
+   "cost": "no action: this is the abstain that bounds the lane"
+  },
+  {
+   "lane": "decode",
+   "finding": "The decode host-side lane is closed by arithmetic, not by measurement: the whole measured per-step tail is 0.504 ms, so deleting 100% of it on both decode cases gives index 1.00436, 6.4x below the 4-round MDE; clearing 1.03 needs a shared 3.359 ms/step, which is 6.7x the entire host tail and more than the 16.9 ms small-op class can yield after the 0.65 ms round spread.",
+   "cost": "no action: abstain"
+  }
+ ]
+}
