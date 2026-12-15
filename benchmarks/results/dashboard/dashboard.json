@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-15T10:31:13+0800",
+ "generated_at": "2026-12-15T11:23:27+0800",
  "git": {
-  "branch": "bench-dev-improved-094245-agent1",
-  "head_sha": "eb6bc606",
-  "head_subject": "merge: cycle 084149 (closed-door registry truth pass, no_gate)"
+  "branch": "bench-dev-improved-103629-agent1",
+  "head_sha": "a4f3c17e",
+  "head_subject": "merge: cycle 094245 (bench_cpu rate columns derive from the printed wall, no_gate)"
  },
  "summary": {
-  "cycles": 1244,
+  "cycles": 1245,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 1.0995477010754384,
@@ -14939,6 +14939,18 @@
    "n": 1244,
    "run_id": "094245",
    "created_at": "2026-12-15T10:22:10+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 1245,
+   "run_id": "103629",
+   "created_at": "2026-12-15T11:11:44+0800",
    "decision": "rejected",
    "perf_index": 1.0,
    "cumulative": 2.8371683108159402,

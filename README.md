@@ -371,8 +371,10 @@ python benchmarks/make_report.py                                            # �
   跨 CCX 访存上，不是算力不够。
 - **B=1 → B=2 每步反而更快**（ITL 182 → 131 ms）：说明每 step 有一大块与批大小无关的
   固定开销（Python 调度 + kernel launch + 权重读），批到 2 才把它摊薄。
-- **KV 池在 B=8 就已打满**（`kv_usage=1.0`，开始抢占重算），S8 里 B=32 的 TTFT 冲到
-  37.6 s、e2e p99 76 s —— 容量是这批场景的实际天花板，不是算力。
+- **KV 池在 B=8 就已打满**（`kv_usage=1.0`，开始抢占重算），S8 里 B=32 的 TTFT p50 冲到
+  32.9 s（p99 53.2 s）、e2e p99 56.9 s —— 打满的是上面钉住的 128 × 32 = 4096 token 评测池
+  （`num_kvcache_blocks=-1` 才是引擎按可用内存自动推导的默认值），所以这条曲线量的是评测池
+  容量，不是算力。
 - **框架开销很小**：HTTP 端到端 26.1 tok/s vs 引擎层 27.9 tok/s，L2/L1 ≈ 0.93，
   说明瓶颈确实在引擎的 kernel 层而不是 FastAPI。
 - 本机 **bf16 GEMM 只有 fp32 的 0.07%**（无原生 BF16 指令，torch 走模拟），所以这条
