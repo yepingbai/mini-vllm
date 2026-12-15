@@ -32,9 +32,17 @@ def _reference(q, k_cache, v_cache, block_table, length):
 
 def test_cache_view_contiguous_returns_view():
     k_cache, v_cache = _cache()
-    k_i, v_i = A._cache_view(k_cache, v_cache, [3, 4, 5, 6], 130)
+    k_i, v_i = A._cache_view(k_cache, v_cache, [3, 4, 5, 6, 7], 130)
     assert k_i.shape == (130, HKV, D)
     assert k_i.data_ptr() == k_cache.view(-1, HKV, D).data_ptr() + 3 * BLOCK * HKV * D * 4
+
+
+def test_cache_view_refuses_a_table_shorter_than_the_request():
+    k_cache, v_cache = _cache()
+    # 130 tokens need ceil(130/32) == 5 blocks; four ids declare only 128 of them, so the
+    # view would read rows 128-129 out of block 7, which the table never names.
+    assert A._cache_view(k_cache, v_cache, [3, 4, 5, 6], 130) is None
+    assert A._cache_view(k_cache, v_cache, [3, 4, 5, 6, 7], 130) is not None
 
 
 def test_cache_view_rejects_fragmented_and_padded():

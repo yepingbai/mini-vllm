@@ -1,0 +1,13 @@
+{
+ "passed": 5138,
+ "failed": 0,
+ "errors": 0,
+ "skipped": 0,
+ "xfailed": 1,
+ "baseline": 5137,
+ "raw": "5138 passed, 1 xfailed, 1 warning in 1331.56s (0:22:11)",
+ "command": "python -m pytest -q",
+ "duration_s": 1331.56,
+ "new_tests": 1,
+ "note": "full suite on the round's final code bytes with benchmarks/results/gates/130801 absent from the tree (A6 order); the gate directory was created after the run and before the ledger row was written. Baseline 5137 is the 122819 reading; this round adds one test (test_cache_view_refuses_a_table_shorter_than_the_request) and rewrites one existing view test in place, so the expected total is 5138 passed plus 1 xfailed."
+}
