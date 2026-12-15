@@ -753,7 +753,12 @@ def create_app(
                 payload["usage"] = usage
             return _sse(payload)
 
-        yield chunk(0, {"role": "assistant", "content": ""})
+        # One preamble per choice: the client keys its accumulators off this
+        # frame, so a hard-coded index would leave choices 1..n-1 unannounced
+        # even though their content frames still arrive (the non-streaming
+        # branch sets ``message.role`` on every choice).
+        for index in range(n):
+            yield chunk(index, {"role": "assistant", "content": ""})
         queue: asyncio.Queue = asyncio.Queue()
         usages: dict[int, object] = {}
 

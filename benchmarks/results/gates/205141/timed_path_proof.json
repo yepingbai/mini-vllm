@@ -1,0 +1,30 @@
+{
+ "schema": "timed-path-proof/1",
+ "run_id": "205141",
+ "base_sha": "95232118eec702b38770cc899fe82a3aa8cf59ee",
+ "timed_path_untouched": false,
+ "measured": false,
+ "perf_index": 1.0,
+ "timed_path_intersection": [
+  "mini_vllm/server/api_server.py"
+ ],
+ "diff_numstat": {
+  "mini_vllm/server/api_server.py": {
+   "why": "+6/-1: the single `yield chunk(0, {\"role\": \"assistant\", \"content\": \"\"})` at :756 becomes a four-line comment plus `for index in range(n):` and the same yield with `index` instead of the literal 0. The one removed line is the old hard-coded yield; the frame payload, the `chunk()` builder, the SSE encoder and every other line of _stream_chat are unchanged.",
+   "added": 6,
+   "removed": 1
+  },
+  "tests/test_api_server_chat_stream_role_per_choice.py": {
+   "why": "+91/-0: one new test module (3 cases) that drives create_app with TestClient over the tiny fixture; outside every timed root.",
+   "added": 91,
+   "removed": 0
+  }
+ },
+ "why_inert": [
+  "The gate does not import this module at all, so the edited bytes never execute during a gate run: scripts/run_gate.py:38 launches benchmarks/bench_gate.py, which drives AsyncLLMEngine in process -- engine.generate at :254 with SamplingParams(temperature=0.0, max_tokens=8, ignore_eos=True) and the batch loop at :152 -- and no benchmark module touches the HTTP layer. Verified first-hand on this tree: importing benchmarks/bench_gate.py as a library leaves 'mini_vllm.server.api_server' absent from sys.modules (and 'mini_vllm.server.cli' absent as well, the only module that imports api_server at mini_vllm/server/cli.py:100). The witness still reports timed_path_untouched false because mini_vllm/ is inside GATE_TIMED_ROOTS and the file is under it -- the field is about the tree, not about reachability, and a false there with a non-empty intersection is the legal shape.",
+  "Even if the gate did speak HTTP, its request is single-choice: the change is a loop over range(n) whose only observable difference is the presence of frames for indices >= 1. For n == 1 the generator yields exactly the same bytes in exactly the same order as before, which is pinned by test_single_choice_stream_keeps_its_exact_first_frame and by the pre-existing exact-frame assertions at tests/test_api_server.py:235 and tests/test_api_server_fatal_stream.py:327-334 (both pass unchanged: 44 passed).",
+  "No second pass, no extra work per token and no new mode entry: the loop runs once when the response is opened, before the per-choice worker tasks are created, so it adds n-1 constant-time SSE frames to the head of a stream and nothing to any token path. No sampling parameter, scheduler, KV or mirror path, no completions route, no include_usage tail chunk, no HTTP field, default, threshold, timeout or benchmark input is touched.",
+  "Graded accuracy cannot move for the same structural reason: benchmarks/check_accuracy.py drives the engine, not the server, and the fix consumes no logits and emits no token -- it repeats a constant empty-content delta.",
+  "Cost: not measured in place because the code path is not on the measured path; the round runs no gate, so perf_index 1.0 in no_gate.json means NOT MEASURED, not 'flat'."
+ ]
+}
