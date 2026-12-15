@@ -1,0 +1,53 @@
+{
+ "run_id": "161035",
+ "base_sha": "6626139b59e8c2a8eae18d122148be1ba6b2ec39",
+ "branch": "bench-dev-improved-161035-agent1",
+ "filed": [
+  "161035-l1-scheduler-ceiling",
+  "161035-l2-decode-table-coverage",
+  "161035-l3-rows-broadcast-and-plan-cache",
+  "161035-l4-block-manager-invariants-abstain",
+  "161035-l5-greedy-rng-and-argmax-ceiling",
+  "161035-l6-r4-s6-ratio-literal",
+  "161035-l7-strict-token-id-ints",
+  "161035-l8-perf-index-writer-guard"
+ ],
+ "lane_count": 8,
+ "approved": {
+  "id": "161035-l7-strict-token-id-ints",
+  "lane": "correctness",
+  "reason": "One variable in one file, and it restores a refusal the engine already documents but that is dead code today: SamplingParams refuses bool/str token ids while the HTTP schema rewrites them before the engine can see them, so the wire answers 200 and stops on a token nobody asked for. The red face needs no measurement (13 failed / 2 passed on HEAD), the diff is an import, an alias and four annotations, and the two other viable filings are held for their own rounds: l8 is a release-gate predicate where a wrong conjunct would be permanent on an append-only ledger, and l6 must land writer plus page together under A88.",
+  "landed": {
+   "files": [
+    "mini_vllm/server/protocol.py",
+    "tests/test_request_token_id_strict.py"
+   ],
+   "summary": "StrictInt on the token-id arms only, plus an assertion-only test module that pins the schema oracles, the three wire routes and the green guards."
+  }
+ },
+ "rejected": [
+  "161035-l1-scheduler-ceiling",
+  "161035-l2-decode-table-coverage",
+  "161035-l3-rows-broadcast-and-plan-cache",
+  "161035-l4-block-manager-invariants-abstain",
+  "161035-l5-greedy-rng-and-argmax-ceiling",
+  "161035-l6-r4-s6-ratio-literal",
+  "161035-l8-perf-index-writer-guard"
+ ],
+ "viable": [
+  "161035-l2-decode-table-coverage",
+  "161035-l6-r4-s6-ratio-literal",
+  "161035-l7-strict-token-id-ints",
+  "161035-l8-perf-index-writer-guard"
+ ],
+ "abstained": [
+  "161035-l1-scheduler-ceiling",
+  "161035-l3-rows-broadcast-and-plan-cache",
+  "161035-l4-block-manager-invariants-abstain",
+  "161035-l5-greedy-rng-and-argmax-ceiling"
+ ],
+ "one_variable": "token-id integer fields (CompletionRequest.prompt token arms, CompletionRequest/ChatCompletionRequest.stop_token_ids, DetokenizeRequest.tokens) are parsed strictly (StrictInt) instead of laxly, so a bool/str id is a 400 instead of being silently rewritten. No other field (n, max_tokens, seed, temperature, stop strings) is touched.",
+ "tl_approval": "APPROVED:161035-l7-strict-token-id-ints",
+ "tl_signoff": "REJECTED",
+ "turn": 1
+}

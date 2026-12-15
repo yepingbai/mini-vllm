@@ -1,0 +1,134 @@
+{
+ "cycle": "161035",
+ "run_id": "161035",
+ "kind": "no_gate",
+ "branch": "bench-dev-improved-161035-agent1",
+ "base_sha": "6626139b59e8c2a8eae18d122148be1ba6b2ec39",
+ "approved_proposal": "161035-l7-strict-token-id-ints",
+ "decision": "rejected",
+ "passed": false,
+ "perf_index": 1.0,
+ "b8_tok_s": 78.7643590802359,
+ "b8_basis": "unchanged; the accepted v011 level = benchmarks/results/versions/v011/manifest.json cases.decode_b8.candidate (78.7643590802359 tok/s). No gate was run this round, so this is the frozen version's number, not a measurement.",
+ "one_variable": "token-id integer fields (CompletionRequest.prompt token arms, CompletionRequest/ChatCompletionRequest.stop_token_ids, DetokenizeRequest.tokens) are parsed strictly (StrictInt) instead of laxly, so a bool/str id is a 400 instead of being silently rewritten. No other field (n, max_tokens, seed, temperature, stop strings) is touched.",
+ "reason": "Zero-tok/s correctness round on the token-id door. Every int-typed token-id field in the three request models was annotated list[int], so pydantic's lax mode rewrote the payload before the engine could refuse it: stop_token_ids [\"7\", True] arrived as [7, 1], prompt [[\"3\", \"4\"]] as [[3, 4]], prompt [[True, False]] as [[1, 0]], detokenize [True, \"7\"] as [1, 7] and [7.0] as [7]. The engine already documents and enforces the opposite (mini_vllm/sampling_params.py:187-206 rejects bool and str token ids because both have an obvious integer reading the client never asked for), but on HTTP that refusal is dead code: the schema has already decided. Two POSTs on HEAD answer 200 -- {\"prompt\": \"w3\", \"stop_token_ids\": [true]} really stops on token 1, and {\"prompt\": [[true, false]]} really prompts with ids [1, 0] -- so a client that asked to stop on 7 is told 200 and stops somewhere else, which is indistinguishable from success. The fix is StrictInt on the token-id arms only (one import, one alias, four annotations, +15/-5 in a file that goes 102 -> 112 lines); the str / list[str] prompt arms, stop strings, n, max_tokens, seed and temperature are untouched. Red face measured first-hand on this tree (13 failed, 2 passed before the fix, 15 passed after), adjacent api_server/chat/sampling selection 212 passed, full suite green with the gate directory absent, evidence audit PASS.",
+ "changed_files": [
+  "benchmarks/ledger/161035.json",
+  "benchmarks/results/GATE_REGISTRY.md",
+  "benchmarks/results/PERF_TREND.md",
+  "benchmarks/results/dashboard/dashboard.json",
+  "benchmarks/results/dashboard/index.html",
+  "benchmarks/results/dashboard/ledger-index.json",
+  "benchmarks/results/dashboard/live-cycles-data.js",
+  "benchmarks/results/dashboard/live.html",
+  "benchmarks/results/figs/perf_trend.svg",
+  "benchmarks/results/gate_registry.json",
+  "benchmarks/results/gates/161035/no_gate.json",
+  "benchmarks/results/gates/161035/proposals.json",
+  "benchmarks/results/gates/161035/proposals_decision.json",
+  "benchmarks/results/gates/161035/pytest.json",
+  "benchmarks/results/gates/161035/timed_path_proof.json",
+  "docs/CYCLE_RUNBOOK.md",
+  "mini_vllm/server/protocol.py",
+  "tests/test_request_token_id_strict.py"
+ ],
+ "timed_path_untouched": false,
+ "timed_path_proof": "benchmarks/results/gates/161035/timed_path_proof.json",
+ "defect_provenance": {
+  "proposal_id": "161035-l7-strict-token-id-ints",
+  "source": "tests/test_request_token_id_strict.py is the only test of what a token-id field may hold. The claim is falsifiable with two POSTs and seven schema calls, no measurement.",
+  "defect": [
+   "mini_vllm/server/protocol.py annotated every int-typed token-id field as list[int] / list[list[int]] / list[int] | None: CompletionRequest.prompt, CompletionRequest.stop_token_ids, ChatCompletionRequest.stop_token_ids and DetokenizeRequest.tokens. pydantic's lax mode therefore coerced bool, str and float members to int inside validation, so the request that reached the engine carried a token id the client never sent.",
+   "mini_vllm/sampling_params.py:187-206 refuses bool and str stop token ids with an explicit reason (both have an obvious integer reading that would stop on a condition the client did not request). On the HTTP path that check never fires, because the schema rewrote the value first -- a documented refusal that is dead code in production.",
+   "Measured this round on the real tree: POST /v1/completions {\"prompt\": \"w3\", \"stop_token_ids\": [true], \"max_tokens\": 2} returns 200 with finish_reason stop, and POST /v1/completions {\"prompt\": [[true, false]]} returns 200 and prompts with token ids [1, 0] (lane probe at l7/probe.py against the real engine through TestClient). The new module returns 13 failed / 2 passed before the fix (red_open.log) and 15 passed after (green.log)."
+  ],
+  "blast_radius": "The four token-id arms of the three request models only. The prompt str / list[str] arms, stop strings, n, max_tokens, seed and temperature are untouched, the engine's SamplingParams check is untouched, and no engine, scheduler, sampler or benchmark file changes.",
+  "fix": "Bind the token-id members to pydantic's StrictInt so a bool, str or float id is a 400 at admission instead of being rewritten into an int the engine then honours."
+ },
+ "correctness_evidence": [
+  "Red face, first-hand on this tree: tests/test_request_token_id_strict.py -> '13 failed, 2 passed in 0.96s' before the protocol.py edit (logs/red_open.log). The two passing cases are the green guards that must keep working (an integer stop id still reaches the engine, a text prompt still answers); the thirteen failures are nine schema oracles that expected ValidationError and four wire cases that expected 400 and got 200.",
+  "Green after the edit: same module -> '15 passed in 0.85s' (logs/green.log).",
+  "Adjacent regression: the 14 api_server/chat modules plus the new module and test_llm_engine_stop_token_id_bounds, test_sampling_params_stop_token_ids, test_sampling_params_stop_types, test_sampling, test_detokenizer_stop_token_ids, test_sequence_token_ids and test_token_id_tokenizer_bound -> '212 passed in 9.08s' (logs/adjacent.log).",
+  "Unchanged on purpose: stop_token_ids [7] still answers 200 with finish_reason stop (the integer really reaches the engine and really fires), a text prompt still answers 200, prompt [[3, 4]] still answers 200, and /v1/detokenize {\"tokens\": [3, 4]} still answers 200. The four green guards pin exactly those."
+ ],
+ "test_suite": {
+  "passed": 5161,
+  "failed": 0,
+  "errors": 0,
+  "skipped": 0,
+  "xfailed": 1,
+  "baseline": 5146,
+  "raw": "5161 passed, 1 xfailed, 1 warning in 1360.29s (0:22:40)",
+  "command": "python -m pytest -q",
+  "duration_s": 1360.29,
+  "new_tests": 15,
+  "note": "full suite on the round's final code bytes with benchmarks/results/gates/161035 absent from the tree (A6 order); the gate directory was created after the run and before the ledger row was written. Baseline 5146 is the 135806 reading; this round adds one module with 15 tests and removes none, so the expected total is 5161 passed plus 1 xfailed, and a different number would be a real signal. 152344's 5150 is on its own unmerged branch and is not this round's baseline.",
+  "artifact": "benchmarks/results/gates/161035/pytest.json",
+  "gate_dir_absent": true
+ },
+ "main_touched": false,
+ "failure_reasons": [],
+ "proposals": {
+  "approved": "161035-l7-strict-token-id-ints",
+  "filed": [
+   "161035-l1-scheduler-ceiling",
+   "161035-l2-decode-table-coverage",
+   "161035-l3-rows-broadcast-and-plan-cache",
+   "161035-l4-block-manager-invariants-abstain",
+   "161035-l5-greedy-rng-and-argmax-ceiling",
+   "161035-l6-r4-s6-ratio-literal",
+   "161035-l7-strict-token-id-ints",
+   "161035-l8-perf-index-writer-guard"
+  ],
+  "viable": [
+   "161035-l2-decode-table-coverage",
+   "161035-l6-r4-s6-ratio-literal",
+   "161035-l7-strict-token-id-ints",
+   "161035-l8-perf-index-writer-guard"
+  ],
+  "abstained": [
+   "161035-l1-scheduler-ceiling",
+   "161035-l3-rows-broadcast-and-plan-cache",
+   "161035-l4-block-manager-invariants-abstain",
+   "161035-l5-greedy-rng-and-argmax-ceiling"
+  ],
+  "record": "benchmarks/results/gates/161035/proposals_decision.json"
+ },
+ "deferred_findings": [
+  {
+   "lane": "scheduling / batching",
+   "finding": "ABSTAINED by its lane, with the deletion ceiling. schedule() plus postprocess() cost 0.408 ms over the whole 16-step b8 case (0.026% of 1592.7 ms) and 0.155 ms on b1, because every request is admitted on the first pass, the decode batch already equals the request count, and no preemption or chunked prefill occurs. The registered denominators are decode_b8 80.36799 tok/s = 99.5421 ms/step, decode_b1 61.3981 ms/step and prefill_512 TTFT 1326.6724 ms. Deleting the whole block caps the index at 1.000521058376549, 57x short of 1.03 and below the 4-round MDE. 300 config-legal randomized schedules preserved every accounting invariant (queued + running conservation, block reuse, no double free).",
+   "cost": "closed while the three gate cases contain no schedulable slack"
+  },
+  {
+   "lane": "attention / KV cache",
+   "finding": "VIABLE, NOT APPROVED, held for its own round. The batched paged read at mini_vllm/layers/attention.py:346-351 gathers KV through the block table with no coverage check at all: on HEAD an fp64 two-row probe (context_lens [10, 10], BS=4, 2 KV heads, D=8, 4 query heads, block_tables [[0, 1], [3, 4]]) raises nothing, returns shape [2, 4, 8] and differs from the full read by max |short - full| 0.5926556706401294, while the batch-1 _cache_view on the same table returns None. This is the third read point in the family (130801 fixed _cache_view, _gather_cached is already queued); the fix is a per-step memoised coverage predicate plus a RuntimeError. Same zero tok/s, but a wider surface than l7: it adds a predicate to a hot fallback's sibling path and has to keep the memo from becoming a per-layer Python loop.",
+   "cost": "one predicate plus one error, on a hot path"
+  },
+  {
+   "lane": "linear / GEMM",
+   "finding": "ABSTAINED on output plumbing. b1's shuffle is 0.93 ms = 1.47%, of which 0.45 ms is an unavoidable write-back, so deleting it entirely caps the index at 1.015; b8's 2.83 ms = 2.79% caps it at 1.024; the prefill panel family is already 0.927x of F.linear (below 1.0); the M=1 head already runs at 96% of the same-load read wall (1.042). Rows 2-7 of the panel branch only work through an accidental x.expand(8, -1, -1) broadcast and sit within 6.3e-5 of F.linear. The plan-cache narrowing bug stays a strict xfail (test_narrowed_weight_is_a_silent_stale_hit); the linear subset is 33 passed, 1 xfailed.",
+   "cost": "closed; the residue is quantization territory"
+  },
+  {
+   "lane": "memory allocation / KV pool",
+   "finding": "ABSTAINED, with two accounting findings that are not gate variables. 60 seeds x 400 operations of BlockManager invariant fuzzing produced 0 violations (tests/test_block_manager.py 15 passed). Finding 1: chunked prefill over-reserves through allocate(seq, num_cached_blocks) at mini_vllm/engine/scheduler.py:115-124. Finding 2: mini_vllm/engine/scheduler.py:154-179 still reports 'KV cache is too small to run a single sequence' after preempt(seq) has already released that sequence's own blocks. model_runner.allocate_kv_cache's layer_id walk and the num_key_value_heads // world_size truncation are not yet audited.",
+   "cost": "no gate case evicts, preempts or fragments"
+  },
+  {
+   "lane": "tokenizer / sampling",
+   "finding": "ABSTAINED with the ceiling: argmax is 0.385% of a b1 step and 0.477% of a b8 step; deleting the entire block is 0.473% / 0.301%; the best bit-exact rewrite is 0.322% / 0.205% (sampling subset 102 passed). Two observations are policy, not defects: whether the greedy row consumes a global RNG draw depends on whether any row in the same batch has temperature > 0 (mini_vllm/layers/sampler.py:166 against :225), and token_id_upper_bound() only narrows the input, so an id sampled inside the gap still decodes to ''.",
+   "cost": "closed as a perf unit; the argmax rewrite is not worth its tie-break surface"
+  },
+  {
+   "lane": "benchmark methodology",
+   "finding": "VIABLE, NOT APPROVED, held for its own round. benchmarks/make_report.py:937 hard-codes the R4/S6 ratio as the literal '8.2x' while the f-string beside it computes 8.7x today, so benchmarks/results/RESULTS.md:154 contradicts itself inside one sentence. Re-rendering today reproduces the committed page byte-for-byte (md5 d1ec6d0b2e0717e462b86ab8ad5f4806) and a patched copy changes 1 line of 168 (md5 dd83861d4559ee24368a5c503b295375) with all five figs/*.svg sha256-identical, so the sentence is provably a literal and not data. A88 requires the writer and the page in the same commit, and tests/test_make_report.py:797-816 pins the literal through a stale fixture (3848.94 / 466.72), so the suite is blind to it.",
+   "cost": "20 min renderer plus page plus an A88-parity test"
+  },
+  {
+   "lane": "release engineering",
+   "finding": "VIABLE, NOT APPROVED, held for its own round. scripts/record_ledger.py:577 derives the performance gate as perf_ok = comparison.get('passed') is True and never reads perf_index. Measured first-hand in scratch: a copy of a gate directory with perf_index 1.01 and min_perf_index 1.0 was recorded as 999036.json, exit 0, G3_performance true, while accepted_cycle() on that same row returns False and scripts/check_release_state.py:246 files it as bogus -- a permanent exit-1 on an append-only row. The fix is one numeric conjunct (RELEASE_PERF_BAR) plus four 1.02 fixtures raised to 1.05; the ledger subset baseline is 117 passed. It also reported a hole that must NOT ride along in this round: kind=no_gate + passed: true + metrics can record an accepted row that accepted_cycle() believes.",
+   "cost": "25 min writer plus a pin; separate round because it is a release-gate predicate"
+  }
+ ]
+}

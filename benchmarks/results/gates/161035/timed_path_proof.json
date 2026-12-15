@@ -1,0 +1,30 @@
+{
+ "schema": "timed-path-proof/1",
+ "run_id": "161035",
+ "base_sha": "6626139b59e8c2a8eae18d122148be1ba6b2ec39",
+ "timed_path_untouched": false,
+ "measured": false,
+ "perf_index": 1.0,
+ "timed_path_intersection": [
+  "mini_vllm/server/protocol.py"
+ ],
+ "diff_numstat": {
+  "mini_vllm/server/protocol.py": {
+   "why": "+15/-5: pydantic's StrictInt imported, aliased as _TOKEN_IDS with an 8-line comment, and applied to four annotations (CompletionRequest.prompt token arms, CompletionRequest.stop_token_ids, ChatCompletionRequest.stop_token_ids, DetokenizeRequest.tokens). One isinstance-style strict check per token-id member at model construction time; no kernel, no allocation, no configuration default, and the gate never builds these models",
+   "added": 15,
+   "removed": 5
+  },
+  "tests/test_request_token_id_strict.py": {
+   "why": "new assertion-only module (130 lines, 15 tests): nine schema oracles expecting ValidationError, four wire cases expecting 400 invalid_request_error, and four green guards that an integer stop id, a text prompt, an integer prompt and /v1/detokenize with integer tokens still answer 200",
+   "added": 130,
+   "removed": 0
+  }
+ },
+ "why_inert": [
+  "GATE_TIMED_ROOTS covers mini_vllm/, and this round edits mini_vllm/server/protocol.py, so the intersection is non-empty by file and timed_path_untouched is written false. The inertness argument is call-level: the gate's timing code (benchmarks/*.py) never mentions server.protocol, CompletionRequest or ChatCompletionRequest at all, and benchmarks/bench_gate.py drives add_request/step directly, so the bytes added to the timed path are zero.",
+  "Even for a request, the added work is one strict type decision per token-id member at model construction, before any Sequence, KV block or forward exists. No new kernel, no new allocation, no new configuration default.",
+  "The only behaviour difference is that a permanently invalid payload now raises ValidationError (400) instead of being rewritten into a legal value (200). No body that used to succeed changes its tokens, its prompt bytes or its status code.",
+  "No measurement was taken this round, so there is no reading the edit could bias: the numbers in this directory are pass/fail counts, not timings."
+ ],
+ "compensating_proof": "tests/test_request_token_id_strict.py"
+}

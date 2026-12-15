@@ -1,0 +1,121 @@
+{
+ "run_id": "161035",
+ "proposals": [
+  {
+   "proposal_id": "161035-l1-scheduler-ceiling",
+   "lane": "scheduling",
+   "verdict": "abstain",
+   "hypothesis": "The scheduler is a rounding error on the gate path: schedule() plus postprocess() costs 0.408 ms over the whole 16-step b8 case (0.026% of 1592.7 ms) and 0.155 ms on b1, because every request is admitted on the first pass, the decode batch already equals the request count and no preemption or chunked prefill occurs.",
+   "single_variable": "Does any scheduler-policy knob (admission order, chunking, max_num_seqs, prefill-vs-decode selection, block allocation) remove >=3% of a gate decode step when the three gate cases contain no schedulable slack?",
+   "files": [
+    "mini_vllm/engine/scheduler.py",
+    "mini_vllm/engine/block_manager.py"
+   ],
+   "expected_effect": "Zero: the recorded deletion cap is perf_index 1.000521058376549, i.e. 57x short of 1.03 and below the 4-round MDE.",
+   "risk": "Abstention risk only. The registered denominators used for this arithmetic are decode_b8 80.36799 tok/s = 99.5421 ms/step, decode_b1 61.39810 ms/step and prefill_512 TTFT 1326.6724 ms.",
+   "test_plan": "No candidate to test. Fuzz evidence: 300 config-legal randomized schedules preserved every accounting invariant (queued + running conservation, block reuse, no double free).",
+   "viable": false
+  },
+  {
+   "proposal_id": "161035-l2-decode-table-coverage",
+   "lane": "attention",
+   "verdict": "propose",
+   "hypothesis": "The batched paged read at mini_vllm/layers/attention.py:346-351 gathers KV rows straight from the block table without checking that the table covers every position the mask says is live, so a short or bogus table silently returns whatever rows the ids happen to name. The other two read sites were already hardened (_cache_view in 130801 returns None for the same table; _gather_cached is queued).",
+   "single_variable": "Does the batched decode read refuse a block table that does not cover the request (one step-memoised coverage predicate raising RuntimeError('block table does not cover the request')) instead of gathering from whatever ids the table names?",
+   "files": [
+    "mini_vllm/layers/attention.py"
+   ],
+   "expected_effect": "Zero tok/s -- a refusal on an already-invalid input. It closes the third of three read sites in a family the last two rounds hardened one site at a time.",
+   "risk": "The predicate must be memoised per step or it becomes a per-layer Python loop on the hot path; the mask/table agreement it asserts is the same one the batch-1 path already enforces, so a legal request cannot reach the new branch.",
+   "test_plan": "Red face already measured on HEAD: 2 rows, context_lens [10, 10], block_size 4, 2 KV heads, head_dim 8, 4 query heads, fp64, block_tables [[0,1],[3,4]] returns NO EXCEPTION with shape [2,4,8] and max |short - full| = 0.5926556706401294, while the batch-1 _cache_view refuses the same table. Fix keeps the 22 existing attention tests green.",
+   "viable": true
+  },
+  {
+   "proposal_id": "161035-l3-rows-broadcast-and-plan-cache",
+   "lane": "linear",
+   "verdict": "abstain",
+   "hypothesis": "The small-M panel branch has no >=3% variable left: its b1 shuffle is 0.93 ms (1.47% of a step, 0.45 ms of it unavoidable) and its b8 shuffle 2.83 ms (2.79%), so full removal is 1.0149 (b1) / 1.0241 (b8); the prefill panel family is already 0.927x of F.linear, and the M=1 head runs at 96% of the same-load read wall.",
+   "single_variable": "Does removing the panel output plumbing, or widening the panel guard beyond 0 < rows <= 8, clear the bar?",
+   "files": [
+    "mini_vllm/layers/linear.py"
+   ],
+   "expected_effect": "Ceilings: 1.0077 (b1 shuffle), 1.0149 (b1 full removal), 1.0241 (b8), 1.0417 (M=1 head); none reachable.",
+   "risk": "Rows 2-7 only work by accidental broadcasting (x.expand(8, -1, -1) on a [rows, in] weight), and rows 5/6/7 differ from F.linear by <=6.3e-5 (4.8e-7 relative), so a layout change here is a numerics change dressed as plumbing.",
+   "test_plan": "Linear subset 33 passed, 1 xfailed in 2.54s. The plan-cache narrowing bug stays pinned as a strict xfail (test_narrowed_weight_is_a_silent_stale_hit returns (1,4096) where (1,1024) is correct); any fix must update tests/test_linear_panel_plan_cache.py.",
+   "viable": false
+  },
+  {
+   "proposal_id": "161035-l4-block-manager-invariants-abstain",
+   "lane": "memory",
+   "verdict": "abstain",
+   "hypothesis": "The gate cases cannot reach the KV accounting edges: a 60-seed x 400-op BlockManager invariant fuzz found 0 violations, and the pool is 1.95% touched on b8.",
+   "single_variable": "Does any allocation/preemption invariant fix move a gate case's time?",
+   "files": [
+    "mini_vllm/engine/block_manager.py",
+    "mini_vllm/engine/scheduler.py"
+   ],
+   "expected_effect": "Zero by pool arithmetic; the lane files findings, not a lever.",
+   "risk": "Two real accounting findings are outside a gateable variable: chunked prefill over-reserves via allocate(seq, num_cached_blocks) (scheduler.py:115-124), and scheduler.py:154-179 raises 'KV cache is too small to run a single sequence' after preempt(seq) freed that sequence's own blocks. model_runner.allocate_kv_cache's layer_id walk and its num_key_value_heads // world_size truncation are unexamined.",
+   "test_plan": "tests/test_block_manager.py 15 passed; no candidate.",
+   "viable": false
+  },
+  {
+   "proposal_id": "161035-l5-greedy-rng-and-argmax-ceiling",
+   "lane": "sampling",
+   "verdict": "abstain",
+   "hypothesis": "The whole sampling lane is one greedy argmax over the 151936-wide row: 0.385% of a b1 step and 0.477% of a b8 step; deleting the entire block is 0.473% / 0.301%, and the best bit-exact rewrite is 0.322% / 0.205%.",
+   "single_variable": "Does a bit-exact argmax rewrite, or the greedy-branch RNG discipline, clear the bar?",
+   "files": [
+    "mini_vllm/layers/sampler.py",
+    "mini_vllm/sampling_params.py"
+   ],
+   "expected_effect": "Ceiling 0.477% of one case; far below 1.0927 for a single case.",
+   "risk": "Tie-break and -inf semantics; and the RNG observation is policy, not a bug fix: measured greedy rows consume one global RNG draw iff a temperature>0 row shares the batch (sampler.py:166 vs :225).",
+   "test_plan": "Sampling subset 102 passed. token_id_upper_bound() narrows inputs only; a sampled gap id still decodes to ''.",
+   "viable": false
+  },
+  {
+   "proposal_id": "161035-l6-r4-s6-ratio-literal",
+   "lane": "methodology",
+   "verdict": "propose",
+   "hypothesis": "benchmarks/make_report.py:937 appends a non-interpolated literal '上面的 8.2x' next to an f-string {speedup:.1f}x that renders 8.7x today, so the committed page benchmarks/results/RESULTS.md:154 contradicts itself inside one sentence.",
+   "single_variable": "Does that clause render from the same computed speedup the sentence already prints, instead of a second hard-coded literal?",
+   "files": [
+    "benchmarks/make_report.py",
+    "benchmarks/results/RESULTS.md"
+   ],
+   "expected_effect": "Exactly one of 168 rendered lines changes; all 5 figs/*.svg stay sha256-identical.",
+   "risk": "A88 requires the writer and the page in one commit; the existing tests/test_make_report.py:797-816 fixture is stale (3848.94/466.72), so the suite is blind to the literal.",
+   "test_plan": "Re-render today is byte-identical to the committed page (md5 d1ec6d0b2e0717e462b86ab8ad5f4806); a patched-copy render changes exactly 1 of 168 lines to md5 dd83861d4559ee24368a5c503b295375.",
+   "viable": true
+  },
+  {
+   "proposal_id": "161035-l7-strict-token-id-ints",
+   "lane": "correctness",
+   "verdict": "propose",
+   "hypothesis": "Every token-id field on the HTTP surface is parsed as a lax pydantic int, so a JSON boolean or numeric string is silently rewritten before the engine's documented type refusal can fire. POST /v1/completions {\"prompt\":\"w3\",\"stop_token_ids\":[true],\"max_tokens\":2} and {\"prompt\":[[true,false]]} both answer 200 on HEAD, and the engine actually stops on token id 1 / embeds token ids [1,0] that the caller never sent. mini_vllm/sampling_params.py:187-206 explicitly says bool and str entries must be refused (bool is refused as _require_int does), so stop_token_ids is validated, not coerced -- but that check is dead for every HTTP route because pydantic's list[int] has already converted True -> 1 and \"7\" -> 7 before SamplingParams sees the list. The same lax parse governs CompletionRequest.prompt's token-list arm and DetokenizeRequest.tokens.",
+   "single_variable": "token-id integer fields (CompletionRequest.prompt token arms, CompletionRequest/ChatCompletionRequest.stop_token_ids, DetokenizeRequest.tokens) are parsed strictly (StrictInt) instead of laxly, so a bool/str id is a 400 instead of being silently rewritten. No other field (n, max_tokens, seed, temperature, stop strings) is touched.",
+   "files": [
+    "mini_vllm/server/protocol.py"
+   ],
+   "expected_effect": "Zero tok/s (parse-time only, no engine path change); a client whose JSON writer emits \"stop_token_ids\": [true] (or a stringified id from a JS/PHP round-trip) today gets a 200 that stops on token 1 -- a stop condition the caller never asked for, indistinguishable from success -- instead of a 400 naming the field. Same for a tokenized prompt of booleans, which today silently embeds ids 1/0 and returns unrelated text.",
+   "risk": "Tightening rejects payloads that HEAD accepts and that would have produced the same numbers when the string is well-formed (\"7\" -> 7): a client that stringifies ids will go from 200 to 400. That is the intended change and matches the engine door's stated doctrine, but it must be called out in the runbook as a deliberate narrowing. StrictInt must be applied only to the token-id arms so that valid clients (plain JSON ints) are untouched; prompt: list[str] must keep accepting strings as text.",
+   "test_plan": "New file tests/test_request_token_id_strict.py (tiny_model fixture + TestClient/create_app, max_model_len=128, default_max_tokens=8): schema oracles that pytest.raises(ValidationError) for stop_token_ids [True]/[\"7\"], prompt [[True, False]]/[[\"3\",\"4\"]]/[True], ChatCompletionRequest stop_token_ids [True], DetokenizeRequest tokens [True]/[\"7\"]/[3.0]; wire 400s on /v1/completions, /v1/chat/completions and /v1/detokenize; and green guards that must not move (integers still reach the engine and finish on token 7, text prompt 200, token prompt 200, /v1/detokenize 200).",
+   "viable": true
+  },
+  {
+   "proposal_id": "161035-l8-perf-index-writer-guard",
+   "lane": "release",
+   "verdict": "propose",
+   "hypothesis": "scripts/record_ledger.py:577 derives the performance gate as perf_ok = comparison.get('passed') is True and never reads the number it certifies, so a comparison carrying passed: true with a sub-bar perf_index is recorded accepted with exit 0 -- while the release chain disowns it (accepted_cycle() false, check_release_state.py:246 files it as bogus).",
+   "single_variable": "Does recording an accepted row require a finite numeric perf_index >= 1.03 (RELEASE_PERF_BAR), the same bar the release chain already applies?",
+   "files": [
+    "scripts/record_ledger.py"
+   ],
+   "expected_effect": "No measurement moves; the append-only ledger can no longer acquire a row its own accepted_cycle() disowns.",
+   "risk": "Four existing fixtures sit at 1.02 and must move to 1.05 (tests/test_record_ledger_atomic.py:41, tests/test_ledger_signoff_prefix.py:39, tests/test_record_ledger_approval_receipt.py:45, tests/test_ledger_branch_binding.py:47). Separately reported and NOT part of this variable: kind=no_gate + passed: true + metrics records an accepted row that accepted_cycle() accepts -- that hole needs its own round.",
+   "test_plan": "Red face reproduced in scratch: perf_index 1.01 with min_perf_index 1.0 wrote 999036.json, exit 0, G3_performance true, accepted_cycle() False, check_release_state.py:246 bogus. Baseline ledger subset 117 passed in 2.35s.",
+   "viable": true
+  }
+ ]
+}
