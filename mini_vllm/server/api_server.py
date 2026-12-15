@@ -135,6 +135,37 @@ def _refuse_unreachable_stop_ids(engine, stop_token_ids: list[int] | None) -> No
         )
 
 
+def _refuse_unsupported_echo(extra: dict[str, Any] | None) -> None:
+    """Reject ``echo=true`` instead of accepting it and dropping it.
+
+    ``echo`` is an OpenAI completions field: when it is set the prompt must be
+    prepended to ``choices[].text``.  This server never implemented that, and
+    because ``CompletionRequest`` does not declare the field and its model is
+    lenient (``_LENIENT``), ``{"prompt": "hi", "echo": true}`` was accepted and
+    discarded: the 200 body was byte-identical to ``echo=false`` and the prompt
+    was absent from the text.  The caller cannot distinguish that from a
+    regression in its own client, so the field is answered with the same shaped
+    400 that other unsupported values get, naming the field and the alternative.
+
+    Only a truthy value is refused.  ``echo=false`` (and its absence) is the
+    behaviour this server already has, so it stays a 200: the check reports the
+    *request* that cannot be honoured, not the field's existence.
+
+    Read from ``model_extra`` rather than a declared field on purpose.  Adding
+    ``echo: bool`` to the model would route non-boolean values through pydantic
+    coercion and produce a bare 422 for, say, ``{"echo": 2}``; reading the raw
+    value keeps every unsupported spelling on the one shaped-400 path.
+    """
+    if isinstance(extra, dict) and extra.get("echo"):
+        raise HTTPException(
+            status_code=400,
+            detail=(
+                "echo is not supported: the prompt is never prepended to the "
+                "generated text; drop the field or set echo=false"
+            ),
+        )
+
+
 def _unauthorized(detail: str = "invalid or missing API key") -> JSONResponse:
     return JSONResponse(
         status_code=401,
@@ -501,6 +532,9 @@ def create_app(
         prompts = _normalize_prompts(body.prompt)
         if not prompts:
             raise HTTPException(status_code=400, detail="prompt must not be empty")
+        # An unimplemented field is refused before any work is done for it, and
+        # before the stream branch below commits a 200 status line.
+        _refuse_unsupported_echo(body.model_extra)
         token_prompts = [prompt for prompt in prompts if isinstance(prompt, list)]
         vocab_size = _model_vocab_size(engine) if token_prompts else None
         if token_prompts and vocab_size is None:

@@ -622,3 +622,47 @@ def test_stop_within_the_cap_still_finishes(client):
     ).json()
     assert body["choices"][0]["finish_reason"] == "stop"
     assert stop not in body["choices"][0]["text"]
+
+
+def test_echo_true_is_refused_instead_of_silently_dropped(client):
+    """``echo`` is an OpenAI completion field this server does not implement.
+
+    ``CompletionRequest`` does not carry the field and the model is lenient
+    (``_LENIENT``), so ``{"prompt": "w1", "echo": true}`` used to be accepted and
+    dropped: the 200 body was byte-identical to ``echo: false``, with the prompt
+    text absent from ``choices[0].text``.  A client asking to have the prompt
+    echoed back could not tell the request was honoured from the response, so the
+    unimplemented field must be answered with a client error naming it.
+    """
+    response = client.post(
+        "/v1/completions", json={"prompt": "w1 w2", "max_tokens": 2, "temperature": 0, "echo": True}
+    )
+    assert response.status_code == 400, response.text
+    error = response.json()["error"]
+    assert error["type"] == "invalid_request_error"
+    assert "echo" in error["message"]
+    assert "not supported" in error["message"]
+
+
+def test_echo_true_is_refused_before_a_stream_is_opened(client):
+    """The refusal must precede ``StreamingResponse`` so ``stream`` cannot mask it.
+
+    If the predicate ran inside ``_stream_completions`` the status line would be
+    a 200 before the failure and the client would see a truncated event stream
+    instead of an error.
+    """
+    with client.stream(
+        "POST",
+        "/v1/completions",
+        json={"prompt": "w1 w2", "max_tokens": 2, "temperature": 0, "stream": True, "echo": True},
+    ) as response:
+        assert response.status_code == 400
+
+
+def test_echo_false_is_still_accepted(client):
+    """Regression guard: the default spelling must keep working unchanged."""
+    body = {"prompt": "w1 w2", "max_tokens": 2, "temperature": 0}
+    plain = client.post("/v1/completions", json=body)
+    explicit = client.post("/v1/completions", json={**body, "echo": False})
+    assert plain.status_code == 200 and explicit.status_code == 200
+    assert explicit.json()["choices"][0]["text"] == plain.json()["choices"][0]["text"]
