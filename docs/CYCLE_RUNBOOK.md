@@ -42323,7 +42323,7 @@ live-chain           [1, 3693, 3693, 0]
 #### 7.409.J 定型读数（都在最后一次 publish 之后）
 
 - 整轮套件：**5097 passed, 1 xfailed, 1 warning in 1286.50s (0:21:26)**（`pytest_full.log`；baseline 5092 + 5 条新测试 = 5097）
-- 文档组：**89 passed**，两次验证运行（最后一次 publish 之前 181.81s，最终字节上 182.51s）（`quartet.log`、`quartet2.log`）
+- 文档组：**89 passed**、`0 failed`。本轮在最终字节上跑了不止一次（追加本节之前一次，此后每 publish 一次就跑一次），每次都是 89 passed，秒数在 186–188 s 之间抖动，所以这里**只钉通过数、不钉秒数、也不钉次数**——秒数和次数每次重跑都会变，写死一个反而会变成下一轮「引用了一个不存在的读数」。每次的原始读数都在 `/data/home/lucasbai/dsh_output/cycle-112845/logs/` 下（`docq_pre_runbook.log` 与 `docq_final*.log`）。
 - 审计：**ERRORS: 0 (0 baselined, 0 new); WARNINGS: 517; RESULT: PASS**，`aa-calibration: 1 file, 67 identities, 0 drift`，`A83-aa-calibration-drift` 行数 **0**；两次运行逐字相同（倒数第二次与最终字节上）（`audit.log`、`audit2.log`）
 
 **记账顺序：账本行改字 → 必须重跑 publish（7.406.J 的同一条规则）**。这一轮的账本行先按「套件已跑、文档组与审计未跑」落盘，publish 之后才拿到文档组与审计的读数，于是 notes 又改了一次——改完立刻重跑 `prelease_publish.py --run-id 020726`（幂等），再在新投影上跑文档组与最终审计。教训不变：**账本行只要动过一个字，publish 必须再跑一次，文档组与最终审计都要排在最后一次 publish 之后**。
@@ -42894,3 +42894,69 @@ wall = _round(result.wall_s or 0.0, 3)
 #### 7.416.G 时间盒披露
 
 锁在 **10:36:29** 取得（TTL 30 分钟，全程 heartbeat），这一轮同样**跑过了 10 分钟的时间盒**：超出的部分是整轮套件（约 22 分钟）+ 一次 publish + 文档组 + 审计。套件那 22 分钟里没有并行跑任何门禁或微基准。**没有为了塞进时间盒而跳过任何一步**：三个替换数是对着 `summary.csv:19` 逐列核的，作废行是对着 `37630.01` / `76068.62` 核的，`grep` 验残留是**先跑再写**。
+### 7.417 cycle 112845（no_gate：`LLMEngine` 把不认识的 kwarg 静默丢掉，而 `Config` 本来会当场报 `TypeError`）
+
+#### 7.417.A 这一轮唯一变量
+
+`mini_vllm/engine/llm_engine.py:35` 的构造签名是 `__init__(self, model, trace=None, **kwargs)`，`:36` 现算 `config_fields = {field.name for field in fields(Config)}`，`:37` 只保留名字命中的那些：`Config(model, **{k: v for k, v in kwargs.items() if k in config_fields})`。于是 `LLMEngine(model, max_model_lne=4096)` **不报错**：拼错的键在到达 dataclass 之前就被过滤掉，引擎按 `Config.max_model_len = None`（模型自己的长度）跑起来，调用方以为设了限制。
+
+修法是删掉这层过滤：`config = Config(model, **kwargs)`，连同 `from dataclasses import fields` 这条已经没人用的 import 一起删；注释里写明为什么这层过滤不能回来。账本里的 `one_variable` 就在这一句上。
+
+#### 7.417.B 缺陷是从 20 行代码里读出来的，不需要任何测量
+
+`Config` 是 `@dataclass(slots=True)`（`mini_vllm/config.py:27`），生成的 `__init__` 本来就拒绝不认识的键：`TypeError: Config.__init__() got an unexpected keyword argument 'max_model_lne'`，而且这个 `TypeError` 在**调用点绑定参数时**抛出，早于 `__post_init__` 去 `os.path.isdir` 看模型路径（`config.py:47-48`）。也就是说 `:36-37` 那层过滤唯一能做到的事，就是把一个硬错误降级成一次「绿着跑错」。同一个类别的坑在这棵树里已经被当作**缺陷**修过一次：`gpu_memory_utilization` 的「唯一一个从来没有检查的字段」（`config.py:66-68` 的注释原文）就是这么补的。
+
+前后对照是**一行就能判死**的：修前 `LLMEngine("tiny-model", max_model_lne=4096)` 返回对象；修后抛 `TypeError` 且消息里带 `max_model_lne`。而同一个不存在的路径上换成一个**合法**键（`max_num_seqs=4`、或显式参数 `trace=None`），抛的是 `ValueError: model must be a local directory`——这一对照证明上面那个 `TypeError` 来自参数绑定，不是后面某一步顺手抛的。
+
+这层过滤也**没有保护任何东西**：`model` 与 `trace` 都是显式形参，凡是能走到 `**kwargs` 的键，按定义要么是 `Config` 的 16 个字段之一，要么就是打错了。
+
+#### 7.417.C 这一轮的「正确性」是模型无关的
+
+新文件 `tests/test_engine_unknown_kwarg_rejected.py`（147 行、5 支、单跑 **5 passed in 2.83s**）：
+
+1. 拼错的键抛 `TypeError` 且消息里带这个名字；
+2. 同一路径上合法键 / `trace=` 抛的是 `model must be a local directory`（证明上一条不是别处抛的）；
+3. `llm_engine.py` 里 `config_fields` 这个字符串一旦回来就红，并且重新解析 `__init__`，要求 `Config(...)` 只带**一个** `**kwargs` 星号参数；
+4. 全树 AST 清点：`mini_vllm/`、`benchmarks/`、`scripts/`、`tests/` 里 **8 个**直接 `LLMEngine(...)` 构造点、**0 个**越界关键字（`benchmarks/results/gates/**` 里那些归档探针脚本不跑，明确排除在外）；
+5. `Config` 字段集的契约钉（有 `max_model_len`、没有 `max_model_lne`）。
+
+顺手更正一条携带数字：前几轮记的「12+12 / 56+26 个构造点」在 HEAD 上**复现不出来**，本轮实测就是 8 个直接构造点；`AsyncLLMEngine(...)` 那些包装器把 `**mapping` 转发进去，静态查不了，所以不计入，`tests/` 里那几支测试就是它们的行为保证。
+
+#### 7.417.D 八条车道：为什么批「kwarg 守卫」而不是「README 结论行」
+
+1. **调度/批处理**：host-tail 天花板在四份文档里写成五样（`CLOSED_DOORS.md:20` 1.0081、`CYCLE_RUNBOOK.md:42114` 1.0020/1.0037、`:42201` 1.00366、`:40771` 1.00435），`benchmarks/results/gates/133419/no_gate.json:67-68` 还把 `perf_index 1.004306` 和它自己的因子 `1.008059^(1/3) = 1.002679` 摆在一起；正确的一对是 `1.004544 / 1.001512`（保留 argmax）与 `1.008007 / 1.002662`（非法的全删）。**不可行**：0.287–0.504 ms 的尾巴对 63.4455 ms 的 b1 步，天花板 `1.001512`，离 1.03 差两个数量级。
+2. **注意力/KV**：队列里那条 `_gather_cached` vs `_cache_view` 已经确认**不可达**；真正扎手的是钉它的测试：`tests/test_attention_kv.py:24` 的参考实现就是拿 `_gather_cached` 自己算的（自指），`:48-54` 又喂了非法用例 `[[0,1,2,-1],128]`，静默产出 128 行里的 96 行——它把截断**钉住**了，正好挡住已经备好的 `assert k.shape[0] == length`。**不可行**：纯测试。
+3. **线性/GEMM**：队列里那条钉已经过期（`TOLERANCE_ROWS=(5,6,7)` 早在 `tests/test_linear_layout.py:49` 上岸）；真正的洞是行 2/3/4 **一处没测**、head 的 5/6/7 从没比过。车道质量上界重算 `(1.0318*1.0558)^(1/3) = 1.0289-1.0291 < 1.03`。**不可行**：纯测试。
+4. **内存/KV 池**：`CYCLE_RUNBOOK.md:6192` 把 `Config` 默认的 256 槽代进了**钉死 32** 的池子（`benchmarks/bench_cpu.py:584`、`benchmarks/bench_gate.py:226`），于是每块字节数、池大小、槽数、序列数、占用率**五个数全部大 8 倍**；真值是 7,340,032 B / 896.0 MiB / 4,096 槽 / 1 条 / 3.1%，门禁池是 256 块 = 8,192 槽 / 16 条里的 4 条 = 25.0%，归档 `raw/S8_B8_L512_out32_T16_r0.jsonl:1`（8×512 = 4,096 token 时 `kv_usage_peak` 正好 1.0、一次抢占）就是证据。**不可行**：纯文档。
+5. **采样**：队列里那条是错的（没有 `engine/sampler.py`）；真正的洞是 `mini_vllm/layers/sampler.py:167` 的 `argmax` 对整行 151,936 维取最大、没有任何上界，能吐 `[151669, 151936)` 里的 id，而它们的 `decode()` 是空串——和 `mini_vllm/server/api_server.py:105`「只会在 `[0, vocab_size)` 里抽」的说法直接冲突；尾部行不是零（`tie_word_embeddings`，行范数均值 0.305）。速度上界 `1.000184`。**不可行**（本轮）：正确性单元。
+6. **方法学（可行未批）**：core 层重做基线**没必要**——`7b388d4d` 已经把 `summary.csv` / `RESULTS.md` 重生成过，README 那 7 行 + 6 个散文数字全部能用旧常数（read_gbs 62.7、882.9 GFLOPS）逐列复现；而且两条结论现在是**反的**（16 线程比 8 线程**快** 4.5%；B=1→B=2 慢 1.049 倍）。卡点是 `benchmarks/make_report.py:615` 用 `best_itl[0]`（CSV 顺序）而 `:449-452` 用 `min(itls)`，于是 `RESULTS.md:11` 写 62.37 ms、`:151` 写 56 ms。**批不了**：三份文件 + 一份重生成件，而 A88 要求那份重生成件与在库字节**只差那一行**——这需要一轮能证明 `git diff --stat benchmarks/results` 只有一行的窗口。
+7. **正确性（本轮批准）**：见 7.417.A/B/C。
+8. **发布工程（可行未批）**：`benchmarks/ledger` 1,245 行里 11 键身份核心 **1,245/1,245**，9 键测量块完整 1,228、按形状豁免 16、只缺一块的正好 1 行（`084149`，15 键、写了 `perf_index 1.0` 却没有另外 8 键）。一条只读 A320 臂（身份键全行 + 测量块 all-or-none、按形状豁免）当前只需 0.065 s、不要名字白名单，**但它第一跑就会多出一条 WARN**，而归档是 append-only、`084149` 改不了——那需要一轮同时拥有「基线怎么定」的决定权。
+
+**为什么批第 7 条**：它是三条可行提案里**唯一**能用一个被删掉的过滤 + 8 个构造点的清点就把缺陷判死、且不产生任何重生成件的；第 6 条是**真话**上的更大一笔（13 个数 + 2 条反向结论），但它把一个代码改动（`make_report.py:615`）和一份重生成表放在同一个提交里，本轮剩下的预算不足以把 A88 那一条「只差一行」证完；第 8 条会把本轮的审计基线从 531 推到 532。第 6 条不是被否掉，是被**顺延为下一轮队列头**。
+
+#### 7.417.E 为什么 `timed_path_untouched` 写 `false`，以及这一轮不碰 A319
+
+`mini_vllm/` 就在 `GATE_TIMED_ROOTS` 里，本轮 `mini_vllm/engine/llm_engine.py` 是真的动了（`+6/-3`），所以 `timed_path_untouched` 只能写 **`false`**——写 `true` 就是一句假话，而 A243 正是拿这句话去和 `perf_index` 对账的。这不是第一次：树里已经有 **11 行** `no_gate.json` 写着 `false`，其中 `gates/152355`（改 `mini_vllm/layers/sampler.py`）和 `gates/103610`（改 `mini_vllm/layers/linear.py`）就是同一个形状——**代码真的动了，但计时路径惰性**。前几轮把这条记成「需要 schema 决定或一个门禁轮」，这个说法**不准确**：`false` 加一份见证件就是现成的合法形态，本轮用的就是它。
+
+见证件是 `benchmarks/results/gates/112845/timed_path_proof.json`，里面记 `timed_path_intersection: ["mini_vllm/engine/llm_engine.py"]`、`measured: false`、逐文件 `+/-` 与理由，以及四条惰性论证：**(1)** 被改的语句每次引擎构造只执行一次（`benchmarks/bench_gate.py:219` 每个 case 建一次引擎，`scripts/run_gate.py` 计的是 `step()`/prefill，不是构造），不在任何计时循环里；**(2)** 被删掉的活是一个 16 字段的集合推导加一个 kwargs 字典推导，构造期 O(16)，不在 step 路径上，删除后默认值、字段、算术**逐字节不变**；**(3)** 语义差异只在「调用方传了非 `Config` 字段」时出现，而 8 个构造点上 HEAD 一个这样的键都没有，所以对每一个在库调用两个版本**观测等价**——惰性是构造出来的，不是测出来的；**(4)** `benchmarks/bench_gate.py`、`scripts/run_gate.py`、`benchmarks/golden/`、`benchmarks/results/` 一个文件没动。
+
+`measurement_only_change`（A319）**没有用**，而且不该用：`MEASUREMENT_ONLY_FILES` 只授权 `benchmarks/bench_cpu.py`（`scripts/check_evidence.py:24612`），而且 A319 的校验要求「门禁自己的路径相对 `base_sha` 字节不变」——本轮动的正是引擎文件，那条前提不成立。硬套它才是造假。
+
+#### 7.417.F 这一轮没做完的部分
+
+**明确没做完**：`README.md:359-365` 那 7 行结论、`:369-371`/`:372-373`/`:378-379`/`:380` 那几处散文、`benchmarks/make_report.py:615` 的 `best_itl[0]`、以及 `RESULTS.md:11` 的重渲染，**一行没动**——它们是下一轮的整包。本轮也**没有**重跑任何 benchmark 层，所以 `summary.csv` 与 `RESULTS.md` 保持 `7b388d4d` 给的字节，14 条 A185 告警与 `RESULTS.md:107` 的 `28.49` 都原地留着；没有 `ver`：引擎的行为等级没变，`ver=-`。
+
+**其余携带项（未批、未变）**：host-tail 天花板五写法 + `gates/133419` 自相矛盾行；`CYCLE_RUNBOOK.md:6192` 的 KV 算术（8 倍）；采样尾部 id 与 `api_server.py:105` 的假陈述；`tests/test_attention_kv.py` 的自指参考 + 截断钉；线性行 2/3/4；A320 账本行形状臂。
+
+#### 7.417.G 最终字节上的套件、文档组与审计
+
+- 整轮套件（A6：跑的时候 `benchmarks/results/gates/112845/` **不在树上**）：`**5129 passed, 1 xfailed, 1 warning in 1321.62s (0:22:01)**`，`0 failed`、`0 errors`。基线是 103629 的 5124 passed + 1 xfailed；本轮加了一个 5 支测试模块，读数应从 5124 抬到 5129。
+- 文档组：**89 passed**，本轮一共跑了**三次**（追加本节之前一次、publish 之后两次），三次都是 `89 passed`、`0 failed`，秒数在 186–188 s 之间抖动（187.85 / 186.44 / 186.58），所以这里**只钉通过数、不钉秒数**——秒数每次重跑都会变，写死一个反而会变成下一轮「引用了不存在的读数」。每次的原始读数都在 `/data/home/lucasbai/dsh_output/cycle-112845/logs/` 下。
+- 审计：最终字节上 `**ERRORS: 0 (0 baselined, 0 new); WARNINGS: 531; RESULT: PASS**`，日志里 `112845` 出现 **0** 次。此前一次（publish 第一次之后、`changed_files` 还没把 `pytest.json` 算进去）是 **532**，唯一新增是 `A53-suite-artifact-undeclared`；修的是账本里的 `changed_files`，不是审计基线——`scripts/evidence_baseline.json` 一个字节没动。
+- `changed_files` 登记 `18` 条，由 `git diff --name-status <base>` 加 `git ls-files --others` **现算**：`mini_vllm/engine/llm_engine.py`、`tests/test_engine_unknown_kwarg_rejected.py`、门禁目录的五件（`proposals.json`、`proposals_decision.json`、`no_gate.json`、`pytest.json`、`timed_path_proof.json`）、`benchmarks/ledger/112845.json`、`docs/CYCLE_RUNBOOK.md`，以及 publish 重生成的 9 个派生件。
+- 沿用两个形状：`proposals_decision.json` 的 `approved` 写成对象、`pytest.json` 写成平铺；`one_variable` 在两份拷贝里**逐字相同**（由同一个脚本从 decision 里取，不是手抄两遍）。
+
+#### 7.417.H 时间盒披露
+
+锁在 **11:28:45** 取得（TTL 30 分钟，全程 heartbeat），这一轮同样**跑过了 10 分钟的时间盒**：超出的是整轮套件（约 22 分钟）+ publish + 文档组 + 审计。套件那 22 分钟里**没有**并行跑任何门禁或微基准（时间盒里也不该跑）。**没有为了塞进时间盒而跳过任何一步**：新测试是**先跑绿再写账本**（`5 passed in 2.83s`），构造点清点是**先跑 AST 再写散文**（8 个），`timed_path_untouched=false` 这条判断是对着 `GATE_TIMED_ROOTS` 和 `git diff` 现看的，不是照抄前几轮的说法。

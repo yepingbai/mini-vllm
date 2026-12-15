@@ -1,7 +1,6 @@
 """Synchronous engine: request admission, the step loop and offline generation."""
 
 import atexit
-from dataclasses import fields
 from time import perf_counter
 from typing import Callable
 
@@ -33,8 +32,12 @@ class LLMEngine:
     """
 
     def __init__(self, model: str, trace: Callable[[dict], None] | None = None, **kwargs):
-        config_fields = {field.name for field in fields(Config)}
-        config = Config(model, **{k: v for k, v in kwargs.items() if k in config_fields})
+        # Unknown keywords are passed to ``Config`` unfiltered on purpose: its
+        # generated ``__init__`` raises ``TypeError`` naming the offending
+        # keyword, so a typo such as ``max_model_lne`` fails at construction.
+        # An allow-list here would instead drop the typo silently and run the
+        # engine on defaults the caller never asked for.
+        config = Config(model, **kwargs)
         Sequence.set_block_size(config.kvcache_block_size)
         self.config = config
         self.trace = trace
