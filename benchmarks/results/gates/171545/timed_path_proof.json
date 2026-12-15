@@ -1,0 +1,33 @@
+{
+ "schema": "timed-path-proof/1",
+ "run_id": "171545",
+ "base_sha": "95232118eec702b38770cc899fe82a3aa8cf59ee",
+ "timed_path_untouched": true,
+ "measured": false,
+ "perf_index": 1.0,
+ "timed_path_intersection": [],
+ "diff_numstat": {
+  "benchmarks/make_report.py": {
+   "why": "+1/-1: the R4 evidence f-string's back-reference ratio stops being the literal '8.2x' and becomes f\"上面的 {speedup:.1f}×\", where `speedup` is the same float the preceding line of the same tuple already prints. One string format per render, in an offline report generator.",
+   "added": 1,
+   "removed": 1
+  },
+  "benchmarks/results/RESULTS.md": {
+   "why": "+1/-1: the regenerated page's R4 row only, '8.2×' -> '8.7×' in the back-reference; same 20 rows, same 3 figures, every other results file byte-identical (sha256 82e8df59... -> 63e2a4f8...).",
+   "added": 1,
+   "removed": 1
+  },
+  "tests/test_make_report.py": {
+   "why": "+18/-0: one new test, test_r4_back_reference_tracks_the_data_it_cites, which renders a synthetic 3000/500 ms S6 pair (6.0x) and asserts the back-reference is 6.0x and not 8.2x.",
+   "added": 18,
+   "removed": 0
+  }
+ },
+ "why_inert": [
+  "No file under mini_vllm/ is touched, and GATE_TIMED_ROOTS is mini_vllm/: benchmarks/make_report.py, benchmarks/results/RESULTS.md and tests/test_make_report.py are outside every timed root, so timed_path_intersection is the empty list.",
+  "benchmarks/make_report.py is an offline renderer: it reads benchmarks/results/summary.csv and writes RESULTS.md plus figs/*.svg. Nothing in the gate path (benchmarks/bench_gate.py, scripts/run_gate.py) imports it, and it cannot be reached from engine.step, the scheduler or any kernel.",
+  "The value that changed is a percentage-style ratio printed as text. No timeout, no threshold, no denominator and no measurement constant moved: perf_index is 1.0 because no gate was run, which A243 requires before timed_path_untouched may be true.",
+  "No measurement was taken this round, so there is no reading the edit could bias: the numbers in the log directory are pass/fail counts and durations, not timings."
+ ],
+ "compensating_proof": "tests/test_make_report.py::test_r4_back_reference_tracks_the_data_it_cites (red 1 failed on the committed writer, green 87 passed after it) plus the byte-parity re-render (originally sha256 82e8df593aa853e1ba6d4b031b81605bdf02a60ceae0699f6fc28b583f98f692, byte-for-byte reproducible from the committed writer, one line of 168 changed by the fix)."
+}

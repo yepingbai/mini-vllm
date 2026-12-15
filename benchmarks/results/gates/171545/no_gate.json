@@ -1,0 +1,136 @@
+{
+ "cycle": "171545",
+ "run_id": "171545",
+ "kind": "no_gate",
+ "branch": "bench-dev-improved-171545-agent1",
+ "base_sha": "95232118eec702b38770cc899fe82a3aa8cf59ee",
+ "approved_proposal": "171545-l6-r4-stale-ratio-literal",
+ "decision": "rejected",
+ "passed": false,
+ "perf_index": 1.0,
+ "b8_tok_s": 78.7643590802359,
+ "b8_basis": "unchanged; the accepted v011 level = benchmarks/results/versions/v011/manifest.json cases.decode_b8.candidate (78.7643590802359 tok/s). No gate was run this round, so this is the frozen version's number, not a measurement.",
+ "one_variable": "the R4 evidence sentence's back-reference ratio in benchmarks/make_report.py (the literal '8.2x' inside r4_evidence) is derived from the same `speedup` variable that already prints the forward ratio on the preceding line, so the sentence cannot cite two different S6 warmup ratios; no other literal (the separate reps note at :1003), row, figure or threshold is touched.",
+ "reason": "Zero-tok/s report-correctness round on one printed ratio. benchmarks/make_report.py:937 froze the R4 evidence sentence's back-reference as the literal '8.2x', while the f-string three lines above it derives the forward ratio from the same S6 rows (benchmarks/results/summary.csv:16-17, 4241.09 / 490.13 = 8.6529 -> 8.7x). The committed page therefore contradicts itself inside one sentence: benchmarks/results/RESULTS.md:154 prints '（8.7×）' and '上面的 8.2×' about the same warmup speedup, and no number in the committed dataset is 8.2. The literal is a fossil of an earlier run (3848.94 / 466.72 = 8.2468, the fixture still used by tests/test_make_report.py:807-816), so the sentence is prose-in-code, not data: mutating the S6off row to 2000 ms moves the f-string to 4.1x and leaves the back-reference at 8.2x. The fix is one f-string: the back-reference becomes f'上面的 {speedup:.1f}×' and reuses the float the same tuple already prints, so writer and page can never disagree again. It is also the filing this cycle inherited -- 161035 held the identical change only because A88 requires the writer and the generated page to land in one commit, which this round does: the re-render changes exactly one line of 168 and leaves all three figs/*.svg byte-identical. No file under mini_vllm/ is touched, so no gate was run and perf_index 1.0 means NOT MEASURED, not 'flat'.",
+ "changed_files": [
+  "benchmarks/ledger/171545.json",
+  "benchmarks/make_report.py",
+  "benchmarks/results/GATE_REGISTRY.md",
+  "benchmarks/results/PERF_TREND.md",
+  "benchmarks/results/RESULTS.md",
+  "benchmarks/results/dashboard/dashboard.json",
+  "benchmarks/results/dashboard/index.html",
+  "benchmarks/results/dashboard/ledger-index.json",
+  "benchmarks/results/dashboard/live-cycles-data.js",
+  "benchmarks/results/dashboard/live.html",
+  "benchmarks/results/figs/perf_trend.svg",
+  "benchmarks/results/gate_registry.json",
+  "benchmarks/results/gates/171545/no_gate.json",
+  "benchmarks/results/gates/171545/proposals.json",
+  "benchmarks/results/gates/171545/proposals_decision.json",
+  "benchmarks/results/gates/171545/pytest.json",
+  "benchmarks/results/gates/171545/timed_path_proof.json",
+  "docs/CYCLE_RUNBOOK.md",
+  "tests/test_make_report.py"
+ ],
+ "timed_path_untouched": true,
+ "timed_path_proof": "benchmarks/results/gates/171545/timed_path_proof.json",
+ "defect_provenance": {
+  "proposal_id": "171545-l6-r4-stale-ratio-literal",
+  "source": "benchmarks/results/RESULTS.md:154 versus benchmarks/results/summary.csv:16-17; the claim is falsifiable with one re-render of a mutated CSV copy, or with the new synthetic-row test, and needs no measurement.",
+  "defect": [
+   "benchmarks/make_report.py:937 wrote the R4 back-reference as the literal \"上面的 8.2× 是预热后的\", while :929 computes speedup = s6_off['ttft_p50_ms'] / s6_on['ttft_p50_ms'] and :933 prints the same quantity as f\"（{speedup:.1f}×）\". Two renderings of one ratio, one of them frozen at whatever the page said the day it was hand-written.",
+   "The committed page carries the contradiction: benchmarks/results/RESULTS.md:154 contains both '（8.7×）' and '上面的 8.2×' in one sentence. 4241.09 / 490.13 = 8.65290 -> 8.7x, and 8.2 is not derivable from any row in benchmarks/results/summary.csv; it is 3848.94 / 466.72 = 8.2468, the S6 pair of a previous dataset.",
+   "Is-literal-not-data, measured first-hand by mutation: with summary.csv S6off ttft_p50_ms rewritten 4241.09 -> 2000.00 in a temp copy, the re-rendered R4 row reads 'TTFT 2,000 -> 490 ms（4.1×）... 上面的 8.2× 是预热后的' -- the computed ratio tracked the data, the back-reference did not. A synthetic 3000/500 pair (6.0x) reproduces the same split and is pinned by the new test.",
+   "The page is a faithful output of the committed writer: re-rendering HEAD's benchmarks/results/summary.csv in a temp directory reproduces the committed RESULTS.md byte-for-byte (sha256 82e8df593aa853e1ba6d4b031b81605bdf02a60ceae0699f6fc28b583f98f692, 20 rows, 3 figures), so 'the page contradicts itself' is a writer defect and not a stale artifact."
+  ],
+  "blast_radius": "One f-string inside the R4 evidence branch of an offline report generator, and the one page line it renders. No engine, scheduler, sampler, kernel, threshold, timeout or benchmark input changes; nothing under mini_vllm/ is touched at all.",
+  "fix": "Reuse the already-computed speedup for the back-reference instead of a literal, so the R4 sentence renders one ratio twice by construction."
+ },
+ "correctness_evidence": [
+  "Red face, first-hand on this tree: tests/test_make_report.py::test_r4_back_reference_tracks_the_data_it_cites -> '1 failed, 86 deselected in 0.16s' against the committed writer (logs/red_l6.log). The failure text shows the split directly: the page renders '（6.0×）' and still says '上面的 8.2× 是预热后的'.",
+  "Green after the one-line writer edit: python -m pytest tests/test_make_report.py -q -> '87 passed in 0.33s' (logs/green_l6.log), i.e. the 86 pre-existing tests plus the new one.",
+  "A88 parity: python benchmarks/make_report.py regenerates benchmarks/results/RESULTS.md from the committed summary.csv; git diff --numstat reports 1 insertion / 1 deletion on that file (168 lines), the R4 row only, and git diff --stat lists no figs/*.svg and no other results file. Page sha256 moves 82e8df59... -> 63e2a4f8..., the exact change the proposal predicted for a patched copy.",
+  "Nothing else moved: the sibling setup note at benchmarks/make_report.py:1009 was already derived (f'本轮 S6（预热后）on/off TTFT 为 {speedup:.1f}×'), so this round did not have to -- and did not -- touch it. The proposal's warning about a second hard-coded reps literal was checked against the file and is stale; RESULTS.md:165 already prints 8.7×."
+ ],
+ "test_suite": {
+  "passed": 5147,
+  "failed": 0,
+  "errors": 0,
+  "skipped": 0,
+  "xfailed": 1,
+  "baseline": 5146,
+  "raw": "5147 passed, 1 xfailed, 1 warning in 1344.28s (0:22:24)",
+  "command": "python -m pytest -q",
+  "duration_s": 1344.28,
+  "new_tests": 1,
+  "note": "full suite on the round's final code bytes with benchmarks/results/gates/171545 absent from the tree (A6 order); the gate directory was created after the run and before the ledger row was written. Baseline 5146 is the 135806 reading carried by prerelease 95232118; this round adds one test to tests/test_make_report.py and removes none, so the expected total is 5147 passed plus 1 xfailed, and a different number would be a real signal. 152344's 5150 and 161035's 5161 are on their own unmerged branches and are not this round's baseline.",
+  "artifact": "benchmarks/results/gates/171545/pytest.json",
+  "gate_dir_absent": true
+ },
+ "main_touched": false,
+ "failure_reasons": [],
+ "proposals": {
+  "approved": "171545-l6-r4-stale-ratio-literal",
+  "filed": [
+   "171545-l1-abstain-sched-bookkeeping-sound",
+   "171545-l2-block-coverage",
+   "171545-l3-plan-cache-key-shape-complete",
+   "171545-l4-kv-accounting-abstain",
+   "171545-l5-exit-vocab-bound",
+   "171545-l6-r4-stale-ratio-literal",
+   "171545-l7-max-tokens-context-budget",
+   "171545-l8-g3-release-bar"
+  ],
+  "viable": [
+   "171545-l2-block-coverage",
+   "171545-l3-plan-cache-key-shape-complete",
+   "171545-l5-exit-vocab-bound",
+   "171545-l6-r4-stale-ratio-literal",
+   "171545-l7-max-tokens-context-budget",
+   "171545-l8-g3-release-bar"
+  ],
+  "abstained": [
+   "171545-l1-abstain-sched-bookkeeping-sound",
+   "171545-l4-kv-accounting-abstain"
+  ],
+  "record": "benchmarks/results/gates/171545/proposals_decision.json"
+ },
+ "deferred_findings": [
+  {
+   "lane": "scheduling / batching",
+   "finding": "ABSTAINED by its lane after ~700 randomised schedules and 87 targeted tests: no accounting invariant (queued + running conservation, block reuse, no double free, no leak on preempt) could be broken, so there is no unit to land this round.",
+   "cost": "closed while the gate cases contain no schedulable slack"
+  },
+  {
+   "lane": "attention / KV cache",
+   "finding": "VIABLE, NOT APPROVED, held for a measured round. The batched paged read AND the batch-1 path both accept a block table that under-covers the live positions: an fp64 probe (2 rows, context_lens [10, 10], block_size 4, block_tables [[2, 4, 8]]) raises nothing and differs from the full read by max |short - full| 0.929647; a '-1' inside the window gives 0.958243; padding past the window is bit-exact. attention.py:348's clamp_(min=0) also mutates the caller's context.block_tables in place. Fix is +52/-2 with a per-row _uncovered_rows memoised on Context.decode_memo, +0.116 us/layer (13.1 us/step on real b8, ~+0.05% of attention); red/green proven on a copy (6 failed/1 passed -> 7 passed). Held because mini_vllm/layers/attention.py is a gate timed root: a refusal on invalid input measures perf_index ~1.0, which cannot be accepted here and needs its own A/A rounds.",
+   "cost": "one predicate plus one error, on a hot path"
+  },
+  {
+   "lane": "linear / GEMM",
+   "finding": "VIABLE, NOT APPROVED, held. x.expand broadcast in the panel branch was proven benign; the real defect is that the plan cache key at mini_vllm/layers/linear.py:109 is (weight.data_ptr(), bias is None) and not shape-complete, so a narrow view of a cached storage silently returns the old width. Fix is one tuple plus two test edits (the literal key pinned at tests/test_linear_panel_plan_cache.py:67-68 and :147, and the strict xfail at :152-175 which would XPASS into failure). Cost +349.7 ns/call = +39 us/step (0.042%). Latent: no engine path can reach the collision today, so the round would spend a full gate on an unreachable branch.",
+   "cost": "25 min writer plus test churn, zero reachable benefit yet"
+  },
+  {
+   "lane": "memory / KV pool",
+   "finding": "ABSTAINED: 0 refusals over 46,754 instrumented steps, 0 raises, and the gate never chunks, so the KV capacity accounting has no observable defect on the timed cases.",
+   "cost": "no gate case evicts, preempts or fragments"
+  },
+  {
+   "lane": "tokenizer / sampling",
+   "finding": "VIABLE, LIVE, NOT APPROVED. The sampler supports the whole 151,936-token table while every door narrows to 151,669: at T=3 two draws in 2,500 sample an unnameable id and decode to '', and repetition_penalty=1e-45 (the fallback path) samples the whole table. The fix is a bound check before mini_vllm/engine/scheduler.py:260's append_token plus a new finish_reason value, i.e. timed-path work that would have to claim a measured perf_index for a case that never fires on the gate. Carried.",
+   "cost": "timed path plus a new public finish_reason, needs A/A rounds"
+  },
+  {
+   "lane": "server / API",
+   "finding": "VIABLE, LIVE, NOT APPROVED. An explicit max_tokens larger than the remaining context is silently rewritten by mini_vllm/engine/scheduler.py:236 (length_limit = min(params.max_tokens, max_model_len - num_prompt_tokens)): a 130-token prompt with max_tokens 4 and with max_tokens 100 returns byte-identical bodies and usage.total_tokens == max_model_len, and min_tokens is voided the same way. The fix is a _refuse_impossible_output_budget beside _refuse_unreachable_stop_ids in mini_vllm/server/api_server.py. Held because mini_vllm/ is a timed root and the round would have to report a measured perf_index for a request that is already impossible.",
+   "cost": "wire-level refusal inside a timed root, needs its own round"
+  },
+  {
+   "lane": "release engineering",
+   "finding": "VIABLE, SEVERE, NOT APPROVED THIS ROUND. scripts/record_ledger.py:577 derives the performance gate as perf_ok = comparison.get('passed') is True and never reads perf_index, so a comparison with passed:true / perf_index 1.01 / min_perf_index 1.0 is recorded as an accepted row with exit 0, G3_performance true, while scripts/check_release_state.py:246 files the same row as bogus and exits 1 -- permanent, because the row is append-only. First-hand on a copy: exit 0 and an accepted row before, exit 1 and no row after the four-part conjunct (passed is True, real number, finite, >= RELEASE_PERF_BAR 1.03); archive unaffected (11 accepted rows, minimum perf_index 1.0351848503047913), four 1.02 fixtures raised to 1.05 keep 73 tests green. Held for a round where it is the only edit, because it rewrites the acceptance predicate of the very tool that has to write that round's own ledger row. The second, deliberately excluded hole (kind=no_gate + passed:true + fabricated metrics still records accepted) is kind-based and is a different variable.",
+   "cost": "25 min writer plus four fixture bumps, but self-referential in its own round"
+  }
+ ]
+}

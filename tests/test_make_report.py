@@ -817,3 +817,21 @@ def test_s6_setup_note_is_derived_or_explicitly_unverified():
     without = mr.render_report([row()], hw=HW, env=ENV)
     assert "只差 1%" not in without
     assert "未验证" in without
+
+
+def test_r4_back_reference_tracks_the_data_it_cites():
+    """The R4 sentence must not cite two different S6 ratios.
+
+    The forward ratio already comes from the S6 rows; the back-reference used
+    to be the fossil literal "8.2×" (the ratio of an earlier dataset,
+    3848.94/466.72).  A 6.0× dataset proves the sentence is derived, not prose:
+    the literal survives any data change unless it is computed.
+    """
+    rows = [
+        row(scenario="S6off", batch=4, ttft_p50_ms=3000.0, kv_usage_peak=0.53),
+        row(scenario="S6on", batch=4, ttft_p50_ms=500.0, kv_usage_peak=0.18),
+    ]
+    report = mr.render_report(rows, hw=HW, env=ENV)
+    assert "（6.0×）" in report
+    assert "上面的 6.0× 是预热后的" in report
+    assert "上面的 8.2×" not in report

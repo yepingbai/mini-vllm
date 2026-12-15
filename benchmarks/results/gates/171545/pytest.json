@@ -1,0 +1,25 @@
+{
+ "passed": 5147,
+ "failed": 0,
+ "errors": 0,
+ "skipped": 0,
+ "xfailed": 1,
+ "baseline": 5146,
+ "raw": "5147 passed, 1 xfailed, 1 warning in 1344.28s (0:22:24)",
+ "command": "python -m pytest -q",
+ "duration_s": 1344.28,
+ "new_tests": 1,
+ "note": "full suite on the round's final code bytes with benchmarks/results/gates/171545 absent from the tree (A6 order); the gate directory was created after the run and before the ledger row was written. Baseline 5146 is the 135806 reading carried by prerelease 95232118; this round adds one test to tests/test_make_report.py and removes none, so the expected total is 5147 passed plus 1 xfailed, and a different number would be a real signal. 152344's 5150 and 161035's 5161 are on their own unmerged branches and are not this round's baseline.",
+ "artifact": "benchmarks/results/gates/171545/pytest.json",
+ "gate_dir_absent": true,
+ "published": {
+  "final_head": "95232118eec702b38770cc899fe82a3aa8cf59ee",
+  "final_tree": "3aa5f1216c076d5a91b2ce2efda8ceab9ca3cc15",
+  "refs_containing": [
+   "refs/heads/bench-dev-improved-171545-agent1",
+   "refs/heads/prerelease",
+   "refs/remotes/origin/prerelease"
+  ],
+  "contract": "run-tree-sha/1"
+ }
+}

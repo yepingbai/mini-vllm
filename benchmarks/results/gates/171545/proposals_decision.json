@@ -1,0 +1,61 @@
+{
+ "run_id": "171545",
+ "base_sha": "95232118eec702b38770cc899fe82a3aa8cf59ee",
+ "branch": "bench-dev-improved-171545-agent1",
+ "filed": [
+  "171545-l1-abstain-sched-bookkeeping-sound",
+  "171545-l2-block-coverage",
+  "171545-l3-plan-cache-key-shape-complete",
+  "171545-l4-kv-accounting-abstain",
+  "171545-l5-exit-vocab-bound",
+  "171545-l6-r4-stale-ratio-literal",
+  "171545-l7-max-tokens-context-budget",
+  "171545-l8-g3-release-bar"
+ ],
+ "lane_count": 8,
+ "approved": {
+  "id": "171545-l6-r4-stale-ratio-literal",
+  "lane": "benchmark methodology",
+  "reason": "One variable, two generated lines and one test, and it repairs a live published contradiction: benchmarks/results/RESULTS.md:154 currently prints '（8.7×）' and '上面的 8.2×' about the same S6 warmup ratio in one sentence, because the back-reference is a fossil literal from an earlier dataset (3848.94/466.72 = 8.2468) while the forward ratio is computed from the committed rows (4241.09/490.13 = 8.6529). The writer reproduces the committed page byte for byte (sha256 82e8df59...), so the parity proof is meaningful, and a mutation of the S6off row moves the f-string to 4.1× while the literal stays frozen — the sentence is prose, not data. It is also the deferral this cycle inherited: 161035 rejected the same filing only because writer and page must land in one commit under A88, which this round does. The two other high-severity filings stay held for their own rounds: l8 would change the acceptance predicate of the very tool that must write this round's own ledger row (self-referential), and l2/l5/l7 sit on the timed path (mini_vllm/) where an unmeasured perf_index 1.0 is not a legal claim.",
+  "landed": {
+   "files": [
+    "benchmarks/make_report.py",
+    "benchmarks/results/RESULTS.md",
+    "tests/test_make_report.py"
+   ],
+   "summary": "r4_evidence derives the back-reference from `speedup`, the regenerated page changes one line, and a new test pins a 6.0× dataset so the literal can never hide behind a coincidentally-8.2× fixture again."
+  }
+ },
+ "rejected": [
+  "171545-l1-abstain-sched-bookkeeping-sound",
+  "171545-l2-block-coverage",
+  "171545-l3-plan-cache-key-shape-complete",
+  "171545-l4-kv-accounting-abstain",
+  "171545-l5-exit-vocab-bound",
+  "171545-l7-max-tokens-context-budget",
+  "171545-l8-g3-release-bar"
+ ],
+ "viable": [
+  "171545-l2-block-coverage",
+  "171545-l3-plan-cache-key-shape-complete",
+  "171545-l5-exit-vocab-bound",
+  "171545-l6-r4-stale-ratio-literal",
+  "171545-l7-max-tokens-context-budget",
+  "171545-l8-g3-release-bar"
+ ],
+ "abstained": [
+  "171545-l1-abstain-sched-bookkeeping-sound",
+  "171545-l4-kv-accounting-abstain"
+ ],
+ "one_variable": "the R4 evidence sentence's back-reference ratio in benchmarks/make_report.py (the literal '8.2x' inside r4_evidence) is derived from the same `speedup` variable that already prints the forward ratio on the preceding line, so the sentence cannot cite two different S6 warmup ratios; no other literal (the separate reps note at :1003), row, figure or threshold is touched.",
+ "tl_approval": "APPROVED:171545-l6-r4-stale-ratio-literal",
+ "tl_signoff": "REJECTED",
+ "turn": 1,
+ "other_rejections": {
+  "171545-l2-block-coverage": "Viable and first-hand (fp64 probe: short table returns [2,4,8] with max|short-full| 0.929647 instead of raising, and the clamp_ at attention.py:348 mutates the caller's context.block_tables). Held because the fix lands in mini_vllm/ (a gate timed root): measured perf_index would be ~1.0 for a refusal on invalid input, so it cannot be accepted in this cycle's accounting and must be carried as its own measured round with A/A rounds.",
+  "171545-l3-plan-cache-key-shape-complete": "Viable but latent: the cached key at linear.py:109 is not shape-complete, yet no engine path can reach the collision today, and the fix forces edits to a test that pins the literal key and to a strict xfail that would XPASS into failure. Cost +349.7 ns/call is real but useless without a reachable trigger; carried.",
+  "171545-l5-exit-vocab-bound": "Viable, live, but it touches the timed path twice over (a bound check before scheduler.py:260 plus a new finish_reason value), which requires A/A rounds and a real perf_index; carried as its own measured round.",
+  "171545-l7-max-tokens-context-budget": "Viable and reproducible over the wire, but mini_vllm/server/api_server.py is inside mini_vllm/, so the round would have to claim a measured perf_index for a refusal on a request that is already impossible; carried.",
+  "171545-l8-g3-release-bar": "Viable and severe (a passed:true / perf_index 1.01 comparison is recorded accepted with exit 0, and the append-only row then makes check_release_state.py exit 1 forever). Held precisely because it rewrites the acceptance predicate of scripts/record_ledger.py, the tool that has to write this round's own ledger row: landing it in the same round couples a governance change to the record of that change. Carried to a round where it is the only edit."
+ }
+}

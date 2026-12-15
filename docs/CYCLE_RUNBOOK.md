@@ -43215,3 +43215,94 @@ A319 的 `measurement_only_change` 这一轮**不申领**：它只授权 `benchm
 #### 7.420.H 时间盒披露
 
 锁在 **13:58** 前后取得（TTL 30 分钟，全程 heartbeat），这一轮同样**跑过了 10 分钟的时间盒**：超出的是整轮套件 + publish + 文档组 + 审计。套件那一段里**没有**并行跑任何门禁或微基准。**没有为了塞进时间盒而跳过任何一步**：红面是先冻结 HEAD 的 `llm_engine.py` 实跑出 5 failed 再换回；`timed_path_untouched=false` 是对着 `GATE_TIMED_ROOTS` 和 `git diff` 现看的；`changed_files` 是四次落盘之后现算的。
+
+---
+
+### 7.421 cycle 171545（no_gate：报告里同一句话印出两个 S6 预热比值，一个是数据、一个是化石）
+
+轮次号 `171545`，分支 `bench-dev-improved-171545-agent1`，base `95232118eec702b38770cc899fe82a3aa8cf59ee`（`prerelease`，135806 合并后的 `fix(dashboard)` 提交）。裁决 **`rejected`**（`no_gate` 约定：`perf_index 1.0` = **未测量**，`failure_reasons: []`，`b8_tok_s` 是 v011 冻结档水平而不是本轮测量，`ver=-`），`main` 未动（仍在 `882232ae`）。八条车道全部返回：六条交了可行的零 tok/s 单位、两条（调度记账 / KV 容量）主动弃权；TL 批**恰好一条**（l6，135806 与 161035 连续两轮携带的队列头），其余五条本轮拒绝并携带。
+
+#### 7.421.A 这一轮唯一变量
+
+**「R4 证据句里那个回指比值，是否就是同一句前半段已经在打印的那个 `speedup`」**——一个量，落在**一行** f-string 上：`benchmarks/make_report.py`（`+1/-1`）。
+
+```
+-            "上面的 8.2× 是预热后的），因为谁都没先算完"
++            f"上面的 {speedup:.1f}× 是预热后的），因为谁都没先算完"
+```
+
+`speedup` 不是为这一行新算的：它就在同一个 `if` 块里、上一行 `:929` 定义（`s6_off["ttft_p50_ms"] / s6_on["ttft_p50_ms"]`），三行之前的 `:933` 已经把它印成「（8.7×）」。所以这一轮加的不是一个计算、而是一个**引用**：同一句话里的两个比值从构造上不可能再不同。
+
+生成物与写手必须同批（A88），所以同一次提交里 `benchmarks/results/RESULTS.md` 也重渲染了：`git diff --numstat` 该文件 **1 插入 / 1 删除**（168 行里就那一行 R4），三个 `figs/*.svg` 与其余结果文件一个字节没动，页面 sha256 从 `82e8df59…` 变成 `63e2a4f8…`。
+
+#### 7.421.B 缺陷是「改一行 CSV 再重渲染」当场证出来的
+
+`benchmarks/make_report.py:933` 用 f-string 从 S6 两行算 `（{speedup:.1f}×）`，`:937` 却把同一个量写死成字面量「8.2×」。于是已提交的 `benchmarks/results/RESULTS.md:154` 在同一句里同时出现「（8.7×）」和「上面的 8.2×」，而 8.2 这个数在 `benchmarks/results/summary.csv` 里根本不存在：`4241.09 / 490.13 = 8.65290 → 8.7×`；`8.2` 是上一版数据集的比值 `3848.94 / 466.72 = 8.2468`，也就是 `tests/test_make_report.py:816` 那个陈旧 fixture 的比值。
+
+三件事把它钉成「散文写死在代码里」而不是「页面过期」：
+
+1. **页面是写手的忠实输出**：在仓库外的临时目录里重跑 `python benchmarks/make_report.py`，与已提交的 `RESULTS.md` **逐字节相同**（sha256 `82e8df593aa853e1ba6d4b031b81605bdf02a60ceae0699f6fc28b583f98f692`，20 行、3 张图）。所以矛盾来自写手，不是来自没重渲染。
+2. **改数据只动一半**：把副本里的 `summary.csv` S6off `ttft_p50_ms` 从 `4241.09` 改成 `2000.00` 再渲染，R4 变成「TTFT 2,000 → 490 ms（4.1×）… 上面的 8.2× 是预热后的」——f-string 跟着数据走，回指字面量原地不动。
+3. **合成数据复现同样的裂口**：3000 / 500 ms（6.0×）渲染出「（6.0×）… 上面的 8.2×」，这就是新增用例钉的形状。
+
+#### 7.421.C 这一轮的「正确性」是模型无关的，并且先红后绿
+
+新增一支用例 `tests/test_make_report.py::test_r4_back_reference_tracks_the_data_it_cites`（`+18` 行）：
+
+1. 造一对 S6 行：S6off `3000.0` / S6on `500.0`，故意远离 8.2（比值 6.0×）；
+2. 断言页面里有「（6.0×）」——证明前半段本来就是算的；
+3. 断言页面里有「上面的 6.0× 是预热后的」——证明回指也是算的；
+4. 断言页面里**没有**「上面的 8.2×」——证明字面量没有以别的形式活下来。
+
+红面是**实跑**的：在未改写的写手上跑这支用例 → `1 failed, 86 deselected in 0.16s`，失败信息里能直接看到「（6.0×）」与「上面的 8.2×」同句共存。改完那一行再跑整个文件 → `87 passed in 0.33s`（原来的 86 支加新的 1 支）。
+
+同一个 6.0× 数据集是**故意**选的：`tests/test_make_report.py:797-816` 那两支旧用例用的是 `3848.94 / 466.72 = 8.2468`，四舍五入正好 8.2×，所以它们在这个 bug 修好之前和之后都通过、对这个字面量完全盲。新用例把一个不等于 8.2 的比值喂进去，字面量就藏不住了。
+
+没有第二个字面量需要一起改：`benchmarks/make_report.py:1009` 的 setup note 本来就是 `f"本轮 S6（预热后）on/off TTFT 为 {speedup:.1f}×"`，`RESULTS.md:165` 今天印的就是 8.7×。l6 提案里提醒的「另一个 reps 字面量」经查是过时判断，本轮**没有**因此扩大改动面。
+
+#### 7.421.D 八条车道：为什么批「R4 回指比值」而不是另外五条可行的
+
+8/8 返回，两条弃权：
+
+1. **调度/批处理（弃权）**：约 700 组随机调度 + 87 支定向用例，记账不变量（queued + running 守恒、块复用、无双重释放）一条都破不了，本轮没有可落地的单位。
+2. **注意力/KV（可行未批）**：批量 paged 读**和** batch-1 读都接受覆盖不足的块表。fp64 探针：2 行、`context_lens [10, 10]`、`block_size 4`、`block_tables [[2, 4, 8]]` 不抛错，与完整读之差 `max |short - full| = 0.929647`；窗口内塞 `-1` 给 `0.958243`；窗口外补位逐位相同。另外 `mini_vllm/layers/attention.py:348` 的 `clamp_(min=0)` 会**就地改写调用方的** `context.block_tables`。修法 `+52/-2`、按行 `_uncovered_rows` 并在 `Context.decode_memo` 上记忆，代价 `+0.116 µs/layer`（真实 b8 上 13.1 µs/step，约占 attention 的 `+0.05%`），红/绿已在副本上证完（`6 failed/1 passed` → `7 passed`）。**压在 `mini_vllm/` 这条被计时根上**：对非法输入抛错测得 `perf_index ≈ 1.0`，本轮无法按可接受记账，必须自己占一个带 A/A 的测量轮。
+3. **线性/GEMM（可行未批）**：`x.expand` 广播已被证成良性；真正的缺陷是 `mini_vllm/layers/linear.py:109` 的键 `(weight.data_ptr(), bias is None)` 不含形状，窄视图命中缓存会静默返回旧宽度。修法一个元组 + 两处测试改写（`tests/test_linear_panel_plan_cache.py:147` 钉了字面键，`:152-175` 的 strict xfail 会 XPASS 成失败）。代价 `+349.7 ns/call = +39 µs/step`（`0.042%`）。**当前无引擎路径可达**，为一个进不去的分支付整轮门禁不划算。
+4. **内存/KV 池（弃权）**：46,754 个被插桩的 step 里 0 次拒绝、0 次抛错，门禁也从不分块，计时用例上没有可观测缺陷。
+5. **采样/分词（可行、活缺陷、未批）**：采样器支持整张 151,936 表，而所有门都把入口收窄到 151,669：T=3 时 2,500 次抽样里有 2 次抽到无法命名的 id、解出 `''`；`repetition_penalty=1e-45` 的回退路径直接对整表采样。修法是 `mini_vllm/engine/scheduler.py:260` 的 `append_token` 之前加一个界检查，外加一个新的 `finish_reason` 取值——**双份被计时路径改动**，且门禁上永不触发，只能自己占一轮。
+6. **服务/API（可行、活缺陷、未批）**：显式 `max_tokens` 超过剩余上下文会被 `mini_vllm/engine/scheduler.py:236` 的 `length_limit = min(...)` 静默改写：130 token 的 prompt，`max_tokens 4` 与 `max_tokens 100` 返回逐字节相同的 200 body，`usage.total_tokens == max_model_len`，`min_tokens` 同样被架空；流式变体也是 200。修法是在 `mini_vllm/server/api_server.py` 里、紧邻 `_refuse_unreachable_stop_ids` 加一个 `_refuse_impossible_output_budget`。同样**落在 `mini_vllm/` 里**，本轮报不出诚实的 `perf_index`。
+7. **方法学（本轮批准）**：见 7.421.A–C。
+8. **发布工程（可行、严重、本轮不批）**：`scripts/record_ledger.py:577` 把性能门判成 `perf_ok = comparison.get("passed") is True`，从不读 `perf_index`，于是 `passed:true` / `perf_index 1.01` / `min_perf_index 1.0` 的比较会被**记成 accepted 且退出 0**，而 `scripts/check_release_state.py:246` 会把同一行判成 bogus 并退出 1——账本 append-only，那个退出 1 是永久的。副本上已量：改前 exit 0 且落一行 accepted，改后（四段合取：`passed is True`、真数字、有限、`>= RELEASE_PERF_BAR 1.03`）exit 1 且一行不落；归档不受影响（11 行 accepted，最小 `perf_index 1.0351848503047913`），四处 1.02 fixture 抬到 1.05 后 73 支测试仍绿。**压在「它要改的正是本轮要写自己账本那一行的工具」上**：同一轮里做，等于把治理改动和它的记录绑在一起，所以它应该独占一轮。
+
+**为什么批第 7 条**：它有一个**已经印在页面上的**、读者可见的自相矛盾，改动是一行 f-string、两行生成物和一支用例，`mini_vllm/` 一个字节不碰（因此 `timed_path_untouched` 可以诚实写 `true`），而且它是 135806 与 161035 连续两轮因为「写手与页面必须同批」而携带下来的队列头——本轮正好把 A88 那份工作做完。第 2、5、6 条都是活缺陷但都在被计时根里；第 3 条不可达；第 8 条严重但自指；第 1、4 条弃权。
+
+#### 7.421.E 为什么这一轮 `timed_path_untouched` 能诚实写 `true`
+
+`GATE_TIMED_ROOTS` 是 `mini_vllm/`，而本轮只动 `benchmarks/make_report.py`、`benchmarks/results/RESULTS.md`、`tests/test_make_report.py`——三个都不在任何被计时根里，所以见证件 `benchmarks/results/gates/171545/timed_path_proof.json` 里的 `timed_path_intersection` 是**空列表**，A243 要求的 `perf_index == 1.0` 也正是本轮的记账值（未测量）。
+
+三条惰性论证：
+
+1. `benchmarks/make_report.py` 是**离线渲染器**：读 `benchmarks/results/summary.csv`，写 `RESULTS.md` 与 `figs/*.svg`。门禁路径（`benchmarks/bench_gate.py`、`scripts/run_gate.py`）从不 import 它，从 `engine.step`、调度器、任何 kernel 也到不了它。
+2. 改的是一个**印成文本的比值**，不是阈值、不是分母、不是超时、不是任何测量常量；`perf_index` 写 `1.0` 是因为**没跑门禁**，不是因为它「持平」。
+3. 本轮没有任何测量读数，所以也不存在被这次编辑污染的读数：日志目录里的数字是 passed/failed 计数与耗时，不是计时。
+
+#### 7.421.F 这一轮**没做**什么
+
+- **没跑门禁、没重跑任何 benchmark 层**：`benchmarks/results/summary.csv` 保持原字节（只在仓库外的临时副本上改过它做变异证明），14 条 A185 告警与 `benchmarks/results/RESULTS.md:107` 的 `28.49` 原地留着。所以 `perf_index` 是**未测量**，不是「持平」。
+- **没有 `ver`**：合法请求的行为等级没变，`ver=-`。
+- **没有改第二处文案**：`README.md:363`、`benchmarks/BENCHMARK.md:337` 里同样的旧 8.2× 叙述、以及 `RESULTS.md:107` 的 `28.49` 都是**别的变量**，不在本轮的一变量范围内。
+- **没有替 l8 收口**：`kind=no_gate` + `passed:true` + 伪造 metrics 仍会被记成 accepted 的那个洞是 **kind 维度**的，与 l8 的数值合取不是同一个变量，两者都没有在本轮落地。
+- **没有把 l6 的提醒当成事实**：提案说 `:1003`-`1004` 另有一个 reps 字面量，实际那行已经是派生的，本轮据实缩小了范围而不是照抄提案去改第二处。
+- **其余五条单位一行没动**：块表覆盖守卫、plan cache 键、词表尾部、`max_tokens` 预算、账本数值合取——全部记进 `deferred_findings`。
+
+#### 7.421.G 最终字节上的套件、文档组与审计
+
+- 整轮套件（A6：跑的时候 `benchmarks/results/gates/171545/` **不在树上**，跑完才建目录、才写账本行）：``5147 passed, 1 xfailed, 1 warning in 1344.28s (0:22:24)``，`0 failed`、`0 errors`。基线是 `prerelease` 携带的 135806 读数 5146 passed + 1 xfailed；本轮**新增**一支用例，读数正好从 5146 抬到 5147，多一个或少一个都是信号。152344 的 5150 与 161035 的 5161 都在各自未合并的分支上，不是本轮的基线。
+- 文档组：**89 passed**（`tests/test_check_evidence.py` 等四支），只钉通过数、不钉秒数也不钉次数。
+- 审计：最终字节上 ``**ERRORS: 0 (0 baselined, 0 new); WARNINGS: 529; RESULT: PASS**``，日志里 `171545` 出现 **0** 次；`scripts/evidence_baseline.json` 一个字节没动。
+- 告警总数与上一轮（529）的关系：**相同**，本轮新增的 5 个门禁件与 1 行账本没有引入任何新告警，也没有改动任何既有 `.md` 的行数。
+- `changed_files` 登记 **19** 条，由 publish 之后现算并与 `git diff --name-status <base>` 加 `git ls-files --others` 逐条核对（五个门禁件、1 行账本、5 个 dashboard 生成物、1 张走势图、2 个注册表、1 个页面、1 个写手、1 个测试、1 个 runbook）。
+- 沿用两个形状：`proposals_decision.json` 的 `approved` 写成对象、`pytest.json` 写成平铺；`one_variable` 在两份拷贝里**逐字相同**（由同一个脚本从 decision 里取，不是手抄两遍）。
+
+#### 7.421.H 时间盒披露
+
+锁在 **17:15** 取得（TTL 30 分钟，全程 heartbeat），这一轮同样**跑过了 10 分钟的时间盒**：超出的是整轮套件 + publish + 文档组 + 审计。套件那一段里**没有**并行跑任何门禁或微基准。**没有为了塞进时间盒而跳过任何一步**：红面是先跑出 `1 failed` 再改那一行；`timed_path_untouched=true` 是对着 `GATE_TIMED_ROOTS` 与 `git diff --name-only` 现看的（三个文件都不在 `mini_vllm/` 下）；页面 sha256 是重渲染前后各取一次比出来的；`changed_files` 是 publish 落盘之后现算的。八条车道里最后一条（发布工程）回得最晚，TL 在等它的同时没有开始实现——批准的那条要等八份提案齐了才裁。

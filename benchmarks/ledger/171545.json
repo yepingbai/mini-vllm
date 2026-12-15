@@ -1,0 +1,49 @@
+{
+  "schema_version": 1,
+  "run_id": "171545",
+  "created_at": "2026-12-15T18:19:02+0800",
+  "branch": "bench-dev-improved-171545-agent1",
+  "proposal_id": "171545-l6-r4-stale-ratio-literal",
+  "agent": "agent1",
+  "tl_approval": "APPROVED:171545-l6-r4-stale-ratio-literal",
+  "tl_signoff": "REJECTED",
+  "decision": "rejected",
+  "reason": "no_gate round: R4 back-reference ratio in the generated report now derives from the same speedup the sentence already prints; one line of the page changes, nothing under mini_vllm/ is touched, so perf_index 1.0 is NOT MEASURED",
+  "notes": "Red first-hand: new test 1 failed/86 deselected on the committed writer, 87 passed after the one-line f-string; full suite 5147 passed + 1 xfailed with benchmarks/results/gates/171545 absent; page re-render changes 1 of 168 lines, 3 figs byte-identical, sha256 82e8df59 -> 63e2a4f8. Ancestor 161035 carried the identical filing only for A88 writer+page parity.",
+  "kind": "no_gate",
+  "config": null,
+  "provenance": null,
+  "rounds": null,
+  "model": {
+    "path": null,
+    "sha256": null
+  },
+  "gate_artifact": "benchmarks/results/gates/171545/no_gate.json",
+  "perf_index": 1.0,
+  "candidate": null,
+  "baseline": null,
+  "metrics": null,
+  "accuracy": {
+    "passed": null,
+    "exact": null,
+    "total": null,
+    "token_agreement": null,
+    "mode": null,
+    "git_commit": null,
+    "model_sha256": null,
+    "golden_sha256": null,
+    "invalid_token_ids": null
+  },
+  "failure_reasons": [],
+  "gates": {
+    "G0_scope": true,
+    "G1_tests": true,
+    "G2_accuracy": false,
+    "G3_performance": false,
+    "G4_reproducibility": null,
+    "G5_review": false,
+    "G6_merge": false
+  },
+  "main_touched": false,
+  "gate_duration_s": null
+}
