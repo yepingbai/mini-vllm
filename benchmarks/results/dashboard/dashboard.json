@@ -1,9 +1,9 @@
 {
- "generated_at": "2026-12-15T09:29:30+0800",
+ "generated_at": "2026-12-15T09:36:07+0800",
  "git": {
   "branch": "bench-dev-improved-084149-agent1",
-  "head_sha": "962a191c",
-  "head_subject": "merge: cycle 060754 (bench_cpu independent repetitions + core table re-baseline, no_gate)"
+  "head_sha": "176c3abc",
+  "head_subject": "cycle 084149: closed-door registry truth pass (no_gate)"
  },
  "summary": {
   "cycles": 1243,

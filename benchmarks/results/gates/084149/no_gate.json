@@ -27,7 +27,8 @@
   "benchmarks/results/gates/084149/proposals.json",
   "benchmarks/results/gates/084149/proposals_decision.json",
   "benchmarks/results/gates/084149/pytest.json",
-  "docs/CLOSED_DOORS.md"
+  "docs/CLOSED_DOORS.md",
+  "docs/CYCLE_RUNBOOK.md"
  ],
  "timed_path_untouched": true,
  "timed_path_proof": [
