@@ -615,7 +615,7 @@ function chart(points, opts = {}) {
   const {
     width = 1080, height = 300, title = '', ylabel = '', xlabel = '',
     step = false, bands = [], hlines = [], vlines = [], digits = 2, zero = false,
-    radius = 3.6, xTicks = 12, connect = true, yMin = null,
+    radius = 3.6, xTicks = 12, connect = true, yMin = null, dotStroke = '#0b1016',
   } = opts;
   if (!points.length) return '<div class="empty">没有数据</div>';
 
@@ -724,8 +724,10 @@ function chart(points, opts = {}) {
     const color = p.c || '#38bdf8';
     const r = p.r == null ? radius : p.r;
     if (!r) return;
+    const ring = dotStroke === 'none' ? ''
+      : ` stroke="${dotStroke}" stroke-width="1.2"`;
     g += `<circle cx="${sx(p.x).toFixed(1)}" cy="${sy(p.y).toFixed(1)}" r="${r}"
-      fill="${color}" stroke="#0b1016" stroke-width="1.2"><title>${esc(p.tip || '')}</title></circle>`;
+      fill="${color}"${ring}><title>${esc(p.tip || '')}</title></circle>`;
   });
 
   return `<svg viewBox="0 0 ${width} ${height}" width="100%"
@@ -760,8 +762,12 @@ function trailingGap() {
 }
 
 function renderPerf() {
-  const points = measured().map((c) => ({
+  const rows = measured();
+  const dense = rows.length > 400;
+  const radius = dense ? 1.9 : rows.length > 150 ? 2.6 : 3.6;
+  const points = rows.map((c) => ({
     x: c.n, y: c.perf_index, c: COLOR[c.decision] || '#38bdf8',
+    r: c.accepted ? Math.max(radius, 3.2) : radius,
     tip: `#${c.n} ${c.run_id} · ${DECISION[c.decision] || c.decision} · perf_index ${fmt(c.perf_index, 4)}`,
     tick: '#' + c.n,
   }));
@@ -776,6 +782,7 @@ function renderPerf() {
     `${legendHtml()}`,
     `${chart(points, {
       ylabel: 'perf_index vs 同轮 baseline', xlabel: '优化周期（cycle #）', digits: 2,
+      dotStroke: dense ? 'none' : '#0b1016',
       hlines: [{y: GATE, color: '#34d399', label: `门禁 G3 ${GATE.toFixed(2)}`}],
       bands: [{from: AA[0], to: AA[1], color: '#38bdf8', label: 'A/A 噪声带 0.98–1.02'}],
       vlines,
