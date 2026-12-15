@@ -1,0 +1,49 @@
+{
+ "cycle": "084149",
+ "base_sha": "962a191ccad1dffda7b1454c80faf5963acf1dc8",
+ "approved": {
+  "id": "084149-lane4-closed-doors-truth",
+  "lane": "release / registry",
+  "cycle": "084149",
+  "tl_approval": "APPROVED:084149-lane4-closed-doors-truth",
+  "why": "the only candidate whose defect is a false statement about headroom in the registry future rounds price their proposals from -- lane6 and lane7 both abstained citing ceilings, so a wrong ceiling is the live risk. Doc-only: no timed-path byte, no A319 declaration, no re-bench; no test pins these rows (the two doc-pinning modules lock :304-305 and :318-331, which this round does not touch); the corrected decimals 1.0314/1.0445 are archival strings, so A183 stays clean."
+ },
+ "tl_approval": "APPROVED:084149-lane4-closed-doors-truth",
+ "one_variable": "docs/CLOSED_DOORS.md rows #1/#11/#12 plus the resolution paragraph: re-check each stated closing reason against current source and archive",
+ "lanes": 8,
+ "filed": [
+  "084149-lane1-raw-summary-rates",
+  "084149-lane2-kwarg-ast-guard",
+  "084149-lane3-docs-numeric-truth",
+  "084149-lane4-closed-doors-truth",
+  "084149-lane5-ledger-thin-rows",
+  "084149-lane6-decode-headroom",
+  "084149-lane7-prefill-roofline",
+  "084149-lane8-step9-ordering"
+ ],
+ "viable": [
+  "084149-lane1-raw-summary-rates",
+  "084149-lane2-kwarg-ast-guard",
+  "084149-lane3-docs-numeric-truth",
+  "084149-lane4-closed-doors-truth",
+  "084149-lane5-ledger-thin-rows",
+  "084149-lane8-step9-ordering"
+ ],
+ "abstained": [
+  "084149-lane6-decode-headroom",
+  "084149-lane7-prefill-roofline"
+ ],
+ "rejected": {
+  "084149-lane1-raw-summary-rates": "deferred: clearing the 14 on-disk warnings needs a core-tier re-run (~6 min + report), and that re-measure would shift the A183-pinned decimals in RESULTS.md/hand-written docs; the writer fix alone leaves the existing artifacts saying what they said. Approved order is lane4 (doc-only, zero measurement churn); this stays the queue head with its offline proof attached.",
+  "084149-lane2-kwarg-ast-guard": "real value but ~40 min and it needs a new test module plus a README test-count bump; not compatible with this round's time box.",
+  "084149-lane3-docs-numeric-truth": "largest single payoff but it spans 5 docs + a check_evidence regex widening, and the regex change is a second variable in the same round.",
+  "084149-lane5-ledger-thin-rows": "the forward-only test is the right remedy but a bare key-count assertion would turn permanently red on a tree whose only lawful repair is forbidden; the grandfather allowlist plus root-cause work is a full round of its own.",
+  "084149-lane6-decode-headroom": "",
+  "084149-lane7-prefill-roofline": "",
+  "084149-lane8-step9-ordering": "correct and cheap, but it edits the same file lane3 also wants and would collide with lane4's scope; deferred to a round that also carries the :310/:326/:379 citation fixes."
+ },
+ "approved_because": "the only candidate whose defect is a false statement about headroom in the registry future rounds price their proposals from -- lane6 and lane7 both abstained citing ceilings, so a wrong ceiling is the live risk. Doc-only: no timed-path byte, no A319 declaration, no re-bench; no test pins these rows (the two doc-pinning modules lock :304-305 and :318-331, which this round does not touch); the corrected decimals 1.0314/1.0445 are archival strings, so A183 stays clean.",
+ "zero_tok_s": true,
+ "perf_index_meaning": "1.0 here means NOT MEASURED (no gate ran), not 'no effect measured'",
+ "timed_path_untouched": true
+}
