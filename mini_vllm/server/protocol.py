@@ -2,16 +2,26 @@
 
 from typing import Any
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, StrictInt
 
 # Unknown fields are allowed everywhere: OpenAI clients send plenty of
 # parameters we do not implement (``presence_penalty``, ``logit_bias``, ...).
 _LENIENT = {"extra": "allow"}
 
+# Token ids are strict on purpose.  ``SamplingParams`` refuses a bool or a str
+# entry in ``stop_token_ids`` because both have an obvious integer reading, and
+# stopping on token 1 -- or embedding ids 1/0 from a tokenized prompt of
+# booleans -- is a condition the caller never asked for, reported as a 200.
+# That refusal is unreachable from HTTP while the schema says ``list[int]``:
+# pydantic's lax mode rewrites ``True`` to ``1`` and ``"7"`` to ``7`` first, so
+# the schema is the only door that can still refuse the payload.  Text prompts
+# keep accepting strings (``list[str]`` arm); only token-id arms are strict.
+_TOKEN_IDS = StrictInt
+
 
 class CompletionRequest(BaseModel):
     model: str | None = None
-    prompt: str | list[str] | list[int] | list[list[int]]
+    prompt: str | list[str] | list[_TOKEN_IDS] | list[list[_TOKEN_IDS]]
     max_tokens: int | None = Field(default=None, ge=1)
     temperature: float = Field(default=1.0, ge=0.0)
     top_p: float = Field(default=1.0, gt=0.0, le=1.0)
@@ -22,7 +32,7 @@ class CompletionRequest(BaseModel):
     n: int = Field(default=1, ge=1, le=8)  # candidates generated per prompt
     stream: bool = False
     stop: str | list[str] | None = None
-    stop_token_ids: list[int] | None = None
+    stop_token_ids: list[_TOKEN_IDS] | None = None
     ignore_eos: bool = False
     skip_special_tokens: bool = True
     stream_options: dict[str, Any] | None = None
@@ -66,7 +76,7 @@ class ChatCompletionRequest(BaseModel):
     n: int = Field(default=1, ge=1, le=8)
     stream: bool = False
     stop: str | list[str] | None = None
-    stop_token_ids: list[int] | None = None
+    stop_token_ids: list[_TOKEN_IDS] | None = None
     ignore_eos: bool = False
     skip_special_tokens: bool = True
     stream_options: dict[str, Any] | None = None
@@ -90,7 +100,7 @@ class TokenizeRequest(BaseModel):
 
 class DetokenizeRequest(BaseModel):
     model: str | None = None
-    tokens: list[int]
+    tokens: list[_TOKEN_IDS]
     skip_special_tokens: bool = True
 
     model_config = _LENIENT
