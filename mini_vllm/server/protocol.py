@@ -46,9 +46,22 @@ class ChatMessage(BaseModel):
         parts: list[str] = []
         for part in self.content:
             if isinstance(part, dict) and part.get("type") in (None, "text"):
-                parts.append(part.get("text", "") or "")
+                value = part.get("text", "") or ""
             elif isinstance(part, dict) and isinstance(part.get("text"), str):
-                parts.append(part["text"])
+                value = part["text"]
+            else:
+                continue
+            # A truthy non-string value would otherwise die inside "".join as a
+            # TypeError, i.e. a client mistake reported as a 500 with the message
+            # masked ("internal server error") and a traceback logged per request.
+            # Naming the constraint here routes it through the ValueError handler,
+            # which answers 400 invalid_request_error (api_server.py).
+            if not isinstance(value, str):
+                raise ValueError(
+                    "content part 'text' must be a string, got "
+                    f"{type(value).__name__}"
+                )
+            parts.append(value)
         return "".join(parts)
 
 
