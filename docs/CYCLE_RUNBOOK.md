@@ -42837,3 +42837,60 @@ wall = _round(result.wall_s or 0.0, 3)
 #### 7.415.I 时间盒披露
 
 锁在 **09:42:45** 取得（TTL 30 分钟，全程 heartbeat），这一轮**远远跑过了 10 分钟的时间盒**。超出的部分是实打实的：**一趟整轮套件（约 45 分钟）+ 一次 base 树的验红 worktree + 两次 publish + 文档组 + 审计**。套件那 45 分钟里没有并行跑任何门禁或微基准（prompt 要求门禁期间停掉一切）。**没有为了塞进时间盒而跳过任何一步**：14/14 的离线闭合是**先做过再写下来**的，不是从 084149 的记述里抄的；验红是**真在 base 上跑出来的**（`2 failed, 47 passed`），不是推理出来的。
+### 7.416 cycle 103629（no_gate：README 的 S8 延迟一条还停在已作废的那一行上）
+
+轮次号 `103629`，分支 `bench-dev-improved-103629-agent1`，base `a4f3c17e835df525eebde92f6dfb7d0ff56b2ec5`（`prerelease`，094245 合并后的提交）。裁决 **`rejected`**（`no_gate` 约定：`perf_index 1.0` = **未测量**，`failure_reasons: []`，`b8_tok_s` 是 v011 冻结档水平而不是本轮测量，`ver=-`），`main` 未动（仍在 `882232ae`）。八条车道全部返回，三条交了可落地的零 tok/s 工作（l6、l7、l8），五条在自己的算术里弃权（l1、l2、l3、l4、l5）；TL 批**恰好一条**（l6，094245 在裁决里亲手点名的「下一轮第一件」），其余七条本轮拒绝。
+
+#### 7.416.A 这一轮唯一变量
+
+**「README 里 S8 那一条延迟，引的是不是它自己链接的那份报告」**——一个变量，落在**一个**文件上：`README.md` 的 374-377 行（`+4/-2`）。改动只有三件事：把 TTFT 写成 p50 32.9 s（p99 53.2 s）、e2e p99 写成 56.9 s；把「容量是天花板」改成「打满的是上面钉住的 128 × 32 = 4096 token 评测池」；把 `num_kvcache_blocks=-1` 点明是引擎自动推导的默认值。
+
+门禁路径这一轮**一个字节不动**：`mini_vllm/`、`benchmarks/bench_gate.py`、`scripts/run_gate.py`、`benchmarks/golden/` 与 base 逐字节相同（`git diff --stat` 为空）。被改的是 `README.md`，计时窗口里没有任何进程读它——`scripts/run_gate.py` 跑 `benchmarks/bench_gate.py`，后者的读数来自它自己的三个 case，`perf_index` 也在它自己手里算。
+
+#### 7.416.B 缺陷是从两份已发布文件里读出来的
+
+`README.md:374-375` 改前写的是「S8 里 B=32 的 TTFT 冲到 37.6 s、e2e p99 76 s」。这两个数不是编的，是**上一行的数**：`37630.01` / `76068.62`，也就是被 `7b388d4d` 从汇总里删掉的那一行。现在这一行是 `benchmarks/results/summary.csv:19`，它的 `ttft_p50` / `ttft_p99` / `e2e_p99` 三列是 `32893.01` / `53243.27` / `56920.36`；`benchmarks/results/RESULTS.md:86-88` 的表把 batch 32 记成 `32,893` ms，`:153` 的结论行写「TTFT 涨到 32.9 s」。所以那一条按 1.14× 和 1.34× 高估了它**自己链接的那份报告**。
+
+第二处是口径：这一条把「容量」说成这批场景的天花板，但没说是哪个池子。用的是 `README.md:348` 那句已经钉死的池子——128 blocks × 32 = 4096 token；引擎那边 `mini_vllm/config.py:46` 的 `num_kvcache_blocks` 默认值是 `-1`，也就是按可用内存自动推导。把评测池钉死成 4096 是**评测口径**，不是引擎上限；改后的句子把这两件事分开了，也顺带和 `benchmarks/results/RESULTS.md:86-88` 的「在 128 块 KV 下并发 8 就打满」对上。
+
+这一条**不可能**和 094245 的修法打架：被替换的三个数是**百分位**，写它们的是 `benchmarks/bench_cpu.py:486-492`（逐请求时间戳直接取分位），而 094245 改的是三个**速率列**除的那个墙时间。两条路在 `summarize()` 里是分开的，改一条不动另一条。
+
+#### 7.416.C 这一轮的「正确性」是文本可核对的
+
+- 新的三个数**逐字**来自它总结的那张表：`32893.01` / `53243.27` / `56920.36` 是 `benchmarks/results/summary.csv:19` 的三列，取一位小数换成秒是 32.9 / 53.2 / 56.9；`32.9 s` 也出现在 `benchmarks/results/RESULTS.md:153`。
+- 被换掉的数**从树上消失**：`grep -n "37\.6\|76068" README.md` 无输出，所以后来的人想再引那个作废行必须**故意**加回来。
+- 本轮**不加测试**，也不需要加：没有代码改动，套件应停在 base 的读数（5124 passed, 1 xfailed）；一份文档改动把测试弄红才是真失败。094245 那两支钉写者的测试（`tests/test_benchmarks.py:163`、`:189`）原样留着，本轮没碰 `tests/`。
+
+#### 7.416.D 八条车道：为什么批「README 的 S8 一条」而不是「修天花板」
+
+8/8 返回，五条弃权：
+
+1. **注意力/KV（弃权）**：b8 整块 attention 只有 6.63-6.68 ms，而一个 1.0927 的 case 需要 8.72 ms；零成本 prefill SDPA 的天花板 **1.04069**，在 4 轮 MDE `1.0423` 之内。交了零 tok/s 的单位：`_gather_cached`（`mini_vllm/engine/attention.py:188-192`）会跨 `-1` 空洞左移，而 `_cache_view`（`:210-212`）拒绝同一状态——两个读者对同一个今天**到不了**的状态理解不同，不是活 bug。
+2. **调度/批处理（弃权）**：不改任何计时字节；缺陷是 host-tail 天花板被**四种写法**发布（`docs/CLOSED_DOORS.md:20` 写 1.0081、`docs/CYCLE_RUNBOOK.md:42114` 写 1.0020/1.0037、`:42201` 写 1.00366、`:40771` 写 1.00435），正确的一对是 1.00454/1.00151（argmax 保号）与 1.00801/1.00266（非法全删）；另外 `benchmarks/results/gates/133419/no_gate.json:67-68` 存了 `perf_index 1.004306`，而它自己的因子给 `1.008059^(1/3) = 1.002662`，是**自相矛盾的一行**。**下一轮队列头。**
+3. **线性（弃权）**：lane mass 把任何线性层的排布压在 index ≤ **1.0291**，够不到单 case 的 1.0927。交了 test-only 单位：`tests/test_linear_layout.py:48` 的 `EXACT_ROWS=(1,8)` 扩到 `(1,2,3,4,8)`，并把 `:130-141` 已有的容差分支用到 head 测试上；探针显示 2/3/4 行逐位相同，5/6/7 差 ≤ 9.92e-05。
+4. **内存（弃权）**：`docs/CYCLE_RUNBOOK.md:6192` 写 256 槽块 / 58,720,256 B / 32,768 slots / 14 条序列 / 43.8%，而实际 `block_size=32` 给的是 7,340,032 B / 4,096 slots / 1 条序列 / 3.1%；`benchmarks/results/raw/S8_B8_L512_out32_T16_r0.jsonl:1`（`kv_usage_peak=1.0`、B=8×512=4096 时就一次抢占）就是证据。同一段还把 128 块的 `bench_cpu` 池标成「门禁」（门禁是 256）。
+5. **采样（弃权）**：写的是 `self.logits_upper_bound`，即 clip 出口在 `token_id_upper_bound=151669`，而探针返回过 id 151900、其 `decode` 是空串——一个 clip 看不见的尾部 id；速度上限 **1.000184**，与门禁差四个数量级，只能排成潜在正确性单位（已经排了六轮没落地）。
+6. **方法学（本轮批准）**：见 7.416.A–C。
+7. **正确性（可行未批）**：`LLMEngine.__init__`（`mini_vllm/engine/llm_engine.py:36`）在 `Config(...)` 之前把 `**kwargs` 过滤成 `fields(Config)` 的子集、其余静默丢掉，所以拼错的引擎开关会**消失**；A299 看不见它（只解析裸 `ast.Name` 接收者，`**kwargs` 接收者豁免）。本 head 的普查：产品口径 12 处字面量 + 12 处 spread，tracked 口径 56 + 26，**0 处越界关键词**；守卫是向前的 `TypeError`，白名单 `model` 与 `trace`，5 支测试。
+8. **发布工程（可行未批）**：`benchmarks/ledger` 1244 行里 1227 行带 11 键身份核心，17 个例外**全是** `rejected` 行，所以一条只读的 A320 臂（全行要求 11 个身份键、非 `rejected` 行再要求 9 个测量键）当前 **0 错**、且**不需要**名字白名单——和 094245 不得不拒掉的「冻结 17 名单永久例外表」正好相反。
+
+**为什么批第 6 条**：它是 094245 **在裁决里亲手挂上的队列头**（原文：`the first item that should follow this round's fix`），替换文本已经写到逐行，缺陷可以用**已发布字节**判死（37.6 / 76 追到作废行 `37630.01` / `76068.62`），代价是一份 README 的一个 bullet，不烧门禁、不需要 A319、不动计时路径、不加测试。它**刻意**只碰 2-3 行延迟，把 `README.md:359-365` 那 7 行陈旧速率留给 core 层重跑——那是 094245 记下的同一条分界线。
+
+#### 7.416.E 这一轮没做完的部分
+
+**明确没做完**：`README.md:359-365` 那 7 行（decode 上限 42.3 tok/s、单流 5.5 / roofline 25.9、批量 42.3 / 343.0、单流 ITL 181 ms、前缀缓存 3,849 → 467 ms、2048 token 的 TTFT 4.0 s、峰值 MFU 5.7%）**一行没动**；它们要么是速率、要么依赖 core 层重跑，必须和 `benchmarks/results/summary.csv`、`benchmarks/results/RESULTS.md` 的重新渲染**同一轮**落地（A183 钉的是 `RESULTS.md` 必须等于 `summary.csv` 的现渲染）。这一轮也**没有**重跑任何 benchmark 层，所以 `summary.csv:19` 与 `RESULTS.md:86-88` 保持 `7b388d4d` 给的值，14 条 A185 告警与 `RESULTS.md:107` 的 `28.49` 都原地留着。
+
+**其余携带项（未批、未变）**：host-tail 天花板四写法 + `gates/133419` 自相矛盾行（下一轮队列头）；`CYCLE_RUNBOOK.md:6192` 的 KV 算术（第三）；`LLMEngine` kwarg 守卫（第八次）；A320 账本核心臂；采样尾部 clip；`_gather_cached` 空洞对偶；线性 panel 行钉。
+
+#### 7.416.F 最终字节上的套件、文档组与审计
+
+- 整轮套件（A6：跑的时候 `benchmarks/results/gates/103629/` **不在树上**）：**5124 passed, 1 xfailed, 1 warning in 1339.97s (0:22:19)**，`0 failed`、`0 errors`。基线是 094245 的 5124 passed + 1 xfailed，本轮纯文档、不加测试，读数应与基线一致。
+- 文档组：**89 passed in 192.11s (0:03:12)**（最后一次 publish 之后）。
+- 审计：**ERRORS: 0 (0 baselined, 0 new); WARNINGS: 531; RESULT: PASS**。没有动 `scripts/evidence_baseline.json`。
+- 这一轮**先制造了两条自己的告警，两条都已就地改掉**：第一趟审计是 **WARNINGS: 533**，两条都落在新门禁目录上——`A169-gate-dir-copy-pairing`（`benchmarks/results/gates/103629/no_gate.json` 的 `one_variable` 写 "README.md:374-377"、`benchmarks/results/gates/103629/proposals_decision.json` 写成 "README.md:374-375"，同一个决策两份拷贝说法不同）与 `A53-suite-artifact-undeclared`（`benchmarks/results/gates/103629/no_gate.json:43` 引了 `benchmarks/results/gates/103629/pytest.json`，而 `changed_files` 里没有它，因为列表在写这两个文件**之前**就现算了）。修法是把两份 `one_variable` 改成逐字相同、并让 `changed_files` 在四个门禁件都落盘之后重算一遍；第二趟审计回到 **531**，且输出里不再出现 `103629`。这两条都不是「审计太严」，是**形状没对齐**，和 094245 记的两条是同一类。
+- `changed_files` 登记 **16** 条，由 `git diff --name-status <base>` 加 `git ls-files --others` **现算**：`README.md`、`benchmarks/results/gates/103629/` 的四件、`benchmarks/ledger/103629.json`、`docs/CYCLE_RUNBOOK.md`，以及 publish 重生成的 9 个派生件（dashboard 五件、`GATE_REGISTRY.md`、`PERF_TREND.md`、`gate_registry.json`、`figs/perf_trend.svg`）。
+- 这一轮沿用 094245 记下的两个形状：`proposals_decision.json` 的 `approved` 写成对象（`{"id": ...}`），`pytest.json` 写成平铺（`passed` 在顶层）。
+
+#### 7.416.G 时间盒披露
+
+锁在 **10:36:29** 取得（TTL 30 分钟，全程 heartbeat），这一轮同样**跑过了 10 分钟的时间盒**：超出的部分是整轮套件（约 22 分钟）+ 一次 publish + 文档组 + 审计。套件那 22 分钟里没有并行跑任何门禁或微基准。**没有为了塞进时间盒而跳过任何一步**：三个替换数是对着 `summary.csv:19` 逐列核的，作废行是对着 `37630.01` / `76068.62` 核的，`grep` 验残留是**先跑再写**。
