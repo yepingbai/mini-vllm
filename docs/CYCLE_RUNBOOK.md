@@ -43215,3 +43215,101 @@ A319 的 `measurement_only_change` 这一轮**不申领**：它只授权 `benchm
 #### 7.420.H 时间盒披露
 
 锁在 **13:58** 前后取得（TTL 30 分钟，全程 heartbeat），这一轮同样**跑过了 10 分钟的时间盒**：超出的是整轮套件 + publish + 文档组 + 审计。套件那一段里**没有**并行跑任何门禁或微基准。**没有为了塞进时间盒而跳过任何一步**：红面是先冻结 HEAD 的 `llm_engine.py` 实跑出 5 failed 再换回；`timed_path_untouched=false` 是对着 `GATE_TIMED_ROOTS` 和 `git diff` 现看的；`changed_files` 是四次落盘之后现算的。
+
+### 7.423 cycle 001205（no_gate：`echo:true` 在 `/v1/completions` 上被接受后被丢掉，200 的 body 与 `echo:false` 逐字节相同）
+
+轮次号 `001205`，分支 `bench-dev-improved-001205-agent1`，base `95232118eec702b38770cc899fe82a3aa8cf59ee`（`prerelease`，7.422 之后那一提交）。裁决 **`rejected`**（`no_gate` 约定：`perf_index 1.0` = **未测量**，`failure_reasons: []`，`b8_tok_s` 是 v011 冻结档水平而不是本轮测量，`ver=-`），`main` 未动（仍在 `882232ae`）。八条车道全部返回：押一条（l7 HTTP 协议正确性）、两条可行未批（l6 方法学-生成报告、l8 发布工程-校验器 fail-open）、五条主动弃权（l1 调度/批处理、l2 注意力/KV、l3 线性/GEMM、l4 内存/KV 池、l5 分词/采样）、零条判重；TL 批**恰好一条**。
+
+#### 7.423.A 这一轮唯一变量
+
+**「`/v1/completions` 收到 `echo:true` 时，该不该继续假装服务它」**——一个谓词，落在 `mini_vllm/server/api_server.py` 的 `_refuse_unsupported_echo()`（`:138-167`，`+34/-0`）：
+
+```python
+def _refuse_unsupported_echo(extra: dict[str, Any] | None) -> None:
+    ...
+    if isinstance(extra, dict) and extra.get("echo"):
+        raise HTTPException(
+            status_code=400,
+            detail=(
+                "echo is not supported: the prompt is never prepended to the "
+                "generated text; drop the field or set echo=false"
+            ),
+        )
+```
+
+调用点只有一个，在 `create_completion` 的入口处（`:537`），排在 `prompt` 非空检查之后、任何分词/流分支之前：
+
+```python
+        if not prompts:
+            raise HTTPException(status_code=400, detail="prompt must not be empty")
+        # An unimplemented field is refused before any work is done for it, and
+        # before the stream branch below commits a 200 status line.
+        _refuse_unsupported_echo(body.model_extra)
+```
+
+`echo:false` 与「不传」保持原来的 200（新测试用**响应文本相等**钉住），`echo:true` 从 200 变 400。没有新 schema 字段、没有新 handler、没有改引擎/采样/门禁/金标：`HTTPException(400)` 正是隔壁 `stop_token_ids` 那条边界用的同一种形状（`_refuse_unreachable_stop_ids`，`:98-135`）。
+
+**为什么读 `model_extra` 而不是声明的字段**：`CompletionRequest`（`protocol.py:12-30`）没有 `echo`，而它的 `model_config = _LENIENT`（`extra="allow"`）——这正是这个字段今天被吞掉的原因。若为了拒绝而在 schema 上补一个 `echo: bool`，`{"echo": 2}` 这类拼法会先落进 pydantic 的宽松强制转换、变成一个**没有包封的 422**；读原始值则让所有「服务不了的拼法」都走同一条有封套的 400。schema 一个字节没动。
+
+#### 7.423.B 缺陷是实跑证出来的，不是读出来的
+
+在 base 的源字节上（`git worktree add --detach /tmp/c0012-base 95232118`，**没有** stash、没有 reset），只先写好测试文件再跑（`logs/red_echo.log`）：
+
+- **`echo:true` 非流式**：base 返回 **200**，`choices[0].text` 里没有 prompt，与 `echo:false` 的 body **逐字节相同**。测试断言 400，实测 `assert 200 == 400`（`tests/test_api_server.py:640`）。
+- **`echo:true` + `stream:true`**：base 同样 **200**，且已经开出 `text/event-stream`（因为拒绝根本没有发生）。测试断言 400，实测 `assert 200 == 400`。
+- 红面合计 **2 failed, 1 passed, 37 deselected**——唯一通过的那条是 `echo:false` 回归对照，它在 base 上**本来就该**过，所以红面是「同一份测试字节上的行为差」，不是换了测法。
+
+补丁后（`logs/green_echo.log`）三支 **3 passed**；整个 `tests/test_api_server.py`（`logs/green_api.log`）**40 passed in 1.47s**（base 是 37 passed，净增 3 支，未删任何断言）。本机另有一份**已发服务**上的红面（lane 7 的原始取证，127.0.0.1:8147 + 真 Qwen3-0.6B）：`echo:true` 的 200 body 与 `echo:false` 逐字节相同，取证后服务已杀；本轮的红面以 `logs/red_echo.log` 的 worktree 复现为准。
+
+**行为变化要写在明面上**：今天传 `echo:true` 的客户端会拿到一个 200，补丁后拿到 400。这是**有意**的，也有测试钉着——那个 200 的 body 从来没有回显 prompt，客户端无法把它和「自己客户端有 bug」区分开；拒绝是唯一能让请求与回答对上的行为。反过来，`echo:false` 是今天的行为本身，所以保持 200。
+
+#### 7.423.C 新测试钉的是三个方向而不是一个
+
+`tests/test_api_server.py`（`+44/-0`）三支：
+
+1. `test_echo_true_is_refused_instead_of_silently_dropped`：`echo:true` 非流式 → 400，`error.type == "invalid_request_error"`，message 同时含 `"echo"` 与 `"not supported"`（钉的是**报错点名了这个字段**，不是一个泛泛的 400）。
+2. `test_echo_true_is_refused_before_a_stream_is_opened`：`echo:true` + `stream:true` → **也是 400**。这条钉的是**位置**：谓词若落在 `_stream_completions` 里，状态行已经 200，客户端只会看到一个断掉的事件流。
+3. `test_echo_false_is_still_accepted`：`echo:false` 与不传字段的响应文本**相等**，两条都 200。这是「拒绝不许顺带改掉本来正确的形状」的对照臂。
+
+#### 7.423.D 八条车道：为什么批「`echo` 拒绝」而不是另外两条可行的
+
+8/8 返回，五条弃权、两条可行未批、一条押中：
+
+1. **调度/批处理（弃权）**：门禁几何的步数已经是**最小**（16 步跑完 decode_b1 16 token、decode_b8 16 token、prefill_512 一次前向），没有可摊销的每步开销；加宽到 8 行在**争用**的机器上每步贵 **1.28×**、安静时贵 **1.07×**，即 b8 的吞吐是拿真实计算换的，不是拿调度空隙换的。唯一剩下这个形状的杠杆是投机解码，天然**多文件**（草稿模型、verify 路径、调度准入），不构成单变量。弃权。
+2. **注意力/KV（弃权）**：`Attention.forward` 占墙钟 **13.8–15.0%**，整块删掉的上界也只有 `perf_index ≈ 1.035`，在 1.0927 之下；store 快路径在 **n=1** 上是 **5.93 µs vs 5.67 µs**（对门禁真正跑的 n=1 反而**更慢**），n=8 上省约 8 ms/例 = **0.3%**。弃权。
+3. **线性/GEMM（弃权）**：线性层占 36.5–65.3%，但已经贴着读墙：光 LM head 就是 **10.20 ms**，整颗头 100% 免费也只值 **1.0077**；panel 全扫在 **1.005–1.01**，且 `tests/test_linear_panel_dispatch_pin.py` 把分发钉住了。弃权。
+4. **内存/KV 池（弃权）**：prefix-cache A/B 干净（2 轮 × 6 prompt，`block_size` 8、24 blocks，输出逐字节一致，而门禁本来就关着 prefix cache）；KV 首次触碰在门禁几何上约 **2.9%** 墙钟 ⇒ 天花板 **1.015–1.020**；准入判断已经重置 `num_cached_tokens`，没有重复计费可挖。弃权。
+5. **分词/采样（弃权）**：greedy `Sampler.forward` **0.348 ms/例**、detokenizer **0.016 ms/16 token**，合起来不到 0.4%；贵的非 greedy 路径（59+57 ms）在 `temperature=0.0` 上**不可达**；整条尾巴删掉也只到 **≤1.0081**。弃权。
+6. **方法学/生成报告（可行未批）**：`benchmarks/results/RESULTS.md:112` 的 S10 阶段表头写着「prefill 步数 / decode 步数 / prefill 占比 / decode 占比」，而 `:114-117` 同一批列里装的是 `0.0% | 0.0% | 3 ms | 23 ms`，`:118` 的合计行装的又是**计数**——表头命名的是错的数量，读者没法从表里把步数、百分比、毫秒分开。写手在 `benchmarks/make_report.py:818`（表头）与 `:824-830`（两套互不兼容的行 schema），`tests/test_make_report.py:440` 的 pin 目前钉的是**坏行**（`'| **合计** | 1 | 2 | 10 ms | 10 ms |'`），重新生成只动已提交报告里的 **2 行**。真，但严重度低于「发出去的 200 是错的」，且要连写手、已提交报告与 pin 一起改，本身是一轮的量。
+7. **HTTP 协议正确性（本轮批准）**：见 7.423.A–C。
+8. **发布工程（可行未批）**：`scripts/check_evidence.py` 在它**根本没有审计过**的树上打印 `RESULT: PASS` 并 exit 0——同一份被改坏的 `pytest.json` 放在 `/tmp/l8bare/001222`（没有 `benchmarks/` 祖先）得到 0 计数 + PASS + exit 0，放到 `/tmp/l8anc/benchmarks/results/gates/001222` 就得到 `ERRORS: 1`、6 WARN、exit 1。这是真的 fail-open，但它改的正是**本轮用来审自己证据的校验器**，且要绕开 12 支 `test_missing_ledger_root_is_silent` 的既有沉默契约——「一边修校验器一边用它审自己」是本轮明确不做的事（与上一轮 l8 被扣下的理由相同）。
+
+**为什么批第 7 条**：它是本轮唯一一条**今天就能在这个主机上、通过已发的 HTTP 门**返回一个**跟正确答案分不出来**的 200——不是错误码不好看，是 `echo:true` 的语义（把 prompt 拼回 `choices[].text`）从未实现，而请求被接受、字段被丢掉、body 与 `echo:false` 逐字节相同。这与上一轮那条「编一个空用户回合」是同一类谎（200 断言了请求没要的东西）。修法是一个谓词、`+34/-0`、复用树里已有的 400 封套，且有 3 支新测试（一支专钉「位置在流状态行之前」，一支专钉「`echo:false` 不变」）。门禁这一轮依然**不可达**：单例要 1.0927，而本轮六条车道的天花板是 **1.0000820（主机调度）/ 1.0077–1.0110（读墙上的头）/ 1.0162（镜像后的 b8 残量）/ 1.015–1.020（KV 首次触碰）/ ≤1.0081（采样尾巴）/ ≈1.035（注意力整块）**，且探针期间 `loadavg` 在 **66–71**（八条车道并发压测），任何实测比值都不可信。所以这是一轮零 tok/s 正确性轮，没有门禁。
+
+#### 7.423.E 为什么 `timed_path_untouched` 写 `false`
+
+`mini_vllm/server/api_server.py` 在 `GATE_TIMED_ROOTS`（`mini_vllm`）里且真的动了，所以只能写 **`false`**——写 `true` 就是假话，A243 正是拿这句话和 `perf_index` 对账。见证件 `benchmarks/results/gates/001205/timed_path_proof.json` 记 `timed_path_intersection`（`["mini_vllm/server/api_server.py"]`）、`measured: false`、逐文件 `+/-` 与理由，以及**现算的**可达性见证 `benchmarks/results/gates/001205/reachability.json`：把 `_refuse_unsupported_echo` 包上计数器，用门禁自己的 `build_engine()`/`warm()`/`case_specs()`/`run_case()` 跑它自己的三个用例（8 线程、`--no-prefix-cache`），读数是 **0 次调用**；同一进程里的正对照是 **3 次**（`{"echo": true}` 抛 400 且 detail 点名 `echo`，`{"echo": false}` 与 `None` 是 no-op）——所以那个 0 是**测出来的**，不是钩子没接上。结构性的另一半：`benchmarks/bench_gate.py` **不 import `mini_vllm/server` 下任何模块**，它直接驱动 `LLMEngine.add_request/step`，而新谓词只在 `/v1/completions` 的 handler 里被调用，handler 只在 `create_app()` 里存在。**这一轮没跑门禁**，所以 `perf_index 1.0` 意思是**未测量**，不是「持平」。
+
+A319 的 `measurement_only_change` 这一轮**不申领**：它只授权 `benchmarks/bench_cpu.py`，而本轮动的是 `mini_vllm/` 下的文件，前提不成立。
+
+#### 7.423.F 这一轮**没做**什么
+
+- **没跑门禁、没重跑任何 benchmark 层**：没有起 `scripts/run_gate.py`；只把 `benchmarks/bench_gate.py` 的 `build_engine()`/`warm()`/`run_case()` 当**探针**跑了一次（`--reps 1`，只为取调用计数与返回，不产出任何 tok/s 数字；探针读到的 `decode_b8` 55.6653 tok/s 是 8 车道并发 + 整轮套件同时在跑的**争用值**，本轮不当测量用、也不写进账本）。`summary.csv`、`RESULTS.md`、`figs/` 的原始数值保持原字节（派生件只由 publish 按账本重建）。`perf_index` 是**未测量**。
+- **没有 `ver`**：合法请求的引擎行为等级没变，`ver=-`。
+- **没有实现 `echo`**：真正的实现要把 prompt 拼到 `choices[].text` 前面，涉及非流式、流式、`n>1` 三条路径外加 usage 记账——那是多路径特性，不是单变量一轮。本轮只拒绝「服务不了的请求」，不假装服务它。
+- **没有顺手改 schema**：`CompletionRequest` 一个字节没动（`echo` 仍然不是声明字段），所以 `{"echo": 2}` 之类不会多出一条 422 路径。
+- **没有碰 l6/l8 两条可行项**（各自的 `why_not_now` 见 `proposals_decision.json` 的 `approved.reason` 与本节 7.423.D），也没有重提任何已被拒的旧发现。
+- **门禁几何的可达性用了探针而不是门禁**：结论是「0 次调用」，是现算的，但它仍然不构成一次测量——没有四轮、没有 `perf_index`、没有 CV、没有 accuracy。
+
+#### 7.423.G 最终字节上的套件、文档组与审计
+
+- 整轮套件（A6：跑的时候 `benchmarks/results/gates/001205/` **不在树上**）：`5149 passed, 1 xfailed, 1 warning in 1352.95s (0:22:32)`，`0 failed`、`0 errors`。基线是父提交 `95232118` 的 **5146 passed + 1 xfailed**；本轮**净增 3 支**用例，全部在 `tests/test_api_server.py` 且没有删任何断言，所以读数应为 **5149 passed + 1 xfailed**。
+- 文档组：**89 passed**（最后一次 publish 之后），只钉通过数、不钉秒数也不钉次数。
+- 审计：最终字节上 `**ERRORS: 0 (0 baselined, 0 new); WARNINGS: 529; RESULT: PASS**`；审计日志里 `001205` 出现 **0** 次——本轮既没有引入新告警，也没有一条既有文档因本轮而需要改字，`docs/evidence_baseline.json` 一个字节没动。
+- `changed_files` 登记 **19** 条，由 `git diff --name-only <base> HEAD` 加 `git ls-files --others --exclude-standard` 加 `git diff --name-only` **现算**（门禁件、账本、派生件与本节都落盘之后才算）；`approved.landed.files` 是它的子集。
+- 沿用两个形状：`proposals_decision.json` 的 `approved` 写成对象、`pytest.json` 写成平铺；`one_variable` 在两份拷贝里**逐字相同**（由同一个脚本从 decision 里取，不是手抄两遍）。
+- **编号冲突披露**：`prerelease` 上最后一节是 **7.420**，按理本轮该写 **7.421**；但 `bench-dev-improved-143550 / -152344 / -161035 / -171545 / -183112 / -194855 / -205141 / -214145` 八条**未合并**分支各自占着 `7.421`、`222454` 与 `231130` 两条未合并分支各自写了 `7.422`——十条分支抢两个号。所以本轮写 **7.423** 并在本节说明：本文件 append-only 且被行号引用，不预先留空号，合并时按 arrival 顺序重编号即可。本节与那些节没有内容依赖。
+
+#### 7.423.H 时间盒披露
+
+锁在 **00:12:05** 取得（TTL 30 分钟，全程 heartbeat）。这一轮**跑过了时间盒**：构建提交的目标是 T+6 分钟，实际构建落盘时已经超出（八条车道返回 + 红/绿两面对跑 + worktree 复现红面），随后是整轮套件（约 22 分钟）+ ledger + publish + 文档组 + 审计，整轮约 **57** 分钟。套件那一段里**没有**并行跑任何门禁或微基准（八条车道全部返回后才起套件；红面复现与探针都在套件期间之外或只取计数）。**没有为了塞进时间盒而跳过任何一步**：红面是先在 base 的工作树上实跑出 `2 failed` 再打补丁；`timed_path_untouched=false` 是对着 `GATE_TIMED_ROOTS` 和 `git diff` 现看的；`changed_files` 是全部落盘之后现算的；文档组与审计在最后一次 publish 之后重跑，并且审计读的是最终字节。

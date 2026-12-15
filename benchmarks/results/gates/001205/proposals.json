@@ -1,0 +1,156 @@
+[
+ {
+  "evidence": [
+   "Step count is already minimal for the shipped config: 16 steps for the whole gate geometry (decode_b1 16 tokens, decode_b8 16 tokens, prefill_512 one pass), so there is no per-step overhead left to amortise.",
+   "Widening the batch to 8 rows costs 1.28x per step under the contended box and 1.07x on a quiet box, i.e. b8 throughput is bought with real work, not with scheduling slack.",
+   "The only remaining lever of this shape is speculative decoding, which is inherently multi-file (draft model, verify path, scheduler admission) and therefore cannot be a single-variable round."
+  ],
+  "expected_effect": "0.0",
+  "files": [
+   "mini_vllm/engine/scheduler.py",
+   "mini_vllm/engine/llm_engine.py"
+  ],
+  "hypothesis": "The measured step still carries scheduler or batch-shaping work that a single-variable change could remove, so one gate case could clear the 1.0927 ratio.",
+  "id": "001205-l1-sched-batch-flatness-no-single-variable",
+  "lane": "scheduling/batching (lane 1)",
+  "risk": "n/a (abstained).",
+  "single_variable": "none available: every candidate either moves more than one knob or pays back in wall time elsewhere.",
+  "test_plan": "engine step-count and row-cost probes at the gate geometry, read-only, under the same 8-thread pinning.",
+  "verdict": "abstain"
+ },
+ {
+  "evidence": [
+   "Attention.forward is 13.8-15.0% of wall time at the gate geometry, so even deleting it entirely caps the index near 1.035, below the 1.0927 single-case bar.",
+   "The store fast path costs 5.93 us at n=1 against 5.67 us for the general path, i.e. it is slower for the shape the gate actually runs; at n=8 the saving is roughly 8 ms per case, 0.3% of wall.",
+   "Every remaining candidate (mask, softmax, SDPA window) has already been measured in earlier rounds and lands inside the A/A null band."
+  ],
+  "expected_effect": "0.0. No-op upper bound perf_index ~= 1.035 for the whole attention share.",
+  "files": [
+   "mini_vllm/layers/attention.py"
+  ],
+  "hypothesis": "The attention block still holds a structural saving: a faster store path or a cheaper mask/softmax path could lift one case.",
+  "id": "001205-l2-attn-lane-closed",
+  "lane": "attention/KV (lane 2)",
+  "risk": "n/a (abstained).",
+  "single_variable": "attention store fast path for the n>1 decode shape (measurement only, no patch).",
+  "test_plan": "per-shape microbenchmark of Attention.forward at the gate lengths, read-only.",
+  "verdict": "abstain"
+ },
+ {
+  "evidence": [
+   "Linear layers are 36.5-65.3% of wall depending on the case, but they are already at the read wall: the head alone is 10.20 ms, which is index 1.0077 if it became free.",
+   "Every panel variant measured this round sits in 1.005-1.01, an order of magnitude short of 1.0927.",
+   "The dispatch is pinned by tests/test_linear_panel_dispatch_pin.py, so any panel change is a deliberate re-pin with a real regression surface, not a single-variable experiment."
+  ],
+  "expected_effect": "0.0. Best head-only ceiling is index 1.0077; panel tuning spans 1.005-1.01.",
+  "files": [
+   "mini_vllm/layers/linear.py",
+   "mini_vllm/layers/embed_head.py"
+  ],
+  "hypothesis": "The linear panel layout or the LM-head stream still has headroom at the machine's read wall, enough to move one case by ~9%.",
+  "id": "001205-l3-linear-ceiling-abstain",
+  "lane": "linear/GEMM (lane 3)",
+  "risk": "n/a (abstained).",
+  "single_variable": "change one panel width constant in the linear/head dispatch (measurement only, no patch).",
+  "test_plan": "panel sweep microbenchmark at the gate shapes plus the existing dispatch pins, read-only.",
+  "verdict": "abstain"
+ },
+ {
+  "evidence": [
+   "The prefix-cache A/B is clean: identical text across 2 rounds x 6 prompts at block_size 8 with 24 blocks, and the gate runs with prefix caching disabled anyway.",
+   "The KV first-touch bill at the gate geometry is ~2.9% of wall, i.e. index 1.015-1.020 even if it were free.",
+   "The allocation predicate already resets num_cached_tokens, so there is no double-charge left to find."
+  ],
+  "expected_effect": "0.0. First-touch ceiling is 1.015-1.020.",
+  "files": [
+   "mini_vllm/engine/block_manager.py",
+   "mini_vllm/engine/model_runner.py"
+  ],
+  "hypothesis": "Block size, block count or the first-touch bill of the KV pool still hides a structural saving on the gate cases.",
+  "id": "001205-l4-abstain-kvpool-no-lever",
+  "lane": "KV cache / memory (lane 4)",
+  "risk": "n/a (abstained).",
+  "single_variable": "prefix-cache or block-size configuration (measurement only, no patch).",
+  "test_plan": "prefix-cache A/B over 2 rounds x 6 prompts at block_size 8 and 24 blocks, output equality checked, read-only.",
+  "verdict": "abstain"
+ },
+ {
+  "evidence": [
+   "Greedy Sampler.forward is 0.348 ms per case; detokenization is 0.016 ms per 16 tokens -- together under 0.4% of wall.",
+   "The expensive non-greedy path (59+57 ms) is unreachable on the gate because every case runs at temperature=0.0.",
+   "Deleting the entire tail would still leave the index at <= 1.0081."
+  ],
+  "expected_effect": "0.0. Tail ceiling <= 1.0081.",
+  "files": [
+   "mini_vllm/layers/sampler.py",
+   "mini_vllm/engine/detokenizer.py"
+  ],
+  "hypothesis": "The sampling tail (multinomial, detokenization) still costs enough on the greedy gate path to be a lever.",
+  "id": "001205-l5-sampling-detok-abstain",
+  "lane": "sampling/detokenization (lane 5)",
+  "risk": "n/a (abstained).",
+  "single_variable": "detokenizer or sampler fast path (measurement only, no patch).",
+  "test_plan": "instrumented timing of the greedy sampler and the detokenizer at 16 tokens, read-only.",
+  "verdict": "abstain"
+ },
+ {
+  "evidence": [
+   "benchmarks/results/RESULTS.md:112 has header `| 阶段 | prefill 步数 | decode 步数 | prefill 占比 | decode 占比 |` while :114-117 hold `0.0% | 0.0% | 3 ms | 23 ms` in the same four columns and :118 holds counts in the total row.",
+   "The writer emits the header at benchmarks/make_report.py:818 and two incompatible row schemas at :824-830.",
+   "tests/test_make_report.py:440 pins the broken row as `'| **合计** | 1 | 2 | 10 ms | 10 ms |'`, so the defect is currently contract, not accident.",
+   "Regenerating the committed report moves exactly 2 lines."
+  ],
+  "expected_effect": "0.0 tok/s: reporting only, no engine path.",
+  "files": [
+   "benchmarks/make_report.py",
+   "benchmarks/results/RESULTS.md",
+   "tests/test_make_report.py"
+  ],
+  "hypothesis": "The generated S10 phase table names the wrong quantity in every column, so readers cannot tell a step count from a percentage and a percentage from milliseconds.",
+  "id": "001205-l6-s10-phase-table-columns",
+  "lane": "reporting/documentation correctness (lane 6)",
+  "risk": "Low: text only, but the committed RESULTS.md diff is a regeneration and the pin at tests/test_make_report.py:440 must be tightened in the same change or it will keep accepting the broken schema.",
+  "single_variable": "the phase-table header/row schema in benchmarks/make_report.py, with the committed RESULTS.md regenerated from it.",
+  "test_plan": "writer unit test pinning the header and the row cell order, plus a byte-level check that only the intended two lines of RESULTS.md move.",
+  "verdict": "filed"
+ },
+ {
+  "evidence": [
+   "Red proof on the shipped server (127.0.0.1:8147, real Qwen3-0.6B): POST /v1/completions {\"prompt\": ..., \"echo\": true} returned 200 and the prompt text was absent, byte-identical to the echo:false response; the server was killed afterwards.",
+   "Cross-checked with TestClient/tiny_model, which reproduces the same 200 with the prompt missing, so the defect is in the handler and not in the live stack.",
+   "mini_vllm/server/protocol.py:12-30 does not declare `echo` and the model is `_LENIENT` (extra=allow), which is exactly how the field is swallowed.",
+   "The surface promises completion semantics: README.md:4 and api_server.py:1 describe an OpenAI-compatible /v1/completions, and README.md:168 documents the endpoint's accepted parameters without listing echo."
+  ],
+  "expected_effect": "0.0 tok/s: request validation only, no engine path and no gate case sends the field.",
+  "files": [
+   "mini_vllm/server/api_server.py",
+   "tests/test_api_server.py"
+  ],
+  "hypothesis": "`echo: true` on POST /v1/completions is accepted and silently dropped, so the client gets a 200 whose body is byte-identical to echo:false and cannot tell the field was ignored.",
+  "id": "001205-l7-echo-silently-ignored",
+  "lane": "HTTP protocol correctness (lane 7)",
+  "risk": "Low: a previously-accepted request becomes a 400. It is a behaviour change for callers that passed echo:true and were already getting a wrong body, and it is the same trade the existing stop_token_ids refusal already makes.",
+  "single_variable": "one predicate in create_completion that refuses a truthy `echo` with the shaped 400 before any work or stream status line.",
+  "test_plan": "red-first on the shipped door (real Qwen3-0.6B) plus TestClient/tiny_model: echo:true non-stream => 400, echo:true stream => 400 before the event stream, echo:false => 200 with the same text as no field.",
+  "verdict": "filed"
+ },
+ {
+  "evidence": [
+   "Mutation-riddled pytest.json under /tmp/l8bare/001222 => 0 counters, `RESULT: PASS`, exit 0.",
+   "The identical bytes under /tmp/l8anc/benchmarks/results/gates/001222 => ERRORS: 1, WARNINGS: 6, exit 1.",
+   "main() prints `RESULT: PASS` after `ledger_root(paths) is None` early-returns in ~12 arms, which is deliberate arm-level silence pinned by ~12 test_missing_ledger_root_is_silent tests."
+  ],
+  "expected_effect": "0.0 tok/s: audit tooling only.",
+  "files": [
+   "scripts/check_evidence.py",
+   "tests/test_check_evidence.py"
+  ],
+  "hypothesis": "scripts/check_evidence.py reports PASS with exit 0 on a tree it never audited, because gate directories are discovered by a benchmarks/ ancestor path.",
+  "id": "001205-l8-validator-passes-empty",
+  "lane": "release/audit tooling (lane 8)",
+  "risk": "Medium: it edits the validator that audits this cycle's own evidence, and a wrong predicate would either silence real rounds or break the 12 existing test_missing_ledger_root_is_silent tests.",
+  "single_variable": "one predicate in main() that fails when no ledger root was found, leaving the deliberate arm-level silence and its 12 pinned tests untouched.",
+  "test_plan": "same bytes under two trees: /tmp/l8bare/001222 (no benchmarks/ ancestor) must fail, /tmp/l8anc/benchmarks/results/gates/001222 must fail with the arm-level errors it already reports.",
+  "verdict": "filed"
+ }
+]

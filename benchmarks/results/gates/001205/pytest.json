@@ -1,0 +1,24 @@
+{
+ "baseline": 5146,
+ "command": "python -m pytest -q",
+ "errors": 0,
+ "failed": 0,
+ "new_tests": [
+  "tests/test_api_server.py::test_echo_true_is_refused_instead_of_silently_dropped",
+  "tests/test_api_server.py::test_echo_true_is_refused_before_a_stream_is_opened",
+  "tests/test_api_server.py::test_echo_false_is_still_accepted"
+ ],
+ "note": "full suite on branch bench-dev-improved-001205-agent1 with benchmarks/results/gates/001205 absent. The base tree 95232118eec702b38770cc899fe82a3aa8cf59ee runs 5146 passed + 1 xfailed; this tree adds exactly three tests, all in tests/test_api_server.py (the refusal of echo:true on the completions door, the same refusal before a stream status line is committed, and the echo:false regression control), and removes no assertion, so 5149 = 5146 + 3. The three 'neighbours' suites for the same server module stay green: 40 passed in 1.47s for tests/test_api_server.py alone.",
+ "passed": 5149,
+ "published": {
+  "contract": "run-tree-sha/1",
+  "final_head": "acf4b9a53a96e3d3c8bab5f78d40d3b144049fc4",
+  "final_tree": "c31863750cd4119e5d7858fc604e2bc2a6937906",
+  "refs_containing": [
+   "refs/heads/bench-dev-improved-001205-agent1"
+  ]
+ },
+ "raw": "5149 passed, 1 xfailed, 1 warning in 1352.95s",
+ "skipped": 0,
+ "xfailed": 1
+}

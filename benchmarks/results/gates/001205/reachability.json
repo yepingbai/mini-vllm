@@ -1,0 +1,31 @@
+{
+ "counts_during_the_three_gate_cases": {
+  "_refuse_unsupported_echo": 0,
+  "http_requests": 0
+ },
+ "cycle": "001205",
+ "gate_config": {
+  "enable_prefix_caching": false,
+  "enforce_eager": true,
+  "kvcache_block_size": 32,
+  "max_model_len": 2048,
+  "max_num_batched_tokens": 2048,
+  "max_num_seqs": 16,
+  "num_kvcache_blocks": 256,
+  "threads": 8
+ },
+ "measured_tok_per_s_during_probe": {
+  "decode_b1": 12.958,
+  "decode_b8": 55.6653,
+  "prefill_512": 4.1595
+ },
+ "positive_control": {
+  "count_after_controls": 3,
+  "detail": "echo is not supported: the prompt is never prepended to the generated text; drop the field or set echo=false",
+  "echo_true_refused": true,
+  "status_code": 400
+ },
+ "probe": "staging/probe_reachability.py (imports benchmarks/bench_gate.py, drives its three cases at its own config, counts entries into the edited path)",
+ "static_witness": "benchmarks/bench_gate.py imports no module under mini_vllm/server; it drives LLMEngine.add_request/step directly, so the FastAPI handler that holds the new predicate is never constructed on the gate path",
+ "verdict": "the gate's measured path cannot enter the edited predicate, so the change cannot move decode_b1, decode_b8 or prefill_512"
+}

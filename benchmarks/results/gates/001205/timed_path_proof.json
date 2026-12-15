@@ -1,0 +1,23 @@
+{
+ "base_sha": "95232118eec702b38770cc899fe82a3aa8cf59ee",
+ "branch": "bench-dev-improved-001205-agent1",
+ "cycle": "001205",
+ "gate_path_not_run": "no gate was invoked, so no timed number exists for this round; the intersection is listed rather than denied because the edited file is inside GATE_TIMED_ROOTS (mini_vllm)",
+ "kind": "no_gate",
+ "measured": false,
+ "numstat": {
+  "mini_vllm/server/api_server.py": "+34/-0",
+  "tests/test_api_server.py": "+44/-0"
+ },
+ "perf_index": 1.0,
+ "perf_index_note": "NOT MEASURED: no gate ran this round; the number is the no_gate sentinel, not a parity result",
+ "timed_path_intersection": [
+  "mini_vllm/server/api_server.py"
+ ],
+ "timed_path_untouched": false,
+ "why_the_edit_cannot_move_the_measured_step": [
+  "the edited predicate lives in _refuse_unsupported_echo (mini_vllm/server/api_server.py), which is called only from the /v1/completions handler inside create_app; benchmarks/bench_gate.py imports no module under mini_vllm/server and drives LLMEngine.add_request/step directly",
+  "measured first-hand on the gate harness itself (reachability.json beside this file): driving bench_gate.py's own three cases at its own config, _refuse_unsupported_echo is called 0 times while the same counter fires 3 times on direct calls (and answers 400 for echo:true), so the zero is a measurement, not an unwired hook",
+  "the only behaviour change is a 400 for a truthy echo; echo:false and its absence keep the byte-identical 200 they had, asserted by response-text equality, and no gate case sends the field at all"
+ ]
+}
