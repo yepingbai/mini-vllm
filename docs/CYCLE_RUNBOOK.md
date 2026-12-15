@@ -43215,3 +43215,115 @@ A319 的 `measurement_only_change` 这一轮**不申领**：它只授权 `benchm
 #### 7.420.H 时间盒披露
 
 锁在 **13:58** 前后取得（TTL 30 分钟，全程 heartbeat），这一轮同样**跑过了 10 分钟的时间盒**：超出的是整轮套件 + publish + 文档组 + 审计。套件那一段里**没有**并行跑任何门禁或微基准。**没有为了塞进时间盒而跳过任何一步**：红面是先冻结 HEAD 的 `llm_engine.py` 实跑出 5 failed 再换回；`timed_path_untouched=false` 是对着 `GATE_TIMED_ROOTS` 和 `git diff` 现看的；`changed_files` 是四次落盘之后现算的。
+
+### 7.428 cycle 045602（no_gate：`ChatMessage.name` 必须真的进到模板里）
+
+这一轮是**正确性轮**，不是性能轮：单一变量是「`_apply_chat_template` 把客户端送来的
+`ChatMessage.name` 复制进喂给模板的 message dict，以及无模板兜底 transcript」。
+`perf_index` 是**未测量**，`ver=-`，ledger 行的 `decision` 是 `rejected`（收尾词汇见
+`RELEASE_STANDARD.md:355-361` 的表：没有 `gate.json` 的轮次不许写 `accepted`）。
+
+#### 7.428.A 这一轮改了什么
+
+- `mini_vllm/server/api_server.py`：新增 `_message_as_dict()`，`_apply_chat_template` 由
+  `dicts = [{"role": m.role, "content": m.text()} for m in messages]` 改成
+  `dicts = [_message_as_dict(m) for m in messages]`；**只在 `name is not None` 时**加 `name` 键。
+  无模板兜底那行（原 `f"{m['role']}: {m['content']}\n"`）对带名字的消息写成
+  `f"{m['role']} ({m['name']}): {m['content']}\n"`，不带名字的消息**逐字节不变**。
+- `tests/test_api_server_chat_message_name.py`（新增，180 行，12 个 id）。
+- 两条聊天门（`/v1/chat/completions` 的 SSE 与 JSON）共用同一个 `prompt_text`，所以一处修好两条门；
+  测试里两条门各跑一遍（`parametrize("stream", [False, True])`），钉住它们不会各自漂移。
+- 唯一变量：**名字进不进模板**。采样参数、`max_model_len` 守卫、状态码、SSE 帧形状、
+  `chat_template_kwargs` 的 `TypeError` 重试都不动（重试路径由 `test_the_template_kwargs_retry_keeps_the_name` 钉住：
+  两次模板调用的 message dict 都带 `name`）。
+
+#### 7.428.B 八份提案的裁决（为什么批的是它）
+
+| lane | 结论 | 一句话依据 |
+| --- | --- | --- |
+| 1 linear/GEMM | closed | `linear.py:116-119` 的 rows>1 panel 反排列 = 3.83 ms/step = b8 3.8%，折算 index ≤ 1.0125；且三种改写实测都比被删掉的拷贝慢 3-4x |
+| 2 attention/KV | closed | b8 重复 KV 写：去掉的写最多 5.33 ms（宽）/ 0.778 ms（实测），b8 ≤ 1.0557，b1 结构上 1.000 ⇒ index ≤ 1.0182 |
+| 3 scheduler | closed | 整个 `schedule()` 在门禁几何下 0.0020-0.0170 ms，全免费也只有 index 1.000048（差 625 倍） |
+| 4 memory/capacity | closed | 池子 256 块由门禁写死，占用 5/40/17 块，抢占结构上不可达；唯一可提的 24.47/32.52 us ⇒ index 1.00025 |
+| 5 sampling | closed | 门禁不构造 detokenizer；greedy 尾巴 252.9 us/61.93 ms，整个 lane 清零也只有 index 1.0022 |
+| 6 methodology | viable-未批 | `CLOSED_DOORS.md:25` 的 51.16 ms / 4.74 ms 是从 55.9 ms 探针锚点算的；门禁锚点 63.4455 下应是 58.0616 ms / 5.3839 ms（errata `CD2-E1`） |
+| 7 HTTP surface | **APPROVED** | `ChatMessage.name` 是 schema 里声明的字段，却在唯一一处投影里被丢掉；两条门都回 200 且 prompt 与不送名字逐字节相同 |
+| 8 release eng. | viable-未批 | `record_ledger.py:577` 的 G3 只看 `passed`，不看自己抄进行里的 `failure_reasons`；修法与零爆炸半径都已量好 |
+
+批 lane 7 的理由是三条同时成立：**(a)** 普通 OpenAI 形状的请求**现在**就能触达，两条门都错；
+**(b)** 错的是 200 响应体本身（客户端要求模型看到的信息被静默丢掉），不是一句文档措辞或工具输出；
+**(c)** 红面确定：12 个新 id 里 **8 个**在 base 字节上就失败。
+这和仓库自己在 143001（`min_tokens`）立的规矩同型：**schema 声明、引擎会用的字段，HTTP 层不许丢**。
+
+不批 lane 8 的理由要写在明处：它的修法、谓词位置（必须在 `:575` 追加 `accuracy_unbound:*` **之前**取值）
+和爆炸半径（71 份 `comparison.json` 差异 0、1249 行 ledger 差异 0）都已经量清楚，是**最强的备选**；
+但它改的是记账工具，而「改记账器的轮次不能用记账器自己的输出来复核」。lane 6 是两行文档，
+按规矩不应该和代码变量混在一轮。
+
+#### 7.428.C 红面（先写测试，再改代码）
+
+`tests/test_api_server_chat_message_name.py` 在**未改**的 `api_server.py` 上跑：
+``8 failed, 4 passed in 0.74s``（日志 `logs/red_proof.log`）。逐条对照：
+
+- `test_the_template_receives_the_message_name`：记录的 dict 只有 `role`/`content`，没有 `name`；
+- `test_a_template_that_renders_the_name_produces_a_different_prompt`：带名字与不带名字渲染出**同一段** prompt；
+- `test_only_the_messages_that_name_themselves_gain_the_key`：三条消息里中间那条的名字消失；
+- `test_the_no_template_fallback_transcript_includes_the_name`：兜底 transcript 里没有 `alice`；
+- `test_an_empty_name_is_still_the_client_s_request`：`name: ""` 也被吞（`is not None` 与真值测试的差别，专门钉住）；
+- `test_the_template_kwargs_retry_keeps_the_name`：重试那次调用同样不带名字；
+- `test_the_chat_door_hands_the_name_to_the_template[json]` / `[sse]`：两条门的**同一个**投影，两条都红。
+
+另外 4 条是**两侧都绿**的对照，不是凑数：`test_a_nameless_message_does_not_gain_a_name_key`、
+`test_the_no_template_fallback_leaves_a_nameless_transcript_unchanged`、
+`test_the_chat_door_keeps_a_nameless_request_nameless[json]`/`[sse]`。
+它们钉的是**不许改坏**的另一侧：不带名字的消息不能凭空长出一个 `name: None` 键，否则
+`{% if 'name' in m %}` 这类模板会对所有现有客户端改变行为。
+
+#### 7.428.D 绿面
+
+改完后：``12 passed``（本模块），连同既有的 `tests/test_api_server.py` 一起
+``49 passed, 1 warning in 1.60s``（日志 `logs/green_proof.log`）。既有 37 条 HTTP 用例一条没动、
+一条没改，说明这次投影改动没有把任何既有请求形状带偏。
+
+#### 7.428.E 这一轮**没做**什么
+
+- **没跑门禁、没重跑任何 benchmark 层**：改动落在 HTTP 层的模板投影上，而门禁驱动的是
+  `LLMEngine.step()`（`benchmarks/bench_gate.py`），`mini_vllm/__init__.py` 也不导出 server 包；
+  `benchmarks/` 里对 `chat_template` 的引用为 0，`mini_vllm.server` 在 `mini_vllm/server/` 之外的唯一命中是
+  `mini_vllm/engine/llm_engine.py:115` 的一行注释。所以 `perf_index` 是**未测量**，不是「持平」。
+- **`timed_path_untouched` 仍然是 `false`**，而且是**照规矩就该是 false**：`GATE_TIMED_ROOTS` 的前缀
+  `mini_vllm` 覆盖了 `mini_vllm/server/api_server.py`。这条 flag 说的是「改动文件是否落在被计时的根里」，
+  不是「计时路径是否变慢」；见证件 `timed_path_proof.json` 把导入事实（唯一命中是注释、benchmarks 零引用）
+  写在旁边，供读者自己判。
+- **没有 `ver`**：合法请求的引擎行为等级没变，所以 `ver=-`。
+- **`benchmarks/results/summary.csv` 与 `RESULTS.md` 保持原字节**，既有 A185 告警与
+  `benchmarks/results/RESULTS.md:107` 的 `28.49` 原地留着——本轮没有测量动作，也就没有资格动它们。
+- **没有顺手修 lane 8 的 G3、也没有动 lane 6 的两行文档**：一条已经在 `proposals.json` 里逐字记好，
+  另一条留在 `CLOSED_DOORS.md` 等它自己的一轮。
+
+#### 7.428.F 最终字节上的套件、文档组与审计
+
+- 整轮套件（A6：跑的时候 `benchmarks/results/gates/045602/` **不在树上**）：``5158 passed, 1 xfailed, 1 warning in 1334.47s (0:22:14)``。
+  基线是 130801 的 5146 passed + 1 xfailed；本轮新增一支模块 12 个 id，读数应从 5146 抬到 5158。
+- 文档组：**89 passed**，只钉通过数、不钉秒数。
+- 审计：最终字节上 ``**ERRORS: 0 (0 baselined, 0 new); WARNINGS: 529; RESULT: PASS**``，
+  日志里 `045602` 出现 **0** 次；`scripts/evidence_baseline.json` 一个字节没动。
+- 告警总数与上一轮（529）**相同**：本轮新增的 5 个门禁件与 1 行账本没有引入任何新告警。
+- **第一次审计不是这个读数，而且是本轮自己造成的**：`logs/audit1.log` 是 ``ERRORS: 0 (0 baselined, 0 new); WARNINGS: 543``，
+  `045602` 出现 14 次——12 条 `A57-new-test-file-missing`（`pytest.json` 的 `new_tests` 只写了用例名，
+  没有 `<file>::<id>` 前缀）、1 条 `A200-artifact-pointer`（`proposals_decision.json` 的
+  `test_suite.artifact` 写成裸的 `pytest.json`，在仓库里解析不到）、1 条 `A169-gate-dir-copy-pairing`
+  （`proposals_decision.json` 多带了一个 `proposals` 汇总块，与 `no_gate.json` 里那一份逐字不同）。
+  三处都在**提交前**改掉了，最终字节上是 529 / 0 次。记在这里是因为"新增告警为 0"这句话说的是
+  **最终**字节，不是第一次审计；把第一次的 543 也写出来，读者才知道中间改过什么。
+- `changed_files` 登记 **18** 条，由 `git diff --name-status <base>` 加 `git ls-files --others`
+  **现算**（五个门禁件都落盘之后才算）。
+
+#### 7.428.G 时间盒披露
+
+锁在 **04:56:02** 前后取得（TTL 30 分钟，全程 heartbeat），这一轮同样**跑过了 10 分钟的时间盒**：
+超出的是整轮套件 + publish + 文档组 + 审计。套件那一段里**没有**并行跑任何门禁或微基准
+（八个只读 lane 在施工前就已经全部返回，红/绿两面都是单进程串行）。
+**没有为了塞进时间盒而跳过任何一步**：红面是**先写测试**在未改的源码上跑出来的（不 stash、不 reorganize），
+绿面是改完后同一支模块再跑一遍；`timed_path_untouched=false` 是对着 `GATE_TIMED_ROOTS` 和 `git diff` 现看的；
+`changed_files` 是五个门禁件落盘之后现算的。

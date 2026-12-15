@@ -1,0 +1,91 @@
+{
+  "run_id": "045602",
+  "cycle": "045602",
+  "base_sha": "95232118eec702b38770cc899fe82a3aa8cf59ee",
+  "branch": "bench-dev-improved-045602-agent1",
+  "lane_count": 8,
+  "kind": "no_gate",
+  "turn": 1,
+  "decision": "rejected",
+  "passed": false,
+  "perf_index": 1.0,
+  "b8_tok_s": 78.7643590802359,
+  "b8_basis": "unchanged at v011's frozen level: accepted v011 level = benchmarks/ledger/033005.json metrics.decode_b8.candidate.primary_tok_s 78.7643590802359. No timing ran this cycle -- perf_index 1.0 is NOT MEASURED, not parity -- because the change is a projection in the HTTP layer that the gate harness never imports, and because every lane that measured a ceiling this round came in far under the bar (best: lane 1's b8 permute at 1.039 on that case alone = perf_index 1.0125).",
+  "tl_approval": "APPROVED:045602-l7-chat-message-name",
+  "tl_signoff": "REJECTED",
+  "approved_proposal": "045602-l7-chat-message-name",
+  "approved": {
+    "id": "045602-l7-chat-message-name",
+    "lane": "correctness / HTTP surface (lane 7)",
+    "one_variable": "Whether `_apply_chat_template` copies a supplied `ChatMessage.name` into the message dict it hands to `tokenizer.apply_chat_template`, and into the plain-transcript fallback, conditional on presence (mini_vllm/server/api_server.py:185 -> `_message_as_dict`, :196 -> the fallback line). Nothing else about the request changes: sampling params, the prompt-length guards, the status codes, the SSE frame shape and the timed path are untouched. A named message therefore reaches the template with `name`, a nameless message keeps byte-identical dicts (no `name: None` key), and a template that never mentions `name` renders exactly what it rendered before.",
+    "reason": "Approved because it is the only filing this round whose wrong behaviour (a) is reachable right now by an ordinary OpenAI-shaped chat request through both shipped chat doors, (b) answers 200 with a body that silently discards what the client asked the model to see, and (c) has a deterministic red proof: 8 of the module's 12 ids fail on the base bytes and all 12 pass after the projection copies `name`. It is the same class of defect the repo already ruled on in 143001 (min_tokens): a field the schema declares and the engine would honour must not be dropped by the HTTP layer. Lane 8 (record_ledger's G3 ignores failure_reasons) is the strongest runner-up with its fix and its zero blast radius already measured, and lane 6 is a two-line docs erratum; both are recorded verbatim in proposals.json. The five perf lanes all measured their own ceilings this round (1.0125 / 1.0182 / 1.000048 / 1.00025 / 1.0022), so none of them could have spent a gate on anything but a priced rejection.",
+    "landed": {
+      "files": [
+        "mini_vllm/server/api_server.py",
+        "tests/test_api_server_chat_message_name.py",
+        "docs/CYCLE_RUNBOOK.md"
+      ]
+    },
+    "scope_narrowed_from_filing": "Only the projection is fixed. `name` is copied when present and never invented: a nameless message keeps exactly today's dict, so templates that branch on `'name' in message` cannot change behaviour for existing clients, and a template that never mentions `name` renders identically. No other declared field is touched, and the `chat_template_kwargs` TypeError retry keeps the same dicts by construction (pinned)."
+  },
+  "filed": [
+    "045602-l1-linear-permute-closed",
+    "045602-l2-attn-kv-double-write-closed",
+    "045602-l3-sched-ceiling-closed",
+    "045602-l4-memory-ceiling-closed",
+    "045602-l5-sampling-tail-closed",
+    "CD2-E1",
+    "045602-l7-chat-message-name",
+    "045602-l8-ledger-g3-reasons"
+  ],
+  "abstained": [
+    "045602-l1-linear-permute-closed",
+    "045602-l2-attn-kv-double-write-closed",
+    "045602-l3-sched-ceiling-closed",
+    "045602-l4-memory-ceiling-closed",
+    "045602-l5-sampling-tail-closed"
+  ],
+  "viable_not_approved": [
+    "CD2-E1",
+    "045602-l8-ledger-g3-reasons"
+  ],
+  "duplicates": [
+    "045602-l3-sched-ceiling-closed (_finish_reason length-before-stop is already cycle 052121 on bench-dev-improved-052121-agent1)"
+  ],
+  "failure_reasons": [],
+  "one_variable": "Whether `_apply_chat_template` copies a supplied `ChatMessage.name` into the message dict it hands to `tokenizer.apply_chat_template`, and into the plain-transcript fallback, conditional on presence (mini_vllm/server/api_server.py:185 -> `_message_as_dict`, :196 -> the fallback line). Nothing else about the request changes: sampling params, the prompt-length guards, the status codes, the SSE frame shape and the timed path are untouched. A named message therefore reaches the template with `name`, a nameless message keeps byte-identical dicts (no `name: None` key), and a template that never mentions `name` renders exactly what it rendered before.",
+  "main_touched": false,
+  "timed_path_untouched": false,
+  "timed_path_note": "timed_path_untouched is false because the diff contains mini_vllm/server/api_server.py, which is under the GATE_TIMED_ROOTS prefix 'mini_vllm'. It is false by the rule's own definition, not because the timed path changed: benchmarks/bench_gate.py drives LLMEngine.step() and mini_vllm/__init__.py does not export the server package.",
+  "timed_path_proof": "timed_path_proof.json",
+  "test_suite": {
+    "command": "python -m pytest -q",
+    "passed": 5158,
+    "failed": 0,
+    "xfailed": 1,
+    "baseline_passed": 5146,
+    "new_test_ids": 12,
+    "artifact": "benchmarks/results/gates/045602/pytest.json"
+  },
+  "changed_files": [
+    "benchmarks/ledger/045602.json",
+    "benchmarks/results/GATE_REGISTRY.md",
+    "benchmarks/results/PERF_TREND.md",
+    "benchmarks/results/dashboard/dashboard.json",
+    "benchmarks/results/dashboard/index.html",
+    "benchmarks/results/dashboard/ledger-index.json",
+    "benchmarks/results/dashboard/live-cycles-data.js",
+    "benchmarks/results/dashboard/live.html",
+    "benchmarks/results/figs/perf_trend.svg",
+    "benchmarks/results/gate_registry.json",
+    "benchmarks/results/gates/045602/no_gate.json",
+    "benchmarks/results/gates/045602/proposals.json",
+    "benchmarks/results/gates/045602/proposals_decision.json",
+    "benchmarks/results/gates/045602/pytest.json",
+    "benchmarks/results/gates/045602/timed_path_proof.json",
+    "docs/CYCLE_RUNBOOK.md",
+    "mini_vllm/server/api_server.py",
+    "tests/test_api_server_chat_message_name.py"
+  ],
+  "reason": "no_gate: zero-tok/s correctness fix on the chat prompt builder -- ChatMessage.name now reaches the chat template on both doors. perf_index 1.0 means NOT MEASURED, not parity: no gate and no benchmark ran, and no timing change is claimed or needed."
+}

@@ -1,0 +1,23 @@
+{
+  "run_id": "045602",
+  "timed_roots": [
+    "mini_vllm",
+    "benchmarks/bench_gate.py",
+    "scripts/run_gate.py",
+    "benchmarks/golden"
+  ],
+  "timed_path_untouched": false,
+  "timed_path_intersection": [
+    "mini_vllm/server/api_server.py"
+  ],
+  "why_false_is_honest": "mini_vllm/server/api_server.py is under the GATE_TIMED_ROOTS prefix 'mini_vllm', so the flag is false by the rule's own definition even though the module is never imported by the timed path: benchmarks/bench_gate.py drives LLMEngine.step() and mini_vllm/__init__.py does not export the server package.  The single hit for 'mini_vllm.server' outside mini_vllm/server/ is a comment at mini_vllm/engine/llm_engine.py:115.",
+  "import_witness": {
+    "grep": "grep -rn 'mini_vllm.server' benchmarks/ scripts/run_gate.py mini_vllm/engine/",
+    "hits": 1,
+    "hit": "mini_vllm/engine/llm_engine.py:115 (comment)",
+    "benchmarks_mentions_of_chat_template": 0
+  },
+  "base_sha": "95232118eec702b38770cc899fe82a3aa8cf59ee",
+  "head_sha": "6deb1cbe76899c07c719b86bc7dbd43e338d5b06",
+  "diff_stat": "mini_vllm/server/api_server.py             |  28 ++++-\n tests/test_api_server_chat_message_name.py | 193 +++++++++++++++++++++++++++++\n 2 files changed, 219 insertions(+), 2 deletions(-)"
+}

@@ -7,7 +7,7 @@
 
 - 最近 accepted：`033005`，perf_index **1.100**
 - 累计 accepted 倍数（几何链乘，非端到端）：**2.837×**——11 版逐轮同轮 ABBA 比值连乘，非端到端 A/B；端点实测 2.01×（95% CI 1.90–2.11，gates/204001）
-- accepted / 总轮次：**11 / 1249**
+- accepted / 总轮次：**11 / 1250**
 - 最新 B1：**15.94 tok/s**；B8：**78.76 tok/s**；prefill512 TTFT：**902 ms**
 
 ## perf_index 曲线
@@ -1346,6 +1346,7 @@ TL 批的是 `lane7-030321-row-dependent-decode-panel-count`：把 `mini_vllm/la
 | 1247 | `122819` | 2026-12-15T13:02:10 | rejected | 1.000 | — → — | — → — | — → — | None/None | Zero-tok/s correctness round: the approved unit is a swallowed exception in the chat-template helper, so there is no variable to measure and no gate to run. mini_vllm/server/api_server.py _apply_chat_template wrapped apply_chat_template in a try whose TypeError arm retried without kwargs inside a nested 'except Exception: pass' and whose final 'except Exception: pass' swallowed everything else, and every path then returned a plain 'role: content\n' transcript plus 'assistant: '. The comment claimed the narrow contract that only tokenizers without a chat template take that fallback, but the code never consulted tokenizer.chat_template, so a Jinja error, a template that rejects a tool role or a content-part list, and a genuine TypeError all became a 200 whose completion was generated from a prompt with no template scaffolding, no BOS/EOS and no generation marker; create_chat_completion tokenises that transcript with add_special_tokens=False, so an instruct checkpoint silently answers a question the caller never asked and finish_reason still looks normal. The fix consults chat_template only inside the exception paths: a tokenizer that has a template re-raises, a tokenizer without one still gets the byte-identical transcript, and the kwargs retry is unchanged when it succeeds. The raise happens before StreamingResponse is constructed, so unhandled_error_handler turns it into the typed 500 server_error envelope on both transports, with no 200 SSE status line already committed. It cannot move perf_index: the edit is inside a request-admission helper that runs once per HTTP request, before the engine sees a token, it adds one getattr and one attribute test on the exception path only, and it changes no arithmetic, no kernel, no scheduler decision and no configuration default. No gate ran and no benchmark tier was re-run; full suite green with the gate directory absent, evidence audit PASS. |
 | 1248 | `130801` | 2026-12-15T13:43:37 | rejected | 1.000 | — → — | — → — | — → — | None/None | no_gate: zero-tok/s correctness guard in _cache_view; perf_index 1.0 means NOT MEASURED |
 | 1249 | `135806` | 2026-12-15T14:29:30 | rejected | 1.000 | — → — | — → — | — → — | None/None | no_gate: zero-tok/s correctness guard on SamplingParams.stop_token_ids at the engine door; perf_index 1.0 means NOT MEASURED |
+| 1250 | `045602` | 2026-12-16T05:25:54 | rejected | 1.000 | — → — | — → — | — → — | None/None | no_gate: zero-tok/s correctness fix -- ChatMessage.name now reaches the chat template on both chat transports; perf_index 1.0 means NOT MEASURED, not parity |
 
 ## 读图规则
 

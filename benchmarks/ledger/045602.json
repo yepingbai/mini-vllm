@@ -1,0 +1,49 @@
+{
+  "schema_version": 1,
+  "run_id": "045602",
+  "created_at": "2026-12-16T05:25:54+0800",
+  "branch": "bench-dev-improved-045602-agent1",
+  "proposal_id": "045602-l7-chat-message-name",
+  "agent": "agent1",
+  "tl_approval": "APPROVED:045602-l7-chat-message-name",
+  "tl_signoff": "REJECTED",
+  "decision": "rejected",
+  "reason": "no_gate: zero-tok/s correctness fix -- ChatMessage.name now reaches the chat template on both chat transports; perf_index 1.0 means NOT MEASURED, not parity",
+  "notes": "full suite 5158 passed / 1 xfailed with benchmarks/results/gates/045602 absent (= base 5146 + the new module's 12 ids); red proof 8 of 12 ids failed on the base bytes; both chat doors pinned",
+  "kind": "no_gate",
+  "config": null,
+  "provenance": null,
+  "rounds": null,
+  "model": {
+    "path": null,
+    "sha256": null
+  },
+  "gate_artifact": "benchmarks/results/gates/045602/no_gate.json",
+  "perf_index": 1.0,
+  "candidate": null,
+  "baseline": null,
+  "metrics": null,
+  "accuracy": {
+    "passed": null,
+    "exact": null,
+    "total": null,
+    "token_agreement": null,
+    "mode": null,
+    "git_commit": null,
+    "model_sha256": null,
+    "golden_sha256": null,
+    "invalid_token_ids": null
+  },
+  "failure_reasons": [],
+  "gates": {
+    "G0_scope": true,
+    "G1_tests": true,
+    "G2_accuracy": false,
+    "G3_performance": false,
+    "G4_reproducibility": null,
+    "G5_review": false,
+    "G6_merge": false
+  },
+  "main_touched": false,
+  "gate_duration_s": null
+}

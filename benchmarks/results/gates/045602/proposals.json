@@ -1,0 +1,104 @@
+{
+  "run_id": "045602",
+  "cycle": "045602",
+  "base_sha": "95232118eec702b38770cc899fe82a3aa8cf59ee",
+  "branch": "bench-dev-improved-045602-agent1",
+  "dispatched": 8,
+  "returned": 8,
+  "no_proposal_returned": [],
+  "note": "Eight read-only lanes were dispatched in one message; 8/8 returned structured JSON. Entries are the lanes' own findings, transcribed without re-ranking; five lanes measured themselves closed, two are carried forward as viable-not-approved, and one was approved.",
+  "lanes": [
+    {
+      "id": "045602-l1-linear-permute-closed",
+      "role": "linear/GEMM (read-only)",
+      "verdict": "closed",
+      "viable": false,
+      "finding": "The one unmeasured defect in this lane is the rows>1 panel-output permute at mini_vllm/layers/linear.py:116-119, which materialises a strided copy of 15.87 MB per step (11.01 MB body + 4.86 MB head) instead of writing panels into the final layout. It is b8-only (reshape is a free view at rows==1, stride (64,64,1), and strided at rows=2/8, stride (128,64,1)/(512,64,1)), and its fix space is measured exhausted: torch.bmm(out=permuted view) leaves the BLAS path (52.28 ms vs 17.87 ms for the head) and 4x torch.mm into strided column slices is 66.01 ms, both exact and both 3-4x slower than the copy they would remove.",
+      "arithmetic": "Measured cost of the copy: body 56.21 -> 57.99 ms over 28 real layers plus the 4-panel head 17.87 -> 19.93 ms = 3.83 ms/step = 3.8% of the 101.3 ms in-situ b8 step, so r_b8 <= 1.039 and perf_index <= 1.0125 with b1/prefill flat. Realistic value is lower: a contiguous copy of the same traffic beside the same bmm costs 0.74 ms, so only ~2.4 ms is attributable to the strided kernel. The single-case bar needs 1.0927 (b8 -8.5% = 8.58 ms); this is 4.4x short. Lane ceiling with both levers granted (1.0285*1.038*1.002) = 1.0227 < 1.03.",
+      "recommendation": "abstain; record that b8 body linear is compute-bound at 125-129.6 GFLOP/s against a measured 139.2 GFLOP/s M=8 sgemm platform (its 31-35 GB/s is a consequence, not a cause), and that the head lever (4->8 panels, 14.12 -> 11.17 ms, 16 flat at 11.24 ms) remains the closed door."
+    },
+    {
+      "id": "045602-l2-attn-kv-double-write-closed",
+      "role": "attention/KV cache (read-only)",
+      "verdict": "closed",
+      "viable": false,
+      "finding": "After the dense decode mirror shipped (ledger 172002), the remaining attn-kv work in b8 decode is a duplicate KV write: attention.py:76-77 scatters the 8 new rows into the paged cache and attention.py:100-101 writes the identical rows into the mirror, while decode then reads only the mirror (attention.py:338-344). Skipping the paged scatter for mirror-covered rows, with a flush before every paged read, is the last implementable single variable in the lane -- and it is priced closed.",
+      "arithmetic": "Generous ceiling: the 133419 write segment is store 5.33 ms of a 100.96 ms shipped b8 step, so r_b8 <= 1.0557; the conservative price is the measured 0.778 ms/step for the 56 index_copy_ calls, so r_b8 <= 1.0078. r_b1 = 1.000 structurally (the mirror never arms at batch 1, model_runner.py:433-438, and b1's read is already zero-copy), r_pre = 1.000 exactly (512 > 160-token stride, plan_kv_mirror bails at model_runner.py:461-462). perf_index <= 1.0182 generous / 1.0026 conservative. Granting b1 its whole attention+store block too caps r_b1 at 1.0217, so the union of every write-side and b1-attention lever is 1.0256 < 1.03, while the single-case route needs 8.58 ms of a component that is at most 5.33 ms generous / 0.78 ms measured.",
+      "recommendation": "abstain; do not spend a gate, and record that a skipped paged write is only sound with flushes before _rebuild_mirror_row, row release, prefix-cache reuse and every other reader -- high correctness risk for a reward bounded at 1.0182."
+    },
+    {
+      "id": "045602-l3-sched-ceiling-closed",
+      "role": "scheduler/prefill (read-only)",
+      "verdict": "closed",
+      "viable": false,
+      "finding": "Scheduler and block-manager work cannot move any of the three gate cases: at gate geometry the entire schedule() call costs 0.0020-0.0170 ms against 63-904 ms steps. The structural levers are unreachable rather than small -- no case can drop a forward pass (max_tokens and golden are fixed), no case has mid-run arrivals, and no case chunks (budget 2048 >= 512 and 8x128 = 1024), so the chunk-only streak and the waiting+running fairness guard are dead code on the scored path.",
+      "arithmetic": "If schedule()+postprocess() were FREE: decode_b1 (63.15 ms step, 0.00198 ms sched) +0.0031%, decode_b8 (96.63 ms step, 0.00803 ms) +0.0083%, prefill_512 (903.68 ms ttft, 0.01700 ms) +0.0030% => perf_index = 1.000048 against a 1.03 bar, short by ~625x.",
+      "recommendation": "abstain; if a future cycle sees >=1% attributable to scheduling, reopen with an 80-rep re-measurement and a stubbed-scheduler negative control."
+    },
+    {
+      "id": "045602-l4-memory-ceiling-closed",
+      "role": "memory/capacity (read-only)",
+      "verdict": "closed",
+      "viable": false,
+      "finding": "KV capacity derivation, preemption, block reuse and the per-step host tensor constructions in prepare_decode/prepare_block_tables are all outside the gate's reach. The gate pins num_kvcache_blocks=256 and block_size=32 (bench_gate.py:226-227), so the auto-sizing branch never executes, and occupancy after 16 decode tokens is 5/256 (b1), 40/256 (b8), 17/256 (prefill): replaying the BlockManager, the pool absorbs 8049/881/7665 further decode steps before the first can_append failure, so preemption is structurally unreachable on every scored case.",
+      "arithmetic": "The only hoistable per-step work is 24.47 us (b1) / 32.52 us (b8) = 0.0386% / 0.0326% => r_b1 1.00039, r_b8 1.00033, r_pre 1.00000, perf_index ceiling 1.00025, and a strict subset of the already-closed 0.504 ms host tail (CLOSED_DOORS.md:11, ceiling 1.0081*). Pool resizing moves no faulted page: torch.empty of the 1792 MiB cache raises VmRSS by 0 MiB, and writing the 40 blocks b8 actually uses costs +6.6 MiB.",
+      "recommendation": "abstain; reopen only if kv_cache_usage crosses ~0.95 on a scored case, preemptions > 0, or a scored block table exceeds 1/8 of the pool. Flag for whoever does: _handoff_hash (block_manager.py:94) is a 188 us/seq O(num_blocks) scan that only stays invisible because the gate never frees mid-run."
+    },
+    {
+      "id": "045602-l5-sampling-tail-closed",
+      "role": "decode/sampling (read-only)",
+      "verdict": "closed",
+      "viable": false,
+      "finding": "The gate never constructs IncrementalDetokenizer (it is built only in LLMEngine.generate and async_engine), so detokenizer.py is off the scored path entirely; what remains is the greedy fast path, where temperature=0 makes logits.float() + logits.argmax the whole of Sampler.forward. Measured on this box: 252.9 us at B=1 and 257.6 us at B=8, of which torch.argmax alone is 237.3/242.4 us.",
+      "arithmetic": "Zeroing BOTH files is the theoretical max: 252.9 us of a 61.93 ms b1 step => r_b1 1.0041, r_b8 1.0024, r_pre 1.0002 => perf_index <= 1.0022, which is the already-audited whole-tail ratio 1.0040 restated. Even swapping torch.argmax (211-242 us/row) for the cheapest measured alternative (numpy, 20.3 us) recovers 0.31% on b1 and 0.22% on b8, i.e. 1/14th of the both-decode requirement.",
+      "recommendation": "abstain; the fixed cost is real (0.4% of a step) but the lane's entire headroom was already spent by the 1.0040 tail measurement."
+    },
+    {
+      "id": "CD2-E1",
+      "role": "benchmark methodology / docs (read-only)",
+      "verdict": "docs errata, viable but not approved this round",
+      "viable": true,
+      "finding": "docs/CLOSED_DOORS.md:25 (#15) restates the 1.03 bar as \"b1 <= 51.16 ms, cut 4.74 ms = 28.1% of the 16.9 ms small-op class\", but that triple is derived from the round's in-run probe step 55.9 ms (gates/063015/b1_headroom.json:39), not from the gate's own b1 anchor 63.4455 ms that #15's own ceiling and rows #5/#11/#14 use. On the gate anchor the same identity gives b1 <= 58.0616 ms and a cut of 5.3839 ms (= 31.9% of the 16.9 ms class). Arithmetic-only; the door stays closed, and closed by a wider margin than the doc claims.",
+      "arithmetic": "63.4455 / 1.092727 = 58.06162; 63.4455 - 58.0616 = 5.38388; 5.3839 / 16.9 = 31.857%. The doc's 51.16 reproduces only as 55.9 / 1.092727 = 51.156 and 55.9 - 51.156 = 4.744, which is what identifies the stale anchor rather than a typo. docs/CYCLE_RUNBOOK.md:23999 already carries the correct identity in-repo: \"r = 1.03^3 = 1.092727: b1 要减 5.3839 ms (/63.4455)\".",
+      "recommendation": "defer to its own round: two lines of docs, no runtime effect, and it must not be mixed with a code variable. Recorded verbatim as viable-not-approved; PERF_TREND.md:358 repeats 51.16/4.74 but is generated append-only from ledger/*.json and must stay verbatim."
+    },
+    {
+      "id": "045602-l7-chat-message-name",
+      "role": "correctness / HTTP surface (read-only)",
+      "verdict": "approved",
+      "viable": true,
+      "finding": "`ChatMessage.name` is a declared, typed field of the request schema (mini_vllm/server/protocol.py:36), but the single place the prompt is built copies only `role` and the flattened content (api_server.py:185), so a chat request that names its participant is answered 200 with a prompt byte-identical to the same request without the name. Both chat transports consume that one prompt (:702-708 stream, :710-716 collect), so streaming and non-streaming agree with each other and both ignore the field; the no-template fallback transcript (:196) dropped it too. The repo's own precedent is the `min_tokens` round (143001), where a declared-but-unconsumed field was ruled a defect and wired through.",
+      "arithmetic": "Zero tok/s by construction: the change sits before the tokenizer in the HTTP layer, which the gate never imports (benchmarks/ contains no chat_template reference and the only mini_vllm.server hit outside the package is a comment at llm_engine.py:115). No perf_index is claimed or needed; this is a no_gate correctness round.",
+      "recommendation": "approve; it is the only filing this round whose wrong behaviour is reachable right now by an ordinary OpenAI-shaped request through both shipped chat doors, returns a 200 body that discards what the client asked the model to see, and has a deterministic red proof (8 of 12 new ids fail on the base bytes)."
+    },
+    {
+      "id": "045602-l8-ledger-g3-reasons",
+      "role": "release engineering / bookkeeping (read-only)",
+      "verdict": "viable, not approved this round",
+      "viable": true,
+      "finding": "record_ledger.py:577 derives G3_performance from the artifact's `passed` alone while the same artifact's failure_reasons are copied verbatim into the row (:662). run_gate.py:349-351 defines a gate pass as 'no failure reason at all', and record_ledger already lets a reason outrank a claim for every other gate (G1 refusal :617-621, G2 :336-338, G4 :129-135); G3 is the only square whose derivation can contradict the artifact it just read. Reproduced live through the public CLI: passed=True with failure_reasons ['perf_index=0.994<1.03'] records decision accepted, G3_performance true, and copies the reason into the row.",
+      "arithmetic": "Blast radius measured on this tree: 71 comparison.json -- the new predicate differs on 0; 1249 ledger/*.json -- 0 rows would differ. The predicate is `perf_ok = comparison.get('passed') is True and not (comparison.get('failure_reasons') or [])` evaluated BEFORE :575 appends accuracy_unbound:*; the naive post-:575 placement manufactures a new A12 ERROR (gate_passed row False vs artifact True) and is pinned by a test.",
+      "recommendation": "strongest runner-up: fix specified, blast radius zero on archived bytes. Deferred because it is a writer-side tool change rather than a request the shipped server answers wrongly, and because a round that edits the recorder cannot be reviewed by the recorder's own output."
+    }
+  ],
+  "changed_files": [
+    "benchmarks/ledger/045602.json",
+    "benchmarks/results/GATE_REGISTRY.md",
+    "benchmarks/results/PERF_TREND.md",
+    "benchmarks/results/dashboard/dashboard.json",
+    "benchmarks/results/dashboard/index.html",
+    "benchmarks/results/dashboard/ledger-index.json",
+    "benchmarks/results/dashboard/live-cycles-data.js",
+    "benchmarks/results/dashboard/live.html",
+    "benchmarks/results/figs/perf_trend.svg",
+    "benchmarks/results/gate_registry.json",
+    "benchmarks/results/gates/045602/no_gate.json",
+    "benchmarks/results/gates/045602/proposals.json",
+    "benchmarks/results/gates/045602/proposals_decision.json",
+    "benchmarks/results/gates/045602/pytest.json",
+    "benchmarks/results/gates/045602/timed_path_proof.json",
+    "docs/CYCLE_RUNBOOK.md",
+    "mini_vllm/server/api_server.py",
+    "tests/test_api_server_chat_message_name.py"
+  ]
+}
