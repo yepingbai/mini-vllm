@@ -1,9 +1,9 @@
 {
- "generated_at": "2026-12-16T07:37:22+0800",
+ "generated_at": "2026-12-16T07:37:43+0800",
  "git": {
   "branch": "bench-dev-improved-063518-agent1",
-  "head_sha": "c577aa17",
-  "head_subject": "cycle 063518: a no-gate row and the witness it points at must be one claim (no_gate)"
+  "head_sha": "6f185d7d",
+  "head_subject": "cycle 063518: the docs quartet claim pins the count, not a duration"
  },
  "summary": {
   "cycles": 1250,
