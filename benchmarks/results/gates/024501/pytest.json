@@ -15,5 +15,13 @@
  "passed": 5152,
  "raw": "5152 passed, 1 xfailed, 1 warning in 1345.64s (0:22:25)",
  "skipped": 0,
- "xfailed": 1
+ "xfailed": 1,
+ "published": {
+  "final_head": "b30b084acdfd21179a74fd7bf602a214464fb961",
+  "final_tree": "d35991228f8bf1d05a4f704e219111231560b25d",
+  "refs_containing": [
+   "refs/heads/bench-dev-improved-024501-agent1"
+  ],
+  "contract": "run-tree-sha/1"
+ }
 }
