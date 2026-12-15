@@ -47,8 +47,8 @@
  "skipped": 0,
  "xfailed": 1,
  "published": {
-  "final_head": "1b076e2eb183f2ed34f450b16b1171634e880368",
-  "final_tree": "27467636ae272508304475fb7ab4338e315dc9af",
+  "final_head": "35adfba52cf6021b3b0e3fd9989be019846a0254",
+  "final_tree": "501dbd8120cdb8ddcd1a69c4f795c4ce776ea3bc",
   "refs_containing": [
    "refs/heads/bench-dev-improved-035816-agent1",
    "refs/remotes/origin/bench-dev-improved-035816-agent1"
