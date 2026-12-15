@@ -1,9 +1,9 @@
 {
- "generated_at": "2026-12-16T04:50:18+0800",
+ "generated_at": "2026-12-16T04:50:33+0800",
  "git": {
   "branch": "bench-dev-improved-035816-agent1",
-  "head_sha": "ae34718b",
-  "head_subject": "cycle 035816: stream_options.include_usage must be a real boolean (no_gate)"
+  "head_sha": "1b076e2e",
+  "head_subject": "wip: stamp published.final_head for cycle 035816 (post-commit)"
  },
  "summary": {
   "cycles": 1250,
