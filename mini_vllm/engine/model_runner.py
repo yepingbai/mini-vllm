@@ -33,6 +33,49 @@ _WIDE_PREFILL_MIN_TOKENS = 256
 _SEED_MASK = (1 << 63) - 1
 
 
+def mask_undecodable_logits(logits: torch.Tensor, vocab_bound: int) -> torch.Tensor:
+    """Remove the token ids the tokenizer cannot name from the sampler's support.
+
+    ``vocab_bound`` is ``token_id_upper_bound(config.vocab_size, tokenizer)``,
+    the exclusive bound the engine already uses for every *input* id: Qwen3-0.6B
+    ships a 151936-row embedding table while its tokenizer names 151669 tokens,
+    so ids in ``[151669, 151936)`` embed happily, are representable as vectors and
+    can therefore win an argmax, but ``convert_ids_to_tokens`` maps them to
+    ``None`` and ``decode`` returns ``''``.  A sampled dead id is appended like
+    any other, matches no stop id or eos, and the request runs to ``max_tokens``
+    answering ``finish_reason='length'`` with silently truncated text --
+    ``benchmarks/check_accuracy.py`` counts exactly that as an invalid token id.
+    Bounding the *output* side with the same number the *input* side already
+    honours makes the two agree.
+
+    In place, and one slice write per step: the columns outside the bound are set
+    to ``-inf`` and the named ones are not touched, so a row whose winner is
+    decodable samples bit-identically (masking cannot perturb a column it does
+    not write, and the argmax / softmax never reduces the written region with the
+    preserved one).  ``logits`` must be the freshly materialised LM-head output,
+    which both ``run_model`` paths return: the eager/prefill path returns
+    ``compute_logits(...)`` and the graph path applies the same LM head to
+    ``graph_vars['outputs'][:bs]``, so the write never lands on a graph buffer.
+
+    The write re-enters ``torch.inference_mode()`` on purpose: logits are
+    produced inside InferenceMode, so they are *inference* tensors, and torch
+    refuses in-place updates to those from outside the mode ("Inplace update to
+    inference tensor outside InferenceMode is not allowed").  ``run_model``
+    already calls this from inside its own InferenceMode region, which is where
+    the write is cheapest; the wrapper is what makes the helper safe to call
+    from anywhere else (a fresh tensor from a unit test, for instance).
+
+    A ``None`` bound (no tokenizer was available, e.g. a spawned
+    tensor-parallel worker) or one outside ``(0, logits.size(-1))`` masks
+    nothing, i.e. the pre-existing behaviour stays in force: neither shape can
+    mask a different set of columns than rank 0 does.
+    """
+    if vocab_bound is not None and 0 < vocab_bound < logits.size(-1):
+        with torch.inference_mode():
+            logits[:, vocab_bound:] = float("-inf")
+    return logits
+
+
 def mix_seed_with_step(seed: int, step: int) -> int:
     """Advance a seeded row's generator seed by one decode step.
 
@@ -62,10 +105,31 @@ class ModelRunner:
     MIRROR_MAX_LEN_DEFAULT = 160
     MIRROR_BUDGET_MB_DEFAULT = 300
 
-    def __init__(self, config: Config, rank: int = 0, event: Event | list[Event] | None = None):
+    #: Exclusive upper bound on the token ids this runner may sample, set by
+    #: ``__init__`` from the engine's tokenizer.  Declared at class level so a
+    #: partially built runner (``ModelRunner.__new__`` in the thread-pool tests,
+    #: which exercises ``run_model`` directly) masks nothing instead of raising.
+    vocab_bound: int | None = None
+
+    def __init__(
+        self,
+        config: Config,
+        rank: int = 0,
+        event: Event | list[Event] | None = None,
+        vocab_bound: int | None = None,
+    ):
         self.config = config
         self.hf_config = config.hf_config
         self.block_size = config.kvcache_block_size
+        # Exclusive upper bound on the ids this runner may sample.  The engine
+        # passes ``token_id_upper_bound(config.vocab_size, tokenizer)`` because
+        # only it owns the tokenizer.  ``None`` means "unknown", which masks
+        # nothing: the spawned tensor-parallel workers are built without a
+        # tokenizer and never sample, so they keep the pre-existing behaviour
+        # instead of guessing a bound.  No config field is read here -- the
+        # helper compares the bound against the logits width, so an unknown or
+        # out-of-range bound can only ever be a no-op, never a wrong mask.
+        self.vocab_bound = None if vocab_bound is None else int(vocab_bound)
         # A spawned TP worker imports mini_vllm fresh, so the class attribute is
         # still the module default (256) even though this runner uses
         # ``config.kvcache_block_size``. Publish it before warmup builds any
@@ -694,6 +758,18 @@ class ModelRunner:
 
     @torch.inference_mode()
     def run_model(self, input_ids: torch.Tensor, positions: torch.Tensor, is_prefill: bool) -> torch.Tensor:
+        # Mask inside the existing InferenceMode region rather than in ``run``:
+        # ``run_model`` is decorated, so logits are inference tensors that may
+        # only be written here, and re-entering the mode on the outside costs
+        # more than the write itself.
+        return mask_undecodable_logits(
+            self.forward_logits(input_ids, positions, is_prefill), self.vocab_bound
+        )
+
+    def forward_logits(
+        self, input_ids: torch.Tensor, positions: torch.Tensor, is_prefill: bool
+    ) -> torch.Tensor:
+        """One forward pass, returning the LM head's raw logits for ``seqs``."""
         if is_prefill or self.enforce_eager or input_ids.size(0) > 512:
             if not is_prefill:
                 return self.model.compute_logits(self.model(input_ids, positions))

@@ -56,7 +56,17 @@ class LLMEngine:
                 process.start()
                 self.ps.append(process)
                 self.events.append(event)
-        self.model_runner = ModelRunner(config, 0, self.events)
+        # The sampler may only emit ids this tokenizer can decode: the table has
+        # more rows than the tokenizer has names, and a sampled dead id decodes
+        # to ``''`` while the request keeps running.  The same bound already
+        # guards every input id (prompts and stop ids below), so rank 0 -- the
+        # only rank that samples -- is told the tokenizer's narrower number.
+        self.model_runner = ModelRunner(
+            config,
+            0,
+            self.events,
+            token_id_upper_bound(config.vocab_size, self.tokenizer),
+        )
         self.scheduler = Scheduler(config)
         self._exited = False
         atexit.register(self.exit)

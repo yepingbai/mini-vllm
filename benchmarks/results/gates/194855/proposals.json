@@ -1,0 +1,213 @@
+{
+ "run_id": "194855",
+ "base_sha": "95232118eec702b38770cc899fe82a3aa8cf59ee",
+ "branch": "bench-dev-improved-194855-agent1",
+ "lane_count": 8,
+ "proposals": [
+  {
+   "proposal_id": "194855-l1-abstain-scheduler-null",
+   "lane": "scheduling/batching (lane 1)",
+   "verdict": "abstain",
+   "hypothesis": "ABSTAIN. The scheduling/batching surface has no gate-reachable defect and no measurable headroom: every defect class named in the brief (unaccounted step, preempt bookkeeping, free-block/hash leak, block_size/limit off-by-one) is already repaired and pinned by tests, and the whole host scheduling+postprocess cost is 4.1e-4 of the b1 step, 208x too small to move perf_index to 1.0927. Confirms, and narrows, the round's null: deleting 100% of host scheduling+postprocess yields index 1.000233 (+0.023%), 391x short of the required +9.27%.",
+   "single_variable": "None changed — no repo variable is modified; this round is an arithmetic abstention on the scheduler/block_manager surface.",
+   "files": [],
+   "expected_effect": "0 tok/s, not measurable. Arithmetic: 0.0259/63.4455 = 4.082e-4 (0.0408% of step) -> b1 ratio 1.000408; 0.0259/99.69 = 2.598e-4 -> b8 1.000260; 0.0259/876.6 = 2.955e-5 -> prefill 1.000030; index = (1.000408*1.000260*1.000030)^(1/3) = 1.000233. Even the entire post-LM-head tail 0.504 ms gives only (1.00800*1.00508*1.000575)^(1/3) = 1.00455. To reach 1.0927 the b1 step must fall to 63.4455/1.0927 = 58.06 ms, i.e. -5.382 ms/step = 207.8x the whole measured host tail and 10.7x the whole post-head tail. No admission pressure to exploit: gate needs ceil(144/32)=5 blocks/seq, b8 = 40 of 256 blocks (216 free, 84%), prefill_512 = 17 of 256; preemption/guard paths are not exercised at this config.",
+   "risk": "Zero. No file is touched, no behaviour changes, no gate run; the only risk is opportunity cost — the 1.0927 bar must be sought outside this lane (the 0.504 ms post-head tail at b1 is the largest remaining host item, and argmax 0.217 ms of it is mandatory).",
+   "test_plan": "No new test (abstention). Existing coverage that forecloses the four defect classes, read at this base: tests/test_scheduler_unaccounted_step.py::test_a_dropped_prefill_is_reprefilled_not_decoded, ::test_a_dropped_decode_is_reprefilled_from_the_cached_prefix; tests/test_scheduler_preempt_detach.py::test_preempt_detaches_the_sequence_before_requeueing; tests/test_scheduler_tail_preempt.py::test_kv_exhaustion_evicts_the_running_tail_not_the_requesting_head; tests/test_scheduler.py::test_prefill_streak_resets_when_a_step_is_dropped, ::test_prefill_streak_guard_yields_to_a_block_starved_resident, ::test_max_num_seqs_counts_resident_running, ::test_chunked_prefill_head_is_charged_against_max_num_seqs, ::test_too_small_kv_cache_raises_helpful_error; tests/test_prefix_cache_free_path_handoff.py::test_freed_owner_hands_its_hash_to_a_live_twin; tests/test_prefix_index_ownership.py::test_recycled_block_retracts_its_prefix_hash; tests/test_block_manager.py::test_block_size_one_allocates_one_block_per_decode_token, ::test_can_allocate_refuses_when_a_shared_prefix_still_does_not_fit. If a later round wants a landing anyway, the only honest gate-free repair I found is out of scope here: the prefill-streak guard is vacuous when the KV pool is tight (scheduler.py:86-93 requires num_free_blocks >= sum(blocks_needed)), and the decode pass can raise 'KV cache is too small' (scheduler.py:166-179) after self-preemption — both unreachable at 256 blocks vs 40 needed, so neither is proposed.",
+   "evidence": [
+    "mini_vllm/engine/scheduler.py:76-145 (pass 1 admission/num_active/streak accounting; no leak: blocks are allocated only for a sequence that is immediately scheduled)",
+    "mini_vllm/engine/scheduler.py:147-182 (decode pass, preempt-then-recheck loop; preempted seq is dequeued before requeue, order restored by extendleft(reversed(...)))",
+    "mini_vllm/engine/scheduler.py:184-212 (_requeue_unaccounted: dropped step deallocates + re-prefills, streak reset — the 'unaccounted step' defect is already repaired)",
+    "mini_vllm/engine/scheduler.py:214-231 (preempt detaches from running/waiting before appending to waiting — double-scheduling defect already repaired)",
+    "mini_vllm/engine/scheduler.py:247-274 (postprocess hashes before advancing num_cached_tokens, zeroes num_scheduled_tokens; the 0.0259 ms/step site)",
+    "mini_vllm/engine/block_manager.py:141-161 (can_allocate: last block never shared, charged num_new_blocks vs free list — matches allocate's consumption)",
+    "mini_vllm/engine/block_manager.py:163-189 (allocate cached-evicted path keeps hash/KV; deallocate is idempotent via block_table.clear())",
+    "mini_vllm/engine/block_manager.py:191-215 (_needs_new_block uses (len(seq)-1)//block_size+1, correct because a decode writes at index len(seq)-1; block_size==1 covered by test)",
+    "mini_vllm/engine/block_manager.py:217-231 (hash_blocks chains from block_table[start-1].hash; start>0 implies that block is complete, so hash != -1)",
+    "mini_vllm/config.py:36-46 (defaults max_num_batched_tokens=16384, max_num_seqs=512, kvcache_block_size=256)",
+    "benchmarks/bench_gate.py:217-229 (gate engine: max_model_len=2048, max_num_seqs=16, max_num_batched_tokens=2048, kvcache_block_size=32, num_kvcache_blocks=256, prefix caching on)",
+    "benchmarks/bench_gate.py:235-245 (cases: decode_b1 128-token prompt/16 tokens, decode_b8 8x128/16, prefill_512 512/1; golden.json lengths probed: [128], [128]*8, 512)",
+    "mini_vllm/engine/llm_engine.py:144-167 (step(): schedule -> forward -> postprocess; num_tokens = +prefill tokens / -len(seqs) for decode)"
+   ]
+  },
+  {
+   "proposal_id": "194855-l2-mirror-prefill-detach",
+   "lane": "attention-kv",
+   "verdict": "file",
+   "hypothesis": "The mirror's prefill TTFT regression (+0.4-0.7%) is NOT intrinsic to the design: plan_kv_mirror() excludes batch-1 decode (model_runner.py:433-438) and ragged decode (439-448) but never excludes prefill, so every prefill token is also written twice into the dense mirror (model_runner.py:455-457, 513-517 -> attention.py:142-143 -> attention.py:96-107 two index_copy_). The mirror is a pure read cache for decode, so the prefill fill can be dropped and the row built lazily by the already-existing _rebuild_mirror_row() (model_runner.py:471-473, 395-415) on the first decode step that actually reads it.",
+   "single_variable": "plan_kv_mirror(): return early (plan=None) when is_prefill is true, i.e. skip store_kvcache's mirror_index during prefill; paged scatter, block tables and the decode mirror path are untouched.",
+   "files": [
+    "mini_vllm/engine/model_runner.py"
+   ],
+   "expected_effect": "0 tok/s (no change to b1 63.4455 or b8 99.69 ms/step); -3.5..-6.1 ms on the 876.6 ms TTFT only, i.e. r_pre 1.0000 instead of ~1.005. Mirror's own ceiling with the prefill cost fully removed is (1x1.0901x1)^(1/3)=1.0292, and even zero-cost lazy rebuild lands at 1.0289-1.0292 (one 28-layer prefix gather+copy charged to one decode step, ~+0.06 ms amortized at n>=100 => r_b8 1.0893). Bar needs 1.03^3=1.092727 > 1.0901: shortfall 0.24% (~0.22 ms/step at 91.45 ms/step). So this repair moves 1.0278 -> ~1.0292 and is still BELOW 1.03 - it is a defect repair, not a gate candidate.",
+   "risk": "Low/contained: the mirror is only a read cache (attention.py:323-344 falls back to the paged gather whenever mirror_index is None), so skipping the write cannot change values. Cost moves, not disappears: the first decode step of each sequence pays a one-shot full-prefix gather+copy per layer for the batch (model_runner.py:409-414), which can spike a single step in short step-count benchmarks; if _rebuild_mirror_row fails (empty block_table) the plan degrades to the plain gather, correct but slower. Interaction: rows are assigned later, so early decode steps may all run unmirrored until the rebuild succeeds.",
+   "test_plan": "A/B interleaved, n>=8 each, exact gate config (max_model_len=2048, max_num_seqs=16, block=32, 256 blocks, --no-prefix-cache, MINI_VLLM_KV_MIRROR_MB default): report b8 ms/step, b1 ms/step and prefill TTFT separately. Accept if TTFT drops 3.5-6.1 ms while b8 stays within noise of 99.69. Correctness: greedy outputs must match with mirror ON vs MINI_VLLM_KV_MIRROR_MB=0 across a batch that hits rebuild (prefill then 8-way decode, one seq preempted mid-run).",
+   "evidence": [
+    "mini_vllm/engine/model_runner.py:431-438 - rows refused for batch-1 decode and (439-448) ragged decode, but NOT for prefill",
+    "mini_vllm/engine/model_runner.py:455-457 - is_prefill branch sets start=num_cached_tokens, end=start+num_scheduled_tokens => the whole prompt is planned",
+    "mini_vllm/engine/model_runner.py:513-517 - mirror_index built for every prefill token, then _to_device (538)",
+    "mini_vllm/engine/model_runner.py:471-473 - lazy rebuild already the mechanism when filled[row] != start",
+    "mini_vllm/engine/model_runner.py:395-415 - _rebuild_mirror_row gathers [0,start) from the paged cache per layer",
+    "mini_vllm/layers/attention.py:142-143 - mirror store fires whenever mirror_index is not None (i.e. also in prefill)",
+    "mini_vllm/layers/attention.py:96-107 - _store_kvcache_mirror = 2 index_copy_ per layer, the avoidable prefill cost",
+    "mini_vllm/layers/attention.py:323-344 - decode read path, gated on mirror_index/rows/max_len; None means plain gather"
+   ]
+  },
+  {
+   "proposal_id": "194855-l3-panel-plan-shape-key",
+   "lane": "linear/GEMM (no quantization, no low precision)",
+   "verdict": "file",
+   "hypothesis": "The decode panel-plan cache is keyed on (weight.data_ptr(), bias is None) at mini_vllm/layers/linear.py:109, which is identity-only and not shape-complete: a narrower contiguous view of an already-cached storage (same data_ptr, fewer out_features) returns the earlier (n_panels, weight_panels, out_features) plan and yields [rows, 4096] instead of [rows, 1024] with no error. Adding out_features and in_features to the key removes the hazard; the plan is a pure function of (bias, dim, contiguity, size(0), size(1), numel), so no rebuild is needed for the value-only copy_ that weight_loader does (pointer and shape both survive it). Confirmed live on base 95232118; the carried line number is stale (key is at :109, not :114) and the stale docstring in the test cites linear.py:91/:94.",
+   "single_variable": "the cache key tuple in _linear(): (w.data_ptr(), bias is None) -> (w.data_ptr(), bias is None, w.size(0), w.size(1)). Nothing else in the panel path changes.",
+   "files": [
+    "mini_vllm/layers/linear.py:109 (key construction; entry at :112 already stores (weight, plan), so pinned-storage semantics are untouched)",
+    "tests/test_linear_panel_plan_cache.py:67,89,90,124,147 (key literals must grow the two shape fields)",
+    "tests/test_linear_panel_plan_cache.py:152-176 (strict xfail test_narrowed_weight_is_a_silent_stale_hit must be rewritten as a positive assertion: narrowed view must re-plan to (1,1024) and match F.linear; otherwise the intended fix lands as XPASS = suite failure). Also fix the ':91/:94' refs at :3 and the 'live today' claim at :24."
+   ],
+   "expected_effect": "0 tok/s, not measurable. Arithmetic: measured cost of the wider key is +429 ns/lookup (tiny /tmp probe: data_ptr+bias key build 200 ns, +size(0)+size(1) 951 ns, dict.get 310 -> 1027 ns on this host; w.shape[i] form is +376 ns). Only the per-module cached branch pays it: 112 cached _linear calls per batch-1 decode step (28 layers x 4 GEMM sites) => 112 x 429 ns = 48.0 us/step = 48e-6/63.4455e-3 = 0.0757% of the b1 step. That is a slowdown, not a speedup: r_b1 -> 63.4455/63.4935 = 0.99924, and with r_b8/r_pre fixed perf_index scales by 0.99924^(1/3) = 0.99975, i.e. 1.0927 -> 1.09243 (-0.025%). No engine path gains tok/s from this change and it cannot help reach 1.0927.",
+   "risk": "LOW-MEDIUM. Correctness-directional (fixes a silent wrong-shape return) but zero perf upside and a real -0.025% perf_index cost, so it must be justified as hazard removal, not as a gate move. Latent today: no engine path reaches the collision (loader.py uses narrow only on the checkpoint tensor then copy_ into the full param; the tied LM head at models/qwen3.py:170 rebinds .data but embed_head.py:72 calls _linear without a cache, so it never consults this dict). Risk that a shape-complete key breaks the value-only reuse assumption: verified safe, since _panel_plan reads only bias/dim/is_contiguous/size(0)/size(1)/numel and weight_loader's copy_ preserves both pointer and shape (test_copy_keeps_the_key_and_tracks_new_values pins the pointer half). Residual risk: future weight_loader variants that resize in place would now re-plan instead of aliasing - that is the intended behaviour. Cost could be cut later (cache torch.Size once, or key on a precomputed module-level int) but that is a second variable and must be a separate proposal.",
+   "test_plan": "1) python -m pytest tests/test_linear_panel_plan_cache.py -q (single file only, not the whole suite) - expect 6 passed, 0 xfail after the xfail test is flipped to an assertion. 2) Targeted: pytest tests/test_linear_panel_plan_cache.py::test_narrowed_weight_is_a_silent_stale_hit -q must pass and must assert narrow_out.shape == (1, 1024) plus assert_close vs F.linear(x, narrower, None). 3) Add one assertion that a narrowed view does NOT reuse the wide entry (len(cache) == 2) so the key change is actually exercised. 4) No gate run, no whole-suite run per round rules; perf impact is bounded analytically above (<= 48 us/step) and is not worth a gate slot.",
+   "evidence": [
+    "mini_vllm/layers/linear.py:109 - key = (weight.data_ptr(), bias is None); shape fields absent",
+    "mini_vllm/layers/linear.py:112 - entry = cache[key] = (weight, _panel_plan(weight, bias)); storage-pinning invariant preserved",
+    "mini_vllm/layers/linear.py:50-64 - _panel_plan() depends on bias, dim, is_contiguous, size(0)%panels, numel(); all shape-only, so a shape-complete key is sufficient and copy_ reuse stays valid",
+    "mini_vllm/layers/linear.py:141,167,186,260 - per-module _linear_cache is the only consumer (4 cached call sites, reached 28x per step for batch-1)",
+    "mini_vllm/layers/embed_head.py:72 - logits = _linear(x, self.weight) with cache=None, so the LM head never pays the lookup and cannot collide",
+    "mini_vllm/layers/embed_head.py:46 - narrow() is applied to the loaded checkpoint tensor, then copy_ into the param: no narrow view ever becomes a cached weight",
+    "mini_vllm/models/qwen3.py:170 - tied head rebinds .data (pointer change => re-plan if it ever were cached)",
+    "tests/test_linear_panel_plan_cache.py:152-160 - strict=True xfail; :161-176 the test body; will XPASS into a failure the moment the key is widened",
+    "tests/test_linear_panel_plan_cache.py:67,89,90,124,147 - the five key literals that must be updated in the same commit",
+    "measured (tiny /tmp probe, this host): key build 200 ns -> 951 ns; dict.get 310 ns -> 1027 ns => +429 ns/lookup, matching the carried figure"
+   ]
+  },
+  {
+   "proposal_id": "194855-l4-abstain-kvpool-headroom",
+   "lane": 4,
+   "verdict": "abstain",
+   "hypothesis": "ABSTAIN. Under the gate geometry the KV pool is never the constraint and the allocator's risky paths are unreachable: peak resident demand is 40 of 256 blocks (b8 = 8 seqs x ceil(144/32)=5 blocks; b1 = 5; prefill_512 = ceil(513/32)=17), so the free-block floor is 216 blocks, can_append needs at most 1 block per resident and never fails, and Scheduler.preempt() is never entered (num_preemptions stays 0). Any leak/double-free/refcount bug on the preemption path, and any 'pool too small' guard (scheduler.py:171-180, model_runner.py:268-275) would be dead code here. Host-side per-step allocation in the decode loop is real but ~25 us against a 63-99 ms step, i.e. below gate noise. No repair is worth filing.",
+   "single_variable": "none (no change proposed)",
+   "files": [],
+   "expected_effect": "0 tok/s, not measurable: pool headroom is 216/256 blocks free at b8 peak (40 used), so block accounting cannot move step time; prepare_decode (model_runner.py:552-581) builds 6 small CPU tensors per step (~8 elements each) plus a block_tables list-of-lists, ~4 us per torch.tensor => ~25 us = 0.025 ms, which is 0.039% of b1's 63.4455 ms and 0.025% of b8's 99.69 ms and 0.000% of the 876.6 ms TTFT; converting it to reused pinned buffers would change perf_index by <0.0004 versus the 1.0927 target (which needs ~-5.6 ms/step at b1 or ~-116 ms TTFT, or ~1.09x on the prefill term). Not measurable, so no gate.",
+   "risk": "None if filed as abstain; the only real risk is the opposite - filing a speculative allocator 'fix' for a path the gate never executes, which adds code and regression surface with zero measurable payoff.",
+   "test_plan": "Read-only confirmation, no gate run: (1) assert peak used blocks stays 40 via Scheduler.stats()['num_free_kvcache_blocks'] during a /tmp replay of 8x128-token prompts, max_tokens=16, block_size=32, 256 blocks - expected floor 216 with preemptions==0; (2) if a future change edits block_manager.preempt/allocate, add a red-first test with 16 seqs x max_model_len=512 (needs 16 blocks each = 256 blocks) so can_append actually fails and refcount/leak assertions become live; (3) measure prepare_decode reuse only with a >=5% step-time threshold, otherwise reject as noise.",
+   "evidence": [
+    "benchmarks/bench_gate.py:223-232 (max_model_len=2048, max_num_seqs=16, max_num_batched_tokens=2048, kvcache_block_size=32, num_kvcache_blocks=256, enforce_eager=True)",
+    "benchmarks/bench_gate.py:236-246 (cases: b1 1x128 tokens/16 max_tokens, b8 8x128/16, prefill 1x512/1)",
+    "mini_vllm/engine/block_manager.py:120-140 (_allocate_block asserts ref_count==0, retracts hash; nothing reachable while free list holds 216 entries)",
+    "mini_vllm/engine/block_manager.py:146-165 (can_allocate charges num_new_blocks only for cached blocks still in used_block_ids - the free-list re-activation in allocate() is charged too, so the count is consistent)",
+    "mini_vllm/engine/block_manager.py:206-216 (_needs_new_block/can_append: at most 1 block per resident seq per step)",
+    "mini_vllm/engine/scheduler.py:155-166 (the only can_append failure path calls preempt; with 216 free blocks it cannot fire)",
+    "mini_vllm/engine/scheduler.py:171-180 (the 'KV cache is too small' RuntimeError is guarded on zero scheduled seqs, unreachable at 40/256 blocks)",
+    "mini_vllm/engine/model_runner.py:268-275 (min_blocks = ceil(2048/32)=64 <= 256, so the sizing guard passes and the pool is ~4x the max single-sequence need)",
+    "mini_vllm/engine/model_runner.py:480-492 and 552-581 (per-step host allocation: _to_device -> torch.tensor for input_ids/positions/slot_mapping/context_lens/block_tables/mirror_index)",
+    "mini_vllm/engine/model_runner.py:417-440 (mirror plan: decode needs uniform lengths and end<=stride=160, which the 129-143 gate decodes satisfy; 8 rows out of min(16, budget) - a bounded, non-leaking allocation)",
+    "mini_vllm/layers/attention.py:201-226 (_cache_view is zero-copy for b1's contiguous 0..4 block run and refuses short tables instead of over-reading)"
+   ]
+  },
+  {
+   "proposal_id": "194855-l5-mask-trailing-logits",
+   "lane": "tokenizer/sampling",
+   "verdict": "file",
+   "hypothesis": "The sampler argmaxes/softmaxes all 151,936 logit columns while only [0,151669) are decodable (config.py:163-191 token_id_upper_bound documents the 267 dead rows; sampler.py:167 argmax over the full row; sampler.py:225-228 draws over them). If a dead id wins, the engine appends it, detokenizer.decode maps it to '' (detokenizer.py:71-72 has no bound check) and the run silently emits nothing; check_accuracy.py:153-155 calls that an invalid token id, i.e. an accuracy failure. Masking the dead 267 columns to -inf before sampling makes an undecodable draw impossible in one ~5 us op.",
+   "single_variable": "ModelRunner.run: one in-place `logits[:, self.vocab_bound:] = float('-inf')` on the freshly allocated (bs,151936) fp32 logits from qwen3.py:175-176 lm_head, immediately before self.sampler(...) at model_runner.py:773. vocab_bound is token_id_upper_bound(config.vocab_size, tokenizer)=151669 computed once in LLMEngine (llm_engine.py:103 already does this) and passed to ModelRunner as a constructor kwarg (model_runner.py has no tokenizer today). Nothing else on the step changes.",
+   "files": [
+    "mini_vllm/engine/model_runner.py",
+    "mini_vllm/engine/llm_engine.py",
+    "tests/test_sampler_vocab_bound.py (new)"
+   ],
+   "expected_effect": "+0.005 ms/step on both decode cases (measured, in-place, bs-independent: bs=1 0.0046 ms, bs=8 0.0051 ms, bs=16 0.0054 ms; writes 267*4=1,068 B at bs=1 / 8,544 B at bs=8, so it is pure dispatch, not bandwidth). perf_index=(63.4455/63.4501 * 99.69/99.6951 * 876.6/876.6054)^(1/3)=(0.9999275*0.9999488*0.9999938)^(1/3)=0.999957 -> -4.3e-5 relative; a case sitting at 1.0927 becomes 1.092653 (-4.7e-5). No throughput change: 0 tok/s either way, this is a correctness fix that costs 7.9e-5 of the b1 step.",
+   "risk": "Accuracy risk is ZERO for the graded face, not merely unpriced: (a) masking 267 columns cannot perturb any other column (single slice write, no reduction over the written region), so a greedy argmax changes only if a dead id was the strict winner; (b) the archived gate certificate benchmarks/results/gates/212458/accuracy.json reports exact 12/12, token_agreement 1.0, invalid_token_ids [] at the same model+tokenizer hashes (check_accuracy.py:102,153-155 flags any actual id >= len(tokenizer) as invalid), which proves no dead id won in any of the 12*16=192 greedy draws. Residual risks: (1) in-place write is safe only while compute_logits returns a fresh tensor (qwen3.py:176); the out-of-place variant the sampler uses for bans costs 0.16 ms/step at bs=1 (34x the mask) so it is not an option - assert logits is not a graph-buffer view if the CUDA path is ever revived; (2) masked ids become -inf, so the all-non-finite fallback in sampler.py:210-216 could in principle re-admit one via its whole-vocabulary fallback, but only for a row where all 151,669 legal logits are non-finite (unreachable; the ban path already forbids banning the whole vocab at model_runner.py:661); (3) non-greedy requests see renormalised top-k/top-p support (semantics change, previously capable of returning ''), untested by the gate.",
+   "test_plan": "Red-then-green, no gate run this round. T1 (red): synthetic logits row whose max is at 151,700 with all legal logits far below; assert the token returned through ModelRunner.run is < 151,669 - fails today, passes with the mask. T2 (no-op guard): for a row whose legal max exceeds the dead block, assert the token is bit-identical with and without the mask (this is the accuracy face in miniature). T3 (equivalence): for random rows, argmax of the masked full row == argmax of logits[:, :151669] (0 mismatches over 1000 rows). T4: prefill and decode both masked (mask lives in run(), so both paths covered) and batch rows are independent. Then exactly one gate run to re-certify 12/12 with invalid_token_ids [] and perf_index >= the round's threshold; budget +0.005 ms/step, so a b1 regression above +0.05 ms means the mask got an out-of-place clone.",
+   "evidence": [
+    "mini_vllm/config.py:163-191 token_id_upper_bound: table 151936 vs 151669 named, 267 ids decode to ''",
+    "mini_vllm/layers/sampler.py:167 greedy path argmax over the full row; no vocab bound anywhere in forward (sampler.py:126-228)",
+    "mini_vllm/layers/sampler.py:224-228 non-greedy multinomial over the full row; sampler.py:210-216 all-non-finite fallback spread over the whole vocabulary",
+    "mini_vllm/engine/model_runner.py:767-784 ModelRunner.run: sampler call site, the one insertion point (no mask today)",
+    "mini_vllm/engine/model_runner.py:648-662 prepare_bans filters against config.vocab_size (151936), i.e. the table bound, not the decodable bound",
+    "mini_vllm/engine/llm_engine.py:100-112 add_request already refuses prompt ids >= token_id_upper_bound, so the input side is bounded while the output side is not",
+    "mini_vllm/engine/llm_engine.py:116-127 same bound for stop ids (comment claims 'the sampler draws only inside [0, vocab_size)' - false for the 267 dead ids)",
+    "mini_vllm/utils/detokenizer.py:71-72 decode() has no id bound; no guard in update/finalize (detokenizer.py:195-254)",
+    "mini_vllm/engine/scheduler.py:234-243 _finish_reason compares only stop ids/eos, so a dead id silently runs to max_tokens",
+    "mini_vllm/models/qwen3.py:175-176 compute_logits = lm_head(hidden), fresh tensor -> in-place mask is safe",
+    "benchmarks/check_accuracy.py:102 vocab_size=len(tokenizer); :153-155 any actual id >= that is recorded invalid; :168 passed requires not invalid",
+    "benchmarks/results/gates/212458/accuracy.json exact=12/12 token_agreement=1.0 invalid_token_ids=[] -> no dead id won in 192 draws",
+    "benchmarks/golden/golden.json max expected token id 118,139 (< 151,669)",
+    "/tmp probe, torch 2.15.0+cpu, 8 threads, median of 300: mask_inplace 0.0046/0.0051/0.0054 ms (bs 1/8/16), full argmax 0.2370/0.2524/0.4819, narrowed argmax 0.2498/0.2525/0.4929 (narrowing is SLOWER, not cheaper), clone+mask 0.0154/0.0338/0.0540"
+   ]
+  },
+  {
+   "proposal_id": "194855-l6-s8-capacity-doc-truth",
+   "lane": "benchmark methodology / reports",
+   "verdict": "file",
+   "hypothesis": "benchmarks/BENCHMARK.md:193 (the S8 scenario-contract row) claims S8 is a 'concurrency 8->64 climb that sweeps num_kvcache_blocks', and that its purpose is to find the largest non-preempting concurrency. All three clauses are false on this base: benchmark_capacity sweeps exactly (8, 32) with the KV pool pinned at the ctx default num_kvcache_blocks=128 (bench_cpu.py:926-935, 585; only overridable from the CLI at :1091), there is no 64 point, and the smallest point already preempts by construction (8 * ceil(544/32) = 8*17 = 136 blocks > 128; RESULTS.md:85 records preemptions=1 at B=8, kv_usage=1). The same file already states the truth twice at :207 ('S8 容量：并发 {8,32}、KV 固定 128 块') and :330, so the page contradicts itself and the code. Impact is report-only: the protocol page is the contract a reader checks the published capacity numbers against, and it currently overstates the sweep's coverage (a 64-wide axis and a block-size sweep that were never run).",
+   "single_variable": "The text of the single S8 table row at benchmarks/BENCHMARK.md:193 (the sweep-axis cell only): restate it as 'concurrency {8,32}, KV pinned at 128 blocks' so it matches bench_cpu.py:926-935 and BENCHMARK.md:207/:330. No other line, no code, no test, no generator input is touched.",
+   "files": [
+    "benchmarks/BENCHMARK.md"
+   ],
+   "expected_effect": "0 tok/s, not measurable. Report-correctness value: removes 2 unrun axes (concurrency 64, num_kvcache_blocks sweep) and 1 unattainable goal ('largest non-preempting concurrency') from the S8 contract row, eliminating an internal contradiction with :207/:330 and with bench_cpu.py:926-935; S8's published finding stays exactly as-is (2 points, both preempting), so no number moves.",
+   "risk": "Low, docs-only, no executable path. Real risk is interpretive: :193 sits in the scenario-contract table and carries a clock marker, so it could be read as a *plan* rather than a description of the implemented sweep; if a future cycle widens the sweep the row must be re-edited then. Mitigation: the executed run plan at :207 and the code both say {8,32}/pinned, so :193 is the stale one of the three. Zero risk to make_report.py/summary artefacts: nothing parses that cell (A90's patterns cover reps, the num_kvcache_blocks *value*, block_size, itl_slo, threads and the figure set - check_evidence.py:10267-10276 - never the sweep axis), so the edit cannot perturb the evidence ledger or dashboard.",
+   "test_plan": "Read-only, no gate, no engine import, <2 s CPU, tiny /tmp probe only. (1) RED on base: /tmp/l6_s8_probe.py extracts the source of scenario_capacity from benchmarks/bench_cpu.py via ast, pulls the literal passed to _sweep, and extracts the S8 row from BENCHMARK.md:193; asserts the row names the same concurrency set and does not claim to sweep num_kvcache_blocks nor mention 64 -> currently FAILS ('row claims 8->64 + num_kvcache_blocks sweep, code sweeps (8, 32) with pool pinned'). (2) Apply the one-line doc edit. (3) GREEN: same probe passes; assert the row still names L_in=512/L_out=32 and that :207 and :330 are unchanged. (4) Cross-check no other file carries the claim: grep -rn '8→64|8->64' over benchmarks/ and README.md returns only :193; confirm RESULTS.md:85-86 still shows only B=8/B=32 with preemptions 1 and 2, and re-confirm 8*ceil((512+32)/32)=136>128 so 'non-preempting' remains unattainable at B=8. (5) Confirm no generator reads the cell: grep for 'BENCHMARK.md' in benchmarks/make_report.py returns none, so HTML/PPTX/CRC outputs are byte-identical.",
+   "evidence": [
+    "benchmarks/BENCHMARK.md:193 - the false claim: '并发 8→64 递增，扫 `num_kvcache_blocks`' + goal '找\"不抢占\"的最大并发'",
+    "benchmarks/BENCHMARK.md:207 - self-contradiction, run plan: 'S8 容量：并发 {8,32}、KV 固定 128 块'",
+    "benchmarks/BENCHMARK.md:330 - KV pinned at 128 by design, 'B=8 就已 kv_usage=1.0 并触发抢占'",
+    "benchmarks/bench_cpu.py:926-935 - scenario_capacity: _sweep((8, 32), ...) with prompt_len=512, output_len=32; no block permutation",
+    "benchmarks/bench_cpu.py:585 - num_kvcache_blocks: int = 128 (fixed ctx field); :1091 only a CLI override, never swept per-point",
+    "benchmarks/results/RESULTS.md:85-86 - S8 rows are B=8 and B=32 only, preemptions 1 and 2, kv_peak 1 -> smallest point preempts",
+    "benchmarks/results/RESULTS.md:153 - R3 independently states '并发 8 就把 KV 池打满（kv_usage=1.0）'",
+    "scripts/check_evidence.py:10267-10276 - A90 numeric pins are reps/num_kvcache_blocks value/block_size/itl_slo only; the sweep-axis cell is unchecked, so the doc fix is not redundant with an existing guard",
+    "tests/test_make_report.py:555-560 - existing BENCHMARK.md test only resolves ../BENCHMARK.md links, never the S8 row",
+    "REFUTED candidate benchmarks/make_report.py:937 - still ends the R4 sentence with the literal '8.2×' while the same f-string derives {speedup:.1f}× (RESULTS.md:154 now prints 8.7×), but bench-dev-improved-171545-agent1 (48a8199d) already re-lands that identical one-liner: git diff 95232118 bench-dev-improved-171545-agent1 -- benchmarks/make_report.py is exactly the 'f\"上面的 {speedup:.1f}× 是预热后的）\"' hunk, and its diffstat touches no .md, so this lane would be the same commit twice -> not proposed",
+    "docs/README.md:363 and BENCHMARK.md:337 - the 3,849 -> 467 ms (8.2×) pair is stale vs RESULTS.md:107 (4,241.09 -> 490.13 = 8.65×), but fixing it means touching two prose sites plus the R4 gain line, i.e. more than one variable; 171545's R4 back-reference fix already changes the adjacent sentence, so this is deferred as a follow-up, not filed here"
+   ]
+  },
+  {
+   "proposal_id": "194855-l7-chat-stream-role-chunk-n1",
+   "lane": "correctness/tests",
+   "verdict": "file",
+   "hypothesis": "mini_vllm/server/api_server.py:756 emits exactly one chat role chunk, hard-coded at index 0 (`yield chunk(0, {\"role\": \"assistant\", \"content\": \"\"})`), before the per-index worker fan-out at :771. For /v1/chat/completions with n>1 and stream=true, choice indices 1..n-1 therefore never see a role chunk, while the non-streaming branch of the SAME request (:719-727) puts `message.role=\"assistant\"` on every one of the n choices. A client that accumulates deltas per choice index (the only way to demux an interleaved n>1 stream) gets role=None for indices >=1, so the streamed answer disagrees with the non-streamed answer for identical input.",
+   "single_variable": "The role-chunk emission in _stream_chat: replace the single `chunk(0, ...)` with `for index in range(n): yield chunk(index, {\"role\": \"assistant\", \"content\": \"\"})`. No other byte, ordering or field changes; n is already a parameter of _stream_chat.",
+   "files": [
+    "mini_vllm/server/api_server.py:743-756",
+    "mini_vllm/server/api_server.py:719-727",
+    "mini_vllm/server/protocol.py:66",
+    "tests/test_api_server.py:225-227",
+    "tests/test_api_server_fatal_stream.py:56-68"
+   ],
+   "expected_effect": "0 tok/s, not measurable. Correctness value: the streaming and non-streaming chat responses become self-consistent for n>1 - every choice index that carries content deltas also carries the role it belongs to. Narrowing: this only changes bytes for chat+stream with n>1; n=1 output is byte-identical to today (one role chunk, index 0, same position), so the pinned SSE fixtures in tests/test_api_server_fatal_stream.py (captured on c9a2d9b, n=1) are untouched. No new field, no status-code or validation change; no timing consequence since the extra chunks are one JSON frame per extra candidate and are emitted before any decode step.",
+   "risk": "Low. Additive-only for a case that today has no test at all (every byte-exact chat SSE fixture is n=1). Residual risks: (a) a consumer that assumes `chunks[0]` is the sole role frame still sees index 0 first, so ordering is preserved; (b) chunk-count-sensitive tests for chat+n>1 would need to know about n role frames - `grep chat.completion.chunk tests/*.py` shows only n=1 expectations, so the existing suite stays green; (c) the fix must not disturb the include_usage tail chunk (:799-819) or the [DONE] terminator, which come after the worker drain and are independent of the role frames.",
+   "test_plan": "New test in tests/test_api_server.py using the existing `client` fixture + `sse_events` helper (no gate, no benchmark, tiny cpu model): POST /v1/chat/completions body {messages:[{role:user,content:'w3 w4 w5'}], max_tokens:2, temperature:0, n:2, stream:true}. Group non-[DONE] chunks by `choices[0]['index']`, then assert `sorted(role_indices) == [0, 1]` where role_indices = [i for i,cs in groups.items() if any('role' in c['delta'] for c in cs)]; additionally assert each group's concatenated content is non-empty and its last chunk has finish_reason. RED today: index 1 has no chunk whose delta contains 'role', so the assertion fails on today's bytes (index 0 only). GREEN after the one-line loop: passes; the same test asserted for n=1 (role_indices == [0]) passes before and after, which is the non-regression guard. Optionally pin the n=2 SSE prefix (two role frames, index 0 then index 1) the way test_api_server_fatal_stream.py pins n=1 bytes. No existing assertion is edited or relaxed.",
+   "evidence": [
+    "mini_vllm/server/api_server.py:756 - `yield chunk(0, {\"role\": \"assistant\", \"content\": \"\"})`: single hard-coded index-0 role frame, before the `for index in range(n)` worker spawn at :771",
+    "mini_vllm/server/api_server.py:743-754 - `_stream_chat(engine, prompt_ids, n, params, ...)` and `chunk(index, delta, ...)` already carry the index; the per-choice loop at :771 ranges over range(n)",
+    "mini_vllm/server/api_server.py:717-727 - non-streaming chat builds one choice per index, each with `message.role == 'assistant'` (the parity target)",
+    "mini_vllm/server/protocol.py:66 - `n: int = Field(default=1, ge=1, le=8)`, so n>1 is schema-legal on chat today",
+    "tests/test_api_server.py:219-227 - test_chat_completion_streams_role_first only exercises n=1 and only inspects chunks[0]",
+    "tests/test_api_server_fatal_stream.py:56-68 - pinned n=1 chat SSE bytes; unaffected because n=1 keeps the single index-0 role frame",
+    "tests/test_api_server.py:54-66 - `sse_events` helper the new test reuses"
+   ]
+  },
+  {
+   "proposal_id": "194855-l8-no-pass-when-ungated",
+   "lane": "release-engineering/evidence-tooling",
+   "verdict": "file",
+   "hypothesis": "The carried hole is real but narrower than stated: B5 already rejects a no_gate.json that claims decision=passed with perf_index null (probe: synthetic T900 dir -> ERROR B5-perf-index-not-finite). The surviving escape is the explicit `gate_invoked is not False` carve-out in B4/B5 (scripts/check_evidence.py:288,295): an artifact that itself says no gate was invoked can still assert passed=true/decision=passed and every B arm skips it, and record_ledger.py:577 then treats passed=true as perf_ok so --decision accepted can freeze kind=no_gate with perf_index null (ledger half unguarded by any A-arm). Census on today's archive: 1141 no_gate dirs, 0 claim a pass, 0 with gate_invoked=false+pass claim; 1249 ledger rows, 1112 kind=no_gate, 0 no_gate+accepted, 11 accepted rows all with finite perf_index. So the arm is a 0-hit fail-closed guard on a currently empty hole.",
+   "single_variable": "whether an artifact whose own gate_invoked is false may still be read as a pass claim (new arm rejects it unconditionally, instead of B5's `gate_invoked is not False` exemption).",
+   "files": [
+    "scripts/check_evidence.py",
+    "tests/test_check_evidence_no_pass_when_ungated.py"
+   ],
+   "expected_effect": "0 tok/s, not measurable; audit value: 0 new findings on today's archive (1141 no_gate artifacts, 0 pass claims, 0 gate_invoked=false pass claims), closes the only shape that can write `decision=accepted, perf_index=null` from a no_gate comparison.",
+   "risk": "Low: the new arm only fires on a self-contradictory record (gate_invoked=false plus passed/decision claiming a pass), which the archive has 0 of; it rewrites no history and keeps gate_invoked=false + rejected/timeout no_gate records silent. Residual risk: if a future no_gate record legitimately omits gate_invoked it stays governed by B5 (unchanged), so the exemption is only tightened where the record itself asserts no gate ran.",
+   "test_plan": "Red-first: tests/test_check_evidence_no_pass_when_ungated.py builds a synthetic dict in the test (not a real gate dir) {\"kind\":\"no_gate\",\"cycle\":\"202001\",\"reason\":\"x\",\"decision\":\"passed\",\"passed\":true,\"perf_index\":null,\"gate_invoked\":false}, writes only under tmp_path and asserts check_dir/run emits exactly one ERROR named A320-no-pass-when-ungated; on the unfixed module the test fails (rep==[] because B4/B5 both skip gate_invoked is False). Green companion cases: gate_invoked=false + decision=rejected stays silent, and the 1141-dir archive scan stays at 0 A320 findings. Also assert record_ledger's accepted guard is reached: a comparison with kind=no_gate/passed=true/gate_invoked=false is refused instead of frozen as accepted.",
+   "evidence": [
+    "scripts/check_evidence.py:288 (B4 skip: `and d.get(\"gate_invoked\") is not False`; /tmp probe with decision=passed/perf_index=null/gate_invoked absent fired B5, so B5 is not the hole)",
+    "scripts/check_evidence.py:295 (B5 same `gate_invoked is not False` exemption - the only shape that escapes a pass claim with no finite perf_index)",
+    "scripts/check_evidence.py:200-206 (check_dir loads no_gate.json when gate.json absent; no kind=no_gate pass-claim arm exists)",
+    "scripts/record_ledger.py:577-581 (`perf_ok = comparison.get(\"passed\") is True`; `accepted = args.decision == \"accepted\"`; no kind/perf_index check before the row is written)",
+    "scripts/record_ledger.py:645 (entry freezes `perf_index: comparison.get(\"perf_index\")`, i.e. null for a no_gate comparison)",
+    "census (read-only): benchmarks/**/no_gate.json = 1141 dirs, 0 with passed=true or decision=passed, 0 with gate_invoked=false + pass claim; benchmarks/ledger/*.json = 1249 rows, 1112 no_gate, 0 no_gate+accepted, 11 accepted all with finite perf_index"
+   ]
+  }
+ ]
+}

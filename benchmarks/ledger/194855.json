@@ -1,0 +1,49 @@
+{
+  "schema_version": 1,
+  "run_id": "194855",
+  "created_at": "2026-12-15T20:35:16+0800",
+  "branch": "bench-dev-improved-194855-agent1",
+  "proposal_id": "194855-l5-mask-trailing-logits",
+  "agent": "agent1",
+  "tl_approval": "APPROVED:194855-l5-mask-trailing-logits",
+  "tl_signoff": "REJECTED",
+  "decision": "rejected",
+  "reason": "the sampler could emit one of the 267 token ids the tokenizer cannot decode; ModelRunner now masks logits[:, vocab_bound:] with the same bound the engine already applies to prompt and stop ids (no gate run, perf_index not measured)",
+  "notes": "same one-variable change 183112 held for an unpriced accuracy face; priced to zero this round by the archived 212458 certificate (exact 12/12, invalid_token_ids []), landed cost +0.00697 ms/step at bs=1 = perf_index x0.9998901, disclosed not paid",
+  "kind": "no_gate",
+  "config": null,
+  "provenance": null,
+  "rounds": null,
+  "model": {
+    "path": null,
+    "sha256": null
+  },
+  "gate_artifact": "benchmarks/results/gates/194855/no_gate.json",
+  "perf_index": 1.0,
+  "candidate": null,
+  "baseline": null,
+  "metrics": null,
+  "accuracy": {
+    "passed": null,
+    "exact": null,
+    "total": null,
+    "token_agreement": null,
+    "mode": null,
+    "git_commit": null,
+    "model_sha256": null,
+    "golden_sha256": null,
+    "invalid_token_ids": null
+  },
+  "failure_reasons": [],
+  "gates": {
+    "G0_scope": true,
+    "G1_tests": true,
+    "G2_accuracy": false,
+    "G3_performance": false,
+    "G4_reproducibility": null,
+    "G5_review": false,
+    "G6_merge": false
+  },
+  "main_touched": false,
+  "gate_duration_s": null
+}

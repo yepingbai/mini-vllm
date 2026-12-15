@@ -43215,3 +43215,89 @@ A319 的 `measurement_only_change` 这一轮**不申领**：它只授权 `benchm
 #### 7.420.H 时间盒披露
 
 锁在 **13:58** 前后取得（TTL 30 分钟，全程 heartbeat），这一轮同样**跑过了 10 分钟的时间盒**：超出的是整轮套件 + publish + 文档组 + 审计。套件那一段里**没有**并行跑任何门禁或微基准。**没有为了塞进时间盒而跳过任何一步**：红面是先冻结 HEAD 的 `llm_engine.py` 实跑出 5 failed 再换回；`timed_path_untouched=false` 是对着 `GATE_TIMED_ROOTS` 和 `git diff` 现看的；`changed_files` 是四次落盘之后现算的。
+
+### 7.421 cycle 194855（no_gate：分词器叫不出名字的那 267 个 logit 列，不再可能被采样出来）
+
+轮次号 `194855`，分支 `bench-dev-improved-194855-agent1`，base `95232118eec702b38770cc899fe82a3aa8cf59ee`（`prerelease`，135806 之后的提交）。裁决 **`rejected`**（`no_gate` 约定：`perf_index 1.0` = **未测量**，`failure_reasons: []`，`b8_tok_s` 是 v011 冻结档水平而不是本轮测量，`ver=-`），`main` 未动（仍在 `882232ae`）。八条车道全部返回：六条交了可行的零 tok/s 单位、两条主动弃权（各带算术）；TL 批**恰好一条**（l5），其余五条本轮拒绝并携带。
+
+编号说明：`prerelease` 上最后一个小节是 `7.420`（135806），所以本轮占用 `7.421`。183112 的分支上也曾写过一份 `7.421`，但那条分支未合并，`prerelease` 上这个号仍是空号——合并顺序若反过来，需要重编号，记在这里以免下轮误以为是重号。
+
+#### 7.421.A 这一轮唯一变量
+
+**「采样器出口的词表上界，用不用引擎已经算好的那个数」**——一个变量，落在**一个**新模块级辅助函数、一个类属性、一个构造参数和 `run_model` 里的一次切片写入上；两个源文件：`mini_vllm/engine/model_runner.py`（`+77/-1`）与 `mini_vllm/engine/llm_engine.py`（`+11/-1`），外加一支新测试 `tests/test_sampler_vocab_bound.py`（`+161/-0`）。
+
+改动只有一件事：`mask_undecodable_logits(logits, vocab_bound)`（`model_runner.py:36`）在 `0 < vocab_bound < logits.size(-1)` 时做一次原地写 `logits[:, vocab_bound:] = float("-inf")`，否则原样返回；`ModelRunner.run_model`（`:760`）变成 `return mask_undecodable_logits(self.forward_logits(...), self.vocab_bound)`，原来的函数体整段搬进 `forward_logits`（一个字节没改，只是改了名），`@torch.inference_mode()` 装饰器留在 `run_model` 上，所以这次写入发生在**既有**的 InferenceMode 区间里，不多付一次 mode 进入。绑定发生在 `llm_engine.py:64-69`：`ModelRunner(config, 0, self.events, token_id_upper_bound(config.vocab_size, self.tokenizer))`——tokenizer 在 `:46` 本来就已经加载好了（输入侧那道守卫用的就是它），所以没有新增对象、没有新增 import、没有新增读取。
+
+边界是 fail-open 的，两处：`vocab_bound` 为空（`LLMEngine` 在 `:55` spawn 出来的张量并行 worker 没有 tokenizer，也从不采样）或落在 `(0, 宽度)` 之外时，一行都不写；类属性 `vocab_bound: int | None = None`（`:112`）让 `ModelRunner.__new__` 造出来的半成品对象（`tests/test_prefill_threads.py` 直接调 `run_model`）掩 0 列而不是抛 `AttributeError`。构造时只做 `int(vocab_bound)`、不读 `config.vocab_size`——这一点是被既有测试逼出来的：`tests/test_seq_block_size.py` 的 `SimpleNamespace` 桩没有 `vocab_size` 字段，读它会把 6 支既有用例打红。
+
+#### 7.421.B 缺陷是一道已经写在门上的算术，只补了另一半
+
+引擎**输入侧早就有这道界**：`mini_vllm/config.py:163-189` 的 `token_id_upper_bound(config.vocab_size, tokenizer)` 取「表行数」与「分词器认得的名字数」的较小值，prompt id（`llm_engine.py:113-120`）与 stop id（`llm_engine.py:129-132`）都在 `[0, 151,669)` 之外被当场拒。**出口侧没有**：`mini_vllm/layers/sampler.py:167` 的 argmax 与 `:224-228` 的抽样都在整幅 `151,936` 列上做，`mini_vllm/engine/detokenizer.py:71-72` 拿到什么 id 就 `decode` 什么。于是尾部 267 个 id 可以胜出、被当成正常 token 追加、`decode` 成空串、既不等 eos 也不等 stop id（`scheduler.py:234-243` 只比这两样），请求一路跑到 `max_tokens`，回一个 `finish_reason='length'`——和「预算如实用满」是同一个值。客户端看到的是**一段被静默截断的答案，而且看起来像正常完成**。项目自己早就把这个结果算成错误：`benchmarks/check_accuracy.py:153-155` 把任何 `>= len(tokenizer)` 的实际 id 记成 invalid token id。
+
+真机第一步（`dsh_output/cycle-194855/logs/bound_probe.log`，`Qwen3-0.6B` 真分词器）：`len(tokenizer)=151,669`、`token_id_upper_bound(151,936, tokenizer)=151,669`、被掩的列数 **267**、`decode([151,700])` 返回 `''`。顺手钉住一个坑：把**计数** `151,669` 当成分词器对象传进去，`len()` 抛 `TypeError`、函数回落到表上界 `151,936`（也就是说掩 0 列）——所以 `LLMEngine` 传的是对象，不是数字。
+
+红面（`dsh_output/cycle-194855/logs/red_l5.log`，base `95232118` 的代码字节，用 `git archive` 取出来、只加这一支新测试，全程没用 stash）：`tests/test_sampler_vocab_bound.py` → **9 failed, 1 passed in 0.30s**。其中**两支是行为红**，也就是缺陷本身：`test_greedy_step_cannot_emit_an_unnamed_id` 抛 `AssertionError: the sampler returned an id the tokenizer cannot decode`（`assert 135 != 135`），`test_sampled_step_cannot_emit_an_unnamed_id` 红在 `assert (135 is not None and 135 < 128)`——小夹具的表有 136 行、分词器只认 128 个名字，135 就是「能表征、叫不出名字」的那类 id，它从采样器里真的出来了。另外七支是**新名字还不存在**（`ImportError: cannot import name 'mask_undecodable_logits'`、`AttributeError: 'ModelRunner' object has no attribute 'vocab_bound'`），这是一支「新增辅助函数」的修法无法避免的红面，如实记在这里，不假装九支都是行为红。
+
+绿面（`logs/green_l5.log`，同一份最终测试字节）：**10 passed in 0.34s**。
+
+#### 7.421.C 准确率风险这一轮被**定价成零**，不是被赌掉
+
+183112 把这条改动按住过，理由写得很清楚：掩逐步 logits 可能动门禁对 HF golden 的 12/12 准确率，而这个面不跑门禁就无法定价。这一轮它被定价了，而且是**证书，不是估计**：
+
+- 被写的列恰好是分词器叫不出名字的 267 列；`benchmarks/check_accuracy.py:153-155` 把任何 `>= len(tokenizer)` 的实际 id 记成 invalid，归档证书 `benchmarks/results/gates/212458/accuracy.json` 报的是 `exact 12/12` 且 `invalid_token_ids: []`——12 个用例 × 16 次贪心抽样 = **192 次抽样里没有一次让死 id 胜出**。
+- 掩一列「从来没赢过」的列，不可能改变剩下 151,669 列上的 argmax 或 softmax：写集与读集不相交，softmax/argmax 拿到的是 `-inf`，不会把被写区域和保留区域一起归约。所以 12 条被判分的序列是**构造上逐 token 相同**，不是碰巧相同。
+- 三支用例把这个性质钉住：`test_mask_is_identity_on_the_named_columns`、`test_masking_does_not_change_a_legal_argmax`，以及 1000 行随机张量上「掩与不掩 argmax 完全一致」的等价用例。
+
+**没有一支既有测试需要改**：diff 除新模块外不碰任何测试文件；两个给 `ModelRunner` / `Config` 打桩的模块（`tests/test_seq_block_size.py`、`tests/test_prefill_threads.py`）在修前修后都过，靠的就是「构造时不读 `config`、类属性默认 `None`」那两处写法。相关子集约 **134 passed, 1 warning**。
+
+#### 7.421.D 八条车道：为什么批「出口词表上界」而不是另外五条可行的
+
+8/8 返回，两条弃权：
+
+1. **调度/批处理（弃权，带算术）**：要过线需要 `r >= 1.03**3 = 1.092727`。本轮重测 host 侧 scheduling + postprocess 一共 0.0259 ms/步（schedule 0.0082-0.0117、postprocess 0.0177-0.0280），是 b1 的 63.4455 ms 的 0.041%：**全删**也只有 index 1.000233；门禁引擎也没有准入压力（`max_num_seqs=16`，256 块对 8×5 的在用需求），没有批处理余量可回收。任何调度变量都够不到这条杠。
+2. **注意力/KV（可行未批）**：`plan_kv_mirror()` 对 b1/ragged decode 拒写镜像行，但对 prefill 不拒，于是 prefill 把镜像写了两次；去掉 prefill 那一次就省掉重复写。车道自己算的上限是 `(1 × 1.0901 × 1)**(1/3) = 1.0292`，仍比单用例要求的 1.092727 低 0.24%，而且它改的是被计时的镜像路径，本轮不可能成为那个杠杆。
+3. **线性/GEMM（可行未批）**：`mini_vllm/layers/linear.py:109` 的 decode panel-plan 缓存键是 `(weight.data_ptr(), bias is None)`，不带形状，同一段 storage 的窄视图会拿回旧 plan。修法是一个元组加一条严格 xfail 翻正；但今天没有引擎路径能走到这个碰撞（潜在），代价 +429 ns/次 × 112 次 = +48 us/步，也就是 index 的 −0.025%。
+4. **内存/KV 池（弃权）**：门禁几何下 KV 池从来不是约束——8 条序列 × 5 块 = 40/256 块在用（129-143 token 的 decode、`kvcache_block_size=256`），`num_blocks=1`，分配器那几条危险路径不可达，既没有余量可回收也没有缺陷可修。
+5. **采样（本轮批准，`194855-l5-mask-trailing-logits`）**：见 7.421.A–C。
+6. **方法学（可行、真实、未批）**：`benchmarks/BENCHMARK.md:193` 声称 S8 是「8→64 并发爬坡、扫 batch size」的扫描，而 `benchmarks/bench_cpu.py:926-935` 并不做这件事，三条子断言全红；但它是纯文档，且同一页在 `:207`/`:330` 已经自相矛盾，不改任何被测量的字节，排在一个代码轮次之后。
+7. **正确性（可行、真实、未批）**：`mini_vllm/server/api_server.py:756` 只发一条 chat role chunk 且硬编码在 index 0（`yield chunk(0, {...})`），而非流式分支对每个 choice 都设 role，所以 `n > 1` 的流式 chat 里 index ≥ 1 永远收不到 role 帧。纯增量、零计时，但它伤的是按 index 分流的客户端，而这一轮修的缺陷是**静默删掉答案**，所以它排在下一个请求门轮次。
+8. **发布工程（可行、严重、本轮不批）**：`gate_invoked` 为 false 的记录仍然可以自称 `passed`——`scripts/check_evidence.py:288,295` 把 `gate_invoked is False` 从「自称通过」的臂里豁免掉，`scripts/record_ledger.py:577` 又把 `passed=true` 当成 `perf_ok`。普查：1,141 个 no_gate 工件里 **0 命中**、1,249 行账本里 **0 行** no_gate+accepted，所以新加一条读侧臂是 0 命中（不新增 WARN，也不新增 ERROR）；它的红面是「一条发现缺失」而不是一支会红的测试，需要一个自己的校验器轮次。
+
+**为什么批 l5（第 5 条）**：它是这一轮唯一同时满足「缺陷是活的、在服务路径上可达」与「准确率这个唯一的未知面能在不跑门禁的情况下被证明为零」的提案。其余可行的五条里，第 2 条上限 1.0292 够不到杠、第 3 条不可达且要付 −0.025%、第 6 条是文档、第 7 条是客户端体验、第 8 条是校验器；两条弃权各带算术。修法本身是**一次切片写**，不是新代码路径，而且它补的正是引擎已经对输入侧执行过的那道界，所以它是「把同一道算术补到出口」，不是新语义。
+
+#### 7.421.E 为什么 `timed_path_untouched` 写 `false`
+
+`mini_vllm/` 在 `GATE_TIMED_ROOTS` 里，本轮 `mini_vllm/engine/model_runner.py` 与 `mini_vllm/engine/llm_engine.py` 都真的动了（`+77/-1`、`+11/-1`），所以 `timed_path_untouched` 只能写 **`false`**——写 `true` 就是假话，A243 正是拿这句话和 `perf_index` 对账。见证件是 `benchmarks/results/gates/194855/timed_path_proof.json`，记 `timed_path_intersection` 两条、`measured: false`、`perf_index: 1.0`、逐文件 `+/-`。
+
+与 183112 那次「HTTP 层惰性」不同，**这一轮的字节不是惰性的，必须直说**：`scripts/run_gate.py:38` 起的是 `benchmarks/bench_gate.py`，它走 `AsyncLLMEngine → LLMEngine → ModelRunner`，所以这次写入在门禁的每一步都真的执行。见证件因此不声称「进不去」，而是把两件事钉住：
+
+- **数值可达性**：写集是被证书证明「192 次抽样里从未胜出」的 267 列，写集与读集不相交，所以 12 条判分序列构造上不变（同 7.421.C）。
+- **代价（实测，不是许愿）**：`logs/cost_l5.log`，宽度 151,936、2000 次重复取中位、计时器地板 0.13 us——bs=1 **+0.00697 ms/步**、bs=8 **+0.00752 ms**、bs=16 **+0.00756 ms**，即 b1 的 63.4455 ms 的 1.0986e-4，`perf_index × 0.9998901`，也就是在 1.092727 的要求上 **−1.20e-4**。**披露而不支付**：本轮没跑门禁，`perf_index` 是未测量，不是「持平」。
+- 另外三条：写入只发生在 `run_model` 既有的 InferenceMode 区间内（不多付 mode 进入、不二次遍历 logits）；`forward_logits` 是原函数体原样搬家，前向、KV 流量、步数与调度一模一样；`benchmarks/bench_gate.py`、`benchmarks/golden/`、`benchmarks/results/` 里的计时输入一个字节没动。
+
+`measurement_only_change`（A319）没有用、也不该用：`MEASUREMENT_ONLY_FILES` 只授权 `benchmarks/bench_cpu.py`（`scripts/check_evidence.py:24612`），本轮动的是引擎文件，前提不成立。
+
+#### 7.421.F 这一轮**没做**什么
+
+**明确没做完、一行没动**：注意力镜像的 prefill 去重（`plan_kv_mirror`）、plan 缓存键（`mini_vllm/layers/linear.py:109`）、`benchmarks/BENCHMARK.md:193` 的 S8 行、`mini_vllm/server/api_server.py:756` 的 chat 流式 role chunk（`n > 1`）、`gate_invoked=false` 却 `passed:true` 的校验臂、`benchmarks/make_report.py:937` 的 8.2× 字面量（171545 分支未合并）、`README.md:363` / `benchmarks/BENCHMARK.md:337` 的陈旧 3,849→467 ms、`RESULTS.md:107` 的 `28.49`、车道-D 上限勘误（`docs/CYCLE_RUNBOOK.md:40772`、`docs/CLOSED_DOORS.md:20`）、A320 账本形状臂——全部原样携带。
+
+**没跑门禁、没重跑任何 benchmark 层**：`benchmarks/results/summary.csv` 与 `RESULTS.md` 保持原字节，14 条 A185 告警原样留着。所以 `perf_index` 是**未测量**，不是「持平」。
+
+**没有 `ver`**：合法请求的行为等级没变（采样、KV 几何、调度、HTTP 全不动），所以 `ver=-`。
+
+**采样器本身一行没改**：`mini_vllm/layers/sampler.py` 的 argmax/抽样仍然在整幅列上做，界是在它**之前**把不合格的列压成 `-inf`。这是有意的：改采样器要碰贪心、top-k/top-p、ban、seed 四条分支，而压列只碰一次写入。
+
+**张量并行 worker 上没有界**：`LLMEngine` spawn 出来的 worker 没有 tokenizer，`vocab_bound` 是 `None`，因此不掩任何列。它们从不采样（只有 rank 0 采），所以被采到的那条路径上掩的集合是唯一确定的；这一点写进了 `vocab_bound` 的注释，也在 7.421.A 里记了。
+
+#### 7.421.G 最终字节上的套件、文档组与审计
+
+- 整轮套件（A6：跑的时候 `benchmarks/results/gates/194855/` **不在树上**，门禁目录在套件结束后才创建）：`5156 passed, 1 xfailed, 1 warning in 1374.68s (0:22:54)`，日志 `dsh_output/cycle-194855/logs/pytest_full.log`，读数同时写进 `benchmarks/results/gates/194855/pytest.json`。基线是 `prerelease` 95232118 的 5146 passed + 1 xfailed；本轮新增一支模块 10 支用例、不删任何用例，所以读数应从 5146 抬到 **5156**。
+- 文档组：**89 passed**（最后一次 publish 之后），只钉通过数、不钉秒数也不钉次数。
+- 审计：最终字节上 `ERRORS: 0 (0 baselined, 0 new); WARNINGS: 529; RESULT: PASS`，`scripts/evidence_baseline.json` 一个字节没动。
+- `changed_files` 登记 **19** 条，由 `git diff --name-only 95232118` 加 `git ls-files --others --exclude-standard` **现算**（五个门禁件、账本行与所有派生件都落盘之后才算）。
+- **第一遍审计就抓到了本小节自己的问题**：那次读数是 534 条告警，多出来的 5 条全是这一节新造的——`token_id_upper_bound` 的尾部行号多算了两行（越界），以及两个裸的六位数字被当成轮次号去账本里找。改成本节现在的写法（行号按实际末行、数字用千分位）之后复审回到 529 条，与基线持平；也就是说这一节现在没有给审计添任何新告警。
+- 沿用两个形状：`proposals_decision.json` 的 `approved` 写成对象、`pytest.json` 写成平铺；`one_variable` 在两份拷贝里**逐字相同**（由同一个脚本从 decision 里取，不是手抄两遍）。
+
+#### 7.421.H 时间盒披露
+
+锁在 **19:48** 前后取得（TTL 30 分钟，全程 heartbeat），这一轮同样**跑过了 10 分钟的时间盒**：超出的是红面/绿面两跑、代价微基准、整轮套件 + publish + 文档组 + 审计，以及八条车道的归队（其中一条车道在红面探针上多花了几分钟）。套件那一段里**没有**并行跑任何门禁或微基准——代价微基准是在套件**之前**单独跑完的（`logs/cost_l5.log`），套件期间只跑 pytest 本身。**没有为了塞进时间盒而跳过任何一步**：红面用 `git archive 95232118` 取出一棵干净树、只加这一支新测试跑出 9 failed，绿面在同一份测试字节上跑出 10 passed，全程没用 stash；`timed_path_untouched=false` 是对着 `GATE_TIMED_ROOTS` 和 `git diff` 现看的；`changed_files` 是所有工件落盘之后现算的。

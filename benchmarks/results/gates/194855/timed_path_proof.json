@@ -1,0 +1,37 @@
+{
+ "schema": "timed-path-proof/1",
+ "run_id": "194855",
+ "base_sha": "95232118eec702b38770cc899fe82a3aa8cf59ee",
+ "timed_path_untouched": false,
+ "measured": false,
+ "perf_index": 1.0,
+ "timed_path_intersection": [
+  "mini_vllm/engine/model_runner.py",
+  "mini_vllm/engine/llm_engine.py"
+ ],
+ "diff_numstat": {
+  "mini_vllm/engine/model_runner.py": {
+   "why": "+77/-1: one module-level helper mask_undecodable_logits (43 lines incl. docstring) that writes the 267 undecodable columns to -inf, one class-level vocab_bound: int | None = None default plus a 4-line comment, one vocab_bound kwarg and 8 comment lines in __init__ that store it, and run_model split into a two-line mask around the renamed forward_logits whose body is the previous run_model body unchanged. The one removed line is the old `def run_model(...)` signature, re-emitted with the decorator kept.",
+   "added": 77,
+   "removed": 1
+  },
+  "mini_vllm/engine/llm_engine.py": {
+   "why": "+11/-1: the rank-0 ModelRunner construction becomes a 5-line call that hands it token_id_upper_bound(config.vocab_size, self.tokenizer) instead of 3 positional args, plus a 6-line comment saying why only rank 0 is told the narrower bound. The tokenizer is already loaded at :49 for the pre-existing input-id guard, so no new object, no new import and no new read is added.",
+   "added": 11,
+   "removed": 1
+  },
+  "tests/test_sampler_vocab_bound.py": {
+   "why": "+161/-0: one new test module (10 cases) that drives LLMEngine and ModelRunner with a tiny 136-row model in place; outside every timed root.",
+   "added": 161,
+   "removed": 0
+  }
+ },
+ "why_inert": [
+  "Scope of the claim, stated first because the code is NOT inert: scripts/run_gate.py:38 launches benchmarks/bench_gate.py, which drives AsyncLLMEngine -> LLMEngine -> ModelRunner, so the added write executes on every sampled step of the gate. This witness therefore bounds the *numerical* reach and prices the cost; it does not claim the bytes are unreachable, and the round runs no gate, so perf_index 1.0 means NOT MEASURED, not 'flat'.",
+  "The columns written are exactly the ids the tokenizer cannot name (151669 of 151936 on Qwen3-0.6B, 267 columns; re-checked on the real tokenizer in logs/bound_probe.log: len(tokenizer)=151669, token_id_upper_bound=151669, decode([151700])=''). The gate's graded accuracy has never consumed one of them: benchmarks/check_accuracy.py:153-155 records any actual id >= len(tokenizer) as an invalid token id, and the archived certificate benchmarks/results/gates/212458/accuracy.json reports exact 12/12 with invalid_token_ids [], i.e. none of the 12 cases x 16 graded draws picked a dead column. Masking a column that was never the winner cannot change an argmax or a softmax over the remaining 151669, so all 12 graded sequences are bit-identical by construction, not by luck.",
+  "Write set and read set are disjoint: softmax and argmax consume the written region as -inf and never reduce the preserved one with it (no max/softmax over both), so a row whose winner is decodable samples exactly as before; the three tests that pin this are test_mask_is_identity_on_the_named_columns, test_masking_does_not_change_a_legal_argmax and the 1000-row argmax equivalence case.",
+  "The two shapes that could mask differently are no-ops by construction: a None bound (the spawned tensor-parallel workers at llm_engine.py:55, which never sample) and any bound outside (0, logits.size(-1)) leave the logits untouched, and the class-level vocab_bound default keeps run_model callable from the thread-pool tests that build ModelRunner via __new__ without touching a test file.",
+  "No extra mode entry and no second pass: run_model keeps its @torch.inference_mode() decorator and calls the helper inside that region, the helper is one in-place slice write with no allocation, no new kernel, no dtype, thread count, seed, threshold, timeout or benchmark-input change, and forward_logits holds the previous body so the forward pass, KV traffic, schedule and step count are identical.",
+  "Cost, measured in place rather than hoped for (logs/cost_l5.log, 2000 rehearsals, width 151936, timer floor 0.13 us): +0.00697 ms/step at bs=1, +0.00752 ms at bs=8, +0.00756 ms at bs=16, i.e. 1.0986e-4 of the 63.4455 ms b1 anchor -> perf_index x0.9998901, or -1.20e-4 at the 1.092727 single-case requirement. Disclosed, not paid: the round's decision stays 'rejected' and its perf_index stays a non-measurement."
+ ]
+}
