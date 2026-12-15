@@ -1,0 +1,49 @@
+{
+  "schema_version": 1,
+  "run_id": "183112",
+  "created_at": "2026-12-15T19:33:55+0800",
+  "branch": "bench-dev-improved-183112-agent1",
+  "proposal_id": "183112-l7-api-max-tokens-budget",
+  "agent": "agent1",
+  "tl_approval": "APPROVED:183112-l7-api-max-tokens-budget",
+  "tl_signoff": "REJECTED",
+  "decision": "rejected",
+  "reason": "explicit max_tokens that cannot fit the context window was silently clamped to the remainder and reported as finish_reason=length; the HTTP door now refuses it with a 400 that names both numbers (no gate run, perf_index not measured)",
+  "notes": "scope narrowed from the filing: only a client-named budget is refused, the server default is still clamped",
+  "kind": "no_gate",
+  "config": null,
+  "provenance": null,
+  "rounds": null,
+  "model": {
+    "path": null,
+    "sha256": null
+  },
+  "gate_artifact": "benchmarks/results/gates/183112/no_gate.json",
+  "perf_index": 1.0,
+  "candidate": null,
+  "baseline": null,
+  "metrics": null,
+  "accuracy": {
+    "passed": null,
+    "exact": null,
+    "total": null,
+    "token_agreement": null,
+    "mode": null,
+    "git_commit": null,
+    "model_sha256": null,
+    "golden_sha256": null,
+    "invalid_token_ids": null
+  },
+  "failure_reasons": [],
+  "gates": {
+    "G0_scope": true,
+    "G1_tests": true,
+    "G2_accuracy": false,
+    "G3_performance": false,
+    "G4_reproducibility": null,
+    "G5_review": false,
+    "G6_merge": false
+  },
+  "main_touched": false,
+  "gate_duration_s": null
+}

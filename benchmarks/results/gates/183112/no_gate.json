@@ -1,0 +1,139 @@
+{
+ "cycle": "183112",
+ "run_id": "183112",
+ "kind": "no_gate",
+ "branch": "bench-dev-improved-183112-agent1",
+ "base_sha": "95232118eec702b38770cc899fe82a3aa8cf59ee",
+ "approved_proposal": "183112-l7-api-max-tokens-budget",
+ "decision": "rejected",
+ "passed": false,
+ "perf_index": 1.0,
+ "b8_tok_s": 78.7643590802359,
+ "b8_basis": "unchanged; the accepted v011 level = benchmarks/results/versions/v011/manifest.json cases.decode_b8.candidate (78.7643590802359 tok/s). No gate was run this round, so this is the frozen version's number, not a measurement.",
+ "one_variable": "the request-admission rule in mini_vllm/server/api_server.py: an explicitly requested max_tokens is admitted only when prompt_tokens + max_tokens <= max_model_len, otherwise it is refused with a 400 that names both numbers; a budget the client did not name (the server's default_max_tokens) is still clamped by the engine exactly as before, and no other check, route, engine path, sampler, scheduler, threshold or default changes.",
+ "reason": "Zero-tok/s request-contract round on one admission rule. An explicitly requested max_tokens that the context window cannot hold is silently rewritten by the engine (mini_vllm/engine/scheduler.py:236: length_limit = min(params.max_tokens, max_model_len - num_prompt_tokens)) and then reported with finish_reason='length', the same value an honoured request gets. Measured first-hand through both HTTP routes on base 95232118 with a 100-token prompt on max_model_len=128: max_tokens 64, 28 and 1000 all answer 200 with 28 completion tokens and finish_reason='length' -- the client cannot tell that its budget was cut, and asking for 1000 tokens buys 28. The prompt guard already refuses the same arithmetic one term earlier ('prompt has N tokens, max_model_len is M'), so this round adds its sibling in the same message family and the same {'error': {...}} envelope, before StreamingResponse opens. Scope is narrowed from the filing and disclosed: only a budget the client *named* is refused; an unnamed budget keeps the engine clamp, because create_app's default_max_tokens is 256 while the suite's models are 128 tokens, so refusing the default would reject the server's own configuration. mini_vllm/server/api_server.py is inside GATE_TIMED_ROOTS, so timed_path_untouched is false and the witness records the intersection and why every added byte is dead on the measured path (the gate never imports the HTTP layer). No gate was run and perf_index 1.0 means NOT MEASURED, not 'flat'.",
+ "changed_files": [
+  "benchmarks/ledger/183112.json",
+  "benchmarks/results/GATE_REGISTRY.md",
+  "benchmarks/results/PERF_TREND.md",
+  "benchmarks/results/dashboard/dashboard.json",
+  "benchmarks/results/dashboard/index.html",
+  "benchmarks/results/dashboard/ledger-index.json",
+  "benchmarks/results/dashboard/live-cycles-data.js",
+  "benchmarks/results/dashboard/live.html",
+  "benchmarks/results/figs/perf_trend.svg",
+  "benchmarks/results/gate_registry.json",
+  "benchmarks/results/gates/183112/no_gate.json",
+  "benchmarks/results/gates/183112/proposals.json",
+  "benchmarks/results/gates/183112/proposals_decision.json",
+  "benchmarks/results/gates/183112/pytest.json",
+  "benchmarks/results/gates/183112/timed_path_proof.json",
+  "docs/CYCLE_RUNBOOK.md",
+  "mini_vllm/server/api_server.py",
+  "tests/test_api_server_max_tokens_budget.py"
+ ],
+ "timed_path_untouched": false,
+ "timed_path_intersection": [
+  "mini_vllm/server/api_server.py"
+ ],
+ "timed_path_proof": "benchmarks/results/gates/183112/timed_path_proof.json",
+ "defect_provenance": {
+  "proposal_id": "183112-l7-api-max-tokens-budget",
+  "source": "mini_vllm/engine/scheduler.py:236 versus mini_vllm/server/api_server.py:535 and :723; the claim is falsifiable with two HTTP requests on any short-window model and needs no measurement.",
+  "defect": [
+   "mini_vllm/engine/scheduler.py:236 clamps the output budget: length_limit = min(params.max_tokens, max_model_len - num_prompt_tokens). Nothing above it checks that the request could ever honour the budget it asked for, and nothing in the response says the budget was rewritten.",
+   "Red face, first-hand through the HTTP layer on this tree (logs/red_probe_http.log): prompt of 100 tokens, max_model_len=128, so 28 tokens remain. max_tokens=64 -> 200, completion_tokens=28, finish_reason='length'; max_tokens=28 -> 200, 28, 'length'; max_tokens=1000 -> 200, 28, 'length'. The three bodies are indistinguishable to a client, and the last one silently discards 972 tokens of the request.",
+   "The door already refuses the neighbouring arithmetic, so the two halves disagreed: mini_vllm/server/api_server.py:535 and :723 answer 400 'prompt has N tokens, max_model_len is M' when the prompt alone does not fit, but a prompt that fits with a budget that does not was admitted. The engine clamp itself is deliberate (tests/test_detokenizer_finalize_no_retraction.py:109-141 exercises it through engine.generate and the runbook records it as engine semantics), which is why this round guards the request door instead of changing the engine.",
+   "Green after the one-variable edit (logs/green_probe_http.log): 64 -> 400 'max_tokens 64 with a 100-token prompt needs 164 tokens, max_model_len is 128'; 1000 -> 400; 28 -> still 200 with 28 tokens and finish_reason='length'. The largest fitting budget is untouched, so the boundary is the arithmetic and not an off-by-one."
+  ],
+  "blast_radius": "Two route handlers in the HTTP layer plus one module-level helper. No engine, scheduler, sampler, kernel, block manager, threshold, timeout or benchmark input changes, and the gate process never imports the edited module.",
+  "fix": "Admit an explicitly requested budget only when prompt_tokens + max_tokens fits max_model_len, and name both numbers in the refusal; leave the engine clamp and the unnamed default exactly as they are."
+ },
+ "correctness_evidence": [
+  "Red face with the round's final test bytes: tests/test_api_server_max_tokens_budget.py -> '6 failed, 2 passed' against HEAD's mini_vllm/server/api_server.py (logs/red_l7.log). The six are the three over-budget completion cases (29, 64, 1000), the chat case, the mixed batch and the streaming case; the two that pass on HEAD are exactly the ones that must not change: the largest fitting budget and the unnamed default.",
+  "Green after the edit: same file, same bytes -> '8 passed in 0.98s' (logs/green_l7.log).",
+  "No pre-existing API test needed changing: python -m pytest over the ten api_server/chat/prompt modules -> '101 passed, 1 warning in 5.75s' both before and after, so the round adds a rule instead of rewriting an expectation.",
+  "The refusal is a status line, not an SSE error: test_a_streaming_request_is_refused_before_the_stream_opens posts with stream=true and asserts 400, i.e. the guard runs before StreamingResponse is constructed.",
+  "Per-prompt, not per-request: a two-prompt batch whose first prompt is 2 tokens and whose second is 100 tokens is refused with the second prompt's length, so a short sibling cannot license a long one."
+ ],
+ "test_suite": {
+  "passed": 5154,
+  "failed": 0,
+  "errors": 0,
+  "skipped": 0,
+  "xfailed": 1,
+  "baseline": 5146,
+  "raw": "5154 passed, 1 xfailed, 1 warning in 1439.91s (0:23:59)",
+  "command": "python -m pytest -q",
+  "duration_s": 1439.91,
+  "new_tests": 8,
+  "note": "full suite on the round's final code bytes with benchmarks/results/gates/183112 absent from the tree (A6 order); the gate directory was created only after this run finished. Baseline 5146 is the parent prerelease 95232118 reading (135806: 5146 passed + 1 xfailed); this round adds one module with 8 cases and removes none, so 5146 + 8 = 5154 is the expected total and what the run reports.",
+  "artifact": "benchmarks/results/gates/183112/pytest.json",
+  "gate_dir_absent": true
+ },
+ "main_touched": false,
+ "failure_reasons": [],
+ "proposals": {
+  "approved": "183112-l7-api-max-tokens-budget",
+  "filed": [
+   "183112-l1-scheduling-ceiling-abstain",
+   "183112-l2-bt-coverage-guard",
+   "183112-l3-panel-plan-key-layout-complete",
+   "183112-l4-block-table-clamp-alias-is-not-a-defect",
+   "183112-l5-sampler-exit-vocab-bound",
+   "183112-l6-r4-backref-derived",
+   "183112-l7-api-max-tokens-budget",
+   "183112-l8-no-gate-cannot-claim-a-pass"
+  ],
+  "viable": [
+   "183112-l2-bt-coverage-guard",
+   "183112-l3-panel-plan-key-layout-complete",
+   "183112-l5-sampler-exit-vocab-bound",
+   "183112-l6-r4-backref-derived",
+   "183112-l7-api-max-tokens-budget",
+   "183112-l8-no-gate-cannot-claim-a-pass"
+  ],
+  "abstained": [
+   "183112-l1-scheduling-ceiling-abstain",
+   "183112-l4-block-table-clamp-alias-is-not-a-defect"
+  ],
+  "record": "benchmarks/results/gates/183112/proposals_decision.json"
+ },
+ "deferred_findings": [
+  {
+   "lane": "scheduling / batching",
+   "finding": "ABSTAINED with arithmetic: a pass needs r >= 1.03**3 = 1.092727, i.e. b8 must lose 8.4595 ms of its 99.69 ms step (or b1 5.3839 ms of 63.4455). Measured host scheduling+postprocess is 0.0259 ms/step (schedule 0.0082-0.0117 + postprocess 0.0177-0.0280), 0.041% of b1; deleting 100% of it gives index 1.00022, and deleting the whole post-LM-head tail (0.504 ms, argmax 0.217 ms of it mandatory) gives 1.00436 — both roughly 7x short. The gate engine also has no admission pressure (max_num_seqs=16, 256 blocks against 8x5 needed), so there is no batching slack to reclaim.",
+   "cost": "no scheduling variable can reach the bar"
+  },
+  {
+   "lane": "attention / KV cache",
+   "finding": "VIABLE, NOT APPROVED. A per-row block-table coverage guard on the batched paged read (mini_vllm/layers/attention.py) plus the same guard on the b1 gather. The lane's own probes narrowed the carried claim in two ways: attention.py:348's clamp_(min=0) is dtype-gated (the engine hands int32, so .to(torch.long) copies and the in-place write lands on a throwaway), and an under-covering table is loud on ragged batches while only a uniform-length batch reads short in silence. Ceiling is 1.00081 at best (memoising the ids line saves 0.208-0.243 ms of a 99.69 ms step), so it is timed-path work with no gate case to justify it.",
+   "cost": "hot attention path, zero gate exposure"
+  },
+  {
+   "lane": "linear / GEMM",
+   "finding": "VIABLE, NOT APPROVED. The panel-plan cache key at mini_vllm/layers/linear.py:114 is (weight.data_ptr(), bias is None), not shape-complete, so a narrow view of a cached storage returns the old plan. Fix is one tuple plus two test edits (the key literals and the strict xfail at tests/test_linear_panel_plan_cache.py:152-175, which would XPASS into failure). Cost +429 ns/lookup on 112 cached decode calls = +48 us/step (0.076% of b1). Latent: no engine path reaches the collision today.",
+   "cost": "one tuple, two test edits, unreachable branch"
+  },
+  {
+   "lane": "memory / KV pool",
+   "finding": "ABSTAINED: the carried block-table clamp item is not a defect. The same probe as the attention lane (int32 table -> 0 mutated slots, int64 -> 1) shows the cast is the shield, and even a rewritten padding slot is numerically inert (maxdiff 0.0) because masked rows never reach SDPA. Gate decode is 129-143 tokens with kvcache_block_size=256, so num_blocks=1 and the clamp has nothing to rewrite. Residual ceiling 1.00081.",
+   "cost": "no defect and no gate exposure"
+  },
+  {
+   "lane": "tokenizer / sampling",
+   "finding": "VIABLE, LIVE, NOT APPROVED. The sampler covers 151,936 ids while the tokenizer names 151,669, so the 267 trailing ids decode to '' and the shipped Sampler returns [151700] when that id wins; the lane's fix masks logits[:, vocab_bound:] = -inf in ModelRunner.run and has a red-then-green test (2 failed -> 3 passed) plus a measured cost of 0.007 ms (mask 0.009 ms at b8), i.e. perf_index 0.99994. Held because it changes per-step logits on the timed path and could move the gate's 12/12 accuracy against the HF golden, which cannot be priced without a gate run; it needs its own measured round.",
+   "cost": "timed-path numerics with an unpriced accuracy face"
+  },
+  {
+   "lane": "benchmark methodology",
+   "finding": "VIABLE, NOT APPROVED, DUPLICATE. benchmarks/make_report.py:937 still ends the R4 sentence with the literal '上面的 8.2×' while the same f-string prints the derived forward ratio, so the defect 171545 fixed is live again on this base — because that branch was rejected and never merged. The lane re-proved it red-then-green (1 failed, 86 passed -> 87 passed) but re-landing the identical one-line change here would be the same commit twice; it is carried on bench-dev-improved-171545-agent1 and should be rebased, not re-filed.",
+   "cost": "duplicate of an unmerged branch"
+  },
+  {
+   "lane": "release engineering",
+   "finding": "VIABLE, SEVERE, NOT APPROVED THIS ROUND. The kind=no_gate + passed:true combination is excluded from every arm and from the writer: a synthetic gate dir with {kind:no_gate, decision:'passed', passed:true, gate_invoked:false, perf_index:1.0} produces zero findings, and scripts/record_ledger.py --decision accepted freezes it as an accepted row with G0/G1/G2/G3/G5 true and perf_index null. Census: 1141 no_gate artifacts, 0 with passed:true; 1249 ledger rows, 0 no_gate+accepted, so a new read-side arm would be 0-hit (no new WARN, no new ERROR). Held because its red face is the absence of a finding rather than a failing test, and because it changes the validator that has to pass this round's own row.",
+   "cost": "validator arm with a synthetic red face"
+  }
+ ]
+}

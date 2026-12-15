@@ -1,0 +1,30 @@
+{
+ "schema": "timed-path-proof/1",
+ "run_id": "183112",
+ "base_sha": "95232118eec702b38770cc899fe82a3aa8cf59ee",
+ "timed_path_untouched": false,
+ "measured": false,
+ "perf_index": 1.0,
+ "timed_path_intersection": [
+  "mini_vllm/server/api_server.py"
+ ],
+ "diff_numstat": {
+  "mini_vllm/server/api_server.py": {
+   "why": "+38/-0: one module-level helper _refuse_unfittable_budget (27 lines incl. docstring), one prompt_lengths accumulator plus one two-line call loop inside create_completion, and one two-line call inside create_chat_completion. No line is removed, so no existing statement changes meaning.",
+   "added": 38,
+   "removed": 0
+  },
+  "tests/test_api_server_max_tokens_budget.py": {
+   "why": "+153/-0: one new test module (8 cases) that drives the two HTTP routes with a TestClient and the tiny model; outside every timed root.",
+   "added": 153,
+   "removed": 0
+  }
+ },
+ "why_inert": [
+  "The gate never imports the HTTP layer, so every added byte is dead on the measured path: scripts/run_gate.py:38 launches benchmarks/bench_gate.py, and grep for 'api_server' or 'create_app' over benchmarks/bench_gate.py, scripts/run_gate.py and benchmarks/bench_cpu.py returns nothing. bench_gate drives AsyncLLMEngine directly.",
+  "mini_vllm/__init__.py imports Config, AsyncLLMEngine, LLMEngine, LLM and SamplingParams only; nothing under mini_vllm/ outside mini_vllm/server/ imports mini_vllm.server (the single import is mini_vllm/__main__.py -> mini_vllm.server.cli, which the gate never runs). So the edited module is not even imported by a gate process.",
+  "_refuse_unfittable_budget has exactly two call sites, both inside route handlers (mini_vllm/server/api_server.py:574 and :731); no engine, scheduler, sampler, block-manager or model-runner path can reach it, and it allocates nothing: it compares two ints per prompt and either returns or raises HTTPException.",
+  "The engine-side clamp this round documents (mini_vllm/engine/scheduler.py:236) is untouched, so an accepted request still produces the identical Sequence, the identical KV traffic and the identical step count; a refused request never reaches the engine at all, which is the same shape 135806 used for its request-door guard.",
+  "No threshold, timeout, seed, default, dtype, thread count or benchmark input changes; perf_index 1.0 therefore means NOT MEASURED, not 'flat', and the row's decision stays 'rejected'."
+ ]
+}

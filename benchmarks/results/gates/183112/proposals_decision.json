@@ -1,0 +1,50 @@
+{
+ "run_id": "183112",
+ "base_sha": "95232118eec702b38770cc899fe82a3aa8cf59ee",
+ "branch": "bench-dev-improved-183112-agent1",
+ "filed": [
+  "183112-l1-scheduling-ceiling-abstain",
+  "183112-l2-bt-coverage-guard",
+  "183112-l3-panel-plan-key-layout-complete",
+  "183112-l4-block-table-clamp-alias-is-not-a-defect",
+  "183112-l5-sampler-exit-vocab-bound",
+  "183112-l6-r4-backref-derived",
+  "183112-l7-api-max-tokens-budget",
+  "183112-l8-no-gate-cannot-claim-a-pass"
+ ],
+ "lane_count": 8,
+ "approved": {
+  "id": "183112-l7-api-max-tokens-budget",
+  "lane": "correctness / API contract (filed by the correctness+tests lane as a max-tokens budget guard)",
+  "reason": "One variable at the HTTP door, and the round's only filing whose red face can be produced without burning a gate: on base 95232118 a 100-token prompt on a 128-token window answers max_tokens=1000 with 200, 28 completion tokens and finish_reason='length' -- byte-identical to max_tokens=28 -- because mini_vllm/engine/scheduler.py:236 clamps the budget to max_model_len - num_prompt_tokens and the response carries no trace of the rewrite. The prompt-length guard already refuses the same arithmetic one term earlier ('prompt has N tokens, max_model_len is M'); this round adds its sibling and reuses the envelope. Scope is narrowed from the filed proposal and disclosed: only an *explicitly* requested budget is refused. A budget the client did not name keeps being clamped, because default_max_tokens is the server's own soft ceiling and is routinely larger than the remaining window (create_app defaults to 256 against the test suite's 128-token models), so refusing the default would turn the operator's own configuration into a 400. The other high-severity filings stay held for their own rounds: l5 (sampler can emit the 267 ids the tokenizer cannot decode) and l2/l3 change model numerics or a hot-path key on the timed path with an accuracy face this round cannot price without a gate; l8 is a real release hole (a no_gate row can still be recorded 'accepted') but its red face is the absence of a finding, so it lands better as its own validator round; l6 is the identical change already implemented on the unmerged 171545 branch, and re-landing it here would be the same commit twice; l1 and l4 abstained with arithmetic.",
+  "landed": {
+   "files": [
+    "mini_vllm/server/api_server.py",
+    "tests/test_api_server_max_tokens_budget.py"
+   ]
+  },
+  "one_variable": "the request-admission rule in mini_vllm/server/api_server.py: an explicitly requested max_tokens is admitted only when prompt_tokens + max_tokens <= max_model_len, otherwise it is refused with a 400 that names both numbers; a budget the client did not name (the server's default_max_tokens) is still clamped by the engine exactly as before, and no other check, route, engine path, sampler, scheduler, threshold or default changes.",
+  "scope_narrowed_from_filing": {
+   "filed": "admit the completion budget only if prompt_tokens + max_tokens <= max_model_len, else 400",
+   "landed": "refuse only when the client named max_tokens explicitly (body.max_tokens / body.effective_max_tokens is not None); the unnamed default keeps the engine clamp",
+   "why": "create_app defaults default_max_tokens to 256 while the suite's models are max_model_len=128, so refusing unnamed budgets would reject the server's own configuration; 101 pre-existing API tests pass unchanged with the narrowed rule and would not with the blanket one."
+  }
+ },
+ "viable_not_approved": {
+  "183112-l5-sampler-exit-vocab-bound": "live defect, held: masking the 267 unnameable columns changes per-step logits on the timed path and could move the gate's 12/12 accuracy, which cannot be priced without a gate run.",
+  "183112-l2-bt-coverage-guard": "held: a per-row block-table coverage guard on the batched paged read is timed-path work whose in-situ gain the lane itself measured as index 1.00081 at best.",
+  "183112-l3-panel-plan-key-layout-complete": "held: the plan-cache key fix is latent (no engine path reaches it), costs +0.076% of a b1 step and needs an existing strict xfail flipped.",
+  "183112-l8-no-gate-cannot-claim-a-pass": "held: a new read-side arm is a real release hole with a 0-hit census, but its red face is the absence of a finding, so it is a validator round of its own.",
+  "183112-l6-r4-backref-derived": "held: identical to 171545-l6-r4-stale-ratio-literal, already implemented and tested on the unmerged bench-dev-improved-171545-agent1 branch; re-landing it here would duplicate that commit."
+ },
+ "abstained": [
+  "183112-l1-scheduling-ceiling-abstain",
+  "183112-l4-block-table-clamp-alias-is-not-a-defect"
+ ],
+ "timed_path_untouched": false,
+ "timed_path_note": "mini_vllm/ is inside GATE_TIMED_ROOTS, and mini_vllm/server/api_server.py is edited, so this round may not claim timed_path_untouched: true; the witness benchmarks/results/gates/183112/timed_path_proof.json records the intersection and why the added bytes are inert for the gate's own requests.",
+ "one_variable": "the request-admission rule in mini_vllm/server/api_server.py: an explicitly requested max_tokens is admitted only when prompt_tokens + max_tokens <= max_model_len, otherwise it is refused with a 400 that names both numbers; a budget the client did not name (the server's default_max_tokens) is still clamped by the engine exactly as before, and no other check, route, engine path, sampler, scheduler, threshold or default changes.",
+ "tl_approval": "APPROVED:183112-l7-api-max-tokens-budget",
+ "tl_signoff": "REJECTED",
+ "turn": 1
+}

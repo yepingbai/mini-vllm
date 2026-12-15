@@ -1,0 +1,475 @@
+{
+ "run_id": "183112",
+ "base_sha": "95232118eec702b38770cc899fe82a3aa8cf59ee",
+ "branch": "bench-dev-improved-183112-agent1",
+ "lane_count": 8,
+ "proposals": [
+  {
+   "proposal_id": "183112-l1-scheduling-ceiling-abstain",
+   "lane": "scheduling/batching",
+   "verdict": "abstain",
+   "hypothesis": "No scheduling, dispatch-order or batching variable can move one gate case by the required 8.5%. The gate's decode work is already a single batched forward per step (one schedule() + one model_runner.call('run') for the whole batch, mini_vllm/engine/llm_engine.py:147-153), every admitted request is scheduled on the first pass, batch width (1 vs 8 sequences) is fixed by the workload itself (benchmarks/bench_gate.py:239-242), and the entire host-side scheduling/postprocess path measures 0.0259 ms per step (docs/CLOSED_DOORS.md:20, row #11), i.e. 0.041% of the 63.4455 ms b1 step and 0.026% of the 99.69 ms b8 step. Removing host bookkeeping is therefore ~300x too small to clear the gate even if it were deleted completely and for free.",
+   "single_variable": null,
+   "files": [],
+   "expected_effect": "0.0 ms measured headroom. Ceiling arithmetic: passing needs r_case >= 1.03^3 = 1.092727 (prefill ratio ~1.0 cannot help a pure decode change on this gate). b8: 99.69 -> <= 91.2305 ms, i.e. delete 8.4595 ms (8.486% of the step). b1: 63.4455 -> <= 58.0616 ms, i.e. delete 5.3839 ms (8.486% of the step). Total measured schedule+postprocess = 0.0259 ms; deleting 100% of it yields b1 ratio 63.4455/63.4196 = 1.00041, b8 ratio 99.69/99.6641 = 1.00026, perf_index 1.00022 (needs 1.03). Even generously deleting the whole post-forward tail quoted in the same row (prepare_decode 0.082 + prepare_sample 0.035 + sampler 0.357 + tolist 0.006 + schedule 0.024 = 0.504 ms, of which argmax 0.217 ms is mandatory) gives b1 1.00801, b8 1.00508, perf_index 1.00436 — still 7x short of 1.03 and that includes the sampler, not scheduling.",
+   "risk": "Opportunity cost only: a scheduling proposal here would burn a gate run at ~2.6pp per-round noise (docs/CLOSED_DOORS.md:311, 4-round MDE 1.0423) for a sub-1.005 index. Risk of being wrong is low but not zero in one direction: production (prefix-ON) hosts pay ~1.5 ms/step of block-table fragmentation gather (docs/CLOSED_DOORS.md:78-85, 051007/052002), which the gate deliberately does not (scripts/run_gate.py:475 --no-prefix-cache), so any 'fix fragmentation' work is real for production and exactly 0 for this gate. This lane ran no benchmark and no gate; nothing in the repo was modified or copied for probing — every number above is quoted from recorded docs/traces or read statically from source.",
+   "test_plan": "None proposed. If a future cycle wants to reopen this lane, the only admissible form is an interleaved same-process A/B on the real engine that first demonstrates >= 8.46 ms (b8) or >= 5.38 ms (b1) of removable scheduling/dispatch time in one step, with loadavg recorded, per docs/CLOSED_DOORS.md:286-297 (reopen rule 1). Nothing in the current tree suggests such a block exists.",
+   "viable": false,
+   "evidence": [
+    "Gate arithmetic (computed here, static): 1.03^3 = 1.092727; b8 must go 99.69 -> 91.2305 ms (-8.4595 ms, -8.486%); b1 must go 63.4455 -> 58.0616 ms (-5.3839 ms, -8.486%). Single-case pass line quoted in the brief is 1.0927, same number.",
+    "docs/CLOSED_DOORS.md:20 (row #11): measured schedule 0.0082-0.0117 ms + postprocess 0.0177-0.0280 ms = 0.0259 ms = 0.041% of the 63.4455 ms b1 step and 0.026% of the 99.69 ms b8 step; the whole post-LM-head tail including sampler/prepare_decode/prepare_sample/tolist is 0.504 ms and still only 1.0081* index.",
+    "Static ceiling computed from that row: deleting 100% of 0.0259 ms gives perf_index 1.00022; deleting the full 0.504 ms tail on both decode cases gives 1.00436 — both far below 1.03.",
+    "mini_vllm/engine/llm_engine.py:147-153: one step = exactly one scheduler.schedule() call, one model_runner.call('run', seqs, is_prefill) for the entire batch, one scheduler.postprocess(); there is no per-request forward or per-request schedule pass to batch away.",
+    "mini_vllm/engine/scheduler.py:147-174 (_schedule_decode): decode pass is one token per running request, bounded by max_num_seqs; for the gate's 8 sequences it performs 8 deque pops + 8 appends per step, i.e. O(batch) pointer work, no scan over history.",
+    "mini_vllm/engine/scheduler.py:247-275 (postprocess): per sequence O(1) accounting (hash_blocks, num_cached_tokens += 1, append_token, _finish_reason); nothing scales with context length, so b8's 143-token contexts cost the same bookkeeping as length-1.",
+    "mini_vllm/engine/block_manager.py:217-224: hash_blocks() returns immediately when enable_prefix_caching is False, which is the gate configuration (--no-prefix-cache), so prefix hashing contributes 0 to the measured postprocess.",
+    "benchmarks/bench_gate.py:217-230: gate engine is max_model_len=2048, max_num_seqs=16, max_num_batched_tokens=2048, kvcache_block_size=32, num_kvcache_blocks=256, enforce_eager=True — 8 running sequences sit far below max_num_seqs=16 and use 5 blocks each out of 256, so there is no admission, preemption or block-budget pressure in b8 by construction.",
+    "benchmarks/bench_gate.py:182-197: decode metric is (n_out - len(seqs)) / (last_token_time - first_token_time); with max_tokens=16/ignore_eos (bench_gate.py:256) all 8 b8 sequences stay in lockstep to the end, so the b8 decode batch is 8 live rows on every measured step — no ragged tail, no padding to hide.",
+    "benchmarks/bench_gate.py:239-242 + GOLDEN perf_cases: decode_b8 is defined as 8 prompts and decode_b1 as 1 prompt. Batch width is part of the workload definition; changing it changes what is measured, not the engine.",
+    "Carried finding accepted as given (not re-derived here): 700 schedules / 87 tests show no accounting defect, and schedule()+postprocess() ~0.03% of a step; every admitted request is scheduled on the first pass, so there is no scheduling slack in the three gate cases. Block-table coverage hole in attention.py belongs to another lane.",
+    "docs/CLOSED_DOORS.md:26 (#16): the batching-adjacent thread/runtime lever is measured negative in situ (8 vs 16 threads scoped to GEMMs: 107.42 vs 98.89 ms step, ratio 0.9206, both orders) — the only in-situ batching-adjacent lever on record that touches the forward, and it points the wrong way.",
+    "docs/CLOSED_DOORS.md:311: 4-round gate noise is 2.59 pp/round with MDE 1.0423, so even the best measured real levers in this repo (1.003-1.028) are below the instrument's resolution; a <=1.005 scheduling lever would be undetectable as well as insufficient."
+   ]
+  },
+  {
+   "proposal_id": "183112-l2-bt-coverage-guard",
+   "lane": "attention_kv",
+   "verdict": "propose",
+   "hypothesis": "The carried fix (+52/-2, per-row uncovered check + clamp ownership fix) is priced and ready, but its premise is half-wrong on this tree, so the measured round would pay for a test that cannot fail. First-hand fp64 probe: (a) `attention.py:348` `block_tables[:, :num_blocks].to(torch.long).clamp_(min=0)` aliases the caller ONLY for int64 tables; the engine always hands it int32 (`model_runner.py:491` `_to_device(block_tables, torch.int32)`), and `.to(torch.long)` from int32 allocates, so the caller's table is NOT mutated (measured: int32 rows stay [[0,1,-1],[3,4,5]] after the call; int64 rows become [[0,1,0],[3,4,5]], mutated=True). (b) The under-covering table does NOT silently pass in every shape: with ragged context_lens it raises loudly, because the gathered L falls short of the key_mask width. So the silent-read hazard is narrower and sharper than carried: it survives exactly on the two shapes that skip the mask, i.e. uniform-length decode batches (the gate's b8 shape) and b1's `_gather_cached`. Reformulating the fix as ONE variable — a per-row coverage guard on the batched read only — removes the alias half that cannot be tested through the engine and pins the half that can be reached silently.",
+   "single_variable": "Add a per-row reported-vs-required block coverage check (raise/refuse instead of reading short) at the batched paged read in `_naive_decode` (attention.py:346-351); do NOT include the clamp_-ownership change in this variable, since int32 input makes it unobservable from the engine.",
+   "files": [
+    "mini_vllm/layers/attention.py"
+   ],
+   "expected_effect": "Not a speed lever: expected_effect is correctness only (0 ms; any guard costs the already-priced +0.116 us/layer = 13.1 us/step at b8, i.e. index 0.99987). Perf on this lane is exhausted: after the landed mirror, the b8 attention+KV residual is 2.643 ms/step (CLOSED_DOORS #1) of 99.69 ms = 2.65%, and even deleting it entirely gives r_b8 = 1.0272 -> index 1.0090 < 1.03; b1 SDPA is 3.45% of step with a 0.53 ms floor (#8) -> r_b1 <= 1.036 with index <= 1.0118; deleting 100% of b8 gather+store (18.17 ms) is 1.052 by the #1 ceiling, still short of the 1.0927 single-case line. Attention/KV therefore cannot reach -8.5% on any case without deleting work that must happen.",
+   "risk": "Low and additive: the guard only fires on states the engine never produces today (a table narrower than the context needs), so gate timing and golden precision are unchanged (12/12 exact expected). Risk is that a reviewer reads it as a re-proposal of the carried item: it is not, it drops one of the two edits and narrows the reachable shape using new measurement. Second risk: choosing 'raise' changes behaviour for a test that intentionally passes a short table as fp64 probe padding — the pin test must use an explicitly under-covering table, not a padded one.",
+   "test_plan": "1) Pin test (new, `tests/test_block_table_coverage.py`): int64 table with an interior -1 asserts the caller's tensor is unchanged by a decode call (documents that the alias is dtype-gated, not engine-live); int32 uniform-length batch of 2 with a table one column short asserts RuntimeError instead of a silently short `k` (today: no exception, output attends fewer than context_lens keys). 2) Re-run the existing ragged probe shape to prove the mask path still raises loudly and is unaffected. 3) Optional engine-side confirmation only: run one b8 decode step with an artificially truncated block table and assert the raise, then the normal gate as a no-change control. NOT done by me: no gate run, no engine run, no long benchmark; all numbers above are a single-process fp64 synthetic probe (B=2, H=4/H_kv=2, D=8, block_size=4), and the ms arithmetic is quoted from CLOSED_DOORS #1/#8, not re-measured.",
+   "viable": true,
+   "evidence": [
+    "probe (mine, fp64, this session): int32 block_tables -> after `_naive_decode` rows are [[0,1,-1],[3,4,5]] = unchanged, mutated=False; same call with the same table as int64 -> [[0,1,0],[3,4,5]], mutated=True. Cause: attention.py:348 `.to(torch.long)` copies only on dtype change.",
+    "mini_vllm/layers/attention.py:348 `ids = block_tables[:, :num_blocks].to(torch.long).clamp_(min=0)`; mini_vllm/engine/model_runner.py:491 `return self._to_device(block_tables, torch.int32)` -- the engine's own constructor is int32, so the engine path cannot reach the mutating branch.",
+    "probe (mine): under-covering table (1 or 2 columns where 2 and 3 blocks are needed) raises, not silently passes, for both dtypes and both widths: RuntimeError 'The size of tensor a (4) must match the size of tensor b (9)' (cols=1) and 'a (8) vs b (9)' (cols=2) -- loud only because context_lens=[5,9] is ragged and takes the key_mask branch at attention.py:360-361; a uniform-length batch skips that branch (attention.py:355-358) and the same shortfall is silent.",
+    "mini_vllm/layers/attention.py:355-358 (uniform-length branch, no mask) vs :359-361 (masked branch) -- this is the exact split that decides silent vs loud, and it is the gate's b8 shape that lands on the silent side.",
+    "mini_vllm/layers/attention.py:184-193 `_gather_cached` filters `b >= 0` and then `[:length]`, so a short table yields a short k/v with no check; this is the b1 (path :305-307) and prefill prefix-cache (:238) surface.",
+    "perf arithmetic quoted, not measured: CLOSED_DOORS #1 gives b8 post-mirror residual 2.643 ms/step and delete-everything ceiling 1.052; #8 gives b1 SDPA 3.45% of step with a 0.53 ms floor.",
+    "gate denominators used for the arithmetic: b1 63.4455 ms/step, b8 99.69 ms/step, prefill 876.6 ms TTFT (run 183112, base_sha 95232118)."
+   ]
+  },
+  {
+   "proposal_id": "183112-l3-panel-plan-key-layout-complete",
+   "lane": "linear / GEMM (quantization forbidden)",
+   "verdict": "correctness-repair, not gate-viable: land as a repair, do not burn a gate run",
+   "hypothesis": "The decode panel-plan cache in mini_vllm/layers/linear.py:114 is keyed on (weight.data_ptr(), bias is None), which is not complete over the weight layout that _panel_plan() reads (dim/contiguity/size(0)/numel/size(1)). A view that keeps the storage pointer while changing the shape returns the cached plan for the old shape in silence, so _linear emits logits of the wrong width (or reads the storage in the wrong K-order) with no exception. Widening the key to (data_ptr, shape, is_contiguous(), bias is None) is the single-variable fix and makes both stale-hit families impossible while keeping the copy_-based weight_loader fast path (copy_ preserves pointer, shape and strides).",
+   "single_variable": "the panel-plan cache key: (data_ptr, bias is None) -> (data_ptr, weight.shape, weight.is_contiguous(), bias is None); nothing else in _linear, _panel_plan or any caller changes",
+   "files": [
+    "mini_vllm/layers/linear.py (one key tuple at :114 plus comment)",
+    "tests/test_linear_panel_plan_cache.py (key literals now built by a _key() helper; the strict xfail test_narrowed_weight_is_a_silent_stale_hit becomes test_narrowed_weight_does_not_hit_the_stale_plan and asserts the fixed width; new test_same_shape_noncontiguous_view_does_not_hit_the_stale_plan)",
+    "/data/home/lucasbai/dsh_output/cycle-183112/l3/plan_cache_key_fix.patch (sha256 f407c99d384c4bd153bf163c88f00fe344da5c23894eb928f4da2a85c122bfe7, git diff against 95232118, 2 files +56/-29)"
+   ],
+   "expected_effect": "Perf: none, and slightly negative. The key is rebuilt once per cached decode call: measured 304.6 ns/lookup before vs 733.6 ns after (+429.0 ns; min of 7 reps x 200k, 8 threads, loadavg 5.66). A decode step makes 112 cached _linear calls (qkv + o_proj + gate_up + down = 4 per layer x 28 layers; the LM head at mini_vllm/layers/embed_head.py:72 calls _linear WITHOUT a cache, so it is unaffected), i.e. +48.0 us/step = 0.0757% of the 63.4455 ms b1 step and 0.0482% of the 99.69 ms b8 step; prefill is untouched (M > _BMM_PANELS falls through before the cache). Folded perf_index is 0.99958, i.e. 0.042% of the 0.0423 index the 4-round MDE needs - this cannot reach the 1.0927 single-case line and no gate should be spent on it. Correctness: removes two silent-wrong-answer classes in a path the engine does not currently exercise (all 112 cached call sites pass self.weight, a Parameter, never a view), so the expected gate-visible delta is 0.0000 and the value is preventing a future silent regression rather than buying speed.",
+   "risk": "Low. (1) No numeric change on any path the engine runs: for a given Parameter the key still maps to the same plan, so all 112 decode calls return bit-identical results by construction; the only behavioural change is that a mismatched view now MISSES and rebuilds instead of silently reusing. (2) Cost is +48 us/step (0.076% b1 / 0.048% b8), i.e. an order of magnitude under the 1.0423 MDE, but it is a real cost paid for a hazard no engine path currently reaches - the honest reason to take it is that the xfail pins a live trap and a future narrow()/t() of a weight would be silent. (3) weight.shape is a torch.Size (hashable tuple subclass); cache entries become per-(pointer, shape, layout) instead of per-pointer, so at most a handful of extra entries per module. (4) The entry still stores the weight (entry[0]), preserving the pointer-pinning invariant that test_entry_pins_the_storage asserts. (5) NOT verified: TP>1 (all tests run tp=1), the 12/12 golden accuracy gate, and any in-engine timing.",
+   "test_plan": "Red (base 95232118, patched test file): python -m pytest tests/test_linear_panel_plan_cache.py -q -> 7 failed, of which the two behavioural ones are the real red: test_narrowed_weight_does_not_hit_the_stale_plan returns shape (1,4096) where F.linear/narrow gives (1,1024), and test_same_shape_noncontiguous_view_does_not_hit_the_stale_plan returns values with maxdiff 8.594 vs F.linear(x, w.t()) with no shape error at all; the other 5 reds are the widened key literals (they cannot pass before the fix, by construction). An in-feature narrow() (wide.narrow(1,0,4)) raises RuntimeError 'Expected size for first two dimensions of batch2 ... [8,4] but got [8,8]' - a third, loud variant. Intermediate check: with a shape-ONLY key (data_ptr, shape, bias is None) the transposed test still fails (6 failed, 1 passed), so 'shape-complete' as carried from the last cycle would have been a half fix. Green (fixed): same command -> 7 passed; PYTHONPATH=copy pytest tests/ -k 'linear or panel or shape or loader or qwen3' -> 136 passed, 5012 deselected. Full suite run on the fixed copy was still in flight when this proposal was written (report the final count if it lands). Suggested landing order: patch + tests in one commit; no gate run.",
+   "viable": false,
+   "evidence": [
+    "Base code probe (copy of repo at 95232118, PYTHONPATH pinned to the copy, /data/home/lucasbai/dsh_output/cycle-183112/l3/repo): narrow() view of a (4096,8) weight -> _linear returns (1,4096) while F.linear(x, narrowed) is (1,1024); same data_ptr True, is_contiguous True, no exception, no warning",
+    "Base code probe, missed by the carried note: square weight [8,8] then .t() keeps data_ptr AND shape, is_contiguous False -> _linear returns the contiguous-weight answer, maxdiff 8.593954086303711 vs F.linear(x, w.t()), no shape error; a shape-complete key would still collide here (measured: shape-only key -> test_same_shape_noncontiguous_view_does_not_hit_the_stale_plan FAILED)",
+    "Red/green on the copy: base linear.py + new tests -> 7 failed (2 behavioural); fixed linear.py -> 7 passed; related subset -> 136 passed, 5012 deselected; full-suite run started, not confirmed in this proposal",
+    "Lookup cost, 8 threads (torch.set_num_threads(8), OMP/MKL=8, loadavg 5.66), min of 7 x 200k: old key 304.6 ns, shape-only key 501.0 ns, proposed key 733.6 ns (+429.0 ns/call); is_contiguous() alone 209.9 ns; warm-cache _linear gate_up M=1 full call 0.099 ms (so 0.43% of one call, 0.076% of a b1 step)",
+    "Call-count basis (structural, from source not from an in-engine counter): mini_vllm/models/qwen3.py:45 qkv_proj, :52 o_proj, :90 gate_up_proj, :91 down_proj = 4 per layer x 28 layers = 112 cached calls/step; mini_vllm/layers/embed_head.py:72 calls _linear(x, self.weight) with cache=None, so the head neither pays the new key cost nor caches a plan",
+    "Latency normalisation: b1 63.4455 ms, b8 99.69 ms, prefill 876.6 ms TTFT from the cycle brief; +48.0 us/step => r_b1 0.99924, r_b8 0.99952, r_pre 1.0 => perf_index 0.99958, versus the 1.0927 single-case requirement",
+    "Not done / limits: gate not run; no in-engine timing; no golden 12/12 accuracy run; tp>1 untested; the 'validate on cache hit instead of widening the key' alternative was reasoned about but not measured; absolute ns were taken at loadavg 3.68-5.66 and, per CLOSED_DOORS reopen rule 5, are only usable as the within-probe ratio of the three key variants"
+   ]
+  },
+  {
+   "proposal_id": "183112-l4-block-table-clamp-alias-is-not-a-defect",
+   "lane": "l4_kv_cache_block_allocator_memory",
+   "run_id": 183112,
+   "base_sha": "95232118eec702b38770cc899fe82a3aa8cf59ee",
+   "verdict": "abstain",
+   "hypothesis": "Carried item: the b8 paged-gather line mini_vllm/layers/attention.py:348 `ids = block_tables[:, :num_blocks].to(torch.long).clamp_(min=0)` is an IN-PLACE write (clamp_) whose -1 -> 0 rewrite could alias the padding slot to block 0 in the caller's block table (`context.block_tables`, rebuilt per step from Sequence.block_table) -- a real defect -- OR the per-layer int64 cast + clamp + alloc is a recoverable cost with a >=3% single-case path. Neither holds. (a) Every engine path hands that line an int32 table (prepare_block_tables -> torch.int32 at model_runner.py:491 and :570; CUDA-graph buffer -> torch.int32 at :801), so `.to(torch.long)` materialises a copy and clamp_ writes into that throwaway copy: the caller's table is never touched. (b) Even if a -1 were rewritten (hand-built int64 table), the aliased row is masked out of the SDPA and is numerically inert: rewriting -1 to block 0 vs to a different valid block 5 gives a bit-identical output. (c) On gate geometry the line is a complete no-op: block_size=256 (config.py:45) and gate decode contexts are 129..143 tokens, so num_blocks=1 and every row is a real block with uniform lengths -- no -1 is ever inside the covered window. (d) Pricing the only residual (memoising the long ids in the step memo like the batch-1 `block_ids` path does) is 0.208-0.243 ms/step of b8, 0.21-0.24% of the 99.69 ms step, ~35x short of the 8.48 ms that single case needs.",
+   "single_variable": "the ids/clamp expression at mini_vllm/layers/attention.py:348 in the b8 paged-gather branch (correctness: whether clamp_ aliases a caller slot; perf: per-layer int64 cast + clamp + allocation)",
+   "files": [
+    "mini_vllm/layers/attention.py:348 (the line under test; b8 paged-gather branch, `else` of `mirrored`)",
+    "mini_vllm/engine/model_runner.py:488-491,570 (prepare_block_tables -> torch.int32; the only producer of context.block_tables for decode)",
+    "mini_vllm/engine/model_runner.py:801-811 (CUDA-graph block_tables buffer, torch.int32)",
+    "mini_vllm/config.py:45 (kvcache_block_size = 256, fixes num_blocks=1 for gate lengths)",
+    "mini_vllm/utils/context.py:26,52-77 (Context.block_tables; fresh per step)"
+   ],
+   "expected_effect": {
+    "correctness": "no change: no engine path mutates context.block_tables (probe: 0 mutated slots of 6 negatives on an int32 ragged table; identical output vs exact per-sequence gather modulo SDPA batching, maxdiff 3.7e-08)",
+    "perf_upper_bound_ms_per_step_b8": 0.243,
+    "perf_fraction_of_b8_step_pct": 0.244,
+    "case_ratio_b8_upper_bound": 1.00243,
+    "perf_index_upper_bound": 1.00081,
+    "note": "The 1.00243 / 1.00081 numbers are an arithmetic upper bound that assumes the ENTIRE measured ids-line cost (cast+clamp+alloc, 10.1-11.2 us per call x 28 layers) is recoverable, including the clamp itself, which is needed for correctness on ragged batches. b1 and prefill do not execute this line (batch==1 takes the `_cache_view` branch at :300; prefill takes `_naive_prefill`), so r_b1 = r_pre = 1.0 exactly and the index is the cube root of the b8 ratio alone.",
+    "gate_requirement": "one case alone must reach 1.0927 on b8 = 8.48 ms off 99.69 ms; the whole lever is 0.24 ms, i.e. 2.9% of the required delta"
+   },
+   "risk": "The only change worth writing (memoise the long ids per step) touches the same branch as the closed b8 KV-mirror work (CLOSED_DOORS #1), buys at most 0.24% and would need a 28-layer x multi-step regression guard for a numerically identical but structurally new cache. The `clamp_` itself is a latent trap rather than a live bug: it becomes a real caller-visible mutation the day anyone passes an int64 block table (e.g. a future typed refactor, or a test that builds one by hand) -- the safe form is the out-of-place `block_tables[:, :num_blocks].long().clamp(min=0)`, which costs one extra alloc and is NOT worth a performance cycle. Correctness-only cleanup at best, and CLOSED_DOORS #13 is the precedent for how such cleanups are booked (0.0 ms).",
+   "test_plan": {
+    "defect_test_attempted": "Red-then-green is impossible: the proposed 'red' assertion (block_tables unchanged after a ragged b8 decode) already passes on the base sha, and the proposed numerical 'red' (clamped block-0 aliasing changes logits) is also green-by-bit-equality because masked rows never reach the output. A test that cannot go red is not a red-then-green test.",
+    "proposed_pins_if_ever_touched": [
+     "assert torch.equal(block_tables, clone_before) after _naive_decode with an int32 ragged table containing -1 inside the num_blocks window (pins the int32 cast as the alias shield)",
+     "assert torch.equal(out_with_pad_0, out_with_pad_5) i.e. masked-row content does not affect output (pins the numerical inertness of the clamp's rewrite)",
+     "optional hardening pin: build the same table as int64 and assert the caller's tensor is NOT mutated -- this one FAILS on the base sha (1 mutated slot) and would be the only genuine red-then-green, but it pins a dtype no engine path produces, so it is a hygiene test, not a gate variable"
+    ],
+    "gate": "not run (hard rule); no candidate patch exists to burn"
+   },
+   "viable": false,
+   "measured_ceiling": {
+    "verdict_basis": "neither a real defect nor a >=3% single-case performance path",
+    "b8_single_case_ratio_upper_bound": 1.00243,
+    "perf_index_upper_bound": 1.00081,
+    "required_single_case_ratio": 1.0927,
+    "shortfall_factor": 38.0,
+    "gate_geometry_exposure": "zero on the gate: num_blocks=1 at 129..143 tokens with block_size=256, uniform lengths, every row a real block, so clamp never rewrites anything and the int64 cast is the only cost"
+   },
+   "evidence": [
+    {
+     "kind": "measurement",
+     "path": "/data/home/lucasbai/dsh_output/cycle-183112/l4/probe_defect2.py",
+     "sha256_note": "script kept next to this JSON; run from the copied repo at base_sha 95232118",
+     "what": "int32 ragged table with -1 inside the num_blocks window (lens 300x7 + 100, block 0..5): after _naive_decode the caller's table is UNCHANGED (0 mutated slots, min still -1). Same table built as int64: 1 slot mutated (-1 -> 0), proving the in-place write exists but is shielded by the int32->int64 copy on every engine path.",
+     "result": "int32_table_unchanged=true, int32_mutated_slots=0; int64_table_unchanged=false, int64_mutated_slots=1",
+     "loadavg": 3.8
+    },
+    {
+     "kind": "measurement",
+     "path": "/data/home/lucasbai/dsh_output/cycle-183112/l4/probe_alias_perf.py",
+     "what": "Numerical inertness: identical batch and lengths, padded row's -1 rewritten to block 0 (shipped) vs to block 5. Output bit-identical => masked rows never contribute, so the aliasing the carried item worried about cannot change any result.",
+     "result": "masked_row_content_matters=false, clamp_vs_alias5_maxdiff=0.0"
+    },
+    {
+     "kind": "measurement",
+     "path": "/data/home/lucasbai/dsh_output/cycle-183112/l4/probe_alias_perf.py",
+     "what": "Cost of the ids line `block_tables[:, :nb].to(torch.long).clamp_(min=0)`, min-of-7 x 4000 calls, B=8: 10.112 us (nb=1, gate geometry) / 11.165 us (nb=5); a memoised already-long slice is 2.700 / 2.522 us. Delta x 28 layers = 0.2075 / 0.2420 ms per step = 0.208% / 0.243% of the 99.69 ms b8 gate step.",
+     "result": "ids_us_nb1_shipped=10.112, ids_ms_per_step_saving_nb1=0.2075, ids_pct_of_b8_step_nb1=0.2082; nb5=11.165/0.2420/0.2428"
+    },
+    {
+     "kind": "code_read",
+     "path": "mini_vllm/engine/model_runner.py:488-491",
+     "what": "prepare_block_tables pads with -1 and returns `self._to_device(block_tables, torch.int32)`; it is the only producer of context.block_tables on the decode path (:570) and the prefill path (:539). The CUDA-graph buffer at :801 is also torch.int32. Therefore `.to(torch.long)` at attention.py:348 always copies and clamp_ never reaches a caller-owned tensor."
+    },
+    {
+     "kind": "code_read",
+     "path": "mini_vllm/config.py:45",
+     "what": "kvcache_block_size default 256. Gate decode contexts are 128 prompt tokens + a few decode steps (129..143), so num_blocks = ceil(max_len/256) = 1 and every sequence's single covered block is real: on gate geometry the clamp has no negative to rewrite, and lengths are uniform so the mask branch is not even taken."
+    },
+    {
+     "kind": "prior_measurement",
+     "path": "docs/CLOSED_DOORS.md #1, #2, #8",
+     "what": "The b8 gather this line feeds is already measured and closed: #1 paged gather 12.83 + KV store 5.33 + SDPA 5.11 = 23.07 ms of a 128.2 ms step, in-situ mirror A/B 1.0901 -> index 1.0278; #2 exact-token zero-copy gather is unreachable (0.78-0.83x); #8 b1 attention/SDPA <=2.6%. The residual lever examined here lives inside that closed block and is 0.24%, so it does not reopen any of them."
+    },
+    {
+     "kind": "not_done",
+     "what": "Did NOT run the gate, did NOT run the 468-test baseline suite, did NOT run a live-engine A/B (no candidate patch worth burning), did NOT measure the ids line on a real Qwen3-0.6B KV shape (used synthetic [NB=6, 256, 8, 128] fp32 with B=8). The 10-11 us figure is dispatch-bound and nb-insensitive as measured, but it was NOT taken in-situ; treating it as an in-situ number would repeat the closed-door 'isolated kernel vs in-place' error (#16, 071007). All timings are from one machine at loadavg 3.8."
+    }
+   ],
+   "honesty_notes": [
+    "The 0.24 ms and 1.00243/1.00081 figures are an upper bound derived from an isolated microbenchmark times a 28-layer assumption, not an in-situ gate reading; the proposal is an abstention, so this bound is used only to show the lever is ~35-38x short, a margin far larger than any plausible in-situ correction.",
+    "No repo file was modified; work was done in the copy at /data/home/lucasbai/dsh_output/cycle-183112/l4/repo (git rev-parse HEAD = 95232118eec702b38770cc899fe82a3aa8cf59ee, clean)."
+   ]
+  },
+  {
+   "proposal_id": "183112-l5-sampler-exit-vocab-bound",
+   "lane": 5,
+   "verdict": "correctness",
+   "hypothesis": "The exit-vocabulary bound is a genuine correctness defect, not a performance variable. Admission bounds two doors with token_id_upper_bound(vocab_size, tokenizer) = 151669 (LLMEngine.add_request for prompt ids and stop_token_ids), but the sampling path never applies that bound: ParallelLMHead has 151936 rows, Sampler.forward argmaxes / multinomials over all 151936 columns, and Scheduler.postprocess (mini_vllm/engine/scheduler.py:260, seq.append_token) just accepts whatever was drawn. Ids in [151669, 151936) embed fine, are emitted, and tokenizer.decode([id]) returns '' (measured on the real Qwen3-0.6B tokenizer), so a request can succeed with empty/truncated text instead of an error -- the exact defect the two admission doors were added to prevent, one direction later.",
+   "single_variable": "Bound the sampler's support at the named vocabulary: LLMEngine computes config.vocab_bound = token_id_upper_bound(config.vocab_size, tokenizer) after loading the tokenizer, and ModelRunner.run masks logits[:, vocab_bound:] = -inf on the freshly produced logits, once per step, before any draw. No other behaviour changes; ticket ids, sampling params, scheduler and attention are untouched.",
+   "files": [
+    "mini_vllm/config.py",
+    "mini_vllm/engine/llm_engine.py",
+    "mini_vllm/engine/model_runner.py",
+    "tests/test_sampler_exit_vocab_bound.py"
+   ],
+   "expected_effect": "Correctness: the drawable set shrinks from 151936 to 151669 ids (267 ids removed), matching both admission doors; ids in the gap can no longer be emitted as ''. Performance: measured COST, not gain -- the mask is a 267-column in-place fill on a [batch, 151936] fp32 tensor: median 0.007 ms on the b1 shape (1x151936) and 0.009 ms on the b8 shape (8x151936), n=300, best-case min the same. As a fraction of the gate steps (b1 63.4455 ms, b8 99.69 ms) that is 0.011% / 0.009%, giving r_b1 = 63.4455/63.4525 = 0.99989, r_b8 = 99.69/99.699 = 0.99991, prefill r_pre = 1.0 (prefill logits are one row per sequence, same 267-column fill) => perf_index = 0.99994, i.e. ZERO performance value. This cannot reach the 1.0927 single-case line by any reading; it is filed as a correctness fix and the perf lane abstains.",
+   "risk": "Bit-exactness: tokens are unchanged whenever the model's winner is inside [0, 151669) -- verified in the engine: a named argmax (id 23) with the tail masked returns the same id as before (tests/test_sampler_exit_vocab_bound.py::test_a_named_winner_is_bit_identical). Behaviour changes ONLY when an unnamed id would have won, which is the defect. NOT verified: the gate itself was not run (forbidden in this read-only stage), so I did not prove that the 8 gate prompts' greedy argmax never lands in the gap; the mask is nevertheless cheap enough that even a gate run would see at most the 0.009-0.011% cost above. The in-place fill needs torch.inference_mode() because logits is an inference tensor (found by the red test: plain in-place raised 'Inplace update to inference tensor outside InferenceMode'). Config is @dataclass(slots=True), so the bound had to become a real field (additive default None, keeps old table-only bound when no tokenizer). Full test-suite was NOT run -- only 16 existing tests in the three neighbouring files plus the 3 new ones.",
+   "test_plan": "Red-then-green, run in the copy /data/home/lucasbai/dsh_output/cycle-183112/l5/repo (repo untouched): tests/test_sampler_exit_vocab_bound.py. Geometry: tiny model 128 embedding rows, tokenizer wrapper that names 100 (gap = [100,128)), compute_logits monkeypatched to put the argmax at gap id 120. RED on the unpatched tree: `LLM.generate` returns token_ids [120,120,120] although the named bound is 100 (red_demo.py output), and the new test fails on the missing bound ('Config' object has no attribute 'vocab_bound'). GREEN after the patch: 3 passed -- (a) greedy emits only ids < 100 and text non-empty, (b) T=1.0 multinomial emits only ids < 100, (c) control: a named winner (23) is bit-identical with and without the mask. Regression subset: tests/test_token_id_tokenizer_bound.py + tests/test_llm_engine_stop_token_id_bounds.py + tests/test_config_aliases.py = 16 passed. Patch saved as candidate_exit_vocab_bound.patch (3 files, +26/-1).",
+   "viable": true,
+   "evidence": [
+    {
+     "kind": "measurement",
+     "what": "real Qwen3-0.6B tokenizer (HF cache) names 151669 tokens, embedding table 151936",
+     "result": "len(tokenizer)=151669, tokenizer.vocab_size=151643; decode([151700])='' , convert_ids_to_tokens(151700)=None; decode([151669])='' too => 267 unnamed ids [151669,151936)"
+    },
+    {
+     "kind": "measurement",
+     "what": "shipped Sampler can emit an unnamed id (synthetic logits, fp32, seed 0)",
+     "result": "greedy: Sampler()(logits with argmax at 151700) -> [151700] (unnamed=True); T=1.0 path -> [151700] too"
+    },
+    {
+     "kind": "measurement",
+     "what": "unpatched engine end-to-end (tiny geometry, gap argmax forced)",
+     "result": "LLM.generate greedy max_tokens=3 returned token_ids [120,120,120] with named bound 100 (red_demo.py)"
+    },
+    {
+     "kind": "measurement",
+     "what": "cost of the mask (in-place 267-column fill on [bs,151936] fp32, n=300, loadavg 4.0-5.7)",
+     "result": "b1 median 0.007 ms (min 0.007), b8 median 0.009 ms (min 0.009); reference sampler forward 0.331/0.334 ms"
+    },
+    {
+     "kind": "calculation",
+     "what": "perf ceiling from the measured cost",
+     "result": "r_b1=63.4455/63.4525=0.99989, r_b8=99.69/99.699=0.99991, r_pre=1.0 -> perf_index 0.99994; needs 1.0927, gap ~9.3% of step time"
+    },
+    {
+     "kind": "test",
+     "what": "red-then-green in the copy",
+     "result": "RED: AttributeError 'Config' object has no attribute 'vocab_bound' / engine emitted [120,120,120]; GREEN after patch: 3 passed; regression subset 16 passed; candidate_exit_vocab_bound.patch = 3 files +26/-1"
+    },
+    {
+     "kind": "not_run",
+     "what": "gate / real 0.6B engine sampling with the patch",
+     "result": "NOT run (read-only stage forbids the gate). No claim that the 8 gate prompts never argmax into the gap; no measured perf_index for the patch; full pytest suite not run."
+    },
+    {
+     "kind": "cross_reference",
+     "what": "scheduler bookkeeping is not a lever (docs/CLOSED_DOORS.md row 11)",
+     "result": "schedule+postprocess = 0.0259 ms = 0.041% of the b1 step; this proposal makes no scheduler-timing claim, its cost lives in the forward tail and is measured at 7-9 us"
+    }
+   ]
+  },
+  {
+   "proposal_id": "183112-l6-r4-backref-derived",
+   "lane": 6,
+   "lane_name": "benchmark methodology / reporting / measurement tooling",
+   "verdict": "viable",
+   "timed_path": false,
+   "not_timed_path_note": "benchmarks/make_report.py is a report renderer. It runs after the measurement, reads summary rows, and writes RESULTS.md. Fixing it cannot change decode_b1, decode_b8, prefill TTFT or perf_index by even one tick: a landed fix here moves zero ms/step and cannot move perf_index. It is filed as a reader-visible reporting defect with a red-then-green proof, not as a performance variable.",
+   "hypothesis": "In the R4 row of the generated recommendations table, the parenthetical back-reference to the S6 warm-up ratio is a hard-coded literal '8.2×', even though the same f-string expression already computes the ratio as `speedup = s6_off['ttft_p50_ms'] / s6_on['ttft_p50_ms']` and interpolates it into the preceding clause. For the S6 pair that the shipped artifact actually contains (S6off 4,241.09 ms / S6on 490.13 ms), the row therefore prints 'TTFT 4,241 → 490 ms（8.7×）...上面的 8.2× 是预热后的' — the row contradicts itself in one sentence, and the conclusions section of the same document (RESULTS.md:12) and the setup note (RESULTS.md:166) both print 8.7×. The literal survives because it happens to be arithmetically correct for the other S6 pair quoted in README.md/BENCHMARK.md (3,848.94 / 466.72 = 8.247 → '8.2×'), so it is right for the fixture a human hand-checked and wrong for the archived run the renderer is fed. It is a stale-value bug, not a rounding argument.",
+   "single_variable": "The R4 warm-up back-reference ratio only: replace the literal \"上面的 8.2× 是预热后的\" at benchmarks/make_report.py:937 with an f-string interpolating the already-computed `speedup` (\"上面的 {speedup:.1f}× 是预热后的\"). One value, one sentence, one file. No other literal, no threshold, no estimator, no row selection, no formatting change; the derived value is bit-identical to 8.2 in the case where 8.2 was already right.",
+   "files": [
+    "benchmarks/make_report.py:937 (the only production hunk: literal -> {speedup:.1f}×; one line)",
+    "tests/test_make_report.py (append one test, test_r4_back_reference_follows_the_measured_s6_ratio; no existing test edited)",
+    "benchmarks/results/RESULTS.md:154 (regenerated by the fixed renderer, not hand-edited: R4's '上面的 8.2×' becomes '上面的 8.7×' and then agrees with RESULTS.md:12 and :166)"
+   ],
+   "expected_effect": {
+    "perf_index": "none. 1.0000x by construction; this code path never runs inside bench_gate or run_gate.",
+    "measured_ms_per_step": "none",
+    "reader_visible": "RESULTS.md's R4 row stops quoting a ratio that appears nowhere in the document and that no measured run supports. The number becomes a function of the rows, so the next S6 pair cannot re-create the drift.",
+    "test_counts_on_the_probe_copy": "base: 1 failed, 86 passed in tests/test_make_report.py (only the new test fails). With the one-line fix: 87 passed."
+   },
+   "risk": {
+    "level": "low",
+    "arguments": [
+     "No behaviour outside the R4 sentence: `speedup` is computed two lines above in the same f-string and is already used by the clause immediately before it, and by the S6 setup note at make_report.py:1009.",
+     "The existing test test_s6_setup_note_is_derived_or_explicitly_unverified pins the setup note ('on/off TTFT 为 8.2×' for the 3848.94/466.72 fixture) and stays green under the fix — the fix does not move the fixture that the old literal was tuned to.",
+     "Wrong-branch risk is nil (no branch added). Format risk is `.1f`, already used for the same quantity one clause earlier."
+    ],
+    "residual": "Which S6 pair is canonical (the archived 4,241.09/490.13 table vs the README's 3,848.94/466.72) is a separate doc-truth question this proposal does NOT decide and does NOT touch; it only makes the renderer stop asserting a ratio its own inputs contradict."
+   },
+   "test_plan": {
+    "red_then_green": "Add tests/test_make_report.py::test_r4_back_reference_follows_the_measured_s6_ratio, which renders three synthetic S6 pairs through mr.render_report and asserts the R4 row's parenthetical equals the derived ratio: (4241.09, 490.13) -> 8.7x, (1000.0, 500.0) -> 2.0x, (3848.94, 466.72) -> 8.2x. On base SHA it fails on the first pair only, with the exact R4 row in the assertion message; after the one-line fix all three pass.",
+    "commands": [
+     "cd /data/home/lucasbai/dsh_output/cycle-183112/l6/repo && python -m pytest tests/test_make_report.py -q",
+     "expected BEFORE fix: 1 failed, 86 passed  (FAILED test_r4_back_reference_follows_the_measured_s6_ratio)",
+     "expected AFTER fix:  87 passed"
+    ],
+    "regression_guard": "Whole-file run is the guard for the other recommendation rows (R1/R2/R3/R5) and for the fail-closed '未验证' paths; no test outside tests/test_make_report.py imports the R4 sentence, so a whole-suite run is not required for the fix, but the landing round should still run the full suite since RESULTS.md is regenerated.",
+    "gate": "NOT RUN and must not be run for this: there is nothing to measure. perf_index stays 1.0 by definition, and a gate burn would be a 25-minute collision for a zero-ms change."
+   },
+   "viable": true,
+   "viable_reasoning": "It is a live defect on this exact base SHA (grep: benchmarks/make_report.py:937 holds the literal while :929 computes `speedup`; the shipped benchmarks/results/RESULTS.md:154 says 8.2× and RESULTS.md:12 says 8.7×), the fix is one interpolated value on one line, and the red-then-green is already demonstrated on a copy of the base tree (1 failed/86 passed -> 87 passed). It cannot move a tok/s number, so it is landable during a no_gate round without re-baselining anything.",
+   "not_done": [
+    "Did NOT run the gate (b1/b8/prefill) — forbidden this cycle; every number here is from the renderer, not from the model.",
+    "Did NOT regenerate the committed benchmarks/results/RESULTS.md (that needs the archived summary rows + hw.json/env.json of the v002 run); I only proved what the fixed renderer emits for the same S6 pair.",
+    "Did NOT decide which S6 measurement pair is canonical, and did NOT touch README.md:363 or benchmarks/BENCHMARK.md:337 — their '8.2×' is self-consistent with 3,848.94/466.72 and is a doc-provenance question, deliberately left as a separate variable so this stays one variable.",
+    "Did NOT touch the carried/rejected-by-scope items: RESULTS.md:107 '28.49', the make_report literals other than :937, the lane-D ceiling erratum at docs/CYCLE_RUNBOOK.md:40772. RESULTS.md:107 was checked and is internally consistent with its own row (128 out-tokens over ~4.49 s = 28.5 tok/s), so it is not re-filed.",
+    "Did NOT run the full pytest suite (only tests/test_make_report.py, 87 tests, ~0.9 s). Did NOT benchmark, profile, or time anything.",
+    "Did NOT modify /data/home/lucasbai/code/mini-vllm: `git status --porcelain` is empty and HEAD is still 95232118eec702b38770cc899fe82a3aa8cf59ee; all probing happened in dsh_output/cycle-183112/l6/repo."
+   ],
+   "evidence": [
+    {
+     "kind": "read",
+     "claim": "The literal is live on base SHA and sits in the same f-string that already computes the ratio.",
+     "where": "benchmarks/make_report.py:929 `speedup = s6_off['ttft_p50_ms'] / s6_on['ttft_p50_ms']`; :932-936 interpolate `{speedup:.1f}×`; :937 ends the same f-string with the literal `\"上面的 8.2× 是预热后的），因为谁都没先算完\"`.",
+     "method": "grep '上面的' benchmarks/make_report.py -> exactly one hit, line 937."
+    },
+    {
+     "kind": "shipped_artifact",
+     "claim": "The committed report already contradicts itself on this number: the conclusions line and the setup note say 8.7×, the R4 row says 8.2×.",
+     "where": "benchmarks/results/RESULTS.md:12 '`4,241` → `490 ms`（8.7×）'; :107/:108 the S6on 490.13 / S6off 4,241.09 cells; :154 R4 '...TTFT 4,241 → 490 ms（8.7×）...上面的 8.2× 是预热后的'; :166 'on/off TTFT 为 8.7×'.",
+     "method": "grep -n '前缀缓存\\|R4\\|8.7' benchmarks/results/RESULTS.md. 4241.09/490.13 = 8.6529, which the renderer formats as 8.7×."
+    },
+    {
+     "kind": "measured_local_probe",
+     "claim": "RED on an unmodified copy of base: rendering the archived S6 pair emits an R4 row that says both 8.7× and 8.2×.",
+     "where": "dsh_output/cycle-183112/l6/repo, `python -c` render via benchmarks.make_report.render_report with rows S6off ttft_p50_ms=4241.09 / S6on=490.13.",
+     "method": "synthetic render, no model, no torch, no gate. Output line captured: '| R4 | S6 证实前缀缓存有效：TTFT 4,241 → 490 ms（8.7×）... 上面的 8.2× 是预热后的 ...'.",
+     "status": "run"
+    },
+    {
+     "kind": "measured_local_probe",
+     "claim": "GREEN after the one-line fix, and the ratio now tracks the data (so it is derived, not re-tuned): (4241.09,490.13)->8.7×, (1000.0,500.0)->2.0×, (3848.94,466.72)->8.2×.",
+     "where": "same copy, benchmarks/make_report.py:937 changed to f\"上面的 {speedup:.1f}× 是预热后的）\".",
+     "method": "same synthetic render over three pairs; printed the R4 parenthetical for each.",
+     "status": "run"
+    },
+    {
+     "kind": "measured_local_probe",
+     "claim": "Red-then-green on the new test, isolated to it.",
+     "where": "tests/test_make_report.py::test_r4_back_reference_follows_the_measured_s6_ratio.",
+     "method": "python -m pytest tests/test_make_report.py -q. Unpatched: '1 failed, 86 passed in 0.35s' (assertion message prints the offending R4 row). Patched: '87 passed in 0.29s'.",
+     "status": "run"
+    },
+    {
+     "kind": "read",
+     "claim": "The old literal was right for the pair a human checked and wrong for the archived one, which is why it survived — and why the fix is safe.",
+     "where": "tests/test_make_report.py:793-800 uses S6off 3848.94 / S6on 466.72 (= 8.247) and tests/test_make_report.py:816 pins the setup note as 'on/off TTFT 为 8.2×'. README.md:363 and benchmarks/BENCHMARK.md:337 quote that same 3,849 → 467 / 8.2× pair.",
+     "method": "grep '8.2' tests/test_make_report.py, README.md, benchmarks/BENCHMARK.md. The new test keeps that fixture green (8.2× is still emitted for it) while adding the 8.7× and 2.0× datasets that break the literal."
+    },
+    {
+     "kind": "scope_check",
+     "claim": "This is not one of the carried/rejected-by-scope items, and it is not the literal the previous round fixed.",
+     "where": "The previous round's fix is the S6 setup note (make_report.py:1009 / RESULTS.md:166), pinned by test_s6_setup_note_is_derived_or_explicitly_unverified at tests/test_make_report.py:801. Line 937 is a distinct sentence in a distinct table (the recommendations table), still a literal, and the shipped RESULTS.md:154 proves it is still emitting 8.2×.",
+     "method": "read both sites + their tests; git log -S '上面的 8.2×' -- benchmarks/make_report.py returns only 6f6b900a, which added the sentence (it did not derive it)."
+    }
+   ],
+   "base_sha": "95232118eec702b38770cc899fe82a3aa8cf59ee",
+   "run_id": "183112",
+   "repo_untouched": true
+  },
+  {
+   "proposal_id": "183112-l7-api-max-tokens-budget",
+   "lane": 7,
+   "lane_name": "correctness / invariants / test-suite integrity",
+   "verdict": "propose",
+   "base_sha": "95232118eec702b38770cc899fe82a3aa8cf59ee",
+   "run_id": "183112",
+   "hypothesis": "The HTTP surface admits a completion budget the engine cannot honour and then silently shrinks it. /v1/completions and /v1/chat/completions refuse a prompt that is itself >= max_model_len (prompt-token guard at api_server.py:535-539 and :684-688) but never compare prompt_tokens + max_tokens against max_model_len. The request is accepted with 200, and mini_vllm/engine/scheduler.py:236 clamps the real limit to length_limit = min(max_tokens, max_model_len - num_prompt_tokens). The client's finish_reason is 'length' in both the honoured and the truncated case, so a request that asked for 64 or 1000 tokens and got 28 is indistinguishable from one that asked for exactly 28. This is a silent rewrite of the client's instruction at the API boundary, not a documented engine behaviour: the runbook documents the clamp for engine.generate (docs/CYCLE_RUNBOOK.md 12014-12019, 12435) and the door rejects prompt == max_model_len (7.220), leaving the prompt < max_model_len < prompt + max_tokens gap unguarded.",
+   "single_variable": "The admitted completion budget at the HTTP boundary: currently the unconditioned `max_tokens` body field flows into SamplingParams; after the fix the request is admitted only if prompt_tokens + max_tokens <= max_model_len, otherwise it is refused with 400 invalid_request_error whose message names both numbers. No other variable changes: the engine-level clamp in scheduler._finish_reason stays exactly as documented/shipped, SamplingParams stays untouched, and the prompt-length guards keep their position and message.",
+   "files": [
+    "mini_vllm/server/api_server.py",
+    "tests/test_api_server_max_tokens_budget.py"
+   ],
+   "expected_effect": "Correctness only. A client that asks for more tokens than the context window can deliver now gets an immediate 400 with the exact numbers instead of a 200 whose finish_reason='length' hides a truncation of 28 vs 64 vs 1000 (measured, see evidence E3). No timed-path effect.",
+   "risk": "Low-to-moderate, contract-visible. Refusing is the OpenAI/vLLM-compatible answer (vLLM errors when prompt+max_tokens exceeds max seq len) but it does turn a previously 200 request into a 400, so any external client that relied on the server silently clamping breaks loudly instead of quietly. Internal blast radius is small: no test in the tree posts max_tokens >= 100 over HTTP (grep of tests/ for max_tokens >= 3 digits: no match), and the targeted baseline is green (E4). The engine-level clamp must NOT be removed: tests/test_detokenizer_finalize_no_retraction.py:109-141 depends on the clamp path (100-token prompt, max_model_len=128, max_tokens=128 -> 28 tokens) through engine.generate, which the server guard does not touch.",
+   "test_plan": "Red-then-green, one new file tests/test_api_server_max_tokens_budget.py reusing the existing client fixture shape (max_model_len=128, default_max_tokens=8, tiny_model):\n1. RED (fails on base SHA): POST /v1/completions with the 100-token prompt and max_tokens=64 -> assert 400 and 'max_model_len' + the two numbers in the message. Measured today: 200, completion_tokens=28, finish_reason='length' (E3), so this assertion is red now.\n2. RED: same for max_tokens=1000 -> 400 (today 200, completion_tokens=28).\n3. RED: POST /v1/chat/completions with the same over-budget max_tokens=1000 -> 400 (today 200, completion_tokens=24).\n4. GREEN guard-rail (must stay green before and after): max_tokens exactly equal to the remaining budget (28) still returns 200 with finish_reason='length' and completion_tokens=28; the boundary is `>` not `>=`, mirroring the prompt guard's `>=` convention at api_server.py:535.\n5. GREEN: the under-budget cases already in tests/test_api_server.py (max_tokens 2..8) stay 200 -- run tests/test_api_server.py, tests/test_chat_prompt_length_guard.py, tests/test_api_server_empty_prompt.py, tests/test_detokenizer_finalize_no_retraction.py. The prompt-at-max_model_len message must remain byte-identical (tests/test_api_server_empty_prompt.py:146).\nNot run here: no fix was applied (read-only lane), so the green half is unverified.",
+   "viable": true,
+   "not_timed_path": "This lane is not the timed path: fixing an API-boundary validation defect cannot by itself move perf_index. The expected effect is correctness/contract honesty, not throughput or latency.",
+   "did_not_do": [
+    "Did not run the gate and did not time anything (gate forbidden for this lane).",
+    "Did not implement the fix; the proposal is derived from reading and probing base SHA 95232118, so the 'green' half of red-then-green is unverified.",
+    "Did not probe the streaming transport end-to-end; the double-rewrite applies by construction (same _build_sampling_params before either branch) but I only measured the non-streaming path.",
+    "Did not audit the second carried item (scripts/record_ledger.py:577 perf acceptance / kind=no_gate + passed:true) beyond a grep: RELEASE_PERF_BAR no longer exists anywhere in the tree on this SHA, so that conjunct has already been rewritten; I left it alone.",
+    "Did not measure perf_index, KV pressure, TTFT/ITL, or any benchmark."
+   ],
+   "evidence": [
+    {
+     "id": "E1",
+     "kind": "source-read",
+     "file": "mini_vllm/engine/scheduler.py",
+     "lines": "234-246",
+     "claim": "_finish_reason computes length_limit = min(params.max_tokens, self.max_model_len - seq.num_prompt_tokens) and returns 'length' once num_completion_tokens >= length_limit, with no signal back to the caller that the ceiling was the context window rather than max_tokens."
+    },
+    {
+     "id": "E2",
+     "kind": "source-read",
+     "file": "mini_vllm/server/api_server.py",
+     "lines": "535-539, 684-688, 224-231",
+     "claim": "Both handlers reject only when the prompt alone is >= max_model_len ('prompt has N tokens, max_model_len is M'); the max_tokens body field is passed straight into SamplingParams via _build_sampling_params with no prompt+max_tokens comparison, so the oversized budget reaches the engine."
+    },
+    {
+     "id": "E3",
+     "kind": "probe-run",
+     "probe": "/data/home/lucasbai/dsh_output/cycle-183112/l7/probe_max_tokens.py (copy of repo at dsh_output/cycle-183112/l7/repo, tiny_model, max_model_len=128, 100-token prompt)",
+     "claim": "Measured on base SHA: max_tokens=64 -> HTTP 200, completion_tokens=28, finish_reason='length'; max_tokens=1000 -> HTTP 200, completion_tokens=28, finish_reason='length'; max_tokens=28 (exactly the remaining budget) -> HTTP 200, completion_tokens=28, finish_reason='length'. Chat surface: max_tokens=1000, prompt_tokens=104 -> HTTP 200, completion_tokens=24, finish_reason='length'. The client-visible response is identical for the honoured and the silently-truncated requests, which is the defect."
+    },
+    {
+     "id": "E4",
+     "kind": "pytest-run",
+     "claim": "Baseline green on base SHA (read-only run): python -m pytest tests/test_api_server.py tests/test_chat_prompt_length_guard.py tests/test_api_server_empty_prompt.py -q -> 44 passed in 2.45s. This is the existing surface the fix must not regress."
+    },
+    {
+     "id": "E5",
+     "kind": "source-read",
+     "file": "docs/CYCLE_RUNBOOK.md",
+     "lines": "12014-12019, 12435",
+     "claim": "The clamp is documented as engine.generate semantics (60-token prompt + max_model_len=64 + max_tokens=32 gives 4 tokens, finish_reason 'length'), and 7.220 records that only max_tokens=0, min_tokens>max_tokens and prompt == max_model_len are refused at the door. The prompt < max_model_len < prompt+max_tokens gap is therefore unguarded at the HTTP surface by the project's own accounting, not intentionally documented."
+    },
+    {
+     "id": "E6",
+     "kind": "source-read",
+     "file": "tests/test_detokenizer_finalize_no_retraction.py",
+     "lines": "109-141",
+     "claim": "An existing green test exercises the clamp deliberately through engine.generate (100-token prompt, max_model_len=128, max_tokens=128, ignores eos) and expects 28 tokens. The fix must stay in api_server.py; removing or tightening the engine clamp would break this test and the documented engine contract."
+    }
+   ]
+  },
+  {
+   "proposal_id": "183112-l8-no-gate-cannot-claim-a-pass",
+   "lane": "8 (release engineering / ledger / gates / evidence tooling)",
+   "verdict": "viable",
+   "hypothesis": "On base 95232118 the archive has no arm binding `kind` to a positive pass claim, so the pair `kind=no_gate` + `passed: true` is an unchecked combination in both directions: (a) a `no_gate.json` may assert `passed: true` with `decision: \"passed\"` and `gate_invoked: false` and the ledger validator's gate-dir checks (check_dir, B1..B5/E0..E4) emit ZERO findings, because the only arm that would object (B4/B5 passed-below-bar) carries an explicit `gate_invoked is not False` escape; (b) the writer accepts the same shape, so `scripts/record_ledger.py --decision accepted` on a `kind=no_gate`, `passed: true` comparison exits 0 and freezes an `accepted` ledger row for a cycle that ran no timed gate (G0/G1/G2/G3/G5 true, G4 null). perf_index 1.0/None is the NOT-MEASURED sentinel, so such a row enters the release chain ('accepted' count, cumulative chain, version snapshots) asserting a pass nobody measured. The fix is ONE new read-side arm, not a rewrite of the writer's acceptance predicate.",
+   "single_variable": "Whether an artifact/row that declares `kind=no_gate` is ALSO allowed to declare a positive pass (`passed: true` on the gate artifact, or `decision: accepted` on the ledger row). Today: yes, silently. Proposed: no.",
+   "files": [
+    "scripts/check_evidence.py (one new check function `check_no_gate_pass_claim` + one registration line beside the other `check_*` calls at ~:31423 and one summary-counts entry, following the existing `foo_counts[:] = [seen, ok, bad]` convention)",
+    "tests/test_check_evidence_no_gate_pass_claim.py (new module, mirrors tests/test_check_evidence_raw_trace_summary.py style: synthetic tmp gate dirs + synthetic ledger rows)"
+   ],
+   "expected_effect": {
+    "timed_path": "none — this lane is NOT the timed path (no engine, benchmark or gate-execution byte is touched), so by itself it cannot move perf_index; this round's row stays kind=no_gate, perf_index 1.0 = NOT MEASURED, ver=-",
+    "findings_on_current_archive": "0 new ERROR and 0 new WARN: 0 of 1141 `kind=no_gate` gate artifacts carry `passed: true`, and 0 of 1249 ledger rows carry `kind=no_gate` with `decision: accepted` (11 accepted rows: 7 legacy with no `kind`, 4 `gate_comparison`)",
+    "forward_value": "closes the one shape that lets a no-gate cycle record itself as accepted/exact; makes A124/A220/A319 style pairing arms non-bypassable by a single field",
+    "baseline": "scripts/evidence_baseline.json untouched (its `known` list is `[]` and warnings are not registrable)"
+   },
+   "risk": {
+    "level": "low",
+    "arguments": [
+     "Read-only arm: no archive byte changes, no row rewrite, no new `accepted` path. `scripts/evidence_baseline.json` is not edited.",
+     "It does NOT touch the acceptance predicate of the tool that writes this round's own ledger row: `scripts/record_ledger.py` is left exactly as-is. This is the constraint that held last round, and this proposal deliberately stays on the reader side.",
+     "0 hits on the committed archive, so the audit stays `ERRORS: 0 / WARNINGS: 529` and no immutable history becomes loud.",
+     "Legacy compat: the 7 accepted rows that carry no `kind` at all, and the 17 `timeout`/`inconclusive` no_gate rows, are not matched by the predicate (it requires the literal string `no_gate` AND a positive pass), so no pre-contract row is re-judged.",
+     "Weakness, stated: forward prevention only. A writer that lies by omitting `kind` entirely (as the 7 legacy rows do) still slips through; that is a separate, larger variable and is not claimed here."
+    ]
+   },
+   "test_plan": {
+    "new_tests": "red-first, ~6 cases: (1) no_gate.json with kind=no_gate+passed:true+decision=passed+gate_invoked:false must raise the new ERROR (this exact record is silently clean today); (2) the shipped shape (kind=no_gate, passed:false, decision=rejected) must stay silent; (3) a legacy record with no `kind` must stay silent; (4) a `gate_comparison` record with passed:true must stay silent; (5) synthetic ledger row kind=no_gate+decision=accepted must raise; (6) kind=no_gate+decision=rejected must stay silent.",
+    "targeted_pytest": "python -m pytest -q tests/test_check_evidence_no_gate_pass_claim.py tests/test_check_evidence_a124* (if present) tests/test_check_evidence_no_gate_parity.py tests/test_check_evidence_no_gate_proof_intersection.py — seconds each",
+    "full_run_owner": "the round that implements it owns the single full-suite run on final bytes and the one `python scripts/check_evidence.py` pass to prove the finding count did not move"
+   },
+   "viable": true,
+   "not_done": [
+    "Did NOT run the release gate (forbidden).",
+    "Did NOT run `python scripts/check_evidence.py` even once on the copy — the ~90 s full pass was skipped to stay inside the time box; the 0-hit claim is a direct census of the archive files with json, not an audit run.",
+    "Did NOT run the full pytest suite; only unit-level probes were executed (listed in evidence).",
+    "Did NOT touch the repo: all probes ran in /data/home/lucasbai/dsh_output/cycle-183112/l8/repo (a copy) and wrote only under /tmp.",
+    "No new code was written, so no red-first test exists yet; the red is demonstrated by the probe that shows the finding is ABSENT today, not by a failing test."
+   ],
+   "evidence": [
+    {
+     "kind": "probe_ran",
+     "what": "check_dir() against a synthetic gate dir, in the copy, on base 95232118",
+     "result": "record A {cycle:999999, kind:no_gate, decision:'rejected', perf_index:1.0, timed_path_untouched:true, test_suite{5146 passed,0 failed,0 errors}} -> ZERO findings; record B, same but {decision:'passed', passed:true, gate_invoked:false} -> ZERO findings; record C, same as B without gate_invoked:false -> ERROR B4-passed-below-bar (perf_index 1.0 < 1.03); record D {passed:true, decision:'rejected'} -> ERROR B3-decision-vs-passed",
+     "reading": "B is the excluded combination: the `gate_invoked is not False` escape in B4 (:288) and B5 (:295) plus the absence of any arm binding `kind` makes an unmeasured pass invisible. C shows the hole is exactly that flag, not a missing threshold."
+    },
+    {
+     "kind": "probe_ran",
+     "what": "scripts/record_ledger.py --decision accepted on a synthted comparison {kind:no_gate, passed:true, accuracy{passed:true,total:12,exact:12,mode:exact,token_agreement:1.0}, failure_reasons:[]} with pytest.json {passed:5146,failed:0,errors:0}, --out-dir /tmp/l8out, in the copy",
+     "result": "EXIT=0, wrote /tmp/l8out/999999.json with kind:'no_gate', decision:'accepted', perf_index:null, gates{G0_scope:true, G1_tests:true, G2_accuracy:true, G3_performance:true, G4_reproducibility:null, G5_review:true, G6_merge:false}",
+     "reading": "The writer's acceptance predicate is reachable from a no-gate comparison: G4 is correctly `null` (not assessed) but nothing refuses `accepted` on it. Recorded as a defect in the READER arm, not fixed here and not proposed to be fixed in the writer."
+    },
+    {
+     "kind": "census_ran",
+     "what": "python census over benchmarks/results/gates/*/{no_gate,gate,comparison}.json and benchmarks/ledger/*.json",
+     "result": "1244 gate artifacts, 1141 of kind=no_gate, 0 with `passed: true`; 1249 ledger rows: 1092 no_gate+rejected, 64 kind-absent+rejected, 56 gate_comparison+rejected, 17 no_gate+timeout, 7 kind-absent+accepted, 4 kind-absent+inconclusive, 4 gate_comparison+accepted, 3 no_gate+inconclusive, 2 gate_comparison+inconclusive; no_gate+accepted = 0",
+     "reading": "The arm is 0-hit in both directions on the committed archive, so WARNINGS stays 529 and ERRORS stays 0 — unlike the A320 arm, which costs a permanent +1 WARN."
+    },
+    {
+     "kind": "code_read",
+     "what": "scripts/check_evidence.py:74 REQUIRED, :222-300 (A1/A2/A3/A4/A5, B1/B2/B3, B4), :288, :295, :374-386 (E4 'no gate_invoked=False escape'), :12080 A124_FIELDS incl. 'passed'",
+     "reading": "Every arm that reads `passed` either compares it to `decision` (B3), to `perf_index` (B4/B5, with the gate_invoked escape) or to pytest counts (E3/E4). None reads `kind`. A124 compares the two artifact copies of `passed` to each other, so a coordinated lie is invisible."
+    },
+    {
+     "kind": "considered_and_not_chosen",
+     "what": "the other three seams named for this lane",
+     "reading": "A320 ledger-shape arm: correct but costs a permanent WARN 529->530 for one un-fixable append-only row (benchmarks/ledger/084149.json) with zero forward prevention — already rejected on those grounds. The 14 A185-raw-trace-summary WARNs: clearing them needs a fresh core-tier re-baseline plus a full suite (writer fix in benchmarks/bench_cpu.py), i.e. a whole different unit, and bench_cpu.py is a measured-number producer. Pool geometry: belongs to the memory/KV lane (it abstained in 135806) and touches no instruction on the gate path."
+    },
+    {
+     "kind": "commit_context",
+     "what": "git log on the copy",
+     "result": "HEAD 95232118 'fix(dashboard): shrink and de-ring dots once the cycle axis gets crowded'; parent 6626139b (merge of cycle 135806)",
+     "reading": "The newest cycle in docs/CYCLE_RUNBOOK.md is 135806, which left 'A320 ledger shape arm' and this lane's other carried items at 'deferred'; the combination above is unchanged on this base SHA."
+    }
+   ],
+   "notes_for_lead": "One variable, reader-side, 0 hits on the archive, no baseline edit, no writer-predicate change, no timed-path byte. It cannot move perf_index — this lane never can. If the TL prefers a zero-new-output round, this is the cheapest correct unit in lane 8: the only shape that lets a no-gate cycle certify itself as accepted."
+  }
+ ]
+}

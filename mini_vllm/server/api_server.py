@@ -95,6 +95,35 @@ def _first_invalid_token_id(prompt: list[int], vocab_size: int) -> int | None:
     return None
 
 
+def _refuse_unfittable_budget(
+    prompt_length: int,
+    params,
+    explicit_max_tokens: bool,
+    max_model_len: int,
+) -> None:
+    """Refuse an *explicit* output budget the context window cannot hold.
+
+    The engine clamps ``max_tokens`` to the remaining context and reports
+    ``finish_reason="length"``, which is indistinguishable from an honoured
+    request, so a client that asks for 1000 tokens is silently given the
+    remainder.  A budget the client did **not** name (the server default) is a
+    soft ceiling and is still clamped: refusing it would reject the default
+    configuration of a short-context model.
+    """
+    if not explicit_max_tokens:
+        return
+    needed = prompt_length + params.max_tokens
+    if needed <= max_model_len:
+        return
+    raise HTTPException(
+        status_code=400,
+        detail=(
+            f"max_tokens {params.max_tokens} with a {prompt_length}-token prompt needs "
+            f"{needed} tokens, max_model_len is {max_model_len}"
+        ),
+    )
+
+
 def _refuse_unreachable_stop_ids(engine, stop_token_ids: list[int] | None) -> None:
     """Reject a ``stop_token_ids`` entry the sampler can never draw.
 
@@ -511,6 +540,7 @@ def create_app(
                 "cannot validate prompt token ids: the model vocabulary size is unavailable",
                 type_="server_error",
             )
+        prompt_lengths = []
         for prompt in prompts:
             if isinstance(prompt, list):
                 bad_id = _first_invalid_token_id(prompt, vocab_size)
@@ -537,8 +567,13 @@ def create_app(
                     status_code=400,
                     detail=f"prompt has {length} tokens, max_model_len is {max_model_len}",
                 )
+            prompt_lengths.append(length)
 
         params = _build_sampling_params(body, default_max_tokens, body.stop, body.stop_token_ids)
+        for length in prompt_lengths:
+            _refuse_unfittable_budget(
+                length, params, body.max_tokens is not None, max_model_len
+            )
         _refuse_unreachable_stop_ids(engine, body.stop_token_ids)
         request_id = f"cmpl-{uuid.uuid4().hex}"
         created = int(time.time())
@@ -692,6 +727,9 @@ def create_app(
             default_max_tokens,
             body.stop,
             body.stop_token_ids,
+        )
+        _refuse_unfittable_budget(
+            len(prompt_ids), params, body.effective_max_tokens is not None, max_model_len
         )
         _refuse_unreachable_stop_ids(engine, body.stop_token_ids)
         request_id = f"chatcmpl-{uuid.uuid4().hex}"
