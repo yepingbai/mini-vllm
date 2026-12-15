@@ -578,7 +578,10 @@ class Ctx:
     num_kvcache_blocks: int = 128
     max_num_seqs: int = 32
     max_num_batched_tokens: int = 4096
-    enable_prefix_caching: bool = True
+    #: Off by default: the engine is built once per scenario and reused for every
+    #: rep, so a cached prefix makes rep N+1 a different experiment than rep N
+    #: (BENCHMARK.md §3.2). S6 opts in explicitly; --enable-prefix-cache does too.
+    enable_prefix_caching: bool = False
     quiet: bool = False
     dtype_override: str | None = None
 
@@ -621,6 +624,12 @@ LABEL_COLUMNS = frozenset(
 )
 
 
+#: Throughput columns are ratios (tokens / wall); ``median_row`` recomputes them from the
+#: median wall instead of averaging them, because the mean of ratios is not the ratio of
+#: the means and the published table must satisfy its own identity (BENCHMARK.md §6.2).
+RATE_COLUMNS = ("out_tok_s", "total_tok_s", "req_s")
+
+
 def median_row(rows: list[dict]) -> dict:
     """Median across repetitions, per measured column; labels come from row 0."""
     if len(rows) == 1:
@@ -631,7 +640,20 @@ def median_row(rows: list[dict]) -> dict:
             continue
         values = sorted(r[key] for r in rows if isinstance(r.get(key), (int, float)))
         if values:
-            out[key] = round(float(values[len(values) // 2]), 3)
+            mid = len(values) // 2
+            if len(values) % 2:
+                point = float(values[mid])
+            else:
+                point = 0.5 * (float(values[mid - 1]) + float(values[mid]))
+            out[key] = round(point, 3)
+    wall = out.get("wall_s")
+    n_requests = out.get("n_requests")
+    if isinstance(wall, (int, float)) and wall and isinstance(n_requests, int):
+        out_tokens = n_requests * out.get("output_len", 0)
+        prompt_tokens = n_requests * out.get("prompt_len", 0)
+        out["out_tok_s"] = round(out_tokens / wall, 3)
+        out["total_tok_s"] = round((prompt_tokens + out_tokens) / wall, 3)
+        out["req_s"] = round(n_requests / wall, 3)
     return out
 
 
@@ -1062,6 +1084,7 @@ def scenario_api(ctx: Ctx, port: int = 8137) -> list[dict]:
         "--num-kvcache-blocks", str(ctx.num_kvcache_blocks),
         "--max-num-seqs", str(ctx.max_num_seqs),
         "--max-num-batched-tokens", str(ctx.max_num_batched_tokens),
+        *([] if ctx.enable_prefix_caching else ["--no-prefix-caching"]),
         "--host", "127.0.0.1",
         "--port", str(port),
     ]
@@ -1211,6 +1234,7 @@ def build_ctx(args) -> Ctx:
         num_kvcache_blocks=args.num_kvcache_blocks,
         max_num_seqs=args.max_num_seqs,
         max_num_batched_tokens=args.max_num_batched_tokens,
+        enable_prefix_caching=getattr(args, "enable_prefix_cache", False),
         quiet=args.quiet,
     )
     ctx.env = capture_env(
@@ -1240,6 +1264,11 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--dtype", default="float32")
     parser.add_argument("--device", default="cpu")
     parser.add_argument("--reps", type=int, default=2, help="repetitions per point (median reported)")
+    parser.add_argument(
+        "--enable-prefix-cache",
+        action="store_true",
+        help="opt in to prefix caching; off by default so repetitions are independent samples",
+    )
     parser.add_argument("--threads", type=int, default=0, help="torch intra-op threads (0 = default)")
     parser.add_argument("--out", default=None, help=f"output dir (default {RESULTS_DIR})")
     parser.add_argument(

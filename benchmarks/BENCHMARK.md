@@ -127,11 +127,34 @@ prompt 一律用**固定语料切片再 tokenize**，不用随机 token（随机
 
 1. **预热**：每个场景先跑 1~2 个完整请求丢弃（覆盖 lazy 初始化、内存池、线程池）。
    模型加载时间单独记 `load_s`，**不计入**吞吐口径；cold start 单独一条。
-2. **重复**：每场景 `R` 次独立运行，报 **中位数**，并给出 `max/min` 离散度
-   （列 `discrepancy`）；离散度 > 15% 视为环境干扰，重测。
+2. **重复**：每场景 `R` 次重复，报 **中位数**（偶数次取中间两个的均值），并给出
+   `max/min` 离散度（列 `discrepancy`）；离散度 > 15% 视为环境干扰，重测。
    实测：`core` 档用 `R=2`（压到 20 分钟预算内的唯一办法），`full` 档用 `R=3`。
    相关场景（S5/S6/S7）用 `R=1`，因为它们比较的是同机两组配置的**比值**，
    离散度已经在 S1/S2 的 `R=2` 上量过了。
+   **独立性的前提**：`R` 次重复共用同一个 engine、同一批 prompt（`_point` 里
+   `build_prompts` 在循环外），所以前缀缓存必须关——否则第 2 次重复只 prefill
+   缓存未命中的那部分，`R` 次变成了两种实验。`Ctx.enable_prefix_caching`
+   因此默认 `False`（`--enable-prefix-cache` 显式打开，S6 自己打开），
+   `env.json.extra.enable_prefix_caching` 记录这次跑的是哪种口径。
+   判别方法不用看时钟：`raw/*.jsonl` 里每次重复的 prefill `n_tokens` 应该等于
+   `prompt_len`；小于它就是从上一次重复里缓存命中了。
+   另外，同一 sweep 内 `L=128/512/2048` 的 prompt 是彼此的**前缀**
+   （`build_prompts` 都从 `stream[0]` 切），所以缓存打开时跨场景点也会串味：
+   已提交的 `results/raw/S3_B1_L2048_*_r0.jsonl` 只 prefill 了 1536 个 token
+   而不是 2048（`L=512` 的 r0 是 384 / 512），`RESULTS.md` 里那条
+   "2048 token → 4000 ms TTFT" 其实是 1536 个新 token 的 TTFT。
+   这一条已在本轮修掉（harness 默认关缓存 + 真中位数 + 速率列重算），`results/`
+   也已用 `--fresh` 按新口径重跑（`env.json.extra.enable_prefix_caching=false`
+   就是这次重跑的标记）。
+   **速率列不是"中位数的均值"**：`out_tok_s` / `total_tok_s` / `req_s` 都是比值，
+   两次重复的速率均值不等于其 wall 均值所对应的速率（32/10.0 与 32/6.0 的平均是
+   4.267 tok/s，而 32/8.0 是 4.0，差 6.7%）。所以 `median_row` 先取各测量列的
+   中位数，再用中位 `wall_s` 和 `n_requests*output_len` 重算这三列，让 `summary.csv`
+   的每一行都满足自己的恒等式 `out_tok_s == n_requests*output_len/wall_s`。
+   这不是口径松动而是口径收紧：跨重复拼接列正是 A319 凭据复算的那条恒等式要
+   拒掉的东西，重跑后 `--reps 2` 的 `core` 表 0 违反（旧表在 S3 L=2048 上是
+   4.04 对 2.747）。
 3. **隔离**：同一时刻只跑一个压测进程；`OMP_NUM_THREADS`、`MKL_NUM_THREADS`、
    `torch.set_num_threads()` 三者显式对齐并记录（默认 16，之前用 32 是超订）。
 4. **时钟**：`time.perf_counter()`；每 step 打点，不靠"总时长 ÷ token 数"倒推。
@@ -272,8 +295,11 @@ python benchmarks/make_report.py                   # 生成 RESULTS.md + figs/*.
 ```
 
 `--fresh` 会清空 `results/`（含上次的 `RESULTS.md`/`figs`），保证产物只对应一次运行。
-`--reps N` 控制重复次数（默认 2），`--threads N` 控制 torch intra-op 线程数
-（默认跟随 torch，本机 16）。
+`--reps N` 控制重复次数（默认 2，报中位数且偶数取中间两个的均值；速率列见 §6
+第 2 条，按中位 wall 重算而不是取速率的均值），
+`--enable-prefix-cache` 打开前缀缓存（**默认关**：重复共用同一个 engine，
+开着缓存时第 2 次重复只 prefill 未命中的部分，重复就不独立了；S6 场景自己开），
+`--threads N` 控制 torch intra-op 线程数（默认跟随 torch，本机 16）。
 
 harness 只依赖 torch / transformers / 本项目，**不引入 matplotlib / psutil**
 （RSS 与 CPU 直接读 `/proc`，图用手写 SVG），保证在任意 CPU 机器上可复现。

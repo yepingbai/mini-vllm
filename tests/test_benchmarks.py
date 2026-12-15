@@ -481,6 +481,76 @@ def test_point_writes_median_summary_row(tiny_model, tmp_path):
     assert len(list((tmp_path / "raw").glob("S2_*.jsonl"))) == 2
 
 
+def test_repetitions_are_independent_samples(tiny_model, tmp_path):
+    """Rep N+1 must not replay rep N's cached prefix.
+
+    The harness builds one engine per scenario and drives it ``reps`` times with
+    the same prompts, so prefix caching would make every rep after the first a
+    different (much cheaper) experiment than the first: with it on, a 64-token
+    prompt's second rep prefills only the 32 uncached tokens. Independence is a
+    property of the trace, not of the clock, so this test asserts the token
+    counts and never times anything.
+    """
+    import csv
+    from transformers import AutoTokenizer
+
+    ctx = B.Ctx(model=tiny_model, model_name="tiny", reps=2, tier="core", out_dir=tmp_path, quiet=True)
+    assert ctx.enable_prefix_caching is False  # default regime: cold reps
+    tokenizer = AutoTokenizer.from_pretrained(tiny_model)
+    engine = ctx.engine()
+    try:
+        assert engine.scheduler.block_manager.enable_prefix_caching is False
+        B._point(ctx, engine, tokenizer, scenario="S3", batch=1, prompt_len=64,
+                 output_len=2, reps=2)
+    finally:
+        engine.exit()
+
+    prefilled = []
+    for path in sorted((tmp_path / "raw").glob("S3_B1_L64_out2_T*_r*.jsonl")):
+        tokens = 0
+        for line in path.read_text().splitlines():
+            record = json.loads(line)
+            if record.get("type") == "steps":
+                tokens = sum(int(s.get("n_tokens", 0)) for s in record["steps"] if s.get("is_prefill"))
+        prefilled.append(tokens)
+    assert prefilled == [64, 64], prefilled
+
+    summary = list(csv.reader((tmp_path / "summary.csv").open()))
+    assert len(summary) == 2  # header + exactly one median row for the point
+
+
+def test_median_row_averages_the_two_middle_samples():
+    """Two reps must not report the larger one as their 'median'."""
+    rows = [
+        {"scenario": "S3", "batch": 1, "status": "ok", "out_tok_s": 10.0, "wall_s": 9.0},
+        {"scenario": "S3", "batch": 1, "status": "ok", "out_tok_s": 30.0, "wall_s": 5.0},
+    ]
+    median = median_row(rows)
+    assert median["out_tok_s"] == 20.0
+    assert median["wall_s"] == 7.0
+
+
+def test_median_row_recomputes_rates_so_the_table_identity_closes():
+    """A published row must satisfy ``out_tok_s == n_requests*output_len/wall_s``.
+
+    ``out_tok_s`` is a ratio, so averaging two reps' rates does not equal the rate
+    implied by their averaged wall: 32/10.0 and 32/6.0 average to 4.267 tok/s
+    while 32/8.0 is 4.0, a 6.7% gap.  The published table is what the A319
+    measurement-only credential recomputes, so the row has to close its own
+    identity instead of carrying a mean of ratios.
+    """
+    base = {"scenario": "S3", "batch": 1, "status": "ok", "n_requests": 1,
+            "output_len": 32, "prompt_len": 512}
+    rows = [dict(base, wall_s=10.0, out_tok_s=3.2, total_tok_s=54.4, req_s=0.1),
+            dict(base, wall_s=6.0, out_tok_s=5.333, total_tok_s=90.667, req_s=0.167)]
+    median = median_row(rows)
+    assert median["wall_s"] == 8.0
+    assert median["out_tok_s"] == 4.0
+    assert median["total_tok_s"] == 68.0
+    assert median["req_s"] == 0.125
+    assert abs(median["out_tok_s"] - median["n_requests"] * median["output_len"] / median["wall_s"]) <= 1e-9
+
+
 # --------------------------------------------------------------------------- #
 # Output lifecycle: --fresh must not leave stale artefacts behind
 # --------------------------------------------------------------------------- #
