@@ -177,12 +177,31 @@ def _authorize(request: Request, api_key: str | None) -> bool:
     return header.split(" ", 1)[1].strip() == api_key
 
 
+def _message_as_dict(message: ChatMessage) -> dict[str, Any]:
+    """The message as the chat template sees it.
+
+    ``ChatMessage`` declares ``name``, so a request may carry it, and OpenAI
+    documents it as participant information the model is meant to see.  Copying
+    only ``role`` and the flattened content accepted the field and then dropped
+    it, which answered a named request exactly like the nameless one on both
+    chat transports.
+
+    A nameless message deliberately does not gain a ``name`` key: templates that
+    branch on ``'name' in message`` must keep behaving as they do today for
+    every client that never sends one.
+    """
+    entry = {"role": message.role, "content": message.text()}
+    if message.name is not None:
+        entry["name"] = message.name
+    return entry
+
+
 def _apply_chat_template(
     tokenizer,
     messages: list[ChatMessage],
     template_kwargs: dict[str, Any] | None = None,
 ) -> str:
-    dicts = [{"role": m.role, "content": m.text()} for m in messages]
+    dicts = [_message_as_dict(m) for m in messages]
     kwargs = dict(template_kwargs or {})
 
     def transcript_or_raise(error: BaseException) -> str:
@@ -193,7 +212,12 @@ def _apply_chat_template(
         # only symptom was a worse completion under a normal finish_reason.
         if getattr(tokenizer, "chat_template", None) is not None:
             raise error
-        transcript = "".join(f"{m['role']}: {m['content']}\n" for m in dicts)
+        transcript = "".join(
+            f"{m['role']} ({m['name']}): {m['content']}\n"
+            if "name" in m
+            else f"{m['role']}: {m['content']}\n"
+            for m in dicts
+        )
         return transcript + "assistant: "
 
     try:
