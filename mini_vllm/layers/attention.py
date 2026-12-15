@@ -188,6 +188,18 @@ def _gather_cached(k_cache: torch.Tensor, v_cache: torch.Tensor, block_ids: list
     ids = [b for b in block_ids[:num_blocks] if b >= 0]
     if not ids:  # pragma: no cover - defensive
         raise RuntimeError("empty block table while gathering the KV cache")
+    # A ``-1`` placeholder inside the blocks the request needs is not a short
+    # read: the sequence's KV was never stored for those rows, so the copy below
+    # would hand back fewer than ``length`` tokens and the slice would still
+    # return the truncated tensor (``[:length]`` on a shorter axis is silent).
+    # Attention then runs over the surviving prefix as if it were the whole
+    # context, so the answer is wrong rather than an error.
+    # ``_cache_view`` already refuses such a table (returning ``None``), which is
+    # what routes short tables here, so refuse it here too.
+    if len(ids) < num_blocks:
+        raise RuntimeError(
+            f"block table covers {len(ids)} of the {num_blocks} blocks needed for {length} tokens"
+        )
     k = k_cache[ids].reshape(-1, k_cache.size(-2), k_cache.size(-1))[:length]
     v = v_cache[ids].reshape(-1, v_cache.size(-2), v_cache.size(-1))[:length]
     return k, v

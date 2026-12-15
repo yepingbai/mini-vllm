@@ -406,12 +406,20 @@ class ModelRunner:
             return False
         from mini_vllm.layers.attention import _gather_cached
 
-        for layer_id in range(self.kv_cache.size(1)):
-            k_i, v_i = _gather_cached(
-                self.kv_cache[0, layer_id], self.kv_cache[1, layer_id], seq.block_table, start
-            )
-            self.kv_mirror[0, layer_id, row, :start] = k_i
-            self.kv_mirror[1, layer_id, row, :start] = v_i
+        try:
+            for layer_id in range(self.kv_cache.size(1)):
+                k_i, v_i = _gather_cached(
+                    self.kv_cache[0, layer_id], self.kv_cache[1, layer_id], seq.block_table, start
+                )
+                self.kv_mirror[0, layer_id, row, :start] = k_i
+                self.kv_mirror[1, layer_id, row, :start] = v_i
+        except RuntimeError:
+            # The gather refuses a table that cannot cover ``[0, start)``.  A row
+            # that cannot be rebuilt must not be read, so give the mirror up for
+            # this step (plan unset, no mirror read) exactly like the empty-table
+            # case below; the step's own attention then hits the same refusal
+            # instead of decoding from a half-filled row.
+            return False
         return True
 
     def plan_kv_mirror(self, seqs: list[Sequence], is_prefill: bool) -> None:
