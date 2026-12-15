@@ -43215,3 +43215,102 @@ A319 的 `measurement_only_change` 这一轮**不申领**：它只授权 `benchm
 #### 7.420.H 时间盒披露
 
 锁在 **13:58** 前后取得（TTL 30 分钟，全程 heartbeat），这一轮同样**跑过了 10 分钟的时间盒**：超出的是整轮套件 + publish + 文档组 + 审计。套件那一段里**没有**并行跑任何门禁或微基准。**没有为了塞进时间盒而跳过任何一步**：红面是先冻结 HEAD 的 `llm_engine.py` 实跑出 5 failed 再换回；`timed_path_untouched=false` 是对着 `GATE_TIMED_ROOTS` 和 `git diff` 现看的；`changed_files` 是四次落盘之后现算的。
+
+### 7.425 cycle 015146（no_gate：调用方点名一个服务端并不提供的 `model`，两条补全门都 200 并把这个名字回显进响应体，而同一文件里 `/v1/models/{id}` 对同一个字符串早已 404）
+
+轮次号 `015146`，分支 `bench-dev-improved-015146-agent1`，base `95232118eec702b38770cc899fe82a3aa8cf59ee`（`prerelease`，7.420 之后那一提交，本轮未合并所以仍是同一点）。裁决 **`rejected`**（`no_gate` 约定：`perf_index 1.0` = **未测量**，`failure_reasons: []`，`b8_tok_s` 是 v011 冻结档水平而不是本轮测量，`ver=-`），`main` 未动（仍在 `882232ae`）。八条车道全部返回：押一条（l7 HTTP 协议正确性）、两条可行未批（l6 基准协议页的权重字节数、l8 发布工具的时间戳掩码盲区）、五条主动弃权（l1 线性/GEMM、l2 注意力/KV、l3 调度/宿主循环、l4 内存分配/KV 池、l5 采样尾巴）、零条判重；TL 批**恰好一条**。
+
+#### 7.425.A 这一轮唯一变量
+
+**「调用方在请求体里点了一个本进程并不提供的 `model` 名字，该不该继续 200 并把这个名字抄回响应」**——一个共享谓词，落在 `mini_vllm/server/api_server.py` 的 `create_app()` 内部（`+27/-2`，净 `+25` 行）：
+
+```python
+    def _refuse_unknown_model(requested: str | None) -> None:
+        if requested is None:
+            return
+        if requested not in (served_model_name, engine.model_path, "default"):
+            raise HTTPException(status_code=404, detail=f"model {requested!r} not found")
+```
+
+三个调用点，全部在 handler 里、任何分词/流分支之前：
+
+```python
+    async def get_model(model_id: str):          # 原本就内联着这段判断
+        _refuse_unknown_model(model_id)           # 现在与两条补全门共用同一个谓词
+
+    async def create_completion(body: CompletionRequest):
+        _refuse_unknown_model(body.model)         # 第一行，早于 prompt 解析与流分支
+
+    async def create_chat_completion(body: ChatCompletionRequest):
+        _refuse_unknown_model(body.model)         # 第一行，早于 messages 检查与流分支
+```
+
+**为什么这算同一类谎**：`GET /v1/models/{model_id}` 一直在拒绝不认识的 id（`404 model 'X' not found`），但两条补全门是 `model_name = body.model or served_model_name` —— 来什么就把什么抄进响应体的 `"model"` 字段。于是 `POST /v1/completions {"model": "gpt-4o-mini"}` 在这台服务上返回 **200**，响应体断言「这是 gpt-4o-mini 的回答」，而引擎跑的是另一颗模型；一个纯粹的选择性笔误、或客户端里一个占位符，与服务端真的提供了那个模型**在响应上分不出来**。同一个参数在三个门上有两种语义，这正是 `docs/CYCLE_RUNBOOK.md` 早先作为**观察**（没有修）记下来的那一条「唯一一处『同一个参数两种语义』」。沿用 `get_model` 已有的元组与已有的 404 封套，所以是**与既有拒绝对称**，不是新政策——这和 231130（编一个空用户回合）、001205（`echo:true` 被吞掉）、005907（装不下的 `max_tokens` 仍报履约）是同一个类：**200 的响应体断言了代码没做的事**。
+
+**范围是收窄的，且要写在明面上**：只拒**显式传了** `model` 且它不在 `(served_model_name, engine.model_path, "default")` 里的请求。**省略** `model` 时仍是 200 并回显 `served_model_name`；三个别名（服务名、模型路径、`"default"`）照旧 200，回显仍是**调用方传的那个别名**（这是 OpenAI 客户端的常规语义，本轮不动它）。拒绝发生在 handler 里而**不是** SSE 生成器里：`StreamingResponse` 在第一个 body 字节之前就发出状态行，落在生成器里的检查只可能产出一个「看起来成功」的流。
+
+#### 7.425.B 缺陷是实跑证出来的，不是读出来的
+
+先在测试文件里写好断言、跑红面（`logs/red_unknown_model.log`，base 的源字节上）：
+
+- **`/v1/completions` 带 `model:"gpt-4o-mini"`**（tiny fixture，服务名 `tiny`）：base 返回 **200**，响应体 `"model":"gpt-4o-mini"` 与 `"id":"cmpl-…"`。测试断言 404，实测 `assert 200 == 404`。
+- **同一条 + `stream:true`**：base 同样 **200**，且已经开出 `text/event-stream`。测试断言 404，实测 `assert 200 == 404`。
+- **`/v1/chat/completions` 带 `model:"claude-3-opus"`**：base 返回 **200**，响应体 `{"id":"chatcmpl-d2da47e2…","object":"chat.completion","model":"claude-3-opus","choices":[{"index":0,"message":{"role":"assistant","content":"w65"},"finish_reason":"length"}],"usage":{"prompt_tokens":6,"completion_tokens":2,"total_tokens":8}}`——**一条完整的、看起来正常的回答**，只是它自称是另一个模型。
+- **红面合计 3 failed, 1 passed**——唯一通过的是别名/省略字段的对照臂，它在 base 上**本来就该**过，所以红面是「同一份测试字节上的行为差」，不是换了测法。
+
+lane 7 的原始取证还多一层：同一个 app 上 `GET /v1/models/gpt-4o-mini` 返回 **404** `{"detail": "model 'gpt-4o-mini' not found"}`，`GET /v1/models` 只列 `tiny`，而 `POST` 同一个名字返回 **200** 并回显——三件事实在同一进程里同时成立。
+
+补丁后（`logs/green_unknown_model.log`）四支全绿；整个 `tests/test_api_server.py` **41 passed in 1.89s**（base 是 37 passed，净增 4 支，未删任何断言）。另外把树里所有会 `create_app()` 的测试模块（`test_api_server_api_key_admission`、`test_api_server_chat_template_failure`、`test_api_server_error_envelope`、`test_api_server_fatal_stream`、`test_api_server_stop_token_id_bounds`、`test_chat_prompt_length_guard`、`test_prompt_token_range`、`test_token_id_tokenizer_bound`、`test_llm_engine_stop_token_id_bounds`）一起跑了 **98 passed in 4.68s**——它们要么不发 `model`，要么发的就是服务名 `tiny`，所以这个收窄没有打断任何既有臂。
+
+#### 7.425.C 新测试钉的是四个方向而不是一个
+
+`tests/test_api_server.py`（`+86/-0`）四支：
+
+1. `test_unknown_model_is_refused_on_the_completions_door`：`model:"gpt-4o-mini"` → **404**，`error.type == "invalid_request_error"`，message 里**含那个名字**，且响应体里**没有** `id`（钉的是「没有生成任何一次补全」）。
+2. `test_unknown_model_is_refused_before_a_stream_is_opened`：同一请求 + `stream:true` → **也是 404**，且响应体里没有 `data:`。这条钉的是**位置**：谓词若落在 `_stream_completions` 里，状态行已经 200，客户端只会看到一个断掉的事件流。
+3. `test_unknown_model_is_refused_on_the_chat_door`：chat 门同样的越界 → 404。钉的是**两条门一起修**，不是只修一条——否则同一个名字在两个门口得到两种回答，正是 001205 那条 stop id 检查的教训。
+4. `test_the_served_name_and_its_aliases_still_answer`：服务名 `tiny`、模型路径、`"default"` 三种别名都保持 **200**，省略字段保持 **200** 且 `"model": "tiny"`。这是「拒绝不许顺带改掉本来正确的形状」的对照臂，也是本轮收窄范围的钉子。
+
+#### 7.425.D 八条车道：为什么批 l7 而不是另外两条可行的
+
+8/8 返回，五条弃权、两条可行未批、一条押中。这一轮机器**不安静**（探针期间 `/proc/loadavg` 一度到 **46.07**，32 逻辑核，所以下面的绝对时间整体被拉长约 2.3 倍；车道报的**占比**在同一步里分子分母同测，不受影响）：
+
+1. **线性/GEMM（弃权）**：decode_b8 的 self-CPU 里 `aten::bmm` **51.6%** + `aten::mm` **19.6%** = **71.1%**，非 GEMM 的余量摊在 12 个算子上、单个最大 `index_copy_` **3.1%**；唯一干净的单文件候选（`F.rms_norm` 替 `RMSNorm`）实测 **0.67 ms/步** = b8 **0.34%** / b1 **0.6%**。弃权。
+2. **注意力/KV（弃权）**：注意力占墙钟 **5.1%（b1）/ 7.8%（b8）**（比早前报的 14.8%/14.1% 更低，天花板只会更紧），整块删掉 **1.0541 / 1.0845**；实测最好的候选（`_naive_prefill` 的 q/k/v `.contiguous()`）在 decode_b8 上是 **1.0173**、prefill_512 **1.0075**；KV store 全部做掉也只值 b1 **2.3%** / b8 **2.6%** 墙钟。b1 的连续读假设被关掉：`_cache_view` 自身只要 **13.2 µs**，占 b1 每层注意力 193.6 µs 的 **0.4%**。弃权。
+3. **调度/宿主循环（弃权）**：非 forward 的全部宿主侧工作（`schedule` + `postprocess` + `prepare_*` + `prepare_sample`）合计 **4.69 ms / 12658.2 ms = 0.037%（b8）**、**2.86 ms / 3320.7 ms = 0.086%（b1）**；把它们**全部归零**得到 `perf_index` **1.00012 / 1.00029**，比单例所需的 1.0927 差约 **300 倍**。同时逐条读过 `_finish_reason` 的窗口、chunked prefill 的追加时机、`preempt/abort/deallocate` 的 `num_cached_tokens` 与块表复位、`can_allocate/can_append/_needs_new_block` 的边界算术——没找到缺陷。弃权。
+4. **内存分配/KV 池（弃权）**：每步要流 **2.24 GiB** fp32 权重，b1 的 KV 读只有 **29.1 MiB = 1.27%**；唯一能真删掉一步真实 KV 工作的单行改动（去掉 `plan_kv_mirror` 的 batch-1 分支）实测 b1 步 **66.51 → 68.35 ms**、墙 **1235.8 → 1252.1 ms**，是 **零/负收益**而不是 +3%；整块 KV 写+读的 self-CPU 也只有 **4.3%（b8）**。弃权。
+5. **采样尾巴（弃权）**：b1 墙 1337.8 ms 里 sampler **5.388 ms = 0.403%**、`prepare_sample` **0.638 ms = 0.048%**；b8 墙 2120.7 ms 里 **0.265% / 0.038%**。把整条尾巴删掉也只有 `perf_index` **1.0025**。头那 12.6–21.2% 是带宽/dtype 问题（bf16 `F.linear` 9.24 ms 对 mm 41.38 ms），改 dtype 不是采样车道的单变量。弃权。
+6. **基准方法学（可行未批）**：`benchmarks/BENCHMARK.md:51` 与 `:120` 把被测模型的权重大小写成 **fp32 2.43 GB / bf16 1.22 GB**，而 `benchmarks/results/env.json` 的 `params_est = 596049920` ⇒ **2.3842 GB / 1.1921 GB**；同一轮生成的 `benchmarks/results/RESULTS.md:41` 印的是 **2.38 GB**。2.43 GB 反推 **607.5M** 参数，比实际大 **1.9%**，连文档自己写的「0.6B」也只给到 2.40 GB。车道还做了可复现性对照（把 `benchmarks/` 拷到 `/tmp` 重跑 `make_report.py`，`diff -rq` 全树无差），证明生成件是忠实的、`BENCHMARK.md` 才是孤立的错值。真，但它是**三个字面量的文档**，不是门口**错的回答**；修它要花掉一整轮而只动 3 个数字，所以记为可行未批。
+7. **HTTP 协议正确性（本轮批准）**：见 7.425.A–C。
+8. **发布工程（可行未批）**：`scripts/prelease_publish.py` 的 `mask_volatile` 用 `_TS_RE` 把 `dashboard.json` 里**所有** ISO-8601 时间戳都掩成 `<TIMESTAMP>`（`_masked_json` 本来已经单独 pop 了 `generated_at`），而 `dashboard.json` 里有 **1249 条**账本派生的 `cycles[*].created_at`——于是只改 `created_at` 的陈旧件被认证为「up to date」，`--check` 退出 0。车道用真函数、只把 `DASHBOARD` 指到 `/tmp` 拷贝做了对照：改 `perf_index` → 抓到；改 `created_at` → **返回 `[]`**。这是真的 fail-open，但它改的正是**本轮用来发布自己证据的那把工具**；「一边修发布工具、一边用它发布本轮账本」会让本轮的账目依赖它自己的改动，所以记为可行未批。
+
+**为什么批第 7 条**：它是唯一一条**今天就能在这个主机上、通过已发的 HTTP 门**返回一个**跟正确答案分不出来**的 200——不是错误码不好看，是响应体点名了一个本进程没在跑的模型，而同一个名字在同一个文件的另一条门口早已 404。修法是一个谓词（净 `+25` 行）、复用树里已有的 404 封套（`get_model` 用的就是它）、两条门一起修，并且有一支专钉「位置在流状态行之前」、一支专钉「别名与省略字段不变」。门禁这一轮依然**不可达**：单例要 **1.0927**，而本轮五条车道的天花板是 **0.34–0.6%（rms_norm）/ 1.0173（prefill 连续化）/ 1.00029（宿主循环全删）/ 零或负（b1 mirror）/ 1.0025（采样尾巴全删）**，全部低于 1.03。
+
+#### 7.425.E 为什么 `timed_path_untouched` 写 `false`
+
+`mini_vllm/server/api_server.py` 在 `GATE_TIMED_ROOTS`（`mini_vllm`）里且真的动了，所以只能写 **`false`**——写 `true` 就是假话，A243 正是拿这句话和 `perf_index` 对账。见证件 `benchmarks/results/gates/015146/timed_path_proof.json` 记 `timed_path_intersection`（`["mini_vllm/server/api_server.py"]`）、`measured: false`、逐文件 `+/-` 与理由，以及**现算的**可达性见证 `benchmarks/results/gates/015146/reachability.json`。这一轮的谓词是 `create_app()` 内部的**嵌套函数**，外部没法 monkeypatch，所以探针改数**定义它的工厂**：用门禁自己的 `build_engine()`/`warm()`/`case_specs()`/`run_case()` 跑它自己的三个用例（8 线程），`create_app` 被调用 **0** 次——没有工厂就没有这个谓词。同一进程里的正对照是：显式建一次 app 计数变 **1**，拿这个 stub app 走 HTTP 时 `model:"gpt-4o-mini"` 得到 **404** 且引擎 `generate` 被调用 **0** 次，而别名 `"default"` 得到 **200** 且 `generate` 被调用 **1** 次——所以那个 0 是**测出来的**，不是钩子没接上。结构性的另一半：`benchmarks/bench_gate.py` **不 import `mini_vllm/server` 下任何模块**，它直接驱动 `LLMEngine.add_request/step`。**这一轮没跑门禁**，所以 `perf_index 1.0` 意思是**未测量**，不是「持平」。
+
+A319 的 `measurement_only_change` 这一轮**不申领**：它只授权 `benchmarks/bench_cpu.py`，而本轮动的是 `mini_vllm/` 下的文件，前提不成立。
+
+#### 7.425.F 这一轮**没做**什么
+
+- **没跑门禁、没重跑任何 benchmark 层**：没有起 `scripts/run_gate.py`；只把 `benchmarks/bench_gate.py` 的 `build_engine()`/`warm()`/`case_specs()`/`run_case()` 当**探针**跑了一次（`--reps 1`，只为取调用计数与返回，不产出任何 tok/s 数字；这个探针**在整轮套件跑完之后**才起，`reachability.json` 里记到的 `decode_b1 13.13 / decode_b8 53.72 / prefill_512 3.70 tok/s` 是争用下的先到先得单次值（b8 只有冻结档 78.76 的 0.68 倍，说明探针那一刻机器仍不安静），本轮不当测量用、也不写进账本）。`summary.csv`、`RESULTS.md`、`figs/` 的原始数值保持原字节（派生件只由 publish 按账本重建）。`perf_index` 是**未测量**。
+- **没有 `ver`**：合法请求的引擎行为等级没变（拒绝只发生在准入之前，合法请求走的分支一个字节没动），`ver=-`。
+- **没有修 `model` 回显的别名语义**：传 `"default"` 或模型路径时，响应体仍回显**调用方传的那个别名**，不是服务名。这是 OpenAI 客户端的常规语义，也是本轮**有意**不动的第二变量；本轮只钉「不认识的名字不许 200」。
+- **没有碰 l6/l8 两条可行项**（各自的理由见 `proposals_decision.json` 的 `approved.reason` 与本节 7.425.D），也没有重提任何已被拒的旧发现（含 `RESULTS.md:107` 的 `28.49`、`attention.py:360 clamp_(min=0)`、KV gather 短表、`ChatMessage.text`、`echo`、S10 阶段表、`best_itl[0]`、`prelease_publish` 的 id-only pin 预检、`--check --no-dashboard` 跳过新鲜度、README「本机实测结论」手抄表、detokenizer 地板/跨界）。
+- **顺带看到但没改**：`_refuse_unreachable_stop_ids` 的 docstring 里引用的行号（`:465-471`、`:429-443`）在本轮**之前就已经指错**（现在指向 tokenize/metrics，不是 detokenize/prompt 路径）。为了不把 diff 撑成第二个变量，本轮**故意不动**它；这是既有漂移，记在这里而不是悄悄改。
+- **门禁几何的可达性用了探针而不是门禁**：结论是「0 次工厂调用」，是现算的，但它仍然不构成一次测量——没有四轮、没有 `perf_index`、没有 CV、没有 accuracy。
+
+#### 7.425.G 最终字节上的套件、文档组与审计
+
+- 整轮套件（A6：跑的时候 `benchmarks/results/gates/015146/` **不在树上**）：``5150 passed, 1 xfailed, 1 warning in 1345.42s (0:22:25)``，`0 failed`、`0 errors`。基线是父提交 `95232118` 的 **5146 passed + 1 xfailed**；本轮**净增 4 支**用例，全部在 `tests/test_api_server.py` 且没有删任何断言，所以读数应为 **5150 passed + 1 xfailed**。
+- 文档组：**89 passed**（最后一次 publish 之后），只钉通过数、不钉秒数也不钉次数。
+- 审计：最终字节上 ``ERRORS: 0 (0 baselined, 0 new)`、`WARNINGS: 529`、`RESULT: PASS``；审计日志里出现 `015146` 的行只指向**本轮新增件自己**的路径（新账本行、新门禁件），没有一条要求既有文档改字，`docs/evidence_baseline.json` 一个字节没动。
+- `changed_files` 登记 **19** 条，由 `git diff --name-only <base> HEAD` 加 `git ls-files --others --exclude-standard` 加 `git diff --name-only` **现算**（门禁件、账本、派生件与本节都落盘之后才算）；`approved.landed.files` 是它的子集。
+- **审计的第一遍是在 refresh 之前跑的**：那一遍 `WARNINGS: 530`，多出来的唯一一条正是本轮自己的 A53（`no_gate.json` 里 `test_suite.artifact` 指向的 `pytest.json` 还没被 `changed_files` 声明——因为第一次算 `changed_files` 时门禁目录还不存在）。按 A6 的顺序重算 `changed_files`、重建门禁件、再 publish 一次之后，这条自己消失，最终字节上是 529。这不是「把告警改小」，而是 A6 那个顺序本身要解决的问题。
+- 沿用两个形状：`proposals_decision.json` 的 `approved` 写成对象、`pytest.json` 写成平铺；`one_variable` 在两份拷贝里**逐字相同**（由同一个脚本从 decision 里取，不是手抄两遍）。
+- **编号冲突披露**：`prerelease` 上最后一节是 **7.420**，按理本轮该写 **7.421**；但 `bench-dev-improved-143550 / -152344 / -161035 / -171545 / -183112 / -194855 / -205141 / -214145` 八条**未合并**分支各自占着 `7.421`、`222454` 与 `231130` 两条未合并分支写了 `7.422`、`001205` 这条未合并分支写了 `7.423`、`005907` 这条未合并分支写了 `7.424`——十二条分支抢五个号。所以本轮写 **7.425** 并在本节说明：本文件 append-only 且被行号引用，不预先留空号，合并时按 arrival 顺序重编号即可。本节与那些节没有内容依赖。
+
+#### 7.425.H 时间盒披露
+
+锁在 **01:51:46** 取得（TTL 30 分钟，全程 heartbeat）。构建提交的目标是 T+6 分钟，实际落盘（八条车道返回 + 红面 + 补丁 + 绿面 + wip 提交 + 起套件）约 **11.7** 分钟，**超出**时间盒目标（八条车道的等待占了大头，其中三条车道各自跑了真模型探针，而这一小时机器被同租户压到 `loadavg 46`，它们的墙钟整体被拉长约 2.3 倍）；随后是整轮套件（22.4 分钟）+ ledger + publish + 文档组 + 审计，从取锁 **01:51:46** 到本节写入（**02:33:37**）约 **42** 分钟；再往后是 refresh 后的第二遍 publish、文档组与审计、提交与推送，**释放锁在这些之后**，所以「到释放」只会更长，本节不替它先写一个数。套件那一段里**没有**并行跑任何门禁或微基准（八条车道全部返回后才起套件；可达性探针排在套件**之后**，且在 `reachability.json` 里注明了争用）。**没有为了塞进时间盒而跳过任何一步**：红面是先在 base 的源字节上实跑出 `3 failed` 再打补丁；`timed_path_untouched=false` 是对着 `GATE_TIMED_ROOTS` 和 `git diff` 现看的；`changed_files` 是全部落盘之后现算的；文档组与审计在最后一次 publish 之后重跑，并且审计读的是最终字节。

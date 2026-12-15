@@ -1,0 +1,23 @@
+{
+ "base_sha": "95232118eec702b38770cc899fe82a3aa8cf59ee",
+ "branch": "bench-dev-improved-015146-agent1",
+ "cycle": "015146",
+ "gate_path_not_run": "no gate was invoked, so no timed number exists for this round; the intersection is listed rather than denied because the edited file is inside GATE_TIMED_ROOTS (mini_vllm)",
+ "kind": "no_gate",
+ "measured": false,
+ "numstat": {
+  "mini_vllm/server/api_server.py": "+27/-2",
+  "tests/test_api_server.py": "+86/-0"
+ },
+ "perf_index": 1.0,
+ "perf_index_note": "NOT MEASURED: no gate ran this round; the number is the no_gate sentinel, not a parity result",
+ "timed_path_intersection": [
+  "mini_vllm/server/api_server.py"
+ ],
+ "timed_path_untouched": false,
+ "why_the_edit_cannot_move_the_measured_step": [
+  "the edited predicate is the nested _refuse_unknown_model inside create_app (mini_vllm/server/api_server.py), called only from the /v1/models/{model_id} handler and the /v1/completions and /v1/chat/completions handlers; benchmarks/bench_gate.py imports no module under mini_vllm/server and drives LLMEngine.add_request/step directly, so create_app is never constructed",
+  "measured first-hand on the gate harness itself (reachability.json beside this file): driving bench_gate.py's own three cases at its own config, api_server.create_app is called 0 times, while the counting hook is proven wired by an explicit build (count 1) and that app answers an unknown model with 404 without ever calling engine.generate, and an accepted alias with 200 after one generate call, so the zero is a measurement, not an unwired hook",
+  "the only behaviour change is a 404 for a client-supplied model the server does not answer for; the served name, the model path, 'default' and an omitted field keep the 200 they had, and no gate case sends the HTTP surface at all"
+ ]
+}

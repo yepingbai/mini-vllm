@@ -1,0 +1,63 @@
+{
+ "approved_proposal": "015146-l7-unknown-model-echo",
+ "b8_basis": "unchanged at v011's frozen level: accepted v011 level = benchmarks/ledger/033005.json metrics.decode_b8.candidate.primary_tok_s 78.7643590802359. No timing ran this cycle -- perf_index 1.0 is NOT MEASURED, not parity -- because the change is an admission refusal in the HTTP request handler and the bar (1.03, i.e. a 1.0927 single-case ratio) was measured out of reach by every lane that measured a ceiling this round.",
+ "b8_tok_s": 78.7643590802359,
+ "base_sha": "95232118eec702b38770cc899fe82a3aa8cf59ee",
+ "branch": "bench-dev-improved-015146-agent1",
+ "changed_files": [
+  "benchmarks/ledger/015146.json",
+  "benchmarks/results/GATE_REGISTRY.md",
+  "benchmarks/results/PERF_TREND.md",
+  "benchmarks/results/dashboard/dashboard.json",
+  "benchmarks/results/dashboard/index.html",
+  "benchmarks/results/dashboard/ledger-index.json",
+  "benchmarks/results/dashboard/live-cycles-data.js",
+  "benchmarks/results/dashboard/live.html",
+  "benchmarks/results/figs/perf_trend.svg",
+  "benchmarks/results/gate_registry.json",
+  "benchmarks/results/gates/015146/no_gate.json",
+  "benchmarks/results/gates/015146/proposals.json",
+  "benchmarks/results/gates/015146/proposals_decision.json",
+  "benchmarks/results/gates/015146/pytest.json",
+  "benchmarks/results/gates/015146/reachability.json",
+  "benchmarks/results/gates/015146/timed_path_proof.json",
+  "docs/CYCLE_RUNBOOK.md",
+  "mini_vllm/server/api_server.py",
+  "tests/test_api_server.py"
+ ],
+ "cycle": "015146",
+ "decision": "rejected",
+ "failure_reasons": [],
+ "kind": "no_gate",
+ "main_touched": false,
+ "one_variable": "a client-supplied `model` that is not one of (served_model_name, engine.model_path, \"default\") is refused with the same 404 shape get_model already uses, on both completion doors, before any stream status line; an accepted alias still echoes the alias and an omitted field still echoes served_model_name. Every other field and route is unchanged.",
+ "passed": false,
+ "perf_index": 1.0,
+ "proposals": {
+  "approved": "015146-l7-unknown-model-echo",
+  "filed": [
+   "015146-l1-abstain-nonlinear-share",
+   "015146-l2-attn-kv-no-3pct",
+   "015146-l3-hostloop-ceiling",
+   "015146-l4-kvpool-abstain",
+   "015146-l5-sampling-tail-abstain",
+   "015146-l6-benchmark-doc-weight-bytes",
+   "015146-l7-unknown-model-echo",
+   "015146-l8-dash-ts-mask"
+  ],
+  "record": "benchmarks/results/gates/015146/proposals_decision.json"
+ },
+ "reason": "zero-tok/s correctness round with no gate. The bar is 1.03, which a single-case round would need as 1.092727; every lane that measured a ceiling this round came back under it first-hand -- fused RMSNorm 0.34-0.6%, prefill-input contiguity 1.0173 on decode_b8, zeroing every host-side per-step phase 1.00012-1.00029, the batch-1 KV mirror toggle zero or negative (66.51 -> 68.35 ms per step), deleting the whole sampling tail 1.0025, attention delete-everything 1.0541/1.0845 -- and the box was heavily contended (loadavg up to 46.07 on 32 logical CPUs), so the absolute times are inflated but the phase shares, which are what the ceilings rest on, are measured within the same steps. The TL approved the one filing whose wrong behaviour is reachable today through the shipped HTTP doors: a client-supplied model that the server does not answer for was admitted with a 200 and echoed back into the response body, while GET /v1/models/{id} refuses the same string with 404 in the same file. This row therefore publishes perf_index 1.0 as NOT MEASURED, not as parity, and b8_tok_s is the frozen v011 level rather than a number this cycle produced.",
+ "run_id": "015146",
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/015146/pytest.json",
+  "baseline": 5146,
+  "failed": 0,
+  "note": "full suite on branch bench-dev-improved-015146-agent1 with benchmarks/results/gates/015146 absent. The base tree 95232118eec702b38770cc899fe82a3aa8cf59ee runs 5146 passed + 1 xfailed; this tree adds exactly four tests, all in tests/test_api_server.py (the refusal of an unknown model on the completions door, the same refusal before a stream status line is committed, the chat-door refusal, and the control where the served name, the model path, 'default' and an omitted field keep their 200), and removes no assertion, so 5150 = 5146 + 4. tests/test_api_server.py alone is green at 41 passed in 1.89s.",
+  "passed": 5150,
+  "raw": "5150 passed, 1 xfailed, 1 warning in 1345.42s"
+ },
+ "timed_path_note": "mini_vllm/server/api_server.py is inside GATE_TIMED_ROOTS (mini_vllm), so timed_path_untouched is false by construction even though no gate ran: this is a correctness round on the HTTP request path and it measured no index. timed_path_proof.json records the intersection, the per-file numstat, and the first-hand witness (reachability.json beside it) that the gate's own three cases never construct create_app, the factory that defines the nested predicate _refuse_unknown_model.",
+ "timed_path_proof": "timed_path_proof.json",
+ "timed_path_untouched": false
+}

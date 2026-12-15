@@ -1,0 +1,177 @@
+[
+ {
+  "evidence": [
+   "torch.profiler CPU, 8 threads, fp32, Qwen3-0.6B, 16-token decode_b8: total 2006.9 ms; aten::bmm 1035.7 (51.6%), aten::mm 392.5 (19.6%) => GEMM/bmm 71.1%. Non-linear remainder 29% across >=12 ops, largest single index_copy_ 3.1%.",
+   "Same profiler decode_b1: total 1408.0; bmm 49.2%, mm 14.7% => 63.9%; aten::index 9.5% is the paged KV gather (attention lane, not mine).",
+   "Fused-norm microbench with repo RMSNorm, 300 reps after 30 warmups: M=1 add_rms 0.0318 vs F.rms_norm 0.0246 ms; head-dim [M,16,128] 0.0294 vs 0.0247.",
+   "SDPA layout microbench, b8 decode shapes: strided mirror view 0.5143 ms vs pre-contiguous 1.0492 ms -- the shipped zero-copy read is already 2x faster, no copy to delete.",
+   "X2 index_copy_ 0.0211 ms/pair; in-engine b8 62.5 ms/16 steps = 3.9 ms/step for 112 calls/step; deleting the mirror half buys ~1.95 ms/step ~= 1.0% and re-adds the paged gather.",
+   "Wall clock warmed engine, gate config: decode_b1 1744.6 ms, decode_b8 3570.5 ms. git status --porcelain empty; all scratch under /tmp/l1."
+  ],
+  "expected_effect": "best case measured: fused RMSNorm saves 0.0072 ms/call x 56 hidden norms + 0.0047 x 56 head-dim norms = 0.67 ms/step, i.e. 0.6% of b1 and 0.34% of b8 -- 8x short of the 3% bar.",
+  "files": [],
+  "hypothesis": "Some single non-linear op reachable in my lane (RMSNorm fusion, RoPE, KV-store bookkeeping, mirror writes) hides >=3% of decode time at M=1 or M=8, enough to clear the 1.0927 single-case bar. Measured op budget says no.",
+  "id": "015146-l1-abstain-nonlinear-share",
+  "lane": "1 (linear/GEMM/quantization forbidden)",
+  "risk": "low correctness risk only (fp32 reduction order changes ~1e-7); benefit is the problem, not the risk.",
+  "single_variable": "none survives (candidate carried to measurement: replace RMSNorm.pow/mean/rsqrt/mul with F.rms_norm in mini_vllm/layers/layernorm.py)",
+  "test_plan": "none filed; if resurrected: tests/test_attention_kv.py + tests/test_chain* parity + gate ABBA.",
+  "verdict": "abstain",
+  "why_not_if_abstain": "71% of decode_b8 and 64% of decode_b1 self-time is already aten::bmm/mm (forbidden here), and the whole non-GEMM remainder is 29% spread over >=12 ops whose largest member is 3.1%; a 3% single-variable win would require deleting a mandatory op or a combined rewrite. The one clean single-file candidate measured 0.34-0.6%, below noise."
+ },
+ {
+  "evidence": [
+   "Gate baseline (--reps 1 --no-prefix-cache, 95232118, loadavg 12.73): decode_b1 wall 3.022s, decode_b8 13.633s, prefill_512 3.364s -- co-tenant load inflated all three ~3x.",
+   "In-engine attribution (loadavg 21.2): b1 wall 2.025s, attention 0.104s = 5.1%, store_kvcache 0.0463s = 2.3%; b8 wall 6.724s, attention 0.523s = 7.8% (prefill 4.8%, decode 2.9%), store 0.177s = 2.6%.",
+   "Paired in-engine A/B, bit-identical outputs: decode_b8 median ratio 1.0173, prefill_512 1.0075.",
+   "Prefill-shape microbench: transposed-view SDPA 446.1us vs contiguous 366.5us (18% on the kernel) => 1.7% of b8 wall because prefill attention is 4.8% of it.",
+   "b1 KV-store microbench: 29.0us/call vs precomputed flat views 11.7us vs contiguous slice-copy 9.7us.",
+   "b1 contiguous read closed: _cache_view+SDPA 120.3us vs mirror-row contiguous 82.3us, but _cache_view itself is 13.2us of a 193.6us/layer decode attention ~= 0.4% of b1 wall."
+  ],
+  "expected_effect": "delete-everything ceiling 1.0541 (b1) / 1.0845 (b8); best measured candidate (prefill .contiguous()) = 1.0173 on decode_b8, 1.0075 on prefill_512; flat-view KV store is worth <=2.3% of b1 / 2.6% of b8 wall if made free.",
+  "files": [
+   "mini_vllm/layers/attention.py"
+  ],
+  "hypothesis": "No single-file, single-variable change inside mini_vllm/ can move decode_b1 or decode_b8 by >=3%: measured attention share of wall on a quiet box is 5.1% (b1) / 7.8% (b8), so the surviving candidates cap out below 2%.",
+  "id": "015146-l2-attn-kv-no-3pct",
+  "lane": "attention/KV cache",
+  "risk": "None shipped (abstain). The tested prefill-contiguity variant was bit-identical and adds one allocation per layer.",
+  "single_variable": "(best candidate, tested and rejected) make the three _sdpa inputs in _naive_prefill contiguous before the call -- mini_vllm/layers/attention.py only",
+  "test_plan": "If reopened: patch _naive_prefill .contiguous(), run tests/test_attention_kv.py tests/test_attention_ragged_decode.py tests/test_attention_scale_forwarding.py tests/test_cache_view_scope.py, paired A/B at loadavg<5 for >=3 reps.",
+  "verdict": "abstain",
+  "why_not_if_abstain": "Both candidates measured first-hand land under the bar: prefill contiguity 1.0173 on decode_b8 (needs 1.0927 alone), and a perfect KV store caps at 2.3-2.6% of wall. Attention is 5.1%/7.8% of wall in the quietest run, which only tightens the ceiling. No shipped-behaviour defect was provable in the attention/KV path within budget."
+ },
+ {
+  "evidence": [
+   "decode_b8: 15 steps; forward 12653.5 ms, schedule 0.34, postprocess 1.03, prepare_* 2.46, prepare_sample 0.86 ms; non-forward 4.69 ms = 0.037% of decode phase, 0.015% of case wall.",
+   "decode_b1: forward 3317.8 ms, schedule 0.21, postprocess 0.35, prepare_* 1.60, prepare_sample 0.70 ms; non-forward 2.86 ms = 0.086% / 0.029%.",
+   "Forward per decode step 843.57 ms (b8) / 221.19 ms (b1) vs the quoted 94.3 ms b1 step: /proc/loadavg was 46.07 on 32 logical CPUs, so the box was ~2.3x slower; phase-share unaffected because numerator and denominator are same-step.",
+   "Non-defect checks first-hand: add_request rejects len(prompt) >= max_model_len; _finish_reason bounds by min(max_tokens, max_model_len - num_prompt_tokens); chunked prefill appends no token early; preempt/abort/deallocate reset num_cached_tokens and clear block_table.",
+   "No KV accounting defect: block_manager.can_allocate/allocate/can_append/_needs_new_block agree on the boundary crossing, and hash_blocks runs before num_cached_tokens advances."
+  ],
+  "expected_effect": "b8: non-forward 4.69 ms of 12658.2 ms decode phase = 0.037% -> index 1.00012. b1: 2.86 ms of 3320.7 ms = 0.086% -> index 1.00029. Needed: 1.0927 from one case, ~300x more.",
+  "files": [
+   "mini_vllm/engine/model_runner.py",
+   "mini_vllm/engine/scheduler.py"
+  ],
+  "hypothesis": "If any lane-3 lever could reach the bar, it would have to hide in the non-forward part of the step. Instrumenting those phases first-hand shows they total <=0.09% of the decode phase.",
+  "id": "015146-l3-hostloop-ceiling",
+  "lane": "scheduling / batching / engine step loop",
+  "risk": "None shipped; abstain. Residual forward-side risk is out of lane and already panel-tuned per shipped linear.py measurements.",
+  "single_variable": "None admissible. Closest candidate tested: eliminate all host-side per-step work (prepare_decode/prepare_prefill/prepare_sample + Scheduler.schedule/postprocess).",
+  "test_plan": "No code change proposed. Closure test executed read-only from /tmp: monkeypatch ModelRunner.prepare_* to time themselves, attach LLMEngine.trace, run the two gate decode cases after warm, compare summed schedule/forward/postprocess/host-prep over 15 decode steps.",
+  "verdict": "abstain",
+  "why_not_if_abstain": "Forward is 99.99% of the decode step in both gate decode cases; the entire lane-3 surface is 0.037-0.086% of the decode phase, so even an impossible zero-cost scheduler+prep yields index 1.0001-1.0003 against a 1.0927 single-case requirement. No scheduling/admission defect met the first-hand bar."
+ },
+ {
+  "evidence": [
+   "KV mirror live at gate config: mirror_seqs=8, mirror_stride=160 (Qwen3-0.6B, fp32, 8 threads).",
+   "decode_b8 median decode step 99.13 ms base / 103.97 instrumented / 109.99 profiled; decode_b1 66.51 vs 98.49 ms across runs = 48% run-to-run drift.",
+   "Mirror-for-b1 toggle A/B: b1 step 66.51 -> 68.35 ms, wall 1235.8 -> 1252.1 ms; b8 step 99.13 -> 99.62 ms.",
+   "Byte arithmetic: 2.24 GiB weights/step => implied 36.1 GB/s (b1 at 66.51 ms) and 24.2 GB/s (b8), at/near this box's streaming ceiling.",
+   "Instrumented b1 gather 414.55 ms over 64 steps = 6.48 ms/step yet removing it changed nothing => overlapped with a mandatory non-contiguous SDPA copy, not additive.",
+   "torch profiler decode_b8: bmm 54.3%, mm 17.8%, SDPA 7.5%, copy_ 2.5%, index_copy_ 2.45%, index 1.83% => whole KV write+read block ~4.3% self-CPU before overlap.",
+   "Live lead outside lane: lm_head bmm [4,8,1024]x[4,1024,37984] per b8 step 18,392 us/call, 294 ms / 16 steps = 17.7% of a 104 ms step, bandwidth-saturated."
+  ],
+  "expected_effect": "Measured 0.00%: b1 median decode step 66.51 -> 68.35 ms, wall 1235.8 -> 1252.1 ms, i.e. -2.8% instead of +3%. Byte ceiling for any KV-read change is 1.27%.",
+  "files": [
+   "mini_vllm/engine/model_runner.py (plan_kv_mirror, batch-1 guard) -- tested in a /tmp copy only; repo untouched"
+  ],
+  "hypothesis": "Decode is weight-streaming bound, so the paged-KV read path cannot move decode_b1/decode_b8 by >=3%: per step the engine streams 2.24 GiB of fp32 weights while the KV read is 29 MiB (b1) = 1.27%, and b8 is served zero-copy from the dense mirror.",
+  "id": "015146-l4-kvpool-abstain",
+  "lane": "4 (memory allocation / per-step overhead / KV pool)",
+  "risk": "Low mechanically (mirror falls back when end>stride or rows run out) but the experiment is a no-op-to-negative, so shipping it is pure risk with no reward.",
+  "single_variable": "Remove the batch-1 mirror opt-out in ModelRunner.plan_kv_mirror (`if not is_prefill and len(seqs) < 2: return`). One line, one file; tested in /tmp only.",
+  "test_plan": "For the falsification run: bench_gate.py decode_b1 on /tmp/l4/base vs /tmp/l4/cand (5 reps, median of decode steps), plus accuracy/sampler tests before any shipment.",
+  "verdict": "abstain",
+  "why_not_if_abstain": "The only single-variable single-file change that removes real per-step KV work measured zero/negative, and the byte budget says why: KV read is 1.27% of the weight stream while the bar needs 9.3% on one case. No shipped allocation/KV-handling bug was found first-hand, so there is no defect to file."
+ },
+ {
+  "evidence": [
+   "b1 wall 1337.8 ms: sampler 5.388 ms = 0.403%, prepare_sample 0.638 ms = 0.048%, lm_head 283.8 ms = 21.2%, run_model 1320.8 ms.",
+   "b8 wall 2120.7 ms: sampler 5.611 ms = 0.265%, prepare_sample 0.800 ms = 0.038%, lm_head 266.5 ms = 12.6%, run_model 2057.3 ms.",
+   "argmax on [8,151936] 0.361 ms; head alternatives measured: F.linear 41.38/79.40 ms, torch.mv 41.60, mm 47.49, mm contiguous 34.54, bf16 F.linear 9.24 ms.",
+   "In-engine head at b1 measured 283.8/16 = 17.7 ms/step, conflicting with the prior lane-3 reading of 13.88-14.48 ms."
+  ],
+  "expected_effect": "Deleting 100% of sampler + prepare_sample yields index 1.0025; the bar needs 1.03 (1.0927 on one case).",
+  "files": [],
+  "hypothesis": "The sampling tail (sampler + prepare_sample + argmax) could hide >=3% of decode wall. Measured first-hand it is 0.27-0.45% combined.",
+  "id": "015146-l5-sampling-tail-abstain",
+  "lane": "tokenizer/sampling/lm_head tail",
+  "risk": "n/a (abstain). Head alternatives that do move time (bf16 F.linear 9.24 ms vs 41.38 mm) are a dtype/compute-lane decision, not this lane's.",
+  "single_variable": "delete the whole sampling tail (no admissible single-variable change: the tail is already minimal and head alternatives change dtype).",
+  "test_plan": "none filed.",
+  "verdict": "abstain",
+  "why_not_if_abstain": "The whole tail is 0.3-0.45% of wall, so even its complete deletion is index 1.0025. The only large item in this lane's view (lm_head, 12.6-21.2%) is a bandwidth/dtype question already filed and refused by other lanes, and changing dtype is not a single-variable change inside the sampling lane."
+ },
+ {
+  "evidence": [
+   "benchmarks/BENCHMARK.md:51: '- 参数量 0.6B -> **fp32 权重 2.43 GB / bf16 1.22 GB**'",
+   "benchmarks/BENCHMARK.md:120: '- decode 下界 ... fp32 = 2.43 GB'",
+   "benchmarks/results/RESULTS.md:41: '按 2.38 GB 权重、68.1 GB/s 读带宽估算 ... 约 **28.1 tok/s**'",
+   "benchmarks/results/env.json model.params_est = 596049920; *4 = 2.3842 GB, *2 = 1.1921 GB. 2.43e9/4 = 607.5M params, which is not this model; 0.6e9*4 = 2.40 GB, also not 2.43.",
+   "Reproducibility checked: copied benchmarks/ to /tmp/l6/r, ran make_report.py (exit 0), diff -rq of the whole results tree vs committed reported no differences => RESULTS.md is faithful and BENCHMARK.md is the surviving outlier.",
+   "benchmarks/results/PERF_TREND.md:1235 uses 'weights are 2.384 GB of the step', i.e. the archive already agrees with env.json."
+  ],
+  "expected_effect": "Doc numbers become derivable from results/env.json params_est and agree with generated RESULTS.md:41 '2.38 GB 权重'. BENCHMARK.md:120's own decode bound becomes 68.1/2.3842 = 28.56 tok/s, the input the report uses. No measured value, threshold, golden byte or perf_index moves.",
+  "files": [
+   "benchmarks/BENCHMARK.md"
+  ],
+  "hypothesis": "The protocol page RESULTS.md names as the authority for every number states the measured model's weight size as fp32 2.43 GB / bf16 1.22 GB. The measured model has 596,049,920 parameters, so fp32 = 2.3842 GB and bf16 = 1.1921 GB; the report generated from the same run prints 2.38 GB. 2.43 GB implies 607.5M parameters, a model 1.9% larger than the one in results/env.json, and even the doc's own nominal basis (0.6B) gives 2.40 GB.",
+  "id": "015146-l6-benchmark-doc-weight-bytes",
+  "lane": "6 (benchmark methodology / generated reports / measurement honesty)",
+  "risk": "Docs-only, three literals, in a file no measured path reads at runtime; grep shows 2.43 GB appears only in this file and no arm/test/script pins 2.43 or 1.22.",
+  "single_variable": "The weight-byte constants in benchmarks/BENCHMARK.md only: '2.43' -> '2.38' at :51 and :120, '1.22' -> '1.19' at :51.",
+  "test_plan": "New case in tests/test_check_evidence_benchmark_doc.py (the existing A90 module): read results/env.json model.params_est, regex the doc's fp32/bf16 literals, assert each equals the derived value and matches RESULTS.md:41. Red before the edit, green after. NOT written or run by the lane.",
+  "verdict": "proposal",
+  "why_not_if_abstain": "n/a (proposal). Deliberately not refiled: README/BENCHMARK 8.2x-vs-8.653x, RESULTS.md:107 28.49, S10 phase columns, best_itl[0], prelease_publish id-only pin, --check --no-dashboard staleness, README §本机实测结论 table."
+ },
+ {
+  "evidence": [
+   "POST /v1/completions {\"model\":\"gpt-4o-mini\",\"prompt\":\"w3 w4\",\"max_tokens\":2} -> 200 {\"id\":\"cmpl-...\",\"model\":\"gpt-4o-mini\",\"choices\":[...],\"usage\":{...4}} on a TestClient with served_model_name='tiny', engine.model_path='/tmp/l7_tiny'.",
+   "POST /v1/chat/completions {\"model\":\"claude-3-opus\",...} -> 200 with \"model\":\"claude-3-opus\".",
+   "GET /v1/models/gpt-4o-mini on the same app -> 404 {\"detail\":\"model 'gpt-4o-mini' not found\"}; GET /v1/models lists only 'tiny'; omitting model -> 200 \"model\":\"tiny\".",
+   "mini_vllm/server/api_server.py get_model refuses with HTTPException(404, detail=f\"model {model_id!r} not found\"), the exact shape the proposal reuses; both handlers compute model_name = body.model or served_model_name and echo it into the response.",
+   "Already-correct neighbours verified first-hand: empty stop strings dropped at sampling_params.py:172-173, stop_token_ids/prompt-id bounds 400, unknown route 404/405 carry OpenAI-shaped errors.",
+   "docs/CYCLE_RUNBOOK.md already records the model-echo inconsistency as an observation without a fix ('唯一一处同一个参数两种语义'), so this is a documented-but-unfixed item being closed, same precedent as 001205's echo."
+  ],
+  "expected_effect": "0.0 tok/s: the gate drives bench_engine/LLM directly and never constructs the FastAPI app. Closes the third door of one inconsistency already documented in docs/CYCLE_RUNBOOK.md ('the same parameter has two semantics'), by symmetry with an existing refusal rather than new policy.",
+  "files": [
+   "mini_vllm/server/api_server.py",
+   "tests/test_api_server.py"
+  ],
+  "hypothesis": "Both completion doors accept any client-supplied `model` string and echo it back in the response body, while GET /v1/models/{id} in the same file refuses the same string with 404. A caller that sends a placeholder model name gets a 200 whose body asserts a model the server is not running, and a model-selection typo is indistinguishable from a correct answer.",
+  "id": "015146-l7-unknown-model-echo",
+  "lane": "7 (HTTP protocol correctness / tests)",
+  "risk": "A client sending a placeholder model name (e.g. 'gpt-4o-mini', 'default') currently gets 200; after the change an unknown name is 404. Mitigated by keeping the alias tuple exactly get_model's ('served_model_name', engine.model_path, 'default'), raising in the handler (not inside the SSE generator) so a stream never commits, and pinning both doors plus the alias pass-through in tests. Existing tests send the served name ('tiny'), so no test changes shape.",
+  "single_variable": "a client-supplied `model` that is not one of (served_model_name, engine.model_path, \"default\") is refused with the same 404 shape get_model already uses, on both completion doors, before any stream status line; the response `model` stays served_model_name.",
+  "test_plan": "Red-first: 4 tests in tests/test_api_server.py -- POST /v1/completions with model='gpt-4o-mini' -> 404 and no 'id' body; the same with stream=true -> 404 status and no 'data:' frames; POST /v1/chat/completions with model='claude-3-opus' -> 404; and model='default' / model=served name / model omitted still 200 and echo served_model_name. Run them against the unpatched file to record the red log, then patch and re-run for green.",
+  "verdict": "defect",
+  "why_not_if_abstain": "n/a (defect)."
+ },
+ {
+  "evidence": [
+   "python scripts/prelease_publish.py --check on bench-dev-improved-015146-agent1, tree clean: 'dashboard: up to date -- 6 files match a fresh render, nothing written', EXIT=0, git status --porcelain empty.",
+   "dashboard.json has 1249 cycles and 1260 '\"created_at\"' keys with ISO values such as 2026-11-30T00:55:53+0800, all matched by _TS_RE.",
+   "Repro with real functions, only prelease_publish.DASHBOARD redirected to a /tmp copy: control cycles[0].perf_index=9.99 -> stale_dashboard_paths -> ['dashboard.json']; treatment cycles[0].created_at='2027-01-01T00:00:00+0800' -> [].",
+   "Scope caveat measured: index.html renders the stamp as short 'MM-DD HH:MM' which _TS_RE does not match, so a date change carried by BOTH files is still caught through the HTML; the blind spot is a divergence confined to dashboard.json.",
+   "benchmarks/results/dashboard/ has 6 derived files; dashboard.json is the one every downstream panel and test reads."
+  ],
+  "expected_effect": "0.0 tok/s: tooling-only; restores --check's advertised assertion ('6 files match a fresh render') for dashboard.json, whose timestamps are content, not a clock. Narrowing the mask to generated_at/git.* keeps the false-staleness fix the mask exists for.",
+  "files": [
+   "scripts/prelease_publish.py:121 (_TS_RE)",
+   "scripts/prelease_publish.py:175-232 (mask_volatile)",
+   "scripts/prelease_publish.py:232-246 (_masked_json)",
+   "scripts/prelease_publish.py:267-298 (stale_dashboard_paths)",
+   "benchmarks/results/dashboard/dashboard.json"
+  ],
+  "hypothesis": "prelease_publish --check cannot see a stale dashboard.json: mask_volatile's _TS_RE masks EVERY ISO-8601 timestamp in the artifact, not only the render stamp (_masked_json already pops generated_at separately), so the 1249 ledger-derived per-cycle created_at values are blanked on both sides of the comparison. A committed dashboard.json that no fresh render would produce is certified 'up to date' and --check exits 0.",
+  "id": "015146-l8-dash-ts-mask",
+  "lane": "release engineering / evidence tooling",
+  "risk": "Masking is load-bearing: it prevents every --check from reporting stale because the committed dashboard records an older commit's provenance. Fix must keep git.branch/head_sha/head_subject and generated_at masked, and a test that flips provenance must still compare equal.",
+  "single_variable": "which byte differs between the committed dashboard.json and a fresh render of the same ledger: a content field (cycles[0].perf_index -> 9.99) vs. a ledger-derived timestamp field (cycles[0].created_at -> a different valid ISO). Everything else identical.",
+  "test_plan": "tests/test_prelease_ts_mask.py: (1) control -- flip cycles[0].perf_index, assert stale_dashboard_paths returns the dashboard path (currently passes); (2) treatment -- flip cycles[0].created_at to another valid ISO, assert the same (currently returns [] = fails); (3) regression -- leave artifacts untouched apart from generated_at/git.* and assert stale == [].",
+  "verdict": "defect",
+  "why_not_if_abstain": "n/a (defect)."
+ }
+]

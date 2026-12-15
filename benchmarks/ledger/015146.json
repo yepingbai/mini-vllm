@@ -1,0 +1,49 @@
+{
+  "schema_version": 1,
+  "run_id": "015146",
+  "created_at": "2026-12-16T02:26:50+0800",
+  "branch": "bench-dev-improved-015146-agent1",
+  "proposal_id": "015146-l7-unknown-model-echo",
+  "agent": "agent1",
+  "tl_approval": "APPROVED:015146-l7-unknown-model-echo",
+  "tl_signoff": "REJECTED",
+  "decision": "rejected",
+  "reason": "zero-tok/s correctness round: an explicitly-supplied model the server does not answer for was admitted with 200 and echoed into the response body on /v1/completions, its stream form and /v1/chat/completions, while GET /v1/models/{id} already refused the same string with 404 in the same file; one shared predicate inside create_app now refuses all three doors before any tokenizing or stream branch. No gate: every lane that measured a ceiling this round came back under 1.03 (single-case bar 1.092727).",
+  "notes": "perf_index 1.0 is NOT MEASURED, not parity; b8_tok_s is v011's frozen level, no timing ran this cycle. reachability.json is a first-hand witness computed AFTER the suite finished: driving bench_gate.py's own three cases at its own config enters create_app 0 times, and the counting hook is proven wired by an explicit build (count 1) whose app answers an unknown model with 404 and 0 engine calls and an accepted alias with 200 and 1 engine call. timed_path_untouched is false because api_server.py is inside GATE_TIMED_ROOTS. Eight lanes returned (5 abstained, 2 viable-not-approved: BENCHMARK.md weight bytes and prelease_publish.py's timestamp mask, the latter being the very tool this cycle publishes with). Deliberately untouched pre-existing drift: _refuse_unreachable_stop_ids' docstring line references already pointed at tokenize/metrics before this round. Runbook section is 7.425 because twelve unmerged branches occupy 7.421-7.424.",
+  "kind": "no_gate",
+  "config": null,
+  "provenance": null,
+  "rounds": null,
+  "model": {
+    "path": null,
+    "sha256": null
+  },
+  "gate_artifact": "benchmarks/results/gates/015146/no_gate.json",
+  "perf_index": 1.0,
+  "candidate": null,
+  "baseline": null,
+  "metrics": null,
+  "accuracy": {
+    "passed": null,
+    "exact": null,
+    "total": null,
+    "token_agreement": null,
+    "mode": null,
+    "git_commit": null,
+    "model_sha256": null,
+    "golden_sha256": null,
+    "invalid_token_ids": null
+  },
+  "failure_reasons": [],
+  "gates": {
+    "G0_scope": true,
+    "G1_tests": true,
+    "G2_accuracy": false,
+    "G3_performance": false,
+    "G4_reproducibility": null,
+    "G5_review": false,
+    "G6_merge": false
+  },
+  "main_touched": false,
+  "gate_duration_s": null
+}

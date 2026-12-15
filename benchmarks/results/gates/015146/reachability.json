@@ -1,0 +1,38 @@
+{
+ "counts_during_the_three_gate_cases": {
+  "create_app": 0,
+  "engine_generate_calls": 0
+ },
+ "cycle": "015146",
+ "gate_config": {
+  "enforce_eager": true,
+  "kvcache_block_size": 32,
+  "max_model_len": 2048,
+  "max_num_batched_tokens": 2048,
+  "max_num_seqs": 16,
+  "num_kvcache_blocks": 256,
+  "threads": 8
+ },
+ "measured_tok_per_s_during_probe": {
+  "decode_b1": 13.1313,
+  "decode_b8": 53.721,
+  "prefill_512": 3.7041
+ },
+ "positive_control": {
+  "accepted_alias_model": "default",
+  "accepted_alias_status": 200,
+  "create_app_calls_after_one_explicit_build": 1,
+  "engine_calls_after_admission": 1,
+  "engine_calls_for_the_refusal": 0,
+  "unknown_model_body": {
+   "error": {
+    "message": "model 'gpt-4o-mini' not found",
+    "type": "invalid_request_error"
+   }
+  },
+  "unknown_model_status": 404
+ },
+ "probe": "staging/probe_reachability.py (imports benchmarks/bench_gate.py, drives its three cases at its own config, counts create_app entries -- the factory that defines the nested predicate _refuse_unknown_model)",
+ "static_witness": "benchmarks/bench_gate.py imports no module under mini_vllm/server; it drives LLMEngine.add_request/step directly, so create_app -- and with it the nested predicate _refuse_unknown_model -- is never constructed on the gate path",
+ "verdict": "the gate's measured path cannot enter the edited predicate, so the change cannot move decode_b1, decode_b8 or prefill_512"
+}
