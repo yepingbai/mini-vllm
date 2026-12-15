@@ -1,0 +1,23 @@
+{
+ "base_sha": "95232118eec702b38770cc899fe82a3aa8cf59ee",
+ "branch": "bench-dev-improved-005907-agent1",
+ "cycle": "005907",
+ "gate_path_not_run": "no gate was invoked, so no timed number exists for this round; the intersection is listed rather than denied because the edited file is inside GATE_TIMED_ROOTS (mini_vllm)",
+ "kind": "no_gate",
+ "measured": false,
+ "numstat": {
+  "mini_vllm/server/api_server.py": "+39/-0",
+  "tests/test_api_server.py": "+65/-0"
+ },
+ "perf_index": 1.0,
+ "perf_index_note": "NOT MEASURED: no gate ran this round; the number is the no_gate sentinel, not a parity result",
+ "timed_path_intersection": [
+  "mini_vllm/server/api_server.py"
+ ],
+ "timed_path_untouched": false,
+ "why_the_edit_cannot_move_the_measured_step": [
+  "the edited predicate is _refuse_max_tokens_beyond_window (mini_vllm/server/api_server.py), called only from the /v1/completions and /v1/chat/completions handlers inside create_app; benchmarks/bench_gate.py imports no module under mini_vllm/server and drives LLMEngine.add_request/step directly",
+  "measured first-hand on the gate harness itself (reachability.json beside this file): driving bench_gate.py's own three cases at its own config, _refuse_max_tokens_beyond_window is called 0 times, while the same counter fires twice on direct calls and the overflowing call answers 400 with a detail naming both numbers, so the zero is a measurement, not an unwired hook",
+  "the only behaviour change is a 400 for an explicit max_tokens that cannot fit; a cap that fits, and the omitted field (the 256 default, still clamped by the engine), keep the 200 they had, and no gate case sends the HTTP surface at all"
+ ]
+}

@@ -1,0 +1,32 @@
+{
+ "counts_during_the_three_gate_cases": {
+  "_refuse_max_tokens_beyond_window": 0,
+  "http_requests": 0
+ },
+ "cycle": "005907",
+ "gate_config": {
+  "enforce_eager": true,
+  "kvcache_block_size": 32,
+  "max_model_len": 2048,
+  "max_num_batched_tokens": 2048,
+  "max_num_seqs": 16,
+  "num_kvcache_blocks": 256,
+  "threads": 8
+ },
+ "measured_tok_per_s_during_probe": {
+  "decode_b1": 13.5706,
+  "decode_b8": 57.3556,
+  "prefill_512": 3.8518
+ },
+ "positive_control": {
+  "count_after_controls": 2,
+  "detail": "prompt has 60 tokens and max_tokens is 32, which needs 92 tokens but max_model_len is 64; shorten the prompt or lower max_tokens",
+  "fits_is_noop": true,
+  "overflow_refused": true,
+  "status_code": 400
+ },
+ "probe": "staging/probe_reachability.py (imports benchmarks/bench_gate.py, drives its three cases at its own config, counts entries into the edited predicate)",
+ "probe_contention_note": "the round's full test suite was running on the same 8 threads while this probe executed, so these tok/s are recorded only to show the three gate cases really ran; they are not comparable to any gate number and no perf claim is made from them",
+ "static_witness": "benchmarks/bench_gate.py imports no module under mini_vllm/server; it drives LLMEngine.add_request/step directly, so the FastAPI handlers that call the new predicate are never constructed on the gate path",
+ "verdict": "the gate's measured path cannot enter the edited predicate, so the change cannot move decode_b1, decode_b8 or prefill_512"
+}

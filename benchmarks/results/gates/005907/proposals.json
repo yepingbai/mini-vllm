@@ -1,0 +1,157 @@
+[
+ {
+  "evidence": [
+   "Head time at M=1 is 17.235 ms with 4 panels and 12.964 ms with 8 panels, i.e. -4.27 ms per step, which is 1.047x on decode_b1.",
+   "Adding a p16 variant for gate_up takes the composite to 1.062x on decode_b1, which is still only index 1.0202.",
+   "The panel count is pinned by tests/test_linear_panel_dispatch_pin.py and was measured closed at 1.0085-1.0147 index in earlier rounds; the shapes are CLOSED#3/#5/#16.",
+   "The candidate is also contradicted in-engine: lane 3 measured the same head at 13.88-14.48 ms per step in the real engine (bare bmm 11.356 ms, _linear 11.268 ms) and zero decode aten::mm, so the 17.235 ms microbenchmark baseline is not the shipped per-step cost and the 4.27 ms saving cannot be collected as measured."
+  ],
+  "expected_effect": "Best case index 1.0202, below the 1.03 bar even before contention.",
+  "files": [
+   "mini_vllm/layers/linear.py",
+   "mini_vllm/layers/embed_head.py",
+   "tests/test_linear_panel_dispatch_pin.py"
+  ],
+  "hypothesis": "The LM-head panel count is suboptimal at M=1 (decode_b1), and a single panel constant could cut enough wall time to move the gate index past 1.03.",
+  "id": "005907-l1-largehead-panel-m",
+  "lane": "linear/GEMM panel dispatch (lane 1)",
+  "risk": "M=8 must keep 4 panels: at 8 panels the b8 head goes 21.089 -> 38.466 ms (0.55x), so a globally applied constant regresses decode_b8 by more than it wins on b1.",
+  "single_variable": "the number of weight panels used by the LM-head linear at M=1 (measurement only, no patch).",
+  "test_plan": "microbenchmark of the shipped view+bmm panel formulation at the two gate row counts, best-of-5, 8 threads, read-only.",
+  "verdict": "abstain"
+ },
+ {
+  "evidence": [
+   "Attention is 14.8% of wall at decode_b1 and 14.1% at decode_b8, so deleting all of it caps the index at 1.035.",
+   "Clearing the single-case bar needs an 8.5% wall cut on b1, i.e. 57-90% of all b1 attention time.",
+   "The new lead -- b1's _cache_view strided slice reads at ~3 GB/s versus ~29 GB/s effective for b8 -- was measured but never validated against a contiguous control, and the blast radius is larger than the ceiling permits."
+  ],
+  "expected_effect": "0.0. No-op ceiling index ~1.035 for the whole attention share.",
+  "files": [
+   "mini_vllm/layers/attention.py",
+   "mini_vllm/engine/block_manager.py"
+  ],
+  "hypothesis": "decode_b1's attention path is bandwidth-starved by a strided KV cache view, and a contiguous read would lift the single case by ~8.5% of wall.",
+  "id": "005907-l2-b1-kv-read-bandwidth-abstain",
+  "lane": "attention/KV (lane 2)",
+  "risk": "n/a (abstained): the layout change touches allocation, gather and every attention call site.",
+  "single_variable": "the KV cache view/layout used by decode attention (measurement only, no patch).",
+  "test_plan": "per-shape attention timing and an effective-KV-read-bandwidth computation at the gate lengths, read-only.",
+  "verdict": "abstain"
+ },
+ {
+  "evidence": [
+   "113 bmm per step: 112 body + 1 head, and zero decode aten::mm; nothing is duplicated.",
+   "Embedding is 0.033 ms/step and index_select 0.021 ms/step, below the noise floor of the gate.",
+   "The head at M=1 costs 11.268 ms against a 9.44 ms read floor, so 1.83 ms of residue is all that is left, index <= 1.0098, and it is the pinned panel/variability variable already closed as CLOSED#3/#5/#16."
+  ],
+  "expected_effect": "0.0. Best remaining head residue is index <= 1.0098.",
+  "files": [
+   "mini_vllm/layers/embed_head.py",
+   "mini_vllm/layers/linear.py"
+  ],
+  "hypothesis": "A redundant or avoidable matmul remains in the decode step, e.g. a per-step embedding projection or an extra head pass.",
+  "id": "005907-l3-no-avoidable-matmul",
+  "lane": "op census / matmul inventory (lane 3)",
+  "risk": "n/a (abstained).",
+  "single_variable": "none: the census found no removable matmul.",
+  "test_plan": "operator census over one decode step with shapes and per-op time, read-only.",
+  "verdict": "abstain"
+ },
+ {
+  "evidence": [
+   "schedule+postprocess is 0.055% of wall at b1, 0.078% at b8 and 0.21% at prefill_512.",
+   "Zeroing every non-forward phase yields index ~= 1.0011, an order of magnitude under the bar.",
+   "No KV accounting defect was found; the only remaining item is the prefill mirror double-write whose ceiling is ~1.2% on prefill_512."
+  ],
+  "expected_effect": "0.0. Zeroing all non-forward work gives index ~= 1.0011.",
+  "files": [
+   "mini_vllm/engine/scheduler.py",
+   "mini_vllm/engine/llm_engine.py",
+   "mini_vllm/engine/block_manager.py"
+  ],
+  "hypothesis": "Per-step allocation or non-forward bookkeeping (schedule, postprocess, KV accounting) is material at the gate geometry.",
+  "id": "005907-l4-perstep-alloc-null",
+  "lane": "allocation / per-step overhead (lane 4)",
+  "risk": "n/a (abstained).",
+  "single_variable": "none: measured at null.",
+  "test_plan": "traced per-step phase timing at both batch sizes plus KV accounting audit, read-only.",
+  "verdict": "abstain"
+ },
+ {
+  "evidence": [
+   "seed, min_tokens and top_k are all honoured end-to-end, including the greedy short-circuit at sampler.py:176-178.",
+   "prepare_sample builds 4 tensors, 8.00 us per step at b8 and 1.00 us at b1, index 1.00012 -- it is not a lever and not a defect."
+  ],
+  "expected_effect": "0.0. prepare_sample is index 1.00012.",
+  "files": [
+   "mini_vllm/sampling/sampler.py",
+   "mini_vllm/sampling/params.py"
+  ],
+  "hypothesis": "A sampling-side field (seed, min_tokens, top_k) is ignored or mishandled, either as a defect or as a cheap correctness win.",
+  "id": "005907-l5-seed-contract-abstain",
+  "lane": "sampling contract (lane 5)",
+  "risk": "n/a (abstained).",
+  "single_variable": "none: contract verified end-to-end.",
+  "test_plan": "end-to-end seed/min_tokens/top_k probes plus per-step sampling cost, read-only.",
+  "verdict": "abstain"
+ },
+ {
+  "evidence": [
+   "~11 numbers in README.md:352-380 are contradicted by benchmarks/results/summary.csv and RESULTS.md, e.g. decode ceiling 42.3 at B=16 versus 52.0 at B=8, and '16 threads 10% slower (29.3 vs 32.5)' where summary.csv:4 shows 51.843 versus 49.593, i.e. 16 threads faster -- the sign of the claim is inverted.",
+   "Also contradicted: ITL 181 ms versus 62.37, prefix cache 3,849->467 (8.2x) versus 4,241->490 (8.7x), bf16 0.07% versus 0.10%, HTTP 26.1/27.9 versus 12.34/12.8 and 51.65/52.0.",
+   "The generator that owns this data (benchmarks/make_report.py:54,580,589-615) regenerates only RESULTS.md, so the README copy has no writer and drifts freely."
+  ],
+  "expected_effect": "0.0 tok/s: documentation only.",
+  "files": [
+   "README.md",
+   "benchmarks/make_report.py",
+   "scripts/check_readme_results.py"
+  ],
+  "hypothesis": "README.md's hand-copied '本机实测结论' table disagrees with the generated benchmark artifacts it summarises.",
+  "id": "005907-l6-readme-results-table-stale",
+  "lane": "published docs (lane 6)",
+  "risk": "Touches a committed report and adds a checker; no runtime path.",
+  "single_variable": "regenerate the README table from benchmarks/results/summary.csv and add scripts/check_readme_results.py to keep it honest.",
+  "test_plan": "compare every number in README.md:352-380 against summary.csv / RESULTS.md and list the contradictions.",
+  "verdict": "defect"
+ },
+ {
+  "evidence": [
+   "POST /v1/completions with max_tokens:1000 on a tiny model (max_model_len=64) returns 200 with completion_tokens=61 instead of a client error.",
+   "A 60-token prompt with max_tokens:32 returns 200 with completion_tokens=4: 28 requested tokens vanish and finish_reason is still 'length'.",
+   "Omitting max_tokens returns 200 with completion_tokens=61 although the documented default is 256 (README.md:194, api_server.py:316, cli.py:72-77).",
+   "The chat door behaves identically: max_tokens:1000 returns 200 with completion_tokens=59, and the streaming door returns 200 SSE followed by [DONE].",
+   "The shrink is in the engine: scheduler.py:236-237 length_limit = min(params.max_tokens, self.max_model_len - seq.num_prompt_tokens), and the response reports finish_reason='length', the same value that means the requested cap was honoured."
+  ],
+  "expected_effect": "0.0 tok/s: no gate case goes through the FastAPI app.",
+  "files": [
+   "mini_vllm/server/api_server.py",
+   "tests/test_api_server.py"
+  ],
+  "hypothesis": "Neither HTTP door bounds an explicit max_tokens against max_model_len, so an unsatisfiable request is admitted with 200 and silently truncated.",
+  "id": "005907-l7-maxtokens-window",
+  "lane": "HTTP protocol correctness (lane 7)",
+  "risk": "One predicate in the admission path of two handlers; the omitted-field clamp is deliberately left unchanged so short test windows keep working.",
+  "single_variable": "refuse, with a shaped 400, an explicit max_tokens that cannot fit next to the prompt, on both doors, before any stream is opened.",
+  "test_plan": "red-first tests on TestClient/tiny_model for both doors, plus a boundary case that still fits, plus the default (omitted) path.",
+  "verdict": "defect"
+ },
+ {
+  "evidence": [
+   "stale_derived_paths is defined at scripts/prelease_publish.py:379 and has exactly one call site, :1729, inside 'if not args.no_dashboard:' at :1727; the trend render itself is skipped under --check at :1722, so --check --no-dashboard compares nothing.",
+   "The lane admits it could not stage the end-to-end false PASS, so the claim rests on code reading only."
+  ],
+  "expected_effect": "0.0 tok/s.",
+  "files": [
+   "scripts/prelease_publish.py"
+  ],
+  "hypothesis": "prelease_publish.py --check --no-dashboard skips the staleness check entirely, so the check can never fail.",
+  "id": "005907-l8-no-dashboard-kills-all-staleness",
+  "lane": "tooling / self-audit (lane 8)",
+  "risk": "Edits the very tool that publishes this round's artifacts, and the end-to-end false PASS was not staged.",
+  "single_variable": "move the stale_derived_paths call out of the dashboard-only branch so --check always verifies.",
+  "test_plan": "stage a stale derived file, run --check --no-dashboard, and show it currently passes.",
+  "verdict": "defect"
+ }
+]

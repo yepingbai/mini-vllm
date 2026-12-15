@@ -1,0 +1,63 @@
+{
+ "approved_proposal": "005907-l7-maxtokens-window",
+ "b8_basis": "unchanged at v011's frozen level: accepted v011 level = benchmarks/ledger/033005.json metrics.decode_b8.candidate.primary_tok_s 78.7643590802359. No timing ran this cycle -- perf_index 1.0 is NOT MEASURED, not parity -- because the change is a refusal in the HTTP request handler and the bar (1.03, i.e. a 1.0927 single-case ratio) was measured out of reach by every lane that measured a ceiling this round.",
+ "b8_tok_s": 78.7643590802359,
+ "base_sha": "95232118eec702b38770cc899fe82a3aa8cf59ee",
+ "branch": "bench-dev-improved-005907-agent1",
+ "changed_files": [
+  "benchmarks/ledger/005907.json",
+  "benchmarks/results/GATE_REGISTRY.md",
+  "benchmarks/results/PERF_TREND.md",
+  "benchmarks/results/dashboard/dashboard.json",
+  "benchmarks/results/dashboard/index.html",
+  "benchmarks/results/dashboard/ledger-index.json",
+  "benchmarks/results/dashboard/live-cycles-data.js",
+  "benchmarks/results/dashboard/live.html",
+  "benchmarks/results/figs/perf_trend.svg",
+  "benchmarks/results/gate_registry.json",
+  "benchmarks/results/gates/005907/no_gate.json",
+  "benchmarks/results/gates/005907/proposals.json",
+  "benchmarks/results/gates/005907/proposals_decision.json",
+  "benchmarks/results/gates/005907/pytest.json",
+  "benchmarks/results/gates/005907/reachability.json",
+  "benchmarks/results/gates/005907/timed_path_proof.json",
+  "docs/CYCLE_RUNBOOK.md",
+  "mini_vllm/server/api_server.py",
+  "tests/test_api_server.py"
+ ],
+ "cycle": "005907",
+ "decision": "rejected",
+ "failure_reasons": [],
+ "kind": "no_gate",
+ "main_touched": false,
+ "one_variable": "an *explicitly requested* max_tokens that cannot fit the remaining window (prompt_len + max_tokens > max_model_len) is refused with a shaped 400 that names both numbers, on both /v1/completions and /v1/chat/completions, before any stream status line is committed. Nothing else changes: an omitted max_tokens keeps the existing engine clamp of the server default, a cap that fits keeps its exact 200, and no schema field, sampling parameter, engine or timed file is touched.",
+ "passed": false,
+ "perf_index": 1.0,
+ "proposals": {
+  "approved": "005907-l7-maxtokens-window",
+  "filed": [
+   "005907-l1-largehead-panel-m",
+   "005907-l2-b1-kv-read-bandwidth-abstain",
+   "005907-l3-no-avoidable-matmul",
+   "005907-l4-perstep-alloc-null",
+   "005907-l5-seed-contract-abstain",
+   "005907-l6-readme-results-table-stale",
+   "005907-l7-maxtokens-window",
+   "005907-l8-no-dashboard-kills-all-staleness"
+  ],
+  "record": "benchmarks/results/gates/005907/proposals_decision.json"
+ },
+ "reason": "zero-tok/s correctness round with no gate. The bar is 1.03, which a single-case round would need as 1.092727; every lane that measured a ceiling this round came back under it first-hand -- the M-dependent LM-head panel count bottoms out at index 1.0202 (and is contradicted in-engine: the real step measures the head at 13.88-14.48 ms, not the 17.235 ms microbenchmark baseline), head residue 1.0098, attention no-op 1.035, b8 KV read 29 GB/s already, zeroing every non-forward phase 1.0011, prepare_sample 1.00012 -- and the box was quiet (loadavg ~3.8) during the probes, so the ceilings are credible and they are all below the bar. The TL approved the one filing whose wrong behaviour is reachable today through the shipped HTTP doors: an explicit max_tokens that cannot fit next to the prompt was admitted with a 200, silently shrunk by the engine and still reported as finish_reason='length'. This row therefore publishes perf_index 1.0 as NOT MEASURED, not as parity, and b8_tok_s is the frozen v011 level rather than a number this cycle produced.",
+ "run_id": "005907",
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/005907/pytest.json",
+  "baseline": 5146,
+  "failed": 0,
+  "note": "full suite on branch bench-dev-improved-005907-agent1 with benchmarks/results/gates/005907 absent. The base tree 95232118eec702b38770cc899fe82a3aa8cf59ee runs 5146 passed + 1 xfailed; this tree adds exactly four tests, all in tests/test_api_server.py (the refusal of an explicit max_tokens that cannot fit, the same refusal before a stream status line is committed, the chat-door refusal, and the boundary control where a cap that fits and the omitted field keep their 200), and removes no assertion, so 5150 = 5146 + 4. tests/test_api_server.py alone is green at 41 passed in 1.54s.",
+  "passed": 5150,
+  "raw": "5150 passed, 1 xfailed, 1 warning in 1344.32s"
+ },
+ "timed_path_note": "mini_vllm/server/api_server.py is inside GATE_TIMED_ROOTS (mini_vllm), so timed_path_untouched is false by construction even though no gate ran: this is a correctness round on the HTTP request path and it measured no index. timed_path_proof.json records the intersection, the per-file numstat, and the first-hand witness (reachability.json beside it) that the gate's own three cases never enter the edited predicate.",
+ "timed_path_proof": "timed_path_proof.json",
+ "timed_path_untouched": false
+}

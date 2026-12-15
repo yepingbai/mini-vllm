@@ -1,0 +1,25 @@
+{
+ "baseline": 5146,
+ "command": "python -m pytest -q",
+ "errors": 0,
+ "failed": 0,
+ "new_tests": [
+  "tests/test_api_server.py::test_explicit_max_tokens_beyond_the_window_is_refused",
+  "tests/test_api_server.py::test_explicit_max_tokens_is_refused_before_a_stream_is_opened",
+  "tests/test_api_server.py::test_chat_explicit_max_tokens_beyond_the_window_is_refused",
+  "tests/test_api_server.py::test_max_tokens_that_still_fits_the_window_is_accepted"
+ ],
+ "note": "full suite on branch bench-dev-improved-005907-agent1 with benchmarks/results/gates/005907 absent. The base tree 95232118eec702b38770cc899fe82a3aa8cf59ee runs 5146 passed + 1 xfailed; this tree adds exactly four tests, all in tests/test_api_server.py (the refusal of an explicit max_tokens that cannot fit, the same refusal before a stream status line is committed, the chat-door refusal, and the boundary control where a cap that fits and the omitted field keep their 200), and removes no assertion, so 5150 = 5146 + 4. tests/test_api_server.py alone is green at 41 passed in 1.54s.",
+ "passed": 5150,
+ "published": {
+  "contract": "run-tree-sha/1",
+  "final_head": "6d5c7cd0a9a295dbb363e69432c2f01084374d89",
+  "final_tree": "84e31dfdb0a32e76dd6881cf2149d6398be0a0c8",
+  "refs_containing": [
+   "refs/heads/bench-dev-improved-005907-agent1"
+  ]
+ },
+ "raw": "5150 passed, 1 xfailed, 1 warning in 1344.32s",
+ "skipped": 0,
+ "xfailed": 1
+}
