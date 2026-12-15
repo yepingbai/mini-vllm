@@ -43121,3 +43121,97 @@ if len(ids) < num_blocks:
 #### 7.419.H 时间盒披露
 
 锁在 **13:08:20** 取得（TTL 30 分钟，全程 heartbeat），这一轮同样**跑过了 10 分钟的时间盒**：超出的是整轮套件（约半小时）+ publish + 文档组 + 审计。套件那一段里**没有**并行跑任何门禁或微基准。**没有为了塞进时间盒而跳过任何一步**：改后的两支测试是**先跑绿再写账本**（`10 passed in 1.58s`），`timed_path_untouched=false` 是对着 `GATE_TIMED_ROOTS` 和 `git diff` 现看的，`changed_files` 是四次落盘之后现算的。
+
+### 7.420 cycle 135806（no_gate：引擎侧 `stop_token_ids` 越界是静默绿，线上同一个值早已 400）
+
+轮次号 `135806`，分支 `bench-dev-improved-135806-agent1`，base `86e4f8dc1654fe91bd4ce99db5b874c5b32c47e1`（`prerelease`，130801 合并后的提交）。裁决 **`rejected`**（`no_gate` 约定：`perf_index 1.0` = **未测量**，`failure_reasons: []`，`b8_tok_s` 是 v011 冻结档水平而不是本轮测量，`ver=-`），`main` 未动（仍在 `882232ae`）。八条车道全部返回：七条交了可行的零 tok/s 单位、一条（内存/KV 池）主动弃权；TL 批**恰好一条**（l7，上一轮的队列头），其余六条本轮拒绝并携带。
+
+#### 7.420.A 这一轮唯一变量
+
+**「`LLMEngine.add_request` 是否用它对 prompt id 已经在用的同一个 `token_id_upper_bound` 去收 `SamplingParams.stop_token_ids`」**——一个变量，落在**一个**方法的一处新增判断上：`mini_vllm/engine/llm_engine.py`（`+19/-1`，其中 10 行是注释、1 行是搬位置）。改动只有两件事：
+
+```
+params = sampling_params or SamplingParams()
+...
+if params.stop_token_ids:
+    vocab_size = token_id_upper_bound(self.config.vocab_size, self.tokenizer)
+    for stop_id in params.stop_token_ids:
+        if stop_id < 0 or stop_id >= vocab_size:
+            raise ValueError(
+                f"stop token id {stop_id} is outside the model "
+                f"vocabulary [0, {vocab_size})"
+            )
+seq = Sequence(prompt, params)
+```
+
+`params` 那一行原来在 `Sequence(prompt, sampling_params or SamplingParams())` 里**就在求值**（`:126`），只是搬到 prompt 块之前（`:96`），所以对象个数与分配顺序不变、diff 里那 **1 行删除**就是它。新增的块插在 prompt 词表检查之后、`Sequence` 构造之前：**在任何序列或 KV 块存在之前**拒绝，因此没有需要回滚的块，`scheduler.add` 一次也没被调用。
+
+门禁路径这一轮**没有新增任何被计时的字节**：`mini_vllm/` 动了，但 `if params.stop_token_ids:` 对门禁发出的每个请求都是假（`benchmarks/bench_cpu.py` 不传 stop id，`benchmarks/` 全目录里这个字段一次都没出现），所以被计时路径上的增量只是一个 Python 对象的真值测试。
+
+#### 7.420.B 缺陷是两次 `generate` 当场证出来的，不是读出来的
+
+`add_request` 把 prompt id 收进词表（`:102`），却从不看 stop id；`mini_vllm/sampling_params.py:186` 只查类型、`int()` 强制和个数上限，不查范围。于是在 vocab-128 的 `tests.tiny_model` 上：
+
+- 不放 stop：`[59, 23, 20, 72]` / `finish_reason='length'`；
+- `stop_token_ids=[-1]`：`[59, 23, 20, 72]` / `'length'`——与「完全不放 stop」**逐 token 相同**；
+- `stop_token_ids=[128]`（= 词表宽度本身，刚好越界）：同样；
+- `stop_token_ids=[59]`（模型真会抽的那个）：`[59]` / `'stop'`。
+
+下游**三处**都不可能让它生效：`mini_vllm/engine/scheduler.py:241` 拿它跟采样出来的 id 比，而采样只在 `[0, 128)` 里抽；`mini_vllm/utils/detokenizer.py:206` 的 stop 裁剪永不触发；`mini_vllm/engine/model_runner.py:659` 还**主动**把它从 ban list 里过滤掉（"filter, never clamp"）——同一个错误被遮了第二次。而同**一个**值在 HTTP 两个路由上**早就**是带类型的 400「stop token id -1 is outside the model vocabulary [0, 128)」（`mini_vllm/server/api_server.py:98`，`:542` 与 `:696` 调用），且 `mini_vllm/server/api_server.py:835` 把 `ValueError` 渲染成 400、body 就是 `str(exc)`——所以引擎侧抛同一个 `ValueError`，两个门给出的 body 逐字节相同。修法本身就是这个判断：一个错误一个答案。
+
+可达性：`stop_token_ids` 全树只有五处读（`mini_vllm/engine/async_engine.py:361`、`mini_vllm/engine/llm_engine.py:188`、`mini_vllm/engine/scheduler.py:241`、`mini_vllm/engine/model_runner.py:655`、`mini_vllm/server/protocol.py:25`），没有任何 benchmark 传它，所以被计时路径上的可达集是空的。
+
+#### 7.420.C 这一轮的「正确性」是模型无关的
+
+新增 `tests/test_llm_engine_stop_token_id_bounds.py`（203 行、8 支用例）：
+
+1. `test_out_of_vocabulary_stop_id_is_refused_and_leaves_the_engine_clean`：参数化 `[-1, 128, 9999, 2**31-1]`，四支；每支同时断言三件事——异常消息逐字、调度器里没有未完成序列且 **128 个块全空**、紧接着的健康 `generate` 与新引擎里的同一次 `generate` 逐 token 相同；
+2. `test_a_legal_stop_id_still_fires`：合法 stop id 仍然只出一个 token、`finish_reason='stop'`（合法路径的行为一个字节没变）；
+3. `test_empty_stop_token_ids_list_costs_nothing`：`stop_token_ids=[]` 仍然自由、且与不传 stop 逐 token 相同；
+4. `test_prompt_guard_keeps_its_message_when_both_ids_are_bad`：prompt id 与 stop id 同时非法时，报的仍是 prompt 的那条（先到先得，顺序不变）；
+5. `test_engine_message_matches_the_http_400`：用 `AsyncLLMEngine` + `create_app` + `TestClient` 走 HTTP，断言 400 的 detail 与引擎抛出的消息**逐字节相同**。
+
+红面是**实跑**过的，不是声称的：把 `mini_vllm/engine/llm_engine.py` 临时换回 HEAD 版本 → **5 failed, 3 passed**（四支参数化拒绝 + HTTP 对照失败），换回打完补丁的版本 → **8 passed**。同一轮的目标回归集（新模块 + prompt 越界模块 + sampling_params + api_server 校验 + scheduler/detokenizer）**124 passed, 1 warning in 5.58s**。
+
+#### 7.420.D 八条车道：为什么批「引擎 stop-id 越界」而不是另外六条可行的
+
+8/8 返回，一条弃权：
+
+1. **调度/批处理（可行未批）**：`docs/CYCLE_RUNBOOK.md:40772` 那条 lane D 上限「0.031 / 0.053 ms ⇒ 1.00012」**逐字**来自 `benchmarks/results/gates/064215/proposals.json:33`，而它自引的归档 `benchmarks/results/gates/133419/no_gate.json:75` 记的是 schedule 0.013 + postprocess 0.031 = 0.044 ms，全树没有 0.053 这个数。0.044 ms 给 1.00039、0.084 ms 给 1.00075、整条 0.504 ms 主机尾给 1.00455，而 `docs/CYCLE_RUNBOOK.md:40861` 另处已发布 1.00023——所以 `:40772` 是那个离群值。任何候选都低于单例门限 1.0927 约 50–90 倍、也在 A/A 空档里。修法只能**追加**一条更正（`docs/CYCLE_RUNBOOK.md` 是 append-only、按行号被引用，插在 40772 会移位后面每一条引用），归档镜像与 `docs/CLOSED_DOORS.md:20`（本身正确）不许改。可行，但纯文档。
+2. **注意力/KV（可行未批）**：`mini_vllm/layers/attention.py:184` 的 `_gather_cached` 仍然**静默截断**——`[3,4,5,6], 130 → (128,8,128)`、`[0,1,2,-1], 128 → (96,8,128)`；上一轮的守卫恰好把这些表**送进**这条未守的路径，所以那个修复是半个修复。`tests/test_attention_kv.py:23` 还在拿 `_gather_cached` 给自己当参照（gather-to-gather），任何测试都看不见截断。可达性仍是零（`prepare_block_tables` 恒写满），所以零 tok/s；但它会让一个热 fallback 对自家套件正在跑的 `[[0,1,2,-1],128]` 形状抛错，改动面比同为零 tok/s 的 l7 大。
+3. **线性/GEMM（可行未批）**：`tests/test_linear_layout.py:44` 只钉 `EXACT_ROWS = (1, 8)`，行 2/3/4（decode batch 2–4 的形状）在两条循环里都落空、一处没测。车道用文件自己的 fixture 复测：行 2/3/4 在四种 body 形状和真实 `[151936,1024]` head 上 `torch.equal`，且在 1/2/4/8/16/32 线程下都成立（body 与 head 各 12/12 格），行 5/6/7 才是唯一不精确的三行（最大差到 1.53e-04）。一行常量、+0.2–0.4 s、零生产代码；但「行 2/3/4 逐位相同」是这台主机上 BLAS 分块的**经验**性质、不是算法不变量，所以必须连降级路径一起记录。
+4. **内存/KV 池（弃权）**：复算几何（7,340,032 B/块，门禁 128 块池 = 896.0 MiB / 4,096 槽），并复算出三条计分用例只碰了池的 **3.9%**（b1，5 块）、**31.2%**（b8，40 块）、**50.8%**（prefill-2048，64 块）；池是一个 `torch.empty` 虚拟张量、没碰到的页从不 fault（+11.2 MiB RSS 对 1792 MiB 声明），所以改池几何在门禁路径上一条指令都不改。唯一没花掉的杠杆是「镜像行常在时跳过 paged KV scatter」(`mini_vllm/layers/attention.py:141`)，被 b8 ~1.021 压到指数 ~1.007，且会把镜像变成真身，与已拒的镜像行恒等修复（`docs/BRANCH_TRIAGE.md:56`）冲突。车道的结论是**算术证明**而不是偏好：现在没有门禁可见的变量。
+5. **采样/分词（可行但净负）**：`mini_vllm/layers/sampler.py:167` 对整行 151,936 取 argmax，而入口已被收窄到 151,669。本轮复测：全宽 221.8 us vs 收窄 218.5 us（b1，收窄省 3.3 us），但 b8 **反过来**（233.4 vs 240.3 us，收窄**多花** 6.9 us）；就地填 267 列 `-inf` 花 5.1 us（b1）/ 5.8 us（b8）。所以这个单位按自己的测量是**净负**（约 −0.005%，比单例门限低约四个数量级），且从未观测到真正的尾部发射——它只能当支持集卫生，不能当性能单位。
+6. **方法学（可行未批）**：`benchmarks/make_report.py:937` 硬编码「8.2x」，而 `:933` 从 `benchmarks/results/summary.csv` 算出 4241.09 / 490.13 = 8.65300 → 8.7x，于是 `benchmarks/results/RESULTS.md:154` 与同一页的 `:12`、`:166` 自相矛盾。今天重渲染与已提交文件**逐字节相同**（168 行、0 diff），`tests/test_make_report.py:816` 用陈旧 fixture 且从不校验 `:937`，所以套件绿着、页面自相矛盾。一行 f-string，但纯文档。
+7. **正确性/测试（本轮批准）**：见 7.420.A–C。
+8. **发布工程（可行未批）**：只读加载全部 1,248 行账本：11 键身份核心 1248/1248，9 键测量块完整 1231，按形状豁免的纯身份 `rejected` 行 16，**只缺一块的正好 1 行**（`benchmarks/ledger/084149.json:10` 写 `perf_index 1.0`、另外 8 个测量键不在，15 键）；1,111 行 `kind=no_gate` 里有 1,110 行是完整的，所以这是**一次性的写手绕过**而不是合法形状。一条只读 A320 臂只要 ~0.07 s、不动基线，但第一跑必然把 `WARNINGS` 从 529 永久抬到 530（归档 append-only、`084149` 永远改不了），而且前向预防为零。正确，但代价是永久 +1 告警。
+
+**为什么批第 7 条**：它是上一轮的队列头，也是本轮唯一一条**一个非法值两个答案**、且两面都能不测量就证完的单位——线上早已 400，引擎深一层却静默绿（`[-1]` 与不放 stop 逐 token 相同、还回报 `'length'`）。6–8 行、落在准入处、在任何 `Sequence`/KV 块之前、对合法请求逐字节惰性、不需要 A319。第 2 条同族但会动一个热 fallback 的契约；第 1、6 条是文档账；第 3 条是纯测试且依赖主机 BLAS；第 5 条按自己的测量是净负；第 8 条要永久改一个被盯着的告警总数；第 4 条弃权。
+
+#### 7.420.E 为什么 `timed_path_untouched` 写 `false`，以及这一轮不碰 A319
+
+`mini_vllm/` 在 `GATE_TIMED_ROOTS` 里，本轮 `mini_vllm/engine/llm_engine.py` 真的动了（`+19/-1`），所以 `timed_path_untouched` 只能写 **`false`**——写 `true` 就是假话，而 A243 正是拿这句话和 `perf_index` 对账。见证件是 `benchmarks/results/gates/135806/timed_path_proof.json`，记 `timed_path_intersection: ["mini_vllm/engine/llm_engine.py"]`、`measured: false`、逐文件 `+/-` 与理由，以及三条惰性论证：**(1)** 新增块只在 `params.stop_token_ids` 非空时进入，而门禁用例一个都不传（`benchmarks/` 里该字段一次不出现），所以被计时路径上只多一个真值测试；**(2)** 搬位置的那一行原来就在 `Sequence(...)` 的实参里求值，对象个数与分配顺序不变；**(3)** 对带 stop id 的请求只有两种结果——全在范围内则落到同一个 `Sequence`、同一个 `params` 对象，有一个越界则在 `Sequence` 之前抛 `ValueError`（调度器与块池一次都不碰）。没有新 kernel、新分配、新配置默认。
+
+A319 的 `measurement_only_change` 这一轮**不申领**：它只授权 `benchmarks/bench_cpu.py`（`scripts/check_evidence.py:24612`），而本轮动的是 `mini_vllm/` 下的文件，所以诚实形态就是 `timed_path_untouched=false` + 见证件。
+
+#### 7.420.F 这一轮**没做**什么
+
+- **没跑门禁、没重跑任何 benchmark 层**：`benchmarks/results/summary.csv` 与 `RESULTS.md` 保持原字节，14 条 A185 告警与 `benchmarks/results/RESULTS.md:107` 的 `28.49` 原地留着。所以 `perf_index` 是**未测量**，不是「持平」。
+- **没有 `ver`**：合法请求的引擎行为等级没变，所以 `ver=-`。
+- **拒绝的是收窄后的界**：判据是 `token_id_upper_bound(vocab, tokenizer) = 151,669`，不是原始表宽 151,936，所以落在 267 宽 gap 里的 id（例如 151700）会被拒——这正是 HTTP 层**已经**在做的事；改用 `config.vocab_size` 反而会新造一个引擎-vs-HTTP 的分歧。
+- **第二道门仍然开着**：守卫在**请求入口**，不在 `Sequence` 类型上；直接构造 `Sequence` 的内部/测试调用方仍不受此约束。这是有意的（类型层不持有 config/tokenizer），记在这里而不是声称「全树已收」。
+- **没有观测到错误的 token**：失败形态是「客户端的 stop 被静默忽略、答案看起来像 length 停」，不是吐错词。
+- **其余六条单位一行没动**：lane D 上限算术、`_gather_cached` 短表守卫、行 2/3/4 精确性钉、采样器词表尾部、R4 8.2x 字面量、A320 账本形状臂——全部记进 `deferred_findings`。
+
+#### 7.420.G 最终字节上的套件、文档组与审计
+
+- 整轮套件（A6：跑的时候 `benchmarks/results/gates/135806/` **不在树上**）：``5146 passed, 1 xfailed, 1 warning in 1348.89s (0:22:28)``，`0 failed`、`0 errors`。基线是 130801 的 5138 passed + 1 xfailed；本轮**新增**一支模块 8 支用例，读数应从 5138 抬到 5146。
+- 文档组：**89 passed**（最后一次 publish 之后），只钉通过数、不钉秒数也不钉次数。
+- 审计：最终字节上 ``**ERRORS: 0 (0 baselined, 0 new); WARNINGS: 529; RESULT: PASS**``，日志里 `135806` 出现 **0** 次；`scripts/evidence_baseline.json` 一个字节没动。
+- 告警总数与上一轮（529）的关系：``总数与上一轮**相同**（529），本轮新增的 5 个门禁件与 1 行账本**没有**引入任何新告警——`scripts/evidence_baseline.json` 未动，也没有改任何既有 `.md` 的行数。``
+- `changed_files` 登记 **18** 条，由 `git diff --name-status <base>` 加 `git ls-files --others` **现算**（四个门禁件都落盘之后才算）。
+- 沿用两个形状：`proposals_decision.json` 的 `approved` 写成对象、`pytest.json` 写成平铺；`one_variable` 在两份拷贝里**逐字相同**（由同一个脚本从 decision 里取，不是手抄两遍）。
+
+#### 7.420.H 时间盒披露
+
+锁在 **13:58** 前后取得（TTL 30 分钟，全程 heartbeat），这一轮同样**跑过了 10 分钟的时间盒**：超出的是整轮套件 + publish + 文档组 + 审计。套件那一段里**没有**并行跑任何门禁或微基准。**没有为了塞进时间盒而跳过任何一步**：红面是先冻结 HEAD 的 `llm_engine.py` 实跑出 5 failed 再换回；`timed_path_untouched=false` 是对着 `GATE_TIMED_ROOTS` 和 `git diff` 现看的；`changed_files` 是四次落盘之后现算的。

@@ -1,0 +1,40 @@
+{
+ "cycle": "135806",
+ "base_sha": "86e4f8dc1654fe91bd4ce99db5b874c5b32c47e1",
+ "approved": {
+  "id": "135806-lane7-stop-id-engine-bound",
+  "proposal_id": "135806-lane7-stop-id-engine-bound",
+  "lane": "correctness / tests",
+  "cycle": "135806",
+  "tl_approval": "APPROVED:135806-lane7-stop-id-engine-bound",
+  "why": "Approved lane 7 over the six other viable units and one abstention. (1) It was this cycle's queue head, named at the end of 130801, and it is the only unit filed today that closes a one-value-two-answers asymmetry: [-1] is already a typed 400 on both HTTP routes (api_server.py _refuse_unreachable_stop_ids) and is silently swallowed one call deeper in the engine, where the request runs to max_tokens and answers finish_reason='length' -- measured at HEAD on the vocab-128 tiny checkpoint: stop [-1] returns exactly the no-stop baseline [59, 23, 20, 72] / 'length' while stop [59] returns [59] / 'stop'. (2) The fix is 6-8 lines in one method, runs before any Sequence or KV block exists (so there is no rollback to get wrong), and both faces are provable without a measurement: the refusal and the surviving legal stop path. (3) The alternatives are carried, not rejected: lane2's _gather_cached guard is the same defect family as last round but it would make a hot fallback raise for shapes its own test suite currently exercises ([[0,1,2,-1],128]) -- a larger blast radius for the same zero tok/s; lane3 is a test-only exactness widening whose equality is an empirical BLAS property of this host; lane5 measured its own unit as net NEGATIVE (-5.1 us b1 / -5.8 us b8, i.e. -0.005% before noise) so it cannot honestly be a perf unit; lane1 and lane6 are documentation errata (a superseded ceiling and a self-contradicting RESULTS.md cell); lane8's A320 arm is correct but buys one historical row at the price of a PERMANENT +1 audit warning on an append-only archive; lane4 abstained with a pool-utilisation proof (the three scored cases touch 3.9% / 31.2% / 50.8% of the pool, so no geometry change can move a gate case).",
+  "changed_files_expected": [
+   "mini_vllm/engine/llm_engine.py",
+   "tests/test_llm_engine_stop_token_id_bounds.py"
+  ]
+ },
+ "tl_approval": "APPROVED:135806-lane7-stop-id-engine-bound",
+ "one_variable": "whether LLMEngine.add_request bounds SamplingParams.stop_token_ids against the same token_id_upper_bound it already applies to prompt ids: an id outside [0, vocab_size) can never be compared equal to a sampled id, so it is refused at admission with the HTTP layer's own wording; every in-range stop id keeps its byte-identical decoding path",
+ "lanes": 8,
+ "filed": 8,
+ "viable": [
+  "135806-lane1-laneD-ceiling-erratum-append",
+  "135806-lane2-gather-short-table-guard",
+  "135806-lane3-exact-rows-234",
+  "135806-lane5-tail-support-mask",
+  "135806-lane6-s6-ratio-literal-derived",
+  "135806-lane7-stop-id-engine-bound",
+  "135806-lane8-a320-measurement-block-all-or-none"
+ ],
+ "abstained": [
+  "135806-lane4-pool-headroom"
+ ],
+ "rejected": {
+  "135806-lane1-laneD-ceiling-erratum-append": "viable docs erratum, carried: documentation only, no timed byte moves",
+  "135806-lane2-gather-short-table-guard": "viable correctness, carried: same defect family as 130801 but it would make a hot fallback raise for shapes its own suite exercises",
+  "135806-lane3-exact-rows-234": "viable test-only pin, carried: the equality is an empirical host/BLAS property and this round cannot also carry a second test-only unit",
+  "135806-lane5-tail-support-mask": "viable correctness but net-negative by its own measurement (-5.1/-5.8 us = -0.005%), so it is carried as support hygiene, never as a perf unit",
+  "135806-lane6-s6-ratio-literal-derived": "viable methodology, carried: documentation only, one-line RESULTS.md diff",
+  "135806-lane8-a320-measurement-block-all-or-none": "viable release-engineering, carried: buys one historical row at a permanent +1 audit warning"
+ }
+}
