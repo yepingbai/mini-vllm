@@ -1,0 +1,25 @@
+{
+ "baseline": 5146,
+ "command": "python -m pytest -q",
+ "errors": 0,
+ "failed": 0,
+ "new_tests": [
+  "tests/test_api_server.py::test_chat_content_parts_flatten_to_the_text_they_name",
+  "tests/test_api_server.py::test_chat_refuses_a_content_part_it_cannot_serve",
+  "tests/test_api_server.py::test_chat_refuses_a_non_string_text_part",
+  "tests/test_api_server.py::test_a_non_object_content_part_is_still_rejected_by_the_schema"
+ ],
+ "note": "full suite on branch bench-dev-improved-231130-agent1 with benchmarks/results/gates/231130 absent. The base tree 95232118eec702b38770cc899fe82a3aa8cf59ee runs 5146 passed + 1 xfailed; this tree adds exactly four tests, all in tests/test_api_server.py (the content-part flattening control, the refusal of a part with no serving path, the refusal of a non-str text, and the schema door for a non-object part), and removes no assertion, so 5150 = 5146 + 4. The three 'neighbours' suites for the same server module stay green: 128 passed in 7.26s.",
+ "passed": 5150,
+ "published": {
+  "contract": "run-tree-sha/1",
+  "final_head": "c88e19294afc521b6888821afe1a77efba7717e0",
+  "final_tree": "74bc14659b69eadd8a32e17a13186ae9fbefdea6",
+  "refs_containing": [
+   "refs/heads/bench-dev-improved-231130-agent1"
+  ]
+ },
+ "raw": "5150 passed, 1 xfailed, 1 warning in 1349.80s",
+ "skipped": 0,
+ "xfailed": 1
+}

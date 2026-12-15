@@ -43215,3 +43215,115 @@ A319 的 `measurement_only_change` 这一轮**不申领**：它只授权 `benchm
 #### 7.420.H 时间盒披露
 
 锁在 **13:58** 前后取得（TTL 30 分钟，全程 heartbeat），这一轮同样**跑过了 10 分钟的时间盒**：超出的是整轮套件 + publish + 文档组 + 审计。套件那一段里**没有**并行跑任何门禁或微基准。**没有为了塞进时间盒而跳过任何一步**：红面是先冻结 HEAD 的 `llm_engine.py` 实跑出 5 failed 再换回；`timed_path_untouched=false` 是对着 `GATE_TIMED_ROOTS` 和 `git diff` 现看的；`changed_files` 是四次落盘之后现算的。
+
+### 7.422 cycle 231130（no_gate：chat 的 content part 引擎服务不了时，今天要么 200 编一个空用户回合，要么 500）
+
+轮次号 `231130`，分支 `bench-dev-improved-231130-agent1`，base `95232118eec702b38770cc899fe82a3aa8cf59ee`（`prerelease`，7.420 之后那一提交）。裁决 **`rejected`**（`no_gate` 约定：`perf_index 1.0` = **未测量**，`failure_reasons: []`，`b8_tok_s` 是 v011 冻结档水平而不是本轮测量，`ver=-`），`main` 未动（仍在 `882232ae`）。八条车道全部返回：押一条（l7 正确性/测试）、三条可行未批（l4 镜像-`tp`/`seq` 身份、l6 方法学-生成报告、l8 发布工程-校验臂）、三条主动弃权（l1 调度/批处理、l2 注意力/KV、l3 线性/GEMM）、一条判定重复（l5 分词/采样，`220932`/`224237` 已两次被拒）；TL 批**恰好一条**。
+
+#### 7.422.A 这一轮唯一变量
+
+**「`ChatMessage.text()` 要不要对它自己 schema 接受的所有 content-part 形状是全域的」**——一个谓词，落在 `mini_vllm/server/protocol.py` 的 `text()`（`:45-80`，`+36/-5`）：
+
+```python
+    #: Content-part types that carry text this engine can serve.  Anything else
+    #: (``image_url``, ``input_audio``, ``file``, ...) has no serving path here,
+    #: so it is refused by name instead of being dropped.
+    _TEXT_PART_TYPES = (None, "text", "input_text")
+
+    def text(self) -> str:
+        if self.content is None:
+            return ""
+        if isinstance(self.content, str):
+            return self.content
+        parts: list[str] = []
+        for index, part in enumerate(self.content):
+            if not isinstance(part, dict):
+                raise ValueError(
+                    f"messages content part {index} must be an object, got {type(part).__name__}"
+                )
+            kind = part.get("type")
+            if kind not in self._TEXT_PART_TYPES:
+                raise ValueError(
+                    f"messages content part {index} has unsupported type {kind!r}: this server serves text only"
+                )
+            chunk = part.get("text")
+            if chunk is None:
+                continue
+            if not isinstance(chunk, str):
+                raise ValueError(
+                    f"messages content part {index} (type {kind!r}) has non-string text "
+                    f"of type {type(chunk).__name__}"
+                )
+            parts.append(chunk)
+        return "".join(parts)
+```
+
+文字的字符串内容**逐字节**走原来那两条早退（`content is None` → `""`，`isinstance(self.content, str)` → 原串）；`type` 缺失 / `"text"` / `"input_text"` 且 `text` 是 `str` 的四条拼法仍然拼成同一串。没有新 schema 字段、没有新 handler、没有改引擎/采样/门禁/金标：`ValueError` → 400 的映射树里**早就有**（`api_server.py:835-837` 的 `@app.exception_handler(ValueError)` → `error_response(400, str(exc))`），这一轮只是让拒绝落在既有的那条门上。
+
+#### 7.422.B 缺陷是实跑证出来的，不是读出来的
+
+在 base 的源字节上（`git show 95232118:mini_vllm/server/protocol.py`，**没有** stash），只先写好测试文件再跑：
+
+- **只发 `image_url` part**（`{"type": "image_url", ...}` 单元素列表）：base 的 `text()` 把这个 part **丢掉**，得到 `""` → chat template 拼出一个**空 user 回合** → 引擎照常生成 → **200**，并且 finish_reason 是 `stop`，跟一个正常答案**分不出来**。测试断言 `400`，实测 `200`（`tests/test_api_server.py:295`，`assert 200 == 400`）。
+- **`text: 7`**（truthy 非 `str`）：base 走到 `"".join([7])`，抛 `TypeError: sequence item 0: expected str instance, int found`（`protocol.py:52`）。这个 `TypeError` 发生在 `_apply_chat_template` 里（`:185` 的 `m.text()`），而调用点在 `api_server.py:678`，**在**任何 `try` 之外，所以它落进 500 兜底 —— 而 `README.md:172` 承诺的是 400。
+- 两面是**同一个**缺陷：`text()` 不是全域的，它先把看不懂的丢掉（旧 `:48-51`），再拿从没转成 `str` 的值去 join（旧 `:52`）。
+
+红面实跑（`logs/red_content_parts.log`）：**2 failed, 2 passed, 37 deselected**——两条失败正是上面两条（`200 == 400` 与 `TypeError`），另两条对照（四条拼法等价、非对象 part 被 schema 挡）在 base 上**本来就过**，所以红面是「同一份测试字节上的行为差」，不是换了测法。补丁后 `logs/green_api.log`：`tests/test_api_server.py` **41 passed**；同模块邻域 12 支套件 **128 passed in 7.26s**（`test_api_server.py`、`_api_key_admission`、`_chat_template_failure`、`_detokenize_bounds`、`_empty_prompt`、`_error_envelope`、`_fatal_stream`、`_gather_abort`、`_public_paths`、`_redirect_location`、`_router_envelope`、`_stop_token_id_bounds`）。
+
+**行为变化要写在明面上**：今天「文本 + `image_url` 混排」的请求会拿到一个 200 的纯文本回答（图像被静默忽略），补丁后是 400。这是**有意**的、也有测试钉着（`test_chat_refuses_a_content_part_it_cannot_serve`）——一个视觉客户端发来的混排请求，被当成「只有文字」作答，与 image-only 那种伪作答是同一类谎。
+
+#### 7.422.C 这一轮的「正确性」是模型无关的，且新测试钉的是四个方向而不是一个
+
+`tests/test_api_server.py`（`+77/-0`）先加一个助手 `chat(client, content, max_tokens=4)`（把 content 原样塞进一条 user 消息），再加四支：
+
+1. `test_chat_content_parts_flatten_to_the_text_they_name`：四种拼法（拆开的两个 `text` part、`input_text`、`text: null`、缺 `type`）必须与**纯字符串**那次回答**逐字节相同**——这是「全域化不许改变能服务的形状」的对照臂。
+2. `test_chat_refuses_a_content_part_it_cannot_serve`：image-only 与 text+image **都**要 400，且 `error.type == "invalid_request_error"`、message 里带 `"image_url"`。混排那条就是本节 7.422.B 结尾披露的行为变化。
+3. `test_chat_refuses_a_non_string_text_part`：`text: 7` → 400（不是 500），message 同时含 `"text"` 与 `"int"`。
+4. `test_a_non_object_content_part_is_still_rejected_by_the_schema`：`[123]` → 400 `messages.0.content.str`——这不是在本轮改动上做断言，而是钉住「schema 那道门仍然在，新增的 `dict` 检查不是它的替代」。
+
+顺带纠正一个容易写反的事实：`text: false` **不**会 500——falsy 非 `str` 在旧代码里走的是 `if not chunk: continue`（`""` 进模板，200）；只有 **truthy** 非 `str` 才到 `"".join` 并炸成 `TypeError`。所以新测试钉的是 `7`，不是 `false`。
+
+#### 7.422.D 八条车道：为什么批「`text()` 全域化」而不是另外三条可行的
+
+8/8 返回，三条弃权、三条可行未批、一条重复：
+
+1. **调度/批处理（弃权）**：车道把主机侧 `schedule`/`postprocess` 的真实占比又量了一遍，全删折算 `perf_index` **1.0000820**，比单例门限 1.0927 小四个数量级；这一轮不拿它凑记录。
+2. **注意力/KV（弃权）**：这一支的短表守卫在 `222454` 已经落地（未合并），本轮 repro 只会重跑同一条测量；同时 **KV 首次触碰**天花板 **1.015–1.020**、`b8` 镜像之后的残量 **1.0162**，都在门限下。弃权，不重排已被占用的变量。
+3. **线性/GEMM（弃权）**：M=1 头已经快过更大的 tile（b1 一步 ~94.3 ms，整颗头 100% 删除只值 **1.0077**）；`rows` 1/2/3/4/8 逐位精确、5/6/7 漂移 ≤1.621e-4 在 `TOLERANCE_ROWS` 内（不是缺陷）；本轮 `b8` GEMM 复合天花板 **1.0193**。弃权。
+4. **内存/KV 池（可行未批）**：`Sequence` 的 pickle 往返把 `seq_id`/`status` 丢掉、`plan_kv_mirror` 两边都丢 key，所以镜像的键一致性在 **`tensor_parallel_size>1` + `enforce_eager`** 下是坏的。真，但触发条件在 CUDA 上，本机**执行不了**：红面只能是一个 stub 调用，而不是一条被服务的请求——这跟本轮「错的答案今天就在 HTTP 门上」不是一档，留单独一轮。
+5. **分词/采样（判重）**：`detokenizer` 的 floor/straddle 问题与 `220932`、`224237` 是同一个变量，两支都已被拒。按重复记录，不当新发现重提；本轮采样尾巴的实测天花板 **≤1.0081** 也顺手记在这里。
+6. **方法学/生成报告（可行未批）**：`benchmarks/make_report.py` 的 ITL 摘要拿 `best_itl[0]` 当「最快」，同一页在 `:151` 又印 **56.365 ms**，摘要里印的是 **62.37 ms**；这是真的生成物错，但严重度低于一条线上 500，而且 A88 把写手钉住了（要改就得连写手一起改），本身是一轮的量。
+7. **正确性/测试（本轮批准）**：见 7.422.A–C。
+8. **发布工程（可行未批）**：`scripts/prelease_publish.py` 的 `unstable_pin_problem` 预检只看 id、不看内容，是一个**latent fail-open**（pin 内容变了但 id 没变时预检照样放行）。真，但它改的正是**本轮发布要走的这条路径**，且归档里没有一条矛盾记录可以拿来验证修法——「一边修校验器一边用它审自己」是本轮明确不做的事。
+
+**为什么批第 7 条**：它是本轮唯一一条**今天就能在这个主机上、通过已发的 HTTP 门**得出错误结果的单位——不是错误码不好看，是 image-only 请求拿到了一个**跟好答案分不出来**的 200（空用户回合 + `finish_reason: stop`），以及一个承诺 400 的形状实际 500。修法是一个谓词，复用树里**已经存在**的 `ValueError` → 400 门（`api_server.py:835-837`），`+36/-5` 且有 4 支新测试（其中一支专门钉「能服务的形状不变」）。门禁这一轮依然**不可达**：单例要 1.0927，而本轮四条车道的天花板是 **1.0000820 / 1.0110（读墙上的头）/ 1.0162（镜像后的 b8 残量）/ ≤1.0081（采样尾巴）**，所以这是一轮零 tok/s 正确性轮，没有门禁。
+
+#### 7.422.E 为什么 `timed_path_untouched` 写 `false`
+
+`mini_vllm/server/protocol.py` 在 `GATE_TIMED_ROOTS`（`mini_vllm`）里且真的动了，所以只能写 **`false`**——写 `true` 就是假话，A243 正是拿这句话和 `perf_index` 对账。见证件 `benchmarks/results/gates/231130/timed_path_proof.json` 记 `timed_path_intersection`（`["mini_vllm/server/protocol.py"]`）、`measured: false`、逐文件 `+/-` 与理由，以及**现算的**可达性见证 `benchmarks/results/gates/231130/reachability.json`：把 `ChatMessage.text`、`_apply_chat_template`、chat 路由三个入口都包上计数器，用门禁自己的 `build_engine()`/`warm()`/`case_specs()`/`run_case()` 跑它自己的三个用例（8 线程、`--no-prefix-cache`），读数是 **`ChatMessage.text` 0 次调用**、`_apply_chat_template` **0** 次、chat 请求 **0** 次；同一进程里直接构造 `ChatMessage` 的正对照是 **2 次**调用、分别返回 `"w3 w4 w5"` 与 `"w3 w4"`——所以那个 0 是**测出来的**，不是钩子没接上。结构性的另一半：`benchmarks/bench_gate.py` 直接驱动 `LLMEngine.generate`，从不构造 HTTP 请求，而 `text()` 唯一的调用者是 `_apply_chat_template`（`:185`），后者唯一的调用点是 chat 路由（`api_server.py:678`）。**这一轮没跑门禁**，所以 `perf_index 1.0` 意思是**未测量**，不是「持平」。
+
+A319 的 `measurement_only_change` 这一轮**不申领**：它只授权 `benchmarks/bench_cpu.py`，而本轮动的是 `mini_vllm/` 下的文件，前提不成立。
+
+#### 7.422.F 这一轮**没做**什么
+
+- **没跑门禁、没重跑任何 benchmark 层**：没有起 `scripts/run_gate.py`；只把 `benchmarks/bench_gate.py` 的 `build_engine()`/`warm()`/`run_case()` 当**探针**跑了一次（`--reps 1`，只为取调用计数与返回串，不产出任何 tok/s 数字）。`summary.csv`、`RESULTS.md`、`figs/` 的原始数值保持原字节（派生件只由 publish 按账本重建）。`perf_index` 是**未测量**。
+- **没有 `ver`**：合法请求的引擎行为等级没变，`ver=-`。
+- **没有顺手改 schema**：`content: str | list[dict[str, Any]] | None` 一个字节没动。非对象 part（`[123]`）仍然由 pydantic 那道门挡（新测试钉着），新增的 `dict` 检查只是防御 schema 被放宽之后的情形。
+- **没有改 500 兜底**：`TypeError` 落进 500 是**正确**的兜底行为——错的是让一个请求描述错误走到 `TypeError`，不是那个 handler 存在。
+- **没有碰 l4/l6/l8 三条可行项**（各自的 `why_not_now` 见 `proposals_decision.json` 的 `approved.reason` 与本节 7.422.D），也没有重提 l5。
+- **门禁几何的可达性用了探针而不是门禁**：结论是「0 次调用」，是现算的，但它仍然不构成一次测量——没有四轮、没有 `perf_index`、没有 CV、没有 accuracy。
+
+#### 7.422.G 最终字节上的套件、文档组与审计
+
+- 整轮套件（A6：跑的时候 `benchmarks/results/gates/231130/` **不在树上**）：`5150 passed, 1 xfailed, 1 warning in 1349.80s (0:22:29)``，`0 failed`、`0 errors`。基线是父提交 `95232118` 的 **5146 passed + 1 xfailed**；本轮**净增 4 支**用例，全部在 `tests/test_api_server.py` 且没有删任何断言，所以读数应为 **5150 passed + 1 xfailed**。
+- 文档组：**89 passed**（最后一次 publish 之后），只钉通过数、不钉秒数也不钉次数。
+- 审计：最终字节上 ``**ERRORS: 0 (0 baselined, 0 new); WARNINGS: 529; RESULT: PASS**``，日志里 `231130` 出现 **0** 次；`docs/evidence_baseline.json` 一个字节没动。
+- 告警总数与上一轮（529）的关系：总数**相同**（529）——本轮新增的 6 个门禁件、1 行账本与 9 个派生件**没有**引入任何新告警；`docs/evidence_baseline.json` 未动，也没有改任何既有 `.md` 的行数（本文件只追加本节）。
+- `changed_files` 登记 **19** 条，由 `git diff --name-status <base>` 加 `git ls-files --others --exclude-standard` **现算**（门禁件、账本、派生件与本节都落盘之后才算）；`approved.landed.files` 是它的子集。
+- 沿用两个形状：`proposals_decision.json` 的 `approved` 写成对象、`pytest.json` 写成平铺；`one_variable` 在两份拷贝里**逐字相同**（由同一个脚本从 decision 里取，不是手抄两遍）。
+- **编号冲突披露**：`prerelease` 上最后一节是 **7.420**，按理本轮该写 **7.421**；但 `bench-dev-improved-143550 / -152344 / -161035 / -171545 / -183112 / -194855 / -205141 / -214145` 八条**未合并**分支各自占着 `7.421`，而上一轮 `222454` 也已经在其未合并分支上写了 `7.421`——九条分支抢同一个号。所以本轮写 **7.422** 并在本节说明：本文件 append-only 且被行号引用，不预先留空号，合并时按 arrival 顺序重编号即可。本节与那九节没有内容依赖。
+- **本轮自伤的发现**：没有。`scripts/check_evidence.py` 与 `docs/evidence_baseline.json` 一个字节没动；新测试是**加**不是**改**（base 上原本没有这两条拒绝断言，所以不存在「把 bug 当契约钉住」的旧用例要删）。
+
+#### 7.422.H 时间盒披露
+
+锁在 **23:11:30** 取得（TTL 30 分钟，全程 heartbeat）。这一轮**跑过了时间盒**：构建提交的目标是 T+6 分钟，实际构建落盘时已经超出（八条车道返回 + 红/绿两面对跑 + 邻域 12 支套件），随后是整轮套件（约 22 分钟）+ ledger + publish + 文档组 + 审计，整轮约 **60** 分钟。套件那一段里**没有**并行跑任何门禁或微基准（八条车道全部返回后才起套件）。**没有为了塞进时间盒而跳过任何一步**：红面是先在 base 源字节上实跑出 `2 failed` 再打补丁；`timed_path_untouched=false` 是对着 `GATE_TIMED_ROOTS` 和 `git diff` 现看的；`changed_files` 是全部落盘之后现算的；文档组与审计在最后一次 publish 之后重跑，并且审计读的是最终字节。

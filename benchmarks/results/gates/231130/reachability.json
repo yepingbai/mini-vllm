@@ -1,0 +1,26 @@
+{
+ "counts_during_the_three_gate_cases": {
+  "ChatMessage.text": 0,
+  "_apply_chat_template": 0,
+  "http_chat_requests": 0
+ },
+ "cycle": "231130",
+ "gate_config": {
+  "enable_prefix_caching": false,
+  "enforce_eager": true,
+  "kvcache_block_size": 32,
+  "max_model_len": 2048,
+  "max_num_batched_tokens": 2048,
+  "max_num_seqs": 16,
+  "num_kvcache_blocks": 256,
+  "threads": 8
+ },
+ "positive_control": {
+  "ChatMessage.text_calls": 2,
+  "note": "the same counter over the same process reports 2 once a ChatMessage is constructed directly, so the zero above is a measurement, not an unwired hook",
+  "parts_flattened": "w3 w4",
+  "plain_string_flattened": "w3 w4 w5"
+ },
+ "probe": "staging/probe_reachability.py (imports benchmarks/bench_gate.py, drives its three cases at its own config, counts entries into the edited function)",
+ "verdict": "the gate's measured path cannot enter the edited function, so the change cannot move decode_b1, decode_b8 or prefill_512"
+}

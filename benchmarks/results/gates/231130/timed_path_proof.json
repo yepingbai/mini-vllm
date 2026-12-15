@@ -1,0 +1,23 @@
+{
+ "base_sha": "95232118eec702b38770cc899fe82a3aa8cf59ee",
+ "branch": "bench-dev-improved-231130-agent1",
+ "cycle": "231130",
+ "gate_path_not_run": "no gate was invoked, so no timed number exists for this round; the intersection is listed rather than denied because the edited file is inside GATE_TIMED_ROOTS (mini_vllm)",
+ "kind": "no_gate",
+ "measured": false,
+ "numstat": {
+  "mini_vllm/server/protocol.py": "+34/-6",
+  "tests/test_api_server.py": "+77/-0"
+ },
+ "perf_index": 1.0,
+ "perf_index_note": "NOT MEASURED: no gate ran this round; the number is the no_gate sentinel, not a parity result",
+ "timed_path_intersection": [
+  "mini_vllm/server/protocol.py"
+ ],
+ "timed_path_untouched": false,
+ "why_the_edit_cannot_move_the_measured_step": [
+  "the edited function is ChatMessage.text (mini_vllm/server/protocol.py), which is reached only from api_server._apply_chat_template, which is reached only from the /v1/chat/completions handler; benchmarks/bench_gate.py drives LLMEngine.generate directly and never constructs an HTTP request",
+  "measured first-hand on the gate harness itself (reachability.json beside this file): driving bench_gate.py's own three cases at its own config, ChatMessage.text is called 0 times and _apply_chat_template 0 times, while the same counter fires 2 times on direct ChatMessage construction and returns the same strings as before",
+  "the only behaviour change is a ValueError for a part with no serving path and for a non-str text; string content keeps the isinstance early return byte-identically, and no gate case sends content parts at all"
+ ]
+}

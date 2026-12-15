@@ -1,0 +1,63 @@
+{
+ "approved_proposal": "231130-l7-chat-content-parts",
+ "b8_basis": "unchanged at v011's frozen level: accepted v011 level = benchmarks/ledger/033005.json metrics.decode_b8.candidate.primary_tok_s 78.7643590802359. No timing ran this cycle -- perf_index 1.0 is NOT MEASURED, not parity -- because the change is a refusal in the HTTP request flattener and the bar (1.03, i.e. a 1.0927 single-case ratio) was measured out of reach by every lane that measured a ceiling this round.",
+ "b8_tok_s": 78.7643590802359,
+ "base_sha": "95232118eec702b38770cc899fe82a3aa8cf59ee",
+ "branch": "bench-dev-improved-231130-agent1",
+ "changed_files": [
+  "benchmarks/ledger/231130.json",
+  "benchmarks/results/GATE_REGISTRY.md",
+  "benchmarks/results/PERF_TREND.md",
+  "benchmarks/results/dashboard/dashboard.json",
+  "benchmarks/results/dashboard/index.html",
+  "benchmarks/results/dashboard/ledger-index.json",
+  "benchmarks/results/dashboard/live-cycles-data.js",
+  "benchmarks/results/dashboard/live.html",
+  "benchmarks/results/figs/perf_trend.svg",
+  "benchmarks/results/gate_registry.json",
+  "benchmarks/results/gates/231130/no_gate.json",
+  "benchmarks/results/gates/231130/proposals.json",
+  "benchmarks/results/gates/231130/proposals_decision.json",
+  "benchmarks/results/gates/231130/pytest.json",
+  "benchmarks/results/gates/231130/reachability.json",
+  "benchmarks/results/gates/231130/timed_path_proof.json",
+  "docs/CYCLE_RUNBOOK.md",
+  "mini_vllm/server/protocol.py",
+  "tests/test_api_server.py"
+ ],
+ "cycle": "231130",
+ "decision": "rejected",
+ "failure_reasons": [],
+ "kind": "no_gate",
+ "main_touched": false,
+ "one_variable": "`ChatMessage.text()` becomes total over the content-part shapes its own schema accepts: a part is text-bearing only when its `type` is missing, \"text\" or \"input_text\" and its `text` is a str or null, and every other part raises a named ValueError instead of being dropped, so the flattening can neither fabricate an empty user turn nor reach `\"\".join` with a non-str. Nothing else changes: no schema, no handler, no engine, no sampling, no timed file.",
+ "passed": false,
+ "perf_index": 1.0,
+ "proposals": {
+  "approved": "231130-l7-chat-content-parts",
+  "filed": [
+   "231130-l1-sched-abstain-no-lever",
+   "231130-l2-attn-kv-lane-closure",
+   "231130-l3-lane-saturated-panel-at-read-wall",
+   "231130-l4-mirror-tp-seq-identity",
+   "231130-l5-detok-floor-straddle",
+   "231130-l6-itl-summary-first-row",
+   "231130-l7-chat-content-parts",
+   "231130-l8-pin-preflight-id-only"
+  ],
+  "record": "benchmarks/results/gates/231130/proposals_decision.json"
+ },
+ "reason": "zero-tok/s correctness round with no gate. The bar is 1.03, which a single-case round would need as 1.092727; every lane that measured a ceiling this round came back under it first-hand -- host schedule 1.0000820, head at the read wall 1.0110, b8 residual after the mirror 1.0162, sampling tail under 1.0081 -- so no filing could carry a measured index and the TL approved the one whose wrong behaviour is reachable today through the shipped HTTP door. This row therefore publishes perf_index 1.0 as NOT MEASURED, not as parity, and b8_tok_s is the frozen v011 level rather than a number this cycle produced.",
+ "run_id": "231130",
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/231130/pytest.json",
+  "baseline": 5146,
+  "failed": 0,
+  "note": "full suite on branch bench-dev-improved-231130-agent1 with benchmarks/results/gates/231130 absent. The base tree 95232118eec702b38770cc899fe82a3aa8cf59ee runs 5146 passed + 1 xfailed; this tree adds exactly four tests, all in tests/test_api_server.py (the content-part flattening control, the refusal of a part with no serving path, the refusal of a non-str text, and the schema door for a non-object part), and removes no assertion, so 5150 = 5146 + 4. The three 'neighbours' suites for the same server module stay green: 128 passed in 7.26s.",
+  "passed": 5150,
+  "raw": "5150 passed, 1 xfailed, 1 warning in 1349.80s"
+ },
+ "timed_path_note": "mini_vllm/server/protocol.py is inside GATE_TIMED_ROOTS (mini_vllm), so timed_path_untouched is false by construction even though no gate ran: this is a correctness round on the HTTP request path and it measured no index. timed_path_proof.json records the intersection, the per-file numstat, and the first-hand witness (reachability.json beside it) that the gate's own three cases never enter the edited function.",
+ "timed_path_proof": "timed_path_proof.json",
+ "timed_path_untouched": false
+}

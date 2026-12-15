@@ -1,0 +1,159 @@
+[
+ {
+  "evidence": [
+   "benchmarks/bench_gate.py:148-158 enqueues every request of a case before the first step, so `waiting` is empty on every decode pass and no policy branch runs.",
+   "Unreachable on the gate: streak guard scheduler.py:86-93/:136-142, head split :120-121, preemption :154-159, `_requeue_unaccounted` :184-212.",
+   "Measured host cost 0.0038 ms/step (b1), 0.0161 (b8), 0.0216 (prefill) => perf_index 1.0000820, 0.27-0.75% of the required 1.092727 product.",
+   "block_manager.py:188 already resets num_cached_tokens, so the admission predicate is not double-charging."
+  ],
+  "expected_effect": "0.0. Measured ceiling is index 1.0000820.",
+  "files": [
+   "mini_vllm/engine/scheduler.py",
+   "mini_vllm/engine/block_manager.py"
+  ],
+  "hypothesis": "A scheduler-policy branch still executes on the measured step, so trimming it could clear the single-case 1.0927 ratio.",
+  "id": "231130-l1-sched-abstain-no-lever",
+  "lane": "scheduling/batching (lane 1)",
+  "risk": "n/a (abstained).",
+  "single_variable": "delete the scheduler policy work from the measured step (measurement only, not proposed as a patch).",
+  "test_plan": "engine-trace probe on the gate geometry, read-only.",
+  "verdict": "abstain"
+ },
+ {
+  "evidence": [
+   "b8 residual after the mirror is 2.643 ms/step => index 1.0162; b1 SDPA <= 1.0086; prefill causal hand-roll <= 1.020.",
+   "Prefix-cache ON/OFF and preemption stress are bit-identical in output, so there is no correctness lever hiding in the KV path.",
+   "The `_gather_cached` short-table observation is the previous branch's fix (guard landed on bench-dev-improved-222454-agent1), not an open item."
+  ],
+  "expected_effect": "0.0. Best measured ceiling is index 1.0162 (b8 residual) and 1.020 (prefill hand-roll).",
+  "files": [
+   "mini_vllm/layers/attention.py",
+   "mini_vllm/engine/model_runner.py"
+  ],
+  "hypothesis": "The residual after the dense mirror (b8) or the b1 SDPA window still holds a structural saving large enough for one case.",
+  "id": "231130-l2-attn-kv-lane-closure",
+  "lane": "attention/KV (lane 2)",
+  "risk": "n/a (abstained).",
+  "single_variable": "hand-roll the causal prefill attention or shrink the b1 SDPA window (measurement only, no patch).",
+  "test_plan": "microbenchmark of the attention block at the gate geometry plus prefix-cache/preemption stress, read-only.",
+  "verdict": "abstain"
+ },
+ {
+  "evidence": [
+   "Head runs at 67.4 GB/s against a 66.8-67.5 GB/s read wall, i.e. saturated: the best possible b1 saving is 2.044 ms => 1.0333 => index 1.0110, and the bar needs 5.382 ms.",
+   "b8 linear runs at 129.6 GFLOP/s vs 139.2 GFLOP/s, the gap worth ~3.9 ms - still far short.",
+   "`_BMM_PANELS_LARGE 4->8` (linear.py:47) is case-opposed and nets 0.9843; `_panel_plan` (:50-65) takes no `rows`.",
+   "The shape-incomplete plan-cache key xfail (tests/test_linear_panel_plan_cache.py:152-176) cannot be confined to mini_vllm/."
+  ],
+  "expected_effect": "0.0 (net 0.9843 for the panel change). Best head ceiling is index 1.0110.",
+  "files": [
+   "mini_vllm/layers/linear.py",
+   "mini_vllm/layers/embed_head.py"
+  ],
+  "hypothesis": "The M=1 LM-head panel and the b8 small-weight stream still sit below the machine's read wall, so a panel or packing change could clear a case.",
+  "id": "231130-l3-lane-saturated-panel-at-read-wall",
+  "lane": "linear/GEMM (lane 3)",
+  "risk": "n/a (abstained).",
+  "single_variable": "change the head panel width (p4/p8) or `_BMM_PANELS_LARGE` (measurement only, no patch).",
+  "test_plan": "interleaved head/bmm microbenchmark at 8 threads against the read wall, read-only.",
+  "verdict": "abstain"
+ },
+ {
+  "evidence": [
+   "sequence.py:114-132 returns exactly 8 fields ending in `self.block_size, self.is_prefill`; neither seq_id nor status is included; __init__ (:48-49) is skipped by __setstate__ (:134-156).",
+   "model_runner.py:179/:173 ship sequences as raw pickle, and :764-767 calls plan_kv_mirror for every rank before the `self.rank == 0` branch.",
+   "Measured (object-level probe, no repo writes): after a pickle round-trip the missing attributes are exactly ['seq_id','status','sampling_params','finish_reason'], and plan_kv_mirror on such a prefill sequence raises AttributeError: 'Sequence' object has no attribute 'seq_id'.",
+   "Mirror geometry for Qwen3-0.6B tp=2 eager: per_token 114,688 B, row 18,350,080 B, rows = 17 >= 2, so the mirror is on by default in that config.",
+   "docs/CYCLE_RUNBOOK.md:17439-17441 left this interaction explicitly unmeasured; :7702-7705 recorded the attribute loss at object level only."
+  ],
+  "expected_effect": "zero tok/s.",
+  "files": [
+   "mini_vllm/engine/sequence.py"
+  ],
+  "hypothesis": "The KV-mirror row bookkeeping is keyed on a per-request identity the tensor-parallel transport drops: plan_kv_mirror builds its row map from `seq.seq_id` and its release check from `seq.is_finished`, but `Sequence.__getstate__/__setstate__` transport only 8 fields and neither `seq_id` nor `status`, so the first mirrored step on rank>0 raises AttributeError.",
+  "id": "231130-l4-mirror-tp-seq-identity",
+  "lane": "memory/allocator (lane 4)",
+  "risk": "Correctness-only: the scored gate path is single-process and never pickles a Sequence, so perf_index is untouched. Reachability needs tensor_parallel_size>1 + enforce_eager=True on CUDA, which this CPU host cannot execute - the red face can only be shown at object level through a stub runner.",
+  "single_variable": "carry `seq_id` and `status` in the Sequence transport payload (mini_vllm/engine/sequence.py only), with locally-unique fallbacks for legacy payloads.",
+  "test_plan": "Extend tests/test_sequence_pickle_geometry.py with identity round-trip assertions and a mirror-consumer regression that calls plan_kv_mirror on a stub runner with a pickled sequence (red: AttributeError at model_runner.py:453).",
+  "verdict": "viable"
+ },
+ {
+  "evidence": [
+   "mini_vllm/utils/detokenizer.py:121-123 `text.find(s, floor)` with call sites :209 and :279-280.",
+   "docs/BRANCH_TRIAGE.md:61 lists 220932/224237 detokenizer rows as rejected correctness fixes; the code is `7e155f2` / cherry-pick 224237.",
+   "Zero tok/s: min_tokens defaults to 0, so `text.find(s, 0)` is unchanged on every gate case."
+  ],
+  "expected_effect": "zero tok/s (min_tokens defaults to 0, so the gate path is unchanged).",
+  "files": [
+   "mini_vllm/utils/detokenizer.py"
+  ],
+  "hypothesis": "`IncrementalDetokenizer._first_stop` searches `text.find(s, floor)` as if the min-tokens floor were a start bound when it is an end bound, so a stop string that straddles the floor is served verbatim.",
+  "id": "231130-l5-detok-floor-straddle",
+  "lane": "tokenizer/sampling (lane 5)",
+  "risk": "Already rejected twice as a correctness fix on its own branch (220932, cherry-picked as 224237); refiling it as a new filing would misrepresent the archive.",
+  "single_variable": "search from `max(0, floor - len(s) + 1)` and finalise at `max(floor, len(self.emitted))`.",
+  "test_plan": "6/6 real-tokenizer straddle cases served verbatim today, typed as red; not built this round.",
+  "verdict": "refiled-duplicate"
+ },
+ {
+  "evidence": [
+   "benchmarks/make_report.py:613-615 takes `best_itl[0]`; summary.csv:13 holds the minimum 56.365 (S3/T=16) while the first batch==1 row is 62.37 (S1/T=8).",
+   "benchmarks/results/RESULTS.md:11 prints 62.37 ms (每 token 最快) while RESULTS.md:151 prints 56 ms from make_report.py:442-450 - the page contradicts itself.",
+   "render_report() is byte-identical to the committed report today (0 diff lines), and A88 pins that equality, so the drift is reproducible from the writer alone."
+  ],
+  "expected_effect": "zero tok/s; one wrong number (62.37 vs 56.365 ms, 10.65% off) in the generated headline.",
+  "files": [
+   "benchmarks/make_report.py",
+   "benchmarks/results/RESULTS.md"
+  ],
+  "hypothesis": "The generated report labels a non-minimum ITL as the fastest token latency: `make_report.py` takes `best_itl[0]` (the first batch==1 row in summary.csv order, S1/T=8) instead of the minimum, so RESULTS.md:11 prints 62.37 ms where the same page prints 56 ms at :151.",
+  "id": "231130-l6-itl-summary-first-row",
+  "lane": "benchmark methodology/reports (lane 6)",
+  "risk": "A88 and tests/test_check_evidence_results_report.py pin render_report() byte-equality with the committed report, so the writer must be fixed and the report regenerated rather than hand-edited; lower severity than a live API defect.",
+  "single_variable": "select the minimum ITL row instead of the first one (benchmarks/make_report.py:613-615), then regenerate the report.",
+  "test_plan": "red: assert the headline equals min(batch==1 itl) from summary.csv; green after regeneration; render_report() diff must be exactly the one number.",
+  "verdict": "viable"
+ },
+ {
+  "evidence": [
+   "protocol.py:35 accepts `content: str | list[dict[str, Any]] | None`; :48-51 keeps only type in (None,'text') or a str `text`, and :52 `\"\".join(parts)` raises TypeError on a truthy non-str.",
+   "api_server.py:185 calls `m.text()` outside the try at :199, so the TypeError is not recoverable there; :849-857 maps it to 500 server_error while :835-837 maps ValueError to the documented 400.",
+   "Observed first-hand on the base tree with a TestClient probe: image-only -> 200 with a completion from an empty turn; `content:[{type:text,text:7}]` -> 500 internal server error; `content:[123]` -> 400 messages.0.content.str: Input should be a valid string; str/text-part/input_text/text:null -> 200.",
+   "README.md:172 promises 非法参数返回 400, so the 500 is a documented-contract violation, not just a nicety.",
+   "No shipped code path or test sends a content-part list today (no `image_url`/`input_text` literal anywhere in the tree except none), so the branch is entirely untested."
+  ],
+  "expected_effect": "zero tok/s: string content keeps the `isinstance(content, str)` early return, the gate cases never send content parts, perf_index unchanged at 1.0.",
+  "files": [
+   "mini_vllm/server/protocol.py",
+   "tests/test_api_server.py"
+  ],
+  "hypothesis": "`ChatMessage` advertises an OpenAI content-part list but `text()` flattens it with two narrow branches that silently drop every unrecognised part and `\"\".join` values it never coerced to str: an image-only request is answered 200 from an empty user turn, and a non-str `text` raises TypeError which escapes to the 500 handler.",
+  "id": "231130-l7-chat-content-parts",
+  "lane": "correctness/tests (lane 7)",
+  "risk": "One observable behaviour change: a mixed text+image request that today gets a text-only 200 becomes 400. That is intended (answering an image question with the image ignored is a fabricated answer), and no existing test sends a content-part list, so the 5146-pass baseline stays green.",
+  "single_variable": "`mini_vllm/server/protocol.py:40-52` `ChatMessage.text()` becomes total: accept a part only when `type` is missing/\"text\"/\"input_text\" and `text` is str or None, raise a named ValueError for anything else.",
+  "test_plan": "Two red tests in tests/test_api_server.py: image-only -> 400 naming image_url; `text: 7` -> 400 naming text. Controls that must stay 200: str, [{type:text,text:hello}], [{type:input_text,...}], [{type:text,text:null}]; the pydantic door for [123] must stay 400.",
+  "verdict": "viable"
+ },
+ {
+  "evidence": [
+   "scripts/prelease_publish.py:457 derives ids only; the mirrored test at tests/test_gate_registry.py:251-257 asserts metrics == 'measured' (:256) and recorded_g4 is False (:257) on the same rows.",
+   "scripts/gate_registry.py:112-122 renders structural False + metrics 'empty' as status contradiction; record_ledger.py:125-128 names that shape as a gate that crashed before metrics.",
+   "Reproduced against the real 1249-row ledger copy: registry row 010008 => metrics 'empty', status 'contradiction', unstable_pin_problem(...) = None, while the pin test's own predicate is False on that row.",
+   "Baseline by_status.contradiction == 0, so this is a latent fail-open rather than a live archive corruption."
+  ],
+  "expected_effect": "zero tok/s; no measurement touched.",
+  "files": [
+   "scripts/prelease_publish.py",
+   "tests/test_prelease_unstable_pin_preflight.py"
+  ],
+  "hypothesis": "The publish preflight that guards the gate-registry write mirrors only the id half of the pin test it claims to copy: `unstable_pin_problem` reads `structural_g4` ids but never `metrics == 'measured'` / `recorded_g4 is False`, so a G4=false row with empty metrics (status contradiction) passes the preflight and publishes with exit 0.",
+  "id": "231130-l8-pin-preflight-id-only",
+  "lane": "release engineering (lane 8)",
+  "risk": "It edits the publish path this cycle itself runs through, and the archive currently holds zero contradiction rows, so the refusal is latent and the change cannot be validated against a live instance.",
+  "single_variable": "make `unstable_pin_problem` enforce the per-row evidence the pin test asserts (metrics == 'measured', recorded_g4 is False), not just the id list.",
+  "test_plan": "/tmp ledger copy with one row rewritten to gate_comparison + empty metrics + G4=false: preflight returns None today while tests/test_gate_registry.py:256 rejects the same row; after the patch it must refuse, and the untouched tree must still exit 0.",
+  "verdict": "viable"
+ }
+]

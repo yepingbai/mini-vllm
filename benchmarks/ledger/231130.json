@@ -1,0 +1,49 @@
+{
+  "schema_version": 1,
+  "run_id": "231130",
+  "created_at": "2026-12-15T23:58:00+0800",
+  "branch": "bench-dev-improved-231130-agent1",
+  "proposal_id": "231130-l7-chat-content-parts",
+  "agent": "agent1",
+  "tl_approval": "APPROVED:231130-l7-chat-content-parts",
+  "tl_signoff": "REJECTED",
+  "decision": "rejected",
+  "reason": "zero-tok/s no_gate correctness round: ChatMessage.text was not total, so a content part the engine cannot serve either produced a 200 answer from an empty user turn or a 500 TypeError; no gate ran and perf_index 1.0 means NOT MEASURED",
+  "notes": "8 lanes filed, TL approved exactly one (l7); 3 viable_not_approved (l4/l6/l8), 3 abstained (l1/l2/l3), 1 duplicate (l5, 220932+224237). timed_path_untouched false because mini_vllm/server/protocol.py is inside GATE_TIMED_ROOTS; reachability.json shows 0 calls into the edited function across the gate's own three cases. behaviour change disclosed: text+image mixed request now 400 instead of a text-only 200.",
+  "kind": "no_gate",
+  "config": null,
+  "provenance": null,
+  "rounds": null,
+  "model": {
+    "path": null,
+    "sha256": null
+  },
+  "gate_artifact": "benchmarks/results/gates/231130/no_gate.json",
+  "perf_index": 1.0,
+  "candidate": null,
+  "baseline": null,
+  "metrics": null,
+  "accuracy": {
+    "passed": null,
+    "exact": null,
+    "total": null,
+    "token_agreement": null,
+    "mode": null,
+    "git_commit": null,
+    "model_sha256": null,
+    "golden_sha256": null,
+    "invalid_token_ids": null
+  },
+  "failure_reasons": [],
+  "gates": {
+    "G0_scope": true,
+    "G1_tests": true,
+    "G2_accuracy": false,
+    "G3_performance": false,
+    "G4_reproducibility": null,
+    "G5_review": false,
+    "G6_merge": false
+  },
+  "main_touched": false,
+  "gate_duration_s": null
+}
