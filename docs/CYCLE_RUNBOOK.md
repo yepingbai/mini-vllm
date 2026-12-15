@@ -43215,3 +43215,72 @@ A319 的 `measurement_only_change` 这一轮**不申领**：它只授权 `benchm
 #### 7.420.H 时间盒披露
 
 锁在 **13:58** 前后取得（TTL 30 分钟，全程 heartbeat），这一轮同样**跑过了 10 分钟的时间盒**：超出的是整轮套件 + publish + 文档组 + 审计。套件那一段里**没有**并行跑任何门禁或微基准。**没有为了塞进时间盒而跳过任何一步**：红面是先冻结 HEAD 的 `llm_engine.py` 实跑出 5 failed 再换回；`timed_path_untouched=false` 是对着 `GATE_TIMED_ROOTS` 和 `git diff` 现看的；`changed_files` 是四次落盘之后现算的。
+
+### 7.427 cycle 035816（no_gate：`stream_options.include_usage` 是「真值测试」而不是布尔字段，`"false"` 反而收到它没要的 usage chunk）
+
+轮次号 `035816`，分支 `bench-dev-improved-035816-agent1`，base `95232118eec702b38770cc899fe82a3aa8cf59ee`（`prerelease`）。裁决 **`rejected`**（`no_gate` 约定：`perf_index 1.0` = **未测量**，`failure_reasons: []`，`b8_tok_s` 是 v011 冻结档水平而不是本轮测量，`ver=-`），`main` 未动（仍在 `882232ae`）。八条车道全部返回：五条按自己的算术关闭、三条交单位；TL 批**恰好一条**（l7），其余七条本轮拒绝并携带。
+
+#### 7.427.A 这一轮唯一变量
+
+**「`stream_options` 是不是一个真的有布尔字段的模型，而不是一个裸 `dict[str, Any]` 被下游拿 `bool()` 读」**——一个变量，落在三处：`mini_vllm/server/protocol.py` 新增 `StreamOptions` 并把两个请求模型上的 `stream_options: dict[str, Any] | None` 改成 `StreamOptions | None`；`mini_vllm/server/api_server.py:546` 与 `:700` 两处**逐字相同**的读法从真值测试改成读字段。
+
+```
+class StreamOptions(BaseModel):
+    include_usage: bool = False
+    model_config = _LENIENT
+...
+    stream_options: StreamOptions | None = None        # 两个请求模型各一行
+...
+        include_usage = bool(body.stream_options and body.stream_options.include_usage)   # 两处
+```
+
+改之前那两处读的是 `bool((body.stream_options or {}).get("include_usage"))`，两个请求模型上都是 `dict[str, Any] | None`。
+
+`model_config = _LENIENT`（`extra: allow`）**保留**，所以带未知子字段的客户端（OpenAI 那套 `include_obfuscation` 形状）仍然被接受并忽略，不会新造一个 400。非流式路径一行没动：它本来就总是回 `usage`。
+
+#### 7.427.B 缺陷是 12 条当场变红的用例证出来的，不是读出来的
+
+新模块 `tests/test_api_server_stream_options.py` 在**未修改的 base 字节**上跑出 **12 failed / 24 passed**，红的正好是两类，两个门各一半：
+
+- **6 条**：`{"include_usage": "false"}` / `"0"` / `"no"` × `/v1/completions`、`/v1/chat/completions`——200，且**多了一个它明说不要的 usage 帧**（2 token 的补全：布尔 `false` 是 2 帧，字符串 `"false"` 是 3 帧，且第 3 帧带 `prompt_tokens: 5`）；
+- **6 条**：`{"include_usage": 1.5}` / `[1]` / `"maybe"` × 两个门——200 而不是 400。
+
+而同**一个**非法值早就有一个答案：`stream_options: 5`（整个对象不是 dict）在 base 上**已经**是 400 `invalid_request_error`。也就是说一个非法值两个答案，且错的那一面总是往「多给一个响应字段」的方向错。对的拼写本来就对：`{}` / `null` / 省略 / `false` / `0` 不给 usage 帧，`true` 恰好给一个——这条也在新模块里逐条钉住（8×2 假、3×2 真、6×2 非法、2 条内容帧恒等）。修完同一模块 **36 passed**，相邻 HTTP 模块（`test_api_server.py`、`test_api_server_fatal_stream.py`、`test_api_server_error_envelope.py`、`test_api_server_router_envelope.py`、`test_api_server_public_paths.py`）**67 passed**。
+
+最后一条用例是**内容恒等**：同一个请求把 `include_usage` 从 `false` 翻到 `true`，两个门的内容帧条数、`finish_reason` 序列、拼出来的文本**逐字节相同**——所以这个变量唯一能动的东西就是那个终止 usage 帧的存在与否。
+
+#### 7.427.C 为什么批第 7 条，而不是本轮唯一的真 perf 数字
+
+这一轮出了**好几个 cycle 以来最好的一个 perf 数**，而且它还是没批：l2 发现 `decode_b1` 从来没用上 172002 给 `decode_b8` 落的 dense KV mirror，理由（「b1 已经通过 `_cache_view` 零拷贝读分页缓存」）在门禁负载上是**假的**——`_cache_view` 只在块表是一段升序时成立（`attention.py:215-217`），而带前缀缓存的门禁块表不升序，实测 b1 的 420/420 个解码层步全部走 `_gather_cached`，b8 是 420/420 走 mirror。删掉 `model_runner.py:433-438` 的跳过、让 b1 读 mirror：engagement 420/420，三个用例 token 逐位相同，步时 70.41 → 65.51 ms（**+7.47%**），8 对 ABAB 配对中位 1.0671，b8 对照 0.988。**但 `perf_index = 1.0747^(1/3) = 1.0244`，离 1.03 差 1.5 pp，单用例轮要 1.0927**——批它等于花一整轮 4 回合门禁去记录一个探针已经算出来的拒绝，而且这两处编辑都在 `GATE_TIMED_ROOTS` 里。它被记成 perf 队列头（`proposals.json` 的 l2 逐字理由 + 配对数据），等一条伴随杠杆一起上。
+
+l8（`record_ledger.py:577` 只用 `comparison['passed']` 推 G3，却在 `:662` 把 `failure_reasons` 原样抄进同一行，于是 `passed:true` + 非空理由会写成 `accepted`/G3 绿，而 `run_gate.py:349-351`、`make_dashboard.py:157-158`、`check_release_state.py:246/:318` 三个读者永远读成 rejected）是最强次席，修法已在 `proposals.json` 里写成一行谓词，并注明**不要**碰 `reproducibility()`（G4 被 `tests/test_ledger_g4_structural.py:219-229` 钉死）。l6 是 `docs/CLOSED_DOORS.md:25`（第 15 行）的 b1 阈值用了行内 55.92 ms 探针基线而不是门禁锚 63.4455 ms（正确值：≤58.0616 ms / 砍 5.3839 ms），只能走 append-only 勘误 `CD2-E1`。l3 找到的 `_finish_reason`「length 先于 stop」缺陷**已经是 052121**，按重复记录、不重复执行。
+
+第 7 条胜出的理由只有三条，但都不可替代：**(a)** 一个普通客户端今天就能在两个已发布门上打到它，且返回的是 200 body 里**与请求相反**的东西；**(b)** 红面是 12 条确定性用例，不是对一份旧测量的重新解释；**(c)** 它落地的是一个精确的 before/after 契约（假拼写归假、真拼写归真、非布尔归 400），而不是一个新数字。
+
+#### 7.427.D 为什么 `timed_path_untouched` 写 `false`，而这一轮**仍然**是零 tok/s
+
+`mini_vllm/` 在 `GATE_TIMED_ROOTS` 里，本轮真的动了 `mini_vllm/server/protocol.py` 与 `mini_vllm/server/api_server.py`，所以只能写 **`false`**——写 `true` 就是假话，而 A243 正是拿这句话和 `perf_index` 对账。见证件 `benchmarks/results/gates/035816/timed_path_proof.json` 记 `timed_path_intersection: ["mini_vllm/server/api_server.py", "mini_vllm/server/protocol.py"]`、`measured: false`、逐文件 `+/-`。
+
+惰性论证这一轮**比 7.420 更强**，因为它不是「条件不成立」而是**根本不会被 import**：在 `benchmarks/`、`scripts/run_gate.py`、`mini_vllm/engine/` 全范围 grep `mini_vllm.server`，**只有一处命中，还是注释**（`mini_vllm/engine/llm_engine.py:115`）；`mini_vllm/__init__.py` 不导出 server 包；`benchmarks/bench_gate.py` 直接构造 `LLMEngine` 调 `add_request`/`step`，**连 `api_server.py` 和 `protocol.py` 都不会被加载进那个进程**。门禁侧没有 HTTP 层、没有 `stream=True`、`benchmarks/` 全目录里 `stream_options` 一次都不出现。
+
+所以这一轮**没有计时**：`perf_index 1.0` 是 no_gate 哨兵值、**未测量**，不是「持平」。
+
+#### 7.427.E 这一轮**没做**什么
+
+- **没跑门禁、没重跑任何 benchmark 层**：`summary.csv`/`RESULTS.md` 保持原字节，A185 告警原地留着。所以 `perf_index` 是未测量，`ver=-`。
+- **没动非流式路径**：非流式本来就总带 `usage`，这一轮没有改它，也没有为了「对称」去给非流式加开关。
+- **没关掉 `extra: allow`**：`StreamOptions` 仍是 lenient，未知子字段接受并忽略——拒绝未知字段会是另一个变量，而且会打到真实客户端。
+- **没把 `stream_options` 与 `stream=false` 的组合变成错误**：OpenAI 忽略它，这一轮也忽略；这是既有的、被文档写过的行为，不在本变量内。
+- **其余六个道床一行没动**：l2 的两处编辑、l6 的 `CD2-E1`、l8 的 G3 谓词、l5 的两个已知残留（`eos_token_ids` 已排 233337/182416、`token_id_upper_bound` 151669 vs 151936 是文档化的选择）、l4 的 `model_runner.py:406-477` 未验证面、l3 的 052121 重复——全部携带进 `proposals.json`。
+
+#### 7.427.F 最终字节上的套件、文档组与审计
+
+- 整轮套件（A6：跑的时候 `benchmarks/results/gates/035816/` **不在树上**）：``5182 passed, 1 xfailed, 1 warning in 1338.24s (0:22:18)``，`0 failed`、`0 errors`。基线是 `5146 passed + 1 xfailed`，本轮新增一支模块 **36** 条用例 id，读数应从 5146 抬到 **5182**。
+- 文档组：**89 passed**（两次读数都是 89：rebuild 前一次、最终字节上一次），只钉通过数、不钉秒数也不钉次数。
+- 审计：最终字节上 ``ERRORS: 0 (0 baselined, 0 new); WARNINGS: 529; RESULT: PASS``，日志里 `035816` 出现 **0** 次；`scripts/evidence_baseline.json` 一个字节没动。
+- `changed_files` 登记 **19** 条，由 `git diff --name-status <base>` 加 `git ls-files --others` 在五个门禁件都落盘之后**现算**。
+- 沿用两个形状：`proposals_decision.json` 的 `approved` 写成对象、`pytest.json` 写成平铺；`one_variable` 在两份拷贝里**逐字相同**（由同一个脚本从同一常量取，不是手抄两遍）。
+
+#### 7.427.G 时间盒披露
+
+锁在 **03:58** 取得（TTL 30 分钟，全程 heartbeat），这一轮**跑过了 10 分钟的时间盒**：超出的是整轮套件 + publish + 文档组 + 审计。套件那一段里**没有**并行跑任何门禁或微基准。**没有为了塞进时间盒而跳过任何一步**：红面是先在**未修改的 base 字节**上跑出 12 failed 再改代码；`timed_path_untouched=false` 是对着 `GATE_TIMED_ROOTS` 和 `git diff` 现看的；`changed_files` 是五个门禁件落盘之后现算的。本轮另有两处**时延披露**：**(1)** 锁在 03:58:16 取得，第一次 heartbeat 是 04:11:06（锁龄 707 s），中间 12.8 分钟没有续期——没有到期（TTL 30 分钟），但那一段确实是无人看管的；**(2)** 套件跑的过程中看到上一轮（231130）遗留的一个 `while pgrep -f "python -m pytest -q"` 守护循环仍在，它会把本轮套件的结束写进 `dsh_output/cycle-231130/logs/pytest_full.log`——**不是本轮的产物，本轮没有动它，也没有因此去 kill 它**（kill 会让上一轮的日志缺一行，比多一行更糟）。

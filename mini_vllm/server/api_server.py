@@ -543,7 +543,7 @@ def create_app(
         request_id = f"cmpl-{uuid.uuid4().hex}"
         created = int(time.time())
         model_name = body.model or served_model_name
-        include_usage = bool((body.stream_options or {}).get("include_usage"))
+        include_usage = bool(body.stream_options and body.stream_options.include_usage)
         # `n` candidates per prompt; the choice index is prompt_index * n + candidate.
         jobs = [
             (i * body.n + j, prompt, f"{request_id}-{i}-{j}", _candidate_params(params, j))
@@ -697,7 +697,7 @@ def create_app(
         request_id = f"chatcmpl-{uuid.uuid4().hex}"
         created = int(time.time())
         model_name = body.model or served_model_name
-        include_usage = bool((body.stream_options or {}).get("include_usage"))
+        include_usage = bool(body.stream_options and body.stream_options.include_usage)
 
         if body.stream:
             _refuse_fatal_stream(engine)

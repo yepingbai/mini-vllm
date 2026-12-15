@@ -1,0 +1,109 @@
+{
+ "abstained": [
+  "035816-l1-linear-panel-closed",
+  "035816-l3-sched-structural-clean",
+  "035816-l4-allocator-oracle-clean",
+  "035816-l5-fields-honoured"
+ ],
+ "approved": {
+  "id": "035816-l7-stream-options-include-usage-coercion",
+  "landed": {
+   "files": [
+    "mini_vllm/server/protocol.py",
+    "mini_vllm/server/api_server.py",
+    "tests/test_api_server_stream_options.py",
+    "docs/CYCLE_RUNBOOK.md"
+   ]
+  },
+  "lane": "correctness / HTTP surface (lane 7)",
+  "one_variable": "`stream_options` is a typed pydantic model with one boolean field `include_usage` (mini_vllm/server/protocol.py, replacing `dict[str, Any] | None` on both CompletionRequest and ChatCompletionRequest) and both streaming doors read that field instead of running a truthiness test on the dict (mini_vllm/server/api_server.py:546, :700). A request that says `{\"include_usage\": \"false\"}` -- or \"0\", \"no\", 1.5, [1] -- therefore stops being answered with the usage chunk it asked not to receive: the documented spellings (false, 0, absent, null, {}) send no usage chunk, true and \"true\" send exactly one, and a value that is not a boolean at all gets the app's existing 400 `invalid_request_error` envelope, the same treatment `stream_options: 5` already received. No other field, route, frame or timed path changes. The edit is a schema field type plus two identical read expressions; the content frames of both doors are byte-identical with the flag on and off (pinned by the new module's last case), so the only behaviour that moves is the presence of the terminal usage chunk.",
+  "reason": "Approved because it is the only filing this round whose wrong behaviour (a) is reachable right now by an ordinary client through both shipped streaming doors, (b) returns the opposite of what the request asked for in a 200 body rather than in a doc sentence or in tooling output, and (c) has a deterministic red proof: `{\"include_usage\": \"false\"}` is answered 200 WITH a usage chunk (3 frames instead of 2, prompt_tokens 5) on the base bytes, while the same module's 36 cases pass after typing the field as a boolean. The contradiction is internal to the app, not a schema preference: the same request shape with `stream_options: 5` is already refused 400, so one invalid value had two answers, and the truthiness test silently turned every non-boolean value into `true` -- the one direction that adds an unrequested field to the response. Lane 2 (b1 mirror read) is the round's only real perf result at +7.47% on decode_b1, but its perf_index is 1.0244 against a 1.03 bar, so approving it would spend a full 4-round gate to record a rejection it already priced; it is recorded as the head of the perf queue. Lane 8 (record_ledger's G3 ignores failure_reasons) is the strongest runner-up with its fix already specified, and lane 6 is an append-only docs erratum; both are recorded verbatim in proposals.json.",
+  "scope_narrowed_from_filing": "Only the boolean reading is fixed. `stream_options` keeps `extra: allow`, so a client that sends unknown sub-fields (the OpenAI `include_obfuscation` shape) is still accepted and ignored rather than 400'd, and no other stream option is invented. The non-streaming path is untouched: it always reports usage, as it did before."
+ },
+ "approved_proposal": "035816-l7-stream-options-include-usage-coercion",
+ "b8_basis": "unchanged at v011's frozen level: accepted v011 level = benchmarks/ledger/033005.json metrics.decode_b8.candidate.primary_tok_s 78.7643590802359. No timing ran this cycle -- perf_index 1.0 is NOT MEASURED, not parity -- because the change is a request schema read in the HTTP layer, which the gate harness never imports, and because the bar (1.03, i.e. a 1.0927 single-case ratio) was out of reach for every lane that measured a ceiling this round (best measured: 1.0747 on decode_b1 alone = perf_index 1.0244).",
+ "b8_tok_s": 78.7643590802359,
+ "base_sha": "95232118eec702b38770cc899fe82a3aa8cf59ee",
+ "branch": "bench-dev-improved-035816-agent1",
+ "changed_files": [
+  "benchmarks/ledger/035816.json",
+  "benchmarks/results/GATE_REGISTRY.md",
+  "benchmarks/results/PERF_TREND.md",
+  "benchmarks/results/dashboard/dashboard.json",
+  "benchmarks/results/dashboard/index.html",
+  "benchmarks/results/dashboard/ledger-index.json",
+  "benchmarks/results/dashboard/live-cycles-data.js",
+  "benchmarks/results/dashboard/live.html",
+  "benchmarks/results/figs/perf_trend.svg",
+  "benchmarks/results/gate_registry.json",
+  "benchmarks/results/gates/035816/no_gate.json",
+  "benchmarks/results/gates/035816/proposals.json",
+  "benchmarks/results/gates/035816/proposals_decision.json",
+  "benchmarks/results/gates/035816/pytest.json",
+  "benchmarks/results/gates/035816/timed_path_proof.json",
+  "docs/CYCLE_RUNBOOK.md",
+  "mini_vllm/server/api_server.py",
+  "mini_vllm/server/protocol.py",
+  "tests/test_api_server_stream_options.py"
+ ],
+ "cycle": "035816",
+ "decision": "rejected",
+ "duplicates": [
+  "035816-l3-sched-structural-clean (_finish_reason length-before-stop is already cycle 052121 on bench-dev-improved-052121-agent1)"
+ ],
+ "failure_reasons": [],
+ "filed": [
+  "035816-l1-linear-panel-closed",
+  "035816-l2-b1-mirror-read",
+  "035816-l3-sched-structural-clean",
+  "035816-l4-allocator-oracle-clean",
+  "035816-l5-fields-honoured",
+  "035816-l6-closed-doors-b1-threshold",
+  "035816-l7-stream-options-include-usage-coercion",
+  "035816-l8-g3-ignores-failure-reasons"
+ ],
+ "kind": "no_gate",
+ "lane_count": 8,
+ "main_touched": false,
+ "one_variable": "`stream_options` is a typed pydantic model with one boolean field `include_usage` (mini_vllm/server/protocol.py, replacing `dict[str, Any] | None` on both CompletionRequest and ChatCompletionRequest) and both streaming doors read that field instead of running a truthiness test on the dict (mini_vllm/server/api_server.py:546, :700). A request that says `{\"include_usage\": \"false\"}` -- or \"0\", \"no\", 1.5, [1] -- therefore stops being answered with the usage chunk it asked not to receive: the documented spellings (false, 0, absent, null, {}) send no usage chunk, true and \"true\" send exactly one, and a value that is not a boolean at all gets the app's existing 400 `invalid_request_error` envelope, the same treatment `stream_options: 5` already received. No other field, route, frame or timed path changes.",
+ "passed": false,
+ "perf_index": 1.0,
+ "proposals": {
+  "approved": "035816-l7-stream-options-include-usage-coercion",
+  "filed": [
+   "035816-l1-linear-panel-closed",
+   "035816-l2-b1-mirror-read",
+   "035816-l3-sched-structural-clean",
+   "035816-l4-allocator-oracle-clean",
+   "035816-l5-fields-honoured",
+   "035816-l6-closed-doors-b1-threshold",
+   "035816-l7-stream-options-include-usage-coercion",
+   "035816-l8-g3-ignores-failure-reasons"
+  ],
+  "record": "benchmarks/results/gates/035816/proposals_decision.json"
+ },
+ "reason": "zero-tok/s correctness round with no gate. The bar is 1.03, which a single-case round would need as 1.092727; this round produced the best measured perf number in several cycles and it is still short. Lane 2 measured decode_b1 at +7.47% (step 70.41 -> 65.51 ms, paired median 1.0671 over 8 ABAB pairs, tokens bit-identical) by letting a batch-1 decode read the dense KV mirror that 172002 landed for batch-8 -- its 8.48%-of-step requirement is met to 6.96%, perf_index 1.0244, and a 4-round gate on it is a guaranteed rejection. The other perf lanes are floors rather than levers: linear's last named cost (the linear.py:119 panel un-permute) is worth 1.0298 on decode_b8 alone and 1.0126 combined, the scheduler's entire share is 0.0408% of the b1 step, and the allocator is exact under a 600-seed mutation-tested oracle. The TL approved the round's only filing whose wrong behaviour a client can reach today through the shipped doors: `stream_options.include_usage` was a truthiness test, so `{\"include_usage\": \"false\"}` returned HTTP 200 WITH the usage chunk it asked not to receive (as did \"0\", \"no\", 1.5 and [1]), while `stream_options: 5` as the whole object already 400'd -- one invalid value, two answers, on both /v1/completions and /v1/chat/completions. Typing the field as a real boolean makes the falsey spellings false, keeps the truthful spellings truthful, and turns the non-boolean ones into the app's existing 400 envelope. Red proof is deterministic: the new 36-case module fails 12 times on the base bytes and passes 36/36 after the edit. This row therefore publishes perf_index 1.0 as NOT MEASURED, not as parity, and b8_tok_s is the frozen v011 level rather than a number this cycle produced.",
+ "run_id": "035816",
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/035816/pytest.json",
+  "baseline": 5146,
+  "errors": 0,
+  "failed": 0,
+  "note": "full suite on branch bench-dev-improved-035816-agent1 with benchmarks/results/gates/035816 absent. The base tree 95232118eec702b38770cc899fe82a3aa8cf59ee runs 5146 passed + 1 xfailed; this tree adds exactly thirty-six test ids, all in the new tests/test_api_server_stream_options.py (4 test functions x parametrised over both streaming doors: 8 falsey spellings x 2, 3 truthy spellings x 2, 6 non-boolean values x 2, and 2 content-identity cases), and removes no assertion, so 5182 = 5146 + 36. The new module alone is green at 36 passed and was red at 12 failed / 24 passed before the edit. Adjacent HTTP modules (tests/test_api_server.py, test_api_server_fatal_stream.py, test_api_server_error_envelope.py, test_api_server_router_envelope.py, test_api_server_public_paths.py) are green at 67 passed with the edit in place.",
+  "passed": 5182,
+  "raw": "5182 passed, 1 xfailed, 1 warning in 1338.24s (0:22:18)",
+  "skipped": 0,
+  "xfailed": 1
+ },
+ "timed_path_note": "timed_path_untouched is false: this cycle's diff does contain files under GATE_TIMED_ROOTS -- mini_vllm/server/protocol.py and mini_vllm/server/api_server.py -- so timed_path_proof.json lists them in timed_path_intersection and argues per file why they cannot reach the measured step. The strong part of the argument is an import fact, not a measurement: nothing under benchmarks/, scripts/run_gate.py or mini_vllm/engine/ imports mini_vllm.server at all (the only mention anywhere outside the server package is a comment at mini_vllm/engine/llm_engine.py:115), and benchmarks/bench_gate.py drives LLMEngine.add_request/step directly, so the edited modules are not even imported into the gate's process. perf_index stays 1.0 because no comparison ran, and it is labelled NOT MEASURED rather than parity.",
+ "timed_path_proof": "timed_path_proof.json",
+ "timed_path_untouched": false,
+ "tl_approval": "APPROVED:035816-l7-stream-options-include-usage-coercion",
+ "tl_signoff": "REJECTED",
+ "turn": 1,
+ "viable_not_approved": [
+  "035816-l2-b1-mirror-read",
+  "035816-l6-closed-doors-b1-threshold",
+  "035816-l8-g3-ignores-failure-reasons"
+ ]
+}

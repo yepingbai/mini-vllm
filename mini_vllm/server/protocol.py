@@ -9,6 +9,21 @@ from pydantic import BaseModel, Field
 _LENIENT = {"extra": "allow"}
 
 
+class StreamOptions(BaseModel):
+    """``stream_options`` as OpenAI types it: one boolean, nothing coercible.
+
+    Typed as a bare ``dict[str, Any]`` this field made ``include_usage`` a
+    truthiness test downstream, so ``{"include_usage": "false"}`` -- what a
+    client that does not know the field is a boolean sends -- asked for no
+    usage chunk and got one.  A real bool field makes every non-boolean value
+    a 400 ``invalid_request_error`` instead of a silent ``True``.
+    """
+
+    include_usage: bool = False
+
+    model_config = _LENIENT
+
+
 class CompletionRequest(BaseModel):
     model: str | None = None
     prompt: str | list[str] | list[int] | list[list[int]]
@@ -25,7 +40,7 @@ class CompletionRequest(BaseModel):
     stop_token_ids: list[int] | None = None
     ignore_eos: bool = False
     skip_special_tokens: bool = True
-    stream_options: dict[str, Any] | None = None
+    stream_options: StreamOptions | None = None
 
     model_config = _LENIENT
 
@@ -69,7 +84,7 @@ class ChatCompletionRequest(BaseModel):
     stop_token_ids: list[int] | None = None
     ignore_eos: bool = False
     skip_special_tokens: bool = True
-    stream_options: dict[str, Any] | None = None
+    stream_options: StreamOptions | None = None
     # Forwarded to tokenizer.apply_chat_template, e.g. {"enable_thinking": False}.
     chat_template_kwargs: dict[str, Any] | None = None
 

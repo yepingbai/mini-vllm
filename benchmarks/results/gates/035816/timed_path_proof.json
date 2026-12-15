@@ -1,0 +1,33 @@
+{
+ "base_sha": "95232118eec702b38770cc899fe82a3aa8cf59ee",
+ "branch": "bench-dev-improved-035816-agent1",
+ "cycle": "035816",
+ "gate_path_not_run": "no gate was invoked, so no timed number exists for this round. The intersection is non-empty because the diff really does contain two files under mini_vllm/; the argument below is about reachability, not about a measurement",
+ "kind": "no_gate",
+ "measured": false,
+ "numstat": {
+  "mini_vllm/server/api_server.py": "+2/-2",
+  "mini_vllm/server/protocol.py": "+17/-2",
+  "tests/test_api_server_stream_options.py": "+180/-0"
+ },
+ "perf_index": 1.0,
+ "perf_index_note": "NOT MEASURED: no gate ran this round; the number is the no_gate sentinel, not a parity result and not a timing",
+ "run_id": "035816",
+ "timed_path_intersection": [
+  "mini_vllm/server/api_server.py",
+  "mini_vllm/server/protocol.py"
+ ],
+ "timed_path_untouched": false,
+ "timed_roots": [
+  "mini_vllm",
+  "benchmarks/bench_gate.py",
+  "scripts/run_gate.py",
+  "benchmarks/golden"
+ ],
+ "why_the_edit_cannot_move_the_measured_step": [
+  "neither edited module is imported by anything the gate runs: a grep for `mini_vllm.server` across benchmarks/, scripts/run_gate.py and mini_vllm/engine/ finds exactly one hit, a prose comment at mini_vllm/engine/llm_engine.py:115, and mini_vllm/__init__.py does not export the server package, so benchmarks/bench_gate.py -- which builds an LLMEngine and calls add_request/step directly -- never loads api_server.py or protocol.py",
+  "the only changed expressions are one pydantic field type and two `include_usage = ...` reads, both evaluated once per HTTP request before the SSE response object is constructed; the gate has no HTTP layer, no `stream=True` request and no `stream_options` argument anywhere in benchmarks/",
+  "the failure mode being repaired is a schema acceptance rule, so the code that runs inside a decode or prefill step is byte-identical: the new test module's last case pins that the content frames of both doors are the same text and the same finish reasons with the flag on and off"
+ ],
+ "witness": "first-hand, before the suite, on the base bytes with the same module: 12 of 36 cases failed -- 6 string-falsey spellings (\"false\", \"0\", \"no\") x 2 doors returned a usage chunk, and 6 non-boolean values x 2 doors returned 200 instead of the 400 the app already gave `stream_options: 5` -- and after the edit the same module is 36 passed, with the adjacent HTTP modules green at 67 passed. Logs: dsh_output/cycle-035816/logs/red_proof.log and logs/green_proof.log"
+}
