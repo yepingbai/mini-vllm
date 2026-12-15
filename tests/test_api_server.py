@@ -242,6 +242,83 @@ def test_chat_completion_requires_messages(client):
     assert client.post("/v1/chat/completions", json={"messages": [], "max_tokens": 2}).status_code == 400
 
 
+def chat(client, content, max_tokens=4):
+    return client.post(
+        "/v1/chat/completions",
+        json={
+            "messages": [{"role": "user", "content": content}],
+            "max_tokens": max_tokens,
+            "temperature": 0,
+        },
+    )
+
+
+def test_chat_content_parts_flatten_to_the_text_they_name(client):
+    """The list form must answer what the equivalent string answers.
+
+    All four accepted spellings name the same text, so the greedy answer has to
+    be identical; a part list that silently loses text would still return 200
+    with a different completion.
+    """
+    plain = chat(client, "w3 w4 w5")
+    assert plain.status_code == 200
+    expected = plain.json()["choices"][0]["message"]["content"]
+
+    spellings = {
+        "split": [{"type": "text", "text": "w3 "}, {"type": "text", "text": "w4 w5"}],
+        "input_text": [{"type": "input_text", "text": "w3 w4 w5"}],
+        "null_text": [{"type": "text", "text": None}, {"type": "text", "text": "w3 w4 w5"}],
+        "untyped": [{"text": "w3 w4 w5"}],
+    }
+    for name, content in spellings.items():
+        response = chat(client, content)
+        assert response.status_code == 200, (name, response.json())
+        assert response.json()["choices"][0]["message"]["content"] == expected, name
+
+
+def test_chat_refuses_a_content_part_it_cannot_serve(client):
+    """A part with no serving path must be refused, not dropped.
+
+    Dropping it answered an image-only request 200 from an *empty* user turn --
+    the completion looked normal because nothing downstream can tell the
+    difference -- and the mixed text+image form answered as if the image had not
+    been sent.  Both are now the documented 400 (README: 非法参数返回 400).
+    """
+    for content in (
+        [{"type": "image_url", "image_url": {"url": "data:image/png;base64,AAA"}}],
+        [
+            {"type": "text", "text": "what is in this picture?"},
+            {"type": "image_url", "image_url": {"url": "data:image/png;base64,AAA"}},
+        ],
+    ):
+        response = chat(client, content, max_tokens=2)
+        assert response.status_code == 400, response.json()
+        error = response.json()["error"]
+        assert error["type"] == "invalid_request_error"
+        assert "image_url" in error["message"]
+
+
+def test_chat_refuses_a_non_string_text_part(client):
+    """A truthy non-str ``text`` used to reach ``"".join`` and surface as 500.
+
+    The request is schema-accepted (``list[dict[str, Any]]``) and the client sent
+    a malformed field, so the answer belongs at the 400 door like every other
+    invalid parameter -- not at the 500 handler that means the server broke.
+    """
+    response = chat(client, [{"type": "text", "text": 7}], max_tokens=2)
+    assert response.status_code == 400, response.json()
+    error = response.json()["error"]
+    assert error["type"] == "invalid_request_error"
+    assert "text" in error["message"]
+    assert "int" in error["message"]
+
+
+def test_a_non_object_content_part_is_still_rejected_by_the_schema(client):
+    response = chat(client, [123], max_tokens=2)
+    assert response.status_code == 400
+    assert "messages.0.content.str" in response.json()["error"]["message"]
+
+
 def test_stop_string_is_honoured(client, tiny_model, prompt_ids):
     greedy = client.post(
         "/v1/completions",

@@ -37,18 +37,46 @@ class ChatMessage(BaseModel):
 
     model_config = _LENIENT
 
+    #: Content-part types that carry text this engine can serve.  Anything else
+    #: (``image_url``, ``input_audio``, ``file``, ...) has no serving path here,
+    #: so it is refused by name instead of being dropped.
+    _TEXT_PART_TYPES = (None, "text", "input_text")
+
     def text(self) -> str:
-        """Flatten OpenAI's ``content`` (string or content-part list) to text."""
+        """Flatten OpenAI's ``content`` (string or content-part list) to text.
+
+        Total over the shapes the schema accepts: every part either contributes
+        a ``str`` or is refused with a ``ValueError`` that the server's existing
+        handler turns into a documented 400.  Dropping a part silently used to
+        answer an image-only request 200 from an empty user turn -- a fabricated
+        answer indistinguishable from a good one -- and a truthy non-``str``
+        ``text`` used to reach ``"".join`` and surface as a 500 instead.
+        """
         if self.content is None:
             return ""
         if isinstance(self.content, str):
             return self.content
         parts: list[str] = []
-        for part in self.content:
-            if isinstance(part, dict) and part.get("type") in (None, "text"):
-                parts.append(part.get("text", "") or "")
-            elif isinstance(part, dict) and isinstance(part.get("text"), str):
-                parts.append(part["text"])
+        for index, part in enumerate(self.content):
+            if not isinstance(part, dict):
+                raise ValueError(
+                    f"messages content part {index} must be an object, got {type(part).__name__}"
+                )
+            kind = part.get("type")
+            if kind not in self._TEXT_PART_TYPES:
+                raise ValueError(
+                    f"messages content part {index} has unsupported type {kind!r}: this server serves text only"
+                )
+            chunk = part.get("text")
+            if chunk is None:
+                # An absent or null text is an empty part, not a malformed one.
+                continue
+            if not isinstance(chunk, str):
+                raise ValueError(
+                    f"messages content part {index} (type {kind!r}) has non-string text "
+                    f"of type {type(chunk).__name__}"
+                )
+            parts.append(chunk)
         return "".join(parts)
 
 
