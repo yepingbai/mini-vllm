@@ -47,34 +47,10 @@
  "skipped": 0,
  "xfailed": 1,
  "published": {
-  "final_head": "95232118eec702b38770cc899fe82a3aa8cf59ee",
-  "final_tree": "3aa5f1216c076d5a91b2ce2efda8ceab9ca3cc15",
+  "final_head": "ae34718b3c417c97869e2d1a8b177835ce59d5c9",
+  "final_tree": "f051bc06f987ea489d7820d6cb7d9419a90db827",
   "refs_containing": [
-   "refs/heads/bench-dev-improved-001205-agent1",
-   "refs/heads/bench-dev-improved-005907-agent1",
-   "refs/heads/bench-dev-improved-015146-agent1",
-   "refs/heads/bench-dev-improved-024501-agent1",
-   "refs/heads/bench-dev-improved-035816-agent1",
-   "refs/heads/bench-dev-improved-171545-agent1",
-   "refs/heads/bench-dev-improved-183112-agent1",
-   "refs/heads/bench-dev-improved-194855-agent1",
-   "refs/heads/bench-dev-improved-205141-agent1",
-   "refs/heads/bench-dev-improved-214145-agent1",
-   "refs/heads/bench-dev-improved-222454-agent1",
-   "refs/heads/bench-dev-improved-231130-agent1",
-   "refs/heads/prerelease",
-   "refs/remotes/origin/bench-dev-improved-001205-agent1",
-   "refs/remotes/origin/bench-dev-improved-005907-agent1",
-   "refs/remotes/origin/bench-dev-improved-015146-agent1",
-   "refs/remotes/origin/bench-dev-improved-024501-agent1",
-   "refs/remotes/origin/bench-dev-improved-171545-agent1",
-   "refs/remotes/origin/bench-dev-improved-183112-agent1",
-   "refs/remotes/origin/bench-dev-improved-194855-agent1",
-   "refs/remotes/origin/bench-dev-improved-205141-agent1",
-   "refs/remotes/origin/bench-dev-improved-214145-agent1",
-   "refs/remotes/origin/bench-dev-improved-222454-agent1",
-   "refs/remotes/origin/bench-dev-improved-231130-agent1",
-   "refs/remotes/origin/prerelease"
+   "refs/heads/bench-dev-improved-035816-agent1"
   ],
   "contract": "run-tree-sha/1"
  }

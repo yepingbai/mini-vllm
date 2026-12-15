@@ -1,9 +1,9 @@
 {
- "generated_at": "2026-12-16T04:46:03+0800",
+ "generated_at": "2026-12-16T04:50:18+0800",
  "git": {
   "branch": "bench-dev-improved-035816-agent1",
-  "head_sha": "95232118",
-  "head_subject": "fix(dashboard): shrink and de-ring dots once the cycle axis gets crowded"
+  "head_sha": "ae34718b",
+  "head_subject": "cycle 035816: stream_options.include_usage must be a real boolean (no_gate)"
  },
  "summary": {
   "cycles": 1250,
