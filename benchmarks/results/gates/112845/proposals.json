@@ -1,0 +1,213 @@
+{
+  "cycle": "112845",
+  "base_sha": "6234aab60d0d8103375fe1dee0c6a46e3b030ac6",
+  "lanes": 8,
+  "approved_id": "112845-lane7-llmengine-kwargs-typo",
+  "proposals": [
+    {
+      "proposal_id": "112845-lane1-host-tail-ceiling-erratum",
+      "lane": "scheduling / batching",
+      "class": "docs-erratum",
+      "one_variable": "one published number: the host-tail ceiling, written five mutually incompatible ways across CLOSED_DOORS.md and CYCLE_RUNBOOK.md, plus the gate row that stores an index its own factors cannot produce",
+      "ceiling": "1.0000",
+      "viable": false,
+      "abstain_reason": "docs only, no timed byte moves: the host tail is 0.287-0.504 ms of a 63.4455 ms b1 step, so the legal argmax-kept ceiling is case ratio 1.004544 / index 1.001512, four orders under the 1.03 gate bar",
+      "evidence": [
+        "docs/CLOSED_DOORS.md:20",
+        "docs/CYCLE_RUNBOOK.md:42201",
+        "docs/CYCLE_RUNBOOK.md:42114",
+        "docs/CYCLE_RUNBOOK.md:40771",
+        "benchmarks/results/gates/133419/no_gate.json:67",
+        "benchmarks/results/gates/133419/no_gate.json:68"
+      ],
+      "finding": "The host-tail ceiling is published five incompatible ways: CLOSED_DOORS.md:20 says 1.0081*, CYCLE_RUNBOOK.md:42201 says 1.00366, :42114 says 1.0020 for the argmax-deleted bound and 1.0037 for the impossible all-delete bound, and :40771 says 1.00435. The correct legal pair (argmax kept, everything else deleted) is 63.4455/(63.4455-0.287) = 1.004544 case ratio, index 1.001512; the illegal all-delete bound is 63.4455/(63.4455-0.504) = 1.008007, index 1.002662. benchmarks/results/gates/133419/no_gate.json stores b1_host_tail_case_ratio 1.008059 beside b1_host_tail_index 1.004306 even though 1.008059^(1/3) = 1.002679. Same paragraph also mis-states 0.504 ms as 0.64% of the b1 step; it is 0.7944%. 25 files / 55 references cite CLOSED_DOORS.md:20, so any fix must be line-count preserving.",
+      "files": [
+        "docs/CLOSED_DOORS.md:20",
+        "docs/CYCLE_RUNBOOK.md:40771",
+        "docs/CYCLE_RUNBOOK.md:42114",
+        "docs/CYCLE_RUNBOOK.md:42201",
+        "tests/test_closed_doors_host_tail_ceiling.py"
+      ],
+      "expected_effect": "0 tok/s. Replaces five contradictory published ceilings with the two legal bounds and pins them in a new test.",
+      "risk": "Line-shift risk across 25 citing files; edit must be single-line, line-count preserving, with the errata block appended after CLOSED_DOORS.md:336.",
+      "test_plan": "New tests/test_closed_doors_host_tail_ceiling.py pinning both bounds and the 0.7944% share; docs group (89 tests) plus check_evidence."
+    },
+    {
+      "proposal_id": "112845-lane2-gather-test-pins-truncation",
+      "lane": "attention / kv-cache",
+      "class": "correctness-latent",
+      "one_variable": "nothing timed: does tests/test_attention_kv.py:24 build its reference by calling the very function under test, and does its [[0,1,2,-1],128] case pin a silent 96-of-128 truncation?",
+      "ceiling": "1.0000",
+      "viable": false,
+      "abstain_reason": "no timed byte moves in this lane at the gate cases; the whole attention block is 6.6-6.7 ms of a 99.69 ms b8 step and the change is tests-only",
+      "evidence": [
+        "mini_vllm/layers/attention.py:184",
+        "mini_vllm/layers/attention.py:196",
+        "tests/test_attention_kv.py:24",
+        "tests/test_attention_kv.py:48"
+      ],
+      "finding": "The queued _gather_cached vs _cache_view disagreement is unreachable in every shipped path, as filed last round. The sharper live defect is the test that guards it: tests/test_attention_kv.py:24 constructs its reference by calling _gather_cached itself, so the comparison is self-referential, and :48-54 feeds the illegal case [[0,1,2,-1],128] which silently yields 96 of 128 rows and therefore pins the truncation instead of forbidding it. That pin is what blocks the banked assert k.shape[0] == length guard. Tertiary: attention.py:343 clamp_(min=0) mutates the caller's int64 block table in place.",
+      "files": ["tests/test_attention_kv.py:24", "tests/test_attention_kv.py:48"],
+      "expected_effect": "0 tok/s. Independent reference plus a hard length assert.",
+      "risk": "Tests-only, but a wrong reference can turn a passing suite red; the illegal case must be split from the legal matrix.",
+      "test_plan": "python -m pytest tests/test_attention_kv.py -q, then the full suite."
+    },
+    {
+      "proposal_id": "112845-lane3-rows-2-3-4-layout-pin",
+      "lane": "linear / gemm",
+      "class": "correctness-latent",
+      "one_variable": "nothing timed: rows 2, 3 and 4 of the packed linear layout are asserted nowhere, and the head rows 5/6/7 have never been compared",
+      "ceiling": "1.0000",
+      "viable": false,
+      "abstain_reason": "lane mass bound re-derived as (1.0318*1.0558)^(1/3) = 1.0289-1.0291, under both the 1.0927 single-case requirement and the 1.03 bar; the unit itself is test-only",
+      "evidence": [
+        "mini_vllm/layers/linear.py:44",
+        "tests/test_linear_layout.py:48",
+        "tests/test_linear_layout.py:49",
+        "tests/test_linear_layout.py:105",
+        "tests/test_linear_layout.py:130"
+      ],
+      "finding": "The queued pin is stale: TOLERANCE_ROWS=(5,6,7) is already committed at tests/test_linear_layout.py:49. The real gap is that rows 2, 3 and 4 are asserted in no test at all, and the head tests at :105-115 and :130-158 still reuse EXACT_ROWS=(1,8), so head rows 5/6/7 are never compared. linear.py:44 still claims bit-exactness at 1,2,3,4,8, which the current test file does not test.",
+      "files": ["tests/test_linear_layout.py:48", "tests/test_linear_layout.py:105"],
+      "expected_effect": "0 tok/s. Coverage only.",
+      "risk": "Test-only; if rows 2/3/4 are genuinely not bit-exact the new assertion has to land in the tolerance set, which would also falsify the linear.py:44 comment.",
+      "test_plan": "python -m pytest tests/test_linear_layout.py -q, then the full suite."
+    },
+    {
+      "proposal_id": "112845-lane4-kv-pool-arith-runbook",
+      "lane": "memory / kv-pool",
+      "class": "docs-erratum",
+      "one_variable": "one published paragraph: docs/CYCLE_RUNBOOK.md:6192 substitutes the Config-default block_size 256 into pools that pin 32, and calls bench_cpu's 128-block pool the gate pool",
+      "ceiling": "1.0000",
+      "viable": false,
+      "abstain_reason": "docs only, zero tok/s: the gate pool has ~7x slot headroom (8,192 slots vs ~1,152 tokens in decode_b8), so block geometry can neither reject nor preempt at the gate cases",
+      "evidence": [
+        "docs/CYCLE_RUNBOOK.md:6177",
+        "docs/CYCLE_RUNBOOK.md:6192",
+        "docs/CYCLE_RUNBOOK.md:10264",
+        "mini_vllm/config.py:45",
+        "mini_vllm/engine/model_runner.py:209",
+        "benchmarks/bench_cpu.py:584",
+        "benchmarks/bench_gate.py:227",
+        "benchmarks/results/raw/S8_B8_L512_out32_T16_r0.jsonl:1"
+      ],
+      "finding": "Verified at HEAD: benchmarks/bench_cpu.py:584-585 pins kvcache_block_size=32 / num_kvcache_blocks=128 and benchmarks/bench_gate.py:226-227 pins 32 / 256, while model_runner.py:209-222 derives block bytes from self.block_size. So the shipped per-block size is 2*28*32*8*128*4 = 7,340,032 B (7.00 MiB), the bench_cpu pool is 939,524,096 B = 896.0 MiB with 4,096 slots (one 2304-token request needs 72 blocks, so 128//72 = 1 sequence = 3.1% of max_num_seqs), and the gate pool is 256 blocks = 8,192 slots = 1,879,048,192 B = 1.75 GiB holding 4 full-length sequences of 16 = 25.0%. The published paragraph instead says 58,720,256 B per block, 7.0 GiB, 32,768 slots, 14 sequences, 43.8% -- every number 8x too large -- because it substitutes the default 256. 58,720,256 B is correct for the Config default at :10264, so the fix must be local to 7.143. Archive proof: raw/S8_B8_L512_out32_T16_r0.jsonl:1 records batch 8 x prompt 512 = 4,096 tokens at kv_usage_peak 1.0 with 1 preemption, only possible at 4,096 slots. The paragraph's code refs are also stale (bench_cpu.py:576/:578/:579 should be :583/:585/:586).",
+      "files": ["docs/CYCLE_RUNBOOK.md:6177", "docs/CYCLE_RUNBOOK.md:6192"],
+      "expected_effect": "0 tok/s. Corrects the only tree-wide published per-block KV byte count for the pinned-32 eval pool.",
+      "risk": "The same 58,720,256 B figure is arithmetically correct at :10264/:10272 (Config defaults), so the edit must not be applied globally.",
+      "test_plan": "grep guard keeping the :10264/:10272 hits; one-line recomputation of all five numbers; docs group plus check_evidence."
+    },
+    {
+      "proposal_id": "112845-lane5-sampler-unmasked-tail-id",
+      "lane": "sampling / tokenizer",
+      "class": "correctness-live",
+      "one_variable": "one sampler contract: the sampler has no output bound, so argmax over the full 151,936-row logits can emit ids whose decode() is the empty string",
+      "ceiling": "1.000184",
+      "viable": false,
+      "abstain_reason": "index bound 1.000184, four orders of magnitude under the 1.03 gate bar; the unit is a correctness guard",
+      "evidence": [
+        "mini_vllm/layers/sampler.py:167",
+        "mini_vllm/layers/sampler.py:225",
+        "mini_vllm/layers/sampler.py:229",
+        "mini_vllm/server/api_server.py:105",
+        "mini_vllm/engine/model_runner.py:660"
+      ],
+      "finding": "The queued claim is wrong: there is no mini_vllm/engine/sampler.py and no logits_upper_bound. The real hole is that sampler.py:167 returns logits.argmax(dim=-1) over the full padded row and nothing clips to token_id_upper_bound, so ids in [151669, 151936) can be emitted; their tokenizer decode() is '', which contradicts the api_server.py:105 claim that the sampler only draws inside [0, vocab_size). append_token has no bound check, and model_runner.py:660 only bans the use table width. A probe returned id 120 with 100 named rows, and the tail rows are nonzero (tie_word_embeddings; mean row norm 0.305).",
+      "files": ["mini_vllm/layers/sampler.py:167", "mini_vllm/layers/sampler.py:229"],
+      "expected_effect": "0 tok/s; a clip or a documented refusal.",
+      "risk": "A clip changes token streams for existing tests that decode near the boundary; the guard may have to be an explicit error rather than a silent clamp.",
+      "test_plan": "New model-free sampler test with a synthetic logits tensor whose argmax sits in the padding tail; full suite."
+    },
+    {
+      "proposal_id": "112845-lane6-readme-conclusions-render",
+      "lane": "benchmark / method",
+      "class": "docs-erratum",
+      "one_variable": "one published block: the seven conclusion rows and six prose figures in README.md:353-380, which now contradict the summary.csv and RESULTS.md they cite, and the renderer line that makes RESULTS.md self-contradictory",
+      "ceiling": "1.0000",
+      "viable": true,
+      "abstain_reason": null,
+      "evidence": [
+        "README.md:353",
+        "README.md:359",
+        "README.md:369",
+        "README.md:372",
+        "README.md:378",
+        "benchmarks/results/summary.csv:5",
+        "benchmarks/results/summary.csv:7",
+        "benchmarks/results/summary.csv:8",
+        "benchmarks/results/results.md:11",
+        "benchmarks/results/RESULTS.md:151",
+        "benchmarks/make_report.py:615",
+        "benchmarks/make_report.py:449"
+      ],
+      "finding": "The core-tier re-baseline is unnecessary: commit 7b388d4d already regenerated summary.csv and RESULTS.md, and all seven README rows plus six prose figures reproduce exactly from the pre-7b388d4d constants (read_gbs 62.7, matmul 882.9). Two conclusions are now inverted: 16 threads is 4.5% FASTER than 8 (51.843 vs 49.593 tok/s at B=8), and B=1 -> B=2 is 1.049x SLOWER, not faster. The block is blocked by benchmarks/make_report.py:615, which uses best_itl[0] (CSV order) while :449-452 uses min(itls), so RESULTS.md:11 says 62.37 ms while :151 says 56 ms. Proposed: a one-line min() fix at :615, a regenerated RESULTS.md:11, README.md:359-365 rewritten verbatim from RESULTS.md section 1, prose fixes at :369-371 / :372-373 / :378-379 / :380, and a new tests/test_readme_measured_conclusions.py.",
+      "files": [
+        "benchmarks/make_report.py:615",
+        "benchmarks/results/RESULTS.md:11",
+        "README.md:359",
+        "README.md:369",
+        "README.md:372",
+        "README.md:378",
+        "tests/test_readme_measured_conclusions.py"
+      ],
+      "expected_effect": "0 tok/s. 13 published numbers and 2 inverted conclusions corrected against shipped measurements.",
+      "risk": "Three coupled files plus a regenerated artifact: A88 requires RESULTS.md to be a fresh render of summary.csv, so the diff under benchmarks/results must be exactly the one renderer line, and A183 caps quoted decimals at 5 fractional digits.",
+      "test_plan": "Regenerate RESULTS.md and assert git diff --stat benchmarks/results is one line; new test re-deriving all seven rows from summary.csv; docs group; full suite."
+    },
+    {
+      "proposal_id": "112845-lane7-llmengine-kwargs-typo",
+      "lane": "correctness / tests",
+      "class": "correctness-live",
+      "one_variable": "one variable: an unknown LLMEngine keyword must reach Config unfiltered so the dataclass raises TypeError naming it at construction, instead of being dropped by the fields(Config) allow-list and silently running on defaults",
+      "ceiling": "1.0000",
+      "viable": true,
+      "abstain_reason": null,
+      "evidence": [
+        "mini_vllm/engine/llm_engine.py:35",
+        "mini_vllm/engine/llm_engine.py:36",
+        "mini_vllm/engine/llm_engine.py:37",
+        "mini_vllm/config.py:45",
+        "mini_vllm/config.py:56",
+        "tests/test_engine_unknown_kwarg_rejected.py:1"
+      ],
+      "finding": "Confirmed at HEAD: llm_engine.py:35 declares __init__(self, model, trace=None, **kwargs), :36 builds {field.name for field in fields(Config)} and :37 keeps only those keys, so a typo such as max_model_lne=4096 is dropped before it reaches the dataclass and the engine runs on Config.max_model_len = None with no error. Config is a @dataclass(slots=True) whose generated __init__ already raises TypeError: Config.__init__() got an unexpected keyword argument 'max_model_lne', so the filter converts a hard error into a wrong-but-green run; model and trace are explicit parameters, so the allow-list protects nothing. AST census over the shipped trees finds 8 direct LLMEngine(...) constructor sites and zero offending keywords at this HEAD (the earlier 12+12 / 56+26 counts are not reproducible).",
+      "files": [
+        "mini_vllm/engine/llm_engine.py:36",
+        "mini_vllm/engine/llm_engine.py:37",
+        "tests/test_engine_unknown_kwarg_rejected.py:1"
+      ],
+      "expected_effect": "0 tok/s, gate-inert: no timed byte moves, and the change is a deleted dict comprehension plus a dead import. Restores the native TypeError for every misspelled engine keyword.",
+      "risk": "mini_vllm/ is in GATE_TIMED_ROOTS, so the round has to be recorded as a gate-inert correctness landing with no gate burned. Any shipped call site that silently relied on the filter would start failing; the census says there is none, and the full suite plus a new call-site census test enforce it.",
+      "test_plan": "Four model-free tests in tests/test_engine_unknown_kwarg_rejected.py: unknown keyword raises TypeError naming it; known keyword and trace= reach Config.__post_init__ instead; no config_fields allow-list and Config(...) receives **kwargs directly; AST census of shipped call sites. Then the full suite."
+    },
+    {
+      "proposal_id": "112845-lane8-a320-ledger-row-shape",
+      "lane": "release engineering",
+      "class": "governance-arm",
+      "one_variable": "one new read-only arm (A320-ledger-row-schema, WARN) asserting per-row key presence: all 11 identity keys on every ledger row, and the 9-key measurement block all-or-none",
+      "ceiling": "1.0000",
+      "viable": true,
+      "abstain_reason": null,
+      "evidence": [
+        "benchmarks/ledger/084149.json:10",
+        "scripts/record_ledger.py:624",
+        "scripts/record_ledger.py:645",
+        "scripts/record_ledger.py:669",
+        "scripts/check_evidence.py:10634",
+        "scripts/check_evidence.py:108",
+        "scripts/check_evidence.py:19228",
+        "scripts/check_evidence.py:19282",
+        "scripts/check_evidence.py:31593"
+      ],
+      "finding": "Probe at HEAD: 1,245 ledger rows; the 11-key identity set is present on all 1,245, and the 9-key measurement set is complete on 1,228, absent on 16 and partial on exactly 1 (084149, a 15-key row that states perf_index 1.0 and none of the other 8 measurement keys). A shape-based exemption leaves the 16 lean rows clean and flags only 084149; a decision-based exemption would be 1,208 rows wide for 17 rows of need. Nothing enforces any of this today: A95 only binds run_id to the filename, A12_REQUIRED is applied to cited artifacts and never to the row, A315/A316 read only config/provenance, and ledger_integrity.py:45 requires nothing but a string run_id. Cost 0.065 s per 1,245-row pass.",
+      "files": [
+        "scripts/check_evidence.py:19342",
+        "scripts/check_evidence.py:31593",
+        "tests/test_check_evidence_ledger_row_schema.py:1"
+      ],
+      "expected_effect": "0 tok/s. One new read-only arm; at this HEAD it prints exactly 1 WARN (084149).",
+      "risk": "The archive is append-only, so the 084149 finding cannot be repaired by editing the row and would print one WARN on every future run unless accepted as a one-row erratum or baselined.",
+      "test_plan": "Synthetic tmp-ledger unit tests for each shape plus a real-archive counter assertion; one full check_evidence run to confirm ERRORS does not rise and WARNINGS rises by exactly 1."
+    }
+  ]
+}

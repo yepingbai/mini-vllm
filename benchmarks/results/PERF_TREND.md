@@ -7,7 +7,7 @@
 
 - 最近 accepted：`033005`，perf_index **1.100**
 - 累计 accepted 倍数（几何链乘，非端到端）：**2.837×**——11 版逐轮同轮 ABBA 比值连乘，非端到端 A/B；端点实测 2.01×（95% CI 1.90–2.11，gates/204001）
-- accepted / 总轮次：**11 / 1245**
+- accepted / 总轮次：**11 / 1246**
 - 最新 B1：**15.94 tok/s**；B8：**78.76 tok/s**；prefill512 TTFT：**902 ms**
 
 ## perf_index 曲线
@@ -1342,6 +1342,7 @@ TL 批的是 `lane7-030321-row-dependent-decode-panel-count`：把 `mini_vllm/la
 | 1243 | `084149` | 2026-12-15T09:19:41 | rejected | 1.000 | — → — | — → — | — → — | None/None | Zero-tok/s round: the approved unit is a documentation-truth correction in the closed-door registry, so there is no variable to measure and no gate to run. The correction itself is the deliverable, and it is falsifiable: each of the four re-checked rows was verified against source (mini_vllm/layers/attention.py mirror branch, mini_vllm/engine/model_runner.py kv mirror plan) or against an archived artifact (benchmarks/results/gates/121236/no_gate.json, benchmarks/results/gates/104154/no_gate.json, benchmarks/ledger/065005). Two rows (docs/CLOSED_DOORS.md #1 and #12) stated a closing reason that is no longer true; two more (#11 and the resolution paragraph) stated a number that does not match the archive while the conclusion holds. Full suite green with the gate directory absent, evidence audit PASS. |
 | 1244 | `094245` | 2026-12-15T10:22:10 | rejected | 1.000 | — → — | — → — | — → — | None/None | Zero-tok/s measurement-integrity round: bench_cpu's rate columns divided the raw clock while publishing a 3dp wall, so 14 of 34 shipped raw rows fail their own total_tok_s identity; the writer now rounds once and derives all three rates from the printed wall, with no gate run because bench_gate.py never imports bench_cpu. |
 | 1245 | `103629` | 2026-12-15T11:11:44 | rejected | 1.000 | — → — | — → — | — → — | None/None | README.md:374-375 quoted TTFT 37.6 s and e2e p99 76 s from the superseded S8 row 37630.01/76068.62 that 7b388d4d removed, overstating the report it links by 1.14x/1.34x; rewritten to the published percentiles (p50 32.9 s, p99 53.2 s, e2e p99 56.9 s) and to name the pinned 128x32=4096-token pool, with no timed byte changed and no gate run. |
+| 1246 | `112845` | 2026-12-15T12:06:10 | rejected | 1.000 | — → — | — → — | — → — | None/None | zero-tok/s release-safety round: unknown LLMEngine keywords were silently dropped by a fields(Config) allow-list; Config's generated __init__ now raises TypeError naming the keyword. No gate ran, perf_index 1.0 = NOT MEASURED, timed_path_untouched=false with a witness. |
 
 ## 读图规则
 
