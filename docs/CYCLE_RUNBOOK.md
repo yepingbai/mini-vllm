@@ -43215,3 +43215,96 @@ A319 的 `measurement_only_change` 这一轮**不申领**：它只授权 `benchm
 #### 7.420.H 时间盒披露
 
 锁在 **13:58** 前后取得（TTL 30 分钟，全程 heartbeat），这一轮同样**跑过了 10 分钟的时间盒**：超出的是整轮套件 + publish + 文档组 + 审计。套件那一段里**没有**并行跑任何门禁或微基准。**没有为了塞进时间盒而跳过任何一步**：红面是先冻结 HEAD 的 `llm_engine.py` 实跑出 5 failed 再换回；`timed_path_untouched=false` 是对着 `GATE_TIMED_ROOTS` 和 `git diff` 现看的；`changed_files` 是四次落盘之后现算的。
+
+### 7.421 cycle 214145（no_gate：请求里的孤立 UTF-16 代理对答 500，而 `README.md:172` 写的是 400）
+
+轮次号 `214145`，分支 `bench-dev-improved-214145-agent1`，base `95232118eec702b38770cc899fe82a3aa8cf59ee`（`prerelease`，135806 合并后的提交）。裁决 **`rejected`**（`no_gate` 约定：`perf_index 1.0` = **未测量**，`failure_reasons: []`，`b8_tok_s` 是 v011 冻结档水平而不是本轮测量，`ver=-`），`main` 未动（仍在 `882232ae`）。八条车道全部返回：押一条（l7，正确性/测试）、两条可行未批（l6 方法学-文档、l8 发布工程-校验臂）、五条主动弃权（l1 调度/批处理、l2 注意力/KV、l3 线性/GEMM、l4 内存/KV 池、l5 采样/分词）；TL 批**恰好一条**。
+
+#### 7.421.A 这一轮唯一变量
+
+**「一个请求里的文本在编码之前要不要先被 UTF-8 可编码性检查拦下」**——一个变量，落在**一个新模块级 helper** 加**三个入口**上：`mini_vllm/server/api_server.py`（`+32/-1`，其中 23 行是 helper 本体与 docstring）。改动只有三件事：
+
+```python
+def _refuse_unencodable_text(text: str, field: str) -> None:
+    try:
+        text.encode("utf-8")
+    except UnicodeEncodeError as error:
+        offending = text[error.start]
+        raise ValueError(
+            f"{field} is not valid UTF-8: lone surrogate at index {error.start} "
+            f"(U+{ord(offending):04X})"
+        ) from None
+```
+
+三处调用：`/v1/tokenize` 在 `prompts` 循环里（`:491-492`，单个与批量同门）、completions 的长度预检（`:551-555`，把原来那行 `length = len(prompt) if isinstance(prompt, list) else len(tokenizer.encode(prompt))` 拆成两半，`str` 分支先守卫再算长度、`list` 分支保持原样，这就是 diff 里那 **1 行删除**）、chat 在模板渲染之后编码之前（`:711`）。没有新状态码、没有新错误 envelope、没有新 handler、没有 pydantic validator：守卫抛的是**既有** `ValueError`，由**既有** handler `:867` 渲染成 400 `invalid_request_error`，body 就是 `str(exc)`。
+
+门禁路径这一轮**没有新增任何被计时的字节**：`mini_vllm/` 动了，但这三个门都只存在于 HTTP 层，而门禁根本不 import 这个模块（见 7.421.E）。
+
+#### 7.421.B 缺陷是实跑证出来的，不是读出来的
+
+在 vocab-128 的 `tests.tiny_model` + `create_app` + `TestClient(raise_server_exceptions=False)` 上：
+
+- `POST /v1/completions` 带 `{"prompt": "\ud800"}`（`json.dumps` 的 ASCII 转义，客户端切片切在 emoji 中间时就是这么发的）：**500**，body `{"error": {"message": "internal server error", "type": "server_error"}}`，服务端打一条 traceback；
+- 同一个值在 chat 的 `content`、chat 的 `content part`、`/v1/tokenize` 的单个与批量、completions 的批量、`stream: true`——**七种形状全部 500**；
+- 而真正的非 BMP 字符（`"\U0001F600"`，同一段文本里的合法 emoji）**仍然是 200**，逐字节不变。
+
+原因是两层错位：`json.loads` 接受 `"\ud800"` 并产出一个装着未配对代理的 `str`（pydantic 只检查「是 str」），而 HF fast tokenizer 对这种 `str` 抛的是 **`TypeError`**，不是 `ValueError`——于是它绕过了 `:867` 的 400 handler，落到 `:880-890` 的 catch-all，答 500 `server_error` 并 `logger.exception` 一条与客户端无关的栈。`README.md:172` 把「invalid parameters」写成 400，所以这是**文档承诺与实现不一致**，不只是「错误码不够好看」：OpenAI 客户端对 500 是**带退避重试**的，而这个 body 永远不会成功，重试是在放大一个纯客户端错误。
+
+红面是**实跑**过的，且用的是**未改动的 base 源字节**（`git show 95232118:mini_vllm/server/api_server.py` 的字节放回原地、**没有** stash，只新增测试模块）：`logs/red_step2.log` = **8 failed, 1 passed in 0.78s**（唯一绿的那支是合法 emoji 的对照，它必须红绿都绿）；打上补丁后 `logs/green_step2.log` = **9 passed**。邻域回归 `logs/api_neighbours.log` = **53 passed**（`test_api_server.py` + `test_api_server_fatal_stream.py` + 新模块）。
+
+#### 7.421.C 这一轮的「正确性」是模型无关的
+
+新增 `tests/test_api_server_lone_surrogates.py`（**128 行、9 支用例**，模块级 `client` fixture 由 `tests.test_api_server.make_engine` + `create_app` 造，`_post` 一律用 `json.dumps` 的 ASCII 转义发 body）：
+
+1. `test_completions_refuses_lone_surrogate_with_400`：参数化 `["\ud800", "\udc00", "hi \ud83d"]` 三支（高代理、低代理、文本中间夹一个孤立高代理）——三支都断言 400、`error.type == "invalid_request_error"`、消息里带 `not valid UTF-8` 与那个 `U+XXXX`；
+2. `test_completions_refuses_lone_surrogate_in_a_batch`：批量里只有一个坏元素也必须整批拒绝，而不是过一半；
+3. `test_completions_refuses_lone_surrogate_with_stream_before_any_sse`：`stream: true` 时**在第一条 SSE 之前**就拒——断言响应是 JSON（不是 `text/event-stream`）、没有 `data:` 帧，也就是「不能先发 200 再炸」；
+4. `test_chat_refuses_lone_surrogate_in_content` 与 `test_chat_refuses_lone_surrogate_in_a_content_part`：`messages[0].content` 是字符串、是 part 列表两种形状都拒（后者走的是模板渲染，所以验证的是 `:711` 那道门，不是协议层）；
+5. `test_tokenize_refuses_lone_surrogate_both_shapes`：`/v1/tokenize` 单个与批量都拒；
+6. `test_valid_non_bmp_text_still_succeeds`：真正的 `"\U0001F600"` 仍然 200、token id 与改前相同——**这支在改前也是绿的**，它是防「把合法 emoji 一起拒掉」的对照。
+
+注意一个 Python 事实：`"\ud83d\ude00"` 在 Python 字符串里是**两个码点**（不是 surrogate pair 的合法形式），它同样不可 UTF-8 编码、同样该拒；合法的 emoji 只有 `"\U0001F600"` 这一种写法。所以测试里「合法」那一支用的是真字符，不是转义对——否则测的就是另一件事了。
+
+#### 7.421.D 八条车道：为什么批「孤立代理对 400」而不是另外两条可行的
+
+8/8 返回，五条弃权、两条可行未批：
+
+1. **调度/批处理（弃权）**：车道把 `schedule` 与 `postprocess` 的尾巴逐段重测：0.0035 ms + 0.0167 ms，合起来对 `perf_index` 是 **1.000075**，比单例门限 1.0927 低四个数量级，也在 A/A 空档 0.969–1.029 里面。任何改动都测不出来，所以主动弃权而不是拿它凑一条记录。
+2. **注意力/KV（弃权）**：车道做了**上界**实验而不是微优化——把 attention 整个删掉（100% deletion）能到 **1.03926**，仍然低于单例门限 1.0927。也就是「就算把整层变成空的，这一轮也过不了」；hips 之上的任何真实改动都只会更小。
+3. **线性/GEMM（弃权）**：`linear.py` 的面板计划缓存键在门禁形状下**不可达**（panel-plan cache 的键由 `(M, K, N, threads)` 组成，而门禁的三个 M 值各自只有一个 K/N/线程组合），严格 xfail 钉在 `tests/test_linear_panel_plan_cache.py:152-176`；12 点扫掠的最小值 **74.0 ms**（M=8）已经贴着 65 GB/s 的读墙，所以 cache key 省不下任何可测的东西。
+4. **内存/KV 池（弃权）**：门禁三个计分用例只碰了池的 40/256 块，`blocks_needed=0` 在 b1/b8/prefill 三处都成立（池从来不是瓶颈）；镜像 stride 在 144/152/160/176 上是 9/9/8/**7** 行，跨过 176 会把镜像对全部 8 条序列关掉——这是净负，不是优化。
+5. **采样/分词（弃权）**：车道交了一个**闭合的 14 项**采样/detok 缺陷普查（每一项都验过可达性），结论是尾部支持集问题最多给 **1.0043**，且 210 支相关测试全绿——所以没有可测的东西，也没有可证的东西。
+6. **方法学（可行未批）**：`BENCHMARK.md:193` 与同一页的 `:207`、`:330` 三处口径不一致，根因是 `benchmarks/bench_cpu.py:931` 的扫掠只跑 `(8, 32)` 两个线程数，所以 `:193` 那句「线程数扫过」是过度陈述。可行，但**纯文档**：这一轮不能再带第二条单位。
+7. **正确性/测试（本轮批准）**：见 7.421.A–C。
+8. **发布工程（可行未批）**：`scripts/check_evidence.py:287-290` 的 B4 臂与 `:295-300` 的 B5 臂各自只看一种形状，A243 那条在 `:25057` 是**恰好为真**才触发（现存 15 行 `timed_path_untouched: false` 里只有 2 行非 parity），所以一条 A320 形状臂能补上一个真实盲区——但它在 1,214 个门禁目录里 **0 命中**，且要重钉 **15** 个 fixture，第一跑还会永久抬告警总数。正确，但代价与收益不匹配。
+
+**为什么批第 7 条**：它是本轮唯一一条**客户端可见、两种传输面同一个答案**、且红→绿能在 0.8 秒内证完的单位（七种形状 500 → 400，合法 emoji 不变）。单变量、三个门的同一处判断、对合法请求逐字节惰性、不需要 A319。第 6、8 条可行但一条是文档账、一条要动 15 个 fixture 并永久改一个被盯着的告警数；第 1–5 条按各自的第一手探针都证明「这一轮没有门禁可见的变量」。
+
+#### 7.421.E 为什么 `timed_path_untouched` 写 `false`，以及这一轮不碰 A319
+
+`mini_vllm/` 在 `GATE_TIMED_ROOTS` 里，本轮 `mini_vllm/server/api_server.py` 真的动了（`+32/-1`），所以 `timed_path_untouched` 只能写 **`false`**——写 `true` 就是假话，而 A243 正是拿这句话和 `perf_index` 对账。这不是新形态：树里已有 15 行 `no_gate.json` 写 `false`，其中 13 行是 parity、2 行不是。见证件是 `benchmarks/results/gates/214145/timed_path_proof.json`，记 `timed_path_intersection: ["mini_vllm/server/api_server.py"]`、`measured: false`、逐文件 `+/-` 与理由，以及三条惰性论证：**(1)** 门禁**不 import** 这个模块（`scripts/run_gate.py:38` 起的是 `benchmarks/bench_gate.py`，后者在进程内驱动 `AsyncLLMEngine`；本轮用可解析的 argv 亲自验过：import 完 `bench_gate` 后 `mini_vllm.server.api_server` **不在** `sys.modules`，`mini_vllm.server.cli` 也不在——它是全树唯一 import api_server 的模块，在 `mini_vllm/server/cli.py:100`——而 `mini_vllm.llm_engine` 在）；**(2)** 三个门都只读一个字符串、`str.encode` 是 C 层常数时间、不留下任何活过调用的分配；**(3)** completions 那道门是**折进**既有的 `len(tokenizer.encode(prompt))` 预检里，不是新增一次编码，tokenize 与 chat 各只多一次对「本来就要编码的那个串」的编码。没有新 kernel、新分配、新配置默认。
+
+A319 的 `measurement_only_change` 这一轮**不申领**：它只授权 `benchmarks/bench_cpu.py`（`scripts/check_evidence.py:24612`），而本轮动的是 `mini_vllm/` 下的文件，前提不成立，所以诚实形态就是 `timed_path_untouched=false` + 见证件。
+
+#### 7.421.F 这一轮**没做**什么
+
+- **没跑门禁、没重跑任何 benchmark 层**：`benchmarks/results/summary.csv` 与 `RESULTS.md` 保持原字节，A185 那批原始 trace 告警与 `benchmarks/results/RESULTS.md:107` 的 `28.49` 原地留着（`28.49` 不是错的：它等于 `summary.csv:16` 的 S6on `out_tok_s`，本轮再核一次仍然如此）。所以 `perf_index` 是**未测量**，不是「持平」。
+- **没有 `ver`**：合法请求的引擎行为等级没变，所以 `ver=-`。
+- **守卫在请求入口，不在 tokenizer 层**：直接调 `tokenizer.encode("\ud800")` 仍然抛 `TypeError`。这是有意的（tokenizer 不该知道 HTTP 的 400 契约），记在这里而不是声称「全树已收」；`AsyncLLMEngine.generate` 带同一个字符串的地面入口本轮**没有**加守卫。
+- **只收 UTF-8 可编码性，不收其他「格式合法但语义怪」的文本**：例如 `\x00`、超长 prompt、BOM——它们能编码，不在这一轮的变量里。
+- **一条携带项刻意没有重提**：`README.md:363` / `BENCHMARK.md:337` 的陈旧 `3,849 → 467 ms (8.2×)`（根因 `benchmarks/make_report.py:930/:937`）已经记过，本轮**没有再开一条**；`benchmarks/results/RESULTS.md:107` 的 `28.49` **不是**缺陷（上一轮已证伪为误读），本轮也不重复。
+- **其余六条单位一行没动**：调度尾部、attention 100%-deletion 上界、panel-plan cache key、KV 池 40/256 与镜像 stride 脊线、采样尾部普查、`BENCHMARK.md:193` 线程口径、A320 形状臂——全部记进 `deferred_findings`（7 条，逐条带 `why_not_now`）。
+
+#### 7.421.G 最终字节上的套件、文档组与审计
+
+- 整轮套件（A6：跑的时候 `benchmarks/results/gates/214145/` **不在树上**）：``5155 passed, 1 xfailed, 1 warning in 1334.29s (0:22:14)``，`0 failed`、`0 errors`。基线是 135806 的 5146 passed + 1 xfailed；本轮**新增**一支模块 9 支用例，读数应从 5146 抬到 **5155**（`5146 + 9`）。
+- 文档组：**89 passed**（最后一次 publish 之后），只钉通过数、不钉秒数也不钉次数。
+- 审计：最终字节上 ``**ERRORS: 0 (0 baselined, 0 new); WARNINGS: 529; RESULT: PASS**``，日志里 `214145` 出现 **0** 次；`scripts/evidence_baseline.json` 一个字节没动。
+- 告警总数与上一轮（529）的关系：``总数与上一轮**相同**（529），本轮新增的 5 个门禁件、1 行账本与 9 个派生件**没有**引入任何新告警——`scripts/evidence_baseline.json` 未动，也没有改任何既有 `.md` 的行数（`docs/CYCLE_RUNBOOK.md` 只追加本节）。``
+- `changed_files` 登记 **18** 条，由 `git diff --name-status <base>` 加 `git ls-files --others --exclude-standard` **现算**（四个门禁件 + 账本 + 文档都落盘之后才算）；`approved.landed.files` 是它的子集。
+- 沿用两个形状：`proposals_decision.json` 的 `approved` 写成对象、`pytest.json` 写成平铺；`one_variable` 在两份拷贝里**逐字相同**（由同一个脚本从 decision 里取，不是手抄两遍）。
+- **编号冲突披露**：`prerelease` 上最后一节是 **7.420**，所以本轮写 **7.421**；但 `bench-dev-improved-194855-agent1`、`-183112-agent1`、`-205141-agent1` 三条**未合并**分支各自也写了 `7.421`——本节与它们**没有**共同祖先内容上的依赖，合并时按 arrival 顺序重编号即可（本文件是 append-only、且被行号引用，所以不预先留空号）。
+
+#### 7.421.H 时间盒披露
+
+锁在 **21:51** 前后取得（TTL 30 分钟，全程 heartbeat），这一轮同样**跑过了 10 分钟的时间盒**：超出的是整轮套件（约 22 分钟）+ publish + 文档组 + 审计。套件那一段里**没有**并行跑任何门禁或微基准。**没有为了塞进时间盒而跳过任何一步**：红面是用 base 源字节实跑出 8 failed 再换回；`timed_path_untouched=false` 是对着 `GATE_TIMED_ROOTS` 和 `git diff` 现看的；`changed_files` 是全部落盘之后现算的。

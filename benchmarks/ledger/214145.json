@@ -1,0 +1,49 @@
+{
+  "schema_version": 1,
+  "run_id": "214145",
+  "created_at": "2026-12-15T22:16:09+0800",
+  "branch": "bench-dev-improved-214145-agent1",
+  "proposal_id": "214145-l7-lone-surrogate-400",
+  "agent": "agent1",
+  "tl_approval": "APPROVED:214145-l7-lone-surrogate-400",
+  "tl_signoff": "REJECTED",
+  "decision": "rejected",
+  "reason": "a JSON body may carry an unpaired UTF-16 surrogate (json.loads accepts \"\\ud800\", and that is exactly what a JS client emits when it slices an emoji), which the fast tokenizer cannot UTF-8-encode and answers with TypeError, so it bypassed the ValueError 400 handler and the catch-all returned 500 server_error with a traceback for all seven request shapes while README.md:172 documents 400; fixed by one UTF-8-encodability guard applied at the three doors that encode request text (tokenize, completions preflight, chat template prompt) raising the ValueError the existing handler already answers; real non-BMP text stays 200 byte for byte; no gate, perf_index 1.0 = NOT MEASURED",
+  "notes": "Red/green first-hand: logs/red_step2.log 8 failed 1 passed on base 95232118 source bytes with only the new module added (no stash, no reset), logs/green_step2.log 9 passed, neighbouring API suites 53 passed. Full suite 5155 passed, 1 xfailed, 1 warning in 1334.29s with benchmarks/results/gates/214145 absent from the tree (A6 order); baseline 5146 + 9 new cases. changed_files is recomputed on git after the first publish and the gate artifacts are rebuilt, so the shipped list covers the derived artifacts too.",
+  "kind": "no_gate",
+  "config": null,
+  "provenance": null,
+  "rounds": null,
+  "model": {
+    "path": null,
+    "sha256": null
+  },
+  "gate_artifact": "benchmarks/results/gates/214145/no_gate.json",
+  "perf_index": 1.0,
+  "candidate": null,
+  "baseline": null,
+  "metrics": null,
+  "accuracy": {
+    "passed": null,
+    "exact": null,
+    "total": null,
+    "token_agreement": null,
+    "mode": null,
+    "git_commit": null,
+    "model_sha256": null,
+    "golden_sha256": null,
+    "invalid_token_ids": null
+  },
+  "failure_reasons": [],
+  "gates": {
+    "G0_scope": true,
+    "G1_tests": true,
+    "G2_accuracy": false,
+    "G3_performance": false,
+    "G4_reproducibility": null,
+    "G5_review": false,
+    "G6_merge": false
+  },
+  "main_touched": false,
+  "gate_duration_s": null
+}

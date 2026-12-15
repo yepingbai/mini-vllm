@@ -177,6 +177,30 @@ def _authorize(request: Request, api_key: str | None) -> bool:
     return header.split(" ", 1)[1].strip() == api_key
 
 
+def _refuse_unencodable_text(text: str, field: str) -> None:
+    """Refuse text Python cannot UTF-8-encode, i.e. a lone UTF-16 surrogate.
+
+    ``json.loads`` accepts the escape ``"\\ud800"`` and produces a ``str`` that
+    holds an unpaired surrogate -- which is exactly what a JavaScript client
+    sends when it slices a string in the middle of an emoji -- and pydantic
+    only checks that the value is a ``str``.  The fast tokenizer cannot encode
+    such a string at all and raises ``TypeError``.  ``TypeError`` is not a
+    ``ValueError``, so before this guard a pure client input error bypassed the
+    400 handler and the catch-all handler answered 500 "internal server error",
+    which every OpenAI client retries with backoff even though the body can
+    never succeed.  Valid non-BMP text (a real emoji) encodes fine and is
+    untouched, byte for byte.
+    """
+    try:
+        text.encode("utf-8")
+    except UnicodeEncodeError as error:
+        offending = text[error.start]
+        raise ValueError(
+            f"{field} is not valid UTF-8: lone surrogate at index {error.start} "
+            f"(U+{ord(offending):04X})"
+        ) from None
+
+
 def _apply_chat_template(
     tokenizer,
     messages: list[ChatMessage],
@@ -464,6 +488,8 @@ def create_app(
     async def tokenize(body: TokenizeRequest):
         batch = not isinstance(body.prompt, str)
         prompts = list(body.prompt) if batch else [body.prompt]
+        for prompt in prompts:
+            _refuse_unencodable_text(prompt, "prompt")
         encoded = [tokenizer.encode(p, add_special_tokens=body.add_special_tokens) for p in prompts]
         # The response shape follows the request shape, not the prompt count: a
         # one-element batch must stay a batch, otherwise it is indistinguishable
@@ -522,7 +548,11 @@ def create_app(
                             f"[0, {vocab_size})"
                         ),
                     )
-            length = len(prompt) if isinstance(prompt, list) else len(tokenizer.encode(prompt))
+            if isinstance(prompt, str):
+                _refuse_unencodable_text(prompt, "prompt")
+                length = len(tokenizer.encode(prompt))
+            else:
+                length = len(prompt)
             # A zero-token prompt can only fail later, inside the engine, after
             # StreamingResponse has already sent a 200 status line.  Refuse it
             # here instead, with the engine's own message, so both transports
@@ -678,6 +708,7 @@ def create_app(
         prompt_text = _apply_chat_template(
             tokenizer, body.messages, body.chat_template_kwargs
         )
+        _refuse_unencodable_text(prompt_text, "prompt")
         prompt_ids = tokenizer.encode(prompt_text, add_special_tokens=False)
         if not prompt_ids:
             raise HTTPException(status_code=400, detail="the chat template produced an empty prompt")

@@ -1,0 +1,50 @@
+{
+ "run_id": "214145",
+ "base_sha": "95232118eec702b38770cc899fe82a3aa8cf59ee",
+ "branch": "bench-dev-improved-214145-agent1",
+ "filed": [
+  "214145-l1-abstain-schedule-tail-below-mde",
+  "214145-l2-abstain-attention-ceiling",
+  "214145-l3-abstain-panel-plan-unreachable",
+  "214145-l4-abstain-pool-never-binding",
+  "214145-l5-abstain-sampling-census-closed",
+  "214145-l6-s8-scenario-row-wrong-sweep",
+  "214145-l7-lone-surrogate-400",
+  "214145-l8-passed-without-gate"
+ ],
+ "lane_count": 8,
+ "approved": {
+  "id": "214145-l7-lone-surrogate-400",
+  "lane": "api-server (lane 7)",
+  "reason": "Approved because it is the only filing this round whose red face is a response a client actually receives wrong today, and because its blast radius is one helper plus three call sites in one file, with an existing error path doing the answering. The defect is a vocabulary gap between two layers: json.loads accepts the escape \"\\ud800\" and produces a str holding an unpaired surrogate (exactly what a JavaScript client emits when it slices a string in the middle of an emoji, and what a Python client produces when it does the same), pydantic only checks that the value is a str, and the fast tokenizer cannot encode it at all -- it raises TypeError. api_server.py:835-837 maps ValueError to a 400 invalid_request_error envelope, and TypeError is not a ValueError, so the request fell through to api_server.py:849-856 and answered 500 server_error with a logged traceback. That is the worst shape a permanent input error can take: every OpenAI client retries a 5xx with backoff, so a body that can never succeed is retried forever, while README.md:172 documents that invalid parameters answer 400. The lane reproduced it on HEAD with the real Qwen3 tokenizer for all seven request shapes (completions single/batch/stream, chat content, chat content part, tokenize single/batch -> seven 500s) and confirmed the boundary is tight: a genuine non-BMP character answers 200 both raw and as a JSON-escaped pair that parses to one code point. The fix restores the documented contract without inventing a new one -- the predicate is only 'the text we hand to the tokenizer must be UTF-8-encodable', which Python itself decides -- and it adds nothing to any successful response. It is verifiable hermetically: the toy tokenizer from tests/tiny_model.py already raises the same TypeError, so the new module is red on the base bytes and green after the three call sites, with no model download and no engine step. The other filings are held on their own merits. l6 is a true documentation error (benchmarks/BENCHMARK.md:193 advertises an S8 concurrency climb to 64 plus a num_kvcache_blocks sweep that benchmarks/bench_cpu.py:931 never performs, and the same page contradicts it at :207 and :330) but docs-only, and the same lane re-derived two carried claims in the process: the stale '3,849 -> 467 ms (8.2x)' is real (summary.csv gives 4,241.09/490.13 = 8.65x) but its root cause is make_report.py, not prose, and RESULTS.md:107's 28.49 is NOT stale -- it is exactly summary.csv:16's S6on out_tok_s. l8 is a genuine validator hole (a no_gate record may self-declare gate_invoked:false and claim passed; three synthetic shapes are green today, and the proposed A320 arm reds all three with 0 hits across 1214 dirs) but it needs 15 fixture re-pins and belongs in a validator round of its own, not strapped to this one. l1-l5 abstained with first-hand arithmetic (schedule tail 1.000075 index, attention 100%-deletion 1.03926, panel plan already the 12-point scan minimum, pool never binding at 40/256 blocks, sampling tail <= 1.0043 with a closed 14-item defect census), so the round is a zero-tok/s correctness round and no gate was run.",
+  "landed": {
+   "files": [
+    "mini_vllm/server/api_server.py",
+    "tests/test_api_server_lone_surrogates.py"
+   ]
+  },
+  "one_variable": "Request text that Python cannot UTF-8-encode is refused with 400 before any tokenizer sees it: a shared `_refuse_unencodable_text` helper turns a lone UTF-16 surrogate into the ValueError the 400 handler already maps to `invalid_request_error`, at the three doors that encode request text (`/v1/tokenize`, the completions preflight, and the chat template prompt), with one message naming the field, the index and the code point. Nothing else changes: no sampling parameter, temperature / top-k / top-p / penalty / ban / seed, no scheduler, engine, KV or mirror path, no response shape for a legal request, no HTTP field, default, threshold, timeout or benchmark input; valid non-BMP text (a real emoji) encodes fine and keeps answering byte-identically.",
+  "scope_narrowed_from_filing": {
+   "filed": "refuse non-UTF-8-encodable request text with 400 instead of masking the tokenizer TypeError as 500",
+   "landed": "the same one variable, implemented as one helper called at the three doors that encode request text, raising the ValueError the existing 400 handler already answers, so no new status code, envelope or handler is introduced",
+   "why": "a new exception type or a pydantic-level validator would have changed the error path itself (the validation handler answers 422, not the OpenAI 400 envelope), which is a second variable; reusing the ValueError path keeps the round to 'which inputs are refused'."
+  }
+ },
+ "viable_not_approved": [
+  "214145-l6-s8-scenario-row-wrong-sweep",
+  "214145-l8-passed-without-gate"
+ ],
+ "abstained": [
+  "214145-l1-abstain-schedule-tail-below-mde",
+  "214145-l2-abstain-attention-ceiling",
+  "214145-l3-abstain-panel-plan-unreachable",
+  "214145-l4-abstain-pool-never-binding",
+  "214145-l5-abstain-sampling-census-closed"
+ ],
+ "timed_path_untouched": false,
+ "timed_path_note": "mini_vllm/server/api_server.py is inside GATE_TIMED_ROOTS, so timed_path_untouched is false by construction; the witness (timed_path_proof.json) records that the gate never imports this module: it drives AsyncLLMEngine in process.",
+ "one_variable": "Request text that Python cannot UTF-8-encode is refused with 400 before any tokenizer sees it: a shared `_refuse_unencodable_text` helper turns a lone UTF-16 surrogate into the ValueError the 400 handler already maps to `invalid_request_error`, at the three doors that encode request text (`/v1/tokenize`, the completions preflight, and the chat template prompt), with one message naming the field, the index and the code point. Nothing else changes: no sampling parameter, temperature / top-k / top-p / penalty / ban / seed, no scheduler, engine, KV or mirror path, no response shape for a legal request, no HTTP field, default, threshold, timeout or benchmark input; valid non-BMP text (a real emoji) encodes fine and keeps answering byte-identically.",
+ "tl_approval": "APPROVED:214145-l7-lone-surrogate-400",
+ "tl_signoff": "REJECTED",
+ "turn": 1
+}

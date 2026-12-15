@@ -1,0 +1,30 @@
+{
+ "schema": "timed-path-proof/1",
+ "run_id": "214145",
+ "base_sha": "95232118eec702b38770cc899fe82a3aa8cf59ee",
+ "timed_path_untouched": false,
+ "measured": false,
+ "perf_index": 1.0,
+ "timed_path_intersection": [
+  "mini_vllm/server/api_server.py"
+ ],
+ "diff_numstat": {
+  "mini_vllm/server/api_server.py": {
+   "why": "+32/-1: one new module-level helper `_refuse_unencodable_text` at :180-203 (a `try: text.encode(\"utf-8\")` / `except UnicodeEncodeError` that raises a `ValueError` naming the field and the index), one two-line loop at the `/v1/tokenize` door (:491-492), one replacement of the completions length preflight at :551-555 (`if isinstance(prompt, str): guard; length = len(tokenizer.encode(prompt))` / `else: length = len(prompt)`) which is the single deleted line plus its replacement, and one call at the chat door (:711). Every other line of create_app is untouched; no handler, route, schema or default changes.",
+   "added": 32,
+   "removed": 1
+  },
+  "tests/test_api_server_lone_surrogates.py": {
+   "why": "+128/-0: one new test module (9 cases) that builds create_app over the shared tiny fixture in tests/test_api_server.py and drives it with TestClient; outside every timed root.",
+   "added": 128,
+   "removed": 0
+  }
+ },
+ "why_inert": [
+  "The gate does not import this module at all, so the edited bytes never execute during a gate run: scripts/run_gate.py:38 launches benchmarks/bench_gate.py, which drives AsyncLLMEngine in process -- engine.generate at :254 with SamplingParams(temperature=0.0, max_tokens=8, ignore_eos=True) and the batch loop at :152 -- and no benchmark module touches the HTTP layer. Verified first-hand on this tree with parseable argv: after importing benchmarks/bench_gate.py, 'mini_vllm.server.api_server' is absent from sys.modules, 'mini_vllm.server.cli' is absent as well (it is the only module that imports api_server, at mini_vllm/server/cli.py:100), and 'mini_vllm.llm_engine' is present. The witness still reports timed_path_untouched false because mini_vllm/ is inside GATE_TIMED_ROOTS and the file is under it -- the field is about the tree, not about reachability, and a false there with a non-empty intersection is the legal shape A243 accepts.",
+  "The guard is a pure function of one string and runs before any work: `str.encode` is C-level and constant time for the fixture-sized prompts, it allocates nothing that survives the call, and it is reached only after `_authorize`, pydantic validation and (for chat) the template render. For every input the gate's engine path could produce it either does not run (no HTTP) or returns immediately after a successful encode of a plain-ASCII prompt.",
+  "No second pass, no extra work per token and no new mode entry: the tokenize door adds one linear-time encode over the prompt string it is about to encode anyway, the completions door folds the guard into the existing `len(tokenizer.encode(prompt))` preflight instead of adding a call, and the chat door adds one encode of the templated prompt before the existing `tokenizer.encode(...)`. No sampling parameter, scheduler, KV or mirror path, no include_usage tail chunk, no HTTP field, default, threshold, timeout or benchmark input is touched.",
+  "Graded accuracy cannot move for the same structural reason: benchmarks/check_accuracy.py drives the engine, not the server, and the fix consumes no logits and emits no token -- it only turns an infinite client-side retry loop into one 400.",
+  "Cost: not measured in place because the code path is not on the measured path; the round runs no gate, so perf_index 1.0 in no_gate.json means NOT MEASURED, not 'flat'. The measured red/green evidence for the defect itself is logs/red_step2.log (8 failed, 1 passed against the base source bytes with only the new test module added) and logs/green_step2.log (9 passed)."
+ ]
+}

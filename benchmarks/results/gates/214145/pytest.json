@@ -1,0 +1,33 @@
+{
+ "passed": 5155,
+ "failed": 0,
+ "errors": 0,
+ "skipped": 0,
+ "xfailed": 1,
+ "baseline": 5146,
+ "raw": "5155 passed, 1 xfailed, 1 warning in 1334.29s (0:22:14)",
+ "command": "python -m pytest -q",
+ "duration_s": 1334.29,
+ "new_tests": 9,
+ "note": "full suite on the round's final code bytes with benchmarks/results/gates/214145 absent from the tree (A6 order); the gate directory was created only after this run finished. Baseline 5146 is the parent prerelease 95232118 reading (5146 passed + 1 xfailed, i.e. 5147 collected outcomes); this round adds one module with 9 cases and removes none, so 5146 + 9 = 5155 passed is the expected reading and what the run reports, with the same single xfail.",
+ "artifact": "benchmarks/results/gates/214145/pytest.json",
+ "gate_dir_absent": true,
+ "published": {
+  "final_head": "95232118eec702b38770cc899fe82a3aa8cf59ee",
+  "final_tree": "3aa5f1216c076d5a91b2ce2efda8ceab9ca3cc15",
+  "refs_containing": [
+   "refs/heads/bench-dev-improved-171545-agent1",
+   "refs/heads/bench-dev-improved-183112-agent1",
+   "refs/heads/bench-dev-improved-194855-agent1",
+   "refs/heads/bench-dev-improved-205141-agent1",
+   "refs/heads/bench-dev-improved-214145-agent1",
+   "refs/heads/prerelease",
+   "refs/remotes/origin/bench-dev-improved-171545-agent1",
+   "refs/remotes/origin/bench-dev-improved-183112-agent1",
+   "refs/remotes/origin/bench-dev-improved-194855-agent1",
+   "refs/remotes/origin/bench-dev-improved-205141-agent1",
+   "refs/remotes/origin/prerelease"
+  ],
+  "contract": "run-tree-sha/1"
+ }
+}

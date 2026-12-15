@@ -1,0 +1,140 @@
+{
+ "cycle": "214145",
+ "run_id": "214145",
+ "kind": "no_gate",
+ "branch": "bench-dev-improved-214145-agent1",
+ "base_sha": "95232118eec702b38770cc899fe82a3aa8cf59ee",
+ "approved_proposal": "214145-l7-lone-surrogate-400",
+ "decision": "rejected",
+ "passed": false,
+ "perf_index": 1.0,
+ "b8_tok_s": 78.7643590802359,
+ "b8_basis": "unchanged; the accepted v011 level = benchmarks/results/versions/v011/manifest.json cases.decode_b8.candidate (78.7643590802359 tok/s). No gate was run this round, so this is the frozen version's number, not a measurement.",
+ "one_variable": "Request text that Python cannot UTF-8-encode is refused with 400 before any tokenizer sees it: a shared `_refuse_unencodable_text` helper turns a lone UTF-16 surrogate into the ValueError the 400 handler already maps to `invalid_request_error`, at the three doors that encode request text (`/v1/tokenize`, the completions preflight, and the chat template prompt), with one message naming the field, the index and the code point. Nothing else changes: no sampling parameter, temperature / top-k / top-p / penalty / ban / seed, no scheduler, engine, KV or mirror path, no response shape for a legal request, no HTTP field, default, threshold, timeout or benchmark input; valid non-BMP text (a real emoji) encodes fine and keeps answering byte-identically.",
+ "reason": "Zero-tok/s correctness round on one request contract the endpoint documents and then breaks for a specific input class. A JSON body may carry an unpaired UTF-16 surrogate: json.loads accepts the escape \"\\ud800\" and produces a str holding a lone surrogate, which is exactly what a JavaScript client emits when it slices a string in the middle of an emoji, and pydantic only checks that the value is a str. The fast tokenizer cannot encode such a string at all -- tokenizer.encode raises TypeError -- and mini_vllm/server/api_server.py:835-837 maps only ValueError to the documented 400 invalid_request_error envelope, so the request fell through to the catch-all handler at :849-856 and answered 500 server_error with a logged traceback. That is the worst shape a permanent input error can take: every OpenAI client retries a 5xx with backoff, so a body that can never succeed is retried forever, while README.md:172 documents that invalid parameters answer 400. The lane reproduced it on HEAD for all seven request shapes (completions single, batch and stream=true; chat content and chat content part; tokenize single and batch), and the boundary is tight: a genuine non-BMP character answers 200 both raw and as a JSON-escaped pair that parses to one code point. The fix is one predicate -- the text handed to the tokenizer must be UTF-8-encodable -- applied at the three doors that encode request text (:467 tokenize, :525 completions preflight, :681 chat template prompt), raising the ValueError the existing 400 handler already answers. It adds nothing to any successful response and no new status code, envelope or handler. No measured byte moves: the gate drives AsyncLLMEngine in process (benchmarks/bench_gate.py) and never imports mini_vllm.server.api_server, and no gate was run this round, so perf_index 1.0 means NOT MEASURED, not 'flat'.",
+ "changed_files": [
+  "benchmarks/ledger/214145.json",
+  "benchmarks/results/dashboard/dashboard.json",
+  "benchmarks/results/dashboard/index.html",
+  "benchmarks/results/dashboard/ledger-index.json",
+  "benchmarks/results/dashboard/live-cycles-data.js",
+  "benchmarks/results/dashboard/live.html",
+  "benchmarks/results/figs/perf_trend.svg",
+  "benchmarks/results/gate_registry.json",
+  "benchmarks/results/GATE_REGISTRY.md",
+  "benchmarks/results/gates/214145/no_gate.json",
+  "benchmarks/results/gates/214145/proposals_decision.json",
+  "benchmarks/results/gates/214145/proposals.json",
+  "benchmarks/results/gates/214145/pytest.json",
+  "benchmarks/results/gates/214145/timed_path_proof.json",
+  "benchmarks/results/PERF_TREND.md",
+  "docs/CYCLE_RUNBOOK.md",
+  "mini_vllm/server/api_server.py",
+  "tests/test_api_server_lone_surrogates.py"
+ ],
+ "timed_path_untouched": false,
+ "timed_path_intersection": [
+  "mini_vllm/server/api_server.py"
+ ],
+ "timed_path_proof": "benchmarks/results/gates/214145/timed_path_proof.json",
+ "defect_provenance": {
+  "proposal_id": "214145-l7-lone-surrogate-400",
+  "source": "mini_vllm/server/api_server.py:835-837 and :849-856 (the two handlers) plus the three encode doors at :467, :525 and :681; the asymmetry is readable in the source and reproducible over HTTP without any measurement (logs/red_step2.log, logs/green_step2.log).",
+  "defect": [
+   "mini_vllm/server/api_server.py:835-837 registers a ValueError handler that answers 400 with the OpenAI `{\"error\": {...}}` envelope; :849-856 is the catch-all, which answers 500 `server_error` and logs the exception. TypeError is not a ValueError, so a TypeError raised by the tokenizer is answered as a server fault.",
+   "The three doors that hand request text to the tokenizer all let that TypeError escape: :467 encodes every prompt of /v1/tokenize in a list comprehension, :525 encodes a string prompt for the completions preflight, and :681 encodes the rendered chat template. None of them validates the text first, and pydantic cannot: mini_vllm/server/protocol.py types prompt/content as a plain `str`, which happily holds a lone surrogate.",
+   "The input class is not exotic: Python's json.loads accepts the escape \"\\ud800\" and returns a one-character str with code point 0xD800, so any client that slices a string mid-astral-character and serialises it with json.dumps (or JavaScript's JSON.stringify, which emits exactly that escape for half an emoji) produces such a body. `\"\\ud800\".encode(\"utf-8\")` raises UnicodeEncodeError ('surrogates not allowed'), which is why the tokenizer refuses it.",
+   "Red face first-hand on this tree with the real Qwen3 tokenizer and TestClient(raise_server_exceptions=False), before any source edit (logs/red_step2.log, only the new test module added to the base bytes): eight of nine cases fail with 500, one passes. The failures are behavioural, not import errors: completions prompt=\"\\ud800\" -> 500 with TypeError 'TextEncodeInput must be Union[TextInputSequence, ...]' raised in tokenization_utils_tokenizers.py via api_server.py:525, and the same for a batch, for stream=true, for chat content, for a chat content part, and for both /v1/tokenize shapes. The passing case is the one that must pass before and after: a real emoji prompt answers 200.",
+   "Green after the one-variable edit, same test bytes (logs/green_step2.log): '9 passed, 1 warning in 0.66s'. The neighbouring API suites confirm nothing else moved (logs/api_neighbours.log): tests/test_api_server.py plus tests/test_api_server_fatal_stream.py plus the new module -> '53 passed', i.e. the exact-frame and exact-stream-byte assertions on healthy traffic still hold."
+  ],
+  "blast_radius": "One module-level helper plus three call sites in one route module, all on the refusal side of a request. No sampling parameter, no temperature / top-k / top-p / penalty / ban / seed, no scheduler, KV or mirror path, no response shape for a legal request, no new status code, envelope or handler (the existing ValueError path answers), and no HTTP field, default, threshold, timeout or benchmark input.",
+  "fix": "Refuse request text Python cannot UTF-8-encode before the tokenizer sees it: one helper encodes the text, converts the UnicodeEncodeError into a ValueError naming the field, the index and the code point, and is called at /v1/tokenize, at the completions preflight and at the chat template prompt, so the documented 400 invalid_request_error path answers instead of the catch-all 500."
+ },
+ "correctness_evidence": [
+  "Red then green on the same test bytes: logs/red_step2.log = '8 failed, 1 passed in 0.78s' against base 95232118's source bytes with only the new module added (no stash, no reset; the edit was made after the red run), logs/green_step2.log = '9 passed, 1 warning in 0.66s' on this branch.",
+  "The red run is behavioural where behaviour exists: every failing case reads the status code and the error envelope the server actually produced and disagrees with the documented contract, and the ninth case (a genuine emoji still answering 200 for both /v1/tokenize and /v1/completions) already passes on the base, which is why it is kept as the tightness pin rather than counted as a fix.",
+  "The guard is asserted on the wire shape, not on the helper: the tests require 400, require the `{\"error\": {\"message\", \"type\"}}` envelope, require type == invalid_request_error, and require the message to name the problem (surrogate or UTF-8) so an operator does not have to recover the deleted traceback to learn what the client sent.",
+  "Every door is covered separately: /v1/tokenize in both request shapes, the completions preflight in single, batch and stream=true form, and the chat path both as a plain content string and as a content part list. The stream case additionally asserts the content type is JSON, i.e. the refusal happens before any SSE byte is written.",
+  "No pre-existing test needed changing: the diff touches no test file except the new module, and the pre-existing assertions on this route (tests/test_api_server.py, tests/test_api_server_fatal_stream.py) pass unchanged -- 53 passed together with the new module.",
+  "The full suite is read from logs/pytest_full.log: it ran on the round's final code bytes with benchmarks/results/gates/214145 absent from the tree, and the gate directory was created only after it finished."
+ ],
+ "test_suite": {
+  "passed": 5155,
+  "failed": 0,
+  "errors": 0,
+  "skipped": 0,
+  "xfailed": 1,
+  "baseline": 5146,
+  "raw": "5155 passed, 1 xfailed, 1 warning in 1334.29s (0:22:14)",
+  "command": "python -m pytest -q",
+  "duration_s": 1334.29,
+  "new_tests": 9,
+  "note": "full suite on the round's final code bytes with benchmarks/results/gates/214145 absent from the tree (A6 order); the gate directory was created only after this run finished. Baseline 5146 is the parent prerelease 95232118 reading (5146 passed + 1 xfailed, i.e. 5147 collected outcomes); this round adds one module with 9 cases and removes none, so 5146 + 9 = 5155 passed is the expected reading and what the run reports, with the same single xfail.",
+  "artifact": "benchmarks/results/gates/214145/pytest.json",
+  "gate_dir_absent": true
+ },
+ "main_touched": false,
+ "failure_reasons": [],
+ "proposals": {
+  "approved": "214145-l7-lone-surrogate-400",
+  "filed": [
+   "214145-l1-abstain-schedule-tail-below-mde",
+   "214145-l2-abstain-attention-ceiling",
+   "214145-l3-abstain-panel-plan-unreachable",
+   "214145-l4-abstain-pool-never-binding",
+   "214145-l5-abstain-sampling-census-closed",
+   "214145-l6-s8-scenario-row-wrong-sweep",
+   "214145-l7-lone-surrogate-400",
+   "214145-l8-passed-without-gate"
+  ],
+  "viable": [
+   "214145-l6-s8-scenario-row-wrong-sweep",
+   "214145-l8-passed-without-gate"
+  ],
+  "abstained": [
+   "214145-l1-abstain-schedule-tail-below-mde",
+   "214145-l2-abstain-attention-ceiling",
+   "214145-l3-abstain-panel-plan-unreachable",
+   "214145-l4-abstain-pool-never-binding",
+   "214145-l5-abstain-sampling-census-closed"
+  ],
+  "record": "benchmarks/results/gates/214145/proposals_decision.json"
+ },
+ "deferred_findings": [
+  {
+   "lane": "scheduling/batching (lane 1)",
+   "finding": "ABSTAINED with a first-hand measurement: the lane re-drove the shipped Scheduler/BlockManager at the gate's config (max_num_seqs=16, max_num_batched_tokens=2048, block_size=32, 256 blocks, prefix cache off) and measured the whole host schedule+postprocess window at 0.0035 ms/step (batch 1) and 0.0167 ms/step (batch 8); deleting 100% of the lane gives r_b1=1.000055, r_b8=1.000168 and perf_index 1.000075, about 500x short of the 8.46 ms a single-case lever would have to cut from the 99.69 ms b8 step. The gate workloads contain no scheduling work at all: b8 admits all 8 sequences in one prefill pass (measured: 'prefill pass seqs 8 is_prefill True tokens 1024'), chunked prefill and admission policy never trigger, and --no-prefix-cache (scripts/run_gate.py:475) makes block_manager.py:219-220 return immediately. The one real defect found -- can_allocate shares only blocks 0..num_blocks-2 (block_manager.py:150), leaving the full last prompt block unshareable -- is worth 0.0 under the gate's configuration and at most index 1.0222 with prefix caching on.",
+   "cost": "lane budget 1.000075 index versus a 1.03 bar"
+  },
+  {
+   "lane": "attention-kv (lane 2)",
+   "finding": "ABSTAINED, with the arithmetic re-derived first-hand. The lane's own 100%-deletion ratios (1.0308 b1, 1.0344 b8, 1.0527 prefill) give index cbrt(1.1224514) = 1.03926, and even granting b1 and prefill their physically impossible full deletion, b8 would have to reach 1.20233 while attention+KV is only 9.7% of the b8 wall and the measured gather+store+SDPA deletion cap is 1.083. The lane's one big lever is already in HEAD: the dense KV mirror (model_runner.py:296-477, attention.py:87-104,323-344) is banked at 1.043554. Residual ceilings are registered dead in docs/CLOSED_DOORS.md:10-23 (mirror append 1.0162, zero-copy gather 0.78-0.83x, key_mask 0.0 ms because all gate prompts are 128 tokens). 24 attention/KV tests passed in 2.19 s.",
+   "cost": "lane ceiling 1.03926 even at 100% deletion"
+  },
+  {
+   "lane": "linear/GEMM (lane 3)",
+   "finding": "ABSTAINED with two proofs. Reachability: the decode plan cache key (mini_vllm/layers/linear.py:109) is (weight.data_ptr(), bias is None), but the only rebind in the tree is qwen3.py:170 in __init__ on a ParallelLMHead whose forward never builds a _linear_cache (embed_head.py:72), every loader is an in-place copy_ on parameters sized once, and the cache entry pins the Parameter itself (:112), so no warmed cache can see a different shape at the same data_ptr; the hazard is already pinned by a strict xfail at tests/test_linear_panel_plan_cache.py:152-176 (5 passed, 1 xfailed in 0.38 s). Arithmetic: a 12-point interleaved panel scan measured this run puts the shipped M=8 plan at 74.0 ms (32.2 GB/s) as the minimum of the scan, so the panel lever is 1.00, and M=1 already runs at 97-100% of the weight-read wall (40.9-48.2 ms against a 36.7 ms pure read).",
+   "cost": "latent + already pinned; measured scan minimum"
+  },
+  {
+   "lane": "memory / KV pool (lane 4)",
+   "finding": "ABSTAINED: capacity is never the binding resource at the gate geometry. 8 sequences x 5 blocks = 40/256 blocks (15.6%), blocks_needed for the next step is 0 for all 8, and can_append needs at most one free block per sequence (block_manager.py:198,210-211), so neither the refusing branch nor preemption is reachable. The mirror stride sits on a ridge, not a plateau: 144 -> 9 rows, 152 -> 9 rows/299.2 MiB, 160 -> 8 rows/280.0 MiB, 176 -> 7 rows, and 7 rows < 8 sequences disables the mirror for the whole b8 batch (model_runner.py:431-432), so raising the stride is a cliff. peak_rss_mb is recorded (bench_gate.py:200,208) but never read by the gate (run_gate.py:418-422). The only defect found is a stale comment (config.py:94-96 versus :86 and model_runner.py:233) with zero runtime difference.",
+   "cost": "no gate exposure"
+  },
+  {
+   "lane": "tokenizer/sampling (lane 5)",
+   "finding": "ABSTAINED: perf is closed by measurement (the whole sampling+detok host tail is 0.50 ms of a 112.3 ms b8 step, index <= 1.0043) and correctness by a closed census -- 14 candidate defects, every one already fixed and test-pinned (top_k/top_p contamination, penalty direction and penalty->+inf NaN, degenerate-row softmax, per-step seed restart, min_tokens draw-then-reject, streaming holdback vs U+FFFD, min_tokens on a rewriting tokenizer, finalize retraction, stop-id text leak, resync, unbounded stop/top_k, and two finalize/stop-shadow variants). Four fresh probe classes this run (differential finalize-vs-stream fuzz under min_tokens, overlapping stop strings, trailing U+FFFD stripping, finalize reason gating) each landed on intended, documented behaviour. 210 lane tests pass in 8.10 s.",
+   "cost": "no open defect; tail <= 1.0043 index"
+  },
+  {
+   "lane": "benchmark methodology / reports (lane 6)",
+   "finding": "VIABLE, TRUE, NOT APPROVED. benchmarks/BENCHMARK.md:193 advertises S8 as 'concurrency 8->64 climbing, sweeping num_kvcache_blocks' while benchmarks/bench_cpu.py:931 sweeps exactly (8, 32) on one default pool (:584-585), the committed summary.csv:18-19 hold exactly two S8 rows (batch 8 and 32, kv_usage_peak 1.0, preemptions 1 and 2), and the same page contradicts the row at :207 and :330. Documentation only, so it moves no measured byte. The lane also re-derived two carried claims: the stale '3,849 -> 467 ms (8.2x)' at README.md:363 / BENCHMARK.md:337 is real against 4,241.09/490.13 = 8.6530 -> 8.7x, but its root cause is benchmarks/make_report.py:930/:937 (a writer change, out of scope for a prose edit), and RESULTS.md:107's 28.49 is NOT stale -- it is exactly summary.csv:16's S6on out_tok_s.",
+   "cost": "docs-only"
+  },
+  {
+   "lane": "release-engineering/evidence-tooling (lane 8)",
+   "finding": "VIABLE, NOT APPROVED THIS ROUND. scripts/check_evidence.py:287-290 (B4) and :295-300 (B5) exempt any record whose own JSON says gate_invoked: false without checking kind or that perf_index is parity, and A243 (:25057) pins parity only when timed_path_untouched is exactly true, so a no_gate record can self-declare its way to a passed verdict. Re-run this round in /tmp with no repo writes: three synthetic no_gate shapes that claim passed (perf_index 0.5, 1.05, and 1.05 with the key absent) exit 0 with 'ERRORS: 0 ... RESULT: PASS' today, while the proposed era-gated A320 arm reds all three and is archive-neutral (0 hits over 1214 gate dirs; verdict passed appears exactly twice in the archive, both gate.json). It is a validator round of its own: 15 fixture call sites in tests/test_check_evidence.py build a passed no_gate.json and would need re-pinning.",
+   "cost": "validator arm, 15 fixture re-pins, 0 real hits"
+  }
+ ]
+}

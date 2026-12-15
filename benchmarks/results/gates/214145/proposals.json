@@ -1,0 +1,107 @@
+{
+ "run_id": "214145",
+ "base_sha": "95232118eec702b38770cc899fe82a3aa8cf59ee",
+ "branch": "bench-dev-improved-214145-agent1",
+ "lane_count": 8,
+ "proposals": [
+  {
+   "proposal_id": "214145-l1-abstain-schedule-tail-below-mde",
+   "lane": "scheduling/batching (lane 1)",
+   "verdict": "abstain",
+   "hypothesis": "No scheduler/batching lever is visible to the gate. The lane re-drove the shipped Scheduler/BlockManager at the gate's own config and measured the entire host schedule+postprocess window at 0.0035 ms/step (batch 1) and 0.0167 ms/step (batch 8); deleting 100% of the lane would give r_b1=1.000055, r_b8=1.000168 and perf_index 1.000075 against a 1.03 bar, i.e. ~500x short of the 8.46 ms a single-case lever would have to cut from the 99.69 ms b8 step.",
+   "evidence": [
+    "mini_vllm/engine/scheduler.py:73-76, :247-274 measured at 0.0035/0.0167 ms per step",
+    "benchmarks/bench_gate.py build_engine() sets max_num_batched_tokens=2048, so all three golden cases are one prefill pass plus one token per step; b8 admits all 8 sequences in a single pass ('prefill pass seqs 8 is_prefill True tokens 1024')",
+    "chunked prefill (scheduler.py:98-143), admission policy (:86-93) and continuous batching never trigger",
+    "scripts/run_gate.py:475 passes --no-prefix-cache, so block_manager.py:219-220 returns immediately in hash_blocks",
+    "the one real defect found (can_allocate only shares blocks 0..num_blocks-2, block_manager.py:150) is worth 0.0 under the gate's own configuration and at most index 1.0222 with prefix caching on"
+   ]
+  },
+  {
+   "proposal_id": "214145-l2-abstain-attention-ceiling",
+   "lane": "attention-kv (lane 2)",
+   "verdict": "abstain",
+   "hypothesis": "No approved lever in attention+KV clears 1.0927. The lane's own 100%-deletion ratios (1.0308/1.0344/1.0527) give index cbrt(1.1224514)=1.03926, and even granting b1 and prefill their physically impossible full deletion, b8 would have to reach 1.20233 while its whole attention+KV block is only 9.7% of the step (ceiling 1.1074) and the measured gather+store+SDPA cap is 1.083.",
+   "evidence": [
+    "docs/CLOSED_DOORS.md:10 (b8 deletion cap 1.083; residual mirror append 2.643 ms/step -> b8 ceiling 1.0162)",
+    "docs/CLOSED_DOORS.md:17 (b1 SDPA 3.45% of step, _cache_view 812/812 hits, 0 ms)",
+    "the lane's big lever, the dense mirror, is already in HEAD: mini_vllm/engine/model_runner.py:296-477 and mini_vllm/layers/attention.py:87-104,323-344",
+    "24 attention/KV tests passed in 2.19 s (test_attention_kv, test_kv_mirror_mixed_length, test_attention_ragged_decode, test_cache_view_scope, test_attention_scale_forwarding, test_kv_mirror_alloc)"
+   ]
+  },
+  {
+   "proposal_id": "214145-l3-abstain-panel-plan-unreachable",
+   "lane": "linear/GEMM (lane 3)",
+   "verdict": "abstain",
+   "hypothesis": "The panel-plan cache-key collision at mini_vllm/layers/linear.py:109 is unreachable (the only rebind is qwen3.py:170 in __init__ on a ParallelLMHead that never builds a _linear_cache, every loader is an in-place copy_, and the cache entry pins the Parameter itself) and already pinned by a strict xfail at tests/test_linear_panel_plan_cache.py:152-176; every remaining lane-3 lever is a few percent, and the shipped panel plan is the minimum of a 12-point scan.",
+   "evidence": [
+    "mini_vllm/layers/linear.py:109,:112 (key and pinned entry), :60-65 plan predicate, :98 dispatch predicate",
+    "mini_vllm/models/qwen3.py:170 only rebind; mini_vllm/layers/embed_head.py:72 cache-less forward",
+    "tests/test_linear_panel_plan_cache.py:152-176 strict xfail (5 passed, 1 xfailed in 0.38 s)",
+    "interleaved scan this run: M=8 shipped 74.0 ms (32.2 GB/s) is the minimum of body panels 4/8/16 x head panels 2/4/8/16 (74.0-97.4 ms); M=1 40.9-48.2 ms (58 GB/s best) against a 36.7 ms pure read wall"
+   ]
+  },
+  {
+   "proposal_id": "214145-l4-abstain-pool-never-binding",
+   "lane": "memory / KV pool (lane 4)",
+   "verdict": "abstain",
+   "hypothesis": "Capacity is not a constraint at the gate geometry (8 sequences x 5 blocks = 40/256 blocks, blocks_needed=0, no refusal or preemption reachable) and the mirror stride sits on a ridge whose higher side is a cliff (7 rows < 8 sequences disables the mirror for the whole b8 batch), so no allocator/pool knob can move the index.",
+   "evidence": [
+    "mini_vllm/engine/block_manager.py:198,210-211 (can_append needs <=1 free block/seq) and :150",
+    "mini_vllm/engine/model_runner.py:314-327 (rows = min(16, 300 MiB // 35.0 MiB) = 8) and :431-432",
+    "stride sweep: 144 -> 9 rows/283.5 MiB, 152 -> 9/299.2, 160 -> 8/280.0, 176 -> 7/269.5",
+    "peak_rss_mb is recorded (benchmarks/bench_gate.py:200,208) but never read by the gate (scripts/run_gate.py:418-422)",
+    "the only defect found is a stale comment (config.py:94-96 vs :86 and model_runner.py:233), zero runtime difference"
+   ]
+  },
+  {
+   "proposal_id": "214145-l5-abstain-sampling-census-closed",
+   "lane": "tokenizer/sampling (lane 5)",
+   "verdict": "abstain",
+   "hypothesis": "The perf route is closed by measurement (whole sampling+detok host tail 0.50 ms of a 112.3 ms b8 step, index <= 1.0043) and the correctness route by a 14-item census whose every entry is fixed and test-pinned; four fresh probe classes (differential finalize-vs-stream fuzz with min_tokens, overlapping stop strings, trailing U+FFFD stripping, finalize reason gating) each landed on intended, documented behaviour.",
+   "evidence": [
+    "tests/ -k 'sampler or detoken or top_p or repetition or min_tokens or stop_token' -> 210 passed, 8.10 s",
+    "mini_vllm/layers/sampler.py:10-34, :36-80, :76, :82-101, :192 and mini_vllm/utils/detokenizer.py:60, :75-136, :139-176, :195-214, :216-285",
+    "overlapping stops (full='cabcabab', stops=['bc','a','cab']) stop at the leftmost match at that step and never retract, the documented streaming/final divergence"
+   ]
+  },
+  {
+   "proposal_id": "214145-l6-s8-scenario-row-wrong-sweep",
+   "lane": "benchmark methodology (lane 6)",
+   "verdict": "viable_not_approved",
+   "hypothesis": "The S8 catalog row advertises a workload the harness never runs and two later sentences of the same file deny: 'in bounds 8->64, sweeps num_kvcache_blocks' at benchmarks/BENCHMARK.md:193 versus 'concurrency {8,32}, KV fixed at 128 blocks' at :207 and 'keep 128 unchanged' at :330; bench_cpu.py:931 sweeps exactly (8, 32) on one default pool and summary.csv:18-19 hold exactly two S8 rows (batch 8 and 32, kv_usage_peak 1.0, preemptions 1 and 2).",
+   "evidence": [
+    "benchmarks/BENCHMARK.md:193,:207,:330",
+    "benchmarks/bench_cpu.py:925-934,:584-585",
+    "benchmarks/results/summary.csv:18-19",
+    "claim (b) re-derived: 4241.09/490.13 = 8.6530 -> 8.7x versus the documented 3,849 -> 467 = 8.2471 -> 8.2x, root cause benchmarks/make_report.py:930/:937 (out of scope)",
+    "claim (c) refuted: RESULTS.md:107's 28.49 is exactly summary.csv:16's S6on out_tok_s"
+   ]
+  },
+  {
+   "proposal_id": "214145-l7-lone-surrogate-400",
+   "lane": "api-server (lane 7)",
+   "verdict": "approved",
+   "hypothesis": "A JSON body carrying an unpaired UTF-16 surrogate ('\\ud800', what JavaScript emits for half an emoji) is accepted by pydantic as a valid str, but the HF fast tokenizer raises TypeError, which is not a ValueError: the 400 handler never fires and the catch-all handler answers 500 internal server error plus a logged traceback. One predicate -- the text handed to the tokenizer must be UTF-8-encodable -- closes all three encode doors (completions :525, chat :681, tokenize :467) without touching a successful response, because valid non-BMP text encodes fine.",
+   "evidence": [
+    "red repro this run, real Qwen3 tokenizer + TestClient(raise_server_exceptions=False): completions prompt='\\ud800' -> 500 with TypeError 'TextEncodeInput must be Union[...]' from tokenization_utils_tokenizers.py:1074 via api_server.py:525; batch, stream=true, chat content, chat content parts and both tokenize shapes all 500",
+    "boundary is tight: a real emoji prompt -> 200, both for the raw character and for a JSON-escaped pair that parses to one char",
+    "the same TypeError reproduces hermetically with the toy tokenizer from tests/tiny_model.py:36-46, so the new test needs no HF download",
+    "mini_vllm/server/api_server.py:835-837 value_error_handler maps ValueError to 400; :849-856 catch-all returns 500 server_error",
+    "README.md:172 documents that invalid parameters answer 400"
+   ]
+  },
+  {
+   "proposal_id": "214145-l8-passed-without-gate",
+   "lane": "release-engineering / evidence tooling (lane 8)",
+   "verdict": "viable_not_approved",
+   "hypothesis": "B4/B5 exempt any record whose own JSON says gate_invoked:false without checking kind or parity, and A243 pins parity only when timed_path_untouched is exactly true, so a no_gate record can self-declare its way to a passed verdict; a proposed era-gated A320 arm (verdict=='passed' requires kind=='gate') finds 0 rows in a 1214-dir scan while three synthetic shapes that claim passed are green today.",
+   "evidence": [
+    "scripts/check_evidence.py:287-290 (B4), :295-300 (B5), :25057 (A243)",
+    "docs/RELEASE_STANDARD.md:357-359 (a passed verdict is the merge round's gate.json, never a no_gate artifact's)",
+    "synthetic runs in /tmp with no repo writes: today the three shapes exit 0 with 'ERRORS: 0 ... RESULT: PASS'; with the proposed arm they exit 1 with three A320 findings",
+    "census: 1173 gate dirs, gate_invoked false in exactly 32 (all no_gate, all pre-schema), verdict passed anywhere = 2 rows, both gate.json; 15 fixture call sites in tests/test_check_evidence.py would need re-pinning"
+   ]
+  }
+ ]
+}
