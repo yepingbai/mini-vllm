@@ -43215,3 +43215,97 @@ A319 的 `measurement_only_change` 这一轮**不申领**：它只授权 `benchm
 #### 7.420.H 时间盒披露
 
 锁在 **13:58** 前后取得（TTL 30 分钟，全程 heartbeat），这一轮同样**跑过了 10 分钟的时间盒**：超出的是整轮套件 + publish + 文档组 + 审计。套件那一段里**没有**并行跑任何门禁或微基准。**没有为了塞进时间盒而跳过任何一步**：红面是先冻结 HEAD 的 `llm_engine.py` 实跑出 5 failed 再换回；`timed_path_untouched=false` 是对着 `GATE_TIMED_ROOTS` 和 `git diff` 现看的；`changed_files` 是四次落盘之后现算的。
+### 7.421 cycle 152344（no_gate：content part 的 `text` 不是字符串时，chat 门把它掩成 500）
+
+轮次号 `152344`，分支 `bench-dev-improved-152344-agent1`，base `6626139b59e8c2a8eae18d122148be1ba6b2ec39`（`prerelease`，135806 合并后的提交）。裁决 **`rejected`**（`no_gate` 约定：`perf_index 1.0` = **未测量**，`failure_reasons: []`，`b8_tok_s` 是 v011 冻结档水平而不是本轮测量，`ver=-`），`main` 未动（仍在 `882232ae`）。八条车道全部返回：三条交了可行的零 tok/s 单位、五条主动弃权；TL 批**恰好一条**（l7），其余七条本轮拒绝并携带。
+
+这一节取代了 143550 分支上编号相同的 `### 7.421`：那一轮被拒绝、分支未合并，所以 `prerelease` 树上 `7.420` 之后的第一节仍然是 `7.421`。
+
+#### 7.421.A 这一轮唯一变量
+
+**「content part 的 `text` 值不是字符串时，chat 门回 400 还是回被掩掉的 500」**——一个变量，落在**一个函数**上：`mini_vllm/server/protocol.py` 的 `ChatMessage.text()`，`+15/-2`、文件 102 → 115 行。改动是把循环体从「读出来就直接 `append`」改成「先绑 `value`、非 text 部件 `continue`、再判类型」，判失败时抛 `ValueError`：
+
+```python
+            if isinstance(part, dict) and part.get("type") in (None, "text"):
+                value = part.get("text", "") or ""
+            elif isinstance(part, dict) and isinstance(part.get("text"), str):
+                value = part["text"]
+            else:
+                continue
+            if not isinstance(value, str):
+                raise ValueError(
+                    "content part 'text' must be a string, got "
+                    f"{type(value).__name__}"
+                )
+            parts.append(value)
+        return "".join(parts)
+```
+
+改动的全部效果就是这条路径上多一次 `isinstance`：`mini_vllm/` 里没有 kernel、没有分配、没有配置默认、没有新分支；新增的 `tests/test_chat_content_part_types.py`（84 行、4 个用例）只断言行为。
+
+#### 7.421.B 缺陷是拿两次 HTTP 加一次单元调用当场证出来的
+
+`text()` 在 base 上把部件拍平成 `part.get("text", "") or ""`，然后让 `"".join` 去当类型检查器。于是 `{"type": "text", "text": 123}` 这种 body：pydantic 解析通过、`messages` 校验通过，只在 handler 里 `"".join` 的时候炸出 `TypeError: sequence item 0: expected str instance, int found`；而这个 `TypeError` 命中的是通用异常处理器（`mini_vllm/server/api_server.py:849-856`），于是客户端拿到 `500 {"error": {"message": "internal server error", "type": "server_error"}}`，每个坏请求还往日志里写一条完整 traceback。一个**永久的客户端错误**被报成**服务端故障**，OpenAI 客户端按 `error.type` 分支，会据此重试一个永远不会成功的 payload。
+
+红面是实跑的，不是读出来的（`logs/red_open.log`）：
+
+- HEAD 上 `python -m pytest -q tests/test_chat_content_part_types.py` → **`3 failed, 1 passed in 0.77s`**。红的三支是 `test_a_non_string_text_part_is_a_client_error`（要 400 实得 500）、`test_a_non_string_text_part_without_type_is_a_client_error`（同上，且不带 `type` 字段）、`test_text_refuses_a_non_string_part_before_the_join`（单元 oracle：要 `ValueError` 实得 `TypeError`）。
+- 绿的那一支是控制组：字符串 `text` 仍然拼出同样的字节。
+
+改完之后同一条命令 → **`4 passed in 0.74s`**（`logs/green.log`）。容错方向是**收窄**而不是放宽：`ValueError` 落到既有的 `mini_vllm/server/api_server.py:835-837`，回 `400 invalid_request_error`，并且现在错误消息会点名约束（`got int`），而不是被掩成 `internal server error`。
+
+#### 7.421.C 这一轮的「正确性」是行为级、不是指标级
+
+- **单元 + wire 两面都钉了**：新模块 4 支里两支走 `TestClient` POST `/v1/chat/completions`，看的是状态码与 `error.type`；一支走 `text()` 直接看异常类型与消息；一支是控制组。
+- **邻域回归**：`tests/` 下全部 14 个 api_server/chat 模块（`test_api_server.py`、`test_api_server_api_key_admission.py`、`test_api_server_chat_template_failure.py`、`test_api_server_detokenize_bounds.py`、`test_api_server_empty_prompt.py`、`test_api_server_error_envelope.py`、`test_api_server_fatal_stream.py`、`test_api_server_gather_abort.py`、`test_api_server_public_paths.py`、`test_api_server_redirect_location.py`、`test_api_server_router_envelope.py`、`test_api_server_stop_token_id_bounds.py`、`test_chat_content_part_types.py`、`test_chat_prompt_length_guard.py`）→ **`129 passed in 7.36s`**（`logs/adjacent.log`）。
+- **故意没动的**：`{"text": 0}`、`{"text": false}`、`{"text": null}` 仍然是 `or ""` 的老行为、仍然回 200——只收窄**真值非字符串**这一种，把 falsy 一起改就是第二个变量了。带 `type` 的 `image_url` 部件、以及带字符串 `text` 的任意部件，字节与之前一致。
+
+#### 7.421.D 八条车道：为什么批「content part 类型」而不是另外两条可行的
+
+8/8 返回，五条弃权：
+
+1. **调度/批处理（弃权，带 pass 结构实证）**：`decode_b8` 的 16 个 step 是 1 次批处理 prefill + 15 次 decode 走完 16 个 token，也就是 1 token/forward 的下限；decode batch 恒为 8，`max_num_seqs=16` 从不生效；0 次抢占、0 次 chunked prefill；KV 峰值 40/256 块（15.6%）。真实 `Scheduler` 在门禁几何下是 b8 每步 0.017 ms、b1 每步 0.004 ms，把 `schedule()`+`postprocess()` **删干净**也只把 b8 从 99.69 推到 99.67 ms、b1 从 63.45 推到 63.44 ms——上界不到千分之一，离 3% 的杠差两个数量级。顺带一条值得记下的 side finding：简报把门禁描述成 prefix caching 开，但启动那一行（`scripts/run_gate.py:475`）传的是**关掉它的开关**——
+   `--no-prefix-cache`。车道两种设置都追了一遍，pass 结构完全一样，所以弃权两种设置下都成立，但今后任何「把 prefix cache 的收益挂到门禁数上」的说法都继承这个出入。
+2. **注意力/KV（弃权，把可退役的那半定过价）**：b8 上整个 attention 块 9.3–10.8 ms/步，其中 store 2.16（paged 0.86–1.05 + mirror 0.89–1.11），剩下的 7.16–7.47 是必需的 flash-CPU GQA SDPA；退役重复的那次 paged 写只能换到 99.69 ms 一步的约 1.0%。b1 上整块 4.34 ms，要 3% 就得删掉 44%，而 mirror 在 batch 2 以下本来就不活跃。「绕开 GQA 展开」这一族已被测死：broadcast-GQA 的 bmm 要 88.3 ms/28 层，torch 的 flash-CPU 路径只要 7.39，慢 11.95 倍。
+3. **线性/GEMM（弃权，卡在输出搬运上）**：panel 分支的 `transpose(0,1).reshape` 在 b1 是 0.93 ms/步（63.45 的 1.47%）、在 b8 是 2.83 ms/步（101.3 的 2.79%），再加 0.23 ms 的分配，其中 0.45 ms/步是躲不掉的写回。一个 no-shuffle 的持久 `out=` 缓冲区最多净省 2.4%。相邻的口子都重新量过：M=1 时 head 跑到同负载读墙的 96%（8 panels），b8 的 GEMM 在 M=8 sgemm 平台的 80–104%，prefill 的 panel 族是 `F.linear` 的 0.927 倍（把 shuffle 计入）——剩下的余量要靠减 FLOP，而 `RELEASE_STANDARD` 3.3 不允许。
+4. **内存分配/KV 池（弃权，带写入路径上界）**：门禁池是 256 块 = 8192 槽 = 1.75 GiB 的懒提交 `torch.empty`；b8 只碰 40 块（1.95%）、b1 碰 5 块（0.49%）、prefill 碰 17 块（6.6%），0 次抢占，所以三条计分用例都不可能驱逐、抢占或碎片化。b8 的写入路径复测约 1.7 ms/步，即便用记录里那个宽松的 5.33 ms/步，也只把 b8 抬到 1.057 倍，即 index 约 1.019（b1 与 prefill 不动）。要在这里拿 3%，b8 需要写入块是 8.46 ms/步、b1 需要 5.38；实测是 1.7 和约 0.04。
+5. **采样/分词（弃权，带天花板）**：整条采样车道就是一次对 151936 宽行的 greedy argmax，b1 0.244 ms、b8 0.475 ms，而一步是 63.45 / 99.69 ms。把整块（`prepare_sample` + `prepare_bans` + `Sampler.forward` + `tolist` = 0.30 ms）删掉也只有 b1 的 0.473%、b8 的 0.301%；位精确的分块 argmax 是 0.322% / 0.205%。车道里其余部分在 temperature 0 时是死代码（`top_k`/`top_p`/repetition/ban/seed 全部提前返回），或者不在门禁路径上（detokenizer 只在 `generate()` 里建，`step()` 不建）。
+6. **方法学（可行未批）**：`benchmarks/results/RESULTS.md:165` 把每个公开中位数的依据写成硬编码的「core 档 2 次，取中位数；S6/S7 是 1 次」（字面量在 `benchmarks/make_report.py:1003`），而它自己的运行不是这样：原始 step 记录说 S1/S2/S3 是 2 次，S6on/S6off 与 S8 是 **1** 次，S9 完全没有 reps 字段（27 键的行）。也就是说这一页告诉读者：支撑 R3 的容量证据重复了两次，而 S8 是单次。falsifier 是逐字节的、并且已经量过：今天重渲染这一页与已提交字节**完全相同**（`d1ec6d0b…`），`env.json` 设 `extra.reps=5` 或把 34 行原始记录全改成 `reps=3` 都不改变那句话——它是字面量，不是数据。单位本身是可行的：从原始 `reps` 字段派生次数、缺失渲染成「未记录」、只改 168 行页面里的一行，`figs/*.svg` 与 `PERF_TREND.md` 保持 sha256 不变；但要 20 分钟的渲染器加页面加一条 A88 对齐测试，所以留作自己的一轮。
+7. **发布工程（可行未批）**：`scripts/record_ledger.py:577` 把性能闸写成 `perf_ok = comparison.get("passed") is True`，从不读它认证的那个数——`perf_index` 在整个写手里只出现一次（`:645`，原样拷贝）。于是一份 `passed: true` 且 index 低于杠的比较记录会被记成 `accepted`、退出码 0，而发布链当场不认它（`make_dashboard.py:53` 的 `GATE 1.03`、`accepted_cycle()` 返回 False、`check_release_state.py:246` 把它归为 bogus、`:318` 把它升级成硬问题），也就是在一个只追加的行上留下永久的 exit 1。本轮在 `gates/172002` 的副本上把 `perf_index` 改成 1.01 当场复现：未打补丁的写手打印 `wrote /tmp/.../zz0001.json`、退出 0，行里 `decision=accepted`、`perf_index=1.01`、`G3_performance=true`，而 `accepted_cycle()` 对同一行返回 False。归档让这个守卫是 0 命中：11 条 accepted 行全部 ≥ 1.03，最低 1.0351848503047913（`081008`）。25 分钟的写手加一个 pin，因为动的是发布闸的谓词，所以单独一轮。
+8. **正确性/测试（本轮批准）**：见 7.421.A–C。
+
+**为什么批第 8 条**：它是三条可行单位里唯一**两面都能在不测量的前提下证完**的——红面在真实树上跑出 `3 failed, 1 passed`，绿面 `4 passed`，邻域 129 passed；改动是一个函数里的一次类型检查加一个只断言的测试模块，`benchmarks/` 一个字节没动；而且它修的是**同一个值被两个 handler 给出两种语义**这种任何人拿两条 curl 就能复核的缺陷。第 6 条要动渲染器和公开页面，第 7 条要动发布闸的谓词——两条都会让这轮变成两个变量；第 1–5 条自己弃权，且弃权里的算术已经足够让后来者不必重跑。
+
+#### 7.421.E 为什么 `timed_path_untouched` 这次写 `false`
+
+`GATE_TIMED_ROOTS` 覆盖的是 `mini_vllm/`，本轮最终 diff 里确实有 `mini_vllm/server/protocol.py`（`+15/-2`），所以交集**非空**，见证件 `benchmarks/results/gates/152344/timed_path_proof.json` 里 `timed_path_untouched: false`、`timed_path_intersection: ["mini_vllm/server/protocol.py"]`、`measured: false`、`perf_index: 1.0`。
+
+写 `false` 而不是「反正没测量」是有意的：A243 的对账要求是 `true` 才配空交集，一旦文件动了就该让见证件把交集点名，然后**逐条论证惰性**，而不是靠一个形容词。三条论证都写在见证件里：
+
+1. 门禁用例（`benchmarks/bench_gate.py`）直接驱动 `add_request`/`step`，从不构造 `ChatCompletionRequest`，所以 `text()` 在任何计时进程里**零调用**——交集是文件级事实，不是调用级事实。
+2. 在请求路径上，新工作是一个 content part 一次 `isinstance`，作用在旧代码本来就读过、拼过的那个值上；循环的分配次数不变（还是一份 `list[str]`），而且这段代码跑在任何 `Sequence`、KV 块、forward 之前。
+3. 唯一的行为差异是「一个本来就必死的 payload 抛哪种异常」（`TypeError` → 500 且消息被掩，vs `ValueError` → 400 且点名约束）。**没有任何原本成功的请求改变它的 token、prompt 字节或状态码。**
+
+`A319` 的 `measurement_only_change` 这一轮**不申领**：它只授权 `benchmarks/bench_cpu.py`，本轮没动那个文件。
+
+#### 7.421.F 这一轮**没做**什么
+
+- **没跑门禁、没重跑任何 benchmark 层**：`benchmarks/results/summary.csv` 与 `RESULTS.md` 保持原字节，14 条 A185 告警与 `benchmarks/results/RESULTS.md:107` 的 `28.49` 原地留着。所以 `perf_index` 是**未测量**，不是「持平」。
+- **没有 `ver`**：引擎行为等级没变，所以 `ver=-`。
+- **只收窄真值非字符串**：`{"text": 0}`、`{"text": false}`、`{"text": null}` 仍然走 `or ""` 的老路、仍然 200。dict 值的 `text` 仍然先被 pydantic 放过，现在会以 `got dict` 400，而不是被拼进字符串。
+- **关掉 prefix cache 的那个开关（`--no-prefix-cache`）的出入没有修**：它属于 lane 1 的 side finding，写进 `deferred_findings`；
+  本轮不动那个门禁启动脚本（`scripts/run_gate.py`）。
+- **其余七条单位一行没动**：lane D 的上限算术（连续第 **5** 轮携带）、`_gather_cached` 短表守卫、KV 池几何、采样器词表尾部、`RESULTS.md` 的 reps 句子、写手的 accepted 闸、A320 账本形状臂——全部记进 `deferred_findings`。
+
+#### 7.421.G 最终字节上的套件、文档组与审计
+
+- 整轮套件（A6：跑的时候 `benchmarks/results/gates/152344/` **不在树上**）：`5150 passed, 1 xfailed, 1 warning in 1372.43s (0:22:52)`，`0 failed`、`0 errors`。基线是 135806 的 5146 passed + 1 xfailed；本轮加一个模块四个用例、不删用例，所以读数应当就是 **5150 passed + 1 xfailed**——不同才是真信号。
+- 文档组：**89 passed**（最后一次 publish 之后），只钉通过数、不钉秒数也不钉次数。
+- 审计：最终字节上 `ERRORS: 0 (0 baselined, 0 new); WARNINGS: 529; RESULT: PASS`；`scripts/evidence_baseline.json` 一个字节没动。
+- 告警总数与上一轮（529）的关系：**相同**（529）。本轮新增的五个门禁件、一行账本与这一节本身都没有引入新告警，且所有改动都在 EOF 追加或新文件里，既有 `.md` 里按行号的引用一条都没移位。
+- `changed_files` 登记 `18` 条，由 `git diff --name-status <base>` 加 `git ls-files --others` 在全部产物落盘之后**现算**（A53 要的是「这一行随附的每个文件」，含 `pytest.json`/`no_gate.json` 自身，所以是两遍算）。
+- 沿用两个形状：`proposals_decision.json` 的 `approved` 写成对象、`pytest.json` 写成平铺；`one_variable` 在两份拷贝里**逐字相同**（由同一个脚本从 decision 里取，不是手抄两遍）。
+
+#### 7.421.H 时间盒披露
+
+锁在 **15:23** 前后取得（TTL 30 分钟，全程 heartbeat），这一轮同样**跑过了 10 分钟的时间盒**：超出的是整轮套件 + publish + 文档组 + 审计。套件那一段里**没有**并行跑任何门禁或微基准。**没有为了塞进时间盒而跳过任何一步**：红面是先在新模块上对未修的 `protocol.py` 实跑出 `3 failed, 1 passed` 再改代码；`timed_path_untouched=false` 是对着 `GATE_TIMED_ROOTS` 和 `git diff` 现看的，并把非空交集写进见证件；`changed_files` 是落盘之后现算的。

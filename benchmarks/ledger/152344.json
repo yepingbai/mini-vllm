@@ -1,0 +1,49 @@
+{
+  "schema_version": 1,
+  "run_id": "152344",
+  "created_at": "2026-12-15T15:57:32+0800",
+  "branch": "bench-dev-improved-152344-agent1",
+  "proposal_id": "152344-l7-chat-content-part-text-type-400",
+  "agent": "agent1",
+  "tl_approval": "APPROVED:152344-l7-chat-content-part-text-type-400",
+  "tl_signoff": "REJECTED",
+  "decision": "rejected",
+  "reason": "no_gate: zero-tok/s correctness landing on the chat door; a truthy non-string content-part 'text' raised TypeError inside ''.join and was masked into 500 server_error by the generic handler, so a permanent client error told the client to retry; it now raises ValueError and the existing handler answers 400 invalid_request_error; perf_index 1.0 means NOT MEASURED",
+  "notes": "mini_vllm/server/protocol.py ChatMessage.text() (+15/-2, file 102 -> 115 lines): bind the content part's value, skip parts without text, and raise ValueError naming the constraint when the value is not a str; tests/test_chat_content_part_types.py is new (84 lines, 4 tests). Red face measured on this tree: 3 failed, 1 passed before the fix (logs/red_open.log), 4 passed after (logs/green.log); adjacent api_server/chat selection 129 passed; full suite 5150 passed / 1 xfailed in 1372.43s with benchmarks/results/gates/152344 absent from the tree. Value narrowing only: {'text': 0}, {'text': false}, {'text': null} keep the old 'or \"\"' squash and still answer 200, so this is not a general content-type validator. timed_path_untouched is false because mini_vllm/ is a GATE_TIMED_ROOTS root and protocol.py really moved; the witness benchmarks/results/gates/152344/timed_path_proof.json records the non-empty intersection and argues inertness (the gate cases never build a ChatCompletionRequest) instead of claiming emptiness",
+  "kind": "no_gate",
+  "config": null,
+  "provenance": null,
+  "rounds": null,
+  "model": {
+    "path": null,
+    "sha256": null
+  },
+  "gate_artifact": "benchmarks/results/gates/152344/no_gate.json",
+  "perf_index": 1.0,
+  "candidate": null,
+  "baseline": null,
+  "metrics": null,
+  "accuracy": {
+    "passed": null,
+    "exact": null,
+    "total": null,
+    "token_agreement": null,
+    "mode": null,
+    "git_commit": null,
+    "model_sha256": null,
+    "golden_sha256": null,
+    "invalid_token_ids": null
+  },
+  "failure_reasons": [],
+  "gates": {
+    "G0_scope": true,
+    "G1_tests": true,
+    "G2_accuracy": false,
+    "G3_performance": false,
+    "G4_reproducibility": null,
+    "G5_review": false,
+    "G6_merge": false
+  },
+  "main_touched": false,
+  "gate_duration_s": null
+}

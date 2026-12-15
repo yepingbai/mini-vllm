@@ -1,0 +1,33 @@
+{
+ "run_id": "152344",
+ "approved": {
+  "id": "152344-l7-chat-content-part-text-type-400",
+  "lane": "correctness",
+  "reason": "One variable in one file, and the misfiling is checkable at the wire: the same body that answers 500 server_error on HEAD answers 400 invalid_request_error once the value is type-checked where it is read, because the ValueError -> 400 envelope already exists. The red face needs no measurement (3 failed / 1 passed on HEAD), the fix is 10 lines and the lane's own proposal for it (l8, the writer's accepted bar) is a release-script change that I want a separate round for rather than two variables in one diff."
+ },
+ "rejected": [
+  "152344-l1-sched-saturated-batch-floor",
+  "152344-l2-kv-store-dedup-abstain",
+  "152344-l3-panel-output-plumbing-abstain",
+  "152344-l4-kv-writepath-arithmetic-bound",
+  "152344-l5-sampler-argmax-ceiling",
+  "152344-l6-reps-sentence",
+  "152344-l8-record-refuses-sub-bar-accepted"
+ ],
+ "viable": [
+  "152344-l6-reps-sentence",
+  "152344-l7-chat-content-part-text-type-400",
+  "152344-l8-record-refuses-sub-bar-accepted"
+ ],
+ "abstained": [
+  "152344-l1-sched-saturated-batch-floor",
+  "152344-l2-kv-store-dedup-abstain",
+  "152344-l3-panel-output-plumbing-abstain",
+  "152344-l4-kv-writepath-arithmetic-bound",
+  "152344-l5-sampler-argmax-ceiling"
+ ],
+ "one_variable": "Whether ChatMessage.text() refuses a truthy non-string content-part 'text' with a ValueError naming the constraint (rendered as 400 invalid_request_error by the existing handler) instead of letting ''.join raise TypeError into the masked 500 path.",
+ "tl_approval": "APPROVED:152344-l7-chat-content-part-text-type-400",
+ "tl_signoff": "REJECTED",
+ "turn": 1
+}

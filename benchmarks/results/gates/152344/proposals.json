@@ -1,0 +1,132 @@
+{
+ "run_id": "152344",
+ "proposals": [
+  {
+   "proposal_id": "152344-l1-sched-saturated-batch-floor",
+   "lane": "scheduling",
+   "kind": "perf",
+   "hypothesis": "The scheduling lane is already saturated on the gate workload: decode_b8 emits the minimum pass count (1 batched prefill + 15 decode passes = 16 forwards for 16 tokens), the decode batch already equals the request count (8/8, so max_num_seqs=16 never binds), 0 preemptions and 0 chunked-prefill passes occur, and the whole scheduler costs 0.0166-0.0171 ms/step against a 99.69 ms step (0.017%).",
+   "single_variable": "Does any single scheduler-policy knob (admission order, max_num_batched_tokens chunking, max_num_seqs, prefill-vs-decode pass selection, block allocation/preemption policy) remove >=3% of a gate decode step when every request is already admitted and the decode batch already equals the request count?",
+   "files": [
+    "mini_vllm/engine/scheduler.py",
+    "mini_vllm/engine/block_manager.py"
+   ],
+   "expected_effect": "Zero by arithmetic: deleting 100% of schedule()+postprocess() gives ratio 1.00006 (b1) / 1.00017 (b8), an index ceiling of about 1.00008, i.e. 175x and 528x short of the 3% bar and below the 4-round MDE.",
+   "risk": "Abstention risk only. Side finding that must not be silently trusted: the brief says prefix caching is ON, but scripts/run_gate.py launches bench_gate with --no-prefix-cache; the pass structure is identical either way, so the abstention holds.",
+   "test_plan": "No candidate to test; tests/test_scheduler*.py and tests/test_block_manager.py already pin the lane. Reopen only if a same-process A/B removes 2.99 ms/step (b8) or 1.90 ms/step (b1).",
+   "viable": false,
+   "measured": "Real Scheduler at gate geometry: b8 0.0166-0.0171 ms/step, b1 0.0036-0.0038; pass trace 16 steps for both cases, decode batches {8} and {1}, 40/256 and 5/256 blocks, 0 preemptions, identical with prefix caching on and off."
+  },
+  {
+   "proposal_id": "152344-l2-kv-store-dedup-abstain",
+   "lane": "attention",
+   "kind": "perf",
+   "hypothesis": "With the dense decode mirror live, every decode step writes the same rows to two destinations (paged index_copy_ plus mirror append); the retireable half of that duplicate is only 0.86-1.05 ms of a 2.16 ms/step store, i.e. 1.0% of a 99.69 ms b8 step, and the remaining 7.2-7.5 ms is the required flash-CPU GQA SDPA.",
+   "single_variable": "Does skipping the paged cache write on decode steps whose read is served by a live mirror row clear the 3% bar?",
+   "files": [
+    "mini_vllm/layers/attention.py",
+    "mini_vllm/engine/model_runner.py"
+   ],
+   "expected_effect": "b8 only, about 1.003-1.004 index; 0 on b1 (the mirror is inactive below batch 2, so the paged scatter IS the read path) and 0 on prefill.",
+   "risk": "Correctness-critical: the paged pool is the source of truth for mirror rebuilds, prefix hashing and _cache_view; a missed flush silently serves another generation's KV, the 130141/130801 failure class.",
+   "test_plan": "Would need tests/test_attention_kv.py, tests/test_kv_mirror*.py, tests/test_cache_view_scope.py, tests/test_decode_determinism.py plus 12/12 golden, then an in-process A/B showing 2.99 ms/step on b8.",
+   "viable": false,
+   "measured": "b8 attention block 9.3-10.8 ms/step (read+mirror-view+SDPA 7.16 min, store 2.16); b1 block 4.34; broadcast-GQA bmm 88.3 ms/28L vs 7.39 for the vendor flash-CPU path, so the avoid-GQA-expansion family is dead."
+  },
+  {
+   "proposal_id": "152344-l3-panel-output-plumbing-abstain",
+   "lane": "linear",
+   "kind": "perf",
+   "hypothesis": "The only untried variable in the small-M panel branch is its output plumbing: each of the 113 linear calls per decode step does bmm into a fresh allocation and pays a transpose(0,1).reshape copy. Measured, that plumbing is 1.16 ms/step on b1 (1.83%) and 3.06+/-1.0 ms on b8 (3.02%), of which the unavoidable output write-back is 0.45 ms.",
+   "single_variable": "Does a persistent per-module bmm out= buffer written in final column order remove >=3% of a decode step?",
+   "files": [
+    "mini_vllm/layers/linear.py"
+   ],
+   "expected_effect": "At most 2.4% net on b8, index <= about 1.008: below the bar.",
+   "risk": "A cached out= buffer aliases across calls and must be keyed on rows; the no-shuffle write order forces either P torch.mm calls (measured slower) or a load-time weight permutation, which is the closed packed-weight family.",
+   "test_plan": "tests/test_linear_layout.py, test_linear_panel_dispatch_pin.py, test_linear_panel_plan_cache.py, test_linear_single_row_fallthrough.py, test_lm_head_last_token.py, test_models.py already pin the lane.",
+   "viable": false,
+   "measured": "Shuffle budget 0.93 ms/step (b1) and 2.83 ms/step (b8); allocation 0.23 ms/step; b8 GEMM at 80-104% of the M=8 sgemm platform, b1 body at 88% of the same-load read wall; prefill panel family 0.927x of F.linear once the shuffle is charged."
+  },
+  {
+   "proposal_id": "152344-l4-kv-writepath-arithmetic-bound",
+   "lane": "memory",
+   "kind": "perf",
+   "hypothesis": "The only memory-lane time block left on the gate path is the KV write path itself; retiring the duplicate paged scatter buys at most b8 1.0565, i.e. index 1.0185 with b1 and prefill unchanged.",
+   "single_variable": "Does deferring the paged KV scatter to row-eviction time (flush-on-evict, one boolean on one call site) clear the bar?",
+   "files": [
+    "mini_vllm/layers/attention.py",
+    "mini_vllm/engine/model_runner.py"
+   ],
+   "expected_effect": "Best case index 1.0036 from the paged half alone, 1.0185 if both writes vanished: below 1.03 and below the 4-round MDE.",
+   "risk": "The pool must stay authoritative for mirror rebuilds, prefix hits, batch-1 _cache_view and ragged batches; a missed flush silently serves stale KV.",
+   "test_plan": "Existing KV/mirror/block-manager suites plus 12/12 golden if it were built.",
+   "viable": false,
+   "measured": "Gate pool 256 blocks = 8192 slots = 1.75 GiB of lazily faulted torch.empty; b8 needs 40 blocks (1.95% of the pool), b1 5, prefill 17, so no gate case can evict or fragment. b8 write path ~1.7 ms/step today (paged 0.86-1.07 + mirror 0.80-1.11)."
+  },
+  {
+   "proposal_id": "152344-l5-sampler-argmax-ceiling",
+   "lane": "sampling",
+   "kind": "perf",
+   "hypothesis": "The whole tokenizer/sampling lane has one cost left on the gate path: the greedy branch's single-row argmax over the 151936-wide fp32 logits (0.2441 ms for one row, 0.4748 ms for eight). Everything else in the lane is dead code at temperature 0 or off the gate path.",
+   "single_variable": "Does replacing the greedy argmax with a bit-exact chunked reduce clear the bar?",
+   "files": [
+    "mini_vllm/layers/sampler.py"
+   ],
+   "expected_effect": "Whole-lane-zero ceiling 0.473% (b1) / 0.301% (b8); argmax-only rewrite 0.322% / 0.205%: both far below 3%.",
+   "risk": "Tie-break regressions (torch.argmax returns the lowest index among equal maxima; all -inf rows return 0) and two extra kernel launches per step eating most of the saving.",
+   "test_plan": "Diff-free equality over 1e5 random rows with injected duplicate maxima and all -inf rows, plus 12/12 exact greedy agreement, before any promotion.",
+   "viable": false,
+   "measured": "Sampler.forward 0.2581 ms (b1) / 0.4975 ms (b8), argmax 0.2441 / 0.4748, chunked-8 max floor 0.0400 / 0.3538; logits.float() is an identity on the gate path."
+  },
+  {
+   "proposal_id": "152344-l6-reps-sentence",
+   "lane": "methodology",
+   "kind": "docs",
+   "hypothesis": "RESULTS.md:165 states the statistical basis of every published median as the hard-coded 'core 档 2 次，取中位数；S6/S7 是 1 次' (literal at benchmarks/make_report.py:1003) and misdescribes its own run: S1/S2/S3 are 2 reps, S6on/S6off and S8 are 1, S9 records no reps at all. S8 is the row behind R3's capacity finding, so a reader is told the capacity evidence is replicated twice when it is single-shot.",
+   "single_variable": "Do the repetition counts printed in that sentence come from the run's own raw step reps field (rendering an absent reps as 未记录, listing mixed values) instead of two hard-coded literals?",
+   "files": [
+    "benchmarks/make_report.py",
+    "benchmarks/results/RESULTS.md",
+    "tests/test_make_report.py"
+   ],
+   "expected_effect": "Exactly one line of the 168-line RESULTS.md changes; figs/*.svg and PERF_TREND.md stay sha256-identical because they render from summary.csv and the ledger.",
+   "risk": "The corrected sentence weakens R3 (single-shot S8) - that is the finding, but it must be said. Degenerate input (A88's render stub feeds an empty raw dir) must degrade to 未记录 rather than raise or fall back to env.json extra.reps.",
+   "test_plan": "Byte-exact: re-render must differ from the committed page in exactly line 165; new unit test in tests/test_make_report.py over a tmp results dir with reps=3 and an S9 row without reps; empty-raw fixture must still render.",
+   "viable": true,
+   "measured": "Re-render today is byte-identical to the committed page (md5 d1ec6d0b...), so the sentence is provably a literal: setting env.json extra.reps=5 or rewriting all 34 raw lines with reps=3 leaves line 165 unchanged."
+  },
+  {
+   "proposal_id": "152344-l7-chat-content-part-text-type-400",
+   "lane": "correctness",
+   "kind": "correctness",
+   "hypothesis": "ChatMessage.text() (mini_vllm/server/protocol.py:41-52) flattens content parts with part.get('text', '') or '' and lets ''.join decide whether the value was a string, so {'type':'text','text':123} parses, passes validation, and only raises TypeError inside the handler, where the generic Exception handler masks it into 500 server_error and logs a traceback per bad body. A client mistake is reported as a server fault.",
+   "single_variable": "Does ChatMessage.text() refuse a truthy non-string content-part 'text' with a ValueError naming the constraint (which the existing handler renders as 400 invalid_request_error) instead of letting ''.join raise TypeError into the 500 path?",
+   "files": [
+    "mini_vllm/server/protocol.py",
+    "tests/test_chat_content_part_types.py"
+   ],
+   "expected_effect": "400 invalid_request_error with a message naming the constraint on both transports, no traceback logged; well-formed parts, {'text':0}/{'text':None} (still flatten to '') and image_url parts that carry a str text are byte-identical.",
+   "risk": "Low and local: text() has exactly one caller (api_server.py:185), so the ValueError can only surface through the request path, and the ValueError -> 400 envelope is already exercised. A client that sends a non-string text would get 400 instead of 500: the status class changes, the request still fails. Falsy non-str values keep their current squash, deliberately (that is a second variable).",
+   "test_plan": "New file tests/test_chat_content_part_types.py (4 tests): typed part -> 400 with the constraint named, type-less part -> 400, unit oracle raises ValueError (not TypeError), and a control str part still returns 200 and the concatenated text. Adjacent selection: the 14 api_server/chat modules, 129 tests.",
+   "viable": true,
+   "measured": "In a scratch copy of HEAD: 500 server_error with a logged traceback for both part shapes; the new file gives 3 failed / 1 passed on HEAD and 4 passed after the protocol.py-only edit, with the 49-test api_server selection green both ways."
+  },
+  {
+   "proposal_id": "152344-l8-record-refuses-sub-bar-accepted",
+   "lane": "release",
+   "kind": "correctness",
+   "hypothesis": "scripts/record_ledger.py:577 derives the performance gate as perf_ok = comparison.get('passed') is True and never looks at the number it certifies, so a comparison carrying passed: true with perf_index below 1.03 is recorded as accepted with exit 0 -- and the release chain disowns it (make_dashboard GATE 1.03, accepted_cycle() false, check_release_state's bogus list becomes a hard problem), which is a permanent exit-1 on an append-only row.",
+   "single_variable": "Does an accepted row require a finite numeric perf_index >= 1.03, the same bar the release chain already applies?",
+   "files": [
+    "scripts/record_ledger.py",
+    "tests/test_record_ledger_accepted_bar.py"
+   ],
+   "expected_effect": "The append-only ledger can no longer acquire a row its own accepted_cycle() disowns. No measurement moves and the audit count does not move: the highest line number any doc cites in that file is 511, upstream of the edit.",
+   "risk": "Low and pre-write: the refusal happens before the out file is created. Disclosed: an accepted row with perf_index 1.0 becomes formally impossible (no_gate rows must be recorded rejected, which is what all 1111 archived no_gate rows do); the bar literal becomes a third copy of 1.03 and the pin must assert equality with BAR and GATE.",
+   "test_plan": "Red on the unpatched writer with a 1.01 comparison (measured: wrote the row, exit 0); green: same command exits non-zero, names 1.03, creates no file, while 1.0352 still records and null/'1.1'/NaN are refused; invariant pin that every archived accepted row satisfies accepted_cycle().",
+   "viable": true,
+   "measured": "Census: 1249 rows, 11 accepted, all >= 1.03 (min 1.0351848503047913), audit 0 errors / 529 warnings / PASS over 47 rule ids. Live probe on a gates/172002 copy with perf_index 1.01: 'wrote /tmp/.../zz0001.json', exit 0, decision accepted, G3_performance true, accepted_cycle(row) false."
+  }
+ ]
+}

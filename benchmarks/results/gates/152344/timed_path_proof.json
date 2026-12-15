@@ -1,0 +1,30 @@
+{
+ "schema": "timed-path-proof/1",
+ "run_id": "152344",
+ "base_sha": "6626139b59e8c2a8eae18d122148be1ba6b2ec39",
+ "timed_path_untouched": false,
+ "measured": false,
+ "perf_index": 1.0,
+ "timed_path_intersection": [
+  "mini_vllm/server/protocol.py"
+ ],
+ "diff_numstat": {
+  "mini_vllm/server/protocol.py": {
+   "why": "+15/-2 in ChatMessage.text(): the content-part loop now binds the value first, skips non-text parts explicitly, and raises ValueError when a truthy value is not a str. One isinstance per content part on the request path; no kernel, no allocation, no configuration default, and the function is never called by the gate cases",
+   "added": 15,
+   "removed": 2
+  },
+  "tests/test_chat_content_part_types.py": {
+   "why": "new assertion-only module (84 lines, 4 tests): wire status 400 plus error type, the type-less part shape, the unit oracle raising ValueError rather than TypeError, and a control that a string part still yields 200 and the concatenated text",
+   "added": 84,
+   "removed": 0
+  }
+ },
+ "why_inert": [
+  "GATE_TIMED_ROOTS covers mini_vllm/, and this round edits mini_vllm/server/protocol.py, so the intersection is non-empty by file and timed_path_untouched is written false. The inertness argument is call-level: benchmarks/bench_gate.py drives add_request/step directly and never builds a ChatCompletionRequest, so ChatMessage.text() has zero callers inside any timed process.",
+  "Inside the request path the new work is one isinstance per content part, on a value the old code already read and concatenated. The loop's allocation count is unchanged (it still builds one list of str pieces), and the fix runs before any Sequence, KV block or forward exists.",
+  "The only behaviour difference is which exception a permanently invalid payload raises (TypeError -> 500 with the message masked, vs ValueError -> 400 naming the constraint). No body that used to succeed changes its tokens, its prompt bytes or its status code.",
+  "No measurement was taken this round, so there is no reading the edit could bias: the numbers in this directory are pass/fail counts, not timings."
+ ],
+ "compensating_proof": "tests/test_chat_content_part_types.py"
+}

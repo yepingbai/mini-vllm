@@ -1,0 +1,133 @@
+{
+ "cycle": "152344",
+ "run_id": "152344",
+ "kind": "no_gate",
+ "branch": "bench-dev-improved-152344-agent1",
+ "base_sha": "6626139b59e8c2a8eae18d122148be1ba6b2ec39",
+ "approved_proposal": "152344-l7-chat-content-part-text-type-400",
+ "decision": "rejected",
+ "passed": false,
+ "perf_index": 1.0,
+ "b8_tok_s": 78.7643590802359,
+ "b8_basis": "unchanged; the accepted v011 level = benchmarks/results/versions/v011/manifest.json cases.decode_b8.candidate (78.7643590802359 tok/s). No gate was run this round, so this is the frozen version's number, not a measurement.",
+ "one_variable": "Whether ChatMessage.text() refuses a truthy non-string content-part 'text' with a ValueError naming the constraint (rendered as 400 invalid_request_error by the existing handler) instead of letting ''.join raise TypeError into the masked 500 path.",
+ "reason": "Zero-tok/s correctness round on the chat door: OpenAI content parts were flattened with part.get('text', '') or '' and '' .join decided whether the value was a string, so a body carrying {'type': 'text', 'text': 123} parsed, passed messages validation, and only raised TypeError inside the endpoint handler, where the generic Exception handler masked it into 500 {'type': 'server_error'} and logged a traceback per bad request. A client mistake was reported as a server fault, and an OpenAI client is told to retry a permanently invalid payload. The fix is one type check where the value is read: a truthy non-string content-part 'text' now raises ValueError naming the constraint, which the existing ValueError handler renders as 400 invalid_request_error. Nothing else moves: the same part with a string text, {'text': 0}, {'text': None} and image_url parts that carry a string text flatten to the same bytes as before. Red face measured on this tree (3 failed, 1 passed before the fix, 4 passed after), adjacent api_server/chat selection 129 passed, full suite green with the gate directory absent, evidence audit PASS.",
+ "changed_files": [
+  "benchmarks/ledger/152344.json",
+  "benchmarks/results/GATE_REGISTRY.md",
+  "benchmarks/results/PERF_TREND.md",
+  "benchmarks/results/dashboard/dashboard.json",
+  "benchmarks/results/dashboard/index.html",
+  "benchmarks/results/dashboard/ledger-index.json",
+  "benchmarks/results/dashboard/live-cycles-data.js",
+  "benchmarks/results/dashboard/live.html",
+  "benchmarks/results/figs/perf_trend.svg",
+  "benchmarks/results/gate_registry.json",
+  "benchmarks/results/gates/152344/no_gate.json",
+  "benchmarks/results/gates/152344/proposals.json",
+  "benchmarks/results/gates/152344/proposals_decision.json",
+  "benchmarks/results/gates/152344/pytest.json",
+  "benchmarks/results/gates/152344/timed_path_proof.json",
+  "docs/CYCLE_RUNBOOK.md",
+  "mini_vllm/server/protocol.py",
+  "tests/test_chat_content_part_types.py"
+ ],
+ "timed_path_untouched": false,
+ "timed_path_proof": "benchmarks/results/gates/152344/timed_path_proof.json",
+ "defect_provenance": {
+  "proposal_id": "152344-l7-chat-content-part-text-type-400",
+  "source": "tests/test_chat_content_part_types.py is the only test of what a content part's 'text' value may be. The claim is falsifiable at the wire: two POSTs and one unit call, no measurement.",
+  "defect": [
+   "ChatMessage.text() (mini_vllm/server/protocol.py:41-52 at the base commit) flattened parts with part.get('text', '') or '' and let ''.join decide whether the value was a string, so {'type': 'text', 'text': 123} parsed, passed messages validation, and only raised TypeError: sequence item 0: expected str instance, int found inside the handler.",
+   "The generic Exception handler (mini_vllm/server/api_server.py:849-856) masked that into 500 {'error': {'message': 'internal server error', 'type': 'server_error'}} and logged a full traceback per bad body, so the client was told to retry a permanently invalid payload and the log collected one traceback per request.",
+   "Measured this round on the real tree: the new module returns '3 failed, 1 passed' before the fix (red_open.log), the three failures being the 500-instead-of-400 pair and the TypeError unit oracle; after the fix it returns '4 passed' (green.log)."
+  ],
+  "blast_radius": "The chat door only. text() has exactly one caller (api_server.py:185 inside create_chat_completion), the ValueError -> 400 envelope already exists at api_server.py:835-837, and no engine, sampler or benchmark file changes.",
+  "fix": "Bind the part's value first, skip parts that carry no text, and raise ValueError('content part \\'text\\' must be a string, got <type>') when the bound value is not a str."
+ },
+ "correctness_evidence": [
+  "Red face, first-hand on this tree: tests/test_chat_content_part_types.py -> '3 failed, 1 passed in 0.77s' before the protocol.py edit (logs/red_open.log). The three failures are test_a_non_string_text_part_is_a_client_error, test_a_non_string_text_part_without_type_is_a_client_error and test_text_refuses_a_non_string_part_before_the_join (TypeError at protocol.py:52).",
+  "Green after the edit: same module -> '4 passed in 0.74s' (logs/green.log).",
+  "Adjacent regression: the 14 api_server/chat modules (test_api_server.py, test_api_server_api_key_admission.py, test_api_server_chat_template_failure.py, test_api_server_detokenize_bounds.py, test_api_server_empty_prompt.py, test_api_server_error_envelope.py, test_api_server_fatal_stream.py, test_api_server_gather_abort.py, test_api_server_public_paths.py, test_api_server_redirect_location.py, test_api_server_router_envelope.py, test_api_server_stop_token_id_bounds.py, test_chat_content_part_types.py, test_chat_prompt_length_guard.py) -> '129 passed in 7.36s' (logs/adjacent.log).",
+  "Unchanged on purpose: {'text': 0}, {'text': False}, {'text': None} still flatten to '' and answer 200; a string part and an image_url part carrying a string text still concatenate as before. The control assertion in the new module pins the string case."
+ ],
+ "test_suite": {
+  "passed": 5150,
+  "failed": 0,
+  "errors": 0,
+  "skipped": 0,
+  "xfailed": 1,
+  "baseline": 5146,
+  "raw": "5150 passed, 1 xfailed, 1 warning in 1372.43s (0:22:52)",
+  "command": "python -m pytest -q",
+  "duration_s": 1372.43,
+  "new_tests": 4,
+  "note": "full suite on the round's final code bytes with benchmarks/results/gates/152344 absent from the tree (A6 order); the gate directory was created after the run and before the ledger row was written. Baseline 5146 is the 135806 reading; this round adds one module with four tests and removes none, so the expected total is 5150 passed plus 1 xfailed, and a different number would be a real signal.",
+  "artifact": "benchmarks/results/gates/152344/pytest.json",
+  "gate_dir_absent": true
+ },
+ "main_touched": false,
+ "failure_reasons": [],
+ "proposals": {
+  "approved": "152344-l7-chat-content-part-text-type-400",
+  "filed": [
+   "152344-l1-sched-saturated-batch-floor",
+   "152344-l2-kv-store-dedup-abstain",
+   "152344-l3-panel-output-plumbing-abstain",
+   "152344-l4-kv-writepath-arithmetic-bound",
+   "152344-l5-sampler-argmax-ceiling",
+   "152344-l6-reps-sentence",
+   "152344-l7-chat-content-part-text-type-400",
+   "152344-l8-record-refuses-sub-bar-accepted"
+  ],
+  "viable": [
+   "152344-l6-reps-sentence",
+   "152344-l7-chat-content-part-text-type-400",
+   "152344-l8-record-refuses-sub-bar-accepted"
+  ],
+  "abstained": [
+   "152344-l1-sched-saturated-batch-floor",
+   "152344-l2-kv-store-dedup-abstain",
+   "152344-l3-panel-output-plumbing-abstain",
+   "152344-l4-kv-writepath-arithmetic-bound",
+   "152344-l5-sampler-argmax-ceiling"
+  ]
+ },
+ "deferred_findings": [
+  {
+   "lane": "scheduling / batching",
+   "finding": "ABSTAINED by its lane, with the pass trace. decode_b8 emits 16 steps (1 batched prefill + 15 decode passes) for 16 tokens, i.e. the minimum at 1 token per forward; the decode batch is 8/8 so max_num_seqs=16 never binds; 0 preemptions and 0 chunked prefill passes occur; KV peaks at 40/256 blocks (15.6%). Real Scheduler at gate geometry costs 0.0166-0.0171 ms/step on b8 and 0.0036-0.0038 on b1, so deleting 100% of schedule()+postprocess() would move b8 from 99.69 to 99.673 ms and b1 from 63.4455 to 63.4419 ms - an index ceiling near 1.0001, 175x and 528x short of the bar. Side finding worth recording: the brief describes the gate as prefix-caching ON, but scripts/run_gate.py launches bench_gate with --no-prefix-cache; the lane traced both settings and the pass structure is identical, so the abstention holds either way, but any future prefix-cache claim tied to gate numbers inherits the discrepancy.",
+   "cost": "closed while the three gate cases contain no schedulable slack"
+  },
+  {
+   "lane": "attention / KV cache",
+   "finding": "ABSTAINED with the retirable half priced. On b8 the attention block is 9.3-10.8 ms/step, of which the store is 2.16 (paged 0.86-1.05 + mirror 0.89-1.11) and 7.16-7.47 is the required flash-CPU GQA SDPA; retiring the duplicate paged write therefore buys about 1.0% of a 99.69 ms step. On b1 the whole block is 4.34 ms, so 3% would need 44% of it deleted, and the mirror is inactive below batch 2 there. The avoid-the-GQA-expansion family was measured and is dead: a broadcast-GQA bmm costs 88.3 ms/28L against 7.39 for torch's flash-CPU path (11.95x slower, maxdiff 5.4e-07).",
+   "cost": "closed until the SDPA math itself gets cheaper"
+  },
+  {
+   "lane": "linear / GEMM",
+   "finding": "ABSTAINED on the only untried variable, output plumbing: the panel branch's transpose(0,1).reshape is 0.93 ms/step on b1 (1.47% of 63.4455) and 2.83 ms/step on b8 (2.79% of 101.3), plus 0.23 ms of allocations, of which 0.45 ms/step is an unavoidable write-back. A no-shuffle persistent out= buffer would save at most 2.4% net. Adjacent closures re-measured: the head at M=1 runs at 96% of the same-load read wall with 8 panels, b8 GEMM sits at 80-104% of the M=8 sgemm platform, and the prefill panel family is 0.927x of F.linear once the shuffle is charged - so the remaining headroom needs FLOP reduction, which RELEASE_STANDARD 3.3 forbids.",
+   "cost": "closed; the lane's residue is quantization territory"
+  },
+  {
+   "lane": "memory allocation / KV pool",
+   "finding": "ABSTAINED with the write-path bound. The gate pool is 256 blocks = 8192 slots = 1.75 GiB of lazily faulted torch.empty; b8 touches 40 blocks (1.95% of the pool), b1 5 (0.49%), prefill 17 (6.6%), with 0 preemptions, so no gate case can evict, preempt or fragment. The b8 write path re-measures at about 1.7 ms/step (paged 0.86-1.07, mirror 0.80-1.11) and even the recorded generous 5.33 ms/step gives b8 1.0565, i.e. index 1.0185 with b1 and prefill unchanged. A lever here needs the KV-write block to be 8.46 ms/step on b8 or 5.38 on b1; the measured values are 1.7 and about 0.04.",
+   "cost": "closed until a scored case crosses the pool or preempts"
+  },
+  {
+   "lane": "tokenizer / sampling",
+   "finding": "ABSTAINED with the ceiling: the whole sampling lane is one greedy argmax over the 151936-wide row, 0.2441 ms (b1) and 0.4748 ms (b8), against steps of 63.4455 and 99.69 ms. Deleting the entire block (prepare_sample + prepare_bans + Sampler.forward + tolist = 0.30 ms) would be 0.473% of b1 and 0.301% of b8; a bit-exact chunked argmax is 0.322% / 0.205%. Everything else in the lane is dead code at temperature 0 (top_k/top_p/repetition/ban/seed all return before use) or off the gate path (the detokenizer is only built in generate(), not in step()).",
+   "cost": "closed as a perf unit; the argmax rewrite is not worth its tie-break surface"
+  },
+  {
+   "lane": "benchmark methodology",
+   "finding": "VIABLE, NOT APPROVED, held for its own round. benchmarks/results/RESULTS.md:165 states every published median's basis as the hard-coded 'core 档 2 次，取中位数；S6/S7 是 1 次' (literal at benchmarks/make_report.py:1003) and misdescribes its own run: the raw step records say S1/S2/S3 reps=2, S6on/S6off and S8 reps=1, and S9 records no reps at all (27-key rows). So the page tells the reader the capacity evidence behind R3 is replicated twice when S8 is single-shot. The falsifier is byte-exact and already measured: re-rendering today reproduces the committed page byte-for-byte (md5 d1ec6d0b2e0717e462b86ab8ad5f4806), and neither setting env.json extra.reps=5 nor rewriting all 34 raw lines with reps=3 changes the sentence - it is provably a literal, not data. The unit would derive the counts from the raw reps field, render an absent value as 未记录, and change exactly one line of the 168-line page while figs/*.svg and PERF_TREND.md stay sha256-identical.",
+   "cost": "20 min renderer plus page plus an A88-parity test"
+  },
+  {
+   "lane": "release engineering",
+   "finding": "VIABLE, NOT APPROVED, held for its own round. scripts/record_ledger.py:577 derives the performance gate as perf_ok = comparison.get('passed') is True and never reads the number it certifies (perf_index occurs once in the writer, at :645, as a verbatim copy), so a comparison with passed: true and a sub-bar index is recorded accepted with exit 0 - while the release chain disowns it (make_dashboard.py:53 GATE 1.03, accepted_cycle() false, check_release_state.py:246 files it as bogus and :318 turns that into a hard problem), which is a permanent exit-1 on an append-only row. Measured first-hand this round on a copy of gates/172002 with perf_index 1.01: the unpatched writer printed 'wrote /tmp/.../zz0001.json', exited 0, and recorded decision=accepted, perf_index=1.01, G3_performance=true, while accepted_cycle() on that exact row returned False (GATE 1.03). The archive makes the guard 0-hit: 11 accepted rows, all >= 1.03, lowest 1.0351848503047913 (081008).",
+   "cost": "25 min writer plus a pin; separate round because it is a release-gate predicate"
+  }
+ ]
+}
