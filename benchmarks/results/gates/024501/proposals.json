@@ -1,0 +1,104 @@
+{
+ "base_sha": "95232118eec702b38770cc899fe82a3aa8cf59ee",
+ "branch": "bench-dev-improved-024501-agent1",
+ "changed_files": [
+  "benchmarks/ledger/024501.json",
+  "benchmarks/results/GATE_REGISTRY.md",
+  "benchmarks/results/PERF_TREND.md",
+  "benchmarks/results/dashboard/dashboard.json",
+  "benchmarks/results/dashboard/index.html",
+  "benchmarks/results/dashboard/ledger-index.json",
+  "benchmarks/results/dashboard/live-cycles-data.js",
+  "benchmarks/results/dashboard/live.html",
+  "benchmarks/results/figs/perf_trend.svg",
+  "benchmarks/results/gate_registry.json",
+  "benchmarks/results/gates/024501/no_gate.json",
+  "benchmarks/results/gates/024501/proposals.json",
+  "benchmarks/results/gates/024501/proposals_decision.json",
+  "benchmarks/results/gates/024501/pytest.json",
+  "benchmarks/results/gates/024501/timed_path_proof.json",
+  "docs/CYCLE_RUNBOOK.md",
+  "scripts/record_ledger.py",
+  "tests/test_ledger_g1_zero_collection.py"
+ ],
+ "cycle": "024501",
+ "dispatched": 8,
+ "lanes": [
+  {
+   "arithmetic": "m1 is 0.96x of the read roof, so its whole remaining headroom is 45.07-44.06 = 1.0 ms of a 61.6 ms step (ceiling r_b1 = 1.017). Every torch-level construct that could recover the b8 loss is already measured negative: 7/7 alternative kernel families (CYCLE_RUNBOOK.md:39969), panel sweeps C in {2,4,8,16,32,64,128,256} and hand-written bmm (:41246), the row-dependent panel count refuted pre-gate by cold-stream A/B 1.038/0.963/0.996 (PERF_TREND.md row 1193), packed-panel rejected for +2.38 GB resident (PERF_TREND.md row 20), and this lane's own previously-unnamed orientation arm mm(W, x.T) at 0.358x/0.389x of shipped. Capturing the b8 32% needs a new shape-specific M=8 streaming kernel (multi-file), and the only other lever that reaches the bar is bytes (bf16/quant), which docs/RELEASE_STANDARD.md:108,116 forbids from counting on the default path.",
+   "finding": "The decode panel path is at the pure-read roof at M=1 but loses 40% at M=8, and the loss is a smooth function of M, not a switch that can be flipped. Paired same-window probe over the real 2.384 GB fp32 weight set: body 1.762 GB at 52.0/39.4/33.5/30.4 GB/s and head 0.622 GB at 55.6/40.4/38.3/34.0 GB/s for M=1/2/4/8, while a pure read of the same bytes is 54.1-54.3 GB/s. b8 reads the identical bytes 1.69x slower (76.25 vs 45.07 ms of a 100.9 ms step).",
+   "id": "024501-l1-m8-panel-streaming-floor",
+   "recommendation": "abstain; no single-variable change in this lane prices above 1.017 against a 1.03 bar (1.0927 for one case). Probes kept at /data/home/lucasbai/dsh_output/024501-l1/{probe.py,probe2.py}.",
+   "role": "linear/GEMM (read-only)",
+   "verdict": "closed",
+   "viable": false
+  },
+  {
+   "arithmetic": "Bar: product of case ratios >= 1.03^3 = 1.092727. Deleting ALL decode attention is worth 1.0541 (b1) / 1.0845 (b8) => lane ceiling (1.0541*1.0845)^(1/3) = 1.0456 with prefill flat; reaching 1.03 with prefill flat requires 67.2% of the ENTIRE decode attention+store path to vanish in both batch sizes. Measured today: b1 step 4.196 ms = paged scatter store 0.698 (17%) + decode 3.064 (73%); b8 at HEAD 9.878 ms/step = store 1.105 + mirror append 0.971 + mirror-read SDPA 7.498. Three plausible rewrites are regressions: contiguous SDPA 0.665x, contiguous mirror 0.505x, hand-rolled single-query GEMV 0.81x. The one unfiled positive lever (per-layer int32->int64 slot cast hoist, +0.272 ms = +0.43% of the b1 step, index ~1.003) is ~10x below the 4-round MDE 1.0423.",
+   "finding": "Every remaining implementable single variable prices out at index <=1.020 and the lane's own measured envelope caps at 1.0456; the b8 dense mirror that was the lane's big rock landed at 172002 for 1.0901 and left only sub-1% debris plus one closed prefill rewrite. Four fresh orientations were priced in-lane and all are negative or immaterial.",
+   "id": "024501-l2-attn-kv-no-single-variable",
+   "recommendation": "abstain; the best single variable in the lane is 1.020 and it is already closed. Probes: /data/home/lucasbai/dsh_output/024501-l2/{mb_attn_step.py,mb_attn_layout.py}.",
+   "role": "attention/KV (read-only)",
+   "verdict": "closed",
+   "viable": false
+  },
+  {
+   "arithmetic": "The cases already emit the minimum possible forward count (decode_b1 = 1 prefill + 15 decode; decode_b8 = 16 forwards for 8x16 tokens; prefill_512 = 1 forward), so any policy change can only reorder forwards, never remove one. Host-side step overhead is 0.0082-0.0117 (schedule) + 0.0177-0.0280 ms (postprocess) = 0.0259 ms = 0.041% of the b1 step and 0.026% of the b8 step (CLOSED_DOORS.md:20 row 11); deleting the entire post-LM-head tail still only buys 1.0081, and zeroing all host-side per-step work measures 1.00012 (b8) / 1.00029 (b1).",
+   "finding": "No reachable defect in scheduling/batching/step-loop, and the lane's perf headroom is structurally zero at gate geometry: all requests are queued before step 1 (bench_gate.py:150 vs the loop at :158), prompts are far under the 2048-token budget (longest 512), the KV pool is ~6x oversized (decode_b8 needs 40 blocks of 256), so the waiting queue is empty every step, no chunking and no preemption can occur, and the prefill-only-streak guard (scheduler.py:86-95) is dead code at the gate.",
+   "id": "024501-l3-sched-gate-no-headroom",
+   "recommendation": "abstain; the only untried direction is a workload change (a gate case with >2048-token prompts or >256 live blocks) so that chunking/preemption actually execute, which is a benchmark-spec decision outside a lane.",
+   "role": "scheduler/batching/step loop (read-only)",
+   "verdict": "closed",
+   "viable": false
+  },
+  {
+   "arithmetic": "On the measured path this code is unreachable or negligible: the gate runs --no-prefix-cache (run_gate.py:475), which short-circuits every hash-index routine, and pins kvcache_block_size=32 / num_kvcache_blocks=256 (bench_gate.py:226-227), so neither pool auto-sizing nor exhaustion is a gate variable; the whole scheduler+block-manager host cost was measured at ~0.0285 ms of a ~100 ms b8 step (index ~1.0001). Ceiling ~3.6x below even the 1.0927 single-case requirement.",
+   "finding": "No defect whose wrong behaviour is reachable today. Block arithmetic is exact rather than merely conservative: can_allocate charges free-but-cached blocks through num_new_blocks and credits used-but-cached ones (block_manager.py:141-160), and allocate consumes exactly the returned share count (:163-182). The pool floor Config enforces equals the true worst case (config.py:100-105 with the llm_engine.py:81 length rejection). A randomized oracle over the real Scheduler + BlockManager found zero invariant violations in 800 runs while genuinely exercising the risky paths.",
+   "id": "024501-l4-block-allocator-kv-pool",
+   "recommendation": "abstain. Strongest non-filed candidate is a missed opportunity, not a bug: _handoff_hash (block_manager.py:77-98) only bequeaths an index entry to a live twin, so an evicted-but-valid twin keeps its KV but loses the hash entry on recycle -- prefix-off at the gate, wrong in no observable output. Oracle: /data/home/lucasbai/dsh_output/024501-l4/probe2.py (800 seeds, 0 failures, 4256 drained-deque steps, 1360 tail preemptions).",
+   "role": "memory allocator / KV pool (read-only)",
+   "verdict": "closed",
+   "viable": false
+  },
+  {
+   "arithmetic": "The lane ceiling is already archived at index 1.0040 (ledger 073056:47) with the only micro-fix at 1.00075, and the greedy tail measured at 0.2354 ms with delete-all 1.0027 (.orchestrator/tl/164343.json:32). 1.0040 is 7.5x below the 1.03 bar and below the ~1.04 MDE. mini_vllm/layers/sampler.py sits inside GATE_TIMED_ROOTS, so a sampler edit is a timed change that must clear 1.03 alone.",
+   "finding": "The gate never enters this lane's expensive code: bench_gate.py:143-153 drives engine.add_request with int prompt ids and SamplingParams(temperature=0.0, max_tokens=..., ignore_eos=True), so tokenizer.encode never runs in the timed window, and model_runner.py:597-599 rewrites top_k=-1/top_p=1.0 for every greedy row while sampling_params.py:214-215 makes temperature<=1e-5 greedy -- top_k, top_p, min_tokens, seed and repetition_penalty are definitionally inert at gate geometry. No unfiled behaviour defect survives the audit either (seeds, min_tokens ban window, CTRL repetition penalty, add_special_tokens/skip_special_tokens all wired and pinned).",
+   "id": "024501-l5-sampling-lane-no-perf-variable",
+   "recommendation": "abstain; a fresh sub-60 s measurement could only re-derive a sub-percent number. The one reachable defect in this lane (a stop string straddling the min_tokens floor streamed verbatim) is already adjudicated closed at 220932 / 224237.",
+   "role": "sampling/tokenizer (read-only)",
+   "verdict": "closed",
+   "viable": false
+  },
+  {
+   "arithmetic": "Documentation-only: no code or measurement path touched, so nothing here can move perf_index; the stated-vs-artifact gap is 186/59.975 = 3.10x and the row's conclusion survives the correction (59.975 > 50 ms SLO, 1.20x margin instead of 3.72x). No test, checker or gate reads this cell (grep of tests/ and scripts/ finds no '186 ms').",
+   "finding": "BENCHMARK.md:328 asserts the tamest core config still shows `ITL p99 = 186 ms` ('实测没有任何配置达标（最宽松的 B=1 也有 186 ms）'). No committed artifact yields 186 ms: the only measurement artifact for that run (benchmarks/results/summary.csv, described by benchmarks/results/env.json at git 90bb8439) has min itl_p99_ms = 59.975 ms (S3 / B=1 / L_in=128 / T=16), and every other B=1 point is 62.09-118.23 ms with the single outlier 498.285 ms at the over-subscribed T=32; per-request maxima in raw/S*B1_*.jsonl confirm the same (<=146 ms except one 920.86 ms outlier), so 186 ms is not a max-statistic either.",
+   "id": "024501-l6-slo-itl-p99-floor",
+   "recommendation": "not approved this round. The number is genuinely unsupported by the artifact it cites (it exists only in the initial bench commit 9e4a2627, before the prefix-cache re-run documented at BENCHMARK.md:144-149), but a docs-number correction is the class this archive has repeatedly rejected (README hand-copied table, RESULTS.md:107 28.49, BENCHMARK.md weight bytes) and the file is headed 'v0.1 讨论稿' with §11 frozen as 'v0.2'. One branch in scripts/record_ledger.py outranks it: it is a fail-open in the tool that writes the immutable row.",
+   "role": "benchmark methodology / docs (read-only)",
+   "verdict": "viable-but-not-approved",
+   "viable": true
+  },
+  {
+   "arithmetic": "The only live reproducible discrepancy left is the stream_options include_usage truthiness bug (api_server.py:546 and :700 do bool((body.stream_options or {}).get('include_usage'))): a JSON string 'false' is truthy, so a client that asked for no usage block still receives one trailing usage chunk -- an unrequested extra field, not a false assertion, adjacent to the already-landed SSE include_usage item 142146, and reachable only through a request shape that is invalid under the documented schema (protocol.py:7-9).",
+   "finding": "Driving the app first-hand found no 200 whose body asserts something the code did not do. Every candidate is already fixed, owned by a closed row, pinned as intended by a test or docstring, or not client-visible. Usage arithmetic, streaming/non-stream parity, finish_reason boundary, /metrics counters, preflight 400s and /health all came back consistent (2 prompts x n=2 -> indices [0,1,2,3], usage {prompt 4, completion 16, total 20}; chat stream and non-stream both 6/8/14 with identical text; n=8 -> 8 choices, completion 32).",
+   "id": "024501-l7-no-200-lie",
+   "recommendation": "abstain; nothing proved today clears the bar of silent wrong behaviour on a VALID request. Runner-up if the lead ever wants a cheap branch: include_usage = (...) is True at api_server.py:546 and :700 plus one stream test, red proof = 3 SSE events for include_usage:'false' vs 2 for false.",
+   "role": "correctness / HTTP surface (read-only)",
+   "verdict": "closed",
+   "viable": false
+  },
+  {
+   "arithmetic": "Single predicate in one file: a non-zero `errors` in the count shape yields G1_tests=False instead of True, so record_ledger refuses --decision accepted (existing guard at :617) and check_release_state stops certifying the square; every clean payload (errors absent, 0, or non-numeric) and every existing case (failed, passed:true/false, zero-collection, skipped) returns exactly what it does today. Reachability/parity: 0 of 1196 archived gates/*/pytest.json carry an `errors` key at all, so the change flips no existing ledger row or dashboard square -- it closes the hole forward-only.",
+   "finding": "record_ledger.tests_passed() (scripts/record_ledger.py:186-189 at HEAD) reads only `passed`/`failed` from pytest.json and ignores the sibling `errors` count, so a suite that ended with collection/teardown errors ('993 passed, 4 errors', pytest exit 1) is recorded as G1_tests=true and an ACCEPTED row is frozen with a green G1 square; the repo's own archive validator calls that same file a hard ERROR (E4-pytest-not-green, scripts/check_evidence.py:379-385) and check_release_state._accepted_test_evidence_unbound re-derives it as 'bound' because it replays the same reader (scripts/check_release_state.py:148).",
+   "id": "024501-l8-g1-pytest-errors",
+   "recommendation": "APPROVED (this round's single variable). Red proof: tests_passed({'passed':993,'failed':0,'errors':4}) = True on the pre-fix bytes; end-to-end the recorder wrote gates.G1_tests=true / decision=accepted, while check_evidence.py reported '900001 ERROR E4-pytest-not-green ... record claims a pass but pytest.json errors=4' on the same artifact.",
+   "role": "release engineering / tooling (read-only)",
+   "verdict": "approved",
+   "viable": true
+  }
+ ],
+ "no_proposal_returned": [],
+ "note": "Eight read-only lanes were dispatched in one message; 8/8 returned structured JSON. Entries are the TL's faithful digests of the returned proposals. Six lanes closed on their own arithmetic: the single-case bar is 1.0927 (perf_index 1.03) and every measured ceiling they could construct is 1.003-1.0456 (linear M=8 panel streaming 1.017 at M=1 / a smooth M-curve with 7/7 alternative kernels already negative; attention/KV envelope 1.0456 with the b8 mirror already landed at 172002; scheduler structurally zero because the gate geometry exercises no policy branch and all host work deleted is 1.0081; allocator exact under an 800-run oracle and ~1.0001 on the measured path; sampling 1.0040 archived and inert at temperature=0.0). Two lanes filed: a docs number that no committed artifact supports (BENCHMARK.md 186 ms vs the 59.975 ms min in summary.csv), and a fail-open in the recorder that writes the immutable row (record_ledger.tests_passed ignores pytest's `errors` count). The TL approved the second: it is the only filing whose wrong behaviour is produced by the shipped tooling on a file the archive's own validator refuses, and it changes no valid input's verdict.",
+ "returned": 8,
+ "run_id": "024501"
+}

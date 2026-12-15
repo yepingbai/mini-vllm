@@ -182,10 +182,10 @@ def tests_passed(payload) -> bool | None:
     # could not refuse ``accepted`` and the recorder stored an unassessed square
     # for a suite that demonstrably ran.  Judged only when BOTH counts are ints,
     # so a bare ``{"passed": 0}`` (no ``failed``) stays an unknown shape and the
-    # tri-state is preserved.
-    failed = payload.get("failed")
+    # tri-state is preserved.  ``errors`` is the other count E4 refuses on.
+    failed, errors = payload.get("failed"), payload.get("errors")
     if isinstance(passed, int) and isinstance(failed, int):
-        if failed:
+        if failed or (type(errors) in (int, float) and errors > 0):
             return False
         # Green also needs at least one measured test.  ``{"passed": 0,
         # "failed": 0}`` is what pytest leaves behind when it collects or runs
@@ -617,7 +617,7 @@ def main() -> None:
     if accepted and gates["G1_tests"] is False:
         raise SystemExit(
             "refusing to record accepted: unit-test gate did not pass "
-            f"({tests_path} says passed=false)"
+            f"({tests_path} does not report a green suite)"
         )
 
     entry = {

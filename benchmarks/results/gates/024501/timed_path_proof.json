@@ -1,0 +1,30 @@
+{
+ "base_sha": "95232118eec702b38770cc899fe82a3aa8cf59ee",
+ "branch": "bench-dev-improved-024501-agent1",
+ "cycle": "024501",
+ "gate_path_not_run": "no gate was invoked, so no timed number exists for this round; the intersection is empty rather than listed because no file under GATE_TIMED_ROOTS appears in the diff at all",
+ "kind": "no_gate",
+ "measured": false,
+ "numstat": {
+  "docs/CYCLE_RUNBOOK.md": "+5/-5",
+  "scripts/record_ledger.py": "+4/-4",
+  "tests/test_ledger_g1_zero_collection.py": "+42/-0"
+ },
+ "perf_index": 1.0,
+ "perf_index_note": "NOT MEASURED: no gate ran this round; the number is the no_gate sentinel pinned by A243's parity rule, not a parity result",
+ "run_id": "024501",
+ "timed_path_intersection": [],
+ "timed_path_untouched": true,
+ "timed_roots": [
+  "mini_vllm",
+  "benchmarks/bench_gate.py",
+  "scripts/run_gate.py",
+  "benchmarks/golden"
+ ],
+ "why_the_edit_cannot_move_the_measured_step": [
+  "the edited function is tests_passed in scripts/record_ledger.py, which reads a pytest.json payload and returns a tri-state boolean; it is imported by no module under mini_vllm and by neither benchmarks/bench_gate.py nor scripts/run_gate.py, and benchmarks/bench_gate.py drives LLMEngine.add_request/step directly, so the recorder's predicate is never on the measured step",
+  "`git diff --name-only 95232118eec702b38770cc899fe82a3aa8cf59ee..HEAD` over this round lists scripts/record_ledger.py, tests/test_ledger_g1_zero_collection.py and docs/CYCLE_RUNBOOK.md only -- no file under mini_vllm/, benchmarks/bench_gate.py, scripts/run_gate.py or benchmarks/golden/",
+  "the only behaviour change is the tri-state reading of one pytest payload: an `errors` count above zero now returns False instead of True, and an accepted decision refuses to write the row; no payload without a numeric errors key changes reading, which is verifiable against the archive (0 of 1196 pytest.json files under benchmarks/results/gates/ carry the key)"
+ ],
+ "witness": "first-hand, before the suite: tests/test_ledger_g1_zero_collection.py's two new tests fail on the base predicate (the accepted refusal exits 0 and writes a row; the red square reads true) and pass after it, and the reproducer calling record_ledger.tests_passed directly returned True for `{'passed': 993, 'failed': 0, 'errors': 4}` before the edit and False after it"
+}

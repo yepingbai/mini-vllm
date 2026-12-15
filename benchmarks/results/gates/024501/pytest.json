@@ -1,0 +1,19 @@
+{
+ "baseline": 5146,
+ "command": "python -m pytest -q",
+ "errors": 0,
+ "failed": 0,
+ "new_tests": [
+  "tests/test_ledger_g1_zero_collection.py::test_collection_errors_refuse_an_accepted_row",
+  "tests/test_ledger_g1_zero_collection.py::test_collection_errors_are_recorded_as_a_red_square_when_not_accepted",
+  "tests/test_ledger_g1_zero_collection.py::test_real_counts_still_answer_both_ways[payload8-None]",
+  "tests/test_ledger_g1_zero_collection.py::test_real_counts_still_answer_both_ways[payload9-None]",
+  "tests/test_ledger_g1_zero_collection.py::test_real_counts_still_answer_both_ways[payload10-None]",
+  "tests/test_ledger_g1_zero_collection.py::test_real_counts_still_answer_both_ways[payload11-True]"
+ ],
+ "note": "full suite on branch bench-dev-improved-024501-agent1 with benchmarks/results/gates/024501 absent. The base tree 95232118eec702b38770cc899fe82a3aa8cf59ee runs 5146 passed + 1 xfailed; this tree adds exactly six test ids, all in tests/test_ledger_g1_zero_collection.py -- two new test functions (the accepted refusal and the rejected red square for `{\"passed\": 993, \"failed\": 0, \"errors\": 4}`) and four new parametrized cases on the existing table (`errors` of 4, 4.0, True and \"4\") -- and removes no assertion, so 5152 = 5146 + 6. tests/test_ledger_g1_zero_collection.py alone is green at 18 passed.",
+ "passed": 5152,
+ "raw": "5152 passed, 1 xfailed, 1 warning in 1345.64s (0:22:25)",
+ "skipped": 0,
+ "xfailed": 1
+}

@@ -416,11 +416,11 @@ perf_index  ▅▅▅▃▂▄▂█▃▃▄▄▅▁▃·▃▁··▃····
    `--tl-approval` 是否给（`:349`），都不校验 `APPROVED:<id>` 与 `proposals.json` 是否对得上
    ——那是 `check_evidence.py` 的活。
 4. **单测闸**（`:360-380`）：只读 comparison **同目录**的 `pytest.json`（`:360`）。三态
-   `tests_passed`（`:154-176`）：`None` = 没评估（文件不存在、`{"passed":null,"skipped":true}`、
-   零收集 `{"passed":0,"failed":0}`、看不懂的形状），`True` 只给显式 `"passed": true`，
-   `False` 只给显式 `"passed": false`。`None` **合法**（`:371` 注释 "``None`` (skipped/absent) stays
-   legal"），只有 `False` 拒绝：`:373-374 refusing to record accepted: unit-test gate did not pass
-   (<path> says passed=false)`。读取失败（`OSError`/`ValueError`，含目录名、坏编码）也归 `None`（`:362-369`），
+   `tests_passed`（`:154-196`）：`None` = 没评估（文件不存在、`{"passed":null,"skipped":true}`、零收集
+   `{"passed":0,"failed":0}`、看不懂的形状、`errors` 非数字），`True` 只给显式 `"passed": true` 且
+   `failed == 0` 且计数形状 `errors == 0`；`False` 给显式 `"passed": false`、`failed > 0`、`errors > 0`
+   （`check_evidence.py` 的 E4 读同一对计数）。`None` **合法**（`:616` "``None`` (skipped/absent) stays legal"），
+   只有 `False` 拒绝：`:619-620 ... unit-test gate did not pass (<path> does not report a green suite)`；读取失败也归 `None`（`:606-613`）。
    不会在写行前崩掉。
 
 **本轮实测（836 行台账）**：`gates.G1_tests` 为 `true` 619 行、`null` 215 行、`false` 2 行；
@@ -43215,3 +43215,60 @@ A319 的 `measurement_only_change` 这一轮**不申领**：它只授权 `benchm
 #### 7.420.H 时间盒披露
 
 锁在 **13:58** 前后取得（TTL 30 分钟，全程 heartbeat），这一轮同样**跑过了 10 分钟的时间盒**：超出的是整轮套件 + publish + 文档组 + 审计。套件那一段里**没有**并行跑任何门禁或微基准。**没有为了塞进时间盒而跳过任何一步**：红面是先冻结 HEAD 的 `llm_engine.py` 实跑出 5 failed 再换回；`timed_path_untouched=false` 是对着 `GATE_TIMED_ROOTS` 和 `git diff` 现看的；`changed_files` 是四次落盘之后现算的。
+
+### 7.426 cycle 024501（no_gate：`record_ledger` 只读 `passed`/`failed`，`errors: 4` 的收集失败被记成 G1 绿）
+
+TL 批的是 lane 8：`scripts/record_ledger.py` 的 `tests_passed`（`:154`）读 `gates/<run>/pytest.json` 时只看 `passed` 与 `failed` 这一对，`errors` 一个字段都不看，于是 `{"passed": 993, "failed": 0, "errors": 4}`——pytest 在收集/teardown 阶段炸掉、退出码 1、摘要行写 `993 passed, 4 errors`——被判成**绿**，而 `accepted` 行会被冻进不可改的 `versions/vNNN`。同一个 artifact 上，归档自己的校验器早就把它判红：`scripts/check_evidence.py` 的 E4（`num(errors) and errors > 0`）与 `scripts/check_release_state.py:148` 的重放都走同一条。所以这一轮修的是**写手与两个读者对同一份 artifact 的读数不一致**，不是新策略。
+
+#### 7.426.A 为什么这一轮没有门禁
+
+门限是 `perf_index ≥ 1.03`；只用一条计分用例就得自己扛 1.092727。本轮八条 lane 里凡是量到上限的都**先量到**再关：
+
+1. **线性/GEMM**：M=8 面板流式在 M=1 上是 **1.017**，M 曲线平滑、7 条替代 kernel 全负；
+2. **注意力/KV**：整段 envelope **1.0456**，且 b8 的 KV 镜像已在 172002 落地，剩下的只有重排；
+3. **调度/批处理**：把每一步**所有**主机侧可删工作都删掉也只有 **1.0081**（门禁的用例形状根本进不到任何策略分支）；
+4. **内存/KV 池**：800 次运行的 oracle 下分配**逐位精确**，被计时路径上约 **1.0001**；
+5. **采样/分词**：整条尾巴删掉 **1.0040**，且在 `temperature=0.0` 下惰性；
+6. 方法学、正确性、发布工程三条是零 tok/s 单位（见下）。
+
+最接近门限的是 1.0456，仍比单例门限低 4.5 个百分点、比 1.03 低 1.5 个百分点。这台机器本轮**不忙**（32 逻辑核上 loadavg 3.0–5.6，上一轮是 46.07），所以这一组上限比上一轮干净，仍然差一个数量级。**没有编造任何 perf 数字**：这一行写 `perf_index 1.0`，含义是 **未测量（NOT MEASURED）**，不是「持平」，`b8_tok_s` 沿用 v011 冻结的 `78.7643590802359`。
+
+#### 7.426.B 批准的这条：一个数、一个见证
+
+- `scripts/record_ledger.py:186`：`failed, errors = payload.get("failed"), payload.get("errors")`；
+- `:187-189`：`if isinstance(passed, int) and isinstance(failed, int):` 之后 `if failed or (type(errors) in (int, float) and errors > 0): return False`——用 `type(...) in (int, float)` 而不是 `isinstance`，是为了让 `{"errors": true}` 与 `{"errors": "4"}` 仍然是「非计数」，与 E4 的 `num(errors)` 完全同构，不把 E4 认的绿翻成红；
+- `:620`：拒绝语从 `(... says passed=false)` 改成 `(... does not report a green suite)`，因为 `false` 已经不只来自 `passed=false` 一个来源。
+
+**红面/绿面都在改动前冻结过 HEAD 的代码上实跑**：直接调 `record_ledger.tests_passed({'passed': 993, 'failed': 0, 'errors': 4})`，改前返回 **`True`**，改后返回 **`False`**；`tests/test_ledger_g1_zero_collection.py` 新增的两支函数用例在旧谓词上分别「exit 0 且写出行」与「`G1_tests` 读成真」，新谓词上分别「非零退出 + `unit-test gate did not pass` + `entry is None`」与「`entry["gates"]["G1_tests"] is False`」。`tests/test_ledger_g1_zero_collection.py` 单文件 **18 passed**。
+
+**不回改历史**：`benchmarks/results/gates/*/pytest.json` 现存 **1,196** 份，带 `errors` 键的是 **0** 份，所以这次改动对归档里任何一行账本、任何一个 dashboard 数字的读数都是零影响——它不是「顺手改绿」，也不是「顺手改红」。
+
+#### 7.426.C 一个变量，两份拷贝逐字相同
+
+`one_variable` 由 `dsh_output/cycle-024501/staging/build_artifacts.py` 从**同一个常量**写进 `no_gate.json` 与 `proposals_decision.json`，不是手抄两遍。八条 lane 的 id、`filed` 列表的顺序、`lane_count: 8`、`approved.id`、`base_sha`、`branch` 同样来自那一份源，A18 的六项身份比对因此是构造上对上的。落地的文件只有三个：`scripts/record_ledger.py`（`+4/-4`，净 0 行，所以 `docs/CYCLE_RUNBOOK.md` 里所有 `:NNN` 形式的行号引用**不移位**）、`tests/test_ledger_g1_zero_collection.py`（`+42/-0`）、`docs/CYCLE_RUNBOOK.md`（§7.7 第 4 条 `+5/-5`，本节 `+57/-0`，所以整文件 `+62/-5`）。
+
+§7.7 那条是**顺手但要披露**的：`tests_passed` 那一段的六个行号引用（`:349`、`:352`、`:360-380`、`:371`、`:373-374`、`:362-369`）在 HEAD 上早就偏了约 245 行——不是本轮改出来的陈旧，是本轮**发现并刷新**的。刷新后写的是 `:154-196`、`:616`、`:619-620`、`:606-613`，与改后的文件逐行核对过。
+
+#### 7.426.D 为什么 `timed_path_untouched` 这次能写 `true`
+
+`GATE_TIMED_ROOTS` 是 `mini_vllm`、`benchmarks/bench_gate.py`、`scripts/run_gate.py`、`benchmarks/golden`。本轮 `git diff --name-only <base>..HEAD` 只有三个文件，**一个都不在**里面（`scripts/record_ledger.py` 不在，因为它既不是门禁脚本也不是引擎代码；门禁 harness 也从不 import 它）。所以这次可以用强声明：`timed_path_untouched: true`，见证件 `benchmarks/results/gates/024501/timed_path_proof.json` 的 `timed_path_intersection` 是**空列表**——这正是 A243 的强声明那一支要求的形态（非空会被判 ERROR，因为「说没动」与「见证里列着动过的文件」互相矛盾）。`perf_index` 同时被钉死为 `1.0`：A243 的另一半就是「既然没动被计时路径，就没有任何比较跑过，指数只能是 1.0」。
+
+#### 7.426.E 这一轮**没做**什么
+
+- **没跑门禁、没重跑任何 benchmark 层**：`summary.csv` / `RESULTS.md` 保持原字节；`perf_index` 是未测量。
+- **没有 `ver`**：合法请求的读数一个都没变，`ver=-`。
+- **没动 `check_evidence.py`**：E4 本来就对，错的是写手；本轮只改写手，让写手向 E4 靠，而不是反过来。
+- **没为「让告警变少」改任何旧行**：`docs/BENCHMARK.md` 的权重字节（2.43/1.22 GB vs `env.json` 的 `params_est=596049920` 推出来的 2.38/1.19 GB）、`docs/RESULTS.md:107` 的 `28.49`、lane 6 的 186 ms——全部原样留着，只记进 proposal 里待下一轮。
+- **l7 的 runner-up 没批**：`mini_vllm/server/api_server.py:546,700` 的 `stream_options.include_usage` 取真值而不是取存在性，是一条真的 HTTP 缺陷，但这一轮它没有成文提案（lane 7 自己关了），下一轮重新立案再批。
+- **锁的两次心跳间隔**：本轮 02:59:52 之后有一次 15 分钟的空档（TTL 30 分钟，没超时），随后恢复成 5–10 分钟一次；记在这里而不是声称全程均匀。
+
+#### 7.426.F 最终字节上的套件、文档组与审计
+
+- 整轮套件（A6：跑的时候 `benchmarks/results/gates/024501/` **不在树上**）：``5152 passed, 1 xfailed, 1 warning in 1345.64s (0:22:25)``，`0 failed`、`0 errors`。基线 5146 passed + 1 xfailed；本轮**新增 6 个 test id**（全在 `tests/test_ledger_g1_zero_collection.py`：两支新函数 + 四支新参数化格），读数应从 5146 抬到 5152。
+- 文档组：**89 passed**（最后一次 publish 之后跑的）。
+- 审计：最终字节上 ``**ERRORS: 0 (0 baselined, 0 new); WARNINGS: 529; RESULT: PASS**，日志里 `024501` 出现 **0** 次；`scripts/evidence_baseline.json` 一个字节没动``。
+- `changed_files` 登记 **18** 条，在四个门禁件、账本行、九份派生件与 runbook 全部落盘之后**现算**，然后回写进 `no_gate.json` 与 `proposals_decision.json`。
+
+#### 7.426.G 时间盒披露
+
+锁在 **02:45:01** 取得（TTL 30 分钟，全程 heartbeat），这一轮**跑过了 10 分钟的时间盒**：超出的是整轮套件（约 22.4 分钟）+ publish + 文档组（约 190 s）+ 两次全量审计。套件那一段里**没有**并行跑任何门禁或微基准。**没有为了塞进时间盒而跳过任何一步**：红面是先冻结旧谓词实跑出来的；`timed_path_untouched=true` 是对着 `GATE_TIMED_ROOTS` 与 `git diff` 现看的；`changed_files` 是最后现算的。
