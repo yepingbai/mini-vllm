@@ -160,6 +160,56 @@ def test_summarize_throughput_math():
     assert row["status"] == "ok"
 
 
+def test_summarize_divides_by_the_wall_it_prints():
+    """The rate columns must divide the *printed* wall, not the raw clock.
+
+    ``wall_s`` reaches ``summary.csv`` at 3 dp, and every arm that re-derives a rate
+    reads that column: A319's credential recomputes ``n_requests*output_len/wall_s``
+    and A185 re-derives each cell from the raw trace.  A 0.08% gap (0.5004 -> 0.5) is
+    invisible to the eye and still decides whether the published cell closes its own
+    identity -- 64/0.5004 is 127.90 while 64/0.5 is 128.0, i.e. past half a printed
+    unit on a rate printed to 2 dp.
+    """
+    result = RunResult(wall_s=0.5004)
+    result.requests = [
+        RequestRecord(req_id=i, prompt_len=8, out_tokens=16, ttft_ms=50.0, e2e_ms=400.0,
+                      itl_ms=[20.0] * 15)
+        for i in range(4)
+    ]
+    row = summarize(result, scenario="S2", batch=4, prompt_len=8, output_len=16)
+    assert row["wall_s"] == 0.5
+    assert row["out_tok_s"] == 128.0
+    assert row["total_tok_s"] == 192.0
+    assert row["req_s"] == 8.0
+    # Not vacuous: the unrounded clock would have printed 127.90 / 191.85 / 7.99.
+    assert round(64 / 0.5004, 2) == 127.9
+    assert round(96 / 0.5004, 2) == 191.85
+
+
+def test_single_repetition_row_still_closes_the_table_identity():
+    """``--reps 1`` reaches ``median_row``'s early return and gets no recompute.
+
+    ``median_row`` rebuilds the three rate columns from the median wall only when
+    there is more than one repetition; a single-repetition point is published as
+    ``summarize`` wrote it.  So the writer is the only thing standing between a
+    ``--reps 1`` run and a table row that contradicts its own ``wall_s``.
+    """
+    result = RunResult(wall_s=0.5004)
+    result.requests = [
+        RequestRecord(req_id=i, prompt_len=8, out_tokens=16, ttft_ms=50.0, e2e_ms=400.0,
+                      itl_ms=[20.0] * 15)
+        for i in range(4)
+    ]
+    row = summarize(result, scenario="S2", batch=4, prompt_len=8, output_len=16)
+    published = median_row([row])
+    assert published == row
+    assert abs(published["out_tok_s"]
+               - published["n_requests"] * published["output_len"] / published["wall_s"]) <= 0.005
+    assert abs(published["total_tok_s"]
+               - published["n_requests"] * (published["prompt_len"] + published["output_len"])
+               / published["wall_s"]) <= 0.005
+
+
 def test_summarize_records_failures():
     result = RunResult(wall_s=0.5, error="RuntimeError: KV cache is too small")
     row = summarize(result, scenario="S8", batch=32)

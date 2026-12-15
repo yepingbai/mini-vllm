@@ -463,7 +463,14 @@ def summarize(
     tpots = [r.tpot_ms() for r in requests if r.tpot_ms() is not None]
     prompt_tokens = sum(r.prompt_len for r in result.requests)
     out_tokens = sum(r.out_tokens for r in requests)
-    wall = result.wall_s or 0.0
+    # Round the wall *once*, then derive every rate column from that printed value.
+    # ``wall_s`` reaches the table at 3 dp, so dividing the raw clock by it publishes a
+    # row whose own identity (``out_tok_s == n_requests*output_len/wall_s``, the one A319
+    # recomputes and A185 re-derives per cell) does not close -- the residual is up to
+    # half a printed unit, which is past the tolerance those arms use.  A
+    # single-repetition point reaches ``median_row``'s early return, so it gets no second
+    # chance to recompute: the writer has to be consistent at the source.
+    wall = _round(result.wall_s or 0.0, 3)
     return {
         "scenario": scenario,
         "tier": tier,

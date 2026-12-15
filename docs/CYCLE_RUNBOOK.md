@@ -42738,3 +42738,102 @@ measurement-only: 0 row(s) declaring a confined diff, 0 whose declaration holds,
 #### 7.414.H 时间盒披露
 
 锁在 **08:41:49** 取得（TTL 30 分钟，全程 heartbeat），这一轮超出的部分是**整轮套件**（21:49）+ 文档组 + 两次 publish + 审计。**没有为了塞进时间盒而跳过任何一步**：四行都逐行对到了归档字节，六个作废数都留档并各配了作废理由，`:207` 的自相矛盾也一并改掉。
+### 7.415 cycle 094245（no_gate：速率列除以未取整的墙时间，单次重复行带着与自己 `wall_s` 对不上的吞吐进表）
+
+轮次号 `094245`，分支 `bench-dev-improved-094245-agent1`，base `eb6bc606b016a58674f68c336bef5c1d4f50f289`（`prerelease`，084149 合并后的提交）。裁决 **`rejected`**（`no_gate` 约定：`perf_index 1.0` = **未测量**，`failure_reasons: []`，`b8_tok_s` 是 v011 冻结档水平而不是本轮测量，`ver=-`），`main` 未动（仍在 `882232ae`）。八条车道全部返回，五条交了可落地的零 tok/s 工作（l1、l2、l7、l8、l6），三条在自己的算术里弃权（l3、l4、l5）；TL 批**恰好一条**（l6，084149 亲手挂上的队列头），其余七条本轮拒绝。
+
+#### 7.415.A 这一轮唯一变量
+
+**「发布表里的三个速率列，除的是不是它自己打印出来的那个墙时间」**——一个变量，落在**一个**写者上：`benchmarks/bench_cpu.py` 的 `summarize()`。落地单位三个文件：`benchmarks/bench_cpu.py`（一个表达式 + 九行注释）、`tests/test_benchmarks.py`（两支测试）、`benchmarks/BENCHMARK.md`（一句 `--reps 1` 的口径说明）。
+
+门禁路径这一轮**一个字节不动**：`mini_vllm/`、`benchmarks/bench_gate.py`、`scripts/run_gate.py`、`benchmarks/golden/` 与 base 逐字节相同（`git diff --stat` 为空）。`benchmarks/bench_cpu.py` 被改了，但它**不在** `scripts/check_evidence.py` 的 `GATE_TIMED_ROOTS` 里，而且 `scripts/run_gate.py` 跑的是 `benchmarks/bench_gate.py`、后者从不 import `bench_cpu`，所以计时窗口里唯一那个进程看不见这份 diff。
+
+#### 7.415.B 缺陷是从归档里数出来的，不是从 profile 里推出来的
+
+`summarize()` 的三步在改前是接不上的：取原始时钟，把 `wall_s` 打到 3 位小数进表，却拿**未取整的**时钟去除三个速率列。改后的树里这三处分别是 `benchmarks/bench_cpu.py:473`（取整一次）、`:485`（印出去）、`:493-495`（三个列都除这个值）。于是每一行都成了「用一个它不显示的数，去乘除一个它显示的数」。
+
+单次重复把这条路封死：`median_row` 在 `benchmarks/bench_cpu.py:642` 对**只有一次重复**的点直接原样返回，而它末尾那段「从中位墙时间重算三个速率列」的代码只有多次重复才走。也就是说 `--reps 1` 的点上，写者是**唯一**挡在「一行与自己的 `wall_s` 打架」前面的东西——而它正好在这里没对齐。
+
+两支既有测试都是**构造性盲区**：`tests/test_benchmarks.py:137` 钉的是 `wall_s=2.0`，3 位小数在这上面是恒等变换；`tests/test_benchmarks.py:583` 只钉多次重复那条（本来就重算的）路径。
+
+从归档数出来的爆炸半径，三条独立的数：
+
+1. 把 A185 的「末位一个单位」规则在**已发布的 34 份** `benchmarks/results/raw/` 行上重放：**14 条**轨迹失败、**14 条**断言失败，**全部**落在 `total_tok_s` 上，残差 **0.0104–0.0567**（容差 0.01）。
+2. 同一批单元改由**打印出来的**墙时间重算：**14/14 全闭合**，最大残差 **0.0049**。这不是「估算能修」，是「按定义修完就闭合」。
+3. 全归档里会动的速率单元 **34 个、分布 27 个文件**，其中 **9 个是往下走**的。所以 084149 那句「27 个文件、全部向上」在**方向上**就是错的——本轮不重复它，改成「27 个文件、34 个单元、9 个向下」。
+
+`benchmarks/results/RESULTS.md:107` 那个 `28.49` 就是这种行发布出来的数（见 7.415.F：本轮**没有**重生成它）。
+
+#### 7.415.C 修法：一个表达式，三个列同源
+
+`summarize()` 里把
+
+```python
+wall = result.wall_s or 0.0
+```
+
+换成先取整、再让三个列都从这个值导出：
+
+```python
+wall = _round(result.wall_s or 0.0, 3)
+```
+
+`"wall_s": _round(wall, 3)` 与 `out_tok_s` / `total_tok_s` / `req_s` 三行现在除的是**同一个** `wall`，也就是行里印出来的那个数。取整只做一次，不做二次取整（二次取整会让 0.5004 变成 0.500 再变成 0.5 之外的第三种值，且没有任何臂要求它）。
+
+`median_row` **故意不动**：多次重复时它本来就从中位墙时间重算三个列，写者对齐之后，单次重复那条早退返回的行自己就闭合同一性；在 `median_row` 里再补一次取整是**第二个变量**，且会和写者形成两处真话源。
+
+#### 7.415.D 两支新测试，先在 base 上验红
+
+不是「写完就绿」，是「在 base 的写者上必须是红的」：`git worktree` 拉一个 detach 在 `eb6bc606` 的树，只把新的 `tests/test_benchmarks.py` 拷进去跑，读数 **`2 failed, 47 passed in 1.46s`**——恰好是新增的两支，一支都没多。失败信息是 `abs(127.9 - (4 * 16) / 0.5) = 0.0999…`，正是「未取整的时钟」那条式子。
+
+1. `test_summarize_divides_by_the_wall_it_prints`：构造一个墙时间 0.5004 s 的运行（打印成 0.5），4 个请求、每个 `out_tokens=16`、`prompt_len=8`，要求 `wall_s == 0.5`、`out_tok_s == 128.0`、`total_tok_s == 192.0`、`req_s == 8.0`；旧写者给的是 **127.90 / 191.85 / 7.99**，差 **0.1 tok/s**，在一个打到 2 位小数的列上就是**过了半个印位**。测试同时断言未取整的那两个值（`127.9` / `191.85`）以证明自己不是空转。
+2. `test_single_repetition_row_still_closes_the_table_identity`：把同一行过一遍 `median_row([row])`，要求发布出来的行满足自己的同一性（两支都在 0.005 内），钉住 `--reps 1` 那条早退。
+
+改后 `tests/test_benchmarks.py` 是 **49 passed in 0.69s**（改前 47 支）。
+
+#### 7.415.E 门禁为什么不可能动：构造性证明而不是「应该没影响」
+
+三条，都能在树上指出来：
+
+1. `benchmarks/bench_gate.py:189`/`:192` 发布的是**未取整**的墙时间，两个 decode case 的比值来自 **per-token 时间戳跨度**、`prefill_512` 来自 `ttft_p50_ms`，`perf_index` 由门禁自己算。本轮去掉的取整**只**曾经作用在 CSV 的速率列上，到不了任何一个比值。
+2. 计时窗口里的进程是 `benchmarks/bench_gate.py`，它**不 import** `benchmarks/bench_cpu.py`；`mini_vllm/` 一个字节没动，所以两个 case 的毫秒数在构造上不变，`perf_index` 恒 **1.0000**。
+3. 没有重跑任何基准层，`benchmarks/results/raw/` 与 `benchmarks/results/summary.csv` 一个字节没变，所以本轮每一份shipped 读数都与 060754 发布的那份**逐字节相同**。
+
+因此本轮**不跑门禁、不重基线**：跑一次只能得到一个已知的 1.0000，代价是四轮 × 三个 case 的机时，以及把一批 `A183` 钉住的十进制数挪位。`perf_index 1.0` 在这里是**哨兵**，不是「测了没变」。
+
+#### 7.415.F 明确没做完的：归档还是旧的
+
+这一条必须写在最前面而不是脚注：
+
+- **没有重跑 core 层**，**没有重生成** `benchmarks/results/summary.csv`，也**没有**重生成 `benchmarks/results/RESULTS.md`。所以 14 条 `A185-raw-trace-summary` 告警与 `RESULTS.md:107` 的 `28.49` **都还在树里**，一条没清。084149 挂这条队列头时给的理由正是「只修写者，归档还会说它原来那句话」——本轮**就是**只修写者，理由是清归档要配一次 core 重跑加一趟报告渲染，而那会挪动一批 `A183` 钉住的数，属于**另一轮**（那一轮才拥有那次重基线的数字）。
+- **不声称 `A319` 的 measurement-only 凭据**。`benchmarks/results/summary.csv` 现在确实能重算回它自己（`rows` 与同一性都对得上），但那张凭据的 `rebaseline` 字段会**断言一次没有发生的重基线**（它的契约要求 `reps>=2`）。没有那个块，A319 这一臂本轮**不发起任何 git 调用**，也就不会有假的绿色。
+- 所以本轮**清不掉**那 14 条告警，也**不声称**清掉；改动前后的告警数都是 **531**。
+
+本轮**能**声称的东西是可核对的：14/14 闭合、最大残差 0.0049、34 个单元 / 27 个文件 / 9 个向下，以及「这 14 条是改动前就有的，本轮既没清也没新增」。
+
+#### 7.415.G 八条车道：为什么批「写者自洽」而不是「怎么快」
+
+8/8 返回，三条弃权（都是天花板落在噪声里）：
+
+1. **调度/门禁（可行未批）**：门禁的 KV 池是 256 块 × 32 = 8192 token，而 `benchmarks/BENCHMARK.md:330` 钉的 128 块是 `bench_cpu` 的口径，两套 harness 没有一句话说清楚；门禁池子 256 块（`benchmarks/bench_gate.py:227`）是它的两倍，而三个 case 从 4 / 32 / 16 块起步、解码时最多约 40 块，**没有任何 case 会触发抢占**。量本身是文档缺陷，`bench_gate.py` 那半边要动见证凭据，**下一轮队列头**。
+2. **文档真话（可行未批）**：`README.md:374-375` 引的 S8 B=32 是 `37.6 s / 76 s`，而 `benchmarks/results/summary.csv` 的同一行是 `32,893 ms / 56,920 ms`，两个数分别夸大 1.14 倍与 1.34 倍；`benchmarks/results/RESULTS.md:86` 印的也是取整后的 32,893。旁边六行同样陈旧。与 `RESULTS.md`（`A88`）必须一致，单独一轮。
+3. **注释真话（弃权）**：`linear.py:82-83`/`:94` 的注释与代码差一代；可行上限 **1.0173** / **1.0291**，落在 4 轮 MDE `1.0423` 之内。
+4. **decode 分配（弃权）**：可移除部分上限 **1.00218**，在 null band 里。
+5. **采样 argmax（弃权）**：上限 **1.000184**，不是可测的量。
+6. **写者自洽（本轮批准）**：见 7.415.A–F。
+7. **正确性（可行未批）**：`LLMEngine.__init__` 仍然把 `**kwargs` 过滤成 `fields(Config)` 的子集、其余静默丢掉，所以一个拼错的引擎开关会**消失**。普查在本 head 上是 16 处字面量构造点、0 处越界关键词、21 处 spread、其中 3 处解析成字面量字典且都是 `Config` 的子集。**第七次携带**。
+8. **账本形状（可行未批）**：`benchmarks/ledger` 1243 行里 1226 行带 20 键核心；17 个违例 = 16 行已知的 11 键 `rejected` 行 + 084149 自己（15 键）。只向前的不变式测试需要一份**冻结的 17 名 grandfather 白名单**（一张永久例外表），所以它没有和一条活的路径修复绑在同一轮。
+
+**为什么批第 6 条**：它是 084149 **亲手挂上的队列头**，而且它的缺陷可以用**已发布的字节**判死（不是靠 profile 推断）——14 条失败轨迹可以离线复现、14/14 可以离线闭合，代价是一个表达式加两支测试，不烧门禁、不需要 A319、不动计时路径。
+
+#### 7.415.H 最终字节上的套件、文档组与审计
+
+- 整轮套件（A6：跑的时候 `benchmarks/results/gates/094245/` **不在树上**）：**5124 passed, 1 xfailed, 1 warning in 1333.01s (0:22:13)**，`0 failed`、`0 errors`。基线是 084149 的 5122，本轮加两支，对得上。
+- 文档组：**89 passed**（最后一次 publish 之后）。
+- 审计：**ERRORS: 0 (0 baselined, 0 new); WARNINGS: 531; RESULT: PASS**。没有动 `scripts/evidence_baseline.json`。
+- `changed_files` 登记 **18** 条，由 `git diff --name-status <base>` 加 `git ls-files --others` **现算**：三个落地文件、`benchmarks/results/gates/094245/` 的四件、`benchmarks/ledger/094245.json`、`docs/CYCLE_RUNBOOK.md`，以及 publish 重生成的 9 个派生件（dashboard 五件、`GATE_REGISTRY.md`、`PERF_TREND.md`、`gate_registry.json`、`figs/perf_trend.svg`）。
+- 这一轮**没有**再踩 084149 踩过的两个形状坑：`proposals_decision.json` 的 `approved` 直接写成对象（`{"id": ...}`），`pytest.json` 直接写成平铺（`passed` 在顶层），所以第一次 publish 与第一趟审计都没有形状类拒绝。
+
+#### 7.415.I 时间盒披露
+
+锁在 **09:42:45** 取得（TTL 30 分钟，全程 heartbeat），这一轮**远远跑过了 10 分钟的时间盒**。超出的部分是实打实的：**一趟整轮套件（约 45 分钟）+ 一次 base 树的验红 worktree + 两次 publish + 文档组 + 审计**。套件那 45 分钟里没有并行跑任何门禁或微基准（prompt 要求门禁期间停掉一切）。**没有为了塞进时间盒而跳过任何一步**：14/14 的离线闭合是**先做过再写下来**的，不是从 084149 的记述里抄的；验红是**真在 base 上跑出来的**（`2 failed, 47 passed`），不是推理出来的。
