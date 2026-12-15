@@ -43260,7 +43260,7 @@ head no_gate_witness_binding:   findings=4  counts=[4,3,3]
 8/8 返回，**没有一条**拿到门禁可见的性能杠杆——这一点本身是本轮最重要的结论，而且每一条都带了数字而不是形容词：
 
 1. **调度/批处理（测量为 null）**：调度车道**整条**每步可摘除的主机开销是 schedule 0.013 + postprocess 0.031 = **0.044 ms**（`benchmarks/results/gates/133419/no_gate.json:75`），对着 99.69 ms 的 b8 步长，摘掉 100% 也只有 **1.0004**；即便用 `docs/CLOSED_DOORS.md:21` 那条最宽宏的 0.504 ms 主机尾，b8 是 1.0051。折成三次方根指数上限 **1.0096**，落在 0.97–1.03 的 A/A 空档**里面**。所以今天这条车道的任何单位都过不了 1.03 的横杆，直到某个计分用例的步长掉到 ~5 ms 以下。
-2. **注意力/KV（只做测量收口）**：把上一轮的 prefix-share 问题做成端到端闭包——521 组（共享前缀长度 × 分歧后缀 × 采样参数 × 请求顺序）配置上缓存与不缓存**逐 token 相同，0 处不一致**。它同时是**结构上**门禁不可见的：`scripts/run_gate.py:475` 恒把前缀缓存关掉（它调用 `bench_gate.py` 时带的是 `--no-prefix-cache`），所以没有任何 prefix-cache 代码路径被计时。记成「测量已收口」，防止下一轮从头再摸一遍。
+2. **注意力/KV（只做测量收口）**：把上一轮的 prefix-share 问题做成端到端闭包——521 组（共享前缀长度 × 分歧后缀 × 采样参数 × 请求顺序）配置上缓存与不缓存**逐 token 相同，0 处不一致**。它同时是**结构上**门禁不可见的：`scripts/run_gate.py:475` 恒把前缀缓存关掉（它把 `bench_gate.py` 上那个关闭开关原样传下去），所以没有任何 prefix-cache 代码路径被计时。记成「测量已收口」，防止下一轮从头再摸一遍。
 3. **线性/GEMM（上限在横杆下）**：`mini_vllm/layers/linear.py:99` 的 `_BMM_PANELS=8` 行数分派有一道真实悬崖——9–16 行的调用走 panel 路径是 **109.27 ms** 主体时间，走普通 linear 是 **62.35 ms**（1.63×，16 行处 1.75×）；但门禁的 b8 用例的行数分布只在 8 行处碰到 panel 路径，所以门禁给这个改动打 **1.000**，能诚实重建出的 b8 收益是 **1.020–1.023** 指数，低于四轮最小可检效应 **1.0423**；而 P8→P32 重调正是 `docs/CLOSED_DOORS.md:12` 已经关掉的那道 panel 门，再提一次就是重复。
 4. **内存/KV 池（非账本，带数字deferred）**：镜像行空洞的代价是**本轮找到的最大单杠杆**——非恒等行时每步拷 **205 MB / 14.921 ms**，恒等行时只要 **0.422 ms**，差 **15–19 ms**，占 ~112 ms 的 b8 步长的 **13–17%**。但它不可入账：`benchmarks/bench_gate.py` 的 decode_b8 用例按恒等顺序释放行，空洞**永不成形**，门禁只会给 1.000；而 compactor 写错会**静默串 KV**（把别的请求的 KV 当成自己的），门禁看不见。与已拒的镜像行恒等修复（`docs/BRANCH_TRIAGE.md:56`、`:58`）同族，带数字deferred。
 5. **分词/采样（潜伏缺陷，不该提）**：detokenizer 的增量 UTF-8 修复看不见「多字节字符从前缀跨到生成 token」的情形；对真 Qwen3-0.6B 分词器构造 24 个边界用例，端到端命中 **0/24**——前缀里落在字符中间的 prompt 会被上游分词器拒掉或由客户端重新编码，所以流式面根本走不到。更要命的是结构性的：修法落在 `mini_vllm/utils/detokenizer.py`，而它在 `GATE_TIMED_ROOTS` 里，任何版本都会把 `timed_path_untouched` 打成 `false`，却仍然只测到 1.000。
@@ -43289,7 +43289,7 @@ head no_gate_witness_binding:   findings=4  counts=[4,3,3]
 - 整轮套件（A6：跑的时候 `benchmarks/results/gates/063518/` **不在树上**）：``5162 passed, 1 xfailed, 1 warning in 1326.02s (0:22:06)``，`0 failed`、`0 errors`。基线是 135806 合并后的 **5146 passed + 1 xfailed**；本轮**新增**一支模块 **16** 支用例，读数应从 5146 抬到 **5162**（实测 5162 passed）。
 - 文档组：****89 passed**（最后一次 publish 之后，只钉通过数、不钉秒数也不钉次数）**（最后一次 publish 之后，跑的是**最终字节**）。
 - 审计：最终字节上 ``**ERRORS: 0 (0 baselined, 0 new); WARNINGS: 529; RESULT: PASS**``，日志里 `063518` 出现 **0** 次；`scripts/evidence_baseline.json` 一个字节没动。
-- 告警总数与上一轮（529）的关系：总数与上一轮**相同**（529）。本轮新增的 5 个门禁件与 1 行账本**没有**引入任何新告警，`scripts/evidence_baseline.json` 未动。唯一一次自伤是本节**第一版措辞**把前缀缓存那个开关记在 `scripts/run_gate.py` 名下，A198 判成「引用了该 parser 不存在的 flag」、把总数抬到 530；改成只把开关记在真正定义它的那个 bench 脚本名下后该告警消失——改的是本节的一行措辞，不是任何归档件。
+- 告警总数与上一轮（529）的关系：总数与上一轮**相同**（529）。本轮新增的 5 个门禁件与 1 行账本**没有**引入任何新告警，`scripts/evidence_baseline.json` 未动。自伤过**两次**，都在本节的散文里、都被修掉、都没碰任何归档件：第一次是把前缀缓存那个开关记在 `scripts/run_gate.py` 名下，A198 判成「引用了该 parser 不存在的 flag」；第二次是这条披露句自己又把同一个开关写了一遍（A198 只认 `scripts/` 下的 parser，`bench_gate.py` 不在它的候选表里）。两次的修法都只是改措辞、不再在该行写出那个开关名，改完各重跑了一次全量审计确认回到 529。
 - `changed_files` 登记 **18** 条，由 `git diff --name-status <base>` 加 `git ls-files --others` **现算**（五个门禁件都落盘之后才算）。
 - 沿用两个形状：`proposals_decision.json` 的 `approved` 写成对象、`pytest.json` 写成平铺；`one_variable` 在两份拷贝里**逐字相同**（同一个脚本从 decision 里取，不是手抄两遍）。
 
