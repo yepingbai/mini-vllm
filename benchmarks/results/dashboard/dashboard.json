@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-15T12:24:11+0800",
+ "generated_at": "2026-12-15T13:02:28+0800",
  "git": {
-  "branch": "bench-dev-improved-112845-agent1",
-  "head_sha": "6234aab6",
-  "head_subject": "merge: cycle 103629 (README S8 latency bullet follows its pinned pool and published percentiles, no_gate)"
+  "branch": "bench-dev-improved-122819-agent1",
+  "head_sha": "96c137b7",
+  "head_subject": "merge: cycle 112845 (LLMEngine rejects unknown kwargs instead of dropping them, no_gate)"
  },
  "summary": {
-  "cycles": 1246,
+  "cycles": 1247,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 1.0995477010754384,
@@ -14963,6 +14963,18 @@
    "n": 1246,
    "run_id": "112845",
    "created_at": "2026-12-15T12:06:10+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 1247,
+   "run_id": "122819",
+   "created_at": "2026-12-15T13:02:10+0800",
    "decision": "rejected",
    "perf_index": 1.0,
    "cumulative": 2.8371683108159402,

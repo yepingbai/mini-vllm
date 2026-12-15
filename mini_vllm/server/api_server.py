@@ -184,24 +184,35 @@ def _apply_chat_template(
 ) -> str:
     dicts = [{"role": m.role, "content": m.text()} for m in messages]
     kwargs = dict(template_kwargs or {})
+
+    def transcript_or_raise(error: BaseException) -> str:
+        # The plain transcript is the documented behaviour for tokenizers that
+        # have no chat template.  It is NOT a fallback for a template that
+        # raises: that used to answer 200 with a ``role: content`` prompt (no
+        # BOS/EOS, no generation marker) the caller never asked for, and the
+        # only symptom was a worse completion under a normal finish_reason.
+        if getattr(tokenizer, "chat_template", None) is not None:
+            raise error
+        transcript = "".join(f"{m['role']}: {m['content']}\n" for m in dicts)
+        return transcript + "assistant: "
+
     try:
         return tokenizer.apply_chat_template(
             dicts, tokenize=False, add_generation_prompt=True, **kwargs
         )
-    except TypeError:
-        # Older templates reject unknown kwargs (e.g. enable_thinking); retry plain.
-        if kwargs:
-            try:
-                return tokenizer.apply_chat_template(
-                    dicts, tokenize=False, add_generation_prompt=True
-                )
-            except Exception:
-                pass
-    except Exception:
-        pass
-    # Tokenizers without a chat template get a plain transcript instead.
-    transcript = "".join(f"{m['role']}: {m['content']}\n" for m in dicts)
-    return transcript + "assistant: "
+    except TypeError as error:
+        # Older templates reject unknown kwargs (e.g. enable_thinking); retry
+        # plain.  A TypeError with nothing to retry is the template failing.
+        if not kwargs:
+            return transcript_or_raise(error)
+        try:
+            return tokenizer.apply_chat_template(
+                dicts, tokenize=False, add_generation_prompt=True
+            )
+        except Exception as retry_error:
+            return transcript_or_raise(retry_error)
+    except Exception as error:
+        return transcript_or_raise(error)
 
 
 def _build_sampling_params(

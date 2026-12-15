@@ -1,0 +1,49 @@
+{
+  "schema_version": 1,
+  "run_id": "122819",
+  "created_at": "2026-12-15T13:02:10+0800",
+  "branch": "bench-dev-improved-122819-agent1",
+  "proposal_id": "122819-lane7-chat-template-failure-swallowed",
+  "agent": "agent1",
+  "tl_approval": "APPROVED:122819-lane7-chat-template-failure-swallowed",
+  "tl_signoff": "lead (TL) -- one of eight proposals approved, lane7",
+  "decision": "rejected",
+  "reason": "Zero-tok/s correctness round: the approved unit is a swallowed exception in the chat-template helper, so there is no variable to measure and no gate to run. mini_vllm/server/api_server.py _apply_chat_template wrapped apply_chat_template in a try whose TypeError arm retried without kwargs inside a nested 'except Exception: pass' and whose final 'except Exception: pass' swallowed everything else, and every path then returned a plain 'role: content\\n' transcript plus 'assistant: '. The comment claimed the narrow contract that only tokenizers without a chat template take that fallback, but the code never consulted tokenizer.chat_template, so a Jinja error, a template that rejects a tool role or a content-part list, and a genuine TypeError all became a 200 whose completion was generated from a prompt with no template scaffolding, no BOS/EOS and no generation marker; create_chat_completion tokenises that transcript with add_special_tokens=False, so an instruct checkpoint silently answers a question the caller never asked and finish_reason still looks normal. The fix consults chat_template only inside the exception paths: a tokenizer that has a template re-raises, a tokenizer without one still gets the byte-identical transcript, and the kwargs retry is unchanged when it succeeds. The raise happens before StreamingResponse is constructed, so unhandled_error_handler turns it into the typed 500 server_error envelope on both transports, with no 200 SSE status line already committed. It cannot move perf_index: the edit is inside a request-admission helper that runs once per HTTP request, before the engine sees a token, it adds one getattr and one attribute test on the exception path only, and it changes no arithmetic, no kernel, no scheduler decision and no configuration default. No gate ran and no benchmark tier was re-run; full suite green with the gate directory absent, evidence audit PASS.",
+  "notes": "approved 122819-lane7-chat-template-failure-swallowed; full suite 5137 passed, 1 xfailed, 0 failed, 0 errors in 1324.63s with benchmarks/results/gates/122819 absent from the tree (A6 order); 8 lanes filed, 7 viable (lane1 lane-D ceiling arithmetic, lane2 _cache_view short table, lane4 S8 capacity scope, lane5 sampler vocabulary tail, lane6 R4 8.2x literal, lane7 approved, lane8 A320 ledger arm), 1 abstained (lane3 bmm out= scratch: its 3.12 ms did not reproduce, an independent 8-thread run measured the delta as allocator noise in [-0.02, +1.16] ms); 6 deferred units carried, none landed. timed_path_untouched=false with a witness; A319 not claimed. audit ERRORS 0 / WARNINGS 531 / RESULT PASS.",
+  "kind": "no_gate",
+  "config": null,
+  "provenance": null,
+  "rounds": null,
+  "model": {
+    "path": null,
+    "sha256": null
+  },
+  "gate_artifact": "benchmarks/results/gates/122819/no_gate.json",
+  "perf_index": 1.0,
+  "candidate": null,
+  "baseline": null,
+  "metrics": null,
+  "accuracy": {
+    "passed": null,
+    "exact": null,
+    "total": null,
+    "token_agreement": null,
+    "mode": null,
+    "git_commit": null,
+    "model_sha256": null,
+    "golden_sha256": null,
+    "invalid_token_ids": null
+  },
+  "failure_reasons": [],
+  "gates": {
+    "G0_scope": true,
+    "G1_tests": true,
+    "G2_accuracy": false,
+    "G3_performance": false,
+    "G4_reproducibility": null,
+    "G5_review": false,
+    "G6_merge": false
+  },
+  "main_touched": false,
+  "gate_duration_s": null
+}

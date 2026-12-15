@@ -42960,3 +42960,82 @@ wall = _round(result.wall_s or 0.0, 3)
 #### 7.417.H 时间盒披露
 
 锁在 **11:28:45** 取得（TTL 30 分钟，全程 heartbeat），这一轮同样**跑过了 10 分钟的时间盒**：超出的是整轮套件（约 22 分钟）+ publish + 文档组 + 审计。套件那 22 分钟里**没有**并行跑任何门禁或微基准（时间盒里也不该跑）。**没有为了塞进时间盒而跳过任何一步**：新测试是**先跑绿再写账本**（`5 passed in 2.83s`），构造点清点是**先跑 AST 再写散文**（8 个），`timed_path_untouched=false` 这条判断是对着 `GATE_TIMED_ROOTS` 和 `git diff` 现看的，不是照抄前几轮的说法。
+### 7.418 cycle 122819（no_gate：chat template 抛错被吞成 200，回复是用一段没套模板的 `role: content` 文本生成的）
+
+轮次号 `122819`，分支 `bench-dev-improved-122819-agent1`，base `96c137b70604ac6c1693ba1905f49c685689fd75`（`prerelease`，112845 合并后的提交）。裁决 **`rejected`**（`no_gate` 约定：`perf_index 1.0` = **未测量**，`failure_reasons: []`，`b8_tok_s` 是 v011 冻结档水平而不是本轮测量，`ver=-`），`main` 未动（仍在 `882232ae`）。八条车道全部返回：六条交了可行的零 tok/s 单位、一条（线性）在自己的复测里弃权、一条（bmm 复用 scratch）被独立复测判成噪声后弃权；TL 批**恰好一条**（l7，chat template 抛错被吞），其余七条本轮拒绝并携带。
+
+#### 7.418.A 这一轮唯一变量
+
+**「一个带 chat template 的 tokenizer，套模板时抛错，服务端是报错还是拿一段手搓的 transcript 继续生成」**——一个变量，落在**一个**函数上：`mini_vllm/server/api_server.py:180` 的 `_apply_chat_template`（`+27/-9`）。改动只有一件事：新增内层 `transcript_or_raise`（`:188`），它在异常路径上先看 `tokenizer.chat_template` 是不是 `None`——不是 `None` 就**原样抛出**（`:195`），是 `None` 才照旧拼 `role: content` 文本（`:194`）。三条吞异常的路径全部改走它：无 kwargs 的 `TypeError`（`:203`）、带 kwargs 的重试再失败（`:214`）、以及兜底的 `except Exception`（`:214`）。成功的那次调用（`:200`）与成功的重试（`:209`）**一个字节没动**。
+
+门禁路径这一轮**没有新增任何被计时的字节**：`mini_vllm/` 动了，但动的是 HTTP 入口的请求准入辅助函数，`benchmarks/bench_gate.py` 与 `benchmarks/bench_cpu.py` 都直接调 `LLMEngine.generate`/`step`、**不 import 任何 server 模块**，所以计时窗口里没有任何进程执行这段代码。
+
+#### 7.418.B 缺陷是从注释和代码的矛盾里读出来的
+
+改前（`git show 96c137b7:mini_vllm/server/api_server.py` 的 `:187-202`）是三层吞：
+
+1. `:191` 的 `except TypeError` 里，只有**带 kwargs** 才重试一次，重试的 `except Exception: pass`（`:197-198`）把重试的失败也吞掉；
+2. `:198` 的 `except Exception: pass` 把其余一切（Jinja 报错、模板拒绝 `tools` 角色、拒绝 content-part 列表、真的参数不匹配）吞掉；
+3. 两条路都落到 `:201-202`，手工拼 `f"{role}: {content}\n"` 再拼 `assistant: ` 返回。
+
+而 `:200` 那句注释写的是窄契约：**「Tokenizers without a chat template get a plain transcript instead」**——只给**没有**模板的 tokenizer 兜底。代码从来没测过 `tokenizer.chat_template`，所以一个**有**模板、但这次调用失败了的 tokenizer 也走同一条兜底。这不是措辞问题，是行为问题：`create_chat_completion`（`:674`）拿到这个字符串后**立刻**用 `tokenizer.encode(prompt_text, add_special_tokens=False)`（`:681`）编码，于是 instruct 模型收到的是既没有模板骨架、也没有 BOS/EOS、也没有 generation marker 的裸文本，它照样回答，`finish_reason` 照样是 `stop`/`length`，调用方**没有任何办法**看出自己的模板没被套上。一个硬错误被降级成一次「绿着答错」——和 112845 修的 `LLMEngine` kwarg 过滤是**同一类**。
+
+可读性上这条也是最好判死的：抛错发生在 `StreamingResponse` 构造**之前**（`create_chat_completion` 里模板在本轮里最早被执行），所以异常直接走 `unhandled_error_handler`（`:850`），两条传输路径（非流式与流式）都得到同一个 `500` + `{"error": {"message", "type": "server_error"}}` 信封，**不存在**「已经回了 200 的 SSE 状态行、再想报错也报不出来」的问题。
+
+修法**刻意**只动异常路径：成功调用原样返回（这样 `template_kwargs` 的正常使用、以及某些 tokenizer 第一次就成功的情况逐字节不变），成功重试原样返回（老模板拒绝 `enable_thinking` 这类 kwargs 的兼容路径保留），只有「有模板却抛了」这一种情况从「吞」变成「抛」。**没有**把调用本身挂到 `chat_template is not None` 上——试过，那样会让 `tests/test_api_server_empty_prompt.py` 里那个「模板产出空串」的 400 拒绝路径变成走 transcript，直接把一条既有契约弄红（`assert 200 == 400`）。
+
+#### 7.418.C 这一轮的「正确性」是模型无关的
+
+新文件 `tests/test_api_server_chat_template_failure.py`（8 支；前 5 支纯单元、后 3 支复用 `tiny_model` fixture 走 HTTP 面）：
+
+1. 带模板的 tokenizer 抛 `ValueError` → 原样抛出（不是 transcript）；
+2. 无 kwargs 的 `TypeError` → 同样当作模板失败抛出（不是「参数不匹配所以兜底」）；
+3. 模板拒绝未知 kwargs → 重试成功，且 `calls == [{...}, {}]`（证明重试**只**发生一次、且第二次确实不带 kwargs）；
+4. 重试也失败 → 抛的是**重试**的那个错（不是第一次的），所以「签名不匹配」和「模板坏了」不会被混为一谈；
+5. 无模板（`chat_template is None`）+ `ValueError("chat template is not defined")` → 仍然返回 transcript，且 `calls == [{}]`（证明没触发重试）；
+6. `/v1/chat/completions` 非流式 + 会抛的模板 → `500`，body 是 JSON 且 `error.type == "server_error"`；
+7. 同一请求 `stream=true` → 同样是 `500` 且 body 是 JSON（**不是** SSE），证明抛错发生在流建立之前；
+8. 带模板 + 合法 kwargs 的普通请求 → 仍然 `200`。
+
+这 8 支是**先跑绿再写账本**：单跑 8 passed，同目录的 `tests/test_api_server_empty_prompt.py` 与 `tests/test_api_server.py` 一起跑 14 passed，15 个文件的 API 子集 137 passed。它们不改任何计时字节，也不 import 门禁脚本。
+
+#### 7.418.D 八条车道：为什么批「chat template 抛错被吞」而不是「`_cache_view` 越界读」
+
+8/8 返回，一条弃权：
+
+1. **调度/批处理（可行未批）**：`docs/CYCLE_RUNBOOK.md:40772` 那条 lane D 上限写「0.031 / 0.053 ms ⇒ 1.00012」，而它引的归档 `benchmarks/results/gates/133419/no_gate.json:77` 记的是 schedule 0.013 + postprocess 0.031，且全文件没有 0.053——**被引的那份档案里根本没有这两个数**。复算：0.044 ms 从门禁步里扣掉，b1 给 1.0007、b8 给 1.0004，指数 1.0004；lane D 自己的 0.084 ms 给 1.0007；就算把整条 0.504 ms 的 host 尾巴全删也只到 1.0027——所以 1.00012 比任何可复现值低 3 到 6 倍，而 `docs/CLOSED_DOORS.md:20` 第 11 行还把它当「1.0081*；各 lane ≤1 ms」引用。300 组合法 fuzz（队列归属、refcount、块泄漏、`num_cached_tokens`）0 失败。可行，但纯文档。
+2. **注意力/KV（可行未批，下一轮队列头）**：`tests/test_attention_kv.py:35` 调 `_cache_view(k, v, [3,4,5,6], 130)`——一张**四块**表声明了 128 token 却要 130 token——`:36-37` 还断言出一个 130 行的视图，第 128-129 行是从**没被声明**的第 7 块读出来的；根因是 `mini_vllm/layers/attention.py:206-212` 只检查 ids 是递增连续、从不检查 `len(ids) == ceil(length/block_size)`，而同一个表交给 `_gather_cached` 只给 128 行。修法是 `:206` 加一句 `if len(ids) < num_blocks: return None`（越界表退回 gather）。这是真缺陷，但本 head 的所有出货调用方（`prepare_block_tables`）都写满 `ceil(length/block_size)` 个 id，所以是防御性而非可达——排下一轮头。
+3. **线性/GEMM（弃权）**：`torch.bmm(..., out=scratch)` 在 head 形状上**逐位相同**，但车道测的 20.19 → 17.07 ms（3.12 ms）**复现不出来**：同形状独立 8 线程两趟分别是 15.88 vs 14.72 ms 与 14.92 vs 14.95 ms，也就是分配器的赢面在 −0.02 到 +1.16 ms 之间抖。就算取最好那趟，也只是 decode_b8 的 1% 量级、指数动 0.3%，A/A 空档分不开。车道的 `1.0399` 撤回，这条路在拿到可重复的仪表之前**关着**。
+4. **内存/KV 池（可行未批）**：`benchmarks/BENCHMARK.md:193` 把 S8 写成「concurrency 8→64 爬升、sweep `num_kvcache_blocks`」，目的写「找不抢占的最大并发」，但 `benchmarks/bench_cpu.py:925-935` 只扫了 batch 元组 `(8, 32)`、引擎池被 `:585` 的默认钉死 128 块；`num_kvcache_blocks` 在这棵树里只是字段、kwarg、CLI flag 和元数据回显，**从没被当作扫描量**（同文件 `:207`、`:330` 还自相矛盾）。这个钉死的池子也产不出承诺的拐点：8 × ceil(544/32) = 136 块 > 128，所以最小的 S8 点天生就抢占，两份归档 S8 行都是 `kv_usage_peak 1.0`。顺带把 `CYCLE_RUNBOOK.md:6192` 那段的误诊一并更正（被代进去的量是 `Config.kvcache_block_size=256` 而不是「256 块」，128 块池是 `bench_cpu` 的、门禁是 256 块），正确几何是 7,340,032 B/块、896.0 MiB、4,096 槽、3.1%。可行，纯文档。
+5. **采样（可行未批）**：`mini_vllm/layers/sampler.py:167` 对整行 151,936 维取 `argmax`、`:225-228` 又在同一行上采样，没有任何上界；尾部 267 行**不是零**（行范数均值 0.3048），`decode([151669/151700/151935])` 都是空串。真正的洞是**域不对称**：`token_id_upper_bound` 那一轮把每一个入口都收窄到 151,669（`config.py:163-187`、`llm_engine.py:102-107`、`api_server.py:87`、`:472-483`），前提写的是「采样只会在 `[0, vocab_size)` 里抽」（`api_server.py:103-106`），但**出口一个都没收窄**——引擎能吐 151700，而同一个 server 在 `/v1/detokenize` 收到这个 id 时反手答 `400`「outside the model vocabulary」。加一道上限遮罩要 +0.034 ms（b1 步的 0.05%，指数 −0.018%），所以只能当零测量单元，且要动四个文件。
+6. **方法学（可行未批）**：`benchmarks/make_report.py:930` 自己算出了速度比（`s6_off.ttft_p50_ms / s6_on.ttft_p50_ms`），`:937` 却追加了一句**不带插值**的固定字面量「上面的 8.2x 是预热后的」；用树里自己的 `summary.csv`，S6 两行是 4241.09 / 490.13 ms，比是 8.65 → **8.7x**，于是 `benchmarks/results/RESULTS.md:154` 和同一页的 `:12`、`:166` 自相矛盾。这个字面量也不是随手写的：`README.md:363` 还挂着旧的 3,849 → 467 ms（8.2x）那趟，而唯一渲染 R4 的测试（`tests/test_make_report.py:797-806`）用的**正好是**这份陈旧 fixture 且从不校验比值，所以套件一直是绿的。现在重生成**不被卡**：一行写入器修正 + `git diff --stat benchmarks/results` 只有一行，A88 那条「必须等于现渲染」也就成立。可行，但纯文档。
+7. **正确性（本轮批准）**：见 7.418.A–C。
+8. **发布工程（可行未批）**：`benchmarks/ledger` 现在 1,246 行，11 键身份核心 **1,246/1,246**，9 键测量块完整 1,229，16 行是按形状豁免的纯身份 `rejected` 行，**只缺一块的正好 1 行**（`benchmarks/ledger/084149.json:10` 写 `perf_index 1.0` 而另外 8 个测量键不在，15 键）。现有臂都看不见它：A10 只解析引用路径、A14 只关联轮次身份。一条只读 A320 臂（身份键全行 + 测量块 all-or-none、按**形状**豁免、不读名字白名单）成本 0.08 s，但它第一跑必然多出一条 WARN（532）——上一轮因此拒掉它，理由是「会破基线」，这个理由**不成立**：`WARNINGS` 是纯非 ERROR 计数，基线只吸收 `level == ERROR`，而 `scripts/evidence_baseline.json` 的 `known` 一直是 `[]` 且附注写明警告从不登记，所以基线文件不必改一个字节，要披露的只是「本轮 WARN 从 531 到 532、增量为 A320 × 1」。
+
+**为什么批第 7 条**：它是唯一一条**在服务路径上可达**的行为 bug（第 2 条同属一类但不可达，第 8 条是审计臂），修法 6-10 行落在一个辅助函数里、不碰任何计时循环、不需要 A319、且红→绿可以用一个会抛的 tokenizer 当场证完（修前 200 + 手搓文本、修后 500 `server_error`，同时无模板路径逐字节不变）。第 2 条是同类别里更「脏」的一处（越界读别人的 KV），但它今天不可达，**顺延为下一轮队列头**；第 6 条与第 1、4 条是文档账；第 5 条要动四个文件换 −0.018% 的代价。
+
+#### 7.418.E 为什么 `timed_path_untouched` 写 `false`，以及这一轮不碰 A319
+
+`mini_vllm/` 在 `GATE_TIMED_ROOTS` 里，本轮 `mini_vllm/server/api_server.py` 真的动了（`+27/-9`），所以 `timed_path_untouched` 只能写 **`false`**——写 `true` 就是假话，而 A243 正是拿这句话和 `perf_index` 对账。这不是新形态：树里已经有 **11 行** `no_gate.json` 写着 `false`，`gates/152355`（改 `mini_vllm/layers/sampler.py`）与 `gates/103610`（改 `mini_vllm/layers/linear.py`）就是同一个形状——代码真动了，但计时路径惰性。
+
+见证件是 `benchmarks/results/gates/122819/timed_path_proof.json`，记 `timed_path_intersection: ["mini_vllm/server/api_server.py"]`、`measured: false`、逐文件 `+/-` 与理由，以及四条惰性论证：**(1)** 被改的语句在 `_apply_chat_template` 里，每次 HTTP 请求执行一次、在任何 prompt token 入队之前，`benchmarks/bench_gate.py` 与 `benchmarks/bench_cpu.py` 直接驱动 `LLMEngine`、**不 import server 模块**，`scripts/run_gate.py` 计的是 `step()`/prefill；**(2)** 快乐路径逐字节不变——成功调用与成功重试都在原位置返回原值，新增的只有「一个内层函数定义」（import 期一次）、以及异常**已经抛出之后**才执行的一个 `getattr` 和一个 `is not None` 判断；**(3)** 语义差异只在「带模板却抛错」时出现，而门禁的 tokenizer 来自本地模型目录、模板正常套用，门禁工作负载也根本不说 HTTP，所以任何计时读数都观测不到这段代码——惰性是构造出来的，不是测出来的；**(4)** `benchmarks/bench_gate.py`、`scripts/run_gate.py`、`benchmarks/golden/`、`benchmarks/results/` 一个文件没动。
+
+`measurement_only_change`（A319）**没有用，也不该用**：`MEASUREMENT_ONLY_FILES` 只授权 `benchmarks/bench_cpu.py`（`scripts/check_evidence.py:24612`），而这一轮动的是 server 文件，前提不成立。
+
+#### 7.418.F 这一轮没做完的部分
+
+**明确没做完**：`tests/test_attention_kv.py:35` 那张四块表越界（下一轮头）、`_gather_cached` 的 `-1` 空洞与 `:24` 的自指参考、`:43` 的 `[[0,1,2,-1],128]` 截断钉、`sampler.py:167` 的出口上界、`make_report.py:937` 的 8.2x 字面量、`CYCLE_RUNBOOK.md:40772` 与 `CLOSED_DOORS.md:20` 的上限算术、`BENCHMARK.md:193` 的 S8 口径、A320 账本形状臂——**一行没动**。本轮也**没有**重跑任何 benchmark 层，所以 `benchmarks/results/summary.csv` 与 `RESULTS.md` 保持原字节，14 条 A185 告警与 `RESULTS.md:107` 的 `28.49` 都原地留着；没有 `ver`：引擎的行为等级没变，`ver=-`。
+
+**其余携带项（未批、未变）**：`tests/test_linear_layout.py` 的行 2/3/4 一处没测、head 的 5/6/7 从没比过；`mini_vllm/layers/linear.py:116-119` 的两个 4.86 MB 瞬时张量（需可重复仪表）；host-tail 五种写法与 `gates/133419` 自相矛盾行。
+
+#### 7.418.G 最终字节上的套件、文档组与审计
+
+- 整轮套件（A6：跑的时候 `benchmarks/results/gates/122819/` **不在树上**）：``5137 passed, 1 xfailed, 1 warning in 1324.63s (0:22:04)``，`0 failed`、`0 errors`。基线是 112845 的 5129 passed + 1 xfailed；本轮加了一个 8 支测试模块，读数应从 5129 抬到 5137。
+- 文档组：**89 passed**（最后一次 publish 之后），只钉通过数、不钉秒数也不钉次数——秒数和重跑次数每个轮次都会变。
+- 审计：最终字节上 `**ERRORS: 0 (0 baselined, 0 new); WARNINGS: 531; RESULT: PASS**`，日志里 `122819` 出现 **0** 次；`scripts/evidence_baseline.json` 一个字节没动。
+- `changed_files` 登记 `18` 条，由 `git diff --name-status <base>` 加 `git ls-files --others` **现算**（四个门禁件都落盘之后才算，112845 就是在这里漏了 `pytest.json` 多出一条 A53）：`mini_vllm/server/api_server.py`、`tests/test_api_server_chat_template_failure.py`、门禁目录的五件（`proposals.json`、`proposals_decision.json`、`no_gate.json`、`pytest.json`、`timed_path_proof.json`）、`benchmarks/ledger/122819.json`、`docs/CYCLE_RUNBOOK.md`，以及 publish 重生成的 9 个派生件。
+- 沿用两个形状：`proposals_decision.json` 的 `approved` 写成对象、`pytest.json` 写成平铺；`one_variable` 在两份拷贝里**逐字相同**（由同一个脚本从 decision 里取，不是手抄两遍）。
+
+#### 7.418.H 时间盒披露
+
+锁在 **12:28:19** 取得（TTL 30 分钟，全程 heartbeat），这一轮同样**跑过了 10 分钟的时间盒**：超出的是整轮套件（约 22 分钟）+ publish + 文档组 + 审计。套件那一段里**没有**并行跑任何门禁或微基准。**没有为了塞进时间盒而跳过任何一步**：8 支新测试是**先跑绿再写账本**，API 子集与 `empty_prompt` 那支既有契约是**先跑绿才敢改**（第一版修法把它跑红了，所以改成只在异常路径查模板），`timed_path_untouched=false` 是对着 `GATE_TIMED_ROOTS` 和 `git diff` 现看的。
