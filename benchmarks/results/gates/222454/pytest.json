@@ -1,0 +1,22 @@
+{
+ "baseline": 5146,
+ "command": "python -m pytest -q",
+ "errors": 0,
+ "failed": 0,
+ "new_tests": [
+  "tests/test_attention_kv.py::test_gather_refuses_a_table_that_cannot_cover_the_request"
+ ],
+ "note": "full suite on branch bench-dev-improved-222454-agent1 with benchmarks/results/gates/222454 absent. The base tree 95232118 runs 5146 passed + 1 xfailed; this tree adds exactly one test (test_gather_refuses_a_table_that_cannot_cover_the_request) and removes no assertion, so 5147 = 5146 + 1. The removed layout case in test_decode_batch1_matches_gather_for_every_layout was not a second test, it was an assertion that compared the truncation to itself.",
+ "passed": 5147,
+ "published": {
+  "contract": "run-tree-sha/1",
+  "final_head": "cbc58545d813ab6bb0895b05b126e9803a8df892",
+  "final_tree": "1d86ceafb3949afc4402bda60a606f65766d013c",
+  "refs_containing": [
+   "refs/heads/bench-dev-improved-222454-agent1"
+  ]
+ },
+ "raw": "5147 passed, 1 xfailed, 1 warning in 1337.89s",
+ "skipped": 0,
+ "xfailed": 1
+}

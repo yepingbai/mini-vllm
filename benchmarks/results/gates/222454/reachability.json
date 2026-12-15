@@ -1,0 +1,147 @@
+{
+ "argv": [
+  "bench_gate.py",
+  "--no-prefix-cache",
+  "--threads",
+  "8",
+  "--reps",
+  "1",
+  "--model",
+  "/data/home/lucasbai/models/Qwen3-0.6B"
+ ],
+ "config": "LLMEngine(MODEL, device=cpu, dtype=float32, max_model_len=2048, max_num_seqs=16, max_num_batched_tokens=2048, kvcache_block_size=32, num_kvcache_blocks=256, enforce_eager=True, enable_prefix_caching=False)",
+ "cycle": "222454",
+ "directly_on_the_same_geometry": [
+  {
+   "length": 128,
+   "raised": null,
+   "rows": 128,
+   "shape": [
+    128,
+    4,
+    8
+   ],
+   "table": [
+    0,
+    1,
+    2,
+    3
+   ]
+  },
+  {
+   "length": 128,
+   "raised": null,
+   "rows": 128,
+   "shape": [
+    128,
+    4,
+    8
+   ],
+   "table": [
+    0,
+    1,
+    2,
+    3,
+    -1
+   ]
+  },
+  {
+   "length": 128,
+   "raised": null,
+   "rows": 128,
+   "shape": [
+    128,
+    4,
+    8
+   ],
+   "table": [
+    0,
+    7,
+    3,
+    9
+   ]
+  },
+  {
+   "length": 160,
+   "raised": null,
+   "rows": 160,
+   "shape": [
+    160,
+    4,
+    8
+   ],
+   "table": [
+    0,
+    1,
+    2,
+    3,
+    4
+   ]
+  },
+  {
+   "length": 128,
+   "raised": "block table covers 3 of the 4 blocks needed for 128 tokens",
+   "rows": null,
+   "shape": null,
+   "table": [
+    0,
+    1,
+    2,
+    -1
+   ]
+  },
+  {
+   "length": 160,
+   "raised": "block table covers 3 of the 5 blocks needed for 160 tokens",
+   "rows": null,
+   "shape": null,
+   "table": [
+    0,
+    1,
+    2
+   ]
+  }
+ ],
+ "gate_cases": {
+  "after_warm": {
+   "gather": 0,
+   "gather_short": 0,
+   "rebuild": 0,
+   "view": 392,
+   "view_none": 0
+  },
+  "cache_view_calls": 812,
+  "cache_view_returned_none": 0,
+  "gather_calls": 0,
+  "gather_calls_with_a_table_that_cannot_cover": 0,
+  "mirror_row_rebuilds": 0,
+  "per_case": [
+   {
+    "cache_view": 420,
+    "case": "decode_b1",
+    "gather": 0,
+    "mirror_rebuild": 0,
+    "view_returned_none": 0
+   },
+   {
+    "cache_view": 0,
+    "case": "decode_b8",
+    "gather": 0,
+    "mirror_rebuild": 0,
+    "view_returned_none": 0
+   },
+   {
+    "cache_view": 0,
+    "case": "prefill_512",
+    "gather": 0,
+    "mirror_rebuild": 0,
+    "view_returned_none": 0
+   }
+  ],
+  "short_examples": []
+ },
+ "served_seconds": 9.93,
+ "verdict": "0 gather call(s) on the gate's three cases; the guard cannot fire on the measured path, and every table the geometry builds that does reach it returns the exact shape",
+ "what": "who reads a paged KV table when the gate harness runs its own three cases",
+ "why": "with enable_prefix_caching=False the b1 decode table is contiguous, so _cache_view answers it with a zero-copy view and the _gather_cached fallback is never entered; b8 takes the mirror or the batched reshape and never calls _gather_cached at all; prefill without a prefix cache has no block_tables. The guard is therefore unreachable on the gate's measured path, not merely untaken"
+}

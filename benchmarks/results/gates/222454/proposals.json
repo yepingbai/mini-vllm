@@ -1,0 +1,168 @@
+[
+ {
+  "evidence": [
+   "b1: wall 1349.4 ms for the traced window with schedule 0.216 ms + postprocess 0.242 ms.",
+   "b8: wall 4758.9 ms with schedule 0.333 ms + postprocess 0.476 ms.",
+   "Deleting 100% of the host window gives perf_index 1.00018, i.e. ~450x short of the 8.5% single-case cut the bar needs."
+  ],
+  "expected_effect": "0.0. Measured ceiling is index 1.00018.",
+  "files": [
+   "mini_vllm/engine/scheduler.py",
+   "mini_vllm/engine/model_runner.py",
+   "mini_vllm/engine/llm_engine.py"
+  ],
+  "hypothesis": "The host-side schedule + postprocess window is still a large share of the b1/b8 step, so trimming it could clear a single-case 1.0927 ratio.",
+  "id": "222454-l1-abstain-host-schedule-is-1e-4",
+  "lane": "scheduling/batching (lane 1)",
+  "risk": "n/a (abstained).",
+  "single_variable": "delete the host schedule+postprocess work from the step (measurement only, not proposed as a patch).",
+  "test_plan": "engine-trace probe on the gate geometry, read-only.",
+  "verdict": "abstain"
+ },
+ {
+  "evidence": [
+   "Reproduced on HEAD before any edit: [0,1,2,-1] with length 128 returns 96 rows of 128; [0,1,2] with length 128 returns 96 rows and does not raise; [0,1,2,-1] with length 160 returns 96 of 160.",
+   "`_naive_decode` on the short table is `torch.equal` to a plain SDPA over the 96 rows that were gathered, i.e. the truncation is invisible downstream: the decode 'succeeds' and answers from 75% of the context.",
+   "`_cache_view` already has the mirror-image guard (attention.py:208-233, `if len(ids) < num_blocks: return None`) and its docstring says it refuses 'and let the caller gather what is really declared' -- but the caller's fallback, `_gather_cached`, truncates on exactly that table. The guard at attention.py:318 routes short tables into the function that cannot handle them.",
+   "Red then green on the same test bytes: logs/red_attention_kv.log = '1 failed, 6 passed in 1.19s' against the base source bytes (DID NOT RAISE), logs/green_attention.log = '17 passed in 1.83s' on this branch together with the three neighbouring KV modules.",
+   "Neighbour suites unchanged: tests/test_kv_mirror*.py + tests/test_prefix_cache_*.py + tests/test_engine_e2e.py -> '49 passed in 1.91s' (logs/neighbours.log)."
+  ],
+  "expected_effect": "Zero tok/s, correctness only: no measured byte moves because no shipped path produces such a table (see evidence). The guard itself was measured free: 135.30 us vs 137.53 us per 160-token gather (4 blocks) on 8 threads, i.e. inside the noise of the same call.",
+  "files": [
+   "mini_vllm/layers/attention.py",
+   "mini_vllm/engine/model_runner.py",
+   "tests/test_attention_kv.py"
+  ],
+  "hypothesis": "`_gather_cached` materialises fewer rows than the request needs whenever a block table cannot cover the requested length (a `-1` placeholder inside the needed blocks, or simply too few blocks), and returns the short tensor silently: the `[:length]` slice on a shorter axis does not raise, so attention runs over a truncated context and the answer is wrong rather than an error.",
+  "id": "222454-l2-gather-cached-truncates-silently",
+  "lane": "attention/KV (lane 2)",
+  "risk": "A table that is short today is refused instead of half-answered, so a caller that relied on the truncation would now see a RuntimeError. Reachability was probed first-hand: `prepare_block_tables` pads `-1` only past each sequence's own table (model_runner.py:497-498) and `_naive_prefill`/`_naive_decode` slice `[:num_blocks]`, so on the gate and on every shipped path the needed prefix is always fully declared; block_manager.py:141 and :198 only ever return real block ids. The gate runs `--no-prefix-cache`, so the `-1`-padded branch is never even built there.",
+  "single_variable": "Add `if len(ids) < num_blocks: raise RuntimeError(...)` to `_gather_cached` (mini_vllm/layers/attention.py:198-201), with `_rebuild_mirror_row` (mini_vllm/engine/model_runner.py:409-423) catching that RuntimeError as its existing `return False` give-up.",
+  "test_plan": "Split the truncation-pinning case out of tests/test_attention_kv.py:59 (which asserted decode succeeds on [0,1,2,-1]/128 by comparing the bug to itself via the same gather) and add one refusal case: [0,1,2,-1]/128 and [0,1,2]/160 raise, [0,1,2,3]/128, [0,1,2,3,4]/160 and [0,7,3,9]/128 still gather exact shapes, and `_naive_decode` on the short table raises instead of decoding.",
+  "verdict": "viable"
+ },
+ {
+  "evidence": [
+   "M=1 head: p8 10.20 ms vs p4 12.38 ms, against a ~94.3 ms b1 step, so 100% of the head is worth index 1.0077.",
+   "Rows 1,2,3,4,8 are bit-exact against the scalar reference; rows 5/6/7 drift by <= 1.621e-4 (tolerance rows, not a defect).",
+   "The repository test default runs 16 threads, not the gate's 8, so those numbers are not transferable without re-measuring."
+  ],
+  "expected_effect": "0.0. p8 is already the faster plan; the measured head ceiling is index 1.0077.",
+  "files": [
+   "mini_vllm/layers/linear.py",
+   "mini_vllm/layers/embed_head.py"
+  ],
+  "hypothesis": "The M=1 LM-head panel choice (p8 vs p4) still leaves bandwidth on the table for the b1 decode step.",
+  "id": "222454-l3-abstain-head-plan-at-scan-minimum",
+  "lane": "linear/GEMM (lane 3)",
+  "risk": "n/a (abstained).",
+  "single_variable": "change the rows==1 panel from 8 to 4 (measurement only, no patch).",
+  "test_plan": "interleaved p4/p8 head microbenchmark at the gate geometry, read-only.",
+  "verdict": "abstain"
+ },
+ {
+  "evidence": [
+   "FIFO: 183 first-touch block allocations land on measured cases; LIFO: 40.",
+   "First-touch bill: b8 52 ms (~2.9% of a 1.8 s window), b1 0.4%, prefill 1.1%.",
+   "The mirror stride is a ridge, not a plateau: 144 -> 9 rows, 152 -> 9 rows, 160 -> 8 rows, 176 -> 7 rows, and 7 < 8 sequences disables the mirror for the whole b8 batch.",
+   "benchmarks/bench_gate.py:251 claims `warm()` primes every shape; the probe shows it does not prime the block pool, so that comment is doc drift (not a perf lever)."
+  ],
+  "expected_effect": "At most index 1.015-1.020, and only if the whole first-touch bill were removed, which it cannot be (the first pass must fault its pages somewhere).",
+  "files": [
+   "mini_vllm/engine/block_manager.py",
+   "benchmarks/bench_gate.py"
+  ],
+  "hypothesis": "The FIFO KV free list hands untouched (never-faulted) blocks to the measured cases, so the first-touch page-fault bill is charged to the gate's warm step rather than to load.",
+  "id": "222454-l4-abstain-first-touch-bill-2pct",
+  "lane": "memory/allocator (lane 4)",
+  "risk": "LIFO changes which physical blocks a sequence gets, which is invisible to results but makes the pool's reuse order harder to reason about; also the measured share is small.",
+  "single_variable": "switch the free list from FIFO to LIFO so measured steps reuse already-faulted blocks.",
+  "test_plan": "count first-touch allocations per step under FIFO and LIFO at the gate geometry, read-only.",
+  "verdict": "abstain"
+ },
+ {
+  "evidence": [
+   "Real weights, gate b1 prompt, 16 greedy steps: per-step (best nameable logit - best gap logit) = [16.54, 17.40, 26.96, 16.76, 19.78, 16.20, 21.45, 11.41, 18.18, 20.56, 17.29, 20.44, 16.10, 24.77, 16.79, 27.81]; min 11.41 nats (~9e4x odds), gap_wins=0.",
+   "The checkpoint suppresses the tail itself: lm_head rows [151669,151936) have row-norm mean 0.3048 vs 0.5208 for named rows, no all-zero rows.",
+   "Tokenizer census first-hand: len(tok)=151669, tok.vocab_size=151643, config.vocab_size=151936, convert_ids_to_tokens(151700)=None, decode([151700])=''.",
+   "Detokenizer sweep on the real Qwen3 tokenizer (8 stop/stream cases incl. CJK, split emoji, \\n\\n, min_tokens=3): streamed+finalized always equals detokenizer.emitted and the exact pre-stop prefix; no leak, no retraction.",
+   "Unreachable hardening note: IncrementalDetokenizer(stop=\" test\") treats a bare str as a list of characters (mini_vllm/utils/detokenizer.py:35), but every engine call site passes params.stop, which SamplingParams normalises to [str]."
+  ],
+  "expected_effect": "Perf: zero or negative (~5.5 us/step mask against a 0.50 ms sampling+detok tail of a ~112 ms b8 step, i.e. at most index 1.00005). Correctness: none observed.",
+  "files": [
+   "mini_vllm/layers/sampler.py",
+   "mini_vllm/config.py",
+   "mini_vllm/engine/llm_engine.py",
+   "mini_vllm/server/api_server.py"
+  ],
+  "hypothesis": "The greedy argmax runs over all 151,936 lm_head columns while admission and /v1/detokenize stop at 151,669, so the engine could emit an id the server's own detokenizer rejects with 400.",
+  "id": "222454-l5-abstain-vocab-gap-dead",
+  "lane": "tokenizer/sampling (lane 5)",
+  "risk": "The guard would not fire on any input the checkpoint can produce, and it adds an op to the temperature-0 hot path while widening the vocab-size inconsistency between prepare_bans (config.vocab_size) and admission (token_id_upper_bound).",
+  "single_variable": "mask or slice the 267 gap columns before the greedy argmax in Sampler.forward (mini_vllm/layers/sampler.py:166-167).",
+  "test_plan": "force logits with the argmax in [NAMED, TABLE) on the tiny model and pin the emission bound.",
+  "verdict": "abstain"
+ },
+ {
+  "evidence": [
+   "summary.csv:16 (S6on) ttft_p50_ms = 490.13; :17 (S6off) ttft_p50_ms = 4241.09; ratio 8.6530.",
+   "benchmarks/results/RESULTS.md:12 already prints the correct pair and ratio, so only the hand-written pages are stale.",
+   "benchmarks/make_report.py:937 hard-codes '8.2x'; tests/test_make_report.py:816 uses its own fixture, so no test can catch the drift.",
+   "Second-rank finding: benchmarks/BENCHMARK.md:193 advertises S8 as a concurrency 8->64 climb with a num_kvcache_blocks sweep, while bench_cpu.py:931 sweeps exactly (8, 32) on one pool; the same page contradicts it at :207 and :330.",
+   "Refuted in passing: benchmarks/results/RESULTS.md:107's 28.49 is NOT stale -- it is exactly summary.csv:16's S6on out_tok_s."
+  ],
+  "expected_effect": "Docs only; no measured byte.",
+  "files": [
+   "README.md",
+   "benchmarks/BENCHMARK.md"
+  ],
+  "hypothesis": "Two shipped prose pages still advertise the pre-remeasurement S6 warm-up pair '3,849 -> 467 ms (8.2x)', while the committed data behind them is 4,241.09 -> 490.13 ms, i.e. 8.653x -> 8.7x, which the generated RESULTS.md already prints correctly.",
+  "id": "222454-l6-stale-s6-warmup-pair",
+  "lane": "benchmark methodology/reports (lane 6)",
+  "risk": "The root cause is a hard-coded '8.2x' in benchmarks/make_report.py:937, so a prose-only edit can be re-overwritten by the next report regeneration; the writer change is a separate variable.",
+  "single_variable": "correct the stale S6 warm-up pair (3,849 -> 467 ms, 8.2x) to the committed data (4,241 -> 490 ms, 8.7x) at README.md:363 and benchmarks/BENCHMARK.md:337.",
+  "test_plan": "re-derive both numbers from benchmarks/results/summary.csv:16-17 and diff the prose against benchmarks/results/RESULTS.md:12.",
+  "verdict": "viable"
+ },
+ {
+  "evidence": [
+   "128-word text, tiny fixture (max_model_len=128): POST /v1/tokenize -> 200 {\"count\":128,\"max_model_len\":128,...}; POST /v1/completions same text -> 400 'prompt has 128 tokens, max_model_len is 128'.",
+   "127-word control: tokenize 200 count 127 AND completions 200 -- the length bound, not the endpoint, is the difference.",
+   "Batch ['w3', 200-word text]: tokenize 200 count 201, per-member lengths [1, 200]; no member is bounded.",
+   "api_server.py:463-473 (encode, then return count/max_model_len) vs :535-539 and :684-688 (`>= max_model_len` -> 400); llm_engine.py:81-84 holds the same predicate; README.md:172-173 documents the uniform 400.",
+   "`git log --all -S 'count = sum(len(ids)'` maps no branch onto the tokenize body."
+  ],
+  "expected_effect": "Zero tok/s; one client-visible contract -- the tokenizer preflight and the generation doors answer one text one way.",
+  "files": [
+   "mini_vllm/server/api_server.py",
+   "tests/test_api_server_tokenize_length.py"
+  ],
+  "hypothesis": "`/v1/tokenize` is the only door that encodes request text without the prompt-length bound the other two apply, so one text gets two answers: /v1/tokenize says 200 and reports count 128 beside max_model_len 128, while /v1/completions refuses that exact count with 400.",
+  "id": "222454-l7-tokenize-length-bound",
+  "lane": "correctness/tests (lane 7)",
+  "risk": "A client may use /v1/tokenize to measure long documents rather than to pre-flight them; refusing is a utility regression in that reading (no in-repo caller does it). 2720cd17 (lone surrogate, landed on its own branch) edits the same three tokenize lines, so a rebase conflict is expected.",
+  "single_variable": "the prompt-length predicate in the /v1/tokenize handler (mini_vllm/server/api_server.py:463-473): after encoding, refuse any entry with len(ids) >= max_model_len, reusing the completions message verbatim.",
+  "test_plan": "New tests/test_api_server_tokenize_length.py on the tiny fixture: red witness 128-word text -> expect 400 with the exact completions message; green control 127 words -> 200; batch ['w3', 200 words] -> 400; cross-door assertion that tokenize and completions answer the same text with the same message.",
+  "verdict": "viable"
+ },
+ {
+  "evidence": [
+   "Unpatched validator, synthetic 222454: 'ERRORS: 0 (0 baselined, 0 new); WARNINGS: 1' and 'RESULT: PASS', with only an advisory A61-perf-claim-unbacked for the 0.91 claim.",
+   "Controls: gate_invoked -> true gives ERROR B4-passed-below-bar; deleting the field gives the same B4 error; kind -> gate gives A1-kind. The declared boolean is the only variable.",
+   "Patched copy: 0.91 -> B4 error/FAIL; perf_index 1.0 -> ERRORS 0/RESULT PASS. Archive census: 1141 no_gate.json, zero with verdict passed; 9 exempt rows with a numeric index, all rejected and all exactly 1.0.",
+   "A/B on a mirror of the real checkout isolates the patch: patched and original are byte-identical in counts (155 mirror-artifact errors, 4373 warnings)."
+  ],
+  "expected_effect": "Validator only. Archive delta measured first-hand: ERRORS 0->0, WARNINGS 529->529.",
+  "files": [
+   "scripts/check_evidence.py",
+   "tests/test_check_evidence.py"
+  ],
+  "hypothesis": "B4/B5 accept `gate_invoked: false` inside the record's own JSON as a self-issued licence to claim `decision: passed` with an unmeasured perf_index: A243 only enforces parity when `timed_path_untouched` is exactly true, and A3 only type-checks that field as a bool, so the pair (timed_path_untouched: false, gate_invoked: false) leaves no arm at all -- a no_gate record can publish perf_index 0.91 and end RESULT: PASS.",
+  "id": "222454-l8-no-gate-parity-exoneration",
+  "lane": "release-engineering/evidence (lane 8)",
+  "risk": "Any future legitimate no_gate row that claims passed with a gate-derived index would now red; today zero such rows exist. Two test fixtures encode the hole as a contract and must be re-pinned (tests/test_check_evidence.py:191-198 and :231-239).",
+  "single_variable": "the boolean `gate_invoked: false` written by the record about itself, with `kind` and index parity never consulted; the fix hoists `ng_exempt = (kind == 'no_gate' and gate_invoked is False and perf_index == 1.0)` above scripts/check_evidence.py:287 and replaces the two `gate_invoked is not False` clauses at :287 and :295 with `not ng_exempt`.",
+  "test_plan": "/tmp repro with a copied validator+baseline and a synthetic benchmarks/{results/gates,ledger}/222454 carrying no_gate.json {passed:true, perf_index:0.91, gate_invoked:false, timed_path_untouched:false}; controls flip gate_invoked to true, delete it, and flip kind to gate.",
+  "verdict": "viable"
+ }
+]

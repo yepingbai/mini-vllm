@@ -1,0 +1,106 @@
+{
+ "abstained": [
+  "222454-l1-abstain-host-schedule-is-1e-4",
+  "222454-l3-abstain-head-plan-at-scan-minimum",
+  "222454-l4-abstain-first-touch-bill-2pct",
+  "222454-l5-abstain-vocab-gap-dead"
+ ],
+ "approved": {
+  "id": "222454-l2-gather-cached-truncates-silently",
+  "landed": {
+   "files": [
+    "mini_vllm/layers/attention.py",
+    "mini_vllm/engine/model_runner.py",
+    "tests/test_attention_kv.py"
+   ]
+  },
+  "lane": "attention/KV (lane 2)",
+  "one_variable": "The paged KV gather refuses a block table that cannot cover the token range it is asked for: `_gather_cached` raises RuntimeError when the number of real (non-`-1`) blocks is below ceil(length / block_size), which is the same table `_cache_view` already refuses by returning None, and the dense-mirror rebuild (`_rebuild_mirror_row`) treats that refusal as the documented `return False` give-up, so a mirror row that cannot be rebuilt is never read. Nothing else changes: no masking, padding, clamp, mirror, scheduler, sampling, HTTP, golden or benchmark change, and every table that can cover its request gathers byte-identically.",
+  "reason": "Approved because it is the only filing whose red face is a wrong answer the engine can return today, and because the repair is one predicate in one function plus the fallback the mirror already documents. `_gather_cached` returns whatever rows the table really names: with [0,1,2,-1] and a 128-token request it copies 3 of the 4 needed blocks and returns 96 rows, and the `[:length]` slice on a shorter axis does not raise, so `_naive_decode` runs SDPA over 96 keys and 'succeeds' -- the lane verified the decode output is torch.equal to SDPA over exactly those 96 rows, i.e. the loss is invisible downstream and the model answers from three quarters of its context. The asymmetry is in the tree and readable without a measurement: `_cache_view` has the mirror-image guard (attention.py:208-233, short table -> None) and its own docstring says it refuses so that 'the caller gather what is really declared', but the caller's fallback at attention.py:318 is the function that silently truncates, so the read path was hardened on one side only. The fix restores the contract the function's docstring already states ('Materialize length KV tokens out of the paged cache') without inventing a new behaviour: identical predicate to the view guard, measured free (135.30 us vs 137.53 us for a 160-token gather), and the mirror keeps its documented give-up path instead of reading a half-filled row. The bar stays unreachable this round -- 1.03 needs a 1.0927 single-case ratio and every lane that measured a ceiling came back at 1.00018 (host schedule), 1.0077 (head), 1.015-1.020 (first touch) or <= 1.0043 (sampling tail) -- so this is a zero-tok/s correctness round with no gate. The other filings are held on their own merits: l6 is a true prose error (README.md:363 and BENCHMARK.md:337 still print the pre-remeasurement 3,849 -> 467 ms / 8.2x while summary.csv:16-17 is 4,241.09 -> 490.13 = 8.653x, and RESULTS.md:12 already has it right) but its root cause is make_report.py:937 hard-coding 8.2x, so a prose edit alone can be re-overwritten and the writer change is a second variable; l7 is a real cross-door inconsistency (/v1/tokenize answers 200 with count 128 beside max_model_len 128 for text /v1/completions refuses with 400) but 'a tokenizer must not accept long text' is a judgement about utility, it lands on the same three lines as 2720cd17, and it needs a new HTTP test module; l8 is a genuine validator hole (a no_gate record may self-declare gate_invoked:false and claim passed; 0.91, 1.05 and an index-less record all exit 0 today) but it edits the validator that audits this very round's ledger and needs fixture re-pins, so it belongs in a validator round of its own. l1-l5 abstained with first-hand ceilings.",
+  "scope_narrowed_from_filing": {
+   "filed": "the gather must not return fewer rows than the request needs",
+   "landed": "the same predicate, placed in `_gather_cached` so both the prefill gather and the b1 decode fallback are covered by one check, with the mirror rebuild reusing its existing `return False` give-up instead of reading a row it could not fill",
+   "why": "raising at the two call sites instead would have duplicated the block-count arithmetic that the gather already computes, and left the prefill padding path (the one that can actually hand it a `-1`) unguarded."
+  }
+ },
+ "approved_proposal": "222454-l2-gather-cached-truncates-silently",
+ "b8_basis": "unchanged at v011's frozen level: accepted v011 level = benchmarks/ledger/033005.json metrics.decode_b8.candidate.primary_tok_s 78.7643590802359. No timing ran this cycle -- perf_index 1.0 is NOT MEASURED, not parity -- because the change is a refusal on a block table no shipped path produces and the bar (1.03, i.e. a 1.0927 single-case ratio) was measured out of reach by every lane that measured a ceiling this round.",
+ "b8_tok_s": 78.7643590802359,
+ "base_sha": "95232118eec702b38770cc899fe82a3aa8cf59ee",
+ "branch": "bench-dev-improved-222454-agent1",
+ "changed_files": [
+  "benchmarks/ledger/222454.json",
+  "benchmarks/results/GATE_REGISTRY.md",
+  "benchmarks/results/PERF_TREND.md",
+  "benchmarks/results/dashboard/dashboard.json",
+  "benchmarks/results/dashboard/index.html",
+  "benchmarks/results/dashboard/ledger-index.json",
+  "benchmarks/results/dashboard/live-cycles-data.js",
+  "benchmarks/results/dashboard/live.html",
+  "benchmarks/results/figs/perf_trend.svg",
+  "benchmarks/results/gate_registry.json",
+  "benchmarks/results/gates/222454/no_gate.json",
+  "benchmarks/results/gates/222454/proposals.json",
+  "benchmarks/results/gates/222454/proposals_decision.json",
+  "benchmarks/results/gates/222454/pytest.json",
+  "benchmarks/results/gates/222454/reachability.json",
+  "benchmarks/results/gates/222454/timed_path_proof.json",
+  "docs/CYCLE_RUNBOOK.md",
+  "mini_vllm/engine/model_runner.py",
+  "mini_vllm/layers/attention.py",
+  "tests/test_attention_kv.py"
+ ],
+ "cycle": "222454",
+ "decision": "rejected",
+ "failure_reasons": [],
+ "filed": [
+  "222454-l1-abstain-host-schedule-is-1e-4",
+  "222454-l2-gather-cached-truncates-silently",
+  "222454-l3-abstain-head-plan-at-scan-minimum",
+  "222454-l4-abstain-first-touch-bill-2pct",
+  "222454-l5-abstain-vocab-gap-dead",
+  "222454-l6-stale-s6-warmup-pair",
+  "222454-l7-tokenize-length-bound",
+  "222454-l8-no-gate-parity-exoneration"
+ ],
+ "kind": "no_gate",
+ "lane_count": 8,
+ "main_touched": false,
+ "one_variable": "The paged KV gather refuses a block table that cannot cover the token range it is asked for: `_gather_cached` raises RuntimeError when the number of real (non-`-1`) blocks is below ceil(length / block_size), which is the same table `_cache_view` already refuses by returning None, and the dense-mirror rebuild (`_rebuild_mirror_row`) treats that refusal as the documented `return False` give-up, so a mirror row that cannot be rebuilt is never read. Nothing else changes: no masking, padding, clamp, mirror, scheduler, sampling, HTTP, golden or benchmark change, and every table that can cover its request gathers byte-identically.",
+ "passed": false,
+ "perf_index": 1.0,
+ "proposals": {
+  "approved": "222454-l2-gather-cached-truncates-silently",
+  "filed": [
+   "222454-l1-abstain-host-schedule-is-1e-4",
+   "222454-l2-gather-cached-truncates-silently",
+   "222454-l3-abstain-head-plan-at-scan-minimum",
+   "222454-l4-abstain-first-touch-bill-2pct",
+   "222454-l5-abstain-vocab-gap-dead",
+   "222454-l6-stale-s6-warmup-pair",
+   "222454-l7-tokenize-length-bound",
+   "222454-l8-no-gate-parity-exoneration"
+  ],
+  "record": "benchmarks/results/gates/222454/proposals_decision.json"
+ },
+ "reason": "zero-tok/s correctness round with no gate. The bar is 1.03, which a single-case round would need as 1.092727; every lane that measured a ceiling this round came back under it first-hand -- host schedule 1.00018, head plan 1.0077, KV first-touch 1.015-1.020, sampling tail under 1.0043 -- so no filing could carry a measured index and the TL approved the one that removes a wrong answer instead. This row therefore publishes perf_index 1.0 as NOT MEASURED, not as parity, and b8_tok_s is the frozen v011 level rather than a number this cycle produced.",
+ "run_id": "222454",
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/222454/pytest.json",
+  "baseline": 5146,
+  "failed": 0,
+  "note": "full suite on branch bench-dev-improved-222454-agent1 with benchmarks/results/gates/222454 absent. The base tree 95232118 runs 5146 passed + 1 xfailed; this tree adds exactly one test (test_gather_refuses_a_table_that_cannot_cover_the_request) and removes no assertion, so 5147 = 5146 + 1. The removed layout case in test_decode_batch1_matches_gather_for_every_layout was not a second test, it was an assertion that compared the truncation to itself.",
+  "passed": 5147,
+  "raw": "5147 passed, 1 xfailed, 1 warning in 1337.89s"
+ },
+ "timed_path_note": "mini_vllm/layers/attention.py and mini_vllm/engine/model_runner.py are inside GATE_TIMED_ROOTS, so timed_path_untouched is false by construction: this is a correctness round that ran no gate and measured no index. timed_path_proof.json records the intersection, the per-file numstat, and the first-hand reachability witness that every table the gate's own three cases hand to _gather_cached can cover its request, so the guard is taken zero times on the measured path.",
+ "timed_path_untouched": false,
+ "tl_approval": "APPROVED:222454-l2-gather-cached-truncates-silently",
+ "tl_signoff": "REJECTED",
+ "turn": 1,
+ "viable_not_approved": [
+  "222454-l6-stale-s6-warmup-pair",
+  "222454-l7-tokenize-length-bound",
+  "222454-l8-no-gate-parity-exoneration"
+ ]
+}

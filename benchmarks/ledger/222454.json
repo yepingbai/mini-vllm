@@ -1,0 +1,49 @@
+{
+  "schema_version": 1,
+  "run_id": "222454",
+  "created_at": "2026-12-15T23:05:30+0800",
+  "branch": "bench-dev-improved-222454-agent1",
+  "proposal_id": "222454-l2-gather-cached-truncates-silently",
+  "agent": "agent1",
+  "tl_approval": "APPROVED:222454-l2-gather-cached-truncates-silently",
+  "tl_signoff": "REJECTED",
+  "decision": "rejected",
+  "reason": "zero-tok/s correctness round, no gate: the 1.03 bar needs a 1.092727 single-case ratio and every lane that measured a ceiling this round came back under it (host schedule 1.00018, head plan 1.0077, KV first-touch 1.015-1.020, sampling tail under 1.0043), so the TL approved the filing that removes a wrong answer instead. perf_index 1.0 is NOT MEASURED, not parity.",
+  "notes": "_gather_cached silently returned 96 of 128 rows for a [-1]-padded table because the [:length] slice on a short axis cannot raise; _naive_decode's output was torch.equal to SDPA over exactly those 96 rows, so the wrong answer was invisible downstream. Guard costs 135.30 us vs 137.53 us per 160-token gather and is unreachable on the gate's measured path (reachability.json: 0 _gather_cached calls, 812 _cache_view calls, 0 None, 0 mirror rebuilds).",
+  "kind": "no_gate",
+  "config": null,
+  "provenance": null,
+  "rounds": null,
+  "model": {
+    "path": null,
+    "sha256": null
+  },
+  "gate_artifact": "benchmarks/results/gates/222454/no_gate.json",
+  "perf_index": 1.0,
+  "candidate": null,
+  "baseline": null,
+  "metrics": null,
+  "accuracy": {
+    "passed": null,
+    "exact": null,
+    "total": null,
+    "token_agreement": null,
+    "mode": null,
+    "git_commit": null,
+    "model_sha256": null,
+    "golden_sha256": null,
+    "invalid_token_ids": null
+  },
+  "failure_reasons": [],
+  "gates": {
+    "G0_scope": true,
+    "G1_tests": true,
+    "G2_accuracy": false,
+    "G3_performance": false,
+    "G4_reproducibility": null,
+    "G5_review": false,
+    "G6_merge": false
+  },
+  "main_touched": false,
+  "gate_duration_s": null
+}

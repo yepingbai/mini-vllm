@@ -1,0 +1,25 @@
+{
+ "base_sha": "95232118eec702b38770cc899fe82a3aa8cf59ee",
+ "branch": "bench-dev-improved-222454-agent1",
+ "cycle": "222454",
+ "gate_path_not_run": "no gate was invoked, so no timed number exists for this round; the intersection is listed rather than denied because both files are inside GATE_TIMED_ROOTS",
+ "kind": "no_gate",
+ "measured": false,
+ "numstat": {
+  "mini_vllm/engine/model_runner.py": "+14/-6",
+  "mini_vllm/layers/attention.py": "+12/-0",
+  "tests/test_attention_kv.py": "+26/-1"
+ },
+ "perf_index": 1.0,
+ "perf_index_note": "NOT MEASURED: no gate ran this round; the number is the no_gate sentinel, not a parity result",
+ "timed_path_intersection": [
+  "mini_vllm/layers/attention.py",
+  "mini_vllm/engine/model_runner.py"
+ ],
+ "timed_path_untouched": false,
+ "why_the_guard_cannot_move_the_measured_step": [
+  "_gather_cached computes num_blocks = ceil(length / block_size) and ids = the non-negative blocks in the first num_blocks slots; the guard is one len() comparison on values it already has, taken before any copy",
+  "measured cost of the whole gather at HEAD, 160 tokens / 4 blocks on 8 threads: 135.30 us with the guard vs 137.53 us without, i.e. inside the run-to-run noise of the same call",
+  "measured first-hand on the gate harness itself (reachability.json, beside this file): driving the gate's own three cases at its own config, _gather_cached is called 0 times -- the contiguous b1 table is answered by _cache_view (812 calls, 0 of them returning None), b8 takes the mirror or the batched reshape, and prefill without a prefix cache has no block_tables -- so the raise cannot execute on the measured path at all, not merely never fires"
+ ]
+}
