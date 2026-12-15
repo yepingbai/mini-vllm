@@ -93,6 +93,7 @@ class LLMEngine:
         # retry loop drains the whole pool.  ``F.embedding``'s legal set is
         # exactly the contiguous interval ``[0, vocab_size)``, so the two
         # extremes decide it exactly, and the last chance to do so is here.
+        params = sampling_params or SamplingParams()
         if prompt:
             low, high = min(prompt), max(prompt)
             # The table bound alone is too generous: an id between the tokenizer's
@@ -105,7 +106,24 @@ class LLMEngine:
                     f"prompt token id {low if low < 0 else high} is outside the "
                     f"model vocabulary [0, {vocab_size})"
                 )
-        seq = Sequence(prompt, sampling_params or SamplingParams())
+        # A stop id is never embedded: it is compared against *sampled* ids, and
+        # the sampler draws only inside ``[0, vocab_size)``, so an id outside that
+        # interval can never fire.  Left unchecked it is not an error but a silent
+        # no-op -- the request runs to ``max_tokens`` and answers
+        # ``finish_reason='length'`` as if the client had asked for no stop at all
+        # -- while the same mistake is already a typed 400 on the HTTP surface
+        # (``api_server.py`` ``_refuse_unreachable_stop_ids``).  Refusing it here,
+        # with the same bound and wording, keeps one answer for one mistake and
+        # happens before any ``Sequence`` exists, so no block is ever charged.
+        if params.stop_token_ids:
+            vocab_size = token_id_upper_bound(self.config.vocab_size, self.tokenizer)
+            for stop_id in params.stop_token_ids:
+                if stop_id < 0 or stop_id >= vocab_size:
+                    raise ValueError(
+                        f"stop token id {stop_id} is outside the model "
+                        f"vocabulary [0, {vocab_size})"
+                    )
+        seq = Sequence(prompt, params)
         self.scheduler.add(seq)
         return seq
 

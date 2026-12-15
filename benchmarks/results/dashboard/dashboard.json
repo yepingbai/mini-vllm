@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-15T13:52:32+0800",
+ "generated_at": "2026-12-15T14:30:13+0800",
  "git": {
-  "branch": "bench-dev-improved-130801-agent1",
-  "head_sha": "6b0ddd68",
-  "head_subject": "merge: cycle 122819 (chat template failures raise 500 instead of answering 200 from a transcript, no_gate)"
+  "branch": "bench-dev-improved-135806-agent1",
+  "head_sha": "86e4f8dc",
+  "head_subject": "merge cycle 130801 (no_gate: _cache_view short block table) into prerelease"
  },
  "summary": {
-  "cycles": 1248,
+  "cycles": 1249,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 1.0995477010754384,
@@ -14987,6 +14987,18 @@
    "n": 1248,
    "run_id": "130801",
    "created_at": "2026-12-15T13:43:37+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 1249,
+   "run_id": "135806",
+   "created_at": "2026-12-15T14:29:30+0800",
    "decision": "rejected",
    "perf_index": 1.0,
    "cumulative": 2.8371683108159402,

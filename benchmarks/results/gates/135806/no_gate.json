@@ -1,0 +1,134 @@
+{
+ "cycle": "135806",
+ "run_id": "135806",
+ "kind": "no_gate",
+ "branch": "bench-dev-improved-135806-agent1",
+ "base_sha": "86e4f8dc1654fe91bd4ce99db5b874c5b32c47e1",
+ "approved_proposal": "135806-lane7-stop-id-engine-bound",
+ "decision": "rejected",
+ "passed": false,
+ "perf_index": 1.0,
+ "b8_tok_s": 78.7643590802359,
+ "b8_basis": "unchanged; the accepted v011 level = benchmarks/results/versions/v011/manifest.json cases.decode_b8.candidate (78.7643590802359 tok/s). No gate was run this round, so this is the frozen version's number, not a measurement.",
+ "one_variable": "whether LLMEngine.add_request bounds SamplingParams.stop_token_ids against the same token_id_upper_bound it already applies to prompt ids: an id outside [0, vocab_size) can never be compared equal to a sampled id, so it is refused at admission with the HTTP layer's own wording; every in-range stop id keeps its byte-identical decoding path",
+ "reason": "Zero-tok/s correctness round: the approved unit is a missing bound on SamplingParams.stop_token_ids at the engine door, so there is no variable to measure and no gate to run. LLMEngine.add_request bounded the prompt ids against token_id_upper_bound(vocab, tokenizer) and then constructed the Sequence without ever looking at the stop ids, while the same value is already a typed HTTP 400 on both routes (api_server.py _refuse_unreachable_stop_ids). Reproduced at HEAD on the vocab-128 checkpoint: no stop -> [59, 23, 20, 72] / 'length'; stop_token_ids=[-1] -> [59, 23, 20, 72] / 'length', bit-identical to the no-stop baseline; [128] -> the same; [59] -> [59] / 'stop'. The bad id is inert at every downstream site -- scheduler.py:241 compares it against sampled ids that are always in [0,128), detokenizer.py:206/:236-238 never fires, and model_runner.py:659-660 filters it out of the ban list rather than clamping -- so the mistake is masked twice and looks like a length stop. The fix is the guard itself: refuse with VIP's own bound and wording before any Sequence or KV block exists, so no rollback path is added. It cannot move perf_index: the check is one list-truthiness test for every request that does not pass stop_token_ids (no benchmark does, and no gate workload does), i.e. tens of ns against a 63.4455 ms b1 step, and the in-range stop path keeps its byte-identical decoding. No gate ran and no benchmark tier was re-run; full suite green with the gate directory absent, evidence audit PASS.",
+ "changed_files": [
+  "benchmarks/ledger/135806.json",
+  "benchmarks/results/GATE_REGISTRY.md",
+  "benchmarks/results/PERF_TREND.md",
+  "benchmarks/results/dashboard/dashboard.json",
+  "benchmarks/results/dashboard/index.html",
+  "benchmarks/results/dashboard/ledger-index.json",
+  "benchmarks/results/dashboard/live-cycles-data.js",
+  "benchmarks/results/dashboard/live.html",
+  "benchmarks/results/figs/perf_trend.svg",
+  "benchmarks/results/gate_registry.json",
+  "benchmarks/results/gates/135806/no_gate.json",
+  "benchmarks/results/gates/135806/proposals.json",
+  "benchmarks/results/gates/135806/proposals_decision.json",
+  "benchmarks/results/gates/135806/pytest.json",
+  "benchmarks/results/gates/135806/timed_path_proof.json",
+  "docs/CYCLE_RUNBOOK.md",
+  "mini_vllm/engine/llm_engine.py",
+  "tests/test_llm_engine_stop_token_id_bounds.py"
+ ],
+ "timed_path_untouched": false,
+ "timed_path_proof": "benchmarks/results/gates/135806/timed_path_proof.json",
+ "defect_provenance": {
+  "proposal_id": "135806-lane7-stop-id-engine-bound",
+  "source": "mini_vllm/engine/llm_engine.py add_request is the only engine-level admission gate for a request; its prompt-id guard sits at :96-107 and the Sequence is built at :108. The claim is falsifiable with two generate calls on tests.tiny_model (vocab 128) and no measurement.",
+  "defect": [
+   "add_request bounded the prompt ids but never inspected SamplingParams.stop_token_ids, and mini_vllm/sampling_params.py:186-211 only validates type, int() coercion and the count cap -- not the range. An out-of-range stop id therefore entered the scheduler intact.",
+   "Nothing downstream can honour it and nothing reports it: Scheduler._finish_reason (scheduler.py:241) compares it against sampled ids that always lie in [0, vocab_size), Detokenizer's stop trim (detokenizer.py:206, 236-238) never fires, and prepare_bans (model_runner.py:659-660) filters the id out of the ban list rather than clamping it. The request decodes to max_tokens and answers finish_reason='length'.",
+   "Measured at HEAD on tests.tiny_model: no stop -> [59, 23, 20, 72] / 'length'; stop_token_ids=[-1] -> [59, 23, 20, 72] / 'length' (bit-identical to the no-stop baseline); stop_token_ids=[128] -> the same; stop_token_ids=[59] -> [59] / 'stop'. The identical value is already a typed 400 on both HTTP routes (api_server.py:98-140, called at :542 and :696, detail 'stop token id -1 is outside the model vocabulary [0, 128)'), and api_server.py:835-837 renders a ValueError as a 400 whose body is str(exc) -- so one mistake had two answers depending on which door the caller used."
+  ],
+  "blast_radius": "any add_request caller that passes stop ids; the field is read in only five places (async_engine.py:361, llm_engine.py:188, scheduler.py:241, model_runner.py:655, protocol.py:25/:69 plus api_server.py), no benchmark passes it, and the gate workload never does, so the reachable set on the timed path is empty.",
+  "fix": "hoist 'params = sampling_params or SamplingParams()', then before Sequence construction reject any stop id outside token_id_upper_bound(self.config.vocab_size, self.tokenizer) with the HTTP layer's bound and wording; a new test module pins the four illegal ids, the clean engine state after each refusal, the surviving legal stop path, the untouched stop_token_ids=[] path, the prompt-guard precedence and the engine-vs-HTTP message equality."
+ },
+ "correctness_evidence": [
+  "Before/after is a two-call falsifier on the tiny checkpoint: stop_token_ids=[-1] returned the no-stop baseline [59, 23, 20, 72] with finish_reason='length' before the guard and raises ValueError('stop token id -1 is outside the model vocabulary [0, 128)') after it; tests/test_llm_engine_stop_token_id_bounds.py::test_out_of_range_stop_id_is_refused[-1] asserts both sides, and the same test is parametrized over [128], [9999] and [2**31-1].",
+  "The refusal is pre-allocational and leaves no state behind: each refusal test then asserts the scheduler has no unfinished sequence, zero used blocks out of 128, and that a following healthy generate is bit-identical to the same generate in a fresh engine.",
+  "The legal path keeps its exact behaviour: a stop id equal to the first greedy token still returns that single token with finish_reason='stop', and stop_token_ids=[] is free and bit-identical to passing no SamplingParams stop field at all.",
+  "One mistake now gets one message: the engine's ValueError text equals the HTTP 400's detail for the same id, checked by driving AsyncLLMEngine through create_app with TestClient in the same test module.",
+  "No regression in the touched area: the targeted set (the new module plus tests/test_llm_engine_prompt_token_id_bounds.py, tests/test_sampling_params.py, tests/test_api_server_validation.py and the scheduler/detokenizer modules) is green, and the red-first proof was executed by restoring HEAD's llm_engine.py over the patched copy (5 failed, 3 passed) and then restoring the patched file (8 passed)."
+ ],
+ "test_suite": {
+  "passed": 5146,
+  "failed": 0,
+  "errors": 0,
+  "skipped": 0,
+  "xfailed": 1,
+  "baseline": 5138,
+  "raw": "5146 passed, 1 xfailed, 1 warning in 1348.89s (0:22:28)",
+  "command": "python -m pytest -q",
+  "duration_s": 1348.89,
+  "new_tests": 8,
+  "note": "full suite on the round's final code bytes with benchmarks/results/gates/135806 absent from the tree (A6 order); the gate directory was created after the run and before the ledger row was written. Baseline 5138 is the 130801 reading; this round adds one test module with 8 test cases (4 parametrized refusals, clean-engine retry, legal stop still fires, empty stop list free, prompt-guard precedence, engine-vs-HTTP message equality), so the expected total is 5146 passed plus 1 xfailed.",
+  "artifact": "benchmarks/results/gates/135806/pytest.json",
+  "gate_dir_absent": true
+ },
+ "main_touched": false,
+ "failure_reasons": [],
+ "proposals": {
+  "approved": "135806-lane7-stop-id-engine-bound",
+  "filed": [
+   "135806-lane1-laneD-ceiling-erratum-append",
+   "135806-lane2-gather-short-table-guard",
+   "135806-lane3-exact-rows-234",
+   "135806-lane4-pool-headroom",
+   "135806-lane5-tail-support-mask",
+   "135806-lane6-s6-ratio-literal-derived",
+   "135806-lane7-stop-id-engine-bound",
+   "135806-lane8-a320-measurement-block-all-or-none"
+  ],
+  "viable": [
+   "135806-lane1-laneD-ceiling-erratum-append",
+   "135806-lane2-gather-short-table-guard",
+   "135806-lane3-exact-rows-234",
+   "135806-lane5-tail-support-mask",
+   "135806-lane6-s6-ratio-literal-derived",
+   "135806-lane7-stop-id-engine-bound",
+   "135806-lane8-a320-measurement-block-all-or-none"
+  ],
+  "abstained": [
+   "135806-lane4-pool-headroom"
+  ]
+ },
+ "deferred_findings": [
+  {
+   "lane": "scheduling / batching",
+   "finding": "docs/CYCLE_RUNBOOK.md:40772 publishes lane D's ceiling as '0.031 / 0.053 ms => 1.00012', a verbatim copy of benchmarks/results/gates/064215/proposals.json:33, while the archive it cites (benchmarks/results/gates/133419/no_gate.json:75) records schedule 0.013 + postprocess 0.031 = 0.044 ms and '0.053' exists nowhere under that gate. Every reproducible reading of the component set gives 1.000395 at 0.044 ms, 1.000755 at 0.084 ms and 1.004550 for the full 0.504 ms host tail, and :40861 separately publishes 1.000233, so :40772 is the outlier; any candidate is 50-90x below the 1.0927 single-case bar and inside the A/A null band. Only 9 distinct in-tree CYCLE_RUNBOOK.md:<line> citations point past 40772, so the erratum must be appended at EOF and :40772 left byte-identical; archival mirrors (benchmarks/ledger/064215.json:11, benchmarks/results/gates/064215/*, benchmarks/results/gates/133419/*, benchmarks/results/PERF_TREND.md) must not be rewritten, and docs/CLOSED_DOORS.md:20 row 11 is correct as written.",
+   "cost": "25 min docs plus one doc-reading test case"
+  },
+  {
+   "lane": "attention / KV cache",
+   "finding": "mini_vllm/layers/attention.py:184-191 still does ids = [b for b in block_ids[:num_blocks] if b >= 0] and then [:length] with no coverage check, so the fallback silently truncates: _gather_cached([3,4,5,6], 130) returns (128,8,128) and _gather_cached([0,1,2,-1], 128) returns (96,8,128). Last round's guard makes _cache_view return None for exactly these tables, so the invariant is enforced on one of two branches and 130801's repair is half a repair. tests/test_attention_kv.py:23-30 builds its reference with _gather_cached itself (gather-to-gather), so no test can see the truncation, and the [[0,1,2,-1],128] case at :59 is a 96-of-128 truncation on both sides. Reachability is still nil (prepare_block_tables always emits the full count), so this is a latent invariant and zero tok/s; the guard must also re-point that case to 96 because the shape becomes an error by design.",
+   "cost": "20 min attention plus two test cases"
+  },
+  {
+   "lane": "linear / GEMM",
+   "finding": "tests/test_linear_layout.py:44-49 pins torch.equal only for EXACT_ROWS = (1, 8) and allows 1e-3 at TOLERANCE_ROWS = (5, 6, 7), so rows 2/3/4 -- decode batch 2-4 shapes -- are asserted nowhere. Re-measured with the file's own fixture: rows 2/3/4 are torch.equal for qkv/gate_up/o_proj/down and on the real [151936,1024] 4-panel head at 1/2/4/8/16/32 threads, while rows 5/6/7 are the only inexact ones (4.96e-05 .. 1.53e-04). The one-line constant change costs +0.2-0.4 s and no production code, but the equality is an empirical BLAS tiling property, not an algorithm invariant, so a demotion path (move the row to TOLERANCE_ROWS with its maxdiff) must be recorded with it.",
+   "cost": "15 min tests plus a two-thread-count confirmation run"
+  },
+  {
+   "lane": "memory allocation / KV pool",
+   "finding": "ABSTAINED with an arithmetic proof rather than a preference. Reconfirmed the block size (2*28*32*8*128*4 = 7,340,032 B so the gate's 128 blocks are 896.0 MiB / 4,096 slots) and the utilisation from the raw sweep: the three scored cases touch 3.9% (b1, 5 blocks), 31.2% (b8, 40) and 50.8% (prefill-2048, 64) of the pool, the pool is one torch.empty virtual tensor whose untouched pages are never faulted (+11.2 MiB RSS against 1792 MiB declared), and preemptions are 0 in 32 of 34 raw rows -- the two nonzero rows are an S8_B8_L512 / S8_B32_L512 scenario the index does not score (8*ceil(544/32) = 136 > 128 blocks). The only un-spent lever is skipping the paged KV scatter when the mirror row is resident (attention.py:141 vs :143), bounded by b8 ~1.021 -> index ~1.007, and it would make the mirror authoritative, colliding with the mirror row-identity fixes already rejected (docs/BRANCH_TRIAGE.md:56,58).",
+   "cost": "closed until a scored case crosses ~0.95 utilisation or shows a preemption"
+  },
+  {
+   "lane": "tokenizer / sampling",
+   "finding": "RESOLVED NEGATIVE and carried as support hygiene only. mini_vllm/layers/sampler.py:167 argmaxes the full 151,936-wide row and :228 does the same inside torch.where, while every entry point is narrowed to 151,669, so the emitted support strictly contains the accepted domain. Re-measured this round: full-vocab 221.8 us vs narrowed 218.5 us at b1 (narrowing buys 3.3 us) but 233.4 us vs 240.3 us at b8 (narrowing LOSES 6.9 us), and the in-place -inf fill of the 267-wide tail costs 5.1 us (b1) / 5.8 us (b8), reproducing the earlier 5.5/6.0 us. So the candidate is net -0.005% per step, roughly 11,000x below the 1.0927 single-case bar, and no tail emission was ever observed. It must not be counted as a perf unit.",
+   "cost": "closed as a perf unit; 30 min if it is ever landed as hygiene"
+  },
+  {
+   "lane": "benchmark methodology",
+   "finding": "benchmarks/make_report.py:937 hard-codes '8.2x' inside the same f-string block where :930 computes speedup = s6_off/s6_on and :933 renders it as {speedup:.1f}x, so one number has two provenances. Re-rendered from benchmarks/results in memory: byte-identical to the committed benchmarks/results/RESULTS.md (168 lines), which contains exactly one '8.2x' (:154) and three '8.7x' (:12, :154, :166), while summary.csv:16/:17 give 4241.09 / 490.13 = 8.653 -> 8.7x -- so one table cell asserts both. tests/test_make_report.py:816 renders the stale 3848.94/466.72 (= 8.2468, genuinely 8.2) fixture and never checks the :937 literal, so 86 tests pass in 0.30 s while the page self-contradicts. README.md:363's 8.2x is arithmetically self-consistent for its own snapshot (3,849 -> 467) and needs a separate prose decision; the re-render must use existing artifacts only, never a fresh bench_cpu run.",
+   "cost": "20 min writer plus RESULTS.md plus one test"
+  },
+  {
+   "lane": "release engineering",
+   "finding": "Loaded all 1,248 ledger rows read-only: the 11-key identity core is present 1248/1248, the 9-key measurement block is complete in 1,231, absent by shape in 16 identity-only rejected rows, and exactly one is partial -- benchmarks/ledger/084149.json:10 states perf_index 1.0 while the other 8 measurement keys are missing (15 keys, decision=rejected, kind=no_gate). Of 1,111 kind=no_gate rows, 1,110 carry the full block, so this is a one-off writer bypass, not an alternative shape (record_ledger.py:645-665 already emits the block), and no existing arm sees it (A10 resolves only citation paths, A14 only cycle identities). A read-only A320 arm costs 0.07 s and needs no allowlist or baseline change, but its first run turns WARNINGS 529 -> 530 PERMANENTLY on an append-only archive, and forward prevention is nil because only a hand-authored row can violate the invariant; doc-only disclosure has already been attempted four times (CYCLE_RUNBOOK.md:42825, :42934, :43013, :43092).",
+   "cost": "35 min audit arm plus tests, at a permanent +1 warning"
+  }
+ ]
+}
