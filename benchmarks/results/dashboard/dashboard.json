@@ -1,9 +1,9 @@
 {
- "generated_at": "2026-12-16T05:36:11+0800",
+ "generated_at": "2026-12-16T05:38:12+0800",
  "git": {
   "branch": "bench-dev-improved-045602-agent1",
-  "head_sha": "6deb1cbe",
-  "head_subject": "wip(api-server): hand ChatMessage.name to the chat template on both doors"
+  "head_sha": "cf547fe3",
+  "head_subject": "cycle 045602: hand ChatMessage.name to the chat template on both doors (no_gate)"
  },
  "summary": {
   "cycles": 1250,

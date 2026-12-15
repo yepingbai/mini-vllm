@@ -28,8 +28,8 @@
   "gate_dir_absent_during_run": true,
   "chronology": "the full suite ran with benchmarks/results/gates/045602/ absent from the tree (A6); the gate artifacts were written afterwards, so the count cannot be an artifact of them",
   "published": {
-    "final_head": "6deb1cbe76899c07c719b86bc7dbd43e338d5b06",
-    "final_tree": "54431c10e85256cdd57f3df00265ca59244ebca5",
+    "final_head": "cf547fe399624e7142b734b713c7851dec7cdab7",
+    "final_tree": "f45c2e9f5496003d501fc60d9820d42780e06c3a",
     "refs_containing": [
       "refs/heads/bench-dev-improved-045602-agent1"
     ],
