@@ -1,9 +1,9 @@
 {
- "generated_at": "2026-12-15T16:57:44+0800",
+ "generated_at": "2026-12-15T17:09:18+0800",
  "git": {
   "branch": "bench-dev-improved-161035-agent1",
-  "head_sha": "4150a761",
-  "head_subject": "wip(protocol): token-id fields parse strictly so bool/str ids are a 400"
+  "head_sha": "572254ff",
+  "head_subject": "bench(161035): strict token-id ints at the request schema -> 400 instead of a silent rewrite (+ ledger, runbook, dashboard)"
  },
  "summary": {
   "cycles": 1250,

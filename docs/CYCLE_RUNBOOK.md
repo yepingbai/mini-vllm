@@ -43305,6 +43305,7 @@ A319 的 `measurement_only_change` 这一轮**不申领**：它只授权 `benchm
 - `changed_files` 登记 **18** 条，由 `git diff --name-status <base>` 加 `git ls-files --others` **现算**（五个门禁件都落盘之后才算）。
 - **这一轮第一次让 A18/A19 真正生效**：`proposals_decision.json` 带上了 `run_id`、`base_sha`、`branch`、`filed`、`lane_count` 与 `approved.landed.files`，所以校验器不再在 `scripts/check_evidence.py:2194-2198` 把本轮当“schema 之前的旧记录”跳过，而是逐字段跟 `no_gate.json` 对账（A18）并核 landed 文件是否都在 `changed_files` 里（A19）。上一轮（152344）的裁决记录没有 `filed`，那一轮是被**静默跳过**的——记在这里，因为这是一个“绿着但不检查”的位置。
 - **第一次文档组是红的，红的原因正是 A18**：`no_gate.json` 的 `proposals` 里漏了 `record`，第一次跑文档组直接抓到 `A18-gate-approval-drift`（`no_gate.json proposals.record '' does not point at 'benchmarks/results/gates/161035/proposals_decision.json'`），读数 **2 failed / 87 passed**、审计 `ERRORS: 1`。补上 `record` 之后重跑，才是上面这两行。记在这里，因为它正好说明上一轮的静默跳过意味着什么：同一条规则，在带 `filed` 的记录上是会红的一次真检查。
+- **还有一次是我自己写出来的告警，也在最终字节前修掉了**：7.421.E 最初把上一轮（152344）门禁目录的完整路径写成见证件的“同一形状”例证，而那个目录只存在于 152344 那条**未合并**的分支上，本树没有——审计立刻记了一条 `A114-doc-gate-id`（说这一页把读者指到一个档案里并不存在的门禁目录），告警总数变成 530。改成“在它自己的、未合并的分支上，本树没有它的门禁目录”之后回到 529。这就是为什么下面写 529 而不是 529+1：失败的中间读数留在 `logs/audit_final.log` 里，最终字节上的读数是 `logs/audit_final2.log` 与 `logs/audit_post_commit.log`。
 
 #### 7.421.H 时间盒披露
 
