@@ -1,9 +1,9 @@
 {
- "generated_at": "2026-12-16T06:23:44+0800",
+ "generated_at": "2026-12-16T06:34:39+0800",
  "git": {
   "branch": "bench-dev-improved-053846-agent1",
-  "head_sha": "95232118",
-  "head_subject": "fix(dashboard): shrink and de-ring dots once the cycle axis gets crowded"
+  "head_sha": "d90a96fe",
+  "head_subject": "detokenizer: a stop string ending past the min_tokens floor now stops the request (053846 no_gate)"
  },
  "summary": {
   "cycles": 1250,
