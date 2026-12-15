@@ -1,8 +1,8 @@
 {
- "generated_at": "2026-12-15T08:33:13+0800",
+ "generated_at": "2026-12-15T08:36:42+0800",
  "git": {
   "branch": "bench-dev-improved-060754-agent1",
-  "head_sha": "3e91c153",
+  "head_sha": "7b388d4d",
   "head_subject": "bench(060754): ledger + regenerated core table + dashboard (no_gate: independent repetitions, A319 measurement-only)"
  },
  "summary": {
