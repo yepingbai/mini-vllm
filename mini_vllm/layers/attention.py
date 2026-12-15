@@ -204,6 +204,11 @@ def _cache_view(k_cache: torch.Tensor, v_cache: torch.Tensor, block_ids: list[in
     block_size = k_cache.size(1)
     num_blocks = (length + block_size - 1) // block_size
     ids = block_ids[:num_blocks]
+    # A table shorter than the request covers cannot be viewed: the slice below
+    # would run past the declared blocks and read the next sequence's tokens out
+    # of the cache.  Refuse it and let the caller gather what is really declared.
+    if len(ids) < num_blocks:
+        return None
     if not ids or ids[0] < 0:
         return None
     first = ids[0]
