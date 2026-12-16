@@ -45098,3 +45098,63 @@ AST 扫出 391 个不带 `errors=` 的严格 `encoding="utf-8"` 打开、其中 
 并提出"head-major 镜像 + 2 个常驻 staging 缓冲"作为新变量，`perf_index_max 1.043` 仍在门槛下；
 其中"SDPA 会为 `transpose(1,2)` 物化一份"这一步**未验证**，下一轮若接手，先用 profile 的分配计数
 而不是墙钟来决定它。⑥`sampler.py` 全非有限行仍落在下标 0（rare-path，另一个变量）。
+
+### 7.462 周期 045120：`plan_kv_mirror` 不能写一行它可能不提交
+
+**A. 变量。** 一句话：041554 让 `plan_kv_mirror` 的**簿记**原子了，但**张量写入**还留在 reserve 循环里——
+`_rebuild_mirror_row`（`model_runner.py:418-419` 的 `self.kv_mirror[...] = k_i`）在循环内执行，所以
+"先重建成功一条、后面一条 bail"时，那一行已经被**物理覆盖**，而回滚后的提交状态仍把它绑给旧属主。
+本轮把循环拆成两趟：第一趟只分配行、只做可重建性判定（`filled[row] != start and start > 0 and
+not seq.block_table → return`，这正是 `_rebuild_mirror_row` 唯一的拒绝条件），第二趟在提交之前
+才从 `pending` 列表里真正重建。
+
+**B. 为什么这是真缺陷而不是洁癖。** 回滚后 `_mirror_row_of` 仍指向旧属主 X、`_mirror_filled[row]`
+仍是 X 的 16，但那一行的 K/V 已经是驱逐者 B 的。X 下一步回来取 token 时 `filled[row] == start`，
+于是**跳过**本该做的重建——这不是"读了一份旧数据"，是"读了一份**别人的**数据"，而镜像读路径
+正是把这一行直接喂给 SDPA 的（`mirror_index` 非空即"本步安全可读"）。上一轮红先文件
+`tests/test_kv_mirror_plan_atomic.py` 之所以没抓到，是因为它的 `_assert_pristine` 只读簿记、
+不读张量：状态完全干净，数据已经错了。
+
+**C. 红先与回归。** 在同一个文件里加了两个**真张量**用例（`kv_cache`/`kv_mirror` 用 `zeros`，
+不再是 `object()` 桩；`BS=8, NB=8, LAYERS=2, ROWS=2, STRIDE=32`）：先把 X 钉到 row 0（分页 7.0）、
+Y 钉到 row 1（9.0）并把 `_mirror_last_use` 设成 `[1, 2]`，再用 B（分页 3.0，可重建）驱逐 X 的行、
+随后 `bad`（`end=41 > stride=32`）让循环 bail。一个用例钉"row 0 仍是 7.0"，另一个钉"X 以
+`filled==start` 回来时仍读到 7.0 且 plan 是 `(0,16,17)`"。在 `f50c8864^`（677ff8d9）的 detached
+worktree 上：**2 failed, 3 passed in 0.56s**，失败信息直接打出 `row0[0,0,0,0,0]=3.0`（B 的 K/V）；
+修好后新文件 5 passed，五个 kv-mirror 套件 **21 passed in 0.67s**。lane p7 另外用 `torch.equal`
+在全张量上验了**成功路径逐字节不变**（plan/row_of/filled/last_use/step 与整块 mirror 都相同）。
+
+**D. 一处必须记住的耦合。** 第一趟的守卫是照抄 `_rebuild_mirror_row` 的**唯一**拒绝条件
+（`start > 0 and not seq.block_table`），第二趟因此可以忽略返回值。将来若有人给重建加**第二个**
+失败模式（例如全负 block_table 会让 `_gather_cached` 在循环里直接 `RuntimeError`），这条守卫必须
+同步扩写，否则"两趟"又会退化成"写到一半才炸"——这是本轮留下的唯一契约。
+
+**E. 下一轮排队。** ①p5 的新发现（承接 044216 的贪心修复）：**全非有限行仍落在下标 0**，而 0 可能
+正是被 ban 的 id——同一行全 NaN、ban={0,2} 时贪心给 `[0]`（一个被 ban 的 token），非贪心分支给
+`[1]`；`-inf` 的 ban 与"整行 -inf"在 logits 上不可区分，所以判决必须来自 ban 簿记
+（`prepare_bans` 甚至假设"整行 -inf 永不发生"）。修法是把 `argmax` 换成 `max(dim=-1)`，仅当
+`~isfinite(best).any()` 时用 `allowed` 集合的首个可采纳 id 覆盖那几行，两个贪心调用点（`:185`
+与 `:244`）共用。②p6 已把文档读取这一类收敛成一个缝：A183/A184 用同一份页面列表 + 同一组
+open/read/except 三连，所以一个新 `_read_doc_page(page) -> (text, err)`（抓
+`(OSError, UnicodeDecodeError)`，**不用** `errors="replace"`）替掉两处即可，A184 单独发
+`A184-doc-page-unreadable`（A183 只计数），计数向量加第四格、`32857-32862` 的打印同步加一句；
+`run()` 里 ~130 条裸语句没有 dispatch 缝，所以"整类一把抓"只能做成冻结 70 个站点的 allowlist，
+那是把债冻住而不是还掉——helper 就是剩下 68 个站点的迁移点。③README 计数（第三次排队，仍未做）：
+`f50c8864` 上实测 **5246 tests / 508 个 `test_*.py`**，`README.md:252` 5219 → 5246、
+`:284` 502/5,219 → 508/5,246；A119 的 `A119_CLAIM = re.compile(r'(\d[\d,]*)\s*个测试')` 在
+`check_evidence.py:29446`，今天正在 WARN，而 `:284` 那半是**无人管的手写散文**，必须同一轮改。
+④`README.md:6` 的「约 5.2k 行（含测试）」实测为假（`mini_vllm` 6,651 行、含测试 82,886 行），
+但无人管，p8 建议单独一轮、不要和 ③ 混成一个变量。⑤`README.md:359-361` 的 perf 表 vs
+`RESULTS.md:8-10`。⑥`attention._cache_view` 的块表→(offset,length) 几何在 28 层里重复算，
+归档 12.8 µs/层、b1 一步约 0.246 ms，`perf_index_max 1.0014`（见下 E2）。
+
+**E2. 本轮把两条"看起来很大"的路堵死了，都靠测量。**
+(1) p4 上一轮提出的 head-major 镜像 + staging（`perf_index_max 1.043`）**前提不成立**：torch
+2.15.0+cpu 的 SDPA 走 `_scaled_dot_product_flash_attention_for_cpu`，**原地**读 strided 镜像视图
+——28 层仿真一步只分配 1.835 MB（就是 28 个 65 KB 输出），零 `clone`/`copy_`/`contiguous`，
+与 `.contiguous()` 参考**逐位相同**（max|diff| = 0.0）。所以那个"每步 264 MB 可删流量"从未存在，
+1.043 按"前提已死"撤回；这一栏只剩 ~0.14% 的分配器残渣。
+(2) p3 的 LM head 面板数随行数走（`rows==1` 用 8 panel，b1 与 prefill head 都吃得到）归档实测
+1.0085–1.0147、in-situ 配对 delta 3.42 ms，**上界 1.0147**——离单 case 门槛 1.0927 还差 5.38 ms；
+p2 的 b1 `_cache_view` 几何提升 1.0014、b8 注意力全删也才 1.0155、b1 注意力+KV 全删 1.0401，
+都在门槛下。一句话：这一轮 8 条 lane 没有任何一条能过线，所以按附录不烧门禁。

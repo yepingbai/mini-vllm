@@ -1,0 +1,85 @@
+{
+ "schema_version": 1,
+ "kind": "no_gate",
+ "cycle": "045120",
+ "agent": "agent1",
+ "branch": "bench-dev-improved-045120-agent1",
+ "base_sha": "677ff8d97e7a506b8c39a2b7028911c1926154ae",
+ "decision": "rejected",
+ "passed": false,
+ "reason": "no_gate: plan_kv_mirror rebuilt a row inside the reserve loop, so a later bail-out left that row overwritten while the committed plan still bound it to the previous owner, whose next step then skips its mandatory rebuild and reads foreign KV; correctness-only, no gate burned",
+ "failure_reasons": [],
+ "tl_approval": "APPROVED:045120-p7",
+ "tl_signoff": "REJECTED",
+ "tl_approved": true,
+ "tl_proposal_id": "045120-p7",
+ "approved_proposal": "045120-p7",
+ "one_variable": "`mini_vllm/engine/model_runner.py` 的 `plan_kv_mirror` 从「边遍历边重建（写张量）」改成 「两趟：第一趟只分配行并判定可重建性，第二趟在提交前才真正重建」：`pending` 列表把 `(seq, row, start, end)` 带到写阶段之前，第一趟的守卫照抄 `_rebuild_mirror_row` 唯一的拒绝条件（`start > 0 and not seq.block_table`），成功路径的 plan/row_of/filled/last_use/step 与镜像内容逐字节不变。",
+ "proposals": {
+  "filed": [
+   "045120-p1",
+   "045120-p2",
+   "045120-p3",
+   "045120-p4",
+   "045120-p5",
+   "045120-p6",
+   "045120-p7",
+   "045120-p8"
+  ],
+  "approved": "045120-p7",
+  "record": "benchmarks/results/gates/045120/proposals_decision.json"
+ },
+ "rounds": 0,
+ "perf_index": 1.0,
+ "b8_tok_s": 78.76,
+ "b8_basis": "reused last published B8 median (no gate run this round); measured 78.76 tok/s at cycle 025001, frozen as v011 78.7643590802359",
+ "metrics": null,
+ "baseline": null,
+ "candidate": null,
+ "config": null,
+ "accuracy": {
+  "expected": 12,
+  "passed": null
+ },
+ "model": {
+  "path": null,
+  "sha256": null
+ },
+ "gate_duration_s": null,
+ "main_touched": false,
+ "timed_path_untouched": true,
+ "timed_path_proof": "benchmarks/results/gates/045120/timed_path_proof.json",
+ "changed_files": [
+  "docs/CYCLE_RUNBOOK.md",
+  "mini_vllm/engine/model_runner.py",
+  "tests/test_kv_mirror_plan_atomic.py",
+  "benchmarks/ledger/045120.json",
+  "benchmarks/results/gates/045120/lane_p1.json",
+  "benchmarks/results/gates/045120/lane_p2.json",
+  "benchmarks/results/gates/045120/lane_p3.json",
+  "benchmarks/results/gates/045120/lane_p4.json",
+  "benchmarks/results/gates/045120/lane_p5.json",
+  "benchmarks/results/gates/045120/lane_p6.json",
+  "benchmarks/results/gates/045120/lane_p7.json",
+  "benchmarks/results/gates/045120/lane_p8.json",
+  "benchmarks/results/gates/045120/no_gate.json",
+  "benchmarks/results/gates/045120/proposals.json",
+  "benchmarks/results/gates/045120/proposals_decision.json",
+  "benchmarks/results/gates/045120/pytest.json",
+  "benchmarks/results/gates/045120/timed_path_proof.json"
+ ],
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/045120/pytest.json",
+  "passed": 21,
+  "failed": 0,
+  "suite": [
+   "tests/test_kv_mirror_plan_atomic.py",
+   "tests/test_kv_mirror.py",
+   "tests/test_kv_mirror_budget.py",
+   "tests/test_kv_mirror_alloc.py",
+   "tests/test_kv_mirror_mixed_length.py"
+  ]
+ },
+ "probe_dir": null,
+ "note": "被测对象是 KV mirror 规划里「重建的写入时机」，不是吞吐：041554 让簿记原子（影子字段 + 末尾提交）之后，`_rebuild_mirror_row` 的 `self.kv_mirror[...] = k_i` 仍留在 reserve 循环里，所以「先重建成功一条、后面一条 bail」时那一行已被物理覆盖，而回滚后的状态仍把它绑给旧属主；旧属主下一步 `filled[row] == start` 会跳过本该做的重建，镜像读路径于是把**另一个序列**的 KV 喂给 SDPA。上一轮的红先文件抓不到它，因为 `_assert_pristine` 只读簿记：状态干净、数据已错。改成两趟后所有bail 都发生在任何张量写入之前，成功路径逐字节不变（torch.equal 整块 mirror + 五个字段）。八条 lane 全部低于单变量门槛（单案例需要 1.092727 的乘积），最高的 p3 1.0147，p4 还把自己上一轮的 1.043 按「前提已死」撤回，故按 no_gate 记录、不烧门禁。"
+}

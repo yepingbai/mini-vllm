@@ -7,7 +7,7 @@
 
 - 最近 accepted：`033005`，perf_index **1.100**
 - 累计 accepted 倍数（几何链乘，非端到端）：**2.837×**——11 版逐轮同轮 ABBA 比值连乘，非端到端 A/B；端点实测 2.01×（95% CI 1.90–2.11，gates/204001）
-- accepted / 总轮次：**11 / 1292**
+- accepted / 总轮次：**11 / 1293**
 - 最新 B1：**15.94 tok/s**；B8：**78.76 tok/s**；prefill512 TTFT：**902 ms**
 
 ## perf_index 曲线
@@ -1389,6 +1389,7 @@ TL 批的是 `lane7-030321-row-dependent-decode-panel-count`：把 `mini_vllm/la
 | 1290 | `040656` | 2026-12-17T04:11:22 | rejected | 1.000 | — → — | — → — | — → — | None/None | no_gate: the audit's dashboard arms must not abort the run (A41/A212/A211/A209 catch only OSError after a strict UTF-8 read); perf-neutral, no gate burned |
 | 1291 | `041554` | 2026-12-17T04:30:31 | rejected | 1.000 | — → — | — → — | — → — | None/None | no_gate: plan_kv_mirror must commit its plan atomically (a failed step left rows bound with stale filled lengths and an advanced step counter); correctness-only, no gate burned |
 | 1292 | `044216` | 2026-12-17T04:49:00 | rejected | 1.000 | — → — | — → — | — → — | None/None | no_gate: the all-greedy short-circuit argmaxes unscrubbed logits (correctness-only, no gate burned) |
+| 1293 | `045120` | 2026-12-17T04:57:29 | rejected | 1.000 | — → — | — → — | — → — | None/None | no_gate: plan_kv_mirror wrote a row it might not commit (a later bail-out left the previous owner reading foreign KV); correctness-only, no gate burned |
 
 ## 读图规则
 

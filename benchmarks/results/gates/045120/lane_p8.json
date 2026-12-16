@@ -1,0 +1,39 @@
+{
+  "id": "045120-p8",
+  "lane": "p8-docs-truth",
+  "agent": "n8-docs",
+  "hypothesis": "README.md advertises a suite size the tree no longer holds: README.md:252 says '5219 个测试' and README.md:284 says '502 个 test_*.py、5,219 个用例', but the tests/ tree now collects more cases and holds more files, so A119 (scripts/check_evidence.py, A119_CLAIM = re.compile(r'(\\d[\\d,]*)\\s*个测试'), read by check_readme_test_count at scripts/check_evidence.py:29468) emits a WARN on every gate run. Updating both lines to the freshly measured counts removes that WARN and makes the page's claim match the tree, without touching any timed path.",
+  "single_variable": "Two prose numerals in README.md only: line 252 '5219 个测试' -> '5246 个测试', and line 284 '502 个 `test_*.py`、5,219 个用例' -> '508 个 `test_*.py`、5,246 个用例'. No code, no tests, no CI file, no benchmark artifact changes; the 5.2k line-count claim at README.md:6 is explicitly DEFERRED (see risk) so this round keeps exactly one variable.",
+  "files": ["README.md"],
+  "expected_effect": "A119-readme-test-count WARN disappears (stated == collected) and README's two suite-size claims equal the measured tree. No timed path, no test outcome, and no perf index changes.",
+  "perf_index_max": 1.0,
+  "below_bar": false,
+  "ceiling_basis": "Docs-only edit: zero lines under mini_vllm/ or benchmarks/ hot paths change, so the perf index is pinned at 1.0 by construction and no 1.03 gate can be won or lost here. The only measurable effect is editorial truth: A119 WARN docs/A119-readme-test-count at README.md:252 goes to 0, verified by the arm's own pytest --collect-only subprocess rather than by any timing harness.",
+  "measurements": {
+    "measured_at_head": "f50c8864 (branch bench-dev-improved-045120-agent1; base 677ff8d9)",
+    "tests_collected": 5246,
+    "tests_collected_at_base_677ff8d9": 5244,
+    "test_files": 508,
+    "collection_stability": "3/3 repeated runs of `python -m pytest -q --collect-only | tail -1` returned '5246 tests collected'; check_evidence.py's own A119 subprocess independently collected 5246, so the gate and the README would agree. An earlier cold run during this cycle returned 5244 while the tree was still at 677ff8d9, i.e. the +2 came from the 045120-p7 commit f50c8864, not from collection noise.",
+    "readme_line_252_before": "| 测试 | 无 | 5219 个测试，含与 transformers 的逐 token 对齐、分块/前缀缓存一致性、HTTP 全链路、压测工具与报告 |",
+    "readme_line_252_after": "| 测试 | 无 | 5246 个测试，含与 transformers 的逐 token 对齐、分块/前缀缓存一致性、HTTP 全链路、压测工具与报告 |",
+    "readme_line_284_before": "`tests/` 下共 502 个 `test_*.py`、5,219 个用例；`pytest -q` 整套视主机负载约 15-90 秒（不加载真权重；单文件仍是秒级）。",
+    "readme_line_284_after": "`tests/` 下共 508 个 `test_*.py`、5,246 个用例；`pytest -q` 整套视主机负载约 15-90 秒（不加载真权重；单文件仍是秒级）。",
+    "before_after_summary": {
+      "README.md:252": "5219 个测试 -> 5246 个测试",
+      "README.md:284_test_files": "502 个 `test_*.py` -> 508 个 `test_*.py`",
+      "README.md:284_cases": "5,219 个用例 -> 5,246 个用例 (keeping the thousands comma)"
+    },
+    "occurrence_counts_unchanged": {
+      "grep -c 个测试 README.md": 1,
+      "grep -c 个用例 README.md": 1
+    },
+    "a119_regex": "A119_CLAIM = re.compile(r'(\\d[\\d,]*)\\s*个测试')",
+    "a119_location": "scripts/check_evidence.py:29446 (constants A119_README='README.md' at :29443, arm check_readme_test_count at :29468, registered WARN code 'A119-readme-test-count')",
+    "a119_scope_note": "A119 matches only the '个测试' form, so it governs README.md:252 alone; the '5,219 个用例' figure at :284 and the '502' file count are ungoverned prose (no arm reads 个用例 or test-file counts), which is why both must be edited by hand in the same round to avoid leaving a half-corrected page.",
+    "no_test_pins_old_digits": "Confirmed: `grep -rn '5219|5,219|502 个|5244|508 个' tests/` matched only unrelated literals (ledger cycle ids 205219 in tests/test_record_ledger_provenance_marker.py, tests/test_check_evidence_config_without_provenance.py, tests/test_cycle_guard_ttl_receipt.py) and no README content. No test reads README.md and asserts a suite-size numeral; tests/test_check_evidence_readme_test_count.py uses a synthetic fixture (PAGE with 2168 and a stubbed _a119_collected) and never the real figures, so changing README cannot break it.",
+    "loc_claim_readme_line_6": "DEFER. README.md:6 '代码约 5.2k 行（含测试）' is not true at measured wc -l: mini_vllm/ = 6,651 lines (34 .py files) and mini_vllm/+tests/ = 82,886 lines, versus all tracked .py = 141,017. So the sentence is wrong either reading — 5.2k undercounts the package alone by ~28% and undercounts '含测试' by ~16x. Nothing governs it (grep for '5.2k' in scripts/check_evidence.py returns nothing; A119 only reads 个测试), and fixing it means choosing a new definition (package-only ~6.6k vs with-tests ~83k) plus rewording '（含测试）', which is a second editorial variable. Recommend a separate docs round rather than batching it here."
+  },
+  "risk": "Low and non-code: worst case the numbers drift again on the next test-adding commit and A119 returns. A119 is one-sided-safe — it only WARNs (WARN does not fail check_evidence; only ERROR does), and it accepts stated == collected exactly, so 5246 must be the value written, not 5244 or a rounded '约 5.2k'. Residual risks: (1) README.md:284 will still be ungoverned after this edit — the 508/5,246 pair is hand-typed prose that can silently rot until someone adds an arm for it; (2) the number is a snapshot of a tree that moved twice inside this very cycle (677ff8d9 -> f50c8864, +2 tests), so the write should be validated by the A119 arm immediately after the edit rather than trusted; (3) deliberately leaving README.md:6 '约 5.2k 行（含测试）' false is a known, accepted deferral, not an oversight — it is tracked above so the next docs round can pick it up.",
+  "test_plan": "1) Recollect: `python -m pytest -q --collect-only | tail -1` must print '5246 tests collected' and `ls tests/test_*.py | wc -l` must print 508 immediately before editing. 2) Apply the two README edits, keeping the comma in '5,246' at :284 and leaving the rest of each sentence byte-identical. 3) Confirm occurrence counts did not drift: `grep -c 个测试 README.md` == 1 and `grep -c 个用例 README.md` == 1 (a second occurrence would mean a duplicate claim A119 would judge separately). 4) Run `python scripts/check_evidence.py` and require zero 'A119-readme-test-count' lines for README.md (currently it prints: 'README.md advertises 5219 个测试, but the suite collects 5246'). 5) Run `python -m pytest -q tests/test_check_evidence_readme_test_count.py` (should stay green — fixture-based, digits-agnostic). 6) Leave README.md:6 untouched and record the deferral; do not attempt to 'fix' 5.2k in this round."
+}
