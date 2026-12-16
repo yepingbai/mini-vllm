@@ -386,6 +386,20 @@ def test_render_report_reports_peak_throughput_and_roofline():
     assert "6.25" in report or "6.2" in report
     assert "批量吞吐 vs 同工况上界" in report
 
+    # The divisor printed beside the ceiling must be the divisor that produced
+    # it: `÷ A GB 每步读取 = B GB 权重 + C GB KV`.  Both sites used to quote B
+    # alone, so a reader who divided the printed bandwidth by the printed 2.38
+    # got 28.6 tok/s while the same line published 28.1 -- a self-contradiction
+    # no assertion covered (shipped fixed in 175602, guarded here).  Each of the
+    # three is printed at 2 dp, so the largest honest residual is 3 * 0.005.
+    bullet = next(l for l in report.splitlines() if "单流实测 vs roofline" in l)
+    parts = re.search(
+        r"÷ ([\d.]+) GB 每步读取 = ([\d.]+) GB 权重 \+ ([\d.]+) GB KV", bullet
+    )
+    assert parts, bullet
+    divisor, weights, kv = (float(group) for group in parts.groups())
+    assert abs(divisor - (weights + kv)) <= 0.015, bullet
+
 
 def test_render_report_uses_head_dim_from_env_for_kv_size():
     """head_dim is not always hidden/heads (Qwen3 uses 128 with hidden 1024)."""
