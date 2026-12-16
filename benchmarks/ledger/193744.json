@@ -31,6 +31,7 @@
   "docs/CLOSED_DOORS.md": "8155bcb4bdf13b1fb80cea4475a2ea3e34ed76a3460e0c8b9a173d7e198da298",
   "docs/CYCLE_RUNBOOK.md": "bd2ce17114171176154c320553fc520124762991039ccc08f9092768e3d6795a",
   "mini_vllm/layers/linear.py": "016bab22eb527557e1e68276de77fb95deb5a026acbb754eaad4707133501acc",
+  "tests/test_gate_registry.py": "19c0cb74f1974ac253255ad1a98514b5f5cd20079bce10e68c561ca9caed06c9",
   "tests/test_linear_layout.py": "5af46df9e98a063faaf54577b42ef4199eb96aa6aece3a16bc84de0c38f92c4a",
   "tests/test_linear_panel_dispatch_pin.py": "29b7237ac531163f39c876fa63a342daf68906230b6571abbc132a6744d1c456",
   "tests/test_linear_panel_plan_cache.py": "d936e75ce07c28b7f5f051fa732af5fc081dfd858a5ce545b38d8c9a0be03870",
@@ -62,6 +63,7 @@
   "docs/CLOSED_DOORS.md",
   "docs/CYCLE_RUNBOOK.md",
   "mini_vllm/layers/linear.py",
+  "tests/test_gate_registry.py",
   "tests/test_linear_layout.py",
   "tests/test_linear_panel_dispatch_pin.py",
   "tests/test_linear_panel_plan_cache.py",
@@ -313,7 +315,7 @@
   "path": "/data/home/lucasbai/models/Qwen3-0.6B",
   "sha256": "f47f71177f32bcd101b7573ec9171e6a57f4f4d31148d38e382306f42996874b"
  },
- "notes": "Three-attempt history, all archived under benchmarks/results/gates/193744/: attempt1/ (perf_index 1.0128), attempt2/ (1.0368), and the directory root, which holds the attempt this row is recorded from (3, perf_index 1.0107, candidate fb9f9f4d... base 5b905199 for attempts 1-2, candidate 2a5c1f39 for attempt 3). Root-vs-subdirectory is the only difference in layout; each attempt directory holds comparison.json, raw.json, accuracy.json and the four *_server_p*.log files, and the attempt2 commit message (2a5c1f39) records why it is inadmissible. Accounting: changed_file_sha256 covers mini_vllm/layers/linear.py (the only runtime file), the five re-pinned test files, benchmarks/ledger/193744.json, gates/193744/pytest.json, docs/CYCLE_RUNBOOK.md and docs/CLOSED_DOORS.md; the ledger row, factory artifacts, proposals, TL record and pytest artifact are accounting, not authorship. benchmarks/results/PERF_TREND.md, figs/*.svg, the dashboard and gate_registry.json/GATE_REGISTRY.md are rewritten by scripts/prelease_publish.py AFTER this file is written and must never appear here (they go in regenerated_artifacts_by_publish). Modern-era shape (GEN2 = \"180002\", check_evidence.py:47): cycle, schema_version, test_suite and a pytest.json beside the artifact. A17 binds this row to gates/193744/proposals_decision.json (approved.id 193744-k1-linear); the file this round exists, so the row is bound by the primary route rather than the A322 fallback. A53 needs test_suite.artifact inside changed_files (it will be listed). Timed path DID move this round -- mini_vllm/layers/linear.py is inside GATE_TIMED_ROOTS -- so timed_path_untouched is false and the pytest.json is the corroboration that the pinned panel-plan contract still holds (37 passed, 1 xfailed, the xfail being the row-blind cache trap that must keep failing).",
+ "notes": "Three-attempt history, all archived under benchmarks/results/gates/193744/: attempt1/ (perf_index 1.0128), attempt2/ (1.0368), and the directory root, which holds the attempt this row is recorded from (3, perf_index 1.0107, candidate fb9f9f4d... base 5b905199 for attempts 1-2, candidate 2a5c1f39 for attempt 3). Root-vs-subdirectory is the only difference in layout; each attempt directory holds comparison.json, raw.json, accuracy.json and the four *_server_p*.log files, and the attempt2 commit message (2a5c1f39) records why it is inadmissible. Accounting: changed_file_sha256 covers mini_vllm/layers/linear.py (the only runtime file), the five re-pinned test files, benchmarks/ledger/193744.json, gates/193744/pytest.json, docs/CYCLE_RUNBOOK.md and docs/CLOSED_DOORS.md; the ledger row, factory artifacts, proposals, TL record and pytest artifact are accounting, not authorship. benchmarks/results/PERF_TREND.md, figs/*.svg, the dashboard and gate_registry.json/GATE_REGISTRY.md are rewritten by scripts/prelease_publish.py AFTER this file is written and must never appear here (they go in regenerated_artifacts_by_publish). Modern-era shape (GEN2 = \"180002\", check_evidence.py:47): cycle, schema_version, test_suite and a pytest.json beside the artifact. A17 binds this row to gates/193744/proposals_decision.json (approved.id 193744-k1-linear); the file this round exists, so the row is bound by the primary route rather than the A322 fallback. A53 needs test_suite.artifact inside changed_files (it will be listed). Timed path DID move this round -- mini_vllm/layers/linear.py is inside GATE_TIMED_ROOTS -- so timed_path_untouched is false and the pytest.json is the corroboration that the pinned panel-plan contract still holds (37 passed, 1 xfailed, the xfail being the row-blind cache trap that must keep failing). One publish-driven addition: `prelease_publish.py` refused to write the registries until `tests/test_gate_registry.py`'s MEASURED_UNSTABLE literal pinned 193744 (the check is `derived == list(MEASURED_UNSTABLE)`, 31 ids against 32 derived), so that literal gained the 193744 entry with its own comment and the row lists the file in changed_files as publish accounting rather than authorship. The registries, PERF_TREND.md, the figs and the dashboard are listed in regenerated_artifacts_by_publish, never in changed_files.",
  "one_variable": "the panel count of the linear bmm, made a function of the row count: small-weight body panels 8 -> 32 at rows>=8 (live at b8 only, the head bucket rows>=8 -> 4 being byte-identical to the shipped default) and large-weight LM-head panels 4 -> 32 at rows<8 (live at b1 only). Two knobs, one composite index -- the ambiguity lane k5 predicted and this round's numbers confirm: the b8 case isolates the body knob, the b1 case mixes both, so no single case can be attributed to #5 or #6.",
  "passed": false,
  "perf_index": 1.0107298046015631,
@@ -354,6 +356,19 @@
   "torch_version": "2.15.0+cpu"
  },
  "reason": "rejected: the row-dependent panel plan (small-weight body panels 8 -> 32 at rows>=8, large-weight head panels 4 -> 32 at rows<8) is a real ~2% effect and not a 3% one. Three gate attempts, all archived: attempt1 perf_index 1.0128, attempt2 1.0368, attempt3 1.0107 (this row). Attempt1 is unusable (run while three read-only lanes were still writing: prefill_512 CV 0.12-0.27). Attempt2 cleared the bar on paper but is inadmissible twice over: candidate_worktree_dirty (attempt1's own artifacts were still untracked) and two baseline ttft CVs at 0.119/0.090. Attempt3 ran on a clean tree at commit 2a5c1f39 with loadavg 8.3, produced 12/12 exact accuracy and 37 passed/1 xfailed, and failed on five counts: perf_index 1.011 < 1.03, plus all four ttft CVs at 0.081-0.091 (bar 0.08). The three composite readings 1.0128/1.0368/1.0107 straddle the A/A null (mean 1.008, sd 0.0121, band 0.9695-1.0290), so the pooled answer is 'indistinguishable from noise at this gate's power', not 'borderline pass': the decision is rejected, the branch stays unmerged, and CLOSED_DOORS #3/#5 stay closed. What the three attempts did establish, and this is the only number worth carrying forward, is the per-case split: decode_b8 ratios are 11/12 above 1.0 and 10/12 above CLOSED_DOORS #3's 1.019 ceiling (pooled median 1.049) while prefill_512 pooled median is 0.994 and decode_b1 pooled median 1.026 -- i.e. the body knob (the only one live at b8, since the head bucket is rows>=8 -> 4 == the shipped default) does deliver roughly +5% at b8, but the composite index is dragged under the bar by b1/prefill and, more importantly, by a noise floor that no 4-round gate can resolve below ~4-5%. A green row was one favourable draw away in attempt2; that is exactly the failure mode RELEASE_STANDARD.md:189 warns about and the reason a fourth attempt was not run -- re-running until CV and index agree is selection on noise, not measurement.",
+ "regenerated_artifacts_by_publish": [
+  "benchmarks/results/PERF_TREND.md",
+  "benchmarks/results/figs/perf_trend.svg",
+  "benchmarks/results/figs/perf_abs.svg",
+  "benchmarks/results/dashboard/dashboard.json",
+  "benchmarks/results/dashboard/index.html",
+  "benchmarks/results/dashboard/live.html",
+  "benchmarks/results/dashboard/live-cycles.html",
+  "benchmarks/results/dashboard/live-cycles-data.js",
+  "benchmarks/results/dashboard/ledger-index.json",
+  "benchmarks/results/gate_registry.json",
+  "benchmarks/results/GATE_REGISTRY.md"
+ ],
  "rounds": [
   {
    "decode_b1": 1.03733180374343,

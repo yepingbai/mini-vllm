@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-16T19:29:27+0800",
+ "generated_at": "2026-12-16T19:55:11+0800",
  "git": {
-  "branch": "bench-dev-improved-192448-agent1",
-  "head_sha": "b6c44d4b",
-  "head_subject": "docs(closed-doors): K5-E1 — row-dependent panel plan is a proposal, not a measurement; #3/#5/#6 stay closed"
+  "branch": "bench-dev-improved-193744-agent1",
+  "head_sha": "b16cbb09",
+  "head_subject": "perf(linear): make the bmm panel plan row-aware (rejected at the gate)"
  },
  "summary": {
-  "cycles": 1279,
+  "cycles": 1280,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 1.0995477010754384,
@@ -15365,6 +15365,18 @@
    "b1": null,
    "b8": null,
    "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 1280,
+   "run_id": "193744",
+   "created_at": "2026-12-16T19:53:11+0800",
+   "decision": "rejected",
+   "perf_index": 1.0107298046015631,
+   "cumulative": 2.8371683108159402,
+   "b1": 15.40021115849181,
+   "b8": 78.41719929954813,
+   "prefill_ms": 929.2074609547853,
    "perf_ok": false
   }
  ],

@@ -146,6 +146,17 @@ MEASURED_UNSTABLE = (
     # suite has already run, so a cycle that lands a G4=false row reds the next
     # cycle's suite.  cycle 000158's second full-suite pass surfaced it.
     "225740",
+    # 193744: the row-dependent panel plan, measured three times. The only
+    # admissible attempt (clean tree at 2a5c1f39, loadavg 8.4) read
+    # perf_index 1.0107 with four ttft CVs at 0.081/0.083/0.091/0.082 and
+    # rounds 1.031/0.991/0.997/1.017; the two earlier attempts are archived
+    # beside it, one contaminated by three lanes still writing and one that
+    # cleared 1.03 (1.0368) on a dirty worktree with two baseline ttft CVs at
+    # 0.119/0.090 -- the draw that makes the point of this list: a bar the
+    # null band can cross on its own. G4 is false for a measured reason, and
+    # CLOSED_DOORS #3 stays closed because the pooled b8 normalised index is
+    # 1.0164, below its 1.019 ceiling.
+    "193744",
 )
 
 
