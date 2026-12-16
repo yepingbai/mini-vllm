@@ -1,0 +1,66 @@
+[
+ {
+  "agent": "b1",
+  "id": "085252-l1-sched-cap",
+  "claim": "调度侧天花板：本 lane 自有主机成本 0.044 ms/步，而 b8 一步 99.69 ms 要拿 3% 需recover 2.90 ms，是整条 lane 预算的 66 倍；把调度全部代码删掉 index 也只到 1.0004。decode 批次固定 8x1，调度只决定哪些序列入批。",
+  "variable": "调度策略（batched tokens / 抢占 / 入批顺序）",
+  "measured": true,
+  "verdict": "refuted"
+ },
+ {
+  "agent": "b2",
+  "id": "085252-l2-attn-kv-ceiling",
+  "claim": "attention/KV 物理天花板：整块（含 KV append）7.56-7.97 ms，即使 100% 删除 index 也只 1.0258-1.0266 < 1.03；要 1.03 需从 b8 拿 8.46 ms，比整块还多 0.5 ms。镜子 scatter 的收益已在基线里（1.0436 已落地），残余 2.643 ms append 天花板 1.0162；合法残余（4→2 store）只 1.0-1.4 ms ⇒ index ~1.010-1.014。",
+  "variable": "每层 KV scatter 4→2 fused store",
+  "measured": true,
+  "verdict": "refuted"
+ },
+ {
+  "agent": "b3",
+  "id": "085252-l3-linear-no-single-variable",
+  "claim": "linear/GEMM 无单变量：b8 一步 71.5 ms 已在 M=8 sgemm 平台上（30-36 GB/s、93-104%），立方根要求单个百分点 9.24 ms；最大 in-lane 杠杆是 packed 权重 +7.6% = 7.58 ms（且需 +2.38 GB 常驻，正是 061009 被否的理由），reshape copy 只 1.27 ms（1.0043）。7.58 < 9.24。",
+  "variable": "packed（panel-major 预转置）权重 / 零拷贝面板输出",
+  "measured": true,
+  "verdict": "refuted"
+ },
+ {
+  "agent": "b4",
+  "id": "085252-l4-mem-alloc-null",
+  "claim": "内存/池无变量：每步分配+元数据 b8 0.207 ms、b1 0.155 ms，占一步 0.208%，即使零成本分配器天花板也只有 1.0021；要 3% 需 2.99 ms，差 14.4 倍。唯一 ≥3% 的杠杆（跳过 mirror scatter）服务的是陈旧 KV。",
+  "variable": "每步分配与 block/mirror 元数据",
+  "measured": true,
+  "verdict": "refuted"
+ },
+ {
+  "agent": "b5",
+  "id": "085252-l5-methodology-power-ceiling",
+  "claim": "方法论：阈值 1.03 恰好落在真值 +3% 上，估计量无偏时 P(pass)=Phi(bias/SE)；去偏只会把 0.536 拉回 0.5，两种估计量 0.536/0.540 只是互换。80% 功效需 SE<=0.13pp，即 ~347 轮（budget 而非单变量）。实测 SE4 1.21pp、bias +0.11pp。",
+  "variable": "比值估计量（pooled median vs per-round geomean）",
+  "measured": true,
+  "verdict": "refuted"
+ },
+ {
+  "agent": "b6",
+  "id": "085252-l6-seq-refuse-bool-prompt-ids",
+  "claim": "引擎侧 Sequence([True, False]) 仍然接受（bool ⊂ numbers.Integral），存成 [True, False] 并被当 id 1/0 用；sampling_params.py:183 的注释自称『与 Sequence.__init__ 同样拒绝 bool』，但 Sequence 并不拒绝。HTTP 面已由 075604 分支收紧（未合并），引擎面仍是鸭子类型。无测试/基准传 bool prompt id。",
+  "variable": "Sequence.__init__ 的 isinstance 守卫（拒绝 bool）",
+  "measured": true,
+  "verdict": "viable-deferred"
+ },
+ {
+  "agent": "b7",
+  "id": "085252-l7-a322-tl-approval-proposal-binding",
+  "claim": "证据链：ledger 行的 tl_approval 由 record_ledger.py:630 写入且无任何检查器读取（grep -c = 0），A17 只绑 proposal_id、A18 只绑 decision，签发该行的回执指向的提案无人解析。A322 要求 tl_approval 里的提案 id 出现在该轮 proposals.json；全档 1249 行、1013/1020 APPROVED: 形式、273 可绑定、0 会命中。",
+  "variable": "tl_approval 提案 id ↔ proposals.json id 集合",
+  "measured": true,
+  "verdict": "viable-deferred"
+ },
+ {
+  "agent": "b8",
+  "id": "085252-l8-stop-ids-lax",
+  "claim": "protocol.py:25/:69 的 stop_token_ids: list[int] 由 pydantic lax 模式先解析，schemas 层把 [True] 变 [1]、[\"5\"] 变 [5]、[1.0] 变 [1]，因此 sampling_params.py:194 那条已经存在的 bool/非整数拒绝对 HTTP 调用者永远不可达；结果是用一个用户没要求的 id（1）静默停住生成，而 _refuse_unreachable_stop_ids 认为 id 1 合法（在词表内）。两个 endpoint 都中。",
+  "variable": "stop_token_ids 元素类型（schema 层、解析前）",
+  "measured": true,
+  "verdict": "approved"
+ }
+]
