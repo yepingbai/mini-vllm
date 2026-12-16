@@ -1,0 +1,67 @@
+{
+ "cycle": "032353",
+ "lane_count": 8,
+ "filed": [
+  "032353-p1",
+  "032353-p2",
+  "032353-p3",
+  "032353-p4",
+  "032353-p5",
+  "032353-p6",
+  "032353-p7",
+  "032353-p8"
+ ],
+ "approval": "APPROVED:032353-p7",
+ "approved": {
+  "id": "032353-p7",
+  "approval": "APPROVED:032353-p7",
+  "what": "scripts/check_evidence.py:5186-5191 read the frozen version bundle's README under a bare `except OSError: vreadme_counts[3] += 1; continue`. The bundle guard at :5184 is `os.path.isdir(vdir) or os.path.exists(rm_path)`, and os.path.exists is true for a directory, so a bundle whose README.md had been replaced by a directory reached the read, raised IsADirectoryError, bumped the unreadable counter and reported NOTHING. The run printed `version-readme: 0 bundle(s) ... 1 unreadable` and `RESULT: PASS`, exit 0: a frozen page that cannot be opened was indistinguishable from a page that agrees with its archive row. No other arm owns it -- A13 lists README.md in A13_UNOWNED_FILES so it never opens the file and its inventory is a name-set comparison in which a directory still lists, and A215/A217/A218 guard with os.path.isfile and then `except OSError: continue`. The patch mirrors A39's _unreadable closure (:4912-4923), which settled the identical question for trend.json: bump vreadme_counts[3] and append one A40-version-readme-unreadable ERROR naming the path, and widen the except to (OSError, ValueError) so invalid UTF-8 is a finding rather than an exception out of this arm. Counts shape, the os.path guard, every other branch and the three count-only silences stay byte-identical; absence of README.md remains A13's missing-artifact finding.",
+  "why": "TL 逐条核对八条车道自报的 perf_index_max：p1 1.005458（整条主机面全删的上界，车道自身 1.002047）、p2 1.04507（把 attention 三例全删的物理不可能上界；真实最佳候选 head-major 镜像只有 1.001489，零成本 SDPA 也只有 1.02886）、p3 1.0198（in-place SwiGLU 上界）、p4 1.0201（全释放上界，车道可动部分 1.00000006）、p5 1.00032（整条采样面 34.5 us）、p6/p7/p8 1.0。八条没有一条能诚实地烧门禁：单例要 1.092727，最高的真实候选是 p2 的 1.001489，最高的上界 p2 1.04507 又是删掉必要 KV 读的不可能量，p4 的全释放上界仍在 A/A 空带 0.9695-1.0290 之内，按附录「有量测上限就放弃烧门禁」不烧。三个 perf-neutral 候选里选 p7 独享本轮施工窗口，理由有三：(1) 它是 fail-OPEN 缺陷——审计器对着一个打不开的冻结产物报 PASS，与上一轮修的 A43、更早 A39 属同一类，且 A39 已经在同一文件里留下可照抄的先例与措辞；(2) 它能在施工窗口内用红先绿后当场证伪/证实，不需要跑基准（本轮 19:23:53 取锁，T+6min 盒 19:29:53）；(3) p6（prelease_publish.py 的 --check --commit 仍会 git commit/push）严重度更高，但它动的正是我本轮收尾要用来发布产物的那支脚本，同一轮里既改它又用它会把账目路径与施工变量耦合，留作下一轮独占窗口；p8（README 5219->5232）是 A119 已在报的文档真值项，改一格文本、零可测收益，排在 p7 之后。"
+ },
+ "rejected": [
+  {
+   "id": "032353-p1",
+   "perf_index_max": 1.005458,
+   "why": "车道自报 below_bar；最高真实候选远低于单例所需的 1.092727。"
+  },
+  {
+   "id": "032353-p2",
+   "perf_index_max": 1.04507,
+   "why": "车道自报 below_bar；最高真实候选远低于单例所需的 1.092727。"
+  },
+  {
+   "id": "032353-p3",
+   "perf_index_max": 1.0198,
+   "why": "车道自报 below_bar；最高真实候选远低于单例所需的 1.092727。"
+  },
+  {
+   "id": "032353-p4",
+   "perf_index_max": 1.0201,
+   "why": "车道自报 below_bar；最高真实候选远低于单例所需的 1.092727。"
+  },
+  {
+   "id": "032353-p5",
+   "perf_index_max": 1.00032,
+   "why": "车道自报 below_bar；最高真实候选远低于单例所需的 1.092727。"
+  },
+  {
+   "id": "032353-p6",
+   "perf_index_max": 1.0,
+   "why": "车道自报 below_bar；最高真实候选远低于单例所需的 1.092727。"
+  },
+  {
+   "id": "032353-p8",
+   "perf_index_max": 1.0,
+   "why": "车道自报 below_bar；最高真实候选远低于单例所需的 1.092727。"
+  }
+ ],
+ "gate_burned": false,
+ "gate_burned_reason": "every lane self-prices under 1.03 (highest real candidate 1.001489, highest ceiling 1.04507 = delete-the-required-KV-read and impossible, p4's delete-everything 1.0201 inside the A/A null band 0.9695-1.0290); the appendix forbids burning a gate whose own ceiling is under the bar, and the approved proposal is perf-neutral by construction (index 1.0).",
+ "timebox": {
+  "lock_acquired": "2026-12-17T19:23:53Z",
+  "deadline": "2026-12-17T19:29:53Z",
+  "construction_commit": "2026-12-17T19:31:40Z",
+  "overrun_s": 107,
+  "outcome": "construction_timeout: the A40 patch and its test were committed 107 s after the T+6min box, so the round is filed as timeout per step 7; the commit stays on the branch for a later cycle to cherry-pick, and no gate was burned."
+ }
+}

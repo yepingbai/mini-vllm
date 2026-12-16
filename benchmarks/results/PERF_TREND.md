@@ -7,7 +7,7 @@
 
 - 最近 accepted：`033005`，perf_index **1.100**
 - 累计 accepted 倍数（几何链乘，非端到端）：**2.837×**——11 版逐轮同轮 ABBA 比值连乘，非端到端 A/B；端点实测 2.01×（95% CI 1.90–2.11，gates/204001）
-- accepted / 总轮次：**11 / 1286**
+- accepted / 总轮次：**11 / 1287**
 - 最新 B1：**15.94 tok/s**；B8：**78.76 tok/s**；prefill512 TTFT：**902 ms**
 
 ## perf_index 曲线
@@ -1383,6 +1383,7 @@ TL 批的是 `lane7-030321-row-dependent-decode-panel-count`：把 `mini_vllm/la
 | 1284 | `022954` | 2026-12-17T02:38:40 | timeout | 1.000 | — → — | — → — | — → — | None/None | docs-pointer repair, not a performance change: every lane self-priced below the 1.092727 single-case bar (p1 1.0048, p2 1.0280 as a physically impossible bound that deletes SDPA, p3 1.026, p4 1.0088, p5 1.000247, p6/p7/p8 1.0), so no gate was burned. TL approved 022954-p8: seven stale 函数入口 cells at docs/CYCLE_RUNBOOK.md:41467-41474 now resolve to the def line of the function each row names. Recorded as timeout because the approved edit landed at T+9min, past the T+6min construction box. |
 | 1285 | `025057` | 2026-12-17T03:07:02 | timeout | 1.000 | — → — | — → — | — → — | None/None | A43 unreadable-bundle branch now emits instead of silently skipping; construction landed past the T+6min box so the round is a timeout, no gate burned |
 | 1286 | `031135` | 2026-12-17T03:18:15 | rejected | 1.000 | — → — | — → — | — → — | None/None | release-safety record: --keep-servers was parsed and never read |
+| 1287 | `032353` | 2026-12-17T03:32:49 | timeout | 1.000 | — → — | — → — | — → — | None/None | construction_timeout: A40 fail-open 修复（审计器对一个打不开的冻结 README 报 PASS）在 T+6min 盒后 107 秒才 commit；八条车道自报上界无一能诚实烧门禁（最高真实候选 p2 1.001489、p4 全释放上界 1.0201 仍在 A/A 空带内），门禁一枚未烧 |
 
 ## 读图规则
 
