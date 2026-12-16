@@ -2124,6 +2124,112 @@ def check_ledger_approval(rep, paths, approval_counts=None):
             decision_path, "")
 
 
+def _filed_proposal_ids(obj, out):
+    """Every string a filing record carries, as an exact id candidate.
+
+    ``gates/<run_id>/proposals.json`` is written in eleven different shapes --
+    a list of ids, a list of objects, an object keyed by lane, the legacy
+    ``approved``/``filed`` pair -- and no schema is enforced for it (record_ledger
+    only copies it).  The id set is therefore gathered structurally: an
+    ``id``/``proposal_id`` value is taken even when that is its only copy, and
+    every other string is a candidate too.  The arm asks whether the filing
+    record *names* the id its row cites, not whether the id sits in one slot.
+    """
+    if isinstance(obj, str):
+        out.add(obj)
+    elif isinstance(obj, list):
+        for entry in obj:
+            _filed_proposal_ids(entry, out)
+    elif isinstance(obj, dict):
+        for key, value in obj.items():
+            if key in ("id", "proposal_id", "proposed_id") and isinstance(value, str):
+                out.add(value)
+            _filed_proposal_ids(value, out)
+    return out
+
+
+def check_ledger_proposal_filing(rep, paths, filing_counts=None):
+    """A322: a row's cited approval must be filed in that cycle's proposals.json.
+
+    A17 binds the row's ``proposal_id`` to ``proposals_decision.json``, which is
+    the TL's own summary.  The ledger row also carries a second, independent
+    statement of the same act -- ``tl_approval``, written by record_ledger.py
+    from ``--tl-approval`` -- and until this arm nothing in the tree read it:
+    ``grep -n tl_approval scripts/check_evidence.py`` returned no check at all,
+    so a row could cite an approval id that the cycle's filing record never
+    contains and every arm stayed green.  The two fields are written by
+    different code from different inputs, which is exactly the pair worth
+    comparing: the decision file says what the TL granted, the filing record
+    lists what was proposed.
+
+    Only the ``APPROVED:<id>`` form is machine-readable; the archive also holds
+    ``NONE:no proposal filed``, a bare ``APPROVED:none`` and 146 free-text
+    values, and those are counted as nothing to bind rather than accused.  The
+    level follows the decision: an ``accepted`` row's approval is part of the
+    release chain, so an unfiled one is an ERROR; a rejected row's is a WARN.
+
+    COVERAGE LIMIT, stated rather than implied: counted, not accused, are rows
+    whose cycle has no ``proposals.json`` at all (the 684 rows predating the
+    filing record) and rows whose record yields no string.  On the shipped
+    archive the arm reads 1,016 ``APPROVED:`` rows, binds 325 to a filing
+    record and matches every one of them; it fires nowhere today, and its teeth
+    are shown by tests/test_check_evidence_proposal_filing.py only.
+    """
+    filing_counts = filing_counts if filing_counts is not None else []
+    filing_counts[:] = [0, 0, 0, 0]
+    root = ledger_root(paths)
+    if root is None:
+        return
+    repo = os.path.dirname(os.path.dirname(os.path.abspath(root)))
+    gates = os.path.join(repo, "benchmarks", "results", "gates")
+    try:
+        names = sorted(os.listdir(root))
+    except OSError:
+        return  # A10 already refuses an index that cannot be read
+    for name in names:
+        if not name.endswith(".json"):
+            continue
+        fp = os.path.join(root, name)
+        try:
+            with open(fp, encoding="utf-8") as f:
+                row = json.load(f, object_pairs_hook=_no_duplicate_keys)
+        except (OSError, ValueError):
+            continue  # ledger_integrity.py owns unreadable rows
+        if not isinstance(row, dict):
+            continue
+        approval = row.get("tl_approval")
+        if not isinstance(approval, str) or not approval.startswith("APPROVED:"):
+            continue
+        cited = approval[len("APPROVED:"):].strip()
+        if not cited or cited.lower() in ("none", "-"):
+            continue
+        cyc = str(row.get("run_id") or name[:-5])
+        filing_counts[0] += 1
+        filing_path = os.path.join(gates, cyc, "proposals.json")
+        if not os.path.exists(filing_path):
+            continue
+        try:
+            with open(filing_path, encoding="utf-8") as f:
+                filed = json.load(f, object_pairs_hook=_no_duplicate_keys)
+        except (OSError, ValueError):
+            continue  # A10 owns an unreadable artifact
+        ids = _filed_proposal_ids(filed, set())
+        if not ids:
+            continue
+        filing_counts[1] += 1
+        if cited in ids:
+            filing_counts[2] += 1
+            continue
+        filing_counts[3] += 1
+        accepted = str(row.get("decision") or "") == "accepted"
+        add(rep, cyc, "ERROR" if accepted else "WARN", "A322-approval-unfiled",
+            f"row cites tl_approval {approval!r} but "
+            f"gates/{cyc}/proposals.json does not name {cited!r} among the "
+            f"{len(ids)} id(s) it files; the two fields are written from "
+            f"different inputs, so one of them is about a proposal this "
+            f"cycle never filed", filing_path, "")
+
+
 def check_gate_approval(rep, paths, gate_counts=None):
     """A18: the TL's decision record must describe the artifact it approved.
 
@@ -30954,7 +31060,8 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
         rxc_counts=None, mdt_counts=None, gbs_counts=None, rtsha_counts=None, dci_counts=None,
         cfcov_counts=None,
         lbs_counts=None, ccc_counts=None,
-        lbp_counts=None, cfgp_counts=None, cfgt_counts=None):
+        lbp_counts=None, cfgp_counts=None, cfgt_counts=None,
+        filing_counts=None):
     """Scan the gate dirs; ``ledger_counts`` (optional list) receives A10's
     (rows, declared, resolved) so main() can report that the index was actually
     read without widening the return tuple every caller unpacks."""
@@ -30970,6 +31077,8 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
     accuracy_counts[:] = [0, 0, 0, 0]
     approval_counts = approval_counts if approval_counts is not None else []
     approval_counts[:] = [0, 0, 0, 0]
+    filing_counts = filing_counts if filing_counts is not None else []
+    filing_counts[:] = [0, 0, 0, 0]
     gate_counts = gate_counts if gate_counts is not None else []
     gate_counts[:] = [0, 0, 0, 0]
     landed_counts = landed_counts if landed_counts is not None else []
@@ -31216,6 +31325,11 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
     # the only comparison used to live in the publish tool's summary, where it
     # reported the archive instead of judging it.
     check_ledger_approval(rep, paths, approval_counts)
+    # A322 reads the second half of the same approval act: the ledger's own
+    # ``tl_approval`` against the ids the cycle's proposals.json actually files.
+    # Nothing in the tree read that field, so an approval id the record never
+    # contains survived every arm.
+    check_ledger_proposal_filing(rep, paths, filing_counts)
     # A18 reads the other document in that same directory: the TL's
     # decision record against the gate artifact it approved.
     check_gate_approval(rep, paths, gate_counts)
@@ -31676,6 +31790,7 @@ def main(argv=None):
     a = ap.parse_args(argv)
     ledger_counts, bind_counts, bundle_counts, identity_counts, accuracy_counts = [], [], [], [], []
     approval_counts = []
+    filing_counts = []
     gate_counts = []
     landed_counts = []
     contract_counts = []
@@ -31980,6 +32095,7 @@ def main(argv=None):
         ledger_counts=ledger_counts, bind_counts=bind_counts,
         bundle_counts=bundle_counts, identity_counts=identity_counts,
         accuracy_counts=accuracy_counts, approval_counts=approval_counts,
+        filing_counts=filing_counts,
         gate_counts=gate_counts, landed_counts=landed_counts,
         contract_counts=contract_counts, kpi_counts=kpi_counts,
         projection_counts=projection_counts, trend_counts=trend_counts,
@@ -32255,6 +32371,9 @@ def main(argv=None):
     print(f"approval: {approval_counts[0]} row(s) considered, "
           f"{approval_counts[1]} bindable to a decision file, "
           f"{approval_counts[2]} matched, {approval_counts[3]} unbound")
+    print(f"filing: {filing_counts[0]} APPROVED row(s) considered, "
+          f"{filing_counts[1]} bindable to a proposals.json, "
+          f"{filing_counts[2]} named there, {filing_counts[3]} unfiled")
     print(f"gate-approval: {gate_counts[0]} decision dir(s) considered, "
           f"{gate_counts[1]} bindable to an artifact, {gate_counts[2]} matched, "
           f"{gate_counts[3]} legacy schema skipped")
