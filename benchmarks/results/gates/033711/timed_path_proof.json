@@ -1,0 +1,5 @@
+{
+ "note": "本轮为发布工具的 fail-open 修复（scripts/prelease_publish.py 的 git 写入门曾只判 --commit，使 --check --commit 仍会 add/commit/push 并 exit 0），改动只落在一个布尔守卫与一行摘要上：没有任何 engine 计时路径被读到，未跑计时路径；B8 复用上次公开中位数 78.76 tok/s",
+ "measured": false,
+ "b8_tok_s": 78.76
+}
