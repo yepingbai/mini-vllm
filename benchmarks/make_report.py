@@ -820,7 +820,13 @@ def render_report(
         def total(items, key):
             return sum(float(s.get(key) or 0.0) for s in items)
 
-        section("分层耗时（S10：每 step 拆解）")
+        # S10 is defined in BENCHMARK.md as "reuse the steps S2 wrote to disk", but
+        # load_raw_dir pools every ``{"type":"steps"}`` record from raw/*.jsonl, i.e.
+        # S1/S2/S3/S6/S8 alike -- the published table counts 40 prefill + 1,146
+        # decode steps, which is far more than S2 (5 points x 16 tokens = 80 decode
+        # steps) can produce.  Name the real scope in the label instead of implying
+        # the table is an S2-only view; the counts themselves are printed below.
+        section("分层耗时（S10：每 step 拆解，数据来自 raw/ 全部 run 的 steps）")
         add("")
         # The header must describe the cells the loop actually writes: columns 2-3 are
         # shared-of-step-time percentages and 4-5 are the accumulated milliseconds, so
