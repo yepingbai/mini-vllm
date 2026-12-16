@@ -984,7 +984,13 @@ def render_report(
             symptoms["R3"],
             "`num_kvcache_blocks` 按可用内存自动推导，启动日志打印 token 容量；"
             "抢占时优先换出而不是整段重算",
-            "消除抢占抖动；容量翻 4× 只需多 ~3.5 GB 内存",
+            # Arithmetic, not a guess: one KV token is 2 * 28 layers * 8 kv heads *
+            # 128 head_dim * 4 B = 229,376 B, a 32-token block is 7,340,032 B = 7.34 MB,
+            # and the S8 pool the sentence describes is 128 blocks = 0.94 GB.  Going 4x
+            # means three more pools, i.e. 3 * 0.94 = 2.82 GB extra (3.76 GB total) --
+            # the old "~3.5 GB" was neither the total nor the increment.
+            "消除抢占抖动；容量翻 4× 只需多 ~2.8 GB 内存"
+            "（每 32 token 块 7.34 MB，128 块 ≈ 0.94 GB，再买 3 池 = 2.82 GB）",
             "重跑 S8，看 preemptions 是否归零、out_tok_s 是否单调上升",
         ),
         ("R4", r4_evidence, r4_action, r4_gain, "重跑 S6，比较 S6on/S6off 的 ttft_p50_ms 与 kv_usage"),
