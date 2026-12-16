@@ -44530,3 +44530,73 @@ M-blind 语义——`gates/012114/lane-e/probe_layer_python.py:92` 就是两参�
 ② k7 证明面板环是内存中立的：bmm 输出 `rows*out` 个元素，与面板数无关（C=8/32 的 tile 只差 tile 内形状，
 峰值因 `linear.py:119` 的 reshape 拷贝是 2×，与 C 无关），所以这条改动不需要内存论证；
 ③ A322（A17 回落）现在**有数了**，可以直接做；④ `README.md:284` 的「15–90 秒」与实测 1441.28 s 不符（数已经有了，只差改）。
+
+### 7.451 周期 205937：prefill 算力率的三个分母（CLOSED_DOORS PG1-E1）——幽灵「~24% 空洞」上登记
+
+结论：**rejected / no_gate**（`perf_index` 无，按构造 1.000）。唯一改动是 14 行散文追加到
+`docs/CLOSED_DOORS.md`，把「prefill 还有 ~24% 未用算力」这条已经被 104154 付过一次账的错误分母
+永久登记掉。base `5b905199`，分支 `bench-dev-improved-205937-agent1`，施工 commit `8b05f304`，
+`prerelease` 与 `origin/prerelease` 停在 `5b905199`（未合入），`main` 未触碰。
+
+**A. 为什么这轮没有门禁。** 改动只有散文：`docs/CLOSED_DOORS.md` 谁都不 import、运行时没人读，
+不在 `GATE_TIMED_ROOTS`（`scripts/check_evidence.py:24675-24676`）里；没有 `mini_vllm/` 代码变化，
+门禁口径下 `perf_index` 恒 1.000，跑 4 轮 ABBA 只会得到一条落在 A/A 零带（0.9695–1.0290）里的读数，
+而 4 轮 MDE 是 1.0423——用一把比被测对象粗 1000 倍的尺子去证明「散文没有变慢」既不可能也不必要。
+所以按 `RELEASE_STANDARD.md:361` 记 `no_gate`，`passed=false`、`decision=rejected`。
+
+**B. 八条车道的裁决（一轮只批一个变量，先批后读）。** TL 在 l6 落地前就批了它，其余车道的结果
+不改变这个选择，只是把门的算术再钉紧一层：
+
+| 车道 | 裁决 | 算术要点 |
+| --- | --- | --- |
+| l1 调度/批处理 | REJECTED | 在位重量整个 per-step host 路径（schedule + prepare_decode + postprocess + prepare_sample）**b8 0.0859 ms / b1 0.0550 ms**，是 step 的 0.085%；全删上限 index **1.00057**。附带把 #11 归因改正：那条 0.504 ms 的尾巴里约 83% 是 sampler（0.357），不是调度器 |
+| l2 Attention/KV | FINDING | 每步 KV 分配/填充**恰好 0 B**（`kv_cache` 是一次 1.75 GiB 的 `torch.empty`，之后只按 token 自己的槽 `index_copy_`；mirror 行的重建条件是 `filled[row] != start`，稳态解码不触发；prefill 写 0 B mirror）。唯一非零切片是 2.643 ms 的 mirror append，且它是 **dispatch 限**：1,835,008 B/step / 56 个小 op = 0.69 GB/s = 记录读墙的 1/22–1/45。这条 lane 的 ceiling 用今天的分母重算得 **1.01834–1.02266**，比记录的 1.0258 更紧 |
+| l3 Linear/GEMM | REJECTED | 面板路径唯一一处 per-call O(output) 拷贝就是 `linear.py:119` 的 rows>1 去交错：在位重放 b8 一步的 113 个面板 GEMM，**rows=8 1.163 ms/step vs rows=1 0.446 ms**（rows=1 时 reshape 是纯 view、`data_ptr` 共享），所以拷贝本身 **0.717 ms/step**，与 `gates/135001-r2/step_profile.json` 的 in-situ 0.77 ms 吻合（`aten::copy_` 43.67 ms self / 15 步窗口，占 1695 次解码 reshape 拷贝的约 26%）。decode_b8 比值 **1.00725**、index **1.00241**（连 113 次 dispatch 也算免费的上限 1.00392）——离「纯解码杠杆要的 1.0927」差 11–12×，且低于 0.65 ms 的轮间噪声与 1.0423 的 MDE。没有 O(weight) 拷贝（`:65` 的 view 被 bmm 以读墙的 96–100% 消费），Qwen3-0.6B 全 bias-free 所以 epilogue 无可融 |
+| l4 内存/分配 | FINDING | b8 的 15,872,000 B/step 面板拷贝**已完全归因**到 `linear.py:119` 的 rows>1 reshape：qkv 131,072 + o_proj 32,768 + gate_up 196,608 + down 32,768 = 393,216 B/层 ×28 + LM head 4,861,952 B（家族的 30.63%）；rows==1 是 view（0 B），所以 b1 与 prefill 一分钱不付。sampler 不分配（`temperature=0` 走 argmax 短路；`_apply_top_p` 是死代码，一旦加非贪心 case 会多出 25,525,248 B/step 的 5.25× 放大器）。家族 ceiling index **1.00448**，只算 head 1.00136 |
+| l5 采样/Tokenizer | FINDING | 采样**在**计时区内（`bench_gate.py:143-201`，`temperature=0.0`），但只跑贪心 argmax：b8 读 4.86 MB = 0.250 ms = step 的 0.111%。采样整段免费也只值 index **1.0009**（用 #11 的 in-situ 0.357 ms 是 1.0013），离 bar 差 23–34×；622.3 MB 的 LM head 打到 60–67 GB/s 读墙是 index 1.01926（= 门 #5）。**detokenizer 根本不在门的调用图里**（只有 `warm()` 经 `llm_engine.py:226-259` 走到），所以 tokenizer 那一半按构造关闭 |
+| l6 基准方法学 | **VIABLE（本轮批准并落地）** | 见 C 节 |
+| l7 正确性/测试 | VIABLE（排队） | 手写计数腐烂只能用**模块内**范围修：全仓「散文不许出现行数」会被 1954 处中文「N 行」行号引用打爆。最小切片 = 删掉 11 个 `check_*` docstring 里的数字（`check_evidence.py:2068,2071-2074`）+ 新臂 **A323**（A322 已被两处占用）红先证明；代价是三次 91 s 全量审计 = 4.6 min，本轮放不下。附带：已知腐烂清单自身过期（`:2072-2073` 已经不再出现 319/864） |
+| l8 发布工程 | VIABLE（排队） | `prelease_publish.py` 把 A17 全家（0c…0h）都预检了，却**没有 A18/A19 预检**：一份漂移的 decision/artifact 会干净发布、吃掉一个 vNNN、直到提交后才红，而修 ledger 又会触发 A44。缺的检查实测只要 **0.215 s**（A18 0.110 + A19 0.105）对 2.995 s 的 publish；今天 610/864 个 decision 被 A18 静默跳过、733/864 被 A19 跳过。它还交回了本轮写产物用的 25 步字段清单（C 节按它写） |
+
+**C. 施工：PG1-E1（14 行散文，追加在 EOF）。** 归档里同时躺着三个 prefill/GEMM 速率，各有口径：
+**444.8 GF/s**（`gates/104154/no_gate.json:37`，明确 **8 线程** in-situ，= 该机 8 线程 sgemm 天花板的 93.7%）、
+**882.9 GFLOPS**（同一行点名的 **16 线程**参考值）、**768 GFLOP/s**（`docs/CYCLE_RUNBOOK.md:41032` 的
+8 核 Zen2 fp32 FMA 屋顶，同处把 681/669 GFLOP/s 读作它的 87–89%）。而门禁里的 prefill **跑的是 16 线程**
+（accepted `091641` 的 prefill-only 线程提升，`mini_vllm/engine/model_runner.py:739`，decode 仍是 8），
+所以任意两个相除都不是「门禁 prefill 的速率」。三个幽灵读数的算术本轮全部复算并写进表：
+
+- `673.2 / 444.8 = 1.5136`——速率高于 8 线程天花板，只证明「prefill 不是 8 线程」，不是 51% 可回收；
+- `1 − 673.2 / 882.9 = 23.75%`——那个「~24% 空洞」。乘 GEMM 份额 `669.9 / 876.6 = 76.42%` 得 TTFT 的 18.16%，
+  `r_pre = 1 / (1 − 0.1816) = 1.2219`，单 case 折算 index `1.2219^(1/3) = 1.0693`——一个看着能过 1.03 的数；
+- `444.8 / 882.9 = 50.4%`——同一行文字被读成「8 线程只有 16 线程一半」。
+
+**673.2 GF/s 本身不属于任何 artifact**：它是算术 `451.0 GFLOP / 669.9 ms`（451.0 GFLOP 出自
+`docs/CYCLE_RUNBOOK.md:41032`，669.9 ms 出自 `gates/104154/no_gate.json:19` 的 op census），
+没有任何归档把它与线程数、context 绑定，所以跨 artifact 的 GF/s 比值一律不得用作 prefill 分母。
+可报价的只有已测的两个 ceiling，都 < 1.03：**可寻址池 1.0085**（`gates/121236/no_gate.json:19`）、
+**诚实拆分 1.0263–1.0366**；幽灵 1.0693 是实测可寻址池的 8.7 倍——这正是 104154 那个前提的来历。
+写法上追加在 EOF 而不插进 1–16 表格：插入会把 `:304` 整行下移，而树里多处引用写的正是这些行号
+（与本表 `:362` 同一条理由），且 `tests/test_aa_calibration_findings_errata.py` 的 `_registration`
+按 `\n- **` 切块，AA1-E1 的块在 CD1-E1 处就结束，EOF 追加不会被它吸收。
+
+**D. 验证。** 散文改动的可验证面只有两条活跃读者与五个文档审计臂，本轮全部跑过：
+`pytest -q tests/test_check_evidence_doc_quoted_decimals.py tests/test_check_evidence_doc_line_citations.py
+tests/test_check_evidence_doc_links.py tests/test_check_evidence_doc_gate_ids.py
+tests/test_check_evidence_doc_cycle_id.py tests/test_gate_registry.py tests/test_aa_calibration_findings_errata.py`
+= **78 passed in 4.03 s**（`gates/205937/pytest.json`）。这里**没有红先证明**，也不该伪造一个：
+散文没有「先失败后通过」的语义，能说的是算术从归档逐字重算（451.0/669.9、673.2/882.9、1.2219^(1/3)），
+并且 `test_gate_registry.py::test_closed_doors_void_register_points_at_the_registry` 与整个
+`test_aa_calibration_findings_errata.py`（5 项）在追加前后都绿——即追加没有移动既有登记的读法。
+
+**E. 时间盒（诚实记录）。** `run_id 205937` = T0 20:59:37，T+6 = 21:05:37，施工 commit 落在 **21:05:56**，
+超 **19 s**；超时的原因是 8 条车道里有 3 条（l2/l3/l8）在 T+5 之后才返回，TL 等它们是为了让批准
+有真实的提案可批（而不是事后补一张许可证）。门禁时长为 0（本轮不跑门禁），所以这 19 s 没有挤占
+任何测量窗口；l3 也是在这段时间里把「未归档」补成 REJECTED 的（产物先按 7 条写、拿到 l3 后再改成 8 条并重发一次
+publish，所以 `proposals.json` 的 `filed` 与台账的 `lane_count` 都是 8，不是 7）。
+
+**F. 队列。** ① **l7 的 A323 模块内计数 lint**（红先证明 + 11 个数字删除）
+是最有结构价值的一条，但要三次 91 s 全量审计，建议单独给一轮宽时间盒；
+③ **l8 的 A18/A19 预检**只要 0.215 s，且能永久消掉「发布后才发现漂移」这类返工，优先级实际高于 ①；
+④ l2 的更正值得回填：门 #1 的合并 ceiling 用的 1.0258 在今天的分母下是 1.01834–1.02266；
+⑤ l5 的隐性风险要写进方法学：门禁冻结 `temperature=0.0`，一旦将来加非贪心 case，
+`_apply_top_p` 会带进 25,525,248 B/step（b8 的 5.25× head 拷贝），那条读数会被误当成分配器问题。

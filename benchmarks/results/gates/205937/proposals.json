@@ -1,0 +1,63 @@
+{
+ "run_id": "205937",
+ "cycle": "205937",
+ "base_sha": "5b905199fabf6f811a32ca3918e8fa014db55d57",
+ "branch": "bench-dev-improved-205937-agent1",
+ "approved": [
+  "205937-l6-prefill-gflops-registration"
+ ],
+ "counts": {
+  "launched": 8,
+  "filed": 8,
+  "viable": 3,
+  "rejected": 2,
+  "finding": 3
+ },
+ "lanes": [
+  {
+   "id": "205937-l1-host-batching-path-zero",
+   "verdict": "REJECTED",
+   "claim": "Whole per-step host scheduler/batching path (schedule+prepare_decode+postprocess+prepare_sample) re-measured in-process at the gate geometry: 0.0859 ms/step b8, 0.0550 ms/step b1 = 0.085% of a step; delete-ALL ceiling index 1.00057, and the archived #11 tail 0.504 ms is 83% sampler, not scheduler. Attribution correction of door #11, no lever."
+  },
+  {
+   "id": "205937-l2-kv-fill-amortisation",
+   "verdict": "FINDING",
+   "claim": "Per-step KV allocation/zero-fill is exactly 0 bytes in all three gate cases (kv_cache one 1.75 GiB torch.empty written only at each token's own slot via index_copy_; mirror row rebuilt only when filled[row]!=start; prefill writes 0 mirror bytes). Open slice is the 2.643 ms mirror append, which is dispatch-bound: 1,835,008 B/step in 56 tiny ops = 0.69 GB/s, 22-45x below the recorded stream wall. Lane ceiling recomputes to 1.01834-1.02266 today, tighter than the recorded 1.0258."
+  },
+  {
+   "id": "205937-l4-ovocab-per-step-materialisation",
+   "verdict": "FINDING",
+   "claim": "The b8 panel copy 15,872,000 B/step is now fully attributed to the rows>1 reshape in linear.py:119: qkv 131,072 + o_proj 32,768 + gate_up 196,608 + down 32,768 = 393,216 B/layer x28 + LM head 4,861,952 B (30.63% of the family). rows==1 is a view (0 B), so b1 and prefill pay nothing. Sampler allocates nothing (temperature=0 -> argmax short-circuit; _apply_top_p is dead code and would add 25,525,248 B/step if a sampled case were ever added). Family ceiling index 1.00448, head-only 1.00136."
+  },
+  {
+   "id": "205937-l5-sampling-vocab-ceiling",
+   "verdict": "FINDING",
+   "claim": "Sampling IS inside the timed region (bench_gate.py:143-201, temperature=0.0) but only the greedy argmax runs: 4.86 MB read at b8 = 0.250 ms = 0.111% of a step. Zero-cost sampler ceiling perf_index 1.0009 (1.0013 on the in-situ 0.357 ms), 23-34x below the bar; the 622.3 MB LM head at its 60-67 GB/s read wall is index 1.01926, which is door #5. Detokeniser is outside the gate's call graph entirely (llm_engine.py:226-259 only reached by warm())."
+  },
+  {
+   "id": "205937-l6-prefill-gflops-registration",
+   "verdict": "VIABLE",
+   "claim": "APPROVED and landed. docs/CLOSED_DOORS.md carries no prefill compute-rate entry, so three incompatible rates (444.8 GF/s 8-thread in-situ, 882.9 GFLOPS 16-thread reference, 768 GFLOP/s FMA roof) invite any reader to divide two of them. The phantom ~24% hole (1-673.2/882.9) yields single-case index 1.0693, 8.7x the measured addressable pool 1.0085. Registered as PG1-E1, append-only, prose only."
+  },
+  {
+   "id": "205937-l7-prose-count-lint",
+   "verdict": "VIABLE",
+   "claim": "The hand-written-count rot is landable only module-scoped: a repo-wide 'no row counts in prose' arm fires on 1954 Chinese 'N 行' line citations. Smallest slice = delete the numerals from the 11 check_* docstring lines (check_evidence.py:2068,2071-2074) plus a new arm A323 (A322 is already claimed twice) with a red-first proof; needs three 91 s full audits = 4.6 min, so it was queued, not landed. Also records that the known-rot list is itself stale (:2072-2073 no longer say 319/864)."
+  },
+  {
+   "id": "205937-l8-publish-a18-a19-preflight",
+   "verdict": "VIABLE",
+   "claim": "prelease_publish.py preflights the whole A17 family but has NO A18 (decision-vs-artifact) or A19 (landed-vs-changed_files) preflight, so a drifted pair publishes cleanly, consumes a vNNN and only turns red after the commit; repairing the ledger then trips A44. Measured cost of the missing check: 0.215 s (A18 0.110 + A19 0.105) against a 2.995 s publish. 610/864 decision files are A18-skipped and 733/864 A19-skipped today. Delivered the ordered 25-step field checklist used to write this round's artifacts."
+  },
+  {
+   "id": "205937-l3-b8-panel-deinterleave-copy",
+   "verdict": "REJECTED",
+   "claim": "The rows>1 output de-interleave at mini_vllm/layers/linear.py:119 is the only per-call O(output) copy in the panel path: measured in-place replay of one b8 step's 113 panel GEMMs gives 1.163 ms/step at rows=8 versus 0.446 ms at rows=1 where reshape is a pure view (data_ptr shared), so the copy itself is 0.717 ms/step, cross-checked in situ at 0.77 ms from gates/135001-r2 step_profile.json (aten::copy_ 43.67 ms self over a 15-step window, ~26% of the 1695 decode reshape copies). decode_b8 ratio 1.00725, perf_index 1.00241 (absolute ceiling 1.00392 if the 113 dispatches were also free) - 11-12x short of the 1.0927 a decode-only lever needs, and below the 0.65 ms per-round noise and the 1.0423 MDE. No O(weight) copy exists (the :65 view is consumed at 96-100% of the read wall) and Qwen3-0.6B is bias-free so the epilogue has nothing to fuse."
+  }
+ ],
+ "viable_but_unapproved": [
+  "205937-l7-prose-count-lint",
+  "205937-l8-publish-a18-a19-preflight"
+ ],
+ "unfiled": []
+}

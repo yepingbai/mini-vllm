@@ -1,0 +1,21 @@
+{
+ "run_id": "205937",
+ "cycle": "205937",
+ "passed": 78,
+ "failed": 0,
+ "errors": 0,
+ "skipped": 0,
+ "suite_size": 78,
+ "command": "python -m pytest -q tests/test_check_evidence_doc_quoted_decimals.py tests/test_check_evidence_doc_line_citations.py tests/test_check_evidence_doc_links.py tests/test_check_evidence_doc_gate_ids.py tests/test_check_evidence_doc_cycle_id.py tests/test_gate_registry.py tests/test_aa_calibration_findings_errata.py",
+ "raw": "78 passed in 4.03s",
+ "result": "78 passed in 4.03s",
+ "note": "Suite of record for a prose-only round: the five doc audit arms (A183/A54/A184/A114/A310) plus the only two live-tree readers of docs/CLOSED_DOORS.md (tests/test_gate_registry.py pins the GATE_REGISTRY/G4-E1 substrings; tests/test_aa_calibration_findings_errata.py cuts the AA1-E1 registration at the next '\\n- **', which is why an EOF append cannot disturb it). No mini_vllm/ file changed, so nothing outside this set can observe the edit.",
+ "published": {
+  "final_head": "8b05f304995ccfca687dbea9ce572f9fe83fa22a",
+  "final_tree": "e7c21a3b58ffdad3b743b9fdcac146218397f71e",
+  "refs_containing": [
+   "refs/heads/bench-dev-improved-205937-agent1"
+  ],
+  "contract": "run-tree-sha/1"
+ }
+}

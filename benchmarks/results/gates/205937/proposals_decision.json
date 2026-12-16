@@ -1,0 +1,33 @@
+{
+ "run_id": "205937",
+ "cycle": "205937",
+ "base_sha": "5b905199fabf6f811a32ca3918e8fa014db55d57",
+ "branch": "bench-dev-improved-205937-agent1",
+ "approved": {
+  "cycle": "205937",
+  "id": "205937-l6-prefill-gflops-registration",
+  "note": "TL approved before reading the remaining lanes (先批后读): docs-only, zero timing risk, no GATE_TIMED_ROOTS file touched, and it retires a trap that already cost one full 8-lane round (gates/104154). Chosen over l7/l8 because both need multi-minute audits or a gate slot this round does not have.",
+  "landed": {
+   "files": [
+    "docs/CLOSED_DOORS.md"
+   ]
+  }
+ },
+ "filed": [
+  "205937-l1-host-batching-path-zero",
+  "205937-l2-kv-fill-amortisation",
+  "205937-l4-ovocab-per-step-materialisation",
+  "205937-l5-sampling-vocab-ceiling",
+  "205937-l6-prefill-gflops-registration",
+  "205937-l7-prose-count-lint",
+  "205937-l8-publish-a18-a19-preflight",
+  "205937-l3-b8-panel-deinterleave-copy"
+ ],
+ "lane_count": 8,
+ "rejected": [
+  "205937-l1-host-batching-path-zero",
+  "205937-l3-b8-panel-deinterleave-copy"
+ ],
+ "signoff": "REJECTED",
+ "tl_record": ".orchestrator/tl/205937.json"
+}
