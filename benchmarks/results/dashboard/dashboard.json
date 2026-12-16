@@ -1,9 +1,9 @@
 {
- "generated_at": "2026-12-17T00:58:23+0800",
+ "generated_at": "2026-12-17T01:05:43+0800",
  "git": {
   "branch": "bench-dev-improved-004745-agent1",
-  "head_sha": "980084d9",
-  "head_subject": "wip(evidence): price the A221 cycle tolerance in pixels, not cycles"
+  "head_sha": "ce051e11",
+  "head_subject": "chore(cycle): record 004745 as timeout -- A221 tolerance priced in pixels"
  },
  "summary": {
   "cycles": 1282,
