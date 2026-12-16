@@ -553,6 +553,24 @@ def pass_windows(rounds: int) -> list[tuple[str, int, int, tuple[str, str]]]:
     ]
 
 
+def close_servers(servers: dict, keep: bool = False) -> list[str]:
+    """Close every warm ``BenchServer`` unless the caller asked to keep them.
+
+    ``--keep-servers`` is the documented escape hatch for a failed or timed-out
+    gate: it has to preserve the server-side log that is otherwise lost when
+    the teardown fires.  The teardown is the only caller, and it returns the
+    tags it actually closed so the behaviour is observable without starting a
+    server.  With ``keep`` false this is byte-for-byte the old close loop.
+    """
+    if keep:
+        return []
+    closed: list[str] = []
+    for tag, server in servers.items():
+        server.close()
+        closed.append(tag)
+    return closed
+
+
 def main() -> None:
     args = parse_args()
     if args.rounds < MIN_ROUNDS_FOR_CONSISTENCY and not args.no_consistency:
@@ -702,8 +720,7 @@ def main() -> None:
                     comparison["rounds"].append(row)
                     print(f"[gate] round {round_index + 1}/{args.rounds}: {json.dumps(row)}", flush=True)
             finally:
-                for server in servers.values():
-                    server.close()
+                close_servers(servers, args.keep_servers)
 
         for case in CASES:
             base = collect(raw["baseline"][case])
