@@ -218,7 +218,7 @@ prompt 一律用**固定语料切片再 tokenize**，不用随机 token（随机
 | 5 | S6 前缀缓存 on/off @B=4 | 2 | 1 min | 0.6 min |
 | 6 | S8 容量：并发 {8,32}、KV 固定 128 块 | 2 | 2 min | 1.7 min |
 | 7 | S9 API 并发 {1,8} 非流式 | 2 | 2 min | 0.9 min |
-| — | S10 分层拆解（复用 S2 落盘的 `steps`，不额外跑） | 0 | 0 | 0 |
+| — | S10 分层拆解（复用 `raw/` 里所有 run 落盘的 `steps`，不额外跑） | 0 | 0 | 0 |
 
 smoke 档（先验证 harness 能跑，空载 ≈2 分钟、满载 ~6 分钟）：S0 + S1{16,32}×B{8} + S2{1,8} + S3{128}。
 full 档：加上 S4/S5/S7（S5 在本机会自动跳过 bf16），预计 20–30 分钟。
@@ -278,7 +278,8 @@ cpu_util,peak_rss_mb,kv_usage_peak,preemptions,status
                             forward_ms, postprocess_ms, step_ms, kv_usage}] }
 ```
 
-`steps` 是 S10 分层耗时的唯一数据源（`make_report.py` 从 `raw/` 反推，不额外跑场景）。
+`steps` 是 S10 分层耗时的唯一数据源（`make_report.py` 从 `raw/` **全部 run** 反推，
+不是只取 S2 的，不额外跑场景；所以 §10 的步数是各场景 step 数之和）。
 
 **RESULTS.md 必须包含**（`make_report.py` 逐条生成，缺项视为不合格）：
 

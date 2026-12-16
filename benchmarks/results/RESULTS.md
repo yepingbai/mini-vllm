@@ -107,7 +107,7 @@ python benchmarks/make_report.py
 | S6on | 4 | 512 | 32 | float32 | 490.13 | 129.04 | 28.49 |
 | S6off | 4 | 512 | 32 | float32 | 4,241.09 | 134.79 | 15.23 |
 
-## 10. 分层耗时（S10：每 step 拆解）
+## 10. 分层耗时（S10：每 step 拆解，数据来自 raw/ 全部 run 的 steps）
 
 | 阶段 | prefill 占比 | decode 占比 | prefill 耗时 | decode 耗时 |
 | --- | --- | --- | --- | --- |

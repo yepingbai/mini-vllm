@@ -462,6 +462,9 @@ def test_render_report_phase_breakdown_from_steps():
     ]
     report = mr.render_report([row()], hw=HW, env=ENV, steps=steps)
     assert "分层耗时（S10" in report
+    # The label must say which runs feed the table: make_report pools every
+    # {"type":"steps"} record in raw/, not just S2 as BENCHMARK.md's S10 row says.
+    assert "数据来自 raw/ 全部 run 的 steps" in report
     assert "90.0%" in report  # forward dominates both paths
     # The header must name the cells the loop writes: shares first, then the
     # accumulated milliseconds, with the step counts in the label.  Pinning the
