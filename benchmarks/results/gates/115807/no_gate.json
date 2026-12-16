@@ -1,0 +1,22 @@
+{
+ "schema_version": 1,
+ "kind": "no_gate",
+ "run_id": "115807",
+ "created_at": "2026-12-16T12:12:00+0800",
+ "branch": "bench-dev-improved-115807-agent1",
+ "base_sha": "95232118eec702b38770cc899fe82a3aa8cf59ee",
+ "approved_proposal": null,
+ "proposal_id": null,
+ "tl_approval": "none granted (8/8 lanes unviable; best admissible ceiling 1.0225, best archived measurement 1.02736 already rejected as branch 200739)",
+ "decision": "rejected",
+ "passed": false,
+ "perf_index": null,
+ "reason": "no approved proposal: 8/8 lanes declared unviable before construction, every one by a ceiling that is already in the archive rather than by preference. The three scored cases are each at or near their own roof (b8 linears 93-104% of 139.2 GFLOP/s, b1 88-100% of 67.5 GB/s; post-mirror b8 attention 10.89 ms of 99.69 ms; scheduler+postprocess 0.044 ms of 128.2 ms; the whole host tail 0.504 ms of a 63.4455 ms b1 step). The lane ceilings computed from those numbers are 1.0003 (scheduler), 1.0085 (SDPA), 1.0081 (host tail), 1.0225 (linear byte floor) and 0.018% (allocations) -- all inside the 0.97-1.03 A/A null band and 4-30x below the 1.0927 single-case bar that perf_index>=1.03 demands. The only archived measurement above 1.03 is 200739's contiguous-panel repack at 1.02736, which is already an unmerged, rejected branch, and the two remaining doors (measurement-rule changes at run_gate.py:371-411 and any accuracy-bar change) are human-authorised only. So this round has nothing to build: no code was changed, no gate was burned and no suite was run, which is the 110009/113036 shape, not a failed experiment.",
+ "note": "Zero-construction round. Cycle 115807 opened at 11:58:07 on base_sha 95232118 (prerelease) and closed with no WIP commit: the TL approved none of the eight proposals, so there is no one-variable diff, no gate, no accuracy certificate and no pytest claim. Proposals are archived in benchmarks/results/gates/115807/proposals.json and the TL verdict in .orchestrator/tl/115807.json. The recorded perf_index is deliberately absent rather than 1.0: 113036 wrote no perf_index at all and 110009 wrote 1.0, and a 1.0 in this file would be read by the trend page as a measurement. Disclosure: this record uses the pre-schema shape (kind/run_id/decision/passed and no cycle/test_suite key) exactly like benchmarks/results/gates/113036/no_gate.json, because adding `cycle` would put the record in the schema era and force A3/A7 to demand a test_suite block and a pytest.json artifact for a round that ran no suite and changed no code. This record therefore carries run_id only (no `cycle` key), so check_evidence's schema_era stays false and A3/A7 are not asked to certify a suite that was never run; identity is still pinned by A2 through run_id.",
+ "failure_reasons": [
+  "no approved proposal: 8/8 lanes unviable; best admissible single-case ceiling 1.0225 < 1.03 and the only archived >1.03 form (200739 contiguous-panel repack, index 1.02736) is already an unmerged rejected branch"
+ ],
+ "proposals_record": "benchmarks/results/gates/115807/proposals.json",
+ "tl_record": ".orchestrator/tl/115807.json",
+ "main_touched": false
+}

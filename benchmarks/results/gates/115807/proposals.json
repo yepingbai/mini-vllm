@@ -1,0 +1,140 @@
+{
+ "run_id": "115807",
+ "cycle": "115807",
+ "branch": "bench-dev-improved-115807-agent1",
+ "base_sha": "95232118eec702b38770cc899fe82a3aa8cf59ee",
+ "filed_at": "2026-12-16T12:0",
+ "assembly": "The eight specialists were read-only and their closing reports were relayed to the TL desk; p8 is reproduced verbatim from its report, p1-p7 are reconstructed from each worker's own reported fields (no field invented, every number the worker's own, each traceable to the archive artifact it cites). The full worker JSON was not persisted in this checkout, so this file is the TL desk's record of the proposals as filed, not a byte-for-byte copy of eight agent outputs.",
+ "lane_count": 8,
+ "viable_count": 0,
+ "proposals": [
+  {
+   "id": "115807-p1-sched-host-overhead-null",
+   "role": "scheduler",
+   "hypothesis": "The entire per-step scheduler+postprocess cost is 0.044 ms of a 128.2 ms decode_b8 step (0.034%), so deleting 100% of it can move perf_index only to about 1.0003.",
+   "single_variable": "nothing proposed for construction: the lane's whole ceiling is below the resolvable effect of the gate.",
+   "files": [
+    "mini_vllm/engine/scheduler.py"
+   ],
+   "expected_effect": "index ceiling 1.0003 (0.044/128.2 = 0.034% of the b8 step; cube root of the three-case product). Basis: gates/133419 no_gate.json records schedule 0.013 + postprocess 0.031 = 0.044 ms; the same file's 128.2 ms b8 step clock.",
+   "risk": "none measurable; the lane is closed by arithmetic, not by risk.",
+   "test_plan": "not applicable (no change proposed).",
+   "archive_check": "benchmarks/ledger/*.json: scheduler.py was already gate-burned at index 1.0032 in run 052121 on this exact file; docs/CLOSED_DOORS.md records the same ceiling.",
+   "viable": false,
+   "dead_because": "0.034% of one case is 30x below the 1.0927 single-case bar and inside the 0.97-1.03 A/A null band; the file was already burned at 1.0032 (052121)."
+  },
+  {
+   "id": "115807-p2-kv-attention-at-floor",
+   "role": "attention_kv",
+   "hypothesis": "Post-mirror decode_b8 attention splits as view 0.45 + SDPA 5.11 + KV store 5.33 = 10.89 ms of a 99.69 ms step, so the best SDPA-only win (2.5 ms) is index 1.0085.",
+   "single_variable": "SDPA kernel choice/shape on the already-mirrored decode path (nothing else).",
+   "files": [
+    "mini_vllm/layers/attention.py"
+   ],
+   "expected_effect": "index 1.0085 at best (2.5 ms off 99.69 ms b8, cube-rooted); the KV store 5.33 ms is bandwidth-bound and already zero-copy.",
+   "risk": "numerics order change inside SDPA; the 12/12 accuracy certificate is the only guard because sub-argmax drift is invisible to the gate.",
+   "test_plan": "tests/test_attention_kv.py plus the 12/12 gate accuracy arm.",
+   "archive_check": "benchmarks/results/gates/133419 (mirror A/B 1.0901 b8, index 1.0278) and gates/044001 (grouped-bmm GQA form measured 1.94x SLOWER); docs/CLOSED_DOORS.md #1.",
+   "viable": false,
+   "dead_because": "the only measured structural variant was 1.94x slower (044001) and the un-mirrored remainder is 1.0085 at best, below the null band's upper edge."
+  },
+  {
+   "id": "115807-p3-linear-no-legal-single-variable",
+   "role": "linear_gemm",
+   "hypothesis": "Every linear shape in the gate already runs at 88-104% of its own roof, so the lane's only >1.02 candidate is the contiguous-panel repack that already exists as an unmerged branch.",
+   "single_variable": "none available: panel packing, oneDNN and transposes are all inside the noise or already rejected as branches.",
+   "files": [
+    "mini_vllm/layers/linear.py"
+   ],
+   "expected_effect": "lane byte floor index 1.0225; the measured best (200739 contiguous-panel packing: b8 +7.76%, b1 1.0053, prefill 1.0010 => index 1.02736) is unmerged and rejected.",
+   "risk": "the repack adds resident weight copies (1.762 GB over 28 layers) and a transposing copy, so it trades memory for a sub-bar index.",
+   "test_plan": "tests/test_linear_layout.py pins the bit-exact rows; the 200739 branch already carries its own tests.",
+   "archive_check": "benchmarks/ledger/200739.json plus branch bench-dev-improved-200739-agent1: exact change already proposed, measured at index 1.02736 and NOT merged; docs/CLOSED_DOORS.md #3/#5/#6.",
+   "viable": false,
+   "dead_because": "the lane is at 88-104% of its roofs (b8 139.2 GFLOP/s, b1 67.5 GB/s) and its only >1.02 form is an already-rejected unmerged branch at 1.02736."
+  },
+  {
+   "id": "115807-p4-memory-allocation-free",
+   "role": "memory",
+   "hypothesis": "The decode path is already allocation-free (zero-copy mirror view, _step_memo, panel-plan cache), so the seven remaining torch.tensor(list) builds are 0.018% of a step.",
+   "single_variable": "remove exactly the seven remaining host-side tensor(list) constructions on the timed decode path.",
+   "files": [
+    "mini_vllm/layers/attention.py",
+    "mini_vllm/engine/model_runner.py"
+   ],
+   "expected_effect": "about 0.02 ms against a 128.2 ms b8 step (0.018%); the removal was measured at 0.9926 / 1.0057 in run 142146, i.e. indistinguishable from noise and both sides of 1.0.",
+   "risk": "touching the mirror/_step_memo caches risks row-identity bugs that the 12/12 certificate may not catch for other batch shapes.",
+   "test_plan": "tests/test_attention_kv.py, tests/test_model_runner.py.",
+   "archive_check": "benchmarks/ledger/142146.json measured the exact removal at 0.9926 / 1.0057; the mirror row-identity fixes are already rejected in docs/BRANCH_TRIAGE.md:56,58.",
+   "viable": false,
+   "dead_because": "0.018% effect, already measured at 0.9926/1.0057 (both sides of 1.0) in 142146; the remaining allocation sites are off the timed path."
+  },
+  {
+   "id": "115807-p5-tokenizer-lane-dead",
+   "role": "tokenizer_sampling",
+   "hypothesis": "There is no tokenizer/sampling cost on the gate's timed path at all: the detokenizer executes zero times per timed step, so the whole host tail is 0.504 ms of a 63.4455 ms b1 step.",
+   "single_variable": "host-side sampling/detokenizer work (nothing to change: it is not executed).",
+   "files": [
+    "mini_vllm/engine/detokenizer.py",
+    "mini_vllm/layers/sampler.py"
+   ],
+   "expected_effect": "index ceiling 1.0081 if the whole 0.504 ms host tail were deleted (0.504/63.4455 on b1, cube-rooted); the greedy short-circuit at sampler.py:166-167 already skips the multinomial path.",
+   "risk": "none; leaving the code alone is the correct action.",
+   "test_plan": "not applicable; tests/test_detokenizer.py covers the untimed path.",
+   "archive_check": "benchmarks/bench_gate.py:151-152 drives engine.step() with greedy SamplingParams, and the detokenizer runs only inside the untimed warm() at :250-258; full-vocab vs narrowed argmax was measured net -0.005%/step in gates/135806 (deferred_findings, tokenizer lane).",
+   "viable": false,
+   "dead_because": "the measured path is not executed per timed step (0 detokenizer calls) and the entire host tail is 0.8% of one case."
+  },
+  {
+   "id": "115807-p6-measure-side-noise-dead",
+   "role": "methodology",
+   "hypothesis": "With the current pooled-median estimator the gate cannot certify any true effect below ~3%, and every lever that would fix that is a decision-function edit that needs a human, not a TL.",
+   "single_variable": "the gate's own decision function (--reps 2, CV rebind, per-round geomean) -- explicitly out of a TL's authority.",
+   "files": [
+    "scripts/run_gate.py:371-387",
+    "scripts/run_gate.py:411"
+   ],
+   "expected_effect": "no perf claim. Per-round geomean would cut the null sd from 2.60pp to 1.90pp on the same A/A data; the already-implemented sentinel widens the floor to 0.90 at run_gate.py:411 and has never been used in 60/60 configs.",
+   "risk": "rebinding the CV guard would retroactively re-judge archived gates and is forbidden without human sign-off (docs/RELEASE_STANDARD.md A/A errata at :211).",
+   "test_plan": "tests/test_run_gate.py; any change needs a fresh A/A envelope re-calibration.",
+   "archive_check": "docs/SCHEDULED_CYCLE_PROMPT.md appendix (estimator comparison, 8 A/A samples) and benchmarks/results/gates/aa_calibration/summary.json; the CV rebind is on the human-authorisation-blocked list.",
+   "viable": false,
+   "dead_because": "the fix is a measurement-rule change (human-authorised only), so it is not a cycle variable."
+  },
+  {
+   "id": "115807-p7-correctness-lane-dead",
+   "role": "correctness",
+   "hypothesis": "No new correctness defect exists on this branch: api_server.py:60's bool check is unreachable from HTTP because pydantic v2 lax-coerces true to 1, and prompt_token_ids typing has no wrong-answer path.",
+   "single_variable": "none: the remaining candidates are a third sample of a change that is already archived twice.",
+   "files": [
+    "mini_vllm/server/api_server.py:60",
+    "mini_vllm/engine/outputs.py:42"
+   ],
+   "expected_effect": "zero tok/s; any proposal here would re-file an already-recorded item.",
+   "risk": "a third sample of the 225740/105932 bool-guard change is the worst available outcome: it burns a gate on a zero-effect unit and duplicates an archived lane.",
+   "test_plan": "not applicable.",
+   "archive_check": "benchmarks/ledger/225740.json and 105932.json carry the bool prompt-token guard byte-for-byte (md5 c4c8c19c vs 0f82ec89), and tests/test_gate_registry.py MEASURED_UNSTABLE already records the 105932<->225740 duplicate-lane relation; 075604 and 085252 cover the coercion doors.",
+   "viable": false,
+   "dead_because": "no reachable defect; the only remaining candidate is a duplicate of two archived rows."
+  },
+  {
+   "id": "115807-p8-record-ledger-test-suite-misattributed",
+   "role": "release",
+   "hypothesis": "The 'record_ledger.py does not emit test_suite' item is a misattributed defect: the A3-required test_suite block belongs to the hand-written gate directory record (no_gate.json/gate.json), not to the ledger row the recorder writes, and no arm reads a ledger-row test_suite.",
+   "single_variable": "Documentation/registry attribution of the test_suite requirement: recorder output path vs gate-directory record (no code change proposed).",
+   "files": [
+    "scripts/record_ledger.py:667",
+    "scripts/check_evidence.py:74-75",
+    "scripts/check_evidence.py:224-236",
+    "scripts/check_evidence.py:5795-5813",
+    "tests/test_check_evidence.py:60-62"
+   ],
+   "expected_effect": "no perf claim. record_ledger.py writes exactly one artifact, Path(args.out_dir)/f'{args.run_id}.json' (:667), and never writes gate.json;; the REQUIRED tuple naming test_suite (:74-75) is consumed only by check_dir's A3 block (:224-236) over benchmarks/results/gates/<cycle>/, never over benchmarks/ledger/*.json; A48 (:5811-5813) opens no_gate.json then comparison.json inside each gate dir and never touches the ledger root.",
+   "risk": "a recorder patch would add a field no consumer reads, changing no checker verdict and no measured number.",
+   "test_plan": "tests/test_check_evidence.py:60 test_repo_gate_dirs_pass is the arm that went red in 105932 (A3-required: missing ['test_suite']) and was repaired by hand-writing the block into gates/105932/gate.json, not by editing the recorder.",
+   "archive_check": "benchmarks/ledger/*.json: 1249 rows, only 28 carry test_suite, newest 233002, and every 12-15 row and 105932 audit PASS without it; gates/*/no_gate.json: 1109 schema-era records, test_suite missing in 0; docs/CLOSED_DOORS.md has zero hits for test_suite/record_ledger (not a closed-door re-file); the only surviving artifact is one misattributed runbook sentence on unmerged branch bench-dev-improved-105932-agent1 (d6e14af6), which this session must not modify.",
+   "viable": false,
+   "dead_because": "premise false on two counts in source (the recorder owns no gate.json; no arm reads a ledger-row test_suite); the real red was already fixed at the gate-record level in 105932 and the same class in 171344 (158361af)."
+  }
+ ]
+}

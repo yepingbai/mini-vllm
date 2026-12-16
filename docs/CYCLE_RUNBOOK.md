@@ -43215,3 +43215,101 @@ A319 的 `measurement_only_change` 这一轮**不申领**：它只授权 `benchm
 #### 7.420.H 时间盒披露
 
 锁在 **13:58** 前后取得（TTL 30 分钟，全程 heartbeat），这一轮同样**跑过了 10 分钟的时间盒**：超出的是整轮套件 + publish + 文档组 + 审计。套件那一段里**没有**并行跑任何门禁或微基准。**没有为了塞进时间盒而跳过任何一步**：红面是先冻结 HEAD 的 `llm_engine.py` 实跑出 5 failed 再换回；`timed_path_untouched=false` 是对着 `GATE_TIMED_ROOTS` 和 `git diff` 现看的；`changed_files` 是四次落盘之后现算的。
+
+### 7.421 cycle 115807（no_gate：八条 lane 全部被自己的天花板关闭，本轮零施工）
+
+T0 = **11:58:07**（`cycle_guard.py start --agent agent1`），`run_id 115807`，分支
+`bench-dev-improved-115807-agent1`，`base_sha 95232118`（= `prerelease`），锁 TTL 30 分钟。
+八个只读 specialist 全部提交提案，**8/8 `viable: false`**；TL 一个都没批（`approved: null`，
+`signoff: REJECTED`，逐条理由在 `.orchestrator/tl/115807.json`）。因此本轮**没有 WIP commit、
+没有门禁、没有跑套件、没有精度证书**：不是"跑了没过"，是"没有可施工的单元"。这是 `110009`/
+`113036` 的形状（`docs/CYCLE_RUNBOOK.md:6056` 同一类），不是一次失败实验。
+
+#### 7.421.A 为什么一个都不批：天花板算术，不是偏好
+
+`perf_index` 是三个 case 比值的立方根（`scripts/run_gate.py:418`），所以
+**单 case 过线要 1.0927（该 case −8.5% 时间）**，两 case 各 1.0453。本轮八条 lane 自己报的
+上限（每条都能在归档里追到数）：
+
+| lane | 本轮的读数 | 折算 index 上限 |
+| --- | --- | --- |
+| p1 调度/批处理 | schedule 0.013 + postprocess 0.031 = **0.044 ms**，b8 step 128.2 ms | **1.0003**（0.034%） |
+| p2 Attention/KV | 镜像后 attention = view 0.45 + SDPA 5.11 + KV store 5.33 = **10.89 ms**，b8 step 99.69 ms | **1.0085**（只换 SDPA，最好省 2.5 ms） |
+| p3 Linear/GEMM | b8 各线性 **93–104%** of 139.2 GFLOP/s；b1 **88–100%** of 67.5 GB/s | **1.0225**（字节下界）；实测上限 1.02736（见 B） |
+| p4 内存分配 | 剩下 7 个 `torch.tensor(list)` ≈ **0.02 ms** | **1.0002**（0.018%） |
+| p5 Tokenizer/采样 | detokenizer 每步执行 **0 次**；整条 host 尾巴 **0.504 ms** vs 63.4455 ms b1 | **1.0081** |
+| p6 基准方法学 | 剩下的杠杆全是判决函数改动 | —（要人批） |
+| p7 正确性 | 没有可达缺陷 | 0 |
+| p8 发布工程 | 前提在源码里就是假的 | 0 |
+
+八条上限全部落在 **0.97–1.03 的空门禁带**内。唯一的例外是 p3 报的**已归档**实测：
+分支 `bench-dev-improved-200739-agent1` 的 contiguous-panel 重排，b8 **+7.76%**、b1 1.0053、
+prefill 1.0010 ⇒ **index 1.02736** —— 它仍然是**未合入的 rejected 分支**，不是本轮可批的新变量。
+换句话说：**本轮能批的每一个单元，归档都已经替它量过上限，而那个上限低于 1.03。**
+批一个已知 `1.0003` 的改动去烧 ~200 s 的门禁，是在花证据预算买一个必然 `rejected` 的读数。
+
+#### 7.421.B p7 为什么不能写第三遍（本轮唯一被 TL 主动拒绝的"诱惑"）
+
+p7 的报告里有一句话是对的：`mini_vllm/server/api_server.py:60` 的 `isinstance(prompt[0], int)`
+在 HTTP 上**不可达**（pydantic v2 lax 模式先把 `true` 收成 `1`）。但"不可达"不构成提案：
+`225740` 已经提过同一个 bool prompt-token guard，`105932` 又在 `sequence.py:48` 逐字重放了一遍
+（md5 `c4c8c19c` vs `0f82ec89`，只有注释措辞不同；两侧的 `tests/test_sequence_bool_token_id.py`
+131 行 10 条是超集），`tests/test_gate_registry.py` 的 `MEASURED_UNSTABLE` 已经把这个重复关系
+钉住。第三次采样只会再一次把门禁烧在一个零效应单元上，并把"重复 lane"从两行写成三行。
+**拒绝它是有意的，不是漏批。**
+
+#### 7.421.C 记录形状：这份 `no_gate.json` 为什么没有 `cycle` 和 `test_suite`
+
+`check_evidence.py` 的必填键表是 `REQUIRED`（`scripts/check_evidence.py:74-75`，含
+`changed_files`/`timed_path_untouched`/`test_suite`），但它只在 **`era`** 为真时生效，
+`era = is_modern(cyc) or schema_era`，而 `schema_era = "cycle" in d or "test_suite" in d`
+（`:224`）。`115807 < 180002`（`GEN2`，`:47`），所以 `is_modern` 是假；只要记录**不带** `cycle`
+键，A3/A4/A5 就不会要求一份本轮并不存在的套件证据。反过来，一旦为了"看起来现代"写上 `cycle`：
+
+- A3 立刻要 `test_suite`（`:236`），A7 立刻要同目录的 `pytest.json`（`:264`）；
+- A48 会拿 `test_suite.passed` 和 `pytest.json.passed` 互校（`:5811-5813`）；
+- 而本轮**没有跑套件**（零代码改动，跑 22 分钟只是重复 `prerelease` 已有的读数）。
+
+所以本轮选了 `113036` 的 pre-schema 形状（`kind`/`run_id`/`decision`/`passed`，
+`benchmarks/results/gates/113036/no_gate.json`），并且**没有**写一个 `"passed": null` 的
+`test_suite` 去凑字段——那是一个没有产物支撑的测试声明。身份仍由 A2 通过 `run_id` 钉住。
+同理 `perf_index` 写 **`null`** 而不是 `1.0`：`110009` 当年写了 `1.0`，`113036` 写的是没有这个键；
+趋势页会把 `1.0` 当成一个测量点，而本轮没有测量。
+
+#### 7.421.D 证据链与三处披露
+
+1. **提案的重建**：八个 specialist 是只读的，它们的**完整 JSON 没有落盘**（只有收尾报告进了
+   TL 的上下文，会话投影缓存里只剩 ~122 字符的预览）。`benchmarks/results/gates/115807/proposals.json`
+   里 p8 **逐字**来自其报告，p1–p7 是 TL 台面按每个 worker 自己报的字段重建的；文件顶层
+   `assembly` 字段写明了这件事。这是本轮工具链的真实缺陷（只读 worker 的产物没有独立归档路径），
+   不是对提案的编辑——每个数字都是 worker 自己的、且都能追到它引的归档产物。
+2. **没有套件、没有门禁、没有精度**：ledger 行 `G1_tests: null` / `G2_accuracy: false` /
+   `G3_performance: false` / `G4_reproducibility: null`。这不是"绿"，是"没测"。本轮
+   `changed_files` 也没有写进产物——没有代码改动，写一份清单只会让 A6 去解析一堆派生文件。
+3. **publish 的产出**：`prelease_publish.py --run-id 115807` 把本轮追加进登记表，改动了 8 个派生
+   文件（`GATE_REGISTRY.md`/`PERF_TREND.md`/`gate_registry.json`/`dashboard.json`/`index.html`/
+   `live.html`/`live-cycles-data.js`/`ledger-index.json`）；`figs/perf_trend.svg` 与
+   `dashboard/live-cycles.html` 本轮**字节未变**（新行没有 perf_index，曲线不新增点）。没有新版本
+   快照（`versions/` 仍是 v011），因为冻结目标只认 accepted 行。
+
+#### 7.421.E 时间盒与编号冲突（都记在这里）
+
+- 时间：锁 **11:58:07**；八份提案收齐约 **12:08**；TL 裁决 **12:11**；记账 **12:12**；publish
+  **12:13**。10 分钟的时间盒**跑过了**，超出的是记账 + 发布 + 文档组 + 审计，**没有**为了塞进
+  时间盒跳过任何一步；也没有并行跑门禁/微基准（本轮根本没有门禁）。
+- 编号：`### 7.421` 在未合入分支 `bench-dev-improved-105932-agent1`（commit `d6e14af6`）上已经
+  被 cycle 105932 用过。本分支从 `prerelease`（`95232118`）切出，那里最后一节是 `7.420`，所以
+  这里用 `7.421` 是对的；**两个分支谁后合入，谁必须把标题重编号**，否则 runbook 会出现两个
+  `### 7.421`。
+- 本轮**没有**触碰 `main`、没有 `git checkout -b`、没有 stash/reset；锁在记账完成后
+  `cycle_guard.py release --run-id 115807` 释放。
+
+#### 7.421.F 下一轮真正的出路（写给下一个 TL）
+
+一条能过线的改动必须**同时**动到：三个 case 各 ≥2.9%，或 decode 两 case 各 ≥4.34%（立方根算术）。
+按本轮量到的余量，这意味着"每步 128 ms 里省掉 ~11 ms 的 b8 且 b1/prefill 不动"或"两条 decode
+同时省 4.5%"——现有局部路径（attention/KV、linear 分块、分配、host 尾巴）都只剩 ~1% 量级。
+所以下一轮要么（a）**先改测量规则**：`--reps 2`、`run_gate.py:371-387` 的 CV 守卫、或
+per-round geomean 估计量，**这些要人批**（`run_gate.py:411` 的 sentinel 已实现但 60/60 配置里
+从未用过）；要么（b）把验收线/精度条款当**单独提案**改；要么（c）承认 token 级等价的局部优化
+只值 ~1.02，继续像本轮这样**记账而不烧门禁**。

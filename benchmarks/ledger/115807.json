@@ -1,0 +1,51 @@
+{
+  "schema_version": 1,
+  "run_id": "115807",
+  "created_at": "2026-12-16T12:08:58+0800",
+  "branch": "bench-dev-improved-115807-agent1",
+  "proposal_id": "115807-p3-linear-no-legal-single-variable",
+  "agent": "agent1",
+  "tl_approval": "none granted (8/8 lanes unviable; best admissible ceiling 1.0225, best archived measurement 1.02736 already rejected as branch 200739)",
+  "tl_signoff": "REJECTED",
+  "decision": "rejected",
+  "reason": "no approved proposal: 8/8 lanes unviable before construction; best measured ceiling 1.0225 < 1.03, no code changed, no gate burned",
+  "notes": "zero-construction closed round; ceilings 1.0003 (scheduler) / 1.0085 (SDPA) / 1.0225 (linear byte floor) / 1.0081 (host tail) / 0.018% (allocations) all inside the 0.97-1.03 A/A null band; the only archived >1.03 form is 200739's panel repack at index 1.02736, already an unmerged rejected branch; measurement-rule and accuracy-bar doors are human-authorised only. TL verdict in .orchestrator/tl/115807.json, proposals in benchmarks/results/gates/115807/proposals.json. p1-p7 proposals are reconstructed from the specialists' closing reports (p8 verbatim); full worker JSON was not persisted.",
+  "kind": "no_gate",
+  "config": null,
+  "provenance": null,
+  "rounds": null,
+  "model": {
+    "path": null,
+    "sha256": null
+  },
+  "gate_artifact": "benchmarks/results/gates/115807/no_gate.json",
+  "perf_index": null,
+  "candidate": null,
+  "baseline": null,
+  "metrics": null,
+  "accuracy": {
+    "passed": null,
+    "exact": null,
+    "total": null,
+    "token_agreement": null,
+    "mode": null,
+    "git_commit": null,
+    "model_sha256": null,
+    "golden_sha256": null,
+    "invalid_token_ids": null
+  },
+  "failure_reasons": [
+    "no approved proposal: 8/8 lanes unviable; best admissible single-case ceiling 1.0225 < 1.03 and the only archived >1.03 form (200739 contiguous-panel repack, index 1.02736) is already an unmerged rejected branch"
+  ],
+  "gates": {
+    "G0_scope": true,
+    "G1_tests": null,
+    "G2_accuracy": false,
+    "G3_performance": false,
+    "G4_reproducibility": null,
+    "G5_review": false,
+    "G6_merge": false
+  },
+  "main_touched": false,
+  "gate_duration_s": null
+}
