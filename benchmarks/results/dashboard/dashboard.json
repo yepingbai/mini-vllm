@@ -1,9 +1,9 @@
 {
- "generated_at": "2026-12-16T17:50:14+0800",
+ "generated_at": "2026-12-16T17:51:55+0800",
  "git": {
   "branch": "bench-dev-improved-173004-r2-agent1",
-  "head_sha": "b47699fd",
-  "head_subject": "docs(runbook): 7.446 cycle 173004-r2 — README suite size"
+  "head_sha": "82a4988c",
+  "head_subject": "fix(ledger): record lane k2's post-freeze filing in proposals/TL, and stop the runbook citing a line the checker resolves elsewhere"
  },
  "summary": {
   "cycles": 1275,
