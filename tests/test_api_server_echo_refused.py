@@ -91,9 +91,44 @@ def test_unknown_extras_are_still_accepted(client):
     assert response.status_code == 200, response.text
 
 
-def test_logprobs_is_out_of_scope_and_stays_null(client):
-    """This unit is one field; ``logprobs`` keeps today's (also silent) shape."""
+def test_logprobs_is_refused_with_a_typed_400(client):
+    """``logprobs`` is a response-shape request, not a no-op knob.
+
+    This test used to pin the *opposite* contract (200 with
+    ``choices[0].logprobs is None``) under the name
+    ``test_logprobs_is_out_of_scope_and_stays_null``.  That pin was recording
+    the defect: the caller asked for per-token distributions, the server has no
+    logits exposure at all, and every choice carries a hard-coded
+    ``"logprobs": None`` (:718 non-streaming, :784 SSE).  A 200 whose body says
+    "no probabilities available" for the very tokens the request named is the
+    same silent half-answer that ``echo``/``suffix``/``tools``/``logit_bias``
+    were each already refused for, so ``logprobs`` now gets the same typed 400.
+    """
     response = _completion(client, logprobs=3)
+
+    assert response.status_code == 400, response.text
+    assert "logprobs" in response.json()["error"]["message"]
+
+
+def test_logprobs_zero_is_a_request_on_the_completions_endpoint(client):
+    """Asymmetry guard: on completions ``logprobs=0`` means "the chosen token's
+    own logprob", so it is a request and must be refused too.
+
+    Chat's ``logprobs`` is a boolean whose documented default is ``false``, and
+    an SDK may send that default merely because the parameter was touched, so
+    the chat guard is truthiness.  The two endpoints have different contracts
+    and the shared helper takes a ``zero_is_request`` flag; this pins the
+    completions half so a later "simplify" to one guard cannot silently start
+    refusing chat's ``logprobs: false`` or stop refusing completions' ``0``.
+    """
+    response = _completion(client, logprobs=0)
+
+    assert response.status_code == 400, response.text
+
+
+def test_absent_logprobs_still_gets_the_unchanged_200(client):
+    """The refusal must not tighten ``extra="allow"`` or the default path."""
+    response = _completion(client)
 
     assert response.status_code == 200, response.text
     assert response.json()["choices"][0]["logprobs"] is None

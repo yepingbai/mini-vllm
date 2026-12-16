@@ -39,6 +39,11 @@ class CompletionRequest(BaseModel):
     # ``_refuse_unsupported_logit_bias``).  It is never acted on: this server has
     # no logits processor, so no bias can be honoured.
     logit_bias: dict[str, float] | None = None
+    # Declared only so that ``logprobs`` can be *refused* rather than silently
+    # swallowed by ``extra="allow"`` (see ``_refuse_unsupported_logprobs``).
+    # ``Any`` on purpose: pydantic would coerce ``"2"`` to ``2`` and a bool to an
+    # int, so a typed field would turn a refusal into a 422 for junk values.
+    logprobs: Any = None
 
     model_config = _LENIENT
 
@@ -104,6 +109,11 @@ class ChatCompletionRequest(BaseModel):
     # than silently swallowed by ``extra="allow"`` (see
     # ``_refuse_unsupported_logit_bias``); same contract as the completion model.
     logit_bias: dict[str, float] | None = None
+    # Declared only so that ``logprobs``/``top_logprobs`` can be *refused* rather
+    # than silently swallowed (see ``_refuse_unsupported_logprobs``); same
+    # ``Any`` contract as the completion model.
+    logprobs: Any = None
+    top_logprobs: Any = None
 
     model_config = _LENIENT
 

@@ -44044,3 +44044,78 @@ null 是「未测量」，1.0 是「测了且持平」——本轮没有测；A2
 ④ `152522-k8` 的 `make_trend` 生成链与 `prelease_publish.py:1721-1723` 顺序纪律（先改脚本再 publish，否则冻结旧图）；
 ⑤ 7.432 的 `150907-docs-ratio-fossil-hunt` 与 `150907-meth-declared-counts`。
 KV 读路径（b8 上限 1.0901 → index 1.0278）与 panel 分发（M=8 比 fallback 快 1.4–2.8×，无缺陷）继续不动。
+### 7.434 cycle 153804（no_gate：`logprobs`/`top_logprobs` 从 `extra="allow"` 里声明出来，用和另外四个不支持的选项同一把 typed 400 拒绝）
+
+**A. 这一轮做了什么。** 锁 15:38:04 取到、分支 `bench-dev-improved-153804-agent1`、base `62e027b5`
+（7.433 的合并提交），八条只读 lane 分三批发出并给了硬 3.5 分钟写盘期限，**只落盘 6 条**
+（k3 口头报 `viable:false` 但没写文件、k6 全程没回——本轮的 filed 计数按落盘算，不按发出口令算；
+两者都在 proposals.json 之外，没有采样进 ledger，所以记账里不出现）。
+批准 **1** 条、施工 1 条：`153804-k5-samp-logprobs-typed-400`。这是 7.433 顺延清单的第①项，
+也是唯一一条自陈「已完全定稿、只差时间盒」的单元（k5 本轮 90 秒内重跑完、所有锚点在 HEAD 上逐条复核、无一行漂移）。
+本轮六个 lane 里没有任何一个量出 ≥1.0927 的候选（下面 E 节），所以门禁没花。
+
+**B. 缺陷是什么。** `CompletionRequest`/`ChatCompletionRequest` 都是 `model_config = ConfigDict(extra="allow")`：
+`logprobs` 这样的键会被**吸收进 extra 之后丢掉**，处理器一个字节都不看。于是 `logprobs=3` 得到
+**200**，而 `choices[i].logprobs` 是硬编码的 `None`（`api_server.py:756` 非流式、`:822` SSE delta；
+两个数字是本次 +39 行插入**之后**的行号，插入前是 :718 / :784，ledger 的 reason 里两个都写了）。
+这不是「少一个功能」，是**读者证词错**：OpenAI 兼容客户端正是看在 `logprobs` 非空时才去读那个字段，
+它拿到的是「这些 token 一个概率都没有」而不是「这个服务不提供概率」。同一个服务对 `echo` / `suffix` / `tools` /
+`logit_bias` 早就是 400 了，只有 `logprobs` 还在回 200——四缺一才是这段代码的真实形状。
+
+**C. 修法与红先绿。** 声明两处、拒绝一处、测试三例：
+① `mini_vllm/server/protocol.py:46` 在 `CompletionRequest` 的 `logit_bias` 之后加 `logprobs: Any = None`，
+`:115`/`:116` 在 `ChatCompletionRequest` 加 `logprobs: Any = None` 与 `top_logprobs: Any = None`，
+两处注释都写明「声明只为拒绝」（`:42-45`、`:112-114`），形状照抄同文件 `tool_choice: Any = None`（`:99`）。
+② `mini_vllm/server/api_server.py:278` 新增 `_refuse_unsupported_logprobs(body, *, zero_is_request: bool)`，
+:306 的判断是 `requested = body.logprobs is not None if zero_is_request else bool(body.logprobs)`，
+:307 `if requested or bool(getattr(body, "top_logprobs", None))` ⇒ 抛 400，detail 以 `logprobs/top_logprobs are not supported`
+开头并说明「本服务从不暴露 next-token 分布，所以每个 choice 都是 `logprobs=null`」。
+调用点两处，都放在同处理器现有 guard 的**最后**：`:681`（completions，`zero_is_request=True`）、
+`:861`（chat，`zero_is_request=False`）。两个硬编码 `"logprobs": None` 一个字符都没动。
+③ `tests/test_api_server_echo_refused.py`：把原先记录「logprobs 越界且永远是 null」的
+`test_logprobs_is_out_of_scope_and_stays_null`（旧 :94-99）改成 `test_logprobs_is_refused_with_a_typed_400`（`:94`），
+另加两例守住边界：`test_logprobs_zero_is_a_request_on_the_completions_endpoint`（`:113`，`logprobs=0` 也必须 400）、
+`test_absent_logprobs_still_gets_the_unchanged_200`（`:129`，不带这个键时 200 且 `choices[0].logprobs is None` 逐字节不变）。
+**红先绿**：三例在改动前的代码上都失败（200 + null），改动后 7 passed；
+更宽的 api 面（echo/logit_bias/suffix/tools 四个拒绝臂 + `test_api_server.py` + stream-usage-null + error-envelope +
+router-envelope + public-paths）**111 passed in 4.20s**。diff 是 3 文件 **+86/−2**。
+
+**D. 三个必须守住的东西，都已写进代码和测试。** ① **两个端点的默认值不是同一个契约**，所以 guard 故意不对称：
+completions 用 `is not None`（OpenAI 里 `logprobs=0` 是「返回被选中那个 token 自己的 logprob」，是**真请求**），
+chat 用真值判断（`logprobs: false` 是文档默认值，SDK 可能因为「参数被碰过」就发一个 false 出来）。
+把两者统一成任一种，都会让一边的合法默认值被拒或让另一边的真请求漏过；`:113` 那例就是专门钉住这个不对称。
+② 字段类型是 `Any` 而不是 `int | None` / `bool | None`：后者会让 pydantic 把 `"2"` 强转成 2、把 `"yes"` 转成 bool，
+于是同一个「类型不对」的请求有时是 422、有时是 400，拒绝语义漂移；`Any` 保证一律走到同一把 400。
+③ **不能 cherry-pick 未合并的双胞胎 `623f98f5`**：它用一个 `_reject_unsupported_options` 同时拒 `echo`（HEAD 已经有这个 guard）、
+把字段标成 `int | None`/`bool | None`（即上面 ② 的 422 漂移），并且带一个**已判负**的门禁
+（`benchmarks/results/gates/050157`：`perf_index 0.994`、`decode_b1 0.971`）。HEAD 的形状是四个独立 helper，本轮加的是第五个。
+
+**E. 为什么不跑门禁。** 效应是**请求契约**，不在计时路径上：`benchmarks/bench_gate.py:66` 只 import `LLMEngine`/`SamplingParams`，
+从不碰 `api_server`/`protocol`（这正是 7.431 的 `141730` 用 `timed_path_untouched=true` + `timed_path_proof` 立下的先例）。
+`mini_vllm/**` 虽然在 `GATE_TIMED_ROOTS`（`scripts/check_evidence.py:24675-24676`）里，但路径未被执行，
+且 A243（`:25082+`）只在 `timed_path_untouched is True` **且** `perf_index` 是数字且 ≠1.0 时才发 parity 告警；
+本轮 `perf_index=null`（未测量）而不是 1.0（测了且持平），不构成任何 parity 断言。
+退一步说也没得测：本轮三个 perf lane 全部量死——k2 的 KV 读路径上限 1.0291 = `(1.0 × 1.0901 × 1.0)^(1/3)`
+（b8 ratio 1.0901 就是读路径的全部收益）对 1.0927 的乘积门槛；k4 找不到分配器候选且 0/8 同码 A/A 抽样达到 1.03
+（均值 1.0094、样本 sd 1.91pp，逐例 b8 sd 5.07pp ⇒ `--rounds 4` 下零效应不可判）；k3 的 panel `bmm` 在 16/16
+shape×M 单元上 bit-exact 且 M=8 时已比 `F.linear` 快 1.4–2.8×（无缺陷可修）。
+k2 另外**纠正**了一条旧记账：`622c4159` 现在是**已合并**（exit 0），那对双胞胎从 1/3 变成 2/2，
+剩下唯一未合并的复制读仍是 `mini_vllm/layers/attention.py:345-351`（`_cache_view` 在 `:195-231`，b1 调用点 `:305`）——它仍在禁填清单上。
+
+**F. 记账与顺延。** `decision=rejected`、`kind=no_gate`、`failure_reasons=[]`、`passed=false`、`perf_index=null`、
+`ver=-`、`timed_path_untouched=true`、`main` 未动；filed **6**、approved **1**、viable-but-unapproved **3**
+（k1/k7/k8 三条 viable 但本轮只有一个变量）；`b8_tok_s` 沿用 v011 manifest 的冻结值 78.7643590802359 并在 `b8_basis` 注明是搬运不是测量。
+政策面：`README.md:386` 仍写「不支持 logprobs」，本轮没有改它，因为**拒绝**和「不支持」是同一句话；
+ledger `161533` 曾以「README 写不支持，所以 400 是新政策、会打断总是带这个键的客户端」否决过同一个改动，
+这条反对票现在由同日同形状的四件先例答复：`echo 7687bb54`、`suffix e1df4c25`、`tools 81ad9aad`、`logit_bias e611d943`——
+四个都同样「文档写不支持」，四个都已经 400，本轮只是补上第五个、把四缺一补齐，不引入新政策。
+下一窗口顺序：① `153804-k7-dashboard-axis-audit`——`docs/CYCLE_RUNBOOK.md:459`（§7.9）还留着现在时的
+`xlabel="cycle #"` 的说法，7.433 已经把代码改成 `ledger row #`，这处散文是**旧证词**，修法是 2 行散文 + 1 条测试，
+且必须保证两张 SVG 仍然 `git diff` 干净；② `153804-k6-a23-selector-repair`（若 k6 下次能落盘）——
+把 `check_evidence.py:30530` 的字面量表头匹配换成结构化匹配、顺带修 `:30472` 的 docstring，
+k8 核过它是 `no_gate`-safe（先例 234127/235003），收益是「下一个想改表头的人不会再踩 A23」；
+③ `153804-k1-preemptions-delta`（`bench_cpu.py:694`/`:709` 把生命周期计数器当区间用，修法是在 `_point` 内部前后快照取差、
+明确**不**重置计数器；门禁形状的行全是 `preemptions=0`，属潜性缺陷）；
+④ 7.432/7.433 仍未动的 `150907-docs-ratio-fossil-hunt`、`150907-meth-declared-counts`
+（`README.md:252` 的「4489 个测试」、`:284` 的「共 504 个」对 5200 collected）与 `_refresh_stats` preemptions 对
+（`49975e19`/`24c3955f`，已判负 0.99931 / 1.01665）。

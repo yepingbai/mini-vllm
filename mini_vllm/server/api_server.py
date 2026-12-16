@@ -275,6 +275,43 @@ def _refuse_unsupported_logit_bias(body) -> None:
         )
 
 
+def _refuse_unsupported_logprobs(body, *, zero_is_request: bool) -> None:
+    """Refuse ``logprobs``/``top_logprobs`` instead of answering 200 with null.
+
+    ``logprobs`` is not decoration: it changes what the response *is*.  A client
+    that asks for it reads ``choices[i].logprobs`` as the per-token distribution
+    it intends to score, rerank, or filter with.  This server has no logits
+    exposure at all -- every choice carries a hard-coded ``"logprobs": None``
+    (the non-streaming path at :718 and the SSE delta at :784) -- so the field is
+    absorbed by ``extra="allow"`` and the caller gets a 200 whose body silently
+    reports "no probabilities available" for the very tokens it was told would
+    have them.
+
+    Declaring the fields on the request models takes them out of the
+    unknown-extra set (``extra="allow"`` stays untouched for every other
+    parameter) and a request that actually asks for them gets the same typed 400
+    the server already uses for ``echo``, ``suffix``, ``tools`` and
+    ``logit_bias``.  The guard is deliberately asymmetric, because the two
+    endpoints' defaults are not the same contract:
+
+    * completions -- ``logprobs: 0`` is OpenAI's "return the chosen token's own
+      logprob", i.e. it *is* a request, so the guard is ``is not None``;
+    * chat -- ``logprobs: false`` is the documented default and an SDK may send
+      it merely because the parameter was touched, so the guard is truthiness.
+
+    ``None``/``False`` keep today's byte-identical 200.  Called above the
+    ``stream`` branch for the same reason as ``_refuse_fatal_stream``: a check
+    inside the event generator can only ever produce a 200.
+    """
+    requested = body.logprobs is not None if zero_is_request else bool(body.logprobs)
+    if requested or bool(getattr(body, "top_logprobs", None)):
+        raise HTTPException(
+            status_code=400,
+            detail="logprobs/top_logprobs are not supported: this server never exposes the "
+                   "next-token distribution, so every choice carries logprobs=null",
+        )
+
+
 def _unauthorized(detail: str = "invalid or missing API key") -> JSONResponse:
     return JSONResponse(
         status_code=401,
@@ -641,6 +678,7 @@ def create_app(
         _refuse_unsupported_echo(body)
         _refuse_unsupported_suffix(body)
         _refuse_unsupported_logit_bias(body)
+        _refuse_unsupported_logprobs(body, zero_is_request=True)
         prompts = _normalize_prompts(body.prompt)
         if not prompts:
             raise HTTPException(status_code=400, detail="prompt must not be empty")
@@ -820,6 +858,7 @@ def create_app(
     async def create_chat_completion(body: ChatCompletionRequest):
         _refuse_unsupported_tools(body)
         _refuse_unsupported_logit_bias(body)
+        _refuse_unsupported_logprobs(body, zero_is_request=False)
         if not body.messages:
             raise HTTPException(status_code=400, detail="messages must not be empty")
 
