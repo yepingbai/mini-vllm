@@ -639,7 +639,16 @@ def render_report(
         # page whose R1 detail derives min(itls) -- the artifact contradicted
         # itself.  min() over the same filtered list is order-invariant.
         fastest = min(best_itl, key=lambda r: r["itl_p50_ms"])
-        add(f"- **单流 ITL p50**：`{_num(fastest['itl_p50_ms'], 2)} ms`（每 token 最快）")
+        # Name the row the number came from.  The bullet said 最快 but not 哪一行,
+        # so the one value the page leads with had no cell a reader could check it
+        # against: the S3 table (the scenario that wins) carried no ITL column,
+        # and the fastest B=1 cell visible anywhere was S1/T16's 59.38 ms -- 5.1%
+        # away from the headline.  The column is added above; this names the row.
+        add(
+            f"- **单流 ITL p50**：`{_num(fastest['itl_p50_ms'], 2)} ms`"
+            f"（{fastest.get('scenario')} / L={fastest.get('prompt_len')} / "
+            f"{fastest.get('threads')} 线程，每 token 最快）"
+        )
     s6_on = next((r for r in ok if str(r.get("scenario")) == "S6on"), None)
     s6_off = next((r for r in ok if str(r.get("scenario")) == "S6off"), None)
     if s6_on and s6_off and s6_on.get("ttft_p50_ms") and s6_off.get("ttft_p50_ms"):
@@ -763,8 +772,8 @@ def render_report(
         section("S3 输入长度扫描（prefill）")
         add("")
         add(_table(s3, [("L_in", "prompt_len"), ("TTFT p50 (ms)", "ttft_p50_ms"),
-                        ("E2E p50 (ms)", "e2e_p50_ms"), ("总 tok/s", "total_tok_s"),
-                        ("输出 tok/s", "out_tok_s")]))
+                        ("ITL p50 (ms)", "itl_p50_ms"), ("E2E p50 (ms)", "e2e_p50_ms"),
+                        ("总 tok/s", "total_tok_s"), ("输出 tok/s", "out_tok_s")]))
         add("")
         add("![输入长度扫描](figs/s3_prompt.svg)")
         add("")
