@@ -1,9 +1,9 @@
 {
- "generated_at": "2026-12-16T20:33:41+0800",
+ "generated_at": "2026-12-16T20:35:52+0800",
  "git": {
   "branch": "bench-dev-improved-201507-agent1",
-  "head_sha": "3ce92996",
-  "head_subject": "cycle 201507: restamp the runbook hash after the timing correction"
+  "head_sha": "d1af04f5",
+  "head_subject": "cycle 201507: record the audit warning count as measured (534), not as wanted"
  },
  "summary": {
   "cycles": 1280,

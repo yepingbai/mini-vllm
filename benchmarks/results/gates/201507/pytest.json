@@ -7,8 +7,8 @@
  "suite_size": 39,
  "note": "The suite of record is the file the change lands in plus the three publish-guard modules k8 named. The change edits an audit arm (not a threshold) and adds three tests; the full suite is not runnable inside a 10-minute window (recorded 1441.28 s, section 7.449).",
  "published": {
-  "final_head": "3ce9299630d38ee620baedc85a1685c0b76ca91b",
-  "final_tree": "a062d3075360099df0944ac070faca2ca069a8c3",
+  "final_head": "d1af04f556f121d6d871ad3bffc3a748c4fa8760",
+  "final_tree": "a08db4518e40b49ab30f09dc492aa5e8584a6cd7",
   "refs_containing": [
    "refs/heads/bench-dev-improved-201507-agent1"
   ],
