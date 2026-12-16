@@ -109,12 +109,12 @@ python benchmarks/make_report.py
 
 ## 10. 分层耗时（S10：每 step 拆解）
 
-| 阶段 | prefill 步数 | decode 步数 | prefill 占比 | decode 占比 |
+| 阶段 | prefill 占比 | decode 占比 | prefill 耗时 | decode 耗时 |
 | --- | --- | --- | --- | --- |
 | 调度 schedule | 0.0% | 0.0% | 3 ms | 23 ms |
 | 前向 forward | 100.0% | 100.0% | 99,462 ms | 135,722 ms |
 | 后处理 postprocess | 0.0% | 0.0% | 1 ms | 29 ms |
-| **合计** | 40 | 1146 | 99,466 ms | 135,774 ms |
+| **合计（40 / 1146 步）** | 100.0% | 100.0% | 99,466 ms | 135,774 ms |
 
 ## 11. SLO 视角（ITL p99 ≤ 50 ms）
 
