@@ -45363,3 +45363,75 @@ y1 实测主机尾巴（schedule + prepare_decode + postprocess）**0.0700 ms/�
 272 个 null 单元对（这条最大、也最值得做，但它要新增臂，需要一整轮）；②y8 的 772 → 1296；
 ③`_assert_pristine` 钉错不变式与 `_release_finished_mirror_rows` 先跑后 bail 这两笔仍在
 y7 留下的清单里，且现在镜像键的身份第一次跨步稳定，是推理它们的前提。
+
+### 7.467 周期 054855：冻结守卫的三条接受路径，以及一台把八条 lane 全部封顶的价签机
+
+**A. 变量。** 一句话：把"这条基线条目是否**可证明**不晚于 `frozen_at`"这一判定，从词法 `>` 换成
+"解析到同一时钟族后再比较"，并把 `Z1-baseline-freeze` 从可被基线吸收的集合里摘出来。改的只有
+`scripts/check_evidence.py` 一个文件（4 个 hunk、约 40 行）与两个测试文件；不改基线文件、不改
+`load_baseline` 的返回契约、不新增检查、不新增文件。
+
+**B. 三条洞，每条都单独足以让 `frozen_at` 失效。** ①`scripts/evidence_baseline.json:3` 是
+`"frozen_at": null`，`load_baseline` 在 `:30930` 把它 `str()` 成 `'None'`——真值，所以
+`if frozen`（`:31838`）放行，而 `'053123' > 'None'` 恒 False（`'0' < 'N'`），循环体一次都不跑：
+**往空基线里加条目在机制上从来没被阻止过**（`302-316` 那段旧描述因此不再准确，正确写法是"没声明
+冻结就没有任何条目可证明，第一条必须先设 `frozen_at`"，见本轮 `benchmarks/results/gates/054855/
+no_gate.json` 的 `reason`）。②即便把 `frozen_at` 写成 ISO，比较仍是两种时钟的字典序：
+`'053123' > '2026-12-01T00:00:00+0800'` 只是因为 `'0' < '2'` 而 False，于是"晚于冻结的条目"被
+静默接受；反过来，键要以 ISO 开头时又会打印一个被 `split(':', 1)` 截断的 cycle 标签。③`bad`
+（`:31842`）用 `known` 做减法，所以一条 `<cycle>:Z1-baseline-freeze` 能把**它自己抬出来的那条
+Z1** 吸收掉——等于用一行基线给该 cycle 关掉守卫。三条都是接受路径上的洞，方向只能往 fail-closed
+走：两侧必须落在同一时钟族（6 位 `HHMMSS` 或 ISO 时刻，其余一律"不可比"）且条目 <= 冻结值才算
+"可证明"，否则报 Z1 并计入 NEW；Z1 永远不可被基线吸收。
+
+**C. 红先与零扰动。** 红先是纯进程内的（`git show HEAD:scripts/check_evidence.py` 与工作树版本
+并排 import，同一组夹具跑两遍）：pre-patch 上 `{"frozen_at": null, "known": ["990011:E3-test-count"]}`
+报 Z1 **0 次**、那条 E3 被当成已祖父；换成 ISO 冻结 + `185959:E3-test-count` 同样 0 次；
+`000000` + `990013:Z1-baseline-freeze` 时 Z1 虽出现却被 `bad` 减成空、进程退 0。post-patch 三条
+分别变成 `1/1、1/1、1/1`（report/bad）、进程退 1。扰动为零：对出厂基线（`null` + 空 `known`）新
+判定是空操作，整档扫描 1221 个 gate 目录，改前改后 stdout **逐字节相同**（`ERRORS: 0
+(0 baselined, 0 new); WARNINGS: 562; RESULT: PASS`）。两处测试也各修一处：新增 3 例钉住三条洞；
+`tests/test_check_evidence_ledger.py` 里原本是"ISO 冻结 + HHMMSS 键"的混合时钟夹具，改成同族的
+`235959` vs `235959`，让它继续证明它本来要证明的事（"-" 条目不会被 `known` 吸纳）。运行时
+**70 passed in 496.11s**（两次调用：两个快文件 67 例 + 该文件与本变量相关的 3 例；该文件其余 47
+例要逐例重扫 1221 个 gate 目录，单独一遍约 13 分钟，且不读任何 baseline 文件）。
+
+**D. 八条 lane 的价签——b8 的 99.69 ms 这一步，现在每一毫秒都有主了。** y1 调度：整条非前向主机
+路径在门禁几何上（8×128、`kvcache_block_size=32`、256 块）是 **0.0797 ms/步**（占一步 0.08%），
+且是 O(batch=8) 不是 O(context)——ctx 16384 时才 0.339 ms；唯一 O(batch·ctx) 的主机项是
+`prepare_sample` 的重复惩罚历史展平（`model_runner.py:684`），在门禁上下文里 0.127 ms/步，而
+`bench_gate.py:152` 只传 `temperature=0.0`，重复惩罚停在默认 1.0，**不在被测路径上**；
+detokenize 根本不在路径上（`run_case` 直接驱动 `engine.step()`），调度每步恰好一趟。上界
+**1.0008**，离 8.46 ms 差 106 倍。y2 注意力：按门禁形状实测 SDPA **127.0 µs/层 = 3.557 ms/步**
+（28 层），合法读预算的全部只占所需 91.23 ms/步的 3.9%–4.9%；把 SDPA 变免费的端到端上界
+**1.037**，连**非法的**镜像写一起删才 1.066，仍低于 1.093 的门；而所有"更便宜"的位精确候选都
+更慢——kv-head 分片是唯一位精确的旋钮却慢 2.77 倍（3.56 → 9.84 ms/步），head-dim 切 2×64 慢
+37.9 倍且不位精确，预缩放 `scale=1.0` 不位精确（3.874e-07）且慢 1.10 倍，连 batch 内部分片都会
+扰动 CPU flash 归约（8.9e-08）。y3 线性：门要 47.54 ms 内搬完 2383.9 MB 且同时维持 200.7
+GFLOP/s；实测 M=8 的零 DRAM 上限是 205 GFLOP/s（操作数 16.8 MB 且驻 L3 时），33.6 MB 时
+188–190，67.1 MB（刚过 64 MiB L3）153，134–268 MB 时 142–148，而线上是 170 GFLOP/s——**工作集
+不可能靠任何位精确布局住进 L3**，这是 kernel 性质不是 DRAM 性质；8 线程 squaresgemm 峰值 473
+GFLOP/s、读墙 56.4 GB/s，`bmm == mm` 位相同但 8 个逐行 `mv` 差 6.87e-05（行切不位精确）。上界
+**1.010**。y4 内存：面板 reshape 拷贝 1.14–2.05 ms、283 次 `_to_copy` <=0.60 ms（其中 112 次
+`slot_mapping.to(long)` 0.42 ms）、`index_copy_` 减半 <=1.9 ms，三个候选合起来 6.38 ms < 8.46 ms
+但上界只有 **1.016**（全家 1.031）；直接布局的 `bmm(out=)` 视口位精确却慢 2.4 倍
+（51.2 → 125.1 ms，因为 `ldc != P` 掉出连续输出 kernel）。y5 采样：精度路径全在 M=1
+（`embed_head.py:66-72` 只取 prefill 最后一个 token），而计时 case 是 M=8；12 个金标准 case
+**12/12 精确、192/192 token**，最小 top-2 logit 间距 4.3869e-03、0 个决策 <1e-4、0 个精确并列，
+面板 M=1 与 `F.linear` 逐位相同、与面板 M=8 差 2.384e-06（5 ulp，安全系数 1840 倍），上界
+**1.00000**。
+
+**E. 结论与下一轮排队。** 八条 lane 现在把三个 case 的每一毫秒都封顶了：主机 0.08%、注意力
+3.9%（合法）5.8%（非法）、线性 1.0%、拷贝与分配 1.6%（全家 3.1%）、采样 0.000%——跨过 1.03 只剩
+结构改动，而其中的快路（量化、bf16）被 `RELEASE_STANDARD.md:108` 的 token-identical fp32 贪心
+钉死，所以本轮不烧门禁，按 `no_gate` 记 rejected。留下的三笔按优先级：①y6 本轮已把冻结守卫
+补成 fail-closed，但 `A113_BASIS` 只读 782 条引用里的 503 条（279 条漏读中 271 条引
+`ledger/025001.json` 的 `metrics: null` 行、8 条是已证误报，整个谓词在 782 对上命中 301、真错号
+0）这一笔还在，它要按"引用行必须持有它解释的那个单元"新增一条 ERROR 臂并祖父化 272 对，
+需要一整轮；②y7 的 `_assert_pristine` 钉的是"处女 runner"而不是"bail 未改动"——`plan_kv_mirror`
+在 bail 之前就跑了 `_mirror_plan = None` 与 `_release_finished_mirror_rows()`，所以脏起点上正确
+代码反而不满足它，而**把五个字段全清空**的回归恰好落在那些常量上（实测 8 例全绿却看不见这条，
+属假阴性），补法是入口快照 + 两例脏起点用例；顺带把重复 id 那条证伪（0/65607 批次、25 seed ×
+5 配置、1884 次抢占）。③y8 的 `RELEASE_STANDARD.md:430` 正解是加时间限定而不是追数字：
+772 是 #773 那轮 `ls benchmarks/ledger/*.json | wc -l` 的真实输出，ledger 只追加，任何字面量
+在下一个 ledger 写入前就过期（本轮实测 1296 → 1297 只隔约 1.5 分钟）。

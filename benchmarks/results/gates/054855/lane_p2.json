@@ -1,0 +1,74 @@
+{
+ "id": "054855-y2",
+ "lane": "y2-attention",
+ "verdict": "closed",
+ "hypothesis": "Some bit-exact fp32 reshape of the decode SDPA math (head-dim splitting, different scale-application order, kv-head or batch tiling) could buy enough of the attention/KV-read path to reach 8.46 ms/step on decode_b8.",
+ "single_variable": "The SDPA tiling/scale-order shape only, at fixed real gate shape (B=8, Hq=16, Hkv=8, D=128, L=143, fp32, 8 threads): (A) current single enable_gqa call, (B) q pre-scaled with scale=1.0, (C) head-dim split 2x64 with two score matmuls, (D) 8 kv-head SDPA calls, (E) manual matmul+softmax, (F) 8 batch-split SDPA calls. Everything else in Attention.forward held fixed.",
+ "files": [
+  "mini_vllm/layers/attention.py",
+  "benchmarks/bench_gate.py",
+  "benchmarks/golden/golden.json",
+  "/data/home/lucasbai/dsh_output/cycle-054855/lanes/probe_y2.py"
+ ],
+ "expected_effect": "None reaches the bar. Every reshape that is faster than the current call is NOT bit-exact (max abs 8.9e-8 .. 3.9e-7); the only reshape that is bit-exact (8 kv-head SDPA calls) is 2.77x slower, 9.84 vs 3.56 ms/step. No cheaper bit-exact SDPA exists, and even a free SDPA ceils decode_b8 at 1.0370.",
+ "risk": "Low/informational: nothing proposed, nothing edited. Residual risk is only that the 3.56 ms/step figure here (127.0 us/layer) is lower than the established 4.50 ms/step (160.8 us/layer); using the LARGER established cost makes the ceiling only more generous (b8 1.0473) and still misses 1.0927.",
+ "test_plan": "No repo change to test. Probe is self-contained: python dsh_output/cycle-054855/lanes/probe_y2.py, ~6 s, 1 process, 8 threads, loadavg 2.71/32 cores. Bit-exactness checked with torch.equal on int32 views against the current enable_gqa call.",
+ "ceiling_estimate": "Required cut: 99.69 -> 8.46 ms/step = 91.23 ms/step (91.5% of the step). Legal attention-read budget: 3.56 ms/step measured here (4.50 established) = 3.9% (4.9%) of the required cut; a free SDPA gives 99.69/96.13 = 1.0370 (1.0473 with the established 4.50). Adding the illegal mirror-write deletion (2.643) still only gives 93.49 ms/step = 1.0663 < 1.0927. Best legal end-to-end index is 1.0155 (established) vs bar 1.0927: short by ~5.8x in log distance, and the entire attention path is short by ~1.9x even at zero SDPA cost.",
+ "measurements": [
+  {
+   "what": "A current enable_gqa SDPA, 127.0 us/layer -> 3.56 ms/step (28L)",
+   "value": "127.0 us/layer; 3.557 ms/step; bit-exact reference",
+   "how": "F.scaled_dot_product_attention(q[8,16,1,128], k/v[8,8,143,128], enable_gqa=True, scale=128**-0.5), median of 200 iters after 5 warmups, torch 2.15.0+cpu, 8 threads, loadavg 2.71"
+  },
+  {
+   "what": "B q pre-scaled, scale=1.0 (different scale-application order)",
+   "value": "139.7 us/layer; 3.911 ms/step; 1.10x slower; NOT bit-exact (max abs 3.874e-07)",
+   "how": "same probe; q*scale folded before the matmul, scale=1.0 passed explicitly; int32-view torch.equal vs A"
+  },
+  {
+   "what": "C head-dim split 2x64 (two D=64 score matmuls, summed, then softmax)",
+   "value": "4808.4 us/layer; 134.63 ms/step; 37.85x slower; NOT bit-exact (max abs 3.874e-07)",
+   "how": "manual partial-dot accumulation q[...,lo:lo+64] @ k[...,lo:lo+64].T summed over two halves, softmax(s*scale) @ v; changes the D reduction order"
+  },
+  {
+   "what": "D kv-head tiling: 8 SDPA calls, 2 q-heads each (GQA group 2)",
+   "value": "351.5 us/layer; 9.841 ms/step; 2.77x slower; BIT-EXACT (max abs 0.0)",
+   "how": "loop h in 0..7 over q[:,2h:2h+2], k/v[:,h:h+1], enable_gqa=True; torch.equal on int32 views == True"
+  },
+  {
+   "what": "E manual matmul+softmax, no SDPA kernel (repeat_interleave K/V)",
+   "value": "361.3 us/layer; 10.118 ms/step; 2.84x slower; NOT bit-exact (max abs 4.172e-07)",
+   "how": "s = q @ k_rep.T; p = softmax(s*scale); p @ v_rep"
+  },
+  {
+   "what": "F batch tiling: 8 SDPA calls of B=1 (per-row math nominally untouched)",
+   "value": "321.8 us/layer; 9.010 ms/step; 2.53x slower; NOT bit-exact (max abs 8.941e-08)",
+   "how": "concat over i of SDPA(q[i:i+1], k[i:i+1], v[i:i+1]); shows even batch partitioning perturbs the CPU flash reduction"
+  },
+  {
+   "what": "Gate geometry / model constants used",
+   "value": "B=8, Hq=16, Hkv=8, D=128, 28 layers, L=143 at the b8 decode window; decode_b8 prompt=8x128 tokens, max_tokens=16",
+   "how": "benchmarks/golden/golden.json perf_cases.decode_b8 (8 prompt chunks) + /data/home/lucasbai/models/Qwen3-0.6B/config.json + benchmarks/bench_gate.py case_specs/warm"
+  },
+  {
+   "what": "Machine quiet check before probing",
+   "value": "loadavg 2.71 3.59 3.99 on 32 cores, 8 threads, torch 2.15.0+cpu",
+   "how": "/proc/loadavg, nproc, torch.__version__"
+  }
+ ],
+ "evidence": [
+  "mini_vllm/layers/attention.py:165-166 (use_gqa decided from q/k head counts)",
+  "mini_vllm/layers/attention.py:168-170 (the enable_gqa SDPA call this lane must preserve bit-exactly)",
+  "mini_vllm/layers/attention.py:171-173 (non-GQA branch)",
+  "mini_vllm/layers/attention.py:174-181 (repeat_interleave fallback, banned to touch)",
+  "mini_vllm/layers/attention.py:340-344 (zero-copy mirror [batch, :max_len] slice, no mask)",
+  "mini_vllm/layers/attention.py:355-361 (uniform-length fast path: one batched SDPA, no mask)",
+  "mini_vllm/layers/attention.py:352-354 (q_b/k_b/v_b transpose views feeding SDPA)",
+  "mini_vllm/layers/attention.py:87-104 (_store_kvcache_mirror: 2 index_copy_ per layer)",
+  "mini_vllm/layers/attention.py:76-77 (paged scatter index_copy_, deletion closed)",
+  "mini_vllm/layers/attention.py:305-315 (b1 zero-copy _cache_view + SDPA)",
+  "benchmarks/bench_gate.py:239-246 (decode_b8 case spec: 8 prompts, max_tokens 16)",
+  "benchmarks/bench_gate.py:66,260-264 (8 threads, fp32 CPU, warm pass)"
+ ],
+ "transcribed": false
+}
