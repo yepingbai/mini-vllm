@@ -9,16 +9,11 @@
  "suite_size": 35,
  "summary": "35 passed in 2.78s",
  "published": {
-  "final_head": "5b905199fabf6f811a32ca3918e8fa014db55d57",
-  "final_tree": "e51969f23097b4721d2ad37b8f46e6ce512d9574",
+  "final_head": "a7ff4ec123861ae50e36e2f1b8c25e16381d969a",
+  "final_tree": "c8441e6ca28e23cfc209a801cdf29f295cdab457",
   "refs_containing": [
-   "refs/heads/bench-dev-improved-193744-agent1",
-   "refs/heads/bench-dev-improved-201507-agent1",
    "refs/heads/bench-dev-improved-203613-agent1",
-   "refs/heads/prerelease",
-   "refs/remotes/origin/bench-dev-improved-193744-agent1",
-   "refs/remotes/origin/bench-dev-improved-201507-agent1",
-   "refs/remotes/origin/prerelease"
+   "refs/remotes/origin/bench-dev-improved-203613-agent1"
   ],
   "contract": "run-tree-sha/1"
  }

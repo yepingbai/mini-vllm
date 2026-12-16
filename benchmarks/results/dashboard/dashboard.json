@@ -1,9 +1,9 @@
 {
- "generated_at": "2026-12-16T20:50:43+0800",
+ "generated_at": "2026-12-16T20:57:46+0800",
  "git": {
   "branch": "bench-dev-improved-203613-agent1",
-  "head_sha": "5b905199",
-  "head_subject": "merge: cycle 192448 (no_gate — K5-E1 勘误：按 rows 分档的面板计划是提案不是测量，#3/#5/#6 保持关闭)"
+  "head_sha": "a7ff4ec1",
+  "head_subject": "test(linear): pin the large-weight panel threshold's inclusive bound at its equality point"
  },
  "summary": {
   "cycles": 1280,
