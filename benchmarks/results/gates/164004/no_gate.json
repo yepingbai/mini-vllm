@@ -1,0 +1,31 @@
+{
+ "approved_proposal": "164004-k1-accounting",
+ "b8_basis": "carried from the v011 manifest (frozen), not measured this round",
+ "b8_tok_s": 78.7643590802359,
+ "base_sha": "a3a0f098e65d501e11834e5f3a272a70749c4f23",
+ "branch": "bench-dev-improved-164004-agent1",
+ "changed_file_sha256": {
+  "benchmarks/BENCHMARK.md": "7fb36c18c814d8acf48ce936898e972d3c778c47a04d6ce4d7b39bb719839cca"
+ },
+ "changed_files": [
+  "benchmarks/BENCHMARK.md"
+ ],
+ "created_at": "2026-12-16T16:44:47+08:00",
+ "decision": "rejected",
+ "failure_reasons": [],
+ "kind": "no_gate",
+ "main_touched": false,
+ "notes": "Accounting: changed_file_sha256 names only benchmarks/BENCHMARK.md, the net authored file against base_sha. The branch also carries 07c8073c + its revert ea8247a7 (make_report.py and RESULTS.md, net zero) -- they stay in history on purpose so the refutation is auditable, but they are not part of the shipped diff and must not be listed as changed files. benchmarks/results/PERF_TREND.md, figs/*.svg, the dashboard and the two registries are rewritten by scripts/prelease_publish.py AFTER this file is written. Recorded in the 153804..163013 no_gate shape (schema_version 1, no cycle key, no test_suite key); perf_index is null because nothing was measured (A243 skips a null index). Verification run this round: tests/test_make_report.py 88 passed in 0.33s on the reverted generator, tests/test_loader_tied_alias.py for the aliasing contract the bullet cites, the doc quartet over the published markdown, and the full audit -- the audit and quartet readings are in the runbook section and the commit message, not asserted here in advance. Lane k2's negative is worth carrying forward: at batch 1 the KV mirror already returns early (model_runner.py:437 ``if not is_prefill and len(seqs) < 2``), the decode cache view is already zero-copy (attention.py:193-206), and the whole non-GEMM remainder is ~1.4-2.4 ms/step, so nothing there clears the bar. Lane k3's verified leftovers (RESULTS §10 header/unit swap, phantom S10 label, the 3.5 GB R3 arithmetic, the ceiling sentence omitting the KV term) are queued, not folded in.",
+ "one_variable": "One claim: the weight bytes one decode step streams. BENCHMARK.md §2.3 said 3.01 GB (the file's stored element count at fp32); it said so because the checkpoint stores lm_head.weight and model.embed_tokens.weight twice. The page now separates stored bytes (3.01 GB) from loaded-and-streamed bytes (2.384 GB, tied alias, measured), and names 2.384 GB as the roofline denominator. No other page, harness, scenario or generated artifact is authored by this round.",
+ "passed": false,
+ "perf_index": null,
+ "proposal_id": "164004-k1-accounting",
+ "proposals_record": "benchmarks/results/gates/164004/proposals.json",
+ "reason": "no_gate: documentation-truth repair, zero tok/s, and a refutation of this round's own first attempt. The opened item was cycle 163013's queued second variable: RESULTS.md prices one decode step at 2.38 GB (unique parameters) while the checkpoint's safetensors stores 751,632,384 elements => 3.01 GB in fp32, so 07c8073c rewrote benchmarks/make_report.py's roofline denominator to the stored element count and regenerated RESULTS.md at 28.1 -> 22.4 tok/s (54% -> 68%) and B=8 205.3 -> 166.3 (25% -> 31%). Lane k1 refuted the premise: stored twice does not mean read twice. ``mini_vllm/models/qwen3.py:169-170`` points ``lm_head.weight.data`` at ``embed_tokens.weight.data`` when ``tie_word_embeddings`` is true (the shipped config), and ``mini_vllm/utils/loader.py:230`` copy_s the file's two distinct tensors into that one storage -- the topology ``tests/test_loader_tied_alias.py:1-18`` documents as the shipped artifact. Measured on the real checkpoint in this window (``dsh_output/cycle-164004/scratch/``): ``data_ptr()`` equality holds both before and after ``load_model``, and ``state_dict()`` holds 226 distinct storages / 596,049,920 elements = **2.3842 GB fp32**. One decode step therefore streams 2.384 GB, the pre-existing denominator was correct, and 07c8073c was inflating utilisation by ~14 pp (54% -> 68%) on the single-stream row and ~6 pp on the batch row. It was reverted (ea8247a7); RESULTS.md is byte-for-byte back at the published 28.1 / 205.3 / 54% / 25%. What the refutation does demand is the repair this row ships: ``benchmarks/BENCHMARK.md:50-56`` -- the §2.3 bullet 163013 wrote one window ago -- asserted ``所以引擎实际流过的权重是 fp32 3.01 GB``, which is false in the same direction and load-bearing (it is the page that tells every later measurement which denominator to use). The bullet now keeps the file-level reading (311 tensors, 751,632,384 elements, 1,503,300,328 B, 3.01 GB if priced as fp32) and states separately that loading folds the two tensors into one storage, with the runtime measurement (226 storages, 596,049,920 elements, 2.384 GB) and the consequence: 2.384 GB is the roofline denominator, and using 3.01 GB raises single-stream utilisation from 54% to 68% -- a 26% difference that is duplicate storage, not headroom. Why no gate: a markdown bullet is not on the timed path and nothing reads it. Why this counts as one variable despite also reverting a commit: the revert restores the base state, so the net diff against base_sha is this one claim.",
+ "run_id": "164004",
+ "timed_path_proof": "benchmarks/BENCHMARK.md is a documentation page: it is neither in GATE_TIMED_ROOTS (scripts/check_evidence.py:24675-24676) nor in MEASUREMENT_ONLY_FILES (:24684), nothing under mini_vllm/ or benchmarks/bench_gate.py imports it, and no threshold, golden case, scenario definition or measurement口径 changed. The one earlier commit in this branch that did touch benchmarks/make_report.py was reverted in the same branch before publication, so the net diff against base_sha is the single markdown page.",
+ "timed_path_untouched": true,
+ "tl_approval": "APPROVED:164004-k1-accounting",
+ "tl_record": ".orchestrator/tl/164004.json",
+ "tl_signoff": "APPROVED"
+}

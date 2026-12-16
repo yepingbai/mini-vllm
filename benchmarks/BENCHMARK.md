@@ -50,9 +50,17 @@
 - 28 层，hidden 1024，16 heads / 8 kv heads（GQA），head_dim 128，vocab 151936，tie embeddings
 - 参数量 596,049,920（tie embeddings 只算一次）→ 唯一权重 fp32 **2.38 GB** / bf16 **1.19 GB**
 - 但**这个 checkpoint 的 safetensors 把 `lm_head.weight` 和 `model.embed_tokens.weight` 存成了两份**
-  （`model.safetensors` 里 `data_offsets` 是两段，311 个张量合计 751,632,384 个元素），所以引擎实际流过的
-  权重是 fp32 **3.01 GB** / bf16 **1.50 GB**，文件本身 1,503,300,328 B（bf16 1.50 GB）。roofline 用哪个数
-  当分母必须写明，否则 2.38 与 3.01 会让同一条带宽结论差 26%
+  （`model.safetensors` 里 `data_offsets` 是两段，311 个张量合计 751,632,384 个元素），文件本身
+  1,503,300,328 B（bf16 1.50 GB）：按**文件**算，这些元素折成 fp32 是 3.01 GB
+- 但**加载之后它们是同一块存储**，一步只读一遍：`Qwen3ForCausalLM.__init__`
+  （`mini_vllm/models/qwen3.py:170`）在 `tie_word_embeddings` 为真时把 `lm_head.weight.data` 指向
+  `embed_tokens.weight.data`，loader 再把文件里那两个张量 `copy_` 进这块共享存储（`tests/test_loader_tied_alias.py:1-18`）。
+  在真模型上实测：加载前后 `lm_head.weight.data_ptr() == model.embed_tokens.weight.data_ptr()` 都为真，
+  `state_dict()` 只有 **226 块不同存储、596,049,920 个元素 = fp32 2.384 GB**
+  （`dsh_output/cycle-164004/scratch/`），这才是**一步真正流过的权重**
+- 所以 roofline 的分母是 **2.384 GB**（RESULTS 的单流上界 `68.1 GB/s ÷ 2.38 GB ≈ 28.1 tok/s` 用的就是它）。
+  拿文件字节数 3.01 GB 当分母会把单流利用率从 54% 抬到 68%、把 B=8 上界从 205.3 压到 166.3 tok/s，
+  那 26% 的差是**重复存储**，不是余量
 
 ### 2.4 环境记录方式
 
