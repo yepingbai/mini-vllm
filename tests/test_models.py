@@ -163,7 +163,12 @@ def test_linear_panel_count_switches_only_for_large_weights(monkeypatch):
     small = torch.randn(1024, 8)  # 8192 elems -> normal weight
     x = torch.randn(1, 8)
 
-    for weight, expected_panels in ((big, linear_mod._BMM_PANELS_LARGE), (small, linear_mod._BMM_PANELS)):
+    # rows=1: the large class takes the wide head split, the small class the
+    # narrow one (the 4-panel split is the rows>=8 choice for the head now).
+    for weight, expected_panels in (
+        (big, linear_mod._BMM_PANELS_HEAD_SMALL),
+        (small, linear_mod._BMM_PANELS),
+    ):
         out = linear_mod._linear(x, weight)
         torch.testing.assert_close(out, torch.nn.functional.linear(x, weight))
         assert batches[-1] == expected_panels

@@ -37,30 +37,67 @@ def _require_full_shard(loaded_weight: torch.Tensor, tp_dim: int, full_size: int
 # when M is 2 (batch-1 decode) or 8 (small-batch decode).  See ``_linear``.
 _BMM_PANELS = 8
 
+# The panel count is also a function of the *row* count, because M=1 and M=8
+# want opposite splits: at M=1 each panel is a GEMV and more panels just mean
+# more work items for the pool (8 saturates it); at M=8 each panel is already a
+# small GEMM and the pool prefers *fewer, wider* panels that keep BLAS in its
+# efficient N range.  Measured at 8 threads on the gate shapes, body weights
+# only (qkv 4096x1024, gate_up 6144x1024, o_proj 1024x2048, down 1024x3072):
+# M=8 panels 8 -> 32 removes 5.7% of a decode_b8 step, 12/12 arm-pairs same
+# sign; M=1 keeps 8 because 8 already saturates (CLOSED_DOORS #6).
+# ``_BMM_ROWS_WIDE`` is the row count at which the wide split starts; rows 5..7
+# keep the narrow split (no gate case produces them, and the tolerance-bound
+# test covers them).  The plan cache key carries ``rows`` for this reason: a
+# row-dependent plan behind a row-blind key would silently reuse the M=1 split
+# at M=8 -- numerically valid, so no test would go red, and the b8 measurement
+# would time the wrong configuration (see the module docstring of
+# tests/test_linear_panel_plan_cache.py).
+_BMM_PANELS_WIDE = 32
+_BMM_ROWS_WIDE = 8
+
 # Very large weights (the 622 MB ``[151936, 1024]`` LM head) want *fewer*, wider
 # panels: 8 panels of 78 MB reach only ~34 GB/s, 4 panels of 155 MB reach ~52
 # GB/s at 8 threads (M=2 18.2 -> 12.0 ms, M=8 27.7 -> 16.7 ms).  Only the panel
 # count changes, so each logit is still the same K-ordered dot product.
 # The threshold is in *elements*: a row count here is unreachable (the head has
 # 151,936 rows), which is exactly how the first attempt became a silent no-op.
+# At M<=2 the head wants the opposite: 4 panels of 155 MB reach 52 GB/s but 32
+# panels of 19 MB reach ~65 GB/s, because 151,936 output columns still leave
+# each panel wide enough for BLAS (151936/32 = 4,748 columns).
 _LARGE_WEIGHT_ELEMS = 64_000_000
 _BMM_PANELS_LARGE = 4
+_BMM_PANELS_HEAD_SMALL = 32
 
 
-def _panel_plan(weight: torch.Tensor, bias: torch.Tensor | None):
-    """Step-invariant decode-panel decision for one weight: (n_panels, panels, out_features)."""
-    if (
-        bias is not None
-        or weight.dim() != 2
-        or not weight.is_contiguous()
-        or weight.size(0) % _BMM_PANELS != 0
-    ):
+def _panel_plan(weight: torch.Tensor, bias: torch.Tensor | None, rows: int | None = None):
+    """Decode-panel decision for one weight: (n_panels, panels, out_features).
+
+    ``rows`` selects the row class; ``rows=None`` means "the caller has no row
+    count", which keeps the historical M-blind decision (8 panels, 4 for a very
+    large weight) so an old two-argument call still plans something sane.
+    """
+    if bias is not None or weight.dim() != 2 or not weight.is_contiguous():
         return None
-    n_panels = (
-        _BMM_PANELS_LARGE
-        if weight.numel() >= _LARGE_WEIGHT_ELEMS and weight.size(0) % _BMM_PANELS_LARGE == 0
-        else _BMM_PANELS
-    )
+    wide = rows is not None and rows >= _BMM_ROWS_WIDE
+    large = weight.numel() >= _LARGE_WEIGHT_ELEMS
+    if rows is None:
+        # No row count at all: reproduce the M-blind decision exactly.
+        n_panels = _BMM_PANELS_LARGE if large else _BMM_PANELS
+    elif large:
+        n_panels = _BMM_PANELS_LARGE if wide else _BMM_PANELS_HEAD_SMALL
+    else:
+        n_panels = _BMM_PANELS_WIDE if wide else _BMM_PANELS
+    if weight.size(0) % n_panels != 0:
+        # The row class asked for a width this weight cannot split.  Fall back to
+        # the historical default rather than sending a weight that used to be
+        # panelled down the plain F.linear path.
+        n_panels = (
+            _BMM_PANELS_LARGE
+            if large and weight.size(0) % _BMM_PANELS_LARGE == 0
+            else _BMM_PANELS
+        )
+        if weight.size(0) % n_panels != 0:
+            return None
     panels = weight.size(0) // n_panels
     return n_panels, weight.view(n_panels, panels, weight.size(1)).transpose(1, 2), weight.size(0)
 
@@ -103,13 +140,16 @@ def _linear(
         # ``data_ptr`` guards the identity of the storage (weight_loader loads
         # with copy_, which keeps it; a rebind such as the tied LM head changes
         # it and re-plans).
+        # ``rows`` is part of the key: the plan is row-class dependent, so a
+        # row-blind key would let the first 1-row step fix the panel count for
+        # every later 8-row step (values stay correct, the timing does not).
         if cache is None:
-            plan = _panel_plan(weight, bias)
+            plan = _panel_plan(weight, bias, rows)
         else:
-            key = (weight.data_ptr(), bias is None)
+            key = (weight.data_ptr(), bias is None, rows)
             entry = cache.get(key)
             if entry is None:
-                entry = cache[key] = (weight, _panel_plan(weight, bias))
+                entry = cache[key] = (weight, _panel_plan(weight, bias, rows))
             plan = entry[1]
         if plan is not None:
             n_panels, weight_panels, out_features = plan

@@ -92,14 +92,19 @@ def bmm_batches(monkeypatch):
 @pytest.mark.parametrize("name,out_f,in_f", SMALL_SHAPES, ids=[s[0] for s in SMALL_SHAPES])
 def test_small_weights_rows_1_and_8_are_bit_exact(name, out_f, in_f, bmm_batches):
     weight = _small_weight(out_f, in_f)
+    # The split is row-class dependent: 8 panels at rows<=2, 32 at rows>=8.
+    # Pinning the pair (instead of a self-referential constant) is what catches
+    # a wrong count: {1: 32, 8: 32} and {1: 8, 8: 8} both fail here.
+    seen = {}
     for rows in EXACT_ROWS:
         x = _randn(rows, in_f, SEED + rows)
         bmm_batches.clear()
         got = linear_mod._linear(x, weight)
         ref = _slow(x, weight)
-        assert bmm_batches == [linear_mod._BMM_PANELS], (name, rows, bmm_batches)
+        seen[rows] = bmm_batches[0]
         assert torch.equal(got, ref), (name, rows, (got - ref).abs().max().item())
         assert got.dtype is torch.float32
+    assert seen == {1: linear_mod._BMM_PANELS, 8: linear_mod._BMM_PANELS_WIDE}, (name, seen)
 
 
 @pytest.mark.parametrize("name,out_f,in_f", SMALL_SHAPES, ids=[s[0] for s in SMALL_SHAPES])
@@ -132,13 +137,16 @@ def test_head_rows_1_and_8_are_bit_exact(bmm_batches):
     # test process peaks at ~1.2 GB RSS, which is why only the two gated rows run.
     out_f, in_f = HEAD_SHAPE[1], HEAD_SHAPE[2]
     weight = _randn(out_f, in_f, SEED)
+    seen = {}
     for rows in EXACT_ROWS:
         x = _randn(rows, in_f, SEED + rows)
         bmm_batches.clear()
         got = linear_mod._linear(x, weight)
         ref = _slow(x, weight)
-        assert bmm_batches == [linear_mod._BMM_PANELS_LARGE], (rows, bmm_batches)
+        seen[rows] = bmm_batches[0]
         assert torch.equal(got, ref), (rows, (got - ref).abs().max().item())
+    # Head: the wide split at rows<=2, the historical 4-panel split at rows>=8.
+    assert seen == {1: linear_mod._BMM_PANELS_HEAD_SMALL, 8: linear_mod._BMM_PANELS_LARGE}, seen
 
 
 def test_forced_four_panel_path_on_a_small_weight(monkeypatch, bmm_batches):
@@ -148,14 +156,16 @@ def test_forced_four_panel_path_on_a_small_weight(monkeypatch, bmm_batches):
     out_f, in_f = 4096, 1024
     weight = _randn(out_f, in_f, SEED)
     assert weight.numel() >= linear_mod._LARGE_WEIGHT_ELEMS
-    assert weight.size(0) % linear_mod._BMM_PANELS_LARGE == 0
+    assert weight.size(0) % linear_mod._BMM_PANELS_HEAD_SMALL == 0
+    seen = {}
     for rows in EXACT_ROWS:
         x = _randn(rows, in_f, SEED + rows)
         bmm_batches.clear()
         got = linear_mod._linear(x, weight)
         ref = _slow(x, weight)
-        assert bmm_batches == [linear_mod._BMM_PANELS_LARGE], (rows, bmm_batches)
+        seen[rows] = bmm_batches[0]
         assert torch.equal(got, ref), (rows, (got - ref).abs().max().item())
+    assert seen == {1: linear_mod._BMM_PANELS_HEAD_SMALL, 8: linear_mod._BMM_PANELS_LARGE}, seen
 
 
 if __name__ == "__main__":

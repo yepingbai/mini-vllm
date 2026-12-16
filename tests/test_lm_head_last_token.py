@@ -196,13 +196,14 @@ def test_forced_large_panel_path_also_takes_one_row(head, bmm_shapes, monkeypatc
     """M1 under the 4-panel large-weight branch, without a 622 MB allocation."""
     monkeypatch.setattr(linear_mod, "_LARGE_WEIGHT_ELEMS", 1_000_000)
     assert head.weight.numel() >= linear_mod._LARGE_WEIGHT_ELEMS
-    assert head.weight.size(0) % linear_mod._BMM_PANELS_LARGE == 0
+    assert head.weight.size(0) % linear_mod._BMM_PANELS_HEAD_SMALL == 0
 
     x = _prefill([0, PREFILL_LEN], PREFILL_LEN)
     bmm_shapes.clear()
     logits = head(x)
 
-    assert bmm_shapes == [(linear_mod._BMM_PANELS_LARGE, 1, HIDDEN)], bmm_shapes
+    # One row on a large weight takes the wide head split, not the 4-panel one.
+    assert bmm_shapes == [(linear_mod._BMM_PANELS_HEAD_SMALL, 1, HIDDEN)], bmm_shapes
     last = x[PREFILL_LEN - 1 : PREFILL_LEN]
     assert torch.equal(logits, F.linear(last, head.weight))
 

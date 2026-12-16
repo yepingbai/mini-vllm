@@ -64,7 +64,7 @@ def test_module_cache_is_populated_and_reused():
 
     out = module(x)
     assert out.shape == (1, OUT_FEATURES)
-    key = (module.weight.data_ptr(), True)
+    key = (module.weight.data_ptr(), True, 1)
     assert list(module._linear_cache) == [key]
     entry = module._linear_cache[key]
     assert entry[0] is module.weight
@@ -86,8 +86,8 @@ def test_two_weights_never_share_an_entry():
     second(x)
 
     assert len(first._linear_cache) == 1 and len(second._linear_cache) == 1
-    assert first._linear_cache[(first.weight.data_ptr(), True)][0] is first.weight
-    assert second._linear_cache[(second.weight.data_ptr(), True)][0] is second.weight
+    assert first._linear_cache[(first.weight.data_ptr(), True, 1)][0] is first.weight
+    assert second._linear_cache[(second.weight.data_ptr(), True, 1)][0] is second.weight
     torch.testing.assert_close(first(x), F.linear(x, first.weight, None))
     torch.testing.assert_close(second(x), F.linear(x, second.weight, None))
 
@@ -112,7 +112,7 @@ def test_entry_pins_the_storage():
     pinned = alive()
     assert pinned is not None, "the cache must hold the weight (linear.py:94 stores it for this reason)"
     assert pinned.data_ptr() == data_ptr
-    assert cache[(data_ptr, True)][0] is pinned
+    assert cache[(data_ptr, True, 1)][0] is pinned
 
 
 def test_copy_keeps_the_key_and_tracks_new_values():
@@ -121,7 +121,7 @@ def test_copy_keeps_the_key_and_tracks_new_values():
     module = _module()
     x = torch.randn(2, IN_FEATURES)
     module(x)
-    key = (module.weight.data_ptr(), True)
+    key = (module.weight.data_ptr(), True, 2)
     plan_object = module._linear_cache[key][1]
 
     new_weight = torch.randn(OUT_FEATURES, IN_FEATURES)
@@ -144,7 +144,7 @@ def test_biased_weight_falls_through_but_is_still_cached():
     out = _linear(x, weight, bias, cache)
 
     torch.testing.assert_close(out, F.linear(x, weight, bias))
-    key = (weight.data_ptr(), False)
+    key = (weight.data_ptr(), False, 1)
     assert key in cache
     assert cache[key][1] is None, "a biased weight must not produce a panel plan"
 

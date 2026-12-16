@@ -74,17 +74,29 @@ def test_dispatch_constants_are_pinned_by_value():
     assert linear_mod._BMM_PANELS == PANELS
     assert linear_mod._BMM_PANELS_LARGE == PANELS_LARGE
     assert linear_mod._LARGE_WEIGHT_ELEMS == LARGE_WEIGHT_ELEMS
+    # The row-dependent split (192448-K5-E1 / this round): a literal here, not a
+    # self-reference, so mutating either constant moves the failure to this line.
+    assert linear_mod._BMM_PANELS_WIDE == 32
+    assert linear_mod._BMM_ROWS_WIDE == 8
+    assert linear_mod._BMM_PANELS_HEAD_SMALL == 32
 
 
-def test_decode_shapes_take_the_eight_panel_branch(bmm_batches):
-    """rows 1 (batch-1 decode) and 8 (small-batch decode) -> 8 panels, bit-exact."""
+def test_decode_shapes_take_the_row_dependent_panel_split(bmm_batches):
+    """rows 1 (batch-1 decode) -> 8 panels, rows 8 (small-batch decode) -> 32.
+
+    The split is a function of the row count now, so a single literal cannot pin
+    both halves; the dict is the assertion that fails on any one-constant
+    degradation (e.g. dropping _BMM_PANELS_WIDE back to 8 gives {1: 8, 8: 8}).
+    """
     weight = _randn(4096, 1024, SEED)
+    seen = {}
     for rows in (1, 8):
         x = _randn(rows, 1024, SEED + rows)
         bmm_batches.clear()
         got = linear_mod._linear(x, weight)
-        assert bmm_batches == [PANELS], (rows, bmm_batches)
+        seen[rows] = bmm_batches[0]
         assert torch.equal(got, F.linear(x, weight))
+    assert seen == {1: PANELS, 8: linear_mod._BMM_PANELS_WIDE}, seen
 
 
 def test_rows_above_the_guard_fall_through(bmm_batches):
@@ -98,15 +110,16 @@ def test_rows_above_the_guard_fall_through(bmm_batches):
     assert torch.equal(got, F.linear(x, weight))
 
 
-def test_large_weight_threshold_selects_four_panels(monkeypatch, bmm_batches):
-    """The LM-head branch is chosen by an element threshold, not a row count."""
+def test_large_weight_threshold_selects_the_head_split(monkeypatch, bmm_batches):
+    """The LM-head branch is chosen by an element threshold, not a row count,
+    and inside it the row class decides: 32 panels at rows=1, 4 at rows>=8."""
     monkeypatch.setattr(linear_mod, "_LARGE_WEIGHT_ELEMS", 10_000)
 
     big = _randn(*_BIG_PROXY, SEED)
     x_big = _randn(1, _BIG_PROXY[1], SEED)
     bmm_batches.clear()
     got = linear_mod._linear(x_big, big)
-    assert bmm_batches == [PANELS_LARGE], bmm_batches
+    assert bmm_batches == [linear_mod._BMM_PANELS_HEAD_SMALL], bmm_batches
     assert torch.equal(got, F.linear(x_big, big))
 
     small = _randn(*_SMALL_PROXY, SEED)
