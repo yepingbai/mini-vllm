@@ -111,3 +111,120 @@ def test_a_valid_plan_still_commits_every_field():
     assert runner._mirror_filled == [8, 8]
     assert runner._mirror_last_use == [1, 1]
     assert runner._mirror_step == 1
+
+
+# --------------------------------------------------------------------------- #
+# The bookkeeping can be atomic while the TENSOR write is not.
+#
+# Cycle 045120.  ``plan_kv_mirror`` rebuilds a row *inside* the reserve loop, so a
+# sequence that fails after an earlier one was rebuilt leaves that row physically
+# overwritten while the committed state still binds it to the previous owner.  The
+# state is consistent; the data is not, and because ``filled[row] == start`` then
+# suppresses the next mandatory rebuild, the owner reads another sequence's KV.
+# --------------------------------------------------------------------------- #
+
+BS = 8
+NB = 8
+LAYERS = 2
+H = 1
+D = 1
+TROWS = 2
+TSTRIDE = 32
+
+
+def _tensor_runner():
+    import torch
+
+    from mini_vllm.engine.model_runner import ModelRunner
+
+    runner = ModelRunner.__new__(ModelRunner)
+    runner.block_size = BS
+    runner.kv_cache = torch.zeros(2, LAYERS, NB, BS, H, D)
+    runner.kv_mirror = torch.zeros(2, LAYERS, TROWS, TSTRIDE, H, D)
+    runner.mirror_stride, runner.mirror_seqs = TSTRIDE, TROWS
+    runner._mirror_plan = None
+    runner._mirror_row_of = {}
+    runner._mirror_row_seq = [None] * TROWS
+    runner._mirror_filled = [0] * TROWS
+    runner._mirror_last_use = [0] * TROWS
+    runner._mirror_step = 0
+    return runner
+
+
+def _fill_paged(runner, seq, value):
+    for pos in range(seq.num_cached_tokens):
+        blk, off = seq.block_table[pos // BS], pos % BS
+        runner.kv_cache[0, :, blk, off] = value
+        runner.kv_cache[1, :, blk, off] = value
+
+
+def _row_values(runner, row, length):
+    return runner.kv_mirror[:, :, row, :length]
+
+
+def _seed_two_rows(runner):
+    """Two rows held by two absent sequences, X on row 0 (least recently used)."""
+    import torch
+
+    x = _Seq(0, block_table=[0, 1], cached=8, scheduled=8)
+    y = _Seq(1, block_table=[2, 3], cached=8, scheduled=8)
+    _fill_paged(runner, x, 7.0)
+    _fill_paged(runner, y, 9.0)
+    runner.plan_kv_mirror([x], is_prefill=True)
+    runner.plan_kv_mirror([y], is_prefill=True)
+    assert runner._mirror_row_of == {x.seq_id: 0, y.seq_id: 1}
+    assert torch.equal(_row_values(runner, 0, 8), torch.full_like(_row_values(runner, 0, 8), 7.0))
+    # Y is the more recently used row, so the next admission evicts X (row 0).
+    runner._mirror_last_use = [1, 2]
+    return x, y
+
+
+def test_a_failed_step_must_not_overwrite_a_committed_row():
+    """A rebuild followed by a bail-out must leave the mirror tensors untouched."""
+    import torch
+
+    runner = _tensor_runner()
+    x, y = _seed_two_rows(runner)
+
+    # B is rebuildable (start 8, real blocks) and evicts X's row; ``bad`` then asks
+    # for more context than the window, so the loop bails after B was rebuilt.
+    b = _Seq(2, block_table=[4, 5], cached=8, scheduled=8)
+    _fill_paged(runner, b, 3.0)
+    bad = _Seq(3, block_table=[6, 7], cached=40, scheduled=1)
+
+    runner.plan_kv_mirror([b, bad], is_prefill=True)
+
+    assert runner._mirror_plan is None
+    assert runner._mirror_row_of == {x.seq_id: 0, y.seq_id: 1}
+    assert runner._mirror_row_seq[0] is x
+    assert runner._mirror_filled == [16, 16]
+    row0 = _row_values(runner, 0, 8)
+    assert torch.equal(row0, torch.full_like(row0, 7.0)), (
+        "a failed step overwrote row 0 with the evictor's KV: the bookkeeping rolled "
+        f"back but the tensor did not (row0[0,0,0,0,0]={row0[0, 0, 0, 0, 0].item()})"
+    )
+
+
+def test_the_owner_still_reads_its_own_kv_after_a_failed_step():
+    """``filled[row] == start`` must not suppress the rebuild the row needs."""
+    import torch
+
+    runner = _tensor_runner()
+    x, _y = _seed_two_rows(runner)
+
+    b = _Seq(2, block_table=[4, 5], cached=8, scheduled=8)
+    _fill_paged(runner, b, 3.0)
+    bad = _Seq(3, block_table=[6, 7], cached=40, scheduled=1)
+    runner.plan_kv_mirror([b, bad], is_prefill=True)
+
+    # X comes back for one more token: start 16 == filled[0], so no rebuild runs.
+    x.num_cached_tokens = 16
+    x.num_scheduled_tokens = 1
+    runner.plan_kv_mirror([x], is_prefill=True)
+
+    assert runner._mirror_plan == {x.seq_id: (0, 16, 17)}
+    row0 = _row_values(runner, 0, 8)
+    assert torch.equal(row0, torch.full_like(row0, 7.0)), (
+        "the mirror row no longer holds the owner's KV, so this step would attend "
+        f"over another sequence's data (row0[0,0,0,0,0]={row0[0, 0, 0, 0, 0].item()})"
+    )

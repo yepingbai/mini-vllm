@@ -466,6 +466,7 @@ class ModelRunner:
         row_seq = list(self._mirror_row_seq)
         last_use = list(self._mirror_last_use)
         current = {seq.seq_id: seq for seq in seqs}
+        pending: list[tuple[Sequence, int, int, int]] = []
         for seq in seqs:
             if is_prefill:
                 start = seq.num_cached_tokens
@@ -483,8 +484,23 @@ class ModelRunner:
                 row_of[seq.seq_id] = row
                 row_seq[row] = seq
                 filled[row] = 0
-            if filled[row] != start and not self._rebuild_mirror_row(seq, row, start):
+            if filled[row] != start and start > 0 and not seq.block_table:
+                # ``_rebuild_mirror_row`` refuses exactly this case and nothing
+                # else, so deciding it here makes the rebuild pass below
+                # infallible.  That matters because a rebuild *writes*: the
+                # bookkeeping shadows above made a failed plan a no-op for the
+                # state, but the rebuild used to run in this loop too, so a
+                # sequence that failed after an earlier one was rebuilt left that
+                # row physically overwritten while the committed plan still
+                # bound it to the previous owner (and ``filled[row] == start``
+                # then suppresses that owner's next mandatory rebuild, so it
+                # would read a stranger's KV).
                 return
+            pending.append((seq, row, start, end))
+        # Every sequence is accepted; only now is it safe to touch the tensors.
+        for seq, row, start, end in pending:
+            if filled[row] != start:
+                self._rebuild_mirror_row(seq, row, start)
             filled[row] = end
             last_use[row] = step
             plan[seq.seq_id] = (row, start, end)
