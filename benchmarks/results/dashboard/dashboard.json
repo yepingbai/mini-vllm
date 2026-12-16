@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-16T15:51:06+0800",
+ "generated_at": "2026-12-16T16:01:15+0800",
  "git": {
-  "branch": "bench-dev-improved-154645-agent1",
-  "head_sha": "d9c649f8",
-  "head_subject": "docs(runbook): §7.9 says the trend x axis is labelled ledger row #, and marks cycle # as the pre-152522 wording"
+  "branch": "bench-dev-improved-155631-agent1",
+  "head_sha": "9e4edbe0",
+  "head_subject": "fix(api): refuse response_format with the same typed 400 as the other five unsupported options"
  },
  "summary": {
-  "cycles": 1264,
+  "cycles": 1265,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 1.0995477010754384,
@@ -15179,6 +15179,18 @@
    "n": 1264,
    "run_id": "154645",
    "created_at": "2026-12-16T15:58:00+08:00",
+   "decision": "rejected",
+   "perf_index": null,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 1265,
+   "run_id": "155631",
+   "created_at": "2026-12-16T16:05:00+08:00",
    "decision": "rejected",
    "perf_index": null,
    "cumulative": 2.8371683108159402,

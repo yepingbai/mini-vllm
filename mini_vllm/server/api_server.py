@@ -312,6 +312,35 @@ def _refuse_unsupported_logprobs(body, *, zero_is_request: bool) -> None:
         )
 
 
+def _refuse_unsupported_response_format(body) -> None:
+    """Refuse ``response_format`` instead of answering 200 with plain prose.
+
+    ``response_format`` is a *shape* request, not a knob: ``{"type":
+    "json_object"}`` tells the client that ``choices[i].message.content`` can be
+    handed straight to ``json.loads``, and a caller that sends it is usually
+    wiring a parser, not reading the text.  This server has no grammar, schema
+    or guided-decoding sampler -- ``response_format`` appeared nowhere in
+    ``mini_vllm`` -- so ``extra="allow"`` absorbed it and dropped it, and the
+    answer was a 200 carrying whatever free text the model produced.
+
+    Same shape as ``echo``, ``suffix``, ``tools``, ``logit_bias`` and
+    ``logprobs``: the caller asked for something the server cannot produce, and
+    the 200 said nothing about it.  The honest discount, recorded because it is
+    real: unlike ``logprobs``, this lie is *detectable* client-side -- the first
+    ``json.loads`` raises -- so the 400 is a clarity fix, not a fix for silent
+    corruption.  ``None`` keeps today's byte-identical 200, and the field is
+    only on the chat model because ``/v1/completions`` has no JSON mode in the
+    OpenAI schema.
+    """
+    if body.response_format is not None:
+        raise HTTPException(
+            status_code=400,
+            detail="response_format is not supported: this server has no grammar, schema or "
+                   "guided-decoding sampler, so the completion is unconstrained text whatever "
+                   "the request asks for",
+        )
+
+
 def _unauthorized(detail: str = "invalid or missing API key") -> JSONResponse:
     return JSONResponse(
         status_code=401,
@@ -859,6 +888,7 @@ def create_app(
         _refuse_unsupported_tools(body)
         _refuse_unsupported_logit_bias(body)
         _refuse_unsupported_logprobs(body, zero_is_request=False)
+        _refuse_unsupported_response_format(body)
         if not body.messages:
             raise HTTPException(status_code=400, detail="messages must not be empty")
 

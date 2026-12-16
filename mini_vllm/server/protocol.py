@@ -114,6 +114,12 @@ class ChatCompletionRequest(BaseModel):
     # ``Any`` contract as the completion model.
     logprobs: Any = None
     top_logprobs: Any = None
+    # Declared only so that ``response_format`` can be *refused* rather than
+    # silently swallowed by ``extra="allow"`` (see
+    # ``_refuse_unsupported_response_format``); same ``Any`` contract as
+    # ``logprobs`` above, so a junk value is refused with the same 400 instead
+    # of being coerced (or rejected as a 422) by the model.
+    response_format: Any = None
 
     model_config = _LENIENT
 
