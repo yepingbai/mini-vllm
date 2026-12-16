@@ -45435,3 +45435,55 @@ GFLOP/s、读墙 56.4 GB/s，`bmm == mm` 位相同但 8 个逐行 `mv` 差 6.87e
 5 配置、1884 次抢占）。③y8 的 `RELEASE_STANDARD.md:430` 正解是加时间限定而不是追数字：
 772 是 #773 那轮 `ls benchmarks/ledger/*.json | wc -l` 的真实输出，ledger 只追加，任何字面量
 在下一个 ledger 写入前就过期（本轮实测 1296 → 1297 只隔约 1.5 分钟）。
+
+### 7.468 周期 065430：一条 B8 引用到底在说什么
+
+`054855` 把冻结守卫改成 fail-closed 之后，证据链上最后一条 fail-open 就是本轮这笔：`A113` 会打开 `b8_basis` 里写的行号，但只认 `ledger/<id>` 与 `row <id>` 两种写法——而归档里同一个六位行号还有第三种写法，`measured 78.76 tok/s at cycle 025001`。
+
+#### A. 洞在哪一行
+
+`scripts/check_evidence.py` 的 `A113_BASIS` 是 `(?:ledger/|row\s+)(\d{6})`，整档扫描因此只读到 **505** 个行号。真实的数字是 794：多出来的 289 个里，271 个写的是 `at cycle 025001`。而 `benchmarks/ledger/025001.json` 是一轮 `no_gate` / `rejected`，`metrics`、`candidate`、`baseline` 三个字段全是 `null`——它物理上不可能持有它被引用来说明的那个吞吐量。存在性被查了；「这个行号就是数字的来源」这句更强的话，从来没有被查过。一条 B8 只要写成 `row <一个空行>`，就能带着一个读者打不开的出处通过。
+
+#### B. 修法：按形式拆谓词，而不是加祖父
+
+两种写法说的是两件事，所以拆成两半：
+
+- `cycle <id>` 是**时间线**引用（「那次测到过」）。它仍必须可打开，但不承担「数字从这一行读出来」的断言。
+- `ledger/<id>` 与 `row <id>` 是**来源**引用。它们在存在性之外还要满足「所引行持有它解释的那个单元」：`metrics` 非空，或 `candidate`/`baseline` 里有一个数值 `primary_tok_s`。不满足就是 `ERROR A113-basis-unit`。
+- `benchmarks/ledger/181004.json` 这种整路径用 `(?<![\w/])` 排除在来源断言之外——那是文件引用，不是「从第 X 行读的数」。
+
+落地：`ffdb12ef`（`scripts/check_evidence.py` +55/−3，`tests/test_check_evidence_basis_citations.py` +73/−10）。计数从 3 槽变 6 槽（存在性总数/可解析/缺失、来源总数、持有单元、不持有单元）。
+
+#### C. 改前改后逐字节可比
+
+整档扫描（1297 个 gate 目录）各跑一遍：
+
+```
+改前 basis-citations: 505 row id(s) ..., 505 resolving ..., 0 missing
+     ERRORS: 0 (0 baselined, 0 new); WARNINGS: 566; RESULT: PASS
+改后 basis-citations: 794 row id(s) ..., 794 resolving ..., 0 missing;
+                      434 named as the row the number came out of, 434 of those holding a unit, 0 holding none
+     ERRORS: 0 (0 baselined, 0 new); WARNINGS: 566; RESULT: PASS
+```
+
+stdout 只有两处真的变了：这一行计数，以及 `call-signature: 12436 → 12448`（测试文件里新增的 12 处调用）与 A119 的收数（5261 → 5265，新增 4 例）。**一条基线条目都不需要，`frozen_at` 保持 `null`。**
+
+红先是进程内的（`/tmp/red/red.py` 并排 import `git show HEAD` 的旧版）：旧版对「`row 033005` 指向 `metrics: null`」给出 findings `[]`、counts `[1, 1, 0]`；对 `at cycle 025001` 给出 counts `[0, 0, 0]`（连存在性都没看）；对整路径给出 `[1, 1, 0]`。新版三条分别是 1 条 `A113-basis-unit` ERROR（`[1, 1, 0, 1, 0, 1]`）、0 条但计数变 `[1, 1, 0, 0, 0, 0]`、0 条且 `[1, 1, 0, 0, 0, 0]`。
+
+#### D. 为什么不走祖父（272 条）
+
+y6 把两条路都算了价：祖父路要给 272 对 `<cycle>:A113-basis-unit` 开白，其中最新的一条引用轮是 `235327`，于是 `frozen_at` 必须 `>= '235327'`——等于在「今天 23:53:27 之前的所有轮次」上关掉这条臂，而它此刻一条真发现都没有。拆谓词这条路同样是 0 发现、0 条目，却把「来源引用必须可审计」变成永久可执行的断言。同样的 0，一个买行为、一个买寂静。
+
+#### E. 八条 lane 剩下的账（本轮新测点）
+
+- **y1**：整个主机尾巴 0.070 ms/步（复合上界 +0.047%）；`prepare_decode` 单独 +0.034%、块表打包 +0.012%、计时窗内的仪器开销（一次 `perf_counter` + 8 次 append/2 次 dict）约 1.4 µs/步（+0.001%）。门要 8.46 ms/步。
+- **y2**：门禁路径上的 prefill 根本没有 mask——`attention.py:241-242` 在 `first_pos == 0 and seqlen_q == seqlen_k` 时传 `is_causal=True`，0 字节。反事实补齐：bool 0.050 ms/layer → 1.40 ms/步（+0.16%）、float 加性 3.67 ms（+0.42%）、`triu(ones)` 18.85 ms（+2.15%）。
+- **y3**：`lm_head.weight` 622.3 MB 每步恰好流一次（`embed_head.py:64-72` 一个消费点，`_panel_plan` 交的是 `data_ptr` 相同的视图）。已记录的 17.196 ms 对应 36.2 GB/s，两次需要 72.4 GB/s 而 8 线程读墙 56.4 GB/s——不需要仪器就能关掉。
+- **y4**：计时窗内没有 O(步数) 的分配。唯一随 step 增长的是块表宽度 4→5 列，合计 +32 B / +0.5 µs；`prepare_sample` 的 O(ctx) 惩罚展平被 `temperature=0.0` + 默认 `repetition_penalty=1.0` 关在门外。
+- **y5**：准确率 harness 按 **token id** 比对（`check_accuracy.py:143-149`），路径上无 RNG（贪心在 softmax 之前就 `argmax`）；1 ulp 的 logits 漂移只在 argmax 翻转时被抓到，而 `RELEASE_STANDARD.md:109` 要求的正是逐 token 相同——仪器是对的，不是洞。
+- **y7**（排队）：`_assert_pristine` 钉的是处女 runner，脏起点上的正确 bail 反而不满足它；把 bail 改成清空五个字段，现有 4 例抓不到，补上快照断言后 6 例抓到（4 failed/4 passed → 6 failed/10 detectors）。
+- **y8**（排队）：`RELEASE_STANDARD.md` 的六处现在时活体计数（`:371` / `:376` / `:430` / `:485` / `:486` / `:487`）与 `CYCLE_RUNBOOK.md:315-316` 那段（`e7cf8de0` 之后已被行为推翻）留作下一轮的单变量。
+
+#### F. 结论
+
+perf_index 记 1.0（parity-by-assumption，不是测量：本轮一个计时字节都没碰，未跑门禁）。跨过 1.03 仍只剩结构改动，而快路（量化、bf16）被 token-identical fp32 贪心钉死。

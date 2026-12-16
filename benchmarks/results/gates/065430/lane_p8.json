@@ -1,0 +1,69 @@
+{
+ "id": "065430-y8",
+ "lane": "y8-docs",
+ "verdict": "PROPOSABLE",
+ "hypothesis": "RELEASE_STANDARD.md 里六处现在时活体计数（:371 818 行、:376 今天 18、:430 今天 772 轮、:485 今天 744 份、:486 254/196/294、:487 今天合计 490 份）全部读的是只追加的归档（ledger 1298 个、gate 目录 1263 个），所以任何字面量在写入后约一个 ledger 写周期内即被证伪；把时间限定从「今天」改成「写这句的那轮」既不改数字也不改重算命令，句子从此不可能被后一轮追加证伪。",
+ "single_variable": "一个变量：活体计数的时态限定（现在时『今天/今天数』→作者轮『写这句的那轮/同一轮』）。数字 818/18/772/744/254/196/294/490 与全部重算命令逐字不动，零增删行，故 :351/:497 的外部行号引用不变；不新增检查、不改脚本、不改基线。",
+ "files": [
+  "docs/RELEASE_STANDARD.md"
+ ],
+ "expected_effect": "RELEASE_STANDARD.md 不再对 6 个只追加的量做现在时断言；读者看到的每个数字都带作者轮归属，重算命令仍在，所以结论可复算且不会在下一轮 ledger 写入后自我证伪。修的是六处同一类断言，不是六个独立决策：任一处漏改都仍会让文件整体保留『今天』语气。",
+ "risk": "低。①纯散文、零净行数（518 行不变），:351/:497 的外部行号引用不受影响；②不动任何被 A64/A103/A105/A108/A110 读取的阈值、表格与判定口径，只动计数周围的限定词；③不引入 \\d+\\.\\d{6,} 形态的新小数，故 A183 的 claim 数与问题数不变；④残余风险是后续轮次用『今天』重写这些句子，属新写入而非本改动；⑤本轮 READ-ONLY，未落盘，落地时按 edit_list 逐行替换即可。",
+ "test_plan": "1) 逐行确认 edit_list 的 from 仍是当前文本（已用 repr 核对 6+2 行）；2) 落地后 `git status --short` 只应出现 docs/RELEASE_STANDARD.md，且 `git diff --numstat` 为 6/6（行数守恒）；3) `python scripts/check_evidence.py | grep -E \"^(ERRORS|WARNINGS|RESULT)\"` 应与改前逐字节相同（0 / 566 / PASS），且第 160 行 `doc-quoted-decimal: 40 page(s) read, 385 decimal claim(s), 13 ...` 不变；4) 用 `ls benchmarks/ledger/*.json | wc -l` 与 `ls -d benchmarks/results/gates/*/` 复算，确认新句子的『那轮』读法与今天的数差 519/519 而不构成矛盾。",
+ "ceiling_estimate": "无性能上限可言（docs-only，perf_index=null）：收益是 0 毫秒，耐久性上限是这六句从此不能被『下一轮追加』证伪——只要新散文不再写『今天』，跨 100+ 轮的过期概率为 0（数字与命令都没变，只变了它们的时间归属）。",
+ "measurements": "改前实测（本机、分支 bench-dev-improved-065430-agent1）：`git status --short` 空；`ls benchmarks/ledger/*.json | wc -l` = 1298（:430 说 772，差 526）；`ls -d benchmarks/results/gates/*/` = 1263（:485 说 744，差 519）；`python scripts/check_evidence.py` → `ERRORS: 0 (0 baselined, 0 new); WARNINGS: 566` / `RESULT: PASS`；第 160 行 `doc-quoted-decimal: 40 page(s) read, 385 decimal claim(s), 13 the archive does not carry`，13 个问题全在 CYCLE_RUNBOOK.md（A183 对 RELEASE_STANDARD.md 零 WARN）；A119 只命中 README.md（5253 说 vs 5261 收）。",
+ "evidence": "①本节 7.467.E③：772 是 #773 那轮 `ls benchmarks/ledger/*.json | wc -l` 的真值，ledger 只追加，实测 1296→1297 只隔约 1.5 分钟；②本轮复算 772→1298、744→1263，与 7.467 同向；③先前两轮（runbook :43356、:43474）把 772 读成 PERF_TREND 的历史轮号 #772 并主张『已旧 480 轮』——两种读法都说明该数是历史快照，但归属不同，故本改动只用『写这句的那轮』，不引任何 #；④:294 的『本轮数到 69 份』已是作者轮语气，证明该变量在本文件里有先例，故不纳入（非现在时）；⑤e7cf8de0/9449522f 使 `baseline_is_older`（:30960-30968）对 `frozen_at: null` 恒 False，Z1（:31882）因此对每条 known 都开火。",
+ "edit_list": [
+  {
+   "file": "docs/RELEASE_STANDARD.md",
+   "line": 371,
+   "from": "归档里 818 行没有一行用它（`grep -l '\"decision\": \"skipped\"' benchmarks/ledger/*.json` 零命中），",
+   "to": "写这句的那轮归档里有 818 行，没有一行用它（`grep -l '\"decision\": \"skipped\"' benchmarks/ledger/*.json` 零命中），"
+  },
+  {
+   "file": "docs/RELEASE_STANDARD.md",
+   "line": 376,
+   "from": "按 run id 数一遍即可重算（`python scripts/check_evidence.py | grep -c A52-ledger-artifact-decision` 今天是 18）",
+   "to": "按 run id 数一遍即可重算（`python scripts/check_evidence.py | grep -c A52-ledger-artifact-decision` 写这句的那轮数到 18）"
+  },
+  {
+   "file": "docs/RELEASE_STANDARD.md",
+   "line": 430,
+   "from": "  今天数 `benchmarks/ledger/*.json` 是 772 轮、版本仍是 11 个，`git log --all --",
+   "to": "  写这句的那轮数 `benchmarks/ledger/*.json` 是 772 轮（ledger 只追加，这个数只会变大）、版本仍是 11 个，`git log --all --"
+  },
+  {
+   "file": "docs/RELEASE_STANDARD.md",
+   "line": 485,
+   "from": "按 `benchmarks/results/gates/*/gate.json` 与 `*/no_gate.json` 计（今天 744 份），`proposals.approved`",
+   "to": "按 `benchmarks/results/gates/*/gate.json` 与 `*/no_gate.json` 计（写这句的那轮 744 份），`proposals.approved`"
+  },
+  {
+   "file": "docs/RELEASE_STANDARD.md",
+   "line": 486,
+   "from": "是字符串的 254 份、是计数的 196 份、整块缺失的 294 份——三类相加等于总数。结论不随这些数字变：",
+   "to": "同一轮里是字符串的 254 份、是计数的 196 份、整块缺失的 294 份——三类相加等于总数。结论不随这些数字变："
+  },
+  {
+   "file": "docs/RELEASE_STANDARD.md",
+   "line": 487,
+   "from": "后两类（今天合计 490 份）的“产物承认哪份提案”从未被 `A108` 校验过。口径就是这三个判定，",
+   "to": "后两类（同一轮合计 490 份）的“产物承认哪份提案”从未被 `A108` 校验过。口径就是这三个判定，"
+  },
+  {
+   "file": "docs/CYCLE_RUNBOOK.md",
+   "line": 315,
+   "item": "B-second-item",
+   "from": "  也就是说\"往空基线里加条目\"在机制上并不被阻止，只被文件内 `_doc` 的约定阻止——所以别把",
+   "to": "  也就是说\"往空基线里加条目\"在机制上**会**被阻止：`baseline_is_older`（`scripts/check_evidence.py:30960-30968`）只认与冻结值同族"
+  },
+  {
+   "file": "docs/CYCLE_RUNBOOK.md",
+   "line": 316,
+   "item": "B-second-item",
+   "from": "  `frozen_at=None` 读成\"基线已冻结在最初时刻\"。",
+   "to": "  且不晚于它的条目，`frozen_at` 为 `null` 时没有任何条目可证明，加第一条就报 `Z1-baseline-freeze`——要加条目必须先声明 `frozen_at`。"
+  }
+ ],
+ "transcribed": false
+}

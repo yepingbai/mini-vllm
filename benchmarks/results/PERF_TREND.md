@@ -7,7 +7,7 @@
 
 - 最近 accepted：`033005`，perf_index **1.100**
 - 累计 accepted 倍数（几何链乘，非端到端）：**2.837×**——11 版逐轮同轮 ABBA 比值连乘，非端到端 A/B；端点实测 2.01×（95% CI 1.90–2.11，gates/204001）
-- accepted / 总轮次：**11 / 1298**
+- accepted / 总轮次：**11 / 1299**
 - 最新 B1：**15.94 tok/s**；B8：**78.76 tok/s**；prefill512 TTFT：**902 ms**
 
 ## perf_index 曲线
@@ -1395,6 +1395,7 @@ TL 批的是 `lane7-030321-row-dependent-decode-panel-count`：把 `mini_vllm/la
 | 1296 | `052003` | 2026-12-17T05:29:05 | rejected | 1.000 | — → — | — → — | — → — | None/None |  |
 | 1297 | `053123` | 2026-12-17T05:43:20 | rejected | 1.000 | — → — | — → — | — → — | None/None |  |
 | 1298 | `054855` | 2026-12-17T06:50:37 | rejected | 1.000 | — → — | — → — | — → — | None/None | no_gate: 证据校验器的基线冻结守卫三条接受路径洞（null 字符串化成真值、HHMMSS 与 ISO 混比、Z1 可被自身条目吸收）补成 fail-closed；perf 中性，八条 lane 已把 b8 一步的每一毫秒封顶 |
+| 1299 | `065430` | 2026-12-17T07:06:24 | rejected | 1.000 | — → — | — → — | — → — | None/None | A113 basis-citation reader widened by form: a provenance citation must name a row that holds the unit it explains (794/794 ids resolve, 434 provenance pairs, 0 findings); perf-neutral validator/test edit, no gate run |
 
 ## 读图规则
 

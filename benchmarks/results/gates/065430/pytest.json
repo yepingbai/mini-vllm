@@ -1,0 +1,26 @@
+{
+ "passed": 166,
+ "failed": 0,
+ "raw": "166 passed in 1.76s",
+ "summary": "166 passed in 1.76s",
+ "suite": [
+  "tests/test_check_evidence_counter_arity.py",
+  "tests/test_check_evidence_counter_cell_fill.py",
+  "tests/test_check_evidence_counter_owner.py",
+  "tests/test_check_evidence_counter_parameter.py",
+  "tests/test_check_evidence_counter_render.py",
+  "tests/test_check_evidence_counter_wiring.py",
+  "tests/test_check_evidence_arm_can_report.py",
+  "tests/test_check_evidence_arm_docstring_id.py",
+  "tests/test_check_evidence_arm_id_emission.py",
+  "tests/test_check_evidence_arm_id_ownership.py",
+  "tests/test_check_evidence_arm_independence.py",
+  "tests/test_check_evidence_basis_citations.py"
+ ],
+ "red_first": {
+  "base": "34098d0f",
+  "run": "红先是纯进程内的，不需要模型：`git show HEAD:scripts/check_evidence.py` 存成 `/tmp/red/ce_pre.py`，与工作树版本并排 import 后跑同一组夹具（`/tmp/red/red.py`）。pre-patch：一条 `b8_basis` 写 `same base, row 033005`、而 `ledger/033005.json` 是 `metrics/candidate/baseline` 全 null 的行 → findings `[]`、counts `[1, 1, 0]`（只查了存在性）；写 `measured 78.76 tok/s at cycle 025001` → findings `[]`、counts `[0, 0, 0]`（连存在性都没看）；写 `benchmarks/ledger/181004.json` → counts `[1, 1, 0]`、findings `[]`。post-patch 三条分别变成 1 条 `A113-basis-unit` ERROR（counts `[1, 1, 0, 1, 0, 1]`）、0 条但 counts 变 `[1, 1, 0, 0, 0, 0]`（时间线引用也不能指向不存在的行）、0 条且 counts `[1, 1, 0, 0, 0, 0]`（整路径不进单元断言）。",
+  "collected": "tests/test_check_evidence_basis_citations.py::test_a_row_that_holds_no_unit_cannot_be_a_provenance / test_a_timeline_reference_is_not_a_provenance_claim / test_a_full_path_is_not_a_provenance_claim / test_a_candidate_side_unit_alone_satisfies_the_claim（4 例）"
+ },
+ "note": "PYTHONDONTWRITEBYTECODE=1，`-p no:cacheprovider`。166 例 = 12 个文件的单次批量调用（counter 六例钉住本轮 counts 由 3 槽变 6 槽的装配、初始化与渲染是否一致；arm 五例钉住新 ERROR 臂的 id、文档串、发出点与独立性；`test_check_evidence_basis_citations.py` 16 例是本变量的直接覆盖，其中 4 例是本轮新增）。另有 `test_check_evidence_basis_citations.py` 单独一遍 `12 passed in 0.71s`（打补丁后、批量前）。整档扫描 `python scripts/check_evidence.py` 在改前/改后各跑一遍作为集成证明（各约 90 秒），两遍 `ERRORS: 0; WARNINGS: 566; RESULT: PASS`，stdout 只有计数行不同；写作后再跑一遍（含本轮产物、ledger 与 runbook 小节）是 `ERRORS: 0; WARNINGS: 567; RESULT: PASS`，唯一新增的是一条 `A221-trend-figure` advisory：`prelease_publish.py` 重渲染 `perf_trend.svg` 后，A221 把横轴标签的插值读成 `2.64`/`7.67`/`12.7` 而 ledger 持有 `3.0`/`8.0`/`13.0`（版本轴刻度插值，不是数据错），与本变量无关。"
+}
