@@ -612,7 +612,14 @@ def render_report(
         )
     best_itl = [r for r in ok if r.get("batch") == 1 and r.get("itl_p50_ms")]
     if best_itl:
-        add(f"- **单流 ITL p50**：`{_num(best_itl[0]['itl_p50_ms'], 2)} ms`（每 token 最快）")
+        # The bullet says 最快, so it must be the minimum of the rows it names,
+        # not the first one in summary.csv order: the first row is an accident of
+        # which scenarios ran and in what order, and reading it as the extreme
+        # overstated the headline (62.37 ms vs the true 56.37 ms) on the very
+        # page whose R1 detail derives min(itls) -- the artifact contradicted
+        # itself.  min() over the same filtered list is order-invariant.
+        fastest = min(best_itl, key=lambda r: r["itl_p50_ms"])
+        add(f"- **单流 ITL p50**：`{_num(fastest['itl_p50_ms'], 2)} ms`（每 token 最快）")
     s6_on = next((r for r in ok if str(r.get("scenario")) == "S6on"), None)
     s6_off = next((r for r in ok if str(r.get("scenario")) == "S6off"), None)
     if s6_on and s6_off and s6_on.get("ttft_p50_ms") and s6_off.get("ttft_p50_ms"):

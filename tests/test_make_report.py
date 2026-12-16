@@ -398,6 +398,31 @@ def test_render_report_uses_head_dim_from_env_for_kv_size():
 
 
 
+def test_headline_itl_is_the_minimum_batch1_row():
+    """The 最快 bullet must be the extreme of the rows it names, not row 0.
+
+    ``summary.csv`` order is an accident of which scenarios ran, so publishing
+    ``best_itl[0]`` overstated the headline on the same page whose R1 detail
+    derives ``min(itls)``.  Two assertions: the printed number is the minimum
+    (slow row first, the case the old selector could not pass) and the bullet is
+    invariant under row order.
+    """
+    slow = row(scenario="S2", batch=1, itl_p50_ms=71.7)
+    fast = row(scenario="S3", batch=1, itl_p50_ms=56.365)
+    report = mr.render_report([slow, fast], hw=HW, env=ENV)
+    bullet = next(l for l in report.splitlines() if "单流 ITL p50" in l)
+    assert "56.37" in bullet, bullet
+    assert "71.70" not in bullet, bullet
+
+    reversed_report = mr.render_report([fast, slow], hw=HW, env=ENV)
+    reversed_bullet = next(l for l in reversed_report.splitlines() if "单流 ITL p50" in l)
+    assert reversed_bullet == bullet
+
+    # And it must agree with the R1 derivation on the same page.
+    findings = mr.measured_findings([slow, fast], hw=HW, env=ENV)
+    assert "56 ms" in findings["R1"], findings["R1"]
+
+
 def test_render_report_includes_scenario_tables():
     rows = [
         row(scenario="S1", threads=8, batch=1, out_tok_s=2.0),
