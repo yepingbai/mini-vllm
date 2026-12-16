@@ -1,9 +1,9 @@
 {
- "generated_at": "2026-12-16T08:49:06+0800",
+ "generated_at": "2026-12-16T08:50:53+0800",
  "git": {
   "branch": "bench-dev-improved-075604-agent1",
-  "head_sha": "95232118",
-  "head_subject": "fix(dashboard): shrink and de-ring dots once the cycle axis gets crowded"
+  "head_sha": "cf13ee64",
+  "head_subject": "fix(server): refuse coerced prompt token ids instead of serving different ids"
  },
  "summary": {
   "cycles": 1250,
