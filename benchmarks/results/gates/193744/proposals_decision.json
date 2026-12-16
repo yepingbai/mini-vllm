@@ -1,0 +1,10 @@
+{
+ "approved": {
+  "cycle": "193744",
+  "id": "193744-k1-linear",
+  "note": "TL approved one of eight lanes: make _panel_plan row-aware (small-weight body panels 8 -> 32 at rows>=8, large-weight head panels 4 -> 32 at rows<8) so the LM head stop paying 4 panels on 1-row decode. Approved on the strength of lane k1's 27.7 -> 16.7 ms microbenchmark at M=8 and lane k5's rule-1 arithmetic; the gate then rejected the composite (see outcome in proposals.json)."
+ },
+ "filed": 8,
+ "record": "benchmarks/results/gates/193744/comparison.json",
+ "refuted": 4
+}

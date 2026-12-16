@@ -44530,3 +44530,47 @@ M-blind 语义——`gates/012114/lane-e/probe_layer_python.py:92` 就是两参�
 ② k7 证明面板环是内存中立的：bmm 输出 `rows*out` 个元素，与面板数无关（C=8/32 的 tile 只差 tile 内形状，
 峰值因 `linear.py:119` 的 reshape 拷贝是 2×，与 C 无关），所以这条改动不需要内存论证；
 ③ A322（A17 回落）现在**有数了**，可以直接做；④ `README.md:284` 的「15–90 秒」与实测 1441.28 s 不符（数已经有了，只差改）。
+
+### 7.451 周期 193744：把「提案」真的做成了门禁测量——三次成对 gate 全部不过，判定 rejected，而这一轮第一次拿到了 b8 的成对读数
+
+上一节（7.450）的结论是「row 相关面板计划只是提案，因为它没有成对测量」。这一轮把它落地并**烧了门禁**，
+所以本轮的价值不在于拿到一个绿点（没拿到），而在于把一个此前只有投影数的门（#3）第一次放进归档里做成了成对读数，
+并且用三次尝试把「这个效应有多大」钉到了一个可复算的区间。
+
+**改了什么**（单变量，commit `fb9f9f4d`，`mini_vllm/layers/linear.py`）：`_panel_plan(weight, bias, rows=None)` 变成行相关：
+小权重 body 在 `rows>=8` 用 32 面板（b8 decode），大权重（LM head）在 `rows<8` 用 `_BMM_PANELS_HEAD_SMALL=32`（b1 decode 的 1 行），
+`rows is None` 保留 M-blind 老契约（大权重 4 / 小权重 8，探针 `gates/012114/lane-e/probe_layer_python.py:92` 传两个参数），
+不能整除时回退（大 `%4` ⇒ 4，否则 8），缓存键扩成 `(data_ptr, bias is None, rows)`。
+五个测试文件同步重钉：`tests/test_linear_panel_dispatch_pin.py`（新增三个字面量 pin 与 `seen == {1: PANELS, 8: _BMM_PANELS_WIDE}`）、
+`tests/test_linear_layout.py`（两个 dict、forced-large 期待 `{1: HEAD_SMALL, 8: LARGE}`）、`tests/test_models.py:166`、
+`tests/test_lm_head_last_token.py:199/:205`、`tests/test_linear_panel_plan_cache.py`（六个键元组变 3 元组，strict xfail 仍失败）。
+定向套件 `37 passed, 1 xfailed in 3.17s`（`gates/193744/pytest.json`）。
+
+**三次门禁**（同一命令：`python scripts/run_gate.py --baseline-ref prerelease --candidate-repo . --model /data/home/lucasbai/models/Qwen3-0.6B --reps 1 --rounds 4 --accuracy --out benchmarks/results/gates/193744`；`baseline.sha=5b905199` 三次相同）：
+
+| # | candidate | 逐轮 index | 总 index | b8 比值中位 / 折算 | b1 比值中位 / 折算 | prefill 中位 | 结论 |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| 1 | `fb9f9f4d` | 0.9829 / 0.9824 / 0.9841 / 1.0308 | 1.0128 | 1.0534 / 1.0175 | 1.0342 / 1.0113 | 0.9285 | 不可用：三条 lane 还在写，prefill 两侧 CV 0.12–0.27 |
+| 2 | `fb9f9f4d` | 1.0802 / 1.0254 / 1.0389 / 0.9927 | 1.0368 | 1.0696 / **1.0227** | 1.0291 / 1.0096 | 0.9997 | 不可采纳：`candidate_worktree_dirty` ＋ 两个 baseline `ttft_cv` 0.119/0.090 |
+| 3 | `2a5c1f39` | 1.0307 / 0.9913 / 0.9971 / 1.0167 | 1.0107 | 1.0276 / 1.0091 | 1.0160 / 1.0053 | 0.9909 | 干净树、loadavg 8.4，仍不过：index 1.011<1.03 ＋ 四个 `ttft_cv` 0.081–0.091 |
+
+`accounting`：第 2 次的 1.0368 是本轮唯一一次「指数过 1.03」，也是唯一一次 b8 折算 index（1.0227）超过 CLOSED_DOORS #3 的 1.019，
+但它同时是唯一一次 dirty 树的读数。**这两件事不是巧合而是同一个缺口**：`run_gate.py` 会记 `candidate.sha`/`baseline.sha`，
+却没有任何 arm 比较它们（`:580` 取 dirty、`:718` 追加失败原因，除此之外唯一的树检查就是 dirty）；而 dirty 的原因是
+第 1 次的产物还躺在未跟踪状态。把「指数过线」和「读数可信」分成两个独立的红绿灯，是本轮对仪器最实际的一条反馈——
+如果只读 `perf_index`，这次会被写成一个绿门。第 3 次把两次尝试先 commit（`2a5c1f39`）再跑，才拿到干净读数，
+而干净读数回落到 1.0107，b8 折算 index 1.0091 < 1.019。合池 12 轮 b8 比值中位 1.0500 → 折算 1.0164 < 1.019：
+**#3、#5、#6 三行保持关闭**，勘误 K5-E2 已追加到 `docs/CLOSED_DOORS.md` 文末（`:394-400`，不插表，理由同 `:362`）。
+
+**没有跑第 4 次，这是判断不是遗漏**：三次总读数 1.0128 / 1.0368 / 1.0107 跨在 A/A 空分布（mean 1.008、sd 0.0121、带 0.9695–1.0290）上，
+合池效应约 1.02；继续重跑到 CV 与 index 同时过关，就是 CLOSED_DOORS 第 3/4 条禁止的「无新测量的重跑」，
+也是 `docs/RELEASE_STANDARD.md:189` 点名的「1.02 量级属噪声」。要拿到 1.03 的证据需要先把仪器的 ttft CV 压到 0.08 以下——
+本轮在 loadavg 8–16 的机器上做不到（三次共 18 个 ttft CV，12 个在 0.08–0.12）。
+
+**尚未解决的三个数**（留给后续轮，都已带证据、不需要再调研）：
+① 两次 `fb9f9f4d` 的 b8 读数（1.0534 / 1.0696 中位）是这条改动**第一次**的成对实测，方向与 lane k1 的微基准（27.7→16.7 ms）一致，
+但折算 index 1.0175/1.0227 只够「接近」1.019；若要把 #3 真正推过线，需要 b8 比值稳定 > 1.0581——本轮 12 轮里只有 2 轮到过；
+② 同一改动在 b1 上是**两个旋钮之和**（body 8→32 与 head 4→32 同时动），所以 b1 读数永远无法归属到 #5/#6；
+要重开这两行必须分别做 head-only / body-only 的成对测量；
+③ 第 3 次的四个 `ttft_cv` 0.081–0.091 全部**贴着** 0.08 门槛（最差 0.091），说明门禁的 ttft 采样密度（`--reps 1` ⇒ 每侧每轮 2 样本）
+是下一个该修的仪器问题，而不是再找一个 1% 的杠杆——这条写进待办（④「仪器」项），不与本轮结论混谈。

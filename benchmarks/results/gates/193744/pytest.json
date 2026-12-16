@@ -1,0 +1,13 @@
+{
+ "artifact": "benchmarks/results/gates/193744/pytest.json",
+ "command": "python -m pytest -q tests/test_linear_panel_dispatch_pin.py tests/test_linear_layout.py tests/test_linear_panel_plan_cache.py tests/test_lm_head_last_token.py tests/test_models.py",
+ "errors": 0,
+ "failed": 0,
+ "note": "The suite of record is every file that observes _panel_plan: the dispatch pin (literal constants + the row-dependent seen map), the layout tests (both dicts), the plan-cache test (the six 3-tuple keys, whose strict xfail must keep failing), the LM-head last-token test and tests/test_models.py's forced-large case. The full suite is not runnable inside a 10-minute window (recorded wall time 1441.28 s, docs/CYCLE_RUNBOOK.md section 7.449); the only runtime file touched is mini_vllm/layers/linear.py and these five files are the ones that pin it.",
+ "passed": 37,
+ "result": "37 passed, 1 xfailed in 3.17s",
+ "skipped": 0,
+ "suite_size": 38,
+ "summary": "37 passed, 1 xfailed in 3.17s",
+ "xfailed": 1
+}
