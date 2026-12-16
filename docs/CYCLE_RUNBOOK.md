@@ -43726,3 +43726,64 @@ A116（`check_evidence.py:29093` 起）只要求行存在，所以文档里 17 �
 
 **G. 记账更正。** 本轮 filed 从 7 条改为 **8 条**，`benchmarks/results/gates/141730/proposals.json` 重生成并重新发布；
 `decision=rejected` / `kind=no_gate` / `perf_index=null` / 版本未动，这些都不变（没有任何 accepted 单元，迟到 lane 也不改变这一点）。
+
+### 7.429 cycle 142900（timeout：提案阶段吃掉时间盒，六条 lane 归档、三条 viable 顺延）
+
+**A. 这一轮发生了什么。** 锁 14:29:00 取到、分支 `bench-dev-improved-142900-agent1`、base `d3a117db`，
+八条只读 lane 一条消息全部发出；到 T+6 盒子关时回来了六条（调度、linear、内存、方法学、正确性、发布工程），
+attention/KV 与采样两条仍在跑，按「未提交」记，不按「干净」记。**没有任何 lane 被批准、没有一个字节被编辑**，
+所以本轮按 `timeout` + `construction_timeout` 收尾（`RELEASE_STANDARD.md:361` 的对照：台账 `timeout`、产物 `rejected`）。
+原因写在前面：这轮的时间盒不是被施工吃掉的，是被**动员**吃掉的——上一轮提案阶段 4 分钟，这轮 10 分钟。
+
+**B. 六条 lane 的结论（都有数）。** ① 调度：用引擎自己的 trace hook（`llm_engine.py:144-167`）在 `bench_gate.py` 的
+精确配置上量，整个宿主帧（schedule_ms + postprocess_ms）是 b1 1573.018 ms 里的 **0.505 ms**、b8 5180.195 里的 **0.905**、
+prefill_512 2024.676 里的 **0.067**（0.0321% / 0.0175% / 0.0033%），全删上限 index **1.00018**；
+批组成本身也没有自由度：b8 的 8 条 prompt 在**一次** prefill 里吃进去，b8 decode 步只是 b1 步的 1.671 倍（121.344 / 72.626 ms），
+已经是权重流极限。② linear：M=1 head 的 bmm 12.538 ms = 49.6 GB/s，而同尺寸纯读 `torch.sum(w)` 是 10.925 ms = 57.0 GB/s，
+即已到读墙的 **86-87%**，剩下的 1.61 ms 只值 b1 步的 1.7%（index ≤ 1.0057）；M=8 head 18.935 ms = 131.5 GFLOP/s 对已归档的
+130 GFLOP/s sgemm 天花板，余量为零；P=8 对 b1 好（10.635 ms）但把 b8 打到 42.987 ms，作为单变量不成立（且就是已归档的 8/16 panel 行）。
+③ 内存：两条仍在计时路径上的分配都量了——`prepare_decode` 用 int32 建 `slot_mapping`/`mirror_index`，每层两次 `.to(torch.long)`
+共 56 次/步、每次 3.628 µs ⇒ **0.198 ms / 128.2 ms**（0.154%）；panel 路径的转置拷贝（b8 4.86 MB/步）隔离量 0.0693 ms，
+但交错对照的摆动小于这台机器的 ±25% 噪声，比它自己的误差棒还小。整条 lane 剩余项合计 ≤ 0.27 ms / 128.2 ms（index ~1.0007），
+低于 b8 的 ±3.1% MDE。④ 方法学：`README.md:6` 写「代码约 5.2k 行（含测试）」，实测 `mini_vllm`+`tests` 的 536 个 `.py` 共
+**81567 行**（引擎单独 6513 行），`git log --all -S '5.2k 行'` 只有建仓那次提交——**15.7 倍**的静态错话，且 checker 从不打开根 README
+（只读 `versions/vNNN/README.md`），所以修它对审计零影响。⑤ 正确性：调度器算了 `preemptions`（`scheduler.py:69/227`），
+`AsyncLLMEngine._refresh_stats`（`async_engine.py:390-398`）却从不复制它 ⇒ facade 的 `stats()` 里**整个键不存在**，
+`/metrics`（`api_server.py:579`）永久报 0；小模型复现：`num_kvcache_blocks=8`、`max_num_seqs=3`、三条 8-token prompt ⇒
+`facade.preemptions=<MISSING>` 而引擎真值 1；`num_kvcache_blocks=6` ⇒ `<MISSING>` 对 2（同时 `kv_cache_usage 0.0`、`free 6` 与真值一致，
+所以这是**丢键**，不是排队中那条 `_finish` 陈旧）。⑥ 发布工程：`make_trend.py` 的 `throughput()` docstring 说自己画的是
+`decode_tok_s`（TTFT 已排除）、`out_tok_s` 只是旧回退，可同一个调用传的是 `ylabel="output tok/s"`——轴名正是这份数据**拒绝**用的那个口径。
+把生成器跑到 scratch 目录，1257 轮渲染出的 `figs/perf_abs.svg` 与 `PERF_TREND.md` 与已提交版本逐字节相同（说明标签是活的、
+不是死代码），其中确有 `>output tok/s<`；后果是同一条 ledger `010008` 里 B8 基线画在 38.700（decode）而它自己的 `out_tok_s` 是 21.629，
+差 **79%**，足以把 0.968 的回归读成 1.73× 的胜利。
+
+**C. 为什么三条 viable 一个都没批。** ⑥ 与 ④ 都落在 T+6 / T+7，盒子已经关了：按第 7 条时间盒，此时只能停止施工、按 timeout 记账，
+不能用「反正还剩 20 分钟锁」把它拖成一条 T+10 的 accepted-adjacent 记录。⑤ 确实更严重，但它和排队中的
+`141730-p7-corr-finish-stale-gauges` 动的是**同一个函数**（`_refresh_stats`），而 `mini_vllm/engine/async_engine.py` 在
+`GATE_TIMED_ROOTS` 里 ⇒ 必须买真门禁窗口；正确做法是把这两条合成一次 `_refresh_stats` 改动、付一次窗口，而不是本轮仓促占掉它。
+
+**D. 下一窗口的顺序（按价值，按「改结论 > 改文档 > 加检查」）。** ① `142900-docs-perf-abs-axis-names-out-tok-s`
+（一个标签串 + 同一提交里重生成的 `perf_abs.svg`，并扩展现有 `tests/test_bench_trend_throughput_key.py` 抓 `ylabel`）；
+② `142900-meth-readme-loc-count`（`README.md:6` 一句真话，零门禁）；③ `141730-p8-docs-r4-warmup-ratio-literal`；
+④ `141730-p7-corr-finish-stale-gauges` + `142900-corr-facade-preemption-counter-dropped` 合成一次 `_refresh_stats`（付一次窗口）；
+⑤ `141730-p6-meth-a322-cited-construct`。本轮不提 KV：mirror（1.0278）与 paged scatter（1.0143）都已经量死。
+
+**E. 记账。** `decision=timeout`、`failure_reasons=["construction_timeout"]`、`kind=no_gate`、`perf_index=null`（不写 1.0）、
+版本未动（`ver=-`）、`main` 未动；filed **6**、approved **0**、viable-but-unapproved **3**；沿用 111851/164622 的 timeout 形状与
+115807…141730 的 pre-schema 键集（无 `cycle`、无 `test_suite`），因为本轮既没跑门禁也没跑全量套件。
+本轮**不跑**全量套件（135806 实测 1348.89 s，超出 30 分钟锁 TTL）；只跑审计与四文件文档套件。
+本轮真正的教训写在这里：动员阶段必须 **≤4 分钟**并在 T+4 硬收，否则一轮 10 分钟的循环会被八条 lane 的等待吃成 16 分钟——
+下次给每条 lane 的 prompt 明确的「T+4 必须写盘、宁可 viable:false」比事后按 timeout 记账便宜。
+
+**F. 两条迟到 lane 的归档（filed 6 → 8，decision 不变）。** g2/g5 在盒子关后 3 分钟才落盘，按第 7 条不施工、只归档：
+⑦ attention/KV 找到本 lane 唯一还在三个 case 上的成本——`prepare_decode` 用 int32 建 slot，而
+`_store_kvcache_torch`/`_store_kvcache_mirror` 在**每一层**都重新转一次 int64（n=1 时 0.0150→0.0274 ms，+83%），
+折 0.347 ms / 61.6 ms（b1，index 1.0019）与 0.767 ms / 100.2 ms（b8，1.0026），约为横杆的十分之一，也远在 MDE 之下；
+同法量出的 lane 上限：b1 attention+KV 2.51 ms = 步的 4.1%（**全删**也只有 index 1.0140），b8 8.50 ms 里 7.1 ms 是已关闭的 mirror 读；
+另外两条被排除：prefill 在新 prompt 上不从 paged cache gather（`block_tables` 只在 `cu_seqlens_k[-1] > cu_seqlens_q[-1]` 时设），
+`enable_gqa=True` 在本 torch 上可用，所以不存在静默的 `repeat_interleave` 双倍膨胀。
+⑧ 采样：整个 greedy 采样器（`sampler.py:167` 的裸 `logits.argmax`）在 M=8 是 0.2528 ms 对 128.2 ms 步 ⇒ index **1.000658**，差横杆 43 倍；
+而 detokenizer/stop 那一半在门禁下**根本不跑**——`bench_gate.py` 直接调 `add_request`/`step`，`IncrementalDetokenizer` 只在 `LLMEngine.generate` 里构造。
+它真正有价值的部分是字段审计：`CompletionRequest` 19 个、`ChatCompletionRequest` 25 个声明字段里，除四族已被拒绝的之外全部被消费，
+只剩 `logprobs`/`top_logprobs` 与 `response_format` 仍被静默吞掉；但两者都是**已登记的顺延**（`CLOSED_DOORS.md:383`、`CYCLE_RUNBOOK.md:43615`），
+且 `tests/test_api_server_echo_refused.py:95` 把当前形态钉成绿灯，改成 400 必须先改那条 pin ⇒ 交给下一窗口作决定，不算 refile。
