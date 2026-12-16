@@ -228,3 +228,63 @@ def test_the_owner_still_reads_its_own_kv_after_a_failed_step():
         "the mirror row no longer holds the owner's KV, so this step would attend "
         f"over another sequence's data (row0[0,0,0,0,0]={row0[0, 0, 0, 0, 0].item()})"
     )
+
+
+# --------------------------------------------------------------------------- #
+# Cycle 051002.  The two-pass split above made the rebuild pass "infallible" by
+# copying ``_rebuild_mirror_row``'s only *refusal* into the reserve pass -- but
+# that method does not refuse those cases, it **raises** on them: it delegates to
+# ``_gather_cached``, which raises on an all-negative prefix, on an id outside the
+# paged cache, and (via the assignment) on a table shorter than the prefix.  A
+# raise in the rebuild pass is the 045120 corruption with a different door: the
+# rows rebuilt before it are physically overwritten, the bookkeeping rolls back,
+# and the committed owner then skips its own mandatory rebuild.
+# --------------------------------------------------------------------------- #
+
+
+def _assert_committed(cyc, x, y, row0_expected):
+    import torch
+
+    assert cyc._mirror_plan is None
+    assert cyc._mirror_row_of == {x.seq_id: 0, y.seq_id: 1}
+    assert cyc._mirror_row_seq == [x, y]
+    assert cyc._mirror_filled == [16, 16]
+    row0 = _row_values(cyc, 0, 8)
+    assert torch.equal(row0, torch.full_like(row0, row0_expected)), (
+        "a failed step overwrote row 0 with the evictor's KV: the bookkeeping rolled "
+        f"back but the tensor did not (row0[0,0,0,0,0]={row0[0, 0, 0, 0, 0].item()})"
+    )
+
+
+def test_an_all_negative_prefix_bails_instead_of_raising():
+    """``_gather_cached`` raises on an empty id list; the plan must bail first."""
+    runner = _tensor_runner()
+    x, y = _seed_two_rows(runner)
+
+    # Z would take row 0 from X, and its first block is unallocated (-1).
+    z = _Seq(2, block_table=[-1, -1], cached=8, scheduled=8)
+    runner.plan_kv_mirror([z], is_prefill=True)
+
+    _assert_committed(runner, x, y, 7.0)
+
+
+def test_an_out_of_range_block_id_bails_instead_of_indexing():
+    """``k_cache[ids]`` raises for an id past the last block; bail first."""
+    runner = _tensor_runner()
+    x, y = _seed_two_rows(runner)
+
+    z = _Seq(2, block_table=[99, 98], cached=8, scheduled=8)
+    runner.plan_kv_mirror([z], is_prefill=True)
+
+    _assert_committed(runner, x, y, 7.0)
+
+
+def test_a_block_table_shorter_than_the_prefix_bails_instead_of_mismatching():
+    """A short table yields fewer gathered rows than ``start``; bail first."""
+    runner = _tensor_runner()
+    x, y = _seed_two_rows(runner)
+
+    z = _Seq(2, block_table=[6], cached=16, scheduled=1)
+    runner.plan_kv_mirror([z], is_prefill=True)
+
+    _assert_committed(runner, x, y, 7.0)

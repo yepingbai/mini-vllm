@@ -397,6 +397,33 @@ class ModelRunner:
                 self._mirror_row_seq[row] = None
                 self._mirror_filled[row] = 0
 
+    def _can_rebuild_mirror_row(self, seq: Sequence, start: int) -> bool:
+        """Whether ``_rebuild_mirror_row`` can copy ``[0, start)`` without raising.
+
+        The rebuild is a plain copy of the slots ``_gather_cached`` reads, so
+        this predicate has to mirror that gather's consumption exactly: the
+        first ``ceil(start / block_size)`` table entries, the negative entries
+        skipped, and the surviving ids used to index the paged cache.  Every way
+        the gather can fail has to be refused *here*, because the rebuild pass
+        runs after the rows are chosen and writes as it goes -- a raise there
+        would leave earlier rows holding foreign KV with no bookkeeping to say
+        so.  Being byte-equivalent also rules out over-refusal: a row this
+        accepts is one the gather would have accepted, and a row it refuses
+        degrades to the paged gather, which is correct on its own.
+        """
+        if start <= 0:
+            return True
+        table = seq.block_table
+        if not table:
+            return False
+        k_cache = self.kv_cache[0, 0]
+        block_size = k_cache.size(1)
+        num_blocks = (start + block_size - 1) // block_size
+        ids = [b for b in table[:num_blocks] if b >= 0]
+        if not ids or max(ids) >= k_cache.size(0):
+            return False
+        return len(ids) * block_size >= start
+
     def _rebuild_mirror_row(self, seq: Sequence, row: int, start: int) -> bool:
         """Copy ``[0, start)`` of ``seq`` out of the paged cache into ``row``.
 
@@ -484,23 +511,36 @@ class ModelRunner:
                 row_of[seq.seq_id] = row
                 row_seq[row] = seq
                 filled[row] = 0
-            if filled[row] != start and start > 0 and not seq.block_table:
-                # ``_rebuild_mirror_row`` refuses exactly this case and nothing
-                # else, so deciding it here makes the rebuild pass below
-                # infallible.  That matters because a rebuild *writes*: the
-                # bookkeeping shadows above made a failed plan a no-op for the
-                # state, but the rebuild used to run in this loop too, so a
-                # sequence that failed after an earlier one was rebuilt left that
-                # row physically overwritten while the committed plan still
-                # bound it to the previous owner (and ``filled[row] == start``
-                # then suppresses that owner's next mandatory rebuild, so it
-                # would read a stranger's KV).
+            if filled[row] != start and not self._can_rebuild_mirror_row(seq, start):
+                # Refuse *every* case the rebuild could raise on, not just the
+                # empty table: the rebuild pass below writes as it goes, so a
+                # raise there would leave earlier rows physically overwritten
+                # while the committed plan still bound them to their previous
+                # owners (and ``filled[row] == start`` would then suppress those
+                # owners' next mandatory rebuild, feeding SDPA a stranger's KV).
+                # ``_can_rebuild_mirror_row`` mirrors the gather's consumption
+                # exactly, so this bail also keeps the pass below infallible.
                 return
             pending.append((seq, row, start, end))
         # Every sequence is accepted; only now is it safe to touch the tensors.
+        rebuilt: list[int] = []
         for seq, row, start, end in pending:
             if filled[row] != start:
-                self._rebuild_mirror_row(seq, row, start)
+                if not self._rebuild_mirror_row(seq, row, start):
+                    # Unreachable while the predicate above mirrors the gather.
+                    # If a future gather gains a refusal mode, the rows written
+                    # by this pass hold another sequence's KV, so unbind them
+                    # from their committed owners instead of leaving a stale
+                    # ``filled[row] == start`` that would suppress the rebuild
+                    # they need.
+                    for done_row in rebuilt:
+                        owner = self._mirror_row_seq[done_row]
+                        if owner is not None:
+                            self._mirror_row_of.pop(owner.seq_id, None)
+                        self._mirror_row_seq[done_row] = None
+                        self._mirror_filled[done_row] = 0
+                    return
+                rebuilt.append(row)
             filled[row] = end
             last_use[row] = step
             plan[seq.seq_id] = (row, start, end)
