@@ -43311,3 +43311,131 @@ A319 的 `measurement_only_change` 这一轮**不申领**：它只授权 `benchm
 - **整轮套件没跑**：135806 的全量读数是 `5146 passed, 1 xfailed … 1348.89s`，远超 30 分钟锁 TTL。所以照旧**主动选择** pre-schema 形状（`schema_version 1`、无 `cycle` 键、无 `test_suite` 键、无 `pytest.json`），让 A3/A5/A7 的 era 检查保持关闭，而不是去声称一个不存在的 `pytest.json`。这是披露，不是遗漏。
 - 版本：没有 accepted 行，`prelease_publish.py --run-id 123423` 不冻新快照，`versions/` 仍是 11 个（v011），`ver=-`；`cycles` 从 1250 涨到 1251。
 - `changed_files` 一条：`tests/test_kv_mirror_alloc.py`；`timed_path_untouched=true` 是对着 `git diff --name-only 21561e53..HEAD` 现看的。
+
+### 7.423 cycle 124836（no_gate：`include_usage` 的流只在末帧带 `usage`，其余帧把键整个省掉，而一条绿测试正好把「省掉」钉住了）
+
+**结论**：本轮**没有**任何可认证的性能候选，四条性能车道同样用算术把自家天花板算在横杆之下；批准的是一笔**零 tok/s**
+的契约修复——开 `stream_options.include_usage` 之后，OpenAI 的形状是「整请求一个 usage chunk（`choices == []`）+ 其余
+每个 chunk 都带 `usage` 键且为 `null`」，而两条流式构造器把所有非末帧的这个键**整个省掉**，客户端用 `chunk["usage"]`
+逐帧读就在第一个 token 上 `KeyError`；更糟的是 `tests/test_api_server.py:526` 当时用 `assert all("usage" not in c …)`
+把这个缺失**钉成绿**，而同一个测试的 docstring 写的正是「必须符合 OpenAI 形状」——绿测试钉的是它自己声称的反面。
+
+#### 7.423.A 七条车道的算术（都是本次现算，不是转抄）
+
+- **p1 调度/批处理**：整条可删的宿主表面仍是 `schedule 0.013 ms + postprocess 0.031 ms = 0.044 ms`，对 128.2 ms 的 b8 步
+  占 0.034%，联合 `perf_index` 1.00035；即便拿档案里最宽松的车道天花板 1.00601，也还差 1.0238 倍。门禁本身的几何决定了
+  per-token 块哈希结构性为零（`scripts/run_gate.py:475` 关掉前缀缓存 + 32 token 块 vs 16 `max_tokens`），所以这条车道没有
+  可换成 tok/s 的活儿。abstain。
+- **p2 注意力/KV**：把 b8 步里那 28.1 ms「未定价的非线性余量」在树内**彻底分解**了，不是发现新机会而是关掉它：
+  `benchmarks/results/gates/071007/b8_breakdown.json` 的逐叶计时（每步 113 次 RMSNorm、28 次 RoPE、28 次 Attention）
+  按单一 1.645 ms 的 Attention 差量 rebase 到 99.69 ms 锚点上（那笔差量就是 172002 的 mirror 读），拆成
+  Attention 11.54（41.1%）/ RMSNorm 6.63（23.6%）/ RoPE 3.53（12.6%）/ Silu 1.97（7.0%）/ sampler+embed 0.39（1.4%）/
+  未归因 4.05（14.4%）；四个已定价的 linear+head 类求和 71.541，把简报里的 71.55 复现到 0.01 ms——这正是 rebase 可信的理由。
+  横杆要 4.52 ms = 这个池子的 16.1%，可识别可删清单是 3.14 ms，其中 2.643 是**早已登记并顺延**的 mirror append，所以本轮
+  在册的余量只有 0.5 ms（`r_b8` 1.0050，指数 +0.0017），最宽松乘积 1.0510 < 1.0927（指数 1.0167）。把池子删掉 100%
+  （物理上不可能，那是 layernorm/rope/silu/softmax）也只给 `r_b8` 1.3935，这反过来证明横杆被卡住的原因是**池子里没有可删的
+  活儿**，不是池子不够大。那 4.05 ms 未归因是**仪器缺陷**（`benchmarks/step_profile.py:84` 的 `steps=2` 硬编码；
+  `benchmarks/bench_gate.py` 的 decode 窗口从来没喂给 profiler），是下一步该修仪器、不是该改引擎的理由。
+- **p3 linear/GEMM**：顺手把档案里 93–104% 那句话验实了——那个带子就是 `[129.6, 145]/139.2 = [0.931, 1.042]`，b8 的
+  linear+head 在 M=8 平台的 93.1%，另一档 104.2%，两个数把平台值夹在中间。反推工作量
+  `71.55 ms × 129.6 GFLOP/s = 9.27 GFLOP`，平台时间 66.62 ms，所以位精确的绝对天花板是 **4.93 ms**（简报的 4.52 ms 是同一
+  表达式在报告精度下的取值，差 0.6%，结论相同）。`9.27/2.38 = 3.90 FLOP/byte` 对着 1.99 FLOP/byte 的机器平衡点，b8 是
+  **算力受限**（2.38 GB 的流只要 66.6 ms 里的约 34 ms），所以这 4.93 ms 全在 BLAS skinny-GEMM 的尾巴里；能伸进去的杠杆
+  档案里全试过并否掉了（panel 行 3/5/6、packed 行 4 与 200739、transpose 行 7、oneDNN 与线程数 行 3/16 → 0.9206、
+  合并 decode 派发 行 14 → 更慢、layout 门 204426 → 1.0099），已发表的最好合法乘积 1.0239 对着 1.0225 的字节地板。
+  b1 则是**带宽受限**，那 2.88 ms 恰好等于 `2.38 GB × (1/0.0648 − 1/0.0703)`，即从实测 ~64.8 GB/s 到 67.5–70.3 GB/s 墙顶
+  的距离——是硬件不是代码。位精确把 9.27 GFLOP 和 2.38 GB 同时钉死，所以合法改动一分都动不了。
+- **p4 内存/分配器**：确认而非提议。123423 的 KV head 几何落地（16 → 8 头、`458_752 → 229_376 B`/行 token、
+  `70 → 35.0 MiB`/行）已经在分支上，树里旧 16 头字面量扫干净了（只有被 gitignore 的 `.orchestrator/` 里 8 份陈年提案
+  还写着 16，那条路任何提交都到不了）；mirror 几何已在 b8 最优点上，还留 0.57 行松弛，两个方向的局部导数都是零，
+  所以这条车道在计时路径里没有分配器活儿可做。
+- **p6 方法学**：候选 A（`benchmarks/make_report.py:623` 与同文件 `:930` 的 `_pick()` 用「CSV 顺序第一个匹配」选 S6 行）
+  在今天的字节上**没有红面**——`benchmarks/results/summary.csv` 只有一行 `S6on`，修它一个字节的产物都不变，红测只能靠
+  在仓库外造一份合成的 CSV，所以正确地拒了它；改交候选 B（见 7.423.C 第 1 条）。
+- **p7 正确性**：本轮批准的那一笔，见 7.423.B。
+- **p8 发布工程**：`docs/RELEASE_STANDARD.md:430` 用现在时写着「今天数 `benchmarks/ledger/*.json` 是 772 轮」，而盘上是
+  1251 个（772 是 `PERF_TREND` #772 `014129` 那轮的编号），可行但只是一行散文，顺延（见 7.423.C 第 2 条）。
+- **p5 采样/分词**：身体确实被硬化了——54 组 `top_k`/`top_p`/`temperature`/批内位置组合（含穿插的 greedy 行）下种子
+  采样 0 个不一致，所以批内独立性不是漏洞；漏洞在一层之上的**线上**：`echo: true` 打进 `POST /v1/completions`
+  照样 200，而 `choices[0].text` 里没有 prompt（`'w64 w65 w78 w14'`，has_prompt False），因为 `CompletionRequest` 是
+  `extra='allow'` 而 `echo` 根本没声明、被静默丢掉；`logprobs: 3` 同样是 200 + `null`。这条**红面已经跑出来了**，但交件
+  在 13:01 才到归档、晚于本轮批准点，所以顺延成本轮队列头（见 7.423.C 第 0 条），不在本轮重开。
+
+横杆的算术没变：`r_b1*r_b8 >= 1.03³ = 1.092727`（`r_pre ~= 1`），即两个 decode 用例各要 4.54%。**连续四轮**
+（115807、121604、123423、124836）都是这个局面：每条车道自己的天花板（本轮最宽的是 p3 的 4.93 ms b8 + 2.88 ms b1，
+折成乘积仍不到 1.03）都落在实测 A/A 空带 0.97–1.03（sd 1.75pp）之内，所以不烧门禁、不重跑基准档，按规矩记
+`kind=no_gate`、`decision=rejected`、`perf_index=null`（`null` 是「未测量」，不是「1.0 的持平」）。
+
+#### 7.423.B 批准的那一笔：`124836-p7-corr-usage-null-omitted`
+
+- **缺陷在今天的字节上**：`mini_vllm/server/api_server.py:645-647`（completions 的 `_stream_completions`）与
+  `mini_vllm/server/api_server.py:758-760`（chat 的 `chunk()` 帮助函数）在 `include_usage` 为真时只给末帧挂 usage 对象，
+  前面每一帧连键都没有。车道交的**逐字 SSE 抓包**（tiny 模型、chat、`include_usage`、`max_tokens=2`、`temperature=0`）
+  是 4 帧、usage 键有无 `[False, False, False, True]`，`/v1/completions` 同样；同一请求的非流式 usage 是完整 dict，
+  所以差别只在**形状**，账目本来是对的。
+- **改的是同一个变量**：两处非末帧在 `include_usage` 为真时补 `"usage": None`；**没开 `include_usage` 的流一个字节都不变**
+  （键仍然完全不存在），这条由新文件的第三条测试单独钉住。原先钉反面的四处断言改成按**值**判断：
+  `tests/test_api_server.py:526-531` 改成 `c.get("usage") is None` **且**要求键存在；
+  `tests/test_api_server_fatal_stream.py:236`、同文件 `:258`、同文件 `:303` 的 `"usage" in event` 改成
+  `event.get("usage") is not None`——死引擎不许开票，但可以发 `null`，语义没被放松。
+- **红面**：新增 `tests/test_api_server_stream_usage_null.py`，在**未改的源码**上先跑——3 条里 2 条红（chat 与 completions，
+  报错直接列出缺失的键集合）＋1 条绿对照（不开 `include_usage` 时键仍然缺席），0.74 s。补丁后 3 条全绿；
+  改源码后立刻回跑邻域，`tests/test_api_server_fatal_stream.py:236` 先红——那正好证明这条断言原本写的是「键不存在」
+  而不是「没开票」，改成值判断后才对。
+- 邻域：`tests/test_api_server_stream_usage_null.py` + `tests/test_api_server.py` = **40 passed in 1.86s**；
+  再加 `tests/test_api_server_fatal_stream.py`、`tests/test_api_server_error_envelope.py`、
+  `tests/test_api_server_router_envelope.py`、`tests/test_api_server_gather_abort.py`、
+  `tests/test_api_server_public_paths.py` 共 **73 passed in 4.41s**。
+- **为什么这一笔而不是另外两条可行的**：p6 的链长（`——N 版`）是真红，但修点在**校验器自己**身上，会永久把披露的警告总数
+  从 529 抬到 532，而且必须新开一条 WARN 臂——折进 `_a13_readme_drift` 会把 3 条咨询变成 3 条无法基线化的 ERROR 并翻 FAIL
+  （`scripts/evidence_baseline.json` 只收校验器存在之前就有的硬发现），这比窗口里剩下的时间要多；p8 只是一行散文的数。
+  契约缺陷是唯一**客户端会踩到**的，也是唯一在未触碰字节上就有红面、不需要造合成夹具的。
+- `changed_files` 四条：`mini_vllm/server/api_server.py`、`tests/test_api_server.py`、
+  `tests/test_api_server_fatal_stream.py`、`tests/test_api_server_stream_usage_null.py`。
+  `timed_path_untouched=true` 是对着 `benchmarks/bench_gate.py:66` 现看的——它只 `import` `LLMEngine` 与 `SamplingParams`，
+  从头到尾不 import `mini_vllm.server.api_server`，两条流的构造器只有 HTTP 客户端要流式时才执行，所以门禁跑不到一个字节的
+  改动；两个 decode 比值都是 `cand.primary_tok_s/base.primary_tok_s`（`scripts/run_gate.py:451-455`）在 `bench_gate` 窗口上
+  取的，`perf_index` 按构造不变。记录里写 `null` 而不是 1.0，因为本轮没有测量。
+- 台账里同步把 `docs/CLOSED_DOORS.md` 那条「流式 `include_usage` 记账错误」加了一条 **2026-12-16 跟补**：142146 只修了
+  记账、没修键的有无，并把四个文件的落地 sha256 写进去，同时点明上面那对 142146 的摘要是**历史快照**、别再当 HEAD 读。
+
+#### 7.423.C 顺延七条（都可行、都零 tok/s，按下一轮优先级排）
+
+0. `124836-p5-samp-echo-drop`：`echo` 是**声明都没声明**的字段（`mini_vllm/server/protocol.py` 的 `CompletionRequest`
+   是 `extra='allow'`），所以 `echo=true` 被静默丢掉、返回 200 且 body 里没有 prompt；`logprobs: 3` 同样 200 + `null`。
+   红断言已经执行过（`AssertionError: echo=true silently dropped: status=200 text='w64 w65 w78 w14'`）。修法要先做决定：
+   声明 `echo: bool = False` 然后**要么 400 拒绝、要么真的把解码后的 prompt 拼进 `choices[i].text` 与流的首帧**，
+   两选一；这是本轮队列里唯一「客户端拿到的 body 看起来完整、其实少了一半」的那条，所以排第一。
+1. `124836-p6-meth-chainlen`：`versions/v009`、`v010`、`v011` 三个冻结 README 的累计行都写 `——8 版`，而
+   `benchmarks/results/versions/index.json` 里已接受的链是 11 版；而且每个 bundle 的累计值都正好等于 index.json 前 N 个
+   `perf_index` 的乘积（N=1 → 1.096917 … N=11 → 2.8371683108159402，与 `v011/manifest.json` 一致到 1e-12），所以 N 唯一可定，
+   8 是**可证伪的错**。修法必须是新开一条 **WARN** 臂（折进 A13 会变 ERROR，见 7.423.B 末段），加完审计从 529 到 532、
+   仍然 PASS，`evidence_baseline.json` 不用加任何条目（警告从不入基线）。
+2. `124836-p8-rel-772-round-live-count`：`docs/RELEASE_STANDARD.md:430` 那个现在时的轮数（772）对盘上 1251 个台账文件；
+   建议下一轮直接把它锚成带日期的测量值，而不是再写一个会过期的现在时数。
+3. `123423-p8-rel-1`：A13/A215 把累计行重算了标签、乘积与 `CHAIN_NOTE`，但**停在乘号上**，`——N 版` 这个链长从来没人读。
+   和第 1 条是同一个洞的两半，可以一起做。
+4. `123423-p6-meth-s6-prefix-cache-first-row-selector`：仍是**惰性**缺陷（`benchmarks/results/summary.csv` 只有一行 `S6on`），
+   所以任何红测都得造合成 CSV；要落地请连它的测试一起设计，别把它当成今天的真红。
+5. `123423-p7-corr-abort-stats-stale`：中途 abort 之后 `stats()` / `GET /metrics` 仍报 `running=1`、`62/64` 空闲块，直到后面
+   某个正常请求走一步才刷新；修点在 `mini_vllm/engine/async_engine.py`，属计时路径成员，得配门禁。
+6. `123423-p2-kv-lone-prefill-mirror-write`：单序列 prefill 仍往 mirror 追加 28.0 MiB（`2*28*8*128*4 × 128`）的死写，
+   补丁是一个谓词（`mini_vllm/engine/model_runner.py:433` 的 `if not is_prefill and len(seqs) < 2` 那个守卫），
+   但 `scripts/run_gate.py:451-455` 把 prefill 从两个 decode 比值里排除，所以对横杆值 0。
+
+#### 7.423.D 最终字节上的文档组与审计
+
+- 文档组：`pytest -q tests/test_check_evidence.py tests/test_check_evidence_doc_links.py
+  tests/test_check_evidence_document_references.py tests/test_check_evidence_markdown_table.py`，日志
+  `/data/home/lucasbai/dsh_output/cycle-124836/logs/doc_quartet.txt`。
+- 审计：`python scripts/check_evidence.py` 在**最终字节**上，日志
+  `/data/home/lucasbai/dsh_output/cycle-124836/logs/audit_final.txt`。本轮自己踩了两条新警告并修回：CLOSED_DOORS 里把新
+  测试的引用区间写成 `:99-109`（文件只有 108 行），同时吃到 `A116-code-line-citation` 与 `A54-citation-out-of-range` 各一条，
+  改成 `:94-108` 后总数回到 529、`RESULT: PASS`、退出码 0。
+- **整轮套件没跑**：135806 的全量读数是 `5146 passed, 1 xfailed … 1348.89s`，远超 30 分钟锁 TTL。所以照旧**主动选择**
+  pre-schema 的 `no_gate` 记录形状（`schema_version 1`、无 `cycle`、无 `test_suite`）：A3/A5/A7 的纪年检查因此关着，
+  记录也就不能声称有一份它没有的 `pytest.json` 或全量通过数；这里每个数字要么是冻结的版本值（`b8_tok_s`），要么是
+  带命令的范围测量。
+- 版本：没有 accepted 行，`prelease_publish.py --run-id 124836` 不冻新快照，`versions/` 仍是 11 个（v011），`ver=-`；
+  `cycles` 从 1251 涨到 1252，#1252 记 `rejected · perf_index —`；`accepted 11 · measured 1182 · 累计 2.837×` 不变。
+- 分支：`bench-dev-improved-124836-agent1` → `--no-ff` 合并进 `prerelease`（`f0b71fca`），`main` 未动（仍是 `882232ae`）。

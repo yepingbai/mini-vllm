@@ -203,7 +203,7 @@ ceiling 写成"该 case 比值 / 折算 index"；`*` 表示由实测差值算出
     修法：`mini_vllm/server/api_server.py:645-647`（completions）与
     `mini_vllm/server/api_server.py:758-760`（chat 的 `chunk()` 帮助函数）在 `include_usage` 为真时
     给非末帧补 `"usage": None`；**未开 include_usage 的流一个字节都不变**（键仍然完全不存在），
-    这条由 `tests/test_api_server_stream_usage_null.py:99-109` 单独钉住。
+    这条由 `tests/test_api_server_stream_usage_null.py:94-108` 单独钉住。
     原先钉反面的三处断言改成按**值**判断：`tests/test_api_server.py:526-531` 改成
     `c.get("usage") is None` 且要求键存在；`tests/test_api_server_fatal_stream.py:236`、`:258` 与
     `:303` 的 `"usage" in event` 改成 `event.get("usage") is not None`——死引擎不许开票，但可以发
