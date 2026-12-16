@@ -43479,3 +43479,48 @@ A13 的 `_a13_readme_drift` 与 `_A215_CUM` 都停在乘号；**不可**折进 `
 **E. 记账。** 版本没动（无 accepted 行 ⇒ `prelease_publish.py --run-id 130743` 不冻新快照，`versions/` 仍 11 个，`ver=-`）；
 `decision=rejected`、`kind=no_gate`、`perf_index=null`（**不是** 1.0——null 表示未测量，1.0 表示有人测到了持平）；
 `main` 未动。`b8_tok_s` 用的是 v011 manifest 里的冻结值 78.7643590802359，并写明「未在本分支重测」。
+
+### 7.425 cycle 132118（no_gate：新 WARN 臂 A321——快照 README 的 `——N 版` 必须数它自己乘的链）
+
+**A. 本轮形状。** 八条 lane 派出，七条按时交付（`p1/p2/p4/p5/p6/p7/p8`；`p3-linear` 一声不响，按未交付计，不补位也不编造），
+TL 只批**一条**：`132118-p6-meth-a320-readme-chain-length`。批它的理由与前几轮同构：(i) 它说的缺陷在今日字节上真的红（3 条）；
+(ii) 改的 `scripts/check_evidence.py` 完全不在计时路径上（`benchmarks/bench_gate.py:66` 的 AST 只有一个 `mini_vllm` 的 `ImportFrom`，
+名字为 `['LLMEngine','SamplingParams']`），因此记 `no_gate` 而不烧一个 gate 窗口。
+
+**B. 唯一变量与新臂。** 新增一条 **WARN** 臂 `A321-readme-chain-length`（`scripts/check_evidence.py` 的
+`check_readme_chain_length(rep, paths, rcl_counts=None)`，插在 `check_cumulative_chain` 与 `check_new_tests_changed` 之间），
+读 `benchmarks/results/versions/index.json` 的 `versions` 列表拿 1-based 秩，再看每个 `vNNN/README.md` 里 `累计…——N 版` 的 `N`，两者不等就报警。
+今天恰好 3 条：v009（秩 9）、v010（秩 10）、v011（秩 11）都还印着 `——8 版`，而它们的累计分别是 9/10/11 个因子连乘（v011 = 2.837168）；
+v001–v008 根本没有这个记号，**必须 skip 而不是报警**（否则 WARNINGS 会从 532 变 540）。计数三元组实测 `[3, 0, 3]`。
+**ID 冲突**：`docs/CYCLE_RUNBOOK.md` 早就把 `A320` 这个号留给了另一条反复顺延的台账行形状臂（`:42875` 起十处），
+所以本轮落地的号是 **A321**（今日代码/文档/基准三处 `grep A321` 全空），不是提案里写的 A320——同号两臂是记者的错，换个空号是最便宜的修法。
+刻意**不**折进 `_a13_readme_drift`：那条发 ERROR，会把 3 条建议变成 3 条无法 baseline 的 ERROR 并把 `RESULT` 翻成 `FAIL`；
+`scripts/evidence_baseline.json` **不需要**任何条目（warning 从不 baseline，`WARNINGS = len(rep) - len(hard)`，`known` 仍是 `[]`），
+落地上验一遍 `git status --porcelain scripts/evidence_baseline.json` 为空。
+
+**C. 为什么又是 no_gate（第六轮）。** 四条性能 lane 又都把自己的天花板算在横杆以下：
+p1 调度器无打包余量（b1 与 b8 同时要 ~14.2% 才够）；p2 把 b8 步里 11.54 ms 的 Attention 行项做叶子分解——**不能分解**（`071007` 只有一个包裹数，
+`135001-r2` 的 aten 剖面把 1024 token 的 prefill 混进 decode 窗口、把线性 panel 的 `bmm` 1080 ms 归进 attention、`steps=2` 与 1792 次 `index_copy_` 相差 8 倍），
+但边界已经够用：mask 叶 = 0（`context_lens` 均匀 ⇒ `is_causal`，无 `key_mask`）、读数 gather 叶 = 0（b8 上 mirror 切片是活的，见已接受的 172002）、
+Python 每层 ≤ 0.0285 ms（214357），只剩 SDPA 数学与强制的 KV 写，fp32 逐位一致（12/12）下都不可删 ⇒ 可删库存 ≤ 0.3 ms / 99.69 ms ⇒ index ≤ 1.003；
+p4 内存复核了「重复权重读」已被 `gates/115006` 排除（2× head 读会要求 75.6 GB/s，而墙是 67.5 GB/s；`qwen3.py:170` 的 tied head 是 `.data` 重绑，
+440.40 M + 155.58 M = 2.3839 GB 恰好），新找到的唯一缺陷是 `ParallelLMHead.forward` 少了 `_linear_cache`，≤ 0.01%；
+p5 采样 lane 量出 `suffix`/`best_of`/`logit_bias`/`presence_penalty` 四个未声明 extra 今天全是 200 且文本逐字节相同，
+其中只有 `suffix`（FIM 插入语义）是真静默错值，`best_of` 不改变返回分布、属 `presence_penalty` 同类 ⇒ 顺延成后续单元。
+判据仍是 `perf_index=(r_b1·r_b8·r_pre)^(1/3)`（`scripts/run_gate.py:418`），1.03 要乘积 ≥ 1.092727；本轮最高报价 1.003，连 A/A 空带 0.97–1.03 的下沿都没到。
+
+**D. 顺延（按记录偏好排序）。** ① `132118-p5-samp-suffix-refused`（`suffix` 非空 ⇒ typed 400，与 130743 的 echo 同一形态：
+`CompletionRequest` 只**声明** `suffix` 以便拒绝，`_LENIENT`/`extra='allow'` 不动，`best_of`/`logit_bias`/`presence_penalty` 保持 200，
+`suffix` 缺键/`''` 保持逐字节相同的 200；落地时 `docs/CLOSED_DOORS.md:370` 那段「leniency 是承重」要加一句区分「声明字段并拒绝无法履行的值」≠ `forbid`）；
+② `132118-p7-corr-abort-refresh-stats`（abort 后 `stats()` 仍 `running=1`、`free blocks 62/64`，红的实测断言已抄在提案里；
+改 `mini_vllm/engine/async_engine.py` 是计时路径文件 ⇒ 真上岸要一个真 gate）；
+③ `132118-p8-docs-01`（`docs/RELEASE_STANDARD.md:294-295` 的 69 份→今 71、`:485-487` 的 744 份→今 1177 份 `gate.json`+`no_gate.json`、
+「今天合计 490 份」→197+509=706；刻意做成**零净行数**的改动，这样 `:430`/`:495` 的行号不动）；
+④ 仍开着的 `123423-p8-rel-1`（A13/A215 停在乘号）、`123423-p6-meth-s6-prefix-cache-first-row-selector`（潜在：`summary.csv` 只有一行 `S6on`）、
+`123423-p7-corr-abort-stats-stale`、`123423-p2-kv-lone-prefill-mirror-write`（真死写 3.2 ms，gate 给 0 分）。
+
+**E. 记账。** 版本没动（没有 accepted 行 ⇒ `prelease_publish.py --run-id 132118` 不冻新快照，`versions/` 仍 11 个 v001–v011，`ver=-`）；
+`decision=rejected`、`kind=no_gate`、`perf_index=null`（**不是** 1.0——null 表示未测量，1.0 表示有人测到了持平）；
+`b8_tok_s` 用 v011 manifest 的冻结值 78.7643590802359 并写明「未在本分支重测」；`main` 未动（仍是 `882232ae`）。
+整轮**不跑**全量套件（135806 实测 1348.89 s，超出 30 分钟锁 TTL），所以照旧用 pre-schema 的 `no_gate` 形状（无 `cycle`、无 `test_suite`），
+A3/A5/A7 的纪年检查因此关着，记录也就不声称有一份它没有的 `pytest.json`。

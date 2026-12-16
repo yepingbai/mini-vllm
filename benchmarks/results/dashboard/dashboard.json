@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-16T13:15:42+0800",
+ "generated_at": "2026-12-16T13:26:34+0800",
  "git": {
-  "branch": "bench-dev-improved-130743-agent1",
-  "head_sha": "49279a0a",
-  "head_subject": "chore(cycle): record 124836 as no_gate (include_usage SSE chunks carry usage:null)"
+  "branch": "bench-dev-improved-132118-agent1",
+  "head_sha": "95e4b73c",
+  "head_subject": "Merge branch 'bench-dev-improved-130743-agent1': refuse echo=true with a typed 400 (no_gate, cycle 130743)"
  },
  "summary": {
-  "cycles": 1253,
+  "cycles": 1254,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 1.0995477010754384,
@@ -15047,6 +15047,18 @@
    "n": 1253,
    "run_id": "130743",
    "created_at": "2026-12-16T13:15:11+0800",
+   "decision": "rejected",
+   "perf_index": null,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 1254,
+   "run_id": "132118",
+   "created_at": "2026-12-16T13:26:30+0800",
    "decision": "rejected",
    "perf_index": null,
    "cumulative": 2.8371683108159402,
