@@ -1,0 +1,67 @@
+{
+ "schema_version": 1,
+ "kind": "no_gate",
+ "cycle": "071101",
+ "agent": "agent1",
+ "branch": "bench-dev-improved-071101-agent1",
+ "base_sha": "eba059f41c3c6fb1e1b993d35dcacd4057577837",
+ "decision": "rejected",
+ "passed": false,
+ "reason": "no_gate: 本轮批准并落地的是 `065430` 交付后留下的唯一一条活体假阳性——`A221` 的横轴标定。它用两个刻度标签（`500`@270.4、`1k`@479.1）插值再外推，两个标签都按 0.1 px 打印，误差预算 0.40 cycle 对一条裸 0.3 的容差，于是已交付的 `perf_trend.svg` 里第 3/8/13 行被读成 2.64/7.67/12.7 而 ledger 持有 3/8/13，尽管三个点就画在 62+(i-1)*542/1298 px 上。修法把标定量换成图框两端（62 与 604，是首末 cycle 的精确像），刻度标签降级为 1 行以内的一致性校验、原插值留作 fallback；这不是性能变量，perf 中性，所以没有烧门禁。八条 lane 把剩下的空间标完：y1 的 `_assert_pristine` 是同类假阴性（补丁只碰测试文件，8 例变 10 例，红先 4 failed/17 passed）；y2 的六处现在时活体计数已逐条对着作者提交核过，只差六个时态词；y4 的 A113 整路径形式可把 434 条来源引用放宽到 505 条、0 条新发现；y5 证到基线 worktree 只买到 +0.73pp 的等价膨胀而判定力增益 0.00pp；y6 的 README 仍写 5253 而实际收 5265；y7 证到 `065430` 自己交付的产物引用的 `ffdb12ef` 不是 `origin/prerelease` 的祖先；y8 复测 B8 中位 80.152（+1.76%，仍在 78.764 空带内）。跨过 1.03 只剩结构改动，而快路（量化、bf16）被 `RELEASE_STANDARD.md:108` 的 token-identical fp32 贪心钉死。",
+ "failure_reasons": [],
+ "tl_approval": "APPROVED:071101-y3",
+ "tl_signoff": "REJECTED",
+ "tl_approved": true,
+ "tl_proposal_id": "071101-y3",
+ "approved_proposal": "071101-y3",
+ "one_variable": "「横轴到底从哪儿读」这一个判定：`px -> cycle` 的标定量从两个刻度标签的两点外推，换成图框的两端（行 1 -> 左框、行 N -> 右框），刻度标签降级为 1 行以内的一致性交叉校验、原插值留作 fallback。不改容差、不改绘制、不改任何一个数字、不新增基线条目、不改其它任何一条检查的语义。",
+ "proposals": {
+  "filed": [
+   "071101-y1",
+   "071101-y2",
+   "071101-y3",
+   "071101-y4",
+   "071101-y5",
+   "071101-y6",
+   "071101-y7",
+   "071101-y8"
+  ],
+  "approved": "071101-y3",
+  "record": "benchmarks/results/gates/071101/proposals_decision.json"
+ },
+ "rounds": 0,
+ "perf_index": 1.0,
+ "b8_tok_s": 78.7643590802359,
+ "b8_basis": "reused published B8 median (no gate run this round): benchmarks/ledger/033005.json records candidate decode_b8 primary_tok_s 78.7643590802359. perf_index 1.0 is parity-by-assumption, not a measurement: the edit is validator/test-only, so no throughput claim is made either way.",
+ "metrics": null,
+ "baseline": null,
+ "candidate": null,
+ "config": null,
+ "accuracy": null,
+ "model": null,
+ "gate_duration_s": 0,
+ "main_touched": false,
+ "timed_path_untouched": false,
+ "timed_path_proof": "benchmarks/results/gates/071101/timed_path_proof.json",
+ "changed_files": [
+  "scripts/check_evidence.py",
+  "tests/test_check_evidence_trend_figure.py",
+  "benchmarks/results/gates/071101/pytest.json"
+ ],
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/071101/pytest.json",
+  "passed": 84,
+  "failed": 0,
+  "suite": [
+   "tests/test_check_evidence_trend_figure.py",
+   "tests/test_check_evidence_figure_x_scale.py",
+   "tests/test_check_evidence_figure_canvas_bounds.py",
+   "tests/test_check_evidence_sweep_axis_scale.py",
+   "tests/test_check_evidence_figure_legend_binding.py",
+   "tests/test_prelease_trend_check.py",
+   "tests/test_gate_tooling.py"
+  ]
+ },
+ "probe_dir": null,
+ "note": "门禁未跑：本轮变量对三个计时 case 一个字节都不碰（改的是校验器与测试），跑门禁只会采样 A/A 空带（mean 1.0080 / sd 1.75pp）。"
+}

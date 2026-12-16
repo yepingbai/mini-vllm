@@ -1,0 +1,94 @@
+{
+ "id": "071101-y7",
+ "lane": "y7-audit",
+ "verdict": "PROPOSABLE",
+ "hypothesis": "The shipped round is internally consistent on every substantive field (decision, perf_index, B8, branch, proposal, gate number, trend row count, dashboard cells), but its own provenance pointers are not resolvable by a reader: all three artifacts that name the landed code commit cite `ffdb12ef`, and that commit is not in the published history. The published fix commit is `a63df43c` (identical tree 6d1734e5), created at 07:10:39, i.e. AFTER the dashboard was rendered at 07:06:47. So the artifacts were frozen against a pre-amend HEAD; the publisher records a moving target and then moves it. This is the same failure class 065430 itself fixed one level down: a citation must name something that actually holds the thing it claims.",
+ "single_variable": "Which commit SHA an artifact is allowed to record as 'landed': today it is whatever `HEAD` is at render time (benchmarks/make_dashboard.py:348), even though the fix commit is still mutable until publish. Change the predicate to 'the recorded SHA must be an ancestor of the publish target ref' and take the SHA after the last commit rewrite instead of before it. No frozen value, baseline entry, float, dtype or engine path changes.",
+ "files": [
+  "benchmarks/results/dashboard/dashboard.json",
+  "benchmarks/results/gates/065430/proposals_decision.json",
+  "docs/CYCLE_RUNBOOK.md",
+  "benchmarks/make_dashboard.py",
+  "scripts/prelease_publish.py",
+  "scripts/check_evidence.py"
+ ],
+ "expected_effect": "0 us on all three timing cases; 0 bytes of production code; perf_index stays 1.0 (parity-by-assumption, no gate). The only movable quantity is resolvability: 1 dangling SHA (ffdb12ef) -> 0, and the two other artifacts that quote it become checkable by `git show` on a fresh clone of origin/prerelease. Adds one invariant: every SHA named by a shipped artifact resolves in the target ref.",
+ "risk": "low. The defect is in generator ordering, not in data: rewrites of history are normal here (ffdb12ef and a63df43c have identical trees, same subject), so a naive 'SHA must equal HEAD' assertion would be a false-positive factory. The check must be written as 'resolvable + ancestor of the publish ref', not equality, and it must tolerate the self-reference that the publish commit cannot contain its own SHA. Do not hand-edit the three artifacts; do not rewrite docs/CYCLE_RUNBOOK.md's append-only prose (an errata line or a check is the sanctioned form).",
+ "test_plan": "Offline, no gate. (1) Reproduce: `git cat-file -t ffdb12ef` succeeds locally only because of the stale branch bench-dev-improved-065430-agent1; `git merge-base --is-ancestor ffdb12ef origin/prerelease` returns NO; `git rev-parse origin/prerelease` = eba059f4; `git show -s --format=%T ffdb12ef` = 6d1734e5 = `git show -s --format=%T a63df43c`. (2) Red test: feed the checker a manifest whose git.head_sha is ffdb12ef against ref origin/prerelease and assert it reports one finding; today it reports none. (3) Green: point the same fixture at a63df43c / eba059f4 and assert 0 findings. (4) Run the full `python scripts/check_evidence.py` before/after on the archived tree and require identical ERRORS/WARNINGS totals except the single new advisory for this class.",
+ "ceiling_estimate": "perf ceiling 1.0000 (validator + generator ordering only). Durability ceiling: the class 'artifact cites a SHA a reader cannot resolve' goes from possible-every-round to impossible, because the check runs on every publish. Priced at one round; the pre-existing ledger-projection gap is explicitly NOT bundled.",
+ "measurements": {
+  "ledger_vs_no_gate": {
+   "decision": "rejected == rejected",
+   "perf_index": "1.0 == 1.0",
+   "branch": "bench-dev-improved-065430-agent1 == bench-dev-improved-065430-agent1",
+   "proposal_id": "065430-y6 == approved_proposal 065430-y6",
+   "base_sha": "ABSENT from ledger; no_gate.json:6 = 34098d0fb377cf712a9cb8c75193ada774b70b33 (pre-existing projection gap, see evidence.ledger_projection_gap)",
+   "b8": "ABSENT from ledger; no_gate.json b8_tok_s=78.7643590802359 and the basis cites ledger/033005.json, whose metrics.decode_b8.candidate.primary_tok_s == 78.7643590802359 exactly -> the B8 citation is honest",
+   "created_at": "2026-12-17T07:06:24+0800, i.e. +11.9 min after cycle stamp 06:54:30; max observed across all 1299 ledgers is +145.2 min -> sane",
+   "gate_number": "#1299 consistent: gate_registry.json entries == 1299 and 065430 is entries[1298]; PERF_TREND.md:1398 is row 1299"
+  },
+  "registry_and_trend": {
+   "GATE_REGISTRY.md": "1299 table rows; line 1351 = '| 065430 | rejected | — | — | null | 未评估 | no_gate.json |' (matches ledger decision and null metrics); ledger digest sha256:de1398...531 identical in .md:1353 and gate_registry.json.ledger_digest",
+   "PERF_TREND.md": "1398 prints '| 1299 | `065430` | 2026-12-17T07:06:24 | rejected | 1.000 | — — — | None/None |' -> perf_index 1.0 and rejected wording match the ledger",
+   "trend_rows": 1299,
+   "ledger_files": 1299,
+   "row_count_equal": true,
+   "summary_cross_check": "accepted 11 / 1299 matches ledger census {accepted:11, inconclusive:9, rejected:1252, timeout:27} and product of accepted perf_index = 2.8371683108159393 == dashboard cumulative 2.8371683108159402"
+  },
+  "dashboard": {
+   "live_cycles_065430": "n=1299, run_id=065430, decision=rejected, perf_index=1.0, proposal_id=065430-y6, sha='—', cumulative=2.8371683108159402, all six case cells null -> matches the ledger row field-for-field",
+   "ledger_index": "count=1299, runs[-1]='065430', generated_at 2026-12-17T07:06:47+0800 -> agrees with the ledger set (set equality of all 1299 run_ids)",
+   "honesty_spot_check_all": "270 non-null metric cells compared against the ledger with the correct unit per case kind (tok_s for B1/B8, ttft_p50_ms for prefill_512): 0 mismatches in baseline, candidate and ratio",
+   "codexample_033005": "dashboard n=316 accepted perf_index=1.0995477010754384 cumulative=2.8371683108159402, B1 15.094359687622745 -> 15.93615381587703 r=1.055768786863119, B8 80.30323841966828 -> 78.7643590802359 r=0.9808366465697171, prefill TTFT 1157.4533022940159 -> 901.6266828402877 r=1.2837389623916495; every one of these equals benchmarks/ledger/033005.json -> the renderer reads the ledger rather than restating its own previous output",
+   "known_minor": "5 cycles (075806, 092025, 110011, 111851, 142900) render proposal_id '' where the ledger holds null; cosmetic, presentational only"
+  },
+  "defect": {
+   "class": "dangling provenance SHA",
+   "cited_sha": "ffdb12efdf27e328ee8d396bad51310c622dabcd",
+   "published_sha": "a63df43c5b7b7da661243a2b35bc2ca746dbd8b1",
+   "identical_tree": "6d1734e5540f685427e1e23d96fea35e3262ee67",
+   "cited_sha_ancestor_of_origin_prerelease": false,
+   "cited_sha_ancestor_of_HEAD": false,
+   "cited_sha_live_refs": [
+    "bench-dev-improved-065430-agent1 (local only)"
+   ],
+   "timeline": "fix commit ffdb12ef created 07:05:56; dashboard rendered 07:06:47 (records ffdb12ef); artifacts published 07:10; fix commit re-created as a63df43c at 07:10:39",
+   "contradicts": "origin/prerelease tip eba059f4, which contains a63df43c and not ffdb12ef"
+  }
+ },
+ "evidence": {
+  "files_read": [
+   "benchmarks/ledger/065430.json",
+   "benchmarks/results/gates/065430/no_gate.json",
+   "benchmarks/results/gates/065430/proposals_decision.json",
+   "benchmarks/results/gate_registry.json",
+   "benchmarks/results/GATE_REGISTRY.md:1351",
+   "benchmarks/results/PERF_TREND.md:1398",
+   "benchmarks/results/dashboard/{dashboard.json,live-cycles-data.js,ledger-index.json}",
+   "benchmarks/ledger/033005.json",
+   "benchmarks/make_dashboard.py:348",
+   "scripts/prelease_publish.py:242"
+  ],
+  "git": {
+   "branch": "bench-dev-improved-071101-agent1",
+   "head": "eba059f4",
+   "origin_prerelease": "eba059f41c3c6fb1e1b993d35dcacd4057577837",
+   "status_short_empty": true
+  },
+  "sha_citation_sites": [
+   "benchmarks/results/dashboard/dashboard.json:5  \"head_sha\": \"ffdb12ef\"",
+   "benchmarks/results/gates/065430/proposals_decision.json:25  \"commit\": \"ffdb12efdf27e328ee8d396bad51310c622dabcd\"",
+   "docs/CYCLE_RUNBOOK.md:45455  落地：`ffdb12ef`"
+  ],
+  "generator_function": "benchmarks/make_dashboard.py:348 `\"head_sha\": run(\"rev-parse\", \"--short=8\", \"HEAD\")` (also templates at scripts/prelease_publish.py:242/262) — captures mutable HEAD at render time, before the publisher finalises the commit",
+  "ledger_projection_gap": {
+   "what": "no_gate.json carries base_sha, b8_tok_s, b8_basis, timed_path_proof, changed_files; benchmarks/ledger/065430.json carries none of them",
+   "last_ledger_with_them": "benchmarks/ledger/192448.json (2026-12-16T19:34)",
+   "count": "17/1299 have base_sha, 16/1299 have b8_tok_s",
+   "verdict": "real but pre-existing (054855 and every round since 192448 has the same gap); not this round's regression, not worth a round on its own"
+  }
+ },
+ "patch_sketch": "1) benchmarks/make_dashboard.py:348 — stop reading HEAD at render time; accept an explicit `--code-sha` (or resolve from the manifest entry the publisher is about to commit) and emit it. 2) scripts/prelease_publish.py — perform the last commit/rebase FIRST, then render/write artifacts, then patch `git.head_sha`/`head_subject` from the finalised commit before the publish commit lands. 3) scripts/check_evidence.py — new invariant alongside A221: for each shipped artifact that names a SHA, require `git cat-file -e <sha>^{commit}` and `git merge-base --is-ancestor <sha> <target-ref>`; report the file:line and the SHA; exempt the publish commit's own self-reference. 4) Fix the three shipped citations by regeneration (never by hand), and if the runbook line is frozen, add an errata rather than editing it.",
+ "red_first": "Write the test before the fix: fixture artifact naming ffdb12ef + target ref origin/prerelease must yield exactly 1 finding (dangling-citation). It must fail today (0 findings). Then the a63df43c fixture must yield 0. Only then change make_dashboard.py and prelease_publish.py ordering, and confirm the full check_evidence.py pass has ERRORS 0 with WARNINGS moving by exactly the new advisory.",
+ "transcribed": false
+}

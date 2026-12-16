@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-17T07:06:47+0800",
+ "generated_at": "2026-12-17T07:56:15+0800",
  "git": {
-  "branch": "bench-dev-improved-065430-agent1",
-  "head_sha": "ffdb12ef",
-  "head_subject": "fix(evidence): a B8 citation must name a row that holds the unit it explains"
+  "branch": "bench-dev-improved-071101-agent1",
+  "head_sha": "95064b5f",
+  "head_subject": "fix(evidence): invert the trend figure's cycle axis from its plot frame"
  },
  "summary": {
-  "cycles": 1299,
+  "cycles": 1300,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 1.0995477010754384,
@@ -15599,6 +15599,18 @@
    "n": 1299,
    "run_id": "065430",
    "created_at": "2026-12-17T07:06:24+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 1300,
+   "run_id": "071101",
+   "created_at": "2026-12-17T07:44:21+0800",
    "decision": "rejected",
    "perf_index": 1.0,
    "cumulative": 2.8371683108159402,
