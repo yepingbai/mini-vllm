@@ -1,0 +1,80 @@
+{
+ "id": "053123-y5",
+ "lane": "y5-sampling",
+ "verdict": "closed",
+ "hypothesis": "Some non-sampler, non-forward Python work is on the gated decode path (tokenizer encode/decode, stop-string scanning, detokenizer bookkeeping, logging, StepOutput accounting) and is large enough to buy >=3% perf_index or a 9.2727% single-case win. FALSE on both counts: the cheap measured pieces total 68.6 us per b8 decode step (0.069% of 99.69 ms), and the tokenizer/detokenizer/stop-string path is not on the gated path at all.",
+ "single_variable": "Does the gated decode path (LLMEngine.step -> Scheduler.schedule/postprocess + ModelRunner.run + bench harness) contain non-forward, non-sampler Python work worth >=3% of a step? Substituted variable would be 'that work removed'; measured share is 0.069%, so no artifact is worth building.",
+ "files": [
+  "mini_vllm/layers/sampler.py",
+  "mini_vllm/engine/scheduler.py",
+  "mini_vllm/engine/llm_engine.py",
+  "mini_vllm/engine/model_runner.py",
+  "mini_vllm/engine/block_manager.py",
+  "mini_vllm/utils/detokenizer.py",
+  "benchmarks/bench_gate.py"
+ ],
+ "expected_effect": "Zero. The gated case (benchmarks/bench_gate.py run_case) drives engine.step() directly, and LLMEngine.step() is only schedule() + model_runner.call('run') + postprocess() (llm_engine.py:144-167); IncrementalDetokenizer, stop-string scanning and tokenizer decode live exclusively in LLMEngine.generate() (llm_engine.py:240-251) and AsyncEngine (async_engine.py:451), neither of which a measured case executes. Encoded prompts never touch the tokenizer either: the gate passes prompt_token_ids straight from golden.json. So even a perfect removal of that whole subsystem moves b8 from 1.6251 s by 0.000 s and step from 99.69 ms by 0.000 ms. The only non-forward Python actually on the path is scheduler.schedule+postprocess (45.7 us/step) plus prepare_sample's 4 small tensor builds (22.9 us/step) = 68.6 us/step = 0.0688% of 99.69 ms; over the 16 decode steps of b8 that is 1.10 ms of 1625.1 ms = 0.068%. Bar is 3% = 2.99 ms/step and 9.2727% = 9.24 ms/step, so the ceiling is 43x-135x short of the bar.",
+ "risk": "LOW",
+ "test_plan": "Null result: no artifact to test. If anyone reopens this, the required protocol would be ABBA bench_gate on b8 with the tokenizer/detokenizer path deleted or stubbed, expecting a change inside noise (measured budget 1.10 ms of 1625.1 ms = 0.068%, far below the ~1-2% CV of the gate); the measurement would fail to separate from noise and should be recorded as closed again. Nothing here can be validated by construction because the code under test is not executed during a gated case.",
+ "ceiling_estimate": "perf_index <= 1.00069 (68.6 us / 99690 us) if every non-forward, non-sampler Python instruction on the b8 decode step were free; <= 1.00046 for the scheduler alone. Hypothetically adding the detokenizer even though it is off-path: 68.6 + 107-122 us = 176-191 us = 0.18-0.19% -> perf_index <= 1.0019. Required: 1.03. Single-case win ceiling 0.069% vs 9.2727% required.",
+ "measurements": [
+  {
+   "what": "Scheduler.schedule() + Scheduler.postprocess() per b8 decode step (real Config/max_num_seqs=16/blocks=256/block_size=32/prefix caching on, 8 real 128-token Sequences, 15 decode steps per run, 7 runs)",
+   "value": "45.7 us/step (median; runs 43.6-50.6 us) = 0.046% of 99.69 ms",
+   "how": "python - <<EOF importing Scheduler/Scheduler.postprocess with a dummy token id, no forward; median of 7 timed runs; prefill pass and teardown excluded from the timer"
+  },
+  {
+   "what": "prepare_sample()-equivalent host work per b8 step (4 x torch.tensor of 8 elements: temperatures/top_ks/top_ps/penalties; prepare_bans and prepare_seeds return None on the gate config)",
+   "value": "22.9 us/step = 0.023% of 99.69 ms",
+   "how": "2000-iteration loop of the 4 tensor constructions on CPU fp32/int32, python - <<EOF"
+  },
+  {
+   "what": "IncrementalDetokenizer.update() for all 8 b8 sequences over 16 decode steps (real Qwen3-0.6B fast tokenizer) - measured even though it is OFF the gated path",
+   "value": "122.2 us/step with no stop strings; 107.1 us/step with stop=['x'] (median of 5 interleaved runs each)",
+   "how": "Simulated 16 decode steps x 8 detokenizers appending token 1000+step; timer around the update loop only; python - <<EOF"
+  },
+  {
+   "what": "Raw tokenizer decode of the detokenizer's context window (4 context tokens + 1 new token) and tokenizer encode of a ~2000-char string",
+   "value": "decode 5.47 us, decode ctx-only 4.68 us, encode 914.6 us (once per request, not per step)",
+   "how": "2000/500-iteration loops around AutoTokenizer.decode/encode, python - <<EOF"
+  },
+  {
+   "what": "Logging / print / logger calls on the stepped path (scheduler.py, model_runner.py, llm_engine.py, block_manager.py, sequence.py)",
+   "value": "0 hits",
+   "how": "grep -n 'logging|logger|print(' over the five modules on the step path"
+  },
+  {
+   "what": "BlockManager.hash_blocks() cost during decode (prefix caching is ON in the gate)",
+   "value": "0 - early return: start == end because block_size=32 and a decode step caches 1 token, so the xxhash path fires only once per 32 tokens",
+   "how": "code read of block_manager.py:217-224 plus the decode-step observation num_scheduled_tokens=1"
+  },
+  {
+   "what": "ModelRunner.call() dispatch overhead on the gate (world_size == 1 on CPU)",
+   "value": "one getattr + direct method call; no shm write, no event set",
+   "how": "code read of model_runner.py:186-189"
+  },
+  {
+   "what": "Budget sum of every non-forward, non-sampler Python instruction on the b8 decode step",
+   "value": "45.7 + 22.9 = 68.6 us = 0.069% of 99.69 ms; 1.10 ms over 16 steps = 0.068% of the 1625.1 ms wall",
+   "how": "arithmetic over the measurements above against the frozen gate numbers (b8 wall 1.6251 s, b8 step 99.69 ms, bar 3% / 9.2727%)"
+  }
+ ],
+ "evidence": [
+  "benchmarks/bench_gate.py:158-167",
+  "benchmarks/bench_gate.py:143-154",
+  "mini_vllm/engine/llm_engine.py:144-167",
+  "mini_vllm/engine/llm_engine.py:240-251",
+  "mini_vllm/engine/async_engine.py:451",
+  "mini_vllm/engine/scheduler.py:247-274",
+  "mini_vllm/engine/scheduler.py:234-245",
+  "mini_vllm/engine/block_manager.py:217-224",
+  "mini_vllm/engine/block_manager.py:191-198",
+  "mini_vllm/engine/model_runner.py:186-189",
+  "mini_vllm/engine/model_runner.py:670-693",
+  "mini_vllm/engine/model_runner.py:713-743",
+  "mini_vllm/engine/model_runner.py:839-864",
+  "mini_vllm/utils/detokenizer.py:195-214",
+  "mini_vllm/layers/sampler.py:203-205"
+ ],
+ "transcribed": false
+}

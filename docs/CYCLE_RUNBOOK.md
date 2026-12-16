@@ -45304,3 +45304,62 @@ y8 文档：LOW，编辑清单精确，已落地 `9be5dec3`。
 `SequenceStatus.RUNNING`；模型无关 repro 可先红），LOW-MEDIUM，需要 TP 用例而不是门禁。②y6 的
 `evidence_baseline.json` 基线臂。③y1 指出"host 尾部"这一层已被反复量到 A/A 空带均 1.0080 / sd 1.75pp
 之内，sub-0.6% 的 host 改动与噪声不可分，除非先加测量分辨力，否则不要再排队。
+
+### 7.466 周期 053123：shm 传输不携带身份，以及一张把 b8 一步拆到算子级的账
+
+**A. 变量。** 一句话：`Sequence.__getstate__` 的 8 元组只运几何与调度算术，不运**身份**——
+`seq_id` 与 `status` 只由 `__init__` 写（`sequence.py:48-49`），而 `__setstate__` 从不跑
+`__init__`，于是 rank>0 那个从 shm `pickle.loads` 出来的 seq 两个属性都没有；本轮把第 9、10
+个字段补上，`__setstate__` 把 6/8 元组统一交给同一段前缀解析并对老负载合成本地身份。
+
+**B. 为什么只补 `seq_id` 不够。** `plan_kv_mirror` 第一行就是
+`current = {seq.seq_id: seq for seq in seqs}`（`model_runner.py:495`），`_take_mirror_row` 还会
+`pop(evicted.seq_id)`，所以第一步死在 `seq_id`；但 `_release_finished_mirror_rows`
+（`:395`）问的是 `seq.is_finished`，那是 `status == FINISHED`（`sequence.py:80-81`），而第一步
+绑上的行在第二步还持有远端对象——只补 `seq_id` 只是把崩溃推迟一步。红先是模型无关的：
+`pickle.loads(pickle.dumps(Sequence([1,2,3,4])))` 在 pre-patch 树上两个属性都不存在，取值各抛
+`AttributeError`。老负载给 `next(Sequence.counter)` + `WAITING`：留下的行在被读之前还要过
+`filled[row] != start` 的重建校验，而错误的 `FINISHED` 会把活属主的行直接释放掉。
+
+**C. 数字零扰动与覆盖。** 字段 1–8 的位置与取值不变，`__setstate__` 尾部（157–162）一字未动，
+没有 float/tensor/dtype/sampler 行被编辑；两个新字段只在 `world_size > 1` 的 shm 消息里出现，
+而门禁是单进程（`ModelRunner.call()` 在 `world_size == 1` 时直接调用，不写 shm），所以三个
+计时 case 的代码与张量逐字节不变——这也是本轮不烧门禁的理由。新增
+`tests/test_sequence_pickle_identity.py` 5 例（其中 2 例直接钉住上面两个表达式），连同
+pickle/sequence/mirror 与 engine/scheduler/mirror-budget 共 15 个文件 **116 passed in 4.24s**。
+
+**D. 八条 lane 的价签——这一轮把 b8 的 99.69 ms 拆到了算子级。** y4 用
+`torch.profiler(CPU, profile_memory=True)` 在门禁几何（8×128、fp32、8 线程、
+`--no-prefix-cache`、`enforce_eager`）下量出 self-CPU **95.64 ms/步**：`bmm` **67.27 ms**
+（113 次，2.38 GB 权重，35.4 GB/s ≈ 46 GB/s 上限的 75%）、SDPA 6.50、`index_copy_` 3.73
+（112 次 = 每层 paged 散写 + 镜像写各 2 次，属已闭合的 write-once-KV）、`copy_` 2.05、`mul`
+2.27，其余皆 <1.5 ms；拷贝+分配全家 **8.28 ms（8.66%）**，扣掉 KV 散写后 **4.55 ms（4.76%）**，
+可行子集上界 **1.0164**，把全家删光才有 1.0306。y3 把面板数从全局常量改成按形状取（`qkv`
+C16、`gate_up`/`down` C32、`o_proj` C8），body GEMM 39.3 → 35.7 ms，整步 56.0 → 53.2 ms，即
+**2.8–3.0 ms（3.0%）**，门要 9.24 ms/步，差 3.1 倍；且 622 MB 的 LM head 在 M=8 时被钉在
+37 GB/s（M=1 时 47 GB/s，多出的 2.49 GFLOP 让 47 GB/s 那段不可达），prefill_512 的 body GEMM
+已跑在 24 线程实测峰值 802 GFLOP/s 的 88%，要过门需 813 GFLOP/s——**高于机器峰值**。
+y2 按门禁形状实测 SDPA **160.8 µs/层 = 4.50 ms/步**，删光 SDPA 上界 1.0155，连镜像写一起删
+1.0251（而删除本身非法），唯一剩下的形状旋钮（contiguous 操作数）净 **+1.0 ms/步**更慢。
+y1 实测主机尾巴（schedule + prepare_decode + postprocess）**0.0700 ms/步**，三者合成上界
+**1.00047**；并实测 b8 的几何没有自由度（1 个 prefill pass + 15 个 decode pass，形状恒
+(8,8)），且 prefill 的批处理改动在口径上根本进不了 b8 比值（`decode_tok_s` 的窗口是首 token
+到末 token）。y5 发现 `bench_gate.run_case` 直接驱动 `engine.step()`，而 detokenizer/停串那套
+只在 `generate()` 里，**不在被测路径上（0.000%）**；真正在路径上的非前向非采样器 Python 是
+68.6 µs/步，上界 1.00069。
+
+**E. 两条不烧门禁也不该丢的债。** y6 量清了三处：①`A113_BASIS`（`check_evidence.py:11584`）
+只读 503 条引用，归档里其实有 **782** 条，漏掉的 279 条里 271 条引 `ledger/025001.json`
+（`metrics` 为 null）、8 条引 `170725`（且那 8 条是**可证的误报**：散文引的
+`metrics.decode_b8.baseline.primary_tok_s = 78.56844743754657` 与 170725 的 baseline 单元
+16 位一致，2.84% 是那一行的 candidate/baseline 差，不是漂移），整个谓词在 782 对上命中 301，
+真错号 **0**；②`scripts/evidence_baseline.json:3` 的 `frozen_at` 是 `null`，而守卫是
+`if frozen and ...`（`:31838`），于是冻结检查整段被跳过，加条目永远不触发 finding；③即使
+把 `frozen_at` 设成 ISO，比较也是 HHMMSS 与 ISO 的字典序，`053123` 永远小于
+`2026-12-01T...`，实测带着一条坏键跑 `--baseline` 仍然 `PASS`。y8 找到
+`docs/RELEASE_STANDARD.md:430` 仍写 `benchmarks/ledger/*.json` 是 772 轮，今天树里是 **1296** 行
+（1100 个纯 `<HHMMSS>` + 195 个 `-rN` + 1 个日期形）。下一轮排队：①y6 的
+「引用行必须持有它解释的那个单元」ERROR 臂 + 按 gate 目录自身时间戳重基的冻结比较 + 祖父化
+272 个 null 单元对（这条最大、也最值得做，但它要新增臂，需要一整轮）；②y8 的 772 → 1296；
+③`_assert_pristine` 钉错不变式与 `_release_finished_mirror_rows` 先跑后 bail 这两笔仍在
+y7 留下的清单里，且现在镜像键的身份第一次跨步稳定，是推理它们的前提。

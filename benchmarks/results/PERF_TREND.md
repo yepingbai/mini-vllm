@@ -7,7 +7,7 @@
 
 - 最近 accepted：`033005`，perf_index **1.100**
 - 累计 accepted 倍数（几何链乘，非端到端）：**2.837×**——11 版逐轮同轮 ABBA 比值连乘，非端到端 A/B；端点实测 2.01×（95% CI 1.90–2.11，gates/204001）
-- accepted / 总轮次：**11 / 1296**
+- accepted / 总轮次：**11 / 1297**
 - 最新 B1：**15.94 tok/s**；B8：**78.76 tok/s**；prefill512 TTFT：**902 ms**
 
 ## perf_index 曲线
@@ -1393,6 +1393,7 @@ TL 批的是 `lane7-030321-row-dependent-decode-panel-count`：把 `mini_vllm/la
 | 1294 | `050002-r3` | 2026-12-17T05:05:03 | rejected | 1.000 | — → — | — → — | — → — | None/None | no_gate: a wholly non-finite greedy row resolved to index 0, so a ban on id 0 (min_tokens writes -inf, which the 044216 scrub makes indistinguishable from a degenerate row) was returned anyway; correctness-only, no gate burned |
 | 1295 | `051002-r2` | 2026-12-17T05:15:10 | rejected | 1.000 | — → — | — → — | — → — | None/None |  |
 | 1296 | `052003` | 2026-12-17T05:29:05 | rejected | 1.000 | — → — | — → — | — → — | None/None |  |
+| 1297 | `053123` | 2026-12-17T05:43:20 | rejected | 1.000 | — → — | — → — | — → — | None/None |  |
 
 ## 读图规则
 
