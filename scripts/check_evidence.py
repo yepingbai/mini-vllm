@@ -18829,6 +18829,9 @@ _A221_YGRID = re.compile(r'<line x1="62"[^>]*?y1="([\d.]+)"')
 _A221_YLBL = re.compile(r'<text x="54"[^>]*?y="[\d.]+"[^>]*>([^<]+)</text>')
 _A221_XLBL = re.compile(r'<text x="([\d.]+)" y="334"[^>]*>([^<]+)</text>')
 _A221_TICK = re.compile(r'^([\d.]+)\s*([km])?$')
+_A221_FRAME = re.compile(
+    r'<line x1="([\d.]+)" y1="([\d.]+)" x2="([\d.]+)" y2="([\d.]+)"'
+    r'[^>]*stroke="#9aa5b1"')
 
 
 def _a221_row(text):
@@ -18854,6 +18857,31 @@ def _a221_row(text):
     if value != int(value):
         return None
     return int(value)
+
+
+def _a221_frame_span(svg):
+    """The horizontal pixel span of the plot frame, or ``None`` when it is not drawn.
+
+    ``line_chart`` rules the cycle axis with a ``#9aa5b1`` line from ``pad_l`` to
+    ``pad_l + plot_w``; a second one rules the value axis, vertical, so only the flat
+    rules are candidates.  The widest such span is the plot box: a legend swatch is
+    flat too but twenty pixels long and sits inside it, so a min/max over every flat
+    rule is not confused by one.  A page without the frame returns ``None`` and the
+    caller keeps its tick-derived axis.
+    """
+    (left, right) = (None, None)
+    for x1, y1, x2, y2 in _A221_FRAME.findall(svg):
+        try:
+            (x1, y1, x2, y2) = (float(x1), float(y1), float(x2), float(y2))
+        except ValueError:
+            return None
+        if y1 != y2 or x2 <= x1:
+            continue
+        left = x1 if left is None else min(left, x1)
+        right = x2 if right is None else max(right, x2)
+    if left is None or right is None or right <= left:
+        return None
+    return (left, right)
 
 
 _A225_RATIO = ("ratio_tok_s", "ratio_ttft_base_over_candidate", "ratio")
@@ -26885,6 +26913,16 @@ def check_trend_figure_points(rep, paths, figpt_counts=None):
     alone, because the drawing is rewritten every cycle and a differently shaped page is
     a render change, not a claim about a row.
 
+    The cycle axis is inverted from the plot frame rather than from the tick labels
+    whenever the frame can be shown to be the same axis: the frame is drawn edge to edge
+    across ``sx(x_lo)`` and ``sx(x_hi)``, which are ``pad_l`` and ``pad_l + plot_w``
+    exactly, while a label pair is rounded to one decimal and then extrapolated across
+    the whole page, so the rounding is amplified by the distance from the labels.  On the
+    shipped figure that residual reaches 0.36 cycle against a 0.3 tolerance, which reads
+    three correctly plotted early points as misplaced.  The frame is adopted only after
+    every tick label reproduces within one row under it, so a legend swatch, a stray rule,
+    or labels that disagree with the box all fall back to the tick interpolation.
+
     ``figpt_counts`` is [figure(s) read, claim(s) compared, claim(s) that match,
     claim(s) the figure and the ledger disagree on].
     """
@@ -26957,6 +26995,18 @@ def check_trend_figure_points(rep, paths, figpt_counts=None):
         rows.append((str(row.get("created_at") or ""), str(row.get("run_id") or ""),
                      row.get("decision"), float(perf) if num(perf) else None))
     rows.sort(key=lambda r: (r[0], r[1]))
+
+    span = _a221_frame_span(svg)
+    if span is not None and len(rows) > 1:
+        (frame_lo, frame_hi) = (1.0, float(len(rows)))
+        for cycle, px in ticks.items():
+            guess = frame_lo + (px - span[0]) * (frame_hi - frame_lo) / (span[1] - span[0])
+            if abs(guess - cycle) > 1.0:
+                break
+        else:
+            (c_lo, x_lo) = (frame_lo, span[0])
+            (c_hi, x_hi) = (frame_hi, span[1])
+
     accepted = [(n, r) for n, r in enumerate(rows, 1)
                 if r[2] == "accepted" and r[3] is not None]
     refused = [(n, r) for n, r in enumerate(rows, 1)
