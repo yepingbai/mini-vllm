@@ -5504,7 +5504,7 @@ def check_version_dashboard(rep, paths, vdash_counts=None):
         try:
             with open(page, encoding="utf-8") as f:
                 text = f.read()
-        except OSError:
+        except (OSError, ValueError):
             vdash_counts[3] += 1
             continue
         found = list(A41_ROW.finditer(text))
@@ -27822,7 +27822,7 @@ def check_version_dashboard_heat(rep, paths, vheat_counts=None):
         try:
             with open(html_path, encoding="utf-8") as f:
                 text = f.read()
-        except OSError:
+        except (OSError, ValueError):
             continue
         start = text.find('<table class="heat"')
         if start < 0:
@@ -28019,7 +28019,7 @@ def check_version_dashboard_kpis(rep, paths, vkpi_counts=None):
         try:
             with open(html_path, encoding="utf-8") as f:
                 text = f.read()
-        except OSError:
+        except (OSError, ValueError):
             continue
         start = text.find('<section class="kpis">')
         if start < 0:
@@ -28163,7 +28163,7 @@ def check_version_dashboard_rows(rep, paths, dashrow_counts=None):
         try:
             with open(html_path, encoding="utf-8") as f:
                 text = f.read()
-        except OSError:
+        except (OSError, ValueError):
             continue
         problems = []
         for block in _A209_ROW.findall(text):
