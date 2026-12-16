@@ -1,0 +1,51 @@
+{
+ "amendment_note": "k2 filed 173004-k2-prefill at 17:41:13, after this record was first cut at 17:35:30. The ledger row for 173004-r2 is append-only and scripts/prelease_publish.py refuses to publish a rewritten ledger row ('ledger 行被改写（应为只追加）'), so the frozen row keeps its cut-time sentence 'Lane k2 filed no proposal inside the window' and the late filing is recorded here, in .orchestrator/tl/173004-r2.json and in docs/CYCLE_RUNBOOK.md section 7.446 instead. Counts stated here are the post-amendment ones: filed 3 / rejected 2 / approved 1.",
+ "approved": [
+  "173004-k1-carry-readme-count"
+ ],
+ "counts": {
+  "approved": 1,
+  "filed": 3,
+  "rejected": 2,
+  "viable_but_unapproved": 0
+ },
+ "created_at": "2026-12-16T17:35:30+08:00",
+ "filed": [
+  {
+   "carried_from": "172004-k1-docs",
+   "carried_note": "Not re-filed this window: lane k1 filed this exact finding in cycle 172004 (README.md:284's `共 504 个` against the same page's A119-guarded `5219 个测试` at :252, plus the `15-90 秒` full-suite claim) and it was recorded there as viable_but_unapproved because 172004 shipped the roofline denominator instead. This round approves the deferred count repair only; the wall-time claim needs a ~21-minute measured run and stays queued.",
+   "file": "/data/home/lucasbai/dsh_output/cycle-172004/proposals/172004-k1-docs.json",
+   "lane": "k1-bench-methodology (carried from 172004)",
+   "proposal_id": "173004-k1-carry-readme-count",
+   "title": "State the real suite size in README.md instead of the stale '共 504 个'",
+   "verdict": "APPROVED",
+   "viable": true,
+   "why": "504 is neither figure: tests/ has 505 .py files (502 test_*.py + conftest.py + __init__.py + tiny_model.py), so 504 = 505 - __init__.py. The suite collects 5,219 (measured this round: `pytest -q --collect-only` -> '5219 tests collected in 2.30s'), which README:252 already advertises and A119 guards."
+  },
+  {
+   "file": "/data/home/lucasbai/dsh_output/cycle-173004/proposals/173004-k1-docs.json",
+   "lane": "k1",
+   "proposal_id": "173004-k1-docs",
+   "title": "README.md:284 queued count repair (504 -> 5,219 用例): already landed, no edit needed",
+   "verdict": "REJECTED",
+   "viable": false,
+   "why": "Q1 A119 = regex `(\\d[\\d,]*)\\s*个测试` (check_evidence.py:29396) run findall over the whole README (:29445), comma-stripped, compared for EQUALITY against `pytest -q --collect-only` parsed by `(\\d+)\\s+tests? collected` (:29409); both under- and over-statement warn (:29465-29473). The 测试 suffix is REQUIRED, so `共 5,219 个；`/`个用例` is invisible; no other arm counts README numbers (A117 :11581-11587 rows/API/场景, A118 :11589-11591 commands + `| file.py |` cells, A183 long decimals, A13/A40/A263 only versions/*/README.md). Silent either way. Q2 newest MEASURED total = 5,219 (A119 collect, round 160535). 171004's 5,113 is stale prose copied from a 12-15 run. Monotone: 5072+1 (12-14) -> 5113+1 -> 5115+1 -> 5146+1 (135806) -> 5219. No `tests_collected` field exists in any ledger row. Q3 504 = module count: 505 tests/*.py - __init__.py, 502 test_*.py, 4857 `def test_` -> 5219 only via parametrization. Never a test count. Q4 HEAD already fixed :284 (`tests/ 下共 502 个 test_*.py、5,219 个用例`): premise stale, edit is a no-op. Provably wrong with zero measurement: 504. Not fixable here: `15-90 秒` vs 1,285-1,349 s."
+  },
+  {
+   "file": "/data/home/lucasbai/dsh_output/cycle-173004/proposals/173004-k2-prefill.json",
+   "filed_at": "2026-12-16T17:41:13+08:00",
+   "lane": "k2 (prefill / chunked prefill / GEMM shapes)",
+   "proposal_id": "173004-k2-prefill",
+   "verdict": "REJECTED",
+   "viable": false,
+   "why": "Lane reached its fixed point on all three named shapes. (1) GEMMs: at M=512 every per-layer GEMM is well-shaped and mini_vllm/layers/linear.py:96-99 only takes the panel path for M <= _BMM_PANELS, so prefill runs plain F.linear -- nothing to reshape. (2) LM head: mini_vllm/layers/embed_head.py:64-69 already slices to the last token per sequence, so the head is M=1 (0.311 GFLOP + one 622 MB weight read) instead of M=512 (159.36 GFLOP ~ 1145 ms); the slice is live, not hypothetical. (3) Attention: mini_vllm/layers/attention.py:241-242 takes mask=None, is_causal=True for a full 512-token causal prompt, so no 512x512 mask is materialised. Closest residual is the M=1 head GEMV: 622 MB at ~51.8 GB/s = ~12.0 ms of ~852 ms, single-case ratio 1.0143, far under the 1.0927 a gate pass needs; chunked prefill 512 -> 4x128 is a strict loss (ratio 0.996). No single-variable change proposed, so nothing to approve."
+  }
+ ],
+ "rejected": [
+  "173004-k1-docs",
+  "173004-k2-prefill"
+ ],
+ "run_id": "173004-r2",
+ "signoff": "agent1 (TL)",
+ "signoff_note": "One approval, and it closes the last of the three numbers lane k1 audited in 171004. README.md:284 said `共 504 个` in a section that lists test modules and then promises `pytest -q` completes in `15-90 秒`; the same page's feature table at :252 already advertises `5219 个测试`, and A119 (`scripts/check_evidence.py:29396`) guards precisely that string. 504 is neither quantity: tests/ holds 505 .py files (502 test_*.py + conftest.py + __init__.py + tiny_model.py), so 504 = 505 - __init__.py, while the suite collects 5,219 (measured this round, `pytest -q --collect-only` -> '5219 tests collected in 2.30s'; lane k1 traced the same total to round 160535, whose repair took :252 from 4489 to 5219, and showed the 5,113 figure quoted in ledger/171004.json:26 is the older prose). The sentence now states both true quantities -- `502 个 test_*.py、5,219 个用例` -- so a reader can see where 504 came from, and it deliberately avoids the `个测试` suffix so A119's match set stays exactly one (lane k1 checked every other arm that reads README: A117 reads table rows, A118 command lines, A183 long decimals, A13/A40/A263 the version READMEs). Lane k1's own fresh proposal this window arrived after the edit and correctly stood down -- it re-derived that 5,219 is current and that the shipped line is consistent. Lane k2 (prefill) filed nothing inside the window, so the perf side has no new verdict to record; the prefill question stays open for the next round."
+}
