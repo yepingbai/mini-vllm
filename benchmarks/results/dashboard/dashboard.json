@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-16T14:54:22+0800",
+ "generated_at": "2026-12-16T15:02:58+0800",
  "git": {
-  "branch": "bench-dev-improved-144746-agent1",
-  "head_sha": "412a9605",
-  "head_subject": "merge cycle 142900: timeout row + eight lane records (no code change)"
+  "branch": "bench-dev-improved-145812-agent1",
+  "head_sha": "5910cb31",
+  "head_subject": "merge cycle 144746: absolute-throughput axis names the metric it plots"
  },
  "summary": {
-  "cycles": 1259,
+  "cycles": 1260,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 1.0995477010754384,
@@ -15119,6 +15119,18 @@
    "n": 1259,
    "run_id": "144746",
    "created_at": "2026-12-16T14:54:18+08:00",
+   "decision": "rejected",
+   "perf_index": null,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 1260,
+   "run_id": "145812",
+   "created_at": "2026-12-16T15:02:54+08:00",
    "decision": "rejected",
    "perf_index": null,
    "cumulative": 2.8371683108159402,
