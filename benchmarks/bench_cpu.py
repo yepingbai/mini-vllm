@@ -688,6 +688,11 @@ def _point(
     params = ctx.params(output_len)
     rows: list[dict] = []
     for rep in range(reps):
+        # ``stats()['preemptions']`` is a lifetime counter on the engine
+        # (scheduler.py increments it, nothing resets it), so a rep after the
+        # first would otherwise inherit the previous rep's preemptions and every
+        # raw row would claim work that happened outside its own window.
+        preemptions_before = engine.stats().get("preemptions", 0)
         sampler = ProcSampler().start()
         result = drive(engine, prompts, params)
         sampler.stop()
@@ -706,7 +711,7 @@ def _point(
             output_len=output_len,
             sampler=sampler,
             kv_usage_peak=kv_peak,
-            preemptions=stats.get("preemptions", 0),
+            preemptions=stats.get("preemptions", 0) - preemptions_before,
         )
         rows.append(row)
         write_raw(ctx.raw_dir / f"{_slug(row, rep)}.jsonl", [dict(row, reps=reps)], result)
