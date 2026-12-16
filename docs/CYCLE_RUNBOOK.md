@@ -44238,3 +44238,51 @@ TL 裁决写进 `tl_signoff`：154645 拒绝 `154645-k5-sixth-field` 是**时间
 （10 格、`cells[1:]` 位序），`A208`（`:28241`）必须同步，验证要全量审计 ≈80 s **加**四件套 ≈198 s，够它自己的窗口；
 ③ `155631-k7-readme-counts`——`README.md:252` 的 `4489 个测试` 换成实测 `5211`（`:284` 的「共 504 个」是**对的**，别动），
 翻掉一条活着的 A119 WARN；④ `_refuse_unsupported_logprobs` docstring 里还写着 `:718`/`:784`，现在是 `:756`/`:822`。
+
+### 7.437 cycle 160535（no_gate：README 的「4489 个测试」换成实测的 5219——A119 每次跑都在报的那条 WARN，本轮把它关掉）
+
+**A. 这一轮做了什么。** 锁 16:05:35 取到、分支 `bench-dev-improved-160535-agent1`、base `2546ea96`（7.436 的合并提交），
+八条只读 lane 一条消息全部发出、**七条落盘、k2（attention/KV）没有在窗口内交卷**（照实记录，不补记）。
+`viable:true` 五条（k1/k5/k6/k7/k8）、批准 **1** 条、施工 1 条：`160535-k7-readme-counts`，T+2 分钟 commit（16:07:32）。
+
+**B. 缺陷是什么。** `README.md:252` 是整棵树里**唯一**被 A119 读到的字符串（`A119_CLAIM = re.compile(r'(\d[\d,]*)\s*个测试')`，
+`check_evidence.py:29396`），它写的是 `4489 个测试`；而本轮在 base 上实测 `pytest -q --collect-only` 收集 **5219** 条（2.2 s），
+所以那一格**少报了 730 条**，并且每一次审计都在报：`A119-readme-test-count README.md advertises 4489 个测试, but the suite
+collects 5219; the page has understated the harness for 730 tests and a reader cannot tell whether the number is current`
+（WARN 臂在 `check_evidence.py:29465-29469`）。这就是**红先**的证据：基线审计文件里那一行，改完之后同一臂不再发声。
+
+**C. 修法与红先绿。** 一个整数：`4489` → `5219`，同一格、同一句、同样的字符宽度，README 的其它行一个字节没动。
+**不新增测试**，因为 A119 本身就是那条测试：`check_readme_test_count`（`check_evidence.py:29418`）通过
+`pytest -q --collect-only`（memoise，300 s 超时）重算并和 claim 比对，相等臂（`:29461-29463`）是**不产出 finding** 的路径，
+所以「绿」是审计静默而不是我口头断言。为什么这个数不心虚：它只是同一棵树、同一时刻收集数的抄本，
+正确性窗口和之前每一版写在那里的数字完全一样，只是这次写的是当下真值而不是漂移了 730 的旧值。
+
+**D. 为什么不跑门禁。** 对 tok/s 的效应**恰好是零**，没有东西可测：`README.md` 既不在 `GATE_TIMED_ROOTS`
+（`check_evidence.py:24675-24676`）也不在 `MEASUREMENT_ONLY_FILES`（`:24684`），`benchmarks/bench_gate.py:66` 只从
+`mini_vllm` import `LLMEngine` 与 `SamplingParams`，一个 .md 表格单元格不参与任何计时路径。`kind=no_gate` +
+`perf_index=null` 因此是正确记法；null 而不是 1.0，因为**没有测**，而 A243 对 null 直接跳过（`:25115-25120` 的三道
+`continue`：有 `measurement_only_change` 跳、`timed_path_untouched is not True` 跳、`not num(index)` 跳）。
+
+**E. 记账。** `decision=rejected`、`kind=no_gate`、`failure_reasons=[]`、`passed=false`、`timed_path_untouched=true`；
+`changed_files` 与 `changed_file_sha256` 都只有 `README.md` 一项；`PERF_TREND.md`/`figs/*.svg`/看板/两张登记表由
+`prelease_publish.py` 在 ledger 之后重写，**不进** sha 表，也因此不进 `changed_files`（A317 `:19921-20005` 的
+`regenerated_artifacts_by_publish` 豁免）。产物：`benchmarks/ledger/160535.json`、
+`benchmarks/results/gates/160535/{no_gate.json,proposals.json}`（filed 7 / approved 1 / viable-but-unapproved 4）、
+`.orchestrator/tl/160535.json`；发布 2.8 s，趋势表新增 `#1266`（`PERF_TREND.md:1365`）。
+**刻意不动** `README.md:284` 的「共 504 个」：它不匹配 A119 的 `个测试` 正则，而且分母在树里本身就是歧义的
+（`tests/test_*.py` 502 个、`tests/*.py` 505 个含 `conftest.py`/`__init__.py`/`tiny_model.py`，504 = 502 + 两个支撑模块），
+在一轮里同时改一个**可验证**的数和一个**不可验证**的数，只会让 ledger 声称超出它所测的东西。
+
+**F. 顺延——以及十七轮里第一个越过横杆的候选。** ① `160535-k5-prefill`（**先验它，再施工**）：
+lane 声称 `model_runner.py:736-741` 的 `_run_prefill` 把 `self.model(input_ids, positions)` 的 **512 行** hidden 全部喂给
+`compute_logits`（`qwen3.py:175-176` 就是 `lm_head(hidden_states)`，没有 last-token 切片），而 `scheduler.py:250` 的
+`zip(seqs, token_ids)` 只取前 `len(seqs)` 个 id；按源码常数算是 r_pre 1.25-1.33、单这一项 index ≥1.09。
+我在三次阅读里**没能证伪**这个前提（`model_runner.py:697-700`、`:736-741`、`sampler.py:130-170` 都没有切片），
+但它是算术不是实测，而且如果前提成立，它同时是一个**正确性**问题（取到的是 chunk 里第 i 行而不是每序列最后一行），
+所以下一窗口的第一件事是拿 `transformers` 对齐测试验证「prefill 后第一个 token 由哪一行 logits 决定」，
+验证通过才谈门禁；② `160535-k1-preemptions`——`bench_cpu.py:691` 插一行 `preempt_before = engine.stats().get("preemptions", 0)`、
+`:709` 改成减去它（1 插 1 改），`scheduler.py:37`/`:69`/`:227` 证明这是生命周期计数器，归档 34 行里 `{0:32,1:1,2:1}`、
+门禁形状 0 行有该键 ⇒ 潜性缺陷；③ `160535-k6-a23-selector`——把 `check_evidence.py:30530` 的 `startswith("| # | run_id |")`
+换成结构化谓词，`A208`（`:28241`）与 `A192`（`:17897`）必须同步，k6 实测旧字面量/新谓词在今天的 1374 行表上都只匹配
+`:23` 一行（等价），代价是全量审计 ≈80 s + 四件套 ≈198 s；④ 性能负结论已量死：k3 剩余 residue 0.16-0.25 ms / 55.9 ms
+（index 1.005）、k4 每步 0.918 MB 必需 KV 写（≤0.01 ms 对 9.77 ms 缺口）—— 要那 8.5% 只能来自计算/派发，不能来自内存。
