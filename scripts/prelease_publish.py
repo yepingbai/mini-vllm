@@ -1797,7 +1797,7 @@ def main() -> int:
     else:
         print("changed   : 无（产物已是最新）")
     print(f"elapsed   : {time.time() - started:.1f}s")
-    print(f"commit    : {'已提交' if args.commit else '未提交（由本轮 git add -A 负责）'}")
+    print(f"commit    : {'已提交' if args.commit and not args.check else '未提交（由本轮 git add -A 负责）'}")
 
     # A blocking refusal must be decided BEFORE the irreversible git writes:
     # `--commit --push` used to commit and push origin/prerelease and only then
@@ -1824,7 +1824,7 @@ def main() -> int:
     if stale or blocked:
         return 1
 
-    if args.commit:
+    if args.commit and not args.check:
         swept = commit_sweep_violations(git("status", "--porcelain", check=False))
         if swept:
             say("")

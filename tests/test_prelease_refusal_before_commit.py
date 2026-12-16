@@ -42,9 +42,12 @@ class _Recorder:
         return [call for call in self.calls if call[0] in ("add", "commit", "push")]
 
 
-def _drive(monkeypatch, *, blocked: bool, history: bool) -> tuple[int, _Recorder]:
+def _drive(
+    monkeypatch, *, blocked: bool, history: bool, flags=None, quiet: bool = True,
+    status: str = "M benchmarks/ledger/150004.json",
+) -> tuple[int, _Recorder]:
     """Run ``main()`` as ``--commit --push`` with everything but git stubbed."""
-    recorder = _Recorder()
+    recorder = _Recorder(status=status)
     monkeypatch.setattr(pp, "git", recorder)
     monkeypatch.setattr(pp, "read_ledger", lambda: [])
     monkeypatch.setattr(pp, "unrecorded_run", lambda run_id: None)
@@ -55,20 +58,17 @@ def _drive(monkeypatch, *, blocked: bool, history: bool) -> tuple[int, _Recorder
         pp, "run", lambda *a, **k: SimpleNamespace(stdout="", stderr="", returncode=0)
     )
     monkeypatch.setattr(pp, "summarise", lambda entries, run_id: "summary")
-    monkeypatch.setattr(
-        sys,
-        "argv",
-        [
-            "prelease_publish.py",
-            "--run-id", "150004",
-            "--commit",
-            "--push",
-            "--no-registry",
-            "--no-trend",
-            "--no-dashboard",
-            "--quiet",
-        ],
-    )
+    argv = [
+        "prelease_publish.py",
+        "--run-id", "150004",
+        *(["--commit", "--push"] if flags is None else flags),
+        "--no-registry",
+        "--no-trend",
+        "--no-dashboard",
+    ]
+    if quiet:
+        argv.append("--quiet")
+    monkeypatch.setattr(sys, "argv", argv)
     return pp.main(), recorder
 
 
@@ -141,7 +141,10 @@ def test_refusal_block_is_above_the_commit_block():
     # Anchor on the commit *branch*, not on its first statement: the block gained a
     # precondition (``--commit`` must not sweep non-artifact paths), and pinning
     # `if not changed` made an unrelated, later hardening look like a regression.
-    commit = source.index("if args.commit:")
+    # 033711: the branch precondition gained ``and not args.check`` (``--check``
+    # documents "verify only, write nothing" yet used to run add/commit/push),
+    # so the pinned literal is the whole guard, not the old ``if args.commit:``.
+    commit = source.index("if args.commit and not args.check:")
     assert refusal < commit, "the blocking refusal is below the git writes again"
 
 
@@ -166,4 +169,39 @@ def test_the_script_still_calls_main_when_executed():
     assert "usage:" in proc.stdout.lower(), (
         "running the script printed no usage line -- the __main__ trailer is gone, "
         f"so the tool is a no-op (stdout={proc.stdout!r})"
+    )
+
+
+def test_check_mode_never_commits_even_when_asked_to(monkeypatch):
+    """``--check`` promises "verify only, write nothing".
+
+    The artifact writers were all gated on ``args.check``; the git block at
+    ``scripts/prelease_publish.py:1827`` was gated only on ``args.commit``, so
+    ``--check --commit [--push]`` performed the irreversible publication it
+    claims merely to preview.  The dirty path here is a version bundle: derived
+    (so the pre-commit sweep accepts it) yet outside the stale set, which is the
+    ordinary state in which the block was reachable.
+    """
+    rc, recorder = _drive(
+        monkeypatch, blocked=False, history=False,
+        flags=["--check", "--commit", "--push"],
+        status="M benchmarks/results/versions/v011/README.md",
+    )
+    assert recorder.writes == [], (
+        "--check published: "
+        f"{recorder.writes} -- the flag claims verify-only and wrote to git"
+    )
+    assert rc == 0
+
+
+def test_check_mode_does_not_claim_a_commit_in_its_summary(monkeypatch, capsys):
+    """The printed summary must not say 已提交 for a run that committed nothing."""
+    _drive(
+        monkeypatch, blocked=False, history=False,
+        flags=["--check", "--commit"], quiet=False,
+        status="M benchmarks/results/versions/v011/README.md",
+    )
+    out = capsys.readouterr().out
+    assert "已提交" not in out, (
+        "the summary claimed the artifacts were committed while --check wrote nothing:\n" + out
     )
