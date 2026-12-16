@@ -1,0 +1,11 @@
+{
+ "artifact": "benchmarks/results/gates/192448/pytest.json",
+ "command": "python -m pytest -q tests/test_gate_registry.py tests/test_check_evidence_doc_quoted_decimals.py",
+ "errors": 0,
+ "failed": 0,
+ "passed": 34,
+ "result": "34 passed in 3.59s",
+ "skipped": 0,
+ "suite_size": 34,
+ "summary": "34 passed in 3.59s"
+}
