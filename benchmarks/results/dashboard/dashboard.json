@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-16T13:37:22+0800",
+ "generated_at": "2026-12-16T14:12:00+0800",
  "git": {
-  "branch": "bench-dev-improved-133217-agent1",
-  "head_sha": "c3fadc30",
-  "head_subject": "Merge branch 'bench-dev-improved-132118-agent1': add WARN arm A321-readme-chain-length (no_gate, cycle 132118)"
+  "branch": "bench-dev-improved-134905-agent1",
+  "head_sha": "c8c2b875",
+  "head_subject": "Merge branch 'bench-dev-improved-133217-agent1': refuse `suffix` with a typed 400 (no_gate, cycle 133217)"
  },
  "summary": {
-  "cycles": 1255,
+  "cycles": 1256,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 1.0995477010754384,
@@ -15071,6 +15071,18 @@
    "n": 1255,
    "run_id": "133217",
    "created_at": "2026-12-16T13:37:20+0800",
+   "decision": "rejected",
+   "perf_index": null,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 1256,
+   "run_id": "134905",
+   "created_at": "2026-12-16T14:11:57+08:00",
    "decision": "rejected",
    "perf_index": null,
    "cumulative": 2.8371683108159402,

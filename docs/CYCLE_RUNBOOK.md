@@ -43587,3 +43587,72 @@ p4（内存）把 byte 预算算死：要 b1 达标得删 205 MB/token（51.2 M 
 验过修完三个读数全对、计数器不双计），但 `async_engine.py` 在计时路径上 ⇒ 拿不到 `no_gate`，必须烧一个真 gate 窗口；
 所以这条 lane 按原样留在队列里（即 D 段的 ④ 里那条 corr 项），本轮不批、也不改。同一次观测里它报的「13:37 有三份看板文件被改」
 是同一轮 publish 的产物，不是并发写坏——本节 E 段记的就是那次 publish。
+
+### 7.427 cycle 134905（no_gate：`tools` 从「静默丢掉」改成「typed 400」，declare-and-refuse 的第三例）
+
+**A. 本轮形状。** 八条只读 lane 派出，五条在归档前交付（`p1`、`p4`、`p5`、`p6`、`p7`），另三条缺席，按缺席记，不补位、不编造。
+TL 只批**一条**：`134905-p5-samp-chat-tools-refused`。批它的三个条件同时成立——(i) 缺陷在今日字节（`c8c2b875`）上的真 checkpoint 上是红的，本轮自己重量过；
+(ii) 三个改动文件全部**不在计时路径上**（`benchmarks/bench_gate.py:66` 的 AST 只有一个 `mini_vllm` 的 `ImportFrom`，名字为
+`['LLMEngine','SamplingParams']`，从不 import `mini_vllm.server.api_server`/`protocol`），拒绝是一次纯字段检查，gate 一行新字节都不执行；
+(iii) 它与 `echo`（130743）、`suffix`（133217）同一形态，判据已被前两例钉死，本轮只是把第三个同族字段收口。
+
+**B. 唯一变量。** `mini_vllm/server/protocol.py:48` 在 `ChatMessage` 上声明 `tool_calls`/`tool_call_id`，
+`:93`/`:95` 在 `ChatCompletionRequest` 上声明 `tools`/`tool_choice`/`parallel_tool_calls` 与 legacy 的 `functions`/`function_call`
+（都只声明、从不当真用）；`mini_vllm/server/api_server.py:193` 增 `_refuse_unsupported_tools`，
+`:788` 作为 `create_chat_completion` 的**第一条语句**调用（在 `messages` 空检查与模板渲染之前）。
+判据是 130743 建立、133217 复用的那条：200 是否让调用方**自己拼出来的产物**静默出错且无法察觉。
+`tools` 满足判据且比前两例更硬——`tool_choice="required"` 是**硬约束**，调用方要的是 `message.tool_calls` 结构，拿到的是散文，
+响应里没有 `tool_calls` 这个键可以提示它被丢了；多轮历史更不只是"漏掉"而是**被改坏**：带 `tool_calls` 的 assistant 轮
+被 `ChatMessage.text()` 压成 `""`，`<tool_call>…</tool_call>` 块消失而紧随其后的 `<tool_response>` 还在，留下一个悬空的工具响应。
+红态实测（真 checkpoint，gate 引擎配置，greedy）：`tools` + `tool_choice="required"` + `parallel_tool_calls=true` → **200**，
+`message` 的键恰好 `["content","role"]`、无 `tool_calls`、`finish_reason="length"`，正文与同一请求**不带 tools** 时逐字符相同
+（模型从未见过那个工具）；同一请求渲染出的 prompt 是 **79** 字符，带 `tools=` 是 **691** 字符，服务端 prompt 里既没有 `# Tools`
+也没有函数名——尽管 Qwen3 的 chat template 本身有活的 `{%- if tools %}` 分支，只是服务端从没把 `tools` 传进去。
+红转绿：新文件 `tests/test_api_server_tools_refused.py` 20 条测试先在**未打补丁**的字节上 9 failed / 11 passed
+（九条拒绝断言红、十一条对照绿），打补丁后 **20 passed in 11.00s**。邻域（四个服务端文件）：**71 passed in 2.97s**。
+no-op 形状一律保持逐字节相同的 200：`tools: []`/`null`、`tool_choice` 为 `null`/`"none"`/`"auto"`、`parallel_tool_calls: false`、
+`function_call` 为 `null`/`"auto"`——`"auto"` 是 OpenAI 的默认值，没有 functions 时它什么也约束不了，所以不算"要工具"；
+`extra="allow"` 一个字节没动，`presence_penalty`/`logit_bias` 等仍然 200。`response_format` 是同一类吞字段，但它和明确出界的
+`logprobs` 相邻，本轮**刻意不碰**，留给它自己的裁决。
+
+**C. 为什么又是 no_gate（第八轮）。** 三条性能 lane 各自独立把自己的天花板算在横杆以下：
+p1（调度）把整条可融合的宿主前奏（`prepare_decode + prepare_sample + prepare_bans + prepare_seeds + plan_kv_mirror`）全删，
+r_b1 1.002415、r_b8 1.002065、r_pre 1.000467 ⇒ index **1.00165**；
+p4（内存）把分配抖动称了重：b1 每步 6.27 MB / 1506 个块、b8 每步 66.0 MB / 1648 个块，而分配器自身 CPU 只有
+0.649 ms（b1）/1.088 ms（b8），对 61.639/100.162 ms 的 step 来说全删也只有 index **1.00719**，真正可删的子集是 0.079/0.122 ms；
+p5（采样）自己把半条 lane 关掉：gate 是 greedy（`benchmarks/bench_gate.py:152` 钉 `temperature=0.0`），
+sampler 前进 0.365 ms/step 是 250.5 ms step 的 **0.146%**，b8 上把整个 sampler 删掉只值 index **1.001223**，
+把 0.504 ms 宿主尾巴在三个 case 上全删也只值 **1.004550**——b8 单独过线需要 8.460 ms，是**整个** sampler 的 23.2 倍。
+判据仍是 `perf_index=(r_b1·r_b8·r_pre)^(1/3)`（`scripts/run_gate.py:418`），1.03 要乘积 ≥ 1.092727；本轮最高 1.00719。
+
+**D. 顺延（按记录偏好排序）。** ① `134905-p6-meth-a322-cited-construct`（新 **WARN** 臂：操作手册里的行号引用必须仍然指向它所说的那个构件；
+本轮在今日树上量到 13 个钉住的探针里已有 **6** 个指错，臂会把 WARNINGS 532 → **538**；纯只读、`evidence_baseline.json` 一个字节不动）；
+② `134905-p7-corr-abort-usage-counters`（真缺陷，比 133217 那条更靠里：`abort` 的请求**从没把 usage 折进 `_totals`**，
+于是 `/metrics` 把这个请求算进 `requests_total` 却一个 token 都不加——一次正常完成（8/4）+ 一次 abort（终端 usage 8/2）之后，
+计数器读到 `requests_total 2, prompt_tokens_total 8, generation_tokens_total 4`，而两个客户端被告知 16 prompt / 6 completion，
+均值从 8 掉到 4 且**永久**；修法是 `_finish` 里两行增量，但 `async_engine.py` 在计时路径上 ⇒ 要真 gate 窗口，原样回队列）；
+③ `134905-p1`/`p4` 的天花板算术已在 C 段写死，除非有新证据否则不必重跑；④ 仍开着的 `123423-p8-rel-1`、
+`123423-p6-meth-s6-selector`（潜在）、`123423-p7-corr-abort-stats-stale`、`123423-p2-kv-lone-prefill-mirror-write`。
+
+**E. 记账。** 版本没动（没有 accepted 行 ⇒ `prelease_publish.py --run-id 134905` 不冻新快照，`versions/` 仍 11 个 v001–v011，`ver=-`）；
+`decision=rejected`、`kind=no_gate`、`perf_index=null`（**不是** 1.0——null 表示未测量，1.0 表示有人测到了持平）；
+`b8_tok_s` 用 v011 manifest 的冻结值 78.7643590802359 并写明「未在本分支重测」；`main` 未动（仍是 `882232ae`）。
+整轮**不跑**全量套件（135806 实测 1348.89 s，超出 30 分钟锁 TTL），所以照旧用 pre-schema 的 `no_gate` 形状（无 `cycle`、无 `test_suite`）。
+
+**F. 冻结后补交的两条 lane（append-only 补记）。** 记账写完之后 p2（KV/attention）与 p3（linear）才落盘，
+两者都已按原样补进 `benchmarks/results/gates/134905/proposals.json` 的 `filed` 列表（7 条，仍**恰好一条** APPROVED = p5），
+裁决不变（都 REJECTED，都是 `viable=false` 的自证），所以本轮不因此重开 gate、不动 `decision`：
+
+- **p2（KV/attention）**：把这一 lane 剩下的三个方向全量了一遍，两个是被测死的——300 MB 稠密镜像的 token-major 跨步布局本就是最优
+  （head-major 连续镜像只有 0.9422x），b8 的 decode KV 写本就在对的算子上（切片循环对 `index_copy_` 只有 0.1811x）；
+  唯一为正的是 prefill KV 写的连续段快路（单算子 3.931x，6.383 ms → 1.624 ms / 28 层），
+  但它在 913.91 ms 的 prefill 步里只值 16.73 ms ⇒ r_pre 1.0186 ⇒ index **1.0062**，且 prefill 有 73.9% 是 `aten::mm`，这一刀碰不到。
+  附带一条新测量：head-major 镜像 0.942x 说明 SDPA 那次跨步读是**核的上限而不是布局的 bug**，这一族可以彻底关门。
+- **p3（linear）**：整条 lane 都在「0 < 行数 ≤ 8 才走 bmm 面板」的分支后面，所以 prefill_512（512 行）结构性等于没动，
+  r_pre 恒为 1.0000，这一 lane 就必须自己交出 r_b1·r_b8 ≥ 1.0927。带空臂对照的同进程 A/B 读数是 b8 1.0099 / b1 0.9919，
+  而同一轮的空臂本身落在 0.9687（b8）/1.0175（b1）——即**没有可分辨的增益**（这正是 CLOSED_DOORS 里 b8 面板 index 1.019 的天花板）；
+  唯一没被挖过的位精确项是面板→行主序的收尾拷贝（1.427% 的 b8 步），而所有能去掉它的位精确写法在 GEMM 本身上都慢 1.93x，净值为负。
+  诚实的整条 lane 天花板：index **1.0239**（已登记的 b8 面板 1.0581 × 收尾拷贝 1.0145），仍差 1.8% 才到横杆，且落在 0.97–1.03 的空带里。
+
+两条的完整提案在 `dsh_output/cycle-134905/proposals/{p2-kv,p3-linear}.json`，上面数字都出自各自附的探针与 JSON 读数。
+p8（docs）本轮没落盘，按缺失记；顺延顺序不变（见 D 段）。

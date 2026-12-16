@@ -190,6 +190,59 @@ def _refuse_unsupported_suffix(body) -> None:
         )
 
 
+def _refuse_unsupported_tools(body) -> None:
+    """Refuse an OpenAI tool-calling request instead of answering 200 without it.
+
+    ``tools``/``tool_choice``/``parallel_tool_calls`` (and the legacy
+    ``functions``/``function_call`` pair, and the message-level ``tool_calls``/
+    ``tool_call_id``) are part of the OpenAI chat contract: they change what the
+    response *is*.  This server never passes them to
+    ``tokenizer.apply_chat_template`` -- it builds ``[{"role": ..., "content":
+    ...}]`` only -- so the model answers as if no tool existed.  Measured on the
+    real checkpoint before the fix: a request with ``tools`` plus
+    ``tool_choice="required"`` returned 200, ``message`` keys exactly
+    ``{content, role}`` with no ``tool_calls``, and content character-identical
+    to the same request sent without tools; the rendered prompt was 79
+    characters instead of 691 and contained neither ``# Tools`` nor the function
+    name.  A caller that asked for a hard constraint cannot tell from the
+    response that it was dropped.
+
+    Message-level state is worse than merely dropped: ``ChatMessage.text``
+    flattens an assistant turn that carried ``tool_calls`` to ``""``, so the
+    ``<tool_call>...</tool_call>`` block vanishes while the following
+    ``<tool_response>`` stays -- a dangling tool response after an empty
+    assistant turn.
+
+    So the fields are declared on the schema (taking them out of the
+    unknown-extra set; ``extra="allow"`` stays untouched for every other
+    parameter) and a request that actually asks for tools gets the same typed
+    400 the server already uses for input it cannot serve.  No-op attachments
+    -- ``tools: []``/``null``, ``tool_choice`` ``null``/``"none"``/``"auto"``,
+    ``parallel_tool_calls: false`` -- are falsy or the OpenAI default and keep
+    today's byte-identical 200.
+
+    Called as the first statement of the handler: a check after the template
+    work would be indistinguishable from success for a client that only reads
+    the status line.
+    """
+    wants_tools = bool(body.tools) or bool(body.functions)
+    choice = body.tool_choice
+    if isinstance(choice, dict) or (isinstance(choice, str) and choice not in ("none", "auto")):
+        wants_tools = True
+    if body.parallel_tool_calls:
+        wants_tools = True
+    if body.function_call not in (None, "none", "auto"):
+        wants_tools = True
+    if any(message.tool_calls or message.tool_call_id for message in body.messages):
+        wants_tools = True
+    if wants_tools:
+        raise HTTPException(
+            status_code=400,
+            detail="the tool-calling contract is not supported: tools/tool_choice/tool_calls are "
+                   "never passed to the chat template, so the model would answer without them",
+        )
+
+
 def _unauthorized(detail: str = "invalid or missing API key") -> JSONResponse:
     return JSONResponse(
         status_code=401,
@@ -732,6 +785,7 @@ def create_app(
     # ----------------------------------------------------------- chat interface
     @app.post("/v1/chat/completions")
     async def create_chat_completion(body: ChatCompletionRequest):
+        _refuse_unsupported_tools(body)
         if not body.messages:
             raise HTTPException(status_code=400, detail="messages must not be empty")
 

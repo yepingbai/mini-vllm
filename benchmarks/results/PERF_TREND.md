@@ -7,7 +7,7 @@
 
 - 最近 accepted：`033005`，perf_index **1.100**
 - 累计 accepted 倍数（几何链乘，非端到端）：**2.837×**——11 版逐轮同轮 ABBA 比值连乘，非端到端 A/B；端点实测 2.01×（95% CI 1.90–2.11，gates/204001）
-- accepted / 总轮次：**11 / 1255**
+- accepted / 总轮次：**11 / 1256**
 - 最新 B1：**15.94 tok/s**；B8：**78.76 tok/s**；prefill512 TTFT：**902 ms**
 
 ## perf_index 曲线
@@ -1352,6 +1352,7 @@ TL 批的是 `lane7-030321-row-dependent-decode-panel-count`：把 `mini_vllm/la
 | 1253 | `130743` | 2026-12-16T13:15:11 | rejected | — | — → — | — → — | — → — | None/None | no_gate: zero-tok/s wire-contract repair (echo=true silently swallowed by extra='allow', answered 200 with a prompt-less body); every perf lane ceiling <= 1.02917 product, inside the 0.97-1.03 A/A null band |
 | 1254 | `132118` | 2026-12-16T13:26:30 | rejected | — | — → — | — → — | — → — | None/None | no_gate: zero-tok/s audit-arm addition (new WARN arm A321-readme-chain-length: v009/v010/v011 READMEs print '——8 版' while being accepted ranks 9/10/11); every perf lane ceiling <= 1.003, below the 0.97-1.03 A/A null band |
 | 1255 | `133217` | 2026-12-16T13:37:20 | rejected | — | — → — | — → — | — → — | None/None | no_gate: zero-tok/s request-contract repair (non-empty suffix was silently swallowed by extra=allow and answered 200 with a continuation never conditioned on it); every perf lane ceiling <= 1.02917, inside the 0.97-1.03 A/A null band |
+| 1256 | `134905` | 2026-12-16T14:11:57 | rejected | — | — → — | — → — | — → — | None/None | no_gate: zero-tok/s request-contract repair (a tool-calling request was answered 200 with a completion that never saw the tools, undetectably for a client that asked for tool_choice='required'); every filed perf lane ceiling <= 1.00719, inside the 0.97-1.03 A/A null band |
 
 ## 读图规则
 
