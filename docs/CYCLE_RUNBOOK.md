@@ -45158,3 +45158,54 @@ open/read/except 三连，所以一个新 `_read_doc_page(page) -> (text, err)`�
 1.0085–1.0147、in-situ 配对 delta 3.42 ms，**上界 1.0147**——离单 case 门槛 1.0927 还差 5.38 ms；
 p2 的 b1 `_cache_view` 几何提升 1.0014、b8 注意力全删也才 1.0155、b1 注意力+KV 全删 1.0401，
 都在门槛下。一句话：这一轮 8 条 lane 没有任何一条能过线，所以按附录不烧门禁。
+
+### 7.463 周期 050002-r3：整行非有限的贪心行不能返回被 ban 的 id
+
+**A. 变量。** 一句话：044216 把 non-finite logits 洗成 `-inf`，让 NaN/溢出不再劫持 `argmax`；但这次
+清洗把 **ban 语义**一起抹平了——`min_tokens` 正是用 `-inf` 抹掉 eos/stop。于是一个**整行全非有限**的
+greedy 行（合法 `repetition_penalty` 溢出产生的全 NaN，或本来就是全 `-inf`）洗完后与"全被 ban"完全
+同值，`argmax` 落到下标 0；0 若正是被 ban 的 id，采样器就返回了那个 token。本轮把 `argmax(dim=-1)`
+换成 `max(dim=-1)`（同样的 index，另外拿到能识别退化行的 values），仅对 `torch.isneginf(best)` 的行
+用新的 `_first_admissible_token` 从 **ban 簿记**取最小未被 ban 的 id 覆盖，两个 greedy 调用点
+（all-greedy 短路与 mixed-batch 尾部）共用一个 token；全有限行逐 token 不变。
+
+**B. 为什么判决必须来自簿记。** 洗过之后，"被 ban 的 id 是 `-inf`"与"这一行真的没有可选项"在张量上
+**不可区分**，没有任何从 logits 出发的谓词能分开它们；只有 `ban_rows`/`ban_ids` 还带着答案。
+`temperature > 0` 分支早就是这么做的（在行内 support 上均匀，`allowed` 为空才退回整个词表），
+greedy 路径缺的正是同一条不变式。判据必须是 `torch.isneginf(max)` 而**不是** `~isfinite(max)`：
+第一版用了后者，把 `+inf` 也当成退化行，直接打翻了 `test_sampler_greedy_nonfinite_logits.py` 里
+"`+inf` 保留其排名"的既定契约（1 failed），换成 `isneginf` 后 18 passed。
+
+**C. 红先与覆盖。** 新文件 `tests/test_sampler_greedy_degenerate_row_bans.py` 四例：全 NaN 行 + ban{0,2}
+必须给 1；全 `-inf` 行 + ban{0} 给 1；mixed batch（第 0 行全 NaN 贪心、第 1 行有限采样）尾部也给 1；
+纯有限行里 5.0 落在被 ban 的下标 2 上必须给 3（证明簿记不碰普通行）。pre-patch 树上
+`3 failed, 1 passed in 0.19s`（那条有限行对照是 pass，正是设计），patch 后 4 passed、13 套件
+`152 passed in 2.87s`。既有测试都没钉住它：`test_sampler_degenerate_row_fallback.py` 只走
+`temperature > 0` 分支，`test_sampler_greedy_nonfinite_logits.py` 里最大值始终有限。
+
+**D. 八条 lane 的价签，以及两条被自己关掉的。** x1 调度：把 host 全删也只有 1.0055（instrumented
+shell 是 1.0040），并把 `forward` 内部每层 host 面（`attention._step_memo` 镜像谓词、`set_context`、
+`prepare_block_tables`）逐点列了出来，闭合不再依赖外层壳。x3 线性：唯一没测过的 bit-exact 旋钮
+（body 权重 bmm 的 B 操作数物理连续）上界 1.0063，而且同一个变换在 head 上实测 maxdiff 4.29e-06，
+违反 `RELEASE_STANDARD.md:108`。x4 内存：找到每步 54 次多余的 int32→int64 索引 cast（56 个 int64
+索引张量/步），只值 b8 的 0.096%，上界 1.0021；同时确认 235 MB 的 paged gather 在 CPU 上不可达
+（`enforce_eager` 下镜像常驻）。x5 采样即本轮：**可达的错 token 路径**、模型无关的确定性复现、
+一个函数修完。x6/x7 是正确性/证据，x8 是文档，全部 1.000。
+
+**E. 下一轮排队。** ①x2：045120-p7 的"第二趟不可失败"是**错的**。loop1 守卫只照抄了
+`_rebuild_mirror_row` 的空表谓词，而重建经 `_gather_cached`（`attention.py:184-193`）还有三个失败
+模式：前缀全 `-1`（抛"empty block table"）、id ≥ `kv_cache.size(0)`（IndexError）、表短于
+`num_blocks`（gather 少于 `start` 行 → `model_runner.py:418-419` 尺寸不匹配）。今天三条都用现成
+真张量夹具复现了，`row0` 都被写成 3.0，且 `:503` 还**丢掉了** `_rebuild_mirror_row` 的返回值。
+建议：抽一个 `_can_rebuild_mirror_row(seq, start)` 共用谓词 + 尊重 `:503` 的 bool。②x7：
+`start==0` 且该行 `filled>0`（preemption 把 `num_cached_tokens` 归零）时 `_rebuild_mirror_row`
+在 `:408` 提前返回，`filled` 从 8 缩到 4——安全但没有任何测试在"缩"；重复 `seq_id`（今天靠
+`Sequence.counter` 唯一才不可能）会让 `plan[seq.seq_id]` 塌成一项、两条序列拿到同一行范围，建议
+一条 O(batch) 的 bail；`_release_finished_mirror_rows()` 在每次 bail 之前就跑，导致新
+`_assert_pristine` 钉错了不变式。③x6：`benchmarks/results/gates/045120/no_gate.json:35` 的
+`b8_basis` 把 78.76 的来源写成 **cycle 025001**，但那一行 `metrics` 全 null，真源是
+`benchmarks/ledger/033005.json` 的 candidate `decode_b8`；A113 只查行号存在、A121 只认两种自证
+句式，所以静默。本轮已按真源写，旧行只能追加 errata（门禁件不可回改），并加一条"b8_basis 行号 →
+该行 metrics 对读"的审计臂。④x8（第四次排队）：`544e0f44` 上实测 **5246 tests / 508 个
+`test_*.py`**，`README.md:252` 5219→5246、`:284` 502/5,219→508/5,246；A119 命中数前后都是 1，
+陷阱是别在 `:284` 写"个测试"。⑤`README.md:284` 的 `15-90 秒` 实测为 1,285.65–1,313.61 s。

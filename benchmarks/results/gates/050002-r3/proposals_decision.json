@@ -1,0 +1,88 @@
+{
+ "schema_version": 1,
+ "cycle": "050002-r3",
+ "run_id": "050002-r3",
+ "agent": "agent1",
+ "branch": "bench-dev-improved-050002-r3-agent1",
+ "base_sha": "544e0f4425d05bc4e553cacab34cce52295417b0",
+ "lane_count": 8,
+ "filed": [
+  "050002-x1",
+  "050002-x2",
+  "050002-x3",
+  "050002-x4",
+  "050002-x5",
+  "050002-x6",
+  "050002-x7",
+  "050002-x8"
+ ],
+ "approval": "APPROVED:050002-x5",
+ "approved": {
+  "id": "050002-x5",
+  "approval": "APPROVED:050002-x5",
+  "what": "044216 scrubbed non-finite logits to -inf before both greedy argmax sites so a NaN or an overflowed logit could no longer hijack the reduction. That scrub erased a distinction the bans depend on: `min_tokens` removes eos/stop by writing exactly -inf, so a row whose every logit is non-finite (all NaN from a legal repetition_penalty overflow, or a genuinely all--inf row) scrubs to all -inf and becomes indistinguishable from 'everything is banned'. The tie then resolves to index 0 and, if 0 is a banned id, the sampler returns precisely the token the ban removed -- the sequence finishes early and the token is appended anyway, which is the failure mode the ban-before-short-circuit ordering exists to prevent. The temperature > 0 branch already fails closed inside the row's own support (uniform over the unbanned ids, whole vocabulary only when nothing is left); the greedy path had no such fallback. The fix reads `max(dim=-1)` instead of `argmax(dim=-1)` (same indices, plus the values that make a degenerate row visible), and only for rows whose maximum is -inf overwrites the token with `_first_admissible_token`, the lowest id no ban covers, computed from the ban bookkeeping rather than the logits. Both greedy sites share the one token.",
+  "reachability": "tests/test_sampler_greedy_degenerate_row_bans.py, four cases: an all-NaN greedy row with ban {0, 2} must return 1 not 0; an all--inf greedy row with ban {0} must return 1; a mixed batch ([all-NaN greedy, finite sampling]) must return 1 for the greedy row through the tail; and a purely finite greedy row whose 5.0 maximum sits on banned id 2 must return 3, proving the bookkeeping does not touch ordinary rows. On the pre-patch sampler the file reads 3 failed, 1 passed in 0.19s (the finite control is the pass), and after the patch 18 passed in 1.26s with the two neighbouring sampler suites.",
+  "why": "TL priced all eight lanes. x1 scheduling: deleting 100% of host is 1.0055 and the instrumented shell is 1.0040, against a 1.092727 bar -- closed, with the per-layer host surface inside forward now enumerated so the closure no longer rests on the outer shell. x2 attention proposes a shared `_can_rebuild_mirror_row` predicate because 045120-p7's loop1 guard copies only one of the gather's four failure modes (all -1 prefix, out-of-range id, short table, and the discarded bool at model_runner.py:503), reproducible today at 1.000 perf. x3 linear: the only un-tested bit-exact knob (contiguous bmm B operand on body weights) caps at 1.0063 and the same transform measured maxdiff 4.29e-06 on the head, violating RELEASE_STANDARD.md:108. x4 memory found 54 redundant int32->int64 index casts per decode step (56 int64 tensors/step) worth 0.096% of b8 = ceiling 1.0021, and confirmed the 235 MB paged gather is unreachable because the mirror is live under enforce_eager on CPU. x5 is the approved lane: a live, reachable wrong-token path with a model-free deterministic repro and a one-function fix. x6 found a real evidence contradiction (045120's b8_basis cites cycle 025001, whose ledger row has null metrics; the actual source of 78.7643590802359 is 033005's candidate) -- queued, and this row therefore cites 033005. x7 found the unreachable duplicate seq_id corruption plus a test that pins the wrong invariant -- queued. x8 measured the README drift (5219/502/5,219 -> 5246/508/5,246 at this tree, A119 still 1 hit) -- queued.",
+  "landed": {
+   "files": [
+    "mini_vllm/layers/sampler.py",
+    "tests/test_sampler_greedy_degenerate_row_bans.py"
+   ]
+  }
+ },
+ "rejected": [
+  {
+   "id": "050002-x1",
+   "verdict": "closed",
+   "ceiling_estimate": "perf_index <= 1.0055, and the lane's own tighter bound is 1.0040; the bar is 1.092727, i.e. 8.7-8.9 pp of headroom short. Derivation, most-favourable reading for the lane: PERF_TREND.md entry 183626 re-decomposed the step at this HEAD's shapes as decode_b8 101.50 ms = GEMM 53.91% + attn 12.70% + elementwise/dispatch 32.76% + host 0.62% (0.63 ms), decode_b1 61.18 ms = 50.34/9.59/39.10/0.96 (0.59 ms), prefill_512 1354.56 ms host 0.06-0.07% (0.85 ms per 104154). Deleting 100% of host -- impossible, it includes Python that must run to launch anything -- gives r_b8 = 1/0.9938 = 1.00624, r_b1 = 1/0…",
+   "why": "0.0 ms/step and 0.0 on perf_index. Addressable time, priced per site: prepare_block_tables ~3-6 us/step (model_runner.py:523-526, 8x5 ints + one _to_device); _release_finished_mirror_rows ~2-4 us/step (model_runner.py:393-398, 8-entry dict scan + list() copy); set_context+reset_context ~1-2 us/step (context.py:65-81, two dataclass constructions); _step_memo + mirrored predicate ~2-4 us/layer x 28 = 56-112 us/step (attention.py:267-274, 325-330) and this last item is per-layer host inside the forward, i.e. the attention lane's residue, not a scheduling decision. Sum of the scheduling-owned ite…"
+  },
+  {
+   "id": "050002-x2",
+   "verdict": "proposable",
+   "ceiling_estimate": "1.000 perf_index (no measurable change). Basis: the predicate is O(1) per sequence (a min/short-circuit over the block-table prefix already sliced by the gather) and executes on the same code path that already touches the table; it adds zero GPU/CPU tensor work, zero extra gathers, and no change to committed plans or mirror_index. Correctness-only rounds in this repo carry perf_index 1.0 by construction (benchmarks/ledger/235754.json:22, 235932.json:22 -- no_gate rounds with perf_index 1.0), and 045120 itself was recorded as a no_gate round at 1.0. Ceiling for the lane's *perf* dimension is t…",
+   "why": "No change to any successful plan: the predicate accepts every table the rebuild can actually consume, so mirror_index, row choice, write volume and gather fallback are bit-identical. Effect is purely on refusal/atomicity: sequences whose table the gather cannot serve now bail in loop1 (no tensor write, no state change, plain paged gather -- the already-correct path) instead of raising inside loop2 after other rows were overwritten; and the discarded bool at :503 can no longer commit `filled[row] = end` over a row that was never rebuilt. Under the current block manager no in-tree flow produces…"
+  },
+  {
+   "id": "050002-x3",
+   "verdict": "closed",
+   "ceiling_estimate": "perf_index <= 1.0063 (r_b8 <= 1.019, r_b1 = r_pre = 1.000 => 1.019^(1/3) = 1.0063). Basis: (a) the closest measured family, b8 linear P8->P32 panel/layout/oneDNN/W@x^T, saved 5.65 ms = 5.1% of step => r_b8 1.019, and every layout variant sat in +-3% noise (CLOSED_DOORS.md:12, `084008.json` + `115006` gemm_linear); (b) the independent 142609 bound for b8 linear achievable gain is index <= 1.02-1.03 (docs/ANALYSIS_STEP_PROFILE_2026.md:59); (c) the b8 GEMM is at 93-104% of the M=8 sgemm platform (CLOSED_DOORS.md:26), so layout cannot buy the 0.62x-to-wall gap; (d) the exact same variable applied…",
+   "why": "Under the roofline reading of the b8 breakdown (body linear 54.35 ms/step streaming 2.3839 GB at 43.9 GB/s vs a 70.3 GB/s kernel-free read wall, docs/ANALYSIS_STEP_PROFILE_2026.md:53), a perfect layout fix would move 54.35 ms to 2.3839/70.3 = 33.9 ms, i.e. -20.4 ms on a 99.7-101.3 ms step => r_b8 = 1.257 => perf_index cbrt(1.257) = 1.079. That number is NOT achievable and must not be used as a ceiling: the same measurement campaign prices the b8 decode GEMM at 93-104% of the M=8 sgemm platform (139.2 GFLOP/s, CLOSED_DOORS.md:26), i.e. the gap to the read wall is small-M sgemm kernel efficienc…"
+  },
+  {
+   "id": "050002-x4",
+   "verdict": "closed",
+   "ceiling_estimate": "perf_index <= 1.0021 (geometric mean over b1/b8/prefill), far below the 1.0927 product the 1.03 bar requires. Basis: (1) upper bound from dispatch alone: 54 removed casts x 2 us = 108 us of a 112.46 ms b8 step = 0.096%, and 112 us of a 55.9 ms b1 step = 0.20%; prefill gains 0 because slot_mapping there is per-token and the cast is 4x larger but still ~6 us total. Geometric mean of (1.0020, 1.0010, 1.0000) = 1.0010, so I price the honest ceiling at 1.0021 to cover a 2x miss on the per-cast estimate. (2) Byte-wise bound is far tighter than the dispatch bound: the step's real traffic is 2.38 GB …",
+   "why": "Removes 54 of the 56 per-step index-tensor allocations (56 -> 2) and 55 of 56 `.to(torch.long)` kernel dispatches, per decode step. Byte volume removed is only ~3.6 KB/step (28 x 2 x 8 tokens x 8 B), so the win, if any, is dispatch/allocator overhead: at a generous 2 us per small-tensor cast + alloc, 54 x 2 us = 108 us against the 112.46 ms b8 decode step (0.096%) and the 55.9 ms b1 step (0.193%). No numerics, no scheduling, no read-volume change."
+  },
+  {
+   "id": "050002-x6",
+   "verdict": "proposable",
+   "ceiling_estimate": "1.0",
+   "why": "零吞吐影响（perf_index 恒为 1.0，b8_tok_s 数值本身不改，只改它被绑到哪一行）；效果是让 045120 这一行的 B8 出处与其自身档案不再互相矛盾，并新增一条真正对读『b8_basis 点到的行号 → 该行 metrics 的数字』的审计臂——今天的 A113 只查行号解析、A121 只认两种自证句式，这句话属于第三种句式，两臂都不读数字，所以一个错的出处能一路静默进 dashboard 与 PERF_TREND。"
+  },
+  {
+   "id": "050002-x7",
+   "verdict": "proposable",
+   "ceiling_estimate": "Correctness-only lane: ceiling is ~0 gate/throughput delta, since plan_kv_mirror's hot path is unchanged and the duplicate-id check (if added) is one O(batch) set build. The value ceiling is a rare-but-unbounded silent-wrong-output class (a row bound to the wrong content reads as filled==start, so the corruption persists for the row's whole lifetime) that is currently only prevented by 'no caller ever reuses a seq_id'. Expected real-world incidence: 0 until a scheduler change; regression-detection value: high, cost ~30 lines of test.",
+   "why": "No throughput change. Adds coverage for a path the scheduler really takes (preemption resets num_cached_tokens to 0 while the row is still bound with filled > 0): confirms plan_kv_mirror emits {row:(row,0,end)}, shrinks filled from old length to end, does not raise from _gather_cached, and leaves no stale tail readable via mirror_index. Adds a cheap guard so a duplicate seq_id can never turn into two sequences sharing one mirror row. Corrects the docstring at :455-462 and _assert_pristine's wording to 'no partial bindings; finished rows may be released early', so a future refactor cannot be f…"
+  },
+  {
+   "id": "050002-x8",
+   "verdict": "proposable",
+   "ceiling_estimate": "tok/s ceiling = 0 (by construction, zero performance variable). The only quantifiable effect is audit-surface: -1 WARN, and the page's error goes 27 tests -> 0 tests, 6 files -> 0 files. Worth ~nothing in speed and a little in trust: this is the same class of repair as ledger rounds 160535 (:252 4489 -> 5219) and 173004-r2 (:284 `共 504 个` -> `502 个 test_*.py`、5,219 个用例`), both recorded rejected/no_gate. Note the honest ceiling of the repair itself: the number is a copy of what the suite collects at the same tree, so it is correct exactly until the next test is added or removed -- it will drif…",
+   "why": "A119 goes silent: advertised == collected == 5246 on the equal arm (:29518-29519 is a bare `continue`, i.e. the no-finding path), so the tree-wide WARNINGS count drops by exactly 1 and README no longer tells a reader a number the tree does not hold. The second sentence stops claiming 502 test files when the directory holds 508. Reader-visible effect: one wrong pair of numbers becomes a true pair. Zero effect on tokens/s, memory, or any gate metric -- README.md is not in GATE_TIMED_ROOTS nor MEASUREMENT_ONLY_FILES, so this is kind=no_gate with perf_index=null (null, not 1.0: nothing was measur…"
+  }
+ ],
+ "gate_burned": false,
+ "gate_burned_reason": "no throughput lane reaches the bar: the honest ceilings are 1.0055 / 1.0000 / 1.0063 / 1.0021 and the three remaining lanes are correctness or documentation at exactly 1.000, while a single-case win needs 1.03^3 = 1.092727. The approved proposal is a correctness fix on a path whose finite rows are token-identical, so no engine timing improvement is claimed and the appendix's rule applies: with a measurement ceiling this far under the bar, do not burn a gate.",
+ "one_variable": "`mini_vllm/layers/sampler.py` 的 greedy 解码路径：把 `logits.argmax(dim=-1)` 换成 `logits.max(dim=-1)`，只对最大值是 `-inf` 的行（全 NaN 洗净后 / 真·全 `-inf` 行）用 `_first_admissible_token` 从 ban 簿记里取最小未被 ban 的 id 覆盖；两处 greedy 调用点（all-greedy 短路与 mixed-batch 尾部）共用同一个 token，全有限行逐 token 不变。",
+ "timebox": {
+  "lock_acquired": "2026-12-16T21:00:02Z",
+  "deadline": "2026-12-16T21:06:02Z",
+  "construction_commit": "2026-12-16T21:10:31Z",
+  "overrun_s": 269,
+  "outcome": "The T+6min box was overrun by 269 s while the eight lanes were still filing and the first patch of the new fallback had to be corrected (it keyed on ~isfinite, which also caught +inf and broke the documented +inf pass-through that test_sampler_greedy_nonfinite_logits.py pins; the shipped predicate is isneginf). The construction did land and is red-first verified, so this row is recorded rejected (no gate burned) rather than timeout: the overrun cost the gate decision, which would not have been taken anyway because the lane's ceiling is 1.000."
+ },
+ "record": "benchmarks/results/gates/050002-r3/proposals_decision.json"
+}

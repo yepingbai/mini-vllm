@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-17T04:57:33+0800",
+ "generated_at": "2026-12-17T05:05:07+0800",
  "git": {
-  "branch": "bench-dev-improved-045120-agent1",
-  "head_sha": "f50c8864",
-  "head_subject": "fix(kv-mirror): plan_kv_mirror must not write a row it may not commit (045120-p7)"
+  "branch": "bench-dev-improved-050002-r3-agent1",
+  "head_sha": "c65aee6b",
+  "head_subject": "fix(sampler): a wholly non-finite greedy row must not return a banned id (050002-x5)"
  },
  "summary": {
-  "cycles": 1293,
+  "cycles": 1294,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 1.0995477010754384,
@@ -15527,6 +15527,18 @@
    "n": 1293,
    "run_id": "045120",
    "created_at": "2026-12-17T04:57:29+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 1294,
+   "run_id": "050002-r3",
+   "created_at": "2026-12-17T05:05:03+0800",
    "decision": "rejected",
    "perf_index": 1.0,
    "cumulative": 2.8371683108159402,

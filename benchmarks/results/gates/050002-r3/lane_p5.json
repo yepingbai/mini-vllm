@@ -1,0 +1,24 @@
+{
+  "id": "050002-x5",
+  "lane": "Tokenizer / 采样正确性",
+  "hypothesis": "044216 的 nan_to_num 只保证「非有限 logits 不再劫持 argmax」，没有保证「整行全非有限时仍不返回被 ban 的 id」。当一个 greedy 行的全部 logits 都是 NaN（或本来就是全 -inf），洗完后整行是 -inf，ban 写入的也是 -inf，两者被抹成同一个值；torch.argmax 在全相等张量上返回索引 0，于是 greedy 短路径与 mixed-batch 尾部的 argmax 都会把 id 0 交出去——即使 0 正在 min_tokens 的 ban 集里（eos=0 的模型上等于提前 EOS）。采样分支（temperature>0）已经在 empty-support 兜底里用 allowed 掩码避开了这个坑，所以同一行按 greedy 出 0、按 sampling 出合法 id，属于路径不对称的真缺陷，而不是已经被现有兜底覆盖的情形。",
+  "single_variable": "仅改变「行最大 logit 非有限」时的 greedy 选 token 规则：把 logits.max(dim=-1) 的结果按 ~isfinite(best) 掩码，只对这些行用 allowed（ban 之外的全 1 掩码）的第一个可用 id 覆写；finite 行的 argmax 结果、采样分支、ban 集合与容忍度全部不变。改点必须同时覆盖两个调用点：sampler.py:185（all-greedy 短路）与 sampler.py:246（mixed-batch 尾部的 torch.where(greedy, argmax, samples)）。",
+  "files": [
+    "mini_vllm/layers/sampler.py",
+    "tests/test_sampler_degenerate_row_fallback.py",
+    "tests/test_sampler_greedy_nonfinite_logits.py"
+  ],
+  "expected_effect": "整行全非有限且 ban 覆盖 0 的 greedy 行不再返回 0，而是返回 allowed 中索引最小的 id（全 -inf 行里所有可用 id 并列，取首个即确定性、且与 batch 组成无关，满足本仓对 batch-invariance 的要求）。finite 行逐位不变；mixed batch 中的 greedy 行与 all-greedy batch 对同一行给出同一 token。ban 覆盖整个词表的行不可达（prepare_bans 在 len(banned) >= vocab_size 时直接 continue，见 model_runner.py:697），保留 argmax 的 0 作为不可达兜底即可，不会引入异常路径。",
+  "ceiling_estimate": 1.000,
+  "risk": "低。语义面：只影响「整行无有限 logit」这一退化行，正常行零变化。性能面：max/isfinite 覆写只在静态条件 ban_ids is not None 下附加，而 min_tokens=0 时 prepare_bans 返回 (None, None)（model_runner.py:670-699），bench_gate 的 greedy 冻结路径完全不走新代码，故 perf_index 上限 1.000、预期实测 1.000。实现面风险两点：(a) 不要用数据相关的 `if bool((~isfinite(best)).any())` 包住——CUDA 上会 graph break，必须写成掩码化的 torch.where，或整个辅助函数只在 ban_ids is not None 分支内构造；(b) allowed 必须由 (ban_rows, ban_ids) 散射而成、逐行构造，不能全局取反，否则会跨行错误放行；同一 (row,id) 重复 ban 时 index_put/scatter 天然幂等。",
+  "test_plan": "1) 秒级探针（已跑，见 evidence）复现：4 列全 NaN + ban {0,2} → argmax 得 0。2) 新增/扩展 tests/test_sampler_degenerate_row_fallback.py：parametrize 三种全非有限行（all_nan / all_pos_inf / nan+banned_-inf），temperatures=0.0 且 ban_ids={0,2}，断言返回 1（allowed 首个），并断言不等于任何被 ban id、在 200 个 seed 下恒定（greedy 无随机性）。3) 同一 row 放进 mixed batch（另一行 temperature=0.7）走 sampler.py:246，断言两处结论一致（batch-invariance）。4) 回归：tests/test_sampler_greedy_nonfinite_logits.py 与 tests/test_sampler_greedy_nonfinite_penalty.py 全绿；finite 行 argmax 逐位不变。5) 端到端：仅运行 tests/test_min_tokens_pre_draw_ban.py 与 sampler 相关用例；不跑 run_gate / bench_gate（本轮只读约束）。",
+  "evidence": [
+    "sampler.py:155-164 — ban 以 index_put 写入 float('-inf')；随后 sampler.py:180-182 的 nan_to_num(nan=-inf, posinf=inf, neginf=-inf) 显式保留 -inf，因此「被 ban」与「真实全 -inf 行」在张量里完全同值，无法从 logits 反推，必须查 ban 簿记（allowed）。这正面证实提示中的第 2 点。",
+    "sampler.py:184-185 — if bool(greedy.all()): return logits.argmax(dim=-1)；该 return 在 finiteness 检查之前，且检查只作用于 probs 不作用于 logits，所以 all-greedy 短路无任何兜底。sampler.py:246 — return torch.where(greedy, logits.argmax(dim=-1), samples)，mixed-batch 尾部对同一未洗张量二次 argmax。两个调用点均在 ban 写入之后，故都能返回被 ban 的 0。",
+    "秒级探针实测（python -c，未写文件）：全 NaN 行经 nan_to_num 后 isneginf 全 True → True；再 index_put ban {0,2} 后 argmax = 0；max 值 isfinite = False。即：缺陷成立，greedy 返回 0，而 0 正是被 ban 的 id。",
+    "sampler.py:212-232 — temperature>0 分支对空 support 行有 allowed 兜底（blocked[ban_rows, ban_ids]=True；allowed=(~blocked)），注释明说「falling back to the whole vocabulary would resurrect an id a ban deliberately removed」。同一不变式在 greedy 路径缺失，是路径不对称而非设计取舍。",
+    "tests/test_sampler_degenerate_row_fallback.py:160-193 — 现有 empty-support 测试只覆盖 temperature=0.7（_all_nonfinite_rows 全部走采样分支），从未测 temperatures=0.0 + ban 的组合；tests/test_sampler_greedy_nonfinite_logits.py:23-47 只测 NaN/+inf 与 finite 最大值竞争，无 ban 场景。故该缺陷无既有测试覆盖，不构成 duplicate/closed。",
+    "model_runner.py:673-702 — prepare_bans 只在 min_tokens 窗口内产生 (ban_ids, ban_rows)，且 len(banned) >= vocab_size 时跳过；min_tokens=0（bench 路径）时返回 (None, None)，新逻辑不执行，量化上限因此为 1.000。"
+  ],
+  "verdict": "proposable"
+}
