@@ -44286,3 +44286,22 @@ lane 声称 `model_runner.py:736-741` 的 `_run_prefill` 把 `self.model(input_i
 换成结构化谓词，`A208`（`:28241`）与 `A192`（`:17897`）必须同步，k6 实测旧字面量/新谓词在今天的 1374 行表上都只匹配
 `:23` 一行（等价），代价是全量审计 ≈80 s + 四件套 ≈198 s；④ 性能负结论已量死：k3 剩余 residue 0.16-0.25 ms / 55.9 ms
 （index 1.005）、k4 每步 0.918 MB 必需 KV 写（≤0.01 ms 对 9.77 ms 缺口）—— 要那 8.5% 只能来自计算/派发，不能来自内存。
+
+**§7.437 F① 更正（本轮实测推翻）**：§7.437 的 F 把它记成「下一个窗口的第一项」，理由是 `lm_head` 对 512 个 prefill 行都算 logits、而采样器只要每序列最后一行，算出来 r_pre 1.25–1.33。这个前提不成立：切片**早就在**，`mini_vllm/layers/embed_head.py:64-72` 在 `_linear` 之前就做了 `if context.is_prefill: last_indices = context.cu_seqlens_q[1:] - 1; x = x[last_indices].contiguous()`，且从基线提交 `9e4a2627` 起就在（`git log -S last_indices` 只有这一处）。本轮用一个进程内探针钉死（`dsh_output/cycle-161056/scratch/probe_prefill.py`：钩 `Sampler.forward`，用门禁自己的 kwargs 建引擎，prompt 5 个 token）打印 `PROMPT_TOKENS 5`、每次 `logits_shape: (1, 151936)`、`GEN [12095, 13]`，即采样器拿到的就是 `(bs, vocab)`。所以 §7.437 那个 25% 的 prefill FLOP 估计是**对已经实现的优化做的算术**，r_pre ≈ 1.00，门禁不可满足；把它改成 do-not-refile 条目，而不是再排一次队。反向修更是主动破坏：在 `_run_prefill` 里再切一次会用 token 位置下标去索引已经变窄的 `[bs, vocab]`，bs<512 时直接 IndexError。
+
+### 7.438 cycle 161056（no_gate：`bench_cpu` 每个 rep 行报的是引擎**终身**抢占计数——改成 rep 内增量，两行）
+
+**第一件事实：`preemptions` 是引擎上的单调计数器，不是步进量。** `mini_vllm/engine/scheduler.py:37` 初始化、`:227` 是唯一的 `+= 1`、`:69` 是唯一的读出口，全树没有任何地方把它清零。`benchmarks/bench_cpu.py` 的引擎在 rep 循环**外面**建一次（`for rep in range(reps):` 在 `:690`），而 `:709`（改后 `:714`）的 `preemptions=stats.get("preemptions", 0)` 是在循环**里面**读的 —— 于是 reps=2 时第二行的数字里带着第一行发生的抢占，两个行都在说「这一 rep 里有 N 次抢占」，只有第一行是真的。这不是性能问题，是**记账问题**：一行写着 `"reps": 2` 的原始记录，读者会按 rep 去解释这个计数。
+
+**第二件事实：修法是两行，而且归档里没有一个数字会动。** 循环体第一句插 `preemptions_before = engine.stats().get("preemptions", 0)`（`:695`），行构造改成 `preemptions=stats.get("preemptions", 0) - preemptions_before`（`:714`）。为什么不用重跑归档：`benchmarks/results/raw/` 里带这个键的 34 行取值是 32×0、1×1、1×2，而**两行非零的都写着 `"reps": 1`**（累积等于单 rep，定义上无差），`summary.csv` 同一形态（18×0/1×1/1×2）且所有 reps>1 的场景都是 0 —— 没有任何被文档化的单元格、图或表会变，所以本轮**故意不重新生成任何产物**。这也是它能在这么短的窗口里落地的诚实原因：它是极少数能从归档直接判定、不需要重新测量的改动。
+
+**第三件事实：验证是「跑得动 + 字段仍然可读」，不是「数字变准了」。** `python -m pytest tests/test_benchmarks.py -q` = **49 passed in 0.70s**；`--scenario S1 --reps 2` 实跑 3.1 min（4 个点 × 2 rep），8 份 raw 全部 `"reps": 2, "preemptions": 0`，`summary.csv` 的 `preemptions` 列仍是 0。必须说清楚：这一轮**没有触发过抢占**，所以字段取值和改前一样是 0，这次运行证明的是「差分不会崩、列还在、还能聚合」，不是「新口径下数字变了」。口径本身来自静态读：同一个引擎对象 + 单调计数器 + 循环内读取，三条都在源码里。
+
+**F：本轮的负结果与覆盖面。**
+1. k1（prefill 末行 logits）**前提被推翻**，见上面的更正；这是本轮最有价值的一条，因为它把一个被两次排队、上一轮被写成「唯一高于门槛的分析解」的候选永久关掉。
+2. k2：KV 车道 17 轮天花板 **index 1.0291**，而 1.03 门槛要 1.092727 的乘积；需要的 8.46 ms 是 99.5 ms b8 步的 8.5%，是整个 2.64 ms/步未归因残留的 3.2 倍。这条车道上唯一还能拿掉的是 `mini_vllm/layers/attention.py:360` 每层重建 `key_mask`，上界 ≤0.17 ms/步。
+3. k3：`linear.py:119` 的 b8 转置-重塑拷贝 3.97M 元素（31.8 MB 流量、0.16–0.25 ms、index ≈1.004–1.005）是残留；`_linear` 里的 Python 记账只有 0.5–0.9 µs/调用，够到 4.75 ms 需要 42.4 µs/调用（47–85 倍），诚实上界 index ≤1.0018。
+4. k5：把 prefill 采样器侧彻底量清 —— `.float()` 在 fp32 下是恒等（0 MB），流量 0.61 MB 而不是 311 MB，剩下的是 622 MB fp32 头权重读取，**实测 15.85 ms = 901.63 ms `prefill_512` 的 1.76%**，即便归零也低于 3% 门槛。顺带一个自证：不切片会是 311 MB × 5 链 + 159.3 GFLOP，按 130 GFLOP/s 是 1226 ms（整个 case 的 136%）——归档数字本身就证明切片在生效。
+5. 覆盖面缺口（如实记）：8 条车道里只回 6 条，k4（内存/分配器）与 k8（发布工程/审计记账）没在窗口内返回，不是「无候选」，是**没测**。
+6. 排队：k6（A23 的结构化表头判定，替换 `scripts/check_evidence.py:30530` 的字面量，同步 A208 `:28241` / A192 `:17897`，并改写 `tests/test_bench_trend_x_is_row_index.py:153` 的钉死断言）是本轮唯一 viable 但未批准的候选，推迟理由是构造时钟不是价值：checker + 钉死测试 + 约 280 s 的 audit/quartet 验证塞不进 T+6min。它排下一窗口第一。
+7. 这是连续第 **18** 轮没有可认证的性能候选。计数本身不是结论，但把它和「六条车道各自的实测上界」放在一起，说明门槛缺的 8–8.5% 不在这些车道的残留里；不记录就会在第 19 轮把同一条残渣再挖一遍。

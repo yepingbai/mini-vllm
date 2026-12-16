@@ -1,0 +1,71 @@
+{
+ "approved": [
+  "161056-k7-preemptions"
+ ],
+ "counts": {
+  "approved": 1,
+  "filed": 6,
+  "rejected": 4,
+  "viable_but_unapproved": 1
+ },
+ "created_at": "2026-12-16T16:17:33+08:00",
+ "filed": [
+  {
+   "file": "/data/home/lucasbai/dsh_output/cycle-161056/proposals/161056-k1-prefill-last-token.json",
+   "lane": "k1 prefill/logits",
+   "proposal_id": "161056-k1-prefill-last-token",
+   "title": "Prefill last-token logits slice: already present in ParallelLMHead.forward (REFUTED)",
+   "verdict": "REJECTED",
+   "viable": false,
+   "why": "PREMISE REFUTED empirically: prefill logits are already narrowed to one row per sequence. mini_vllm/layers/embed_head.py:64-72 slices x[cu_seqlens_q[1:]-1] before the head's _linear whenever context.is_prefill, so the sampler already gets (bs, 151936) and the 160535-k5 analytic ceiling (r_pre 1.25-1.33) was void. An in-process probe (dsh_output/cycle-161056/scratch/probe_prefill.py) hooked Sampler.forward on the gate kwargs and printed logits_shape (1, 151936) with GEN [12095, 13] for a 5-token prompt; the slice has existed since the base commit (git log -S last_indices). Re-slicing would be an active break: IndexError for bs<512 or a wrong row."
+  },
+  {
+   "file": "/data/home/lucasbai/dsh_output/cycle-161056/proposals/161056-k2-kv.json",
+   "lane": "k2 attention/KV",
+   "proposal_id": "161056-k2-kv",
+   "title": "Decode-step attention/KV: no still-removable cost >= 8.5% of the b8 step (HONEST NEGATIVE)",
+   "verdict": "REJECTED",
+   "viable": false,
+   "why": "Measured negative: the KV lane's 17-cycle ceiling is 1.0291 against the 1.092727 product the bar needs; the required 8.46 ms is 8.5% of the 99.5 ms b8 step and 3.2x the entire 2.64 ms/step unattributed residue. Best still-removable line is mini_vllm/layers/attention.py:360 (per-layer key_mask rebuild, hoistable into _step_memo at :259-275) bounded at <=0.17 ms/step; the mirror path is already zero-copy in the gate shape."
+  },
+  {
+   "file": "/data/home/lucasbai/dsh_output/cycle-161056/proposals/161056-k3-linear.json",
+   "lane": "k3 linear/GEMM",
+   "proposal_id": "161056-k3-linear",
+   "title": "Hoist per-call Python bookkeeping out of _linear's panel path (model-level plan binding)",
+   "verdict": "REJECTED",
+   "viable": false,
+   "why": "Measured negative: the per-call Python bookkeeping in _linear is ~0.5-0.9 us/call (~0.06-0.10 ms over 112 calls) and would need 42.4 us/call to reach the 4.75 ms equivalent of 1.092727, so the honest ceiling is r_pre <= 1.0018. The residue at mini_vllm/layers/linear.py:119 is the 3.97M-element b8 transpose-reshape copy (31.8 MB of traffic, 0.16-0.25 ms, index ~1.004-1.005)."
+  },
+  {
+   "file": "/data/home/lucasbai/dsh_output/cycle-161056/proposals/161056-k5-sampler-prefill.json",
+   "lane": "k5 sampler/dispatch",
+   "proposal_id": "161056-k5-sampler-prefill",
+   "title": "Sampler-side cost of a 512-token prefill at c9768d11 is already 1-token: logits are last-token-sliced and .float() is a free identity in fp32",
+   "verdict": "REJECTED",
+   "viable": false,
+   "why": "Measured negative that closes the lane the previous cycle queued: .float() at sampler.py:147 is a free identity because the v011 contract is dtype=float32 (config.py:114-150), traffic is 0.61 MB not 311 MB, and the residual prefill sampler+head cost is the 622 MB fp32 head-weight read at 15.85 ms measured -- 1.76% of the archived 901.63 ms prefill_512, below the 3% bar even if driven to zero. The 1226 ms an unsliced head would cost (136% of the whole case) is itself proof the slice is active."
+  },
+  {
+   "file": "/data/home/lucasbai/dsh_output/cycle-161056/proposals/161056-k6-a23-selector.json",
+   "lane": "k6 audit checker",
+   "proposal_id": "161056-k6-a23-selector",
+   "title": "Replace the cosmetic-marker header selector in A23/A208/A192 with one structural predicate (_trend_table_header) so renaming the `#` cell cannot silently unbind the trend table",
+   "verdict": "VIABLE-NOT-APPROVED",
+   "viable": true,
+   "why": "kind=no_gate: replaces A23's cosmetic '| # | run_id |' literal (scripts/check_evidence.py:30530) with a structural header predicate, aligns A208 (:28241) and A192 (:17897), and rewrites the pinned test at tests/test_bench_trend_x_is_row_index.py:153. Measured on today's 1375-line archive both the old literal and the new predicate select exactly 1 line (the header), and A23 counts 1266 numbered rows. Deferred on the construction clock, not on merit: a checker edit plus its pinned test plus a ~280 s audit+quartet verification does not fit a window whose construction budget closed at T+6min. Carried first."
+  },
+  {
+   "file": "/data/home/lucasbai/dsh_output/cycle-161056/proposals/161056-k7-preemptions.json",
+   "lane": "k7 measurement bookkeeping",
+   "proposal_id": "161056-k7-preemptions",
+   "title": "bench_cpu._point reports the scheduler's lifetime preemptions counter in every rep row; subtract the per-rep baseline",
+   "verdict": "APPROVED",
+   "viable": true,
+   "why": "no_gate: the performance gate cannot see this key. bench_gate.summarize_reps (benchmarks/bench_gate.py:204-216) medians only out_tok_s/decode_tok_s/ttft/itl/tpot/e2e/wall_s/cpu_util/peak_rss_mb plus cv_* derivations, and run_case never returns preemptions, so no gate artifact carries it; benchmarks/bench_cpu.py is in MEASUREMENT_ONLY_FILES (scripts/check_evidence.py:24684) and not in GATE_TIMED_ROOTS (:24675-24676)."
+  }
+ ],
+ "run_id": "161056",
+ "signoff": "agent1 (TL)",
+ "signoff_note": "One approval, one variable, and it is a counter that lied. bench_cpu.py:709 published engine.stats()['preemptions'] -- a lifetime counter the scheduler only ever increments (mini_vllm/engine/scheduler.py:37 init, :227 the only +=1, :69 the only reader) -- from inside the per-rep loop, so every rep after the first claimed the earlier reps' preemptions as its own. Same engine object for all reps (bench_cpu.py creates it once outside the loop), so the row that says reps=2 reports work that happened in rep 0. Filed last round as 160535-k1 and deferred there on the time box; it lands here as two lines: a baseline read as the loop body's first statement and a subtraction at the row construction. No archived number moves -- all 34 raw rows that carry the key are 0/0/1/2, and both non-zero rows declare reps=1, where cumulative equals per-rep -- so nothing had to be regenerated, which is exactly why the fix was cheap enough to take in a window this short. Chosen over k6 (the A23 structural predicate) on the clock, not on merit: k6 needs the checker edited plus its pinned test rewritten plus a ~280 s audit+quartet verification, and this window's construction budget closed at T+6min. The perf lanes filed the eighteenth consecutive round of measured negatives: k2's KV ceiling 1.0291, k3's index 1.0018-1.005, k5's 1.76% sampler residue, and k1 refuted the premise the previous cycle had queued first -- prefill logits were ALREADY last-token sliced (mini_vllm/layers/embed_head.py:64-72), so the 160535-k5 analytic ceiling of r_pre 1.25-1.33 was void and the previous runbook section's F item is corrected, not quietly dropped. Six of the eight lanes filed; k4 (memory) and k8 (release engineering) never returned inside the window, which is recorded as a gap rather than papered over."
+}
