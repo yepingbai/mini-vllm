@@ -30,6 +30,10 @@ class CompletionRequest(BaseModel):
     # swallowed by ``extra="allow"`` (see ``_refuse_unsupported_echo``).  It is
     # never acted on: this server does not implement echo.
     echo: bool = False
+    # Declared only so that a non-empty ``suffix`` can be *refused* rather than
+    # silently swallowed by ``extra="allow"`` (see ``_refuse_unsupported_suffix``).
+    # It is never acted on: this server does not implement fill-in-the-middle.
+    suffix: str | list[str] | None = None
 
     model_config = _LENIENT
 
