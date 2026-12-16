@@ -362,3 +362,26 @@ ceiling 写成"该 case 比值 / 折算 index"；`*` 表示由实测差值算出
   本条追加在文末而不插进「作废登记」：插进去会把上述 `:304` 那一行整体下移，而树里有 20 处引用写的正是 `:304`。
 
 - **CD1-E1：本轮（084149）核对四行「为什么关」，四处都查到错，但只有两处会误导下一轮**：`:10`（#1 稠密镜像读）曾把镜像写成未实现候选，实际上 `172002`（`lin-164007-kv-mirror-b8`，decision=accepted，perf_index 1.043554）已经把它上岸并在门禁路径上是活的（`mini_vllm/layers/attention.py` 的 `mirrored` 分支与 `_kv_mirror_plan`），上岸后残留只有 2.643 ms/step（`045851`）→ ceiling 1.0162，落在 4 轮 MDE 1.0423 内；`:21`（#12 prefill 非 GEMM）的 **1.0280 作废**，它开在 1356.6 ms 的 8 线程/pre-091641 锚点上，同一份额在现行 876.6 ms 锚点下是 1.0314（elementwise 77.7 ms）与 1.0445（elementwise+KV 107.3 ms）——两者都 > 1.03，所以关门理由必须从「收益不够」换成「**它不是一个变量**：~15 个必做算子，删 100% 不可实现」。另外两处数字错但结论不变，已就地更正并留旧值：`:20` 的 0.015% 实为 0.041%（b1）/0.026%（b8），`:309` 的 P(pass)=0.003 是 8 轮那一列，4 轮判决规则下是 0.0186。同一块的 `:311-312`「压到 1.2% 噪声 / 4.7× 采样量就能 80% power 认证 1.03」在统计上不成立——阈值压在 1.03 上时 power 恒 ≈50%，要 80% 须把 MDE 压到 ≤1.03，即每轮 log-sd 从 2.59% 降到约 1.84%（≈2× 采样量）。旧读数（1.0280、1.052、1.083、0.015%、0.003、1.2%/4.7×）一律保留为历史，只标作废，不删除。新写的 1.0314 与 1.0445 都能在归档里逐字查到（`121236` 与 `104154` 的 `no_gate.json`），不是本轮重算的新数。
+
+- **CD-echo：`POST /v1/completions` 的 `echo: true` 不是「未实现的参数」，是「静默丢掉后返回半个 body」（124836 立，130743 关闭）**：
+  这条门直到 130743 才关，理由值得留下，因为它说明 `extra='allow'` 的代价不是 422 而是**看起来成功的错答案**。
+  (1) **形状**：`mini_vllm/server/protocol.py` 的 `CompletionRequest` 在 130743 之前没有 `echo` 字段，
+  而它的 `model_config = _LENIENT`（`extra='allow'`）是**必须**保留的——OpenAI 客户端会送
+  `presence_penalty`/`logit_bias`/`best_of`/`suffix` 等本服务不实现的字段，收紧成 `forbid` 会让这些请求 422。
+  于是 `{"echo": true}` 作为未知 extra 被接受、生成照跑、响应 200，而 `choices[0].text` 里**只有续写**。
+  (2) **实测红态**（base `49279a0a`，tiny fixture，`temperature=0`、`max_tokens=4`、prompt `w3 w4 w5 w6`）：
+  `echo=true`、`echo=false`、以及不带该键三者返回的 `choices[0].text` **逐字节相同**（`'w62 w46 w67 w27'`，
+  `prompt_tokens=4`/`completion_tokens=4`），即该标志完全惰性；流式下首帧就已经是续写 token，没有 prompt 增量。
+  一个把 prompt 和 `choices[i].text` 拼起来打分的客户端**因此在对半截文本打分，且无法察觉**。
+  (3) **为什么修法是 400 而不是补上 prompt**：prompt 允许是 `list[int]`，而线上唯一的解码路径
+  `tokenizer.decode(..., skip_special_tokens=...)` 会把特殊 token 丢掉，于是「补回去的 prompt」与客户端送来的字节不同，
+  等于把一种静默错误换成另一种；且流式 `echo` 必须在每个 choice 的首个 delta 里塞 prompt，正好会动 124836
+  刚修好的 SSE 分片形状。所以结论是**拒**：`mini_vllm/server/protocol.py:32` 只声明 `echo: bool = False`（从不使用），
+  `mini_vllm/server/api_server.py:138` 新增 `_refuse_unsupported_echo`，由 `mini_vllm/server/api_server.py:525`
+  作为 `create_completion` 的**第一条语句**调用——放在 `if body.stream:` 之前，与 `_refuse_fatal_stream` 同理：
+  生成器里的检查只能产出 200，拒必须发生在状态行之前。
+  (4) **不该再被当候选的东西**：`logprobs: 3` 同样是 200 + `null`（本轮明确**不**碰，用一条测试钉住现状）；
+  把 `_LENIENT` 收紧成 `forbid`（会 422 真实客户端）；「把 prompt 真的拼进去」（需要先决定 `list[int]` 的字节口径与流式首帧语义，
+  是另一个变量，目前无归档需求支撑）。pin：`tests/test_api_server_echo_refused.py:51`（红转绿）、`:61`（流式拒在状态行之前）、
+  `:73`（`echo=false` 与缺键逐字节相同）、`:87`（`extra='allow'` 未被收紧）、`:94`（`logprobs` out of scope）。
+  证据 `benchmarks/results/gates/130743/no_gate.json`。

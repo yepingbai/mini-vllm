@@ -7,7 +7,7 @@
 
 - 最近 accepted：`033005`，perf_index **1.100**
 - 累计 accepted 倍数（几何链乘，非端到端）：**2.837×**——11 版逐轮同轮 ABBA 比值连乘，非端到端 A/B；端点实测 2.01×（95% CI 1.90–2.11，gates/204001）
-- accepted / 总轮次：**11 / 1252**
+- accepted / 总轮次：**11 / 1253**
 - 最新 B1：**15.94 tok/s**；B8：**78.76 tok/s**；prefill512 TTFT：**902 ms**
 
 ## perf_index 曲线
@@ -1349,6 +1349,7 @@ TL 批的是 `lane7-030321-row-dependent-decode-panel-count`：把 `mini_vllm/la
 | 1250 | `121604` | 2026-12-16T12:26:43 | rejected | — | — → — | — → — | — → — | None/None | no perf lane above 1.0152 (bar 1.0927); approved the one admissible unit: RESULTS 单流 ITL headline now the min of the batch-1 rows instead of CSV row 0 (62.37 -> 56.37 ms, a 10.66% published overstatement); zero tok/s, no gate burned |
 | 1251 | `123423` | 2026-12-16T12:40:53 | rejected | — | — → — | — → — | — → — | None/None | no_gate: zero-tok/s evidence repair (kv-mirror alloc pin budgeted 16 KV heads for a model with 8); all four perf lanes filed abstentions whose own ceilings are 1.0239 or below, inside the 0.97-1.03 A/A null band |
 | 1252 | `124836` | 2026-12-16T12:59:28 | rejected | — | — → — | — → — | — → — | None/None | no_gate: zero-tok/s correctness repair (include_usage SSE chunks omitted the usage key everywhere but the trailing chunk, and a green test pinned that omission); every perf lane ceiling <= 1.0510 product, inside the 0.97-1.03 A/A null band |
+| 1253 | `130743` | 2026-12-16T13:15:11 | rejected | — | — → — | — → — | — → — | None/None | no_gate: zero-tok/s wire-contract repair (echo=true silently swallowed by extra='allow', answered 200 with a prompt-less body); every perf lane ceiling <= 1.02917 product, inside the 0.97-1.03 A/A null band |
 
 ## 读图规则
 

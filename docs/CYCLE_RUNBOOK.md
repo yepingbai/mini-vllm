@@ -43439,3 +43439,43 @@ A319 的 `measurement_only_change` 这一轮**不申领**：它只授权 `benchm
 - 版本：没有 accepted 行，`prelease_publish.py --run-id 124836` 不冻新快照，`versions/` 仍是 11 个（v011），`ver=-`；
   `cycles` 从 1251 涨到 1252，#1252 记 `rejected · perf_index —`；`accepted 11 · measured 1182 · 累计 2.837×` 不变。
 - 分支：`bench-dev-improved-124836-agent1` → `--no-ff` 合并进 `prerelease`（`f0b71fca`），`main` 未动（仍是 `882232ae`）。
+
+### 7.424 cycle 130743（no_gate：`echo: true` 从「静默丢掉」改成「typed 400」）
+
+**A. 本轮形状。** 八条 lane 全部按时交付（`p1..p8`，各 lane 只读、先写 `/data/home/lucasbai/dsh_output/cycle-130743/proposals/<lane>.json` 再回帖），
+TL 只批**一条**：`130743-p5-samp-echo-refuse-not-silently-drop`。批它的两个条件同时成立——(i) 在今日字节上是红的；
+(ii) 三个改动文件全部**不在计时路径上**（`benchmarks/bench_gate.py:66` 的 AST 只有一个 `mini_vllm` 的 `ImportFrom`，
+名字为 `['LLMEngine','SamplingParams']`，从不 import `mini_vllm.server.api_server`/`protocol`），因此本轮记 `no_gate` 而不烧一个 gate 窗口。
+
+**B. 唯一变量。** `mini_vllm/server/protocol.py:32` 增 `echo: bool = False`（只声明，从不使用）；
+`mini_vllm/server/api_server.py:138` 增 `_refuse_unsupported_echo`；`mini_vllm/server/api_server.py:525` 作为
+`create_completion` 的**第一条语句**调用它。刻意**不**改 `model_config = _LENIENT`（`presence_penalty=0.5` 今天仍 200，收紧会 422 真实客户端）、
+**不**实现 echo（`list[int]` prompt 无法逐字节复现，流式 echo 要动 124836 刚修好的 SSE 分片）。
+红态实测：`echo=true`/`echo=false`/缺键三者 `choices[0].text` 逐字节相同（`'w62 w46 w67 w27'`）。
+红转绿：新文件 5 条测试先在**未打补丁**的字节上红（两条 echo 断言 `assert 200 == 400`，三条对照照常绿），打补丁后 5 passed；
+改后 `echo=false` 与缺键的 body 除 `id`（每请求一个新 `cmpl-<uuid4>`）外完全相等。
+邻域（六个文件）：**67 passed in 3.10s**。本轮**不跑**全量（135806 实测 1348.89 s，超出 30 分钟锁 TTL），也不用 `pytest.json` 冒充。
+
+**C. 为什么又是 no_gate。** 四条性能 lane 全部把自己的天花板算到阈值以下，且**第五轮**如此：
+p1 宿主循环可删面 0.044 ms/b8 步（占 0.034%），整条 0.504 ms post-LM-head 尾巴全删也只有 index 1.00398；
+p2 KV 只占 b1 步 0.94%（`r_b1 ≤ 1.019`，且 batch==1 已是零拷贝 `_cache_view` 不可删）、b8 可删库存 0.5 ms ⇒ 天花板 1.0080；
+p3 **推翻上一轮自己的 4.93 ms 天花板**——真实工作量是 `2×8×595.975 M = 9.5356 GFLOP`（上一轮用 71.55 ms 的**混合**时间乘**body-only**速率
+129.6 GFLOP/s 得 9.273 GFLOP，少算 2.8%），于是平台时间 68.503 ms、残差 3.047 ms，按 `071007` 拆开是 body 3.729 ms + head **0**
+（head 的 144.72 GFLOP/s 已超 139.2 平台），联合天花板 1.09008 ⇒ index **1.02917**；
+p4 证明 gate 的 256 个 KV block 只用掉 5/36，抢占/准入/clamp/evict 一次都不执行，allocator 每步 25–40 µs 对 7.75 ms 需求差三个量级，
+完美删除也只有 ~1.0002。判据 `perf_index=(r_b1·r_b8·r_pre)^(1/3)`（`scripts/run_gate.py:418`），1.03 要乘积 ≥ **1.092727**（`r_pre≈1` 时两边 decode 各 −4.54%），
+本轮最高的 1.02917 仍在 A/A 空带 0.97–1.03（sd 1.75pp、4 轮 MDE 1.0423）之内 ⇒ 按规矩不烧 gate、不重跑基准层。
+
+**D. 顺延（按记录偏好排序）。** ① `130743-p6-meth-readme-chain-length`（新 **WARN** 臂 A320：v009/v010/v011 的 `——8 版` 对 index.json 的 11 版链；
+A13 的 `_a13_readme_drift` 与 `_A215_CUM` 都停在乘号；**不可**折进 `_a13_readme_drift`——它发 ERROR，会把 3 条建议变成 3 条无法 baseline 的 ERROR 并把 RESULT 翻成 FAIL；
+`evidence_baseline.json` 不需要任何条目，因为 warning 从不 baseline；audit 529 → 532）；
+② `130743-p7-corr-abort-stats-snapshot`（abort 后 `stats()`/`GET /metrics` 仍 `running=1`、`62/64` free；红测已写好在 lane scratch 里；
+改的是 `mini_vllm/engine/async_engine.py`，**计时路径文件** ⇒ 真上岸要一个真 gate，故不在本轮）；
+③ `130743-p8-rel-430-anchor-ledger-round-count`（`docs/RELEASE_STANDARD.md:430` 的现在时「772 轮」其实是 `PERF_TREND.md:796` 那一行的**历史轮号**，
+今日台账 1252 份 ⇒ 已旧 480 轮；同一 lane 另报 `:294` 的 69 份（今 71）与 `:485` 的 744 份（今 1176），另立后续单元）；
+④ 仍开着的 `123423-p8-rel-1`、`123423-p6-meth-s6-selector`（潜在，今日 `summary.csv` 只有一行 S6on 故无红态）、
+`123423-p7-corr-abort-stats-stale`、`123423-p2-kv-lone-prefill-mirror-write`（真死写 3.2 ms，gate 给 0 分）。
+
+**E. 记账。** 版本没动（无 accepted 行 ⇒ `prelease_publish.py --run-id 130743` 不冻新快照，`versions/` 仍 11 个，`ver=-`）；
+`decision=rejected`、`kind=no_gate`、`perf_index=null`（**不是** 1.0——null 表示未测量，1.0 表示有人测到了持平）；
+`main` 未动。`b8_tok_s` 用的是 v011 manifest 里的冻结值 78.7643590802359，并写明「未在本分支重测」。

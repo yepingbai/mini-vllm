@@ -135,6 +135,30 @@ def _refuse_unreachable_stop_ids(engine, stop_token_ids: list[int] | None) -> No
         )
 
 
+def _refuse_unsupported_echo(body) -> None:
+    """Refuse ``echo: true`` instead of answering 200 with half a body.
+
+    ``echo`` is declared on :class:`CompletionRequest` so it is no longer
+    swallowed as an unknown extra by ``extra="allow"``; it is still not
+    implemented.  Re-emitting the prompt is not a one-line change: the prompt
+    may be a token-id list and the only decode here drops special tokens (so
+    the echoed bytes would differ from the ones the client sent), and a
+    streamed ``echo`` would have to seed the first delta of every choice, i.e.
+    touch the SSE payload shape.  Until then the honest answer is a typed 400:
+    a ``200`` whose ``choices[i].text`` silently omits the prompt makes a
+    scoring client score half a body without any way to tell.
+
+    Called as the first statement of the handler, above the ``stream`` branch,
+    for the same reason as ``_refuse_fatal_stream``: a check inside the event
+    generator can only ever produce a 200.
+    """
+    if body.echo:
+        raise HTTPException(
+            status_code=400,
+            detail="echo is not supported; the completion text never contains the prompt",
+        )
+
+
 def _unauthorized(detail: str = "invalid or missing API key") -> JSONResponse:
     return JSONResponse(
         status_code=401,
@@ -498,6 +522,7 @@ def create_app(
     # -------------------------------------------------------------- completions
     @app.post("/v1/completions")
     async def create_completion(body: CompletionRequest):
+        _refuse_unsupported_echo(body)
         prompts = _normalize_prompts(body.prompt)
         if not prompts:
             raise HTTPException(status_code=400, detail="prompt must not be empty")

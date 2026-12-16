@@ -26,6 +26,10 @@ class CompletionRequest(BaseModel):
     ignore_eos: bool = False
     skip_special_tokens: bool = True
     stream_options: dict[str, Any] | None = None
+    # Declared only so that ``echo: true`` can be *refused* rather than silently
+    # swallowed by ``extra="allow"`` (see ``_refuse_unsupported_echo``).  It is
+    # never acted on: this server does not implement echo.
+    echo: bool = False
 
     model_config = _LENIENT
 

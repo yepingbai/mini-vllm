@@ -1,0 +1,36 @@
+{
+  "schema_version": 1,
+  "kind": "no_gate",
+  "run_id": "130743",
+  "created_at": "2026-12-16T13:15:11+08:00",
+  "branch": "bench-dev-improved-130743-agent1",
+  "base_sha": "49279a0a",
+  "approved_proposal": "130743-p5-samp-echo-refuse-not-silently-drop",
+  "proposal_id": "130743-p5-samp-echo-refuse-not-silently-drop",
+  "tl_approval": "APPROVED:130743-p5-samp-echo-refuse-not-silently-drop",
+  "tl_signoff": "REJECTED",
+  "decision": "rejected",
+  "passed": false,
+  "perf_index": null,
+  "b8_tok_s": 78.7643590802359,
+  "b8_basis": "unchanged and unmeasured this round: 78.7643590802359 tok/s is the frozen accepted level at benchmarks/results/versions/v011/manifest.json cases.decode_b8.candidate (v011 = run 033005). No gate was run, so this is a carried version number, not a measurement of this branch. perf_index is null rather than 1.0 for that reason: null states 未测量; 1.0 would claim parity nobody measured.",
+  "one_variable": "whether POST /v1/completions refuses `echo: true` with a typed 400 instead of accepting it as an unknown extra and answering 200: `echo` was not a declared field of CompletionRequest, whose model_config is extra='allow', so the flag was inert — echo=true, echo=false and an absent key all returned the identical choices[0].text (measured on 49279a0a: 'w62 w46 w67 w27' for all three, prompt_tokens=4/completion_tokens=4), i.e. a scoring client that concatenates prompt+completion silently scored half a body. The approved unit declares `echo: bool = False` on CompletionRequest (protocol.py, one field, never acted on), adds `_refuse_unsupported_echo(body)` beside `_refuse_unreachable_stop_ids`/`_refuse_fatal_stream` and calls it as the FIRST statement of create_completion so the refusal lands above the `if body.stream:` branch and no 200 status line is ever committed (same reason _refuse_fatal_stream lives in the handler, not in the generator). Refusing is chosen over prepending the prompt: a list[int] prompt cannot be re-emitted byte-identical (the only decode available drops special tokens) and a streamed echo would have to seed the first delta of every choice, i.e. reopen the SSE payload shape landed in 124836. Nothing else moves: extra='allow' is untouched (presence_penalty=0.5 still 200), echo=false and an absent key are byte-identical, logprobs is deliberately out of scope and still 200+null, and no engine, scheduler, sampler, KV, model_runner, gate or threshold file is touched.",
+  "reason": "no_gate: zero-tok/s wire-contract repair (echo=true was silently swallowed by extra='allow' and answered 200 with a prompt-less body); all four perf lanes priced their own ceiling below the bar again - p1 host loop 0.044 ms of the b8 step (whole unrealizable 0.504 ms tail => index 1.00398), p2 KV 0.94% of the b1 step (r_b1<=1.019, r_b8<=1.0050 => index 1.0080), p3 linear/GEMM overturned last round's 4.93 ms ceiling (true work 9.5356 GFLOP, residual 3.047 ms, recoverable 3.729 ms all in the body, head already at 104% of platform => joint index 1.02917), p4 memory found the gate never exercises admission/preemption/eviction (perfect deletion ~1.0002). Bar needs r_b1*r_b8 >= 1.092727 (4.54% on BOTH decode cases at r_pre ~= 1); nothing filed above 1.02917, i.e. inside the measured A/A null band 0.97-1.03 (sd 1.75pp, 4-round MDE 1.0423).",
+  "changed_files": [
+    "mini_vllm/server/api_server.py",
+    "mini_vllm/server/protocol.py",
+    "tests/test_api_server_echo_refused.py"
+  ],
+  "timed_path_untouched": true,
+  "timed_path_proof": "benchmarks/bench_gate.py:66 imports only `LLMEngine` and `SamplingParams` from mini_vllm (AST check: the single mini_vllm ImportFrom is line 66, names ['LLMEngine', 'SamplingParams']) and never imports mini_vllm.server.api_server or mini_vllm.server.protocol; the new guard runs inside the FastAPI `create_completion` handler, which only executes for an HTTP client. The gate therefore executes zero changed bytecode, and both decode ratios are cand.primary_tok_s/base.primary_tok_s (scripts/run_gate.py:451-455) over bench_gate windows, so perf_index is unchanged by construction. The record states null rather than 1.0 because no measurement was taken.",
+  "main_touched": false,
+  "failure_reasons": [],
+  "notes": "Recorded in the 115807/121604/123423/124836 pre-schema no_gate shape (schema_version 1, no cycle key, no test_suite key) because no gate and no full-suite run were performed: with cycle absent the A3/A5/A7 era checks stay off, so the record cannot claim a pytest.json or a test_suite count it does not have. b8_tok_s is the frozen accepted level carried from benchmarks/results/versions/v011/manifest.json (v011 = run 033005), not a measurement of this branch; perf_index is null rather than 1.0 because null states 未测量 while 1.0 would claim parity nobody measured. Red-first: the new tests/test_api_server_echo_refused.py fails its two echo tests on the unpatched bytes (status 200 instead of 400, `assert 200 == 400`) and its three controls (echo=false byte-identity, unknown extras, logprobs out of scope) pass as controls, then all 5 pass after the patch. Neighbourhood: tests/test_api_server_echo_refused.py + test_api_server.py + test_api_server_stream_usage_null.py + test_api_server_fatal_stream.py + test_api_server_stop_token_id_bounds.py + test_api_server_empty_prompt.py = 67 passed in 3.10s. No full-suite run this round (1348.89 s measured on 135806, outside a 30-minute lock TTL). Deferred in preference order: 130743-p6-meth-readme-chain-length (new WARN arm A320; v009/v010/v011 claim `——8 版` while index.json holds 11 and A13/A215 both stop at the multiplication sign; must NOT be folded into _a13_readme_drift, which emits at ERROR, and evidence_baseline.json needs no entries), 130743-p7-corr-abort-stats-snapshot (post-abort stats()/GET /metrics still running=1, 62/64 free; red test already written; touches async_engine.py so it needs a real gate), 130743-p8-rel-430-anchor-ledger-round-count (RELEASE_STANDARD.md:430 says `今天…是 772 轮` against 1252 ledger files today, 480 rounds stale; the lane also surfaced :294 and :485 as separate later units), then the still-open 123423-p8-rel-1 / 123423-p6-meth-s6-selector (latent) / 123423-p7-corr-abort-stats-stale / 123423-p2-kv-lone-prefill-mirror-write. Standing finding, fifth consecutive round: no certifiable perf candidate; the only open levers that could move perf_index are the human-authorised decision-function items (reps 2 re-calibration, the CV guard at scripts/run_gate.py:371-387, the per-round estimator) - priced in the runbook, never applied by a cycle.",
+  "proposals_record": "benchmarks/results/gates/130743/proposals.json (eight lane filings verbatim + TL verdict)",
+  "tl_record": ".orchestrator/tl/130743.json",
+  "changed_file_sha256": {
+    "mini_vllm/server/api_server.py": "9c35e190a93088019414a37f95d8bdaee284f4b8ecdeca86f479f2900e0eb107",
+    "mini_vllm/server/protocol.py": "8b083bf8b28a3cd88ebfd7a9d6545e2dc58f843a403e5250460bbad258bf1392",
+    "tests/test_api_server_echo_refused.py": "aa93106669ad7e080d1a6661c6623831d3af3c95bf68458f76f6a09cefdb97c9"
+  }
+}
