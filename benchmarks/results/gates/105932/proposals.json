@@ -1,0 +1,136 @@
+{
+  "cycle": "105932",
+  "run_id": "105932",
+  "branch": "bench-dev-improved-105932-agent1",
+  "base_sha": "95232118eec702b38770cc899fe82a3aa8cf59ee",
+  "lanes": 8,
+  "viable_lanes": [
+    "105932-l6-sequence-bool-token-id",
+    "105932-l7-gate-reps-pairing",
+    "105932-l8-a243-parity-pin-coverage"
+  ],
+  "proposals": [
+    {
+      "id": "105932-l1-mixed-prefill-decode-step",
+      "lane": "l1-scheduling",
+      "hypothesis": "Scheduler is strictly prefill-XOR-decode (scheduler.py:133-145); unifying both passes under one max_num_batched_tokens budget is the only scheduling decision that changes per-step GEMM shape. Provably inert for the gate: decode_b8 = 8x128 = 1024 tokens <= 2048 in ONE prefill pass, so `waiting` is empty for all 15 measured decode steps; prefill_512 is 512 tokens with max_tokens=1; decode_b1 has one sequence.",
+      "single_variable": "Whether one step may carry a prefill chunk and decode rows together under one shared token budget.",
+      "files": [
+        "mini_vllm/engine/scheduler.py:133",
+        "mini_vllm/engine/scheduler.py:145",
+        "mini_vllm/engine/llm_engine.py:147"
+      ],
+      "expected_effect": "~0% on all three gate cases; the whole l1 host path is 0.0123-0.0194 ms of a 56.8-106.5 ms step => index ceiling 1.0004-1.0005, 66x short.",
+      "risk": "Dead lane. Asymmetric downside: a mixed step is ragged and model_runner.py:439 disables the dense KV mirror for non-uniform-length decode batches; decode_b8 already sits on the mirror cliff (mirror_seqs computes to exactly 8).",
+      "test_plan": "tests/test_scheduler*.py, test_engine_e2e.py, test_kv_mirror_mixed_length.py if ever implemented.",
+      "viable": false
+    },
+    {
+      "id": "105932-l2-kv-single-write-slab",
+      "lane": "l2-attention-kv",
+      "hypothesis": "In decode each K/V is written twice: the paged scatter into kv_cache, and the dense mirror append that b8 actually reads (plan_kv_mirror hits at 8 equal-length 144-token sequences, so the paged cache is a spare copy). A per-sequence contiguous slab with the mirror window as stride would serve both roles with one write.",
+      "single_variable": "Number of decode KV write targets: paged scatter + mirror append (2 tensors) -> one per-sequence contiguous slab.",
+      "files": [
+        "mini_vllm/layers/attention.py:424",
+        "mini_vllm/layers/attention.py:142",
+        "mini_vllm/engine/model_runner.py:340"
+      ],
+      "expected_effect": "Removes 2.643 ms mirror append + 1.070 ms paged scatter = 3.71 ms/step of 102.70 ms => r_b8 = 1.0375, r_b1 = 1.000, r_pre ~ 1.000 => perf_index 1.0123. Below the bar by construction (deleting the whole 7.56-7.97 ms attention block only reaches 1.0258).",
+      "risk": "Slab needs stride >= max_model_len (2048) against a 8192-token pool, so concurrency/eviction changes; prefix cache shares 32-token blocks across sequences and cannot live in private slabs; ragged batches (130141) must still fall back to paged gather.",
+      "test_plan": "In-situ counter probe for the 3.71 ms premise, then prototype with ragged fallback, --accuracy, 4-round gate pre-registered as expected-to-fail.",
+      "viable": false
+    },
+    {
+      "id": "105932-l3-panel-count-rows-aware",
+      "lane": "l3-linear",
+      "hypothesis": "The decode slow-GEMV residual is already spent: every decode linear goes through _linear's column-panel bmm at 99.6% of the pure-read floor. The only residual is the rows-aware panel-count policy in _panel_plan.",
+      "single_variable": "Panel count as a function of rows in _panel_plan plus its two constants (rows<=2 head 4->8 panels; rows>=4 body 8->32).",
+      "files": [
+        "mini_vllm/layers/linear.py:46-47",
+        "mini_vllm/layers/linear.py:50-65",
+        "mini_vllm/layers/linear.py:116-120"
+      ],
+      "expected_effect": "b1 head +2.9% (index 1.0085-1.0147), b8 body +5.1-5.9% (index 1.019); the two-arm stack reads ~1.032 but is a two-variable change already rejected once (084008).",
+      "risk": "Two variables in one function, both registered closed doors; the neighbouring C4/C8 direction was refuted in-situ (030321: 0.991/0.907/0.928 warm); C=32 at b8 is the one never-re-measured cell and may collapse the same way; bit-exactness must be re-proven for 32 panels.",
+      "test_plan": "Interleaved A/B on the five real widths, cold-stream over 28 layers, maxdiff vs F.linear, then a single gate. Do not spend a gate on either arm alone.",
+      "viable": false
+    },
+    {
+      "id": "105932-l4-head-logits-fused-argmax",
+      "lane": "l4-memory",
+      "hypothesis": "The only vocab-scale tensor in decode is the head GEMM output itself; a per-panel argmax fused into the head would keep [bs,151936] out of memory (19.4 MB of b8's 72.1 MB copy budget).",
+      "single_variable": "Fuse a per-panel argmax into the greedy head path so compute_logits returns token ids instead of logits.",
+      "files": [
+        "mini_vllm/layers/linear.py:116-120",
+        "mini_vllm/layers/embed_head.py:64-76",
+        "mini_vllm/layers/sampler.py:166"
+      ],
+      "expected_effect": "decode_b1 +0.03%, decode_b8 +0.10% to +0.28% => perf_index 1.0005-1.0015. Re-derived lane ceiling: deleting 100% of the per-step copy bytes is index 1.0073.",
+      "risk": "High for the win: a data-dependent greedy predicate that goes wrong serves a temperature-0.7 row a greedy token silently; per-panel tie-break must resolve to the lowest vocabulary index; compute_logits currently returns logits and every caller/test reads them; a reusable scratch buffer would read a stale tail.",
+      "test_plan": "Time the fused 4-partial argmax vs bmm->reshape->argmax first; if under 0.10 ms at rows=8 the lane closes. Then bit-exactness on 12 golden cases plus a mixed batch and a tie-break test.",
+      "viable": false
+    },
+    {
+      "id": "105932-l5-topp-sort-not-on-greedy-gate",
+      "lane": "l5-sampling",
+      "hypothesis": "Premise refuted: the sampler's top-k/top-p are already tensor code with exactly 1 topk and 1 full-vocab sort, 1 multinomial per step. More decisively, the gate builds every case with temperature=0.0 (bench_gate.py:152, :249-258), so sampler.py:166-167's `greedy.all()` short-circuits to argmax and top_k/top_p/softmax/multinomial execute ZERO times per step.",
+      "single_variable": "Reuse _apply_top_k's discarded indices for the nucleus sort and merge the two full-vocab softmaxes \u2014 fires 0 times on the gate.",
+      "files": [
+        "mini_vllm/layers/sampler.py:166",
+        "mini_vllm/layers/sampler.py:85",
+        "mini_vllm/layers/sampler.py:174",
+        "benchmarks/bench_gate.py:152"
+      ],
+      "expected_effect": "0.00% on decode_b1/b8/prefill_512. Measured sampler share of decode_b8 = 0.0012 (0.12%, essentially the single argmax), per benchmarks/results/gates/135001-r2/step_profile.json; deleting the whole sampler caps at ~0.12%.",
+      "risk": "No gate gain; real semantic risk if ever done (topk tie order is pinned by tests/test_top_k_batch_invariant_ties.py, scatter order by tests/test_top_p_token_order.py).",
+      "test_plan": "Would need a temperature=1.0 throughput test that the gate does not run; not a perf_index-accountable variable.",
+      "viable": false
+    },
+    {
+      "id": "105932-l6-sequence-bool-token-id",
+      "lane": "l6-correctness",
+      "hypothesis": "Sequence.__init__'s prompt guard (sequence.py:41-45) tests `not isinstance(token, numbers.Integral)`, and bool IS an Integral, so True/False pass as token ids 1/0. Verified: Sequence([True,5]).token_ids == [True,5]; LLM.generate([[True,2,3,4]]) returns exactly the completion for [[1,2,3,4]] and echoes prompt_token_ids as [True,2,3,4] (bool escaping into Outputs.prompt_token_ids: list[int]). sampling_params.py:193-198 refuses bool explicitly for stop_token_ids and its comment claims it is applying Sequence.__init__'s doctrine; that comment is false for the prompt side, and CYCLE_RUNBOOK.md:18061/18159 reason from a guard that does not actually stop bool.",
+      "single_variable": "The one-line predicate at sequence.py:42: add `isinstance(token, bool) or` to the Integral test.",
+      "files": [
+        "mini_vllm/engine/sequence.py:41-45",
+        "tests/test_sequence_token_ids.py",
+        "mini_vllm/sampling_params.py:181-198"
+      ],
+      "expected_effect": "perf_index ~1.0 (no performance intent). Correctness: a silent token substitution becomes a ValueError before any block is charged.",
+      "risk": "Reachable surface is the library API, not HTTP: pydantic v2 lax mode already coerces true->1 in CompletionRequest, so the OpenAI-compatible face is unchanged. No served request changes numerically (True == 1 hashes to the same token). numpy integers must keep passing; np.bool_ is already refused and stays refused.",
+      "test_plan": "tests/test_sequence_token_ids.py: bool at start/middle/end and a lone bool; engine-level refusal with scheduler.stats() unchanged; the existing np.int64 regression; plus tests/test_sampling_params_stop_token_ids.py for the dual side.",
+      "viable": true,
+      "queue_head_verdict": "confirmed_new: 075604 handled float/NaN truncation (this guard is its product), bool was never refused and is not a coercion; 125731 records [True,False] as accepted by design while sampling_params claims otherwise."
+    },
+    {
+      "id": "105932-l7-gate-reps-pairing",
+      "lane": "l7-bench-methodology",
+      "hypothesis": "ABBA/BAAB pairing is genuine (run_gate.py:661-662, :684, :529-553), so round 1 is not contaminating the ratio. Variance decomposition over 70 archived raw.json: within-round sd 1.34%, pass-mean sd 1.59%, SE(4 rounds) 1.31%. The 1.03 line sits exactly on a +3.0% effect, so P(pass|+3.0%) asymptotes at 0.5 no matter the sample count; more samples buy SE and fewer false CV reds, not power at +3.0%.",
+      "single_variable": "Inner repetitions per case per round: --reps 1 -> 2 (pure command line; run_gate.py:112 default untouched).",
+      "files": [
+        "scripts/run_gate.py:112",
+        "scripts/run_gate.py:684",
+        "scripts/run_gate.py:371-387"
+      ],
+      "expected_effect": "SE(perf_index) 1.31% -> ~1.02%, MDE80 3.82-3.91% -> ~3.0-3.1%; P(pass|+4%) 0.78 -> 0.84, P(pass|+3.0%) ~0.53 -> 0.55. Wall clock median 216 s -> ~400-430 s.",
+      "risk": "No threshold, formula, CASES order or ABBA geometry changes, and with the flag on the command line GATE_TIMED_ROOTS is byte-identical so timed_path_untouched can honestly stay true. But the 0.97-1.03 null band was calibrated at reps=1, so adoption is a re-calibration event requiring a fresh A/A gate. The CV guard's wrong-indicator binding (29/76 archived CV failures come from the non-deciding indicator) is NOT fixed by this and would need TL authorisation as a semantic change.",
+      "test_plan": "Recompute the variance decomposition; one A/A gate at --reps 2 (band 0.97-1.03, CV not worse, 16 samples per side); one known +3-4% A/B; fall back to --rounds 8 if the A/A fails.",
+      "viable": true
+    },
+    {
+      "id": "105932-l8-a243-parity-pin-coverage",
+      "lane": "l8-release-engineering",
+      "hypothesis": "A243's self-report claims to cover the no_gate pairing 'timed path untouched => perf_index pinned at 1.0', but 15 archived rows write timed_path_untouched=false AND a numeric perf_index (13 exactly 1.0, two at 0.999997/0.999995). They are counted in none of ngpar_counts[0]/[1]/[2], so the summary line prints '1094 rows swearing the timed path untouched, 1094 pinned at parity, 0 publishing some other index' and silently omits this class; none of the 15 carries measurement_only_change, so A319 does not absorb them either.",
+      "single_variable": "Widen ngpar_counts from a triple to a quad in check_evidence.py, counting claim=false + numeric perf_index before the untouched-continue.",
+      "files": [
+        "scripts/check_evidence.py:25030",
+        "scripts/check_evidence.py:25057",
+        "scripts/check_evidence.py:32798"
+      ],
+      "expected_effect": "perf_index ~1.0 (bookkeeping, no performance intent).",
+      "risk": "Must stay counting-only: adding a WARN for these rows would lift the 529 baseline permanently (the A320 lesson). A170 legitimately compares 1.0-to-1.0 on them, so the wording must not imply they are wrong.",
+      "test_plan": "Toy gate dir asserting [0,0,0,1]; scope pins for untouched=true+1.0, untouched=true+1.02 and untouched=false+no index; both existing no_gate parity test files must stay green; a read-only full scan must still report 0 ERROR / 529 WARN with 15 in the fourth slot.",
+      "viable": true
+    }
+  ]
+}

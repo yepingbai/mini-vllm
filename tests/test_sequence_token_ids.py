@@ -55,6 +55,33 @@ def test_sequence_rejects_a_nan_token_id():
         Sequence([1, float("nan"), 3])
 
 
+def test_sequence_rejects_a_bool_token_id():
+    """``bool`` is an ``Integral``, so ``True`` used to arrive as token id 1.
+
+    ``stop_token_ids`` (sampling_params.py:194) refuses ``bool`` explicitly and
+    its comment says it is applying ``Sequence.__init__``'s doctrine; before
+    this pin the two sides disagreed and the wider one was the prompt.
+    """
+    with pytest.raises(ValueError, match="is not an integer"):
+        Sequence([True, 2, 3])
+    with pytest.raises(ValueError, match="is not an integer"):
+        Sequence([1, False])
+    # A lone bool is the same defect, not a one-element special case.
+    with pytest.raises(ValueError, match="is not an integer"):
+        Sequence([True])
+
+
+def test_the_engine_refuses_a_bool_prompt(tiny_model):
+    llm = build_llm(tiny_model)
+    ints = llm.generate([[1, 2, 3, 4]], PARAMS, use_tqdm=False)[0]
+    with pytest.raises(ValueError, match="is not an integer"):
+        llm.generate([[True, 2, 3, 4]], PARAMS, use_tqdm=False)
+    # Refusing must not have charged a block or left a sequence behind.
+    out = llm.generate([[1, 2, 3, 4]], PARAMS, use_tqdm=False)[0]
+    assert out["token_ids"] == ints["token_ids"]
+    assert all(type(t) is int for t in out["prompt_token_ids"])
+
+
 def test_integral_ids_still_build():
     """Guard: the fix is 'integers only', not 'refuse everything'."""
     seq = Sequence([1, 2, 3])

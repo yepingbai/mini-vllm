@@ -38,8 +38,14 @@ class Sequence:
         # comparison, then raises inside ``prepare_prefill`` -- after the
         # scheduler already charged its blocks, leaving the sequence stranded and
         # wedging every later ``generate()``.  Refuse it here, before any of that.
+        # ``bool`` is an ``Integral`` subclass, so a bare ``Integral`` test lets
+        # ``True``/``False`` through as token ids 1/0: the caller's flag becomes
+        # a prompt token it never asked for, and the very same ``list[int]`` is
+        # echoed back in ``Outputs.prompt_token_ids``.  ``stop_token_ids`` in
+        # ``sampling_params`` already refuses ``bool`` explicitly for exactly
+        # this reason; prompt ids use the same doctrine, one guard.
         for token in token_ids:
-            if not isinstance(token, numbers.Integral):
+            if isinstance(token, bool) or not isinstance(token, numbers.Integral):
                 raise ValueError(
                     f"prompt token id {token!r} ({type(token).__name__}) is not an integer"
                 )
