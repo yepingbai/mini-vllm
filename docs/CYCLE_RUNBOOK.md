@@ -43834,3 +43834,79 @@ prefill_512 2024.676 里的 **0.067**（0.0321% / 0.0175% / 0.0033%），全删�
 ④ `144746-meth-readme-loc-count`（`README.md:6` 的 5.2k 对实测 536 文件 / 81567 行，15.7 倍，审计中性）；
 ⑤ `141730-p8-docs-r4-warmup-ratio-literal`；⑥ `141730-p7-corr-finish-stale-gauges` 与本轮的 `_refresh_stats` 族合成一次、付一次门禁窗口。
 KV 的 mirror（1.0278）与 paged scatter（1.0143）继续不动。
+
+### 7.431 cycle 145812（no_gate：`RESULTS.md` 的 R4 单元格同一句里印两个比值，改成从同一变量派生）
+
+**A. 这一轮做了什么。** 锁 14:58:12 取到、分支 `bench-dev-improved-145812-agent1`、base `5910cb31`，
+八条只读 lane 同样给 3.5 分钟写盘期限；盒关前 **8** 条全部交回（其中三条 `viable:false`，两条踩在期限前约 30 秒才落盘）。
+批准 1 条、施工 1 条：`145812-docs-warmup-ratio-literal`。
+
+**B. 缺陷是什么（已发布页面上的一处自相矛盾）。** `benchmarks/results/RESULTS.md:154` 的 R4 单元格原文是
+「TTFT 4,241 → 490 ms（8.7×）…… 上面的 **8.2×** 是预热后的」——前半句的比值是从它自己的行算出来的
+（`make_report.py:937` 的 `speedup`，`:940` 用 `{speedup:.1f}×` 印出），后半句却回到一个字面量，
+而那个字面量来自更早的一份数据集；同一页的 `:12` 与 `:166` 又都写 8.7×。
+今天的归档里 `summary.csv` 的 S6off 4241.09 / S6on 490.13 = **8.652990**（8.7×），
+所以 8.2 不是「历史脚注」而是一个在数据集换代后**没跟着动的错数**：一个单元格对同一个比较说了两个比值。
+这正是 7.430 修掉的那一类错（图的轴名 vs 图的数据）在另一处产物的复现。
+
+**C. 修法与红先绿。** 一个变量的最小形态不是「把 8.2 改成 8.7」——那样下次换数据集会第三次化石——
+而是**派生**：`:944` 的 `"上面的 8.2× 是预热后的"` 改成 `f"上面的 {speedup:.1f}× 是预热后的"`，
+复用同一分支里已经算好的 `speedup`，于是那句话里的两个比值由构造相同、不可能再漂移。
+红先：在 `tests/test_make_report.py` 新增 `test_r4_back_reference_ratio_is_derived_from_the_same_rows`，
+把 S6 两行设成 3000 / 500（6.0×）后在**未改的写入器**上跑，失败信息里带着整个渲染出的单元格
+（`（6.0×）…… 上面的 8.2× 是预热后的`）；改完 `tests/test_make_report.py` **88 passed**。
+刻意不动 `tests/test_make_report.py:841` 那条既有 pin：它断言的是**另一条**派生行（`:1016`）用旧合成行
+3848.94 / 466.72 渲染出的结果，改它等于把化石再钉第三次；它现在仍然绿，正好证明这次改的是另一处。
+
+**D. 影响面是量出来的。** `python benchmarks/make_report.py` 之后 `RESULTS.md` **只有 1 行**变（+1/-1），
+`grep -c '8.2×'` 从 1 变 0，改名后的单元里 8.7× 出现两次；它一并写的三张图逐字节未变。
+`README.md:363` 里同一个化石（`3,849 → 467 ms（8.2×）`）**故意留在范围外**，让变量保持单行；
+`:943/:956/:963/:971/:980` 的那些「2×+」「2–4×」「1.2–1.4×」是标注过的建议值，不是测量，也不动。
+去重：这条有一个未合入的孪生 `48a8199d`（ledger 171545，`decision: rejected`、`tl_signoff: REJECTED`、`kind: no_gate`）
+以及更早的 `.orchestrator/proposals/084118`/`090436`/`092654`/`095921`；没有任何 `gates/*/gate.json` 的
+`candidate_changed_files` 提到 `make_report.py`，`git log --all -S '8.2×'` 只找到这个孪生与祖先 `6f6b900a`。
+它在 171545 被拒的理由是「纯正确性 diff 过不了 1.03 横杆」——所以本轮按**审计类**单元落（沿 four declare-and-refuse 的先例），
+`perf_index=null`（不是 1.0）。
+
+**E. 本轮最重要的归档是一条否定：上一轮那个「静默 token 分歧」被推翻了。** 7.430 的 E 把
+`plan_kv_mirror` 的「在 seq 循环里推进 `_mirror_filled`」列为下一窗口第一项；本轮 k1 用代码 + 探针证明它在**今天这个 base 上不成立**：
+`plan_kv_mirror` 取的是**局部快照** `filled = list(self._mirror_filled)`（`model_runner.py:452`），
+只在循环**之后** `self._mirror_filled = filled`（`:476`）才提交，所以两个 in-loop `return`
+（`end > stride` 在 `:470`、`row is None` 在 `:466`）丢的是那份局部拷贝、不是已提交状态；
+一次 plan 里唯一能落到 `self._mirror_filled` 的写是 `_take_mirror_row`（`:383`）与 `_release_finished_mirror_rows`（`:393`），
+而这两处都是**把它降成 0**，也就是**强制**重建、而不是跳过重建。lead 独立读同一段代码得同一结论。
+量出来的旁证：假 runner 探针（`object.__new__(ModelRunner)`、rows=2、stride=8、stub 掉 rebuild、用 oracle 记录每行真正写过的前缀）
+里，成功的 2-seq prefill 给出 `{1:(0,0,4), 2:(1,0,4)}`、`filled [4,4]`；随后含 20-token 序列的 decode 返回 `plan None` 且 `filled` 仍是 `[4,4]`（不是 `[5,5]`）；
+下一步 decode 看到 `start 5 != 4`，重建，不变式「`filled[row] == start` ⇒ 该行持有 `[0,start)` 的有效数据」在所有走过的 abort 路径上 **0 违反**。
+剩下的确实存在、但性质是**记账滞后**：`_mirror_row_of`/`_mirror_row_seq` 是原地改的、会跨 abort 存活，而 `_mirror_filled` 不会，
+于是下一步多付一次冗余 `_rebuild_mirror_row`（只花带宽、自愈）。唯一没被证到的残余风险被如实标注而不是当成结论：
+`prepare_prefill` 的 `if not seq.block_table: continue`（`:510`）可能让 plan 已接纳的序列跳过镜像写，盒内没能用非 warmup 序列复现。
+结论：这条**不是** token 改变级缺陷，下一次若要碰它，应作为「plan+filled+行的原子提交」的陷阱拆除，而不是当作测量红。
+
+**F. 另一条被关掉的门，以及两条排队。** k6 量出 `_refresh_stats` 的两个毛病都还在（facade 的 `stats()` 里 `preemptions` **整个键不存在**、
+abort 后留下 `running 1 / kv_cache_usage 0.25 / free 6` 的幽灵值并永远冻住，因为 `_refresh_stats` 只在 `async_engine.py:307` 的步循环里跑），
+但这条**已经被实现过两次**：未合入的 `49975e19`（abort 半，ledger 055510）与 `24c3955f`（preemptions 半，ledger 060435），
+两次都买了真门禁窗口、都因为 perf 不达标被拒（`0.99931` 与 `1.01665`，后者是 decode_b1 的 +5.19% 通道）。
+该文件在 `GATE_TIMED_ROOTS` 里，`kind=no_gate` 不可用 ⇒ 第三次窗口仍会落进 null band。所以这条的剩余工作是 cherry-pick + 放行决定，不是新提案。
+排队的另外两条：k2 的 logprobs typed 400（孪生 `623f98f5` **已失配**——HEAD 已经收敛成四个独立 helper，不是它那个 `_reject_unsupported_options`，
+直接 cherry-pick 会把 echo 拒两次并打红 HEAD 的 `test_echo_false_is_byte_identical_to_an_absent_key`；正确形态是把 `logprobs`/`top_logprobs`
+声明成 `Any = None` 后插到 `:644`/`:823`，并翻 `tests/test_api_server_echo_refused.py:94-99`）；
+k3 的 preemptions 生命周期计数（一次 sweep 里 `S8_B8…r0.jsonl` 报 1、`S8_B32…r0.jsonl` 报 2，后者含前者的 1；
+修法是 `_point` 里前后快照取差，**不要**重置计数器）。
+
+**F2. 第三条否定：prefill_512 的构成被拆开量了一遍，没有可捡的东西。** k7 按真实形状（28 层、hidden 1024、16×128 q / 8 kv 头、
+inter 3072、vocab 151936、fp32）把一次 prefill 拆成 embedding / 每层投影 / MLP / attention / 分页 KV 写 / lm_head：
+GEMM 合计 **85.6%**（qkv 11.61、o_proj 4.65、gate_up 15.30、down_proj 6.89 ms/层），每块都在 370–468 GFLOP/s（16 线程 654–769），
+预分配输入后没有任何一块形状异常；派去找的三个桶全是空的——分页 KV scatter/store 0.11 ms/层 = **0.24%**（全删也只有 index 1.0008）、
+embedding 0.04 ms = **0.003%**、b1 输出头就是已经闭合的 M=1 读墙（≤1.0057）。唯一有量的是 prefill attention 5.31–5.47 ms/层 = **11.8–12.2%**，
+全删是 index 1.038，但那是每层 1.07 GFLOP 的因果 GQA 必有工作量，`enable_gqa`（5.31 ms）与预展开 KV（5.22 ms）只差 2%，
+没有任何可用的重写能到 1.5×，更不用说横杆要的 1.09×。两个测量陷阱一并记档，免得下一轮重新踩：
+新分配的输入会把 RowParallelLinear 虚高约 3×（o_proj 16.47 → 4.65、down_proj 18.48 → 6.89 ms）；
+prefill 的 lm_head 实际跑的是 **M=1** 而不是 M=512，因为 `embed_head.py:68` 用 `cu_seqlens_q[1:]-1` 切了最后一位——
+M=512 形态要 471 ms、会被读成 1.077 的 index，但那个形状从来不执行。
+
+**G. 记账。** `decision=rejected`、`kind=no_gate`、`failure_reasons=[]`、`perf_index=null`、版本未动（`ver=-`）、`main` 未动；
+filed **8**、approved **1**、viable-but-unapproved **4**；沿用 pre-schema 键集（无 `cycle`、无 `test_suite`）。
+不跑全量套件（1348.89 s 装不进 30 分钟锁），只跑审计与四文件文档套件，读数见提交信息与 `dsh_output/cycle-145812/scratch/`。
+本轮的流程教训只有一条、而且是好消息：**3.5 分钟硬期限让八条 lane 全部在盒内交出可用结论**，
+其中三条 `viable:false`（一条推翻上一轮结论、一条证明已被做过两次、一条把 prefill 关闭）——否定句比沉默便宜得多，下一轮继续这样发牌。

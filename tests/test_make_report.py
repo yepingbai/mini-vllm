@@ -831,6 +831,33 @@ def test_r4_does_not_invent_an_on_off_gap_from_the_warmup_ratio():
     assert "未验证" in report
 
 
+def test_r4_back_reference_ratio_is_derived_from_the_same_rows():
+    """R4's "上面的 8.2×" must name the ratio its own cell just printed.
+
+    The R4 evidence cell prints the S6 on/off TTFT ratio derived from the rows
+    (``speedup``, ``benchmarks/make_report.py:937``) and then, ten characters
+    later, referred back to it with a hard-coded literal that came from an older
+    dataset.  On the committed archive that literal is no longer the measured
+    ratio, so the published page says two different things in one cell: the same
+    ``RESULTS.md`` line reads "TTFT 4,241 → 490 ms（8.7×）… 上面的 8.2× 是预热后的"
+    (``summary.csv`` rows S6off 4241.09 / S6on 490.13 = 8.653).  The literal is
+    therefore not a caption but a fossil: it must be the same ``speedup`` value,
+    formatted the same way, so the two numbers cannot drift apart again.
+    """
+    rows = [
+        row(scenario="S6off", batch=4, ttft_p50_ms=3000.0, kv_usage_peak=0.531),
+        row(scenario="S6on", batch=4, ttft_p50_ms=500.0, kv_usage_peak=0.18),
+    ]
+    report = mr.render_report(rows, hw=HW, env=ENV)
+    assert "（6.0×）" in report
+    assert "上面的 6.0× 是预热后的" in report, (
+        "the back-reference names a ratio the rows did not produce: "
+        + repr([line for line in report.splitlines() if "上面的" in line])
+    )
+    # No second ratio may survive anywhere on the page for this comparison.
+    assert "8.2×" not in report
+
+
 def test_s6_setup_note_is_derived_or_explicitly_unverified():
     """The setup note used to hard-code "the first S6 run differed by only 1%"."""
     with_rows = [

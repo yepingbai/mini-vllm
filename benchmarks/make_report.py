@@ -941,7 +941,7 @@ def render_report(
             f"KV 占用 {_cell(s6_off.get('kv_usage_peak'))} → {_cell(s6_on.get('kv_usage_peak'))}。"
             "但命中前提是「该前缀已经 prefill 过」——同一批里 4 个完全相同的 prompt "
             "同时调度时命中率为 0（未验证：本轮没有同批重复 prompt 的 on/off 对照，"
-            "上面的 8.2× 是预热后的），因为谁都没先算完"
+            f"上面的 {speedup:.1f}× 是预热后的），因为谁都没先算完"
         )
         r4_action = (
             "批内前缀共享：同一 prefill step 里相同前缀的请求只算一次，其余等待/挂靠；"
