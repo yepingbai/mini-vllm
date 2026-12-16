@@ -1,9 +1,9 @@
 {
- "generated_at": "2026-12-16T20:28:05+0800",
+ "generated_at": "2026-12-16T20:33:31+0800",
  "git": {
   "branch": "bench-dev-improved-201507-agent1",
-  "head_sha": "5b905199",
-  "head_subject": "merge: cycle 192448 (no_gate — K5-E1 勘误：按 rows 分档的面板计划是提案不是测量，#3/#5/#6 保持关闭)"
+  "head_sha": "00d221d7",
+  "head_subject": "cycle 201507: A17 binds the list-form approval (A322) — rows approved only through proposals.json are judged, not skipped"
  },
  "summary": {
   "cycles": 1280,
