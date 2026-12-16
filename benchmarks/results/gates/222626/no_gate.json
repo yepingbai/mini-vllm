@@ -1,0 +1,75 @@
+{
+ "approved_proposal": null,
+ "b8_basis": "carried from the v011 manifest (frozen), not measured this round",
+ "b8_tok_s": 78.7643590802359,
+ "base_sha": "5b905199fabf6f811a32ca3918e8fa014db55d57",
+ "branch": "bench-dev-improved-222626-agent1",
+ "changed_file_sha256": {
+  "docs/CYCLE_RUNBOOK.md": "1c713c74ea2829c9238dbeeb4c05e11fcb18f772779e8755c5ec4f6bb0b5093b"
+ },
+ "changed_files": [
+  "docs/CYCLE_RUNBOOK.md",
+  "benchmarks/results/gates/222626/proposals.json",
+  "benchmarks/results/gates/222626/proposals_decision.json",
+  "benchmarks/results/gates/222626/no_gate.json",
+  "benchmarks/results/gates/222626/pytest.json",
+  "benchmarks/ledger/222626.json"
+ ],
+ "created_at": "2026-12-17T22:32:00+08:00",
+ "cycle": "222626",
+ "decision": "rejected",
+ "failure_reasons": [
+  "construction_timeout"
+ ],
+ "kind": "no_gate",
+ "main_touched": false,
+ "note": "Timebox hit with no confirmed variable: no proposal was approved, no file on the timed path was edited, no commit was made during construction. Eight read-only lanes filed and all eight came back as a closed door or a price list. Checked and clean this round: (1) k1 re-measured FTZ with a per-step interleave and a denormal census -- 0 of 21.8M sampled logits are subnormal, so the axis is closed by measurement, not by inheritance; (2) k3/k4 are negative by construction and by measurement respectively -- there is no fused CPU rms_norm kernel and the expanded SDPA is 0.285-0.31 ms/layer against 0.194; (3) k5 prices the LM head as compute-bound at 104% of the M=8 GEMM platform, so even a free projection is index 1.0282 and bf16 is policy-barred; (4) k8 shows b8's whole residual budget (8.293 ms) is smaller than the 8.62 ms a single-case 1.0927 needs, and the measured-achievable product over every lane is 1.0730 => index 1.0238, short of the bar even at all-lane ceilings; (5) k6 establishes that libgomp's default wait policy already captures the wake-up cost (ACTIVE indistinguishable, PASSIVE 1.601x slower) and that torch.get_num_interop_threads() starts at 32, not 1 -- correcting the round's premise; (6) k2 prices the audit's remaining JSON redundancy at 3.9-4.3 s of 89 s but behind ~292 edits; (7) k7 finds 6 rejected branches carrying 21 unlanded commits and 13 non-accounting files, with no protocol clause that decides their fate. Nothing on the timed path moved, so perf_index is unchanged and no gate was burned.",
+ "one_variable": null,
+ "passed": false,
+ "perf_index": null,
+ "proposal_id": null,
+ "proposals": {
+  "approved": null,
+  "filed": [
+   "222626-k1",
+   "222626-k2",
+   "222626-k3",
+   "222626-k4",
+   "222626-k5",
+   "222626-k6",
+   "222626-k7",
+   "222626-k8"
+  ],
+  "lane_count": 8,
+  "record": "benchmarks/results/gates/222626/proposals_decision.json"
+ },
+ "proposals_record": "benchmarks/results/gates/222626/proposals.json",
+ "reason": "No performance variable was approved for the timed path, so no gate was burned. Four lanes are structurally or measurably negative: k1 (FTZ) measured 97.509 -> 97.868 ms/step, i.e. 0.2-0.4% slower with zero subnormal values in 21.8M sampled logits, and the axis had already been closed three times (benchmarks/ledger/094009.json:12, benchmarks/results/gates/000002/no_gate.json:32, .orchestrator/proposals/105002/w7-correct.json:3); k3 found F.rms_norm is CompositeImplicitAutograd only, so 57 calls x 4.4-4.6 us = 0.263 ms/step is raw index 1.0019 and about 0.994 after the documented panel bias; k4 found SDPA already resolves to the fused _scaled_dot_product_flash_attention_for_cpu with native GQA, and expanding it costs 0.285-0.31 ms/layer against 0.194, index -0.6% to -1.1%; k8's census shows b8 cannot carry the gate at all -- its entire residual is 8.293 ms against the 8.62 ms a 1.0927 single-case ratio requires -- and the measured-achievable product across every open lane is 1.0730, i.e. perf_index 1.0238. The four findings are real but not this round's variable: k5 prices the LM head as compute-bound (17.20 ms of a 99.69 ms step, 104% of the 139.2 GFLOP/s M=8 platform) with a free-projection ceiling of 1.0282 and bf16 at 1.0292 blocked by RELEASE_STANDARD.md:108 plus section 3.3; k6 measures that libgomp's default wait policy is already the good one and leaves only a failure mode (PASSIVE = 1.601x slower, index 0.730); k2 prices the audit's remaining JSON redundancy at 3.9-4.3 s of the 89 s wall clock but behind ~292 inline call sites; k7 is procedural and RELEASE_STANDARD.md:222-223 forbids shipping a judgment-rule change as a cycle variable. With no single-variable lever touching 1.0927 on any case, SCHEDULED_CYCLE_PROMPT.md:78 and the 092025/102001/103009/110009 precedent say to record rather than to burn gate time.",
+ "regenerated_artifacts_by_publish": [
+  "benchmarks/results/GATE_REGISTRY.md",
+  "benchmarks/results/PERF_TREND.md",
+  "benchmarks/results/gate_registry.json",
+  "benchmarks/results/dashboard/dashboard.json",
+  "benchmarks/results/dashboard/index.html",
+  "benchmarks/results/dashboard/ledger-index.json",
+  "benchmarks/results/dashboard/live-cycles-data.js",
+  "benchmarks/results/dashboard/live.html",
+  "benchmarks/results/gates/222626/pytest.json"
+ ],
+ "run_id": "222626",
+ "schema_version": 1,
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/222626/pytest.json",
+  "errors": 0,
+  "failed": 0,
+  "not_run": "full pytest -q: this host reaches only 5.5% in 3 minutes (~55 min), so the full suite was NOT run and is not claimed",
+  "passed": 89,
+  "raw": "89 passed in 195.89s",
+  "scope": "tests/test_check_evidence.py tests/test_check_evidence_doc_links.py tests/test_check_evidence_document_references.py tests/test_check_evidence_markdown_table.py"
+ },
+ "timed_path_proof": "No construction happened: `git diff --stat 5b905199..HEAD -- mini_vllm benchmarks/bench_gate.py scripts tests benchmarks/golden` is empty because the round authored no source file at all. The only files this cycle writes are its own accounting (benchmarks/ledger/222626.json, benchmarks/results/gates/222626/*, this runbook section) plus the artifacts prelease_publish regenerates from the ledger.",
+ "timed_path_untouched": true,
+ "tl_approval": "NO_LANE_SURVIVED",
+ "tl_record": ".orchestrator/tl/222626.json",
+ "tl_signoff": "REJECTED"
+}

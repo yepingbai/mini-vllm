@@ -44530,3 +44530,90 @@ M-blind 语义——`gates/012114/lane-e/probe_layer_python.py:92` 就是两参�
 ② k7 证明面板环是内存中立的：bmm 输出 `rows*out` 个元素，与面板数无关（C=8/32 的 tile 只差 tile 内形状，
 峰值因 `linear.py:119` 的 reshape 拷贝是 2×，与 C 无关），所以这条改动不需要内存论证；
 ③ A322（A17 回落）现在**有数了**，可以直接做；④ `README.md:284` 的「15–90 秒」与实测 1441.28 s 不符（数已经有了，只差改）。
+
+### 7.451 周期 222626：八条车道都没有单变量（timeout），以及「b8 结构上背不动门禁」的总额算术
+
+这一轮零施工：八条只读 lane 在 T+2min 全部归档，四条第负、四条发现，**没有一条给出
+「单变量 + 在固定门禁命令下可计入 `perf_index` + 算术上够得着 1.03」的改动**，T+6min 时间盒
+（`docs/SCHEDULED_CYCLE_PROMPT.md:24`）到点时按 `timeout` 收尾，`no_gate.json` 仍写 `rejected`、
+`failure_reasons` 写 `construction_timeout`（对照表 `docs/RELEASE_STANDARD.md:361`）。
+不烧门禁的理由是 `docs/SCHEDULED_CYCLE_PROMPT.md:78`：有量测上限就记账、不烧门禁，先例是
+092025/102001/103009/110009。
+
+**四条负结论（本轮新增的测量或结构证据）：**
+
+1. **k1（FTZ/DAZ）用逐步交错重新量了一遍，仍然是零。** 面板级 A/B 在这台机上会漂 33%，所以
+   设计改成同一个不间断面板内的**逐步交错**：FTZ off 97.509 ms/step（mean 97.438，CV 1.62%），
+   FTZ on 97.868（mean 97.618，CV 1.34%），比值 on/off = 1.0037（中位数）/ 1.0018（均值），
+   即**慢 0.2–0.4%**，落在臂内 CV 里。更要紧的是补上了此前三次关死（`benchmarks/ledger/094009.json:12`、
+   `benchmarks/results/gates/000002/no_gate.json:32`、`.orchestrator/proposals/105002/w7-correct.json:3`）
+   都没做的**denormal 普查**：prefill + 16 个 decode step 上采样 21,878,784 个 fp32 lm_head logit，
+   落在 (0, 1.18e-38) 的**一个都没有**，最小非零 |x| ≈ 3.4e-7（比 denormal 地板高 104 个 binade），
+   而且 512×512 纯 denormal 输入的 GEMM 并不比正常输入慢（0.869 vs 0.883 ms）。解析上也对得上：
+   只有 softmax 的 exp(x−max)（要 x−max < −87.3）或 silu（要 x < ≈−87）能造出 denormal，
+   而实测 |logit| ≤ 32，RMSNorm 的 rsqrt 输入被 eps=1e-6 兜住。顺带**更正**一条旧记载：
+   `.orchestrator/proposals/093004/runtime-threads.json:7` 说 `set_flush_denormal` 只能写调用线程的
+   MXCSR、够不到另外 7 个线程——这是错的，FTZ 打开后 8M 元素的 elementwise 也返回 0.0，
+   即 OpenMP 池会继承。杠杆不是被线程可达性挡住的，是被「没有 denormal 可清」挡住的。
+2. **k3（融合 rms_norm）没有 kernel 可换。** `F.rms_norm` 在这套 build 上只有
+   CompositeImplicitAutograd，没有 CPU 融合实现，调用会展开成模块现在跑的同一串 elementwise。
+   全部 57 个调用的成本是 4.4–4.6 µs × 57 = 0.263 ms/step ⇒ 原始 index 1.0019、扣掉既有
+   面板偏差后约 0.994。与 `docs/CLOSED_DOORS.md` #15 同轴。
+3. **k4（展开 SDPA）反而更慢。** SDPA 已经落到融合的
+   `_scaled_dot_product_flash_attention_for_cpu` 且原生支持 GQA；展开成显式 matmul/softmax 是
+   0.285–0.31 ms/layer，现任 0.194 ms/layer ⇒ index −0.6% ~ −1.1%。门是 `docs/CLOSED_DOORS.md` #1。
+4. **k8：b8 结构上背不动门禁，这是本轮最有价值的一个数。** b8 的全部可优化残差是 **8.293 ms**，
+   而单 case 过线（1.03³ = 1.0927）需要从 b8 里拿掉 **8.62 ms**——**残差总额本身就不够**，
+   所以「再优化一点 b8」永远不会过线，这不是「还没找对地方」。唯一残差够大的是 prefill
+   （77.7 ms 非 GEMM 工作对 74.37 ms 的需要量），但那 77.7 ms 是约 15 个**必须做**的 op（CD1-E1），
+   不是可删的东西。全 lane 合成、每条都取实测可达上限，乘起来是 1.0730 ⇒ index **1.0238**。
+   另外它指出 2.643 ms 镜像 append 记的 1.0162 无法从 045741/045851 自己的数字复现，
+   这个残差在用进任何预算前要重新推。
+
+**四条发现（不是本轮的变量，但都是可复用的价目表）：**
+
+- **k5：LM head 是算力墙，不是带宽墙。** 17.20 ms / 99.69 ms 的 b8 step 是 **M=8 平台 139.2 GFLOP/s 的 104%**，
+  即已经跑满。**把投影整个删掉**（不可能，logits 就是输出）也只有 index 1.0282；bf16 是 1.0292，
+  但 `docs/RELEASE_STANDARD.md:108` 与 §3.3 要求默认 fp32 greedy 逐 token 相同、门禁命令是固定的
+  不带开关，所以它进不了 `perf_index`。同一车道上「行剪枝」「分块 argmax」被判定字节不等价或错，
+  **新关两扇门**。
+- **k6：OpenMP 等待策略已经是好的那个，且本轮的前提是假的。** 运行时是 GNU libgomp（不是 Intel
+  OpenMP），所以 `KMP_BLOCKTIME` 完全无效。三臂各 3 次交错：默认 250.0/305.1/410.1 ms/step
+  （中位 305.1，跨轮散布 52.5%）、ACTIVE 245.9/403.2/289.0（中位 289.0，散布 54.4%）、
+  PASSIVE 505.4/488.4/465.4（中位 488.4，散布 8.2%）。ACTIVE 名义 1.056×，但 52–54% 的跨轮散布
+  是 2.59% 零带的 20 倍，**不是证据**；PASSIVE 的 1.601× 变慢（index 0.730）是真实且可复现的
+  （倒序重测也是），所以结论是「池子确实在短 op 之间付唤醒成本，而 libgomp 默认已经把它收掉了」——
+  只留下一个**失败模式**要写进排查手册，不是一个杠杆。前提更正：`torch.get_num_interop_threads()`
+  在任何 set 之前返回 **32**，不是 1；钉成 1 的是 `benchmarks/bench_gate.py:299`，而三臂都钉了 1，
+  所以 32-vs-1 这件事本轮**没测**。
+- **k2：审计里剩下的 JSON 冗余有价，但价钱不对。** 不存在「一个共享读点」可打：全文有
+  **294 处内联 `json.load(<file object>)`、479 个 `open()`**，字节缓存要改约 292 处，而一个被 4 个测试模块
+  （89 条、188–196 s）按行号检查的文件不是这个改法的地方。上限也小：字节缓存只省 89 s 里的
+  **3.9–4.3 s**，6.18 s 的解析地板不动。给未来的尝试留了三条 regex 验证过的雷：
+  3 处用了 `object_pairs_hook`（裸 dict 缓存会改键序）、`UnicodeDecodeError`/`OSError` 不能缓存
+  （A291-open-encoding 必须保持绿）。
+- **k7：rejected 轮次把已提交的工作搁浅，而协议对此沉默。** 6 个连续未合入的 rejected 分支
+  （193744 / 201507 / 203613 / 205937 / 212455 / 215028）上有 **21 个 commit、21/21 按 patch-id 未落地**、
+  **13 个非记账文件、+762/−63 行**（367 行 docs/README、253 行 tests、86 行 `scripts/check_evidence.py`、
+  56 行 `mini_vllm/layers/linear.py`），在 `prerelease` 上这 6 个 id **一个都不存在**——
+  1279 个 ledger 文件、`PERF_TREND.md` / `GATE_REGISTRY.md` 零命中，最后的 runbook 是 §7.450，
+  这与 `docs/RELEASE_STANDARD.md:317`（曲线必须包含 accepted 和 rejected，只画成功点是 cherry-picking）
+  直接冲突。两条**前提更正**：192448 **是**合入的（`prerelease` HEAD 5b905199），而且所有合入的轮次
+  （183513/181245/175602/173004-r2/171004/170014/192448）自己都是 `decision: rejected`、`kind: no_gate`，
+  所以「只有 accepted 才合入」是**假的**，合入与否是 TL 裁量、不是台账判词。`docs/TEAM_PROTOCOL.md:154-162`
+  只写了「不 merge / 保留分支 / 写 rejected」，:184 说失败分支保留并 push，**没有任何 cherry-pick、
+  salvage 或搁浅登记条款**；仓库尺度上 648 个本地 cycle 分支未合入、1121 个 commit 从 `prerelease` 不可达。
+  这不能当循环变量：`docs/RELEASE_STANDARD.md:222-223` 要求判断规则改动单独走提案。
+
+**诚实的时间账：这一轮不是慢在 lane 上。** 八条 lane 在两分钟内归档，之后串行读八份 JSON 归档、
+再写四份记账产物、publish、跑证据套件，锁一直握在手里。施工 commit 不存在（本轮零施工），
+所以 `timeout` 是**时间盒用尽 + 无变量可批**，不是「改动失败」。timed path 相对 base 逐字节未动：
+`git diff --stat 5b905199..HEAD -- mini_vllm benchmarks/bench_gate.py scripts tests benchmarks/golden` 为空。
+
+**排队（下一窗优先）：** ① k7 的流程提案（P4 加 2–4 行 + ledger 加一个 append-only 的 `stranded_work`
+字段），它能把 21 个 commit 的处置从「默认丢失」变成一个可一条命令枚举的清单，且**零门禁成本**——
+注意先例：`docs/BRANCH_TRIAGE.md:33` 的「fixes 通道」和 `docs/PROPOSAL_NON_PERF_LANDING.md:3` 的
+`kind:fix` 都还是未裁决的 DRAFT，别做成第三个；② k5 之后 LM head 只剩 fp32 内的分块/布局微调，
+天花板 1.0282，先确认没有别的 case 能一起动再花时间；③ k2 若要动，先做「294 处 → 一个共享 reader」
+的结构重构，再做字节缓存；④ k6 的 `OMP_WAIT_POLICY=PASSIVE`（index 0.730）应写进本手册的
+错误排查段，它是会被误设的那种旋钮；⑤ k8 的 1.0162 需重新推导。

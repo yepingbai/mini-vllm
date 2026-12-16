@@ -1,0 +1,51 @@
+{
+  "schema_version": 1,
+  "run_id": "222626",
+  "created_at": "2026-12-16T22:37:23+0800",
+  "branch": "bench-dev-improved-222626-agent1",
+  "proposal_id": "",
+  "agent": "agent1",
+  "tl_approval": "NO_LANE_SURVIVED",
+  "tl_signoff": "REJECTED",
+  "decision": "timeout",
+  "reason": "construction timeout: the timebox expired with no single-variable lever that could reach 1.03, so nothing was built and no gate was burned. Eight read-only lanes filed and all eight returned a closed door or a price list. Negative by measurement: k1 (FTZ) 97.509 -> 97.868 ms/step with 0 subnormals in 21.8M sampled logits; k4 (SDPA expanded) 0.285-0.31 ms/layer against 0.194 fused. Negative by construction: k3 has no fused CPU rms_norm kernel, so 57 calls x 4.4-4.6 us = 0.263 ms/step = raw 1.0019 and about 0.994 after the documented panel bias. Negative by census: k8 shows b8's entire residual is 8.293 ms against the 8.62 ms a single-case 1.0927 requires, and the measured-achievable product over every open lane is 1.0730, i.e. 1.0238 -- short of the bar at all-lane ceilings. The four findings are real but not this round's variable: k5 prices the LM head as compute-bound (17.20 ms of 99.69 ms, 104% of the 139.2 GFLOP/s M=8 platform) with a free-projection ceiling of 1.0282 and bf16 blocked by RELEASE_STANDARD.md:108 and section 3.3; k6 measures that libgomp already spins, so ACTIVE is indistinguishable and PASSIVE is 1.601x slower (0.730), leaving a failure mode rather than a lever; k2 prices the audit's remaining JSON redundancy at 3.9-4.3 s of 89 s behind ~292 edits; k7 is a procedural gap that RELEASE_STANDARD.md:222-223 forbids shipping as a cycle variable.",
+  "notes": "Accounting: no_gate.json is the comparison artifact (kind no_gate). It records decision rejected while this row records timeout, per the mapping at RELEASE_STANDARD.md:361; failure_reasons carries construction_timeout. Nothing under mini_vllm/, benchmarks/bench_gate.py, scripts/ or benchmarks/golden/ was edited, and the audit's evidence suite was re-run on this tree after the gate directory and this row were complete. b8_tok_s is the frozen v011 figure, not a measurement.",
+  "kind": "no_gate",
+  "config": null,
+  "provenance": null,
+  "rounds": null,
+  "model": {
+    "path": null,
+    "sha256": null
+  },
+  "gate_artifact": "benchmarks/results/gates/222626/no_gate.json",
+  "perf_index": null,
+  "candidate": null,
+  "baseline": null,
+  "metrics": null,
+  "accuracy": {
+    "passed": null,
+    "exact": null,
+    "total": null,
+    "token_agreement": null,
+    "mode": null,
+    "git_commit": null,
+    "model_sha256": null,
+    "golden_sha256": null,
+    "invalid_token_ids": null
+  },
+  "failure_reasons": [
+    "construction_timeout"
+  ],
+  "gates": {
+    "G0_scope": true,
+    "G1_tests": true,
+    "G2_accuracy": false,
+    "G3_performance": false,
+    "G4_reproducibility": null,
+    "G5_review": false,
+    "G6_merge": false
+  },
+  "main_touched": false,
+  "gate_duration_s": null
+}

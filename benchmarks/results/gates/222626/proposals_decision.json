@@ -1,0 +1,51 @@
+{
+ "run_id": "222626",
+ "cycle": "222626",
+ "schema_version": 1,
+ "created_at": "2026-12-17T22:31:00+08:00",
+ "proposals_record": "benchmarks/results/gates/222626/proposals.json",
+ "launched": 8,
+ "filed": [
+  "222626-k1",
+  "222626-k2",
+  "222626-k3",
+  "222626-k4",
+  "222626-k5",
+  "222626-k6",
+  "222626-k7",
+  "222626-k8"
+ ],
+ "approved": null,
+ "approval": "NO_LANE_SURVIVED",
+ "approval_reason": "没有一条车道给出「单变量、在固定门禁命令下可计入 perf_index、且算术上够得着 1.03」的改动：k1/k3/k4 有实测或结构性负上限，k8 证明 b8 的残差总额 8.293 ms 小于单 case 需要的 8.62 ms、全部车道合成可达上限只有 index 1.0238，k5 给出的是同一算力墙的度量（1.0282），k2/k6 是工具链与运行时策略的价格单，k7 是流程发现且 RELEASE_STANDARD.md:222-223 明确禁止把判断规则改动当作循环变量。按 SCHEDULED_CYCLE_PROMPT.md:78 与 092025/102001/103009/110009 的先例，不批施工、不烧门禁。",
+ "rejected": [
+  "222626-k1",
+  "222626-k3",
+  "222626-k4",
+  "222626-k8"
+ ],
+ "findings": [
+  "222626-k2",
+  "222626-k5",
+  "222626-k6",
+  "222626-k7"
+ ],
+ "signoff": "REJECTED",
+ "signoff_reason": "本轮没有任何计时路径上的施工：T+6min 时间盒用尽时仍无单变量可批，按 timeout 收尾。八条车道的结论都是「关死」或「代价单」：FTZ 实测 −0.37%（且已被 094009/000002/105002 三次关死）、融合 rms_norm 无 CPU kernel（上限 index 1.0019）、SDPA 展开实测更慢（index −0.6%~−1.1%）、LM head 是算力墙（免投影上限 1.0282、bf16 1.0292 但被 fp32 逐 token 条款挡住）、OMP 等待策略默认已是最优（ACTIVE 不可分辨、PASSIVE index 0.730）、审计字节缓存要改 292 处只值 89 s 里的 4 s、stranded work 需要单独提案、全 lane 合成上限 index 1.0238。",
+ "landed": {
+  "proposal": null,
+  "files": [],
+  "measurement": "no construction: nothing on the timed path was touched this round"
+ },
+ "queue": [
+  "k7: 6 个连续 rejected 分支积压 21 commits / 13 个非记账文件 / +762-63 行，TEAM_PROTOCOL.md:154-162 对「已提交但未落地」沉默，且 RELEASE_STANDARD.md:317 要求的 rejected 曲线在这 6 个 id 上缺失 —— 需要一条独立提案",
+  "k2: 审计 JSON 读取若要收敛，先做「294 处 → 一个共享 reader」的重构，再做字节缓存；单独做缓存只省 3.9-4.3 s / 89 s",
+  "k5: 排掉 LM head 的两个未关想法（行剪枝、分块 argmax 都非字节等价），下一步只剩 fp32 内的分块/布局微调，天花板已钉在 1.0282",
+  "k6: OMP_WAIT_POLICY=PASSIVE 是会把门禁打废的失败模式（index 0.730），应写进运行手册的错误排查段",
+  "k8: 2.643 ms 镜像 append 记的 1.0162 无法从 045741/045851 自己的数字复现，使用该残差前需重新推导"
+ ],
+ "base_sha": "5b905199fabf6f811a32ca3918e8fa014db55d57",
+ "branch": "bench-dev-improved-222626-agent1",
+ "lane_count": 8,
+ "tl_record": ".orchestrator/tl/222626.json"
+}
