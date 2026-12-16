@@ -1,0 +1,54 @@
+{
+ "schema_version": 1,
+ "kind": "gate",
+ "cycle": "105932",
+ "run_id": "105932",
+ "agent": "agent1",
+ "branch": "bench-dev-improved-105932-agent1",
+ "base_sha": "95232118eec702b38770cc899fe82a3aa8cf59ee",
+ "decision": "rejected",
+ "passed": false,
+ "perf_index": 1.006826145006628,
+ "b8_tok_s": 79.25480688518725,
+ "approved_proposal": "105932-l6-sequence-bool-token-id",
+ "approved_build": "105932-l6-sequence-bool-token-id",
+ "decided_clock": "11:09:20",
+ "decided_at": "2026-12-16T11:09:20+0800",
+ "proposals_received": 8,
+ "lane_verdicts": {
+  "105932-l1-mixed-prefill-decode-step": "REJECTED",
+  "105932-l2-kv-single-write-slab": "REJECTED",
+  "105932-l3-panel-count-rows-aware": "REJECTED",
+  "105932-l4-head-logits-fused-argmax": "REJECTED",
+  "105932-l5-topp-sort-not-on-greedy-gate": "REJECTED",
+  "105932-l6-sequence-bool-token-id": "APPROVED",
+  "105932-l7-gate-reps-pairing": "REJECTED",
+  "105932-l8-a243-parity-pin-coverage": "REJECTED"
+ },
+ "rejection_reasons": {
+  "105932-l1-mixed-prefill-decode-step": "它自己算出这一层整层删掉也只有 1.0004，而且证明门禁的三个 case 里根本没有可合并的 batch（8x128 一填就完，waiting 全空），等于自证不在口径内；更糟的是混合 step 会让 batch 变 ragged，model_runner.py:439 直接关掉 dense mirror，而 decode_b8 正好卡在 mirror 第 8 条序列的悬崖上，改它是净亏。",
+  "105932-l2-kv-single-write-slab": "提案诚实自报 1.0123，本来就过不了 1.03；代价是私有 slab 要求 stride>=2048 而池子只有 8192 token，必须改并发与抢占，并且 prefix cache 的 32-token 跨序列共享在私有 slab 里无法成立——一个换了容量契约、结果还不过线的改动，不是单变量能承载的。",
+  "105932-l3-panel-count-rows-aware": "同一个函数里塞了两条各自备案的闭门（head 4->8、body 8->32），1.032 是两条叠起来的数，084008 已经按单变量规则拒过一次；单独一条又只有 1.0085-1.0147 / 1.019。它自己给出的施工前提（冷流 28 层重测）就超出本轮时间盒。",
+  "105932-l4-head-logits-fused-argmax": "上限 1.0005-1.0015，而代价是把 greedy 判据塞进 head、要改 compute_logits 的返回契约、还要处理 per-panel 并列时取最小词表号；一个判据写错就是把 temperature=0.7 的行静默变成 greedy 的 bug。收益与风险的方向完全反了。",
+  "105932-l5-topp-sort-not-on-greedy-gate": "它把 lane 的前提直接证伪了（gate 全 greedy，top_k/top_p/softmax/multinomial 每 step 命中 0 次，采样器整体只占 decode_b8 的 0.12%），这条 lane 本轮无事可做；它给出的纠正（现状是 1 次 sort + 1 次 topk，不是多次 sort）比原假设更有价值，已记入本轮台账。",
+  "105932-l7-gate-reps-pairing": "方方法学上最有价值的一份（SE 1.31%->1.02%，并且把 29/76 的 CV 假红归因到绑错指标），但 --reps 2 属于**重新标定 A/A 零假设带宽**，是口径级事件，必须由人授权并配一次专门的 A/A 门禁；本轮时间盒内无法同时做它和施工门禁，而且它自带 400-430 s 门禁成本。已列入待授权队列，不做。",
+  "105932-l8-a243-parity-pin-coverage": "证据本身成立（1141 份 no_gate.json 里 15 份 claim=false 却带数值 perf_index，四元计数器会多打一个 15），但它自己写明只能做计数、不能开判决，也就是**零可测收益**；上一轮 100829 已经把单变量花在 A322 的簿记臂上，连着两轮都花在簿记上会让性能队列彻底停摆。改记入待办。"
+ },
+ "approval_rationale": "队列头就是它：085252 的收官清单把 prompt-id 的 bool 漏口写成下一轮必须清掉的一条，本轮 8 份提案里只有它同时满足（a）单文件一行、（b）现有测试文件就是它的正确归处、（c）缺陷可两分钟内证伪。我在 TL 复核时自己跑过探针：isinstance(True, numbers.Integral) 为 True，Sequence([True,5]).token_ids == [True,5]，Sequence([False]) 的 token 是 0，且 LLM.generate([[True,2,3,4]]) 与 [[1,2,3,4]] 的 completion 逐 token 相同——即布尔标志被当成 prompt token 服务，还被 Outputs.prompt_token_ids 原样回显成 list[int] 里的 true/false。同一仓库的 stop_token_ids 已经显式拒 bool 并在注释里自称沿用 Sequence 的 doctrine，这条注释是错的，runbook 18061/18159 的论证也建立在「这个守卫挡住 bool」这个错误前提上。诚实标注：**这是正确性修复，没有性能意图**，perf_index 预期 ~1.0，本轮注定 rejected，价值在于把 doctrine 收齐并把错误论证链修好。",
+ "one_variable": "whether the prompt-token integer guard in Sequence.__init__ refuses `bool`: `bool` is a `numbers.Integral` subclass, so `not isinstance(token, numbers.Integral)` let True/False through as token ids 1/0; the single line now reads `isinstance(token, bool) or not isinstance(token, numbers.Integral)`, matching SamplingParams.stop_token_ids' doctrine",
+ "main_touched": false,
+ "failure_reasons": [
+  "decode_b1.candidate.ttft_cv=0.087>0.08",
+  "perf_index=1.007<1.03"
+ ],
+ "proposals": [
+  "105932-l1-mixed-prefill-decode-step",
+  "105932-l2-kv-single-write-slab",
+  "105932-l3-panel-count-rows-aware",
+  "105932-l4-head-logits-fused-argmax",
+  "105932-l5-topp-sort-not-on-greedy-gate",
+  "105932-l6-sequence-bool-token-id",
+  "105932-l7-gate-reps-pairing",
+  "105932-l8-a243-parity-pin-coverage"
+ ]
+}

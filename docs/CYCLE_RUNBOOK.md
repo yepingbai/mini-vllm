@@ -43215,3 +43215,77 @@ A319 的 `measurement_only_change` 这一轮**不申领**：它只授权 `benchm
 #### 7.420.H 时间盒披露
 
 锁在 **13:58** 前后取得（TTL 30 分钟，全程 heartbeat），这一轮同样**跑过了 10 分钟的时间盒**：超出的是整轮套件 + publish + 文档组 + 审计。套件那一段里**没有**并行跑任何门禁或微基准。**没有为了塞进时间盒而跳过任何一步**：红面是先冻结 HEAD 的 `llm_engine.py` 实跑出 5 failed 再换回；`timed_path_untouched=false` 是对着 `GATE_TIMED_ROOTS` 和 `git diff` 现看的；`changed_files` 是四次落盘之后现算的。
+
+### 7.421 cycle 105932（门禁 1.0068：`bool` 是 `Integral`，于是 `True` 被当成 prompt token 1 服务出去）
+
+TL 裁决：8 份只读提案里只批 `105932-l6-sequence-bool-token-id`——队列头就是它，`mini_vllm/engine/sequence.py:42`（`prerelease` 上的行号）的 `not isinstance(token, numbers.Integral)` 挡不住 `bool`，而同一仓库的 `stop_token_ids`（`sampling_params.py:194`）显式拒 `bool` 并在注释里自称沿用 `Sequence.__init__` 的 doctrine。守门的一行收紧成 `isinstance(token, bool) or not isinstance(token, numbers.Integral)`，其余七个变量一律不碰。
+
+#### 7.421.A 锁、基线与被否掉的七条
+
+- 锁 `10:59:32` 取得（`run_id 105932`，TTL 30 分钟），`prerelease` 基线 `95232118`，`main` 全程 `882232ae` 未动。取锁时工作区干净，分支由 guard 切成 `bench-dev-improved-105932-agent1`，`HEAD == base_sha`。
+- 八条 lane 的裁决全文在 `.orchestrator/tl/105932.json`，提案全文在 `benchmarks/results/gates/105932/proposals.json`（8 份原样落盘，含各自 `viable` 与自报上限）。三条 `viable:true`（l6/l7/l8），五条自报 dead lane。
+- 三条 `viable:true` 里只批一条，理由各一条：l7 的 `--reps 2` 是**重新标定 A/A 零假设带宽**的口径级事件，必须人授权并配一次专门 A/A 门禁（它自带 400-430 s 成本），本轮做不了；l8 的 A243 四元计数器只能计数不能开判决，等于零可测收益，而上轮 100829 的单变量已经花在 A322 簿记臂上，连着两轮花在簿记上会让性能队列停摆。
+- 被否掉的五条里，两条是**自证不在口径内**，不是我不信它们：l5 用 `bench_gate.py:152` 的 `temperature=0.0` 加 `sampler.py:166-167` 的 greedy 短路证明 top_k/top_p/softmax/multinomial 每 step 命中 **0** 次（采样器整体占 decode_b8 的 0.12%），顺手纠正了「多次全词表 sort」这个前提（现状是 1 次 sort + 1 次 topk）；l1 证明 `decode_b8 = 8x128 = 1024 <= 2048` 一次 prefill 就填完，15 个被测 decode step 里 `waiting` 全空，没有更大的 batch 可等。两条的结论都记进台账，不重跑。
+
+#### 7.421.B 缺陷与施工
+
+- 施工面 3 个文件：`mini_vllm/engine/sequence.py`（守卫一行 + 6 行注释说明 `bool` 为何要单独拒）、`tests/test_sequence_token_ids.py`（+2 支用例）、`benchmarks/results/gates/105932/proposals.json`（提案原样落盘）。M1 提交 `c7be81b5`。
+- 缺陷的可证伪形态是**两行探针**，不是基准：`isinstance(True, numbers.Integral)` 为 `True`；`Sequence([True, 5]).token_ids == [True, 5]`（元素类型仍是 `bool`，没被 int 化）；`Sequence([False])` 拿到 token 0。引擎级同样成立：`LLM.generate([[True, 2, 3, 4]])` 与 `[[1, 2, 3, 4]]` 的 completion 逐 token 相同，且 `prompt_token_ids` 原样回显 `[True, 2, 3, 4]`——布尔值逃进了 `Outputs.prompt_token_ids: list[int]`（`mini_vllm/engine/outputs.py:42`）。
+- 入口只此一处：库内 `Sequence(...)` 只有两个构造点，`llm_engine.py:126`（`add_request`，`LLM.generate` 与 `AsyncLLMEngine.generate` 共用）与 `model_runner.py:202`（`[0]*seq_len` 全 int）；`add_request` 自己的区间检查用 `min/max`，`True == 1` 顺利过关。
+- 与既有备案的边界：075604 处理的是 `float`/`NaN` 被 `torch.tensor(..., dtype=torch.int64)` 截断（现在的守卫就是那次修复的产物），`bool` 从来不在它的范围内、也不是 coercion；125731（`CYCLE_RUNBOOK.md:17286`）把 `[True, False]` 被接受记成「按设计」，但 `sampling_params.py:181-184` 的注释与 `18061`/`18159` 的论证都依赖「这个守卫挡住 bool」，而它没有。所以这是 doctrine 缺口，不是重复上报。
+- 新增用例 2 支：`test_sequence_rejects_a_bool_token_id`（开头/中间/单元素三个位置各一次 `ValueError`）、`test_the_engine_refuses_a_bool_prompt`（引擎级拒绝后再跑健康 prompt 必须逐 token 相同、且回显的 id 全是 `int`）。既有 `test_integral_ids_still_build` 作为对偶回归（`np.int64` 必须继续通过）。目标文件 + stop-id 对偶文件一起跑：``18 passed``。
+
+**本轮的真缺陷，写在裁决上：l6 是把已归档的 225740 又提了一遍。**
+
+- 这一条写在我自己的裁决上，不是提案的毛病。门禁跑完、写账本时对了一遍归档：`git show bench-dev-improved-225740-agent1:mini_vllm/engine/sequence.py` 与 `git show bench-dev-improved-105932-agent1:mini_vllm/engine/sequence.py` 的**代码行完全相同**——同一行 `isinstance(token, bool) or not isinstance(token, numbers.Integral)`（本轮在 `sequence.py:48`、225740 在其分支的 `:51`，差别只是注释长短；`prerelease` 上被改的那一行是 `:42` 的 `not isinstance(token, numbers.Integral)`）、同一段注释的**内容**（措辞不同：225740 是 6 行、本轮是 5 行，`md5` 因此不同：`c4c8c19c` vs `0f82ec89`），而 225740 的 `tests/test_sequence_bool_token_id.py`（131 行、**10 支**用例，含三位置参数化、错误措辞钉死、`numpy`/`IntEnum` 对偶、以及「守卫必须是 bool-aware 的 Integral 判定」本身）是本轮那 2 支用例的**超集**。
+- 也就是说 l6 不是新发现，是把 `MEASURED_UNSTABLE` 的既有成员（`tests/test_gate_registry.py:138-147` 现在还挂着它「bool prompt-token guard 是真修、perf 只到 0.9952、G4 判红」的原话）换一段注释再提交一遍。判据本该是「同文件同守卫已在别的分支被拒 ⇒ 提案阶段直接否」，而我在 TL 裁决里批了——**这是我这一轮的错**：l6 提案里给的证据全部成立且我逐条复核过（`sampling_params.py:194` 的 doctrine、`CYCLE_RUNBOOK.md:18061/18159` 的论证、引擎级两行探针），但它没有也不可能宣称自己是**新的**改动，是我没拿归档去比对「这处修是否已经被拒过一次」。
+- 后果与不后果：代价是 200.46 s 门禁 + 8 份提案 + 一次整轮套件花在了一次**已知会被拒**的改动上；但没有重复合入——225740 与本轮都是 `rejected`，两个分支都没进 `prerelease`，`prerelease` 仍是 `95232118`，`sequence.py` 那一行在 `prerelease` 上**依旧没修**（这也是它在 `MEASURED_UNSTABLE` 里挂着的含义：修对了，但口径读不出来）。
+- 唯一的正面产出是**又一次独立抽样**：同一份树级改动，225740 读到 `0.9952`、本轮读到 `1.00683`，相差 **1.2%**，两次都在 0.97-1.03 的 A/A 带里、两次都过不了 1.03。这正好把 l7 那条为什么必须人授权讲清楚：8 样本/侧的口径读不出这个量级，读两遍也不会消掉 1.2% 的抽样散布，只把 SE 从 1.31% 压到 1.02%。
+- 已落地的防再犯：`MEASURED_UNSTABLE` 新增 `"105932"` 并把这两次采样的关系写进注释（含「这是第一次记录到被拒的正确性 lane 被重新提案」）。因此 `7.421.G` 的队列头**不再是** `api_server.py:60` 的同款 `bool` 缺口——它与本行同源，重提就是第三次采样同一 doctrine；队列头改为 l7 的 CV/`--reps 2` 口径，那是唯一能改变「读得到 vs 读不到」的杠杆。
+
+#### 7.421.C 门禁读数（唯一变量：prompt id 的整数判定是否拒 `bool`）
+
+- 门禁 `11:09:33` 起、`11:12:58` 止，**200.46 s**，`--reps 1 --rounds 4 --accuracy`，candidate `c7be81b5`（dirty:false），baseline `95232118`。**`perf_index = 1.006826`**。
+- 四轮 `perf_index`：`1.03104 / 1.00932 / 0.99872 / 0.99805`（脚本按轮输出顺序为 0.99872 / 1.00932 / 1.03104 / 0.99805）；四轮中位数 `1.0040 > 1.0`，所以一致性规则**通过**，唯一挡住它的是 1.03 这条线本身。
+- 分 case 比值：`decode_b8` **1.00601**（78.7811 -> 79.2548 tok/s，CV 1.61% / 2.40%）、`decode_b1` **1.01037**（16.0179 -> 16.1840 tok/s，CV 3.77% / 3.51%）、`prefill_512` **1.00410**（ttft 909.51 -> 905.79 ms，CV 2.88% / 1.01%）。三个 case 全部在 ±1.1% 内、且都朝同一方向（+0.4% / +1.0% / +0.6%），即**没有可归因的移动**——这正是「守卫本身不在热路径上」应有的读数：`Sequence.__init__` 的逐 token 循环每次请求只跑一遍，其成本相对 63-101 ms 的 step 是纳秒级。
+- 精度：`acc-01..acc-12` 全 `exact`，`exact=12/12`、`token_agreement=1.0000`、`invalid=0`。改动只影响「拒绝还是接受」，不影响任何被接受请求的解码，所以 12/12 是预期而非成绩。
+- 失败原因两条，如实照抄：`decode_b1.candidate.ttft_cv=0.087>0.08`、`perf_index=1.007<1.03`。第一条值得单独记：`decode_b1` 的判定指标是 `decode_tok_s`，`ttft_cv` **不参与**该 case 的 ratio，却能把整轮判红——这正是本轮 l7 提案量化的那件事（76 份归档里 29 份带 `cv=` 失败、其中最常见的正是这些不参与判定的指标：`decode_b1.baseline.ttft_cv` x14、`decode_b8.candidate.ttft_cv` x11、`prefill_512.baseline.primary_tok_s_cv` x9）。本轮没有为了过线去动 CV 阈值或删指标，按 `rejected` 记。
+- 结论：`perf_index 1.0068 < 1.03` ⇒ **rejected**，不 `SIGNED`、不 `--no-ff` 合入，分支与 WIP commit 保留。这一轮是把 doctrine 收齐的正确性轮，**不宣称任何性能收益**；1.0068 与 1.0 的差落在这台机器的 A/A 带宽（0.97-1.03）里，按噪声记。
+
+#### 7.421.D 台账与产物
+
+- 门禁件落盘 `benchmarks/results/gates/105932/`：`comparison.json`、`accuracy.json`、`raw.json`、四个 server 日志、`proposals.json`、`proposals_decision.json`、`gate.json`、`pytest.json`。本轮**跑过门禁**，所以没有 `no_gate.json`、也不存在「计时路径未动」的申报——`mini_vllm/engine/sequence.py` 就在 `GATE_TIMED_ROOTS` 里，`timed_path_untouched` 记 `false`，`perf_index` 是本轮**实测**的 1.006826，不是 pin 出来的 1.0。
+- 台账行 `benchmarks/ledger/105932.json`：`kind gate_comparison`、`decision rejected`、`perf_index 1.006826`、`tl_approval APPROVED:105932-l6-sequence-bool-token-id`、`tl_signoff REJECTED`、`b8 78.7811 -> 79.2548`。
+- `prelease_publish.py --run-id 105932` 依次重算派生登记表与看板：`GATE_REGISTRY.md`、`PERF_TREND.md`、`gate_registry.json`、`figs/perf_trend.svg`、`figs/perf_abs.svg` 加 `dashboard/` 五件，共 **10** 个派生件，2.8 s；`versions` 停在 `v011`（`033005` 的 accepted 快照，本轮 `rejected`、冻结目标只认「最新未 bundle 的 accepted 行」，所以不新增版本目录，也没有任何 accepted 行被本轮读数污染）。
+- publish 第一次是**被拒的**，照实记：`refusing to publish: the registry's own pin would be stale the moment it was written, and by step 2 an immutable vNNN is already on disk`——本轮有一条 `status: measured_unstable` 的行要进登记表，而 `tests/test_gate_registry.py` 的 `MEASURED_UNSTABLE` 里还没有 `105932`，于是登记表重建后的字节与测试钉住的字面量互斥。处理是把 `"105932"`（连同 `7.421.B` 末尾那段说明）加进那张表，再 publish 一次即过；这不是绕过校验，是把本轮真实的 G4=false 记进它该在的地方。
+- 门禁件在提交前**先**跑整轮套件与审计（A6 顺序，见 `7.421.F`），落盘顺序 = 施工提交 -> 套件 -> 门禁件 -> 台账 -> publish -> 文档 -> 提交 -> push。
+
+#### 7.421.E 诚实标注
+
+- **本轮没有性能意图，也不宣称性能**：`perf_index 1.0068` 是实测噪声，不是 +0.68% 的改进；`B8 78.78 -> 79.25` 同样是同机同轮的比值读数，跨历史不可比。
+- **它拒绝了一个当前会成功的调用**：`Sequence([True, ...])` / `LLM.generate([[True, ...]])` 从「静默按 token 1 服务」变成 `ValueError`。这是这条修复的目的，但确实是行为破坏，写在这里而不是埋进注释。
+- **可达面是库内 API，不是 HTTP**：pydantic v2 lax 模式已在协议层把 `true` 收成 `1`（`CompletionRequest(prompt=[True,2,3]).prompt == [1,2,3]`，元素类型 `int`），所以 OpenAI 兼容面字节不变；受影响的只有 `LLM.generate` / `AsyncLLMEngine.generate` / 直接构造 `Sequence` 的调用方。
+- **没有错误的 KV 复用**：`True == 1`、`False == 0`，`compute_hash([True]) == compute_hash([1])` 指同一个 token，所以这条 bug 的形态是「客户端没要的 token 被服务」，不是「跨请求串 KV」。
+- **`numpy` 面不扩大**：`np.int64`/`np.int32` 继续通过（探针验过），`np.bool_` 本来就因不是 `numbers.Integral` 而被拒、改后行为不变。
+- **没有夹带**：`api_server.py:60` 的 `isinstance(prompt[0], int)` 同样收 `bool`、`Outputs.prompt_token_ids` 的窄化、`compute_hash` 的域收窄，三件都没做，记进 `deferred_findings`。
+- **时间盒超了**：见 `7.421.H`。
+
+#### 7.421.F 最终字节上的套件、文档组与审计
+
+- 整轮套件（A6：跑的时候 `benchmarks/results/gates/105932/` **不在树上**）：``5148 passed, 1 xfailed, 1 warning in 1365.20s (0:22:45)``，`0 failed`、`0 errors`。基线是 135806 的 5146 passed + 1 xfailed；本轮加了 2 支用例（`tests/test_sequence_token_ids.py` 由 5 支变 7 支），读数应从 5146 抬到 5148，与实测一致。代价是这一跑让本轮的总墙钟彻底出盒（见 `7.421.H`）。
+- 文档组：**89 passed**（最后一次 publish 之后、本节落盘之后跑的四支：`tests/test_check_evidence.py`、`test_check_evidence_doc_links.py`、`test_check_evidence_document_references.py`、`test_check_evidence_markdown_table.py`），只钉通过数、不钉秒数也不钉重跑次数。
+- 审计：最终内容上 `**ERRORS: 0 (0 baselined, 0 new); WARNINGS: 529; RESULT: PASS**`，退出码 0，日志在 `/data/home/lucasbai/dsh_output/cycle-105932/logs/audit_full.txt`，`105932` 在日志里出现 **0** 次，`scripts/evidence_baseline.json` 一个字节没动。WARNINGS 仍是 **529**，与 130801 那轮同数——本轮新增的散文与引用**没有**多出一条警告。这一跑的两个数字是在审计**跑完之后**填进本行的（审计开始时本行还是占位符），替换只动了本行的数字与引号，没有增删任何路径、引用或表格行；为此在填完之后又跑了一遍文档组（`89 passed`），并主动杀掉过两次在改字节上起跑的审计（`7.421.H`）。
+- 文档组第一遍是**红的**，照实记：`test_repo_gate_dirs_pass` / `test_repo_gate_dirs_exit_zero` 报 `A3-required: missing ['test_suite']`——`record_ledger.py` 落盘的 `gate.json` 不带 `test_suite` 块，而现代 schema 要求门禁记录自己把整轮套件读数（`passed`/`baseline`/`delta`/`raw`/`failed`/`errors`/`xfailed`/`green`）写进去，且 `A48-suite-arithmetic` 会拿它与 `pytest.json.passed` 对账。补上之后 `test_check_evidence.py` 单跑 `55 passed`、四支合计 `89 passed`。这条是**已知的 `record_ledger.py` 缺口**（`tests_passed` 那个旧键），本轮没有去改记录器（它不在计时路径上但属于工具面，改它要单开一轮），而是把块手写进 `gate.json` 并在这里注明来源是 harness 后台任务 `bash-da16715226cb4f85`——套件 stdout 没有落盘成文件，所以 `raw` 那一行是逐字抄进 `pytest.json.raw` 与 `gate.json.test_suite.raw` 的同一句，不是重跑出来的。
+- `changed_files` 登记 **26** 条，由 `git diff --name-status <base>` 加 `git ls-files --others` **现算**（门禁件与 publish 派生件全部落盘之后才算）：3 个源码/测试文件（`mini_vllm/engine/sequence.py`、`tests/test_sequence_token_ids.py`、以及为 `MEASURED_UNSTABLE` 加 `"105932"` 的 `tests/test_gate_registry.py`）、门禁目录 **11** 件（`comparison.json`、`accuracy.json`、`raw.json`、`gate.json`、`pytest.json`、`proposals.json`、`proposals_decision.json`、四个 `*_server_p*.log`）、`benchmarks/ledger/105932.json`、`docs/CYCLE_RUNBOOK.md`，以及 publish 重生成的 10 个派生件。
+
+#### 7.421.G 遗留队列（下一轮的队列头）
+
+- **队列头：CV 守卫绑错指标 + `--reps 2` 的重标定（l7 那一对，必须人授权）**。`run_gate.py:371-387` 对 `decode_b1` 也判 `ttft_cv`、对 `prefill_512` 也判 `primary_tok_s_cv`，于是不参与 ratio 的指标能把整轮判红——本轮自己就吃了一条 `decode_b1.candidate.ttft_cv=0.087`（l7 量化：29/76 份归档带 `cv=` 失败，最常见的正是这些不参与判定的指标）。改它等于改失败集合（判定函数），必须 TL/人明确授权，不自行落地；配套的 `--reps 2` 把 SE 1.31%->1.02%、MDE80 3.82-3.91%->~3.0-3.1%，同样是口径级、要专门 A/A 门禁。
+- **`api_server.py:60` 的 `isinstance(prompt[0], int)` 同样收 `bool`**：HTTP 侧今天靠 pydantic v2 lax 兜住（`true -> 1`），所以它是同源 doctrine 缺口的**第二个入口**、不是新变量；按上面 `7.421.B` 末尾那条教训，这一条**不再单独作为一轮**，而是并进「守卫统一收紧」的一次施工里（与 `Outputs.prompt_token_ids` 的窄化一起）。
+- **`Outputs.prompt_token_ids: list[int]` 的类型是声明不是事实**：本轮之后库内不会再产出 `bool`，但这个字段仍然是 `list[int]` 的鸭子类型，没有运行期校验。
+- **A243 四元计数器**（l8）：1141 份 `no_gate.json` 里 15 份 `timed_path_untouched=false` 却带数值 `perf_index`（13 份恰 1.0，`163446`=0.999997236、`172746`=0.999994669），这份报告一句都没提；只加计数、不开判决。
+- **l2 的 KV 单写 slab**（自报 1.0123）与 **l3 的 rows-aware 面板栈**（自报 1.032 但是两变量叠加、084008 已拒过一次）留给需要长施工窗口的轮次，两条都自带「先冷流重测再谈」的前提。
+
+#### 7.421.H 时间盒披露
+
+锁 `10:59:32` 取得，M1 施工提交 `c7be81b5` 约在 T+12 分钟——**已经越过 T+6 的施工截止线**；超出的部分在动员阶段：8 个只读 specialist 全部返回用了约 9 分钟（3 份随后自报 dead lane 的提案，各自跑了读代码与短探针），而我按「必须拿到 8 份原样提案再裁决」的规则等了它们，没有提前砍。门禁起于 T+10、止于 T+13.5（200 s），之后是整轮套件 + publish + 文档组 + 审计。**没有为了塞进时间盒而跳过任何一步**：探针是自己重跑的、门禁是真跑的、精度是真测的、`changed_files` 是全部落盘之后现算的。第八份提案（l8）返回时门禁已经在跑，它的结论没有影响本轮裁决——这点也记在这里。 另外两笔可归因的超时：一是 `7.421.B` 末尾记的**重提案**——l6 与 225740 同码，等于花 200 s 门禁 + 一次整轮套件去第二次采样一个已知读不出来的改动；二是**文档组返工**——第一遍因 `gate.json` 缺 `test_suite` 判红，补块后重跑（每遍约 3 分钟），中途还主动杀掉了一次刚起的审计（因为本节文字还要改，不能在会变的字节上出审计结论），所以审计跑了两遍的墙钟里只有一遍算数。

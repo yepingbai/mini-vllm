@@ -146,6 +146,18 @@ MEASURED_UNSTABLE = (
     # suite has already run, so a cycle that lands a G4=false row reds the next
     # cycle's suite.  cycle 000158's second full-suite pass surfaced it.
     "225740",
+    # 105932: the *second* draw of 225740's exact change.  TL approved a lane
+    # that reproduces `mini_vllm/engine/sequence.py`'s bool prompt-token guard
+    # byte-for-byte (only the comment wording differs), so this row is a
+    # re-filing the archive should have refused at proposal time -- the first
+    # recorded case of a rejected correctness lane being re-proposed instead of
+    # being read out of MEASURED_UNSTABLE itself.  It resolved nothing, as the
+    # archive predicts: perf_index 1.00683 (rounds 1.031/1.009/0.999/0.998,
+    # median 1.004) against 225740's 0.9952 for the same bytes -- a 1.2% spread
+    # between two draws of an identical tree-level change, which is the noise
+    # floor this list is a history of.  Refused on perf_index < 1.03 and
+    # decode_b1.candidate.ttft_cv=0.087.  G4 is false for a measured reason.
+    "105932",
 )
 
 

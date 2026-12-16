@@ -1,0 +1,158 @@
+{
+ "schema_version": 2,
+ "kind": "gate",
+ "cycle": "105932",
+ "run_id": "105932",
+ "branch": "bench-dev-improved-105932-agent1",
+ "base_sha": "95232118eec702b38770cc899fe82a3aa8cf59ee",
+ "candidate_sha": "c7be81b525b62ccd64756a2056e5e5517647d57f",
+ "base_sha_note": "prerelease was 95232118 (the artifact commit of 135806) when the cycle opened at 10:59:32 and it is still 95232118 now; the candidate ran from bench-dev-improved-105932-agent1 at c7be81b5, dirty=false. main was never touched and is still 882232ae. Timing, recorded because this cycle missed the T+6 stop: T0 10:59:32; the eight read-only proposals were all in by ~11:08:41; the TL decision is on disk at 11:09:20 (.orchestrator/tl/105932.json); M1 c7be81b5 committed at ~11:11:30 = T+12; the gate started 11:09:33 and finished 11:12:58 (200.46 s); the full suite ran 11:13:30-11:36:15 and its result was written before the gate directory held anything but proposals.json. The box was missed at the mobilization stage (waiting for all eight proposals), not at a build retry.",
+ "approved_proposal": "105932-l6-sequence-bool-token-id",
+ "tl_approval": "APPROVED:105932-l6-sequence-bool-token-id",
+ "tl_verdict": ".orchestrator/tl/105932.json (8 verdicts: 1 APPROVED, 7 REJECTED)",
+ "proposals_received": 8,
+ "decision": "rejected",
+ "passed": false,
+ "perf_index": 1.006826145006628,
+ "min_perf_index": 1.03,
+ "b8_baseline_tok_s": 78.78108252737681,
+ "b8_tok_s": 79.25480688518725,
+ "b8_basis": "decode_b8 primary_tok_s 78.7811 -> 79.2548 tok/s (ratio 1.00601, CV 1.61% / 2.40%, ttft CV 3.32% / 4.31%). Inside this host's A/A dispersion and inside the case floor, so it is a same-round ratio, not an improvement: the eight candidate samples (79.16 / 83.20 / 79.68 / 82.16 / 78.92 / 77.00 / 79.35 / 78.08) and the eight baseline samples (78.84 / 78.74 / 77.16 / 80.45 / 78.82 / 77.86 / 81.19 / 77.83) overlap almost completely. decode_b8 also cannot be moved by the edited code beyond its one `Sequence.__init__` call per request.",
+ "b1_basis": "decode_b1 primary_tok_s 16.0179 -> 16.1840 tok/s (ratio 1.01037, CV 3.77% / 3.51%, ttft CV 7.65% / 8.74%). The ttft CV on the candidate side is 0.0874 > 0.08 and is the gate's first failure reason; decode_b1's ratio does not use ttft at all (it uses decode_tok_s), so this is the known wrong-indicator binding in run_gate.py:371-387, not a property of the change. Recorded, not fixed: changing which indicator the CV guard reads changes the failure set, i.e. the decision function, and needs explicit authorisation.",
+ "prefill_basis": "prefill_512 ttft 909.51 -> 905.79 ms (ratio_ttft base/candidate 1.00410; primary_tok_s 1.1000 -> 1.1040, CV 2.78% / 1.01%). Prefill does not repeat `Sequence.__init__`, and this is the cleanest control: it says the two sides of the machine ran within 0.4% of each other.",
+ "one_variable": "whether the prompt-token integer guard in Sequence.__init__ refuses `bool`: the test was `not isinstance(token, numbers.Integral)` and `bool` is an Integral subclass, so True/False entered as token ids 1/0 and were echoed back in Outputs.prompt_token_ids as list[int] elements of type bool. Now the same line is `isinstance(token, bool) or not isinstance(token, numbers.Integral)`, matching SamplingParams.stop_token_ids' doctrine (sampling_params.py:194) with identical wording, and nothing else in the file or in sampling_params changes.",
+ "timed_path_untouched": false,
+ "timed_path_proof": "",
+ "rounds": [
+  0.9987204451107814,
+  1.0093216011720851,
+  1.0310374871668238,
+  0.9980456551312998
+ ],
+ "round_details": [
+  {
+   "round": 1,
+   "order": "ABBA",
+   "start_order": "baseline-first",
+   "decode_b8": 1.0303199252102715,
+   "decode_b1": 0.9571005952907546,
+   "prefill_512": 1.0101878403827556,
+   "perf_index": 0.9987204451107814
+  },
+  {
+   "round": 2,
+   "order": "BAAB",
+   "start_order": "baseline-first",
+   "decode_b8": 1.0269181100871039,
+   "decode_b1": 1.0117441163935186,
+   "prefill_512": 0.9896513092874727,
+   "perf_index": 1.0093216011720851
+  },
+  {
+   "round": 3,
+   "order": "ABBA",
+   "start_order": "candidate-first",
+   "decode_b8": 0.9951444713624217,
+   "decode_b1": 1.0663801204164363,
+   "prefill_512": 1.0328213168679854,
+   "perf_index": 1.0310374871668238
+  },
+  {
+   "round": 4,
+   "order": "BAAB",
+   "start_order": "candidate-first",
+   "decode_b8": 0.9899630957029839,
+   "decode_b1": 0.9948913038343622,
+   "prefill_512": 1.009384392356969,
+   "perf_index": 0.9980456551312998
+  }
+ ],
+ "failure_reasons": [
+  "decode_b1.candidate.ttft_cv=0.087>0.08",
+  "perf_index=1.007<1.03"
+ ],
+ "why_not_accepted": "perf_index 1.006826 < 1.03. The four-round median is 1.0040 > 1.0, so the consistency rule passes and the only other failure is a CV breach on an indicator the decode_b1 ratio does not use. This cycle never had a performance intent: a per-request type guard cannot move a 63-101 ms step, and 1.0068 sits inside the 0.97-1.03 A/A band, so it is recorded as noise, not as a 0.68% win.",
+ "accuracy": {
+  "exact": 12,
+  "total": 12,
+  "token_agreement": 1.0,
+  "invalid_token_ids": 0,
+  "artifact": "benchmarks/results/gates/105932/accuracy.json"
+ },
+ "main_touched": false,
+ "candidate_changed_files": [
+  "mini_vllm/engine/sequence.py",
+  "tests/test_sequence_token_ids.py",
+  "benchmarks/results/gates/105932/proposals.json"
+ ],
+ "changed_files": [
+  "mini_vllm/engine/sequence.py",
+  "tests/test_sequence_token_ids.py",
+  "tests/test_gate_registry.py",
+  "benchmarks/results/gates/105932/proposals.json",
+  "benchmarks/results/gates/105932/proposals_decision.json",
+  "benchmarks/results/gates/105932/comparison.json",
+  "benchmarks/results/gates/105932/accuracy.json",
+  "benchmarks/results/gates/105932/raw.json",
+  "benchmarks/results/gates/105932/pytest.json",
+  "benchmarks/results/gates/105932/gate.json",
+  "benchmarks/results/gates/105932/baseline_server_p1.log",
+  "benchmarks/results/gates/105932/baseline_server_p2.log",
+  "benchmarks/results/gates/105932/candidate_server_p1.log",
+  "benchmarks/results/gates/105932/candidate_server_p2.log",
+  "benchmarks/ledger/105932.json",
+  "docs/CYCLE_RUNBOOK.md",
+  "benchmarks/results/GATE_REGISTRY.md",
+  "benchmarks/results/PERF_TREND.md",
+  "benchmarks/results/gate_registry.json",
+  "benchmarks/results/figs/perf_trend.svg",
+  "benchmarks/results/figs/perf_abs.svg",
+  "benchmarks/results/dashboard/dashboard.json",
+  "benchmarks/results/dashboard/index.html",
+  "benchmarks/results/dashboard/ledger-index.json",
+  "benchmarks/results/dashboard/live-cycles-data.js",
+  "benchmarks/results/dashboard/live.html"
+ ],
+ "regenerated_artifacts_by_publish": [
+  "benchmarks/results/GATE_REGISTRY.md",
+  "benchmarks/results/PERF_TREND.md",
+  "benchmarks/results/gate_registry.json",
+  "benchmarks/results/figs/perf_trend.svg",
+  "benchmarks/results/figs/perf_abs.svg",
+  "benchmarks/results/dashboard/dashboard.json",
+  "benchmarks/results/dashboard/index.html",
+  "benchmarks/results/dashboard/ledger-index.json",
+  "benchmarks/results/dashboard/live-cycles-data.js",
+  "benchmarks/results/dashboard/live.html"
+ ],
+ "ledger_decision": "rejected",
+ "reason": "Correctness round, not a performance round: `bool` is a `numbers.Integral` subclass, so Sequence.__init__'s prompt-token guard (sequence.py:42) accepted True/False as token ids 1/0 -- LLM.generate([[True,2,3,4]]) returned exactly the completion for [[1,2,3,4]] and Outputs.prompt_token_ids echoed [True,2,3,4] into a field typed list[int]. SamplingParams.stop_token_ids already refuses bool explicitly and its comment claims it is applying Sequence.__init__'s doctrine; that comment was false, and CYCLE_RUNBOOK.md:18061/18159 reason from a guard that does not stop bool. One line plus two tests; gate 200.46 s, perf_index 1.006826 (rounds 1.03104/1.00932/0.99872/0.99805, median 1.0040), acc 12/12 exact, no perf claim.",
+ "notes": "Artifacts: benchmarks/results/gates/105932/{comparison.json,raw.json,accuracy.json,pytest.json,proposals.json,proposals_decision.json,gate.json,4 server logs}. Eight read-only proposals were filed (3 viable, 5 self-declared dead lanes) and exactly one was approved; the other seven and their reasons are in .orchestrator/tl/105932.json. No code outside mini_vllm/engine/sequence.py and tests/test_sequence_token_ids.py; no benchmark, golden, threshold or estimator change; main untouched; branch kept, WIP commit kept. Deferred to the next cycles: api_server.py:60's isinstance(prompt[0], int) accepts bool too, Outputs.prompt_token_ids is duck-typed, --reps 2 needs a human-authorised A/A re-calibration, the CV guard's wrong-indicator binding, and l8's A243 four-way counter.",
+ "post_gate_test_only_changes": [],
+ "gate_duration_s": 200.46116861514747,
+ "loadavg": [
+  10.15869140625,
+  6.8984375,
+  4.4208984375
+ ],
+ "approved_proposal_note": "This lane reproduces archived cycle 225740 byte-for-byte at the code level (same precondition at sequence.py:41, same `isinstance(token, bool) or not isinstance(token, numbers.Integral)`; only the comment wording differs, md5 c4c8c19c vs 0f82ec89), and 225740's tests/test_sequence_bool_token_id.py (10 tests) is a superset of the two tests added here. 225740 is a MEASURED_UNSTABLE member for the same reason this row is: the fix is right, the harness cannot read it. The re-filing should have been refused at proposal time; the TL approved it. No duplicate landed -- both draws are rejected and prerelease is still 95232118 -- and the one positive product is a second independent draw of the same tree-level change: 0.9952 (225740) vs 1.00683 (here), a 1.2% spread, both inside the 0.97-1.03 A/A band. tests/test_gate_registry.py now carries \"105932\" in MEASURED_UNSTABLE with that relationship written into the comment.",
+ "test_suite": {
+  "command": "python -m pytest -q",
+  "passed": 5148,
+  "failed": 0,
+  "errors": 0,
+  "skipped": 0,
+  "xfailed": 1,
+  "duration_s": 1365.2,
+  "raw": "5148 passed, 1 xfailed, 1 warning in 1365.20s (0:22:45)",
+  "baseline": 5146,
+  "delta": 2,
+  "green": true,
+  "artifact": "benchmarks/results/gates/105932/pytest.json",
+  "new_tests": [
+   "tests/test_sequence_token_ids.py"
+  ],
+  "source": "harness background job bash-da16715226cb4f85, started 11:13:30 and finished 11:36:15; its stdout was not persisted to a file, so the verbatim summary line is recorded here and in pytest.json.raw, which is the same text the assertion at tests/test_check_evidence.py reads.",
+  "note": "Ran on branch bench-dev-improved-105932-agent1 at c7be81b5 while benchmarks/results/gates/105932/ held only proposals.json (the A6 order); no gate and no microbenchmark ran concurrently."
+ }
+}

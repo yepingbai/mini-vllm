@@ -1,0 +1,24 @@
+{
+ "passed": 5148,
+ "failed": 0,
+ "errors": 0,
+ "skipped": 0,
+ "xfailed": 1,
+ "baseline": 5146,
+ "delta": 2,
+ "raw": "5148 passed, 1 xfailed, 1 warning in 1365.20s (0:22:45)",
+ "command": "python -m pytest -q",
+ "duration_s": 1365.2,
+ "new_tests": [
+  "tests/test_sequence_token_ids.py"
+ ],
+ "note": "full suite on branch bench-dev-improved-105932-agent1: 5148 = 5146 baseline (135806) + 2 tests for the bool prompt-id guard (tests/test_sequence_token_ids.py). It ran while benchmarks/results/gates/105932/ held only proposals.json, i.e. before comparison.json, accuracy.json and gate.json were copied in (the A6 order); the gate itself had already finished (c7be81b5, 200.46 s, perf_index 1.006826) and its readings live in comparison.json.",
+ "published": {
+  "final_head": "c7be81b525b62ccd64756a2056e5e5517647d57f",
+  "final_tree": "f07181dec0145011be4ed8a4187f5be4de55b0a6",
+  "refs_containing": [
+   "refs/heads/bench-dev-improved-105932-agent1"
+  ],
+  "contract": "run-tree-sha/1"
+ }
+}
