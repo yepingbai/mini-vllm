@@ -15,5 +15,13 @@
   "result": "1 failed, 4 passed",
   "failing_test": "tests/test_b8_batch_identity.py::test_eight_distinct_rows_match_their_solo_runs",
   "restored": true
+ },
+ "published": {
+  "final_head": "bf938d2baa7612001ce335e413ed81bf224aa8eb",
+  "final_tree": "b9099b6ab5ddec24bc9909667bdfb6435595ad63",
+  "refs_containing": [
+   "refs/heads/bench-dev-improved-212455-agent1"
+  ],
+  "contract": "run-tree-sha/1"
  }
 }
