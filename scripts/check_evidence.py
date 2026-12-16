@@ -11582,6 +11582,27 @@ A111_DOCS = ('docs/DECISION_PACKET_GATE.md', 'docs/BALLOT_GATE.md')
 A111_PROPOSAL = re.compile(r'\b(PROPOSAL_[A-Z0-9_]+\.md)\b')
 
 A113_BASIS = re.compile(r'(?:ledger/|row\s+)(\d{6})')
+# The same six-digit row id is also written as a *timeline* reference ("measured 78.76
+# tok/s at cycle 025001"): the row is named, so the citation can still be checked for
+# existence, but the sentence does not say the number came out of that row.
+A113_BASIS_ANY = re.compile(r'(?:ledger/|row\s+|cycle\s+)(\d{6})')
+# A *value provenance* claim ("ledger/033005.json", "row 033005") -- the lookbehind keeps
+# a full path such as ``benchmarks/ledger/181004.json`` out, since that is a file
+# reference rather than the id of the row the number was read from.
+A113_BASIS_PROV = re.compile(r'(?<![\w/])(?:ledger/|row\s+)(\d{6})')
+
+
+def _basis_row_has_unit(row):
+    """True when a ledger row physically holds the unit a B8 citation explains."""
+    if not isinstance(row, dict):
+        return False
+    if isinstance(row.get('metrics'), dict) and row['metrics']:
+        return True
+    for side in ('candidate', 'baseline'):
+        block = row.get(side)
+        if isinstance(block, dict) and isinstance(block.get('primary_tok_s'), (int, float)):
+            return True
+    return False
 A114_GATE_ID = re.compile(r'\bgates/(\d{6}(?:-r\d+)?)(?![\w-])')
 A115_WF = '.github/workflows/perf-gate.yml'
 A115_DOC = 'docs/RELEASE_STANDARD.md'
@@ -28853,9 +28874,19 @@ def check_basis_citations(rep, paths, basiscit_counts=None):
     ``primary_tok_s`` the label beside it names, so a numeric comparison would
     need each writer's convention first (measured: 21 of 363 bases quote a value
     a naive path read rejects).
+
+    The reader is split by *citation form*, because the two forms make two
+    different claims.  Every six-digit id counts for existence (a timeline
+    reference still names a row that must be openable), but only the provenance
+    forms -- ``ledger/<id>`` and ``row <id>`` -- carry the further claim that the
+    row it names is the one the number came out of, so only those are asked to
+    hold a unit (``metrics`` or a ``primary_tok_s``).  A row with ``metrics:
+    null`` can never be the source of a B8, and 271 artifacts that cite
+    ``cycle 025001`` for a "reused last published median" are talking about the
+    timeline, not about that row's (absent) measurement.
     """
     basiscit_counts = basiscit_counts if basiscit_counts is not None else []
-    basiscit_counts[:] = [0, 0, 0]
+    basiscit_counts[:] = [0, 0, 0, 0, 0, 0]
     root = ledger_root(paths)
     if root is None:
         return
@@ -28879,7 +28910,7 @@ def check_basis_citations(rep, paths, basiscit_counts=None):
         basis = data.get('b8_basis')
         if not isinstance(basis, str) or not basis:
             continue
-        for cited in A113_BASIS.findall(basis):
+        for cited in A113_BASIS_ANY.findall(basis):
             basiscit_counts[0] += 1
             if os.path.isfile(os.path.join(ledger, cited + '.json')):
                 basiscit_counts[1] += 1
@@ -28892,6 +28923,25 @@ def check_basis_citations(rep, paths, basiscit_counts=None):
             add(rep, 'gates', 'WARN', 'A113-basis-citation',
                 f'{name}/no_gate.json cites ledger/{cited}.json as the source of its B8, but that '
                 f'row is not in the archive; the artifact states a provenance a reader cannot open',
+                artifact)
+        own = name.split('-')[0]
+        for cited in sorted(set(A113_BASIS_PROV.findall(basis))):
+            basiscit_counts[3] += 1
+            if cited == own:
+                continue
+            try:
+                with open(os.path.join(ledger, cited + '.json'), encoding='utf-8') as f:
+                    row = json.load(f)
+            except (OSError, ValueError):
+                continue
+            if _basis_row_has_unit(row):
+                basiscit_counts[4] += 1
+                continue
+            basiscit_counts[5] += 1
+            add(rep, 'gates', 'ERROR', 'A113-basis-unit',
+                f'{name}/no_gate.json names ledger/{cited}.json as the row its B8 came out of, but '
+                f'that row holds no unit -- no metrics and no candidate/baseline primary_tok_s -- so '
+                f'the number it explains has no measurement behind it to open',
                 artifact)
 
 
@@ -32714,7 +32764,9 @@ def main(argv=None):
           f"{ballot_counts[1]} matching benchmarks/results/gates/143007/ballot_cost.json, "
           f"{ballot_counts[2]} drift")
     print(f"basis-citations: {basiscit_counts[0]} row id(s) named in a gate artifact's b8_basis, "
-          f"{basiscit_counts[1]} resolving to a ledger row in the archive, {basiscit_counts[2]} missing")
+          f"{basiscit_counts[1]} resolving to a ledger row in the archive, {basiscit_counts[2]} missing; "
+          f"{basiscit_counts[3]} named as the row the number came out of, "
+          f"{basiscit_counts[4]} of those holding a unit, {basiscit_counts[5]} holding none")
     print(f"doc-gate-ids: {docgid_counts[0]} gate id(s) cited by a document under docs/, "
           f"{docgid_counts[1]} resolving to a gate directory, {docgid_counts[2]} missing")
     print(f"workflow-gate-settings: {wfset_counts[0]} setting(s) read, "
