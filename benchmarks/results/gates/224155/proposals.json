@@ -1,0 +1,190 @@
+{
+ "approval": "NO_LANE_SURVIVED",
+ "approved": [],
+ "approved_kind": null,
+ "base_sha": "5b905199fabf6f811a32ca3918e8fa014db55d57",
+ "branch": "bench-dev-improved-224155-agent1",
+ "counts": {
+  "filed": 8,
+  "finding": 2,
+  "launched": 8,
+  "rejected": 6,
+  "viable": 0
+ },
+ "created_at": "2026-12-16T22:57:00+08:00",
+ "cycle": 224155,
+ "lane_count": 8,
+ "lanes": [
+  {
+   "current_cost": "oneDNN cost on the timed path is exactly zero primitives (0 create, 0 exec over all five layer shapes at M=8 and M=512)",
+   "dead_end_check": "the config-knob sub-case of the closed b8-panel/oneDNN door, now measured shut by showing oneDNN contributes nothing to the timed path; recommended for permanent blacklist as 'oneDNN/MKL env knobs'",
+   "expected_effect": "0.0000: even granting the largest observed on/off delta (1.0336 on qkv, a 0.012 ms/step component) to all three cases at once gives perf_index 1.0000, i.e. 0.00x of the 1.03 bar and 0.00x of the 1.0927 single-case bar",
+   "files": [
+    "mini_vllm/layers/linear.py:99",
+    "mini_vllm/layers/linear.py:116",
+    "mini_vllm/layers/linear.py:126-127",
+    "mini_vllm/platform.py:1-120",
+    "benchmarks/bench_gate.py:56",
+    "benchmarks/bench_gate.py:298"
+   ],
+   "hypothesis": "The GEMM path pays oneDNN primitive-cache thrash or a suboptimal ISA dispatch, and one import-time env knob (ONEDNN_PRIMITIVE_CACHE_CAPACITY / DNNL_MAX_CPU_ISA / ATEN_CPU_CAPABILITY / MKL_ENABLE_INSTRUCTIONS) moves all three gate cases.",
+   "id": "224155-k1",
+   "name": "onednn-mkl-env",
+   "risk": "zero functional risk, zero upside; residual risk is a wasted slot and host drift masquerading as an effect (loadavg 6-8 today, panel drift 30%+)",
+   "single_variable": "oneDNN/MKL runtime configuration (primitive-cache capacity and/or ISA-dispatch env knob) set once at import",
+   "test_plan": "already closed in-lane: grep shows no oneDNN API in the engine; DNNL_VERBOSE=1 over all shapes; interleaved enabled/disabled A/B; ISA check on /proc/cpuinfo",
+   "verdict": "REJECTED",
+   "why_rejected": "Measured shut from the other direction: the timed path executes ZERO oneDNN primitives, so no oneDNN config can reach it. A full pass of every real layer shape (qkv 4096x1024, gate_up 6144x1024, down 1024x3072, o_proj 1024x2048, head 151936x1024) at decode M=8 (panel bmm) and prefill M=512 (F.linear) under DNNL_VERBOSE=1 produced 0 'dnnl_verbose,create' and 0 'exec' records: torch.bmm and F.linear both land in libtorch_cpu's MKL BLAS binding (at::native::bmm loops cpublas::gemm), not oneDNN. Interleaved same-process A/B of torch.backends.mkldnn.enabled over all ten shape/phase pairs: qkv 0.368 vs 0.356 ms (1.0336), gate_up 0.585 vs 0.591 (0.9902), down 0.248 vs 0.250 (0.9917), o_proj 0.186 vs 0.186 (1.0005), head 18.255 vs 18.430 (0.9905); prefill qkv 9.578 vs 9.599 (0.9978), gate_up 14.837 vs 14.961 (0.9917), down 7.006 vs 6.896 (1.0160), o_proj 4.173 vs 4.157 (1.0039), head 445.1 vs 446.5 (0.9967) -- all inside +-3% flag-flip noise with inconsistent sign, exactly as expected for a path that never consults the flag. The ISA half is physically unavailable: the part is AMD EPYC 7K62 (Zen2), /proc/cpuinfo has no avx512f and no avx512_bf16, torch reports capability AVX2, so AVX512 requests are at best no-ops and at worst SIGILL. MKL_DYNAMIC is inert because the process already pins 8 threads (benchmarks/bench_gate.py:56 and :298). Primitive-cache capacity cannot matter because nothing is ever cached."
+  },
+  {
+   "current_cost": "0 bytes unaligned (1040/1040 operands at %64==0)",
+   "dead_end_check": "not allocator churn (045003, 0.777), not packed residency (+2.38 GB), not THP, not panel/oneDNN/transpose; the adjacent per-step-temporary sub-question is measured at 0.0478 ms/step (0.048%) and must not be re-proposed as a win",
+   "expected_effect": "0.0000: (1*1*1)^(1/3) = 1.0000; the axis ceiling even if the defect existed is 1.0141 < 1.03",
+   "files": [
+    "mini_vllm/layers/linear.py:57-96",
+    "mini_vllm/layers/attention.py:75-101",
+    "mini_vllm/engine/model_runner.py:278-301",
+    "mini_vllm/engine/model_runner.py:340-356",
+    "mini_vllm/engine/model_runner.py:480-486",
+    "mini_vllm/models/qwen3.py:75-78"
+   ],
+   "hypothesis": "A hot operand (weight slice, qkv panel view, KV block or per-step temporary) is not 64-byte aligned, so vectorised kernels fall to a slower path; aligning it once at load time would help all three cases.",
+   "id": "224155-k2",
+   "name": "alignment-arena",
+   "risk": "none on the code (read-only); the only risk is over-reading the microbench, mitigated by using only the interleaved same-process ratio",
+   "single_variable": "data_ptr()%64 of every decode operand (1040 tensors) on the real engine at 8 threads; nothing else timed",
+   "test_plan": "re-enumerate on a clean checkout walking named_modules and rebuilding the panel views; keep the 32 B-shifted control so future rounds can trust the probe; re-open only if a change introduces a K not a multiple of 16 floats or a head_dim not a multiple of 16",
+   "verdict": "REJECTED",
+   "why_rejected": "Enumeration of data_ptr()%64 over 1040 tensors on the live engine returns {0: 1040} -- zero off-64. Covered: every 2-D Linear weight, the exact [C,out/C,in].transpose(1,2) panel views _panel_plan builds plus each per-panel slab and per-column start, the paged KV cache and every per-layer k_cache/v_cache/k_mirror/v_mirror view, and the live qkv/q/k/v/q_postrope/k_postrope per-step views. It cannot be otherwise here: the CPU allocator aligns to 64 B and every panel column step is a multiple of 64 B (K in {1024,2048,3072} floats = 4096/8192/12288 B). The mechanism is real but unrealised: a deliberately 32 B-shifted copy of the identical [4096,1024] qkv panels runs 0.5523 ms against 0.4766 ms aligned (interleaved median of 7, ratio 1.1589). Even in the counterfactual where every weight WERE 32 B-misaligned, the damage is bounded by +0.0757 ms/call x 28 layers = +2.12 ms on a 100.2 ms b8 step, i.e. 1.0212 on both decode cases and 1.0 on prefill => perf_index 1.0141 < 1.03."
+  },
+  {
+   "current_cost": "420 parallel regions x 5.6 us = 2.35 ms of the 77.7 ms elementwise census (3.0%); dominant op instances at 8t are rmsnorm 1.319 ms, silu 3.521 ms, silu*mul 5.282 ms",
+   "dead_end_check": "corrects two premises: the archived number is 107.7 ms for elementwise+KV (77.7 ms is elementwise only), and the 1.0314 ceiling is for 100% deletion of mandatory ops, i.e. an upper bound not a lever; the 16-thread widening (_WIDE_PREFILL_MIN_TOKENS=256) is already spent baseline and the 16t floor (5.3 us) is no better than 8t (5.6 us)",
+   "expected_effect": "r_pre = 876.6/874.248 = 1.002691 => perf_index (1.002691)^(1/3) = 1.000897",
+   "files": [
+    "mini_vllm/engine/model_runner.py:29",
+    "mini_vllm/engine/model_runner.py:686-716",
+    "docs/CLOSED_DOORS.md:21"
+   ],
+   "hypothesis": "Prefill's ~15 mandatory elementwise ops run as 15 short-lived OpenMP regions over a 512x1024 tensor whose barrier cannot be amortised, so part of the census is recoverable barrier/wake cost.",
+   "id": "224155-k3",
+   "name": "prefill-elementwise-threading",
+   "risk": "measurement risk is the whole story: loadavg went 1.75 -> 63.5 mid-panel, so all absolute ms from the loaded panels are declared NOT COMPARABLE; only the min-of-300 floor and the quiet-panel 1t->8t ratios are admissible",
+   "single_variable": "none: the measured recoverable slice (2.35 ms of OpenMP region cost) is 31.6x too small, so no prototype was built",
+   "test_plan": "if reopened: min-of-300 the region floor and each op at both thread counts, then build the chunked-chain prototype as one region per layer and require >74.39 ms recovered (a priori impossible)",
+   "verdict": "REJECTED",
+   "why_rejected": "Tested and false: the parallel-region floor at this shape is 5.6 us (min-of-300 of a 1-element mul, 8 threads 0.0056 ms / 16 threads 0.0053 ms, same-process interleaved), so 15 ops x 28 layers = 420 regions x 5.6 us = 2.35 ms of barrier in total -- at most 3.0% of the 77.7 ms elementwise census. The ops are memory-traffic bound, not barrier bound: on the quiet panel the 1t->8t scaling is 2.5-3.0x (rmsnorm 2.458 -> 1.319 ms, silu 9.280 -> 3.521, silu*mul 13.836 -> 5.282), which a barrier-dominated region cannot do. Full deletion of the census would be r_pre 1.09726 => index 1.03143, but that needs removing 74.39 ms of 77.7 ms (95.7% of every mandatory op). The delivered slice of 2.35 ms gives r_pre 1.002691 => index 1.000897, a 31.6x shortfall."
+  },
+  {
+   "current_cost": "avoidable-and-removable = 7.44 ms of 5234.7 ms (0.14%); best per-step form 0.47 ms = 0.60% of a b8 step",
+   "dead_end_check": "two of the four items land on already-barred ground (the 0.504 ms host-side tail and the sampler's repetition-penalty clone, both owned by other lanes); not dispatch-count reduction (49->36 was +1.77 ms at b1), not allocator churn (045003 = 0.777), not torch.compile",
+   "expected_effect": "perf_index (1.0060)^(1/3)*(...) = 1.0060 even if all three cases gained the same 0.60%; 15-19x below the bar",
+   "files": [
+    "mini_vllm/layers/rotary_embedding.py:19",
+    "mini_vllm/layers/rotary_embedding.py:100",
+    "mini_vllm/layers/sampler.py:144",
+    "mini_vllm/layers/embed_head.py:69",
+    "mini_vllm/layers/attention.py:75-101",
+    "mini_vllm/models/qwen3.py:75-83",
+    "mini_vllm/engine/model_runner.py:486"
+   ],
+   "hypothesis": "The hot loop carries structurally avoidable copies/conversions/cats (.contiguous/.clone/.to/.float/.item/.tolist/cat/split/index copies) whose bit-exact removal helps all three cases.",
+   "id": "224155-k4",
+   "name": "redundant-tensor-op-audit",
+   "risk": "removing the rope cat needs a rewrite of the half-split rotation into an in-place/stacked form (allocation shape change) for a sub-noise gain; the only non-trivial target (index_copy_) is a correctness-critical KV write",
+   "single_variable": "delete the residual redundant tensor ops in the hot loop (rope cat / kv index_copy / cast-and-split wrappers) with no numeric change",
+   "test_plan": "bit-exactness on logits and 16-token greedy outputs for all three cases, then same-process interleaved A/B/B/A >= 5 rounds; expected index 1.000 +- 0.004",
+   "verdict": "REJECTED",
+   "why_rejected": "Most of them are runtime no-ops, proven in-process on the real engine: x.float().data_ptr()==x.data_ptr(), x.to(cpu,non_blocking=True) same, contiguous() on contiguous keeps the pointer, qkv.split chunks share qkv.data_ptr() and the downstream .view keeps stride (4096,128,1). A torch.profiler pass over one 8x16 generate (5234.7 ms CPU total) leaves only: aten::cat 896 calls / 7.44 ms self (rope chunk+cat, 2 per layer), aten::clone 1696 calls / 3.39 ms self but both engine clone sites are unreachable in the gate (sampler.py:54 sits behind the all-1.0 repetition-penalty early return, and temperature=0.0 returns before top-k/top-p), aten::index_copy_ 1792 calls / 36.78 ms self = the mandatory KV scatter (~1.15 ms/step, no view form), aten::_to_copy 11842 calls / 20.69 ms self dominated by torch CPU kernel internals (SDPA mask/dtype handling; only 56/step come from the engine's slot_mapping/mirror_index .to(long)), aten::item 112 calls / 0.14 ms (already step-memoised). Removable total = 7.44 ms / 5234.7 ms = 0.14%; per-step form 0.47 ms = 0.60% of a b8 step => index 1.0060 at most, 15-19x short."
+  },
+  {
+   "current_cost": "decode_b8 shares at loadavg ~63 (ratios only): qkv 17.72, gate_up 30.23, down 11.71, o_proj 13.16, attn 15.49 (SDPA 14.13), rmsnorm 1.68, rope 0.79, silu 0.56, sampler 0.11, lm_head 9.03; GEMM5 72.5-80.9%. decode_b1 medians: gate_up 20.07, attn 19.15 (gather 11.02), qkv 13.67, rmsnorm 6.87, o_proj 6.16, down 8.71, rope 3.29. Absolute ms (520.2 / 105.2 ms) are inflated 5.2x/1.66x by host load and are not comparable.",
+   "dead_end_check": "excluded as levers this cycle: all five GEMM classes, lm_head, b8 residual adds (8.293 ms total vs 8.62 ms needed), sampler, KV store, KV gather (11.0% of b1 only), rope/silu/rmsnorm; the archive is not contradicted on ratios, only on absolute time, and only by load",
+   "expected_effect": "best available single lever is 0.0; every candidate fails either the arithmetic screen or the platform screen",
+   "files": [
+    "benchmarks/bench_gate.py",
+    "benchmarks/golden/golden.json",
+    "mini_vllm/models/qwen3.py",
+    "mini_vllm/layers/attention.py",
+    "mini_vllm/layers/layernorm.py",
+    "mini_vllm/engine/model_runner.py"
+   ],
+   "hypothesis": "No single op class can be halved both arithmetically (>=9.27% on one case or >=2.9% on all three) and physically, because the GEMM classes already sit at 67-104% of the 139.2 GFLOP/s fp32 M=8 platform.",
+   "id": "224155-k5",
+   "name": "per-op-census",
+   "risk": "the census run sat at loadavg 63.5, so elementwise shares are inflated by barrier thrash (prefill non-GEMM 54.1% here against 8.9% archived) and must not be used to justify an elementwise lever; wrapper overhead is ~0.3 ms/step on b8 (0.06%) and ~1.4 ms on prefill (0.05%), which does not flip any ratio",
+   "single_variable": "none proposed (measurement-only); if forced, gate_up_proj GEMM efficiency, which is already 67% of platform",
+   "test_plan": "re-run /tmp/prof224.py on a loadavg<10 window with the config bench_gate.py really builds (max_model_len=2048, 128-token prompts), ABBA 2 reps, discard if loadavg_end/loadavg_start >= 2",
+   "verdict": "FINDING",
+   "why_finding": "Measurement-only lane; its value is the current census and the falsification it performs. Arithmetic qualifier exists (gate_up at 30.2% of b8) but it is a platform-bound GEMM: 2.82 GFLOP/step at 30.1 ms is 93.6 GFLOP/s = 67% of platform, so halving demands 187 GFLOP/s = 134% of platform, which is impossible; its contribution to perf_index is therefore 0, not the naive 1.116. Same screen kills the rest: attention 15.49/19.15/16.02% would need 93% of b8's attention (SDPA at 8x16 heads, 128-145 kv, head_dim 128, ~4.7 MFLOP/step) to double, unsupported by any measurement; qkv 17.72% is 106 GFLOP/s = 76% of platform; down 11.71% is 87%; o_proj 13.16% is 52% (halving = 104%, marginal and under the bar at +6.6% b8); lm_head 9.03% measured this round (17.25% on the prior basis) is already at 104%. rmsnorm/rope/silu/kv/sampler are each <=2-3% of a single case, so no class survives both screens. Also declares a config discrepancy: the brief's 32-token prompts and max_model_len=128 cannot be instantiated (golden.json holds 128-token prompts, bench_gate.py builds max_model_len=2048 because 128 cannot hold 512 tokens)."
+  },
+  {
+   "current_cost": "1.29 ms per b8 decode step (0.046 ms/call x 448 calls/run); microbench floor 0.693 ms/step",
+   "dead_end_check": "not a re-proposal of the landed mirror (1.0436), the b8 attention+KV deletion bound (1.052), gather removal (0.78-0.83x), block-granularity over-read (0.45%), packed residency or block_size; carries a provenance erratum instead",
+   "expected_effect": "free append => b8 case ratio 1.01287 => perf_index x 1.00428 (+0.43%); taking the archive's 2.643 ms at face value gives 1.02672 => x 1.00883 (+0.88%), still ~1/3 of the 3% bar",
+   "files": [
+    "mini_vllm/layers/attention.py:87-101",
+    "mini_vllm/layers/attention.py:142-143",
+    "mini_vllm/engine/model_runner.py:554-572",
+    "mini_vllm/engine/model_runner.py:417-477",
+    "tests/test_kv_mirror.py:27",
+    "benchmarks/results/gates/045851/no_gate.json"
+   ],
+   "hypothesis": "The landed per-step dense-mirror append can be made incremental/free for a bit-exact b8 win, and the archived 1.0162 ceiling for it reproduces.",
+   "id": "224155-k6",
+   "name": "mirror-append-residual",
+   "risk": "tests/test_kv_mirror.py:27 pins torch.equal on the mirror, so any cheaper write must be byte-identical; plan_kv_mirror already rebuilds a row whenever filled[row]!=start, so the contiguity case is what it already handles",
+   "single_variable": "cost of _store_kvcache_mirror at the gate's b8 decode shape (8 seqs x 1 row x 28 layers x k+v), measured same-process interleaved inside a live LLM() run",
+   "test_plan": "do not build; the only residual is the per-call int32->int64 .to() of an 8-element index (56 allocations/step, ~0.02 ms = 0.02% of the step)",
+   "verdict": "REJECTED",
+   "why_rejected": "In-situ instrumented on the live engine: 448 append calls per generate (16 decode steps x 28 layers), 20.60/20.66/21.17/19.22 ms per run => 1.29 ms per b8 decode step (0.046 ms/call); the torch microbench at the exact shape gives 0.693 ms/step and the gap is cache pressure in the real run. Wall-clock A/B with the append no-op'd is unusable here (4 interleaved pairs 0.888/1.189/1.001/0.978, median 0.989), so only the subset timing is admissible. Arithmetic: b8 step 101.569 ms, free append gives 100.279 => case ratio 1.01287 => index x 1.00428. The 3% bar needs 8.62 ms deleted, which reproduces the census exactly, and b8's ENTIRE residual (8.293 ms) only reaches index 1.02880 -- so the append is 15.0% of the required deletion and 15.6% of all b8 time left, and even at zero the gate is 0.327 ms short. Provenance erratum: the 1.0162 does not reproduce -- gates/045741 does not exist and there is no ledger/0457*.json, and from 045851's own numbers (78.764359 tok/s => 101.569 ms, append 2.643 ms) the answer is case ratio 1.02672 and index 1.00883; face-value 1.0162 would need a 165.8 ms or a 56.18 ms b8 step, i.e. 40-45% away from the artifact's own 101.569 ms. Corrected ceiling for this axis is 1.00428, not 1.0162 (2.4x overstated)."
+  },
+  {
+   "current_cost": "today's gate denominators: decode_b1 63.4455 ms/step, decode_b8 99.69 ms/step, prefill ~1.0; compile's whole in-repo scope is the @maybe_compile surface (10 sites) inside the 16.9 ms b1 small-op class",
+   "dead_end_check": "no door clears 1.03 on current-tree arithmetic and no new measurement was burned; the mechanism survives (platform.py:116-132, 10 maybe_compile sites), so this is not 'the code was removed', it is an unanchored number plus a removed justification",
+   "expected_effect": "with a symmetric saving f per decode case, 1/(1-f) = 1.0453 => f = 4.33% (b1 2.75 ms, b8 4.32 ms); the registry's own cited support caps compile at index 1.017, which corresponds to only 2.48% per case -- neither reaches 1.03",
+   "files": [
+    "docs/CLOSED_DOORS.md:19",
+    "benchmarks/results/gates/110009/no_gate.json",
+    "benchmarks/ledger/110009.json:12",
+    "benchmarks/results/gates/115006/no_gate.json",
+    "mini_vllm/platform.py:116-132",
+    "mini_vllm/layers/attention.py:296-304",
+    "benchmarks/results/gates/192001/candidate_dispatch_merge.patch"
+   ],
+   "hypothesis": "Some of the 16 closed doors were closed on a mechanism or anchor that no longer exists, and one re-derived on today's tree might clear 1.03.",
+   "id": "224155-k7",
+   "name": "closed-doors-staleness",
+   "risk": "reopening on a bookkeeping argument would burn a cycle on a CPU-off-by-default knob; the real risk is the opposite -- leaving 1.009 in the registry as 'measured' while 115006 says 1.017 lets a future cycle cite whichever number suits it",
+   "single_variable": "re-anchor door #10's ceiling with one new paired gate run of MINI_VLLM_COMPILE=1 vs off on the current tree (single env-var toggle, platform.py:116-132), no code edit",
+   "test_plan": "MINI_VLLM_COMPILE=1 vs unset, run_gate.py unchanged, ABBA n>=4, prediction index < 1.015 and door stays closed",
+   "verdict": "FINDING",
+   "why_finding": "Door #10 (torch.compile) is the only priority door whose quoted ceiling has no live anchor: the 1.006-1.009 figure exists nowhere as a paired measurement (gates/110009 is a 618-byte no_gate with metrics:null and zero occurrences of 'compile'; the number appears only as a bare clause in ledger/110009.json:12), while the one real support file (115006) states a HIGHER number -- 'scoped @maybe_compile surface covers ~900 dispatches = index ~1.017' -- and justifies the ceiling with >=28 graph breaks at attention.py:206-207 that today's tree has removed (per-layer tolist()/item() are memoised once per step at attention.py:296-304). The conclusion survives re-derivation (1.017 still cannot clear 1.03; compile would have to remove 16% of the entire b1 small-op class), but the registry number contradicts its own evidence and must be re-anchored. Verified the other priority doors: #14's stored patch is confirmed non-applying (git apply --check exit 1, failing hunks at layernorm.py:21 and models/qwen3.py:64) yet its ceiling (~1.025 de-biased, best round pair 1.0915 against the 1.0926 requirement) is what closes it; #2 is superseded rather than stale (the gather/view still exist at attention.py:184/:196 but b8 now reads the dense mirror zero-copy, so its 0/22-step anchor predates the mirror); #3's 1.019 is an admitted unburned projection measured on the pre-091641, pre-mirror v007 110.8 ms step and rebased to today's 99.69 ms becomes index 1.0196, still under the bar; #5 was already re-measured this week (1.0085-1.0147)."
+  },
+  {
+   "current_cost": "cacheable per-step setup 0.1686 ms of a b1 step (0.0486%) and 0.2349 ms of a b8 step (0.1261%); sampler 0.43-0.57 ms; schedule 0.013; postprocess 0.015; prefill setup ~0.6 ms",
+   "dead_end_check": "host tail 0.028 ms/step and sampler 0.43-0.57 ms match the filed 0.0259 ms and <=1.0 ms b8; the DeviceContext fix is still present (model_runner.py:110-142); no detokeniser in the step path; no per-step set_num_threads on decode; prefill computes logits for last tokens only -- and anything that changes the gate command, thresholds, golden cases, max_tokens or prefix-cache setting is off limits and was NOT proposed",
+   "expected_effect": "all of it removed => ratios 1.000486 / 1.001261 / 1.000077 => perf_index 1.00061, and 1.0009 even on the nominal 63 ms b1 step",
+   "files": [
+    "benchmarks/bench_gate.py:143-168",
+    "benchmarks/bench_gate.py:250-258",
+    "mini_vllm/engine/llm_engine.py:45-68",
+    "mini_vllm/engine/llm_engine.py:141-159",
+    "mini_vllm/engine/model_runner.py:110-142",
+    "mini_vllm/engine/model_runner.py:735-748",
+    "mini_vllm/layers/embed_head.py:64-72",
+    "mini_vllm/utils/detokenizer.py:71-160"
+   ],
+   "hypothesis": "The gate's timed region contains engine work a real user would not pay every step (lazy init, detokenisation, per-step reconfiguration, discarded logits), worth >=1.03.",
+   "id": "224155-k8",
+   "name": "gate-timed-region-fairness",
+   "risk": "low technical risk, zero upside: caching prepare_sample/seeds/bans would couple sampling-parameter mutation semantics to a cache for <0.13%; the prefill widen must restore in finally (a leak costs decode ~14%) and is already 0.7 us",
+   "single_variable": "none admissible: every candidate <=0.13% of a measured step",
+   "test_plan": "no code change; if confirmed later, time engine.step() with wrappers over >=15 decode steps on a quiet host, excluding the prefill step which inflates wall/steps averages 3.9x",
+   "verdict": "REJECTED",
+   "why_rejected": "Nothing survives code reading plus in-situ timing. The timed region is engine.step() only (benchmarks/bench_gate.py:143-168), and step() is schedule + model_runner.run + postprocess with no detokeniser (llm_engine.py:45-68; the detokeniser lives only in generate(), llm_engine.py:141-159). Warmup already paid lazy init: warm() runs all three cases before any rep (:250-258, :278, :325) and model_runner.warmup_model performs a 64-token prefill at construction (:194-204), so no oneDNN primitive creation or first-touch fault is inside the timed region; the only warm-to-measured delta is max_tokens 8->16, i.e. ordinary decode steps. In-process instrumented shares: decode_b1 step 346.78 ms with all cacheable per-step setup (prepare_prefill/decode/sample/seeds/bans, plan_kv_mirror, check_block_size_agrees) = 0.1686 ms = 0.0486%; decode_b8 186.30 ms with setup 0.2349 ms = 0.1261%; prefill setup ~0.6 ms = 0.008%; the prefill widen+restore pair is 0.0007 ms and runs only on prefill steps. Detokeniser, which the gate never calls, is 0.0166 ms median (not the disputed 0.097 ms) and run_case reads output.token_id directly, so it costs the gate exactly 0. Entire cacheable setup removed => index 1.00061 (~50x below the bar)."
+  }
+ ],
+ "run_id": "224155",
+ "schema_version": 1
+}

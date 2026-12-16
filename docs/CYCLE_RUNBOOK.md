@@ -44530,3 +44530,103 @@ M-blind 语义——`gates/012114/lane-e/probe_layer_python.py:92` 就是两参�
 ② k7 证明面板环是内存中立的：bmm 输出 `rows*out` 个元素，与面板数无关（C=8/32 的 tile 只差 tile 内形状，
 峰值因 `linear.py:119` 的 reshape 拷贝是 2×，与 C 无关），所以这条改动不需要内存论证；
 ③ A322（A17 回落）现在**有数了**，可以直接做；④ `README.md:284` 的「15–90 秒」与实测 1441.28 s 不符（数已经有了，只差改）。
+
+### 7.451 周期 224155：六条负结论把「还剩什么」变成了空集，以及门 #10 的天花板其实没有锚
+
+这一轮同样零施工：八条只读 lane 在 T+2min 全部归档，**六条负、两条发现**，没有一条给出
+「单变量 + 在固定门禁命令下可计入 `perf_index` + 算术上够得着 1.03」的改动，T+6min 时间盒
+（`docs/SCHEDULED_CYCLE_PROMPT.md:24`，T0 22:41:55 / box 22:47:55）到点时按 `timeout` 收尾，
+`no_gate.json` 写 `rejected`、`failure_reasons` 写 `construction_timeout`（对照表 `docs/RELEASE_STANDARD.md:361`）。
+不烧门禁的理由仍是 `docs/SCHEDULED_CYCLE_PROMPT.md:78`。
+
+**六条负结论（每条都带本轮的测量或结构证明，不是继承）：**
+
+1. **k1（oneDNN/MKL 旋钮）对计时路径贡献 0 个 primitive。** 这是从反方向把门钉死：不是「改了没效果」，
+   而是**根本没有这个后端参与**。五大层形状（qkv 4096×1024 / gate_up 6144×1024 / down 1024×3072 /
+   o_proj 1024×2048 / head 151936×1024）在 decode M=8（面板 bmm）与 prefill M=512（`F.linear`）下
+   跑 `DNNL_VERBOSE=1`，`dnnl_verbose,create` 与 `exec` 记录**各 0 条**：`torch.bmm` 落到
+   `at::native::bmm`（对 `cpublas::gemm` 的 batch 循环）、`F.linear` 落到 `mm/addmm`，两者都在
+   libtorch_cpu 的 MKL BLAS 绑定里。`torch.backends.mkldnn.enabled` 真/假十组形状交错 A/B 全部落在
+   ±3% 翻旗噪声内且符号不一致（qkv 0.368/0.356、gate_up 0.585/0.591、head 18.255/18.430 ms …）。
+   ISA 半边物理不可用：机器是 AMD EPYC 7K62（Zen2），`/proc/cpuinfo` 无 `avx512f`、无 `avx512_bf16`，
+   torch 报 AVX2，所以 AVX512 请求最好是无操作、最坏是 SIGILL；`MKL_DYNAMIC` 也无效，因为
+   `benchmarks/bench_gate.py:56` 与 `:298` 已经把整个进程钉在 8 线程。
+2. **k2（对齐）1040/1040 个操作数全部 64B 对齐，且这条轴的天花板只有 1.0141。**
+   `data_ptr()%64` 普查覆盖每个 2-D 权重、`_panel_plan` 真正构造的 `[C,out/C,in].transpose(1,2)` 视图
+   及其每个 slab / 每列起点、分页 KV 与每层 k/v/k_mirror/v_mirror 视图、以及当步的
+   qkv/q/k/v/q_postrope/k_postrope 视图，直方图 `{0: 1040}`。结构上也必然如此：CPU 分配器 64B 对齐，
+   而每个面板列步长都是 64B 的整数倍（K ∈ {1024,2048,3072} 浮点 = 4096/8192/12288 B）。
+   机制是真的、只是没被触发：人为把同一组 qkv 面板右移 32B 后是 0.5523 ms 对 0.4766 ms（交错 7 次中位，
+   比值 1.1589）。但**即使全部权重都错位**，损失上界也只有 0.0757 ms/调用 × 28 层 = +2.12 ms 对
+   100.2 ms 的 b8 step，即两个 decode case 各 1.0212、prefill 1.0 ⇒ `perf_index` **1.0141 < 1.03**。
+3. **k3（prefill elementwise 的 OpenMP 屏障）只值 2.35 ms。** 该形状下单元素 mul 的并行区域地板是
+   **5.6 µs**（min-of-300，8 线程 0.0056 ms / 16 线程 0.0053 ms，同进程交替），所以
+   15 op × 28 层 = 420 个区域 × 5.6 µs = **2.35 ms**，只占 77.7 ms 普查的 3.0%。
+   这些 op 是**内存流量受限**而不是屏障受限：安静面板上 1t→8t 只有 2.5–3.0× 加速
+   （rmsnorm 2.458→1.319、silu 9.280→3.521、silu*mul 13.836→5.282 ms），屏障主导的区域做不到这一点。
+   把 77.7 ms **全部删掉**是 r_pre 1.09726 ⇒ index 1.03143，但那需要拿掉 74.39 ms（强制 op 的 95.7%）；
+   能拿到的那一片折成 index **1.000897**，差 31.6×。顺带更正两处口径：归档的 107.7 ms 是
+   elementwise+KV（77.7 ms 只是 elementwise），且 1.0314 是「100% 删除」的上界，不是杠杆。
+4. **k4（可删的拷贝/转换）最多 0.60%。** 逐项在真引擎上验了指针：`x.float()`、`x.to(cpu,non_blocking=True)`、
+   已连续张量的 `contiguous()`、`qkv.split` 的块与后续 `.view` 都不产生新存储（`data_ptr` 相同）。
+   `torch.profiler` 一次 8×16 generate（CPU 合计 5234.7 ms）剩下的只有：`aten::cat` 896 次/7.44 ms self
+   （rope chunk+cat，每层 2 次）、`aten::clone` 1696 次/3.39 ms self 但两处引擎 clone 在门禁里**不可达**
+   （`sampler.py:54` 的惩罚分支被全 1.0 早退挡住；temperature=0.0 在 top-k/top-p 前返回）、
+   `aten::index_copy_` 1792 次/36.78 ms self = 强制的 KV scatter（约 1.15 ms/step，没有视图形式）、
+   `aten::_to_copy` 11842 次/20.69 ms self 但绝大多数来自 torch CPU kernel 内部（SDPA 的 mask/dtype 处理）。
+   可删总和 7.44 ms / 5234.7 ms = 0.14%，折成每步 0.47 ms = b8 的 **0.60% ⇒ index 1.0060**，差 15–19×。
+5. **k6（镜像 append）真实成本 1.29 ms/step，修正后天花板 1.00428，并且 1.0162 这个数复现不出来。**
+   在活引擎里插桩：每次 generate 有 448 次 append（16 decode step × 28 层），四次运行 20.60/20.66/21.17/19.22 ms
+   ⇒ **1.29 ms/step**（0.046 ms/次），精确形状微基准是 0.693 ms/step，差值是真实运行里的 cache 压力。
+   按 no-op A/B 的墙钟在这台机上不可用（4 对交错 0.888/1.189/1.001/0.978，中位 0.989），所以只采子集计时。
+   算术：b8 step 101.569 ms，append 归零 → 100.279 ⇒ case ratio 1.01287 ⇒ index × **1.00428**；
+   而 3% 需要删掉 8.62 ms，b8 **全部**残差 8.293 ms 也只到 index 1.02880，即使全免也还差 0.327 ms。
+   出处勘误：`gates/045741` 不存在、`benchmarks/ledger/0457*.json` 不存在，而按 `045851` 自己的数字
+   （78.764359 tok/s ⇒ 101.569 ms/step、append 2.643 ms/step）应得 case ratio 1.02672 / index 1.00883；
+   面值 1.0162 需要 165.8 ms 或 56.18 ms 的 b8 step，与它自己引用的 101.569 ms 差 40–45%。**该轴天花板是 1.00428，虚高 2.4×。**
+6. **k8（计时区内的「非推理」工作）封顶 0.13%。** 计时区只有 `engine.step()`
+   （`benchmarks/bench_gate.py:143-168`），而 `step()` = schedule + `model_runner.run` + postprocess，
+   **不含 detokeniser**（后者只在 `generate()`，`llm_engine.py:141-159`）。预热已经付掉惰性初始化：
+   `warm()` 在任一次 rep 前跑完三个 case（`:250-258`/`:278`/`:325`），`warmup_model` 在建引擎时做了一次
+   64 token prefill（`model_runner.py:194-204`），所以计时区内没有 primitive 创建或首次触页。
+   可缓存 setup 合计：b1 step 346.78 ms 里 0.1686 ms（0.0486%）、b8 186.30 ms 里 0.2349 ms（0.1261%）、
+   prefill ~0.6 ms（0.008%）；prefill 的加宽/恢复只有 0.0007 ms。detokeniser 实测 0.0166 ms/step
+   （不是有争议的 0.097 ms），而且 `run_case` 直接读 `output.token_id`，对门禁是 **0**。
+   全部删掉 ⇒ index **1.00061**。
+
+**两条发现：**
+
+- **k5：没有任何 op 类能同时过「算术筛」与「平台筛」。** b8 的份额里唯一算术上够格的是 gate_up（30.23%），
+  但它是平台受限的 GEMM：2.82 GFLOP/step 用 30.1 ms ⇒ 93.6 GFLOP/s = **139.2 GFLOP/s 平台的 67%**，
+  减半需要 187 GFLOP/s = 平台的 134%，物理不可能，所以它对 `perf_index` 的贡献是 **0**，而不是天真的 1.116。
+  同一道筛子杀掉其余：qkv 17.72% 是平台 76%、down 11.71% 是 87%、lm_head 9.03% 已是 104%、
+  o_proj 13.16% 是 52%（减半 = 104%，b8 至多 +6.6%，单 case 仍在 9.27% 之下）、
+  attention 15.49/19.15/16.02%（要 b8 的 93% 份额整体翻倍，无任何测量支持），
+  rmsnorm/rope/silu/kv/sampler 单 case 都 ≤2–3%。它还**指出一处配置口径不一致**：简报里的
+  「32 token prompt + max_model_len=128」无法实例化（`golden.json` 是 128 token prompt，
+  `bench_gate.py` 建的是 max_model_len=2048，因为 128 装不下 512 token），今后普查必须写清用的是哪一套。
+- **k7：门 #10（torch.compile）的天花板没有实测锚点，且它自己引用的证据是另一个数。**
+  1.006–1.009 在任何配对测量里都不存在：`gates/110009` 是 618 字节的 `no_gate`、`metrics: null`、
+  全文 0 处出现 `compile`，这个数字只作为一句裸陈述出现在 `ledger/110009.json:12`；
+  而唯一真实的支撑文件 `115006` 写的是**更高**的「scoped `@maybe_compile` 面覆盖约 900 次 dispatch
+  ⇒ index ~1.017」，并且它给出的关闸依据是 `attention.py:206-207` 每步 ≥28 次图断裂——这条依据
+  **今天的树已经不存在**（每层的 `tolist()/item()` 已改成每步一次的 memo，`attention.py:296-304`）。
+  结论仍然成立（1.017 同样过不了 1.03；要让 compile 过线得删掉整个 b1 小 op 类的 16%，而 063015 已把它
+  钉在 1.003），但**这个数必须重新锚定**，否则后续轮次可以任选 1.009 或 1.017 来引用。
+  其余优先门都核过：#14 的补丁确认不再适用（`git apply --check` 退出码 1，卡在 `layernorm.py:21`
+  与 `models/qwen3.py:64`），但关它的是天花板（约 1.025 去偏、最好一轮 1.0915 对 1.0926 的要求）；
+  #2 是「被取代」而非「过期」（gather/view 仍在 `attention.py:184/:196`，但 b8 已零拷贝读稠密镜像，
+  其 0/22 step 锚点早于镜像落地）；#3 的 1.019 是自认未烧门禁的投影，锚在 pre-091641、pre-mirror 的
+  v007 110.8 ms step 上，按今天 99.69 ms 重算是 index 1.0196，仍在线下；#5 本周已重新量过（1.0085–1.0147）。
+
+**诚实的时间账。** 这一轮不是慢在 lane 上：八条 lane 在两分钟内归档，之后是串行读八份归档、写四份记账产物、
+publish、跑证据套件（89 passed，196.59 s + 复核一轮）。施工 commit 不存在（零施工），所以 `timeout`
+是「时间盒用尽 + 无变量可批」，不是「改动失败」。timed path 相对 base 逐字节未动：
+`git diff --stat 5b905199..HEAD -- mini_vllm benchmarks/bench_gate.py scripts tests benchmarks/golden` 为空。
+
+**排队（下一窗优先）：** ① 门 #10 的重新锚定（一次 `MINI_VLLM_COMPILE=1` vs 关的配对门禁，单环境变量、无代码改动，
+预测 index < 1.015、门继续关着——但至少把 1.009 与 1.017 的矛盾消掉）；② 把 1.0162 → 1.00428 的勘误写进
+`docs/CLOSED_DOORS.md`（k6 已给出完整推出过程与两个缺失 artifact 的名字）；③ k5 的结论意味着下一窗若还要战绩，
+只能走**跨类组合提案**（因为没有任何单类能过双筛），而组合提案按 `RELEASE_STANDARD.md:222-223` 需要单独走流程；
+④ 从价目表里删掉 detokenizer 0.097 ms（实测 0.0166 ms 且不在计时区）；⑤ k2 只有在引入 K 非 16 浮点倍数
+或 head_dim 非 16 倍数时才有重开理由。

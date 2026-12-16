@@ -1,0 +1,51 @@
+{
+ "approval": "NO_LANE_SURVIVED",
+ "approval_reason": "八条只读车道没有一条给出「单变量、在固定门禁命令下可计入 perf_index、且算术上够得着 1.03」的改动，其中六条是实测或结构上的负结论（k1 oneDNN/MKL 旋钮对计时路径贡献 0 个 primitive、k2 1040 个操作数全部 64B 对齐且该轴天花板只有 1.0141、k3 OpenMP 区域地板 2.35 ms 只值 index 1.0009、k4 可删拷贝最多 0.60% ⇒ 1.0060、k6 镜像 append 1.29 ms/step ⇒ 修正后 1.00428、k8 计时区内可缓存 setup ≤0.13% ⇒ 1.00061），两条是可复用发现（k5 逐 op 普查证明没有任何 op 类能被「减半」同时过算术与平台两道筛，k7 证明 #10 的天花板 1.006-1.009 无实测锚点、其自身引用的 115006 写的是 1.017）。按 SCHEDULED_CYCLE_PROMPT.md:78 与 092025/102001/103009/110009/222626 的先例，不批施工、不烧门禁。",
+ "approved": null,
+ "base_sha": "5b905199fabf6f811a32ca3918e8fa014db55d57",
+ "branch": "bench-dev-improved-224155-agent1",
+ "created_at": "2026-12-16T22:57:30+08:00",
+ "cycle": "224155",
+ "filed": [
+  "224155-k1",
+  "224155-k2",
+  "224155-k3",
+  "224155-k4",
+  "224155-k5",
+  "224155-k6",
+  "224155-k7",
+  "224155-k8"
+ ],
+ "findings": [
+  "224155-k5",
+  "224155-k7"
+ ],
+ "landed": {
+  "files": [],
+  "measurement": "no construction: nothing on the timed path was touched this round",
+  "proposal": null
+ },
+ "lane_count": 8,
+ "launched": 8,
+ "proposals_record": "benchmarks/results/gates/224155/proposals.json",
+ "queue": [
+  "k7: 门 #10 的天花板要在下一次编译尝试前重新锚定（1.006-1.009 无配对实测，115006 自身写 1.017；今日树已移除其 graph-break 依据），否则后续轮次可以任选一个数字来引用",
+  "k6: 1.0162 这个镜像 append 天花板无法复现（gates/045741 不存在、ledger/0457* 不存在；按 045851 自身数字应为 case ratio 1.02672 / index 1.00883），修正值为 1.00428，任何残差预算在使用前需按此调整",
+  "k5: 逐 op 普查确认「没有 op 类能同时过算术筛与平台筛」，下一窗若仍要战绩，只能走跨类组合提案，而不是继续扫单类",
+  "k2: 对齐轴已被证穿（1040/1040 对齐、天花板 1.0141），未来只有当改动引入 K 非 16 浮点倍数或 head_dim 非 16 倍数时才有重开理由",
+  "k8: detokenizer 每步 0.0166 ms（不是有争议的 0.097 ms）且不在计时区内，该争议数字应从价目表里删掉"
+ ],
+ "rejected": [
+  "224155-k1",
+  "224155-k2",
+  "224155-k3",
+  "224155-k4",
+  "224155-k6",
+  "224155-k8"
+ ],
+ "run_id": "224155",
+ "schema_version": 1,
+ "signoff": "REJECTED",
+ "signoff_reason": "本轮没有任何计时路径上的施工：T+6min 时间盒用尽时仍无单变量可批（T0 22:41:55，box 22:47:55），按 timeout 收尾。六条负结论都带本轮的测量或结构证明：oneDNN 在计时路径上执行 0 个 primitive（DNNL_VERBOSE 全 shape 0 create/0 exec），1040/1040 操作数 data_ptr()%64==0 且即使全错位天花板也只有 index 1.0141，prefill 的 420 个并行区域地板合计 2.35 ms（对 77.7 ms 普查只有 3.0%），可删 tensor 拷贝 0.47 ms/step = 0.60% b8，镜像 append 1.29 ms/step 且 b8 全部残差 8.293 ms 本身就小于单 case 需要的 8.62 ms，计时区内可缓存 setup 0.13% 封顶。k5 的普查给出「没有 op 类能过双筛」（GEMM 五类已在 139.2 GFLOP/s 平台的 67-104%），k7 给出可执行的记账修正：门 #10 的 1.006-1.009 无实测支撑、其引用证据为 1.017、且这一轮之前的 graph-break 依据已被 attention.py:296-304 的逐步 memo 移除。",
+ "tl_record": ".orchestrator/tl/224155.json"
+}

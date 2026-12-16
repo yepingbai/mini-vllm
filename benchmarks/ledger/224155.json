@@ -1,0 +1,51 @@
+{
+ "accuracy": {
+  "exact": null,
+  "git_commit": null,
+  "golden_sha256": null,
+  "invalid_token_ids": null,
+  "mode": null,
+  "model_sha256": null,
+  "passed": null,
+  "token_agreement": null,
+  "total": null
+ },
+ "agent": "agent1",
+ "baseline": null,
+ "branch": "bench-dev-improved-224155-agent1",
+ "candidate": null,
+ "config": null,
+ "created_at": "2026-12-16T23:01:00+0800",
+ "decision": "timeout",
+ "failure_reasons": [
+  "construction_timeout"
+ ],
+ "gate_artifact": "benchmarks/results/gates/224155/no_gate.json",
+ "gate_duration_s": null,
+ "gates": {
+  "G0_scope": true,
+  "G1_tests": true,
+  "G2_accuracy": false,
+  "G3_performance": false,
+  "G4_reproducibility": null,
+  "G5_review": false,
+  "G6_merge": false
+ },
+ "kind": "no_gate",
+ "main_touched": false,
+ "metrics": null,
+ "model": {
+  "path": null,
+  "sha256": null
+ },
+ "notes": "Accounting: no_gate.json is the comparison artifact (kind no_gate). It records decision rejected while this row records timeout, per the mapping at RELEASE_STANDARD.md:361; failure_reasons carries construction_timeout. Nothing under mini_vllm/, benchmarks/bench_gate.py, scripts/ or benchmarks/golden/ was edited, and the audit's evidence suite was re-run on this tree after the gate directory and this row were complete. b8_tok_s is the frozen v011 figure, not a measurement. Erratum carried by k6: the 1.0162 mirror-append ceiling does not reproduce (gates/045741 does not exist; 045851's own numbers give case ratio 1.02672 and index 1.00883), corrected ceiling 1.00428.",
+ "perf_index": null,
+ "proposal_id": "",
+ "provenance": null,
+ "reason": "construction timeout: the timebox expired with no single-variable lever able to reach 1.03, so nothing was built and no gate was burned. Eight read-only lanes filed; six returned a measured or structural negative and two a reusable finding. Negative by measurement: k1 (0 oneDNN primitives executed on the timed path under DNNL_VERBOSE, 0 create / 0 exec across all five layer shapes at M=8 and M=512, and the Zen2 part has no AVX512 to dispatch to); k2 (1040/1040 operands at data_ptr()%64==0, and the axis caps at index 1.0141 even if every weight were 32B misaligned); k3 (OpenMP region floor 5.6 us x 420 regions = 2.35 ms = 3.0% of the 77.7 ms elementwise census, index 1.000897); k4 (only a 0.47 ms/step rope cat is removable, index 1.0060); k6 (mirror append 1.29 ms/step in situ, free-append ceiling index 1.00428); k8 (cacheable in-step setup <=0.13%, index 1.00061). Negative by census: k5 shows no op class passes both the arithmetic screen and the 139.2 GFLOP/s platform screen -- gate_up sits at 67% of platform so halving it needs 134% -- so the best available single lever is zero. Findings queued rather than shipped: k7 proves CLOSED_DOORS #10's 1.006-1.009 ceiling has no paired measurement behind it and contradicts the 1.017 in its own cited support (115006), whose graph-break justification has been removed from today's tree (attention.py:296-304 memoises tolist()/item() once per step).",
+ "rounds": null,
+ "run_id": "224155",
+ "schema_version": 1,
+ "tl_approval": "NO_LANE_SURVIVED",
+ "tl_signoff": "REJECTED"
+}

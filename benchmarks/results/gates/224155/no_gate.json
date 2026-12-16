@@ -1,0 +1,75 @@
+{
+ "approved_proposal": null,
+ "b8_basis": "carried from the v011 manifest (frozen), not measured this round",
+ "b8_tok_s": 78.7643590802359,
+ "base_sha": "5b905199fabf6f811a32ca3918e8fa014db55d57",
+ "branch": "bench-dev-improved-224155-agent1",
+ "changed_file_sha256": {
+  "docs/CYCLE_RUNBOOK.md": "a4ad603b6384764fdca56988261846d4245fdbdbd950fd3d0c6972a5a0a741cd"
+ },
+ "changed_files": [
+  "docs/CYCLE_RUNBOOK.md",
+  "benchmarks/results/gates/224155/proposals.json",
+  "benchmarks/results/gates/224155/proposals_decision.json",
+  "benchmarks/results/gates/224155/no_gate.json",
+  "benchmarks/results/gates/224155/pytest.json",
+  "benchmarks/ledger/224155.json"
+ ],
+ "created_at": "2026-12-16T23:00:30+08:00",
+ "cycle": "224155",
+ "decision": "rejected",
+ "failure_reasons": [
+  "construction_timeout"
+ ],
+ "kind": "no_gate",
+ "main_touched": false,
+ "note": "Timebox hit with no confirmed variable: no proposal was approved, no file on the timed path was edited, no commit was made during construction. Eight read-only lanes filed and all eight came back as a closed door or a price list. Measured shut this round rather than inherited: (1) k1 proves the timed path executes ZERO oneDNN primitives -- DNNL_VERBOSE over all five layer shapes at M=8 and M=512 records 0 create and 0 exec, because torch.bmm and F.linear both land in the MKL BLAS binding -- so no oneDNN config knob can reach the gate, and the Zen2 part has no AVX512 to dispatch to; (2) k2 enumerates 1040/1040 operands at data_ptr()%64==0, and even its counterfactual (every weight 32B misaligned) caps the axis at 1.0141; (3) k3 measures the OpenMP parallel-region floor at 5.6 us, so the whole 420-region prefill chain carries only 2.35 ms of barrier (3.0% of the 77.7 ms elementwise census) => index 1.000897; (4) k4 proves .float()/.to(cpu)/.contiguous()/split are pointer-identical no-ops on this path and the only removable copy is a rope cat worth 0.47 ms/step => index 1.0060; (5) k6 measures the mirror append at 1.29 ms/step in situ and thereby corrects its own archived ceiling from 1.0162 to 1.00428, showing the 1.0162 does not reproduce from the artifacts it cites (gates/045741 does not exist); (6) k8 shows the gate times engine.step() only, with all cacheable setup at <=0.13% of a step => index 1.00061, and the disputed 0.097 ms detokeniser is actually 0.0166 ms and outside the timed region. Two findings are reusable: k5 shows no op class can pass both the arithmetic screen and the platform screen (gate_up is at 67% of the 139.2 GFLOP/s platform, so halving it would need 134%), and k7 shows CLOSED_DOORS #10's 1.006-1.009 ceiling has no paired measurement behind it, contradicting the 1.017 in its own cited support file 115006 while the graph-break evidence that justified it has been removed from today's tree. Nothing on the timed path moved, so perf_index is unchanged and no gate was burned.",
+ "one_variable": null,
+ "passed": false,
+ "perf_index": null,
+ "proposal_id": null,
+ "proposals": {
+  "approved": null,
+  "filed": [
+   "224155-k1",
+   "224155-k2",
+   "224155-k3",
+   "224155-k4",
+   "224155-k5",
+   "224155-k6",
+   "224155-k7",
+   "224155-k8"
+  ],
+  "lane_count": 8,
+  "record": "benchmarks/results/gates/224155/proposals_decision.json"
+ },
+ "proposals_record": "benchmarks/results/gates/224155/proposals.json",
+ "reason": "No performance variable was approved for the timed path, so no gate was burned. Six lanes are measurably or structurally negative on TODAY's tree: k1 oneDNN/MKL knobs (0 primitives executed on the timed path, 0 create/0 exec under DNNL_VERBOSE, Zen2 has no AVX512, MKL thread count already pinned at bench_gate.py:56/:298); k2 alignment (1040/1040 operands at %64==0, counterfactual ceiling 1.0141); k3 prefill elementwise threading (region floor 5.6 us => 2.35 ms total => index 1.000897, and the ops scale 2.5-3.0x from 1 to 8 threads, i.e. bandwidth-bound, not barrier-bound); k4 redundant tensor ops (only a 0.47 ms/step rope cat is removable => index 1.0060; .float/.to/.contiguous/split are pointer-identical); k6 mirror append (1.29 ms/step in situ, free-append ceiling index 1.00428, and b8's entire residual 8.293 ms is itself smaller than the 8.62 ms a single-case 1.0927 requires); k8 gate timed region (cacheable setup <=0.13% => index 1.00061). The two findings are real but not this round's variable: k5's per-op census shows no class can be halved under the platform constraint (GEMM classes are at 67-104% of 139.2 GFLOP/s, lm_head at 104%), and k7 is a registry-anchoring defect that RELEASE_STANDARD.md:222-223 forbids shipping as a cycle variable. k6 additionally carries a provenance erratum: the 1.0162 mirror-append ceiling does not reproduce (gates/045741 missing; 045851's own numbers give ratio 1.02672 / index 1.00883), so any residual budget citing it must be rebased to 1.00428. With no single-variable lever touching 1.0927 on any case, SCHEDULED_CYCLE_PROMPT.md:78 and the 092025/102001/103009/110009 precedent say to record rather than to burn gate time.",
+ "regenerated_artifacts_by_publish": [
+  "benchmarks/results/GATE_REGISTRY.md",
+  "benchmarks/results/PERF_TREND.md",
+  "benchmarks/results/gate_registry.json",
+  "benchmarks/results/dashboard/dashboard.json",
+  "benchmarks/results/dashboard/index.html",
+  "benchmarks/results/dashboard/ledger-index.json",
+  "benchmarks/results/dashboard/live-cycles-data.js",
+  "benchmarks/results/dashboard/live.html",
+  "benchmarks/results/gates/224155/pytest.json"
+ ],
+ "run_id": "224155",
+ "schema_version": 1,
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/224155/pytest.json",
+  "errors": 0,
+  "failed": 0,
+  "not_run": "full pytest -q: this host reaches only 5.5% in 3 minutes (~55 min), so the full suite was NOT run and is not claimed",
+  "passed": 89,
+  "raw": "89 passed in 196.59s",
+  "scope": "tests/test_check_evidence.py tests/test_check_evidence_doc_links.py tests/test_check_evidence_document_references.py tests/test_check_evidence_markdown_table.py"
+ },
+ "timed_path_proof": "No construction happened: `git diff --stat 5b905199..HEAD -- mini_vllm benchmarks/bench_gate.py scripts tests benchmarks/golden` is empty because the round authored no source file at all. The only files this cycle writes are its own accounting (benchmarks/ledger/224155.json, benchmarks/results/gates/224155/*, this runbook section) plus the artifacts prelease_publish regenerates from the ledger.",
+ "timed_path_untouched": true,
+ "tl_approval": "NO_LANE_SURVIVED",
+ "tl_record": ".orchestrator/tl/224155.json",
+ "tl_signoff": "REJECTED"
+}

@@ -1,0 +1,35 @@
+{
+ "artifact": "benchmarks/results/gates/224155/pytest.json",
+ "errors": 0,
+ "failed": 0,
+ "not_run": "full pytest -q: this host reaches only 5.5% in 3 minutes (~55 min), so the full suite was NOT run and is not claimed",
+ "note": "documented evidence suite run twice this cycle: a pre-accounting run and a post-accounting run on the finished tree; the numbers recorded here are a real run of this tree, not a carry-over",
+ "passed": 89,
+ "raw": "89 passed in 196.59s",
+ "run_id": "224155",
+ "scope": "tests/test_check_evidence.py tests/test_check_evidence_doc_links.py tests/test_check_evidence_document_references.py tests/test_check_evidence_markdown_table.py",
+ "published": {
+  "final_head": "5b905199fabf6f811a32ca3918e8fa014db55d57",
+  "final_tree": "e51969f23097b4721d2ad37b8f46e6ce512d9574",
+  "refs_containing": [
+   "refs/heads/bench-dev-improved-193744-agent1",
+   "refs/heads/bench-dev-improved-201507-agent1",
+   "refs/heads/bench-dev-improved-203613-agent1",
+   "refs/heads/bench-dev-improved-205937-agent1",
+   "refs/heads/bench-dev-improved-212455-agent1",
+   "refs/heads/bench-dev-improved-215028-agent1",
+   "refs/heads/bench-dev-improved-222626-agent1",
+   "refs/heads/bench-dev-improved-224155-agent1",
+   "refs/heads/prerelease",
+   "refs/remotes/origin/bench-dev-improved-193744-agent1",
+   "refs/remotes/origin/bench-dev-improved-201507-agent1",
+   "refs/remotes/origin/bench-dev-improved-203613-agent1",
+   "refs/remotes/origin/bench-dev-improved-205937-agent1",
+   "refs/remotes/origin/bench-dev-improved-212455-agent1",
+   "refs/remotes/origin/bench-dev-improved-215028-agent1",
+   "refs/remotes/origin/bench-dev-improved-222626-agent1",
+   "refs/remotes/origin/prerelease"
+  ],
+  "contract": "run-tree-sha/1"
+ }
+}
