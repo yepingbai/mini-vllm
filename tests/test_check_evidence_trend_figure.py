@@ -112,6 +112,57 @@ def test_a_tick_label_parser_reads_shortened_numbers():
     assert ce._a221_row("") is None
 
 
+XW_LO, XW_HI = 273.3, 485.0
+CW_LO, CW_HI = 1000, 4000
+
+
+def _px_wide(cycle):
+    """A coarser axis: ticks labelled 1k and 4k, i.e. ~14.2 cycles per pixel."""
+    return XW_LO + (cycle - CW_LO) * (XW_HI - XW_LO) / (CW_HI - CW_LO)
+
+
+def _pt_wide(cycle, value):
+    return "%.1f,%.1f" % (_px_wide(cycle), _py(value))
+
+
+def _both_wide(tmp_path, accepted, refused):
+    _dirs(tmp_path)
+    _ledger(tmp_path)
+    parts = ['<svg xmlns="http://www.w3.org/2000/svg" width="620" height="360">']
+    parts.append('<line x1="62" y1="%.1f" x2="604" y2="%.1f"/>' % (G0, G0))
+    parts.append('<line x1="62" y1="%.1f" x2="604" y2="%.1f"/>' % (G1, G1))
+    parts.append('<text x="54" y="320.0" text-anchor="end">0</text>')
+    parts.append('<text x="54" y="217.8" text-anchor="end">0.5</text>')
+    for x, label in ((XW_LO, "1k"), (XW_HI, "4k")):
+        parts.append('<text x="%.1f" y="334" text-anchor="middle">%s</text>' % (x, label))
+    parts.append('<polyline points="%s" fill="none"/>' % " ".join(accepted))
+    parts.append('<polyline points="%s" fill="none"/>' % " ".join(refused))
+    parts.append("</svg>")
+    _figure(tmp_path, "".join(parts))
+
+
+def test_a_wide_axis_tolerance_is_a_pixel_not_a_fixed_cycle_count(tmp_path):
+    """0.3 cycles is 0.02 px here, i.e. finer than the 0.1 px the renderer prints."""
+    accepted = [_pt_wide(1, 1.1), _pt_wide(3, 1.05)]
+    refused = [_pt_wide(2, 0.95)]
+    _both_wide(tmp_path, accepted, refused)
+    rep, counts = _scan(tmp_path)
+    assert rep == []
+    assert counts == [1, 6, 6, 0]
+
+
+def test_a_wide_axis_point_more_than_a_pixel_off_still_fires(tmp_path):
+    """The widening is capped at half a pixel, so a ~1 px displacement must still fire."""
+    accepted = [_pt_wide(1, 1.1), _pt_wide(17, 1.05)]
+    refused = [_pt_wide(2, 0.95)]
+    _both_wide(tmp_path, accepted, refused)
+    rep, counts = _scan(tmp_path)
+    assert counts == [1, 6, 5, 1]
+    assert rep[0]["check"] == "A221-trend-figure"
+    assert "row 000003 cycle is drawn as" in rep[0]["msg"]
+    assert "but the ledger holds 3.0" in rep[0]["msg"]
+
+
 def _dirs(tmp_path):
     (tmp_path / "benchmarks" / "ledger").mkdir(parents=True, exist_ok=True)
     (tmp_path / "benchmarks" / "results" / "figs").mkdir(parents=True, exist_ok=True)

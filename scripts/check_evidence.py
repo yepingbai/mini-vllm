@@ -18792,6 +18792,12 @@ _A221_YLBL = re.compile(r'<text x="54"[^>]*?y="[\d.]+"[^>]*>([^<]+)</text>')
 _A221_XLBL = re.compile(r'<text x="([\d.]+)" y="334"[^>]*>([^<]+)</text>')
 _A221_TICK = re.compile(r'^([\d.]+)\s*([km])?$')
 
+#: A cycle index is an integer, so a fraction of a cycle is a tie, not a displacement.
+A221_CYCLE_FLOOR = 0.3
+#: The figure prints coordinates to one decimal pixel, so half a pixel is the smallest
+#: displacement the render can express; a tolerance finer than that is noise.
+A221_CYCLE_PX = 0.5
+
 
 def _a221_row(text):
     """The cycle number an axis tick label names: ``500``, ``1k``, ``1.5k``, ``2M``.
@@ -26896,6 +26902,10 @@ def check_trend_figure_points(rep, paths, figpt_counts=None):
     (c_hi, x_hi) = order[-1]
     if c_lo == c_hi or x_lo == x_hi:
         return
+    #: The cycle tolerance is a *pixel* budget converted through this axis: a fixed
+    #: cycle count is only correct at one axis scale, and the render's own 0.1 px
+    #: quantum already exceeds it once the labelled ticks span roughly a thousand cycles.
+    cycle_tol = max(A221_CYCLE_FLOOR, A221_CYCLE_PX * (c_hi - c_lo) / (x_hi - x_lo))
 
     def _value(py):
         return v0 + (g0 - py) / (g0 - g1) * (v1 - v0)
@@ -26948,7 +26958,7 @@ def check_trend_figure_points(rep, paths, figpt_counts=None):
     for label, drawn, want in claims:
         figpt_counts[1] += 1
         if "value" in label or "cycle" in label:
-            close = abs(drawn - want) <= (0.002 if "value" in label else 0.3)
+            close = abs(drawn - want) <= (0.002 if "value" in label else cycle_tol)
         else:
             close = drawn == want
         if close:
