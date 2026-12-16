@@ -1,0 +1,19 @@
+{
+ "run_id": "212455",
+ "cycle": "212455",
+ "passed": 46,
+ "failed": 0,
+ "errors": 0,
+ "skipped": 0,
+ "suite_size": 46,
+ "command": "python -m pytest -q tests/test_b8_batch_identity.py tests/test_engine_e2e.py tests/test_decode_determinism.py tests/test_linear_layout.py tests/test_attention_ragged_decode.py",
+ "raw": "46 passed in 3.82s",
+ "result": "46 passed in 3.82s",
+ "note": "Suite of record for a test-only round: the new file plus the four engine/layout/attention suites that already pin rows==1 and rows==8 at module level, i.e. exactly the tests whose invariants the new file extends. The full `pytest -q` was started and abandoned: this host reached 5.5% in 3 minutes (~55 min projected), so it was NOT run and is not claimed anywhere. Mutation check (not part of this count): with prepare_decode's block_tables replaced by .flip(0) the file reported '1 failed, 4 passed', the failing case being test_eight_distinct_rows_match_their_solo_runs; the source was restored from a byte copy and `git status` was clean afterwards.",
+ "mutation_probe": {
+  "applied": "mini_vllm/engine/model_runner.py: block_tables = self.prepare_block_tables(seqs).flip(0)",
+  "result": "1 failed, 4 passed",
+  "failing_test": "tests/test_b8_batch_identity.py::test_eight_distinct_rows_match_their_solo_runs",
+  "restored": true
+ }
+}

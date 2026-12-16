@@ -1,0 +1,75 @@
+{
+ "run_id": "212455",
+ "cycle": "212455",
+ "kind": "no_gate",
+ "schema_version": 1,
+ "base_sha": "5b905199fabf6f811a32ca3918e8fa014db55d57",
+ "branch": "bench-dev-improved-212455-agent1",
+ "created_at": "2026-12-16T21:38:44+08:00",
+ "decision": "rejected",
+ "passed": false,
+ "perf_index": null,
+ "b8_tok_s": 78.7643590802359,
+ "b8_basis": "carried from the v011 manifest (frozen), not measured this round",
+ "proposal_id": "212455-l7-accuracy-blindspot",
+ "approved_proposal": "212455-l7-accuracy-blindspot",
+ "tl_approval": "APPROVED:212455-l7-accuracy-blindspot",
+ "tl_signoff": "REJECTED",
+ "tl_record": ".orchestrator/tl/212455.json",
+ "proposals": {
+  "approved": "212455-l7-accuracy-blindspot",
+  "filed": [
+   "212455-l1-decode-threads",
+   "212455-l2-attn-step-invariants",
+   "212455-l3-weight-order",
+   "212455-l4-arena-vs-rss",
+   "212455-l5-sampler-latent",
+   "212455-l6-noise-rejections",
+   "212455-l7-accuracy-blindspot",
+   "212455-l8-changed-files-protocol"
+  ],
+  "record": "benchmarks/results/gates/212455/proposals_decision.json",
+  "lane_count": 8
+ },
+ "proposals_record": "benchmarks/results/gates/212455/proposals.json",
+ "one_variable": "The value-correctness of the eight-row engine path, asserted where nothing asserted it before: one test file, no inference-path change, no gate flag, perf_index 1.000 by construction.",
+ "timed_path_untouched": true,
+ "timed_path_proof": "The authored files are tests/test_b8_batch_identity.py (a new pytest file; nothing imports tests) and docs/CYCLE_RUNBOOK.md (prose). No file under GATE_TIMED_ROOTS (mini_vllm, benchmarks/bench_gate.py, scripts/run_gate.py, benchmarks/golden) is in changed_files, and git diff --stat 5b905199 -- mini_vllm benchmarks/bench_gate.py scripts/run_gate.py benchmarks/golden is empty.",
+ "main_touched": false,
+ "changed_files": [
+  "tests/test_b8_batch_identity.py",
+  "docs/CYCLE_RUNBOOK.md",
+  "benchmarks/ledger/212455.json",
+  "benchmarks/results/gates/212455/proposals.json",
+  "benchmarks/results/gates/212455/proposals_decision.json",
+  "benchmarks/results/gates/212455/no_gate.json",
+  "benchmarks/results/gates/212455/pytest.json"
+ ],
+ "regenerated_artifacts_by_publish": [
+  "benchmarks/results/GATE_REGISTRY.md",
+  "benchmarks/results/PERF_TREND.md",
+  "benchmarks/results/gate_registry.json",
+  "benchmarks/results/dashboard/dashboard.json",
+  "benchmarks/results/dashboard/index.html",
+  "benchmarks/results/dashboard/ledger-index.json",
+  "benchmarks/results/dashboard/live-cycles-data.js",
+  "benchmarks/results/dashboard/live-cycles.html",
+  "benchmarks/results/dashboard/live.html"
+ ],
+ "failure_reasons": [],
+ "reason": "No performance variable was approved: the round's one landed change is a test file. The 12/12 accuracy certificate is structurally batch-1 (check_accuracy.py:133-142 runs one prompt per generate call, so all 192 graded tokens are rows==1) and bench_gate.py:181 only SUMS the b8 case's 128 completion tokens, so no b8 value was ever compared anywhere; the widest engine-level batch in the suite was 3 (test_engine_e2e.py:64-74) and rows=8 was pinned only at module level. A change that is correct at one row and wrong only in the eight-row plumbing therefore passed 12/12 exact, kept pytest green, and was certified as a b8 win -- the case that needs 1.03**3 = 1.092727, i.e. 8.617 ms of a 101.5688 ms step. tests/test_b8_batch_identity.py closes it with five cases: eight identical rows must equal each other and a solo run, eight distinct prompts must each equal their solo run, and one prompt must give the same tokens at batch 1, 2 and 8. Teeth demonstrated by mutation: flipping prepare_decode's block_tables with .flip(0) turns test_eight_distinct_rows_match_their_solo_runs red (1 failed, 4 passed), and the tree was restored immediately. Honest limit: with eight identical prompts a wrong-row bug is invisible by construction, so the identical-row case only catches nondeterminism/races; the distinct-row case is the discriminating one. The frozen golden is a self-baseline (make_golden.py:122-149 builds it with this engine), so 12/12 still cannot catch a bug that predates the baseline -- this round does not claim to fix that.",
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/212455/pytest.json",
+  "passed": 46,
+  "failed": 0,
+  "errors": 0,
+  "raw": "46 passed in 3.82s",
+  "scope": "tests/test_b8_batch_identity.py tests/test_engine_e2e.py tests/test_decode_determinism.py tests/test_linear_layout.py tests/test_attention_ragged_decode.py",
+  "not_run": "full pytest -q: this host reaches only 5.5% in 3 minutes (~55 min), so the full suite was NOT run and is not claimed"
+ },
+ "changed_file_sha256": {
+  "tests/test_b8_batch_identity.py": "9fd486fe8865fc40aa2e45ef2b20276992a61b44f43e7b8dbbfd796a07b74853",
+  "docs/CYCLE_RUNBOOK.md": "c1c59cbd82d59ebf0611381d1c0ba354414fa414bee68d4bb8b3c820d0f4ac54"
+ },
+ "notes": "Accounting: changed_file_sha256 lists the two authored files (the test and the runbook section); the ledger row, this artifact, proposals.json, proposals_decision.json and pytest.json are this round's bookkeeping. regenerated_artifacts_by_publish declares the nine publication-owned paths that prelease_publish rewrites inside the cycle commit, which is the only legal way to keep A317 quiet -- last cycle learned the hard way that adding them to changed_files after the fact is refused, because the ledger row is append-only and prelease_publish compares it against HEAD. Perf numbers are carried, not measured: this round ran no gate and no timing campaign, and the eight lanes were READ-ONLY."
+}

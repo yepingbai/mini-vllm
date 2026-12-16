@@ -44530,3 +44530,55 @@ M-blind 语义——`gates/012114/lane-e/probe_layer_python.py:92` 就是两参�
 ② k7 证明面板环是内存中立的：bmm 输出 `rows*out` 个元素，与面板数无关（C=8/32 的 tile 只差 tile 内形状，
 峰值因 `linear.py:119` 的 reshape 拷贝是 2×，与 C 无关），所以这条改动不需要内存论证；
 ③ A322（A17 回落）现在**有数了**，可以直接做；④ `README.md:284` 的「15–90 秒」与实测 1441.28 s 不符（数已经有了，只差改）。
+
+### 7.452 周期 212455：B8 的**值**从来没有被检查过（测试-only 轮）
+
+**A. 本轮做了什么。** 只加一个测试文件 `tests/test_b8_batch_identity.py`（+128 行，5 个 case，0.49 s），
+不改 `mini_vllm/`、不改门禁、不改口径。八条臂全部返回，批准 `l7`（k7）一条，其余七条见 §B。
+没有跑门禁：本轮没有性能变量，`no_gate`。
+
+**B. 八条臂的裁决（全部 READ-ONLY，算术取自仓库既有测量）。**
+
+| 臂 | 裁决 | 一句话理由 |
+|---|---|---|
+| l1 decode 线程数 | REJECTED | `CYCLE_RUNBOOK.md:10998-11011` 同进程扫过 1/2/4/8/12/16/24/32：16 比 8 **慢 3.75%**（56.0 vs 58.1 ms/步），`034350` 交错 A/B 也是 0.9872；`model_runner.py:720` 与 `platform.py:66` 已把机制写在代码里（decode 带宽受限，8 线程已是读墙 87.3%）。1244 个 gate 目录里 `config.threads != 8` 的 comparison.json 数量为 **0**，所以这条永远测不出门禁信号。 |
+| l2 attention 每步不变量 | REJECTED | 读完了：`_naive_decode` 已是整批一次 SDPA，长度/掩码/槽位在 `decode_memo` 里每步只算一次，b8 等长所以**掩码张量根本不建**。唯一可命名的变量是镜面布局 token-major vs head-major，等footprint 交错实测 7.27 vs 7.73 ms ⇒ 现状不慢；删掉全部 SDPA 也只有 index 1.01697。 |
+| l3 权重访问顺序 | REJECTED | 复用距离 1.7616 GB（含 head 2.3839 GB）对 64 MiB L3 = 26.3×/35.5×，且层 DAG 串行、无法置换；up/gate 与 qkv 早已合并成一次 bmm（`linear.py:116`）。即使让**整层** 62.9 MB 免费驻留，b8 只省 2.046 ms ⇒ index 1.02394，现实读数（46.50 vs 30.75 GB/s）只有 0.693 ms ⇒ **1.00228**，差 4.6 倍。 |
+| l4 参数 arena vs RSS | REJECTED | 常驻 2.77 GiB / 虚拟 4.24 GiB，差的 1.585 GB 是 **从未 fault 的 KV 池**（b8 只碰 40/256 块）：未触碰的匿名页没有 PTE 页、不占 TLB、不耗带宽，所以「RSS 虚高」换不出任何东西。权重流 4 KiB 页 582,080 个/步，页表取数 4.66 MB = 流的 0.195% ⇒ 页表通道**硬上界 1.00195**。纯连续化（不开 THP）是 #9 的严格子集，而 #9 实测 b8 1.02467 / index 1.0177（去偏 1.0103），仍差 3.77 倍。 |
+| l5 采样器潜伏风险 | FINDING | 贪婪路径确实零分配：`temperature=0` 在 `sampler.py:165-167` 短路，**早于** `/temp`、`_apply_top_k`、`_apply_top_p`、softmax、multinomial；门禁路径只剩 `float()` 恒等 → 8 元素惩罚早退 → `bool(greedy.all())` → argmax。但护栏挂的是 **top_p 而不是 temperature**：`_apply_top_p` 在 `:83` 对 `top_p=1.0` 直接返回，所以未来「只加 temperature=0.7」的用例花 0 B，而**任何一行** `top_p<1.0` 会把整批 8 行拖进 sort（21 B/元素 = 25,525,248 B/步，峰值含 cumsum 25 B/元素 = 30,387,200 B；其中 9,723,904 B 是只为反置换而付的 int64 下标）。top_k>0 同价：24 B/元素 = 29,171,712 B，19,447,808 B 是那对 int64 全词表 cumsum。另：detokenizer 不是「在计时区外」，而是**根本没被构造**（`llm_engine.py:194` 的 `detokenizers={}` 是 generate() 的局部量，而门禁直接驱动 `add_request/step`）。 |
+| l6 噪声驳回普查 | FINDING | 62 条带 perf_index 的行里 56 条驳回：**41/56 = 73.2%** 落在 0.9695–1.0290 空带内，**12/56 = 21.4%** 只有 bar 一个信号；15 条同 sha 的 no-op 里 13 条严格在带内、**0 条在带下**；接受率 4/62 = 6.5%，与 null 期望 5.8 条假接受同量级。结论：`rejected` 对约四分之三的测量轮**不含方向信息**，应变读为「未分辨」。 |
+| l7 B8 值覆盖 | **VIABLE（已落地）** | 见 §C。 |
+| l8 changed_files 协议 | FINDING | A317 的合法豁免字段是 `no_gate.json` 的 `regenerated_artifacts_by_publish`（`check_evidence.py:19861` 读），而全仓库**没有任何写者**（`CYCLE_RUNBOOK.md:39584` 说它由 ``--published`` 机器填，但 `prelease_publish.py:1450-1457` 没有这个参数）。205937 的教训应记为「创作期声明」，事后补写一定被 0h 的只追加检查拒绝。A317 自身耗时 6.372 s / 106 行 = **2.13 倍于整次 2.995 s 发布**。 |
+
+**C. 为什么 B8 的**值**是个盲点（本轮唯一落地的东西）。**
+
+- 12/12 精度证书是**结构性 batch-1**：`check_accuracy.py:133-142` 逐个 `engine.generate([case['prompt_token_ids']])`，
+  192 个被评分的 token 全部 `rows == 1`；`bench_gate.py:181` 对 b8 的 128 个 token 只 `sum(len(...))`，**从不比较**。
+- 测试套件里引擎级最大批量是 **3**（`test_engine_e2e.py:64-74`）；`rows=8` 只在模块级被钉住
+  （`test_linear_layout.py:93/130` 的 bmm、`test_attention_ragged_decode.py:151-165` 的 `_naive_decode`），
+  而槽位表、块表、镜面行序、per-row logits gather、token 路由**都不参与**。
+- 因此一个「rows==1 正确、只在 8 行管线里错」的改动能拿满 12/12、绿掉 pytest，同时被认证成 b8 的胜利：
+  b8-only 需要 `1.03**3 = 1.092727`，即 101.5688 ms 的步里删掉 **8.617 ms**（这份文档已经算过这个数）。
+- 冻结基准本身是自基线：`make_golden.py:122-149` 用本引擎生成 `expected_token_ids`，所以它只抓回归，
+  抓不到「基线时就已存在」的错；这不是测试能修的，本文件也不假装修了它。
+- 门槛本身是紧的：`run_gate.py:760-768` 不传 `--allow-approx`，`check_accuracy.py:172` 要 12/12 全等，
+  `check_evidence.py:1904-1906`（A17）还会拒掉 `mode=approx` / `token_agreement != 1.0`。所以问题不是松，是**没覆盖 b8**。
+
+**D. 新测试与它确实有的牙齿。** 三个性质：① 同一 prompt 发 8 条，8 条必须彼此逐 token 相同（不需要参照系，扛得住
+内核数值差异）；② 8 条批量结果必须等于**单独跑**的结果；③ 8 条**不同** prompt 必须各自等于其单独跑的结果
+（+ 参数化 1/2/8 批量下同一 prompt 结果不变，把 `decode_b1` 与 `decode_b8` 这两个 perf_index 因子做值对照）。
+牙齿用变异证明：把 `prepare_decode` 的 `block_tables` 翻成 `.flip(0)` 后跑，`test_eight_distinct_rows_match_their_solo_runs`
+变红（1 failed, 4 passed），随即 `cp` 还原、`git status` 干净。**诚实边界**：8 条完全相同的 prompt 里，
+任何「读错行」的 bug 在数学上都是不可见的（行与行同值），所以 ① 只抓非确定性/竞态，② 抓 batch-vs-solo，
+真正抓行序的是 ③；这也是为什么 k7 的方案里 ③ 是主断言。另：`tests/test_linear_layout.py:54` 的 `TOLERANCE=1e-3`
+只作用于 rows 5/6/7，而这些行既不进计时也不进 golden（`EXACT_ROWS=(1,8)`），所以它掩不住门禁可见的回归。
+
+**E. 时间盒与残留队列（诚实账）。** T0 = 13:24:55（lock `212455`，base `5b905199`）；八条臂在 T+13 前后返回，
+新测试在 T+22 commit `061fea3b`，远超 T+6 的施工盒。原因是本轮先按 P0→P4 取锁、并行派臂，但八条臂的
+返回窗口（2–13 min）本身就超过了 10 分钟周期的施工盒；这一点不是「再试一下」，而是排程事实，记在此处
+供后续轮次选择：**要在 10 分钟内落地，只能预批一条不依赖臂返回的测试/文档变量**。验证：`tests/test_b8_batch_identity.py`
++ `test_engine_e2e` + `test_decode_determinism` + `test_linear_layout` + `test_attention_ragged_decode` = **46 passed 3.82 s**；
+全量 `pytest -q` 在本机 3 分钟只跑到 5.5%（≈55 min），本轮**没有**跑全量，也不声称跑过。
+队列（下一轮按此顺序）：① l6 的驳回普查值得单独成文（`ANALYSIS_*` 已有四篇只覆盖接受侧，这是拒绝侧的第一份计数）；
+② l8 的 `regenerated_artifacts_by_publish` 需要先给它一个写者（或一个测试），否则它永远是死字段；
+③ l1/l2/l3 这轮把三条「看起来还没试」的角度钉到既有测量上，别再重开；④ 门禁本身的假阴性（k6：真 +3% 只有 ~0.6 通过率）仍是最大成本项。

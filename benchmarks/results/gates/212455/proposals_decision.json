@@ -1,0 +1,36 @@
+{
+ "run_id": "212455",
+ "cycle": "212455",
+ "base_sha": "5b905199fabf6f811a32ca3918e8fa014db55d57",
+ "branch": "bench-dev-improved-212455-agent1",
+ "approved": {
+  "cycle": "212455",
+  "id": "212455-l7-accuracy-blindspot",
+  "note": "TL approved after the lane returned (all eight were launched together and this one was the first VIABLE). Test-only: no mini_vllm/ file, no GATE_TIMED_ROOTS path, no gate flag, perf_index is 1.000 by construction, so it cannot buy a number the archive would have to defend -- and it closes the one hole every b8 claim rests on. Chosen over l6 (a finding that needs its own ANALYSIS_* document, queued) and l8 (needs a writer for a field, queued).",
+  "landed": {
+   "files": [
+    "tests/test_b8_batch_identity.py",
+    "docs/CYCLE_RUNBOOK.md"
+   ]
+  }
+ },
+ "filed": [
+  "212455-l1-decode-threads",
+  "212455-l2-attn-step-invariants",
+  "212455-l3-weight-order",
+  "212455-l4-arena-vs-rss",
+  "212455-l5-sampler-latent",
+  "212455-l6-noise-rejections",
+  "212455-l7-accuracy-blindspot",
+  "212455-l8-changed-files-protocol"
+ ],
+ "lane_count": 8,
+ "rejected": [
+  "212455-l1-decode-threads",
+  "212455-l2-attn-step-invariants",
+  "212455-l3-weight-order",
+  "212455-l4-arena-vs-rss"
+ ],
+ "signoff": "REJECTED",
+ "tl_record": ".orchestrator/tl/212455.json"
+}

@@ -1,0 +1,58 @@
+{
+ "run_id": "212455",
+ "cycle": "212455",
+ "base_sha": "5b905199fabf6f811a32ca3918e8fa014db55d57",
+ "branch": "bench-dev-improved-212455-agent1",
+ "approved": [
+  "212455-l7-accuracy-blindspot"
+ ],
+ "counts": {
+  "launched": 8,
+  "filed": 8,
+  "viable": 1,
+  "rejected": 4,
+  "finding": 3
+ },
+ "lanes": [
+  {
+   "id": "212455-l1-decode-threads",
+   "verdict": "REJECTED",
+   "claim": "Decode intra-op widening is already measured three ways in-tree and every paired reading has the wrong sign: same-process sweep 8 vs 16 threads = 56.0 vs 58.1 ms/step (16 is 3.75% SLOWER, CYCLE_RUNBOOK.md:10998-11011), interleaved gate-config A/B 69.579 vs 68.68 tok/s at b8 = 0.9872 (034350), per-kernel P8/P16/P32 on the decode weight stream 28.93/28.90/29.23 ms. Decode is bandwidth-bound (AI 3.603 vs machine ridge 10.92 FLOP/byte) and 8 threads already run at 87.3% of the 69.8 GB/s read wall; the 12-thread class is the only numerically free one and the shipped docstring records it ~14% worse (model_runner.py:720). Zero of 1244 gate dirs ever scored config.threads != 8, so this variable cannot produce a gate signal either."
+  },
+  {
+   "id": "212455-l2-attn-step-invariants",
+   "verdict": "REJECTED",
+   "claim": "The decode step is already collapsed: _naive_decode issues ONE batched SDPA per layer for the whole batch (attention.py:277-362), lengths/max_len/the uniform predicate/slots are memoised once per step (attention.py:259-274, 294-322, 355-361), the mirror read is a zero-copy slice (:331-344), and the key mask is only materialised when lengths differ -- the gate's b8 advances in lockstep so no mask tensor is ever built. The one nameable residual variable, mirror layout token-major vs head-major, measured 7.27 vs 7.73 ms over 28 layers at equal footprint: the shipped layout is NOT the slower one (-0.45 ms). Deleting ALL of attention still only gives case 1.0518 = index 1.01697."
+  },
+  {
+   "id": "212455-l3-weight-order",
+   "verdict": "REJECTED",
+   "claim": "Weight access order has no legal degree of freedom: up+gate and qkv are already single merged parameters with one bmm each (qwen3.py:96/123, linear.py:116); the layer DAG is sequential so no permutation exists; reuse distance between two touches of the same weight byte is 1.7616 GB (2.3839 GB incl. head) = 26.3x/35.5x the 64 MiB L3, so LRU must miss by construction. Even granting a physically impossible 'one whole 62.9 MB layer falls out of the stream for free': b8 saves 2.046 ms -> index 1.02394; the realistic replay reading (46.50 vs 30.75 GB/s) gives 0.693 ms -> index 1.00228, 4.6x short, and for b1 residency is negative (b1 already runs at 99.4% of the pure-read wall)."
+  },
+  {
+   "id": "212455-l4-arena-vs-rss",
+   "verdict": "REJECTED",
+   "claim": "Peak RSS is not inflated relative to touched bytes in any TLB-relevant way: 2.77 GiB resident of 4.24 GiB VA, and the 1.585 GB gap is un-faulted KV pool (gate b8 touches 40 of 256 blocks = 15.6%). Untouched anonymous pages own no PTE page, no TLB entry and no bandwidth, so deflating them deletes 0 memory operations. The page-table channel over the 2,384,199,680 B weight stream is 582,080 x 4 KiB pages -> 4.66 MB of PTE fetch = 0.195% of the stream, a hard upper bound of 1.00195 on b8; the measured 1.02467 of the registered THP arena is 12x that, i.e. latency not bytes. A layout-only arena without THP is a strict subset of CLOSED_DOORS #9 (1.0177 raw / 1.0103 de-biased) and moves zero bytes per step: expected 1.000."
+  },
+  {
+   "id": "212455-l5-sampler-latent",
+   "verdict": "FINDING",
+   "claim": "Greedy is genuinely allocation-free (temperature=0 short-circuits at sampler.py:165-167, before /temp, top_k, top_p, softmax, multinomial), but the guard that matters is top_p, not temperature: _apply_top_p returns at :83 for top_p=1.0, while ANY one row with top_p<1.0 drags all 8 rows through the full sort at 21 B/elt = 25,525,248 B/step (peak 25 B/elt = 30,387,200 B including the live cumsum; 9,723,904 B of it is int64 indices spent only to invert a permutation). top_k>0 is the same class at 24 B/elt = 29,171,712 B, of which 19,447,808 B is one int64 full-vocab cumsum. Also: the detokeniser is not 'outside the timed region', it is never constructed (detokenizers={} is local to generate(), llm_engine.py:194, while the gate drives add_request/step directly)."
+  },
+  {
+   "id": "212455-l6-noise-rejections",
+   "verdict": "FINDING",
+   "claim": "Rejection census of the archive: of 62 perf-gated rows, 56 are rejections and only 4 accepted (6.5%). 41/56 = 73.2% of rejections land inside the 0.9695-1.0290 null band and NONE is below it; 12/56 = 21.4% were rejected by the bar alone with no corroborating signal. On the 15 same-sha no-op draws, 13 are strictly inside the band, 1 sits on its own max (105009 = 1.0290213, the draw that DEFINED the envelope) and 1 cleared the bar (1.03164) yet was killed by ttft_cv 0.0895; 0 are below. So 'rejected' carries ~0 bits about direction for roughly three of every four measured rejections and should be read as 'unresolved'; the accept yield 4/62 is indistinguishable from the ~5.8 false accepts a pure-noise archive would produce."
+  },
+  {
+   "id": "212455-l7-accuracy-blindspot",
+   "verdict": "VIABLE",
+   "claim": "APPROVED and landed. The 12/12 certificate is structurally batch-1 (check_accuracy.py:133-142 calls generate([one prompt]), so all 192 graded tokens are rows==1) and bench_gate.py:181 only SUMS the b8 case's 128 completion tokens -- no value is ever compared. The widest engine-level batch in the suite was 3 (test_engine_e2e.py:64-74); rows=8 was pinned only at module level (test_linear_layout.py:93/130, test_attention_ragged_decode.py:151-165), where slot mapping, block table, mirror row order and per-row logits gather do not participate. A b8-only value corruption therefore passes 12/12 exact, keeps pytest green, and is certified as a win (b8-only needs 1.03**3 = 1.092727 = 8.617 ms of a 101.5688 ms step). The gate's tolerance side is already tight (run_gate.py:760-768 passes no --allow-approx; check_accuracy.py:172 demands 12/12 exact; A17 refuses mode=approx at check_evidence.py:1904-1906) -- the defect is coverage, not slack. Landed as tests/test_b8_batch_identity.py: 8 identical rows must equal each other and a solo run, 8 distinct prompts must each equal their solo run, and batch 1/2/8 must agree, which puts decode_b1 and decode_b8 -- two of the three perf_index factors -- under a value comparison for the first time."
+  },
+  {
+   "id": "212455-l8-changed-files-protocol",
+   "verdict": "FINDING",
+   "claim": "The A317 sanction is an authoring-time field, not a post-hoc edit: the arm reads no_gate.json's regenerated_artifacts_by_publish (check_evidence.py:19861) and subtracts that set before reporting, while prelease_publish refuses any cycle whose TRACKED ledger row differs from HEAD (append-only, unconditional). So last cycle's after-the-fact repair could never have worked, and the honest fix is to declare the publish-owned paths when the artifact is authored. Repo-wide the field has NO writer at all -- CYCLE_RUNBOOK.md:39584 claims a --published flag fills it, but prelease_publish.py:1450-1457 has no such argument -- so 9 of 106 enrolled rows (8.5%) carry an A317 WARN that no tool can ever clear. A317 itself costs 6.372 s over 106 rows = 60.1 ms/row, 2.13x an entire 2.995 s publication."
+  }
+ ]
+}
