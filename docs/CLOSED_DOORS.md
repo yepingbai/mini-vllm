@@ -194,6 +194,34 @@ ceiling 写成"该 case 比值 / 折算 index"；`*` 表示由实测差值算出
   `tests/test_api_server.py` =
   `6eaf74f25fb79ff5eb32b1ab332a366560d96b096634a6e14149a232860cc09e`
   （141216 时记的 `f1d5aa7d… / 822e9d09…` 不是同一快照，后者在 200 个历史 rev 里零命中）。
+  - **2026-12-16 跟补（124836，形状补全）**：上面两条只修了 usage 的**记账**，没修**键的有无**。开了
+    `stream_options.include_usage` 之后，OpenAI 的形状是「整请求一个 usage chunk + 其余每个 chunk 都带
+    `usage` 键且为 `null`」，而本服务把所有非末 chunk 的这个键**整个省掉**：客户端用 `chunk["usage"]`
+    （而不是 `chunk.get("usage")`）逐帧读就会在第一个 token 上 `KeyError`。更糟的是
+    `tests/test_api_server.py:526` 当时用 `assert all("usage" not in c …)` 把这个缺失**钉成了绿**，
+    而同一个测试的 docstring 写的是「必须符合 OpenAI 形状」——绿测试钉的是它自己声称的反面。
+    修法：`mini_vllm/server/api_server.py:645-647`（completions）与
+    `mini_vllm/server/api_server.py:758-760`（chat 的 `chunk()` 帮助函数）在 `include_usage` 为真时
+    给非末帧补 `"usage": None`；**未开 include_usage 的流一个字节都不变**（键仍然完全不存在），
+    这条由 `tests/test_api_server_stream_usage_null.py:99-109` 单独钉住。
+    原先钉反面的三处断言改成按**值**判断：`tests/test_api_server.py:526-531` 改成
+    `c.get("usage") is None` 且要求键存在；`tests/test_api_server_fatal_stream.py:236`、`:258` 与
+    `:303` 的 `"usage" in event` 改成 `event.get("usage") is not None`——死引擎不许开票，但可以发
+    `null`，语义没有被放松。红测先跑在未改的源码上：新文件的 3 条里 2 条红（chat、completions）
+    + 1 条绿对照（不开 include_usage 时键仍然缺席）。改后
+    `tests/test_api_server_stream_usage_null.py` + `tests/test_api_server.py` = 40 passed；
+    再加 `tests/test_api_server_fatal_stream.py`、`tests/test_api_server_error_envelope.py`、
+    `tests/test_api_server_router_envelope.py`、`tests/test_api_server_gather_abort.py`、
+    `tests/test_api_server_public_paths.py` 共 73 passed。落地后 sha256：
+    `mini_vllm/server/api_server.py` =
+    `c950acd57a710a6e4c612eb503848416bcbfe5ec40675c141e423a8eb0407e0f`、
+    `tests/test_api_server.py` =
+    `3d5680c88af13996c6197567fd317e5e2972b27e560b981032d5df595e864d0e`、
+    `tests/test_api_server_fatal_stream.py` =
+    `ae9745c1fe5a5a13ce4a7556292f3fb5c9e1da8be706befddf301f1bd14bf220`、
+    `tests/test_api_server_stream_usage_null.py` =
+    `b2814df9582c6d8c5d6597984d5c4694ebb591ac45398de075e9d6881cbd6ac5`
+    （上面 142146 记的那对就是历史快照了，别再当成 HEAD 的摘要读）。
   门禁惰性（门禁从不构造 API server）。
 
 - **pre-091641 的 prefill 基准锚点（`132037` 的 1326.672 ms / `231304` 的 1325.240 ms；作废，勿再用作分母）**：
