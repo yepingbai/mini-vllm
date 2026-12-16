@@ -129,10 +129,21 @@ class Sequence:
             # lose ``is_prefill`` entirely and raise on the next pickle.
             self.block_size,
             self.is_prefill,
+            # Identity, not geometry.  ``__setstate__`` never runs ``__init__``,
+            # so the two attributes that only ``__init__`` writes (``:48-49``)
+            # are absent on the far side unless they travel.  Rank>0 reads both
+            # off the *unpickled* object before any tensor work:
+            # ``plan_kv_mirror`` keys its row binding on ``seq_id`` (``:495``,
+            # and ``_take_mirror_row`` pops ``evicted.seq_id``), while
+            # ``_release_finished_mirror_rows`` asks ``seq.is_finished``, which
+            # is ``status``.  Without them the first eager step of a TP worker
+            # dies with AttributeError.
+            self.seq_id,
+            self.status,
         )
 
     def __setstate__(self, state):
-        if len(state) == 6:  # payload from before the geometry was transported
+        if len(state) in (6, 8):  # payload from before identity was transported
             (
                 self.num_tokens,
                 self.num_prompt_tokens,
@@ -140,9 +151,19 @@ class Sequence:
                 self.num_scheduled_tokens,
                 self.block_table,
                 last_state,
-            ) = state
-            self.block_size = Sequence.block_size
-            self.is_prefill = isinstance(last_state, list)
+            ) = state[:6]
+            if len(state) == 8:
+                self.block_size, self.is_prefill = state[6], state[7]
+            else:
+                self.block_size = Sequence.block_size
+                self.is_prefill = isinstance(last_state, list)
+            # Nothing on the wire names this request.  One shm run is one binary,
+            # so these bytes can only come from an older build; mint a local id
+            # and declare the row *unfinished* rather than guessing -- a kept
+            # row is re-validated by ``filled[row] != start`` before it is ever
+            # read, whereas a wrong FINISHED would free it under a live owner.
+            self.seq_id = next(Sequence.counter)
+            self.status = SequenceStatus.WAITING
         else:
             (
                 self.num_tokens,
@@ -153,6 +174,8 @@ class Sequence:
                 last_state,
                 self.block_size,
                 self.is_prefill,
+                self.seq_id,
+                self.status,
             ) = state
         if isinstance(last_state, list):
             self.token_ids = last_state
