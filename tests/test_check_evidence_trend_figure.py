@@ -49,6 +49,69 @@ def _svg(accepted, refused, grid=True, labels=True, ticks=True):
     return "".join(parts)
 
 
+X500, X1K = 276.6, 491.7
+
+
+def _px_short(cycle):
+    """The axis the shipped figure actually draws: ticks labelled 500 and 1k."""
+    return X500 + (cycle - 500.0) * (X1K - X500) / 500.0
+
+
+def _pt_short(cycle, value):
+    return "%.1f,%.1f" % (_px_short(cycle), _py(value))
+
+
+def _svg_short(accepted, refused, tick_labels=("500", "1k")):
+    parts = ['<svg xmlns="http://www.w3.org/2000/svg" width="620" height="360">']
+    parts.append('<line x1="62" y1="%.1f" x2="604" y2="%.1f"/>' % (G0, G0))
+    parts.append('<line x1="62" y1="%.1f" x2="604" y2="%.1f"/>' % (G1, G1))
+    parts.append('<text x="54" y="320.0" text-anchor="end">0</text>')
+    parts.append('<text x="54" y="217.8" text-anchor="end">0.5</text>')
+    for x, label in ((X500, tick_labels[0]), (X1K, tick_labels[1])):
+        parts.append('<text x="%.1f" y="334" text-anchor="middle">%s</text>' % (x, label))
+    parts.append('<polyline points="%s" fill="none"/>' % " ".join(accepted))
+    parts.append('<polyline points="%s" fill="none"/>' % " ".join(refused))
+    parts.append("</svg>")
+    return "".join(parts)
+
+
+def _both_short(tmp_path, accepted, refused, **kw):
+    _dirs(tmp_path)
+    _ledger(tmp_path)
+    _figure(tmp_path, _svg_short(accepted, refused, **kw))
+
+
+def test_shortened_tick_labels_are_read_instead_of_skipped(tmp_path):
+    """The shipped figure labels its axis 500 and 1k; a digits-only parser saw no ticks."""
+    accepted = [_pt_short(1, 1.1), _pt_short(3, 1.05)]
+    refused = [_pt_short(2, 0.95)]
+    _both_short(tmp_path, accepted, refused)
+    rep, counts = _scan(tmp_path)
+    assert rep == []
+    assert counts == [1, 6, 6, 0]
+
+
+def test_a_point_misplotted_under_shortened_ticks_fires(tmp_path):
+    accepted = [_pt_short(250, 1.1), _pt_short(3, 1.05)]
+    refused = [_pt_short(2, 0.95)]
+    _both_short(tmp_path, accepted, refused)
+    rep, counts = _scan(tmp_path)
+    assert counts == [1, 6, 5, 1]
+    assert rep[0]["check"] == "A221-trend-figure"
+    assert "row 000001 cycle is drawn as" in rep[0]["msg"]
+    assert "but the ledger holds 1.0" in rep[0]["msg"]
+
+
+def test_a_tick_label_parser_reads_shortened_numbers():
+    assert ce._a221_row("500") == 500
+    assert ce._a221_row("1k") == 1000
+    assert ce._a221_row("1.5k") == 1500
+    assert ce._a221_row("2M") == 2000000
+    assert ce._a221_row("1,000") == 1000
+    assert ce._a221_row("bogus") is None
+    assert ce._a221_row("") is None
+
+
 def _dirs(tmp_path):
     (tmp_path / "benchmarks" / "ledger").mkdir(parents=True, exist_ok=True)
     (tmp_path / "benchmarks" / "results" / "figs").mkdir(parents=True, exist_ok=True)
