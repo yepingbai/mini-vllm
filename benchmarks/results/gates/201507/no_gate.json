@@ -37,7 +37,7 @@
   "README.md": "770a4471e4ee4ac9cbe57bbf7ab9f14c1a7f2e3644dabfa5d19830d0f11111f1",
   "scripts/check_evidence.py": "7d799c3d1a10f0eaf75955343c32a96c4193d881dc941afdb80180261a3511e0",
   "tests/test_check_evidence_approval.py": "dabcdcaac269b5214b87952197e0dac12d024211507fb745747846446693a9e2",
-  "docs/CYCLE_RUNBOOK.md": "50800e0d0e55692d386ff2e6eb42a9c06b69f5050244b94fc2ad6b71c1bec9b9"
+  "docs/CYCLE_RUNBOOK.md": "c369f2eac4a8ea5bf6ddbdf4fd604126972572b26059242ac92b04d8f27176e5"
  },
  "test_suite": {
   "artifact": "benchmarks/results/gates/201507/pytest.json",
