@@ -233,7 +233,9 @@ def test_fatal_mid_stream_drops_the_usage_chunk_and_done(engine, client, monkeyp
     assert "[DONE]" not in events
     # The finished choice's usage would have been emitted today; a dead engine
     # must not bill a request it could not serve.
-    assert not any(isinstance(event, dict) and "usage" in event for event in events)
+    # The stream may carry `usage: null` on its token chunks (OpenAI shape);
+    # what a dead engine must never do is emit an actual usage *object*.
+    assert not any(isinstance(event, dict) and event.get("usage") is not None for event in events)
 
 
 def test_chat_fatal_mid_stream_drops_the_done(engine, client, monkeypatch):
@@ -255,7 +257,9 @@ def test_chat_fatal_mid_stream_drops_the_done(engine, client, monkeypatch):
     assert events[3]["error"]["type"] == "engine_error"
     assert len(events) == 4
     assert "[DONE]" not in events
-    assert not any(isinstance(event, dict) and "usage" in event for event in events)
+    # The stream may carry `usage: null` on its token chunks (OpenAI shape);
+    # what a dead engine must never do is emit an actual usage *object*.
+    assert not any(isinstance(event, dict) and event.get("usage") is not None for event in events)
 
 
 # --------------------------------------------------------------------------- #
@@ -300,7 +304,7 @@ def test_nonfatal_rejected_candidate_keeps_its_siblings_and_done(engine, client,
     assert [chunk["text"] for chunk in choice_0] == ["w1", ""]
     assert choice_0[-1]["finish_reason"] == "stop"
     # ...the request is still billed exactly once...
-    usage = [event for event in events if isinstance(event, dict) and "usage" in event]
+    usage = [event for event in events if isinstance(event, dict) and event.get("usage") is not None]
     assert len(usage) == 1
     assert usage[0]["usage"] == {"prompt_tokens": 3, "completion_tokens": 2, "total_tokens": 5}
     # ...and only then is the stream terminated normally.

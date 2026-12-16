@@ -632,17 +632,20 @@ def create_app(
                 finish_reason = completion.finish_reason if output.finished else None
                 if not delta and finish_reason is None:
                     continue
-                yield _sse(
-                    {
-                        "id": request_id,
-                        "object": "text_completion",
-                        "created": created,
-                        "model": model_name,
-                        "choices": [
-                            {"text": delta, "index": index, "logprobs": None, "finish_reason": finish_reason}
-                        ],
-                    }
-                )
+                payload = {
+                    "id": request_id,
+                    "object": "text_completion",
+                    "created": created,
+                    "model": model_name,
+                    "choices": [
+                        {"text": delta, "index": index, "logprobs": None, "finish_reason": finish_reason}
+                    ],
+                }
+                if include_usage:
+                    # OpenAI: with include_usage every chunk has a usage field,
+                    # null except on the single trailing whole-request chunk.
+                    payload["usage"] = None
+                yield _sse(payload)
                 if output.finished and include_usage:
                     usages[index] = output.usage
         finally:
@@ -751,6 +754,10 @@ def create_app(
             }
             if usage is not None:
                 payload["usage"] = usage
+            elif include_usage:
+                # OpenAI: with include_usage every chunk has a usage field,
+                # null except on the single trailing whole-request chunk.
+                payload["usage"] = None
             return _sse(payload)
 
         yield chunk(0, {"role": "assistant", "content": ""})

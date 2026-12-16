@@ -523,7 +523,12 @@ def test_chat_stream_usage_matches_non_stream_and_has_no_choice(client):
     assert usage_chunk["choices"] == []
     assert usage_chunk["usage"] == expected
     assert chunks[-1] is usage_chunk
-    assert all("usage" not in c for c in chunks[:-1])
+    # OpenAI shape: the trailing chunk carries the object, every earlier chunk
+    # carries the key with a null value.  (This assertion used to pin the
+    # key's *absence*, which contradicted the docstring above; the completions
+    # and chat payload builders now set ``"usage": None`` under include_usage.)
+    assert all(c.get("usage") is None for c in chunks[:-1])
+    assert all("usage" in c for c in chunks[:-1])
 
     # A single choice gets the same shape (choices == [] on the usage chunk).
     with client.stream(
