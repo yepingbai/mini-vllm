@@ -1,0 +1,76 @@
+{
+  "schema_version": 1,
+  "kind": "measurement_anchor",
+  "run_id": "230832",
+  "cycle": "230832",
+  "branch": "bench-dev-improved-230832-agent1",
+  "base_sha": "5b905199fabf6f811a32ca3918e8fa014db55d57",
+  "question": "Door #10 (torch.compile) claims a 1.006-1.009 ceiling; gates/110009 carries metrics:null so that number has no gate anchor. Is the flag measurable on this host at all?",
+  "method": "benchmarks/bench_gate.py --reps 1, three interleaved pairs; arm 'off' = MINI_VLLM_COMPILE unset, arm 'on' = MINI_VLLM_COMPILE=1; same commit (5b905199) both arms; /tmp/c10/",
+  "environment": {
+    "python_include": "/usr/include/python3.11",
+    "Python_h_present": false,
+    "note": "sysconfig include dir is /usr/include/python3.11 and Python.h is absent there (distro python3-devel not installed); torch inductor's cpp wrapper cannot be built"
+  },
+  "off_arm": {
+    "1": {
+      "tag": "off1",
+      "duration_s": 11.5,
+      "git_commit": "5b905199fabf6f811a32ca3918e8fa014db55d57",
+      "decode_b8_tok_s": 76.642,
+      "decode_b1_tok_s": 14.812,
+      "prefill_512_ttft_p50_ms": 239.3
+    },
+    "2": {
+      "tag": "off2",
+      "duration_s": 24.6,
+      "git_commit": "5b905199fabf6f811a32ca3918e8fa014db55d57",
+      "decode_b8_tok_s": 59.591,
+      "decode_b1_tok_s": 13.365,
+      "prefill_512_ttft_p50_ms": 291.2
+    },
+    "3": {
+      "tag": "off3",
+      "duration_s": 21.8,
+      "git_commit": "5b905199fabf6f811a32ca3918e8fa014db55d57",
+      "decode_b8_tok_s": 61.572,
+      "decode_b1_tok_s": 12.238,
+      "prefill_512_ttft_p50_ms": 564.6
+    }
+  },
+  "on_arm": {
+    "1": {
+      "exit": "crash",
+      "fatal": "torch._inductor.exc.InductorError: CppCompileError",
+      "root_cause": "fatal error: Python.h: No such file or directory",
+      "phase": "model_runner.warmup_model -> torch.compile first call",
+      "wall_s": 29.0,
+      "json_written": false
+    },
+    "2": {
+      "exit": "crash",
+      "fatal": "torch._inductor.exc.InductorError: CppCompileError",
+      "root_cause": "fatal error: Python.h: No such file or directory",
+      "phase": "model_runner.warmup_model -> torch.compile first call",
+      "wall_s": 9.9,
+      "json_written": false
+    },
+    "3": {
+      "exit": "crash",
+      "fatal": "torch._inductor.exc.InductorError: CppCompileError",
+      "root_cause": "fatal error: Python.h: No such file or directory",
+      "phase": "model_runner.warmup_model -> torch.compile first call",
+      "wall_s": 10.8,
+      "json_written": false
+    }
+  },
+  "conclusion": {
+    "compile_flag_executable_on_this_host": false,
+    "on_arm_failures": "3/3",
+    "failure_mode": "InductorError: CppCompileError at the first compiled call inside model_runner.warmup_model",
+    "ratio_computable": false,
+    "why": "No ON arm produced a single timing sample, so there is no compile-on/off ratio to report. The door cannot be re-anchored by measurement here: the opt-in hook is not merely slow, it aborts the process during warmup. Turning it on by default would make the gate crash rather than run.",
+    "reopen_requirement": "Either install the CPython headers for the interpreter torch is built against, or switch the hook to a backend that does not emit C++ (e.g. aot_eager) \u2014 either is a separate proposal; until then door #10 is closed by unavailability, not by a 1.006 number.",
+    "host_load_caveat": "the three OFF arms are 76.64 / 59.59 / 61.57 decode_b8 tok/s (loadavg swung while the eight read-only Workers ran), so the OFF arms are not a baseline either; only the deterministic crash is a result."
+  }
+}

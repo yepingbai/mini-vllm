@@ -1,0 +1,37 @@
+{
+ "passed": 89,
+ "failed": 0,
+ "errors": 0,
+ "skipped": 0,
+ "baseline": 89,
+ "raw": "89 passed in 196.98s",
+ "command": "python -m pytest -q -p no:cacheprovider tests/test_check_evidence.py tests/test_check_evidence_doc_links.py tests/test_check_evidence_document_references.py tests/test_check_evidence_markdown_table.py",
+ "new_tests": [],
+ "note": "doc quartet of record, run after the round's own gate dir was complete and after the runbook section landed; an earlier pre-fix run was 2 failed, 87 passed in 196.52s and is not the record",
+ "published": {
+  "final_head": "5b905199fabf6f811a32ca3918e8fa014db55d57",
+  "final_tree": "e51969f23097b4721d2ad37b8f46e6ce512d9574",
+  "refs_containing": [
+   "refs/heads/bench-dev-improved-193744-agent1",
+   "refs/heads/bench-dev-improved-201507-agent1",
+   "refs/heads/bench-dev-improved-203613-agent1",
+   "refs/heads/bench-dev-improved-205937-agent1",
+   "refs/heads/bench-dev-improved-212455-agent1",
+   "refs/heads/bench-dev-improved-215028-agent1",
+   "refs/heads/bench-dev-improved-222626-agent1",
+   "refs/heads/bench-dev-improved-224155-agent1",
+   "refs/heads/bench-dev-improved-230832-agent1",
+   "refs/heads/prerelease",
+   "refs/remotes/origin/bench-dev-improved-193744-agent1",
+   "refs/remotes/origin/bench-dev-improved-201507-agent1",
+   "refs/remotes/origin/bench-dev-improved-203613-agent1",
+   "refs/remotes/origin/bench-dev-improved-205937-agent1",
+   "refs/remotes/origin/bench-dev-improved-212455-agent1",
+   "refs/remotes/origin/bench-dev-improved-215028-agent1",
+   "refs/remotes/origin/bench-dev-improved-222626-agent1",
+   "refs/remotes/origin/bench-dev-improved-224155-agent1",
+   "refs/remotes/origin/prerelease"
+  ],
+  "contract": "run-tree-sha/1"
+ }
+}

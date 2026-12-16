@@ -1,0 +1,101 @@
+{
+ "cycle": "230832",
+ "run_id": "230832",
+ "filed": [
+  "230832-k1",
+  "230832-k2",
+  "230832-k3",
+  "230832-k4",
+  "230832-k5",
+  "230832-k6",
+  "230832-k7",
+  "230832-k8"
+ ],
+ "lane_count": 8,
+ "branch": "bench-dev-improved-230832-agent1",
+ "base_sha": "5b905199fabf6f811a32ca3918e8fa014db55d57",
+ "proposals": [
+  {
+   "id": "230832-k1",
+   "lane": "scheduling/batching",
+   "verdict": "REJECTED",
+   "ceiling": 1.00008,
+   "hypothesis": "A scheduler/batching change can beat the triple by removing per-step scheduling/admission cost.",
+   "single_variable": "any one of Scheduler._schedule/_schedule_decode/postprocess plus batching knobs (max_num_seqs, max_num_batched_tokens, kvcache blocks)",
+   "expected_effect": "measured scheduler+postprocess = 3.6 us (nseq=1) / 16.1 us (nseq=8) per step, ceiling index 1.00008",
+   "blocking_evidence": "scheduler.py:74-145/:179 timed on synthetic Sequences; batching policy inert at gate shapes (no chunking, no admission cap, no preemption)"
+  },
+  {
+   "id": "230832-k2",
+   "lane": "attention/KV",
+   "verdict": "REJECTED",
+   "ceiling": null,
+   "hypothesis": "b1 single-query attention is the last non-materialization lever.",
+   "single_variable": "replace F.scaled_dot_product_attention in the batch==1 branch with explicit BLAS matmul/softmax/matmul over the contiguous cache view",
+   "expected_effect": "b1 5.43 ms of ~16.7 ms step; halving attention => r_b1 ~1.24, index ~1.075 only if halved; 30% cut => index 1.02",
+   "blocking_evidence": "attention.py:184-205 b1 already zero-copy _cache_view; prefill gather dead at gate shape (model_runner.py:530-532); gates/133419 closed b8 at 1.0901/index 1.0278; no measured faster SDPA variant (0.194 vs 0.285-0.31 ms/layer)"
+  },
+  {
+   "id": "230832-k3",
+   "lane": "linear/matmul",
+   "verdict": "REJECTED",
+   "ceiling": 1.0239,
+   "hypothesis": "the decode panel-bmm kernel's own achieved rate is the only legal single knob left.",
+   "single_variable": "one global panel/layout constant on every 2-D weight (bit-exact)",
+   "expected_effect": "even at unreached walls both cases: cbrt(1.031*1.057*1.000)=1.0290, and that needs two mechanisms; measured single-variable family 1.0239",
+   "blocking_evidence": "CLOSED_DOORS.md:26 (b8 GEMM 70.7% of step at 93-104% of the 139.2 GFLOP/s M=8 platform); CLOSED_DOORS #5 (panel<64 bit-exactness); gates/130009 interleaved A/B head only 1.1963 -> index 1.0085-1.0147"
+  },
+  {
+   "id": "230832-k4",
+   "lane": "memory/residency",
+   "verdict": "REJECTED",
+   "ceiling": 1.0127,
+   "hypothesis": "the per-step non-weight copy traffic is the only deletable volume left.",
+   "single_variable": "delete 100% of the b8 non-weight copy bytes (mirror append + paged scatter + re-layout) as an upper bound",
+   "expected_effect": "72.1 MB/step = 1.026 ms => index 1.0034; analytic worst case 266 MB at 70.3 GB/s = 3.785 ms => r_b8 1.0387 => index 1.0127; the bar needs 8.617 ms off 101.569 ms (606 MB of traffic)",
+   "blocking_evidence": "ledger/011755.json (9.0/72.1 MB copies per b1/b8 step, index 1.0199 pessimistic / 1.0042 at the wall); ledger/074008.json THP 1.02399 is the best memory reading ever taken and is closed"
+  },
+  {
+   "id": "230832-k5",
+   "lane": "tokenizer/sampling",
+   "verdict": "REJECTED",
+   "ceiling": 1.0026,
+   "hypothesis": "greedy argmax is the only multi-hundred-microsecond item on the sampling surface.",
+   "single_variable": "replace logits.argmax with a cheaper greedy reduction",
+   "expected_effect": "delete 100% of sampler+schedule+postprocess: index <= 1.0026 (argmax 0.255 ms of a ~101 ms b8 step)",
+   "blocking_evidence": "llm_engine.py:144-167 (step has zero tokenizer calls); bench_gate.py:143-168 (timer covers engine.step() only); detokenizer 0.0166 ms lives outside the timed region, so the 0.097 ms price item is void"
+  },
+  {
+   "id": "230832-k6",
+   "lane": "benchmark methodology (door #10 anchor)",
+   "verdict": "PROPOSE",
+   "ceiling": null,
+   "hypothesis": "Door #10 (torch.compile via MINI_VLLM_COMPILE=1, platform.py:116-132, 10 @maybe_compile sites) has no measurement anchor: 1.006-1.009 is unsupported by its own gate dir (gates/110009 is a no_gate.json with metrics:null and zero occurrences of 'compile'), and its cited support gates/115006 is itself a no_gate.json claiming ~1.017.",
+   "single_variable": "presence of MINI_VLLM_COMPILE=1 in the leg process environment (compile_enabled() -> torch.compile at all 10 @maybe_compile sites) vs env -u MINI_VLLM_COMPILE; same commit, same --repo ., same --threads 8, same case set",
+   "expected_effect": "per-case ratios 0.98-1.02, pooled index ~1.005 with 95% CI ~0.99-1.02, i.e. bounded below 1.03; the plan's own abort rules say an aborted leg is evidence against the door, not a retry",
+   "blocking_evidence": "gates/110009/no_gate.json (kind=no_gate, metrics:null, zero 'compile'); gates/115006/no_gate.json also no_gate; platform.py:116-132 the opt-in hook",
+   "test_plan": "alternating single-process legs, 5 pairs (ABBA at pair level), one bench_gate.py process per leg, reps 3, cache primed once into TORCHINDUCTOR_CACHE_DIR=/tmp/d10/ti; hard stop at 7 min; do not run --accuracy unless the pooled index > 1.02",
+   "executed": "TL ran the prime leg first (the plan's own gate on feasibility). It aborted 3/3 with InductorError: CppCompileError -> Python.h missing, so per the plan's rule 2 the measure is 'unmeasurable on this host' and no pair was spent. See gates/230832/compile_anchor.json."
+  },
+  {
+   "id": "230832-k7",
+   "lane": "correctness/evidence",
+   "verdict": "REJECTED",
+   "ceiling": null,
+   "hypothesis": "the mirror-append erratum and the unanchored-door inventory can be pinned to on-disk truth.",
+   "single_variable": "none (read-only evidence audit)",
+   "expected_effect": "0 on perf_index; found: #10 anchored to prose only, #1's 1.0162 sourced only from a no_gate abstention, #14's patch still does not apply (git apply --check exit 1), #3/#4/#7/#11 ceilings quoted from ledger rows with no gate dir",
+   "blocking_evidence": "gates/045851 proposals.json:27 ('2.643 ms/step append; ceiling 1.0162') inside a kind=no_gate round with perf_index 1.0"
+  },
+  {
+   "id": "230832-k8",
+   "lane": "release engineering",
+   "verdict": "REJECTED",
+   "ceiling": 1.0253,
+   "hypothesis": "a build/runtime-config knob can reach the bar.",
+   "single_variable": "THP on the resident weight+KV region (the strongest remaining config knob)",
+   "expected_effect": "THP best case 1.024-1.0253 => index ~1.015-1.018; pure host knobs 1.005-1.009",
+   "blocking_evidence": "pyproject.toml has no native extension (empty compiler-flag surface); ledger/074008 THP 1.02399 gated; RELEASE_STANDARD.md:220; branch hygiene at 230832: 1316 bench-dev-improved-* branches, 1120 unlanded commits"
+  }
+ ]
+}

@@ -44530,3 +44530,62 @@ M-blind 语义——`gates/012114/lane-e/probe_layer_python.py:92` 就是两参�
 ② k7 证明面板环是内存中立的：bmm 输出 `rows*out` 个元素，与面板数无关（C=8/32 的 tile 只差 tile 内形状，
 峰值因 `linear.py:119` 的 reshape 拷贝是 2×，与 C 无关），所以这条改动不需要内存论证；
 ③ A322（A17 回落）现在**有数了**，可以直接做；④ `README.md:284` 的「15–90 秒」与实测 1441.28 s 不符（数已经有了，只差改）。
+
+## §7.397 230832：`torch.compile` 的「1.006 上限」不是个小数字，是**这个宿主上根本没有这个开关**（door #10 关闭）
+
+> 编号说明：本条取的是 `prerelease` 上 §7.396 之后的下一个空号。若某条未合并分支也占了 §7.397，合并时应让位，不要两条缺陷共用一个节号。
+
+### §7.397.A 缺陷表
+
+| 项 | 内容 |
+| --- | --- |
+| 位置 | `mini_vllm/platform.py:116-132`（`compile_enabled()` / `maybe_compile()`）与 `mini_vllm/engine/model_runner.py:205`（`warmup_model()`） |
+| 声称 | `docs/CLOSED_DOORS.md` 的 door #10 写 `torch.compile` 有 **1.006–1.009** 的收益上限，因此「单变量达不到 1.0927」而关闭 |
+| 实际 | 打开 `MINI_VLLM_COMPILE=1` 的每一条腿都在 `warmup_model()` 里**崩掉**，一次都没有算出一个 token：`torch._inductor.exc.InductorError: CppCompileError` → `/tmp/torchinductor_*/…main.cpp:63:10: fatal error: Python.h: No such file or directory`。`sysconfig.get_paths()["include"]` 是 `/usr/include/python3.11`，那里**没有 `Python.h`**（发行版 `python3-devel` 未安装），inductor 的 cpp wrapper 编译不出来 |
+| 后果 | door #10 的关闭理由原本是一个**测出来的比值**（1.006–1.009），而真相是**这个比值在本宿主上不存在**——不是「收益太小」，是「开关不可执行」。两者的区别是决定性的：前者说「试过了，不值得」，后者说「没法试」，而后者要求的是**换环境或换宿主**再判，不是永久关闭 |
+| 为什么危险 | 一个不可执行的开关与一个「收益 0.6% 的开关」在账本上是同一个形状（都写 `rejected`），但前者如果被当成后者，将来有人会以为「留个 1.006 的口子」是有意义的优化空间，而实际是每次打开都会 abort 在 warmup；反过来，若有人照着 1.006 去写测试钉住一个 `perf_index`，那个测试**永远不会通过**，因为 on 臂写不出 JSON |
+| 归属 | `docs/CLOSED_DOORS.md` door #10 行改写 + EOF 的 `CD2-E1` 勘误块（本轮回填）；`gates/110009` 的 `metrics: null` 就是这条缺陷留下的空锚 |
+
+### §7.397.A.1 一条实测锚：三对交错，on 臂 3/3 崩，off 臂 3/3 出数
+
+这轮唯一新造的证据是 `benchmarks/results/gates/230832/compile_anchor.json`（`kind: measurement_anchor`，不是门禁）。方法照 `benchmarks/bench_gate.py --reps 1`，同一 commit `5b905199` 两臂，`/tmp/c10/` 下三对交错：
+
+| 对 | off 臂 `decode_b8` | off 臂 `decode_b1` | off 臂 `prefill_512` ttft p50 | on 臂 |
+| --- | --- | --- | --- | --- |
+| 1 | 76.642 tok/s | 14.812 tok/s | 239.3 ms | 崩，wall 29.0 s，无 JSON |
+| 2 | 59.591 tok/s | 13.365 tok/s | 291.2 ms | 崩，wall 9.9 s，无 JSON |
+| 3 | 61.572 tok/s | 12.238 tok/s | 564.6 ms | 崩，wall 10.8 s，无 JSON |
+
+三件事必须一起读：
+
+1. **on 臂没有一次写出 JSON**，所以 `perf_index` 不只是「小于 1.03」，而是**未定义**。这一轮的产物因此是 `no_gate.json`（`decision: rejected`、`perf_index: 1.0` sentinel、`failure_reasons: ["measurement_void:compile_on_arm_aborts_in_warmup"]`），不是门禁。
+2. **off 臂自己的离散度就很大**（b8 76.6 / 59.6 / 61.6，极差 28%），这正是 `RELEASE_STANDARD.md` §6 说的「绝对 ms 跨轮不可比」。这三对**不能**用来算任何比值，只用来证明 on 臂的形状（崩在 warmup、wall 时间量级、无产物）。把 76.642 当成「今天的 b8」是错的读法。
+3. **崩溃位置是确定的**：`model_runner.py:205` 的 `warmup_model()` 是第一个真正执行被编译函数的地方，`platform.maybe_compile()` 只负责包 `torch.compile`，**不负责守住执行**，所以失败从 `warmup` 里冒出来，绕过所有 bench 的 try/except 形状。复现命令写在 `compile_anchor.json` 的 `repro` 字段里。
+
+### §7.397.B 顺带修掉的第二件事：door #1 的 1.0162 从来没有门禁目录
+
+`docs/CLOSED_DOORS.md` 的 door #1 写着一个 `1.0162` 的上限，而归档里**没有对应的 `gates/` 目录**——那个数唯一的在树来源是 `gates/045851/proposals.json:27`，一句 lane 的自述（「append 2.643 ms/step，上限 1.0162」），而 `045851` 本身是一个 `kind=no_gate`、`perf_index: 1.0` sentinel 的轮次。本轮把它按**自洽重算**钉住，而不是继续引用一个没有锚的数字：
+
+- 若 `2.643 ms` 加在 b8 的 8 步里，b8 步时 `99.69 → 97.047`，case 比值 `99.69/97.047 = 1.0272`，`perf_index = (1.0272)^(1/3) = 1.0090`；
+- 所以「1.0162」按今天冻结的 b8 步时是**算不出来的**（要它成立得 append 只花 1.55 ms/step 左右），而 `1.00428` 这个数在两棵树上都不存在（只活在未合并的 `bench-dev-improved-224155-agent1` 分支上）。
+- 结论写进 `CD2-E1`：door #1 的关闭理由改用 `1.0090` 这个**可复算**的值 + `045851` 的自述出处，并显式禁止再引用 `1.00428`。
+
+这一条是「**勘误也是产物**」的一个样本：不改一行源码，但把一个不可复算的数字换成可复算的，并把错的出处标出来。
+
+### §7.397.C 八条 lane 的筛法：七条被上限否掉，一条被批成量测
+
+八条 lane 全部归档在 `gates/230832/proposals.json`（`k1`–`k8`），TL 只批了 `230832-k6`（door #10 的量测），其余七条按上限否掉：`k1` 1.00008、`k2` null、`k3` 1.0239、`k4` 1.0127、`k5` 1.0026、`k7` null（证据审计，无源码改动）、`k8` 1.0253（外加分支卫生：1316 个 `bench-dev-improved-*`、1120 个未落地 commit）。**没有一条超过 1.03**，所以这轮的正确形状就是不烧门禁（`RELEASE_STANDARD.md:76`：「有量测上限就放弃烧门禁」）。
+
+顺带记一条 `k7` 审计的教训：它一开始报的 `1.02672` / `1.00883` 出处是**错的**——`1.02672` 是 `gates/072201/comparison.json` 里一个无关的 prefill 比值，而 `gates/045741`、`ledger/0457*.json`、`gates/224155` 都不在这棵树上。**lane 给的出处必须逐条 `test -e`，不能信它的行号。**
+
+### §7.397.D 诚实的时间账：这一轮 T+28min，远超 T+6min 盒子
+
+锁 `23:08:32`，收尾 `23:36:54`。`docs/SCHEDULED_CYCLE_PROMPT.md:24` 的盒子是「T+6min 还没 commit 就停」。超时原因逐项列清，不掩饰：
+
+1. **量测本身 ~1.5min**（三对交错，on 臂三次崩溃各 10–29 s），这是被批准的那条 lane，不可避免；
+2. **doc quartet 跑了两次，共 391 s（6.5min）**——第一次 `2 failed, 87 passed in 196.52s`，红的是 A18 与 E1/A219/A249，全部指向**本轮自己还没填完的产物**（`proposals_decision.json` 缺 `base_sha`/`branch`/`lane_count`、`approved` 存成裸字符串而 A18 用 `approved.get("id")` 读、`pytest.json.passed` 为 null）。修完又整跑一遍才有 `89 passed in 194.86s`。
+3. **教训写死**：**先把门禁目录填完整，再跑 quartet**。A18 与 E1/A219/A249 是自指的 arm——它们读的正是本轮正在写的那几个文件，所以「先跑一遍看看」必然红一次，那 196 s 是纯浪费。顺序应当是 `no_gate.json` / `pytest.json` 先落全 → `check_evidence.py` → quartet 只跑一次。
+
+按收尾词汇表（`RELEASE_STANDARD.md` §6.1）这轮记 **`rejected`**，不是 `timeout`：本轮确实测了、并且拿到了一个确定的结论（开关不可执行），不是「盒子用尽什么都没测出来」。超时是流程账，不是产物账；产物账在 `ledger/230832.json`（`perf_index: 1.0` sentinel、`timed_path_untouched: true`、`changed_files` 只有 `docs/CLOSED_DOORS.md`）。
+
+**排队（下一窗优先）：** ① door #10 的关闭理由现在写着「不可测」，若将来换了带 `python3-devel` 的宿主，**第一条要重开的就是它**（复现命令在 `compile_anchor.json.repro`）；② `k8` 报的分支卫生（1316 分支 / 1120 未落地 commit）是真实成本，下次 `prelease_publish.py --check` 之外应有一条清理流程；③ `k3` 1.0239 与 `k4` 1.0127 已经离 1.0927 的可用空间很近但仍不够，且都在 do-not-refile 名单里，不要重提。

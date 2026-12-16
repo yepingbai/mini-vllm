@@ -1,0 +1,57 @@
+{
+ "cycle": "230832",
+ "run_id": "230832",
+ "filed": [
+  "230832-k1",
+  "230832-k2",
+  "230832-k3",
+  "230832-k4",
+  "230832-k5",
+  "230832-k6",
+  "230832-k7",
+  "230832-k8"
+ ],
+ "approved": {
+  "id": "230832-k6",
+  "approval": "APPROVED:230832-k6"
+ },
+ "approval": "APPROVED:230832-k6",
+ "reason": "Only one lane survived screening, and it is a measurement lane: every perf lane returned a ceiling below 1.03 (1.00008 / 1.0253 / 1.0239 / 1.0127 / 1.0026 / n-a). The one thing the archive does not have is an anchor for door #10, whose 1.006-1.009 ceiling sits in prose while its source gates/110009 carries metrics:null. A measurement costs three interleaved pairs instead of a six-minute gate and either produces a ratio or proves the flag cannot run.",
+ "rejected": [
+  {
+   "id": "230832-k1",
+   "why": "ceiling 1.00008 < 1.03 or not a perf variable"
+  },
+  {
+   "id": "230832-k2",
+   "why": "ceiling None < 1.03 or not a perf variable"
+  },
+  {
+   "id": "230832-k3",
+   "why": "ceiling 1.0239 < 1.03 or not a perf variable"
+  },
+  {
+   "id": "230832-k4",
+   "why": "ceiling 1.0127 < 1.03 or not a perf variable"
+  },
+  {
+   "id": "230832-k5",
+   "why": "ceiling 1.0026 < 1.03 or not a perf variable"
+  },
+  {
+   "id": "230832-k7",
+   "why": "ceiling None < 1.03 or not a perf variable"
+  },
+  {
+   "id": "230832-k8",
+   "why": "ceiling 1.0253 < 1.03 or not a perf variable"
+  }
+ ],
+ "timed_path_untouched": true,
+ "executed": "prime leg of the approved design aborted 3/3 (CppCompileError, Python.h absent), which the design itself classifies as evidence against the door; no gate was burned and no pair was spent",
+ "outcome": "door #10 cannot be measured on this host: MINI_VLLM_COMPILE=1 aborts warmup, so no compile-on/off ratio exists; the 1.006-1.009 prose ceiling is retired by unavailability",
+ "base_sha": "5b905199fabf6f811a32ca3918e8fa014db55d57",
+ "branch": "bench-dev-improved-230832-agent1",
+ "lane_count": 8,
+ "proposals_record": "benchmarks/results/gates/230832/proposals.json"
+}

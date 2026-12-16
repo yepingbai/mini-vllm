@@ -1,0 +1,74 @@
+{
+ "cycle": "230832",
+ "run_id": "230832",
+ "kind": "no_gate",
+ "branch": "bench-dev-improved-230832-agent1",
+ "base_sha": "5b905199fabf6f811a32ca3918e8fa014db55d57",
+ "approved_proposal": "230832-k6",
+ "decision": "rejected",
+ "passed": false,
+ "perf_index": 1.0,
+ "b8_tok_s": 78.7643590802359,
+ "b8_basis": "unchanged; the accepted v011 level = benchmarks/results/versions/v011/manifest.json cases.decode_b8.candidate (78.7643590802359 tok/s). No gate and no accuracy pass were run this cycle, so this is the frozen level, not a reading.",
+ "one_variable": "Whether door #10's opt-in torch.compile flag (MINI_VLLM_COMPILE=1, mini_vllm/platform.py:116-132, 10 @maybe_compile sites) can be measured at all: the archive's 1.006-1.009 ceiling for it sits in prose while its own source gates/110009 carries metrics:null and never mentions compile. The approved lane was a measurement, not a code change: same commit, same bench_gate.py, MINI_VLLM_COMPILE set vs unset, alternating processes.",
+ "reason": "measurement-only round: the approved lane's own feasibility gate (one compile-on leg) aborted 3/3 in warmup with InductorError: CppCompileError -> Python.h missing under /usr/include/python3.11, so no compile-on/off ratio exists to report and no gate was burned; 7/8 lanes returned measured or arithmetic ceilings below 1.03 (1.00008 scheduler, 1.0239 linear, 1.0253 THP, 1.0127 memory, 1.0026 sampling) and door #10 is now closed by unavailability instead of by prose",
+ "changed_files": [
+  "docs/CLOSED_DOORS.md",
+  "benchmarks/results/gates/230832/proposals.json",
+  "benchmarks/results/gates/230832/proposals_decision.json",
+  "benchmarks/results/gates/230832/compile_anchor.json",
+  "benchmarks/results/gates/230832/no_gate.json",
+  "benchmarks/results/gates/230832/pytest.json"
+ ],
+ "timed_path_untouched": true,
+ "timed_path_proof": [
+  "git diff --stat 5b905199 -- mini_vllm/ prints nothing: no source file changed this cycle (the only edit is docs/CLOSED_DOORS.md)",
+  "git diff --stat 5b905199 -- benchmarks/bench_gate.py scripts/run_gate.py benchmarks/check_accuracy.py benchmarks/golden/ prints nothing: harness, thresholds and golden data untouched",
+  "the compile flag was only ever passed as an environment variable to a throwaway bench_gate process writing into /tmp/c10; the repository default (platform.compile_enabled() returns torch.cuda.is_available() on CPU) is unchanged"
+ ],
+ "defect_provenance": {
+  "door": "#10 torch.compile / whole-graph fusion",
+  "prior_claim": "1.006-1.009 ceiling, justified by >=28 graph breaks per step",
+  "why_it_had_no_anchor": "gates/110009/no_gate.json is kind=no_gate with metrics:null and no occurrence of 'compile'; gates/115006/no_gate.json is also a no_gate round; the graph-break justification was removed when attention.py:296-304 started memoising tolist()/item() per step",
+  "what_replaces_it": "gates/230832/compile_anchor.json: 3 interleaved pairs, on-arm 3/3 aborted at the first compiled call, 0 timing samples; Path('/usr/include/python3.11/Python.h').exists() is False"
+ },
+ "correctness_evidence": "no source change, so no new behaviour to pin; the frozen tokenizer/golden hashes were not touched and bench_gate's tokenizer hash guard was satisfied on all three off-arm legs",
+ "test_suite": {
+  "passed": 89,
+  "failed": 0,
+  "errors": 0,
+  "skipped": 0,
+  "baseline": 89,
+  "raw": "89 passed in 196.98s",
+  "artifact": "benchmarks/results/gates/230832/pytest.json",
+  "command": "python -m pytest -q -p no:cacheprovider tests/test_check_evidence.py tests/test_check_evidence_doc_links.py tests/test_check_evidence_document_references.py tests/test_check_evidence_markdown_table.py",
+  "note": "doc quartet of record (tests/test_check_evidence*.py); green after filling this round's own artifacts"
+ },
+ "main_touched": false,
+ "failure_reasons": [
+  "measurement_void:compile_on_arm_aborts_in_warmup"
+ ],
+ "proposals": {
+  "filed": [
+   "230832-k1",
+   "230832-k2",
+   "230832-k3",
+   "230832-k4",
+   "230832-k5",
+   "230832-k6",
+   "230832-k7",
+   "230832-k8"
+  ],
+  "approved": "230832-k6",
+  "lane_count": 8,
+  "record": "benchmarks/results/gates/230832/proposals_decision.json",
+  "decision_record": "benchmarks/results/gates/230832/proposals_decision.json"
+ },
+ "deferred_findings": [
+  "door #10 stays closed but its stated reason changes: not 'compile is only worth 1.006-1.009' but 'the flag aborts warmup on this host'. Reopening needs CPython headers for the interpreter torch is built against, or a backend that emits no C++ (aot_eager); either is a separate proposal",
+  "door #1's 1.0162 mirror-append ceiling still has no gate dir on this tree: its only source is the 045851 no_gate abstention (2.643 ms/step, perf_index 1.0 sentinel); self-consistent re-derivation from that round's own numbers is 99.69/(99.69-2.643)=1.0272 case ratio -> index 1.0090. Recorded as CD2-E1 in docs/CLOSED_DOORS.md; the ceiling cell is NOT changed (rule: arithmetic/wording corrections do not reopen a door)",
+  "door #14's stored patch still does not apply: git apply --check benchmarks/results/gates/192001/candidate_dispatch_merge.patch exits 1 on layernorm.py:21 and qwen3.py:64",
+  "branch hygiene at 230832: 1316 bench-dev-improved-* branches and 1120 unlanded commits relative to prerelease (k8), which RELEASE_STANDARD.md:317 requires to be accounted for",
+  "the detokenizer 0.097 ms price item is void: IncrementalDetokenizer is only built in LLMEngine.generate (llm_engine.py:194-252) and in async streaming, both outside bench_gate.py's timed region (bench_gate.py:143-168), and its measured 0.0166 ms/step is likewise worth 0"
+ ]
+}
