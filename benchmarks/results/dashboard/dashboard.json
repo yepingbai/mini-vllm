@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-16T18:29:16+0800",
+ "generated_at": "2026-12-16T19:22:38+0800",
  "git": {
-  "branch": "bench-dev-improved-181245-agent1",
-  "head_sha": "5f7064a8",
-  "head_subject": "chore(cycle): 181245 ledger row, gate evidence and runbook §7.448"
+  "branch": "bench-dev-improved-183513-agent1",
+  "head_sha": "316fd114",
+  "head_subject": "docs(runbook): record 183513's audit, quartet and the full-suite red as sequencing"
  },
  "summary": {
-  "cycles": 1277,
+  "cycles": 1278,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 1.0995477010754384,
@@ -15335,6 +15335,18 @@
    "n": 1277,
    "run_id": "181245",
    "created_at": "2026-12-16T18:24:00+08:00",
+   "decision": "rejected",
+   "perf_index": null,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 1278,
+   "run_id": "183513",
+   "created_at": "2026-12-16T18:58:00+08:00",
    "decision": "rejected",
    "perf_index": null,
    "cumulative": 2.8371683108159402,

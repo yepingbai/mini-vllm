@@ -436,6 +436,34 @@ def test_headline_itl_is_the_minimum_batch1_row():
     findings = mr.measured_findings([slow, fast], hw=HW, env=ENV)
     assert "56 ms" in findings["R1"], findings["R1"]
 
+    # ...and a reader must be able to recompute it from a cell on the page.
+    # The bullet is the number the page leads with, but until now the scenario
+    # table that produced it (S3) printed no ITL column, so the nearest checked
+    # value was a different scenario's 59.38 ms -- 5.1% away, and nothing failed.
+    # Pin the table cell equal to the headline.
+    section = report.split("S3 输入长度扫描", 1)[1].split("\n## ", 1)[0]
+    lines = section.splitlines()
+    header = next(i for i, l in enumerate(lines) if l.startswith("| L_in |"))
+    cols = [c.strip() for c in lines[header].strip("|").split("|")]
+    assert "ITL p50 (ms)" in cols, lines[header]
+    itl_col, len_col = cols.index("ITL p50 (ms)"), cols.index("L_in")
+    published = None
+    for line in lines[header + 2:]:
+        if not line.startswith("|"):
+            continue
+        cells = [c.strip() for c in line.strip("|").split("|")]
+        if cells[len_col] == str(fast["prompt_len"]):
+            published = float(cells[itl_col].replace(",", ""))
+            break
+    assert published is not None, "no S3 row for L_in=%s" % fast["prompt_len"]
+    headline = float(re.search(r"`([\d,.]+) ms`", bullet).group(1).replace(",", ""))
+    assert abs(published - headline) <= 0.01, (published, headline, bullet)
+
+    # A cell alone is not enough: without naming the row, the same number is
+    # printed by three S3 rows of different L_in and the reader still cannot
+    # tell which one 最快 refers to.
+    assert "S3 / L=128 / 16 线程" in bullet, bullet
+
 
 def test_render_report_includes_scenario_tables():
     rows = [
