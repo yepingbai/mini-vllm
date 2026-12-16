@@ -27182,7 +27182,7 @@ def check_version_readme_identity(rep, paths, vid_counts=None):
         try:
             with open(readme, encoding="utf-8") as f:
                 text = f.read()
-        except OSError:
+        except (OSError, ValueError):
             continue
         try:
             with open(man_path, encoding="utf-8") as f:
@@ -27463,7 +27463,7 @@ def check_version_readme_quotes(rep, paths, rquot_counts=None):
         try:
             with open(readme, encoding="utf-8") as f:
                 text = f.read()
-        except OSError:
+        except (OSError, ValueError):
             continue
         try:
             with open(man_path, encoding="utf-8") as f:

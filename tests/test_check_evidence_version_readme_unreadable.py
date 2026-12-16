@@ -57,3 +57,27 @@ def test_a_readme_that_is_not_utf8_is_a_finding_not_a_crash(tmp_path):
 
     assert [r["check"] for r in rep] == ["A40-version-readme-unreadable"]
     assert counts == [0, 0, 0, 1]
+
+
+def test_the_advisory_readme_arms_survive_an_undecodable_readme(tmp_path):
+    """A215/A218 must skip the unreadable bundle, not abort the whole audit.
+
+    ``run()`` dispatches these two arms (A215 at ``check_version_readme_quotes``,
+    A218 at ``check_version_readme_identity``) after A40 has already recorded the
+    unreadable finding.  Both opened ``README.md`` as UTF-8 under a bare
+    ``except OSError:``, so invalid UTF-8 raised ``UnicodeDecodeError`` out of
+    ``run()`` -- there is no ``try`` around the arm list -- and the operator lost
+    every ERROR recorded so far, the ``RESULT:`` line and the exit code.  A40's
+    closure is the precedent: a subject the audit cannot read is a finding, and
+    here the finding is already made, so these arms skip.
+    """
+    base, paths = t._tree(tmp_path)
+    _versions_dir(base).joinpath("README.md").write_bytes(b"\xff\xfe# mini-vllm v001 \x00bad")
+    rep, vid, rquot = [], [], []
+
+    ce.check_version_readme_identity(rep, paths, vid)
+    ce.check_version_readme_quotes(rep, paths, rquot)
+
+    assert [r["check"] for r in rep if r["level"] == "ERROR"] == []
+    assert vid == [0, 0, 0, 0]
+    assert rquot == [0, 0, 0, 0]
