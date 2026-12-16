@@ -1,0 +1,129 @@
+{
+ "cycle": "003052",
+ "run_id": "003052",
+ "kind": "no_gate",
+ "branch": "bench-dev-improved-003052-agent1",
+ "base_sha": "7122d974bd784cf4b5fa252dc1c89845453155ae",
+ "approved_proposal": "003052-p8 -- A221 trend-figure x-axis calibration repair, carried from 001801-p8 and approved as this round's single variable",
+ "decision": "rejected",
+ "passed": false,
+ "perf_index": 1.0,
+ "b8_tok_s": 78.7643590802359,
+ "b8_basis": "not measured this cycle: no engine file, no gate file, no golden case and no timing harness changed. 78.7643590802359 is v011's frozen decode_b8 (ledger row 033005), quoted so the row has a b8 column, not as a result of this round.",
+ "one_variable": "A221 x-axis calibration inside check_trend_figure_points: _A221_XLBL captures the label text instead of bare digits, a new _a221_row() parses 500/1k/1.5k/2M/1,000, and the hardcoded (200,600) anchors become 'skip unparseable ticks, require >=2 distinct cycles, interpolate between the min and max parsed tick'. Claim set, 0.002/0.3 tolerances, WARN level, A221 wording and the value axis are unchanged.",
+ "reason": "evidence-arm repair, not a performance change: the bar needs one case at 1.0927x (8.619 ms off b8) and all seven perf lanes self-priced below it (max p2 1.0541), so the TL approved the only admissible variable -- the carried A221 repair -- which sits on no timing path. The repair restores a dead arm: before it the shipped figure parsed 0 ticks, returned early, and the summary printed '0 figure(s) read' forever; after it 1 figure is read and 24 claims are compared, 22 matching and 2 not.",
+ "changed_files": [
+  "benchmarks/ledger/003052.json",
+  "benchmarks/results/gates/003052/no_gate.json",
+  "benchmarks/results/gates/003052/proposals.json",
+  "benchmarks/results/gates/003052/proposals_decision.json",
+  "benchmarks/results/gates/003052/pytest.json",
+  "benchmarks/results/gates/003052/lane_p1.json",
+  "benchmarks/results/gates/003052/lane_p2.json",
+  "benchmarks/results/gates/003052/lane_p3.json",
+  "benchmarks/results/gates/003052/lane_p4.json",
+  "benchmarks/results/gates/003052/lane_p5.json",
+  "benchmarks/results/gates/003052/lane_p6.json",
+  "benchmarks/results/gates/003052/lane_p7.json",
+  "benchmarks/results/gates/003052/lane_p8.json",
+  "scripts/check_evidence.py",
+  "tests/test_check_evidence_trend_figure.py",
+  "benchmarks/results/figs/perf_trend.svg",
+  "benchmarks/results/PERF_TREND.md",
+  "benchmarks/results/GATE_REGISTRY.md",
+  "benchmarks/results/gate_registry.json",
+  "benchmarks/results/dashboard/dashboard.json",
+  "benchmarks/results/dashboard/index.html",
+  "benchmarks/results/dashboard/live.html",
+  "benchmarks/results/dashboard/live-cycles-data.js",
+  "benchmarks/results/dashboard/ledger-index.json",
+  "docs/CYCLE_RUNBOOK.md"
+ ],
+ "timed_path_untouched": true,
+ "timed_path_proof": [
+  "git diff --stat 7122d974 -- mini_vllm/ prints nothing: no source file changed this cycle",
+  "git diff --stat 7122d974 -- benchmarks/bench_gate.py scripts/run_gate.py benchmarks/check_accuracy.py benchmarks/golden/ prints nothing: harness, thresholds and golden data untouched",
+  "git diff --stat 7122d974 -- scripts/ prints one file: scripts/check_evidence.py | 45 +++++--- (39 insertions, 6 deletions). That is the approved evidence-arm variable itself: check_evidence.py is the auditor, not the benchmark. It is imported at scripts/run_gate.py:228 (lazily, into the gate wrapper) and at scripts/prelease_publish.py:63 (publish flow); `grep -rn check_evidence --include=*.py mini_vllm/ benchmarks/` prints nothing, so no forward pass, no bench_gate.py run and no accuracy run can reach the touched lines, and every line changed is inside check_trend_figure_points or its two module-level regexes. NOTE: this deliberately contradicts 001801/no_gate.json's carried sentence 'git diff --stat 5b905199 -- scripts/ prints nothing'. That sentence was true for 001801, which only carried the repair; 003052 landed it, so the same sentence here would be false. The 001801 artifact is left as written rather than retro-edited, because it records what that round actually did."
+ ],
+ "defect_provenance": [],
+ "correctness_evidence": "the red-first pair is reproducible against the base commit: with `git show 7122d974:scripts/check_evidence.py` loaded as /tmp/ce_old.py, the same two 500/1k fixtures produce counts [0,0,0,0] and zero findings (the dead arm), while the changed tree produces [1,6,6,0] for the clean fixture and [1,6,5,1] plus an A221-trend-figure finding for the misplaced point. tests/test_check_evidence_trend_figure.py: 16 passed (13 pre-existing assertions unchanged plus 3 new). Full-tree audit, three measurements in order: (1) before prelease_publish, `python scripts/check_evidence.py` -> 1 figure read, 24 claims compared, 22 plotted, 2 not (A221 WARN on rows 011820 and 040006), ERRORS 0, WARNINGS 538, RESULT PASS; (2) after publish re-rendered benchmarks/results/figs/perf_trend.svg from the ledger, the same audit -> 24 of 24 plotted, 0 not, i.e. the two drift reports were the shipped figure lagging rows the ledger already held; (3) after back-filling pytest.json with the real quartet line the audit settles at 1 figure / 24 claims / 24 plotted / 0 not, WARNINGS 538, and the only ERROR is A44 gate_registry-digest-drift, which is the publish ordering artefact described below.",
+ "new_findings_this_round": [
+  {
+   "id": "003052-A221-freshness",
+   "level": "WARN then clear",
+   "what": "Unfreezing the arm first reported 2 problems -- row 011820 drawn as 2.6 cycle vs ledger 3.0 and row 040006 drawn as 10.62 vs 11.0 -- then reported 0 problems after prelease_publish re-rendered benchmarks/results/figs/perf_trend.svg from the current ledger.",
+   "triage": "the dead arm had been hiding a stale render, not a broken one. Both readings are real and are recorded rather than reconciled away: before the re-render 003052-p6 showed all 1184 plotted points lie within 0.112 rows of a least-squares line (below one 0.1px quantisation step), so the 0.38-0.40 cycle deltas were extrapolation error; after the re-render the same 1184-point test passes with 24 of 24 claims matching, so the figure is now pinned to the ledger. The lesson is that 'the arm is noisy' and 'the figure was one publish behind' are indistinguishable while the arm is dead -- only unfreezing separates them.",
+   "action": "the re-render is a publish side effect (make_trend.py), not a hand edit; the SVG diff is one line. No tolerance, claim set or figure byte was touched by hand, which satisfies 003052-p6's acceptance condition without violating it."
+  },
+  {
+   "id": "003052-A44-ordering",
+   "level": "ERROR until the commit lands",
+   "what": "After record_ledger + publish, `scripts/check_evidence.py` reports exactly one ERROR: A44-registry-digest-drift -- gate_registry.json pins sha256:edd358f1... but 'the ledger as committed' hashes to sha256:edaa96f6... over 1281 rows, i.e. one rebuild behind.",
+   "triage": "ordering, not content: prelease_publish rebuilds the registry from the committed ledger, and this round's row was still untracked when it ran. The same round turns PASS once the row is committed and `prelease_publish.py --check` rebuilds again; 001801 hit the mirror image of this and the runbook's accounting order is the fix.",
+   "action": "commit before the final --check; do not hand-edit gate_registry.json."
+  },
+  {
+   "id": "003052-G1-pytest-placeholder",
+   "level": "bookkeeping",
+   "what": "record_ledger.py derives gates.G1_tests from the sibling pytest.json; because the accounting order demands a placeholder pytest.json before publish, passed=0 made G1_tests null. The placeholder also drew 6 advisory WARNs (A242, A48, A59, A219, A122 and an A57 triggered by writing new_tests as a sentence instead of a path), taking WARNINGS to 544.",
+   "triage": "the placeholder is required by the ordering (test_repo_gate_dirs_* needs the directory published first), so the null is not a real test failure.",
+   "action": "after the quartet ran (89 passed in 195.43s) pytest.json was back-filled with the real raw line, elapsed 195.43 and new_tests as a path list, and gates.G1_tests was set to true by hand. All 6 WARNs cleared and WARNINGS returned to 538."
+  }
+ ],
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/003052/pytest.json",
+  "command": "python -m pytest -q tests/test_check_evidence.py tests/test_check_evidence_doc_links.py tests/test_check_evidence_document_references.py tests/test_check_evidence_markdown_table.py",
+  "passed": 89,
+  "failed": 0,
+  "errors": 0,
+  "skipped": 0,
+  "baseline": 89
+ },
+ "unit_evidence": {
+  "command": "python -m pytest -q tests/test_check_evidence_trend_figure.py",
+  "result": "16 passed in 0.17s",
+  "note": "the changed file's own suite; the 13 pre-existing assertions are unchanged, so the 16 is 13 + 3 new."
+ },
+ "main_touched": false,
+ "failure_reasons": [
+  "no_gate_burned: the approved variable is an evidence-arm repair whose perf_index is 1.0 by construction, so no gate was applicable (the 1.03 bar needs one case at 1.0927x and every perf lane self-priced below it)"
+ ],
+ "proposals": {
+  "approved": "003052-p8",
+  "filed": [
+   "003052-p1",
+   "003052-p2",
+   "003052-p3",
+   "003052-p4",
+   "003052-p5",
+   "003052-p6",
+   "003052-p7",
+   "003052-p8"
+  ],
+  "record": "benchmarks/results/gates/003052/proposals_decision.json",
+  "lane_count": 8
+ },
+ "deferred_findings": [
+  {
+   "id": "003052-p2",
+   "finding": "after write-once KV the attention step still holds 5.22 ms of removable math (attention budget 13.19 ms/step, 071007/b8_breakdown.json), but a pass needs 8.619 ms, so this lane alone tops out at 1.0541x on b8 = index 1.018.",
+   "next": "pair it with a second few-ms attention item and price the pair as one variable, or drop the lane."
+  },
+  {
+   "id": "003052-p6",
+   "finding": "the two A221 WARNs are two-anchor extrapolation pseudo-positives, not a stale figure: all 1184 plotted points are within 0.112 rows of the least-squares line, below one 0.1px quantisation step (0.24 rows).",
+   "next": "if the WARNs are to be cleared, give the audit arm a parseable tick near the plot's left edge (or axis-endpoint anchors) without touching the figure, the 0.3/0.002 tolerances or the claim set; acceptance is figpt_counts [1,24,24,0] with the 13 pre-existing trend-figure tests byte-identical."
+  },
+  {
+   "id": "003052-p7",
+   "finding": "the 0.3-cycle tolerance is an absolute quantity while the anchor span is a variable: at a 500-cycle span 0.1px is already 0.23 cycle (this round's only red), and at a 2k/5k span the same quantisation becomes 0.7-927 cycles, so a correct figure would be WARNed.",
+   "next": "add the four guards the lane specified (precision, wide-span, monotonicity, duplicate-label) as their own single variable, with 0.3 replaced by max(0.3, 0.5px*(c_hi-c_lo)/(x_hi-x_lo))."
+  },
+  {
+   "id": "003052-p7",
+   "finding": "docs/CLOSED_DOORS.md:12/:390/:391 still print door #3's ceiling as 1.019 while benchmarks/ledger/110009.json:12 gives 110.88/(110.88-5.65)=1.053692 whose cube root is 1.017586.",
+   "next": "docs-only three-site edit, serialised after the 230832 CD2-E1 erratum."
+  }
+ ],
+ "note": "no_gate round by construction: the approved variable is an evidence-arm repair with perf_index 1.0, so no gate was burned. All artifacts live under benchmarks/results/gates/003052/; nothing was stashed or reset. Branch is left in place after publish."
+}

@@ -18789,7 +18789,33 @@ def check_trace_median(rep, paths, tmed_counts=None):
 _A221_POLY = re.compile(r'<polyline points="([^"]*)"')
 _A221_YGRID = re.compile(r'<line x1="62"[^>]*?y1="([\d.]+)"')
 _A221_YLBL = re.compile(r'<text x="54"[^>]*?y="[\d.]+"[^>]*>([^<]+)</text>')
-_A221_XLBL = re.compile(r'<text x="([\d.]+)" y="334"[^>]*>(\d+)</text>')
+_A221_XLBL = re.compile(r'<text x="([\d.]+)" y="334"[^>]*>([^<]+)</text>')
+_A221_TICK = re.compile(r'^([\d.]+)\s*([km])?$')
+
+
+def _a221_row(text):
+    """The cycle number an axis tick label names: ``500``, ``1k``, ``1.5k``, ``2M``.
+
+    The renderer shortens large tick labels, so a regex that only accepts bare digits
+    silently drops every tick past the first thousand.  A label that is not a number
+    (a date, a unit, ``#500``) returns ``None`` and the caller skips it rather than
+    giving up on the whole page.
+    """
+    match = _A221_TICK.match((text or "").strip().replace(",", "").lower())
+    if match is None:
+        return None
+    try:
+        value = float(match.group(1))
+    except ValueError:
+        return None
+    unit = match.group(2)
+    if unit == "k":
+        value *= 1000.0
+    elif unit == "m":
+        value *= 1000000.0
+    if value != int(value):
+        return None
+    return int(value)
 
 
 _A225_RATIO = ("ratio_tok_s", "ratio_ttft_base_over_candidate", "ratio")
@@ -26855,20 +26881,27 @@ def check_trend_figure_points(rep, paths, figpt_counts=None):
     if g0 == g1 or v0 == v1:
         return
     ticks = {}
-    for x, number in _A221_XLBL.findall(svg):
+    for x, label in _A221_XLBL.findall(svg):
+        cycle = _a221_row(label)
+        if cycle is None:
+            continue
         try:
-            ticks[int(number)] = float(x)
+            ticks[cycle] = float(x)
         except ValueError:
             return
-    if 200 not in ticks or 600 not in ticks:
+    if len(ticks) < 2:
         return
-    (x200, x600) = (ticks[200], ticks[600])
+    order = sorted(ticks.items())
+    (c_lo, x_lo) = order[0]
+    (c_hi, x_hi) = order[-1]
+    if c_lo == c_hi or x_lo == x_hi:
+        return
 
     def _value(py):
         return v0 + (g0 - py) / (g0 - g1) * (v1 - v0)
 
     def _cycle(px):
-        return 200.0 + (px - x200) * 400.0 / (x600 - x200)
+        return float(c_lo) + (px - x_lo) * (c_hi - c_lo) / (x_hi - x_lo)
 
     rows = []
     for name in sorted(os.listdir(root)):

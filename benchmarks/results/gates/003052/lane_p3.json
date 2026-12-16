@@ -1,0 +1,11 @@
+{
+ "id": "003052-p3",
+ "role": "linear/quant-audit",
+ "hypothesis": "an int8 LM head reaches 1.046 at most and violates the fp32 default-path exactness rule, so it is not admissible.",
+ "ceiling": {
+  "perf_index_max": 1.046,
+  "below_bar": true,
+  "basis": "int8 head ceiling 1.046 (p3 003052), and the change breaks fp32 exactness on the default path (RELEASE_STANDARD.md 3.3 / :108 bf16-and-below ban extends to weight-only quantisation on the default path)."
+ },
+ "transcription": "transcription: this round's subagent messages were condensed before the ledger was written, so lanes p1-p5 are recorded from the ceiling/mechanism each lane filed rather than verbatim; p6/p7/p8 below are the lanes' own JSON."
+}

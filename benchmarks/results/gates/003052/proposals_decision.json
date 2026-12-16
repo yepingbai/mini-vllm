@@ -1,0 +1,97 @@
+{
+ "cycle": "003052",
+ "lane_count": 8,
+ "filed": [
+  "003052-p1",
+  "003052-p2",
+  "003052-p3",
+  "003052-p4",
+  "003052-p5",
+  "003052-p6",
+  "003052-p7",
+  "003052-p8"
+ ],
+ "approved": {
+  "id": "003052-p8",
+  "approval": "APPROVED:003052-p8",
+  "what": "A221 trend-figure x-axis calibration repair, carried from 001801-p8 and landed this round",
+  "why": "TL 逐条核对八条车道自报的 ceiling.perf_index_max：七条 perf 车道全部 < 1.03（最高 p2 的 1.0541 是「删掉 write-once KV 之后剩下的 attention 数学」的 5.22 ms，仍只有门槛所需 8.619 ms 的六成），批准任何一条 perf 车道都等于明知 <1.03 仍烧 6 分钟门禁，违反 CYCLE_RUNBOOK 的量测上限条款。唯一合格候选是 p8 从 001801 携带过来的 A221 横轴标定修复：它不是 perf 提案（perf_index 恒 1.0），而是本轮唯一能把一条已死的证据臂（0 图 0 claim）恢复到可用的单变量，红 first 已在 001801 写好并在本轮复现，符合「一轮一个变量」且不烧门禁。"
+ },
+ "approval": "APPROVED:003052-p8",
+ "screened_out": [
+  {
+   "id": "003052-p1",
+   "role": "scheduling/batching",
+   "ceiling": 1.0042,
+   "why": "self-priced below bar"
+  },
+  {
+   "id": "003052-p2",
+   "role": "attention/kv",
+   "ceiling": 1.0541,
+   "why": "self-priced below bar"
+  },
+  {
+   "id": "003052-p3",
+   "role": "linear/quant-audit",
+   "ceiling": 1.046,
+   "why": "self-priced below bar"
+  },
+  {
+   "id": "003052-p4",
+   "role": "memory",
+   "ceiling": 1.012,
+   "why": "self-priced below bar"
+  },
+  {
+   "id": "003052-p5",
+   "role": "tokenizer/sampling",
+   "ceiling": 1.0038,
+   "why": "self-priced below bar"
+  },
+  {
+   "id": "003052-p6",
+   "role": "bench-methodology",
+   "ceiling": 1.0,
+   "why": "analysis only, no measurement"
+  },
+  {
+   "id": "003052-p7",
+   "role": "correctness/tests",
+   "ceiling": 1.0,
+   "why": "acceptance checklist only"
+  }
+ ],
+ "carried": [
+  {
+   "id": "003052-p2",
+   "what": "write-once KV layout（mirror 唯一写目标 + paged 惰性物化）之后剩下的 attention 数学 5.22 ms",
+   "why_carried": "仍是账面上最大的单块余量；但它自己只有 b8 的 5.22 ms，必须再叠一条几 ms 的 attention 项才可能进 1.02-1.03。",
+   "blocker": "单变量规则：本条自己过不了 1.03。"
+  },
+  {
+   "id": "003052-p6",
+   "what": "本轮暴露的两条 A221 WARN 归因：两锚外推伪阳，不是图陈旧",
+   "why_carried": "这是本轮唯一改变「怎么看这两条 WARN」的结论：全 1184 点对最小二乘线的行残差 ≤0.112 行（低于一个 0.1px 量化步 0.24 行），图本身严格线性且正确；要真收掉须给绘图区左端第三个可解析刻度，属审计臂标定前置条件，不是 perf 提案。",
+   "blocker": "改图或改容差只为让计数变绿＝把伪阳写进契约，禁止。"
+  },
+  {
+   "id": "003052-p7",
+   "what": "容差 0.3 cycle 是绝对量而锚点跨度是变量（500-cycle 跨度下 0.1px≈0.23 cycle）",
+   "why_carried": "若未来刻度标签跨到 2k/5k，同一量化误差会变成 0.7-927 cycle，正确图会被判 WARN；建议的守卫（精度/宽跨度/单调性/重复标签）本轮未落地。",
+   "blocker": "属 A221 的下一个单变量，与本轮标定修复不得同轮落地。"
+  },
+  {
+   "id": "003052-p7",
+   "what": "门 #3 ceiling 1.019 -> 1.018（证据指向 benchmarks/ledger/110009.json:12）",
+   "why_carried": "001801-p7 已把算术定死（110.88/(110.88-5.65)=1.053692，立方根 1.017586），但 docs/CLOSED_DOORS.md:12/:390/:391 三处仍印 1.019，且与未合入的 230832 CD2-E1 勘误需串行。",
+   "blocker": "纯 docs，不在本轮唯一的变量里。"
+  }
+ ],
+ "timed_path_untouched": true,
+ "changed_files": [
+  "scripts/check_evidence.py",
+  "tests/test_check_evidence_trend_figure.py"
+ ],
+ "note": "proposals[n] 的 JSON 在 proposals.json 的 lanes 数组与 lane_p*.json 里各存一份。本轮批准的是证据臂修复，不是 perf 变更：门禁不烧、perf_index 记 1.0。"
+}
