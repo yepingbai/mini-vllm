@@ -358,6 +358,24 @@ def utilization(measured: float | None, ceiling: float | None) -> float | None:
     return round(measured / ceiling, 3)
 
 
+def _decode_gb(bounds: dict) -> float:
+    """Bytes one decode step must read, in GB -- the divisor of the ceiling.
+
+    ``roofline_bounds`` divides by weights *plus* the KV read of
+    ``context_len`` tokens (:341).  Quoting only ``weight_gb`` next to the
+    resulting ceiling makes the printed formula disagree with the printed
+    number (68.1 / 2.384 = 28.6 tok/s, while the real divisor 2.421 GB gives
+    the published 28.1), so both sites that print the ceiling now print the
+    divisor that produced it.
+    """
+    return bounds["decode_bytes_per_step"] / 1e9
+
+
+def _kv_gb(bounds: dict) -> float:
+    """The KV part of that divisor, in GB (0.0 when no KV term is used)."""
+    return (bounds["decode_bytes_per_step"] - bounds["weight_bytes"]) / 1e9
+
+
 # --------------------------------------------------------------------------- #
 # Report
 # --------------------------------------------------------------------------- #
@@ -594,13 +612,15 @@ def render_report(
         add(
             f"- **单流实测 vs roofline**：`{_num(single_stream['out_tok_s'])}` / "
             f"`{_num(single_ceiling)} tok/s`（{bounds['read_gbs']:g} GB/s ÷ "
-            f"{bounds['weight_gb']:.2f} GB 权重），达到 **"
+            f"{_decode_gb(bounds):.2f} GB 每步读取 = {bounds['weight_gb']:.2f} GB 权重 + "
+            f"{_kv_gb(bounds):.2f} GB KV），达到 **"
             f"{utilization(single_stream['out_tok_s'], single_ceiling) * 100:.0f}%**"
         )
     elif single_ceiling:
         add(
             f"- **单流 roofline 上界**：`{_num(single_ceiling)} tok/s`"
-            f"（{bounds['read_gbs']:g} GB/s ÷ {bounds['weight_gb']:.2f} GB 权重）"
+            f"（{bounds['read_gbs']:g} GB/s ÷ {_decode_gb(bounds):.2f} GB 每步读取 = "
+            f"{bounds['weight_gb']:.2f} GB 权重 + {_kv_gb(bounds):.2f} GB KV）"
         )
     if peak and peak_bounds and peak_bounds["decode_tok_s"]:
         add(
@@ -695,7 +715,8 @@ def render_report(
             )
             add("")
         add(
-            f"按 {bounds['weight_gb']:.2f} GB 权重、{bounds['read_gbs']:g} GB/s 读带宽估算，"
+            f"按每步读取 {_decode_gb(bounds):.2f} GB（{bounds['weight_gb']:.2f} GB 权重 + "
+            f"{_kv_gb(bounds):.2f} GB 的 KV 读取）、{bounds['read_gbs']:g} GB/s 读带宽估算，"
             f"单流 decode 的理论上界约 **{_num(single_ceiling)} tok/s**"
             f"（prefill 上界约 {_num(bounds['prefill_tok_s'], 0)} tok/s）。"
             f"每 token KV 读取约 {kv_bytes_per_token / 1024:.0f} KB。"

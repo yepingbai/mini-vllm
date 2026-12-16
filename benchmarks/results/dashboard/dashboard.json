@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-16T17:51:55+0800",
+ "generated_at": "2026-12-16T18:05:36+0800",
  "git": {
-  "branch": "bench-dev-improved-173004-r2-agent1",
-  "head_sha": "82a4988c",
-  "head_subject": "fix(ledger): record lane k2's post-freeze filing in proposals/TL, and stop the runbook citing a line the checker resolves elsewhere"
+  "branch": "bench-dev-improved-175602-agent1",
+  "head_sha": "d3ab5549",
+  "head_subject": "chore(ledger): record cycle 175602 (no_gate, roofline divisor) and append the 173004-r2 errata for k2"
  },
  "summary": {
-  "cycles": 1275,
+  "cycles": 1276,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 1.0995477010754384,
@@ -15311,6 +15311,18 @@
    "n": 1275,
    "run_id": "173004-r2",
    "created_at": "2026-12-16T17:35:30+08:00",
+   "decision": "rejected",
+   "perf_index": null,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 1276,
+   "run_id": "175602",
+   "created_at": "2026-12-16T18:08:00+08:00",
    "decision": "rejected",
    "perf_index": null,
    "cumulative": 2.8371683108159402,

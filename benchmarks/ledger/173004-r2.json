@@ -27,5 +27,14 @@
  "timed_path_untouched": true,
  "tl_approval": "APPROVED:173004-k1-carry-readme-count",
  "tl_record": ".orchestrator/tl/173004-r2.json",
- "tl_signoff": "APPROVED"
+ "tl_signoff": "APPROVED",
+ "errata": [
+  {
+   "target": "this row's notes string, as committed at 3e689e95, and docs/CYCLE_RUNBOOK.md section 7.446",
+   "claim": "\"Lane k2 (prefill) filed no proposal inside the window, so this round has no perf verdict to report from it\", and the follow-up claim written in 7.446 that a late filing has no sanctioned place in the ledger because it is append-only.",
+   "defect": "Two parts, both FALSE as written. (1) k2 did file: /data/home/lucasbai/dsh_output/cycle-173004/proposals/173004-k2-prefill.json exists with mtime 17:41:13, six minutes after this row was cut at 17:35:30, verdict REJECTED (prefill_512's GEMMs are all well-shaped at M=512, the LM head already slices to the last token, attention already runs mask=None/is_causal=True, closest residual 1.0143, chunked prefill 0.996). The sentence was true at cut time and stale from 17:41:13 onward -- which is what a freeze does, and why the record needs an errata channel rather than a rewrite. (2) The 'no sanctioned place' claim is false outright: `errata` IS the ledger's one amendment channel (docs/CYCLE_RUNBOOK.md:1280-1283, 'errata 是账本唯一的改口机制' with precedents benchmarks/ledger/121236.json and 122003.json); scripts/prelease_publish.py refuses only *uncommitted* rewrites of a tracked row (its guard is a `git diff HEAD` over benchmarks/ledger), so a committed errata entry publishes fine.",
+   "correction": "The late filing and its REJECTED verdict are recorded in benchmarks/results/gates/173004-r2/proposals.json (filed 3 / rejected 2), in .orchestrator/tl/173004-r2.json, in row 1275's own trend text is left as cut, and now here. The notes string above is left byte-identical on purpose: this entry is the correction, not a rewrite.",
+   "supersedes_not_rewrites": true
+  }
+ ]
 }
