@@ -25,8 +25,8 @@
  ],
  "note": "full suite on the round's final code bytes with benchmarks/results/gates/085252 absent from the tree; the gate directory was restored and this file written after the run, before the ledger row. Baseline 5146 is the 135806 reading (5146 passed + 1 xfailed, already merged into prerelease at 95232118); this round adds one test module with 13 cases (six red before the validator: [True]/[\"5\"]/[5.0] on /v1/completions, [True]/[\"5\"] on /v1/chat/completions and the index of a bad entry among good ones; five green guards for int ids, an empty list, None, numpy integers and the untouched lax reading of top_k; plus two schema-level refusals). Every red case was observed as 200 before the change (9 failed, 4 passed) and the module is 13 passed after. No existing assertion changed. A first full-suite attempt was stopped by tests/test_check_evidence.py::test_repo_gate_dirs_pass because the round's gate directory existed before pytest.json did; the directory was moved out and the suite rerun, exactly the ordering 075604 used.",
  "published": {
-  "final_head": "04e4c9bd1fc81d5257871dc27b9ca1de44ea98f4",
-  "final_tree": "9c5177eb0a5b42a6901bec7e8c867f9d8877b43e",
+  "final_head": "3b139eed6edd62fe956eb0d935171aa55db3c7fe",
+  "final_tree": "bf422d03e2c1b360654f3494aa4c9edfab69443f",
   "refs_containing": [
    "refs/heads/bench-dev-improved-085252-agent1"
   ],
