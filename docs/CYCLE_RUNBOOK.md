@@ -43787,3 +43787,50 @@ prefill_512 2024.676 里的 **0.067**（0.0321% / 0.0175% / 0.0033%），全删�
 它真正有价值的部分是字段审计：`CompletionRequest` 19 个、`ChatCompletionRequest` 25 个声明字段里，除四族已被拒绝的之外全部被消费，
 只剩 `logprobs`/`top_logprobs` 与 `response_format` 仍被静默吞掉；但两者都是**已登记的顺延**（`CLOSED_DOORS.md:383`、`CYCLE_RUNBOOK.md:43615`），
 且 `tests/test_api_server_echo_refused.py:95` 把当前形态钉成绿灯，改成 400 必须先改那条 pin ⇒ 交给下一窗口作决定，不算 refile。
+
+### 7.430 cycle 144746（no_gate：`perf_abs.svg` 的 y 轴名写了数据自己拒绝的口径，一个标签串 + 重生成图 + 一条断言）
+
+**A. 这一轮做了什么。** 锁 14:47:46 取到、分支 `bench-dev-improved-144746-agent1`、base `412a9605`，
+八条只读 lane 在 14:47:52 一条消息全部发出，并且给了**硬 3.5 分钟**的写盘期限（第 7.429 节 E 的教训），
+八条全部在 14:51 前落盘——三条以 `viable:false` 交付（panel expand 缓冲、KV 块记账、abort 生命周期），
+这是本轮最重要的流程变化：**量死的负结论算完成品**。批准 1 条、施工 1 条：`144746-docs-perf-abs-axis-label`。
+
+**B. 缺陷是什么（红态已经躺在提交产物里）。** `benchmarks/make_trend.py` 的 `throughput()`（:74）画的是
+`decode_tok_s`——TTFT 已排除的那个窗口，它的 docstring（:75-88）明说 `out_tok_s` 只是「旧记录没有 decode 窗口时」的回退；
+而唯一写 `benchmarks/results/figs/perf_abs.svg` 的调用点（:138-149）传的是 `ylabel="output tok/s"`（:146），
+也就是这份数据**拒绝**用的那个口径，和在它上一行、已经写着「Absolute decode throughput」的标题自相矛盾。
+今天的台账里 360/360 个吞吐单元都带 `decode_tok_s`（1258 行全扫），所以回退分支是死代码、图上每一个点都是 decode 数。
+后果是可算的、不是修辞：ledger `010008` 的 `decode_b8` 记的是 decode 38.6998 / 37.4654 而 `out_tok_s` 是 21.6291 / 20.9769，
+`38.6998 / 21.6291 = 1.789`（差 **78.9%**），读者照轴名去读就会把这条档自己写着的 0.968 回归读成 `37.4654 / 21.6291 = 1.732` 的胜利。
+这类错的成本不在算力上，在**结论方向**上：同一份产物同时支持两个相反的判决。
+
+**C. 修法与红先绿。** 一个串：`ylabel="decode tok/s (TTFT excluded)"`（:146）。测试**扩展**而不是新建——
+`tests/test_bench_trend_throughput_key.py` 本来就拥有这份契约和 010008 的双键 fixture（`line_chart` 被 monkeypatch，
+`_absolute_series()` 已按标题选图）。改动是把 `kwargs['ylabel']` 一起抓进 `captured`、抽一个 `_find_chart()` 选择器，
+再加一条 `test_absolute_chart_ylabel_names_the_definition_it_plots`：断言轴名含 decode、不含 output tok/s、
+且含 TTFT/excluded（因为「分母里没有首 token 窗口」才是它与 `out_tok_s` 的唯一区别），并顺带断言 `perf_trend` 那张图仍写 `perf_index`
+（防止两张图收敛到同一个名字）。**红先**：改标签前跑该文件 = 1 failed / 4 passed，失败信息为
+`absolute chart y-axis is 'output tok/s'; the plotted series is decode_tok_s (TTFT excluded), not out_tok_s`；改后 5 passed；
+邻域（trend-throughput、`gate_tooling`、五条 `check_evidence` 图形臂、dashboard）**89 passed in 4.78s**。
+
+**D. 影响面是量出来的，不是假设的。** 在树内跑 `python benchmarks/make_trend.py` 后：`PERF_TREND.md` 与 `figs/perf_trend.svg`
+与提交字节**逐字节相同**（`cmp` → SAME），只有 `figs/perf_abs.svg` 变，且 `git diff --stat` 显示该 SVG 只 +1/-1 行——就是那个文字 run；
+`python scripts/prelease_publish.py --check` 退出 0、无 stale 目标，这是唯一能证明「提交的 SVG 与新渲染一致」的检查
+（`stale_trend_paths()` 只渲染到临时目录做字节比较，**从不写**图，所以手工重生成是必须的，不能指望 publish 顺手补）。
+审计面：没有任何臂读轴名——`output tok/s` 在 `scripts/`、`tests/` 里零命中，A222（`check_evidence.py:26674-26798`）只解析**数字** y 刻度；
+本轮审计仍是 `ERRORS: 0 / WARNINGS: 533 / PASS`（533 里那一条是 7.429 的 A52 timeout advisory，不是本轮新增）。
+
+**E. 记账与顺延。** `decision=rejected`、`kind=no_gate`、`failure_reasons=[]`、`perf_index=null`（不写 1.0）、版本未动（`ver=-`）、
+`main` 未动；filed **8**、approved **1**、viable-but-unapproved **3**；沿用 115807…141730 的 pre-schema 键集（无 `cycle`、无 `test_suite`），
+因为本轮既没跑门禁也没跑全量套件（全量 1348.89 s 装不进 30 分钟锁）。下一窗口的顺序（按 7.429 的 D 重排）：
+① `144746-kv-mirror-filled-overstates-abandoned-plan`——本轮最严重的发现（`plan_kv_mirror` 在 seq 循环里推进 `_mirror_filled`
+却把 `_mirror_plan` 留到最后发布，两个 in-loop `return` 会让下一批读到从未写过的 K/V 槽，静默 fp32 分歧，违反 `RELEASE_STANDARD.md:108`），
+但它目前是**代码路径证明、没有量测复现**，所以下一个窗口第一件事是把确定性复现写出来；
+② `144746-samp-logprobs-typed-400`——lane 找到了已合入的兄弟提交（`623f98f5`，cycle 050157），
+`git merge-base --is-ancestor` 说它**不是**本分支祖先、而它的 `.pyc` 还留在 `tests/__pycache__`，所以 `CLOSED_DOORS.md:383` 的「不碰」
+是那一轮 echo 单元的范围限定，不是判决；它同时要把 `tests/test_api_server_echo_refused.py:95` 从 200+null 翻成 typed 400；
+③ `144746-sched-preemptions-lifetime-counter`（`bench_cpu._point` 复用同一个引擎，`preemptions` 是引擎生命周期累计，
+同一条 sweep 里 1 然后 2，看 `make_report.py:758` 渲染成「抢占」；修法是前后快照取差，**不要**去重置计数器）；
+④ `144746-meth-readme-loc-count`（`README.md:6` 的 5.2k 对实测 536 文件 / 81567 行，15.7 倍，审计中性）；
+⑤ `141730-p8-docs-r4-warmup-ratio-literal`；⑥ `141730-p7-corr-finish-stale-gauges` 与本轮的 `_refresh_stats` 族合成一次、付一次门禁窗口。
+KV 的 mirror（1.0278）与 paged scatter（1.0143）继续不动。

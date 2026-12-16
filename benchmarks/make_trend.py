@@ -143,7 +143,10 @@ def main(out_dir: Path | None = None) -> None:
             {"name": "B8 baseline", "points": b8_ref, "color": "#c9b8a8"},
         ],
         xlabel="cycle #",
-        ylabel="output tok/s",
+        # ``throughput()`` plots ``decode_tok_s`` -- the TTFT-excluded window --
+        # so the axis must not be labelled with ``out_tok_s`` ("output tok/s"),
+        # the TTFT-inclusive key it only falls back to for old records.
+        ylabel="decode tok/s (TTFT excluded)",
         title="Absolute decode throughput (B=1 / B=8)",
         height=360,
     )

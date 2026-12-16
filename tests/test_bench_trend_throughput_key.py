@@ -111,10 +111,13 @@ def _run_trend(tmp_path, monkeypatch, metrics: dict | None = None):
     ledger.mkdir()
     (ledger / "010008.json").write_text(json.dumps(_entry(metrics)))
 
-    captured: list[tuple[str, list[dict]]] = []
+    captured: list[tuple[str, str, list[dict]]] = []
 
     def fake_line_chart(series, **kwargs):
-        captured.append((kwargs.get("title", ""), series))
+        # The title selects the chart; the ylabel is part of the same contract:
+        # it is the only place the reader is told which throughput definition
+        # the drawn numbers are, so capture it alongside the series.
+        captured.append((kwargs.get("title", ""), kwargs.get("ylabel", ""), series))
         return "<svg/>"
 
     monkeypatch.setattr(make_trend, "LEDGER", ledger)
@@ -125,11 +128,18 @@ def _run_trend(tmp_path, monkeypatch, metrics: dict | None = None):
     return captured, (results / "PERF_TREND.md").read_text()
 
 
+def _find_chart(captured, *, title_has: tuple[str, ...]) -> tuple[str, list[dict]]:
+    for title, ylabel, series in captured:
+        if all(word in title.lower() for word in title_has):
+            return ylabel, series
+    raise AssertionError(
+        f"no chart with {title_has} in its title emitted, titles={[t for t, _, _ in captured]}"
+    )
+
+
 def _absolute_series(captured) -> dict[str, list[tuple[int, float]]]:
-    for title, series in captured:
-        if "decode" in title.lower() and "throughput" in title.lower():
-            return {item["name"]: list(item["points"]) for item in series}
-    raise AssertionError(f"no absolute-throughput chart emitted, titles={[t for t, _ in captured]}")
+    _ylabel, series = _find_chart(captured, title_has=("decode", "throughput"))
+    return {item["name"]: list(item["points"]) for item in series}
 
 
 def _y(series: dict[str, list[tuple[int, float]]], name: str) -> float:
@@ -182,6 +192,41 @@ def test_absolute_chart_uses_the_same_throughput_key_on_both_sides(tmp_path, mon
             f"artifact's decode_tok_s is {expected_base:.3f}; the chart compares the "
             f"candidate's TTFT-excluded window against the baseline's TTFT-inclusive one"
         )
+
+
+def test_absolute_chart_ylabel_names_the_definition_it_plots(tmp_path, monkeypatch):
+    """The y-axis must name the metric ``throughput()`` actually reads.
+
+    ``make_trend.throughput`` plots ``decode_tok_s`` -- the TTFT-excluded window
+    -- and its own docstring says ``out_tok_s`` is only a fallback for records
+    that carry no decode window.  The figure used to label that axis
+    "output tok/s", i.e. the very key the writer rejects, so the shipped artifact
+    invited the reader to divide by the wrong denominator: on ``010008`` the drawn
+    B8 baseline is 38.700 (decode) while ``out_tok_s`` is 21.629, 78.9% apart,
+    which turns that artifact's recorded 0.968 regression into an apparent
+    +73.2% win.  The title already said "Absolute decode throughput", so the two
+    labels on the same chart disagreed.
+    """
+    captured, _ = _run_trend(tmp_path, monkeypatch)
+    ylabel, _series = _find_chart(captured, title_has=("decode", "throughput"))
+    lowered = ylabel.lower()
+    assert "decode" in lowered, (
+        f"absolute chart y-axis is {ylabel!r}; the plotted series is decode_tok_s "
+        f"(TTFT excluded), not out_tok_s"
+    )
+    assert "output tok/s" not in lowered, (
+        f"absolute chart y-axis is {ylabel!r}, which names out_tok_s -- the key "
+        f"throughput() uses only as a fallback"
+    )
+    assert "ttft" in lowered or "excluded" in lowered, (
+        f"absolute chart y-axis is {ylabel!r}; it must say the first-token window "
+        f"is outside the denominator, because that is what distinguishes the "
+        f"plotted number from out_tok_s"
+    )
+    # Guard against the two figures in one file converging on one name: the
+    # perf_index chart must keep naming the index it plots.
+    trend_ylabel, _ = _find_chart(captured, title_has=("perf_index",))
+    assert "perf_index" in trend_ylabel.lower(), trend_ylabel
 
 
 def test_historic_record_without_decode_window_still_plots(tmp_path, monkeypatch):
