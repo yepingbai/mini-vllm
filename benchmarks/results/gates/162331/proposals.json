@@ -1,0 +1,62 @@
+{
+ "approved": [
+  "162331-k6-a23-selector"
+ ],
+ "counts": {
+  "approved": 1,
+  "filed": 5,
+  "rejected": 4,
+  "viable_but_unapproved": 0
+ },
+ "created_at": "2026-12-16T16:26:08+08:00",
+ "filed": [
+  {
+   "file": "/data/home/lucasbai/dsh_output/cycle-162331/proposals/162331-k1-prefill.json",
+   "lane": "k1 prefill",
+   "proposal_id": "162331-k1-prefill",
+   "title": "No >=8% removable prefill_512 cost left: the case is fp32-GEMM roofline-bound, all residual overheads sum to ~5-7%",
+   "verdict": "REJECTED",
+   "viable": false,
+   "why": "Largest single remaining item is apply_rotary_emb's rotate_half _cat((y1,y2)): a fresh [512,16,128] fp32 output per layer (~4 MB q + 2 MB k), 28 layers x ~18 MB ~= 15-25 ms = 1.7-2.8% of 901.63 ms. Aggregate of ALL identified non-GEMM items: rope cat/chunk 15-25 ms, qk-norm pow+mean temporaries 10-20 ms, out[...] copy 3-5 ms, paged KV scatter ~117 MB 5-10 ms, SDPA transpose-contiguous copies 5-8 ms, silu 5-8 ms => 45-75 ms, i.e. 5-8%; only the extreme end reaches 72 ms. lm_head 622 MB fp32 read = 15.85 ms (closed). Dropping the prefill KV-mirror write (wasted when the follow-on decode is batch-1, which reads the paged cache via _cache_view per model_runner.py:433) is ~3-5 ms."
+  },
+  {
+   "file": "/data/home/lucasbai/dsh_output/cycle-162331/proposals/162331-k2-kv.json",
+   "lane": "k2 attention/KV",
+   "proposal_id": "162331-k2-kv",
+   "title": "Decode attention/KV path: no remaining per-step cost worth >=8% of a b8 step",
+   "verdict": "REJECTED",
+   "viable": false,
+   "why": "The lane's measured/derived ceiling is perf_index 1.0291, while the gate needs >=1.03 on the index, i.e. a single-case ratio near 1.0927 (~8.6% wall-clock reduction, ~8 ms of a 99.5 ms b8 step). The paged gather at attention.py:348-351 is the only op with that order of magnitude, and it is already bypassed by the dense mirror whenever the mirror is live; its removal is the already-rejected mirror/gather family. The mask path at :360 is capped at ~0.17 ms/step, so even eliminating it entirely moves the index by well under 0.5%, not 3%. No combination of the residual micro-costs reaches 8% of the step: the sum of all identified per-step host-side work is sub-millisecond."
+  },
+  {
+   "file": "/data/home/lucasbai/dsh_output/cycle-162331/proposals/162331-k3-linear.json",
+   "lane": "k3 linear/GEMM",
+   "proposal_id": "162331-k3-linear",
+   "title": "No new removable term: decode linear is already at the read wall (b1) and the M=8 sgemm platform (b8)",
+   "verdict": "REJECTED",
+   "viable": false,
+   "why": "Bar = 8.5% of one step = 5.39 ms at b1 (63.45 ms) and 8.47 ms at b8 (99.69 ms). Largest surviving line item is the 622 MB [151936,1024] head: 15.85-17.20 ms, at 58 GB/s vs a same-process pure-read roof of 54.9-70.3 GB/s (83-106% of roof). Even its full removal only buys 17% at b1 and cannot be had: at 70.3 GB/s the floor is 8.85 ms, so the maximum theoretical headroom is <=1.9 ms (3.0% of step), and it would require the pure-read roof, not a code change. Everything above it is priced: per-call bookkeeping 0.5-0.9 us/call, b8 transpose-reshape 0.16-0.25 ms (index 1.004-1.005), head plan cache 1.000061, non-kernel residue 1.0166. Only way left is reading fewer bytes = quantisation = precision-closed."
+  },
+  {
+   "file": "/data/home/lucasbai/dsh_output/cycle-162331/proposals/162331-k4-mem.json",
+   "lane": "k4 memory/allocator",
+   "proposal_id": "162331-k4-mem",
+   "title": "Decode-step allocation/allocator cost is bandwidth-shadowed; largest per-step allocation (paged KV materialization) is already bounded at ~2.8 ms < 8.5 ms",
+   "verdict": "REJECTED",
+   "viable": false,
+   "why": "Upper bound = 2.8 ms (measured: the dense-mirror index 1.0278 removes exactly this gather+alloc+reshape and lands 0.65 ms short of the gate). All remaining allocation/allocator work < 0.5 ms. Lane ceiling ~3.3 ms = 3.3% of b8 / 5.9% of b1, both under the 8.5% bar; converting it needs 2.6x the best measured memory-side win in the repo."
+  },
+  {
+   "file": "/data/home/lucasbai/dsh_output/cycle-162331/proposals/162331-k6-a23-selector.json",
+   "lane": "k6 audit checker (TL-filed carry of 161056-k6, re-measured at 925ee8ef)",
+   "proposal_id": "162331-k6-a23-selector",
+   "title": "Replace A23's cosmetic '| # | run_id |' literal with a structural header predicate, and align A192/A208's header skip",
+   "verdict": "APPROVED",
+   "viable": true,
+   "why": "kind=no_gate: verification is the audit plus the doc quartet (89 tests) plus the pinned selector test, not a perf gate."
+  }
+ ],
+ "run_id": "162331",
+ "signoff": "agent1 (TL)",
+ "signoff_note": "One approval, and it is the carried item from 161056 rather than a new idea. The four perf lanes all filed measured negatives, and two of them are sharper than last round: k3 showed the b1 linear body streams its 2.384 GB of weights at 53.4 GB/s against a 53.1 GB/s pure torch.sum over the same bytes in the same process (recoverable ~0 ms), and that b8 linear+head runs at 93-104% of the measured M=8 sgemm platform, while k4 showed the largest per-step allocation is already bounded at ~2.8 ms by the closed dense-mirror measurement, and k1 showed the prefill case is roofline-bound (510 GFLOP in 901.63 ms = 566 GFLOP/s on 8 cores) with every identified non-GEMM overhead aggregating to 5-7%, inside gate noise. That is the nineteenth consecutive round without a certifiable perf candidate, and the honest read is not that the lanes are lazy but that the bar (a single-case ratio near 1.0927) sits outside what any one lane's residue can supply. So the round spends its window on the checker instead: A23 bound itself to the text of a table header, which is the same class of defect as a doc that lies -- the arm's subject could be unbound by a caption edit while the arm kept reporting PASS. Measured before the edit: the literal matches 1 line and counts 1267 rows; measured after: the predicate matches the same 1 line, the pinned test is 7 passed, and the audit is 0 ERROR / 533 WARN / PASS, the same warning count as before, so nothing was hidden. Coverage gap recorded honestly: four lanes filed (k1, k2, k3, k4); the accounting and release-engineering lanes filed nothing this window, and the approved proposal is TL-filed from the 161056 carry rather than from a fresh worker."
+}

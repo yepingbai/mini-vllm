@@ -44305,3 +44305,19 @@ lane 声称 `model_runner.py:736-741` 的 `_run_prefill` 把 `self.model(input_i
 5. 覆盖面缺口（如实记）：8 条车道里只回 6 条，k4（内存/分配器）与 k8（发布工程/审计记账）没在窗口内返回，不是「无候选」，是**没测**。
 6. 排队：k6（A23 的结构化表头判定，替换 `scripts/check_evidence.py:30530` 的字面量，同步 A208 `:28241` / A192 `:17897`，并改写 `tests/test_bench_trend_x_is_row_index.py:153` 的钉死断言）是本轮唯一 viable 但未批准的候选，推迟理由是构造时钟不是价值：checker + 钉死测试 + 约 280 s 的 audit/quartet 验证塞不进 T+6min。它排下一窗口第一。
 7. 这是连续第 **18** 轮没有可认证的性能候选。计数本身不是结论，但把它和「六条车道各自的实测上界」放在一起，说明门槛缺的 8–8.5% 不在这些车道的残留里；不记录就会在第 19 轮把同一条残渣再挖一遍。
+
+### 7.439 cycle 162331（no_gate：A23 用表头**第一格的文字**当机器键——换成结构化判定，改动落在 `scripts/check_evidence.py` 与它的钉死测试）
+
+**第一件事实：A23 绑的是「一句话」，不是「一张表」。** 这条审计臂的职责是把 `benchmarks/results/PERF_TREND.md` 的 1267 行逐格对回 ledger，它的入口是一句字面量：`for line in text.splitlines(): if line.startswith("| # | run_id |")`（改前 `scripts/check_evidence.py:30530`）。后果是双向的：把表头第一格从 `#` 改成 `序号`，这张表**一个数据都没变**，但 A23 找不到表头、绑定 0 行，抛 `A23-trend-report-unreadable`（ERROR）；反过来，正因为绑定靠文字，钉死它的测试只能把措辞逐字写进断言（`tests/test_bench_trend_x_is_row_index.py` 里的 `assert header.startswith("| # | run_id |")`），于是归档的完整性被耦合到了散文上。这和「文档在说谎」是同一类缺陷：臂的**主题**可以被一次措辞编辑解绑，而臂仍然报 PASS。
+
+**第二件事实：换成结构判定，并在同一个动作里把 A192/A208 的同类字面量一起换掉。** 新增三个小函数（`scripts/check_evidence.py:30463` 起）：`_trend_row_cells`（把一行 markdown 拆成去空白的单元格）、`_is_trend_table_header`（**这张表**的表头：首格不是行号——`line[2].isdigit()` 把每一行编号数据都排除掉；拆出 12 格；且这一行自己写着 `run_id` 与 `perf_index`）、`_is_markdown_header_row`（首格是 `#`，用来替换 A192 `:17897` 与 A208 `:28241` 原来的 `line.startswith("| #")` 跳过条件，改成按「格」而不是按「格后面的空格排版」判定）。A23 的表头判定改调 `_is_trend_table_header`（`:30569`），docstring 同步写明为什么。
+
+**第三件事实：改前改后都是「1 行表头 + 1267 行数据」，这是本轮唯一的量化证据。** 在 `925ee8ef` 的活归档上（1376 行）直接量：旧字面量命中 **1** 行（第 23 行，表头），新判定命中 **1** 行（同一行）且命中 **0** 行数据，A23 仍旧数出 **1267** 行编号数据；表头拆成 12 格，`cells[2] == "run_id"`、`cells[5] == "perf_index"`；每一行数据的 `line[2]` 都是数字——这正是拒绝闸门起作用的地方，也是它「结构化而不是宽松」的原因。改后：钉死测试 **7 passed in 0.79s**（新断言是「接受生成的表头」「把 `#` 改成 `序号` 之后仍然接受」「拒绝一行数据」，外加原有的行数与行序断言）；doc quartet **89 passed in 196.22s**；全量审计 **ERRORS: 0 / WARNINGS: 533 / RESULT: PASS** —— 和同一棵树上改之前的 533 条**完全相同**，即本轮既没有新增发现，也没有把任何一条藏起来。
+
+**F：本轮的四条负结果，以及为什么把窗口花在 checker 上。**
+1. k3 最硬：b1 的 linear 主体把 2.384 GB 权重按 **53.4 GB/s** 流过去，而同进程里对同样的字节做纯 `torch.sum` 是 **53.1 GB/s** —— 可回收 ≈0 ms；b8 的 linear+head 是 129.6 / 145 GFLOP/s，对实测 M=8 sgemm 平台 139.2 GFLOP/s 是 **93–104%**，没有余量。唯一没试过的重映射（M=8 拆成 8×M=1 把面板留在 L3）实测 **慢 1.023 倍**。
+2. k4：每步最大的分配是分页 KV gather（`attention.py:350`，28 层/步），而它的**完整**代价已经被关掉的 dense-mirror 车道（index 1.0278）钉住 ≈2.8 ms；其余全是 O(batch) 元数据（≤0.2–0.4 ms），整条车道天花板 ≈3.3 ms，对 b8 的 8.5 ms 差 3 倍。
+3. k1：`prefill_512` 是 roofline 约束（510 GFLOP / 901.63 ms = 566 GFLOP/s，8 核 fp32），所有能指认的非 GEMM 开销加起来 45–75 ms = 5–8%，而 `--rounds 4` 的噪声就在这个量级；tokenizer 侧是硬零（`bench_gate.py:143` 传的是**已分词**的 `prompt_token_ids`）。最大单项是 `rotary_embedding.py:21` 的 `rotate_half` `_cat` 每层新分配 ~6 MB，15–25 ms。
+4. k2：KV 车道天花板仍是 index **1.0291**（17 轮），`attention.py:348-351` 的分页 gather 是被 mirror 家族覆盖过的。
+5. 所以本轮不把噪声当收益：门槛要的是单 case 比值约 **1.0927**，而四条车道的残渣加起来都不在这个量级。窗口改花在「臂可以被一句散文解绑」这个真缺陷上——它是**可从归档直接判定、不需要重新测量**的改动，因此能塞进 T+6min。
+6. 排队：k1 指出的 prefill 侧 KV **mirror** 写入在「后续 decode 是 batch-1」时是纯浪费（batch-1 decode 走 `_cache_view` 零拷贝读分页缓存，`model_runner.py:433` 的 `plan_kv_mirror` 会整段跳过 mirror），但只值 ~3–5 ms，且要动 `model_runner` 的形状判定，先记着不动。

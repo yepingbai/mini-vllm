@@ -17894,7 +17894,7 @@ def check_trend_summary(rep, paths, trendsum_counts=None):
     latest_m = _A192_LATEST.search(head)
     rows = []
     for line in lines:
-        if not line.startswith("| ") or line.startswith("| #") or line.startswith("| ---"):
+        if not line.startswith("| ") or _is_markdown_header_row(line) or line.startswith("| ---"):
             continue
         cells = [c.strip() for c in line.split("|")]
         if len(cells) < 7:
@@ -28238,7 +28238,7 @@ def check_trend_table_cells(rep, paths, tcell_counts=None):
              ("prefill_512", "ttft_p50_ms", "%.0f"))
     problems = []
     for line in lines:
-        if not line.startswith("| ") or line.startswith("| #") or line.startswith("| ---"):
+        if not line.startswith("| ") or _is_markdown_header_row(line) or line.startswith("| ---"):
             continue
         cells = [c.strip() for c in line.split("|")]
         if len(cells) < 10:
@@ -30460,6 +30460,42 @@ def _a23_metric(entry, case, side, key, alt=None):
     return value
 
 
+def _trend_row_cells(line):
+    """Split one ``|``-delimited markdown row into stripped cells, or ``None``."""
+    if not line.startswith("| "):
+        return None
+    return [c.strip() for c in line.split("|")]
+
+
+def _is_markdown_header_row(line):
+    """True for a ``|`` row whose first cell is ``#``: a header, not a data row.
+
+    Replaces the ``line.startswith("| #")`` literal that A192 and A208 used to
+    skip headers, so those arms key on the *cell* being an empty marker rather
+    than on the exact spacing of the prose beside it.
+    """
+    cells = _trend_row_cells(line)
+    return cells is not None and len(cells) >= 3 and cells[1] == "#"
+
+
+def _is_trend_table_header(line):
+    """Identify the trend table's header row by structure, not by its caption.
+
+    A23 used to select its subject with ``line.startswith("| # | run_id |")``,
+    which made the *first header cell's text* a machine key: relabelling the
+    ``#`` column would silently unbind the whole archive.  The row is instead
+    recognised by what makes it a header of *this* table -- a numbered row's
+    first cell is digits, a header's is not, and the header names its own two
+    machine columns.
+    """
+    if not line.startswith("| ") or len(line) < 4 or line[2].isdigit():
+        return False
+    cells = _trend_row_cells(line)
+    if cells is None or len(cells) != 12:
+        return False
+    return cells[2] == "run_id" and cells[5] == "perf_index"
+
+
 def check_trend_report(rep, paths, trend_counts=None):
     """A23: ``PERF_TREND.md`` is a projection of the ledger, row for row.
 
@@ -30469,8 +30505,11 @@ def check_trend_report(rep, paths, trend_counts=None):
     formatted projection of a ledger row.  A stale or edited report would look
     exactly like a correct one, including its summary block.
 
-    A23 selects the ``| # | run_id | ...`` table by its header, requires one row
-    per ledger entry in the writer's order (created_at, run_id), and compares
+    A23 selects the trend table by a structural header predicate
+    (``_is_trend_table_header``: the first cell is not a row number and the row
+    names ``run_id`` and ``perf_index``), so the caption of the first cell is
+    free prose again and cannot unbind the archive; it requires one row per
+    ledger entry in the writer's order (created_at, run_id), and compares
     each row's number, run_id, timestamp, decision, ``perf_index`` (3dp), the
     B1/B8 ``base->cand`` pairs (2dp), the prefill pair (0dp) and the accuracy
     text.  The summary block gets three independent witnesses: ``accepted /
@@ -30527,7 +30566,7 @@ def check_trend_report(rep, paths, trend_counts=None):
     rows = []
     header_seen = False
     for line in text.splitlines():
-        if line.startswith("| # | run_id |"):
+        if _is_trend_table_header(line):
             header_seen = True
             continue
         if not header_seen:
