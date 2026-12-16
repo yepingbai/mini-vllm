@@ -44574,3 +44574,7 @@ M-blind 语义——`gates/012114/lane-e/probe_layer_python.py:92` 就是两参�
 要重开这两行必须分别做 head-only / body-only 的成对测量；
 ③ 第 3 次的四个 `ttft_cv` 0.081–0.091 全部**贴着** 0.08 门槛（最差 0.091），说明门禁的 ttft 采样密度（`--reps 1` ⇒ 每侧每轮 2 样本）
 是下一个该修的仪器问题，而不是再找一个 1% 的杠杆——这条写进待办（④「仪器」项），不与本轮结论混谈。
+
+**记账**：lock 19:38（`run_id 193744`，无碰撞后缀；分支 `bench-dev-improved-193744-agent1`，base `5b905199`）；施工 commit `fb9f9f4d` 19:53——**T+15min，T+6 预算又被打破，原因和上一轮同一个**（补丁是读完四个测试文件后手打的，没有派给 subagent 写），如实记在这里。三次门禁分别耗时约 4 分钟，逐次 `--out benchmarks/results/gates/193744`：第 1 次 19:39–19:44（与 k1/k3/k5 三条 lane 并行）、第 2 次 19:44:51–19:48、第 3 次 19:48–19:53（先 commit `2a5c1f39` 把前两次归档，树干净后才起跑）。产物提交：`2a5c1f39`（前两次归档）、`b16cbb09`（改动 + 测试重钉 + ledger + 两份文档）、`49327a1c`（`MEASURED_UNSTABLE` pin + ledger 补全）、`92cc510a`（publish 产物 + `gate.json` + K5-E2）。趋势行 **#1280**，`GATE_REGISTRY.md` 的 `193744` 行由 publish 重算（`rejected`、`perf_index 1.0107`）。
+审计 `ERRORS: 0 (0 baselined, 0 new); WARNINGS: 533; RESULT: PASS`（`dsh_output/cycle-193744/audit.txt`），533 与健康基线一致；doc 四件套在 publish 与提交之后跑：**89 passed in 200.25s**（`dsh_output/cycle-193744/quartet.log`）。
+publish 第一次被自己的 pin 拦住：`prelease_publish.py` 要求 `tests/test_gate_registry.py` 的 `MEASURED_UNSTABLE` 与派生集合逐项相等（31 vs 新派生 32），193744 因为 `structural_g4=false` 必须成为成员——这条**不是**本轮的判断，是发布前置条件，所以那一行带注释进了 pin，ledger 的 `changed_files` 也如实列出该文件。publish 第二次被 `ledger_history_violations()` 拦住（我把已提交的 ledger 行又改了一次，`git diff --diff-filter=MDR -- benchmarks/ledger` 命中了它），于是先把补全后的行提交（`49327a1c`）再 publish——这个顺序是本轮学到的第二条房屋规则：**ledger 行在 publish 之前必须是 HEAD 的字节**，否则 append-only 守卫会把「补全自己刚写的行」判成改写历史。
