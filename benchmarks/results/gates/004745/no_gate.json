@@ -36,6 +36,7 @@
   "benchmarks/results/dashboard/live.html",
   "benchmarks/results/dashboard/live-cycles-data.js",
   "benchmarks/results/dashboard/ledger-index.json",
+  "benchmarks/results/figs/perf_trend.svg",
   "docs/CYCLE_RUNBOOK.md"
  ],
  "timed_path_untouched": true,
