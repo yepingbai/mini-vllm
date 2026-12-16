@@ -1,0 +1,22 @@
+{
+ "passed": 89,
+ "failed": 0,
+ "errors": 0,
+ "skipped": 0,
+ "baseline": 89,
+ "raw": "89 passed in 194.84s",
+ "command": "python -m pytest -q tests/test_check_evidence.py tests/test_check_evidence_doc_links.py tests/test_check_evidence_document_references.py tests/test_check_evidence_markdown_table.py",
+ "new_tests": [
+  "tests/test_check_evidence_trend_figure.py"
+ ],
+ "note": "doc quartet (the four check_evidence test files), run after prelease_publish.py so every archived gate directory is already in the tree: 89 passed / 0 failed / 194.84s. The changed test file's own suite is 18 passed in 0.86s (16 pre-existing assertions unchanged + 2 new wide-axis tolerance cases); that number is quoted in no_gate.json's unit_evidence, not here, because the quartet total is the artifact A48/A59 compare. The placeholder that stood in for this file at publish time (passed 0, placeholder true) is superseded by this row, which carries the real counts the audit compares.",
+ "published": {
+  "final_head": "980084d97f3ff4dcace94d849eae3c61b6203d72",
+  "final_tree": "c380974ac182ba35e836f51c9860472c825540aa",
+  "refs_containing": [
+   "refs/heads/bench-dev-improved-004745-agent1"
+  ],
+  "contract": "run-tree-sha/1"
+ },
+ "elapsed_s": 194.84
+}

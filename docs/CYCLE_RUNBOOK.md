@@ -44577,3 +44577,32 @@ M-blind 语义——`gates/012114/lane-e/probe_layer_python.py:92` 就是两参�
 **F. 时间路径。** `timed_path_untouched: true` 有两条实测：`git diff --stat 7122d974 -- mini_vllm/` 空、`-- benchmarks/bench_gate.py scripts/run_gate.py benchmarks/check_accuracy.py benchmarks/golden/` 空；`scripts/` 只有 `check_evidence.py` 一个文件，它在 `scripts/run_gate.py:228`（惰性）与 `scripts/prelease_publish.py:63` 被 import，`grep -rn check_evidence --include=*.py mini_vllm/ benchmarks/` 零命中，所以任何一步 forward 都执行不到改动行。**本轮刻意与 001801 的 `timed_path_proof` 相反**：001801 那句「`git diff --stat 5b905199 -- scripts/` prints nothing」在 001801 为真（只携带、未落地），在 003052 必假（本轮落地了）；旧 artifact 不改写，只在本轮的 proof 里点名说明，因为那是「那一轮实际做了什么」的记录。
 
 **G. 下一轮排队。** ①p2 的 write-once KV + 一条几 ms 的 attention 项合成一个变量（唯一可能进 1.02–1.03 的方向）；②p6 的测量协议（baseline 不做全新 worktree，去掉 +2.22% 的 `decode_b1` 角色偏差）——这是唯一能提高判定力的方向；③p7 的 A221 容差守卫（`0.3` 改成 `max(0.3, 0.5px*(c_hi−c_lo)/(x_hi−x_lo))`，加精度/宽跨度/单调性/重复标签四条守卫），必须作为**独立单变量**，不得与本轮标定修复同轮；④p7 的门 #3 三处引用同改（`docs/CLOSED_DOORS.md:12`、`:390`、`:391`，1.019 → 1.018，锚 `benchmarks/ledger/110009.json:12`），须与 230832 的 `CD2-E1` 串行合入。
+
+## §7.401 周期 004745：A221 的容差按像素定价（0.3 个 cycle 在宽轴上只有 0.02 px），以及这一轮为什么记 timeout
+
+**A. 裁决。** 八条只读车道在约 T+7.6 分钟全部归档。七条性能/方法论车道的自报上界逐条低于 1.03，TL 只批了一条**审计臂标定修复**：`APPROVED:004745-p7`，即 003052 §7.400.G 排第三的 A221 容差守卫（那一轮写明「必须作为独立单变量，不得与标定修复同轮」，本轮就是它的那一轮）。它不是性能变更（`perf_index` 恒 1.0、不烧门禁），改动只在 `scripts/check_evidence.py` 的 A221 臂与它的钉死测试。
+
+| 车道 | 变量 | 自报 `perf_index_max` | 硬约束 |
+| --- | --- | --- | --- |
+| p1 | paged scatter / KV 物化（并入 p2） | 1.0109 | 每步 scatter 5.33 ms = 门槛 8.619 ms 的 61.8% |
+| p2 | write-once KV + head-major mirror | **1.029**（+mirror 1.0181 / 上限 1.0162） | 需吃掉 64% 的 SDPA；handoff 还回写入后塌到 1.0099 |
+| p3 | prefill 15 条 elementwise（MKL 宽度已拼到底） | 1.0314（**不可实现的 delete-all**）/ 最好可实现 1.0217 | 16/24 线程已实测，32 线程 56.7 ms 悬崖 |
+| p4 | 常驻/拷贝（15.9 MB 面板 + 19 MB logit 往返） | 1.016 | 1.8–2.6 ms/步的整块 |
+| p5 | 采样/detokenizer | 1.006 | 门禁路径上 detokenizer = **0.000 ms**（`bench_gate.py` 从不构造 `IncrementalDetokenizer`） |
+| p6 | 测量协议（不改口径的离线分析） | 1.0391 | **那是门禁结构性 floor，不是增益**；换估计量属改口径，禁止 |
+| p7 | **A221 容差按像素定价** | 1.0 | 证据臂，不在计时路径 |
+| p8 | 方法论（本轮 runbook 自身的错） | 1.0 | 只改 docs 主张 |
+
+**B. 施工（`980084d9`，2 个文件 +62/−1）。** `scripts/check_evidence.py` +11/−1：`_A221_TICK` 之后加两个常量 `A221_CYCLE_FLOOR = 0.3` 与 `A221_CYCLE_PX = 0.5`；`check_trend_figure_points` 在两锚退化守卫之后加一行 `cycle_tol = max(A221_CYCLE_FLOOR, A221_CYCLE_PX * (c_hi - c_lo) / (x_hi - x_lo))`；判定表达式里写死的 `0.3` 换成 `cycle_tol`。测试 +51 行：新增宽度常量 `XW_LO/XW_HI = 273.3/485.0`、`CW_LO/CW_HI = 1000/4000` 与 `_px_wide`/`_pt_wide`/`_both_wide` 三个夹具，两个新用例。判定阈值 `0.002`（数值格）、两锚内插、`[figures, claims, matched, disputed]` 这个形状、别的臂都没动。
+
+**C. 红 first（拿 base 的脚本实测，不是读代码猜）。** `git show 04b45c17:scripts/check_evidence.py > /tmp/rf_004745/check_evidence.py`，新测试文件原样拷过去跑：**1 failed, 17 passed in 1.17s**，红的正是 `test_a_wide_axis_tolerance_is_a_pixel_not_a_fixed_cycle_count`；同一夹具在 base 上的读数是 `[1, 6, 5, 1]` 并附一条 advisory —— `row 000003 cycle is drawn as 2.36 but the ledger holds 3.0`，即 **Δ0.64 个 cycle**，在这根轴上只有 **0.045 px**，比渲染器打印的 0.1 px 还小，纯属噪声。补丁字节上同一夹具 `[1, 6, 6, 0]`（Δ0.64 ≤ 7.09，判为一致）。第二条新用例（整点位移 1 px，`drawn as 16.53 vs 3.0`，Δ13.53）在**修前修后都**是 `[1, 6, 5, 1]` —— 它守的是「别把容差放成无限」，**不是**红 first 的区分器，如实记在这里。`tests/test_check_evidence_trend_figure.py` **18 passed in 0.86s**（16 条既有断言一字未改），doc 四件套 **89 passed in 194.84s**。
+
+**D. 为什么是像素（算术）。** 这张图的横轴是「刻度标签的 x 位置 ↔ cycle 号」的两锚线性内插，轴一换，同一个 cycle 容差代表的像素就不一样：本轮夹具的宽轴（1000→4000 cycle 跨 273.3→485.0 px）是 **14.171 cycle/px**，0.3 个 cycle 只有 **0.0212 px**，即审计要求渲染器比它自己打印的 0.1 px 精确五倍——这条臂在宽轴上必然伪阳；0.5 px 在这个轴上是 **7.085 cycle**。发货图自己那根轴（`500@273.5`、`1k@485.3`）是 **2.361 cycle/px**，0.5 px 折 **1.180 cycle**。
+
+**E. 本轮自己抓到的、必须记账的一处反效果。** 上面 D 的后半句就是这个改动在发货轴上的代价：容差从 0.3 个 cycle 放到 1.180 个 cycle，于是**一个整 cycle 的画错（≈2.36 px）在发货图上不再触发**。这与 §7.400.C 量到的实测精度（1184 点对最小二乘线残差 ≤0.112 行，0.1 px 量子 = 0.24 行）相比松了约 5 倍。诚实记法：本轮按 TL 批的五毛钱像素发货，同时把收紧写在下一轮：`A221_CYCLE_PX` 从 0.5 改成 **0.1**（= 打印量子），宽轴上折 1.418 cycle 仍能放过 Δ0.64 的噪声、发货轴上折 0.236 cycle 让 `A221_CYCLE_FLOOR = 0.3` 重新起作用，即**发货轴行为回到修前**、宽轴伪阳仍被修掉；两个既有夹具在新值下的期望读数不变（`[1,6,6,0]` / `[1,6,5,1]`），只需把用例名里的「half a pixel」改成「one print step」。这不是「可选优化」，是本轮引入的一处可测量的灵敏度损失。
+
+**F. 记账时序与读数（与 §7.400.F 同一条链，本轮无新坑）。** 车道收齐 → `proposals.json` / `proposals_decision.json`（`approved` 是**对象**）→ `no_gate.json` → 占位 `pytest.json` → `record_ledger.py --decision timeout` → `prelease_publish.py` → 四件套 **89 passed / 194.84s** → 回填 `pytest.json` 真实计数并把台账 `gates.G1_tests` 手改成 `true`（占位 `passed: 0` 会让它留 `null`，§7.400.E.1）→ `check_evidence.py` 整跑 **ERRORS: 0 (0 baselined, 0 new); WARNINGS: 539; RESULT: PASS** → 提交。538 → 539 的那一条是本轮台账行落盘**之后**才诞生、且必须存在的：`A52-ledger-artifact-decision` 说「台账把这轮记成 `timeout`，它引的产物写 `rejected`」——`timeout` 与 `rejected` 是两套词汇（`RELEASE_STANDARD.md:361` 的决策表 vs 产物自己的 `decision` 字段），全树共 25 条同样措辞的 A52 advisory，001801 与 003052 这些同形轮次都在其中，本轮只多出一条，不是新缺陷。publish 后的 A221 自身读数：`trend-figure: 1 figure(s) read, 24 claim(s) compared with the ledger, 24 that the figure plots, 0 that it does not`（publish 会从台账重渲染发货图，§7.400.D）。`new_tests` 只写路径、用例数写在 `note` 里（否则 A57 会报 WARN，§7.400.E.2）。
+
+**G. 时间盒如实记：这一轮超了 T+6min，所以记 `timeout` 而不是 `no_gate`。** 锁 00:47:45 拿到，八条车道约 00:55:2x 归档（T+7.6min），施工提交 00:56:19 即 **T+8m34s**，超过 `docs/SCHEDULED_CYCLE_PROMPT.md` 第 7 步的 T+6min 施工框。按 `RELEASE_STANDARD.md:361` 记 `decision: timeout`、`failure_reasons` 写 `construction_timeout: …`；产物本身是完整的一轮（八份 lane、提案、裁决、`no_gate.json`、`pytest.json`、台账行都在 `benchmarks/results/gates/004745/` 与 `benchmarks/ledger/004745.json`），没有烧门禁、没有合并、`perf_index = 1.0` 的含义是**未测量**（`b8_tok_s` 沿用冻结 `v011` 的 `78.7643590802359`，`ver = -`）。超时原因不掩饰：八条车道串行归档后 TL 又串行读完才批，而 §7.400.G 已经写明「先批后读」。`main` 未被触碰（仍是 `882232ae`），prerelease 仍是 `04b45c17`。
+
+**H. 计时路径未动（两条实测）。** `git diff --stat 04b45c17 HEAD` 恰好 2 个文件；`git diff --stat 04b45c17 HEAD -- mini_vllm/ benchmarks/bench_gate.py scripts/run_gate.py benchmarks/check_accuracy.py benchmarks/golden/` 印不出任何东西。`scripts/check_evidence.py` 只被 `scripts/run_gate.py:228`（惰性）与 `scripts/prelease_publish.py:63` import，`grep -rn check_evidence --include=*.py mini_vllm/ benchmarks/` 零命中，所以任何一次 forward 都执行不到改动行。

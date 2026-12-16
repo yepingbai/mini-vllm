@@ -1,0 +1,97 @@
+{
+ "cycle": "004745",
+ "lane_count": 8,
+ "filed": [
+  "004745-p1",
+  "004745-p2",
+  "004745-p3",
+  "004745-p4",
+  "004745-p5",
+  "004745-p6",
+  "004745-p7",
+  "004745-p8"
+ ],
+ "approved": {
+  "id": "004745-p7",
+  "approval": "APPROVED:004745-p7",
+  "what": "A221 trend-figure cycle tolerance becomes a pixel budget with a cycle floor: 0.3 absolute -> max(0.3, 0.5 * (c_hi-c_lo)/(x_hi-x_lo)), plus two red-first tests on a 1k/4k axis",
+  "why": "TL 逐条核对八条车道自报的 ceiling.perf_index_max：七条 perf/方法学车道全部自报 <1.03（p1 1.0109 / p2 1.029 / p3 1.0314 / p4 1.016 / p5 1.006 / p6 1.0391 是门禁结构地板不是提案收益）。p3 的 1.0314 明说是「把 77.7 ms 元素级全部删掉」的不可实现上界（15 个算子集合），它自己给的可实现单变量最好 1.0217；p2 的 1.029 需要在 5.33 ms 之外再吃掉 SDPA 的 64%，且它自己的诚实注记说若按 prefix-cache 交接物化则塌到 1.0099。批准任何一条 perf 车道都等于明知 <1.03 仍烧 6 分钟门禁，违反 prompt 附录「有量测上限就放弃烧门禁」。唯一合格候选是 p7：它不是 perf 提案（perf_index 恒 1.0），而是把 A221 的横轴容差从绝对环数改成像素预算 —— 这是本轮唯一一个「今天是绿的、但正确渲染迟早会误报」的潜在缺陷，且 red-first 已在 lane 里用 /tmp 副本验证（今天 1 failed 1 passed，补丁后 2 passed）。选 p7 不选 p8 的理由：p8 的 E.3 修复同样诚实且已定位，但它改的是 docs 叙述、红了也只是一个测试断言；p7 修的是审计臂本身的误报方向，且改动落在 scripts/check_evidence.py 的两行常量/一行比较上，爆炸半径更小、可用现成测试钉死。p8 的 E.3 结论（registry 取自工作树台账而非已提交台账）本轮记为 deferred，不由本轮的补丁顺带修改。"
+ },
+ "approval": "APPROVED:004745-p7",
+ "screened_out": [
+  {
+   "id": "004745-p1",
+   "role": "scheduling/batching",
+   "ceiling": 1.0109,
+   "why": "self-priced below bar; also collides with an existing agent1 fuse claim (BRANCH_TRIAGE.md:119)"
+  },
+  {
+   "id": "004745-p2",
+   "role": "attention/kv",
+   "ceiling": 1.029,
+   "why": "self-priced below bar, and collapses to 1.0099 if the deferred write is repaid at prefix-cache handoff"
+  },
+  {
+   "id": "004745-p3",
+   "role": "linear/prefill",
+   "ceiling": 1.0314,
+   "why": "1.0314 is an unimplementable delete-all-elementwise bound; the best implementable single variable is 1.0217"
+  },
+  {
+   "id": "004745-p4",
+   "role": "memory/residency",
+   "ceiling": 1.016,
+   "why": "self-priced below bar; band declared empty by parameter accounting"
+  },
+  {
+   "id": "004745-p5",
+   "role": "tokenizer/sampling",
+   "ceiling": 1.006,
+   "why": "self-priced below bar; detokenizer provably 0.000 ms on the gate path"
+  },
+  {
+   "id": "004745-p6",
+   "role": "bench-methodology",
+   "ceiling": 1.0391,
+   "why": "1.0391 is the gate's structural floor, not a proposal gain; the proposal removes a +1.4pp candidate tailwind and lowers P(pass|+3%) from 0.595 to 0.331, so it cannot be a perf candidate"
+  },
+  {
+   "id": "004745-p8",
+   "role": "release-engineering",
+   "ceiling": 1.0,
+   "why": "admissible no_gate repair, but loses to p7 this round (one variable only); carried as deferred finding"
+  }
+ ],
+ "carried": [
+  {
+   "id": "004745-p8",
+   "what": "docs/CYCLE_RUNBOOK.md 003052 E.3 的机制与修法都是错的：registry/ledger_digest 取自工作树台账（gate_registry.py:156-172 -> ledger_integrity.py:51-62 -> check_evidence.py:30006-30022 的 os.listdir），与是否提交无关；A44 变红只说明 publish 早于台账行定稿",
+   "why_carried": "已用现树实证（工作树 1281 行、digest sha256:edaa96f6... 与 gate_registry.json 一致），但它是 docs 叙述 + 一条新测试，不能与 p7 同轮落地",
+   "blocker": "单变量规则"
+  },
+  {
+   "id": "004745-p8",
+   "what": "docs/CYCLE_RUNBOOK.md 现在有两个 §7.399 和两个 §7.400，且 §7.400 的 A28-A35 行号表落后 30-140 行",
+   "why_carried": "会让任何按 '§7.400' 取值的人读到 A29 臂文本而不是 003052 轮次日志；但重编号会破坏 §7.398/§7.399 交叉引用，必须单独一轮",
+   "blocker": "单变量规则 + 交叉引用风险"
+  },
+  {
+   "id": "004745-p7(loser)",
+   "what": "docs/CLOSED_DOORS.md :12/:390/:391 三处仍印门 #3 ceiling 1.019，正确值 1.017586（110.88/(110.88-5.65)=1.053692 的立方根）",
+   "why_carried": "本轮无法 red-first：没有审计臂解析 CLOSED_DOORS 的 ceiling 算术，补成 red-first 要新写一条臂 + 它自己的测试 = 第二个变量",
+   "blocker": "需与 230832 CD2-E1 串行，且表规禁止删旧值"
+  },
+  {
+   "id": "004745-p6",
+   "what": "候选侧从 in-tree 改成与 baseline 同构的 detached worktree，可去掉 +0.74pp~+1.41pp 的候选侧顺风",
+   "why_carried": "这是本轮唯一「测量口径」级的可落地改动，但它改 scripts/run_gate.py（门禁本体）且会立刻让历史 1.041-1.045 的通过读数掉到 1.020-1.030，必须单独一轮并预先说清楚",
+   "blocker": "改门禁脚本不得与 perf 变量同轮"
+  }
+ ],
+ "timed_path_untouched": true,
+ "changed_files": [
+  "scripts/check_evidence.py",
+  "tests/test_check_evidence_trend_figure.py"
+ ],
+ "note": "proposals[n] 的 JSON 在 proposals.json 的 lanes 数组与 lane_p*.json 里各存一份，八份均为 filed 原文（无转写注记）。本轮批准的是审计臂标定修复，不是 perf 变更：门禁不烧、perf_index 记 1.0。"
+}
