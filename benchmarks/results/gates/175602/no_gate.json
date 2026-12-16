@@ -1,0 +1,33 @@
+{
+ "approved_proposal": "175602-k1-docs",
+ "b8_basis": "carried from the v011 manifest (frozen), not measured this round",
+ "b8_tok_s": 78.7643590802359,
+ "base_sha": "3f364967260bc68b31544f98060968c9d1043b09",
+ "branch": "bench-dev-improved-175602-agent1",
+ "changed_file_sha256": {
+  "benchmarks/make_report.py": "82583f7328577728590c59ea6b9b51322a9437c8aee641b218a978a900b98134",
+  "benchmarks/results/RESULTS.md": "260e08098ddbcbb097d54b2096ee530def93ee2cc3d99fa5c38514aac6283595"
+ },
+ "changed_files": [
+  "benchmarks/make_report.py",
+  "benchmarks/results/RESULTS.md"
+ ],
+ "created_at": "2026-12-16T18:08:00+08:00",
+ "decision": "rejected",
+ "failure_reasons": [],
+ "kind": "no_gate",
+ "main_touched": false,
+ "notes": "Accounting: changed_file_sha256 lists the two authored files. benchmarks/results/PERF_TREND.md, figs/*.svg, the dashboard and the two registries are rewritten by scripts/prelease_publish.py AFTER this file is written and must never appear here. Recorded in the 153804..173004-r2 no_gate shape (schema_version 1, no cycle key, no test_suite key, no pytest.json) -- no test was added; the generator was re-run and the page regenerated. perf_index is null because nothing was measured (A243 skips a null index). The doc quartet still runs because a published page changed. One prose/arithmetic claim only: the roofline divisor printed next to the ceiling. This row also carries no errata; the previous row (173004-r2) does, appended this cycle to correct the claim that a late lane filing had no sanctioned place in the ledger -- `errata` is that channel (docs/CYCLE_RUNBOOK.md:1280-1283, precedents benchmarks/ledger/121236.json and 122003.json) and scripts/prelease_publish.py:1637-1646 refuses only *uncommitted* rewrites of a tracked row.",
+ "one_variable": "One thing the report prints: the denominator of the single-stream roofline. Both sentences that print the 28.1 tok/s ceiling (`RESULTS.md:9` bullet, `:41` hardware section) said `68.1 GB/s ÷ 2.38 GB 权重`, while the generator divides by 2.4209 GB (weights + 160 tokens of KV at 229,376 B/token). They now say `2.42 GB 每步读取 = 2.38 GB 权重 + 0.04 GB KV`. No conclusion number changed -- 28.1 tok/s, 54%, 15.1 tok/s, 2.38 GB and 224 KB are untouched, and the two helpers read the same bounds dict the ceiling is computed from.",
+ "passed": false,
+ "perf_index": null,
+ "proposal_id": "175602-k1-docs",
+ "proposals_record": "benchmarks/results/gates/175602/proposals.json",
+ "reason": "no_gate: self-inconsistent arithmetic annotation in the published report, zero tok/s. benchmarks/results/RESULTS.md:9 printed `- **单流实测 vs roofline**：`15.1` / `28.1 tok/s`（68.1 GB/s ÷ 2.38 GB 权重），达到 **54%**`, but benchmarks/make_report.py:343 computes `decode_bytes = weight_bytes + batch * context_len * kv_bytes_per_token` and its call site (:560) passes `context_len=160, batch=1`, so the divisor behind the published 28.1 tok/s is 2,384,199,680 + 160*229,376 = 2,420,899,790 B = 2.4209 GB, not the 2.3842 GB of weights alone. Recomputing from the printed text gives 68.1/2.3842 = 28.56 -> 28.6 tok/s and 15.116/28.56 = 52.9% -> 53%, i.e. the bullet contradicts itself by 0.46 tok/s and 1.1 pp; the real numbers behind it are 68.1/2.4209 = 28.13 -> 28.1 and 15.116/28.13 = 53.7% -> 54%. RESULTS.md:41 (the hardware section) repeated the same weights-only denominator, while the batched bullet one line below already printed its full per-step byte count (`2.65 GB`, 8*68.1/2.6537 = 205.3), so the single-stream sentence was the only one that disagreed with its own generator. No assertion covered it: tests/test_make_report.py:178 (`test_roofline_counts_kv_bytes_per_step`) only guards that roofline_bounds counts KV inside decode_bytes_per_step, and tests/test_make_report.py:376 (test_render_report_reports_peak_throughput_and_roofline) only guards the ceiling value string (28.1); A88 re-renders RESULTS.md with the same render_report and line-diffs it, so a generator-internal arithmetic slip is invisible to it by construction. The fix is disclosure-only: two helpers (_decode_gb at make_report.py:361, _kv_gb at :374) and the two emission sites (:614-616 bullet, :717-719 hardware section) now print the divisor that actually produced the ceiling -- `2.42 GB 每步读取 = 2.38 GB 权重 + 0.04 GB KV`. The ceiling and the percentage come from bounds['decode_tok_s'] and were not touched: 28.1 / 54% / 15.1 / 2.38 GB / 224 KB are all bit-identical. Regenerating changed exactly 2 of RESULTS.md's 148 lines (:9 and :41); `pytest -q tests/test_make_report.py` -> 88 passed in 0.31 s. Deliberately NOT added this round: an assertion pinning the printed denominator to the runtime byte count (that needs a test in tests/, which moves A119's guarded total 5,219 -> 5,220 and drags README along -- a second variable). Queued from lane k7: RESULTS.md:11's `单流 ITL p50 56.37 ms` has no backing column on the page (its only source is benchmarks/results/summary.csv:13, S3/B=1/L=128 itl_p50_ms=56.365) because the S3 table at make_report.py:766-768 emits L_in / TTFT / E2E / total tok/s / out tok/s only, and the bullet at :642 picks the row with min() without naming it.",
+ "run_id": "175602",
+ "timed_path_proof": "The only authored files are benchmarks/make_report.py and the page it generates, benchmarks/results/RESULTS.md. Neither is in GATE_TIMED_ROOTS (scripts/check_evidence.py:24675-24676) nor in MEASUREMENT_ONLY_FILES (:24684); nothing under mini_vllm/, benchmarks/bench_gate.py, scripts/run_gate.py or benchmarks/golden/ imports make_report (it is a report renderer that reads benchmarks/results/summary.csv and hw.json), and no threshold, golden case, scenario definition or measurement口径 changed. The ceiling itself is computed from the same decodable inputs as before: this round changed only which of those inputs the prose quotes.",
+ "timed_path_untouched": true,
+ "tl_approval": "APPROVED:175602-k1-docs",
+ "tl_record": ".orchestrator/tl/175602.json",
+ "tl_signoff": "APPROVED"
+}
