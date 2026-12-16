@@ -1,0 +1,39 @@
+{
+ "passed": 89,
+ "failed": 0,
+ "errors": 0,
+ "skipped": 0,
+ "baseline": 89,
+ "raw": "89 passed in 195.85s",
+ "command": "python -m pytest -q -p no:cacheprovider tests/test_check_evidence.py tests/test_check_evidence_doc_links.py tests/test_check_evidence_document_references.py tests/test_check_evidence_markdown_table.py",
+ "new_tests": [],
+ "note": "doc quartet of record, fourth and final run (re-confirmation after the ledger row was re-recorded with G1_tests true, which forced one more dashboard rebuild). Runs 1-3 were red only on this round's own incomplete artifacts, in the order the archive demands: ledger row and pytest.json first (A6/A7/A50/A173/A200/A244), then the dashboard rebuild (A26/A29/A35/A91). 4 x ~196 s = ~13 min of the window, which is the real cost of learning the ordering.",
+ "published": {
+  "final_head": "5b905199fabf6f811a32ca3918e8fa014db55d57",
+  "final_tree": "e51969f23097b4721d2ad37b8f46e6ce512d9574",
+  "refs_containing": [
+   "refs/heads/bench-dev-improved-193744-agent1",
+   "refs/heads/bench-dev-improved-201507-agent1",
+   "refs/heads/bench-dev-improved-203613-agent1",
+   "refs/heads/bench-dev-improved-205937-agent1",
+   "refs/heads/bench-dev-improved-212455-agent1",
+   "refs/heads/bench-dev-improved-215028-agent1",
+   "refs/heads/bench-dev-improved-222626-agent1",
+   "refs/heads/bench-dev-improved-224155-agent1",
+   "refs/heads/bench-dev-improved-230832-agent1",
+   "refs/heads/bench-dev-improved-234231-agent1",
+   "refs/heads/prerelease",
+   "refs/remotes/origin/bench-dev-improved-193744-agent1",
+   "refs/remotes/origin/bench-dev-improved-201507-agent1",
+   "refs/remotes/origin/bench-dev-improved-203613-agent1",
+   "refs/remotes/origin/bench-dev-improved-205937-agent1",
+   "refs/remotes/origin/bench-dev-improved-212455-agent1",
+   "refs/remotes/origin/bench-dev-improved-215028-agent1",
+   "refs/remotes/origin/bench-dev-improved-222626-agent1",
+   "refs/remotes/origin/bench-dev-improved-224155-agent1",
+   "refs/remotes/origin/bench-dev-improved-230832-agent1",
+   "refs/remotes/origin/prerelease"
+  ],
+  "contract": "run-tree-sha/1"
+ }
+}

@@ -1,0 +1,70 @@
+{
+ "cycle": "234231",
+ "run_id": "234231",
+ "kind": "no_gate",
+ "branch": "bench-dev-improved-234231-agent1",
+ "base_sha": "5b905199fabf6f811a32ca3918e8fa014db55d57",
+ "approved_proposal": "none -- the T+6min construction box expired during screening; no APPROVED: was issued",
+ "decision": "rejected",
+ "passed": false,
+ "perf_index": 1.0,
+ "b8_tok_s": 78.7643590802359,
+ "b8_basis": "not re-measured this cycle. 78.7643590802359 is v011's frozen decode_b8 (row 033005); no engine file, no gate file and no golden case changed.",
+ "one_variable": "none: no construction happened, so no variable was moved",
+ "reason": "timebox: eight read-only lanes were dispatched in one message, seven filed inside the window with measured ceilings (all below the 1.03 bar), and the construction box expired before the TL could approve and build the one lane worth landing (A221's dead cycle-axis guard). Nothing was edited, so the timed path is byte-identical to base.",
+ "changed_files": [
+  "benchmarks/ledger/234231.json",
+  "benchmarks/results/gates/234231/no_gate.json",
+  "benchmarks/results/gates/234231/proposals.json",
+  "benchmarks/results/gates/234231/proposals_decision.json",
+  "benchmarks/results/gates/234231/pytest.json",
+  ".orchestrator/proposals/234231/"
+ ],
+ "timed_path_untouched": true,
+ "timed_path_proof": [
+  "git diff --stat 5b905199 -- mini_vllm/ prints nothing: no source file changed this cycle",
+  "git diff --stat 5b905199 -- benchmarks/bench_gate.py scripts/run_gate.py benchmarks/check_accuracy.py benchmarks/golden/ prints nothing: harness, thresholds and golden data untouched",
+  "git diff --stat 5b905199 -- scripts/ prints nothing: the auditor A221 lives in scripts/check_evidence.py and was NOT edited this cycle (the repair is carried, not landed)"
+ ],
+ "defect_provenance": {
+  "door": "#10 (unmeasurable) and #3 (unanchored 1.019)",
+  "note": "no source change, so no new defect claim; the two carried lanes name their own provenance in proposals.json"
+ },
+ "correctness_evidence": "no source change, so no new behaviour to pin; the frozen tokenizer/golden hashes were not touched and bench_gate's tokenizer hash guard was not exercised because no bench ran",
+ "test_suite": {
+  "passed": 89,
+  "failed": 0,
+  "errors": 0,
+  "skipped": 0,
+  "baseline": 89,
+  "raw": "89 passed in 195.85s",
+  "artifact": "benchmarks/results/gates/234231/pytest.json",
+  "command": "python -m pytest -q -p no:cacheprovider tests/test_check_evidence.py tests/test_check_evidence_doc_links.py tests/test_check_evidence_document_references.py tests/test_check_evidence_markdown_table.py",
+  "note": "doc quartet of record, fourth run; green on the final artifact set (first three were red only on this round's own missing ledger row and stale dashboard)"
+ },
+ "main_touched": false,
+ "failure_reasons": [
+  "construction_timeout"
+ ],
+ "proposals": {
+  "approved": null,
+  "filed": [
+   "234231-p1",
+   "234231-p2",
+   "234231-p3",
+   "234231-p4",
+   "234231-p5",
+   "234231-p6",
+   "234231-p7",
+   "234231-p8"
+  ],
+  "record": "benchmarks/results/gates/234231/proposals_decision.json",
+  "lane_count": 8
+ },
+ "deferred_findings": [
+  "A221 reads 0 figures on the committed benchmarks/results/figs/perf_trend.svg: _A221_XLBL only matches all-digit tick text (scripts/check_evidence.py:18792) and the body returns unless ticks 200 and 600 are both present (:26863-26865), while the page prints 500 and 1k; the return sits above figpt_counts[0] += 1 (:26893), so the arm's own summary reports 0 figures read. A faithful replay of its own maths compares 24 claims, 24 match.",
+  "CLOSED_DOORS door #3 prints 1.019 with benchmarks/ledger/084008.json as its anchor, but that row is a zero-gate reject with perf_index null and metrics null, gates/084008 does not exist on this branch, and the recomputable value from the archived 110.88 ms / 5.65 ms pair is 1.018 (1.017586).",
+  "The CD2-E1 erratum written by cycle 230832 is NOT on prerelease: 46d871d0 lives only on bench-dev-improved-230832-agent1, so doors #1 and #10 still print their uncorrected numbers on this tree."
+ ],
+ "note": "timebox round: no construction, no gate, no merge. All eight lanes returned a JSON proposal, seven of them inside the box; the eighth (b1 shapes) arrived after the box expired and is filed for the record, not as a basis for the decision."
+}

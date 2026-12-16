@@ -1,0 +1,276 @@
+{
+ "cycle": "234231",
+ "run_id": "234231",
+ "base_sha": "5b905199fabf6f811a32ca3918e8fa014db55d57",
+ "branch": "bench-dev-improved-234231-agent1",
+ "filed": [
+  "234231-p1",
+  "234231-p2",
+  "234231-p3",
+  "234231-p4",
+  "234231-p5",
+  "234231-p6",
+  "234231-p7",
+  "234231-p8"
+ ],
+ "lanes_not_returned": [],
+ "note": "eight lanes dispatched read-only in one message; all eight returned a JSON proposal. The b1-shape lane (p2) came back after the T+6min construction box had already expired -- it is filed here for the record and did not change the decision, which was already 'no APPROVED: issued'.",
+ "lanes": [
+  {
+   "id": "234231-p1",
+   "lane": "sched/prefill",
+   "verdict": "reject",
+   "hypothesis": "The 16-thread-widening premise is stale: the tree already has a two-count prefill policy (narrow=16, wide=24) and prefill_512 already gets the wide 24, so the widening gain is banked (gate 004224 measured 1.1883). The only untested width is 24->28, and it is one step from the measured 32-thread cliff.",
+   "single_variable": "Raise the wide prefill width 24 -> 28 for the single 512-token prefill step.",
+   "files": [
+    "mini_vllm/engine/model_runner.py:29",
+    "mini_vllm/engine/model_runner.py:672",
+    "mini_vllm/engine/model_runner.py:715",
+    "mini_vllm/platform.py:112",
+    "mini_vllm/platform.py:113",
+    "benchmarks/bench_gate.py:243",
+    "scripts/run_gate.py:452"
+   ],
+   "expected_effect": {
+    "case": "prefill_512",
+    "ratio": 1.03,
+    "perf_index": "1.010",
+    "basis": "in-situ probe this round, gate config, 1 prefill step/rep: 24 threads 899.4/1044.2/900.8 ms; 26 -> 0.9961 median (no effect); 28 -> 1538.2/834.1/849.8 ms (median 1.0599, one pass 0.5847); 32 -> 1870.6/6540.4 ms (0.24-0.47x cliff). A/A drift at the shipped width over the same period is 16%, larger than the 24->28 delta."
+   },
+   "risk": "Asymmetric and uncapped: 28 sits one step from the 32-thread cliff (prefill_512 1870-6540 ms), and one observed 28-thread pass was +71%.",
+   "test_plan": "Do not open a gate; if it must be closed, same-process interleaved A/B on a quiet host, n>=8, paired median with CI, accept only if the lower bound clears 1.0927.",
+   "ceiling": {
+    "case_ratio": 1.03,
+    "perf_index": 1.01,
+    "verdict": "below bar"
+   }
+  },
+  {
+   "id": "234231-p2",
+   "lane": "linear/b1-shapes",
+   "verdict": "reject",
+   "late": true,
+   "hypothesis": "A gate b1 step is 63.4455 ms = 2.384 GB of fp32 weight streaming at the in-situ 62.7 GB/s (70.8%: 1.7616 GB body over 112 panel-bmm calls + 0.6223 GB tied LM head over 1 call) + 29.2% spread over ~2800 tiny dispatches (113 RMSNorm 5.49 ms, 28 RoPE 2.84 ms, 28 SDPA 2.19 ms, ~8.7 ms views/silu/KV-append/sampler/allocator slack). By shape there is nothing left at rows=1 worth the 9.27% (5.88 ms) the bar needs.",
+   "single_variable": "NONE is proposable. The only un-filed rows=1 items are (a) hoist the 28 per-layer slot_mapping int64 casts (attention.py:75) and (b) cache the LM-head panel plan (embed_head.py:72 calls _linear without a cache so _panel_plan runs every step): upper bound 0.105 + ~0.02 ms = 0.2% of the step.",
+   "files": [
+    "mini_vllm/layers/linear.py:119",
+    "mini_vllm/layers/attention.py:75",
+    "mini_vllm/layers/embed_head.py:72",
+    "mini_vllm/layers/layernorm.py:20",
+    "mini_vllm/layers/rotary_embedding.py:15"
+   ],
+   "expected_effect": {
+    "case": "decode_b1",
+    "ratio": 1.0,
+    "perf_index": "1.002",
+    "basis": "b1 needs 5.88 ms of 63.4455; body linear is already 88% and the LM head 83% of the same-lane 70.3 GB/s read wall; the whole linear lane's absolute bound is 1.0308 raw / 1.0234 de-biased, a closed row"
+   },
+   "op_budget": [
+    {
+     "op": "body linear, 112 panel-bmm/step, 1.7616 GB at 62.7 GB/s (88% of wall)",
+     "ms": 31.9,
+     "share": "50.29%"
+    },
+    {
+     "op": "LM head, 1 panel-bmm, 0.6223 GB at 57.3 GB/s (83% of wall)",
+     "ms": 12.32,
+     "share": "19.42%"
+    },
+    {
+     "op": "RMSNorm, 113 calls, 7 dispatches each",
+     "ms": 5.49,
+     "share": "8.66%"
+    },
+    {
+     "op": "RoPE, 28 calls x 2",
+     "ms": 2.84,
+     "share": "4.47%"
+    },
+    {
+     "op": "SDPA batch-1, 28 calls on strided paged-cache views",
+     "ms": 2.19,
+     "share": "3.45%"
+    },
+    {
+     "op": "residual by subtraction (silu/views/KV append 56 index_copy_ of 4 KB/slot casts/host tail 0.504 ms)",
+     "ms": 8.7,
+     "share": "13.71%"
+    }
+   ],
+   "risk": "Any forced shape-level edit is a measured slowdown: #14 (-364 dispatches/step, bit-exact) cost b1 +1.77 ms, and forcing contiguous k/v for SDPA costs 8.30 ms against the 0.215 ms it would remove.",
+   "test_plan": "No gate. Reopening requires splitting the 7.67 ms subtraction residual into SDPA vs store vs views in one process at gate geometry, and the candidate must then beat door #8's b1 ratio 1.0357 as well as door #1.",
+   "ceiling": {
+    "case_ratio": 1.0,
+    "perf_index": 1.002,
+    "verdict": "below bar; every op family >=4.5% is a closed door"
+   }
+  },
+  {
+   "id": "234231-p3",
+   "lane": "correctness/audit",
+   "verdict": "propose",
+   "hypothesis": "A221 (check_trend_figure_points) maps each accepted point through the figure's own cycle ticks, but locates that axis with a digit-only regex plus a hard-coded guard requiring ticks 200 and 600. The committed figure is drawn with 500 and 1k, so the arm returns before its own counter is bumped and reports 0 figures read on a figure that has both polylines (11 and 1172 points) and 24 comparable claims.",
+   "single_variable": "One arm, one branch: how the cycle axis is located in check_trend_figure_points (scripts/check_evidence.py:18792 _A221_XLBL, :26863-26865 the 200/600 guard, :26893 the counter it skips).",
+   "files": [
+    "scripts/check_evidence.py:18792",
+    "scripts/check_evidence.py:26858",
+    "scripts/check_evidence.py:26863",
+    "scripts/check_evidence.py:26893",
+    "scripts/check_evidence.py:32847",
+    "tests/test_check_evidence_trend_figure.py:43"
+   ],
+   "expected_effect": {
+    "case": "none",
+    "ratio": 1.0,
+    "perf_index": "1.000",
+    "basis": "no timed path: the change is inside the archive auditor, which no engine, gate or ledger reader imports"
+   },
+   "risk": "Low: the arm emits WARN, never ERROR; repaired mapping on today's bytes compares 24 claims with 24 matches and 0 problems. Hazard is over-generalising the mapper (must interpolate the two extreme labelled ticks, keep the 200/400/600 fixture green).",
+   "test_plan": "Red first: parameterise the fixture's tick labels, add the 500/1k case (today [0,0,0,0], after fix [1,24,24,0]) and a one-cycle-shifted accepted point that must produce an A221 finding; keep all documented exemptions unchanged.",
+   "reachability": "Live on the committed artifact, no mutation: _A221_XLBL finds only ('276.6','500'), the guard's first disjunct fires, the early return sits above figpt_counts[0] += 1. Direct call on the real tree returns counts [0,0,0,0], findings 0.",
+   "ceiling": {
+    "case_ratio": 1.0,
+    "perf_index": 1.0,
+    "verdict": "no perf claim; audit coverage repair"
+   }
+  },
+  {
+   "id": "234231-p4",
+   "lane": "memory/transients",
+   "verdict": "reject",
+   "hypothesis": "Decode allocates ~1534 transient tensors per b8 step, but ~1380 of them are op outputs whose buffers are simultaneously live, so they are not allocations that can be reused; glibc already recycles the rest with 0 page faults (measured ru_minflt/iter = 0.00).",
+   "single_variable": "Replace the per-step transients that are not simultaneously live (11 prepare_* metadata tensors, 2 index casts, 28 SDPA outputs, 113 panel-bmm outputs) with runner-owned persistent buffers written via out=/copy_.",
+   "files": [
+    "mini_vllm/engine/model_runner.py:552",
+    "mini_vllm/engine/model_runner.py:597",
+    "mini_vllm/layers/linear.py:116",
+    "mini_vllm/layers/attention.py:75",
+    "mini_vllm/layers/attention.py:358"
+   ],
+   "expected_effect": {
+    "case": "decode_b8",
+    "ratio": 1.0027,
+    "perf_index": "1.0024",
+    "basis": "154 reachable events x 1.76-1.82 us/tensor (gates/064018/alloc_vs_kernel.json) = 0.277 ms of the 101.569 ms step; page-fault term measured zero"
+   },
+   "risk": "Negative, not neutral: the family was already measured harmful in situ (CLOSED_DOORS #14 merging dispatches cost b1 +1.77 ms / b8 +2.36 ms; #16 scoped threads 0.9206), and out=/copy_ rewrites lose the fused kernels.",
+   "test_plan": "Profiler census first; cheapest reversible arm is only the 11 prepare_* tensors (<0.12 ms, inside #11's 0.504 ms tail); abort the lane if the interleaved ratio is <1.005 on either case.",
+   "ceiling": {
+    "case_ratio": 1.0027,
+    "perf_index": 1.0024,
+    "verdict": "below bar; 17x short of the 4.7 ms/step the bar needs"
+   }
+  },
+  {
+   "id": "234231-p5",
+   "lane": "tokenizer/sampling",
+   "verdict": "reject",
+   "hypothesis": "REFUTED: the per-step Python outside the transformer is 0.385 ms of a 101.569 ms decode_b8 step (0.379%), and 62% of it is the greedy argmax, which is the token selection itself.",
+   "single_variable": "Cache the four per-request-constant sampling tensors and skip the top_k/top_p builds when the batch is greedy (sampler.py:166-167 returns before they are read).",
+   "files": [
+    "mini_vllm/engine/model_runner.py:597",
+    "mini_vllm/layers/sampler.py:166",
+    "benchmarks/bench_gate.py:158"
+   ],
+   "expected_effect": {
+    "case": "decode_b8",
+    "ratio": 1.0005,
+    "perf_index": "1.0002",
+    "basis": "~22-50 us/step genuinely removable (dead greedy-path tensors + block_tables); deleting the whole measured lane incl. the argmax would be 0.379%"
+   },
+   "risk": "Very low: values are identical and the greedy branch ignores top_k/top_p; the only hazard is stale caches if params were mutated after admission (they are not).",
+   "test_plan": "Unit: bit-identical argmax with/without top_ks/top_ps; mixed greedy+sampled batch test; measurement would sit inside A/A noise, so do not file.",
+   "ceiling": {
+    "case_ratio": 1.0038,
+    "perf_index": 1.00295,
+    "verdict": "below bar; 22x short"
+   }
+  },
+  {
+   "id": "234231-p6",
+   "lane": "methodology/estimator",
+   "verdict": "reject",
+   "hypothesis": "At the same cost (4 rounds x 3 cases) no estimator or decision-rule change crosses 1.03. The best admissible variant is the paired per-round geomean (sd 1.360pp vs 1.407pp) but it carries a -0.40% downward bias, so at the fixed bar it is worse (MDE 1.0461).",
+   "single_variable": "Estimator: per-case pooled median-of-8 -> paired per-round geomean over the 4x3 round x case ratios.",
+   "files": [
+    "scripts/run_gate.py:298",
+    "scripts/run_gate.py:418",
+    "scripts/run_gate.py:446",
+    "scripts/run_gate.py:708"
+   ],
+   "expected_effect": {
+    "case": "none",
+    "ratio": 1.0,
+    "perf_index": "N/A",
+    "basis": "MDE 1.0423 -> 1.0413 best case at equal type-I; 1.0461 at the unchanged bar; floor 1.0391 from sigma_b=1.05%"
+   },
+   "risk": "Any estimator swap changes evaluation semantics and needs a separate proposal; the 0.1-0.2pp gain is smaller than the ~0.28pp uncertainty of an MDE estimated from n=10 draws.",
+   "test_plan": "Replay all 71 four-round comparison.json + raw.json, recompute both estimators, diff verdicts; never edit run_gate.py in a construction round.",
+   "numbers": {
+    "current_mde": 1.0423,
+    "proposed_mde": 1.0413,
+    "computed_from": "10 clean same-sha 4-round A/A gate dirs, 6000-rep round-cluster bootstrap"
+   },
+   "ceiling": {
+    "case_ratio": 1.0,
+    "perf_index": 1.0,
+    "verdict": "structural: MDE = bar*exp(0.8416*sd) > bar for any sd>0"
+   }
+  },
+  {
+   "id": "234231-p7",
+   "lane": "correctness/audit-2",
+   "verdict": "propose",
+   "hypothesis": "Door #3's ceiling 1.019 is not a measurement: its only numeric anchor benchmarks/ledger/084008.json is a zero-gate rejected row with perf_index null and metrics null, gates/084008 does not exist on this branch, and the 1.019 appears only as a lane self-report in that row's free-text notes.",
+   "single_variable": "One docs row: docs/CLOSED_DOORS.md:12 ceiling 1.019 -> the recomputable 1.018.",
+   "files": [
+    "docs/CLOSED_DOORS.md:12",
+    "docs/CLOSED_DOORS.md:390",
+    "docs/CLOSED_DOORS.md:391"
+   ],
+   "expected_effect": {
+    "case": "none",
+    "ratio": 1.0,
+    "perf_index": "N/A",
+    "basis": "docs-only; b8 step 110.88 ms, saving 5.65 ms -> r_b8 = 1.053692, index = 1.017586"
+   },
+   "risk": "Docs-only, but K5-E1 at :390/:391 quotes the same number, so editing :12 alone leaves the file disagreeing with itself.",
+   "test_plan": "Recompute 110.88/(110.88-5.65) and its cube root; prove gates/084008 is absent and that 5.65 appears only in ledger/110009.json:12; then make :12/:390/:391 agree.",
+   "ceiling": {
+    "case_ratio": 1.0,
+    "perf_index": 1.0,
+    "verdict": "no perf claim; citation repair"
+   }
+  },
+  {
+   "id": "234231-p8",
+   "lane": "release-engineering",
+   "verdict": "reject",
+   "hypothesis": "The 1317 accumulated bench-dev-improved-* branches are a real but sub-threshold cost: refs are 174170 B = 0.0367% of a 453 MB .git, and an A/B isolating ref count (1 vs 1502 refs, same commit) moved git status/checkout by <=0.2 ms.",
+   "single_variable": "Number of refs under refs/heads present in the repository.",
+   "files": [
+    "scripts/cycle_guard.py:404",
+    "benchmarks/results/gates/090007/branch_inventory.py:83",
+    "benchmarks/results/gates/093001/branch_triage.py:117"
+   ],
+   "expected_effect": {
+    "case": "none",
+    "ratio": 1.0,
+    "perf_index": "N/A",
+    "basis": "measured, not estimated: real clone git status 26.4/26.7/27.7 ms, branch --merged 39.4/37.7/38.5 ms, once per release"
+   },
+   "risk": "Any variant that actually deletes refs is destructive and disallowed this cycle: the only refs holding 1121 unlanded commits would be lost with no tombstone.",
+   "test_plan": "A/B ref-count harness (assert delta <5 ms or withdraw the reject); the landed/unlanded report half already exists twice as one-off evidence scripts, so a pruner would be a duplicate.",
+   "measurements": {
+    "branches": 1321,
+    "unlanded": 1121,
+    "git_status_ms": 26.7
+   },
+   "ceiling": {
+    "case_ratio": 1.0,
+    "perf_index": 1.0,
+    "verdict": "no perf claim; sub-threshold by >250x"
+   }
+  }
+ ]
+}

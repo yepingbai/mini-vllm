@@ -1,0 +1,45 @@
+{
+ "cycle": "234231",
+ "run_id": "234231",
+ "base_sha": "5b905199fabf6f811a32ca3918e8fa014db55d57",
+ "branch": "bench-dev-improved-234231-agent1",
+ "filed": [
+  "234231-p1",
+  "234231-p2",
+  "234231-p3",
+  "234231-p4",
+  "234231-p5",
+  "234231-p6",
+  "234231-p7",
+  "234231-p8"
+ ],
+ "lane_count": 8,
+ "approved": null,
+ "approval": "none issued: the T+6min construction box expired while the TL was still screening, so no APPROVED:<id> was ever written",
+ "proposed": [
+  "234231-p3",
+  "234231-p7"
+ ],
+ "screened_out": {
+  "234231-p1": "prefill 24->28 ceiling 1.010 (one step from the measured 32-thread cliff, one pass 0.5847x)",
+  "234231-p4": "allocator reuse ceiling 1.0024, measured family already negative in situ (#14/#16)",
+  "234231-p5": "outside-the-model Python 0.385 ms = 0.379%, 62% of it required argmax",
+  "234231-p6": "no estimator at 4x3 cost crosses 1.03; MDE = bar*exp(0.8416*sd) > bar structurally",
+  "234231-p8": "ref count sub-threshold by >250x (delta <=0.2 ms), report half already exists twice",
+  "234231-p2": "b1 step is 70.8% weight streaming at 88%/83% of the same-lane read wall; every op family >=4.5% is a closed door, un-filed residual <=0.2%"
+ },
+ "carried": [
+  {
+   "id": "234231-p3",
+   "why": "A221 reads 0 figures on the committed perf_trend.svg (ticks are 500/1k, guard demands 200 and 600)",
+   "spin": "next cycle, first in line"
+  },
+  {
+   "id": "234231-p7",
+   "why": "door #3's 1.019 is a lane self-report; the anchor ledger has perf_index null and no gate dir",
+   "spin": "next cycle, docs-only, same round as p3's neighbour if allowed"
+  }
+ ],
+ "reason": "The construction box (docs/SCHEDULED_CYCLE_PROMPT.md:24, T+6min) expired during screening: all eight lanes returned measured ceilings, the last one (234231-p2) after the box, and none of the seven-perf lanes reached the 1.03 bar. The one rule that kept this cycle honest -- do not start construction out of budget -- was the one applied. No source file, no test and no gate was touched; the round's deliverable is the measured ceiling of every lane plus the two carried findings.",
+ "timed_path_untouched": true
+}
