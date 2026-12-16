@@ -1,0 +1,49 @@
+{
+  "id": "040656-p2",
+  "lane": "attention_kv_cache",
+  "agent": "r2-040656",
+  "hypothesis": "The lane is already at its floor for the frozen B8 workload: uniform-length decode takes the zero-copy mirror read (attention.py:340-342), so the only remaining copies/masks in _naive_decode are unreachable or O(B*L) metadata. The best remaining bit-exact single-variable edit is hoisting the per-layer key_mask construction (attention.py:383) into the step memo so the bool mask is built once per decode step instead of once per layer; the previously queued index_select/slice swap is correct but dead code for this gate.",
+  "single_variable": "In mini_vllm/layers/attention.py _naive_decode, replace the per-layer `key_mask = torch.arange(max_len, device=q.device).unsqueeze(0) < context_lens.unsqueeze(1)` with a memoized `key_mask` cached in _step_memo(context) (same tensor reused across the layers of one decode step; no numerical change because the mask is a pure function of max_len and context_lens, both constant within a step).",
+  "files": [
+    "mini_vllm/layers/attention.py"
+  ],
+  "expected_effect": "Bit-exact (mask values identical; SDPA receives the same bool mask). Saves 27 of 28 mask allocations+comparisons of shape [B, max_len] per decode step, i.e. well under 0.1 ms of a ~101.3 ms step. Realistically unmeasurable (~1.000-1.001x); and it does not even apply on the frozen uniform-length B8 path, where memo['uniform'] is True and no mask is built at all.",
+  "perf_index_max": 1.001,
+  "below_bar": true,
+  "ceiling_basis": "Bar: a single-case win needs 1.03^3 = 1.092727 perf_index = 8.619 ms off the ~101.3 ms b8 decode step. The mask hoist touches only [8, L] bool work (~8-32 KB) that is skipped entirely when lengths are uniform; even on a mixed-length step its ceiling is ~0.05-0.1 ms => at most 1.001x. No copy is left to remove inside the mirror path: with mirror_rows None the read is a zero-copy slice of the dense mirror, and the paged gather branch is not taken. The one structural candidate with headroom (transposing the mirror to [rows, H, stride, D] so SDPA gets contiguous K/V instead of stride-`stride` views) is not single-variable and is unmeasured.",
+  "measurements": [
+    {
+      "what": "frozen B8 decode step",
+      "value": "~101.3 ms",
+      "source": "cycle 040656 frozen baseline, 78.76 tok/s"
+    },
+    {
+      "what": "ms that a single-case 1.03^3 win must remove",
+      "value": "8.619 ms",
+      "source": "1.092727 * 101.3 - 101.3"
+    },
+    {
+      "what": "index_select(0,rows)[:, :max_len] vs [:, :max_len].index_select(0,rows), torch.equal over [8,64,2,64],[8,128,2,64],[8,512,2,64],[4,9,2,64], non-contiguous strided source, and [128,1024,2,64] mirror-shaped case",
+      "value": "True for every shape tested",
+      "source": "local torch check, cpu fp32, OMP_NUM_THREADS=1"
+    },
+    {
+      "what": "contiguity of the two orders",
+      "value": "select->slice returns non-contiguous view (stride of mirror Lmax); slice->select returns contiguous copy",
+      "source": "same local torch check (a.is_contiguous()/b.is_contiguous())"
+    },
+    {
+      "what": "reachability of attention.py:343-344 on the frozen workload",
+      "value": "unreachable: plan_kv_mirror returns early for mixed lengths and _mirror_rows_arg returns None for identity rows; equal-length B8 admission releases rows in the same step, so mirror_rows is None and rows is None takes lines 341-342",
+      "source": "model_runner.py:386-440,583-590; attention.py:338-344"
+    },
+    {
+      "what": "layers per decode step (mask constructions saved by the hoist if it applied)",
+      "value": "28 -> 1",
+      "source": "Qwen3-0.6B hf_config.num_hidden_layers"
+    }
+  ],
+  "risk": "Very low: the mask is a pure function of (max_len, context_lens), both fixed for a decode step; memo lifetime is one step (already used for lens/max_len/uniform). Must key the memo on the step, not the process, or a stale mask with an old max_len/context_lens would be reused and silently change logits. Secondary risk: none on the uniform path since that branch is not executed. The queued index_select swap is bit-identical and copy-saving (payload-only slice instead of full-stride rows) but must be judged as a cleanup, not a perf claim.",
+  "test_plan": "1) Unit: build a step with uniform lengths and one with mixed lengths; assert attention output torch.equal to the pre-edit code (mask hoisted vs rebuilt) for both, at fp32. 2) Grep-level: confirm memo is created per set_context/step and not retained across steps. 3) Only if the CPU is free, run the b8 gate once and require bit-identical token ids; do not expect a measurable tok/s delta and do not bank it. 4) For the queued one-liner: keep the swap (torch.equal proven) as a readability/copy cleanup; expect 0.000x on the gate because mirror_rows is None there.",
+  "transcribed": false
+}

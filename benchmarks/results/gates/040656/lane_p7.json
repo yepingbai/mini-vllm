@@ -1,0 +1,50 @@
+{
+  "id": "040656-p7",
+  "lane": "correctness / KV mirror bookkeeping",
+  "agent": "r7-040656",
+  "hypothesis": "plan_kv_mirror commits _mirror_row_of/_mirror_row_seq at model_runner.py:468-469 but _mirror_filled only at :476, so an early return at :462 or :472 (or :467 on a later iteration) leaves a mirror row bound to a NEW sequence while its fill length is the OLD one, causing a later step to skip _rebuild_mirror_row and read another sequence's K/V.",
+  "single_variable": "Whether plan_kv_mirror's row binding (_mirror_row_of/_mirror_row_seq) and its fill length (_mirror_filled) are committed atomically; only that pairing is inspected, nothing else in the mirror path changes.",
+  "files": [
+    "mini_vllm/engine/model_runner.py",
+    "tests/test_kv_mirror.py"
+  ],
+  "expected_effect": "Line-by-line reading does not confirm a silent wrong KV read today, only a latent partial-commit: :462 (end > stride) and :467 (_take_mirror_row returns None) fire BEFORE the binding of the current sequence, and :472 (_rebuild_mirror_row fails) fires after it. The post-binding return at :472 leaves _mirror_row_of[seq_id]=row and _mirror_row_seq[row]=seq committed while self._mirror_filled[row] keeps its pre-step value. That value can only be 0 on a freshly bound row, because every path that frees a row also zeroes the fill (:357 init, :383 eviction, :393 release) and a successful step writes local filled[row]=0 at :470 before :476. A stale 0 is conservative: at the next step filled[row]=0 != start for any start>0, so _rebuild_mirror_row is forced and the read is repaired; start==0 needs no prefix. The genuinely inconsistent fields are _mirror_row_of/_mirror_row_seq (row reserved and committed for a sequence whose plan was never published; _mirror_plan stays None at :427), _mirror_last_use (not stamped on the abandoned rows, skewing later LRU eviction) and a per-step _mirror_step increment (:449) that is not rolled back. The invariant becomes load-bearing only if the :383/:393 zeroing or the :470 reset is ever refactored away, so the defect is defensive/latent rather than demonstrable.",
+  "perf_index_max": 1.0,
+  "below_bar": false,
+  "ceiling_basis": "Read-only audit of 26 lines of planner code plus its three row-lifecycle helpers (:355-415) and both consumers (:499-517, :556-565); no benchmark or gate was run, and the claimed wrong read is not reachable through the current zeroing of _mirror_filled on every row-free path.",
+  "measurements": [
+    {
+      "what": "Binding commit lines",
+      "value": "_mirror_row_of[seq.seq_id]=row and _mirror_row_seq[row]=seq at :468-469 (in-place, immediate)",
+      "source": "mini_vllm/engine/model_runner.py"
+    },
+    {
+      "what": "Fill commit lines",
+      "value": "local filled[row]=0 at :470, filled[row]=end at :473, self._mirror_filled=filled at :476, _mirror_plan=plan at :477",
+      "source": "mini_vllm/engine/model_runner.py"
+    },
+    {
+      "what": "Early returns after binding possible",
+      "value": "3 mid-loop exits: :462 (end > stride, before this seq's binding), :467 (_take_mirror_row None, before this seq's binding), :472 (rebuild failed, after binding); :431/:439 are pre-loop and safe; all leave _mirror_plan None from :427",
+      "source": "mini_vllm/engine/model_runner.py"
+    },
+    {
+      "what": "Row-free paths that zero the fill",
+      "value": "init [0]*rows :357, eviction :383, release-finished :393; _take_mirror_row returns a free row without extra reset but all free rows are already 0",
+      "source": "mini_vllm/engine/model_runner.py"
+    },
+    {
+      "what": "Stale fill value attainable after a mid-loop return at :472",
+      "value": "always 0, so next step forces rebuild whenever start>0 (no wrong read observed)",
+      "source": "trace of :452 local snapshot vs :383/:393 in-place zeroing"
+    },
+    {
+      "what": "Existing model-free planner harness",
+      "value": "ModelRunner.__new__ + zero kv_cache/kv_mirror, 28 layers, stride 160, 8 rows, 32-token blocks",
+      "source": "tests/test_kv_mirror.py:155-176"
+    }
+  ],
+  "risk": "Low functional risk today (stale 0 is conservative; mirror_plan stays None so no mirror read on the failed step), medium maintenance risk: the documented invariant at :420-425 ('success leaves every planned row holding [0,end)') is only true because of an unstated coupling between the row-free zeroing and the :470 reset. The partial commit also reserves a row that no plan references, and leaves _mirror_last_use unadvanced, so LRU eviction can later pick a row by a stale timestamp. A same-seq_id re-admission (new Sequence object after preemption) is the sharper, separate hazard: row_of hits the old row and skips rebuild when the new start equals the old fill.",
+  "test_plan": "New file tests/test_plan_kv_mirror_no_partial_commit.py, model-free: build ModelRunner.__new__ exactly as tests/test_kv_mirror.py:155-176 (BS=32, stride=160, ROWS=8, zero kv_cache/kv_mirror). Step 1: plan_kv_mirror([A], True) with A 128 tokens, cached 0 -> snapshot the four fields. Step 2: plan_kv_mirror([A_decode, B_long], False) where B has len 200 (> stride) so the loop binds/finishes A then returns at :462 before B; assert runner._mirror_plan is None, then assert the invariant 'a failed step must not commit any binding': runner._mirror_row_of, _mirror_row_seq and _mirror_filled must equal the step-1 snapshot (row for A stays, no row newly bound, filled unchanged). This fails today because _mirror_row_of gains nothing new in that exact ordering only if A was already bound; use a fresh C (no prior row) ordered before B so step 2 binds C then returns at :462: then _mirror_row_of[C.seq_id] exists while _mirror_filled[row]==0 and no plan was published -> red. Second assertion: every row present in _mirror_row_of must appear in the last committed _mirror_plan, or have filled==0 and be evictable; add a :472 variant (C with empty block_table and start>0) to pin the rebuild-failure path. One edit: commit filled/last_use per successful sequence and roll back row_of/row_seq (or defer both maps into locals and apply together at :476-477), then the same test plus tests/test_kv_mirror.py must pass. Realistic effort: one edit of ~8-15 lines plus one pytest run (~20-40 s, no weights) and one review pass = 20-30 minutes; more only if rollback semantics (may a failed step keep a row reserved?) need a design decision.",
+  "transcribed": false
+}

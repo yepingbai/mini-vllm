@@ -44902,3 +44902,80 @@ A98 `:29731`）：每处一行 `(OSError, ValueError)`，红先必须证明「�
 ⑦`linear.py:116-119` 的 b8 re-layout 融合（0.4%，需先证明能穿过 1.092727）。⑧`attention.py:343-344` 的
 slice-after-select。⑨`index_select` 顺序的一行修复（D④）。⑩`docs/CLOSED_DOORS.md:10` 行内注作废。
 ⑪`逐格比对` 列 1228 → 1284（必须与 010934 冻结产物一起动）。⑫`record_ledger.py` 的 p6 三文件。
+
+### 7.459 周期 040656：dashboard 页的四处严格读者（A41/A212/A211/A209），以及发布器要的那个对象形状
+
+§7.458 已经在排队里点了 ①「dashboard.html 一族独占」，这一轮正好就是它：同一族 fail-open，但**不是一个点，是四个点**。
+八条只读 lane 在 04:06–04:08 全部归档，TL 只批一条：把四处严格 UTF-8 页面读取的 `except OSError:` 全部改成
+`except (OSError, ValueError):`。本轮是**盒内**完成（施工提交 04:08:49，T+6min 是 04:12:56，余量 247 s），
+按 no_gate 记 `rejected`，不烧门禁。
+
+**A. 为什么这八条里没有一条值得烧门禁。**
+
+| 车道 | 角色 | 自报 ceiling | 处置 |
+| --- | --- | --- | --- |
+| p1 | 调度/批处理/step 组装 | 1.0025（整条 lane 只有 0.3687 ms/步 = 0.352%，比门槛差 23×） | 空车道 |
+| p2 | Attention/KV cache | 1.001（把非均匀 `key_mask` 跨 28 层按步记忆化，约 0.1 ms/步） | 空车道 |
+| p3 | Linear/prefill/fusion | 1.0216（`linear.py:119` 的 `transpose(0,1).reshape` 重排 16.89 MiB/步、实测 2.15 ms） | 空车道（最高真实候选，仍差 4.0×） |
+| p4 | 内存/常驻/分配器 | 1.005（mirror 行被 300 MiB 预算压到 8 行，第 9 条序列是容量悬崖不是错读） | 空车道 |
+| p5 | 采样/tokenizer/decode 尾 | 1.00034（整条贪心采样面 34.5 µs/步 = 0.034%） | 空车道 |
+| **p6** | 基准方法学/审计完整性 | 1.0（无 perf 维度；审计器错误分支） | **批准** |
+| p7 | 正确性/KV 镜像 | 1.0（`plan_kv_mirror` 非原子提交，但当前是**潜伏**的） | 见 D② |
+| p8 | 发布/文档 | 1.0（README 真值：5219→5237、502→505） | 见 D⑤ |
+
+单例要 `1.03³ = 1.092727`：b8 得让出 **8.619 ms**、b1 **5.176 ms**、prefill **74.4 ms**。最高的真实候选是 p3 的
+1.0216，而它的 2.15 ms 里只有一部分可回收——`linear.py:119` 那个 `[rows, C*panels]` 布局**没有任何 stride 三元组**
+能表达（不是列置换），所以「零拷贝视图」这条路已经量测排除，融合也补不上 4×。p4 的 1.005 落在 A/A 空带
+`0.9695 / 1.0074 / 1.0189 / 1.0290` 之内。按附录「有量测上限就放弃烧门禁」，一枚门禁都不烧。
+
+**B. 为什么是 p6，为什么不是 p7，为什么不是 p8。**
+p6 是**审计器本体的 fail-open**，而且是四处：A41（`scripts/check_evidence.py:5505-5507`，读 dashboard 主页）、
+A212 heat（`:27823-27825`）、A211 kpis（`:28020-28022`）、A209 rows（`:28164-28166`）。四处都用 `encoding="utf-8"`
+严格读 `benchmarks/results/versions/vNNN/dashboard.html`，却只 catch `OSError`；`UnicodeDecodeError` 是
+`ValueError` 的子类，不是 `OSError`，所以一个坏字节会让异常**穿出** `run()`：`run()` 的 arm 列表没有 try，
+`main()` 裸调，于是已经记进 `rep` 的 A41 ERROR、报告循环、`RESULT:` 行、退出码**全部丢掉**，操作员看到的是
+traceback 而不是 FAIL。**调度顺序是 A41 → A98 → rows → kpis → heat**，所以只补 A41 会留下三个仍然活的崩溃点，
+四处必须一起动。
+
+同族里**不动**的地方要记名：A98 已经 catch `(OSError, ValueError, UnicodeDecodeError)`；A217/A218 用
+`errors="replace"`；A212/A211/A209 读 `trend.json`/`ledger.jsonl`/`manifest.json` 的那些行本来 catch 的就是宽元组
+（只有**页面**读取是窄的）。本轮不改 `errors=`，不改读取之后的任何分支。
+
+p7 是**更严重的一档**（静默算错），但 r7 自己把它降级为「潜伏」：`:462`（`end > stride`）与 `:467`
+（`_take_mirror_row` 返回 None）都**在绑定之前**返回，只有 `:472`（重建失败）在绑定之后返回，留下
+`_mirror_row_of[seq]`/`_mirror_row_seq[row]` 已提交、而 `_mirror_filled[row]` 保持一个恒为 0 的值
+（`:357`/`:383`/`:393` 清零、`:470` 重置），这会让 `start > 0` 时**必然**走 `_rebuild_mirror_row`；
+真正不自洽的是「行被预留但 `_mirror_plan` 为 None」「`_mirror_last_use` 没打戳」「`_mirror_step` 推进了却没回滚」。
+它的红先要构造特定的提前返回序列，盒子装不下（20–30 min 起）。p8 是 A119 已经在报的文档真值项，改两行、
+零可测收益，排在后面。**p7/p8 的残余都写进 D 段，不当成已闭合。**
+
+**C. 施工内容（一行元组 × 四）。** 四处 `except OSError:` → `except (OSError, ValueError):`，唯一变量是这四个元组；
+新增 `tests/test_check_evidence_version_dashboard_unreadable.py`：用 `_tree(tmp_path)` 造
+`repo/benchmarks/{ledger/211111.json, results/versions/v001/{dashboard.html=b"\xff\xfe<html>", trend.json,
+manifest.json, ledger.jsonl}}`，然后一个用例把四个读者全部走一遍（`check_version_dashboard` 并捕获 `vdash`、
+`_heat`、`_kpis`、`_rows`），断言**没有 ERROR 逃出去**且 `vdash[3] == 1`（坏页只记一次账）。
+
+红先：先在仓库外拿同断言的草稿量到 `1 failed`（`UnicodeDecodeError` at position 0），改完源码后再在
+`git worktree add --detach <dir> f3746520^` 上把提交里的测试复制进去重跑 —— `1 failed in 1.76s`，因为 worktree
+是从记录下来的父 sha 建的，这个红是**精确**的。绿：新文件 `1 passed`，整个 dashboard 家族七个套件
+**74 passed in 0.84s**。对照臂：可解码页的 drift 向量仍是 `[1,26,25,0]` 且**恰好一条** A41 error；坏页则
+`main()` 打印 `RESULT: FAIL (...)` 并返回 1。没有任何既有测试钉住这四个 `except OSError:` 子句，本轮不需要重锚。
+
+**D. 下一轮排队。** ①p7 的 `plan_kv_mirror` 原子提交（`tests/test_plan_kv_mirror_no_partial_commit.py`，
+model-free 用 `ModelRunner.__new__`，照 `tests/test_kv_mirror.py:155-176` 的写法，修 8–15 行）。②`sampler.py:166`
+的 NaN/Inf 守卫：它**在** `:175` 的守卫之前 return，而 `:175` 清的是 `probs` 不是 `logits`，所以 `argmax` 会选中
+NaN/Inf 的下标（p5 已给出红：`tests/test_sampler_greedy_nan.py`，zeros + `[0,3]=nan`、全贪心、断言 token ≠ 3）。
+③p8：`README.md:252` 5219 → **5237**、`:284` 502 → **505** / 5,219 → 5,237（保留 `个用例` 后缀；A119 只守 `:252`）。
+④README perf 块 `:359-361` 与 RESULTS.md 的逐格矛盾（`42.3 tok/s B=16` vs `52.0 tok/s`、`5.5/25.9 → 21%` vs
+`15.1/28.1 → 54%`、`42.3/343.0 → 12%` vs `52.0/205.3 → 25%`）。⑤`README.md:6` 的「约 5.2k 行（含测试）」。
+⑥`linear.py:119` 的输出缓冲复用（天花板 1.0216，需先证明能穿过 1.092727）。⑦`attention.py:343-344` 的
+slice-after-select（冻结 B8 上不可达，纯清理）。⑧`docs/CLOSED_DOORS.md:10` 行内注作废（保留字面 1.052/18.17 ms）。
+⑨`逐格比对` 列 1228 → 1284（必须与 010934 冻结产物一起动）。⑩`record_ledger.py` 的 p6 三文件改动。
+
+**E. 本轮踩的坑：发布器要的是对象，不是 id 字符串。** 第一次跑 `prelease_publish.py --run-id 040656` 被拒，
+报 `gates/040656/proposals_decision.json is not a decision record`。原因不是字段缺失，而是**形状**：发布器与
+`A19` 都要求 `proposals_decision.json` 的 `approved` 是一个**对象**，至少带 `id`、`approval`、`landed.files`
+（它拿 `landed.files` 去核「批的那条到底改了哪些文件」），我第一版写的是 `"approved": "040656-p6"` 加一个
+`approved_lane` 字符串，于是被判成「不是决策记录」。**教训**：`no_gate.json` 的 `proposals` 要对象（§7.458 F），
+`proposals_decision.json` 的 `approved` 也要对象——两处都是「一个契约的两半」，写 remark 半场之前先把
+035303 的两个文件并排看一眼，别凭记忆写。
