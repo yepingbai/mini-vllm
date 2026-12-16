@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-16T16:01:15+0800",
+ "generated_at": "2026-12-16T16:08:50+0800",
  "git": {
-  "branch": "bench-dev-improved-155631-agent1",
-  "head_sha": "9e4edbe0",
-  "head_subject": "fix(api): refuse response_format with the same typed 400 as the other five unsupported options"
+  "branch": "bench-dev-improved-160535-agent1",
+  "head_sha": "ac553409",
+  "head_subject": "docs(readme): advertise the 5219 tests the suite actually collects, not 4489"
  },
  "summary": {
-  "cycles": 1265,
+  "cycles": 1266,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 1.0995477010754384,
@@ -15191,6 +15191,18 @@
    "n": 1265,
    "run_id": "155631",
    "created_at": "2026-12-16T16:05:00+08:00",
+   "decision": "rejected",
+   "perf_index": null,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 1266,
+   "run_id": "160535",
+   "created_at": "2026-12-16T16:08:00+08:00",
    "decision": "rejected",
    "perf_index": null,
    "cumulative": 2.8371683108159402,
