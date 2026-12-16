@@ -1,0 +1,27 @@
+{
+ "passed": 34,
+ "summary": "34 passed in 0.36s",
+ "suite": [
+  "tests/test_check_evidence_document_references.py",
+  "tests/test_check_evidence_doc_links.py",
+  "tests/test_check_evidence_markdown_table.py"
+ ],
+ "red_first": {
+  "base": "46141a8f",
+  "run": "34 passed (unchanged)",
+  "after": "34 passed in 0.36s",
+  "note": "not a red-first variable: the suites that read docs/ do not pin a table cell to a definition line, so they are green on the base too and this file is a regression guard, not the proof. The proof of the change is resolution: on 46141a8f six of the seven cells printed a `def` line belonging to a different function, and after the edit all eight print the def line of the function their own row names."
+ },
+ "log": "/data/home/lucasbai/dsh_output/cycle-022954/docrefs.log",
+ "scope_note": "no executable file changed this cycle (the only tracked edit is seven numbers in one markdown table), so the full 117-test evidence quartet has nothing new to say; these are the suites that read docs/ and the table shapes, run as the regression guard a schema-era no_gate directory must ship.",
+ "published": {
+  "final_head": "46141a8fc1c8d35b4e1a099b818dae8bb4a1ea66",
+  "final_tree": "1be9b82d650dfda6be5bdbeed16b741bb41ab41f",
+  "refs_containing": [
+   "refs/heads/bench-dev-improved-022954-agent1",
+   "refs/heads/prerelease",
+   "refs/remotes/origin/prerelease"
+  ],
+  "contract": "run-tree-sha/1"
+ }
+}

@@ -41464,14 +41464,14 @@ A29（`check_index_table`）是把看板那张「每轮一行」的 `<table clas
 
 | arm | 函数入口 | 逐格比对 | 相对 A29 |
 | --- | --- | --- | --- |
-| A35 `check_index_timeline` | `:4213` | **7368**（1 strip × 1228 chip × 6 格） | 1.20× |
-| A29 `check_index_table` | `:3478` | **6141**（1 + 5 × 1228） | 1.00× |
-| A30 `check_index_table_ranges` | `:3635` | 3684 | 0.60× |
-| A31 `check_index_table_cv_reason` | `:3733` | 3684 | 0.60× |
-| A38 | `:4549` | 3684 | 0.60× |
-| A32 `check_index_heat_cells` | `:3880` | 240 | 0.04× |
+| A35 `check_index_timeline` | `:4353` | **7368**（1 strip × 1228 chip × 6 格） | 1.20× |
+| A29 `check_index_table` | `:3542` | **6141**（1 + 5 × 1228） | 1.00× |
+| A30 `check_index_table_ranges` | `:3699` | 3684 | 0.60× |
+| A31 `check_index_table_cv_reason` | `:3808` | 3684 | 0.60× |
+| A38 | `:4742` | 3684 | 0.60× |
+| A32 `check_index_heat_cells` | `:3965` | 240 | 0.04× |
 | A24 | `:2760` | 60 | 0.01× |
-| A28 `check_index_heat` | `:3389` | 40 | 0.007× |
+| A28 `check_index_heat` | `:3421` | 40 | 0.007× |
 
 上一轮把 A35 排在队列第六（「其后 A28、A30、A31、A32、A24、A35、A38」），那是**在没有任何格数的情况下排的**；量完就得改判：**下一轮第一顺位是 A35，不是 A28**。数值要分清树：**本轮账本行落盘前**（base `1e6205fb` 的 1229 行树）同一条审计读的是 `index-timeline: 1 strip(s) considered, 1229 chip(s), 7374 value(s) re-derived from the ledger, 7374 matched, 0 unreadable`；**本轮那一行落盘后**（1230 行树）读的是 `1230 chip(s), 7380 value(s) ... 7380 matched, 0 unreadable`，多出的正是本轮那一行的 6 格。所以 7374 是基线树上的数、7380 是发布树上的数，两个都记在这里。
 
@@ -44657,3 +44657,28 @@ elif "cycle" in label:
 **F. 记账与时间盒（如实记）。** 本轮 `no_gate`：不烧门禁、不跑微基准，`perf_index` 记 **1.0**（没有引擎文件、门禁文件、golden 用例或计时 harness 变化），`b8_tok_s` 引 v011 冻结的 **78.7643590802359** 只作列位，`ver` 仍是 **v011**（没有新快照）。顺序：八条 lane JSON → `proposals.json` / `proposals_decision.json` → `no_gate.json` → 手写台账行 → `prelease_publish.py --run-id 013815`（**2.7 s**，1282 → 1283 行，v011 不变）→ 文档组 → 回填 `pytest.json` → 本节 → 审计 → `git add -A && commit`。**三次踩到同一类自指，一次踩到时间算术错。** ①`A6-changed-file-missing` 指向本轮在 `changed_files` 里声明、当时还没写出来的 `benchmarks/ledger/013815.json` 与 `gates/013815/pytest.json`，`A7-pytest-json-missing` 同因——第一次只补了 `pytest.json`（因此还是红），第二次连台账行一起补，审计才只剩 **`E1-pytest-int`**（`pytest.passed=None`）：即「等产物写出来才绿」的链是被审计本身指认的，不是靠跳过检查蒙过去的。②台账行首版的 `failure_reasons` 把时间算术写错了（写「车道 `T+14min`–`T+21min` 投递、commit 约 `T+30min`」，而实测是 01:43–01:45 前六条落盘、commit `4a66833f` 落在 **01:59:24**，即 `T+21min`）；该行当时**尚未 commit、未 push**，本轮把它在提交前删掉重录了一次，并把 `pytest.json` 的 117 写进 `no_gate.json` 与台账的 `G1_tests`。这是本轮唯一一次改写自己的记录，如实记在这里，而不是悄悄留着一条算错的历史。③文档组读数：第一次 **`2 failed, 115 passed in 197.26s`**、第二次 **`2 failed, 115 passed in 196.04s`**（都是 `A6`/`A7` 自指），产物齐备后 **`117 passed in 196.45s (0:03:16)`**（`dsh_output/cycle-013815/quartet2.log`，`pytest.json` 记的是这一次）。④最终审计 **`ERRORS: 0 (0 baselined, 0 new); WARNINGS: 541; RESULT: PASS`**，其中本轮新增的只有结构性 `A52-ledger-artifact-decision`（台账记 `timeout`、`no_gate.json` 的 `decision` 仍是 `rejected`，`RELEASE_STANDARD` §6.1 规定时间盒必须这样配，往返不一致永久只报 WARN）。**时间盒：锁 01:38:15 取得（30 分钟 TTL，中途 heartbeat），前六条 lane JSON 01:43–01:45 落盘、最后两条（p2/p7）的完整 JSON 直到收尾才转录补写，施工 commit `4a66833f` 落在 01:59:24 即 `T+21min`，超过 prompt 第 7 步的 `T+6min` 施工框**，因此按 `timeout` 记账（`no_gate.json` 的 `decision` 仍是 `rejected`、`failure_reasons` 写 `construction_timeout`），与 004745、010934 同一处理。**没有为了塞进时间盒跳过任何一步。**
 
 **G. 下一轮排队。** ①`013815-p6` 的 G3/G4 绑定（`record_ledger.py:577` + `:598` 的 G4 从不执行），red-first 锚 `015313`（`perf_index 1.0935` 却 `G3=false`），**只有 9 行真错记**，朴素计数 17 里的另外 8 行是真实地板违约；②`013815-p8` 的 8 格行号表修复 + 尾部 3 个标题定域重编号（与 ①、与 230832 冻结的产物串行）；③`docs/CLOSED_DOORS.md:12/:390/:391` 门 #3 的 1.019 → 1.018（本轮 p2 已把 5.33 判为 profiler artifact，DD1-E1 的 18.17 ms / 1.052 分解随之过期）；④p2 的 write-once KV 只有在 flush 钩子成本低于 1.012 ms 时才值得开一轮——按本轮记账，它不低。
+
+## §7.453 周期 022954：一张表里七格行号全部指错，以及「没有可执行文件变化也必须交付 pytest.json」
+
+**A. 八条车道与天花板。** 八条只读车道在 `T+4min`–`T+9min` 之间投递（本轮它们**没有各自写盘**，`gates/022954/lane_p1..p8.json` 是收尾消息的转录，每条带 `"transcribed": true`，数字是车道自报）。八条**全部**低于门限，因此本轮 `no_gate`，不烧门禁：
+
+| 车道 | 角色 | 自报 ceiling | 处置 |
+|---|---|---|---|
+| `022954-p1` | 调度/批处理 | 1.0048 | 拒：整个宿主面 0.619 ms/step，三份归档记账 1.0043–1.0050，全部是「全删」上界 |
+| `022954-p2` | attention/KV | 1.0280 | 拒：这是**把 SDPA 自己也删掉**的物理不可能上界（整个残差 7.98 ms，门限要 8.619 ms）；读侧 mirror 零拷贝已在跑，paged gather 早已死在 `gates/025020/no_gate.json:82` |
+| `022954-p3` | linear/prefill | 1.026 | 拒：M=512 panel epilogue 只有 64.9 ms（要 74.4 ms），实测表亲 `1.0536` 只是 index `1.0176`（cbrt 陷阱） |
+| `022954-p4` | memory/residency | 1.0088 | 拒：前提不成立——那个「重复 append」就是 mirror 唯一的写，单独删它 `−10.10 ms`、index 0.9719 |
+| `022954-p5` | tokenizer/sampling | 1.000247 | 拒：可删胶水 26.8 µs（penalty guard 17.6 + greedy 判定 9.2），detokenizer 在门禁路径上根本不存在 |
+| `022954-p6` | bench-methodology | 1.0 | 拒（排第一）：`G3` 绑定 run-wide `passed`、`G4` 算了不执行，是这轮最强的真实缺陷，但改的是 append-only 台账的写入器，1168 行翻转向量必须单独一轮做 red-first |
+| `022954-p7` | audit/evidence | 1.0 | 拒（排第二）：A43 在 case-identity 漂移时整包跳过，改它要新增 ERROR 级臂 + 新测试文件 |
+| `022954-p8` | docs/runbook | 1.0 | **批准**：8 格行号表修复 |
+
+**B. 为什么批准 p8 而不是 p6/p7。** 八条车道没有一条能给出 8.619 ms（单 case `1.092727`）——`p2` 的 1.0280 要连注意力数学一起删，是上界不是候选——因此按 prompt 附录「有量测上限就放弃烧门禁」，本轮不烧门禁。三个 perf-neutral 候选里：`p6` 最强但要动历史写入器、`p7` 是 ERROR 级臂要承担发布门假阳性、`p8` 是唯一**零爆炸半径且能在落地的同一分钟对工作树复核**的变量。选它还有一个方法论理由：这一轮的施工窗口在 fan-out 收尾时就已经关闭，能在这个前提下安全落地的只有「七个数字」。
+
+**C. 改的是什么、怎么验的。** `docs/CYCLE_RUNBOOK.md:41467-41474` 的 `函数入口` 列有 7/8 格过期（A24 `:2760` 本来就对）。旧值全部**指向别的函数**：A35 `:4213` 落进 `check_dashboard_chain`、A38 `:4549` 落进 `check_endpoint_claim`、A29/A30/A31 各早一条臂。修完逐行复核 `sed -n '<cell>p' scripts/check_evidence.py`：`:4353 def check_index_timeline`、`:3542 def check_index_table`、`:3699 def check_index_table_ranges`、`:3808 def check_index_table_cv_reason`、`:4742 def check_live_cycles_chain`、`:3965 def check_index_heat_cells`、`:2760 def check_dashboard_versions`、`:3421 def check_index_heat`——**8/8 命中**。`逐格比对` 与 `相对 A29` 两列是历史测量值（1228 chip 时代的数），本轮**不动**；表下那段说「这一轮的发布字节上是 `:4213`」的散文对那个 commit 是真的，也不动；标题重编号（7.450 之后现在有四个标题，且 `7.451` 被不可变的 `gates/010934/no_gate.json:56` 引用）**不动**——格修复是一变量，格+重编号是两个。
+
+**D. 这一轮否掉的读数（写下来免得下一轮重新发现）。** ①`p2`：注意力读侧与写侧都关了，整个残差 7.98 ms 里 SDPA 占 5.11 ms，胶水 ≤1.32 ms。②`p3`：`1.0536` 是 case ratio 不是 index（`cbrt 1.0176`），双存储变体 `112001` 的 `r_pre 1.0454` 要拿 b1 `0.9534` 去换。③`p4`：「删重复 mirror append」是把 mirror 的唯一写删掉（代价 −10.10 ms）。④`p5`：26.8 µs，差 322×。⑤`p1`：宿主面 0.619 ms 已是全删上界。⑥`p6`：朴素判据数出的 17 行里**只有 9 行真错记**（011837 1.1006、014232 1.0717、015313 1.0935、021313 1.0813、023005 1.0353、030001 1.0795、031012 1.0994、111224 1.0316、210135 1.0311），另外 8 行是真实地板违约（001005、002004、003246、004224、010008、010202、013045、215701），且**不能用 `passed` 作判据**（11 行没有这个 key）。
+
+**E. 记账与时间盒（如实记）。** 本轮 `no_gate`：不烧门禁、不跑微基准，`perf_index` 记 **1.0**，`b8_tok_s` 引 v011 冻结的 **78.7643590802359** 只作列位，`ver` 仍是 **v011**（没有新快照）。顺序：八条 lane 转录 → `proposals.json` / `proposals_decision.json`（`APPROVED:022954-p8`）→ `no_gate.json` → 台账行（`--decision timeout`）→ `prelease_publish.py --run-id 022954`（**2.8 s**，1282 → 1283 行，v011 不变）→ 本节 → 补 `pytest.json` → 审计 → 提交。**本轮踩到第三条自指，和 004745/010934/013815 同一类：** `no_gate.json` 里写 `"test_suite": null`（因为确实没跑测试）并不够——`A7-pytest-json-missing` 的判据是**记录形态**（schema-era 有 `cycle`/`test_suite` 键就要求同目录有 `pytest.json`），不是「有没有声称一个通过数」。第一遍审计因此 **`ERRORS: 1 (0 baselined, 1 new)`**，唯一一条就是它。处置是**补文件而不是改记录**：跑改动文件自己的文档引用组并落盘 `pytest.json`。这条规则以后照抄：**schema-era 的 `no_gate` 目录必须交付 `pytest.json`，哪怕本轮一个可执行文件都没改。**第二遍审计暴露的是同一个顺序问题的另一半：台账回填 `G1_tests` 之后**必须再跑一次 `prelease_publish.py --run-id 022954`**，否则 `A44-registry-digest-drift` 会因为 registry 落后一行而报 ERROR（第一次就是这个，2.9 s 重发后消失）。最终审计 **`ERRORS: 0 (0 baselined, 0 new); WARNINGS: 544; RESULT: PASS`**，其中本轮唯一的 `022954` 行是结构性 `A52-ledger-artifact-decision`（台账 `timeout` / artifact `rejected`，`RELEASE_STANDARD` §6.1 规定时间盒必须这样配）。**时间盒：锁 02:29:54 取得（30 分钟 TTL），`T+6min` 施工盒在 02:35:54 关闭，而 fan-out 收尾后落地的七个数字在 02:38:5x（即 `T+9min`）**，因此按 `timeout` 记账（`no_gate.json` 的 `decision` 仍是 `rejected`、`failure_reasons` 写 `construction_timeout`），与 004745、010934、013815 同一处理。**没有为了塞进时间盒跳过任何一步。**
+
+**F. 下一轮排队。** ①`022954-p6`：`record_ledger.py` 的 `performance(comparison)` + `perf_ok` 重绑 `:577` + `G4` 在 `:580` 执行，red-first 锚 `015313`，另配地板违约 fixture（001005）与必须产出 `G3=None` 的 `no_gate` fixture；②`022954-p7`：A43 发 `A43-metrics-identity-drift` 而不是整包跳过；③`022954-p8` 的剩余部分：`逐格比对` 列随 1230+ 行树更新 + 表下散文的 `:4213`，必须与 010934 冻结产物串行；④`docs/CLOSED_DOORS.md:12/:390/:391` 门 #3 的 1.019 → 1.018 + DD1-E1 的 5.33 定价。

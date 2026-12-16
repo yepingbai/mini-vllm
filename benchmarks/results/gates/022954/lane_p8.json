@@ -1,0 +1,17 @@
+{
+ "id": "022954-p8",
+ "lane": "docs/runbook",
+ "agent": "q8-docs-22954",
+ "hypothesis": "The arm cost table at docs/CYCLE_RUNBOOK.md:41467-41474 has 7 of 8 function-entry cells stale (A35 :4213->:4353, A29 :3478->:3542, A30 :3635->:3699, A31 :3733->:3808, A38 :4549->:4742, A32 :3880->:3965, A28 :3389->:3421; A24 :2760 is exact), because the file grew between the measurement and today. Repairing the eight cells is one docs variable; the tail renumber is a second one (four headers now follow 7.450, and 7.451 is cited by immutable gates/010934/no_gate.json:56).",
+ "single_variable": "docs/CYCLE_RUNBOOK.md:41467-41474: correct the seven stale function-entry cells to the current definition lines; no counts, prose, headers or numbering change.",
+ "perf_index_max": 1.0,
+ "below_bar": true,
+ "ceiling_basis": "1.0 by construction: documentation pointers.",
+ "measurements": [
+  "7/8 cells stale, A24 exact",
+  "verified against the working tree: 2760 check_dashboard_versions, 3421 check_index_heat, 3542 check_index_table, 3699 check_index_table_ranges, 3808 check_index_table_cv_reason, 3965 check_index_heat_cells, 4353 check_index_timeline, 4742 check_live_cycles_chain",
+  "A54 is line-count-blind (:6175), so cell repair does not disturb it"
+ ],
+ "risk": "cells only; a renumber would break immutable ledger citations",
+ "transcribed": true
+}

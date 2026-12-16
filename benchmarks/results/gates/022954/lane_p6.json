@@ -1,0 +1,17 @@
+{
+ "id": "022954-p6",
+ "lane": "bench-methodology",
+ "agent": "q6-ledger-22954",
+ "hypothesis": "record_ledger.py double-charges the performance verdict: G3 is bound to the run-wide `passed` flag (perf_ok = comparison.get(\"passed\") is True at :577) while G4 reproducibility is computed at :598 and then never enforced at :580, and the G4 interlock uses repro_ok. The fix is a `performance(comparison)` helper mirroring reproducibility() (:99-128), perf_ok = performance(comparison) at :577, and G4 enforced at :580. Blast radius over 1168 archived rows: 1129 no_gate rows false->None, 30 legacy rows ->None, 9 rows genuinely mis-charged false->true (011837 1.1006, 014232 1.0717, 015313 1.0935, 021313 1.0813, 023005 1.0353, 030001 1.0795, 031012 1.0994, 111224 1.0316, 210135 1.0311), zero true->false, zero decision impact, and zero accepted rows touched by the G4 interlock. `passed` must not be used: 11 rows lack the key.",
+ "single_variable": "record_ledger.py G3/G4 verdict derivation: add performance(comparison), rebind perf_ok, enforce G4.",
+ "perf_index_max": 1.0,
+ "below_bar": true,
+ "ceiling_basis": "1.0 by construction: this is the writer of the ledger, not the engine. It changes what the archive says about past rounds, never what the engine does.",
+ "measurements": [
+  "1168 rows change G3: 1129 no_gate false->None, 30 legacy ->None, 9 false->true",
+  "0 rows true->false, 0 decisions flipped",
+  "11 rows have no `passed` key -> the naive predicate would KeyError"
+ ],
+ "risk": "edits append-only history's writer; needs the companion G4 refusal in the same commit and red-first in tests/test_ledger_g3_verdict_type.py pinning 015313",
+ "transcribed": true
+}

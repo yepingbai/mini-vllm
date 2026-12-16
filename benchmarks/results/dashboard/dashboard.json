@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-17T02:19:54+0800",
+ "generated_at": "2026-12-17T02:47:19+0800",
  "git": {
-  "branch": "prerelease",
-  "head_sha": "4c2a597b",
-  "head_subject": "bench(010934): ledger + no_gate + A221 pixel-floor section"
+  "branch": "bench-dev-improved-022954-agent1",
+  "head_sha": "46141a8f",
+  "head_subject": "bench(013815): ledger + no_gate + A16 arm-id ownership finding, p2 ceiling refuted"
  },
  "summary": {
-  "cycles": 1283,
+  "cycles": 1284,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 1.0995477010754384,
@@ -15407,6 +15407,18 @@
    "n": 1283,
    "run_id": "013815",
    "created_at": "2026-12-17T02:19:49+0800",
+   "decision": "timeout",
+   "perf_index": 1.0,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 1284,
+   "run_id": "022954",
+   "created_at": "2026-12-17T02:38:40+0800",
    "decision": "timeout",
    "perf_index": 1.0,
    "cumulative": 2.8371683108159402,
