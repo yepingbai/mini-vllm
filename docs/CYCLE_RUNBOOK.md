@@ -45047,3 +45047,54 @@ slice-after-select（冻结 B8 不可达，纯清理）。⑧`docs/CLOSED_DOORS.
 但以后引用这个数要用 0.271 ms。(2) p3 用实测**关掉**了「省掉 `linear.py:119` 拷贝」这条路上最后一扇门：
 无拷贝改写（`out=` 非连续视图 / 逐 panel `torch.mm(out=)`）字节精确但处处更慢，所以那一栏的
 `perf_index_max 1.0216` 是**上界**而不是候选。
+
+### 7.461 周期 044216：全贪心批的 `argmax` 不能由非有限 logit 决定
+
+**A. 变量。** 一句话：`Sampler.forward` 在**任何**有限性守卫之前就把全贪心批短路成
+`logits.argmax(dim=-1)`，而那条守卫在 `temperature>0` 分支上、清的是 `probs` 不是 `logits`；
+在 `ban_ids` 写完之后、`greedy = temperatures <= 1e-5` 之前插一句
+`logits = torch.nan_to_num(logits, nan=float("-inf"), posinf=float("inf"), neginf=float("-inf"))`，
+一次赋值同时修好 `:167` 的短路和 `:228` 混合批尾部的再次 `argmax`。
+
+**B. 为什么是它。** `benchmarks/bench_gate.py:152` 给每一行都发
+`SamplingParams(temperature=0.0)`，所以门禁**整轮**都走这条短路：这不是罕见角落，是冻结的测量路径。
+`argmax` 的归约里 NaN 必胜（一切与 NaN 的比较都为假，行里第一个 NaN 就锁死答案），`+inf` 也必胜，
+于是任何一个溢出出来的非有限 logit 都能静默改写 token。实测（本轮 lane p5，CPU）：
+`[[0.0, nan, 3.0, inf, -inf, 1.0]]` + `temperatures=zeros(1)` 在父提交上返回 **1（那个 NaN）**，
+有限最大是下标 2；把 `+inf` 换成 `-inf` 之后同一行返回 2，`+inf` 在场时返回 3——三种情形都证明
+`argmax` 认的是"谁非有限"，不是"谁最大"。混合批（`temperatures=[0.0, 1.0]`）的贪心行同样从 1 变 2。
+守卫必须在 `ban_ids` 之后：`-inf` 掩码要保持非有限（默认 `nan_to_num` 会把它夹到 `-float32 max`，
+那等于把 ban 复活——没有有限 logit 低于 `float32 max`），`+inf` 也要保留（夹到 `float32 max`
+会改变 `+inf` 与其他 `inf` 的相对次序）。这一条正是文件自己在 `_apply_repetition_penalty`（`:73-78`）
+里写下的规则，本轮只是把同一条规则挪到共享位置。
+
+**C. 红先与回归。** 新文件 `tests/test_sampler_greedy_nonfinite_logits.py`，三个用例：
+①全贪心 `[[0.0, nan, 3.0, 1.0, -1.0, 0.5]]` 必须给 2（父提交给 1）；
+②`+inf` 行必须仍能选中 `+inf` 那一格（钉住 pass-through，防止有人顺手写成默认 `nan_to_num`）；
+③混合批 `temperatures=[0.0, 1.0]` 的贪心行必须同样给 2。在 `63079d32^` 的 detached worktree 上
+（`git worktree add --detach`，把已提交的测试文件拷进去）：**2 failed, 1 passed in 0.55s**；
+修好后新文件 3 passed，12 个采样/精度套件 **141 passed in 2.87s**。
+
+**D. 这不是性能变量。** `nan_to_num` 每步要 30–70 µs，是 0.03–0.07% 的**回归**；采样整面本来也只有
+0.271 ms/步（`perf_index 1.002675`，见 §7.460 的口径修正），所以本轮按 `no_gate` 记、不烧门禁，
+`timed_path_untouched` 记 **false**（`mini_vllm/layers/sampler.py` 每一步都在计时路径上执行）。
+
+**E. 下一轮排队。** ①p7 找到了 §7.460 那个修复**剩下的洞**，证据已活：`plan_kv_mirror` 的
+**张量写入**仍发生在 reserve 循环里（`model_runner.py:486` 直接写 `self.kv_mirror`），所以
+"先成功若干条、最后一条 bail"时，`_mirror_plan` 回到 `None`、`_mirror_row_of[0]` 仍指向被驱逐的
+缺席属主 X、`_mirror_filled[0]==8`，但那一行的 K/V 已经被 B 覆盖成 3.0（X 的是 7.0）；此后
+`filled[row]==start` 会跳过重建，镜像与分页就此长期不一致。修法是把 rebuild 推迟到第二趟、
+紧贴 `:491-496` 的提交（成功路径字节不变）；红先挂在 `tests/test_kv_mirror_plan_atomic.py` 里
+（现有用例的 `_assert_pristine` 不读张量，所以它一直是绿的）。②p6 把 §7.460 的 ② 升级为**一类**：
+AST 扫出 391 个不带 `errors=` 的严格 `encoding="utf-8"` 打开、其中 70 个只被 `OSError`/`SyntaxError`
+守着（分布在 51 个函数里），A269 的 README/docs 循环（`:18408`/`:18425`）同形，所以"两对 handler
+元组"不会收敛；单一变量应是一个新的 `_read_doc_page(page) -> (text, err)`，抓
+`(OSError, UnicodeDecodeError)`，A183/A184 都调它，且**记 finding 而不是跳过**（不可读的文档页
+本身就是一条发现），计数向量各加第四格 `[pages, claims/links, missing, unreadable]`。
+③README 计数：本轮实测**5244 tests / 508 个 `test_*.py`**（`63079d32`，A119 自己也算出 5244），
+`README.md:252` 与 `:284` 的 5219/502/5,219 三处要一起改，`个测试` 必须仍只出现 1 次、
+`个用例` 后缀要保留。④`README.md:359-361` 的 perf 表 vs `RESULTS.md:8-10`（单独一轮）。
+⑤p4 本轮把"镜像读"的成本从 1.65 MB/步**更正**为 252 MiB/步（8×144×229376 B，约为一步的 10%），
+并提出"head-major 镜像 + 2 个常驻 staging 缓冲"作为新变量，`perf_index_max 1.043` 仍在门槛下；
+其中"SDPA 会为 `transpose(1,2)` 物化一份"这一步**未验证**，下一轮若接手，先用 profile 的分配计数
+而不是墙钟来决定它。⑥`sampler.py` 全非有限行仍落在下标 0（rare-path，另一个变量）。

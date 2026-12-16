@@ -1,0 +1,88 @@
+{
+ "schema_version": 1,
+ "cycle": "044216",
+ "run_id": "044216",
+ "agent": "agent1",
+ "branch": "bench-dev-improved-044216-agent1",
+ "base_sha": "1fe4a3fe9000a05b591bfc8879afe248cec2e6b7",
+ "lane_count": 8,
+ "filed": [
+  "044216-p1",
+  "044216-p2",
+  "044216-p3",
+  "044216-p4",
+  "044216-p5",
+  "044216-p6",
+  "044216-p7",
+  "044216-p8"
+ ],
+ "approval": "APPROVED:044216-p5",
+ "approved": {
+  "id": "044216-p5",
+  "approval": "APPROVED:044216-p5",
+  "what": "Sampler.forward (mini_vllm/layers/sampler.py:131-228) returns logits.argmax(dim=-1) for an all-greedy batch at :166-167, BEFORE the only finiteness guard in the file, and that guard sits on the temperature>0 branch and scrubs probs rather than logits (:175, :192). The mixed-batch tail at :228 (torch.where(greedy, logits.argmax(dim=-1), samples)) re-argmaxes the same unscrubbed tensor for its greedy rows. argmax propagates NaN -- every comparison against NaN is false, so the first NaN in the row wins the reduction -- and it prefers +inf, so a single non-finite logit silently rewrites the drawn token. benchmarks/bench_gate.py:152 gives every row SamplingParams(temperature=0.0), so the gate runs this exact short-circuit on every step: this is the frozen measurement path, not a corner. The fix inserts one logits = torch.nan_to_num(logits, nan=-inf, posinf=+inf, neginf=-inf) between the ban_ids index_put and the greedy test, an assignment that covers both call sites in one statement. posinf/neginf are passed through explicitly for the reason the file already records at :73-78: the default nan_to_num clamps them to +-float32 max, which would resurrect a -inf ban and rob +inf of its rank. For every finite row this is an exact identity.",
+  "reachability": "Live probe by lane p5 on this CPU host, reproduced by the TL's own test on a detached worktree of the pre-patch commit 63079d32^: two of the three new cases fail (2 failed, 1 passed in 0.55s). Case 1 feeds [[0.0, nan, 3.0, 1.0, -1.0, 0.5]] with temperatures=zeros(1) and the parent returns 1, the NaN slot, where the finite maximum is index 2. Case 3 does the same through the mixed-batch tail with temperatures=[0.0, 1.0] and the parent returns 1 for the greedy row. Case 2 pins the +inf pass-through: a row containing +inf must still select it, which is what keeps the edit from being written as a bare nan_to_num. lane p5's independent probe also showed the three-way split on one row -- 1 for the NaN, 3 when +inf is present, 2 when +inf is replaced by -inf.",
+  "why": "TL checked all eight self-reported perf_index_max. p1 scheduling 1.0040 (persistent per-batch staging buffers; the whole host tail is 0.3687 ms of a 101.57 ms b8 step, 0.513 ms of 63.45 ms b1, 0.2638 ms of 877 ms prefill, and re-reading the scheduler found no second lever), p2 attention 1.0175 (contiguous [1,H,L,D] SDPA operands in _naive_prefill, prefill-only, already measured 7.05 -> 5.11 ms/layer; lane confirmed the mirror_rows slice at attention.py:343-344 is unreachable on the gate), p3 linear/gemm 1.0070 (in-place elementwise epilogue; the lane's whole GEMM surface is at platform, b8 linear 129.6 GFLOP/s, head 145, panel qkv 51.5 GB/s, and even the illegal all-allocation-free bound is 1.0201), p4 memory 1.043 (head-major mirror plus two persistent staging buffers; its 9.1% b8-only ceiling is a hair under the bar and its central premise -- that SDPA materialises the transposed view -- is flagged UNVERIFIED), p5 sampling 1.03 (the surface is 0.271 ms/step, perf_index 1.002675), p6/p7/p8 perf-neutral. A single-case win needs 1.03^3 = 1.092727; the highest honest candidate is p4's 1.043 and it rests on an unmeasured premise, so per the appendix no gate is burned. Of the three perf-neutral lanes p5 is chosen: it is the head of the queued list, it is on the gate's own measurement path, and its proof is a three-line unit test. p6 (A183/A184 doc reads still catch only OSError, now generalised by an AST scan to 70 OSError-only strict reads across 51 functions) and p8 (README 5219/502/5,219 -> 5244/508/5,244, measured on this tree) stay queued with their evidence, and p7 found the remaining hole in cycle 041554's mirror fix: the rebuild still writes self.kv_mirror inside the reserve loop, so a later bail-out leaves a row physically overwritten while the committed plan is None.",
+  "landed": {
+   "files": [
+    "mini_vllm/layers/sampler.py",
+    "tests/test_sampler_greedy_nonfinite_logits.py"
+   ]
+  }
+ },
+ "rejected": [
+  {
+   "id": "044216-p1",
+   "perf_index_max": 1.004,
+   "filed_perf_index_max": 1.004,
+   "why": "Measured per-step host assembly, reused from recorded profiles (no new microbenchmark run, deliberately, to avoid poisoning a concurrent window): b1 0.513 ms of 63.4453 ms (gates/130009: schedule 0.0091 + postprocess 0.0132 + prepare_decode 0.0840 + prepare_sample 0.0346 + sampler+tolist 0.3645 + reset_context 0.0080); b8 0.3687 ms of 101.5688 ms (gates/073056 lane A; gates/100015 splits it as plan_kv_mirror 31 us + prepare_decode 150 us + prepare_sample/seeds/bans 86 us + schedule/postprocess 63 us = 330 us on a 100.7 ms step, with 140/140 layer-steps already on the batched mirrored path); prefill_512 0.2638 ms of 877 ms (gates/102416). Normalised on the frozen v011 denominators (b8 78.7643590802359 tok/s => 120 decode tokens / 1.5235317 s = 15 steps of 101.5688 ms; b1 15.7616 tok/s => 63.4453 ms/step; prefill 877 ms), deleting 100% of that work gives r_b1 = 63.4453/(63.4453-0.504) = 1.0081516, r_b8 = 101.5688/(101.5688-0.3687) = 1.0036433, r_pre = 877/(877-0.2638) = 1.0003009, so index = (1.0081516 * 1.0036433 * 1.0003009)^(1/3) = 1.0040268. That is an UPPER bound that assumes the whole measured tail vanishes, including the sampler's 0.3645 ms argmax/.tolist(), which is not this lane's variable and cannot be removed here; the honest single-variable reading uses only the model_runner assembly share (b1 0.2285 ms, b8 0.3687 ms, gates/073056) and lands at (1.00362*1.003643*1.000301)^(1/3) = 1.00252, consistent with gates/073056's lane-A bound index <= 1.00226 and gates/133419's b1_host_tail_index 1.004306 and b1_host_tail_case_ratio 1.008059. Largest single contributor is b1 at 1.008. The single-case bar needs 1.092727 on one case; 1.0927 on b8 means returning 8.6 ms of 101.5 ms -- 23x this lane's whole surface."
+  },
+  {
+   "id": "044216-p2",
+   "perf_index_max": 1.0175,
+   "filed_perf_index_max": 1.0175,
+   "why": "perf_index = cbrt(r_b1 * r_b8 * r_pre) = cbrt(1.0 * 1.0 * (877 / (877 - 44.5))) = cbrt(1.0 * 1.0 * 1.0534) = 1.0175, below the 1.03^3 = 1.092727 single-case bar. Even taking the gross 54.3 ms (r_pre = 1.066) the ceiling is 1.0216. Clearing the bar with this candidate alone is arithmetically impossible: with r_pre = 1.0534 the gate needs r_b8 >= 1.2383, i.e. 101.57 -> <= 82.0 ms/step (-19.5 ms), which is a decode change, not this one."
+  },
+  {
+   "id": "044216-p3",
+   "perf_index_max": 1.007,
+   "filed_perf_index_max": 1.007,
+   "why": "Bar = cbrt(r_b1*r_b8*r_pre) = 1.03, i.e. the product must exceed 1.092727 (3 x the 1.03 single-case factor); reference cases b8 101.57 ms (frozen v011 = 78.7643590802359 tok/s, 8/0.10157 = 78.76) and prefill_512 TTFT 876.6 ms (accepted 091641 anchor). Lane-local ceilings, all archived, none re-measured this round: (a) prefill GEMM 669.9 ms = 76.47% of TTFT at 92.5-100% of the measured M=512 plateau (440-476 GFLOPS), honest addressable pool 1.0085 (gates/104154, gates/121236 sched lane); (b) prefill non-GEMM elementwise 77.7 ms = 8.87%, whose *largest single op* is aten::mul 26.14 ms = 2.98% -> index contribution 1.0101, and whose total deletion (multi-variable, physically illegal) is 1.0314/index -> 1.0103 (gates/104154, CLOSED_DOORS #12); (c) prefill allocation census 2982 MiB/step with mul 1068 / mm 672 / pow 282 / add 197, elementwise temporaries 52%, giving 'all allocation free' bounds r_b1 <= 1.0012, r_b8 <= 1.0088, r_pre <= 1.0511, product <= 1.0614 -> **index <= 1.0201 even for the multi-variable illegal bound** (gates/072942); (d) b8 101.3 ms = linear 54.35 + head 17.20 + attn 13.19 + norm 6.63 + rope 3.53 + silu 1.97 + other 4.4, GEMM 70.7% at 93-104% of 139.2 (CLOSED_DOORS #16, gates/071007); (e) panel GEMMs at the memory ceiling, qkv 16.8 MB / 0.326 ms = 51.5 GB/s. Closed and not re-proposed: linear.py:119 copy-free reformulation (1.0216 upper bound, slower everywhere), #3 panels M=8 1.019/+-3%, #4 resident packed weights (+2.38 GB, 1.025*), #5/#7 head arms (1.0085-1.0147, 1.013/1.024 rejected), #10 torch.compile 1.009, #15 dispatch-level rewriting of norm/rope measured 1.003, #16 thread wiring 0.9206 (worse). precision: bf16/quantization remains banned by docs/RELEASE_STANDARD.md 3.3, so the 2x-width lever is not available to this lane."
+  },
+  {
+   "id": "044216-p4",
+   "perf_index_max": 1.043,
+   "filed_perf_index_max": 1.043,
+   "why": "The gate index is cbrt(r_b1 * r_b8 * r_pre) (scripts/run_gate.py:418), so a candidate that can only move one case must move that case by 1.03**3 = 1.092727. (1) Structural cap: this candidate touches only the batched-decode KV path, so r_b1 = r_pre = 1.0 by construction -- b1 decode refuses the mirror (model_runner.py:433-437, `len(seqs) < 2` -> plain zero-copy `_cache_view`) and prefill_512 is single-sequence too. Everything therefore hinges on b8 reaching 1.0927 alone. (2) Traffic cap: the removable bytes are 264 MB of a ~2.91 GB step = 9.1%, and they are removable only if SDPA materializes the transposed view at all. Even at 100% removal, assuming the step is bandwidth-bound end to end, b8 gains 9.1% -> index 1.0295. But the step is demonstrably *not* purely bandwidth-bound: 2.65 GB at the 52-57 GB/s this repo measured for the same fp32 weights in linear.py's panel notes would be ~50 ms, while the step takes 101.56 ms, so roughly half of the step is small-M thread-pool/sync overhead that this variable does not touch; discounting the saving by that factor gives ~4.5% on b8 = index 1.015. (3) Measurement cap: benchmarks/results/gates/aa_calibration/summary.json records same-commit draws with a 0.9695..1.0290 envelope and a per-case b8 ratio swinging 0.9013..1.0541, so anything under ~3% on b8 is not separable from harness noise within this cycle's reps. The honest number booked is 1.043 (b8 ~ +5.5% at the generous end, b1/prefill 1.000) and it is below the 1.092727 bar. The one thing that would raise this ceiling above 1.03 is *also* fixing the non-contiguity on the compute side rather than just the allocation pattern -- i.e. choosing a mirror stride equal to the batch's current length so `k_mirror[:batch, :L]` is genuinely contiguous. That is not available: stride is fixed at 160 at init (MIRROR_MAX_LEN_DEFAULT, model_runner.py:62) and the live context grows one token per step, so any fixed allocation is non-contiguous in L for every L != stride. That is why this is booked below_bar and not as a proposal."
+  },
+  {
+   "id": "044216-p6",
+   "perf_index_max": 1.0,
+   "filed_perf_index_max": 1.0,
+   "why": "Audit-tooling correctness lane: no benchmark artefact, no engine timing and no throughput claim is made, so the gate index is capped at 1.0 by construction; the evidence is a crash-vs-complete-run probe plus a source inventory, not a performance measurement."
+  },
+  {
+   "id": "044216-p7",
+   "perf_index_max": 1.0,
+   "filed_perf_index_max": 1.0,
+   "why": "Correctness gate, not a perf gate: perf_index_max 1.0 is the do-no-harm ceiling. No benchmark is run this lane (budget). The extra loop is O(seqs) python over <= mirror_seqs (8) entries with no allocations when every filled[row]==start, so any regression is below timer noise on the decode path; the fix cannot be slower than today because today's rebuilds still happen, just later in the same call."
+  },
+  {
+   "id": "044216-p8",
+   "perf_index_max": 1.0,
+   "filed_perf_index_max": 1.0,
+   "why": "Docs-only, unpriced-by-design (same class as benchmarks/ledger/172004-r2.json:24's stale-number repair, which also recorded no gate and no tok/s). Ceiling is exactly 1.000 because there is no timed code path to move: README.md has no importer, no sha256 in any timed tuple, and A119's only cost is its own `subprocess.run([... '-m','pytest','-q','--collect-only'])`, which is audit-time and already runs today."
+  }
+ ],
+ "gate_burned": false,
+ "gate_burned_reason": "every throughput lane prices under the single-case bar: the highest honest candidate is p4's 1.043 (head-major mirror, b8-only, and its premise that SDPA materialises the transposed operand is unverified), next p2 1.0175, p3 1.0070 and p1 1.0040; a single-case win needs 1.03^3 = 1.092727, and the appendix forbids burning a gate whose own ceiling is under the bar. The approved proposal is a correctness fix and is, if anything, a 0.03-0.07% regression (30-70 us/step for the nan_to_num pass): no throughput is claimed and no gate is burned.",
+ "one_variable": "`mini_vllm/layers/sampler.py` 的 `Sampler.forward` 在 `ban_ids` 写完、`greedy = temperatures <= 1e-5` 之前插一句 `logits = torch.nan_to_num(logits, nan=float(\"-inf\"), posinf=float(\"inf\"), neginf=float(\"-inf\"))`：一次赋值同时覆盖全贪心短路（`:166-167`）与混合批尾部（`:228`）两个 `argmax` 调用点，`+inf`/`-inf` 显式 pass-through 以保留ban 的语义与 `+inf` 的次序。",
+ "timebox": {
+  "lock_acquired": "2026-12-16T20:42:16Z",
+  "deadline": "2026-12-16T20:48:16Z",
+  "construction_commit": "2026-12-16T20:45:37Z",
+  "overrun_s": -159,
+  "outcome": "inside the box: the scrub and its three-case test were committed 159 s before the T+6min deadline, so this round is rejected (no gate burned), not timeout. The red was re-measured afterwards on a detached worktree of the recorded parent 63079d32^ (2 failed, 1 passed), which is exact because the worktree is built from the committed parent sha."
+ },
+ "record": "benchmarks/results/gates/044216/proposals_decision.json"
+}

@@ -1,0 +1,34 @@
+{
+ "passed": 141,
+ "summary": "141 passed, 1 warning in 2.87s",
+ "suite": [
+  "tests/test_sampler_greedy_nonfinite_logits.py",
+  "tests/test_sampler_degenerate_row_fallback.py",
+  "tests/test_sampler_greedy_nonfinite_penalty.py",
+  "tests/test_sampler_seed.py",
+  "tests/test_sampler_seed_step.py",
+  "tests/test_sampling.py",
+  "tests/test_sampling_params_finite.py",
+  "tests/test_sampling_params_stop_cap.py",
+  "tests/test_sampling_params_stop_token_ids.py",
+  "tests/test_sampling_params_stop_types.py",
+  "tests/test_sampling_params_top_k_range.py",
+  "tests/test_accuracy_engine_config_parity.py"
+ ],
+ "red_first": {
+  "base": "63079d32^",
+  "run": "2 failed, 1 passed in 0.55s on a detached worktree of the pre-patch commit (`git worktree add --detach <dir> 63079d32^`, the committed test file copied in): the all-greedy case returns the NaN slot (1) where the finite maximum is 2, and the mixed-batch case returns 1 for its greedy row; the +inf case already passes on the parent, which is the point of keeping it -- it pins the pass-through the fix must not lose.",
+  "after": "3 passed (the new file), 141 passed, 1 warning in 2.87s (the twelve sampling/accuracy suites)",
+  "note": "The two red cases are the single variable itself: a non-finite logit must not decide a greedy draw. The third case is the regression half -- +inf must still win its own slot -- because the obvious wrong fix is a bare torch.nan_to_num, whose default clamps +-inf to +-float32 max and would both resurrect a -inf ban and flatten +inf's rank. No existing test pinned the unscrubbed behaviour: tests/test_sampler_degenerate_row_fallback.py:75-90 covers a non-greedy NaN row and tests/test_sampler_greedy_nonfinite_penalty.py:57-70 covers a NaN that sampler.py:76-78 already scrubs, which is exactly why the greedy surface went unnoticed. Those two suites plus tests/test_sampler_seed_step.py (the manual_seed invariant) and tests/test_accuracy_engine_config_parity.py (bit-identity on finite logits, which is what makes the scrub provably an identity for the gate) are the guardrails."
+ },
+ "log": "/data/home/lucasbai/dsh_output/cycle-044216/pytest.log",
+ "scope_note": "sampler.py is on the timed path and this edit executes on every step, so the round makes no untouched-path claim; the twelve suites are every existing test that drives Sampler.forward, the sampling-parameter plumbing that feeds it, and the accuracy parity check that pins bit-identical output for finite logits.",
+ "published": {
+  "final_head": "63079d3253925b5e10f6b022336399c27971fc1d",
+  "final_tree": "3fb5605eb937e471841ddf04b0be165cc67d78cf",
+  "refs_containing": [
+   "refs/heads/bench-dev-improved-044216-agent1"
+  ],
+  "contract": "run-tree-sha/1"
+ }
+}
