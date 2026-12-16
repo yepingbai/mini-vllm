@@ -45259,3 +45259,48 @@ preempt/recompute + 12/12 + 门禁。②y7 的可达缺陷：`__getstate__` 传 
 README 计数（第五次排队）：`README.md:252` 5219→5250、`:284` 502/5,219→509/5,250，注意
 `个测试`/`个用例` 各只能出现 1 次（A119 正则在 `check_evidence.py:29446`）；`README.md:284` 的
 `15-90 秒` 实测 1,285.65–1,313.61 s 另记。⑥`docs/CLOSED_DOORS.md:392` 的 5219 单独一轮。
+
+### 7.465 周期 052003：上一轮的头号候选不存在，以及一套把"还剩多少可拿"全部标完的价签
+
+**A. 变量。** 一句话：`README.md` 与 `docs/CLOSED_DOORS.md` 里宣传的套件规模是旧数，实际
+`pytest --collect-only -q` 收 **5253** 个用例、`ls tests/test_*.py | wc -l` = **509**，README 原文
+写 5219/502；本轮把 `:252` 改成 5253、`:284` 改成 509/5,253/`约 21 分钟`、`CLOSED_DOORS.md:392`
+改成 5253，`mini_vllm/` 下一个文件未动。
+
+**B. 为什么这轮本该有性能。** 上一轮 §7.464/§7.464-D 与 §7.464-E ①把 y4 的内存方向排成第一优先并带
+数：prefill 之后 `filled[row] == 128`，而首个 decode 步 `start = len(seq) - 1 = 127`，于是 `:502` 的
+`filled[row] != start` 会触发一次**完全多余**的 `[0,127)` 重建，8 条 seq 合计 233,046,016 B、微基准
+65.0 ms。本轮 y4 自己把它价签成 `perf_index_max` = **1.000000**：在真实的 gate 接线
+（`--no-prefix-cache`）下，`scheduler.py:260` 在下一步之前就把采到的 token 追加进 `seq`，所以首个
+decode 步看到的是 `len(seq) = 129`、`start = 128 == filled[row] = 128`；插桩对 decode_b8 的 1 次
+prefill + 15 次 decode 全程计数，**0 次重建**。唯一发生重建的地方是**前缀缓存命中**的 prefill 步
+（`start = 96`，22,020,096 B，46–51 ms），而那次重建是必需的。所以正确写法 `filled[row] < start`
+（不是上一轮排队的 `< end`，那会把真实重建也一并跳过）**不改变任何可测行为**。
+
+**C. 一条 lane 把自己证伪的过程（留档，供下次别再走）。** y5 把 `sampler.py:203-205` 那句无条件的
+`torch.nan_to_num(logits, nan=-inf, posinf=inf, neginf=-inf)` 改成惰性清洗（先 `isfinite().all()`，
+有坏值才洗），静态上逐位等价、且省掉一次全张量扫描。它在静态阶段给 prefill 标价 90 ms；本轮实测把
+这个价签打掉：engine 在 LM head 处已经把 M 收到 `num_prefill_seqs`，sampler 收到的是 `[1, 151936]`
+（不是 `[512, 151936]`），所谓"311 MB 扫描"实际是 ~1.2 MB；`prefill_512` 中位数 917.96 →
+909.54 ms（spread 876–938）在噪声内，而 decode 侧整只 sampler 只有 246.5 µs/步（步长 99.69 ms 的
+**0.247%**），上界 1.00082。编辑已 `git checkout --` 回滚，工作树干净。
+
+**D. 八条 lane 的价签——所有可测量项现在都被封顶了。** y1 调度：剩余四个每步可调用合计 0.09 ms，
+上界 **1.00557**。y2 注意力：把注意力整个删掉的重构上界 `cbrt(1.0417)` = **1.0137**，而单案过门需要
+b8 墙钟 1.6251 s 涨 137.9 ms。y3 线性：全部 GEMM 提速 10% 也只有 **1.0183**，prefill-only 门槛
+74.4 ms/876.6 ms 差两个数量级。y4 内存：**1.000000**，"not merely small, it is null"。y5 采样：
+**1.00082**。y7 正确性：`Sequence.__getstate__` 的 8 元组里没有 `seq_id` 也没有 `status`，
+`__setstate__` 也不恢复，而 rank>0 的 seq 是从 shm `pickle.loads` 来的 ⇒ TP>1 + `enforce_eager` +
+镜像在第一步就 `AttributeError`；无模型 repro 已活（另有 `len(current) != len(seqs)` 的重复 id 缺
+bail、`_assert_pristine` 钉错不变式两笔）。y6 证据：A274 的数值臂今天会开出 279 条历史 ERROR，
+挡在 `scripts/evidence_baseline.json` 上（`HHMMSS` 形态的 run id 每天重复，用日期做门是坏的）。
+y8 文档：LOW，编辑清单精确，已落地 `9be5dec3`。
+
+**E. 结论与下一轮排队。** 结论是结构性的：body GEMM 39.3 ms + head 16.7 ms 占了 b8 那 99.69 ms 步长
+的 56%，而机器在 ~46 GB/s 上已经跑满；在这个前提下，任何"少扫一遍/少一次拷贝"级别的改动都只能落在
+1.00x–1.02x，而门禁要 1.03。跨过 1.03 只剩结构改动，而结构改动里的两条快路（量化、bf16）被
+`RELEASE_STANDARD.md:108` 按 token-identical fp32 贪心钉死。所以本轮按 `no_gate` 记、不烧门禁。
+下一轮排队：①y7 的可达缺陷（10 元组 + `__setstate__` 的 6/8/10 分支，默认 `next(Sequence.counter)` /
+`SequenceStatus.RUNNING`；模型无关 repro 可先红），LOW-MEDIUM，需要 TP 用例而不是门禁。②y6 的
+`evidence_baseline.json` 基线臂。③y1 指出"host 尾部"这一层已被反复量到 A/A 空带均 1.0080 / sd 1.75pp
+之内，sub-0.6% 的 host 改动与噪声不可分，除非先加测量分辨力，否则不要再排队。

@@ -1,0 +1,16 @@
+{
+  "lane": "y2-attention",
+  "proposal_id": "052003-y2",
+  "hypothesis": "The queued guard change `if filled[row] != start` -> `if filled[row] < end` (model_runner.py:514 and :528) removes the one redundant mirror rebuild per row per generate: prefill leaves filled[row]==prompt_len, the first decode step asks start=len-1, so HEAD copies [0,127) needlessly for all 8 b8 rows (~29.13 MB each, 222.2 MiB). Reuse is sound because filled[row]>=end means positions [0,end) are already byte-exact, and this step overwrites [start,end) anyway. It is a genuine ~65-71 ms saving, but it can only touch decode_b8 (b1 and prefill_512 never plan a row), so it cannot reach the 1.03 bar alone.",
+  "single_variable": "The rebuild guard predicate in plan_kv_mirror only: `filled[row] != start` becomes `filled[row] < end` (both at model_runner.py:514 and the write pass at :528). No change to _rebuild_mirror_row, _can_rebuild_mirror_row, the mirror layout, the read slice, or the b1/ragged/oversize bail-outs.",
+  "files": [
+    "mini_vllm/engine/model_runner.py"
+  ],
+  "expected_effect": "decode_b8: wall = 128 tok / 78.764359 tok/s = 1.62510 s; removing 0.065 s -> r_b8 = 1.62510/1.56010 = 1.0417 (1.0460 if the measured 71.4 ms is used). decode_b1 and prefill_512 unchanged (1.0000 each). product = 1 * 1.0417 * 1 = 1.0417; perf_index = 1.0417^(1/3) = 1.0137. Bar needs product 1.092727. Worth accumulating on prerelease as a free latency/robustness win inside a round that also carries a b1 or prefill win, not as its own gate round.",
+  "risk": "LOW",
+  "test_plan": "tests/test_kv_mirror.py::test_planner_assigns_rebuilds_releases_and_falls_back (assert no rebuild when filled==prompt_len at decode start), test_kv_mirror_mixed_length.py, test_attention_ragged_decode.py, test_engine_e2e.py; synthetic runner proves skip == gather for [0,127); then a b8 greedy run must be token-identical to HEAD.",
+  "verdict": "closed",
+  "ceiling_estimate": "perf_index_max = cbrt(1.0000 * 1.0417 * 1.0000) = 1.0417^(1/3) = 1.0137 (1.0150 at the measured 71.4 ms). Needed r_b8 = 1.092727, i.e. 1 - 1/1.092727 = 8.485% of the 1.62510 s wall = 137.9 ms saved; 65 ms is 47.1% of that (71.4 ms -> 51.8%). Even with both b1 and prefill at their own 1.0 the product stays 1.0417 < 1.092727, so this fix cannot reach 1.03 by itself.",
+  "evidence": "model_runner.py:502 decode start=len(seq)-1; :514 guard `filled[row] != start`; :528 write-pass twin; :544 filled=end; :465 b1 early return (len(seqs)<2); :471 ragged bail; :499/:576 prefill start=num_cached_tokens==filled, so chunks never re-trigger; :504 stride fallback. attention.py:340 read is k_mirror[:batch,:max_len], max_len=max(context_lens)=end (:320-322), so the stale tail [end,stride) is never read. bench_gate.py:239-241 b8 = 8 prompts x 16 tokens = 128 tok; :226 max_num_batched_tokens=2048 so prefill_512 is one chunk (attention.py:243-244 is_causal) and its only decode step is batch-1. Measured (synthetic 28-layer/8-row runner): HEAD does 8 rebuilds @start=127 in 71.42 ms of plan_kv_mirror; warm copy alone 58.3-61.7 ms; skipping them leaves rows byte-equal to the gather for [0,127) (0 mismatches). Script: dsh_output/cycle-052003/tmp/y2_guard.py.",
+  "transcribed": false
+}
