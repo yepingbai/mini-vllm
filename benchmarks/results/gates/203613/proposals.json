@@ -1,0 +1,96 @@
+{
+ "approved": [
+  "203613-l5-correct"
+ ],
+ "counts": {
+  "approved": 1,
+  "filed": 8,
+  "findings": 5,
+  "rejected": 1,
+  "viable_but_unapproved": 1
+ },
+ "created_at": "2026-12-16T20:45:42+08:00",
+ "filed": [
+  {
+   "file": "/data/home/lucasbai/dsh_output/cycle-203613/proposals/203613-l1-runtime.json",
+   "lane": "l1 runtime / thread pool / dispatch",
+   "proposal_id": "203613-l1-runtime",
+   "title": "No runtime-only broad-spectrum lever: the whole dispatch surface is 6.86 ms/step (10.9% b1 / 7.1% b8 / 0.76% prefill) and every measured realisation is <=1.003",
+   "verdict": "FINDING",
+   "viable": false,
+   "why": "1380 dispatches/step x 5 us = 6.86 ms, so even free deletion of all of it bounds the index at 1.065; the three real attempts are negative or null (364 fewer dispatches -> b1 +1.77 ms / b8 +2.36 ms, #14; whole small-op class 1.003, #15; whole runtime surface <=0.7%). Threads are structurally capped: decode GEMM parallelism is the panel count (8 body / 4 head, linear.py:38,47), so a 9th worker has no batch item; 7/8/9 sweep largest effect -2.67% inside a 5.76% spread; affinity 0.73x/0.44x (gates/121012). torch.compile off by platform.py:116-122 and inadmissible (reorders fp32 accumulation)."
+  },
+  {
+   "file": "/data/home/lucasbai/dsh_output/cycle-203613/proposals/203613-l2-prefill.json",
+   "lane": "l2 prefill_512",
+   "proposal_id": "203613-l2-prefill",
+   "title": "Prefill has no single variable worth 8.485%: torch already skips the causal triangle, M=512 is one sgemm per projection at the widest pool the host tolerates, and the weight stream is prefill's best case",
+   "verdict": "FINDING",
+   "viable": false,
+   "why": "Census (gates/104154, sums to 876.95 of 876.6 ms): GEMM 669.9 ms = 673 GFLOP/s = 1.51x the archived 8-thread probe 444.8, i.e. exactly the measured 24-thread speedup -- reading 444.8 as the in-gate rate invents a 24% hole that does not exist. SDPA 98.9 ms at 304 GFLOP/s on the causal-half count proves the upper triangle is skipped (attention.py:241-242 mask=None/is_causal=True). KV 29.6 ms -> 1.0115; mirror 3.5-6.3 ms -> 1.004-1.007; weight read wall 35.2 ms -> 1.0138. Best surviving prefill-only single variable: hand-written causal -6.2% TTFT = r_pre 1.0661, index 1.020*, still 2.29 pp short, and r_prefill's 2-sigma MDE is 1.0540."
+  },
+  {
+   "file": "/data/home/lucasbai/dsh_output/cycle-203613/proposals/203613-l3-stream.json",
+   "lane": "l3 broad-spectrum weight stream",
+   "proposal_id": "203613-l3-stream",
+   "title": "The weight-stream class cannot be broad-spectrum: prefill's exposure to the 2,384,199,680 B read is exactly 0, and neither decode case has the headroom",
+   "verdict": "REJECTED",
+   "viable": false,
+   "why": "Prefill reads the weights once behind a compute-bound 512-row GEMM: 2.72 GB/s over 876.6 ms = 3.9% of the 70.3 GB/s wall, so r_pre = 1.000 and the class must find 1.0453 on both decode cases. b8's whole block has 3.70 ms of FLOP-ceiling headroom (r_b8 <= 1.0385; head already 144.8 GFLOP/s above the 139.2 platform) and b1's entire residual to the pure-read wall is 5.11 ms (r_b1 <= 1.0877) while its own single-case bar needs 5.38 ms -- b1 cannot clear even its own line. Mechanism by mechanism: no madvise/mmap/mlock/prefetch/numa/affinity code exists, and there is no object to advise (weights are anonymous torch.empty filled by copy_, loader.py:311 closes the shard mapping); MADV_* are page-cache hints; 596,050 4 KB pages cannot fault inside 63.4 ms; single socket, no NUMA; read order is already address-monotonic. Attainable index 1.0066; granting both impossible limits 1.0276."
+  },
+  {
+   "file": "/data/home/lucasbai/dsh_output/cycle-203613/proposals/203613-l4-attn.json",
+   "lane": "l4 attention / KV (broad-spectrum hunt)",
+   "proposal_id": "203613-l4-attn",
+   "title": "No broad-spectrum attention lever: b1's entire attention+KV lane is 2.51 ms of a 63.4455 ms step against a 5.3839 ms requirement, and the combined legal ceilings give index 1.0258",
+   "verdict": "FINDING",
+   "viable": false,
+   "why": "b1 attention+KV = 2.51 ms = 4.0% of the step; even an illegal 100% deletion yields r_b1 1.0412 (index 1.0140). b8 block 8.50 ms of 99.69; illegal full deletion 1.0932 vs the 1.092727 single-case bar (0.04% margin), legal residue ~3.05 ms -> 1.0316 (index 1.0141). prefill attention ~140 ms is the math itself; best bit-exact replacement is hand-written causal -6.2% (index 1.020*). (1.026 x 1.0316 x 1.020)^(1/3) = 1.0258, below 1.03 and below the 4-round MDE 1.0423. Mask/scale/view hoisting and the single shared _sdpa already ship (_step_memo, slots_nonneg, mirror view); the only unspent broad-spectrum item is the per-layer int32->int64 promotion (0.347 ms b1 / 0.767 ms b8 -> index ~1.0044)."
+  },
+  {
+   "file": "/data/home/lucasbai/dsh_output/cycle-203613/proposals/203613-l5-correct.json",
+   "lane": "l5 correctness / test architecture",
+   "proposal_id": "203613-l5-correct",
+   "title": "Pin the large-weight panel predicate's inclusive bound at its documented equality point (delta 0 collected tests)",
+   "verdict": "VIABLE",
+   "viable": true,
+   "why": "linear.py:61 is `numel >= _LARGE_WEIGHT_ELEMS` and no test in the 5219-test suite builds the equality point: every large-weight test sits strictly on one side (10_000 vs 16_384/8_192; 1_000_000 vs 4_194_304 and 155_582_464). Flipping `>=` to `>` therefore moves the LM-head-class path from 4 panels to 8 -- bit-exact values, a different measured path that decode_b1/decode_b8 are scored on -- and the whole suite stays green. Appending two blocks to the existing node on the 2 KB proxies pins it: threshold = big.numel() must give [4], and one element under must give [8]. Red-first proved by that one-character mutation: only the new assertion goes red ([8] vs [4]), the other 4 nodes and the 30 sibling linear/model tests stay green; restored, 35 pass. Collected count unchanged at 5219, so README.md:252 and A119 need no edit."
+  },
+  {
+   "file": "/data/home/lucasbai/dsh_output/cycle-203613/proposals/203613-l6-release.json",
+   "lane": "l6 release engineering / evidence tooling",
+   "proposal_id": "203613-l6-release",
+   "title": "The 201507 A17 list-form fallback is not in this checkout, and the residual defects are doc rot that cannot be red-first pinned in one round",
+   "verdict": "FINDING",
+   "viable": false,
+   "why": "HEAD 5b905199 is the parent of 00d221d7 (unmerged branch tip a225e2c8), so the arm this lane was asked to align does not exist on disk. At HEAD, publish reads only the decision file (prelease_publish.py:550-601) and A17 reads only proposals_decision.json (check_evidence.py:2052-2126), which is the intended asymmetry the 201507 comments state. Real rot: check_evidence.py:2068 says 20 rows (true 545), :2071 says 339 (true 367), :2072-2073 says one decision file names no approved id (true 319 of 864); runbook :44510 says 1211 (true 1212), :44512 says 23 (true 15), :44513 says 643 (true 652). Repairable only by deleting the numbers, which has no red-first test. README.md:284's '15-90 s' is a low-load band (15.35 s measured low-load) versus a 1441.28 s loaded-window outlier, so pinning it would encode an outlier."
+  },
+  {
+   "file": "/data/home/lucasbai/dsh_output/cycle-203613/proposals/203613-l7-mem.json",
+   "lane": "l7 memory / allocation",
+   "proposal_id": "203613-l7-mem",
+   "title": "Per-step working-set traffic is 1.5999% of the weight stream, the only implementable item is the b8-only panel reshape copy (index 1.00449), and the weights are anonymous so mmap/mlock have no object",
+   "verdict": "FINDING",
+   "viable": false,
+   "why": "Byte identity reproduces the archive: 596,049,920 fp32 = 2,384,199,680 B. Non-weight per-step traffic is 38,145,024 B = 1.5999%, so deleting 100% of it caps the index at 1.01626 (k6's number, fourth derivation). The b8 panel reshape copy (linear.py:119) is 15,872,000 B allocated / 31,744,000 B traffic = 1.327 ms = 1.331% of b8 -> r_b8 1.01349, index 1.00449 (6.4x short), and it is structurally b8-only: the transpose+reshape is a view at rows==1 (data_ptr shared on this box) and rows=512 never enters the panel branch (linear.py:99). Cross-step reuse buys 0 bytes (CPU is always eager; graph_vars unreachable) and the allocator is measured null (2.9% arm spread < 4.4% same-arm drift). Weights are anonymous, so MAP_POPULATE/mlock have nothing to act on; the only real page lever is THP, closed at 1.0177 raw / 1.0103 de-biased."
+  },
+  {
+   "file": "/data/home/lucasbai/dsh_output/cycle-203613/proposals/203613-l8-method.json",
+   "lane": "l8 measurement instrument / statistics",
+   "proposal_id": "203613-l8-method",
+   "title": "Record the per-round per-arm cell scalars run_gate.main() computes and discards: it makes a pooled CV breach localisable to rounds from the judged artifact, and it changes no verdict",
+   "verdict": "VIABLE",
+   "viable": true,
+   "why": "run_gate.py:696-698 computes base and cand with collect() and keeps only case_ratio, so the judged artifact cannot say whether a pooled-8 CV breach is one round's excursion or intrinsic scatter. Reconstructed offline for the two archived draws whose only failure reason is a baseline-arm ttft breach: gates/111224 decode_b1 baseline cell means 400.6/346.7/361.4/384.8 ms (15% range) and gates/011837 decode_b8 2339/2029/2515/2473 ms (24%), while within each round the two samples agree to <=2% -- both breaches (0.0895, 0.0824) are inter-round level drift, the common mode ABBA pairing cancels. Reconstruction reproduces 72/72 recorded round ratios bit-exactly, so the proposed field is known-attainable. Must be a DICT: check_evidence.py:18806-18818 (A230) treats every non-(round, order, start_order, perf_index) numeric value in a round row as a case ratio. Not approved because scripts/run_gate.py is in GATE_TIMED_ROOTS and certifying instrument neutrality needs a gate this window no longer had."
+  }
+ ],
+ "run_id": "203613",
+ "signoff": "APPROVED",
+ "signoff_note": "One variable: the inclusive bound of the large-weight panel predicate at its equality point, pinned tests-only. l8 is the stronger instrument idea but lives in scripts/run_gate.py (GATE_TIMED_ROOTS) and needs a gate to certify neutrality; it is queued with its design and its A230 constraint recorded.",
+ "viable_but_unapproved": [
+  {
+   "proposal_id": "203613-l8-method",
+   "why": "touches scripts/run_gate.py (GATE_TIMED_ROOTS, check_evidence.py:24675-24676) so it must carry a gate proving instrument neutrality; queued."
+  }
+ ]
+}

@@ -1,0 +1,66 @@
+{
+ "approved_proposal": "203613-l5-correct",
+ "b8_basis": "carried from the v011 manifest (frozen), not measured this round",
+ "b8_tok_s": 78.7643590802359,
+ "base_sha": "5b905199fabf6f811a32ca3918e8fa014db55d57",
+ "branch": "bench-dev-improved-203613-agent1",
+ "changed_file_sha256": {
+  "docs/CYCLE_RUNBOOK.md": "871792472ef1bbb0d1216b0d9f2641022d7155b1159e7737c9761ceadde21357",
+  "tests/test_linear_panel_dispatch_pin.py": "a5dceba2765b9757c7cb3bb414e6ebb9ee8ab0883c9a409319e54b3f79e95861"
+ },
+ "created_at": "2026-12-16T20:45:42+08:00",
+ "cycle": "203613",
+ "decision": "rejected",
+ "failure_reasons": [],
+ "kind": "no_gate",
+ "main_touched": false,
+ "notes": "Accounting: changed_file_sha256 lists the two authored files (the test file and the runbook section); the ledger row, this artifact, the proposals, the decision file and the pytest artifact are accounting, not authorship. benchmarks/results/PERF_TREND.md, figs/*.svg, the dashboard and the two registries are rewritten by scripts/prelease_publish.py AFTER this file is written and must never appear here. Modern-era shape (GEN2 = \"180002\", check_evidence.py:47; is_modern compares the directory name as a CLOCK at :168-176), so this artifact carries cycle, schema_version, test_suite and a pytest.json beside it (A3 :243-249, A7 :264-267). A17 binds this row through gates/203613/proposals_decision.json (approved.id == proposal_id), which is also the file prelease_publish.py:550-601 gates, so audit and write side agree without relying on the list form. A53 needs the cited test_suite.artifact inside changed_files and it is. A317 needs changed_files to cover base..head and it does. No test function was added (two assertion blocks were appended inside an existing node), so pytest -q --collect-only stays 5,219 and A119's README claim needs no edit.",
+ "one_variable": "One claim about one comparison: `_LARGE_WEIGHT_ELEMS` is an inclusive bound (`numel >= threshold`, mini_vllm/layers/linear.py:61), and the equality point had no test. Appended inside the existing node tests/test_linear_panel_dispatch_pin.py::test_large_weight_threshold_selects_four_panels: (a) threshold monkeypatched to big.numel() (16,384 on the 2 KB proxy) must select 4 panels and stay bit-exact against F.linear; (b) threshold at small.numel()+1 (8,193 vs 8,192) must select 8 panels, so the edge is a closed bound rather than a smuggled '<='/'<'. No mini_vllm source changed, no threshold moved, no golden case touched, no new test function (collected count delta 0).",
+ "passed": false,
+ "perf_index": null,
+ "proposal_id": "203613-l5-correct",
+ "proposals_record": "benchmarks/results/gates/203613/proposals.json",
+ "reason": "no_gate: a measurement-path-contract guard, not a speedup -- zero tok/s by construction. Every large-weight test in the suite sits strictly on one side of _LARGE_WEIGHT_ELEMS (10,000 vs 16,384/8,192 in this file and in tests/test_models.py:160; 1,000,000 vs 4,194,304 in tests/test_linear_layout.py:147; 1,000,000 vs 155,582,464 in tests/test_lm_head_last_token.py:197), so no assertion had ever constructed numel == threshold. Flipping linear.py:61 from `>=` to `>` therefore moves the LM-head-class path from 4 panels to 8 panels: values remain bit-exact (both layouts are K-ordered dot products), but decode_b1 and decode_b8 -- two of the three perf_index factors -- are scored on that path, and the entire suite stays green. Proved red-first: with that one-character mutation the new assertion is the only failure in its file ([8] vs [4]) and the 30 sibling linear/model tests pass unchanged; restored, the suite of record is 35 passed. What this round deliberately did NOT do: run the gate. The diff touches only tests/ and docs/, no timed path moved, so a gate would be an A/A control whose perf_index is the null distribution's upper tail (A/A band 0.9695-1.0290, mean ~1.008) -- a certificate for a change absent from the measured tree. The eight lanes also priced the remaining perf surface and every class came back below the bar with arithmetic (see the proposals and docs/CYCLE_RUNBOOK.md section 7.451).",
+ "run_id": "203613",
+ "schema_version": 1,
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/203613/pytest.json",
+  "command": "python -m pytest -q tests/test_linear_panel_dispatch_pin.py tests/test_linear_layout.py tests/test_linear_single_row_fallthrough.py tests/test_models.py tests/test_lm_head_last_token.py",
+  "errors": 0,
+  "failed": 0,
+  "passed": 35,
+  "raw": "35 passed in 2.78s",
+  "result": "35 passed in 2.78s",
+  "suite_size": 35,
+  "note": "The suite of record is the touched file plus the four files that share the panel path: test_linear_layout.py and test_linear_single_row_fallthrough.py assert the observed bmm batch against the module constant, test_models.py and test_lm_head_last_token.py drive the same predicate through model-shaped paths. The full suite is not runnable inside a 10-minute window (recorded wall time 1441.28 s, docs/CYCLE_RUNBOOK.md section 7.449); no runtime module changed, so nothing outside these five files can observe the edit."
+ },
+ "timed_path_proof": "The two authored files are tests/test_linear_panel_dispatch_pin.py (assertions in a test module; nothing imports it at runtime) and docs/CYCLE_RUNBOOK.md (prose). Neither is in GATE_TIMED_ROOTS (scripts/check_evidence.py:24675-24676: mini_vllm, benchmarks/bench_gate.py, scripts/run_gate.py, benchmarks/golden) and neither is in MEASUREMENT_ONLY_FILES (:24684). git diff --stat against 5b905199 lists tests/ and docs/ only; no runtime module, threshold, golden case or scenario definition changed, and the red-first mutation of linear.py:61 was reverted (git diff on mini_vllm/ is empty).",
+ "timed_path_untouched": true,
+ "tl_approval": "APPROVED:203613-l5-correct",
+ "tl_record": ".orchestrator/tl/203613.json",
+ "tl_signoff": "APPROVED",
+ "changed_files": [
+  "docs/CYCLE_RUNBOOK.md",
+  "tests/test_linear_panel_dispatch_pin.py",
+  "benchmarks/ledger/203613.json",
+  "benchmarks/results/gates/203613/no_gate.json",
+  "benchmarks/results/gates/203613/proposals.json",
+  "benchmarks/results/gates/203613/proposals_decision.json",
+  "benchmarks/results/gates/203613/pytest.json"
+ ],
+ "proposals": {
+  "approved": "203613-l5-correct",
+  "filed": [
+   "203613-l1-runtime",
+   "203613-l2-prefill",
+   "203613-l3-stream",
+   "203613-l4-attn",
+   "203613-l5-correct",
+   "203613-l6-release",
+   "203613-l7-mem",
+   "203613-l8-method"
+  ],
+  "record": "benchmarks/results/gates/203613/proposals_decision.json",
+  "lane_count": 8
+ }
+}

@@ -1,0 +1,25 @@
+{
+ "artifact": "benchmarks/results/gates/203613/pytest.json",
+ "command": "python -m pytest -q tests/test_linear_panel_dispatch_pin.py tests/test_linear_layout.py tests/test_linear_single_row_fallthrough.py tests/test_models.py tests/test_lm_head_last_token.py",
+ "errors": 0,
+ "failed": 0,
+ "passed": 35,
+ "result": "35 passed in 2.78s",
+ "skipped": 0,
+ "suite_size": 35,
+ "summary": "35 passed in 2.78s",
+ "published": {
+  "final_head": "5b905199fabf6f811a32ca3918e8fa014db55d57",
+  "final_tree": "e51969f23097b4721d2ad37b8f46e6ce512d9574",
+  "refs_containing": [
+   "refs/heads/bench-dev-improved-193744-agent1",
+   "refs/heads/bench-dev-improved-201507-agent1",
+   "refs/heads/bench-dev-improved-203613-agent1",
+   "refs/heads/prerelease",
+   "refs/remotes/origin/bench-dev-improved-193744-agent1",
+   "refs/remotes/origin/bench-dev-improved-201507-agent1",
+   "refs/remotes/origin/prerelease"
+  ],
+  "contract": "run-tree-sha/1"
+ }
+}

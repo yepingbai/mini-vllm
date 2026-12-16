@@ -116,6 +116,31 @@ def test_large_weight_threshold_selects_four_panels(monkeypatch, bmm_batches):
     assert bmm_batches == [PANELS], bmm_batches
     assert torch.equal(got_small, F.linear(x_small, small))
 
+    # Cycle 203613: the threshold is a *closed* bound (``numel >= _LARGE_WEIGHT_ELEMS``),
+    # and every test in the suite -- the three above included -- sits strictly on one
+    # side of it (10_000 vs 4_194_304 / 16_384 / 8_192 elsewhere), so no assertion ever
+    # builds the equality point.  Flipping ``>=`` to ``>`` therefore moves the
+    # LM-head-class path from 4 panels to 8: the values stay bit-exact (both layouts are
+    # K-ordered dot products, as the sibling assertions show) but ``decode_b1`` and
+    # ``decode_b8`` are scored on that path, so the measured cost changes while the whole
+    # suite stays green.  Pin the edge on the existing 2 KB proxies instead of
+    # materialising the 256 MB tensor the real threshold describes.
+    monkeypatch.setattr(linear_mod, "_LARGE_WEIGHT_ELEMS", big.numel())
+    assert big.numel() == linear_mod._LARGE_WEIGHT_ELEMS
+    bmm_batches.clear()
+    got_equal = linear_mod._linear(x_big, big)
+    assert bmm_batches == [PANELS_LARGE], bmm_batches
+    assert torch.equal(got_equal, F.linear(x_big, big))
+
+    # One element under the threshold must NOT take the wide plan, so the edge is a
+    # bound rather than a smuggled ``<=``/``<``: the same proxy at 8193 gets 8 panels.
+    monkeypatch.setattr(linear_mod, "_LARGE_WEIGHT_ELEMS", small.numel() + 1)
+    assert small.numel() < linear_mod._LARGE_WEIGHT_ELEMS
+    bmm_batches.clear()
+    got_under = linear_mod._linear(x_small, small)
+    assert bmm_batches == [PANELS], bmm_batches
+    assert torch.equal(got_under, F.linear(x_small, small))
+
 
 def test_batch1_is_not_left_on_the_serial_gemv_path(bmm_batches):
     """The lower edge of the guard: rows == 1 must still take the panels."""
