@@ -43910,3 +43910,76 @@ filed **8**、approved **1**、viable-but-unapproved **4**；沿用 pre-schema �
 不跑全量套件（1348.89 s 装不进 30 分钟锁），只跑审计与四文件文档套件，读数见提交信息与 `dsh_output/cycle-145812/scratch/`。
 本轮的流程教训只有一条、而且是好消息：**3.5 分钟硬期限让八条 lane 全部在盒内交出可用结论**，
 其中三条 `viable:false`（一条推翻上一轮结论、一条证明已被做过两次、一条把 prefill 关闭）——否定句比沉默便宜得多，下一轮继续这样发牌。
+
+### 7.432 cycle 150907（timeout：动员吃满时间盒，八条 lane 全部归档、零授权；KV 镜像残余被关掉）
+
+**A. 这一轮做了什么。** 锁 15:09:07 取到、分支 `bench-dev-improved-150907-agent1`、base `bb7180f8`，
+八条只读 lane 一条消息全部发出（同样 3.5 分钟写盘期限）。**8 条全部交回**（七条 `viable:true`、一条 `viable:false`），
+**批准 0 条、施工 0 行**。收尾写 `timeout` 而不是 `rejected`：没有东西可拒。
+
+**B. 为什么是 timeout（判据是量出来的，不是猜的）。** `SCHEDULED_CYCLE_PROMPT.md:24-25` 的线是 **T+6min 还没 commit 施工结果**。
+到 15:15 那一刻：`git status --porcelain` 在 `bench-dev-improved-150907-agent1` 上是**空的**，`HEAD` 仍是 base `bb7180f8`。
+这不是"施工做到一半被打断"，而是"施工根本没开始"——最后一条 lane（正确性 lane，读面最大：为 logprobs 拒答通读整个 `tests/`）在 15:15 落盘，
+而时间盒是从**取锁**算的、不是从最后一份提案算的。所以按 `RELEASE_STANDARD.md:361` 的表：行写 `timeout`、产物写 `rejected`、
+`failure_reasons` 写 `["construction_timeout"]`，并因此**永久留下一条 A52 失配**（门的动词表里没有 `timeout`，行又不能回头改）——
+这是设计，不是缺陷，`A52` 是 WARN。
+
+**C. 为什么不是"再试一下"。** 本轮票选前两名都不是"最后一分钟能落地"的形状。k3（logprobs typed 400）改的是 `mini_vllm/**`，
+按 `scripts/check_evidence.py:24675-24676` 的 `GATE_TIMED_ROOTS` **不能**走 `no_gate`，必须烧一个 ~6 分钟的门禁窗口，
+而门禁最迟要在 T+7min 启动——那一刻已经过线。k4（趋势图轴名）能走 `no_gate`，但它要重生成两张 SVG + 两页 markdown 再审计，
+也装不进剩下的 24 分钟（锁 TTL 30 分钟，四文件文档套件本身 ~195 s）。宁可不做，也不要把一个没验证的改动记成"做过"。
+
+**D. 本轮真正的产出是三条量出来的判决，不是一句"没时间"。**
+
+1. **KV 镜像的残余被关掉了（k2，`viable:false`）。** 7.431 留了两个口子，两个都合上了。
+   (a) **可达性**：`plan_kv_mirror` 对空 `block_table` 没有守卫，探针里它**照收**（`PLAN_ADMITS_EMPTY: True`，
+   plan `{101:(row0,0,8), 102:(row1,0,4)}`、`filled=[8,4,0,…]`），而 `prepare_prefill` 在 `:511` 对空表 `continue` 跳过写，
+   于是后续 `store_kvcache_mirror` 的 `index_copy_` 会抛**形状 `RuntimeError`**（不是静默换 token）；
+   但它在今天**没有活路径**：`plan_kv_mirror` 只从 `run()`（`:766`）调用，warmup 早于 `allocate_kv_cache()`，
+   所以 `:429` 的"镜像为 None"先返回。潜在崩溃、不可触达，记为陷阱而不是测量红。
+   (b) **代价**：7.431 说的记账滞后是真的，但已经定价——那次冗余 `_rebuild_mirror_row` 花 **1.42 ms**（33.0 MB / 46.4 GB/s）
+   = 112.46 ms 的 decode_b8 步的 **1.26%**，而且在门禁上**恰好是 0**：`--no-prefix-cache` 让 `start=0`，
+   直接命中 `_rebuild_mirror_row` 的 `start <= 0` 早退（`:402-403`）。1.26% 对单 case 要的 1.0927 不构成一笔交易，
+   所以"plan+filled+行映射的原子提交"是**陷阱拆除**，不是下一轮的候选测量。
+
+2. **logprobs 拒答的影响面收敛到"恰好一条 pin 要翻"（k7）。** 这是让这条 unit 下次能一次做完的那份工作。
+   唯一断言宽松行为的是 `tests/test_api_server_echo_refused.py:94-99`（`test_logprobs_is_out_of_scope_and_stays_null`，
+   `:98` 断言 200、`:99` 断言 `choices[0]["logprobs"] is None`），它必须**翻**而不是删：`:98` 变 400、`:99` 变
+   `error["type"] == "invalid_request_error"` 且 `"logprobs" in error["message"]`。三条邻居被点名"保留"并给了理由——
+   `tests/test_api_server_fatal_stream.py:45/47/49/51` 钉的是**没发 logprobs 的请求**的 SSE 帧里 `"logprobs": null`
+   （`:37` 的请求就不带这个键，所以它也顺便禁止"只改准入、不改响应字段"这种半修法）；
+   `tests/test_api_server_echo_refused.py:87-91` 保留 `presence_penalty=0.5` 仍 200（那是 `extra="allow"` 的契约，
+   也是"声明而不过滤"这个形态的依据）；`tests/test_api_server.py:545-557` 保留三扇门 `top_k=0` 仍 200（同一方向的宽松）。
+   `grep -rn top_logprobs tests/` **零命中**，聊天天门一条 pin 都没有。错误体模板是量出来的不是抄的：四个既有 helper
+   （`:138`/`:162`/`:193`/`:246`）都 `raise HTTPException(400, detail=str)`，经 `http_error_handler`（`:997`）走 `error_response`（`:975`），
+   出来的 body 恰好是 `{"error": {"message": <detail 原文>, "type": "invalid_request_error"}}`——键集 `{message, type}`，
+   **没有 `code`**（只有 `:281` 的 401 路径加 `code`），所以第五个 helper 放在同一个"handler 第一条语句"位置时形状不可区分。
+   并且 `check_evidence.py` **没有一条 arm 能看见这些**：`artifact_root`（`:177-195`）从不解析 `mini_vllm/*.py`，A6 读不到声明；
+   A271/A272/A273 只扫"docstring 以 arm id 开头且 import check_evidence"的测试模块；全文 33168 行里没有 logprobs/api_server.py/protocol.py 的命中。
+
+3. **`no_gate` 的资格问题被钉死了（k8）。** `benchmarks/make_trend.py` **不在** `GATE_TIMED_ROOTS` 里
+   （`:24675-24676` 只有 `mini_vllm`、`benchmarks/bench_gate.py`、`scripts/run_gate.py`、`benchmarks/golden`），
+   所以轴名重标可以诚实地记成 `no_gate`；而任何 `mini_vllm/**` 改动**不能**。这条判决直接决定了本轮的排序：
+   下一窗口应该用趋势图轴名开局，而不是 logprobs —— 前者能被诚实地记账，后者不能。
+   `prelease_publish.py:1721-1723` 会在冻结前**重新跑** `make_trend.py` 生成图，所以重标必须在 publish 之前就在树上，否则冻出来的还是旧轴名。
+
+**E. 排队（下一窗口按此顺序）。** ① k4 趋势图轴名（唯一的"今天就能诚实落地"的 `no_gate`：改 `make_trend.py`
+的 `:125`/`:145` 两处 `xlabel`、`:127` 的 title、`:227` 的 print，`PERF_TREND.md:23` 的 `#` 表头加一条读图规则，两张 SVG 各改一个 `<text>` run；
+`xs = list(range(1, len(entries) + 1))`（`:109`）**绝对不能动**，动它就是把"改说明"变成"改图"）。
+② k3+k7 logprobs typed 400（需要门禁窗口，且要先落一个政策判断：`README.md:386` 把 logprobs 列为不支持，
+台账里还有一次**驳回**同一行为的记录——反方论据是 echo/suffix/logit_bias/tools 同样"文档写不支持"却都已经 400，一致性应当赢，
+但那是论证，不是测量）。③ k1 preemptions 生命周期计数（`bench_cpu.py:694` 的 `stats = engine.stats()` 在 `drive`（`:693`）之后取一次快照，
+`:709` 把这个**单调计数器**填进列，于是同一 sweep 里 S8_B8 r0 报 1、S8_B32 r0 报 2；修法是前后两次快照取差、**不要**重置计数器；
+代价是要重跑 S8 ~74 s 重生成 `summary.csv` 第 19 行与 `benchmarks/results/RESULTS.md:85` 的单元格）。
+④ k5 README 手写比值表（`:363` 的 `TTFT 3,849 → 467 ms（8.2×）` 是"两个操作数在盘上都找不到"的那一类，
+同格的 KV 半边 0.53 → 0.18 却与 `summary.csv` 完全一致；而且 `:360`/`:361`/`:365`/`:369-370`/`:372`/`:377-378`/`:380` 还有九行同样是化石，
+只修一行会让整张表自相矛盾——真正的解法是给这张表加一个 A88 的类比 arm）。⑤ k6 声明计数（`README.md:252` 的 `4489 个测试`
+与 `:284` 的 `共 504 个` 互相矛盾，今天 `pytest --collect-only` 收 5200 条、`git ls-files 'tests/*.py' | wc -l` 是 502；审计中性）。
+
+**F. 记账。** `decision=timeout`、`kind=no_gate`、`failure_reasons=["construction_timeout"]`、产物 `decision=rejected`、
+`perf_index=1.0`（`timed_path_untouched` 为真时必须钉在奇偶校验值 `A243`；这里连 diff 都没有，`base_sha` 就是 `HEAD`）、
+`changed_files=[]`、版本未动（`ver=-`）、`main` 未动；filed **8**、approved **0**、viable-but-unapproved **7**；
+沿用 pre-schema 键集（无 `cycle`、无 `test_suite`）。不跑全量套件（1349 s 装不进 30 分钟锁），只跑审计与四文件文档套件。
+流程教训一条，写下来免得下一轮重犯：**3.5 分钟写盘期限管的是每份提案，管不了总时长**——
+八条都按期交回、本轮仍然吃满时间盒，因为第八条正好压在 T+6min 上。若想让一个 10 分钟循环真的产出施工，
+就得把"读面最大"的那条 lane 的提问范围提前收窄，或者干脆让它延到下一轮、先用前七条开工。

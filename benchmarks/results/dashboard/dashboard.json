@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-16T15:02:58+0800",
+ "generated_at": "2026-12-16T15:17:17+0800",
  "git": {
-  "branch": "bench-dev-improved-145812-agent1",
-  "head_sha": "5910cb31",
-  "head_subject": "merge cycle 144746: absolute-throughput axis names the metric it plots"
+  "branch": "bench-dev-improved-150907-agent1",
+  "head_sha": "bb7180f8",
+  "head_subject": "merge cycle 145812: derive the R4 back-reference ratio from the rows it describes"
  },
  "summary": {
-  "cycles": 1260,
+  "cycles": 1261,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 1.0995477010754384,
@@ -15133,6 +15133,18 @@
    "created_at": "2026-12-16T15:02:54+08:00",
    "decision": "rejected",
    "perf_index": null,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 1261,
+   "run_id": "150907",
+   "created_at": "2026-12-16T15:17:10+08:00",
+   "decision": "timeout",
+   "perf_index": 1.0,
    "cumulative": 2.8371683108159402,
    "b1": null,
    "b8": null,
