@@ -822,7 +822,10 @@ def render_report(
 
         section("分层耗时（S10：每 step 拆解）")
         add("")
-        add("| 阶段 | prefill 步数 | decode 步数 | prefill 占比 | decode 占比 |")
+        # The header must describe the cells the loop actually writes: columns 2-3 are
+        # shared-of-step-time percentages and 4-5 are the accumulated milliseconds, so
+        # the step counts belong in the label, not in a column of their own.
+        add("| 阶段 | prefill 占比 | decode 占比 | prefill 耗时 | decode 耗时 |")
         add("| --- | --- | --- | --- | --- |")
         for key, label in (("schedule_ms", "调度 schedule"), ("forward_ms", "前向 forward"),
                            ("postprocess_ms", "后处理 postprocess")):
@@ -833,7 +836,7 @@ def render_report(
                 f"{de / de_all * 100 if de_all else 0:.1f}% | "
                 f"{_num(pf, 0)} ms | {_num(de, 0)} ms |"
             )
-        add(f"| **合计** | {len(prefill)} | {len(decode)} | "
+        add(f"| **合计（{len(prefill)} / {len(decode)} 步）** | 100.0% | 100.0% | "
             f"{_num(total(prefill, 'step_ms'), 0)} ms | {_num(total(decode, 'step_ms'), 0)} ms |")
         add("")
 

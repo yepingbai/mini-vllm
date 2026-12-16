@@ -463,7 +463,12 @@ def test_render_report_phase_breakdown_from_steps():
     report = mr.render_report([row()], hw=HW, env=ENV, steps=steps)
     assert "分层耗时（S10" in report
     assert "90.0%" in report  # forward dominates both paths
-    assert "| **合计** | 1 | 2 | 10 ms | 10 ms |" in report
+    # The header must name the cells the loop writes: shares first, then the
+    # accumulated milliseconds, with the step counts in the label.  Pinning the
+    # header here is the point -- the previous header said 步数/占比 over
+    # percentage/millisecond cells and nothing caught it.
+    assert "| 阶段 | prefill 占比 | decode 占比 | prefill 耗时 | decode 耗时 |" in report
+    assert "| **合计（1 / 2 步）** | 100.0% | 100.0% | 10 ms | 10 ms |" in report
 
 
 def test_render_report_no_phase_section_without_steps():
