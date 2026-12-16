@@ -7,5 +7,13 @@
  "result": "34 passed in 3.59s",
  "skipped": 0,
  "suite_size": 34,
- "summary": "34 passed in 3.59s"
+ "summary": "34 passed in 3.59s",
+ "published": {
+  "final_head": "b6c44d4be54d5b9ae328ddfdb1dc3d2c5a5e17f7",
+  "final_tree": "06f1242e71e12ae82b900a6d1c83eb96548fed27",
+  "refs_containing": [
+   "refs/heads/bench-dev-improved-192448-agent1"
+  ],
+  "contract": "run-tree-sha/1"
+ }
 }
