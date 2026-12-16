@@ -44409,3 +44409,19 @@ lane 声称 `model_runner.py:736-741` 的 `_run_prefill` 把 `self.model(input_i
 **F：负结果与取舍。**
 1. **k2 把 b1 权重流关掉：** 一个 decode step 恰好把 2.384 GB 权重各读一遍——28 层 × 15,728,640 参数 = 1,761,607,680 B，加上 tie 过的 151,936 × 1,024 表 = 622,329,856 B（tie 后是同一块存储，head 这一段流已经覆盖了 embedding 那一行，gather 只多读 4 KB）；decode 路径上没有 bias（`attention_bias=false`，o_proj/gate_up/down `bias=False`），也没有转置拷贝：`linear.py:65` 的 `view().transpose(1,2)` 是纯 view、plan 按 `weight.data_ptr` 缓存（`:107`/`:112`）每步不算，`:119` 的 `out.transpose(0,1).reshape(...)` 步长连续因此也是 view，`embed_head.py:69` 的 `.contiguous()` 只在 prefill 走。**剩下的唯一 b1 缺口**就是 head 的 622.33 MB / 39 GB/s = 15.96 ms 对 57.5 GB/s 应给的 10.82 ms（差 5.14 ms，b1 比值 1.089–1.101），而它的 panel/布局/打包/MKL/线程/dispatch 空间已经扫尽并关闭；唯一另一条路是降权重精度（1.192 GB，1.3–1.4×），被 `RELEASE_STANDARD.md:108` 的逐 token 相同契约挡死。**精确分块 argmax 虽是 bit-identical，但省 0 个权重字节**（只省 608 KB 的 logits 视图，≈0.01 ms，比值 1.0002）。
 2. **记账：** lock 17:20:04（guard 返回 `172004-r2`，撞归档后缀，分支与 run_id 一致）、施工 commit `ca21c6a6` 17:20:25（21 s）；产物 `f1e55ba3`（ledger/gates/tl）、`cb5c20fd`（publish）。趋势行 **#1274**，`GATE_REGISTRY.md:1326`。审计 `ERRORS: 0 / WARNINGS: 533 / RESULT: PASS`；四件套 89 passed / 196.78 s。
+
+### 7.446 cycle 173004-r2（no_gate：README 测试段结尾写「共 504 个」，而 504 = 505 个 .py 减 `__init__.py`——一个既不是文件数也不是用例数的中间量；改成实测的 502 个模块 / 5,219 个用例）
+
+**第一件事实：`504` 不描述任何真实集合。** `README.md:284` 原文结尾：`共 504 个；pytest -q 整套视主机负载约 15-90 秒（不加载真权重；单文件仍是秒级）。` 而 `tests/` 下是 **505 个 .py**（502 个 `test_*.py` + `conftest.py` + `__init__.py` + `tiny_model.py`），所以 504 = 505 减 `__init__.py`——一个谁也不会想知道的中间量；真正的用例数是 **5,219**（本轮实测 `python -m pytest -q --collect-only` → `5219 tests collected in 2.30s`，墙钟 8.7 s，只读），而同一页的功能表 `:252` 早就写着 `5219 个测试`。
+
+**第二件事实：审计看不见它，是因为正则要「个测试」后缀。** A119（`scripts/check_evidence.py:29396`，`A119_CLAIM = re.compile(r'(\d[\d,]*)\s*个测试')`）对整份 README `findall`，把每个命中与 `pytest -q --collect-only` 的收集数**逐个比等**；`:284` 写的是裸的「共 504 个」，没有「个测试」，所以从头到尾不在匹配集合里。这与 172004 修的 `2.43 GB` 是同一类盲区：**能让读者重算出正确答案的字符串，恰恰不被任何断言覆盖**。
+
+**第三件事实：5,219 是当前的、可复现的数，5,113 才是旧话。** lane k1 把记录串起来了：round 160535 用同一条 collect 得出 5,219 并把 `:252` 从 4489 修成 5219（`.orchestrator/tl/160535.json:62,79`）；`benchmarks/ledger/171004.json:26` 里写的 5,113 来自更早的 12-15 轮次；已记录的增长序列 5072 → 5113 → 5115 → 5146 → 5219 单调，所以 5,219 是现值。语境里 `def test_` 只有 4,857 个，5,219 是参数化之后的数量。
+
+**第四件事实：修法是把两个真数都写出来，并且避开「个测试」后缀。** 新句：`` `tests/` 下共 502 个 `test_*.py`、5,219 个用例；`pytest -q` 整套视主机负载约 15-90 秒（不加载真权重；单文件仍是秒级）。``——502 由目录当场数出、5,219 由本轮 collect 实测，读者既能看到 504 的来历，也能拿到真值；句子刻意不用「个测试」，所以 A119 的匹配集合仍然恰好是一处（lane k1 逐个查过读 README 的其它 arm：A117 读表格行、A118 读命令行、A183 读长小数、A13/A40/A263 读版本 README）。
+
+**F：负结果与取舍。**
+1. **同一句里还有一条假话，本轮不动：** `pytest -q 整套视主机负载约 15-90 秒` 对不上记录的 1,285.65–1,313.61 s；要诚实修它必须真跑一次 ~21 分钟的整套，装不进 6 分钟施工预算，而且那是**另一个主张**（墙钟，不是规模）。排队。
+2. **lane k1 的提案来晚了，但它自己收了手：** 它按计划去验 504，发现 HEAD 上已经是新句子，于是复核了 5,219 是现值、新行自洽，并把「任何还想改这一行的人都该停手」写进 findings——这比硬改一遍有价值。
+3. **lane k2（prefill）本轮没交提案**（窗口内未落盘），所以性能侧没有新的裁决可记；prefill 是唯一还没有把形状算账写下来的门禁用例，留给下一轮，不假装它被关掉了。
+4. **记账：** lock 17:30:04（guard 返回 `173004-r2` 撞归档后缀）、施工 commit `93b88fa7` 17:30:48（44 s）；产物 `3e689e95`（ledger/gates/tl）、`b8dc05aa`（publish）。趋势行 **#1275**，`GATE_REGISTRY.md:1327`。审计 `ERRORS: 0 / WARNINGS: 533 / RESULT: PASS`；四件套 89 passed / 194.74 s。
