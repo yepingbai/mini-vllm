@@ -7,6 +7,29 @@ from torch import nn
 from mini_vllm.platform import maybe_compile
 
 
+def _first_admissible_token(
+    logits: torch.Tensor,
+    ban_ids: torch.Tensor | None,
+    ban_rows: torch.Tensor | None,
+) -> torch.Tensor:
+    """Lowest-id token that no ban covers, per row.
+
+    Used only for rows whose logits are wholly non-finite, where the banned and
+    the degenerate ids carry the same ``-inf`` and the ban set therefore has to
+    be read from its own bookkeeping.  A row whose bans cover the whole
+    vocabulary has no admissible id and falls back to 0, matching the
+    ``temperature > 0`` branch, which only uses the whole vocabulary when
+    nothing else is left.
+    """
+    vocab = logits.size(-1)
+    admissible = torch.ones_like(logits, dtype=torch.bool)
+    if ban_ids is not None:
+        admissible[ban_rows, ban_ids] = False
+    ids = torch.arange(vocab, device=logits.device, dtype=torch.long).expand_as(admissible)
+    first = torch.where(admissible, ids, torch.full_like(ids, vocab)).amin(dim=-1)
+    return torch.where(first >= vocab, torch.zeros_like(first), first)
+
+
 def _apply_top_k(logits: torch.Tensor, top_k: torch.Tensor) -> torch.Tensor:
     # ``top_k <= 0`` (-1 = disabled) means "keep the whole row".  The mask below
     # is per row: a disabled row sharing the batch with enabled rows must stay a
@@ -180,9 +203,28 @@ class Sampler(nn.Module):
         logits = torch.nan_to_num(
             logits, nan=float("-inf"), posinf=float("inf"), neginf=float("-inf")
         )
+        # ``argmax`` cannot see a ban.  A row whose every logit is non-finite --
+        # all NaN from a legal overflow, or a genuine all-``-inf`` row -- is
+        # scrubbed to all ``-inf`` above, and a ban writes exactly that same
+        # ``-inf``, so after this point the two are indistinguishable and the
+        # tie resolves to index 0, which may be a banned eos/stop id that
+        # ``min_tokens`` removed on purpose.  The ``temperature > 0`` branch
+        # below already fails closed inside the row's own support; the greedy
+        # path must do the same, deciding from the ban bookkeeping instead of
+        # from the already-erased logits.  ``max`` returns the same indices as
+        # ``argmax`` and its values are what make a degenerate row visible, so
+        # the all-finite path still pays a single reduction.
+        best, greedy_tokens = logits.max(dim=-1)
+        broken = torch.isneginf(best)
+        if bool(broken.any()):
+            greedy_tokens = torch.where(
+                broken,
+                _first_admissible_token(logits, ban_ids, ban_rows),
+                greedy_tokens,
+            )
         greedy = temperatures <= 1e-5
         if bool(greedy.all()):
-            return logits.argmax(dim=-1)
+            return greedy_tokens
 
         scaled = logits / temperatures.clamp_min(1e-5).unsqueeze(1)
         if top_ks is not None:
@@ -243,4 +285,4 @@ class Sampler(nn.Module):
             samples = torch.multinomial(probs, num_samples=1).squeeze(1)
         else:
             samples = _seeded_multinomial(probs, seeds, greedy)
-        return torch.where(greedy, logits.argmax(dim=-1), samples)
+        return torch.where(greedy, greedy_tokens, samples)
