@@ -44577,3 +44577,56 @@ M-blind 语义——`gates/012114/lane-e/probe_layer_python.py:92` 就是两参�
 **F. 时间路径。** `timed_path_untouched: true` 有两条实测：`git diff --stat 7122d974 -- mini_vllm/` 空、`-- benchmarks/bench_gate.py scripts/run_gate.py benchmarks/check_accuracy.py benchmarks/golden/` 空；`scripts/` 只有 `check_evidence.py` 一个文件，它在 `scripts/run_gate.py:228`（惰性）与 `scripts/prelease_publish.py:63` 被 import，`grep -rn check_evidence --include=*.py mini_vllm/ benchmarks/` 零命中，所以任何一步 forward 都执行不到改动行。**本轮刻意与 001801 的 `timed_path_proof` 相反**：001801 那句「`git diff --stat 5b905199 -- scripts/` prints nothing」在 001801 为真（只携带、未落地），在 003052 必假（本轮落地了）；旧 artifact 不改写，只在本轮的 proof 里点名说明，因为那是「那一轮实际做了什么」的记录。
 
 **G. 下一轮排队。** ①p2 的 write-once KV + 一条几 ms 的 attention 项合成一个变量（唯一可能进 1.02–1.03 的方向）；②p6 的测量协议（baseline 不做全新 worktree，去掉 +2.22% 的 `decode_b1` 角色偏差）——这是唯一能提高判定力的方向；③p7 的 A221 容差守卫（`0.3` 改成 `max(0.3, 0.5px*(c_hi−c_lo)/(x_hi−x_lo))`，加精度/宽跨度/单调性/重复标签四条守卫），必须作为**独立单变量**，不得与本轮标定修复同轮；④p7 的门 #3 三处引用同改（`docs/CLOSED_DOORS.md:12`、`:390`、`:391`，1.019 → 1.018，锚 `benchmarks/ledger/110009.json:12`），须与 230832 的 `CD2-E1` 串行合入。
+
+## §7.451 周期 010934：A221 的容差改成「环数地板 + 墨迹地板」的较大者
+
+**A. 八条车道与天花板。** 八条只读车道全部在 `T+7min`–`T+8min` 之间投递，自报 `perf_index_max` 如下——**八条全部低于 1.03**，本轮是 `no_gate`：
+
+| 车道 | 角色 | 自报 ceiling | 处置 |
+|---|---|---|---|
+| `010934-p1` | 调度/批处理 | 1.0005 | 拒：可动内容只是 0.504 ms 宿主尾巴的一小部分 |
+| `010934-p2` | Attention/KV | 1.0182 | 拒：绝对上界（删掉整个 5.33 ms scatter），诚实预期 1.015–1.017，交接物化即塌 |
+| `010934-p3` | Linear/prefill | 1.051（case ratio） | 拒：case ratio 不是 index（cbrt = 1.0167，它自报的 1.032 地板 = 1.0106），且 `SCHEDULED_CYCLE_PROMPT.md:155-156` 自己记着换 panel 在 ±3% 噪声内 |
+| `010934-p4` | 内存/驻留 | 1.004 | 拒：按参数记账判空带 |
+| `010934-p5` | Tokenizer/采样 | 1.00071 | 拒：实测 argmax 0.233 ms（b1）/0.243 ms（b8），周围 glue ≤20 µs ⇒ ≤1.00013 |
+| `010934-p6` | 基准方法学 | 1.0 | 拒：簿记臂，改 `record_ledger.py:577` 的 `G3_performance` 绑定，不碰时间路径（17 行历史被错记，例如 `015313` 的 `perf_index 1.0935` 却 `G3=false`，因为红在 CV 行） |
+| `010934-p7` | 正确性/测试 | **1.0** | **批准 `APPROVED:010934-p7`** |
+| `010934-p8` | 发布工程 | 1.0 | 拒（携带）：runbook 449 节、两套编号（619 个 `### 7.NNN` vs 75 个 `## §7.NNN`）、7.399 与 7.400 各两份、7.450 之后尾巴乱序；重编号会搬动所有 `7.NNN` 交叉引用 |
+
+**B. 施工 diff。** 唯一改动的源文件是 `scripts/check_evidence.py`，**+24 / −2**：两条模块级常量 `_A221_CYCLES = 0.3`、`_A221_PX = 0.1` 带单位注释，一段 docstring 说明两个轴容差都按图的单位定价，比较处把
+
+```python
+close = abs(drawn - want) <= (0.002 if "value" in label else 0.3)
+```
+
+换成
+
+```python
+if "value" in label:
+    close = abs(drawn - want) <= 0.002
+elif "cycle" in label:
+    budget = max(_A221_CYCLES,
+                 _A221_PX * (c_hi - c_lo) / (x_hi - x_lo))
+    close = abs(drawn - want) <= budget
+```
+
+没有新的解析：`x_hi/x_lo/c_hi/c_lo` 是这条臂本来就从两个刻度标签算出来的。tick 解析器、y 轴 0.002、点数与两条折线的断言、WARN 文本、严重级别、渲染出的 SVG 一律不动。测试侧 `tests/test_check_evidence_trend_figure.py` 新增三条（16 → 19）。
+
+**C. 为什么是「较大者」而不是纯像素（本轮自己踩的坑，如实记）。** 第一版按 lane 的单变量原文落地成**纯像素** `<= 0.1 px`，跑完整审计立刻在**已发布图**上开出两条新 WARN：`row 031005 cycle is drawn as 8.27 but the ledger holds 8.0`（0.27 环 = 0.114 px）与 `row 042006 ... 12.29 ... 12.0`（0.29 环 = 0.123 px）。也就是说，真实残差是 **0.29 环**，不是 lane 估算的 0.166 环；纯 0.1 px 会把这轮自己的调用变成假阳性（`WARNINGS` 539 → 540，且新红的两行全是本臂）。于是改成 `max(0.3 环, 0.1 px)`：今天 `0.1 px = 0.2362 环 < 0.3`，**环数地板绑定，行为与基线逐位一致**——审计回到 **`ERRORS: 0 (0 baselined, 0 new); WARNINGS: 539; RESULT: PASS`**，A221 读到 **`1 figure(s) read, 24 claim(s) compared, 24 that the figure plots, 0 that it does not`**。
+
+**D. 两个轴的算术（本轮实测）。**
+
+| 轴 | 刻度 | `r` = px/环 | 0.3 环 = ? px | 0.1 px = ? 环 | 谁绑定 |
+|---|---|---|---|---|---|
+| 已发布图 | `500`@273.3 → `1k`@485.0 | 0.4234 | **0.127** | 0.2362 | 环数地板（今天） |
+| 宽的 1k..4k | `1k`@273.3 → `4k`@485.0 | 0.0706 | **0.0212** | **1.417** | 像素地板 |
+
+已发布轴的 0.3 环今天仍是 0.127 px，比一个打印步长（0.1 px）还粗，所以**今天不需要收紧**；真正的缺陷在另一个方向：`r` 随归档变密而变小，`0.3 环` 的墨迹会跌破渲染器打印坐标的 0.1 px，密度超过 `0.3 / 0.05 = 6 环/px`（542 px 图宽下约 **3250 行**，现在 1282 行、还有 2.5 倍余量）时，**一个数学上精确的渲染也会被报成错画**。0.1 px 是图能表达的最细一步，取较大者就同时保住「今天不动」和「以后不假阳」；而在 1k..4k 轴上像素地板给的是 1.417 环，正好盖住那条轴的量子（0.1 px = 1.417 环），仍然不是橡皮图章。
+
+**E. red-first。** 在 `/tmp/rf10934b`（`git show 04b45c17:scripts/check_evidence.py` + 新测试文件，仓库未动）是 **`3 failed, 16 passed in 1.18s`**：宽的 1k..4k 轴上，一个**墨迹上只差 0.1 px**（= 1.417 环量子）的点被画在 0.93 环处、另一个画在 0.68 环处，旧字面量 0.3 把它们都判成错画；第三条红是 `_A221_CYCLES` 不存在。落地后同一文件 **`19 passed in 0.46s`**。守卫方向也钉住了：同一轴上把点再挪 0.3 px（= 4.2 环）仍然红（`row 000001 cycle is drawn as ... but the ledger holds 1.0`），所以放宽被 0.1 px 卡住。
+
+**F. 纠正上一轮、以及仍开着的东西。** ①`§7.401.E` 把方向记反了（「0.3 环比 0.1 px 更细」——实测是 0.127 px，更粗），本轮不改写那一节，只在这里记纠正。②上一轮落地的 `A221_CYCLE_PX = 0.5`（仅在未合入的 `bench-dev-improved-004745-agent1` 分支上）**不得原样合入**：0.5 px 在已发布轴上等于 **1.1804 环**（>1 环），整环错画就不再触发。③`0.1 px` 做成**地板**而不是唯一判据，是本轮从真实残差（0.29 环）学到的，纯像素版的两条假阳性读数留在 `dsh_output/cycle-010934/audit_pure_px.txt`（在 `/tmp/purepx` 的副本上单独跑这条臂：`figpt_counts: [1, 24, 22, 2]`，正是上面那两行）。④仍开着：`check_ledger_accuracy`（`scripts/check_evidence.py:1958`）发 `A17-accuracy-unadmitted`，与 `check_ledger_approval`（`:2052`）的 `A17-approval-unbound` 共用一个 id；`7.400` 的七臂 `-unreadable` 家族已过期（AST 扫 `add()` 字面量找不到任何「声明了却不 add」的 `A##-*-unreadable` 臂）。
+
+**G. 记账与时间盒（如实记，不美化）。** 本轮 `no_gate`：不烧门禁、不跑微基准，`perf_index` 记 1.0（没有任何引擎文件、门禁文件、golden 用例或计时 harness 变化；`b8_tok_s` 引 v011 冻结的 78.7643590802359，只作列位）。顺序按 A6：产物 → 手写台账行 → `prelease_publish.py --run-id 010934`（2.7 s，1282 行、v011 不变）→ 文档组 → 回填 `pytest.json` → 本节 → 审计 → 提交。文档组第一次是 `2 failed, 87 passed in 196.07s`，两条都是 `A6-changed-file-missing` 指向本轮自己在 `changed_files` 里声明、当时还没写出来的 `benchmarks/results/gates/010934/pytest.json`；文件写出来后同一组 **`89 passed in 196.04s (0:03:16)`**（`quartet2.log`），补丁改成「较大者」并在本节定稿后又跑了一遍 **`89 passed in 195.93s (0:03:15)`**（`quartet3.log`，`pytest.json` 记的是这一次），台账与 `pytest.json` 记的是后一次，前一次读数原样留在日志里。**时间盒：锁 01:09:34 取得（30 分钟 TTL，中途 heartbeat），八条车道在 `T+7min`–`T+8min` 投递、施工 commit 落在 `T+10min` 前后，超过 prompt 第 7 步的 `T+6min` 施工框**，因此按 `timeout` 记账（`no_gate.json` 的 `decision` 仍是 `rejected`、`failure_reasons` 写 `construction_timeout`），与 004745 同一处理；另外纯像素版落地后又被真实残差否掉、重做了一次，这段返工时间也算在超时里，不隐藏。**没有为了塞进时间盒跳过任何一步。**
+
+**H. 下一轮排队。** ①`010934-p6` 的 `G3_performance` 绑定（`scripts/record_ledger.py:577`，red-first 锚 `015313`）；②`010934-p8` 的 runbook 重编号 + 7.400 行号表 + `-unreadable` 家族过期，一次改完（与 ① 串行，因为同页）；③`A17` 双占用；④`docs/CLOSED_DOORS.md:12/:390/:391` 门 #3 的 1.019 → 1.018（须与 230832 的 `CD2-E1` 串行）；⑤p2 的 write-once KV 只有在 b8 现场量到 paged 半边 >2.0 ms 才值得开一轮。
