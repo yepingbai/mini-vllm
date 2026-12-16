@@ -5,9 +5,16 @@ Both tests exercise the real method with an uninitialised runner
 shape instead of materialising the 4 GiB buffer, so they are fast and
 allocation-free while still running the shipped arithmetic.
 
-Constants (fp32, 28 layers, 16 KV heads, head_dim 128, 160-token row):
-    per_token  = 2 * 28 * 16 * 128 * 4 = 458_752 B
-    one row    = 160 * 458_752         = 73_400_320 B = 70 MiB exactly
+Constants (fp32, 28 layers, 8 KV heads, head_dim 128, 160-token row):
+    per_token  = 2 * 28 * 8 * 128 * 4 = 229_376 B
+    one row    = 160 * 229_376        = 36_700_160 B = 35.0 MiB exactly
+
+``num_key_value_heads`` is 8 for Qwen3-0.6B even though ``num_attention_heads``
+is 16 (models/Qwen3-0.6B/config.json; ``ModelRunner`` reads the former).  This
+file used to pin 16, which doubles every derived byte count and halves every row
+count: it claimed 4 rows at the shipped 300 MiB default while the runner
+allocated 8, i.e. a full b8 gate batch.  tests/test_kv_mirror_budget.py pins the
+same geometry from the budget side, so the two files must agree.
 """
 
 import torch
@@ -16,11 +23,11 @@ from mini_vllm.engine.model_runner import ModelRunner
 
 # Geometry of the constant model this lane budgets against.
 LAYERS = 28
-KV_HEADS = 16
+KV_HEADS = 8
 HEAD_DIM = 128
 DTYPE = torch.float32
-PER_TOKEN = 2 * LAYERS * KV_HEADS * HEAD_DIM * DTYPE.itemsize  # 458_752
-ROW_BYTES = 160 * PER_TOKEN  # 73_400_320 B == 70 MiB exactly
+PER_TOKEN = 2 * LAYERS * KV_HEADS * HEAD_DIM * DTYPE.itemsize  # 229_376
+ROW_BYTES = 160 * PER_TOKEN  # 36_700_160 B == 35.0 MiB exactly
 MIB = 2**20
 
 
@@ -92,14 +99,14 @@ def _make_runner(max_num_seqs):
 
 
 def test_budget_clamps_rows_to_max_num_seqs(monkeypatch):
-    """A budget worth 58 rows must still request only ``max_num_seqs`` rows."""
+    """A budget worth 117 rows must still request only ``max_num_seqs`` rows."""
     max_num_seqs = 32
     budget_mb = 4096
     monkeypatch.setenv("MINI_VLLM_KV_MIRROR_MB", str(budget_mb))
     monkeypatch.delenv("MINI_VLLM_KV_MIRROR_MAXLEN", raising=False)
 
     unclamped = (budget_mb * MIB) // ROW_BYTES
-    assert unclamped == 58, f"budget arithmetic drifted: {unclamped} rows, want 58"
+    assert unclamped == 117, f"budget arithmetic drifted: {unclamped} rows, want 117"
     assert unclamped > max_num_seqs, "precondition: the clamp must actually bind"
 
     recorder = _RecordingEmpty()
@@ -108,7 +115,7 @@ def test_budget_clamps_rows_to_max_num_seqs(monkeypatch):
 
     runner.allocate_kv_mirror(KV_HEADS, HEAD_DIM)
 
-    # 58 rows fit the budget but the clamp caps at max_num_seqs, so the only
+    # 117 rows fit the budget but the clamp caps at max_num_seqs, so the only
     # requested buffer is (2, layers, 32, 160, kv_heads, head_dim).
     assert recorder.shapes == [(2, LAYERS, max_num_seqs, 160, KV_HEADS, HEAD_DIM)], (
         f"expected the clamped mirror shape, got {recorder.shapes}"
@@ -121,12 +128,12 @@ def test_budget_clamps_rows_to_max_num_seqs(monkeypatch):
 
 
 def test_one_row_budget_allocates_nothing(monkeypatch):
-    """70 MiB fits exactly one row; a one-row mirror is useless, so skip it."""
+    """35 MiB fits exactly one row; a one-row mirror is useless, so skip it."""
     monkeypatch.delenv("MINI_VLLM_KV_MIRROR_MAXLEN", raising=False)
-    assert ROW_BYTES == 70 * MIB, "one 160-token row must be exactly 70 MiB"
+    assert ROW_BYTES == 35 * MIB, "one 160-token row must be exactly 35.0 MiB"
 
-    # 70 MiB -> floor(1.0) == 1 row -> early return, no allocation at all.
-    monkeypatch.setenv("MINI_VLLM_KV_MIRROR_MB", "70")
+    # 35 MiB -> floor(1.0) == 1 row -> early return, no allocation at all.
+    monkeypatch.setenv("MINI_VLLM_KV_MIRROR_MB", "35")
     recorder = _RecordingEmpty()
     monkeypatch.setattr(torch, "empty", recorder)
     runner = _make_runner(max_num_seqs=32)
@@ -139,12 +146,12 @@ def test_one_row_budget_allocates_nothing(monkeypatch):
     assert getattr(runner, "kv_mirror", None) is None
     assert getattr(runner, "mirror_stride", None) is None
     assert getattr(runner, "mirror_seqs", None) is None
-    # 71 MiB still floors to 1 row (the next real boundary is 140 MiB), so the
-    # silent return covers the whole (70, 140) MiB interval, not a knife edge.
-    assert (71 * MIB) // ROW_BYTES == 1
+    # 69 MiB still floors to 1 row (the next real boundary is 70 MiB), so the
+    # silent return covers the whole (35, 70) MiB interval, not a knife edge.
+    assert (69 * MIB) // ROW_BYTES == 1
 
-    # 140 MiB is the first budget that fits two rows -> allocation happens.
-    monkeypatch.setenv("MINI_VLLM_KV_MIRROR_MB", "140")
+    # 70 MiB is the first budget that fits two rows -> allocation happens.
+    monkeypatch.setenv("MINI_VLLM_KV_MIRROR_MB", "70")
     recorder = _RecordingEmpty()
     monkeypatch.setattr(torch, "empty", recorder)
     runner = _make_runner(max_num_seqs=32)
@@ -156,3 +163,25 @@ def test_one_row_budget_allocates_nothing(monkeypatch):
     )
     assert runner.mirror_seqs == 2
     assert len(runner._mirror_row_seq) == 2
+
+
+def test_geometry_constants_describe_the_shipped_gate_model():
+    """The pins above must describe the model the timing gate actually runs.
+
+    This is the evidence side of the same fact the two behaviour tests exercise:
+    if the constants drift back to the attention-head count, every byte literal
+    doubles and the row counts halve again, and the file silently starts
+    claiming that the shipped 300 MiB default cannot cover a b8 batch.
+    """
+    assert KV_HEADS == 8, "Qwen3-0.6B has num_attention_heads=16 but num_key_value_heads=8"
+    assert PER_TOKEN == 2 * LAYERS * 8 * HEAD_DIM * DTYPE.itemsize == 229_376
+    assert ROW_BYTES == 160 * PER_TOKEN == 36_700_160 == 35 * MIB
+
+    # The shipped default (ModelRunner.MIRROR_BUDGET_MB_DEFAULT) is exactly the
+    # b8 gate batch, with 20 MiB spare; one row short deletes the mirror wholesale.
+    budget_bytes = ModelRunner.MIRROR_BUDGET_MB_DEFAULT * MIB
+    assert budget_bytes // ROW_BYTES == 8
+    assert 8 * ROW_BYTES <= budget_bytes < 9 * ROW_BYTES
+    # ... and the cliff is 8 rows wide, not a dial: one MiB less is 7 rows, which
+    # is one short of the batch and therefore no mirror at all (model_runner.py:370).
+    assert (8 * ROW_BYTES - MIB) // ROW_BYTES == 7
