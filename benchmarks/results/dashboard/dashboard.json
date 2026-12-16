@@ -1,9 +1,9 @@
 {
- "generated_at": "2026-12-16T21:15:33+0800",
+ "generated_at": "2026-12-16T21:19:12+0800",
  "git": {
   "branch": "bench-dev-improved-205937-agent1",
-  "head_sha": "8b05f304",
-  "head_subject": "docs(closed-doors): register PG1-E1, the prefill compute-rate denominator trap"
+  "head_sha": "9ca1201e",
+  "head_subject": "chore(cycle): 205937 rejected/no_gate - ledger #1280, PG1-E1 artifacts, runbook section"
  },
  "summary": {
   "cycles": 1280,
