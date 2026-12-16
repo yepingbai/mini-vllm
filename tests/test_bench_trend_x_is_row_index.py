@@ -133,27 +133,36 @@ def test_perf_index_chart_title_does_not_claim_a_cycle_unit(tmp_path, monkeypatc
     assert "ledger row" in trend["title"].lower(), trend["title"]
 
 
-def test_table_header_cell_must_stay_the_literal_hash(tmp_path, monkeypatch):
-    """The table's first header cell is a **machine key**, not free prose.
+def test_table_header_is_selected_structurally_not_by_its_caption(tmp_path, monkeypatch):
+    """The header is a *machine key* again, but the key is structure, not prose.
 
-    ``scripts/check_evidence.py:30532`` selects the trend rows with
-    ``line.startswith("| # | run_id |")`` and raises
-    ``A23-trend-report-unreadable`` (ERROR, not WARN) at ``:30547`` when the
-    header is never seen -- and ``A208`` at ``:28242`` additionally skips
-    ``| #`` lines so a renamed header would be parsed as a data row whose
-    ``run_id`` cell reads ``run_id``.  Renaming this cell therefore turns a
-    correct report into 0 bound rows and reds the audit, which is exactly what a
-    caption-only change must never do.  The row-index meaning is carried by the
-    ``读图规则`` bullet instead.
+    ``check_evidence`` used to bind A23 on ``line.startswith("| # | run_id |")``,
+    which made the text of the first header cell load-bearing: relabelling the
+    ``#`` column turned a correct report into 0 bound rows and red the audit with
+    ``A23-trend-report-unreadable``.  The predicate is now
+    ``_is_trend_table_header`` -- a numbered row's first cell is digits, a
+    header's is not, and the row names ``run_id`` and ``perf_index`` -- so a
+    caption change is free while a *data* row still cannot be mistaken for the
+    header.  The row-index meaning stays carried by the ``读图规则`` bullet.
     """
+    from scripts import check_evidence as C
+
     _captured, text = _run_trend(tmp_path, monkeypatch)
     header = next(
         line for line in text.splitlines() if line.startswith("|") and "run_id" in line
     )
-    assert header.startswith("| # | run_id |"), (
-        f"trend table header is {header!r}; check_evidence binds on the literal "
-        f"'| # | run_id |' prefix, so this cell cannot be relabelled"
+    assert C._is_trend_table_header(header), header
+    assert C._is_markdown_header_row(header), header
+
+    renamed = header.replace("| # |", "| 序号 |", 1)
+    assert renamed != header
+    assert C._is_trend_table_header(renamed), (
+        f"renaming the first header cell to {renamed!r} must not unbind A23"
     )
+
+    data_row = next(line for line in text.splitlines() if line.startswith("| 1 |"))
+    assert not C._is_trend_table_header(data_row), data_row
+    assert not C._is_markdown_header_row(data_row), data_row
 
     rows = [line for line in text.splitlines() if line.startswith("| ") and "`" in line]
     assert len(rows) == len(ENTRIES)
