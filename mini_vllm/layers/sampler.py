@@ -162,6 +162,24 @@ class Sampler(nn.Module):
                     device=logits.device,
                 ),
             )
+        # Both ``argmax`` call sites below read this tensor, and neither is
+        # guarded: the all-greedy short-circuit returns before the finiteness
+        # check (which lives on the ``temperature > 0`` branch and scrubs
+        # ``probs``, not ``logits``), and the mixed-batch tail re-argmaxes the
+        # greedy rows of the same unscrubbed tensor.  ``argmax`` propagates NaN
+        # (every comparison against NaN is false, so the first NaN wins the
+        # reduction) and prefers ``+inf``, so one overflowed logit silently
+        # rewrites the token -- and ``benchmarks/bench_gate.py`` runs every row
+        # greedy, so this is the frozen measurement path rather than a corner.
+        # Scrub once, here, so a single statement covers both sites.  ``+inf`` /
+        # ``-inf`` are passed through explicitly, exactly as in
+        # ``_apply_repetition_penalty``: the default ``nan_to_num`` would clamp
+        # them to +-float32 max, which would resurrect a ``-inf`` ban (no finite
+        # logit is below float32 max) and rob ``+inf`` of its rank.  For every
+        # finite row this is an exact identity.
+        logits = torch.nan_to_num(
+            logits, nan=float("-inf"), posinf=float("inf"), neginf=float("-inf")
+        )
         greedy = temperatures <= 1e-5
         if bool(greedy.all()):
             return logits.argmax(dim=-1)
