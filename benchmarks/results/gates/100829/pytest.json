@@ -14,8 +14,8 @@
  ],
  "note": "full suite on branch bench-dev-improved-100829-agent1: 5160 = 5146 baseline (135806) + 14 tests for the A322 arm. It ran while benchmarks/results/gates/100829/no_gate.json did not yet exist (the A6 order); the gate directory's remaining artifacts were written afterwards.",
  "published": {
-  "final_head": "16cc3a63ebdbfcc4ae2fcbfb0a33b712a7cb98b9",
-  "final_tree": "f6f0429e80fdf14c81159cb88214179cc92f174e",
+  "final_head": "966f4b01aa47f916ccced8063a3ecbb00b2771df",
+  "final_tree": "1cbb9d9ceee8e627e53303477541288ab1d1bdc3",
   "refs_containing": [
    "refs/heads/bench-dev-improved-100829-agent1"
   ],

@@ -1,9 +1,9 @@
 {
- "generated_at": "2026-12-16T10:43:03+0800",
+ "generated_at": "2026-12-16T10:57:49+0800",
  "git": {
   "branch": "bench-dev-improved-100829-agent1",
-  "head_sha": "16cc3a63",
-  "head_subject": "bench(ledger): the tl_approval docstring stops claiming nothing reads the field"
+  "head_sha": "966f4b01",
+  "head_subject": "bench(cycle): 100829 no_gate -- A322 checks a row's cited approval against its proposals.json"
  },
  "summary": {
   "cycles": 1250,
