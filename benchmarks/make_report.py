@@ -24,6 +24,45 @@ PALETTE = ["#2f6fb3", "#c8553d", "#2a9d8f", "#8a5cc4", "#e09f3e", "#4d7c0f"]
 DTYPE_BYTES = {"float32": 4, "bfloat16": 2, "float16": 2}
 
 
+def _checkpoint_weight_elements(model: dict) -> int | None:
+    """Element count actually stored by the checkpoint, or ``None``.
+
+    ``params_est`` counts *unique* parameters, which understates what one decode
+    step streams whenever the checkpoint stores the same matrix twice: Qwen3-0.6B
+    keeps ``lm_head.weight`` and ``model.embed_tokens.weight`` as two separate
+    tensors, so 751,632,384 elements are on disk for 596,049,920 unique params.
+    Reading the safetensors headers keeps the roofline denominator honest without
+    guessing, and the element count is dtype independent, so the caller can still
+    price it at the dtype the engine actually reads.
+    """
+    path = model.get("path")
+    if not path:
+        return None
+    root = Path(str(path))
+    if not root.is_dir():
+        return None
+    total = 0
+    seen = False
+    for shard in sorted(root.glob("*.safetensors")):
+        try:
+            with shard.open("rb") as fh:
+                raw = fh.read(8)
+                if len(raw) != 8:
+                    continue
+                header = json.loads(fh.read(int.from_bytes(raw, "little")))
+        except (OSError, ValueError):
+            continue
+        for name, info in header.items():
+            if name == "__metadata__":
+                continue
+            try:
+                total += math.prod(int(d) for d in info["shape"])
+            except (KeyError, TypeError, ValueError):
+                continue
+            seen = True
+    return total if seen and total > 0 else None
+
+
 # --------------------------------------------------------------------------- #
 # Loading
 # --------------------------------------------------------------------------- #
@@ -330,14 +369,22 @@ def roofline_bounds(
     kv_bytes_per_token: int = 0,
     context_len: int = 160,
     batch: int = 1,
+    weight_elements: int | None = None,
 ) -> dict:
     """Theoretical ceilings for this machine, in tok/s (single stream by default).
 
     Decode is bandwidth bound: every step must read all weights once, plus the
     KV cache of every running request. Prefill is compute bound:
     ``flops = 2 * params * tokens``.
+
+    ``weight_elements`` is the count of weights a step really streams, which is
+    what the bandwidth ceiling must divide by; it defaults to ``params_est``
+    (unique parameters) and is overridden with the checkpoint's stored element
+    count whenever that is known, because a checkpoint that keeps a tied matrix
+    twice makes the step read it twice.
     """
-    weight_bytes = params_est * DTYPE_BYTES.get(dtype, 4)
+    elements = weight_elements or params_est
+    weight_bytes = elements * DTYPE_BYTES.get(dtype, 4)
     read_gbs = float(hw.get("read_gbs") or 0.0)
     gflops = float(hw.get(f"matmul_gflops_{dtype}") or hw.get("matmul_gflops_fp32") or 0.0)
     decode_bytes = weight_bytes + batch * context_len * kv_bytes_per_token
@@ -538,8 +585,15 @@ def render_report(
 
     ok = [r for r in rows if str(r.get("status")) == "ok"]
     peak = max((r for r in ok if r.get("out_tok_s")), key=lambda r: r["out_tok_s"], default=None)
+    weight_elements = _checkpoint_weight_elements(model)
     bounds = roofline_bounds(
-        hw, params_est, dtype=dtype, kv_bytes_per_token=kv_bytes_per_token, context_len=160, batch=1
+        hw,
+        params_est,
+        dtype=dtype,
+        kv_bytes_per_token=kv_bytes_per_token,
+        context_len=160,
+        batch=1,
+        weight_elements=weight_elements,
     )
     single_ceiling = bounds["decode_tok_s"]
     # The batched ceiling depends on the batch and on how much KV each stream
@@ -553,6 +607,7 @@ def render_report(
             kv_bytes_per_token=kv_bytes_per_token,
             context_len=float(peak.get("prompt_len") or 0) + 0.6 * float(peak.get("output_len") or 0),
             batch=int(peak.get("batch") or 1),
+            weight_elements=weight_elements,
         )
     single_stream = max(
         (r for r in ok if r.get("batch") == 1 and r.get("out_tok_s")),
