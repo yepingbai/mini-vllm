@@ -44119,3 +44119,72 @@ k8 核过它是 `no_gate`-safe（先例 234127/235003），收益是「下一个
 ④ 7.432/7.433 仍未动的 `150907-docs-ratio-fossil-hunt`、`150907-meth-declared-counts`
 （`README.md:252` 的「4489 个测试」、`:284` 的「共 504 个」对 5200 collected）与 `_refresh_stats` preemptions 对
 （`49975e19`/`24c3955f`，已判负 0.99931 / 1.01665）。
+### 7.435 cycle 154645（no_gate：§7.9 这节方法论还写着横轴 `xlabel="cycle #"`——用一节作用域测试把「现在的标签」和「旧的措辞」分开钉住）
+
+**A. 这一轮做了什么。** 锁 15:46:45 取到、分支 `bench-dev-improved-154645-agent1`、base `f75777ef`（7.434 的合并提交），
+八条只读 lane 一条消息全部发出、**八条全部按期落盘**（本轮没有掉队的 lane，7.434 的 6/8 是例外）。
+批准 **1** 条、施工 1 条：`154645-k7-runbook-axis`。这是 7.434 顺延清单的第①项，也是本轮唯一在时间盒内
+能「红先绿」闭环的单元：只改 1 行散文 + 新建 1 个测试，不碰任何生成产物，T+3 分钟就 commit 了。
+其余七条按协议全部拒绝，其中三条 `viable:true` 但装不下这个窗口（k1/k5/k6），四条是量死的负结论（k2/k3/k4/k8）。
+
+**B. 缺陷是什么。** `docs/CYCLE_RUNBOOK.md:459` 是 §7.9「怎么看趋势图」里的一句现在时陈述：
+「按**台账行**编号，标签却写 `xlabel="cycle #"`」。前半句（`xs = list(range(1, len(entries) + 1))`，`:109`）是真的，
+后半句从 152522 起就是**假**的：`make_trend.py:125` 与 `:145` 写的是 `xlabel="ledger row #"`，`:127` 的标题也改成
+`by ledger row (created_at order)`。这不是历史叙述而是**对现成工具的证词**——§7.9 是读者要照着它看图的章节，
+一句停留在旧版本的话会让人以为横轴仍然自称 cycle 号，从而把「1070 个不同 cycle / 192 条 `-rN` 重试行」的换算重新做错。
+7.434 的 F 节已经点了这处，但**没有**改它：改历史叙述是篡改，改方法论章节是纠错，两者边界要靠证据划。
+
+**C. 修法与红先绿。** 只动一行、行数不变：
+`:459` 从「标签却写 `xlabel="cycle #"`。」改成「标签在 152522 起是 `xlabel="ledger row #"`（`:125`/`:145`），
+152522 之前误写 `xlabel="cycle #"`。」——当前状态写在前面并给出两个写入点，旧措辞只以 `152522 之前` 为前缀出现；
+`:458`、`:460`、`:461` 一个字没动，全文 44121 行改前改后相同，所以后文所有对 runbook 的行号引用
+（`CYCLE_RUNBOOK.md:31-42`、`:163` 等）都不会漂。
+新建 `tests/test_runbook_axis_prose.py`（2 例，0.18 s）：先把 §7.9 **切片**出来（`### 7.9 ` 到下一个 `\n### `），
+再断言两件事——(a) 切片里必须出现 `xlabel="ledger row #"`（当前标签被点名）；(b) 切片里任何含 `xlabel="cycle #"` 的行
+必须同时含 `152522 之前`（旧措辞只能作为历史出现）。
+为什么必须切片而不是全文件 grep：§7.433（`:43996`）与 §7.434（`:44113`）本来就在叙述「旧标签是 `cycle #`」，
+全文件规则要么被这两节自动满足、变成永真断言，要么逼着把正确的历史改错。
+**红先绿**：改前 2 failed in 0.22 s（两例都红，报错信息里逐字带上那行冒犯文本），改后 2 passed in 0.18 s。
+
+**D. 影响面：零生成产物。** `git status --short benchmarks/results/figs/` 改前改后都是空——
+两张 SVG 自 152522 起就已经写 `ledger row #` / `by ledger row`，本轮没有任何渲染发生（`make_trend.py` 一次都没跑）；
+`PERF_TREND.md` 唯一的改动是 `prelease_publish.py` 追加的 `#1264` 行，与本节无关。
+审计面是 k8 逐条核过的：读 `CYCLE_RUNBOOK.md` 的规则只有 A100（`:10742-10743`，只解析 fenced bash 块与 `--flags`）、
+A107（`:11282`，只抓 `python scripts/run_gate.py` 块的参数）、A109（`:11436`，正则数「N 个 specialist」名册）、
+A110（`:11513`，只解析 `*.md` 文件名）；`xlabel` 这个词在 `scripts/check_evidence.py` 里 **0 命中**，
+所以这处改写不可能被任何现有规则读到。`docs/` 也不在 `GATE_TIMED_ROOTS`（`:24675-24676`）里，
+不在 `MEASUREMENT_ONLY_FILES`（`:24684`，只有 `bench_cpu.py`），所以 `kind=no_gate` 是正确种类。
+
+**E. 为什么不跑门禁。** 效应**恰好是零**：改的是一个 .md 的一句话和一个不被引擎 import 的测试文件。
+这里连「测噪声」都无从谈起——`bench_gate.py:66` 只 import `LLMEngine`/`SamplingParams`，两个本次改动的文件都不在执行路径上，
+`perf_index=null`（未测量）而不是 1.0（测了且持平），A243 对 null 不做 parity 断言。
+顺带把本轮的算术证据记下来，因为它是「为什么又是一轮 no_gate」的完整答案：
+k2 证明门禁 b8 的 decode **根本不走** `mini_vllm/layers/attention.py:345-351` 的 gather，走的是 `:323-344` 的镜像快路径
+（8/8 seq mirrored、paged 0；`100015` 里 140/140 层步全镜像），该 gather 在 b8 读时间里的占比是 **0%**，
+投产后这段路径的天花板只剩 **1.0162**，而最好的 in-situ 收益 1.0901 已经在 `172002` 用掉（三次方折算 1.0436）；
+k3 从既有实测里挖出一份 b1 逐模块分解（`gates/062016/b1_linear.json`：step 55.86 ms 里 `linear_small` 28.17 ms + LM head 10.76 ms
+= **69.7%**），把「线性层再榨一点」的**不可能上界**算成 r_b1 ≤ **1.0859**（index ≤1.0279），而门槛要 −8.5%；
+k4 逐个数出每步分配 ≤512 B（`model_runner.py:559-570`、`:594-603`，块分配只在 32-token 边界触发），
+对 115.12 ms 的 b8 step 至多 **1.00019**。三个上限都远在 1.0927 之下，所以本轮不再烧门禁。
+
+**F. 记账与顺延。** `decision=rejected`、`kind=no_gate`、`failure_reasons=[]`、`passed=false`、`perf_index=null`、
+`ver=-`、`timed_path_untouched=true`、`main` 未动；filed **8**、approved **1**、viable-but-unapproved **3**
+（k1/k5/k6 都是本轮查实、只是装不下窗口）；`b8_tok_s` 沿用 v011 manifest 的冻结值 78.7643590802359 并在 `b8_basis` 注明是搬运。
+`changed_file_sha256` 只写两个源文件（runbook + 新测试）；`PERF_TREND.md`、`figs/*.svg`、看板与两张登记表都由
+`prelease_publish.py` 在 ledger 之后重写，**不能**进 sha 表——生成物的哈希一 publish 就过期。
+下一窗口顺序（按「查实程度 × 装得下程度」排）：
+① `154645-k5-sixth-field`——**第六个**被静默吞掉的请求字段已经查实：`response_format` 在 `mini_vllm/` 里 **0 命中**，
+两个处理器 `:678-681`/`:859-861` 都没有对应 guard，所以要求 JSON 的调用方拿到 200 + 散文。
+它是**顺延**而不是重复被拒（`CLOSED_DOORS.md:383`、`CYCLE_RUNBOOK.md:43615`、`gates/142900`/`144746` 都写「排进自己的窗口」），
+与 echo/suffix/tools/logit_bias/logprobs 五件先例同形；唯一的诚实折扣是它「在 `json.loads` 才发现」，比前五件弱一档。
+② `154645-k6-a23-selector`——把 `scripts/check_evidence.py:30530` 的字面量 `line.startswith("| # | run_id |")`
+换成结构化谓词（10 格、`cells[1:]` 位序对齐 9 个机器键），`A208`（`:28242`）必须同步，否则改名表头会被当数据行；
+docstring 在 `:30472`，A23 的 ERROR 在 `:30552`。k6 实测今天绑到 **1263 行 / 11373 格**，并已验证新谓词对现表头逐字节等价。
+它装不下这个窗口的真实原因：改的是审计器本身，验证要跑全量 `check_evidence.py`（≈80 s）**加**四件套（≈198 s），
+k8 引 `CYCLE_RUNBOOK.md:43309-43310` 说明「改 checker 就必须给这种窗口」——那是下一轮该抢的开局，而不是本轮的尾巴。
+③ `154645-k1-preemptions-delta`——`bench_cpu.py:694` 取 `stats`、`:709` 写 `preemptions`，而
+`scheduler.py:37`/`:69`/`:227` 证明它是**生命周期**计数器（一次引擎跑完整个网格，后一行继承前一行的值；
+raw 里 34 行有该键、`{0:32, 1:1, 2:1}`，两个非零正是 S8 T16 的累积签名），门禁形状的数据里该键 **0 行存在** ⇒ 潜性缺陷。
+修法是 `_point` 内前后快照取差（1 插 1 改），**不**重置引擎计数器；它排在第三只因为要连带重生成 `bench_cpu` 的派生表。
+④ 7.432/7.433 仍未动的 `150907-docs-ratio-fossil-hunt`、`150907-meth-declared-counts`
+（`README.md:252` 的「4489 个测试」、`:284` 的「共 504 个」对 5200 collected）与 `_refresh_stats` preemptions 对（`49975e19`/`24c3955f`）。
