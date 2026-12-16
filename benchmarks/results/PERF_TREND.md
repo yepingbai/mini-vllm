@@ -7,7 +7,7 @@
 
 - 最近 accepted：`033005`，perf_index **1.100**
 - 累计 accepted 倍数（几何链乘，非端到端）：**2.837×**——11 版逐轮同轮 ABBA 比值连乘，非端到端 A/B；端点实测 2.01×（95% CI 1.90–2.11，gates/204001）
-- accepted / 总轮次：**11 / 1257**
+- accepted / 总轮次：**11 / 1258**
 - 最新 B1：**15.94 tok/s**；B8：**78.76 tok/s**；prefill512 TTFT：**902 ms**
 
 ## perf_index 曲线
@@ -1354,6 +1354,7 @@ TL 批的是 `lane7-030321-row-dependent-decode-panel-count`：把 `mini_vllm/la
 | 1255 | `133217` | 2026-12-16T13:37:20 | rejected | — | — → — | — → — | — → — | None/None | no_gate: zero-tok/s request-contract repair (non-empty suffix was silently swallowed by extra=allow and answered 200 with a continuation never conditioned on it); every perf lane ceiling <= 1.02917, inside the 0.97-1.03 A/A null band |
 | 1256 | `134905` | 2026-12-16T14:11:57 | rejected | — | — → — | — → — | — → — | None/None | no_gate: zero-tok/s request-contract repair (a tool-calling request was answered 200 with a completion that never saw the tools, undetectably for a client that asked for tool_choice='required'); every filed perf lane ceiling <= 1.00719, inside the 0.97-1.03 A/A null band |
 | 1257 | `141730` | 2026-12-16T14:24:58 | rejected | — | — → — | — → — | — → — | None/None | no_gate: zero-tok/s request-contract repair (a non-empty logit_bias is a veto the caller states and the server drops, returning the forbidden token with a 200 and a byte-identical body); every filed perf lane ceiling <= 1.0143, inside the 0.97-1.03 A/A null band |
+| 1258 | `142900` | 2026-12-16T14:43:57 | timeout | — | — → — | — → — | — → — | None/None | construction timeout: the six-minute box closed before any lane could be approved and built. This round was measurement-only -- eight read-only lanes were launched, six filed, and every filed lane either proved its lever is below the bar or arrived after the box. The arithmetic that closed the perf lanes: whole host frame 0.505/1573.018 ms (b1) and 0.905/5180.195 (b8) => index <= 1.00018; M=1 head 86-87% of the 57.0 GB/s read ceiling and M=8 head at 131.5 vs 130 GFLOP/s => index <= 1.0057; remaining allocations <= 0.27 ms of 128.2 ms => index ~1.0007. Neither paged-scatter nor mirror work is refiled: both were measured in 133419/141730 at 1.0143 and 1.0278. Nothing was edited, no gate was run, no full suite was run; the branch is left in place and the lock is released. |
 
 ## 读图规则
 
