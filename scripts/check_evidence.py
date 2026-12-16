@@ -5154,6 +5154,22 @@ def check_version_readme(rep, paths, vreadme_counts=None):
     """
     vreadme_counts = vreadme_counts if vreadme_counts is not None else []
     vreadme_counts[:] = [0, 0, 0, 0]
+
+    def _unreadable(path, what):
+        """A subject this arm cannot read is an ERROR, never a silent skip.
+
+        The guard below accepts a *directory* named ``README.md`` (``os.path.exists``
+        is true for one), and the read used to bump the unreadable slot and skip the
+        bundle with no finding at all: the audit printed ``1 unreadable`` and
+        ``RESULT: PASS``, so a reader could not tell "this frozen page agrees with
+        its archive row" from "this page could not be opened".  Absence stays A13's
+        missing-artifact finding; an unreadable page is this arm's own file.
+        """
+        vreadme_counts[3] += 1
+        add(rep, "dashboard", "ERROR", "A40-version-readme-unreadable",
+            what + "; a subject this arm cannot read is a finding, never a skip",
+            path, "")
+
     root = ledger_root(paths)
     if root is None:
         return
@@ -5186,8 +5202,9 @@ def check_version_readme(rep, paths, vreadme_counts=None):
         try:
             with open(rm_path, encoding="utf-8") as f:
                 text = f.read()
-        except OSError:
-            vreadme_counts[3] += 1
+        except (OSError, ValueError) as exc:
+            _unreadable(rm_path,
+                        "README.md cannot be read (%s)" % exc.__class__.__name__)
             continue
         brand = re.search(r"#\s*mini-vllm\s+(\S+)\s*·\s*run\s+`([^`]+)`", text)
         run_id = brand.group(2) if brand else None
