@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-16T14:44:06+0800",
+ "generated_at": "2026-12-16T14:54:22+0800",
  "git": {
-  "branch": "bench-dev-improved-142900-agent1",
-  "head_sha": "d3a117db",
-  "head_subject": "merge cycle 141730: logit_bias declare-and-refuse (no_gate)"
+  "branch": "bench-dev-improved-144746-agent1",
+  "head_sha": "412a9605",
+  "head_subject": "merge cycle 142900: timeout row + eight lane records (no code change)"
  },
  "summary": {
-  "cycles": 1258,
+  "cycles": 1259,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 1.0995477010754384,
@@ -15108,6 +15108,18 @@
    "run_id": "142900",
    "created_at": "2026-12-16T14:43:57+08:00",
    "decision": "timeout",
+   "perf_index": null,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 1259,
+   "run_id": "144746",
+   "created_at": "2026-12-16T14:54:18+08:00",
+   "decision": "rejected",
    "perf_index": null,
    "cumulative": 2.8371683108159402,
    "b1": null,
