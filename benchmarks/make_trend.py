@@ -122,9 +122,9 @@ def main(out_dir: Path | None = None) -> None:
             {"name": "accepted", "points": accepted_points, "color": "#2a9d8f"},
             {"name": "rejected / inconclusive", "points": rejected_points, "color": "#c8553d"},
         ],
-        xlabel="cycle #",
+        xlabel="ledger row #",
         ylabel="perf_index (same-cycle baseline = 1.0)",
-        title="mini-vllm CPU perf_index by optimization cycle",
+        title="mini-vllm CPU perf_index by ledger row (created_at order)",
         height=360,
     )
     (figs / "perf_trend.svg").write_text(perf_svg)
@@ -142,7 +142,7 @@ def main(out_dir: Path | None = None) -> None:
             {"name": "B8 candidate", "points": b8_cand, "color": "#2a9d8f"},
             {"name": "B8 baseline", "points": b8_ref, "color": "#c9b8a8"},
         ],
-        xlabel="cycle #",
+        xlabel="ledger row #",
         # ``throughput()`` plots ``decode_tok_s`` -- the TTFT-excluded window --
         # so the axis must not be labelled with ``out_tok_s`` ("output tok/s"),
         # the TTFT-inclusive key it only falls back to for old records.
@@ -216,6 +216,7 @@ def main(out_dir: Path | None = None) -> None:
         "",
         "## 读图规则",
         "",
+        "- 横轴（`ledger row #`）与表格首列 `#` 是同一个坐标：`load()` 排序后的 1 基行下标（按 `created_at` 排序），不是 cycle 编号，也不是 `run_id`；两点相邻只说明台账行相邻，不说明两轮相隔一个 cycle——同一 cycle 可能占多行，也可能跳号；",
         "- 每个点都是**当轮** baseline 的比值，不是跨历史绝对值的比较；",
         "- 绿色为 accepted，红色为 rejected/inconclusive；失败轮次也保留，禁止只画成功点；",
         "- perf_index 的几何平均包含 B1、B8、prefill 三项，单项刷分会被其他项抵消；",
@@ -224,7 +225,7 @@ def main(out_dir: Path | None = None) -> None:
         "",
     ]
     (results / "PERF_TREND.md").write_text("\n".join(lines) + "\n")
-    print(f"wrote {results / 'PERF_TREND.md'} ({len(entries)} cycles)")
+    print(f"wrote {results / 'PERF_TREND.md'} ({len(entries)} ledger rows)")
 
 
 def _cli(argv: list[str] | None = None) -> int:

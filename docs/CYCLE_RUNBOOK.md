@@ -43983,3 +43983,64 @@ filed **8**、approved **1**、viable-but-unapproved **4**；沿用 pre-schema �
 流程教训一条，写下来免得下一轮重犯：**3.5 分钟写盘期限管的是每份提案，管不了总时长**——
 八条都按期交回、本轮仍然吃满时间盒，因为第八条正好压在 T+6min 上。若想让一个 10 分钟循环真的产出施工，
 就得把"读面最大"的那条 lane 的提问范围提前收窄，或者干脆让它延到下一轮、先用前七条开工。
+
+### 7.433 cycle 152522（no_gate：趋势图横轴自称 cycle 号，其实是台账行号——只改题注、一个 `<text>` run/图）
+
+**A. 这一轮做了什么。** 锁 15:25:22 取到、分支 `bench-dev-improved-152522-agent1`、base `c7ab1f90`，
+八条只读 lane 一条消息全部发出并给了硬 3 分钟写盘期限，八条全部按期落盘（三条 `viable:false`：
+KV 读路径、panel 分发、分配器；一条 `viable:true` 但自陈「6–8 分钟施工装不进 10 分钟锁」：logprobs）。
+批准 **1** 条、施工 1 条：`152522-k7-corr`（横轴题注改台账行号）。这是 7.429 之后第四次「量死的负结论算完成品」：
+本轮八个 lane 里没有一个量出 ≥1.0927 的候选，最接近的仍是 KV 的 1.0278。
+
+**B. 缺陷是什么。** `benchmarks/make_trend.py:109` 是 `xs = list(range(1, len(entries) + 1))`——
+`load()` 的 1 基**行下标**（按 `created_at` 排序）；但两张图的横轴都写着 `xlabel="cycle #"`（:125、:145），
+标题（:127）说 by optimization cycle。`run_id` 是 `HHMMSS` 墙钟戳、台账又有 `-rN` 重试行，
+所以这个坐标既不是 cycle 号、也不是 `run_id`：同一 cycle 可能占多行（`000002` 同时落在 x=298 和 x=674），
+也可能整个槽位跳空，而图上根本画不出「跳过了几轮」。本轮落盘前实测（1261 行）：1070 个不同 cycle id、
+192 条 `-rN` 行，按行计把节奏**高估 17.9%**，且无法表达跳号。这不是数字错，是**读者证词错**：
+两点相邻被读成「相邻两轮」，而真实间隔可以是几分钟也可以是几小时。
+
+**C. 修法与红先绿。** 只改题注：:125 / :145 的 `xlabel` 改 `"ledger row #"`、:127 标题改
+`"mini-vllm CPU perf_index by ledger row (created_at order)"`、:228 的打印从 `cycles` 改 `ledger rows`，
+并在 `读图规则` 加一条说明（`PERF_TREND.md:1365`）把「横轴 / 表格首列 `#` = `load()` 排序后的 1 基行下标」讲清。
+新建 `tests/test_bench_trend_x_is_row_index.py`（203 行，7 例，0.16 s），复用
+`tests/test_bench_trend_throughput_key.py:107-128` 的 `LEDGER/RESULTS/FIGS` monkeypatch 套路：
+断言两张图都不含 `cycle #`、都含行号措辞；标题不overclaim；`读图规则` 必须解释该列且说明「不是 cycle 编号」；
+重跑两次渲染逐字相等、x 仍是 1..N。**红先**：改前该文件在提交版脚本上失败（两个 xlabel 都是 `cycle #`），改后 7 passed。
+两个「不许动」被同一份测试钉住：fixture 故意让 `created_at` 顺序与 `run_id` 顺序**不一致**，
+所以表格行号必须按 `created_at` 排（1..N），测试无法靠「按 run_id 排序」蒙过。
+
+**D. 影响面是量出来的，且有一个必须放弃的子改动。** 树内跑 `python benchmarks/make_trend.py`
+写三个文件（:227、:130、:153），渲染结果与提交产物**逐字节相同**（两次 `--out-dir` 互比 + 比仓内）；
+对 `c7ab1f90` 的 diff 里每个 SVG 只差**一个 `<text>` run**（`cycle #` → `ledger row #`），
+polyline / 网格线 / 数字刻度 / 图例 / 表格单元全部不变——所以点数、坐标、任何被测量过的数字都没动。
+**放弃的子改动**：把 `PERF_TREND.md:23` 表头首格从 `#` 改成「行号」会直接把审计打红——
+`scripts/check_evidence.py:30532` 用 `line.startswith("| # | run_id |")` 绑定整张表，
+表头看不见就在 :30547 抛 **ERROR** `A23-trend-report-unreadable`；`A208`（:28242）又只跳过 `| #` 开头的行，
+改过的表头会被当成数据行、`run_id` 格读出字面量 `run_id`。k6 在本轮中途独立测到了这条（HEAD 前进到 wip 后
+`A23 counts: [0,0,0,1]`），k7 的风险节也写明要放弃它；于是表头保持字面量，行号含义改由题注 bullet 承载。
+其余审计面：`cycle #` 在 `scripts/`、`tests/` 里只有三处散文命中（:23413、:26674、:26807）；
+A221 的刻度抓取是 `y="334"` 的纯数字（:18792），看不见 `y=354` 的题注；A260 收中间锚点文字但对
+非数字走 `float()` 失败 continue（:23459），A222 只读图例名。`make_trend.py` 不在
+`GATE_TIMED_ROOTS`（:24675-24676 的四个根：`mini_vllm`、`benchmarks/bench_gate.py`、`scripts/run_gate.py`、
+`benchmarks/golden`），也不在 `MEASUREMENT_ONLY_FILES`，所以 `kind=no_gate` 是正确种类（k8 逐字核过）。
+
+**E. 为什么不跑门禁。** 效应**恰好是零**，而 A/A 空分布是 `0.9695…1.0290`、均值 1.0080、0/8 达到 1.03，
+`--rounds 4` 下 b8 单例误差实测 ±4–6%（k4 摘自 `gates/aa_calibration/summary.json`），
+所以这里跑门禁只会测噪声，两个方向都可能给出假判决。`perf_index=null` 而不是 1.0：
+null 是「未测量」，1.0 是「测了且持平」——本轮没有测；A243（:25082+）对非数字 `perf_index` 直接跳过，
+不构成 parity 断言。`b8_tok_s` 沿用 v011 manifest 的冻结值 78.7643590802359 并在 `b8_basis` 里注明是搬运不是测量。
+
+**F. 记账与顺延。** `decision=rejected`、`kind=no_gate`、`failure_reasons=[]`、`passed=false`、
+`perf_index=null`、`ver=-`、`main` 未动；filed **8**、approved **1**、viable-but-unapproved **3**；
+沿用 115807…145812 的 pre-schema 键集（无 `cycle`、无 `test_suite`），因为本轮既没跑门禁也没跑全量套件
+（全量约 1349 s 装不进 30 分钟锁）。下一窗口顺序：
+① `152522-k5-samp-logprobs-typed-400`——本轮复核过的**唯一**「已完全定稿」单元，缺口只剩时间盒
+（lane 实测 `pytest tests/test_api_server_echo_refused.py` = 5 passed in 1.10s，施工 6–8 分钟），
+且它现在有一份同日同形状的先例挡着旧反对票：`e611d943`（logit_bias，同为「声明只为拒绝」）；
+② `152522-k6-a23-selector-repair`——把 :30532 的表头匹配从字面量换成结构化匹配，顺带修 :30472 的 docstring；
+本轮表头没动所以没有红要修，但**下一次**任何想改表头的人都会再踩一次，值得付一次窗口；
+③ `152522-k1-preemptions-delta`（`bench_cpu._point` 前后快照取差，明确**不**重置计数器；门禁行全是 0，潜性缺陷）；
+④ `152522-k8` 的 `make_trend` 生成链与 `prelease_publish.py:1721-1723` 顺序纪律（先改脚本再 publish，否则冻结旧图）；
+⑤ 7.432 的 `150907-docs-ratio-fossil-hunt` 与 `150907-meth-declared-counts`。
+KV 读路径（b8 上限 1.0901 → index 1.0278）与 panel 分发（M=8 比 fallback 快 1.4–2.8×，无缺陷）继续不动。
