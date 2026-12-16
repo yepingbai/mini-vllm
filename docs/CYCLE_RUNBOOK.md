@@ -43215,3 +43215,135 @@ A319 的 `measurement_only_change` 这一轮**不申领**：它只授权 `benchm
 #### 7.420.H 时间盒披露
 
 锁在 **13:58** 前后取得（TTL 30 分钟，全程 heartbeat），这一轮同样**跑过了 10 分钟的时间盒**：超出的是整轮套件 + publish + 文档组 + 审计。套件那一段里**没有**并行跑任何门禁或微基准。**没有为了塞进时间盒而跳过任何一步**：红面是先冻结 HEAD 的 `llm_engine.py` 实跑出 5 failed 再换回；`timed_path_untouched=false` 是对着 `GATE_TIMED_ROOTS` 和 `git diff` 现看的；`changed_files` 是四次落盘之后现算的。
+
+### 7.421 cycle 075604（no_gate：`[1.0, 2.0]` 被当成 `[1, 2]` 服务，同一个 float id 交给引擎却是 `ValueError`）
+
+锁：`python scripts/cycle_guard.py start --agent agent1` → `{"acquired": true, "run_id": "075604",
+"branch": "bench-dev-improved-075604-agent1", "base_sha": "95232118eec702b38770cc899fe82a3aa8cf59ee",
+"lock_ttl_min": 30}`，取锁时间 07:56:04。工作树在取锁时干净，`main = 882232ae` 未动。本轮无性能变量，
+不开门禁（`scripts/run_gate.py` 一次都没跑），因此 `perf_index` 只能是 1.0（NOT MEASURED），
+`timed_path_untouched` 记 **false**（理由见 §7.421.E，本轮如实声明而不是照抄上一轮的真值形态）。
+
+#### A. 八条只读提案，七条被实测算术否决
+
+| lane | 提案 | 单变量 | 实测 | 判决 |
+|------|------|--------|------|------|
+| l1 调度 | `076000-l1-sched-no-variable` | 调度策略 | 调度自有主机成本 0.013（schedule）+ 0.031（postprocess）= 0.044 ms/步；全删 index 1.0004，ceil 1.0096 | 否决 |
+| l2 attention/KV | `076000-l2-kv-store-fuse` | 每层 KV scatter 4→2 | store 2.87 ms/步(b8)、2.27 ms/步(b1)；省 1.1–1.4 ms ⇒ r_b8 1.011–1.014，index ≈1.010；整条 lane 归零天花板 1.049 | 否决 |
+| l3 linear | `076000-l3-panel-reshape-copy` | 消除 panel reshape copy | 每步 1.27 ms（qkv 11.5 + gate_up 16.1 + down 8.6 + o_proj 8.2 + head 29.7 us × 112），index 1.0043 | 否决 |
+| l4 KV 池 | `076000-l4-kvpool-alloc-ceiling-abstain` | 每步分配/元数据 | 可去下界 0.207 ms(b8)/0.155 ms(b1)，非 forward 总量 0.60/0.52 ms，距 3% 需 2.99 ms 差 14 倍 | 否决 |
+| l5 采样 | `076000-l5-abstain-sampling-lane-cost-floor` | 采样+去分词整条 lane | 0.39 ms/步(b8)、0.315 ms/步(b1) = 0.39%/0.50%；3% 需 6–8 倍整条 lane | 否决 |
+| l6 方法学 | `076000-l6-per-round-geomean-priced` | pooled median → per-round geomean | SE4 1.21pp→1.11pp；P(pass\|+3%) 0.536→0.540，MDE80 3.91%→3.82%，在 1.03 门槛下达不到 3% | 否决 |
+| **l7 正确性** | **`076000-l7-prompt-id-strict-int-schema`** | **prompt id 列表的严格性** | **`[1.0,2.0]` 与 `[1,2]` 同为 200 且 token 流相同；`[True,False]` 与 `[1,0]` 相同；同一 float id 交给引擎是 `ValueError`** | **采纳** |
+| l8 证据 | `076000-l8-tl-approval-names-a-proposed-id` | 新只读 arm（`tl_approval` 绑定） | 全档 1,249 行、1,034 行 APPROVED 形态、273 行可绑定、0 命中 | 推迟 |
+
+推迟 l8 的理由：它与上一轮刚写下的 A321 同形（都是"给 `no_gate` 行再加一道只读绑定"），边际价值低于
+一条会被用户看见的静默改值；它的全档 0 命中和 476 行跳过已在提案里量好（`076000-l8` 的
+`expected_effect`/`evidence`），下一轮可直接施工。六条 perf lane 的否决都不是偏好，而是上面这些
+分子除以 99.69 ms（b8）/63.4 ms（b1）之后的数：最大的一条（attention 整条归零）也只有 1.049。
+
+#### B. 缺陷本身：一个值，两种答案
+
+`CompletionRequest.prompt` 的声明是 `str | list[str] | list[int] | list[list[int]]`
+（`mini_vllm/server/protocol.py:14`），pydantic v2 lax 模式在**任何路由代码之前**就把 `1.0` 和 `True`
+重写成 `1`。于是 HTTP 侧和引擎侧对同一个输入给出不同答案：
+
+| 请求 | 修改前 | 修改后 |
+|------|--------|--------|
+| `prompt=[1, 2]` | 200，`text="w106 w45 w50 w97"` | 200，同上 |
+| `prompt=[1.0, 2.0]` | **200**，与 `[1,2]` 逐 token 相同 | 400 `prompt token ids must be integers; got 1.0 (float) at [0]` |
+| `prompt=[1, 0]` | 200，`text="w72 w34 w12 w51 w104"` | 200，同上 |
+| `prompt=[True, False]` | **200**，与 `[1,0]` 逐 token 相同 | 400 `… got True (bool) at [0]` |
+| `prompt=[1.5]` | 400，detail 指向 `prompt.str` | 400 `… got 1.5 (float) at [0]`（不再提 `prompt.str`） |
+| `prompt=[[1.0], [2.0]]` | 200 | 400 `… got 1.0 (float) at [0][0]` |
+| `prompt=["w3 w4"]` / `[[1,2],[3,4]]` / `"w3 w4"` | 200 | 200（不动） |
+
+引擎侧的对照是本轮提案的出发点，也说明了为什么这不是"再加一层校验"：`Sequence` 对 `[1.0, 2.0]` 早就抛
+`ValueError: prompt token id 1.0 (float) is not an integer`（`mini_vllm/engine/sequence.py:42-45`），
+但**同一个 `[True, False]` 它照样收下**（`numbers.Integral` 认 bool），所以两侧不是"严格 vs 宽松"，
+而是两套各自沉默的规则。本轮只动 HTTP 侧那一个字段。
+
+#### C. 单变量与实现
+
+只动 `prompt` 一个字段，加一个 `mode="before"` 校验器（`mini_vllm/server/protocol.py`）：
+
+- `_refuse_token_id(value, where)`：非 bool 的 `int` 之外一律 `ValueError`，消息里带值和位置；
+- `_check_token_ids(ids, prefix)`：按下标遍历；
+- `_strict_prompt_token_ids(value)`：字符串 / `list[str]` / 空列表原样放行；批量 `[[...],[...]]` 逐个成员检查；
+  扁平 id 列表整条检查。**只**检查会被当作 id 的那两种形状，不改变任何合法拼写被接受与否。
+
+不变式：合法整数 id、整数批量、单条字符串、字符串批量、空列表走的路一条没变；`stop_token_ids`、
+`/v1/detokenize` 的 `tokens`、`top_k`/`max_tokens` 上的同类 lax 行为**本轮不动**（多变量会毁掉单变量账），
+它们在本轮末尾作为待办列出。
+
+#### D. 红先绿后，都是跑出来的
+
+- 红：`tests/test_api_server_prompt_id_strictness.py` 先写，`pytest -x` 在未改的协议上失败于
+  `test_integral_float_ids_are_refused`，断言输出就是 `(200, '{"id":"cmpl-f816bb…","usage":{"prompt_tokens":2,…}}')`；
+- 绿：改完后同一文件 **12 passed in 0.94s**；
+- 回归：`tests/test_api_server.py` + `test_api_server_empty_prompt.py` + `test_api_server_detokenize_bounds.py` +
+  `test_api_server_stop_token_id_bounds.py` + `test_api_server_error_envelope.py` **60 passed in 3.09s**；
+- 全量套件：见 §7.421.F 的 `pytest.json`（本轮新增 12 个用例，模块 1 个）。
+
+#### E. 门禁可见性与 `timed_path_untouched: false`
+
+`benchmarks/bench_gate.py` 只 `from mini_vllm import LLMEngine, SamplingParams`，全程不构造
+`CompletionRequest`，也不起 HTTP（`grep -c CompletionRequest benchmarks/bench_gate.py` = 0）。但
+`protocol.py` 在路径上确实落在 `GATE_TIMED_ROOTS` 的第一项 `mini_vllm` 之下，所以本轮**不**声明
+`timed_path_untouched: true`——按上一轮 235932 那种"可达性"读法可以辩护成 true，但按 A243 的原文
+（"no file under the timed path moved"）它已经动了。如实记 false，代价是 A243 这一条对本行不适用
+（它只读 true 的行），换来的是这行不需要任何"虽然改了文件但它不算"的解释。
+
+可复核的三条：
+
+1. 对 `benchmarks/bench_gate.py`、`mini_vllm/engine`、`mini_vllm/layers`、`benchmarks/golden` 做
+   `git diff`（同一个 `95232118` 作基线）输出 0 行，`scripts/run_gate.py` 同样零改动；
+2. `grep -c CompletionRequest benchmarks/bench_gate.py` = 0；
+3. 本轮 `changed_files` 只有 `mini_vllm/server/protocol.py`、新增测试、`benchmarks/results/gates/075604/*`、
+   `benchmarks/ledger/075604.json` 和本文档。
+
+#### F. 账、发布与审计
+
+`benchmarks/results/gates/075604/` 下有 `no_gate.json`、`accuracy.json`、`pytest.json`、
+`proposals.json`、`proposals_decision.json`、`timed_path_proof.json`。`record_ledger.py --decision rejected`
+（`no_gate` 约定：artifact `rejected`、`failure_reasons: []`、`perf_index 1.0` = NOT MEASURED）。
+`python scripts/prelease_publish.py --run-id 075604` 写 9 个派生文件并盖章。全量审计与四件套的最终读数
+见 §7.421.G。
+
+#### G. 本轮自己造成的返工（照实记）
+
+**自伤 1（A198，两次踩同一个坑）**：§E 的第一条复核命令把 `git diff` 的一个统计旗标和
+`scripts/run_gate.py` 写在同一行，A198 只把 `scripts/*.py` 的解析器当候选，于是把这个旗标绑到
+`run_gate.py` 上，判定"这一页让人抄的命令会因未知参数退出"。第一次全量审计因此是 **530**（基线 529，
+`audit1.log`），唯一新增就是这一条（`grep -c 075604 audit1.log` = 0，说明它不是关于本轮的账或工件，
+而是关于我写的那行文档）。第一次修法把 `scripts/run_gate.py` 从命令里移走，**但这段披露文字自己又
+把同一个旗标写在了 `run_gate.py` 旁边**——A198 只看同一行，于是第二次审计（`audit_final.log`）仍是
+**530**。最终把那个旗标从两处都删掉，只留一句不带旗标的散文描述复核范围，第三次审计才回到 **529**
+（`audit_final2.log`）。教训与上一轮相同：披露一个旗标不等于安全地提到它，A198 是逐行的。
+
+**发布三次**：`changed_files` 必须在派生文件生成之后才能算全，而 `no_gate.json` 是 A6 逐条解析的引用
+清单，所以顺序是 publish → 重算 `changed_files` → 改 `no_gate.json` → 写本节 → 再 publish；第三次是
+为了把上面那段披露的措辞固定下来之后再盖一次 tree 章。改动本身只有 `mini_vllm/server/protocol.py`
+一个源文件和一份新测试；其余 17 条全是工件与派生文件。
+
+**读数**：全量审计三次分别是 **530 / 530 / 529**（`audit1.log`、`audit_final.log`、`audit_final2.log`，
+均为 0 ERROR / RESULT: PASS），四件套每一次都是 `89 passed`，仅耗时不同（187.57s / 188.45s /
+188.27s / 186.28s，依次见 `quartet1.log`、`quartet_final.log`、`quartet_final2.log`、`quartet_final3.log`）。
+基线 529 是 95232118 上的读数，本轮没有任何归档行或归档工件被回改。
+
+#### H. 待办（不在本轮范围）
+
+1. **引擎侧 bool**：`Sequence([True, False])` 仍然把 `[True, False]` 当 token ids 收下（HTTP 侧现在已经 400，
+   所以同一个值在引擎直连下还是"两种答案"的残留半边）。修它要动 `mini_vllm/engine/sequence.py`，
+   与本轮的"只动 schema"冲突，留给下一轮。
+2. `stop_token_ids=["5"]`→`[5]`、`[True]`→`[1]`，`/v1/detokenize` 的 `tokens`，`top_k`/`max_tokens` 的
+   `int_from_float` 收宽——同一族的 lax 重写，逐个单变量做。
+3. l8 的 `tl_approval` 绑定臂（全档 0 命中，已量好）。
+4. 六条 perf lane 的本轮读数可以进 `docs/CLOSED_DOORS.md`（attention 整条归零 1.049、linear reshape 1.0043、
+   KV 池 0.207 ms/步），但那是文档改动，需要与审计基线一起排期。
+
+#### I. 超时与诚实声明
+
+本轮远超 10 分钟的时间盒（八条只读提案 + 红绿 + 全量套件 + 审计 + 四件套），这一点不掩饰；也没有
+"跳过某步"的省略：门禁**没有**跑（无性能变量），`perf_index=1.0` 不是测出来的 1.0，而是"没测"。
+`main` 未被触碰，没有任何归档行/工件被回改。

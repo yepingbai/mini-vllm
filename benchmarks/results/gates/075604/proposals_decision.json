@@ -1,0 +1,10 @@
+{
+ "approved": {
+  "cycle": "075604",
+  "id": "076000-l7-prompt-id-strict-int-schema",
+  "note": "8 条提案：6 条实测否决（调度 0.044 ms/步、attention 全归零天花板 1.049、linear reshape 1.0043、KV 池 0.207 ms/步、采样 0.39 ms/步、估计量 3.82% MDE80 均低于 1.03），1 条只读审计臂（tl_approval 绑定，全档 0 命中）推迟。采纳 correctness 单元：HTTP 侧静默把 [1.0,2.0] 当 [1,2]、[True,False] 当 [1,0] 服务，而同一输入交给引擎会拒绝，属“一个值两种答案”。无 perf 变量，不开门禁。"
+ },
+ "filed": 8,
+ "record": "no_gate",
+ "refuted": 7
+}

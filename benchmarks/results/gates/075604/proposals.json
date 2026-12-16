@@ -1,0 +1,66 @@
+[
+ {
+  "agent": "alpha",
+  "id": "076000-l1-sched-no-variable",
+  "claim": "调度侧在门禁几何下没有任何自由度：b8 的 8x128 在一步 prefill 内被吃掉、无抢占、每步每序列恰一个 token，调度自有主机成本只有 0.013+0.031=0.044 ms/步；即使整段删除也只给 index 1.0004（需 3%）。",
+  "variable": "调度策略（batched tokens / preemption / 顺序）",
+  "measured": true,
+  "verdict": "refuted"
+ },
+ {
+  "agent": "beta",
+  "id": "076000-l2-kv-store-fuse",
+  "claim": "每层 decode 有 4 次 index_copy_（paged K/V + mirror K/V），实测 store 2.87 ms/步(b8)、2.27 ms/步(b1)；K/V 交错可把 4 次合并成 2 次，但只省 1.1-1.4 ms ⇒ r_b8 1.011-1.014、index ≈1.010；整条 attention 全部归零的天花板也只有 1.049。",
+  "variable": "每层 KV scatter 次数 4→2",
+  "measured": true,
+  "verdict": "refuted"
+ },
+ {
+  "agent": "gamma",
+  "id": "076000-l3-panel-reshape-copy",
+  "claim": "linear.py:119 的 reshape 是真实 strided copy（b8 每步 1.27 ms），但所有面板重排都换不掉它；即便归零 index 也只有 1.0043，远低于 MDE 1.0423。",
+  "variable": "panel bmm 输出布局（消除 reshape copy）",
+  "measured": true,
+  "verdict": "refuted"
+ },
+ {
+  "agent": "delta",
+  "id": "076000-l4-kvpool-alloc-ceiling-abstain",
+  "claim": "本 lane 每步可去分配/元数据下界实测 b8 0.207 ms、b1 0.155 ms（非 forward 总量 0.60/0.52 ms），距 3% 所需 2.99 ms 差 14 倍；唯一 ≥3% 的镜子散射跳过会读陈旧 KV。",
+  "variable": "每步分配与 block/mirror 元数据",
+  "measured": true,
+  "verdict": "refuted"
+ },
+ {
+  "agent": "epsilon",
+  "id": "076000-l5-abstain-sampling-lane-cost-floor",
+  "claim": "贪心门禁下采样+去分词整条 lane 实测 0.39 ms/步(b8)、0.315 ms/步(b1)，占 0.39%/0.50%，3% 需要 6-8 倍于整条 lane。",
+  "variable": "采样/去分词每步开销",
+  "measured": true,
+  "verdict": "refuted"
+ },
+ {
+  "agent": "zeta",
+  "id": "076000-l6-per-round-geomean-priced",
+  "claim": "唯一可采纳的估计量改动（4 轮 per-round 几何均值）把 SE4 从 1.21pp 降到 1.11pp，但临界值等于效应时功效恒约 50%：P(pass|+3%) 0.536→0.540，MDE80 3.91%→3.82%，在 1.03 门槛下永远到不了 3%。",
+  "variable": "判决统计量（pooled median → per-round geomean）",
+  "measured": true,
+  "verdict": "refuted"
+ },
+ {
+  "agent": "eta",
+  "id": "076000-l7-prompt-id-strict-int-schema",
+  "claim": "prompt 的 id 列表在 pydantic lax 联合里被重写成不同 token：[1.0,2.0] 与 [1,2] 同样 200、[True,False] 与 [1,0] 同样 200，而同一 float id 交给引擎会 ValueError——同一个值有两种答案。",
+  "variable": "prompt token id 列表的严格性（before validator）",
+  "measured": true,
+  "verdict": "approved"
+ },
+ {
+  "agent": "theta",
+  "id": "076000-l8-tl-approval-names-a-proposed-id",
+  "claim": "新审计臂：行的 tl_approval 必须指向该周期 proposals.json 中真实存在的提案 id；全档 1,249 行读取、1,034 行 APPROVED 形态、273 行可绑定、0 命中。",
+  "variable": "tl_approval 绑定（新只读 arm A322）",
+  "measured": true,
+  "verdict": "refuted"
+ }
+]

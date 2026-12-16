@@ -1,0 +1,135 @@
+{
+ "cycle": "075604",
+ "run_id": "075604",
+ "kind": "no_gate",
+ "branch": "bench-dev-improved-075604-agent1",
+ "base_sha": "95232118eec702b38770cc899fe82a3aa8cf59ee",
+ "approved_proposal": "076000-l7-prompt-id-strict-int-schema",
+ "decision": "rejected",
+ "passed": false,
+ "perf_index": 1.0,
+ "b8_tok_s": 78.7643590802359,
+ "b8_basis": "unchanged; the accepted v011 level = benchmarks/results/versions/v011/manifest.json cases.decode_b8.candidate (78.7643590802359 tok/s). No gate was run this round, so this is the frozen version's number, not a measurement.",
+ "one_variable": "strictness of the prompt token-id list on /v1/completions. CompletionRequest.prompt is the union `str | list[str] | list[int] | list[list[int]]` and pydantic v2 lax mode rewrote 1.0 -> 1 and True -> 1 before any route code ran, so the HTTP surface served [1.0, 2.0] exactly as [1, 2] and [True, False] exactly as [1, 0] (200, identical token streams), while the engine handed [1.0, 2.0] raised ValueError: prompt token id 1.0 (float) is not an integer. One new mode='before' validator (_strict_prompt_token_ids plus _refuse_token_id/_check_token_ids in mini_vllm/server/protocol.py) walks only the two shapes that are token ids, accepts only non-bool ints, and refuses everything else with the offending value and its index. Nothing else moves: no route, engine, sampler, scheduler or timing code, and every legitimate spelling (int ids, int batches, one string, string batches, the empty list) still resolves exactly as before.",
+ "reason": "The completions schema silently rewrote a caller's token ids into different ids: [1.0, 2.0] returned 200 with the token stream of [1, 2] and [True, False] returned 200 with the stream of [1, 0], measured live on tests.tiny_model with temperature=0, max_tokens=5 (prompt [1,2] -> 'w106 w45 w50 w97', prompt [1.0,2.0] -> the same four tokens; prompt [1,0] -> 'w72 w34 w12 w51 w104', prompt [True,False] -> the same four). The same [1.0, 2.0] handed to the engine is refused by Sequence with 'prompt token id 1.0 (float) is not an integer', and [1.5] failed the union with a message that blamed prompt.str rather than the id list -- so one value had two answers depending on the transport, and the second answer garbled the prompt without saying so. After the change the four rewritten shapes are refused before the route runs (400 naming '1.0 (float) at [0]', 'True (bool) at [0]', '1.5 (float) at [0]', '1.0 (float) at [0][0]'), the four legitimate shapes keep their exact prior responses, and the only new module is the 12-case test file. No performance variable was proposed that could clear the 1.03 bar: the six perf lanes measured this round top out at an all-of-attention-zero ceiling of 1.049 and the best single lever at 1.014, so no timed path was run.",
+ "changed_files": [
+  "mini_vllm/server/protocol.py",
+  "tests/test_api_server_prompt_id_strictness.py",
+  "benchmarks/results/gates/075604/no_gate.json",
+  "benchmarks/results/gates/075604/accuracy.json",
+  "benchmarks/results/gates/075604/pytest.json",
+  "benchmarks/results/gates/075604/proposals.json",
+  "benchmarks/results/gates/075604/proposals_decision.json",
+  "benchmarks/results/gates/075604/timed_path_proof.json",
+  "benchmarks/ledger/075604.json",
+  "benchmarks/results/GATE_REGISTRY.md",
+  "benchmarks/results/PERF_TREND.md",
+  "benchmarks/results/gate_registry.json",
+  "benchmarks/results/figs/perf_trend.svg",
+  "benchmarks/results/dashboard/dashboard.json",
+  "benchmarks/results/dashboard/index.html",
+  "benchmarks/results/dashboard/ledger-index.json",
+  "benchmarks/results/dashboard/live-cycles-data.js",
+  "benchmarks/results/dashboard/live.html",
+  "docs/CYCLE_RUNBOOK.md"
+ ],
+ "timed_path_untouched": false,
+ "timed_path_proof": "timed_path_proof.json",
+ "defect_provenance": {
+  "proposal_id": "076000-l7-prompt-id-strict-int-schema",
+  "source": "mini_vllm/server/protocol.py:14 declares prompt as str | list[str] | list[int] | list[list[int]] and parses it in pydantic v2 lax mode; mini_vllm/engine/sequence.py:42-45 already refuses a float id, so the two halves of one product disagree about the same payload. The divergence was reproduced live, not inferred: a TestClient on tests.tiny_model answered 200 to [1.0, 2.0] with prompt_tokens 2 and the four-token stream of [1, 2], and 200 to [True, False] with the four-token stream of [1, 0], while a direct Sequence([1.0, 2.0]) raised ValueError.",
+  "defect": [
+   "pydantic v2 lax ints accept 1.0 (integral float) and True (bool), so list[int] loses the caller's value before any route code sees it",
+   "the engine and the HTTP surface disagree on the same payload: Sequence([1.0, 2.0]) raises, /v1/completions serves [1, 2]",
+   "Sequence accepts booleans (numbers.Integral), so the engine half of the same family is still open and is listed as deferred, not fixed here",
+   "when the union finally fails ([1.5]) the reported field is prompt.str, so the message points a caller at a spelling they never used"
+  ]
+ },
+ "correctness_evidence": [
+  "Red first, executed: tests/test_api_server_prompt_id_strictness.py was written before the validator and run against 95232118's protocol.py; test_integral_float_ids_are_refused failed with (200, '{\"id\":\"cmpl-f816bb07d8e140bcad76b6ab2e26dd82\",...\"usage\":{\"prompt_tokens\":2,...}}'), i.e. the coercion was live on this tree.",
+  "Green after: the same 12 cases pass in 0.94 s, and tests/test_api_server.py + test_api_server_empty_prompt.py + test_api_server_detokenize_bounds.py + test_api_server_stop_token_id_bounds.py + test_api_server_error_envelope.py pass 60/60 in 3.09 s, so the refusal did not move any legitimate path.",
+  "The four refusal messages were read off the fixed schema, not asserted from memory: 'prompt token ids must be integers; got 1.0 (float) at [0]', '... got True (bool) at [0]', '... got 1.5 (float) at [0]', '... got 1.0 (float) at [0][0]'.",
+  "A refusal must not fabricate a status line on the streaming transport: the same [1.0, 2.0] with stream=true answers 400 before any SSE frame, pinned by test_refusal_happens_before_the_streaming_status_line.",
+  "Accuracy was re-run on this tree: exact=12/12, token_agreement=1.0000, invalid=0 (benchmarks/results/gates/075604/accuracy.json). The schema change cannot move logits, but the certificate is the round's own."
+ ],
+ "test_suite": {
+  "passed": 5158,
+  "failed": 0,
+  "baseline": 5146,
+  "raw": "5158 passed, 1 xfailed, 1 warning in 1318.98s (0:21:58)",
+  "artifact": "benchmarks/results/gates/075604/pytest.json",
+  "note": "full suite on branch bench-dev-improved-075604-agent1 with benchmarks/results/gates/075604 absent from the tree: 5146 tests on the base tree (95232118) plus 12 new in tests/test_api_server_prompt_id_strictness.py = 5158. No existing assertion changed; the four red cases are red on the base tree and green here."
+ },
+ "main_touched": false,
+ "failure_reasons": [],
+ "proposals": {
+  "approved": "076000-l7-prompt-id-strict-int-schema",
+  "filed": [
+   "076000-l1-sched-no-variable",
+   "076000-l2-kv-store-fuse",
+   "076000-l3-panel-reshape-copy",
+   "076000-l4-kvpool-alloc-ceiling-abstain",
+   "076000-l5-abstain-sampling-lane-cost-floor",
+   "076000-l6-per-round-geomean-priced",
+   "076000-l7-prompt-id-strict-int-schema",
+   "076000-l8-tl-approval-names-a-proposed-id"
+  ],
+  "viable": [
+   "076000-l7-prompt-id-strict-int-schema",
+   "076000-l8-tl-approval-names-a-proposed-id"
+  ],
+  "abstained": [
+   "076000-l1-sched-no-variable",
+   "076000-l4-kvpool-alloc-ceiling-abstain",
+   "076000-l5-abstain-sampling-lane-cost-floor",
+   "076000-l6-per-round-geomean-priced"
+  ]
+ },
+ "deferred_findings": [
+  {
+   "lane": "correctness / engine half of the same family",
+   "finding": "Sequence([True, False]) still stores [True, False] as token_ids (numbers.Integral accepts bool), so the engine-direct path keeps the other half of the divergence the HTTP surface just closed. Fixing it means touching mini_vllm/engine/sequence.py, which is a second variable; the HTTP half only is this round's unit.",
+   "cost": "one more single-variable round on sequence.py plus its own red-first test"
+  },
+  {
+   "lane": "schema / rest of the lax-int family",
+   "finding": "stop_token_ids=['5'] -> [5] and [True] -> [1] (documented at docs/CYCLE_RUNBOOK.md:18272), /v1/detokenize tokens, and top_k/max_tokens int_from_float coercion are the same rewriting defect on other fields; the round's validator deliberately scoped to prompt ids so the variable stays single.",
+   "cost": "each is a separate validator plus its own tests; no measurement needed"
+  },
+  {
+   "lane": "release engineering / evidence integrity",
+   "finding": "076000-l8-tl-approval-names-a-proposed-id is ready and measured: a ledger row's tl_approval is read by no checker (grep -c tl_approval scripts/check_evidence.py = 0), while A17/A18 bind only proposal_id and the decision. Archive scan: 1,249 rows read, 1,034 in APPROVED: form, 273 bindable to their cycle's proposals.json, 0 would-fire, 476 skipped.",
+   "cost": "one read-only arm plus 4 tests; 0 findings by construction"
+  },
+  {
+   "lane": "scheduling / batching",
+   "finding": "The whole scheduling-owned host cost is 0.013 + 0.031 = 0.044 ms of a 99.69 ms b8 step, so even deleting all of it is index 1.0004 (lane ceiling 1.0096); the gate geometry leaves no policy degrees of freedom.",
+   "cost": "closed by arithmetic, not preference"
+  },
+  {
+   "lane": "attention / KV cache",
+   "finding": "The full lane measures 7.97 ms of the 99.69 ms b8 step (3.67 ms of 63.4 at b1), so zeroing every attention op is a 1.049 ceiling; the one real sub-item (4 index_copy_ per layer, 2.87 ms/step at b8) halves to about 1.010.",
+   "cost": "needs a 3x smaller step before this lane can matter"
+  },
+  {
+   "lane": "linear / GEMM",
+   "finding": "The panel bmm output reshape at mini_vllm/layers/linear.py:119 is a real strided copy worth 1.27 ms/step at b8 (112 copies), but no layout removes it and the whole item is index 1.0043, far below the 1.0423 MDE.",
+   "cost": "closed by arithmetic; layout change would cost more bandwidth than it saves"
+  },
+  {
+   "lane": "memory allocation / KV pool",
+   "finding": "All per-step allocation and block/mirror metadata is 0.207 ms at b8 (0.155 ms at b1) against the 2.99 ms a 3% move needs (14x short); the only >=3% item is skipping the mirror scatter, which serves stale KV.",
+   "cost": "closed by measurement"
+  },
+  {
+   "lane": "tokenizer / sampling",
+   "finding": "Greedy sampling plus detokenisation is 0.39 ms/step at b8 and 0.315 ms at b1 (0.39%/0.50%); 3% would need 6-8x the whole lane.",
+   "cost": "closed by measurement"
+  },
+  {
+   "lane": "benchmark methodology",
+   "finding": "The only admissible estimator change (per-round paired geomean) moves SE4 1.21pp -> 1.11pp, P(pass|+3%) 0.536 -> 0.540 and MDE80 3.91% -> 3.82%; no estimator reaches 3% while the bar sits at 1.03, so the criterion, not the estimator, is the lever and that is a human decision.",
+   "cost": "recorded, not proposed"
+  }
+ ]
+}

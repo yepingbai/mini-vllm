@@ -1,0 +1,14 @@
+{
+ "note": "本轮未跑计时路径：prompt id 严格化只改 mini_vllm/server/protocol.py 的 pydantic schema 校验，benchmarks/bench_gate.py 只 import LLMEngine/SamplingParams（grep -c CompletionRequest = 0），从不构造 CompletionRequest、也不起 HTTP；因此 perf_index 只能是 1.0（NOT MEASURED），timed_path_untouched 如实记 false（protocol.py 在路径上确实落在 GATE_TIMED_ROOTS 的 mini_vllm 之下），intersection 把这一点写明，而不是用可达性论证去换一个 true。",
+ "measured": false,
+ "b8_tok_s": 78.7643590802359,
+ "b8_basis": "unchanged; the accepted v011 level = benchmarks/results/versions/v011/manifest.json cases.decode_b8.candidate; no gate ran this round",
+ "timed_path_intersection": [
+  "mini_vllm/server/protocol.py"
+ ],
+ "timed_path_clean": [
+  "git diff --stat 95232118 -- benchmarks/bench_gate.py scripts/run_gate.py mini_vllm/engine mini_vllm/layers benchmarks/golden prints 0 lines",
+  "grep -c CompletionRequest benchmarks/bench_gate.py prints 0: the gate harness imports only LLMEngine and SamplingParams and never builds a CompletionRequest",
+  "the change is one mode=before validator plus a module-level predicate; no route, engine, sampler or timing code moved"
+ ]
+}

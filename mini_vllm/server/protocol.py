@@ -2,11 +2,54 @@
 
 from typing import Any
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
 # Unknown fields are allowed everywhere: OpenAI clients send plenty of
 # parameters we do not implement (``presence_penalty``, ``logit_bias``, ...).
 _LENIENT = {"extra": "allow"}
+
+
+def _refuse_token_id(value: Any, where: str) -> None:
+    """Refuse anything but a non-bool integer in a prompt token-id list.
+
+    ``list[int]`` in lax mode rewrites ``1.0`` and ``True`` to ``1``, so the
+    caller's value is gone before any route code sees it: ``[1.0, 2.0]`` is
+    served as ``[1, 2]`` and ``[True, False]`` as ``[1, 0]``.  The engine
+    refuses the same float id ("prompt token id 1.0 (float) is not an
+    integer"), so silence here would give one value two answers depending on
+    the transport.  Raise where the payload is still the caller's.
+    """
+    if isinstance(value, bool) or not isinstance(value, int):
+        raise ValueError(
+            f"prompt token ids must be integers; got {value!r} "
+            f"({type(value).__name__}) at {where}"
+        )
+
+
+def _check_token_ids(ids: list, prefix: str = "") -> None:
+    for index, item in enumerate(ids):
+        _refuse_token_id(item, f"{prefix}[{index}]")
+
+
+def _strict_prompt_token_ids(value: Any) -> Any:
+    """Validator body for ``prompt``: keep int ids exact, leave text alone.
+
+    Only a JSON array of ids (flat, or one member of a batch) is inspected; a
+    string, a list of strings and anything the union will reject on its own are
+    passed through untouched, so this never changes which *legitimate*
+    spellings are accepted -- it only removes the silent coercions.
+    """
+    if not isinstance(value, list) or not value:
+        return value
+    if all(isinstance(item, str) for item in value):
+        return value  # list[str] prompt batch, not token ids
+    if any(isinstance(item, (list, tuple)) for item in value):
+        for batch_index, member in enumerate(value):
+            if isinstance(member, list):
+                _check_token_ids(member, f"[{batch_index}]")
+        return value
+    _check_token_ids(value)
+    return value
 
 
 class CompletionRequest(BaseModel):
@@ -28,6 +71,11 @@ class CompletionRequest(BaseModel):
     stream_options: dict[str, Any] | None = None
 
     model_config = _LENIENT
+
+    @field_validator("prompt", mode="before")
+    @classmethod
+    def _prompt_ids_are_integers(cls, value: Any) -> Any:
+        return _strict_prompt_token_ids(value)
 
 
 class ChatMessage(BaseModel):

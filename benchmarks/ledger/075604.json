@@ -1,0 +1,49 @@
+{
+  "schema_version": 1,
+  "run_id": "075604",
+  "created_at": "2026-12-16T08:33:06+0800",
+  "branch": "bench-dev-improved-075604-agent1",
+  "proposal_id": "076000-l7-prompt-id-strict-int-schema",
+  "agent": "agent1",
+  "tl_approval": "APPROVED:076000-l7-prompt-id-strict-int-schema",
+  "tl_signoff": "agent1 (TL)",
+  "decision": "rejected",
+  "reason": "prompt id list silently coerced on /v1/completions ([1.0,2.0] served as [1,2], [True,False] as [1,0]) while the engine refuses the same float id; strict before-validator refuses with the value and index, 12 new tests red-first, suite 5158 passed, accuracy 12/12, no timed path touched (no perf variable cleared 1.03)",
+  "notes": "no_gate round: no gate was run, perf_index 1.0 is NOT MEASURED. timed_path_untouched is declared false because mini_vllm/server/protocol.py does sit under GATE_TIMED_ROOTS, even though benchmarks/bench_gate.py never constructs a CompletionRequest (grep -c = 0) and the diff over bench_gate.py/run_gate.py/engine/layers/golden is empty.",
+  "kind": "no_gate",
+  "config": null,
+  "provenance": null,
+  "rounds": null,
+  "model": {
+    "path": null,
+    "sha256": null
+  },
+  "gate_artifact": "benchmarks/results/gates/075604/no_gate.json",
+  "perf_index": 1.0,
+  "candidate": null,
+  "baseline": null,
+  "metrics": null,
+  "accuracy": {
+    "passed": null,
+    "exact": null,
+    "total": null,
+    "token_agreement": null,
+    "mode": null,
+    "git_commit": null,
+    "model_sha256": null,
+    "golden_sha256": null,
+    "invalid_token_ids": null
+  },
+  "failure_reasons": [],
+  "gates": {
+    "G0_scope": true,
+    "G1_tests": true,
+    "G2_accuracy": false,
+    "G3_performance": false,
+    "G4_reproducibility": null,
+    "G5_review": false,
+    "G6_merge": false
+  },
+  "main_touched": false,
+  "gate_duration_s": null
+}
