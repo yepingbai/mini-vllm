@@ -459,6 +459,11 @@ def test_headline_itl_is_the_minimum_batch1_row():
     headline = float(re.search(r"`([\d,.]+) ms`", bullet).group(1).replace(",", ""))
     assert abs(published - headline) <= 0.01, (published, headline, bullet)
 
+    # A cell alone is not enough: without naming the row, the same number is
+    # printed by three S3 rows of different L_in and the reader still cannot
+    # tell which one 最快 refers to.
+    assert "S3 / L=128 / 16 线程" in bullet, bullet
+
 
 def test_render_report_includes_scenario_tables():
     rows = [
