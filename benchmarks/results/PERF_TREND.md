@@ -7,7 +7,7 @@
 
 - 最近 accepted：`033005`，perf_index **1.100**
 - 累计 accepted 倍数（几何链乘，非端到端）：**2.837×**——11 版逐轮同轮 ABBA 比值连乘，非端到端 A/B；端点实测 2.01×（95% CI 1.90–2.11，gates/204001）
-- accepted / 总轮次：**11 / 1282**
+- accepted / 总轮次：**11 / 1283**
 - 最新 B1：**15.94 tok/s**；B8：**78.76 tok/s**；prefill512 TTFT：**902 ms**
 
 ## perf_index 曲线
@@ -1379,6 +1379,7 @@ TL 批的是 `lane7-030321-row-dependent-decode-panel-count`：把 `mini_vllm/la
 | 1280 | `001801` | 2026-12-17T00:23:35 | timeout | 1.000 | — → — | — → — | — → — | None/None | timebox: eight read-only lanes filed, every lane's own priced ceiling < 1.03 (max p2 1.0181); no APPROVED issued so no variable moved and no gate was burned |
 | 1281 | `003052` | 2026-12-17T00:37:49 | timeout | 1.000 | — → — | — → — | — → — | None/None | no_gate: the approved variable (003052-p8, carried from 001801-p8) is an A221 trend-figure x-axis calibration repair; A221 is WARN-only and sits on no timing path, so perf_index is 1.0 by construction and no gate was applicable. All seven perf lanes self-priced below the 1.03 bar (max p2 1.0541). The repair lands: the arm goes from 0 figures read to 1 figure / 24 claims, with 22 matching and 2 not. |
 | 1282 | `010934` | 2026-12-17T01:18:59 | timeout | 1.000 | — → — | — → — | — → — | None/None | no_gate: the approved variable (010934-p7) replaces A221's 0.3-cycle tolerance on perf_trend.svg with a 0.1 px budget; A221 is WARN-only and sits on no timing path, so perf_index is 1.0 by construction and no gate was applicable. All seven perf/methodology lanes self-priced below the 1.03 bar. The round is recorded as timeout because the eight lanes filed after the T+6min construction box. |
+| 1283 | `013815` | 2026-12-17T02:19:49 | timeout | 1.000 | — → — | — → — | — → — | None/None | no_gate: the approved variable (013815-p7) makes the accuracy-admission check in scripts/check_evidence.py report under its own arm id A16 instead of A17, which is the id the ledger-approval check (check_ledger_approval, A273) owns; it touches no file under mini_vllm/, so perf_index is 1.0 by construction and no gate was applicable. All seven perf/methodology lanes self-priced strictly below the 1.03 bar (highest 1.0176, and p2's carried 1.0182 was refuted to a 1.00603 absolute ceiling this round), so burning a gate would have violated the appendix rule. The round is recorded as timeout because the construction commit landed at 01:59:24, T+21min after the 01:38:15 lock, past the T+6min box of step 7; nothing was merged and prerelease was left at 4c2a597b. |
 
 ## 读图规则
 
