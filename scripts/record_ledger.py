@@ -287,7 +287,11 @@ def approval_format_error(approval: str, proposal_id: str = "") -> str | None:
     ``G0_scope: true`` into a row that can never be rewritten, and nothing
     downstream re-reads the field: ``grep -n tl_approval scripts/*.py`` finds
     only the writer (:551, :587) and ``check_release_state.py:44`` tests key
-    presence, not shape.  The sibling receipt ``G5_review`` was closed the same
+    presence, not shape.  (A322, ``scripts/check_evidence.py:2151``, now reads it
+    on the reader side: it requires the cited id to be filed in that cycle's
+    ``proposals.json`` -- still not this writer's binding, which is to the row's
+    own proposal id at record time.)  The sibling receipt ``G5_review`` was
+    closed the same
     way (``signoff_format_error`` above); this is the remaining gate bit that
     could be true without evidence.
 
