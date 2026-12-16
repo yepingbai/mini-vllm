@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-16T16:44:49+0800",
+ "generated_at": "2026-12-16T16:53:09+0800",
  "git": {
-  "branch": "bench-dev-improved-164004-agent1",
-  "head_sha": "ea8247a7",
-  "head_subject": "Revert \"report: price the roofline denominator at the elements the checkpoint really streams\""
+  "branch": "bench-dev-improved-165040-agent1",
+  "head_sha": "12e6be32",
+  "head_subject": "report: make the step-breakdown table's header describe the cells it writes"
  },
  "summary": {
-  "cycles": 1270,
+  "cycles": 1271,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 1.0995477010754384,
@@ -15251,6 +15251,18 @@
    "n": 1270,
    "run_id": "164004",
    "created_at": "2026-12-16T16:44:47+08:00",
+   "decision": "rejected",
+   "perf_index": null,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 1271,
+   "run_id": "165040",
+   "created_at": "2026-12-16T16:53:06+08:00",
    "decision": "rejected",
    "perf_index": null,
    "cumulative": 2.8371683108159402,

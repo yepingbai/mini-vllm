@@ -1,0 +1,35 @@
+{
+ "approved_proposal": "165040-k3-carry-table-header",
+ "b8_basis": "carried from the v011 manifest (frozen), not measured this round",
+ "b8_tok_s": 78.7643590802359,
+ "base_sha": "0b23bd942f7c6ab1f73c7a46837d8bb61b32bf36",
+ "branch": "bench-dev-improved-165040-agent1",
+ "changed_file_sha256": {
+  "benchmarks/make_report.py": "c95d4973249f8fb69fb337bf03dc55261e6ba230a90b16405b769e9f4995ed1a",
+  "benchmarks/results/RESULTS.md": "41198d0d03c7a207169d9020ab1bd3d6b742e0ee544f685c6f080a49b23f8f1d",
+  "tests/test_make_report.py": "c84785f27ee60a8a871c06ff3278a19ae55dcb3cb89b08d4fb41b762142186c3"
+ },
+ "changed_files": [
+  "benchmarks/make_report.py",
+  "benchmarks/results/RESULTS.md",
+  "tests/test_make_report.py"
+ ],
+ "created_at": "2026-12-16T16:53:06+08:00",
+ "decision": "rejected",
+ "failure_reasons": [],
+ "kind": "no_gate",
+ "main_touched": false,
+ "notes": "Accounting: changed_file_sha256 lists the three authored files (generator, regenerated page, test pin). benchmarks/results/PERF_TREND.md, figs/*.svg, the dashboard and the two registries are rewritten by scripts/prelease_publish.py AFTER this file is written and must never appear there. Recorded in the 153804..164004 no_gate shape (schema_version 1, no cycle key, no test_suite key, no pytest.json) even though a test file was edited -- 162331 added a whole test file in the same shape, and A57/A58 read pytest.json new_tests, which does not exist here because no test was added. perf_index is null because nothing was measured (A243 skips a null index). The doc quartet was run anyway because a published markdown page and a test file changed; its reading and the audit's are in the runbook section and the commit message rather than asserted here in advance. Lane k2's negative is worth carrying: the b=1 LM head streams 622 MB at 39 GB/s (linear.py:90-94, 15.85 ms) against a 57-58 GB/s whole-block ceiling, worth 5.0 ms of a 55.9 ms step (ratio 1.098) and 6.4% of decode_b8 -- the one remaining b=1 gap, in an already-closed and already-swept variable (head panel count / M=1 head layout).",
+ "one_variable": "One table's labelling: RESULTS.md §10's step-breakdown. Its header said 步数/占比 over cells that hold percentages and milliseconds; it now names 占比/占比/耗时/耗时 and carries the step counts in the 合计 label. No cell value, aggregation, share, or other section changed -- the regenerated page differs only in those two lines plus the label, and every published number was re-derived from the raw step traces and matches.",
+ "passed": false,
+ "perf_index": null,
+ "proposal_id": "165040-k3-carry-table-header",
+ "proposals_record": "benchmarks/results/gates/165040/proposals.json",
+ "reason": "no_gate: table-labelling truth repair, zero tok/s. ``benchmarks/results/RESULTS.md`` §10 printed ``| 阶段 | prefill 步数 | decode 步数 | prefill 占比 | decode 占比 |`` over rows that held ``0.0% | 0.0% | 3 ms | 23 ms`` -- percentages under 步数, milliseconds under 占比 -- and its 合计 row read ``| **合计** | 40 | 1146 | 99,466 ms | 135,774 ms |``, i.e. it put raw step counts into the percentage columns. The emitter (``benchmarks/make_report.py:822-840``) computes shares first and milliseconds second, so the header was reversed outright, not merely imprecise. Why it survived: the only pin was ``tests/test_make_report.py:463`` asserting the 合计 literal ``| **合计** | 1 | 2 | 10 ms | 10 ms |``, which locks the swapped shape in rather than testing it, and A88 (``scripts/check_evidence.py:10005-10073``) re-renders the page through the same ``render_report`` and compares line-by-line, so it can only catch a hand-edited page -- when the emitter is wrong, both sides move together (the audit did stay silent; it reports 0 errors). The repair names the cells the loop writes (``占比 | 占比 | 耗时 | 耗时``), moves the counts into the label (``**合计（40 / 1146 步）**``) with ``100.0%`` in the share columns, and extends the pin to the header. Verification this round: lane k1 re-derived every cell from the raw traces the page is built from -- ``load_raw_dir`` (``benchmarks/make_report.py:90-99``) pools 26 step-bearing ``benchmarks/results/raw/*.jsonl`` files, 1,186 steps (40 prefill / 1,146 decode), schedule 3/23 ms, forward 99,462/135,722 ms, postprocess 1/29 ms, totals 99,466/135,774 ms -- matching ``RESULTS.md:112-117`` cell-for-cell, and an in-memory ``render_report`` is byte-identical to the committed page (168 lines), so the fix moved labels and nothing else. ``tests/test_make_report.py`` 88 passed after the pin was extended. Deliberately left alone: the same section's heading still says ``S10``, which is not a scenario id (``benchmarks/bench_cpu.py:1176-1187`` registers S0-S9; the table actually pools S1/S2/S3/S6/S8 steps) and the share columns still do not name their denominator (within-phase ``step_ms``, not the 235,240 ms grand total) -- both are separate claims, both verified by lane k1, both queued for the next window.",
+ "run_id": "165040",
+ "timed_path_proof": "benchmarks/make_report.py is the report generator and benchmarks/results/RESULTS.md its output; tests/test_make_report.py is a test file. None of the three is in GATE_TIMED_ROOTS (scripts/check_evidence.py:24675-24676) or MEASUREMENT_ONLY_FILES (:24684), nothing under mini_vllm/ or benchmarks/bench_gate.py imports them, and no threshold, golden case, scenario definition or measurement口径 changed -- the edit moves a header string and one summary row of a markdown table, and the test pin that now covers it.",
+ "timed_path_untouched": true,
+ "tl_approval": "APPROVED:165040-k3-carry-table-header",
+ "tl_record": ".orchestrator/tl/165040.json",
+ "tl_signoff": "APPROVED"
+}
