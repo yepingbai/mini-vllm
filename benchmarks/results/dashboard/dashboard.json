@@ -1,9 +1,9 @@
 {
- "generated_at": "2026-12-16T08:50:53+0800",
+ "generated_at": "2026-12-16T08:51:01+0800",
  "git": {
   "branch": "bench-dev-improved-075604-agent1",
-  "head_sha": "cf13ee64",
-  "head_subject": "fix(server): refuse coerced prompt token ids instead of serving different ids"
+  "head_sha": "1aea229c",
+  "head_subject": "chore(gate): publish 075604 dashboard and derived tables"
  },
  "summary": {
   "cycles": 1250,

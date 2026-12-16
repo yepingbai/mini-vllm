@@ -24,8 +24,8 @@
  ],
  "note": "full suite on the round's final code bytes with benchmarks/results/gates/075604 absent from the tree; the gate directory was created after the run and before the ledger row was written. Baseline 5146 is the 135806 reading (5146 passed + 1 xfailed, already merged into prerelease at 95232118); this round adds one test module with 12 test cases (four red before the validator: integral-float ids, boolean ids, batched float ids, the fractional-id message that used to name prompt.str; plus five green guards for int ids, int batches, string prompts, string batches and the streaming transport, and three schema-level assertions). No existing assertion changed.",
  "published": {
-  "final_head": "cf13ee648d7a87223c30889855bec88eaccd4d54",
-  "final_tree": "3ccf67decfd9fb4c7012030deae0c2eceba143c3",
+  "final_head": "1aea229cd381a6159edfa2b8359c4761ed5cd089",
+  "final_tree": "c184180907192de18d59875b0beea96e83ad4902",
   "refs_containing": [
    "refs/heads/bench-dev-improved-075604-agent1"
   ],
