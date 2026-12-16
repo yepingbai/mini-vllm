@@ -43656,3 +43656,73 @@ sampler 前进 0.365 ms/step 是 250.5 ms step 的 **0.146%**，b8 上把整个 
 
 两条的完整提案在 `dsh_output/cycle-134905/proposals/{p2-kv,p3-linear}.json`，上面数字都出自各自附的探针与 JSON 读数。
 p8（docs）本轮没落盘，按缺失记；顺延顺序不变（见 D 段）。
+
+### 7.428 cycle 141730（no_gate：`logit_bias` 从「静默丢掉」改成「typed 400」，declare-and-refuse 的第四例）
+
+**A. 批准了什么。** 唯一批准单元 `141730-p5-samp-logit-bias`：`/v1/completions` 与 `/v1/chat/completions`
+收到**非空** `logit_bias` 时不再装作没看见，而是在任何模板工作与 `stream` 分支之前抛 typed 400
+（`api_server.py` 里的 `_refuse_unsupported_logit_bias`，在建 completion 与建 chat completion 两个入口各调一次）；
+字段只**声明**在两个请求模型上（`protocol.py` 的 `CompletionRequest` / `ChatCompletionRequest`），
+`_LENIENT` 一个字节不动，`logit_bias: null` 与 `logit_bias: {}` 仍是与今天逐字节相同的 200。
+
+**B. 为什么它是这一轮的答案（红状态是量出来的，不是读出来的）。** `logit_bias` 是这个方向上唯一一个
+**本身就是否决权**的字段：`-100` 的意思是「永远不要吐这个 token」。在今天的字节上量到的是：
+温度 0、`max_tokens=6` 的基线正文是 `w62 w46 w67 w27 w86 w39`，
+而把模型**真的会吐的那个 token** 禁掉（`{"62": -100.0}`）之后，返回的仍是同一个 200、同一段正文——
+被禁的 token 依旧是第一个生成 token，`finish_reason` 还是 `length`。
+远超 vocab 的越界 id 与负 id（`-5`）表现完全相同。也就是说调用方**连"约束被跳过"都推断不出来**，
+这比 `tools` 那条更隐蔽：`tools` 至少能从"没有 `tool_calls` 键"看出形态不对，而这里响应形态完全正常。
+同一个客户端错误在 `stop_token_ids` 上早就是 typed 400（`_refuse_unreachable_stop_ids`），
+同一个 id 域被答成两种结果，是这条 lane 里最硬的一条自相矛盾。
+再加一条结构性理由：`logit_bias` 从没进过 `_build_sampling_params` 的白名单，
+而 `mini_vllm` 里除了 `protocol.py` 的 docstring 之外**没有任何一处**提到这个字符串——
+没有 logits processor 可以"顺手实现"它，所以 declare-and-refuse 是唯一的一处修法。
+
+**C. 为什么又是 no_gate。** 判据与 `echo`（130743）、`suffix`（133217）、`tools`（134905）完全同构：
+`benchmarks/bench_gate.py:66` 只 `import` 了 `LLMEngine` 与 `SamplingParams`，
+`mini_vllm/server` 整个目录不在计时路径上，拒绝逻辑是 handler 里的一个字段检查，
+gate 一个字节的变更代码都执行不到，所以不烧门禁窗口；`perf_index` 记 `null`（未测量），不记 1.0。
+本轮八条 lane 仍然全部自证在横杆以下，这是第九轮没有性能候选：
+p1（调度）自己量到宿主路径只有 0.0363 ms（b1 步 96.06 ms）与 0.0463 ms（b8 步 113.49 ms），
+全删上限 index **1.000289**，而且是结构性的——b1 只有一条序列、b8 已经是 8/16 的最大 decode 批、
+prefill_512 是一次 512 token 的前向，三个预算全是松弛量，调度没有可做的决定；
+p2（KV）找到真东西却被算术关死：镜像落地之后 b8 的 paged scatter **写了但这一步没人读**（5.33 ms / 128.2 ms = 4.16%），
+可它只在 b8（b1 不进镜像路径、prefill 没有镜像）⇒ index **1.0143**，即便把 b1 那 2.6% 的注意力余量全给它也只有 1.0705；
+p3（linear）把「不做 logits 行、直接 head→argmax」量了：b8 只省 9.73 MB = 0.178 ms / 120.2 ms = **0.15%**，
+而 head 那个 33.5 vs 54.7 GB/s 的差不是布局问题，是 M=8 小 sgemm 的 130 GFLOP/s 上限，4-panel 已经是扫过的最小值；
+p4（内存）把两个真量都花完了：分配抖动上限 1.00719、页行为（THP）1.0240，剩下的是 2.4 GB 的 fp32 权重流，
+只能靠改每值字节数（dtype lane，`RELEASE_STANDARD.md:108` 拦着）。
+
+**D. 顺延（按记录偏好排序）。** ① `141730-p7-corr-finish-stale-gauges`（**比队列里那条更严重**，且已在今天的字节上量红：
+`_finish` 把请求从 `_requests` 里 pop 掉，却从没调 `_refresh_stats`，而后者只在步进分支里被调用一次；
+一次正常完成 + 一次 abort 之后，facade 同时报 `running 1`、`kv_cache_usage 0.0625`、`num_free_kvcache_blocks 30`
+和 `active_requests 0`，而引擎真值是 `running 0 / kv 0.0 / free 32`，且 +0.5 s、+1.5 s 重读完全不变，**永不自愈**。
+本轮**不批**只因为程序：`mini_vllm/engine/async_engine.py` 落在 `GATE_TIMED_ROOTS` 这个路径前缀里，
+no_gate 的字节同一性判据按路径拒绝，无论改动的那一行多么不可达 ⇒ 必须买一个真门禁窗口；
+建议把这条 gauge 与队列里那条 `_totals` 增量合成**一次** `_finish accounts like _process`（三行）付一次窗口）；
+② `141730-p8-docs-r4-warmup-ratio-literal`（已验红且只改一行渲染：R4 单元格同时印出算出来的 8.7x 与硬编码的 8.2x，
+今天 `summary.csv` 是 4241.09/490.13 = 8.653，而现有测试的 fixture 恰好落在 8.25 所以看不见——
+纯文档渲染，输给一个改变客户端可见行为的单元是合理的，连它那个 10.5x fixture 的回归测试一起排队）；
+③ `141730-p2-kv-skip-paged-scatter-eager-decode`（真测量、真 b8 收益 1.0434，但要三个变量才够，除非将来出现广谱改动）；
+④ 仍开着的 `123423-p8-rel-1`、`123423-p7-corr-abort-stats-stale`、`123423-p2-kv-lone-prefill-mirror-write`。
+
+**E. 记账。** 版本没动（没有 accepted 行 ⇒ `prelease_publish.py --run-id 141730` 不冻新快照，`ver=-`）；
+`decision=rejected`、`kind=no_gate`、`perf_index=null`；`b8_tok_s` 用 v011 manifest 的冻结值 78.7643590802359 并写明「未在本分支重测」；
+`main` 未动。红先是 6 failed / 6 passed（四个非空 bias、chat 那条、streamed 那条全红，六个控制项全绿），
+修好后 12 passed，邻域 83 passed。整轮**不跑**全量套件（135806 实测 1348.89 s，超出 30 分钟锁 TTL），
+所以照旧用 pre-schema 的 `no_gate` 形状（无 `cycle`、无 `test_suite`）。
+
+**F. 迟到的第八条 lane（p6-meth），记 8 条已归档。** f6 在批准窗口关闭后才回来（14:24），所以本轮**不可批准**，
+但它不是被驳回：它把队列里那条 A322 提案重新采样了一遍，把 13 个探针扩到 **20 个**（每个「文档行 × 被引目标 × 期望标识符」一个），
+今天树上 **7 个指针已经指错、13 个仍在位**，多出来的那个是 doc 第 27 行——它把「ledger 没有 `pushed` 字段、要留痕就写 `notes`」
+指向 `CYCLE_RUNBOOK.md:163`（那行是「- 报告失败原因。」），真话在 186-187 行。
+为什么现有两道门都看不见：A54（`check_evidence.py:6175` 起）自己写明「只读行数，判断不了被引的那行是否还*说*着这句话」，
+A116（`check_evidence.py:29093` 起）只要求行存在，所以文档里 17 条引用**全部解析成功且全部在文件内**，PASS 是构造出来的。
+其余六个漂移照旧复现：`cycle_guard.py:310`（`branch` 在 412/423 才发出）、`prelease_publish.py:379`（`unfrozen_bundles` 在 1194）、
+`record_ledger.py:326`（5 个 `--decision` 取值在 553，被 doc 31/32 两行共用）、`check_accuracy.py:156-161`（判定在 172）、
+`linear.py:58`（那是 `return None` 的反分支，`_BMM_PANELS` 在 38）。预测落地上限：WARNINGS 532 → 539、ERRORS 仍 0、基线文件逐字节不变。
+本轮**不落**的理由是程序而非价值：新增一条 WARN 臂必须在**合并后的干净树**上重新核对整个档案的告警计数，
+而本轮在自身审计之后已没有余量做这件事；作为下一窗口的头号候选排队（顺位与 p7、p8 并列，按「改客户端可见行为 > 改文档 > 加检查」排）。
+
+**G. 记账更正。** 本轮 filed 从 7 条改为 **8 条**，`benchmarks/results/gates/141730/proposals.json` 重生成并重新发布；
+`decision=rejected` / `kind=no_gate` / `perf_index=null` / 版本未动，这些都不变（没有任何 accepted 单元，迟到 lane 也不改变这一点）。

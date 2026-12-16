@@ -243,6 +243,38 @@ def _refuse_unsupported_tools(body) -> None:
         )
 
 
+def _refuse_unsupported_logit_bias(body) -> None:
+    """Refuse a non-empty ``logit_bias`` instead of answering 200 without it.
+
+    ``logit_bias`` is not a quality knob: it is a hard constraint on the next
+    token's distribution (a ``-100`` entry is a veto, a ``+100`` entry a hard
+    preference).  This server has no logits processor at all -- the field is
+    absent from ``_build_sampling_params`` and the string does not appear
+    anywhere else in ``mini_vllm`` -- so a bias is absorbed by
+    ``extra="allow"`` and dropped.  Measured on the tiny fixture before the
+    fix: banning the token the model actually emits (``{"62": -100.0}``) still
+    returned that token as ``choices[0].text``, with the body byte-identical
+    to the same request sent without a bias and ``finish_reason="length"``, so
+    the caller cannot even infer that its veto was skipped.  An
+    out-of-vocabulary or negative id behaves the same way, while the *same*
+    client mistake in ``stop_token_ids`` is already a typed 400
+    (``_refuse_unreachable_stop_ids``), which is the precedent this follows.
+
+    Declaring the field on the request models takes it out of the
+    unknown-extra set (``extra="allow"`` stays untouched for every other
+    parameter); ``None`` and ``{}`` are falsy and keep today's byte-identical
+    200, because an SDK can send an empty map merely because the parameter was
+    touched.  Called above the ``stream`` branch: a check inside the event
+    generator can only ever produce a 200.
+    """
+    if body.logit_bias:
+        raise HTTPException(
+            status_code=400,
+            detail="logit_bias is not supported: this server has no logits processor, so the "
+                   "completion is generated unconstrained and a biased-away token can still be returned",
+        )
+
+
 def _unauthorized(detail: str = "invalid or missing API key") -> JSONResponse:
     return JSONResponse(
         status_code=401,
@@ -608,6 +640,7 @@ def create_app(
     async def create_completion(body: CompletionRequest):
         _refuse_unsupported_echo(body)
         _refuse_unsupported_suffix(body)
+        _refuse_unsupported_logit_bias(body)
         prompts = _normalize_prompts(body.prompt)
         if not prompts:
             raise HTTPException(status_code=400, detail="prompt must not be empty")
@@ -786,6 +819,7 @@ def create_app(
     @app.post("/v1/chat/completions")
     async def create_chat_completion(body: ChatCompletionRequest):
         _refuse_unsupported_tools(body)
+        _refuse_unsupported_logit_bias(body)
         if not body.messages:
             raise HTTPException(status_code=400, detail="messages must not be empty")
 

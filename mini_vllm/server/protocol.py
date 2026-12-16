@@ -34,6 +34,11 @@ class CompletionRequest(BaseModel):
     # silently swallowed by ``extra="allow"`` (see ``_refuse_unsupported_suffix``).
     # It is never acted on: this server does not implement fill-in-the-middle.
     suffix: str | list[str] | None = None
+    # Declared only so that a non-empty ``logit_bias`` can be *refused* rather
+    # than silently swallowed by ``extra="allow"`` (see
+    # ``_refuse_unsupported_logit_bias``).  It is never acted on: this server has
+    # no logits processor, so no bias can be honoured.
+    logit_bias: dict[str, float] | None = None
 
     model_config = _LENIENT
 
@@ -95,6 +100,10 @@ class ChatCompletionRequest(BaseModel):
     parallel_tool_calls: bool | None = None
     functions: list[dict[str, Any]] | None = None
     function_call: Any = None
+    # Declared only so that a non-empty ``logit_bias`` can be *refused* rather
+    # than silently swallowed by ``extra="allow"`` (see
+    # ``_refuse_unsupported_logit_bias``); same contract as the completion model.
+    logit_bias: dict[str, float] | None = None
 
     model_config = _LENIENT
 
