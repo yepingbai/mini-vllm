@@ -1,0 +1,41 @@
+{
+ "cycle": "100829",
+ "base_sha": "95232118eec702b38770cc899fe82a3aa8cf59ee",
+ "approved": {
+  "id": "100829-l7-evidence-tl-approval-filing",
+  "proposal_id": "100829-l7-evidence-tl-approval-filing",
+  "lane": "evidence / governance",
+  "cycle": "100829",
+  "tl_approval": "APPROVED:100829-l7-evidence-tl-approval-filing",
+  "why": "Approved lane 7 over three other viable units and four abstentions, on a written commitment rather than on a fresh defect. (1) 085252 recorded, in its own section, that this arm '必须 在下一轮清掉，否则 「总是下轮再做」本身就是一种账' -- it had already been deferred three cycles on the standing excuse that the archive shows zero hits while a reachable defect existed elsewhere. Deferring it a fourth time would itself be the finding. (2) The unit is small and honest: one read-only arm inserted between A17 and A18, one counter, one test module, no timed byte touched, and its archive reading is measured rather than promised -- 1,016 APPROVED rows considered, 325 bindable, 325 matched, 0 unfiled (the same 325 the lane reported independently). (3) Its teeth are visible only in tests, and that is stated in the arm's docstring and in this cycle's runbook section instead of being sold as a repair: nothing in the shipped archive violates it, so the honest verdict for the round is still 'rejected' with an unmeasured perf_index. (4) The alternatives: lane 6 (Sequence accepting bool prompt token ids while sampling_params.py:183 claims it refuses them) is a real, falsifiable defect and is the queue head for next round; lane 8 (DetokenizeRequest.tokens lax ints) is real but detokenize-only; lane 5 (median -> mean in the gate estimator) would change the statistic the whole 1,249-row archive was scored with, which is a human decision, not a cycle's; lanes 1-4 abstained with arithmetic ceilings of 1.0004 / 1.0266 / 1.0043 / 1.0021, all below 1.03.",
+  "changed_files_expected": [
+   "scripts/check_evidence.py",
+   "tests/test_check_evidence_proposal_filing.py"
+  ]
+ },
+ "tl_approval": "APPROVED:100829-l7-evidence-tl-approval-filing",
+ "one_variable": "whether a ledger row's tl_approval field is read at all: the row states APPROVED:<proposal id> as the receipt for the one construction the TL approved, and until this round no arm compared that id with the ids the cycle's proposals.json actually files, so the sentence 'the TL approved X' was unfalsifiable; the new arm binds every APPROVED row to its own cycle's archive, counting a cycle with no proposals.json apart instead of accusing it",
+ "lanes": 8,
+ "filed": 8,
+ "viable": [
+  "100829-l5-median-to-mean",
+  "100829-l6-seq-bool-token-id",
+  "100829-l7-evidence-tl-approval-filing",
+  "100829-l8-detok-tokens-strictint"
+ ],
+ "abstained": [
+  "100829-l1-sched-abstain",
+  "100829-l2-attn-ceiling",
+  "100829-l3-null-arithmetic",
+  "100829-l4-pool-ceiling-arith"
+ ],
+ "rejected": {
+  "100829-l1-sched-abstain": "abstained by arithmetic: the whole scheduling lane is 0.044 ms of a 99.69 ms step, ceiling 1.0004, 66x short",
+  "100829-l2-attn-ceiling": "abstained by division: 1.03 needs 8.46 ms, more than the entire 7.56-7.97 ms attention+KV block, so 100% elimination reads 1.0266",
+  "100829-l3-null-arithmetic": "abstained by arithmetic: resident packed weights save 7.58 ms and cost +2.38 GB, all levers together 8.85 ms against the 9.24 ms needed",
+  "100829-l4-pool-ceiling-arith": "abstained by arithmetic: allocation+metadata is 0.207 ms of a ~99.5 ms step, ceiling 1.0021, 14.4x short",
+  "100829-l5-median-to-mean": "carried (queue head after lane 6): it would change the statistic the whole archive was scored with, and needs a re-score of every archived gate row plus a human decision on the estimator, not a single-cycle edit",
+  "100829-l6-seq-bool-token-id": "carried (next round's queue head): a real defect -- bool is an Integral subclass, so Sequence([True]) is accepted while sampling_params.py:183 says it is refused -- but this round spends its one variable on the standing governance debt",
+  "100829-l8-detok-tokens-strictint": "carried: real lax-int coercion on the detokenize route only, and a second schema change in a round whose approved unit touches no request path"
+ }
+}

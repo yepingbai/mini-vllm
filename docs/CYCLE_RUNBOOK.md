@@ -43215,3 +43215,96 @@ A319 的 `measurement_only_change` 这一轮**不申领**：它只授权 `benchm
 #### 7.420.H 时间盒披露
 
 锁在 **13:58** 前后取得（TTL 30 分钟，全程 heartbeat），这一轮同样**跑过了 10 分钟的时间盒**：超出的是整轮套件 + publish + 文档组 + 审计。套件那一段里**没有**并行跑任何门禁或微基准。**没有为了塞进时间盒而跳过任何一步**：红面是先冻结 HEAD 的 `llm_engine.py` 实跑出 5 failed 再换回；`timed_path_untouched=false` 是对着 `GATE_TIMED_ROOTS` 和 `git diff` 现看的；`changed_files` 是四次落盘之后现算的。
+
+### 7.421 cycle 100829（no_gate：账本行引用的 `tl_approval` 从来没被对账过 —— A322 落地）
+
+轮次号 `100829`，分支 `bench-dev-improved-100829-agent1`，base `95232118eec702b38770cc899fe82a3aa8cf59ee`（`prerelease`）。裁决 **`rejected`**（`no_gate` 约定：`perf_index 1.0` = **未测量**，不是「持平」；`failure_reasons: []`；`b8_tok_s` 复述 v011 冻结档，本轮零计时用例；`ver=-`），`main` 未动（仍在 `882232ae`）。八条车道全部返回：四条性能车道用**算术**把自己关死（1.0004 / 1.0258–1.0266 / ~1.0043 / 1.0021），三条交了可行的读侧单位，一条（l7，上一轮写下的队列头）是本轮批准的唯一一条。
+
+#### 7.421.A 这一轮唯一变量：账本引用的那个批准 id，到底有没有落在当轮 `proposals.json` 里
+
+**「一条账本行的 `tl_approval` 字段是否被任何 arm 真正读过？」** 改法只加一条只读臂，落在一处新增函数上：`scripts/check_evidence.py:2151` 的 `check_ledger_proposal_filing()`（`+120/-1`，其中 1 行删除是 `run()` 的参数表尾），外加 `tests/test_check_evidence_proposal_filing.py`（145 行、14 支用例）。判据是三句话：
+
+1. 从账本行里取 `APPROVED:<id>` 的 `<id>`——非 `APPROVED:` 开头的、空串、`none`、`-` 一律**不指控**（它们不是 id 形式的陈述）；
+2. 从**该行自己 cycle** 的 `benchmarks/results/gates/<cycle>/proposals.json` 里收割所有被归档的 id：裸字符串直接收，列表递归，字典的值递归，并且 `id`/`proposal_id`/`proposed_id` 这三个键的值哪怕是全树唯一副本也收；
+3. 收不到任何 id（文件不存在、解析失败、一份 id 都没有）时**只计入「不可绑定」这一格**，不说人话；能绑定而 `<id>` 不在其中，`decision == "accepted"` 记 **ERROR**（`A322-approval-unfiled`），`rejected` 记 **WARN**——因为一行已合并的 accepted 行把 `perf_index` 乘进了发布链，而它的批准在当轮归档里找不到，是账本身份的问题；一行 rejected 行找不到，可能只是那一轮的提案目录没被保留。
+
+在这个字段被读之前，`grep -n tl_approval scripts/*.py` 只找到**写侧**：`scripts/record_ledger.py:630` 把它抄进行里，`:594` 把 `G0_scope` 算成 `bool(...)`，而 `:282` 的 `approval_format_error()` 只查**形状**（是否等于 `APPROVED:<该行自己的 proposal_id>`）。读侧四条臂读的都是**别的字段**：A17 拿行里的 `proposal_id` 去对当轮 `proposals_decision.json` 的 `approved.id`（`scripts/check_evidence.py:2052`，且 339 行因该文件不存在而不可绑定），A108 要求 decision 的 `approved` 属于 `filed` 且等于行的 `proposal_id`（`:11469`），A18 只在**同一个 gate 目录内**把 decision 与产物对账（`:2233`），A19 只读 `approved.landed.files`。于是 `tl_approval` 这串字符本身**没有任何读者**：「批准了 X」在 1,250 行账本里是不可证伪的，写 `APPROVED:anything`（只要等于自己的 proposal_id）与写一个真被归档的 id，在摘要里逐字相同。A322 补的是这一句与**当轮 `proposals.json`**之间的那一次对账，一行 summary 落在 `scripts/check_evidence.py:32374`：`filing: N APPROVED row(s) considered, M bindable ..., K named there, U unfiled`。
+
+#### 7.421.B 这条是**守卫**而不是修复：今天的档案是 0
+
+在**本轮的最终字节**上跑全文审计，A322 读到的是 ``filing: 1017 APPROVED row(s) considered, 326 bindable to a proposals.json, 326 named there, 0 unfiled``——其中第 326 个可绑定行就是本轮自己这一行（它引用的 `100829-l7-evidence-tl-approval-filing` 落在本轮的 `proposals.json` 里），纯历史档案是 1,016 / 325 / 325 / 0。也就是说这条臂在真实档案上今天**一条都没抓到**，它的牙齿只由 14 支测试证明。这一点必须写清楚，不能把「加了检查」说成「修了缺陷」：
+
+- 1,016 条 `APPROVED:` 行里，只有 **325** 条能绑定到当轮归档的 `proposals.json`；剩下的 691 条是更早的年月，那一轮的提案目录根本没进树（或被清理过），A322 对它们保持沉默并把它们数进「不可绑定」，**不**把它们写成 691 条告警——那会把一个形状问题伪装成 691 个缺陷；
+- 325 条能绑定且全部命中，所以 `unfiled = 0`。**没有**任何一条历史行被这条臂改红。
+
+第二个必须披露的形状决定：**收割器为什么不能只读 `filed`**。325 份影射文件里，**219** 份把 id 放在 `proposals.json` 的**顶层列表**（`[...]`，没有 `filed` 键），31 份有 `filed` 字符串列表，其余 75 份是别的形状（对象、`approved` 对象、按 lane 键的字典），**0** 份是单纯的 `filed` 字典。只读 `filed` 字符串列表的话，**297/325（91.4%）**的行会「收不到 id」→ 按第 3 条它们会被算成不可绑定而**放过**，等于这条臂只覆盖 8.6% 的档案；如果反过来把「收不到」当成「未归档」，它会当场诬告 297 行。两种错法都比不写这条臂更坏，所以收割器按字符串递归收，并且**故意**收 `id`/`proposal_id`/`proposed_id` 这三个键的独立副本（真实形状里有提案对象只写 `{"id": ...}`，没有外包一层 `filed`）。这条边界写进 docstring，也写在这里，因为它是「为什么这 14 支测试比今天的 0 更重要」的答案。
+
+#### 7.421.C 14 支测试钉的是绑定语义，不是今天的读数
+
+`tests/test_check_evidence_proposal_filing.py`（145 行）：
+
+1. 顶层 id 列表能绑（`test_a_top_level_id_list_binds`）；
+2. 提案对象的 `id` 能绑、`proposal_id` 也能绑（两支，`test_..._object_id_binds` / `test_..._object_proposal_id_binds`）；
+3. 按 lane 键的字典能绑（`test_a_lane_keyed_dict_binds`）；
+4. **accepted + 未归档 = ERROR**，且消息里同时出现被引用的 id 与 `gates/<cyc>/proposals.json`（`test_an_accepted_row_citing_an_unfiled_id_is_an_error`）；
+5. **rejected + 未归档 = WARN**（`test_a_rejected_row_citing_an_unfiled_id_is_a_warn`）；
+6. 没有归档文件 → 计入不可绑定、**不**指控（`test_a_cycle_without_proposals_json_is_counted_not_accused`）；
+7. `APPROVED:none` 跳过（`test_an_approved_none_is_not_an_id_claim`）；
+8. 散文式的批准（`APPROVED by the TL`）跳过（`test_free_text_approvals_are_not_id_claims`）；
+9. cycle 缺省时回落到文件名（`test_the_cycle_falls_back_to_the_file_name`）；
+10. 四格计数器被清零而不是累加（`test_the_counters_are_zeroed_before_a_scan`）；
+11. 读不动的行留给完整性那条臂、这里不二次指控（`test_an_unreadable_row_is_left_to_the_integrity_arm`）；
+12. 在**真实档案**上做宽容断言：`rep == []`、`counts[1] == counts[2]`、`counts[3] == 0`——账本每轮追加都不会把它变红，但它会在「有一行未归档」时立刻红。
+
+红面是实跑过的：这套源码没有 `check_ledger_proposal_filing` 时，14 支里 13 支因为 `AttributeError` 直接失败（第 9 支的回落逻辑在老源码里无处可跑），打上补丁后 **14 passed**；A 系列元测试（id 发射/归属/独立性/可报告/测试绑定/声明）与本轮新文件合跑 **200 passed**。
+
+#### 7.421.D 八条车道：为什么批「批准 id 对账」而不是另外三条可行的
+
+8/8 返回，四条性能车道**自己**把自己关死（数字全部是上界，不是收益）：
+
+1. **调度/批处理（弃权）**：主机侧上限仍是 0.044 ms/step ⇒ 1.0004，离 3% 差 66 倍，且在 A/A 空档（0.97–1.03）里。
+2. **注意力/KV（弃权）**：整块免费也只有 1.0258–1.0266，而把零化真正摘掉需要 8.46 ms > 该块实测 7.56–7.97 ms——算术上不可能。
+3. **线性/GEMM（弃权）**：b8 线性 71.5/99.69 ms 已在平台 93–104%；打包权重只省 7.58 ms 却 +2.38 GB；reshape 1.27 ms；全部杠杆加起来 8.85 ms < 需要的 9.24 ms ⇒ ~1.0043。
+4. **内存/KV 池（弃权）**：整块分配 0.207 ms/step ⇒ 1.0021，差 14.4 倍。
+5. **方法学（可行未批）**：`scripts/run_gate.py` 的估计量从「四轮中位」改成「全部样本池化均值」能把 SE 从 1.21 pp 压到 0.97 pp、P(pass|+3%) 从 0.536 抬到 0.545、所需轮数 347 → ~218。这是**门禁口径的变更**，需要人拍，不是一轮能单方面改的；记进队列。
+6. **正确性（可行未批，队列头）**：`mini_vllm/engine/sequence.py:42` 用裸 `isinstance(token, numbers.Integral)`，而 `bool` 是 `int` 的子类，所以 `Sequence([True, False])` 被当成两个 prompt id（`1`、`0`）收下；而 `mini_vllm/sampling_params.py:182-184` 的注释把 `Sequence.__init__` 举成「同一条教义」的例子（它自己 `:194` 对 stop id 先判 `isinstance(entry, bool)`），这一句在当前实现上是假的。这一条是下一轮的第一顺位。
+7. **证据/治理（本轮批准）**：见 7.421.A–C。
+8. **协议（可行未批）**：`mini_vllm/server/protocol.py:93` 的 `DetokenizeRequest.tokens` 仍是宽松 `list[int]`，`[true, false]` 会被 pydantic 收成 `[1, 0]`；同一棵树上 `stop_token_ids` 已经在 085252 收紧了，这是同一族里**最后**一个没收紧的入口。
+
+**为什么批第 7 条**：它是 085252 分支上 §7.422 亲手写下的承诺——那一节的原话是「A322 臂……已连续三轮被推迟……这一条**必须**在下一轮清掉，否则『总是下轮再做』本身就是一种账」。这一轮就是下一轮。第 6、8 条都是**行为**变更，都要动引擎/协议；第 5 条要人决定门禁口径；1–4 条按自己的算术全部够不到 3%。把唯一变量花在一条「零测量效果、但让 1,246 行账本的批准第一次可证伪」的守卫上，是这一轮唯一一个承诺问题而不是选择问题。
+
+#### 7.421.E 为什么 `timed_path_untouched` 写 `true`（与上一轮的 `false` 相反）
+
+`GATE_TIMED_ROOTS` 是 `mini_vllm`、`benchmarks/bench_gate.py`、`scripts/run_gate.py`、`benchmarks/golden`；`scripts/check_evidence.py` 与 `tests/` **不在**里面。本轮 authored 的 2 个路径与计时 tuple 的交集为空，`authored ∪ regenerated`（19 条）与 tuple 逐条前缀匹配的交集也为空——所以 `timed_path_untouched: true` 是**真话**，而 A243 会拿这句话与 `perf_index` 对账（写 `true` 就必须写 `1.0`，写别的会被它红）。见证件是 `benchmarks/results/gates/100829/timed_path_proof.json`：`timed_path_intersection: []`、`changed_paths_vs_timed_tuple: []`、`authored_plus_regenerated_vs_timed_tuple: []`、`benchmarks/bench_gate.py` 的 sha256 仍是 `662ccd3e...`（与冻结值逐字节相同）、`numstat` 为 `+120/-1` 与 `+145/-0`。
+
+A319 的 `measurement_only_change` 这一轮**不申领**：它只授权 `benchmarks/bench_cpu.py`，本轮动的是检查器与测试。诚实形态就是 `timed_path_untouched=true` + 见证件，再加一句 `gate_would_be_blind`：**就算起门禁也测不到本轮任何一行**。
+
+#### 7.421.F 这一轮**没做**什么
+
+- **没跑门禁、没重跑任何 benchmark 层**：`perf_index` 是**未测量**，不是「持平」；`b8_tok_s` 的 `78.76` 是 v011 的 `cases.decode_b8 = 78.7643590802359`（`benchmarks/results/versions/v011/manifest.json`），本轮零计时用例。上一轮（085252，rejected）自己的 draw 读到 81.019，那个数**不是**本轮的测量值，也不被本轮继承。
+- **没有 `ver`**：没有 accepted 行，也没有新版本快照，`ver=-`。
+- **没有碰 `main`**：`main` 仍在 `882232ae`。
+- **没有修写侧**：`scripts/record_ledger.py` 仍只查 `tl_approval` 的**形状**（`approval_format_error()`，等于该行自己的 `proposal_id`），不查这个 id 是否真的被当轮归档——写侧是下一轮的一个候选，本轮只让它从「不可见」变成「可见」。
+- **顺带更正了一句被本轮证伪的注释**：`scripts/record_ledger.py:288` 原话是「nothing downstream re-reads the field」，本轮之后这句成了假话，所以在同一段里补了 4 行，写明 A322 现在读它、以及它读的仍**不是**写侧那个绑定（写侧绑的是行自己的 `proposal_id`，A322 绑的是当轮归档）。只改注释，谓词一行没动。
+- **没有对账 `tl_approval` 的语义**：A322 只问「这个 id 在不在这轮的归档里」，不问「这轮的 TL 到底批准了什么」——后者需要读 `proposals_decision.json` 的 `why`，是语义而不是身份，本轮不做。
+- **6、8 两条队列单位一行没动**：`Sequence` 的 bool prompt id 与 `DetokenizeRequest.tokens` 的宽松 int 都记进 `deferred_findings`。
+
+#### 7.421.G 最终字节上的套件、文档组与审计
+
+- 整轮套件（跑的时候本轮的门禁件**不在树上**）：``5160 passed, 1 xfailed, 1 warning in 1370.15s (0:22:50)``，`0 failed`、`0 errors`。
+- 文档组：****89 passed**（跑在最终 runbook 字节上，只钉通过数）**（最后一次 publish 之后）。
+- 审计：最终字节上 ``ERRORS: 0 (0 baselined, 0 new); WARNINGS: 529; RESULT: PASS``，日志里 `100829` 出现 **0** 次；`scripts/evidence_baseline.json` 一个字节没动。这次审计跑在**除本节这几个读数外**的最终字节上（读数回填之前那一版），回填之后再跑一次，`ERRORS`/`WARNINGS`/`RESULT` 三行与本行逐字相同。
+- 告警总数与上一轮（529）的关系：与上一轮**相同**（529）：本轮新增的五个门禁件、一行账本与这一节 runbook 没有引入任何新告警。但第一次全文审计（A169 之前的状态）读到的是 **530**，多出的那一条 `A169-gate-dir-copy-pairing` 是**本轮自己造出来的**：`no_gate.json` 与 `proposals_decision.json` 的 `one_variable` 两份拷贝措辞不同，而 A169 兜的正是「同一份裁决被写了两次、两次没人对过」。把两份拷贝改成逐字相同之后回到 529——这条不是历史债，是本轮的自伤，记在 7.421.H。。
+- `changed_files` 登记 **19** 条，由 `git diff --name-status <base>` 加 `git ls-files --others` 现算（四个门禁件都落盘之后才算）。
+
+#### 7.421.H 时间盒披露与三处自伤
+
+锁在 **10:08:29** 取得（TTL 30 分钟，全程 heartbeat），这一轮同样**跑过了 10 分钟的时间盒**：超出的是整轮套件（22 分 50 秒）+ publish + 文档组 + 审计（三次）。套件那一段里**没有**并行跑任何门禁或微基准——本轮本来就不起门禁。**没有为了塞进时间盒而跳过任何一步**。
+
+三处自伤，按发生顺序：
+
+1. **`one_variable` 两份拷贝不一致**（A169，`WARNINGS 529 → 530`）：`no_gate.json` 与 `proposals_decision.json` 各写了一遍这个字段，我从两份不同的草稿里抄了两段措辞不同的句子，第一次全文审计当场抓到。改法是把两份改成逐字相同（`proposals_decision.json` 采用 `no_gate.json` 的那一段），第二次审计回到 529。教训：A169 的存在本身就是「同一份裁决被写两次」的解药，我却在同一轮里又制造了一次。
+2. **`scripts/record_ledger.py:288` 的注释被本轮证伪**：原话是「nothing downstream re-reads the field」，A322 之后成了假话。没有把它留成一句假注释，也没有偷偷改掉：在施工提交之后单开一个**只改注释**的提交（`16cc3a63`，`+5/-1`），并在 7.421.F 记明。
+3. **套件跑在门禁件落盘之前**：`benchmarks/results/gates/100829/` 当时只有 `proposals.json` 与 `proposals_decision.json`，没有 `no_gate.json`——这是 A6 要求的顺序（先跑套件、再落盘记录），不是疏漏；`pytest.json` 的 `note` 也这么写。代价是套件那 22 分 50 秒的字节里不包含本节与 `no_gate.json`，所以决定性证据是最终字节上的全文审计，不是套件。
+
+另外披露两个**没有**做的事：没有为了凑「八条车道都可行」而重写任何一份 worker 提案（l1–l4 的弃权是它们自己的算术，提案原样归档）；没有把 l5（估计量从池化中位改成池化均值）当成本轮的施工——那会改掉门禁自己的定义，需要人拍，所以它写了「可行」但没批。

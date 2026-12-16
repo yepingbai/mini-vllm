@@ -1,0 +1,197 @@
+{
+ "cycle": "100829",
+ "base_sha": "95232118eec702b38770cc899fe82a3aa8cf59ee",
+ "lanes": 8,
+ "approved_id": "100829-l7-evidence-tl-approval-filing",
+ "proposals": [
+  {
+   "proposal_id": "100829-l1-sched-abstain",
+   "lane": "scheduling / batching",
+   "class": "abstain / arithmetic ceiling",
+   "one_variable": "max_num_seqs (scheduling admission width; representative of the whole scheduler surface incl. max_num_batched_tokens, kvcache_block_size, the prefill-streak guard)",
+   "ceiling": "1.0004 even if 100% of scheduling cost is deleted",
+   "viable": false,
+   "abstain_reason": "Ceiling arithmetic: deleting 100% of the scheduling-owned host cost gives 1.0004 < 1.03; a 3% gain needs 2.90 ms while the whole lane is 0.044 ms (66x).",
+   "finding": "The entire scheduling-owned host budget is 0.044 ms of a 99.69 ms b8 step, i.e. 0.044/99.69 = 0.0441% -> index 1.0004. The gap to 1.03 is 2.856 ms, about 66x the whole lane. Widening or narrowing the batch changes KV pressure and preemption, not host cost, and can regress step time; there is no scheduling variable that is both numerics-identical and worth 3%.",
+   "evidence": [
+    "mini_vllm/engine/scheduler.py:76-179",
+    "mini_vllm/config.py:36-44",
+    "mini_vllm/engine/llm_engine.py:147-161",
+    "known anchor: b8 step 99.69 ms, scheduling host cost 0.044 ms/step"
+   ],
+   "files": [
+    "mini_vllm/engine/scheduler.py:76-179",
+    "mini_vllm/config.py:36-44"
+   ],
+   "expected_effect": "Upper bound 0.044/99.69 = 1.0004; shortfall 2.856 ms (~66x).",
+   "risk": "Widening/narrowing the batch changes KV pressure and preemption, not host cost; can regress step time.",
+   "test_plan": "No run needed: arithmetic bound. If forced, A/B max_num_seqs at b8 tracing schedule_ms vs step_ms; expect < 0.05% step delta."
+  },
+  {
+   "proposal_id": "100829-l2-attn-ceiling",
+   "lane": "attention / KV cache",
+   "class": "abstain / arithmetic ceiling",
+   "one_variable": "attention + KV work (all of it)",
+   "ceiling": "1.0258-1.0266 even at zero cost",
+   "viable": false,
+   "abstain_reason": "Division: 1.03 requires an 8.46 ms saving, which exceeds the whole 7.56-7.97 ms attention+KV block; even 100% elimination gives 1.0258-1.0266.",
+   "finding": "The b8 step is 99.69 ms; 3% of it is 2.99 ms, and the required saving against the 96.6 ms remainder is 8.46 ms. The entire attention+KV block measures 7.56-7.97 ms, so even deleting it completely reads 1.0258-1.0266 -- short of the bar. The largest numerics-identical residual (a legal 4->2 KV store) is 1.0-1.4 ms, i.e. ~1.010, a strict subset of the same block. No candidate in this lane can satisfy 1.03 within the block that owns it.",
+   "evidence": [
+    "8.46 ms needed",
+    "7.56-7.97 ms block",
+    "1.0258-1.0266 at 100% zeroing",
+    "legal 4->2 KV store 1.0-1.4 ms -> ~1.010"
+   ],
+   "files": [
+    "mini_vllm/layers/attention.py",
+    "mini_vllm/engine/block_manager.py"
+   ],
+   "expected_effect": "Needed 8.46 ms vs whole block 7.56-7.97 ms; zeroing 100% gives only index 1.0258-1.0266.",
+   "risk": "none-vs-numerics; the ceiling is structural",
+   "test_plan": "none; no candidate can satisfy 1.03 within this lane"
+  },
+  {
+   "proposal_id": "100829-l3-null-arithmetic",
+   "lane": "linear / GEMM",
+   "class": "arithmetic no-go",
+   "one_variable": "resident_packed_weights",
+   "ceiling": "1.0 + 7.58/99.69 ~ 1.0043 at best",
+   "viable": false,
+   "abstain_reason": "Best single lever is 7.58 ms against the 9.24 ms a 3% gain needs; all levers together (packed + reshape) reach 8.85 ms and still fall short.",
+   "finding": "b8 linear work is 71.5/99.69 ms and already runs at 93-104% of the platform's panel-bmm plateau (M=8 peak 139.2 GFLOP/s over the 2.38 GB weight set), so the only lever left is moving bytes, not maths. Resident packed weights save 7.58 ms but cost +2.38 GB RSS; removing the panel transpose/reshape copy saves 1.27 ms; both together are 8.85 ms against the 9.24 ms that 1.03 requires. The lane therefore has no candidate, and a memory blow-up with no gate clearance is not a trade worth making.",
+   "evidence": [
+    "benchmarks/results/gates/071007/b8_breakdown.py: M=8 peak 139.2 GFLOP/s, 2.38 GB weights",
+    "benchmarks/results/gates/071007/b8_gemm_ceiling.py: GEMM 93-100% of the panel-bmm plateau",
+    "mini_vllm/layers/linear.py: panel bmm then a transpose/reshape copy"
+   ],
+   "files": [
+    "mini_vllm/layers/linear.py",
+    "benchmarks/results/gates/071007/b8_breakdown.py",
+    "benchmarks/results/gates/071007/b8_gemm_ceiling.py"
+   ],
+   "expected_effect": "-7.58 ms max for packed weights; +2.38 GB RSS. Reshape -1.27 ms; packed+reshape 8.85 ms < 9.24 ms.",
+   "risk": "Memory blow-up with no gate clearance; GEMM already at 93-104% of platform.",
+   "test_plan": "None: arithmetic excludes it. If forced, a b8 A/B of packed weights with RSS."
+  },
+  {
+   "proposal_id": "100829-l4-pool-ceiling-arith",
+   "lane": "memory / KV pool",
+   "class": "arithmetic ceiling",
+   "one_variable": "none -- lane-wide upper bound (free-list pop/append, block hash/refcount metadata, prefix-cache lookup)",
+   "ceiling": "1.0021",
+   "viable": false,
+   "abstain_reason": "Arithmetic: lane ceiling index 1.0021 < 1.03; per-step allocation + metadata is already known at 0.207 ms (b8) / 0.155 ms (b1).",
+   "finding": "The whole allocation/metadata lane is 0.207 ms of a ~99.5 ms step (0.208%), so even reducing allocation and metadata to zero yields 1.0021. A 3% gain needs 2.99 ms, a 2.78 ms gap that is ~14.4x the entire lane. block_manager's free-list operations are O(1) deque pop/append and there is no per-step O(n) allocation path to remove, so any claimed 1.03 from this lane is a measurement artefact.",
+   "evidence": [
+    "known: 0.207 ms b8, 0.155 ms b1, 0.208% of step, ceiling 1.0021",
+    "3% needs 2.99 ms; gap 2.78 ms ~ 14.4x lane cost",
+    "block_manager free-list ops are O(1) deque pop/append; no per-step O(n) alloc path to remove"
+   ],
+   "files": [
+    "mini_vllm/engine/block_manager.py:114-138",
+    "mini_vllm/engine/block_manager.py:163-190",
+    "mini_vllm/engine/scheduler.py"
+   ],
+   "expected_effect": "max +0.21% (<= 0.207 ms); 3% requires 2.99 ms = 14.4x the whole lane",
+   "risk": "none measured; any claimed 1.03 is a measurement artefact",
+   "test_plan": "not applicable -- no candidate variable; amortizing allocation out of the step entirely is impossible"
+  },
+  {
+   "proposal_id": "100829-l5-median-to-mean",
+   "lane": "benchmark methodology",
+   "class": "estimator efficiency (noise reduction, not threshold)",
+   "one_variable": "decide()/CONSISTENCY_RULE: median of per-round perf_index -> fmean (or geomean)",
+   "viable": true,
+   "abstain_reason": "Reduces noise legitimately but the bar equals the true effect, so power is capped at Phi(bias/SE); reliability still needs ~218-347 rounds.",
+   "finding": "Per-round aggregation by median throws away ~20% efficiency (median SE ~ 1.25x mean SE), so averaging the same four rounds legitimately shrinks the estimator's SE without any extra compute: SE4 1.21 pp -> 0.97 pp and P(pass | +3%) = Phi(0.11/0.97) = 0.545 against 0.536, i.e. 80% power in ~218 rounds instead of 347 (-37% compute). It does not make the gate reliable and it is not a threshold change. The risk is real and is on the record: the archive A/A 0.9695 shows a heavy left tail and a mean is outlier-sensitive, so one bad round drags the index down where the median protected it.",
+   "evidence": [
+    "docs/ANALYSIS_GATE_POWER.md:11-15 (SD 0.0216, SE 0.0108)",
+    "docs/ANALYSIS_GATE_POWER.md:64-69 (median needs x1.56 rounds)",
+    "scripts/run_gate.py:418-421 (pooled geomean vs 1.03)",
+    "Phi(0.11/1.21) = 0.536 reproduces the 347-round figure; Phi(0.11/0.97) = 0.545"
+   ],
+   "files": [
+    "scripts/run_gate.py:44",
+    "scripts/run_gate.py:446"
+   ],
+   "expected_effect": "SE4 1.21 pp -> 0.97 pp; P(pass | +3%) = 0.545 vs 0.536; 80%-power rounds 347 -> ~218 (-37% compute); does NOT reach 'reliable'",
+   "risk": "the archive A/A 0.9695 shows a heavy left tail; a mean is outlier-sensitive, one bad round drags pi down (the median protected it)",
+   "test_plan": "Re-score the archived gate_comparison rows offline with both estimators; require the mean-based verdicts to match or improve the known null rows (no new runs)."
+  },
+  {
+   "proposal_id": "100829-l6-seq-bool-token-id",
+   "lane": "correctness / tests",
+   "class": "validation inconsistency (bool accepted as a prompt token id; the comment at sampling_params.py:183 is false)",
+   "one_variable": "the sequence.py:42 predicate: add 'or isinstance(token, bool)', mirroring _require_int (sampling_params.py:68)",
+   "viable": true,
+   "abstain_reason": "",
+   "finding": "Sequence.__init__ (sequence.py:42) tests bare isinstance(token, numbers.Integral); bool is an Integral subclass, so [True, False] is accepted and stored as bool token ids, while sampling_params.py:183-184 asserts that Sequence refuses bool ('bool refused'). Measured: bool_is_Integral True and Sequence([True, False]) stores token_ids [True, False] with types ['bool', 'bool']; the refusal message at :44 also omits the index, unlike its neighbours. The sibling stop_id path (_require_int, :68) already refuses bool, and sampling_params.py:194 refuses it for stop_token_ids, so one illegal value has two answers one layer apart -- and the comment claiming otherwise is what a reader is told.",
+   "evidence": [
+    "sequence.py:42 'if not isinstance(token, numbers.Integral)' -- python -c: bool_is_Integral True; Sequence([True,False]) accepted, token_ids [True,False], types ['bool','bool']",
+    "sequence.py:44 message omits the index (value + type only)",
+    "sampling_params.py:194 refuses bool for stop_token_ids; sampling_params.py:183-184 comment asserts Sequence refuses bool -- false",
+    "grep: no test or caller passes bool prompt ids; Sequence call sites are int literals (test_scheduler.py:214, test_scheduler_preempt_detach.py:51)"
+   ],
+   "files": [
+    "mini_vllm/engine/sequence.py:42-45",
+    "mini_vllm/sampling_params.py:183-198"
+   ],
+   "expected_effect": "Sequence([True]) raises ValueError('prompt token id True (bool) is not an integer'); the float path is unchanged; the sampling_params.py:183 comment becomes true.",
+   "risk": "Low: no caller passes bool ids (tests use ints only); a genuine 0/1 int prompt is unaffected because only the bool subclass is refused.",
+   "test_plan": "Red-first: test_sequence_prompt_bool.py::test_bool_prompt_id_refused -- Sequence([True]) and Sequence([2, False]) raise ValueError naming value/type; assert the message contains 'True' and 'bool'; a guard test that int ids 0/1 are still accepted; the existing float refusal still fires. Run before the fix to see 2 failures, then after to green."
+  },
+  {
+   "proposal_id": "100829-l7-evidence-tl-approval-filing",
+   "lane": "evidence / governance",
+   "class": "unread provenance field",
+   "one_variable": "parse 'APPROVED:<id>' out of tl_approval and require <id> among the ids gates/<run_id>/proposals.json files (string entries or dict id/proposal_id)",
+   "viable": false,
+   "abstain_reason": "Not a perf unit and not a live defect: a correct parse binds 325 of 325 rows and fires 0, so the arm adds teeth only against future rows. It is filed because the previous cycle recorded a written commitment to clear it rather than defer it a fourth time.",
+   "finding": "record_ledger.py:630 writes tl_approval into every row and no checker reads it (grep -c tl_approval scripts/check_evidence.py = 0 before this round): A17 binds proposal_id, A18 binds the decision record, and the ledger's own second statement of the approval is unread. The archive holds 1,020 APPROVED:<id> rows (plus 4 APPROVED:none, 79 empty and 146 free-text values that are not machine-bindable). Measured on the shipped archive with the string-tolerant parse: 1,016 APPROVED rows considered, 684 without a proposals.json, 325 bindable, 325 matched, 0 unfiled; a dict-only harvester instead fires 13 rows, all decision=rejected (WARN-only), because 219 of the 325 filing records are bare lists of ids rather than objects. So the arm is a guard for future rows, not a repair of a present defect.",
+   "evidence": {
+    "A322_unused": "max arm A319 (25 refs); A320/A321/A322/A323 = 0 occurrences in scripts/check_evidence.py",
+    "rows": 1249,
+    "APPROVED_form": 1013,
+    "no_proposals_json": 684,
+    "bindable": 325,
+    "would_fire": 0,
+    "strict_parse_fires": "13 (all rejected, WARN-only)",
+    "tl_approval_refs_in_checker": 0,
+    "anchors": "scripts/check_evidence.py:2052,2124,31218,32255-32257"
+   },
+   "files": [
+    "scripts/check_evidence.py:2052 (the A17 pattern to copy)",
+    "scripts/check_evidence.py:2126 (insert check_ledger_proposal_filing between A17 end :2124 and A18 :2127)",
+    "scripts/check_evidence.py:31219 (call after :31218)",
+    "scripts/check_evidence.py:30760/30971/31678/31982/32257 (counter parameter, reset, main init, pass-through, print)",
+    "scripts/check_evidence.py:2019 (A-code space)",
+    "scripts/evidence_baseline.json (the baseline fingerprint)"
+   ],
+   "expected_effect": "0 new findings: 325 bindable, 0 fires -> 529 WARN / 0 ERROR unchanged. ERROR only when decision=accepted, WARN otherwise.",
+   "risk": "Spec ambiguity: a dict-only harvester fires 13 rows (all rejected) that string-entry parsing clears; accepting arbitrary list strings also risks accidental id collisions. Adds a dependency on the 325 proposals.json shapes (219 lists, 11 dict variants).",
+   "test_plan": "8 cases: (1) a root list of strings binds; (2) a dict id binds; (3) a dict proposal_id binds; (4) no proposals.json is counted and silent; (5) APPROVED:none is skipped; (6) accepted + unfiled is an ERROR; (7) rejected + unfiled is a WARN; (8) a dict-of-lane proposals mapping (the 040355 shape) binds."
+  },
+  {
+   "proposal_id": "100829-l8-detok-tokens-strictint",
+   "lane": "server / schema",
+   "class": "lax-int coercion (id list)",
+   "one_variable": "DetokenizeRequest.tokens annotated list[int] -> list[StrictInt] (protocol.py:93)",
+   "viable": true,
+   "abstain_reason": "",
+   "finding": "DetokenizeRequest.tokens is list[int] under a lenient model, so JSON 5.0 and true are coerced to token ids 5 and 1 and decoded silently, while only non-integral floats (5.9) and out-of-vocab ints fail: the accept/reject line is arbitrary. Measured on the live model: [5] -> [5], [5.0] -> [5], ['5'] -> [5], [True] -> [1], [3, 4.0, True, '7'] -> [3, 4, 1, 7], [5.9] -> ValidationError. api_server.py:475 validates vocabulary bounds only after the coercion, so the lenient value is what gets bounded. The same laxness covers top_k 5.0->5, True->1, '5'->5 and max_tokens/n/min_tokens identically; counts and ids are different classes and are filed separately.",
+   "evidence": [
+    "DetokenizeRequest tokens=[5] -> [5]; [5.0] -> [5]; [5.9] -> ValidationError; ['5'] -> [5]; [True] -> [1]; [3,4.0,True,'7'] -> [3,4,1,7]",
+    "CompletionRequest top_k 5.0->5, True->1, '5'->5; max_tokens/n/min_tokens identical; model_config={'extra':'allow'}",
+    "mini_vllm/server/api_server.py:475 validates the vocabulary bounds only after the coercion"
+   ],
+   "files": [
+    "mini_vllm/server/protocol.py:91-95",
+    "mini_vllm/server/protocol.py:93",
+    "mini_vllm/server/api_server.py:475-490"
+   ],
+   "expected_effect": "5.0/true/'5' become 422 validation errors; integer lists unchanged.",
+   "risk": "StrictInt also rejects numeric strings ('5') that clients may send today; low blast radius, detokenize-only.",
+   "test_plan": "Red-first in tests/test_api_server_detokenize_bounds.py: tokens=[5.0] -> 4xx, tokens=[True] -> 4xx, tokens=[3,4] -> 200 unchanged; run, observe 2 failures, then apply StrictInt and rerun."
+  }
+ ]
+}

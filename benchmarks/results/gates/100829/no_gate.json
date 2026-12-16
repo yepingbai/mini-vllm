@@ -1,0 +1,115 @@
+{
+ "cycle": "100829",
+ "run_id": "100829",
+ "kind": "no_gate",
+ "branch": "bench-dev-improved-100829-agent1",
+ "base_sha": "95232118eec702b38770cc899fe82a3aa8cf59ee",
+ "main_touched": false,
+ "approved_proposal": "100829-l7-evidence-tl-approval-filing",
+ "one_variable": "whether a ledger row's tl_approval field is read at all: the row states APPROVED:<proposal id> as the receipt for the one construction the TL approved, and until this round no arm compared that id with the ids the cycle's proposals.json actually files, so the sentence 'the TL approved X' was unfalsifiable; the new arm binds every APPROVED row to its own cycle's archive, counting a cycle with no proposals.json apart instead of accusing it",
+ "decision": "rejected",
+ "passed": false,
+ "failure_reasons": [],
+ "perf_index": 1.0,
+ "b8_tok_s": 78.7643590802359,
+ "b8_basis": "carried, not measured: 78.7643590802359 is the frozen v011 level (benchmarks/results/versions/v011/manifest.json cases.decode_b8, row 033005). This round changed no engine file, no gate code and no golden case, so no timing case ran; 085252's own draw (81.019) belongs to that rejected round, not to this one.",
+ "reason": "A ledger row's tl_approval is read by no arm: record_ledger writes it (scripts/record_ledger.py:630) and only checks its shape at write time (:282 approval_format_error), while A17/A108/A18/A19 all reconcile other fields (proposal_id, approved.id, filed, landed.files). The new arm A322 (scripts/check_evidence.py:2151) binds the cited id to that cycle's proposals.json. Nothing was measured: no engine, gate, threshold or golden case changed and run_gate never started -- perf_index 1.0 here means NOT MEASURED, not parity.",
+ "changed_files": [
+  "benchmarks/ledger/100829.json",
+  "benchmarks/results/GATE_REGISTRY.md",
+  "benchmarks/results/PERF_TREND.md",
+  "benchmarks/results/dashboard/dashboard.json",
+  "benchmarks/results/dashboard/index.html",
+  "benchmarks/results/dashboard/ledger-index.json",
+  "benchmarks/results/dashboard/live-cycles-data.js",
+  "benchmarks/results/dashboard/live.html",
+  "benchmarks/results/figs/perf_trend.svg",
+  "benchmarks/results/gate_registry.json",
+  "benchmarks/results/gates/100829/no_gate.json",
+  "benchmarks/results/gates/100829/proposals.json",
+  "benchmarks/results/gates/100829/proposals_decision.json",
+  "benchmarks/results/gates/100829/pytest.json",
+  "benchmarks/results/gates/100829/timed_path_proof.json",
+  "docs/CYCLE_RUNBOOK.md",
+  "scripts/check_evidence.py",
+  "scripts/record_ledger.py",
+  "tests/test_check_evidence_proposal_filing.py"
+ ],
+ "timed_path_untouched": true,
+ "timed_path_proof": "benchmarks/results/gates/100829/timed_path_proof.json",
+ "defect_provenance": {
+  "proposal_id": "100829-l7-evidence-tl-approval-filing",
+  "source": "scripts/check_evidence.py reads the ledger 1249 rows deep; grep -n tl_approval scripts/*.py finds only the writer and the writer's shape check, so the field had no reader. Falsifiable without measurement: a row citing an id that the cycle's proposals.json never files passes every existing arm.",
+  "defect": [
+   "tl_approval was written as a receipt (APPROVED:<proposal_id>) and never read; A3 reads the key's presence and record_ledger:282 reads its shape against the row's OWN proposal_id, so an id that is well-formed but absent from the cycle's archive is indistinguishable from an id that is filed.",
+   "A17 reconciles the row's proposal_id with gates/<run_id>/proposals_decision.json approved.id (339 rows unbindable there); A108 reconciles a decision file's approved/filed with the row's proposal_id; A18 reconciles the decision file with the artifact in the same directory; A19 reads approved.landed.files. None of the four opens gates/<cycle>/proposals.json on behalf of the row's own citation."
+  ]
+ },
+ "correctness_evidence": [
+  "Archive reading on the final bytes: 1016 APPROVED rows considered, 325 bindable to a proposals.json, 325 named there, 0 unfiled -- the arm accuses no historical row, so its teeth are shown by tests rather than by today's archive.",
+  "Parse shape measured, not assumed: of the 325 bindable filing records 219 put the ids in a top-level list, 31 in a filed string list, 75 in other shapes and 0 in a filed dict; a parser that reads only filed string lists would reach 28/325 rows (8.6%) and would either miss or falsely accuse the other 297 (91.4%), which is why the harvester recurses over strings.",
+  "14 tests in tests/test_check_evidence_proposal_filing.py: bindings (top-level list, object id, object proposal_id, lane-keyed dict), severities (accepted+unfiled ERROR, rejected+unfiled WARN), silence (missing proposals.json, APPROVED:none, free-text approval, unreadable row), cycle fallback to the file name, counter zeroing, and one tolerant assertion on the real archive (rep == [], bindable == matched, unfiled == 0).",
+  "RED before GREEN: 13 of the 14 fail on the pre-patch source (AttributeError: no check_ledger_proposal_filing), 14 pass after; the A-series meta-guards (id ownership/emission/independence/reach/declaration/binding plus the counter wiring and call-signature arms) pass 200 together with the new module."
+ ],
+ "test_suite": {
+  "passed": 5160,
+  "failed": 0,
+  "errors": 0,
+  "skipped": 0,
+  "xfailed": 1,
+  "baseline": 5146,
+  "raw": "5160 passed, 1 xfailed, 1 warning in 1370.15s (0:22:50)",
+  "command": "python -m pytest -q",
+  "duration_s": 1370.15,
+  "new_tests": 14,
+  "artifact": "benchmarks/results/gates/100829/pytest.json",
+  "delta": 14,
+  "note": "full suite on branch bench-dev-improved-100829-agent1 with the A322 arm in place (5160 = 5146 baseline from 135806 + 14 new tests); it ran before benchmarks/results/gates/100829/no_gate.json existed, which is the A6 order."
+ },
+ "proposals": {
+  "filed": [
+   "100829-l1-sched-abstain",
+   "100829-l2-attn-ceiling",
+   "100829-l3-null-arithmetic",
+   "100829-l4-pool-ceiling-arith",
+   "100829-l5-median-to-mean",
+   "100829-l6-seq-bool-token-id",
+   "100829-l7-evidence-tl-approval-filing",
+   "100829-l8-detok-tokens-strictint"
+  ],
+  "approved": "100829-l7-evidence-tl-approval-filing",
+  "viable": [
+   "100829-l5-median-to-mean",
+   "100829-l6-seq-bool-token-id",
+   "100829-l8-detok-tokens-strictint"
+  ],
+  "abstained": [
+   "100829-l1-sched-abstain",
+   "100829-l2-attn-ceiling",
+   "100829-l3-null-arithmetic",
+   "100829-l4-pool-ceiling-arith"
+  ],
+  "record": "benchmarks/results/gates/100829/proposals_decision.json"
+ },
+ "deferred_findings": [
+  {
+   "lane": "correctness / tests",
+   "proposal_id": "100829-l6-seq-bool-token-id",
+   "finding": "mini_vllm/engine/sequence.py:42 checks isinstance(token, numbers.Integral) bare, and bool is an int subclass, so Sequence([True, False]) accepts two prompt ids (1, 0); mini_vllm/sampling_params.py:182-184 cites Sequence.__init__ as the example of the same doctrine while its own :194 refuses bool first, so the comment is false on the current implementation.",
+   "queued_as": "next round's declared queue head"
+  },
+  {
+   "lane": "server / schema",
+   "proposal_id": "100829-l8-detok-tokens-strictint",
+   "finding": "mini_vllm/server/protocol.py:93 keeps DetokenizeRequest.tokens as a lax list[int], so [true, false] is coerced to [1, 0] -- the same family of coercion 085252 closed for stop_token_ids on the wire.",
+   "queued_as": "behind l6"
+  },
+  {
+   "lane": "benchmark methodology",
+   "proposal_id": "100829-l5-median-to-mean",
+   "finding": "the gate's per-case centre is the pooled median over all 8 samples; switching to the pooled mean would move SE 1.21 -> 0.97 pp, P(pass|+3%) 0.536 -> 0.545 and the rounds for 80% power from ~347 to ~218, but it changes the measurement definition and needs a human decision, not a cycle's own choice.",
+   "queued_as": "awaiting a human decision on the gate's estimator"
+  }
+ ],
+ "note": "release-safety lane chosen over three viable read-side units and four lanes that closed themselves arithmetically; the round's single variable is whether the ledger's approval receipt is read at all."
+}

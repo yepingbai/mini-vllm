@@ -1,0 +1,24 @@
+{
+ "passed": 5160,
+ "failed": 0,
+ "errors": 0,
+ "skipped": 0,
+ "xfailed": 1,
+ "baseline": 5146,
+ "delta": 14,
+ "raw": "5160 passed, 1 xfailed, 1 warning in 1370.15s (0:22:50)",
+ "command": "python -m pytest -q",
+ "duration_s": 1370.15,
+ "new_tests": [
+  "tests/test_check_evidence_proposal_filing.py"
+ ],
+ "note": "full suite on branch bench-dev-improved-100829-agent1: 5160 = 5146 baseline (135806) + 14 tests for the A322 arm. It ran while benchmarks/results/gates/100829/no_gate.json did not yet exist (the A6 order); the gate directory's remaining artifacts were written afterwards.",
+ "published": {
+  "final_head": "16cc3a63ebdbfcc4ae2fcbfb0a33b712a7cb98b9",
+  "final_tree": "f6f0429e80fdf14c81159cb88214179cc92f174e",
+  "refs_containing": [
+   "refs/heads/bench-dev-improved-100829-agent1"
+  ],
+  "contract": "run-tree-sha/1"
+ }
+}
