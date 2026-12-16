@@ -42,6 +42,11 @@ class ChatMessage(BaseModel):
     role: str
     content: str | list[dict[str, Any]] | None = None
     name: str | None = None
+    # Declared only so that a message carrying tool state can be *refused*
+    # rather than silently flattened (see ``_refuse_unsupported_tools``).  They
+    # are never acted on: this server does not implement tool calling.
+    tool_calls: list[dict[str, Any]] | None = None
+    tool_call_id: str | None = None
 
     model_config = _LENIENT
 
@@ -80,6 +85,16 @@ class ChatCompletionRequest(BaseModel):
     stream_options: dict[str, Any] | None = None
     # Forwarded to tokenizer.apply_chat_template, e.g. {"enable_thinking": False}.
     chat_template_kwargs: dict[str, Any] | None = None
+    # Declared only so that an OpenAI tool-calling request can be *refused*
+    # rather than silently answered without its tools (see
+    # ``_refuse_unsupported_tools``).  They are never acted on: this server does
+    # not implement tool calling, and the template's ``{%- if tools %}`` branch
+    # is unreachable because ``_apply_chat_template`` passes role/content only.
+    tools: list[dict[str, Any]] | None = None
+    tool_choice: Any = None
+    parallel_tool_calls: bool | None = None
+    functions: list[dict[str, Any]] | None = None
+    function_call: Any = None
 
     model_config = _LENIENT
 
