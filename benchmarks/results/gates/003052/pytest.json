@@ -11,14 +11,10 @@
  ],
  "note": "doc quartet (the four check_evidence test files), run after prelease_publish.py so every archived gate directory is already in the tree: 89 passed / 0 failed / 195.43s. The changed test file's own suite is 16 passed (13 pre-existing assertions unchanged + 3 new shortened-tick cases); that number is quoted in no_gate.json's unit_evidence, not here, because the quartet total is the artifact A48/A59 compare.",
  "published": {
-  "final_head": "7122d974bd784cf4b5fa252dc1c89845453155ae",
-  "final_tree": "ab9ca33f35e0218e5228e0111960d9dd308250fa",
+  "final_head": "efe4c8d01c83d022bbe6ab6990b424b8e276f4db",
+  "final_tree": "53707a05f1e129351f1e7720e2a0b61ecfead6bd",
   "refs_containing": [
-   "refs/heads/bench-dev-improved-001801-agent1",
-   "refs/heads/bench-dev-improved-003052-agent1",
-   "refs/heads/prerelease",
-   "refs/remotes/origin/bench-dev-improved-001801-agent1",
-   "refs/remotes/origin/prerelease"
+   "refs/heads/bench-dev-improved-003052-agent1"
   ],
   "contract": "run-tree-sha/1"
  },

@@ -1,9 +1,9 @@
 {
- "generated_at": "2026-12-17T00:38:06+0800",
+ "generated_at": "2026-12-17T00:44:00+0800",
  "git": {
   "branch": "bench-dev-improved-003052-agent1",
-  "head_sha": "7122d974",
-  "head_subject": "bench(001801): timebox round -- eight lane ceilings, no construction, sigma 2.077pp"
+  "head_sha": "efe4c8d0",
+  "head_subject": "cycle 003052: revive the A221 trend-figure arm (x-axis calibration)"
  },
  "summary": {
   "cycles": 1281,
