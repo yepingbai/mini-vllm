@@ -1,9 +1,9 @@
 {
- "generated_at": "2026-12-16T20:33:31+0800",
+ "generated_at": "2026-12-16T20:33:41+0800",
  "git": {
   "branch": "bench-dev-improved-201507-agent1",
-  "head_sha": "00d221d7",
-  "head_subject": "cycle 201507: A17 binds the list-form approval (A322) — rows approved only through proposals.json are judged, not skipped"
+  "head_sha": "3ce92996",
+  "head_subject": "cycle 201507: restamp the runbook hash after the timing correction"
  },
  "summary": {
   "cycles": 1280,
