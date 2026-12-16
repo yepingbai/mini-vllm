@@ -1,0 +1,30 @@
+{
+ "id": "031135-p4",
+ "lane": "memory/residency",
+ "hypothesis": "The lane is empty at the current tree state: decode-step allocation is 63.19 MiB/step of ATen kernel-internal transients with zero explicit Python-side allocations, and the lane's delete-everything bound (all allocation and copy free) is index 1.0201 (<1.03), of which the part this lane can actually move is 1.00000006.",
+ "single_variable": "none - no gate-eligible single variable exists.",
+ "files": [
+  "mini_vllm/engine/model_runner.py:480-491,566-572,797-802,278-294",
+  "mini_vllm/layers/sampler.py:51-54",
+  "docs/CYCLE_RUNBOOK.md:40864,40957,44695",
+  "docs/CLOSED_DOORS.md:21,26"
+ ],
+ "expected_effect": "0 ms/step proposed. Best conceivable (unimplementable) all-free saving bounded at 1.0201: at a 70 GB/s full-price valuation b8 1.0088 / b1 1.0012 / prefill 1.0511; the lane's moveable remainder after hot-pool and dense-mirror work is 1.00000006. 1.0201 is 0.92% short of 1.03 and inside the A/A null band 0.9694-1.0290.",
+ "perf_index_max": 1.0201,
+ "below_bar": true,
+ "ceiling_basis": "Lane D census: profile_memory at b8 records 1847 allocations / 63.19 MiB per step (census 2922 / 113.9 MiB, 45% overestimate); model_runner contributes ~10-13 allocations / ~416 B and 0 explicit Python-side allocations, the rest per-layer ATen temporaries served from the hot pool. Same line: every allocation free is only index 1.0201, below 1.03 and inside the A/A null band; the lane-movable part refines to 1.00000006. Prior audit 025057-p4 closed the lane at self-reported 1.003.",
+ "measurements": [
+  "b8 decode step 101.3 ms, GEMM 70.7% of it - docs/CLOSED_DOORS.md:26",
+  "b1 step 63.4455 ms (gates/120804 baseline 15.7616 tok/s) - docs/CLOSED_DOORS.md:14",
+  "prefill_512 TTFT anchor 876.6 ms - docs/CLOSED_DOORS.md:21",
+  "b8 allocation census 1847 allocs / 63.19 MiB per step; 0 explicit Python allocations; model_runner ~10-13 allocs / ~416 B - docs/CYCLE_RUNBOOK.md:40864",
+  "all-allocation-free bound: b8 1.0088, b1 1.0012, prefill 1.0511; index 1.0201 - same line",
+  "lane-movable share 1.00000006 - docs/CYCLE_RUNBOOK.md:40957",
+  "per-step metadata builds remain <=7 tiny tensors at model_runner.py:480-491, :566-572, :797-802",
+  "only explicit copy left is sampler.py:54 logits.clone(), guarded by the all-penalties==1 early return at :51-52; b8 worst case 8 x 151936 x 4 B = 4.64 MiB = 0.069 ms at 70 GB/s = 0.069%, and 0 calls on the greedy gate path"
+ ],
+ "risk": "Zero implementation risk (nothing proposed); procedural risk is re-buying a measured null and burning a gate on a bound that is unreachable by construction and inside the null band. Resident levers closed: packed weights rejected (+resident), THP merged and re-measured 1.004-1.0177, pin_memory CUDA-gated (model_runner.py:475-486) so bit-identical on CPU.",
+ "test_plan": "No benchmark, no gate. If independent confirmation is needed: a read-only profile_memory recount at HEAD asserting <=63.19 MiB/step and <=1847 b8 allocations, 0 explicit Python-side allocations outside metadata prep, and sampler.py:54 never entered under the greedy gate config.",
+ "agent": "r4-031135",
+ "transcribed": true
+}

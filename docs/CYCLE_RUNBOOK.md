@@ -44709,3 +44709,30 @@ elif "cycle" in label:
 **F. 记账与时间盒（如实记）。** 本轮 `no_gate`：不烧门禁、不跑微基准，`perf_index` 记 **1.0**，`b8_tok_s` 引 v011 冻结的 **78.7643590802359** 只作列位，`ver` 仍是 **v011**（没有新快照）。顺序：八条 lane → `proposals.json` / `proposals_decision.json`（`APPROVED:025057-p7`）→ `no_gate.json` → `pytest.json`（**先于台账**，所以没再踩 022954 的 A7）→ 台账行（`--decision timeout`）→ `prelease_publish.py --run-id 025057`（**3.1 s**，1284 → 1285 行）→ 本节 → 审计 → 提交。**时间盒：锁 02:50:57 取得（30 分钟 TTL），`T+6min` 施工盒在 02:56:57 关闭，批准的编辑落在 03:0x（`T+14min`）**，因此按 `timeout` 记账（`no_gate.json` 的 `decision` 仍是 `rejected`、`failure_reasons` 写 `construction_timeout`），与 004745、010934、013815、022954 同一处理。本轮台账里唯一的 025057 行是结构性 `A52-ledger-artifact-decision`。**没有为了塞进时间盒跳过任何一步。**
 
 **G. 下一轮排队。** ①`p6`（三文件）：`record_ledger.py` 插 `performance(comparison)` 镜像 `reproducibility()`（`:99-151`）、`:577` 重绑、`:598` 存 `repro_ok`、`:580` 执行，**同一变量**里改 `check_evidence.py:14178-14194` 的 A150，并改 `tests/test_ledger_g3_verdict_type.py:74` 与 `tests/test_check_evidence_row_decision_gate.py:33-52` 两个夹具，red-first 锚 015313；②`p8` 的剩余部分：`docs/CLOSED_DOORS.md:10` 在行内注 作废（保留字面 1.052，插行不改字面，不碰 `:12` 与它引的台账行）；③`逐格比对` 列 1228→1284 的刷新（必须与 010934 冻结产物一起动）；④runbook 尾部标题乱序：`:44534` 的 §7.399、`:44561` 的 §7.400 排在最后一条有序标题（`:44476` §7.450）之后，且 §7.451 被不可变的 `benchmarks/results/gates/010934/no_gate.json:56` 引用，所以只有这两个重复的尾部标题可以重编号。
+
+## §7.455 031135：`--keep-servers` 从来没被读过——gate 自己的逃生口是死代码（`rejected`，无门禁）
+
+**A. 八条车道全部低于门槛，一条也没烧门禁。** 本轮开工前 `prerelease` = `333f1c86`（`025057` 的产物提交），八条只读车道各自给上界：
+
+| 车道 | agent | 变量 | perf_index_max | 判定 |
+| --- | --- | --- | --- | --- |
+| p1 调度/批处理/步骤装配 | `r1-031135` | 复用上一步 decode plan | 1.0055（车道自身 1.00039） | 拒：主机面 0.619 ms 对 101.3 ms，第四次上交同一上界 |
+| p2 attention/KV | `r2-031135` | head-major 镜像让 SDPA 不再吃 strided | 1.001489（全删上界 1.04507） | 拒：0.451 ms = 16.1 us/层 × 28，落在 1.17% 的 b8 cv 里 |
+| p3 线性/prefill/融合 | `r3-031135` | in-place SwiGLU（最后候选） | 1.019（b8 P8→P32 面板上界） | 拒：GEMM 已在 139.2 GFLOP/s 平台的 93–104%，Silu 只有 1.97 ms |
+| p4 内存/驻留 | `r4-031135` | 无（全释放上界 1.0201） | 1.0201 | 拒：1847 次/步分配全是 ATen 瞬态，车道可动部分 1.00000006 |
+| p5 采样/去分词 | `r5-031135` | 无（两条契约 guard 各 ≤8 us） | 1.00032 | 拒：整条车道 34.5 us |
+| p6 基准方法论/台账 | `r6-031135` | `--keep-servers` 死标志 | 1.0 | **批准**：见 B |
+| p7 正确性/审计完整性 | `r7-031135` | A40 README 打不开只计数不出 finding | 1.0 | 挂起：最强剩余缺陷，独占下一轮 |
+| p8 发布/文档真值 | `r8-031135` | `CLOSED_DOORS.md:10` 的 1.052/18.17 ms | 1.0 | 挂起：docs 真值，无收益 |
+
+**B. 为什么是 p6。** `scripts/run_gate.py:135` 声明了 `--keep-servers`（`action="store_true"`，help 写着 "debug: leave server logs open"），而**全树没有一行读 `args.keep_servers`**：每轮的 per-pass teardown 无条件 `for server in servers.values(): server.close()`，于是「失败或超时的门禁要留下 server 侧日志」这件事根本做不到——flag 只是被 argparse 收下就扔了，`docs/CYCLE_RUNBOOK.md:4785`（"`--keep-servers` 会留下没关的进程"）与 flag 自己的 help 一起在描述一个不存在的实现。静态探针（20 个 `add_argument("--x")` 逐个比对 `args.x` 读取）里它是**唯一**一个零读取的 flag；同类的 `check_evidence.py` 308 个 `check_*` 全部被调用、301 个 `*_counts` 全部被读并打印，所以死标志这一类只落在这一处。改法：teardown 走新函数 `close_servers(servers, keep)`，调用点写 `close_servers(servers, args.keep_servers)`——缺省 `False` 时是**逐语句等价**的旧关闭循环，`True` 时跳过并保留 warm server，返回真正关掉的 tag 以便不起 server 也能观测。
+
+**C. 为什么不是 p7 / p8。** p7 是本轮最强的真实缺陷且与上一轮刚修的 A43 同类：A40 `check_version_readme` 在 `README.md` 存在但打不开时只做 `vreadme_counts[3] += 1; continue`（`check_evidence.py:5186-5190`）**不发 finding**，而 `RESULT`/`PASS` 与退出码只由 findings 决定（`:33249-33250`），所以 `rm README.md && mkdir README.md` 之后每个臂都过、审计仍 PASS；A13 只比名字集合（`:1481-1495`）、A215/A218 遇到打不开也是静默 `continue`（`:27164-27168`、`:27445-27449`）。它改的是发布审计器本身（还要在既有 README 测试里补目录/权限两个变体），必须独占一个施工窗口，所以只进队列。p8 只有 `:10` 那一格真的作废（`benchmarks/results/gates/013815/no_gate.json:131` 记 1.006032，`:77` 说明 5.33 ms 是 profiler 归因）；`:12`/`:390`/`:391` 的 1.019 与 `ledger/084008.json:12` 一致、**不许动**。另外本轮把上轮排队的「尾部标题重编号」查实了：`§7.450`（`:44476`）之后有**六个**顶级标题而不是两个（`:44534` §7.399、`:44561` §7.400、`:44581` §7.451、`:44634` §7.452、`:44661` §7.453、`:44686` §7.454），只改一对会与已有的 §7.452/§7.453 撞号，而 §7.451 被不可变的 `benchmarks/results/gates/010934/no_gate.json:56` 钉住，重复对还被按行号记进 frozen 产物（`benchmarks/results/gates/013815/no_gate.json:156`、`benchmarks/results/gates/010934/proposals.json:141`）——它不是十分钟变量。
+
+**D. 怎么验的（红先）。** 新测 `tests/test_gate_keep_servers_teardown.py`（6 例）：把 `scripts/run_gate.py` stash 掉后 **4 failed / 2 passed**——两个绿的是对照组，它们只断言「`--keep-servers` 能进 argparse 且缺省 False」，也就是这个缺陷本身（声明了但没人读）；四个红的是补丁新增的行为：缺省仍逐个关、`keep=True` 一个都不关、gate 主体确实用 `args.keep_servers` 调用 helper、空 plan 不炸。修补后 6 passed；配套 `tests/test_gate_rounds_consistency_enforced.py` + `tests/test_run_gate_in_flight.py` 一起 **46 passed in 1.02s**。
+
+**E. 时间盒如实记。** 锁 03:11:35 取得（30 分钟 TTL），`T+6min` 施工盒 03:17:35，施工结果 **03:16:35 提交**（`f2ffd5dd`），**卡在盒内 60 秒**——这是自 022954 以来第一轮不是 `construction_timeout` 的施工，所以台账记 `rejected` 而不是 `timeout`。
+
+**F. 记账。** `no_gate`：不烧门禁、不跑微基准，`perf_index` 记 **1.0**，`b8_tok_s` 引 v011 冻结的 **78.7643590802359** 只作列位，`ver` 仍 **v011**（无新快照）。`timed_path_untouched: true` 有凭据（`benchmarks/results/gates/031135/timed_path_proof.json`：被测对象是 gate 脚手架，flag 缺省路径字节等价，热路径一字节未动）。顺序：八条 lane → `proposals.json` / `proposals_decision.json`（`APPROVED:031135-p6`）→ `no_gate.json` → `pytest.json`（**先于台账**，不踩 A7）→ 台账行（`--decision rejected`）→ `prelease_publish.py --run-id 031135`（**2.9 s**，1285 → 1286 行）→ 本节 → 审计 → 提交。本轮台账行预计产生一条结构性 `A52-ledger-artifact-decision`（台账 `rejected` 而产物 `decision` 同为 `rejected` 且 `failure_reasons` 写 `no_perf_variable`，与前几轮 no_gate 行同形）。
+
+**G. 下一轮排队。** ①**p7 独占**：`check_evidence.py:5186-5190` 补 `A40-version-readme-unreadable` ERROR（照 A39 的 `_unreadable`，`:4887-4895`），`except` 扩到 `(OSError, ValueError)`（非 UTF-8 会抛 `UnicodeDecodeError`，否则整轮审计崩），别碰 `:5194-5196` 那条被 `tests/test_check_evidence_version_readme.py:107-117` 钉住的 row-lost 静默，测试加在同一个文件里；②`docs/CLOSED_DOORS.md:10` 行内注 作废（保留字面 1.052，不插行，不碰 `:12`/`:390`/`:391`）；③`逐格比对` 列 1228→1284 刷新（必须与 010934 冻结产物一起动）；④上一轮排队的 `p6` 三文件（`record_ledger.py` 的 `performance(comparison)` + A150 + 两个夹具）仍然值一轮；⑤runbook 尾部六个标题的定域重编号（先决定 §7.451 被 frozen 引用这件事怎么办，再动标题）。

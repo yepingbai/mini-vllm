@@ -1,0 +1,30 @@
+{
+ "id": "031135-p3",
+ "lane": "linear/prefill/fusion",
+ "hypothesis": "The decode linear path is at the top of its kernel-efficiency platform (body linear 129.6 GFLOP/s = 93% and LM head 145 GFLOP/s = 104% of the 139.2 GFLOP/s M=8 sgemm ceiling, docs/CLOSED_DOORS.md:26), prefill's 66.5% aten::mm already runs within 3.0-3.5% of bare torch.mm, qkv/gate_up are fused and the LM head already slices to last-token rows (embed_head.py:66-72). No single-variable change can move any of the three cases by 3%.",
+ "single_variable": "In-place SwiGLU (SiluAndMul writing silu(gate)*up back into the fused gate_up_proj output buffer instead of allocating two [T,I] temporaries, activation.py:18-19) is the last named single variable; reported as no-go: b8 Silu is 1.97 ms of 101.3 ms (1.9%), prefill Silu is inside the 77.7 ms non-GEMM census that must be entirely deleted to reach only 1.0314.",
+ "files": [
+  "mini_vllm/layers/linear.py:38,46,47,99,116,126",
+  "mini_vllm/layers/activation.py:17,19",
+  "mini_vllm/layers/embed_head.py:66,72",
+  "mini_vllm/models/qwen3.py:96",
+  "mini_vllm/platform.py:113",
+  "docs/CLOSED_DOORS.md:12,14,15,26"
+ ],
+ "expected_effect": "0.000 (no change proposed). Best in-lane arithmetic: if every body linear moved from 129.6 to the 139.2 GFLOP/s platform, 54.35 -> 50.65 ms = 3.70 ms off a 101.3 ms step = b8 ratio 1.0379 = index 1.0125; the LM head at 145 GFLOP/s is already 104% of that platform. Prefill has zero headroom: mm within 3.0-3.5% of torch.mm and the visible gap is ~20.4 ms against the 74.4 ms a prefill win needs.",
+ "perf_index_max": 1.019,
+ "below_bar": true,
+ "ceiling_basis": "Bar is 1.092727 single-case; nothing in this lane is within an order of magnitude. In-lane recorded ceilings all <= 1.019: b8 panel P8->P32 saves 5.65 ms = 5.1%, recorded ceiling 1.019 (docs/CLOSED_DOORS.md:12, evidence 084008.json), oneDNN and W@x^T both within +/-3%; b1 LM head 4->8/16 panel is bit-exact but worth only 1.0085-1.0147 (:14); b1 body 8->16/24/32 is a 0.997-1.002 platform (:15); resident packed weights +7.6% linear but +2.38 GB resident, net -371 ms (:13 row 4); prefill achievable single-variable <=1.017*, delete-all-elementwise bound 1.0314 (:12).",
+ "measurements": [
+  "b8 step 101.3 ms = linear 54.35 + LM head 17.20 + attention 13.19 + RMSNorm 6.63 + RoPE 3.53 + Silu 1.97 + other 4.4; GEMM 70.7% at 93-104% of the 139.2 GFLOP/s platform - docs/CLOSED_DOORS.md:26, 071007/b8_breakdown.json",
+  "b8 P8->P32 5.65 ms = 5.1%, ceiling 1.019, never gate-burned - 084008.json",
+  "b1 LM head 11.63-11.93 ms at 52.4-53.5 GB/s -> 9.58-9.63 ms at 64.6-65.0 GB/s; 8/16/32 form a 0.997-1.002 platform; ceiling 1.0085-1.0147 - docs/CLOSED_DOORS.md:14; shipped default _LARGE_WEIGHT_ELEMS=64_000_000 / _BMM_PANELS_LARGE=4 at linear.py:46-47",
+  "b1 body 8->16/24/32: the 0.311->0.307 ms number is void (implies ~202 GB/s vs the measured 50-63 GB/s wall) - docs/CLOSED_DOORS.md:15",
+  "prefill 876.6 ms: non-GEMM elementwise 77.7 ms deleted -> 1.0314; elementwise+KV 107.3 ms -> 1.0445; both unrealizable",
+  "code state: column-panel bmm for rows <= 8 (_BMM_PANELS=8 linear.py:38, branch :99, expand-bmm :116), F.linear fallback :126-127, qkv/gate_up fused qwen3.py:90,96, LM head last-token slice embed_head.py:66-72"
+ ],
+ "risk": "None from a code change (none proposed). Epistemic: if the 139.2 GFLOP/s M=8 figure is an underestimate the 1.0125 projection is optimistic, still far below bar. Absolute ms are not a measurement on this host (122800: same 16-panel code drifts 9.62 -> 12.26 ms between loadavg 2.0 and 3.6, docs/CLOSED_DOORS.md:324-325), so any panel re-run must be a same-process paired ratio.",
+ "test_plan": "No gate burned. Minimum defensible experiment for in-place SwiGLU: same-process A/B/A/B interleaved min-of-5 x 30 on SiluAndMul for T in {1,8,512} at 8 decode / 16-24 prefill threads, assert bit-exact vs the current silu(x[:d])*x[d:] with the odd-last-dim chunk(4|3) behaviour (docs/CYCLE_RUNBOOK.md:10046), then in-situ paired cases; abort under 1.02 b8.",
+ "agent": "r3-031135",
+ "transcribed": true
+}

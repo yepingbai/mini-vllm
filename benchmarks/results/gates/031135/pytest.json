@@ -1,0 +1,26 @@
+{
+ "passed": 46,
+ "summary": "46 passed in 1.02s",
+ "suite": [
+  "tests/test_gate_keep_servers_teardown.py",
+  "tests/test_gate_rounds_consistency_enforced.py",
+  "tests/test_run_gate_in_flight.py"
+ ],
+ "red_first": {
+  "base": "333f1c86",
+  "run": "4 failed, 2 passed (scripts/run_gate.py stashed: close_servers does not exist, so the keep/default/guarded/empty-plan cases fail at AttributeError)",
+  "after": "6 passed",
+  "note": "the two green-on-base cases are the controls: they only assert that the pre-existing --keep-servers flag reaches argparse as True and defaults to False, i.e. the flag was declared but never read - the defect. The four red cases are exactly the behaviour the patch adds: default teardown still closes every server, keep=True closes none, the gate body calls the helper with args.keep_servers, and an empty plan is tolerated."
+ },
+ "log": "/data/home/lucasbai/dsh_output/cycle-031135/pytest.log",
+ "red_first_log": "/data/home/lucasbai/dsh_output/cycle-031135/red_first.log",
+ "scope_note": "scripts/run_gate.py is the paired ABBA gate itself; the other two suites picked with it are the ones that already drive run_gate's argument/consistency and in-flight record handling, so a change to its teardown is exercised against the neighbours that read the same script.",
+ "published": {
+  "final_head": "f2ffd5dd5733dd2721081b82731540f6eae590eb",
+  "final_tree": "900be9e51cb1cef28578c0ab5658c33c929590e1",
+  "refs_containing": [
+   "refs/heads/bench-dev-improved-031135-agent1"
+  ],
+  "contract": "run-tree-sha/1"
+ }
+}

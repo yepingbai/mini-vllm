@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-17T03:07:09+0800",
+ "generated_at": "2026-12-17T03:18:22+0800",
  "git": {
-  "branch": "bench-dev-improved-025057-agent1",
-  "head_sha": "edcbd286",
-  "head_subject": "bench(022954): arm-table pointer repair (7 cells), eight transcribed lanes, no_gate + ledger"
+  "branch": "bench-dev-improved-031135-agent1",
+  "head_sha": "f2ffd5dd",
+  "head_subject": "fix(gate): --keep-servers must keep the warm servers"
  },
  "summary": {
-  "cycles": 1285,
+  "cycles": 1286,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 1.0995477010754384,
@@ -15432,6 +15432,18 @@
    "run_id": "025057",
    "created_at": "2026-12-17T03:07:02+0800",
    "decision": "timeout",
+   "perf_index": 1.0,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 1286,
+   "run_id": "031135",
+   "created_at": "2026-12-17T03:18:15+0800",
+   "decision": "rejected",
    "perf_index": 1.0,
    "cumulative": 2.8371683108159402,
    "b1": null,
