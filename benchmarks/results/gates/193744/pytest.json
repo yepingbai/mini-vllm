@@ -11,8 +11,8 @@
  "summary": "37 passed, 1 xfailed in 3.17s",
  "xfailed": 1,
  "published": {
-  "final_head": "b16cbb09828a966ca81ea996adcf0ef37cb32566",
-  "final_tree": "3a4d7157657d18b5ca5455b8f1872d09ba7ccea3",
+  "final_head": "49327a1c18045abd6bbe9670cf64462b1360b870",
+  "final_tree": "d28a047ae9305f449250de3060de2cf548bd3fff",
   "refs_containing": [
    "refs/heads/bench-dev-improved-193744-agent1"
   ],

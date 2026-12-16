@@ -1,0 +1,172 @@
+{
+ "accuracy": {
+  "exact": 12,
+  "mode": "exact",
+  "passed": true,
+  "token_agreement": 1.0,
+  "total": 12
+ },
+ "agent": "agent1",
+ "approved_proposal": "193744-k1-linear",
+ "b1_basis": "gate decode_b1 primary_tok_s: 15.1708 -> 15.4002 (case ratio 1.0160). At b1 both knobs move (body rows<=2 -> 8 and head rows<=2 -> 32), so this ratio is a sum and is attributed to neither CLOSED_DOORS #5 nor #6.",
+ "b8_baseline_tok_s": 76.67839850811455,
+ "b8_basis": "gate decode_b8 primary_tok_s: 76.6784 -> 78.4172 (case ratio 1.0276, normalised index 1.0091). First archived paired reading of the row-dependent plan at b8; reported as unresolved, not as a regression and not as an accepted gain.",
+ "b8_tok_s": 76.67839850811455,
+ "base_sha": "5b905199fabf6f811a32ca3918e8fa014db55d57",
+ "branch": "bench-dev-improved-193744-agent1",
+ "candidate_changed_files": [
+  "mini_vllm/layers/linear.py",
+  "tests/test_linear_panel_dispatch_pin.py",
+  "tests/test_linear_layout.py",
+  "tests/test_linear_panel_plan_cache.py",
+  "tests/test_lm_head_last_token.py",
+  "tests/test_models.py"
+ ],
+ "candidate_sha": "2a5c1f39e64ce6cfe226dace40f5faa73c9ccd59",
+ "case_ratios": {
+  "decode_b1": 1.0159793827417642,
+  "decode_b8": 1.027639071339316,
+  "prefill_512": 0.9908910919082545
+ },
+ "changed_files": [
+  "benchmarks/ledger/193744.json",
+  "benchmarks/results/gates/193744/accuracy.json",
+  "benchmarks/results/gates/193744/attempt1/accuracy.json",
+  "benchmarks/results/gates/193744/attempt1/comparison.json",
+  "benchmarks/results/gates/193744/attempt1/raw.json",
+  "benchmarks/results/gates/193744/attempt2/accuracy.json",
+  "benchmarks/results/gates/193744/attempt2/baseline_server_p1.log",
+  "benchmarks/results/gates/193744/attempt2/baseline_server_p2.log",
+  "benchmarks/results/gates/193744/attempt2/candidate_server_p1.log",
+  "benchmarks/results/gates/193744/attempt2/candidate_server_p2.log",
+  "benchmarks/results/gates/193744/attempt2/comparison.json",
+  "benchmarks/results/gates/193744/attempt2/raw.json",
+  "benchmarks/results/gates/193744/baseline_server_p1.log",
+  "benchmarks/results/gates/193744/baseline_server_p2.log",
+  "benchmarks/results/gates/193744/candidate_server_p1.log",
+  "benchmarks/results/gates/193744/candidate_server_p2.log",
+  "benchmarks/results/gates/193744/comparison.json",
+  "benchmarks/results/gates/193744/gate.json",
+  "benchmarks/results/gates/193744/proposals.json",
+  "benchmarks/results/gates/193744/proposals_decision.json",
+  "benchmarks/results/gates/193744/pytest.json",
+  "benchmarks/results/gates/193744/raw.json",
+  "docs/CLOSED_DOORS.md",
+  "docs/CYCLE_RUNBOOK.md",
+  "mini_vllm/layers/linear.py",
+  "tests/test_gate_registry.py",
+  "tests/test_linear_layout.py",
+  "tests/test_linear_panel_dispatch_pin.py",
+  "tests/test_linear_panel_plan_cache.py",
+  "tests/test_lm_head_last_token.py",
+  "tests/test_models.py"
+ ],
+ "changed_files_basis": "The ledger row's list plus gate.json itself. The six candidate files are on the unmerged branch (candidate_sha) and appear here as well because the ledger's A317 coverage is base..head, which includes them; they are also named in candidate_changed_files for the reader who only opens this record. Registries, PERF_TREND.md, figs and dashboard are publish-owned and listed only in regenerated_artifacts_by_publish.",
+ "cycle": "193744",
+ "decision": "rejected",
+ "failure_reasons": [
+  "decode_b8.baseline.ttft_cv=0.081>0.08",
+  "decode_b8.candidate.ttft_cv=0.083>0.08",
+  "decode_b1.baseline.ttft_cv=0.091>0.08",
+  "decode_b1.candidate.ttft_cv=0.082>0.08",
+  "perf_index=1.011<1.03"
+ ],
+ "gate_duration_s": 211.87542314082384,
+ "gate_env_end": 8.36376953125,
+ "gate_env_start": 15.65625,
+ "gate_loadavg": [
+  15.65625,
+  12.1708984375,
+  8.36376953125
+ ],
+ "kind": "gate",
+ "main_touched": false,
+ "model": "/data/home/lucasbai/models/Qwen3-0.6B",
+ "model_sha256": "f47f71177f32bcd101b7573ec9171e6a57f4f4d31148d38e382306f42996874b",
+ "notes": "Three gate attempts, all archived here (attempt1/, attempt2/, root = attempt 3). Attempt 1 ran while three read-only proposal lanes were still writing: prefill CVs 0.12-0.27, so it measures the host. Attempt 2 reached 1.0368 -- the only reading whose b8 normalised index 1.0227 exceeds CLOSED_DOORS #3's 1.019 -- but it is inadmissible twice over: candidate_worktree_dirty (attempt 1's artifacts were untracked) and two baseline ttft CVs at 0.119/0.090. Attempt 3 (this record) ran on a clean tree with every lane idle at loadavg 8.4 and failed on five counts: perf_index 1.011 < 1.03 and all four ttft CVs at 0.081-0.091 (worst 0.091). No fourth attempt: 1.0128/1.0368/1.0107 straddle the A/A null (mean 1.008, sd 0.0121), the pooled effect is ~1.02, and re-running until CV and index agree is selection on noise, forbidden by CLOSED_DOORS rules 3 and 4. Largest CV in this record is 0.091.",
+ "one_variable": "the panel count of the linear bmm, made a function of the row count: small-weight body panels 8 -> 32 at rows>=8 (live at b8 only, the head bucket rows>=8 -> 4 being byte-identical to the shipped default) and large-weight LM-head panels 4 -> 32 at rows<8 (live at b1 only). Two knobs, one composite index -- the ambiguity lane k5 predicted and this round's numbers confirm: the b8 case isolates the body knob, the b1 case mixes both, so no single case can be attributed to #5 or #6.",
+ "passed": false,
+ "perf_index": 1.0107298046015631,
+ "prefill_basis": "gate prefill_512 primary_tok_s: 1.0820 -> 1.0762 (case ratio 0.9909); the plan touches one prefill step and this case does not move",
+ "proposals_received": 8,
+ "reason": "rejected: the row-dependent panel plan (small-weight body panels 8 -> 32 at rows>=8, large-weight head panels 4 -> 32 at rows<8) is a real ~2% effect and not a 3% one. Three gate attempts, all archived: attempt1 perf_index 1.0128, attempt2 1.0368, attempt3 1.0107 (this row). Attempt1 is unusable (run while three read-only lanes were still writing: prefill_512 CV 0.12-0.27). Attempt2 cleared the bar on paper but is inadmissible twice over: candidate_worktree_dirty (attempt1's own artifacts were still untracked) and two baseline ttft CVs at 0.119/0.090. Attempt3 ran on a clean tree at commit 2a5c1f39 with loadavg 8.3, produced 12/12 exact accuracy and 37 passed/1 xfailed, and failed on five counts: perf_index 1.011 < 1.03, plus all four ttft CVs at 0.081-0.091 (bar 0.08). The three composite readings 1.0128/1.0368/1.0107 straddle the A/A null (mean 1.008, sd 0.0121, band 0.9695-1.0290), so the pooled answer is 'indistinguishable from noise at this gate's power', not 'borderline pass': the decision is rejected, the branch stays unmerged, and CLOSED_DOORS #3/#5 stay closed. What the three attempts did establish, and this is the only number worth carrying forward, is the per-case split: decode_b8 ratios are 11/12 above 1.0 and 10/12 above CLOSED_DOORS #3's 1.019 ceiling (pooled median 1.049) while prefill_512 pooled median is 0.994 and decode_b1 pooled median 1.026 -- i.e. the body knob (the only one live at b8, since the head bucket is rows>=8 -> 4 == the shipped default) does deliver roughly +5% at b8, but the composite index is dragged under the bar by b1/prefill and, more importantly, by a noise floor that no 4-round gate can resolve below ~4-5%. A green row was one favourable draw away in attempt2; that is exactly the failure mode RELEASE_STANDARD.md:189 warns about and the reason a fourth attempt was not run -- re-running until CV and index agree is selection on noise, not measurement.",
+ "regenerated_artifacts_by_publish": [
+  "benchmarks/results/PERF_TREND.md",
+  "benchmarks/results/figs/perf_trend.svg",
+  "benchmarks/results/figs/perf_abs.svg",
+  "benchmarks/results/dashboard/dashboard.json",
+  "benchmarks/results/dashboard/index.html",
+  "benchmarks/results/dashboard/live.html",
+  "benchmarks/results/dashboard/live-cycles.html",
+  "benchmarks/results/dashboard/live-cycles-data.js",
+  "benchmarks/results/dashboard/ledger-index.json",
+  "benchmarks/results/gate_registry.json",
+  "benchmarks/results/GATE_REGISTRY.md"
+ ],
+ "round_estimator": "perf_index is the cube root of the three CASE ratios from each case's pooled per-side medians (scripts/run_gate.py:418): b1 1.015979 x b8 1.027639 x prefill 0.990891 -> 1.010730. The four per-round values are a different statistic and are reported as such in rounds.",
+ "rounds": [
+  {
+   "decode_b1": 1.03733180374343,
+   "decode_b8": 1.0621014111944316,
+   "order": "ABBA",
+   "perf_index": 1.0307080257764316,
+   "prefill_512": 0.9938556115654478,
+   "round": 1,
+   "start_order": "baseline-first"
+  },
+  {
+   "decode_b1": 0.959150083487546,
+   "decode_b8": 1.0279016467897342,
+   "order": "BAAB",
+   "perf_index": 0.9912600401873346,
+   "prefill_512": 0.9879265722510612,
+   "round": 2,
+   "start_order": "baseline-first"
+  },
+  {
+   "decode_b1": 0.9946269617400982,
+   "decode_b8": 0.9853827192953277,
+   "order": "ABBA",
+   "perf_index": 0.9971132966248412,
+   "prefill_512": 1.0115057445970281,
+   "round": 3,
+   "start_order": "candidate-first"
+  },
+  {
+   "decode_b1": 1.053268399531783,
+   "decode_b8": 1.027376495888898,
+   "order": "BAAB",
+   "perf_index": 1.0167035197019936,
+   "prefill_512": 0.9712125836181696,
+   "round": 4,
+   "start_order": "candidate-first"
+  }
+ ],
+ "run_id": "193744",
+ "runbook_section": "\u00a77.451",
+ "schema_version": 1,
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/193744/pytest.json",
+  "command": "python -m pytest -q tests/test_linear_panel_dispatch_pin.py tests/test_linear_layout.py tests/test_linear_panel_plan_cache.py tests/test_lm_head_last_token.py tests/test_models.py",
+  "errors": 0,
+  "exit_code": 0,
+  "failed": 0,
+  "green": true,
+  "note": "Targeted suite: every file that observes _panel_plan. The full suite needs 1441.28 s and cannot run inside a 10-minute window (section 7.449); the publish-side complement tests/test_gate_registry.py passes 22/22.",
+  "passed": 37,
+  "raw": "37 passed, 1 xfailed in 3.17s",
+  "skipped": 0,
+  "xfailed": 1
+ },
+ "timed_path_proof": {
+  "no_second_variable": "The five re-pinned test files assert the contract the runtime code implements; they change no timing, threshold or golden case.",
+  "timed_files": [
+   "mini_vllm/layers/linear.py"
+  ],
+  "why_false": "mini_vllm/ is a TIMED path (GATE_TIMED_ROOTS) and this change edits the bmm panel plan on the decode hot path, so no exemption applies and a real gate was required and run -- three times."
+ },
+ "timed_path_untouched": false,
+ "tl_approval": "APPROVED:193744-k1-linear",
+ "tl_verdict": "REJECTED",
+ "why_not_accepted": "perf_index 1.0107 < 1.03 on the only admissible attempt, with four ttft CVs over the 0.08 guard. The effect is real at b8 (pooled case ratio 1.0500 over 12 rounds, normalised 1.0164) but that is below CLOSED_DOORS #3's 1.019 ceiling, and the composite never cleared the bar on a clean tree. Branch kept, not merged into prerelease."
+}

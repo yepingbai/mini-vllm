@@ -1331,4 +1331,4 @@
 | 192448 | rejected | — | — | null | 未评估 | no_gate.json |
 | 193744 | rejected | false | false | measured | 已实测·不稳定 | comparison.json |
 
-ledger digest: `sha256:c21500fab233e1ad39127b2bde52cc6b2551cad071cfbf56bb5df2b33b960dec`
+ledger digest: `sha256:755cd25625c6c3c5ddc6681cb87cd6d68e3767bff85423e96afebc6a10affa8e`
