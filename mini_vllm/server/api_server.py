@@ -159,6 +159,37 @@ def _refuse_unsupported_echo(body) -> None:
         )
 
 
+def _refuse_unsupported_suffix(body) -> None:
+    """Refuse a non-empty ``suffix`` instead of answering 200 with a continuation.
+
+    ``suffix`` is OpenAI's fill-in-the-middle contract: the returned text is the
+    text *inserted between* ``prompt`` and ``suffix``, so the caller assembles
+    ``prompt + text + suffix``.  This server generates a plain continuation and
+    never conditions on the suffix, so the assembly the caller performs is a
+    document whose body was produced without ever seeing the text it is glued
+    to -- and nothing in the response says so.  Measured before the fix: a
+    request with ``suffix="XX"`` returned a body byte-identical to the same
+    request without it.
+
+    Declaring the field on :class:`CompletionRequest` takes it out of the
+    unknown-extra set (``extra="allow"`` stays untouched for every other
+    parameter); a non-empty value is then refused with the same typed 400 the
+    server already uses for input it cannot serve.  ``None`` and ``""`` are
+    falsy and keep today's byte-identical 200: an SDK can send an empty suffix
+    merely because the parameter was touched.
+
+    Called as the first statement of the handler, above the ``stream`` branch,
+    for the same reason as ``_refuse_unsupported_echo``: a check inside the
+    event generator can only ever produce a 200.
+    """
+    if body.suffix:
+        raise HTTPException(
+            status_code=400,
+            detail="suffix is not supported; the completion is a continuation from the prompt, "
+                   "not an insertion before suffix",
+        )
+
+
 def _unauthorized(detail: str = "invalid or missing API key") -> JSONResponse:
     return JSONResponse(
         status_code=401,
@@ -523,6 +554,7 @@ def create_app(
     @app.post("/v1/completions")
     async def create_completion(body: CompletionRequest):
         _refuse_unsupported_echo(body)
+        _refuse_unsupported_suffix(body)
         prompts = _normalize_prompts(body.prompt)
         if not prompts:
             raise HTTPException(status_code=400, detail="prompt must not be empty")

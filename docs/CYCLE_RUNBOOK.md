@@ -43524,3 +43524,66 @@ p5 采样 lane 量出 `suffix`/`best_of`/`logit_bias`/`presence_penalty` 四个�
 `b8_tok_s` 用 v011 manifest 的冻结值 78.7643590802359 并写明「未在本分支重测」；`main` 未动（仍是 `882232ae`）。
 整轮**不跑**全量套件（135806 实测 1348.89 s，超出 30 分钟锁 TTL），所以照旧用 pre-schema 的 `no_gate` 形状（无 `cycle`、无 `test_suite`），
 A3/A5/A7 的纪年检查因此关着，记录也就不声称有一份它没有的 `pytest.json`。
+
+### 7.426 cycle 133217（no_gate：`suffix` 从「静默丢掉」改成「typed 400」）
+
+**A. 本轮形状。** 八条只读 lane 派出，七条交付（`p1/p2/p3/p4/p5/p6/p8`；`p7-corr` 未交付，按缺席记，不补位也不编造）。
+TL 只批**一条**：`133217-c5-samp-suffix-refused`。批它的两个条件同时成立——(i) 缺陷在今日字节（`c3fadc30`）上是红的，本轮自己重量过；
+(ii) 三个改动文件全部**不在计时路径上**（`benchmarks/bench_gate.py:66` 的 AST 只有一个 `mini_vllm` 的 `ImportFrom`，名字为
+`['LLMEngine','SamplingParams']`，从不 import `mini_vllm.server.api_server`/`protocol`），因此记 `no_gate` 而不烧一个 gate 窗口。
+
+**B. 唯一变量。** `mini_vllm/server/protocol.py:36` 增 `suffix: str | list[str] | None = None`（只声明，从不使用，与 `echo` 同一 idiom）；
+`mini_vllm/server/api_server.py:168` 增 `_refuse_unsupported_suffix`；`mini_vllm/server/api_server.py:530` 在 `_refuse_unsupported_echo(body)`
+之后、`if body.stream:` 之**前**调用它。刻意**不**改 `_LENIENT`：`presence_penalty=0.5`、`logit_bias={}`、`best_of=3` 今天仍 200 且 body 逐字节相同。
+判据是 130743 建立的那条：200 是否让调用方**自己拼出来的产物**静默出错且无法察觉。`suffix` 是 OpenAI 的 fill-in-the-middle 契约——
+返回文本是 `prompt` 与 `suffix` **之间**的插入，调用方拼 `prompt + text + suffix`；本服务只做续写、从不看 suffix，
+于是拼出来的正文是一段从未见过它所接后缀的续写，且响应里没有任何字段说明这一点 ⇒ 与 `echo` 同一形态。
+`best_of` **不**满足判据（返回的仍是请求分布里的合法样本，形状不变，调用方产物没有被拼错）⇒ 继续接受并忽略。
+红态实测（tiny fixture，`temperature=0`，`max_tokens=4`，prompt `w3 w4 w5 w6`）：base 200 `choices[0].text = 'w62 w46 w67 w27'`；
+`suffix="XX"` 200 且 body 除 `id` 外逐字节相同；FIM 用例（prompt `def f():\n    `，suffix `\n    return 1`）200，
+文本与不带 suffix 时相同（`'w102 w100 w96 w5'`）；流式 `suffix` 的 200 状态行已经发出；`suffix` 在
+`CompletionRequest(...).model_extra` 里（declared=False），即被 `extra="allow"` 吞掉、从未被读。
+红转绿：新文件 `tests/test_api_server_suffix_refused.py` 9 条测试先在**未打补丁**的字节上 3 failed / 6 passed
+（正是三条拒绝断言红，六条对照绿），打补丁后 **9 passed in 0.76s**。邻域（七个服务端文件 + 新文件）：**76 passed in 3.36s**。
+真值守卫用**真值**（`if body.suffix:`）而不是 `is not None`：SDK 在参数被"碰过"时会送 `""`，那必须继续 200 且逐字节相同（已 pin）。
+
+**C. 为什么又是 no_gate（第七轮）。** 四条性能 lane 又都把自己的天花板算在横杆以下，且这次是**独立重推**：
+p1（调度）整条宿主尾巴 `prepare_decode 0.082 + prepare_sample 0.035 + sampler 0.357 + tolist 0.006 + schedule 0.024 = 0.504 ms/step`
+全删也只有 index **1.004365**（`gates/133419` 实测 `1.008059` × `1.005081` 立方根），缺口是 5.5 倍可删时间；
+p2（attention/KV）在镜像落地后，11.54 ms 里可删的只剩 per-layer Python ≤0.798 ms/step（214357）与 guard/cast 0.771 ms/step（210328）且两者重叠，
+b1 全给也只有 1.831 ms/83.324 ms ⇒ 乘积天花板 1.0307、index **1.0102**；连"SDPA 数学免费、只剩强制 KV 字节"的物理下限也只有 1.0164；
+p3（linear）逐 shape 枚举 b8 body：qkv 14.966 ms、gate_up 21.989 ms、o+down 对 17.39 ms、head 17.196 ms，残差 3.207 ms 里 **86% 在宽 N**
+（gate_up N/panel=768、qkv=512），窄 N 的 o/down（N/panel=128）反而是最快的 97.0% 平台率 ⇒ 没有"N 悬崖"，真正的墙是 M=8 sgemm 的 ~139 GFLOP/s
+（`CLOSED_DOORS` 第 3 行），联合天花板仍是 1.09008 ⇒ index **1.02917**；
+p4（内存）把 byte 预算算死：要 b1 达标得删 205 MB/token（51.2 M 参数 = 8.6% 读集）、b8 得删 352 MB/step，这块钱不存在，
+而 THP 那一次（`ledger/074008`）是整页预算的**超集**、实测 index 1.02399 已被拒 ⇒ 本 lane 天花板 ≤ **1.0240**。
+判据仍是 `perf_index=(r_b1·r_b8·r_pre)^(1/3)`（`scripts/run_gate.py:418`），1.03 要乘积 ≥ 1.092727；本轮最高 1.02917，仍在 A/A 空带 0.97–1.03 内。
+
+**D. 顺延（按记录偏好排序）。** ① `133217-p6-meth-a320-ledger-row-shape`（新 **WARN** 臂 **A320**——这个号 `docs/CYCLE_RUNBOOK.md`
+早就留给它了（`:42875` 起十处），本轮正好物归原主；红态是 `benchmarks/ledger/084149.json:10` 有 `perf_index: 1.0` 却**没有 `metrics`**，
+而它自己的 notes 说「1.0 表示未测量」，即档案在一个什么都没测的行上印了一个读数形状；谓词用**形状**（有 `perf_index` 就必须有 `metrics`，反之亦然），
+不点名白名单；朴素变体是错的（"9 个测量键全要"会打 67 条，把 `provenance` 也算进去会 +8），59 条旧 20 键行都带 `metrics` 故自动通过。
+今日 1254 行里恰好 1 行命中 ⇒ WARNINGS 532 → **533**，`evidence_baseline.json` 不需要任何条目（warning 从不 baseline）；
+② `133217-p8-docs-01`（`docs/RELEASE_STANDARD.md:294-295` 的 69 份 → 今 **71**；`:485-487` 的 744 → 今 **1178**、
+`254/196/294` → **471/197/510**、`490` → **707**；两处 hunk 刻意**零净行数**，`:430`/`:495` 的行号不动；
+不改 `:486` 会让"三类相加等于总数"自相矛盾，所以那个 hunk 也一并改，仍是 3 行→3 行）；
+③ 本轮**新生**的文档债：`docs/CYCLE_RUNBOOK.md:6411`（`suffix | 200`）、`:15828`/`:15869`（把 `suffix="xx"` 与 `echo=true` 一起当 200 的未知字段组）
+现在描述的是**上一版**行为——runbook 是**只追加的历史**，这些段落记的是当时的测量，故本轮**不改**，另立一个文档单元把三处口径与
+`protocol.py` 本体那一段的字段数与行号（runbook 的 `:10346`/`:10348` 两行：102 行/16 字段/21 个名字 → 106 行/17 字段/22 个名字，引用区间 `:78-80` → `:82-84`）一起对齐；
+④ 仍开着的 `123423-p8-rel-1`、`123423-p6-meth-s6-selector`（潜在）、`123423-p7-corr-abort-stats-stale`（改 `async_engine.py`，计时路径 ⇒ 要真 gate）、
+`123423-p2-kv-lone-prefill-mirror-write`（真死写 3.2 ms，gate 给 0 分）。
+
+**E. 记账。** 版本没动（没有 accepted 行 ⇒ `prelease_publish.py --run-id 133217` 不冻新快照，`versions/` 仍 11 个 v001–v011，`ver=-`）；
+`decision=rejected`、`kind=no_gate`、`perf_index=null`（**不是** 1.0——null 表示未测量，1.0 表示有人测到了持平）；
+`b8_tok_s` 用 v011 manifest 的冻结值 78.7643590802359 并写明「未在本分支重测」；`main` 未动（仍是 `882232ae`）。
+整轮**不跑**全量套件（135806 实测 1348.89 s，超出 30 分钟锁 TTL），所以照旧用 pre-schema 的 `no_gate` 形状（无 `cycle`、无 `test_suite`）。
+
+**F. 迟到的第八条只读 lane（补记）。** A 段是在提案截止时刻写的，那时只到了七条。第八条（`p7`，corr / abort-stats 那条）
+在死线与本节落盘**之后**才归档，文件在 `/data/home/lucasbai/dsh_output/cycle-133217/proposals/c7-corr.json`，故 A 段仍按「未交付」记，
+形状在这里补上，**不改本轮任何结论**（它没进提案册、没被批、也没进账本）。它同样判 viable=false，但理由**不是**天花板在横杆下：
+它把今天的红态复现了——起一次 `generate`、消费第一个 chunk 之后 `abort`，门面快照报 `running=1`、`num_free_kvcache_blocks=55/64`，
+而引擎真值是 `running=0`、`64/64`、`kv_cache_usage=0.0`；根因是收尾路径只发 `_DONE` 不刷新统计，而循环里唯一那个既有的刷新点
+（`async_engine.py` 的第 307 行）在 abort 之后根本走不到，于是状态永远停在旧快照。修法是一行刷新调用（它已在进程内用 monkeypatch
+验过修完三个读数全对、计数器不双计），但 `async_engine.py` 在计时路径上 ⇒ 拿不到 `no_gate`，必须烧一个真 gate 窗口；
+所以这条 lane 按原样留在队列里（即 D 段的 ④ 里那条 corr 项），本轮不批、也不改。同一次观测里它报的「13:37 有三份看板文件被改」
+是同一轮 publish 的产物，不是并发写坏——本节 E 段记的就是那次 publish。
