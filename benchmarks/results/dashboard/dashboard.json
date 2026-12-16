@@ -1,9 +1,9 @@
 {
- "generated_at": "2026-12-16T17:35:34+0800",
+ "generated_at": "2026-12-16T17:50:14+0800",
  "git": {
   "branch": "bench-dev-improved-173004-r2-agent1",
-  "head_sha": "3e689e95",
-  "head_subject": "chore(ledger): record cycle 173004-r2 (no_gate, README suite size)"
+  "head_sha": "b47699fd",
+  "head_subject": "docs(runbook): 7.446 cycle 173004-r2 — README suite size"
  },
  "summary": {
   "cycles": 1275,
