@@ -129,7 +129,7 @@ prompt 一律用**固定语料切片再 tokenize**，不用随机 token（随机
 
 **roofline 派生指标**（RESULTS 里直接算）：
 
-- decode 下界：$T_{\text{decode}} \ge \frac{\text{权重字节}}{BW_{\text{eff}}}$，fp32 = 2.43 GB
+- decode 下界：$T_{\text{decode}} \ge \frac{\text{权重字节}}{BW_{\text{eff}}}$，fp32 = **2.384 GB**（226 块不同存储 / 596,049,920 元素，运行时实测，口径见 §2.3；不是文件字节 3.01 GB，也不是 §2.3 修好前的旧值 2.43 GB）
 - prefill 下界：$\text{FLOPs} \approx 2 N_{\text{params}} L_{\text{in}}$，除以实测有效算力
 - **利用率** = 实测 tok/s ÷ roofline 上界 tok/s（这是 Q5 的核心数字）
 
