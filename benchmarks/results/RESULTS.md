@@ -150,7 +150,7 @@ python benchmarks/make_report.py
 | --- | --- | --- | --- | --- |
 | R1 | 最忙配置 MFU 只有 **10.7%**、单流 ITL p50 为 **56 ms**（均为本轮实测），说明每步有大量与 batch 无关的固定开销 | 重写 `_naive_decode`：把每层、每请求的 `_gather_cached` 合成一次 `index_select`，或直接按 block 视图构造 SDPA 的 mask，不再物理拼接 KV | decode 2–4×（预期最大的一笔） | 重跑 S2/S3，看 ITL p50 与 out_tok_s；并核对与 transformers 的逐 token 一致性测试仍然通过 |
 | R2 | 32 线程比 8/16 线程慢 **85%**（S1 最差批，本轮实测，CPU 利用率最高 0.98） | 默认线程数按物理核（16）而不是逻辑核（32）设置，并在 README/CLI 帮助里写明 | 1.2–1.4×（免超订） | 重跑 S1，比较 T=8/16/32 的 out_tok_s |
-| R3 | S8 在 128 块 KV 下并发 8 就把 KV 池打满（`kv_usage=1.0`），并发 32 时 TTFT 涨到 32.9 s（本轮实测） | `num_kvcache_blocks` 按可用内存自动推导，启动日志打印 token 容量；抢占时优先换出而不是整段重算 | 消除抢占抖动；容量翻 4× 只需多 ~3.5 GB 内存 | 重跑 S8，看 preemptions 是否归零、out_tok_s 是否单调上升 |
+| R3 | S8 在 128 块 KV 下并发 8 就把 KV 池打满（`kv_usage=1.0`），并发 32 时 TTFT 涨到 32.9 s（本轮实测） | `num_kvcache_blocks` 按可用内存自动推导，启动日志打印 token 容量；抢占时优先换出而不是整段重算 | 消除抢占抖动；容量翻 4× 只需多 ~2.8 GB 内存（每 32 token 块 7.34 MB，128 块 ≈ 0.94 GB，再买 3 池 = 2.82 GB） | 重跑 S8，看 preemptions 是否归零、out_tok_s 是否单调上升 |
 | R4 | S6 证实前缀缓存有效：TTFT 4,241 → 490 ms（8.7×），KV 占用 0.53 → 0.18。但命中前提是「该前缀已经 prefill 过」——同一批里 4 个完全相同的 prompt 同时调度时命中率为 0（未验证：本轮没有同批重复 prompt 的 on/off 对照，上面的 8.7× 是预热后的），因为谁都没先算完 | 批内前缀共享：同一 prefill step 里相同前缀的请求只算一次，其余等待/挂靠；或对 shared-prefix 场景（system prompt）做预填缓存预热接口 | 同批共享前缀场景 TTFT 再降 2×+（对比当前 490 ms） | 重跑 S6，比较 S6on/S6off 的 ttft_p50_ms 与 kv_usage |
 | R5 | prefill 的 TTFT 随输入长度上升（S3 本轮实测：L_in=128 → 0.36 s，L_in=2048 → 4.46 s） | prefill 复用 decode 的 block 视图，去掉逐层 gather；长 prompt 下开 `torch.compile`（CPU 上只编译线性层与 SDPA） | prefill 1.5–2× | 重跑 S3，看 ttft_p50_ms 与 total_tok_s |
 
