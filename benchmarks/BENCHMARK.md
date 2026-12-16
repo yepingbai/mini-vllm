@@ -48,7 +48,11 @@
 `Qwen/Qwen3-0.6B`，本地 `/data/home/lucasbai/models/Qwen3-0.6B`：
 
 - 28 层，hidden 1024，16 heads / 8 kv heads（GQA），head_dim 128，vocab 151936，tie embeddings
-- 参数量 0.6B → **fp32 权重 2.43 GB / bf16 1.22 GB**
+- 参数量 596,049,920（tie embeddings 只算一次）→ 唯一权重 fp32 **2.38 GB** / bf16 **1.19 GB**
+- 但**这个 checkpoint 的 safetensors 把 `lm_head.weight` 和 `model.embed_tokens.weight` 存成了两份**
+  （`model.safetensors` 里 `data_offsets` 是两段，311 个张量合计 751,632,384 个元素），所以引擎实际流过的
+  权重是 fp32 **3.01 GB** / bf16 **1.50 GB**，文件本身 1,503,300,328 B（bf16 1.50 GB）。roofline 用哪个数
+  当分母必须写明，否则 2.38 与 3.01 会让同一条带宽结论差 26%
 
 ### 2.4 环境记录方式
 
