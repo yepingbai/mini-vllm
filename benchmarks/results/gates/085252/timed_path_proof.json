@@ -1,0 +1,29 @@
+{
+ "note": "本轮真的跑了门禁（与 075604 的 no_gate 不同）：4 rounds × 8 samples × 两侧，干净树 candidate 04e4c9bd。读数 perf_index 0.9997、b8 80.832→81.019 tok/s，全部落在 A/A 空档（0.97-1.03）内，正是「只改请求解析」该有的样子；timed_path_untouched 仍然如实记 false，因为 mini_vllm/server/protocol.py 确实落在 GATE_TIMED_ROOTS 的 mini_vllm 之下。",
+ "measured": true,
+ "b8_tok_s": 81.01911845906858,
+ "b8_basis": "benchmarks/results/gates/085252/gate.json/comparison.json metrics.decode_b8.candidate.primary_tok_s (baseline 80.8320178338068, ratio 1.00231)",
+ "timed_path_intersection": [
+  "mini_vllm/server/protocol.py"
+ ],
+ "timed_path_clean": [
+  "the change is two mode=before field_validators plus one module-level predicate and one message helper; no route, engine, sampler, scheduler or timing code moved",
+  "the validator runs once per request, on the wire values, before any sequence or KV block exists; nothing on a per-step path gained an instruction",
+  "a legal request returns the very object it was given, so every downstream pydantic behaviour is byte-identical; only the three silently rewritten spellings ([true], [\"5\"], [5.0]) change status from 200 to 400",
+  "git diff --stat 95232118 -- benchmarks/bench_gate.py scripts/run_gate.py mini_vllm/engine mini_vllm/layers benchmarks/golden prints 0 lines"
+ ],
+ "null_control": {
+  "why": "a change that provably cannot alter throughput is a free A/A calibration of the gate itself",
+  "rounds": [1.0427696556870483, 0.97685658730088, 0.9755278304251394, 1.0238494498953161],
+  "perf_index": 0.9997000381892965,
+  "min_perf_index": 1.03,
+  "failure_reasons": [
+   "decode_b8.candidate.ttft_cv=0.103>0.08",
+   "decode_b1.baseline.primary_tok_s_cv=0.090>0.08",
+   "perf_index=1.000<1.03"
+  ],
+  "loadavg_at_start": [13.58984375, 9.04296875, 5.8056640625],
+  "duration_s": 208.72152609750628,
+  "discarded_first_run": "a first gate run on a dirty worktree (perf_index 1.0168, rounds 1.0385/0.9795/1.0215/0.9710) was voided for candidate_worktree_dirty and parked in dsh_output/cycle-085252/logs/gate_dirty_run/ rather than archived"
+ }
+}

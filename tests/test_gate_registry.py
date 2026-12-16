@@ -146,6 +146,16 @@ MEASURED_UNSTABLE = (
     # suite has already run, so a cycle that lands a G4=false row reds the next
     # cycle's suite.  cycle 000158's second full-suite pass surfaced it.
     "225740",
+    # 085252: a correctness-only round (stop_token_ids wire type) whose gate run
+    # is a deliberate *null control* -- the change cannot move throughput, and
+    # the harness read perf_index 0.9997 (rounds 1.04277/0.97686/0.97553/
+    # 1.02385) with 12/12 exact accuracy.  G4 is false for two measured reasons:
+    # decode_b8.candidate.ttft_cv=0.103 and
+    # decode_b1.baseline.primary_tok_s_cv=0.090, both over the 0.08 guard at
+    # loadavg 13.59/9.04/5.81.  Same publish-ordering bug as 191509/225740 -- the
+    # registry is rebuilt after this suite runs, so this literal had to be
+    # extended by hand before publishing.
+    "085252",
 )
 
 

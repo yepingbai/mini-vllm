@@ -1,0 +1,10 @@
+{
+ "approved": {
+  "cycle": "085252",
+  "id": "085252-l8-stop-ids-lax",
+  "note": "8 条提案：5 条实测否决/负结果（调度天花板 1.0004、attention 整块 100% 归零也只有 1.0258-1.0266、linear 最大杠杆 7.58 ms < 所需 9.24 ms、KV 池 0.207 ms/步差 14.4 倍、方法论功效天花板 0.536），2 条只读可做项（引擎 Sequence 仍接受 bool prompt id；A322 tl_approval 绑定臂）推迟，采纳 stop_token_ids 线格式收紧：schemas 层 lax 模式在路由之前把 [true]/[\"5\"]/[5.0] 改写成 [1]/[5]/[5]，而引擎侧已存在的『stop_token_ids entries must be integers』守卫位于 schema 之后，对 HTTP 调用者永远不可达。无 perf 变量，门禁跑成空对照（index 1.017 < 1.03）。"
+ },
+ "filed": 8,
+ "record": "rejected",
+ "refuted": 7
+}

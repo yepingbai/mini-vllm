@@ -43215,3 +43215,121 @@ A319 的 `measurement_only_change` 这一轮**不申领**：它只授权 `benchm
 #### 7.420.H 时间盒披露
 
 锁在 **13:58** 前后取得（TTL 30 分钟，全程 heartbeat），这一轮同样**跑过了 10 分钟的时间盒**：超出的是整轮套件 + publish + 文档组 + 审计。套件那一段里**没有**并行跑任何门禁或微基准。**没有为了塞进时间盒而跳过任何一步**：红面是先冻结 HEAD 的 `llm_engine.py` 实跑出 5 failed 再换回；`timed_path_untouched=false` 是对着 `GATE_TIMED_ROOTS` 和 `git diff` 现看的；`changed_files` 是四次落盘之后现算的。
+
+### 7.422 cycle 085252（no perf 变量：`stop_token_ids` 的线格式在 schema 层被 lax 模式改写，`[true]` 被当成 `[1]` 停住）
+
+轮次号 `085252`，分支 `bench-dev-improved-085252-agent1`，base `95232118eec702b38770cc899fe82a3aa8cf59ee`（`prerelease`，135806 合并后的提交），`main` 未动（仍在 `882232ae`）。裁决 **`rejected`**：门禁照跑（空对照），`perf_index 0.9997 < 1.03`，`ver=-`（合法请求的响应字节没变）。
+
+编号跳过 `7.421`：那一段是 `075604` 的，只存在于**未合并**的分支 `bench-dev-improved-075604-agent1`（`docs/CYCLE_RUNBOOK.md:43219`）。`prerelease` 上的最后一段是 `7.420`（`135806`），所以这里留一个洞而不是复用同一个号。
+
+#### 7.422.A 这一轮唯一变量
+
+**「`stop_token_ids` 的元素类型是否在 pydantic（解析前）就被检查」**——一个变量，落在**两个**请求模型的同一个字段上：`mini_vllm/server/protocol.py`（`+44/-1`）。改动只有两件事：模块级 `_strict_stop_token_ids`（+ `_refuse_stop_token_id` 负责那一条消息），以及 `CompletionRequest` / `ChatCompletionRequest` 各一个 `@field_validator("stop_token_ids", mode="before")`：
+
+```
+if value is None or not isinstance(value, (list, tuple)):
+    return value                      # 不是列表：交给 pydantic 自己报形状
+for index, entry in enumerate(value):
+    if isinstance(entry, bool) or not isinstance(entry, numbers.Integral):
+        raise ValueError(
+            f"stop_token_ids entries must be integers; got {entry!r} "
+            f"({type(entry).__name__}) at [{index}]"
+        )
+return value
+```
+
+`before` 是关键：`mode="after"` 会拿到已经改写过的 int，什么也看不见。`numbers.Integral`（而不是 `int`）保留 numpy 整数——引擎侧 `mini_vllm/sampling_params.py:194` 用的正是这一个判据，消息前缀也刻意逐字相同（`stop_token_ids entries must be integers`）。
+
+#### 7.422.B 缺陷是一次 `python -c` 证出来的
+
+在本轮的树上（`95232118`）：
+
+```
+CompletionRequest(prompt='x', stop_token_ids=[True])   -> [1]        # 类型 int
+CompletionRequest(prompt='x', stop_token_ids=['5'])    -> [5]
+CompletionRequest(prompt='x', stop_token_ids=[5.0])    -> [5]
+CompletionRequest(prompt='x', stop_token_ids=[1.5])    -> ValidationError   # 唯一本来就报错的
+```
+
+三行都是**静默**改写，第四行才报错——也就是说「有的 float 报错、有的 float 悄悄改」，比全都改写更难看出。而引擎侧的守卫在这三行上**永远不会跑**：`api_server.py:541` 把 `body.stop_token_ids` 传给 `_build_sampling_params`，pydantic 已经把它变成 `[1]` / `[5]`，于是 `sampling_params.py:194` 的 `isinstance(entry, bool) or not isinstance(entry, numbers.Integral)` 只见到普通 int。下一道门 `_refuse_unreachable_stop_ids`（`api_server.py:98`，`:542` 调用）也帮不上：它只查范围，而 `1` 和 `5` 都在词表里。
+
+后果是**用户没要求的 id 静默停住**：`stop_token_ids=[true]` 的请求会在 token id 1 上停，`finish_reason="stop"`，响应里没有一处提示发生了替换。两个文本路由都中（`CompletionRequest:25`、`ChatCompletionRequest:69` 的同名字段）。
+
+#### 7.422.C 红面是实跑的
+
+新增 `tests/test_api_server_stop_token_id_strictness.py`（13 支用例）。先写测试、**在没改源码的树上**跑：
+
+```
+9 failed, 4 passed
+```
+
+红的九支正是三条改写 × 两个路由 + 混合列表的索引 + numpy 的 schema 断言 + 两条 schema 级断言；绿的四是本来就对的（`[5]`、`[]`、不传、`top_k=5.0` 仍 lax）。打完补丁：
+
+```
+13 passed, 1 warning in 0.72s
+```
+
+同一轮的目标回归集（`test_api_server.py`、`test_api_server_stop_token_id_bounds.py`、`test_sampling_params_stop_token_ids.py`、`test_api_server_error_envelope.py`、`test_api_server_chat_template_failure.py`、`test_api_server_empty_prompt.py`）：
+
+```
+74 passed, 1 warning in 2.90s
+```
+
+用例分布：红面六支（`[True]` / `["5"]` / `[5.0]` 在 `/v1/completions`，`[True]` / `["5"]` 在 `/v1/chat/completions`，以及 `[7, False]` 只报索引 `[1]`），绿面五支（`[5]` 仍服务、`[]` 仍自由、`None`/缺省仍是 `None`、numpy 整数仍是整数、`top_k=5.0` 仍被接受——**只收紧 id 列表，不收紧计数**），断言面两支（`CompletionRequest` / `ChatCompletionRequest` 在不起 HTTP 的情况下也拒绝）。
+
+#### 7.422.D 八条车道
+
+8/8 返回：五条是算术否决/负结果，三条可做，取一条。
+
+1. **调度（否决）**：本 lane 自有主机成本 0.044 ms/步，b8 一步 99.69 ms 要 2.90 ms，差 66 倍；全删也只有 1.0004。
+2. **注意力/KV（否决）**：整块 7.56–7.97 ms，**100% 归零**也只用 1.0258–1.0266 < 1.03；要 1.03 得从 b8 拿 8.46 ms，比整块还多 0.5 ms。镜子 scatter 的收益已在基线（1.0436），残余 2.643 ms append 天花板 1.0162。
+3. **线性/GEMM（否决）**：立方根要求单点 9.24 ms；最大 in-lane 杠杆 packed 权重 +7.6% = 7.58 ms 且要 +2.38 GB（`061009` 被否的同一个理由），reshape copy 只 1.27 ms（1.0043）。7.58 < 9.24。
+4. **内存/池（否决）**：每步分配+元数据 0.207 ms（b8）/ 0.155 ms（b1），占一步 0.208%，零成本分配器天花板 1.0021；差 14.4 倍。
+5. **方法学（否决）**：阈值 1.03 恰落在真值 +3% 上，无偏时 `P(pass)=Φ(bias/SE)`，把 +0.11pp 的偏差去掉只会把 0.536 拉回 0.500；两种估计量 0.536 / 0.540 只是互换。80% 功效要 ~347 轮，那是预算不是变量。
+6. **正确性（未批，携带）**：引擎侧 `Sequence([True, False])` 仍然接受（bool ⊂ `numbers.Integral`），而 `sampling_params.py:183` 的注释自称「与 `Sequence.__init__` 一样拒绝 bool」——注释与代码不符，且它正是本轮这一族的下一个洞。没批的理由：HTTP 面已经不允许 bool 进 prompt id（`075604` 分支，未合并），这条只剩直接调用引擎的 Python 路径，爆炸半径比本轮的小。
+7. **证据完整性（未批，携带）**：`tl_approval` 由 `record_ledger.py:630` 写入、**没有任何检查器读取**（`grep -c tl_approval scripts/check_evidence.py` = 0），A17 只绑 `proposal_id`、A18 只绑 `decision`；A322 臂要求 `tl_approval` 里的提案 id 出现在该轮 `proposals.json`，全档 1,249 行 / 1,013–1,020 `APPROVED:` 形式 / 273 可绑定 / **0 会命中**。它已连续三轮被推迟，理由始终是「归档上零命中，而同期有一条线上可达的缺陷」——这一条**必须**在下一轮清掉，否则「总是下轮再做」本身就是一种账。
+8. **本轮批准**：见 A–C。
+
+#### 7.422.E 门禁：照跑，作为空对照
+
+本轮**没有 perf 变量**，但门禁还是跑了两遍，因为「一个可证明无关的改动在门禁上读出多少」本身就是这条流水线缺的标定数据。
+
+- **第一遍**（`09:00`，`perf_index 1.0168`，rounds `1.0385 / 0.9795 / 1.0215 / 0.9710`）：`failure_reasons` 里有 `candidate_worktree_dirty`——当时改动还没提交。**这一遍作废**，产物移到 `dsh_output/cycle-085252/logs/gate_dirty_run/` 保存，不进归档、不进账本。
+- **第二遍**（干净树，candidate `04e4c9bd`，`dirty: false`，4 rounds × 8 samples × 两侧，208.7 s）：`perf_index 0.9997`，rounds `1.04277 / 0.97686 / 0.97553 / 1.02385`，`failure_reasons` = `decode_b8.candidate.ttft_cv=0.103>0.08`、`decode_b1.baseline.primary_tok_s_cv=0.090>0.08`、`perf_index=1.000<1.03`。b8 `80.832 → 81.019` tok/s（ratio 1.0023），b1 `16.018 → 15.927`（ratio 0.9943）。
+- 启动时 `loadavg` **13.59 / 9.04 / 5.81**（8 线程的进程加别人的负载），两遍的 CV 都因此越界。这不是「本轮更吵」的辩解，而是本轮**唯一**的测量：一条只改请求解析的改动读成 0.9997 ± CV 越界，正好是 A/A 空档（0.97–1.03）该有的样子；把 1.0168 或 0.9997 任何一遍说成「性能提升/回退」都是读噪音。
+- `perf_index 0.9997` 是**真测的**（与 `075604` 的 `perf_index 1.0` = 未测量不同），所以 `timed_path_proof.json` 里 `measured: true`，`b8_tok_s` 取自本轮 `comparison.json` 的 `metrics.decode_b8.candidate.primary_tok_s`。
+
+#### 7.422.F 为什么 `timed_path_untouched` 仍是 `false`
+
+`mini_vllm/server/protocol.py` 落在 `GATE_TIMED_ROOTS` 的 `mini_vllm` 之下，所以只能写 `false`——A243 正是拿这句话与 `perf_index` 对账。但这一轮与 `075604` 有一处**实质不同**：`075604` 只能论证「门禁从不构造 `CompletionRequest`」，本轮是**实测**——门禁真的跑了，读数 0.9997。`timed_path_proof.json` 记 `timed_path_intersection: ["mini_vllm/server/protocol.py"]`、`measured: true`、逐文件 `+/-`，以及三条惰性论证：校验器是 `mode="before"` 的纯 Python 谓词、只在请求进入时跑一次（不在任何 per-step 路径上）、合法请求返回原对象因此 pydantic 的后续行为一个字节没变。
+
+#### 7.422.G 这一轮**没做**什么
+
+- **没有让门禁通过，也没有把噪音当收益**：0.9997 < 1.03 就写 rejected。第一遍的 1.0385（单轮）与 1.0168（四轮几何均值）都在 A/A 空档内，一条语义中性的改动不可能带来 3%，所以没有拿它们去凑一个合并。
+- **没有顺手把 `[1.5]` 那条也重写**：它本来就报错（只是不点名 `stop_token_ids`）；本轮只把「静默改写的三种」变红，pydantic 自己的 `ValidationError` 留给它。这是有意的边界，不是漏。
+- **没有收紧 `top_k` / `max_tokens` / `n`**：它们是**计数**不是 token id，`top_k=5.0 → 5` 仍是 lax（一条绿测钉住这一点）。同一族的下一个单位，已记入 `deferred_findings`。
+- **没有补 `stop_token_ids` 的引擎-侧入口**：`sampling_params.py:194` 的守卫仍在、仍然对直接调用者有效；本轮只是让 HTTP 调用者**终于能走到**它的同一条判据。
+- **没有动 `075604` 的分支**：那条分支上的 prompt-id 严格化仍未合并，本轮**不**把它的 validator 抄过来，也不 rebase 到它上面——两个 sibling 分支各自独立，合并顺序由 `prerelease` 的整合决定。
+- **没有重跑任何其它 benchmark 层**：`benchmarks/results/summary.csv` 与 `RESULTS.md` 保持原字节。
+- **六条单位一行没动**：l1–l5 的算术、l6 的 `Sequence` bool、l7 的 A322 臂，全部记进 `deferred_findings`。
+
+#### 7.422.H 最终字节上的套件、文档组与审计
+
+- 整轮套件（A6：跑的时候 `benchmarks/results/gates/085252/` **不在树上**）：`5159 passed, 1 xfailed, 1 warning in 1358.75s (0:22:38)`，`0 failed`、`0 errors`。基线是 135806 的 5146 passed + 1 xfailed（已在 `prerelease` 的 `95232118` 上）；本轮新增一支模块 13 支用例，读数应从 5146 抬到 5159。
+- **第一次套件尝试是被自己的门禁目录挡下的**：`benchmarks/results/gates/085252/` 在 `pytest.json` 存在之前就已经落盘，`tests/test_check_evidence.py::test_repo_gate_dirs_pass` 因此红了（`1 failed, 264 passed in 114.38s`）。处理办法与 075604 一样：把目录整体移出树（`tar` 到 `dsh_output/cycle-085252/staging/gate_085252_hold.tar`），重跑套件，跑完再解回来补 `pytest.json`。这件事记在这里而不是藏起来——擅自把一个红测说成绿是这一轮最容易被自己骗过去的地方。
+- 注册表字面量：`prelease_publish.py` **拒绝**发布，理由是 `tests/test_gate_registry.py` 钉了 31 个 id 而从账本推出 32 个（差的正是 `085252`）。于是按发布顺序的既有 bug（`191509`、`225740` 都记过：注册表在套件跑完之后才重建）**手写**把 `"085252"` 加进 `MEASURED_UNSTABLE` 并附上本轮为何 `G4=false`。加完 `python -m pytest tests/test_gate_registry.py -q` = **22 passed in 3.36s**；不加则 `unstable == list(MEASURED_UNSTABLE)` 与 `structural_g4 is False` 两条必红。
+- 文档组：**89 passed in 189.23s (0:03:09)**（`test_check_evidence` + `doc_links` + `document_references` + `markdown_table`），在最终字节上跑，只钉通过数、不钉秒数。
+- 审计：最终字节上 `**ERRORS: 0 (0 baselined, 0 new); WARNINGS: 529; RESULT: PASS**`，日志里 `085252` 出现 **0** 次——本轮 6 个门禁件、1 行账本、10 个 publish 派生文件、1 支新测试模块**没有引入任何新告警**；`scripts/evidence_baseline.json` 一个字节没动。前一次（runbook 追加之前的字节）读数同样是 `0 / 529 / PASS`，两次一致。
+- 本轮**没有** `no_gate.json`：门禁真的跑了，形状就是 `gate_comparison`，所以 `perf_index` 是真测的 0.9997，`gate_artifact` 指向 `benchmarks/results/gates/085252/comparison.json`，`timed_path_proof.json` 记 `measured: true`。这与 075604 的 `no_gate`（`perf_index 1.0` = 未测量）是**两种不同的诚实**，不能混着读。
+- `changed_files` 这一轮**不在账本行里**：`gate_comparison` 行由 `record_ledger.py` 从 `comparison.json` 生成，形状里没有这个键；`changed_files` 是 `no_gate` 记录的必填项（A3/A6），本轮不适用，所以没有为了「看起来齐全」去手塞一个。
+
+#### 7.422.I 时间盒披露
+
+锁在 **08:52** 前后取得（TTL 30 分钟，全程 heartbeat），这一轮严重**跑过了 10 分钟的时间盒**：从取得锁到收尾约 **70 分钟**。超出的是两次门禁、两次整轮套件、一次文档组、两次全量审计。
+
+具体浪费掉的两段，都是**我自己的顺序错误**，不是环境的锅：
+
+1. **门禁跑了两次**：第一次在改动还没提交的脏树上跑（`candidate_worktree_dirty`，`perf_index 1.0168`），只能作废。正确顺序是先提交、再跑门禁。作废那一遍的产物保存在 `dsh_output/cycle-085252/logs/gate_dirty_run/`，没有进归档、也没有进账本——但它被写进了 `timed_path_proof.json` 的 `null_control.discarded_first_run`，因为「同一轮里同一套用例读出 1.0168 和 0.9997」本身是有用的标定数据。
+2. **整轮套件跑了两次**：第一次被本轮自己的门禁目录挡在 `test_repo_gate_dirs_pass` 上，白烧 114 秒（随后把目录移出树才跑通 22 分钟的那次）。
+
+**没有为了塞进时间盒而跳过任何一步**：红面是先写测试、在**没改源码**的树上实跑出 `9 failed, 4 passed` 再改代码；`timed_path_untouched=false` 是对着 `GATE_TIMED_ROOTS` 和 `git diff` 现看的；发布被 `unstable pin drift` 拒绝之后是按它给的字面量改的，不是绕过；审计在追加 runbook **之前**和**之后**各跑了一次，两次都是 `0 / 529 / PASS`。

@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-15T14:30:13+0800",
+ "generated_at": "2026-12-16T09:46:19+0800",
  "git": {
-  "branch": "bench-dev-improved-135806-agent1",
-  "head_sha": "86e4f8dc",
-  "head_subject": "merge cycle 130801 (no_gate: _cache_view short block table) into prerelease"
+  "branch": "bench-dev-improved-085252-agent1",
+  "head_sha": "04e4c9bd",
+  "head_subject": "085252: refuse a stop_token_ids entry lax mode would rewrite ([true]->[1], [\"5\"]->[5], [5.0]->[5])"
  },
  "summary": {
-  "cycles": 1249,
+  "cycles": 1250,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 1.0995477010754384,
@@ -15005,6 +15005,18 @@
    "b1": null,
    "b8": null,
    "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 1250,
+   "run_id": "085252",
+   "created_at": "2026-12-16T09:45:59+0800",
+   "decision": "rejected",
+   "perf_index": 0.9997000381892965,
+   "cumulative": 2.8371683108159402,
+   "b1": 15.926475410931005,
+   "b8": 81.01911845906858,
+   "prefill_ms": 910.7128288596869,
    "perf_ok": false
   }
  ],
