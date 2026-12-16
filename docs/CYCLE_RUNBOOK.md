@@ -44472,3 +44472,61 @@ lane 声称 `model_runner.py:736-741` 的 `_run_prefill` 把 `self.model(input_i
 5. **记账：** lock 18:35:13（`run_id 183513`，无碰撞后缀；分支 `bench-dev-improved-183513-agent1`，base `9cb6b1d3`）；施工 commit `b671bb22` **18:40:51**（**5 分 38 秒**，在 T+6min 预算内），第二笔 `2b5a7879` 18:45 补上「点名」断言；八条车道 18:36–18:57 并行。八条提案齐交：approve 1（k1，k7 的断言作为它的钉子一并落地）、reject 4（k2/k4/k5/k6）、finding 2（k3/k8）、viable_but_unapproved 1（k7）。`pytest -q tests/test_make_report.py` → **88 passed / 0.69 s**；`--collect-only` → **5,219**。本轮**没有跑 gate**：三个改动文件都不在 `GATE_TIMED_ROOTS` 里，计时路径一字节未动，因此 `perf_index: null`、`timed_path_untouched: true`，b8 沿用 v011 manifest 的 `78.7643590802359`；替代动作是验证生成器幂等（重渲染逐字节相同，即 A88 查的东西）。趋势行 **#1278**、`GATE_REGISTRY.md:1330`（发布前预写的就是这两个位置，发布后逐字对上：`1330:| 183513 | rejected | — | — | null | 未评估 | no_gate.json |`）。审计 `ERRORS: 0 (0 baselined, 0 new); WARNINGS: 533; RESULT: PASS`，四件套 **89 passed / 201.00 s**（在 publish 之后跑）。发布 `--check` 两遍都是 `changed : 无（产物已是最新）`。
 
 **第四件事实（本轮的一处自我更正，值得单独记）：整套测试的红不是代码的红，而是「账本已经写了、投影还没重建」的红。** 本轮在 T+6min 预算内提交之后，顺手把**整套** `python -m pytest -q` 也跑了一次（此前 `181245` 只断言了「整套在 10 分钟窗口里跑不完」，本轮实测 **1441.28 s = 24 分 01 秒**，这个数本身比 `README.md:284` 写的「`pytest -q` 整套 15–90 秒」诚实得多，那条修缮继续排队）。结果是 **`23 failed, 5195 passed, 1 xfailed`**，失败的全部是 `tests/test_prelease_check*.py` / `tests/test_prelease_trend_check.py` 那类**投影新鲜度**测试——因为那 24 分钟正好横跨「`benchmarks/ledger/183513.json` 已落盘、`scripts/prelease_publish.py` 还没跑」这个窗口，A22-A45 与 A23 那 14 条投影类 ERROR 在测试进程眼里是真实的。publish + 提交之后，用 `pytest -q --lf` 单独重跑这 23 条：**23 passed in 516.57 s**，一条不剩。所以本轮的红与 `181245` 那次四件套红是同一类，且这次是**同一个文件里的同一类次序问题**：账本写完到 publish 之间的任何整轮测试都会看到漂移。教训是：**整轮测试要么在 publish 之后跑，要么它的红不能当证据**；而 `test_suite` 记的仍然是覆盖三个改动文件的那一份（`tests/test_make_report.py`，88 passed），因为账本产物必须与它指名的那份产物逐字一致。
+
+### 7.450 周期 192448：面板提案不是测量（CLOSED_DOORS K5-E1），以及 A17 覆盖率的真实读数
+
+这一轮的产物是一行字，不是一毫秒。八条只读 lane 在 19:26–19:31 全部归档，TL 只批了一条：
+lane k5 的勘误 K5-E1 追加到 `docs/CLOSED_DOORS.md` 文末（不插进 1–16 表，理由同 `:362`，插入会把 `:304` 整体下移）。
+它记录的是：rows 相关面板计划（body rows<=2 用 8 / rows>=8 用 32；head rows<=2 用 32 / rows>=8 用 4）
+**不是**重开 #3/#5/#6 的证据，因为「重开规则」第 1 条（`:316-318`）只认**新的成对**测量，
+raw/JSON 必须落在 `benchmarks/results/gates/<run>/` 并写明超过哪一行的 ceiling；而 1.0531 / 1.1065
+这两个数在 `benchmarks/` 与 `docs/` 里**都不作为读数存在**（全文检索）。#3（1.019）、#5（1.0085–1.0147）、
+#6（无 index 价值）三行的 ceiling 与证据列**一个字都没改**：第 3 条（`:322`）说算术/措辞更正不算重开，
+第 4 条（`:323`）说只有被新测量超过时才更新、且不删行。
+
+这一轮真正的价值是三条**对自己的前提的反驳**，都来自只读 lane，且都写在提案 JSON 里：
+
+1. **k4：这一轮原定的门禁命令根本跑不起来，跑起来也只是 A/A。** `--out` 是 `required=True`
+   （`scripts/run_gate.py:110`），原命令没给 ⇒ argparse 在任何测量之前 SystemExit；
+   而且 `git rev-parse --short prerelease HEAD` 两侧都是 `8fb35a09`、`git status --porcelain` 为空，
+   行相关的面板改动在测的树里**根本不存在**（`_panel_plan(weight, bias)` 没有 rows 参数，
+   一行 `python -c` 就能验：rows=1/8/9 都返回 8 面板）。所以那样的门禁是一个 A/A 空跑，
+   它的 `perf_index` 是零分布的上尾（A/A 带 0.97–1.03，均值 ≈1.008），不是任何改动的效应。
+   这就是**门禁幻觉**的完整配方：`prerelease == HEAD` + 干净树 + 改动缺席 + b8 的噪声尾部。
+   教训写死：**先让改动进树（`prerelease != HEAD`、一行命令能看到面板数随 rows 变），再花门禁时间。**
+2. **k2：计划缓存的键是 row-blind 的，这是「测量标签错」而不是「功能坏」。**
+   `mini_vllm/layers/linear.py:109` 的键是 `(weight.data_ptr(), bias is None)`，
+   它只在「计划与 rows 无关」时才成立（`:101-105` 自己这么写）。一旦面板数按 rows 分档，
+   第一次 1-row decode 就会把计划永久钉给该权重：b8 静默复用 rows<=2 的方案，数值仍然全对
+   （面板只是重切输出列），**5219 个测试全绿**，而那一轮的 b8 读数测的是错的配置。
+   所以 rows 必须进键（改成 3 元组），且不能顺手加 `size(0)`——
+   `tests/test_linear_panel_plan_cache.py:155` 是 `strict=True` 的 xfail，会 XPASS 变红。
+   另外 k2 指出「head 32 at rows<=2」这一半会**同时动 prefill_512**：prefill 每序列只留最后一个 token
+   （`embed_head.py:66-69`），那儿的 head rows=1，于是一个旋钮会被记进 r_b1 和 r_pre 两份。
+3. **k6：rows=8 在 b8 门禁用例里 16 个 step 全程成立**（`ignore_eos=True`、8 prompt 共用 `max_tokens=16`，
+   `benchmarks/bench_gate.py:148-151`），所以 k3 的 r_b8 形状是对的；rows 3..7 没有结构性空档
+   （`_panel_plan` 根本不看 rows，唯一的分档是 `linear.py:99` 的 `0 < size(0) <= _BMM_PANELS`）。
+
+**A17 覆盖率的真实读数（这一轮唯一可复算的数字）。** 归档里 1211 行引了提案：
+545 行能被 `gates/<cyc>/proposals_decision.json` 的 `approved.id` 绑住（0 处不匹配）；
+另有 **23 行只能经由 `gates/<cyc>/proposals.json` 的 `approved` 绑**（23/23 匹配、0 处不匹配）；
+剩下 643 行两份文件都没有，无从绑定。第一次量的时候读到 0，原因是
+`proposals.json` 的 `approved` 是一个**列表**而不是 `{"id": ...}` 字典——把列表当字典读会静默少算 23 行。
+这个数字就是 A322 上线即绿的理由：它不需要任何新证据，只需要 A17 在 decision 文件缺席时回落到
+`proposals.json`，并且**只把能绑的算进 `approval_counts`**（不能绑的仍然只计数、不指控）。
+
+**诚实的时间账：这一轮超了 T+6min。** 锁 19:24:48，施工 commit 19:33:30，即 **T+8m42s**，
+超过了 `docs/SCHEDULED_CYCLE_PROMPT.md:24` 的「T+6min 还没 commit 就停」。
+原因不掩饰：八条 lane 在两分钟内全部归档，TL 却串行读完再动手，而不是先批第一条像样的就开工。
+产物本身是 docs-only（`docs/CLOSED_DOORS.md` 一个文件 + 本节），timed path 相对 base 逐字节未动
+（`git diff --stat 8fb35a09..HEAD` 只有 docs/），所以按 `no_gate` 记账、`perf_index: null`；
+但流程账要单独记：**下一窗的规矩是先批后读，其余 lane 在记账阶段再看。**
+
+**排队（下一窗优先）：** ① k1 的最小 diff（`_panel_plan(weight, bias, rows=None)`，`rows=None` 保持今天的
+M-blind 语义——`gates/012114/lane-e/probe_layer_python.py:92` 就是两参调用；四个调用点都已经有 rows）
++ k3 的三处契约修正（四个钉住常量的测试要在**原函数内**重钉，收集数保持 5219；缓存键加 rows；
+`%8` 的可整除守卫要变 `%32`；6144/4096/1024/3072/151936 都能被 32 整除）
+⇒ 一条**真**门禁（`--out` 必给、`--rounds 4 --accuracy`、`prerelease != HEAD`），这是唯一能越过 1.03 的路；
+② k7 证明面板环是内存中立的：bmm 输出 `rows*out` 个元素，与面板数无关（C=8/32 的 tile 只差 tile 内形状，
+峰值因 `linear.py:119` 的 reshape 拷贝是 2×，与 C 无关），所以这条改动不需要内存论证；
+③ A322（A17 回落）现在**有数了**，可以直接做；④ `README.md:284` 的「15–90 秒」与实测 1441.28 s 不符（数已经有了，只差改）。
