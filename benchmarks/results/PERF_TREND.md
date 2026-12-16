@@ -7,7 +7,7 @@
 
 - 最近 accepted：`033005`，perf_index **1.100**
 - 累计 accepted 倍数（几何链乘，非端到端）：**2.837×**——11 版逐轮同轮 ABBA 比值连乘，非端到端 A/B；端点实测 2.01×（95% CI 1.90–2.11，gates/204001）
-- accepted / 总轮次：**11 / 1290**
+- accepted / 总轮次：**11 / 1291**
 - 最新 B1：**15.94 tok/s**；B8：**78.76 tok/s**；prefill512 TTFT：**902 ms**
 
 ## perf_index 曲线
@@ -1387,6 +1387,7 @@ TL 批的是 `lane7-030321-row-dependent-decode-panel-count`：把 `mini_vllm/la
 | 1288 | `033711` | 2026-12-17T03:50:21 | timeout | 1.000 | — → — | — → — | — → — | None/None | construction_timeout: prelease_publish --check 自称「只校验、不写入」却仍会 git add/commit/push 并 exit 0，修好的守卫在 T+6min 盒后 57 秒才 commit；八条车道自报上界无一能诚实烧门禁（最高真实候选 p3 1.0079、p2/p4 的 1.0043/1.0201 都是删必要读/全释放的不可能量且 p4 在 A/A 空带内），门禁一枚未烧 |
 | 1289 | `035303` | 2026-12-17T04:02:33 | rejected | 1.000 | — → — | — → — | — → — | None/None | no_gate: A215/A218 must not abort the audit on an undecodable frozen README (mirror A40's (OSError, ValueError)); perf-neutral, no gate burned, construction in the box |
 | 1290 | `040656` | 2026-12-17T04:11:22 | rejected | 1.000 | — → — | — → — | — → — | None/None | no_gate: the audit's dashboard arms must not abort the run (A41/A212/A211/A209 catch only OSError after a strict UTF-8 read); perf-neutral, no gate burned |
+| 1291 | `041554` | 2026-12-17T04:30:31 | rejected | 1.000 | — → — | — → — | — → — | None/None | no_gate: plan_kv_mirror must commit its plan atomically (a failed step left rows bound with stale filled lengths and an advanced step counter); correctness-only, no gate burned |
 
 ## 读图规则
 

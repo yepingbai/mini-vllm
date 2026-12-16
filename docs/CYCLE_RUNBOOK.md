@@ -44979,3 +44979,71 @@ slice-after-select（冻结 B8 上不可达，纯清理）。⑧`docs/CLOSED_DOO
 `approved_lane` 字符串，于是被判成「不是决策记录」。**教训**：`no_gate.json` 的 `proposals` 要对象（§7.458 F），
 `proposals_decision.json` 的 `approved` 也要对象——两处都是「一个契约的两半」，写 remark 半场之前先把
 035303 的两个文件并排看一眼，别凭记忆写。
+
+### 7.460 周期 041554：`plan_kv_mirror` 的非原子提交（影子字段 + 末尾一次落盘）
+
+排队 ①（p7 的镜像行原子提交）本轮落地。八条只读 lane 在 04:16–04:30 归档，TL 只批一条：把
+`mini_vllm/engine/model_runner.py` 的 `plan_kv_mirror` 从「边遍历边写活状态」改成「影子字段 + 末尾一次提交」。
+施工提交 04:19:38，T+6min 是 04:21:54，**盒内余量 136 s**；按 no_gate 记 `rejected`，不烧门禁。
+
+**A. 为什么这八条里没有一条值得烧门禁。**
+
+| 车道 | 角色 | 自报 ceiling | 处置 |
+| --- | --- | --- | --- |
+| p1 | 调度/批处理/step 组装 | 1.0040（per-batch 持久暂存缓冲；整条主机尾 b8 0.3687 ms/101.57 ms、b1 0.513/63.45、prefill 0.2638/877） | 空车道 |
+| p2 | Attention/KV | 1.0175（prefill SDPA 给连续 `[1,H,L,D]`：1.94 ms/层实测、54.3 ms 毛、44.5 ms 净） | 空车道（最高真实候选，仍差 1.4×） |
+| p3 | Linear/prefill | 1.0072（无拷贝改写实测**更慢**：LM head 18–20 ms → 50–52 ms） | 空车道 |
+| p4 | 内存/常驻/分配器 | 1.005（KV pool 预 touch 落在 prefill 窗口外；镜像几何 229376 B/token、8 行、280 MiB 复现） | 空车道 |
+| p5 | 采样/decode 尾 | 1.002675（整条贪心面 0.271 ms/步，含 0.224 ms 的 `argmax` over 8×151936 fp32） | 空车道 |
+| p6 | 基准方法学/审计完整性 | 1.0（A183/A184 的文档读取仍是 fail-open） | 见 D② |
+| **p7** | 正确性/KV 镜像记账 | 1.0（`plan_kv_mirror` 非原子提交） | **批准** |
+| p8 | 发布/文档 | 1.0（README：5219 → 5238、502/5,219 → 506/5,238） | 见 D③ |
+
+单例要 `1.03³ = 1.092727`；最高的真实候选是本轮 p2 的 1.0175（而且它的 44.5 ms 净收益里还含约
+0.35 ms/层的拷贝账单），p3 的「省掉 `linear.py:119` 那次拷贝」被实测反证成**更贵**——`bmm` 正是 8 路并行
+的来源，去掉它 LM head 直接从 18–20 ms 涨到 50–52 ms。按附录「有量测上限就放弃烧门禁」，一枚都不烧。
+
+**B. 缺陷与修法。** `plan_kv_mirror`（`:417-484`）在**循环里**写活状态：`_mirror_row_of[seq]` /
+`_mirror_row_seq[row]`（`:468-470`）、`_mirror_last_use[row]`（`:474`）、`_mirror_step`（`:449`）；
+而 `_mirror_filled` 是局部副本，只在 `:476` 落盘。于是任何「前面几条已经成功、后面一条失败」的
+提前返回（`:462` 超窗、`:467` 无空行、`:472` 重建失败）都会**留下前缀的绑定与时间戳、丢掉它们的
+filled、并把 step 计数无回滚地推进**。runner 于是声称某行绑定在某序列上、而该行的填充长度是旧值
+（恒为 0，因为 `_take_mirror_row` 会清零），这会让该序列后续每一步都强制走 `_rebuild_mirror_row`；
+在抢占/重算路径上，一个**非零**的陈旧 `_mirror_filled[row]` 可能正好等于新的 `start`，从而**抑制一次
+必需的 rebuild**。
+
+修法是 reserve-then-commit：把 `filled`/`row_of`/`row_seq`/`last_use` 都做成影子，`_take_mirror_row`
+的**驱逐也走影子**（这是只做影子读取会漏掉的第二处活状态写），`last_use` 用 `step = self._mirror_step + 1`
+打戳，最后一次性提交五个字段加 `_mirror_plan`。三个 return 由此**按构造**是 no-op；成功路径逐字节不变
+（同一个 plan、同一批行、同一批 filled、同一组戳）。
+
+**C. 红先与回归。** 新文件 `tests/test_kv_mirror_plan_atomic.py`，三个用例，model-free（`ModelRunner.__new__`，
+照 `tests/test_kv_mirror.py:155-176` 的写法；`kv_mirror` 只要非 None，这些用例都不会解引用它）：
+Case A 直接打 `:472`（`num_cached_tokens=8` + 空 `block_table` ⇒ 取到行后重建失败）；Case B 是「先成功一条、
+再失败一条」，钉住前缀会被回滚；Case C 是回归臂（合法两序列的 plan 仍提交五个字段并推进 step）。
+在 `6983a1e6^` 的 detached worktree 上：**2 failed, 1 passed in 0.54s**（Case C 在父提交上本来就该过，
+这正是留着它的意义）；修好后新文件 3 passed，五个 kv-mirror 套件 **19 passed in 0.70s**。
+
+**D. 下一轮排队。** ①**p5 的贪心 NaN/Inf**（已给出活证据与一行修法）：全贪心批在 `sampler.py:167` 直接
+`logits.argmax(dim=-1)`，而**所有**有限性守卫都在 `temperature>0` 分支上且清的是 `probs` 不是 `logits`，
+混合批的 `:228 torch.where(greedy, logits.argmax(...), samples)` 也一样；实测
+`[[0.0, nan, 3.0, inf, -inf, 1.0]]` 返回 1（有限最大是 2）。最小修法是 `:164`/`:165` 之间插一句
+`logits = torch.nan_to_num(logits, nan=float("-inf"), posinf=float("inf"), neginf=float("-inf"))`
+（赋值式，两处调用点一起修，且必须保留 `posinf=+inf`/`neginf=-inf`，见文件 `:73-75` 自己的规则）；
+它每步要 30–70 µs（0.03–0.07% 回归），**不能当性能变量报**。红先文件
+`tests/test_sampler_greedy_nonfinite_logits.py`。②p6：A183/A184 的 `check_doc_links`
+（`:17138-17140`）与 `check_doc_quoted_decimals`（`:17066/:17068`）读 README/docs 仍是 `except OSError`
+only，非 UTF-8 一个字节就能让整轮审计夭折（同族第三轮）。③p8：`README.md:252` 5219 → **5238**、
+`:284` 502 → **506** / 5,219 → **5,238**（保留 `个用例` 后缀；`个测试` 在全文件必须仍然只出现 1 次）。
+④`README.md:359-361` 的 perf 表 vs 生成的 `RESULTS.md:8-10`（`42.3 tok/s`/`21%`/`12%` vs
+`52.0 tok/s`/`54%`/`25%`，动一格会连带 ITL/MFU 行，要单独一轮）。⑤`README.md:6` 的「约 5.2k 行」。
+⑥`sampler.py` 全非有限行仍落在下标 0（rare-path，另一个变量）。⑦`attention.py:343-344` 的
+slice-after-select（冻结 B8 不可达，纯清理）。⑧`docs/CLOSED_DOORS.md:10` 行内注作废。
+⑨`逐格比对` 列 1228 → 1284（必须与 010934 冻结产物一起动）。⑩`record_ledger.py` 的 p6 三文件。
+
+**E. 两处口径修正要记名。** (1) p5 把「整条贪心采样面 34.5 µs/步」这个沿用了好几轮的数字**更正**为
+0.271 ms/步：34.5 µs 只是主机侧胶水，真正的成本是 8×151936 fp32（4.86 MB）上的 `argmax`，归档 0.2241 ms，
+本轮在安静机器上复现 237.4 µs（all-greedy `Sampler.forward` 中位）。结论方向不变（仍 ~34× 差），
+但以后引用这个数要用 0.271 ms。(2) p3 用实测**关掉**了「省掉 `linear.py:119` 拷贝」这条路上最后一扇门：
+无拷贝改写（`out=` 非连续视图 / 逐 panel `torch.mm(out=)`）字节精确但处处更慢，所以那一栏的
+`perf_index_max 1.0216` 是**上界**而不是候选。
