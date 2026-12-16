@@ -1,0 +1,66 @@
+{
+  "id": "035303-p6",
+  "lane": "benchmark methodology / gate integrity / ledger accounting",
+  "agent": "r6-035303",
+  "hypothesis": "The audit-integrity residual is still live: A215 (check_evidence.py:27466) and A218 (:27185) read versions/vNNN/README.md with encoding='utf-8' but catch only OSError, so invalid UTF-8 raises UnicodeDecodeError out of run(), discarding already-recorded ERRORs, the RESULT line and the exit code. Mirroring (OSError, ValueError) into exactly those two sites is the whole approved fix; it cannot repair the same fail-open on dashboard.html, which aborts earlier at A41.",
+  "single_variable": "the exception tuple on the README read in check_version_readme_quotes (:27466) and check_version_readme_identity (:27185), OSError -> (OSError, ValueError)",
+  "files": [
+    "scripts/check_evidence.py",
+    "tests/test_check_evidence_version_readme_quotes.py",
+    "tests/test_check_evidence_version_readme_identity.py"
+  ],
+  "expected_effect": "Both README arms count the undecodable bundle as unreadable/skip instead of raising; run() reaches the RESULT line and returns the true exit code. No accepted bundle changes verdict because its README is UTF-8.",
+  "perf_index_max": 1.0,
+  "below_bar": false,
+  "ceiling_basis": "Neutral 1.0 by instruction: this is a tooling/gate-integrity lane with no performance variable, so below_bar is not meaningful and false is a schema placeholder, not a performance claim.",
+  "measurements": [
+    {
+      "what": "A218 crash site still bare except OSError",
+      "value": "scripts/check_evidence.py:27185, immediately after open(readme, encoding='utf-8') at :27182-27184",
+      "source": "read-only sed of HEAD e55f19ee"
+    },
+    {
+      "what": "A215 crash site still bare except OSError",
+      "value": "scripts/check_evidence.py:27466, immediately after open(readme, encoding='utf-8') at :27463-27465",
+      "source": "read-only sed of HEAD e55f19ee"
+    },
+    {
+      "what": "nothing on the read path changed since the cited baseline",
+      "value": "git diff ebf7bb42..HEAD -- scripts/check_evidence.py is empty; post-baseline commits b3ccafa4/e55f19ee touch prelease only",
+      "source": "git diff --stat ebf7bb42..HEAD -- scripts/check_evidence.py"
+    },
+    {
+      "what": "A217 is not a crash site",
+      "value": "check_version_dashboard_filters :27268 opens dashboard.html with errors='replace'; its :27274 except OSError cannot see UnicodeDecodeError",
+      "source": "read of :27260-27280"
+    },
+    {
+      "what": "other strict readers of the same versions/vNNN bundle (dashboard.html)",
+      "value": "A41 check_version_dashboard :5501 (run at :31444); rows :28146 (run :31652); kpis :28016 (:31653); heat :27819 (:31655); A98 bundle_dashboard :29731 (run later). All use encoding='utf-8' with except OSError only.",
+      "source": "grep dashboard.html + open sites; run() call list"
+    },
+    {
+      "what": "arm execution order vs line order",
+      "value": "run() calls readme_quotes (A215) at :31658, axis :31659, filters :31660, readme_identity (A218) at :31661. A215 therefore crashes first; fixing only A218 is insufficient.",
+      "source": "read of run() :31652-31661"
+    },
+    {
+      "what": "no test pins the bare OSError clause at either site",
+      "value": "tests/test_check_evidence_version_readme_unreadable.py pins A40 check_version_readme (:5205) only; quotes/identity tests contain no encoding/unreadable case; test_check_evidence_page_read_ownership.py pins the index.html family, not version README",
+      "source": "grep tests/ for A215/A218/except OSError/Unicode"
+    },
+    {
+      "what": "proof with patched /tmp copy: README-only fault finishes",
+      "value": "with (OSError, ValueError) at both sites, invalid-UTF-8 README: A215 OK, A218 OK, ce.run([tmp/benchmarks]) returns a tuple (no raise)",
+      "source": "/tmp/p6/ce.py (copy) + /tmp/p6/probe2.py"
+    },
+    {
+      "what": "proof with patched /tmp copy: dashboard fault still aborts",
+      "value": "same patched copy, dashboard.html=b'\\xff\\xfe<html>': A41 raises UnicodeDecodeError; run() raises UnicodeDecodeError",
+      "source": "/tmp/p6/probe.py + probe2.py, /tmp only; repo untouched"
+    }
+  ],
+  "risk": "Low and contained: two except tuples, no behavior change for decodable READMEs. Residual risk if scope creep: the dashboard readers (A41 :5501, rows :28146, kpis :28016, heat :27819, A98 :29731) have the identical fail-open and will still discard ERRORs/RESULT/exit code on a non-UTF-8 dashboard.html; fixing them here would be a second, unreviewed variable. A217 already uses errors='replace' and must not be touched.",
+  "test_plan": "Add one regression test per arm: build the existing _tree, write README.md as b'\\xff\\xfe# bad', call check_version_readme_quotes / check_version_readme_identity, assert no raise and the bundle counted (not accepted). Run those two test files plus tests/test_check_evidence_version_readme_unreadable.py. Do not add a dashboard-encoding test this round.",
+  "transcribed": false
+}

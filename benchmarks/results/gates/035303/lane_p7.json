@@ -1,0 +1,26 @@
+{
+  "id": "035303-p7",
+  "lane": "correctness/tests",
+  "agent": "r7-035303",
+  "hypothesis": "plan_kv_mirror() (mini_vllm/engine/model_runner.py:409-477) publishes row ownership before the plan is known good: :468-469 write self._mirror_row_of[seq.seq_id]=row and self._mirror_row_seq[row]=seq inside the loop, while self._mirror_filled is only committed at :476. Any early return after a partial binding (:462 `if end > stride: return`, :471 `if filled[row] != start and not self._rebuild_mirror_row(...): return`) leaves the runner advertising seq->row ownership for a row whose contents are another sequence's KV, and whose recorded fill length is the stale value. A later step for that seq whose `start` happens to equal the stale filled[row] passes the `filled[row] != start` check at :471, skips the rebuild, and mirror_index is served from foreign KV -> silently wrong logits/tokens, no error. (c) is only dead code, (b) is an observability gap, (a) is already queued as 191000-w4-greedy-oracle, so this is the highest-value unqueued correctness defect.",
+  "single_variable": "atomic commit of the mirror row binding (_mirror_row_of/_mirror_row_seq) together with _mirror_filled in plan_kv_mirror, nothing else",
+  "files": [
+    "mini_vllm/engine/model_runner.py",
+    "tests/test_kv_mirror_plan_atomic.py"
+  ],
+  "expected_effect": "No row is ever bound to a sequence unless the whole plan succeeds; a failed plan leaves _mirror_row_of/_mirror_row_seq/_mirror_filled exactly as before the call, so no step can read a mirror row holding another sequence's KV.",
+  "perf_index_max": 1.0,
+  "below_bar": false,
+  "ceiling_basis": "Correctness lane: perf_index_max is the neutral 1.0 and below_bar is not meaningful here. Reference is exact behaviour (zero tolerance for cross-sequence KV reuse), not a timing ratio.",
+  "measurements": [
+    "git branch --show-current -> bench-dev-improved-035303-agent1",
+    "sed -n '409,477p' mini_vllm/engine/model_runner.py: loop mutates self._mirror_row_of:468 / _mirror_row_seq:469; only self._mirror_filled=:476 commits state; early returns at :462 and :472",
+    "sed -n '340,395p': _take_mirror_row evicts and clears _mirror_filled[row], so a stale binding for a new owner is reachable after any early return",
+    "grep -n '_mirror_filled|_mirror_row_of|_mirror_row_seq' mini_vllm/engine/model_runner.py -> 96-98, 356-357, 370-393, 452, 463-469, 476",
+    "No tests executed and no source edited (read-only lane); no pre-existing coverage of plan_kv_mirror partial-failure state found in tests/",
+    "Falsified candidates: scheduler.py:179 raise is unreachable dead code (no observable wrong behaviour); scheduler.py:86-93 fails open but is a logging/diagnostic gap, not wrong output; sampler.py:175 is already queued as 191000-w4-greedy-oracle"
+  ],
+  "risk": "Low: change is local to plan_kv_mirror, keeps successful-path behaviour identical (same rows, same filled values, same plan), only removes partial state on failure. Slight risk that a future caller depends on early binding for cross-step row stickiness; mitigating test asserts stickiness after a successful plan.",
+  "test_plan": "New tests/test_kv_mirror_plan_atomic.py, no GPU, no benchmark. Build a ModelRunner stub via object.__new__ with mirror_stride=16, kv_mirror=None is not enough so set _mirror_row_seq=[None]*2, _mirror_filled=[0,0], _mirror_last_use=[0,0], _mirror_row_of={}, kv_mirror=torch.zeros(2,0,2,16,1,1) (zero layers, so _rebuild_mirror_row is a no-op), plus dummy Sequences. Test 1 (red): plan_kv_mirror([short_prefill(0->4), long_prefill(0->99)], is_prefill=True); assert runner._mirror_plan is None; assert runner._mirror_row_of == {}; assert all(s is None for s in runner._mirror_row_seq); assert runner._mirror_filled == [0,0]. Fails today at the second assertion ({seq_a: 0}). Test 2 (guard): same call with a rebuild that returns False asserts no partial binding either. Test 3 (green, unchanged behaviour): two seqs both <= stride -> plan has both, _mirror_row_of maps both, _mirror_filled[row] == end.",
+  "transcribed": false
+}

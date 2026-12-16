@@ -44794,3 +44794,111 @@ elif "cycle" in label:
 **F. 记账。** `no_gate`：不烧门禁、不跑微基准，`perf_index` 记 **1.0**，`b8_tok_s` 引 v011 冻结的 **78.7643590802359** 只作列位，`ver` 仍 **v011**（无新快照）。`timed_path_untouched: true` 有凭据（`benchmarks/results/gates/033711/timed_path_proof.json`：被测对象是发布工具，不是被计时的引擎）。顺序：八条 lane（车道自写）→ `proposals.json` / `proposals_decision.json`（`APPROVED:033711-p6`）→ `no_gate.json` → `pytest.json`（**先于台账**，不踩 A7）→ 台账行（`--decision timeout`）→ `prelease_publish.py --run-id 033711` → 本节 → 审计 → 提交。本轮台账行会产生一条结构性 `A52-ledger-artifact-decision`（台账 `timeout` / 产物 `rejected`，`scripts/check_evidence.py:6087`）：这正是 `RELEASE_STANDARD.md:361` 规定的必配形状，归档里 17 条 timeout 行同形，不是缺陷。**另有一件事必须记名**：本轮修的正是收尾要用的那支脚本，所以「用修好的工具发布本轮产物」这件事本身也是对补丁的一次实跑——`--run-id 033711` 走的是 `args.check=False` 那条路，补丁对它是逐语句等价的；若它在本轮收尾里少 commit 一次或不吃产物，那就说明补丁改错了，而不是工具坏了。
 
 **G. 下一轮排队。** ①**p7 独占**：把 `(OSError, ValueError)` 镜像到 `scripts/check_evidence.py:27185`（A218）与 `:27466`（A215）两处（A217 用 `errors="replace"`，**不要动**），并明确它只是 README 子集的闭合——`dashboard.html` 一族（A41 `:5505`、`:28164`、`:28020`、`:27823`）需要各自一行、且要单独一轮；测试加在 `tests/test_check_evidence_version_readme_unreadable.py` 里，除「不抛」外还要断言这一族对坏字节**只计一次账**（A13/A40 各一枚，A215/A218 弃权），否则会退化成本轮修的 fail-open。②p8：`README.md:252` 5219 → **5236**、`:284` 502 → **505** / 5,219 → 5,236（**必须保留 `个用例` 后缀**，否则 A119 的匹配集会从 1 变 2；数字用 5236 不是 5234，因为本轮 p6 的两例已落地），A119 的现行行号是 `:29446`（正则）/ `:29468`（臂），队列里旧记的 `:29429`/`:29451` 已因 `7e099ad3` 插入 17 行而失效；r8 另外报的同页两处假声称（`:357-381` 的 perf 块与它链接的 `benchmarks/results/RESULTS.md` 逐格矛盾、`:6` 的「约 5.2k 行（含测试）」）要单独一轮，因为一次动十格没法红先绿后。③`linear.py:116-119` 的 b8 re-layout copy（15.14 MiB/步）与 `attention.py:343-344` 的 slice-after-select（56.9 MB/步）各值一张票，但都要先证明能穿过 1.092727，否则只是清洁项。④`sampler.py:175` 的 NaN 守卫（`191000-w4-greedy-oracle`，正确性）。⑤`docs/CLOSED_DOORS.md:10` 行内注 作废（保留字面 1.052/18.17 ms，不插行，不碰 `:12`/`:390`/`:391`；`benchmarks/results/gates/013815/no_gate.json:131` = 1.006032、`:77` = profiler 归因）。⑥`逐格比对` 列 1228 → 1284 刷新（必须与 010934 冻结产物一起动）。⑦`record_ledger.py` 的 p6 三文件（`performance(comparison)` + A150 + 两个夹具）仍值一轮。⑧runbook 尾部六个标题的定域重编号不是 10 分钟变量（§7.451 被 `benchmarks/results/gates/010934/no_gate.json:56` 钉住）。
+
+### 7.458 周期 035303：审计器自己的 fail-open（A215/A218），以及连续两轮超盒之后的第一次盒内
+
+这一轮修的仍然是「自称报了却不报」这一族，但比 §7.456 的 A40 更贵一档：A40 是**少报**一枚 ERROR，
+A215/A218 是**一崩就什么都不报**。八条只读 lane 在 03:53–03:57 全部归档（p8 最后一条 03:57 才落地，
+本轮把八条都收进了 `proposals.json`），TL 只批一条：把 `scripts/check_evidence.py:27185`（A218
+`check_version_readme_identity`）与 `:27466`（A215 `check_version_readme_quotes`）的 `except OSError:`
+镜像成 `except (OSError, ValueError):`，也就是把 A40 在 `:5205` 已经用了一轮的闭包搬到同 bundle 的另两个严格读者上。
+
+**A. 为什么这八条里没有一条值得烧门禁。**
+
+| 车道 | 角色 | 自报 ceiling | 处置 |
+| --- | --- | --- | --- |
+| p1 | 调度/批处理/step 组装 | 1.0055（整条调度面全删的上界；车道自身算术 1.000368） | 空车道 |
+| p2 | Attention/KV cache | 1.0268（删掉 `_store_kvcache_mirror` 里重复的那对 `index_copy_`，2.643 ms/步） | 空车道 |
+| p3 | Linear/prefill/fusion | 1.0198（prefill 上界；`aten::mm` 已到裸 `torch.mm` 的 96.5–97%） | 空车道 |
+| p4 | 内存/常驻/分配器 | 1.0201（1847 次分配**全部**释放的上界，仍在 A/A 空带内） | 空车道 |
+| p5 | 采样/tokenizer/decode 尾 | 1.004（整条贪心采样面 34.5 µs/步） | 空车道 |
+| **p6** | 基准方法学/审计完整性 | 1.0（无 perf 维度；审计器错误分支） | **批准** |
+| p7 | 正确性/KV 镜像 | 1.0（`plan_kv_mirror` 非原子提交） | 见 D② |
+| p8 | 发布/文档 | 1.0（README 真值：5219→5236、502→505） | 见 D⑤ |
+
+单例要 `1.03³ = 1.092727`：b8 得让出 **8.619 ms**、b1 **5.176 ms**、prefill **74.4 ms**。八条里最高的
+**真实候选**是 p2 的 1.0268，而它的 2.643 ms 里只有一部分可回收（重复写的那一半），折算后的 index 更小；
+最高的**上界**是 p4 的 1.0201，它把每一次分配都变成免费，仍落在 A/A 空带
+`0.9695 / 1.0074 / 1.0189 / 1.0290`（`benchmarks/results/gates/aa_calibration/summary.json`）之内——
+即便实现出来也分不清是不是噪声。按附录「有量测上限就放弃烧门禁」，一枚门禁都不烧。
+
+**p2 的算术要记名**：它按 `1.03` 而不是 `1.03³` 去算 per-case 门槛，所以它自报的 1.0268 是**偏保守**的读数，
+不是偏乐观的；结论（低于 1.092727）不因此改变。同理，此前几轮也出现过把 `r = 1.03` 当门槛的车道
+（§7.451 前后），凡是「单例」判据一律用 1.092727，不要用 1.03。
+
+**B. 为什么是 p6，为什么不是 p7，为什么不是 p8。** p6 是**审计器本体**的 fail-open：A215 与 A218 都用
+`encoding="utf-8"` 严格读 `benchmarks/results/versions/vNNN/README.md`，却只 catch `OSError`；坏字节抛
+`UnicodeDecodeError`，而 `run()` 的臂表**没有任何 try**（`:30931-31845`）、`main()` 也是裸调用（`:32153`），
+于是异常带着本地 `rep` 里**已经记下的 A13/A40 两枚 ERROR** 一起逃出去：报告循环、`RESULT:`（`:33266`）、
+退出码（`:33267`）全丢，A215 之后的 113 条臂（193–305）根本没跑，运维看到的是 traceback 而不是 FAIL。
+CI 读退出码，所以这比「少一枚 WARN」贵得多——**从 FAIL 变成崩溃**，两者对自动化来说不等价。
+选它而不是 p7/p8 的三条理由：(1) 它在施工窗口内能红先绿后当场证伪/证实，不需要跑基准，也不碰计时路径；
+(2) 它与我刚修过的 A40 是同一个 bundle、同一个闭包，读者一眼能验；(3) **p7 严重度更高但盒子装不下**：
+r7 证明 `plan_kv_mirror` 在 `model_runner.py:468-469` 绑 `_mirror_row_of`/`_mirror_row_seq`、却到 `:476` 才提交
+`_mirror_filled`，`:462`/`:472` 的提前返回会留下「行绑定到新序列、填充长度还是旧的」的镜像行——**静默算错**，
+不是慢；但它的红先要构造特定的提前返回序列，两轮迭代跑不完。p8 是 A119 已经在报的文档真值项，改两行、零可测收益。
+
+**C. 改的是什么、怎么验的。** 两个 `except` 元组，没有第三处改动：`grep -n "except OSError" scripts/check_evidence.py`
+在改动前能数出这一族，本轮只动这两处。**执行顺序是关键**：`run()` 里 A215 在 `:31658`、A218 在 `:31661`，
+A215 先跑，所以**只修 A218 不够**（r6 明确指出这一点，并且纠正了上一轮残余记录里的两处：
+A217 `:27268` 用 `errors="replace"` **不是**崩点；同 bundle 的第三个严格读者是 A41 的 `dashboard.html` `:5501`）。
+**红先**：在 `d6427578^` 的 detached worktree 上跑新测试 → **1 failed, 2 passed in 1.44s**，
+失败点是 `check_version_readme_identity` 里的 `UnicodeDecodeError`（`:27184`）；补丁后同一文件 **3 passed**，
+五个 version-README 套件合跑 **48 passed in 0.53s**。两枚 A40 控制例仍绿且仍断言
+`counts == [0,0,0,1]`——这是本轮的**退化防线**：补丁若把「崩」改成「连 A40 的finding 也一起吞掉」，
+这两例会红。**没有任何既有测试钉着这两个 `except OSError:`**（这一轮特意先 grep 了一遍，
+上一轮就是在这上面丢了 50 秒），所以没有锚点要改。
+
+**D. 本轮如实记下的残余（别当成已闭合）。** ①**只闭合了 README 子集**：同一个严格读 + 只 catch OSError 的
+fail-open 还在 `dashboard.html` 一族——A41 `:5501`、rows `:28146`、kpis `:28016`、heat `:27819`、
+A98 `:29731`。r6 用打过补丁的 `/tmp` 副本实测过：**坏 README 现在能跑完 `run()`，坏 dashboard 仍然在 A41 上崩**。
+这一族必须独占一轮，不要和任何 perf 变量混。②**p7 的 KV 镜像非原子提交**（见 B）是**正确性**项，
+票在 `tests/test_kv_mirror_plan_atomic.py` 上，优先于任何清洁项。③p5 顺带查实 `sampler.py:102-125`
+**每步都 `manual_seed` 重建 generator**——带种子的采样每步都从流的第 0 位重抽，表现为重复/循环文本；
+这是正确性项，不是 perf 项（整条贪心面只有 34.5 µs/步）。④p2 顺带确认
+`index_select(0, rows)[:, :max_len]` 与 `[:, :max_len].index_select(0, rows)` **逐位相等**
+（`torch.equal` 在 strides 37/512/4096 下均为 True），是一个排队中的一行缺陷修复。⑤p3 确认
+`linear.py:116-119` 的 b8 re-layout copy **无法用 view 免掉**（它是列置换），只能融进消费它的 elementwise
+（约 0.47–0.53 ms，0.4%）。⑥p4 把镜像行的上界算实了：`min(max_num_seqs, floor(300 MiB/(160*229376))) = 8`
+⇒ 280.0 MiB，第 9 个序列在 `model_runner.py:431` 处有一个**静默悬崖**。⑦p8 量到现树
+`pytest --collect-only` = **5236**、`tests/test_*.py` = **505**，A119 现行行号 `:29446`（正则）/`:29468`（臂），
+并报出同页两处假声称（`:357-381` 的 perf 块与 `benchmarks/results/RESULTS.md` 逐格矛盾、`:6` 的「约 5.2k 行」）。
+
+**E. 时间盒如实记（连续两轮超盒之后的第一次盒内）。** 锁 **03:53:03** 取得（30 分钟 TTL，
+`base_sha e55f19ee`），`T+6min` 施工盒在 **03:59:03** 关闭，施工结果 **03:56:39** 提交（`d6427578`）——
+**提前 144 秒**。因此本轮按第 9 步的第二种收尾记 `rejected`（测了/改了但没烧门禁、没合入），
+不是 `timeout`。这 144 秒是买来的，不是运气：**红先在动手之前就用仓库外的草稿量过**（1 failed, 1 passed），
+施工窗口里只剩「两个元组 + 一次 commit」；红先的**正式**证明放到补丁之后，用 `d6427578^` 的 detached
+worktree 重跑，因为 worktree 是从记录下来的父 sha 建的，比 stash 更可信。上一轮 §7.457 的教训
+（「动手前先 grep 有没有测试钉着我要改的字面量」）这一轮生效了：grep 花了 2 秒，省下的正是上一轮丢掉的 50 秒。
+
+**F. 记账。** `no_gate`：不烧门禁、不跑微基准，`perf_index` 记 **1.0**，`b8_tok_s` 引 v011 冻结的
+**78.7643590802359** 只作列位，`ver` 仍 **v011**（无新快照）。`timed_path_untouched: true` 有凭据
+（`benchmarks/results/gates/035303/timed_path_proof.json`：被测对象是审计器，不是被计时的引擎）。
+顺序：八条 lane（车道自写）→ `proposals.json` / `proposals_decision.json`（`APPROVED:035303-p6`）→
+`no_gate.json` → `pytest.json`（**先于台账**，不踩 A7）→ `timed_path_proof.json` → 台账行（`--decision rejected`）
+→ `prelease_publish.py --run-id 035303` → 本节 → 审计 → 提交。本轮台账行 `decision` 与产物 `decision`
+**都是 `rejected`**，`failure_reasons` 为 `[]`（`RELEASE_STANDARD.md:361` 的第二行），所以**不产生**
+新的 `A52-ledger-artifact-decision` 警告——这是和最近两轮 timeout 收尾在账目上唯一的形状差别。
+
+**这一轮吃到的新钉子必须记名**：`no_gate.json` 的 `proposals` 字段是**对象**不是路径字符串，
+形状为 `{"filed": [...], "approved": "<id>", "record": "benchmarks/results/gates/<run>/proposals_decision.json"}`
+（`benchmarks/results/gates/000053/no_gate.json` 就是标准形）。我第一版照 033711 抄了字符串
+`"proposals": "benchmarks/results/gates/035303/proposals.json"`，审计立刻给了 **1 条 A18-gate-approval-drift
+ERROR**：`A18` 把产物里的 `proposals` 当对象取 `approved`/`filed`/`record`，字符串取不到，于是报
+「approved 不等于产物 proposals.approved、产物没列 filed、record 是空串」。为什么 033711 抄不出错？
+因为它的 `proposals_decision.json` **没有 `run_id`**，`A18` 把没有 `run_id` 或没有 `filed` 的决策文件
+判为 legacy 直接跳过（`scripts/check_evidence.py:2196-2199`，`gate_counts[3]`）；本轮补上了 `run_id`
+就成了 schema-era，三个字段立刻被逐条比对。**教训**：带 `run_id` 的决策文件必须配对象形状的
+`no_gate.proposals`，两者是一个契约的两半；抄旧轮次的形状之前先看那一轮是不是 legacy。
+
+**G. 下一轮排队。** ①**dashboard.html 一族独占**（A41 `:5501`、rows `:28146`、kpis `:28016`、heat `:27819`、
+A98 `:29731`）：每处一行 `(OSError, ValueError)`，红先必须证明「坏 dashboard 也能跑完 `run()`」，
+且断言这一族对坏字节**只计一次账**。②p7 的 `plan_kv_mirror` 原子提交（`tests/test_kv_mirror_plan_atomic.py`）。
+③`sampler.py:102-125` 的每步 `manual_seed`（带种子采样流的第 0 位重抽）。④`sampler.py:175` 的 NaN 守卫
+（`191000-w4-greedy-oracle`）。⑤p8：`README.md:252` 5219 → **5236**、`:284` 502 → **505** / 5,219 → 5,236
+（**必须保留 `个用例` 后缀**，否则 A119 的匹配集会从 1 变 2；数字用 5236，因为本轮新增的两例已落地）。
+⑥README perf 块 `:357-381` 与 RESULTS.md 的逐格矛盾、`:6` 的「约 5.2k 行（含测试）」——一次一格，各自一轮。
+⑦`linear.py:116-119` 的 b8 re-layout 融合（0.4%，需先证明能穿过 1.092727）。⑧`attention.py:343-344` 的
+slice-after-select。⑨`index_select` 顺序的一行修复（D④）。⑩`docs/CLOSED_DOORS.md:10` 行内注作废。
+⑪`逐格比对` 列 1228 → 1284（必须与 010934 冻结产物一起动）。⑫`record_ledger.py` 的 p6 三文件。

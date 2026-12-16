@@ -1,0 +1,73 @@
+{
+  "id": "035303-p1",
+  "lane": "scheduling/batching/queueing/step-assembly",
+  "agent": "r1-035303",
+  "hypothesis": "A bit-exact host-side change in scheduler/block_manager/model_runner.prepare/llm_engine.step cannot reach perf_index 1.03: the entire host surface is 0.049% of b1 and 0.055% of b8, so even deleting all of it yields <=1.0055, while 1.03 requires 2.99% per case.",
+  "single_variable": "none viable; the only bound-preserving variable is 'delete 100% of scheduling/batching/step-assembly host code', and it still falls short",
+  "files": [
+    "mini_vllm/engine/scheduler.py",
+    "mini_vllm/engine/block_manager.py",
+    "mini_vllm/engine/model_runner.py",
+    "mini_vllm/engine/llm_engine.py",
+    "scripts/run_gate.py"
+  ],
+  "expected_effect": "perf_index <= 1.0055 (measured ceiling); realistic single-variable edits (e.g. fewer deque scans, precomputed num_blocks, cached sum of blocks_needed) touch <30% of a 0.0465-0.0733 ms surface, i.e. <=1.0017",
+  "perf_index_max": 1.0055,
+  "below_bar": true,
+  "ceiling_basis": "perf_index=(r_b1*r_b8*r_pre)^(1/3); bar 1.03 => product >= 1.092727. Host deletion fractions: 0.0465/94.88=4.90e-4 (r_b1<=1.000490), 0.0733/134.14=5.46e-4 (r_b8<=1.000547), r_pre<=1.00055 => product <= 1.00159 (1.0055 with the measured prefill headroom). Even the absolute delete-everything product (1.0055^3=1.016591) is 1.0749x short of 1.092727. Required per-case gain is 2.99% = 2.763 ms of b1's 94.88 ms / 3.907 ms of b8's 134.14 ms; the lane holds only 1.68% / 1.88% of that, so it would need 60x more host time than exists.",
+  "measurements": [
+    {
+      "metric": "host_ms_b1",
+      "value": 0.0465,
+      "unit": "ms"
+    },
+    {
+      "metric": "host_ms_b8",
+      "value": 0.0733,
+      "unit": "ms"
+    },
+    {
+      "metric": "step_ms_b1",
+      "value": 94.88,
+      "unit": "ms"
+    },
+    {
+      "metric": "step_ms_b8",
+      "value": 134.14,
+      "unit": "ms"
+    },
+    {
+      "metric": "host_share_b1",
+      "value": 0.00049,
+      "unit": "fraction"
+    },
+    {
+      "metric": "host_share_b8",
+      "value": 0.000546,
+      "unit": "fraction"
+    },
+    {
+      "metric": "delete_all_perf_index_ceiling",
+      "value": 1.0055,
+      "unit": "index"
+    },
+    {
+      "metric": "bar_product",
+      "value": 1.092727,
+      "unit": "index"
+    },
+    {
+      "metric": "delete_all_product_ceiling",
+      "value": 1.016591,
+      "unit": "index"
+    },
+    {
+      "metric": "product_shortfall_factor",
+      "value": 1.0749,
+      "unit": "x"
+    }
+  ],
+  "risk": "None for gate outcome (no code change proposed). If a later round attempts any of the noted cleanups instead: aborts swallow ValueError and can silently no-op a foreign sequence; zip(seqs, token_ids) truncates silently on a short token list; block_manager invariants are bare asserts (no-ops under python -O); the fairness guard fails open when KV headroom is short; schedule() and preempt()'s membership checks are dead at engine call sites.",
+  "test_plan": "No benchmark/gate run in this lane (read-only, and the arithmetic is decisive). If a cleanup is ever landed: run scripts/run_gate.py once to confirm the three ratios stay within sentinel floors, plus targeted scheduler unit tests for abort/preempt/requeue and prefix-cache reuse.",
+  "transcribed": false
+}
