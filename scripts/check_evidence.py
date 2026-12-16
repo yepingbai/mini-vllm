@@ -30419,7 +30419,8 @@ def check_version_metrics_identity(rep, paths, csvid_counts=None):
     ``higher_is_better``; ``prefill_512`` is ``prefill 512 TTFT`` in ``ms`` and
     ``lower_is_better``, because the ratio in that column is printed
     baseline/candidate.  A row for a case the arm does not know, a missing column,
-    or a file that cannot be parsed counts unreadable rather than passing; a case
+    or a file that cannot be parsed counts unreadable rather than passing, and is
+    reported as such (A13's rule: an unreadable witness is never a skip); a case
     whose rows are duplicated (the writer emits two ``decode_b8`` lines when the
     pooled and single-request measurements both exist) is judged on every row it
     prints.
@@ -30452,8 +30453,19 @@ def check_version_metrics_identity(rep, paths, csvid_counts=None):
             csvid_counts[3] += 1
             continue
         unknown = [r.get("case") for r in rows if r.get("case") not in A43_CASES]
-        if unknown or any(col not in rows[0] for col in ("label", "unit", "note")):
+        missing = [c for c in ("label", "unit", "note") if c not in rows[0]]
+        if unknown or missing:
+            # A13 states the rule this path used to break: an unreadable witness
+            # is never a skip.  Counting the bundle only in csvid_counts[3] left
+            # it out of the report -- that cell feeds a stdout line, not a
+            # finding -- so a one-character case drift made the whole bundle
+            # vanish while the audit still said PASS.  Same arm id, same cell.
             csvid_counts[3] += 1
+            out.append(
+                f"{version}: metrics.csv "
+                + (f"names case(s) {sorted(set(unknown))[:3]} the arm does not know"
+                   if unknown else f"lacks column(s) {missing}")
+                + ", so nothing reads what its numbers mean")
             continue
         csvid_counts[0] += 1
         for row in rows:

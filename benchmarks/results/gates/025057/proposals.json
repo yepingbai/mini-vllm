@@ -1,0 +1,65 @@
+{
+ "cycle": "025057",
+ "lane_count": 8,
+ "filed": [
+  "025057-p1",
+  "025057-p2",
+  "025057-p3",
+  "025057-p4",
+  "025057-p5",
+  "025057-p6",
+  "025057-p7",
+  "025057-p8"
+ ],
+ "note": "Seven lanes wrote their own lane_p*.json (transcribed false); lane p4 closed after the construction box expired and its record is reconstructed verbatim-in-substance from the worker's closing message (transcribed true). Every perf_index_max below is the lane's own self-report, not a TL restatement.",
+ "lanes": {
+  "025057-p1": {
+   "lane": "scheduling/batching/queueing/step-assembly",
+   "perf_index_max": 1.0055,
+   "below_bar": true,
+   "transcribed": false
+  },
+  "025057-p2": {
+   "lane": "attention/kv-cache",
+   "perf_index_max": 1.04507,
+   "below_bar": true,
+   "transcribed": false
+  },
+  "025057-p3": {
+   "lane": "linear/prefill/fusion",
+   "perf_index_max": 1.0079,
+   "below_bar": true,
+   "transcribed": false
+  },
+  "025057-p4": {
+   "lane": "memory allocation / residency / page placement / copy elimination",
+   "perf_index_max": 1.003,
+   "below_bar": true,
+   "transcribed": true
+  },
+  "025057-p5": {
+   "lane": "sampling/detokenizer/stopping",
+   "perf_index_max": 1.00032,
+   "below_bar": true,
+   "transcribed": false
+  },
+  "025057-p6": {
+   "lane": "bench-methodology/ledger",
+   "perf_index_max": 1.0,
+   "below_bar": true,
+   "transcribed": false
+  },
+  "025057-p7": {
+   "lane": "correctness/audit-integrity",
+   "perf_index_max": 1.0,
+   "below_bar": true,
+   "transcribed": false
+  },
+  "025057-p8": {
+   "lane": "release/docs",
+   "perf_index_max": 1.0,
+   "below_bar": true,
+   "transcribed": false
+  }
+ }
+}
