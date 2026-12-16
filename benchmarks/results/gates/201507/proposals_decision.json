@@ -1,0 +1,17 @@
+{
+ "approved": {
+  "cycle": "201507",
+  "id": "201507-k8-release",
+  "note": "Approved: one guarded branch in check_ledger_approval plus red-first tests; no threshold, gate rule or past ledger row touched. k4 filed not applied (RELEASE_STANDARD.md:222-223), k7 blocked on the unmerged 193744 branch."
+ },
+ "filed": [
+  "201507-k1-sched",
+  "201507-k2-kv",
+  "201507-k3-linear",
+  "201507-k4-method",
+  "201507-k5-tok",
+  "201507-k6-mem",
+  "201507-k7-correct",
+  "201507-k8-release"
+ ]
+}

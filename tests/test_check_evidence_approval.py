@@ -9,9 +9,11 @@ granted survived every green ``check_evidence``.
 
 A17 re-reads the pair for every row.  The legacy era names an approval
 ``<proposal>`` in the row and ``<run_id>-<proposal>`` in the file, so that one
-prefix convention is accepted instead of reported as a defect.  Rows whose
-decision file does not exist are counted, not accused: there is no document to
-bind them to.
+prefix convention is accepted instead of reported as a defect.  When the decision file is absent, or
+names no approved id, the gate's filing record ``proposals.json`` is read as a
+fallback -- its ``approved`` field is a list, so the dict-only read cannot see
+it; a list-form mismatch is a WARN, not an ERROR, and the signed decision file
+still wins.  Only rows no document describes are counted, not accused.
 """
 
 from __future__ import annotations
@@ -133,3 +135,52 @@ def test_the_reported_151003_mismatch_is_the_legacy_convention():
 
     assert cited != approved
     assert approved == f"151003-{cited}"
+
+
+# --- the filing-record fallback ------------------------------------------------
+#
+# ``proposals.json`` records what the cycle filed, and its ``approved`` field is
+# a *list* of ids -- the dict-only read above yields None for it.  A row whose
+# gate filed no decision file therefore used to be counted as unbindable even
+# when the filing record names it exactly.  These three tests pin the fallback,
+# its severity, and the precedence of the signed document over it.
+
+def _filing(tree: Path, run_id: str, approved) -> None:
+    gate = tree / "results" / "gates" / run_id
+    gate.mkdir(parents=True, exist_ok=True)
+    (gate / "proposals.json").write_text(json.dumps({"approved": approved}, indent=1))
+
+
+def test_a_list_form_approval_binds_the_row(tmp_path):
+    tree = _tree(tmp_path, "900009", _row("900009", "900009-thing"), None)
+    _filing(tree, "900009", ["900009-thing"])
+
+    rep, counts = _scan(tree)
+
+    assert rep == [], rep
+    assert counts == [1, 1, 1, 0]
+
+
+def test_a_list_form_that_names_another_proposal_is_reported(tmp_path):
+    tree = _tree(tmp_path, "900010", _row("900010", "900010-thing"), None)
+    _filing(tree, "900010", ["900010-someone-else"])
+
+    rep, counts = _scan(tree)
+
+    assert [f["check"] for f in rep] == ["A17-approval-unbound-proposals"], rep
+    assert rep[0]["level"] == "WARN", rep
+    assert "900010-thing" in rep[0]["msg"] and "someone-else" in rep[0]["msg"]
+    assert counts == [1, 1, 0, 1]
+
+
+def test_a_decision_file_still_wins_over_the_filing_list(tmp_path):
+    tree = _tree(tmp_path, "900011", _row("900011", "900011-other"), "900011-thing")
+    # The filing record names the id the row cites; the signed decision file
+    # names another one.  Precedence must not move to the weaker document.
+    _filing(tree, "900011", ["900011-other"])
+
+    rep, counts = _scan(tree)
+
+    assert [f["check"] for f in rep] == ["A17-approval-unbound"], rep
+    assert rep[0]["level"] == "ERROR", rep
+    assert counts == [1, 1, 0, 1]

@@ -2068,12 +2068,19 @@ def check_ledger_approval(rep, paths, approval_counts=None):
     than reported as a defect of the row.  Under it the archive binds 20 rows and
     mismatches none.
 
-    COVERAGE LIMIT, stated rather than implied: 339 rows cite a proposal whose
-    ``gates/<run_id>/proposals_decision.json`` does not exist (the dirs predate
-    the record, or the cycle filed none), and one decision file names no approved
-    id.  Those rows are counted, not accused: there is nothing to bind them to,
-    and inventing an error would blame the row for a document the archive never
-    kept.  ``approval_counts`` is [rows, bindable, matched, mismatched].
+    When the decision file is absent, or exists but names no approved id, the
+    gate's own filing record ``proposals.json`` is read as a fallback: its
+    ``approved`` field is a *list* of ids, so the dict-only read above cannot see
+    it.  A list-form match binds the row; a list-form mismatch is reported at
+    WARN rather than ERROR, because that file carries no base_sha, branch or
+    signoff and publish gates only the decision file.
+
+    COVERAGE LIMIT, stated rather than implied: rows whose decision file is
+    absent *and* whose ``proposals.json`` does not exist or carries no approved
+    list are counted, not accused: there is nothing to bind them to, and
+    inventing an error would blame the row for a document the archive never
+    kept.  The count is printed rather than asserted here, so it cannot rot:
+    ``approval_counts`` is [rows, bindable, matched, mismatched].
     """
     approval_counts = approval_counts if approval_counts is not None else []
     approval_counts[:] = [0, 0, 0, 0]
@@ -2099,29 +2106,63 @@ def check_ledger_approval(rep, paths, approval_counts=None):
             continue
         cyc = str(row.get("run_id") or name[:-5])
         approval_counts[0] += 1
+        cited = str(row.get("proposal_id") or "")
         decision_path = os.path.join(gates, cyc, "proposals_decision.json")
-        if not os.path.exists(decision_path):
+        approved = None
+        if os.path.exists(decision_path):
+            try:
+                with open(decision_path, encoding="utf-8") as f:
+                    decision = json.load(f)
+            except (OSError, ValueError):
+                continue  # A10 owns an unreadable artifact
+            approved = (decision.get("approved") or {}).get("id") \
+                if isinstance(decision.get("approved"), dict) else None
+        if isinstance(approved, str) and approved:
+            approval_counts[1] += 1
+            if cited == approved or approved == f"{cyc}-{cited}":
+                approval_counts[2] += 1
+                continue
+            approval_counts[3] += 1
+            add(rep, cyc, "ERROR", "A17-approval-unbound",
+                f"row cites proposal {cited or '(blank)'} but "
+                f"gates/{cyc}/proposals_decision.json approved {approved}; the ledger "
+                f"is append-only, so this row would carry an approval nobody granted",
+                decision_path, "")
             continue
-        try:
-            with open(decision_path, encoding="utf-8") as f:
-                decision = json.load(f)
-        except (OSError, ValueError):
-            continue  # A10 owns an unreadable artifact
-        approved = (decision.get("approved") or {}).get("id") \
-            if isinstance(decision.get("approved"), dict) else None
-        if not isinstance(approved, str) or not approved:
+        # The signed decision file is authoritative and, when it names no
+        # approved id, silent.  The gate's own filing record is not: its
+        # ``approved`` field is a *list* of ids, so the dict-only read above
+        # yields None for it even when every row it describes is approved.
+        # Read the list form rather than counting the row as unbindable, but
+        # report a list-form mismatch at WARN: ``proposals.json`` carries no
+        # base_sha, branch or signoff, and publish gates only the decision file,
+        # so an ERROR here would red the append-only archive on a document no
+        # writer checks.  Precedence is unchanged -- a decision file that names
+        # an id still decides alone, above.
+        filing_path = os.path.join(gates, cyc, "proposals.json")
+        filing = None
+        if os.path.exists(filing_path):
+            try:
+                with open(filing_path, encoding="utf-8") as f:
+                    filing = json.load(f)
+            except (OSError, ValueError):
+                continue  # A10 owns an unreadable artifact
+        listed = filing.get("approved") if isinstance(filing, dict) else None
+        listed = [x for x in listed if isinstance(x, str) and x] \
+            if isinstance(listed, list) else []
+        if not listed:
             continue
         approval_counts[1] += 1
-        cited = str(row.get("proposal_id") or "")
-        if cited == approved or approved == f"{cyc}-{cited}":
+        if any(x == cited or x == f"{cyc}-{cited}" for x in listed):
             approval_counts[2] += 1
             continue
         approval_counts[3] += 1
-        add(rep, cyc, "ERROR", "A17-approval-unbound",
+        add(rep, cyc, "WARN", "A17-approval-unbound-proposals",
             f"row cites proposal {cited or '(blank)'} but "
-            f"gates/{cyc}/proposals_decision.json approved {approved}; the ledger "
-            f"is append-only, so this row would carry an approval nobody granted",
-            decision_path, "")
+            f"gates/{cyc}/proposals.json approved {', '.join(listed)}; the decision "
+            f"file records no approved id, so this is the filing record's answer, "
+            f"not the TL's signed one",
+            filing_path, "")
 
 
 def check_gate_approval(rep, paths, gate_counts=None):
@@ -32367,7 +32408,7 @@ def main(argv=None):
           f"{accuracy_counts[2]} skipped as uncited legacy, "
           f"{accuracy_counts[3]} not admitted as exact")
     print(f"approval: {approval_counts[0]} row(s) considered, "
-          f"{approval_counts[1]} bindable to a decision file, "
+          f"{approval_counts[1]} bindable to a decision file or proposals.json, "
           f"{approval_counts[2]} matched, {approval_counts[3]} unbound")
     print(f"gate-approval: {gate_counts[0]} decision dir(s) considered, "
           f"{gate_counts[1]} bindable to an artifact, {gate_counts[2]} matched, "

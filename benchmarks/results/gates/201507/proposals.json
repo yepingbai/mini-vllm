@@ -1,0 +1,66 @@
+{
+ "cycle": "201507",
+ "approved": [
+  "201507-k8-release"
+ ],
+ "approved_basis": "the only VIABLE proposal landable in this round; k4 changes a judgment rule (standalone proposal round, not applied), k7 only exists on the unmerged 193744 branch, the other five are FINDINGs",
+ "lanes": 8,
+ "proposals": [
+  {
+   "proposal_id": "201507-k1-sched",
+   "lane": "scheduler/batching",
+   "verdict": "FINDING",
+   "title": "No admissible scheduler/batching variable can clear 1.03: the lane's entire delete-everything budget is 0.16/0.25 ms per step (index 1.0017)",
+   "claim": "Lane cost measured in-situ at 0.1635 ms of a 62.3461 ms b1 step and 0.2465 ms of a 97.3846 ms b8 step (same-run denominators); freeing all of it gives index 1.0017, and a lone case would need 5.29/8.26 ms = 32x the whole budget. Gate geometry is already maximal-batch/single-chunk/preemption-free and already takes the wide prefill path, so there is no forward-shape freedom left; the one batching decision with forward value (plan_kv_mirror) is shipped and closed at 1.0162."
+  },
+  {
+   "proposal_id": "201507-k2-kv",
+   "lane": "attention/KV",
+   "verdict": "FINDING",
+   "title": "No single variable in attention*.py or the KV path can clear 1.03: the surviving b8 block is 13.53 ms of a 100.96 ms step and only 8.4 ms of it is conceptually deletable",
+   "claim": "b8 attention+KV after the mirror landing = view 0.45 + SDPA 5.11 + paged store 5.33 + mirror append 2.643; SDPA streams 264.2 MB/step at 51.7 GB/s (74-77% of the 67.5-70.3 GB/s read wall, whole headroom 1.20 ms). Deleting 100% of all KV writes with zero cost is a counterfactual worth index 1.0278; the first construct reaching 1.03 is 1.0310 and is inside the 4-round MDE 1.0423."
+  },
+  {
+   "proposal_id": "201507-k3-linear",
+   "lane": "linear/GEMM",
+   "verdict": "FINDING",
+   "title": "The linear path is out of room: b1 tops at 1.0284 index at the machine's own read wall, b8 at 1.019 (measured sweep), and the only two-cell change is 193744's rejected plan",
+   "claim": "b1: 39.14 ms of linear vs a 34.03 ms same-bytes floor = 5.12 ms headroom = index 1.0284, and the bar alone needs 5.384 ms, 0.27 ms beyond a bound a GEMM can only undershoot. b8: linear+head already at 93-104% of the 139.2 GFLOP/s platform peak; the 193744 row-dependent plan is the composed experiment and it read 1.0128/1.0368/1.0107. Quantization is barred by RELEASE_STANDARD 3.3."
+  },
+  {
+   "proposal_id": "201507-k4-method",
+   "lane": "benchmark methodology",
+   "verdict": "VIABLE-NOT-IN-ROUND",
+   "title": "Charge the ttft CV guard to the arm it fired on: a baseline-arm ttft breach voids the window (re-draw) instead of failing the candidate",
+   "claim": "13/71 archived 4-round draws breach ttft ONLY on the baseline arm with every tok_s CV clean, and 2 of them (011837 1.1006, 111224 1.0316) had no other failure reason. Moves no threshold (0.08/1.03/12-12 untouched) but changes which outcome a failure set maps to, which RELEASE_STANDARD.md:222-223 requires to travel as a standalone proposal round: filed, not applied, and it would not have rescued 193744 (that attempt failed the perf bar)."
+  },
+  {
+   "proposal_id": "201507-k5-tok",
+   "lane": "tokenizer/sampling tail",
+   "verdict": "FINDING",
+   "title": "The tokenizer/detokenizer has exactly zero presence in the gate's measured region; the in-gate tail is #11's 0.504 ms and the lane ceiling is 1.00268-1.005",
+   "claim": "The gate feeds pre-tokenized ids (golden perf_cases carry only prompt_token_ids), encodes only for str prompts, and computes the decode ratio from timestamps taken after step() returns; its sole AutoTokenizer exists to compare a sha256 of tokenizer.json. The remaining in-gate tail (prepare_*/greedy argmax/tolist/postprocess) is the closed 1.00268, and 1.03 would need 5.38 ms of it at b1 = 10.7x the whole path."
+  },
+  {
+   "proposal_id": "201507-k6-mem",
+   "lane": "memory/allocation",
+   "verdict": "FINDING",
+   "title": "No allocation-side variable is left: the 1.0163 byte-identity ceiling and the best physical deletion (1.0183) are unchanged by the panel-plan work",
+   "claim": "b1 non-weight traffic is 38,145,024 B = 1.5999% of 2,384,199,680 B, so deleting 100% of it is index 1.01626, and the largest deletable block (the b8 KV read) was archived at 1.0183. The bar needs each decode case at 1.0453, i.e. ~170 MB of b1 traffic that does not exist (4.5x gap). Panel count is byte-invariant (bmm output is always rows*out elements; the weight panel is a view), so 1.0163 stands."
+  },
+  {
+   "proposal_id": "201507-k7-correct",
+   "lane": "correctness/tests",
+   "verdict": "VIABLE-NOT-IN-ROUND",
+   "title": "Pin the panel-split fallback: a decode weight the 32-wide split cannot divide must keep 8 panels, not silently lose the panel path",
+   "claim": "The real unobservable contract is linear.py:90-100's divisibility fallback, not the three self-referential assertions k3 flagged (those already have literal constant pins at pin:73-81, so k3's 4-cell map adds no failure). Not landable this round: _panel_plan takes no rows argument on prerelease 5b905199, so the test only exists on the unmerged 193744 branch."
+  },
+  {
+   "proposal_id": "201507-k8-release",
+   "lane": "release engineering/evidence auditing",
+   "verdict": "VIABLE",
+   "title": "A17 approval binding: read the list-shaped approved record in gates/<cycle>/proposals.json so rows with no decision file are judged instead of silently skipped",
+   "claim": "check_ledger_approval returns before comparing anything when proposals_decision.json is absent or names no approved id, and proposals.json's approved field is a LIST so the dict-only read could never see it. Fallback arm added with WARN severity (that file carries no base_sha/branch/signoff and publish gates only the decision file); measured bindable 545 -> 560 of 1212 cited, matched 560, mismatched 0."
+  }
+ ]
+}

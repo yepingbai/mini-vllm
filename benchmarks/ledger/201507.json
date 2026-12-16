@@ -1,0 +1,53 @@
+{
+ "cycle": "201507",
+ "schema_version": 1,
+ "created_at": "2026-12-16T20:27:57+08:00",
+ "base_sha": "5b905199fabf6f811a32ca3918e8fa014db55d57",
+ "branch": "bench-dev-improved-201507-agent1",
+ "decision": "rejected",
+ "passed": false,
+ "perf_index": null,
+ "proposal_id": "201507-k8-release",
+ "approved_proposal": "201507-k8-release",
+ "tl_approval": "APPROVED:201507-k8-release",
+ "tl_signoff": "APPROVED",
+ "tl_record": ".orchestrator/tl/201507.json",
+ "proposals_record": "benchmarks/results/gates/201507/proposals.json",
+ "failure_reasons": [],
+ "one_variable": "Whether check_ledger_approval falls back to gates/<cycle>/proposals.json's approved LIST when the decision file is absent or names no approved id. One function, one branch, one severity (WARN), one printed coverage line; no threshold, no gate rule, no past ledger row.",
+ "reason": "no_gate: an audit-coverage fix, zero tok/s by construction. A17 returned before comparing anything whenever gates/<cycle>/proposals_decision.json was absent or named no approved id (scripts/check_evidence.py:2101-2103), and proposals.json's approved field is a LIST, so the dict-only read could never bind it either; rows approved only through the filing record were silently skipped. This round adds the fallback arm, keeps the signed decision file authoritative, reports a list-form mismatch at WARN rather than ERROR (that file carries no base_sha/branch/signoff and publish gates only the decision file), and replaces the rotting '339 rows' docstring with a printed measured coverage. Measured after the change: 1279 rows, 560 bindable, 560 matched, 0 unbound (545 before). The other seven lanes filed five FINDINGs and two VIABLE items that cannot land in this round (k4 changes a judgment rule, which RELEASE_STANDARD.md:222-223 requires to travel as a standalone proposal round; k7 exists only on the unmerged 193744 branch).",
+ "timed_path_untouched": true,
+ "timed_path_proof": "The authored files are scripts/check_evidence.py (an audit script; nothing in the inference path imports it), tests/test_check_evidence_approval.py, README.md and docs/CYCLE_RUNBOOK.md. None is in GATE_TIMED_ROOTS (mini_vllm, benchmarks/bench_gate.py, scripts/run_gate.py, benchmarks/golden) and none is in MEASUREMENT_ONLY_FILES (benchmarks/bench_cpu.py). No runtime module, threshold, golden case or scenario definition changed, so no gate could measure this diff and none was run.",
+ "b8_tok_s": 78.7643590802359,
+ "b8_basis": "carried from the v011 manifest (frozen), not measured this round",
+ "main_touched": false,
+ "changed_files": [
+  "README.md",
+  "scripts/check_evidence.py",
+  "tests/test_check_evidence_approval.py",
+  "docs/CYCLE_RUNBOOK.md",
+  "benchmarks/ledger/201507.json",
+  "benchmarks/results/gates/201507/no_gate.json",
+  "benchmarks/results/gates/201507/proposals.json",
+  "benchmarks/results/gates/201507/proposals_decision.json",
+  "benchmarks/results/gates/201507/pytest.json"
+ ],
+ "changed_file_sha256": {
+  "README.md": "770a4471e4ee4ac9cbe57bbf7ab9f14c1a7f2e3644dabfa5d19830d0f11111f1",
+  "scripts/check_evidence.py": "7d799c3d1a10f0eaf75955343c32a96c4193d881dc941afdb80180261a3511e0",
+  "tests/test_check_evidence_approval.py": "dabcdcaac269b5214b87952197e0dac12d024211507fb745747846446693a9e2",
+  "docs/CYCLE_RUNBOOK.md": "d03e66d49c77583d9b3c7cf97e035b1552cb6ace0a316230ac13a45f009b0bf7"
+ },
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/201507/pytest.json",
+  "command": "python -m pytest -q tests/test_check_evidence_approval.py tests/test_prelease_pin_preflight_precedes_freeze.py tests/test_prelease_unstable_pin_preflight.py tests/test_prelease_refusal_before_commit.py",
+  "result": "39 passed in 2.76s",
+  "passed": 39,
+  "failed": 0,
+  "errors": 0,
+  "suite_size": 39
+ },
+ "notes": "Red-first, not just green: with scripts/check_evidence.py reverted to its HEAD bytes and the new tests kept, tests/test_check_evidence_approval.py is 2 failed / 9 passed; with the patch it is 11 passed. The two red tests are exactly the two fallback behaviours. A119 fired as a direct consequence of the three new tests (README advertised 5219 tests, the suite collects 5222), so README.md:252 was corrected in the same commit rather than leaving a known drift in the tree. benchmarks/results/PERF_TREND.md, figs/*.svg, the dashboard and the two registries are rewritten by scripts/prelease_publish.py AFTER this file and must never appear in changed_files. A17 binds this row through the new fallback's sibling: gates/201507/proposals_decision.json names the id, and gates/201507/proposals.json carries the same id in its list form.",
+ "kind": "no_gate",
+ "run_id": "201507"
+}

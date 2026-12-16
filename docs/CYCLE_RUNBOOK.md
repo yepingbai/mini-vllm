@@ -44530,3 +44530,42 @@ M-blind 语义——`gates/012114/lane-e/probe_layer_python.py:92` 就是两参�
 ② k7 证明面板环是内存中立的：bmm 输出 `rows*out` 个元素，与面板数无关（C=8/32 的 tile 只差 tile 内形状，
 峰值因 `linear.py:119` 的 reshape 拷贝是 2×，与 C 无关），所以这条改动不需要内存论证；
 ③ A322（A17 回落）现在**有数了**，可以直接做；④ `README.md:284` 的「15–90 秒」与实测 1441.28 s 不符（数已经有了，只差改）。
+
+### 7.451 周期 201507：A17 回落到 `proposals.json` 的列表形态（A322 落地），以及「八条 lane 全是否定」这一事实
+
+**这一轮没有性能主张。** 八条 lane 里五条是 FINDING（k1 调度、k2 注意力/KV、k3 线性、k5 尾部、k6 内存），
+两条 VIABLE 但这一轮落不了地（k4 改判决规则，按 `RELEASE_STANDARD.md:222-223` 必须单独提案；k7 的测试只存在于
+未合入的 193744 分支上，prerelease 的 `_panel_plan` 没有 `rows` 参数），只有 k8 是当时就能做的：
+**A17 在 decision 文件缺席时回落到 `proposals.json` 的 `approved` 列表**。这正是 §7.450 排队里的第 ③ 条。
+
+五条 FINDING 合起来说的是同一件事，值一句话记下来：**每一门活都已经被自己的算术封死了，封在 1.03 之下的位置各不相同。**
+k1 整条 lane 全部删光值 0.1635/0.2465 ms/step（index 1.0017），因为 gate 几何已经是最大批、单块、无抢占，唯一的
+转发级决策 `plan_kv_mirror` 已经发了；k2 幸存的 b8 注意力+KV 是 13.53 ms/100.96 ms，其中 SDPA 5.11 ms 已经是读墙的
+74–77%（整段余量 1.20 ms），把 KV 写删光——不是能写出来的补丁，是反事实——才 1.0278，第一个摸到 1.03 的构造是 1.0310，
+在 4 轮 MDE 1.0423 以内；k3 的 b1 上限 1.0284、b8 上限 1.019，而 193744 正是"把两个 case 一起动"的那次实验，读数 1.0128/1.0368/1.0107；
+k5 证明 tokenizer/detokenizer 在 gate 的测量区里**系数是 0**（gate 只吃 `prompt_token_ids`，唯一的 `AutoTokenizer` 用来比对
+`tokenizer.json` 的 sha256），剩下的 in-gate 尾部就是 #11 的 0.504 ms/1.00268；k6 说内存侧的天花板是字节恒等式
+（38,145,024 B = 1.5999%），面板数只改 GEMM 的切法不改字节，所以 1.0163 不动。
+
+**落地的这一个变量（k8 / A322）。** `check_ledger_approval`（`scripts/check_evidence.py:2052`）在两个位置上
+提前 return，于是行从来没有被比较过：decision 文件不存在（`:2101-2103`），或存在但没有 approved id；并且
+`proposals.json` 的 `approved` 是**列表**，`decision.get("approved")` 那种 dict 读法对它只会得到 `None`。
+新增的回落臂：decision 文件优先（这一条没动，`test_a_decision_file_still_wins_over_the_filing_list` 钉住它），
+decision 不给 id 时读 `proposals.json` 的列表，命中则绑定；**不命中报 WARN 而不是 ERROR**——那个文件没有
+`base_sha`/`branch`/`signoff`，`prelease_publish.proposal_approval_mismatch` 也只读 decision 文件，
+在只追加的账本上把一条没人签名的文档判成 ERROR，等于用一个更弱的证据去红整个 archive。
+覆盖率同时从「号称 339 行不可绑」改成**打印实测值**（那个 339 早就烂了：本轮实测 1279 行、560 可绑、560 命中、0 不符，
+比回落前的 545 多出 15 行——包括上一轮自己的 192448）。
+
+**红先证（不是"跑绿了"）。** 把 `scripts/check_evidence.py` 回退到 HEAD 字节、只保留新测试：
+`tests/test_check_evidence_approval.py` 是 **2 failed, 9 passed**（`test_a_list_form_approval_binds_the_row`、
+`test_a_list_form_that_names_another_proposal_is_reported` 红，正是那两条回落臂看不见的行为）；换回补丁后 **11 passed**。
+`test_a_decision_file_still_wins_over_the_filing_list` 在回退态也绿——它是防回退的次序钉，不是新能力的证明，这一点写清楚。
+
+**记账副作用，一并修掉。** 三条新测试把收集数从 5219 推到 5222，`A119-readme-test-count` 立刻亮了
+（README 宣传 5219、collect 5222），所以 `README.md:252` 改成 5222。这不是顺手改文档：**是新测试的直接后果，
+不改就是把一个已知的漂移留在树上**。修完 audit 回到 `ERRORS: 0 / WARNINGS: 533`。
+
+**诚实的时间账：这一轮又超了 T+6min，而且超得比上一轮多。** 锁 20:15:07，施工 commit 见下一段（记在台账 `reason` 里）。
+超的原因和上一轮同一个：八条 lane 并行返回后，TL 串行读完全部八份 JSON 才批，而不是"先批第一条像样的就开工"。
+§7.450 结尾已经把这条写成"下一窗的规矩是先批后读"，这一轮**没有执行**——所以这里记的不是新教训，是旧教训的复发。
