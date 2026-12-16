@@ -1,9 +1,9 @@
 {
- "generated_at": "2026-12-16T19:05:10+0800",
+ "generated_at": "2026-12-16T19:22:38+0800",
  "git": {
   "branch": "bench-dev-improved-183513-agent1",
-  "head_sha": "72cb1a35",
-  "head_subject": "chore(ledger): cycle 183513 (no_gate -- the page's headline ITL now has a cell and names its row)"
+  "head_sha": "316fd114",
+  "head_subject": "docs(runbook): record 183513's audit, quartet and the full-suite red as sequencing"
  },
  "summary": {
   "cycles": 1278,
