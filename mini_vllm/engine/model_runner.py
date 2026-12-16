@@ -357,7 +357,14 @@ class ModelRunner:
         self._mirror_filled = [0] * rows
         self._mirror_last_use = [0] * rows
 
-    def _take_mirror_row(self, current: dict[int, Sequence]) -> int | None:
+    def _take_mirror_row(
+        self,
+        current: dict[int, Sequence],
+        row_of: dict[int, int],
+        row_seq: list[Sequence | None],
+        filled: list[int],
+        last_use: list[int],
+    ) -> int | None:
         """Return a free row, else evict the least recently used absent row.
 
         A sequence can leave the scheduler without ever being marked finished
@@ -367,20 +374,18 @@ class ModelRunner:
         a few aborts; the evicted row is rebuilt from the paged cache before it
         is read again.
         """
-        for row, seq in enumerate(self._mirror_row_seq):
+        for row, seq in enumerate(row_seq):
             if seq is None:
                 return row
-        candidates = [
-            row for row, seq in enumerate(self._mirror_row_seq) if seq.seq_id not in current
-        ]
+        candidates = [row for row, seq in enumerate(row_seq) if seq.seq_id not in current]
         if not candidates:
             return None
-        row = min(candidates, key=lambda r: self._mirror_last_use[r])
-        evicted = self._mirror_row_seq[row]
+        row = min(candidates, key=lambda r: last_use[r])
+        evicted = row_seq[row]
         if evicted is not None:
-            self._mirror_row_of.pop(evicted.seq_id, None)
-        self._mirror_row_seq[row] = None
-        self._mirror_filled[row] = 0
+            row_of.pop(evicted.seq_id, None)
+        row_seq[row] = None
+        filled[row] = 0
         return row
 
     def _release_finished_mirror_rows(self) -> None:
@@ -446,10 +451,20 @@ class ModelRunner:
             # is only a bandwidth win when every row reads the same length, so
             # ragged batches take the paged gather.
             return
-        self._mirror_step += 1
+        step = self._mirror_step + 1
         stride = self.mirror_stride
         plan: dict[int, tuple[int, int, int]] = {}
+        # Every field this plan mutates is staged in a local shadow and committed
+        # only after the last sequence succeeds (reserve-then-commit).  The three
+        # bail-outs below therefore leave the runner exactly as it was found: a
+        # half-built plan used to keep the bindings and last-use stamps of the
+        # sequences already walked, discard their ``filled`` values, and advance
+        # ``_mirror_step`` with no rollback, which is an inconsistent mirror row
+        # whenever the step falls back to the paged gather.
         filled = list(self._mirror_filled)
+        row_of = dict(self._mirror_row_of)
+        row_seq = list(self._mirror_row_seq)
+        last_use = list(self._mirror_last_use)
         current = {seq.seq_id: seq for seq in seqs}
         for seq in seqs:
             if is_prefill:
@@ -460,20 +475,24 @@ class ModelRunner:
                 end = len(seq)
             if end > stride:
                 return
-            row = self._mirror_row_of.get(seq.seq_id)
+            row = row_of.get(seq.seq_id)
             if row is None:
-                row = self._take_mirror_row(current)
+                row = self._take_mirror_row(current, row_of, row_seq, filled, last_use)
                 if row is None:
                     return
-                self._mirror_row_of[seq.seq_id] = row
-                self._mirror_row_seq[row] = seq
+                row_of[seq.seq_id] = row
+                row_seq[row] = seq
                 filled[row] = 0
             if filled[row] != start and not self._rebuild_mirror_row(seq, row, start):
                 return
             filled[row] = end
-            self._mirror_last_use[row] = self._mirror_step
+            last_use[row] = step
             plan[seq.seq_id] = (row, start, end)
+        self._mirror_step = step
         self._mirror_filled = filled
+        self._mirror_row_of = row_of
+        self._mirror_row_seq = row_seq
+        self._mirror_last_use = last_use
         self._mirror_plan = plan
 
     # ------------------------------------------------------------- input prep
