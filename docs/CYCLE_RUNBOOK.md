@@ -44395,3 +44395,17 @@ lane 声称 `model_runner.py:736-741` 的 `_run_prefill` 把 `self.model(input_i
 **F：负结果与取舍。**
 1. **k2 从流量角度把 attention/KV 关掉：** b1 已是最小流量——`_cache_view`（`attention.py:196-221`）返回零拷贝连续切片（块分配器给的是升序 id，`block_manager.py:163-180`），K/V 只读一次 29.36 MB = 0.51 ms，占 55.9–63 ms 的 **<1%**；prefill_512 在没有前缀缓存时根本不读分页缓存（`attention.py:240`）；pad/mask 在门禁形状下（128/32 整除、等长）**字节数为 0**，整条子角度按构造关闭。b8 唯一非最小流量是 `attention.py:346-351` 的 `k_cache[ids].reshape(...)` 高级索引：234.88 MB 读出 + 234.88 MB 写回再读，847→704.6 MB，可省 469.8 MB = **8.17 ms = 8.2%**——这是**零重叠**上界，已经低于单 case 需要的 8.5%，而且真实实现是重叠的（dense mirror 实测 1.0278）。即便这部分免费消失，b8 比值也只有 99.7/91.5 = 1.089 < 1.0927。
 2. **记账：** lock 17:10:04、施工 commit `52b8a927` 17:11:28（84 s）；产物 `b70a856e`（ledger/gates/tl）、`9c56c27c`（publish）。趋势行 **#1273**，`GATE_REGISTRY.md:1325`。审计 `ERRORS: 0 / WARNINGS: 533 / RESULT: PASS`；四件套 89 passed / 197.59 s。
+
+### 7.445 cycle 172004-r2（no_gate：roofline 分母在 §6 的 bullet 里还写着旧值 2.43 GB，而同页 §2.3 三处已是 2.384 GB——把 bullet 改成实测值并写明来源）
+
+**第一件事实：这条 bullet 与自己的同一页自相矛盾。** `benchmarks/BENCHMARK.md:132` 原文：`decode 下界：$T_{decode} \ge \frac{权重字节}{BW_{eff}}$，fp32 = 2.43 GB`。而 596,049,920 个元素 × 4 B = **2,384,199,680 B = 2.3842 GB**，同一页 `:51`（`2.38 GB`）、`:59`（`226 块不同存储、596,049,920 个元素 = fp32 2.384 GB`）、`:61`（`所以 roofline 的分母是 2.384 GB`）都是这个值——也就是说 §6 的派生指标 bullet 与 §2.3 的实测差 1.9%。
+
+**第二件事实：2.43 有明确来历，是漏改的残余。** 它是 §2.3 修好前的旧值；`benchmarks/ledger/163013.json:24` 记录了那次修复（同时明确否掉了「拿文件字节 3.01 GB 当分母」的算法，因为 `lm_head`/`embed_tokens` 加载后共享一块存储），`:132` 就是当时漏掉的那一处。这不是四舍五入的误差：`git grep 2.43` 在归档之外只剩这条 bullet 和无关的数据格（`RESULTS.md:64`/`:130` 的 `22.43`）。
+
+**第三件事实：这条 bullet 没有下游依赖，所以是单格修，不是改公式。** lane k1 逐项确认 `:59-:61` 的 `68.1 GB/s ÷ 2.38 GB ≈ 28.1 tok/s`、`205.3 / 166.3 tok/s` 本来就按 2.384 算，与 2.43 无关；因此这次只改一个数，并把来源写进同一句：`fp32 = **2.384 GB**（226 块不同存储 / 596,049,920 元素，运行时实测，口径见 §2.3；不是文件字节 3.01 GB，也不是 §2.3 修好前的旧值 2.43 GB）`。没有 checker 或测试钉住 `2.43`（`tests/test_check_evidence_readme_test_count.py:33` 的 `stated=504` 只是 checker 的 fixture）。
+
+**第四件事实：lane k1 本轮改提了更值钱的一条，但本轮不批。** `README.md:284` 写「共 504 个」，而同一页 `:252` 已经挂着 **5219 个测试**，A119 正是守那一条（`scripts/check_evidence.py:29397` 的正则要求 `测试` 后缀，所以 `:284` 的 504 从来没被标记）；504 其实是**模块数**（505 个 .py 减 `__init__.py`）。同一行的「15-90 秒」对不上实测 1,285.65–1,313.61 s，但要修它必须真跑一次 ~21 分钟的整套 pytest，装不进 6 分钟施工预算。两条都排队，一轮一个数。
+
+**F：负结果与取舍。**
+1. **k2 把 b1 权重流关掉：** 一个 decode step 恰好把 2.384 GB 权重各读一遍——28 层 × 15,728,640 参数 = 1,761,607,680 B，加上 tie 过的 151,936 × 1,024 表 = 622,329,856 B（tie 后是同一块存储，head 这一段流已经覆盖了 embedding 那一行，gather 只多读 4 KB）；decode 路径上没有 bias（`attention_bias=false`，o_proj/gate_up/down `bias=False`），也没有转置拷贝：`linear.py:65` 的 `view().transpose(1,2)` 是纯 view、plan 按 `weight.data_ptr` 缓存（`:107`/`:112`）每步不算，`:119` 的 `out.transpose(0,1).reshape(...)` 步长连续因此也是 view，`embed_head.py:69` 的 `.contiguous()` 只在 prefill 走。**剩下的唯一 b1 缺口**就是 head 的 622.33 MB / 39 GB/s = 15.96 ms 对 57.5 GB/s 应给的 10.82 ms（差 5.14 ms，b1 比值 1.089–1.101），而它的 panel/布局/打包/MKL/线程/dispatch 空间已经扫尽并关闭；唯一另一条路是降权重精度（1.192 GB，1.3–1.4×），被 `RELEASE_STANDARD.md:108` 的逐 token 相同契约挡死。**精确分块 argmax 虽是 bit-identical，但省 0 个权重字节**（只省 608 KB 的 logits 视图，≈0.01 ms，比值 1.0002）。
+2. **记账：** lock 17:20:04（guard 返回 `172004-r2`，撞归档后缀，分支与 run_id 一致）、施工 commit `ca21c6a6` 17:20:25（21 s）；产物 `f1e55ba3`（ledger/gates/tl）、`cb5c20fd`（publish）。趋势行 **#1274**，`GATE_REGISTRY.md:1326`。审计 `ERRORS: 0 / WARNINGS: 533 / RESULT: PASS`；四件套 89 passed / 196.78 s。
