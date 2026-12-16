@@ -1,0 +1,33 @@
+{
+ "run_id": "215028",
+ "cycle": "215028",
+ "schema_version": 1,
+ "raw": "89 passed in 188.35s",
+ "passed": 89,
+ "failed": 0,
+ "errors": 0,
+ "skipped": 0,
+ "scope": "tests/test_check_evidence.py tests/test_check_evidence_doc_links.py tests/test_check_evidence_document_references.py tests/test_check_evidence_markdown_table.py",
+ "when": "after prelease_publish rebuilt the projections, so the suite ran against the tree that ships",
+ "note": "an earlier run of these four plus tests/test_check_evidence_{definition_shadow,dead_statement}.py gave 115 passed / 2 failed, where both failures were A7/A6/A18 firing on this cycle's own half-written evidence directory; the artifacts were completed and the suite re-run green above.",
+ "published": {
+  "final_head": "5b905199fabf6f811a32ca3918e8fa014db55d57",
+  "final_tree": "e51969f23097b4721d2ad37b8f46e6ce512d9574",
+  "refs_containing": [
+   "refs/heads/bench-dev-improved-193744-agent1",
+   "refs/heads/bench-dev-improved-201507-agent1",
+   "refs/heads/bench-dev-improved-203613-agent1",
+   "refs/heads/bench-dev-improved-205937-agent1",
+   "refs/heads/bench-dev-improved-212455-agent1",
+   "refs/heads/bench-dev-improved-215028-agent1",
+   "refs/heads/prerelease",
+   "refs/remotes/origin/bench-dev-improved-193744-agent1",
+   "refs/remotes/origin/bench-dev-improved-201507-agent1",
+   "refs/remotes/origin/bench-dev-improved-203613-agent1",
+   "refs/remotes/origin/bench-dev-improved-205937-agent1",
+   "refs/remotes/origin/bench-dev-improved-212455-agent1",
+   "refs/remotes/origin/prerelease"
+  ],
+  "contract": "run-tree-sha/1"
+ }
+}

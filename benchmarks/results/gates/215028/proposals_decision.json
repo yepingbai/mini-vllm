@@ -1,0 +1,62 @@
+{
+ "run_id": "215028",
+ "cycle": "215028",
+ "schema_version": 1,
+ "created_at": "2026-12-16T22:12:00+08:00",
+ "proposals_record": "benchmarks/results/gates/215028/proposals.json",
+ "launched": 8,
+ "filed": [
+  "215028-k1",
+  "215028-k2",
+  "215028-k3",
+  "215028-k4",
+  "215028-k5",
+  "215028-k6",
+  "215028-k7",
+  "215028-k8"
+ ],
+ "approved": {
+  "cycle": "215028",
+  "id": "215028-k2",
+  "note": "TL approved the audit-runtime lane: it is the only lane with a measurable, low-blast-radius improvement available inside the box, and the audit runs once per cycle. Tooling only -- scripts/check_evidence.py is outside GATE_TIMED_ROOTS, no benchmark ran, perf_index is unchanged by construction.",
+  "landed": {
+   "files": [
+    "scripts/check_evidence.py",
+    "docs/CYCLE_RUNBOOK.md"
+   ]
+  }
+ },
+ "approval": "APPROVED:215028-k2",
+ "approval_reason": "唯一一条既有可测改进、又不碰计时路径的车道：审计每轮都跑一次，重复读同一批文档是可证明的浪费，且验证方式是「输出逐行不变 + 墙钟下降」，不依赖门禁的 1.0423 MDE。",
+ "rejected": [
+  "215028-k1",
+  "215028-k3",
+  "215028-k4",
+  "215028-k5",
+  "215028-k6",
+  "215028-k7"
+ ],
+ "findings": [
+  "215028-k2",
+  "215028-k8"
+ ],
+ "signoff": "REJECTED",
+ "signoff_reason": "没有批准任何计时路径上的性能变量：7 条引擎车道被算术或既有测量关死（最接近的是 k7 的 b1 派发地板 index 1.0193，仍低于 1.03，且需要删掉 2 128 次派发 = 预算的 1.52 倍），第 8 条（k8）只产出措辞级 errata。本轮落地的是审计工具链的记忆化，perf_index 不变，故记 rejected / no_gate。",
+ "landed": {
+  "proposal": "215028-k2",
+  "files": [
+   "scripts/check_evidence.py",
+   "docs/CYCLE_RUNBOOK.md"
+  ],
+  "measurement": "audit 89.296 s -> 87.38 s (-1.92 s, -2.15%), output identical apart from the self-counts the new lines add"
+ },
+ "queue": [
+  "audit ledger re-parse (167,244 json.load = 7.29 s): needs one shared reader across ~40 arms and an aliasing decision",
+  "CLOSED_DOORS #3/#4/#7 mechanism sentences are historical after 710c06d1: wording errata only, no re-measurement",
+  "212455-l5's 'detokeniser is never constructed' is false (llm_engine.py:201/:244, 0.097 ms/step); cite this round's measurement"
+ ],
+ "base_sha": "5b905199fabf6f811a32ca3918e8fa014db55d57",
+ "branch": "bench-dev-improved-215028-agent1",
+ "lane_count": 8,
+ "tl_record": ".orchestrator/tl/215028.json"
+}

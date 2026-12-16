@@ -44530,3 +44530,37 @@ M-blind 语义——`gates/012114/lane-e/probe_layer_python.py:92` 就是两参�
 ② k7 证明面板环是内存中立的：bmm 输出 `rows*out` 个元素，与面板数无关（C=8/32 的 tile 只差 tile 内形状，
 峰值因 `linear.py:119` 的 reshape 拷贝是 2×，与 C 无关），所以这条改动不需要内存论证；
 ③ A322（A17 回落）现在**有数了**，可以直接做；④ `README.md:284` 的「15–90 秒」与实测 1441.28 s 不符（数已经有了，只差改）。
+
+### 7.451 周期 215028：审计的 89 秒不在 A317 上——A54 把 167 个文件读了 2 830 次，削掉 1.92 s；八条车道第二次把引擎关死
+
+**A. 本轮做了什么。** 八条只读车道（5 REJECTED / 2 FINDING / 1 落地）。TL 只批准 `215028-k2`：审计里重复的文件读取。落地物是 `scripts/check_evidence.py` 的 `_doc_line_count` 按 `(abspath, size, mtime_ns)` 记忆化。
+没有跑门禁：没有任何计时路径被碰，`perf_index` 不变，所以本轮记 `rejected / no_gate`，`b8_tok_s` 继续背 `v011` 的冻结值 `78.7643590802359`，而不是本轮测出来的数。
+
+**B. 八条车道裁决（一句话 + 关键算术）。**
+
+| 车道 | 裁决 | 关掉它的那句话 |
+| --- | --- | --- |
+| k1 prefill 值恒等 | REJECTED | 覆盖率已经在了：`tests/test_engine_e2e.py:64` 把 3 行不等长（11/5/14 token）塞进一次 prefill，逐行对比 HF 参考；8 行版是未合并分支上的 `061fea3b`。而 ≥256 新 token 的行**本来就不是恒等**：`model_runner.py:29` 的 `_WIDE_PREFILL_MIN_TOKENS` 加上 `:672-693` 只对单条长序列加宽线程池，跨行归约顺序不同是设计而非缺陷。缩小版只会用更弱的参考重复既有测试。 |
+| k2 审计运行时 | **FINDING → 落地** | 见 C/D：89.296 s 里最大的一块不是 A317。 |
+| k3 `inference_mode` | REJECTED | 已经做了：`ModelRunner.run_model` 在 `model_runner.py:695` 就带着 `@torch.inference_mode()`（`:791` 再次包住 capture）。反向才是回归：`no_grad` 每 op 贵 0.11–0.63 µs × ~1 400 op = 0.15–0.88 ms/step，index −0.0013..−0.0076。全部权重都是普通 `nn.Parameter`，全仓没有一处 `requires_grad_(False)`，所以“零开销”完全来自那个已经在线的装饰器。 |
+| k4 每步宿主 Python | REJECTED（附带订正） | **`212455-l5` 的前提是错的**：detokeniser 不是“从未构造”——`llm_engine.py:201` 每个准入请求构造一个，`:244` 每个发射序列每步 `update()`，实测 0.097 ms/step。整块非 forward 宿主 Python 在 8 行时是 0.806 ms/step = 101.57 ms 的 0.79%，全删也只有 index 1.0080；扣掉不能删的 KV-mirror 规划（0.499）与必须做的 detokenising（0.097）后剩 0.210 ms ⇒ 1.0021。既有 `214357` 对同一量给的是 0.0285 ms（只算 schedule+postprocess），本次测到 0.045 ms，量级一致。 |
+| k5 index dtype | REJECTED | 前提已满足：`block_tables`/`slot_mapping`/`context_lens`/`mirror_index` 在 `model_runner.py:491/:537/:568-569/:481-483` **已经是 int32**。只剩 `input_ids`/`positions` 是 int64 = 16 元素 = 64 B/step。整步索引总量 80 元素，对面是 SDPA 每步流的 31.3 MiB KV，比值 1.2e-5；整条索引路径 ~0.1 ms ⇒ index 1.001，而门槛要 99.69 ms 里的 2.9 ms。`attention.py:348` 的 paged gather 在 b8 镜像路线上是死代码（143 ≤ 镜像 stride 160、8 ≤ 8 行）。 |
+| k6 线程加宽成本 | REJECTED | 实测一对 `set_num_threads` 是 **0.448 µs**（set16 0.232 + set8 0.228；`get_num_threads` 0.143 µs）。每个计时用的 prefill 用例里正好落进一对（`bench_gate.py:225` 把 `max_num_batched_tokens` 抬到 2048，所以 prefill_512 是一次不分块的 prefill），另外三对在 `warm()` 里、不在计时区。用例比值 = 1 + 0.000448/1381.2 = 1.0000003。 |
+| k7 b1 派发地板 | REJECTED | 49 派发/层 × 28 层 + ~28 固定 ≈ 1 400 次。与负载无关的派发地板 2.5 µs/op = 3.50 ms = 62.74 ms 的 5.58%，所以**删掉 100% 派发**（不可构造：每层 4 个 matmul 加 head 至少各留一次）也只有 b1 比值 1.0591 ⇒ index 1.0193。单靠 b1 越过 1.03 要补 5.32 ms = 2 128 次调用 = 整份预算的 1.52 倍。负载机上量到的 4.55 µs/op（会给出 1.0363）是环境税不是派发：`gates/064018` 把同一个张量挪到步外重放，4.21–4.94 µs vs 步内 10.24 µs。而 14 号门已经量过 49→36 派发/层、bit-exact、b1 **慢** 1.77 ms（index 0.9906）。 |
+| k8 死亡登记簿陈旧度 | FINDING（不重开） | 16 个编号门 + 1 个未编号 `prec`；16 个里 4 个带 errata 标记（把行内“作废”文字也算上是 6 个）。最老的五次关闭里有 3 次（#3/#4/#7）指向的代码被 `710c06d1`（2026-12-02，把 per-module 面板计划提到构造期，`linear.py:50/:109/:141`）重写过，所以它们的**机制句是历史**；但没有一个在算术上陈旧：#4 1.025\*、#3 1.019^(1/3)=1.0063、#7 1.0188、#8 ≤1.0086、#10 ≤1.009，全部够不到 1.03³=1.0927。按重开规则 #3，机制陈旧不是重开的理由，措辞级 errata 排队。 |
+
+**C. 89.296 秒到底花在哪（这是本轮唯一的新测量）。** 干净树上 `time python scripts/check_evidence.py`：
+
+1. `pytest -q --collect-only` 子进程 **9.04 s（10.1%）**：`_a119_collected_count` 按 repo 用普通 dict 记忆化，一次审计只付一次；98 次 `subprocess.run` 共 9.82 s，它占 92%。
+2. 各 ledger arm 重复解析同一批 gate 产物：**167,244 次 `json.load`，7.29 s**（`json.raw_decode` 4.58 + `io.open` 2.29 + `TextIOWrapper.read` 2.05）。`check_ledger` 1 279 次、`check_ledger_replay` 1 279、`check_ledger_bundles` 1 301、`check_ledger_bind` 1 283、`check_ledger_identity` 2 464、`check_ledger_approval` 2 143 —— 每条 arm 自己 `os.listdir` 一遍同样的 4 249 个 JSON。
+3. A54 的行数统计：**3.32 s**，2 830 次 `_doc_line_count` 落在 **167 个不同路径**上，2 663 次（94%）是重复 open。
+4. **A317 不在前 20（<0.66 s）**：任务书里“A317 吃掉 6.4 s”的说法在本机不复现。
+
+**D. 落地的改动与它的边界。** 只改第 3 项：`_doc_line_count` 用 `(abspath, st_size, st_mtime_ns)` 做键，命中就只花一次 `stat`。
+
+- 结果：**89.296 s → 87.38 s，−1.92 s（−2.15%）**。比车道的 3.32 s 估计少 1.4 s：`stat` 本身有成本，而 3.32 s 是 cProfile 下的放大值。
+- 输出逐行 `diff`：只有 7 行计数因为新增代码自身变了（`id-citation` 1958、`definition-shadow` 831、`dead-statement` 6929、`bare-except` 608、`duplicate-key` 5915、`host-path` 14755、`exception-name` 1369、`except-order` 738），`RESULT: PASS` 与全部既有发现逐字不变。
+- 唯一的非局部代价，写在这里而不是藏着：插进去的 20 行让 `scripts/check_evidence.py` 里**所有既有行号引用整体下移 20 行**。A54 只判“行在不在范围内”、不判“那行是不是那件事”，所以没有 arm 会红，但今天之前写下的引用现在指向的代码比写的时候低 20 行。这是记忆化换来的，不是免费的。
+- 没动的两块：第 1 块（9.04 s）跨进程缓存会改变审计语义（会拿过期用例数去比），第 2 块（7.29 s）需要 ~40 条 arm 共用一个读取器，而且要决定“缓存解析结果会不会被某条 arm 就地改 row”污染——两者都排队，不在本轮的一变量里。
+
+**E. 诚实的时限。** T0 `21:50:28`（`run_id 215028`）；八条车道 `21:53`–`22:03` 陆续交回；`22:05` 改代码；`22:07` 审计计时 87.38 s；测试与记账见下。**本轮超过 10 分钟**，原因不是车道慢，而是本轮的候选是工具链变量：任何要走门禁（`--rounds 4 --accuracy` 约 20 分钟起）的轮次都装不进 10 分钟，这是结构性的，不是本轮的意外。

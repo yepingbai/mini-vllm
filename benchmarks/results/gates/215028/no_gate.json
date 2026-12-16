@@ -1,0 +1,102 @@
+{
+ "run_id": "215028",
+ "cycle": "215028",
+ "kind": "no_gate",
+ "schema_version": 1,
+ "base_sha": "5b905199fabf6f811a32ca3918e8fa014db55d57",
+ "branch": "bench-dev-improved-215028-agent1",
+ "created_at": "2026-12-16T22:14:00+08:00",
+ "decision": "rejected",
+ "passed": false,
+ "perf_index": null,
+ "b8_tok_s": 78.7643590802359,
+ "b8_basis": "carried from the v011 manifest (frozen), not measured this round",
+ "proposal_id": "215028-k2",
+ "approved_proposal": "215028-k2",
+ "tl_approval": "APPROVED:215028-k2",
+ "tl_signoff": "REJECTED",
+ "tl_record": ".orchestrator/tl/215028.json",
+ "proposals": {
+  "approved": "215028-k2",
+  "filed": [
+   "215028-k1",
+   "215028-k2",
+   "215028-k3",
+   "215028-k4",
+   "215028-k5",
+   "215028-k6",
+   "215028-k7",
+   "215028-k8"
+  ],
+  "record": "benchmarks/results/gates/215028/proposals_decision.json",
+  "lane_count": 8
+ },
+ "proposals_record": "benchmarks/results/gates/215028/proposals.json",
+ "one_variable": "Redundant file reads inside the evidence audit: scripts/check_evidence.py:_doc_line_count memos the line count on (abspath, size, mtime_ns) instead of decoding the file again. Nothing under GATE_TIMED_ROOTS was touched, no benchmark was run, and the audit's verdict/output is unchanged.",
+ "timed_path_untouched": true,
+ "timed_path_proof": "The authored files are scripts/check_evidence.py (the audit tool; not mini_vllm/, benchmarks/bench_gate.py, scripts/run_gate.py or benchmarks/golden/) and docs/CYCLE_RUNBOOK.md. gate_registry.json and dashboard are publish-owned. mini_vllm/ and the gate harness are byte-identical to prerelease.",
+ "main_touched": false,
+ "changed_files": [
+  "scripts/check_evidence.py",
+  "docs/CYCLE_RUNBOOK.md",
+  "benchmarks/results/gates/215028/proposals.json",
+  "benchmarks/results/gates/215028/proposals_decision.json",
+  "benchmarks/results/gates/215028/no_gate.json",
+  "benchmarks/results/gates/215028/pytest.json",
+  "benchmarks/ledger/215028.json"
+ ],
+ "regenerated_artifacts_by_publish": [
+  "benchmarks/results/GATE_REGISTRY.md",
+  "benchmarks/results/PERF_TREND.md",
+  "benchmarks/results/gate_registry.json",
+  "benchmarks/results/dashboard/dashboard.json",
+  "benchmarks/results/dashboard/index.html",
+  "benchmarks/results/dashboard/ledger-index.json",
+  "benchmarks/results/dashboard/live-cycles-data.js",
+  "benchmarks/results/dashboard/live.html",
+  "benchmarks/results/gates/215028/pytest.json"
+ ],
+ "failure_reasons": [],
+ "reason": "No performance variable was approved for the timed path. Seven engine lanes were closed by arithmetic or by measurements already in the archive -- the closest, k7, prices the entire b1 dispatch floor at index 1.0193 and shows the bar would need 2,128 removed calls = 1.52x the whole budget, while row #14 already measured a 49->36 dispatch cut bit-exact and 1.77 ms SLOWER on b1. The eighth lane (k8) is a registry audit: three of the five oldest doors are stale on mechanism after 710c06d1, but every one of their ceilings is <= 1.025, and a single-case lever needs 1.03^3 = 1.0927, so no re-measurement is worth buying. The round's one landed change is the audit memo: 89.296 s -> 87.38 s (-1.92 s, -2.15%) with a byte-identical report, and perf_index is unchanged because nothing on the timed path moved.",
+ "audit_measurement": {
+  "before_s": 89.296,
+  "after_s": 87.38,
+  "delta_s": -1.916,
+  "command": "python scripts/check_evidence.py",
+  "doc_line_count_calls": 2830,
+  "distinct_doc_paths": 167,
+  "redundant_opens": 2663,
+  "largest_costs_untouched": [
+   {
+    "what": "pytest -q --collect-only inside _a119_collected_count",
+    "s": 9.04,
+    "why_kept": "already dict-memoised per repo; a cross-run cache would change audit semantics"
+   },
+   {
+    "what": "ledger arms re-parsing the gate corpus (167,244 json.load)",
+    "s": 7.29,
+    "why_kept": "needs one shared reader across ~40 arms and an aliasing decision; queued"
+   },
+   {
+    "what": "A317 (the brief's suspected hotspot)",
+    "s": 0.66,
+    "why_kept": "not in the top 20 at all"
+   }
+  ],
+  "semantic_cost": "the +20 lines shift every pre-existing line citation into scripts/check_evidence.py down by 20; A54 grades ranges, not content, so no arm goes red and the drift is declared here"
+ },
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/215028/pytest.json",
+  "passed": 89,
+  "failed": 0,
+  "errors": 0,
+  "raw": "89 passed in 188.35s",
+  "scope": "tests/test_check_evidence.py tests/test_check_evidence_doc_links.py tests/test_check_evidence_document_references.py tests/test_check_evidence_markdown_table.py",
+  "not_run": "full pytest -q: this host reaches only 5.5% in 3 minutes (~55 min), so the full suite was NOT run and is not claimed"
+ },
+ "changed_file_sha256": {
+  "scripts/check_evidence.py": "38ef750d285369eeac6d2ac3457b26c8e88955576649e1af159838a5823487ec",
+  "docs/CYCLE_RUNBOOK.md": "a58e4d1ef1aa35abc974abcba47bc49c31e152ecab802796dbe1f5b06f5b85fc"
+ },
+ "notes": "Accounting: changed_file_sha256 covers the two authored files (the audit memo and the runbook section); the other changed_files entries are this cycle's own evidence artifacts. No gate ran, so no_gate.json carries no metrics, and b8_tok_s is the frozen v011 figure rather than a measurement."
+}

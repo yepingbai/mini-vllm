@@ -6164,12 +6164,33 @@ def _doc_basename_index(repo):
     return index
 
 
+_DOC_LINE_COUNTS = {}
+
+
 def _doc_line_count(path):
+    """Line count of `path`, memoised on the identity of the file.
+
+    A54 asks a few hundred documents for their line count thousands of times
+    (2 830 calls over 167 distinct paths on the 1 280-row archive, measured
+    21:55 today), and the answer only changes when the bytes do.  Keying on
+    (absolute path, byte size, mtime in ns) invalidates on any rewrite while
+    costing one `stat` instead of a full decode of the file.
+    """
     try:
-        with open(path, encoding="utf-8", errors="replace") as f:
-            return sum(1 for _ in f)
+        st = os.stat(path)
     except OSError:
         return 0
+    key = (os.path.abspath(path), st.st_size, st.st_mtime_ns)
+    have = _DOC_LINE_COUNTS.get(key)
+    if have is not None:
+        return have
+    try:
+        with open(path, encoding="utf-8", errors="replace") as f:
+            n = sum(1 for _ in f)
+    except OSError:
+        return 0
+    _DOC_LINE_COUNTS[key] = n
+    return n
 
 
 def check_doc_line_citations(rep, paths, doccite_counts=None):

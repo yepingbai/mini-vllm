@@ -1,0 +1,106 @@
+{
+ "run_id": "215028",
+ "cycle": 215028,
+ "schema_version": 1,
+ "base_sha": "5b905199fabf6f811a32ca3918e8fa014db55d57",
+ "branch": "bench-dev-improved-215028-agent1",
+ "created_at": "2026-12-16T22:10:00+08:00",
+ "lane_count": 8,
+ "counts": {
+  "launched": 8,
+  "filed": 8,
+  "viable": 1,
+  "rejected": 5,
+  "finding": 2
+ },
+ "approved": [
+  "215028-k2"
+ ],
+ "approval": "APPROVED:215028-k2",
+ "approved_kind": "tooling (audit runtime), not a timed-path performance variable",
+ "lanes": [
+  {
+   "id": "215028-k1",
+   "name": "prefill-value-identity",
+   "verdict": "REJECTED",
+   "hypothesis": "The prefill path's values are ungraded at gate shapes; add a batched-prefill vs solo identity test.",
+   "why_rejected": "Coverage already exists: tests/test_engine_e2e.py:64 pushes a 3-row ragged batch (11/5/14 tokens) through one prefill and compares every row's greedy tokens against the HF reference, so a cu_seqlens/slot_mapping/gather defect is red on HEAD. The 8-row twin exists as 061fea3b on the unmerged branch. Rows >=256 new tokens are NOT an identity invariant: model_runner.py:29 _WIDE_PREFILL_MIN_TOKENS plus :672-693 widen the intra-op pool for a single long sequence, so the batched and solo reductions differ by design. A scoped-down test would duplicate test_engine_e2e.py with a weaker reference.",
+   "measured": "0 perf_index; defect coverage delta 0 rows"
+  },
+  {
+   "id": "215028-k2",
+   "name": "audit-runtime-profile",
+   "verdict": "FINDING",
+   "hypothesis": "A317 (~6.4 s) is not the audit's real cost; cache the redundant file reads.",
+   "approved": true,
+   "why_approved": "The only lane with a measurable, verifiable, low-blast-radius improvement available inside the box, and the audit runs once per cycle.",
+   "measured": "full audit 89.296 s wall (baseline, clean tree). Costs: pytest -q --collect-only 9.04 s (10.1%, already dict-memoised, not cacheable without changing semantics); ledger arm re-parse 167,244 json.load calls = 7.29 s; _doc_line_count 3.32 s over 2,830 calls on 167 distinct paths (2,663 redundant opens = 94%). A317 is not in the top 20 (<0.66 s).",
+   "landed": "docs/ + scripts/check_evidence.py: memoised _doc_line_count on (abspath, size, mtime_ns). Audit 89.296 s -> 87.38 s = -1.92 s (-2.15%), output identical except the +1 self-counts the new lines add."
+  },
+  {
+   "id": "215028-k3",
+   "name": "inference-mode",
+   "verdict": "REJECTED",
+   "hypothesis": "Run the forward under torch.inference_mode() instead of no_grad to remove grad bookkeeping.",
+   "why_rejected": "Already done: ModelRunner.run_model is decorated @torch.inference_mode() (model_runner.py:695; also :791 for capture). The counterfactual is a regression: no_grad costs 0.11-0.63 us/op over ~1,400 ops = 0.15-0.88 ms/step, index -0.0013..-0.0076. Every parameter is a plain nn.Parameter with no requires_grad_(False) anywhere, so the zero overhead comes entirely from the decorator that already ships.",
+   "measured": "0"
+  },
+  {
+   "id": "215028-k4",
+   "name": "host-python-per-step",
+   "verdict": "REJECTED",
+   "hypothesis": "Per-step host Python (scheduler/sampler/detokeniser) is removable overhead.",
+   "why_rejected": "The 212455-l5 premise is FALSE: the detokeniser IS constructed per call (llm_engine.py:201) and updated per emitted sequence per step (:244), 0.097 ms/step. The whole non-forward host Python measured 0.806 ms/step at 8 rows = 0.79% of a 101.57 ms b8 step; deleting ALL of it gives index 1.0080, and the legitimately removable 0.210 ms (excluding KV-mirror planning and required detokenising) gives 1.0021. Prior row 214357 abstained on the same quantity at 0.0285 ms (schedule+postprocess only), which this measurement reproduces at 0.045 ms.",
+   "measured": "0.806 ms/step total, index ceiling 1.0080"
+  },
+  {
+   "id": "215028-k5",
+   "name": "index-dtype",
+   "verdict": "REJECTED",
+   "hypothesis": "Converting the KV gather/index tensors from int64 to int32 buys cache/ALU time.",
+   "why_rejected": "Premise already satisfied: block_tables/slot_mapping/context_lens/mirror_index are torch.int32 at model_runner.py:491/:537/:568-569/:481-483. Only input_ids/positions are int64 = 16 elements = 64 B/step of headroom. Per-step index volume is 80 elements vs 31.3 MiB of KV streamed by SDPA (ratio 1.2e-5). The whole index path is ~0.1 ms => index 1.001; the gate needs 2.9 ms of a 99.69 ms step. attention.py:348's paged gather is dead on the b8 mirror route (143 <= mirror stride 160, 8 <= 8 rows).",
+   "measured": "0"
+  },
+  {
+   "id": "215028-k6",
+   "name": "thread-widen-cost",
+   "verdict": "REJECTED",
+   "hypothesis": "The set_num_threads widen/restore pair around prefill is a hidden per-case cost.",
+   "why_rejected": "Measured 0.448 us per pair (set16 0.232 + set8 0.228; get_num_threads 0.143 us). Exactly one pair lands in the timed region of each prefll case (prefill_512 is a single unchunked step because bench_gate.py:225 raises max_num_batched_tokens to 2048); three more pairs are in warm() and outside timing. Case ratio = 1 + 0.000448/1381.2 = 1.0000003.",
+   "measured": "index delta +1.1e-7"
+  },
+  {
+   "id": "215028-k7",
+   "name": "b1-dispatch-floor",
+   "verdict": "REJECTED",
+   "hypothesis": "decode_b1 is dominated by ~1,400 ATen dispatches; fusing the per-layer op sequence could move the cube root.",
+   "why_rejected": "49 dispatches/layer x 28 layers + ~28 fixed = ~1,400 calls. The load-independent dispatcher floor is 2.5 us/op = 3.50 ms = 5.58% of the 62.74 ms b1 step, so deleting 100% of dispatch (unbuildable: 4 matmuls/layer plus the head must remain) gives b1 ratio 1.0591, index 1.0193. Clearing 1.03 from b1 alone needs 5.32 ms = 2,128 calls removed = 1.52x the entire budget. The loaded-box figure (4.55 us/op, index 1.0363) is environment tax, not dispatch: gates/064018 replayed the same tensor out of step at 4.21-4.94 us vs 10.24 us in step. Row #14 already measured 49->36 dispatches/layer bit-exact and 1.77 ms SLOWER on b1 (index 0.9906).",
+   "measured": "index ceiling 1.0193, needs 1.0927"
+  },
+  {
+   "id": "215028-k8",
+   "name": "closed-doors-staleness",
+   "verdict": "FINDING",
+   "hypothesis": "Some dead ends were closed against code that later changed, so the registry may be stale.",
+   "why_finding": "16 numbered doors plus one unnumbered prec door; 4 of 16 carry an errata tag (6 if in-row 作废 text counts). Of the 5 oldest closures, 3 (#3/#4/#7) point at code rewritten by 710c06d1 (2026-12-02, hoisted per-module panel plans, linear.py:50/:109/:141), so their mechanism sentences are historical -- but none is stale in arithmetic: #4 1.025*, #3 1.019^(1/3)=1.0063, #7 1.0188, #8 <=1.0086, #10 <=1.009, all short of 1.03^3=1.0927. Staleness of mechanism is not a re-open (CLOSED_DOORS 重开规则 #3), and the arithmetic package of all three cannot cross 1.03.",
+   "measured": "0; wording-level errata only, queued"
+  }
+ ],
+ "one_variable": "Redundant file reads inside the evidence audit: the same 167 documents were decoded 2,830 times by A54. Nothing under GATE_TIMED_ROOTS was touched (scripts/check_evidence.py is not in mini_vllm/, benchmarks/bench_gate.py, scripts/run_gate.py or benchmarks/golden/).",
+ "timed_path_untouched": true,
+ "not_refiled": [
+  "KV/attention ceilings",
+  "linear single-constant/panel variants",
+  "memory non-weight ceiling",
+  "sampling",
+  "scheduler",
+  "chunked prefill",
+  "THP",
+  "packed residency",
+  "row-dependent panel plan",
+  "weight stream/prefetch/madvise/NUMA/affinity",
+  "runtime dispatch",
+  "W@x^T",
+  "decode thread counts"
+ ]
+}
