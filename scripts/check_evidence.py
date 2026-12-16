@@ -12260,6 +12260,78 @@ def check_cumulative_chain(rep, paths, cumchain_counts=None):
         running = stated
 
 
+def check_readme_chain_length(rep, paths, rcl_counts=None):
+    """A321: a snapshot's ``——N 版`` must count the chain it multiplies.
+
+    ``benchmarks/results/versions/vNNN/README.md`` states the release chain in one
+    aside: the cumulative line ends ``——N 版逐轮同轮 ABBA 比值连乘``, naming how
+    many accepted bundles the product spans.  A126 re-multiplies that chain, A13
+    binds each manifest to its ledger row and A263 re-reads the page's numbers
+    against the manifest, but all three read the multiplier only, so an aside that
+    still says ``8 版`` on the eleventh bundle prints a chain length no arm
+    compares to the archive's own order.  The arm reads the marker, takes the
+    bundle's 1-based rank in ``benchmarks/results/versions/index.json``'s
+    ``versions`` list, and requires the two to agree.  A page with no marker, or an
+    archive with no index, makes no claim and is skipped; the snapshots are
+    immutable, so a finding stays advisory.
+
+    The id is A321: ``docs/CYCLE_RUNBOOK.md`` already reserves a lower number for
+    a different, repeatedly-deferred ledger row-shape arm, and two unrelated arms
+    must not share one id; no registry assigns ids, so the untaken number is the
+    cheap fix.
+
+    ``rcl_counts`` is [bundle(s) stating a chain length, marker(s) equal to the
+    bundle's rank, marker(s) disagreeing with it].
+    """
+    rcl_counts = rcl_counts if rcl_counts is not None else []
+    rcl_counts[:] = [0, 0, 0]
+    root = ledger_root(paths)
+    if root is None:
+        return
+    repo = os.path.dirname(os.path.dirname(root))
+    vroot = os.path.join(repo, "benchmarks", "results", "versions")
+    index = os.path.join(vroot, "index.json")
+    if not (os.path.isdir(vroot) and os.path.isfile(index)):
+        return
+    try:
+        with open(index, encoding="utf-8") as f:
+            data = json.load(f)
+    except (OSError, ValueError):
+        return
+    rows = data.get("versions") if isinstance(data, dict) else None
+    if not isinstance(rows, list):
+        return
+    order = [row["version"] for row in rows
+             if isinstance(row, dict) and isinstance(row.get("version"), str)
+             and row["version"]]
+    marker = re.compile(r"累计[^\n]*?——\s*(\d+)\s*版")
+    for rank, name in enumerate(order, 1):
+        page = os.path.join(vroot, name, "README.md")
+        if not os.path.isfile(page):
+            continue
+        try:
+            with open(page, encoding="utf-8", errors="replace") as f:
+                lines = f.read().splitlines()
+        except OSError:
+            continue
+        for lineno, line in enumerate(lines, 1):
+            found = marker.search(line)
+            if found is None:
+                continue
+            rcl_counts[0] += 1
+            stated = int(found.group(1))
+            if stated == rank:
+                rcl_counts[1] += 1
+                break
+            rcl_counts[2] += 1
+            add(rep, "versions", "WARN", "A321-readme-chain-length",
+                "%s/README.md states its cumulative line spans %d 版, but the bundle is accepted "
+                "rank %d in index.json: the aside names the length of the chain the page "
+                "multiplies, so a count that no longer matches the archive's own order leaves the "
+                "page understating the product beside it -- the snapshot is immutable, so the "
+                "finding stays advisory" % (name, stated, rank), page, ":%d" % lineno)
+            break
+
 def check_new_tests_changed(rep, paths, ntchg_counts=None):
     """A127: a cycle's ``new_tests`` must be files the cycle says it changed.
 
@@ -30815,7 +30887,7 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
         rref_counts=None, tcount_counts=None, cih_counts=None, b8prov_counts=None,
         rawpy_counts=None, suitenote_counts=None,
         sibdec_counts=None, bratio_counts=None,
-        cumchain_counts=None, ntchg_counts=None,
+        cumchain_counts=None, ntchg_counts=None, rcl_counts=None,
         primstat_counts=None,
         ttftmed_counts=None,
         dualtp_counts=None,
@@ -31596,6 +31668,7 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
     check_doc_version_citation(rep, paths, dvc_counts)
     check_trend_table_cells(rep, paths, tcell_counts)
     check_cumulative_chain(rep, paths, cumchain_counts)
+    check_readme_chain_length(rep, paths, rcl_counts)
     # A42 binds a cycle's own artifact to the row count the archive held then.
     check_artifact_row_claim(rep, paths, rowclaim_counts)
     # A43 binds each frozen metrics.csv row to the case it names.
@@ -31918,6 +31991,7 @@ def main(argv=None):
     sibdec_counts = []
     bratio_counts = []
     cumchain_counts = []
+    rcl_counts = []
     ntchg_counts = []
     primstat_counts = []
     ttftmed_counts = []
@@ -32053,6 +32127,7 @@ def main(argv=None):
         sibdec_counts=sibdec_counts,
         bratio_counts=bratio_counts,
         cumchain_counts=cumchain_counts,
+        rcl_counts=rcl_counts,
         ntchg_counts=ntchg_counts,
         primstat_counts=primstat_counts,
         ttftmed_counts=ttftmed_counts,
@@ -32514,6 +32589,8 @@ def main(argv=None):
           f"{sibdec_counts[1]} agreeing, {sibdec_counts[2]} disagreeing")
     print(f"bundle-ratio: {bratio_counts[0]} ratio(s) stored beside their pair, "
           f"{bratio_counts[1]} re-derived, {bratio_counts[2]} not the ratio of the pair")
+    print(f"readme-chain-length: {rcl_counts[0]} snapshot(s) state a chain length, "
+          f"{rcl_counts[1]} matching its rank, {rcl_counts[2]} disagreeing with it")
     print(f"cumulative-chain: {cumchain_counts[0]} bundle(s) carry a product, "
           f"{cumchain_counts[1]} re-multiplied, {cumchain_counts[2]} not the "
           f"product of the chain")
