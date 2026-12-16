@@ -1,0 +1,11 @@
+{
+ "artifact": "benchmarks/results/gates/181245/pytest.json",
+ "command": "python -m pytest -q tests/test_make_report.py",
+ "errors": 0,
+ "failed": 0,
+ "passed": 88,
+ "result": "88 passed in 0.48s",
+ "skipped": 0,
+ "suite_size": 88,
+ "summary": "88 passed in 0.48s"
+}
