@@ -127,6 +127,44 @@ def test_baseline_cannot_grandfather_future_cycles(tmp_path):
     assert any(f["check"] == "Z1-baseline-freeze" for f in bad)
 
 
+def test_a_null_frozen_at_cannot_grandfather_anything(tmp_path):
+    """`frozen_at: null` stringifies to 'None', which is truthy but sorts
+    below every cycle id, so the old guard accepted every entry."""
+    path = tmp_path / "baseline.json"
+    path.write_text(json.dumps({"frozen_at": None,
+                                "known": ["990011:E3-test-count"]}), encoding="utf-8")
+    make_gate(tmp_path, "990011", "clean.", pytest_passed=468,
+              pytest_summary="468 passed", result="472 passed")
+    report, _, _, _, _, bad = ce.run([str(tmp_path)], baseline=str(path))
+    assert "Z1-baseline-freeze" in {f["check"] for f in report}
+    assert any(f["check"] == "Z1-baseline-freeze" for f in bad)
+
+
+def test_an_iso_frozen_at_cannot_order_hhmmss_entries(tmp_path):
+    """'053123' > '2026-12-01T...' is False only because '0' < '2'; the two
+    clocks are not interchangeable, so the entry is unproven, not older."""
+    path = tmp_path / "baseline.json"
+    path.write_text(json.dumps({"frozen_at": "2026-12-01T00:00:00+0800",
+                                "known": ["185959:E3-test-count"]}), encoding="utf-8")
+    make_gate(tmp_path, "185959", "clean.", pytest_passed=468,
+              pytest_summary="468 passed", result="472 passed")
+    report, _, _, _, _, bad = ce.run([str(tmp_path)], baseline=str(path))
+    assert "Z1-baseline-freeze" in {f["check"] for f in report}
+    assert any(f["check"] == "Z1-baseline-freeze" for f in bad)
+
+
+def test_the_freeze_guard_cannot_baseline_itself(tmp_path):
+    """An entry '<cycle>:Z1-baseline-freeze' used to subtract the very Z1 it
+    raises, switching the guard off for that cycle."""
+    path = tmp_path / "baseline.json"
+    path.write_text(json.dumps({"frozen_at": "000000",
+                                "known": ["990013:Z1-baseline-freeze"]}), encoding="utf-8")
+    make_gate(tmp_path, "990013", "clean.")
+    report, _, _, _, _, bad = ce.run([str(tmp_path)], baseline=str(path))
+    assert "Z1-baseline-freeze" in {f["check"] for f in report}
+    assert [f["check"] for f in bad] == ["Z1-baseline-freeze"]
+
+
 def test_is_modern_refuses_non_numeric_names(tmp_path):
     """GEN2 is a string: a bare `>= GEN2` is true for 'aa_calibration'."""
     assert ce.is_modern("180002") is True

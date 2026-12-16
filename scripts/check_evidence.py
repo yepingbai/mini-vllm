@@ -30928,6 +30928,46 @@ def load_baseline(path):
     # the guarantee structural instead of relying on nobody ever editing the
     # baseline; it is a no-op against the shipped empty baseline.
     return {k for k in b.get("known", []) if k.split(":", 1)[0] != "-"}, str(b.get("frozen_at", ""))
+
+
+def baseline_clock(text):
+    """The comparable clock behind a baseline cycle id or a ``frozen_at``.
+
+    Cycle ids are ``HHMMSS`` (``053123`` is 05:31:23), so two of them order
+    as seconds.  ``frozen_at`` may also be an ISO stamp, and two of those
+    order as instants.  The families are NOT interchangeable:
+    ``"053123" > "2026-12-01T00:00:00+0800"`` is False only because
+    ``'0' < '2'``, so a lexical compare silently blesses a post-freeze entry.
+    Returning the family with the value is what lets the guard refuse a
+    mixed pair instead of inventing an order for it.  ``None`` means "not a
+    clock at all" (``null``, ``"none"``, a truncated stamp).
+    """
+    if not isinstance(text, str):
+        return None
+    t = text.strip()
+    if len(t) == 6 and t.isdigit():
+        hh, mm, ss = int(t[:2]), int(t[2:4]), int(t[4:])
+        if hh > 23 or mm > 59 or ss > 59:
+            return None
+        return ("cycle", hh * 3600 + mm * 60 + ss)
+    try:
+        return ("instant", datetime.datetime.fromisoformat(
+            t.replace("Z", "+00:00")).timestamp())
+    except ValueError:
+        return None
+
+
+def baseline_is_older(entry, frozen):
+    """True only when ``entry`` is provably at or below the declared freeze.
+
+    Both sides must parse in the SAME clock family and the entry must not
+    exceed the freeze; everything else is False, i.e. unproven, because a
+    baseline entry is a claim the validator has to prove, not assume.
+    """
+    a, b = baseline_clock(entry), baseline_clock(frozen)
+    return bool(a and b and a[0] == b[0] and a[1] <= b[1])
+
+
 def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
         ledger_counts=None, bind_counts=None, bundle_counts=None,
         identity_counts=None, accuracy_counts=None, approval_counts=None,
@@ -31836,11 +31876,21 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
             f"the gate root {paths[0]!r} yielded no evidence dir; a whole-archive "
             f"scan that examines nothing must not report PASS", str(paths[0]), "")
     for k in known:
-        if frozen and k.split(":", 1)[0] > frozen:
-            add(rep, k.split(":", 1)[0], "ERROR", "Z1-baseline-freeze",
-                f"entry {k!r} postdates frozen_at={frozen}", baseline, ":1")
+        cyc = k.rsplit(":", 1)[0]
+        if baseline_is_older(cyc, frozen):
+            continue
+        add(rep, cyc, "ERROR", "Z1-baseline-freeze",
+            f"entry {k!r} is not provably at or below frozen_at={frozen!r}: "
+            f"{cyc!r} and the freeze are not two values of one clock, or the "
+            f"entry postdates the freeze; declare frozen_at in the archive's "
+            f"own cycle clock (HHMMSS)", baseline, ":1")
     hard = [f for f in rep if f["level"] == "ERROR"]
-    bad = [f for f in hard if f"{f['cycle']}:{f['check']}" not in known]
+    # The freeze guard's own finding is not a grandfather candidate: an
+    # entry '<cycle>:Z1-baseline-freeze' would otherwise absorb the Z1 that
+    # the same entry raises, and one such key per cycle would switch the
+    # guard off for that cycle.  It stays new by construction.
+    bad = [f for f in hard if f["check"] == "Z1-baseline-freeze"
+           or f"{f['cycle']}:{f['check']}" not in known]
     return rep, scanned, skipped, known, frozen, bad
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
@@ -33261,7 +33311,9 @@ def main(argv=None):
     print(f"ERRORS: {len(hard)} ({len(hard) - len(bad)} baselined, {len(bad)} new); "
           f"WARNINGS: {len(rep) - len(hard)}")
     for f in sorted(rep, key=lambda x: (x["cycle"], x["check"])):
-        mark = "KNOWN" if f["level"] == "ERROR" and f"{f['cycle']}:{f['check']}" in known else f["level"]
+        mark = ("KNOWN" if f["level"] == "ERROR"
+                and f["check"] != "Z1-baseline-freeze"
+                and f"{f['cycle']}:{f['check']}" in known else f["level"])
         print(f"  {f['cycle']:8s} {mark:5s} {f['check']:22s} {f['path']}{f['line']}: {f['msg']}")
     print("\nRESULT: " + (f"FAIL ({len(bad)} new error(s))" if bad else "PASS"))
     return 1 if bad else 0

@@ -518,11 +518,12 @@ def test_a_cycle_less_baseline_entry_cannot_baseline_a_whole_archive_finding(tmp
 
     A baseline silences a finding by key ``<cycle>:<check>``, and the freeze
     guard refuses an entry that postdates ``frozen_at`` -- but it compares the
-    cycle part lexically against an ISO date, and "-" sorts below every date. So
-    a ``-:<check>`` entry is accepted once and then immortal: no frozen_at can
-    ever retire it, and "the A/A calibration is damaged" is precisely the class
-    that has no expiry. The filter is a no-op against the shipped empty
-    baseline, and a normal dated entry still baselines as before.
+    cycle part against ``frozen_at``; "-" is not a clock at all, so no entry
+    can ever prove it old enough and it would be immortal -- "the A/A
+    calibration is damaged" is precisely the class that has no expiry. The
+    filter is a no-op against the shipped empty baseline, and a normal entry
+    of the same clock still baselines as before (``235959`` here, an
+    ``HHMMSS`` cycle against an ``HHMMSS`` freeze).
     """
     repo, ledger, gates = archive(tmp_path)
     damaged = (repo / "benchmarks" / "results" / "gates" / "aa_calibration"
@@ -530,15 +531,15 @@ def test_a_cycle_less_baseline_entry_cannot_baseline_a_whole_archive_finding(tmp
     damaged.parent.mkdir(parents=True, exist_ok=True)
     damaged.write_text('{"envelope": {"max": ', encoding="utf-8")
     metrics, recorded = metrics_of()
-    add_accepted(ledger, gates, "990294", metrics=metrics, perf_index=recorded)
+    add_accepted(ledger, gates, "235959", metrics=metrics, perf_index=recorded)
     baseline = tmp_path / "baseline.json"
-    baseline.write_text(json.dumps({"frozen_at": "2099-01-01T00:00:00+0800",
+    baseline.write_text(json.dumps({"frozen_at": "235959",
                                     "known": ["-:A11-envelope-malformed",
-                                              "990294:A11-index-not-reproduced"]}),
+                                              "235959:A11-index-not-reproduced"]}),
                         encoding="utf-8")
     known, frozen = ce.load_baseline(str(baseline))
-    assert known == {"990294:A11-index-not-reproduced"}, known
-    assert frozen == "2099-01-01T00:00:00+0800"
+    assert known == {"235959:A11-index-not-reproduced"}, known
+    assert frozen == "235959"
     assert ce.main([str(gates), "--baseline", str(baseline)]) == 1
 
 
