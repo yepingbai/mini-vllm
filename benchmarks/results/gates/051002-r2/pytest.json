@@ -1,0 +1,27 @@
+{
+ "passed": 24,
+ "summary": "24 passed in 0.73s",
+ "suite": [
+  "tests/test_kv_mirror_plan_atomic.py",
+  "tests/test_kv_mirror.py",
+  "tests/test_kv_mirror_budget.py",
+  "tests/test_kv_mirror_alloc.py",
+  "tests/test_kv_mirror_mixed_length.py"
+ ],
+ "red_first": {
+  "base": "a1c6c124^",
+  "run": "3 failed, 5 passed in 0.27s with the new cases against the pre-patch model_runner (git stash push -- mini_vllm/engine/model_runner.py): the all-negative prefix dies with RuntimeError from _gather_cached, the out-of-range id with IndexError, and the short table with a shape mismatch at the mirror assignment -- in each case row 0 had already been overwritten with the evictor's KV while _mirror_plan was None, which is the 045120 corruption reached through an exception instead of a bail.",
+  "after": "8 passed (the file), 24 passed in 0.73s (the five kv-mirror suites)",
+  "note": "The three cases are the single variable: a plan must refuse before the write pass any sequence whose rebuild could raise. The five pre-existing cases pass on both trees, so the new predicate neither refuses legal tables (no extra paged-gather fallback) nor changes the success path."
+ },
+ "log": "/data/home/lucasbai/dsh_output/cycle-051002/pytest.log",
+ "scope_note": "model_runner.py is on the timed path, but _can_rebuild_mirror_row is pure Python over data the gather would slice anyway, O(1) per sequence, and on legal tables it accepts exactly what the old guard accepted, so no committed plan, mirror row or store changes.",
+ "published": {
+  "final_head": "a1c6c124e747f2dcbc4809c00228ca03e723691f",
+  "final_tree": "23607e581c2294cbcbe6f374a32ca67d6fe86dc0",
+  "refs_containing": [
+   "refs/heads/bench-dev-improved-051002-r2-agent1"
+  ],
+  "contract": "run-tree-sha/1"
+ }
+}

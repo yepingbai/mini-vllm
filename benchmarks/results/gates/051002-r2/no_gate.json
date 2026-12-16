@@ -1,0 +1,85 @@
+{
+ "schema_version": 1,
+ "kind": "no_gate",
+ "cycle": "051002-r2",
+ "agent": "agent1",
+ "branch": "bench-dev-improved-051002-r2-agent1",
+ "base_sha": "e0adee44793c1b1183110b8dd94401cb9076a6ba",
+ "decision": "rejected",
+ "passed": false,
+ "reason": "no_gate: plan_kv_mirror's rebuild pass was declared infallible on a guard that only copied the empty-table refusal, while _rebuild_mirror_row actually RAISES on an all-negative prefix, an out-of-range block id and a table shorter than the prefix -- a raise there leaves rebuilt rows physically overwritten with the bookkeeping rolled back; correctness-only, no gate burned",
+ "failure_reasons": [],
+ "tl_approval": "APPROVED:051002-y2",
+ "tl_signoff": "REJECTED",
+ "tl_approved": true,
+ "tl_proposal_id": "051002-y2",
+ "approved_proposal": "051002-y2",
+ "one_variable": "`mini_vllm/engine/model_runner.py` 的 `plan_kv_mirror`：把第一趟守卫从「只照抄 `_rebuild_mirror_row` 唯一的拒绝条件（空 block_table）」换成新的 `_can_rebuild_mirror_row(seq, start)`——它与 `_gather_cached` 的消费面逐条对应（同一 `[:ceil(start/block_size)]` 切片、同一 `>=0` 过滤、新增 `max(ids) < k_cache.size(0)` 与 `len(ids) * block_size >= start`），使第二趟在任何情况下都不会抛异常；同时在第二趟尊重 `_rebuild_mirror_row` 的返回值（失败时把本趟已写的行从已提交属主上解绑），成功路径的 plan/row_of/filled/last_use/step 与镜像内容逐字节不变。",
+ "proposals": {
+  "filed": [
+   "051002-y1",
+   "051002-y2",
+   "051002-y3",
+   "051002-y4",
+   "051002-y5",
+   "051002-y6",
+   "051002-y7",
+   "051002-y8"
+  ],
+  "approved": "051002-y2",
+  "record": "benchmarks/results/gates/051002-r2/proposals_decision.json"
+ },
+ "rounds": 0,
+ "perf_index": 1.0,
+ "b8_tok_s": 78.7643590802359,
+ "b8_basis": "reused published B8 median (no gate run this round): benchmarks/ledger/033005.json records candidate decode_b8 primary_tok_s 78.7643590802359. perf_index 1.0 is parity-by-assumption, not a measurement: the edit is a pure predicate whose accepted set on legal tables is identical, so no throughput claim is made either way.",
+ "metrics": null,
+ "baseline": null,
+ "candidate": null,
+ "config": null,
+ "accuracy": {
+  "expected": 12,
+  "passed": null
+ },
+ "model": {
+  "path": null,
+  "sha256": null
+ },
+ "gate_duration_s": null,
+ "main_touched": false,
+ "timed_path_untouched": false,
+ "timed_path_proof": "benchmarks/results/gates/051002-r2/timed_path_proof.json",
+ "changed_files": [
+  "docs/CYCLE_RUNBOOK.md",
+  "mini_vllm/engine/model_runner.py",
+  "tests/test_kv_mirror_plan_atomic.py",
+  "benchmarks/ledger/051002-r2.json",
+  "benchmarks/results/gates/051002-r2/lane_p1.json",
+  "benchmarks/results/gates/051002-r2/lane_p2.json",
+  "benchmarks/results/gates/051002-r2/lane_p3.json",
+  "benchmarks/results/gates/051002-r2/lane_p4.json",
+  "benchmarks/results/gates/051002-r2/lane_p5.json",
+  "benchmarks/results/gates/051002-r2/lane_p6.json",
+  "benchmarks/results/gates/051002-r2/lane_p7.json",
+  "benchmarks/results/gates/051002-r2/lane_p8.json",
+  "benchmarks/results/gates/051002-r2/no_gate.json",
+  "benchmarks/results/gates/051002-r2/proposals.json",
+  "benchmarks/results/gates/051002-r2/proposals_decision.json",
+  "benchmarks/results/gates/051002-r2/pytest.json",
+  "benchmarks/results/gates/051002-r2/timed_path_proof.json"
+ ],
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/051002-r2/pytest.json",
+  "passed": 24,
+  "failed": 0,
+  "suite": [
+   "tests/test_kv_mirror_plan_atomic.py",
+   "tests/test_kv_mirror.py",
+   "tests/test_kv_mirror_budget.py",
+   "tests/test_kv_mirror_alloc.py",
+   "tests/test_kv_mirror_mixed_length.py"
+  ]
+ },
+ "probe_dir": null,
+ "note": "045120-p7 把 `plan_kv_mirror` 拆成两趟，并断言第二趟不会失败，理由是它在第一趟照抄了 `_rebuild_mirror_row` 唯一的拒绝条件（空 block_table）。但那个方法并不只是拒绝：它把活交给 `_gather_cached`，后者在前缀块表全为 `-1` 时抛 `RuntimeError('empty block table while gathering the KV cache')`、在 id ≥ `k_cache.size(0)` 时抛 `IndexError`、在表短于前缀时由 `kv_mirror[..., :start] = k_i` 抛形状不匹配。第二趟抛异常正是 045120 那类污染换了扇门进来：在它之前已重建的行被物理覆盖，而簿记回滚，已提交属主下一步看到 `filled[row] == start` 就跳过本该做的重建，SDPA 于是读到别人的 KV；而且旧代码在调用点丢掉了 `_rebuild_mirror_row` 的返回值。修法是一个与 gather 消费面逐条等价的纯谓词 `_can_rebuild_mirror_row`（同一前缀切片、同一 `>=0` 过滤，补 id 上界与 `len(ids)*block_size >= start`），让第一趟拒绝所有会抛的情况；第二趟尊重 bool，若真触发就把本趟已写的行从已提交属主上解绑，而不是留下一个会压制重建的 `filled[row] == start`。等价性同时排除了过度拒绝：合法表上的接受集不变，不会多退回分页 gather。八条 lane 里 y1 上界 1.00557、y3 为 1.000、y5 自己的项 ≤10 µs/步、y6 的数值臂今天会开出 279 条历史 ERROR，故按 no_gate 记账、不烧门禁；y4 把一条真冗余（prefill 后首步重建 233 MB，微基准 65 ms/次 decode_b8）排到下一轮第一优先。"
+}

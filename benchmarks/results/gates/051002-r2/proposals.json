@@ -1,0 +1,75 @@
+{
+ "schema_version": 1,
+ "cycle": "051002-r2",
+ "agent": "agent1",
+ "branch": "bench-dev-improved-051002-r2-agent1",
+ "base_sha": "e0adee44793c1b1183110b8dd94401cb9076a6ba",
+ "lane_count": 8,
+ "filed": [
+  {
+   "id": "051002-y1",
+   "lane": "scheduler/batching host side (prepare_decode / prepare_prefill path, model_runner.py)",
+   "file": "benchmarks/results/gates/051002-r2/lane_p1.json",
+   "verdict": "closed",
+   "ceiling_estimate": "{'best_case_perf_index': 1.0081, 'best_case_single_case_index': 1.004306, 'whole_lane_ceiling_index': 1.00557, 'basis': \"CLOSED_DOORS #11 (docs/CLOSED_DOORS.md:20) measures the ENTIRE host tail - deleting prepare_decode + prepare_sample + sampler + tolist + schedule together, i.e. strictly more than this whole lane - …",
+   "single_variable": "Delete (or cache) exactly one of {prepare_block_tables, plan_kv_mirror, _release_finished_mirror_rows, set_context} from the per-step path, everything else byte-identical; measured as a same-process paired A/B on one case."
+  },
+  {
+   "id": "051002-y2",
+   "lane": "attention/kv-cache — rebuild contract of the two-pass plan_kv_mirror",
+   "file": "benchmarks/results/gates/051002-r2/lane_p2.json",
+   "verdict": "Hypothesis CONFIRMED on all five points, with one important qualification, and the fix is already landed (HEAD a1c6c124…",
+   "ceiling_estimate": "~0% perf (0 lost mirror steps on legal tables; extra cost is one O(stride/block_size) Python loop, only on steps that already pay a full rebuild copy of `[0, start)` x num_layers). Correctness ceiling is the real one: it removes a silent foreign-KV read class, which is a wrong-answer bug, not a slow-path bug. Cannot b…",
+   "single_variable": "Whether the loop-1 admission test is byte-equivalent to `_gather_cached`'s consumption (block_ids[:ceil(start/BS)] filtered to >= 0, non-empty, max < k_cache.size(0), count*BS >= start) AND whether the second pass honours `_rebuild_mirror_row`'s bool — one predicate + one return-value check, nothing else in the runner…"
+  },
+  {
+   "id": "051002-y3",
+   "lane": "Linear / 量化禁区（fp32 逐 token bit-exact）",
+   "file": "benchmarks/results/gates/051002-r2/lane_p3.json",
+   "verdict": "closed：prefill（rows 大）路径上不存在「只改 b8 之外 case、且逐 token bit-exact」的 matmul 侧可立项改动。三条点名路径全部闭合在代码层，不是「数字差一点」：(1) _panel_plan …",
+   "ceiling_estimate": "prefill-only matmul 侧改动 ceiling ≈ 1.000（比值）；即使把「matmul 时间全额归零」这种物理不可实现的假设拿来当上界，也只能落在 1.09 这条线上而需要 1.0927，且 panel/M-split 连 FLOP 都不减。逐项上界：(a) P 随 rows 走 —— 上界 0，因为 rows>8 时根本不进 panel 分支（linear.py:99），改 P 的语义等价于「让 rows>8 也用 bmm」，而 M=512 prefill 的 sgemm 已在高 M 有效区（b8 M=8 已达平台 93-104%，M 增大只会更接近平台），无 8.5% 可捡；(b) qkv/gate_up…",
+   "single_variable": "无可立项的单变量。三个被点名的候选中，两个是「不存在」（padding 浪费、P 随 rows 走），一个是「已实现」（head prefill 只算 last token）：（a）_panel_plan 是纯权重函数，与 rows 无关（linear.py:50-65），rows 门控在调用侧 linear.py:99 的 0 < x.size(0) <= _BMM_PANELS（=8，linear.py:32）；rows>8 直接落 linear.py:127 的 F.linear，无 panel、无 pad。（b）padding 只有一处，linear.py:121-125 的 rows==1 -> expand(2)，pr…"
+  },
+  {
+   "id": "051002-y4",
+   "lane": "memory-allocation / KV mirror",
+   "file": "benchmarks/results/gates/051002-r2/lane_p4.json",
+   "verdict": "OPEN (not closed, not zero): under the gate shapes the rebuild is 0 for decode_b1 and prefill_512 but 8 calls / 233.0 M…",
+   "ceiling_estimate": "perf_index <= ~1.03 if the gate score weights decode_tok_s (decode_b8 primary metric moves -20.8%), and ~1.006 if it only sees end-to-end out_tok_s (-2.5%). Case-level ceilings: decode_b8 only. Zero for decode_b1 and prefill_512 (both hit the `not is_prefill and len(seqs) < 2` early return before any rebuild). Upper b…",
+   "single_variable": "Only the mirror-reuse predicate in plan_kv_mirror: replace `if filled[row] != start: _rebuild_mirror_row(...)` (and the matching bail-out at :488) with `if filled[row] < end:` (row already holds [0,filled) and filled>=end implies positions [0,end) are valid), i.e. reuse the row that prefill already populated instead o…"
+  },
+  {
+   "id": "051002-y5",
+   "lane": "Tokenizer / 采样正确性",
+   "file": "benchmarks/results/gates/051002-r2/lane_p5.json",
+   "verdict": "seeded 路径无缺陷（同一缺陷不成立，argmax 在 sampler.py:137 被 sampler.py:288 覆盖，仅浪费一次归约）；_first_admissible_token 的实际临时是约 22 MB 而非 1.2 …",
+   "ceiling_estimate": "天花板很低且是“防御性”的：门禁形状下 broken.any() 恒为 False（8×151936 全有限，探针确认），所以任何性能收益 ≤10 µs/step（<0.1%），bench 数字基本不动；唯一硬收益是 torch.compile(fullgraph=True) 从 UserError 图断裂恢复为可编译（这是 GPU 默认路径的可用性，不是 CPU bench 的分数）。因此本提案不应被当作提速项，只能当作 compile/正确性护栏，预期 tokens 完全不变、吞吐变化在噪声内。",
+   "single_variable": "把 sampler.py:217-223 的数据相关 host 门禁改成一个不读 host、不产生图断裂的纯张量实现：例如仅用静态守卫 ban_ids is not None 决定是否执行 allow-list 还原，并让 _first_admissible_token 用 admissible.to(torch.uint8).argmax(dim=-1) 取代 arange/full_like/where/amin（顺带消掉约 22 MB 的 int64 临时），而不是 bool(broken.any()) 后再 torch.where 回填。单一变量 = “移除该 host 同步门禁”，不改返回语义、不改 seeded 路径、…"
+  },
+  {
+   "id": "051002-y6",
+   "lane": "基准方法学 / 证据一致性",
+   "file": "benchmarks/results/gates/051002-r2/lane_p6.json",
+   "verdict": "选方案 1，但必须按上面的形式改一处再施工：原提案的无门槛数值臂今天会新增 279 ERROR（271 条引用 metrics=null 的 025001 + 8 条引用 170725 但差 2.84%），直接违反硬约束；最小可施工臂 =…",
+   "ceiling_estimate": "上限有限且必须诚实标注：(a) 它只能判定『引用可解析且数值相符』，判不了『该行是否真的测过这个数』——045120 的 78.76 与 033005 的候选值一致，若有人把来源改写为正确的 033005 就能通过，因此它是反静默矛盾、不是溯源证书（与 A12/A13 的 COHERENCE 定位同构）；(b) 门槛前 279 条历史矛盾永久留在档内，只有 errata 一条文字线索，除非另开一轮专修（改写 271 个 no_gate 属改证据，不建议）；(c) 只能覆盖 b8_basis 这一种散文引用，其他 'cycle NNNNNN' 散文（perf 说明、note 字段）仍无人读；(d) 1% 容差是为兼容 A113 do…",
+   "single_variable": "在 scripts/check_evidence.py 新增常量 A274_ENFORCE_FROM（仿 A11_ENFORCE_FROM，默认取『下一轮之后』的 cycle 字符串，如 \"051003\"）与 A274_TOL=0.01，并新增 check_basis_b8_provenance()：仅当被审计 no_gate.json 的 cycle >= A274_ENFORCE_FROM 时，把 b8_basis 里每个 'cycle NNNNNN' 解析到 benchmarks/ledger/<id>.json，取 metrics.decode_b8.candidate.primary_tok_s（缺失时回退 b8_tok…"
+  },
+  {
+   "id": "051002-y7",
+   "lane": "correctness / test gaps",
+   "file": "benchmarks/results/gates/051002-r2/lane_p7.json",
+   "verdict": "三个点的裁定：(1) 真但无害 —— start==0 早退导致 filled 缩小确实存在，读被 end/本序列长度界住，缩小安全；只需补一条“preemption→start=0→再 decode”用例，不建议为此改代码。(3) 真且…",
+   "ceiling_estimate": "小的确定性修复：__getstate__ 加一个字段 + __setstate__ 三个长度分支（6/8/9），约 10 行；单测 <1s。收益是把 mirror 从“TP>1 + eager 不可用”提升为可用（该配置今天的失败是硬 AttributeError，不是性能）；memory ceiling 不变（mirror 预算与 rows 逻辑未动）。不指望吞吐提升，属于可达性/正确性修复，不是性能 lane 的 ceiling 变量。",
+   "single_variable": "Sequence 的身份字段是否跨 pickle 边界保留：把 seq_id 变成 __getstate__/__setstate__ 的运输字段（新增 9 元组分支并保留 6/8 元组旧格式兼容），不改 plan_kv_mirror 的键语义。"
+  },
+  {
+   "id": "051002-y8",
+   "lane": "release engineering / documentation consistency",
+   "file": "benchmarks/results/gates/051002-r2/lane_p8.json",
+   "verdict": "PROCEED (recommend as a no_gate prose-truth repair, not a performance round). The finding is measured, not asserted: at…",
+   "ceiling_estimate": "tok/s ceiling = 0, by construction (this is a prose-truth repair; the same class as ledger rounds 160535 (:252 4489 -> 5219) and 173004-r2 (:284 `共 504 个` -> `502 个 test_*.py`、5,219 个用例), both recorded kind=no_gate / decision=rejected with perf_index 1.0). Honest ceiling of the repair itself: the number is only a copy…",
+   "single_variable": "The one variable is 'the suite quantities README.md advertises'. Nothing else in the tree changes: no code, no test, no checker, no artifact. Byte-precise edit contract (measured this round at e0adee44): README.md:252 OLD: | 测试 | 无 | 5219 个测试，含与 transformers 的逐 token 对齐、分块/前缀缓存一致性、HTTP 全链路、压测工具与报告 | README.md:252 NEW:…"
+  }
+ ],
+ "note": "Eight read-only lanes filed their own files. Four closed their direction by measurement (scheduling 1.00557, linear 1.000, sampling's seeded-path duplicate, and the contract half of attention); one lane (memory) reopened a real redundant 233 MB rebuild per decode_b8 generate that is queued as next round's first candidate; the TL approved the attention contract lane (y2) because it closes a raise-in-the-write-pass hole in a fix shipped two rounds ago."
+}

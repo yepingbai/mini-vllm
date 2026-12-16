@@ -1,0 +1,36 @@
+{
+  "id": "051002-y7",
+  "lane": "correctness / test gaps",
+  "hypothesis": "上一轮 review 的三个点中，(1)(3) 成立但都不是缺陷：start==0 的 filled 缩小是安全的（读被 end / 本序列长度界住，且 decode 混长批次已 bail），缺的只是覆盖；_assert_pristine 确实钉的是“初始空状态”而不是“调用前状态”，所以它对 finished-row 释放这一合法副作用过强，但现有用例因为 _Seq.is_finished=False 恰好不触发。真正可立项的缺陷在 (2) 的邻域：seq_id 根本不是全局唯一这个假设的问题，而是 Sequence.__getstate__/__setstate__ 没有运输 seq_id —— 多 rank 时 rank>0 从 shm 反序列化出的 Sequence 没有 seq_id 属性，plan_kv_mirror 第一行 current={seq.seq_id...} 直接 AttributeError，mirror 在 TP>1 + enforce_eager 下必崩；而一旦把 seq_id 运输过去，“两条序列同 id”也就成为必须显式防守的情形。",
+  "single_variable": "Sequence 的身份字段是否跨 pickle 边界保留：把 seq_id 变成 __getstate__/__setstate__ 的运输字段（新增 9 元组分支并保留 6/8 元组旧格式兼容），不改 plan_kv_mirror 的键语义。",
+  "files": [
+    "mini_vllm/engine/sequence.py:114-162 (__getstate__/__setstate__：当前 8 元组不含 seq_id，__setstate__ 也不恢复它；manifest 中 tests/test_sequence_pickle_geometry.py 只钉 block_size/is_prefill)",
+    "mini_vllm/engine/model_runner.py:545-546 (current={seq.seq_id: seq} 与 plan[seq.seq_id]=…，是整个 mirror 唯一依赖 seq_id 的地方)",
+    "mini_vllm/engine/model_runner.py:589, 638 (prepare_prefill/prepare_decode 用 plan[seq.seq_id])",
+    "mini_vllm/engine/model_runner.py:462 (_release_finished_mirror_rows 在 bail 之前执行)",
+    "mini_vllm/engine/model_runner.py:435-436, 544 (_rebuild_mirror_row start<=0 早退；filled[row]=end 造成缩小)",
+    "mini_vllm/engine/model_runner.py:305 (mirror 只在 enforce_eager 下分配)",
+    "mini_vllm/engine/model_runner.py:160-190 (loop/read_shm：rank>0 通过 pickle 从 shm 取 seqs)",
+    "mini_vllm/engine/llm_engine.py:151 (self.model_runner.call(\"run\", seqs, is_prefill) —— rank>0 收到的就是反序列化对象)",
+    "mini_vllm/engine/model_runner.py:76 (enforce_eager = config.enforce_eager or not is_cuda)",
+    "tests/test_kv_mirror_plan_atomic.py:57-63 (_assert_pristine 原文)",
+    "tests/test_kv_mirror.py, tests/test_kv_mirror_plan_atomic.py（无 preemption/start==0 缩小用例）"
+  ],
+  "expected_effect": "修复后：pickle 往返的 Sequence 保留 seq_id；init 时 counter 单调，所以正常单进程内仍无重复，但 rank>0 的 plan_kv_mirror 不再 AttributeError，TP>1 + enforce_eager（mirror 开启）从 100% 首步崩溃变为可运行；同时为“同 id 塌陷”提供前置条件，后续再单独加一条 O(batch) bail：`current = {seq.seq_id: seq for seq in seqs}; if len(current) != len(seqs): return`（放在任何 shadow/写之前，语义是退回 paged gather，绝不 half-plan）。",
+  "ceiling_estimate": "小的确定性修复：__getstate__ 加一个字段 + __setstate__ 三个长度分支（6/8/9），约 10 行；单测 <1s。收益是把 mirror 从“TP>1 + eager 不可用”提升为可用（该配置今天的失败是硬 AttributeError，不是性能）；memory ceiling 不变（mirror 预算与 rows 逻辑未动）。不指望吞吐提升，属于可达性/正确性修复，不是性能 lane 的 ceiling 变量。",
+  "risk": "低-中：(a) 改 pickle 格式是 wire-format 变更，必须保留 6/8 元组向后兼容（同机同版本 shm 不会跨版本，但 tests 里有旧 payload 用例）；(b) 运输 seq_id 后，跨 driver 重启复用旧 worker 进程理论上可产生同 id（driver 的 counter 归零而 worker 里仍有绑定），所以必须同时（或紧随）加 len(current)!=len(seqs) 的 bail，否则会从“崩溃”变成“静默串 KV”；(c) 本次工作树是脏的（git status: M mini_vllm/engine/model_runner.py, M tests/test_kv_mirror_plan_atomic.py，另有 lane 的 051002 两阶段 rebuild 改动），行号以工作树为准，立项前需 rebase/确认基线。",
+  "test_plan": "1) 新增单测（可放 tests/test_sequence_pickle_geometry.py 或新文件）：Sequence([1,2,3]) -> pickle.loads(pickle.dumps(s)).seq_id == s.seq_id，且旧 6/8 元组 payload 仍可 __setstate__（用 s.__getstate__()[:-1] 模拟）。2) mirror 层单测：用 tests/test_kv_mirror_plan_atomic.py 的 _tensor_runner/_Seq 造 seq，pickle 往返后 plan_kv_mirror 不再抛 AttributeError 且 plan 非空。3) 负向单测：两条 _Seq 赋同一 seq_id，plan_kv_mirror 必须 bail（_mirror_plan is None），否则 _mirror_plan 只剩 1 项而 prepare_* 会把同一 row 范围发给两条序列（已用内联探针复现：plan={7:(0,0,8)}，row_seq=[7,None]，第二条序列与第一条共享 row 0）。4) 回归：python -m pytest tests/test_kv_mirror.py tests/test_kv_mirror_plan_atomic.py tests/test_sequence_pickle_geometry.py（单文件 <60s）。5) 不改仓库即可先跑内联探针（本轮已跑，见 evidence）。",
+  "evidence": [
+    "claim1 代码事实：mini_vllm/engine/model_runner.py:435-436 `if start <= 0: return True`，所以 preemption 把 num_cached_tokens 归零后 rebuild 是空操作；:544 `filled[row] = end` 把 filled 从大值缩到 end。",
+    "claim1 内联探针（工作树，ModelRunner.__new__ + _Seq）：先 [cached=0,sched=100] 得到 filled=[100,0], plan={0:(0,0,100)}；再把 num_cached_tokens=0/num_scheduled_tokens=6 重跑 → plan={0:(0,0,6)}, filled=[6,0]。即缩小确实发生。",
+    "claim1 安全性：decode 侧读长度是 context_lens/max_len（mini_vllm/layers/attention.py:314-320, mirrored 分支 k_mirror[:batch,:max_len]/index_select），prefill 侧 _naive_prefill 用 _gather_cached(…, seqlen_k) 逐序列读 paged cache（attention.py:225-245），mirror 只在 batch>1 decode 读；且 model_runner.py:462 的混长 decode bail 保证同批 len 全等。缩小后 [end,old_filled) 的陈旧 token 不会被任何合法读覆盖到该序列（行独占，读不超过本序列 len）。结论：缩小安全，无需改代码；缺的只是“preemption → start=0 → 缩小 → 再 decode”的覆盖，属 test gap 而非 bug。",
+    "claim2 代码事实：mini_vllm/engine/sequence.py:48 `seq_id = next(Sequence.counter)`，counter 是类级 itertools.count，单进程单调；grep 全仓 seq_id 赋值路径只有这一处（tests 的 _Seq 除外）。plan[seq.seq_id] 塌陷在 mini_vllm/engine/model_runner.py:546，消费在 :589/:638。",
+    "claim2 重复 id 内联探针：两条 _Seq(seq_id=7) 一起 plan → `_mirror_plan` 只有 1 个键 {7:(0,0,8)}，`_mirror_row_seq=[7,None]`，第二条序列被分配同一 row 0 且 prepare_* 会给两条序列同一 (row,start,end)，即一条序列的 KV 被另一条覆盖后两者都读 row 0（静默错，不是崩溃）。",
+    "claim2 关键反证（比重复 id 更硬的构造路径）：sequence.py:114-162 的 __getstate__ 8 元组不含 seq_id，__setstate__ 也不设置它。实测 `s=Sequence([1,2,3]); hasattr(pickle.loads(pickle.dumps(s)),'seq_id')` → False，访问抛 AttributeError: 'Sequence' object has no attribute 'seq_id'。而 model_runner.py:160-190 的 loop/read_shm 在 rank>0 反序列化 seqs，llm_engine.py:151 对每个 rank 都 call(\"run\", seqs, ...)，run 第一步就是 plan_kv_mirror；mirror 在 enforce_eager 下才分配（model_runner.py:305，CPU 强制 eager，CUDA 取决于 config.enforce_eager）。因此 TP>1 + enforce_eager + mirror 时 rank>0 在 current={seq.seq_id…} 直接崩。review 里“全局唯一所以不可达”的判断不完整：真正不可达的是“同 id”，可达的是“无 id”。",
+    "claim3 原文：tests/test_kv_mirror_plan_atomic.py:57-63 `_assert_pristine` 断言 `_mirror_plan is None; _mirror_row_of == {}; _mirror_row_seq == [None]*ROWS; _mirror_filled == [0]*ROWS; _mirror_last_use == [0]*ROWS; _mirror_step == 0`，即“回到初始空状态”，而不是“回到调用前状态”。",
+    "claim3 反例探针：先 plan 一条 seq（_mirror_row_of={0:0}, filled=[50,0], step=1），把该 seq 标记 is_finished=True，再 plan([finished_seq, bad(cached=8, block_table=[])]) → 因 model_runner.py:462 先执行 _release_finished_mirror_rows 再在 :514 bail，结果是 plan=None 但 _mirror_row_of={}, filled=[0,0]，而调用前是 {0:0}, [50,0]。所以 _assert_pristine 在“调用前状态非空”时会失败——它钉错了不变式（应为“除 finished 释放外，相对调用前不变；且释放本身是契约的一部分”）。现有用例全部从空状态、is_finished=False 起步，所以断言恰好成立，但不覆盖真正的原子性契约。",
+    "覆盖缺口：grep 'preempt' tests/test_kv_mirror*.py 只命中 plan_atomic 的注释一行，没有任何用例构造 num_cached_tokens 被归零/start==0 且 filled[row]>0，也没有 dirty-state 下的 bail 用例。",
+    "基线提醒：git status --porcelain 显示 ` M mini_vllm/engine/model_runner.py` 与 ` M tests/test_kv_mirror_plan_atomic.py`（工作树含另一 lane 的 051002 两阶段 rebuild/_can_rebuild_mirror_row 改动，HEAD e0adee44 本身没有这些行）。以上行号均按当前工作树；本轮未做任何写操作（除本 JSON），未跑 run_gate。"
+  ],
+  "verdict": "三个点的裁定：(1) 真但无害 —— start==0 早退导致 filled 缩小确实存在，读被 end/本序列长度界住，缩小安全；只需补一条“preemption→start=0→再 decode”用例，不建议为此改代码。(3) 真且是测试问题 —— _assert_pristine 钉的是初始空状态，release-finished 在 bail 之前执行，dirty-state 下会失败；应把断言改成“调用前状态 + 仅允许 finished 行被释放”，并加 dirty-state bail 用例。(2) 结论需要改写并立项：重复 seq_id 今天不可达（counter 单调，唯一赋值点 sequence.py:48），但“seq_id 跨 pickle 丢失”是可复现的真缺陷，TP>1 + enforce_eager + mirror 时 rank>0 首步 AttributeError；单变量立项 = 运输 seq_id（含 6/8 元组兼容），紧随其后加 O(batch) bail `if len(current) != len(seqs): return`（放在任何写入之前）以把未来的 id 复用/重启复用挡在 gather 回退上。优先级：本 lane 内该立项 > 补 claim1 用例 > 修 claim3 断言。"
+}

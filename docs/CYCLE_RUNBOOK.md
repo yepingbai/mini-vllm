@@ -45209,3 +45209,53 @@ shell 是 1.0040），并把 `forward` 内部每层 host 面（`attention._step_
 该行 metrics 对读"的审计臂。④x8（第四次排队）：`544e0f44` 上实测 **5246 tests / 508 个
 `test_*.py`**，`README.md:252` 5219→5246、`:284` 502/5,219→508/5,246；A119 命中数前后都是 1，
 陷阱是别在 `:284` 写"个测试"。⑤`README.md:284` 的 `15-90 秒` 实测为 1,285.65–1,313.61 s。
+
+### 7.464 周期 051002-r2：重建趟不能抛——把 gather 的四个失败面写成一个共用谓词
+
+**A. 变量。** 一句话：045120-p7 把 `plan_kv_mirror` 拆成"预留趟 + 重建趟"，并断言第二趟不可失败，
+理由是预留趟照抄了 `_rebuild_mirror_row` 唯一的**拒绝**条件（空 block_table）；但那个方法并不只是
+拒绝——它把活交给 `_gather_cached`，后者在前缀块表**全为 `-1`** 时抛 `RuntimeError('empty block table
+while gathering the KV cache')`、在 id ≥ `k_cache.size(0)` 时抛 `IndexError`、在表短于前缀时由
+`kv_mirror[..., :start] = k_i` 抛形状不匹配；而旧代码在调用点还**丢掉了** `_rebuild_mirror_row` 的
+返回值。本轮新增 `_can_rebuild_mirror_row(seq, start)`——与 gather 的消费面逐条等价（同一
+`[:ceil(start/block_size)]` 切片、同一 `>=0` 过滤，补 `max(ids) < k_cache.size(0)` 与
+`len(ids) * block_size >= start`）——预留趟改用它，第二趟尊重 bool（真失败就把本趟已写的行从已提交
+属主上解绑），成功路径的 `plan`/`row_of`/`filled`/`last_use`/`step` 与镜像内容逐字节不变。
+
+**B. 为什么"抛"比"不重建"更坏。** 抛异常发生在**写趟中间**：在它之前已重建的行已被物理覆盖，而簿记
+被回滚，于是已提交属主下一步看到 `filled[row] == start` 就**跳过**它本该做的重建，SDPA 读到的是驱逐者
+的 KV——这正是 045120 那类污染，只是换了扇门进来（那次是"默默跳过"，这次是"炸在半路"）。所以判据不能
+是"会不会返回 False"，必须是"会不会抛"；谓词与 gather 等价还有一个副作用：**合法表上的接受集不变**，
+不会因过度拒绝而多退回分页 gather。
+
+**C. 红先与覆盖。** `tests/test_kv_mirror_plan_atomic.py` 追加三例（真张量夹具 BS=8/NB=8/LAYERS=2）：
+首块 `-1`、id 为 99/98（超出 8 块缓存）、表只有一个块而前缀 16 token。pre-patch 树上
+`3 failed, 5 passed in 0.27s`，三例各自死在 `plan_kv_mirror` 内部（RuntimeError / IndexError /
+尺寸不匹配），且 `row0` 都已被写成 3.0、`_mirror_plan` 仍是 None；patch 后 8 passed，五套 kv-mirror
+`24 passed in 0.73s`。原有 5 例在**两棵树**上都绿，钉住了"新谓词不放宽也不收紧"。
+
+**D. 八条 lane 的价签，以及一条被自己重新打开的。** y1 调度：剩下四个每步可调用合计 0.09 ms（b8 步
+99.69 ms），host 尾部整体实测 1.0081，lane 上界 **1.00557**——闭合。y3 线性：prefill 没有 padding
+浪费（唯一的 `rows==1` pad 分支对 prefill 被跳过），`_panel_plan` 按设计 row-blind，LM head 已把 M
+收到 `num_prefill_seqs`，prefill-only 门槛 1.0927（876.6 ms 里的 74.4 ms）差两个数量级——闭合。
+y5 采样：本轮缺陷**没有**在 seeded 路径重演（`:137` 的 argmax 被 `:288` 覆盖），但把上一轮的守卫标价
+为 ~10 µs/步，且 `bool(broken.any())` 是数据相关分支，会打翻 `torch.compile(fullgraph=True)`。
+y6 证据：`b8_basis` 数值臂今天会开出 **279 条**历史 ERROR（271 行引 025001 而 `metrics` 全 null，
+8 行引 170725 差 2.84%），必须先上 `A274_ENFORCE_FROM="051003"`。y7 正确性：`Sequence.__getstate__`
+的 8 元组里**没有** `seq_id`、`__setstate__` 也不恢复，而 rank>0 的 seq 是从 shm `pickle.loads` 来的，
+所以 TP>1 + `enforce_eager` + 镜像会在第一步崩。y8 文档：`e0adee44` 实测 **5250 tests / 509 个
+`test_*.py`**，README 仍写 5219/502（本轮加了 3 例，HEAD 收集 5253）。y4 内存：**自己把上一轮否掉的
+方向重新打开了**——prefill 走后 `filled[row] == 128`，而首个 decode 步的 `start = len(seq) - 1 = 127`，
+`:502` 的 `filled[row] != start` 于是触发一次**完全多余**的 `[0,127)` 重建，8 条 seq × 29,130,752 B
+= 233,046,016 B（222.2 MiB）/次 generate，微基准 65.0 ms，摊到 decode_b8 每步 4.1 ms。
+
+**E. 下一轮排队。** ①y4 是**第一优先且带数**：把 `:502` 换成 `if filled[row] < end:`（等价地
+`filled >= end` 即复用），decode_b1 与 prefill_512 不受影响（`not is_prefill and len(seqs) < 2`
+提前返回）；必须跑门禁确认 `decode_tok_s` 真的动，不动就是假设被否。风险 LOW-MEDIUM，需要
+preempt/recompute + 12/12 + 门禁。②y7 的可达缺陷：`__getstate__` 传 `seq_id`（保留 6/8 元组兼容）
++ 一条 O(batch) 的 `if len(current) != len(seqs): return`；同时 `_release_finished_mirror_rows()`
+在每次 bail 之前就跑，导致新 `_assert_pristine` 钉错了不变式。③y5 的静态守卫清理（把
+`bool(broken.any())` 换成能 `fullgraph` 的写法）。④y6 的 A274 门控臂（`051003` 起生效）。⑤y8 的
+README 计数（第五次排队）：`README.md:252` 5219→5250、`:284` 502/5,219→509/5,250，注意
+`个测试`/`个用例` 各只能出现 1 次（A119 正则在 `check_evidence.py:29446`）；`README.md:284` 的
+`15-90 秒` 实测 1,285.65–1,313.61 s 另记。⑥`docs/CLOSED_DOORS.md:392` 的 5219 单独一轮。
