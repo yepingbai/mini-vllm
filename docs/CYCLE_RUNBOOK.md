@@ -456,7 +456,7 @@ perf_index  ▅▅▅▃▂▄▂█▃▃▄▄▅▁▃·▃▁··▃····
 （`:316` 只写"绝对吞吐曲线（B1/B8）与 baseline 参考线"）。实际画法在 `benchmarks/make_trend.py`：
 
 - **横轴不是轮次**：`xs = list(range(1, len(entries) + 1))`（`:109`），按**台账行**编号，
-  标签却写 `xlabel="cycle #"`。重试行（`*-rN.json`）各占一个 x，所以曲线在重试处出现平台/伪台阶；
+  标签在 152522 起是 `xlabel="ledger row #"`（`:125`/`:145`），152522 之前误写 `xlabel="cycle #"`。重试行（`*-rN.json`）各占一个 x，所以曲线在重试处出现平台/伪台阶；
   本轮实测 838 行 → 最后一条 accepted 在 x=708，x=709..838 全是非 accepted。要对回 run_id
   只能数行（`#` 与 §7.6 同一套行序号）。
 - **`perf_trend.svg` 只有两条线，且不是按 decision 分的**：绿线 = `_accepted and perf_index`
