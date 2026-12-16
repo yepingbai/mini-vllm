@@ -1,0 +1,19 @@
+{
+ "id": "001801-p5",
+ "role": "tokenizer/sampling",
+ "hypothesis": "本角色唯一未关闭的变量是 logits 之后那几件 CPU 工作跑在哪：现在步线程全串行（model_runner.py:784 .tolist() 硬同步 -> scheduler.postprocess :247 -> IncrementalDetokenizer.update llm_engine.py:242-245）。把采样相邻 glue（argmax/multinomial 发起 + 增量 detokenize + token 记账）搬到双缓冲 logits 的流水消费者线程，可在 step N 的 CPU 解码期间启动 step N+1 的 GPU 发起。",
+ "single_variable": "把 sampling+detokenize+token append 移出步线程：关键路径只留 .tolist() 交接，argmax/draw 与 detokenizer.update 放到专用消费者线程（双缓冲 logits/seed），其他不改",
+ "files": [
+  "mini_vllm/engine/model_runner.py",
+  "mini_vllm/layers/sampler.py",
+  "mini_vllm/engine/llm_engine.py"
+ ],
+ "expected_effect": "最好情况藏住已量测 0.385 ms/step 里非必需的部分：其中 62% 是必需的贪心 argmax（sampler.py:165-167 直接返回 logits.argmax），可流水化的只有 ~0.147 ms，decode_b8 101.569 -> ~101.42 ms = 1.0015x；即便连 argmax 一起藏（不可能，其输出是下一步输入）也只有 1.0038x。",
+ "ceiling": {
+  "perf_index_max": 1.00127,
+  "below_bar": true,
+  "basis": "(1) 预算硬上限：采样+glue = 0.385 ms = 101.569 ms 的 0.379%；全部藏住 => b8 1.0038x，b1/prefill 不动 => cbrt(1.0038) = 1.00127，距 1.03 差 3.3 倍、距单 case 1.0927 差 23 倍。(2) 链条真串行：model_runner.py:764-790 的 prepare_* H2D 已在 run_model 之前，之后只剩 sampler 发起 + .tolist()，单图 decode 步内没有独立 GPU 工作可与 CPU 消费者重叠；双缓冲只买到下一步 replay 的提前发起，而那已归 dispatch/runtime（<=1.003 关闭）。(3) detokenize 已是增量的，无 O(n^2) 可回收。(4) 0.385 ms 比所需的 8.619 ms 小 24 倍。"
+ },
+ "risk": "需要逐位一致：mix_seed_with_step 把种子绑到 seq.num_completion_tokens（:36-58），消费者线程若在 append 前读到旧计数就是 stale-state bug；贪心 argmax 流水化会让设备错误晚一步暴露；AsyncLLM 路径已有自己的循环线程，加一次线程跳（唤醒 10-50 us）可能净负。",
+ "test_plan": "(a) 逐位一致：test_sampling/test_sampler_seed*/test_min_tokens_pre_draw_ban/test_detokenizer* 共 10 个文件不改而绿，另加贪心与 seeded 批次 32 步 token id 与单线程路径相同的探针；(b) 顺序：completion_token_ids 与文本相同，无 starve/reorder；(c) 量测：bench_gate 三 case x 5 次，预期 b8 <=1.004，若 b8 <1.001 立即放弃（线程跳在噪声内）。"
+}

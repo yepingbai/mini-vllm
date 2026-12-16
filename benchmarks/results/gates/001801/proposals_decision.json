@@ -1,0 +1,93 @@
+{
+ "cycle": "001801",
+ "lane_count": 8,
+ "filed": [
+  "001801-p1",
+  "001801-p2",
+  "001801-p3",
+  "001801-p4",
+  "001801-p5",
+  "001801-p6",
+  "001801-p7",
+  "001801-p8"
+ ],
+ "approved": null,
+ "approval": "none issued",
+ "approval_reason": "TL 逐条核对八条车道自报的 ceiling.perf_index_max：max 为 p2 的 1.0181，全部 < 1.03；perf_index = cbrt(decode_b8*decode_b1*prefill_512) 要过 1.03 需某个 case 单轮 1.0927x（b8 省 8.619 ms），而剩余可支配时间最大的一条（p2 的每步 paged KV scatter）只有 5.33 ms。既然无人能给出可达门槛的单变量，#4 的『批准 1 个』在本轮没有合格候选：批准任何一个都等于明知 <1.03 仍烧 6 分钟门禁，直接违反 CYCLE_RUNBOOK 的量测上限条款。故本轮 0 批准，转 timeout 收尾。",
+ "screened_out": [
+  {
+   "id": "001801-p1",
+   "role": "scheduling/batching",
+   "ceiling": 1.0003,
+   "why": "self-priced below bar"
+  },
+  {
+   "id": "001801-p2",
+   "role": "attention/kv",
+   "ceiling": 1.0181,
+   "why": "self-priced below bar"
+  },
+  {
+   "id": "001801-p3",
+   "role": "linear/quant-audit",
+   "ceiling": 1.001,
+   "why": "self-priced below bar"
+  },
+  {
+   "id": "001801-p4",
+   "role": "memory",
+   "ceiling": 1.0168,
+   "why": "self-priced below bar"
+  },
+  {
+   "id": "001801-p5",
+   "role": "tokenizer/sampling",
+   "ceiling": 1.00127,
+   "why": "self-priced below bar"
+  },
+  {
+   "id": "001801-p6",
+   "role": "bench-methodology",
+   "ceiling": 1.0,
+   "why": "self-priced below bar"
+  },
+  {
+   "id": "001801-p7",
+   "role": "correctness/tests",
+   "ceiling": 1.0,
+   "why": "self-priced below bar"
+  },
+  {
+   "id": "001801-p8",
+   "role": "release-engineering",
+   "ceiling": 1.0,
+   "why": "self-priced below bar"
+  }
+ ],
+ "carried": [
+  {
+   "id": "001801-p2",
+   "what": "write-once KV layout：mirror 设为每步唯一写目标、paged 块惰性批量物化",
+   "why_carried": "本轮最强的单变量（上限 1.0181）且与已关闭的 #1 同源但不同机制（删的是每步 paged scatter 5.33 ms，不是 mirror append 2.643 ms）；只要再叠加一条几 ms 的 attention 项就有可能进入 1.02-1.03 区间，值得下一轮作为候选。",
+   "blocker": "单变量规则：本条自己过不了 1.03。"
+  },
+  {
+   "id": "001801-p6",
+   "what": "run-clustered sigma 2.077pp 与 side-persistent bias 归因（candidate 树内 vs baseline /tmp worktree，decode_b1 +2.22%）",
+   "why_carried": "这是本轮唯一改变『怎么看所有轮次』的结论：13 轮归档给出的判定 sigma 是 2.077pp（不是 1.05%），加轮次不降方差，P(pass|+3%)=0.595。要真降方差得改测量协议（baseline 不用全新 worktree），属于另一个变量的提案。"
+  },
+  {
+   "id": "001801-p8",
+   "what": "A221 横轴标定修复（死臂 0 -> 24 条 claim）",
+   "why_carried": "红 first 断言已写好；但不在计时路径上，perf_index 恒 1.0，本轮不合入。"
+  },
+  {
+   "id": "001801-p7",
+   "what": "门 #3 ceiling 1.019 -> 1.018 并改证据指向 110009.json:12",
+   "why_carried": "纯 docs 引用/算术更正；与 230832 的 CD2-E1 勘误（只在未合入分支）相关，需串行合入以免与 46d871d0 冲突。"
+  }
+ ],
+ "timed_path_untouched": true,
+ "changed_files": [],
+ "note": "proposals[n] 的 JSON 在 proposals.json 的 lanes 数组与 lane_p*.json 里各存一份；两条 perf 车道（p1/p3/p4/p5）都是证否，p2 给出本轮最高上界 1.0181。"
+}

@@ -44530,3 +44530,30 @@ M-blind 语义——`gates/012114/lane-e/probe_layer_python.py:92` 就是两参�
 ② k7 证明面板环是内存中立的：bmm 输出 `rows*out` 个元素，与面板数无关（C=8/32 的 tile 只差 tile 内形状，
 峰值因 `linear.py:119` 的 reshape 拷贝是 2×，与 C 无关），所以这条改动不需要内存论证；
 ③ A322（A17 回落）现在**有数了**，可以直接做；④ `README.md:284` 的「15–90 秒」与实测 1441.28 s 不符（数已经有了，只差改）。
+
+## §7.399 轮次 001801：八条车道第二次全员自报天花板 + 判定 sigma 的算术来源
+
+**A. 本轮结论（一句话）。** 八条只读车道全部按时返回，**没有一条**能给出过线所需的单 case 1.0927x（b8 省 8.619 ms）；最高自报上界是 p2 的 **1.0181**。TL 因此**没有发** `APPROVED:`——明知 <1.03 仍烧 6 分钟门禁等于把 `SCHEDULED_CYCLE_PROMPT.md:76`「有量测上限就放弃烧门禁」反过来执行。`mini_vllm/`、`scripts/`、`benchmarks/golden/`、`benchmarks/bench_gate.py` 与 base 逐字节相同（`git diff --stat 5b905199 -- <那些路径>` 全空），所以本轮 `perf_index: 1.0` 是**未测量**而不是「测了没变」。台账 `decision: timeout`、产物 `decision: rejected`、`failure_reasons: ["construction_timeout"]`，与 `RELEASE_STANDARD.md:361` 的对照表一致。
+
+**B. 八条天花板（全部是车道自报的单轮上界，不是门禁读数）。**
+
+| 车道 | 变量 | 自报 `perf_index_max` | 硬约束来自 |
+| --- | --- | --- | --- |
+| p1 | k-token 验证批（前瞻/自投机） | 1.0003 | 步内主机侧只有 0.0259 ms；夹具 8 条 prompt 相同，3-gram 自重复 9.2% ⇒ k_eff ≤1.09 |
+| p2 | write-once KV：mirror 唯一写 + paged 惰性物化 | **1.0181** | 每步 paged scatter 5.33 ms（= 所需 8.619 ms 的 61.8%），b8 1.0554x |
+| p3 | 权重切片→bmm-batch 顺序（intra-tensor 遍历） | 1.001 | 622 MB LM head 已 69.4 GB/s vs 纯读墙 69.7 GB/s，间隙 0.43% |
+| p4 | 跨层 slab 预取时序（WILLNEED/SEQUENTIAL） | 1.0168 | 字节不可减（2.3839 GB/步）+ 页粒度被 THP 封顶（1.0240 = ≤2.44 ms）+ 带宽残余 0.17% |
+| p5 | 采样/detokenize 搬到流水消费者线程 | 1.00127 | 采样+glue 共 0.385 ms = 0.379%，其中 62% 是必需 argmax |
+| p6 | 估计量（不改口径的离线分析） | 1.0 | 零代码改动；唯一不更差的变体属改口径 |
+| p7 | 门 #3 ceiling 1.019 → 1.018（docs） | 1.0 | 只改 docs 引用/算术 |
+| p8 | A221 横轴标定修复（死臂） | 1.0 | WARN-only 证据检查，不在计时路径 |
+
+**C. 本轮唯一改变「怎么看所有轮次」的结论：判定 sigma 是 2.077pp，不是 1.05%。** p6 把 13 个归档轮 × 3 case 的 log-ratio 拼起来做方差分解：轮内 round sd **1.677pp**（df=9）、run 均值的 run 间 sd **1.901pp** ⇒ `sigma_est(rounds=4) = 2.077pp`、`sigma_est(8) = 1.991pp`。**加轮次不降判定方差**——这正是结构性 floor `1.0391` 的算术来源（`MDE = bar·exp(0.8416·sd)` 在任何 sd>0 时都 > bar）。由此 `P(pass | 真值 +3%)`：per-round geomean **0.595** vs 现行 pooled median **0.594**，是洗牌；收益只在特异性（空分布误受 ~10% vs ~18%）。**偏差归因**：candidate 在树内测、baseline 从 `/tmp` 全新 worktree 测，`decode_b1` 的 rho 在四次 A/A 里是 1.0090/1.0291/1.0276/1.0227（均值 **+2.22%**），槽位序无结构（`105009/aa_analysis.json` 的 position-balanced 1.0158 vs gate 1.0290，order contrast 平）。⇒ 要真正降方差，得改**测量协议**（baseline 不做全新 worktree），那是另一个变量；换估计量本身是改口径，禁止。
+
+**D. A221 是死臂，而套件看不见（p8，carried）。** `_A221_XLBL`（`scripts/check_evidence.py:18792`）只匹配裸数字刻度，`:26863-26866` 又要求刻度里同时有 `200` 和 `600`；实际发货图轴标是 `500` 与 `1k`（`benchmarks/results/figs/perf_trend.svg`），于是解析失败、提前 return、`figpt_counts[0] += 1`（`:26893`）永不执行、summary（`:32847`）永远是 `0 figure(s) read`。`tests/test_check_evidence_trend_figure.py:43-45` 恰好合成了死代码要求的 200/400/600 刻度集——**绿灯是 fixture 产物**。红 first 断言：`500`/`1k` 夹具必须得 `counts==[1,6,6,0]`，把某个被接受点左移一个 cycle 必须产出 A221 finding 且消息点名两个 cycle；`counts[0]==1` 单独不算红 first。
+
+**E. 门 #3 的 1.019 没有门禁锚（p7，carried）。** `benchmarks/ledger/084008.json` 是零门 rejected 行（`perf_index: null`、`metrics: null`、`gates.G3_performance: false`、`gate_duration_s: 0`、`failure_reasons[0] = "no_gate_burned"`），`gates/084008` 不存在；1.019 只在 `notes` 里作为散文出现，唯一可复算来源是 lane 自述 microbench `.orchestrator/proposals/084008/gemm-linear.json`。更强的锚点在 `benchmarks/ledger/110009.json:12`：`P8->P32 at rows==8` 给 5.65 ms = 步的 5.1%，`110.88/(110.88−5.65) = 1.053692`，立方根 **1.017586 ≈ 1.018**。所以 1.018 与 1.019 是**同一个未烧门 lane 数值的取整差**，两版都不该被当成已实测 ceiling 引用；`CD2-E1` 勘误（`46d871d0`）在 prerelease 树里 0 命中，即**未合入**。
+
+**F. 记账时序（沿用 §7.398.F，本轮省掉两轮红灯）。** 车道收齐 → 写 `proposals.json` / `proposals_decision.json` / `no_gate.json` → 写 `pytest.json`（先按已知四件套形状占位，**`passed` 计数随后由实跑确认**）→ `record_ledger.py --comparison .../no_gate.json`（`G1_tests: true`）→ `prelease_publish.py` → 四件套 **89 passed / 195.48s** → 用实跑的真实 raw 行回填 `pytest.json` → `check_evidence.py` → `RESULT: PASS` → 提交。**四件套必须在 publish 之后跑**：`test_repo_gate_dirs_*` 要求归档里每个 gate 目录都过审计，publish 前跑必红两条，那是次序不是代码（§7.447 亦记过同一条）。总墙钟 ≈ 22 分钟，比 §7.398 的 33 分钟短，省下的正是「先红两轮再修」的两趟 200 秒。
+
+**G. 下一轮排队（按价值排序）。** ①p2 的 write-once KV（唯一 1.01+ 的单变量，需再叠加一条几 ms 的 attention 项才可能进 1.02–1.03）；②p6 的测量协议提案（baseline 不做全新 worktree，去掉 +2.22% 的 `decode_b1` 角色偏差）——这是唯一能真正提高判定力的方向；③p8 的 A221 标定修复（红 first 已写好）；④p7 的门 #3 三处引用同改（`docs/CLOSED_DOORS.md:12`、`:390`、`:391`），须与 230832 的 `CD2-E1` 串行合入。
