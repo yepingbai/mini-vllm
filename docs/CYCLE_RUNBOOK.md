@@ -43274,3 +43274,40 @@ A319 的 `measurement_only_change` 这一轮**不申领**：它只授权 `benchm
 #### 7.421.F 时间盒与流程缺陷
 
 锁 **12:16:03** 取得（TTL 30 分钟），八条车道里七条在 11 分钟内交件，第八条（内存）12:36 才到——**过了批准窗口**，所以本轮记八份提案、一份批准。这一轮**修好的流程缺陷**：115807 那轮八个只读 specialist 打印了 JSON 却没有人把 JSON 落盘，最后只能由 TL 重建；本轮从动员起就要求每条车道**先写** `/data/home/lucasbai/dsh_output/cycle-121604/proposals/<lane>.json` **再**开口，于是 `benchmarks/results/gates/121604/proposals.json` 里的八份是**原文**。但 `dsh_output/` 在仓库外、永远进不了 commit，所以真正的修法是 p8——把它记成队列头，而不是又记成「下次注意」。
+
+### 7.422 cycle 123423（no_gate：KV mirror 的分配形状测试按 16 个 KV head 做预算，而模型是 8 个——所有字面量整整差 2 倍）
+
+**结论**：本轮**没有**任何可认证的性能候选，四条性能车道各自用算术把自家天花板算在横杆之下；批准的是一笔**零 tok/s 的取证修**，而且是 121604 顺延过来的队列项 2。记录形状照旧用 115807 的 pre-schema `no_gate`（`perf_index: null`），不烧 gate、不跑 benchmark、不冻版本，`ver=-`。
+
+#### 7.422.A 八条车道的算术（都是本次现算，不是转抄）
+
+- **p1 调度/批处理**：整条车道可删的表面是 `schedule 0.013 ms + postprocess 0.031 ms = 0.044 ms`，对 128.2 ms 的 b8 步只占 0.034%，联合 index **1.00035**。归档里那条更宽松的车道天花板 1.00601 也不是 0.044 ms 推出来的，即便照收，它仍然差 1.0238 倍（1.00601³ = 1.01814 对 1.03³ = 1.092727）。逐 token 的块哈希在 gate 几何下结构性为零：起 `benchmarks/bench_gate.py` 时前缀缓存是关的，`mini_vllm/engine/block_manager.py:217-231` 直接早返回，而 32 token 的块配 16 个 max_tokens 永远填不满一个块。
+- **p2 注意力/KV**：找到的是一条**真缺陷**——单序列 prefill 仍然往 mirror 里追加 28.0 MiB（`2*28*8*128*4 = 229_376 B/token × 128`，约 3.2 ms），而这份数据没有任何读者会读到（prefill 注意力根本不看 mirror，`mini_vllm/layers/attention.py:213-249`；下一个 b1 decode 在 `mini_vllm/engine/model_runner.py:433-438` 之前就返回，等真正凑出 b>=2 时 `filled[row] != start`，`_rebuild_mirror_row` 会从分页缓存重取并覆盖）。但这段耗时全落在 decode_b1 的**prefill 阶段**，而 `scripts/run_gate.py:451-455` 两个 decode 比值都用 `primary_tok_s = decode_tok_s`，所以它对 `perf_index` 恰好是 **0**；`r_pre` 属于 prefill_512（512 token），mirror 在那儿压根没参与（`mini_vllm/engine/model_runner.py:466` 的 `end > stride` 早返回）。
+- **p3 linear/GEMM**：b8 的 linear+head 是 99.69 ms 步里的 71.55 ms（71.8%），跑在 129.6/145 GFLOP/s，对着实测 139.2 GFLOP/s 的 M=8 sgemm 平台是 93–104%；b1 要单独撑到 1.0927 得把 2.38 GB 权重流跑到 **70.7 GB/s**，而实测读墙是 67.5–70.3 GB/s。这条车道已发表的合法最好乘积是 **1.0239**、字节地板 1.0225，两个都在 1.03 之下、也在 0.97–1.03 的空跑带里。
+- **p5 采样/分词**：整条可删的宿主尾巴是 `prepare_decode 0.082 + prepare_sample 0.035 + sampler 0.357 + .tolist() 0.006 + schedule 0.024 = 0.504 ms`，其中 0.217 ms 的 argmax 不可去；删掉除 argmax 外全部（0.287 ms）是 **1.001512**，连 argmax 一起非法删掉也只有 **1.002662**。要过横杆得每步可删 2.7516 ms，车道里只有 0.287 ms，差 9.6 倍。detokenizer 在计时的 gate 步里执行 0 次。
+
+横杆的算术没变：`r_b1*r_b8 >= 1.03³ = 1.092727`（`r_pre ~= 1`），即两个 decode 用例各要 4.54%。**连续三轮**（115807、121604、123423）的最高报价分别是 1.0152、1.0239、1.0027，全部落在实测空跑带 0.97–1.03（sd 1.75pp）之内。这不是车道偷懒，是横杆与噪声带的相对位置：小于约 3% 的真效应在 4 轮中位数下**不可认证**。仍然属于人类授权项、本轮只定价不动的三件：`--reps 2` 重标定、`scripts/run_gate.py:371-387` 的 CV 守卫、每轮几何均值估计量。
+
+#### 7.422.B 批准的那一笔：`123423-p4-mem-mirror-alloc-geometry-2x`
+
+- **缺陷在今天的字节上**：`tests/test_kv_mirror_alloc.py:19` 写 `KV_HEADS = 16`，而 Qwen3-0.6B 的 `num_key_value_heads` 是 8（`mini_vllm/engine/model_runner.py:314-327` 正是按这个字段乘的），于是 `per_token 458_752`（应为 229_376）、一行 160 token `73_400_320 B = 70 MiB`（应为 `36_700_160 B = 35.0 MiB`）、默认 300 MiB 只买 4 行（实际 8 行）。照该文件自己的算术，b8 的 8 条序列**永远拿不到 mirror**（`plan_kv_mirror` 在行数不够时整批放弃），而它却在同一次套件里和已落地的 b8 mirror 收益（`benchmarks/results/gates/172002/comparison.json`，`perf_index 1.043554`，要求 `mirror_seqs >= 8`）、`tests/test_kv_mirror_budget.py`（280 MiB / 8 行、279 MiB / 7 行）以及 `benchmarks/ledger/214357.json`（`280 MiB … max_num_seqs=8`）一起绿。
+- **改的是一条常量**：`KV_HEADS 16 -> 8`，其余字面量按同一算术重导——4096 MiB 的夹取用例 `58 -> 117` 行，单行拒绝预算 `70 -> 35 MiB`，静默返回区间 `(70,140) -> (35,70) MiB`（69 MiB 仍只 1 行，70 MiB 是第一个买得到 2 行的预算）。行为一条没动，`mini_vllm/` 一个字节没动。
+- **红面**：新增 `tests/test_kv_mirror_alloc.py::test_geometry_constants_describe_the_shipped_gate_model`，对着 `ModelRunner.MIRROR_BUDGET_MB_DEFAULT` 现算而不是对着字面量断言。在**改之前的字节**上 5 条断言全红（`KV_HEADS` 16、`PER_TOKEN` 458_752、`ROW_BYTES` 70.0 MiB、默认预算 4 行、少 1 MiB 还是 4 行），改之后全绿。
+- **两条反向对照**（在 `mini_vllm/engine/model_runner.py` 的临时副本上做，做完立刻还原，`git diff` 为空）：删掉 `min(self.config.max_num_seqs, …)` 夹取，夹取测试在 117 行 != 32 上死；把**两处** `rows < 2` 都放宽成 `rows < 1`，拒绝测试在真的分配出 `(2, 28, 1, 160, 8, 128)` 上死。注意只放宽 `_kv_mirror_plan` 那一处**不**会死——`allocate_kv_mirror` 自己还有一道同样的守卫，这也是这道对照第一次跑出现"存活"的原因，写在这里以免下次误判。
+- 邻域：`tests/test_kv_mirror_alloc.py`、`test_kv_mirror_budget.py`、`test_kv_budget_charges_mirror.py`、`test_kv_mirror_mixed_length.py`、`test_kv_mirror.py`、`test_attention_kv.py`、`test_attention_ragged_decode.py` → **28 passed in 1.99s**。
+- 这一笔是 121604 记过的队列项 2（`121604-p4-mem-mirror-geometry-2x`，12:36 到、过了那轮的窗口、没落到任何 ref 上）。本轮先做了一次全 ref 扫描确认没有任何分支的这份文件是 `KV_HEADS = 8`，然后才批；**同一件东西连着两轮被提，不是重复提交，是顺延队列该被消费**。
+
+#### 7.422.C 顺延四条（都可行、都零 tok/s，按下一轮优先级排）
+
+1. `123423-p6-meth-s6-prefix-cache-first-row-selector`：`benchmarks/make_report.py:623` 与同文件 `:930` 的 `_pick()` 都用"CSV 顺序第一个匹配"选 S6on/S6off，于是同一次测量只要多一行 S6on（重跑追加、档位变体、场景换序），「前缀缓存收益」这条 bullet 会从 3.5× 翻到 7.0×、KV 列也跟着换，实测同一组行换个顺序就 2.0 倍摆动。**本轮没批**：今天 `benchmarks/results/summary.csv` 只有一行 S6on，缺陷是潜伏的；而且它自带的红面里还断言了 `benchmarks/make_report.py:944` 那句化石字面量 `8.2×`，那一半归未合并的 `bench-dev-improved-171545-agent1`（`48a8199d`），下一轮必须**拆开只批选择器**。
+2. `123423-p8-rel-1`：A13/A215 把累计行上的标签、乘积、`CHAIN_NOTE` 全部重算，但**停在乘号上**，`——N 版` 这个链长从来没人比。今天的字节就证明它是瞎的：`benchmarks/results/versions/v011/README.md` 写着 `——8 版`，而 `benchmarks/results/versions/index.json` 是 11 个 accepted、`benchmarks/results/PERF_TREND.md:9` 也印 `11 版`，`_a13_readme_drift` 对这份真快照返回 `[]`。生产者早在 154705（`c9ffb07e`）修过并被 `tests/test_chain_note_count.py:43,54` 钉住，消费者没跟上。代价：改 `scripts/check_evidence.py` 会让 v009–v011 这三份**已声明为勘误**的冻结 README 冒 3 条新 WARN，必须在 `scripts/evidence_baseline.json` 里按 run_id 基线化，所以要一个能跑完整文档组 + 完整审计的窗口。
+3. `123423-p7-corr-abort-stats-stale`：中途 abort 之后 `stats()` / `GET /metrics` 仍然报 `running=1`、`62/64` 空闲块，直到后面某个正常请求推进一步才刷新——因为 `_stats` 只在 `step()` 之后刷新，`_finish`/`_abort_request` 不刷。已在本轮用 tiny model 复现（abort 后 `active_requests=0` 而 `running=1`，随后一个健康请求把块拿回 64/64，证明块本来就可回收，是**陈旧快照**不是泄漏）。没批的原因很干脆：修在 `mini_vllm/engine/async_engine.py`，而它在 `timed_path_files` 里，为一笔控制面修复把 `timed_path_untouched` 变成 false 不划算。
+4. `123423-p2-kv-lone-prefill-mirror-write`：7.422.A 的那条死写，补丁是一个谓词（`mini_vllm/engine/model_runner.py:433` 的 `if not is_prefill and len(seqs) < 2:` 去掉 `not is_prefill`），但 gate 给它 0 分，只能当卫生项排在有分数的项后面。
+
+#### 7.422.D 最终字节上的文档组与审计
+
+- 文档组：`pytest -q tests/test_check_evidence.py tests/test_check_evidence_doc_links.py tests/test_check_evidence_document_references.py tests/test_check_evidence_markdown_table.py` → **89 passed in 188.85s**。
+- 审计：`python scripts/check_evidence.py` 在**最终字节**上 → `ERRORS: 0 (0 baselined, 0 new)`、`WARNINGS: 529`、`RESULT: PASS`，日志 `/data/home/lucasbai/dsh_output/cycle-123423/logs/audit_full.txt`（文档组日志同目录 `doc_quartet.txt`），`scripts/evidence_baseline.json` 一个字节没动。新增的 `benchmarks/results/gates/123423/`、`benchmarks/ledger/123423.json` 与本节都没有引入新告警。
+- **整轮套件没跑**：135806 的全量读数是 `5146 passed, 1 xfailed … 1348.89s`，远超 30 分钟锁 TTL。所以照旧**主动选择** pre-schema 形状（`schema_version 1`、无 `cycle` 键、无 `test_suite` 键、无 `pytest.json`），让 A3/A5/A7 的 era 检查保持关闭，而不是去声称一个不存在的 `pytest.json`。这是披露，不是遗漏。
+- 版本：没有 accepted 行，`prelease_publish.py --run-id 123423` 不冻新快照，`versions/` 仍是 11 个（v011），`ver=-`；`cycles` 从 1250 涨到 1251。
+- `changed_files` 一条：`tests/test_kv_mirror_alloc.py`；`timed_path_untouched=true` 是对着 `git diff --name-only 21561e53..HEAD` 现看的。

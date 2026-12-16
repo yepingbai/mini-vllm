@@ -7,7 +7,7 @@
 
 - 最近 accepted：`033005`，perf_index **1.100**
 - 累计 accepted 倍数（几何链乘，非端到端）：**2.837×**——11 版逐轮同轮 ABBA 比值连乘，非端到端 A/B；端点实测 2.01×（95% CI 1.90–2.11，gates/204001）
-- accepted / 总轮次：**11 / 1250**
+- accepted / 总轮次：**11 / 1251**
 - 最新 B1：**15.94 tok/s**；B8：**78.76 tok/s**；prefill512 TTFT：**902 ms**
 
 ## perf_index 曲线
@@ -1347,6 +1347,7 @@ TL 批的是 `lane7-030321-row-dependent-decode-panel-count`：把 `mini_vllm/la
 | 1248 | `130801` | 2026-12-15T13:43:37 | rejected | 1.000 | — → — | — → — | — → — | None/None | no_gate: zero-tok/s correctness guard in _cache_view; perf_index 1.0 means NOT MEASURED |
 | 1249 | `135806` | 2026-12-15T14:29:30 | rejected | 1.000 | — → — | — → — | — → — | None/None | no_gate: zero-tok/s correctness guard on SamplingParams.stop_token_ids at the engine door; perf_index 1.0 means NOT MEASURED |
 | 1250 | `121604` | 2026-12-16T12:26:43 | rejected | — | — → — | — → — | — → — | None/None | no perf lane above 1.0152 (bar 1.0927); approved the one admissible unit: RESULTS 单流 ITL headline now the min of the batch-1 rows instead of CSV row 0 (62.37 -> 56.37 ms, a 10.66% published overstatement); zero tok/s, no gate burned |
+| 1251 | `123423` | 2026-12-16T12:40:53 | rejected | — | — → — | — → — | — → — | None/None | no_gate: zero-tok/s evidence repair (kv-mirror alloc pin budgeted 16 KV heads for a model with 8); all four perf lanes filed abstentions whose own ceilings are 1.0239 or below, inside the 0.97-1.03 A/A null band |
 
 ## 读图规则
 
