@@ -44188,3 +44188,53 @@ raw 里 34 行有该键、`{0:32, 1:1, 2:1}`，两个非零正是 S8 T16 的累�
 修法是 `_point` 内前后快照取差（1 插 1 改），**不**重置引擎计数器；它排在第三只因为要连带重生成 `bench_cpu` 的派生表。
 ④ 7.432/7.433 仍未动的 `150907-docs-ratio-fossil-hunt`、`150907-meth-declared-counts`
 （`README.md:252` 的「4489 个测试」、`:284` 的「共 504 个」对 5200 collected）与 `_refresh_stats` preemptions 对（`49975e19`/`24c3955f`）。
+
+### 7.436 cycle 155631（no_gate：`response_format` 是最后一个「既没声明也做不到」的请求字段——只声明在 chat 模型上，用第六把同样的 typed 400 拒绝）
+
+**A. 这一轮做了什么。** 锁 15:56:31 取到、分支 `bench-dev-improved-155631-agent1`、base `c483672a`（7.435 的合并提交），
+八条只读 lane 一条消息全部发出、**八条全部落盘**（k8 自报 15:59:46，比它自己写的硬截止晚约 6 秒，照实记录、不补记成准时）。
+`viable:true` 五条、批准 **1** 条、施工 1 条：`155631-k5-response-format`。这是 7.435 顺延清单的第①项：
+`response_format` 在 `mini_vllm/` 里 **0 命中**（`git grep -c response_format c483672a -- mini_vllm/` 退出码 1、无输出），
+两个处理器都没有对应 guard，`extra="allow"` 把它吞掉后响应里连一句「做不到」都没有。
+
+**B. 缺陷是什么。** `response_format` 不是一个旋钮而是一个**形状**承诺：`{"type": "json_object"}` 是 OpenAI 客户端
+专门为了能把 `choices[i].message.content` 直接塞进 `json.loads` 才设的标志位，`{"type": "json_schema"}` 更是把 schema 一起送来。
+本服务器没有 grammar、没有 schema、没有 guided-decoding 采样器，所以这个字段**注定做不到**；而它又是唯一一个
+「声明里没有、处理器里也没有、却仍然返回 200」的请求字段。实测（chat 处理器、父提交）：`response_format={"type":"json_object"}`
+返回 200，`choices[0].message.content` 是一段 `json.loads` 会抛异常的散文。**诚实的折扣，写在这里而不是被论证掉**：
+和 `logprobs` 不同，这个谎是**客户端可检测**的（第一次 `json.loads` 就炸），所以它不构成静默打分错误，
+第六把 400 买到的是「边界处一个清晰、正确的错误」，而不是「消除静默污染」——这正是它在 154645 里排在 `logprobs`
+之后、在本轮排在一句文档修理之前的原因。
+
+**C. 修法与红先绿。** 三处、137 行插入、0 行改动：`protocol.py:117-122` 在 `ChatCompletionRequest` 上声明
+`response_format: Any = None`（**只在 chat 上**：`/v1/completions` 在 OpenAI schema 里没有 JSON 模式，声明了就得再拒绝一次，
+多一个不该存在的面）；`api_server.py:315-341` 新增 `_refuse_unsupported_response_format`，非 `None` 一律 400 并在
+message 里点名该字段；`api_server.py:891` 在 `create_chat_completion` 里作为**最后一道**请求契约 guard 调用一次，
+与 echo（`7687bb54`）、suffix（`e1df4c25`）、tools（`81ad9aad`）、logit_bias（`e611d943`）、logprobs（153804）五件同形。
+红先绿是**真的在父提交上跑的**：把新测试拷进 `c483672a` 的 worktree 后 `5 failed / 3 passed in 1.40s`
+（五条拒绝断言全红——父提交返回 200；三条对照全绿），打补丁后 `8 passed in 0.97s`。no-op 形状逐字节不变：
+缺键与显式 `null` 都是原来那个 200；`{"type":"text"}` 也拒，因为任何非 null 值都在要求一种本机给不出的形状。
+邻域（新文件 + echo/suffix/tools/logit_bias 四件拒绝 + `tests/test_api_server.py`）：**93 passed in 2.88s**。
+
+**D. 为什么不跑门禁。** 效应**恰好是零**：`mini_vllm/` 虽然在 `GATE_TIMED_ROOTS` 里（`check_evidence.py:24675-24676`），
+但这份 diff 没有一条计时语句会被执行——`benchmarks/bench_gate.py` 的 AST 只从 `mini_vllm` import `LLMEngine` 与
+`SamplingParams`（唯一一处 ImportFrom 在 `benchmarks/bench_gate.py:66`），从不 import `mini_vllm.server.api_server`
+或 `mini_vllm.server.protocol`；新 guard 只在 HTTP 客户端调用 chat 路由时才跑，`protocol.py` 那三行只是请求模型上的一个
+pydantic 字段加注释。`kind=no_gate` + `perf_index=null` 是正确记法：null 而不是 1.0，因为**没有测**，
+而 A243 对 null 是跳过而不是断言「未测量的 parity」。
+
+**E. 记账。** `decision=rejected`、`kind=no_gate`、`failure_reasons=[]`、`passed=false`、`timed_path_untouched=true`；
+`changed_file_sha256` 只写三个源文件（两个源模块 + 新测试），`PERF_TREND.md`/`figs/*.svg`/看板/两张登记表都由
+`prelease_publish.py` 在 ledger 之后重写，**不进** sha 表。产物：`benchmarks/ledger/155631.json`、
+`benchmarks/results/gates/155631/{no_gate.json,proposals.json}`（filed 8 / approved 1 / viable-but-unapproved 4）、
+`.orchestrator/tl/155631.json`；发布 2.8 s，趋势表新增 `#1265`（`PERF_TREND.md:1364`），合并后推 `prerelease`。
+TL 裁决写进 `tl_signoff`：154645 拒绝 `154645-k5-sixth-field` 是**时间盒**裁决而不是对想法的判决（7.435 的 signoff
+原文把它排在下一窗口第①位，`CYCLE_RUNBOOK.md:44176-44181`），归档对 `response_format` 只**顺延**过
+（`CLOSED_DOORS.md:383`、`CYCLE_RUNBOOK.md:43615`、`gates/142900`/`144746`），所以本轮花的是它被许诺的那个窗口。
+
+**F. 顺延。** 按「查实程度 × 装得下程度」排：① `155631-k1-preemptions`——`bench_cpu.py:694` 取 `stats`、`:709` 写
+`preemptions`，而它是**生命周期**计数器（`scheduler.py:37`/`:69`/`:227`），修法是 `_point` 内前后快照取差（1 插 1 改），
+要连带重生成 `bench_cpu` 派生表；② `155631-k6-a23`——把 `check_evidence.py:30530` 的字面量表头换成结构化谓词
+（10 格、`cells[1:]` 位序），`A208`（`:28241`）必须同步，验证要全量审计 ≈80 s **加**四件套 ≈198 s，够它自己的窗口；
+③ `155631-k7-readme-counts`——`README.md:252` 的 `4489 个测试` 换成实测 `5211`（`:284` 的「共 504 个」是**对的**，别动），
+翻掉一条活着的 A119 WARN；④ `_refuse_unsupported_logprobs` docstring 里还写着 `:718`/`:784`，现在是 `:756`/`:822`。
