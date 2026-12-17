@@ -46107,3 +46107,33 @@ if isinstance(self.dtype, str) and self.dtype.lower() == "auto":
 1. 下一轮扫描时 `095437` 不应出现在 A317 的名单里（本轮 18 条名单覆盖了 13 份产物 + 台账 + runbook + 3 个源码/文档路径，九个投影由记录自述）。若它在名单里，说明「记录自己声明的豁免」这条读法又错了一次。
 2. 本轮台账行在**本轮**扫描里会读成 `1 not classifiable`（它自己还没被跟踪），下一轮应当归零进 covered 一侧——和 §7.479 里对 `094414` 的预测同形。
 3. 任何把 `dtype="auto"` 过一份声明 bfloat16 的 checkpoint 的调用，从此返回 `torch.float32`；而 `dtype=torch.bfloat16` 仍然返回 bf16、`dtype=torch.int8` 仍然抛 `ValueError`。若某处出现「auto 出来还是 bf16」，说明有人绕过了 `_resolve_dtype` 直接赋值。
+
+### 7.481 102835：`add()` 的准入不变量（一条谓词，不是杠杆）
+
+**这一轮的变量**：`Scheduler.add()` 是否拒收一个调度器**已经持有**的 Sequence（在 `waiting` 或 `running` 里）——一个请求一个队列槽位——还是像 HEAD 那样直接 `self.waiting.append(seq)`。本轮只批准前半条（waiting/running）；同一方法里「已 FINISHED 的 Sequence 仍被收下」是**第二条谓词**，留给下一轮（`benchmarks/results/gates/102835/proposals_decision.json` 的 `rejected` 里对 y1 的说明）。
+
+**为什么是它**：八个 lane 里两个独立 lane（y1 调度、y7 正确性）测到同一个缺陷、提了同一个变量。`Scheduler` 里四个会改队列的方法，三个（`abort`、`_requeue_unaccounted`、`preempt`）都在插入前先摘除，`preempt` 的摘除守卫已经以 `49a6abe7` 落过，理由和这里是同一句：「在引擎调用点上都是 no-op，修的是公开方法」。y7 是两份提案里更窄的一份，所以批 y7。
+
+**红在哪**：在 `833919d1` 上开一个 detached `git worktree`、只把新测试文件拷进去跑，`2 failed in 0.56s`。第一条断在 `assert list(scheduler.waiting) == []`——被重新 add 的常驻 Sequence 就在 `waiting` 里；第二条断在 `add() accepted an already-queued sequence`。两条都是行为失败，不是 import 缺失。补上守卫后同一个文件 `2 passed in 0.15s`，八文件集合 `69 passed in 3.36s`（同一集合去掉新文件在基线上是 `67 passed in 3.76s`）。
+
+**损害的形状**（y1 的探针，`/data/home/lucasbai/dsh_output/l1-102835/probe_add_invariant.py`）：重新 add 一个 RUNNING 的序列后，一次调度给出两行同 `seq_id` 的 batch、`slot_mapping` 两个 5（**两个 batch 行共用一个 KV 槽**），一步追加两个 token；再往后 `num_cached_tokens` 比 `num_tokens` 少 2——多出来的那个 token 背后没有 KV。另外 `_requeue_unaccounted` 会把同一个对象塞进 `waiting` 两次（8/8 空闲块），这条不在本轮修的范围里，守卫也管不到它，因为它不走 `add()`。
+
+**代价**：守卫是每次**准入**跑一次，不是每 token 一次，decode 循环里一行没变。两条 `deque` 成员检查的长度就是常驻队列长度——交错探针（`/data/home/lucasbai/dsh_output/cycle-102835/probe_one.py`，300 次计时取中位数、两个树各 4 轮交替）量到：裸 `append` 在任何队列长度上都是 `0.24 us`，加守卫后空队列 `2.2-4.0 us`、255 常驻 `5.8-10.6 us`。按 v011 冻结的 B8 速率一步约 `101.6 ms`，最坏那次准入开销约占一步的 `0.010%`，而且是每个请求一次。数字都落在 `benchmarks/results/gates/102835/timed_path_proof.json` 的 `admission_cost_us` 里。
+
+**没有跑门禁**：这不是性能轮。`no_gate.json` 记 `rejected`、`perf_index` 1.0、`acc` 空、B8 沿用 v011 的冻结值；台账行 #1312 是 `rejected`，版本仍是 v011（11 个快照）。改动只碰准入：不增删任何被准入的请求，token 与基线逐位一致，perf_index 1.0 是「按构造的平价」，不是测出来的。
+
+**八个提案的去向**（原样落在 `benchmarks/results/gates/102835/lane_p1.json` … `lane_p8.json`）：
+
+- y1 拒：与 y7 同变量但更宽，多一条 FINISHED 状态谓词；它的测量是本轮可审计性的来源。
+- y2 拒：`_gather_cached` 短表返回 768 行却被当成 1024 行用，形状是真的，但没有一条出货路径走得到——分配器 lane 在 9 个工作负载、104 次 gather 里量到 0 次短表，且 `may_append` 从表本身推导需求，缺口自愈。
+- y3 拒：`model_runner.py:112-113` 的 `set_default_dtype`/`set_default_device` 在拥有 `finally` 的 `try` 之上，那里一抛就把 dtype 泄进进程全局（探针量到 float32 → bfloat16）。单变量成立，但它是上一轮刚动过的子系统，触发点是一条已经拒绝请求的异常路径。
+- y4、y5 是 NO-PROPOSAL：都做了测量，都**推翻**了上一轮留下的线索。y4 在 74 个 decode step / 4 次真实引擎跑里量到 0 条短表行、结束时 `free==total`；y5 在 3648 个生成 token 里量到 0 个落在两个声明 eos 上（`151643` 的最好名次是 151936 个里的第 42）。
+- y6 拒：A119 只读一个 README 计数，页面上写着三个；第二份无人看管的副本已经漂到 509 个模块 / 5,253 个用例（实际 514 / 5,298）。本轮自己就要动 README（收集数 5298 → 5300），同轮加第二个读取器就是第二个变量。
+- y8 拒：A56 祝福的 61 条全 sha 记录里 58 条不是 `origin/prerelease` 的祖先，但那条合取只**标注**不修（58 条新告警、0 轮被拦、0 条记录被修复），得和「写入侧盖哪个 sha」一起裁决。
+
+#### F. 可证伪的预测
+
+1. 下一轮扫描时 `102835` 不应出现在 A317 的名单里（本轮 18 条覆盖了 13 份产物 + 台账 + runbook + 2 个源码/测试路径 + README，九个投影由记录自述）。若它在名单里，说明「记录自己声明的豁免」这条读法又错了一次。
+2. 本轮台账行在**本轮**扫描里会读成 `1 not classifiable`（它自己还没被跟踪），下一轮应当归零进 covered 一侧——和 §7.479、§7.480 同形。
+3. 任何**新**请求仍然照常被收下：`llm_engine.py:127` 每次都递一个新建的 `Sequence`，`preempt`/`_requeue_unaccounted`/`abort` 都不走 `add()`。若某条真实流量开始抛 `already admitted`，说明有调用方在复用一个已入队的对象——那正是这条守卫要暴露的东西。
+4. 下一轮若批 FINISHED 那条谓词，红应该出现在「abort 之后重新 add 同一个对象」上：HEAD 会把它复活成 `RUNNING` 并重新分配一个块，且 `finish_reason` 还是 `'abort'`。
