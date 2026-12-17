@@ -1,0 +1,30 @@
+{
+ "id": "004012-p8",
+ "lane": "Release / publish tooling",
+ "verdict": "PROPOSED",
+ "hypothesis": "stamp_regenerated_artifacts REPLACES the record's regenerated_artifacts_by_publish with whatever is dirty at the end of the current invocation, so a second prelease_publish.py run of the same --run-id withdraws every projection the first run wrote once those paths are committed and git status can no longer show them. A317 reads its exemption from the record, so the withdrawal re-exposes exactly the publisher-owned paths the field exists to explain -- the 085005 failure mode, now caused by the publisher itself. Observed on 233808: 9 -> 5, restored by hand.",
+ "single_variable": "The write of the field in stamp_regenerated_artifacts: replace-with-currently-dirty -> union-with-already-declared (monotone per run id). Nothing else in the function, the call site, the scanner or the record schema changes.",
+ "files": [
+  "scripts/prelease_publish.py:1298-1305",
+  "scripts/prelease_publish.py:1273-1275",
+  "scripts/prelease_publish.py:1853-1860",
+  "tests/test_prelease_stamp_regenerated_artifacts.py"
+ ],
+ "expected_effect": "A second publish for the same run id no longer drops paths the first publish wrote; A317 keeps exempting publisher-owned projections committed between the two invocations. 233808's manual 9->5->9 restoration stops being a step an operator has to remember, and the summary line becomes honest by counting only newly declared paths.",
+ "risk": "(1) Over-exemption: a path this run's publish wrote stays exempt even if hand-edited later -- but it was already exempt at first stamp, so the union adds no new immunity, it only refuses to withdraw. (2) Union preserves pre-existing entries verbatim while the is_projection filter still guards new additions, so no verdict flips. (3) The claim can no longer shrink; no flow publishes then retracts a projection. (4) The function and test-module docstrings must be corrected in the same change or they contradict the code.",
+ "test_plan": "Two new tests: (a) stamp with the 9-projection wide porcelain, then with a narrow 2-projection one (post-commit tree), assert the record still holds all 9 and the narrow call reports no change; (b) a narrow call that adds one unseen projection returns exactly that one and the record holds 10. Plus the 7 existing assertions in the module, and the neighbouring prelease suites.",
+ "ceiling_estimate": "No perf ceiling; parity 1.0 by construction. The field is written after the renders by an offline CLI (guarded by not args.check) and read only by a post-hoc scanner over committed JSON; neither bench_gate.py:161 engine.step() nor :254 engine.generate imports or reads it.",
+ "measurements": "In-process repro on HEAD: stamp with a 9-path projection porcelain returns 9 and stores 9; stamp again for the same run id with a 2-path porcelain returns those 2 and stores 2, i.e. 7 publisher-owned paths silently withdrawn. benchmarks/results/gates/233808/no_gate.json currently declares 9 (hand-restored), matching the observed 9->5.",
+ "evidence": [
+  "scripts/prelease_publish.py:1275",
+  "scripts/prelease_publish.py:1298-1303",
+  "scripts/prelease_publish.py:1853",
+  "scripts/check_evidence.py:20115",
+  "tests/test_prelease_stamp_regenerated_artifacts.py:116",
+  "docs/RELEASE_STANDARD.md:537",
+  "benchmarks/results/gates/233808/no_gate.json"
+ ],
+ "patch_sketch": "existing = [p for p in record.get(...) if isinstance(p, str)]; added = sorted(set(projected) - set(existing)); if not added: return [], None; record[...] = sorted(set(existing) | set(projected)); write; return added, None. Docstrings say 'monotone per run id' instead of 'what is dirty now'.",
+ "red_first": "Test (a) is red on HEAD: after stamp(wide) then stamp(narrow) the record holds 2 instead of 9 and the narrow call returns 2 paths instead of ([], None) -- reproducible in-process without touching the repo. Test (b) is red too: the return value is the whole new dirty set rather than the newly-added subset. Both green after the patch, and the 7 existing assertions stay green because same-set stamping is still a no-op.",
+ "transcribed": false
+}

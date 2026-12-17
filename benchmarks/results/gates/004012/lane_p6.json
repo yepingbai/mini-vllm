@@ -1,0 +1,32 @@
+{
+ "id": "004012-p6",
+ "lane": "Benchmark methodology",
+ "verdict": "PROPOSED",
+ "hypothesis": "The 12/12 token-identical certificate is a batch-1 certificate (one prompt per generate() at benchmarks/check_accuracy.py:133-135), while the gate's b8 limb is timed on an 8-deep decode whose correctness rests on the dense KV mirror's per-row identity. Since the batched paths are exercised only at batch>1, a wrong 8-way mirror write is invisible to the certificate yet still yields index 1.0927^(1/3) = 1.0300 and PASSES. The certificate's batch shape, not the timed path, is the variable: make one generate() call carry all 12 existing case prompts and require every lane exact on its own frozen expected prefix.",
+ "single_variable": "Batch shape/composition of the accuracy certificate only: 12 sequential batch-1 generate() calls -> 1 generate() call whose batch is the 12 distinct case prompts (max_tokens = max(len(expected)), ignore_eos=True, compare the first len(expected) tokens per lane). Engine config, goldens, threads, sampling params, dtype, prefix-cache=False and the timed path held fixed.",
+ "files": [
+  "benchmarks/check_accuracy.py:133-141",
+  "benchmarks/check_accuracy.py:191",
+  "benchmarks/check_accuracy.py:196",
+  "scripts/run_gate.py:767-792",
+  "benchmarks/golden/golden.json:17"
+ ],
+ "expected_effect": "Zero effect on measured tok/s: run_gate.py executes the certificate after the timed window and only binds its payload. Net effect is validity only: the b8 gate limb acquires a token-identity certificate for the engine config the gate times, and the 'wrong 8-way mirror still passes' false-pass mode closes.",
+ "risk": "(1) 12 distinct lanes, not 8 replicas -- identical replicas would be permutable and would hide a row-swap. (2) 12 is not literally 8. (3) Short cases now run to a common max_tokens, so their tail is uncompared -- the payload must record unchecked_tail_tokens. (4) First-mismatch semantics widen from 1 lane to 12, so a pre-existing divergence could turn the row red on unmodified HEAD: that is a finding, not a regression.",
+ "test_plan": "Step 0 (green): the new certificate passes 12/12 at batch 12 on unmodified HEAD. Step 1 (red-first, scratch worktree): inject a batch>1 row roll at attention.py:338-344 or a lane-i-to-i+1 slot write at model_runner.py:653; the OLD certificate still passes on the mutated engine and the NEW one fails with a named lane. Step 2: revert and rerun green. Step 3: negative control (max_tokens -1 must report a length mismatch, not a mirror desync).",
+ "ceiling_estimate": "No perf ceiling; parity 1.0 by construction. The variable lives entirely in the post-timing certificate process (run_gate.py:767-792) and touches neither the engine nor bench_gate.py:161/:254, so the expected index is exactly the archived value for the same HEAD. This row buys a higher floor on the bar (it deletes a documented false-pass mode), never throughput.",
+ "measurements": "Certificate scope today: 12 cases (golden.json:17), each its own single-prompt generate(); engine_config recorded with enable_prefix_caching=False. False-pass arithmetic: a wrong 8-way mirror write with r_b8=1.0927 and r_b1=r_pre=1.0 computes (1.0927)^(1/3) = 1.0300. Median gate 226.3 s with 48.3% inside the window, which is why a 12-lane batch should SHORTEN the certificate rather than lengthen the gate.",
+ "evidence": [
+  "benchmarks/check_accuracy.py:133-135",
+  "benchmarks/check_accuracy.py:191",
+  "benchmarks/check_accuracy.py:196",
+  "benchmarks/golden/golden.json:17",
+  "scripts/run_gate.py:767-792",
+  "mini_vllm/layers/attention.py:338-344",
+  "mini_vllm/engine/model_runner.py:643-668",
+  "docs/RELEASE_STANDARD.md:260"
+ ],
+ "patch_sketch": "Replace the per-case loop body at check_accuracy.py:133-141 with one engine.generate(prompts, SamplingParams(temperature=0.0, max_tokens=max(budgets), ignore_eos=True)); compare each lane's first len(expected) tokens with the existing helper; add batch_size, generate_calls=1, unchecked_tail_tokens and timed_path_untouched to the payload; keep passed/agreement/invalid semantics unchanged.",
+ "red_first": "The differential experiment is the proof: on unmodified HEAD both certificates pass, so the red is attributable to the injected fault only. Mutating the mirror fast path to roll rows by one when batch>1 must leave the OLD certificate green (the b8 gate would still pass at 1.0300) and turn the NEW one red with a named case and lane. The 12 prompts are distinct, which is exactly why a roll is detectable here and not with 8 replicas.",
+ "transcribed": false
+}
