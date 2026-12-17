@@ -107,6 +107,13 @@ python benchmarks/check_accuracy.py \
 
 默认 fp32 greedy 路径必须逐 token 相同。**不接受**“文本看起来一样”代替 token 一致。
 
+证书是**批次形状矩阵**，不是 12 次 batch-1 调用：12 条冻结 prompt 一次 batch-12 调用（顺带覆盖 gate
+从不进入的 ragged/掩码分支）、三个 batch-1 锚点（保住 batch-1 `_cache_view` 分支，且锚点与 batch-12
+行互相校验）、`decode_b8` 的 8 条 prompt 各一次 batch-1 参考、以及同样 8 条的一次 batch-8 调用逐 lane
+比对——batch 8 是本 checkpoint 唯一 mirror-live 的解码宽度（8 == `mirror_seqs`，128+16 ≤ stride 160）。
+镜像腿自带 `_mirror_step` 见证并 fail-closed：计划没被提交（`mirror_not_planned`）、行数不够、
+窗口不够都算**证书失败**，不是跳过。
+
 ### 3.3 近似数值方案（量化/低精度 KV 等）
 
 必须单独提案，且满足更高门槛：
