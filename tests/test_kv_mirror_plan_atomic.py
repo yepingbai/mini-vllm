@@ -54,13 +54,74 @@ def _runner():
     return runner
 
 
-def _assert_pristine(runner, why):
-    assert runner._mirror_plan is None, why
-    assert runner._mirror_row_of == {}, why
-    assert runner._mirror_row_seq == [None] * ROWS, why
-    assert runner._mirror_filled == [0] * ROWS, why
-    assert runner._mirror_last_use == [0] * ROWS, why
-    assert runner._mirror_step == 0, why
+def _snapshot(runner):
+    """The six bookkeeping fields a plan may touch, copied as they stand."""
+    return {
+        "_mirror_plan": runner._mirror_plan,
+        "_mirror_row_of": dict(runner._mirror_row_of),
+        "_mirror_row_seq": list(runner._mirror_row_seq),
+        "_mirror_filled": list(runner._mirror_filled),
+        "_mirror_last_use": list(runner._mirror_last_use),
+        "_mirror_step": runner._mirror_step,
+    }
+
+
+def _released(before, runner):
+    """Rows the entry state bound that the runner has legitimately given back.
+
+    ``plan_kv_mirror`` releases a *finished* sequence's row (``:462``) before any
+    of its bail-outs, so that one delta is the only difference a failed plan is
+    allowed to show.  Everything else is staged in the shadow dicts and committed
+    only at the end, which is the invariant these cases pin.
+    """
+    freed = set()
+    for row, seq in enumerate(before["_mirror_row_seq"]):
+        if seq is not None and seq.is_finished and runner._mirror_row_seq[row] is None:
+            freed.add(row)
+    return freed
+
+
+def _expected_after_bail(before, freed):
+    """What the runner must look like after a bail: entry state, plus releases."""
+    row_of = dict(before["_mirror_row_of"])
+    row_seq = list(before["_mirror_row_seq"])
+    filled = list(before["_mirror_filled"])
+    for row in freed:
+        row_of.pop(row_seq[row].seq_id, None)
+        row_seq[row] = None
+        filled[row] = 0
+    return {
+        "_mirror_plan": None,
+        "_mirror_row_of": row_of,
+        "_mirror_row_seq": row_seq,
+        "_mirror_filled": filled,
+        "_mirror_last_use": list(before["_mirror_last_use"]),
+        "_mirror_step": before["_mirror_step"],
+    }
+
+
+def _assert_bail_committed_nothing(runner, before, why):
+    """A bail may clear ``_mirror_plan`` and release finished rows -- nothing else.
+
+    This replaces a set of constants that described a *virgin* runner (``{}``,
+    ``[None]*ROWS``, ``[0]*ROWS``, ``0``).  Those constants cannot express a
+    dirty start: correct code that bails after an earlier plan committed leaves
+    the committed row bound, and a rollback that wipes exactly those five fields
+    to their virgin values satisfies every constant while destroying a live
+    binding -- a false negative in the only test of the invariant.  Comparing
+    against the entry state catches both directions.
+    """
+    freed = _released(before, runner)
+    expected = _expected_after_bail(before, freed)
+    moved = []
+    for name, want in expected.items():
+        got = getattr(runner, name)
+        if got != want:
+            moved.append(f"{name}: {want!r} -> {got!r}")
+    assert not moved, (
+        f"{why}; a bail moved {len(moved)} field(s) away from the entry state "
+        f"(released rows {sorted(freed) if freed else 'none'}): " + "; ".join(moved)
+    )
 
 
 def test_a_row_that_cannot_be_rebuilt_commits_nothing():
@@ -69,11 +130,13 @@ def test_a_row_that_cannot_be_rebuilt_commits_nothing():
     # start = 8 > 0 with no paged blocks: ``_rebuild_mirror_row`` returns False
     # only after the row has been taken, bound and marked unfilled.
     seq = _Seq(0, block_table=[], cached=8, scheduled=8)
+    before = _snapshot(runner)
 
     runner.plan_kv_mirror([seq], is_prefill=True)
 
-    _assert_pristine(
+    _assert_bail_committed_nothing(
         runner,
+        before,
         "a failed rebuild left the mirror rowbound to the sequence: "
         f"_mirror_row_of={runner._mirror_row_of}, row_seq={runner._mirror_row_seq}, "
         f"step={runner._mirror_step}",
@@ -85,14 +148,86 @@ def test_a_failure_after_a_good_prefix_rolls_the_prefix_back():
     runner = _runner()
     good = _Seq(0, block_table=[], cached=0, scheduled=8)  # filled 0 == start, no rebuild
     bad = _Seq(1, block_table=[], cached=8, scheduled=8)  # rebuild impossible
+    before = _snapshot(runner)
 
     runner.plan_kv_mirror([good, bad], is_prefill=True)
 
-    _assert_pristine(
+    _assert_bail_committed_nothing(
         runner,
+        before,
         "the walked prefix survived a later failure: "
         f"_mirror_row_of={runner._mirror_row_of}, plan={runner._mirror_plan}",
     )
+
+
+def test_a_bail_after_a_committed_plan_keeps_the_committed_state():
+    """Dirty start: the entry state is not virgin, and the bail must keep it.
+
+    The old constants could only describe a fresh runner, so this shape -- a
+    plan that already committed a row, then a second call that bails -- was
+    unrepresentable even though it is the normal case in a serving loop.
+    """
+    runner = _runner()
+    kept = _Seq(0, block_table=[], cached=0, scheduled=8)
+    runner.plan_kv_mirror([kept], is_prefill=True)
+    assert runner._mirror_plan == {0: (0, 0, 8)}
+    assert runner._mirror_filled == [8, 0]
+    before = _snapshot(runner)
+
+    # ``end = 129 > stride`` bails at the top of the walk, before any row is taken.
+    too_long = _Seq(1, block_table=[], cached=0, scheduled=STRIDE + 1)
+    runner.plan_kv_mirror([too_long], is_prefill=True)
+
+    _assert_bail_committed_nothing(
+        runner,
+        before,
+        "a bail over a committed plan discarded the live binding",
+    )
+    assert runner._mirror_row_of == {0: 0}, (
+        f"the committed binding was dropped by a later bail: {runner._mirror_row_of}"
+    )
+    assert runner._mirror_row_seq[0] is kept, "the committed row was unbound by a later bail"
+    assert runner._mirror_filled == [8, 0], (
+        f"the committed filled length was rolled back by a later bail: {runner._mirror_filled}"
+    )
+    assert runner._mirror_step == 1, "the bail advanced the step counter"
+
+
+def test_a_bail_releases_only_the_finished_owners_row():
+    """Dirty start: one finished row is given back before the bail, and only it.
+
+    ``_release_finished_mirror_rows`` runs before every bail-out, so a failed
+    plan legitimately unbinds a finished sequence.  Every other field -- the
+    surviving owner's binding, its filled length, the last-use stamps and the
+    step counter -- has to come back exactly as it was found.
+    """
+    runner = _runner()
+    done = _Seq(0, block_table=[], cached=0, scheduled=8)
+    alive = _Seq(1, block_table=[], cached=0, scheduled=8)
+    runner.plan_kv_mirror([done, alive], is_prefill=True)
+    assert runner._mirror_row_of == {0: 0, 1: 1}
+    before = _snapshot(runner)
+
+    done.is_finished = True
+    too_long = _Seq(2, block_table=[], cached=0, scheduled=STRIDE + 1)
+    runner.plan_kv_mirror([too_long], is_prefill=True)
+
+    _assert_bail_committed_nothing(
+        runner,
+        before,
+        "a bail dropped a binding it was only allowed to drop for the finished owner",
+    )
+    assert runner._mirror_row_of == {1: 1}, (
+        f"the finished owner's row was not the only binding dropped: {runner._mirror_row_of}"
+    )
+    assert runner._mirror_row_seq == [None, alive], (
+        f"a live row lost its owner: {runner._mirror_row_seq}"
+    )
+    assert runner._mirror_filled == [0, 8], (
+        f"a released row kept a filled length or the survivor lost one: {runner._mirror_filled}"
+    )
+    assert runner._mirror_last_use == before["_mirror_last_use"]
+    assert runner._mirror_step == before["_mirror_step"]
 
 
 def test_a_valid_plan_still_commits_every_field():
