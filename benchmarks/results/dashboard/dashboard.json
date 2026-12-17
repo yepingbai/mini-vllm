@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-17T11:24:23+0800",
+ "generated_at": "2026-12-17T11:44:58+0800",
  "git": {
-  "branch": "bench-dev-improved-110549-agent1",
-  "head_sha": "1f834c02",
-  "head_subject": "fix(engine): generate() refuses a scheduler it does not own"
+  "branch": "bench-dev-improved-112847-agent1",
+  "head_sha": "a294dd31",
+  "head_subject": "fix(engine): add_request() refuses an engine whose exit() already ran"
  },
  "summary": {
-  "cycles": 1314,
+  "cycles": 1315,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 1.0995477010754384,
@@ -15779,6 +15779,18 @@
    "n": 1314,
    "run_id": "110549",
    "created_at": "2026-12-17T11:24:18+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 1315,
+   "run_id": "112847",
+   "created_at": "2026-12-17T11:44:53+0800",
    "decision": "rejected",
    "perf_index": 1.0,
    "cumulative": 2.8371683108159402,

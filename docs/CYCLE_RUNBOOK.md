@@ -46202,3 +46202,33 @@ if isinstance(self.dtype, str) and self.dtype.lower() == "auto":
 2. 本轮台账行在**本轮**扫描里会读成 `1 not classifiable`（它自己还没被跟踪），下一轮应当归零进 covered 一侧——和 §7.479、§7.480、§7.481、§7.482 同形。
 3. 基准脚本不受影响：`bench_gate.py` 的 warm 与 `run_case` 都在空闲调度器上调用 `generate()`，所以九文件集合里那些端到端用例照常全绿；若某天有人让 warm 在 `run_case` 之后不 `abort` 就调 `generate()`，红会出现在 warm 上而不是计时上。
 4. 若下一轮批 y3，红应该出现在「构造一个非法 device、让 `set_default_device` 之前抛」上：HEAD 会把进程默认 dtype 留在 bfloat16，直到下一次 `_load_model` 把它改回来。
+
+### 7.484 112847：`exit()` 之后不再准入（死引擎在门口就说完）
+
+**这一轮的变量**：`LLMEngine.add_request()` 是否拒收一台 `exit()` 已经跑过的引擎 —— 退出是终态，所以它在门口就说清楚 —— 还是像 HEAD 那样把请求收下、让第一次 `step()` 先扣 3 个 KV 块并把它标成 `RUNNING`，然后才在已删除的 `model_runner` 上抛一个裸 `AttributeError`。只加一处判断：`add_request()` 的第一条语句、`isinstance(prompt, str)` 之前，13 行（含注释，0 行删除，签名不变），读的是 `_exited` 这个 **已经存在** 的属性；`step()`、`exit()`、调度器、镜像、采样全部未碰。
+
+**为什么是它**：`exit()` 是不可逆的（`llm_engine.py:70` 的 `del self.model_runner`），而它设的 `_exited`（`:61` 建、`:68` 置）在整个包里只有它自己读（`:66`）——准入边界是唯一还在无视这条终态的地方。三条 lane（y1、y4、y7）各自独立走到同一扇门上，量出的损害一致，这是本轮批里最强的信号；`async_engine.py:112-123` 对 shutdown 用的就是同一形状。
+
+**红在哪**：在 `f141a44a` 的干净导出上、只把新测试文件 `tests/test_engine_admission_after_exit.py` 放进去跑，`3 failed, 1 passed in 0.37s`。三条都是行为失败，不是 import 或 helper 缺失：两处 `Failed: DID NOT RAISE RuntimeError`（死引擎上准入根本没抛），一处块记账用例看到 `1 waiting` 留在队列里；第四条（活的引擎照常准入并跑完）在 HEAD 上是绿的，它就是回归钉。补上守卫后同一个文件 `4 passed in 0.33s`，九文件集合 `67 passed, 1 warning in 5.04s`（`tests/test_benchmarks.py` 另跑 `49 passed`）。
+
+**损害的形状**（y7 的探针，与我本轮复现一致）：`exit()` 之后 `add_request()` 返回一个真实的 `Sequence`（`WAITING`、`finish_reason` 为 None），第一次 `step()` 让 `scheduler.schedule()` 先扣 3 个 KV 块（空闲 64 → 61，彼此探针的 `block_size` 不同时是 58）、`block_table` 变成 `[0,1,2]`、状态 `RUNNING`、0 个 token，然后才在 `mini_vllm/engine/llm_engine.py:151` 上炸；随后每次 `step()` 都炸在同一行，空闲块停在 61 不动，而 `generate()` 因为 §7.483 的空闲守卫被**永久**拒服务（死引擎已经不是空闲态了）。唯一能把池子要回来的是手工 `abort_request(seq_id)`；再调一次 `exit()` 什么也不改——生命周期 API 里没有任何东西会释放它。
+
+**代价**：每次被准入的请求一次 `bool` 属性读，位于 tokenization 与 `Sequence` 构造之前，decode 循环一行没变。`timeit` 20 万次量到属性读 `0.021 us`、空 lambda 基线 `0.086 us`——读数本身在测量下限之下（边际约等于 0），而一次完整的 `add_request`+`abort_request` 对是 `43.2 us`、v011 冻结的 B8 一步约 `104.7 ms`，所以守卫不到一次准入的 `0.05%`、不到一步的百万分之一。数字在 `benchmarks/results/gates/112847/timed_path_proof.json` 的 `admission_cost_us` 里。
+
+**没有跑门禁**：这不是性能轮。`no_gate.json` 记 `rejected`、`perf_index` 1.0、`acc` 空、B8 沿用 v011 的冻结值 78.7643590802359；台账行 #1315 是 `rejected`，版本仍是 v011（11 个快照）。改动只在准入处，一个活着的引擎不会命中这条判断，被准入的请求、token 与基线逐位一致，perf_index 1.0 是「按构造的平价」，不是测出来的。README 的收集数同期 5304 → 5308（A119 要求精确相等），这是本轮唯一另一处正文改动。
+
+**八个提案的去向**（原样落在 `benchmarks/results/gates/112847/lane_p1.json` … `lane_p8.json`）：
+
+- y7 批：`exit()` 之后的准入守卫。单变量、单方法、红先绿后，损害有探针数字，且计时段不相交。y1 与 y4 是同一个变量的独立第二次、第三次立案（y1：`3 failed` → `3 passed`、九文件集合 94 全绿、守卫 `0.018 us`；y4：`2 failed, 1 passed`、守卫 `0.218 us`、绿是进程内模拟而非落地），按「一轮一个变量」只取 y7 那份最完整的记录。
+- y2 是 NO-PROPOSAL，**推翻**了 brief 里那张 b8 预算表：mirror 落地后 gather 那半已经不存在（420/420 次 layer-call 里 0 次 `_gather_cached`、0 次 `_cache_view`），b8 一步 `104.7 ms` 里只剩 `5.4 ms` 的 store 加 `8.1 ms` 的 SDPA；唯一还逐位相等的候选（head-major mirror 布局）值 `0.65-0.95 ms/步`，即 r_b8 ≤ 1.009、index ≤ 1.0031，而把三种 case 的 KV 写全部抹掉也只到 1.0252。
+- y3 是 NO-PROPOSAL：线性层里最后一把逐位相等的旋钮（`rows==1` 时给 622 MB 的 head 上 8/16 panel）只值 `1.35-1.51 ms` 的 b1 步（index 1.007-1.008）；无条件上 8 panel 会把 b8 的 head 从 `16.0` 推到 `31.2 ms`。b8 真正的缺口是 `34.1 GB/s` 对同字节读墙 `61.7 GB/s`，那是 kernel 效率，任何 panel 数或布局都关不上。
+- y5 是 NO-PROPOSAL：candidate（`generate()` 的 detokenizer 表可能绑到外来或陈旧的 `seq_id`、静默吐错文本）被推翻——§7.483 的空闲守卫在准入前清空调度器，`Sequence.counter` 是进程级单调计数器、从不重置，所以重复或陈旧 key 不可达；6 个探针、30 个请求、2120 个 id、0 处不一致。唯一能逼红的形状（`trace` 回调在 generate 中途 abort）需要没有任何出货代码那样的调用方，且它丢的是一整个批，不是吐出别人的文本。
+- y6 拒（立案，不本轮）：发布出来的 gate 幂表是确定性产物的手抄第二来源，17 格里 3 格在 HEAD 上是错的（1.000 那行印 `0.003/0.000`，而 `gates/065005/gate_resolution.json` 里是 `0.0186/0.003`；两份活文档把空通过率印成 `0.185`，高 9.9 倍）。这是真红，但它是文档加读取器的活，本轮台面上是一条代码不变量——同一 commit 两个变量正是协议禁止的。
+- y8 拒（立案，不本轮）：A119 只读 README 里一处套件规模（`个测试`），第二份副本 `README.md:284`（509 个模块 / 5,253 个用例）无人看管，而树上此刻是 516 / 5,308。把同一条臂扩到 `个 test_*.py` / `个用例` 那句，会让未修的页面从 0 变 1 条 WARN；但本轮已经为收集数动了 README，同轮再加一个读取器就是第二个变量。
+
+#### F. 可证伪的预测
+
+1. 下一轮扫描时 `112847` 不应出现在 A317 的名单里（18 条 `changed_files` 覆盖 13 份产物 + 台账 + runbook + 2 个源码/测试路径 + README；九个投影由记录自述）。这条读法本身仍是 §7.483 里 y8 要收紧的地方。
+2. 本轮台账行在**本轮**扫描里会读成 `1 not classifiable`（它自己还没被跟踪），下一轮应当归零进 covered 一侧——和 §7.479 … §7.483 同形。
+3. 一个 `atexit` 注册的 `exit()` 不会让正常退出的进程变红：守卫只在 `_exited` 为真时抛，而进程退出时已经没有人再 `add_request()`；九文件集合里每个 `exit()` 调用点都在 `suite` 里，全绿。
+4. 若下一轮批 y6，红应该出现在「把 1.000 那行的 `0.0186` 抄回文档、再让读取器重算 17 个格子」上：HEAD 的文档会与 `gates/065005/gate_resolution.json` 差 3 格；若批 y8 的第二份副本，红会出现在 `README.md:284` 的模块数与 `pytest --collect-only` 的差值上（今天 7 个模块 / 51 个用例）。

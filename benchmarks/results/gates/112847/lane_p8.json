@@ -1,0 +1,40 @@
+{
+ "id": "112847-c8",
+ "lane": 8,
+ "verdict": "PROPOSED",
+ "hypothesis": "README.md states the suite's size twice: `5304 个测试` at :252 (policed by A119) and `509 个 test_*.py、5,253 个用例` at :284 (policed by nothing). Both describe the same `pytest --collect-only` collection, so A119 should read both. Measured today: 516 modules and 5,304 cases against a page that says 509 and 5,253 -- the second copy has drifted 7 modules / 51 cases and no arm can see it, while a reader of one page meets two different suite sizes.",
+ "single_variable": "A119's claim set in scripts/check_evidence.py (A119_CLAIM at :29559, the claims loop at :29608): extend the arm from the single `个测试` regex to also read the `N 个 `test_*.py`、M 个用例` sentence, comparing N with the on-disk test_*.py count and M with the collected count the arm already computes. Arm id, severity (WARN), exact-equality semantics and every other arm are unchanged.",
+ "files": [
+  "scripts/check_evidence.py:29559-29634 (A119_CLAIM regex + check_readme_test_count claims loop)",
+  "README.md:284 (sync `509 个 test_*.py、5,253 个用例` -> `516 个 test_*.py、5,304 个用例`)",
+  "tests/test_check_evidence_readme_test_count.py (one new case: second copy off -> one WARN, synced -> clean)"
+ ],
+ "expected_effect": "On today's tree the extension moves the A119 counter line from `1 claim(s), 1 matching, 0 off` to `2 claim(s), 1 matching, 1 off` and adds exactly one WARN (574 -> 575); after the one-line README correction it reads `2 claim(s), 2 matching, 0 off` and warnings return to 574 with ERRORS still 0. No verdict flips, no threshold moved, no historical artifact touched. It closes the 'policed number has an unpoliced twin' shape for the suite size, which is the last hand-typed copy of a number the scanner already knows.",
+ "risk": "It is a ratchet: every future round that adds a module or a case must update BOTH README numbers, or the arm fires on that round. A reworded sentence silently drops the claim -- the same fail-open shape A119 already has for `个测试` (a page with no count makes no claim, tests/test_check_evidence_readme_test_count.py:52), not a new one. `5,253` could in principle mean a different granularity than collection; the message must print both numbers, and the gap is 51, far outside any granularity reading. WARN-only, so the error budget is untouched.",
+ "test_plan": [
+  "python scripts/check_evidence.py -> ERRORS 0 (0 baselined, 0 new), WARNINGS 575, one new A119 line; after README:284 sync -> WARNINGS 574, `readme-test-count: 2 claim(s), 2 matching, 0 off`",
+  "python -m pytest -q tests/test_check_evidence_readme_test_count.py -> 9 existing cases stay green (their fixtures have no suite sentence, so counters stay [1,1,0]) plus the new second-copy case",
+  "python /tmp/l8_probe_a119_green.py -> reproduces [2,1,1] on HEAD README and [2,2,0] with rep == [] on the corrected page",
+  "No gate/perf run: the arm executes only at scan time and shares no code path with a timed loop"
+ ],
+ "ceiling_estimate": "One WARN per round at most -- the drift it exists to catch -- and zero ERRORs, because it only widens which README numbers A119 reads. Its real ceiling is preventive: it makes a second hand-typed copy of an already-policed number impossible to leave stale, which today covers 1 of the page's 2 suite-size statements and is already 7 modules / 51 cases wrong. It cannot see a rewording, and it repairs no archive: the historical pages stay byte-identical.",
+ "measurements": [
+  "python scripts/check_evidence.py @HEAD f141a44a clean -> `ERRORS: 0 (0 baselined, 0 new); WARNINGS: 574`; `changed-files-coverage: 138 record(s) enrolled, 107 covered, 31 under-declared, 0 not classifiable`; `readme-test-count: 1 test-count claim(s), 1 matching the collected count, 0 off` (/tmp/l8_scan_head.txt:308,268,95)",
+  "python -m pytest -q --collect-only -> `5304 tests collected in 2.35s`; find tests -name 'test_*.py' -not -path '*__pycache__*' | wc -l -> 516",
+  "grep of README.md: only :284 carries 509 / 5,253 个用例; :252 carries `5304 个测试` (= collected). Drift = 7 modules, 51 cases.",
+  "RED scan: byte copy of HEAD at /tmp/l8_tree with only this patch, python scripts/check_evidence.py -> `readme-test-count: 2 claim(s), 1 matching the collected count, 1 off`; WARNINGS 637 vs 574, per-arm diff A119 +1, A141 +61, A10 +1 (both cite /tmp/l8_tree absolute paths baked into archived JSON = copy-location artifacts), so the real tree is 574 + 1 A119 = 575",
+  "GREEN: python /tmp/l8_probe_a119_green.py imports the patched module -> HEAD README [2,1,1] with `509`/`5253` vs `516`/`5304` in the message; corrected page [2,2,0], rep == [], so the real scan returns to its 574 baseline",
+  "Regression: python -m pytest -q tests/test_check_evidence_readme_test_count.py -> `9 passed in 0.15s` on HEAD and `9 passed in 0.15s` against the patched copy; the module walk costs 665 us per scan (timeit, 50 reps)"
+ ],
+ "evidence": [
+  "scripts/check_evidence.py:29559 `A119_CLAIM = re.compile(r'(\\d[\\d,]*)\\s*个测试')` -- the only suite-size number the arm reads",
+  "scripts/check_evidence.py:29608-29634 the claims loop and its three add() calls: WARN severity, exact-equality comparison, and no branch for the `个用例` sentence",
+  "scripts/check_evidence.py:32844 `readme-test-count: N test-count claim(s) ... M matching ... K off` -- the counter surface that moves 1/1/0 -> 2/1/1 -> 2/2/0",
+  "scripts/check_evidence.py:31699 the single call site; scripts/check_evidence.py:29563-29577 the memoized `pytest --collect-only` collection the arm already owns, so the case count needs no second subprocess",
+  "README.md:252 `5304 个测试` (policed, matches collection) vs README.md:284 `509 个 test_*.py、5,253 个用例` (policed by nothing) -- one page, two copies of one fact",
+  "docs/CYCLE_RUNBOOK.md §7.483 (110549) records the drift as 509/5,253 vs 515/5,304 and files it as the cheapest open item; docs/RELEASE_STANDARD.md:355-380 §6.1 is the decision vocabulary this WARN does not touch"
+ ],
+ "patch_sketch": "A119_SUITE = re.compile(r\"(\\d[\\d,]*)\\s*个\\s*`?test_[^`\\s]*\\.py`?\\s*[、,]\\s*(\\d[\\d,]*)\\s*个用例\")  # after :29559\ndef _a119_module_count(repo):  # walk repo/tests, skip __pycache__, count test_*.py\n# end of check_readme_test_count (:29634)\nfor m_raw, c_raw in A119_SUITE.findall(text):\n    counts[0] += 1\n    if collected is None: counts[2] += 1; add(... 'will not collect'); continue\n    if int(m_raw) == _a119_module_count(repo) and int(c_raw) == collected:\n        counts[1] += 1; continue\n    counts[2] += 1; add(rep, 'docs', 'WARN', 'A119-readme-test-count', '...', readme)\n# README.md:284 -> 516 个 `test_*.py`、5,304 个用例",
+ "red_first": "RED on HEAD f141a44a with README untouched: probe prints `claims/matching/off = [2, 1, 1]` and the one WARN `README.md states 509 test modules and 5253 个用例, but the tree holds 516 test_*.py and the suite collects 5304`; full scan of a HEAD byte copy carrying only the patch reads `readme-test-count: 2 test-count claim(s), 1 matching, 1 off` (A119 0 -> 1), i.e. 575 on the real tree. GREEN after README.md:284 becomes `516 个 test_*.py、5,304 个用例`: `[2, 2, 0]`, rep == [], so the real scan returns to WARNINGS 574 / ERRORS 0.",
+ "transcribed": false
+}

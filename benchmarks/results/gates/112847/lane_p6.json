@@ -1,0 +1,36 @@
+{
+ "id": "112847-c6",
+ "lane": 6,
+ "verdict": "PROPOSED",
+ "hypothesis": "The gate's own false-accept rate - the number that justifies burning or skipping a gate - is hand-copied into live docs and disagrees with the artifact it cites. docs/RELEASE_STANDARD.md:203-217 declares benchmarks/results/gates/065005/gate_resolution.json as its evidence, yet the 1.000 row prints 0.003/0.000 where the artifact holds 0.0186/0.003; docs/SCHEDULED_CYCLE_PROMPT.md:77,180 prints 0.185. The artifact is deterministic (fixed seed), so every published cell can be checked instead of trusted: 3 of 17 cells are wrong at HEAD.",
+ "single_variable": "Bind every published P(pass)/MDE cell to its cell in benchmarks/results/gates/065005/gate_resolution.json and enforce it with one test, so the docs stop being a second data source. No threshold, no estimator, no timed path, no golden, no run_gate.py/bench_gate.py edit.",
+ "files": [
+  "docs/RELEASE_STANDARD.md:211 (two cells of the 1.000 row)",
+  "docs/SCHEDULED_CYCLE_PROMPT.md:77 and :180 (one number, two occurrences)",
+  "tests/test_gate_power_table_matches_artifact.py (new, ~45 lines, no model/network)"
+ ],
+ "expected_effect": "No perf change: perf_index is 1.000 by construction (mini_vllm/, benchmarks/golden/, gate thresholds untouched). The effect is on the decision input: under the shipped 4-round rule the null false-accept is 0.0186 (1.9%), not 0.003 (6x low) and not 0.185 (9.9x high); P(pass|1.03)=0.5014 and MDE 1.0423/1.0393 already agree with the artifact.",
+ "risk": "Doc-only, zero runtime risk. 0.59 ('真值+3%') is left out of scope on purpose: it comes from the 2.077pp-noise model at docs/CYCLE_RUNBOOK.md:44551, which has no artifact - if wanted it needs its own artifact under the same rule. benchmarks/ledger/065005.json:11 and the regenerated PERF_TREND.md:360 keep the stale 0.003 (record_ledger.py:69 refuses rewrites), so the archive stays a 0.003 site and the checker must scan live docs only. Revert = 2 doc lines + 1 test file.",
+ "test_plan": "1) new tests/test_gate_power_table_matches_artifact.py reads 1 JSON + 2 md (~0.05 s): parses the §4.2 table rows keyed by true_effect, the '零改动' sentence and the MDE sentence, asserts |printed - artifact| <= 0.0015. 2) python -m pytest -q tests/test_gate_power_table_matches_artifact.py tests/test_check_evidence_release_parameters.py tests/test_check_evidence_release_thresholds.py (~10 s). 3) No run_gate, no full suite, no model load. 4) The same test run against unpatched docs is the red-first artifact.",
+ "ceiling_estimate": "1.00000 perf_index (bookkeeping arm, zero timed-path bytes: nothing under mini_vllm/, benchmarks/golden/, or scripts/run_gate.py changes). Decision-level ceiling: removes a 6x under-statement and a 9.9x over-statement of the gate's null false-accept rate - the quantity SCHEDULED_CYCLE_PROMPT.md:77-80 uses to decide whether a gate is worth burning at all.",
+ "measurements": [
+  "python /tmp/l6/l6_mc.py (archived seed 20261203, first two pass_rate calls of gate_resolution.py) -> sigma 0.0259, p_pass_4_rounds 0.0186, p_pass_8_rounds 0.003, match_4 true, match_8 true, 1.9 s",
+  "python /tmp/l6/check_power_table.py /data/home/lucasbai/code/mini-vllm -> 'cells checked: 17; mismatched: 3', exit 1 (2 table cells + 1 prompt number)",
+  "same checker on a /tmp copy with only those 3 cells fixed -> 'cells checked: 17; mismatched: 0', exit 0 (repo not edited)",
+  "grep -rln 'null→0.003|零改动有 ~0.185|1.000（A/A） | 0.003' -> 4 sites: 2 mutable docs (both wrong), 1 already correct (CLOSED_DOORS.md:337), 1 immutable (ledger 065005:11 + generated PERF_TREND.md:360)",
+  "grep 0.003/0.185/'P(pass)' in tests/test_check_evidence_release_parameters.py and _release_thresholds.py -> 0 hits: no existing test pins these cells, so the doc edit breaks nothing"
+ ],
+ "evidence": [
+  "benchmarks/results/gates/065005/gate_resolution.json:34-36 - true_effect 1.0 row: p_pass_4_rounds 0.0186, p_pass_8_rounds 0.003",
+  "benchmarks/results/gates/065005/gate_resolution.py:25 - random.seed(20261203): the table is a deterministic function of archived A/A data, so cells are re-derivable, not trustable",
+  "docs/RELEASE_STANDARD.md:211 - '| 1.000（A/A） | 0.003 | 0.000 |': 0.003 is the artifact's 8-round cell, 0.000 exists in no cell",
+  "docs/CLOSED_DOORS.md:337 - already carries the right value ('真实效应 1.000 时 P(pass)=**0.0186**（4 轮…；8 轮那一列才是 0.003…低估噪声风险 6 倍）'), so RELEASE_STANDARD is a stale second copy",
+  "docs/SCHEDULED_CYCLE_PROMPT.md:77 and :180 - '零改动有 ~0.185' / '零改动通过率 ~0.185': 9.9x the artifact's 0.0186, equal to no artifact cell",
+  "benchmarks/ledger/065005.json:11 - reason prose 'null→0.003'; record_ledger.py:69 'ledger entries are immutable', so the checker is scoped to live docs by construction",
+  "docs/RELEASE_STANDARD.md:203-217 - the paragraph itself names gate_resolution.json as its evidence, i.e. the table is declared a copy, not an independent estimate",
+  "benchmarks/results/gates/065005/gate_resolution.py:29-32 - shipped rule 'median(round perf_index) > 1.0 AND perf_index >= 1.03', identical to run_gate.py:446 and :421, so the artifact models the real decision"
+ ],
+ "patch_sketch": "1) docs/RELEASE_STANDARD.md:211 '| 1.000（A/A） | 0.003 | 0.000 |' -> '| 1.000（A/A） | 0.019 | 0.003 |'. 2) docs/SCHEDULED_CYCLE_PROMPT.md:77 and :180 '~0.185' -> '~0.019'（并写明出处 065005/gate_resolution.json）. 3) new tests/test_gate_power_table_matches_artifact.py: re.search the '| 真实效应 |' table + '零改动' + 'MDE = ' sentences, key rows by float(true_effect), assert abs(printed - artifact) <= 0.0015 over 17 cells, and fail with the file:line plus both numbers. 4) Do not touch benchmarks/ledger/065005.json or PERF_TREND.md (immutable/generated). Nothing under mini_vllm/, benchmarks/golden/, or run_gate.py changes.",
+ "red_first": "RED on HEAD, repo untouched: python /tmp/l6/check_power_table.py <repo> -> 'cells checked: 17; mismatched: 3' + 'RELEASE_STANDARD §4.2 table effect=1.000 col=4: printed 0.003 != artifact 0.0186 (delta 0.0156)' + 'col=8: printed 0.000 != artifact 0.003 (delta 0.0030)' + 'SCHEDULED_CYCLE_PROMPT: 零改动 printed 0.185 != artifact 0.0186 (delta 0.1664, 9.9x)'; exit 1. GREEN on a /tmp copy with only those 3 cells fixed: 'cells checked: 17; mismatched: 0'; exit 0. Arbiter re-derived independently: /tmp/l6/l6_mc.py reproduces 0.0186/0.003 in 1.9 s from seed 20261203.",
+ "transcribed": false
+}
