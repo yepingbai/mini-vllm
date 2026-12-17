@@ -534,6 +534,6 @@ artifact 的判定正则只认 `passed` / `rejected`（`scripts/check_evidence.p
 - `benchmarks/ledger/<run_id>.json`；
 - `docs/CYCLE_RUNBOOK.md`（本轮新增的 `§7.xxx` 小节）。
 
-发布器重写的那批投影（`gate_registry.json`、`GATE_REGISTRY.md`、`PERF_TREND.md`、`figs/*`、`dashboard/*`、`versions/vNNN/*`）**不必**列：A317 的 `regenerated_artifacts_by_publish` 会把它们排除。但排除是**免罪**，不是**许可省略**——列上也合法，漏了也不会因此变红；真正会被记的是自己写的 ledger 行、自己的产物目录和自己的 runbook 小节。
+发布器重写的那批投影（`gate_registry.json`、`GATE_REGISTRY.md`、`PERF_TREND.md`、`figs/*`、`dashboard/*`、`versions/vNNN/*`）**要么列进 `changed_files`，要么把它们的路径写进记录自己的 `regenerated_artifacts_by_publish`**。A317 的豁免读的是**记录自己声明的那个字段**（`scripts/check_evidence.py:19963`），不是一张全局面名单：`085005` 只写了 16 条 `changed_files`、又没有 `regenerated_artifacts_by_publish`，于是下一轮扫描照样报它 9 条（`GATE_REGISTRY.md`、`PERF_TREND.md`、`dashboard/` 六份、`figs/perf_trend.svg`）。「免罪」是声明出来的，不是默认的；`091920` 起这一批路径直接写进 `changed_files`，最省事也最不容易读错。
 
 这条名单是在不知道合并 sha 的情况下写的，这是本轮记账顺序决定的（ledger 先于 publish，publish 先于产物提交），不是可以靠「回头再补」解决的：ledger 是只追加的，`record_ledger.py` 拒绝重写已有行。所以只有「预先声明」这一条路，A317 会在下一轮扫描时告诉你有没有做到。

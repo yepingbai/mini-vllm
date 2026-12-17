@@ -467,6 +467,50 @@ def citation_identity_mismatch(comparison, comparison_path, run_id):
     return None
 
 
+def changed_files_gaps(comparison, run_id: str) -> str | None:
+    """Refuse a ``changed_files`` that omits the paths this round always ships.
+
+    The list is written *before* the artifacts commit exists, so the honest way
+    to fill it is to declare what the round will ship: its own
+    ``gates/<run_id>/`` artifacts, its own ``benchmarks/ledger/<run_id>.json``
+    and the runbook section it appends.  The archive shows what happens when it
+    is read as "the code I edited" instead: ``gates/083433`` declared 4 paths
+    and shipped 27, ``gates/084039`` the same, and A317 reported 23 absent
+    paths one cycle later -- after the row was already immutable.
+
+    ``RELEASE_STANDARD.md`` §10.1 states the rule; this is the writer's half of
+    it, so the omission is refused while it can still be fixed.  Only three
+    names are required, all of them guaranteed by the runbook's own accounting
+    order:
+
+    * ``benchmarks/ledger/<run_id>.json`` -- the row being written;
+    * at least one ``benchmarks/results/gates/<run_id>/`` path -- the artifact
+      this comparison was copied from (``pytest.json`` is required by A7 too);
+    * ``docs/CYCLE_RUNBOOK.md`` -- the section every cycle appends.
+
+    A comparison that states no list at all is not judged here: ``changed_files``
+    is required of a *gate record* (A3), not of the ``comparison.json`` that a
+    gated round passes as ``--comparison``, and inventing a refusal for those
+    would make the recorder refuse shapes the archive has always accepted.
+    """
+    declared = comparison.get("changed_files")
+    if not isinstance(declared, list):
+        return None
+    names = {str(item) for item in declared}
+    gate_prefix = "benchmarks/results/gates/%s/" % run_id
+    missing = [path for path in ("benchmarks/ledger/%s.json" % run_id,
+                                 "docs/CYCLE_RUNBOOK.md") if path not in names]
+    if not any(name.startswith(gate_prefix) for name in names):
+        missing.insert(0, gate_prefix + "<artifact>.json")
+    if not missing:
+        return None
+    return (
+        "error: comparison changed_files omits %s; the list is written before the "
+        "artifacts commit, so it must declare what the round ships (its own gate "
+        "artifacts, its own ledger row and the runbook section), not only the code "
+        "it edited -- see RELEASE_STANDARD.md 10.1" % ", ".join(missing))
+
+
 def load_comparison(path):
     """Read the comparison this row will copy verbatim, or refuse in one line.
 
@@ -566,6 +610,9 @@ def main() -> None:
     branch_mismatch = branch_identity_mismatch(comparison, args.branch)
     if branch_mismatch:
         raise SystemExit(branch_mismatch)
+    declared_gaps = changed_files_gaps(comparison, args.run_id)
+    if declared_gaps:
+        raise SystemExit(declared_gaps)
     # Store the branch the comparison timed, not the whitespace around the flag
     # (see branch_identity_mismatch); the row must state the value it was
     # compared on, or the two fields can disagree again.
