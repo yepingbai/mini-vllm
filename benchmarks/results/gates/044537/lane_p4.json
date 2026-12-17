@@ -1,0 +1,16 @@
+{
+ "schema_version": 1,
+ "run_id": "044537",
+ "branch": "bench-dev-improved-044537-agent1",
+ "base_sha": "48e5223502247d9e6eee273b6d3e8a601201bc0e",
+ "lane": 4,
+ "proposal_id": "044537-r4",
+ "verdict": "rejected",
+ "hypothesis": "Two per-layer int32->int64 index casts are hoistable out of the decode loop.",
+ "evidence": "attention.py:75 (slot_mapping, 28 casts/step at both b1 and b8) and attention.py:98 (mirror_index, 28 casts/step at b8 only). Hoisting both is 0.1786 ms/step on b8.",
+ "perf_index_upper_bound": 1.0011,
+ "why": "0.1786 ms of 101.57 ms is r_b8 = 1.00176 -> perf_index 1.0011, 40x under the MDE. Real and clean, but not a gate the bar can clear; carried as a by-product candidate for a round that already rewrites prepare_decode.",
+ "files": [
+  "mini_vllm/attention.py"
+ ]
+}

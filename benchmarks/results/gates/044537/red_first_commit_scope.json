@@ -1,0 +1,54 @@
+{
+ "schema_version": 1,
+ "run_id": "044537",
+ "proposal_id": "044537-r8",
+ "artifact": "benchmarks/results/gates/044537/red_first_commit_scope.json",
+ "test_file": "tests/test_prelease_publish_commit_scope.py",
+ "base_sha": "48e5223502247d9e6eee273b6d3e8a601201bc0e",
+ "shape": "The test file was written first and run against two mutants of the same production file, then against the final implementation. Old code is the base tree; new code is the round's change; the tests are identical in all three runs (36 tests).",
+ "red_first": [
+  {
+   "mutant": "m1",
+   "what": "scripts/prelease_publish.py: is_derived_artifact accepts run_id and ignores it ('if False and path.startswith(GATE_ROOT)' guards the new branch) -- the exact shape of 'the flag was plumbed but the boundary was not moved'.",
+   "result": "exit 1, 2 failed, 34 passed: test_a_foreign_gate_directory_is_not_owned_when_the_run_is_named (assert [] == ['benchmarks/results/gates/999999/summary.json']) and test_main_scopes_the_sweep_to_the_run_named_on_the_command_line ('--commit: 2 dirty path(s)' absent; the run listed 3).",
+   "tail": [
+    "=========================== short test summary info ============================",
+    "FAILED tests/test_prelease_publish_commit_scope.py::test_a_foreign_gate_directory_is_not_owned_when_the_run_is_named",
+    "FAILED tests/test_prelease_publish_commit_scope.py::test_main_scopes_the_sweep_to_the_run_named_on_the_command_line",
+    "2 failed, 34 passed in 1.41s"
+   ]
+  },
+  {
+   "mutant": "m2",
+   "what": "scripts/prelease_publish.py: the new branch compares the wrong component ('parts[-1] == run_id', i.e. the filename instead of the run directory) -- a one-token error inside the new code.",
+   "result": "exit 1, 3 failed, 33 passed: the wrong-component version refuses the cycle's own gate path (test_a_rendered_artifact_is_owned[...-202002], test_a_foreign_gate_directory_is_not_owned_when_the_run_is_named, test_main_scopes_the_sweep_to_the_run_named_on_the_command_line).",
+   "tail": [
+    "=========================== short test summary info ============================",
+    "FAILED tests/test_prelease_publish_commit_scope.py::test_a_rendered_artifact_is_owned[benchmarks/results/gates/202002/no_gate.json-202002]",
+    "FAILED tests/test_prelease_publish_commit_scope.py::test_a_foreign_gate_directory_is_not_owned_when_the_run_is_named",
+    "FAILED tests/test_prelease_publish_commit_scope.py::test_main_scopes_the_sweep_to_the_run_named_on_the_command_line",
+    "3 failed, 33 passed in 1.37s"
+   ]
+  }
+ ],
+ "green_after": {
+  "result": "36 passed in 1.42s",
+  "note": "same file, same command, production file restored byte-for-byte from the copy taken before m1 was applied (cp /tmp/gate044537_stage/pp_full.py scripts/prelease_publish.py)."
+ },
+ "negative_control": {
+  "what": "run_id omitted -- the verdict every pre-existing caller gets, including publication_owned -> source_drift_problem.",
+  "result": "commit_sweep_violations(foreign + own + RESULTS.md + make_trend.py) == ['benchmarks/make_trend.py'], byte-identical to the base tree."
+ },
+ "sign_opposite_control": {
+  "what": "run_id='999999' on the same string.",
+  "result": "['benchmarks/make_trend.py', 'benchmarks/results/gates/044537/no_gate.json'] -- the two runs' verdicts are exact mirrors, which is what 'ownership is scoped by run' means."
+ },
+ "live_proof": {
+  "command": "python /tmp/gate044537_stage/live_proof.py (imports the real module from the cycle tree)",
+  "transcript": "porcelain: '?? benchmarks/results/gates/999999/summary.json\\n M benchmarks/results/gates/044537/no_gate.json\\n M benchmarks/results/RESULTS.md\\n M benchmarks/make_trend.py\\n'\n  run_id=None     -> ['benchmarks/make_trend.py']\n  run_id='044537' -> ['benchmarks/make_trend.py', 'benchmarks/results/gates/999999/summary.json']\n  run_id='999999' -> ['benchmarks/make_trend.py', 'benchmarks/results/gates/044537/no_gate.json']\n\nreal git status --porcelain of the cycle tree: ' M scripts/prelease_publish.py\\n M tests/test_prelease_publish_commit_scope.py\\n'\n  run_id=None     -> ['scripts/prelease_publish.py', 'tests/test_prelease_publish_commit_scope.py']\n  run_id='044537' -> ['scripts/prelease_publish.py', 'tests/test_prelease_publish_commit_scope.py']\n\npublication_owned('benchmarks/results/gates/999999/summary.json') = True\n"
+ },
+ "regressions_watched": [
+  "tests/test_prelease_publish_run_tree.py -- guard 0b (--run-id must have its own ledger row) is upstream of the sweep and untouched; the new test monkeypatches unrecorded_run only, so the guard keeps its own coverage.",
+  "tests/test_prelease_publish_commit_scope.py::test_main_refuses_before_staging_a_foreign_path runs with no --run-id and still gets the pre-fix verdict."
+ ]
+}

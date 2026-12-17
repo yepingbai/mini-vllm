@@ -1,0 +1,17 @@
+{
+ "schema_version": 1,
+ "run_id": "044537",
+ "branch": "bench-dev-improved-044537-agent1",
+ "base_sha": "48e5223502247d9e6eee273b6d3e8a601201bc0e",
+ "lane": 6,
+ "proposal_id": "044537-r6",
+ "verdict": "rejected",
+ "hypothesis": "The gate's own estimator is the cheapest way to clear the bar: score candidates on the per-round geomean already archived at run_gate.py:714-719 instead of the pooled ratio-of-medians at :404-418, cutting A/A sd from 2.60pp to 1.90pp.",
+ "evidence": "Archive replay: 3 of 71 filed gates flip verdict (111224 1.0316->1.0245, 210135 1.0311->1.0096, 170725 1.0278->1.0311).",
+ "perf_index_upper_bound": 1.0,
+ "why": "A real measurement-quality defect (the pooled ratio-of-medians throws away the per-round pairing the gate already computes) but not admissible as this round's one variable: it needs a new per-row `estimator` field plus a lockstep change in check_evidence.py:548-556/705-712 (A11), so the round would carry two edits, and the flips it buys move in both directions. Carried as debt with the replay already computed.",
+ "files": [
+  "scripts/run_gate.py",
+  "scripts/check_evidence.py"
+ ]
+}

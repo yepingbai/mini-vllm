@@ -1,0 +1,16 @@
+{
+ "schema_version": 1,
+ "run_id": "044537",
+ "branch": "bench-dev-improved-044537-agent1",
+ "base_sha": "48e5223502247d9e6eee273b6d3e8a601201bc0e",
+ "lane": 2,
+ "proposal_id": "044537-r2",
+ "verdict": "rejected",
+ "hypothesis": "A different attention/KV layout removes a meaningful slice of the b8 decode step.",
+ "evidence": "b8 attention+KV mass is fully accounted for: SDPA 5.11 ms + paged store 5.33 ms + mirror append 2.643 ms = 13.083 ms. The best open item is a prefill-only re-layout at attention.py:255.",
+ "perf_index_upper_bound": 1.0013,
+ "why": "The strongest legal candidate, a prefill-only re-layout, is bounded at 1.0013; 5.11 ms of the 13.083 ms is unavoidable SDPA compute and 5.33 ms is the mandatory paged scatter. Nothing here reaches the 1.0423 4-round MDE, let alone 1.03.",
+ "files": [
+  "mini_vllm/attention.py"
+ ]
+}

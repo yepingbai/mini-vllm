@@ -1,0 +1,17 @@
+{
+ "schema_version": 1,
+ "run_id": "044537",
+ "branch": "bench-dev-improved-044537-agent1",
+ "base_sha": "48e5223502247d9e6eee273b6d3e8a601201bc0e",
+ "lane": 8,
+ "proposal_id": "044537-r8",
+ "verdict": "PROPOSED",
+ "hypothesis": "The publish sweep's owned set is not scoped by run: is_derived_artifact owns all of benchmarks/results/, so `git add -A benchmarks` would adopt another cycle's in-progress gates/<other_run_id>/ evidence into this cycle's publish commit.",
+ "evidence": "Live, on the round's base tree: commit_sweep_violations('?? benchmarks/results/gates/023039/summary.json\\n M benchmarks/results/RESULTS.md\\n M benchmarks/make_trend.py\\n') returns only ['benchmarks/make_trend.py'] -- the foreign gate dir is silently owned. With the fix's run_id the same string returns the foreign path.",
+ "perf_index_upper_bound": null,
+ "why": "Publish tooling: no module under mini_vllm/ imports scripts/prelease_publish.py (grep -rn prelease_publish mini_vllm/ = 0 hits), and the sweep runs after the timed window, so the change cannot move perf_index. It is the round's one variable because it is the only filed proposal that is a live defect with a red-first proof available on this tree.",
+ "files": [
+  "scripts/prelease_publish.py",
+  "tests/test_prelease_publish_commit_scope.py"
+ ]
+}

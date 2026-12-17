@@ -1,0 +1,29 @@
+{
+ "schema_version": 1,
+ "run_id": "044537",
+ "claim": "The timed region of the gate executes none of this round's changed bytecode.",
+ "method": "import-graph and call-site inspection, not a timing claim",
+ "changed_product_files": [],
+ "changed_test_files": [
+  "tests/test_prelease_publish_commit_scope.py"
+ ],
+ "changed_tooling_files": [
+  "scripts/prelease_publish.py"
+ ],
+ "facts": [
+  "The round's only non-test change is scripts/prelease_publish.py: the ownership predicate is_derived_artifact (now taking an optional run_id), the sweep helper commit_sweep_violations that forwards it, and the --commit call site that passes args.run_id.",
+  "Nothing on the timed path can import it. grep -rn '^\\s*(import|from) .*prelease_publish' over every .py outside tests/ returns exactly one hit, benchmarks/results/gates/012114/lane-g/probe_pin.py -- an archived lane probe (evidence, never imported by the tool or the harness). No module under mini_vllm/ mentions the name at all (grep -rn prelease_publish mini_vllm/ = 0 hits).",
+  "benchmarks/bench_gate.py drives the measured loop itself: it imports mini_vllm (LLMEngine, SamplingParams) at :66 and calls engine.step() at :159 inside the timed window; there is no reference to the publisher anywhere in it.",
+  "The three benchmarks/ files that mention prelease_publish do so in prose only -- make_dashboard.py:730 (an HTML hint string), make_report.py:435 and make_trend.py:93 (comments) -- none imports it, and none is executed inside the timed window.",
+  "scripts/run_gate.py is untouched this round: git diff --name-status 48e52235..HEAD lists only scripts/prelease_publish.py (modified) and tests/test_prelease_publish_commit_scope.py (modified). No engine, runner, kernel, scheduler, sampler, tokenizer or gate-driver bytecode moved.",
+  "The changed code runs after the timed window in every real use: the sweep sits in the --commit block of main(), which is reached only after the gate has been run, recorded and checked (scripts/prelease_publish.py:1981-2000).",
+  "Therefore a gate on this branch would compare identical timed bytecode to its baseline and could only report the instrument's noise (this round's r6: 4-round MDE 1.0423 against a 1.03 bar; 7 of 71 archived gates cleared 1.03 and every one died on CV), which is why the cycle is recorded as a no_gate sentinel row with the index pinned at the parity value 1.0 (NOT MEASURED: no comparison ran)."
+ ],
+ "measured_effect_outside_the_gate": {
+  "what_changed": "the set of dirty paths a publish commit is allowed to sweep",
+  "old_semantics": "is_derived_artifact owned every path under benchmarks/results/, so 'git add -A benchmarks' would adopt a foreign cycle's in-progress benchmarks/results/gates/<other_run_id>/ into this cycle's publish commit -- the same shape as run 209999's source sweep, one directory down. Measured on the base tree: commit_sweep_violations('?? benchmarks/results/gates/023039/summary.json\\n M benchmarks/results/RESULTS.md\\n M benchmarks/make_trend.py\\n') == ['benchmarks/make_trend.py'], i.e. the foreign gate directory was silently owned.",
+  "new_semantics": "with a run named, gates/<run_id>/ is owned and gates/<other>/ is refused with exit 3 and the path printed; with no run named (the default for every pre-existing caller, including publication_owned -> source_drift_problem) the verdict is byte-identical to today.",
+  "real_artifact_it_applies_to": "every cycle's publish commit, including this one: the round's own publish commit ships benchmarks/results/gates/044537/ and must keep doing so, which the fix guarantees because the run always names itself.",
+  "why_red_first_and_not_a_repair": "the base tree is green, so the red must be attributable to the injected mutation only: the differential (mutant red / final green on the same test file) is the evidence that the new branch has teeth, and the sign-opposite control (run_id='999999') is the evidence that the test is not satisfied by any change at all."
+ }
+}

@@ -1,0 +1,25 @@
+{
+ "passed": 5384,
+ "failed": 0,
+ "errors": 0,
+ "skipped": 0,
+ "xfailed": 1,
+ "baseline": 5366,
+ "raw": "5384 passed, 1 xfailed, 1 warning in 1586.49s (0:26:26)",
+ "command": "python -m pytest -q -p no:cacheprovider",
+ "new_tests": [],
+ "note": "full suite on branch bench-dev-improved-044537-agent1 at the base commit 48e5223502247d9e6eee273b6d3e8a601201bc0e with the change in the working tree, taken before the gate directory and the ledger row existed (no_gate.json cites benchmarks/ledger/044537.json and pytest.json, so A6/A7 cannot see the tree green until both are written; writing them needs these numbers -- the suite is taken first, records after). 5384 passed + 1 xfailed = 5385 collected against a 5367-collected baseline (5366 passed + the same 1 xfailed), i.e. 18 new tests, all inside the existing tests/test_prelease_publish_commit_scope.py: 525 test_*.py before and after, so new_tests is empty on purpose (no new module). Exit 0. The two archive modules were re-run on the final tree after the recording commit.",
+ "delta": 18,
+ "suite": [
+  "tests/"
+ ],
+ "whole_suite": true,
+ "published": {
+  "final_head": "4cdfc6e56aa1f121dc9e00cde771f7bcf5a3680a",
+  "final_tree": "032b6feb5aa8e7c738141fa79c017ce41fa721c8",
+  "refs_containing": [
+   "refs/heads/bench-dev-improved-044537-agent1"
+  ],
+  "contract": "run-tree-sha/1"
+ }
+}

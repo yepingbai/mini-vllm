@@ -1,0 +1,16 @@
+{
+ "schema_version": 1,
+ "run_id": "044537",
+ "branch": "bench-dev-improved-044537-agent1",
+ "base_sha": "48e5223502247d9e6eee273b6d3e8a601201bc0e",
+ "lane": 3,
+ "proposal_id": "044537-r3",
+ "verdict": "rejected",
+ "hypothesis": "Retuning the BLAS panel count moves the M=8 sgemm gap.",
+ "evidence": "_BMM_PANELS 8->64 scoped to rows==8 measures 1.0228; _BMM_PANELS_LARGE 4->2 is pinned at 1.02857 and is sign-opposite on rows=8.",
+ "perf_index_upper_bound": 1.02857,
+ "why": "Both arms are below the 1.0423 MDE and the 8->64 arm carries a bit-exactness caveat (a different panel count is a different summation order, so token identity would have to be re-certified per shape). The sign-opposite arm is decisive evidence that this knob is noise-shaped, not gap-shaped.",
+ "files": [
+  "mini_vllm/linear.py"
+ ]
+}

@@ -1,0 +1,88 @@
+{
+ "schema_version": 1,
+ "cycle": "044537",
+ "run_id": "044537",
+ "agent": "agent1",
+ "base_sha": "48e5223502247d9e6eee273b6d3e8a601201bc0e",
+ "branch": "bench-dev-improved-044537-agent1",
+ "filed": [
+  "044537-r1",
+  "044537-r2",
+  "044537-r3",
+  "044537-r4",
+  "044537-r5",
+  "044537-r6",
+  "044537-r7",
+  "044537-r8"
+ ],
+ "lane_count": 8,
+ "tl_approval": "APPROVED:044537-r8",
+ "one_variable": "The publish sweep's ownership predicate and nothing else: is_derived_artifact(path) becomes is_derived_artifact(path, run_id=None) with one new branch that scopes benchmarks/results/gates/ to the named run, commit_sweep_violations forwards it, and the --commit call site passes args.run_id; every other derived root, the stage set, the refusal text, the git commands and every timed code path are held fixed.",
+ "approved": {
+  "id": "044537-r8",
+  "approval": "APPROVED:044537-r8",
+  "landed": {
+   "files": [
+    "scripts/prelease_publish.py",
+    "tests/test_prelease_publish_commit_scope.py"
+   ]
+  },
+  "why": "Seven lanes closed on arithmetic they measured, six of them at or under 1.0228 and the best under 1.02857 -- all 1.7x-40x under the 4-round MDE 1.0423 -- so every real-code candidate would have spent the round's one variable on a null gate. r6 is a genuine measurement defect but needs a second edit (a per-row `estimator` field plus a lockstep A11 change in check_evidence.py) and its three archive flips point both ways, so it is not single-variable work. r7 found no live defect. r8 is the one lane that filed a defect which is live *on this base tree*, provable by a red-first diff, invisible to the timed region (nothing under mini_vllm/ imports the publisher; grep -rn prelease_publish mini_vllm/ = 0), and it is the carried debt 023039-r8 named with a concrete first step -- so landing it converts the last two rounds' only carried tooling defect into a closed one at exactly zero risk to perf_index."
+ },
+ "rejected": [
+  {
+   "id": "044537-r1",
+   "why": "Measured ceiling: the block-table rebuild is 0.0125 ms/step and the whole remaining host tail is 0.504 ms, so deleting 100% of it is perf_index 1.004326 against the 1.03 bar. Structurally gate-inert."
+  },
+  {
+   "id": "044537-r2",
+   "why": "b8's entire attention+KV mass is 13.083 ms (SDPA 5.11 + paged store 5.33 + mirror append 2.643); the best open item, a prefill-only re-layout at attention.py:255, is bounded at 1.0013. Nothing legal reaches the MDE."
+  },
+  {
+   "id": "044537-r3",
+   "why": "Panel count is noise-shaped, not gap-shaped: 8->64 scoped to rows==8 is 1.0228 with a bit-exactness caveat, and 4->2 is 1.02857 and sign-opposite on rows=8. Both under the 1.0423 MDE."
+  },
+  {
+   "id": "044537-r4",
+   "why": "Hoisting the two per-layer int32->int64 casts (attention.py:75 slot_mapping, :98 mirror_index) is 0.1786 ms/step on b8 -> 1.0011, 40x under the MDE. Land as a by-product of a round that already rewrites prepare_decode; do not burn a gate."
+  },
+  {
+   "id": "044537-r5",
+   "why": "The sampler scrub is 1.00046, below the instrument's own A/A sd (1.75pp pooled, 5.07pp on b8) and 90x under the MDE."
+  },
+  {
+   "id": "044537-r6",
+   "why": "Real measurement defect, inadmissible as one variable: it needs a per-row `estimator` field AND a lockstep change in check_evidence.py:548-556/705-712, and its three archive flips (111224 1.0316->1.0245, 210135 1.0311->1.0096, 170725 1.0278->1.0311) move in both directions. Carried as debt with the replay already computed."
+  },
+  {
+   "id": "044537-r7",
+   "why": "No live defect could be confirmed. The surviving pin -- mirror_witness proves '>= max_new plans committed' rather than per-step liveness, and MIRROR_MAX_NEW comes from max(case_budgets) rather than the timed decode_b8 spec -- is a certificate-strength gap, softer than the batch-shape defect 023039 closed."
+  },
+  {
+   "id": "044537-r8",
+   "why": "approved -- see approved.why"
+  }
+ ],
+ "reject_notes": {
+  "carried_debt": [
+   {
+    "id": "044537-r6",
+    "priority": 1,
+    "blocker": "estimator swap needs two edits (run_gate.py + check_evidence.py A11), so it cannot be one variable, and its archive flips point both ways.",
+    "next_round_first_step": "Add an `estimator` field to every new ledger row recording which statistic produced the index, make check_evidence A11 accept both spellings for archived rows, and only then switch the bar to the per-round geomean at run_gate.py:714-719 -- with the 71-row replay re-run as the acceptance test."
+   },
+   {
+    "id": "044537-r7",
+    "priority": 2,
+    "blocker": "the witness certifies plan commitment, not per-step mirror liveness, and its budget comes from max(case_budgets).",
+    "next_round_first_step": "Derive MIRROR_MAX_NEW from the timed decode_b8 case spec and assert planned_steps == max_new exactly on that limb."
+   },
+   {
+    "id": "044537-r4",
+    "priority": 3,
+    "blocker": "0.1786 ms/step -> 1.0011, 40x under the MDE.",
+    "next_round_first_step": "Fold into a round that already rewrites prepare_decode; never its own gate."
+   }
+  ]
+ }
+}

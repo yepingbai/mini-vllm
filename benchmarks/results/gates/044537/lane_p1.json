@@ -1,0 +1,16 @@
+{
+ "schema_version": 1,
+ "run_id": "044537",
+ "branch": "bench-dev-improved-044537-agent1",
+ "base_sha": "48e5223502247d9e6eee273b6d3e8a601201bc0e",
+ "lane": 1,
+ "proposal_id": "044537-r1",
+ "verdict": "rejected",
+ "hypothesis": "The per-step block-table rebuild and the rest of the host-side scheduling tail are still worth a gate.",
+ "evidence": "Instrumented a b8 step: the block-table rebuild is 0.0125 ms/step; the entire remaining host tail after it is 0.504 ms/step.",
+ "perf_index_upper_bound": 1.004326,
+ "why": "Deleting 100% of the whole tail is 0.504 ms of 101.57 ms, i.e. r_b8 = 1.00499 and perf_index 1.004326 against the 1.092727 product the 1.03 bar needs. Structurally gate-inert: the lane has no reachable 1.03.",
+ "files": [
+  "mini_vllm/block_manager.py"
+ ]
+}

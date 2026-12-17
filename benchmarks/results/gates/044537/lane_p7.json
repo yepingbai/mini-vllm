@@ -1,0 +1,16 @@
+{
+ "schema_version": 1,
+ "run_id": "044537",
+ "branch": "bench-dev-improved-044537-agent1",
+ "base_sha": "48e5223502247d9e6eee273b6d3e8a601201bc0e",
+ "lane": 7,
+ "proposal_id": "044537-r7",
+ "verdict": "no_live_defect",
+ "hypothesis": "A correctness defect is live in the mirror/block lifecycle.",
+ "evidence": "No live defect found. The surviving hard pin is the witness itself: mirror_witness proves '>= max_new plans committed' rather than per-step mirror liveness, and MIRROR_MAX_NEW is derived from max(case_budgets) rather than from the timed decode_b8 spec.",
+ "perf_index_upper_bound": null,
+ "why": "Nothing found touches the hot loops, so no plausible >= 1.03 path exists in this lane. The witness gap is a certificate-strength issue, softer than the batch-shape defect the 023039 round closed and not a timed-path defect.",
+ "files": [
+  "benchmarks/accuracy_lanes.py"
+ ]
+}

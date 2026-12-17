@@ -1,0 +1,16 @@
+{
+ "schema_version": 1,
+ "run_id": "044537",
+ "branch": "bench-dev-improved-044537-agent1",
+ "base_sha": "48e5223502247d9e6eee273b6d3e8a601201bc0e",
+ "lane": 5,
+ "proposal_id": "044537-r5",
+ "verdict": "rejected",
+ "hypothesis": "The sampler's nan_to_num scrub is removable from the timed path.",
+ "evidence": "The scrub at sampler.py:204-206 can be skipped whenever all row maxima are finite: 1.00046.",
+ "perf_index_upper_bound": 1.00046,
+ "why": "Below the instrument: 1.00046 cannot survive the A/A sd (1.75pp pooled, B8 limb 5.07pp) and is 90x under the MDE.",
+ "files": [
+  "mini_vllm/sampler.py"
+ ]
+}

@@ -1,0 +1,49 @@
+{
+  "schema_version": 1,
+  "run_id": "044537",
+  "created_at": "2026-12-18T05:26:48+0800",
+  "branch": "bench-dev-improved-044537-agent1",
+  "proposal_id": "044537-r8",
+  "agent": "agent1",
+  "tl_approval": "APPROVED:044537-r8",
+  "tl_signoff": "REJECTED",
+  "decision": "rejected",
+  "reason": "no_gate parity round: the approved variable is the publish sweep's run_id-scoped ownership predicate (scripts/prelease_publish.py), which no module under mini_vllm/ imports and which is reached only after the timed window, so no comparison was run and perf_index is the parity value 1.0",
+  "notes": "see benchmarks/results/gates/044537/no_gate.json and timed_path_proof.json",
+  "kind": "no_gate",
+  "config": null,
+  "provenance": null,
+  "rounds": null,
+  "model": {
+    "path": null,
+    "sha256": null
+  },
+  "gate_artifact": "benchmarks/results/gates/044537/no_gate.json",
+  "perf_index": 1.0,
+  "candidate": null,
+  "baseline": null,
+  "metrics": null,
+  "accuracy": {
+    "passed": null,
+    "exact": null,
+    "total": null,
+    "token_agreement": null,
+    "mode": null,
+    "git_commit": null,
+    "model_sha256": null,
+    "golden_sha256": null,
+    "invalid_token_ids": null
+  },
+  "failure_reasons": [],
+  "gates": {
+    "G0_scope": true,
+    "G1_tests": true,
+    "G2_accuracy": false,
+    "G3_performance": false,
+    "G4_reproducibility": null,
+    "G5_review": false,
+    "G6_merge": false
+  },
+  "main_touched": false,
+  "gate_duration_s": null
+}
