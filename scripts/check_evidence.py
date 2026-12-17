@@ -25043,6 +25043,9 @@ def check_measurement_only_declaration(rep, paths, mdecl_counts=None):
         declares exactly which measured-number producer moved; the arm derives everything
         else and refuses when the halves disagree:
 
+        * ``base_sha`` is an ancestor of the anchor, so the two commits share the history the
+          diff assumes -- ``git diff`` will report an empty timed set for two unrelated
+          histories whose trees agree, which reads exactly like confinement;
         * the gate's own path (``GATE_TIMED_ROOTS``) is byte-identical to ``base_sha`` -- so
           nothing the gate executes changed and no ``perf_index`` could have moved;
         * the declared list equals the diff ``base_sha..anchor`` restricted to
@@ -25165,6 +25168,20 @@ def check_measurement_only_declaration(rep, paths, mdecl_counts=None):
                 f"benchmarks/results/gates/{name}/no_gate.json is not reachable through a plain "
                 "commit in this tree (uncommitted, or last touched by a merge), so there is no "
                 "right-hand side to diff and the declaration cannot be checked",
+                path, where)
+            counts[2] += 1
+            return
+        if _git_answer(repo, ["merge-base", "--is-ancestor", base, anchor]) is None:
+            add(rep, name, "ERROR", "A319-measurement-only-unverifiable",
+                f"benchmarks/results/gates/{name}/no_gate.json names base_sha {base}, which is "
+                f"not an ancestor of {anchor} -- the commit that last touched this row -- so "
+                "the diff below would compare two histories that share nothing. git answers "
+                "that diff anyway, and it answers EMPTY whenever the two trees happen to "
+                "agree on the timed set, which is the one reading indistinguishable from a "
+                "gate path that never moved: a row whose own cycle edited the harness can buy "
+                "the empty answer by citing a side-branch commit instead of its base. The "
+                "left-hand side of a confinement claim has to be on the anchor's history; "
+                "the same precondition guards _coverage_diff",
                 path, where)
             counts[2] += 1
             return
