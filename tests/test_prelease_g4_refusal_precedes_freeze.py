@@ -111,10 +111,17 @@ def test_the_refusal_lands_before_the_stamp_and_the_freeze(monkeypatch):
     preflight = source.index("if registry_blocks_publish(args.run_id, preflight):")
     stamp = source.index("stamp_run_tree(args.run_id)")
     freeze = source.index('py("scripts/version_snapshot.py", "--latest")')
-    commit = source.index("if args.commit:")
+    # The commit block used to be located by the literal ``if args.commit:``, which
+    # ``b3ccafa4`` (033711-p6: ``--check`` must never commit or push) rewrote as
+    # ``if args.commit and not args.check:``.  That flag test is a branch
+    # condition, not a write: pinning it makes the test fail whenever the
+    # condition gains a conjunct, and says nothing about the order of the write.
+    # Anchor on the first irreversible verb instead -- the refusal has to sit
+    # above it, and a ``--check`` run never reaches it at all.
+    first_write = source.index('git("add", "-A", "benchmarks")')
     assert preflight < stamp, "the G4 refusal is below 0g's stamp again"
     assert preflight < freeze, "the G4 refusal is below step 1's immutable vNNN again"
-    assert preflight < commit
+    assert preflight < first_write, "the G4 refusal is below the publish commit again"
 
 
 def test_a_clean_run_still_stamps_and_commits(monkeypatch):
