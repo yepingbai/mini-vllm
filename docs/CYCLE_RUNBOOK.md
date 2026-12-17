@@ -47523,8 +47523,11 @@ no_gate + pytest；`in_flight.json` 在记录行的**同一个提交**里删掉�
 - **README 的两处计数不过去。** 分支树上是 526 个 `test_*.py` / 5,371 用例（真话）；
   归档树上那个新文件不存在，收集数仍是 5367，把这两行改过去会立刻变成
   `3 claim(s), 3 off`。归档侧从第一步就不带它。
-- **归档上会多一条预期的 `A50-changed-file-missing`**，指向
-  `tests/test_version_snapshot_index_atomic.py`（`no_gate.json` 的 `changed_files` 里有、归档树上没有）。
+- **归档上会多两条同一个原因的预期警告**，都指向 `tests/test_version_snapshot_index_atomic.py`：
+  `A50-changed-file-missing`（`no_gate.json` 的 `changed_files` 里有、归档树上没有）与
+  `A57-new-test-file-missing`（`pytest.json` 的 `new_tests` 指向一个不存在于树上的路径，
+  于是那 4 条新用例的「证据」在归档侧读不到）。两条都是 advisory，`RESULT: PASS`；
+  实测归档扫描 590 条警告 = 分支的 588 + 这两条。
   不要为了让它消失把这个测试单独搬过去——补丁不在归档树上，搬过去会真红。
 
 `approved.landed.commit` 记的是分支 sha（`af4b387d88bdd2dbe809350b49b7178ee0d39ee3`），
