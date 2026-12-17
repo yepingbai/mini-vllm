@@ -19706,6 +19706,64 @@ def _unreached_commits(repo, shas):
     return unreached
 
 
+def _reached_commits(repo):
+    """Every commit some ref reaches, as a set, or ``None`` when git cannot answer.
+
+    One ``git rev-list --all`` answers for the whole archive at once, which is the
+    reason the arm below can ask about every row instead of a window: the
+    per-sha spelling of the same question (``for-each-ref --contains``) costs a
+    subprocess per claim, measured at 51.8 s for 126 ids, while this one costs
+    0.155 s for the 185 claims on disk.
+    """
+    try:
+        done = subprocess.run(["git", "-C", repo, "rev-list", "--all"],
+                              capture_output=True, text=True, timeout=300)
+    except (OSError, subprocess.SubprocessError):
+        return None
+    if done.returncode != 0:
+        return None
+    reached = set()
+    for line in done.stdout.splitlines():
+        name = line.strip()
+        if _A314_SHA.fullmatch(name) and len(name) == 40:
+            reached.add(name)
+    return reached
+
+
+def _ledger_landed_claims(repo):
+    """Yield (path, field, value) for every commit a ledger row says it landed on.
+
+    Two spellings name the same thing and both are read: ``candidate.sha`` is the
+    commit the measured numbers were produced on, ``accuracy.git_commit`` the
+    commit the accuracy cases ran against.  A row may carry either, both or
+    neither; a non-string or empty value is not a claim.
+    """
+    root = os.path.join(repo, "benchmarks", "ledger")
+    try:
+        names = sorted(os.listdir(root))
+    except OSError:
+        return
+    for name in names:
+        if not name.endswith(".json"):
+            continue
+        path = os.path.join(root, name)
+        try:
+            with open(path, encoding="utf-8") as f:
+                row = json.load(f)
+        except (OSError, ValueError):
+            continue  # ledger_integrity.py owns unreadable rows
+        if not isinstance(row, dict):
+            continue
+        for key, field in (("candidate", "candidate.sha"),
+                           ("accuracy", "accuracy.git_commit")):
+            block = row.get(key)
+            if not isinstance(block, dict):
+                continue
+            value = block.get(field.split(".")[-1])
+            if isinstance(value, str) and value:
+                yield path, field, value
+
+
 def _published_tree_pairs(repo):
     """Yield (path, final_head, final_tree) for records naming both halves of the pair.
 
@@ -19909,6 +19967,95 @@ def _check_published_tree_pairs(rep, repo, rtsha_counts):
             "the pair the publish stamp derives together has been split, so the tree a reader would "
             "re-run the counts on belongs to a different commit than the one the record says ran "
             "them" % (tree, head, head_tree),
+            path, "")
+
+
+def check_ledger_landed_sha(rep, paths, lsha_counts=None):
+    """A323: a ledger row's own commit must exist and be reachable from a ref.
+
+    A row records the commit its numbers belong to in two spellings --
+    ``candidate.sha`` (the tree that produced the measurement) and
+    ``accuracy.git_commit`` (the tree the accuracy cases ran against) -- and no
+    arm asks git about either.  The three arms that do resolve a commit all read
+    a *different* file: A309 asks existence only, and only about a gate
+    artifact's ``base_sha``; A175 the same about a gate record's ``base_sha``;
+    A314 asks existence and reachability, but only about a gate record's
+    ``head``/``run_head``/``final_head``.  A56 owns the one field literally named
+    ``landed`` and says in its own docstring that resolving that object "is left
+    to the reader" (:6388-6389), and A74 compares a row's
+    ``accuracy.git_commit`` with its ``candidate.sha`` and nothing else -- so two
+    spellings of the same amended-away commit agree perfectly.
+
+    The state exists on disk: ``benchmarks/ledger/233002.json:32`` cites
+    ``8ca45db2``, which survives in the object database but which no ref walks
+    to, because that cycle's branch was amended from ``8ca45db2`` to
+    ``6fb36935`` (``git reflog`` on its own branch) and the amended commit
+    carries a different blob for ``tests/test_loader_tp_span.py``.  Existence
+    alone passes all 185 claims on disk; only the reachability half names it.
+
+    Severity is WARN throughout, for the reason A55/A56/A309/A314 already give:
+    the archive is immutable and the commit is history nobody can rewrite, so the
+    arm can name a broken claim on every run without being able to fix one.
+
+    Honest limit: reachability is not proof the row's numbers came from that
+    tree -- a row can cite a perfectly reachable commit that never ran anything,
+    and this arm cannot see the difference.  What it removes is the strictly
+    weaker state where the cited tree cannot be checked out at all.
+
+    ``lsha_counts`` is [row(s) naming a commit, claim(s) read, claim(s) reached
+    by a ref, claim(s) naming an object no commit answers to, claim(s) naming an
+    object no ref reaches, claim(s) this arm could not classify].
+    """
+    lsha_counts = lsha_counts if lsha_counts is not None else []
+    lsha_counts[:] = [0, 0, 0, 0, 0, 0]
+    root = ledger_root(paths)
+    if root is None:
+        return
+    repo = os.path.dirname(os.path.dirname(os.path.abspath(root)))
+    claims = list(_ledger_landed_claims(repo))
+    if not claims:
+        return
+    lsha_counts[0] = len({path for path, _field, _value in claims})
+    shaped = [(path, field, value) for path, field, value in claims
+              if _A314_SHA.fullmatch(value)]
+    lsha_counts[1] = len(shaped)
+    lsha_counts[5] = len(claims) - len(shaped)
+    resolved = _commit_objects(repo, [value for _path, _field, value in shaped])
+    reached = _reached_commits(repo)
+    if reached is None:
+        lsha_counts[5] += len(shaped)
+        return
+    groups = {}
+    for path, field, value in shaped:
+        name = resolved.get(value)
+        group = groups.setdefault((path, name or value),
+                                  {"fields": [], "exists": name is not None})
+        if field not in group["fields"]:
+            group["fields"].append(field)
+        if name is not None and name in reached:
+            lsha_counts[2] += 1
+            continue
+        if name is None:
+            lsha_counts[3] += 1
+        else:
+            lsha_counts[4] += 1
+    for (path, name), group in sorted(groups.items()):
+        if group["exists"] and name in reached:
+            continue
+        fields = ", ".join(sorted(group["fields"]))
+        cycle = os.path.basename(path)[:-5]
+        where = "%s cites %s in %s" % (os.path.basename(path), name, fields)
+        if group["exists"]:
+            state = ("the object still exists but no ref reaches it: `git rev-list --all` cannot "
+                     "walk to it, so the commit survives only in the object database and a reader "
+                     "who checks the field out to re-run the row gets a commit that was amended or "
+                     "rebased away")
+        else:
+            state = ("no commit object in this repository answers to that name: the field parses as "
+                     "a commit id and nothing under refs/ or in the object database holds it")
+        add(rep, cycle, "WARN", "A323-landed-sha",
+            where + ", but " + state + ". Advisory because the row is immutable history: the commit "
+            "cannot be restored by editing the row, and the arm can only name the claim",
             path, "")
 
 
@@ -31342,7 +31489,8 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
         fen_counts=None, fpv_counts=None,
         fua_counts=None,
         feo_counts=None, fpj_counts=None, fec_counts=None, lto_counts=None,
-        rxc_counts=None, mdt_counts=None, gbs_counts=None, rtsha_counts=None, dci_counts=None,
+        rxc_counts=None, mdt_counts=None, gbs_counts=None, rtsha_counts=None, lsha_counts=None,
+        dci_counts=None,
         cfcov_counts=None,
         lbs_counts=None, ccc_counts=None,
         lbp_counts=None, cfgp_counts=None, cfgt_counts=None):
@@ -31976,6 +32124,7 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
     check_markdown_table(rep, paths, mdt_counts)
     check_gate_base_sha(rep, paths, gbs_counts)
     check_gate_run_tree_sha(rep, paths, rtsha_counts)
+    check_ledger_landed_sha(rep, paths, lsha_counts)
     check_gate_changed_files_coverage(rep, paths, cfcov_counts)
     check_doc_cycle_id(rep, paths, dci_counts)
     check_ledger_branch_stamp(rep, paths, lbs_counts)
@@ -32213,6 +32362,7 @@ def main(argv=None):
     mdt_counts = []
     gbs_counts = []
     rtsha_counts = []
+    lsha_counts = []
     cfcov_counts = []
     dci_counts = []
     lbs_counts = []
@@ -32634,6 +32784,7 @@ def main(argv=None):
         mdt_counts=mdt_counts,
         gbs_counts=gbs_counts,
         rtsha_counts=rtsha_counts,
+        lsha_counts=lsha_counts,
         cfcov_counts=cfcov_counts,
         dci_counts=dci_counts,
         lbs_counts=lbs_counts,
@@ -33365,6 +33516,10 @@ def main(argv=None):
           f"{rtsha_counts[3]} unanchored (ERROR), {rtsha_counts[4]} unanchored (advisory), "
           f"{rtsha_counts[5]} not classifiable, "
          f"{rtsha_counts[6]} published pair(s) naming another commit's tree")
+    print(f"landed-sha: {lsha_counts[0]} row(s) naming a commit, "
+          f"{lsha_counts[1]} claim(s) read, {lsha_counts[2]} reached by a ref, "
+          f"{lsha_counts[3]} missing, {lsha_counts[4]} unanchored, "
+          f"{lsha_counts[5]} not classifiable")
     print(f"changed-files-coverage: {cfcov_counts[0]} record(s) enrolled, "
           f"{cfcov_counts[1]} covered by the diff they shipped, "
           f"{cfcov_counts[2]} under-declared, {cfcov_counts[3]} not classifiable")
