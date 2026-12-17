@@ -47178,3 +47178,27 @@ scripts/check_evidence.py
    所以永远看不见；LIFO 块表重排已实测更差，不要再试。
 5. 写侧还剩一类同形风险：`load_comparison()` 现在只按名字拒绝决策记录，**按内容**识别（有 `filed`/`approved`
    而无 `kind`）仍是空缺；本轮刻意只做单变量。
+
+#### 7.499.4 收尾数字（可复核）
+
+```
+python -m pytest -q -p no:cacheprovider
+  -> 5369 passed, 1 xfailed, 1 warning in 1627.24s (0:27:07)   exit 0
+     收集 5370，基线树 5367：本轮 3 条新测试进了已存在的 tests/test_record_ledger_comparison_guard.py（12 -> 15），
+     所以 README 的两处计数（5370 用例 / 525 个 test_*.py）本轮不需要改。
+scripts/record_ledger.py --comparison benchmarks/results/gates/224330/no_gate.json
+  -> benchmarks/ledger/224330.json   kind=no_gate  decision=rejected  perf_index=1.0  gates.G1_tests=true
+scripts/prelease_publish.py --run-id 224330
+  -> #1330  224330  rejected  perf_index 1.0000  224330-c8
+scripts/check_evidence.py
+  -> ERRORS: 0 (0 baselined, 0 new)   WARNINGS: 587   RESULT: PASS（本轮目录零 finding）
+readme-test-count: 3 test-count claim(s) in README.md, 3 matching the collected count, 0 off
+```
+
+`gates.G1_tests` 又是 **true**：先写 `pytest.json` 再记账（`record_ledger.py:655-664` 从同级文件派生），
+这是 §7.498.6 要钉住的那条顺序，本轮已经是第二次按它走。
+`perf_index` 钉在 parity 1.0 **不是**「测到了持平」，本轮一个门禁都没跑；版本未动（`ver=-`），`main` 未动。
+
+一次值得记下的顺序细节：`prelease_publish.py` 自己会给 `proposals_decision.json` 补齐 A169 那组重复的判定字段
+（`kind`/`decision`/`passed`/`perf_index`/`b8_tok_s`/`approved_proposal`/`main_touched`/`failure_reasons`/`proposals`），
+所以本轮手写时加不加它都不影响发布，但**先手写**能让 A169 的两份拷贝真的被比对一次，而不是因为两边都是 null 而空过。

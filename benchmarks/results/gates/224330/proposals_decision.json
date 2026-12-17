@@ -45,7 +45,7 @@
   },
   {
    "id": "224330-c4",
-   "why": "缺陷为真但本轮不可达：benchmarks/bench_gate.py:227 显式传 num_kvcache_blocks=256，自动定容分支在门禁路径上是死代码，改块数进不了任何计时步；CUDA 分支不减镜像计划的那处（mini_vllm/engine/model_runner.py:248-255，对照 CPU 的 :272）只是容量问题，280.0 MiB / 40 blocks，没有每步成本，残余churn 上界 1.0011。指数恰好 1.0000，留债务队列，等一条正确性/容量轮次。"
+   "why": "缺陷为真但本轮不可达：benchmarks/bench_gate.py:227 显式传 num_kvcache_blocks=256，自动定容分支在门禁路径上是死代码，改块数进不了任何计时步；CUDA 分支不减镜像计划的那处（mini_vllm/engine/model_runner.py:248-255，对照 CPU 的 :272）只是容量问题，280.0 MiB / 40 blocks，没有每步成本，残余扰动上界 1.0011。指数恰好 1.0000，留债务队列，等一条正确性/容量轮次。"
   },
   {
    "id": "224330-c5",
@@ -60,5 +60,27 @@
    "why": "假设被自己的探针证伪：base 19407225 上 update1 delta='xxx' emitted='xxx' text='xxxA'，update2 frozen=True finished_by_stop=True，finalize=''，CLAIM_c7_RED: False。_safe_prefix（mini_vllm/utils/detokenizer.py:125-136）已经把 holdback 记在剥掉停串后的末端（这就是修复），_commit（:172）拒绝提交以 U+FFFD 结尾的文本，tests/test_detokenizer_safe_prefix_holdback.py 把这段算术钉死。它提的补丁会把一个已落地的修复回退，真做下去下一轮就是它自己那套 pin 测试变红。"
   }
  ],
- "merge_mode": "artifacts-only cherry-pick (rejected round: the code stays on bench-dev-improved-224330-agent1, prerelease takes only the gate artifacts)"
+ "merge_mode": "artifacts-only cherry-pick (rejected round: the code stays on bench-dev-improved-224330-agent1, prerelease takes only the gate artifacts)",
+ "kind": "no_gate",
+ "decision": "rejected",
+ "passed": false,
+ "perf_index": 1.0,
+ "b8_tok_s": 78.7643590802359,
+ "approved_proposal": "224330-c8",
+ "main_touched": false,
+ "failure_reasons": [],
+ "proposals": {
+  "filed": [
+   "224330-c1",
+   "224330-c2",
+   "224330-c3",
+   "224330-c4",
+   "224330-c5",
+   "224330-c6",
+   "224330-c7",
+   "224330-c8"
+  ],
+  "approved": "224330-c8",
+  "record": "benchmarks/results/gates/224330/proposals_decision.json"
+ }
 }
