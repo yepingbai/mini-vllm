@@ -46232,3 +46232,35 @@ if isinstance(self.dtype, str) and self.dtype.lower() == "auto":
 2. 本轮台账行在**本轮**扫描里会读成 `1 not classifiable`（它自己还没被跟踪），下一轮应当归零进 covered 一侧——和 §7.479 … §7.483 同形。
 3. 一个 `atexit` 注册的 `exit()` 不会让正常退出的进程变红：守卫只在 `_exited` 为真时抛，而进程退出时已经没有人再 `add_request()`；九文件集合里每个 `exit()` 调用点都在 `suite` 里，全绿。
 4. 若下一轮批 y6，红应该出现在「把 1.000 那行的 `0.0186` 抄回文档、再让读取器重算 17 个格子」上：HEAD 的文档会与 `gates/065005/gate_resolution.json` 差 3 格；若批 y8 的第二份副本，红会出现在 `README.md:284` 的模块数与 `pytest --collect-only` 的差值上（今天 7 个模块 / 51 个用例）。
+
+### 7.485 115119：退役路径也要记账（它已经把 usage 交给客户端了）
+
+**这一轮的变量**：`_finish`（abort/error 的唯一收尾路径）是否把它**已经算好**的 usage 记进引擎自己的令牌总数 —— 它算出的 `UsageInfo` 就是要交给客户端的那一份，两笔 `+=` 只是让内部计数与它一致 —— 还是像 HEAD 那样只在 `_process` 的「正常完成」分支记账。改动 2 行增量，位置在 `mini_vllm/engine/async_engine.py:408` 那段算出 `usage` 之后、`state.finished = True` 之前：`_totals["prompt_tokens"] += usage.prompt_tokens`、`_totals["generation_tokens"] += usage.completion_tokens`。发出的 `UsageInfo`、step 循环里的记账、`_fail`/`_fail_with`、信号量、状态机全部未碰。
+
+**为什么是它**：同一个请求在两处被记成不同的东西。`_submit` 在准入成功时就把 `_totals["requests"] += 1`（`:364`），而令牌只在 `_process` 的完成分支里加（`:483-484`）；`_finish` 算出正确 usage（`:408`）、发 `RequestOutput`（含 `usage`）、然后把它丢掉。于是每一个被 abort 的请求在 `mini_vllm_requests_total` 里算一次，在 `prompt_tokens_total`/`generation_tokens_total` 里永远是 0——客户端被告知它消耗了 3 个 prompt token 和若干 completion token，`GET /metrics` 说没有。旧 runbook（`CYCLE_RUNBOOK.md:43633` 的 `134905-p7-corr-abort-usage-counters`）曾以「`async_engine.py` 在计时路径上 ⇒ 要真 gate 窗口」为由挡住这条；本轮量到 `grep -c AsyncLLMEngine benchmarks/bench_gate.py` 是 0、`bench_gate.py:66` 只 import `LLMEngine`，那个 blocker 是错的。
+
+**红在哪**：把新测试 `tests/test_async_usage_totals_on_abort.py` 只放进干净基线跑，`1 failed, 1 passed in 0.84s`。红是行为红：`AssertionError: stats() prompt_tokens=0 but the request consumed 3 prompt tokens`；绿的那条是「干净完成只记一次」的对照，在 HEAD 上就过，用来钉住不能双记。补上两行之后同一个文件 `2 passed in 0.32s`，九文件集合 `106 passed, 1 warning in 6.87s`。
+
+**损害的形状**（lane 的探针，我在本轮独立复现）：把 worker 卡在 `step()` 里、让 abort 落在两次真实 step 之间，`stats()` 读到 requests 1 / prompt_tokens 0 / generation_tokens 0，而那条序列握着 3 个 prompt token、`finish_reason='abort'`。这不是「少算一点」——只要进程活着，每一次 abort 都在给运维看一个偏小的分母，而客户端拿到的 `usage` 是对的，两边对不上账。
+
+**代价**：每个**被退役**的请求两笔 dict 自增，跑在本来就要执行 `detokenizer.finalize`、构造 `RequestOutput`、两次投递的那条路径上；每个请求一次，不按 step、不按 token。`bench_gate.py` 根本不构造 `AsyncLLMEngine`，所以 `decode_b1`/`decode_b8`/`prefill` 与每一个门禁比值逐位不变。
+
+**没有跑门禁**：这不是性能轮。`no_gate.json` 记 `rejected`、`perf_index` 1.0、`acc` 空、B8 沿用 v011 的冻结值 78.7643590802359；台账行 #1316 是 `rejected`，版本仍是 v011（11 个快照）。README 的收集数同期 5308 → 5310（A119 要求精确相等），这是本轮唯一另一处正文改动。
+
+**八个提案的去向**（原样落在 `benchmarks/results/gates/115119/lane_p1.json` … `lane_p8.json`）：
+
+- y7 批：退役路径记账。单变量、两行、单文件、红先绿后，损害有探针数字，且计时段为空集。
+- y1 是 NO-PROPOSAL：调度器只占 b8 一步的 0.030-0.048%（`step_ms` 97.05 / 116.72 / 164.23 对 `schedule_ms` 0.0180 / 0.0174 / 0.0190），完全零成本的调度器只买到比值 1.0003-1.0005，而单 case 线是 1.0927；门禁用例本身不做任何调度决策（0 次抢占、0 次分块），抢占密集扫描 6 族不变量 0 违反。
+- y2 是 NO-PROPOSAL，且是对上一轮的**口径更正**：数字复现（一步 100.59 ms、`store_kvcache` 5.02 ms、decode SDPA 7.08 ms、0 次 gather / 0 次 `_cache_view`），但「gather 那半已经没了」只在 b8 成立——b8 是 batch>1 从不走 `_cache_view` 分支，而真正拥有读路径的 b1 在门禁几何下本来就是零拷贝。剩下的逐位相等候选全部在门槛下：白送 b8 的 KV 写 index 1.0172、白送 decode SDPA 1.0246、两个都白送 1.0437；唯一可实现的（记忆化行偏移 `_gather_cached`，87.5 → 45.0 us/次）b1 成对中位 1.0375、折算 index 1.0124，且在门禁几何下是死代码。
+- y3 是 NO-PROPOSAL：线性层两头都被量死。622 MB 的 head 在 `rows==1` 上 4 panel 21.474 ms、8/16 panel 14.393 / 14.348（p16 ≡ p8，所以行门那个 8-vs-16 的选择只值 0.045 ms），对同字节读墙 12.072 ms，余量 2.32 ms，index ≤ 1.0125；b8 的权重流也不是布局问题——落地版 95.763 ms / 18.4 GB/s，p32 93.137、p2 94.855，在 ±3% 内平，对 34.186 ms 的墙差 2.8 倍。原因是算术强度（同一个 0.6223 GB 的 head 在 M=1 跑 43.2 GB/s、在 M=8 跑 18.4），而补这个差距要 K 重结合，`RELEASE_STANDARD.md:108` 禁止。
+- y4 是 NO-PROPOSAL：整条内存通路是 125.14 ms 的 b1 步里的 54.3 us（0.043%）、134.98 ms 的 b8 步里的 91.8 us（0.068%）、3116 ms 的 prefill 里的 491 us（0.016%），零成本分配器折 index 1.000424。唯一真发现（每请求的分配器工作是 O(池)：`block_manager.py:175` 的 `free_block_ids.remove()` 与 `:94` 的整表扫描）在门禁的 256 块池下是每请求 ≤0.5 ms，属延迟问题不是 tok/s 问题；容量侧 6 族不变量 0 违反、每个静息点 `free==total`。
+- y5 拒（立案，不本轮）：采样器可能产出一个模型自己词表之外的 id（[151669, 151936) 这 267 个 id 词表叫不出名字、输入侧还会拒绝），是真缺陷，但要够到它需要宽尾的温度采样（T=1e4 下 20000 次抽样出 37 个；T=1 时质量占比 2.7e-4、0/20000；greedy 永远不到），而修法是切片加一个 Config 字段、三个文件。本轮台面上已经有一条单文件两行的不变量，同一 commit 两个变量是协议禁止的。它排在队列第一位。
+- y6 拒（立案，不本轮）：发布出来的 gate 幂表是确定性产物的手抄第二来源，14 个数字格里 2 个在 HEAD 上是错的（1.000 那行印 0.003/0.000，产物是 0.0186/0.003，且印出来的 0.003 正是产物的 **8 轮**格），若把两份活文档里印 0.185/0.59 的 4 格也算上则 6 格错。真红，但这是文档加 checker 的活，而「把范围扩到那两份文档」本身就是第二个变量；逐格测好的更正留在记录里。
+- y8 拒（立案，不本轮）：A119 只读 README 两处套件规模里的一处，`README.md:284`（509 个模块 / 5,253 个用例）无人看管，而树上此刻是 517 个 test 模块 / 5310 个收集用例。把同一条臂扩到 `个 test_*.py` / `个用例` 那句今天是 0 → 1 条 WARN、同步后 1 → 0，但本轮已经为收集数动了 README，再在另一个文件里加一条臂仍是第二个变量。
+
+#### F. 可证伪的预测
+
+1. 下一轮扫描时 `115119` 不应出现在 A317 的名单里（18 条 `changed_files` 覆盖 13 份产物 + 台账 + runbook + 2 个源码/测试路径 + README；九个投影由记录自述）。
+2. 本轮台账行在**本轮**扫描里会读成 `1 not classifiable`（它自己还没被跟踪），下一轮应当归零进 covered 一侧——和 §7.479 … §7.484 同形。
+3. 正常完成的请求不会被双记：`_process` 的完成分支先记账再 `state.finished = True`，而 `_finish` 的每个调用点都在 `state.finished` 为假时进入（`_submit` 的两条早退、`_abort_request`、`_abort_all`），所以同一个请求只可能走其中一条。若某天有人在完成分支里改调 `_finish`，红应该出现在「干净完成只记一次」那条对照上（今天 `2 passed`，其中一条就是它）。
+4. 若下一轮批 y5，红应该出现在「T=1e4、20000 次抽样里出现词表外 id」上，而不是贪心路径上：HEAD 的采样器在 [0, lm_head 宽度) 上抽，而词表只覆盖到 151669。

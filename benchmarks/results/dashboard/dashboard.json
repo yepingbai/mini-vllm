@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-17T11:44:58+0800",
+ "generated_at": "2026-12-17T12:12:22+0800",
  "git": {
-  "branch": "bench-dev-improved-112847-agent1",
-  "head_sha": "a294dd31",
-  "head_subject": "fix(engine): add_request() refuses an engine whose exit() already ran"
+  "branch": "bench-dev-improved-115119-agent1",
+  "head_sha": "c1a7d9d9",
+  "head_subject": "fix(async): bill an aborted request's tokens in the engine totals"
  },
  "summary": {
-  "cycles": 1315,
+  "cycles": 1316,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 1.0995477010754384,
@@ -15791,6 +15791,18 @@
    "n": 1315,
    "run_id": "112847",
    "created_at": "2026-12-17T11:44:53+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 1316,
+   "run_id": "115119",
+   "created_at": "2026-12-17T12:12:19+0800",
    "decision": "rejected",
    "perf_index": 1.0,
    "cumulative": 2.8371683108159402,

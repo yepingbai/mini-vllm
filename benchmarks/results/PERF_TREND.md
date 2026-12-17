@@ -7,7 +7,7 @@
 
 - 最近 accepted：`033005`，perf_index **1.100**
 - 累计 accepted 倍数（几何链乘，非端到端）：**2.837×**——11 版逐轮同轮 ABBA 比值连乘，非端到端 A/B；端点实测 2.01×（95% CI 1.90–2.11，gates/204001）
-- accepted / 总轮次：**11 / 1315**
+- accepted / 总轮次：**11 / 1316**
 - 最新 B1：**15.94 tok/s**；B8：**78.76 tok/s**；prefill512 TTFT：**902 ms**
 
 ## perf_index 曲线
@@ -1412,6 +1412,7 @@ TL 批的是 `lane7-030321-row-dependent-decode-panel-count`：把 `mini_vllm/la
 | 1313 | `105644` | 2026-12-17T11:03:15 | rejected | 1.000 | — → — | — → — | — → — | None/None | correctness lane: add() refuses a finished sequence; no gate run |
 | 1314 | `110549` | 2026-12-17T11:24:18 | rejected | 1.000 | — → — | — → — | — → — | None/None | generate() co-steps foreign sequences, then dies with KeyError on the first one it does not own and aborts them in rollback; now refuses at the door. No timed path touched. |
 | 1315 | `112847` | 2026-12-17T11:44:53 | rejected | 1.000 | — → — | — → — | — → — | None/None | add_request() accepts a request on an engine whose exit() already deleted model_runner: the first step() charges 3 KV blocks, strands it RUNNING and dies with a bare AttributeError; now refused at the door. No timed path touched. |
+| 1316 | `115119` | 2026-12-17T12:12:19 | rejected | 1.000 | — → — | — → — | — → — | None/None | _finish computed the aborted request's UsageInfo, shipped it to the client and dropped it, so every abort was counted in requests and 0 tokens in stats()/metrics; now billed. No timed path touched. |
 
 ## 读图规则
 
