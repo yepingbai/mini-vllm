@@ -47100,7 +47100,7 @@ scripts/check_evidence.py
 `prerelease` 上仍会看到一条 202905 的 WARN，属于**预期**：
 
 ```
-202905  WARN  A50-changed-file-missing  .../gates/202905/no_gate.json:80:
+202905  WARN  A50-changed-file-missing  benchmarks/results/gates/202905/no_gate.json:
   202905 lists 'tests/test_api_server_single_encode.py' among the files it changed,
   but no such path is in the tree; the row is immutable, so the miss stays advisory
 ```
