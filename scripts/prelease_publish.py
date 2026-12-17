@@ -1191,6 +1191,106 @@ def stamp_run_tree(run_id: str, gates_dir: Path | None = None, head: str | None 
     return changed, None
 
 
+#: The projections publish renders from the ledger, i.e. the files a cycle never
+#: authors itself.  Narrower than :func:`is_derived_artifact` on purpose: that
+#: predicate also owns ``benchmarks/ledger/`` and the round's own
+#: ``gates/<run_id>/`` artifacts, which are exactly what a record must declare.
+PUBLICATION_PROJECTION_PREFIXES = (
+    "benchmarks/results/dashboard/",
+    "benchmarks/results/figs/",
+    "benchmarks/results/versions/",
+)
+PUBLICATION_PROJECTION_FILES = (
+    "benchmarks/results/GATE_REGISTRY.md",
+    "benchmarks/results/PERF_TREND.md",
+    "benchmarks/results/gate_registry.json",
+)
+
+
+def is_projection(path: str) -> bool:
+    """Whether publish renders ``path`` from the ledger rather than a cycle."""
+    return path.startswith(PUBLICATION_PROJECTION_PREFIXES) or path in PUBLICATION_PROJECTION_FILES
+
+
+def _dirty_paths(porcelain: str) -> list[str]:
+    """The paths in ``git status --porcelain`` output, renames as both sides.
+
+    Tolerates a first line whose leading space is gone: ``git()`` strips its
+    stdout, and ``" M path"`` stripped is indistinguishable from a staged
+    ``"M  path"`` except by the path character at index 2.
+    """
+    out: list[str] = []
+    for line in porcelain.splitlines():
+        if len(line) >= 3 and line[0] != " " and line[1] == " " and line[2] != " " \
+                and line[0] in " MADRCU?!":
+            # ``git()`` strips the whole output, so the FIRST line arrives with
+            # its leading space gone (``" M path"`` -> ``"M path"``).  Put it
+            # back instead of losing that path: this round's own
+            # ``GATE_REGISTRY.md`` was the first line, so the stamp reported 8
+            # projections where the tree had 9, and A317 would have named the
+            # ninth as undeclared in the very round that declares them.
+            line = " " + line
+        if len(line) < 4 or line[2] != " ":
+            continue
+        body = line[3:]
+        candidates = body.split(" -> ", 1) if " -> " in body else [body]
+        for candidate in candidates:
+            path = candidate.strip().strip('"')
+            if path:
+                out.append(path)
+    return out
+
+
+def stamp_regenerated_artifacts(
+    run_id: str, gates_dir: Path | None = None, porcelain: str | None = None
+) -> tuple[list[str], str | None]:
+    """Record in the round's own record which projections publish just rewrote.
+
+    A317 excludes publish-regenerated artifacts from what a ``changed_files``
+    must cover, but it reads that exemption from the *record*
+    (``scripts/check_evidence.py:19963``), so a record that never states the
+    field is judged against paths its cycle could not have declared: ``085005``
+    listed 16 paths and was told 9 were missing -- all nine of them projections
+    this tool had just rendered from the ledger (``GATE_REGISTRY.md``,
+    ``PERF_TREND.md``, six dashboard files, ``figs/perf_trend.svg``).
+
+    The tool knows exactly what it wrote, so it states it: the record gains
+    ``regenerated_artifacts_by_publish`` with the projection paths that are
+    dirty right now, and the operator no longer has to guess.  Idempotent (a
+    second publish of the same tree stamps the same list), and it never invents
+    a path -- only projections actually present in ``git status``.
+
+    ``(paths stamped, why)``; an unreadable or absent record is reported, not
+    raised, because a publish must not fail over an advisory field.
+    """
+    gate_dir = (GATES if gates_dir is None else gates_dir) / run_id
+    path = None
+    for name in ("no_gate.json", "gate.json"):
+        candidate = gate_dir / name
+        if candidate.is_file():
+            path = candidate
+            break
+    if path is None:
+        return [], f"{_shown(gate_dir)} has no gate record to stamp"
+    try:
+        raw = path.read_text(encoding="utf-8")
+        record = json.loads(raw)
+    except (OSError, ValueError) as exc:
+        return [], f"{_shown(path)} cannot be read ({exc})"
+    if not isinstance(record, dict):
+        return [], f"{_shown(path)} is not a gate record"
+    if porcelain is None:
+        porcelain = git("status", "--porcelain", check=False)
+    projected = sorted({name for name in _dirty_paths(porcelain) if is_projection(name)})
+    if not projected:
+        return [], None
+    if record.get("regenerated_artifacts_by_publish") == projected:
+        return [], None
+    record["regenerated_artifacts_by_publish"] = projected
+    _write_text_atomic(path, json.dumps(record, indent=2, ensure_ascii=False) + "\n")
+    return projected, None
+
+
 def unfrozen_bundles() -> list[str]:
     """Accepted cycles whose immutable ``versions/vNNN`` bundle is missing.
 
@@ -1740,6 +1840,23 @@ def main() -> int:
             for script in ("benchmarks/make_live_dashboard.py", "benchmarks/make_live_cycles.py"):
                 proc = run([sys.executable, script])
                 say(proc.stdout.strip())
+
+    # 4-bis) say which projections this publish rewrote -------------------- #
+    # Steps 1-4 render the registry, the trend and the boards from the ledger,
+    # so by now the tree carries files the cycle never authored -- and A317
+    # exempts them from a record's `changed_files` only when the record states
+    # them itself (``scripts/check_evidence.py:19963``).  The tool that did the
+    # writing states it, after the writing: step 0g runs before these renders,
+    # so a stamp there would see the previous publish's tree.
+    if args.run_id and not args.check:
+        regenerated, regenerated_why = stamp_regenerated_artifacts(args.run_id)
+        if regenerated_why:
+            say(f"regenerated-artifacts: {regenerated_why}")
+        elif regenerated:
+            say(
+                f"regenerated-artifacts: {len(regenerated)} projection(s) stamped into the "
+                "record as regenerated_artifacts_by_publish"
+            )
 
     # 6) summary ---------------------------------------------------------- #
     # The summary is the one place that decides whether the catalogue can be
