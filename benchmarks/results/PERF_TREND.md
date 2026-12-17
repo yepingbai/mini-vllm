@@ -7,7 +7,7 @@
 
 - 最近 accepted：`033005`，perf_index **1.100**
 - 累计 accepted 倍数（几何链乘，非端到端）：**2.837×**——11 版逐轮同轮 ABBA 比值连乘，非端到端 A/B；端点实测 2.01×（95% CI 1.90–2.11，gates/204001）
-- accepted / 总轮次：**11 / 1318**
+- accepted / 总轮次：**11 / 1319**
 - 最新 B1：**15.94 tok/s**；B8：**78.76 tok/s**；prefill512 TTFT：**902 ms**
 
 ## perf_index 曲线
@@ -1415,6 +1415,7 @@ TL 批的是 `lane7-030321-row-dependent-decode-panel-count`：把 `mini_vllm/la
 | 1316 | `115119` | 2026-12-17T12:12:19 | rejected | 1.000 | — → — | — → — | — → — | None/None | _finish computed the aborted request's UsageInfo, shipped it to the client and dropped it, so every abort was counted in requests and 0 tokens in stats()/metrics; now billed. No timed path touched. |
 | 1317 | `121459` | 2026-12-17T12:26:11 | rejected | 1.000 | — → — | — → — | — → — | None/None | temperature>0 sampling drew over the full 151936-wide lm_head row, so it could return an id the tokenizer cannot name (decode -> empty string); the draw now masks ids >= token_id_upper_bound, greedy path untouched |
 | 1318 | `122917` | 2026-12-17T12:39:23 | rejected | 1.000 | — → — | — → — | — → — | None/None | teardown-release fix landed (correctness, no perf claim): _fail and _abort_all retired the bookkeeping but never returned the Sequence, so shutdown left running=1 with 63 of 64 KV blocks free and a fatal step left 62 of 64; red-first 2 failed on base, 2 passed after, 12-file neighbourhood 94 passed. |
+| 1319 | `124227` | 2026-12-17T13:06:57 | rejected | 1.000 | — → — | — → — | — → — | None/None | A317 read its exemption out of the record it judged: the skip set is now filtered through the publisher's projection predicate, so gates/211602 reports 6 missing paths instead of 5 and no other archive counter moves |
 
 ## 读图规则
 

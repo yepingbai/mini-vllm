@@ -46329,3 +46329,36 @@ if isinstance(self.dtype, str) and self.dtype.lower() == "auto":
 2. 本轮台账行在**本轮**扫描里会读成 `1 not classifiable`（它自己还没被跟踪），下一轮应当归零进 covered 一侧——和 §7.479 … §7.486 同形。
 3. 若有人日后把 `_release_seq` 从 `_fail` 或 `_abort_all` 任一处删掉，红应该出现在 `tests/test_async_engine_teardown_release.py` 的 `assert len(scheduler.running) == 0` 上（今天 base 读到 1），而不是任何吞吐数字上。
 4. 若下一轮批 c6，红应该出现在 `RELEASE_STANDARD.md:211` 的 `0.003` / `0.000` 两个格子上（归档 `0.0186` / `0.003`），而不需要任何门禁运行。
+
+### 7.488 124227：豁免要由发布方说了算（A317 别信记录自述的重写集合）
+
+**这一轮的变量**：A317（`check_gate_changed_files_coverage`）的**豁免谓词**——它把「记录自述被 publish 重写过的路径」从必须申报的集合里减掉，减的范围是「publish 真的会渲染的那 10 条投影」，还是像 HEAD 那样「记录自己列了哪个名就减哪个」。改法只有一处：`check_evidence.py` 里 `skip = set(regenerated)` 变成按投影谓词过滤，谓词从 `prelease_publish.py:1194-1212` 抄来（同 `A13_BUNDLE_FILES` 抄 `version_snapshot.BUNDLE_FILES` 的先例），并加一条测试把两处常量钉成相等。
+
+**为什么是它**：债务队列第一位，且**不是**「多减了一条」这种口味问题，而是**被审对象自己写豁免**：`_gate_changed_files_claims` 把 `regenerated_artifacts_by_publish` 原样读出来（`check_evidence.py:19963-19967`），而这个字段是记录自己写的；写入侧 `prelease_publish.py:1297` 却只用 `is_projection` 过滤脏路径，其 docstring（`:1195-1197`）明说 ledger 与 `gates/<run_id>/` 的产物「正是记录必须申报的东西」。于是任何一轮都能把自己运出去的门禁产物写成「publish 重写的」从而免申报。今天归档里 83 份带该字段的记录共 911 条豁免，**163 条不是投影**（50 份 `pytest.json`、23 条台账行、`no_gate`/`proposals`/`proposals_decision`/`timed_path_proof` 各 21 条、6 段 runbook），其中 `gates/211602` 真的把**自己的** `benchmarks/results/gates/211602/pytest.json` 列成了 publish 重写，于是 A317 报的是 5 条缺失，实际发布的是 6 条。
+
+**红在哪**：两条新用例走真实 arm（`_scan` 注入 anchor/diff，其余全真）。把**基线**的 `check_evidence.py`（`git show HEAD:scripts/check_evidence.py`）拷到 `/tmp` 只跑新测试文件：`2 failed, 16 deselected`，两条都停在 `assert counts == [1, 0, 1, 0]`，实测值 `[1, 1, 0, 0]` —— 记录把自己运出的门禁产物和自己的台账行都「豁免」成了 covered。补上谓词后同一个文件 `18 passed in 0.49s`。第三条新用例在 HEAD 上是 `AttributeError`（谓词还不存在），所以红由那两条行为用例作证，不由缺名字作证。
+
+**为什么不会误伤历史**：把打过补丁的 arm 直接跑在真实归档上（`benchmarks/ledger/index.json`），四个计数器**一字不变**：`[142 enrolled, 111 covered, 31 under-declared, 0 not classifiable]`，WARN 仍是 31 条，只有 `gates/211602` 的正文从 5 条名字变 6 条。其余 162 条非投影名字要么本来就写在 `changed_files` 里、要么不在那一轮 `base_sha..anchor` 的实际 diff 里，所以「要求它们申报」今天不改变任何判决。方向也是安全的一侧：万一将来发布方多渲染一条新路径而常量没跟上，arm 会要求它申报（一条 WARN），而不是静默豁免（一条看不见的遗漏）。
+
+**代价**：扫描器是**事后**证据检查，不在计时段里。改动只多了一对模块级常量元组、一个谓词函数，以及一个函数内集合推导多一次 `startswith`；`scripts/check_evidence.py` 不被 `benchmarks/bench_gate.py`、`scripts/run_gate.py` 或 `mini_vllm/` 下任何模块导入，计时段为空集。
+
+**没有跑门禁**：这不是性能轮。`no_gate.json` 记 `rejected`、`perf_index` 1.0、`acc` 空、B8 沿用 v011 的冻结值 78.76；台账行 #1319 是 `rejected`，版本仍是 v011（11 个快照）。README 的收集数同期 5315 → 5318（三条新用例），两处副本一起改（`README.md:252` 的 `个测试` 是 A119 精确相等的对象，`:284` 是无看管副本）。
+
+**八个提案的去向**（原样落在 `benchmarks/results/gates/124227/lane_p1.json` … `lane_p8.json`，`lane` 字段在转录时归一成序号，角色文字留在各自 hypothesis 里）：
+
+- 本轮 c8：A317 的豁免谓词。一个谓词、三条用例，红先绿后，全归档零判决变动，唯一变化是 `gates/211602` 的 5 → 6。
+- c1 拒（重复立案）：同一处缺陷独立复现（`check_evidence.py:20089` vs `prelease_publish.py:1198-1215`），也数出 163/911 并指认 `211602` 是唯一一条今天真在掩盖遗漏的豁免。两条立案只能施工一条。
+- c2 拒（重复立案）：`allocate_kv_cache` 的 CUDA 分支（`model_runner.py:248-255`）用 `total*util - used - peak + current` 定容，然后在 `:308` 无条件分配最多 300 MiB 的稠密 mirror 却不计价，而 CPU 分支在 `:271-272` 计了 —— 于是 `pool + mirror <= util*available` 在 CPU 是恒等式、在 CUDA 是假话。桩化 CUDA 探针实测：614 blocks、1228.0 MiB 池 + 300.0 MiB mirror 对 1228.8 MiB 预算，超 299.2 MiB。
+- c3 是 NO-PROPOSAL：整条 lane 用算术关掉。b1 的 2.384 GB 流是 43.47 ms，同一批字节 `torch.sum` 是 44.18 ms（可回收 0 ms）；b8 的 33–35 GB/s 是 M=8 sgemm 平台（平台的 93–104%），唯一没试过的重排（M=8 → 8 个 M=1）实测反而慢 1.023 倍；最后一个未删除的算子（`linear.py:119` 的 bmm 输出交织拷贝）实测 0.52 ms/step（b1 body）与 1.19 ms/step（b8 body），删掉就要让下游吃面板交织的激活，等于沿 K 重排，`RELEASE_STANDARD.md:107-116` 禁止。lane 上限 1.0239。
+- c4 拒（与 c2 同一变量）：同一处 CUDA 记账缺口，红在仓库外用 3 行补丁实测（HEAD `2 failed`，正文是「KV pool 300.0 MiB + mirror 40.0 MiB exceeds the 300.0 MiB utilization budget by 40.0 MiB」，打补丁后 `2 passed`）。
+- c5 是 NO-PROPOSAL：把采样 lane 量到关闭。冻结的 fp32 贪心门禁上 `Sampler.forward` 只剩 `.float()`（实测是恒等）、一次 `nan_to_num`、一次 `max(dim=-1)` 和 `sampler.py:226-228` 的贪心返回；唯一活着的候选（全有限路径上省掉 `nan_to_num` 的拷贝）值 b1 0.0145 ms/step、b8 0.0682 ms/step，而 1.0927 在 `gates/225740` 上要 5.36 / 8.20 ms —— 差 369 倍 / 120 倍；把整条门禁前向全删也只有 1.00183。
+- c6 拒（立案，不本轮）：`docs/RELEASE_STANDARD.md:211` 把归档的 8 轮列抄进了 4 轮列 —— 表里是 `| 1.000（A/A） | 0.003 | 0.000 |`，归档 `gates/065005/gate_resolution.json:34-36` 是 `0.0186 / 0.003`，且归档 12 行里没有任何一格是 0.000。同页自己的 MDE 1.0423 只在 0.0186 下自洽（0.0186 蕴含 4 轮 sd ≈1.44pp ⇒ MDE80 ≈1.0421）。三处字符的 docs-only 修复，但同一轮已经花掉唯一变量。
+- c7 拒（立案，不本轮，本轮第二顺位）：A119 的正则（`check_evidence.py:29559`）要字面后缀 `个测试`，所以 `README.md:284` 的 `个 test_*.py` 与 `个用例` 结构上不被看管。`/tmp` 变异实验是真的：把 README 副本改成 `999 个 test_*.py、9,999 个用例`，HEAD 读到 0 条 finding，加宽后读到 2 条 WARN（5 failed → 14 passed）。压后一轮是因为它需要「按短语分派两套 ground truth」的设计面，而 c8 只需要一个谓词。
+
+#### F. 可证伪的预测
+
+1. 下一轮扫描时 `124227` 不应出现在 A317 的名单里（18 条 `changed_files` 覆盖 13 份产物 + 台账 + runbook + 两个源码/测试路径 + README；投影由发布方自述）。
+2. 本轮台账行在**本轮**扫描里会读成 `1 not classifiable`（它自己还没被跟踪），下一轮应当归零进 covered 一侧 —— 与 §7.479 … §7.487 同形。
+3. 若有人把 `skip` 的过滤去掉（回到 `set(regenerated)`），红应该出现在 `tests/test_check_evidence_changed_files_coverage.py::test_a_record_cannot_exempt_its_own_gate_artifact` 与 `::test_a_record_cannot_exempt_its_own_ledger_row` 的 `assert counts == [1, 0, 1, 0]` 上（今天实测 `[1, 1, 0, 0]`），而不是任何吞吐数字上。
+4. 若下一轮批 c6，红应该出现在 `RELEASE_STANDARD.md:211` 的 `0.003` / `0.000` 两个格子上（归档 `0.0186` / `0.003`），不需要任何门禁运行；若批 c7，红应该出现在 `/tmp` README 副本的变异上（今天 0 条 finding）。
+5. 若将来发布方新增一条投影路径而两处常量没同步，`tests/test_check_evidence_changed_files_coverage.py::test_the_projection_predicate_matches_the_publisher` 应当先红 —— 这正是把常量抄两份的代价所在。
