@@ -31424,6 +31424,7 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
         relth_counts=None,
         lclaim_counts=None,
         relpar_counts=None,
+        powertab_counts=None,
         prq_counts=None,
         rbval_counts=None,
         prdb_counts=None,
@@ -31774,6 +31775,8 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
     lclaim_counts[:] = [0, 0, 0]
     relpar_counts = relpar_counts if relpar_counts is not None else []
     relpar_counts[:] = [0, 0, 0]
+    powertab_counts = powertab_counts if powertab_counts is not None else []
+    powertab_counts[:] = [0, 0, 0]
     prq_counts = prq_counts if prq_counts is not None else []
     prq_counts[:] = [0, 0, 0]
     rbval_counts = rbval_counts if rbval_counts is not None else []
@@ -31983,6 +31986,7 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
     check_release_thresholds(rep, paths, relth_counts)
     check_ledger_archive_claims(rep, paths, lclaim_counts)
     check_release_parameters(rep, paths, relpar_counts)
+    check_power_table(rep, paths, powertab_counts)
     check_prompt_requirements(rep, paths, prq_counts)
     check_runbook_gate_values(rep, paths, rbval_counts)
     check_proposal_decision_binding(rep, paths, prdb_counts)
@@ -32307,6 +32311,143 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
     bad = [f for f in hard if f["check"] == "Z1-baseline-freeze"
            or f"{f['cycle']}:{f['check']}" not in known]
     return rep, scanned, skipped, known, frozen, bad
+A325_DOC = 'docs/RELEASE_STANDARD.md'
+A325_ARTIFACT = 'benchmarks/results/gates/065005/gate_resolution.json'
+A325_HEADER = ('真实效应', 'P(pass)，4 轮', 'P(pass)，8 轮')
+A325_SEP = re.compile(r'^\|(\s*:?-{2,}:?\s*\|){3}$')
+
+
+def _a325_cells(line):
+    """Split one markdown table line into cells, or None if it is not one."""
+    s = line.strip()
+    if not s.startswith('|'):
+        return None
+    return [p.strip() for p in s.strip('|').split('|')]
+
+
+def _a325_tables(text):
+    """Yield (header_lineno, [(lineno, cells)]) for each structurally real table.
+
+    The anchor is deliberately structural rather than textual.  Two earlier
+    attempts at this guard scanned prose and both died on the same false
+    positive -- the sentence "~0.185" in the cycle prompt -- so this reader
+    cannot see a prose line at all: a table starts at a line whose first
+    character is ``|``, whose cells are exactly the three expected labels, and
+    which is followed (past blank lines) by a three-cell separator row.  The
+    other copy of that header in the tree is quoted inside an inline code span
+    in docs/CYCLE_RUNBOOK.md, so it fails the first condition and is invisible
+    here by construction, not by a tolerance.
+    """
+    lines = text.splitlines()
+    out = []
+    for i, line in enumerate(lines):
+        if not line.startswith('|'):
+            continue
+        if tuple(_a325_cells(line) or ()) != A325_HEADER:
+            continue
+        j = i + 1
+        while j < len(lines) and not lines[j].strip():
+            j += 1
+        if j >= len(lines) or not A325_SEP.match(lines[j].strip()):
+            continue
+        if len(_a325_cells(lines[j]) or ()) != 3:
+            continue
+        j += 1
+        body = []
+        while j < len(lines) and lines[j].strip().startswith('|'):
+            body.append((j + 1, _a325_cells(lines[j])))
+            j += 1
+        out.append((i + 1, body))
+    return out
+
+
+def _a325_number(cell):
+    """The first decimal in a cell, with emphasis markers ignored."""
+    m = re.search(r'-?\d+\.\d+', (cell or '').replace('*', ''))
+    return float(m.group()) if m else None
+
+
+def check_power_table(rep, paths, powertab_counts=None):
+    """A325: the power table the standard prints must be its own archive's cells.
+
+    ``docs/RELEASE_STANDARD.md`` prints the 20万-draw Monte-Carlo table that
+    decides whether the 1.03 bar is even separable from noise, and it names the
+    artifact it was copied from (gates/065005/gate_resolution.json).  Nothing
+    re-read that pairing until this arm, and the table was wrong in exactly the
+    way a hand copy is wrong: the A/A row printed ``0.003 | 0.000`` -- the
+    archived *8-round* cell under the *4-round* column, plus a 0.000 that
+    occurs in no cell of the file (24 archived cells, none zero) -- so the page
+    understated the null pass probability 6.2x while arguing from it, and
+    contradicted the MDE it prints three lines later (1.0423, which only closes
+    with 0.0186 in the four-round column).  The two-column pairing is compared
+    cell for cell, so a copied column, a transposed pair or an invented value
+    is a finding; rows the page does not print (the artifact holds 12, the page
+    7) are skipped rather than demanded, and a page that stops printing the
+    table at all is a finding rather than a silent no-op -- deleting the table
+    must not disarm the arm.
+
+    ``powertab_counts`` is ``[pages read, cells compared, drifts]``.
+    """
+    powertab_counts = powertab_counts if powertab_counts is not None else []
+    powertab_counts[:] = [0, 0, 0]
+    root = ledger_root(paths)
+    if root is None:
+        return
+    repo = os.path.dirname(os.path.dirname(root))
+    artifact = os.path.join(repo, A325_ARTIFACT)
+    try:
+        with open(artifact, encoding='utf-8') as f:
+            data = json.load(f)
+    except (OSError, ValueError):
+        return
+    rows = (data.get('monte_carlo') or {}).get('rows') or []
+    archived = {}
+    for row in rows:
+        if not isinstance(row, dict):
+            continue
+        try:
+            archived[float(row['true_effect'])] = (float(row['p_pass_4_rounds']),
+                                                   float(row['p_pass_8_rounds']))
+        except (KeyError, TypeError, ValueError):
+            continue
+    if not archived:
+        return
+    doc = os.path.join(repo, A325_DOC)
+    try:
+        with open(doc, encoding='utf-8') as f:
+            text = f.read()
+    except OSError:
+        return
+    tables = _a325_tables(text)
+    if not tables:
+        powertab_counts[2] += 1
+        add(rep, 'docs', 'WARN', 'A325-power-table-drift',
+            f'{A325_DOC} no longer prints the {len(archived)}-row Monte-Carlo power table that '
+            f'{A325_ARTIFACT} holds, so the null pass rate the page argues the bar from cannot be '
+            f'checked against its own archive', doc, '')
+        return
+    for _header, body in tables:
+        powertab_counts[0] += 1
+        for lineno, cells in body:
+            if len(cells) != 3:
+                continue
+            effect = _a325_number(cells[0])
+            if effect is None or effect not in archived:
+                continue
+            for printed_at, truth_at in ((1, 0), (2, 1)):
+                printed = _a325_number(cells[printed_at])
+                truth = archived[effect][truth_at]
+                powertab_counts[1] += 1
+                if printed is not None and abs(printed - round(truth, 3)) <= 0.0005:
+                    continue
+                powertab_counts[2] += 1
+                add(rep, 'docs', 'WARN', 'A325-power-table-drift',
+                    f'{A325_DOC} prints {printed} for true effect {effect:g} at '
+                    f'{A325_HEADER[printed_at].replace("*", "")}, but {A325_ARTIFACT}\'s own Monte Carlo '
+                    f'gives {truth!r} (rounds to {round(truth, 3)}); the cell is a copied archive number, '
+                    f'and a page that misstates the null pass rate argues the bar is unreachable for the '
+                    f'wrong reason', doc, f':{lineno}')
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("paths", nargs="*", help="gate dirs (default: all under benchmarks/results/gates)")
@@ -32538,6 +32679,7 @@ def main(argv=None):
     relth_counts = []
     lclaim_counts = []
     relpar_counts = []
+    powertab_counts = []
     prq_counts = []
     rbval_counts = []
     prdb_counts = []
@@ -32674,6 +32816,7 @@ def main(argv=None):
         relth_counts=relth_counts,
         lclaim_counts=lclaim_counts,
         relpar_counts=relpar_counts,
+        powertab_counts=powertab_counts,
         prq_counts=prq_counts,
         rbval_counts=rbval_counts,
         prdb_counts=prdb_counts,
@@ -33113,6 +33256,9 @@ def main(argv=None):
     print(f"release-parameters: {relpar_counts[0]} documented setting(s) read, "
           f"{relpar_counts[1]} stated value(s) compared with the gate defaults, "
           f"{relpar_counts[2]} drift")
+    print(f"power-table: {powertab_counts[0]} page(s) read, "
+          f"{powertab_counts[1]} cell(s) compared with gates/065005/gate_resolution.json, "
+          f"{powertab_counts[2]} drift")
     print(f"prompt-requirements: {prq_counts[0]} requirement(s) read, "
           f"{prq_counts[1]} stated value(s) compared with the gate and golden, "
           f"{prq_counts[2]} drift")
