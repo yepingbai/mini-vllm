@@ -61,6 +61,7 @@ if str(ROOT) not in sys.path:
 from benchmarks import make_live_dashboard  # noqa: E402
 from benchmarks.make_dashboard import load_cycles, load_versions  # noqa: E402
 from scripts import check_evidence, gate_registry, version_snapshot  # noqa: E402
+from scripts.approval_binding import approved_id  # noqa: E402
 
 LEDGER = ROOT / "benchmarks" / "ledger"
 RESULTS = ROOT / "benchmarks" / "results"
@@ -593,7 +594,7 @@ def proposal_approval_mismatch(run_id: str) -> str | None:
         # so no archived decision file (0/771 hold a truthy non-object) changes
         # behaviour.
         return f"gates/{run_id}/proposals_decision.json is not a decision record"
-    approved = (approved_field or {}).get("id")
+    approved = approved_id(decision, run_id)
     if not isinstance(approved, str) or not approved:
         return None
     cited = str(row.get("proposal_id") or "")

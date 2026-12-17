@@ -75,6 +75,12 @@ REQUIRED = ("cycle", "kind", "reason", "decision", "perf_index", "changed_files"
             "timed_path_untouched", "test_suite")
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
+# The approval-binding rule is shared with record_ledger and prelease_publish
+# (scripts/approval_binding.py); running this file as a script puts scripts/ on
+# sys.path, not the repo root, so the bootstrap is explicit.
+if ROOT not in sys.path:
+    sys.path.insert(0, ROOT)
+from scripts.approval_binding import approved_id  # noqa: E402
 # A citation under these prefixes names a file this validator itself reads, so
 # it is a claim about evidence rather than ordinary code history.
 ARTIFACT_ROOTS = ("benchmarks/results/gates/", "benchmarks/ledger/")
@@ -2107,8 +2113,7 @@ def check_ledger_approval(rep, paths, approval_counts=None):
                 decision = json.load(f)
         except (OSError, ValueError):
             continue  # A10 owns an unreadable artifact
-        approved = (decision.get("approved") or {}).get("id") \
-            if isinstance(decision.get("approved"), dict) else None
+        approved = approved_id(decision, cyc)
         if not isinstance(approved, str) or not approved:
             continue
         approval_counts[1] += 1

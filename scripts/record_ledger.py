@@ -12,11 +12,18 @@ import json
 import math
 import os
 import re
+import sys
 import time
 import uuid
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
+# One approval-binding rule, shared with check_evidence and prelease_publish
+# (scripts/approval_binding.py); this file runs as a script, so the repo root
+# is not on sys.path by default.
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+from scripts.approval_binding import approved_id  # noqa: E402
 GATE_EVIDENCE_ROOT = ROOT / "benchmarks" / "results" / "gates"
 
 
@@ -381,8 +388,7 @@ def proposal_approval_mismatch(run_id: str, proposal_id: str) -> str | None:
         return None
     if not isinstance(decision, dict):
         return None
-    approved = (decision.get("approved") or {}).get("id") \
-        if isinstance(decision.get("approved"), dict) else None
+    approved = approved_id(decision, run_id)
     if not isinstance(approved, str) or not approved:
         return None
     cited = str(proposal_id or "")
