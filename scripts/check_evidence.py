@@ -11586,10 +11586,16 @@ A113_BASIS = re.compile(r'(?:ledger/|row\s+)(\d{6})')
 # tok/s at cycle 025001"): the row is named, so the citation can still be checked for
 # existence, but the sentence does not say the number came out of that row.
 A113_BASIS_ANY = re.compile(r'(?:ledger/|row\s+|cycle\s+)(\d{6})')
-# A *value provenance* claim ("ledger/033005.json", "row 033005") -- the lookbehind keeps
-# a full path such as ``benchmarks/ledger/181004.json`` out, since that is a file
-# reference rather than the id of the row the number was read from.
+# A *value provenance* claim ("ledger/033005.json", "row 033005").  The lookbehind keeps
+# the bare form from matching inside a full path, because the two spellings are counted
+# separately below: a full path says which file the armed number was read from, and it is
+# the same claim in a longer spelling.
 A113_BASIS_PROV = re.compile(r'(?<![\w/])(?:ledger/|row\s+)(\d{6})')
+# The full-path spelling of the same provenance claim.  It was left out of the bare form
+# so that the path would not be read twice, which left the majority of the archive's
+# citations unchecked: 77 artifacts name their unit's row as
+# ``benchmarks/ledger/<id>.json`` and no arm asked whether that row holds a measurement.
+A113_BASIS_PROV_PATH = re.compile(r'benchmarks/ledger/(\d{6})\.json')
 
 
 def _basis_row_has_unit(row):
@@ -28928,9 +28934,10 @@ def check_basis_citations(rep, paths, basiscit_counts=None):
     The reader is split by *citation form*, because the two forms make two
     different claims.  Every six-digit id counts for existence (a timeline
     reference still names a row that must be openable), but only the provenance
-    forms -- ``ledger/<id>`` and ``row <id>`` -- carry the further claim that the
-    row it names is the one the number came out of, so only those are asked to
-    hold a unit (``metrics`` or a ``primary_tok_s``).  A row with ``metrics:
+    forms -- ``ledger/<id>``, ``row <id>`` and the full ``benchmarks/ledger/<id>.json``
+    spelling -- carry the further claim that the row it names is the one the number
+    came out of, so only those are asked to hold a unit (``metrics`` or a
+    ``primary_tok_s``).  A row with ``metrics:
     null`` can never be the source of a B8, and 271 artifacts that cite
     ``cycle 025001`` for a "reused last published median" are talking about the
     timeline, not about that row's (absent) measurement.
@@ -28975,7 +28982,9 @@ def check_basis_citations(rep, paths, basiscit_counts=None):
                 f'row is not in the archive; the artifact states a provenance a reader cannot open',
                 artifact)
         own = name.split('-')[0]
-        for cited in sorted(set(A113_BASIS_PROV.findall(basis))):
+        provenance = set(A113_BASIS_PROV.findall(basis))
+        provenance.update(A113_BASIS_PROV_PATH.findall(basis))
+        for cited in sorted(provenance):
             basiscit_counts[3] += 1
             if cited == own:
                 continue

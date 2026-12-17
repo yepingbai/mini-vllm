@@ -134,14 +134,35 @@ def test_a_timeline_reference_is_not_a_provenance_claim(tmp_path):
     assert counts == [1, 1, 0, 0, 0, 0]
 
 
-def test_a_full_path_is_not_a_provenance_claim(tmp_path):
-    """``benchmarks/ledger/181004.json`` is a file reference, not "read the unit from row X"."""
+def test_a_full_path_is_a_provenance_claim(tmp_path):
+    """``benchmarks/ledger/181004.json`` names the file the number was read from."""
     basis = "see benchmarks/ledger/181004.json for the whole run"
     repo = _repo(tmp_path, basis=basis, rows=("181004",),
                  bodies={"181004": _row("181004", unit=False)})
     rep, counts = _scan(repo)
+    assert len(rep) == 1
+    assert rep[0]["check"] == "A113-basis-unit"
+    assert "181004" in rep[0]["msg"]
+    assert counts == [1, 1, 0, 1, 0, 1]
+
+
+def test_a_full_path_to_a_row_with_a_unit_is_clean(tmp_path):
+    """The longer spelling earns no exemption: it passes only by holding a unit."""
+    basis = "same base, benchmarks/ledger/182003.json candidate decode_b8"
+    repo = _repo(tmp_path, basis=basis, rows=("182003",))
+    rep, counts = _scan(repo)
     assert rep == []
-    assert counts == [1, 1, 0, 0, 0, 0]
+    assert counts == [1, 1, 0, 1, 1, 0]
+
+
+def test_a_path_and_a_short_form_count_one_row_twice(tmp_path):
+    """Two spellings of one row are two claims, and the unit is read once per row."""
+    basis = "row 182003, i.e. benchmarks/ledger/182003.json"
+    repo = _repo(tmp_path, basis=basis, rows=("182003",),
+                 bodies={"182003": _row("182003", unit=False)})
+    rep, counts = _scan(repo)
+    assert len(rep) == 1
+    assert counts == [2, 2, 0, 1, 0, 1]
 
 
 def test_a_candidate_side_unit_alone_satisfies_the_claim(tmp_path):
