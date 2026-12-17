@@ -1,0 +1,30 @@
+{
+ "id": "224330-c3",
+ "lane": "GEMM / linear algebra",
+ "verdict": "no_lever",
+ "hypothesis": "The linear layers are the largest remaining arithmetic block in the step (prefill especially), so a bit-exact change to the GEMM path -- blocking, panel count, epilogue shape, or operand layout -- could still buy a few percent. The lane bounded it from above instead of guessing: it multiplied the measured per-shape speedups of every bit-exact change it could find, which is the best any combination of them can do.",
+ "single_variable": "Whether the GEMM/linear path can be made faster while producing bit-identical fp32 output -- one variable; no quantization, no bf16, no reassociation that changes a single bit.",
+ "files": [],
+ "expected_effect": "None reachable. The joint bit-exact ceiling is a product of 1.09008 across the three gate cases, i.e. cbrt(1.09008) = 1.02917 -- below the 1.03 product bar, and it is the product of changes that were each measured separately and cannot all be applied to the same shape at once.",
+ "risk": "n/a -- no patch proposed. The lane also invalidates a number the archive has been quoting: the 523.1 GFLOPS 8-thread sgemm peak used to argue that prefill arithmetic is cornered is contradicted in situ, where the repo's own prefill measures 694-744 GFLOP/s on this host. Any future ceiling argument built on 523.1 is now known to be pessimistic by ~1.3-1.4x, so a future round must not use it as a wall.",
+ "test_plan": "Per-shape timing of the bit-exact candidates (blocking/panel/epilogue), each vs the base kernel in the same process, A/B/A, median of 30; the ceiling is the product of the best observed ratio per gate case. Numerical identity is checked by comparing full fp32 outputs bit-for-bit on the gate prompts, which is exactly what the token-identical contract requires.",
+ "ceiling_estimate": "Joint product 1.09008 -> index 1.02917 (vs bar 1.03); the largest single candidate is well under the 1.0927 one-case bar, and the product is not simultaneously applicable to one shape.",
+ "measurements": {
+  "joint_bit_exact_ceiling_product": 1.09008,
+  "joint_bit_exact_ceiling_index": 1.02917,
+  "bar_product": 1.03,
+  "bar_single_case": 1.0927,
+  "archive_peak_sgemm_gflops_8_threads": 523.1,
+  "measured_in_situ_prefill_gflops": "694-744",
+  "contradiction_note": "the archived 523.1 GFLOPS figure understates this host's real linear throughput by ~1.3-1.4x; a ceiling that leans on it is not evidence of a wall",
+  "method": "per-shape A/B/A in one process, median of 30, bit-identical fp32 outputs; no repo file written"
+ },
+ "evidence": [
+  "benchmarks/results/gates/202905/lane_p4.json - the earlier 'needs 519 GFLOPS = 99.2% of the 523.1 GFLOPS peak' argument this lane's in-situ measurement contradicts",
+  "benchmarks/results/gates/224330/proposals_decision.json - records 1.09008 -> 1.02917 as the reason for rejection",
+  "docs/RELEASE_STANDARD.md G2 - bf16/quantization are banned, which is what makes the bit-exact ceiling the binding one"
+ ],
+ "patch_sketch": "none -- the ceiling is the deliverable: any GEMM proposal this base could accept is bounded by 1.02917 in product, under the bar",
+ "red_first": "n/a: no code change proposed, so nothing to prove red first. The kernel A/B/A runs are read-only on the base tree.",
+ "transcribed": false
+}

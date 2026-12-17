@@ -47109,3 +47109,72 @@ scripts/check_evidence.py
 行是不可改的，所以它只作 advisory。235932 在归档上也是同一条 WARN。要点是：**不要**
 为了让这条 WARN 消失去把新测试单独 cherry-pick 过来 —— 修复不在归档树上，新测试会在
 `prerelease` 上真红。
+
+### 7.499 224330：八条车道全部自报天花板之后，这一轮改的是「一条台账行可以引用哪种文件」
+
+本轮没有性能杠杆。八条只读车道全部把话说完并各自给出上界，而且上界不是差一点，是差一个数量级：
+
+| 车道 | 上界 | 说明 |
+| --- | --- | --- |
+| c1 调度/批处理 | 1.0081（b1）/ 1.0044（b8） | host 侧步内尾巴 0.504 ms/步，**删掉 100%** 的全部价值；单例门槛 1.0927 |
+| c2 内存/写路径 | 1.0176（b8） | 整条写路径 7.973 ms/步，可实施最大组合在该例上乘积 1.0541 |
+| c3 GEMM/linear | 1.02917 | 所有逐位一致改动的联合乘积 1.09008，开立方后仍低于 1.03 的乘积门槛 |
+| c4 KV cache | 1.0000 | `benchmarks/bench_gate.py:227` 钉死 `num_kvcache_blocks=256`，自动定容分支在门禁上是死代码 |
+| c5 服务端正确性 | 1.0000 | 上一轮的单次编码修复并非缺失，被拒轮次的代码本来就只留在自己的分支上 |
+| c6 基准方法学 | 1.0000 | 仪器可以更准（MDE 1.0423→1.0310），但归档最好的杠杆 1.028 两代都过不去 |
+| c7 正确性/测试 | 1.0000 | 停串 holdback 的缺陷假设被自己的探针证伪，补丁会回退一个两轮前落地的修复 |
+| c8 台账/工具 | — | 本轮唯一可取的单变量（见下） |
+
+#### 7.499.1 被批准的那个变量：写侧拒绝「决策记录」当作门禁证据
+
+`scripts/record_ledger.py` 的 `load_comparison()` 只拒绝两件事：读不出来的文件、顶层不是对象的文件。
+而 `benchmarks/results/gates/<cycle>/proposals_decision.json` 是一个**完全合法**的 JSON 对象——它只是
+错误的那个产物：没有 `kind`、没有 `perf_index`、没有 `timed_path_untouched`、没有 `test_suite`，也没有
+`changed_files`。于是把它传成 `--comparison` 会写出一条「以决策记录为证据」的行，而紧接着
+`changed_files_gaps()`（`scripts/record_ledger.py:476-517`，调用点 `:619`）因为文件里根本没有被声明的
+列表而**返回 None**：这正是 `docs/RELEASE_STANDARD.md` §10.1 从写侧够不到的唯一形状。
+
+归档里已经有 **10 行**是这个形状，且 10 行全部缺 `changed_files`：
+
+```
+153245  160143  172712  183422  224009  225006  230007  231008-r2  232007  233007
+```
+
+其中 `183422` 就是那个 `perf_index` 为 null、要靠下一轮写一段话来解释的行。
+
+守卫的形状被刻意压到最小：**按 basename 拒绝、在读之前拒绝**。因此
+
+- 什么都没读，没有行、没有任何产物被创建（CLI 用例证明 out-dir 仍然是空的）；
+- 不可改的历史行一个字节都没动；
+- 十个证人每个旁边都有真的 `no_gate.json`，所以没有任何一轮丢掉它本来有资格做的引用；
+- 拒绝信息同时点明两条合法出路：哨兵轮引用同级 `no_gate.json`，跑过门禁的轮引用门禁自己的 `comparison.json`。
+
+红先证：在基线 `record_ledger.py` 上 `2 failed, 1 passed`（CLI 那条更晚才失败——它失败在提案绑定上，
+这本身就是「这一行真的正要被一条决策记录构建出来」的证据）；补上守卫后 `15 passed in 0.28 s`。
+零门禁影响：没有产品字节码、没有计时路径、没有 kernel。
+
+#### 7.499.2 两条「减法」车道值得记下来
+
+- **c5**：`prerelease` 上 `git merge-base --is-ancestor 99f75001 HEAD` 为假是**预期**的。被拒轮次的代码
+  留在自己的分支上，归档侧只吃产物 cherry-pick。这是约定，不是缺陷；`tests/test_api_server_single_encode.py`
+  只存在于分支上，`prerelease` 因此会长期看到一条 `A50-changed-file-missing`（与 235932 同形）。
+- **c7**：探针在基线上直接证伪了假设——`update2 frozen=True finished_by_stop=True`、`finalize=''`。
+  `_safe_prefix`（`mini_vllm/utils/detokenizer.py:125-136`）已经把 holdback 记在剥掉停串后的末端，
+  `_commit`（`:172`）拒绝提交以 U+FFFD 结尾的文本，`tests/test_detokenizer_safe_prefix_holdback.py`
+  把这段算术钉死。**对已修好的算术再写一遍「修复」，下一轮就是自己的 pin 测试变红。**
+
+#### 7.499.3 留给下一轮
+
+1. **c3 的算术墙要重算**：归档一直引用的 523.1 GFLOPS 八线程 sgemm 峰值被本轮 in-situ 推翻——同一进程里
+   本仓库自己的 prefill 跑到 694-744 GFLOP/s。凡是用 523.1 论证「prefill 已被算术关死」的结论都偏悲观
+   1.3-1.4 倍，不能再当墙用。
+2. **c4**：`mini_vllm/engine/model_runner.py:248-255` 的 CUDA 分支没有像 CPU 分支 `:272` 那样减掉
+   `_kv_mirror_plan()[2]`（280.0 MiB / 40 blocks，容量问题、无每步成本）。两行、单文件、可红先证，
+   但门禁路径不可达，等一条正确性/容量轮次。
+3. **c6**：`scripts/run_gate.py:446` 用 `median(...) > 1.0`，而 `docs/RELEASE_STANDARD.md:260` 要求
+   「每一轮都 > 1.0」；`:725-727` 用池化中位数重算并丢弃 `:719` 已经算出来的配对逐轮指数。
+   这是 TL/标准保留区的改动，且必须先在新估计量下重测 A/A 包络。
+4. **c2**：prefix-on 时 `_cache_view` 退化成逐层 gather（b1 多付 2.35 ms/步）——门禁跑 `--no-prefix-cache`，
+   所以永远看不见；LIFO 块表重排已实测更差，不要再试。
+5. 写侧还剩一类同形风险：`load_comparison()` 现在只按名字拒绝决策记录，**按内容**识别（有 `filed`/`approved`
+   而无 `kind`）仍是空缺；本轮刻意只做单变量。
