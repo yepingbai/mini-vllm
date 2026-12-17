@@ -79,3 +79,18 @@ def test_every_stated_count_is_checked(tmp_path):
     rep, counts = _scan(repo)
     assert counts == [2, 1, 1]
     assert len(rep) == 1
+
+
+def test_the_smallest_understatement_is_still_flagged(tmp_path):
+    """One test short is the boundary of the arm, not a tolerance inside it.
+
+    Every page the arm has caught so far was off by hundreds, so nothing pinned
+    the smallest legal delta: shrinking the comparison to ``stated < collected -
+    1`` -- or to a percentage -- would keep both existing understatement cases
+    green while letting a page be one test stale for ever.  The claim is exact,
+    so the very first step below the collected count must already be reported.
+    """
+    rep, counts = _scan(_repo(tmp_path, stated=2167, collected=2168))
+    assert len(rep) == 1
+    assert "understated" in rep[0]["msg"]
+    assert counts == [1, 0, 1]
