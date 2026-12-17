@@ -1,0 +1,85 @@
+{
+  "id": "183422-c6",
+  "lane": 6,
+  "verdict": "PROPOSAL",
+  "hypothesis": "Four copies of the same body-identity projection (three named `_body_without_id`, one inline in echo_refused) compare every field of a /v1/completions or /v1/chat/completions JSON body except `id`. But `created = int(time.time())` is also stamped per request (mini_vllm/server/api_server.py:754 and :915), while the only other response fields -- object, model, choices, usage -- are deterministic for identical requests at temperature 0. Two identical requests issued milliseconds apart therefore compare unequal whenever they straddle a one-second boundary although nothing under test changed. The repo already declares the correct volatile set twice: the SSE normaliser blanks exactly id and created (tests/test_api_server_fatal_stream.py:144-147), and stop_token_id_bounds compares only choices/usage and says id/created are per-request (tests/test_api_server_stop_token_id_bounds.py:110-112).",
+  "single_variable": "The set of per-request-volatile keys excluded from a response-body identity comparison changes from {id} to {id, created}, at all 14 comparison sites in the four affected files and defined once in a shared helper; nothing else about any assertion, request, or product code changes.",
+  "files": [
+    "tests/test_api_server.py",
+    "tests/test_api_server_logit_bias_refused.py",
+    "tests/test_api_server_suffix_refused.py",
+    "tests/test_api_server_response_format_refused.py",
+    "tests/test_api_server_echo_refused.py"
+  ],
+  "expected_effect": "Removes 100% of this false-red class: 0.17 expected false failures per whole-suite run when quiet (14 comparisons; measured 4/399 adjacent pairs = 1.0% at 10.0 ms/request, ~15% chance of a red suite) and up to 7.8 expected false failures (effectively certain red) when the box is loaded to loadavg 57, as in this round's second measurement (203/399 pairs = 50.9% at 510 ms/request). It also covers the fourth site, tests/test_api_server_echo_refused.py:80-84, which last round's three-file measurement missed.",
+  "risk": "Test-only, low risk. (1) Over-broad exclusion would hide a real regression; mitigated by excluding only the two fields the repo's own normaliser already blanks, and by a probe showing the new projection still flags drift in model, object, choices, usage and finish_reason. (2) Import cycle: none -- all four files already import make_engine from tests/test_api_server.py. (3) Scope creep: tests/test_api_server_tools_refused.py:64-65 also excludes `model`; a narrow-projection probe there passes (20 passed), so dropping model is safe, but it is a strengthening, not a false-red fix, and the round must NOT touch it. (4) Product code, request payloads, sampling/refusal behaviour and docs (especially docs/RELEASE_STANDARD.md) must not change. (5) The fix cannot be validated by a normal run: without a forced clock the red is probabilistic (1.0%-50.9% per comparison).",
+  "test_plan": "1) Deterministic red: PYTHONPATH=/data/home/lucasbai/dsh_output/l6-183422 python -m pytest -p clockplug tests/test_api_server_logit_bias_refused.py tests/test_api_server_suffix_refused.py tests/test_api_server_response_format_refused.py tests/test_api_server_echo_refused.py -q -> 10 failed, 26 passed. 2) Apply the five-file, test-only patch. 3) Re-run the identical command with clockplug only (no CLOCKPLUG_FIXED) -> expect 36 passed. 4) Negative controls: tests/test_api_server_fatal_stream.py and tests/test_api_server_tools_refused.py stay green; grep shows no `_body_without_id` left. 5) Run the four files normally, then the full suite; the suite must stay 5366 passed / 1 xfailed. 6) Confirm the diff touches only tests/ and that no assertion outside body identity changed.",
+  "ceiling_estimate": "0.17 false failures per whole-suite run on an idle box; ceiling 7.8 false failures per whole-suite run under parallel-lane load (measured 50.9% per comparison at 510 ms/request). All of these are removed by the change.",
+  "measurements": [
+    {
+      "what": "boundary-straddle rate, quiet machine",
+      "how": "400 identical /v1/completions through an in-process TestClient (l6-183422/measure_created.py), count adjacent pairs whose `created` differs",
+      "result": "4/399 pairs = 1.00%; mean 10.0 ms, median 9.7 ms per request; 5 distinct created values; 400/400 distinct ids; implied 0.17 expected false failures across the 14 comparisons (~15% chance of any)",
+      "loadavg": "4.11 3.07 2.73"
+    },
+    {
+      "what": "boundary-straddle rate, loaded machine",
+      "how": "same 400-request probe re-run while the other investigation lanes were running",
+      "result": "203/399 pairs = 50.9%; mean 510.1 ms, median 527.3 ms per request; 204 distinct created values; implied 7.8 expected false failures across the 14 comparisons (effectively certain red)",
+      "loadavg": "57.22 39.63 18.75 (72.61 56.33 29.72 after)"
+    },
+    {
+      "what": "deterministic red on the three helper files",
+      "how": "python -m pytest -p clockplug (fake api_mod.time: each test starts at T+0.995 s and advances 8 ms per request) on logit_bias + suffix + response_format",
+      "result": "9 failed, 20 passed; every failure is a comparison test and the diff shows only `created` (e.g. {'created': 1797503987} != {'created': 1797503986})",
+      "loadavg": "~4.1 3.1 2.7"
+    },
+    {
+      "what": "same forced clock with the proposed projection",
+      "how": "same run with CLOCKPLUG_FIXED=1, which substitutes a helper excluding {id, created} only (probe, no repo edit)",
+      "result": "29 passed",
+      "loadavg": "~4.1 3.1 2.7"
+    },
+    {
+      "what": "fourth affected site",
+      "how": "same forced clock on tests/test_api_server_echo_refused.py, whose inline comprehension the fixed-helper probe does not patch",
+      "result": "1 failed, 6 passed -- proof that converging only the three helpers leaves one red",
+      "loadavg": "~4.1 3.1 2.7"
+    },
+    {
+      "what": "projection red/green and sensitivity probe",
+      "how": "l6-183422/probe_projection.py: fake clock, real base vs echo=False and chat absent vs explicit null; evaluate old {id} and new {id, created} projections; then mutate model, object, choices, usage, finish_reason",
+      "result": "old projection unequal, new projection equal on both paths; new projection still flags each of the 5 mutations",
+      "loadavg": "~4.5"
+    },
+    {
+      "what": "is the sibling's extra `model` exclusion load-bearing?",
+      "how": "pytest -p tools_narrow_probe tests/test_api_server_tools_refused.py with the local helper narrowed to {id, created}",
+      "result": "20 passed -- model is stable in those bodies, so excluding it is over-broad rather than necessary",
+      "loadavg": "~5"
+    },
+    {
+      "what": "same-class defect scan of tests/ and ranking (failures per whole-suite run)",
+      "how": "grep for time.time/strftime/utime/pid/uuid/random/list(set)/glob/iterdir and read every hit; ranked by (assertions at risk) x (chance the volatile value changes per run)",
+      "result": "(1) this defect, 14 comparisons in 4 files: 0.17 quiet / 7.8 loaded -- fixed by this round. (2) tests/test_benchmarks.py:325-331 test_proc_sampler_measures_window asserts cpu_seconds>0 after a 50 ms busy loop: only if the process gets zero CPU in the window, <1e-3 on 32 cores. (3) asyncio timing tests (tests/test_api_server_gather_abort.py:88, tests/test_async_engine.py:274-288, tests/test_async_engine_shutdown_window.py:94) use sleeps with 0.1-0.6 s slack and no wall-clock equality: ~0.01 at extreme load. (4) mtime/TTL/date tests (tests/test_cycle_guard_*.py, tests/test_gate_tooling.py:61, tests/test_run_gate_in_flight.py:641-661, tests/test_prelease_unrecorded_gate_dir.py:168) keep 60 s-24 h margins: 0. (5) pid assertions (tests/test_run_gate_in_flight.py:197) compare against os.getpid() in-process: 0. (6) temp-path assertions (e.g. tests/test_check_evidence_certificate_tree_state.py:86) compare the same tmp_path: 0. (7) randomness is seeded (tests/test_detokenizer_floor_growth.py:56) and no list(set(...))-ordered assertion exists: 0. (8) artifact stamps are already masked (tests/test_live_cycles.py:39, tests/test_live_dashboard.py:41, tests/test_api_server_fatal_stream.py:144, tests/test_prelease_text_fidelity.py:132): 0.",
+      "loadavg": "57-72 during the scan"
+    }
+  ],
+  "evidence": [
+    "mini_vllm/server/api_server.py:754 -- created = int(time.time()) for /v1/completions",
+    "mini_vllm/server/api_server.py:793-806 -- completion body = id, object, created, model, choices, usage",
+    "mini_vllm/server/api_server.py:915 -- created = int(time.time()) for /v1/chat/completions; :948-959 chat body",
+    "tests/test_api_server_logit_bias_refused.py:55-57 -- helper strips only id; :108, :121, :125 -- 6 comparisons",
+    "tests/test_api_server_suffix_refused.py:55-57 -- same helper; :99, :107 -- 6 comparisons",
+    "tests/test_api_server_response_format_refused.py:49-51 -- same helper; :86 -- 1 chat comparison",
+    "tests/test_api_server_echo_refused.py:80-84 -- inline left/right comprehensions strip only id (fourth site)",
+    "tests/test_api_server_tools_refused.py:64-65, :147 -- sibling helper excludes id, created AND model (over-broad)",
+    "tests/test_api_server_fatal_stream.py:144-147 -- repo's own normaliser blanks exactly id and created",
+    "tests/test_api_server_stop_token_id_bounds.py:110-112 -- repo's own precedent: compare choices/usage, id/created are per-request",
+    "tests/test_api_server.py:13 -- make_engine, the shared import point all four affected files already use",
+    "tests/test_api_server_fatal_stream.py:325 -- created asserted constant within one request (correct, unaffected)"
+  ],
+  "patch_sketch": "1) tests/test_api_server.py, right after make_engine (line 13), add the one shared helper:\n    def body_without_volatile(response):\n        return {k: v for k, v in response.json().items() if k not in ('id', 'created')}\n   with a docstring naming the two per-request fields.\n2) In tests/test_api_server_logit_bias_refused.py, tests/test_api_server_suffix_refused.py and tests/test_api_server_response_format_refused.py: delete the local `_body_without_id` (lines 55-57, 55-57, 49-51), change the import to `from tests.test_api_server import body_without_volatile, make_engine`, and rename the 13 call sites (logit_bias :108, :121, :125; suffix :99, :107; response_format :86) to the shared helper -- mechanical, no logic change.\n3) In tests/test_api_server_echo_refused.py: import the helper and replace lines 80-84 (the two inline comprehensions that strip only id) with `assert body_without_volatile(explicit_false) == body_without_volatile(base)`; update the comment that says only id is removed.\n4) Do NOT touch tests/test_api_server_tools_refused.py:64-65 in this round, do not touch mini_vllm/, and do not touch docs/RELEASE_STANDARD.md. Tradeoff: the minimal alternative is four local one-line edits with no new shared symbol; the shared helper is one extra file of diff but removes the duplication that produced four diverging copies (three narrow plus one inline plus one sibling with a different set).",
+  "red_first": "clockplug.py monkeypatches api_mod.time so each test's clock starts at T+0.995 s and advances 8 ms per request; the fixture resets per test, so the first compared pair lands in T and T+1 deterministically in every comparison test. Before the change the forced-clock run of the four files is 10 failed / 26 passed (9 in the three helper files plus 1 in echo_refused), each failure showing only a `created` difference. After the change the same forced-clock run (clockplug only, no helper substitution) is 36 passed, because created is no longer compared while choices/usage/model/object still are. Without the forced clock the red is a wall-clock race (1.0% per comparison quiet, 50.9% loaded), so fail-then-pass cannot be shown reliably in a plain run; the deterministic non-HTTP control is probe_projection.py, where the old projection is unequal and the new one equal for the same captured bodies, and mutations of model/object/choices/usage/finish_reason still compare unequal.",
+  "transcribed": false
+}

@@ -1,0 +1,60 @@
+{
+ "passed": 5366,
+ "failed": 0,
+ "errors": 0,
+ "skipped": 0,
+ "xfailed": 1,
+ "raw": "5366 passed, 1 xfailed, 1 warning in 1598.62s (0:26:38)",
+ "summary": "5366 passed, 1 xfailed, 1 warning in 1598.62s (0:26:38)",
+ "command": "PYTHONDONTWRITEBYTECODE=1 python3 -m pytest -q -p no:cacheprovider tests",
+ "suite": [
+  "tests/"
+ ],
+ "whole_suite": true,
+ "green": true,
+ "baseline_run": {
+  "when": "the previous recorded whole-suite run, gate 172712, on base ff977ccb -- not re-run on this base",
+  "raw": "5366 passed, 1 xfailed, 1 warning in 1579.12s (0:26:19)",
+  "passed": 5366,
+  "failed": 0
+ },
+ "delta_vs_baseline": {
+  "passed": 0,
+  "failed": 0,
+  "explanation": "the same 5366 + 1 xfailed at both ends, which is what this round should produce: no test module was added, removed, renamed or re-counted, collected stays 5367 and tests/ stays 525 test_*.py files, so README's two counts (A119 is an exact equality) do not move either. What changed is which code those tests run."
+ },
+ "runs": [
+  {
+   "what": "run #1, started before this round's gate artifacts existed on disk",
+   "raw": "9 failed, 5357 passed, 1 xfailed, 1 warning in 1275.96s (0:21:15)",
+   "cause": "all 9 are artifact-ordering, not the patch: check_evidence reported 3 new A6-changed-file-missing ERRORs against benchmarks/ledger/183422.json and benchmarks/results/gates/183422/pytest.json (both written while it ran), and the six archive readers in tests/test_check_evidence_ledger.py and test_check_evidence_scan_scope.py fail only because they re-run that same audit over the tree. Recorded here because it is the honest sequence, not because it is evidence against the change.",
+   "disposition": "superseded: run #2 below was started on the tree with the ledger row, pytest.json and the published derived artifacts in place"
+  }
+ ],
+ "red_first": {
+  "command": "PYTHONPATH=/data/home/lucasbai/dsh_output/l6-183422 python3 -m pytest -q -p no:cacheprovider -p clockplug tests/test_api_server_logit_bias_refused.py tests/test_api_server_suffix_refused.py tests/test_api_server_response_format_refused.py tests/test_api_server_echo_refused.py",
+  "raw_before": "10 failed, 26 passed, 1 warning in 1.70s",
+  "raw_after": "36 passed, 1 warning in 1.74s",
+  "assertion": "on ff977ccb the forced clock (api_server.time starting 5 ms before a second boundary and advancing 8 ms per request) makes every body-identity comparison fail with a diff of the form {'created': 1797503987} != {'created': 1797503986}; on this tree the identical command is 36 passed. Without the forced clock the red is probabilistic: 4/399 adjacent request pairs straddle a boundary when the box is idle and 203/399 under load."
+ },
+ "targeted": {
+  "command": "PYTHONDONTWRITEBYTECODE=1 python3 -m pytest -q -p no:cacheprovider tests/test_api_server.py tests/test_api_server_logit_bias_refused.py tests/test_api_server_suffix_refused.py tests/test_api_server_response_format_refused.py tests/test_api_server_echo_refused.py tests/test_api_server_tools_refused.py tests/test_api_server_fatal_stream.py tests/test_api_server_stop_token_id_bounds.py",
+  "raw": "109 passed, 1 warning in 3.76s",
+  "passed": 109,
+  "failed": 0,
+  "note": "the four touched files plus the four api-server modules that must not move: _tools_refused keeps its own wider {id, created, model} projection untouched, and _fatal_stream's normaliser already blanked both fields"
+ },
+ "mutation_probe": {
+  "how": "tests/test_api_server.body_without_volatile against a real 6-key /v1/completions body, mutating one field at a time",
+  "result": "id+created only -> still equal (correct); model, object, choices.text, choices.finish_reason and usage.total_tokens -> every one unequal, so the narrower projection still catches all five classes of drift"
+ },
+ "note": "Whole suite, not a subset: `python3 -m pytest -q -p no:cacheprovider tests` under PYTHONDONTWRITEBYTECODE=1 on the tree at the code commit is 5366 passed, 1 xfailed, 0 failed (1598.62 s, exit 0). It was run twice: run #1 was started before this round's own gate artifacts existed and its 9 failures were exactly that, so run #2 -- on the tree with the ledger row, this file and the published derived artifacts present -- is the run recorded above. The count is deliberately identical to 172712's: the round removes a false-red class without adding, removing or renaming a single test, which is the point (the flake it fixes had been costing whole-suite runs, not test coverage).",
+ "published": {
+  "final_head": "bbbe6c2723a1d0f213e608ecc0a1472ebbc650cd",
+  "final_tree": "43ed83a496e1b69ffe08f13796da09aeaafda1e9",
+  "refs_containing": [
+   "refs/heads/bench-dev-improved-183422-agent1"
+  ],
+  "contract": "run-tree-sha/1"
+ }
+}

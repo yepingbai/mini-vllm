@@ -7,7 +7,7 @@
 
 - 最近 accepted：`033005`，perf_index **1.100**
 - 累计 accepted 倍数（几何链乘，非端到端）：**2.837×**——11 版逐轮同轮 ABBA 比值连乘，非端到端 A/B；端点实测 2.01×（95% CI 1.90–2.11，gates/204001）
-- accepted / 总轮次：**11 / 1327**
+- accepted / 总轮次：**11 / 1328**
 - 最新 B1：**15.94 tok/s**；B8：**78.76 tok/s**；prefill512 TTFT：**902 ms**
 
 ## perf_index 曲线
@@ -1424,6 +1424,7 @@ TL 批的是 `lane7-030321-row-dependent-decode-panel-count`：把 `mini_vllm/la
 | 1325 | `153245` | 2026-12-17T15:55:20 | rejected | — | — → — | — → — | — → — | None/None | A324: the approval receipt a gate artifact files must equal the one its own ledger row files -- joins the paired receipt for the first time (1324 rows, 1083 with a receipt, 509 with one on both sides) and names the 6 directories that file another proposal's approval, 3 of which also contradict their own approved_proposal |
 | 1326 | `160143` | 2026-12-17T17:16:04 | rejected | — | — → — | — → — | — → — | None/None | Repair the stale fake Config in tests/test_seq_block_size.py (one keyword) and add tests/test_fake_config_constructor_contract.py: the untouched base is red (6 failed / 5351 passed / 1 xfailed) on one AttributeError at model_runner.py:80 and the fixed tree is 1 failed / 5360 passed / 1 xfailed, the residual failure being a pre-existing wall-clock second-boundary race that fails ~1 in 40 isolated runs of the unchanged tree |
 | 1327 | `172712` | 2026-12-17T18:13:32 | rejected | — | — → — | — → — | — → — | None/None | Correct the A/A row of the Monte-Carlo power table in docs/RELEASE_STANDARD.md to the cells its own archive holds (0.003/0.000 -> 0.019/0.003, from gates/065005/gate_resolution.json monte_carlo.rows[0] = 0.0186/0.003) and add audit arm A325 (power-table-drift), a structurally anchored reader that compares every printed cell against that frozen artifact, skips the archived rows the page does not print, and reports a vanished table as a finding. |
+| 1328 | `183422` | 2026-12-17T19:28:46 | rejected | — | — → — | — → — | — → — | None/None | Exclude the per-request `created` field (int(time.time()), api_server.py:754 and :915) from the response-body identity projection, defined once as tests/test_api_server.body_without_volatile excluding exactly {id, created} and used at all four comparison sites, including the fourth (echo_refused.py:80-84) a prior three-file sweep missed; measured 203/399 adjacent request pairs = 50.9% straddle a second boundary under load (0.17 -> 7.8 expected false failures per whole-suite run), removed at no product-code cost. |
 
 ## 读图规则
 
