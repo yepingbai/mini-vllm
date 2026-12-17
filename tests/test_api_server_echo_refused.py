@@ -28,7 +28,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from mini_vllm.server.api_server import create_app
-from tests.test_api_server import make_engine
+from tests.test_api_server import body_without_volatile, make_engine
 
 pytestmark = pytest.mark.usefixtures("tiny_model")
 
@@ -77,11 +77,9 @@ def test_echo_false_is_byte_identical_to_an_absent_key(client):
 
     assert base.status_code == 200, base.text
     assert explicit_false.status_code == 200, explicit_false.text
-    # ``id`` is a fresh ``cmpl-<uuid4>`` per request, so compare the body with
-    # that one generated key removed and everything else exact.
-    left = {k: v for k, v in base.json().items() if k != "id"}
-    right = {k: v for k, v in explicit_false.json().items() if k != "id"}
-    assert right == left
+    # ``id`` and ``created`` are stamped per request, so compare the body with
+    # exactly those two keys removed and everything else exact.
+    assert body_without_volatile(explicit_false) == body_without_volatile(base)
 
 
 def test_unknown_extras_are_still_accepted(client):

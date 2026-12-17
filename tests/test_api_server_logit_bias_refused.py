@@ -26,7 +26,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from mini_vllm.server.api_server import create_app
-from tests.test_api_server import make_engine
+from tests.test_api_server import body_without_volatile, make_engine
 
 pytestmark = pytest.mark.usefixtures("tiny_model")
 
@@ -50,11 +50,6 @@ def _chat(client, **extra):
     payload = {"messages": [{"role": "user", "content": _PROMPT}], "max_tokens": 4,
                "temperature": 0.0, **extra}
     return client.post("/v1/chat/completions", json=payload)
-
-
-def _body_without_id(response):
-    """Compare bodies exactly, minus the per-request ``cmpl-<uuid4>`` id."""
-    return {k: v for k, v in response.json().items() if k != "id"}
 
 
 @pytest.mark.parametrize(
@@ -105,7 +100,7 @@ def test_empty_or_absent_logit_bias_is_byte_identical(client, empty):
 
     assert base.status_code == 200, base.text
     assert other.status_code == 200, other.text
-    assert _body_without_id(other) == _body_without_id(base)
+    assert body_without_volatile(other) == body_without_volatile(base)
 
 
 def test_chat_without_logit_bias_is_unchanged(client):
@@ -118,11 +113,11 @@ def test_chat_without_logit_bias_is_unchanged(client):
 
 def test_unknown_extras_are_still_accepted(client):
     """``extra="allow"`` is load-bearing; the fix must not tighten it."""
-    base = _body_without_id(_completion(client))
+    base = body_without_volatile(_completion(client))
     for extra in ({"presence_penalty": 0.5}, {"best_of": 3}, {"logit_bias": {}}):
         response = _completion(client, **extra)
         assert response.status_code == 200, (extra, response.text)
-        assert _body_without_id(response) == base
+        assert body_without_volatile(response) == base
 
 
 def test_sibling_refusals_are_not_disturbed(client):

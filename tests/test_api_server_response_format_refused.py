@@ -25,7 +25,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from mini_vllm.server.api_server import create_app
-from tests.test_api_server import make_engine
+from tests.test_api_server import body_without_volatile, make_engine
 
 pytestmark = pytest.mark.usefixtures("tiny_model")
 
@@ -44,11 +44,6 @@ def _chat(client, **extra):
     payload = {"messages": [{"role": "user", "content": _PROMPT}], "max_tokens": 4,
                "temperature": 0.0, **extra}
     return client.post("/v1/chat/completions", json=payload)
-
-
-def _body_without_id(response):
-    """Compare bodies exactly, minus the per-request id."""
-    return {k: v for k, v in response.json().items() if k != "id"}
 
 
 @pytest.mark.parametrize(
@@ -83,7 +78,7 @@ def test_null_response_format_is_not_a_request(client):
     absent = _chat(client)
     explicit_null = _chat(client, response_format=None)
     assert explicit_null.status_code == absent.status_code == 200
-    assert _body_without_id(explicit_null) == _body_without_id(absent)
+    assert body_without_volatile(explicit_null) == body_without_volatile(absent)
 
 
 def test_completions_does_not_declare_response_format(client):

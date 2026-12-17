@@ -25,6 +25,27 @@ def make_engine(tiny_model, **overrides):
     return AsyncLLMEngine(tiny_model, **kwargs)
 
 
+# The two fields the server stamps per request and nothing else: ``id`` is a
+# fresh ``cmpl-<uuid4>`` and ``created`` is ``int(time.time())``
+# (mini_vllm/server/api_server.py:754 and :915).  Two byte-identical requests
+# issued a second apart therefore differ in exactly these keys while nothing
+# under test changed -- measured on this host, 4/399 adjacent request pairs
+# straddle the boundary when idle and 203/399 do under parallel load.  The rest
+# of the body (object, model, choices, usage) is deterministic at temperature 0
+# and must keep being compared, so this set must not grow without a measurement.
+PER_REQUEST_BODY_KEYS = frozenset({"id", "created"})
+
+
+def body_without_volatile(response):
+    """Project a JSON response body onto the fields that must be deterministic.
+
+    Same volatile set the SSE normaliser blanks
+    (tests/test_api_server_fatal_stream.py:144-147) and the one
+    tests/test_api_server_stop_token_id_bounds.py:110-112 describes in prose.
+    """
+    return {k: v for k, v in response.json().items() if k not in PER_REQUEST_BODY_KEYS}
+
+
 @pytest.fixture(scope="module")
 def client(tiny_model):
     engine = make_engine(tiny_model)

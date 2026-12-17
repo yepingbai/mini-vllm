@@ -32,7 +32,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from mini_vllm.server.api_server import create_app
-from tests.test_api_server import make_engine
+from tests.test_api_server import body_without_volatile, make_engine
 
 pytestmark = pytest.mark.usefixtures("tiny_model")
 
@@ -50,11 +50,6 @@ def client(tiny_model):
 def _completion(client, **extra):
     payload = {"prompt": _PROMPT, "max_tokens": 4, "temperature": 0.0, **extra}
     return client.post("/v1/completions", json=payload)
-
-
-def _body_without_id(response):
-    """Compare bodies exactly, minus the per-request ``cmpl-<uuid4>`` id."""
-    return {k: v for k, v in response.json().items() if k != "id"}
 
 
 def test_suffix_is_refused_with_typed_400(client):
@@ -96,7 +91,7 @@ def test_empty_or_absent_suffix_is_byte_identical(client, empty):
 
     assert base.status_code == 200, base.text
     assert other.status_code == 200, other.text
-    assert _body_without_id(other) == _body_without_id(base)
+    assert body_without_volatile(other) == body_without_volatile(base)
 
 
 def test_unknown_extras_are_still_accepted(client):
@@ -104,7 +99,7 @@ def test_unknown_extras_are_still_accepted(client):
     for extra in ({"presence_penalty": 0.5}, {"logit_bias": {}}, {"best_of": 3}):
         response = _completion(client, **extra)
         assert response.status_code == 200, (extra, response.text)
-        assert _body_without_id(response) == _body_without_id(_completion(client))
+        assert body_without_volatile(response) == body_without_volatile(_completion(client))
 
 
 def test_multiple_completions_stay_at_n_choices(client):
