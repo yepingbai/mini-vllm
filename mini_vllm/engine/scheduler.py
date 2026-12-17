@@ -45,6 +45,23 @@ class Scheduler:
         return not self.waiting and not self.running
 
     def add(self, seq: Sequence) -> None:
+        """Admit a *new* request; refuse one the scheduler already owns.
+
+        Ownership is one queue slot per sequence: ``waiting`` or ``running``,
+        never both and never twice.  ``preempt`` (:216-226), ``_requeue_unaccounted``
+        (:201-208) and ``abort`` (:52-57) all detach before re-queueing for exactly
+        this reason, so this guard is a no-op at every internal re-queue site; it
+        only bites a caller that hands over a sequence that is still resident.
+        Such a re-admission is silent today: the sequence is popped twice in one
+        step, ``postprocess`` appends two tokens while one KV row per position is
+        written, and ``num_cached_tokens`` falls behind ``num_tokens`` by the
+        duplicated step.
+        """
+        if seq in self.waiting or seq in self.running:
+            raise RuntimeError(
+                f"sequence {seq.seq_id} is already admitted (waiting or running); "
+                "Scheduler.add() takes new requests only"
+            )
         self.waiting.append(seq)
 
     def abort(self, seq: Sequence) -> None:
