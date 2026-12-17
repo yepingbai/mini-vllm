@@ -46167,3 +46167,38 @@ if isinstance(self.dtype, str) and self.dtype.lower() == "auto":
 2. 本轮台账行在**本轮**扫描里会读成 `1 not classifiable`（它自己还没被跟踪），下一轮应当归零进 covered 一侧——和 §7.479、§7.480、§7.481 同形。
 3. 任何**新**请求仍然照常被收下：`llm_engine.py:127` 每次都递一个新建的 `Sequence`，`abort` 把状态置为 `FINISHED` 之后不再回队列。若某条真实流量开始抛 `already finished`，说明有调用方在复用一个已收尾的对象——那正是这条谓词要暴露的东西。
 4. 若下一轮批 y3，红应该出现在「构造一个非法 device、让 `set_default_device` 之前抛」上：HEAD 会把进程默认 dtype 留在 bfloat16，直到下一次 `_load_model` 把它改回来。
+
+### 7.483 110549：`generate()` 的所有权前提（它要么拥有整个调度器，要么在门口说清楚）
+
+**这一轮的变量**：`LLMEngine.generate()` 是否在**开始前**要求调度器处于空闲态——它要么拥有这台引擎，要么拒绝服务——还是像 HEAD 那样，悄悄和已经在跑的请求一起步进。只动这一个入口判断：`generate()` 的 docstring 之后、任何准入与 tqdm 之前，加 16 行（0 行删除、签名不变）：`is_finished()` 为假就抛 `RuntimeError`，消息里带 `len(waiting) + len(running)`。step 循环、`add_request`、`abort`、镜像、采样全部未碰。
+
+**为什么是它**：包内本来就有两套所有权模型共存。`AsyncLLMEngine`（`async_engine.py:340`）和两个基准脚本（`bench_gate.py:145-166` 的 `run_case`、`bench_cpu.py:368-395` 的 `drive`）都走文档化的 `add_request()`/`step()` 低层循环，而 `bench_gate.py:249-256` 的 warm 又直接调 `generate()`——同一个引擎对象、同一个进程。今天这套分裂只是恰好因为 `generate()` 总是在空闲调度器上被调用才成立。
+
+**红在哪**：在 `cb1f60b9` 上开 detached `git worktree`、只把新测试文件拷进去跑，`3 failed in 0.73s`（lane 自己独立跑出 `3 failed in 0.98s` / 干净 HEAD 上 `3 failed in 0.35s`）。三条都是行为失败，不是 import 或 helper 缺失：
+
+1. `KeyError: 1`——不是断言，是 `mini_vllm/engine/llm_engine.py:242` 的 `detokenizers[seq.seq_id]` 在第一个不属于本次调用的序列上直接炸，异常消息里连「谁」都不说。
+2. `AssertionError: generate() finished a request it never admitted`——那次调用把别人的请求从 `WAITING` 送到了 `FINISHED`。
+3. `AssertionError: a failing generate() aborted a request it never admitted`（测试第 99 行）——`except BaseException` 的回滚扫的是 `list(waiting) + list(running)`（`:269`），不是本次的 `admitted` 列表，所以一次失败的调用会把整个引擎清空。
+
+补上守卫后同一文件 `3 passed in 0.32s`；九文件集合 `75 passed in 4.93s`（其中 3 条是本轮新增），`tests/test_benchmarks.py` 仍是 `49 passed in 0.67s`。
+
+**损害的形状**（y7 的探针，tiny Qwen3、12 token 提示）：先 `add_request(prompt, max_tokens=8)` 让 `seq_id 8` 停在 `WAITING`，再 `generate([同一提示], max_tokens=2)`——抛 `KeyError(8)`；事后那条外来请求 `status=FINISHED`、`finish_reason='abort'`、`num_completion_tokens=1`（预算 8），统计回到 waiting 0 / running 0 / free 64。也就是说：**一个从未被 `generate()` 准入的请求，被它跑了一步、然后以「abort」的名义退休，剩下 7 个 token 的预算和它本来的答案一起丢掉**。注意这里的 `KeyError` 是「运气好」的那种失败：如果外来的 `seq_id` 恰好落在本次 `detokenizers` 的键域内（低层循环与 `generate()` 交替准入时很容易），它就不会炸，而是把别人的序列当成自己的来解码——那是错的 token，不是异常。
+
+**代价**：一次 `is_finished()` 读，等于两个 `len()` 加一次布尔折叠。`timeit`（20 万次、含 lambda 调用开销）量到 `0.071 us`，和一个裸 deque `len()` 的 `0.062 us` 同一量级；按 v011 冻结的 B8 速率一步约 `101.6 ms`，比例在万分之一量级。更关键的是位置：`run_gate`/`bench_gate` 计时的是 `add_request`/`step`（`bench_gate.py:150`），`generate()` 只出现在 warm/serve 两条不计时的路径上，所以这个守卫**结构上**碰不到任何 tok/s 数字，`timed_path_intersection` 是空的。数字在 `benchmarks/results/gates/110549/timed_path_proof.json` 的 `admission_cost_us` 里。
+
+**没有跑门禁**：这不是性能轮。`no_gate.json` 记 `rejected`、`perf_index` 1.0、`acc` 空、B8 沿用 v011 的冻结值；台账行 #1314 是 `rejected`，版本仍是 v011（11 个快照）。守卫不增删任何被准入的请求、不改任何一步，token 与基线逐位一致，perf_index 1.0 是「按构造的平价」。README 的收集数同期 5301 → 5304（A119 要求精确相等），是本轮唯一另一处正文改动。
+
+**八个提案的去向**（原样落在 `benchmarks/results/gates/110549/lane_p1.json` … `lane_p8.json`）：
+
+- y7 批：`generate()` 的空闲前提。单方法、红先绿后、损害有探针数字，且计时段不相交。
+- y1、y2、y4、y5 是 NO-PROPOSAL，都**推翻**了候选：y1 拿 120×80 的模糊格子（预取 × 完成数）跑 0 次失败，唯一的旗标出现在 500×120 且只能通过 `preempt()` 作用在 `WAITING` 序列上——不可达；另做 5 提示差分，与 HF 逐字节一致，480 请求/158 次抢占全干净。y2 做了 16,212 次行集检查，0 条陈旧行，最坏 `1.43e-06` 对阈值 `1e-2`（对照组 100.0），镜像 100 个计划/262 行逐位相等。y4 扫了 25,692 步、9 族不变量、0 次违反。y5 的 576 个模糊格子全清，中途停止照常触发，`n>1` 参数逐行正确。
+- y3 拒：`model_runner.py:112-113` 的 `set_default_dtype`/`set_default_device` 站在拥有 `finally` 的 `try` 之上，那里一抛就把 dtype 泄进进程全局（float32 → bfloat16，且能活过一次后来的 fp32 引擎）；红是 `2 failed, 3 passed in 1.00s`，补后 `5 passed in 1.06s`，28 文件集合 208 → 210。两行搬运、零性能影响，但唯一消费者是 CUDA-only 的 `torch.zeros`（`:877`），本轮先不落地。
+- y6 拒：A119 只读 README 三个套件计数里的一个；无人看管的第二份副本仍停在 `README.md:284`（509 个模块 / 5,253 个用例，实际 515 / 5,304）。本轮已经为收集数动了 README，同轮再加一个读取器就是第二个变量。
+- y8 拒：`regenerated_artifacts_by_publish` 的 866 条豁免里 163 条不是出版投影（52 条记录：134 份 gate 目录 + 23 条台账行 + 6 处 runbook），`prelease_publish` 永远写不到；`is_projection` 过滤点就在 `check_evidence.py:20089` 的 `skip = set(regenerated)`。但今天 0 条裁决会翻转、WARN 4062 → 4062，是纯预防，且不修复已经写下的 163 条。
+
+#### F. 可证伪的预测
+
+1. 下一轮扫描时 `110549` 不应出现在 A317 的名单里（18 条 `changed_files` 覆盖 13 份产物 + 台账 + runbook + 2 个源码/测试路径 + README；九个投影由记录自述）。这条读法本身正是 y8 要收紧的地方：163 条非投影豁免今天被当成合法自述放过。
+2. 本轮台账行在**本轮**扫描里会读成 `1 not classifiable`（它自己还没被跟踪），下一轮应当归零进 covered 一侧——和 §7.479、§7.480、§7.481、§7.482 同形。
+3. 基准脚本不受影响：`bench_gate.py` 的 warm 与 `run_case` 都在空闲调度器上调用 `generate()`，所以九文件集合里那些端到端用例照常全绿；若某天有人让 warm 在 `run_case` 之后不 `abort` 就调 `generate()`，红会出现在 warm 上而不是计时上。
+4. 若下一轮批 y3，红应该出现在「构造一个非法 device、让 `set_default_device` 之前抛」上：HEAD 会把进程默认 dtype 留在 bfloat16，直到下一次 `_load_model` 把它改回来。

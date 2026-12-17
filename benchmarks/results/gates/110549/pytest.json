@@ -1,0 +1,36 @@
+{
+ "passed": 75,
+ "failed": 0,
+ "errors": 0,
+ "skipped": 0,
+ "raw": "75 passed in 4.93s",
+ "summary": "75 passed in 4.93s",
+ "command": "python3 -m pytest -q -p no:cacheprovider tests/test_generate_owns_only_its_own_batch.py tests/test_generate_step_failure_rollback.py tests/test_generate_sampling_params_length.py tests/test_llm_engine_admission.py tests/test_llm_engine_stop_token_id_bounds.py tests/test_engine_e2e.py tests/test_async_engine.py tests/test_async_engine_shutdown_window.py tests/test_async_request_id_window.py",
+ "suite": [
+  "tests/test_generate_owns_only_its_own_batch.py",
+  "tests/test_generate_step_failure_rollback.py",
+  "tests/test_generate_sampling_params_length.py",
+  "tests/test_llm_engine_admission.py",
+  "tests/test_llm_engine_stop_token_id_bounds.py",
+  "tests/test_engine_e2e.py",
+  "tests/test_async_engine.py",
+  "tests/test_async_engine_shutdown_window.py",
+  "tests/test_async_request_id_window.py"
+ ],
+ "collected_repo_wide": 5304,
+ "red_first": {
+  "base": "cb1f60b913cc10e42652eae948017d3126505af3",
+  "run": "A detached `git worktree` at the base commit with only the new test file copied in: `3 failed in 0.73s`. The failures are behavioural -- `KeyError: 1` raised from `mini_vllm/engine/llm_engine.py:242` where a `RuntimeError` is required, `AssertionError: generate() finished a request it never admitted`, and `AssertionError: a failing generate() aborted a request it never admitted` -- not import or helper errors.",
+  "after": "new file on the patched tree: `3 passed in 0.32s`; the nine-file set in `command` above: `75 passed in 4.93s`, and the same nine files on the base tree (minus the new file) are 71 passed on both sides, so the new file is the only red.",
+  "why_it_mattered": "a `max_tokens=8` request admitted through `add_request()` came back `FINISHED` with `finish_reason='abort'` after one completion token -- the batch call destroyed a request it never admitted."
+ },
+ "note": "`-p no:cacheprovider` used. The whole suite (~24 minutes on this host) was not run this round; every consumer of `generate()` is inside `suite` above, plus `tests/test_benchmarks.py` (49 passed). Collected count moved 5301 -> 5304, so README.md:252 was bumped in the same commit (A119 exact equality).",
+ "published": {
+  "final_head": "1f834c02caf0e69c3f450140cdbcd2ee6ce54a51",
+  "final_tree": "a74c2a7f51142f266f6b1d655b2133de56794062",
+  "refs_containing": [
+   "refs/heads/bench-dev-improved-110549-agent1"
+  ],
+  "contract": "run-tree-sha/1"
+ }
+}

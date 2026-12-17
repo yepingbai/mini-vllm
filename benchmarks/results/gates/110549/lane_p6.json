@@ -1,0 +1,143 @@
+{
+ "id": "110549-y6",
+ "lane": "benchmark-methodology",
+ "verdict": "PROPOSED",
+ "hypothesis": "A119 (scripts/check_evidence.py:29559) polices exactly one of the three suite numbers on the README page: the `N 个测试` claim at README.md:252. The same page states the other two in a single sentence at README.md:284 -- `N 个 test_*.py` modules and `N 个用例` cases -- and no arm reads either: A117 only compares documented CLI defaults (15/15), A118 only resolves the command/file table (22/22), and A119's regex needs the 测试 suffix. That sentence is therefore a hand-typed copy of two quantities the tree owns with no reader, and it has drifted twice in the archive's own history (504 -> repaired to 502/5,219 in 173004-r2, now 509/5,253). Extending A119 to read those two numbers under the SAME rule id turns today's silent 6-module / 48-case understatement into 2 WARN, and 0 after the one-line page fix, at no new rule id and no new vocabulary in ledger/registry/docs.",
+ "single_variable": "A119's claim set on README.md: from 1 number (`个测试`) to 3 (`个测试`, `个 test_*.py`, `个用例`), all compared for EXACT equality against quantities the checker can count itself (module count from a directory listing, case count from the same single `pytest -q --collect-only` the arm already runs), same rule id `A119-readme-test-count`, same WARN level; plus the one-line correction of README.md:284 to the measured values. Nothing else changes: no threshold, no accept-set, no timed path, no other arm, no new check id.",
+ "files": [
+  "README.md",
+  "scripts/check_evidence.py -- A119 only: constants block at :29556-29559 (add A119_MODULES_CLAIM / A119_CASES_CLAIM), check_readme_test_count at :29581-29654 (widen the early return at :29608 and append the two new readers after :29636), summary print at :32844-32845"
+ ],
+ "expected_effect": "Today's page: 0 -> 2 warnings, both `A119-readme-test-count`, at README.md:284 (509 vs 515 modules, 5,253 vs 5,301 cases); total scan WARNINGS 692 -> 694, and the arm's summary line goes `1 test-count claim(s), 1 matching, 0 off` -> `3 suite-count claim(s), 1 matching, 2 off`. After the page fix: 3 claims, 3 matching, 0 off, 0 warnings, total back to 692. No perf_index movement (nothing on a timed path is read), no ledger row, no derived artifact: this is a checker+prose change, so a landing cycle would be no_gate with perf_index 1.0 by construction. The durable effect is that the paragraph a reader lands on when asking 'how big is the suite' is now bound to the tree, so the kind of drift that already happened once (173004-r2) becomes a warning instead of silent prose.",
+ "risk": "1) False positive surface: the two patterns are narrow (`N 个 test_*.py` and `N 个用例`), and README today has exactly one hit each (`grep -n '个 \\`test_\\*\\.py\\`\\|个用例' README.md` -> :284 only), but a future README sentence that legitimately quotes a historical/subset count would be flagged; the message states both numbers so the fix is mechanical. 2) `个用例` would also match a phrase like `N 个用例集`; none exists today. 3) If the page fix does not land in the same commit, the scan gains 2 standing WARNs -- WARN does not fail the scan (`RESULT` keys off new ERRORs) but it is warning debt, so page+rule must land together. 4) Cost: a page that states only a module count now costs 0.00 s (no collect), a case-count-only page still pays the one 2.4 s collect the arm already paid; the extension adds no extra subprocess. 5) The module count is `len(glob('tests/test_*.py'))`, so a nested test dir would be invisible -- same denominator the archive's prose has always used (`ls tests/test_*.py | wc -l`).",
+ "test_plan": "A/B at the rule level (fast, no full scan): load the HEAD script and the patched script side by side, call check_readme_test_count on the same scratch repo, on the stale page and on the corrected page -- expect [1,1,0]/0 warns, [3,1,2]/2 warns, [3,3,0]/0 warns, [1,1,0]/0 warns (all four measured; see measurements). Pairing at the scan level: two full `python3 scripts/check_evidence.py` runs on an identical scratch tree, toggling only README.md:284 -- 694 vs 692 WARNINGS, and `diff` of the two logs is exactly the two A119 lines (measured). Red first: plant `1 个 \\`test_*.py\\`、7 个用例` and show the HEAD rule still returns 0 warnings and claims=1/matching=1, while the patched rule returns the two warnings (measured). Edge cases in a synthetic repo: module-only page -> 1 claim/1 warn in 0.00 s with no pytest; case-only page -> collect runs and reports 'will not collect' when the suite cannot collect; tests-only page -> unchanged legacy behaviour; no-claim page -> 0 claims. Regression guard for the landing commit: `python3 scripts/check_evidence.py | grep -E '^readme-test-count'` must read `3 suite-count claim(s) ... 3 matching ... 0 off`, and the WARN total must not move except by these 2 lines.",
+ "ceiling_estimate": "Perf ceiling 1.0x (0%): the change reads README.md and a directory listing, no timed path, perf_index cannot move, so no gate can be won by this lane and none is claimed. Bookkeeping ceiling is the sentence itself: at most 3 suite-count claims on the page, so 3 warnings maximum; today's realised delta is exactly 2, and 0 after the page fix. Its value is not a number but a closed door: the `N 个 test_*.py` / `N 个用例` pair can never again be stale without a warning, which is what 173004-r2 bought once and lost again within the same archive.",
+ "measurements": {
+  "real_modules": 515,
+  "real_cases": 5301,
+  "modules_command": "ls tests/test_*.py | wc -l -> 515",
+  "cases_command": "python3 -m pytest -q --collect-only | tail -2 -> '5301 tests collected in 2.36s'",
+  "stale_string": "`tests/` 下共 509 个 `test_*.py`、5,253 个用例；`pytest -q` 整套视主机负载约 21 分钟（不加载真权重；单文件仍是秒级）。",
+  "stale_at": "README.md:284",
+  "corrected_string": "`tests/` 下共 515 个 `test_*.py`、5,301 个用例；`pytest -q` 整套视主机负载约 21 分钟（不加载真权重；单文件仍是秒级）。",
+  "module_drift": 6,
+  "case_drift": 48,
+  "head_rule_on_stale_page": {
+   "claims": 1,
+   "matching": 1,
+   "off": 0,
+   "a119_warnings": 0
+  },
+  "head_rule_on_planted_page_1_mod_7_cases": {
+   "claims": 1,
+   "matching": 1,
+   "off": 0,
+   "a119_warnings": 0
+  },
+  "extended_rule_on_stale_page": {
+   "claims": 3,
+   "matching": 1,
+   "off": 2,
+   "a119_warnings": 2,
+   "messages": [
+    "README.md states 509 个 test_*.py 模块, but tests/ holds 515 test_*.py files; the page has understated the tree by 6 and a reader cannot tell whether the number is current",
+    "README.md states 5253 个用例, but the suite collects 5301 cases; the page has understated the tree by 48 and a reader cannot tell whether the number is current"
+   ]
+  },
+  "extended_rule_on_corrected_page": {
+   "claims": 3,
+   "matching": 3,
+   "off": 0,
+   "a119_warnings": 0
+  },
+  "full_scan_stale_page": {
+   "warnings": 694,
+   "errors": 189,
+   "a119_lines": 2,
+   "summary": "readme-test-count: 3 suite-count claim(s) in README.md, 1 matching the tree (modules and collected cases), 2 off"
+  },
+  "full_scan_corrected_page": {
+   "warnings": 692,
+   "errors": 189,
+   "a119_lines": 0,
+   "summary": "readme-test-count: 3 suite-count claim(s) in README.md, 3 matching the tree (modules and collected cases), 0 off"
+  },
+  "warning_delta": 2,
+  "scan_diff": "diff of the two full-scan logs outside the summary/RESULT lines is exactly the two A119 lines; therefore the unpatched rule reports 692 on BOTH page states (it cannot see the sentence at all).",
+  "scratch_caveat": "the scratch copy excludes .git (574 MB), so 189 ERRORs are git-lineage arms (A314/A56 lineage); identical in both arms, and the only toggled input is README.md:284. Absolute ERROR count is a scratch artifact, the 694->692 WARN delta is not.",
+  "edge_cases": {
+   "module_only_page": {
+    "claims": 1,
+    "warnings": 1,
+    "seconds": 0.0,
+    "note": "no pytest run: module count is a listing"
+   },
+   "cases_only_page": {
+    "claims": 1,
+    "warnings": 1,
+    "seconds": 0.35,
+    "note": "uncollectable suite -> 'cannot be read' warning, not a pass"
+   },
+   "tests_only_page": {
+    "claims": 1,
+    "warnings": 1,
+    "note": "legacy behaviour unchanged"
+   },
+   "no_claim_page": {
+    "claims": 0,
+    "warnings": 0
+   }
+  },
+  "readme_other_arms": "full scan: documented-defaults 15/15, readme-references 22/22; only A119 mentions 509/5253 in the whole scan log"
+ },
+ "evidence": [
+  {
+   "kind": "code",
+   "ref": "scripts/check_evidence.py:29556-29559",
+   "note": "A119_README/A119_CLAIM: the only pattern is r'(\\d[\\d,]*)\\s*个测试'"
+  },
+  {
+   "kind": "code",
+   "ref": "scripts/check_evidence.py:29581-29654",
+   "note": "check_readme_test_count: one claim shape, exact equality against the collect-only count, early return at :29608 when that shape is absent"
+  },
+  {
+   "kind": "code",
+   "ref": "scripts/check_evidence.py:32844-32845",
+   "note": "the arm's own summary line: 1 claim read today"
+  },
+  {
+   "kind": "page",
+   "ref": "README.md:252",
+   "note": "5301 个测试 -- the only number A119 reads, and it currently matches the suite"
+  },
+  {
+   "kind": "page",
+   "ref": "README.md:284",
+   "note": "509 个 test_*.py、5,253 个用例 -- the two unread numbers"
+  },
+  {
+   "kind": "history",
+   "ref": "docs/CYCLE_RUNBOOK.md §7.482 (y6 rejected: 'A119 只读 README 三个计数里的一个；无人看管的第二份副本仍停在 509 个模块 / 5,253 个用例（实际 515 / 5,301）')",
+   "note": "filed last cycle, rejected only as a second variable"
+  },
+  {
+   "kind": "history",
+   "ref": ".orchestrator/tl/173004-r2.json:19 (signoff_note)",
+   "note": "the same sentence was repaired once, 504 -> 502/5,219, deliberately avoiding the 个测试 suffix so A119's match set stayed 1; it drifted again to 509/5,253 -- evidence the sentence has no reader, not that a repair stuck"
+  },
+  {
+   "kind": "measurement",
+   "ref": "scan_stale.log / scan_fixed.log (this directory)",
+   "note": "two full scans, 694 vs 692 WARNINGS, only the two A119 lines differ"
+  },
+  {
+   "kind": "measurement",
+   "ref": "probe_a119.py + a119_extension.patch (this directory)",
+   "note": "A/B harness and the exact patch measured above"
+  }
+ ],
+ "patch_sketch": "scripts/check_evidence.py:\n+A119_MODULES_CLAIM = re.compile(r'(\\d[\\d,]*)\\s*个\\s*`?test_\\*\\.py`?')\n+A119_CASES_CLAIM   = re.compile(r'(\\d[\\d,]*)\\s*个\\s*用例')\n def check_readme_test_count(rep, paths, tcount_counts=None):\n-    claims = A119_CLAIM.findall(text)\n-    if not claims:\n+    claims = A119_CLAIM.findall(text)\n+    module_claims = A119_MODULES_CLAIM.findall(text)\n+    case_claims = A119_CASES_CLAIM.findall(text)\n+    if not (claims or module_claims or case_claims):\n         return\n-    collected = _a119_collected_count(repo)\n+    #: module count is a listing; only case counts need the suite to collect\n+    collected = _a119_collected_count(repo) if (claims or case_claims) else None\n     ... existing 个测试 loop unchanged ...\n+    modules = len(glob.glob(os.path.join(repo, 'tests', 'test_*.py')))\n+    for raw in module_claims:            # exact equality, same rule id\n+        stated = int(raw.replace(',', '')); tcount_counts[0] += 1\n+        if stated == modules: tcount_counts[1] += 1; continue\n+        tcount_counts[2] += 1\n+        add(rep, 'docs', 'WARN', 'A119-readme-test-count',\n+            f'README.md states {stated} 个 test_*.py 模块, but tests/ holds {modules} ...', readme)\n+    for raw in case_claims:              # same comparator as 个测试, vs collected\n+        ... exact equality, 'cannot be read' when collected is None ...\n summary print: 'test-count claim(s) ... matching the collected count' ->\n                'suite-count claim(s) ... matching the tree (modules and collected cases)'\nREADME.md:284:\n-`tests/` 下共 509 个 `test_*.py`、5,253 个用例；...\n+`tests/` 下共 515 个 `test_*.py`、5,301 个用例；...\n(full unified diff: a119_extension.patch, 117 lines, touches only A119 and its summary line)",
+ "red_first": "Planted wrong number, HEAD rule: `python3 probe_a119.py scratch scripts/check_evidence_a119_orig.py --plant 1 7` ->\n  PLANTED: '1 个 `test_*.py`、7 个用例'\n  tcount_counts  : claims=1 matching=1 off=0\n  A119 warnings  : 0\nso the page may claim 1 module and 7 cases while tests/ holds 515 and the suite collects 5,301, and every arm is silent (the only claim it sees, `5301 个测试` at :252, still matches). Same planted page under the extended rule ->\n  claims=3 matching=1 off=2, A119 warnings: 2\n  WARN A119-readme-test-count: README.md states 1 个 test_*.py 模块, but tests/ holds 515 test_*.py files; the page has understated the tree by 514 ...\n  WARN A119-readme-test-count: README.md states 7 个用例, but the suite collects 5301 cases; the page has understated the tree by 5294 ...\nThe un-planted stale page is the same red without the exaggeration: HEAD 0 warnings (measured), extended 2 warnings (measured), and the two full scans differ only by those two lines.",
+ "transcribed": false
+}

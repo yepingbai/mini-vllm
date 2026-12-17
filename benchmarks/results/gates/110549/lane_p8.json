@@ -1,0 +1,74 @@
+{
+ "id": "110549-y8",
+ "lane": "release-engineering",
+ "verdict": "PROPOSED",
+ "hypothesis": "A317 (scripts/check_evidence.py:20022 check_gate_changed_files_coverage) reads the record-supplied field regenerated_artifacts_by_publish (line 19963) and subtracts it from what the record's changed_files must cover, with no screen on what the field may name. Because prelease_publish.stamp_regenerated_artifacts filters git status through is_projection (scripts/prelease_publish.py:1297) before writing that field, every entry the mechanism writes is a publication projection by construction -- so any non-projection entry is a hand-written pardon, and today the field is an unconditional one: 163 of 866 entries (52 of 78 declaring records) name a path publish can never write, including each record's own ledger row and its own gates/<run>/ artifacts, which are exactly the things A317 exists to require. Screening the skin through the same six names is_projection uses -- benchmarks/results/{dashboard,figs,versions}/ plus GATE_REGISTRY.md, PERF_TREND.md, gate_registry.json -- makes the exemption mean what its name says. It flips no verdict on the 137 enrolled records today; it stops the field from being a blanket pardon going forward.",
+ "single_variable": "One predicate: the set A317 subtracts from the shipped diff is filtered through is_projection's six names. This is the reader-side mirror of a guarantee the writer side (a7746e37, prelease_publish.py:1297) already keeps; no other arm, threshold, severity or count is touched, and the rule's severity stays WARN.",
+ "files": [
+  "scripts/check_evidence.py",
+  "tests/test_check_evidence_changed_files_coverage.py"
+ ],
+ "expected_effect": "Hardens 52 enrolled records whose clean verdict currently rests in part on an unscreened exemption list (51 of the 106 covered rows carry at least one non-projection entry), and 1 already-warning row (211602) gains a sixth missing path it had been exempting rather than declaring. Verdict counts and the warning total are unchanged today: 137 enrolled / 106 covered / 31 under-declared / 0 unclassifiable and 4062 WARN, 0 ERROR, RESULT PASS both before and after. The only message that changes is 211602's, 5 paths -> 6. A planted, genuinely undeclared shipped path (docs/CYCLE_RUNBOOK.md exempted by hand) is silent on HEAD and reported after the screen, 4062 -> 4063 WARN, +1 under-declared.",
+ "risk": "(1) Import cycle: check_evidence must NOT import prelease_publish -- prelease_publish.py:63 already imports check_evidence, and prelease_publish.py:1393 states the one-way rule. So the six names are duplicated in check_evidence; a pinning test imports both modules and asserts the two tuples are equal, which is the only thing that keeps the copy honest. (2) Any record that legitimately exempted a projection spelled differently (a trailing slash, a quoted path) starts being reported -- today the measurement says that set is empty (0 flips), but a future publisher that writes a new projection path will make A317 report it until A317_PROJECTION_* learns the name; that is the intended failure direction (the arm under-reports silently today, which is worse). (3) It cannot repair the 163 written entries: rows are immutable, so the screen only stops new pardons. Policing the residue is a separate reporting arm (see measurements.residual). (4) 211602's message content changes, so any doc that quotes 'five paths' (the A317 docstring itself lists five) must be updated in the same commit.",
+ "test_plan": "Red first on cb1f60b9, green after: (a) test_a_non_projection_exemption_does_not_excuse_a_shipped_path -- artifact declares ['a.py'], exempts its own benchmarks/ledger/181715.json, shipped = both; expect counts [1,0,1,0] and one A317 WARN naming the ledger row. On HEAD it is [1,1,0,0] / no warning. (b) test_a_real_projection_is_still_exempt -- dashboard/index.html exemption still [1,1,0,0]. (c) test_the_six_projection_names_match_prelease_publish -- asserts check_evidence.A317_PROJECTION_PREFIXES/_FILES equal prelease_publish.PUBLICATION_PROJECTION_PREFIXES/_FILES and that a317_is_projection agrees with is_projection on five sample paths; on HEAD it is an AttributeError. Measured: 2 failed + 1 passed on HEAD, 3 passed patched; the existing tests/test_check_evidence_changed_files_coverage.py + tests/test_prelease_stamp_regenerated_artifacts.py are 22 passed on both trees. Then scripts/check_evidence.py end to end on a scratch clone: identical RESULT/ERRORS/WARNINGS and identical changed-files-coverage line, with only 211602's message differing.",
+ "ceiling_estimate": "Upper bound of the class: 51 currently-clean enrolled records that carry at least one non-projection exemption could in principle be masking an omission; the screen converts each of those pardons back into a requirement, so the ceiling is +51 warnings if every one of those 51 lists were masking a shipped path. Realised today: +0 verdicts and +1 path inside an existing warning (211602), i.e. 0% of the ceiling -- the 163 entries are stale bookkeeping, not live cover. Ongoing: the field is written mechanically from 2026-12-17 09:35:05 (a7746e37) onward and the 5 records that declare it after that commit (093047, 094414, 095437, 102835, 105644) contain zero non-projections, so the class this screen can ever catch is bounded by hand-written fields.",
+ "measurements": {
+  "derivation": "own script /data/home/lucasbai/dsh_output/l8-110549/recount.py, plain python, read-only, imports prelease_publish.is_projection; population A = every gates/*/{no_gate,gate}.json that states the field, population B = the 137 rows A317 actually enrols (a sibling pytest.json carries a published block, scripts/check_evidence.py:19910-19967)",
+  "records_declaring_the_field": 78,
+  "total_exemption_entries": 866,
+  "entries_not_is_projection": 163,
+  "records_holding_at_least_one_non_projection": 52,
+  "non_projection_breakdown_by_target_kind": {
+   "own_ledger_row": 23,
+   "own_gate_dir": 134,
+   "docs_CYCLE_RUNBOOK_md": 6,
+   "other_non_projection": 0,
+   "note": "23 + 134 = 157 is last cycle's 'exempts the record's own ledger row or its own gate directory'; all 23 ledger entries name exactly benchmarks/ledger/<run>.json and all 134 gate-dir entries are inside gates/<run>/. The 6 remaining are docs/CYCLE_RUNBOOK.md, all on records 001411, 010304, 205219, 213706, 224001-r3, 232842, each of which also exempts its whole own gate dir"
+  },
+  "delta_vs_last_cycle_filing": "163 reproduces exactly. 857 -> 866 and 77 -> 78 declaring records because one record landed since (105644, 9 entries, all projections). Last cycle's '77 records' was the population of declaring records, not the affected set: the 163 entries live on 52 records.",
+  "enrolled_rows_consumed_by_A317": 137,
+  "exemption_entries_consumed_by_A317": 821,
+  "non_projection_entries_consumed_by_A317": 163,
+  "scan_before_filter": {
+   "changed_files_coverage_line": "137 record(s) enrolled, 106 covered by the diff they shipped, 31 under-declared, 0 not classifiable",
+   "a317_warnings": 31,
+   "total_warnings": 4062,
+   "errors": "0 (0 baselined, 0 new)",
+   "result": "PASS"
+  },
+  "scan_after_filter": {
+   "changed_files_coverage_line": "137 record(s) enrolled, 106 covered by the diff they shipped, 31 under-declared, 0 not classifiable",
+   "a317_warnings": 31,
+   "total_warnings": 4062,
+   "errors": "0 (0 baselined, 0 new)",
+   "result": "PASS",
+   "only_substantive_diff": "211602's A317 message goes from '5 path(s)' to '6 path(s)': the filter restores benchmarks/results/gates/211602/pytest.json, which that record had exempted instead of declaring. Other diff lines are self-referential counters of the patched file itself (definition-shadow 840->843, dead-statement 6965->6966, call-signature 12519->12520, id-citation 1962->1963, host-path 14845->14852)."
+  },
+  "verdict_flips_on_enrolled_rows": 0,
+  "warning_delta": "+0 (4062 -> 4062; A317 31 -> 31); +1 path inside the existing 211602 warning",
+  "plant_experiment": {
+   "plant": "in a scratch clone, 105644's docs/CYCLE_RUNBOOK.md moved out of changed_files and into regenerated_artifacts_by_publish (the shape 6 real records already use); the path really shipped in 93f57a82..cb1f60b9",
+   "head": "137/106/31/0, 31 A317 warnings, 4062 WARN, RESULT PASS -- silent on the omission",
+   "patched": "137/105/32/0, 32 A317 warnings, 4063 WARN, RESULT PASS -- names docs/CYCLE_RUNBOOK.md"
+  },
+  "writer_already_projection_only": "a7746e37 landed stamp_regenerated_artifacts at 2026-12-17T09:35:05+0800; the 5 records that declare the field after it (093047, 094414, 095437, 102835, 105644) hold 0 non-projections, while the 52 offenders run from 211602 (2026-12-11) to 191509 (2026-12-13). The screen therefore only ever fires on hand-written fields.",
+  "residual": "Not repaired: the 163 entries stay in the 52 immutable records. They are now inert for A317, but nothing reports that they name a path publish cannot write. The rule that should police them is a reader-side advisory arm (same shape as A315/A321 on immutable rows): read every gates/*/{no_gate,gate}.json, report each regenerated_artifacts_by_publish entry that a317_is_projection rejects. It must be filed separately, not folded into A317, because it turns 0 warnings into 163 on 52 records while A317 stays at +0; the two have different red tests and different blast radius. A317's own screen cannot report them without becoming that arm."
+ },
+ "evidence": [
+  "scripts/check_evidence.py:19963 -- regenerated = body.get(\"regenerated_artifacts_by_publish\") (the only read of the field in the arm)",
+  "scripts/check_evidence.py:19966-19967 -- the claim tuple yields [x for x in regenerated if isinstance(x, str)]: a type check, no path screen",
+  "scripts/check_evidence.py:20089 -- skip = set(regenerated): the whole exemption set, unfiltered, subtracted at line 20090",
+  "scripts/check_evidence.py:20046-20048 -- the docstring bullet that states the exemption, to be amended with the screen",
+  "scripts/prelease_publish.py:1210 -- def is_projection(path): startswith((dashboard/, figs/, versions/)) or in (GATE_REGISTRY.md, PERF_TREND.md, gate_registry.json)",
+  "scripts/prelease_publish.py:1297 -- projected = sorted({name for name in _dirty_paths(porcelain) if is_projection(name)}): the writer filters, so the mechanism cannot produce the 163",
+  "scripts/prelease_publish.py:63 -- from scripts import check_evidence: the import is one-way, so the six names must be duplicated, not imported",
+  "scripts/prelease_publish.py:1393 -- 'check_evidence imports nothing from this repo, so there is no cycle to create' (the rule the duplication preserves)",
+  "docs/RELEASE_STANDARD.md:537 (§10.1) -- the rule as written: the projections either go into changed_files or into the record's own regenerated_artifacts_by_publish; nothing says the field may only name projections",
+  "docs/CYCLE_RUNBOOK.md 7.482 -- the prior filing that this lane has to make landable, and its own note that 105644's clean reading 'is exactly what y8 proposes to tighten'",
+  "benchmarks/results/gates/211602/no_gate.json -- the record A317's docstring cites; its exemption list contains its own gates/211602/pytest.json",
+  "benchmarks/results/gates/105644/no_gate.json -- 9 exemptions, all projections; the shape a hand-written list should have"
+ ],
+ "patch_sketch": "scripts/check_evidence.py, above check_gate_changed_files_coverage (line ~20022):\n+A317_PROJECTION_PREFIXES = (\"benchmarks/results/dashboard/\", \"benchmarks/results/figs/\", \"benchmarks/results/versions/\")\n+A317_PROJECTION_FILES = (\"benchmarks/results/GATE_REGISTRY.md\", \"benchmarks/results/PERF_TREND.md\", \"benchmarks/results/gate_registry.json\")\n+def a317_is_projection(path):\n+    return path.startswith(A317_PROJECTION_PREFIXES) or path in A317_PROJECTION_FILES\n\nline 20089:\n-        skip = set(regenerated)\n+        skip = {name for name in regenerated if a317_is_projection(name)}\n\nand the docstring bullet at 20046-20048 gains: '... excluded from what is required, but only the part publish could actually have written: screened through a317_is_projection, so an entry naming the record's own ledger row or gate directory is read as the cycle's own claim'; plus 211602's 'five names' list becomes six (adds gates/211602/pytest.json). Docstring of a317_is_projection records why the six names are copied rather than imported (prelease_publish.py:63). Optional same-variable doc sentence in docs/RELEASE_STANDARD.md §10.1: the field may name only the projections publish rewrites; anything else in it is read as a claim the cycle made. Full unified diff at /data/home/lucasbai/dsh_output/l8-110549/proposed.patch (42 insertions, 3 deletions).",
+ "red_first": "Two demonstrations, both real output on cb1f60b9.\n(1) in-process, /data/home/lucasbai/dsh_output/l8-110549/red_first.py loads HEAD's check_evidence and the patched copy side by side and runs check_gate_changed_files_coverage on the same planted record (counts = [enrolled, covered, under-declared, unclassifiable]):\n  own-ledger-row           HEAD counts=[1, 1, 0, 0] warnings=0 | PATCHED counts=[1, 0, 1, 0] warnings=1\n      patched msg: changed_files does not cover what this cycle shipped: 1 path(s) in 4b99fed4..aedee70d are absent from the list -- benchmarks/ledger/105644.json\n  own-gate-dir             HEAD counts=[1, 1, 0, 0] warnings=0 | PATCHED counts=[1, 0, 1, 0] warnings=1\n  runbook-section          HEAD counts=[1, 1, 0, 0] warnings=0 | PATCHED counts=[1, 0, 1, 0] warnings=1\n  control-real-projection  HEAD counts=[1, 1, 0, 0] warnings=0 | PATCHED counts=[1, 1, 0, 0] warnings=0\n(2) end to end on a scratch clone: 105644 shipped docs/CYCLE_RUNBOOK.md in 93f57a82..cb1f60b9; move it from changed_files into regenerated_artifacts_by_publish and rescan.\n  HEAD    : changed-files-coverage: 137 record(s) enrolled, 106 covered by the diff they shipped, 31 under-declared, 0 not classifiable ; A317 warnings 31 ; WARNINGS 4062 ; RESULT: PASS -> 105644 appears nowhere, the omission is pardoned\n  PATCHED : changed-files-coverage: 137 record(s) enrolled, 105 covered by the diff they shipped, 32 under-declared, 0 not classifiable ; A317 warnings 32 ; WARNINGS 4063 ; RESULT: PASS -> 105644 WARN A317-changed-files-coverage ... 1 path(s) in 93f57a82..cb1f60b9 are absent from the list -- docs/CYCLE_RUNBOOK.md\nThe pytest form of (1) is red on HEAD (2 failed, 1 passed -- the screen test fails [1,1,0,0] != [1,0,1,0] and the pin test dies with AttributeError: module 'check_evidence' has no attribute 'A317_PROJECTION_PREFIXES') and green after (3 passed).",
+ "transcribed": false
+}
