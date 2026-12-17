@@ -1,0 +1,51 @@
+{
+ "id": "013036-r6",
+ "lane": "Benchmark methodology",
+ "verdict": "NO-PROPOSAL",
+ "hypothesis": "Carried debt #1 (benchmarks/results/gates/004012/lane_p6.json) is real but is a validity defect with exactly zero timed-path content: benchmarks/check_accuracy.py:133-141 issues one prompt per generate() call, so the 12/12 certificate is a batch-1 certificate while the b8 limb is timed on an 8-deep decode. Its archived patch_sketch is already the strictly smaller one-variable version, so re-proposing it would spend this round re-deriving an existing filing. It cannot serve this cycle because the certificate runs after the timed window and only binds a payload (scripts/run_gate.py:767-792), so no timed bytecode moves and the row contributes factor 1.000000.",
+ "single_variable": "None acceptable this cycle. The only genuinely smaller one-variable instrument candidate is the same variable already filed at 004012-p6 (certificate batch shape: 12 sequential batch-1 generate() -> 1 generate() of the 12 distinct case prompts, max_tokens = max(len(expected)), ignore_eos=True, per-lane first-len(expected) compare). Declined as a duplicate that cannot move perf_index.",
+ "files": [
+  "benchmarks/check_accuracy.py:133-141",
+  "benchmarks/check_accuracy.py:191",
+  "benchmarks/check_accuracy.py:196",
+  "benchmarks/golden/golden.json:17",
+  "scripts/run_gate.py:767-792",
+  "scripts/run_gate.py:418",
+  "scripts/run_gate.py:284-289",
+  "scripts/run_gate.py:446",
+  "scripts/run_gate.py:529-552",
+  "benchmarks/bench_gate.py:143-168",
+  "benchmarks/results/gates/004012/lane_p6.json"
+ ],
+ "expected_effect": "None on perf_index. The certificate change is validity-only; the remaining instrument candidates (timed-window scope, CV estimator, median rule, ABBA split) are resolution-only. Ceiling is parity 1.0: the only Python that would change lives in benchmarks/check_accuracy.py:, which run_gate.py executes after the timed window and consumes as a payload.",
+ "risk": "(1) Re-proposing an archived lane burns the round on a duplicate and violates the one-variable discipline at the ledger level. (2) The instrument defect that actually matters is statistical: 4-round MDE 1.0423 > bar 1.03, A/A sd 1.75pp, 0 of 8 archived A/A gates reached 1.03, so the instrument cannot resolve the bar it judges. (3) 7 of 71 archived gates cleared 1.03 and all died on CV -- consistent with noise-only clearance. (4) Closing that gap needs more rounds or paired in-process baseline timing, which is neither smaller than the debt nor a single variable, and it raises no measured tok/s.",
+ "test_plan": "No test run this lane. The archived plan stands unchanged: Step 0 green at batch 12 on unmodified HEAD; Step 1 red-first in a scratch worktree by injecting a batch>1 row roll at mini_vllm/layers/attention.py:338-344 or a lane-i-to-i+1 slot write at mini_vllm/engine/model_runner.py:643-668, where the OLD certificate must stay green while the NEW one fails with a named lane; Step 2 revert and rerun green; Step 3 negative control with max_tokens -1 expecting a length mismatch, not a mirror desync. Cost ~3 gate-lengths (~11-12 min), already over the 10-minute box before edit and review.",
+ "ceiling_estimate": "Parity 1.0, explicitly. No timed bytecode moves: the change lives in benchmarks/check_accuracy.py:133-141, invoked by scripts/run_gate.py:767-792 after the timed window; the timed loops at benchmarks/bench_gate.py:143-168 and the serve path at :273-295 are untouched, as is run_gate.py:418 where perf_index = (r_b1*r_b8*r_pre)**(1/3) is computed from medians. Expected index equals the archived value for the same HEAD, factor 1.000000 on each limb.",
+ "measurements": {
+  "bar_product": 1.092727,
+  "false_pass_arithmetic": "a wrong 8-way mirror at r_b8 = 1.0927 with r_b1 = r_pre = 1.0 gives 1.0300 and PASSES -- this is debt #1, already filed",
+  "four_round_mde": 1.0423,
+  "aa_sd_pp": 1.75,
+  "aa_gates_reaching_bar": "0 of 8",
+  "archived_gates_clearing_bar": "7 of 71, all died on CV",
+  "gate_cost_s": 226,
+  "timed_window_share_of_gate": "48.3%",
+  "certificate_cases": 12,
+  "certificate_batch": 1
+ },
+ "evidence": [
+  "benchmarks/results/gates/004012/lane_p6.json (the filed debt with its red-first plan)",
+  "benchmarks/check_accuracy.py:133-141 (one prompt per generate())",
+  "benchmarks/check_accuracy.py:191, :196 (payload semantics)",
+  "benchmarks/golden/golden.json:17 (the 12 cases)",
+  "scripts/run_gate.py:767-792 (certificate runs after the timed window)",
+  "scripts/run_gate.py:418 (perf_index definition)",
+  "scripts/run_gate.py:284-289 (CV uses statistics.pstdev on 4 rounds)",
+  "scripts/run_gate.py:446, :529-552 (median rule, ABBA split)",
+  "benchmarks/bench_gate.py:143-168, :273-295 (untouched timed loops)",
+  "docs/RELEASE_STANDARD.md:220, :260 (bar and sample rules)"
+ ],
+ "patch_sketch": "No patch this cycle. The declined-and-already-filed sketch: replace the per-case loop body at benchmarks/check_accuracy.py:133-141 with one engine.generate(prompts, SamplingParams(temperature=0.0, max_tokens=max(budgets), ignore_eos=True)), compare each lane's first len(expected) via the existing first_mismatch helper, add batch_size/generate_calls/unchecked_tail_tokens/timed_path_untouched to the payload at :191-196, keep passed/agreement/invalid semantics; run_gate.py:767-792 needs no edit.",
+ "red_first": "The archived red-first is sound and unchanged: on unmodified HEAD both certificates pass, so any red is attributable solely to the injected fault. Mutating the mirror fast path to roll rows by one when batch>1 must leave the OLD certificate green (b8 still passes at 1.0927^(1/3)=1.0300) and turn the NEW one red with a named case and lane. A green red-first buys validity, not index.",
+ "transcribed": false
+}

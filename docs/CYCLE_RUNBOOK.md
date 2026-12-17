@@ -47428,3 +47428,106 @@ scripts/check_evidence.py
   换句话说，本轮归档侧的 `ERRORS: 0` 是干净的，没有预期 WARN 要解释。
 
 `approved.landed.commit` 记的仍是分支 sha（`f78b8163…`），从 `prerelease` 打不开它——§7.499 记过的 y4，未修。
+
+### 7.502 013036：版本目录是发布链上最后一个**原地重写**
+
+本轮八条车道各自把上界说完，**全部低于 4 轮 MDE 1.0423**，最好的一条也只有 1.02857。
+于是取唯一不依赖仪器的变量：r8，`versions/index.json` 的**写机制**。
+
+| 车道 | 上界 | 说明 |
+| --- | --- | --- |
+| r1 调度/批处理 | 1.00452 | host 尾巴 0.504 ms/步（prepare_decode 0.082 + prepare_sample 0.035 + sampler 0.357（argmax 本身 0.217）+ tolist 0.006 + schedule 0.024），**删掉 100%** 的全部价值；合法子集（0.287 ms）只有 1.00256。两例过线要 b1 2.733 ms、b8 4.376 ms，是现存路径的 5.4×–15.2×。`hash_blocks` 与抢占/公平性守卫在门禁几何下**执行零次** |
+| r2 注意力/KV | ≤1.0043 | 镜像落地（1.0436）后唯一新候选＝把 `attention.py:100-101` 两次镜像写合成一次 scatter；而且它**不是合法单变量**——`k_mirror`/`v_mirror` 是同一个扁平缓冲区里**不相邻**的两段切片（`model_runner.py:355-358`），真要合成得同时改镜像布局。它也只是已关的 2.643 ms append（上界 1.0162）的分解，从来不是可叠加的新质量 |
+| r3 GEMM/linear | 1.02857 | **修正简报**：30.75 GB/s 的「墙」是**推出来的、不是测出来的**——b8 body 实测 32.41 GB/s，而同一字节量的 stream 在归档里是 69.7 GB/s。修正不开门：最近的未测字面量 `_BMM_PANELS_LARGE 4→2` 被 head 读地板夹在 1.02857；且 head 在 rows=8 的方向与 b1 结果**相反**（4 panel 27.7 ms vs 8 panel 16.7 ms） |
+| r4 内存/分配 | 1.018072 | 可删质量 0.55 分配 + ~0.50 panel permute + 2.643 mirror append = 3.69 ms，其中 2.64 已关，而且三者互相重叠、不可相加。本轮唯一**新**站点是前几轮普查漏掉的：`attention.py:98` 每层把 decode 的 `mirror_index` 从 int32 cast 成 int64（b8 每步 28 次、b1 **0** 次），值 0.067–0.140 ms/步 = 1.00023–1.00046，比 MDE 低约 90×，且在 133009 记下的 4.4% 同臂漂移里 |
+| r5 token/采样 | 1.002818 | 采样器**就是它的 argmax**（0.2241 vs 0.2244 ms），可精确删除的胶水只有 0.021–0.029 ms/步；唯一可构造单变量（把 logits staging 提出步循环）是 21–25 µs/步 = 1.00020。detokenizer 与 stop-string 在计时窗内执行零次（prompt 以 `list[int]` 进来，`generate()` 只在 warmup 跑） |
+| r6 方法学 | 1.000000 | 本轮最有价值的**发现**，但它是**重申**而不是杠杆：12/12 证书是 batch-1 证书，而 b8 那一支立在 8 路稠密镜像上，镜像写错而 r_b8=1.0927 的候选乘积仍算到 1.0300 并**过关**。它已在 004012-p6 立项，且证书在计时窗**之后**只绑定一个 payload（`run_gate.py:767-792`），对 r_b1/r_b8/r_pre 各贡献 1.000000 |
+| r7 正确性/钉 | 1.0085–1.0147 | 没有新的、活着的缺陷：M=2 pad 分支对 0.6B **不可达**（panel 计划先生效）；b8 镜像读是自洽的（reserve-then-commit 只在全部接受后才写 `filled==end`，ragged 情形直接 bail，hole/中途释放的行走 `mirror_rows` 收）；`-1` 块表 padding 不可能别名到 block 0（`prepare_block_tables` 出 int32，所以 decode 的 `clamp_` 改的是副本）；采样器 ban→scrub→argmax 在有限行上是恒等且已钉。剩下唯一死钉（head 4-panel 字面量）只锁着已关在 1.0085–1.0147 的门 |
+| r8 发布工具 | 1.0（parity） | 本轮唯一被批准的单变量（见下） |
+
+#### 7.502.1 被批准的那个变量：目录也要「先落地、再换名」
+
+`update_index` 的最后一行是 `path.write_text(...)`（`scripts/version_snapshot.py:832`）：
+`"w"` 模式在**第一个新字节落盘之前**就把目标截断了。发布链上别的环节早就改了——
+`record_ledger._write_entry`（link+fsync）、`prelease_publish._write_text_atomic`、
+`build_bundle` 的 `.tmp-vNNN` + `os.rename`、以及上一轮刚改的 frozen board 刷新——
+**目录是最后一个原地重写**，而它恰好是四个读者都信的那一个：
+
+- A87 拿它的 `count` 和 `vNNN` 目录数比，不一致只记 **WARN**；
+- A91 读不到就降级成「无法比较」；
+- A92 的 manifest-by-`run_id` join 读不到就**静默返回**；
+- `make_live_dashboard.py:61-73` 把 `JSONDecodeError` 吞成 `{"versions": []}`，并且把这个空种子**嵌进发布出去的 live 页面**。
+
+所以一次撕裂留下的 0..N 字节前缀，被这四条**全都读成「没有任何版本」**，
+结果是发布页挂着一张空的版本阶梯、档案仍然打印 `RESULT: PASS`。
+
+补丁只有一行语义：`_write_text_atomic(path, ...)`（同目录 mkstemp → flush+fsync → chmod → `os.replace`），
+`sections` 的 payload、`updated_at` 早退（`:829-831`）与写出的字节全部不动。
+另外 `snapshot()` 原有的 `.tmp-v*` 清扫（只匹配**目录**）加上一条 `.{INDEX}.*.tmp`（**文件**），
+因为这正是新写的 staging 名字：崩在 staging 里留下的点文件，A87 与 `_bundle_dirs` 都看不见，
+但 `git add -A` 会把它提交。
+
+红先（`tests/test_version_snapshot_index_atomic.py`，沿用刷新套件那套 `io.open` 撕裂代理——
+被 patch 的 `os.write` 对 C 级文件对象**永远不会触发**）：
+
+```
+python -m pytest -q tests/test_version_snapshot_index_atomic.py -p no:cacheprovider
+  HEAD（补丁回退）：3 failed, 1 passed
+    - 撕裂后目录停在 64 字节前缀，json.loads 直接拒收（seed 84 字节）
+    - 目录本身被记录成一次「原地可写 open」
+    - 预置的 .index.json.abc123.tmp 活过了 snapshot() 的清扫
+  补丁后：4 passed；加上两个邻居模块：14 passed
+```
+
+#### 7.502.2 两条留给下一轮的债（按优先级）
+
+1. **004012-p6 的证书形状（最该先做，本轮 r6 原样重申，未改动）**：一次 `generate()` 带 12 条**互不相同**的
+   prompt（`max_tokens = max(len(expected))`、`ignore_eos=True`，逐 lane 比前 `len(expected)` 个 token），
+   payload 记 `batch_size`/`generate_calls=1`/`unchecked_tail_tokens`/`timed_path_untouched`。
+   红先是**差分**：未改动的 HEAD 上新旧证书都绿；注入 `attention.py:338-344` 的行滚动或
+   `model_runner.py:643-668` 的 lane-i→i+1 之后，**旧证书仍绿**、新证书红并点出 case 与 lane。
+2. **`mirror_index` 的 int64（r4 新站点）**：0.067–0.140 ms/步只在 b8 存在，落在仪器地板下面。
+   只在**别的**轮次已经动 `prepare_decode` 时顺手带上，别为它单独烧一次门禁。
+
+#### 7.502.3 收尾数字（可复核）
+
+```
+python -m pytest -q -p no:cacheprovider
+  -> 5370 passed, 1 xfailed, 1 warning in 1574.42s (0:26:14)   exit 0
+     收集 5371，基线树 974898ab 收集 5367：本轮新增一个测试模块（4 条测试），
+     因此 README 两处都要改（526 个 test_*.py / 5,371 用例）
+scripts/record_ledger.py --comparison benchmarks/results/gates/013036/no_gate.json
+  -> benchmarks/ledger/013036.json   kind=no_gate  decision=rejected  perf_index=1.0  gates.G1_tests=true
+scripts/prelease_publish.py --run-id 013036
+  -> 第 1333 行  013036  rejected  perf_index 1.0000  013036-r8   （versions 仍 11 个，本轮不冻结新版本）
+scripts/check_evidence.py
+  -> ERRORS: 0 (0 baselined, 0 new)   WARNINGS: 588   RESULT: PASS
+     readme-test-count: 3 claim(s), 3 matching the collected count, 0 off
+```
+
+`perf_index` 钉在 parity 1.0 **不是**「测到了持平」：本轮一个门禁都没跑，
+`timed_path_proof.json` 逐条给出 import/call-site 论证——本轮唯一的非测试改动在
+`scripts/version_snapshot.py`，`grep -rn 'version_snapshot' benchmarks/*.py scripts/run_gate.py mini_vllm/`
+**没有一次 import**（`make_dashboard.py` 与 `make_live_dashboard.py` 里的命中都是注释与展示字符串），
+因此门禁只会对比逐字节相同的计时代码。版本未动（`ver=-`），`main` 未动。
+
+#### 7.502.4 归档侧（`prerelease`）：补丁与新测试**都不跟过来**
+
+落地形态照 §7.500.5 / §7.501.4：本轮目录 14 个文件（8 条车道 + proposals + decision + timed_path_proof +
+no_gate + pytest；`in_flight.json` 在记录行的**同一个提交**里删掉）、`benchmarks/ledger/013036.json`、
+发布器重写的 9 个 publisher-owned 路径，以及这一节。`scripts/version_snapshot.py` 的补丁与
+`tests/test_version_snapshot_index_atomic.py` **留在** `bench-dev-improved-013036-agent1` 上。
+
+和 004012 有一处不同，和 233808 相同：本轮**新增了一个测试模块**，所以
+
+- **README 的两处计数不过去。** 分支树上是 526 个 `test_*.py` / 5,371 用例（真话）；
+  归档树上那个新文件不存在，收集数仍是 5367，把这两行改过去会立刻变成
+  `3 claim(s), 3 off`。归档侧从第一步就不带它。
+- **归档上会多一条预期的 `A50-changed-file-missing`**，指向
+  `tests/test_version_snapshot_index_atomic.py`（`no_gate.json` 的 `changed_files` 里有、归档树上没有）。
+  不要为了让它消失把这个测试单独搬过去——补丁不在归档树上，搬过去会真红。
+
+`approved.landed.commit` 记的是分支 sha（`af4b387d88bdd2dbe809350b49b7178ee0d39ee3`），
+从 `prerelease` 打不开它（cherry-pick 会造出新对象）。A56 读的是 cycle 分支的树，
+所以归档上不会响（§7.499 记过的 y4，本轮 r8 复核后仍然不动：修它要在行里记「分支 sha → 落地 sha」的映射，
+是发布器的事，不是这一轮的单变量）。

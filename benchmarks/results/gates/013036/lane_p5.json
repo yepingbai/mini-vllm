@@ -1,0 +1,45 @@
+{
+ "id": "013036-r5",
+ "lane": "Tokenizer / sampling",
+ "verdict": "NO-PROPOSAL",
+ "hypothesis": "The sampler IS its argmax (0.2241 ms measured vs 0.2244 ms for a bare argmax on the same tensor), so only ~0.021-0.029 ms/step of the lane is bit-exact removable; the only constructible single variable this round -- hoisting the logits staging copy out of the per-step loop -- is 21-25 us/step = index 1.00020, and deleting the LANE'S ENTIRE host face is 1.002818. Detokenizer and stop-string handling execute zero times inside the timed window because prompts arrive as list[int] and generate() only runs in warm().",
+ "single_variable": "Whether the per-step logits staging copy can be hoisted out of the decode loop and reused. Measured 21-25 us/step => index 1.00020.",
+ "files": [
+  "mini_vllm/layers/sampler.py:168-228",
+  "mini_vllm/layers/embed_head.py:1-120",
+  "mini_vllm/layers/sampler.py:74-77",
+  "mini_vllm/layers/embed_head.py:74-76",
+  "benchmarks/bench_gate.py:161"
+ ],
+ "expected_effect": "0 tok/s adopted. Hoist = 21-25 us/step = 1.00020 index; whole host face deleted = 1.002818. Bar needs 1.092727.",
+ "risk": "None: no file is touched. If attempted, the hoist must preserve bit-identity of the staged logits (the copy exists to keep the sampler out of the head's buffer), and it is ~1.0002, unmeasurable under a 4.4% same-arm spread.",
+ "test_plan": "n/a: no patch, no test. Any future attempt must first show an in-situ single-site cost above 1.08 ms/step, which the census refutes.",
+ "ceiling_estimate": "Hoist r_b1 1.00040 x r_b8 1.00025 x r_pre 1.0 => 1.00020; whole-lane delete => 1.002818. Physical floor of the sampler is the argmax itself (0.2241 of 0.2244 ms), so the lane cannot be deleted, only its 0.03 ms of glue.",
+ "measurements": {
+  "sampler_ms": 0.2241,
+  "bare_argmax_ms": 0.2244,
+  "removable_glue_ms_range": [
+   0.021,
+   0.029
+  ],
+  "hoist_us_per_step": 24,
+  "hoist_index": 1.0002,
+  "whole_lane_index": 1.002818,
+  "detokenizer_in_window_executions": 0,
+  "stop_string_in_window_executions": 0,
+  "dead_batch_copies": {
+   "sampler.py:74-77 logits.clone()": "behind repetition_penalty != 1.0 (0 executions at greedy)",
+   "embed_head.py:74-76 torch.cat": "tp_size>1 only (0 executions)"
+  }
+ },
+ "evidence": [
+  "mini_vllm/layers/sampler.py:168-228 (greedy path)",
+  "mini_vllm/layers/sampler.py:74-77 (clone behind repetition_penalty)",
+  "mini_vllm/layers/embed_head.py:74-76 (cat behind tp_size>1)",
+  "benchmarks/bench_gate.py:161, :254 (generate is warm-up only)",
+  "benchmarks/results/gates/004012/lane_p5.json (lane bundled -0.070 ms/step = 1.00060)"
+ ],
+ "patch_sketch": "none -- no patch proposed.",
+ "red_first": "n/a: no code change proposed; read-only lane over archived in-situ numbers.",
+ "transcribed": false
+}
