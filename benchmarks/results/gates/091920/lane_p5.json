@@ -1,0 +1,26 @@
+{
+  "id": "091920-y5",
+  "lane": "y5-a119-count-ratchet",
+  "verdict": "DEFERRED (quantified)",
+  "hypothesis": "A119 requires README's advertised count to equal the collected count exactly, so adding a case is a two-file change; the fix is on the page side (a generated number), not the predicate.",
+  "single_variable": "Whether README's count is written or generated.",
+  "files": [
+    "README.md",
+    "scripts/check_evidence.py"
+  ],
+  "expected_effect": "Adding a case stops requiring a README edit in the same refresh.",
+  "risk": "Medium: the comparison is pinned by a boundary-case test.",
+  "test_plan": "Not proposed this round.",
+  "ceiling_estimate": "perf_index_max 1.000.",
+  "measurements": {
+    "rounds_bitten": 3,
+    "count_now": 5281
+  },
+  "evidence": [
+    "scripts/check_evidence.py:29569 (A119_CLAIM)",
+    "tests/test_check_evidence_readme_test_count.py"
+  ],
+  "patch_sketch": "n/a (deferred).",
+  "red_first": "n/a (deferred).",
+  "transcribed": false
+}

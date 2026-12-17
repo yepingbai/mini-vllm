@@ -45887,3 +45887,50 @@ A317 拿 `changed_files` 与**合入区间**的 `git diff` 比名字，只报一
 `ERRORS: 0, WARNINGS: 574`，相对上一轮的 573 只多一条，而它就是 **`084039` 的 A317**：「`changed_files` 没有覆盖这一轮运出去的东西」。上一轮按旧习惯写了 4 条，运出 27 条，于是它落下这条；本轮把它读成时点问题的证据，而不是那一行的疏忽。
 
 本轮自己的行**不在**这份名单里：`gates/085005/` 还没 `git add`，扫描读不到它，所以这条验证要等到下一轮——下一轮扫描时 `085005` 应当**不**出现在 A317 里，而 `083433` 与 `084039` 的那两条仍然在（它们已经冻结，不会被修好，也不该被修好）。这就是这条债还剩的最后一个观察点。
+
+### 7.477 周期 091920：规则写了，得有人在还能改的时候执行
+
+本轮没有性能变量。上一轮把「`changed_files` 要写这一轮会运出什么」写进了 `RELEASE_STANDARD.md` §10.1，但**规则不是执行**：名单仍然靠手写，A317 仍然只在行已经不可改之后才开口（`083433` 声明 4 条、运出 27 条、报 23 条；`084039` 同一组数）。这一轮把执行放进记账器——**最后一个还能改的时刻**。
+
+#### A. 谁该拒收
+
+`A317` 的读法是对的，位置是错的：它读的是**合入区间**，而那个区间在记账时还不存在。反过来，记账器手里正好有 `--comparison` 那份产物，它的 `changed_files` 就在眼前——如果那份名单漏了这一轮必然产出的东西，记账器当场就能看见，而且此时改名单**不需要重写任何已冻结的行**。
+
+#### B. 修法：三个必然项
+
+`record_ledger.py` 新增 `changed_files_gaps(comparison, run_id)`，在 `branch_identity_mismatch` 之后、写行之前拒绝：
+
+```python
+missing = [path for path in ("benchmarks/ledger/<run_id>.json",
+                             "docs/CYCLE_RUNBOOK.md") if path not in names]
+if not any(name.startswith("benchmarks/results/gates/<run_id>/") for name in names):
+    missing.insert(0, "benchmarks/results/gates/<run_id>/<artifact>.json")
+```
+
+只要求三个**记账顺序保证**的项：这一行自己的台账文件、至少一份自己的产物、以及每轮都会追加的 runbook。刻意不要求发布器重写的九个投影（登记表、趋势、figs、dashboard、vNNN 快照）——那是 A317 的 `regenerated_artifacts_by_publish` 已经在豁免的东西，写上也合法。
+
+第二条边界同样重要：**没有名单的 comparison 不判**。门禁轮传的是 `comparison.json`，它本来就不带 `changed_files`（那是 A3 对 gate record 的要求），在这里造一条拒收会让记账器拒掉档案一直接受的形状。4 条新用例里有一条专门钉这条边界。
+
+#### C. 这一轮的红在哪
+
+`git worktree` 在基线上挂一棵树，把新测试文件拷进去跑：`4 failed in 0.44s`，四条全是 `AttributeError`——因为 `changed_files_gaps` 在改动前根本不存在。老实说这是「新函数没有」的红，不是「行为变了」的红；真正被它挡掉的行为在档案里（`083433` 的 4/27 与那 23 条）。
+
+落地树上跑新文件加七个既有文件（五个 `test_record_ledger_*`、`test_gate_registry`、`test_check_evidence_readme_test_count`）：`85 passed in 4.05s`，其中既有 71 条一条没红——这是「拒收没有拒掉档案接受的形状」的实测。
+
+四条新用例把收集数从 5277 推到 **5281**，`README.md` 同轮跟进（A119 是精确等式棘轮，本轮 y5 继续把它记在债上）。
+
+#### E. 这条债修完之后
+
+名单这一支到此闭合：规则（§10.1）、声明（085005 的 16 条）、执行（本轮的拒收）三件都在。剩下最近的缺口是 **`landed.commit` 的可达性**（y4）：一行记的是 cycle 分支的 sha，合入时被 cherry-pick，于是读 `prerelease` 的人打不开它，而 A56 读的是 cycle 分支的树，永远不响。它和 `changed_files` 是同一个形状的问题——**写行时那个对象还不存在**——但解法不能照抄：`changed_files` 可以预先声明，sha 不行，只能记映射。
+
+`A119` 的棘轮这一轮又被踩了一次（5277 -> 5281），三条债并列在册；`A113` 的字段加宽（y8）仍然卡在反例约定上。
+
+#### F. 上一轮的预测被这一轮证伪了，顺手把规则改对
+
+085005 的 §D 写的是「下一轮扫描时 `085005` 应当**不**出现在 A317 里」。本轮第一遍扫描（`ERRORS: 0, WARNINGS: 575`）把它打了个正着：`085005` **在**名单里，`9 path(s) in a07ced1c..f3b3b13b are absent`——`GATE_REGISTRY.md`、`PERF_TREND.md`、`dashboard/` 的六份、`figs/perf_trend.svg`。
+
+原因不是清单写少了，是我把豁免读错了。A317 的 `regenerated` 来自**记录自己**声明的 `regenerated_artifacts_by_publish`（`scripts/check_evidence.py:19963`），不是一张全局的「发布器产物免罪」名单；085005 没有那个字段，所以那 9 条一条都不在豁免里，而它们确实运出去了。上一轮写进 `RELEASE_STANDARD.md` §10.1 的那句话（「不必列，A317 会把它们排除」）是**错的**，本轮改成：要么进 `changed_files`，要么把路径写进记录自己的 `regenerated_artifacts_by_publish`。这句改动和代码改动一起进了同一个代码提交（`f60d6504`），因为它修的是同一个变量——「一份记录该声明什么」。
+
+本轮自己的记录因此从 18 条改成 **28** 条：把那 9 条投影直接写进 `changed_files`（最省事，也最不容易被读错）。验证点回到下一轮：`091920` 不应出现在 A317 里，而 `085005` 的那条会像 `083433`、`084039` 一样留在档案里。
+
+顺带一条方法论：这条债的「下一轮验证」是**可证伪**的，而且第一次就跑红了。把预测写进 runbook 的价值就在这儿——不然「规则写了」很容易被当成「规则生效了」。

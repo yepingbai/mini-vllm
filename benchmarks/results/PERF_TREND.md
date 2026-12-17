@@ -7,7 +7,7 @@
 
 - 最近 accepted：`033005`，perf_index **1.100**
 - 累计 accepted 倍数（几何链乘，非端到端）：**2.837×**——11 版逐轮同轮 ABBA 比值连乘，非端到端 A/B；端点实测 2.01×（95% CI 1.90–2.11，gates/204001）
-- accepted / 总轮次：**11 / 1307**
+- accepted / 总轮次：**11 / 1308**
 - 最新 B1：**15.94 tok/s**；B8：**78.76 tok/s**；prefill512 TTFT：**902 ms**
 
 ## perf_index 曲线
@@ -1404,6 +1404,7 @@ TL 批的是 `lane7-030321-row-dependent-decode-panel-count`：把 `mini_vllm/la
 | 1305 | `083433` | 2026-12-17T08:38:21 | rejected | 1.000 | — → — | — → — | — → — | None/None | no_gate 轮：改的是 A113 的引用文法（把 benchmarks/ledger/<id>.json 也算作 provenance 声明，按行去重），没有性能变量可门禁。档案上 434 -> 511 条声明，1 条 own-skip，0 条新发现；两条新用例让收集数 5273 -> 5275，README 同步（A119 是精确等式棘轮）；14 passed，红先 2 failed / 12 passed。 |
 | 1306 | `084039` | 2026-12-17T08:42:15 | rejected | 1.000 | — → — | — → — | — → — | None/None | no_gate 轮：改的是 A113 里「行号到哪结束」——三条引用正则加 (?!\d)，时间戳 cycle 20261130-113000 不再被读成第 202611 行、七位数不再被截成六位；只删匹配，档案上 0 条新发现。16 passed，红先 2 failed / 14 passed；两条新用例把收集数推到 5277，README 同步。 |
 | 1307 | `085005` | 2026-12-17T09:15:25 | rejected | 1.000 | — → — | — → — | — → — | None/None | no_gate 轮：改的是 changed_files 写什么——名单在产物提交之前写成，于是每轮只敢写自己动过的代码，把自己那一行台账、自己那个产物目录、自己那段 runbook 全漏掉；A317 下轮补发一条（083433 运出 27 条、声明 4 条、缺 23 条，084039 同样是 4/27）。本轮把规则写进 RELEASE_STANDARD §10.1 并加宽模板示例，本轮自己的记录声明全部 16 条运出路径。全量套件 5276 passed / 1 xfailed（收集 5277，README 不用动）。 |
+| 1308 | `091920` | 2026-12-17T09:21:46 | rejected | 1.000 | — → — | — → — | — → — | None/None | no_gate 轮：上一轮把规则写进 RELEASE_STANDARD §10.1，但没人执行；A317 只在行已经不可改之后才报（083433 声明 4 条、运出 27 条、报 23 条）。本轮让记账器在还能改的时候就拒收：changed_files_gaps 要求自己的台账行、自己的 gates/<run_id>/ 路径和 runbook 一节，没有名单的 comparison（门禁轮的 comparison.json）不判。4 条新用例，红先 4 failed（函数不存在），落地树 85 passed（含既有 71 条记账/登记表用例）。收集数 5277→5281，README 同轮跟进。 |
 
 ## 读图规则
 
