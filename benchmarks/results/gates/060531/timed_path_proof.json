@@ -1,0 +1,67 @@
+{
+ "schema_version": 1,
+ "run_id": "060531",
+ "branch": "bench-dev-improved-060531-agent1",
+ "base_sha": "48e5223502247d9e6eee273b6d3e8a601201bc0e",
+ "code_commit": "1131de2a",
+ "claim": "The round's single variable touches no file on the gate's timed path, so the gate measurement is a parity (A/A) draw and this round must not spend a gate run.",
+ "changed_files": [
+  {
+   "path": "scripts/prelease_publish.py",
+   "sha256": "5c450bc31f497dd93046b386a2ff19413a301516d473f27cbba98a99f92be808",
+   "lines_added": null,
+   "lines_removed": null
+  },
+  {
+   "path": "tests/test_prelease_publish_run_tree.py",
+   "sha256": "a01888f01b27b04cd6e0f0dda988e81aef17ee6f611596a6bbda5ffb38ea0454",
+   "lines_added": null,
+   "lines_removed": null
+  }
+ ],
+ "diffstat": {
+  "cmd": "git diff --stat 48e52235..HEAD",
+  "exit": 0,
+  "out": "scripts/prelease_publish.py             | 49 +++++++++++++++--\n tests/test_prelease_publish_run_tree.py | 97 +++++++++++++++++++++++++++++++++\n 2 files changed, 141 insertions(+), 5 deletions(-)"
+ },
+ "gate_timed_roots": [
+  "mini_vllm",
+  "benchmarks/bench_gate.py",
+  "scripts/run_gate.py",
+  "benchmarks/golden"
+ ],
+ "timed_roots_touched": {
+  "cmd": "git diff --name-only 48e52235..HEAD -- mini_vllm benchmarks/bench_gate.py scripts/run_gate.py benchmarks/golden",
+  "exit": 0,
+  "out": ""
+ },
+ "runtime_imports_publisher": {
+  "cmd": "grep -rn 'prelease_publish' mini_vllm/",
+  "exit": 1,
+  "out": ""
+ },
+ "bench_gate_imports": {
+  "cmd": "sed -n '55,75p' benchmarks/bench_gate.py",
+  "exit": 0,
+  "out": "os.environ[\"OMP_NUM_THREADS\"] = str(ARGS.threads)\nos.environ[\"MKL_NUM_THREADS\"] = str(ARGS.threads)\nos.environ[\"OPENBLAS_NUM_THREADS\"] = str(ARGS.threads)\nos.environ[\"NUMEXPR_NUM_THREADS\"] = str(ARGS.threads)\n\nREPO = Path(ARGS.repo).resolve()\nsys.path.insert(0, str(REPO))\n\nimport torch  # noqa: E402\nfrom transformers import AutoTokenizer  # noqa: E402\n\nfrom mini_vllm import LLMEngine, SamplingParams  # noqa: E402\n\nGOLDEN = json.loads(Path(ARGS.golden).read_text())\nMODEL = ARGS.model\nTHREADS = ARGS.threads\n\n\n# --------------------------------------------------------------------------- #\n# Small /proc helpers (kept dependency-free)\n# --------------------------------------------------------------------------- #"
+ },
+ "run_gate_imports": {
+  "cmd": "grep -n '^import \\|^from ' scripts/run_gate.py",
+  "exit": 0,
+  "out": "21:from __future__ import annotations\n23:import argparse\n24:import hashlib\n25:import json\n26:import math\n27:import os\n28:import platform\n29:import select\n30:import statistics\n31:import subprocess\n32:import sys\n33:import tempfile\n34:import time\n35:from pathlib import Path"
+ },
+ "changed_symbol_callers": {
+  "cmd": "grep -rn 'run_tree_problem\\|publication_owned\\|source_drift_problem' --include=*.py . | grep -v tests/",
+  "exit": 0,
+  "out": "./scripts/prelease_publish.py:527:    ``run_tree_problem`` asks the question about the row ``--run-id`` names, and\n./scripts/prelease_publish.py:742:def publication_owned(path: str, run_id: str | None = None) -> bool:\n./scripts/prelease_publish.py:766:def source_drift_problem(record, head: str, run_id: str | None = None) -> str | None:\n./scripts/prelease_publish.py:788:    ``run_id`` is forwarded to :func:`publication_owned`, so a gate directory\n./scripts/prelease_publish.py:808:               if line.strip() and not publication_owned(line.strip(), run_id)]\n./scripts/prelease_publish.py:904:    object exists and is reachable, and :func:`source_drift_problem` compares the\n./scripts/prelease_publish.py:945:def run_tree_problem(run_id: str, gates_dir: Path | None = None, head: str | None = None) -> str | None:\n./scripts/prelease_publish.py:964:    is not the tree that was measured, so :func:`source_drift_problem` refuses\n./scripts/prelease_publish.py:1012:    drift = source_drift_problem(record, merged[\"final_head\"], run_id)\n./scripts/prelease_publish.py:1750:        problem = run_tree_problem(args.run_id)\n./benchmarks/results/gates/012114/lane-g/probe_pin.py:69:pp.run_tree_problem = lambda *a, **k: None"
+ },
+ "conclusion": {
+  "timed_path_untouched": true,
+  "evidence": [
+   "The base..HEAD diff is exactly two files; the intersection with the four GATE_TIMED_ROOTS (check_evidence.py:24962) is empty.",
+   "Nothing under mini_vllm/ imports or references prelease_publish: the engine cannot observe the change.",
+   "benchmarks/bench_gate.py imports only torch, transformers and mini_vllm, and scripts/run_gate.py does not import the publisher, so neither the timed harness nor the judge loads the edited module.",
+   "The only non-test callers of the changed functions are inside scripts/prelease_publish.py's own main(), reached after the tested tree has already been measured and merged -- the block runs at publish time, not during the gate."
+  ]
+ }
+}

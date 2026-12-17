@@ -1,0 +1,18 @@
+{
+ "schema_version": 1,
+ "run_id": "060531",
+ "branch": "bench-dev-improved-060531-agent1",
+ "base_sha": "48e5223502247d9e6eee273b6d3e8a601201bc0e",
+ "lane": 8,
+ "proposal_id": "060531-r8",
+ "verdict": "PROPOSED",
+ "tl_decision": "approved",
+ "hypothesis": "publication_owned() owns all of benchmarks/results/, so source_drift_problem() treats another cycle's gates/<other_run>/ evidence, carried in between the tested tree and HEAD, as this publish's own output.",
+ "evidence": "Live on this base tree: `publication_owned` reduces to is_derived_artifact(path) or docs/ (:720) and is_derived_artifact owns benchmarks/results/ wholesale (:1501-1505), while source_drift_problem (:733) filters the tested..HEAD diff through it with no run identity; run_tree_problem (:971-973) holds run_id and did not forward it. Red first on the reverted production file: 3 failed, 28 passed. Mutants: boundary unmoved 2 failed/29 passed, sign-flipped 5 failed/26 passed. Fixed: 31 passed. Calibration with the run forwarded, 157 published records: 0 refused; the 39 records whose range carries gate paths all name only their own gates/<run>/.",
+ "perf_index_upper_bound": 0,
+ "why": "Approved: the only filed proposal that is a live defect on this base, a single production edit off the timed path (grep -rn prelease_publish mini_vllm/ = 0 hits; bench_gate.py imports only torch/transformers/mini_vllm; the changed block is reached only from main()'s pre-publish check), provable red-first with three mutants that each kill a different control, calibrated to zero false positives on the archive -- and it closes the exact debt 044537 left (the sibling --commit sweep fix), so no tooling debt is carried forward this round.",
+ "files": [
+  "scripts/prelease_publish.py",
+  "tests/test_prelease_publish_run_tree.py"
+ ]
+}

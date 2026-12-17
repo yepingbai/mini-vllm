@@ -1,0 +1,42 @@
+{
+ "schema_version": 1,
+ "run_id": "060531",
+ "branch": "bench-dev-improved-060531-agent1",
+ "base_sha": "48e5223502247d9e6eee273b6d3e8a601201bc0e",
+ "variable": "Run-scoped ownership of benchmarks/results/gates/ in the publish-time source-drift check.",
+ "red_first": {
+  "method": "Revert the production file to its base content, keep the new tests, and run the whole affected module; then apply each mutant and re-run.",
+  "runs": [
+   {
+    "name": "base (production file reverted, new tests kept)",
+    "pytest": "3 failed, 28 passed",
+    "kills": "the three new behaviours are genuinely absent on the base tree, and the 28 pre-existing tests still pass, so the failures are the new contract and not collateral"
+   },
+   {
+    "name": "mutant m1 (run scope disabled: `if False and run_id is not None:`)",
+    "pytest": "2 failed, 29 passed",
+    "kills": "the boundary check alone; the other two tests pass because wholesale ownership is restored"
+   },
+   {
+    "name": "mutant m2 (sign flipped: `return gate_run != run_id`)",
+    "pytest": "5 failed, 26 passed",
+    "kills": "both directions -- foreign gates become unowned and this run's own gate becomes foreign -- so the predicate cannot be satisfied by inverting it"
+   },
+   {
+    "name": "fixed (landed tree)",
+    "pytest": "31 passed",
+    "kills": "nothing outstanding"
+   }
+  ],
+  "mutants_are_behavioural": true
+ },
+ "calibration": {
+  "claim": "Refusing only foreign gate directories must not refuse any publish the archive already accepted.",
+  "census": "every record under benchmarks/results/versions/ that carries a published range was replayed through source_drift_problem with its own run_id forwarded",
+  "records_checked": 157,
+  "refused": 0,
+  "foreign_gate_refusals": 0,
+  "note": "39 of the 157 records carry gate paths in their published range and every one of them names only its own gates/<run>/; no archived publish would have been refused by the new branch."
+ },
+ "non_vacuity": "The new refusal fires on a foreign gate directory inserted between the tested tree and HEAD (test_a_foreign_gate_directory_after_the_run_refuses_the_publish) and stays silent for this run's own gate directory and for a calibration directory, so the branch has both a positive and a negative control."
+}

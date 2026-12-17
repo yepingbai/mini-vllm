@@ -1,0 +1,18 @@
+{
+ "schema_version": 1,
+ "run_id": "060531",
+ "branch": "bench-dev-improved-060531-agent1",
+ "base_sha": "48e5223502247d9e6eee273b6d3e8a601201bc0e",
+ "lane": 3,
+ "proposal_id": "060531-r3",
+ "verdict": "rejected",
+ "tl_decision": "rejected",
+ "hypothesis": "The decode panel path hands torch.bmm a strided (NT) B operand (linear.py:65), so materialising the panel buffer once per weight at load makes every decode panel an NN gemm over the same bytes.",
+ "evidence": "Measured, interleaved, order-controlled (torch 2.15.0+cpu / MKL 2024.2, 8 threads): head [151936,1024] rows=8 NT 19.03 ms (32.7 GB/s) vs NN 16.83 ms (37.0 GB/s) = -2.19 ms and bit-exact; all five real shapes at rows=8 are bit-exact and faster (per-layer sum 0.347 ms) = 9.72 ms + 2.86 ms head upper bound. In engine only the 28-layer part was measurable and delivered +3.60 ms/step at b8 (100.56 -> 96.97 ms, medians of 30 steps): the cold engine streams 2.4 GB/step at ~31 GB/s and the 25% warm-probe gain shrinks to 6.5%.",
+ "perf_index_upper_bound": 1.02,
+ "why": "Honest arithmetic with the measured in-engine effect: b8 101.57 - (3.60 + 2.19) = 95.78 ms -> r_b8 1.0605, r_b1 and r_pre untouched -> perf_index cbrt(1.0605) = 1.020. The fully optimistic 12.58 ms case would be 1.045 but was already falsified in engine. Cost is a second copy of every panel weight (113 buffers, 2383.9 MB, peak RSS 6080 MB) and bit-exactness breaks at rows=1 (2.06e-4), so the change would need a rows>=2 branch. Under the bar and under the 4-round MDE.",
+ "files": [
+  "mini_vllm/layers/linear.py",
+  "mini_vllm/layers/embed_head.py"
+ ]
+}

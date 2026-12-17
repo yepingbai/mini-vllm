@@ -1,0 +1,19 @@
+{
+ "schema_version": 1,
+ "run_id": "060531",
+ "branch": "bench-dev-improved-060531-agent1",
+ "base_sha": "48e5223502247d9e6eee273b6d3e8a601201bc0e",
+ "lane": 4,
+ "proposal_id": "060531-r4",
+ "verdict": "rejected",
+ "tl_decision": "rejected",
+ "hypothesis": "First-touch faults on the two KV pools are removable with MADV_HUGEPAGE or a one-off pre-touch at allocation time.",
+ "evidence": "Measured: b8 decode is 98.28 ms/step with 896 minor faults/step, b1 62.83 ms with 56; a fresh 64 MiB mapping faults at 433-558 ns/page, so ~0.45 us per fault. Deleting every per-step fault is 0.403 ms at b8 (1.00399) and 0.025 ms at b1, plus 12.90 ms of prefill first-touch (1.01494). THP's own effect on the isolated store pattern in the gate's pool geometry is <=0.20 ms/step (plain 3.211/3.131/3.304 vs madvised 3.165/2.937/3.274).",
+ "perf_index_upper_bound": 1.01001,
+ "why": "Sum of every site, optimistically: b8 1.01148, b1 1.00356, r_pre 1.01494 -> perf_index 1.01001; the whole allocation surface is already inside the closed 1.0257 envelope. Thread-side levers are exhausted by construction (bench_gate.py:52-56 pins the OMP/MKL env, decode never calls set_num_threads, interop threads serve no eager CPU work). Adding a Linux-only syscall to the allocator for <=0.8% is not worth it.",
+ "files": [
+  "mini_vllm/engine/model_runner.py",
+  "mini_vllm/platform.py",
+  "mini_vllm/config.py"
+ ]
+}

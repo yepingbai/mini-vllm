@@ -1,0 +1,18 @@
+{
+ "schema_version": 1,
+ "run_id": "060531",
+ "branch": "bench-dev-improved-060531-agent1",
+ "base_sha": "48e5223502247d9e6eee273b6d3e8a601201bc0e",
+ "lane": 7,
+ "proposal_id": "060531-r7",
+ "verdict": "PROPOSED",
+ "tl_decision": "rejected",
+ "hypothesis": "mirror_witness certifies plan *commits*, not per-step mirror reads, so a dead mirror and a wholly unmirrored decode both pass the accuracy pin.",
+ "evidence": "Demonstrated live on the real Qwen3-0.6B at the certificate's engine config: 8 ragged prompts (120..127) with max_num_batched_tokens=130 give planned_steps 8 >= max_new 8, mirror_live true, 0 committed decode plans and 0 of 196 decode attention calls carrying a mirror_index; the same green survives a _store_kvcache_mirror no-op mutation. The 023039 certificate's planned_steps 16 = 1 prefill write + 15 decode reads, so the correct decode expectation is max_new - 1. Also measured: prefix-cache ON vs OFF differential is IDENTICAL over 4 rounds, so the other under-certified surface is not a live defect.",
+ "perf_index_upper_bound": null,
+ "why": "The defect is real and the pin is the weakest certificate in the tree, but it is not one variable on this base: benchmarks/accuracy_lanes.py -- the module that holds mirror_witness -- does not exist on HEAD (only on bench-dev-improved-023039-agent1, which `git merge-base --is-ancestor` shows is not an ancestor of HEAD; only a stale __pycache__/accuracy_lanes.cpython-311.pyc survives), and MIRROR_MAX_NEW is not in benchmarks/check_accuracy.py (grep = 0 hits). The round would first have to land the whole 023039 harness and then change it. Carried as debt: land the harness with the read-count predicate, not before.",
+ "files": [
+  "benchmarks/accuracy_lanes.py",
+  "benchmarks/check_accuracy.py"
+ ]
+}

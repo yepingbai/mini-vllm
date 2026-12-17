@@ -1,0 +1,17 @@
+{
+ "schema_version": 1,
+ "run_id": "060531",
+ "branch": "bench-dev-improved-060531-agent1",
+ "base_sha": "48e5223502247d9e6eee273b6d3e8a601201bc0e",
+ "lane": 2,
+ "proposal_id": "060531-r2",
+ "verdict": "no_live_defect",
+ "tl_decision": "rejected",
+ "hypothesis": "A different attention/KV layout removes a meaningful slice of the decode or prefill step.",
+ "evidence": "No reachable >=1.03 path. Measured this round: prefill SDPA is 3.070 ms/layer x 28 = 86 ms at the gate's real prefill thread width (24, platform.py:62-110 + model_runner.py:824), 700 GFLOPS = ~85% of the 818 GFLOPS sgemm measured on 24 threads, and causality is ignored by the kernel (is_causal True 5.079 vs False 5.116 ms/layer at 8 threads), so a causality-honouring blocked prefill has an ideal ceiling of 1.0169 and is already CLOSED_DOORS #12. b8 decode SDPA is bandwidth-pinned (8.9 MB/layer at 36.3 GB/s through the mirror view vs a 68.1 GB/s wall); the KV write side is 1.811 ms/step of which at most ~1.0 ms is the duplicate paged scatter (1.00335) and the mirror layout is 1.00296; GQA expansion is free (5.064 vs 5.079 ms/layer).",
+ "perf_index_upper_bound": 1.0169,
+ "why": "The largest remaining legal variable is the closed prefill-causality lever at 1.0169; everything NEW measures 1.0035 or less. Deleting 100% of b8 attention+KV (unrealisable) is 8.7 ms -> 1.0303, i.e. the bar demands the entire mass, not a slice of it.",
+ "files": [
+  "mini_vllm/layers/attention.py"
+ ]
+}

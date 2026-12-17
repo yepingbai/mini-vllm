@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-18T04:11:51+0800",
+ "generated_at": "2026-12-18T06:53:07+0800",
  "git": {
-  "branch": "bench-dev-improved-023039-agent1",
-  "head_sha": "cc990639",
-  "head_subject": "wip(accuracy): certify the batch shapes the gate times"
+  "branch": "bench-dev-improved-060531-agent1",
+  "head_sha": "1131de2a",
+  "head_subject": "fix(publish): a publish commit does not own another cycle's gate directory"
  },
  "summary": {
-  "cycles": 1334,
+  "cycles": 1335,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 1.0995477010754384,
@@ -16019,6 +16019,18 @@
    "n": 1334,
    "run_id": "023039",
    "created_at": "2026-12-18T04:11:41+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 1335,
+   "run_id": "060531",
+   "created_at": "2026-12-18T06:53:01+0800",
    "decision": "rejected",
    "perf_index": 1.0,
    "cumulative": 2.8371683108159402,

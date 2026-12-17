@@ -1,0 +1,17 @@
+{
+ "schema_version": 1,
+ "run_id": "060531",
+ "branch": "bench-dev-improved-060531-agent1",
+ "base_sha": "48e5223502247d9e6eee273b6d3e8a601201bc0e",
+ "lane": 6,
+ "proposal_id": "060531-r6",
+ "verdict": "PROPOSED",
+ "tl_decision": "rejected",
+ "hypothesis": "The per-case CV guard screens two dispersion statistics per case (run_gate.py:381) while case_ratio divides only one, so every CV-only death in the archive is a breach on the metric that case is not scored on.",
+ "evidence": "Verified independently by the TL over all 71 archived comparison.json: 27 gates carry a CV reason; 16 breach only the unscored key; the 7 gates that cleared 1.03 and died on CV alone are 011837 1.1006, 014232 1.0717, 015313 1.0935, 021313 1.0813, 030001 1.0795, 031012 1.0994, 111224 1.0316, and restricting the screen to the scored key flips exactly 4 of them (011837, 030001, 021313, 111224). The tree's own reporters already use one key per case (make_dashboard.py:209-213, check_evidence.py:986 A13, :3902-3904 A30, :5457 A41), so the judging artifact and the reporting artifacts disagree about the same field (001005 judged 9.8% / reported 3.9%).",
+ "perf_index_upper_bound": null,
+ "why": "A real instrument defect with the largest quantified value in this round, and refused on admissibility, not on quality. decide() lives in scripts/run_gate.py, which is one of the four GATE_TIMED_ROOTS (check_evidence.py:24962: mini_vllm, benchmarks/bench_gate.py, scripts/run_gate.py, benchmarks/golden -- read by A243/A319 at :25046/:25171 and by the no_gate credential), so a round carrying it cannot declare timed_path_untouched; the only licensed exception set is MEASUREMENT_ONLY_FILES = (benchmarks/bench_cpu.py,). And as a *gated* round it cannot pass by construction: the edit cannot move perf_index at all (it only narrows the reason set), so the gate would be a pure A/A draw scored against a 1.03 bar with a 4-round MDE of 1.0423. Carried as debt with the replay already computed.",
+ "files": [
+  "scripts/run_gate.py"
+ ]
+}

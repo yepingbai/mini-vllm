@@ -1,0 +1,52 @@
+{
+  "schema_version": 1,
+  "run_id": "060531",
+  "created_at": "2026-12-18T06:53:01+0800",
+  "branch": "bench-dev-improved-060531-agent1",
+  "proposal_id": "060531-r8",
+  "agent": "agent1",
+  "tl_approval": "APPROVED:060531-r8",
+  "tl_signoff": "REJECTED",
+  "decision": "rejected",
+  "reason": "no_gate: publish-gate correctness repair (run-scoped ownership of benchmarks/results/gates/ in source_drift_problem), zero tok/s",
+  "notes": "module red first 3 failed/28 passed; m1 2/29; m2 5/26; landed 31 passed; archive census 157 records 0 refusals",
+  "kind": "no_gate",
+  "config": null,
+  "provenance": null,
+  "rounds": null,
+  "model": {
+    "path": {
+      "path": null,
+      "sha256": null
+    },
+    "sha256": null
+  },
+  "gate_artifact": "benchmarks/results/gates/060531/no_gate.json",
+  "perf_index": 1.0,
+  "candidate": null,
+  "baseline": null,
+  "metrics": null,
+  "accuracy": {
+    "passed": null,
+    "exact": null,
+    "total": null,
+    "token_agreement": null,
+    "mode": null,
+    "git_commit": null,
+    "model_sha256": null,
+    "golden_sha256": null,
+    "invalid_token_ids": null
+  },
+  "failure_reasons": [],
+  "gates": {
+    "G0_scope": true,
+    "G1_tests": true,
+    "G2_accuracy": false,
+    "G3_performance": false,
+    "G4_reproducibility": null,
+    "G5_review": false,
+    "G6_merge": false
+  },
+  "main_touched": false,
+  "gate_duration_s": null
+}

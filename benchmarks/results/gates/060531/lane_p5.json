@@ -1,0 +1,17 @@
+{
+ "schema_version": 1,
+ "run_id": "060531",
+ "branch": "bench-dev-improved-060531-agent1",
+ "base_sha": "48e5223502247d9e6eee273b6d3e8a601201bc0e",
+ "lane": 5,
+ "proposal_id": "060531-r5",
+ "verdict": "no_live_defect",
+ "tl_decision": "rejected",
+ "hypothesis": "The sampler's greedy reduction is a removable slice of the decode step.",
+ "evidence": "The reduction logits.max(dim=-1) (sampler.py:218) is 0.160 ms at b8 / 0.153 ms at b1, i.e. 8-14x off the memory-read wall for the same bytes (torch.sum 0.018/0.014 ms), so the archived '0.271 ms of mandatory argmax' was mis-read as a hardware floor. An exactly tie-broken chunked argmax is bit-identical to argmax and costs 0.089 ms at b1 (-0.064) but 0.515 ms at b8 (3.2x WORSE), so the b8 shape has no clean replacement. In-situ all-greedy Sampler.forward is 0.227/0.415 ms (min) on the gate shape.",
+ "perf_index_upper_bound": 1.002675,
+ "why": "Ceiling with the reduction free: perf_index 1.000602. Deleting 100% of the lane is 1.002675; the bar needs 4.40 ms at b8 and 2.75 ms at b1, i.e. 16x / 10x the entire lane's mass. The measured chunked win is 0.064 ms on b1 only, 0.10% of the step and ~60x under the MDE.",
+ "files": [
+  "mini_vllm/layers/sampler.py"
+ ]
+}

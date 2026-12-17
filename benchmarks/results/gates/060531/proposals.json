@@ -1,0 +1,54 @@
+{
+ "schema_version": 1,
+ "cycle": "060531",
+ "agent": "agent1",
+ "phase": "proposals",
+ "lanes": [
+  {
+   "id": "060531-r1",
+   "lane": 1,
+   "record": "benchmarks/results/gates/060531/lane_p1.json"
+  },
+  {
+   "id": "060531-r2",
+   "lane": 2,
+   "record": "benchmarks/results/gates/060531/lane_p2.json"
+  },
+  {
+   "id": "060531-r3",
+   "lane": 3,
+   "record": "benchmarks/results/gates/060531/lane_p3.json"
+  },
+  {
+   "id": "060531-r4",
+   "lane": 4,
+   "record": "benchmarks/results/gates/060531/lane_p4.json"
+  },
+  {
+   "id": "060531-r5",
+   "lane": 5,
+   "record": "benchmarks/results/gates/060531/lane_p5.json"
+  },
+  {
+   "id": "060531-r6",
+   "lane": 6,
+   "record": "benchmarks/results/gates/060531/lane_p6.json"
+  },
+  {
+   "id": "060531-r7",
+   "lane": 7,
+   "record": "benchmarks/results/gates/060531/lane_p7.json"
+  },
+  {
+   "id": "060531-r8",
+   "lane": 8,
+   "record": "benchmarks/results/gates/060531/lane_p8.json"
+  }
+ ],
+ "proposed": [
+  "060531-r6",
+  "060531-r7",
+  "060531-r8"
+ ],
+ "dispatched_in_one_message": true
+}

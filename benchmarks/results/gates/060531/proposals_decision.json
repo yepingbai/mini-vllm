@@ -1,0 +1,88 @@
+{
+ "schema_version": 1,
+ "cycle": "060531",
+ "run_id": "060531",
+ "agent": "agent1",
+ "base_sha": "48e5223502247d9e6eee273b6d3e8a601201bc0e",
+ "branch": "bench-dev-improved-060531-agent1",
+ "filed": [
+  "060531-r1",
+  "060531-r2",
+  "060531-r3",
+  "060531-r4",
+  "060531-r5",
+  "060531-r6",
+  "060531-r7",
+  "060531-r8"
+ ],
+ "lane_count": 8,
+ "tl_approval": "APPROVED:060531-r8",
+ "one_variable": "The publication-owned set predicate and nothing else: publication_owned(path) becomes publication_owned(path, run_id=None) with one new branch that scopes benchmarks/results/gates/ to the named run through _gate_evidence_run (a cycle-shaped first component per RUN_DIR_RE, so gates/aa_calibration/ keeps the wholesale verdict), source_drift_problem gains the same optional run_id, and its one caller run_tree_problem forwards the run it already holds; is_derived_artifact, commit_sweep_violations, the stage set, the refusal text, the git commands and every timed code path are held fixed.",
+ "approved": {
+  "id": "060531-r8",
+  "approval": "APPROVED:060531-r8",
+  "landed": {
+   "files": [
+    "scripts/prelease_publish.py",
+    "tests/test_prelease_publish_run_tree.py"
+   ]
+  },
+  "why": "Three lanes proposed and one is admissible. r6 found the round's largest defect by value -- the per-case CV guard screens a dispersion statistic the estimator never divides, and restricting it to the scored key flips 4 of the 7 gates that cleared 1.03 and died on CV -- but decide() lives in scripts/run_gate.py, one of the four GATE_TIMED_ROOTS (check_evidence.py:24962, read by A243/A319), so the round could not carry the parity credential, and as a gated round it cannot pass because the edit cannot move perf_index: it would be a pure A/A draw against a 1.03 bar with a 4-round MDE of 1.0423. r7's witness defect is real and demonstrated (a dead mirror passes the pin), but its target benchmarks/accuracy_lanes.py is not in this tree -- 023039 was never merged -- so landing it is a harness import plus a change, i.e. two variables. r8 is the one proposal that is a live defect on this base, one production edit off the timed path, provable red-first with three mutants that each kill a different control, calibrated to zero refusals over the archive's 157 published records, and it is the exact debt 044537 left when it fixed the sibling --commit sweep: nothing under mini_vllm/ imports the publisher, and the changed block is reached only from main()'s pre-publish check, so the round is a parity no_gate row."
+ },
+ "rejected": [
+  {
+   "id": "060531-r1",
+   "why": "Measured ceiling 1.000493: the only lane-legal timed work is _schedule 0.024 + postprocess 0.031 ms = 0.055 ms/step under a geometry (run_gate.py:475 --no-prefix-cache, bench_gate.py:143-171 admitting all 8 requests before step 1) where no scheduling decision executes. 60x under the bar, 75x under the MDE."
+  },
+  {
+   "id": "060531-r2",
+   "why": "No reachable path: prefill SDPA is 86 ms at the gate's real 24-thread width and already at ~85% of the measured sgemm peak, so the causality-honouring prefill lever is bounded at 1.0169 and is CLOSED_DOORS #12; every NEW variable in the lane measures <= 1.0035, and deleting 100% of b8 attention+KV is 1.0303."
+  },
+  {
+   "id": "060531-r3",
+   "why": "The best real finding of the perf lanes (NT -> NN persistent panel layout, bit-exact at rows=8) but bounded at perf_index 1.020 with the measured in-engine +3.60 ms/step, and it costs a second copy of every panel weight (2383.9 MB, peak RSS 6080 MB) plus a rows>=2 branch for bit-exactness. Under the bar and under the MDE."
+  },
+  {
+   "id": "060531-r4",
+   "why": "Every first-touch and THP site summed optimistically is 1.01001 (b8 1.01148, b1 1.00356, r_pre 1.01494) and the allocation surface is already inside the closed 1.0257 envelope; a Linux-only allocator syscall for <=0.8% is not worth the risk against tests/test_kv_mirror_alloc.py's fake torch.empty."
+  },
+  {
+   "id": "060531-r5",
+   "why": "Ceiling 1.002675 with the reduction free (the exactly tie-broken chunked argmax is 0.064 ms faster at b1 but 3.2x slower at b8); the bar needs 16x the lane's entire mass at b8."
+  },
+  {
+   "id": "060531-r6",
+   "why": "Real, quantified instrument defect (the CV guard screens the unscored key; 4 of 7 CV-only 1.03+ deaths flip) but inadmissible here: decide() is in scripts/run_gate.py, a GATE_TIMED_ROOT, so no parity credential is available, and the edit cannot move perf_index so a gated round is a pure A/A draw. Carried as debt with the 71-row replay computed."
+  },
+  {
+   "id": "060531-r7",
+   "why": "Real defect, demonstrated (a no-op mirror passes mirror_witness; 16 = 1 prefill write + 15 decode reads, so the expectation should be max_new - 1) but its target benchmarks/accuracy_lanes.py is absent from HEAD -- 023039 is not an ancestor -- so the round would import a module and change it. Carried as debt."
+  },
+  {
+   "id": "060531-r8",
+   "why": "approved -- see approved.why"
+  }
+ ],
+ "reject_notes": {
+  "carried_debt": [
+   {
+    "id": "060531-r6",
+    "priority": 1,
+    "blocker": "decide() lives in scripts/run_gate.py, one of the four GATE_TIMED_ROOTS, so the change can never carry timed_path_untouched; MEASUREMENT_ONLY_FILES licenses benchmarks/bench_cpu.py only.",
+    "next_round_first_step": "Either put the CV key selection behind a run_gate.py change that is *gated* on a real candidate (the rule then rides along with a perf variable that can clear the bar anyway), or ask RELEASE_STANDARD whether a harness-instrument round may join GATE_TIMED_ROOTS -- and in both cases ship the 71-row replay as the acceptance test (4 flips: 011837, 030001, 021313, 111224; 111224 is contested by the per-round geomean, 1.0201)."
+   },
+   {
+    "id": "060531-r7",
+    "priority": 2,
+    "blocker": "benchmarks/accuracy_lanes.py is not on HEAD; 023039 (cc990639) was never merged.",
+    "next_round_first_step": "Land the harness (or rebase 023039) with the read-count predicate already in it: mirror_live = committed_decode_reads >= max_new - 1, with MIRROR_MAX_NEW derived from the timed decode_b8 spec, plus M-write and M-read mutation controls."
+   },
+   {
+    "id": "060531-r3",
+    "priority": 3,
+    "blocker": "1.020 with the measured in-engine effect, +2.4 GB resident, and a rows>=2 branch for bit-exactness.",
+    "next_round_first_step": "Narrow it to the 622 MB head only (2.19 ms, ~1.007) and land it as a by-product of a round that already rewrites the decode panel path; never its own gate."
+   }
+  ]
+ }
+}

@@ -1,0 +1,26 @@
+{
+ "passed": 5371,
+ "failed": 0,
+ "errors": 0,
+ "skipped": 0,
+ "xfailed": 1,
+ "baseline": 5366,
+ "raw": "5371 passed, 1 xfailed, 1 warning in 1444.81s (0:24:04)",
+ "command": "python -m pytest tests/ -q -p no:cacheprovider",
+ "new_tests": [
+  "tests/test_prelease_publish_run_tree.py::test_a_foreign_gate_directory_after_the_run_refuses_the_publish",
+  "tests/test_prelease_publish_run_tree.py::test_this_runs_own_gate_directory_after_the_run_still_publishes",
+  "tests/test_prelease_publish_run_tree.py::test_a_calibration_gate_directory_after_the_run_still_publishes",
+  "tests/test_prelease_publish_run_tree.py::test_naming_a_run_narrows_only_the_gate_root",
+  "tests/test_prelease_publish_run_tree.py::test_no_archived_publish_carried_a_foreign_gate_directory"
+ ],
+ "note": "5366 on base 48e52235 + 5 new = 5371. The 5 new tests fail on base (3 failed, 28 passed with the production file reverted) and pass here; no existing assertion changed. Whole suite run on the landed commit 1131de2a before any gate artifact or ledger row existed.",
+ "published": {
+  "final_head": "1131de2a6fa559e907a725dfbeafa5217542c58d",
+  "final_tree": "91b30d113acee3cc0c0db9db08d5509700d6e391",
+  "refs_containing": [
+   "refs/heads/bench-dev-improved-060531-agent1"
+  ],
+  "contract": "run-tree-sha/1"
+ }
+}
