@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-17T15:28:48+0800",
+ "generated_at": "2026-12-17T15:55:27+0800",
  "git": {
-  "branch": "bench-dev-improved-144327-agent1",
-  "head_sha": "988beb9a",
-  "head_subject": "fix(audit): A323 resolves the commit a ledger row cites, existence and reachability"
+  "branch": "bench-dev-improved-153245-agent1",
+  "head_sha": "df958ec2",
+  "head_subject": "fix(audit): A324 compares the approval receipt a gate artifact files with its ledger row's"
  },
  "summary": {
-  "cycles": 1324,
+  "cycles": 1325,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 1.0995477010754384,
@@ -15901,6 +15901,18 @@
    "created_at": "2026-12-17T15:26:08+0800",
    "decision": "rejected",
    "perf_index": 1.0,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 1325,
+   "run_id": "153245",
+   "created_at": "2026-12-17T15:55:20+0800",
+   "decision": "rejected",
+   "perf_index": null,
    "cumulative": 2.8371683108159402,
    "b1": null,
    "b8": null,

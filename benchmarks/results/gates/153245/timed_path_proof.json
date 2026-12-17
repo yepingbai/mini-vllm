@@ -1,0 +1,19 @@
+{
+  "note": "The edited files are scripts/check_evidence.py (one new function, one run_checks parameter, one call beside A318, one counter list in main(), one pass-through and one summary print), tests/test_check_evidence_approval_receipt.py (new) and README.md (two counts). None is imported by `benchmarks/bench_gate.py`, `scripts/run_gate.py` or any module under `mini_vllm/`: check_evidence.py is a post-hoc archive scanner that runs after the round, `mini_vllm/` imports nothing from `scripts/` at all, and the timed triple is `mini_vllm/`, `benchmarks/bench_gate.py` and `scripts/run_gate.py`. The new arm only json.loads the ledger rows and gate artifacts that scanner already reads, so it cannot reach a measured step even transitively.",
+  "measured": false,
+  "b8_tok_s": 78.7643590802359,
+  "timed_path_untouched": true,
+  "timed_path_intersection": [],
+  "changed_outside_timed_path": [
+    "scripts/check_evidence.py",
+    "tests/test_check_evidence_approval_receipt.py",
+    "README.md",
+    "docs/CYCLE_RUNBOOK.md"
+  ],
+  "admission_cost_us": {
+    "a324_receipt_compare": 206000,
+    "per": "one json.load of every gate artifact plus the ledger row beside it, over the 1324 rows the archive holds; measured at +0.206 s on a ~2 m 10 s audit, i.e. 0.16% of the run, so no cutoff or scope restriction is needed",
+    "note": "the scanner runs after the round, never inside it; no step timing was taken and none is claimed."
+  },
+  "numeric_delta": "A324 reads the approval receipt for the first time: counts [runs with a receipt on both sides, receipts compared, mismatched] = [511, 511, 6]. Before this round the archive held 1324 rows of which 1083 carry any `tl_approval` and 509 had one on both sides; this round's own record adds two more pairs because both no_gate.json and proposals_decision.json file the receipt, and the row count becomes 1325. The 6 contradictions are unchanged and all predate the round: 171700, 175249 and 181154 file `APPROVED:preempt-self-vs-tail`, and 232002-r4, 233311 and 234002-r2 file `APPROVED:scheduler-stats-counters`, in each case against a row that files a different proposal id; three of the six also name the row's proposal in their own `approved_proposal` field, so the artifact disagrees with itself. Whole-tree audit before and after: both exit 0 / `RESULT: PASS` / ERRORS 0, and the diff of the output adds one counters line `approval-receipt: 511 run(s) ...` plus the six WARN lines. WARNINGS move 577 -> 583. Cost +0.206 s on a ~2 m 10 s run."
+}

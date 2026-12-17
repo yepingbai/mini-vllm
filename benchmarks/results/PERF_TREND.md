@@ -7,7 +7,7 @@
 
 - 最近 accepted：`033005`，perf_index **1.100**
 - 累计 accepted 倍数（几何链乘，非端到端）：**2.837×**——11 版逐轮同轮 ABBA 比值连乘，非端到端 A/B；端点实测 2.01×（95% CI 1.90–2.11，gates/204001）
-- accepted / 总轮次：**11 / 1324**
+- accepted / 总轮次：**11 / 1325**
 - 最新 B1：**15.94 tok/s**；B8：**78.76 tok/s**；prefill512 TTFT：**902 ms**
 
 ## perf_index 曲线
@@ -1421,6 +1421,7 @@ TL 批的是 `lane7-030321-row-dependent-decode-panel-count`：把 `mini_vllm/la
 | 1322 | `134729` | 2026-12-17T14:07:12 | rejected | 1.000 | — → — | — → — | — → — | None/None | approval-id resolver landed as a no-gate accounting round: three readers now bind the string-key approved_proposal, +234 archived rows checked, perf_index 1.0 by construction |
 | 1323 | `141009` | 2026-12-17T14:39:06 | rejected | 1.000 | — → — | — → — | — → — | None/None | A123 arming landed as a no-gate audit-coverage round: a suite note that spells its arithmetic without the literal word baseline is now computed, +4 real archived rows (150/154 -> 154/154) with 0 contradictions either side, perf_index 1.0 by construction |
 | 1324 | `144327` | 2026-12-17T15:26:08 | rejected | 1.000 | — → — | — → — | — → — | None/None | A323: the commit a ledger row cites must exist and be reachable from a ref -- joins 185 sha claims across 126 rows to git history for the first time and names the one row (ledger/233002.json:32, 8ca45db2 amended away to 6fb36935) that existence alone would have passed |
+| 1325 | `153245` | 2026-12-17T15:55:20 | rejected | — | — → — | — → — | — → — | None/None | A324: the approval receipt a gate artifact files must equal the one its own ledger row files -- joins the paired receipt for the first time (1324 rows, 1083 with a receipt, 509 with one on both sides) and names the 6 directories that file another proposal's approval, 3 of which also contradict their own approved_proposal |
 
 ## 读图规则
 

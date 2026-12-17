@@ -1,0 +1,146 @@
+{
+ "id": "153245-c2",
+ "lane": 2,
+ "verdict": "NO-PROPOSAL",
+ "hypothesis": "The unaccounted ~120 ms of prefill_512 is the per-layer elementwise/attention-scaffolding remainder (RMSNorm, RoPE, SiLU*Mul, lm_head GEMV, KV scatter, engine bookkeeping) and could harbour one region worth the 78.1 ms (prefill ratio 1.0927 needed alone, since decode_b1/b8 stay 1.0). Measured answer: the whole remainder is only 103.0 ms, its largest single region is RMSNorm at 52.86 ms, and an interleaved in-situ A/B of the two realisable attacks (fused F.rms_norm; one persistent prefill output buffer) lands at 16.9 and 23.3 ms median, index 1.0062/1.0086 versus the 1.0927 bar. Nothing in the remainder is individually or collectively worth proposing, and the second suspicion (a 512x512 or 512xvocab float32 intermediate) is false: prefill narrows to the last token before the LM head and never builds a causal mask.",
+ "single_variable": "One whole-call prefill_512 time, one variable per arm, measured in one process at OMP/MKL/OPENBLAS/NUMEXPR_NUM_THREADS=8 with mini_vllm.LLMEngine, prefix cache off, max_tokens=1, prompt = benchmarks/golden/golden.json perf_cases.prefill_512 (512 ids). Arm A base = shipped code; arm B = _naive_prefill reuses one persistent torch.empty_like(q) buffer instead of allocating one per layer (attention.py:228); arm C = RMSNorm._norm replaced by torch.nn.functional.rms_norm (numerically identical, max|diff| = 0.0); arm D = B+C. Arms are interleaved ABBA, 3 rounds, same warm engine.",
+ "files": [
+  "mini_vllm/engine/model_runner.py (prepare_prefill:582-638, _run_prefill:804-833, run:853-879)",
+  "mini_vllm/layers/attention.py (_naive_prefill:224-256, store_kvcache:107-141, Attention.forward:409-443)",
+  "mini_vllm/layers/layernorm.py (_norm:20-22, rms_forward:35-41, add_rms_forward:44-55)",
+  "mini_vllm/layers/rotary_embedding.py (apply_rotary_emb:15-25, RotaryEmbedding.forward:39-44)",
+  "mini_vllm/layers/activation.py (SiluAndMul.forward:17-19)",
+  "mini_vllm/layers/embed_head.py (ParallelLMHead.forward:64-77)",
+  "mini_vllm/models/qwen3.py (Qwen3Attention.forward:69-84, Qwen3DecoderLayer.forward:123-131)",
+  "mini_vllm/layers/linear.py, mini_vllm/layers/sampler.py"
+ ],
+ "expected_effect": "None reaches the bar. Measured whole-call prefill_512 wall: base 943.6 ms median (905.2 min), buffer-reuse 920.3 (902.8), fused-norm 926.8 (918.2), both 946.4 (902.1) at loadavg 27.5; the differences (2.4-23.3 ms) sit inside the run's own spread and every arm converts to index <= 1.0086 against the required 1.0927. Region attribution on a clean run (913.5 ms wall, loadavg 16.6) says the entire non-GEMM remainder is 103.0 ms = 11.2% of 919.9, so even deleting all of it (impossible) yields index 1.0404. Only the body GEMM (657.65 ms), the LM-head GEMV (15.34), SDPA (115.89) and the KV scatter (22.23) are large enough to matter, and the first three are already accounted/attacked.",
+ "risk": "Low, because nothing is proposed: reading only. The two rejected patches would each be low risk (F.rms_norm is bit-identical, max|diff| 0.0, and a reused output buffer is consumed by o_proj before the next layer overwrites it) but they buy <= 23 ms, i.e. index 1.0086, so shipping them would add state to Attention.forward for a change the gate cannot resolve (AA calibration envelope for the same-sha gate is 0.969-1.029).",
+ "test_plan": "Done and reproducible: (1) one whole-call region timer run (regions_prefill.py) that monkeypatches submodule forwards in-process only; it reports 913.51 ms wall and attributes 910.04 ms (99.6%) to ten named regions; (2) resource.getrusage minor-fault counting per prefill call (insitu_faults.py) = 28,706-28,813 faults = 117.5 MB, which matches the already-known 117.44 MB KV first touch, so no extra fault source hides in the remainder; (3) interleaved ABBA A/B of the two realisable attacks (ab_arms.py). To re-run: python3 /data/home/lucasbai/dsh_output/l2-153245/{regions_prefill,ab_arms,insitu_faults}.py with MINI_VLLM_BENCH_MODEL unset and /data/home/lucasbai/models/Qwen3-0.6B present. Existing tests untouched (no repo file modified).",
+ "ceiling_estimate": "Prefill must reach ratio 1.0927^3 = 1.3047 alone, i.e. 919.9 -> 705.1 ms, a 214.8 ms saving. Available leaves and their solo index (cbrt(919.9/(919.9-save))): body GEMM 657.65 -> 1.5194 (already at 87-101% of the AVX2 roof), lm_head 15.34 -> 1.0056, SDPA 115.89 -> 1.0459, KV 22.23 -> 1.0082, RMSNorm 52.86 -> 1.0199, RoPE 25.65 -> 1.0095, SiLU*Mul 13.81 -> 1.0051, embed 0.80 -> 1.0003, scheduler/sampler/prepare 5.05 -> 1.0018. Best realisable attack (halve RMSNorm) -> 1.0098; measured A/B (fused norm 16.9 ms) -> 1.0062 and (buffer reuse 23.3 ms) -> 1.0086. The only way the prefill case clears 1.0927 is deleting SDPA together with the whole non-GEMM remainder (249.6 ms -> 1.1113), which is not a code change.",
+ "measurements": {
+  "gate_shapes_confirmed_by_reading": "benchmarks/bench_gate.py:239-241 prefill_512 = 512-token prompt, max_tokens 1; scripts/run_gate.py:475 passes --no-prefix-cache, so model_runner.py:619-620 leaves block_tables=None and attention.py:241-242 takes mask=None/is_causal=True.",
+  "whole_call_prefill_512_clean_region_run": {
+   "command": "python3 /data/home/lucasbai/dsh_output/l2-153245/regions_prefill.py  (loadavg 16.57)",
+   "walls_ms": [
+    920.0,
+    915.7,
+    913.5
+   ],
+   "attributed_ms": {
+    "gemm.qkv (28 calls)": 171.91,
+    "gemm.merged gate_up (28)": 269.08,
+    "gemm.row o_proj+down (56)": 216.66,
+    "lm_head (1)": 15.34,
+    "sdpa.naive_prefill (28)": 115.89,
+    "kv.store_kvcache (28)": 22.23,
+    "norm hidden 1024 (57)": 29.82,
+    "norm head 128 q_norm+k_norm (56)": 23.04,
+    "rope (28)": 25.65,
+    "silu_mul (28)": 13.81,
+    "embed (1)": 0.8,
+    "scheduler/sampler/prepare/detokenize": 5.05,
+    "per-layer python overhead": 0.76
+   },
+   "sum_attributed_ms": 910.04,
+   "pct_of_919_9": 98.9,
+   "note": "body GEMM 657.65 ms = 451.0 GFLOP at 686 GFLOP/s, consistent with the 670.7 GFLOP/s fact"
+  },
+  "elementwise_remainder_solo_index": {
+   "non_gemm_remainder_ms": 103.0,
+   "index_if_all_deleted": 1.0404,
+   "rmsnorm_ms": 52.86,
+   "index_if_rmsnorm_deleted": 1.0199,
+   "rope_ms": 25.65,
+   "index_if_rope_deleted": 1.0095
+  },
+  "insitu_ab_interleaved": {
+   "command": "python3 /data/home/lucasbai/dsh_output/l2-153245/ab_arms.py  (loadavg 27.5, 3 ABBA rounds)",
+   "median_ms": {
+    "base": 943.6,
+    "reuse_out_buffer": 920.3,
+    "fused_rmsnorm": 926.8,
+    "both": 946.4
+   },
+   "min_ms": {
+    "base": 905.2,
+    "reuse_out_buffer": 902.8,
+    "fused_rmsnorm": 918.2,
+    "both": 902.1
+   },
+   "saved_median_ms": {
+    "reuse_out_buffer": 23.3,
+    "fused_rmsnorm": 16.9,
+    "both": -2.8
+   },
+   "index_if_only_prefill": {
+    "reuse_out_buffer": 1.0086,
+    "fused_rmsnorm": 1.0062,
+    "both": 0.999
+   },
+   "minor_faults_per_call": {
+    "base": 28706,
+    "reuse_out_buffer": 28706,
+    "fused_rmsnorm": 28707
+   }
+  },
+  "page_faults_per_prefill": {
+   "command": "python3 /data/home/lucasbai/dsh_output/l2-153245/insitu_faults.py",
+   "walls_ms": [
+    909.6,
+    904.1,
+    923.6,
+    908.7,
+    931.3
+   ],
+   "minor_faults": [
+    28803,
+    28707,
+    28713,
+    28707,
+    28720
+   ],
+   "bytes_first_touched_mb": 117.5,
+   "conclusion": "= the already-known 117.44 MB prefill KV write; NOT a hidden 512-sized buffer"
+  },
+  "microbench_reference": {
+   "command": "python3 .../mb_bw.py, mb_bcast.py, mb_head.py, mb_fault.py",
+   "read_wall_gbs": 62.2,
+   "gemm_512x1024x3072_gflops": 483.7,
+   "rmsnorm_2d_512x1024_ms": 0.082,
+   "rmsnorm_3d_512x16x128_ms": 2.79,
+   "f_rms_norm_2d_ms": 0.077,
+   "note": "the isolated 3D-vs-2D 32x gap is a standalone-process allocator/page-fault artifact (2032 faults/call) that does NOT occur in situ: the in-situ fault count per whole prefill is 28.7k, not 56x2032=114k"
+  },
+  "suspicion_answer": {
+   "512xvocab_logits": "NO - embed_head.py:68-69 narrows hidden states to cu_seqlens_q[1:]-1 before the GEMM; measured lm_head 15.34 ms = one [1,1024]x[1024,151936] GEMV at 622 MB/15.34 ms = 40.6 GB/s. A 512-row logits buffer would be 512*151936*4 B = 311.2 MB and >= 230 ms.",
+   "512x512_causal_mask": "NO - attention.py:241-242 selects mask=None/is_causal=True because prefix cache is off (model_runner.py:619-620 -> block_tables None). No mask tensor exists in the profile.",
+   "512x512_scores": "NO - the CPU kernel is aten::_scaled_dot_product_flash_attention_for_cpu (28 calls, 115.89 ms); no [H,512,512] tensor appears in the op profile.",
+   "allocated_filled_more_than_once": "YES but small: attention.py:228 torch.empty_like(q) = 512x2048 fp32 = 4.0 MB, allocated+faulted 28 times per call (112 MB total) and then fully re-copied at attention.py:255. Measured saving from reusing one buffer = 23.3 ms median / 2.4 ms min (index 1.0086). Total avoidable fills in this class are far below 78.1 ms.",
+   "verdict": "No 512x512 or 512xvocab float32 intermediate is materialised at all; the only repeated large intermediate is the 4.0 MB prefill output buffer, worth <= 23 ms."
+  }
+ },
+ "evidence": [
+  "benchmarks/bench_gate.py:239-241 - prefill_512 spec is one 512-id prompt with max_tokens=1",
+  "scripts/run_gate.py:475 - gate invokes bench_gate with --no-prefix-cache",
+  "mini_vllm/engine/model_runner.py:619-620 - block_tables stays None unless cu_seqlens_k > cu_seqlens_q",
+  "mini_vllm/engine/model_runner.py:804-833 - _run_prefill widens threads then calls model+compute_logits",
+  "mini_vllm/layers/attention.py:241-242 - first_pos==0 and seqlen_q==seqlen_k -> mask=None, is_causal=True",
+  "mini_vllm/layers/attention.py:228 - out = torch.empty_like(q) (512x2048 fp32 = 4.0 MB) per layer",
+  "mini_vllm/layers/attention.py:255 - out[q_start:q_end] = o.squeeze(0).transpose(0,1), a second full copy",
+  "mini_vllm/layers/attention.py:247-253 - the single _sdpa call per layer (measured 115.89 ms / 28)",
+  "mini_vllm/layers/attention.py:424-433 - store_kvcache scatter inside Attention.forward (measured 22.23 ms / 28)",
+  "mini_vllm/layers/embed_head.py:68-69 - prefill narrows to the last token per sequence before the LM-head GEMM",
+  "mini_vllm/layers/layernorm.py:20-22 - _norm = pow(2).mean(-1) + rsqrt + mul (5 passes, 2 full-size temps)",
+  "mini_vllm/layers/layernorm.py:35-41 and :44-55 - rms_forward / add_rms_forward multiply by weight in a 3rd pass",
+  "mini_vllm/layers/rotary_embedding.py:15-25 - apply_rotary_emb: 4 muls, 1 sub, 2 chunk views, 1 cat per call",
+  "mini_vllm/layers/rotary_embedding.py:40 - cos_sin_cache[positions] gather repeated once per layer (28x per prefill)",
+  "mini_vllm/layers/activation.py:17-19 - SiluAndMul chunk+silu+mul, one full-size temp",
+  "mini_vllm/models/qwen3.py:69-84 - per-layer call order qkv -> qk-norm -> rope -> attn -> o_proj",
+  "docs/CLOSED_DOORS.md:25 - prior small-op rewrite attempt on b1: F.rms_norm saves ~4.4 us/call only",
+  "benchmarks/results/hw.json - read wall 68.1 GB/s, fp32 matmul 577.8 GFLOP/s (my in-run read wall 62.2 GB/s)"
+ ],
+ "patch_sketch": "No patch proposed. For the record, the two sketches that were implemented behind monkeypatches and measured: (B) in mini_vllm/layers/attention.py hold a module-level {shape,dtype}->buffer dict and replace line 228's torch.empty_like(q) with the cached buffer (all rows are overwritten every call, and o_proj consumes it before the next layer, so it is safe) = 23.3 ms median, index 1.0086; (C) in mini_vllm/layers/layernorm.py:20-22 and :35-55 delegate to torch.nn.functional.rms_norm (max|diff| 0.0) = 16.9 ms median, index 1.0062. Neither clears 1.0927, and the AA same-sha gate envelope on this host is 0.969-1.029, so both would be inside the noise the gate cannot resolve.",
+ "red_first": "Falsifier for this NO-PROPOSAL: if anyone finds a prefill-side region that is (a) not the body GEMM, SDPA or the KV scatter and (b) larger than 78.1 ms in a clean run (wall <= 930 ms, i.e. matching the 919.9 baseline), this verdict is wrong. Re-run regions_prefill.py and check the wall first - at loadavg >25 the same run reports 1806-12940 ms and inflates every elementwise region by 2.5-10x, which is exactly how the remainder can look like 750 ms instead of 103 ms. Second falsifier: a profile that shows a [512,512] or [512,151936] tensor (any aten op with those input_shapes) in the prefill step - my record_shapes profile shows none.",
+ "transcribed": false
+}
