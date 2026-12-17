@@ -415,6 +415,103 @@ def test_no_archived_publish_stamped_source_the_gate_never_ran():
     assert checked >= 50, "only %d published block(s) found; the census stopped reading" % checked
 
 
+# --------------------------- gates/ belongs to a run, not to the publish at large -- #
+
+
+def test_a_foreign_gate_directory_after_the_run_refuses_the_publish(tmp_path, monkeypatch):
+    """The publish does not own another cycle's evidence, even though it owns ``gates/``.
+
+    ``benchmarks/results/`` is a derived root, so :func:`publication_owned` owns the
+    whole subtree -- but ``gates/`` is one directory per run, and a commit that
+    carries ``gates/<other>/...`` between the tested tree and HEAD carries evidence
+    a *different* cycle produced.  Stamping ``final_head`` over it publishes another
+    run's numbers under this run's certificate.
+    """
+    repo = _init(tmp_path)
+    run_head = _write_commit(repo, "mini_vllm/core.py", "x = 1\n", "the measured tree")
+    _write_commit(repo, "benchmarks/results/gates/999999/comparison.json", "{}\n",
+                  "another cycle's evidence")
+    gates = _point_at(monkeypatch, repo)
+    _record(gates, "121713", {"run_head": run_head})
+    problem = pp.run_tree_problem("121713", gates_dir=gates)
+    assert problem is not None, "a foreign gate directory was adopted as this publish's own"
+    assert "benchmarks/results/gates/999999/comparison.json" in problem
+    # only the foreign path drifted; the run's own record is what is being published
+    assert "changes 1 path(s)" in problem
+
+
+def test_this_runs_own_gate_directory_after_the_run_still_publishes(tmp_path, monkeypatch):
+    """The control: the run's *own* gate directory is exactly what a publish adds."""
+    repo = _init(tmp_path)
+    run_head = _write_commit(repo, "mini_vllm/core.py", "x = 1\n", "the measured tree")
+    _write_commit(repo, "benchmarks/results/gates/121713/pytest.json", "{}\n", "this run's evidence")
+    gates = _point_at(monkeypatch, repo)
+    _record(gates, "121713", {"run_head": run_head})
+    assert pp.run_tree_problem("121713", gates_dir=gates) is None
+
+
+def test_a_calibration_gate_directory_after_the_run_still_publishes(tmp_path, monkeypatch):
+    """``gates/`` also holds hand-made calibration dirs, which belong to no cycle."""
+    repo = _init(tmp_path)
+    run_head = _write_commit(repo, "mini_vllm/core.py", "x = 1\n", "the measured tree")
+    _write_commit(repo, "benchmarks/results/gates/aa_calibration/gate_aa3/comparison.json",
+                  "{}\n", "an A/A calibration gate")
+    gates = _point_at(monkeypatch, repo)
+    _record(gates, "121713", {"run_head": run_head})
+    assert pp.run_tree_problem("121713", gates_dir=gates) is None
+
+
+def test_naming_a_run_narrows_only_the_gate_root():
+    """The scope is one root deep: every other projection stays owned, run or not."""
+    owned = ["benchmarks/results/GATE_REGISTRY.md",
+             "benchmarks/results/PERF_TREND.md",
+             "benchmarks/results/dashboard/dashboard.json",
+             "benchmarks/results/gates",              # the root itself, not a child
+             "benchmarks/results/versions/v011/gate_registry.json",
+             "benchmarks/results/gates/aa_calibration/x.json",
+             "benchmarks/results/gates/060531/no_gate.json",
+             "benchmarks/ledger/060531.json",
+             "benchmarks/figs/perf_trend.svg",
+             "benchmarks/PERF_TREND.md",
+             "docs/CYCLE_RUNBOOK.md"]
+    for path in owned:
+        assert pp.publication_owned(path, "060531"), path
+        assert pp.publication_owned(path), path
+    foreign = ["benchmarks/results/gates/023039/no_gate.json",
+               "benchmarks/results/gates/111224/pytest.json"]
+    for path in foreign:
+        assert not pp.publication_owned(path, "060531"), path
+        assert pp.publication_owned(path), "without a run the old wholesale verdict must hold: " + path
+    # source is source, named run or not
+    for path in ("benchmarks/make_trend.py", "mini_vllm/layers/attention.py", "scripts/run_gate.py"):
+        assert not pp.publication_owned(path, "060531"), path
+        assert not pp.publication_owned(path), path
+
+
+def test_no_archived_publish_carried_a_foreign_gate_directory():
+    """Calibration with the run forwarded: the new refusal must fire on the archive, never."""
+    repo = Path(pp.__file__).resolve().parent.parent
+    gates = repo / "benchmarks" / "results" / "gates"
+    if not gates.is_dir():
+        pytest.skip("no archive in this checkout")
+    checked = 0
+    for path in sorted(gates.glob("*/pytest.json")):
+        try:
+            record = json.loads(path.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            continue
+        block = record.get("published") if isinstance(record, dict) else None
+        if not isinstance(block, dict):
+            continue
+        head = block.get("final_head")
+        if not isinstance(head, str):
+            continue
+        checked += 1
+        problem = pp.source_drift_problem(record, head, path.parent.name)
+        assert problem is None, "%s: %s" % (path, problem)
+    assert checked >= 50, "only %d published block(s) found; the census stopped reading" % checked
+
+
 # --------------------------------- the published pair names one commit's tree -- #
 
 

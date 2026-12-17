@@ -716,9 +716,42 @@ def run_tree_claims(record) -> list[tuple[str, str]]:
 #: the cycle.  Everything else a reader could re-run is source.
 PUBLICATION_PROSE_ROOT = "docs/"
 
+#: The one derived root whose children belong to a cycle each: ``gates/`` holds a
+#: directory per run, and only the run being published can have written its own.
+#: ``is_derived_artifact`` owns the subtree wholesale, which is right for the
+#: ``--commit`` sweep (it stages everything this tool rendered) but wrong for the
+#: "what may a publish commit add on top of the tested tree" question, where a
+#: *foreign* cycle's gate directory is evidence another run produced, not output
+#: of this one.
+GATE_EVIDENCE_ROOT = "benchmarks/results/gates/"
 
-def publication_owned(path: str) -> bool:
-    """Whether publication itself writes ``path``, i.e. not a source edit."""
+
+def _gate_evidence_run(path: str) -> str | None:
+    """The cycle a ``gates/<run>/...`` path belongs to, or ``None`` when not one.
+
+    Only cycle-shaped first components count (``RUN_DIR_RE``); ``gates/`` also
+    holds hand-made calibration directories such as ``gates/aa_calibration/``,
+    whose children are not another run's evidence and keep the wholesale verdict.
+    """
+    if not path.startswith(GATE_EVIDENCE_ROOT):
+        return None
+    head = path[len(GATE_EVIDENCE_ROOT):].split("/", 1)[0]
+    return head if head and RUN_DIR_RE.fullmatch(head) else None
+
+
+def publication_owned(path: str, run_id: str | None = None) -> bool:
+    """Whether publication itself writes ``path``, i.e. not a source edit.
+
+    ``run_id`` narrows the gate-evidence root to the run being published: with a
+    run named, ``gates/<other>/...`` is not this publish's output.  Without one
+    the predicate keeps its old, wholesale verdict, so every caller that does not
+    know the run (the ``--commit`` sweep's siblings, the archived-publish
+    census) reads exactly what it read before.
+    """
+    if run_id is not None:
+        gate_run = _gate_evidence_run(path)
+        if gate_run is not None:
+            return gate_run == run_id
     return is_derived_artifact(path) or path.startswith(PUBLICATION_PROSE_ROOT)
 
 
@@ -730,7 +763,7 @@ def _resolve_commit(sha: str) -> str | None:
     return out.strip() or None
 
 
-def source_drift_problem(record, head: str) -> str | None:
+def source_drift_problem(record, head: str, run_id: str | None = None) -> str | None:
     """Why ``head`` is not the source tree the record's tests ran on.
 
     ``published`` records which commit was stamped at publish time, and 0f makes
@@ -751,6 +784,11 @@ def source_drift_problem(record, head: str) -> str | None:
     keeps today's verdict rather than inventing an accusation.  A run whose
     tested tree is a *parent* of ``head`` yields an empty diff and passes, which
     is the ordinary case.
+
+    ``run_id`` is forwarded to :func:`publication_owned`, so a gate directory
+    belonging to a *different* cycle counts as drift: ``gates/`` is a derived
+    root, but its children are one run each and only this run's directory is
+    what this publish produced.  ``None`` keeps the wholesale reading.
     """
     tested = None
     for field in ("run_head", "head"):
@@ -766,7 +804,8 @@ def source_drift_problem(record, head: str) -> str | None:
     diff = git("diff", "--name-only", tested, published, check=False)
     if not isinstance(diff, str):
         return None
-    drifted = [line for line in diff.splitlines() if line.strip() and not publication_owned(line.strip())]
+    drifted = [line for line in diff.splitlines()
+               if line.strip() and not publication_owned(line.strip(), run_id)]
     if not drifted:
         return None
     shown = ", ".join(drifted[:4]) + (f", +{len(drifted) - 4} more" if len(drifted) > 4 else "")
@@ -970,7 +1009,7 @@ def run_tree_problem(run_id: str, gates_dir: Path | None = None, head: str | Non
     pair = published_tree_problem(record)
     if pair is not None:
         return f"{_shown(path)} {pair}"
-    drift = source_drift_problem(record, merged["final_head"])
+    drift = source_drift_problem(record, merged["final_head"], run_id)
     if drift is not None:
         return f"{_shown(path)} {drift}"
     return None
