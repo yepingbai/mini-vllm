@@ -94,3 +94,41 @@ def test_the_smallest_understatement_is_still_flagged(tmp_path):
     assert len(rep) == 1
     assert "understated" in rep[0]["msg"]
     assert counts == [1, 0, 1]
+
+
+SPLIT = "`tests/` 下共 {m} 个 `test_*.py`、{n} 个用例；`pytest -q` 整套视主机负载。\n"
+
+
+def _repo_split(tmp_path, modules=520, cases=5318):
+    """A page stating the module and case counts, with both ground truths planted."""
+    repo = tmp_path / "repo"
+    (repo / "benchmarks" / "ledger").mkdir(parents=True)
+    (repo / "README.md").write_text(
+        SPLIT.format(m=modules, n=cases), encoding="utf-8")
+    ce._a119_collected[str(repo)] = (5318, 520)
+    return repo
+
+
+def test_the_module_and_case_counts_are_guarded_too(tmp_path):
+    """The layout note states two more numbers about the same suite in one sentence.
+
+    ``个测试`` was the only suffix the arm read, so a page could state any module
+    and case count it liked beside a correct total: the same sentence, the same
+    inventory, no reader.  Both numbers must be read and compared to the suite.
+    """
+    rep, counts = _scan(_repo_split(tmp_path, modules=999, cases=9999))
+    assert len(rep) == 2
+    assert counts == [2, 0, 2]
+
+
+def test_a_drifted_module_count_alone_is_flagged(tmp_path):
+    """The module count is its own ground truth, not a restatement of the total.
+
+    If the arm compared every number to the case count, a page whose case count
+    is right and whose module count has drifted would pass; the two numbers fall
+    out of the same collection but they are not interchangeable.
+    """
+    rep, counts = _scan(_repo_split(tmp_path, modules=999, cases=5318))
+    assert len(rep) == 1
+    assert "个 test_*.py" in rep[0]["msg"]
+    assert counts == [2, 1, 1]

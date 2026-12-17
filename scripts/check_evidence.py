@@ -29587,17 +29587,34 @@ def check_readme_references(rep, paths, rref_counts=None):
 
 
 A119_README = 'README.md'
-#: The one number README.md states about the suite itself.  README has no
-#: access to the suite, so the claim is only ever a copy of what someone typed.
+#: The numbers README.md states about the suite itself.  README has no access
+#: to the suite, so every claim is only ever a copy of what someone typed.  The
+#: page states the same inventory twice -- ``N 个测试`` in the feature table and
+#: ``N 个 `test_*.py`、N 个用例`` in the test-layout note -- and all three numbers
+#: describe one suite, so all three are read.  The suffix, not the line, was the
+#: blind spot: the arm matched only ``个测试``, so the two numbers written in the
+#: same sentence as the layout note were structurally unpoliced and could drift
+#: while the audit stayed green.
 A119_CLAIM = re.compile(r'(\d[\d,]*)\s*个测试')
+A119_MODULE_CLAIM = re.compile(r'(\d[\d,]*)\s*个\s*`?test_\*?\.py`?')
+A119_CASE_CLAIM = re.compile(r'(\d[\d,]*)\s*个用例')
 _a119_collected = {}
 
 
-def _a119_collected_count(repo):
-    """How many tests the suite in *repo* collects, or None if it will not collect."""
+def _a119_collected_stats(repo):
+    """The (tests, modules) the suite in *repo* collects, (None, None) if it will not.
+
+    One ``--collect-only`` answers both questions: its summary line carries the
+    case count and each ``path::name`` line carries the module the case lives
+    in, so the module count is a set comprehension over output the arm has
+    already paid for -- no second collection, no extra process.
+    """
     if repo in _a119_collected:
-        return _a119_collected[repo]
+        cached = _a119_collected[repo]
+        # Tolerate the int-only cache older callers and tests still plant.
+        return cached if isinstance(cached, tuple) else (cached, None)
     count = None
+    modules = None
     try:
         done = subprocess.run(
             [sys.executable, '-m', 'pytest', '-q', '--collect-only'],
@@ -29605,10 +29622,16 @@ def _a119_collected_count(repo):
         found = re.search(r'(\d+)\s+tests? collected', done.stdout)
         if found:
             count = int(found.group(1))
+            seen = set()
+            for line in done.stdout.splitlines():
+                head = line.split('::', 1)[0]
+                if '::' in line and head.endswith('.py'):
+                    seen.add(head)
+            modules = len(seen)
     except (OSError, subprocess.SubprocessError):
         count = None
-    _a119_collected[repo] = count
-    return count
+    _a119_collected[repo] = (count, modules)
+    return (count, modules)
 
 
 def check_readme_test_count(rep, paths, tcount_counts=None):
@@ -29638,34 +29661,37 @@ def check_readme_test_count(rep, paths, tcount_counts=None):
             text = f.read()
     except OSError:
         return
-    claims = A119_CLAIM.findall(text)
+    claims = [(raw, '个测试') for raw in A119_CLAIM.findall(text)]
+    claims += [(raw, '个 test_*.py') for raw in A119_MODULE_CLAIM.findall(text)]
+    claims += [(raw, '个用例') for raw in A119_CASE_CLAIM.findall(text)]
     if not claims:
         return
-    collected = _a119_collected_count(repo)
-    for raw in claims:
+    collected, modules = _a119_collected_stats(repo)
+    for raw, noun in claims:
         try:
             stated = int(raw.replace(',', ''))
         except ValueError:
             continue
         tcount_counts[0] += 1
-        if collected is None:
+        actual = modules if noun == '个 test_*.py' else collected
+        if actual is None:
             tcount_counts[2] += 1
             add(rep, 'docs', 'WARN', 'A119-readme-test-count',
-                f'README.md advertises {stated} 个测试, but this suite will not collect, '
+                f'README.md advertises {stated} {noun}, but this suite will not collect, '
                 f'so the number cannot be read', readme)
             continue
-        if stated == collected:
+        if stated == actual:
             tcount_counts[1] += 1
             continue
         tcount_counts[2] += 1
-        if stated < collected:
+        if stated < actual:
             add(rep, 'docs', 'WARN', 'A119-readme-test-count',
-                f'README.md advertises {stated} 个测试, but the suite collects {collected}; '
-                f'the page has understated the harness for {collected - stated} tests and a '
-                f'reader cannot tell whether the number is current', readme)
+                f'README.md advertises {stated} {noun}, but the suite holds {actual}; '
+                f'the page has understated the suite by {actual - stated} and a reader '
+                f'cannot tell whether the number is current', readme)
         else:
             add(rep, 'docs', 'WARN', 'A119-readme-test-count',
-                f'README.md advertises {stated} 个测试, but the suite collects {collected}; '
+                f'README.md advertises {stated} {noun}, but the suite holds {actual}; '
                 f'the page claims tests the tree does not hold', readme)
 
 
