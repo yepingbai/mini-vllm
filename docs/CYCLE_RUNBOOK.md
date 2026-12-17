@@ -47083,3 +47083,29 @@ scripts/check_evidence.py
 `record_ledger.py:655-664` 从同级 `pytest.json` 派生出 `true` —— 这正是 §7.498.6 要钉住的那条顺序。
 版本未动（`ver=-`）：没有任何 accepted 单元，`perf_index` 钉在 parity 1.0 不是「测到了持平」。
 `main` 未动。
+
+#### 7.498.9 归档侧（`prerelease`）的两处收尾
+
+产物是以 cherry-pick 方式落到 `prerelease` 的（`44f9c34c`），代码修复与新增测试留在
+`bench-dev-improved-202905-agent1` 上。这让归档树出现一处「前向引用」：README 的两处计数
+跟着 commit 一起变成了 526 个 `test_*.py` / 5371 用例，但 `prerelease` 树上只有 525 个文件、
+收集 5367 个用例（新测试不在归档里），于是 `readme-test-count` 报
+`3 claim(s) in README.md, 0 matching the collected count, 3 off`。
+
+处理方式与 235932 同形（它的 `tests/test_api_health_stall.py` 同样只存在于分支上）：
+`552ba8c2` 把这两行退回本树能自证的 525 / 5367，复查后
+`readme-test-count: 3 claim(s) ... 3 matching ... 0 off`、`ERRORS: 0; WARNINGS: 587`、
+`RESULT: PASS`。
+
+`prerelease` 上仍会看到一条 202905 的 WARN，属于**预期**：
+
+```
+202905  WARN  A50-changed-file-missing  .../gates/202905/no_gate.json:80:
+  202905 lists 'tests/test_api_server_single_encode.py' among the files it changed,
+  but no such path is in the tree; the row is immutable, so the miss stays advisory
+```
+
+即「账本声明改了某个文件，而该文件不在本树」——被记录的改动确实发生在这条分支上，
+行是不可改的，所以它只作 advisory。235932 在归档上也是同一条 WARN。要点是：**不要**
+为了让这条 WARN 消失去把新测试单独 cherry-pick 过来 —— 修复不在归档树上，新测试会在
+`prerelease` 上真红。
