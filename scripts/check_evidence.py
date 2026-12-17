@@ -29497,7 +29497,8 @@ def check_documented_defaults(rep, paths, dflt_counts=None):
                     f'{A117_README} states {stated} scenarios up to S{top}, but '
                     f'{A117_BENCH} no longer states a SCENARIOS table', readme)
                 continue
-            span = f'S{top}' in keys and 'S0' in keys
+            span = (f'S{top}' in keys and 'S0' in keys
+                    and int(top) == max(int(k[1:]) for k in keys))
             if stated == len(keys) and span:
                 dflt_counts[1] += 1
                 continue

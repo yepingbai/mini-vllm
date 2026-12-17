@@ -130,3 +130,22 @@ def test_without_the_dataclass_only_the_other_defaults_are_claims(tmp_path):
     rep, counts = _scan(repo)
     assert rep == []
     assert counts == [4, 4, 0]
+
+
+def test_a_scenario_span_that_stops_before_the_last_scenario_is_flagged(tmp_path):
+    rep, counts = _scan(_repo(tmp_path, readme=README.replace(
+        "10 个场景（S0–S9）", "10 个场景（S0–S5）")))
+    assert len(rep) == 1
+    assert "states 10 scenarios (S0-S5)" in rep[0]["msg"]
+    assert "S9" in rep[0]["msg"]
+    assert counts == [7, 6, 1]
+
+
+def test_a_new_scenario_missing_from_the_span_is_flagged(tmp_path):
+    bench = BENCH.replace('    "S9": j,\n}', '    "S9": j,\n    "S10": k,\n}')
+    rep, counts = _scan(_repo(tmp_path, readme=README.replace(
+        "10 个场景（S0–S9）", "11 个场景（S0–S9）"), bench=bench))
+    assert len(rep) == 1
+    assert "states 11 scenarios (S0-S9)" in rep[0]["msg"]
+    assert "S10" in rep[0]["msg"]
+    assert counts == [7, 6, 1]
