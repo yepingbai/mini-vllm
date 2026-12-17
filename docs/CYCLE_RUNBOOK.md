@@ -47761,4 +47761,10 @@ r6 指出的是真缺陷：门禁把 4 轮配对样本压成 pooled ratio-of-med
 - 收集数从 5367 涨到 `5385`：本轮没有新增 `test_*.py`（仍是 525 个），
   只是在 `tests/test_prelease_publish_commit_scope.py` 里把 T1 参数化并加了 T2b/T4，
   README 的两处计数按分支树更新、**不**带回归档。
-- 归档：`见紧随其后的一条提交（两条归档模块在最终树上复跑的结果）`
+- 归档：`ERRORS: 0 (0 baselined, 0 new); WARNINGS: 593`、`RESULT: PASS`（这是分支树上的扫描；
+  归档树上多出来的三条是 advisory，不改变结论）。记录提交之后，在**最终树上**复跑
+  上一趟可能变红的两个归档模块：`66 passed in 1185.67s (0:19:45)`，`A6/A7` 一条都没响——
+  `pytest.json`、ledger 行与 `no_gate.json` 互相自洽这件事从推断变成实测。
+  另：`A169-gate-dir-copy-pairing` 在首跑时抓到 `no_gate.json` 与 `proposals_decision.json`
+  的 `one_variable` 只差一个短语（`stage command/git calls` 对 `stage set/git commands`），
+  那是同一个决定的两份拷贝在互相打架，已把后者改成逐字节相同。
