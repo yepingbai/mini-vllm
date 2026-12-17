@@ -1212,23 +1212,31 @@ def is_projection(path: str) -> bool:
     return path.startswith(PUBLICATION_PROJECTION_PREFIXES) or path in PUBLICATION_PROJECTION_FILES
 
 
-def _dirty_paths(porcelain: str) -> list[str]:
+def status_entries(porcelain: str) -> list[str]:
     """The paths in ``git status --porcelain`` output, renames as both sides.
 
-    Tolerates a first line whose leading space is gone: ``git()`` strips its
-    stdout, and ``" M path"`` stripped is indistinguishable from a staged
-    ``"M  path"`` except by the path character at index 2.
+    Every publisher reader of ``git status`` goes through here because the first
+    line is a trap: ``git()`` strips its stdout, so ``" M path"`` arrives as
+    ``"M path"`` -- one character short of the ``XY <path>`` layout, and a
+    reader that slices ``line[3:]`` silently drops that path.  Two readers used
+    to slice on their own and both lost the first dirty file: the projection
+    stamp reported 8 projections where the tree had 9 (``GATE_REGISTRY.md`` was
+    the first line), and ``commit_sweep_violations`` would have adopted the
+    first foreign file instead of refusing the commit.
+
+    A stripped first line is repaired only when the shape says so: a status
+    character, a space, and then a path character.  A genuinely staged
+    ``"M  path"`` (worktree clean) has the separator in the third column and is
+    left alone, so the repair cannot turn one status into another.
+
+    Quoted paths (``"docs/a b.md"``) are unquoted; the escaping git adds for
+    non-ASCII names is not decoded, because every caller compares paths to
+    literal ASCII prefixes or asks git about them again.
     """
     out: list[str] = []
     for line in porcelain.splitlines():
         if len(line) >= 3 and line[0] != " " and line[1] == " " and line[2] != " " \
                 and line[0] in " MADRCU?!":
-            # ``git()`` strips the whole output, so the FIRST line arrives with
-            # its leading space gone (``" M path"`` -> ``"M path"``).  Put it
-            # back instead of losing that path: this round's own
-            # ``GATE_REGISTRY.md`` was the first line, so the stamp reported 8
-            # projections where the tree had 9, and A317 would have named the
-            # ninth as undeclared in the very round that declares them.
             line = " " + line
         if len(line) < 4 or line[2] != " ":
             continue
@@ -1239,6 +1247,11 @@ def _dirty_paths(porcelain: str) -> list[str]:
             if path:
                 out.append(path)
     return out
+
+
+def _dirty_paths(porcelain: str) -> list[str]:
+    """The paths in ``git status --porcelain`` output, renames as both sides."""
+    return status_entries(porcelain)
 
 
 def stamp_regenerated_artifacts(
@@ -1506,20 +1519,7 @@ def commit_sweep_violations(porcelain: str) -> list[str]:
     ``porcelain`` is ``git status --porcelain`` output: ``XY <path>``, with renames
     as ``XY <old> -> <new>`` (both sides are judged) and paths possibly quoted.
     """
-    foreign: set[str] = set()
-    for line in porcelain.splitlines():
-        if len(line) < 4 or line[2] != " ":
-            continue
-        body = line[3:]
-        if " -> " in body:
-            candidates = body.split(" -> ", 1)
-        else:
-            candidates = [body]
-        for candidate in candidates:
-            path = candidate.strip().strip('"')
-            if path and not is_derived_artifact(path):
-                foreign.add(path)
-    return sorted(foreign)
+    return sorted({path for path in status_entries(porcelain) if not is_derived_artifact(path)})
 
 
 def push_branch_refusal(current_branch: str | None) -> str | None:
