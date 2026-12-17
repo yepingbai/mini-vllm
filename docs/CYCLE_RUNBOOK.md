@@ -47650,3 +47650,115 @@ certificate_batch12 + red_first_batch12 + no_gate + pytest）、`benchmarks/ledg
 记录提交（`482e6c20`）之后，在**最终树上**复跑上一趟红的两个归档模块：
 `66 passed in 1202.87s (0:20:02)`——`A6/A7` 的三条错误随 `pytest.json` 与 ledger 行一起消失，
 归档与记录自洽这件事从推断变成实测。
+### 7.504 044537：发布清扫的「自有集合」没有按 run 切分
+
+本轮八条车道全部低于 4 轮 MDE 1.0423，最好的也只有 1.02857，**每一条真实代码候选
+都够不到 1.03**。被批准的是 r8——它不碰计时代码，只修「`--commit` 允许扫进
+publish 提交的路径集合」：`benchmarks/results/gates/` 是唯一按周期切分的派生根，
+而 `is_derived_artifact` 把它当成又一个全局投影，于是一个正在被别的周期写入的
+`gates/<other_run_id>/` 会被静默收进本轮的 publish 提交。`perf_index` 因此钉在
+parity 1.0，**不是**「测到了持平」。
+
+| 车道 | 上界 | 说明 |
+| --- | --- | --- |
+| r1 调度/批处理 | 1.004326 | block-table 重建 0.0125 ms/步；整个 host 尾部 0.504 ms/步，删掉 100% 也只有 1.004326 |
+| r2 注意力/KV | 1.0013 | b8 的 attention+KV 质量已全部对账：SDPA 5.11 + paged store 5.33 + mirror append 2.643 = 13.083 ms；最大开口是 `attention.py:255` 的 prefill-only 重排 |
+| r3 GEMM/linear | 1.02857 | `_BMM_PANELS` 8→64（仅 `rows==8`）实测 1.0228，带 bit-exactness 保留；`_BMM_PANELS_LARGE` 4→2 是 1.02857，且在 rows=8 上**符号相反** |
+| r4 内存/分配 | 1.0011 | 两处 per-layer int32→int64：`attention.py:75` slot_mapping（b1/b8 各 28 次/步）、`attention.py:98` mirror_index（b8-only 28 次/步），合计 0.1786 ms/步 |
+| r5 token/采样 | 1.00046 | `sampler.py:204-206` 的 nan_to_num 在行最大值全有限时可跳过 |
+| r6 方法学 | 1.0 | 提案被**拒绝并转成债**：把门禁的打分从 pooled ratio-of-medians 换成已归档的逐轮 geomean（见 §7.504.5） |
+| r7 正确性/钉 | 无新缺陷 | 唯一存活的硬钉是 `mirror_witness` 证明的是「≥ max_new 次 plan 已提交」，不是逐步骤镜像活性 |
+| r8 发布工具 | 1.0（parity） | **本轮被批准的单变量**：把 gates/ 的自有集合按 run_id 切分 |
+
+#### 7.504.1 被批准的那个变量：`--commit` 只该扫自己那一轮的 gates/
+
+`prelease_publish.py --commit` 用 `git add -A benchmarks` 暂存整棵子树，所以在写之前
+先读 `git status --porcelain` 并在有「不是本工具渲染的路径」时 exit 3——这是 209999
+那一轮留下的守卫（publish 提交里混进了半成品 `benchmarks/make_trend.py`）。
+但守卫的自有集合 `is_derived_artifact()` 把 `benchmarks/results/` 整根认下来，
+而 `benchmarks/results/gates/` 下是 1299 个**按 run 切分**的目录：RESULTS.md、
+trend、registry、dashboard、figs、versions 都是「每次 publish 整份重渲染」的全局
+投影，gates/<run_id>/ 不是。把它当全局投影，就等于让本轮 publish 提交有权带走
+另一个周期还没写完的证据。
+
+修法是给谓词加一个可选的 run 维度，且**默认值保持今天的语义**：
+
+- `is_derived_artifact(path, run_id=None)`：`gates/<run_id>/…` 在 `run_id` 缺席时
+  仍然全归（今天的行为），在 `run_id` 给出时只认同名目录；
+- `commit_sweep_violations(porcelain, run_id=None)` 转发它；
+- `--commit` 调用点传 `args.run_id or None`（`--run-id` 的默认值是空串）。
+
+`run_id` 缺席必须是宽容的，因为同一个谓词还回答另一个更宽的问题：
+`publication_owned()`（`:720-722`）喂给 `source_drift_problem()`，问的是「publish
+自己会不会写这个路径」。那里没有 run 的概念，如果新分支在 `run_id=None` 时翻脸，
+每一次 freeze 都会开始拒绝自己的渲染产物。
+
+本轮自己的 publish 提交必然包含 `gates/044537/`——这由「run 永远会报出自己的
+run_id」保证，不是靠豁免；已归档的先例是 `d6b79fe0`，它的 publish 提交正好带着
+`gates/023039/`。
+
+#### 7.504.2 这个变量为什么是 parity，而不是「烧一次门禁」
+
+`grep -rn '^\s*\(import\|from\) .*prelease_publish' ` 覆盖 `tests/` 之外所有 `.py`
+恰好一个命中：`benchmarks/results/gates/012114/lane-g/probe_pin.py`，一条归档车道
+探针（证据，不被工具或 harness 导入）。`mini_vllm/` 下 0 命中；`benchmarks/bench_gate.py`
+自己 import `mini_vllm`（`:66`）并在 `:159` 调 `engine.step()`，全文不提发布器；
+三个提到它的 `benchmarks/` 文件都只是散文（`make_dashboard.py:730` 的 HTML 提示串、
+`make_report.py:435` 与 `make_trend.py:93` 的注释）。改动落在 `main()` 的 `--commit`
+块里（`:1981-2000`），在门禁跑完、记账、复查之后才可达。
+
+计时字节码没动，所以这门禁只会量到仪器自身的噪声分布（本轮 r6：4 轮 MDE 1.0423
+对 1.03 的杠；归档 71 次门禁里 7 次越过 1.03，全部死在 CV 上）。证据在
+`timed_path_proof.json`。
+
+#### 7.504.3 red-first：两个变异体，加上一个符号相反的对照
+
+测试先写，然后对**同一个生产文件**的两个变异体各跑一次，最后跑最终实现；三次跑
+的是同一份 36 个测试的文件。
+
+- **m1**（把 run_id 接进来但不改边界：`if False and path.startswith(GATE_ROOT)`）：
+  exit 1，2 failed / 34 passed——`gates/999999/summary.json` 仍被判为自有，
+  `--commit` 仍列出 3 条而不是 2 条。这正是「旗子接了线，边界没动」的形状。
+- **m2**（新分支里比错分量：`parts[-1] == run_id`，比文件名而不是 run 目录）：
+  exit 1，3 failed / 33 passed——反向把本轮自己的 `gates/044537/` 判成违规，
+  证明测试不是「任何改动都能让它变绿」。
+- **最终实现**：36 passed in 1.42s（生产文件从 m1 之前的副本原样恢复）。
+- **宽容性负对照**：`run_id` 缺席时 `commit_sweep_violations()` 对
+  `?? gates/023039/summary.json / M RESULTS.md / M make_trend.py` 返回
+  `['benchmarks/make_trend.py']`，与基线树逐字节同判。
+- **符号相反的正对照**：同一串路径下 `run_id='999999'` 返回
+  `['benchmarks/make_trend.py', 'benchmarks/results/gates/044537/no_gate.json']`，
+  两个 run 的判定互为镜像——这就是「自有集合按 run 切分」的意思。
+
+#### 7.504.4 风险与不变的边界
+
+- `run_id` 缺席 = 今天的行为，所以所有既有调用方的判定不变。
+- `args.run_id` 与 gate 目录名不一致时**失败关闭**：exit 3 并打印该路径，不静默跳过。
+- publish 提交合法地包含自己的 `gates/<run_id>/`（先例 `d6b79fe0`）。
+- **刻意没修**：`source_drift_problem()`（`:733`）仍然看不见「历史上某次提交带进来
+  的别家 gate 目录」——它比对的是 `run_head..final_head` 的差分只落在 publication
+  自有路径内，而 `gates/` 本来就在自有路径里。要修它得让 gate 记录变成「被哈希的
+  输入」而不是「自有输出」，那是另一个变量，本轮不碰，留给下一轮立项。
+- `gates/` 根目录本身和比 `<root><run_id>/<file>` 更浅的路径保持今天判定，
+  免得把「没写 run 的路径」变成无法解释的违规。
+
+#### 7.504.5 转成债的那个变量：门禁自己的估计量
+
+r6 指出的是真缺陷：门禁把 4 轮配对样本压成 pooled ratio-of-medians（`run_gate.py:404-418`），
+而逐轮 geomean 已经算好并归档在 `:714-719`。用后者打分把 A/A 的 sd 从 2.60pp 压到
+1.90pp；71 次归档门禁里有 3 次判定翻转（111224 1.0316→1.0245、210135 1.0311→1.0096、
+170725 1.0278→1.0311）。它不能当本轮的单变量，因为要同时加一个逐行 `estimator`
+字段并同步改 `check_evidence.py:548-556/705-712`（A11），而且翻转**两个方向都有**。
+下一轮的第一步写在 `proposals_decision.json` 的 `carried_debt` 里。
+
+#### 7.504.6 本轮实测
+
+分支 `bench-dev-improved-044537-agent1`，base `48e52235`，落地提交 ``4cdfc6e5`（代码）、publish 提交 `048b2354``。
+`--commit` 的清扫边界只改了「gates/ 按 run 切分」，其余派生根本、暂存命令、拒绝文案
+与 git 调用全部不动。
+
+- 整套测试（分支树、gate 目录尚未进树）：`5384 passed, 1 xfailed, 1 warning in 1586.49s (0:26:26)`，exit 0。
+- 收集数从 5367 涨到 `5385`：本轮没有新增 `test_*.py`（仍是 525 个），
+  只是在 `tests/test_prelease_publish_commit_scope.py` 里把 T1 参数化并加了 T2b/T4，
+  README 的两处计数按分支树更新、**不**带回归档。
+- 归档：`见紧随其后的一条提交（两条归档模块在最终树上复跑的结果）`

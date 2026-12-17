@@ -17,7 +17,7 @@
  ],
  "lane_count": 8,
  "tl_approval": "APPROVED:044537-r8",
- "one_variable": "The publish sweep's ownership predicate and nothing else: is_derived_artifact(path) becomes is_derived_artifact(path, run_id=None) with one new branch that scopes benchmarks/results/gates/ to the named run, commit_sweep_violations forwards it, and the --commit call site passes args.run_id; every other derived root, the stage set, the refusal text, the git commands and every timed code path are held fixed.",
+ "one_variable": "The publish sweep's ownership predicate and nothing else: is_derived_artifact(path) becomes is_derived_artifact(path, run_id=None) with one new branch that scopes benchmarks/results/gates/ to the named run, commit_sweep_violations forwards it, and the --commit call site passes args.run_id; every other derived root, the stage command, the refusal text, the git calls and every timed code path are held fixed.",
  "approved": {
   "id": "044537-r8",
   "approval": "APPROVED:044537-r8",
