@@ -163,6 +163,7 @@ class Sampler(nn.Module):
         ban_ids: torch.Tensor | None = None,
         ban_rows: torch.Tensor | None = None,
         seeds: torch.Tensor | None = None,
+        vocab_size: int | None = None,
     ) -> torch.Tensor:
         logits = logits.float()
         if repetition_penalties is not None:
@@ -227,6 +228,21 @@ class Sampler(nn.Module):
             return greedy_tokens
 
         scaled = logits / temperatures.clamp_min(1e-5).unsqueeze(1)
+        # The lm_head width is not the addressable vocabulary: Qwen3-0.6B ships a
+        # 151936-row table while its tokenizer names 151669 ids, so a tail id
+        # embeds fine but decodes to ``''``.  ``token_id_upper_bound`` already
+        # bounds prompt ids and stop ids; without this mask the temperature > 0
+        # branch draws over the whole table and can return an id no client can
+        # name.  Only this branch is touched -- the all-greedy case returned above
+        # and the mixed-batch rows are re-selected from ``greedy_tokens`` below --
+        # so the frozen fp32 greedy path stays byte-identical.  Masking happens
+        # before top-k/top-p so they rank inside the valid domain instead of
+        # spending the budget on ids that are about to be removed.
+        if vocab_size is not None and vocab_size < scaled.size(-1):
+            scaled = scaled.masked_fill(
+                torch.arange(scaled.size(-1), device=scaled.device) >= vocab_size,
+                float("-inf"),
+            )
         if top_ks is not None:
             scaled = _apply_top_k(scaled, top_ks)
         if top_ps is not None:

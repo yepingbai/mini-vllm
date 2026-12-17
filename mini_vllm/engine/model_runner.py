@@ -8,7 +8,7 @@ import torch.distributed as dist
 from multiprocessing.synchronize import Event
 from multiprocessing.shared_memory import SharedMemory
 
-from mini_vllm.config import Config
+from mini_vllm.config import Config, token_id_upper_bound
 from mini_vllm.engine.sequence import Sequence
 from mini_vllm.layers.sampler import Sampler
 from mini_vllm.models import get_model_class
@@ -62,8 +62,22 @@ class ModelRunner:
     MIRROR_MAX_LEN_DEFAULT = 160
     MIRROR_BUDGET_MB_DEFAULT = 300
 
-    def __init__(self, config: Config, rank: int = 0, event: Event | list[Event] | None = None):
+    def __init__(
+        self,
+        config: Config,
+        rank: int = 0,
+        event: Event | list[Event] | None = None,
+        tokenizer: object | None = None,
+    ):
         self.config = config
+        # The ids this runner may *sample* are bounded by what the tokenizer can
+        # name, not by the lm_head width: Qwen3-0.6B's table has 151936 rows but
+        # only 151669 tokens are addressable, and an id in the tail embeds fine
+        # and decodes to ``''``.  ``add_request`` already refuses such prompt and
+        # stop ids with the same bound; sampling is the one path that could still
+        # produce one, so the bound is threaded to the sampler below.  No
+        # tokenizer (a spawned TP worker, a unit test) keeps the table bound.
+        self.vocab_size = token_id_upper_bound(config.vocab_size, tokenizer)
         self.hf_config = config.hf_config
         self.block_size = config.kvcache_block_size
         # A spawned TP worker imports mini_vllm fresh, so the class attribute is
@@ -856,6 +870,7 @@ class ModelRunner:
                 ban_ids=ban_ids,
                 ban_rows=ban_rows,
                 seeds=seeds,
+                vocab_size=self.vocab_size,
             ).tolist()
         else:
             self.run_model(input_ids, positions, is_prefill)

@@ -56,7 +56,7 @@ class LLMEngine:
                 process.start()
                 self.ps.append(process)
                 self.events.append(event)
-        self.model_runner = ModelRunner(config, 0, self.events)
+        self.model_runner = ModelRunner(config, 0, self.events, tokenizer=self.tokenizer)
         self.scheduler = Scheduler(config)
         self._exited = False
         atexit.register(self.exit)
