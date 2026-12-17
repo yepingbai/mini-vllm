@@ -47325,3 +47325,106 @@ RESULT: PASS
 （`3a509ea9b70a6bd8dbfc4ff9a838ff63be7a3732`），而从 `prerelease` 打不开它——cherry-pick 会造出新对象。
 A56 读的是 cycle 分支的树，所以在归档上永远不响（§7.499 记过的 y4）。要修得在行里记「分支 sha → 落地 sha」
 的映射，不是再记一个 sha；那是发布器的事，不是这一轮的单变量。
+### 7.501 004012：发布器自己会**撤回**它上一趟刚声明的豁免
+
+本轮形态和 233808 一样：八条只读车道先各自把上界说完，全部低于 4 轮 MDE 1.0423。
+唯一「论证上够线、箱子里装不下」的一条是 p6——12/12 证书**是 batch-1 证书**，
+而门禁的 b8 那一支立在 8 路稠密 KV 镜像上：一个镜像写错、而 r_b8=1.0927 的候选，
+乘积仍算到 (1.0927)^(1/3)=1.0300 并**过关**。它要一次 `generate()` 带 12 条 prompt
+再加一次注入故障的双臂差分，超出 10 分钟箱，因此驳回并记为**第一优先债**（`lane_p6.json` 里有完整的红先计划）。
+于是本轮取唯一不依赖仪器的变量：p8，`regenerated_artifacts_by_publish` 的写语义。
+
+| 车道 | 上界 | 说明 |
+| --- | --- | --- |
+| p1 调度/批处理 | 1.0045 | host 尾巴 0.504 ms/步（prepare_decode 0.082 + prepare_sample 0.035 + sampler 0.357 + tolist 0.006 + schedule 0.024），**删掉 100%** 的全部价值；两例过线要 b1 2.75 ms、b8 4.40 ms，是现存路径的 5.5×/8.7× |
+| p2 注意力/KV | 1.0046 可实现 / 1.0150 忠实 / 1.0345 最宽 | 唯一合法单变量 = `attention.py:76-77` 两次 `index_copy_` 合成一次 scatter；b1 全部面 3.114 ms 里 0.53 ms 是必读地板，够不到自己的 2.752 ms 腿；b8 SDPA 5.11 ms 已贴住自己的 5.26 ms 读地板 |
+| p3 GEMM/linear | 1.0213（逐例最优组合） | b8 body 54.35 ms @32.4 GB/s = 现场墙 30.75 GB/s 的 105%、M=8 平台的 93%；head 17.20 ms @145 GFLOP/s，够不到 9.22 ms 读地板（要 270 GFLOP/s）；prefill ~700 GFLOP/s vs 重测峰值 694–744。**旧 523.1 GFLOP/s 墙已作废** |
+| p4 内存/分配 | 1.0156 | 可删质量 0.55 分配 + ~0.50 panel permute + 2.643 mirror append = 3.69 ms，其中 2.64 已关；`sampler.py:74-77` 的 clone 与 `embed_head.py:74-76` 的 cat 在门禁路径上**执行零次** |
+| p5 token/采样 | 1.00060 | 采样器**就是它的 argmax**（0.2241 vs 0.2244 ms），全车道打包 −0.070 ms/步；物理上不可能的整尾删除也只有 1.0043 |
+| p6 方法学 | 0.000（parity） | 本轮最有价值的发现，被 10 分钟箱驳回（见上） |
+| p7 正确性/钉 | 1.0085–1.0147 | M=2 pad 分支对 0.6B **不可达**（权重全无 bias、2-D、连续、out%8==0）；`tests/test_linear_layout.py:130-141` 那条死钉只解锁已关的门 №5 |
+| p8 发布工具 | 1.0（parity） | 本轮唯一被批准的单变量（见下） |
+
+#### 7.501.1 被批准的那个变量：写「并」而不是写「替」
+
+`stamp_regenerated_artifacts` 里那一行写的是 **REPLACE**：记录里的
+`regenerated_artifacts_by_publish` 变成「**这一次**调用结束时还脏着的那几个路径」。
+于是同一个 `--run-id` 的**第二次**发布，会把第一次发布写出、随后被提交的路径全部**撤回**——
+因为 `git status` 已经看不见它们了。而 A317 的豁免正是从这份记录里读的
+（`scripts/check_evidence.py:20115`），所以撤回之后，publisher 自己拥有的那些产物
+会重新变成「没人解释的改动」：085005 的失败形态，这次是发布器自己造的。
+
+实测（in-process 复现，不改仓库）：HEAD 上用 9 条投影的 porcelain 盖一次章 → 存 9；
+同 run id 再用 2 条 porcelain 盖一次 → **存 2**，7 个 publisher-owned 路径被静默撤回。
+233808 现场观测就是 9 → 5，最后是**手工**把 9 条写回去的。
+
+补丁（`scripts/prelease_publish.py:1298-1305`）：读出现有清单，
+`added = sorted(set(projected) - set(existing))`；`if not added: return [], None`（**不动文件**）；
+否则写 `sorted(set(existing) | set(projected))`，返回值只数**新增**的那部分。
+语义变成「按 run id **单调**」，这正是这个字段的意思：它描述「本 run 的发布写过哪些路径」，
+是一件只增不减的事实。新路径仍然过 `is_projection` 过滤；旧条目本来就已豁免，
+所以并集不会给出**新的**免疫，它只是拒绝撤回。
+
+#### 7.501.2 两条留给下一轮的债（按优先级）
+
+1. **p6 的证书形状（最该先做）**：把 `benchmarks/check_accuracy.py:133-141` 的逐例循环换成
+   一次 `generate()` 带全部 12 条**互不相同**的 prompt（`max_tokens = max(len(expected))`、
+   `ignore_eos=True`，逐 lane 比前 `len(expected)` 个 token），payload 记
+   `batch_size` / `generate_calls=1` / `unchecked_tail_tokens` / `timed_path_untouched`。
+   红先的关键是**差分**：在未改动的 HEAD 上新旧证书都绿；把 `attention.py:338-344` 的行滚动
+   或 `model_runner.py:653` 的 lane-i→i+1 写入注进去之后，**旧证书仍绿**（b8 门禁照样 1.0300 过关）
+   而新证书红并点出是哪条 case、哪条 lane。12 条必须是**不同** prompt：8 条相同副本可置换，会把行交换藏起来。
+2. **p3 的 rows-aware 计划**：立项前先跑 in-situ ABBA（≥16 对、交错、记 loadavg），
+   body P8→P32 Δ≥4.2 ms **且** head P4→P8 Δ≥2.5 ms 才动手，否则零改动收工；
+   同时把分桶后的 `rows` 加进 `linear.py:109` 的缓存键，否则 b1 尾巴会继承 b8 的计划。
+
+#### 7.501.3 收尾数字（可复核）
+
+```
+python -m pytest -q -p no:cacheprovider
+  -> 5368 passed, 1 xfailed, 1 warning in 1579.92s (0:26:19)   exit 0
+     收集 5369，档案树 5367：本轮 2 条新测试加进**已有**模块 `tests/test_prelease_stamp_regenerated_artifacts.py`（7 → 9），
+     因此 README 只改用例数（5,367 → 5,369），文件数仍是 525
+scripts/record_ledger.py --comparison benchmarks/results/gates/004012/no_gate.json
+  -> benchmarks/ledger/004012.json   kind=no_gate  decision=rejected  perf_index=1.0  gates.G1_tests=true
+scripts/prelease_publish.py --run-id 004012
+  -> #1332  004012  rejected  perf_index 1.0000  004012-p8   （versions 仍 11 个，本轮不冻结新版本）
+scripts/check_evidence.py
+  -> ERRORS: 0 (0 baselined, 0 new)   WARNINGS: 588   RESULT: PASS
+     readme-test-count: 3 claim(s), 3 matching the collected count, 0 off
+```
+
+`perf_index` 钉在 parity 1.0 **不是**「测到了持平」：本轮一个门禁都没跑，
+`timed_path_proof.json` 逐条给出 import/call-site 论证——本轮唯一的非测试改动在
+`scripts/prelease_publish.py`，`grep -rn 'prelease_publish' benchmarks/*.py scripts/run_gate.py mini_vllm/`
+的三处命中**全在字符串字面量里**（`make_dashboard.py:730`、`make_report.py:435`、`make_trend.py:93`），
+没有一次 import，因此门禁只会对比逐字节相同的计时代码。版本未动（`ver=-`），`main` 未动。
+
+第一次跑 `check_evidence.py` 时本轮目录自己**命中了一条错误加一条 WARN**，都在收尾阶段改掉了（都不是判定分歧，是产物写法）：
+
+1. **A15**（错误）：账本行已经落盘、`in_flight.json` 还留着，于是「这个目录已经是证据了，
+   却被一个飞行中标记豁免着」——正是这个哨兵存在的理由反过来被打中。删标记即可（行与标记必须同一个提交）。
+2. **A119**（WARN）：README 里**两处**计数只改了一处（第 284 行的说明改了、第 252 行 parity 表还是 5367 个测试），
+   读者从那一行算出来的分母比这次运行少 2。两处都改成 5369 后 `readme-test-count` 是 3 claim / 0 off。
+
+本轮目录零 finding（`check_evidence.py` 的输出里 `grep 004012` 无命中）。`WARNINGS: 588` 不必与
+§7.500.4 的 587 对齐：那是**另一棵树**（233808 自己的分支，还没有 233808 的归档提交与本轮产物），
+而档案读取臂的 WARN 是逐树计数，不是逐轮增量。真正要读的是 `ERRORS: 0` 和
+`readme-test-count ... 0 off` 这两行。
+
+#### 7.501.4 归档侧（`prerelease`）：同样两份产物不跟过来
+
+落地形态照 §7.500.5：本轮目录 13 个文件、`benchmarks/ledger/004012.json`、发布器重写的 9 个 publisher-owned 路径，
+以及这一节。`scripts/prelease_publish.py` 的补丁与 2 条新测试**留在** `bench-dev-improved-004012-agent1` 上。
+
+和 233808 有一处**不同**，值得记下来：本轮的新测试是加进**已有**模块
+`tests/test_prelease_stamp_regenerated_artifacts.py`，没有新增文件，所以归档树上
+
+- **README 根本不用改**，也不要把它改过去。分支上 5,367 → 5,369 是因为分支收集 5369；
+  归档树没有那 2 条测试，收集仍是 5367，而 README 本来就写着 5367 ⇒ `readme-test-count` 两边都是
+  3 claim / 0 off。把分支的 5,369 搬过去才会造出 202905 那种 off。
+- **不会多出 `A50-changed-file-missing`**：`no_gate.json` 的 `changed_files` 里那份测试文件
+  **在两棵树上都存在**（只是归档那份没有这 2 条新测试），所以 A50 指不到「树里没有的路径」。
+  换句话说，本轮归档侧的 `ERRORS: 0` 是干净的，没有预期 WARN 要解释。
+
+`approved.landed.commit` 记的仍是分支 sha（`f78b8163…`），从 `prerelease` 打不开它——§7.499 记过的 y4，未修。
