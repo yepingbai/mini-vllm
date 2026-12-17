@@ -1,0 +1,49 @@
+{
+  "schema_version": 1,
+  "run_id": "172712",
+  "created_at": "2026-12-17T18:13:32+0800",
+  "branch": "bench-dev-improved-172712-agent1",
+  "proposal_id": "172712-c6",
+  "agent": "agent1",
+  "tl_approval": "APPROVED:172712-c6",
+  "tl_signoff": "REJECTED",
+  "decision": "rejected",
+  "reason": "Correct the A/A row of the Monte-Carlo power table in docs/RELEASE_STANDARD.md to the cells its own archive holds (0.003/0.000 -> 0.019/0.003, from gates/065005/gate_resolution.json monte_carlo.rows[0] = 0.0186/0.003) and add audit arm A325 (power-table-drift), a structurally anchored reader that compares every printed cell against that frozen artifact, skips the archived rows the page does not print, and reports a vanished table as a finding.",
+  "notes": "no_gate round: correctness/enforcement, perf_index 1.0, no measurement. Whole suite green for the first time in the archive: 5366 passed, 1 xfailed, 0 failed in 1579.12 s (collected 5367, tests/ 525 files; README moved 5362 -> 5367 and 524 -> 525). Red-first is the shipped page itself: with :211 restored to the buggy row the shipped-page test reports exactly 2 A325 findings (1 failed in 0.74 s) and 0 after the two-cell fix. The arm is third-time-lucky because it reads the table structurally -- row begins with `|`, splits into exactly the three expected labels, followed by a three-cell separator -- which makes the `~0.185` prose that killed the previous two attempts unreachable; measured 1 table / 14 cells / 0 drift on the real tree. The filing's arm id was renumbered A106 -> A325 at TL review because A106 is already check_prompt_requirements.",
+  "kind": null,
+  "config": null,
+  "provenance": null,
+  "rounds": null,
+  "model": {
+    "path": null,
+    "sha256": null
+  },
+  "gate_artifact": "benchmarks/results/gates/172712/proposals_decision.json",
+  "perf_index": null,
+  "candidate": null,
+  "baseline": null,
+  "metrics": null,
+  "accuracy": {
+    "passed": null,
+    "exact": null,
+    "total": null,
+    "token_agreement": null,
+    "mode": null,
+    "git_commit": null,
+    "model_sha256": null,
+    "golden_sha256": null,
+    "invalid_token_ids": null
+  },
+  "failure_reasons": [],
+  "gates": {
+    "G0_scope": true,
+    "G1_tests": true,
+    "G2_accuracy": false,
+    "G3_performance": false,
+    "G4_reproducibility": null,
+    "G5_review": false,
+    "G6_merge": false
+  },
+  "main_touched": false,
+  "gate_duration_s": null
+}
