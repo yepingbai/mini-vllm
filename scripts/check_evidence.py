@@ -11581,16 +11581,20 @@ def check_document_references(rep, paths, docref_counts=None):
 A111_DOCS = ('docs/DECISION_PACKET_GATE.md', 'docs/BALLOT_GATE.md')
 A111_PROPOSAL = re.compile(r'\b(PROPOSAL_[A-Z0-9_]+\.md)\b')
 
-A113_BASIS = re.compile(r'(?:ledger/|row\s+)(\d{6})')
+#: The id must be a whole token: a *timestamp* such as ``cycle 20261130-113000`` would
+#: otherwise hand the reader ``202611`` as if it named a row, and a seven-digit number
+#: would be read as its first six.  ``(?!\d)`` is what makes the reader stop at the end
+#: of the id instead of at the end of the first six digits.
+A113_BASIS = re.compile(r'(?:ledger/|row\s+)(\d{6})(?!\d)')
 # The same six-digit row id is also written as a *timeline* reference ("measured 78.76
 # tok/s at cycle 025001"): the row is named, so the citation can still be checked for
 # existence, but the sentence does not say the number came out of that row.
-A113_BASIS_ANY = re.compile(r'(?:ledger/|row\s+|cycle\s+)(\d{6})')
+A113_BASIS_ANY = re.compile(r'(?:ledger/|row\s+|cycle\s+)(\d{6})(?!\d)')
 # A *value provenance* claim ("ledger/033005.json", "row 033005").  The lookbehind keeps
 # the bare form from matching inside a full path, because the two spellings are counted
 # separately below: a full path says which file the armed number was read from, and it is
 # the same claim in a longer spelling.
-A113_BASIS_PROV = re.compile(r'(?<![\w/])(?:ledger/|row\s+)(\d{6})')
+A113_BASIS_PROV = re.compile(r'(?<![\w/])(?:ledger/|row\s+)(\d{6})(?!\d)')
 # The full-path spelling of the same provenance claim.  It was left out of the bare form
 # so that the path would not be read twice, which left the majority of the archive's
 # citations unchecked: 77 artifacts name their unit's row as

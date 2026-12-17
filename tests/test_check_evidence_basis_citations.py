@@ -174,3 +174,22 @@ def test_a_candidate_side_unit_alone_satisfies_the_claim(tmp_path):
     rep, counts = _scan(repo)
     assert rep == []
     assert counts == [1, 1, 0, 1, 1, 0]
+
+
+def test_a_timestamp_is_not_a_row_citation(tmp_path):
+    """``cycle 20261130-113000`` names a time, not the row 202611."""
+    basis = "unchanged since the run stamped cycle 20261130-113000"
+    repo = _repo(tmp_path, basis=basis, rows=())
+    rep, counts = _scan(repo)
+    assert rep == []
+    assert counts == [0, 0, 0, 0, 0, 0]
+
+
+def test_a_longer_number_is_not_a_truncated_row_id(tmp_path):
+    """Seven digits are not the six-digit id the first six of them spell."""
+    basis = "see ledger/0330052.json (a different row) and then row 033005"
+    repo = _repo(tmp_path, basis=basis, rows=("033005",))
+    rep, counts = _scan(repo)
+    assert rep == []
+    # The long number is not a citation at all; the short one is one claim.
+    assert counts == [1, 1, 0, 1, 1, 0]
