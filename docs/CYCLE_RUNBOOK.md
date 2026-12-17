@@ -45998,3 +45998,63 @@ PUBLICATION_PROJECTION_FILES = ("benchmarks/results/GATE_REGISTRY.md",
 下一轮扫描时，`093047` 应当出现在 `changed-files-coverage` 的 **covered** 一侧，并且**不**出现在 `A317` 名单里——它的记录声明了 18 条自写路径，发布器替它声明了 9 条投影，`18 + 9` 应当覆盖 `97df37f9..<产物提交>` 的整个区间。
 
 如果它反而出现在 `A317` 里，那说明戳的名单和实际运出的投影之间还有第三种差集（比如某个投影在戳之后才被写，或者某个被戳的路径这一轮并没有真的变），而不是「手抄漏了」。这条预测的价值就在这儿：它把「谁声明」这个变量钉在一个下一轮必然发生的读数上。
+
+### 7.479 周期 094414：同一个布局，两个读者，只修了一个
+
+上一轮的预测这一轮兑现了：`changed-files-coverage` 从 `101 covered` 变成 `102`，`not classifiable` 从 `1` 变 `0`，`093047` 既不在 covered 之外，也没进 `A317`。**手写名单与发布器自声明各一半，合起来覆盖了整个区间**——这一支到此可以认为闭合。
+
+但上一轮修的是一个**实例**，不是一个**形状**。`git status --porcelain` 的布局是 `XY <path>`，而 `prelease_publish.py` 里有**两个**读者各自切 `line[3:]`。上一轮只把其中一个（投影戳）改对了，另一个还在原处。
+
+#### A. 那个还在原处的读者
+
+`commit_sweep_violations` 决定 `--commit` 会不会把不属于发布器的脏文件扫进提交。`--commit` 用 `git add -A benchmarks` 暂存整个子树，所以树下任何一份半写的源码都会进「产物提交」——曾经有一轮就是这么把半写的 `benchmarks/make_trend.py` 提交进去的，而这个检查正是为它写的。
+
+它和投影戳犯的是同一个错：`git()` 返回 `run(...).stdout.strip()`，第一条 porcelain 行因此短一个字符。**这一半从来没被观测到**，因为它只在「第一个脏文件恰好是不该提交的源码文件」时才响——而那种情形上一轮恰好没有发生。写一条用例就当场证伪了：给 `commit_sweep_violations` 一份第一条是 `benchmarks/make_trend.py` 的 porcelain，基线版本返回 `[]`。
+
+#### B. 修法：一个读者
+
+新增 `status_entries(porcelain)`，两个消费者都改走它：
+
+```python
+def _dirty_paths(porcelain):      # 投影戳用
+    return status_entries(porcelain)
+
+def commit_sweep_violations(porcelain):   # --commit 用
+    return sorted({p for p in status_entries(porcelain) if not is_derived_artifact(p)})
+```
+
+修复只在形状说得通时才触发：**状态字符 + 空格 + 路径字符**。真正的 staged 行是 `M  path`（第三列是分隔符），不满足这个形状，所以不会被「修」成另一种状态。这条边界单独有一条用例——把 ` M path` 和 `M  path` 摆在一起，前者补空格、后者不动，才叫修对了。
+
+顺带把上一轮塞在 `_dirty_paths` 里的局部补丁删了：同一个修复只该存在一处，否则下一轮又有两个地方要记。
+
+#### C. 这一轮的红在哪
+
+在 `f661a5e5`（上一轮的发布提交）挂一棵 `git worktree`，把新测试文件拷进去跑：`5 failed, 1 passed in 0.50s`。四条是 `AttributeError`——`status_entries` 不存在；**第五条是行为红**，`commit_sweep_violations` 对那份 porcelain 返回 `[]` 而不是拒收 `benchmarks/make_trend.py`。唯一通过的是 `DERIVED_ROOTS` 那条，它在两边都返回 `[]`。
+
+落地树上跑新文件加四个既有发布器文件：`89 passed in 27.49s`；整个 `tests/test_prelease*.py` 是 `205 passed in 36.12s`。
+
+六条用例把收集数从 5288 推到 **5294**，`README.md` 同轮跟进（A119 第五次被踩）。
+
+#### D. 扫描账：575，与上一轮同数
+
+发布之后、本节落盘之前那次扫描（`dsh_output/cycle-094414/scan_pre.txt`）：`ERRORS: 0 (0 baselined, 0 new); WARNINGS: 575`，`changed-files-coverage` 是 `133 record(s) enrolled, 102 covered by the diff they shipped, 31 under-declared, 0 not classifiable`。`091920`、`093047` 两次都是 575，这一轮同数——**上一轮那个 `1` 归零**，正是 §7.478.F 预言的读数；`31 under-declared` 是 10 条契约前的行加上它们在冻结历史里的后继，不该被修好。
+
+本节第一版落盘后扫了一次（日志 `audit_final.log`），读到 `WARNINGS: 577`，多出来的两条是 **A310 打在本文自己身上的**：草稿里我把那起半写源码事故的轮次当 cycle id 引了两次，而那个 id 在账本里没有行、也没有分支，扫描器说「跟着这个引用会走到空处」。它是对的——那个数字是凭记忆写的，不是打开过的行。改掉那两处引用后重扫回到 575（`audit_final2.log`），所以这一段交代的是：**写这一节的过程本身被扫描器读了一次，并且被它改了一次**。
+
+同一次最终扫描里 `changed-files-coverage` 是 `134 record(s) enrolled, 102 covered, 31 under-declared, 1 not classifiable`：多出的那一条记录就是**本轮的账本行**，它此刻仍是未提交的新文件，扫描器没法用「它自己运出去的那段 diff」去比对。这与上一轮 `093047` 的处境逐字相同。
+
+也就是说这一轮没有新增告警，也没有消掉旧告警——**这条变量本来就不对扫描账产生影响**，它的价值在于「下一份半写源码不会被静默提交」。不是每一轮都该让告警数动。
+
+#### E. 债与下一步
+
+`A119` 第五次被踩（5288 -> 5294）；`A183` 的字符串洗白（y2）与页级作用域（y3）仍在册，`A113` 的字段加宽（y8）仍卡在反例约定，`A57`/`A56` 那 192 条历史发现仍然拒绝被消音。
+
+最近的缺口仍是 **y4**：`landed.commit` 记的是 cycle 分支的 sha，合入时被 cherry-pick，读 `prerelease` 的人打不开它，而 A56 读的是 cycle 分支的树，永远不响。它和 `changed_files` 是同一个形状——**写行时那个对象还不存在**——但 `changed_files` 可以预先声明，sha 不行，只能记映射。
+
+`y5`（README 计数）这一轮又被踩了一次，说明它已经从「偶发」变成「每加用例必踩」；下一轮如果还要加用例，它其实是比 y4 更便宜的选项——把计数改成生成出来的一个数，而不是手抄的一个数。
+
+#### F. 两条可证伪的预测
+
+下一轮的 `changed-files-coverage` 里，本轮的 `1 not classifiable` 应当归零：`094414` 的账本行那时已被跟踪，它应当像 `093047` 在这一轮里的样子进入 covered 一侧，读数落到 `0 not classifiable`、`covered` 至少 `103`。如果它反而落回 not classifiable，说明 A317 认不出「上一轮自己提交的行」，那是一条比这一轮修的东西更值钱的缺陷。
+
+另一条：如果有人在发布器的 `--commit` 路径上再引入一个「读 porcelain」的地方，而它**不**走 `status_entries`，那么「半写源码被静默提交」的事故会重新出现，且没有任何一条用例会红——因为布局的知识现在只存在于一个函数里，绕过它不需要改任何测试。这是这一轮修法的真实代价，写在这里免得下一轮把它读成「已经彻底解决」。

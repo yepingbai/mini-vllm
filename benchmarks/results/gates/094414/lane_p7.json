@@ -1,0 +1,24 @@
+{
+  "id": "094414-y7",
+  "lane": "y7-a56-placeholder-findings",
+  "verdict": "REJECTED (historical, immutable)",
+  "hypothesis": "A56's 69 findings are `PENDING`/abbreviation placeholders -- the defect the arm exists to name.",
+  "single_variable": "What A56 accepts as a citation.",
+  "files": [
+    "scripts/check_evidence.py"
+  ],
+  "expected_effect": "None without rewriting the archive.",
+  "risk": "High: the arm's whole point is that a reader cannot open `PENDING`.",
+  "test_plan": "Not proposed.",
+  "ceiling_estimate": "perf_index_max 1.000.",
+  "measurements": {
+    "findings": 69
+  },
+  "evidence": [
+    "085005 y7 measurement",
+    "091920 y7 measurement"
+  ],
+  "patch_sketch": "n/a (rejected).",
+  "red_first": "n/a (rejected).",
+  "transcribed": false
+}

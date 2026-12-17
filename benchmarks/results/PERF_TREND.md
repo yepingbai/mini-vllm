@@ -7,7 +7,7 @@
 
 - 最近 accepted：`033005`，perf_index **1.100**
 - 累计 accepted 倍数（几何链乘，非端到端）：**2.837×**——11 版逐轮同轮 ABBA 比值连乘，非端到端 A/B；端点实测 2.01×（95% CI 1.90–2.11，gates/204001）
-- accepted / 总轮次：**11 / 1309**
+- accepted / 总轮次：**11 / 1310**
 - 最新 B1：**15.94 tok/s**；B8：**78.76 tok/s**；prefill512 TTFT：**902 ms**
 
 ## perf_index 曲线
@@ -1406,6 +1406,7 @@ TL 批的是 `lane7-030321-row-dependent-decode-panel-count`：把 `mini_vllm/la
 | 1307 | `085005` | 2026-12-17T09:15:25 | rejected | 1.000 | — → — | — → — | — → — | None/None | no_gate 轮：改的是 changed_files 写什么——名单在产物提交之前写成，于是每轮只敢写自己动过的代码，把自己那一行台账、自己那个产物目录、自己那段 runbook 全漏掉；A317 下轮补发一条（083433 运出 27 条、声明 4 条、缺 23 条，084039 同样是 4/27）。本轮把规则写进 RELEASE_STANDARD §10.1 并加宽模板示例，本轮自己的记录声明全部 16 条运出路径。全量套件 5276 passed / 1 xfailed（收集 5277，README 不用动）。 |
 | 1308 | `091920` | 2026-12-17T09:21:46 | rejected | 1.000 | — → — | — → — | — → — | None/None | no_gate 轮：上一轮把规则写进 RELEASE_STANDARD §10.1，但没人执行；A317 只在行已经不可改之后才报（083433 声明 4 条、运出 27 条、报 23 条）。本轮让记账器在还能改的时候就拒收：changed_files_gaps 要求自己的台账行、自己的 gates/<run_id>/ 路径和 runbook 一节，没有名单的 comparison（门禁轮的 comparison.json）不判。4 条新用例，红先 4 failed（函数不存在），落地树 85 passed（含既有 71 条记账/登记表用例）。收集数 5277→5281，README 同轮跟进。 |
 | 1309 | `093047` | 2026-12-17T09:35:45 | rejected | 1.000 | — → — | — → — | — → — | None/None | no_gate 轮：上一轮把「记录要声明自己运出的东西」写进 RELEASE_STANDARD §10.1，但 A317 的豁免只从记录自己的 regenerated_artifacts_by_publish 读（check_evidence.py:19963），没人写这个字段，于是诚实的手写名单仍然被判：085005 声明 16 条、报缺 9 条，九条全是发布器刚从台账渲染出来的投影。本轮让发布器在 1-4 步渲染完之后自己把脏投影写进记录，只限三个投影根和三个登记表/趋势文件。6 条新用例，红先 6 failed（两个函数都不存在），落地树 72 passed（整个 tests/test_prelease*.py 198 passed）。收集数 5281→5287，README 同轮跟进；本轮自己的 changed_files 只列 18 条自写路径，10 条投影留给发布器的戳。 |
+| 1310 | `094414` | 2026-12-17T09:48:48 | rejected | 1.000 | — → — | — → — | — → — | None/None | no_gate 轮：上一轮的预测成立——本轮扫描 changed-files-coverage 从 101 covered 变 102，093047 不再是那条 unclassifiable，也没进 A317。但那一轮只修了「一个读者」，而 porcelain 的布局有两个读者：git() 会 strip stdout，第一条行丢掉前导空格（ M path 变 M path），上一轮丢的是 GATE_REGISTRY.md（所以戳出 8/9），这一轮发现 commit_sweep_violations 也会丢第一条——它返回 [] 而不是拒收 benchmarks/make_trend.py，也就是 --commit 会把半写的源码扫进「产物提交」。两个读者现在都走 status_entries：只在「状态字符+空格+路径字符」这个形状上补回前导空格，staged 的 M  path 不动。6 条新用例，红先 5 failed / 1 passed（f661a5e5），其中一条是行为红；落地树 89 passed，整个 tests/test_prelease*.py 205 passed。收集数 5288→5294，README 同轮跟进（A119 第五次被踩）。 |
 
 ## 读图规则
 
