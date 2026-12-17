@@ -12065,7 +12065,7 @@ def check_pytest_raw_consistency(rep, paths, rawpy_counts=None):
                 f'{found}; the artifact disagrees with itself', artifact)
 
 
-A123_NOTE = re.compile(r'(\d+)\s*=\s*(\d+)\s+baseline[^+]*\+\s*(\d+)')
+A123_NOTE = re.compile(r'(\d+)\s*=\s*(\d+)(?:\s+baseline[^+]*)?\s*\+\s*(\d+)')
 
 
 def check_suite_note_arithmetic(rep, paths, suitenote_counts=None):

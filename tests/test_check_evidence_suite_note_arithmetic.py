@@ -87,3 +87,23 @@ def test_a_row_without_a_note_makes_no_claim(tmp_path):
     rep, counts = _scan(_repo(tmp_path, [("001000", {"note": None})]))
     assert rep == []
     assert counts == [0, 0, 0]
+
+
+def test_a_note_that_omits_the_baseline_word_is_read_too(tmp_path):
+    """The word `baseline` is one spelling of the same arithmetic, not the shape itself.
+
+    Rows 085743/094529/102604/114026 state it as "4855 = 4854 + 1": the label is
+    absent, so on the strict spelling the row is free text and a wrong sum behind
+    it is never computed. The three numbers mean exactly what the labelled form
+    means, so the invariant has to reach them too.
+    """
+    rep, counts = _scan(_repo(tmp_path, [("001000", {"note": "2201 = 2192 + 8 new tests"})]))
+    assert len(rep) == 1
+    assert "states 2201 passed but records 2200" in rep[0]["msg"]
+    assert counts == [1, 0, 1]
+
+
+def test_an_unlabelled_note_that_adds_up_is_clean(tmp_path):
+    rep, counts = _scan(_repo(tmp_path, [("001000", {"note": "2200 = 2192 + 8 new tests"})]))
+    assert rep == []
+    assert counts == [1, 1, 0]
