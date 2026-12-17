@@ -126,6 +126,15 @@ class Config:
         """
         if isinstance(self.dtype, str) and self.dtype.lower() == "auto":
             dtype, source = self._checkpoint_dtype(), f"checkpoint {self.model!r}"
+            # RELEASE_STANDARD 3.2/3.3: the default path is fp32 greedy and a
+            # lower-precision path is enabled only by an *explicit* switch.  A
+            # checkpoint that declares bfloat16/float16 would otherwise make the
+            # shipped default -- ``--dtype auto`` -- build every weight in that
+            # dtype without anyone asking, which is the one way a sub-fp32 path
+            # can be entered silently.  An explicit ``dtype=...`` still reaches
+            # the allow-list below untouched.
+            if dtype in (torch.bfloat16, torch.float16):
+                dtype = torch.float32
         elif isinstance(self.dtype, torch.dtype):
             dtype, source = self.dtype, "dtype"
         else:
