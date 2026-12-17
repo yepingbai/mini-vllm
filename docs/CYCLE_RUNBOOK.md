@@ -47650,3 +47650,120 @@ certificate_batch12 + red_first_batch12 + no_gate + pytest）、`benchmarks/ledg
 记录提交（`482e6c20`）之后，在**最终树上**复跑上一趟红的两个归档模块：
 `66 passed in 1202.87s (0:20:02)`——`A6/A7` 的三条错误随 `pytest.json` 与 ledger 行一起消失，
 归档与记录自洽这件事从推断变成实测。
+
+### 7.504 060531：发布器把**别的周期**的门禁证据当成本次产物——`publication_owned` 缺 run 作用域
+
+八条车道全部低于 4 轮 MDE 1.0423，最好的一条（r3 的 NT→NN 常驻 panel）也只有 1.020。
+被批准的是 r8：它**不修任何计时代码**，只修发布器的一条所有权谓词——把
+`benchmarks/results/gates/` 从「整片归本次发布」收成「`gates/<run>/` 只归那个 run」。
+`perf_index` 因此钉在 parity 1.0，**不是**「测到了持平」。
+
+| 车道 | 上界 | 说明 |
+| --- | --- | --- |
+| r1 调度/批处理 | 1.000493 | 门禁几何下调度没有自由度（`run_gate.py:475` 强制 `--no-prefix-cache`，`bench_gate.py:143-171` 在第一步之前就收下全部 8 条请求），合法计时质量只有 `_schedule` 0.024 + postprocess 0.031 = 0.055 ms/步 |
+| r2 注意力/KV | 1.0169 | 唯一大的合法变量是已关的 prefill 因果性（CLOSED_DOORS #12）：prefill SDPA 在门禁真实的 24 线程宽度上是 3.070 ms/层 × 28，≈sgemm 峰值的 85%，封顶 1.0169；本轮**新**测的变量都 ≤1.0035 |
+| r3 GEMM/linear | 1.02 | 最好的一条实测：NT→NN 常驻 panel 位精确（rows=8）且五形状全快，但引擎内实测只有 +3.60 ms/步（100.56→96.97），外加 +2.4 GB 常驻 |
+| r4 内存/分配 | 1.01001 | 首次缺页 896 次/步（433–558 ns/页）+ prefill 12.90 ms，全站点乐观求和 1.01001；已在关掉的 1.0257 包络里 |
+| r5 token/采样 | 1.002675 | `logits.max` 0.160 ms 并不是硬件底（同字节 `torch.sum` 0.018 ms）；但精确 tie-break 的分块 argmax 在 b1 快 0.064 ms、在 b8 **慢 3.2×**，b8 形状没有干净替代 |
+| r6 方法学 | — | **真缺陷、被拒**：CV 守卫筛的是这个 case 不计分的那个键（见 §7.504.2） |
+| r7 正确性/钉 | — | **真缺陷、被拒**：`mirror_witness` 签的是 plan 提交、不是每步镜像读（见 §7.504.2） |
+| r8 发布工具 | 1.0（parity） | **本轮被批准的单变量** |
+
+#### 7.504.1 被批准的那个变量：门禁证据目录要认 run
+
+缺陷在两条相邻的代码之间：`publication_owned()`（`scripts/prelease_publish.py:720`）把
+`benchmarks/results/` **整片**判成「本次发布自己的产物」（`is_derived_artifact`，:1501-1505），
+而 `source_drift_problem()`（:733）拿它过滤「被测树..HEAD」的 diff，**不带 run 身份**。
+于是两个测试之间插进来的**别的周期**的门禁证据 `benchmarks/results/gates/<other_run>/`
+被当成「本次发布刚刚重写的产物」而静默豁免：发布器声称在校验「我测的树就是我发的树」，
+但这条最该读成漂移的 diff 恰好被丢掉了。`run_tree_problem()`（:971-973）手里已经有 run id，
+只是没有往下传。
+
+落地形态（`1131de2a`，两个文件）：
+
+- 新常量 `GATE_EVIDENCE_ROOT = "benchmarks/results/gates/"`；
+- 新函数 `_gate_evidence_run(path)`：首段必须是 `RUN_DIR_RE` 认可的周期形状，
+  **`gates/aa_calibration/` 不是 run**，因此校准目录保留整片判定的语义；
+- `publication_owned(path, run_id=None)`：只有给定了 run 才走这条新分支，
+  其余仍是 `is_derived_artifact(path) or path.startswith("docs/")`；
+- `source_drift_problem(record, head, run_id=None)` 及其唯一调用点转发 run；
+  `is_derived_artifact`、`commit_sweep_violations`、`DERIVED_ROOTS`、阶段集合、拒绝文案、
+  全部 git 命令**逐字未动**。
+
+**红先**（`red_first_publish_ownership.json`）：把生产文件回退到基线、保留新测试跑整个模块，
+基线 `3 failed, 28 passed`；mutant m1（`if False and run_id is not None:`，作用域关掉）
+`2 failed, 29 passed`；mutant m2（`return gate_run != run_id`，谓词取反）`5 failed, 26 passed`；
+落地树 `31 passed`。两个 mutant 各自杀掉不同的控制——关掉作用域只丢边界那一条，
+取反则两个方向同时崩（外来目录变成「不归我」，自己的目录变成「外来」），
+所以这条谓词不能靠取反满足。
+
+**校准**（同一目录）：`test_no_archived_publish_carried_a_foreign_gate_directory` 把
+`benchmarks/results/versions/` 下每一条已发布记录用它**自己的** run id 重放一遍——
+157 条记录、0 次拒绝；其中 39 条区间里带门禁路径，全部只写自己的 `gates/<run>/`。
+说明收紧所有权不会误伤任何一次已经通过的历史发布。
+
+为什么这是 parity 轮而不是门禁轮：`grep -rn prelease_publish mini_vllm/` = 0 命中；
+`benchmarks/bench_gate.py:63-66` 只 import `torch`/`transformers`/`mini_vllm`；
+`scripts/run_gate.py` 不 import 发布器；改动块只从 `main()` 的发布前检查进入。
+`base..HEAD` 与四个 `GATE_TIMED_ROOTS`（`check_evidence.py:24962`）的交集是**空集**，
+所以这一轮没有可计时的东西可测，跑门禁只会得到一次 A/A 抽样。
+
+#### 7.504.2 两条真缺陷被拒，转成债
+
+**r6（CV 守卫筛的是不计分的那个键）**——本轮价值最大的一条。`run_gate.py:381` 对每个 case
+检查两个离散度，而 `case_ratio` 只除掉其中一个：decode 用 `primary_tok_s_cv`、prefill 用
+`ttft_cv`。把 71 份归档 `comparison.json` 逐份重算：27 份带 CV 理由，其中 **16 份只违反了
+不计分的那个键**；7 份「过了 1.03 却死在 CV」里，收紧到计分键后**恰好 4 份翻转**
+（011837 1.1006、030001 1.0795、021313 1.0813、111224 1.0316）。
+拒绝的理由不是质量而是可采性：`decide()` 在 `scripts/run_gate.py` 里，那是四个
+`GATE_TIMED_ROOTS` 之一（唯一许可豁免是 `MEASUREMENT_ONLY_FILES = ("benchmarks/bench_cpu.py",)`），
+所以这一轮无法声明 `timed_path_untouched`；而作为**门禁轮**它又不可能过——
+它根本不动 `perf_index`，只会变成一次 A/A 抽样去对 1.03 的线。
+`proposals_decision.json` 里给出了下一轮的第一步与 71 行重放。
+
+**r7（`mirror_witness` 签的是 plan 提交，不是镜像读）**——在真模型上演示过：8 条 ragged
+prompt（120..127）配 `max_num_batched_tokens=130` 时 `planned_steps` 8 ≥ `max_new` 8，
+`mirror_live` 仍为 true，而 **0** 个提交的 decode plan、**0/196** 次 decode attention 带
+`mirror_index`；把 `_store_kvcache_mirror` 换成空实现，绿灯还在。023039 证书里的
+`planned_steps` 16 = 1 次 prefill 写 + 15 次 decode 读，正确期望应是 `max_new - 1`。
+它被拒是因为**目标文件不在这个基线上**：`benchmarks/accuracy_lanes.py` 只在
+`bench-dev-improved-023039-agent1` 上（`git merge-base --is-ancestor` 证明它不是祖先，
+树上只剩一个陈旧的 `__pycache__/accuracy_lanes.cpython-311.pyc`），
+`MIRROR_MAX_NEW` 在 `benchmarks/check_accuracy.py` 里 grep 为 0 命中。
+这一轮要落它就变成「先搬一整套 harness、再改它」，不是一条单变量。
+
+#### 7.504.3 收尾数字（可复核）
+
+```
+python -m pytest -q -p no:cacheprovider
+  -> 5371 passed, 1 xfailed, 1 warning in 1444.81s (0:24:04)   exit 0
+     收集 5372，基线树 48e52235 收集 5366：本轮新增 5 条测试，差值正好是它们
+python -m pytest tests/test_prelease_publish_run_tree.py -q -p no:cacheprovider
+  -> 31 passed in 4.77s          （回退生产文件时 3 failed, 28 passed）
+scripts/record_ledger.py --comparison benchmarks/results/gates/060531/no_gate.json
+  -> benchmarks/ledger/060531.json   kind=no_gate  decision=rejected  perf_index=1.0  gates.G1_tests=true
+scripts/prelease_publish.py --run-id 060531 --commit
+  -> 第 1335 行  060531  rejected  perf_index 1.0000  060531-r8   （versions 仍 11 个，本轮不冻结新版本）
+scripts/check_evidence.py
+  -> ERRORS: 0 (0 baselined, 0 new)   RESULT: PASS   （全文没有一条 finding 提到 060531）
+```
+
+**跑套件时门禁目录不在树里**：本轮先跑全量套件（`benchmarks/results/gates/060531/`
+那时只存在于树外暂存目录），再用这一趟的数字写 `pytest.json`、记行。
+顺序反过来是死循环——`A6/A7` 要求记录里 cited 的 `benchmarks/ledger/060531.json`
+与 `pytest.json` 都已在树上，而这两份又只能由一趟绿的套件来写。
+
+#### 7.504.4 归档侧（`prerelease`）：补丁留在分支，产物照旧过去
+
+本轮目录 14 个文件（8 条车道 + proposals + decision + timed_path_proof +
+red_first_publish_ownership + no_gate + pytest）、`benchmarks/ledger/060531.json`、
+发布器重写的 9 个 publisher-owned 路径，以及这一节，按惯例进入归档。
+`scripts/prelease_publish.py` 与 `tests/test_prelease_publish_run_tree.py` 的改动
+**留在** `bench-dev-improved-060531-agent1` 上（同 §7.502.4 / §7.503.4）。
+
+这意味着归档树上的发布器仍是**旧行为**：`gates/<other_run>/` 仍会被整片豁免，
+直到这条分支被合并或移植。本轮的账只结到「分支上是对的、并且红先和 157 条重放都成立」，
+不假装已经修好了归档树。
+
+归档的 `pytest.json` 里 `new_tests` 指向 5 条只有分支才有的测试名，
+与 023039 的 `A57` 同类，属 advisory；本轮在分支树上实测 `RESULT: PASS`、`ERRORS: 0`。
