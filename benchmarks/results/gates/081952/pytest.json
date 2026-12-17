@@ -1,0 +1,27 @@
+{
+ "passed": 34,
+ "failed": 0,
+ "raw": "34 passed in 0.49s",
+ "summary": "34 passed in 0.49s",
+ "suite": [
+  "tests/test_check_evidence_standard_thresholds.py",
+  "tests/test_check_evidence_document_references.py",
+  "tests/test_check_evidence_a103_direction.py",
+  "tests/test_check_evidence_sampling_contract.py",
+  "tests/test_check_evidence_a64_summary_row.py"
+ ],
+ "red_first": {
+  "base": "77167619e262e239f734cbe1dad8e5bfa8513c90",
+  "run": "There is no red test to flip: the drift is four present-tense counts that the archive outgrew. The reproduction is one command per number: `git ls-tree 5c03d9ba^ benchmarks/ledger | wc -l` -> 818, `git ls-tree 1ec28a13^ benchmarks/ledger | wc -l` -> 772, and today's `ls benchmarks/ledger/*.json | wc -l` -> 1302 with 30 A52 findings rather than 18. After the edit each sentence names the commit it was measured at, so the check reproduces instead of contradicting.",
+  "why_it_mattered": "A page that states a moving count as a present fact teaches a reader to distrust it: two of the six numbers were already stale by an order of the archive's own growth, in the document that defines what a release may claim."
+ },
+ "note": "PYTHONDONTWRITEBYTECODE=1, `-p no:cacheprovider`. These five files are the ones that read docs/RELEASE_STANDARD.md or the checker constants it quotes; a docs-only edit cannot reach any other suite, and the archive scan was run separately as the integration proof.",
+ "published": {
+  "final_head": "d81ab7e8fde7e1913e9ba67269c1b7c07d3f9bbb",
+  "final_tree": "d37ad5e38219ccb27907006919af12672e1f3000",
+  "refs_containing": [
+   "refs/heads/bench-dev-improved-081952-agent1"
+  ],
+  "contract": "run-tree-sha/1"
+ }
+}

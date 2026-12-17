@@ -1,0 +1,32 @@
+{
+ "id": "081952-y1",
+ "lane": "y1-dated-live-counts",
+ "verdict": "PROPOSABLE",
+ "hypothesis": "docs/RELEASE_STANDARD.md carries six present-tense live counts -- :371 `818 行`, :376 `今天是 18`, :430 `今天数 ... 772 轮`, :485 `今天 744 份` plus `254/196/294`, :487 `今天合计 490 份`. Each was true at its author commit and each drifts because the archive only grows: the ledger is 1302 rows now, not 818 or 772, and the A52 count is 30, not 18. A sentence that says `今天` reads as a fact the reader can check and fail to reproduce.",
+ "single_variable": "Six tense qualifiers in one document: each live count gains the author commit whose archive it measured (`5c03d9ba` for 818/18, `1ec28a13` for 772, `7348e3e1` for 744/254/196/294/490). No integer changes, no claim changes, +5/-5.",
+ "files": [
+  "docs/RELEASE_STANDARD.md"
+ ],
+ "expected_effect": "Every number in those six sentences becomes reproducible at the commit it names, so the page stops contradicting itself as the archive grows; net line delta zero.",
+ "risk": "Low: prose only. Residual: the qualifier must not weaken the claim -- the argument in those sections is about the *ratio* of mismatched rows, which these snapshots illustrate, not about a threshold that a growing count would cross.",
+ "test_plan": "1) `python3 -m pytest -q` on the five suite files that read this document (34 passed). 2) Re-run `scripts/check_evidence.py` before and after: the only change is the previous cycle's delayed A317, 567 -> 568, nothing attributable to this edit. 3) Re-derive each integer at its named commit (`git ls-tree` on benchmarks/ledger).",
+ "ceiling_estimate": "perf_index_max 1.000: docs only, no timed-path byte.",
+ "measurements": {
+  "rows_at_5c03d9ba": 818,
+  "rows_at_1ec28a13": 772,
+  "rows_today": 1302,
+  "a52_findings_today": 30,
+  "diff": "+5/-5"
+ },
+ "evidence": [
+  "docs/RELEASE_STANDARD.md:371",
+  "docs/RELEASE_STANDARD.md:376",
+  "docs/RELEASE_STANDARD.md:430",
+  "docs/RELEASE_STANDARD.md:485-487",
+  "git ls-tree 5c03d9ba^ benchmarks/ledger -> 818 rows",
+  "git ls-tree 1ec28a13^ benchmarks/ledger -> 772 rows"
+ ],
+ "patch_sketch": "date each count with the commit it was measured at, keep the integer.",
+ "red_first": "Not a red test: the drift is a present-tense claim about an append-only archive, so `git ls-tree <commit>^ benchmarks/ledger | wc -l` is the reproduction and it disagrees with the page for four of the six counts today.",
+ "transcribed": false
+}

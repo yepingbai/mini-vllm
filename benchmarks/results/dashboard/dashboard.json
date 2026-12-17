@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-17T08:07:38+0800",
+ "generated_at": "2026-12-17T08:23:21+0800",
  "git": {
-  "branch": "bench-dev-improved-080507-agent1",
-  "head_sha": "6d4254a8",
-  "head_subject": "test(mirror): compare a failed plan against the entry state, not against a virgin one"
+  "branch": "bench-dev-improved-081952-agent1",
+  "head_sha": "d81ab7e8",
+  "head_subject": "docs(release): date the six live counts at the commit that measured them"
  },
  "summary": {
-  "cycles": 1302,
+  "cycles": 1303,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 1.0995477010754384,
@@ -15635,6 +15635,18 @@
    "n": 1302,
    "run_id": "080507",
    "created_at": "2026-12-17T08:07:33+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 1303,
+   "run_id": "081952",
+   "created_at": "2026-12-17T08:23:16+0800",
    "decision": "rejected",
    "perf_index": 1.0,
    "cumulative": 2.8371683108159402,
