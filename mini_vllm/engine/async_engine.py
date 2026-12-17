@@ -141,11 +141,33 @@ class AsyncLLMEngine:
             state.finished = True
             raise ValueError(f"request_id {state.request_id!r} is already in flight")
 
+    def _release_seq(self, state: _ActiveRequest) -> None:
+        """Return the state's Sequence to the scheduler on a teardown path.
+
+        ``_finish`` retires the *bookkeeping* -- detokenizer, totals, the
+        ``_requests`` claim -- but not the Sequence itself, so a request retired
+        outside the step loop used to stay in ``scheduler.running`` with its
+        ``block_table`` still charged: ``63 free of 64, running=1`` after a clean
+        shutdown and ``62 free of 64, running=1`` after a fatal step, with
+        ``scheduler.is_finished()`` false for the rest of the process.  A later
+        ``LLMEngine.generate`` then refuses with "requires an idle engine"
+        instead of "engine has been shut down", because the leaked sequence
+        makes the scheduler look busy.
+
+        ``_fail_with`` (:164) already does this; the two paths below did not.
+        ``LLMEngine.abort_request`` -> ``Scheduler.abort`` is idempotent and
+        tolerates an already-retired Sequence (no queue slot, empty
+        ``block_table``), so calling it here is safe on every teardown path.
+        """
+        if state.seq is not None and self._engine is not None:
+            self._engine.abort_request(state.seq.seq_id)
+
     def _fail(self, state: _ActiveRequest) -> None:
         """Hand the fatal error to one waiting request so it raises instead of hanging."""
         if state.finished:
             return
         state.finished = True
+        self._release_seq(state)
         if state.seq is not None:
             self._seq_to_request.pop(state.seq.seq_id, None)
         self._requests.pop(state.request_id, None)
@@ -385,6 +407,9 @@ class AsyncLLMEngine:
     def _abort_all(self, reason: str) -> None:
         for state in list(self._requests.values()):
             if not state.finished:
+                # ``_finish`` below only closes the books; the Sequence has to
+                # go back through the scheduler or its KV blocks stay charged.
+                self._release_seq(state)
                 self._finish(state, reason)
 
     def _refresh_stats(self) -> None:
