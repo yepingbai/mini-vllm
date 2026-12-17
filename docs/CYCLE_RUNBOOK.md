@@ -45624,3 +45624,51 @@ assert preflight < first_write, "the G4 refusal is below the publish commit agai
 #### F. 结论
 
 perf_index 记 1.0（parity-by-assumption，不是测量：本轮一个计时字节都没碰，未跑门禁）。本轮买到的是「全量那句话重新可读」：种子从常红变绿，往后 `1 failed` 又只可能意味着真失败。跨过 1.03 仍只剩结构改动，而快路（量化、bf16）被 token-identical fp32 贪心钉死。
+### 7.471 周期 080507：一个常量在描述「谁」的初始状态
+
+本轮仍然没有性能变量。唯一批准并落地的，是 KV mirror 计划族里唯一那条「先预留、再提交」的测试：`tests/test_kv_mirror_plan_atomic.py:57-63` 过去用五个字面量钉住失败后的现场——`{}`、`[None] * ROWS`、`[0] * ROWS`、`[0] * ROWS`、`0`。这些值描述的是**一个刚构造出来的 runner**，不是「一次失败的计划应该留下什么」。
+
+#### A. 两个方向同时说不了话
+
+`plan_kv_mirror`（`mini_vllm/engine/model_runner.py:449`）是严格的 reserve-then-commit：所有中间状态先写进影子表，最后一步才提交；任何一条 bail 之前，它已经做了两件改变现场的事——`:459` 把 `self._mirror_plan` 清成 `None`，`:462` 调 `_release_finished_mirror_rows()` 把已结束 owner 的行让出来。
+
+于是旧断言只能表达一种现场：**空现场**。两个方向因此都不可问：
+
+- 一次正确的 dirty-start bail——服务循环里的常态，进来时 mirror 里已经有上一次 decode 留下的热行——如果用旧常量去问，它会把「合法地释放了一行」判成脏；
+- 反过来，一个把现场**擦回处女态**的回滚，会把五个字段同时写成旧常量刚好期待的值，于是**每一个常量都被满足**，而那一次擦除恰好摧毁了一条活着的绑定。这是「有测试」和「测试问对了问题」之间的缝隙：唯一的 reserve-then-commit 测试有一个可静默通过的假阴性门。
+
+#### B. 修法：快照入口，只允许一个合法增量
+
+改动全部在测试文件里（`+144/−9`，8 条用例变 10 条），生产码一个字没动——因为它本来就对着：
+
+- `_snapshot(runner)` 在读任何东西之前抓下五个字段的入口值；
+- `_released(before, runner)` 只承认唯一合法的 bail 前增量：某个已结束 owner 的行被让出；
+- `_expected_after_bail(before, freed)` 由入口值加这个增量推出期望现场；
+- `_assert_bail_committed_nothing(runner, before, why)` 用期望现场做比较，失败时把那五个字段一个个点名。
+
+两条既有 bail 用例的调用点原样保留，只多拿一个 `before`；新增两条 dirty-start 用例，把上面两个方向各钉一次：
+
+- `test_a_bail_after_a_committed_plan_keeps_the_committed_state`：先提交一个计划（`_mirror_row_of == {0: 0}`、`_mirror_filled == [8, 0]`、`_mirror_step == 1`），再让下一次计划在 `end = 129 > stride` 处 bail，断言 `_mirror_row_of` 仍是 `{0: 0}`、`_mirror_row_seq[0]` 还是原来那个对象、`_mirror_filled` 仍是 `[8, 0]`、`_mirror_step` 还是 `1`；
+- `test_a_bail_releases_only_the_finished_owners_row`：把 `done.is_finished` 置真，断言 `_mirror_row_of == {1: 1}`（**只有**那一行被让出）、`_mirror_row_seq == [None, alive]`、`_mirror_filled == [0, 8]`，且 `last_use` 与 `step` 未动。
+
+#### C. 先红，而且不带模型
+
+这条红的演示既不需要权重也不需要门禁，纯进程内：
+
+1. **假阴性**：提交一个计划、快照它（`row_of {0: 0}`、`filled [8, 0]`、`last_use [1, 0]`、`step 1`），然后把五个字段按处女态擦掉。旧常量返回 `None`（**接受**），新断言拒绝，并把 `_mirror_row_of {0: 0} -> {}`、`_mirror_row_seq`、`_mirror_filled [8, 0] -> [0, 0]`、`_mirror_last_use [1, 0] -> [0, 0]`、`_mirror_step 1 -> 0` 全部写在消息里。
+2. **新用例是活的**：把 `_release_finished_mirror_rows` 改成 no-op，`test_a_bail_releases_only_the_finished_owners_row` 立刻失败，消息是 `the finished owner's row was not the only binding dropped: {0: 0, 1: 1}`。
+
+也就是说，这轮买到的不是 tok/s，是「失败时被点名的是哪个字段」：一个擦回处女态的回滚从静默通过变成一条带现场名字的红，而一次正常的 dirty-start bail 第一次变得可以问。
+
+#### D. 证据
+
+`tests/test_kv_mirror_plan_atomic.py` 单文件 `10 passed in 0.17s`；六文件 KV mirror 族（`test_kv_mirror_plan_atomic`、`test_kv_mirror`、`test_kv_mirror_alloc`、`test_kv_mirror_budget`、`test_kv_mirror_mixed_length`、`test_kv_budget_charges_mirror`）`29 passed in 0.83s`。代码提交 `6d4254a8`，门禁产物在 `benchmarks/results/gates/080507/`，账本第 #1302 行。因为唯一的改动是测试，`perf_index` 记作 1.0 是**假设的平价**而非测量值：B8 复用 v011 冻结的 78.7643590802359 tok/s，本轮没有任何计时字节。
+
+#### E. 567 = 566 + 2 − 1：这一行 WARN 到底从哪来
+
+本轮归档扫描是 `ERRORS: 0, WARNINGS: 567`，上一轮收尾时是 566。这个 +1 不是本轮的产物造出来的——扫描输出里没有任何一行提到 `080507`（连账本行和门禁目录都没有被点名），所以先把账算清楚：
+
+- **+2 是延迟出现的 A317**：`changed_files` 写在门禁目录里，而发布器的产物提交（`benchmarks/ledger/<id>.json`、`GATE_REGISTRY.md`、`PERF_TREND.md`、`dashboard/*`、`gate_registry.json`）要到扫描**之后**才提交。于是 A317 只能等到下一轮 `base..HEAD` 把那个提交纳入射程时，才第一次看见「23 个路径没被列进 changed_files」。071101 与 075828 的产物提交都在本轮 `6c0551a9..6d4254a8` 之前，所以本轮一次性冒出两条。这是形状问题，不是回归：任何一轮的产物提交都会在下一轮被记一条 A317。
+- **−1 是 A183 自行退场，而且退场方式值得记一笔**：上一轮扫描里 A183 的聚合警告说 `docs/CYCLE_RUNBOOK.md` 印了 13 个档案里没有的小数。A183 的「档案」是 `benchmarks/results/**/*.json` 里的**任何**浮点数与**任何字符串里形如小数的片段**。而 075828 的 `lane_p6.json` 把这 13 个数字连同警告原文一起抄进了自己的 `measurements`——于是这些小数现在「在档案里」了，A183 认定文档携带了它们，警告下发条件是 `problems` 非空，它就此不再出现。也就是说：**把一条警告的原文抄进产物，会让这条警告消失**，哪怕文档一个字都没改。
+
+净变化 +2 −1 = +1。本轮真正该做的是把第二件事记成债：A183 的见证集合应当只认结构化浮点字段（或至少跳过纯叙述字符串），否则「引用警告即退役警告」会成为一条免费的静音路径。这条不进本轮的单变量（本轮变量已经落地在提交 `6d4254a8`），留作下一轮的候选 lane。

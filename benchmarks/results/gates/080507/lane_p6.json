@@ -1,0 +1,23 @@
+{
+ "id": "080507-y6",
+ "lane": "y6-unbacked-decimals",
+ "verdict": "DEFERRED (backlog, documented)",
+ "hypothesis": "A183 counts 13 long decimals in docs/CYCLE_RUNBOOK.md that the archive does not carry, in a handful of sections; the finding is advisory, so the drift is a readability debt, not a correctness one.",
+ "single_variable": "Would be: round or drop those numbers one section per round.",
+ "files": [
+  "docs/CYCLE_RUNBOOK.md"
+ ],
+ "expected_effect": "A183's count would fall from 13 to 0.",
+ "risk": "Low, but it rewrites historical prose and needs one section per round.",
+ "test_plan": "Replay A183's predicate (archive float set + 0.5*10^-digits tolerance) before and after each section.",
+ "ceiling_estimate": "perf_index_max 1.000 (docs only).",
+ "measurements": {
+  "base": 13
+ },
+ "evidence": [
+  "scripts/check_evidence.py `_a183_decimals`"
+ ],
+ "patch_sketch": "round each quoted decimal to <=3 fractional digits or cite the artifact instead.",
+ "red_first": "Not applicable (advisory finding, measured by replay).",
+ "transcribed": false
+}
