@@ -408,6 +408,15 @@ class AsyncLLMEngine:
             usage = self._usage(seq)
         else:  # a request aborted before it was ever admitted
             text, token_ids, prompt_token_ids, usage = "", [], [], UsageInfo()
+        # The terminal chunk below tells the client what this request consumed, so
+        # the engine's own totals must move by the same amount.  ``_process`` bills
+        # only its normal-completion branch, and this path never reaches it: an
+        # aborted request was counted in ``requests`` (``_submit``) and in the
+        # client's ``usage`` while contributing 0 to ``prompt_tokens`` /
+        # ``generation_tokens`` -- i.e. ``stats()`` and ``GET /metrics``
+        # under-reported every abort for the life of the process.
+        self._totals["prompt_tokens"] += usage.prompt_tokens
+        self._totals["generation_tokens"] += usage.completion_tokens
         state.finished = True
         # Drop the claim *before* the terminal output becomes visible, the way
         # ``_fail``/``_fail_with`` already do: ``_emit`` is
