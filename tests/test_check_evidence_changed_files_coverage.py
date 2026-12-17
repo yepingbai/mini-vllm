@@ -217,3 +217,58 @@ def test_a_base_that_is_not_an_ancestor_is_not_classifiable(tmp_path):
     _git(repo, "checkout", "-q", "master")
     assert ce._coverage_diff(str(repo), forked, anchor) is None
     assert ce._coverage_diff(str(repo), base, anchor) == ["b.py"]
+
+
+def test_a_record_cannot_exempt_its_own_gate_artifact(tmp_path):
+    """A317 honours only what publish renders, not whatever the record names.
+
+    ``regenerated_artifacts_by_publish`` is authored by the same record the arm
+    judges, so reading it verbatim let a cycle subtract a path it shipped from
+    the set it must declare.  ``gates/211602`` names its own
+    ``benchmarks/results/gates/211602/pytest.json`` beside a real projection,
+    and that claim alone hid the omission; a dashboard file stays exempt.
+    """
+    rep, counts, _calls = _scan(
+        tmp_path, "211602",
+        _artifact(["a.py"], regenerated=[
+            "benchmarks/results/dashboard/index.html",
+            "benchmarks/results/gates/211602/pytest.json",
+        ]),
+        ["a.py", "benchmarks/results/dashboard/index.html",
+         "benchmarks/results/gates/211602/pytest.json"])
+    assert counts == [1, 0, 1, 0]
+    assert len(rep) == 1
+    assert "gates/211602/pytest.json" in rep[0]["msg"]
+    assert "dashboard/index.html" not in rep[0]["msg"]
+
+
+def test_a_record_cannot_exempt_its_own_ledger_row(tmp_path):
+    """The ledger row and the round's own artifacts are what a record declares."""
+    rep, counts, _calls = _scan(
+        tmp_path, "211602",
+        _artifact(["a.py"], regenerated=["benchmarks/ledger/211602.json"]),
+        ["a.py", "benchmarks/ledger/211602.json"])
+    assert counts == [1, 0, 1, 0]
+    assert "benchmarks/ledger/211602.json" in rep[0]["msg"]
+
+
+def test_the_projection_predicate_matches_the_publisher():
+    """The duplicated constants cannot drift away from the writer's own tuples."""
+    import prelease_publish as pp
+
+    assert ce.PUBLICATION_PROJECTION_PREFIXES == pp.PUBLICATION_PROJECTION_PREFIXES
+    assert ce.PUBLICATION_PROJECTION_FILES == pp.PUBLICATION_PROJECTION_FILES
+    samples = [
+        "benchmarks/results/dashboard/index.html",
+        "benchmarks/results/figs/perf_trend.svg",
+        "benchmarks/results/versions/v011/manifest.json",
+        "benchmarks/results/GATE_REGISTRY.md",
+        "benchmarks/results/PERF_TREND.md",
+        "benchmarks/results/gate_registry.json",
+        "benchmarks/results/gates/211602/pytest.json",
+        "benchmarks/ledger/211602.json",
+        "docs/CYCLE_RUNBOOK.md",
+        "benchmarks/results/dashboard",
+    ]
+    for name in samples:
+        assert ce._is_publication_projection(name) == pp.is_projection(name), name

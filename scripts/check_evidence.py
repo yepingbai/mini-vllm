@@ -20019,6 +20019,31 @@ def _coverage_diff(repo, base, anchor):
     return sorted(name for name in out.splitlines() if name)
 
 
+#: The projections publish renders from the ledger, i.e. the files a cycle never
+#: authors itself.  Copied from ``scripts/prelease_publish.py`` (same precedent as
+#: ``A13_BUNDLE_FILES``, which duplicates ``version_snapshot.BUNDLE_FILES``) so this
+#: scanner keeps importing nothing from the writer it audits;
+#: ``tests/test_check_evidence_changed_files_coverage.py`` pins the two copies equal.
+#: Narrower than ``is_derived_artifact`` on purpose: that predicate also owns
+#: ``benchmarks/ledger/`` and the round's own ``gates/<run_id>/`` artifacts, which
+#: are exactly what a record must declare.
+PUBLICATION_PROJECTION_PREFIXES = (
+    "benchmarks/results/dashboard/",
+    "benchmarks/results/figs/",
+    "benchmarks/results/versions/",
+)
+PUBLICATION_PROJECTION_FILES = (
+    "benchmarks/results/GATE_REGISTRY.md",
+    "benchmarks/results/PERF_TREND.md",
+    "benchmarks/results/gate_registry.json",
+)
+
+
+def _is_publication_projection(path):
+    """Whether publish renders *path* from the ledger rather than a cycle."""
+    return path.startswith(PUBLICATION_PROJECTION_PREFIXES) or path in PUBLICATION_PROJECTION_FILES
+
+
 def check_gate_changed_files_coverage(rep, paths, cfcov_counts=None):
     """A317: a record's ``changed_files`` must cover the diff its cycle shipped.
 
@@ -20043,9 +20068,17 @@ def check_gate_changed_files_coverage(rep, paths, cfcov_counts=None):
       contain (a projection rewritten to identical bytes, or a runbook section
       that landed after the record) -- so only a shipped name that the list omits
       is reported, and a declared name that shipped earlier is not.
-    * ``regenerated_artifacts_by_publish`` is excluded from what is required,
-      because publish itself rewrites those nine projections and a cycle that
-      reports them honestly would otherwise be accused of not authoring them.
+    * Only the projections publish actually renders are excluded from what is
+      required -- the three ``benchmarks/results/`` prefixes and three files in
+      ``PUBLICATION_PROJECTION_{PREFIXES,FILES}``, exactly the set
+      ``prelease_publish.is_projection`` stamps.  The field itself is a claim the
+      record authors about itself, so honouring it verbatim let a record exempt
+      anything it named: 163 of the 911 entries in today's archive are not
+      projections at all (50 ``pytest.json``, 23 ledger rows, 21 each of
+      ``no_gate``/``proposals``/``proposals_decision``/``timed_path_proof``, 6
+      runbook sections), and ``gates/211602`` names its own
+      ``benchmarks/results/gates/211602/pytest.json`` as published, which hid
+      that omission behind a claim.  Non-projection names are required as usual.
     * It cannot repair history and does not try: the 953 pre-contract rows and
       ``211602`` itself stay byte-identical.  Hidden paths are worse than a late
       warning (see ``scripts/evidence_baseline.json``, whose ``_doc`` forbids
@@ -20086,7 +20119,7 @@ def check_gate_changed_files_coverage(rep, paths, cfcov_counts=None):
         if shipped is None:
             cfcov_counts[3] += 1
             continue
-        skip = set(regenerated)
+        skip = {name for name in regenerated if _is_publication_projection(name)}
         missing = [name for name in shipped if name not in skip and name not in set(declared)]
         if not missing:
             cfcov_counts[1] += 1
