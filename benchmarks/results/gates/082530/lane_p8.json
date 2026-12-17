@@ -1,0 +1,28 @@
+{
+ "id": "082530-y8",
+ "lane": "y8-a183-witness-scoping",
+ "verdict": "PROPOSABLE (deferred, measured)",
+ "hypothesis": "y2 assumes the floats-only witness can be adopted if the docs are cleaned of the decimals it would reveal. Measured per page this round, that assumption is wrong: with the witness restricted to structured floats, 119 doc decimals are unbacked and 116 of them (97%) sit in docs/CYCLE_RUNBOOK.md, whose historical sections may not be edited, against 3 in docs/RELEASE_STANDARD.md. So the floats-only rule is not adoptable by cleaning pages -- it has to be scoped by page or by runbook section.",
+ "single_variable": "Would be: the set of pages A183 reads (live docs versus the frozen runbook archive), not the witness rule.",
+ "files": [
+  "scripts/check_evidence.py"
+ ],
+ "expected_effect": "A witness rule that cannot be laundered by string quoting, without a hundred edits to a frozen archive.",
+ "risk": "Medium-low: scoping the arm by page is a smaller claim than the current one, and the runbook decimals are the ones whose artifacts have aged out of benchmarks/results, so the current arm's silence there is an accident rather than evidence. Residual: 3 RELEASE_STANDARD decimals (0.017459, 0.016332 at :184-186) would still need dating or backing before the strict witness ships.",
+ "test_plan": "Fixture: a live docs page quoting an unbacked decimal is reported; a historical runbook section is not read; then the archive scan must report exactly the 3 live decimals.",
+ "ceiling_estimate": "perf_index_max 1.000 (validator only).",
+ "measurements": {
+  "float_witnesses": 43627,
+  "unbacked_total": 119,
+  "unbacked_runbook": 116,
+  "unbacked_release_standard": 3,
+  "runbook_share_pct": 97.5
+ },
+ "evidence": [
+  "scripts/check_evidence.py:17017 (arm), :17039-17090 (walk)",
+  "probe: floats-only walk over benchmarks/results -> 43627 witnesses; 119 unbacked, 116 in docs/CYCLE_RUNBOOK.md:16163,16193,..."
+ ],
+ "patch_sketch": "read the frozen runbook only through a section boundary, or keep the string harvest for it; ship the strict witness for live pages.",
+ "red_first": "Measured: the same probe reports 0 unbacked today (the shipped arm) and 119 with floats only, 116 of them unfixable.",
+ "transcribed": false
+}

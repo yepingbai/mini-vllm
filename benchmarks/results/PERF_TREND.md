@@ -7,7 +7,7 @@
 
 - 最近 accepted：`033005`，perf_index **1.100**
 - 累计 accepted 倍数（几何链乘，非端到端）：**2.837×**——11 版逐轮同轮 ABBA 比值连乘，非端到端 A/B；端点实测 2.01×（95% CI 1.90–2.11，gates/204001）
-- accepted / 总轮次：**11 / 1303**
+- accepted / 总轮次：**11 / 1304**
 - 最新 B1：**15.94 tok/s**；B8：**78.76 tok/s**；prefill512 TTFT：**902 ms**
 
 ## perf_index 曲线
@@ -1400,6 +1400,7 @@ TL 批的是 `lane7-030321-row-dependent-decode-panel-count`：把 `mini_vllm/la
 | 1301 | `075828` | 2026-12-17T08:00:48 | rejected | 1.000 | — → — | — → — | — → — | None/None | no_gate: the approved variable is test-only (one assertion anchor in tests/test_prelease_g4_refusal_precedes_freeze.py), so there is no performance variable to gate; perf_index 1.0 by assumption. Red first 1 failed/2 passed (ValueError at :114, the literal 'if args.commit:' retired by b3ccafa4), after the one-anchor edit 3 passed and the 19-file prelease batch is 192 passed. Seven further lanes filed and deferred: y2 test-only precision 8->10 cases, y3 six present-tense live counts, y4 A113 full-path widening 434->505 claims / 0 new findings, y5 recorded sha must be an ancestor of the publish ref (ffdb12ef is not), y6 README 5253 vs 5265 + A119 delta-1 arm, y7 B8 median 80.152 tok/s (+1.76%, in the null band), y8 13 unbacked long decimals on one page. |
 | 1302 | `080507` | 2026-12-17T08:07:33 | rejected | 1.000 | — → — | — → — | — → — | None/None | no_gate: the approved variable is test-only (one assertion target in tests/test_kv_mirror_plan_atomic.py), so perf_index stays 1.0 by assumption; the round buys precision: the mirror suite's only reserve-then-commit test stops passing on a wipe-to-virgin rollback, 8 -> 10 cases, +144/-9 lines, 10 passed, 29 passed across the six-file family |
 | 1303 | `081952` | 2026-12-17T08:23:16 | rejected | 1.000 | — → — | — → — | — → — | None/None | no_gate: prose-only variable (six live counts in docs/RELEASE_STANDARD.md dated at 5c03d9ba/1ec28a13/7348e3e1, integers unchanged), so perf_index 1.0 is parity-by-assumption; the page stops stating moving counts as present facts, +5/-5 lines, 34 passed, scan 567 -> 568 only via the previous cycle's delayed A317 |
+| 1304 | `082530` | 2026-12-17T08:30:24 | rejected | 1.000 | — → — | — → — | — → — | None/None | no_gate 轮：改的是 README 的用例数（5253 -> 5273）和 A119 的下边界用例，没有性能变量可门禁。开工时套件收 5272、页面写 5253（少 19）；本轮新增用例后收 5273，页面即写 5273。新用例在 stated=2167/collected=2168 时要求告警，钉死「容差一」变异体（红先：8 passed, 1 failed）。9 passed in 0.14s。 |
 
 ## 读图规则
 
