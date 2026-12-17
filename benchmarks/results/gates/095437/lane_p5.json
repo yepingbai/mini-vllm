@@ -1,0 +1,92 @@
+{
+ "id": "095437-y5",
+ "lane": "y5-eos-set-boundary",
+ "verdict": "PROPOSED",
+ "hypothesis": "The engine keeps only one of the checkpoint's declared eos ids, so a completion that emits the second one is appended as ordinary text and runs on to max_tokens: `LLMEngine.__init__` overwrites `config.eos` with `self.tokenizer.eos_token_id` (a single int), while Qwen3-0.6B's generation_config.json declares `eos_token_id: [151645, 151643]`. Nothing in the repo reads generation_config.json, so 151643 (`<|endoftext|>`, also the checkpoint's bos/pad id) is neither a stop id for `Scheduler._finish_reason` (`token_id == self.eos`) nor part of the pre-draw ban in `ModelRunner.prepare_bans` (`banned.add(eos)`); the emitted token stream therefore depends on which of the two declared names the model happens to emit, and the contract gap is asserted nowhere in the test suite.",
+ "single_variable": "The set of ids the engine treats as end-of-sequence: `Config.eos` is resolved once (union of generation_config.eos_token_id and tokenizer.eos_token_id, deduped, negatives filtered) and both readers consume it as a set instead of comparing against one int. No other behaviour changes.",
+ "files": [
+  "mini_vllm/config.py:44",
+  "mini_vllm/config.py:172",
+  "mini_vllm/engine/llm_engine.py:47",
+  "mini_vllm/engine/scheduler.py:30",
+  "mini_vllm/engine/scheduler.py:243",
+  "mini_vllm/engine/model_runner.py:723",
+  "mini_vllm/engine/model_runner.py:732",
+  "tests/test_eos_id_set_boundary.py (new, one file)"
+ ],
+ "expected_effect": "On Qwen3-0.6B, `config.eos` becomes (151645, 151643): `_finish_reason` returns \"stop\" for either id and `prepare_bans` bans both inside the min_tokens window. On HEAD the same two probes return None for 151643 and ban only [151645]. Natural greedy streams are unchanged when neither id is drawn (measured below).",
+ "risk": "Low. Token-identity of the gate/golden path is untouched because every scored path passes ignore_eos=True (benchmarks/bench_gate.py:152,256; benchmarks/make_golden.py:139,167; benchmarks/check_accuracy.py:136-139), so the eos set is unreachable on the timed and scored path -> perf_index 1.0 by assumption. Only requests with ignore_eos=False and a model that emits a declared-but-unnamed eos id change: they now stop instead of running to max_tokens, which is the checkpoint's own intent. Tiny test checkpoints ship generation_config.json without an eos key (observed: keys are _from_model_config/output_attentions/output_hidden_states/transformers_version/use_cache), so the resolver falls back to the tokenizer id and existing stub configs with a plain int keep working (scalar branch retained). Caveat: no natural emission of 151643 was observed (0 hits in 64 greedy tokens, 4 prompts x 16), so this is a latent contract gap, not a hot failure; the red observation is deterministic at the reader level.",
+ "test_plan": "Existing pytest plus one new test file. New file tests/test_eos_id_set_boundary.py uses the real checkpoint's generation_config.json and asserts: (1) resolve_eos_ids keeps every declared id plus the tokenizer id; (2) Scheduler._finish_reason returns \"stop\" for each declared eos (fails on HEAD for 151643); (3) prepare_bans bans every declared eos inside the min_tokens window (fails on HEAD with TypeError because a tuple lands in the ban set); (4) scalar eos still means exactly one id (passes on HEAD and after the fix, the backward-compat guard). Run: python -m pytest -q tests/test_eos_id_set_boundary.py.",
+ "ceiling_estimate": "perf_index_max 1.000",
+ "measurements": {
+  "checkpoint_eos_generation_config": [
+   151645,
+   151643
+  ],
+  "checkpoint_eos_tokenizer": 151645,
+  "checkpoint_eos_hf_config": 151645,
+  "checkpoint_pad_bos_token": 151643,
+  "checkpoint_vocab_size": 151936,
+  "tokenizer_len": 151669,
+  "tokenizer_vocab_size": 151643,
+  "decode_151643": "<|endoftext|>",
+  "decode_151645": "<|im_end|>",
+  "head_config_eos": 151645,
+  "head_scheduler_eos_ids": "MISSING (attribute absent)",
+  "head_finish_reason_151645": "stop",
+  "head_finish_reason_151643": null,
+  "head_prepare_bans_min_tokens_4": [
+   151645
+  ],
+  "patched_config_eos": [
+   151645,
+   151643
+  ],
+  "patched_scheduler_eos_ids": [
+   151645,
+   151643
+  ],
+  "patched_finish_reason_151645": "stop",
+  "patched_finish_reason_151643": "stop",
+  "patched_prepare_bans_min_tokens_4": [
+   151645,
+   151643
+  ],
+  "new_test_on_HEAD": "3 failed, 1 passed in 0.82s",
+  "new_test_on_patched": "4 passed in 1.12s",
+  "existing_targeted_tests_on_patched": "60 passed (test_scheduler.py, test_sampling.py, test_min_tokens_pre_draw_ban.py, test_token_id_tokenizer_bound.py) in 1.68s",
+  "full_suite_on_patched_first_run": "1 failed, 166 passed in 19.01s (tests/test_api_server_suffix_refused.py::test_empty_or_absent_suffix_is_byte_identical[empty0], differing 'created' wall-clock second; passes 9/9 alone on both HEAD and patched)",
+  "real_greedy_4_prompts_16_tokens": "token streams and finish_reason byte-identical HEAD vs patched; 0 occurrences of either eos id in 64 tokens; HEAD config.eos 151645, patched [151645, 151643]",
+  "tiny_fixture_generation_config_eos": "absent (generation_config.json keys: _from_model_config, output_attentions, output_hidden_states, transformers_version, use_cache); tokenizer eos is 1 of vocab 128"
+ },
+ "evidence": [
+  "mini_vllm/config.py:44 (eos: int = -1)",
+  "mini_vllm/config.py:163-188 (token_id_upper_bound: table vs named vocab)",
+  "mini_vllm/engine/llm_engine.py:47 (config.eos = self.tokenizer.eos_token_id -- single id, generation_config.json never read)",
+  "mini_vllm/engine/scheduler.py:30 (self.eos = config.eos)",
+  "mini_vllm/engine/scheduler.py:243 (if not params.ignore_eos and token_id == self.eos)",
+  "mini_vllm/engine/model_runner.py:723 (eos, vocab_size = self.config.eos, self.config.vocab_size)",
+  "mini_vllm/engine/model_runner.py:732 (banned.add(eos) -- one id)",
+  "mini_vllm/engine/model_runner.py:735 (filter 0 <= token_id < vocab_size, the line that TypeErrors on a tuple)",
+  "mini_vllm/engine/sequence.py (append_token / num_completion_tokens, the window _finish_reason reads)",
+  "benchmarks/bench_gate.py:152,256 (temperature=0.0, ignore_eos=True)",
+  "benchmarks/make_golden.py:139,167 (ignore_eos=True)",
+  "benchmarks/check_accuracy.py:136-139 (ignore_eos=True)",
+  "tests/test_scheduler.py:8-23 (make_config eos=1 int -> scalar form must stay valid)",
+  "tests/test_min_tokens_pre_draw_ban.py:25-42 (_RunnerStub SimpleNamespace(eos=eos, vocab_size=vocab_size))",
+  "tests/tiny_model.py:42-67 (tokenizer eos '<eos>', model.save_pretrained writes generation_config.json without eos)",
+  "/data/home/lucasbai/models/Qwen3-0.6B/generation_config.json (eos_token_id [151645, 151643], pad 151643, bos 151643)",
+  "/data/home/lucasbai/models/Qwen3-0.6B/config.json (eos_token_id 151645, vocab_size 151936)",
+  "/data/home/lucasbai/models/Qwen3-0.6B/tokenizer_config.json (eos_token '<|im_end|>', pad_token '<|endoftext|>')",
+  "docs/CYCLE_RUNBOOK.md:12063-12110 (eos branch probe: two independent eos copies, 0 eos hits in 192 greedy tokens)"
+ ],
+ "patch_sketch": [
+  "config.py: `eos: int | tuple[int, ...] = -1` + `resolve_eos_ids(model, tokenizer)` = dedupe(GenerationConfig.from_pretrained(model).eos_token_id, tokenizer.eos_token_id), keep ids >= 0, OSError/ValueError -> tokenizer only.",
+  "llm_engine.py:47: `config.eos = resolve_eos_ids(config.model, self.tokenizer)`.",
+  "scheduler.py:30: `self.eos_ids = (config.eos,) if isinstance(config.eos, int) else tuple(config.eos)`; :243 `token_id in self.eos_ids`.",
+  "model_runner.py:723: `eos_ids = (eos,) if isinstance(eos, int) else tuple(eos)`; :732 `banned.update(eos_ids)`.",
+  "tests/test_eos_id_set_boundary.py: resolver union, stop-on-each-declared-eos, ban-each-declared-eos, scalar-still-one-id."
+ ],
+ "red_first": "On HEAD (real Qwen3-0.6B, no weight load needed for the first two): `python -m pytest -q tests/test_eos_id_set_boundary.py` -> 3 failed, 1 passed in 0.82s. test_scheduler_stops_on_every_declared_eos: `assert scheduler._finish_reason(seq, 151643) == 'stop'` fails `assert None == 'stop'` (eos 151643 ran on); test_prepare_bans_bans_every_declared_eos: TypeError: '<=' not supported between instances of 'int' and 'tuple' at mini_vllm/engine/model_runner.py:735; test_resolver_keeps_every_declared_eos: AttributeError (no resolve_eos_ids on HEAD). Engine-level confirmation on HEAD: config.eos 151645, scheduler.eos_ids MISSING, _finish_reason(151643) None, prepare_bans(min_tokens=4) [151645]; the same probes on the patched tree give [151645, 151643] / 'stop' / 'stop' / [151645, 151643]. After patch: 4 passed.",
+ "transcribed": false
+}

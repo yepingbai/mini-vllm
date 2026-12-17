@@ -46058,3 +46058,52 @@ def commit_sweep_violations(porcelain):   # --commit 用
 下一轮的 `changed-files-coverage` 里，本轮的 `1 not classifiable` 应当归零：`094414` 的账本行那时已被跟踪，它应当像 `093047` 在这一轮里的样子进入 covered 一侧，读数落到 `0 not classifiable`、`covered` 至少 `103`。如果它反而落回 not classifiable，说明 A317 认不出「上一轮自己提交的行」，那是一条比这一轮修的东西更值钱的缺陷。
 
 另一条：如果有人在发布器的 `--commit` 路径上再引入一个「读 porcelain」的地方，而它**不**走 `status_entries`，那么「半写源码被静默提交」的事故会重新出现，且没有任何一条用例会红——因为布局的知识现在只存在于一个函数里，绕过它不需要改任何测试。这是这一轮修法的真实代价，写在这里免得下一轮把它读成「已经彻底解决」。
+
+### 7.480 周期 095437：默认值是最安静的那条精度通道
+
+本轮没有性能变量。唯一批准并落地的是**默认路径的精度**：`Config(dtype="auto")` 之前把 checkpoint 自己声明的 dtype 原样返回（`mini_vllm/config.py:128`），而随仓库发布的 Qwen3-0.6B 那份 `config.json` 写的是 bfloat16——于是项目自己的默认 `--dtype auto` 就是那条把每个权重建成 bf16 的路径，而且没有人问过。`RELEASE_STANDARD.md` 的 3.2/3.3 是反过来的：默认路径是 fp32 贪心，低精度只能由**显式开关**打开。
+
+#### A. 这不是「谁不小心」，是默认值站在了规则的反面
+
+这一轮最值钱的一条证据不是新用例，是**门禁自己**：`benchmarks/check_accuracy.py:110` 与 `benchmarks/bench_gate.py:350` 都手写了 `float32`。也就是说测量侧早就知道默认值不可信，只好各自钉一遍——而库里那条默认通道一直开着。实测：`Config(model='/data/home/lucasbai/models/Qwen3-0.6B', dtype='auto').dtype` 在 HEAD（`4fade29d`）上是 `torch.bfloat16`。
+
+这条和 §7.478 的 `regenerated_artifacts_by_publish`、§7.479 的 porcelain 读者是同一个形状：**规则写在文档里，执行发生在别处，默认值两边都不管**。不同点在于，前两个的代价是记账错，这个的代价是「测出来的数」和「发布的规则」不是同一件事——只不过门禁把 fp32 钉住了，才没让 bf16 的数进档案。
+
+#### B. 修法：把钳制挂在 auto 分支上，范围只到 bf16/fp16
+
+```python
+if isinstance(self.dtype, str) and self.dtype.lower() == "auto":
+    dtype, source = self._checkpoint_dtype(), f"checkpoint {self.model!r}"
+    if dtype in (torch.bfloat16, torch.float16):
+        dtype = torch.float32
+```
+
+写法上有一条值得留下的教训：第一版写的是 `if dtype.itemsize < torch.float32.itemsize`，语义上更「正确」（比 fp32 窄就抬到 fp32），但它把 `int8`/`uint8`/`float8` 也一起抬了，于是四条**断言拒收**的既有用例当场变红（`test_checkpoint_declared_non_float_dtype_is_refused_at_construction[bool|uint8]`、`...float8...`）。这些 dtype 必须继续走下面那张 allow-list 抛 `ValueError`，不能被"修好"。把条件收窄成 `dtype in (bfloat16, fp16)` 之后，24 条相关用例全绿。
+
+所以这条规则的正确表述不是「比 fp32 窄就抬」，而是「**声明是浮点、但比 fp32 窄**就抬；声明不是浮点或 float8，仍然拒收」。显式 `dtype=` 走 `elif` 分支，完全不受影响——它仍然是唯一的低精度开关。
+
+#### C. 这一轮的红在哪
+
+在基线 `4fade29d` 上挂一棵 `git worktree`，只把新用例文件拷进去：`3 failed, 1 passed in 0.64s`。三条红的正是行为本身（auto 过 bf16 checkpoint、auto 过 fp16 checkpoint、auto 不得比 fp32 窄），那条绿的是「显式 dtype 仍然是开关」——它在基线也绿，这正是它作为**回归钉**而不是新行为的意义。
+
+落地树上：新文件加既有的 `tests/test_config_dtype_validation.py` 是 `24 passed in 0.44s`；更宽的一组（配置三件 + accuracy/engine 配置一致性 + `test_engine_e2e` + loader 的非浮点/fp8 拒收）是 `70 passed in 5.20s`，就是 `pytest.json` 记的那份读数。
+
+完整套件这一轮**没有**跑完：本机整套约二十四分钟，本轮起跑后跑到 38% 时为了不越过锁窗口停掉了，那份读数**不算绿**，也没有被记成绿。`pytest.json` 记的是上面那 70 条，并且把这个事实写在 `note` 里——上一轮（`094414`）记的是 5 个文件 89 条，同样是定向套件，形状一致。
+
+收集数从 5294 走到 **5298**（+4），`README.md` 同轮跟进（A119 是精确等式棘轮，本轮继续把它记在债上，第七次）。
+
+#### D. 扫描账
+
+本轮新增 13 份产物（8 份 lane + `proposals` / `proposals_decision` / `no_gate` / `pytest` / `timed_path_proof`）、一行台账、一节 runbook，`changed_files` 写满 **18** 条——仍是 §7.476 那条「在产物出现之前写名单」的约定，其中 15 条写下时还不存在。发布器重写的九个投影由本轮记录自己的 `regenerated_artifacts_by_publish` 声明，不进 `changed_files`（§7.478 的教训：豁免读的是记录自己，不是一张全局名单）。
+
+#### E. 这条债之后最近的一格
+
+`A119` 的棘轮这一轮又被踩了一次（5294 → 5298）。y7 filed 的正是它的另一半：`README.md:284` 还有一份**没人看**的副本（`509 个 test_*.py、5,253 个用例`，实际 514 个模块、5298 条），A119 只读 `个测试` 那个拼法，所以那份副本漂了 5 个模块、45 条用例而扫描一声不响。解法不是再手改一次，是让两个数都从同一次收集里长出来。
+
+排在它后面的是 y8：`A183` 把 `benchmarks/results` 下**每个** JSON 里的四位小数都当作见证，而 lane 记录本身就是这样一个 JSON——本轮 `lane_p2.json` 里那七个数就是被它自己"见证"的。这和 y2 的洗数通道是同一类，也让 y4（把短 block table 从分配器一侧记成 y2 的第二见证）显得有点讽刺：**记录不能给自己作证**，这条规则现在还没有人执行。
+
+#### F. 可证伪的预测
+
+1. 下一轮扫描时 `095437` 不应出现在 A317 的名单里（本轮 18 条名单覆盖了 13 份产物 + 台账 + runbook + 3 个源码/文档路径，九个投影由记录自述）。若它在名单里，说明「记录自己声明的豁免」这条读法又错了一次。
+2. 本轮台账行在**本轮**扫描里会读成 `1 not classifiable`（它自己还没被跟踪），下一轮应当归零进 covered 一侧——和 §7.479 里对 `094414` 的预测同形。
+3. 任何把 `dtype="auto"` 过一份声明 bfloat16 的 checkpoint 的调用，从此返回 `torch.float32`；而 `dtype=torch.bfloat16` 仍然返回 bf16、`dtype=torch.int8` 仍然抛 `ValueError`。若某处出现「auto 出来还是 bf16」，说明有人绕过了 `_resolve_dtype` 直接赋值。

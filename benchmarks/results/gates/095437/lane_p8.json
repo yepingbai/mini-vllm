@@ -1,0 +1,41 @@
+{
+ "id": "095437-y8",
+ "lane": "y8-a183-lane-witness",
+ "verdict": "PROPOSED",
+ "hypothesis": "A183 harvests every decimal of four or more fractional digits out of the JSON under `benchmarks/results` and asks whether some artifact carries it (`scripts/check_evidence.py:17070-17115`). A lane record is itself such a JSON, so a lane file that quotes a measured value launders it: the number becomes 'backed' by the prose that quotes it. The arm therefore cannot tell a witness from a transcription, which is the same defect class as the y2 laundering channel already on the debt queue.",
+ "single_variable": "whether a decimal quoted inside a lane or decision record may witness itself: today any JSON string under `benchmarks/results` counts, so the plan is to exclude the record files from the harvest and require the number to appear in an artifact the record cites.",
+ "files": [
+  "scripts/check_evidence.py",
+  "tests/test_check_evidence_lane_witness.py"
+ ],
+ "expected_effect": "Lane prose stops being evidence for lane prose. Measured on a scratch copy earlier in this cycle: excluding the record files took the unbacked count from 0 to 13 on the same archive, and the witness values moved from 45073 to 44984; the per-arm counts went from [40, 386, 0] to [40, 386, 13].",
+ "risk": "Historical records cannot be edited, so excluding them wholesale would retroactively unback 13 numbers that no one can fix. The exit has to be a scoping rule (a record may not witness a number it does not also cite an artifact for) rather than a blanket exclusion, and the 116 frozen history hits priced by y3 of the previous cycle stay outside it.",
+ "test_plan": [
+  "one new tests/test_check_evidence_lane_witness.py: a record quoting a decimal with no cited artifact is reported; the same decimal with a cited artifact is not; the existing archive reading is pinned"
+ ],
+ "ceiling_estimate": "perf_index_max 1.000",
+ "measurements": {
+  "unbacked_before": 0,
+  "unbacked_after_exclusion": 13,
+  "witness_values_before": 45073,
+  "witness_values_after": 44984,
+  "counts_before": [
+   40,
+   386,
+   0
+  ],
+  "counts_after": [
+   40,
+   386,
+   13
+  ]
+ },
+ "evidence": [
+  "scripts/check_evidence.py:17070 harvest regex `\\d+\\.\\d{4,}` over strings",
+  "scripts/check_evidence.py:17076-17084 os.walk over every `*.json` under benchmarks/results",
+  "scripts/check_evidence.py:17107-17111 half-unit bisect, :17115 the WARN"
+ ],
+ "patch_sketch": "+RECORD_DIRS = ('/lane_p', '/proposals_decision.json', '/no_gate.json')\n+if any(marker in path for marker in RECORD_DIRS): continue  # a record may not witness itself",
+ "red_first": "Measured, not built: on a scratch copy of the archive with the record files excluded from the harvest the same scan reports 13 unbacked decimals where HEAD reports 0.",
+ "transcribed": false
+}
