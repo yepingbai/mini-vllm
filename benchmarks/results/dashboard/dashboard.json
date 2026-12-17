@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-17T08:38:23+0800",
+ "generated_at": "2026-12-17T08:42:17+0800",
  "git": {
-  "branch": "bench-dev-improved-083433-agent1",
-  "head_sha": "9d46aada",
-  "head_subject": "fix(check): read the full-path spelling of a provenance claim (A113)"
+  "branch": "bench-dev-improved-084039-agent1",
+  "head_sha": "24594ce1",
+  "head_subject": "fix(check): read a row id as a whole token (A113)"
  },
  "summary": {
-  "cycles": 1305,
+  "cycles": 1306,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 1.0995477010754384,
@@ -15671,6 +15671,18 @@
    "n": 1305,
    "run_id": "083433",
    "created_at": "2026-12-17T08:38:21+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 1306,
+   "run_id": "084039",
+   "created_at": "2026-12-17T08:42:15+0800",
    "decision": "rejected",
    "perf_index": 1.0,
    "cumulative": 2.8371683108159402,

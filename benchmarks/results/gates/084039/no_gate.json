@@ -1,0 +1,75 @@
+{
+ "schema_version": 1,
+ "kind": "no_gate",
+ "cycle": "084039",
+ "agent": "agent1",
+ "branch": "bench-dev-improved-084039-agent1",
+ "base_sha": "1b106229f52b49c02426a3247d2a9d4dd8d9b85d",
+ "decision": "rejected",
+ "passed": false,
+ "reason": "no_gate: the approved variable is where a cited ledger row id ends in A113's patterns, so there is no performance variable to gate: perf_index stays 1.0 by assumption, not by measurement, and no timing byte was touched. What the round buys is that the arm stops reading a number that is not an id: `cycle 20261130-113000` used to hand A113 `202611` as if it named a row, and a seven-digit number was read as its first six. `(?!\\d)` closes both, and only removes matches -- the archive's counts move only by the cycle that landed since the last round (800 -> 801 existence claims, 434 -> 512 provenance claims, 0 findings). 16 passed in 0.49s on the suite file; red first -- both new cases fail against the pre-change checker (2 failed, 14 passed). The two added cases move the collected count 5275 -> 5277, so README.md follows in the same refresh: A119 is an exact-equality ratchet and the scan reported the drift inside the round that created it last time. Seven further lanes are filed and deferred: y8 measures the field gap this fix unblocks and prices it (146 citations outside `b8_basis`, 57 own-skips, 81 resolved, 8 missing and all 8 false positives -- six deliberate counter-examples and two timestamps), y2/y3 keep the A183 laundering channel quantified and split by page, y4 records that a landed sha is unreachable from prerelease, y5 shows A317 fires one cycle late, y6/y7 keep the decode-only and prefill-only axes closed. Crossing 1.03 still needs a structural change, and the fast lane (quantisation, bf16) is pinned shut by RELEASE_STANDARD.md:108.",
+ "failure_reasons": [],
+ "tl_approval": "APPROVED:084039-y1",
+ "tl_signoff": "REJECTED",
+ "tl_approved": true,
+ "tl_proposal_id": "084039-y1",
+ "approved_proposal": "084039-y1",
+ "one_variable": "Where a cited ledger row id ends: A113's patterns gain (?!\\d), so an id is a whole token instead of the first six digits of a timestamp or a longer number.",
+ "proposals": {
+  "filed": [
+   "084039-y1",
+   "084039-y2",
+   "084039-y3",
+   "084039-y4",
+   "084039-y5",
+   "084039-y6",
+   "084039-y7",
+   "084039-y8"
+  ],
+  "approved": "084039-y1",
+  "record": "benchmarks/results/gates/084039/proposals_decision.json"
+ },
+ "rounds": 0,
+ "perf_index": 1.0,
+ "b8_tok_s": 78.7643590802359,
+ "b8_basis": "reused published B8 median (no gate run this round): benchmarks/ledger/033005.json records candidate decode_b8 primary_tok_s 78.7643590802359. perf_index 1.0 is parity-by-assumption: the edit is a checker and its tests, so no throughput claim is made either way.",
+ "metrics": null,
+ "baseline": null,
+ "candidate": null,
+ "config": null,
+ "accuracy": {
+  "passed": null,
+  "exact": null,
+  "total": null,
+  "token_agreement": null,
+  "mode": null,
+  "git_commit": null,
+  "model_sha256": null,
+  "golden_sha256": null,
+  "invalid_token_ids": null
+ },
+ "model": {
+  "path": null,
+  "sha256": null
+ },
+ "gate_duration_s": null,
+ "main_touched": false,
+ "timed_path_untouched": true,
+ "timed_path_proof": "benchmarks/results/gates/084039/timed_path_proof.json",
+ "changed_files": [
+  "scripts/check_evidence.py",
+  "tests/test_check_evidence_basis_citations.py",
+  "README.md",
+  "benchmarks/results/gates/084039/pytest.json"
+ ],
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/084039/pytest.json",
+  "passed": 16,
+  "failed": 0,
+  "suite": [
+   "tests/test_check_evidence_basis_citations.py"
+  ]
+ },
+ "probe_dir": null,
+ "note": "Validator round: no gate, no accuracy run, B8 reused from v011."
+}
