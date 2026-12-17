@@ -46397,3 +46397,38 @@ if isinstance(self.dtype, str) and self.dtype.lower() == "auto":
 3. 若有人把三个正则退回成一个（删掉 `A119_MODULE_CLAIM`/`A119_CASE_CLAIM` 与分派），红应该出现在 `tests/test_check_evidence_readme_test_count.py::test_the_module_and_case_counts_are_guarded_too` 与 `::test_a_drifted_module_count_alone_is_flagged` 的 `assert len(rep) == 2` / `== 1` 上（今天实测 `[]`），而不是任何吞吐数字上。
 4. 若将来 `README.md:284` 把模块数写回一个过期值而用例数与 `:252` 仍然正确，A119 应该只报**模块**那一条（正文含 `个 test_*.py`、`holds 520`），从而把「两套 ground truth 不可互换」变成可观测的——这正是第二条新用例钉住的东西。
 5. 若 c3 的 errata 不写进记录，后续轮次还会去删一个不存在的拷贝：`CYCLE_RUNBOOK.md:46352` 至今写着「b1 0.52 ms/step 交织拷贝」，而今天实测 `rows==1` 的操作数 `is_contiguous()==True`、`reshape` 是视图。
+
+### 7.490 132408：A117 看的是端点，不是「某个键在不在」
+
+**这一轮的变量**：A117（`check_documented_defaults` 里的场景声明）的**判定面**——页面写的 `N 个场景（S0–S<top>）`，是只要求端点 `S<top>` 在 harness 的键集合里**存在**，还是要求它等于 harness 声明的**最高**键。一行表达式，别的比较、文案、计数、阈值都没动。
+
+**为什么是它**：上一轮（§7.489）修的是「同一句话里的数字没人读」，这一轮是同一形状的另一种切法：数字读了，**集合没读**。HEAD 上 `check_evidence.py:29500` 是 `span = f'S{top}' in keys and 'S0' in keys`——括号里的端点被 `finditer` 抓出来（`A117_SCEN`，`:11635`），然后只做了个成员测试；真正参与判决的只有 `:29501` 的 `stated == len(keys)`。于是「页面的数」对得上「harness 的条数」就够，至于页面声称的那一段是不是 harness 声明的那一段，无人过问：页面写 `10 个场景（S0–S5）` 而 harness 是 S0…S9，绿；harness 长到 S10 而页面仍写 `11 个场景（S0–S9）`，也绿。README 里这种句子有两处（`:220`、`:253`），另有一个不在 `A117_SCEN` 文法里的标题 `:325 ### 场景一览（S0–S9）`——同一个集合被描述三次，一次都不在射程内。
+
+**红在哪**：在 `tests/test_check_evidence_documented_defaults.py`（原 132 行）末尾追加两条，复用文件里已有的 `_repo()`/`_scan()` 夹具：`（S0–S5）` 对十键 harness、`（S0–S9）` 对长到 S10 的 harness。把**基线**模块（`git show eee62986:scripts/check_evidence.py`）拷到 `/tmp/red-132408` 只跑这个文件：`2 failed, 8 passed in 1.26s`，两条都停在 `assert len(rep) == 1`（即 `assert 0 == 1`，该文件 `:141`/`:148`）——HEAD 上这两种漂移一条 finding 都不产生。补上端点等价后同一个文件 `10 passed in 0.48s`。
+
+**盲区的度量（不是「今天数字恰好对」）**：在基线上逐条量 A117 的计数器 `[声明数, 相符, 不符]`：`10 个场景（S0–S9）` 对十键 → `[7, 7, 0]`、0 finding；`10 个场景（S0–S5）` → `[7, 7, 0]`、0 finding；`（S0–S0）` 同样 → `[7, 7, 0]`；harness 长到 S0…S10（11 键）而页面写 `11 个场景（S0–S9）` → `[7, 7, 0]`、0 finding。对照组是纯计数漂移：`11 个场景（S0–S9）` 对十键 → `[7, 6, 1]`、1 finding——**计数那一半一直是活的，段那一半一直是瞎的**。所以这不是「再收紧一点」，是把同一个句子里两个等价声明补齐。
+
+**为什么不误伤**：打过补丁的 arm 直接跑真实归档：A117 `0 findings, counts [15, 15, 0]`；同时 A119 面 `0 findings, counts [3, 3, 0]`。真实 `benchmarks/bench_cpu.py:1176` 的 `SCENARIOS` 正好十键 S0…S9，`README.md:220`/`:253` 两处都写 `10 个场景（S0–S9）`，端点相等、计数相等，判决零变动。方向也在安全一侧：将来 harness 新增场景而页面不跟，先在 docs 面多一条 WARN，而不是静默通过。
+
+**代价**：`scripts/check_evidence.py` 是**事后**扫描器，不被 `benchmarks/bench_gate.py`、`scripts/run_gate.py` 或 `mini_vllm/` 下任何模块导入；改动是对一个 ≤11 键的 dict 取一次 `max()`，每个匹配声明一次（真实页面 2 次）。README 的收集数 5320 → 5322（两条新用例），两处副本一起改（`:252` 的 `个测试`、`:284` 的 `个用例`）——A119 现在是精确相等，新用例一落地不加这两行就会先红，本轮实测过：`0 findings`（`counts [3, 3, 0]`）。
+
+**没有跑门禁**：这不是性能轮。`no_gate.json` 记 `rejected`、`perf_index` 1.0、`acc` 空、B8 沿用 v011 的冻结值 78.76；台账行 #1321 是 `rejected`，版本仍是 v011（11 个快照）。第 23 个连续没有杠杆过线的轮次：四条性能 lane 再次用数字自我否决（c1 调度面 51.3 µs/step = b8 步长的 0.051%，1/88 个 1.0927；c2 注意力 13.39 of 103.11 ms、物理地板 1.0262；c3 线性 1.0234 对 1.0423 MDE；c4 分配 1.004274；c5 整条采样删掉 1.0021）。
+
+**八个提案的去向**（原样落在 `benchmarks/results/gates/132408/lane_p1.json` … `lane_p8.json`，`lane` 字段在转录时归一成序号，角色文字留在各自 hypothesis 里）：
+
+- 本轮 c7：A117 的端点等价。两条红测、四组漂移度量、真实归档零误报、零额外进程。
+- c1 是 NO-PROPOSAL：在门禁引擎+门禁形状上实测，`schedule` 0.0214 + `postprocess` 0.0299 = 51.3 µs/step（b8 步长 100.96 ms 的 0.051%，b1 31.3 µs），整份文件清零也只有 `perf_index` 1.00034；批处理也已经没有余量（decode_b8 = 16 步 = 1 prefill + 15 decode，8 条序列每步全部合并）。存活的最优单文件候选（mirror 供数时跳过 `model_runner.py:659` 的 `prepare_block_tables`）≤0.07 ms = 0.07%，记作清理项而不是杠杆。
+- c2 是 NO-PROPOSAL，且这次给出了**物理地板**：`Attention.forward` 实测 13.39 ms/103.11 ms（13.0%），其中 73% 是一次融合 SDPA（8.60 ms、28 次调用），没有可删的 op；每步必需的 KV 读是 250.2 MiB（`8·L·2·8·128·4·28`，L=143），按实测 46 GB/s 读墙算，SDPA 归零 + 字节贴着墙的地板是 `perf_index` 1.0262，仍在 1.03 之下。顺手钉死一个旧读数的来源：runbook `:42111` 的 5.4–5.8 ms 是低负载 profiler 读数，18.17 ms 已在台账 172002 入账。CUDA 分支的 mirror 记账债第三次不立案，理由比前两次更硬——`bench_gate.py:227` 钉了 `num_kvcache_blocks=256`，`model_runner.py:247` 的自动定容在任何门禁用例里都不执行，CPU 分支 `:272` 已经减了 mirror，默认路径字节不变。
+- c3 是 NO-PROPOSAL：linear 在 b1 占 44.24/61.8 ms、b8 占 76.14/107.7 ms，但四个小权重已跑到 55.1–62.8 GB/s，对同字节读墙 56.87–68.32 GB/s 无余量；唯一偏离墙的是 622 MB 的 head（41.22 GB/s、15.09 ms = linear 的 34.1%），它的绝对地板 10.94 vs 15.09 ms = `perf_index` 1.0234，独立复现了记录的 1.0239——要过 1.03 需要 1.24 倍于全部既有天花板。唯一新发现是调用点：`embed_head.py:72` 是唯一不带 `cache` 的 `_linear`，每步重算一次 `_panel_plan` = 9.1 µs = `perf_index` 1.000049。
+- c4 是 NO-PROPOSAL：残留分配/拷贝面 = 10 个 `_to_device` 张量、一次 `[B,151936]` 的 out-of-place `nan_to_num`、56 次 `int32→int64` 索引转换，合计 0.664 ms/109.604 ms（0.606%），`perf_index` ≤1.004274；即便删掉**所有**非 GEMM 的访存（含 3.699 ms 的重复 KV scatter）也只到 1.0257。
+- c5 是 NO-PROPOSAL：整个 `Sampler.forward` 是 0.241/0.242 ms，把它从门禁前向里删掉是 `perf_index` 1.0021；残留项（三处 host sync 0.0308/0.0354 ms、`nan_to_num` 省略 0.0145/0.0682 ms）离 3% 地板还有 7.9–12.0 倍。tokenize/detokenize 在计时段里是精确 0.000 ms：`bench_gate.py:148-153` 传的是 `list[int]`，`llm_engine.py:89-90` 从不 encode，`step()` 没有 detokenizer。
+- c6 拒（第二次立案，仍排 docs 队列第一位）：`docs/RELEASE_STANDARD.md:211` 的 A/A 行两格都错，今天重新从归档推了一遍——页面 `| 1.000（A/A） | 0.003 | 0.000 |`，`gates/065005/gate_resolution.json:34-36` 是 `0.0186 / 0.003`；`0.000` 在 12 行里无来源（`p_pass == 0` 零行），其余 12/14 格三位小数全对，`CLOSED_DOORS.md:337` 早就印着 0.0186。`git log -L` 显示它是**到达时就抄错**（提交 0e6bc595），不是后来漂的。仍不批的理由是「一轮一个变量」：它改的是数字，不是守卫，`0.003`/`0.000` 都短于 A183 的六位小数臂，同类误抄下次照旧。
+- c8 拒（最大的一块覆盖增量，进队列）：三个读者（`check_evidence.py:2110`、`record_ledger.py:384`、`prelease_publish.py:596`）只读对象键 `approved.id`，于是把批准记在字符串键 `approved_proposal` 上的行在比较前就被丢掉——见证对是 `benchmarks/ledger/214357.json`（`proposal_id 214357-mem-mirror-budget-charge`）对 `gates/214357/proposals_decision.json`（`"approved": null, "approved_proposal": "214357-mem-mirror-budget-charge"`）。A17 自己的计数是 `585 bindable, 585 matched, 0 unbound`（1320 行里），另有 234 行带 id 形状的 `approved_proposal` 且与本行引用一致（234 相符 / 0 不符），`A220` 早在 `:27152` 就读这个键。修法是一个共享 `_approved_id()`（只在 `startswith('<cycle>-')` 时回退），覆盖 585 → 819、今日 0 条新 finding。它能上桌是因为改的是**批准绑定**这条轨，不是某个数字；压后是因为它动三个脚本，安全边界依赖 id 形状护栏（69 份散文期文件必须保持 unbound），需要自己的一轮红先。
+
+#### F. 可证伪的预测
+
+1. 下一轮扫描时 `132408` 不应出现在 A317 的名单里（18 条 `changed_files` 覆盖 13 份产物 + 台账 + runbook + 三个源码/测试/README 路径）。
+2. 本轮台账行在**本轮**扫描里会读成 `1 not classifiable`（它自己还没被跟踪），下一轮应当归零进 covered 一侧——与 §7.479 … §7.489 同形。
+3. 若有人把端点等价退回成员测试（删掉 `int(top) == max(int(k[1:]) for k in keys)`），红应该出现在 `tests/test_check_evidence_documented_defaults.py::test_a_scenario_span_that_stops_before_the_last_scenario_is_flagged` 与 `::test_a_new_scenario_missing_from_the_span_is_flagged` 的 `assert len(rep) == 1` 上（今天 `[]`），而不是任何吞吐数字上。
+4. 若将来 harness 新增场景而 `README.md:220`/`:253` 不跟，A117 应只报一条、正文同时含页面的 `(S0-S9)` 与 harness 的完整键表（从而把「段」与「计数」两种漂移变成可区分），而不是等计数先变才报。
+5. c1 与 c5 的读数在**同一轮**互相矛盾：c1 报 greedy sampler 在 b8 是 11.77 ms（3.0%），c5 报整个 `Sampler.forward` 是 0.242 ms。两者不可能同时成立，且哪一边对决定采样这条 lane 的 1.0021 天花板是否作废。预测这是**作用域**差异（`Sampler.forward` vs `model_runner` 里 logits→token 的整段），一次同时装两个计时器的 trace 会给出 `Sampler.forward` ≤0.3 ms；若预测错，则采样 lane 的既有天花板必须重测，下一轮任何采样立案都要先补这一步。
