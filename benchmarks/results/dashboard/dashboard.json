@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-17T13:07:01+0800",
+ "generated_at": "2026-12-17T13:21:26+0800",
  "git": {
-  "branch": "bench-dev-improved-124227-agent1",
-  "head_sha": "f9992005",
-  "head_subject": "fix(evidence): A317 honours only the projections publish renders, not the record's own claim"
+  "branch": "bench-dev-improved-131017-agent1",
+  "head_sha": "b464c907",
+  "head_subject": "fix(evidence): A119 reads all three suite counts, not just the 个测试 suffix"
  },
  "summary": {
-  "cycles": 1319,
+  "cycles": 1320,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 1.0995477010754384,
@@ -15839,6 +15839,18 @@
    "n": 1319,
    "run_id": "124227",
    "created_at": "2026-12-17T13:06:57+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 1320,
+   "run_id": "131017",
+   "created_at": "2026-12-17T13:21:20+0800",
    "decision": "rejected",
    "perf_index": 1.0,
    "cumulative": 2.8371683108159402,
