@@ -1,0 +1,36 @@
+{
+ "id": "122917-c5",
+ "lane": 5,
+ "verdict": "NO-PROPOSAL",
+ "hypothesis": "The c28c37a1 fix bounds only the temperature>0 draw. Auditing every other id-indexed site in sampler.py for the same half-open-interval class finds four more sites, but none is reachable on the frozen fp32 greedy gate, and the two that are genuinely wide ([0, lm_head_width) instead of [0, vocab_size)) sit on paths the previous cycle deliberately froze or that require a wholly non-finite row.",
+ "single_variable": "vocab_size (tokenizer-addressable bound) vs logits.size(-1) (lm_head width) at each id-indexed site.",
+ "files": [
+  "mini_vllm/layers/sampler.py"
+ ],
+ "expected_effect": "none (no change proposed); the audit confirms the c28c37a1 scope is complete for the measured path and records the residual wide-interval sites for a later, separately-measured cycle.",
+ "risk": "none: read-only audit. Proposing any of the residual sites would change the frozen fp32 greedy measurement (sampler.py:227-228 early return) or an intentionally documented contract (tests/test_sampler_vocab_bound.py:33-37 asserts greedy returns the out-of-bound argmax 9).",
+ "test_plan": "No new test. Verification performed by reading the 12 gate prompts (benchmarks/bench_gate.py:152,256 use SamplingParams(temperature=0.0, ...)) and the runner plumbing; optional probe: Sampler()(all_-inf_row, temperature=0.7, vocab_size=6) currently can return an id >= 6 via the degenerate fallback at sampler.py:283, but that branch is unreachable under greedy because sampler.py:227-228 returns first.",
+ "ceiling_estimate": "0 (no measurable gain: the gate is 12 fp32 greedy prompts with repetition_penalty==1.0, so the penalty path never even runs).",
+ "measurements": [
+  "benchmarks/bench_gate.py:152 and :256 are the only SamplingParams constructions and both pass temperature=0.0 with no repetition_penalty -> default 1.0.",
+  "grep on benchmarks/bench_gate.py for repetition_penalty: no match -> _apply_repetition_penalty early-returns at sampler.py:74 before touching any index.",
+  "model_runner.py:867-873 passes vocab_size=self.vocab_size (tokenizer bound) only; the greedy early return at sampler.py:228 precedes the mask at sampler.py:241."
+ ],
+ "evidence": [
+  "mini_vllm/layers/sampler.py:227-228 (all-greedy early return precedes the vocab_size mask at :241-245, so the frozen path never sees the bound)",
+  "mini_vllm/layers/sampler.py:85-86 (repetition penalty scatter logits[i, ids] with ids=token_ids[start:end].unique(); safe only because every id is < logits.size(-1) by construction)",
+  "mini_vllm/layers/sampler.py:283 (_degenerate fallback torch.full_like(probs, 1.0/probs.size(-1)) is uniform over the FULL lm_head width, so it can return id >= vocab_size)",
+  "mini_vllm/layers/sampler.py:25-30 (_first_admissible_token builds its domain from logits.size(-1) only, no vocab_size arg; greedy broken-row path can pick a tail id)",
+  "mini_vllm/layers/sampler.py:204-206 and :99-101 (nan_to_num scrub is value-only, no id indexing -> cannot be out of range)",
+  "mini_vllm/layers/sampler.py:108-121 (_apply_top_p sort/scatter indices are drawn from the same width as the full_like output -> in range by construction)",
+  "mini_vllm/layers/sampler.py:51-56 (_apply_top_k topk/clamp indices are clamped to max_k<=logits.size(-1) -> in range)",
+  "mini_vllm/engine/llm_engine.py:116-118 (add_request rejects prompt ids outside [0, token_id_upper_bound), so seq.token_ids can never hold an id >= the bound)",
+  "mini_vllm/engine/model_runner.py:735-740 (prepare_bans uses config.vocab_size, the lm_head width, not the tokenizer bound; in-range so no write error, and those columns are already -inf in the temperature>0 branch)",
+  "mini_vllm/engine/model_runner.py:697-712 (history is gathered only when some penalty != 1.0; gate rows are all 1.0)",
+  "benchmarks/bench_gate.py:152 (gate prompt: SamplingParams(temperature=0.0, max_tokens=max_tokens, ignore_eos=True))",
+  "tests/test_sampler_vocab_bound.py:33-37 (the suite pins the greedy early return to the out-of-bound id 9, i.e. the wide greedy domain is an intentional contract, not an oversight)"
+ ],
+ "patch_sketch": "none. If a later cycle decides the wide intervals matter, the minimal single-file change would be to pass vocab_size into _first_admissible_token and use it as the domain, and to restrict the degenerate fallback at sampler.py:283 to the first vocab_size columns -- but both require lifting the greedy freeze, which needs its own measured lane.",
+ "red_first": "none (NO-PROPOSAL). A red test would be Sampler()(row with all -inf logits, temperature=0.7, vocab_size=6) asserting token < 6: it fails today at sampler.py:283, but it cannot be reached through run_gate.py because greedy returns at sampler.py:228.",
+ "transcribed": false
+}

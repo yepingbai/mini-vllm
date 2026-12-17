@@ -1,0 +1,115 @@
+{
+  "schema_version": 1,
+  "kind": "no_gate",
+  "cycle": "122917",
+  "agent": "agent1",
+  "branch": "bench-dev-improved-122917-agent1",
+  "base_sha": "244b6851afc78ab9a9e740371c8a2506985b824a",
+  "decision": "rejected",
+  "passed": false,
+  "reason": "whether a request retired outside the step loop returns its Sequence to the scheduler (`AsyncLLMEngine._fail` and `_abort_all -> _finish` must call `engine.abort_request(seq.seq_id)` the way `_fail_with` already does) or, like HEAD, drops only its bookkeeping and leaves the Sequence resident in `scheduler.running` with its KV `block_table` still charged.",
+  "failure_reasons": [],
+  "tl_approval": "APPROVED:122917-c1",
+  "tl_signoff": "REJECTED",
+  "tl_approved": true,
+  "tl_proposal_id": "122917-c1",
+  "approved_proposal": "122917-c1",
+  "one_variable": "whether a request retired outside the step loop returns its Sequence to the scheduler (`AsyncLLMEngine._fail` and `_abort_all -> _finish` must call `engine.abort_request(seq.seq_id)` the way `_fail_with` already does) or, like HEAD, drops only its bookkeeping and leaves the Sequence resident in `scheduler.running` with its KV `block_table` still charged.",
+  "proposals": {
+    "filed": [
+      "122917-c1",
+      "122917-c2",
+      "122917-c3",
+      "122917-c4",
+      "122917-c5",
+      "122917-c6",
+      "122917-c7",
+      "122917-c8"
+    ],
+    "approved": "122917-c1",
+    "record": "benchmarks/results/gates/122917/proposals_decision.json"
+  },
+  "rounds": 0,
+  "perf_index": 1.0,
+  "b8_tok_s": 78.7643590802359,
+  "b8_basis": "not re-measured. 78.7643590802359 is v011's decode_b8 candidate (row 033005); this cycle changed no engine kernel, no gate code and no golden case.",
+  "metrics": null,
+  "baseline": null,
+  "candidate": null,
+  "config": null,
+  "accuracy": {
+    "passed": null,
+    "exact": null,
+    "total": null,
+    "token_agreement": null,
+    "mode": null,
+    "git_commit": null,
+    "model_sha256": null,
+    "golden_sha256": null,
+    "invalid_token_ids": null
+  },
+  "model": {
+    "path": null,
+    "sha256": null
+  },
+  "timed_path_untouched": true,
+  "test_suite": {
+    "artifact": "benchmarks/results/gates/122917/pytest.json",
+    "passed": 94,
+    "failed": 0,
+    "suite": [
+      "tests/test_async_engine_teardown_release.py",
+      "tests/test_async_engine.py",
+      "tests/test_async_engine_shutdown_window.py",
+      "tests/test_async_request_id_window.py",
+      "tests/test_async_usage_totals_on_abort.py",
+      "tests/test_generate_step_failure_rollback.py",
+      "tests/test_engine_admission_after_exit.py",
+      "tests/test_engine_e2e.py",
+      "tests/test_llm_engine_admission.py",
+      "tests/test_scheduler.py",
+      "tests/test_scheduler_preempt_detach.py",
+      "tests/test_api_server_gather_abort.py"
+    ]
+  },
+  "changed_files": [
+    "mini_vllm/engine/async_engine.py",
+    "tests/test_async_engine_teardown_release.py",
+    "README.md",
+    "docs/CYCLE_RUNBOOK.md",
+    "benchmarks/ledger/122917.json",
+    "benchmarks/results/gates/122917/no_gate.json",
+    "benchmarks/results/gates/122917/proposals.json",
+    "benchmarks/results/gates/122917/proposals_decision.json",
+    "benchmarks/results/gates/122917/pytest.json",
+    "benchmarks/results/gates/122917/timed_path_proof.json",
+    "benchmarks/results/gates/122917/lane_p1.json",
+    "benchmarks/results/gates/122917/lane_p2.json",
+    "benchmarks/results/gates/122917/lane_p3.json",
+    "benchmarks/results/gates/122917/lane_p4.json",
+    "benchmarks/results/gates/122917/lane_p5.json",
+    "benchmarks/results/gates/122917/lane_p6.json",
+    "benchmarks/results/gates/122917/lane_p7.json",
+    "benchmarks/results/gates/122917/lane_p8.json"
+  ],
+  "published": {
+    "final_head": "2682f81ace5eb50132a306443f41d1debd941122",
+    "final_tree": "39e9e0a3c0ae69c9348636957a39b26d6714ad1b",
+    "refs_containing": [
+      "refs/heads/bench-dev-improved-122917-agent1"
+    ],
+    "contract": "run-tree-sha/1"
+  },
+  "note": "no_gate round: a teardown/lifecycle invariant, not a speed lever. Nothing in `benchmarks/results/gates/` derives a tok/s number from this record.",
+  "regenerated_artifacts_by_publish": [
+    "benchmarks/results/GATE_REGISTRY.md",
+    "benchmarks/results/PERF_TREND.md",
+    "benchmarks/results/dashboard/dashboard.json",
+    "benchmarks/results/dashboard/index.html",
+    "benchmarks/results/dashboard/ledger-index.json",
+    "benchmarks/results/dashboard/live-cycles-data.js",
+    "benchmarks/results/dashboard/live.html",
+    "benchmarks/results/figs/perf_trend.svg",
+    "benchmarks/results/gate_registry.json"
+  ]
+}

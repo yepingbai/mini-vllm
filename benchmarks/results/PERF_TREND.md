@@ -7,7 +7,7 @@
 
 - 最近 accepted：`033005`，perf_index **1.100**
 - 累计 accepted 倍数（几何链乘，非端到端）：**2.837×**——11 版逐轮同轮 ABBA 比值连乘，非端到端 A/B；端点实测 2.01×（95% CI 1.90–2.11，gates/204001）
-- accepted / 总轮次：**11 / 1317**
+- accepted / 总轮次：**11 / 1318**
 - 最新 B1：**15.94 tok/s**；B8：**78.76 tok/s**；prefill512 TTFT：**902 ms**
 
 ## perf_index 曲线
@@ -1414,6 +1414,7 @@ TL 批的是 `lane7-030321-row-dependent-decode-panel-count`：把 `mini_vllm/la
 | 1315 | `112847` | 2026-12-17T11:44:53 | rejected | 1.000 | — → — | — → — | — → — | None/None | add_request() accepts a request on an engine whose exit() already deleted model_runner: the first step() charges 3 KV blocks, strands it RUNNING and dies with a bare AttributeError; now refused at the door. No timed path touched. |
 | 1316 | `115119` | 2026-12-17T12:12:19 | rejected | 1.000 | — → — | — → — | — → — | None/None | _finish computed the aborted request's UsageInfo, shipped it to the client and dropped it, so every abort was counted in requests and 0 tokens in stats()/metrics; now billed. No timed path touched. |
 | 1317 | `121459` | 2026-12-17T12:26:11 | rejected | 1.000 | — → — | — → — | — → — | None/None | temperature>0 sampling drew over the full 151936-wide lm_head row, so it could return an id the tokenizer cannot name (decode -> empty string); the draw now masks ids >= token_id_upper_bound, greedy path untouched |
+| 1318 | `122917` | 2026-12-17T12:39:23 | rejected | 1.000 | — → — | — → — | — → — | None/None | teardown-release fix landed (correctness, no perf claim): _fail and _abort_all retired the bookkeeping but never returned the Sequence, so shutdown left running=1 with 63 of 64 KV blocks free and a fatal step left 62 of 64; red-first 2 failed on base, 2 passed after, 12-file neighbourhood 94 passed. |
 
 ## 读图规则
 

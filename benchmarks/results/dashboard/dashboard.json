@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-17T12:26:17+0800",
+ "generated_at": "2026-12-17T12:39:28+0800",
  "git": {
-  "branch": "bench-dev-improved-121459-agent1",
-  "head_sha": "c28c37a1",
-  "head_subject": "fix(sampling): bound the temperature>0 draw to the addressable vocabulary"
+  "branch": "bench-dev-improved-122917-agent1",
+  "head_sha": "2682f81a",
+  "head_subject": "fix(async): release the Sequence on the non-step-loop teardown paths"
  },
  "summary": {
-  "cycles": 1317,
+  "cycles": 1318,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 1.0995477010754384,
@@ -15815,6 +15815,18 @@
    "n": 1317,
    "run_id": "121459",
    "created_at": "2026-12-17T12:26:11+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 1318,
+   "run_id": "122917",
+   "created_at": "2026-12-17T12:39:23+0800",
    "decision": "rejected",
    "perf_index": 1.0,
    "cumulative": 2.8371683108159402,

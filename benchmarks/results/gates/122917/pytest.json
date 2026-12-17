@@ -1,0 +1,39 @@
+{
+ "passed": 94,
+ "failed": 0,
+ "errors": 0,
+ "skipped": 0,
+ "raw": "94 passed in 6.65s",
+ "summary": "94 passed in 6.65s",
+ "command": "python3 -m pytest -q -p no:cacheprovider tests/test_async_engine_teardown_release.py tests/test_async_engine.py tests/test_async_engine_shutdown_window.py tests/test_async_request_id_window.py tests/test_async_usage_totals_on_abort.py tests/test_generate_step_failure_rollback.py tests/test_engine_admission_after_exit.py tests/test_engine_e2e.py tests/test_llm_engine_admission.py tests/test_scheduler.py tests/test_scheduler_preempt_detach.py tests/test_api_server_gather_abort.py",
+ "suite": [
+  "tests/test_async_engine_teardown_release.py",
+  "tests/test_async_engine.py",
+  "tests/test_async_engine_shutdown_window.py",
+  "tests/test_async_request_id_window.py",
+  "tests/test_async_usage_totals_on_abort.py",
+  "tests/test_generate_step_failure_rollback.py",
+  "tests/test_engine_admission_after_exit.py",
+  "tests/test_engine_e2e.py",
+  "tests/test_llm_engine_admission.py",
+  "tests/test_scheduler.py",
+  "tests/test_scheduler_preempt_detach.py",
+  "tests/test_api_server_gather_abort.py"
+ ],
+ "collected_repo_wide": 5315,
+ "red_first": {
+  "base": "244b6851afc78ab9a9e740371c8a2506985b824a",
+  "run": "the new test file copied into the clean base tree and nothing else: `2 failed in 0.70s`, both at `assert len(scheduler.running) == 0` -- `shutdown left 1 sequence(s) running` and `a fatal step left 1 sequence(s) running`. The failing assertion is the first of four in `assert_pool_restored`, so the KV-block assertion behind it never had to run to show the leak.",
+  "after": "new file on the patched tree: `2 passed in 0.27s`; the twelve-file set in `command` above: `94 passed in 6.65s`.",
+  "why_it_mattered": "`_fail_with` returns the Sequence and `_fail`/`_abort_all` did not, so every request retired outside the step loop kept its `block_table` charged for the life of the process. Measured on the base: `63 free of 64` (shutdown) and `62 free of 64, running=1` (fatal), with `scheduler.is_finished()` false afterwards."
+ },
+ "note": "`-p no:cacheprovider` used. The whole suite (~24 minutes on this host) was not run this round; the twelve files above cover the async facade's lifecycle (teardown, shutdown window, request-id window, abort billing), the engine-level rollback and admission paths, the scheduler's own abort/preempt bookkeeping, and the server-side gather abort. Collected count moved 5313 -> 5315, so both README copies were bumped in the same commit (A119 exact equality on README.md:252).",
+ "published": {
+  "final_head": "2682f81ace5eb50132a306443f41d1debd941122",
+  "final_tree": "39e9e0a3c0ae69c9348636957a39b26d6714ad1b",
+  "refs_containing": [
+   "refs/heads/bench-dev-improved-122917-agent1"
+  ],
+  "contract": "run-tree-sha/1"
+ }
+}

@@ -46296,3 +46296,36 @@ if isinstance(self.dtype, str) and self.dtype.lower() == "auto":
 2. 本轮台账行在**本轮**扫描里会读成 `1 not classifiable`（它自己还没被跟踪），下一轮应当归零进 covered 一侧——和 §7.479 … §7.485 同形。
 3. 若有人日后把 `masked_fill` 挪到 `if bool(greedy.all())` 之前，红应该出现在「贪心支路逐位不变」那条（本轮的第三条用例：`T=0.0` 且 `vocab_size=6` 时仍返回 argmax 的 9）。
 4. 若下一轮批 y7，红应该出现在「shutdown 之后 `num_free_kvcache_blocks == num_kvcache_blocks`」上（今天读到 62/64），而不是任何吞吐数字上。
+
+
+### 7.487 122917：退役路径也要把 Sequence 还给调度器（`_fail_with` 早就这么做了）
+
+**这一轮的变量**：`AsyncLLMEngine` 的两条**不在 step 循环里**的退役路径，是否把请求的 `Sequence` 交还调度器 —— 也就是像 `_fail_with`（`mini_vllm/engine/async_engine.py:164` 调 `engine.abort_request(seq.seq_id)`）那样还回 `scheduler.running/waiting` 并释放 `block_table` —— 还是像 HEAD 那样只关账（detokenizer、totals、`_requests` 的占用）而把 Sequence 留在 `running` 里。修法是一个新 helper `_release_seq` 加两处调用：`_fail`（fatal 路径，经 `_fail_pending` 进来）与 `_abort_all -> _finish`（shutdown 路径）。`LLMEngine.abort_request -> Scheduler.abort` 幂等（`scheduler.py:79-88` 里 `queue.remove` 包在 `try/except ValueError` 中、`block_table` 为空时直接跳过），所以对已经 `postprocess` 退役过的 Sequence 再调一次是 no-op。
+
+**为什么是它**：债务队列第一位，而且它与设计无关、是契约漏洞 —— 同一个类里 `_fail_with` 已经这么做了，另外两条路径漏了。`llm_engine.py` 里根本没有 `_finish`/`_fail`（上一轮把位置记错了，本轮 lane 1 用 grep 纠正），漏点全在 `async_engine.py`。实测（base `244b6851`，CPU `tiny_model`，64 个 block）：干净 shutdown 之后 `running=1`、`63 free of 64`、`scheduler.is_finished()` 为假；在 `model_runner.call` 处制造 fatal 之后 `running=1`、`62 free of 64`、`waiting=0` —— 正是上一轮记下的那个读数。
+
+**红在哪**：新文件 `tests/test_async_engine_teardown_release.py`（两条用例，纯 CPU，复用 `tiny_model` fixture，不需要 CUDA）只放进干净基线跑，`2 failed in 0.70s`，两条都停在 `assert len(scheduler.running) == 0`（`shutdown left 1 sequence(s) running` / `a fatal step left 1 sequence(s) running`）；断言是 `assert_pool_restored` 的第一条，所以后面的 KV 块断言当时还没轮到执行。补上之后同一个文件 `2 passed in 0.27s`，十二文件邻域（async 生命周期 5 个面 + 引擎回滚/准入 + 调度器 abort/preempt 记账 + server 侧 gather abort）`94 passed in 6.65s`。
+
+**损害的形状**：两个 lane 把它拆清楚了，结论是**永久容量损失**，不是悬垂 block。block 只在 `block_manager.py:114-115` 从 free 队列里取出、只在 `:138` 放回，而放回要求 `ref_count` 降到 0（`:182-189`）；泄漏的 Sequence 永远走不到 `deallocate`，所以它的 block 再也不会被分配给新请求，也就不存在「复用旧 KV 造成数据损坏」这条路。可观测症状因此不是「No free blocks」（全树没有这个字符串），而是 `stats()` 说谎加上下一次 `LLMEngine.generate` 报 `generate() requires an idle engine`（`llm_engine.py:200-205`）而不是 `engine has been shut down`。按门禁几何计价（block 32 token、256 个 block、每 block 7,340,032 B）：一个 512 token 的泄漏请求钉住 16 个 block、112 MiB，占池 1,792 MiB 的 6.25%；打到 2048 上限是 64 个 block、448 MiB。门禁单次要泄漏满 256 块才会耗尽，所以它不是一个会在 12 条 prompt 里自己暴露的 bug —— 这也正是它值得作为治理项落地、而不该等某个测试偶发失败的原因。
+
+**代价**：每个退役请求一次幂等扫描（最多两个 deque），且只在 shutdown 或 fatal 上发生。`benchmarks/bench_gate.py` 直接驱动 `LLMEngine.add_request` + `LLMEngine.step`，从不构造 `AsyncLLMEngine`，所以三个门禁 case 都执行不到 `_fail`/`_abort_all`/`_release_seq`；模块仍由 `mini_vllm/__init__.py` 导入，但改动没有增加模块级代码（只是已定义类上多一个方法对象），导入开销与指令流不变。
+
+**没有跑门禁**：这不是性能轮。`no_gate.json` 记 `rejected`、`perf_index` 1.0、`acc` 空、B8 沿用 v011 的冻结值 78.76；台账行 #1318 是 `rejected`，版本仍是 v011（11 个快照）。README 的收集数同期 5313 → 5315，两处副本一起改（`README.md:252` 的 `个测试` 是 A119 精确相等的对象，`:284` 是无看管副本，同步成 520 个模块 / 5,315 个用例）。
+
+**八个提案的去向**（原样落在 `benchmarks/results/gates/122917/lane_p1.json` … `lane_p8.json`，`lane` 字段在转录时归一成序号，角色文字留在各自 hypothesis 里）：
+
+- 本轮 c1：退役路径释放 Sequence。两行、红先绿后，损害在 base 上实测（63/64 与 62/64），计时段为空集。
+- c2 是 NO-PROPOSAL：它回答的是「泄漏会怎样」。结论是永久少块、不会悬垂复用（free 队列只有 `:114-115` 取、`:138` 还，`:182-189` 的 `assert ref_count == 0` 对泄漏块永不触发），并顺手纠正上一轮记错的文件名。
+- c3 是 NO-PROPOSAL：linear 四个受门禁约束的断言全覆盖（rows=1/8 的 `torch.equal`、rows=5/6/7 的 1e-3 上界、rows=512 直落、强制 4-panel），实读最差残差 1.45e-4，构造不出红；并确认上一轮的采样掩码没有改 head 宽度（仍是 151936）。
+- c4 是 PROPOSED 但不本轮：它给出泄漏的字节账（每 block 7,340,032 B、512 token 请求 112 MiB、池里没有预留），另报一个 CUDA-only 的账缺口 —— `allocate_kv_cache` 的 CUDA 自动定容分支（`model_runner.py:245-255`）没有把 mirror 计入预算，而 CPU 分支在 `:274` 计了。CPU 门禁够不到那条路径，是另一个变量。
+- c5 是 NO-PROPOSAL：把 `sampler.py` 里剩下四个宽区间 id 站点逐个查过（退化行回退、`_first_admissible_token`、repetition scatter、`prepare_bans`），在冻结的 fp32 贪心门禁上均不可达，上一轮的裁剪范围对被测路径是完整的。
+- c6 拒（立案，不本轮）：`docs/RELEASE_STANDARD.md:211` 的功效表把 8 轮列抄进两列，14 格里 2 格与 `gates/065005/gate_resolution.json` 不符（`0.003` vs `0.0186`、`0.000` 在归档里无来源），4 轮空门禁通过率被低报约 6 倍；八个字符的 docs-only 修复，但同一轮已经花掉唯一变量。
+- c7 拒（立案，不本轮）：A119 的正则要字面后缀 `个测试`，所以结构上看不见 `README.md:284` 的另外两条声明（`个 test_*.py`、`个用例`）—— 盲区在后缀，不是漏了行号。`/tmp` 副本的变异实验显示今天第二份副本可以静默漂移、打补丁后两份都被抓住。本轮为收集数手动同步了两处，结构性修复是 checker 改动。
+- c8 拒（立案，不本轮）：A317 原样信任记录里自述的 publish 重写集合（`check_evidence.py` 的 `skip = set(regenerated)`），而 `prelease_publish.py` 只重写 dashboard/figs/versions 三前缀加三个具名文件，于是 902 条豁免里 163 条不是投影，其中 `gates/211602/pytest.json` 被伪豁免掉。真红，但要跨脚本常量测试，且会改动历史行的 WARN 文本。
+
+#### F. 可证伪的预测
+
+1. 下一轮扫描时 `122917` 不应出现在 A317 的名单里（18 条 `changed_files` 覆盖 13 份产物 + 台账 + runbook + 两个源码/测试路径 + README；九个投影由记录自述）。
+2. 本轮台账行在**本轮**扫描里会读成 `1 not classifiable`（它自己还没被跟踪），下一轮应当归零进 covered 一侧——和 §7.479 … §7.486 同形。
+3. 若有人日后把 `_release_seq` 从 `_fail` 或 `_abort_all` 任一处删掉，红应该出现在 `tests/test_async_engine_teardown_release.py` 的 `assert len(scheduler.running) == 0` 上（今天 base 读到 1），而不是任何吞吐数字上。
+4. 若下一轮批 c6，红应该出现在 `RELEASE_STANDARD.md:211` 的 `0.003` / `0.000` 两个格子上（归档 `0.0186` / `0.003`），而不需要任何门禁运行。
