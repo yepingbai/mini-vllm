@@ -47767,3 +47767,13 @@ red_first_publish_ownership + no_gate + pytest）、`benchmarks/ledger/060531.js
 
 归档的 `pytest.json` 里 `new_tests` 指向 5 条只有分支才有的测试名，
 与 023039 的 `A57` 同类，属 advisory；本轮在分支树上实测 `RESULT: PASS`、`ERRORS: 0`。
+
+记录提交（`e4aa3eda`）之后，在**最终树上**复跑上一趟红的两个归档模块：
+
+```
+python -m pytest tests/test_check_evidence_ledger.py tests/test_check_evidence_scan_scope.py -q -p no:cacheprovider
+  -> 66 passed in 1065.74s (0:17:45)
+```
+
+`A6/A7` 要求的两条 cited 路径（`benchmarks/ledger/060531.json`、`pytest.json`）
+随发布一起落到树上之后，归档侧与记录自洽这件事从推断变成实测：66 条全绿、零失败。
