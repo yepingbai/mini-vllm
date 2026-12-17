@@ -45934,3 +45934,67 @@ if not any(name.startswith("benchmarks/results/gates/<run_id>/") for name in nam
 本轮自己的记录因此从 18 条改成 **28** 条：把那 9 条投影直接写进 `changed_files`（最省事，也最不容易被读错）。验证点回到下一轮：`091920` 不应出现在 A317 里，而 `085005` 的那条会像 `083433`、`084039` 一样留在档案里。
 
 顺带一条方法论：这条债的「下一轮验证」是**可证伪**的，而且第一次就跑红了。把预测写进 runbook 的价值就在这儿——不然「规则写了」很容易被当成「规则生效了」。
+
+### 7.478 周期 093047：豁免读的是记录自己，那就让写的人来写
+
+本轮没有性能变量。上一轮把规则写对了一半：`changed_files` 要写这一轮运出什么，发布器重写的投影要么列进去、要么写进记录自己的 `regenerated_artifacts_by_publish`。后半句是**可执行的形状**，但没人执行——因为这个字段由**谁**写，从来没定过。结果只剩一种走法：手抄。`085005` 抄了 16 条、被判缺 9 条；`091920` 抄了 28 条、没被判——同一份规则，两种结局，差别只在有没有人记得那 9 个路径。
+
+#### A. 豁免的来源是记录，不是常识
+
+读 `scripts/check_evidence.py:19963`：`regenerated = body.get("regenerated_artifacts_by_publish")`。`body` 是**这一轮自己的 gate record**。所以「发布器会重写它们」这件事，在扫描器眼里不成立——成立的只有「这份记录声明了它们」。一个不声明字段的轮次不是「运气不好」，是它在扫描器眼里**没有任何豁免**。
+
+这条读法本身是对的：只有记录能为自己担保。错的是把它当成「操作员该记得的事」。发布会话（`prelease_publish.py`）在 1-4 步里刚刚重写过那些文件，它是**唯一知道答案的一方**，却把答案留给了手抄。
+
+#### B. 修法：渲染完之后，由写的人写
+
+`prelease_publish.py` 新增 `stamp_regenerated_artifacts(run_id)`，在 **1-4 步渲染完之后**（新增的 4-bis 段）把当前 `git status` 里的脏投影写进这一轮的记录：
+
+```python
+PUBLICATION_PROJECTION_PREFIXES = ("benchmarks/results/dashboard/",
+                                   "benchmarks/results/figs/",
+                                   "benchmarks/results/versions/")
+PUBLICATION_PROJECTION_FILES = ("benchmarks/results/GATE_REGISTRY.md",
+                                "benchmarks/results/PERF_TREND.md",
+                                "benchmarks/results/gate_registry.json")
+```
+
+三个前缀加三个文件，刻意**窄于** `is_derived_artifact`：后者还包含 `benchmarks/ledger/` 和这一轮自己的 `gates/<run_id>/`，而那两样正是记录**必须自己声明**的东西——把豁免名单放宽到它们，等于让记录替自己免罪。
+
+位置是这条修法的一半。第一版戳在 step 0g（`stamp_run_tree` 旁边，认证树的那个位置），看起来「同一批 git 读取放一起」很自然，实际是错的：0g 跑在 1-4 步**之前**，那时投影还是上一次发布的树。戳在渲染之后，名单才是「这次发布写了什么」，而不是「上次发布写了什么」。
+
+第三条边界：**记录读不出来就报告，不中止**。`A317` 是 WARN 臂，为一个建议性字段让一次发布失败是本末倒置；返回 `(paths, why)`，`why` 非空就打印一行。
+
+#### C. 这一轮的红在哪
+
+`git worktree` 在基线上挂一棵树，把新测试文件拷进去跑：`6 failed in 0.56s`，六条全是 `AttributeError`——`is_projection` 与 `stamp_regenerated_artifacts` 在改动前都不存在。老实说这是「新函数没有」的红，行为上的红仍然在档案里（`085005` 的 9 条）。
+
+值得记的是**两条用例在这一轮自己身上红了两次**，而两次都是真缺陷：
+
+1. 第一版 `stamp_regenerated_artifacts` 把 `gates_dir` 当成了运行目录本身而不是它的父目录，于是每次调用都报 `has no gate record to stamp`。写记录的测试一跑就红——只读测试永远看不见这个。
+2. 第一次真发布打印 `8 projection(s)`，而树的脏投影是 **9** 条。原因：`git()` 会对整个 stdout 做 `strip()`，第一条 porcelain 行因此丢掉了前导空格（` M path` 变 `M path`），解析器把它当成畸形行跳过。丢的那条恰好是 `GATE_REGISTRY.md`——**第一次出现在 `git status` 里的那条**。于是这一轮本来会出现「声明投影的轮次自己被判投影没声明」。修法是按路径字符而不是计数来钉：多一条用例专门喂「前导空格被 strip 的第一行」，同时钉住真正的 staged 行（`M  path`）不能被同一条修复弄坏。
+
+落地树上跑新文件加三个既有发布器文件：`73 passed in 26.47s`；整个 `tests/test_prelease*.py` 是 `198 passed in 35.43s`。
+
+七条用例把收集数从 5281 推到 **5288**，`README.md` 同轮跟进（A119 是精确等式棘轮，本轮 y5 记第四次被踩）。
+
+#### D. 扫描账：575，与上一轮同数，但名单的形状变了
+
+`ERRORS: 0 (0 baselined, 0 new); WARNINGS: 575`——与 `091920` 那次同数。`changed-files-coverage` 一行说的是：`133 record(s) enrolled, 101 covered, 31 under-declared, 1 not classifiable`。
+
+那个 `1` 就是 `093047`：扫描读得到磁盘上的 `gates/093047/`（它带着发布器盖的 `published` 块，所以**入册**），但 `benchmarks/ledger/093047.json` 此刻还没提交，`A317` 用 `git log` 找这条记录的锚点找不到，于是判不了——这是「未提交所以不可分类」，不是「声明错了」。
+
+能判的那一半给了两个读数：`091920`（手抄 28 条的那轮）**不在** `A317` 名单里，而 `083433`/`084039`/`085005` 那 10 条契约前的行仍然在。也就是说这条臂的两个方向都对：手抄也能通过，缺声明就会被指名。
+
+#### E. 这条债修完之后
+
+`changed_files` 这一支现在是三件齐的：规则（§10.1，两轮前）、声明（`085005` 的 16 条与 `091920` 的 28 条，一轮前）、执行（上一轮的记账器拒收 + 这一轮的发布器自声明）。手抄还可以继续，但它不再是唯一的路。
+
+最近的缺口仍是 **y4**：`landed.commit` 记的是 cycle 分支的 sha，合入时被 cherry-pick，读 `prerelease` 的人打不开它，而 A56 读的是 cycle 分支的树，永远不响。它和 `changed_files` 是同一个形状——**写行时那个对象还不存在**——但 `changed_files` 可以预先声明，sha 不行，只能记映射。
+
+`A119` 的棘轮第四次被踩（5281 -> 5288）；`A183` 的字符串洗白（y2）与页级作用域（y3）仍在册，`A113` 的字段加宽（y8）仍卡在反例约定上。
+
+#### F. 一条可证伪的预测
+
+下一轮扫描时，`093047` 应当出现在 `changed-files-coverage` 的 **covered** 一侧，并且**不**出现在 `A317` 名单里——它的记录声明了 18 条自写路径，发布器替它声明了 9 条投影，`18 + 9` 应当覆盖 `97df37f9..<产物提交>` 的整个区间。
+
+如果它反而出现在 `A317` 里，那说明戳的名单和实际运出的投影之间还有第三种差集（比如某个投影在戳之后才被写，或者某个被戳的路径这一轮并没有真的变），而不是「手抄漏了」。这条预测的价值就在这儿：它把「谁声明」这个变量钉在一个下一轮必然发生的读数上。

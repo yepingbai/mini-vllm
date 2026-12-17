@@ -1,0 +1,24 @@
+{
+  "id": "093047-y3",
+  "lane": "y3-a183-page-scoping",
+  "verdict": "DEFERRED (quantified)",
+  "hypothesis": "Scoping A183 to the current page first puts 116 of the 119 unbacked decimals out of scope, so the arm can be made honest without rewriting history.",
+  "single_variable": "Whether A183 judges a decimal against its own section or the whole archive.",
+  "files": [
+    "scripts/check_evidence.py"
+  ],
+  "expected_effect": "A live section cannot borrow a witness from a frozen one.",
+  "risk": "Medium: a page-level skip is easy to widen by accident; it needs a section-index convention.",
+  "test_plan": "Not proposed: the section index is the prerequisite, and y2 prices the same channel.",
+  "ceiling_estimate": "perf_index_max 1.000.",
+  "measurements": {
+    "in_scope_after_scoping": 3
+  },
+  "evidence": [
+    "085005 y3 measurement",
+    "091920 y3 measurement"
+  ],
+  "patch_sketch": "n/a (deferred).",
+  "red_first": "n/a (deferred).",
+  "transcribed": false
+}
