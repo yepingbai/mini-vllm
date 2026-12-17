@@ -174,6 +174,22 @@ class LLMEngine:
         use_tqdm: bool = True,
     ) -> list[dict]:
         """Batch generation, mirroring ``nanovllm.LLM.generate``'s result shape."""
+        # ``generate`` drives the whole scheduler, so it must own it: the step
+        # loop indexes a per-call detokenizer table by ``seq.seq_id`` (:242) for
+        # every output and the failure rollback aborts every resident sequence
+        # (:269).  A sequence admitted through ``add_request``/``step`` -- the
+        # loop ``AsyncLLMEngine`` and both benchmark harnesses drive -- is
+        # therefore co-stepped, killed at the detokenizer lookup with a bare
+        # ``KeyError`` and retired with ``finish_reason='abort'`` (measured: a
+        # ``max_tokens=8`` request came back after 1 token).  Refuse at the door
+        # instead of adopting work this call cannot account for; the sequence's
+        # owner keeps stepping it.
+        if not self.scheduler.is_finished():
+            raise RuntimeError(
+                "generate() requires an idle engine: the scheduler still holds "
+                f"{len(self.scheduler.waiting) + len(self.scheduler.running)} "
+                "request(s) admitted elsewhere; finish or abort them first"
+            )
         if sampling_params is None:
             sampling_params = SamplingParams()
         if not isinstance(sampling_params, list):
