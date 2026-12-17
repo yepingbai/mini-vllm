@@ -368,12 +368,12 @@ TL 回执：`SIGNED:<proposal_id>`。缺签名不 merge。
 
 表里没有第四种收尾，但 `record_ledger.py:326` 的 `--decision` 还留着一个取值 `skipped`
 （`check_release_state.py:42` 的 `DECISIONS` 照收，`tests/test_dashboard.py:39` 也把它当合法值断言）。
-归档里 818 行没有一行用它（`grep -l '"decision": "skipped"' benchmarks/ledger/*.json` 零命中），
+写这条时（`5c03d9ba`）归档 818 行没有一行用它（`grep -l '"decision": "skipped"' benchmarks/ledger/*.json` 零命中），
 上表三行也不给它任何收尾语义：锁被占用时本轮连行都不写（`CYCLE_RUNBOOK.md:33`），
 所以"跳过"在簿记层根本没有对应物。写 `skipped` 只会留下一行既不被本节解释、
 `A52` 也对不上的记录——要留痕就按上表的 `rejected` / `timeout` 走。
 
-这条失配在归档里不是五行，而是十八行——判据就是 `A52-ledger-artifact-decision` 的 WARN 行，按 run id 数一遍即可重算（`python scripts/check_evidence.py | grep -c A52-ledger-artifact-decision` 今天是 18）；下面两组 id 加起来必须正好等于这个数，多出来的行只能是新增的 timebox 轮：
+这条失配在归档里不是五行，而是十八行——判据就是 `A52-ledger-artifact-decision` 的 WARN 行，按 run id 数一遍即可重算（`python scripts/check_evidence.py | grep -c A52-ledger-artifact-decision`，`5c03d9ba` 那一轮是 18，此后随归档增长）；下面两组 id 加起来必须正好等于这个数，多出来的行只能是新增的 timebox 轮：
 
 - 行的 `decision` 为 `timeout`、产物写 `rejected`：`015003`、`025204`、`040005`、`075806`、`092025`、`092522`、`100430`、`102101`、`121100`、`122004-r2`、`123004`、`130001-r2`、`164622`、`200137`、`212002-r2`（15 行，其中 `040005` 的产物连 `failure_reasons` 都缺，`A52` 照旧按动词对不上报出来）；
 - 行的 `decision` 为 `inconclusive`、产物写 `rejected`：`000002`、`234625`、`235159`（3 行）。`inconclusive` 是上表三行之外的历史词汇，`B1-verdict` 的动词表同样没有它，所以这 3 行与 `timeout` 行是同一类失配，只是当年把“没测出来”写成了第四个词；剩下 6 行 `inconclusive` 分两种，`A52` 对它们都无话可说：`010008`、`015004`、`023005`、`025005` 四行的 `gate_artifact` 是 `null`（不引用任何产物），`022341`、`023149` 两行引用的 `benchmarks/results/gates/<run>/comparison.json` 确实存在，但那种产物里没有 `decision` 字段（只有布尔的 `passed`），而 `A52` 正是两边都得是字符串才比较（`scripts/check_evidence.py:5504` 读 `art.get("decision")`，`:5505` 任一侧不是字符串就跳过）。
@@ -427,7 +427,7 @@ python benchmarks/make_report.py
 - 若回退：`git revert` 发布 merge commit，**不** force push；
 - 发布簿记：本仓库**没有** `benchmarks/results/RELEASE_NOTES.md`——写这条时是 748 轮循环
   （`PERF_TREND.md` 的 #748 行 `184002-r2`）、11 个版本，没有一个版本有过这个文件；
-  今天数 `benchmarks/ledger/*.json` 是 772 轮、版本仍是 11 个，`git log --all --
+  写这条时（`1ec28a13`）数 `benchmarks/ledger/*.json` 是 772 轮、版本仍是 11 个，`git log --all --
   benchmarks/results/RELEASE_NOTES.md` 依然为空，所以这一条
   不再指向它（此前它指向一个从未被创建的文件，`A110` 还专门为它开了豁免）。发布后真正要更新的
   产物由 `prelease_publish.py` 重写：`results/gate_registry.{json,md}`、`PERF_TREND.md` 与
@@ -482,9 +482,9 @@ artifact 的判定正则只认 `passed` / `rejected`（`scripts/check_evidence.p
 `approved` 出现在 `filed` 里，且等于同轮 ledger 行的 `proposal_id`；`A18`（`:2200-2235`）则把 `filed` 当成
 提案集合去和裁决记录比对。写成计数（`{"approved": 1, "filed": 8}`）两条都会把这一轮当旧格式跳过——
 归档里的分布正是这样，而它每轮都在变，所以这里给量与口径、不给一个会过期的快照：
-按 `benchmarks/results/gates/*/gate.json` 与 `*/no_gate.json` 计（今天 744 份），`proposals.approved`
+按 `benchmarks/results/gates/*/gate.json` 与 `*/no_gate.json` 计（写这条时 `7348e3e1` 是 744 份），`proposals.approved`
 是字符串的 254 份、是计数的 196 份、整块缺失的 294 份——三类相加等于总数。结论不随这些数字变：
-后两类（今天合计 490 份）的“产物承认哪份提案”从未被 `A108` 校验过。口径就是这三个判定，
+后两类（写这条时合计 490 份）的“产物承认哪份提案”从未被 `A108` 校验过。口径就是这三个判定，
 `approved` 是 `str` 记字符串、`proposals` 是 `dict` 但 `approved` 不是 `str` 记计数、`proposals`
 不是 `dict` 记缺失；重算时只数这两个文件名，不要把同目录的 `proposals_decision.json` 算进去。
 
