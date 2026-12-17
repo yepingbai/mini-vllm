@@ -1,0 +1,29 @@
+{
+ "id": "233808-p4",
+ "lane": "Memory / allocation",
+ "verdict": "NO-PROPOSAL",
+ "hypothesis": "The decode step allocates and frees a run of small tensors every step; if the whole per-step allocation block were removed (buffers reused, KV pre-faulted, pages huge) the step would get cheaper by more than the cost of the allocator calls themselves.",
+ "single_variable": "Whether the per-step allocation/residency block can be removed from the timed path -- one variable, no kernel or numerics change.",
+ "files": [],
+ "expected_effect": "None reachable. The entire per-step alloc block is 0.54/0.55 ms of 63.4455/101.57 ms, i.e. an index of 1.00469; prefill buffer reuse is 1.0086; KV pre-faulting 1.0014; transparent huge pages 1.0103 after de-biasing. All four are below the 4-round MDE 1.0423 by an order of magnitude.",
+ "risk": "n/a -- no patch proposed. The lane also re-read the archived alloc-churn attempt (ledger/045003), which was implemented and measured at 0.9186, i.e. it made the box slower -- the strongest evidence that this lane is closed rather than merely unpromising.",
+ "test_plan": "Attribute the per-step allocation cost in situ (allocator call count, bytes, wall time inside one step, 400 steps, median of 5 reps), then price each candidate separately so the numbers cannot be added up into a fantasy: delete-all, prefill buffer reuse, KV pre-fault, THP. Each is converted into a per-case index against the frozen step times.",
+ "ceiling_estimate": "1.00469 delete-all / 1.0086 prefill reuse / 1.0014 KV prefault / 1.0103 THP de-biased. Product with the other limbs unchanged is well under 1.01; the bar is 1.0927 on a single case.",
+ "measurements": {
+  "per_step_alloc_block_ms": "0.54 (b1) / 0.55 (b8)",
+  "delete_all_index": 1.00469,
+  "prefill_buffer_reuse_index": 1.0086,
+  "kv_prefault_index": 1.0014,
+  "thp_index_debiased": 1.0103,
+  "archived_alloc_churn_attempt": "benchmarks/ledger/045003.json measured 0.9186 -- implemented, and slower",
+  "probe": "/data/home/lucasbai/dsh_output/233808/ (allocator attribution, repo untouched)"
+ },
+ "evidence": [
+  "benchmarks/ledger/045003.json - the alloc-churn attempt this lane re-read; measured 0.9186",
+  "benchmarks/results/gates/233808/proposals_decision.json - the TL rejected p4 against these ceilings",
+  "docs/RELEASE_STANDARD.md - the bar these ceilings cannot approach"
+ ],
+ "patch_sketch": "none -- a lane that proposes no patch and states why",
+ "red_first": "n/a: no code change proposed; the attribution probe is read-only.",
+ "transcribed": false
+}

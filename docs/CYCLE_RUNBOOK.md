@@ -47202,3 +47202,126 @@ readme-test-count: 3 test-count claim(s) in README.md, 3 matching the collected 
 一次值得记下的顺序细节：`prelease_publish.py` 自己会给 `proposals_decision.json` 补齐 A169 那组重复的判定字段
 （`kind`/`decision`/`passed`/`perf_index`/`b8_tok_s`/`approved_proposal`/`main_touched`/`failure_reasons`/`proposals`），
 所以本轮手写时加不加它都不影响发布，但**先手写**能让 A169 的两份拷贝真的被比对一次，而不是因为两边都是 null 而空过。
+
+### 7.500 233808：发布脚本里最后一个「写完才说不」的拒绝被挪到第一次写之前
+
+本轮和上一轮同形：八条只读车道先各自把上界说完，全部低于 4 轮 MDE 1.0423，唯一看似够线的那条
+（p3，1.0324）是**两个旋钮**（body P8→P32 与 head P4→P8），而 body-only 只有 1.0193、**单独过不去**。
+于是本轮取了唯一一个不依赖仪器的变量：让「老周期没冻结」这条拒绝在 0g 打戳与 step 1 花掉一个 vNNN
+**之前**发生。
+
+| 车道 | 上界 | 说明 |
+| --- | --- | --- |
+| p1 调度/批处理 | 1.0081（b1）/ 1.0044（b8） | host 侧步内尾巴 0.504 ms/步，**删掉 100%** 的全部价值；k-token 摊薄 1.0003（3-gram 自重复 10.1% ⇒ k_eff≤1.09） |
+| p2 KV cache | 1.0276 乐观 / 1.0054 忠于 profiler | 乐观读数正好落在已关门 №1 的 1.0278 残值上；GQA→expand、连续性、run-slice-assign 三个探针各自证伪 |
+| p3 GEMM/linear | 1.0280–1.0343（点 1.0324） | 两旋钮；body-only 1.0193 **FAIL**；`_panel_plan` 不读 `rows`（`linear.py:50-65`），要改缓存键 `:109` 否则是脏计划缺陷 |
+| p4 内存/分配 | 1.00469 | 整块 per-step 分配 0.54/0.55 ms；prefill 复用 1.0086、KV 预触 1.0014、THP 去偏 1.0103；归档的分配改动实测 **0.9186**（更慢） |
+| p5 token 宿主路径 | 1.00390 | detokenizer **根本不在** `step()` 里；logits→token 全删 1.00390，全部非模型宿主 1.00587 |
+| p6 基准方法学 | 0.000 | 合法 harness 杠杆为零；门禁中位 226.3 s、窗口内仅 48.3%；71 个归档门禁里 7 个 ≥1.03，**全部**只被 CV 杀掉 |
+| p7 正确性/证书 | 1.0013 | 死代码级单序列 prefill mirror 写；真正的产出是一条覆盖漏洞（见 §7.500.3） |
+| p8 发布工具 | 1.0（parity） | 本轮唯一被批准的单变量（见下） |
+
+#### 7.500.1 被批准的那个变量：拒绝的**位置**，不是拒绝本身
+
+`scripts/prelease_publish.py` 早就会拒绝「一个已接受的周期没有不可变 `versions/vNNN` 快照」——
+但它在 **step 1.5** 才问（`:1787` 求值、`:1932-1943` 拒绝），而那时已经是：
+0g 给本轮门禁记录打了戳（`stamp_run_tree` `:1755`）、step 1 花掉了一个不可变版本号（`--latest` `:1779`）、
+注册表（`:1812`）、`PERF_TREND.md`（`:1824`）、两块看板（`:1839`/`:1841`）都被重写、
+`regenerated_artifacts_by_publish` 也已被盖章（`:1853`）。在这里拒绝，等于留下一次「它声明做过、
+却拒绝去做」的发布痕迹，而版本号给不回来。0c / 0d / 0d-bis / 0d-ter / 0e 五条同形拒绝**早已**被挪到
+第一次写之前，只有这一条漏了。
+
+补丁：在 0f（记录必须指向一棵可检出的树）之前插入 `0e-bis`，用 `if not args.check:` 守卫，
+命中就逐条打 `stale: <path>` 并 `return 1`；step 1.5 的兜底保留**它自己那份不减一**的求值。
+
+#### 7.500.2 真正让这个补丁难写的不是位置，是**减一**
+
+step 1 用 `version_snapshot.py --latest` 冻结的恰好是 `pending[-1]`（`version_snapshot.py:862-864`）。
+所以「在冻结**之前**问缺哪些快照」如果照抄无参调用，就会把**每一次**还有东西可冻结的发布都拒绝掉——
+也就是每一个 accepted 轮次。这不是理论风险，它是这个补丁的第一个写法。
+
+于是 `unfrozen_bundles()` 新增 `except_newest: bool = False`，在非 `BundleError` 分支里
+`created = created[:-1]`。**`BundleError` 分支绝不切片**：那是「档案坏了」的一条合成记录，
+不是「待冻结的周期」，减一会把它吞掉，退化成今天这个「写完才拒绝」。
+
+副作用：四个相邻测试套件用零参 lambda 打桩 `unfrozen_bundles`，helper 长出可选关键字参数后它们
+全部 `TypeError`。改法是把桩写成 `lambda *a, **k: []`（四个文件各一行，行为不变），
+而不是在 helper 里 `try/except TypeError` —— 后者会让「桩吞掉参数」变成生产代码的习惯。
+
+#### 7.500.3 三条留给下一轮的债（按优先级）
+
+1. **p7 的覆盖漏洞（最该先做）**：`benchmarks/check_accuracy.py:134` 每个 `generate()` 只发**一个**
+   prompt，所以 12/12 逐 token 一致的证书**是 batch-1 证书**。本轮的 b8 那一支数值上是**未被验证**的：
+   一个 8 路镜像写错、而 r_b8=1.0927 的候选，乘积仍然算到 1.0300 并**过关**。修法是把证书改走门禁
+   真正计时的批形状（batch 1 与 batch 8）逐序列比对——这改的是证书不是引擎，所以它不属于性能轮，
+   必须排在任何 b8-only 快速补丁**之前**。
+2. **p3 的 rows-aware 计划**：立项前必须先跑 in-situ ABBA 微基准，且**判定为红**（body Δ<4.2 ms 或
+   head Δ<2.5 ms 就直接放弃）；同时把 `rows`（分桶后的类，不是原始整数）加进 `linear.py:109` 的缓存键，
+   否则 tail 会继承 body 的计划。这条要连 `tests/test_linear_layout.py` 的 rows-blind 钉一起改。
+3. **p6 的 CV 问题**：71 个归档门禁里 7 个够到 1.03 却全被 CV 杀掉，说明门槛的实际约束是稳定性而不是
+   效应量；任何未来「刚好 1.03」的提案都该先按 4 轮 MDE 1.0423 自查，别烧门禁。
+
+#### 7.500.4 收尾数字（可复核）
+
+```
+python -m pytest -q -p no:cacheprovider
+  -> 5370 passed, 1 xfailed, 1 warning in 1589.75s (0:26:29)   exit 0
+     收集 5371，档案树 5367：本轮 4 条新测试进了新模块 tests/test_prelease_unfrozen_refusal_precedes_freeze.py，
+     因此 README 的两处计数（526 个 test_*.py / 5,371 用例）必须同步改。
+scripts/record_ledger.py --comparison benchmarks/results/gates/233808/no_gate.json
+  -> benchmarks/ledger/233808.json   kind=no_gate  decision=rejected  perf_index=1.0  gates.G1_tests=true
+scripts/prelease_publish.py --run-id 233808
+  -> #1331  233808  rejected  perf_index 1.0000  233808-p8   （versions 仍 11 个，本轮不冻结新版本）
+scripts/check_evidence.py
+  -> ERRORS: 0 (0 baselined, 0 new)   WARNINGS: 587   RESULT: PASS（本轮目录零 finding）
+```
+
+`perf_index` 钉在 parity 1.0 **不是**「测到了持平」：本轮一个门禁都没跑，`timed_path_proof.json` 是
+逐条 import/call-site 论证——本轮唯一的非测试改动在 `scripts/prelease_publish.py`，
+`grep -rn 'prelease_publish' benchmarks/*.py scripts/run_gate.py mini_vllm/` 的三处命中**全在字符串字面量里**
+（`make_dashboard.py:730` 的空状态提示、`make_report.py:435` 的 docstring、`make_trend.py:93` 的注释），
+没有一次 import，因此门禁会对比逐字节相同的计时代码。版本未动（`ver=-`），`main` 未动。
+
+第一次跑 `check_evidence.py` 时本轮目录自己**命中了两条**，都在收尾阶段改掉了（这两条不是判定分歧，是产物写法）：
+
+1. **A56**：`proposals_decision.json` 的 `approved.landed.commit` 写成了缩写 `3a509ea9`，读者无法把它解析成
+   那个真的对象——改成完整 `3a509ea9b70a6bd8dbfc4ff9a838ff63be7a3732`。
+2. **A234**：`pytest.json` 里我多写了一个 `collected: 5371`，而 `passed+failed+skipped+errors` 只有 5370
+   （xfail 不是这四个部分之一），于是「读者从这个文件算出来的每个比率都对着一个这次运行没有过的分母」。
+   字段删掉，5371 留在 `note` 文字里。
+
+改完这两处，`pytest.json` 的 `published` 块描述的还是旧树，所以**重跑一次** `prelease_publish.py` 让它重新打戳
+（幂等，3.1 s，versions 仍 11）。这次重跑又暴露一件事：publisher 会把 `regenerated_artifacts_by_publish`
+重写成「**这一次**调用实际改了哪几个字节」——第二次只有 5 个（注册表与趋势页这次没变），而本轮发布提交实际
+涉及 9 个 publisher-owned 路径，所以那份清单按第一次的 9 条保留，否则变更覆盖那条臂会把这 4 个路径
+算成「没人解释的改动」。`kind`/`decision`/`perf_index` 与 A169 那 14 个字段全程未变。
+
+#### 7.500.5 归档侧（`prerelease`）：两份产物不跟过来
+
+落地形态：本轮目录 13 个文件、`benchmarks/ledger/233808.json`、发布器重写的 9 个 publisher-owned 路径，
+以及上面这一节。`scripts/prelease_publish.py` 的补丁与 4 条新测试**留在** `bench-dev-improved-233808-agent1`
+上（被拒轮次的约定，§7.499.2 已经写过一次，本轮是同一形态的第二次）。
+
+因此归档树与 §7.500.4 有两处**故意**的差别：
+
+- **README 的两处计数不过去。** §7.500.4 里的 526 个 `test_*.py` / 5,371 用例是**分支树**上的真话；
+  归档树上那个新测试文件不存在，收集数仍是 5367，把这两行改过去会立刻变成
+  `3 claim(s) in README.md, 0 matching the collected count, 3 off`。235932 与 202905 都在这里踩过一次
+  （§7.498.9 就是把 202905 改过来的两行又退回本树能自证的 525 / 5367），所以本轮从第一步就不带它。
+- **归档上会多一条预期的 `A50-changed-file-missing`。** `tests/test_prelease_unfrozen_refusal_precedes_freeze.py`
+  只在分支上。不要为了让这条 WARN 消失把新测试单独搬过来——补丁不在归档树上，搬过来会真红。
+
+归档侧用工作树（prerelease HEAD + 本轮产物，即待提交的那个状态）复查：
+
+```
+readme-test-count: 3 test-count claim(s) in README.md, 3 matching the collected count, 0 off
+ERRORS: 0 (0 baselined, 0 new); WARNINGS: 588     （587 + 上面那条预期的 A50）
+RESULT: PASS
+233808   WARN  A50-changed-file-missing ... 'tests/test_prelease_unfrozen_refusal_precedes_freeze.py'
+         ... but no such path is in the tree; the row is immutable, so the miss stays advisory
+```
+
+还有一条**已知缺口**在这里照旧成立，不修：`proposals_decision.json` 的 `approved.landed.commit` 记的是分支 sha
+（`3a509ea9b70a6bd8dbfc4ff9a838ff63be7a3732`），而从 `prerelease` 打不开它——cherry-pick 会造出新对象。
+A56 读的是 cycle 分支的树，所以在归档上永远不响（§7.499 记过的 y4）。要修得在行里记「分支 sha → 落地 sha」
+的映射，不是再记一个 sha；那是发布器的事，不是这一轮的单变量。
