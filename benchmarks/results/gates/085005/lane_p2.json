@@ -1,0 +1,25 @@
+{
+  "id": "085005-y2",
+  "lane": "y2-a183-witness-laundering",
+  "verdict": "DEFERRED (quantified)",
+  "hypothesis": "A183 treats a doc decimal as carried when any float -- or any decimal inside any JSON string -- under benchmarks/results lands within half a unit of it, so quoting a warning's own numbers into an artifact retires the warning without the doc changing.",
+  "single_variable": "Which witnesses A183 accepts for a doc decimal.",
+  "files": [
+    "scripts/check_evidence.py"
+  ],
+  "expected_effect": "Closing the string channel would make the arm test what it says it tests.",
+  "risk": "High: floats alone leave 119 unbacked decimals (116 in frozen runbook history, 3 in RELEASE_STANDARD); string-length cutoffs 40/80/120/200/400 leave 113/100/90/69/50 and skipping `A\\d{3}-` strings leaves 0 witnesses at all. Not a one-round predicate fix.",
+  "test_plan": "Not proposed this round; needs page scoping first (see y3).",
+  "ceiling_estimate": "perf_index_max 1.000 (validator only).",
+  "measurements": {
+    "unbacked_without_strings": 119,
+    "frozen_history": 116
+  },
+  "evidence": [
+    "scripts/check_evidence.py A183 walk",
+    "measured on the 084039 tree"
+  ],
+  "patch_sketch": "n/a (deferred).",
+  "red_first": "n/a (deferred).",
+  "transcribed": false
+}

@@ -1,0 +1,52 @@
+{
+  "schema_version": 1,
+  "run_id": "085005",
+  "created_at": "2026-12-17T09:15:25+0800",
+  "branch": "bench-dev-improved-085005-agent1",
+  "proposal_id": "085005-y1",
+  "agent": "agent1",
+  "tl_approval": "APPROVED:085005-y1",
+  "tl_signoff": "REJECTED",
+  "decision": "rejected",
+  "reason": "no_gate 轮：改的是 changed_files 写什么——名单在产物提交之前写成，于是每轮只敢写自己动过的代码，把自己那一行台账、自己那个产物目录、自己那段 runbook 全漏掉；A317 下轮补发一条（083433 运出 27 条、声明 4 条、缺 23 条，084039 同样是 4/27）。本轮把规则写进 RELEASE_STANDARD §10.1 并加宽模板示例，本轮自己的记录声明全部 16 条运出路径。全量套件 5276 passed / 1 xfailed（收集 5277，README 不用动）。",
+  "notes": "",
+  "kind": "no_gate",
+  "config": null,
+  "provenance": null,
+  "rounds": 0,
+  "model": {
+    "path": {
+      "path": null,
+      "sha256": null
+    },
+    "sha256": null
+  },
+  "gate_artifact": "benchmarks/results/gates/085005/no_gate.json",
+  "perf_index": 1.0,
+  "candidate": null,
+  "baseline": null,
+  "metrics": null,
+  "accuracy": {
+    "passed": null,
+    "exact": null,
+    "total": null,
+    "token_agreement": null,
+    "mode": null,
+    "git_commit": null,
+    "model_sha256": null,
+    "golden_sha256": null,
+    "invalid_token_ids": null
+  },
+  "failure_reasons": [],
+  "gates": {
+    "G0_scope": true,
+    "G1_tests": true,
+    "G2_accuracy": false,
+    "G3_performance": false,
+    "G4_reproducibility": null,
+    "G5_review": false,
+    "G6_merge": false
+  },
+  "main_touched": false,
+  "gate_duration_s": null
+}

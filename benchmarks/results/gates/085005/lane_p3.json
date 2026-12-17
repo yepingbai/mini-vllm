@@ -1,0 +1,23 @@
+{
+  "id": "085005-y3",
+  "lane": "y3-a183-page-scoping",
+  "verdict": "DEFERRED (quantified)",
+  "hypothesis": "The A183 laundering channel can be closed from the page side instead of the witness side: freeze the runbook's historical sections out of the walk (as A321 does for snapshots) and only then require a real witness for the current page.",
+  "single_variable": "Which pages A183 walks.",
+  "files": [
+    "scripts/check_evidence.py"
+  ],
+  "expected_effect": "116 of the 119 unbacked decimals stop being in scope, leaving a 3-item fix.",
+  "risk": "Medium: a page-level skip is easy to widen by accident; it needs a section-index convention.",
+  "test_plan": "Not proposed this round.",
+  "ceiling_estimate": "perf_index_max 1.000 (validator only).",
+  "measurements": {
+    "in_scope_after_scoping": 3
+  },
+  "evidence": [
+    "A183 walk over docs/CYCLE_RUNBOOK.md sections"
+  ],
+  "patch_sketch": "n/a (deferred).",
+  "red_first": "n/a (deferred).",
+  "transcribed": false
+}
