@@ -47534,3 +47534,114 @@ no_gate + pytest；`in_flight.json` 在记录行的**同一个提交**里删掉�
 从 `prerelease` 打不开它（cherry-pick 会造出新对象）。A56 读的是 cycle 分支的树，
 所以归档上不会响（§7.499 记过的 y4，本轮 r8 复核后仍然不动：修它要在行里记「分支 sha → 落地 sha」的映射，
 是发布器的事，不是这一轮的单变量）。
+
+### 7.503 023039：12/12 是 batch-1 的证书，而 b8 那一支立在 8 路镜像上
+
+本轮八条车道全部低于 4 轮 MDE 1.0423，最好的一条也只有 1.018072。被批准的是 r6——
+它**不修任何计时代码**，只修「证书的形状」：让正确性证书覆盖门禁真正计时的那几个批形状。
+`perf_index` 因此钉在 parity 1.0，**不是**「测到了持平」。
+
+| 车道 | 上界 | 说明 |
+| --- | --- | --- |
+| r1 调度/批处理 | 1.0033 | 0.94 ms 的冗余 paged KV scatter（`cat` 后整体重写）+ ≤0.05 ms 胶水；合法子集更小 |
+| r2 注意力/KV | 1.0030 | head-major 镜像 0.0320 ms/层 × 28 = 0.896 ms/步，与已关的 2.643 ms append 重叠；b8 剩余 attention+KV 质量 13.08 ms，其中 5.11 SDPA + 5.33 paged store 是必需的 |
+| r3 GEMM/linear | 1.0063 | 缺口在 MKL 的 M=8 sgemm 内部；panel-reorder copy 0.48/1.13 ms 是唯一字面量 |
+| r4 内存/分配 | 1.018072 | 可删质量 3.69 ms，2.64 已关；本轮唯一新站点 = `mirror_index` 的 per-layer int32→int64 cast（0.067–0.140 ms/步，b8-only） |
+| r5 token/采样 | 1.00245 | 采样器就是它的 argmax（0.271/0.283 ms） |
+| r6 方法学 | 1.000000 | **本轮被批准的单变量**：证书的批形状 |
+| r7 正确性/钉 | 无新缺陷 | block/hash/mirror/abort 不变量重新推导；抢占/中止/前缀缓存差分 token 全同，无块泄漏 |
+| r8 发布工具 | 1.0（parity） | 提案被**拒绝并转成债**（见 §7.503.2） |
+
+#### 7.503.1 被批准的那个变量：证书要签**门禁计时的那些形状**
+
+004012-p6 立项的债在本轮被兑现，但形状与 7.502.2 写的**不一样**：那次立项的补救是
+「一次 `generate()` 带 12 条互不相同的 prompt」。这条补救对本轮的 b8 是**盲的**——
+12 > `mirror_seqs` 8，且那 12 条 prompt 长度是 5,17,5,7,4,7,7,7,6,9,17,5（ragged），
+一次 batch-12 调用走的是 paged gather，**根本不碰镜像路径**，而 b8 的 `r_b8=1.0927`
+正是立在 8 路稠密镜像上的。
+
+所以本轮改的是 `benchmarks/check_accuracy.py` 的四肢（新增 `benchmarks/accuracy_lanes.py` 承载：
+
+- `first_mismatch()` / `score_lanes()` —— 逐 lane 比对，报出 `case/lane/offset`；
+- `compare_mirror_lanes()` —— 8 条 batch-1 参考 vs 一次 batch-8 探针；
+- `mirror_witness()` —— 从 `runner.kv_mirror.shape[2]`、`runner.mirror_stride`、
+  `runner._mirror_step` 读出「镜像这一次真的活着」的见证）：
+
+| 肢 | 形状 | 作用 |
+| --- | --- | --- |
+| L1 | batch 12（golden `accuracy_cases`） | 保留原 12/12 |
+| L2 | 三条 batch-1 锚点 | 钉住 batch-1 语义 |
+| L3 | 8 条 batch-1 参考（`decode_b8` 的 `prompt_token_ids`，`MIRROR_MAX_NEW=16`） | b8 的参考 |
+| L4 | 一次 batch-8 调用，与 L3 逐 lane 比对 | **b8 真身** |
+
+`generate_calls=13`；`passed = core and anchors_ok and mirror_passed and unchecked_tail == 0`
+（fail-closed：镜像没活、参考不全、尾巴没对齐，任一项都判红）。
+
+红先是**差分**，不是「新测试自己能过」：
+
+```
+OLD 证书：m1（attention.py 镜像读 → 行滚动）、m2（model_runner.py:653 lane-i→i+1）下
+          都 exit 0、12/12（看不见镜像）
+NEW 证书：m1/m2 下都 exit 1，frozen12 仍 12/12、锚点仍精确，
+          而 mirror: FAIL (b8-01 lane 0 at 1, planned_steps=16 expected>=16)，8 条 lane 全错
+负控    ：MINI_VLLM_KV_MIRROR_MB=0 -> exit 1，mirror_rows_too_few，planned_steps=0
+```
+
+两个差分与负控的 sha256、方法、结论都在 `red_first_batch12.json` 里。
+
+**一处实测修正**：r6 预测见证步数 `planned_steps = 17`（prefill + 16 decode）。实测是 **16**：
+prefill 那次调用本身采出第一个 token，镜像活跃步数 = `max_new`。见证下限因此取 `max_new`。
+另外 `kv_mirror` 的 rows 在 `shape[2]`（`[K/V, layers, rows, stride, heads, dim]`），不是 `shape[0]`。
+
+证书落地为**门禁仪器**，不是计时路径的改动：`benchmarks/bench_gate.py:161` 跑的是裸
+`engine.step()`，没有 import `check_accuracy`/`accuracy_lanes`；`scripts/run_gate.py:767-792`
+是在 `decide()` **之后**另起进程跑证书。所以这一轮是 parity 轮：一个门禁都没跑，
+`timed_path_proof.json` 给出 import-graph 与调用点论证。
+
+#### 7.503.2 拒绝掉的那个提案（转成债）
+
+r8 提的是 `023039-r8-publish-commit-sweeps-foreign-gate-evidence`：
+`scripts/prelease_publish.py:1501-1506` 的 `is_derived_artifact` 把整个 `benchmarks/results/`
+都算成派生产物，于是 `:1959` 的 `git add -A benchmarks` 会把**别的周期**的 `gates/<run_id>/`
+一起提交；`:720-722` 的 `publication_owned` 又把它喂给 `source_drift_problem`。
+本轮没有一条审计臂读「一次提交的文件集合」，所以这个 bug 现在**不可见**也**不咬人**。
+它需要发布器自己的红先与豁免语义，超出「一条单变量」的预算，因此记录在案、不改。
+
+#### 7.503.3 收尾数字（可复核）
+
+```
+python -m pytest -q -p no:cacheprovider
+  -> 5376 passed, 1 xfailed, 1 warning in 1577.29s (0:26:17)   exit 0
+     收集 5377，基线树 052bd580 收集 5367：本轮新增一个测试模块（10 条测试），
+     因此 README 两处都要改（526 个 test_*.py / 5,377 用例）
+scripts/record_ledger.py --comparison benchmarks/results/gates/023039/no_gate.json
+  -> benchmarks/ledger/023039.json   kind=no_gate  decision=rejected  perf_index=1.0  gates.G1_tests=true
+scripts/prelease_publish.py --run-id 023039
+  -> 第 1334 行  023039  rejected  perf_index 1.0000  023039-r6   （versions 仍 11 个，本轮不冻结新版本）
+scripts/check_evidence.py
+  -> ERRORS: 0 (0 baselined, 0 new)   RESULT: PASS
+```
+
+**跑套件时门禁目录不在树里**：本轮先跑全量套件（此时 `benchmarks/results/gates/023039/` 暂存在树外），
+再用这一趟的数字写 `pytest.json`、记行。顺序反过来是死循环——`A6/A7` 要求记录里 cited 的
+`benchmarks/ledger/023039.json` 与 `pytest.json` 都在树上，而这两份东西又只能由一趟绿的套件来写。
+提交之后在**最终归档树**上复跑两个归档模块，把这条闭环钉住（见下）。
+
+#### 7.503.4 归档侧（`prerelease`）：证书、新测试与 README 都**不跟过来**
+
+落地形态照 §7.502.4：本轮目录 14 个文件（8 条车道 + proposals + decision + timed_path_proof +
+certificate_batch12 + red_first_batch12 + no_gate + pytest）、`benchmarks/ledger/023039.json`、
+发布器重写的 9 个 publisher-owned 路径，以及这一节。`benchmarks/accuracy_lanes.py`、
+`benchmarks/check_accuracy.py` 的改动、`tests/test_accuracy_certificate_batch_shape.py`
+与 `docs/RELEASE_STANDARD.md` 的补丁**留在** `bench-dev-improved-023039-agent1` 上。
+（`RELEASE_STANDARD.md` 那段描述的是分支上的证书形状，归档树上没有实现它的代码，所以不过去。）
+
+和 013036 相同：本轮新增了一个测试模块，所以
+
+- **README 的两处计数不过去。** 分支树上是 526 个 `test_*.py` / 5,377 用例；归档树上收集数仍是 5367。
+- **归档上会多三条同一个原因的预期警告**：`A50-changed-file-missing` ×2
+  （`benchmarks/accuracy_lanes.py`、`tests/test_accuracy_certificate_batch_shape.py`）
+  与 `A57-new-test-file-missing`（`pytest.json` 的 `new_tests` 指向树上不存在的路径）。
+  三条都是 advisory，`RESULT: PASS`。
+- `approved.landed.commit` 记分支 sha（`cc990639b6da0bff8954d5de6653d7cff481268c`），
+  A56 读 cycle 分支的树，归档上不响。
