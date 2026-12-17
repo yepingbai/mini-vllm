@@ -7,7 +7,7 @@
 
 - 最近 accepted：`033005`，perf_index **1.100**
 - 累计 accepted 倍数（几何链乘，非端到端）：**2.837×**——11 版逐轮同轮 ABBA 比值连乘，非端到端 A/B；端点实测 2.01×（95% CI 1.90–2.11，gates/204001）
-- accepted / 总轮次：**11 / 1331**
+- accepted / 总轮次：**11 / 1332**
 - 最新 B1：**15.94 tok/s**；B8：**78.76 tok/s**；prefill512 TTFT：**902 ms**
 
 ## perf_index 曲线
@@ -1428,6 +1428,7 @@ TL 批的是 `lane7-030321-row-dependent-decode-panel-count`：把 `mini_vllm/la
 | 1329 | `202905` | 2026-12-17T22:02:07 | rejected | 1.000 | — → — | — → — | — → — | None/None | One variable: whether create_completion forwards the max_model_len guard's already-paid token ids to the engine instead of re-sending the raw string -- `prompt = tokenizer.encode(prompt)` replaces the throwaway `len(tokenizer.encode(prompt))` inside the existing validation loop and the loop collects the ids into `prompts`. One file (mini_vllm/server/api_server.py), one variable, no change to the guard's threshold, message or ordering, to the vocab-id check, the sampling/refusal path, the chat path, or any timed kernel. |
 | 1330 | `224330` | 2026-12-17T23:31:19 | rejected | 1.000 | — → — | — → — | — → — | None/None | no_gate round: none of the eight lanes could reach the bar, so the round lands the one correctness variable -- a ledger row may no longer cite a decision transcript as its gate artifact |
 | 1331 | `233808` | 2026-12-18T00:24:37 | rejected | 1.000 | — → — | — → — | — → — | None/None | The TL approved 233808-p8 and rejected the other seven: whether the ``unfrozen_bundles()`` refusal -- an older accepted cycle that never got its immutable versions/vNNN bundle -- is evaluated before 0g stamps this run's gate record and before step 1 spends a version. One predicate, one file (scripts/prelease_publish.py), plus a new test module; no timed bytecode. |
+| 1332 | `004012` | 2026-12-18T01:12:57 | rejected | 1.000 | — → — | — → — | — → — | None/None | TL approved 004012-p8 and rejected the other seven: whether a later publish of the same run id may withdraw the publisher-owned exemptions an earlier publish of that run declared. scripts/prelease_publish.py only; no timed bytecode. |
 
 ## 读图规则
 
