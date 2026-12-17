@@ -1,0 +1,49 @@
+{
+  "schema_version": 1,
+  "cycle": "160143",
+  "agent": "agent1",
+  "phase": "proposals",
+  "lanes": [
+    {
+      "id": "160143-c1",
+      "lane": 1,
+      "record": "benchmarks/results/gates/160143/lane_p1.json"
+    },
+    {
+      "id": "160143-c2",
+      "lane": 2,
+      "record": "benchmarks/results/gates/160143/lane_p2.json"
+    },
+    {
+      "id": "160143-c3",
+      "lane": 3,
+      "record": "benchmarks/results/gates/160143/lane_p3.json"
+    },
+    {
+      "id": "160143-c4",
+      "lane": 4,
+      "record": "benchmarks/results/gates/160143/lane_p4.json"
+    },
+    {
+      "id": "160143-c5",
+      "lane": 5,
+      "record": "benchmarks/results/gates/160143/lane_p5.json"
+    },
+    {
+      "id": "160143-c6",
+      "lane": 6,
+      "record": "benchmarks/results/gates/160143/lane_p6.json"
+    },
+    {
+      "id": "160143-c7",
+      "lane": 7,
+      "record": "benchmarks/results/gates/160143/lane_p7.json"
+    },
+    {
+      "id": "160143-c8",
+      "lane": 8,
+      "record": "benchmarks/results/gates/160143/lane_p8.json"
+    }
+  ],
+  "note": "Eight read-only lanes, one dispatch, base fbb221a2 (the prerelease tip). Three filed, five closed with a number, and the round's subject is not a speed lever at all: on the clean base the whole tree is RED -- `python3 -m pytest -q -p no:cacheprovider tests` gives 6 failed, 5351 passed, 1 xfailed in 1573.80 s, and all six failures are the same AttributeError at mini_vllm/engine/model_runner.py:80 from one stale fixture. c7 found it; c6 found a real two-cell docs erratum (RELEASE_STANDARD.md:211 prints 0.003/0.000 for the A/A row while gates/065005/gate_resolution.json:34-36 holds 0.0186/0.003) and a header-anchored 14-cell reader that is provably free of the `~0.185` false positive, and c8 found that version_snapshot.py renames its six files into place with no read-back so a self-contradicting bundle can become immutable evidence (A40 compares the README to the same BAR constant it was rendered from). Both are real and both queue behind the red suite. The five closed lanes are the perf axes that keep closing: c1 scheduler/batching is 0.086-0.339 ms of a 101.57 ms b8 step (delete-100% = index 1.0023) with the sampler's 3.398 ms/step as its own lane's 1.014 ceiling; c2 attention/KV has an implementable delete-100% index of 1.0179 (KV write) because the rest is torch's ~30 us/call flash-for-CPU floor, and prefill's stacked sub-bounds are 69.2 ms against the 78.1 ms a prefill-only lever needs; c3 proves the byte ledger is already exact -- 227 named params but 226 unique storages = 2,384,199,680 B because the tied head shares one data_ptr -- so the only never-used bytes are the 267 unselectable head rows = 1,093,632 B = 0.047 ms = index 1.00042, and narrowing them also drops the head off the panel path (151669 divides by neither 4 nor 8) for a ~2.1x regression; c4 measures the b1 linear path at 47.17 GB/s against a 46.2-50.8 GB/s same-process read floor, so its realisable headroom is 0-4% against the 14.4 ms b1 needs, and its one surviving candidate (rows>=5 -> F.linear) measured 1.0044 at engine level and 3.1x worse on the head; c5 probed four derived-artifact surfaces live -- dashboard seed, live-cycles-data.js + ledger-index.json, summary.csv and the publish-commit cell -- and found 0 findings on all of them, so the guard would be born green."
+}

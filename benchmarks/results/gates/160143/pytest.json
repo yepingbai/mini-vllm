@@ -1,0 +1,50 @@
+{
+  "passed": 5360,
+  "failed": 1,
+  "errors": 0,
+  "skipped": 0,
+  "xfailed": 1,
+  "raw": "1 failed, 5360 passed, 1 xfailed in 1593.04s (0:26:33)",
+  "summary": "1 failed, 5360 passed, 1 xfailed in 1593.04s (0:26:33)",
+  "command": "PYTHONDONTWRITEBYTECODE=1 python3 -m pytest -q -p no:cacheprovider tests",
+  "suite": [
+    "tests/"
+  ],
+  "whole_suite": true,
+  "baseline_run": {
+    "when": "before the fix, base fbb221a2, worktree clean",
+    "raw": "6 failed, 5351 passed, 1 xfailed in 1573.80s (0:26:13)",
+    "passed": 5351,
+    "failed": 6,
+    "cause": "all six: AttributeError: 'types.SimpleNamespace' object has no attribute 'vocab_size' at mini_vllm/engine/model_runner.py:80, from the stale tests/test_seq_block_size.py::_stub_config fixture"
+  },
+  "residual_failure": {
+    "test": "tests/test_api_server_logit_bias_refused.py::test_unknown_extras_are_still_accepted",
+    "message": "AssertionError: {'created': 1797497020} != {'created': 1797497019} at tests/test_api_server_logit_bias_refused.py:125",
+    "kind": "wall-clock second-boundary race on an int(time.time()) field",
+    "in_isolation": "12 passed, 1 warning in 0.78s",
+    "flake_rate": "1 failure in 40 consecutive isolated runs of the single case",
+    "predates_round": true,
+    "fixed_this_round": false
+  },
+  "targeted": {
+    "command": "PYTHONDONTWRITEBYTECODE=1 python3 -m pytest -q -p no:cacheprovider tests/test_seq_block_size.py tests/test_fake_config_constructor_contract.py",
+    "raw": "10 passed in 5.38s",
+    "passed": 10,
+    "failed": 0
+  },
+  "red_first": {
+    "command": "PYTHONDONTWRITEBYTECODE=1 python3 -m pytest -q -p no:cacheprovider tests/test_fake_config_constructor_contract.py (fixture NOT yet fixed)",
+    "raw": "1 failed, 3 passed in 5.32s",
+    "assertion": "AssertionError: tests/test_seq_block_size.py::_stub_config is passed to ModelRunner but does not provide ['vocab_size']"
+  },
+  "note": "Whole-suite evidence, twice: the untouched base is red (6 failed), the fixed tree is 1 failed / 5360 passed / 1 xfailed, and the single remaining failure is a wall-clock race in tests/test_api_server_logit_bias_refused.py that passes 12/12 in isolation and fails roughly once in forty isolated runs on this same unchanged tree, so it is not attributable to this round. Collected repo-wide after the change: 5362 tests (was 5358); tests/ holds 524 test_*.py files (was 523). README's two counts moved with them (A119 is an exact equality). This note predates the publish step, so it describes the tree at the code commit, not the artifact commit that carries it.",
+  "published": {
+    "final_head": "81db9915e5bbbd6757168024370b9dc33f05a4b6",
+    "final_tree": "aadad86ecdc09b49d34713c16d1d875b8a2f9fb3",
+    "refs_containing": [
+      "refs/heads/bench-dev-improved-160143-agent1"
+    ],
+    "contract": "run-tree-sha/1"
+  }
+}

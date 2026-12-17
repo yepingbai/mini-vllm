@@ -46557,3 +46557,132 @@ NEW: re.compile(r'(\d+)\s*=\s*(\d+)(?:\s+baseline[^+]*)?\s*\+\s*(\d+)')
 2. c8（bundle dashboard 徽章：11 个 bundle 里 7 个的徽章 `2026-11-30T09:59:54+0800` 对 `snapshot_at 2026-11-30T09:56:25+0800`，差 209 s，成因已钉在提交 `3386e453`、写入方 `87209129`）是**真的**，但只是派生产物上的显示戳、不挡任何读者和门，且和 `A324` 一样是 WARN 级 —— 排在 docs 轮之后。
 3. c5 的 live-cv 守卫（9,268 格、630 个非空、**0 漂移**）是覆盖缺口但不是本轮变量：0 活体发现的守卫不加。
 4. **c1 若要重开，唯一合法形式就是 #5-b 写的那个**：空闲机（loadavg < 3）上的同进程逐步交错 A/B，三个形状都给，并重跑 golden 精度。本轮 loadavg 35.87 的那组数不可换算成门禁收益，不要再引用。
+
+### 7.495 160143：整棵树是红的 —— 一个假 Config 不再满足它示意的构造器，而九轮 G1 都只跑了手挑的子集
+
+本轮八个通道五条自关、三条立案，TL 批准 `160143-c7`：把 `tests/test_seq_block_size.py` 的假 Config 补上缺的一个属性，并加一条按「消费者」定界的假 Config 契约测试。`no_gate` 收尾，`perf_index` 1.0。
+
+**先说红：这不是「差一点点」，是基准本身红的。** 在干净基线 `fbb221a2`（`git status --porcelain` 空）上
+`python3 -m pytest -q -p no:cacheprovider tests` 是 **6 failed, 5351 passed, 1 xfailed in 1573.80 s（26:13）**，
+六条全出自同一个 traceback：`self.vocab_size = token_id_upper_bound(config.vocab_size, tokenizer)` /
+`AttributeError: 'types.SimpleNamespace' object has no attribute 'vocab_size'`，位置 `mini_vllm/engine/model_runner.py:80`。
+
+成因不是产品而是**夹具**：`tests/test_seq_block_size.py:41` 的 `_stub_config()` 自称「A stand-in for Config」，
+而提交 `3f6e9156`（"fix(sampling): bound the temperature>0 draw to the addressable vocabulary"，今天 12:28，run
+122917）给构造器加了一条**必读**的 `config.vocab_size`，夹具没跟着改。于是该文件的六条用例在**碰到它们存在的理由
+（block size 发布）之前**就死在构造器里。构造器是对的、夹具是谎的：`Config.vocab_size` 是真属性
+（`mini_vllm/config.py:164-165`），产品里唯一的构造点在 `mini_vllm/engine/llm_engine.py:59`，永远传真 `Config`；
+在构造器里写 `getattr(config, "vocab_size", ...)` 则是**掩盖** —— 那会给一个描述不了模型的 config 凭空造一个词表上界，
+正是 `3f6e9156` 要消灭的「采到表外 token」失效模式。
+
+**它为什么活了五轮**，是这一轮真正值得记下来的部分：自 `121459` 起每轮的 G1 证据都是**手挑的 pytest 子集** ——
+`121459` 选 9 个文件、`122917` 12 个、`124227`/`131017` 42 个、`132408` 43 个、`134729` 44 个、`141009` 47 个、
+`144327` 48 个、`153245` 49 个，passed 81→466，failed 恒 0；`121459` 自己的 `pytest.json.note` 就写着
+「the whole suite (~24 minutes on this host) was not run this round」，`collected_repo_wide` 5313 对 `passed` 81。
+九个套件的并集是 **70 / 523 个测试文件**，`tests/test_seq_block_size.py` **一次都没被选中**，**453 个文件从未被任何
+一轮选中**。G1 记的是 true，记的是子集 —— 子集自己都说了它是子集。这条不是本轮改的（改它是政策变更，不是修 bug），
+但它是「红能活五轮」的全部原因，下一轮若要把 G1 收紧，起点就在这里。
+
+**红先是真红，不是合成红。** 新契约测试在**未修**的树上直接失败：
+`tests/test_seq_block_size.py::_stub_config is passed to ModelRunner but does not provide ['vocab_size']`
+（1 failed, 3 passed in 5.32 s）；补上那一个关键字后两文件 **10 passed in 5.38 s**；整套
+**6 failed / 5351 passed → 1 failed / 5360 passed**（1 xfailed），收集数 **5358 → 5362**、`tests/` 文件数 **523 → 524**
+（README 两处计数同轮改，A119 是精确相等）。**「整套 0 红」在这个基准上不是可达状态**：剩下的那一条不是本轮的 ——
+`tests/test_api_server_logit_bias_refused.py::test_unknown_extras_are_still_accepted` 把两次请求的**整个响应体**做相等比较，
+而 `created` 是 `int(time.time())` 秒级整数，两次调用只要跨过一个整秒就必然不等。整套里它报
+`{'created': 1797497020} != {'created': 1797497019}`；单跑该文件 **12 passed in 0.78 s**；把**同一个用例在未改动的树上**
+紧循环跑 **40 次**，**第 20 次**以 `1797498872 != 1797498871` 失败 —— ≈**2.5%/次**，与负载无关，纯粹看是否跨秒，
+所以修前那次整套是**运气**过的。修它是第二条变量，本轮不修，记成债务队列⑩。
+
+**一条变量。** 夹具补 `vocab_size=151936,`（注释绑到 `Config.vocab_size` = `hf_config.vocab_size`，`151936` 是
+Qwen3-0.6B 表宽，在这六条用例里是惰性的 —— 那里不采样），加 `tests/test_fake_config_constructor_contract.py`：
+用 `ast` 解析 `ModelRunner.__init__`，取它从 `config` 参数上读的全部属性名，再找出 `tests/` 里**真被交给
+`ModelRunner(...)`** 的每一个假 Config，断言它提供全部这些属性。定界在**消费者**上是有意的：全局规则（「每个假
+config 都要满足 `ModelRunner` 的所有读」）会在 `tests/test_scheduler.py:10` 的 `make_config()` 上误报 —— 那是
+Scheduler 的替身（7 个属性），从不交给 ModelRunner。同一份普查也说明这个类是**一个对象宽**：`tests/` 里 41 个
+`SimpleNamespace(...)`、1 个 Config 形状的假、1 处假 Config 交给 ModelRunner。夹具修好后它仍短两个属性
+（`eos`、`max_num_seqs`，在 decode 路径读，当前无用例触达），本轮**不加**：没有读者就没有证据。
+
+**五条性能通道为什么关（数字都是本轮实测）**：
+
+1. **c1 调度/批处理/记账**：整条轴是 101.57 ms 步里的 **0.086–0.339 ms**。墙钟在这台机上不可用（往
+   `Scheduler.schedule()` 注入 +3 ms/步在全轮 loadavg 2.5→47 下**看不见**，arm-min 比 0.9767），所以改用
+   `time.process_time` 紧循环、无 forward 在飞：`schedule` 10.467 µs、`postprocess` 11.863 µs、
+   `prepare_decode` 52.848 µs、`plan_kv_mirror` 11.234 µs / 步，四个最大的和 **0.086 ms**；三例全删光 = index
+   **1.0023**，离 1.03 差 13 倍、离「b8 单独扛」需要的 8.62 ms 差 25 倍。顺带修正 brief 的 b1 算术：r=1.0927 时
+   b1 要省的是 **5.23 ms**，不是 14.4 ms（14.4 ms 对应 r=1.3047=1.03³）。它另报 sampler 在 b8 是 **3.398 ms/步 /
+   0.395 ms @ b1**（对 8×151936 fp32 logits 的三次全量 pass），那是采样通道的杠杆，其 delete-100% 天花板也只有
+   index ≈**1.014**，仍在门槛下。
+2. **c2 attention/KV**：全轴 delete-100% 是 b1 68.15→53.84 ms（1.2659）、b8 101.07→89.79 ms（1.1256），乘起来
+   index **1.1254** —— 但**不可实现**：本通道自己写的替代 kernel 实测慢 **1.0–166×**，torch 的 flash-for-CPU 有
+   ~30–36 µs/次的固定成本（q_len=1 是 36.2 µs，q_len=64 涨到 237.2），理想 kernel 的上界是 index **1.0224**。
+   唯一能干净分离的变量是 KV 写入，全删也只有 index **1.0179**（低于 MDE 1.042）。预填的 in-lane 是 904.21 ms 步里
+   的 119.8 ms（`_sdpa` 103.7 + `store_kvcache` 16.1），两个子界叠起来 **69.2 ms**，而只靠预填过关要 **78.1 ms**
+   （r_pre ≤ 1.0833 = index ≤ 1.0270）。它还纠正了一条被要求复核的已关结论：decode 的 mirror **不是** b8 的浪费
+   （8 个活着的 identity 行，它省掉 13.17 ms/步的 gather），删写入只买到 b8 0.92 ms / b1 3.17 ms；预填的 mirror 路径
+   只靠 `model_runner.py:519-520` 的 `end > stride` 兜底才安全。
+3. **c3 内存/驻留**：字节账**已经是精确的**。227 个 named parameter 报 3,006,529,536 B，但只有 **226 个唯一
+   storage = 2,384,199,680 B**，因为 `embed_tokens.weight` 与 `lm_head.weight` 是同一个 data_ptr（`qwen3.py:169-170`）
+   —— 全项目引用的每步字节数就是这个唯一足迹，恰好一遍。唯一「读了但没用」的字节是 `token_id_upper_bound` 之上的
+   267 行 LM head = **1,093,632 B = 0.046%** = **0.047 ms** = index ≤ **1.00042**；而且这条自毁：151,669 既不被 4 也
+   不被 8 整除，窄化会让 head 掉出 `_linear` 的面板路径（`linear.py:50-65`），在 622 MB 的 head GEMM 上**慢 ~2.1×**，
+   比赢面大 ~40 倍。它还把 fault 预算重新推了一遍（b1 恒 **56/步** = 一个 token 的 KV，b8 **448/步** = 分页 KV 写，
+   预填 **32,327** 次 × 实测 **0.447 µs** = 919.9 ms 里 ≤14.4 ms → r_pre ≤ 1.0155，已关项确认关闭），并用测量关掉了
+   residency/mlock/THP/NUMA 变体（mincore 100.02% 驻留、RLIMIT_MEMLOCK 8 MiB、单 NUMA 节点）。它自己最强的候选被
+   **红先证伪**：删掉那 1,093,632 B 后 M=8 head 动了 **+1.49 ms**（即没有），预测是 +0.047 ms。
+4. **c4 b1/b8 的 GEMM**：已在**权重读带宽地板**上。一个 b1 步流过的字节是 **2,383,937,536 B**（1.7616 GB
+   transformer + 0.6223 GB head，各读一遍），线性时间 50.54 ms → **47.17 GB/s**，而同进程纯读地板是
+   **46.2 GB/s**（`torch.sum` 全 3,006.5 MB）到 **50.8 GB/s**（冷缓存 head 面板 bmm），所以可实现余量是 **0–4%**，
+   而 b1 要的是 14.4 ms。三个候选都在立案前被证伪：`linear.py:119` 的转置+reshape 在 rows=1 是**纯视图**
+   （data_ptr 相同），只有 rows≥8 才是 31.7 MB/步的拷贝 = 1.06 ms = r_b8 1.011；面板 bmm 的分解是**逐字节精确**的
+   （每步 113 次 bmm、0 次 `F.linear`）；唯一像样的故事（rows≥5 走朴素 `F.linear`）在引擎级是 65.67 vs 65.38 ms
+   （比 **1.0044**，落在 ±4% 丢弃带内），而冷缓存微基准显示 `F.linear` 在 rows=8 的 622 MB head 上**慢 3.1×**。
+   它还修正了一条继承下来的天花板：head 实测 12.3–13.2 ms 而不是 4.25 ms，所以 b1 的「head 全免费」界是 **1.273**
+   不是 1.0741，而可实现界两边都是 ~1.0。全部数字都是「300 MB 冲刷 + 冷缓存 min-of-N + 每块报 loadavg」，一个探针
+   因 7.7× 负载膨胀被**整块丢弃**。
+5. **c5 派生产物**：诚实的否定。四个面在真档案上活体探过、全干净 —— dashboard 内嵌种子对 `versions/index.json`
+   + 11 个 manifest（15 个对象、0 命中、0.09 s）、`live-cycles-data.js` + `ledger-index.json` 对台账（18,554 格、
+   0 命中，已被 A25/A26 绑定）、`summary.csv` 对由 34 个归档 `raw/*.jsonl` 重推的表（**520 格、0 命中** —— 树自己的
+   `median_row`→`csv_row` 逐格复现）、以及索引板声明「无人绑定」的那个发布提交格（0 命中）。`summary.csv` 里 39 和
+   15 个「不一致」是**已写明的口径**（比值的中位数 vs 中位数的比值，`BENCHMARK.md:162-167`；`summarize()` 2 位小数
+   vs `median_row()` 3 位）。所以这条守卫**出生即绿、无物可抓**，与债务队列③（live-cv，9,268 格 0 漂移）同一个理由。
+
+**c6 与 c8 是真的，排在红之后。** c6 就是债务队列①：`docs/RELEASE_STANDARD.md:211` 印
+`| 1.000（A/A） | 0.003 | 0.000 |`，而 `benchmarks/results/gates/065005/gate_resolution.json:34-36` 是
+`true_effect 1.0 / p_pass_4_rounds 0.0186 / p_pass_8_rounds 0.003` —— 页面把 8 轮那格印进了 4 轮列，还印了个没有任何
+格子里存在的 `0.000`。正确行是 `| 1.000（A/A） | 0.019 | 0.003 |`，且 `0.0186` **不是**逐轮统计量，是 run 065005
+在真效应 1.0 下 4 轮规则通过的概率（seed 20261203、N=200000、σ2.59%/轮），本轮用同 seed 同调用序重放 **2.5 s** 得到
+0.0186/0.003 精确复现、`monte_carlo` 逐字节相同。它提的读取器锚在表头
+`| 真实效应 | P(pass)，4 轮 | P(pass)，8 轮 |`，该表头在 40 个 `docs/*.md` + README 里**只出现一处**（14 格），
+所以**可证明**不会踩上一版杀死它的 `~0.185` 假阳性（那是 `SCHEDULED_CYCLE_PROMPT.md:77/:180` 的散文，永不解析）；
+活体计数修前 2 格、修后 0 格，修后整树审计 ERRORS 0 / WARNINGS 645 / `RESULT: PASS` 且无新发现。**本轮不批不是因为它
+错**，而是它不能当「一条变量」压在一棵有 6 条红用例的树上 —— 那会是对一棵构建不起来的树再说一句真话。它是债务队列①、
+第三次立案，**下一轮首选**：守卫零假阳性、勘误两格、活已经干完了。
+
+c8 是发布工具的真缺口、且红先可证，但活体 bundle 级漂移是 0：11 个 bundle 与它们引用的台账行在一切可重推的字段上
+**逐字节一致**（台账副本、perf_index、cumulative、cases、accuracy、cv、shas、index.json↔manifest 7 个字段、
+903 个 trend.json 点、0 差异），所以「档案有数据 bug」不是故事。故事是**验证发生在哪**：`snapshot()` 把六个文件写进
+`.tmp-vNNN-<pid>` 然后 `os.rename()` 进去、**没有回读**（`version_snapshot.py:767-793`，模块里唯一的 `read_text`
+都在读既有文件），一切能跟 manifest 矛盾的东西只在事后发现，而那时目录按政策已不可写：A13 只能报**无法修复的
+ERROR**，A321 只能 WARN。这个类**是活的**：11 个已交付 bundle 里 **3 个**给 accepted rank 9/10/11 印 `——8 版`
+（`v009`/`v010`/`v011` README:8）；同一条路径**今天仍会**产出自相矛盾的 bundle —— 在 accepted 行 033005 上把
+`config.min_perf_index` 改成 1.05，真的 `_readme` 仍印 `门禁 >= 1.03`，而 `_gate_bar` 喂给 `manifest.gate` 和
+`trend.gate` 的是 1.05，**A40 照样通过**，因为它比的 README 和它渲染时用的**是同一个 BAR 常量**
+（`check_evidence.py:5242`），而唯一一处 manifest↔README 比较发生在**冻结之后**（`:1349`）。修法是在既有的 staging
+窗口里做 pre-rename 的 `_verify_staged()`、以 `BundleError` 拒写（`unfrozen_bundles` 已会把它变成阻塞的 `--check`
+陈旧路径）。好轮次、窄轮次，但它是**只向前**的工具修复、且 bundle 级活体命中为 0（3/11 与 11/11 空 `manifest.agent`
+是显示/装饰性质），排在债务队列①与红树之后。
+
+**留给下一轮**：
+1. **债务队列①（`RELEASE_STANDARD.md:211`）**：c6 已把它做成两格勘误 + 一个**零假阳性**的表头锚定读取器（14 格、
+   修前 2 命中、修后 0），修后整树 `RESULT: PASS` 不变。下一轮首选，别再第四次立案。
+2. **c8 的 pre-rename `_verify_staged()`**：staging 窗口已有、`rmtree` 兜底已有、`unfrozen_bundles` 的阻塞路径已有，
+   缺的就是回读。11 个既有 bundle 保持原样（只向前，不回填、不破不可变）。
+3. **c7 剩下的两个属性**（`eos`、`max_num_seqs`）：契约测试已把「假 Config 必须满足它被交给的构造器」变成可执行断言，
+   但那两个读在 decode 路径、当前无用例触达 —— 等有用例真的走到时再补，不提前加无读者的属性。
+4. **债务队列⑩（本轮新记）**：`tests/test_api_server_logit_bias_refused.py::test_unknown_extras_are_still_accepted`
+   是一条**墙钟秒边界竞态**（比较整个响应体、含 `created` 秒级整数），实测 ≈2.5%/次，与负载无关；它让「整套 0 红」在当前
+   基准上不可达，也是本轮整套唯一残留红。修法很窄（把该断言限定到与时间无关的字段，或对该用例冻结/相对比较 `created`），
+   但它必须是**一条变量**单独落地，别再夹带在别的轮里。
+5. **G1 的口径**：本轮记账里最有价值的数字不是 6 条红，是 **70/523** 与 **453 个从未被选中的文件**。要不要把「整套必须
+   绿」写进 G1、或者要求每轮声明是「整套」还是「子集」并把子集的选择写进产物，是政策变更 —— 本轮只把它记下来。
