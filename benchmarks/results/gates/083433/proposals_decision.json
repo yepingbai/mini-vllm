@@ -1,0 +1,65 @@
+{
+ "schema_version": 1,
+ "cycle": "083433",
+ "run_id": "083433",
+ "agent": "agent1",
+ "branch": "bench-dev-improved-083433-agent1",
+ "base_sha": "4ad12f0c4f68db858b8fa76f77c018d9abf73bc8",
+ "lane_count": 8,
+ "filed": [
+  "083433-y1",
+  "083433-y2",
+  "083433-y3",
+  "083433-y4",
+  "083433-y5",
+  "083433-y6",
+  "083433-y7",
+  "083433-y8"
+ ],
+ "approval": "APPROVED:083433-y1",
+ "approved": {
+  "id": "083433-y1",
+  "approval": "APPROVED:083433-y1",
+  "why": "Eight lanes, one approval. y1 is the one lane that was already measured to cost nothing: A113 skips the full-path spelling of a provenance claim by construction, 77 artifacts cite their unit that way, and reading it turns 434 checked claims into 511 with 0 new findings on the 1303-row archive -- a free tightening of a validator, with a red the new cases reproduce against the pre-change checker. The other seven are filed with measurements: y2/y3 keep the A183 laundering channel quantified and now split by page (119 unbacked decimals, 116 of them inside the frozen runbook, so the fix has to scope pages), y8 follows y1 one field over (A113 reads only `b8_basis` while 162 citations sit in 15 other prose fields), y4 records that `landed.commit` is unreachable from prerelease, y5 shows A317 fires one cycle late by construction, y6/y7 keep the decode-only and prefill-only perf axes closed with numbers.",
+  "landed": {
+   "commit": "9d46aada71f7328438c15dc4d10add2fe65bc1a4",
+   "files": [
+    "scripts/check_evidence.py",
+    "tests/test_check_evidence_basis_citations.py",
+    "README.md"
+   ]
+  }
+ },
+ "rejected": [
+  {
+   "id": "083433-y2",
+   "why": "filed, not this round: one variable (y1); see the lane file for the measured basis."
+  },
+  {
+   "id": "083433-y3",
+   "why": "filed, not this round: one variable (y1); see the lane file for the measured basis."
+  },
+  {
+   "id": "083433-y4",
+   "why": "filed, not this round: one variable (y1); see the lane file for the measured basis."
+  },
+  {
+   "id": "083433-y5",
+   "why": "filed, not this round: one variable (y1); see the lane file for the measured basis."
+  },
+  {
+   "id": "083433-y6",
+   "why": "filed, not this round: one variable (y1); see the lane file for the measured basis."
+  },
+  {
+   "id": "083433-y7",
+   "why": "filed, not this round: one variable (y1); see the lane file for the measured basis."
+  },
+  {
+   "id": "083433-y8",
+   "why": "filed, not this round: one variable (y1); see the lane file for the measured basis."
+  }
+ ],
+ "one_variable": "The set of citation spellings A113 treats as a provenance claim: the bare forms plus the full benchmarks/ledger/<id>.json path, deduped per row.",
+ "note": "Read-only lanes; only the approved lane edited a file. No timed-path byte moved."
+}
