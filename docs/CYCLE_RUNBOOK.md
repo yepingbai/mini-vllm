@@ -47642,6 +47642,11 @@ certificate_batch12 + red_first_batch12 + no_gate + pytest）、`benchmarks/ledg
 - **归档上会多三条同一个原因的预期警告**：`A50-changed-file-missing` ×2
   （`benchmarks/accuracy_lanes.py`、`tests/test_accuracy_certificate_batch_shape.py`）
   与 `A57-new-test-file-missing`（`pytest.json` 的 `new_tests` 指向树上不存在的路径）。
-  三条都是 advisory，`RESULT: PASS`。
+  三条都是 advisory，`RESULT: PASS`：实测归档扫描 **593** 条警告 = 分支的 590 + 这三条，
+  `ERRORS: 0 (0 baselined, 0 new)`。
 - `approved.landed.commit` 记分支 sha（`cc990639b6da0bff8954d5de6653d7cff481268c`），
   A56 读 cycle 分支的树，归档上不响。
+
+记录提交（`482e6c20`）之后，在**最终树上**复跑上一趟红的两个归档模块：
+`66 passed in 1202.87s (0:20:02)`——`A6/A7` 的三条错误随 `pytest.json` 与 ledger 行一起消失，
+归档与记录自洽这件事从推断变成实测。
