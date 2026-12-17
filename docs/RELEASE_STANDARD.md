@@ -497,7 +497,13 @@ artifact 的判定正则只认 `passed` / `rejected`（`scripts/check_evidence.p
   "tl_approval": "APPROVED:attn-kv-20261130-113000",
   "tl_signoff": "SIGNED:attn-kv-20261130-113000",
   "reason": "attn-kv-20261130-113000 beat the prerelease baseline on every case with CV under 0.08",
-  "changed_files": ["benchmarks/results/gates/<run_id>/gate.json", "benchmarks/results/gates/<run_id>/pytest.json"],
+  "changed_files": [
+    "benchmarks/results/gates/<run_id>/gate.json",
+    "benchmarks/results/gates/<run_id>/pytest.json",
+    "benchmarks/results/gates/<run_id>/proposals_decision.json",
+    "benchmarks/ledger/<run_id>.json",
+    "docs/CYCLE_RUNBOOK.md"
+  ],
   "timed_path_untouched": true,
   "test_suite": {"artifact": "benchmarks/results/gates/<run_id>/pytest.json", "passed": 4490, "failed": 0, "raw": "4490 passed, 1 warning"},
   "gates": {
@@ -516,3 +522,18 @@ artifact 的判定正则只认 `passed` / `rejected`（`scripts/check_evidence.p
   "main_touched": false
 }
 ```
+
+### 10.1 `changed_files` 是「这一轮运出去的路径」，不是「我改了哪些代码」
+
+`changed_files` 由 A19/A50 和周期契约读取，用来证明「这一轮改了什么」；A317 则拿它跟**合入区间**的 `git diff` 比名字。这条臂只报一个方向：区间里运出去了、而名单里没有的路径。历轮名单之所以短，是因为它是在**产物提交之前**写的——那一刻 `gates/<run_id>/` 里只有手上这几份 JSON，ledger 行和 dashboard 都还没生成，于是每一轮都稳定地漏掉自己的台账行和 runbook 小节，落地后由下一轮扫描补发一条 A317（`gates/083433` 漏了 23 个路径就是这样来的）。
+
+规则：**写名单时把这一轮最终会运出去的路径全部列上**，包括
+
+- 代码/测试/文档（真正改的那些）；
+- `benchmarks/results/gates/<run_id>/` 下这一轮会产的每一份 JSON（`no_gate.json`/`gate.json`、`proposals.json`、`proposals_decision.json`、`pytest.json`、`timed_path_proof.json`、8 份 `lane_p*.json`）；
+- `benchmarks/ledger/<run_id>.json`；
+- `docs/CYCLE_RUNBOOK.md`（本轮新增的 `§7.xxx` 小节）。
+
+发布器重写的那批投影（`gate_registry.json`、`GATE_REGISTRY.md`、`PERF_TREND.md`、`figs/*`、`dashboard/*`、`versions/vNNN/*`）**不必**列：A317 的 `regenerated_artifacts_by_publish` 会把它们排除。但排除是**免罪**，不是**许可省略**——列上也合法，漏了也不会因此变红；真正会被记的是自己写的 ledger 行、自己的产物目录和自己的 runbook 小节。
+
+这条名单是在不知道合并 sha 的情况下写的，这是本轮记账顺序决定的（ledger 先于 publish，publish 先于产物提交），不是可以靠「回头再补」解决的：ledger 是只追加的，`record_ledger.py` 拒绝重写已有行。所以只有「预先声明」这一条路，A317 会在下一轮扫描时告诉你有没有做到。
