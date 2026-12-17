@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-17T13:43:07+0800",
+ "generated_at": "2026-12-17T14:07:17+0800",
  "git": {
-  "branch": "bench-dev-improved-132408-agent1",
-  "head_sha": "8adc1035",
-  "head_subject": "fix(evidence): A117 polices the scenario endpoint, not just its membership"
+  "branch": "bench-dev-improved-134729-agent1",
+  "head_sha": "6eb8bc85",
+  "head_subject": "fix(accounting): one resolver binds the approval id three readers dropped"
  },
  "summary": {
-  "cycles": 1321,
+  "cycles": 1322,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 1.0995477010754384,
@@ -15863,6 +15863,18 @@
    "n": 1321,
    "run_id": "132408",
    "created_at": "2026-12-17T13:43:02+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 1322,
+   "run_id": "134729",
+   "created_at": "2026-12-17T14:07:12+0800",
    "decision": "rejected",
    "perf_index": 1.0,
    "cumulative": 2.8371683108159402,

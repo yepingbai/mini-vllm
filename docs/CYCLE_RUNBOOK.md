@@ -46432,3 +46432,38 @@ if isinstance(self.dtype, str) and self.dtype.lower() == "auto":
 3. 若有人把端点等价退回成员测试（删掉 `int(top) == max(int(k[1:]) for k in keys)`），红应该出现在 `tests/test_check_evidence_documented_defaults.py::test_a_scenario_span_that_stops_before_the_last_scenario_is_flagged` 与 `::test_a_new_scenario_missing_from_the_span_is_flagged` 的 `assert len(rep) == 1` 上（今天 `[]`），而不是任何吞吐数字上。
 4. 若将来 harness 新增场景而 `README.md:220`/`:253` 不跟，A117 应只报一条、正文同时含页面的 `(S0-S9)` 与 harness 的完整键表（从而把「段」与「计数」两种漂移变成可区分），而不是等计数先变才报。
 5. c1 与 c5 的读数在**同一轮**互相矛盾：c1 报 greedy sampler 在 b8 是 11.77 ms（3.0%），c5 报整个 `Sampler.forward` 是 0.242 ms。两者不可能同时成立，且哪一边对决定采样这条 lane 的 1.0021 天花板是否作废。预测这是**作用域**差异（`Sampler.forward` vs `model_runner` 里 logits→token 的整段），一次同时装两个计时器的 trace 会给出 `Sampler.forward` ≤0.3 ms；若预测错，则采样 lane 的既有天花板必须重测，下一轮任何采样立案都要先补这一步。
+
+### 7.491 134729：批准号有三个读者，一个都不读字符串键
+
+**这一轮的变量**：**批准号（approval id）的读取面**——`gates/<run_id>/proposals_decision.json` 把 TL 的批准记在两种形状里：对象键 `approved.id`（`record_ledger` 写的那种）和字符串键 `approved_proposal`（更早那批文件写的，`A220` 早在 `check_evidence.py:27152` 就在读）。三个读者负责把一行台账绑到那个批准上——`A17`（`check_evidence.py:2110`）、写入方 `record_ledger.py:384`、发布方 `prelease_publish.py:596`——三个都只读 `approved.id`，而且都在**比较之前**就把非对象键丢成 `None`。结果是：引用字符串键的行从来没有被检查过，检查器、写入方、发布方全部 exit 0。
+
+**为什么是它**：这是上一轮 §7.490 的 c8，当时压后的理由写得很具体——「它动三个脚本，安全边界依赖 id 形状护栏，需要自己的一轮红先」。这一轮那条理由**消失了**：规则被收进一份新模块 `scripts/approval_binding.py`，三个调用点各变成一行 `approved_id(decision, <cycle>)`。写入方也不必再 import 33k 行的检查器（实测 import `check_evidence` 要 47.5 ms，而 `record_ledger` 自己整个 import 是 1.4 ms），所以规则放在第三处而不是塞进检查器里。
+
+**红在哪（先红，且在仓库外）**：`tests/test_approval_binding_key.py`（11 条）在 `dsh_output/l8-134729/farm/red`（`scripts/` 是 HEAD 的软链农场）上跑：`6 failed, 5 passed`。四条实测红值：`A17 assert [1, 0, 0, 0] == [1, 1, 1, 0]`（行在比较前就被丢掉，什么都没绑上）；错引用的行产生 **0 finding**；写入方 `proposal_approval_mismatch` 返回 `None`；写入方 CLI 打 `Failed: DID NOT RAISE SystemExit` 之后仍然 `wrote .../out/900010.json` 并以 **0** 退出。一条**永远不会触发的拒绝路径**比拒绝错了更糟——这正是这一轮值得上桌的地方。换成打过补丁的 `scripts/`：`11 passed`。
+
+**盲区的度量**：真实归档 `benchmarks/ledger`（1321 行）上 `A17` 的计数行从 `1321 行里 586 bindable / 586 matched / 0 unbound` 变成 `820 / 820 / 0`——**多绑 234 行，unbound 仍是 0，finding 仍是 0**。整树扫描（`python scripts/check_evidence.py`，未打补丁的树）两边都是 exit 0 / `RESULT: PASS` / `ERRORS: 0` / `WARNINGS: 574`，5000+ 行输出逐行 diff 只差那一条计数行。见证对仍然是 `benchmarks/ledger/214357.json`（`proposal_id 214357-mem-mirror-budget-charge`）对 `gates/214357/proposals_decision.json`（`"approved": null, "approved_proposal": "214357-mem-mirror-budget-charge"`）。
+
+**为什么不误伤**：两条护栏都写进了测试。第一，**对象键优先**——只要 `approved` 是带 id 的对象就原样返回，所以今天已经绑上的 586 行没有任何一行会改绑到别的批准上（实测这 586 行里 0 行同时带 id 形状的字符串键，两条路径今天根本不竞争）。第二，**回退只认 id 形状**：`approved_proposal` 必须 `startswith(f"{cycle}-")` 才算数，因此归档里 66 条写散文句子的和 3 条写**别的**轮次 id 的记录全部保持 unbound（69 条，实测）。发布方那条「truthy 非对象直接拒绝」的既有分支原样留在解析器**之前**，所以它拒绝的集合与改动前完全相同。
+
+**代价**：4 个源文件（1 新增 + 3 个一行替换 + 各自的 import 样板）+ 1 个测试文件 + README 计数。`scripts/check_evidence.py`、`record_ledger.py`、`prelease_publish.py` 都是**事后**记账工具，`mini_vllm/` 根本不 import `scripts/` 下任何东西，所以新模块进不了计时段。README 收集数 5322 → 5333（11 条新用例）、测试文件 520 → 521，两处副本一起改（`:252`、`:284`）——A119 现在是精确相等，不加就立刻红。
+
+**没有跑门禁**：这不是性能轮。`no_gate.json` 记 `rejected`、`perf_index` 1.0、`acc` 空、B8 沿用 v011 的冻结值 78.76；台账行 #1322 是 `rejected`，版本仍是 v011（11 个快照）。第 **24** 个连续没有杠杆过线的轮次：五条性能 lane 再次用数字自我否决，而且这一轮把三条**旧天花板底下的机制**也钉死了（c2 GQA 折叠更慢且不逐 token 相同、c3 两个机制双双证伪、c4 索引转换没有可提升的边界、c5 把上一轮自己的一条预测证伪）。
+
+**八个提案的去向**（原样落在 `benchmarks/results/gates/134729/lane_p1.json` … `lane_p8.json`，`lane` 字段在转录时归一成序号，角色文字留在各自 hypothesis 里）：
+
+- 本轮 c8：批准号读取面收进一个解析器。先红（6 failed）后绿（11 passed）、真实归档 +234 行、0 finding、0 unbound、69 行按形状护栏保持 unbound。
+- c1 是 NO-PROPOSAL：把 `schedule` + `postprocess` 整段删掉是 b8 一步 100.96 ms 里的 51.3 µs，`perf_index` 1.00034；3% 需要 3.03 ms = 那个预算的 59 倍。这一轮新测的是**物理块号布局**这条最后没量过的通道：原生 FIFO（槽最大值 1318）对最大散列（8191），其余全固定，9/9 次补全逐 token 相同；那条通道是 1,835,008 B/step = 2.4 GB 权重流的 0.076%，即便写盘免费也只到 `perf_index` 1.00025。机制上它**根本到不了模型**：`attention.py:326-341` 在 batch>1 且有活 mirror 时读的是 `k_mirror[:batch, :max_len]`——一个不查 `block_tables` 的零拷贝视图；计数器证实 448/448 store 都走了 mirror，`_gather_cached` 0 次、`_cache_view` 0 次、preemption 0 次，块号只进 `attention.py:77-78` 那 8 行 scatter。
+- c2 是 NO-PROPOSAL：把两个 q head 折进 query 长度代替 `enable_gqa=True` 的广播，既**更慢**又不逐 token 相同（所以根本不能落地）；13.39 ms 的可回收时间坐在每步必需的 250.2 MiB 读之上（字节墙 5.70 ms），地板仍是 `perf_index` 1.02617。
+- c3 是 NO-PROPOSAL，把 1.0239 天花板**底下**的最后两个机制打掉，都逐位相等：4 次顺序 `torch.mm` 是 shipped `bmm` 的 0.44 倍（rows=1）和 0.48 倍（rows=8），`torch.equal` True——所谓「bmm 批 = 线程数」的分发故事是**反的**；强制 2 MiB THP（真把 `AnonHugePages` 从 2048 kB 抬到 63488 kB，但这台 135 天的机器只有 622 MB 里的 10% 可 backing）把同字节 `torch.sum` 从 11.28 挪到 11.27 ms = 1.0005，所谓 TLB 墙是 null。配对面板扫描第三次复现 `perf_index` 1.0234（r_b1 1.0674、r_b8 1.0000、r_pre 1.00434）对 1.0423 MDE；b8 单靠自己被 FLOP 地板钉住（最大 r_b8 1.0220），而两个地板相加才 1.0325 且它们是**同一个旋钮的相反设置** = 两个变量，因此禁止。
+- c4 是 NO-PROPOSAL：56 次 `int32→int64` 索引转换 0.196 ms/step，`perf_index` ≤1.00179，而且它想做的「提升到循环外」没有可提升的**边界**——`bench_gate.py:221` 钉了 `device='cpu'`，这个 cast 不在任何传输边界上。
+- c5 是 NO-PROPOSAL，并且**推翻了上一轮的预测 F.5**：11.77 ms 是**单位错**，不是作用域差异。它是整个 decode_b8 用例的采样器**总和**（16 次调用 = 1 prefill + 15 decode）被当成一步报出来。同一进程同一循环里实测 `Sampler.forward` 0.6605 ms/次（独立量 0.432 ms），`model_runner.py:861-874` 的 logits→token 整段 0.8467 ms/step，整条非模型 host 尾巴 ≤1.0585 ms/step。所以**记录在案的采样 lane 预算 1.0021 成立**，而我上一轮写的机制解释是错的、结论是对的。这条教训记在这里：F.5 当时把两个读数判成「不可能同时成立」，实际是同一个量的两种分母。
+- c6 拒（**第三次**立案，仍排 docs 队列第一位）：`docs/RELEASE_STANDARD.md:211` 的 A/A 行 `| 1.000（A/A） | 0.003 | 0.000 |` 对 `gates/065005/gate_resolution.json:35-36` 的 `0.0186 / 0.003`；`0.000` 在 12 行里无来源，其余 12/14 格三位小数全对。它字节可验、我想让它落地，但它改的是数字不是守卫（A183 的六位小数臂看不见三位小数格，同类误抄下次照旧），且 `TEAM_PROTOCOL.md:213-214` 把这个文件划进 TL 保护区，得单独一份单文件 docs 提交，不能搭代码轮。
+- c7 拒（**次席**，很接近）：一个表达式 `size = len(rows)` → `size = len({role for _n, role in rows})`。`A109` 校验索引列 1..N 和三份文档里声明的名额，但把正则第 2 组（角色名）绑成 `_` 之后再没用过，于是「8 行、只有 7 个不同角色」的花名册今天是**绿的**（0 finding），而三份文档都写「8 个只读 specialist」。红：`1 failed, 8 passed`；补上：`9 passed`；计数 `[4,4,0]` → `[4,0,4]`。不批的两个理由都关于**本轮**：它的 `files` 漏了这条新测用例必然触发的 A119 README 计数更新（5322 → 5323）——正是上一轮 132408 已经交过一次学费的那种记账漏项；而且它的爆炸半径是一份合成花名册上的 4 条 WARN，对 c8 的 234 行真实归档行。它带着写好的补丁排在正确性队列第二位。
+
+#### F. 可证伪的预测
+
+1. 下一轮扫描时 `134729` 不应出现在 A317 的名单里（21 条 `changed_files` 覆盖 13 份产物 + 台账 + runbook + 4 个源码/测试/README 路径）。
+2. 本轮台账行在**本轮**扫描里会读成 `1 not classifiable`（它自己还没被跟踪），下一轮应当归零进 covered 一侧——与 §7.479 … §7.490 同形。
+3. 若有人把回退放宽成「任何 truthy 字符串都算 id」（去掉 `startswith(f"{cycle}-")`），红应该出现在 `tests/test_approval_binding_key.py` 里钉散文期与别轮期的那条，而**不是**在 A17 的计数上（计数会涨到 1321/1321，看起来更像"修好了"）。
+4. 若有人把对象键的优先级降到字符串键之后（先读 `approved_proposal`），红应该出现在钉「已绑行不得改绑」的那条上：那 586 行里 0 行同时带 id 形状字符串键，所以**只有**一条人为构造的双键夹具能看见它——这是本轮唯一一处靠夹具而不是靠归档守住的边界，下一轮若要拆它，必须先找出一条真实双键行。
+5. c3 的三次独立复现（1.0239 / 1.0234 / 1.0250）之间那 0.1% 来自 r_pre 的口径：`embed_head.py:66-69` 会把 prefill 的 head 切到最后一个 prompt token，所以 prefill 用例的 head 也跑 rows=1、也付整份 622 MB（903.68 ms prefill 用例的 1.67%）。预测 r_pre 的正确值在 1.0043 附近而不是 1.000，因此任何未来的 head 侧立案都必须把第三个用例当参与者计价——若下一轮有人报出 r_pre 结构性等于 1.000，那条读数与本节的 622 MB 切片必然有一个是错的。
