@@ -73,6 +73,19 @@ class LLMEngine:
 
     # ------------------------------------------------------------------ requests
     def add_request(self, prompt: str | list[int], sampling_params: SamplingParams | None = None) -> Sequence:
+        # ``exit()`` (:65-72) is irreversible: it deletes ``self.model_runner``.
+        # A request admitted after that can never be served -- ``step()`` charges
+        # the KV blocks in ``scheduler.schedule()`` first and only then hits the
+        # deleted runner (:151) with a bare ``AttributeError``, and nothing ever
+        # deallocates those blocks, so the pool leaks for the process lifetime
+        # while ``generate()`` is refused forever by the idle-engine guard.  The
+        # flag already exists and is already read by ``exit()`` itself (:66);
+        # the admission boundary is the one place that still ignored it.
+        if self._exited:
+            raise RuntimeError(
+                "engine has exited; add_request() admits no new requests "
+                "(step() would have no model_runner to run them)"
+            )
         if isinstance(prompt, str):
             prompt = self.tokenizer.encode(prompt)
         # The engine must reject over-long prompts itself: the HTTP layer has its
