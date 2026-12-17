@@ -7,7 +7,7 @@
 
 - 最近 accepted：`033005`，perf_index **1.100**
 - 累计 accepted 倍数（几何链乘，非端到端）：**2.837×**——11 版逐轮同轮 ABBA 比值连乘，非端到端 A/B；端点实测 2.01×（95% CI 1.90–2.11，gates/204001）
-- accepted / 总轮次：**11 / 1328**
+- accepted / 总轮次：**11 / 1329**
 - 最新 B1：**15.94 tok/s**；B8：**78.76 tok/s**；prefill512 TTFT：**902 ms**
 
 ## perf_index 曲线
@@ -1425,6 +1425,7 @@ TL 批的是 `lane7-030321-row-dependent-decode-panel-count`：把 `mini_vllm/la
 | 1326 | `160143` | 2026-12-17T17:16:04 | rejected | — | — → — | — → — | — → — | None/None | Repair the stale fake Config in tests/test_seq_block_size.py (one keyword) and add tests/test_fake_config_constructor_contract.py: the untouched base is red (6 failed / 5351 passed / 1 xfailed) on one AttributeError at model_runner.py:80 and the fixed tree is 1 failed / 5360 passed / 1 xfailed, the residual failure being a pre-existing wall-clock second-boundary race that fails ~1 in 40 isolated runs of the unchanged tree |
 | 1327 | `172712` | 2026-12-17T18:13:32 | rejected | — | — → — | — → — | — → — | None/None | Correct the A/A row of the Monte-Carlo power table in docs/RELEASE_STANDARD.md to the cells its own archive holds (0.003/0.000 -> 0.019/0.003, from gates/065005/gate_resolution.json monte_carlo.rows[0] = 0.0186/0.003) and add audit arm A325 (power-table-drift), a structurally anchored reader that compares every printed cell against that frozen artifact, skips the archived rows the page does not print, and reports a vanished table as a finding. |
 | 1328 | `183422` | 2026-12-17T19:28:46 | rejected | — | — → — | — → — | — → — | None/None | Exclude the per-request `created` field (int(time.time()), api_server.py:754 and :915) from the response-body identity projection, defined once as tests/test_api_server.body_without_volatile excluding exactly {id, created} and used at all four comparison sites, including the fourth (echo_refused.py:80-84) a prior three-file sweep missed; measured 203/399 adjacent request pairs = 50.9% straddle a second boundary under load (0.17 -> 7.8 expected false failures per whole-suite run), removed at no product-code cost. |
+| 1329 | `202905` | 2026-12-17T22:02:07 | rejected | 1.000 | — → — | — → — | — → — | None/None | One variable: whether create_completion forwards the max_model_len guard's already-paid token ids to the engine instead of re-sending the raw string -- `prompt = tokenizer.encode(prompt)` replaces the throwaway `len(tokenizer.encode(prompt))` inside the existing validation loop and the loop collects the ids into `prompts`. One file (mini_vllm/server/api_server.py), one variable, no change to the guard's threshold, message or ordering, to the vocab-id check, the sampling/refusal path, the chat path, or any timed kernel. |
 
 ## 读图规则
 

@@ -1,0 +1,52 @@
+{
+  "schema_version": 1,
+  "run_id": "202905",
+  "created_at": "2026-12-17T22:02:07+0800",
+  "branch": "bench-dev-improved-202905-agent1",
+  "proposal_id": "202905-c7",
+  "agent": "agent1",
+  "tl_approval": "APPROVED:202905-c7",
+  "tl_signoff": "REJECTED",
+  "decision": "rejected",
+  "reason": "One variable: whether create_completion forwards the max_model_len guard's already-paid token ids to the engine instead of re-sending the raw string -- `prompt = tokenizer.encode(prompt)` replaces the throwaway `len(tokenizer.encode(prompt))` inside the existing validation loop and the loop collects the ids into `prompts`. One file (mini_vllm/server/api_server.py), one variable, no change to the guard's threshold, message or ordering, to the vocab-id check, the sampling/refusal path, the chat path, or any timed kernel.",
+  "notes": "sentinel round: no performance gate was burned, because the changed function is not in the timed region by construction (benchmarks/bench_gate.py:254 drives engine.generate directly and no benchmark or gate script imports mini_vllm.server). Whole suite green on the code commit: 5370 passed, 1 xfailed in 1630.77 s (pytest.json beside this row), 4 more tests than gate 183422 and no existing assertion moved. The measured effect of the fix lives outside the gate and is recorded in gates/202905/timed_path_proof.json.",
+  "kind": "no_gate",
+  "config": null,
+  "provenance": null,
+  "rounds": null,
+  "model": {
+    "path": {
+      "path": null,
+      "sha256": null
+    },
+    "sha256": null
+  },
+  "gate_artifact": "benchmarks/results/gates/202905/no_gate.json",
+  "perf_index": 1.0,
+  "candidate": null,
+  "baseline": null,
+  "metrics": null,
+  "accuracy": {
+    "passed": null,
+    "exact": null,
+    "total": null,
+    "token_agreement": null,
+    "mode": null,
+    "git_commit": null,
+    "model_sha256": null,
+    "golden_sha256": null,
+    "invalid_token_ids": null
+  },
+  "failure_reasons": [],
+  "gates": {
+    "G0_scope": true,
+    "G1_tests": true,
+    "G2_accuracy": false,
+    "G3_performance": false,
+    "G4_reproducibility": null,
+    "G5_review": false,
+    "G6_merge": false
+  },
+  "main_touched": false,
+  "gate_duration_s": null
+}

@@ -46885,3 +46885,201 @@ immutable”）；`check_evidence.py` 里**没有任何 arm 读 `G1_tests`**，�
 5. **基线口径**：把「当前 b8」钉到同 run 的 baseline 臂，或至少在任何 ≤2% 的判断里改用逐轮比值 —— 见上面 c8 那段。
 6. **活路径那两处复制**（`completion_token_ids` 每步 3 次、prompt 每请求编码 2 次）：真实用户拿得到的收益，但门禁不计分，
    必须按「不改门禁口径」的方式单独立案。
+
+### 7.498 202905：一句话被两条通道各量了一遍 —— prompt 每请求编了两次码，而「守门的人和 decoder 用的是两个 tokenizer」
+
+**这一轮没有性能变量。**八个 lane 里有六个自己把门关上了（数字见 §7.498.1），两条通道（c5 tokenizer/采样、
+c7 正确性/测试）独立量到**同一个真缺陷**，TL 只批一次。这是本项目第 3 次出现「同一个变量被两条 lane 各自发现」，
+也是第一次两条 lane 的测量数字**不一致**而结论一致 —— 见 §7.498.3。
+
+#### 7.498.1 六个 lane 的关闭数字（全部对 1.03 = 单例 1.0927）
+
+| lane | 本通道最大可采纳收益（实测） | 结论依据 |
+| --- | --- | --- |
+| c1 调度/批处理 | delete-100% index **1.00040–1.00139** | 归档逐步轨迹里 `schedule_ms+postprocess_ms` 中位 0.0305 ms（b1，步长 58.30）/ 0.0461 ms（b8，步长 83.82）；模型无关探针 0.0042/0.0214 ms。40 seeds × 400 步不变量模糊测试 0 违例 |
+| c2 attention/KV | 门禁可计 **1.0000**；非门禁 b1 prefix-on **1.036** | prefix-off：868 view、0 gather；prefix-on：1736 gather、多付 2.35 ms/步（28 层，gather 7.797 ms vs view 1.345 ms）。门禁跑 `--no-prefix-cache`，看不见 |
+| c3 内存 | **1.0000** | 权重 2,384,199,680 B + 池 1,879,048,192 B，全部在构造期一次性分配；`_cache_view` 是纯视图 |
+| c4 linear/GEMM | **1.0082**（算术拐角 1.0990） | prefill M=512 linear 982.2 ms / TTFT 1326.67 ms = 74.0%，448–475 GFLOPS；要过线需 519 GFLOPS = 同进程 523.1 GFLOPS 方阵峰值的 **99.2%**、本代码任意真实形状最好速率的 113% |
+| c5 tokenizer/采样 | **1.0054** | delete-100% 采样器；门禁 bench 从不分词 |
+| c6 基准方法学 | 最好的归档杠杆 **1.028** vs MDE80 **1.0423** | 今晚 loadavg 1.69 **不**带来额外可信度：门禁自己的负载就约 12（8 次带 loadavg 见证的同 sha 抽样开窗 0.60–2.93、收窗中位 11.63），空分布 0.9862–1.0316、sd 1.57pp，1/15 次空门禁 ≥1.03，15 次里 9 次被 CV 硬杀 |
+
+**c6 给的是「今晚别烧门禁」的量化理由**，不是杠杆：本轮改的字节**根本不在门禁的计时区里**（§7.498.4），
+烧一次门禁只会得到一个由仪器噪声决定的读数（空分布 sd 1.57pp，最好杠杆 1.028 低于 MDE80）。
+这条很重要：**「本轮不烧门禁」不是省事，而是唯一诚实的动作** —— 对 gate-inert 改动烧门禁，等于用 4 分钟
+安静机时换一个既不能证明也不能证伪任何东西的数字，还会给看板添一个假的 index 点。
+
+#### 7.498.2 批准的变量：`/v1/completions` 每个字符串 prompt 只编一次码
+
+`create_completion` 原来这样：
+
+```python
+for prompt in prompts:
+    ...
+    length = len(prompt) if isinstance(prompt, list) else len(tokenizer.encode(prompt))
+    # 只用了 len()，ids 丢掉
+...
+jobs = [(i * body.n + j, prompt, ...) for i, prompt in enumerate(prompts) for j in range(body.n)]
+```
+
+于是**同一段文本被编码两次**：一次在 `api_server.py:735` 只为量长度，一次在 `llm_engine.py:90` 的
+`add_request` 里（它收到的是原始字符串）。而 `n>1` 时 `jobs` 是**每个候选一个请求**，`add_request`
+就再编 n 次 —— 实测 **n=1 编 2 次、n=2 编 3 次、n=4 编 5 次**。修法是把守门那一次**已经付过钱**的 ids
+留下来往下传，也就是 `/v1/chat/completions` 早就在做的形状（`:898` 编一次 → `:939` 传 ids）：
+
+```python
+resolved = []
+for prompt in prompts:
+    if isinstance(prompt, list):
+        length = len(prompt)
+    else:
+        prompt = tokenizer.encode(prompt)
+        length = len(prompt)
+    ...
+    resolved.append(prompt)
+prompts = resolved
+```
+
+**省下来的时间不是重点。**1.565 ms / 1740 token（本机 toy tokenizer；brief 里那个 8.38 ms 是别的 tokenizer
+上的数，方向一致、幅度更大），tiny model 上 240 token 的请求 7.6 ms → 6.8 ms。真正值得记的是**第二个半句**：
+
+> 守门的人（`max_model_len` 检查）用的是交给 `create_app` 的那个 tokenizer，
+> 而模型真正 embed 的 ids 来自 `LLMEngine` **自己的另一个对象**（`cli.py:102` 与 `:105` 各建一个
+> `AutoTokenizer.from_pretrained(args.model)`）。两者只因为「同一个 checkpoint、同样的参数」**碰巧**一致。
+
+这不是理论洁癖：`usage.prompt_tokens` 计的是 engine 解码的那个数，而 400 是因为守门那个数。
+新测试 `test_the_guard_counts_the_prompt_the_engine_actually_decodes` 用一个「encode 时多吐一个 token」的
+delegating tokenizer 让两者差 1，在父提交上直接红：**`guard accepted 5 tokens, engine billed 4`**。
+换句话说，原来存在一条通路：守门按 5 个 token 放行，engine 按 4 个 token 解码 —— 长度上限的**语义**是两套的。
+
+#### 7.498.3 红先证与邻域回归（这是本轮唯一烧掉的机时）
+
+```
+# 父提交 7afc1408（fix 未打）
+python -m pytest -q tests/test_api_server_single_encode.py
+3 failed, 1 passed
+  test_a_string_prompt_is_encoded_once_per_request        -> got 2
+  test_n_candidates_do_not_re_encode_the_prompt           -> got 3
+  test_the_guard_counts_the_prompt_the_engine_actually_decodes -> guard accepted 5, engine billed 4
+（第四个 test_reusing_the_guard_ids_keeps_the_completion_identical 两侧都绿，是「修法不改语义」的对照）
+
+# 打完 fix（99f75001）
+4 passed in 0.74s
+python -m pytest -q tests/ -k 'api_server or prompt or token or chat'
+440 passed, 4931 deselected        # 436 既有 + 4 新
+```
+
+`test_reusing_the_guard_ids_keeps_the_completion_identical` 是这条改动的**语义护栏**：它断言「字符串 prompt」
+与「显式 ids prompt」两条路径产出的 body（除 `id`/`created`）逐字节相同 —— 也就是「在 endpoint 里分词」
+与「让 engine 分词」必须喂给模型同一串 ids。没有这条，「省一次 encode」和「换一个 tokenizer」在测试上无法区分。
+
+#### 7.498.4 为什么这轮不烧门禁（可复核，不是声明）
+
+- `benchmarks/bench_gate.py:254` 是门禁**唯一**的请求驱动点，它直接调 `engine.generate(...)`（AsyncLLMEngine），
+  走的是引擎 API，**从不经过 FastAPI 层**。
+- `grep -rn 'mini_vllm.server' benchmarks/*.py scripts/run_gate.py` **零命中** —— 没有任何 bench/gate 脚本 import 过 HTTP server 模块。
+- 被改的 `create_completion` 只能由 HTTP 请求进入。
+- 而且门禁喂的是 **token ids**（`bench_gate.py:150`），所以连 `llm_engine.py:90` 那次 encode 在计时区里本来就从未被执行。
+
+证据落在 `benchmarks/results/gates/202905/timed_path_proof.json`（其中的 `timed_path_intersection` 为空，
+并由 `timed_path_intersection_note` 写明计时集的定义）。
+
+**记法是 `kind: "no_gate"` + `perf_index: 1.0`（parity，未测量），不是 `null`，也不是 1.03。**
+这一点本轮特意查了归档：`timed_path_untouched: true` 与 `perf_index` 是同一行的两半，A243 要求前者为真时
+后者**恰好**是 1.0（`check_evidence.py:25371-25430`），因为「计时路径没动」与「有人量到一个 index」互相矛盾。
+而 `timed_path_untouched` 说的是**门禁执行的**那条路径，不是「有没有 `mini_vllm/` 下的文件被改」：本轮之前
+234419 与 235932 都改过 `mini_vllm/server/api_server.py` 并照样写 `true`，理由与本轮同一条（gate 从不 import 它）。
+183422 那行的 `kind: null`/`perf_index: null` 是另一回事，而且是个缺陷痕迹：它把 `proposals_decision.json`
+（一份没有 `kind`/`perf_index` 字段的 TL 记录）当成 `--comparison` 传给了 `record_ledger.py`，于是两个字段被派生
+成 null，`gates.G1_tests` 也一起冻成 null。本轮改成把 `no_gate.json` 交给 `record_ledger.py`（§7.498.6）。
+`passed: false` 描述的是「没有门禁」，套件自己的判决在 `pytest.json` 与台账的 G1。
+
+#### 7.498.5 两条被查清但**没有**在本轮落地的真缺陷（债务队列）
+
+**① `record_ledger.py` 的 §10.1 检查在哨兵轮上不可达（c8，排在 c7 之后）。**
+写侧只信任 `--comparison` 传进来的那个文件；而归档惯例里哨兵轮引用的是
+`gates/<id>/proposals_decision.json`（它没有 `changed_files` 列表），于是 `changed_files_gaps()`
+（`record_ledger.py:476-517`，调用点 `:619`）**根本不跑**。同一个列表如果以 `no_gate.json` 传入则 exit 1。
+已复现：引用 `proposals_decision.json` → exit 0、行写成；引用 `no_gate.json` → 三条缺失路径被拒。
+归档 1328 行里有 **10 行**是「引用 decision 文件」的形状，全部绕过了这条规则（目前 0 个真实违规，
+所以是「闸门不可达」而不是「数据已脏」）。修法：写侧从 `args.comparison` 的同级目录取
+`no_gate.json`/`comparison.json`/`gate.json` 作为 §10.1 的输入，`gate_artifact`/`perf_index`/`kind`/`gates`
+一律不动 —— 否则就是在改哨兵轮的归档惯例（10 行），那是另一轮的事。
+**本轮按它的结论手工把 `changed_files` 写全**，并在 §7.498.6 用它的第二条发现修掉了上一轮的自伤。
+
+**② `allocate_kv_cache()` 的 CUDA 自动定容分支没有减掉镜像（c3）。**
+CPU 分支在 `model_runner.py:272` 明确减掉 `_kv_mirror_plan()[2]`，CUDA 分支（`:248-255`）不减，
+所以 `enforce_eager=True`（镜像活着）时最多 **300 MiB（实测 280 MiB）**落在 `gpu_memory_utilization` 之外。
+红探针已复现：pool 120.0 + mirror 300.0 MiB vs budget 121.6 MiB，超出 298.4 MiB。
+它与已落地的 214357 是同一族缺陷，只是那条路径上没被修到；**在本机不可达**（门禁与全部计时用例都在 CPU、
+且 pin 死 `num_kvcache_blocks=256`），所以对 `perf_index` 恰好是 1.0000。两行、单文件、可红先证，
+留债条队列而不是与 c7 共用这一轮。
+
+#### 7.498.6 上一轮的两处自伤：G1 冻成 null（顺序）与 `--comparison` 指错文件（写侧）
+
+183422 的台账行 `gates.G1_tests: null`、`kind: null`、`perf_index: null` 是**顺序 + 参数**造成的，不是代码：
+`record_ledger.py` 现在从同级 `pytest.json` 派生 G1（`:655-664`），而上一轮先记账、后写 `pytest.json`，
+于是那一行永久冻成 null（台账只追加，`record_ledger.py` 拒绝重写既有行）；而 `kind`/`perf_index` 之所以是 null，
+是因为 `--comparison` 收到的是 `proposals_decision.json`，那份文件里没有这两个字段。本轮两处都改：
+先落 `pytest.json`，再把 **`no_gate.json`** 交给 `record_ledger.py`，于是 `kind="no_gate"`、`perf_index=1.0`、
+`gates.G1_tests` 由同级 `pytest.json` 派生，且 c8 ① 指出的 §10.1 `changed_files` 检查**第一次真的跑起来**
+（上一轮把 decision 文件当 comparison，`changed_files_gaps()` 根本不可达）。
+
+**本轮整套测试的真实顺序（不是理论顺序，三次都是被前一次的读数逼出来的）：**
+
+```
+# ① 20:39–21:01  整套第一次（本轮产物只有 lane/proposals，尚无 no_gate.json）
+8 failed, 5362 passed, 1 xfailed in 1308.74s
+  -> 8 个红全部来自同一条 A0-no-evidence：tests/test_check_evidence.py::test_repo_gate_dirs_exit_zero、
+     test_check_evidence_ledger.py 的 5 个 real_archive、test_check_evidence_scan_scope.py 的 real_archive。
+     半成品目录先落 lane 文件，会让 6 个归档读取者把本轮的半成品当证据读。
+
+# ② 21:05  补上 no_gate.json 之后 check_evidence 从 1 个 ERROR 变成 3 个
+  A6-changed-file-missing ×2（benchmarks/ledger/202905.json、gates/202905/pytest.json 还不在树里）
+  A7-pytest-json-missing
+  -> 这三条是同一个「记账顺序」问题：记录承诺了还不存在的产物。
+
+# ③ 21:12  用仓库自己的 A15 哨兵解决（不是删记录、不是改记录）
+benchmarks/results/gates/202905/in_flight.json  ->  check_evidence  ERRORS: 0，WARN A15-inflight-skip
+#    机制：check_evidence.py:32249-32286 —— marker 为 live 且**没有**台账行声明该 cycle 时，整个目录被跳过
+#    而不是被判；一旦台账行写入，同一 marker 就会变成 A15-inflight-recorded ERROR，所以必须同时删除。
+#    踩到的坑：marker 里写自己的 pid 会立刻变成 stale（写者进程已退出 -> pid_alive is False -> "stale"），
+#    不带 pid 时只有 created_at 的年龄上界（ttl_s ≤ 7200）说话。
+
+# ④ 21:34–22:02  整套第二次（marker 为 live，目录被跳过）
+5370 passed, 1 xfailed in 1630.77s   (exit 0)
+# ⑤ 之后：写 pytest.json -> record_ledger.py --comparison no_gate.json -> prelease_publish.py -> 删 marker
+# ⑥ 再只重跑那 6+2 个会读本轮的归档测试，证明**最终树**（台账行 + pytest.json 都在）也扫得干净
+```
+
+也就是说：`pytest.json` 里记的是**最终树跑出来的绿**，而被跳过的只有「本轮目录还没落完」的那个窗口；
+上一轮两次整套共 26 分钟，本轮为了把顺序论证清楚付了 **一次额外的整套**，并把每一次读数都写进了 `runs`。
+#### 7.498.7 留给下一轮
+
+1. **c8 ①**：`record_ledger.py` 的 §10.1 对 decision 文件引用不可达（写侧加固，单文件、可红先证、零臂改动）。
+2. **c8 ②**：先写 `pytest.json` 再记账 —— 已在本轮变成事实流程，建议钉一条测试（给 `record_ledger.py`
+   加「同级 pytest.json 存在但 G1 派生为 null 就拒绝写行」的前置条件），否则下一轮还会有人踩。
+3. **c3**：CUDA 自动定容不减镜像（两行、单文件、红探针 298.4 MiB 已就绪）。
+4. **c2**：prefix-on 时 `_cache_view` 退化成逐层 gather（b1 多付 2.35 ms/步 = 1.036）；门禁跑
+   `--no-prefix-cache` 所以永远看不见 —— 如果哪天门禁打开前缀缓存，这条会立刻变成门禁可见的 1.036。
+   LIFO 块表重排已实测**更差**（2603→2604 gather、2483→2666 ms），不要再试「让空闲表更连续」。
+5. **c7 的近似变量**：`tests/test_api_server_tools_refused.py:64-65` 仍排除 `{id, created, model}` 三个键，
+   比 `body_without_volatile` 宽一个 `model`。上一轮记为「单独变量」，本轮仍未动；20/20 通过已探明。
+6. **c6**：门禁估计量（pooled CV 跨两代 server）仍未修；改仪器需单独提案 + 重测 A/A 包络。
+   `bench_gate.py:268-269` 的 `loadavg_start`/`loadavg_end` 是同一个 `env_payload()` 里两次背靠背调用、
+   恒等（`:361` 构建，`:261` 的 `start_iso` 未使用）—— 已知、已 defer，工具层、无阈值读它。
+
+#### 7.498.8 收尾数字（可复核）
+
+```
+scripts/record_ledger.py --comparison benchmarks/results/gates/202905/no_gate.json
+  -> benchmarks/ledger/202905.json   kind=no_gate  decision=rejected  perf_index=1.0  gates.G1_tests=true
+scripts/prelease_publish.py --run-id 202905
+  -> #1329  202905  rejected  perf_index 1.0000  202905-c7
+scripts/check_evidence.py
+  -> ERRORS: 0 (0 baselined, 0 new)   RESULT: PASS   （本轮目录零 finding，连 WARN 都没有）
+```
+
+`gates.G1_tests` 这次是 **true** 而不是 `null`：本轮先写 `pytest.json`（`5370 passed, 1 xfailed`）再记账，
+`record_ledger.py:655-664` 从同级 `pytest.json` 派生出 `true` —— 这正是 §7.498.6 要钉住的那条顺序。
+版本未动（`ver=-`）：没有任何 accepted 单元，`perf_index` 钉在 parity 1.0 不是「测到了持平」。
+`main` 未动。

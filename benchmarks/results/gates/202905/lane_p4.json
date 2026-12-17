@@ -1,0 +1,50 @@
+{
+ "id": "202905-c4",
+ "lane": "linear/bmm/panel + prefill GEMM efficiency",
+ "verdict": "no_lever",
+ "hypothesis": "Prefill is the only unpriced case in this lane: at M=512 linear is 982.2 ms of the 1326.6724 ms TTFT (74.0%) at 448-475 GFLOPS against a measured 523.1 GFLOPS 8-thread sgemm peak (linear.py:99-127 correctly falls through to F.linear for rows>8; embed_head.py:66-72 already narrows the LM head to last tokens). The bar's -112.5 ms needs all 451.3 GFLOP in <=869.7 ms = 519 GFLOPS, i.e. 99.2% of the square-GEMM peak and 113% of the best rate this code reaches at any real shape, so the gap is not closable by an fp32 kernel of this class.",
+ "single_variable": "none: no source change; the panel/bmm kernel is the only legal fp32 kernel class and decode already sits at the read wall",
+ "files": ["mini_vllm/layers/linear.py", "mini_vllm/layers/embed_head.py"],
+ "expected_effect": "0.0000 proposed; measured reachable ceiling prefill case ratio 1.0248 => perf_index 1.0082",
+ "risk": "Any lever that closes the remaining prefill gap must cut fp32 FLOPs/bytes = precision change, banned by docs/RELEASE_STANDARD.md:108 and requires an opt-in proposal under :110-117; gate runs without a switch",
+ "test_plan": "No new RED-first found. In-process probes (8 threads, /tmp scratch): 4-panel path rows 2-4/8 bit-exact, rows 5-7 maxerr 6.1e-5 vs the 2.19e-3 greedy margin (tests/test_linear_layout.py:47-58); non-contiguous activations bit-exact at rows 1/2/8. The one live correctness hazard (shape-incomplete plan key, linear.py:109) is already pinned RED by strict xfail tests/test_linear_panel_plan_cache.py:152-161; it XPASSes the moment a shape-complete key lands, so nothing new to add there",
+ "ceiling_estimate": "decode b1: linear 35.42 ms = 0.997x the 67.5 GB/s read wall, residual 0.105 ms (docs/CLOSED_DOORS.md:14-15, row 3 at :12 closes b8 M=8). prefill: floor at the best measured per-shape 475 GFLOPS = 950.1 ms => TTFT 1294.6 ms => 1.0248 (index 1.0082); absolute arithmetic corner, every GEMM at the 2048^3 peak, = 862.8 ms => 1.0990, requiring 50% more than sgemm delivers at K=1024-3072",
+ "measurements": {
+  "peak_sgemm_2048_cubed_8t_gflops": 523.1,
+  "prefill_M512_ms_gflops": {
+   "qkv_4096x1024": [9.25, 464],
+   "gate_up_6144x1024": [14.39, 448],
+   "o_proj_1024x2048": [4.66, 461],
+   "down_1024x3072": [6.78, 475]
+  },
+  "prefill_linear_per_layer_ms": 35.08,
+  "prefill_linear_28_layers_ms": 982.2,
+  "prefill_linear_share_of_ttft": "982.2/1326.6724 = 74.0%",
+  "prefill_body_gflop_512tok": 451.0,
+  "bar_single_case": "1.0927 = save 112.5 ms => 519 GFLOPS required (99.2% of peak, 113% of best per-shape)",
+  "ratio_at_475_gflops": {"prefill_case": 1.0248, "index": 1.0082},
+  "decode_b1_linear": {"ms": 35.42, "GBps": 67.3, "wall_GBps": 67.5, "residual_ms": 0.105},
+  "probe_4panel_rows_5_6_7_maxerr": 6.1e-05,
+  "probe_noncontig_x_exact": true
+ },
+ "evidence": [
+  "mini_vllm/layers/linear.py:34-47",
+  "mini_vllm/layers/linear.py:50-65",
+  "mini_vllm/layers/linear.py:99",
+  "mini_vllm/layers/linear.py:109",
+  "mini_vllm/layers/linear.py:116-120",
+  "mini_vllm/layers/linear.py:121-125",
+  "mini_vllm/layers/embed_head.py:66-72",
+  "tests/test_linear_layout.py:47-58",
+  "tests/test_linear_panel_plan_cache.py:152-161",
+  "docs/RELEASE_STANDARD.md:108",
+  "docs/RELEASE_STANDARD.md:110-117",
+  "docs/CLOSED_DOORS.md:12",
+  "docs/CLOSED_DOORS.md:14",
+  "docs/CLOSED_DOORS.md:15",
+  "docs/CLOSED_DOORS.md:21"
+ ],
+ "patch_sketch": null,
+ "red_first": null,
+ "transcribed": false
+}

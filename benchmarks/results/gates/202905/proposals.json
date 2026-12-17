@@ -1,0 +1,48 @@
+{
+ "schema_version": 1,
+ "cycle": "202905",
+ "agent": "agent1",
+ "phase": "proposals",
+ "lanes": [
+  {
+   "id": "202905-c1",
+   "lane": 1,
+   "record": "benchmarks/results/gates/202905/lane_p1.json"
+  },
+  {
+   "id": "202905-c2",
+   "lane": 2,
+   "record": "benchmarks/results/gates/202905/lane_p2.json"
+  },
+  {
+   "id": "202905-c3",
+   "lane": 3,
+   "record": "benchmarks/results/gates/202905/lane_p3.json"
+  },
+  {
+   "id": "202905-c4",
+   "lane": 4,
+   "record": "benchmarks/results/gates/202905/lane_p4.json"
+  },
+  {
+   "id": "202905-c5",
+   "lane": 5,
+   "record": "benchmarks/results/gates/202905/lane_p5.json"
+  },
+  {
+   "id": "202905-c6",
+   "lane": 6,
+   "record": "benchmarks/results/gates/202905/lane_p6.json"
+  },
+  {
+   "id": "202905-c7",
+   "lane": 7,
+   "record": "benchmarks/results/gates/202905/lane_p7.json"
+  },
+  {
+   "id": "202905-c8",
+   "lane": 8,
+   "record": "benchmarks/results/gates/202905/lane_p8.json"
+  }
+ ]
+}
