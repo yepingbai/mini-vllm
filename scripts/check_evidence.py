@@ -27328,6 +27328,92 @@ def check_gate_filed_approval(rep, paths, filapp_counts=None):
             rec, loc(rec, '"filed"'))
 
 
+_A324_RECEIPT = re.compile(r"^APPROVED:(\S+)\s*$")
+
+
+def check_approval_receipt(rep, paths, apprrec_counts=None):
+    """A324: the approval receipt a gate artifact files is the one its ledger row files.
+
+    ``tl_approval`` is the machine-readable form of the cycle's G0 scope approval --
+    ``record_ledger.py`` derives ``passed`` and the scope bit from whether the string
+    is present, and the documented form is ``APPROVED:<proposal_id>``.  The same
+    string is written twice for one run: once into the ledger row and once into the
+    gate artifact beside it (``no_gate.json``, ``gate.json`` or
+    ``proposals_decision.json``).  A17/A18/A220 bind the row's proposal id to the
+    decision file and A169 compares the decision fields the two artifacts duplicate,
+    but no arm ever read the receipt itself -- A169's field table does not list
+    ``tl_approval`` -- so an artifact could file receipt for another proposal, or
+    another cycle's proposal, while every reader of the pair stayed green.
+
+    The archive keeps six such directories: 171700, 175249 and 181154 all carry
+    ``APPROVED:preempt-self-vs-tail`` (that cycle's own proposal is named in the row),
+    and 232002-r4, 233311 and 234002-r2 carry ``APPROVED:scheduler-stats-counters``.
+    Three of those artifacts also contradict themselves: their ``approved_proposal``
+    names the row's proposal while their ``tl_approval`` names another one.
+
+    Only the receipt is compared, and only where both sides carry a well-formed one:
+    the shape of the string is A17's job for accepted rows and is not re-judged here,
+    and a row or artifact without a receipt is simply not enrolled.
+
+    ``apprrec_counts`` is [pair(s) with a receipt on both sides, receipt(s) compared,
+    where the two name different proposals].
+    """
+    apprrec_counts = apprrec_counts if apprrec_counts is not None else []
+    apprrec_counts[:] = [0, 0, 0]
+    root = ledger_root(paths)
+    if root is None:
+        return
+    repo = os.path.dirname(os.path.dirname(root))
+    gates = os.path.join(repo, "benchmarks", "results", "gates")
+    ledger = os.path.join(repo, "benchmarks", "ledger")
+    if not os.path.isdir(gates) or not os.path.isdir(ledger):
+        return
+    for name in sorted(os.listdir(gates)):
+        row_path = os.path.join(ledger, name + ".json")
+        directory = os.path.join(gates, name)
+        if not (os.path.isfile(row_path) and os.path.isdir(directory)):
+            continue
+        try:
+            with open(row_path, encoding="utf-8") as f:
+                row = json.load(f)
+        except (OSError, ValueError):
+            continue
+        if not isinstance(row, dict):
+            continue
+        mine = _A324_RECEIPT.match(str(row.get("tl_approval") or ""))
+        if mine is None:
+            continue
+        for base in ("no_gate.json", "gate.json", "proposals_decision.json"):
+            path = os.path.join(directory, base)
+            if not os.path.isfile(path):
+                continue
+            try:
+                with open(path, encoding="utf-8") as f:
+                    payload = json.load(f)
+            except (OSError, ValueError):
+                continue
+            if not isinstance(payload, dict):
+                continue
+            seen = _A324_RECEIPT.match(str(payload.get("tl_approval") or ""))
+            if seen is None:
+                continue
+            apprrec_counts[0] += 1
+            apprrec_counts[1] += 1
+            if seen.group(1) == mine.group(1):
+                continue
+            apprrec_counts[2] += 1
+            add(rep, name, "WARN", "A324-approval-receipt",
+                "%s files tl_approval for %r while the ledger row it belongs to files "
+                "%r -- the receipt is the machine-readable form of this cycle's scope "
+                "approval, and A17/A18/A220 bind the row's proposal id to the decision "
+                "file while A169 compares the decision fields the two records duplicate, "
+                "but the receipt itself had no reader at all, so an artifact can file "
+                "another proposal's approval and every reader of the pair stays green -- "
+                "both records are immutable, so the drift stays advisory"
+                % (base, seen.group(1), mine.group(1)),
+                path, loc(path, "tl_approval"))
+
+
 _A219_PASS = re.compile(r"(\d+) passed")
 _A219_FAIL = re.compile(r"(\d+) failed")
 
@@ -31436,6 +31522,7 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
         vid_counts=None,
         smcopy_counts=None,
         filapp_counts=None,
+        apprrec_counts=None,
         figpt_counts=None,
         figabs_counts=None,
         rowpi_counts=None,
@@ -32027,6 +32114,7 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
     check_version_readme_identity(rep, paths, vid_counts)
     check_pytest_summary_copy(rep, paths, smcopy_counts)
     check_gate_filed_approval(rep, paths, filapp_counts)
+    check_approval_receipt(rep, paths, apprrec_counts)
     check_trend_figure_points(rep, paths, figpt_counts)
     check_abs_figure_points(rep, paths, figabs_counts)
     check_row_artifact_perf_index(rep, paths, rowpi_counts)
@@ -32272,6 +32360,7 @@ def main(argv=None):
     vid_counts = []
     smcopy_counts = []
     filapp_counts = []
+    apprrec_counts = []
     figpt_counts = []
     figabs_counts = []
     rowpi_counts = []
@@ -32693,6 +32782,7 @@ def main(argv=None):
         vid_counts=vid_counts,
         smcopy_counts=smcopy_counts,
         filapp_counts=filapp_counts,
+        apprrec_counts=apprrec_counts,
         figpt_counts=figpt_counts,
         figabs_counts=figabs_counts,
         rowpi_counts=rowpi_counts,
@@ -33287,6 +33377,9 @@ def main(argv=None):
     print(f"filed-approval: {filapp_counts[0]} record(s) with a filed list, "
           f"{filapp_counts[1]} naming an approved proposal, {filapp_counts[2]} that the "
           f"record also filed, {filapp_counts[3]} that it did not file")
+    print(f"approval-receipt: {apprrec_counts[0]} run(s) with a receipt on both sides, "
+          f"{apprrec_counts[1]} receipt(s) compared, {apprrec_counts[2]} naming a "
+          f"different proposal than the row")
     print(f"trend-figure: {figpt_counts[0]} figure(s) read, "
           f"{figpt_counts[1]} claim(s) compared with the ledger, "
           f"{figpt_counts[2]} that the figure plots, "
