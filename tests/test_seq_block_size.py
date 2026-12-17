@@ -49,6 +49,10 @@ def _stub_config(block_size: int):
         max_num_batched_tokens=64,
         max_model_len=256,
         num_kvcache_blocks=64,
+        # Config.vocab_size reads hf_config.vocab_size (config.py:164-165); the
+        # runner samples inside it, so a stand-in without it cannot model Config.
+        # 151936 is the Qwen3-0.6B table width and is inert in these tests.
+        vocab_size=151936,
     )
 
 
