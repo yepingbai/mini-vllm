@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-17T14:41:13+0800",
+ "generated_at": "2026-12-17T15:28:48+0800",
  "git": {
-  "branch": "bench-dev-improved-141009-agent1",
-  "head_sha": "9e2d091b",
-  "head_subject": "fix(audit): A123 reads a suite note that spells its arithmetic without the word `baseline`"
+  "branch": "bench-dev-improved-144327-agent1",
+  "head_sha": "988beb9a",
+  "head_subject": "fix(audit): A323 resolves the commit a ledger row cites, existence and reachability"
  },
  "summary": {
-  "cycles": 1323,
+  "cycles": 1324,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 1.0995477010754384,
@@ -15887,6 +15887,18 @@
    "n": 1323,
    "run_id": "141009",
    "created_at": "2026-12-17T14:39:06+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 1324,
+   "run_id": "144327",
+   "created_at": "2026-12-17T15:26:08+0800",
    "decision": "rejected",
    "perf_index": 1.0,
    "cumulative": 2.8371683108159402,

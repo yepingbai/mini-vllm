@@ -46509,3 +46509,30 @@ NEW: re.compile(r'(\d+)\s*=\s*(\d+)(?:\s+baseline[^+]*)?\s*\+\s*(\d+)')
 3. 若有人拿 `bench_gate.py` 的**默认**配置（前缀缓存开、`warm()` 预填）去复测 prefill 侧的任何一个数字，会得到 b8 prefill 811 ms、`plan_kv_mirror`  phantom 重建 45.9–67.4 ms 这样一组与门禁（`--no-prefix-cache`，`scripts/run_gate.py:475`）相差 3 倍以上的读数；门禁配置下 b8 prefill 是 2613.5 ms。**任何 prefill 立案都必须先声明配置**，否则红会出现在一个不存在的形状上。本轮 c2 与 c4 都是在这条上栽过的（c4 的 `plan_kv_mirror` 退出前提在真门禁下不成立）。
 4. 若有人把可选组改回必需（即回退本轮），红应当出现在**两条新用例**上而不是整树扫描上——因为四条真实行今天都成立，contradicted 一直是 0，扫描输出只会少一行计数（154 → 150），`RESULT: PASS` 不变。这正是这一轮最难的地方：**一条永远不响的守卫和一条守错的守卫，在输出上看起来是一样的**，所以它的红必须先造出来。
 5. 下一条同族缺陷（`A109` 的角色名，队列第二位）落地时，A119 的 README 计数会再动一次，且**必须同轮改**；`A109` 的补丁已经写好在 `l7-134729` 的 lane 里，但它还欠一条 A119 的代价项——本轮 c7 把这条写进了 `files` 与代价段，就是那笔学费的第二次交付。
+
+### 7.493 144327：台账行自己引的那条提交，从来没有一个 arm 问过 git
+
+本轮八个通道全部立案、全部在算术上自己关掉（七条性能 + 一条非性能），TL 批准 `144327-c8`，落地 **A323**（台账行 `candidate.sha` / `accuracy.git_commit` 的存在性 + 可达性），WARN 级，`no_gate` 收尾。
+
+**七条性能通道为什么关（数字都是本轮实测）**：
+
+1. **c1 预填 GEMM**：`prefill_512` 主体 GEMM 451.0 GFLOP 在 670 ms 里 ⇒ 670.7 GFLOP/s，而 8 核 AVX2 fp32 屋顶是 660–770 GFLOP/s ⇒ 已用掉 **87–101%**；in-situ / 裸 `F.linear` 配对比 **1.031**，包装层几乎零成本。要省 78.1 ms 需要 762 GFLOP/s = 1.136× 屋顶，天花板 **1.000**。退一步砍满 SDPA 106 ms（物理不可能）也只有 1.1302 ⇒ index 1.0416，不到 1.0927。
+2. **c2 算子间空隙**：每步 172 个 intra-op 区间 × 2.329 µs = **0.40 ms**，index 上界 **1.0031**；`OMP_WAIT_POLICY=passive` 单独测是 −23.5%，但 `import torch` 之后设它是**空操作**；每步自愿上下文切换 **0**；`aten::bmm` 113 次占 66% self-time（大头在算子内，不在算子间）。
+3. **c3 权重驻留**：`mincore` 显示权重 **100.02%** 常驻；每步 896 次 minor fault 全是 KV / mirror 首次触页（`kv_cache.fill_()` 之后连续 46 步 0 fault）；`RLIMIT_MEMLOCK` 只有 8 MiB，`mlock` 物理上做不到；index 上界 **1.0235**；每步 2,384,199,680 B 在 23.6 GB/s 上，而纯读带宽 61.5 GB/s。
+4. **c4 预填 KV 写**：28 次 `store_kvcache` 展开成 56 次 `index_copy_`，117.44 MB、**24.6 ms = 2.43%**，其中 9.3 ms 是首次触页；mirror 侧 0 次写，因为 `plan_kv_mirror` 在 `end 512 > stride 160` 处直接退出（门禁 `--no-prefix-cache` 形状下这条永远不成立）。index 上界 **1.00824**。
+5. **c5 启动间隙**：2571 个边界上间隙地板 **15.6 ms**，均值 6.6–9.3 µs，单笔最大只占 0.23%；把全部边界删光 r_b8 = 1.2011 ⇒ index **1.0628**，仍不到 1.0927。结论：这笔钱不是同步成本，是 launch 成本。
+6. **c6 `A109` 的角色名**（`:11490 size = len(rows)` 配 `:11492 for n, _ in rows`，读起来必然少一人）：机制是真的，但 `A109` 只读 4 个 docs 文件，6692 个 `benchmarks/` 文件里**没有一个**存 roster，全仓唯一的 roster 是 `docs/TEAM_PROTOCOL.md:40-47`（8 行、8 个不同角色），所以实测 `[4,4,0] → [4,4,0]`，零影响；红只能靠合成 fixture 造出来（`1 failed, 8 passed`）。**炸开半径为零的守卫不加**，这条等于退役。
+7. **c7 A18 / A220 的提案词表**：两处排除都正确。`A220` 读的是 `proposals.approved`（对象键），若改成读字符串键会**丢掉 512 行里的 47 行**；`A18` 的缺口是 0（270 个目录带 `approved.id`，0 个字符串键）。计数 `gate-approval 908/272/272/636`、`filed-approval 522/512/508/4`。
+
+**c8 找到的东西是真的，而且是存在性查不出来的那一半。** 309 个 arm 里没有一个把台账行自己的提交交给 git：`A309`/`A175` 只问存在性、且只问门禁产物的 `base_sha`；`A314` 问存在性 + 可达性，但只问门禁记录的 `head`/`run_head`/`final_head`；`A56` 独占那个字面叫 `landed` 的字段，并在自己的 docstring（`scripts/check_evidence.py:6388-6389`）里写明「解析这个对象留给读者」；`A74` 只比较 `accuracy.git_commit` 与 `candidate.sha` 两个拼法，**同一个被 amend 掉的提交写两遍它照样满分**。全盘 1323 行里 126 行、185 条 sha 声明第一次接上 git 历史：**184 条可达，1 条不可达** —— `benchmarks/ledger/233002.json:32` 引的 `8ca45db2` 对象还在库里，但 `git rev-list --all` 走不到（那轮分支被 amend 成 `6fb36935`，且改后的提交里 `tests/test_loader_tp_span.py` 是**另一个 blob**）。只查存在性的话 185 条全绿，所以这条 arm 的价值全在可达性那一半。对版本阶梯它是潜伏的（11 条 accepted 的落地提交都是 HEAD 祖先），不夸大；活着的是那一行。成本 **+0.155 s**（一次 `git cat-file --batch-check` + 一次 `git rev-list --all` 3846 个提交），对比朴素写法 `git for-each-ref --contains` 每个 sha 51.8 s（126 个 sha ⇒ 约 9 分钟），所以全盘范围不需要打折。WARN 级：行是不可变历史，改不回、也救不了。
+
+**红先**：`git for-each-ref --contains 8ca45db24753c2e5343a0ad58156ae4d6753e657 | wc -l` 今天打 **0**；`python3 scripts/check_evidence.py | grep -c 'A323-landed-sha'` 补丁前 **0**（`233002` 只在 `A50`/`A57` 的文件缺失 WARN 里出现），补丁后 **1**。补丁后整树审计 exit 0 / `RESULT: PASS` / ERRORS 0，WARN 577 行里 `A323-landed-sha` 恰好 **1 行**，另加一行计数 `landed-sha: 126 row(s) naming a commit, 185 claim(s) …`；补丁前后的差集是在 symlink farm 里量的（3016 → 3018 WARN / 0 ERROR 两侧，两条新增分别是这条 arm 与 `A267` 对「计数器没有渲染」的抱怨），不在真仓里来回改脚本。定向 48 文件套件 **452 passed in 44.32 s**（上轮 47 文件 443 条 + 新文件 9 条），仓库收集数 **5335 → 5344**，`tests/` 文件数 521 → 522（README 两处计数同轮改，A119 是精确相等）。
+
+**臂号改了，这里留痕**：lane 提案里写的是 `A322`，但 `A322` 已经在本卷（§7.402 附近，`docs/CYCLE_RUNBOOK.md:44471`/`:44515`/`:44532`）被许诺给另一条排队中的计划（`A17` 在 `proposals_decision.json` 缺席时回落到 `proposals.json` 的 `approved`），一个号挂两条不变式会毁掉「一号一义」。所以上线号是 **A323**，`lane_p8.json` 与 `proposals_decision.json` 的 `one_variable` 同步改写成 A323（`no_gate.json` 的 `reason` 与它逐字节相同），代码与测试文件从未用过 `A322`。
+
+**自查一处方法论错误（跨轮，本轮才抓住）**：`141009` 与更早几轮给 lane 的简报里把 `prefill_512` 的基线写成 `2613.5 ms`、把达标线写成 227 ms，这是错的。`benchmarks/bench_gate.py:239-241` 里 `prefill_512` 是 `max_tokens: 1`，也就是只测首 token（TTFT），门禁配置（`--no-prefix-cache`，`first_pos=0`）下实测 **919.9 ms**（l1）/ **1012.7 ms**（l4），`2613.5 ms` 是 `decode_b8` 的 TTFT，而 511 那个形状是**前缀缓存开着**的形状。所以预填侧的达标线是 **78.1 ms**，不是 227 ms —— 这直接把「预填还有三倍空间」的错觉打掉，c1 的屋顶算术就是按 78.1 ms 做的。归档 90 条预填读数 859–1409 ms（中位 1315，最近一次 903.7），与此一致。
+
+**留给下一轮**：
+1. `A109` 的角色名现在有实测炸开半径 **0/6692**，可以正式退役，别再立案；它的补丁仍在 `l7-134729` 的 lane 里。
+2. `A220` 的 2 条词表误报（`134302`、`145004` 的 roster `w1..w8`）会把 4 条 WARN 收窄到 2 条，属于「缩小告警面」而不是「改数」，优先级低于债务队列①（`RELEASE_STANDARD.md:211` 的 A/A 行，已有 14 格守卫，等一个专门的 docs 轮）。
+3. 本轮之后，**任何引用提交号的台账行都可以被审计到**；反过来说，若有人把 `A323` 降成只查存在性，红应当出现在 `tests/test_check_evidence_landed_sha.py` 的第三条用例上（`counts == [1,1,0,0,1,0]` 变成 `[1,1,0,0,0,1]` 或全绿），而不是整树扫描上 —— 因为全盘只有一条不可达，扫描输出只会少一行 WARN，`RESULT: PASS` 不变。这是同族缺陷第二次出现在同一个坑里：**一条只报一次的守卫，它的红必须自己造**。

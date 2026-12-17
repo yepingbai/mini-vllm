@@ -1,0 +1,113 @@
+{
+  "id": "144327-c2",
+  "lane": 2,
+  "verdict": "NO-PROPOSAL",
+  "hypothesis": "The b8/b1 decode step is a chain of ~113 small bmm (M=8) calls which enter 172 intra-op parallel regions per step; if the 8 OpenMP workers spend non-trivial time spinning at / waking into those barriers, a wait-policy or grain-size change could buy back a few percent. Measured: the mechanism is real and large in the WRONG direction (parking the workers costs 23.5% of b8), and the shipped setting (spin) is already the fastest one, so the maximum achievable win is removing the 172 x 2.33us of dispatch that remains = 0.40 ms of a 100.96 ms step = 0.40% (ratio 1.0040).",
+  "single_variable": "NONE that can land in mini_vllm. The only knobs over this mechanism are OMP_WAIT_POLICY / GOMP_SPINCOUNT, which libgomp latches at library initialisation (dlopen during `import torch`, benchmarks/bench_gate.py:63) -- setting OMP_WAIT_POLICY=passive AFTER `import torch` measures 267.2 us/op, identical to the default 266.6, versus 363.5 when set before the import. bench_gate.py imports torch before importing mini_vllm, so nothing the engine does at import time (or later) can reach these variables; torch exposes no wait-policy or grain-size API. The decode intra-op count is already the tuned variable (bench_gate.py:298 torch.set_num_threads(8); platform.py:62-113 documents b1 best at 8, -14% at 12, and model_runner.py:824-832 only widens for long prefill).",
+  "files": [
+    "/data/home/lucasbai/dsh_output/l2-144327/ab_gate.py",
+    "/data/home/lucasbai/dsh_output/l2-144327/ab_summary.json",
+    "/data/home/lucasbai/dsh_output/l2-144327/probe_step.py",
+    "/data/home/lucasbai/dsh_output/l2-144327/step_default.json",
+    "/data/home/lucasbai/dsh_output/l2-144327/probe_shapes.py",
+    "/data/home/lucasbai/dsh_output/l2-144327/shapes_default.json",
+    "/data/home/lucasbai/dsh_output/l2-144327/probe_bmm_profile.py",
+    "/data/home/lucasbai/dsh_output/l2-144327/profile_step.json",
+    "/data/home/lucasbai/dsh_output/l2-144327/probe_order.py",
+    "/data/home/lucasbai/dsh_output/l2-144327/ompbar.c",
+    "/data/home/lucasbai/dsh_output/l2-144327/gompcount.c"
+  ],
+  "expected_effect": "0.0. There is no patch to land: the direction of the only available knob is negative (measured -23.5% on decode_b8, -21.1% with KMP_BLOCKTIME=0 as well), and the residual cost the mechanism can explain is 0.40 ms of a 100.96 ms b8 step.",
+  "risk": "Zero landing risk because nothing lands. If a future round tries to 'fix' barriers by parking workers (OMP_WAIT_POLICY=passive, GOMP_SPINCOUNT=0, KMP_BLOCKTIME=0 on an iomp build) the measured cost is 18.1 tok/s of b8 (77.15 -> 59.02) and 2.1-2.4x on a single small bmm (69.7 -> 169.8 us at L=512): it would look like a plausible 'stop burning CPU while spinning' change and would be a large regression on the only case that is cheap to measure.",
+  "test_plan": "Reproduce: (1) LD_PRELOAD=libgompcount.so python probe_step.py decode_b8 -> 172 regions/step, 0 voluntary context switches/step; (2) ROUNDS=3 REPS=6 CASES=decode_b8 python ab_gate.py -> interleaved A/B/C/D of the gate's own serve command (--no-prefix-cache, --threads 8, reps=1 per case, exactly scripts/run_gate.py:467-475) reading decode_tok_s, n=18 per config; (3) ./ompbar 3000 8 min-of-10 per wait-policy config -> 2.329 us/region spin vs 72.609 parked; (4) python probe_order.py --after -> setting the env after `import torch` is a no-op. Every probe lives under /data/home/lucasbai/dsh_output/l2-144327/; the repo was never written to.",
+  "ceiling_estimate": "Bar: a single case needs ratio 1.0927 (8.5% of wall time); perf_index 1.03 needs cbrt over three cases. Measured cost of the whole mechanism, charged generously at the full per-region dispatch/flight cost of 2.329 us (a region whose body is ~3 orders of magnitude smaller than the gate's): b8 decode 172 regions x 2.329 us = 0.401 ms of 100.96 ms = 0.397% -> ratio 1.0040; b1 decode 142 x 2.329 us = 0.331 ms of 61.7 ms (16.22 tok/s frozen) = 0.54% -> ratio 1.0054; prefill_512 enters the same ~171 regions against 2613.5 ms = 0.015% -> ratio 1.0002. perf_index ceiling = cbrt(1.0054 * 1.0040 * 1.0002) = 1.0031, against a 1.03 bar -- and the only lever that touches it is already at its optimum, so the realistic ceiling is 1.0000. Even charging the parked cost (72.6 us/region) as if it were free money gives 12.5 ms = 12.4%, but that is not available: the default already avoids it. Shortfall against 1.0927 is 21x.",
+  "measurements": [
+    {
+      "what": "gate decode_b8 decode_tok_s, gate server (bench_gate.py --serve --no-prefix-cache --threads 8), 3 interleaved rounds x 6 reps = 18 samples",
+      "config": "OMP default (active/spin), OMP_NUM_THREADS=8, loadavg 7-27",
+      "value": "median 77.155 tok/s (min 65.848, max 78.532, CV 4.50%) = 103.69 ms/step"
+    },
+    {
+      "what": "same, OMP_WAIT_POLICY=passive",
+      "config": "OMP_WAIT_POLICY=passive, OMP_NUM_THREADS=8, same 18-sample interleave",
+      "value": "median 59.025 tok/s = ratio 0.7651 vs default (-23.5%); CV 10.49%"
+    },
+    {
+      "what": "same, KMP_BLOCKTIME=0",
+      "config": "KMP_BLOCKTIME=0, OMP_NUM_THREADS=8 (inert: torch links libgomp, no libiomp in ldd of libtorch_cpu.so)",
+      "value": "median 75.362 tok/s = ratio 0.9768, inside the +/-3-5% noise band; no effect expected or seen"
+    },
+    {
+      "what": "same, OMP_WAIT_POLICY=passive + KMP_BLOCKTIME=0",
+      "config": "both env vars, 18 samples",
+      "value": "median 60.857 tok/s = ratio 0.7888"
+    },
+    {
+      "what": "intra-op parallel regions entered by one decode step (GOMP_parallel + __kmpc_fork_call interposed by LD_PRELOAD)",
+      "config": "real engine, gate cases, no-prefix-cache, threads=8, loadavg 7.2",
+      "value": "decode_b8 172.0 regions/step; decode_b1 142.0 regions/step; b8 step median 109.99 ms, b1 74.77 ms"
+    },
+    {
+      "what": "context switches per decode step (/proc/self/status deltas around engine.step())",
+      "config": "threads=8, spin default, loadavg 7.2",
+      "value": "decode_b8 voluntary 0.0/step, involuntary 0.0/step; decode_b1 voluntary 2.0/step -- the 8 workers never park, they stay in the OMP spin"
+    },
+    {
+      "what": "per-parallel-region cost, body ~3 orders of magnitude smaller than a gate region (8 rows x 256 floats), min-of-10 runs of 3000 regions",
+      "config": "OMP default (spin)",
+      "value": "2.329 us/region"
+    },
+    {
+      "what": "same, OMP_WAIT_POLICY=passive",
+      "config": "OMP_WAIT_POLICY=passive",
+      "value": "72.609 us/region (31x)"
+    },
+    {
+      "what": "same, GOMP_SPINCOUNT sweep",
+      "config": "GOMP_SPINCOUNT=0 / 1e6 / 1e9",
+      "value": "75.943 / 2.426 / 2.495 us/region -- spin0 == passive; a bigger spin than the default 300000 buys nothing"
+    },
+    {
+      "what": "same, KMP_BLOCKTIME=0",
+      "config": "KMP_BLOCKTIME=0",
+      "value": "2.428 us/region == default 2.329 (inert, libgomp build)"
+    },
+    {
+      "what": "same, num_threads=1 (serial reference: loop + body only)",
+      "config": "OMP_NUM_THREADS=1",
+      "value": "2.053 us/region -- so the marginal 8-thread barrier cost is ~0.28 us/region"
+    },
+    {
+      "what": "single small bmm, decode attention shape (b=8*h=8, m=1, k=128, n=512), min-of-30 x 2000 calls",
+      "config": "default vs OMP_WAIT_POLICY=passive, loadavg 6.9",
+      "value": "69.66 us/op vs 169.75 us/op (2.44x); out-projection shape (1x512)@(512x128) 76.01 vs 162.42 (2.14x); L=4096 shape 2081 vs 2255 (barrier no longer visible)"
+    },
+    {
+      "what": "op census of one decode_b8 step (torch.profiler)",
+      "config": "threads=8, loadavg 7.1",
+      "value": "7257 aten calls, 59 distinct; 113 aten::bmm = 69.5 ms self (66% of self time), 28 _scaled_dot_product_flash_attention_for_cpu 6.45 ms, 112 index_copy_ 3.64 ms"
+    },
+    {
+      "what": "regions per matmul shape (interposed counter around addmm)",
+      "config": "M=8, threads=8, loadavg 21",
+      "value": "qkv (1024x4096) 1.0, o (2048x1024) 1.0, gate_up (1024x6144) 2.0, down (3072x1024) 1.0, lm_head (1024x151936) 2.0 -> 28*(1+1+2+1)+2 = 142 gemm regions/step, matching the 172 total measured in situ"
+    },
+    {
+      "what": "is the wait policy latched at import?",
+      "config": "OMP_WAIT_POLICY=passive set before vs after `import torch`, 400 addmm(8x1024,1024x2048)",
+      "value": "before 363.5 us/op (passive); after 267.2 us/op == default 266.6 -- setting it from inside the process is a no-op"
+    }
+  ],
+  "evidence": [
+    "benchmarks/bench_gate.py:55-58 sets OMP_NUM_THREADS/MKL/OPENBLAS/NUMEXPR before `import torch` at :63; :298-299 torch.set_num_threads(THREADS) + set_num_interop_threads(1); :219-230 build_engine (no prefix cache when --no-prefix-cache)",
+    "scripts/run_gate.py:467-475 the gate's exact server command: --threads <n> --reps 1 --serve --no-prefix-cache (the config every number here was taken under)",
+    "mini_vllm/engine/model_runner.py:824-832 set_num_threads(target) only for prefill, restored in finally -- decode always runs at the configured 8",
+    "mini_vllm/platform.py:62-113 prefill_threads docstring: 'decode is bandwidth-bound and is *hurt* by extra workers (they only add barrier contention to a step already waiting on DRAM)', b1 best at 8 and -14% at 12, set_num_threads pair costs 0.50 us",
+    "mini_vllm/layers/attention.py:271-360 _naive_decode: one batched SDPA per layer, so the per-layer parallel-region population is the 4 linears, not B tiny SDPAs",
+    "ldd $(python -c 'import torch,os;print(os.path.dirname(torch.__file__))')/lib/libtorch_cpu.so -> libgomp.so.1 only, no libiomp5 => KMP_BLOCKTIME is not a knob on this build",
+    "probe artifacts in /data/home/lucasbai/dsh_output/l2-144327/: ab_summary.json (A/B), step_default.json (regions+ctxt), profile_step.json (op census), bmm_default.json / bmm_passive.json, shapes_default.json, ompbar.c + gompcount.c (measurement shims)"
+  ],
+  "patch_sketch": "None. A patch is only writable if some in-engine variable moves the mechanism, and the measurement says the variable is latched before the engine is imported (probe_order.py: passive-after-import == default) and that its only two settings are 'spin, which the process already uses' and 'park, which costs 23.5%'. The nearest thing to a real change -- fewer/bigger parallel regions, i.e. fusing the 113 bmms -- is an operator-level rewrite that this lane is not allowed to commit and that the prefetch/packed-operand lanes already own.",
+  "red_first": "Not applicable: no patch, so no red-first. The falsifiable prediction this lane leaves behind is the opposite one -- if anyone later lands OMP_WAIT_POLICY=passive, GOMP_SPINCOUNT=0 or an iomp KMP_BLOCKTIME=0 in the launcher, the gate's decode_b8 must drop to ~59 tok/s (ratio 0.77 against a 77.15 default measured on the same host/load) and a single L=512 small bmm must get 2.1-2.4x slower. Any round that lands such a change should be rejected by exactly that measurement, and any round that claims a barrier win should be required to show it above the 0.40 ms that 172 regions x 2.329 us allows.",
+  "transcribed": false
+}
