@@ -1,0 +1,24 @@
+{
+ "id": "075828-y7",
+ "lane": "y7-b8-wall",
+ "verdict": "CLOSED (no perf door)",
+ "hypothesis": "B8's 1.6251 s wall at 8 threads leaves 8.46 ms/step of headroom only if a decode-only win of >= 9.2727% exists (the single-case product 1.03^3). Re-measured in 071101: median 80.152 tok/s = 99.81 ms/step, +1.76% over the frozen 78.764, i.e. inside the A/A null band (mean 1.0080, sd 1.75pp) and worth no gate.",
+ "single_variable": "None this round: read-only re-measurement, no edit.",
+ "files": [],
+ "expected_effect": "Closes the decode-only axis with a number instead of an opinion.",
+ "risk": "None (measurement only).",
+ "test_plan": "Four rounds of the B8 case, median taken; the same command the gate runs.",
+ "ceiling_estimate": "perf_index_max 1.0 for the measured delta (+1.76% is inside the band).",
+ "measurements": {
+  "b8_median_tok_s": 80.152,
+  "ms_per_step": 99.81,
+  "delta_vs_frozen": "+1.76%"
+ },
+ "evidence": [
+  "benchmarks/ledger/071101.json",
+  "benchmarks/results/gates/071101/lane_p8.json"
+ ],
+ "patch_sketch": "none",
+ "red_first": "Not applicable (measurement lane).",
+ "transcribed": false
+}

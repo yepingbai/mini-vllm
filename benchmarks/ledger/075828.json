@@ -1,0 +1,52 @@
+{
+  "schema_version": 1,
+  "run_id": "075828",
+  "created_at": "2026-12-17T08:00:48+0800",
+  "branch": "bench-dev-improved-075828-agent1",
+  "proposal_id": "075828-y1",
+  "agent": "agent1",
+  "tl_approval": "APPROVED:075828-y1",
+  "tl_signoff": "REJECTED",
+  "decision": "rejected",
+  "reason": "no_gate: the approved variable is test-only (one assertion anchor in tests/test_prelease_g4_refusal_precedes_freeze.py), so there is no performance variable to gate; perf_index 1.0 by assumption. Red first 1 failed/2 passed (ValueError at :114, the literal 'if args.commit:' retired by b3ccafa4), after the one-anchor edit 3 passed and the 19-file prelease batch is 192 passed. Seven further lanes filed and deferred: y2 test-only precision 8->10 cases, y3 six present-tense live counts, y4 A113 full-path widening 434->505 claims / 0 new findings, y5 recorded sha must be an ancestor of the publish ref (ffdb12ef is not), y6 README 5253 vs 5265 + A119 delta-1 arm, y7 B8 median 80.152 tok/s (+1.76%, in the null band), y8 13 unbacked long decimals on one page.",
+  "notes": "",
+  "kind": "no_gate",
+  "config": null,
+  "provenance": null,
+  "rounds": 0,
+  "model": {
+    "path": {
+      "path": null,
+      "sha256": null
+    },
+    "sha256": null
+  },
+  "gate_artifact": "benchmarks/results/gates/075828/no_gate.json",
+  "perf_index": 1.0,
+  "candidate": null,
+  "baseline": null,
+  "metrics": null,
+  "accuracy": {
+    "passed": null,
+    "exact": null,
+    "total": null,
+    "token_agreement": null,
+    "mode": null,
+    "git_commit": null,
+    "model_sha256": null,
+    "golden_sha256": null,
+    "invalid_token_ids": null
+  },
+  "failure_reasons": [],
+  "gates": {
+    "G0_scope": true,
+    "G1_tests": true,
+    "G2_accuracy": false,
+    "G3_performance": false,
+    "G4_reproducibility": null,
+    "G5_review": false,
+    "G6_merge": false
+  },
+  "main_touched": false,
+  "gate_duration_s": null
+}

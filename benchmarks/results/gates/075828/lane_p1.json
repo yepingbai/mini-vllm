@@ -1,0 +1,29 @@
+{
+ "id": "075828-y1",
+ "lane": "y1-red-test",
+ "verdict": "PROPOSABLE",
+ "hypothesis": "tests/test_prelease_g4_refusal_precedes_freeze.py::test_the_refusal_lands_before_the_stamp_and_the_freeze has been red since b3ccafa4 (033711-p6, 2026-12-17): it located the publish-commit block with source.index(\"if args.commit:\"), and that commit rewrote the line as \"if args.commit and not args.check:\" so --check can never commit or push. The test is older than the rewrite (bbca8750, 041952 no_gate), so it pins a branch condition that legitimately gained a conjunct rather than the write it meant to order. Every run since reports 1 failed / 5268 passed, which means the release standard's \"pytest green\" gate has had a permanently red seed in it: a future real failure lands in the same bucket and is dismissed as the known one.",
+ "single_variable": "One anchor in one assertion: replace the flag-test literal with the first irreversible verb the refusal must precede, `git(\"add\", \"-A\", \"benchmarks\")` (unique in scripts/prelease_publish.py:1841). No production file, no other assertion, no tolerance, no message.",
+ "files": [
+  "tests/test_prelease_g4_refusal_precedes_freeze.py"
+ ],
+ "expected_effect": "The file goes 1 failed + 2 passed -> 3 passed, and the whole prelease batch 19 files / 192 cases stays green. The ordering claim gets stronger, not weaker: the old anchor compared against a boolean that no longer names a write, while the new one names the exact statement that stages artifacts -- and a --check run never reaches it, which is the property b3ccafa4 introduced.",
+ "risk": "Low. Test-only. Residual risk: if the publisher ever stops staging with `git add -A benchmarks`, the anchor goes IndexError-style red again (a visible failure that says the write moved, not a silent pass).",
+ "test_plan": "1) Red first on the unmodified test: `python3 -m pytest tests/test_prelease_g4_refusal_precedes_freeze.py -q` -> `1 failed, 2 passed`, `ValueError: substring not found` at :114. 2) Apply the one-anchor edit; same command -> `3 passed in 0.36s`. 3) Whole batch: `python3 -m pytest tests/test_prelease_*.py -q` -> `192 passed in 34.84s`. 4) Confirm the new anchor is unique: `grep -c 'git(\"add\", \"-A\", \"benchmarks\")' scripts/prelease_publish.py` -> 1.",
+ "ceiling_estimate": "perf_index_max 1.000: no timed-path byte moves, parity by assumption.",
+ "measurements": {
+  "red": "1 failed, 2 passed in 0.39s (ValueError: substring not found, tests/...:114)",
+  "green": "3 passed in 0.36s",
+  "batch": "192 passed in 34.84s (tests/test_prelease_*.py, 19 files)",
+  "anchor_occurrences": 1
+ },
+ "evidence": [
+  "scripts/prelease_publish.py:1827 `if args.commit and not args.check:` (the flag test)",
+  "scripts/prelease_publish.py:1841 `git(\"add\", \"-A\", \"benchmarks\")` (the first write)",
+  "b3ccafa4 fix(release): --check must never commit or push (033711-p6)",
+  "bbca8750 bench: 041952 no_gate (the author of the red assertion)"
+ ],
+ "patch_sketch": "commit = source.index(\"if args.commit:\") -> first_write = source.index('git(\"add\", \"-A\", \"benchmarks\")'), plus 6 lines of rationale.",
+ "red_first": "The failure is reproducible without a model or a gate: the shipped file fails with ValueError before any assertion is evaluated, and the same file is 3 passed after the one-line anchor swap.",
+ "transcribed": false
+}

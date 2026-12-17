@@ -45557,3 +45557,70 @@ A221 排第一，是因为它是唯一一条**已在真实归档上复现、且�
 #### F. 结论
 
 perf_index 记 1.0（parity-by-assumption，不是测量：本轮一个计时字节都没碰，未跑门禁）。跨过 1.03 仍只剩结构改动，而快路（量化、bf16）被 token-identical fp32 贪心钉死。
+### 7.470 周期 075828：一条断言到底在读哪个「提交」
+
+本轮没有性能变量。唯一批准并落地的，是把一条从 `b3ccafa4` 起就常红的断言修回它本来要问的问题：**发布器在哪一步第一次真正写 git**。它测不出 tok/s，但它决定了「pytest 全绿」这句话还能不能当门禁用。
+
+#### A. 那条红灯到底是什么
+
+`tests/test_prelease_g4_refusal_precedes_freeze.py` 有三条用例，全部驱动真实的 `main()` 并把 `pp.git` 换成记录器，钉的是「拒绝先于一切不可逆写入」这件事的顺序，不是任何一句话。第三条用源码位置做断言：
+
+```
+preflight = source.index("if registry_blocks_publish(args.run_id, preflight):")
+stamp     = source.index("stamp_run_tree(args.run_id)")
+freeze    = source.index('py("scripts/version_snapshot.py", "--latest")')
+commit    = source.index("if args.commit:")
+assert preflight < stamp and preflight < freeze and preflight < commit
+```
+
+写这条断言的是 `bbca8750`（`041952` 的 no_gate 轮）。后来 `b3ccafa4`（今天 `033711-p6`，「`--check` 不得提交或推送」）把那一行改成了 `if args.commit and not args.check:`，字面量消失了，于是 `source.index` 抛 `ValueError: substring not found`，**在任何一个 assert 之前**就失败。从那以后每一轮的全量都长这样：
+
+```
+1 failed, 5268 passed, 1 xfailed
+```
+
+这正是最坏的一种红：它不是「某个行为坏了」，而是「种子坏了」。下一轮真有一条失败落进来，读到的仍是同一行 `1 failed`，然后被当成「已知的那条」放过去。
+
+#### B. 修法：把锚点从「标志判断」换成「第一个写动词」
+
+`if args.commit and not args.check:` 是一个分支条件，不是一次写入：给它加一个合取项，断言就断，而写入本身一个字都没动。真正要排在前面的，是 `scripts/prelease_publish.py:1841` 的
+
+```
+git("add", "-A", "benchmarks")
+```
+
+全文件只出现一次，且 `--check` 形态根本到不了它——这恰好就是 `b3ccafa4` 引入的性质。所以改这一处锚点：
+
+```
+first_write = source.index('git("add", "-A", "benchmarks")')
+assert preflight < first_write, "the G4 refusal is below the publish commit again"
+```
+
+一条语句、一个文件、`+9/−2`：`preflight < stamp` 与 `preflight < freeze` 两个断言原样保留，两条邻居用例（`--no-registry` 逃逸、干净轮次仍提交）一个字节没动。
+
+#### C. 红先与绿
+
+- 改前：`python3 -m pytest tests/test_prelease_g4_refusal_precedes_freeze.py -q` → `1 failed, 2 passed in 0.39s`，`ValueError: substring not found`，位置 `:114`。
+- 改后：同一条命令 → `3 passed in 0.36s`。
+- 整族：`python3 -m pytest tests/test_prelease_*.py -q` → `192 passed in 34.84s`（19 个文件）。改的是发布器自己的拒绝顺序种子，所以把驱动同一个 `main()` 的整族一起跑，比只跑那一个文件更有意义。
+
+锚点唯一性单独核过：`grep -c 'git("add", "-A", "benchmarks")' scripts/prelease_publish.py` → `1`。
+
+#### D. 为什么这轮没有门禁
+
+改的是 `tests/` 里的一个断言，`mini_vllm/` 与 `benchmarks/bench_gate.py` 一个字节没进，计时路径上没有新字节。所以 `perf_index` 记 1.0，这是 **parity-by-assumption**，不是测量：本轮没跑 `run_gate.py`，`accuracy.cases = null`，`b8_tok_s` 沿用 v011 的冻结值 78.764。`timed_path_proof.json` 里 `measured: false`、`timed_path_untouched: true`、交集为空。
+
+#### E. 八条 lane 剩下的账（本轮没有新测点）
+
+- **y1**：本轮落地，见 A 至 C。
+- **y2**：`_assert_pristine`（`tests/test_kv_mirror_plan_atomic.py:57-63`）钉的是「处女起点」的字段值，而 `model_runner.py:459` 清 plan、`:462` 释放已完成行都发生在任何 bail 之前；改成入口快照 + `_assert_bail_committed_nothing`，补丁只碰测试文件、`+3407` 字符、8 例变 10 例，红先是旧断言在同一次 wipe 上返回 `None`（放过）而新断言点出 5 个被移动的字段。
+- **y3**：`RELEASE_STANDARD.md` 六处现在时活体计数（`:371` 818 行、`:376` 今天 18、`:430` 今天 772 轮、`:485` 今天 744 份、`:486` 254/196/294、`:487` 今天合计 490 份）已对着作者提交逐条核过（`5c03d9ba^`、`1ec28a13^`、`7348e3e1^`），只差六个时态词，518 行整档零净行。
+- **y4**：`A113` 只认 `ledger/<id>` 与 `row <id>` 两种写法，72 条整路径引用因此绕过「所引行必须持有单元」；放宽后覆盖 434 到 505 条 claim、5 到 8 行、0 条新发现（`181004` 的 own-skip 必须保留）。
+- **y5**：`065430` 交付的产物引用的 `ffdb12ef` 不是 `origin/prerelease` 的祖先（cherry-pick 落地成 `a63df43c`，树相同）；引用点在 `benchmarks/results/gates/065430/proposals_decision.json:25` 与同轮看板的 `head_sha`（每轮重生成）。要修的是发布器：记录的 sha 必须能从被发布的 ref 解析出来。
+- **y6**：`README.md:252` 写 5253，实际收 5265；A119 的夹具钉了 1664 与 7831，没钉 1。
+- **y7**：B8 的 1.6251 s 墙要单 case 拿到 1.03 的三次方才够；今日中位 80.152 tok/s（99.81 ms/步，+1.76%）落在 1.0080 / 1.75pp 的空带里，无门禁价值。
+- **y8**：`A183` 在 `CYCLE_RUNBOOK.md` 上数出 13 个归档不承运的长小数（都是六位以上小数，集中在几处复现实验记录里，且多数成对出现）；本轮按 A183 自己的判据重放过一遍，base 是 13、`071101` 追加那段之后还是 13，所以上一轮没有多印一个。
+
+#### F. 结论
+
+perf_index 记 1.0（parity-by-assumption，不是测量：本轮一个计时字节都没碰，未跑门禁）。本轮买到的是「全量那句话重新可读」：种子从常红变绿，往后 `1 failed` 又只可能意味着真失败。跨过 1.03 仍只剩结构改动，而快路（量化、bf16）被 token-identical fp32 贪心钉死。
