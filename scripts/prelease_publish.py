@@ -1502,11 +1502,40 @@ DERIVED_ROOTS = ("benchmarks/results/", "benchmarks/ledger/", "benchmarks/figs/"
 DERIVED_FILES = ("benchmarks/PERF_TREND.md",)
 
 
-def is_derived_artifact(path: str) -> bool:
+#: The one root whose children are owned *per cycle*: ``benchmarks/results/gates/``
+#: holds one subdirectory per ``run_id``, and a cycle owns only its own.  Every
+#: other derived root is a single global projection (the trend, the registry, the
+#: dashboard, the figures) that each publish legitimately re-renders whole.
+GATE_ROOT = "benchmarks/results/gates/"
+
+
+def is_derived_artifact(path: str, run_id: str | None = None) -> bool:
+    """Whether ``path`` is an artifact this tool renders, optionally for ``run_id``.
+
+    ``run_id`` deliberately defaults to ``None`` -- "no cycle named, so own the
+    whole derived tree", today's verdict -- because this predicate also answers
+    the broader question ``publication_owned`` asks (does publication itself write
+    this path?), and a freeze that names no run must not start refusing its own
+    renders.  When a run *is* named, gate evidence is narrowed to that run's own
+    directory: an in-progress ``gates/<other-run>/`` belongs to the cycle that is
+    still writing it, and sweeping it into this cycle's publish commit would move
+    another cycle's half-written evidence under a message that claims to publish
+    this one's artifacts.  The run whose evidence is being published always names
+    itself, so its own directory stays owned (the ordinary case: the publish
+    commit of ``d6b79fe0`` ships ``gates/023039/``).
+    """
+    if path.startswith(GATE_ROOT):
+        parts = path.split("/")
+        # <GATE_ROOT><run_id>/<file>... -- "." and ".." never appear in porcelain
+        # output, and a path shallower than that names no cycle to compare, so it
+        # keeps today's verdict instead of becoming an unexplained violation.
+        if len(parts) > 4 and parts[3]:
+            return run_id is None or parts[3] == run_id
+        return True
     return path.startswith(DERIVED_ROOTS) or path in DERIVED_FILES
 
 
-def commit_sweep_violations(porcelain: str) -> list[str]:
+def commit_sweep_violations(porcelain: str, run_id: str | None = None) -> list[str]:
     """Dirty paths that ``--commit`` would sweep but does not own.
 
     ``--commit`` stages with ``git add -A benchmarks``, i.e. the whole subtree.  A
@@ -1519,8 +1548,14 @@ def commit_sweep_violations(porcelain: str) -> list[str]:
 
     ``porcelain`` is ``git status --porcelain`` output: ``XY <path>``, with renames
     as ``XY <old> -> <new>`` (both sides are judged) and paths possibly quoted.
+
+    ``run_id`` narrows the *gate evidence* half of the owned set to that cycle's
+    own directory (see :func:`is_derived_artifact`); ``None`` keeps the whole
+    derived tree owned, which is what every pre-existing caller asks for.
     """
-    return sorted({path for path in status_entries(porcelain) if not is_derived_artifact(path)})
+    return sorted(
+        {path for path in status_entries(porcelain) if not is_derived_artifact(path, run_id)}
+    )
 
 
 def push_branch_refusal(current_branch: str | None) -> str | None:
@@ -1943,7 +1978,9 @@ def main() -> int:
         return 1
 
     if args.commit and not args.check:
-        swept = commit_sweep_violations(git("status", "--porcelain", check=False))
+        swept = commit_sweep_violations(
+            git("status", "--porcelain", check=False), args.run_id or None
+        )
         if swept:
             say("")
             say(
