@@ -46137,3 +46137,33 @@ if isinstance(self.dtype, str) and self.dtype.lower() == "auto":
 2. 本轮台账行在**本轮**扫描里会读成 `1 not classifiable`（它自己还没被跟踪），下一轮应当归零进 covered 一侧——和 §7.479、§7.480 同形。
 3. 任何**新**请求仍然照常被收下：`llm_engine.py:127` 每次都递一个新建的 `Sequence`，`preempt`/`_requeue_unaccounted`/`abort` 都不走 `add()`。若某条真实流量开始抛 `already admitted`，说明有调用方在复用一个已入队的对象——那正是这条守卫要暴露的东西。
 4. 下一轮若批 FINISHED 那条谓词，红应该出现在「abort 之后重新 add 同一个对象」上：HEAD 会把它复活成 `RUNNING` 并重新分配一个块，且 `finish_reason` 还是 `'abort'`。
+
+### 7.482 105644：`add()` 的第二条谓词（终态就是终态）
+
+**这一轮的变量**：`Scheduler.add()` 是否也拒收一个 `status == FINISHED` 的 Sequence —— 已经报过 `finish_reason` 的请求，答案就是终态 —— 还是像 HEAD 那样把它收下、复活成 `RUNNING`。上一轮（§7.481）只批了 waiting/running 那半条，并在 `rejected` 里把这条留给了下一轮；本轮只动同一条谓词的第二个分支，第一个分支、调用点、`abort`/`preempt`/`_requeue_unaccounted` 全部未碰。
+
+**为什么是它**：§7.481 的可证伪预测第 4 条已经把红的形状写死了——「abort 之后重新 add 同一个对象：HEAD 会把它复活成 `RUNNING` 并重新分配一个块」。本轮 lane y1 独立测到了它，量出的损害比预测更难看（见下）。
+
+**红在哪**：在 `93f57a82` 上开一个 detached `git worktree`、只把新测试文件拷进去跑，`1 failed, 2 passed in 0.55s`。失败在 `tests/test_scheduler_add_admission.py:133` 的 `Failed: DID NOT RAISE RuntimeError`——abort 之后重新 add 那条断言，是行为失败，不是 import 或 helper 缺失；同文件里上一轮落的两条在基线上通过，这正是它作为回归钉的意义。补上谓词后同一个文件 `3 passed in 0.16s`，八文件集合 `70 passed in 3.22s`（同一集合在基线 `93f57a82` 上是 `69 passed in 3.22s`）。
+
+**损害的形状**（y1 的探针）：一个已经 `abort` 的请求、只产出 1 个 token，重新 add 之后回到 `RUNNING`、重新分配 2 个 KV 块（空闲 32 → 30），又跑了 63 步，完成数从 1 涨到 64，`finish_reason` 被覆写成 `'length'`——调用方手里那份「已 abort」的答案和序列的终态互相矛盾。`max_tokens=3` 那条更直接：已经按长度收尾了，再 add 一次就吐出第 4 个 token。
+
+**代价**：一次 `status` 属性读加一次枚举比较，**每个被准入的请求一次**，decode 循环里一行没变。`timeit`（20 万次调用、含 lambda 开销）量到 `0.188 us`，比裸 `append` 本来就付的 `0.24 us` 还小；按 v011 冻结的 B8 速率一步约 `101.6 ms`，大约是 `0.0002%`。上一轮那条 waiting/running 扫描原样不动——新建的 Sequence 在两个队列里都不会命中，每行只比一次对象身份。数字在 `benchmarks/results/gates/105644/timed_path_proof.json` 的 `admission_cost_us` 里。
+
+**没有跑门禁**：这不是性能轮。`no_gate.json` 记 `rejected`、`perf_index` 1.0、`acc` 空、B8 沿用 v011 的冻结值；台账行 #1313 是 `rejected`，版本仍是 v011（11 个快照）。改动只碰准入，不增删任何被准入的请求，token 与基线逐位一致，perf_index 1.0 是「按构造的平价」，不是测出来的。README 的收集数同期 5300 → 5301（A119 要求精确相等），这是本轮唯一另一处正文改动。
+
+**八个提案的去向**（原样落在 `benchmarks/results/gates/105644/lane_p1.json` … `lane_p8.json`）：
+
+- y1 批：FINISHED 谓词。单变量、单方法、红先绿后，损害有探针数字。
+- y2、y5、y7 是 NO-PROPOSAL，都**推翻**了候选：y2 把 ragged b>1 decode 与逐行精确 gather 对拍（偏差在 `1e-7` 量级，42 条补全 0 条不一致）；y5 用 126 个格子（`min_tokens` 1-6 × 完成数 0-20）确认禁令窗口与 `_finish_reason` 的窗口是同一条边界，0 处分歧；y7 的候选测试（abort 一个 chunked-prefill 队列头）在 HEAD 上就通过，钉不住任何新东西。
+- y3 拒：`model_runner.py:112-113` 的 `set_default_dtype`/`set_default_device` 在拥有 `finally` 的 `try` 之上，那里一抛就把 dtype 泄进进程全局（探针量到 float32 → bfloat16）。两行搬运、零性能影响，但没有到达过任何真实路径，留给下一轮的卫生项。
+- y4 拒：块表长度不变量 `len(block_table)*block_size >= num_cached_tokens` 没有断言，手工截断表会让 decode 槽位指错位置；但回归侧在 36 次真实边界检查里量到 0 次违反，够不上四个守卫点。注：这条 lane 的 `verdict` 写成了 `PROPOSAL`，lane 词汇表只有 `PROPOSED`/`NO-PROPOSAL`，转录时归一为 `PROPOSED`，记录里其余字段一字未改。
+- y6 拒：A119 只读 README 三个计数里的一个；无人看管的第二份副本仍停在 509 个模块 / 5,253 个用例（实际 515 / 5,301）。本轮已经为收集数动了 README，同轮再加一个读取器就是第二个变量。
+- y8 拒：`regenerated_artifacts_by_publish` 的 857 条豁免里 163 条（77 条记录）不是出版投影，`prelease_publish` 永远写不到，建议用 `is_projection` 过滤；但今天 0 条裁决会翻转，是纯预防，且不修复已写下的 163 条。
+
+#### F. 可证伪的预测
+
+1. 下一轮扫描时 `105644` 不应出现在 A317 的名单里（本轮 18 条覆盖了 13 份产物 + 台账 + runbook + 2 个源码/测试路径 + README，九个投影由记录自述）。注意这条读法本身正是 y8 提议要收紧的地方：163 条非投影豁免今天被当成合法自述放过。
+2. 本轮台账行在**本轮**扫描里会读成 `1 not classifiable`（它自己还没被跟踪），下一轮应当归零进 covered 一侧——和 §7.479、§7.480、§7.481 同形。
+3. 任何**新**请求仍然照常被收下：`llm_engine.py:127` 每次都递一个新建的 `Sequence`，`abort` 把状态置为 `FINISHED` 之后不再回队列。若某条真实流量开始抛 `already finished`，说明有调用方在复用一个已收尾的对象——那正是这条谓词要暴露的东西。
+4. 若下一轮批 y3，红应该出现在「构造一个非法 device、让 `set_default_device` 之前抛」上：HEAD 会把进程默认 dtype 留在 bfloat16，直到下一次 `_load_model` 把它改回来。

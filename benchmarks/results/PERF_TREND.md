@@ -7,7 +7,7 @@
 
 - 最近 accepted：`033005`，perf_index **1.100**
 - 累计 accepted 倍数（几何链乘，非端到端）：**2.837×**——11 版逐轮同轮 ABBA 比值连乘，非端到端 A/B；端点实测 2.01×（95% CI 1.90–2.11，gates/204001）
-- accepted / 总轮次：**11 / 1312**
+- accepted / 总轮次：**11 / 1313**
 - 最新 B1：**15.94 tok/s**；B8：**78.76 tok/s**；prefill512 TTFT：**902 ms**
 
 ## perf_index 曲线
@@ -1409,6 +1409,7 @@ TL 批的是 `lane7-030321-row-dependent-decode-panel-count`：把 `mini_vllm/la
 | 1310 | `094414` | 2026-12-17T09:48:48 | rejected | 1.000 | — → — | — → — | — → — | None/None | no_gate 轮：上一轮的预测成立——本轮扫描 changed-files-coverage 从 101 covered 变 102，093047 不再是那条 unclassifiable，也没进 A317。但那一轮只修了「一个读者」，而 porcelain 的布局有两个读者：git() 会 strip stdout，第一条行丢掉前导空格（ M path 变 M path），上一轮丢的是 GATE_REGISTRY.md（所以戳出 8/9），这一轮发现 commit_sweep_violations 也会丢第一条——它返回 [] 而不是拒收 benchmarks/make_trend.py，也就是 --commit 会把半写的源码扫进「产物提交」。两个读者现在都走 status_entries：只在「状态字符+空格+路径字符」这个形状上补回前导空格，staged 的 M  path 不动。6 条新用例，红先 5 failed / 1 passed（f661a5e5），其中一条是行为红；落地树 89 passed，整个 tests/test_prelease*.py 205 passed。收集数 5288→5294，README 同轮跟进（A119 第五次被踩）。 |
 | 1311 | `095437` | 2026-12-17T10:25:34 | rejected | 1.000 | — → — | — → — | — → — | None/None | no_gate: precision enforcement, not a lever |
 | 1312 | `102835` | 2026-12-17T10:50:56 | rejected | 1.000 | — → — | — → — | — → — | None/None | no_gate: scheduler admission invariant, not a lever |
+| 1313 | `105644` | 2026-12-17T11:03:15 | rejected | 1.000 | — → — | — → — | — → — | None/None | correctness lane: add() refuses a finished sequence; no gate run |
 
 ## 读图规则
 

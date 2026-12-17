@@ -1,0 +1,35 @@
+{
+ "passed": 70,
+ "failed": 0,
+ "errors": 0,
+ "skipped": 0,
+ "raw": "70 passed in 3.22s",
+ "summary": "70 passed in 3.22s",
+ "command": "python3 -m pytest -q -p no:cacheprovider tests/test_scheduler.py tests/test_scheduler_add_admission.py tests/test_scheduler_preempt_detach.py tests/test_scheduler_tail_preempt.py tests/test_scheduler_unaccounted_step.py tests/test_engine_e2e.py tests/test_async_engine.py tests/test_async_engine_shutdown_window.py",
+ "suite": [
+  "tests/test_scheduler.py",
+  "tests/test_scheduler_add_admission.py",
+  "tests/test_scheduler_preempt_detach.py",
+  "tests/test_scheduler_tail_preempt.py",
+  "tests/test_scheduler_unaccounted_step.py",
+  "tests/test_engine_e2e.py",
+  "tests/test_async_engine.py",
+  "tests/test_async_engine_shutdown_window.py"
+ ],
+ "collected_repo_wide": 5301,
+ "red_first": {
+  "base": "93f57a8264e33b19fb8cfa7e1824cb788ad40197",
+  "run": "A `git worktree` at the base commit with only the new test file copied in: `1 failed, 2 passed in 0.55s`. The failure is `Failed: DID NOT RAISE RuntimeError` at the abort-then-re-add assertion -- the behavioural red, not an import or helper error; the two cases landed last cycle pass at the base, which is what makes this file a regression pin.",
+  "after": "new case on the patched tree: `3 passed in 0.16s`; the eight-file set in `command` above: `70 passed in 3.22s` against `69 passed in 3.22s` for the same eight files at the base",
+  "why_it_mattered": "a request that already reported `abort` (or hit max_tokens) is final for its caller; re-adding it re-allocates KV, publishes RUNNING again and generates more tokens after the reported answer."
+ },
+ "note": "`-p no:cacheprovider` used. The whole suite (~24 minutes on this host, longer under lane contention) was not run this round; the affected module's consumers (scheduler, engine end-to-end, both async engines) are all inside `suite` above. Collected count moved 5300 -> 5301, so README.md was bumped in the same commit (A119 exact equality).",
+ "published": {
+  "final_head": "1222e0a6654e2689976dd1ec22450ac423ba0f2d",
+  "final_tree": "788bd636c400834f147fe847ddcea4c9086c51f8",
+  "refs_containing": [
+   "refs/heads/bench-dev-improved-105644-agent1"
+  ],
+  "contract": "run-tree-sha/1"
+ }
+}

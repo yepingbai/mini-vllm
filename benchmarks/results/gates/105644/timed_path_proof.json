@@ -1,0 +1,18 @@
+{
+ "note": "The edited files are mini_vllm/engine/scheduler.py, tests/test_scheduler_add_admission.py and README.md. The new predicate is one attribute read plus one enum comparison, once per admitted request: measured at 0.188 us with timeit (200000 calls, including the lambda call overhead), i.e. below the 0.24 us the bare `append` already costs and ~0.0002 percent of the ~101.6 ms decode step at the frozen B8 rate. The waiting/running scans landed last cycle are unchanged -- a fresh Sequence fails both of them without comparing more than an identity per resident row. No gated measurement was taken this round; B8 reuses the frozen v011 value.",
+ "measured": false,
+ "b8_tok_s": 78.7643590802359,
+ "timed_path_untouched": true,
+ "timed_path_intersection": [],
+ "changed_outside_timed_path": [
+  "mini_vllm/engine/scheduler.py",
+  "tests/test_scheduler_add_admission.py",
+  "README.md"
+ ],
+ "admission_cost_us": {
+  "status_predicate_timeit": 0.188,
+  "bare_append_head": 0.24,
+  "probe": "/data/home/lucasbai/dsh_output/l3-105644/probe.py"
+ },
+ "numeric_delta": "One status predicate added to `add`, 1 new case, README 5300 -> 5301, 9 projections still declared by publish rather than by hand."
+}
