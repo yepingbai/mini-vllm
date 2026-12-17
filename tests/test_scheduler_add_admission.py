@@ -24,6 +24,8 @@ duplicate both pass; double ownership does not.
 
 from types import SimpleNamespace
 
+import pytest
+
 from mini_vllm.engine.scheduler import Scheduler
 from mini_vllm.engine.sequence import Sequence
 from mini_vllm.sampling_params import SamplingParams
@@ -107,3 +109,42 @@ def test_add_admits_a_fresh_sequence_and_a_requeued_one():
         pass
     else:  # pragma: no cover - the guard is the behaviour under test
         raise AssertionError("add() accepted an already-queued sequence")
+
+
+def test_add_must_not_admit_a_finished_sequence():
+    """A final answer stays final: neither an abort nor max_tokens is re-opened.
+
+    Measured on HEAD before this guard: an aborted sequence with one completion
+    token, added again, went back to RUNNING with two fresh KV blocks, ran 63
+    more steps and ended at 64 completion tokens; a sequence that finished at
+    ``max_tokens=3`` emitted a fourth.  ``finish_reason`` was overwritten on the
+    way, so the caller's first answer and the final state disagree.
+    """
+    scheduler = _scheduler()
+    seq = Sequence([1, 2, 3, 4, 5], SamplingParams(ignore_eos=True, max_tokens=8))
+    scheduler.add(seq)
+    scheduled, is_prefill = scheduler.schedule()
+    scheduler.postprocess(scheduled, [7], is_prefill=True)
+    scheduler.abort(seq)
+
+    assert seq.status.name == "FINISHED"
+    assert seq.finish_reason == "abort"
+    assert scheduler.block_manager.num_free_blocks == 32  # nothing held by a dead seq
+    with pytest.raises(RuntimeError):
+        scheduler.add(seq)
+    assert list(scheduler.waiting) == []
+    assert seq.status.name == "FINISHED"
+    assert seq.completion_token_ids == [7]
+    assert seq.finish_reason == "abort"
+
+    # The same for a sequence that emptied the budget rather than being aborted.
+    done = Sequence([6, 7], SamplingParams(ignore_eos=True, max_tokens=1))
+    scheduler.add(done)
+    scheduled, is_prefill = scheduler.schedule()
+    assert is_prefill is True
+    scheduler.postprocess(scheduled, [11], is_prefill=True)
+    assert done.status.name == "FINISHED"
+    assert done.finish_reason == "length"
+    with pytest.raises(RuntimeError):
+        scheduler.add(done)
+    assert done.completion_token_ids == [11]

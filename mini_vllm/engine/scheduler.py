@@ -45,7 +45,7 @@ class Scheduler:
         return not self.waiting and not self.running
 
     def add(self, seq: Sequence) -> None:
-        """Admit a *new* request; refuse one the scheduler already owns.
+        """Admit a *new* request; refuse one the scheduler already owns or answered.
 
         Ownership is one queue slot per sequence: ``waiting`` or ``running``,
         never both and never twice.  ``preempt`` (:216-226), ``_requeue_unaccounted``
@@ -60,6 +60,18 @@ class Scheduler:
         if seq in self.waiting or seq in self.running:
             raise RuntimeError(
                 f"sequence {seq.seq_id} is already admitted (waiting or running); "
+                "Scheduler.add() takes new requests only"
+            )
+        if seq.status == SequenceStatus.FINISHED:
+            # A finished sequence is not resident, so the ownership test above
+            # misses it -- but it already has an answer.  Admitting it again
+            # re-allocates blocks, sets the status back to RUNNING and generates
+            # more tokens after ``finish_reason`` was reported (measured: an
+            # aborted request with one completion token ran 63 more steps and
+            # ended at 64, and a request finished at max_tokens=3 emitted a
+            # fourth).  The answer is final; a retry is a new Sequence.
+            raise RuntimeError(
+                f"sequence {seq.seq_id} already finished ({seq.finish_reason!r}); "
                 "Scheduler.add() takes new requests only"
             )
         self.waiting.append(seq)
