@@ -46264,3 +46264,35 @@ if isinstance(self.dtype, str) and self.dtype.lower() == "auto":
 2. 本轮台账行在**本轮**扫描里会读成 `1 not classifiable`（它自己还没被跟踪），下一轮应当归零进 covered 一侧——和 §7.479 … §7.484 同形。
 3. 正常完成的请求不会被双记：`_process` 的完成分支先记账再 `state.finished = True`，而 `_finish` 的每个调用点都在 `state.finished` 为假时进入（`_submit` 的两条早退、`_abort_request`、`_abort_all`），所以同一个请求只可能走其中一条。若某天有人在完成分支里改调 `_finish`，红应该出现在「干净完成只记一次」那条对照上（今天 `2 passed`，其中一条就是它）。
 4. 若下一轮批 y5，红应该出现在「T=1e4、20000 次抽样里出现词表外 id」上，而不是贪心路径上：HEAD 的采样器在 [0, lm_head 宽度) 上抽，而词表只覆盖到 151669。
+
+### 7.486 121459：采样域也是词表域（温度那条支路要落在能叫得出的 id 上）
+
+**这一轮的变量**：`temperature>0` 的采样支路是否把候选域裁到「能叫出名字的 id」上 —— 也就是 `config.token_id_upper_bound(vocab_size, tokenizer)` 已经用来卡 prompt id 和 stop id 的那个上界 —— 还是在 HEAD 那样直接在 lm_head 整行宽度上抽。三处接线、一处 `masked_fill`：`mini_vllm/layers/sampler.py:158` 加 keyword-only 参数 `vocab_size`，`:229` 那段 `scaled` 之后、`_apply_top_k` 之前把 `>= vocab_size` 的列置 `-inf`；`mini_vllm/engine/model_runner.py:65` 的构造器多一个可选 `tokenizer=`，据它算出 `self.vocab_size`，并在 `:851` 的 `self.sampler(...)` 调用里传下去；`mini_vllm/engine/llm_engine.py:59` 把它已经持有的 tokenizer 交进去。贪心支路（`:226` 的 `if bool(greedy.all()): return greedy_tokens`）在那段 `masked_fill` 之前返回，混合批里贪心行仍由 `torch.where(greedy, greedy_tokens, samples)` 取回，所以 `RELEASE_STANDARD.md:108` 要求逐 token 相同的默认 fp32 贪心路径逐位不变。
+
+**为什么是它**：仓库里同一个上界已经用在两个地方（`llm_engine.py:116` 卡 prompt id、`:132` 卡 stop id），并且 `:117` 的注释当时就写着「采样器只在 `[0, vocab_size)` 里抽」——那句话是假的。Qwen3-0.6B 的 lm_head 有 151936 行，tokenizer 只能叫出 151669 个 id（`tokenizer.json` 的 `model.vocab` 151643 个加上 26 个 added token），中间 267 个 id 能嵌入、能 append、能进 KV，`convert_ids_to_tokens` 返回 `None`、`decode` 返回空串。这不是「分布略有偏差」：`Scheduler` 与 `Sequence.append_token` 一路收下，客户端拿到的是一条被静默吞掉一个 token 的流。
+
+**红在哪**：新测试 `tests/test_sampler_vocab_bound.py` 只放进干净基线跑，`1 failed in 0.21s`，红是结构红——`TypeError: forward() got an unexpected keyword argument 'vocab_size'`，因为 HEAD 根本没有地方表达这个上界。行为红另行在模型规模上确认（真 tokenizer、真 `Sampler`）：`temperature=0.7` 抽到 id 151743，`decode([151743])` 是空串，而 `temperature=0.0` 抽到同一个 151743 是因为贪心短路，argmax 未变。补上之后同一个文件 `3 passed in 0.15s`，九文件集合（采样器 5 个面 + 词表上界 helper + 引擎侧 stop id 上界 + min_tokens 窗口）`81 passed, 1 warning in 2.71s`。
+
+**损害的形状**：三个数一起看才成立——上界 151669、表宽 151936、差 267 个 id（对 `len(tokenizer)` 是 267，对 `model.vocab` 是 293）。一个 `temperature>0` 的请求只要落在尾部就产出一个空 token；本轮不做概率声明，只钉住「support 里不该有这些 id」。修完之后退化行（整行 `-inf`）的回退也落在合法 id 上，不再把尾部 id 复活。
+
+**代价**：一次 `masked_fill`，写在一块采样器本来就要整块读完的 `[B, 151936]` 张量上，且只有批里真有 `temperature>0` 行时才执行。门禁三个 case 全部是 `SamplingParams(temperature=0.0)`（`benchmarks/bench_gate.py:152`），走不到这段，所以 `decode_b1`/`decode_b8`/`prefill` 与每一个门禁比值逐位不变。
+
+**没有跑门禁**：这不是性能轮。`no_gate.json` 记 `rejected`、`perf_index` 1.0、`acc` 空、B8 沿用 v011 的冻结值 78.76；台账行 #1317 是 `rejected`，版本仍是 v011（11 个快照）。README 的收集数同期 5310 → 5313，两处副本一起改（`README.md:252` 的 `个测试` 是 A119 精确相等的对象，`:284` 是同一事实的无看管副本，本轮顺手同步成 519 个模块 / 5,313 个用例）。
+
+**八个提案的去向**（原样落在 `benchmarks/results/gates/121459/lane_p1.json` … `lane_p8.json`，`lane` 字段在转录时归一成序号，角色文字留在各自 hypothesis 里）：
+
+- y5 批：采样域裁剪。三处接线、一处掩码、红先绿后，损害在模型规模上复现，计时段为空集。
+- y1 是 NO-PROPOSAL：门禁几何不进入任何策略分支——所有请求在 step 0 之前到齐、1024 ≤ 2048 的 batched-token 预算、1152 个 KV token 对 8192 容量，所以 admission 顺序、chunk 切分、公平护栏、抢占四条分支命中为 0；整条 host 主循环（schedule 0.024 + prepare_decode 0.082 + prepare_sample 0.035 + sampler 0.357 + tolist 0.006 = 0.504 ms）全删也只有 index 1.00455，差 23 倍。
+- y2 是 NO-PROPOSAL：镜像落地之后 KV 通路上唯一没关的只剩 2.643 ms 的 mirror append（index 1.0090，已登记上限 1.0162）；把 b8 的 KV 写与 decode SDPA 全部删掉合起来也只有 1.0375，而那是每 token 必需的工作，不是一个变量。
+- y3 是 NO-PROPOSAL：b1 head 已到同字节读墙的 97-100%（4 panel 21.474 ms、8/16 panel 14.393 / 14.348、读墙 12.072），余量要靠 K 重结合，`RELEASE_STANDARD.md:108` 禁止；b8 的 33-35 GB/s 是 M=8 sgemm 效率，panel / oneDNN / 转置都在 ±3% 噪声内。唯一残余是 bmm 输出交错拷贝 0.79 ms（b8 的 0.83%，index ≤ 1.0028）。
+- y4 是 NO-PROPOSAL（替补 lane，静态读）：三处大分配全是构造期一次性的（`model_runner.py:292` KV 池、`:354` mirror、`loader.py:26` 直接 `copy_` 进参数），每 step 只有 ≤8 元素的小 `torch.tensor`；整个 per-step copy 类 1.835 MB/step ≈ 0.031 ms，三条独立上界（b1 分配槽 1.000424、host 全删 1.00455、copy 类 1.019834）都到不了 1.02。
+- y6 拒（立案，不本轮）：`docs/RELEASE_STANDARD.md:211` 的功效表把 8 轮列抄进了两列，14 格里 2 格与 `benchmarks/results/gates/065005/gate_resolution.json` 不符（0.003 vs 0.0186、0.000 vs 0.003），4 轮空门禁通过率被低报 6 倍。真红、docs-only，但同一轮已经花掉唯一变量。
+- y7 拒（立案，不本轮）：`_finish`/`_fail` 是唯一不调 `engine.abort_request` 的两条退役路径，于是 `_abort_all`（shutdown）与 `_fail_pending`（fatal）退役的请求仍占着 Sequence 与 KV 块——实测 `62 free of 64, running=1, waiting=0`，而 facade 已经告诉客户端该请求结束。两行、红先绿后已验证，排在队列第一位。
+- y8 拒（立案，不本轮）：A119 只读 README 两处套件规模中的一处，`README.md:284` 无看管（base 上 509 / 5,253 对树上 518 / 5310）。本轮为收集数顺手同步了它，但结构性修复（给 `个 test_*.py` / `个用例` 加第二条臂）是 checker 改动，属第二个变量。
+
+#### F. 可证伪的预测
+
+1. 下一轮扫描时 `121459` 不应出现在 A317 的名单里（20 条 `changed_files` 覆盖 13 份产物 + 台账 + runbook + 三个源码路径 + 一个新测试 + README；九个投影由记录自述）。
+2. 本轮台账行在**本轮**扫描里会读成 `1 not classifiable`（它自己还没被跟踪），下一轮应当归零进 covered 一侧——和 §7.479 … §7.485 同形。
+3. 若有人日后把 `masked_fill` 挪到 `if bool(greedy.all())` 之前，红应该出现在「贪心支路逐位不变」那条（本轮的第三条用例：`T=0.0` 且 `vocab_size=6` 时仍返回 argmax 的 9）。
+4. 若下一轮批 y7，红应该出现在「shutdown 之后 `num_free_kvcache_blocks == num_kvcache_blocks`」上（今天读到 62/64），而不是任何吞吐数字上。
