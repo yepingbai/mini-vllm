@@ -1,0 +1,99 @@
+{
+ "id": "153501-l8",
+ "lane": "record-and-provenance",
+ "kind": "no_admissible",
+ "hypothesis": "The archive's own record cannot be trusted as a denominator: an audit of ledger, registry, runbook and git reachability will find that some accepted-anchor figure, some WARN count or some branch claim is wrong, and that the error changes which lever the next round should attack.",
+ "single_variable": null,
+ "files": [],
+ "expected_effect": {
+  "proposal": "none (errata only)",
+  "ledger_rows": 1344,
+  "registry_rows": 1344,
+  "void_green_squares": 23,
+  "check_evidence": {
+   "errors": 0,
+   "warnings": 611,
+   "prior_record_said": 608
+  },
+  "corrections": [
+   "ledger and registry are 1344 rows, not the 1343 recorded in 151224's runbook section",
+   "check_evidence WARN count at HEAD is 611, not the 608 recorded in 151224",
+   "'no finding points at 151224' is false: one A317 WARN does point at benchmarks/results/gates/151224/no_gate.json, because that file omits its own path from changed_files",
+   "the attention byte count in the archive is 36,929,536 B (28*161*8*128*4*2), not the 36,923,536 B recorded in 151224's runbook section",
+   "105.95 ms is a loaded-census upper bound, not a frozen gate denominator; the frozen b8 figure is 101.568782 ms, and on that anchor the 1.0927 bar is 8.618958 ms of step, not 8.990741"
+  ]
+ },
+ "risk": "n/a (no change proposed). The real risk is that a record-only lane is mistaken for an idle one: four of the five errata change a number a future round would divide by, and one of them (the anchor identity) changes the size of the bar itself.",
+ "test_plan": "Verify each correction with its own command before it enters the runbook: python scripts/gate_registry.py --check (row count and void squares), python scripts/check_evidence.py (ERROR/WARN counts and the A317 hit on 151224), git merge-base --is-ancestor for each parked debt, and a byte recount of 28*161*8*128*4*2 for the attention line.",
+ "measurements": {
+  "method": "read-only audit: gate_registry --check, check_evidence at HEAD, ledger row count, ledger/registry cross-tab, git reachability of three shas, and an arithmetic recount of the archived attention line",
+  "ledger": {
+   "rows": 1344,
+   "gate_artifacts_declared": 1252,
+   "inside_archive": 1250,
+   "approval_bindable": 837,
+   "matched": 837,
+   "unbound": 0
+  },
+  "registry": {
+   "table_rows": 1344,
+   "cells_compared": 9410,
+   "drift": 0,
+   "void_green_squares": 23,
+   "check": "up to date"
+  },
+  "dashboard_cross_tabs": {
+   "index_table_values_rederived": 6721,
+   "index_range_cells": 4032,
+   "index_cv_reason_cells": 4032,
+   "dashboard_chain_values": 4033,
+   "timeline_values": 8064,
+   "all_matched": true
+  },
+  "check_evidence": {
+   "errors": 0,
+   "warnings": 611,
+   "warnings_before_151224": 608,
+   "warnings_just_after_151224": 610,
+   "finding_pointing_at_151224": "A317-changed-files-coverage ... /gates/151224/no_gate.json: changed_files does not cover what this cycle shipped: 9 path(s) are absent from the list"
+  },
+  "attention_bytes": {
+   "recount": 36929536,
+   "computed": "28*161*8*128*4*2 = 36929536",
+   "archived": "36,923,536 (a 6,000 B digit slip)"
+  },
+  "anchor_basis": {
+   "frozen_b8_ms": 101.568782,
+   "loaded_census_ms": 105.95,
+   "bar_1_0927_ms_of_101_568782": 8.618958,
+   "bar_1_0927_ms_of_105_95": 8.990741
+  },
+  "reachability": {
+   "324e09d6": "ancestor of origin/prerelease (the last accepted candidate is in history)",
+   "81493983 (123951)": "NOT an ancestor; tip of local-only bench-dev-improved-123951-agent1",
+   "88722ee5 (101334)": "NOT an ancestor; tip of local-only bench-dev-improved-101334-agent1"
+  },
+  "ledger_anomalies": {
+   "rows_without_timestamp_offset": 1,
+   "branch_stamp_mismatch": 1,
+   "branch_not_in_repo": 1
+  }
+ },
+ "bound": "The archive is internally consistent - 1344 ledger rows resolve to 1344 registry rows with 0 drift across 9410 compared cells, and the dashboard's 4033 re-derived values and 8064 timeline chips all match - but five figures that recent rounds carried forward are wrong, and four of them are numbers a future round would divide by. The record is corrected in the runbook, not rewritten: no historical artifact is touched, no WARN is silenced, and the one A317 finding that points at 151224 is left standing.",
+ "verdict": "no_admissible",
+ "note": "Read-only. Every number above comes from a command, not from a prior round's prose. No historical runbook section, version bundle or ledger row was edited; the five corrections land in this round's own runbook section 7.514. Check ordering matters: check_evidence must run after prelease_publish, because the publisher regenerates nine artifacts and the WARN count is taken at HEAD.",
+ "evidence": [
+  "/tmp/r153501/l8/ev.txt (full check_evidence and gate_registry output at HEAD, 306 KB)",
+  "python scripts/gate_registry.py --check",
+  "python scripts/check_evidence.py",
+  "git merge-base --is-ancestor 324e09d6 origin/prerelease",
+  "git branch --contains 81493983",
+  "git branch --contains 88722ee5",
+  "benchmarks/ledger/151224.json",
+  "docs/CYCLE_RUNBOOK.md (section 7.513)"
+ ],
+ "schema_version": 1,
+ "cycle": "153501",
+ "agent": "agent1",
+ "read_only": true
+}
