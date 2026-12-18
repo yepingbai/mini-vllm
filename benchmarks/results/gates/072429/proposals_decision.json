@@ -1,0 +1,80 @@
+{
+ "schema_version": 1,
+ "cycle": "072429",
+ "run_id": "072429",
+ "agent": "agent1",
+ "base_sha": "48e5223502247d9e6eee273b6d3e8a601201bc0e",
+ "branch": "bench-dev-improved-072429-agent1",
+ "filed": [
+  "072429-r1",
+  "072429-r2",
+  "072429-r3",
+  "072429-r4",
+  "072429-r5",
+  "072429-r6",
+  "072429-r7",
+  "072429-r8"
+ ],
+ "lane_count": 8,
+ "dispatched_in_one_message": true,
+ "tl_approval": "APPROVED:072429-r8",
+ "one_variable": "The ancestry precondition in A319 and nothing else: check_measurement_only_declaration asks `git merge-base --is-ancestor base anchor` before it diffs, and reports a non-ancestor as A319-measurement-only-unverifiable instead of an empty timed-set diff. The diff itself, the GATE_TIMED_ROOTS set, MEASUREMENT_ONLY_FILES, the declared-list comparison, the produced perf_index of every archived row and every timed code path are held fixed.",
+ "approved": {
+  "id": "072429-r8",
+  "approval": "APPROVED:072429-r8",
+  "landed": {
+   "files": [
+    "scripts/check_evidence.py",
+    "tests/test_check_evidence_measurement_only_base_ancestry.py"
+   ]
+  },
+  "why": "One lane proposed and it is the only filed item that is a live defect on this base. r2 and r4 filed the round's largest perf ceilings (1.0279 and 1.0229) and both are below the 1.03 bar, both inside the 4-round MDE 1.0423, and both named levers this project already closed by measurement (_cache_view's gate-legal gather ~1.028; the host tail + sampler scrub + Python driver as a union). r1 and r5 are 1.0009 and 1.0002, and r1's structural argument is the strong one: under the gate geometry no scheduling decision executes at all. r3 re-derives CLOSED_DOORS #5/#6 at 1.0137. r6 and r7 filed no new defect: r6 re-confirmed the CV-key debt that is blocked by GATE_TIMED_ROOTS, r7's witness target benchmarks/accuracy_lanes.py is not on this base. r8 by contrast is one statement, in a file the gate never executes (run_gate.py:228 imports check_evidence lazily as a sentinel reader), red-first by construction -- the forged fixture passes the unpatched arm -- with three mutants each killed by a different test, and calibrated free by the archive, whose single measurement-only row cites a genuine ancestor and therefore does not change verdict. The round is therefore a parity no_gate row with timed_path_untouched true."
+ },
+ "rejected": [
+  {
+   "id": "072429-r1",
+   "why": "Ceiling 1.000959 on the whole lane-legal mass; the illegal envelope is 1.004617. No scheduling decision executes under the gate geometry, so what is left is a constant 60x too small."
+  },
+  {
+   "id": "072429-r2",
+   "why": "Ceiling 1.0279, under the bar and inside the MDE, and the measured 1260/1344 fallback fraction belongs to a configuration run_gate.py:475 disables (--no-prefix-cache). The gate-legal gather ceiling (~1.028) was already measured and closed."
+  },
+  {
+   "id": "072429-r3",
+   "why": "Ceiling 1.0137: the panel half is CLOSED_DOORS #5/#6 (8/16 is the last bit-exact width, rows==1 already saturated, b8 linear at M=8 sgemm efficiency) and the copy half is the reshape cost already priced into 115006."
+  },
+  {
+   "id": "072429-r4",
+   "why": "Ceiling 1.0229, and the 2.59 ms is a union of three separately closed levers (host tail, sampler scrub 1.002675, per-step Python), i.e. three variables spanning three files, at the optimistic end of each."
+  },
+  {
+   "id": "072429-r5",
+   "why": "1.000155: the tokenizer/detokeniser are unreachable from bench_gate.py, so the lane's own subject is not on the timed path; only the closed sampler residual remains."
+  },
+  {
+   "id": "072429-r6",
+   "why": "No new defect: the estimator reproduces exactly from raw.json on four independent recomputations; the CV-key mismatch it re-confirms (run_gate.py:381) is blocked because scripts/run_gate.py is a GATE_TIMED_ROOT."
+  },
+  {
+   "id": "072429-r7",
+   "why": "No live defect: the mirror-witness defect's target benchmarks/accuracy_lanes.py is not on this base (023039's cc990639 is not an ancestor), and no other shipped guard failed its fixture."
+  }
+ ],
+ "reject_notes": {
+  "carried_debt": [
+   {
+    "id": "072429-r6",
+    "defect": "decide() at scripts/run_gate.py:381 screens primary_tok_s_cv + ttft_cv per case while case_ratio divides only the primary key, so 7 of 67 archived raw.json cells breach only the unscored key and 4 of the 7 gates that cleared 1.03 and died on CV alone (011837 1.1006, 030001 1.0795, 021313 1.0813, 111224 1.0316) flip when the screen is restricted to the scored key.",
+    "blocked_by": "scripts/run_gate.py is one of the four GATE_TIMED_ROOTS (check_evidence.py:24962), so the round cannot carry timed_path_untouched; and as a gated round the edit cannot move perf_index, i.e. a pure A/A draw against a 1.03 bar.",
+    "status": "carried, unchanged from 060531"
+   },
+   {
+    "id": "072429-r7",
+    "defect": "mirror_witness certifies plan commits' timed-path intersection rather than the reads a decode step performs, so a dead mirror passes the pin.",
+    "blocked_by": "benchmarks/accuracy_lanes.py is absent on this base (023039 cc990639 is not an ancestor of 48e52235; only a stale .pyc remains), so landing the fix would be a harness import plus a change.",
+    "status": "carried, unchanged from 060531"
+   }
+  ],
+  "perf_arithmetic": "Every perf lane's bound folds one case's removable mass through the cube root, and the bar needs 1.0927 on a single case: 1.000959, 1.0279, 1.0137, 1.0229 and 1.000155 are all below 1.03, and the four-round MDE is 1.0423, so none of them is measurable with this estimator even if landed."
+ }
+}

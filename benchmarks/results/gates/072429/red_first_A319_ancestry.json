@@ -1,0 +1,64 @@
+{
+ "schema_version": 1,
+ "run_id": "072429",
+ "branch": "bench-dev-improved-072429-agent1",
+ "base_sha": "48e5223502247d9e6eee273b6d3e8a601201bc0e",
+ "variable": "A319's left-hand side: the measurement-only diff is preconditioned on `git merge-base --is-ancestor base anchor`, so a base outside the anchor's history is refused as unverifiable.",
+ "red_first": {
+  "method": "Run the new module against the base production file (no guard at all, i.e. the bare `git diff base anchor` the arm has always taken), then against three behavioural mutants applied in place to the landed file; each mutant run is followed by a byte-identical restore (sha256 checked).",
+  "runs": [
+   {
+    "name": "base (no ancestry precondition, new tests kept)",
+    "pytest": "1 failed, 2 passed",
+    "kills": "the forged-base test: the arm returns NO finding at all (`rep == []`), i.e. it accepts a row whose own cycle moved scripts/run_gate.py because the cited side-branch base agrees with the anchor on the timed set. The two controls pass, so the failure is the missing contract and not collateral.",
+    "log": "/tmp/gate072429_stage/red_first_m1_guard_removed.log"
+   },
+   {
+    "name": "mutant m1 (guard removed: the precondition block deleted, bare diff restored)",
+    "pytest": "1 failed, 2 passed",
+    "kills": "the same test, confirming that the guard is the whole of the fix and that nothing else in the arm refuses this shape",
+    "log": "/tmp/gate072429_stage/red_first_m1_guard_removed.log"
+   },
+   {
+    "name": "mutant m2 (ancestry direction reversed: `--is-ancestor anchor base`)",
+    "pytest": "2 failed, 1 passed",
+    "kills": "both honest-base controls -- the clean declaration and the harness-moved row -- so the guard cannot be satisfied by asking the relation backwards; only the forged-base test survives, which is exactly the direction asymmetry that makes it a precondition rather than a predicate",
+    "log": "/tmp/gate072429_stage/red_first_m2_direction_reversed.log"
+   },
+   {
+    "name": "mutant m3 (correct guard, wrong rule code: A319-measurement-only-harness-moved)",
+    "pytest": "1 failed, 2 passed",
+    "kills": "the message contract: an ancestry failure must not be reported as a moved harness, because the two refusals carry different remedies",
+    "log": "/tmp/gate072429_stage/red_first_m3_wrong_code.log"
+   },
+   {
+    "name": "fixed (landed tree, new module alone)",
+    "pytest": "3 passed",
+    "kills": "nothing outstanding"
+   },
+   {
+    "name": "fixed (landed tree, new module plus the A319 module it sits beside)",
+    "pytest": "19 passed",
+    "kills": "nothing outstanding; no pre-existing assertion in tests/test_check_evidence_measurement_only.py changed"
+   }
+  ],
+  "mutants_are_behavioural": true
+ },
+ "attack_shape": {
+  "claim": "The credential is one git question, and git answers it for two commits that share no history.",
+  "fixture": "tests/test_check_evidence_measurement_only_base_ancestry.py builds the attack in its most favourable form: `forged` is a real commit, it is NOT an ancestor of the anchor, its four GATE_TIMED_ROOTS trees are byte-identical to the anchor's, and the row's own cycle did move scripts/run_gate.py.",
+  "pinned_in_test": "the test asserts the empty harness diff (`git diff --name-only forged anchor -- <roots>` is \"\") AND that the honest base..anchor diff names scripts/run_gate.py, so the defect is stated as a fact about git rather than as a claim about the patch"
+ },
+ "calibration": {
+  "claim": "Requiring ancestry must not refuse the archive's existing measurement-only row.",
+  "census": "every benchmarks/results/gates/*/no_gate.json in the tree was read for a measurement_only_change block",
+  "records_checked": 1226,
+  "carrying_a_declaration": 1,
+  "row": "benchmarks/results/gates/060754/no_gate.json",
+  "row_base_sha": "cd1e0dfe3bcda1edcadbf8401e0ab703bde87566",
+  "row_base_is_ancestor": true,
+  "refused": 0,
+  "note": "The credential was unsound, not unsoundly used: the one archived declaration cites a genuine ancestor of its own anchor (7b388d4d), so no archived verdict changes and the new refusal has no hits in the archive."
+ },
+ "non_vacuity": "The refusal fires on a forged base (test_base_outside_the_anchor_history_is_refused) and stays silent for the honest base of the same row shape (test_ancestor_base_still_passes), so the guard has both a positive and a negative control, and the harness-moved rule still fires once the base is the real one (test_the_same_row_with_its_own_base_is_still_refused_for_moving_the_harness)."
+}

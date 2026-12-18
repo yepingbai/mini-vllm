@@ -1,0 +1,73 @@
+{
+ "schema_version": 1,
+ "run_id": "072429",
+ "branch": "bench-dev-improved-072429-agent1",
+ "base_sha": "48e5223502247d9e6eee273b6d3e8a601201bc0e",
+ "code_commit": "428146b9",
+ "claim": "The round's single variable touches no file on the gate's timed path, so the gate measurement would be a parity (A/A) draw and this round must not spend a gate run.",
+ "changed_files": [
+  {
+   "path": "scripts/check_evidence.py",
+   "sha256": "7b0c52f8f01d9f7a425f8581cdc39498648e083fb5948c95927cecd0c5f8b624",
+   "lines_added": null,
+   "lines_removed": null
+  },
+  {
+   "path": "tests/test_check_evidence_measurement_only_base_ancestry.py",
+   "sha256": "c3fedd10e87da75d644091fbfca62b38c3ba78418f39f72c5db078e7591b68af",
+   "lines_added": null,
+   "lines_removed": null
+  }
+ ],
+ "diffstat": {
+  "cmd": "git diff --stat 48e52235..HEAD",
+  "exit": 0,
+  "out": " scripts/check_evidence.py                          |  17 ++\n ...heck_evidence_measurement_only_base_ancestry.py | 197 +++++++++++++++++++++\n 2 files changed, 214 insertions(+)\n"
+ },
+ "gate_timed_roots": [
+  "mini_vllm",
+  "benchmarks/bench_gate.py",
+  "scripts/run_gate.py",
+  "benchmarks/golden"
+ ],
+ "timed_roots_touched": {
+  "cmd": "git diff --name-only 48e52235..HEAD -- mini_vllm benchmarks/bench_gate.py scripts/run_gate.py benchmarks/golden",
+  "exit": 0,
+  "out": ""
+ },
+ "runtime_imports_scanner": {
+  "cmd": "grep -rn 'check_evidence' mini_vllm/",
+  "exit": 1,
+  "out": ""
+ },
+ "bench_gate_imports_scanner": {
+  "cmd": "grep -n 'check_evidence' benchmarks/bench_gate.py",
+  "exit": 1,
+  "out": ""
+ },
+ "run_gate_imports_scanner": {
+  "cmd": "grep -n 'check_evidence' scripts/run_gate.py",
+  "exit": 0,
+  "out": "49:#: A15: the sentinel ``scripts/check_evidence.py`` honours while a gate dir holds\n220:    ``scripts/check_evidence.py`` already decides what a leftover marker means\n228:    import check_evidence\n230:    return check_evidence\n"
+ },
+ "run_gate_sentinel_reader": {
+  "cmd": "sed -n '220,235p' scripts/run_gate.py",
+  "exit": 0,
+  "out": "    ``scripts/check_evidence.py`` already decides what a leftover marker means\n    (``in_flight_state``); the gate must not grow a second, subtly different\n    definition of the same word.  Imported lazily so a broken/absent reader can\n    only disable the sweep, never the gate.\n    \"\"\"\n    here = str(Path(__file__).resolve().parent)\n    if here not in sys.path:\n        sys.path.insert(0, here)\n    import check_evidence\n\n    return check_evidence\n\n\ndef _sweep_stale_in_flight(out_dir: Path) -> bool:\n    \"\"\"Unlink a PREDECESSOR's provably-stale marker before sampling the tree (A1).\n\n"
+ },
+ "changed_symbol_callers": {
+  "cmd": "grep -rn 'check_measurement_only_declaration\\|--is-ancestor' --include=*.py . | grep -v tests/ | grep -v '/gates/'",
+  "exit": 0,
+  "out": "./scripts/cycle_guard.py:251:    tip is an *ancestor* of it, so ``git merge-base --is-ancestor`` answers\n./scripts/check_evidence.py:20166:    if _git_answer(repo, [\"merge-base\", \"--is-ancestor\", base, anchor]) is None:\n./scripts/check_evidence.py:25012:def check_measurement_only_declaration(rep, paths, mdecl_counts=None):\n./scripts/check_evidence.py:25174:        if _git_answer(repo, [\"merge-base\", \"--is-ancestor\", base, anchor]) is None:\n./scripts/check_evidence.py:32168:    check_measurement_only_declaration(rep, paths, mdecl_counts)\n"
+ },
+ "conclusion": {
+  "timed_path_untouched": true,
+  "evidence": [
+   "The base..HEAD diff is exactly two files; the intersection with the four GATE_TIMED_ROOTS (check_evidence.py:24962) is empty.",
+   "Nothing under mini_vllm/ references check_evidence: the engine cannot observe the change.",
+   "scripts/run_gate.py reaches check_evidence.py only at :228, after the measurement, to read the previous round's no_gate sentinel; the module is not imported by the timed harness and the new statement runs only inside check_evidence.py's own archive scan.",
+   "benchmarks/bench_gate.py never mentions check_evidence at all, so the timed limb cannot load the edited code by any path.",
+   "The edit is one precondition on a git read (`merge-base --is-ancestor`) that the arm already performs elsewhere; it changes no measured number, no tolerance and no golden."
+  ]
+ }
+}

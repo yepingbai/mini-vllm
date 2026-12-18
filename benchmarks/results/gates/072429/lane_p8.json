@@ -1,0 +1,32 @@
+{
+ "schema_version": 1,
+ "run_id": "072429",
+ "branch": "bench-dev-improved-072429-agent1",
+ "base_sha": "48e5223502247d9e6eee273b6d3e8a601201bc0e",
+ "lane": 8,
+ "role": "release-engineering",
+ "proposal_id": "072429-r8",
+ "verdict": "PROPOSED",
+ "tl_decision": "approved",
+ "hypothesis": "The measurement-only credential derives confinement from `git diff base_sha anchor`, and A319 never checks that base_sha is an ancestor of the anchor, so a row can cite a side-branch commit whose timed-set tree matches the anchor and read an empty diff for a cycle that moved the harness.",
+ "evidence": "Read live on this base: scripts/check_evidence.py:25118 resolves base with `git cat-file -e <base>^{commit}` and :25171 then diffs `base..anchor` over GATE_TIMED_ROOTS with no ancestry precondition, while the sibling _coverage_diff at :20166 already prefixes its diff with `git merge-base --is-ancestor base anchor` and treats a non-ancestor as ill-posed. Demonstrated on a /tmp fixture with the attack in its most favourable form: an honest base yields [1,0,1] A319-measurement-only-harness-moved naming scripts/run_gate.py, the forged base yields [1,1,0] and an empty harness diff, and the fixed arm yields [1,0,1] A319-measurement-only-unverifiable for the forged base.",
+ "perf_index_upper_bound": 0,
+ "why": "Approved: the only filed proposal that is a live defect on this base, one statement in a file off the timed path (scripts/check_evidence.py is not a GATE_TIMED_ROOTS member; run_gate.py:228 imports it only as a lazy sentinel reader), provable red-first -- the forged fixture PASSES the unpatched arm, which is the defect stated as a test -- and calibrated for free by the archive, whose one measurement-only row (gates/060754) cites cd1e0dfe3b, a genuine ancestor, so the census is unchanged. The two largest perf ceilings filed (1.0279, 1.0229) are both below the bar and both already closed by measurement.",
+ "files": [
+  "scripts/check_evidence.py",
+  "tests/test_check_evidence_measurement_only_base_ancestry.py"
+ ],
+ "title": "A319 must place base_sha on the anchor's history before it diffs the timed set",
+ "change_scope": [
+  "scripts/check_evidence.py",
+  "tests/test_check_evidence_measurement_only_base_ancestry.py"
+ ],
+ "expected_effect": "no perf_index: the scanner imports nothing on the timed path (run_gate.py:228 loads it lazily as a sentinel reader outside the measurement), and no archived row changes verdict except a forged one.",
+ "accuracy_risk": "none; no engine, kernel, scheduler, sampler or golden byte moves.",
+ "risk": "a row whose base is a genuine ancestor but whose anchor is a squash or a merge could newly refuse -- _coverage_anchor already refuses merges, and the archive census is the calibration.",
+ "test_plan": "red-first module with three tests (forged base refused, honest base accepted, harness-moved control still fires), three mutants (guard removed, direction reversed, wrong code) each killed by a different test, then the whole-suite run and the archive census.",
+ "rollback": "revert one guard block and one test file.",
+ "estimated_minutes": 6,
+ "depends_on": [],
+ "conflicts_with": []
+}

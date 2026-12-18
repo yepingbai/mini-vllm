@@ -1,0 +1,19 @@
+{
+ "schema_version": 1,
+ "run_id": "072429",
+ "branch": "bench-dev-improved-072429-agent1",
+ "base_sha": "48e5223502247d9e6eee273b6d3e8a601201bc0e",
+ "lane": 3,
+ "role": "gemm-linear",
+ "proposal_id": "072429-r3",
+ "verdict": "rejected",
+ "tl_decision": "rejected",
+ "hypothesis": "The b8 linear path still pays copies the layouts do not need: reshape/transpose materialisation plus a panel width one step below the read wall.",
+ "evidence": "Measured this round at b8: 1.14 ms/step of reshape copies that the stacked weight layout could absorb, and 2.2 ms/step of headroom if the LM-head/MLP panels were retuned. Folded at this round's clocks that is r_b8 1.0339 with r_b1 1.0070 and r_pre 1.0 -> 1.0137.",
+ "perf_index_upper_bound": 1.0137,
+ "why": "Real mass, closed levers, and a ceiling 1.6pp under the bar. The panel half is CLOSED_DOORS #5/#6: 8/16 is the largest bit-exact width (64/128 lose bit-exactness), rows==1 is already an 8-panel saturation of 8 threads, and b8 linear's 33-35 GB/s is M=8 sgemm efficiency against 0.82-0.89 of the read wall at rows==1 -- panel/oneDNN/transpose permutations all land inside +-3% noise. The copy half is the same reshape materialisation that was priced into 115006 (3.42 ms produced 1.0085-1.0147 at b1 and nothing at b8). So the lane re-derives an already-measured ceiling, and 1.0137 is not merely under 1.03 but under the 1.0423 MDE.",
+ "files": [
+  "mini_vllm/layers/linear.py",
+  "mini_vllm/layers/embed_head.py"
+ ]
+}

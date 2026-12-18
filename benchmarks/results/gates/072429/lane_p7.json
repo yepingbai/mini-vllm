@@ -1,0 +1,19 @@
+{
+ "schema_version": 1,
+ "run_id": "072429",
+ "branch": "bench-dev-improved-072429-agent1",
+ "base_sha": "48e5223502247d9e6eee273b6d3e8a601201bc0e",
+ "lane": 7,
+ "role": "correctness",
+ "proposal_id": "072429-r7",
+ "verdict": "rejected",
+ "tl_decision": "rejected",
+ "hypothesis": "The mirror-witness certification defect still has a live instance reachable from this base, and if not, some other shipped guard is wrong.",
+ "evidence": "Reread the witness/read-count path and every guard the round's other lanes lean on. The mirror-witness defect (a witness that records plan commits' timed-path intersection rather than the reads a decode step performs, so a dead mirror passes the pin) is real but its target benchmarks/accuracy_lanes.py is absent on this base -- 023039's cc990639 is not an ancestor of 48e52235 and only a stale .pyc remains, so there is no pinned witness here to fix. No other live correctness defect reproduced: the guards closed last round (stranded sequence, 29-step starvation, double-scheduling) still fire on their fixtures.",
+ "perf_index_upper_bound": null,
+ "why": "Nothing live to land. Carried debt, unchanged from 060531: mirror_witness certifies plan commits rather than decode reads, and its subject file is not in this tree, so landing it would be a harness import plus a change -- two variables -- on a base that never pinned the witness.",
+ "files": [
+  "benchmarks/accuracy_lanes.py",
+  "tests/test_mirror_witness.py"
+ ]
+}

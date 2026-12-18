@@ -1,0 +1,19 @@
+{
+ "schema_version": 1,
+ "run_id": "072429",
+ "branch": "bench-dev-improved-072429-agent1",
+ "base_sha": "48e5223502247d9e6eee273b6d3e8a601201bc0e",
+ "lane": 6,
+ "role": "verification",
+ "proposal_id": "072429-r6",
+ "verdict": "rejected",
+ "tl_decision": "rejected",
+ "hypothesis": "The gate's measurement path itself may still carry an unexamined defect, so re-derive its numbers from the raw samples instead of trusting comparison.json.",
+ "evidence": "Recomputed this round: prefill is sampled 8 times per side rather than once, both limbs share the single --threads value, max_new is 16/16/1 across the three cases, and four independent recomputations from raw.json reproduce the gate's perf_index exactly -- so the estimator is arithmetically sound and the harness is not silently splitting a statistic. Pooled over the 67 archived raw.json, 7 cells show CV > 8% and every one of them is on the unscored key, which is the carried debt, not a new finding.",
+ "perf_index_upper_bound": null,
+ "why": "No new admissible defect: the arithmetic checks out and the one live instrument defect it re-confirmed -- decide() at scripts/run_gate.py:381 screens primary_tok_s_cv + ttft_cv while case_ratio divides only one, which flips 011837 1.1006, 030001 1.0795, 021313 1.0813 and 111224 1.0316 -- is the debt 060531 already carried, and it stays inadmissible for the same reason: scripts/run_gate.py is one of the four GATE_TIMED_ROOTS (check_evidence.py:24962), so a round carrying it cannot declare timed_path_untouched, and as a gated round it cannot pass because the edit cannot move perf_index.",
+ "files": [
+  "scripts/run_gate.py",
+  "benchmarks/bench_gate.py"
+ ]
+}

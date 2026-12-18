@@ -1,0 +1,19 @@
+{
+ "schema_version": 1,
+ "run_id": "072429",
+ "branch": "bench-dev-improved-072429-agent1",
+ "base_sha": "48e5223502247d9e6eee273b6d3e8a601201bc0e",
+ "lane": 5,
+ "role": "decode-sampling",
+ "proposal_id": "072429-r5",
+ "verdict": "rejected",
+ "tl_decision": "rejected",
+ "hypothesis": "If the tokenizer and detokeniser are anywhere on the decode step, the per-token Python they add is recoverable.",
+ "evidence": "Checked against the harness rather than profiled: benchmarks/bench_gate.py drives LLMEngine.generate() directly and reads token ids, so neither utils/detokenizer.py nor the server's tokenizer wrapper executes inside the measured step; what remains of the lane inside the step is the sampler's argmax plus the logits handoff, whose legal mass was measured and closed at 1.002675 with the reduction free.",
+ "perf_index_upper_bound": 1.000155,
+ "why": "The lane's own subject is not on the gate's timed path at all -- the tokenizer/detokeniser pair is unreachable from bench_gate.py:143-241 -- so the bound is the sampler's residual, 1.000155, three orders of magnitude under the bar. Recorded rather than re-proposed: this is the blanket door that keeps the lane silent, not a variable.",
+ "files": [
+  "mini_vllm/layers/sampler.py",
+  "mini_vllm/utils/detokenizer.py"
+ ]
+}

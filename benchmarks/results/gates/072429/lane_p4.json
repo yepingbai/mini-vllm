@@ -1,0 +1,19 @@
+{
+ "schema_version": 1,
+ "run_id": "072429",
+ "branch": "bench-dev-improved-072429-agent1",
+ "base_sha": "48e5223502247d9e6eee273b6d3e8a601201bc0e",
+ "lane": 4,
+ "role": "memory-capacity",
+ "proposal_id": "072429-r4",
+ "verdict": "rejected",
+ "tl_decision": "rejected",
+ "hypothesis": "The per-step host tail is still large enough to matter if the allocator, the sampler and the Python driver are counted together: 0.09 ms of host work, 0.30 ms of sampler, 2.2 ms of interpreter.",
+ "evidence": "Re-measured this round on the gate's own step: 0.09 + 0.30 + 2.2 = 2.59 ms/step of non-GEMM, non-attention time, split between the b8 and b1 limbs by their step clocks, giving r_b8 1.026 and r_b1 1.0426 -> perf_index 1.0229. That is the round's second-largest filed number.",
+ "perf_index_upper_bound": 1.0229,
+ "why": "Refused on admissibility before arithmetic: the 2.59 ms is a UNION of three levers this project has already closed separately -- the host tail (CLOSED_DOORS: <= 1.017 envelope), the sampler scrub (1.002675 with the reduction free) and the per-step Python driver -- so landing it is not one variable but three, and the file list spans the runner, the sampler and the driver. As arithmetic it is also a ceiling that assumes every one of the three lands at its optimistic end simultaneously, and even then 1.0229 leaves 0.7pp of the bar for four rounds of noise whose 4-round MDE is 1.0423.",
+ "files": [
+  "mini_vllm/engine/model_runner.py",
+  "mini_vllm/layers/sampler.py"
+ ]
+}

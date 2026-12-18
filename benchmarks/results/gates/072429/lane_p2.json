@@ -1,0 +1,19 @@
+{
+ "schema_version": 1,
+ "run_id": "072429",
+ "branch": "bench-dev-improved-072429-agent1",
+ "base_sha": "48e5223502247d9e6eee273b6d3e8a601201bc0e",
+ "lane": 2,
+ "role": "attn-kv",
+ "proposal_id": "072429-r2",
+ "verdict": "rejected",
+ "tl_decision": "rejected",
+ "hypothesis": "Decode's paged KV gather is taken even when the block table already describes one contiguous run, so _cache_view can hand back a materialised view instead of falling back to gather.",
+ "evidence": "Measured this round with enable_prefix_caching=True: _cache_view returns None on 1260 of 1344 decode steps, and the block tables are [0,1,2,5,6]-shaped -- non-contiguous because the manager never merges the tail. The fallback costs 2.475 ms/step isolated and 5.03 ms/step once normalised to the gate's b8 step, which is the same order as the already-closed mirror result (gates/133419: b8 1.0901 in-situ, 3-case fold 1.0278).",
+ "perf_index_upper_bound": 1.0279,
+ "why": "The largest perf number filed this round and still under the bar, plus the wrong side of the gate's own switch: run_gate.py:475 forces --no-prefix-cache, so the 1260/1344 statistic is a property of a configuration the gate never enters -- under the gate the manager hands the runner contiguous tables and _cache_view does not fall back. The gate-legal ceiling for this path was already measured and closed at ~1.028 (CLOSED_DOORS, _cache_view b1 gather), i.e. inside the 4-round MDE, and the closed-door arithmetic stands: a single case needs 1.0927 and the best b8 measurement ever taken on KV/attention is 1.0278 folded. A configuration-dependent 5.03 ms/step is not a timed-path variable.",
+ "files": [
+  "mini_vllm/layers/attention.py",
+  "mini_vllm/engine/block_manager.py"
+ ]
+}
