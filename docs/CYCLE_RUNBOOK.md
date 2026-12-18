@@ -49105,3 +49105,69 @@ b1 上剩下的东西：gather 4.78 ms、mirror 行写 ~0.6 ms、宿主侧 ≤1.
 这比那条路上所有剩余东西加起来还多。所以后续 b1 提案应当被当作**组合轮的部件**，而不是单变量轮的候选：
 两把同尺寸的 b1 杠杆加一起 (1.0395 × 1.0395 × 1.02)^(1/3) ≈ 1.033 才够线，而组合旋钮是协议修订，属于 human/TL 保留事项
 （`TEAM_PROTOCOL.md:213-214`、`:143`）。本轮这条修复本身值得带走：它删掉一句假注释、每步少 28 次 gather、对 b8/prefill 零成本、逐位相等。
+
+### 7.517 040239：零提案的第三次普查 —— b8 上所有「便宜的解释」都被关掉了，剩下的只有微内核
+
+上一轮（031204）用 1.0395 的 b1 实测把「孤立微基准当预测器」这条路封了，本轮不再赌单点，而是把 b8 那 8.62 ms 缺口
+（b8 单 case 要 `r_b8 ≥ 1.03³ = 1.0927`）周围**所有还没被逐个量过的解释**一次派完：
+`l1head` 头部带宽、`l2layer` in-situ 步预算、`l3attn` 注意力的真实形状、`l4norm` norm 家族与 dispatch、
+`l5dup` 重复 KV 流量、`l6sample` 采样尾巴、`l7host` 宿主路径、`l8stream` 权重流内核。
+八条一条消息派出，**8 回、0 提案、0 采纳**：全部 `no_admissible`，`single_variable: null`。
+所以本轮**没有施工、没有候选、没有门禁**，落成与 164800 同构的 `no_gate` 记录：`perf_index 1.0`、`rounds 0`、`passed false`、
+`timed_path_untouched true`（`git diff --stat 6234a71e..HEAD` 在计时根上为空）。
+
+#### 7.517.1 八条道各关掉了什么
+
+- **l1 head**：head 早已在 4-panel batched mm 上，`_panel_plan` 返回的是纯 view（`weight.view(n,P,K).transpose(1,2)`），**没有可删的拷贝**；
+  路径里唯一的拷贝是 `out.transpose(0,1).reshape` 的 0.030–0.130 ms/次，b8 一步 1.90 ms，单独只值 **1.0063**。
+  孤立 17.19 ms / 36.2 GB/s，in-situ **23.17 ms / 26.9 GB/s**；把这条 5.98 ms 的 in-situ 缺口全额补上 → `r_b8 1.0626`、**1.0205**，仍差 4.4 ms；
+  要过线得让 in-situ 跑到 **43.6 GB/s**（比它自己的孤立速率还高，也比任何逐位相等变体高）。权重与 `embed_tokens` 绑定，没有第二个张量可减；
+  prefill 侧早已只取最后一个 token。
+- **l2 步预算**：anchor 归一后逐项加总 **101.24 ms**，覆盖整步。只有四行超过 8.62 ms 的 b8 门槛，且四行都是同一批 2.3842 GB 权重过同一条内核：
+  gate_up 22.16 / lm_head+logits 18.50 / qkv 14.95 / down 10.24；其余 15 项在 0.04–8.06 ms。**整条 mirror 注意力白送**（8.06 ms，全步最大的单笔删除）
+  也只到 93.51 ms、`r_b8 1.0862`，仍在 1.0927 之下，而这样的删除不存在第二笔。
+- **l3 注意力形状**：门禁真实的 8×128 形状下 mirror **是活的**——15/15 步、28/28 层、`mirror_index.numel()=8`、stride-160 零拷贝切片，
+  所以 `79294b0e` 删掉的那 5 行 b1 早退并没有在 b8 上藏一条死路径。注意力块 13.35 ms 归一（mirror 读 0.99、融合 SDPA 7.12、paged scatter 2.86、重复 mirror 追加 1.99）；
+  手写 QK/softmax/PV **既不逐位相等也慢一倍**（maxdiff 3.58e-07、71/128 token 一致、22.86 ms vs 8.52 ms）。
+- **l4 norm**：113 个 norm 站点/步、4.02 ms、**734 次 ATen dispatch**；按 1.5 µs 边际 dispatch 价，整族**绝对上限 1.10 ms**，
+  最好的诚实候选 0.347 ms —— 差 12.7 倍。家族按算术关门，不是按测量。
+- **l5 重复流量**：唯一的重复写入是 1,835,008 B 的 mirror 追加；**删它不省 1.99 ms 而是倒亏 9.4 ms**（`_cache_view` 退化成 paged gather）。
+  删另一侧（paged scatter）省 2.3–2.9 ms、index 1.023–1.029，但 paged 张量是 prefix cache 与 `_rebuild_mirror_row` 读的**权威**，
+  省这笔等于废掉门禁不覆盖的正确性路径。b1 侧 paged 写 229,376 B / 0.86–1.68 ms，已在 031204 量过的 b1 天花板之内。
+- **l6 采样尾巴**：整个 GEMM 之后的部分（`logits.float()` / `nan_to_num` / `max` / `tolist`）b8 **0.545 ms**、b1 0.303 ms；
+  只删 `nan_to_num` 省 0.143 ms，而它是唯一的非有限值防线（48 个真实步里 0 个非有限，但代价是整条请求后续 token 全错）；
+  按 panel 分块 argmax 反而**慢 0.019 ms**。家族离门槛 16 倍。
+- **l7 宿主**：b8 一步**不是宿主瓶颈**（步级 python 0.892 ms / 101.568782 ms）；两个保数学相同的 hoist 加起来 0.87 ms
+  （逐层重建 rotary 表 0.33 + 逐层 block-table int64 cast/clamp 0.29），只占门槛 10.1%。该道 8×512 下看到的 1.41 GB/步 padded gather 不是门禁形状，未立案。
+- **l8 权重流**：四张 per-layer 矩阵全在 8-panel batched mm 上，**33.1–38.4 GB/s**、51.55 ms/1.762 GB；同一条 strided view 的**纯读 62.4 GB/s / 28.23 ms**。
+  这 23.3 ms 的缺口没有一种摆法能吃到：panel 数 P=8..32 **全平**；转成实体转置 panel 在 b8 赚 5.92 ms，但 **b1 亏 7.80 ms**，且 rows=1 下**不逐位相等**；
+  交错/双流全更差。孤立 M=8 sgemm 只有 24.63 GB/s，说明 33–38 GB/s 已经是内核在 panel 复用下**跑赢了自己的孤立形状**。
+
+#### 7.517.2 结论：剩下的缺口在微内核里，不在仓库里
+
+八条道合起来关掉了 b8 缺口的最后一批「便宜解释」：不是 head、不是步预算里任何一行、不是注意力块的形状、不是 norm/dispatch、
+不是重复 KV 流量、不是采样尾巴、不是宿主、不是 layout/panel/threads/streams。每一步 2.3842 GB 权重在 8-thread 上限 54.7–62.4 GB/s 下
+最少要 40.4 ms（42.9% 的步），实测 GEMM 合计 73.4 ms / 32.5–34.2 GB/s；缺的那部分是 fp32 小 M batched sgemm 本身。
+这与 020028、025210、031204、164800 从四个方向撞到的是同一堵墙，本轮把它从「怀疑」变成「逐项排除后的唯一剩余项」。
+**协议含义**：后续 b8 提案若仍以「改仓库里某个调用/布局」为单变量，应当被 TL 直接按本段驳回，除非它给出与 62.4 GB/s 纯读差距的
+**逐位相等**实现路径（`l8` 已排除 P 扫描、转置拷贝、交错、双流）。
+
+#### 7.517.3 收尾
+
+本轮的证据是一个**记录**而不是一次判决：`benchmarks/results/gates/040239/` 下 `lane_p1..p8.json`（每道道自己的假设、测量、边界与关门理由）、
+`proposals.json`（8 派出 / 8 提交 / 0 立案）、`proposals_decision.json`（`filed: []`、`approved: null`、`tl_signoff: REJECTED`、8 条 `closed[]`）、
+`no_gate.json`（`perf_index 1.0`、`rounds 0`、`proposals.record` 指向本身、`changed_files` 按 RELEASE_STANDARD 10.1 声明本轮**自己要发的东西**）、
+`timed_path_proof.json`（`measured: false`、空 diffstat、`timed_roots_touched: []`）、`pytest.json`（49 模块治理套件 **466 passed / 45.35 s / exit 0**，写在账本行**之前**）。
+账本行 `benchmarks/ledger/040239.json`（rejected），`prelease_publish.py --run-id 040239` 重生成看板/registry/trend，
+`check_evidence.py` 首扫 1 个 ERROR（A18：`no_gate.json` 缺 `proposals` 块，与 `proposals_decision.json` 对不上），补上
+`proposals.filed/approved/record/submitted/admitted/closed` 后 **PASS / 0 ERROR**。
+本轮未动 `main`、`benchmarks/golden/`、门禁条款、dtype/量化/线程数，未 `git checkout -b`；`lin-150004` 的 stash、两个 16 天前的
+`mini_vllm serve`（8311/8312）、既有 worktree 原样保留。**代码零改动**，所以归档吃的是产物 cherry-pick（证据 commit 单独落到 `prerelease`）。
+
+#### 7.517.4 下一轮的候选边界
+
+本轮之后，能在单变量内合法提出、且没有被上面八段关门的地方只剩两类：
+(1) **两 case 组合**（同时动 b1 与 b8，每 case 只需 4.405 ms）——但组合旋钮是协议修订，属 human/TL 保留（`TEAM_PROTOCOL.md:213-214`、`:143`）；
+(2) **全新机制**（例如换掉 fp32 小 M GEMM 的 kernel 选择，而不是调整它的调用）——这需要先给出与 62.4 GB/s 纯读的逐位相等路径，
+否则会重复 l8 已排除的四种摆法。纯 b1 方向不要再提：031204 已把那条路的天花板量完（gather 4.78 + mirror 写 ~0.6 + 宿主 ≤1.0 + head 0.03 ms，
+要在 b1 单 case 过线得删 5.38 ms，比路上剩下的全部还多）。

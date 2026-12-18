@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-19T03:58:47+0800",
+ "generated_at": "2026-12-19T04:21:26+0800",
  "git": {
-  "branch": "bench-dev-improved-031204-agent1",
-  "head_sha": "79294b0e",
-  "head_subject": "perf(decode): let batch-1 decode read the dense KV mirror when _cache_view refuses"
+  "branch": "bench-dev-improved-040239-agent1",
+  "head_sha": "6234a71e",
+  "head_subject": "bench(031204): ledger + gate + dashboard + runbook 7.516（驳回：perf_index 1.0143）"
  },
  "summary": {
-  "cycles": 1347,
+  "cycles": 1348,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 1.0995477010754384,
@@ -16181,6 +16181,18 @@
    "b1": 17.79436778275829,
    "b8": 82.7680605517596,
    "prefill_ms": 875.4939502105117,
+   "perf_ok": false
+  },
+  {
+   "n": 1348,
+   "run_id": "040239",
+   "created_at": "2026-12-19T04:21:23+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
    "perf_ok": false
   }
  ],
