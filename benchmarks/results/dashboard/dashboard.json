@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-18T12:30:41+0800",
+ "generated_at": "2026-12-18T12:57:33+0800",
  "git": {
-  "branch": "bench-dev-improved-120746-agent1",
-  "head_sha": "f73409f4",
-  "head_subject": "gates/101334: land the row, the renders and runbook 7.505 on prerelease"
+  "branch": "bench-dev-improved-123951-agent1",
+  "head_sha": "56c98ed3",
+  "head_subject": "check_evidence: A329 binds a row's accuracy commit to its certificate's"
  },
  "summary": {
-  "cycles": 1337,
+  "cycles": 1338,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 1.0995477010754384,
@@ -16055,6 +16055,18 @@
    "n": 1337,
    "run_id": "120746",
    "created_at": "2026-12-18T12:28:55+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 1338,
+   "run_id": "123951",
+   "created_at": "2026-12-18T12:53:40+0800",
    "decision": "rejected",
    "perf_index": 1.0,
    "cumulative": 2.8371683108159402,

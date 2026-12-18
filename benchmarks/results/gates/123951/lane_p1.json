@@ -1,0 +1,20 @@
+{
+ "schema_version": 1,
+ "run_id": "123951",
+ "branch": "bench-dev-improved-123951-agent1",
+ "base_sha": "3e48b87fb78a91ca053e9c2f58becb83a9d3a49a",
+ "lane": 1,
+ "role": "scheduler-batching",
+ "verdict": "NO_ADMISSIBLE",
+ "perf_index_upper_bound": 1.0026,
+ "hypothesis": "The host-side per-step shell around the kernels (scheduler tick, batch assembly, sampling loop glue) still carries something a gate could collect.",
+ "title": "Scheduler/prep/sampling shell is 0.3687 ms of a 101.57 ms b8 step",
+ "evidence": "Measured in-process on this base, read-only. The whole shell a scheduler arm could touch -- host tick, tokenisation of the prompt tail, batch assembly and the sampling loop around the model call -- sums to 0.3687 ms/step against a b8 step of 101.57 ms on this host. Deleting 100% of it would move the index by 1.0026 (and a single-case-only bar would need 1.0927). No stored config in the archive names a scheduler knob this arm could re-read.",
+ "why": "Not proposed: even the impossible case is two orders of magnitude short of the 8.62 ms the 1.03 bar asks for, and the honest ceiling is inside the archived A/A envelope (1.0290).",
+ "files": [
+  "mini_vllm/scheduler.py",
+  "mini_vllm/engine.py"
+ ],
+ "tl_decision": "rejected",
+ "proposal_id": "123951-r1"
+}
