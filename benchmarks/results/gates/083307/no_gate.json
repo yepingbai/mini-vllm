@@ -1,0 +1,120 @@
+{
+ "schema_version": 1,
+ "cycle": "083307",
+ "run_id": "083307",
+ "kind": "no_gate",
+ "agent": "agent1",
+ "branch": "bench-dev-improved-083307-agent1",
+ "base_sha": "48e5223502247d9e6eee273b6d3e8a601201bc0e",
+ "approved_proposal": "083307-r7",
+ "tl_approval": "APPROVED:083307-r7",
+ "tl_signoff": "REJECTED",
+ "tl_approved": true,
+ "tl_proposal_id": "083307-r7",
+ "decision": "rejected",
+ "passed": false,
+ "perf_index": 1.0,
+ "b8_tok_s": 78.7643590802359,
+ "b8_basis": "not re-measured. 78.7643590802359 is v011's decode_b8 candidate (ledger row 033005, copied through the version bundle). This cycle's only production change is scripts/check_evidence.py, the offline archive auditor: nothing under mini_vllm/, nothing in benchmarks/bench_gate.py, benchmarks/golden/ or scripts/run_gate.py moved, and check_evidence is imported by no gate path (scripts/run_gate.py:228 imports it lazily, after decide() has already consumed the timing comparison, to print the archive scan at the end of the run). A gate would therefore compare byte-identical timed code, so the index is pinned at the parity value 1.0 -- not measured, not 1.03 -- rather than burning a gate on an empty distribution (this round's 4-round MDE is 1.0423 and the bar is 1.03; 7 of 71 archived gates cleared 1.03 and every one of them died on the CV arm).",
+ "one_variable": "One reading of one pair of ledger fields: A326 fires on a row whose baseline.sha and candidate.sha are the same full 40-hex id and whose candidate is not declared dirty and which publishes a non-null perf_index. Nothing else moves -- A83's aa_calibration block, A13/A162/A163/A165's sha comparisons, A323's reachability question, the GATE_TIMED_ROOTS set, the produced perf_index of every archived row and every timed code path are held fixed.",
+ "reason": "The TL approved 083307-r7 and rejected the other seven. r1-r5 filed no admissible proposal: every gate-legal term they could still name is under 1.2 ms/step, i.e. at most 1.00522 in perf_index, against a bar that needs 8.62 ms/step of b8 -- and the four levers they did name are already closed by measurement (BMM panel layout, KV mirror layout, sampler scrub, host tail, the int32->int64 mirror_index cast is 0.067-0.140 ms/step). r6 found a real methodological defect (the printed power table omits the CV hard-fail arm at scripts/run_gate.py:381, so P(pass|1.03)=0.501 and MDE 1.0423 are conditional on a rule the gate does not use, and 7 of 15 same-code draws died on CV alone) but the fix needs a new sidecar artifact plus an arm plus prose, and A325 already pins the printed table cell-by-cell to gates/065005/gate_resolution.json. r8's census is real (38 ledger rows exist only on dev branches, and prelease_publish.py:1574-1575 only warns when it is not on prerelease) but its remedy -- a hard return 2 in the publisher -- contradicts the documented branch-publish contract and would have blocked this round's own publish. Both are carried as debt. r7 was approved because the defect it names is live, measurable on this base and inside one legal surface: the archive lets a row publish a ratio between two spellings of the same tree. The fix is an advisory arm, so the round is a parity no_gate row and no gate ran.",
+ "failure_reasons": [
+  "construction_timeout"
+ ],
+ "timed_path_untouched": true,
+ "timed_path_proof": "timed_path_proof.json",
+ "metrics": null,
+ "config": null,
+ "model": {
+  "path": null,
+  "sha256": null
+ },
+ "baseline": null,
+ "candidate": null,
+ "accuracy": {
+  "passed": null,
+  "exact": null,
+  "total": null,
+  "token_agreement": null,
+  "mode": null,
+  "git_commit": null,
+  "model_sha256": null,
+  "golden_sha256": null,
+  "invalid_token_ids": null
+ },
+ "correctness_evidence": {
+  "what_moved": "scripts/check_evidence.py gains one arm: A326_SHA = re.compile(r\"[0-9a-fA-F]{40}\"), check_ledger_null_draw(rep, paths, nulldraw_counts=None) inserted before _gate_changed_files_claims, and six wiring points (signature parameter after lsha_counts, the call after check_ledger_landed_sha, nulldraw_counts = [] in main(), the keyword argument, and a print block after the power-table line). It fires add(rep,\"ledger\",\"WARN\",\"A326-ledger-null-draw\",...) when both shas are full 40-hex, equal, candidate.dirty is not True and float(row['perf_index']) parses. tests/test_check_evidence_ledger_null_draw.py (new, 6 tests) pins the predicate, the dirty exemption, the unmeasured exemption, the rule id, the 40-hex shape and the archive census. README.md's two quoted counts move 5367->5373 and 525->526 test files.",
+  "why_it_matters": "perf_index is defined as a ratio between the candidate tree and the baseline tree. A row that names the same 40-hex id twice and still publishes a ratio has a denominator equal to its numerator: the number is 1.0 by construction, or -- if the two spellings came from different moments -- a measurement of a tree against itself that no reader can audit. The archive contains 12 such rows, one of them (111224) publishing 1.031644, i.e. above the gate's own 1.03 bar, rejected only by the CV arm; 125002 (1.012379) and 130001 (0.988760) never say so in prose. None of the 12 is an accepted row, so no verdict changes -- which is exactly why this can be an advisory and not a rewrite of history.",
+  "red_first": "Differential, not self-satisfaction: base 48e52235 (the arm absent, the new tests kept) 6 failed; five behavioural mutants applied in place to the landed file each fail the test that names the behaviour (predicate inverted 5F, dirty exemption removed 2F, unmeasured rows enrolled 1F, wrong rule id 1F, 7-40 hex prefix regex 1F), with the landed bytes restored and sha256 4e0db39c verified after every run; landed 6 passed; the 30 meta-arm modules that police the scanner 410 passed with no pre-existing assertion changed. Note _A314_SHA is {7,40}, which admits 7-char prefixes into an equality claim -- A326 therefore carries its own 40-hex regex, and the short-sha test is what killed that mutant.",
+  "sharpest_assertion": "test_archive_census_pins_the_population: on benchmarks/ledger it asserts counts[0]>=1334 rows read, counts[1]>=104 rows naming two full shas, counts[2]>=29 equal pairs, counts[3]>=12 equal pairs publishing a ratio, counts[4]>=3 excused as dirty, counts[5]>=14 equal pairs publishing null, plus counts[3]+counts[5]+counts[4]==counts[2] and that no accepted row is among the 12. The bounds are >= rather than == so future cycles' rows cannot turn it red, and the identity is what stops a later edit from silently reclassifying an excused row.",
+  "neighbourhood": "targeted: the new module 6 passed; the 30 meta-arm modules 410 passed in 4.67 s; the whole suite is recorded in pytest.json (5373 collected, exit 0).",
+  "verdict_safety": "Archive scan on the branch: ERRORS 0 (0 baselined, 0 new), WARNINGS 605 = the base tree's 593 + 12 A326 findings. The 12 are all rejected no_gate or superseded rows; no accepted row is named, so no published decision moves. The arm is WARN by construction because ledger rows are immutable.",
+  "population_is_measured_not_assumed": "The census was taken on the base tree, not estimated: 1334 rows read, 104 naming two full 40-hex shas, 29 equal, 3 excluded because candidate.dirty is true, 26 clean equal pairs of which 12 publish a ratio and 14 publish null. Existing arms cannot see this: A83 reads only aa_calibration and no ledger row, and A13/A162/A163/A165 read rows but never compare one row's two shas with each other.",
+  "tooling_only": "check_evidence.py is not on any timed path. timed_path_proof.json records an empty diff against GATE_TIMED_ROOTS (mini_vllm, benchmarks/bench_gate.py, scripts/run_gate.py, benchmarks/golden), zero references to check_evidence under mini_vllm/ and benchmarks/bench_gate.py, the one lazy import at scripts/run_gate.py:228 (post-decide), and the file sha256s."
+ },
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/083307/pytest.json",
+  "baseline": 5366,
+  "passed": 5372,
+  "failed": 0,
+  "errors": 0,
+  "skipped": 0,
+  "xfailed": 1,
+  "delta": 6,
+  "raw": "5372 passed, 1 xfailed, 1 warning in 1454.17s (0:24:14)",
+  "note": "full suite on branch bench-dev-improved-083307-agent1 at 12c96d5c with the cycle's gate directory present but no_gate.json/pytest.json not yet written (no_gate.json cites benchmarks/ledger/083307.json, and A6/A7 cannot see the tree green until both exist; writing them needs these numbers -- so the suite was taken first, the records after). 5372 passed + 1 xfailed = 5373 collected against a 5367-collected baseline (5366 passed + the same 1 xfailed), i.e. 6 new tests. Exit 0. The two archive modules were re-run on the final tree after the recording commit.",
+  "suite": [
+   "tests/"
+  ],
+  "whole_suite": true
+ },
+ "proposals": {
+  "filed": [
+   "083307-r1",
+   "083307-r2",
+   "083307-r3",
+   "083307-r4",
+   "083307-r5",
+   "083307-r6",
+   "083307-r7",
+   "083307-r8"
+  ],
+  "approved": "083307-r7",
+  "record": "benchmarks/results/gates/083307/proposals_decision.json"
+ },
+ "changed_files": [
+  "scripts/check_evidence.py",
+  "tests/test_check_evidence_ledger_null_draw.py",
+  "README.md",
+  "docs/CYCLE_RUNBOOK.md",
+  "benchmarks/ledger/083307.json",
+  "benchmarks/results/gates/083307/lane_p1.json",
+  "benchmarks/results/gates/083307/lane_p2.json",
+  "benchmarks/results/gates/083307/lane_p3.json",
+  "benchmarks/results/gates/083307/lane_p4.json",
+  "benchmarks/results/gates/083307/lane_p5.json",
+  "benchmarks/results/gates/083307/lane_p6.json",
+  "benchmarks/results/gates/083307/lane_p7.json",
+  "benchmarks/results/gates/083307/lane_p8.json",
+  "benchmarks/results/gates/083307/proposals.json",
+  "benchmarks/results/gates/083307/proposals_decision.json",
+  "benchmarks/results/gates/083307/timed_path_proof.json",
+  "benchmarks/results/gates/083307/red_first_A326_null_draw.json",
+  "benchmarks/results/gates/083307/no_gate.json",
+  "benchmarks/results/gates/083307/pytest.json"
+ ],
+ "main_touched": false,
+ "version": null,
+ "note": "no_gate round: a bookkeeping-visibility defect, not a speed lever. Seven of the eight lanes closed on arithmetic they measured (ceilings 1.000149-1.00522, all 1.7x-10x under the 4-round MDE 1.0423, and four of the named levers are already closed by measurement); r6 and r8 filed real defects whose fixes exceed one legal variable and are carried as debt with concrete first steps. The gate is deliberately not burned: the only changed production file is the offline archive auditor, so the index is the parity value 1.0 and no comparison ran; the proof is in timed_path_proof.json. perf/accuracy fields stay null because nothing on the timed path was measured, and `passed` is False because it describes the gate, not the suite. Timebox, recorded honestly: the lock was taken at 08:33:08 and the construction commit 12c96d5c landed at 08:56:36, i.e. T+23m28s against the prompt's T+6min construction box, so the ledger row files this cycle as `timeout` while this artifact keeps its own verdict word `rejected` (RELEASE_STANDARD 6.1) -- the structural A52 advisory that pairing produces is expected. The full suite alone is 24m14s, so no round that runs it can fit the construction box; the box was not skipped, it was exceeded, and this record says so rather than shortening the suite.",
+ "regenerated_artifacts_by_publish": [
+  "benchmarks/results/GATE_REGISTRY.md",
+  "benchmarks/results/PERF_TREND.md",
+  "benchmarks/results/dashboard/dashboard.json",
+  "benchmarks/results/dashboard/index.html",
+  "benchmarks/results/dashboard/ledger-index.json",
+  "benchmarks/results/dashboard/live-cycles-data.js",
+  "benchmarks/results/dashboard/live.html",
+  "benchmarks/results/figs/perf_trend.svg",
+  "benchmarks/results/gate_registry.json"
+ ]
+}

@@ -1,0 +1,84 @@
+{
+ "schema_version": 1,
+ "run_id": "083307",
+ "branch": "bench-dev-improved-083307-agent1",
+ "base_sha": "48e5223502247d9e6eee273b6d3e8a601201bc0e",
+ "variable": "A326's predicate: a ledger row that publishes a non-null perf_index from a draw whose baseline.sha and candidate.sha are the same full 40-hex id, with candidate.dirty not true, is named advisory.",
+ "red_first": {
+  "method": "Run the new module against the base production file (48e52235:scripts/check_evidence.py, sha256 4232a2fc06ab52b8...), then against five behavioural mutants applied in place to the landed file; each mutant run is followed by a byte-identical restore (sha256 4e0db39c345b097e... checked after every run).",
+  "runs": [
+   {
+    "name": "base (arm absent, new tests kept)",
+    "pytest": "6 failed",
+    "kills": "the whole contract: on base there is no A326 at all, so a row that publishes 1.0316 from two spellings of one tree is not named by any arm. This is the defect stated as a test.",
+    "log": "/tmp/083307_stage/red_first_m0_base.log"
+   },
+   {
+    "name": "mutant m1 (predicate inverted: fire when the two shas DIFFER)",
+    "pytest": "5 failed, 1 passed",
+    "kills": "the census test and the named-population half: the arm would name the 104 rows that are real measurements and stay silent on the 12 null draws.",
+    "log": "/tmp/083307_stage/red_first_m1_predicate_inverted.log"
+   },
+   {
+    "name": "mutant m2 (dirty exemption removed)",
+    "pytest": "2 failed, 4 passed",
+    "kills": "the dirty test: 3 rows declare `dirty: true`, which says the two trees differed on disk, and the arm must not call them null draws.",
+    "log": "/tmp/083307_stage/red_first_m2_dirty_exemption_removed.log"
+   },
+   {
+    "name": "mutant m3 (a row without a measurement is enrolled)",
+    "pytest": "1 failed, 5 passed",
+    "kills": "the no-ratio test: 14 of the 26 clean equal-sha rows publish `perf_index: null`, i.e. they make no ratio claim and must not be named.",
+    "log": "/tmp/083307_stage/red_first_m3_unmeasured_enrolled.log"
+   },
+   {
+    "name": "mutant m4 (wrong rule id: A327)",
+    "pytest": "1 failed, 5 passed",
+    "kills": "the identity contract: the finding must carry the number the docstring and the arm registry claim.",
+    "log": "/tmp/083307_stage/red_first_m4_wrong_rule_id.log"
+   },
+   {
+    "name": "mutant m5 (7-40 hex prefix regex, the ssh-style short id)",
+    "pytest": "1 failed, 5 passed",
+    "kills": "the short-sha test: a 7-character prefix can collide, and `_A314_SHA` (7-40) is the wrong shape for a pair-equality claim, so A326 carries its own 40-hex regex.",
+    "log": "/tmp/083307_stage/red_first_m5_short_sha_prefix.log"
+   },
+   {
+    "name": "fixed (landed tree, new module alone)",
+    "pytest": "6 passed",
+    "kills": "nothing outstanding"
+   },
+   {
+    "name": "fixed (landed tree, the 30 meta-arm modules that police the scanner)",
+    "pytest": "410 passed",
+    "kills": "nothing outstanding; no pre-existing assertion changed"
+   }
+  ],
+  "mutants_are_behavioural": true
+ },
+ "attack_shape": {
+  "claim": "perf_index is a ratio between the two trees a row names, and the archive lets a row publish one from two spellings of the same tree without saying so in its machine fields.",
+  "fixture": "tests/test_check_evidence_ledger_null_draw.py builds the shape in a tmp ledger root: one row with equal 40-hex shas and a ratio, one with different shas, one declaring dirty, one with perf_index null, one with a short sha.",
+  "pinned_in_test": "the census test walks the real benchmarks/ledger and pins 104/29/12/14/3, names 111224 (1.03164) and the two undisclosed rows 125002/130001, and asserts that none of the 12 is an accepted row."
+ },
+ "calibration": {
+  "claim": "Naming the null draws must not change any archived verdict.",
+  "census": "every benchmarks/ledger/*.json was read for its own two shas",
+  "records_checked": 1334,
+  "naming_two_full_shas": 104,
+  "equal_pairs": 29,
+  "excluded_dirty": 3,
+  "publishing_a_ratio": 12,
+  "without_a_measurement": 14,
+  "accepted_rows_among_the_12": 0,
+  "verdict_changes": 0,
+  "archive_scan": {
+   "base_warnings": 593,
+   "landed_warnings": 605,
+   "delta_rule": "A326-ledger-null-draw x12",
+   "errors": "0 (0 baselined, 0 new)",
+   "result": "PASS"
+  }
+ },
+ "non_vacuity": "The arm fires on the equal-pair-with-a-ratio shape and stays silent for a different pair, for a declared-dirty pair and for an equal pair with no ratio, so it has both a positive control and three negative controls."
+}

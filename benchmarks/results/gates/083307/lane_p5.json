@@ -1,0 +1,19 @@
+{
+ "schema_version": 1,
+ "run_id": "083307",
+ "branch": "bench-dev-improved-083307-agent1",
+ "base_sha": "48e5223502247d9e6eee273b6d3e8a601201bc0e",
+ "lane": 5,
+ "role": "tokenizer-sampler",
+ "proposal_id": "083307-r5",
+ "verdict": "no_admissible_proposal",
+ "tl_decision": "rejected",
+ "hypothesis": "The tokenizer/detokeniser still costs per-step time the gate can see.",
+ "evidence": "benchmarks/bench_gate.py measures tokens and never text, so the detokeniser is unreachable from the timed path; the tokenizer runs once per request before the measured loop. The only gate-legal sampler residual left is 0.0454 ms/step.",
+ "perf_index_upper_bound": 1.000149,
+ "why": "0.0454 ms/step folds to 1.000149 -- the lane's own subject is not on the timed path and the residual it owns is 0.5% of one percent.",
+ "files": [
+  "mini_vllm/utils/tokenizer.py",
+  "mini_vllm/sampling_params.py"
+ ]
+}

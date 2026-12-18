@@ -7,7 +7,7 @@
 
 - 最近 accepted：`033005`，perf_index **1.100**
 - 累计 accepted 倍数（几何链乘，非端到端）：**2.837×**——11 版逐轮同轮 ABBA 比值连乘，非端到端 A/B；端点实测 2.01×（95% CI 1.90–2.11，gates/204001）
-- accepted / 总轮次：**11 / 1334**
+- accepted / 总轮次：**11 / 1335**
 - 最新 B1：**15.94 tok/s**；B8：**78.76 tok/s**；prefill512 TTFT：**902 ms**
 
 ## perf_index 曲线
@@ -1431,6 +1431,7 @@ TL 批的是 `lane7-030321-row-dependent-decode-panel-count`：把 `mini_vllm/la
 | 1332 | `004012` | 2026-12-18T01:12:57 | rejected | 1.000 | — → — | — → — | — → — | None/None | TL approved 004012-p8 and rejected the other seven: whether a later publish of the same run id may withdraw the publisher-owned exemptions an earlier publish of that run declared. scripts/prelease_publish.py only; no timed bytecode. |
 | 1333 | `013036` | 2026-12-18T02:10:05 | rejected | 1.000 | — → — | — → — | — → — | None/None | TL approved 013036-r8 and rejected the other seven: whether the version catalogue versions/index.json is published by an in-place truncating write or atomically through a same-directory staging name that is renamed over the old file. scripts/version_snapshot.py only, plus its new test module; no timed bytecode. |
 | 1334 | `023039` | 2026-12-18T04:11:41 | rejected | 1.000 | — → — | — → — | — → — | None/None | batch-shape correctness certificate: the 12/12 was batch-1 while the b8 limb is timed on the 8-way dense mirror; adds an 8-lane batch-1 reference vs one batch-8 probe with a fail-closed mirror liveness witness. Instrumentation only: bench_gate.py:161 times a bare engine.step() and run_gate.py:767-792 runs the certificate in a separate process after decide(), so the timed path is byte-identical -> parity round, no gate run, perf_index=1.0. |
+| 1335 | `083307` | 2026-12-18T09:33:14 | timeout | 1.000 | — → — | — → — | — → — | None/None | ledger null-draw visibility: 12 archived rows publish a perf_index from a draw whose baseline.sha and candidate.sha are the same full 40-hex id with candidate.dirty not true. A326 names them as an advisory finding (the archive cannot be rewritten, and none of the 12 is an accepted row, so no verdict moves). check_evidence.py is imported by no gate path and nothing under GATE_TIMED_ROOTS moved -> parity round, no gate run, perf_index=1.0. Filed as timeout: the construction commit landed at T+23m28s against the 6-minute construction box. |
 
 ## 读图规则
 

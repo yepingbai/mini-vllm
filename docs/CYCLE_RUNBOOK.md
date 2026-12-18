@@ -47650,3 +47650,148 @@ certificate_batch12 + red_first_batch12 + no_gate + pytest）、`benchmarks/ledg
 记录提交（`482e6c20`）之后，在**最终树上**复跑上一趟红的两个归档模块：
 `66 passed in 1202.87s (0:20:02)`——`A6/A7` 的三条错误随 `pytest.json` 与 ledger 行一起消失，
 归档与记录自洽这件事从推断变成实测。
+### 7.504 083307：一行记录用**同一棵树的两个写法**给自己签了一张比率
+
+八条车道上界全部低于 4 轮 MDE 1.0423，最好的一条 1.00522。被批准的是 r7——
+它同样**不修任何计时代码**，只修「归档记账的可见性」：让一个拿 `perf_index` 当证书的行
+必须承认自己的基线 sha 与候选 sha 是同一个 40 位 id。`perf_index` 钉在 parity 1.0。
+
+| 车道 | 上界 | 说明 |
+| --- | --- | --- |
+| r1 调度/批处理 | 1.000205 | 合法面已关净：admission 批内全收、`max_num_seqs=16` 不触及 |
+| r2 注意力/KV | 1.0030 | b8 剩余 attention+KV 13.08 ms 里 5.11 SDPA + 5.33 paged store 是必需的；镜像质量 172002 已按 1.0436 落地 |
+| r3 GEMM/linear | 1.00374 | 缺口在 MKL 的 M=8 sgemm 内部，无字面量可删 |
+| r4 内存/分配 | 1.00522 | 可删质量 3.69 ms 中 2.64 已关；本轮唯一新站点是 `mirror_index` 的 int32→int64 cast（0.067–0.140 ms/步），落在噪声下 |
+| r5 token/采样 | 1.000149 | 采样器就是它的 argmax |
+| r6 方法学 | 1.0（parity） | 提案被**拒绝并转成债**（见 §7.504.2） |
+| r7 归档记账 | 1.0（parity） | **本轮被批准的单变量**：null-draw 的可见性（见 §7.504.1） |
+| r8 发布工具 | 1.0（parity） | 提案被**拒绝并转成债**（见 §7.504.2） |
+
+#### 7.504.1 被批准的那个变量：比率要承认**自己是在跟同一棵树比**
+
+`perf_index` 的定义是「候选树相对基线树的比值」。归档里存在一种行：`baseline.sha` 与
+`candidate.sha` 是**同一个 40 位 id 的两个写法**（一个是 `git rev-parse`、一个是 `git write-tree`
+之后的等价树），`candidate.dirty` 不为 true，而行里仍然发布了一个非空的 `perf_index`。
+这种行在机器字段上看起来是一次测量，实际上分母和分子是同一棵树。
+
+在 `48e52235` 上实测的人群（`scripts/check_evidence.py` 新臂 A326 的普查口径）：
+
+```
+读到的行                    1334
+写出两个完整 40 位 sha 的行  104
+其中两个 sha 相等            29
+排除 candidate.dirty=true     3   （两棵树确实不同盘上内容，是合法的自比）
+因此「干净的同树对」         26
+其中发布比率                12
+其中发布 null（不声称比率）  14
+这 12 行里被接受的行          0
+```
+
+那 12 行里最刺眼的一行是 `111224`：同树对、发布 `perf_index 1.031644`——**高于 1.03 的门槛**，
+只是被 CV 硬失败挡掉；`125002`（1.012379）与 `130001`（0.988760）在正文里从未提过自己是同树对。
+
+钉住它的实现是一条约 40 行的臂：
+
+- `A326_SHA = re.compile(r"[0-9a-fA-F]{40}")`——**不复用** `_A314_SHA`，后者的 `{7,40}` 会把
+  7 位前缀放进相等比较，而前缀可以碰撞，不足以支撑「同一棵树」这个断言；
+- 判据 = 两个 sha 都是完整 40 位 ∧ 相等 ∧ `candidate.dirty is not True` ∧ `perf_index` 可解析为 float；
+- 命中产出 `WARN A326-ledger-null-draw`，**不产出 ERROR**：行是不可变的归档事实，
+  能做的只有把它标出来。
+
+为什么现有审计臂都看不见它：A83 只读 `aa_calibration`，一行 ledger 都不读；A13/A162/A163/A165
+会读行，但从不把一行的两个 sha **互相**比较；没有任何臂把 `perf_index` 与 sha 相等性联立。
+所以这 12 行在 593 条既有警告里一条都没有。
+
+红先是**差分**，不是「新测试自己能过」：
+
+```
+base 48e52235（臂不存在，新测试保留）        6 failed
+m1 谓词反转（两个 sha 不同才报）             5 failed, 1 passed
+m2 去掉 dirty 豁免                          2 failed, 4 passed
+m3 把不声称比率的行也收进来                   1 failed, 5 passed
+m4 规则号写成 A327                          1 failed, 5 passed
+m5 用 7-40 位前缀正则                       1 failed, 5 passed
+landed（臂 + 6 条测试）                      6 passed
+landed（30 个 meta-arm 模块）                410 passed in 4.67s
+```
+
+每次 mutant 跑完都把 landed 文本按字节还原（sha256 `4e0db39c…` 逐次校验），
+六份日志在 `/tmp/083307_stage/red_first_*.log`。
+
+普查测试用 `>=` 下界而不是等号（`counts[0]>=1334` 等）并断言
+`dirty + 无条件 + 已发布 == 干净同树对`，这样后续周期新增的行不会把它打红。
+
+落地三件：`scripts/check_evidence.py` 的臂与六个接线点（签名参数、调用点、`main()` 的
+`nulldraw_counts = []`、传参、`power-table:` 之后的打印块）、
+`tests/test_check_evidence_ledger_null_draw.py`（6 条）、以及 `README.md` 的两处计数。
+
+#### 7.504.2 拒绝掉的两个提案（都转成债）
+
+**r6 —— 功率模型漏了 CV 那一肢。** `RELEASE_STANDARD.md:214` 印的 `P(pass|1.03)=0.501`、
+`:219` 的 MDE 1.0423/1.0393 都是在**没有** CV 硬失败臂的前提下算的，而
+`scripts/run_gate.py:381` 的 `decide()` 会按 case 卡 `primary_tok_s_cv` 与 `ttft_cv`。
+15 次同码抽样里 7 次死在 CV 上，实际功率上限 0.533；`:226` 的 sd 1.31pp 与
+`median(4)=1.2533×` → 1.62pp 也对不上。缺陷是真的，但修它要一个新的 sidecar 工件 + 一条臂 +
+正文，本轮的「一条单变量」预算给了 r7；而且 A325 已经把那张表逐格钉在
+`gates/065005/gate_resolution.json` 上，动正文会连带动钉子。记录在案、不改。
+
+**r8 —— 发布器按「我站在哪条分支」写作。** 普查为真：`scripts/prelease_publish.py:1527-1543`
+的 `push_branch_refusal` 在写盘前返回 2，但 `:1574-1575` 的
+`! 当前分支是 … 不是 prerelease` 只是一句 `say()`，**没有 return**；于是发布器照样重写 9 个
+publisher-owned 工件并以 0 退出。今天的 `044537`、`060531`、`072429` 三行 ledger 就只存在于
+各自的分支上（扫了 2125 个 ref，38 行只在 dev 分支）。
+但提案要求的补救是一个硬 `return 2`，那会直接违反已发布的契约
+（§7.376.L：「本轮按契约在分支上施工、发布产物照常落盘」——`143245` 的 `ac3d3765`
+同时出现在分支与 `prerelease` 上就是因为这个），**并且会挡住本轮自己的发布**。
+诚实的形态是一条「只在分支上的行」的 advisory 臂，不在这轮的单变量预算里。记录在案、不改。
+
+#### 7.504.3 收尾数字（可复核）
+
+```
+python -m pytest -q -p no:cacheprovider
+  -> 5372 passed, 1 xfailed, 1 warning in 1454.17s (0:24:14)   exit 0
+     收集 5373，基线树 48e52235 收集 5367：本轮新增一个测试模块（6 条测试），
+     因此 README 两处都要改（526 个 test_*.py / 5,373 用例）
+scripts/record_ledger.py --comparison benchmarks/results/gates/083307/no_gate.json --decision timeout
+  -> benchmarks/ledger/083307.json   kind=no_gate  decision=timeout  perf_index=1.0  gates.G1_tests=true
+scripts/prelease_publish.py --run-id 083307
+  -> 第 1335 行  083307  timeout  perf_index 1.0000  083307-r7   （versions 仍 11 个，本轮不冻结新版本）
+scripts/check_evidence.py
+  -> ERRORS: 0 (0 baselined, 0 new); WARNINGS: 606; RESULT: PASS
+     606 = 基线的 593 + 本轮 A326 的 12 条 + 本行自己的结构性 A52 一条
+```
+
+**跑套件时门禁目录不在树里**：本轮先跑全量套件（此时 `benchmarks/results/gates/083307/` 里的
+`no_gate.json` 与 `pytest.json` 还没写），再用这一趟的数字写 `pytest.json`、记行。顺序反过来是
+死循环——A6/A7 要求记录里 cited 的 `benchmarks/ledger/083307.json` 与 `pytest.json` 都在树上，
+而这两份东西又只能由一趟绿的套件来写。提交之后在**最终归档树**上复跑两个归档模块（见 §7.504.4）。
+
+**两处踩到、都当场改掉的东西。** ① `no_gate.json` 第一版的 `one_variable` 是我写的摘要，
+而 `proposals_decision.json` 里存的是 TL 记录的原句，A169 立刻报「同一目录里两份决定互不相同」；
+把两边改成逐字节同一句之后那一条消失（606 → 605），随后 timeout 重录带来那条结构性的 A52，
+最终读数仍是 606。②台账行第一版按 `rejected` 记，
+复核时间算术后重录为 `timeout`（详见下条）：锁 `08:33:08` 取得，施工 commit `12c96d5c` 落在
+`08:56:36`，即 `T+23m28s`，超过 prompt 第 7 步的 `T+6min` 施工框。
+按 `RELEASE_STANDARD` §6.1，台账记 `timeout`、`no_gate.json` 的 `decision` 仍是 `rejected`、
+`failure_reasons` 写 `construction_timeout`，因此本行自带一条结构性 `A52-ledger-artifact-decision`
+（归档里 20+ 条 timeout 行同形，不是缺陷）。**没有为了塞进时间盒跳过任何一步**——
+这一趟全量套件本身就是 24 分钟，任何真跑套件的周期都不可能塞进 6 分钟的施工框。
+
+#### 7.504.4 归档侧（`prerelease`）：臂、新测试与 README 都**不跟过来**
+
+落地形态照 §7.503.4：本轮目录 14 个文件（8 条车道 + proposals + proposals_decision +
+timed_path_proof + red_first_A326_null_draw + no_gate + pytest）、
+`benchmarks/ledger/083307.json`、发布器重写的 9 个 publisher-owned 路径，以及这一节。
+`scripts/check_evidence.py` 的 A326 臂、`tests/test_check_evidence_ledger_null_draw.py`
+与 `README.md` 的计数补丁**留在** `bench-dev-improved-083307-agent1` 上。
+
+和 023039 相同：本轮新增了一个测试模块，所以
+
+- **README 的两处计数不过去。** 分支树上是 526 个 `test_*.py` / 5,373 用例；归档树上收集数仍是 5367。
+- **归档上会换成另一组预期警告**：A326 的 12 条在归档树上**不会出现**（没有那条臂），
+  取而代之的是新测试文件缺失类 advisory（`pytest.json` 的 `new_tests` 指向树上不存在的路径）。
+  都是 advisory，`RESULT: PASS`。
+- `approved.landed.commit` 记分支 sha（`12c96d5cdf7961a9e289d0d106c521a6767b6b5d`），
+  A56 读 cycle 分支的树，归档上不响。
+
+归档侧实测数字与归档模块复跑结果记在下一条在 `prerelease` 上的提交里。
