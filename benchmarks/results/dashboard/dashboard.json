@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-19T06:11:24+0800",
+ "generated_at": "2026-12-19T06:40:28+0800",
  "git": {
-  "branch": "bench-dev-improved-055236-agent1",
-  "head_sha": "a05a2d30",
-  "head_subject": "fix(linear): refresh the padded panel buffers when a weight is loaded"
+  "branch": "bench-dev-improved-062005-agent1",
+  "head_sha": "f5502c05",
+  "head_subject": "bench(055236): ledger + dashboard -- pad 12 rejected on G1 and on two in-situ lanes"
  },
  "summary": {
-  "cycles": 1352,
+  "cycles": 1353,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 1.0995477010754384,
@@ -16236,6 +16236,18 @@
    "run_id": "055236",
    "created_at": "2026-12-19T06:11:20+0800",
    "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 1353,
+   "run_id": "062005",
+   "created_at": "2026-12-19T06:31:30+0800",
+   "decision": "timeout",
    "perf_index": 1.0,
    "cumulative": 2.8371683108159402,
    "b1": null,
