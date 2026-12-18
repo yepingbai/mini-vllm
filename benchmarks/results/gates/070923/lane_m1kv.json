@@ -1,0 +1,122 @@
+{
+  "lane": "m1kv",
+  "cycle": "070923",
+  "kind": "measurement",
+  "admissible": true,
+  "question": "Does fusing the per-layer KV write (4 index_copy_ dispatches -> fewer, with flat views and int64 slots hoisted out of the layer loop) save real step time in decode at batch 8 through the real engine?",
+  "answer": "Measured B/A = 0.9695 (median of 6 paired cycles) i.e. a ~3.05% step win, but with the host never quiet (loadavg 2.9 -> 24) and an A/A2 null band of 1.4-1.8%, the effect is only ~2x the null. Implied perf_index 0.9897 with r_b1 = r_pre = 1.0 assumed (not measured): the fused path only exists at b8 because plan_kv_mirror returns early for len(seqs) < 2, so b1 cannot benefit and its single 8-row store has proportionally smaller per-call overhead. Bit-exact: 18/18 runs, max|diff| 0.0, one distinct token stream over 46 steps.",
+  "arms": {
+    "A": {
+      "desc": "pristine four-dispatch store: paged K + paged V + dense-mirror K + V per layer, each preceded by fresh .view(-1,H,D)x2 and int32->int64 slot conversion; 112 dispatches/step",
+      "median_ms": 103.25
+    },
+    "B": {
+      "desc": "fused injection, 3 dispatches/layer = 84/step: one torch.cat([k,v],0) -> [2N,H,D] per layer + one index_copy_ into a flat view of the whole (2,L,B,S,H,D) paged pool (layer K/V base offsets folded into the index) + one index_copy_ into a flat view of the whole mirror; flat views, the int64 slot tensor and the per-layer [L,2N] combined index tensors built once per step in ModelRunner.run",
+      "median_ms": 97.22
+    },
+    "A2": {
+      "desc": "A re-run to establish the A/A null band",
+      "median_ms": 103.45
+    }
+  },
+  "paired_ratio": {
+    "B_over_A_median_of_per_cycle_paired_ratios": 0.9695,
+    "B_over_A_from_per_cycle_minima": 0.9534,
+    "per_cycle": [
+      1.0144,
+      0.899,
+      1.0879,
+      0.883,
+      1.2412,
+      1.2665
+    ],
+    "note": "6 cycles, arm order shuffled per cycle within one process; cycle 5 hit an external load spike that inflated both A (141.3 ms) and B (158.2 ms)"
+  },
+  "aa_null_ratio": {
+    "A2_over_A_median": 0.9856,
+    "A2_over_A_min": 0.9823,
+    "per_cycle": [
+      1.0279,
+      0.9751,
+      1.0258,
+      0.8373,
+      0.9923,
+      0.9402
+    ]
+  },
+  "win_counts": {
+    "by_median": {
+      "B": 5,
+      "A2": 3,
+      "n": 6
+    },
+    "by_min": {
+      "B": 5,
+      "A2": 4,
+      "n": 6
+    },
+    "paired_median_diff_ms": {
+      "B": 3.09,
+      "A2": 1.51
+    },
+    "paired_min_diff_ms": {
+      "B": 4.46,
+      "A2": 1.72
+    }
+  },
+  "implied_saving_ms": 3.15,
+  "implied_perf_index": {
+    "value": 0.9897,
+    "formula": "(r_b8*r_b1*r_pre)^(1/3)",
+    "r_b8": 0.9695,
+    "assumptions": "r_b1 = 1.000 and r_pre = 1.000, not measured",
+    "with_min_ratio": 0.9842
+  },
+  "bit_exact": {
+    "passed": true,
+    "max_abs_diff": 0.0,
+    "n_states": 18,
+    "evidence": "logits captured on the same fixed decode state (step 20, same 8x16-token greedy batch) in 18 runs across all arm labels and both orders; torch.equal true against the first reference everywhere; all 18 runs produced exactly 1 distinct generated-token stream over 46 steps, so KV contents are identical, not merely close"
+  },
+  "in_engine_block_cost": {
+    "four_call": {
+      "us_per_dispatch": 75.3,
+      "dispatches_per_step": 112,
+      "block_ms_per_step": 8.43
+    },
+    "fused": {
+      "us_per_dispatch": 58.3,
+      "dispatches_per_step": 84,
+      "block_ms_per_step": 4.9
+    },
+    "block_delta": "-42% (8.43 -> 4.90 ms/step)",
+    "caveat": "absolute us inflated ~1.8x by host contention (census baseline 4.77 ms/step quiet; here arm A reads 8.4); a B dispatch covers 2x the rows of an A dispatch so per-dispatch is not apples-to-apples -- block ms/step is the honest comparison"
+  },
+  "loadavg": {
+    "lane_start": [
+      2.85,
+      1.8,
+      2.54
+    ],
+    "full_pass_start": [
+      14.15,
+      9.28,
+      5.5
+    ],
+    "full_pass_end": [
+      18.7,
+      12.06,
+      6.91
+    ],
+    "timing_pass_start": [
+      19.04,
+      12.46,
+      7.12
+    ],
+    "note": "host was NOT quiet despite the two-lane policy: another lane's python held 700%+ CPU and loadavg climbed from 2.9 to 24 during the run"
+  },
+  "filed": false,
+  "filed_reason": "NOT FILED. Even taken at face value the fused store is 3 dispatches/layer, not 2 (paged pool and dense mirror are separate allocations and cannot share one index_copy_; post-RoPE k and v are separate contiguous tensors so the [2N,H,D] source needs one cat per layer). Its whole-step effect is 3.15 ms of 103 ms at b8 with r_b1 = r_pre = 1.000 assumed, giving index 0.9897, far under the 1.03 bar; and the decisive number is that b1 cannot use it at all because the mirror is skipped for len(seqs) < 2. A 0.99 index is a rejection, so nothing is filed.",
+  "confidence": "medium",
+  "notes": "Caveats: (1) the host was never quiet; the A/A2 null band is 1.4% (median) / 1.8% (min) so B's 3.05% / 4.66% is only ~2x the null from a single 6-cycle pass -- hence medium confidence, corroborated independently by the in-engine block measurement (-42%, -3.5 ms/step). (2) The 3.05% bundles fusion with hoisting (flat views + int32->int64 once per step instead of 112x); no hoist-only arm was run, so the split between fewer dispatches and less Python metadata work is unattributed. (3) r_b1 and r_pre assumed 1.0, not measured. (4) The fused path falls back to the original store whenever slots contain -1, dtypes mismatch, key/slot counts differ, or no mirror registration exists; those branches were never exercised (fallbacks=0, fused_hits 28/step = 1288 per 46-step run). Mixed-length decode, prefix caching, preemption, CUDA paths untested. (5) Prefill also took the fused path and was not separately analysed. (6) Only Qwen3-0.6B fp32/cpu/enforce_eager/8 threads/prefix-cache off/batch 8/prompt 16/greedy ignore_eos measured. No repo file was edited; scratch under /tmp/m1kv/."
+}
