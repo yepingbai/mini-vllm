@@ -1,0 +1,19 @@
+{
+ "schema_version": 1,
+ "run_id": "101334",
+ "branch": "bench-dev-improved-101334-agent1",
+ "base_sha": "bf9dcba6aa110e781a4f8fbd76c9440127eece15",
+ "lane": 2,
+ "role": "provenance-docs",
+ "proposal_id": "101334-r2",
+ "verdict": "no_admissible_proposal",
+ "tl_decision": "rejected",
+ "hypothesis": "The 'reference_numbers' block a gate quotes is read by no arm, so a documented number that its own gate never recorded can be carried forward through the docs unimpeded.",
+ "evidence": "Lane census: 'grep -rn reference_numbers' over the tree exits 1 -- no reader anywhere. gates/133419/no_gate.json:129-135 states attention parts 12.83 + 5.33 + 5.11 and then a core_total of 23.07, which its own parts sum to 23.27; the same 23.07 is quoted verbatim by CLOSED_DOORS.md:10, :117 and docs/SCHEDULED_CYCLE_PROMPT.md:106. gates/135205/no_gate.json:93-97 quotes b1_step_ms 63.4455 and prefill_512_ttft_ms 1345.0 as 'carried from 133419', which contains neither number (1345.0 is ledger/104009.json:170). A prototype reader over 1259 records yields 1 + 1 findings, i.e. 596 -> 598 WARN, 0 verdicts.",
+ "perf_index_upper_bound": 0,
+ "why": "Rejected: the arm is two findings, one of which is the genuine erratum above, but its limb depends on free prose in 'note'/'source' fields -- the same class of prose-scanning guard that has been rejected twice before (A106/A325 history). The 23.27-vs-23.07 erratum is real and is carried as debt below rather than patched by an arm whose whole population is 2.",
+ "files": [
+  "scripts/check_evidence.py",
+  "docs/CLOSED_DOORS.md"
+ ]
+}

@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-18T09:33:18+0800",
+ "generated_at": "2026-12-18T11:49:20+0800",
  "git": {
-  "branch": "bench-dev-improved-083307-agent1",
-  "head_sha": "12c96d5c",
-  "head_subject": "fix(check_evidence): A326 names a row that publishes a ratio from two identical trees"
+  "branch": "bench-dev-improved-101334-agent1",
+  "head_sha": "b1d3beb2",
+  "head_subject": "fix(check_evidence): A327 names the resident-memory asymmetry a gate recorded and no row states"
  },
  "summary": {
-  "cycles": 1335,
+  "cycles": 1336,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 1.0995477010754384,
@@ -16031,6 +16031,18 @@
    "n": 1335,
    "run_id": "083307",
    "created_at": "2026-12-18T09:33:14+0800",
+   "decision": "timeout",
+   "perf_index": 1.0,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 1336,
+   "run_id": "101334",
+   "created_at": "2026-12-18T11:49:14+0800",
    "decision": "timeout",
    "perf_index": 1.0,
    "cumulative": 2.8371683108159402,

@@ -47815,3 +47815,206 @@ python scripts/check_evidence.py
 各跑一遍（`A6/A7` 与 `pytest.json` 的原始文本都在这两个文件里，共 66 条）：
 `66 passed in 205.37s (0:03:25)`——`A6-changed-file-missing` / `A7-pytest-json-missing`
 那几条 ERROR 随 `pytest.json` 与 ledger 行一起消失，归档与记录自洽这件事从推断变成实测。
+
+### 7.505 101334：门禁把两边的常驻内存都量了，归档里没有一行对它们做减法
+
+八条车道全是**归档面**（读 ledger、读 raw、读证书），没有一条提出性能变量：本轮能被合法说出的
+每一项计时上限都落在 1.0052 以内，而 1.03 的门槛要 b8 省 8.62 ms/步（只有单一 case 变好时要
+1.0927），4 轮 MDE 是 1.0423。被批准的是 r4——它同样**不修任何计时路径**，只修「归档记账的
+可见性」：一个门禁把 `peak_rss_mb` 存在两边，归档里就必须有那两个数之间的那次减法。
+`perf_index` 钉在 parity 1.0。
+
+| 车道 | 角色 | 结论 | 说明 |
+| --- | --- | --- | --- |
+| r1 | ledger 测量读者 | 拒绝 | A170 的 pair 守卫跳过 21 对「只有一边有 `perf_index`」的行，那 21 行全是 pre-schema 时代：缺席是 schema 的沉默，不是被抹掉的声明；按单边读法原型普查 0 findings |
+| r2 | provenance/文档 | 拒绝，转债 | 1259 条里 2 条，但判据要靠 `note`/`source` 的自由散文（这类守卫此前被拒过两次）；真实存在的 23.27-vs-23.07 勘误记成债，不用一条 2 行的臂去改 |
+| r3 | 归档身份 | 拒绝 | 重提 083307 已在它那一轮花掉单变量的 A326（null-draw）；臂留在那条分支上，id 继续保留给那个设计 |
+| r4 | raw 存储/内存 | **批准** | 本轮单变量，见 §7.505.1：常驻内存差额的可见性 |
+| r5 | 门禁计时 | 拒绝 | 2144/2144 个存下来的 `decode_tok_s` 已经用自己的 `out_tokens` 与 `wall_s` 自除，0 findings；纯钉子不算变量 |
+| r6 | 发布见证 | 拒绝，转债 | 统计是对的（`RELEASE_STANDARD.md:334` 的 G4 见证集，写者 `scripts/run_gate.py:742-754` 已不再产出），但补救要改 `scripts/run_gate.py`——`GATE_TIMED_ROOTS` 成员，本轮就无法再声称 `timed_path_untouched` |
+| r7 | 精度证书 | 拒绝 | 129/129 张证书根本没有 `engine_config`，要比较的那一肢在每一张它要读的证书里都不存在，0 findings；这是给未来行的 schema 建议，不是对这份归档的读 |
+| r8 | ledger 摘要 | 拒绝 | 42/42 个重算摘要都对得上，归档里没有反例；唯一一条（`ledger/192448.json` 给两个 docs 路径算摘要却没有 `changed_files` 键）是外观形状问题，且行里已有散文覆盖 |
+
+#### 7.505.1 被批准的那个变量：一个比率花掉的内存没有第二个人读
+
+`perf_index` 是两个时间的比值，但一轮周期是用两种货币付账的，归档只记了其中一种。
+`benchmarks/bench_gate.py:200` 在**每一个 sample** 上都写 `peak_rss_mb`；`scripts/check_evidence.py`
+提到这个字段只有两处——A146 的十二个字段名元组（`:13790`）与它的 docstring（`:13802`），
+而 A146 只要求「存在且有限」。会读「存下来的测量」的那几条臂读的全是计时（A69 sample 身份、
+A194 trace 利用率、A252 速率对 wall、A253 `cpu_util`、A254 token 数、A255 套件头条），
+**没有任何一条把两边的 `peak_rss_mb` 放在一起**。于是「用 2.2 GB 常驻内存买来的比率」与
+「一分钱没花的比率」在归档里读起来一模一样。
+
+普查（在本基线上量，不是估）：
+
+```
+存下两边 samples 的门禁                       67
+按冻结的三个 case 配成的 (gate, case) 对      201
+两条肢同时越线的门禁（>=128 MB 且 >=2.5%）      6
+```
+
+六条命中的门禁，全部由新臂 A327 报出，**一条 ERROR 都没有**（行是不可变归档事实，能做的只有标出来）：
+
+| gate | case | baseline -> candidate | 差额 | 该行自己的判决 |
+| --- | --- | --- | --- | --- |
+| `053002` | prefill_512 | 4867.8 -> 4281.2 MB | -586.6 MB (-12.05%) | rejected, 1.010525127004 |
+| `085813` | decode_b8 | 4677.9 -> 5004.4 MB | +326.4 MB (+6.98%) | rejected, 1.000682358624 |
+| `112001` | prefill_512 | 4574.5 -> 6247.0 MB | +1672.5 MB (+36.56%) | rejected, 0.999605617832 |
+| `172002` | prefill_512 | 4572.7 -> 4824.6 MB | +251.9 MB (+5.51%) | **accepted, 1.043554161820** |
+| `200739` | decode_b1 | 4712.6 -> 6986.8 MB | +2274.1 MB (+48.26%) | rejected, 1.027357705087 |
+| `231304` | decode_b8 | 4678.9 -> 5172.5 MB | +493.6 MB (+10.55%) | rejected, 1.017699357740 |
+
+两条最刺眼的：
+
+- `172002` 是**被接受**的行，它发布的 `perf_index 1.043554161820` 立在候选比基线多占 251.9 MB 的
+  样本上，而它的 `reason` 与 `notes` 一个字都没提内存；它自己的门禁目录把两个数并排存着，
+  读的人只有翻 `raw.json` 才看得见。
+- `200739` 的 +2274.1 MB 就是 `docs/CLOSED_DOORS.md` #4 里写成散文的那个「+2.38 GB」——
+  数字活在一份没有臂去读的文档里，而不是一条 finding 里。
+
+为什么两条肢都要：整个 201 对人群的绝对差额 p50 是 6.0 MB、p90 是 36.6 MB，**只看相对值**
+会把小门禁的正常抖动（40 MB -> 44 MB 是 +10%）当成事件；**只看绝对值**会把大模型上的
+漂移（10 GB -> 10.2 GB 是 +200 MB 但只有 2%）放过。判据因此是二者同时成立，测试里用
+两种「角落」fixture 各自单独杀死一条肢。
+
+实现是一个函数、一个常量组、一个计数元组、四个接线点和一条测试模块：
+
+- `A327_RSS_ABS_MB = 128.0`、`A327_RSS_REL = 0.025`、`A327_MEMORY_WORDS = ("rss", "memory",
+  "内存", "resident")`、`_a327_rss(samples)`（取 `peak_rss_mb` 的有限中位数，顺手算出**带符号**的
+  相对差额——第一版用绝对值算百分比，把一个 -586.6 MB 的案例印成 `+12.05%`，当场改成有符号）；
+- `check_gate_rss_asymmetry(rep, paths, rssasym_counts=None)` 放在 `run()` 之前，命中产出
+  `WARN A327-gate-rss-asymmetry`，措辞里带上该行自己的 `decision` 与 `perf_index`；
+  「理由里有没有提到内存」是**条件句**——只有 `reason` 里出现 `A327_MEMORY_WORDS` 之一时
+  才说「whose reason states the memory cost」，否则说「names no memory limb」，
+  不让一句没有检查过的断言混进 finding；
+- 四个接线点：`run()` 签名追加 `rssasym_counts=None`、`check_registry_evidence` 之后调用
+  （注释就是本轮的一句话：A327 读的是门禁记下、没有任何一行承认的常驻内存差额）、
+  `main()` 里的 `rssasym_counts = []`、以及传参与 `config-threads` 那行之后的打印块。
+
+红先是**差分**，不是「新测试自己能过」：
+
+```
+base bf9dcba6（臂完全不存在，新测试保留）      9 failed
+m1 去掉绝对肢                                    1 failed, 8 passed
+m2 去掉相对肢                                    1 failed, 8 passed
+m3 候选与自己比（两边取同一个样本）               5 failed, 4 passed
+m4 只算单边门禁                                   7 failed, 2 passed
+landed（臂 + 9 条测试）                          9 passed
+landed（9 个 meta-arm 模块）                     114 passed in 2.42s
+```
+
+每次 mutant 跑完都按字节还原 landed 文本，四份日志与断言的映射在
+`benchmarks/results/gates/101334/red_first_A327_rss_symmetry.json`。普查那条测试用**等号**
+而不是下界断言 `counts == [67, 201, 6]` 并点名 `172002`：人群是冻结的归档数据，改了这个数
+就得来争，不能被顺手吸收。
+
+落地三件：`scripts/check_evidence.py` 的臂与接线、`tests/test_check_evidence_gate_rss_asymmetry.py`
+（9 条）、以及 `README.md` 的两处计数（`5,367` -> `5,376` 用例、`525` -> `526` 个 `test_*.py`）。
+
+#### 7.505.2 拒绝掉的七个，和三笔留下的债
+
+七个里五个是「读出来的东西本身就是安静的」：r1 的 21 对是 pre-schema、r5 是 2144/2144 已自除、
+r7 是 129/129 没有那个字段、r8 是 42/42 摘要已真、r2 只有 2 条且判据靠散文。r3 是重提。
+r6 是**统计正确、落点非法**：它的补救必须改 `scripts/run_gate.py`，那是 `GATE_TIMED_ROOTS`
+的成员，本轮就再也拿不出「计时路径逐字节未动」的证明。
+
+三笔债写进 `proposals_decision.json` 的 `reject_notes.carried_debt`，都带 `blocked_by`：
+
+1. **r2 的勘误**：`benchmarks/results/gates/133419/no_gate.json:129-135` 把 attention 的三段写成 12.83 + 5.33 + 5.11，
+   随后给的 `core_total` 是 23.07，而它自己的三段相加是 23.27；同一个 23.07 被
+   `CLOSED_DOORS.md:10`、`:117` 与 `docs/SCHEDULED_CYCLE_PROMPT.md:106` 逐字引用。
+   另一处：`benchmarks/results/gates/135205/no_gate.json:93-97` 说 `b1_step_ms 63.4455` 与
+   `prefill_512_ttft_ms 1345.0` 是从 133419 抄来的，而 133419 里两个数都没有
+   （1345.0 出自 `ledger/104009.json:170`）。
+2. **r6 的 G4 见证集**：`RELEASE_STANDARD.md:334` 列的见证集，写者已经不再产出；
+   要改的是计时根，与本轮的单变量冲突。
+3. **上一轮就有的 r6（CV 那一肢）**：`decide()` 在 `scripts/run_gate.py:381` 按 case 卡
+   `primary_tok_s_cv` 与 `ttft_cv`，而 `case_ratio` 只除主键，于是 4 个过了 1.03 的门禁
+   只死在 CV 上（`011837` 1.1006、`030001` 1.0795、`021313` 1.0813、`111224` 1.0316）。
+   原样留着，不重复计数。
+
+#### 7.505.3 收尾数字（可复核）
+
+```
+python -m pytest -q -p no:cacheprovider            # 第二趟，同一条命令、同一棵字节树
+  -> 5375 passed, 1 xfailed, 1 warning in 1467.18s (0:24:27)   exit 0
+     收集 5376，基线树收集 5367（5366 passed + 同一个 1 xfailed）：本轮新增一个测试模块（9 条），
+     因此 README 两处都要改（526 个 test_*.py / 5,376 用例）
+scripts/record_ledger.py --comparison benchmarks/results/gates/101334/no_gate.json \
+    --decision timeout --run-id 101334 --branch bench-dev-improved-101334-agent1 \
+    --proposal-id 101334-r4 --tl-approval APPROVED:101334-r4 --tl-signoff REJECTED
+  -> benchmarks/ledger/101334.json   kind=no_gate  decision=timeout  perf_index=1.0  gates.G1_tests=true
+scripts/prelease_publish.py --run-id 101334
+  -> 第 1336 行  101334  timeout  perf_index 1.0000  101334-r4   （versions 仍 11 个，本轮不冻结新版本）
+scripts/check_evidence.py
+  -> ERRORS: 0 (0 baselined, 0 new); WARNINGS: 603; RESULT: PASS
+     603 = 基线的 596 + 本轮 A327 的 6 条 + 本行自己的结构性 A52 一条
+```
+
+**第一趟套件是红的，红在一个 flake 上，两趟都记下来。** 同一棵树、同一条命令的第一趟是
+`1 failed, 5374 passed, 1 xfailed in 1482.57s`，红的是
+`tests/test_kv_mirror_mixed_length.py::test_mixed_length_batch_is_bit_identical_to_the_gather`：
+镜像是开着还是关着的同一个引擎，贪心解在第二个 prompt 的第 4 个 token 上分叉
+（`[63,112,76,26]` vs `[63,112,76,0]`）。这不是本轮的回归，也不删不改：
+
+- 它**不是**本轮带来的：本轮唯一的生产改动是 `scripts/check_evidence.py`，那是离线归档审计器，
+  不在任何计时路径上，引擎侧没有一行被碰过；
+- 它在同一棵树上单独跑是绿的（`4 passed in 3.03s`），和四个 kv-mirror 兄弟模块一起跑也是绿的
+  （`26 passed in 0.75s`），紧接着重跑整套也是绿的；
+- 它落在那条引擎路径上，而那个文件的 docstring 自己记着这段历史（130141 修的就是同一个
+  「整套顺序下才出现」的分叉，只是当时红的是另一个节点）。
+
+所以本行按**第二趟**的绿读数记，第一趟的原话与日志（`pytest_full_run1.log`）留在
+`dsh_output/cycle-101334/`，`pytest.json` 的 `note` 把两趟都写清楚。这不是「解释掉」——
+一个只在整套顺序下出现、8 小时内不可复现的分叉是**真实的债**，只是它不是这一轮的单变量。
+
+**跑套件时门禁目录不在树里**：本轮先跑全量套件（此时 `no_gate.json` 与 `pytest.json` 还没写），
+再用这一趟的数字写 `pytest.json`、记行。顺序反过来是死循环——A6/A7 要求记录里 cited 的
+`benchmarks/ledger/101334.json` 与 `pytest.json` 都在树上，而这两份东西又只能由一趟绿的套件来写。
+
+**时间盒，如实记。** 锁 `10:13:34` 取得，本轮的施工 commit `b1d3beb2` 落在 `10:47:26`，
+即 `T+33m52s`，超过 prompt 第 7 步的 `T+6min` 施工框。按 `RELEASE_STANDARD` §6.1，
+台账记 `timeout`、`no_gate.json` 的 `decision` 仍是 `rejected`、`failure_reasons` 写
+`construction_timeout`，因此本行自带一条结构性 `A52-ledger-artifact-decision`
+（归档里 20+ 条 timeout 行同形，不是缺陷）。**没有为了塞进时间盒跳过任何一步**——
+这一趟全量套件本身就是 24 分钟，任何真跑套件的周期都不可能塞进 6 分钟的施工框。
+另外，`no_gate.json` 第一版的 `one_variable` 是摘要而不是 TL 记录的原句，A169 会立刻
+报「同一目录里两份决定互不相同」，所以两份逐字节同一句（501 字节）。
+
+#### 7.505.4 归档侧（`prerelease`）：臂、新测试与 README 都**不跟过来**
+
+落地形态照 §7.504.4：本轮目录 14 个文件（8 条车道 + `proposals.json` + `proposals_decision.json` +
+`timed_path_proof.json` + `red_first_A327_rss_symmetry.json` + `no_gate.json` + `pytest.json`）、
+`benchmarks/ledger/101334.json`、发布器重写的 9 个 publisher-owned 路径，以及这一节。
+`scripts/check_evidence.py` 的 A327 臂、`tests/test_check_evidence_gate_rss_asymmetry.py`
+与 `README.md` 的计数补丁**留在** `bench-dev-improved-101334-agent1` 上，
+`approved.landed.commit` 记分支 sha `b1d3beb24727ccfeeb4da0a54e29766826bd4c00`。
+
+和 083307 相同：本轮新增了一个测试模块，所以
+
+- **README 的两处计数不过去。** 分支树上是 526 个 `test_*.py` / 5,376 用例；归档树上收集数仍是 5367
+  （5366 passed + 1 xfailed），正好等于归档树 README 自己的 525 / 5,367，所以 A119 在归档上安静。
+- **归档上会换成另一组预期警告**：A327 的 6 条在归档树上**不会出现**（没有那条臂），
+  取而代之的是两条「代码没跟过来」的 advisory——`A50-changed-file-missing`
+  （`benchmarks/results/gates/101334/no_gate.json:85` 在 `changed_files` 里点了那个测试文件）与 `A57-new-test-file-missing`
+  （`benchmarks/results/gates/101334/pytest.json:10` 的 `new_tests` 点了同一路径）。都是 advisory，`RESULT: PASS`。
+
+**归档树实测（不是推断）。** 归档树与发布树只差三个文件的字节（臂所在的
+`scripts/check_evidence.py`、`README.md` 的两处计数、以及那个新测试模块），所以把这三样换回
+基线字节（`git checkout bf9dcba6 -- scripts/check_evidence.py README.md`，新测试模块先移出）
+再跑审计，读到的就是归档树：
+
+```
+python scripts/check_evidence.py            # 归档树（基线字节 + 落地文件）
+  -> ERRORS: 0 (0 baselined, 0 new); WARNINGS: 599; RESULT: PASS
+     599 = 基线 bf9dcba6 的 596 + 三条本条目的 advisory：
+       A50-changed-file-missing   (benchmarks/results/gates/101334/no_gate.json:85 点名 tests/test_check_evidence_gate_rss_asymmetry.py)
+       A57-new-test-file-missing  (benchmarks/results/gates/101334/pytest.json:10 的 new_tests 指向同一路径)
+       A52-ledger-artifact-decision (timeout 行 vs rejected 产物，与分支上同一句)
+```
+
+分支上的 603 与归档上的 599 相差 4，正好是 A327 的 6 条（只存在于分支树）减去归档上新增的
+A50 + A57 两条（A52 两边各一条）。基线 596 一条不多一条不少，说明本轮没有任何一条警告是
+「写坏了」的——增量全部是「代码没跟过来」的预期形态。换回分支字节后
+`git diff --stat b1d3beb2 -- scripts/check_evidence.py README.md tests/test_check_evidence_gate_rss_asymmetry.py`
+为空，工作区回到 9 改 + 2 未跟踪。

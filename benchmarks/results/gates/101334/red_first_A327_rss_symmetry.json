@@ -1,0 +1,76 @@
+{
+ "schema_version": 1,
+ "run_id": "101334",
+ "branch": "bench-dev-improved-101334-agent1",
+ "base_sha": "bf9dcba6aa110e781a4f8fbd76c9440127eece15",
+ "variable": "A327's predicate: a gate whose stored samples show the candidate's median peak_rss_mb differing from the baseline's by at least 128 MB absolute AND at least 2.5% relative, on any frozen case, is named advisory (one WARN per gate, largest absolute difference first).",
+ "red_first": {
+  "method": "Run the new module against the base tree (bf9dcba6, the arm absent, the tests kept), then against four behavioural mutants applied in place to the landed file; each mutant run is followed by a byte-identical restore, and the landed tree is re-run at the end.",
+  "runs": [
+   {
+    "name": "base (arm absent, new tests kept)",
+    "pytest": "9 failed",
+    "kills": "the whole contract: on bf9dcba6 there is no A327 at all, so a gate that recorded 200739's +2274.1 MB is not named by any arm -- the defect stated as a test, run against the tree the cycle started from (git archive bf9dcba6 + this module)",
+    "log": "/data/home/lucasbai/dsh_output/cycle-101334/red_base.log"
+   },
+   {
+    "name": "mutant m1 (absolute limb dropped: fire on the relative limb alone)",
+    "pytest": "1 failed, 8 passed",
+    "kills": "the small-footprint test: 40 MB -> 44 MB is +10% and would be named although it is 4 MB of process wobble",
+    "log": "/data/home/lucasbai/dsh_output/cycle-101334/redfirst.json"
+   },
+   {
+    "name": "mutant m2 (relative limb dropped: fire on the absolute limb alone)",
+    "pytest": "1 failed, 8 passed",
+    "kills": "the noise test: 10 GB -> 10.2 GB is +200 MB and would be named although it is 2%, inside the archive's own p90 spread at this footprint",
+    "log": "/data/home/lucasbai/dsh_output/cycle-101334/redfirst.json"
+   },
+   {
+    "name": "mutant m3 (candidate compared with its own baseline)",
+    "pytest": "5 failed, 4 passed",
+    "kills": "every finding test plus the census: the arm would report 0 gates on the archive because a side always equals itself",
+    "log": "/data/home/lucasbai/dsh_output/cycle-101334/redfirst.json"
+   },
+   {
+    "name": "mutant m4 (both-sided gate not counted)",
+    "pytest": "7 failed, 2 passed",
+    "kills": "the counter contract: counts[0] stops naming the gate population, so the printed coverage line no longer says what was read",
+    "log": "/data/home/lucasbai/dsh_output/cycle-101334/redfirst.json"
+   },
+   {
+    "name": "fixed (landed tree, new module alone)",
+    "pytest": "9 passed",
+    "kills": "nothing outstanding"
+   },
+   {
+    "name": "fixed (landed tree, the 9 meta-arm modules that police the scanner)",
+    "pytest": "114 passed",
+    "kills": "nothing outstanding; no pre-existing assertion changed"
+   }
+  ],
+  "mutants_are_behavioural": true
+ },
+ "attack_shape": {
+  "claim": "peak_rss_mb is the one measurement a gate records that costs something other than time, and it is the one no arm compares. A ratio can therefore be bought with resident memory and the archive reads it as a free win.",
+  "why_unread_before": "A146's twelve-name tuple (:13790) asks only that the field exist and hold a finite number, and every arm that reads a stored measurement reads a timing one: A69 sample identity, A194 trace utilisation, A252 rate over wall, A253 cpu_util, A254 token count, A255 suite headline. benchmarks/bench_gate.py:200 is the only writer and scripts/run_gate.py never mentions the field.",
+  "blast_radius": "6 of 67 both-sided gates clear both limbs today; one of them (172002) is an accepted row publishing perf_index 1.043554161820279, so the finding lands on a live decision and is still WARN-only because history cannot be rewritten."
+ },
+ "scope": {
+  "fires_on": "gates/<id>/raw.json with samples on both sides and a case pair clearing both limbs",
+  "silent_on": "a symmetric gate, a small-footprint relative wobble, a large-footprint absolute drift, a one-sided gate (A146's finding), a missing case pair (A145's finding)",
+  "changes": "no measured number, no tolerance, no golden, no archived decision"
+ },
+ "archive_census": {
+  "gates_with_both_sides": 67,
+  "case_pairs_compared": 201,
+  "gates_flagged": 6,
+  "flagged": {
+   "053002": "-586.6 MB (-12.05%) on prefill_512, decision rejected",
+   "085813": "+326.4 MB (+6.98%) on decode_b8, decision rejected",
+   "112001": "+1672.5 MB (+36.56%) on prefill_512, decision rejected",
+   "172002": "+251.9 MB (+5.51%) on prefill_512, decision ACCEPTED perf_index 1.043554161820279",
+   "200739": "+2274.1 MB (+48.26%) on decode_b1, decision rejected, the '+2.38 GB' of CLOSED_DOORS #4",
+   "231304": "+493.6 MB (+10.55%) on decode_b8, decision rejected"
+  }
+ }
+}
