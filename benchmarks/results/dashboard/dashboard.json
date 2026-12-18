@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-19T04:21:26+0800",
+ "generated_at": "2026-12-19T04:51:31+0800",
  "git": {
-  "branch": "bench-dev-improved-040239-agent1",
-  "head_sha": "6234a71e",
-  "head_subject": "bench(031204): ledger + gate + dashboard + runbook 7.516（驳回：perf_index 1.0143）"
+  "branch": "bench-dev-improved-042831-agent1",
+  "head_sha": "5045f564",
+  "head_subject": "bench(040239): ledger + no_gate + 8 lanes + runbook 7.517（零提案普查轮，驳回）"
  },
  "summary": {
-  "cycles": 1348,
+  "cycles": 1349,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 1.0995477010754384,
@@ -16187,6 +16187,18 @@
    "n": 1348,
    "run_id": "040239",
    "created_at": "2026-12-19T04:21:23+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 1349,
+   "run_id": "042831",
+   "created_at": "2026-12-19T04:51:27+0800",
    "decision": "rejected",
    "perf_index": 1.0,
    "cumulative": 2.8371683108159402,

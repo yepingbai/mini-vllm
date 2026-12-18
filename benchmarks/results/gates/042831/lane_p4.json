@@ -1,0 +1,36 @@
+{
+ "schema_version": 1,
+ "id": "042831-l4",
+ "lane": "pmu-attribution",
+ "agent": "specialist-l4",
+ "read_only": true,
+ "verdict": "NO_ADMISSIBLE",
+ "filed": false,
+ "approved": false,
+ "single_variable": null,
+ "title": "the deficit is a small-M GEMM issue-rate limit, not a memory-side limit: the identical 8-panel view streams at 62.3 GB/s the moment M drops to 1",
+ "hypothesis": "The 33-38 GB/s stream is capped by the memory system (TLB, NUMA, stream count, layout), so a memory-side change could recover it.",
+ "measurements": {
+  "perf_counters": "unavailable - no perf binary, no papi/likwid/vtune, perf_event_paranoid=2; attribution is timing-only over byte-identical work",
+  "pure_read_same_8panel_view": "62.29 GB/s / 28.3 ms for 1.762 GB",
+  "M_sweep_byte_identical_GB_s": {
+   "M1": 55.41,
+   "M2": 31.48,
+   "M4": 28.84,
+   "M8": 26.35,
+   "M16": 22.07
+  },
+  "flops_per_weight_byte": "M/2 (1.0 at M=1, 4.0 at M=8)",
+  "gflops_at_M8": "105.4 raw (harness 33-38 GB/s equivalent); 16% of the 8-thread fp32 peak",
+  "in_cache_kernel_ceiling": "224.9 GFLOP/s (K=64) and 269.2 GFLOP/s (K=256) = 40% of the ~665 GFLOP/s 8-thread peak",
+  "gb_s_needed_for_read_rate": "249.6 GFLOP/s at 4 FLOP/byte; max consumption at the in-cache ceiling = 67.3 GB/s",
+  "thp_state": "AnonHugePages 2048 kB of 1.762 GB, THP=madvise - the weights run on 4 KiB pages and still stream at 62.3 GB/s at M=1",
+  "lead_not_filed": "_BMM_PANELS 8 -> 16 measured 25.9 -> 32.3 GB/s on a synthetic 15360x1024 layer; conflicts with 040239 l8's in-situ sweep flat P=8..32 and was not re-measured on the real shapes"
+ },
+ "why": "Three single-variable experiments attribute the gap to the core, not the memory system. (1) Byte rate over byte-identical work falls monotonically with M: 55.4 / 31.5 / 28.8 / 26.4 / 22.1 GB/s for M=1/2/4/8/16 - impossible for a bandwidth-bound kernel and the signature of an issue-bound one. (2) M=1 reaches 55.4-62.3 GB/s through the very same 8-panel strided view the harness calls at 51.55 ms, so the layout, the 4 KiB pages, the single NUMA node and the stream count are all demonstrably able to feed this view at read rate. (3) In cache the same M=8 shape tops out at 269 GFLOP/s, i.e. a weight-consumption ceiling of 67.3 GB/s, so hitting 62.4 GB/s would require running the M=8 sgemm at 93% of its own in-cache best. The arithmetic: M=8 is 4 FLOP/weight-byte, so 62.4 GB/s demands 249.6 GFLOP/s while the kernel delivers 105. The deficit therefore lives in the small-M GEMM's issue rate and its overlap with the load stream. The one repo-reachable lever this lane saw (panel count 8 -> 16) is a kernel-side geometry change that its own author says must be re-measured on the real per-layer shapes; it is named in the runbook as the next pre-registered candidate, not filed here.",
+ "files": [],
+ "expected_effect": "none: no admissible change",
+ "risk": "none (read-only lane)",
+ "test_plan": "none",
+ "edits": 0
+}

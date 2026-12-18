@@ -1,0 +1,55 @@
+{
+ "schema_version": 1,
+ "id": "042831-l5",
+ "lane": "multi-token-verify",
+ "agent": "specialist-l5",
+ "read_only": true,
+ "verdict": "NO_ADMISSIBLE",
+ "filed": false,
+ "approved": false,
+ "single_variable": null,
+ "title": "speculation is the only class that can break the byte wall, and it is structurally circular: the verify pass leaves the panel kernel at M>8",
+ "hypothesis": "Draft k tokens, verify all k positions in one batched forward at M=8k, accept the longest greedy-matching prefix: fewer weight passes per emitted token, no change to any emitted token.",
+ "measurements": {
+  "shipped_panel_bmm_full_weight_pass_ms": {
+   "M8": 61.84,
+   "M16": 94.02,
+   "M24": 105.65,
+   "M32": 122.78
+  },
+  "per_row_ms": {
+   "M8": 7.73,
+   "M16": 5.88,
+   "M24": 4.4,
+   "M32": 3.84
+  },
+  "shipped_linear_path_ms": {
+   "M8": 84.55,
+   "M16": 177.18,
+   "M24": 193.82,
+   "M32": 210.93
+  },
+  "why_M16_is_2.1x": "_BMM_PANELS=8 and _panel_plan returns None for rows>8, so the verify pass falls out of the panel kernel into F.linear",
+  "T_verify_model_ms": {
+   "k2": 147.6,
+   "k4": 201.8
+  },
+  "acceptance_needed_for_bar": {
+   "k2": 0.588,
+   "k4": 0.598
+  },
+  "break_even_acceptance": {
+   "k2": 0.453,
+   "k4": 0.525
+  },
+  "self_draft_cost": "k extra full passes -> strictly worse at every k and every acceptance",
+  "invariant_surface": "7 files: prepare_decode (one row per seq), postprocess, append_token, block_manager (no truncate/rollback), attention (single query row), sampler (one argmax per span), bench_gate decode_tokens = n_out - len(seqs)",
+  "perfect_oracle_ceiling": "r_b8 1.89 with a free draft and k=4 - real headroom, which is why the lane was worth opening"
+ },
+ "why": "Refuted by measurement in the exact regime it needs. A verify pass at M=16 costs 1.52x an M=8 weight pass with panels forced (94.02 vs 61.84 ms) and 2.10x through the shipped path, because rows>8 leaves the 8-panel kernel for F.linear - so the weight stream is re-paid with more FLOPs, not amortised. To clear r_b8 1.0927, a *free* draft would need acceptance 0.588 (k=2) or 0.598 (k=4), and a self-draft costs k full passes, a strict loss at every acceptance. The only free drafter (n-gram/prompt lookup) has zero measurements on the gate's 8x128 workload and the accuracy golden cannot supply one because it runs 12 different prompts. Independently, multi-token steps break the engine's central one-token-per-sequence invariant at seven places, including the block manager's missing truncate, so rejected draft KV cannot be rolled back. The lane also confirms the circularity: the verify pass is only free if the small-M kernel wall is already down.",
+ "files": [],
+ "expected_effect": "none: no admissible change",
+ "risk": "wrong-KV reads on rollback failure; acceptance unmeasured; not a single variable",
+ "test_plan": "none",
+ "edits": 0
+}

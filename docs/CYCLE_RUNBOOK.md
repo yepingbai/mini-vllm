@@ -49171,3 +49171,86 @@ b1 上剩下的东西：gather 4.78 ms、mirror 行写 ~0.6 ms、宿主侧 ≤1.
 (2) **全新机制**（例如换掉 fp32 小 M GEMM 的 kernel 选择，而不是调整它的调用）——这需要先给出与 62.4 GB/s 纯读的逐位相等路径，
 否则会重复 l8 已排除的四种摆法。纯 b1 方向不要再提：031204 已把那条路的天花板量完（gather 4.78 + mirror 写 ~0.6 + 宿主 ≤1.0 + head 0.03 ms，
 要在 b1 单 case 过线得删 5.38 ms，比路上剩下的全部还多）。
+
+### 7.518 042831：小 M 的缺口第一次被改判成「发射率」而不是带宽 —— 零提案的第四次普查，外加三处口径更正
+
+7.517 把 b8 的 8.62 ms 缺口（单 case 要 `r_b8 ≥ 1.0927`）逐项排除后，结论是「剩下的部分在 fp32 小 M batched sgemm 本身」。
+本轮不再重复那条排除线，而是从**内核之外**和**内核之下**两个方向各派四道：`l1thp` 大页与页系统、`l2numa` NUMA/拓扑、
+`l3odnn` 换后端（oneDNN/MKL/`torch.mm`）、`l4pmu` 计数器与 M 扫描、`l5spec` 投机解码、`l6arena` 权重 arena 重排、
+`l7prefill` prefill 预算、`l8audit` 锚点与档案审计。八条一条消息派出，**8 回、0 提案、0 采纳**，全部 `no_admissible`、`single_variable: null`。
+所以本轮**没有施工、没有候选、没有门禁**，同样落成 `no_gate`：`perf_index 1.0`、`rounds 0`、`passed false`、
+`timed_path_untouched true`（`git diff --stat 5045f564..HEAD` 在计时根上为空）。与前三轮不同的是，这一轮**换掉了对缺口的解释**。
+
+#### 7.518.1 八条道各关掉了什么
+
+- **l1 页系统**：loader 把每个权重 `param.data.copy_` 进**匿名张量**（`utils/loader.py:25-26`），没有 mmap 可做大页；大页只能作用于匿名页。
+  `MADV_HUGEPAGE` 只转化 **14–17%**，`MADV_COLLAPSE` 直接 `ENOMEM`；1.5 GB / 8-thread 纯读在 4 KiB / huge / collapsed 三态下
+  **34.42 / 33.81 / 33.40 GB/s**，最好一档 **+2.85% = 1.43 ms、index 1.0143**，差 6 倍。该道「62.4 GB/s 需要 24–32 线程」的推论**已驳回**：
+  它的对照组自己线程开太少，而三道兄弟道在同一 strided view 上 8 线程就测到 **54–68 GB/s**。
+- **l2 NUMA/拓扑**：单 socket、单 NUMA 节点（`0 -> 10` 一条）、32 cpus、0-1/2-3 二路 SMT、62.3 GiB 纯本地 ext4 —— **没有远端 DRAM**，
+  所以「放置类」旋钮可回收份额 **0%**；该道的探针在量到之前就 segfault 了。其推导「需要 276.6 GB/s」**是算术错误**：
+  它把整批 2.3842 GB 权重读除以整个 8.62 ms 门槛，而任何候选都不需要那样做。
+- **l3 换后端**：torch 2.15.0+cpu / MKL 2024.2 / oneDNN v3.13.3 / AVX2，现行 op 是 `torch.bmm` → 逐 panel 的 MKL sgemm。
+  交错 A/B 在真实 gate_up panel 上 **1.331 vs oneDNN 1.119（0.840）**、qkv **0.770 vs 0.636（0.827）**，折算缓存态整步 **48.20 → 36.63 ms**，
+  **确实能过线**。但它在两处不合格：**不逐位相等**（max abs diff 1.5–2.2e-4，系统性，来自不同累加序）、
+  且 **rows=1 退化 9–11%**（整步 9.90 → 11.68 ms）—— 等于用 b1 买 b8；DRAM 流式下符号还会反转（panel 30.76 vs oneDNN 21.62 GB/s）。
+  `torch.mm` 与 `F.linear` 逐位相等但慢 1.39–3.52 倍。
+- **l4 归因**：没有 `perf` 二进制、`perf_event_paranoid=2`，只能做纯计时，但结论是决定性的（见 7.518.2）。
+- **l5 投机**：验证成本 T(2)=**147.6 ms**、T(4)=**201.8 ms**，需要接受率 **0.588 / 0.598** 才打平，远超这个 0.6B 贪心模型的实际值；
+  自投机严格更差。更重要的是它顺带证明 **M>8 时 panel 内核根本没被用上**：强制 8-panel 全权重一遍在 M=8/16/24/32 是
+  **61.84 / 94.02 / 105.65 / 122.78 ms**，而现行 `_linear` 是 **84.55 / 177.18 / 193.82 / 210.93 ms** —— 这正是「投机提案循环论证」的原因：
+  草稿和验证两趟都会走那条慢 2.10 倍的 `F.linear`。投机还在 **7 处**破坏「每序列每步一 token」（含缺 KV 截断）；完美 oracle 的 `r_b8 1.89` 是**余量的大小**，不是一行改动能拿到的。
+- **l6 权重 arena**：112 个匿名分配、**0/112 2 MiB 对齐**、全部 64 B 对齐、主簇密度 **0.99935**，没有碎块可回收。
+  round-robin min-of-9 在 rows=8：loaded **55.016** / 逐层 arena **55.105** / 单 arena **55.455** / arena+THP **54.894 ms** —— 全部在 1% 内、**6/6 逐位相等**，
+  代价是 **+1.7616 GB 常驻**与 173 ms 冷拷贝。同一批字节在 **rows=1 跑 59.05–60.80 GB/s**、`torch.sum` 跑 54.18 GB/s —— 都高于 GEMM 在 rows=8 拿到的 55.0。**layout 不是旋钮。**
+- **l7 prefill 预算**：876.65 ms 预算里 **625.5 ms 是投影**，722 GFLOPS = **24 线程峰值 780 GFLOPS 的 92.6%**；ridge 11.1 FLOP/byte 对 214 FLOP/byte 的活，
+  memory-bound 差 19 倍。其余是 SDPA 97.6 + head 11.45 + norms/rope/silu/host 15.0 + 残差 127.1。**prefill 是计算饱和的**，
+  所以「两 case 组合」里 prefill 那一半**是空的**；剩下的最大旋钮（lm_head panel 4→8）只值 **2.09 ms / 876.65**。
+  分块 prefill 更差（M=128 时 443 GFLOP/s，且每块都要多算一次 last-token head），显式因果链慢 **3.3 倍**。
+- **l8 审计**：三个锚点**逐位复现**（b8 83.03764963858879 tok/s = 96.341841 ms、b1 17.118578673800883、prefill 881.8586096167564 ms），
+  `check_evidence.py` PASS / 0 ERROR、1348 条 registry 行、派生值/registry/version 全对上；127.0.0.1:8311/8312 上两个 17 天前的 `mini_vllm serve`
+  属于「记录在案、原样保留」，且 `bench_gate` 不绑端口，不可能撞车。它交付的是**关门清单与记录纪律**，不是候选。
+
+#### 7.518.2 本轮真正的收获：M 扫描把缺口从「带宽」改判成「发射率」
+
+上一轮的措辞是「缺的那部分是 fp32 小 M batched sgemm 本身」，但没有量出**缺在哪个维度**。l4 用**逐位相同的字节**做 M 扫描，穿过同一条 8-panel view：
+
+| M | 1 | 2 | 4 | 8 | 16 |
+|---|---|---|---|---|---|
+| GB/s | **55.41** | **31.48** | **28.84** | **26.35** | **22.07** |
+
+M 从 1 到 2 就掉掉一半，到 8 还在继续掉。这说明**不是内存喂不上，是内核在小 M 下发不动**：M=8 是每权重字节 4 FLOP，
+62.4 GB/s 需要 **249.6 GFLOP/s**，而实测只有 **105.4 GFLOP/s**（8 线程峰值 ~665 的 16%）；
+in-cache 上限量到 **269.2 GFLOP/s（K=256；K=64 时 224.9）**，折算最大权重消耗 **67.3 GB/s** ——
+也就是说，**62.4 GB/s 这个 target 本身就要吃掉 in-cache 最好成绩的 93%**，而它还得在流式下做到。
+最硬的反证来自 l6/l4：**同一批字节 rows=1 跑 59.05–60.80 GB/s**。算术约束，不是内存约束。
+（附带更正：l4 的 P=16 = 32.33 GB/s 只在合成的 15360×1024 上量过，与 040239 l8 的「P=8..32 全平」冲突，**不采纳，只预登记**。）
+
+#### 7.518.3 三处口径更正
+
+1. **「大页/线程数」被正式划掉**：l1 的线程数推论是它自己对照组欠线程造成的假象；l6 的 arena+THP 也只到 54.894 vs 55.016。
+   页系统这条路的最乐观值 **1.0143**，此后不必再派。
+2. **oneDNN 成了唯一被点名的「非逐位相等逃生门」**：它能过线（36.63 ms），但既不逐位相等又让 b1 退化 9–11%，
+   是**用正确性和另一条 case 换来的**，按 `RELEASE_STANDARD` 不接受。以后再有人提「换后端/换 kernel 库」，先回答这两条。
+3. **prefill 那一半是空的**：92.6% 峰值意味着 prefill 侧不存在 4.405 ms 级别的单变量删除，两 case 组合即使被协议放行，也只能靠 b1+b8 两半，
+   而 b1 的天花板已在 031204 量完。
+
+#### 7.518.4 收尾
+
+证据是一个**记录**而不是一次判决：`benchmarks/results/gates/042831/` 下 `lane_p1..p8.json`、`proposals.json`（8 派出 / 8 提交 / 0 立案）、
+`proposals_decision.json`（`filed: []`、`approved: null`、`tl_signoff: REJECTED`、8 条 `closed[]`，并**驳回** l1 的线程数推论与 l2 的 276.6 GB/s 上界，
+**预登记** l4 的 P=16 线索）、`no_gate.json`（`perf_index 1.0`、`rounds 0`、`proposals.record` 指向自身、`changed_files` 按 RELEASE_STANDARD 10.1 声明本轮**自己要发的东西**）、
+`timed_path_proof.json`（`measured: false`、空 diffstat、`timed_roots_touched: []`）、`pytest.json`（49 模块治理套件 **466 passed / 44.52 s / exit 0**，写在账本行**之前**）。
+账本行 `benchmarks/ledger/042831.json`（rejected，第 1349 行），`prelease_publish.py --run-id 042831` 重生成看板/registry/trend，
+`check_evidence.py` **首扫即 PASS、0 ERROR / 620 WARN**（本轮 `no_gate.json` 从一开始就带 `proposals` 块，所以没有重演 040239 的 A18）。
+本轮未动 `main`、`benchmarks/golden/`、门禁条款、dtype/量化/线程数，未 `git checkout -b`；`lin-150004` 的 stash、两个 17 天前的
+`mini_vllm serve`（8311/8312）、既有 worktree 原样保留。**代码零改动**，归档仍吃产物 cherry-pick（证据 commit 单独落到 `prerelease`）。
+
+#### 7.518.5 下一轮的候选边界
+
+本轮之后，合法且未被关门的只剩三类：
+(1) **`_BMM_PANELS` 8→16 的 in-situ A/B**（单行单变量）—— l4 的合成读数（32.33 GB/s）与 040239 l8 的实测（P=8..32 全平）**互相冲突**，
+所以它值得在**真实 per-layer 形状**上做一次交错 A/B 来裁决，而不是当作已知；
+(2) **两 case 组合** —— 仍是协议修订，属 human/TL 保留（`TEAM_PROTOCOL.md:213-214`、`:143`），且 prefill 半边已判定为空；
+(3) **全新微内核**（换掉 fp32 小 M GEMM 的实现，而不是调整它的调用）—— 门槛已经抬到「逐位相等 + 在流式下逼近 62.4 GB/s + 不退化 b1」，
+这是一次重写，不是一个候选。纯 b1 方向继续不提：031204 已把那条路的天花板量完。
