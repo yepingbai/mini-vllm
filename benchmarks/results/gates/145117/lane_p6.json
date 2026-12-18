@@ -1,0 +1,63 @@
+{
+ "id": "145117-g6",
+ "lane": "bar-physical-consistency",
+ "kind": "no_admissible",
+ "hypothesis": "The 1.0927 single-case bar (r = 1.03^3 = 1.092727) is physically consistent with today's b8 census only if some single measured segment of the 105.95 ms step contains 8.990741 ms of removable time.",
+ "single_variable": null,
+ "files": [],
+ "expected_effect": "None: no admissible variable exists.",
+ "risk": "Interpretive: publishing 1.0927 as a b8 deliverable would spend a gate round on a zero-candidate, and calling the weight-stream door roofline-closed would be false - it is admissibility-closed.",
+ "test_plan": "Read-only arithmetic from the archived census: no gate, no pytest, no microbenchmark, no network.",
+ "measurements": {
+  "required_ms": {
+   "bar": 1.092727,
+   "single_case_ceiling_ms": 96.959259,
+   "single_case_removal_ms": 8.990741,
+   "removal_fraction": 0.08485834,
+   "two_case_ratio_each": 1.045336,
+   "two_case_removal_ms": 4.595013,
+   "quiet_window_single_removal_ms": 8.619062
+  },
+  "per_segment_delete_all_perf_index": {
+   "attention_7.98": 1.026446,
+   "elementwise_8.35_upper": 1.027741,
+   "elementwise_2.49": 1.007959,
+   "kv_scatter_3.43": 1.01103,
+   "glue_0.771": 1.002438,
+   "glue_0.85": 1.002689
+  },
+  "required_gb_per_s_if_stream_is_bearer": 35.527135,
+  "measured_stream_wall_gb_per_s": {
+   "median": 52.45,
+   "best": 63.81
+  },
+  "stream_required_over_wall": {
+   "median": 0.677352,
+   "best": 0.556764
+  },
+  "required_gflop_per_s_if_stream_is_bearer": 98.358824,
+  "measured_sgemm_peak_gflop_s": 458.4,
+  "minimum_passing_pairs": {
+   "attention+kv_11.41": 1.038712,
+   "elementwise_upper+glue_9.121": 1.030462,
+   "attention+glue_8.751": 1.029152
+  }
+ },
+ "bound": "Read strictly the arithmetic says the 1.0927 single-case bar is not physically consistent with today's b8 census, and in the strongest available form: not 'no kernel is fast enough' but 'no segment contains the milliseconds'. The bar needs b8 to fall to 105.95/1.092727 = 96.959259 ms, i.e. to shed 8.990741 ms = 8.485834% of the step, which is 30.12% of the entire 29.85 ms of non-weight time and exceeds the total of every non-weight segment (attention 7.98, elementwise 2.49-8.35, KV scatter 3.43, glue 0.771-0.85); the best single door in the census is elementwise at its most generous isolated bound, perf_index 1.027741, still 0.0023 short of 1.03, and the quiet-window denominator 101.57 gives the same ordering (best 1.029008). Exactly one segment could in principle give 8.990741 ms: the 76.1 ms weight stream, which would then have to run 2,384,199,680 B at 35.527135 GB/s = 1.133972x today's 31.33 GB/s - only 0.677352 of the 52.45 GB/s median wall and 0.556764 of the 63.81 GB/s best measured this round - and the FLOP side has 5x headroom (98.358824 GFLOP/s = 21.5% of the 458.4 GFLOP/s peak). Both required rates sit BELOW the measured ceilings, so the bar is NOT bandwidth-closed: it is admissibility-closed, because g4 measured the only layout that streams the head 11% faster and it is not bit-equal, and because RELEASE_STANDARD.md:103-108 forbids the fp32->bf16/quant lever that would delete the bytes.",
+ "verdict": "no_admissible",
+ "note": "Caveats all arithmetic-visible: the census denominator 105.95 ms carries +4.312% load drift against the 101.568782 ms that 78.7643590802359 tok/s implies, and both denominators are computed with no change to any verdict; the census glue figure is g6's own ring measurement (0.771 ms, 0.759%) rather than the refuted 14.52 ms; and the census lm_head (20.06 ms, 31.0 GB/s) disagrees with 143347-r2's 24.18 ms (25.7 GB/s) by ~4 ms, so bearer figures are quoted on both bases. The union of segments does clear the bar (attention+KV 11.41 ms gives 1.038712; deleting all non-weight time gives 1.116620), so what is closed is the single-variable class, not the multi-variable one - and every passing set found has two or more members with no bit-exact construction.",
+ "evidence": [
+  "benchmarks/results/gates/143347/lane_p1.json:8",
+  "benchmarks/results/gates/143347/lane_p3.json:9",
+  "benchmarks/results/gates/143347/lane_p4.json:9",
+  "benchmarks/results/gates/143347/lane_p6.json:8",
+  "benchmarks/results/gates/143347/lane_p5.json:12",
+  "benchmarks/results/gates/140945/lane_p2.json:8",
+  "scripts/run_gate.py:418",
+  "docs/RELEASE_STANDARD.md:103-108"
+ ],
+ "schema_version": 1,
+ "cycle": "145117",
+ "agent": "agent1",
+ "read_only": true
+}

@@ -1,0 +1,60 @@
+{
+ "id": "145117-g5",
+ "lane": "thread-config-admissibility",
+ "kind": "no_admissible",
+ "hypothesis": "A decode-side thread change (torch.set_num_threads or --threads/OMP/MKL/interop above 8) could be a single performance variable here.",
+ "single_variable": null,
+ "files": [
+  "docs/RELEASE_STANDARD.md",
+  "docs/TEAM_PROTOCOL.md",
+  "docs/CLOSED_DOORS.md",
+  "scripts/run_gate.py",
+  "benchmarks/bench_gate.py",
+  "mini_vllm/platform.py",
+  "mini_vllm/engine/model_runner.py"
+ ],
+ "expected_effect": null,
+ "risk": "Raising only the candidate arm measures a configuration gap, not a code win: FINDING_THREAD_REACHABILITY §2 attributes ~0.37x of the 2.58x cumulative gain to exactly that 8-vs-24 gate difference.",
+ "test_plan": "No gate may be run for this lane. The only legal entry is a separate TL proposal that re-baselines the frozen configuration for both arms (TEAM_PROTOCOL.md:32, :213).",
+ "measurements": {
+  "harness_pins": {
+   "--threads_default": "8 (scripts/run_gate.py:111, benchmarks/bench_gate.py:42)",
+   "both_arms_identical": "run_gate.py:472 passes --threads into every BenchServer; :688-690 builds one per tag over the same args",
+   "recorded": "run_gate.py:633 config.threads = args.threads",
+   "env": "bench_gate.py:55-58 OMP/MKL/OPENBLAS/NUMEXPR = threads before the torch import",
+   "torch_pools": "bench_gate.py:298-299 set_num_threads(8), set_num_interop_threads(1)",
+   "frozen_table": "torch=8, OMP=8, MKL=8, interop=1 (RELEASE_STANDARD.md:129)"
+  },
+  "archive": {
+   "comparisons_recording_threads": 80,
+   "all_at_8": true,
+   "one_variable_rows": 16,
+   "one_variable_rows_naming_a_thread_change": 0,
+   "rows_naming_a_thread_change_in_reason": 146,
+   "accepted_thread_family_row": "091641 (prefill-only widen to 16 around the prefill forward, restored in a finally; decode stays 8)",
+   "closed_measurements": "045010 -1.2% at 16 threads; 003246 0.9747 at 20 / 0.9709 at 24"
+  },
+  "ledger_rows": 1342
+ },
+ "bound": "The deciding rule is the frozen-baseline table (RELEASE_STANDARD.md:129 torch=8/OMP=8/MKL=8/interop=1), reinforced by G4 (RELEASE_STANDARD.md:28), by §4.2's requirement that both arms be measured 在同一进程环境、同一模型、同一线程下 (RELEASE_STANDARD.md:160), by OPTIMIZATION_CHARTER.md:43 and by TEAM_PROTOCOL.md:151 (不得为了让门禁通过而修改 golden、阈值、线程数或 benchmark 负载). A thread count above 8 is not a candidate-code variable inside the gate but a replacement of one of the four frozen numbers, i.e. a 评测口径 change, whose entry is the TL-protected route (TEAM_PROTOCOL.md:213) and whose closest precedent is RELEASE_STANDARD.md:222-223 ('这属于改评测口径，需单独提案，不得在单 case 施工轮里顺手改'). All 80 archived comparisons that record config.threads record 8, with zero exceptions.",
+ "verdict": "no_admissible",
+ "note": "Nuance that must not be flattened: the archive does contain one accepted thread-family round, 091641 (perf_index 1.1659), but its variable is a prefill-phase width raised around the prefill forward and restored in a finally while the pinned decode count stays 8 - it changes engine scheduling, not the frozen number. The same holds for the measurements that closed the count axis. So the correct statement is narrow: a decode thread count above 8 is a re-baselining proposal, not a construction-round variable, and it is not admissible in this round.",
+ "evidence": [
+  "docs/RELEASE_STANDARD.md:28",
+  "docs/RELEASE_STANDARD.md:129",
+  "docs/RELEASE_STANDARD.md:160",
+  "docs/RELEASE_STANDARD.md:222-223",
+  "docs/TEAM_PROTOCOL.md:151",
+  "docs/TEAM_PROTOCOL.md:213",
+  "docs/OPTIMIZATION_CHARTER.md:43",
+  "docs/CLOSED_DOORS.md:316",
+  "scripts/run_gate.py:472",
+  "scripts/run_gate.py:633",
+  "benchmarks/bench_gate.py:298-299",
+  "benchmarks/ledger/091641.json:11"
+ ],
+ "schema_version": 1,
+ "cycle": "145117",
+ "agent": "agent1",
+ "read_only": true
+}
