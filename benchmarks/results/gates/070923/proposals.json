@@ -21,7 +21,7 @@
       "kind": "measurement",
       "artifact": "benchmarks/results/gates/070923/lane_m2ops.json",
       "filed": false,
-      "summary": "q_norm+k_norm fusion and sampler nan_to_num copy removal at b1 and b8; did not finish inside the 14-minute measurement window (see lane_m2ops.json)"
+      "summary": "both levers bit-exact; qk-norm fusion is real and beats its forecast -- b1 0.9678 / b8 0.9941 = speedup index ~1.0130 (a3price had priced 1.0029-1.0058); sampler copy removal is free but unmeasurable (b1 ratio identical to the A/A null, b8 0.9 ms slower). Nothing filed: 1.0130 is 1.7 pp short of the bar."
     },
     {
       "id": "070923-a3price",
