@@ -1,0 +1,163 @@
+{
+ "id": "164800-l2",
+ "lane": "kv-block-layout",
+ "kind": "no_admissible",
+ "hypothesis": "At the gate shape (b8, L=129..143, fp32, mirror live, block_size=32) the shipped paging wastes KV bandwidth in the per-step gather/store, so a different block_size (16/64/256) or page ordering would cut per-step KV traffic or improve locality. FALSIFIED: at L=143 with block_size=32 a sequence spans 5 blocks, the b8 decode read is a zero-copy dense-mirror view (mirror rows=8, stride=160 covers the whole gate window) and the b1 decode read is a zero-copy single-run view, so the read touches no paged memory at all; block_size moves 0 of the 262,406,144 B read per b8 step and changes the store by <= 0.15 ms (< 0.15% of the step), inside run-to-run noise.",
+ "single_variable": null,
+ "files": [
+  "mini_vllm/layers/attention.py",
+  "mini_vllm/engine/model_runner.py",
+  "mini_vllm/engine/block_manager.py",
+  "mini_vllm/config.py",
+  "benchmarks/bench_gate.py"
+ ],
+ "expected_effect": {
+  "b8_step_ms": 0.0,
+  "b1_step_ms": 0.0,
+  "ttft_ms": 0.0,
+  "index": 1.0,
+  "bytes_read_per_b8_step": 262406144,
+  "bytes_read_by_block_size": {
+   "16": 262406144,
+   "32": 262406144,
+   "64": 262406144,
+   "256": 262406144
+  },
+  "bytes_stored_per_b8_step": 1835008,
+  "store_pct_of_read": 0.699,
+  "reproducible_block_size_store_delta_ms": 0.15,
+  "r_b8_from_block_size_lever_max": 1.0015,
+  "perf_index_gain_from_block_size_lever_max": 1.0005,
+  "r_b8_if_entire_kv_store_were_free": {
+   "at_1.98ms": 1.0199,
+   "at_3.11ms": 1.0315
+  },
+  "perf_index_gain_if_entire_kv_store_were_free": {
+   "at_1.98ms": 1.0066,
+   "at_3.11ms": 1.0104
+  }
+ },
+ "risk": "Any block_size move is net-negative or neutral. (1) block_size=16 shrinks the paged-fallback gather only where the fallback is not taken (26.3 vs 32.7 ms at b8) but makes a b1 block table 9 entries instead of 5, quadrupling block-manager churn and the chance _cache_view bails on a fragmented or prefix-shared table, where the measured penalty is +3.52 ms/step (+6.07% of the 63.4455 ms b1 step). (2) block_size=64/256 raise gather amplification to 1.343x/1.790x and make the same fallback 34.7/96.2 ms. (3) All of it is invisible at the gate, so a change buys 0 index and adds a correctness surface (Sequence.block_size is process-global class state, model_runner.check_block_size_agrees). Page re-ordering was measured as the locality ceiling: 2.477 vs 2.839 ms bare index_copy, i.e. 0.36 ms/step = 0.36% of b8 = index 1.0012, and it would break the contiguous-run contract that makes _cache_view zero-copy.",
+ "test_plan": "No gate run is warranted. If revisited: (a) rebuild /tmp/r164800/l2/ab.py (interleaved rounds per block size, real block tables, real mirror geometry) and require a reproducible > 0.5% b8-step delta before touching the engine; (b) any candidate must keep torch.equal on the assembled K/V per layer across block sizes (currently exact, 0.0 diff) and torch.equal on the decode output between the mirror and paged branches; (c) the only KV-path item with a measurable number is out of this lane: the paged store is fully redundant while the mirror covers the sequence (store_kvcache writes both, 0.89-0.98 ms paged + 0.89-1.32 ms mirror = 1.91-3.26 ms/step), whose ceiling is r_b8 = 1.0315 / index 1.0104 and which would need an authority/rebuild argument for the paged cache before it could be proposed.",
+ "measurements": {
+  "process": "one process, torch 2.15.0+cpu, 8 threads (gate decode width), fp32, Qwen3-0.6B geometry 28 layers / 8 kv heads / 16 q heads / head_dim 128, real block tables and real mirror geometry (8 rows x stride 160, from MIRROR_BUDGET_MB_DEFAULT=300 -> rows=8)",
+  "block_size_at_gate": 32,
+  "store_b8_28layers_1_token_per_seq_ms": {
+   "bs16": [
+    2.0002,
+    1.9005,
+    3.1169
+   ],
+   "bs32": [
+    1.9806,
+    1.9352,
+    3.5371
+   ],
+   "bs64": [
+    1.9145,
+    1.8427,
+    3.3563
+   ],
+   "bs256": [
+    3.26,
+    1.7742,
+    3.6155
+   ],
+   "delta_bs32_minus_bs16_ms": -0.0196,
+   "delta_bs32_minus_bs256_ms": -1.2794,
+   "conclusion": "no reproducible block_size effect; the bs256 median is a tail artifact (its min 1.7742 is the lowest of all)"
+  },
+  "store_decomposition_ms_at_bs32": {
+   "paged_only": 0.9025,
+   "mirror_only": 0.9661,
+   "shipped_both": 1.9806,
+   "bare_4x28_index_copy": 2.8392,
+   "us_per_index_copy": 25.35,
+   "calls_per_step": 112
+  },
+  "store_bandwidth_GBs": {
+   "shipped_at_1.98ms": 0.927,
+   "shipped_at_3.11ms": 0.59,
+   "achievable_copy_in_this_process": 18.577,
+   "waste_factor": "~20-30x below achievable, entirely per-call dispatch overhead (25.4 us x 112 index_copy_ calls), bit-identical across every block size"
+  },
+  "read_b8_28layers_sdpa_ms": {
+   "gate_path_mirror_zero_copy": {
+    "clean_run": 13.3424,
+    "ab_medians": {
+     "16": 11.9585,
+     "32": 10.6346,
+     "64": 10.7557,
+     "256": 9.4028
+    },
+    "ab_mins": {
+     "16": 7.9168,
+     "32": 7.7627,
+     "64": 7.9027,
+     "256": 7.8241
+    },
+    "conclusion": "identical work for every block size -> the spread is ambient noise; matches the in-situ 13.65-16.66 ms attention window"
+   },
+   "paged_fallback_bs32_clean": 38.6101,
+   "paged_fallback_ab_medians": {
+    "16": 26.3026,
+    "32": 32.7071,
+    "64": 34.7152,
+    "256": 96.2423
+   }
+  },
+  "gather_amplification": {
+   "16": 1.007,
+   "32": 1.119,
+   "64": 1.343,
+   "256": 1.79
+  },
+  "mirror_vs_paged_speedup_at_bs32": 3.076,
+  "read_bandwidth_GBs": {
+   "mirror_path_13.3424ms": 19.667,
+   "paged_path_38.6101ms": 6.796,
+   "pure_sum_read_same_bytes": 49.776,
+   "pure_copy_same_bytes": 18.577,
+   "pure_sum_ms": 5.2717,
+   "pure_copy_ms": 14.1253
+  },
+  "b1_read_ms_28layers": {
+   "zero_copy_view": 0.3343,
+   "paged_gather": 3.8532,
+   "gather_penalty_pct_of_63.4455ms_step": 6.073,
+   "bytes": 32800768
+  },
+  "bit_exactness": {
+   "assembled_K_V_bs32_vs_16": "torch.equal true, max_abs_diff 0.0",
+   "vs_64": "true, 0.0",
+   "vs_256": "true, 0.0",
+   "b1_view_vs_gather": "true",
+   "decode_branch_mirror_vs_paged_b8": "true, 0.0"
+  },
+  "page_ordering_ceiling_ms": {
+   "contiguous_8_rows_index_copy": 2.4773,
+   "strided_2MB_apart": 2.8392,
+   "delta_ms": 0.3619,
+   "delta_pct_of_b8_step": 0.356,
+   "index_gain_ceiling": 1.0012
+  }
+ },
+ "bound": "Frozen anchors 101.568782 / 63.4455 / 876.6541769728065 ms. The gate's KV read is 262,406,144 B per b8 step for every block size, so block_size cannot reduce per-step KV traffic at all (measured: identical byte count, identical assembled K/V, bit-exact). The only measurable block_size-sensitive term is the 28-layer store, 1,835,008 B, 1.91-3.26 ms/step (1.9-3.2% of the b8 step, 0.5-0.9 GB/s, 25.4 us per index_copy_ dispatch) and it is block-size-invariant to <= 0.15 ms (<= 0.15% of the step, index <= 1.0005). The absolute ceiling of the entire KV-store/paging lane, i.e. a free store, is r_b8 = 101.568782/(101.568782 - 1.98..3.11) = 1.0199-1.0315 -> perf_index gain 1.0066-1.0104. The required per-case gain is 1.0927, so this lane's ceiling is 8.8x too small and the block_size/ordering sub-lever inside it is ~200x too small.",
+ "verdict": "NO_ADMISSIBLE",
+ "note": "Read-only lane: no repo edits, no git changes, no gate run, no pytest; all work in /tmp/r164800/l2/ (kv_probe.py, addendum.py, ab.py and their JSON outputs). Caveats: (1) the measurements are synthetic-but-faithful (real block tables, real mirror geometry, the real _cache_view / _gather_cached / _sdpa / store_kvcache functions and the real _naive_decode branch), not an engine run, so absolute ms carry an ambient-load spread of ~1.3-2x; the block_size conclusion rests on interleaved A/B mins agreeing to <= 0.15 ms, not on the absolute level. (2) The gate's block_size is 32 (benchmarks/bench_gate.py:226), not the config default 256, so 32 is the baseline in every table. (3) The one real KV finding, for another lane if anyone wants it: with the mirror live, store_kvcache writes the identical rows twice (paged slot + mirror row), and the paged half (0.90-0.98 ms/step of the 1.98 ms) buys nothing at the gate because prefill/prefix reads and _rebuild_mirror_row are the only consumers of the paged copy; its ceiling is r_b8 = 1.0315 / index 1.0104, still short of 1.0927.",
+ "evidence": [
+  "mini_vllm/layers/attention.py:184-221 (_gather_cached copies whole blocks; _cache_view returns a zero-copy ascending-run view, else None)",
+  "mini_vllm/layers/attention.py:196-221 _cache_view: b1 at block_size=32 with 5 ascending blocks -> view; measured 0.3343 vs 3.8532 ms gather for 28 layers",
+  "mini_vllm/layers/attention.py:323-351 mirrored b8 branch slices k_mirror[:batch,:max_len] with no gather; measured 13.3424 ms / 19.667 GB/s for 28 layers at L=143",
+  "mini_vllm/layers/attention.py:61-84 torch store path: 4 index_copy_ per layer (paged K,V + mirror K,V), 112 calls/step, 25.35 us each -> 1.91-3.26 ms/step",
+  "mini_vllm/engine/model_runner.py:62 MIRROR_MAX_LEN_DEFAULT=160 and :316-355 _kv_mirror_plan (300 MiB budget -> rows=8, stride=160) confirm the mirror covers L=129..143 for b8",
+  "mini_vllm/engine/model_runner.py:607-616 + :650 slot_mapping/mirror_index arithmetic, the slot pattern reproduced in the probe",
+  "mini_vllm/engine/block_manager.py:52,180,198,221 block_size drives block count and prefix-cache granularity; 32 -> 5 blocks per seq at L=143",
+  "benchmarks/bench_gate.py:226 kvcache_block_size=32 (gate baseline, not the config default 256)",
+  "/tmp/r164800/l2/kv_probe_result.json, /tmp/r164800/l2/ab.json (interleaved 5-round A/B; store mins 1.7742-1.9352 ms, bit_exact bs32_vs_{16,64,256} all true at 0.0 diff) and /tmp/r164800/l2/addendum.json"
+ ],
+ "schema_version": 1,
+ "cycle": "164800",
+ "agent": "agent1",
+ "read_only": true
+}
