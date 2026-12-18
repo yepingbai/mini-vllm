@@ -1,0 +1,63 @@
+{
+ "id": "164800-l7",
+ "lane": "correctness-suite",
+ "kind": "no_admissible",
+ "hypothesis": "The round's only admissible construction would have to be protected by the cycle test suite, so measure what that suite actually covers before proposing anything: run the 49-module list scripts/check_evidence.py itself selects, then audit executable coverage of every mechanism the eight lanes touched (thread count and affinity, panel counts, block_size, allocator reuse).",
+ "single_variable": null,
+ "files": [],
+ "expected_effect": {
+  "b8_step_ms": 0.0,
+  "b1_step_ms": 0.0,
+  "ttft_ms": 0.0,
+  "index": 1.0,
+  "note": "no change proposed; the lane's product is a measured coverage gap that constrains what a future construction can claim"
+ },
+ "risk": "The suite is green but thin: 466 tests is 8.7% of the 5367 the tree collects, and the specific mechanisms this round measured have almost no executable coverage - no test pins torch.get_num_threads() == 8, thread affinity has zero coverage, and M=2/M=4 panel behaviour is unpinned. A future round that lands a panel or placement change on the strength of 'the suite is green' would be claiming coverage the archive does not have.",
+ "test_plan": "Ran the cycle suite exactly as the archive runs it - python -m pytest -q -p no:cacheprovider $(sed -n '2p' /tmp/suite49.txt) - on bench-dev-improved-164800-agent1 at c0f08247 with the other lanes quiescent-ish, capture to /tmp/p164800.txt; then ran the guard subset alone; then pytest --collect-only -q for the whole tree; then grepped the suite for the mechanisms under test this round.",
+ "measurements": {
+  "cycle_suite": {
+   "command": "python -m pytest -q -p no:cacheprovider $(sed -n '2p' /tmp/suite49.txt)",
+   "modules": 49,
+   "result": "466 passed, 0 failed, 0 errors, 0 skipped",
+   "pytest_s": 47.73,
+   "wall_s": 53.82,
+   "exit": 0
+  },
+  "guard_subset": {
+   "result": "55 passed, 1 xfailed",
+   "s": 4.26
+  },
+  "whole_tree": {
+   "collected": 5367,
+   "cycle_suite_share_pct": 8.7
+  },
+  "coverage_audit": {
+   "torch_get_num_threads_pinned": false,
+   "thread_affinity_coverage": "zero - no test sets GOMP_CPU_AFFINITY / OMP_PROC_BIND / taskset, so l1's lever would land untested",
+   "m2_m4_panel_behaviour_pinned": false,
+   "rows8_head_panel_pinned": false,
+   "prefill_24_thread_widening_pinned": "YES - tests/test_prefill_threads.py:64-78, but that module is outside the 49-module cycle suite",
+   "block_size_matrix_pinned": "only the shape, not the per-block-size bit-exactness l2 measured"
+  },
+  "prior_full_run_precedent": {
+   "artifact": "benchmarks/results/gates/235932/pytest.json",
+   "command": "python -m pytest tests/ -q -p no:cacheprovider",
+   "passed": 993
+  }
+ },
+ "bound": "A green cycle suite certifies 466 tests over 49 governance modules, i.e. 8.7% of the 5367 collected, and none of them executes a thread-affinity, panel-count or block_size variant. So the suite can be used as a regression floor, never as evidence that a measured lever is safe: every bit-exactness claim this round makes rests on the lanes' own torch.equal checks, not on the suite.",
+ "verdict": "NO_ADMISSIBLE",
+ "note": "The 49-module list is kept because it is the precedent every recent record uses and check_evidence validates it, but the coverage gap is disclosed here and in the record: an earlier gate (gates/235932) ran the whole tests/ tree and got 993 passed, so the archive's own precedent for a wider run exists. No repo edits, no git changes, no gate; pytest artifacts only in /tmp. This lane also confirms 164800's suite is green at the base commit c0f08247, which is the G1 square for a record-only round.",
+ "evidence": [
+  "python -m pytest -q -p no:cacheprovider $(sed -n '2p' /tmp/suite49.txt) -> 466 passed in 47.73s (wall 53.82s, exit 0); /tmp/p164800.txt holds the raw output",
+  "guard subset (tests/test_check_evidence*.py + tests/test_gate_registry.py + tests/test_prelease*.py) -> 55 passed, 1 xfailed in 4.26s",
+  "python -m pytest --collect-only -q -> 5367 tests collected; 466/5367 = 8.7%",
+  "grep over the 49 modules: no test asserts torch.get_num_threads() == 8; no test sets GOMP_CPU_AFFINITY/OMP_PROC_BIND/taskset; M=2 and M=4 panel paths are not pinned",
+  "tests/test_prefill_threads.py:64-78 does pin the 24-thread prefill widening, but that module is outside the cycle suite",
+  "benchmarks/results/gates/235932/pytest.json used the full tree (python -m pytest tests/ -q -p no:cacheprovider) and recorded 993 passed"
+ ],
+ "schema_version": 1,
+ "cycle": "164800",
+ "agent": "agent1",
+ "read_only": true
+}

@@ -1,0 +1,176 @@
+{
+ "id": "164800-l1",
+ "lane": "thread-placement-smt",
+ "kind": "no_admissible",
+ "hypothesis": "The eight decode (and eight-row weight-streaming) OpenMP threads might be landing on SMT sibling pairs - two threads per physical core - which would halve effective load bandwidth; binding them to eight distinct physical cores (GOMP_CPU_AFFINITY / OMP_PROC_BIND / taskset) would then raise the M=8 weight stream from the observed 28-32 GB/s toward the 52-64 GB/s read control and cut the b8 step. FALSIFIED, and the direction is the opposite of the hypothesis: the default unbound process already spans 8-12 distinct physical cores and every explicit binding tested is 1.4-2.1x SLOWER.",
+ "single_variable": null,
+ "files": [
+  "benchmarks/bench_gate.py",
+  "scripts/run_gate.py",
+  "mini_vllm/engine/model_runner.py"
+ ],
+ "expected_effect": {
+  "b8_step_ms": 0.0,
+  "b1_step_ms": 0.0,
+  "ttft_ms": 0.0,
+  "index": 1.0,
+  "note": "no admissible change: placement is bit-exact but costs 1.40x (8 distinct cores) to 2.12x (4 SMT-paired cores) on b8"
+ },
+ "risk": "Read-only lane, no repo change, and the candidate direction has the wrong sign - a proposal on this lever would be a regression, not a win. Confound: co-tenant load rose from loadavg 1.11 at lane start to 12.0-23.7 during the window (the other seven lanes), so absolute ms are inflated ~10-15% against the frozen anchors and only same-window interleaved comparisons are usable. The one untested corner is the mask-only taskset and the 24-thread prefill placement; neither can overturn a 1.4-2.1x regression that reproduced across three independent configs.",
+ "test_plan": "Topology read from /sys/devices/system/cpu/cpu*/topology/thread_siblings_list: 16 adjacent sibling pairs (cpu0-1 = core0 ... cpu30-31 = core15), 32 logical / 16 physical, one socket, one NUMA node, torch 2.15.0+cpu with libgomp (OMP_NUM_THREADS/MKL_NUM_THREADS=8, OMP_DYNAMIC=false). Every config ran in its own process because affinity env must exist before `import torch`: (a) an M=8 sgemm sweep over qkv 1024x4096, gate_up 1024x3072, down 3072x1024, o_proj 1024x1024 and lm_head 1024x151936 (fp32, x@W.T, median of 20 iters / 8 for lm_head) with a /proc/self/task sampler verifying actual CPU placement; (b) engine-shaped b8 (8 x 128-token prompts) and b1 (128-token prompt) decode through LLMEngine (enforce_eager, no prefix cache) with 8 timed decode steps and token digests; (c) prefill_512 TTFT. Configs: free = taskset 0-31 unbound; spread = GOMP_CPU_AFFINITY=0,2,4,...,14 (8 distinct physical cores); pack = 0..7 (4 cores x 2 SMT); spreadwide = 0,4,...,28. Order was interleaved A-B-A (free, spread, pack, free, spread, pack) so all configs share one load window.",
+ "measurements": {
+  "smt_layout": {
+   "thread_siblings_list": "{0-1, 2-3, ..., 30-31}",
+   "physical_cores": 16,
+   "logical": 32,
+   "sockets": 1,
+   "numa_nodes": 1,
+   "binding_verified": "probe_cpus exactly the listed CPUs, mask_n=1 for the master thread"
+  },
+  "sgemm_M8_sweep_ms": {
+   "free": {
+    "qkv": 0.5145,
+    "gate_up": 0.383,
+    "down": 0.3979,
+    "o_proj": 0.1315,
+    "lm_head": 25.7156,
+    "sweep_total": 27.142,
+    "sweep_gbs": 24.63,
+    "lm_head_gbs": 24.2,
+    "placement": "12 distinct cores observed"
+   },
+   "pack_4cores_x2smt": {
+    "sweep_total": 39.7,
+    "sweep_gbs": 16.84,
+    "lm_head_gbs": 17.39
+   },
+   "spread_8distinct_cores": {
+    "sweep_total": 49.879,
+    "sweep_gbs": 13.4,
+    "lm_head_gbs": 13.09
+   },
+   "spreadwide_0_4_8": {
+    "sweep_total": 41.284,
+    "sweep_gbs": 16.19,
+    "lm_head_gbs": 16.59
+   }
+  },
+  "ratios_vs_free": {
+   "pack": 0.68,
+   "spread": 0.54,
+   "spreadwide": 0.66
+  },
+  "engine_interleaved": {
+   "free": {
+    "b8_step_ms": [
+     113.304,
+     103.146
+    ],
+    "b8_repeat_ms": [
+     125.032,
+     96.825
+    ],
+    "b1_step_ms": [
+     72.479,
+     64.921
+    ],
+    "b1_repeat_ms": [
+     65.425,
+     57.868
+    ],
+    "prefill_ttft_ms": [
+     2891.56,
+     903.54
+    ]
+   },
+   "spread": {
+    "b8_step_ms": [
+     209.044,
+     159.128
+    ],
+    "b8_repeat_ms": [
+     136.215,
+     142.634
+    ],
+    "b1_step_ms": [
+     98.602,
+     91.753
+    ],
+    "b1_repeat_ms": [
+     92.862,
+     92.07
+    ],
+    "prefill_ttft_ms": [
+     2450.22,
+     2220.27
+    ]
+   },
+   "pack": {
+    "b8_step_ms": [
+     231.165,
+     213.737
+    ],
+    "b8_repeat_ms": [
+     214.821,
+     205.241
+    ],
+    "b1_step_ms": [
+     131.16,
+     101.014
+    ],
+    "b1_repeat_ms": [
+     117.925,
+     100.76
+    ],
+    "prefill_ttft_ms": [
+     3238.67,
+     3057.78
+    ]
+   }
+  },
+  "best_min_step_ms": {
+   "free_b8": 95.061,
+   "free_b8_median": 96.825,
+   "spread_b8": 133.212,
+   "pack_b8": 201.231,
+   "free_b1": 56.607,
+   "spread_b1": 90.612,
+   "pack_b1": 98.391
+  },
+  "ratios_best_vs_free": {
+   "b8_spread": 1.4,
+   "b8_pack": 2.12,
+   "b1_spread": 1.6,
+   "b1_pack": 1.74
+  },
+  "token_equality": {
+   "b8_digest": "d022863b14a14795",
+   "b1_digest": "4b926b2a84c79acc",
+   "prefill_digest": "67499abef895d9e",
+   "note": "bit-exact across every config and round; placement changes no arithmetic result"
+  },
+  "loadavg_window": {
+   "start": 1.11,
+   "during": [
+    12.0,
+    23.7
+   ],
+   "note": "free@low-load b8 96.8 ms and prefill 903.5 ms reproduce the frozen anchors (101.57 ms, 876.65 ms), so free is essentially the baseline and the inflation is co-tenant load, not config"
+  }
+ },
+ "bound": "The best measured effect of the placement lever is zero, and its actual direction is negative: binding to eight distinct cores costs 1.40x on b8 (95.1 -> 133.2 ms best-of-rounds) and 1.60x on b1 (56.6 -> 90.6 ms), and binding to four SMT-paired cores costs 2.12x on b8. Against the frozen anchors a 0% delta leaves r_b1 = r_b8 = r_pre = 1.0, so perf_index = 1.000 versus the 1.03 target; the lever's realistic ceiling is 1.000 and its measured direction is 0.85-0.95 (a regression). It cannot reach 1.03, and the single-case win that would (delete 8.6 ms of a 101.568782 ms step, ratio 1.0927) is nowhere in this lever.",
+ "verdict": "NO_ADMISSIBLE",
+ "note": "The hypothesis is REJECTED, not merely unproven. The default unbound eight-thread process does not sit on four SMT-paired cores: the placement probe shows it spanning at least 8-12 distinct physical cores and it is 1.4-2.1x faster than every explicit binding tested, so SMT sibling packing is not the mechanism behind the 28-32 GB/s M=8 weight stream. The eight-row sgemm sweep reproduces the engine's number from first principles (24.6 GB/s blended, 24.2 GB/s on lm_head, 32.6 GB/s on the small qkv) and shows the shortfall versus the 52-64 GB/s read control persists at every core count and placement, which points at the M=8 GEMM's low arithmetic intensity / N-split prefetch rather than at DRAM contention between sibling threads. Read-only: no repo file was modified, nothing was committed, no gate and no pytest were run; all scratch artifacts are under /tmp/r164800/l1/. Caveat: the box was not quiet as briefed - loadavg climbed to 12-23 from co-tenant lanes during the window - so the absolute ms above are load-inflated and only the interleaved same-window ratios and the low-load free config (which matches the anchors) are relied on.",
+ "evidence": [
+  "thread_siblings_list: 16 adjacent pairs 0-1..30-31, 16 physical / 32 logical, 1 NUMA node (read from /sys/devices/system/cpu/cpu*/topology/thread_siblings_list)",
+  "8-row sgemm, 5 real weight shapes, 4 placements, same minute: free 24.63 GB/s (lm_head 24.2, qkv 32.61) > pack 16.84 > spreadwide 16.19 > spread 13.40 GB/s",
+  "engine b8 (8x128-token prompts, 8 timed decode steps, enforce_eager): free 96.8-113.3 ms, spread 133.2-209.0 ms, pack 201.2-231.2 ms; b1: free 57.9-72.5, spread 90.6-98.6, pack 98.4-131.2 ms; interleaved free/spread/pack/free/spread/pack in one load window",
+  "prefill_512 TTFT: free 903.5 ms at loadavg 17.5 (matches the frozen 876.7), 2891.6 ms earlier at loadavg 21.6; spread 2220-2450, pack 3058-3239 ms - prefill numbers are load-dominated and not usable for a placement claim",
+  "bit-exactness: identical b8/b1/prefill token digests across every config (d022863b14a14795 / 4b926b2a84c79acc / 67499abef895d9e)",
+  "/tmp/r164800/l1/sgemm.py and /tmp/r164800/l1/engine.py (per-process config runners; no repo file touched)"
+ ],
+ "schema_version": 1,
+ "cycle": "164800",
+ "agent": "agent1",
+ "read_only": true
+}
