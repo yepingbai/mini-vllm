@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-18T15:05:16+0800",
+ "generated_at": "2026-12-18T15:24:42+0800",
  "git": {
-  "branch": "bench-dev-improved-145117-agent1",
-  "head_sha": "ccc34b76",
-  "head_subject": "merge 143347: record-only, wall correction"
+  "branch": "bench-dev-improved-151224-agent1",
+  "head_sha": "5067674c",
+  "head_subject": "merge 145117: record-only, zero filings, closed the weight-stream door from four directions"
  },
  "summary": {
-  "cycles": 1343,
+  "cycles": 1344,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 1.0995477010754384,
@@ -16127,6 +16127,18 @@
    "n": 1343,
    "run_id": "145117",
    "created_at": "2026-12-18T15:05:12+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 1344,
+   "run_id": "151224",
+   "created_at": "2026-12-18T15:24:14+0800",
    "decision": "rejected",
    "perf_index": 1.0,
    "cumulative": 2.8371683108159402,
