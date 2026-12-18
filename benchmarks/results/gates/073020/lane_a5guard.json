@@ -1,0 +1,219 @@
+{
+  "lane": "a5guard",
+  "question": "Lifecycle audit of scripts/cycle_guard.py and scripts/prelease_publish.py: where can a bad round be recorded as good, or a good round be lost? (lock acquisition/TTL, branch bootstrap and base sha, release bookkeeping, publish --check fidelity).",
+  "answer": "The gate/render layers are heavily hardened (prelease_publish.py:1728-1746, :1311-1329, :1429-1458), but the lifecycle AROUND them is still text-book weak: the lock is a bare mtime lease with no liveness proof (cycle_guard.py:203-222), the branch base is validated exactly once at start and never again (cycle_guard.py:310, :406), release proves ownership but never evidence (cycle_guard.py:144-180), and --check compares bytes of the renders that exist, so anything whose bytes cannot move (masked provenance) or that nobody compares (versions/index.json, bundle bodies, in-place record stamps) is certified green. Four findings are structural rather than theoretical: two archived cycles genuinely ran past their TTL with no heartbeat (docs/CYCLE_RUNBOOK.md:30535, :30811), and the scheduler prompt that operators actually follow (docs/SCHEDULED_CYCLE_PROMPT.md, 199 lines) never mentions 'heartbeat' at all.",
+  "lock": {
+    "refuses_on": [
+      {
+        "reason": "prerelease_stale",
+        "line": "scripts/cycle_guard.py:287-299",
+        "condition": "local refs/heads/prerelease != refs/remotes/origin/prerelease (equality, not ancestry); also missing_prerelease_branch :265-271 and missing_origin_prerelease :273-285, both fail-closed. Runs BEFORE acquire (:310), so a refused start takes no lock and cuts no branch."
+      },
+      {
+        "reason": "lock_busy",
+        "line": "scripts/cycle_guard.py:205-209",
+        "condition": "LOCK exists and age_s <= lease_ttl_min*60. Returns acquired=false with exit code 0 (:319-321)."
+      },
+      {
+        "reason": "dirty_worktree",
+        "line": "scripts/cycle_guard.py:324-336",
+        "condition": "git status --porcelain=v1 non-empty, checked AFTER acquire; the just-taken lock is handed back via _release_failed_start (:225-228) and exit is 1."
+      },
+      {
+        "reason": "run_id_exhausted / bootstrap_failed",
+        "line": "scripts/cycle_guard.py:340-356",
+        "condition": "resolve_run_id found no free id after 32 suffixes (:392-401), or branch/checkout failed; both release the lock and exit non-zero."
+      },
+      {
+        "reason": "wrong branch / env",
+        "line": "scripts/cycle_guard.py:338",
+        "condition": "There is NO explicit wrong-branch refusal. start simply runs `git checkout prerelease` on the shared worktree; a dirty tree is the only thing that can stop it, and that check ran one line earlier (:324). No env/host/free-space check exists anywhere."
+      }
+    ],
+    "ttl_enforced_by": "Wall clock, but really 'seconds since last heartbeat': lock_age_s() = time.time() - LOCK.stat().st_mtime (scripts/cycle_guard.py:64-68), compared to the owner's declared lease at :208 with the record winning over the caller's --ttl-min (_lease_ttl_min :188-200). mtime is bumped only by heartbeat (LOCK.touch(), :484) and by the owner.json write (:419). No monotonic clock, no expires_at field; a backwards clock jump makes a dead lock immortal, a forward jump makes a live one stale.",
+    "overrun_consequence": "Expiry is not a refusal, it is a theft: acquire() renames the live lock to .orchestrator/stale-<epoch> and rmtree()s it, owner.json included (scripts/cycle_guard.py:210-217), then mkdir()s a fresh lock (:218-220). The first holder is never notified and cannot detect it except by a heartbeat/release refusal (:481-483, :165-177). It keeps writing, and the second `start` immediately does `git checkout prerelease` (:338) and `git checkout -b bench-dev-improved-<id>-agent1 <sha>` (:408) in the SAME worktree, so the first agent's in-flight gate (run_gate.py:600 candidate = HEAD, :604 baseline = prerelease resolved at gate time, :671 worktree add --detach) measures the second agent's tree and files it as its own candidate. Evidence is mixed and the record of the first holder is destroyed with the lock dir. There is no fencing token, no generation counter, no 'I still own this' write path.",
+    "renew": "yes"
+  },
+  "renew_detail": "cmd_heartbeat exists (scripts/cycle_guard.py:461-486, CLI :508-510), proves ownership by run_id (:481-483) and touches LOCK+OWNER (:484-485). It is MANUAL ONLY: no script in scripts/ or benchmarks/ invokes it (grep: only tests/ and docs/ mention it), and docs/SCHEDULED_CYCLE_PROMPT.md -- the 199-line prompt the scheduler/PM actually executes -- contains no heartbeat step; only docs/CYCLE_RUNBOOK.md:59-65 requires one, as prose. So for the automated path the 30-minute lease is a hard wall with no renewal.",
+  "branch": {
+    "created_by": "cycle_guard.py itself, not the agent: cmd_start -> ensure_branch (scripts/cycle_guard.py:339, :404-408) runs `git checkout -b bench-dev-improved-{run_id}-{agent} {base_sha}` after resolve_run_id (:380-401) picked <HHMMSS>[-rN] from time.strftime('%H%M%S') (:391) and emitted it in the start payload (:420-428). The runbook explicitly forbids the agent from cutting its own branch (docs/SCHEDULED_CYCLE_PROMPT.md:14), but nothing in the code enforces that: a hand-made bench-dev-improved-* branch satisfies resolve_run_id's uniqueness test (:396) and is indistinguishable from a guard-made one.",
+    "base_sha_source": "`git rev-parse HEAD` at scripts/cycle_guard.py:406, executed immediately after `git checkout prerelease` (:338), so base_sha is the local prerelease tip at acquire time. It is recorded in .orchestrator/cycle.lock/owner.json (:409-419) and echoed in the payload (:424). NOTE: no other script ever reads owner.json (grep for 'owner.json' outside cycle_guard.py: none), so that field is write-only evidence.",
+    "prerelease_moved_midcycle": "Nothing notices, and the damage lands in the numbers rather than in an error. Three sha's diverge: (a) the branch was cut from the OLD prerelease tip (cycle_guard.py:406-408); (b) run_gate re-resolves `{--baseline-ref}^{commit}` at gate time (scripts/run_gate.py:604) and adds a detached worktree at THAT sha (:671), so a human push between start and gate silently changes what the candidate is compared against; (c) the frozen bundle publishes exactly that gate-time sha as baseline_sha with baseline_ref 'prerelease' (benchmarks/make_dashboard.py:255-256 -> scripts/version_snapshot.py:727-734, :487). base_ref_refusal (:247-299) only enforces local==origin at start, and the runbook expects prerelease to move constantly (docs/CYCLE_RUNBOOK.md:34-38), so a mid-cycle move is the normal case, not the exotic one. Empirically this has not bitten yet: for all 106 ledger rows that name a baseline.sha, that sha is still an ancestor of its cycle branch (checked with git merge-base --is-ancestor).",
+    "recheck_before_verdict": "no"
+  },
+  "release": {
+    "verifies_artifacts": "no",
+    "detail": "cmd_release (scripts/cycle_guard.py:431-458) -> release_checked (scripts/cycle_guard.py:144-180) proves exactly one thing: the detached lock's owner.run_id equals --run-id (:165). It never looks at ledger_path(run_id) (:359-361), gate_dir(run_id) (:364-366) or archive_taken(run_id) (:369-377) -- the three predicates that same module already defines and uses for start (:394) and that prelease_publish uses as its own refusal (scripts/prelease_publish.py:1337-1368, :1429-1458). A --run-id that names nothing releases just as happily as a good one. Contrast the publish side, which refuses to render for a run with no ledger row and for any orphan gate dir.",
+    "crash_leaves": "Three shapes, and release distinguishes none of them. (1) Crash before any gate artifact: release succeeds, the branch remains (resolve_run_id does see branches, :396), and the round leaves no row and no evidence -- a good round silently lost, while a stale branch forever blocks reuse of that run_id. (2) Crash after comparison.json but before record_ledger: release still succeeds, and then EVERY later publish is blocked repo-wide by unrecorded_gate_dir (scripts/prelease_publish.py:1429-1458, called at :1583-1589) until a human records or deletes it -- one dead round wedges the whole pipeline, since --check takes the same refusal. (3) Crash after only raw.json/in_flight.json: those are not GATE_EVIDENCE (:73-82), so the directory is invisible to unrecorded_gate_dir forever and the round vanishes without a trace."
+  },
+  "status_as_heartbeat": "cmd_status (scripts/cycle_guard.py:489-491) prints {locked, age_s, owner}. age_s is 'seconds since last heartbeat or start' (mtime clock, :64-68), so it IS a usable dead-holder signal in principle -- but nothing consumes it: acquire() compares age to TTL and steals unconditionally (:203-222), with no notion of 'dead' vs 'slow'. Two further reasons it cannot be used as-is: owner.pid is os.getpid() of the guard process itself (:415) which has already exited by the time anyone asks (verified: pid 402834 from the live 073020 lock is dead), so pid-based liveness is always false; and there is no expires_at / lease_remaining / last_heartbeat field, so an operator must know that mtime is the clock.",
+  "publish_check": {
+    "compared_outputs": [
+      {
+        "path": "benchmarks/results/dashboard/dashboard.json",
+        "line": "scripts/prelease_publish.py:96, :268-299 (masked JSON compare :285-292)"
+      },
+      {
+        "path": "benchmarks/results/dashboard/index.html",
+        "line": "scripts/prelease_publish.py:96, :293-296 (mask_volatile text compare)"
+      },
+      {
+        "path": "benchmarks/results/dashboard/live.html",
+        "line": "scripts/prelease_publish.py:100, :108, :302-324 (fresh render into tmp, masked compare :320-322)"
+      },
+      {
+        "path": "benchmarks/results/dashboard/live-cycles.html",
+        "line": "scripts/prelease_publish.py:105-108, :313-323"
+      },
+      {
+        "path": "benchmarks/results/dashboard/live-cycles-data.js",
+        "line": "scripts/prelease_publish.py:106-108, :313-323"
+      },
+      {
+        "path": "benchmarks/results/dashboard/ledger-index.json",
+        "line": "scripts/prelease_publish.py:107-108, :313-323"
+      },
+      {
+        "path": "benchmarks/results/gate_registry.json",
+        "line": "scripts/prelease_publish.py:118, :327-343 (rebuild in memory, byte compare :341, no masking)"
+      },
+      {
+        "path": "benchmarks/results/GATE_REGISTRY.md",
+        "line": "scripts/prelease_publish.py:118, :327-343"
+      },
+      {
+        "path": "benchmarks/results/PERF_TREND.md",
+        "line": "scripts/prelease_publish.py:113, :346-377 (fresh render into tmp, byte compare :371-376, no masking)"
+      },
+      {
+        "path": "benchmarks/results/figs/perf_trend.svg",
+        "line": "scripts/prelease_publish.py:115, :346-377"
+      },
+      {
+        "path": "benchmarks/results/figs/perf_abs.svg",
+        "line": "scripts/prelease_publish.py:115, :346-377"
+      },
+      {
+        "path": "benchmarks/results/versions/vNNN (missing only)",
+        "line": "scripts/prelease_publish.py:1308-1329 -- unfrozen_bundles reports result['created'] (absence), never content; aggregated at :1932"
+      }
+    ],
+    "not_compared": [
+      {
+        "path": "benchmarks/results/versions/index.json",
+        "line": "regenerated by scripts/version_snapshot.py:800-830 on every publish, but no stale_* reader touches it; prelease_publish even names it in `files` (:1898) and then discards the list with `del files` (:1967). A catalogue that disagrees with the bundle directories survives --check."
+      },
+      {
+        "path": "benchmarks/results/versions/vNNN/{manifest.json,ledger.jsonl,metrics.csv,trend.json,dashboard.html,README.md}",
+        "line": "the bodies (scripts/version_snapshot.py:63-69). An existing bundle is never re-derived or compared, so a manifest whose baseline_sha/perf_index disagrees with its ledger row passes --check, and a frozen dashboard.html is refreshed only under --refresh-dashboards (scripts/version_snapshot.py:869-877), a flag prelease_publish never passes (bare `--latest`, scripts/prelease_publish.py:1779)."
+      },
+      {
+        "path": "gates/<run_id>/pytest.json (published block) and gates/<run_id>/{no_gate,gate}.json (regenerated_artifacts_by_publish)",
+        "line": "both in-place stamps are skipped in check mode: scripts/prelease_publish.py:1754 (`if args.run_id and not args.check`) and :1852. run_tree_problem (:906-976) only judges claims that already exist, so a record with no `published` block passes --check and is rewritten by the very next writing run (:1191, :1304). --check's 'changed: 无' is therefore not a prediction of the write."
+      },
+      {
+        "path": "benchmarks/results/figs/{s1_threads,s2_batch,s3_prompt}.svg",
+        "line": "tracked on disk, owned by no renderer since make_dashboard stopped writing figs (benchmarks/make_dashboard.py:1118-1120) and absent from FIG_FILES (scripts/prelease_publish.py:115) -- permanently stale, permanently unreported."
+      }
+    ],
+    "staleness_hole": "Two independent holes. (1) Coincidental equality: everything is compared as bytes of a lossy view, so any input whose effect the comparison deliberately erases can change freely. mask_volatile replaces every ISO timestamp anywhere (:122, :221), every branch name, every 8-char sha and every (raw and HTML-escaped, full and 46-char-truncated) subject (:189-220), and _masked_json replaces dashboard.json's whole `git` object with the literal placeholders {branch:<BRANCH>, head_sha:<SHA>, head_subject:<SUBJECT>} and pops generated_at (:241-243). So a committed dashboard.json that names the WRONG commit or branch, or a live.html whose embedded manifest seed carries a wrong cycle timestamp (:98-99), is structurally ALWAYS 'up to date' -- the provenance field is uncomparable by construction, not by accident. (2) Un-compared outputs: see not_compared -- most sharply versions/index.json, which the tool regenerates and then declines to look at, and the two record stamps that only a writing run performs. Net effect: `--check` answers 'are the bytes of the eleven files I know about equal to a fresh render of today's ledger?', which is a renderer test, not a lifecycle test; it does not answer 'is this tree's evidence self-consistent?'."
+  },
+  "defects": [
+    {
+      "id": "A5-01",
+      "severity": "CRITICAL",
+      "evidence": "scripts/cycle_guard.py:203-222 (+ :338, :408; scripts/run_gate.py:600-604, :671; docs/CYCLE_RUNBOOK.md:30535, :30811)",
+      "narrative": "TTL expiry steals a LIVE lock with no liveness proof, and the theft re-points the shared worktree under the victim. Cycle 044611 is on record crossing its 05:16:11 TTL by ~11 minutes with zero heartbeats (docs/CYCLE_RUNBOOK.md:30811); cycle 041015 by ~2 minutes (:30535). Had any agent run `start` at 05:20, acquire() would have rmtree'd 044611's lock dir (:210-217, destroying the only owner.json that said who was running), then `git checkout prerelease` + `checkout -b bench-dev-improved-052014-agent1` (:338, :408) would have moved HEAD out from under 044611's still-running gate. 044611's comparison.json would then name candidate.branch = the SECOND cycle's branch and candidate.sha = a prerelease tip it never touched, while its ledger row -- if record_ledger accepted it at all -- would claim its own branch. Round 044611 would have been recorded as a measurement of 044611's patch when it was a measurement of 052014's checkout: a bad round recorded as good, with the ABBA baseline also re-resolved mid-cycle (run_gate.py:604).",
+      "fix": "Make staleness require evidence of death, not absence of heartbeat: keep the stolen owner.json under .orchestrator/ (never rmtree it) and refuse the takeover unless owner.host is this host and a recorded cycle-process identity is gone, or an explicit --force-steal is passed; additionally write a fencing generation into owner.json and have record_ledger/publish refuse a run whose generation is not the current lock's. Keep acquire's rename-first atomicity as is."
+    },
+    {
+      "id": "A5-02",
+      "severity": "HIGH",
+      "evidence": "scripts/cycle_guard.py:310, :406, :144-180; scripts/run_gate.py:604, :671; benchmarks/make_dashboard.py:255-256; scripts/version_snapshot.py:727-734; scripts/check_evidence.py:19566-19620",
+      "narrative": "The base sha is validated once, at the start gate, and never re-validated anywhere. If a human pushes a perf-relevant commit to prerelease between `start` and the gate, the branch keeps the old base while run_gate resolves the NEW prerelease tip as the baseline (run_gate.py:604) and benchmarks a detached worktree at it (:671). The ABBA ratio then measures 'old tree + my patch' against 'new tree' -- the human's change is silently credited to (or charged against) this round's candidate, and it lands in an immutable vNNN: make_dashboard takes baseline.sha from the comparison block (:255-256) and version_snapshot freezes it as baseline_sha with baseline_ref 'prerelease' (:727-734, :487). A round that measured a 1.02 candidate against a baseline that already contained someone else's +5% would be published as a 1.07 acceptance. Nothing downstream can catch it: release reads only owner.run_id (cycle_guard.py:165), no script reads owner.base_sha at all, and check_evidence A309 only asks whether the sha still resolves (check_evidence.py:19566-19620); the one cross-file base_sha comparison (:2209) compares two agent-authored files with each other.",
+      "fix": "Bind the base once and compare at verdict time: have run_gate copy the cycle's start base_sha (from owner.json) into comparison.baseline.cycle_base_sha, and have both record_ledger and prelease_publish refuse when baseline.sha != cycle_base_sha (or when prerelease's tip at publish differs from it). That turns 'the base moved underneath me' from a silent number into a refusal, reusing the existing equality-not-ancestry precedent from base_ref_refusal (:247-299)."
+    },
+    {
+      "id": "A5-03",
+      "severity": "HIGH",
+      "evidence": "scripts/cycle_guard.py:144-180, :431-458; scripts/prelease_publish.py:1429-1458, :73-82",
+      "narrative": "`release --run-id` proves ownership of the lock and nothing about the round. A cycle that crashes between the gate and record_ledger releases cleanly: the lock is gone, no ledger row exists, and the round's only trace is a branch. If it left comparison.json behind, the next publish of ANY run is refused by unrecorded_gate_dir (prelease_publish.py:1429-1458 -> :1583-1589) -- a repo-wide wedge, because --check takes the same path, until a human notices. If it left only raw.json/in_flight.json (not GATE_EVIDENCE, :73-82), the round disappears with no record at all: a good round lost, and the archived branch makes its run_id unreusable (cycle_guard.py:396).",
+      "fix": "Make release bookkeeping-aware: when ledger_path(run_id) is absent, refuse (or release but emit a loud `unrecorded_run`) and, when gate_dir(run_id) exists, say so explicitly and point at the evidence that will block the next publish. Reuse the predicates already in the module (:359-377) -- no new thresholds."
+    },
+    {
+      "id": "A5-04",
+      "severity": "HIGH",
+      "evidence": "scripts/cycle_guard.py:450, :158-159, :179",
+      "narrative": "A bare `release` (no --run-id) is documented as break-glass and implemented as an unconditional steal: force=True makes ok=True without any ownership comparison (:158-159) and _drop() deletes whatever lock exists (:179) -- including another agent's live lock, mid-gate. The victim is never told; it discovers the theft only if it happens to call heartbeat (:481-483) or release (:165-177) again, and its run then continues to publish while no longer holding the lock, which is exactly the two-cycles-at-once state the TTL was supposed to bound. One mistyped command costs a whole cycle's evidence.",
+      "fix": "Split break-glass into its own subcommand that requires --force, prints the destroyed holder, and leaves the owner.json under .orchestrator/ as forensic evidence; keep `release` ownership-checked only."
+    },
+    {
+      "id": "A5-05",
+      "severity": "MEDIUM",
+      "evidence": "scripts/prelease_publish.py:1828-1837, :380-387, :1553",
+      "narrative": "`--check --no-dashboard` silently disables the twin of the tool's whole verdict. --no-dashboard is documented as 'skip make_dashboard.py' (:1553) but wraps the single call to stale_derived_paths (:1830), which is the only place the live boards, the dashboard, the gate registry AND the trend are compared (:380-387). With a clean worktree the run then prints `changed : 无` (:1916) and exits 0 having compared only the missing-bundle list -- so a tree whose registry and PERF_TREND.md are stale is certified green. A wrapper that passes --no-dashboard for speed gets a vacuous pass.",
+      "fix": "In --check mode, let --no-dashboard skip only DASHBOARD_FILES (:96) and keep the registry/trend/live comparisons unconditional, or refuse --no-dashboard together with --check."
+    },
+    {
+      "id": "A5-06",
+      "severity": "MEDIUM",
+      "evidence": "scripts/prelease_publish.py:1754, :1852, :906-976, :1191, :1304",
+      "narrative": "--check skips both in-place record stamps (0g at :1754 and 4-bis at :1852 are gated on `not args.check`), and the preflight that could see the gap (run_tree_problem, :906-976) only judges claims that are already present -- a pytest.json with no `published` block yields no claims and no accusation. So `changed : 无` does not predict the write: a tree passes --check and the next real publish then rewrites pytest.json (:1191) and no_gate.json (:1304). An operator who treats 'changed: 无' as 'nothing to publish' leaves the run-tree sha unstamped, i.e. the record certifies no tree at all, while the check said the tree was up to date.",
+      "fix": "Under --check, compute run_tree_stamp/regenerated list in memory and report the would-be writes as `stale: ... (record stamp pending)` instead of skipping them."
+    },
+    {
+      "id": "A5-07",
+      "severity": "MEDIUM",
+      "evidence": "scripts/prelease_publish.py:233-244, :122, :189-221, :98-99",
+      "narrative": "Provenance is uncomparable by construction, so --check can never judge it. _masked_json replaces dashboard.json's entire `git` object with fixed placeholders and drops generated_at (:241-243), and mask_volatile blanks every ISO timestamp, branch, sha and subject form on both sides (:189-221). Consequence: a committed dashboard.json whose head_sha names commit A while the artifacts were actually rendered at commit B is byte-identical after masking and reports 'up to date' -- the stale-but-coincidentally-equal case, in its purest form. Same for live.html's embedded manifest seed (:98-99): its created_at/snapshot_at can be arbitrarily wrong and the comparison cannot move.",
+      "fix": "Keep the equality-masking for noise, but add a validity assertion instead: the recorded branch must exist, the recorded head_sha must resolve and be an ancestor of HEAD, and each embedded manifest's run_id must have a ledger row. That is a lifecycle invariant, not a byte compare, and it cannot be masked away."
+    },
+    {
+      "id": "A5-08",
+      "severity": "MEDIUM",
+      "evidence": "scripts/version_snapshot.py:800-830, :63-69, :869-877; scripts/prelease_publish.py:1895-1900, :1967, :1308-1329, :1779",
+      "narrative": "versions/index.json is regenerated on every publish (version_snapshot.py:800-830) and compared by nothing: prelease_publish lists it in `files` (:1898) and then executes `del files` (:1967), and no stale_* reader opens it. The bundle bodies are equally unexamined -- unfrozen_bundles only reports bundles that are MISSING (:1308-1329), never one whose manifest disagrees with its ledger row -- and the frozen dashboard.html is refreshed only under --refresh-dashboards (version_snapshot.py:869-877), which prelease_publish never passes (bare `--latest`, :1779). So a hand-edited or half-refreshed catalogue/bundle survives --check forever; today index.json happens to list v001-v011 matching the eleven directories, but nothing would have said so if it did not.",
+      "fix": "Add index.json to the comparison set (mask only its updated_at) and validate each existing manifest against its ledger row; report a bundle whose dashboard.html is older than its --latest refresh as staleness."
+    },
+    {
+      "id": "A5-09",
+      "severity": "MEDIUM",
+      "evidence": "scripts/cycle_guard.py:419, :57-61, :165-177, :470-472",
+      "narrative": "owner.json is written with Path.write_text (:419), which truncates in place -- unlike the two writers that already do this correctly (scripts/prelease_publish.py:654-693, scripts/version_snapshot.py:85-110). A crash, SIGKILL or ENOSPC mid-write leaves a truncated file; read_owner() then returns None (:57-61), so `release --run-id X` answers owner_unverifiable and REFUSES (:165-175), heartbeat answers no_lock and exits 1 (:470-472), and the lock is stuck for the rest of its TTL and then stolen by whoever comes next. The failure presents as an ownership mismatch, which sends the operator hunting for a second agent that never existed.",
+      "fix": "Stage the owner.json in the lock dir and os.replace it, exactly as _write_text_atomic does elsewhere."
+    },
+    {
+      "id": "A5-10",
+      "severity": "LOW",
+      "evidence": "scripts/cycle_guard.py:415, :489-491",
+      "narrative": "owner.pid is os.getpid() of the cycle_guard process (:415), which exits as soon as start returns -- verified for the live lock: owner.pid 402834 is already dead while run 073020 is running. So the one field a dead-holder detector would use is structurally useless, and `status` (:489-491) offers only host + age_s. Contrast run_gate's in_flight marker, whose same-host pid is checked by check_evidence.in_flight_state (prelease_publish.py:1371-1404) -- the pattern exists in this repo, the lock just does not use it.",
+      "fix": "Record the identity of the long-lived cycle process (PM pid/session or a dedicated lease daemon) rather than the guard's own pid, and let status expose expires_at / last_heartbeat_at."
+    },
+    {
+      "id": "A5-11",
+      "severity": "LOW",
+      "evidence": "scripts/cycle_guard.py:501, :188-200, :319-321, :64-68",
+      "narrative": "Two small lifecycle soft spots. (1) --ttl-min is an unvalidated int (:501): 0 or a negative value is accepted, and _lease_ttl_min then ignores the record and falls back to the NEXT caller's value (:188-200), so the lease of such a lock is decided by whoever arrives second. (2) lock_busy returns exit code 0 (:319-321), contradicting cmd_start's own docstring that 'every refusal path returns a non-zero code' (:302-309); a `start && run_gate` chain therefore proceeds with no lock and no branch -- the exact failure the docstring was written to prevent. The runbook does tell operators to check both $? and `acquired` (docs/CYCLE_RUNBOOK.md:52-58), but the code makes the trap available.",
+      "fix": "Validate --ttl-min >= 1 at the parser, and emit a distinct non-zero code (or a documented sentinel like 3) for lock_busy so `&&` chains stop."
+    },
+    {
+      "id": "A5-12",
+      "severity": "LOW",
+      "evidence": "benchmarks/results/figs/s1_threads.svg, s2_batch.svg, s3_prompt.svg; benchmarks/make_dashboard.py:1118-1120; scripts/prelease_publish.py:115",
+      "narrative": "Three tracked SVGs sit in the published figure directory, are written by no renderer since make_dashboard stopped writing figs, and are absent from FIG_FILES, so no check will ever report them. They are permanent stale evidence in a directory whose other two files are compared byte for byte -- a reader cannot tell the owned figures from the orphaned ones.",
+      "fix": "Either delete them or list them explicitly as out-of-contract so a reader knows they are not part of the render."
+    }
+  ],
+  "filed": false,
+  "confidence": "high (code-only, both scripts read end to end; every claim carries file:line). Deliberately did NOT execute `prelease_publish.py --check` or any renderer: the lead's cycle 073020 held the lock (age 233 s at 07:32) and a gate may be measuring, so a CPU-heavy render would have perturbed the readings this audit is about. I did run only the read-only `cycle_guard.py status`, and did not touch the lock, `main`, or the working tree.",
+  "notes": [
+    "Lock is live and healthy at audit time: .orchestrator/cycle.lock/owner.json run_id 073020, agent1, branch bench-dev-improved-073020-agent1, base_sha ba14dcbc, ttl 30, pid 402834 (dead -- see A5-10). `status` -> {\"locked\": true, \"age_s\": 233.0}.",
+    "base_ref_refusal (:247-299) is the strongest piece of code in the file: equality not ancestry, fail-closed when origin is unreadable, and it runs before acquire so a refusal leaves nothing to clean up. It is also the ONLY place the base is ever checked (A5-02).",
+    "release's rename-then-compare-then-reattach design (:144-180) is genuinely race-safe and _reattach restores the mtime so a refused release cannot rewind a lock's age -- that specific past bug is fixed. The remaining release defects are about WHAT is verified (A5-03) and the force path (A5-04), not about the atomicity.",
+    "The runbook already documents the TTL hole as a known process risk (docs/CYCLE_RUNBOOK.md:59-65) and records two real overruns (:30535, :30811). The gap is that the mitigation is a prose instruction absent from the scheduler prompt (docs/SCHEDULED_CYCLE_PROMPT.md has zero occurrences of 'heartbeat'), so it depends on the agent remembering.",
+    "Empirical negative result worth recording: for all 106 ledger rows that name baseline.sha, `git merge-base --is-ancestor <baseline.sha> <branch>` is true, so no archived round has yet measured a baseline its branch does not descend from. A5-02 is latent, not realized.",
+    "prelease_publish's preflight ordering (0, 0b, 0c, 0d, 0d-ter, 0d-quater, 0d-bis, 0e, 0f, 0h at :1583-1746) is impressively fail-before-write and I found no refusal that fires after an irreversible write. The publish-side problems are all about coverage (what is compared), not about ordering.",
+    "Scope discipline: no gate thresholds, no renderer internals and no evidence-checker arms were proposed for change; all fixes are lock/record/publish lifecycle. Nothing written outside /tmp/a5guard/.",
+    "Artifact: /tmp/a5guard/proposal.json"
+  ]
+}

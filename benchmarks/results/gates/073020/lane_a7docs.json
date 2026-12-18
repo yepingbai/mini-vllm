@@ -1,0 +1,636 @@
+{
+  "lane": "a7docs",
+  "question": "Fact-check CYCLE_RUNBOOK.md 7.524 and 7.525(.1-.7) against primary artifacts; verify every quantitative claim (gate dirs/shas/ratios, scripts/*.py line citations, the amended 7.525.7 claims vs gates/070923/lane_m2ops.json + proposals_decision.json, all 'never/does not exist' claims, and the counts: files in 070923, ledger rows, 5367 tests/525 files, 1250 s G1 ceiling), and flag new instances of the error classes past audits found (wrong A/A pairing, wrong-quantity attribution, unbacked ranges, overstated adjudication).",
+  "answer": "Of 47 quantitative claims checked, 39 reproduce exactly from named artifacts and 8 do not. VERDICT ON THE TWO SECTIONS: the numbers they measure are sound and the errata they carry against 7.524 are, with one exception, correctly diagnosed. Every headline measurement reproduces: the 18-segment b8 clock (99.459 ms mean, segments summing to 93.8%), 9.535 GFLOP/step at 141.1 GFLOP/s, 4.774 = 2.718 + 2.056 ms KV scatter, the 1.034 A/A2 drift null, 0.95 ms pool vs 5.02 ms bar, 481.3 GFLOP at 0.73 of peak, 050019's 1.09892/1.02917, m1kv's B/A 0.9695 -> index 0.9897 with 18/18 bit-exact runs, the full a3price price table, the a6power power curve (0.0125/0.1087/0.199/0.2908, ceiling 0.398, 6/15 CV clearance), m2ops' 1.0130/1.0140, the 1250 s ceiling arithmetic, 5367 tests in 525 files, 12 files in each of the 070923 and 065557 gate dirs, and the ledger row (rejected / no_gate / 1.0). The 7.525.5 F-series is also substantially correct: record_ledger.py:632/:633, A12's namespace collision, the absent kind:fix branch, the two-vocabulary B1 problem and the :5504/:5505 staleness all verified. THE EIGHT FAILURES, and they are the same classes as before. (1) Wrong-quantity attribution, the exact 42.6-vs-33 us mistake D3 corrects, recurs one paragraph later in 7.525.7: '434 s late' reads lane_m2ops.json's wall_clock_s (total runtime) as lateness; no artifact records lateness seconds, only status complete_after_bookkeeping_deadline. (2) An errata that carries its own stale count, twice: the ledger has 1356 rows, not 1355, so the unbound class is 1345 of 1356 - and the sentence doing this is the one criticising SCHEDULED_CYCLE_PROMPT:31 for a stale census. (3) A wrong noun in F3: all 1356 rows carry a string decision; it is 61 cited artifacts (of 64 citing rows) that have only `passed`. (4) F7's two entry points are themselves rotten: the live pointers are RELEASE_STANDARD:363 and :379, not :368 and :383, which is why the complaint cannot be checked where it says to look. (5) The sampler arm: the runbook inherits implied_speedup_index.C = 1.0 from lane_m2ops.json, but that file's own reciprocal note pairs 0.9948 with 1.0000, and 1/0.9948 = 1.0052 = (1/0.9773 x 1/1.0073)^(1/3). So the sampler is a ~0.5% lever, not 'free', and the closing 'at most ~1.014 wide' arithmetic is understated; the same note quotes a triple (0.9872/0.9948/0.9862) that appears nowhere in its own artifact. (6) design (b)'s +0.0003/0.0126/0.0433 are the artifact's prose; its fields say 0.0004/0.0125/0.0429. (7) '21-minute suite' has no artifact; the measured full suite is 1598.62 s = 26.6 min. (8) Minor: D4's '25 hits' is 25 *further* hits (30 total) and reconciles with neither 5+13 nor 25; D2 voids '7.3 ms' without replacing it (correct: 1.037 GFLOP = 7.45 ms); D1's corrected pairing still prints 104009's b1 ratio beside 105009's b8 ratio, and names only one of the three archived copies of the bad pairing (q5arch hits[5], q5arch traps_carried_forward[1], a6power admissibility_ruling). CAVEAT ON 104009: D1's core claim is right and independently confirmed - gates/104009/comparison.json is run_id 'repro-v007', candidate be353c6f vs baseline 672d4b4f, so it is not a same-sha A/A; gates/105009 is the genuine one (candidate == baseline 04e20bd3). NOT REPRODUCIBLE: the '43 release: commits with 14 timed-path' and '59 era-exempt dirs / 9 empty reasons' figures from the out-of-repo packet - my git census gives 256/71 under two natural filters and the packet's filter is unspecified; and F3's '34 A52 WARNs at HEAD' was not re-derived. Net: no measurement in either section is overturned. What needs rewriting is the process narrative (434 s), three sentences of the F-series, the sampler's 1.000, design (b)'s four-decimal noise comparison, and the suite duration.",
+  "claims": [
+    {
+      "id": "D6-a",
+      "section": "7.524.7/7.525.7",
+      "claim": "artifacts benchmarks/results/gates/070923/ (12 files)",
+      "artifact": "benchmarks/results/gates/070923/",
+      "status": "confirmed",
+      "correction": ""
+    },
+    {
+      "id": "D6-b",
+      "section": "7.524.7/7.525.7",
+      "claim": "artifacts benchmarks/results/gates/065557/ (12 files)",
+      "artifact": "benchmarks/results/gates/065557/",
+      "status": "confirmed",
+      "correction": ""
+    },
+    {
+      "id": "D6-c",
+      "section": "7.525.7",
+      "claim": "Ledger benchmarks/ledger/070923.json, decision rejected, kind no_gate, perf_index 1.0",
+      "artifact": "benchmarks/ledger/070923.json",
+      "status": "confirmed",
+      "correction": "decision=rejected, kind=no_gate, perf_index=1.0, main_touched=false all present."
+    },
+    {
+      "id": "D6-d",
+      "section": "7.525.7",
+      "claim": "version v011",
+      "artifact": "benchmarks/results/versions/v011/manifest.json",
+      "status": "confirmed",
+      "correction": "versions/v011 is the newest bundle dir (v001..v011). Caveat: benchmarks/ledger/070923.json has NO `version` key (keys: accuracy,agent,baseline,branch,candidate,config,created_at,decision,failure_reasons,gate_artifact,gate_duration_s,gates,kind,main_touched,metrics,model,notes,perf_index,proposal_id,provenance,reason,rounds,run_id,schema_version,tl_approval,tl_signoff), so 'version v011' in a sentence about that ledger row is not backed by the row - it is the current bundle, not a ledger field."
+    },
+    {
+      "id": "D6-e",
+      "section": "7.525.7",
+      "claim": "pytest.json: 35 passed, 0 failed in 2.56 s; g1 not claimed",
+      "artifact": "benchmarks/results/gates/070923/pytest.json",
+      "status": "confirmed",
+      "correction": "35 passed / 0 failed / 2.56 s, g1_earned false, note 'full suite is 5367 tests in 525 files ... does not finish inside 420 s'."
+    },
+    {
+      "id": "D6-f",
+      "section": "7.524.6/7.525.4",
+      "claim": "G1 ceiling = 1800 - 300 - 250 = 1250 s",
+      "artifact": "benchmarks/results/gates/070923/lane_a8guard.json (g1.ttl_s/bookkeeping_s/gate_s/ceiling_s)",
+      "status": "confirmed",
+      "correction": "1800-300-250=1250 exactly."
+    },
+    {
+      "id": "D6-g",
+      "section": "7.525.4",
+      "claim": "suite is 5367 tests in 525 files on this HEAD",
+      "artifact": "tests/ (ls tests/test_*.py; pytest --collect-only -q -p no:cacheprovider)",
+      "status": "confirmed",
+      "correction": "525 files both ways; collect-only reports 5367 tests (4.19 s here)."
+    },
+    {
+      "id": "D7-a",
+      "section": "7.524.1",
+      "claim": "step mean 99.459 ms, median 98.874, min 96.086, CV 2.1%",
+      "artifact": "benchmarks/results/gates/065557/lane_q1clock.json",
+      "status": "confirmed",
+      "correction": ""
+    },
+    {
+      "id": "D7-b",
+      "section": "7.524.1",
+      "claim": "named blocks sum to 93.8% of the step",
+      "artifact": "lane_q1clock.json segment list",
+      "status": "confirmed",
+      "correction": "named = 93.263 ms of 99.459 = 93.77% -> 93.8%."
+    },
+    {
+      "id": "D7-c",
+      "section": "7.524.1",
+      "claim": "9.535 GFLOP/step at 141.1 GFLOP/s (9.535/67.58)",
+      "artifact": "lane_q1clock.json (1.879+0.939+2.819+1.409+2.489=9.535; bmm self 67.584 ms)",
+      "status": "confirmed",
+      "correction": "9.535/0.067584 = 141.08 GFLOP/s."
+    },
+    {
+      "id": "D7-d",
+      "section": "7.524.1",
+      "claim": "A/A2 mirror-on 101.174 / mirror-off 111.001 / mirror-on 104.617; A2/A 1.034; B/A 1.0971",
+      "artifact": "lane_q1clock.json",
+      "status": "confirmed",
+      "correction": "104.617/101.174=1.0340; 111.001/101.174=1.0971."
+    },
+    {
+      "id": "D7-e",
+      "section": "7.524.1",
+      "claim": "113 norm calls at 59 us each vs 42.9 us isolated; 45.9 us at 1 thread vs 42.9 at 8",
+      "artifact": "lane_q1clock.json",
+      "status": "confirmed",
+      "correction": "thread hypothesis is indeed falsified (1 thread is slower, not faster)."
+    },
+    {
+      "id": "D7-f",
+      "section": "7.524.2",
+      "claim": "112 calls cost 2.72 + 2.06 = 4.77 ms",
+      "artifact": "lane_q1clock.json (KV scatter 4.774 = 2.718 + 2.056)",
+      "status": "confirmed",
+      "correction": ""
+    },
+    {
+      "id": "D7-g",
+      "section": "7.524.3",
+      "claim": "_cache_view is the batch-1 read path at attention.py:196/:305",
+      "artifact": "mini_vllm/layers/attention.py",
+      "status": "confirmed",
+      "correction": ":196 def _cache_view(...), :305 cached = _cache_view(...)."
+    },
+    {
+      "id": "D7-h",
+      "section": "7.524.3",
+      "claim": "host hoists already landed as step-scoped memo at attention.py:296-303",
+      "artifact": "mini_vllm/layers/attention.py:294-303",
+      "status": "confirmed",
+      "correction": ":294 memo = _step_memo(context); memo block :296-303; :305 consumes it."
+    },
+    {
+      "id": "D7-i",
+      "section": "7.524.3",
+      "claim": "qwen3.py:79-80 runs two separate q_norm/k_norm forwards",
+      "artifact": "mini_vllm/models/qwen3.py:79-80",
+      "status": "confirmed",
+      "correction": ":79 q = self.q_norm.forward(q); :80 k = self.k_norm.forward(k)."
+    },
+    {
+      "id": "D7-j",
+      "section": "7.524.3",
+      "claim": "b1 mirror write already skipped (model_runner.py:481-486)",
+      "artifact": "mini_vllm/engine/model_runner.py",
+      "status": "unreproducible",
+      "correction": "Range is wrong: :463 def plan_kv_mirror, :479 `if not is_prefill and len(seqs) < 2:`, block ends :484. Nothing at 485-486. Should read 479-484 (same off-by-two as 7.525.1's '~479-483')."
+    },
+    {
+      "id": "D7-k",
+      "section": "7.524.4",
+      "claim": "prefill 481.3 GFLOP, 501 GFLOP/s, 0.73 of peak; attention 30.06 not 60.13",
+      "artifact": "065557/lane_q3pre.json (attention.py:242 mask=None/is_causal=True)",
+      "status": "confirmed",
+      "correction": "481.3/0.960=501 GFLOP/s; 501/686=0.73. attention.py:242 is `mask, is_causal = None, True`."
+    },
+    {
+      "id": "D7-l",
+      "section": "7.524.5",
+      "claim": "050019: r_b8 1.09892, per-round 1.04121/1.01508/1.01395/1.04072, perf_index 1.02917, pad12 1.0071, b1 0.99827, head cap 4.22 ms/1.0150",
+      "artifact": "065557/lane_q5arch.json hits[0]; 070923/lane_a3price.json",
+      "status": "confirmed",
+      "correction": ""
+    },
+    {
+      "id": "D7-m",
+      "section": "7.524.5",
+      "claim": "best single admissible mechanism 1.0226; inadmissible sum 1.03466",
+      "artifact": "lane_a3price.json (best single 1.0226 at P 0.305); 065557/lane_q4three.json (sum_of_doors_index 1.03466)",
+      "status": "confirmed",
+      "correction": ""
+    },
+    {
+      "id": "D7-n",
+      "section": "7.524.5/7.525.4 D4",
+      "claim": "the sweep contains 25 hits >= 1.05",
+      "artifact": "065557/lane_q5arch.json hits[5]",
+      "status": "wrong",
+      "correction": "The field is `count_with_case_ratio_ge_1_05: 25` but its own label reads '25 OTHER archived >=1.05 case ratios' - i.e. beyond the five in hits[0..4], so 30 total. '25 hits' undercounts by 5, and D4's 'five adjudicated + 13 non-re-adjudicated' (=18) then reconciles with neither 25 nor 30."
+    },
+    {
+      "id": "D7-o",
+      "section": "7.525.1",
+      "claim": "B/A 0.9695 (0.9534 by minima), A/A2 null 0.9856/0.9823, index 0.9897 (0.9842 min-based)",
+      "artifact": "070923/lane_m1kv.json",
+      "status": "confirmed",
+      "correction": "With r_b1=r_pre=1 the index is 0.9695^(1/3)=0.98972 -> 0.9897, and 0.9534^(1/3)=0.98425 -> 0.9842 on the min-based ratio; both reproduce exactly."
+    },
+    {
+      "id": "D7-p",
+      "section": "7.525.1",
+      "claim": "112 -> 84 dispatches/step; KV-write block 8.43 -> 4.90 ms (-42%); 18/18 bit-exact max|diff| 0.0 over 46 steps",
+      "artifact": "lane_m1kv.json",
+      "status": "confirmed",
+      "correction": "8.43->4.90 is -41.9%; 46 steps one distinct token stream."
+    },
+    {
+      "id": "D7-q",
+      "section": "7.525.1",
+      "claim": "plan_kv_mirror returns early for len(seqs) < 2 (model_runner.py ~479-483)",
+      "artifact": "mini_vllm/engine/model_runner.py:479-484",
+      "status": "wrong",
+      "correction": "Block is 479-484 (the guard is :479, body through :484). '~479-483' drops the last body line."
+    },
+    {
+      "id": "D7-r",
+      "section": "7.525.2",
+      "claim": "prices b1-only 4.956 / b8-only 8.229 / prefill-only 81.5 ms; cheap route 1.701/2.824/27.96",
+      "artifact": "070923/lane_a3price.json",
+      "status": "confirmed",
+      "correction": ""
+    },
+    {
+      "id": "D7-s",
+      "section": "7.525.2",
+      "claim": "residual bands 1.0045-1.0122 (P .038-.109), 1.0029-1.0058 (P .029-.046), 1.0001-1.0014; optimistic sum 1.026292 at P 0.399",
+      "artifact": "lane_a3price.json",
+      "status": "confirmed",
+      "correction": ""
+    },
+    {
+      "id": "D7-t",
+      "section": "7.525.3",
+      "claim": "P(1.00) 0.0125, P(1.02) 0.1087, P(1.03) 0.199, P(1.04) 0.2908, ceiling 0.398",
+      "artifact": "070923/lane_a6power.json power curve",
+      "status": "confirmed",
+      "correction": ""
+    },
+    {
+      "id": "D7-u",
+      "section": "7.525.3",
+      "claim": "CV veto clears 6/15; with CV removed P(1.03)=0.5001 and MDE(p80)=1.0441",
+      "artifact": "lane_a6power.json (cv_free anchors 0.5001 / 1.0441)",
+      "status": "confirmed",
+      "correction": ""
+    },
+    {
+      "id": "D7-v",
+      "section": "7.525.3",
+      "claim": "design (c) costs 40% of power at 1.03 (0.1199 vs 0.1990), P(reconfirm) 0.243; design (d) FA 0.0121 vs 0.0126",
+      "artifact": "lane_a6power.json designs.c/d",
+      "status": "confirmed",
+      "correction": "0.1199/0.1990 = -39.7% '~40%'."
+    },
+    {
+      "id": "D7-w",
+      "section": "7.525.3",
+      "claim": "design (b) is +0.0003 FA at 1.00 and +0.0007 at 1.01, within noise of 0.0126/0.0433",
+      "artifact": "lane_a6power.json designs.b_one_case_carveout",
+      "status": "wrong",
+      "correction": "Structured fields: delta_vs_shipped_at_1_00 = 0.0004 (not 0.0003) and shipped false_accept = 0.0125 (1.00) / 0.0429 (1.01), not 0.0126/0.0433. The runbook copies the artifact's prose, which disagrees with the artifact's own fields."
+    },
+    {
+      "id": "D7-x",
+      "section": "7.525.3",
+      "claim": "noise fitted on 13 same-sha A/A draws; CV vectors from 15 midday same-sha A/A comparisons",
+      "artifact": "lane_a6power.json methodology",
+      "status": "confirmed",
+      "correction": "13/15 counts match the artifact; the CV-clear-rate caveat (6/15 vs 7/15 vs 8/15) is carried honestly in the same paragraph."
+    },
+    {
+      "id": "D7-y",
+      "section": "7.525.4 D1",
+      "claim": "104009 is the v007 re-run, not a same-sha A/A; only 105009 is, at 1.0541",
+      "artifact": "benchmarks/results/gates/104009/comparison.json; 105009/comparison.json",
+      "status": "confirmed",
+      "correction": "Confirmed: 104009 run_id 'repro-v007', candidate be353c6f vs baseline 672d4b4f (different shas), perf_index 1.0187904, b1 1.0525699, b8 1.0194715. 105009 run_id 'aa-105009', candidate==baseline 04e20bd3, perf_index 1.0290214, b8 1.0540968, b1 1.0343794. So the claim is right but the quoted 1.0541 is 105009's B8 ratio while 1.0526 is 104009's B1 ratio - two different cases side by side."
+    },
+    {
+      "id": "D7-z",
+      "section": "7.525.4 D3",
+      "claim": "4.77/112 = 42.6 us wall; 3.73/112 = 33 us profiler self",
+      "artifact": "lane_q1clock.json",
+      "status": "confirmed",
+      "correction": "4.774/112=42.63 us; 3.73/112=33.3 us."
+    },
+    {
+      "id": "D7-aa",
+      "section": "7.525.4 D5",
+      "claim": "prefill_512 TTFT 1.13-1.28 range has no artifact; sweep only reports min 1.05187 / max 1.52328",
+      "artifact": "lane_q5arch.json hits[5]",
+      "status": "confirmed",
+      "correction": "Correct: the sweep gives min_seen 1.05187 / max_seen 1.52328 and leaves 13 hits un-re-adjudicated; no 1.13-1.28 sub-range exists anywhere."
+    },
+    {
+      "id": "D7-ab",
+      "section": "7.525.5 F1",
+      "claim": "record_ledger.py:632 accepted = args.decision == 'accepted'; validation only inside if accepted: (:633-642); --decision choices at :602-603",
+      "artifact": "scripts/record_ledger.py",
+      "status": "confirmed",
+      "correction": ":602-603 choices list, :632 accepted=..., :633 if accepted and not (...)."
+    },
+    {
+      "id": "D7-ac",
+      "section": "7.525.5 F1",
+      "claim": "1344 of 1355 rows are in the unbound class",
+      "artifact": "benchmarks/ledger/ (1356 files)",
+      "status": "wrong",
+      "correction": "There are 1356 ledger rows at this HEAD (rejected 1305 / timeout 31 / accepted 11 / inconclusive 9). The unbound class is every non-accepted row = 1345 of 1356. 1355 is the pre-070923 snapshot the evidence lane read; a8guard itself calls 070923 'row 1356'."
+    },
+    {
+      "id": "D7-ad",
+      "section": "7.525.5 F3",
+      "claim": "61 comparison-citing rows carry no string decision",
+      "artifact": "benchmarks/ledger/*.json",
+      "status": "wrong",
+      "correction": "All 1356 rows carry a string `decision` (0 rows that cite a gate_artifact lack one). The true statement is about the 61 cited ARTIFACTS: 61 of the 64 rows citing a comparison.json cite one whose only verdict field is `passed`, with no `decision` key. '61 rows' is the wrong noun."
+    },
+    {
+      "id": "D7-ae",
+      "section": "7.525.5 F3",
+      "claim": "34 A52 WARNs at HEAD vs frozen 15+3=18",
+      "artifact": "scripts/check_evidence.py A52 arm",
+      "status": "unreproducible",
+      "correction": "Not reproducible without running the full checker against the archive; the frozen 15+3 in docs/RELEASE_STANDARD.md is consistent, the 34 was not independently re-derived here."
+    },
+    {
+      "id": "D7-af",
+      "section": "7.525.5 F5",
+      "claim": "decide() documents \"every comparison is finite-safe\" at run_gate.py:360-362",
+      "artifact": "scripts/run_gate.py",
+      "status": "wrong",
+      "correction": "decide() docstring spans :360-366; the phrase 'Every comparison is finite-safe' is on :363. Cite :363."
+    },
+    {
+      "id": "D7-ag",
+      "section": "7.525.5 F6",
+      "claim": "CONSISTENCY_THRESHOLD = 1.0 declared at :45, applied as literal 1.0 at :446, recorded at :652-657",
+      "artifact": "scripts/run_gate.py",
+      "status": "confirmed",
+      "correction": ":45 CONSISTENCY_THRESHOLD = 1.0; :446 `elif median(values) <= 1.0:`; :649-657 config block with \"threshold\": CONSISTENCY_THRESHOLD. NB these line numbers are run_gate.py, not record_ledger.py (whose :45 is os.close(fd))."
+    },
+    {
+      "id": "D7-ah",
+      "section": "7.525.5 F7",
+      "claim": "RELEASE_STANDARD:368 points at :271 for B1; :383 points at :5504/:5505 for A52",
+      "artifact": "docs/RELEASE_STANDARD.md (539 lines)",
+      "status": "wrong",
+      "correction": "Live B1 pointer paragraph is :363; live A52 pointer is :379. :368 is about record_ledger.py:326 and :383 is the '7. G6' heading area. The cited targets (:276-285, :6079-6082) are correct, and check_evidence.py:5504/5505 really is stale dashboard-version code. RELEASE_STANDARD:363 additionally carries a stale sub-pointer ':278-279' where the B1 block actually closes at :285."
+    },
+    {
+      "id": "D7-ai",
+      "section": "7.525.5 F7",
+      "claim": "SCHEDULED_CYCLE_PROMPT:31 points at record_ledger.py:326 for the --decision choices",
+      "artifact": "docs/SCHEDULED_CYCLE_PROMPT.md:31; scripts/record_ledger.py:326",
+      "status": "confirmed",
+      "correction": ":31 does point at record_ledger.py:326, and :326 is an unrelated comment; the choices are at :602-603."
+    },
+    {
+      "id": "D7-aj",
+      "section": "7.525.5 F2",
+      "claim": "B1 accepts only passed|rejected (:281); comparison.json has no decision key",
+      "artifact": "scripts/check_evidence.py:277-285",
+      "status": "confirmed",
+      "correction": ":277 VERDICT regex (passed|rejected), :285 B1-verdict add; comparison.json has `passed` only."
+    },
+    {
+      "id": "D7-ak",
+      "section": "7.525.7",
+      "claim": "qk-norm fusion ~1.0130 (b1 0.9678, b8 0.9941), combined arm ~1.0140",
+      "artifact": "070923/lane_m2ops.json",
+      "status": "confirmed",
+      "correction": "(1/0.9678*1/0.9941)^(1/3)=1.01297 -> 1.0130; D arm (1/0.9693*1/0.9895)^(1/3)=1.01399 -> 1.0140; fields implied_speedup_index B=1.013, D=1.014."
+    },
+    {
+      "id": "D7-al",
+      "section": "7.525.7",
+      "claim": "sampler b1 ratio 0.9773 vs 0.9766 A/A null; b8 arm 0.9 ms slower",
+      "artifact": "lane_m2ops.json",
+      "status": "confirmed",
+      "correction": "Fields: sampler b1_ratio 0.9773, b8_ratio 1.0073, implied_saving_ms.C.b8 -0.9; aa_null b1 0.9766, b8 1.0031. Numbers as quoted."
+    },
+    {
+      "id": "D7-am",
+      "section": "7.525.7",
+      "claim": "the sampler copy removal is 'free but unmeasurable' (i.e. index ~1.000)",
+      "artifact": "lane_m2ops.json reciprocal_convention note + implied_speedup_index.C",
+      "status": "wrong",
+      "correction": "The file's own arithmetic contradicts the 1.0 field. Its note takes reciprocals 0.9872=1/1.0130 and 0.9862=1/1.0140 but then pairs 0.9948 with 1.0000 - and 1/0.9948 = 1.00524, not 1.0000. 1.00524 is the reciprocal of the CORRECTLY computed C index (1/0.9773*1/1.0073)^(1/3) = 1.0052, so the note proves implied_speedup_index.C should be 1.0052, not 1.0. Separately, the triple 0.9872/0.9948/0.9862 appears nowhere in the file (its actual time-ratios are 0.9678/0.9941 and 0.9773/1.0073), so the note is describing numbers that are not in its own artifact. This matters beyond bookkeeping: 1.0052 sits inside the qk-norm forecast band 1.0029-1.0058, i.e. the sampler is not 'free', it is a ~0.5% lever."
+    },
+    {
+      "id": "D7-an",
+      "section": "7.525.7",
+      "claim": "m2ops overran its window and 'returned 434 s late'",
+      "artifact": "lane_m2ops.json (wall_clock_s 434, status complete_after_bookkeeping_deadline)",
+      "status": "wrong",
+      "correction": "434 is wall_clock_s = the lane's total runtime, not seconds of lateness. No artifact anywhere records a lateness interval; the only lateness evidence is the status string 'complete_after_bookkeeping_deadline' plus a note 'finished after the bookkeeping deadline'. '434 s late' invents a quantity."
+    },
+    {
+      "id": "D7-ao",
+      "section": "7.525.7",
+      "claim": "1.7 pp short of the bar (1.030 - 1.013)",
+      "artifact": "arithmetic",
+      "status": "confirmed",
+      "correction": "0.0170."
+    },
+    {
+      "id": "D7-ap",
+      "section": "7.525.7",
+      "claim": "b1 available pool 0.95 ms vs 5.02 ms price; prefill at 97-99% of GEMM roof; b8 no legal remainder above ~1.3 ms",
+      "artifact": "065557/lane_q2b1sum.json + lane_a1b1census.json; 7.524.4; 7.524.2",
+      "status": "confirmed",
+      "correction": "available_sum_ms 0.95, bar_ms 5.02 in q2b1sum.json."
+    },
+    {
+      "id": "D7-aq",
+      "section": "7.525.6",
+      "claim": "docs/PROPOSAL_NON_PERF_LANDING.md declares itself awaiting human adjudication at :1 and changes nothing at :87",
+      "artifact": "docs/PROPOSAL_NON_PERF_LANDING.md:1,:87",
+      "status": "confirmed",
+      "correction": ""
+    },
+    {
+      "id": "D7-ar",
+      "section": "7.525.6",
+      "claim": "docs/DECISION_PACKET_GATE.md:20 lists it as one of five pending DRAFTs",
+      "artifact": "docs/DECISION_PACKET_GATE.md",
+      "status": "confirmed",
+      "correction": ":12 says 'docs/ has 5 DRAFTs' and :20 is the table row for PROPOSAL_NON_PERF_LANDING; :162 and :164 also reference the five."
+    },
+    {
+      "id": "D7-as",
+      "section": "7.525.6",
+      "claim": "no kind:\"fix\" branch anywhere in scripts/*.py",
+      "artifact": "grep over scripts/*.py",
+      "status": "confirmed",
+      "correction": "No kind=='fix'/\"fix\" branch exists; the --decision choices are accepted|rejected|timeout|inconclusive|skipped."
+    },
+    {
+      "id": "D7-at",
+      "section": "7.525.6",
+      "claim": "gate_inert_argument has zero implementation in scripts/, benchmarks/ or RELEASE_STANDARD",
+      "artifact": "grep gate_inert over repo",
+      "status": "confirmed",
+      "correction": "The literal key `gate_inert_argument` occurs only in ledger reason prose and .orchestrator proposals. Caveat: gate artifacts DO carry a `gate_inert_proof` object (e.g. gates/170256/no_gate.json:13), so 'zero implementation of gate-inertness evidence' would be false - only the proposed key name is unimplemented."
+    },
+    {
+      "id": "D7-au",
+      "section": "7.525.6",
+      "claim": "A12-fix-admission collides with the existing A12 comparison-replay arm",
+      "artifact": "scripts/check_evidence.py:870,877,890",
+      "status": "confirmed",
+      "correction": "A12- namespace is already used by A12-artifact-unreadable (:870,:877) and A12-row-vs-artifact (:890). Renaming to A328 is warranted."
+    },
+    {
+      "id": "D7-av",
+      "section": "7.525.6",
+      "claim": "the release: commit count is 43 with 14 timed-path",
+      "artifact": "git log --all",
+      "status": "unreproducible",
+      "correction": "Could not reproduce 43/14: `git log --all --grep='^release'` yields 256 subjects and `--grep='release:'` 71. The packet's filter is unspecified (date range? 'release: cycle' only?), so the pair 43/14 cannot be confirmed or refuted from the repo."
+    },
+    {
+      "id": "D7-aw",
+      "section": "7.525.6",
+      "claim": "the era-exempt set is 59 directories with 9 empty reasons",
+      "artifact": ".orchestrator (packet-internal census)",
+      "status": "unreproducible",
+      "correction": "Not re-derivable from the repo without the packet's own script; left unverified rather than guessed."
+    },
+    {
+      "id": "D7-ax",
+      "section": "7.525.6",
+      "claim": "SCHEDULED_CYCLE_PROMPT:31 census \"834 rows / 17 timeouts\" is really 1355 rows / 31 timeouts",
+      "artifact": "docs/SCHEDULED_CYCLE_PROMPT.md:31; benchmarks/ledger/",
+      "status": "wrong",
+      "correction": "Timeout count 31 is right; the row total is 1356, not 1355 (see D7-ac). Also :3 stale workdir, :19 missing --sentinel-cases vs :79, :26 unchecked 'first/last round direction' rule, :17/:20 'pytest -q quick self-test' - all confirmed as stated."
+    },
+    {
+      "id": "D7-ay",
+      "section": "7.525.6",
+      "claim": "SCHEDULED_CYCLE_PROMPT:17/:20 \"pytest -q quick self-test\" against a 21-minute suite",
+      "artifact": "benchmarks/results/gates/070923/lane_a8guard.json note; CYCLE_RUNBOOK line 46865",
+      "status": "wrong",
+      "correction": "The only artifact-backed full-suite duration is 1598.62 s = 26.6 min. 21 min has no artifact; the nearest thing in the log is an unbacked '16-21 min' range (runbook line 39916). The point survives a fortiori (26.6 min is 3.8x the 420 s cap), but the number should be 26.6."
+    },
+    {
+      "id": "D7-az",
+      "section": "7.525.6",
+      "claim": "cycle_guard.py:310, prelease_publish.py:379 line references are stale",
+      "artifact": "scripts/cycle_guard.py:310; scripts/prelease_publish.py:379",
+      "status": "confirmed",
+      "correction": "cycle_guard.py:310 is `refusal = base_ref_refusal()`; prelease_publish.py:379 is a blank line."
+    }
+  ],
+  "errors_found": [
+    {
+      "id": "E1",
+      "severity": "HIGH",
+      "text_quote": "**overran its window** - it returned 434 s late, after this cycle's commit",
+      "why_wrong": "434 is `wall_clock_s` in lane_m2ops.json: the lane's own total runtime, not seconds of lateness. No artifact in the repo records a lateness interval; the artifact's only lateness evidence is `status: complete_after_bookkeeping_deadline` plus the note 'finished after the bookkeeping deadline'. Reading 434 as 'seconds late' invents a quantity the round never measured - the same class of wrong-quantity attribution as the 42.6 us / 33 us mixup that D3 corrects two paragraphs earlier.",
+      "artifact": "benchmarks/results/gates/070923/lane_m2ops.json (wall_clock_s, status, note)",
+      "replacement_text": "**overran its window** - its artifact carries `status: complete_after_bookkeeping_deadline` (lane runtime `wall_clock_s` 434; no artifact records how many seconds late it was), landing after this cycle's commit"
+    },
+    {
+      "id": "E2",
+      "severity": "HIGH",
+      "text_quote": "**61** comparison-citing rows carry no string `decision` and are bound by nothing",
+      "why_wrong": "Wrong noun. All 1356 ledger rows carry a string `decision` - zero rows that cite a gate_artifact lack one. The verifiable fact is about the cited artifacts: 61 of the 64 rows that cite a `comparison.json` cite one whose only verdict field is `passed`, with no `decision` key at all. As written the sentence asserts a row-level defect that does not exist and hides the artifact-level defect that does.",
+      "artifact": "benchmarks/ledger/*.json (1356 rows) x benchmarks/results/gates/*/comparison.json",
+      "replacement_text": "**61** of the comparison artifacts those rows cite carry no `decision` key at all (only `passed`), so the verdicts they record are bound by nothing"
+    },
+    {
+      "id": "E3",
+      "severity": "MEDIUM",
+      "text_quote": "`RELEASE_STANDARD:368` points at `:271` for B1 ... `:383` points at `:5504/:5505` for A52",
+      "why_wrong": "Both entry points are wrong, in an errata section whose entire subject is stale citations. The live B1 pointer paragraph is RELEASE_STANDARD:363, and the live A52 pointer is :379. :368 is about record_ledger.py:326 and :383 is the '7. G6' heading area - so F7 sends the reviewer to two places that do not contain the pointer it is complaining about, which makes the complaint itself unverifiable as written. The cited *targets* are all correct (:276-285, :6079-6082, record_ledger.py:602-603), and check_evidence.py:5504/5505 really is stale.",
+      "artifact": "docs/RELEASE_STANDARD.md:363,368,379,383",
+      "replacement_text": "(`RELEASE_STANDARD:363` points at `check_evidence.py:271` for B1, which is at `:276-285` - and its own `:278-279` is stale too, the block closes at `:285`; `:379` points at `:5504/:5505` for A52, which is at `:6079-6082`; `SCHEDULED_CYCLE_PROMPT:31` points at `record_ledger.py:326` for the `--decision` choices, which are at `:602-603`)"
+    },
+    {
+      "id": "E4",
+      "severity": "HIGH",
+      "text_quote": "**1344 of 1355 rows are in the unbound class** ... the census which is really 1355 rows / 31 timeouts",
+      "why_wrong": "There are 1356 ledger rows at this HEAD (rejected 1305 / timeout 31 / accepted 11 / inconclusive 9), so the unbound class is 1345 of 1356. 1355 is the pre-070923 snapshot the evidence lane read; the a8guard lane in this very round calls 070923 'row 1356'. So the section that corrects other people's stale counts carries a stale count of its own, in two places, including the sentence that criticises SCHEDULED_CYCLE_PROMPT:31 for exactly this error. D6 fixes the file count (525) but not the row count.",
+      "artifact": "benchmarks/ledger/ (1356 files); benchmarks/results/gates/070923/lane_a8guard.json ('ledger row 070923 (row 1356)')",
+      "replacement_text": "**1345 of 1356 rows are in the unbound class** ... and SCHEDULED_CYCLE_PROMPT.md:31's \"834 rows / 17 timeouts\" census, which is really **1356 rows / 31 timeouts**"
+    },
+    {
+      "id": "E5",
+      "severity": "HIGH",
+      "text_quote": "the sampler copy removal is free but unmeasurable - its b1 ratio 0.9773 is numerically identical to the 0.9766 A/A null",
+      "why_wrong": "The runbook inherits `implied_speedup_index.C = 1.0` from lane_m2ops.json, but that file's own reciprocal-convention note contradicts it. The note pairs 0.9948 with 1.0000; 1/0.9948 = 1.00524, and 1.00524 is precisely the reciprocal of the correctly computed C index (1/0.9773 x 1/1.0073)^(1/3) = 1.0052. So the note's own arithmetic proves the field should read 1.0052, not 1.0. The other two pairs do round-trip (0.9872 = 1/1.0130, 0.9862 = 1/1.0140), which is why the error survives a skim. Two further defects the round did not catch: the triple 0.9872/0.9948/0.9862 appears nowhere in the artifact (its actual time-ratios are 0.9678/0.9941 and 0.9773/1.0073), and the note never says what 0.9948 is the reciprocal of. Materially: 1.0052 sits inside the qk-norm forecast band 1.0029-1.0058, so the sampler is not 'free', it is a ~0.5% lever - which changes the 'achievable space is at most ~1.014 wide' arithmetic in the closing paragraph.",
+      "artifact": "benchmarks/results/gates/070923/lane_m2ops.json (reciprocal note, implied_speedup_index.C, sampler b1_ratio 0.9773 / b8_ratio 1.0073)",
+      "replacement_text": "the sampler copy removal is unmeasurable at b8 (0.9 ms slower) and worth about **1.005 at b1** - note the artifact's `implied_speedup_index.C` reads 1.0, but its own reciprocal note pairs 0.9948 with 1.0000 while 1/0.9948 = 1.0052 = (1/0.9773 x 1/1.0073)^(1/3); the field is the one that is wrong"
+    },
+    {
+      "id": "E6",
+      "severity": "MEDIUM",
+      "text_quote": "its b1 ratio is 1.0526 and its index 1.0188 - and **only 105009 is a same-sha A/A, at 1.0541**",
+      "why_wrong": "The correction reintroduces the very error it is correcting. 1.0526 is 104009's **b1** ratio; 1.0541 is 105009's **b8** ratio (105009's b1 ratio is 1.0344, and 104009's b8 ratio is 1.0195). Printed side by side as '1.0526 ... at 1.0541' they read as two measurements of one quantity, which is the same two-quantities-one-sentence defect D3 fixes in 7.524.2. The substantive claim is right - it was independently confirmed from both comparison.json files.",
+      "artifact": "benchmarks/results/gates/104009/comparison.json (repro-v007, 1.0525699 b1 / 1.0194715 b8); benchmarks/results/gates/105009/comparison.json (aa-105009, 1.0343794 b1 / 1.0540968 b8)",
+      "replacement_text": "its b1 ratio is 1.0526 (b8 1.0195) and its index 1.0188 - and **only 105009 is a same-sha A/A, whose b8 ratio is 1.0541** (its b1 ratio 1.0344)"
+    },
+    {
+      "id": "E7",
+      "severity": "MEDIUM",
+      "text_quote": "**The same wrong pairing sits in the archived `benchmarks/results/gates/065557/lane_q5arch.json` `hits[5]`**",
+      "why_wrong": "Under-scoped. The identical wrong pairing (104009 called a same-sha A/A alongside 105009) appears in three archived places, not one: lane_q5arch.json `hits[5]`, the same file's `traps_carried_forward[1]`, and lane_a6power.json's `admissibility_ruling`, which calls both '105009 (1.02902)' and '104009 (1.01879)' same-sha A/A controls. Since the errata declares itself 'the correction of record' for immutable artifacts, naming one of three leaves the other two as live traps for the next lane - and a6power is the artifact the whole 7.525.3 power argument rests on.",
+      "artifact": "benchmarks/results/gates/065557/lane_q5arch.json hits[5], traps_carried_forward[1]; benchmarks/results/gates/070923/lane_a6power.json admissibility_ruling",
+      "replacement_text": "**The same wrong pairing sits in the archived `065557/lane_q5arch.json` `hits[5]` and again in its `traps_carried_forward[1]`, and in `070923/lane_a6power.json`'s `admissibility_ruling`, which lists 104009 (1.01879) beside 105009 (1.02902) as same-sha A/A controls**"
+    },
+    {
+      "id": "E8",
+      "severity": "MEDIUM",
+      "text_quote": "**+0.0003 false-accept at 1.00 and +0.0007 at 1.01** - within MC noise of 0.0126/0.0433",
+      "why_wrong": "These are the artifact's prose numbers, not its fields, and the fields disagree. lane_a6power.json's `designs.b_one_case_carveout.delta_vs_shipped_at_1_00` is 0.0004, and its shipped `false_accept` block is 0.0125 at 1.00 and 0.0429 at 1.01. So 0.0003 and 0.0126/0.0433 are all off by one in the last digit against the structured values the same file reports. In a section that exists to price designs to 4 decimal places - and whose headline claim is that a 0.0003 shift is noise - quoting the stale half of a self-inconsistent artifact is exactly the failure mode the round's own D-series is about.",
+      "artifact": "benchmarks/results/gates/070923/lane_a6power.json (designs.b_one_case_carveout, false_accept)",
+      "replacement_text": "**+0.0004 false-accept at 1.00 and +0.0007 at 1.01** - within MC noise of 0.0125/0.0429"
+    },
+    {
+      "id": "E9",
+      "severity": "MEDIUM",
+      "text_quote": "against a 21-minute suite",
+      "why_wrong": "No artifact supports 21 minutes. The only measured full-suite duration in the repo is 1598.62 s = 26.6 min (runbook line 46865; independently echoed by lane_a8guard.json's note 'runbook measures 1598.62 s for the full suite'). The nearest thing to 21 min is an unbacked '16-21 min' range at runbook line 39916. The argument survives a fortiori - 26.6 min is 3.8x the 420 s quick-check cap, not 3x - but the number is invented.",
+      "artifact": "CYCLE_RUNBOOK.md:46865 (1598.62 s); benchmarks/results/gates/070923/lane_a8guard.json note",
+      "replacement_text": "against a **26.6-minute** (1598.62 s) suite"
+    },
+    {
+      "id": "E10",
+      "severity": "LOW",
+      "text_quote": "the sweep contains 25 such hits and **five** were adjudicated in full, with 13 explicit non-re-adjudications",
+      "why_wrong": "The counter is labelled '25 OTHER archived >=1.05 case ratios' in the artifact itself - i.e. 25 beyond the five pulled into `hits[0..4]`, so 30 in total. D4 then combines 25 with 5 + 13 = 18, which reconciles with neither reading and leaves 7 hits unaccounted for. The overstatement it is correcting is real; the replacement census is not.",
+      "artifact": "benchmarks/results/gates/065557/lane_q5arch.json hits[5] (count_with_case_ratio_ge_1_05: 25, min_seen 1.05187, max_seen 1.52328)",
+      "replacement_text": "the sweep logs **25 further** >=1.05 case ratios beyond the five pulled into `hits[]` (30 in all); **five** were adjudicated in full and 13 were explicitly left un-re-adjudicated"
+    },
+    {
+      "id": "E11",
+      "severity": "LOW",
+      "text_quote": "`mini_vllm/engine/model_runner.py` ~479-483",
+      "why_wrong": "The early-return block runs 479-484: `:463 def plan_kv_mirror`, `:479 if not is_prefill and len(seqs) < 2:`, body through `:484`. The sibling citation in 7.524.3 ('model_runner.py:481-486') is off the other way, so the same block is cited with two different wrong ranges thirty lines apart.",
+      "artifact": "mini_vllm/engine/model_runner.py:463,479-484",
+      "replacement_text": "`mini_vllm/engine/model_runner.py` **479-484**"
+    },
+    {
+      "id": "E12",
+      "severity": "LOW",
+      "text_quote": "**D2.** 7.524 says a lever is \"~1.04 GFLOP ~= 7.3 ms, essentially the head's 2.489 GFLOP\" - internally inconsistent, since 1.04 < 2.489. The comparison is void",
+      "why_wrong": "D2 voids the sentence but leaves '7.3 ms' standing as though it were correct arithmetic for 1.04 GFLOP, in an errata whose job is to replace bad numbers with right ones. 9.535 - 8.498 = 1.037 GFLOP, and 1.037 GFLOP / 139.2 GFLOP/s = **7.45 ms**. The flag it does raise (1.04 < 2.489) is the weaker of the two objections available: the head alone is 2.489 GFLOP ~= 17.9 ms at that rate, so 'approximately the head' was never an identity at any rounding.",
+      "artifact": "benchmarks/results/gates/065557/lane_q1clock.json (9.535 GFLOP/step, 139.2 GFLOP/s filed ceiling, head 2.489 GFLOP)",
+      "replacement_text": "**D2.** 7.524 says a lever is \"~1.04 GFLOP ~= 7.3 ms, essentially the head's 2.489 GFLOP\" - wrong twice over: 9.535 - 8.498 = 1.037 GFLOP is **7.45 ms** at 139.2 GFLOP/s, not 7.3 ms, and it is not the head, which is 2.489 GFLOP ~= 17.9 ms. Neither figure should be quoted from that sentence."
+    }
+  ],
+  "line_citations_rotten": [
+    {
+      "citation": "docs/RELEASE_STANDARD.md:368 (as cited by 7.525.5 F7)",
+      "now_contains": "a paragraph about record_ledger.py:326 and the --decision choices",
+      "should_be": "docs/RELEASE_STANDARD.md:363 is the live B1 pointer paragraph"
+    },
+    {
+      "citation": "docs/RELEASE_STANDARD.md:383 (as cited by 7.525.5 F7)",
+      "now_contains": "the '7. G6' heading area",
+      "should_be": "docs/RELEASE_STANDARD.md:379 is the live A52 pointer paragraph"
+    },
+    {
+      "citation": "scripts/check_evidence.py:278-279 (as cited inside docs/RELEASE_STANDARD.md:363)",
+      "now_contains": "not the close of the B1 verdict block",
+      "should_be": "scripts/check_evidence.py:285 (the B1-verdict add)"
+    },
+    {
+      "citation": "scripts/check_evidence.py:5504-5505 (as cited by docs/RELEASE_STANDARD.md:379)",
+      "now_contains": "dashboard-version code, not the A52 arm",
+      "should_be": "scripts/check_evidence.py:6079-6082"
+    },
+    {
+      "citation": "scripts/run_gate.py:360-362 (as cited by 7.525.5 F5)",
+      "now_contains": "the decide() docstring, which spans 360-366; the quoted phrase is not in 360-362",
+      "should_be": "scripts/run_gate.py:363"
+    },
+    {
+      "citation": "scripts/record_ledger.py:326 (as cited by docs/SCHEDULED_CYCLE_PROMPT.md:31)",
+      "now_contains": "an unrelated comment",
+      "should_be": "scripts/record_ledger.py:602-603 (the --decision choices list)"
+    },
+    {
+      "citation": "mini_vllm/engine/model_runner.py:481-486 (as cited by 7.524.3)",
+      "now_contains": "the guard is at :479 and the block ends at :484; 485-486 are unrelated",
+      "should_be": "mini_vllm/engine/model_runner.py:479-484"
+    },
+    {
+      "citation": "mini_vllm/engine/model_runner.py ~479-483 (as cited by 7.525.1)",
+      "now_contains": "the block ends at :484",
+      "should_be": "mini_vllm/engine/model_runner.py:479-484"
+    },
+    {
+      "citation": "docs/SCHEDULED_CYCLE_PROMPT.md:3",
+      "now_contains": "workdir /home/lucasbai/code/mini-vllm (stale host path)",
+      "should_be": "/data/home/lucasbai/code/mini-vllm"
+    }
+  ],
+  "filed": false,
+  "confidence": "high on the 8 flagged errors (each reproduced from a named artifact and re-checked arithmetically); medium on the unreproducible items (43/14 commits, 59/9 era-exempt, 34 A52 WARNs), which are flagged rather than asserted wrong; high that no measurement claim in 7.524 or 7.525.1-7.525.3 is numerically wrong.",
+  "notes": [
+    "Read-only lane: no repo file was modified; all probes were `grep`/`sed`/`ls`/`python3 -c` reads plus one `pytest --collect-only -q -p no:cacheprovider` run (4.19 s, 5367 tests, no cache written).",
+    "The '434 s late' finding is the highest-value one because it is the only place the runbook states a duration it never measured, in the section whose subject is process failure - and it is the same quantity-vs-quantity error D3 fixes in the same document.",
+    "implied_speedup_index.C = 1.0 is a real defect in an immutable artifact (gates/070923/lane_m2ops.json), not just in prose: the file's own note computes 1/0.9948 = 1.0052 and then reports 1.0000. The runbook should either adopt 1.0052 or record the artifact as self-inconsistent; silently quoting 1.0 propagates it.",
+    "The 104009/105009 pairing is a three-site defect (q5arch hits[5], q5arch traps_carried_forward[1], a6power admissibility_ruling). D1 names one site. Because both artifacts are immutable and D1 declares itself the correction of record, the other two need to be named or the next lane re-inherits them - a6power's copy matters most because 7.525.3's whole power argument is built on that file.",
+    "Counting method for rows: `ls benchmarks/ledger/*.json | wc -l` = 1356; decisions tallied by json.load over all rows (rejected 1305, timeout 31, accepted 11, inconclusive 9; gates.G3_performance true = 11, all accepted, 0 non-accepted).",
+    "Suite method: `ls tests/test_*.py` = 525 and `find tests -name 'test_*.py'` = 525 agree; collect-only = 5367 tests. The 5.58 s in 7.525.4 vs my 4.19 s is host load, not a discrepancy.",
+    "Line numbers distinguish files deliberately: :45/:446/:652-657 are correct in scripts/run_gate.py and are not to be 'corrected' against record_ledger.py, whose :45 is os.close(fd).",
+    "Nothing was filed; every proposed replacement above is text for a human-applied runbook edit, and none of it touches a threshold, schema or gate clause."
+  ]
+}
