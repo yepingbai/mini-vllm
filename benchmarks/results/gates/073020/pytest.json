@@ -1,0 +1,21 @@
+{
+  "command": "python -m pytest -q -p no:cacheprovider tests/test_cache_view_scope.py tests/test_linear_layout.py tests/test_sampler_greedy_nonfinite_logits.py",
+  "passed": 21,
+  "failed": 0,
+  "completed": true,
+  "collected": 21,
+  "test_files": 525,
+  "g1_earned": false,
+  "result": "21 passed in 2.39s",
+  "raw": "21 passed in 2.39s",
+  "artifact": "benchmarks/results/gates/073020/pytest.json",
+  "note": "no candidate was built this round, so no suite run was owed and none is claimed. Spot check of three path-relevant test files ran green on the unpatched tree (HEAD ba14dcbc) and is not claimed as G1. The full suite is 5367 tests in 525 files and needs ~1599 s, above the 1250 s G1 ceiling.",
+  "published": {
+    "final_head": "661900b9d28d208ac8fd4c55f857e2a97fd83fc6",
+    "final_tree": "5865b96a5a511a6b0f71714d9d5d85fd3321a477",
+    "refs_containing": [
+      "refs/heads/bench-dev-improved-073020-agent1"
+    ],
+    "contract": "run-tree-sha/1"
+  }
+}

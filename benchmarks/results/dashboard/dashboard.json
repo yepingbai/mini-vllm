@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-19T07:25:38+0800",
+ "generated_at": "2026-12-19T07:45:22+0800",
  "git": {
-  "branch": "bench-dev-improved-070923-agent1",
-  "head_sha": "c1b51059",
-  "head_subject": "bench(065557): arithmetic rejection -- b8 step clock decomposed in situ (99.459 ms, 18 segments); GEMM window is 15% larger than filed at 141.1 GFLOP/s vs a 139.2 ceiling; missing 4.77 ms KV-scatter line; b1 pool re-audited to 0.95 ms vs a 5.02 ms bar; best single mechanism 1.0226; no gate spent"
+  "branch": "bench-dev-improved-073020-agent1",
+  "head_sha": "661900b9",
+  "head_subject": "release: cycle 073020 no_gate -- the 0.199 was the box not the rule (CV tracks loadavg at r=0.842; clears 34/34 quiet vs 4/20 busy); cv-scope is not free; decode step closed at this granularity; 12 errata to 7.525"
  },
  "summary": {
-  "cycles": 1356,
+  "cycles": 1357,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 1.0995477010754384,
@@ -16283,6 +16283,18 @@
    "n": 1356,
    "run_id": "070923",
    "created_at": "2026-12-19T07:25:22+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 1357,
+   "run_id": "073020",
+   "created_at": "2026-12-19T07:43:25+0800",
    "decision": "rejected",
    "perf_index": 1.0,
    "cumulative": 2.8371683108159402,

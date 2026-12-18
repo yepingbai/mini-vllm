@@ -1,0 +1,120 @@
+{
+  "lane": "m2bytes",
+  "question": "Is there any way to cut the bytes or the FLOPs of the lm_head + greedy-sampler path (Qwen3-0.6B, fp32, CPU, B up to 8) that is still bit-exact and still legitimate under the charter, and how much perf_index would each buy against the 4.956 ms (b1) / 8.229 ms (b8) per-3% bar prices?",
+  "answer": "No. The LM head is already a single 622.33 MB pass and at b8 it is compute-bound at the GEMM roof (17.20 ms for 2.489 GFLOP = 144.7 GFLOP/s vs the 139.2 GFLOP/s M=8 sgemm platform, i.e. 104%), so at b8 not one byte of its traffic is purchasable: it streams the 622.33 MB at only 36.2 GB/s, well under the 67-70 GB/s read wall, and the wall it actually hits is FLOPs, which argmax cannot avoid (all 151936 dot products must exist). Everything downstream of the GEMM that a greedy step does not need is tiny: the banned-id copy never fires on the gate path (prepare_bans returns None for ignore_eos=True, min_tokens=0), the NaN scrub is ONE redundant [B,151936] copy = 9.72 MB at b8, and the reshape that un-panels the bmm output is a SECOND = 9.72 MB. Together with the argmax read they are 29.2 MB of logits traffic against 2383.9 MB of step traffic (1.2%). Fusing them away entirely -- the physical maximum, requiring a new nan-aware indexed-max kernel and a panel-layout sampler API -- is worth 19.44 MB = 0.29 ms at the 67 GB/s wall (0.071 ms if the 4.86 MB tensor stays in L3), i.e. index 1.0010, or 3.5% of the b8 bar and 1.2% of the 3% target. That is why the 'drop the nan_to_num copy' lane measured bit-exact but timing-indistinguishable: the saved 9.72 MB is one quarter of one percent of a step and the A/A noise band alone is +/-2-3%. The only bit-exact item with real milliseconds is the pre-existing one, LM-head 4->8 column panels at b1 (622.33 MB at 39 GB/s = 56% of the read wall; 16.47 -> 13.05 ms in situ), and it is already CLOSED_DOORS #5 at index 1.0085-1.0147 < 1.03. Blocking the head row-at-a-time changes nothing at all: the weight is already read exactly once (4 column panels, pure views, 155.58 MB each) and B=8 logits peak RSS is 4.86 MB, so an online argmax accumulator would save peak RSS, not DRAM bytes.",
+  "items": [
+    {
+      "id": "sampler-float-cast",
+      "mechanism": "sampler.py:168 `logits = logits.float()` on a tensor the head already produced as fp32.",
+      "bit_exact": true,
+      "why": "torch's Tensor.float() is Tensor.to(float32), which returns self when the dtype already matches; verified on this box that the result shares storage with the input (data_ptr identical). It is a pure no-op: no allocation, no pass, no value change.",
+      "bytes_saved_per_step": 0,
+      "flop_saved_per_step": 0,
+      "implied_index": 1.0,
+      "verdict": "no_change"
+    },
+    {
+      "id": "sampler-nan-to-num-copy",
+      "mechanism": "sampler.py:204 `torch.nan_to_num(logits, nan=-inf, posinf=+inf, neginf=-inf)` is out-of-place, so it allocates a second [B,151936] fp32 buffer and makes a full read+write pass before `logits.max(dim=-1)` at :218 reads the result again.",
+      "bit_exact": true,
+      "why": "For every all-finite row nan_to_num(nan=-inf, posinf=+inf, neginf=-inf) is an exact identity (verified bitwise on random data); the +-inf pass-throughs are what keep it from resurrecting a -inf ban or robbing +inf of its rank, and the scrub is semantically REQUIRED because torch.max propagates NaN (verified: a row [1, nan, 3, 2] returns value nan, index 1), while after scrubbing the same row returns -inf/0 and the :219 isneginf guard turns it into the fail-closed _first_admissible_token. Deleting the copy without a fused replacement is what the earlier lane did; deleting it AND keeping the semantics needs the fusion in item sampler-single-pass-scrub-argmax.",
+      "bytes_saved_per_step": 9723904,
+      "flop_saved_per_step": 0,
+      "implied_index": 1.0005,
+      "verdict": "short_of_bar"
+    },
+    {
+      "id": "sampler-ban-index-put-copy",
+      "mechanism": "sampler.py:180 `logits = logits.index_put((ban_rows, ban_ids), -inf)` is out-of-place (documented as such because logits may be a view of the persistent CUDA-graph output buffer), so it too copies the whole [B,151936] tensor for a handful of elements.",
+      "bit_exact": true,
+      "why": "On the frozen gate path this never executes: benchmarks/bench_gate.py runs temperature=0.0, ignore_eos=True, min_tokens=0, and ModelRunner.prepare_bans returns (None, None) when no row is inside its min_tokens window -- the task's 4.956/8.229 ms bar prices are quoted on that path, so this item is worth exactly 0 there. When it does fire (a real request with min_tokens>0 or stop_token_ids), an in-place index_put is value-identical because the decode logits are a freshly allocated bmm+reshape result, not a graph buffer; but that is a contract change (the comment is explicit) for a 9.72 MB saving at b8 = 0.41% of step bytes.",
+      "bytes_saved_per_step": 9723904,
+      "flop_saved_per_step": 0,
+      "implied_index": 1.0005,
+      "verdict": "short_of_bar"
+    },
+    {
+      "id": "sampler-single-pass-scrub-argmax",
+      "mechanism": "Serve the NaN/inf scrub and the argmax from one read of the logits (or from the GEMM epilogue) instead of read-scrub-write then read-max.",
+      "bit_exact": true,
+      "why": "Bit-exactness is achievable in principle -- the scrubbed row maximum is exactly max over the row with NaN treated as -inf -- but it is NOT expressible with any existing torch reduction: torch.max has no nan-aware-with-index form (fmax/nanmax return values, not the first-occurrence index), and the merge you would write must keep the first-maximal-index rule that makes argmax match :218's max(dim=-1). So it needs a new C++ kernel, which the charter's zero-new-dependency and single-variable rules make a separate, larger proposal. And the prize is 2x the logits tensor: 9.72 MB at b8 (the pass it removes) or 19.44 MB if fused all the way into the head output; the ceiling is index 1.0010.",
+      "bytes_saved_per_step": 19448064,
+      "flop_saved_per_step": 0,
+      "implied_index": 1.001,
+      "verdict": "short_of_bar"
+    },
+    {
+      "id": "head-panel-unpermute-copy",
+      "mechanism": "NEW by code reading: linear.py:116-119 runs torch.bmm on [n_panels, rows, panels] then `out.transpose(0,1).reshape(rows, out_features)`. The transpose view is non-contiguous (verified strides (panels, rows*panels, 1)), so the reshape materialises a THIRD full [B,151936] buffer -- at b8 that is another 4.86 MB read + 4.86 MB write = 9.72 MB on top of the bmm's own 4.86 MB write. The head therefore touches its logits 29.2 MB per step (write 4.86 + permute 9.72 + nan_to_num 9.72 + max read 4.86) and keeps three 4.86 MB buffers alive.",
+      "bit_exact": true,
+      "why": "The permutation preserves column order (verified element-by-element: reshaped[row, c*panels+p] == bmm_out[c, row, p]) and every value is the same fp32 bit pattern; it is pure layout. It can be removed bit-exactly two ways: (a) let the sampler consume the panel layout and merge per-panel maxima in panel order with a strict > so the first-maximal-index rule survives, or (b) have the GEMM write each panel straight into a slice of the final contiguous buffer (needs a non-contiguous bmm out, which ATen does not provide -- so (a) is the real route). Neither adds DRAM bytes to the head, which is read exactly once either way.",
+      "bytes_saved_per_step": 9723904,
+      "flop_saved_per_step": 0,
+      "implied_index": 1.0005,
+      "verdict": "short_of_bar"
+    },
+    {
+      "id": "head-blocked-online-argmax",
+      "mechanism": "Block the lm_head over output-feature tiles and carry an online (value, index) accumulator per row, so the [B,151936] logits are never fully materialised.",
+      "bit_exact": true,
+      "why": "Bit-exact (same panel dot products, same first-index tie rule) and it does reduce peak RSS from 3 x 4.86 MB to ~4.86 MB + B int64s, but it changes NOTHING about DRAM traffic: the 622.33 MB of weights is already read exactly once, tile by tile, by the existing 4-panel bmm (each panel is a 155.58 MB contiguous view, streamed once, no re-read), and the logits bytes it saves (4.86 MB write + 14.58 MB sampler traffic at b8) were never a bandwidth problem -- 4.86 MB is L3-resident on this host. Peak RSS is not a constraint here (the 622.33 MB head + 2.38 GB/step stream dominate). Price of blocking = 0 ms; of the bytes it could in principle save = 0.29 ms at the 67 GB/s wall.",
+      "bytes_saved_per_step": 0,
+      "flop_saved_per_step": 0,
+      "implied_index": 1.0,
+      "verdict": "no_change"
+    },
+    {
+      "id": "head-panel-4-to-8-b1",
+      "mechanism": "linear.py:47 sets _BMM_PANELS_LARGE = 4 for any weight >= 64e6 elements, which is the head. At b1 the head is 0.311 GFLOP in 16.47 ms = 18.9 GFLOP/s and 622.33 MB in 16.47 ms = 37.8 GB/s = 56% of the 67-70 GB/s read wall: it is neither at the compute roof nor at the byte wall, purely because 4 panels do not saturate the pool with only one row. 8 panels measure 9.23-9.63 ms at 65-67 GB/s = 97-100% of the read wall.",
+      "bit_exact": true,
+      "why": "Only the number of panels changes; each logit is still the same K-ordered dot product over the same 1024 fp32 weights, and 8/16/32 panels are recorded as exact (64/128 panels lose exactness, maxdiff 7.15e-07, because the K order changes). Verified in the archive as bit-exact at 8 panels.",
+      "bytes_saved_per_step": 0,
+      "flop_saved_per_step": 0,
+      "implied_index": 1.0147,
+      "verdict": "short_of_bar"
+    },
+    {
+      "id": "head-trim-unreachable-tail",
+      "mechanism": "Qwen3-0.6B's table has 151936 rows while the tokenizer names 151669 ids; the sampler masks ids >= vocab_size on the temperature>0 branch (sampler.py:241). One could shrink the head GEMM to 151669 rows.",
+      "bit_exact": false,
+      "why": "Fails: the greedy branch returns at :228 BEFORE that mask, so a tail id is a legal greedy output today (it just decodes to ''). Dropping 267 rows would change the argmax whenever a tail id wins, i.e. it is a semantics change, not a layout change. And it is not even worth arguing: 267 x 1024 x 4 = 1.094 MB = 0.176% of the head = 0.05% of step bytes = 0.016 ms.",
+      "bytes_saved_per_step": 1093632,
+      "flop_saved_per_step": 0,
+      "implied_index": 1.0001,
+      "verdict": "not_bit_exact"
+    },
+    {
+      "id": "head-bf16-weights",
+      "mechanism": "Store/stream the [151936,1024] head in bf16 or fp16: 311.2 MB instead of 622.3 MB, i.e. 311.2 MB = 13.1% of the 2.3839 GB step.",
+      "bit_exact": false,
+      "why": "Fails hard: rounding the weights changes every dot product, hence the argmax and the golden tokens (the only measured layout variant that kept exactness was 8/16/32 panels at maxdiff 0.0; 64/128 panels at maxdiff 7.15e-07 already lose it). Also disqualified on eligibility by RELEASE_STANDARD section 3.3 -- low precision is a separate gate proposal, not a re-measurement. Priced only to show the ceiling of the temptation: 311.2 MB at 67 GB/s = 4.64 ms, index 1.0165 at b8.",
+      "bytes_saved_per_step": 311164928,
+      "flop_saved_per_step": 0,
+      "implied_index": 1.0165,
+      "verdict": "not_bit_exact"
+    },
+    {
+      "id": "head-weight-single-pass-verification",
+      "mechanism": "Verify the premise 'the weight matrix is read exactly once per step, already at the roof': trace every reader of the 622.33 MB per decode step.",
+      "bit_exact": true,
+      "why": "Confirmed, and this is the conclusion rather than an optimisation. (a) embed_head.py:72 calls _linear once; _panel_plan returns a pure view [4,1024,37984] (no copy, no extra memory) and torch.bmm streams each 155.58 MB panel exactly once -> 622.33 MB. (b) The tied embedding (qwen3.py:169-170) reads only B rows, 8 x 4096 B = 32 KB at b8, so tying costs nothing per step. (c) No second reader exists: nothing else touches lm_head.weight, and the decode path is eager (platform.compile_enabled() is False on CPU), so there is no duplicated graph. (d) At b8 the head is 17.20 ms / 2.489 GFLOP = 144.7 GFLOP/s against the 139.2 GFLOP/s M=8 sgemm platform = at/above the roof, and only 36.2 GB/s of a 67-70 GB/s wall: it is FLOP-bound, so cutting bytes cannot pay, and cutting FLOPs is impossible for an exact argmax over 151936 logits.",
+      "bytes_saved_per_step": 0,
+      "flop_saved_per_step": 0,
+      "implied_index": 1.0,
+      "verdict": "no_change"
+    }
+  ],
+  "best_item": "head-panel-4-to-8-b1",
+  "filed": false,
+  "filed_reason": "Read-only lane (no writes outside /tmp/m2bytes), and there is nothing new to file: the only bit-exact item that buys real milliseconds is already registered in docs/CLOSED_DOORS.md #5 with a measured ceiling of index 1.0085-1.0147 (< 1.03, three measurements, including a true interleaved A/B at B/A = 1.1963), and every sampler-side bit-exact item I can construct tops out at 19.44 MB = 0.29 ms per b8 step = index 1.0010, which is 3.5% of the 8.23 ms b8 bar and inside the +/-2-3% A/A noise band. Under the charter's single-variable and no-approximation rules there is no proposal here that could clear 1.03.",
+  "confidence": "high on the arithmetic and on the b8 conclusion (the head at 104% of the GEMM roof is an in-situ measurement, 071007); medium on the exact b1 panel ceiling because the 3.42 ms delta is load-dependent (11.27 -> 9.23 ms at loadavg 3.8, 11.63 -> 9.63 at loadavg 2.3-2.7) and CLOSED_DOORS #5 explicitly forbids splicing those load points.",
+  "notes": [
+    "Bar-price algebra, verified exactly: index = (1 - delta/T)^(-1/3) with T = 58.4 ms (b1) / 97.0 ms (b8); the bar is T*(1 - 1.03^-3) = T*0.084858 = 4.955 ms / 8.231 ms. Reproducing the archive from the other direction: 2.0 and 3.42 ms on the 79.74 ms step where CLOSED_DOORS #5 measured them give index 1.0085 and 1.0147, exactly the recorded pair.",
+    "Byte ledger at b8 per step: head weight 622.33 MB (read once) + activation 0.033 MB + bmm out 4.862 MB + permute copy 9.724 MB + nan_to_num copy 9.724 MB + argmax read 4.862 MB = 651.5 MB, of which 19.448 MB (3.0%) is removable in principle and 0 MB is removable for free. Step total 2383.9 MB, so the whole removable logits path is 0.82% of step traffic. At b1 the same tensor is 0.608 MB and the removable path is 2.43 MB = 0.10% of traffic.",
+    "Why the earlier lane saw 'bit-exact but timing-indistinguishable': 9.72 MB at the 67 GB/s DRAM wall is 0.145 ms and at 273 GB/s L3 speed it is 0.036 ms; the b1 sampler measured in situ is 0.357 ms TOTAL of which 0.217 ms is the unavoidable argmax (110009/122800), so the deletable remainder is 0.140 ms of a 58.4 ms step = index 1.0008, i.e. 2.8% of the b1 bar. Deleting the ENTIRE 0.504 ms post-head tail is index 1.0029. The A/A null distribution on this host swings 0.97-1.03 by itself, so a 0.14-0.29 ms effect cannot be resolved, let alone clear a bar.",
+    "Reconciliation of the '141 GFLOP/s vs 139 roof' anchor: the GEMMs are at 133.3 GFLOP/s (linear 129.7, head 144.7) = 93-104% of the 139.2 platform, but the full b8 step is 9.535 GFLOP / 101.3 ms = 94.1 GFLOP/s because 29.3% of the step is non-GEMM (attention 13.19 + RMSNorm 6.63 + RoPE 3.53 + SiLU 1.97 + other 4.4 ms). So the step is arithmetic-saturating in its GEMM part and bandwidth-bound in its elementwise part; either way the lm_head's 622.33 MB is not the movable quantity.",
+    "One number worth restating because it kills the whole family of ideas: head bytes are 26.31% of step bytes and head FLOPs are 26.11% of step FLOPs, so the head's arithmetic intensity (3.97 FLOP/byte at b8) is exactly the model average (4.00). It is not a byte outlier and never was -- it is the same shape of problem as the other 28 layers, so there is no special-case win inside it.",
+    "Dead ends priced and recorded so they are not re-proposed: (1) any dtype narrowing of the head (bf16 = 13.1% of step bytes, index 1.0165 at b8) is not bit-exact and is barred by RELEASE_STANDARD section 3.3; (2) trimming the 267 unreachable tail rows is 1.09 MB and changes greedy output because the greedy branch never applies the vocab_size mask (sampler.py returns at :228 before the :241 mask); (3) top-k/top-p/softmax/sort costs (which would be 8-10 more full-tensor passes plus an O(V log V) sort) are already skipped by the all-greedy early return at :227-228, so there is nothing to save on the frozen gate path even though a temperature>0 batch pays them.",
+    "This audit used no timing and no model load: arithmetic from the frozen geometry (vocab 151936, hidden 1024), code reading of embed_head.py / linear.py / sampler.py / model_runner.py, one 2-second single-threaded torch call to verify the four mechanical facts (float() is a no-op; the panel reshape is a real copy with column order preserved; nan_to_num allocates and is a bitwise identity on finite input; max propagates NaN and returns its first index), and the archived paired measurements in docs/CLOSED_DOORS.md #5, #11, #15, #16 and docs/ANALYSIS_STEP_PROFILE_2026.md."
+  ]
+}
