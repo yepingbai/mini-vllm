@@ -4,7 +4,7 @@
  "errors": 0,
  "skipped": 0,
  "xfailed": 1,
- "baseline": 5367,
+ "baseline": 5366,
  "raw": "5369 passed, 1 xfailed, 1 warning in 1459.30s (0:24:19)",
  "command": "python -m pytest tests/ -q -p no:cacheprovider",
  "new_tests": [
@@ -12,5 +12,13 @@
   "tests/test_check_evidence_measurement_only_base_ancestry.py::test_base_outside_the_anchor_history_is_refused",
   "tests/test_check_evidence_measurement_only_base_ancestry.py::test_the_same_row_with_its_own_base_is_still_refused_for_moving_the_harness"
  ],
- "note": "5367 collected on base 48e52235 (prerelease tip) + 3 new = 5370. The new tests fail on the base production file (1 failed, 2 passed with scripts/check_evidence.py reverted to its base content) and pass here; no existing assertion changed. Whole suite run on the landed commit 428146b9 before any gate artifact or ledger row existed."
+ "note": "baseline is the passed count on base 48e52235 (prerelease tip), 5366 (+1 xfailed = 5367 collected); + 3 new tests = 5369 passed (+1 xfailed = 5370 collected). The new tests fail on the base production file (1 failed, 2 passed with scripts/check_evidence.py reverted to its base content) and pass here; no existing assertion changed. Whole suite run on the landed commit 428146b9 before any gate artifact or ledger row existed.",
+ "published": {
+  "final_head": "d57b222f64d0b09c5344dc7d140fa2ee44d6964d",
+  "final_tree": "79e55f87c313d288f4af9cdc2ff5b80cc6bfc7f0",
+  "refs_containing": [
+   "refs/heads/bench-dev-improved-072429-agent1"
+  ],
+  "contract": "run-tree-sha/1"
+ }
 }

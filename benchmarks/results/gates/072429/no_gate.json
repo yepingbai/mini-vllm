@@ -16,7 +16,7 @@
  "perf_index": 1.0,
  "b8_tok_s": 78.7643590802359,
  "b8_basis": "not re-measured. 78.7643590802359 is v011's decode_b8 candidate (101.5688 ms/step), the frozen baseline every row since has been read against. This round's only production edit is scripts/check_evidence.py, an archive scanner: nothing under mini_vllm/ mentions it (grep = 0 hits), benchmarks/bench_gate.py never mentions it (grep = 0 hits), and scripts/run_gate.py reaches it only at :228, after the measurement, to read the previous round's no_gate sentinel. No engine, kernel, scheduler, sampler, allocator or tokenizer bytecode moved, so a gate run would measure the base tree against itself.",
- "one_variable": "The ancestry precondition in A319 and nothing else: check_measurement_only_declaration asks `git merge-base --is-ancestor base anchor` before it diffs base..anchor over GATE_TIMED_ROOTS, and reports a non-ancestor as A319-measurement-only-unverifiable instead of letting an empty diff stand for confinement. The diff itself, GATE_TIMED_ROOTS, MEASUREMENT_ONLY_FILES, the declared-list comparison, the produced perf_index of every archived row and every timed code path are held fixed.",
+ "one_variable": "The ancestry precondition in A319 and nothing else: check_measurement_only_declaration asks `git merge-base --is-ancestor base anchor` before it diffs, and reports a non-ancestor as A319-measurement-only-unverifiable instead of an empty timed-set diff. The diff itself, the GATE_TIMED_ROOTS set, MEASUREMENT_ONLY_FILES, the declared-list comparison, the produced perf_index of every archived row and every timed code path are held fixed.",
  "reason": "no_gate: archive-scanner correctness repair, zero tok/s. A319 derived the measurement-only credential from `git diff base_sha anchor` over GATE_TIMED_ROOTS without ever asking whether base_sha is on the anchor's history, so a row whose own cycle moved the harness could cite a side-branch commit whose timed-set tree matches the anchor, read the empty diff that unrelated-but-identical trees produce, and be accepted -- the one answer the arm cannot distinguish from a gate path that never moved. The sibling _coverage_diff already refuses this shape; A319 now asks the same question and reuses the unverifiable code it already emits for a base git cannot resolve. Red first on the base production file the new module is 1 failed / 2 passed (the forged row is ACCEPTED with no finding at all), mutants m1 guard removed 1 failed / 2 passed, m2 ancestry direction reversed 2 failed / 1 passed, m3 wrong rule code 1 failed / 2 passed, landed tree 3 passed and 19 passed beside the A319 module it sits in. Calibrated over the archive, whose single measurement-only row (gates/060754) cites a genuine ancestor, so no archived verdict changes.",
  "failure_reasons": [],
  "timed_path_untouched": true,
@@ -49,7 +49,7 @@
  },
  "test_suite": {
   "artifact": "benchmarks/results/gates/072429/pytest.json",
-  "baseline": 5367,
+  "baseline": 5366,
   "passed": 5369,
   "failed": 0,
   "errors": 0,
@@ -57,7 +57,7 @@
   "xfailed": 1,
   "delta": 3,
   "raw": "5369 passed, 1 xfailed, 1 warning in 1459.30s (0:24:19)",
-  "note": "full suite on bench-dev-improved-072429-agent1 at 428146b9, taken before any gate artifact or ledger row existed (no_gate.json cites benchmarks/ledger/072429.json and pytest.json, so A6/A7 cannot see the tree green until both are written; writing them needs these numbers -- the suite goes first, the records after). The delta over the base tree is exactly the 3 new tests in tests/test_check_evidence_measurement_only_base_ancestry.py, which fail on the base production file (1 failed, 2 passed) and pass here."
+  "note": "full suite on bench-dev-improved-072429-agent1 at 428146b9, taken before any gate artifact or ledger row existed (no_gate.json cites benchmarks/ledger/072429.json and pytest.json, so A6/A7 cannot see the tree green until both are written; writing them needs these numbers -- the suite goes first, the records after). `baseline` is the passed count on the base tree, 5366 (+1 xfailed = 5367 collected); the delta is exactly the 3 new tests in tests/test_check_evidence_measurement_only_base_ancestry.py, so 5366 + 3 = 5369 passed (+1 xfailed = 5370 collected). The new tests fail on the base production file (1 failed, 2 passed) and pass here."
  },
  "proposals": {
   "filed": [

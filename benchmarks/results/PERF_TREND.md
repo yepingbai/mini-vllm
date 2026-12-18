@@ -7,7 +7,7 @@
 
 - 最近 accepted：`033005`，perf_index **1.100**
 - 累计 accepted 倍数（几何链乘，非端到端）：**2.837×**——11 版逐轮同轮 ABBA 比值连乘，非端到端 A/B；端点实测 2.01×（95% CI 1.90–2.11，gates/204001）
-- accepted / 总轮次：**11 / 1334**
+- accepted / 总轮次：**11 / 1335**
 - 最新 B1：**15.94 tok/s**；B8：**78.76 tok/s**；prefill512 TTFT：**902 ms**
 
 ## perf_index 曲线
@@ -1431,6 +1431,7 @@ TL 批的是 `lane7-030321-row-dependent-decode-panel-count`：把 `mini_vllm/la
 | 1332 | `004012` | 2026-12-18T01:12:57 | rejected | 1.000 | — → — | — → — | — → — | None/None | TL approved 004012-p8 and rejected the other seven: whether a later publish of the same run id may withdraw the publisher-owned exemptions an earlier publish of that run declared. scripts/prelease_publish.py only; no timed bytecode. |
 | 1333 | `013036` | 2026-12-18T02:10:05 | rejected | 1.000 | — → — | — → — | — → — | None/None | TL approved 013036-r8 and rejected the other seven: whether the version catalogue versions/index.json is published by an in-place truncating write or atomically through a same-directory staging name that is renamed over the old file. scripts/version_snapshot.py only, plus its new test module; no timed bytecode. |
 | 1334 | `023039` | 2026-12-18T04:11:41 | rejected | 1.000 | — → — | — → — | — → — | None/None | batch-shape correctness certificate: the 12/12 was batch-1 while the b8 limb is timed on the 8-way dense mirror; adds an 8-lane batch-1 reference vs one batch-8 probe with a fail-closed mirror liveness witness. Instrumentation only: bench_gate.py:161 times a bare engine.step() and run_gate.py:767-792 runs the certificate in a separate process after decide(), so the timed path is byte-identical -> parity round, no gate run, perf_index=1.0. |
+| 1335 | `072429` | 2026-12-18T08:07:50 | rejected | 1.000 | — → — | — → — | — → — | None/None | no_gate: A319 derived the measurement-only credential from a bare git diff and never asked whether base_sha is on the anchor's history, so an unrelated side-branch base whose timed-set tree matches the anchor yields an empty harness diff and a silent pass; the arm now requires ancestry and reuses A319-measurement-only-unverifiable. Archive census: 1226 gate dirs, 1 declaration, its base a genuine ancestor, 0 verdicts changed. |
 
 ## 读图规则
 

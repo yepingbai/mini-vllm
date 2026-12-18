@@ -47650,3 +47650,100 @@ certificate_batch12 + red_first_batch12 + no_gate + pytest）、`benchmarks/ledg
 记录提交（`482e6c20`）之后，在**最终树上**复跑上一趟红的两个归档模块：
 `66 passed in 1202.87s (0:20:02)`——`A6/A7` 的三条错误随 `pytest.json` 与 ledger 行一起消失，
 归档与记录自洽这件事从推断变成实测。
+
+### 7.504 072429：测量豁免的左端不在锚点的历史上，就不算豁免
+
+本轮八条车道里最贵的性能变量是 1.0279，仍然够不到 1.03，也够不到 4 轮 MDE 1.0423；
+被批准的是 r8——它**不碰任何计时代码**，只给 A319 的「测量豁免」补上一条前置条件：
+`base_sha` 必须在自己那张行的锚点历史上。`perf_index` 因此钉在 parity 1.0，**不是**「测到了持平」。
+
+| 车道 | 上界 | 说明 |
+| --- | --- | --- |
+| r1 调度/批处理 | 1.000959 | 门禁几何下**没有一次调度决策会执行**（`run_gate.py:475` 强制 `--no-prefix-cache`；8 条请求在第 1 步前全部准入），合法质量折起来 1.000959，连非法包络（删掉整条非 transformer 主机尾）也只有 1.004617 |
+| r2 注意力/KV | 1.0279 | 本轮最大数字。paged gather 是真的（隔离 2.475 ms/步、归一 5.03 ms/步），但 1260/1344 的回落比例属于 `enable_prefix_caching=True`——门禁把前缀缓存关掉了；门禁合法的那条 gather 上界早已实测并关闭在 ~1.028 |
+| r3 GEMM/linear | 1.0137 | 1.14 ms 的 reshape 拷贝 + 2.2 ms 的 panel 余量；panel 半边是 CLOSED_DOORS #5/#6（8/16 是最后一个 bit-exact 宽度，rows==1 已是 8 线程饱和，b8 的 33–35 GB/s 是 M=8 sgemm 效率），拷贝半边是 115006 已计价的那笔 |
+| r4 内存/主机 | 1.0229 | 0.09 主机 + 0.30 采样 + 2.2 Python = 2.59 ms/步 → r_b8 1.026、r_b1 1.0426。是**三个各自已关闭的杠杆的并集**（主机尾、采样器洗刷 1.002675、逐步 Python），即三个变量 + 一个乐观上界 |
+| r5 token/采样 | 1.000155 | 分词器/反分词器**根本不在门禁路径上**（`bench_gate.py` 直接驱动 `LLMEngine.generate()` 读 token id），只剩已关闭的采样器残量 |
+| r6 方法学 | 无新缺陷 | 四条独立复算从 `raw.json` 逐位重算出 `perf_index`；prefill 每侧采样 8 次而不是 1 次、两肢共用同一个 `--threads`、`max_new` 16/16/1。67 份 `raw.json` 里 7 个 CV>8% 的格子全在被不计分的那把键上——即旧债 |
+| r7 正确性/钉 | 无新缺陷 | mirror-witness 那条缺陷仍然真，但它的目标 `benchmarks/accuracy_lanes.py` 不在这棵树上（023039 的 `cc990639` 不是祖先），其余已关的守卫在各自夹具上仍然会咬 |
+| r8 发布工具 | 1.0（parity） | **本轮被批准的单变量**：A319 的测量豁免要问 `base_sha` 在不在锚点历史上 |
+
+#### 7.504.1 被批准的那个变量：`git diff A B` 对两段无关历史也会回答
+
+A319（`check_measurement_only_declaration`）的证书是一句话：这张行**没有动门禁执行的任何文件**。
+它把这句话换成一问：`base_sha..anchor` 在 `GATE_TIMED_ROOTS` 上动没动东西（`:25171`）。
+问题在于 `git diff A B` 对对象库里的**任意**两个 commit 都肯回答：两段毫无关系的历史，
+只要两棵树在计时的四个根上恰好一样，答案就是**空集**——而这正是「门禁路径没动」唯一无法
+与之区分的那种读数。于是自身的周期确实改了 `scripts/run_gate.py`（判决器本身）的行，
+可以把 `base_sha` 指向某个侧枝 commit（树在计时根上与锚点一致），换来一张干净的证书。
+
+旁证就在同一个文件里：`_coverage_diff`（`:20157`）早就给它的 diff 加了
+`git merge-base --is-ancestor base anchor`，非祖先一律当「问题本身不成立」而不是「没有变化」。
+A319 现在问同一个问题，并复用它在「base 连解析都解析不出来」时已经在用的
+`A319-measurement-only-unverifiable`；措辞里写清左端不在锚点历史上，而**不是**冒充
+`harness-moved`——两者的补救不同。
+
+红先是**行为**，不是「新测试自己能过」：
+
+```
+base 生产文件（裸 diff）     : 1 failed, 2 passed   ← 伪造 base 的行被**接受**，rep == []
+m1 去掉前置条件              : 1 failed, 2 passed
+m2 ancestry 方向取反         : 2 failed, 1 passed   ← 两条诚实 base 的控制都翻，只有伪造那条活
+m3 守卫对但规则码写错        : 1 failed, 2 passed
+landed（本模块）             : 3 passed
+landed（本模块 + A319 原模块）: 19 passed           ← 既有断言一条没改
+```
+
+测试把攻击摆在**最有利的形状**上，并把缺陷本身钉成一条关于 git 的事实而不是关于补丁的断言：
+`forged` 是真 commit、不是锚点的祖先、四个 `GATE_TIMED_ROOTS` 的树与锚点逐字节相同，
+而诚实 `base..anchor` 的 diff **确实**列出 `scripts/run_gate.py`；所以同一张行形状，
+伪造 base 拿到空哈希、诚实 base 拿到 `harness-moved`，守卫只拒绝前者。
+
+#### 7.504.2 校准：证书是**不成立**，不是**被不成立地用**
+
+扫描树上每一份 `benchmarks/results/gates/*/no_gate.json`：**1226** 个门禁目录，
+带 `measurement_only_change` 的只有 **1** 行——`gates/060754`，它的
+`base_sha = cd1e0dfe3b` 是它的锚点 `7b388d4d` 的**真祖先**。所以这条前置条件在归档上
+零命中、不改任何一条历史判决；新增的拒绝只有正控（伪造 base）会触发。
+也就是说：这张证书此前是**逻辑上不成立**，而不是被谁钻了空子。
+
+#### 7.504.3 收尾数字（可复核）
+
+```
+python -m pytest -q -p no:cacheprovider
+  -> 5369 passed, 1 xfailed, 1 warning in 1459.30s (0:24:19)   exit 0
+     基线树 48e52235 是 5366 passed + 1 xfailed（收集 5367）：本轮新增一个测试模块（3 条测试），
+     5366 + 3 = 5369 passed（收集 5370），因此 README 那处计数要改（526 个 test_*.py / 5,370 用例）
+scripts/record_ledger.py --comparison benchmarks/results/gates/072429/no_gate.json
+  -> benchmarks/ledger/072429.json   kind=no_gate  decision=rejected  perf_index=1.0  gates.G1_tests=true
+scripts/prelease_publish.py --run-id 072429
+  -> 第 1335 行  072429  rejected  perf_index 1.0000  072429-r8   （versions 仍 11 个，本轮不冻结新版本）
+scripts/check_evidence.py
+  -> ERRORS: 0 (0 baselined, 0 new); WARNINGS: 594   RESULT: PASS
+```
+
+首跑在**这张行自己身上**打了两条 advisory，都在产物提交前就地改掉、复跑清零（596 → 594）：
+`A48-suite-delta`——`test_suite.baseline` 原先写的是基线树的**收集**数 5367，而检查器拿它跟
+**通过**数 5369 相减，`5369-5367=2` 与 `delta 3` 不符；归档里的既有口径是 `passed`
+（060531 那行 5366 → 5371 差 5），改成 5366 之后 `5366+3=5369` 才算得通，
+`pytest.json` 的 `baseline` 与 `note` 一并改成同一口径并写清「+1 xfailed 才是收集数」。
+`A169-gate-dir-copy-pairing`——`no_gate.json` 与 `proposals_decision.json` 各存一份
+`one_variable` 的散文副本，两处措辞漂了几个词，按 TL 转录那份逐字覆盖。两条都不改判决、
+不改 `perf_index`，但一行自己算不平、一个目录自述两个版本，就没资格当证据。
+
+**跑套件时门禁目录不在树里**：本轮先跑全量套件（此时 `benchmarks/results/gates/072429/` 暂存在树外），
+再用这一趟的数字写 `pytest.json`、记行。顺序反过来是死循环——`A6/A7` 要求记录里 cited 的
+`benchmarks/ledger/072429.json` 与 `pytest.json` 都在树上，而这两份东西又只能由一趟绿的套件来写。
+提交之后在**最终归档树**上复跑两个归档模块，把这条闭环钉住（见下）。
+
+#### 7.504.4 归档侧（`prerelease`）：源代码与测试都跟过来，README 计数一起改
+
+和 060531 那种「补丁留分支」的轮次不同，这一轮的改动**全部**在归档树上：A319 的守卫、
+新测试模块、14 个门禁产物、`benchmarks/ledger/072429.json`、发布器重写的 9 个 publisher-owned
+路径、README 的计数与这一节。没有一份产物只活在分支上。
+
+README 那处计数从 525 个 `test_*.py` / 5,367 用例改成 526 / 5,370——这是**本树**的真话，
+也是它和前几轮的区别：023039 的新测试留在自己的分支上，所以那轮 README 不改；
+本轮的新测试就在这棵树上，计数必须跟着走。
+
+（060531 那条分支上也有一节 7.504。那条分支被否决、从未合入，归档树上的 7.504 是本轮。）
