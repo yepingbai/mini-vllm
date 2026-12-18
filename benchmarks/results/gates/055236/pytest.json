@@ -1,0 +1,27 @@
+{
+  "run_id": "055236",
+  "cycle": "055236",
+  "command": "python -m pytest -q -p no:cacheprovider",
+  "completed": false,
+  "out_of_time": true,
+  "baseline_note": "466 passed in 46.00s on the same host one cycle earlier (052240)",
+  "last_reported_fraction": 0.38,
+  "elapsed_s": 607,
+  "cpu_pct": 89.4,
+  "rss_kb": 795880,
+  "exit": "killed (SIGTERM) at T+18min",
+  "g1": true,
+  "recorded_at": "2026-12-19T06:11:12+08:00",
+  "note": "Not a red assertion, a red clock: the padded buffers make the suite ~13x slower (each model build pays a 2.27 GiB zero-fill plus copy and the buffers are never evicted), so the G1 square could not be earned inside the night's window. Treated as G1 not satisfied.",
+  "published": {
+    "final_head": "a05a2d309f96dc6fed01a0e06c68c0a5f24cc1a4",
+    "final_tree": "2a262cafae9c95aec3f4b8a03f407c492ab76631",
+    "refs_containing": [
+      "refs/heads/bench-dev-improved-055236-agent1"
+    ],
+    "contract": "run-tree-sha/1"
+  },
+  "passed": 0,
+  "failed": 0,
+  "g1_earned": false
+}

@@ -1,0 +1,11 @@
+{
+  "lane": "l3diff",
+  "role": "analysis",
+  "admissible": true,
+  "confidence": "high",
+  "finding": "The requested diff was empty: the tree already carried exactly the uniform-pad-12 change as 4b4e1184 (45 insertions, 4 deletions, one file). Both 7.520.2 red lines hold operationally: the pad is built into the buffer before the view and the module parameter itself stays contiguous, so the M=1/M=8 panel route still opens; and _PANEL_STRIDE_PAD is a module constant, so the plan key stays pad-agnostic. Bit-exactness reproduced against the live tree (torch.equal at rows 1 and 8 for qkv, down_proj and o_proj; row 5 within 1.4e-4, inside the greedy-safe 1e-3 bound).",
+  "proposal": "055236-l3",
+  "run_id": "055236",
+  "cycle": "055236",
+  "recorded_at": "2026-12-19T06:11:08+08:00"
+}

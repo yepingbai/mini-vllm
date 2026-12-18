@@ -1,0 +1,11 @@
+{
+  "lane": "l4plan",
+  "role": "analysis",
+  "admissible": false,
+  "confidence": "high",
+  "finding": "The padded copy is a snapshot of the weight, and nothing in the shipped design makes it follow a rewrite: weight_loader writes through param.data, which does not bump the version counter (measured: version stays 0 across param.data.copy_), and the plan cache holds the padded view rather than the live storage. Consequences the lane flagged as blocking: the added pad is only 22.7 MiB (496,000 rows x 12 x 4 B = 1.0% of weight bytes) but the copy is a second full 2.27 GiB resident set pinned by the plan cache's weight reference; a recycled data_ptr can hand back another matrix's rows; and the tied LM head makes padding the head either break the tie or pad the embedding table.",
+  "proposal": "055236-l4",
+  "run_id": "055236",
+  "cycle": "055236",
+  "recorded_at": "2026-12-19T06:11:08+08:00"
+}

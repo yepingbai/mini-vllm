@@ -1,0 +1,35 @@
+{
+  "run_id": "055236",
+  "cycle": "055236",
+  "agent": "agent1",
+  "dispatched": 8,
+  "submitted": 8,
+  "filed": 3,
+  "approved": null,
+  "base_sha": "139a9e5b34c208705a52f7722524d1740cd2d874",
+  "branch": "bench-dev-improved-055236-agent1",
+  "recorded_at": "2026-12-19T06:11:08+08:00",
+  "lane_ids": [
+    "055236-l1",
+    "055236-l2",
+    "055236-l3",
+    "055236-l4",
+    "055236-l5",
+    "055236-l6",
+    "055236-l7",
+    "055236-l8"
+  ],
+  "filed_ids": [
+    "055236-l3",
+    "055236-l6",
+    "055236-l8"
+  ],
+  "rejected_ids": [
+    "055236-l1",
+    "055236-l2",
+    "055236-l4",
+    "055236-l5",
+    "055236-l7"
+  ],
+  "note": "Eight read-only lanes dispatched in one message at 05:53:30 and collected by 06:01. Two measurement lanes (b8, b1) and six analysis lanes, per the 052240 process lesson of at most four measurement lanes per cycle."
+}
