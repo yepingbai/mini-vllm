@@ -48348,3 +48348,117 @@ b8 的正确窗口是 **159 需要 / 160 给出**，多出的那 1 格是寻址�
 A/B × 8 reps、r5 五个 probe、r6 三个 arm 文件、r1 两轮叶子插桩），而机器被并发车道压到
 loadavg 8–42 —— 安静机不可得的时段里，任何「等它安静再测」的探针都会超窗。下一轮若要保窗，
 应在派单时就把探针限制为「同窗交错 A/B + 一个参考量」，不要让任何车道等 quiet host。
+
+### 7.509 轮次 134526：八车道证伪 + 三扇新关门（kernel 身份、bias 不存在、prefill 分配）
+
+本轮没有施工，也没有烧门禁。八条车道在 `c2accc94` 上全部返回 `NO_ADMISSIBLE`，最好的幸存
+天花板是 r3 的**反事实** 1.011，离三 case 各 1.03 差一个数量级。本节只记三件**新事实**，
+它们是本轮真正产出（`benchmarks/results/gates/134526/`，账本行 `benchmarks/ledger/134526.json`）。
+
+#### 7.509.1 八条车道上界（全部读 `lane_p<N>.json` 的 `perf_index_upper_bound`）
+
+| 车道 | 角色 | 上界 | 一句话 |
+| --- | --- | --- | --- |
+| r1 | scheduler/batching | **1.0033** | 整条 Python 引擎环 0.272–0.370 ms/step，全删也只值 1.0033 |
+| r2 | attention/KV | **1.0** | SDPA 已经是 flash CPU kernel，没有 kernel 可选 |
+| r3 | linear/GEMM | **1.011** | 模型**没有 bias 张量**，融合是 no-op；反事实也只有 1.011 |
+| r4 | memory/allocator | **1.0071** | prefill 364 次分配共 2.03 ms，arena 最多省 6.14 ms |
+| r5 | sampling/logits | **1.0009** | 只剩 4.86 MB 的一次 nan_to_num 写，实测配对中位 0.0198 ms |
+| r6 | methodology | **1.0** | 8 次 A/A 复算：power 0.50、MDE90 1.0507、漂移地板 1.0321 |
+| r7 | correctness | **1.0** | 判定器：只有 prefill arena 逐位相同，而它已被 r4 定价出局 |
+| r8 | release | **1.0** | 账本=登记表=看板=1339，0 ERROR / 602 advisory WARN |
+
+#### 7.509.2 新关门 #1：CPU fp32 SDPA **已经是** flash kernel（r2，测得）
+
+这条值得单独立门，因为它推翻了「attention 侧可能有一个 kernel 选择杠杆」这个悬了很久的猜想，
+并**回溯性地**解释了 7.508 r2 的「kernel/launch 绑定、不是带宽绑定」。
+
+- 本机 `torch 2.15.0+cpu`、capability `AVX2`、`mkldnn=True`；
+  `torch.ops.aten._scaled_dot_product_flash_attention_for_cpu` 存在。
+- 真引擎 b8 解码一步的 profiler op 表**只有**：
+  `aten::scaled_dot_product_attention`、`aten::_scaled_dot_product_flash_attention_for_cpu`、
+  `as_strided`、`empty`、`empty_like`、`empty_strided`、`transpose` —— **零** `bmm` / `softmax` /
+  `matmul`。prefill-causal-GQA 与 ragged masked 分支同形。
+- 强制 `SDPBackend.MATH` 的代价：decode b8 `0.328 → 22.693 ms/layer`（**69.26x**）、
+  ragged masked `0.311 → 21.225`（68.15x）、prefill S=128 `5.87 → 7.22`（1.23x）。
+  所以 math fallback 不是「在不在路径上」的问题，而是**在就等于灾难**。
+- 交叉验算：7.508 r2 的 attn 块 5.11 ms / 28 层 = 0.183 ms/layer，与 flash 的 0.33 同量级；
+  math 在这个形状下要 ~635 ms/28 层，那个读数只可能是 flash。
+- 唯一漏斗 `mini_vllm/layers/attention.py:151 _sdpa()`（prefill `:247`、b1 `:309`、
+  b8 uniform `:358`、b8 ragged `:361`）；`_flash_forward` 是 CUDA 分支，本机 `platform.py`
+  选 `naive`，属死代码。
+- 8 线程扩展 `6.054 → 1.322 → 0.442 ms`：残留就是 28 个串行 parallel region 与 launch，
+  不是带宽。**任何「手写 attention / 拆成 bmm+softmax / repeat_interleave 做 GQA」都是 68x 负向**。
+
+#### 7.509.3 新关门 #2：Qwen3-0.6B **没有 bias 张量**，所以「bias 融合」是 no-op（r3+r7 双证）
+
+- `qwen3.py:45-52,90-91` 全部 `bias=False`；`embed_head.py:59-72` 的 lm_head 显式
+  `assert not bias` 且 `tie_word_embeddings=true`；checkpoint `attention_bias=false`。
+  `linear.py:53` 的 `_panel_plan` 在 `bias is not None` 时直接 `return None` —— 这条分支永不触发。
+- 所以今天的 `F.linear` **已经是**融合形式，所谓「多一次全输出写」的额外访存**恰好是 0**。
+- 反事实定价（假如真补一条独立 bias-add 再融合）：b8 31.74 MB/step ⇒ 0.909–0.977 ms
+  ⇒ 1.0091–1.0098；b1 3.97 MB ⇒ 1.0018–1.0019；prefill ≤1.02 ⇒ 折算 **1.007–1.011**。
+- 逐位判定：`torch.equal(addmm(b,x,w.T), x@w.T+b)` 在 M=8 的 4096/6144/151936 三个形状
+  全部 **False**（maxdiff 1.5–2.3e-05），只有 M=1 为 True。即「即使有 bias 也不能当逐位单变量」。
+- 附带负向：真引入 bias 会让 `linear.py:53` 关掉 8/4-panel bmm 快路径（CLOSED_DOORS #16
+  记 M=8 head 40.4 vs panel 29.0 ms）。
+
+#### 7.509.4 新关门 #3：prefill 侧的分配门，按数量级关闭（r4）
+
+7.508 的 r5 只测了 decode 侧（整环 0.272–0.370 ms/step、GC 零回收），prefill 侧一直是空白。
+本轮补上，结论同构：
+
+- prefill_512 每层 13 个分配点、全前向 **364** 次；只分配不触碰 **2.032 ms**（5.58 µs/次，
+  与 BC1-E1 的「每 op 环境税」同量级，不是可省分配）；分配+触碰 48.112 ms vs 预分配 arena
+  只触碰 41.970 ms，差 **6.142 ms**（1456 MiB/pass 在 30 GB/s，是带宽绑定）。
+- 折算：2.03 ms ⇒ 1.0023（诚实值）；6.14 ms ⇒ **1.0071**（上界）；连整个 host census
+  0.85 ms 一起白送也只 1.0033。单 prefill case 需要 −74.5 ms，差 **26–37x**。
+- census 里根本没有「分配」这一栏：GEMM 76.47%、SDPA 11.29%、非 GEMM elementwise 8.87%、
+  KV 3.37%、host 0.07%。page fault 亦为零（caching allocator + `bench_gate.py:325` 预热，
+  与 BC1-E4 的 GC 零回收同机制）。
+- 三项准入逐条不满足：(a) 逐位需要改 kernel —— CPU 上 `F.linear` / `F.rms_norm` / SDPA
+  **都没有 `out=`**，要写入固定 arena 必须换成 `addmm(out=)`/手写 norm/手写 attention；
+  (b) 单变量需要跨 6 个文件 + shape 键控分支；(c) 比值上界 1.0071 < 1.0927。
+
+#### 7.509.5 为什么本轮仍然不烧门禁（与 7.508.3 同一论证，但这次有 r6 的复算）
+
+r6 用 8 份归档 `comparison.json`/`raw.json` 逐 case 取 median 再 cbrt 复算，7 份与
+`comparison.perf_index` 逐位吻合：
+
+- pooled-median `0.96945 / 1.00368 / 1.00744 / 1.00759 / 1.01288 / 1.01459 / 1.01893 / 1.02902`
+  → 均值 1.00795、sd **1.75pp**；MDE90 = 1.0507；bar 处 power **0.500**（as-operated 0.678）、
+  size 0.043（as-operated 0.104）。
+- per-round geomean sd 1.26pp、MDE90 1.0366，但 **power 仍是 0.500**；√n 缩放 n=8 → 1.0358
+  （438 s）、n=12 → 1.0292（637 s，**超 10 分钟预算**）；而方差分解给出会话级漂移，
+  n=∞ 的 MDE90 地板是 **1.0321**（pooled ≈1.043）。
+- 结论：不改估计量就没有便宜的合规路径（`--reps` 已被 BC1-E2/E3/E8 关闭；重复 4 轮 gate
+  要么等价 n=8，要么把 size 抬到 ~20%，而 `RELEASE_STANDARD.md:135` 明确重测须人工发起）。
+  本轮最好幸存变量 1.011，与 MDE90 1.0504 差 4 个点，烧门禁只会得到一枚 A/A 骰子。
+
+r6 把这条写成了**预注册判据**（R1–R5，见 `lane_p6.json` 的 `evidence.rules`）：令 d_c 为各 case
+静态/删除上界，C = [(1+d_b1)(1+d_b8)(1+d_pre)]^(1/3)。**R1：C<1.030 → 直接 rejected、不烧门禁**；
+R2：1.030≤C<1.0504 → 判 not-certifiable-at-rounds-4；R3：单 case 变量自身 d 须 ≥9.27%
+（认证需 15.9%），3% 单 case 最多折成 1.0099；R4：落在归档空 sd（b1 0.92pp、b8 5.07pp、
+prefill 0.44pp）内的 pilot 不得开门；R5：单次 gate 落在 [1.03,1.0504) 不足以合入。
+
+#### 7.509.6 归档侧：record-only 落地，代码零改动
+
+`timed_path_proof.json` 的 `code_commit` 等于 `base_sha`，timed roots 的 diff 为空，`measured: false`，
+`timed_path_untouched: true`。本轮只吃记录：13 份车道/提案/证明/pytest 产物、账本行、本节，
+以及发布器重写的 9 份自有产物。`rejected` 行不占版本号，仍是 **v011**。
+
+两笔挂账原样挂着（本轮不能动，也不该动）：A329 `bench-dev-improved-123951-agent1` tip
+`81493983`、A327 `bench-dev-improved-101334-agent1` tip `88722ee5`，两者 `merge-base --is-ancestor`
+对 prerelease 均为假；规则是**只在首次过 1.03 的轮次 cherry-pick**，本轮 1.011 不到线。
+123951 的那条预期 `A50-changed-file-missing` WARN 仍然保留，**不要**用 cherry-pick
+`tests/test_check_evidence_accuracy_certificate_identity.py` 去消它（那个测试在归档树上会红）。
+
+#### 7.509.7 诚实记时：又超了 10 分钟构造窗
+
+锁取于 **13:45:26**，构造窗 **13:55:26** 关闭，而八条车道此时仍在跑；产物在窗后组装。
+超窗**没有换来任何测量**（全部上界都是档案里已有的数），所以按 `rejected` + 空
+`failure_reasons` 记，与 130438 同形，超窗写进 `no_gate.json.note`。
+
+7.508.8 的教训没有生效，原因是同一件事：八条车道里有五条（r2/r3/r4/r5/r6）都带 in-process
+探针，而机器 loadavg 在 0.88–6.8 之间游走。下一轮若要保窗，派单时就必须**先派纯档案车道**
+（r1/r6/r7/r8 那种只用已有 raw.json 的），把探针车道限制在「≤60 s、单次、不等待 quiet host」。

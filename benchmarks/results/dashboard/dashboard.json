@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-18T13:37:51+0800",
+ "generated_at": "2026-12-18T13:55:38+0800",
  "git": {
-  "branch": "bench-dev-improved-130438-agent1",
-  "head_sha": "ef9ecf58",
-  "head_subject": "gates/123951: land the row, the renders and runbook 7.507 on prerelease"
+  "branch": "bench-dev-improved-134526-agent1",
+  "head_sha": "c2accc94",
+  "head_subject": "gates/130438: land the row, the renders and runbook 7.508 on prerelease"
  },
  "summary": {
-  "cycles": 1339,
+  "cycles": 1340,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 1.0995477010754384,
@@ -16079,6 +16079,18 @@
    "n": 1339,
    "run_id": "130438",
    "created_at": "2026-12-18T13:37:24+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 1340,
+   "run_id": "134526",
+   "created_at": "2026-12-18T13:55:17+0800",
    "decision": "rejected",
    "perf_index": 1.0,
    "cumulative": 2.8371683108159402,

@@ -1,0 +1,71 @@
+{
+ "schema_version": 1,
+ "run_id": "134526",
+ "branch": "bench-dev-improved-134526-agent1",
+ "base_sha": "c2accc94704c84fc0bf3c861174fe5b95de5ae80",
+ "lane": 6,
+ "role": "benchmark-methodology",
+ "perf_index_upper_bound": 1.0,
+ "title": "Recomputed from the eight archived A/A runs: rounds-4 power at the 1.03 bar is 0.50 with a 1.0321 drift floor, so no <=3% single variable is certifiable and the correct action is a pre-registered reject rather than a gate burn",
+ "hypothesis": "The gate cannot certify a small single variable, so this round should not spend a run. Verified by recomputation, and turned into a reusable pre-registration rule set.",
+ "evidence": {
+  "pooled_median": [
+   0.96945,
+   1.00368,
+   1.00744,
+   1.00759,
+   1.01288,
+   1.01459,
+   1.01893,
+   1.02902
+  ],
+  "pooled_mean": 1.00795,
+  "pooled_sd_pp": 1.75,
+  "per_round_geomean": [
+   0.9781,
+   1.00372,
+   1.00561,
+   1.00484,
+   1.00304,
+   1.00957,
+   1.02053,
+   1.01577
+  ],
+  "geomean_mean": 1.00515,
+  "geomean_sd_pp": 1.26,
+  "mde90_pooled": 1.0507,
+  "mde90_geomean": 1.0366,
+  "power_at_bar": {
+   "bias_free": 0.5,
+   "as_operated": 0.678
+  },
+  "size_at_null": {
+   "bias_free": 0.043,
+   "as_operated": 0.104
+  },
+  "rounds_needed": {
+   "n8": {
+    "mde90": 1.0358,
+    "seconds": 438
+   },
+   "n12": {
+    "mde90": 1.0292,
+    "seconds": 637
+   }
+  },
+  "drift_floor": {
+   "per_round_geomean": 1.0321,
+   "pooled_median": 1.043
+  },
+  "rules": "R1 C<1.030 -> reject without a gate; R2 1.030<=C<1.0504 -> not certifiable at rounds 4, human-approved >=12-round pre-registration only; R3 a single-case variable needs d>=9.27% (15.9% to certify) and a 3% single-case gain folds to 1.0099; R4 no pilot reading inside the archived null sd (b1 0.92pp, b8 5.07pp, prefill 0.44pp) may open a door; R5 a single gate in [1.03,1.0504) is not sufficient"
+ },
+ "why": "Eight archived A/A runs reproduce the pooled-median index to the digit from raw.json. At rounds 4 the bar sits at power 0.50 and MDE90 1.0504-1.0507; the per-round geomean estimator lowers sd to 1.26pp but leaves power at 0.50, and the session-level drift floor of 1.0321 means even n=12 (637 s, over the 10-minute budget) cannot certify 1.03. There is no cheap compliant path that keeps the estimator: --reps is closed by BC1-E2/E3/E8, and repeat gates are either n=8 or an inconclusive that requires a human. Hence the batch of lanes should be adjudicated by pre-registration, not by burning a run.",
+ "files": [],
+ "change_scope": "none - offline recomputation of archived artifacts only",
+ "expected_effect": "none (parity sentinel 1.0, not a measurement)",
+ "accuracy_risk": "none",
+ "risk": "Being read as 'the gate is broken so anything passes', or treating n=12 as sufficient despite the 1.0321 floor; as-operated numbers include the b1 role bias (+0.7% free index) and must be labelled",
+ "test_plan": "Zero new measurement. To overturn: human approval, budget >=12 rounds, estimator and criteria frozen before the run, both comparisons archived, inconclusive adjudicated by hand",
+ "rollback": "not applicable - no code change",
+ "tl_decision": "ACCEPTED AS METHOD - not a variable; used to justify not burning a gate this round"
+}

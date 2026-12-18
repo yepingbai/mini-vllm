@@ -1,0 +1,54 @@
+{
+ "schema_version": 1,
+ "run_id": "134526",
+ "branch": "bench-dev-improved-134526-agent1",
+ "base_sha": "c2accc94704c84fc0bf3c861174fe5b95de5ae80",
+ "lane": 5,
+ "role": "sampling-logits",
+ "perf_index_upper_bound": 1.0009,
+ "title": "The only redundant logits traffic is one 4.86 MB nan_to_num copy; fusing it into a raw max is worth 0.139-0.150 ms/step, index 1.0009, and the whole sampler deleted is only 1.0057",
+ "hypothesis": "logits post-processing walks the 8x151936 fp32 buffer twice (out-of-place nan_to_num, then max); a raw max plus a non-finite fallback would save one write on all three cases. Quantified and rejected on size.",
+ "evidence": {
+  "no_bias": "embed_head.py:61 asserts bias unsupported; server/protocol.py:37-41 and api_server.py:246-274 reject logit_bias, so 'bias + argmax' is not the current shape",
+  "traversals_per_step": "sampler.py:168 .float() is identity for fp32 (0 bytes) -> :204 nan_to_num reads 4.86 MB and writes 4.86 MB -> :218 max reads 4.86 MB",
+  "saved_bytes": 4861952,
+  "saved_ms": [
+   0.139,
+   0.15
+  ],
+  "case_ratio": {
+   "b8": [
+    1.00137,
+    1.00147
+   ],
+   "b1": [
+    1.0011,
+    1.00119
+   ],
+   "prefill": 1.00002
+  },
+  "index": [
+   1.0001,
+   1.0009
+  ],
+  "sampler_total_ms": 0.58,
+  "sampler_share_delete_ceiling": 1.0057,
+  "bitexact": "raw max equals scrub max on all-finite rows (nan_to_num is exact identity there per sampler.py:202-203); a NaN/+inf/-inf row trips isfinite(best).all() and falls back, verified by injecting NaN@[3,1000], +inf@[5,7], -inf@[2,0]",
+  "measured_paired_delta_ms": 0.0198,
+  "loadavg": "2.2-2.7 during the 64 MB-flush paired A/B"
+ },
+ "why": "Size is the hard reason, the same one that rejected last round's 1.16 ms greedy short-circuit. The only removable traffic is one write of the 4.86 MB logits buffer, 0.20% of the b8 step's 2.3839 GB fp32 budget; the ceiling is 0.150 ms on 101.6 ms and the measured paired median is 0.0198 ms, inside the noise. The stronger bound: r1's leaf instrumentation prices the entire sampler at 0.58 ms/step, so deleting it to a constant is only 1.0057 - 5-30x short of either bar.",
+ "files": [
+  "mini_vllm/layers/sampler.py",
+  "mini_vllm/engine/model_runner.py",
+  "mini_vllm/layers/embed_head.py",
+  "mini_vllm/server/protocol.py"
+ ],
+ "change_scope": "none - arithmetic close, no code change",
+ "expected_effect": "index 1.0009 ceiling, 1.0001 measured",
+ "accuracy_risk": "Bit-exact on all finite rows; only the degenerate non-finite rows take the (unchanged) fallback path",
+ "risk": "Benefit sits at the noise floor (0.02 ms median vs 0.15 ms upper bound); adds a data-dependent host branch that would be a graph break if compile were ever enabled",
+ "test_plan": "If ever revisited: paired A/B with 64 MB flush, then in-situ interleaved A/B at the gate recipe proving token-identical ids, plus an adversarial batch with NaN/inf to exercise the fallback. Only burn a gate if each case ratio >=1.03 - here it would be 1.0015",
+ "rollback": "not applicable - no code change",
+ "tl_decision": "REJECTED - 1.0009, and the whole sampler is only 1.0057"
+}

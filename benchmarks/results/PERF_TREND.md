@@ -7,7 +7,7 @@
 
 - 最近 accepted：`033005`，perf_index **1.100**
 - 累计 accepted 倍数（几何链乘，非端到端）：**2.837×**——11 版逐轮同轮 ABBA 比值连乘，非端到端 A/B；端点实测 2.01×（95% CI 1.90–2.11，gates/204001）
-- accepted / 总轮次：**11 / 1339**
+- accepted / 总轮次：**11 / 1340**
 - 最新 B1：**15.94 tok/s**；B8：**78.76 tok/s**；prefill512 TTFT：**902 ms**
 
 ## perf_index 曲线
@@ -1436,6 +1436,7 @@ TL 批的是 `lane7-030321-row-dependent-decode-panel-count`：把 `mini_vllm/la
 | 1337 | `120746` | 2026-12-18T12:28:55 | rejected | 1.000 | — → — | — → — | — → — | None/None | no gate: every lane's honest ceiling is <=1.025 against a 1.03 bar, one approved offline audit arm (A328, deferred unimplemented), nothing on the timed path moved |
 | 1338 | `123951` | 2026-12-18T12:53:40 | rejected | 1.000 | — → — | — → — | — → — | None/None | no gate: all eight lanes closed below the 1.03 bar (best honest bound 1.0239 against a 101.57-101.63 ms b8 step that would need 8.62 ms removed); the round's single approved variable is the offline audit arm A329, which is implemented, red-first proven and measured on the archive (WARNINGS 599 -> 602, ERRORS 0) but stays on its experiment branch per RELEASE_STANDARD.md:117 since the round did not meet the bar; only the record lands |
 | 1339 | `130438` | 2026-12-18T13:37:24 | rejected | 1.000 | — → — | — → — | — → — | None/None |  |
+| 1340 | `134526` | 2026-12-18T13:55:17 | rejected | 1.000 | — → — | — → — | — → — | None/None | No admissible variable: all eight read-only lanes returned NO_ADMISSIBLE on c2accc94 (best surviving ceiling 1.011), and at rounds 4 the bar sits at power 0.50 with MDE90 1.0504, so no gate run was spent |
 
 ## 读图规则
 
