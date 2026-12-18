@@ -1,0 +1,101 @@
+{
+ "id": "151224-l5",
+ "lane": "prefill-ttft-census",
+ "kind": "no_admissible",
+ "hypothesis": "The prefill anchor (876.654 ms TTFT at 512) is compute-bound and a threading or layout change inside the prefill forward could remove the 74.4 ms the cube root needs.",
+ "single_variable": null,
+ "files": [],
+ "expected_effect": {
+  "executed_gflop": 511.4,
+  "claimed_gflop": 610.3,
+  "layer_gemm_gflop": 451.0,
+  "attention_gflop": 60.1,
+  "head_gflop": 0.311,
+  "anchor_ms": 876.6541769728065,
+  "anchor_gflop_per_s": 583,
+  "anchor_threads": 24,
+  "inproc_8thread_ms": 2938.1,
+  "inproc_gflop_per_s": 175.4,
+  "same_process_sgemm_peak_gflop_per_s": 258.4,
+  "fraction_of_peak": 0.68,
+  "per_layer_ms": 145.1,
+  "qkv_ms": 23.0,
+  "attn_ms": 10.7,
+  "o_proj_ms": 7.6,
+  "gate_up_ms": 51.5,
+  "down_ms": 27.2,
+  "silu_ms": 1.96,
+  "rmsnorm_2x_ms": 0.89,
+  "lm_head_m1_ms": 23.2,
+  "lm_head_share": 0.008,
+  "needed_ms_for_cbrt": 74.4,
+  "panel_variants_at_m512": {
+   "p8_ms": 33.22,
+   "p4_ms": 30.56,
+   "p4_shipped_ms": 28.2,
+   "bit_exact": true,
+   "all_slower": true
+  }
+ },
+ "risk": "The in-process prefill was measured at 8 threads (2938.1 ms) while the frozen anchor was taken at 24; the ratio between them is thread count, not regression, and no ms may be computed by subtracting one from the other.",
+ "test_plan": "Re-run /tmp/r151224/l5/measure.py with the prefill thread widening enabled (model_runner.py:824-832) on an idle box before any prefill claim is made.",
+ "measurements": {
+  "flops": {
+   "executed_gflop": 511.4,
+   "claimed_gflop": 610.3,
+   "layer_gemm_gflop": 451.0,
+   "attention_gflop": 60.1,
+   "head_gflop": 0.311,
+   "difference_gflop": -98.9,
+   "reason": "lm_head runs at M=1 after the last-position slice at embed_head.py:67-69"
+  },
+  "anchor": {
+   "ms": 876.6541769728065,
+   "gflop_per_s": 583,
+   "threads": 24
+  },
+  "in_process": {
+   "threads": 8,
+   "ms": 2938.1,
+   "gflop_per_s": 175.4,
+   "sgemm_peak_gflop_per_s": 258.4,
+   "fraction": 0.68
+  },
+  "per_layer": {
+   "total_ms": 145.1,
+   "qkv_ms": 23.0,
+   "attn_ms": 10.7,
+   "o_proj_ms": 7.6,
+   "gate_up_ms": 51.5,
+   "down_ms": 27.2,
+   "silu_ms": 1.96,
+   "rmsnorm_2x_ms": 0.89
+  },
+  "head": {
+   "m1_ms": 23.2,
+   "share": 0.008
+  },
+  "panel_ab_m512": {
+   "p4_shipped_ms": 28.2,
+   "p4_ms": 30.56,
+   "p8_ms": 33.22,
+   "bit_exact": true
+  },
+  "bar": {
+   "needed_ms": 74.4
+  }
+ },
+ "bound": "Prefill is compute-bound at 68% of the machine's own sgemm peak and the only construction tested makes it slower. Executed FLOPs are 511.4 GFLOP, not 610.3 - the lm_head runs at M=1 because embed_head.py:67-69 slices the last position before the linear - and the frozen 876.654 ms anchor therefore implies 583 GFLOP/s, which is only reachable at the 24-thread prefill widening. Measured in-process at 8 threads the same forward takes 2938.1 ms = 175.4 GFLOP/s = 68% of the same process's 258.4 GFLOP/s sgemm peak, with gate_up (51.5 of 145.1 ms per layer) and down (27.2) dominating. Raising panels at M=512 is bit-exact and uniformly slower (8-panel 33.22 ms, 4-panel 30.56 ms vs the shipped 28.20 ms), so the layout door that is ajar for M<=8 is shut for prefill. The cube root needs 74.4 ms removed from this case and no admissible construction exists inside it.",
+ "verdict": "no_admissible",
+ "note": "Scratch only, /tmp/r151224/l5/. The load-bearing corrections: executed prefill FLOPs are 511.4 GFLOP and not the 610.3 the archive quotes (the head is M=1), and the frozen anchor is a 24-thread number while every in-process probe is an 8-thread number, so the two may never be subtracted. No file was modified; model_runner.py:824-832 was read, not changed.",
+ "evidence": [
+  "mini_vllm/layers/embed_head.py:67-69",
+  "mini_vllm/layers/linear.py:99-127",
+  "mini_vllm/engine/model_runner.py:824-832",
+  "/data/home/lucasbai/models/Qwen3-0.6B/config.json"
+ ],
+ "schema_version": 1,
+ "cycle": "151224",
+ "agent": "agent1",
+ "read_only": true
+}
