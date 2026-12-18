@@ -7,7 +7,7 @@
 
 - 最近 accepted：`033005`，perf_index **1.100**
 - 累计 accepted 倍数（几何链乘，非端到端）：**2.837×**——11 版逐轮同轮 ABBA 比值连乘，非端到端 A/B；端点实测 2.01×（95% CI 1.90–2.11，gates/204001）
-- accepted / 总轮次：**11 / 1354**
+- accepted / 总轮次：**11 / 1355**
 - 最新 B1：**15.94 tok/s**；B8：**78.76 tok/s**；prefill512 TTFT：**902 ms**
 
 ## perf_index 曲线
@@ -1451,6 +1451,7 @@ TL 批的是 `lane7-030321-row-dependent-decode-panel-count`：把 `mini_vllm/la
 | 1352 | `055236` | 2026-12-19T06:11:20 | rejected | 1.000 | — → — | — → — | — → — | None/None | pad-12 uniform: layer-level de-alias real but in-situ b8 +0.7% (A/A 1.094) and b1 0.975-0.996 vs the 0.98 floor; two correctness defects found in the padded-buffer cache; with them fixed the suite no longer finishes (38% in 607s vs 466 passed in 46.00s), so G1 was not earned and the one-shot gate was not spent |
 | 1353 | `062005` | 2026-12-19T06:31:30 | timeout | 1.000 | — → — | — → — | — → — | None/None | cycle timeout: eight-lane read-only phase overran the T+6min construction timebox; four concurrent measuring lanes drove loadavg to 20-34 so the in-situ numbers arrived late and mostly inadmissible; at T+6 no buildable candidate existed, construction was stopped rather than started, and no gate was spent |
 | 1354 | `064226` | 2026-12-19T06:48:41 | rejected | 1.000 | — → — | — → — | — → — | None/None | measured rejection, not a build: the filed rows-aware lm_head panel plan (062005-a2) is 2.25 ms / 3.8% of the batch-1 step end-to-end (0.9615, A/A null 0.9976, bit-exact), i.e. index ~1.013 against a 1.0205 optimistic ceiling, below the 1.0423 MDE and worth P(pass) 0.244 on a one-shot gate, so nothing was built and no gate was spent |
+| 1355 | `065557` | 2026-12-19T07:03:34 | rejected | 1.000 | — → — | — → — | — → — | None/None | measured and arithmetic rejection across the whole candidate space: best single admissible mechanism index 1.0226 (< 1.0423 MDE, < 1.03 bar); b1 addressable pool 0.95 ms vs 5.02 ms bar; b8 GEMM window already at/above the filed M8 ceiling; prefill at the GEMM roof; the one real archived >=1.05 mechanism (050019 pad, r_b8 1.09892) is a 0.0008 miss with every successor closed. No candidate built, gate not spent. |
 
 ## 读图规则
 

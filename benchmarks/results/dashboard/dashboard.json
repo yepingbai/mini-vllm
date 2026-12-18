@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-19T06:48:58+0800",
+ "generated_at": "2026-12-19T07:03:39+0800",
  "git": {
-  "branch": "bench-dev-improved-064226-agent1",
-  "head_sha": "4bb09e4a",
-  "head_subject": "bench(062005): timeout -- last filed b1 lever already in tree, b8/prefill closed by roofline, lm_head rows==1 under-panelled (filed), suite is 5367 tests not 466"
+  "branch": "bench-dev-improved-065557-agent1",
+  "head_sha": "2b6f5c7d",
+  "head_subject": "bench(064226): measured rejection -- lm_head rows==1 panel lever is 3.8% end to end, not 8.6%; body panels a wash; rows-aware diff specified but index 1.0205 does not pay for the one-shot gate"
  },
  "summary": {
-  "cycles": 1354,
+  "cycles": 1355,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 1.0995477010754384,
@@ -16259,6 +16259,18 @@
    "n": 1354,
    "run_id": "064226",
    "created_at": "2026-12-19T06:48:41+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 1355,
+   "run_id": "065557",
+   "created_at": "2026-12-19T07:03:34+0800",
    "decision": "rejected",
    "perf_index": 1.0,
    "cumulative": 2.8371683108159402,
