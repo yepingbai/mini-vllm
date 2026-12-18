@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-19T04:51:31+0800",
+ "generated_at": "2026-12-19T05:19:06+0800",
  "git": {
-  "branch": "bench-dev-improved-042831-agent1",
-  "head_sha": "5045f564",
-  "head_subject": "bench(040239): ledger + no_gate + 8 lanes + runbook 7.517（零提案普查轮，驳回）"
+  "branch": "bench-dev-improved-050019-agent1",
+  "head_sha": "0b299163",
+  "head_subject": "perf(linear): pad the panel row stride to break 4 KiB aliasing"
  },
  "summary": {
-  "cycles": 1349,
+  "cycles": 1350,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 1.0995477010754384,
@@ -16205,6 +16205,18 @@
    "b1": null,
    "b8": null,
    "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 1350,
+   "run_id": "050019",
+   "created_at": "2026-12-19T05:19:02+0800",
+   "decision": "rejected",
+   "perf_index": 1.0291707747807792,
+   "cumulative": 2.8371683108159402,
+   "b1": 16.85055630909717,
+   "b8": 90.6399211126612,
+   "prefill_ms": 895.0573652982712,
    "perf_ok": false
   }
  ],

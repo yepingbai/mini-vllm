@@ -1,0 +1,169 @@
+{
+ "schema_version": 1,
+ "id": "050019-l3abatch",
+ "lane": "l3abatch",
+ "agent": "specialist-l3abatch",
+ "read_only": true,
+ "source": "closing message of subagent session 93099643-1943-4421-8f8a-4394da052eeb (extracted verbatim)",
+ "verdict": "NO_ADMISSIBLE",
+ "single_variable": null,
+ "proposal": null,
+ "measurements": {
+  "x_shapes": {
+   "decode_b8_x": {
+    "shape": [
+     8,
+     1024
+    ],
+    "stride": [
+     1024,
+     1
+    ],
+    "contiguous": true
+   },
+   "bmm_A_shipped": {
+    "shape": [
+     8,
+     8,
+     1024
+    ],
+    "stride": [
+     0,
+     1024,
+     1
+    ],
+    "batch_stride": 0,
+    "contiguous": false,
+    "shared_block_bytes": 32768,
+    "note": "torch.bmm intercepted at runtime inside _linear: A is a bare expand() view, batch stride 0, 8 batches alias one 32 KiB block"
+   },
+   "bmm_B_shipped": {
+    "shape": [
+     8,
+     1024,
+     512
+    ],
+    "stride": [
+     524288,
+     1,
+     1024
+    ],
+    "contiguous": false,
+    "note": "weight.view(8,out/8,in).transpose(1,2), pure view, no copy"
+   },
+   "variants_tested": {
+    "a": "x.expand(n,-1,-1) stride-0 (shipped)",
+    "b": "x.expand(n,-1,-1).contiguous() rebuilt per call (256 KiB)",
+    "c": "contiguous [8,8,K] built once per step, reused",
+    "d": "[8,8,K+8] buffer, as_strided (8,8,K) strides (8*(K+8),K+8,1)"
+   }
+  },
+  "per_matrix": {
+   "qkv": {
+    "out_features": 4096,
+    "K": 1024,
+    "a_ms": 0.3541,
+    "b_ms": 0.7655,
+    "c_ms": 0.3483,
+    "d_ms": 0.3492,
+    "c_minus_a_ms": -0.008,
+    "d_minus_a_ms": -0.0016,
+    "c_faster_frac": 0.6,
+    "d_faster_frac": 0.52,
+    "a_gbs": 47.4,
+    "bit_exact_c": true,
+    "bit_exact_d": true
+   },
+   "o_proj": {
+    "out_features": 1024,
+    "K": 2048,
+    "a_ms": 0.1831,
+    "b_ms": 0.451,
+    "c_ms": 0.1763,
+    "d_ms": 0.1651,
+    "c_minus_a_ms": -0.0031,
+    "d_minus_a_ms": -0.0127,
+    "c_faster_frac": 0.6,
+    "d_faster_frac": 0.8,
+    "a_gbs": 45.8,
+    "bit_exact_c": true,
+    "bit_exact_d": true
+   },
+   "gate_up": {
+    "out_features": 6144,
+    "K": 1024,
+    "a_ms": 0.5232,
+    "b_ms": 1.1692,
+    "c_ms": 0.519,
+    "d_ms": 0.5273,
+    "c_minus_a_ms": -0.002,
+    "d_minus_a_ms": -0.0031,
+    "c_faster_frac": 0.52,
+    "d_faster_frac": 0.56,
+    "a_gbs": 48.1,
+    "bit_exact_c": true,
+    "bit_exact_d": true
+   },
+   "down": {
+    "out_features": 1024,
+    "K": 3072,
+    "a_ms": 0.2637,
+    "b_ms": 0.5514,
+    "c_ms": 0.2559,
+    "d_ms": 0.2581,
+    "c_minus_a_ms": -0.0078,
+    "d_minus_a_ms": -0.0232,
+    "c_faster_frac": 0.6,
+    "d_faster_frac": 0.68,
+    "a_gbs": 47.7,
+    "bit_exact_c": true,
+    "bit_exact_d": true
+   }
+  },
+  "rows1": {
+   "note": "b1 path also uses the panel bmm with A [8,1,K] stride 0; same comparison at M=1",
+   "qkv": {
+    "a_ms": 0.0634,
+    "c_ms": 0.0596,
+    "c_minus_a_ms": -0.0038,
+    "c_faster_frac": 0.71,
+    "bit_exact": true
+   },
+   "o_proj": {
+    "a_ms": 0.035,
+    "c_ms": 0.0305,
+    "c_minus_a_ms": -0.0037,
+    "c_faster_frac": 0.81,
+    "bit_exact": true
+   },
+   "gate_up": {
+    "a_ms": 0.0931,
+    "c_ms": 0.0869,
+    "c_minus_a_ms": -0.0092,
+    "c_faster_frac": 0.76,
+    "bit_exact": true
+   },
+   "down": {
+    "a_ms": 0.0483,
+    "c_ms": 0.0414,
+    "c_minus_a_ms": -0.004,
+    "c_faster_frac": 0.86,
+    "bit_exact": true
+   },
+   "step_estimate_ms": -0.579,
+   "pct_of_b1_step": -0.99
+  },
+  "copy_cost_ms": 0.0117,
+  "copy_cost_alloc_ms": 0.0132,
+  "copy_bytes": 262144,
+  "step_estimate_ms": 95.2,
+  "step_estimate_best_pct": -1.18,
+  "four_gemm_share_of_b8_step_ms": 37.1,
+  "four_gemm_share_pct": 38.5,
+  "noise_note": "host was contended by sibling lanes: absolute min times drifted 2-3x between runs (qkv shipped 0.234/0.354/0.720 ms), so all deltas above are paired, order-alternated, median-of-25 differences"
+ },
+ "why": "MKL does not mishandle the zero batch stride: the shipped stride-0 expand is already the fastest or statistically tied in every cell, and a replicated A buys only 0.6% at best. Paired, order-alternated medians (N=25) give per-layer sums of -0.021 ms for the reusable contiguous A (c) and -0.041 ms for the row-padded [8,8,K+8] variant (d), i.e. 0.587 ms and 1.139 ms saved on the 96.34 ms b8 step (0.61% and 1.18%), far under the 3%/2.89 ms bar, and sign consistency is only 52-60% for (c) - a coin flip once the host noise is removed. Building the replicated A per call (b) is a clear loss (qkv 0.354 -> 0.766 ms) because the 256 KiB copy costs 0.0117 ms and there are 112 distinct A blocks per step (1.31 ms of pure copy) while each is consumed exactly once. Reuse across all 112 GEMM calls is impossible, not merely inconvenient: every layer feeds a different activation, and within a layer qkv consumes input_layernorm(x) while gate_up consumes post_attention_layernorm(...), so no buffer is shared - at most the 4-per-layer count stands, which is the per-call case. All variants are bit-exact (torch.equal true everywhere, maxabs 0.0) including b1, where (c) is 0.021 ms/layer faster (0.579 ms, -0.99% of the 58.42 ms b1 step; 71-86% sign consistency), so the change would be b1-safe but is simply too small to matter. The four panel GEMMs account for only 37.1 ms (38.5%) of the 96.34 ms step and run at 45.8-48.1 GB/s in the shipped form; the hypothesis that the shared-A batch stride is a real cost is falsified. Verdict: flat, close it.",
+ "confidence": "high",
+ "filed": false,
+ "approved": false
+}

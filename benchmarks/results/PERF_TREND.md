@@ -7,7 +7,7 @@
 
 - 最近 accepted：`033005`，perf_index **1.100**
 - 累计 accepted 倍数（几何链乘，非端到端）：**2.837×**——11 版逐轮同轮 ABBA 比值连乘，非端到端 A/B；端点实测 2.01×（95% CI 1.90–2.11，gates/204001）
-- accepted / 总轮次：**11 / 1349**
+- accepted / 总轮次：**11 / 1350**
 - 最新 B1：**15.94 tok/s**；B8：**78.76 tok/s**；prefill512 TTFT：**902 ms**
 
 ## perf_index 曲线
@@ -1446,6 +1446,7 @@ TL 批的是 `lane7-030321-row-dependent-decode-panel-count`：把 `mini_vllm/la
 | 1347 | `031204` | 2026-12-19T03:55:29 | rejected | 1.014 | 17.12 → 17.79 | 83.04 → 82.77 | 882 → 875 | 12/12 | Real, bit-exact, sub-bar: batch-1 decode now reads the dense KV mirror instead of paying 28 paged gathers, pooled b1 1.0395 but perf_index 1.0143 < 1.03 with b8 0.9968 and prefill 1.0073; no floor breached, no CV ceiling hit, no consistency veto. Accuracy 12/12 exact, suite 5366 passed / 0 failed. |
 | 1348 | `040239` | 2026-12-19T04:21:23 | rejected | 1.000 | — → — | — → — | — → — | None/None |  |
 | 1349 | `042831` | 2026-12-19T04:51:27 | rejected | 1.000 | — → — | — → — | — → — | None/None |  |
+| 1350 | `050019` | 2026-12-19T05:19:02 | rejected | 1.029 | 16.88 → 16.85 | 82.48 → 90.64 | 889 → 895 | 12/12 | perf_index=1.029<1.03 (measured 1.0291707747807792; b8 82.4812->90.6399 tok/s ratio 1.09892, b1 neutral 0.99827, prefill 0.99363; 4-round median 1.02790>1.0; accuracy 12/12 exact; 466 governance tests pass) |
 
 ## 读图规则
 

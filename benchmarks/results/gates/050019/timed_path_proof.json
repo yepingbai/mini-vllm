@@ -1,0 +1,26 @@
+{
+ "schema_version": 1,
+ "run_id": "050019",
+ "phantom": false,
+ "measured": true,
+ "timed_path_files": [
+  "benchmarks/bench_gate.py",
+  "mini_vllm/engine/llm_engine.py",
+  "mini_vllm/engine/async_engine.py",
+  "mini_vllm/layers/",
+  "mini_vllm/models/"
+ ],
+ "candidate_sha": "0b299163164d426e9a57f7686e68da1901694eab",
+ "base_sha": "e30fc44eb089f2ea2ce3b354fabc1daaf15eff43",
+ "authored_numstat": [
+  "39\t4\tmini_vllm/layers/linear.py"
+ ],
+ "timed_path_intersection": [
+  "mini_vllm/layers/linear.py"
+ ],
+ "gate_required": true,
+ "bench_gate_sha256": "662ccd3e0be6eb8cf3df9ec81dd51c534f110f6720eb23604953f4dabc716523",
+ "bench_gate_sha256_unchanged": true,
+ "gate_artifact": "benchmarks/results/gates/050019/comparison.json",
+ "note": "This round DID move the timed path, and the proof says so rather than licensing a no_gate claim: the single changed file mini_vllm/layers/linear.py sits inside the timed tuple mini_vllm/layers/, so a gate was mandatory and one ran (4 rounds, ABBA x 2 passes, 8 samples/side). benchmarks/bench_gate.py is byte-identical to every prior cycle (sha256 662ccd3e...), no test file, no golden, no threshold and no thread count moved."
+}

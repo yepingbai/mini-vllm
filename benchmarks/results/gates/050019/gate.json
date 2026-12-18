@@ -1,0 +1,144 @@
+{
+  "cycle": "050019",
+  "kind": "gate",
+  "branch": "bench-dev-improved-050019-agent1",
+  "base_sha": "e30fc44eb089f2ea2ce3b354fabc1daaf15eff43",
+  "candidate_sha": "0b299163164d426e9a57f7686e68da1901694eab",
+  "base_sha_note": "Verified at start: refs/heads/prerelease == refs/remotes/origin/prerelease == e30fc44e (the 042831 artifacts commit), refs/heads/main == 882232ae and was never touched. The cycle branch was cut from that tip by scripts/cycle_guard.py, HEAD equalled base_sha before the work began, and the code was committed as 0b299163 at 05:05:35 -- BEFORE the gate started at 05:09:04 -- so comparison.json carries candidate.dirty=false and the gate measured a commit, not a worktree. The only untracked content at gate time was this cycle's own artifacts directory, which is written after the measurement.",
+  "approved_proposal": "050019-l2",
+  "tl_approval": "APPROVED:050019-l2",
+  "tl_verdict": "benchmarks/results/gates/050019/proposals_decision.json",
+  "proposals_received": 8,
+  "decision": "rejected",
+  "passed": false,
+  "perf_index": 1.0291707747807792,
+  "b8_tok_s": 90.6399211126612,
+  "b8_baseline_tok_s": 82.48118729204202,
+  "b8_basis": "Measured this cycle, paired ABBA over 4 rounds and two passes with opposite start order, 8 samples per side: decode_b8 82.4812 -> 90.6399 tok/s, ratio 1.09892, CV 2.17% / 2.25%. Per-round b8 ratios 1.11510 / 1.10100 / 1.05708 / 1.08032 -- above 1.0 in 4 of 4 rounds and above 1.05 in 3 of 4, which is the strongest single signal in this run. In step terms the same measurement is 96.97 ms -> 88.26 ms of decode step, i.e. 8.6-8.7 ms deleted, exactly the magnitude the TL predicted in situ (5.3 ms projections + 4.2 ms lm_head) rather than the 25.3 ms the lane claimed from its warm-cache working set.",
+  "b1_basis": "decode_b1 16.8798 -> 16.8506 tok/s, ratio 0.99827, CV 4.73% / 3.75%: neutral, exactly as the design predicted. Per-round b1 ratios 1.02666 / 0.96269 / 0.99305 / 1.03526 straddle 1.0 (2 above, 2 below), and the 4-round median is 1.0099. This is the expected outcome, not a regression: the padded copy is never read at rows=1 (the rows==1 path takes the padded F.linear fallback with its own bounds), and the in-situ rows=1 measurement predicted 0.989-0.990 per matrix. The b1 floor is 0.98 and the median clears it comfortably.",
+  "prefill_basis": "prefill_512 1.1243 -> 1.1172 req/s, ratio 0.99369, CV 1.49% / 1.38%: flat within 1.5%, as designed -- prefill is one M=512 forward whose 28 projection GEMMs are compute-bound (214 FLOP/byte), so a row-stride change that only re-orders the byte stream has nothing to win there. Per-round prefill ratios 0.98600 / 0.98680 / 0.99305 / 1.00785.",
+  "one_variable": "One variable: the row/panel stride of the bmm weight view. At K=1024 every output column of every one of the 8 panels begins exactly 4096 B after its neighbour, so all 8 panel columns of a panel fall in the same L1-set / 4 KiB-page alias pattern; the fix materialises a one-time [out, in+pad] copy of each weight (pad = 4 float columns for the 8-panel weights, 8 for the 4-panel lm_head) and views the padded buffer, so the columns are no longer 4 KiB apart. Panel count stays 8 (and 4 for the head), the arithmetic and the bmm call are unchanged, and the pad columns are never read -- which is why the result is bit-exact rather than merely close. Two module constants (_PANEL_STRIDE_PAD=4, _PANEL_STRIDE_PAD_LARGE=8) mirror the existing _BMM_PANELS/_BMM_PANELS_LARGE precedent; the padded buffers are built once and cached for the process lifetime. Nothing else moved: no kernel substitution, no shape change, no thread count, no dtype, no fusion.",
+  "timed_path_untouched": false,
+  "timed_path_proof": [
+    "git diff --numstat e30fc44e 0b299163 -> 39 added / 4 deleted in exactly one file, mini_vllm/layers/linear.py, which is inside the timed tuple mini_vllm/layers/ -- so the gate was required, and timed_path_proof.json records the intersection rather than claiming no movement",
+    "benchmarks/bench_gate.py sha256 = 662ccd3e0be6eb8cf3df9ec81dd51c534f110f6720eb23604953f4dabc716523 (unchanged from every prior cycle); no test file, no golden, no threshold, no thread count was edited",
+    "python -m pytest -q -p no:cacheprovider <49 modules> -> 466 passed, exit 0 (pytest.json / pytest.log)",
+    "python benchmarks/check_accuracy.py -> 12/12 exact, token_agreement 1.0000, git_commit 0b299163 (accuracy.json)"
+  ],
+  "why_not_accepted": "perf_index 1.029171 < 1.03 -- by 0.0008, the smallest miss in the archive. The bar is not rounded and not re-run: the protocol forbids finishing a bar this way (TEAM_PROTOCOL.md P4: 'a gate is judged once; a re-measurement must be done by a human on an idle machine, with both comparison.json archived'), so the round records rejected, the branch keeps the code, and the near miss is stated as a near miss rather than argued into a pass. The decomposition of the miss is exact and it is the expected one: b8 delivered 1.0989 (needed 1.0927 on its own), b1 was neutral at 0.9983 (it needed to contribute nothing and it did), so the geometric mean sits at 1.0292 instead of 1.0300. The residual is prefill (0.9936 relative) plus the b1 noise floor: the index is (r_b8 * r_b1 * r_pre)**(1/3), and a b8 of 1.0989 with b1 at 1.0098 and prefill at 0.9950 still lands at 1.0296 -- the lever is real, its measured size is 8.6 ms, and 8.62 ms was always going to be the razor's edge.",
+  "defect_measured": "No correctness defect: the padded copy reproduces every product bit-for-bit because the reduction order is unchanged (the pad columns are outside both the bmm and the F.linear bounds), verified 4/4 matrices at rows=8, 16/16 checks in situ, and end-to-end _linear at rows 1, 2, 8 and 9 with max abs diff 0.0. The gate's own accuracy pass is 12/12 exact. What this round measures instead is the size of the aliasing tax: 8.6 ms of a 96.97 ms step, i.e. 8.9% of decode_b8, recovered by changing nothing but the byte geometry of a weight view.",
+  "test_suite": "python -m pytest -q -p no:cacheprovider <49 modules>",
+  "accuracy": {
+    "path": "benchmarks/results/gates/050019/accuracy.json",
+    "exact": 12,
+    "token_agreement": 1.0,
+    "passed": true,
+    "git_commit": "0b299163164d426e9a57f7686e68da1901694eab",
+    "note": "Produced inside the gate run itself (--accuracy), on the committed candidate. git_dirty is true only because this cycle's artifacts directory was untracked at the time, not because the code differed from 0b299163."
+  },
+  "main_touched": false,
+  "rounds": 4,
+  "round_details": [
+    {
+      "round": 1,
+      "order": "ABBA",
+      "start_order": "baseline-first",
+      "decode_b8": 1.1151016614994276,
+      "decode_b1": 1.0266572614663672,
+      "prefill_512": 0.9860023011536753,
+      "perf_index": 1.0412123040666137
+    },
+    {
+      "round": 2,
+      "order": "BAAB",
+      "start_order": "baseline-first",
+      "decode_b8": 1.1009997943312912,
+      "decode_b1": 0.9626915754234842,
+      "prefill_512": 0.9868046760572842,
+      "perf_index": 1.0150837357101357
+    },
+    {
+      "round": 3,
+      "order": "ABBA",
+      "start_order": "candidate-first",
+      "decode_b8": 1.0570824912205243,
+      "decode_b1": 0.9930467871389866,
+      "prefill_512": 0.9930452537301645,
+      "perf_index": 1.0139484525221802
+    },
+    {
+      "round": 4,
+      "order": "BAAB",
+      "start_order": "candidate-first",
+      "decode_b8": 1.0803247089388048,
+      "decode_b1": 1.0352571968158644,
+      "prefill_512": 1.0078512959721069,
+      "perf_index": 1.0407178625555418
+    }
+  ],
+  "median_perf_index": 1.0279007991328388,
+  "median_b8_ratio": 1.090662251635048,
+  "median_b1_ratio": 1.009852024302677,
+  "median_prefill_ratio": 0.9899249648937243,
+  "candidate_changed_files": [
+    "mini_vllm/layers/linear.py"
+  ],
+  "changed_files": [
+    "mini_vllm/layers/linear.py",
+    "benchmarks/results/gates/050019/comparison.json",
+    "benchmarks/results/gates/050019/gate.json",
+    "benchmarks/results/gates/050019/accuracy.json",
+    "benchmarks/results/gates/050019/raw.json",
+    "benchmarks/results/gates/050019/baseline_server_p1.log",
+    "benchmarks/results/gates/050019/baseline_server_p2.log",
+    "benchmarks/results/gates/050019/candidate_server_p1.log",
+    "benchmarks/results/gates/050019/candidate_server_p2.log",
+    "benchmarks/results/gates/050019/lane_p1.json",
+    "benchmarks/results/gates/050019/lane_p2.json",
+    "benchmarks/results/gates/050019/lane_p3.json",
+    "benchmarks/results/gates/050019/lane_p4.json",
+    "benchmarks/results/gates/050019/lane_p5.json",
+    "benchmarks/results/gates/050019/lane_p6.json",
+    "benchmarks/results/gates/050019/lane_p7.json",
+    "benchmarks/results/gates/050019/lane_p8.json",
+    "benchmarks/results/gates/050019/proposals.json",
+    "benchmarks/results/gates/050019/proposals_decision.json",
+    "benchmarks/results/gates/050019/timed_path_proof.json",
+    "benchmarks/results/gates/050019/pytest.json",
+    "benchmarks/results/gates/050019/pytest.log",
+    "benchmarks/ledger/050019.json",
+    "docs/CYCLE_RUNBOOK.md"
+  ],
+  "gate_environment": {
+    "loadavg_1_5_15": [
+      11.3564453125,
+      7.015625,
+      4.48291015625
+    ],
+    "env_start": [
+      3.30029296875,
+      3.5947265625,
+      3.08740234375
+    ],
+    "env_end": [
+      11.3564453125,
+      7.015625,
+      4.48291015625
+    ],
+    "duration_s": 197.9125278312713,
+    "note": "Started on a box with no lane, pytest, run_gate or unbounded find resident (loadavg 3.30 at launch, matching the box's ambient 3.1-3.7 from long-lived non-cycle processes); the 1-minute average read 11.36 at the end of the run, i.e. the shared 32-core host had other tenants working during the timed section -- 'lucasdev2' carries 8 logged-in users and two 17-day-old idle mini_vllm serve processes that cannot collide with an in-process gate. The contaminating load is recorded rather than hidden, and the CVs are what say it did not decide the verdict: every case stayed at or below 4.7%% per side (b8 2.2%%/2.2%%, b1 4.7%%/3.8%%, prefill 1.8%%/2.1%%) against an 8%% ceiling, and the b8 ratio is positive and >1.05 in 3 of 4 rounds on both start orders."
+  },
+  "reason": "Rejected on the perf bar by 0.0008: perf_index 1.029171 < 1.03. Everything else is green -- accuracy 12/12 exact, 466 governance tests pass on the committed tree, one file and one variable, bit-exact by construction, b8 above 1.0 in 4 of 4 rounds at +9.9%, b1 neutral (median 1.0099), prefill flat (median 0.9899). The mechanism the lane found is confirmed and its magnitude corrected downward twice (25.3 ms claimed -> 9.5 ms after the TL's in-situ re-measure -> 8.6 ms as measured here). The bar refused it, so no merge and the code stays on bench-dev-improved-050019-agent1 as the first candidate in this archive to land within 0.1% of the bar.",
+  "regenerated_artifacts_by_publish": [
+    "benchmarks/results/GATE_REGISTRY.md",
+    "benchmarks/results/PERF_TREND.md",
+    "benchmarks/results/dashboard/dashboard.json",
+    "benchmarks/results/dashboard/index.html",
+    "benchmarks/results/dashboard/ledger-index.json",
+    "benchmarks/results/dashboard/live-cycles-data.js",
+    "benchmarks/results/dashboard/live.html",
+    "benchmarks/results/figs/perf_abs.svg",
+    "benchmarks/results/figs/perf_trend.svg",
+    "benchmarks/results/gate_registry.json"
+  ]
+}

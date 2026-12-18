@@ -1,0 +1,23 @@
+{
+ "schema_version": 1,
+ "kind": "pytest",
+ "command": "python -m pytest -q -p no:cacheprovider <49 governance modules>",
+ "passed": 466,
+ "failed": 0,
+ "errors": 0,
+ "skipped": 0,
+ "summary": "466 passed in 48.13s",
+ "base_passed": 466,
+ "new_tests": 0,
+ "changed_test_file": "none -- 050019 is a perf round; the only changed file is mini_vllm/layers/linear.py and no test file moved",
+ "artifact": "benchmarks/results/gates/050019/pytest.log",
+ "note": "Same 49-module governance suite as the previous cycle (list identical to /tmp/suite_040239.txt, 49 files), run on the committed candidate 0b299163 on a free box after the gate finished, before the ledger row was written. 466 passed, exit 0 -- the suite total is unchanged from 042831 because this round adds no test file. The engine-side behaviour of the change is covered by the existing linear/engine tests: _linear is bit-exact against F.linear for all five matrices at rows 1, 2, 8 and 9 (max abs diff 0.0) and accuracy is 12/12 exact in the same-cycle gate.",
+ "published": {
+  "final_head": "0b299163164d426e9a57f7686e68da1901694eab",
+  "final_tree": "3451060a07ad8606880f3ab0b6ab5f50b1bbde4e",
+  "refs_containing": [
+   "refs/heads/bench-dev-improved-050019-agent1"
+  ],
+  "contract": "run-tree-sha/1"
+ }
+}

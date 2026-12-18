@@ -1,0 +1,86 @@
+{
+ "schema_version": 1,
+ "run_id": "050019",
+ "cycle": "050019",
+ "agent": "agent1",
+ "branch": "bench-dev-improved-050019-agent1",
+ "base_sha": "e30fc44eb089f2ea2ce3b354fabc1daaf15eff43",
+ "tl_approval": "",
+ "tl_signoff": "SIGNED",
+ "approved": {
+  "id": "050019-l2",
+  "lane": "padded-panel-stride",
+  "file": "mini_vllm/layers/linear.py",
+  "tl_approval": "APPROVED:050019-l2",
+  "expected_ms_saved_b8": 9.5,
+  "expected_perf_index": 1.035
+ },
+ "approved_proposal": {
+  "id": "050019-l2",
+  "lane": "padded-panel-stride",
+  "single_variable": "row/panel stride K -> K+pad floats via a one-time padded copy at load; panel count 8, arithmetic and bmm call unchanged",
+  "file": "mini_vllm/layers/linear.py",
+  "expected_ms_saved_b8": 9.5,
+  "expected_perf_index": 1.035,
+  "bit_exact": true,
+  "regression_b1": false,
+  "extra_resident_mib": 2400,
+  "lane_claim_vs_tl_remeasure": "lane claimed 25.3 ms (perf_index 1.43) on a warm-cache working set; TL re-measured in situ over the full 28-layer DRAM-streaming set and corrected it to 0.896x projections (-5.3 ms) + 0.761x lm_head (-4.22 ms) = ~9.5 ms, i.e. r_b8 ~1.110 and index ~1.035 - still above the bar, so the filing survives at the corrected magnitude, not the claimed one"
+ },
+ "filed": [
+  "050019-l2",
+  "050019-l4"
+ ],
+ "lane_count": 2,
+ "dispatched": 8,
+ "rejected": [
+  "050019-l4"
+ ],
+ "closed": [
+  {
+   "id": "050019-l1",
+   "lane": "panel-count-arbitration",
+   "verdict": "NO_ADMISSIBLE",
+   "why": "P=8 vs P=16 is flat on the real per-layer shapes at M=8 (33-43 GB/s, per-layer sum 1.604 ms @P8 vs 1.721 ms @P16, interleaved A/B -0.004 ms/layer) and bit-exact (0.0 on all four matrices), so panel count is not the lever and stays at _BMM_PANELS=8. Its P16-at-M=1 win (1.5-1.8x, -5.30 ms) is NOT adopted: it was measured warm/L3-resident at 212 GB/s, far above the 62 GB/s DRAM ceiling, and does not survive on the streaming working set."
+  },
+  {
+   "id": "050019-l3",
+   "lane": "a-batch-stride",
+   "verdict": "NO_ADMISSIBLE",
+   "why": "The shared-A bmm batch stride is not a cost: replicated A, contiguous-copied A and K+8-padded A are all within 1.18% of the shipped stride-0 expand view (32 KiB shared), and all bit-exact. The four panel GEMMs are 37.1 ms (38.5%) of the step at 45.8-48.1 GB/s; the hypothesis is falsified and the door is closed."
+  },
+  {
+   "id": "050019-l4",
+   "lane": "cross-layer-stack",
+   "verdict": "NO_ADMISSIBLE",
+   "why": "REJECTED AS UNIMPLEMENTABLE, not as a measurement. The b8 result is real and bit-exact (2,752,512 elements, 112 bmm -> 4 bmm, 52.56 -> 42.58 ms, -9.98 ms), but the benchmark fed the SAME x to all 28 layers. The layers are sequential: layer i+1's input is layer i's output, so there is no batch of 28 independent GEMMs to stack without breaking the model. The +1680 MiB stack and its rebuild-on-rebind hazard are moot."
+  },
+  {
+   "id": "050019-l5",
+   "lane": "cpu-dispatch-audit",
+   "verdict": "NO_ADMISSIBLE",
+   "why": "Hardware closes the SIMD door: AMD EPYC 7K62 (Zen 2 Rome), 16c/32t, one socket, AVX2 only (no AVX-512, no AMX), so the theoretical fp32 ceiling is 83.2 GFLOP/s/thread and 665.6 at 8 threads. MKL dispatch is already the batch sgemm path (SGEMM_BATCH, NThr 8, Dyn 0) and the shipped bmm is bitwise identical to F.linear; every op alternative is slower (F.linear 1.402, .t() 1.142, torch.mm 1.389, addmm 1.399 vs bmm 0.568 ms). The only remaining lever class is a kernel rewrite, which is a protocol decision, not a lane filing."
+  },
+  {
+   "id": "050019-l6",
+   "lane": "b1-prefill-ceiling",
+   "verdict": "NO_ADMISSIBLE",
+   "why": "A rows=1 step is 34.71 ms linear (49.6%) + 12.03 ms attention (17.2%) + 11.14 ms M=1 LM head (15.9%) + 4.94 ms norms + 3.38 dispatch, with a 0.54 ms host tail. The largest bit-exact deletion in b1 is the whole attention+KV block, which is structural and not admissible; the bit-exact deletable part inside it is a 0.17 ms mirror write, and the 5.49 ms paged gather is an allocator-state artifact that is 0 in the documented gate path. Its frontier puts the entire 3% burden on b8 (8.18 ms with b1 at parity), which is exactly the shape of the approved l2 lever."
+  },
+  {
+   "id": "050019-l7",
+   "lane": "anchor-audit-parity",
+   "verdict": "NO_ADMISSIBLE",
+   "why": "Parity holds: 96.341841 ms / 83.0376 tok/s, 58.416065 ms / 17.1186 tok/s and 881.8586 ms prefill reproduce to the digit; refs HEAD = base = prerelease = e30fc44e, main = 882232ae untouched, tree clean; check_evidence PASS 0 errors / 620 warnings / 1349 ledger rows; no pytest, run_gate or unbounded find running, and the two 17-day `mini_vllm serve` processes (8311/8312) are idle and cannot collide with an in-process gate."
+  },
+  {
+   "id": "050019-l8",
+   "lane": "doorway-plan",
+   "verdict": "NO_ADMISSIBLE",
+   "why": "The four classical candidates (placement, layout, allocator, attention) are all closed with numbers in CLOSED_DOORS.md; re-filing any of them under a new name is forbidden. The lane codifies the admission test used this round: one file, one variable, bit-exact, b1 >= 0.98, >= 8.62 ms deleted from b8 for a b8-only lever (r_b8 1.0927), an existing gate expression and the 49-module suite, with pytest.json written before the ledger."
+  }
+ ],
+ "tl_judgement": "TL role self-judged under TEAM_PROTOCOL.md. Two filings, one admitted. 050019-l4 is rejected on implementability: cross-layer stacking requires independent GEMMs but the 28 layers are a chain, so its 9.98 ms is not reachable and its bit-exactness was an artifact of the benchmark feeding one shared x to every layer. 050019-l2 is admitted as the round's single variable, but at the TL's corrected magnitude rather than the lane's: the lane's 25.3 ms (ratio 0.68) was a warm-cache figure, and the in-situ 28-layer streaming re-measure gives 0.896x on the projections (-5.3 ms) and 0.761x on the lm_head (-4.22 ms), about 9.5 ms on 96.34 ms => r_b8 ~1.110 and perf_index ~1.035. The mechanism is verified independently: at K=1024 every output column of every panel begins exactly 4096 B after its neighbour, so the bmm's panel columns alias one 4 KiB page set; a one-time [out, in+pad] copy with pad columns never read breaks the aliasing and is bit-exact because the arithmetic order is unchanged (4/4 and 16/16 checks, 0.0). rows=1 is measured neutral (0.989-0.990), so the b1 floor is safe.",
+ "note": "Implementation: commit 0b299163 on bench-dev-improved-050019-agent1, single file mini_vllm/layers/linear.py, two constants (_PANEL_STRIDE_PAD=4, _PANEL_STRIDE_PAD_LARGE=8) mirroring the existing _BMM_PANELS/_BMM_PANELS_LARGE precedent, plus a process-lifetime padded-weight cache.",
+ "candidate_sha": "0b299163164d426e9a57f7686e68da1901694eab"
+}

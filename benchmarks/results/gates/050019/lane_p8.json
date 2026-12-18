@@ -1,0 +1,166 @@
+{
+ "schema_version": 1,
+ "id": "050019-l8plan",
+ "lane": "l8plan",
+ "agent": "specialist-l8plan",
+ "read_only": true,
+ "source": "closing message of subagent session 1edfc062-e6c7-458b-8771-049737fabb99 (extracted verbatim)",
+ "verdict": "NO_ADMISSIBLE",
+ "single_variable": null,
+ "proposal": null,
+ "measurements": {
+  "closed_table": [
+   {
+    "hypothesis": "b1's step carries ~15 ms of ownerless overhead that can be a cube-root",
+    "lane": "7.513 l1/census",
+    "killed_by": "83.10 / 69.78 = 1.191 (same-process pure-read control); residual 8.0318 ms is 6.9160 ms arithmetic"
+   },
+   {
+    "hypothesis": "`_BMM_PANELS_LARGE` 4->16 for the 622 MB lm_head (bit-exact)",
+    "lane": "7.513 l2",
+    "killed_by": "-1.0..-1.7 ms on a 63.4455 ms step = index 1.006-1.009 vs 1.0927; and 8-panel head is 34 GB/s vs 4-panel 52 GB/s on b8"
+   },
+   {
+    "hypothesis": "batch b1's 28 SDPA into one batched SDPA",
+    "lane": "7.513 l3",
+    "killed_by": "not bit-exact (max|diff| 2.38e-07); even if adopted only 1.0205 (L=128)/1.0266 (L=160)"
+   },
+   {
+    "hypothesis": "b1 elementwise/dispatch fusion (qk_norm/rope/LN/silu)",
+    "lane": "7.513 l4",
+    "killed_by": "best bit-exact fusion 0.1492 ms = index 1.00236; 3758 ATen calls/step but only 1.1157 of 8.0318 ms is glue"
+   },
+   {
+    "hypothesis": "prefill panel variants / anything deleting 74.4 ms",
+    "lane": "7.513 l5, 7.518 l7",
+    "killed_by": "M=512 panel bit-exact but uniformly slower (8p 33.22 / 4p 30.56 vs shipped 28.20 ms); prefill is 722/780 GFLOPS = 92.6% of the 24-thread peak, largest knob 2.09/876.65 ms"
+   },
+   {
+    "hypothesis": "head consumption (chunked-vocab argmax, bf16 logits)",
+    "lane": "7.513 l6",
+    "killed_by": "bit-exact but +74%..+265% slower; bf16 barred by RELEASE_STANDARD:108; deleting the whole head caps at 1.0725"
+   },
+   {
+    "hypothesis": "host path / fixed per-step cost / kv_mirror planner",
+    "lane": "7.513 l7, 7.517 l7",
+    "killed_by": "b1 0.56 ms, b8 0.64 ms vs 5.38/8.99 ms needed (9.6x/14x short); the two legal hoists sum to 0.87 ms = 10.1% of the b8 budget; planner 0.028 ms"
+   },
+   {
+    "hypothesis": "M=1 head panel plan tied to the live 24-thread prefill pool",
+    "lane": "7.514 l7",
+    "killed_by": "best Delta 31.52 ms -> index 1.0123, needs 74.391 ms; 4-panel at 24 threads is 55.012 ms vs 32-panel 21.736-24.13 ms"
+   },
+   {
+    "hypothesis": "the 41 post-anchor commits / guard- and validation-surface deletion",
+    "lane": "7.514 l1+l2+l3",
+    "killed_by": "deletable bit-exact total 0.0015 ms (b1)/0.0031 ms (b8); full guard set 0.1203/0.311 ms"
+   },
+   {
+    "hypothesis": "per-M panel plan (rows<=1 -> 8, rows>1 -> 4)",
+    "lane": "7.514 l4",
+    "killed_by": "bit-exact, b1 -3.31 ms but b8 ratio exactly 1.0000; two-case index 1.0271 vs 1.0453 threshold"
+   },
+   {
+    "hypothesis": "THP / page tax / 4 KiB page granularity",
+    "lane": "7.514 l6, 7.518 l1",
+    "killed_by": "n=60 paired A/B p>=0.155 (headline 1.0066); best huge-page gain +2.85% = 1.43 ms = index 1.0143; MADV_COLLAPSE -> ENOMEM"
+   },
+   {
+    "hypothesis": "re-price/fuse attention at the real gate shape",
+    "lane": "7.514 l5, 7.517 l3, 7.517 l2",
+    "killed_by": "whole block is 13.65-16.66 ms; best bit-exact saving 0.0 ms; hand QK/softmax/PV maxdiff 3.58e-07 and 22.86 vs 8.52 ms; deleting the entire mirror attention (8.06 ms) still only reaches r_b8 1.0862"
+   },
+   {
+    "hypothesis": "thread placement/affinity/NUMA",
+    "lane": "7.515 l1, 7.518 l2",
+    "killed_by": "unbound is best: 8-distinct-cores 1.40x, SMT pairs 2.12x; single NUMA node, 0% remote DRAM, recoverable share 0%"
+   },
+   {
+    "hypothesis": "block_size / paged KV layout / page-order repack",
+    "lane": "7.515 l2",
+    "killed_by": "identical 262,406,144 B at bs 16/32/64/256; index ceiling 1.0066-1.0104, 8.8x short"
+   },
+   {
+    "hypothesis": "shape repacking (pad16, plain_mm, stack28, P16/P32/P64)",
+    "lane": "7.515 l3, 7.518 l6",
+    "killed_by": "best +1.7% (optimistic +4.1%); pure-read control 44.39 ms/39.7 GB/s; arena relayout 54.894 vs 55.016 ms (<=1%), 6/6 bit-exact, +1.7616 GB resident"
+   },
+   {
+    "hypothesis": "allocator tuning / hoisting `out=` out of the loop",
+    "lane": "7.515 l4",
+    "killed_by": "pure allocator cost 4.19 ms (single-thread bound); hoisting is 4.76 ms slower per-op; paged gather runs 0 times/step"
+   },
+   {
+    "hypothesis": "rows=8 LM-head panel plan retune",
+    "lane": "7.515 l5",
+    "killed_by": "shipped 4-panel is the optimum (17.033 ms/36.54 GB/s; 8p 31.623); deleting the head entirely caps at 1.060162"
+   },
+   {
+    "hypothesis": "swap backend/kernel library (oneDNN/MKL/torch.mm)",
+    "lane": "7.518 l3",
+    "killed_by": "oneDNN 0.840/0.827x and would pass (48.20->36.63 ms) but max|diff| 1.5-2.2e-4 and rows=1 regresses 9-11%; torch.mm bit-exact but 1.39-3.52x slower"
+   },
+   {
+    "hypothesis": "speculative decoding",
+    "lane": "7.518 l5",
+    "killed_by": "break-even acceptance 0.588/0.598 (T(2)=147.6 ms, T(4)=201.8 ms); also runs the 2.10x slower F.linear path at M>8"
+   },
+   {
+    "hypothesis": "b1 paged-gather -> KV mirror fast path",
+    "lane": "7.516 l1",
+    "killed_by": "real and bit-exact, but gate perf_index 1.0143 (b8 0.9968, b1 1.0395) - half the projection, and b1's whole remaining budget is 4.78+0.6+1.0+0.03 ms"
+   },
+   {
+    "hypothesis": "sampler tail (logits.float/nan_to_num/max/tolist)",
+    "lane": "7.517 l6",
+    "killed_by": "0.545 ms (b8); deleting nan_to_num saves 0.143 ms; family 16x short"
+   },
+   {
+    "hypothesis": "norm family / dispatch-count reduction",
+    "lane": "7.517 l4",
+    "killed_by": "113 sites, 4.02 ms, 734 dispatches; absolute ceiling 1.10 ms, honest candidate 0.347 ms (12.7x short)"
+   },
+   {
+    "hypothesis": "duplicate KV traffic (drop the mirror append or the paged scatter)",
+    "lane": "7.517 l5",
+    "killed_by": "dropping the mirror append costs -9.4 ms; paged scatter 2.3-2.9 ms but it is the authoritative prefix-cache tensor"
+   },
+   {
+    "hypothesis": "head output materialisation/copy elimination",
+    "lane": "7.517 l1",
+    "killed_by": "only copy is 0.030-0.130 ms/call = 1.90 ms/step = index 1.0063; in-situ 23.17 ms/26.9 GB/s, closing the whole gap is 1.0205"
+   }
+  ],
+  "candidate_check": [
+   {
+    "candidate": "`_BMM_PANELS` 8->16 (panel count, in-situ A/B on real shapes)",
+    "already_closed": true,
+    "why": "CLOSED_DOORS.md:12 (#3, b8 linear P8->P32 = 5.65 ms = 5.1% of step, ceiling 1.019, layout class +/-3%) and :15 (#6, b1 body 8 panel already saturated, 8>=16>=32, no index value; :391 keeps both shut, and :322-325 say arithmetic corrections do not reopen). The runbook's claimed 'conflict' was already adjudicated inside 7.518: 040239 l8 (real per-layer shapes, P=8..32 flat at 33.1-38.4 GB/s over 51.55 ms/1.762 GB) is the in-situ A/B, while the only contrary datum - l4's P=16 = 32.33 GB/s - was measured on a synthetic 15360x1024 and explicitly 'not adopted, only pre-registered' (7.518.2). Ceiling 1.019 < 1.03 even if the flatness reversed. It also mutates divisibility: _panel_plan requires weight.size(0) % _BMM_PANELS == 0, so 8->16 silently drops any weight whose rows divide by 8 but not 16 onto the padded/F.linear fallback (linear.py:56), which is a second variable."
+   },
+   {
+    "candidate": "padded panel stride / 4 KiB aliasing (layout)",
+    "already_closed": true,
+    "why": "New motivation (cache-set/4 KiB aliasing of the panel stride n*K*4) but not a new lever: the strided B is a pure view today (linear.py:64, `view(n,P,K).transpose(1,2)`, 'no copy and no extra memory'), so any padded stride or column-offset view requires a load-time materialised repack. That is exactly the closed family: CLOSED_DOORS.md:160 (#5-b, load-time contiguous [P,K,n] copy: M=8 0.939, maxdiff 4.29e-06, arithmetic ceiling 1.2616 on head only, 'not reopened'), #4 (:13, packed weights +2.38 GB, ~1.025*), and 061009/113036. 7.518 l6 then bounded the address/aliasing term directly: 112 anonymous allocations, 0/112 2 MiB aligned, all 64 B aligned, per-layer/single/round-robin arena all within 1% (54.894-55.455 vs 55.016 ms), 6/6 bit-exact - and the same bytes at rows=1 already run 59.05-60.80 GB/s on that layout. Materialising padding also spends the +1.76 GB the closed relayout was rejected for."
+   },
+   {
+    "candidate": "replicated A matrix (materialise the bmm batch's zero-stride expand)",
+    "already_closed": true,
+    "why": "The shipped code already broadcasts A for free with a zero-stride view (linear.py:118, `x.expand(n_panels,-1,-1)`) and the only materialising variant in the tree is the M=1 padded fallback, which the module docstring measures as slower on every shape (gate_up 0.443 vs 0.616 ms, down 0.241 vs 0.335, o_proj 0.133 vs 0.175, head 15.85 vs 17.75; '~10.5 ms of a 94.3 ms batch-1 step'). Replicating A adds P*M*K*4 bytes of writes (32 KiB/call, ~560 calls/step) and changes no arithmetic, so it is a kernel call-shape change with a measured negative sign. 040239 l8 already swept the call shape (P=8..32, interleaved: flat), 7.517.2 says any further 'change a call/layout in the repo' b8 proposal should be rejected unless it gives a bit-exact path to 62.4 GB/s, and 7.518 l4 shows the deficit is issue rate at small M (M=1 55.41 -> M=2 31.48 -> M=8 26.35 GB/s), which replicating A does not move."
+   },
+   {
+    "candidate": "cross-layer stacked bmm (batch the bmm across layers)",
+    "already_closed": true,
+    "why": "It is neither allocator hoisting nor admissible new work: layers are sequential within a step (layer i+1 consumes layer i's output), so a bmm cannot span layers for one token - the only realisable forms are the already-measured whole-body stack28 (7.515 l3: 71.81 ms/1.762 GB, 112/112 torch.equal, best reproducible +1.7% optimistic +4.1%, and the pure-read control is 44.39 ms/39.7 GB/s) and arena/address relayout (7.518 l6, <=1%). The wider-M variants that do span units (M=16/24/32 stacked panels) are measured worse: 61.84/94.02/105.65/122.78 ms forced 8-panel versus 84.55/177.18/193.82/210.93 ms shipped (7.518 l5), and M>8 leaves the panel path entirely (linear.py:99). Overlapping layer i's down_proj with layer i+1's qkv is the only untested framing, but it is a scheduler/threading change, not a bmm batching one, and the step is 2.3842 GB of streaming weights on the same 8 threads."
+   }
+  ],
+  "clauses": {
+   "one_variable": "TEAM_PROTOCOL.md:93 '**单一变量**：一句话能说清\"改什么、为什么快\"'; :49 '每个 agent 只对自己的方向提案；跨方向改动必须拆成多个提案'; :150 '每个 commit 只做一件事'; :143 '一轮最多批准 **1 个**提案（允许 1 个主提案 + 1 个纯测试/工具补充）'; P5 :170 'diff 是否严格在批准范围内' plus :149 '越界即失败'. Operationally: one constant/branch/expression in one file, and no second behavioural knob hidden in the same diff (e.g. a panel count that also changes which weights take the panel branch, via linear.py:56).",
+   "two_case": "TEAM_PROTOCOL.md:143 (one approved proposal per round) with :213-214 '同一轮只允许一个 agent 写代码 ... `benchmarks/golden/**`、`RELEASE_STANDARD.md`、门禁阈值属于 **TL 保护区**：干活 agent 不得修改；确需变更必须单独提案并由 TL 审批'. CYCLE_RUNBOOK 7.517.4/7.518.5: '两 case 组合（同时动 b1 与 b8，每 case 只需 4.405 ms）——但组合旋钮是协议修订，属 human/TL 保留（`TEAM_PROTOCOL.md:213-214`、`:143`）'; 7.518.3 additionally records 'prefill 那一半是空的' (92.6% of 24-thread peak), so even a granted two-case licence would have only b1+b8 to spend, and b1's ceiling is already measured (031204: gather 4.78 + mirror write ~0.6 + host <=1.0 + head 0.03 ms). A two-case lever is therefore not filable by any lane; it needs a protocol revision signed off by a human/TL.",
+   "admissible": "TEAM_PROTOCOL.md:85 '缺字段、空 `test_plan`、或 `change_scope` 超出自己方向的提案，TL 直接退回' with the full schema at :58-83 (proposal_id, 6-digit run_id, agent, title, hypothesis, evidence, change_scope, expected_effect, accuracy_risk, risk, test_plan, rollback) and :94-98 ('有证据' code line/profile/benchmark not a feeling, '可证伪' direction+magnitude+failure criterion, '可回滚' preferably single file, '精度风险显式', '10 分钟可完成'). Gate side: RELEASE_STANDARD.md:26 G2 'golden 12/12 exact；无 NaN；默认 fp32 greedy 不变' and G3 '同轮成对 `perf_index >= 1.03`；B1/B8 >=0.98x；prefill <=1.0526x', :103 `exact_match 12/12 = 100%`, :255 '`perf_index` >= 1.03', :260 median(round perf_index) > 1.0, :135 CV <= 8% with no automatic retest, :298 config/provenance must be recorded, :463 required ledger fields (cycle, kind, reason, decision, perf_index, changed_files, timed_path_untouched, test_suite) plus pytest.json, :480 the `proposals` block (approved/filed/record), and §10.1 :526 '`changed_files` 是「这一轮运出去的路径」'. OPERATIVE for this round - TL may approve a filing only if ALL hold: (1) change_scope is exactly one file under `mini_vllm/` and the diff realises exactly one variable; (2) bit-exact: torch.equal / max|diff| 0.0 on the real gate shapes and golden 12/12 exact, no NaN (the oneDNN precedent 7.518 l3 is disqualified at 1.5-2.2e-4); (3) b1-safe: b1 ratio >= 0.98 floor and no b1 trade (oneDNN's -9..-11% on rows=1 disqualifies it even though it clears the bar); (4) expected effect clears the G3 arithmetic, not a 3% gesture - perf_index >= 1.03 is the cube root, so with b1 and prefill neutral it requires r_b8 >= 1.0927, i.e. >= 8.618958 ms deleted from the 101.568782 ms b8 step (7.518 l8 re-anchors that step at 96.341841 ms, which makes the requirement larger, not smaller); a 3% b8 gain is ~3.05 ms and only yields perf_index ~1.0099, so '3% on the b8 step' and '8.62 ms' are not the same condition and neither may be substituted for the other; (5) verifiable by the existing `scripts/run_gate.py` ABBA (4 rounds x 2 samples, floors 0.98/0.98/0.95, CV <= 8%, median round > 1.0) with no threshold/golden/thread/load edits and no gate retest after a CV breach; (6) the 49-module governance suite green and `pytest.json` landed before the ledger row (466 passed / ~45 s / exit 0 as of 040239-042831), with the ledger's `test_suite` numbers matching it (A48) and every shipped path declared under §10.1."
+  }
+ },
+ "why": "All four named candidates are re-runs of closed doors, not new levers. `_BMM_PANELS` 8->16 is CLOSED_DOORS #3/#6 (ceiling 1.019, b1 body already saturated), and the 'conflicting evidence' the runbook left open was already settled inside 7.518: the real-shape interleaved sweep is flat P=8..32 (33.1-38.4 GB/s, 51.55 ms/1.762 GB), while the contrary P=16=32.33 GB/s reading was synthetic and explicitly pre-registered, not adopted. Padded panel stride is new only in its motivation - the current panel operand is a zero-copy view, so any padding is the load-time materialised repack already closed at CLOSED_DOORS:160 and 7.518 l6 bounded that whole address/aliasing term at <=1%. Replicated A reverts the shipped zero-stride expand to the padded fallback the module's own docstring measures as slower on every shape, and cross-layer bmm is blocked by the serial layer dependency (the realisable proxy, stack28, is +1.7% and the wider-M stacks are 2.1x slower). Consequently no lane can file a single-variable, bit-exact, b1-safe candidate whose expected b8 effect reaches r_b8 1.0927 (>= 8.62 ms), and a two-case lever is a protocol revision reserved to human/TL, with its prefill half already dead at 92.6% of the 24-thread peak. The only legal remaining direction is the fp32 small-M microkernel rewrite (7.518.5 item 3), which is a rewrite with its own bit-exactness and b1 proof obligation, not something to file this round. Verdict: NO_ADMISSIBLE; TL should reject any filing that renames one of these four, and if the round still wants to spend a variable, it should be an explicit protocol decision on the microkernel rewrite rather than a fifth census.",
+ "confidence": "high",
+ "filed": false,
+ "approved": false
+}

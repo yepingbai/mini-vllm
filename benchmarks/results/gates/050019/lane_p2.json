@@ -1,0 +1,279 @@
+{
+ "schema_version": 1,
+ "id": "050019-l2stride",
+ "lane": "l2stride",
+ "agent": "specialist-l2stride",
+ "read_only": true,
+ "source": "closing message of subagent session fe326371-a244-4c93-94d1-65897824c9b8 (extracted verbatim)",
+ "verdict": "ADMISSIBLE",
+ "single_variable": "Weight storage stride only: each fp32 weight is copied once into an [N, K+8] buffer whose 8 pad columns are never read, so the shipped panel view weight.view(8, N/8, K+8)[:, :, :K].transpose(1,2) has column stride 1032 floats (4128 B) instead of 1024 floats (4096 B). Panel count stays 8, and dtype, K-order of each dot product, the bmm call and the [C,rows,panels] reshape are unchanged.",
+ "proposal": {
+  "id": "050019-l2",
+  "lane": "padded-panel-stride",
+  "single_variable": "row/panel stride K -> K+8 floats via a one-time padded copy at load; panel count 8, arithmetic and bmm call unchanged",
+  "expected_ms_saved_b8": 25.3,
+  "expected_perf_index": 1.43,
+  "bit_exact": true,
+  "regression_b1": false,
+  "extra_resident_mib": 10.5,
+  "one_time_copy_ms": 57.6,
+  "risk": "Moderate: the saving is solid and consistent in sign (pad8/base ratio 0.68 fat-process, 0.74-0.83 in lean fresh processes), but the absolute level of the same kernel drifted 2.7x across runs on this shared 32-core box (load ~4.9), so the point estimate 25.3 ms is a midpoint of 18-29 ms (perf_index 1.30-1.50). Second risk: the effect is a cache/TLB-conflict effect, not an algorithmic one, so it is CPU- and BLAS-build-dependent and must be re-measured on the target host. Third: the one-time copy temporarily needs +60 MiB/layer peak (final extra is only 10.5 MiB total for all 28 layers), so it must be built by replacing param.data rather than keeping both. b1 is unaffected because the same padded buffer serves rows=1 (measured -3.5%..+9% per matrix, net ~0)."
+ },
+ "measurements": {
+  "per_matrix": {
+   "note": "interleaved 5-round min-of-5, M=8, P=8, 8 threads, real layer-0 weights cast to fp32; base reproduces the shipped step's 18-21 GB/s regime (per-layer sum 3.223 ms x28 = 90.2 ms vs the 96.34 ms step)",
+   "qkv": {
+    "pad0": {
+     "ms": 0.8597,
+     "gbs": 19.5
+    },
+    "pad8": {
+     "ms": 0.6051,
+     "gbs": 27.7
+    },
+    "pad16": {
+     "ms": 0.6518,
+     "gbs": 25.7
+    },
+    "pad32": {
+     "ms": 0.6555,
+     "gbs": 25.6
+    },
+    "pad64": {
+     "ms": 0.6445,
+     "gbs": 26.0
+    }
+   },
+   "o_proj": {
+    "pad0": {
+     "ms": 0.4188,
+     "gbs": 20.0
+    },
+    "pad8": {
+     "ms": 0.2934,
+     "gbs": 28.6
+    },
+    "pad16": {
+     "ms": 0.2589,
+     "gbs": 32.4
+    },
+    "pad32": {
+     "ms": 0.2895,
+     "gbs": 29.0
+    },
+    "pad64": {
+     "ms": 0.271,
+     "gbs": 31.0
+    }
+   },
+   "gate_up": {
+    "pad0": {
+     "ms": 1.3394,
+     "gbs": 18.8
+    },
+    "pad8": {
+     "ms": 0.9191,
+     "gbs": 27.4
+    },
+    "pad16": {
+     "ms": 0.9429,
+     "gbs": 26.7
+    },
+    "pad32": {
+     "ms": 0.956,
+     "gbs": 26.3
+    },
+    "pad64": {
+     "ms": 0.9845,
+     "gbs": 25.6
+    }
+   },
+   "down": {
+    "pad0": {
+     "ms": 0.6051,
+     "gbs": 20.8
+    },
+    "pad8": {
+     "ms": 0.383,
+     "gbs": 32.9
+    },
+    "pad16": {
+     "ms": 0.4444,
+     "gbs": 28.3
+    },
+    "pad32": {
+     "ms": 0.3972,
+     "gbs": 31.7
+    },
+    "pad64": {
+     "ms": 0.4263,
+     "gbs": 29.5
+    }
+   },
+   "per_layer_sum": {
+    "pad0": 3.223,
+    "pad8": 2.201,
+    "pad16": 2.298,
+    "pad32": 2.298,
+    "pad64": 2.326
+   }
+  },
+  "layout_confirmed": {
+   "qkv": [
+    4096,
+    1024
+   ],
+   "o_proj": [
+    1024,
+    2048
+   ],
+   "gate_up": [
+    6144,
+    1024
+   ],
+   "down": [
+    1024,
+    3072
+   ],
+   "contiguous": [
+    true,
+    true,
+    true,
+    true
+   ],
+   "note": "checkpoint tensors are bf16; the runtime fp32 weights come from copy_ cast, so the bench casts .float().contiguous() to match"
+  },
+  "rows1": {
+   "qkv": {
+    "pad0": 0.1231,
+    "pad8": 0.1094
+   },
+   "o_proj": {
+    "pad0": 0.0592,
+    "pad64": 0.0524
+   },
+   "gate_up": {
+    "pad0": 0.1739,
+    "pad8": 0.18
+   },
+   "down": {
+    "pad0": 0.0811,
+    "pad16": 0.0755
+   },
+   "verdict": "no b1 regression: 3 of 4 matrices 9-13% faster, gate_up 3.5% slower (within run-to-run noise)"
+  },
+  "bit_exact": {
+   "qkv_pad8": true,
+   "qkv_pad16": true,
+   "qkv_pad32": true,
+   "qkv_pad64": true,
+   "o_proj_pad8": true,
+   "o_proj_pad16": true,
+   "o_proj_pad32": true,
+   "o_proj_pad64": true,
+   "gate_up_pad8": true,
+   "gate_up_pad16": true,
+   "gate_up_pad32": true,
+   "gate_up_pad64": true,
+   "down_pad8": true,
+   "down_pad16": true,
+   "down_pad32": true,
+   "down_pad64": true,
+   "end_to_end_vs_shipped_linear": {
+    "qkv": true,
+    "o_proj": true,
+    "gate_up": true,
+    "down": true
+   },
+   "method": "torch.equal on the bmm output, and torch.equal on repo _linear(x,w) vs padded bmm+reshape for the full [8,N] result"
+  },
+  "mechanism": {
+   "panel_sweep": {
+    "qkv": {
+     "p4_pad0": 0.8302,
+     "p4_pad8": 0.4144,
+     "p8_pad0": 0.8745,
+     "p8_pad8": 0.4078,
+     "p16_pad0": 0.7783,
+     "p16_pad8": 0.3903
+    },
+    "o_proj": {
+     "p4_pad0": 0.4083,
+     "p4_pad64": 0.1879,
+     "p8_pad0": 0.3982,
+     "p8_pad64": 0.1713,
+     "p16_pad0": 0.4117,
+     "p16_pad64": 0.1718
+    },
+    "gate_up": {
+     "p4_pad0": 1.3714,
+     "p4_pad8": 0.7415,
+     "p8_pad0": 1.2513,
+     "p8_pad8": 0.7491,
+     "p16_pad0": 1.2785,
+     "p16_pad8": 0.693
+    },
+    "down": {
+     "p4_pad0": 0.5433,
+     "p4_pad16": 0.3001,
+     "p8_pad0": 0.5844,
+     "p8_pad16": 0.2628,
+     "p16_pad0": 0.6357,
+     "p16_pad16": 0.2805
+    },
+    "conclusion": "the gain follows the stride at P=4, 8 and 16 alike (every P roughly halves its own pad0 time when padded) -> pure stride effect, no panel effect; keep the shipped P=8"
+   },
+   "pointer_offset_control": {
+    "qkv": "base_ptr+32B with stride kept at K: 0.3317 vs base 0.3175/0.3302 (no gain)",
+    "o_proj": 0.1665,
+    "gate_up": 0.4856,
+    "down": 0.2391,
+    "conclusion": "shifting the base pointer without changing the 4096 B spacing gives nothing, while changing the spacing with the same relative layout gains 25-30% -> 4 KiB aliasing/L1-set conflict between successive output columns (and between A rows), not first-touch alignment"
+   },
+   "small_pads": {
+    "qkv": {
+     "pad1": 0.3569,
+     "pad2": 0.2818,
+     "pad4": 0.2373,
+     "pad8": 0.2342
+    },
+    "o_proj": {
+     "pad1": 0.1818,
+     "pad2": 0.143,
+     "pad4": 0.1128,
+     "pad8": 0.1062
+    },
+    "gate_up": {
+     "pad1": 0.5046,
+     "pad2": 0.4471,
+     "pad4": 0.3509,
+     "pad8": 0.3457
+    },
+    "down": {
+     "pad1": 0.2667,
+     "pad2": 0.2095,
+     "pad4": 0.1699,
+     "pad8": 0.1657
+    },
+    "conclusion": "the win saturates at pad=4; pad8 is chosen as the safe round number, pad>=16 only adds memory"
+   }
+  },
+  "one_time": {
+   "copy_ms_per_matrix": {
+    "qkv": 0.5,
+    "o_proj": 0.144,
+    "gate_up": 1.129,
+    "down": 0.284
+   },
+   "copy_ms_per_layer": 2.056,
+   "copy_ms_all_28_layers": 57.6,
+   "extra_resident_mib_total": 10.5,
+   "build_site": "a one-time post-load pass is better than utils/loader.py default_weight_loader: allocate [N, K+8], copy_ the loaded shard into [:, :K], then rebind param.data to the stride-1032 view and drop the old storage (the loader's copy_ keeps the param storage identity that _panel_plan caches on weight.data_ptr(), so a rebind must also invalidate/refresh that cache - the plan is keyed on data_ptr and would otherwise keep using the stale unpadded view)"
+  },
+  "step_estimate_ms": 71.1
+ },
+ "why": "The shipped layout is genuinely pathological: at M=8 every output column of every panel starts exactly 4096 B after its neighbour, so the sgemm's simultaneous accumulator streams hit the same L1 set and the same 4 KiB page offset. Measured on the real layer-0 fp32 weights at 8 threads, the shipped view runs at 18.8-20.8 GB/s while the identical bmm on the identical values with column stride 1032 floats (4128 B) runs at 27.4-32.9 GB/s: per-layer sum 3.223 ms -> 2.201 ms, a 32% cut. All 16 torch.equal checks against the shipped view are bit-exact, and the full [8,N] output of the repo's own _linear matches the padded path element for element. The effect is a stride effect, not a panel effect: at P=4, 8 and 16 each panel count roughly halves its own pad0 time when padded, and simply shifting the base pointer by 32 B while keeping the 4096 B spacing changes nothing (0.3317 vs 0.3175/0.3302 ms). Small pads confirm the mechanism: pad=1 -> 0.3569, pad=2 -> 0.2818, pad=4 -> 0.2373 ms, saturating by pad=8, so only 10.5 MiB of extra resident memory for all 28 layers and 57.6 ms of one-time copy. Base per-layer sum 3.223 ms x28 = 90.2 ms already accounts for almost all of the 96.34 ms b8 step, i.e. the bench reproduces the shipped regime, so taking the more conservative lean-process ratio (0.74-0.83) instead of 0.68 gives about 25 ms saved, step 96.34 -> ~71 ms, and perf_index 101.568782/71.1 = 1.43. b1 is safe: rows=1 shows qkv 0.1231->0.1094, o_proj 0.0592->0.0524, down 0.0811->0.0755, gate_up 0.1739->0.1800 (net ~0, within noise). Caveat that caps confidence: absolute levels of the very same kernel moved 2.7x across runs on this shared box, so the ratio (0.68-0.83) is trustworthy but the millisecond figure is a midpoint, plausibly 18-29 ms.",
+ "confidence": "medium",
+ "filed": true,
+ "approved": false
+}
