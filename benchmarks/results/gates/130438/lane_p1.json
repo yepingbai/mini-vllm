@@ -1,0 +1,131 @@
+{
+ "schema_version": 1,
+ "run_id": "130438",
+ "branch": "bench-dev-improved-130438-agent1",
+ "base_sha": "ef9ecf588870eaaf30c113c34abfb00eea146955",
+ "lane": 1,
+ "role": "scheduler-residual",
+ "perf_index_upper_bound": 1.0112,
+ "title": "The 34 ms residual is not unattributed: it is the LM head 18.8 + RMSNorm 6.0 + RoPE 3.5 + SiLU 1.9 + sampler 0.5 + host shell 0.23 ms; the true tail is 3.3-3.4 ms and deleting all of it is index 1.0112",
+ "hypothesis": "Lead's 101.6 - 56.71 (r3 body GEMM) - 10.7 (r2 attention/KV) = 34.19 ms is a lane-partition artifact: r3 timed only body GEMMs and r2 only KV store/SDPA. Leaf-by-leaf instrumentation should close the accounting to <5% and leave no room for an 8.62 ms single variable.",
+ "evidence": {
+  "method": "in-process leaf wrappers on one real b8 decode step (/tmp/l130438r1/probe_decomp.py), 3 reps, two independent runs at loadavg 8.9 and 10.2",
+  "run_a_step_ms": 110.56,
+  "run_b_step_ms": 113.32,
+  "run_a_rows_ms": {
+   "gate_up": 24.29,
+   "lm_head": 20.51,
+   "qkv": 16.43,
+   "attention_total": 13.68,
+   "down": 10.92,
+   "o_proj": 7.93,
+   "rmsnorm": 6.57,
+   "rope": 3.76,
+   "silu": 1.99,
+   "sampler": 0.58,
+   "embedding": 0.04,
+   "host_shell": 0.251,
+   "UNATTRIBUTED": 3.62
+  },
+  "run_b_unattributed_ms": 3.89,
+  "share_scaled_to_101.6_ms": {
+   "body_gemm": 54.7,
+   "lm_head": 18.8,
+   "attention": 12.6,
+   "rmsnorm": 6.0,
+   "rope": 3.5,
+   "silu": 1.8,
+   "sampler": 0.5,
+   "embed": 0.04,
+   "host_shell": 0.23,
+   "unattributed": 3.33
+  },
+  "cross_check_071007_b8_breakdown": {
+   "step_ms": 101.335,
+   "attributed": 97.236,
+   "unattributed": 4.046,
+   "lm_head": 17.196,
+   "rmsnorm": 6.627,
+   "rope": 3.527,
+   "silu": 1.969,
+   "sampler": 0.344,
+   "attention": 13.187,
+   "agreement": "every share-scaled bucket within 10%"
+  },
+  "resolution_of_34.19_ms": {
+   "lm_head": 18.8,
+   "rmsnorm": 6.0,
+   "rope": 3.5,
+   "silu": 1.8,
+   "sampler": 0.5,
+   "embed": 0.04,
+   "host_shell": 0.23,
+   "true_unattributed": 3.4
+  },
+  "ab_arms_per_decode_step_interleaved_18_pairs": {
+   "head_panels8": {
+    "delta_ms": -20.37,
+    "ratio": 0.8611,
+    "token_identical": true
+   },
+   "head_panels2": {
+    "delta_ms": 0.71,
+    "ratio": 0.9953,
+    "token_identical": true
+   },
+   "gc_off": {
+    "delta_ms": -0.13,
+    "gc_pause_ms_per_step": 0.006,
+    "token_identical": true
+   },
+   "sampler_greedy": {
+    "delta_ms": 1.16,
+    "ratio": 0.9902,
+    "token_identical": true
+   },
+   "threads16_scoped_to_gemm": {
+    "delta_ms": -19.14,
+    "ratio": 0.8423,
+    "token_identical": true
+   }
+  },
+  "largest_measured_saving_ms": 1.16,
+  "bar_ms": 8.62,
+  "head_ceiling_probe_min_of_9_ms": {
+   "panel2": 23.04,
+   "panel4_shipped": 23.77,
+   "panel8": 42.13,
+   "panel16": 41.66,
+   "plain_linear": 70.83,
+   "chunk_argmax16": 50.77
+  },
+  "blocks_that_cannot_hold_the_bar_even_if_deleted": {
+   "attention": 13.68,
+   "rmsnorm": 6.57,
+   "rope": 3.76,
+   "silu": 1.99,
+   "sampler": 0.58,
+   "host_shell": 0.251,
+   "unattributed": 3.62,
+   "sum": 30.44
+  }
+ },
+ "why": "The residual resolves into named leaves: 30.8 of the 34.19 ms is the LM head, RMSNorm, RoPE, SiLU and sampler that r2/r3 did not instrument, leaving 3.3-3.4 ms of true tail (3.3%). Only two blocks exceed 8.62 ms: the body GEMM (r3 ceiling 1.4 ms, all knobs closed) and the LM head (best measured variant 0.7 ms, 2 vs 4 panels tie, 8/16 panels and argmax-fused chunking 1.8-3x worse). Of the five open single variables the best is the greedy-sampler short-circuit at 1.16 ms/step (13% of the bar, inside a +-3.7 ms IQR) and it is inadmissible anyway because it drops the nan_to_num scrub and the ban-aware degenerate-row fallback the frozen gate relies on; the panel and thread arms are 19-20 ms slower in every pair. Deleting the entire residual would be 1.0112 < 1.03. The 34 ms was a bookkeeping hole between lanes, not a performance hole.",
+ "files": [
+  "mini_vllm/layers/linear.py",
+  "mini_vllm/layers/sampler.py",
+  "mini_vllm/layers/layernorm.py",
+  "mini_vllm/engine/model_runner.py",
+  "benchmarks/results/gates/071007/b8_breakdown.json",
+  "benchmarks/results/gates/071007/b8_scoped_threads.json",
+  "docs/CLOSED_DOORS.md",
+  "docs/ANALYSIS_STEP_PROFILE_2026.md"
+ ],
+ "change_scope": "none - diagnostic only, no engine bytes changed, no gate executed; scratch under /tmp/l130438r1",
+ "expected_effect": "0 ms/step; the deliverable is negative knowledge - the residual is priced at index 1.0112 even under total deletion",
+ "accuracy_risk": "zero, nothing proposed; token id equality verified for every arm measured (8 prompts x 15 decode steps)",
+ "risk": "absolute ms carry +-10% from host contention (loadavg 8.9-29); decisions are made on paired, same-batch, token-identical deltas. The one number that would change the verdict is a body-GEMM kernel win >14.5%, which is lane 3's closed door",
+ "test_plan": "Re-run probe_decomp.py on a quiet host (rows + residual = step within 1%, unattributed < 5%); any candidate must clear |delta| > 3x IQR with delta_positive_frac >= 0.9 in both parities plus exact token identity",
+ "rollback": "n/a - read-only",
+ "tl_decision": "REJECTED (no admissible proposal)"
+}

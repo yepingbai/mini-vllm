@@ -1,0 +1,38 @@
+{
+ "schema_version": 1,
+ "run_id": "130438",
+ "branch": "bench-dev-improved-130438-agent1",
+ "base_sha": "ef9ecf588870eaaf30c113c34abfb00eea146955",
+ "lane": 8,
+ "role": "release-integrity",
+ "perf_index_upper_bound": 1.0,
+ "title": "Archive is internally consistent at ef9ecf58: registry/ledger/index all 1338, check_evidence 0 errors, 9 publisher projections re-derive, timed roots blob-identical to prerelease; the only unread claim surface is the documented 123951 strand",
+ "hypothesis": "If the release surface had drifted, a cycle could spend its variable on a record fix; verify registry, ledger, index table, dashboard/trend/version projections, README counters and the branch-vs-archive diff.",
+ "evidence": {
+  "gate_registry_check": "exit 0, 1338 entries, 23 void green squares",
+  "check_evidence": "ERRORS 0, WARNINGS 600, PASS; exactly one WARN names 123951 (A50, gates/123951/no_gate.json:125)",
+  "counts": "ledger 1338 == registry 1338 == index table 1338",
+  "projections": "dashboard/trend/version re-derive (6693+60+1340+6691+17396 values, 0 unreadable)",
+  "readme": "525 test_*.py / 5367 collected matches the tree (A119 silent)",
+  "branch_vs_archive": "divergence is exactly README.md + scripts/check_evidence.py + the new test (240 insertions, 4 deletions); timed roots blob-identical (e14e46bf, 60780155)",
+  "pytest_stamp": "published final_head=56c98ed3 / final_tree=cd0fbb6f both resolve",
+  "a329_census": "81 pairs / 6 abbreviations / 3 contradictions independently reproduced",
+  "unread_claim": "gates/123951/pytest.json command/suite names the absent module (unique among 750 commands / 56 suites) - the documented 123951 strand, whose remedy RELEASE_STANDARD.md:117 forbids"
+ },
+ "why": "Every derivation re-reads cleanly and the branch-vs-archive divergence is the intended stranding, so there is no record defect to spend a variable on. The one unread claim surface is the 123951 pytest artifact, which restates the A50 strand already disclosed in the runbook and whose remedy is forbidden by RELEASE_STANDARD.md:117; it is reported, not proposed. Ceiling 1.0.",
+ "files": [
+  "benchmarks/gate_registry.json",
+  "benchmarks/ledger/",
+  "benchmarks/results/gates/123951/",
+  "README.md",
+  "scripts/check_evidence.py",
+  "docs/RELEASE_STANDARD.md"
+ ],
+ "change_scope": "none - read-only",
+ "expected_effect": "0 ms/step",
+ "accuracy_risk": "none",
+ "risk": "none",
+ "test_plan": "n/a",
+ "rollback": "n/a",
+ "tl_decision": "REJECTED (no admissible proposal)"
+}

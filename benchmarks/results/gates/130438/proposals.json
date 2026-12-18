@@ -1,0 +1,51 @@
+{
+ "schema_version": 1,
+ "cycle": "130438",
+ "agent": "agent1",
+ "phase": "proposals",
+ "lanes": [
+  {
+   "id": "130438-r1",
+   "lane": 1,
+   "record": "benchmarks/results/gates/130438/lane_p1.json"
+  },
+  {
+   "id": "130438-r2",
+   "lane": 2,
+   "record": "benchmarks/results/gates/130438/lane_p2.json"
+  },
+  {
+   "id": "130438-r3",
+   "lane": 3,
+   "record": "benchmarks/results/gates/130438/lane_p3.json"
+  },
+  {
+   "id": "130438-r4",
+   "lane": 4,
+   "record": "benchmarks/results/gates/130438/lane_p4.json"
+  },
+  {
+   "id": "130438-r5",
+   "lane": 5,
+   "record": "benchmarks/results/gates/130438/lane_p5.json"
+  },
+  {
+   "id": "130438-r6",
+   "lane": 6,
+   "record": "benchmarks/results/gates/130438/lane_p6.json"
+  },
+  {
+   "id": "130438-r7",
+   "lane": 7,
+   "record": "benchmarks/results/gates/130438/lane_p7.json"
+  },
+  {
+   "id": "130438-r8",
+   "lane": 8,
+   "record": "benchmarks/results/gates/130438/lane_p8.json"
+  }
+ ],
+ "proposed": [],
+ "dispatched_in_one_message": true,
+ "note": "Eight read-only lanes were dispatched in one message. All eight returned verdict NO_ADMISSIBLE with a measured ceiling below the 1.03 bar, so nothing was proposed and no APPROVED: token was issued: fabricating an approval for a lane that filed no proposal would make G0_scope true without evidence (scripts/record_ledger.py:288-300). Precedent for a rejected row with no approval: gates/230536/no_gate.json."
+}

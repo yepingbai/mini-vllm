@@ -1,0 +1,70 @@
+{
+ "schema_version": 1,
+ "run_id": "130438",
+ "branch": "bench-dev-improved-130438-agent1",
+ "base_sha": "ef9ecf588870eaaf30c113c34abfb00eea146955",
+ "lane": 6,
+ "role": "batching-shapes",
+ "perf_index_upper_bound": 0.0,
+ "title": "b8 decode is already shape-clean: uniform context lengths (mask branch never built), mirror stride 159-needed/160-given with 8/8 rows used, zero padded positions, one batched GEMM scope per weight",
+ "hypothesis": "Layout waste would show up as padded rows, attention over padded positions, gathered-then-masked KV, copied-but-unread mirror rows, a mis-sized mirror window, or 8 per-row matmuls. Each can be forced back on and timed.",
+ "evidence": {
+  "case": "8 prompts x 128 tokens, greedy, 32 output tokens, fp32, 8 threads, HEAD ef9ecf58, 31 decode steps/run",
+  "layout_facts": {
+   "context_lens_uniform": "True at every step (L=129..159)",
+   "masked_sdpa_calls": 0,
+   "unmasked_sdpa_calls": 868,
+   "mirror_active": "31/31 steps, stride 160, rows allocated 8, rows used 8",
+   "padding_positions_attended": 0,
+   "mirror_rows_unused": 0,
+   "lm_head_rows_redundant": 0,
+   "gemm_calls": "113 batched bmm, no per-row matmul"
+  },
+  "mirror_window": {
+   "needed": 159,
+   "default": 160,
+   "extra_work_bytes": 0,
+   "window_144_delta_ms": 5.69,
+   "window_176": "rows drop to 7 so the mirror disables entirely"
+  },
+  "a_b_medians_ms_per_decode_step": {
+   "baseline": [
+    103.33,
+    100.55,
+    99.67
+   ],
+   "mask_forced_ragged": 125.72,
+   "per_row_sdpa": 145.9,
+   "mirror_off_paged_gather": 117.4,
+   "per_row_F_linear": 760.63,
+   "attention_removed_entirely": 91.67,
+   "paged_store_skipped": 98.75,
+   "head_panels_8": 116.35,
+   "hidden_panels_16": 98.14,
+   "mirror_window_144": 105.36
+  },
+  "deltas": {
+   "mask_forced": "+22.39 already avoided",
+   "per_row_attention": "+42.57 already batched",
+   "paged_gather": "+14.07 mirror already banked",
+   "per_row_gemm": "+657.3 already batched",
+   "whole_attention_deleted": "-8.88 not a valid change",
+   "hidden_panels_16": "-2.41 inside noise"
+  },
+  "token_identity": "every non-destructive arm reproduced the reference token ids for all 8 sequences"
+ },
+ "why": "Every layout waste the probe looked for is provably absent: uniform lengths mean the mask path is never built, the dense mirror bypasses the gather, the 8 rows are one bmm batch, the mirror window is exactly right (159 needed, 160 given), and all 8 mirror and lm_head rows are used. The step streams 2273.5 MB of weights + 278.2 MB of KV, i.e. ~25.5 GB/s at 100 ms - at this box's 8-thread streaming roofline. The only component left to attack is the whole attention subsystem, whose total cost measured by deleting it is 8.88 ms and whose KV traffic is mandatory at the same rate the weights stream. The best surviving single variable (hidden panels 16) is -2.41 ms, inside noise. No admissible proposal.",
+ "files": [
+  "mini_vllm/engine/model_runner.py:62,311-341,463-566,641-670",
+  "mini_vllm/layers/attention.py:277-362",
+  "mini_vllm/layers/linear.py:41-52,75-140",
+  "mini_vllm/layers/embed_head.py:66-75"
+ ],
+ "change_scope": "none - read-only; all instrumentation was in-process monkeypatching from /tmp/l6",
+ "expected_effect": "0 ms/step; the layout wins are already banked (mask +22.39, gather +14.07, per-row attention +42.57, per-row GEMM +657)",
+ "accuracy_risk": "none, no change; all non-destructive arms were token-identical",
+ "risk": "latent traps recorded for future tuning: >8 sequences silently drops to the paged gather (+14.07 ms); raising MIRROR_MAX_LEN to >=176 shrinks rows to 7 and disables the mirror; shrinking to <=158 forces the gather for the tail steps (+5.69 ms at 144)",
+ "test_plan": "Re-run /tmp/l6/arms.py and arms2.py with >= 155 samples/arm, token identity on all 8 sequences, and verify a mixed-length batch still takes the paged-gather path",
+ "rollback": "n/a",
+ "tl_decision": "REJECTED (no admissible proposal)"
+}

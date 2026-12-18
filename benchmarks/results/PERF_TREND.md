@@ -7,7 +7,7 @@
 
 - 最近 accepted：`033005`，perf_index **1.100**
 - 累计 accepted 倍数（几何链乘，非端到端）：**2.837×**——11 版逐轮同轮 ABBA 比值连乘，非端到端 A/B；端点实测 2.01×（95% CI 1.90–2.11，gates/204001）
-- accepted / 总轮次：**11 / 1338**
+- accepted / 总轮次：**11 / 1339**
 - 最新 B1：**15.94 tok/s**；B8：**78.76 tok/s**；prefill512 TTFT：**902 ms**
 
 ## perf_index 曲线
@@ -1435,6 +1435,7 @@ TL 批的是 `lane7-030321-row-dependent-decode-panel-count`：把 `mini_vllm/la
 | 1336 | `101334` | 2026-12-18T11:49:14 | timeout | 1.000 | — → — | — → — | — → — | None/None | parity no_gate: perf_index 1.0 is NOT MEASURED, not measured-no-change. No lane filed a speed lever: this round's eight specialist lanes were archive-audit surfaces (A170 pair guard, reference_numbers provenance, unmerged A326, raw-store memory, gate-timing arithmetic, G4 witness, accuracy engine_config, changed_file_sha256), and every perf term any of them could name folds below the bar (best 1.0052 against 1.03 that needs 8.62 ms/step of b8, and 1.0927 when only one case improves). The TL approved 101334-r4 -- arm A327, the resident-memory asymmetry a gate recorded and no row states (6 of 67 both-sided gates, one of them an ACCEPTED row publishing 1.043554161820279 with no mention of the 251.9 MB it held) -- and rejected the other seven. scripts/check_evidence.py is off the timed path, so GATE_TIMED_ROOTS is byte-identical to base_sha: no gate was burned and no accuracy pass was run. |
 | 1337 | `120746` | 2026-12-18T12:28:55 | rejected | 1.000 | — → — | — → — | — → — | None/None | no gate: every lane's honest ceiling is <=1.025 against a 1.03 bar, one approved offline audit arm (A328, deferred unimplemented), nothing on the timed path moved |
 | 1338 | `123951` | 2026-12-18T12:53:40 | rejected | 1.000 | — → — | — → — | — → — | None/None | no gate: all eight lanes closed below the 1.03 bar (best honest bound 1.0239 against a 101.57-101.63 ms b8 step that would need 8.62 ms removed); the round's single approved variable is the offline audit arm A329, which is implemented, red-first proven and measured on the archive (WARNINGS 599 -> 602, ERRORS 0) but stays on its experiment branch per RELEASE_STANDARD.md:117 since the round did not meet the bar; only the record lands |
+| 1339 | `130438` | 2026-12-18T13:37:24 | rejected | 1.000 | — → — | — → — | — → — | None/None |  |
 
 ## 读图规则
 

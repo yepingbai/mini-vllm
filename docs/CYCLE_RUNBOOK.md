@@ -48237,3 +48237,114 @@ README 的两处计数同理：归档树上仍是 525 个 `test_*.py` / 5,367 �
 
 600 = 599（120746 归档读数）+ 1（本轮的 A50），而分支上的 602 = 599 + 3（A329 的三条，只存在于分支树）。
 两边差 2，正好是「三条 A329 减去一条 A50」。
+
+### 7.508 轮次 130438：八条车道全部 `NO_ADMISSIBLE`，「34 ms 残留」被解剖成已知叶子（parity 1.0，不烧门禁）
+
+基线 `ef9ecf58`（= 7.507 落地后的 `prerelease`），分支 `bench-dev-improved-130438-agent1`。
+八条车道**一条消息内**派出，全部只读；回来的八份提案**全是 `NO_ADMISSIBLE`**，没有一条
+`PROPOSED`。于是本轮没有变量、没有 `APPROVED:` 令牌、没有门禁运行，记录为 `decision: rejected`、
+`perf_index: 1.0`（parity sentinel，不是测出来的值）、`timed_path_untouched: true`、
+`failure_reasons: []`。
+
+#### 7.508.1 车道读数（全部在 `ef9ecf58` 上只读）
+
+| 车道 | 角色 | 上界 | 决定性证据 | 为什么够不到 8.62 ms/step |
+| --- | --- | --- | --- | --- |
+| r1 | 残留归因 | 1.0112 | 叶子级插桩把 101.6 ms 的步长闭合到 96.6%：gate_up 24.29、lm_head 20.51、qkv 16.43、attention 13.68、down 10.92、o_proj 7.93、RMSNorm 6.57、RoPE 3.76、SiLU 1.99、sampler 0.58、host 0.251，**真正无归属只剩 3.62 / 3.89 ms（3.3–3.4%）** | 34.19 ms 里有 **30.8 ms 是 r2/r3 没有插桩的具名块**（LM head 18.8 + norm 6.0 + RoPE 3.5 + SiLU 1.9 + sampler 0.5），不是第四个面；把整个残留删掉也只有 1.0112 |
+| r2 | attention/KV | 1.05 | b8 全程 dense mirror 命中（8 行 / stride 160 / L=129..143），**gather 根本不执行**；一步读 226–252 MiB 一次、零 padding 零拷贝。把同样 28 层 SDPA 的 KV 全放进 L3 仍要 **6.64 ms**（DRAM 只占 ~2.3 ms） | 面是 kernel/launch 绑定（M=1 flash-attn + 28 个串行 parallel region，裸 28 次调用地板 1.79 ms），不是带宽绑定；所有 Python 改写都更慢（contiguous 7.82 vs 8.55 还没算自己的 3.5 ms 拷贝，head-major 10.38，两趟 26.6–70.4，folded bmm 74.0，逐头循环 116.0）；最大的一笔（mirror 本身 9.5 ms）**已经在 HEAD 上** |
+| r3 | linear/GEMM | 1.0239 | 一步固定 9.5358 GFLOP / 2.3839 GB fp32（AI = 4.00 FLOP/byte），56.71 ms 即 168.2 GFLOP/s；本机实测 M=8 sgemm 平台 146.1 GFLOP/s，进程内复现 121.1 GFLOP/s = **平台的 82.9%**（body 88.7%，body+head 91.2%，head 99.1%） | 每个视角都过 70% 线；4 面板 lm_head 是实测最优（2 面板 0.6 ms 更慢，8/16 面板 1.8–3x 更慢，MKL 整阵 59.23 ms）；greedy 需要全部 151,936 个 logits，argmax 只要 1.31 ms / 20.04 ms；唯一能破 4 FLOP/byte 的杠杆是少读权重字节，被 fp32 逐 token 一致关闭 |
+| r4 | host/OS | 1.004 | 门禁方法已经最优：`bench_gate.py:55-58`/`:63` 在 `import torch` 之前就钉 OMP/MKL=8，`:298-299` 在引擎 `:317` 之前 `set_num_threads(8)`/`set_interop_threads(1)`，引擎复用、所有形状 `:325` 预热 | 9 线程在 71.55 ms GEMM 对上只值 ≤1.1 ms/step；in-situ scoped-16 复测 0.8423，历史 `071007/b8_scoped_threads.json` 0.9206，两边都**更慢**。唯一发现是文档漂移（`FINDING_THREAD_REACHABILITY.md` 假设 intra-op 默认 32，实测 16），是 claim-vs-runtime 缺陷、不是性能杠杆 |
+| r5 | 分配/GC | 1.0036 | 把 `run_model` 与 sampler 换成常量后，整个 Python 引擎环（分配 + GC + batch/sampling 结构重建 + 调度 + postprocess）合计 **0.272–0.370 ms/step = 0.36%** | 15 步门禁窗口内 GC **三代零回收**（`get_count` 每步只涨 ~8，gen0 阈值 700），所以 `gc.disable()` 是错误符号的零结果（配对中位 −2.292 ms），`gc.freeze()` 370213 个对象同样无分离；每步只有 10 个 `torch.tensor`、2529 个 aten op、所有分配事件都是 8 字节元数据；最大可删项（`prepare_decode` 六个 `torch.tensor(list)`）配对中位 **0.0603 ms/step**，整块删掉的硬天花板 0.135 ms |
+| r6 | batching/形状 | 1.0 | b8 形状本来就干净：每步 8 行**长度一致**（L=129..159，mask 分支构建 0 次 / 868 次无 mask SDPA），mirror **需要 159 / 给出 160**、8 行全用、被 mask 掉的位置 0，lm_head 8 行全用，113 次 batch bmm、零逐行 matmul | 一步流 2273.5 MB 权重 + 278.2 MB KV ≈ 25.5 GB/s，就是这台机器 8 线程的流式屋顶；唯一还能动的整个 attention 子系统用「整块删除」量到 8.88 ms，而其中 278.2 MB KV 是按同样速率必付的流量，可删比例远小于 1 ms；存活的最好单变量（hidden panels 16）−2.41 ms，在噪声内 |
+| r7 | 测量完整性 | 1.0 | 冻结常数**不是除数**：门禁除的是同一轮 `prerelease` worktree，`78.7643590802359` 只是出处（A121 用它核对 `no_gate.b8_tok_s`）；它本身是 033005 的 candidate 侧，而同轮 baseline 读 80.303（b8 ratio 0.9808，靠 b1 1.0558 + prefill 1.2837 过线） | 轮内 b8 CV 1.83%，134 次里 0 次破 8%；A/A 空日志 sd 1.528% ⇒ MDE90 1.0504 = 13.92 ms/step，**门槛处的 power 恒为 0.50**（与 sigma 无关）。发现一处真缺陷但属 TL/人类保留：`run_gate.py:381` 把 `--max-cv` 套在 decode 用例的 `ttft_cv` 这个**零权重字段**上，触发 34 次，是 011837（pi 1.1006）、030001（1.0795）、111224（A/A 1.0316）的唯一拦路人——已在 011837/030001 台账与 `docs/FINDING_THREAD_REACHABILITY.md:159-240`、`docs/ANALYSIS_AA_QUIET_HOST.md:21-43` 裁决过，本轮只报告、不自作主张修 |
+| r8 | 归档完整性 | 1.0 | `gate_registry.py --check` exit 0（1338 条、23 个 void 绿格）；`check_evidence.py` ERRORS 0 / WARNINGS 600 / PASS，唯一点名 123951 的是预期 A50；账本 1338 == 注册表 1338 == 索引表 1338；dashboard/trend/version 九份投影全部可重算（6693+60+1340+6691+17396 值，0 不可读）；README 525 个 `test_*.py` / 5367 例与树一致 | 分支与归档的差就是 README + `scripts/check_evidence.py` + 新测试（240 增 4 删），**timed roots 逐 blob 相同**（`e14e46bf`、`60780155`）；唯一「不可复读的 claim」是 `gates/123951/pytest.json` 的 command/suite 点到不在树上的模块（750 条 command / 56 个 suite 里唯一一条），那正是 7.507.6 写明的 123951 搁浅，补救被 `RELEASE_STANDARD.md:117` 禁止，所以**只报告不提案** |
+
+#### 7.508.2 本轮真正的交付：把「34 ms 无归属」这个记账漏洞关掉
+
+7.507 之前几天一直有一个反复出现的推断：101.6 − 56.71（r3 linear 块）− 10.7（r2 attention）
+= **约 34 ms「无归属」**，因此「一定还有第四个面」。r1 用叶子级插桩证明这是**车道切分造成的记账
+漏洞**，不是性能漏洞：
+
+- 34.19 ms 里 **30.8 ms 是具名叶子**：LM head 18.8、RMSNorm 6.0、RoPE 3.5、SiLU 1.9、
+  sampler 0.5、host shell 0.23 —— 这些块 r2 与 r3 都没有插桩（r3 只量 body GEMM，r2 只量
+  KV store + SDPA）；
+- **真正无归属只剩 3.3–3.4 ms**（两次独立读数 3.62 / 3.89 ms），与安静机 `071007/b8_breakdown.json`
+  的 101.335 = 97.236 + **4.046** 在口径上一致，逐桶相差 <10%；
+- 残留面**即使整体删掉**也只值 1.0112，低于 1.03 与 1.0504 的 MDE90。
+
+这条结论的意义在于**后续轮次不要再把这块当成未开发区**。本轮把它的价格写死：
+1.0112，且其中 96.6% 已经有名字。
+
+#### 7.508.3 为什么这一轮不烧门禁（power 论证，不是懒惰）
+
+八条车道的上界依次是 1.0112 / 1.05 / 1.0239 / 1.004 / 1.0036 / 1.0 / 1.0 / 1.0。**最好的一条 1.05**
+仍然：低于 1.03 的反面（它够不到 1.03 吗？——1.05 > 1.03，但那是「整个面消失」的上界，
+不是任何可实施单变量的实测值），并且落在归档 A/A 包络（1.0290）与四轮 MDE（1.0504）之内。
+换句话说：**即便真有 1.05 的效果，本门禁在 4 轮 × 1 rep 的配置下也只有 50% 概率把它判成过**。
+本轮所有实测的可实施单变量最好值是 **1.16 ms/step**（r1 的 greedy sampler 短路，占门槛 13%，
+且因为丢弃 `nan_to_num` 与 ban-aware 退化行回退而**语义上也不可采纳**）与 **−0.6 ms**（r3 的 2 面板 head，
+更慢）。在这种分布下开一次门禁，得到的只会是一次 50% power 的 A/A 抽样，然后无论读数如何都无法
+支撑任何结论——这正是 `docs/CYCLE_RUNBOOK.md` 反复写的「不要用门禁当骰子」。
+
+#### 7.508.4 本轮没有批准任何提案（以及为什么不编一个）
+
+协议写的是「TL 批准恰好一条 `APPROVED:<id>`」，但那句话的前提是**有一条 `PROPOSED`**。本轮八条车道
+全部 `NO_ADMISSIBLE`，没有任何一条提交可实施变量。这种情况下编一个 `APPROVED:` 令牌会把
+`G0_scope` 冻成 `true` 而没有证据（`scripts/record_ledger.py:288-300` 的整段文档就是在堵这个洞），
+所以本轮记 `tl_approval: null`、`tl_approved: false`、`tl_signoff: "REJECTED"`、
+`proposals.approved: null`，与 `gates/230536/no_gate.json` 的先例一致；
+`proposals_decision.json` 的 `approved` 是 `null` 而不是对象，`scripts/prelease_publish.py:585-599`
+对这种形态按「没有主张」处理，不会拒发。
+
+#### 7.508.5 十条关闭的门在 7.508 之后的位置
+
+本轮没有新关门，但把三扇门的**价格**钉得更死了，后续轮次请直接引用本节而不是重新测：
+
+1. **attention（r2）**：面 11.4–11.8 ms，地板 5.0–6.6 ms，天花板 4.8–6.4 ms/step（1.05x）。
+   机制是 kernel/launch，不是带宽；任何「KV 带宽绑定，天花板 1.02」的说法从本轮起作废。
+2. **linear/GEMM（r3）**：天花板 1.0239，平台效率 82.9–99.1%，`linear.py:119` 的重排拷贝
+   安静机 1.5–1.7 ms 且不是单变量（要改 attention/Silu/norm 的消费端布局）。
+3. **Python 引擎环（r5）**：整环 0.272–0.370 ms/step，GC 在门禁窗口内零回收；
+   「GC / 对象churn 是隐藏成本」从此是关闭的门。
+4. **host/thread（r4）**：门禁方法已最优，9 线程 ≤1.1 ms，scoped-16 更慢（0.8423 / 0.9206 两次实测）。
+
+#### 7.508.6 形状陷阱（写给未来调 mirror 的人）
+
+r6 顺手记下三个**现在不是缺陷、但下一次调参会踩**的边界，写在台账之外也要写在这里：
+
+- `len(seqs) > mirror_seqs`（300 MiB 预算 / stride 160 下是 8）会让**整批**静默退回 paged gather，
+  代价 +14.07 ms median —— 不是逐行降级；
+- `MIRROR_MAX_LEN` 提到 ≥176 会把行数压到 7，**整批**失去 mirror；
+- 压到 ≤158 则尾部步退回 gather（144 时 +5.69 ms median）。
+
+b8 的正确窗口是 **159 需要 / 160 给出**，多出的那 1 格是寻址，不是每步工作量。
+
+#### 7.508.7 归档侧：只有记录过去，代码零改动
+
+`perf_index` 是 parity 1.0，远低于 1.03，按 `RELEASE_STANDARD.md:117` 只能在实验分支上存在。
+本轮**根本没有代码改动**（`git diff --stat ef9ecf58..HEAD` 对 timed roots 为空），所以不存在
+「臂要不要跟过去」的问题，只吃本轮记录：13 份车道/提案/证明/pytest 产物、账本行、本节，
+以及发布器重写的 9 份自有产物。`rejected` 行不占版本号，仍是 v011。
+
+两笔**仍然挂着**的债（本轮没有动，也不能动）：
+
+1. **A329** 仍在 `bench-dev-improved-123951-agent1`（分支尖 `81493983`），要等**第一条真正过 1.03 的轮次**
+   把它（`scripts/check_evidence.py` + 新测试 + 两处 README 计数）cherry-pick 进去；
+2. **A327** 仍在 `bench-dev-improved-101334-agent1`（臂 `b1d3beb2`，分支尖 `88722ee5`），同样等一条过线轮次。
+
+`prerelease` 上仍会有**那一条预期 WARN**：本轮 `no_gate.json` 的 `changed_files` 里没有任何缺失文件，
+但 7.507 的 A50（`tests/test_check_evidence_accuracy_certificate_identity.py` 不在归档树上）继续存在——
+它是 123951 搁浅的诚实后果，不是本轮的漂移。**不要**为了消 WARN 去单独 cherry-pick 那个测试。
+
+#### 7.508.8 诚实记账：本轮超了 10 分钟构造窗
+
+锁在 **13:04:38** 取到，构造窗在 **13:10:38** 关闭。八条车道在窗内没有跑完（最后两条约 13:45 才回），
+所以**窗内没有发生任何构造**，之后也没有补做。这与 120746 / 123951 的处理一致：记录为
+`decision: rejected` + 空 `failure_reasons`，超时写在 `no_gate.json` 的 `note` 和本节，而不是
+把一轮测量包装成「按时完成」。`timed_path_proof.json` 因此诚实地显示空 diff，
+`code_commit` 等于基线 `ef9ecf58`。
+
+超时的原因也记下来：本轮把八条车道都派成了**带 in-process 测量**的证伪探针（r2 跑了 4 种引擎
+A/B × 8 reps、r5 五个 probe、r6 三个 arm 文件、r1 两轮叶子插桩），而机器被并发车道压到
+loadavg 8–42 —— 安静机不可得的时段里，任何「等它安静再测」的探针都会超窗。下一轮若要保窗，
+应在派单时就把探针限制为「同窗交错 A/B + 一个参考量」，不要让任何车道等 quiet host。
