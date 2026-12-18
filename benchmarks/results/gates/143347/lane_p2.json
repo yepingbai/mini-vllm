@@ -1,0 +1,27 @@
+{
+ "id": "143347-r2",
+ "lane": "lm_head-m8-alternatives",
+ "kind": "no_admissible",
+ "variable": null,
+ "bit_exact": "yes",
+ "measurements": {
+  "weight_mb": 622,
+  "weight_share_of_step": 0.26,
+  "shipped_ms": 24.18,
+  "shipped_gb_per_s": 25.7,
+  "f_linear_ms": 58.3,
+  "chunk2_ms": 63.9,
+  "chunk4_ms": 60.6,
+  "mm_transposed_ms": 65.3,
+  "sum_622mb_ms": 35.4,
+  "sum_gb_per_s": 17.6
+ },
+ "bound": "The lm_head is 622 MB of the 2.38 GB b8 weight stream (26% of the step) and the shipped path - _linear's 4-panel bmm at linear.py:99-120 - already runs it at 24.18 ms (25.7 GB/s). Every bit-exact alternative is slower on this box: F.linear 58.3 ms, chunk-2 63.9 ms, chunk-4 60.6 ms, mm(x, W.t()) 65.3 ms, each torch.equal true against the shipped output, and even a pure W.sum() of the same 622 MB takes 35.4 ms (17.6 GB/s in that window). No admissible change: the panel plan is the optimum of the measured space, not an unexplored corner.",
+ "verdict": "NO_ADMISSIBLE",
+ "note": "Turns r5's wall correction into a cross-check the other way: if 63.8 GB/s were reachable for this segment the shipped 25.7 GB/s would be 40% of wall, yet no bit-exact formulation of the same bytes beats it, so the gap is the skinny-GEMM kernel's nature (M=8 sgemm, 8 threads), not a scheduling setting. The same-call spread across the box (17.6 GB/s here vs 31.0-31.6 GB/s in r1 for the same class of read) is load, not code.",
+ "evidence": [
+  "mini_vllm/layers/linear.py:99",
+  "mini_vllm/layers/linear.py:65",
+  "mini_vllm/layers/embed_head.py:64"
+ ]
+}

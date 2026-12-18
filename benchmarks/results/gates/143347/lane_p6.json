@@ -1,0 +1,20 @@
+{
+ "id": "143347-r6",
+ "lane": "unattributed-gap-and-thread-parking",
+ "kind": "no_admissible",
+ "variable": null,
+ "bit_exact": "yes",
+ "measurements": {
+  "unattributed_ms": 0.771,
+  "share_of_step": 0.00759,
+  "ceiling_r_b8": 1.0077,
+  "parked_threads_slowdown": 0.235
+ },
+ "bound": "Re-measured from the ring, not from the profiler's call count: the unattributed gap is 0.771 ms (0.759% of the step), so even a free ring the ceiling is r_b8 = 1.0077. Parking the worker threads between steps is 23.5% worse, which is the direct refutation of the wake-up-latency theory.",
+ "verdict": "NO_ADMISSIBLE",
+ "note": "Contradicts r1's 14.52 ms of glue by two orders of magnitude, and this lane's method is the trustworthy one: r1 multiplied 7257 profiled calls by an assumed 2.0 us, which counts the dispatcher time inside each measured op as if it were an inter-op gap. The archive's independent measurement (172 intervals, 0.40 ms) agrees with r6, so r1's number is recorded as a model artifact.",
+ "evidence": [
+  "mini_vllm/engine/model_runner.py:861",
+  "docs/CYCLE_RUNBOOK.md:43743"
+ ]
+}
