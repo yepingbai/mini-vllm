@@ -49041,3 +49041,67 @@ l8 关掉记录：ledger = registry = **1345 行**，23 个空绿格，0 drift�
 （开盘 loadavg 1.11，车道高峰 12–24），**因此本轮没有任何车道数字被当作除数**，所有 r/index 都用冻结的 63.4455 ms 与 101.568782 ms。
 A329（`bench-dev-improved-123951-agent1`, tip `81493983`）与 A327（`bench-dev-improved-101334-agent1`, tip `88722ee5`）
 继续停泊，只进第一个过 1.03 的轮次；123951 那条预期中的 A50 changed-file-missing WARN 保持不被消音。
+
+### 7.516 031204：b1 的 KV 快路径第一次真的被打开 —— 一条被驳回的提案，和一次自己污染的门禁
+
+上一轮（164800）是零提案的普查轮，本轮的假设直接来自它留下的清单：b1 一步 63.4455 ms 里，**28 个 block 取整的 paged gather
+要搬 35.00 MiB**，而 batched 路径早就在用一个稠密 KV mirror 行。l1（`031204-mirror`）把这条打开成提案：
+`plan_kv_mirror` 里那句 `if not is_prefill and len(seqs) < 2: return` 的注释声称「batch-1 已经通过 `_cache_view` 零拷贝读 paged cache」，
+而 `_cache_view` 的谓词是 `len(ids) == num_blocks and ids[i] == ids[0]+i`——门禁那条带 prefix cache 的 b1 序列的块表是 `[0,1,2,5,6]`，
+**谓词在 28 层上全为 False**，所以 b1 一直在付整条 paged 路径。注释是假的，代价是每步 ~4.8 ms。
+
+八条道一条消息派出（`l1mirror` / `l2gather` / `l3head` / `l4python` / `l5b8amp` / `l6guard` / `l7pre` / `l8bw`），
+**1 提案 7 否决**：l2 证明 gather 已在带宽上限、唯一省字节的办法是读别人的块（`_cache_view` 的技巧不可达）；
+l3 证明 Cauchy-Schwarz 剪枝在这个 head 上**剪 0 行**（最小 `||w_j||` 0.3024 vs `L/||x||`≈0.1–0.2），精确重复行只有 458/151936 = 0.31% = 0.028 ms；
+l4 证明宿主侧可删 ≤ ~1.0 ms；l5 证明 b8 上没有非 panel/非 attention item ≥3 ms（copy 只有 0.093 ms，84 个 norm launch 里 `F.rms_norm` 只省 ~0.3 ms）；
+l7 证明 mask 已经 `is_causal=True` 存款、prefill 侧要删 74.3 ms；l8 证明没有逐位相等的字节可减（正确总量 2.2205 GiB，2.251 是高 1.4% 的口径）。
+TL 自评后只批 `031204-mirror`。
+
+#### 7.516.1 施工：删掉 5 行假注释 + 一条 fallback 链（T+3:44 提交）
+
+`model_runner.plan_kv_mirror`（+9/−6）：删掉 batch-1 早退，把那句假前提换成「`_cache_view` 只对一段连续递增的块成立」的记录。
+`layers/attention.py`（+44/−0）：新增 `_mirror_single(k_mirror, v_mirror, context, length, memo)`——只在本步确实提交过单序列 mirror plan 时有效，
+逐条校验 `mirror_index.numel()==1`、`0 < length <= k_mirror.size(1)`、`rows[0]` 在界内、`index[0] == row*stride + length - 1`，
+任何一条不成立就返回 `None`；b1 分支因此变成 `_cache_view` → `_mirror_single` → `_gather_cached` 的 fallback 链，
+跨层的校验结论缓存在 decode memo 的 `mirror_single_row` 里（否则会拿 28 次 `.item()` 换掉那次拷贝）。
+commit `79294b0e`，**03:15:48 = T+3:44**，在 T+6 盒内。定向 15 文件子集 **109 passed / 4.38 s**，`check_accuracy.py` **12/12 exact**（19.4 s），
+全量 **5366 passed / 1 xfailed / 0 failed / 1467.31 s**。
+
+#### 7.516.2 门禁第一次是自伤的：车道没 quiesce 就开跑
+
+第一次门禁（`/tmp/gate_031551`，03:15:51 起）在 l5b8amp 的微基准**还没结束**时开跑，loadavg 冲到 **11.4**：
+`decode_b8.candidate.ttft_cv=0.104`、`decode_b1.candidate.ttft_cv=0.105` 双双破 0.08 上限，四轮 index 0.967/1.000/0.968/1.006，`perf_index=0.997`。
+这条**不是**关于代码的证据，只是关于测量纪律的：契约写的是「门禁期间停掉所有子代理和微基准」，而 l5b8amp 是**开始前就该已经结束**的，
+不是门禁期间才出现的。重跑（`/tmp/gate2_035023`，`env_start` 0.175/0.508/1.951）四 case CV 全部 ≤0.063，得到可用判决。
+两套产物都在 `benchmarks/results/gates/031204/`，跑坏的那套带 `run1_contaminated_` 前缀并在 errata 里明确写成**非证据**。
+
+#### 7.516.3 判决：真的、逐位相等、但只有预测的一半
+
+| case | 基线 | 候选 | ratio |
+|---|---|---|---|
+| decode_b8 | 83.0376 tok/s | 82.7681 tok/s | 0.9968 |
+| decode_b1 | 17.1186 tok/s | 17.7944 tok/s | **1.0395** |
+| prefill_512 | 881.86 ms | 875.49 ms | 1.0073 |
+
+四轮 index 1.0190 / 1.0318 / 0.9960 / 1.0168，**`perf_index = 1.0143`**，`passed: false`，唯一失败原因 `perf_index=1.014<1.03`。
+没有地板被破（0.9968/1.0395/1.0073 对 0.98/0.98/0.95），没有 CV 破线，中位轮 1.018 > 1.0 所以一致性规则不响——
+这是一次**干净的低标**，不是噪声失败。b1 四轮 0.997/1.097/0.976/1.077 的散布比效应本身还宽，所以能说的只有「b1 大约 +4%，是投影的一半」。
+
+口径修正（写进 errata）：l1 的 1.077 是**孤立测量**两条读路径得到的 1.077，落地只有 1.0395。这与 020028 的教训**方向相反**——
+那次孤立微基准**低估**了 in-situ decode 收益（~4x），这次**高估**了 ~2x，因为真实步里 gather 会和投影 matmul 重叠，而 mirror 行写不是免费的。
+从此把孤立测量当筛子，不当预测器。
+
+#### 7.516.4 收尾与口径
+
+账本行 `benchmarks/ledger/031204.json`（rejected，`tl_approval` 空是符合规则的——驳回不需要签收），
+`prelease_publish.py --run-id 031204` 把看板/registry/trend 推到 1347 行，`check_evidence.py` **PASS / 0 ERROR**
+（首扫 14 个 ERROR 全是「看板落后一行」，重生成后清零）。**代码只留在 `bench-dev-improved-031204-agent1`，归档只吃产物 cherry-pick**，
+与 025210 一样：驳回轮的 runbook 段与证据走 cherry-pick，源码不进 prerelease。
+本轮没有动 `main`、`benchmarks/golden/`、门禁条款、dtype/量化/线程数；`lin-150004` 的 stash、两个 16 天前的 `mini_vllm serve`（8311/8312）原样保留。
+
+#### 7.516.5 下一轮：b1 这条路的天花板已经量完了
+
+b1 上剩下的东西：gather 4.78 ms、mirror 行写 ~0.6 ms、宿主侧 ≤1.0 ms、head 0.03 ms。要在 b1 单 case 过线需要**删 5.38 ms**，
+这比那条路上所有剩余东西加起来还多。所以后续 b1 提案应当被当作**组合轮的部件**，而不是单变量轮的候选：
+两把同尺寸的 b1 杠杆加一起 (1.0395 × 1.0395 × 1.02)^(1/3) ≈ 1.033 才够线，而组合旋钮是协议修订，属于 human/TL 保留事项
+（`TEAM_PROTOCOL.md:213-214`、`:143`）。本轮这条修复本身值得带走：它删掉一句假注释、每步少 28 次 gather、对 b8/prefill 零成本、逐位相等。
