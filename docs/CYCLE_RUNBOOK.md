@@ -48018,3 +48018,58 @@ A50 + A57 两条（A52 两边各一条）。基线 596 一条不多一条不少�
 「写坏了」的——增量全部是「代码没跟过来」的预期形态。换回分支字节后
 `git diff --stat b1d3beb2 -- scripts/check_evidence.py README.md tests/test_check_evidence_gate_rss_asymmetry.py`
 为空，工作区回到 9 改 + 2 未跟踪。
+
+### 7.506 120746：八个车道都量到底，最好的诚实上限也只有 1.025
+
+**结论：不开门禁。** 八个车道（本轮整轮八道并行，一次消息内派发）全部只读地对 `f73409f4`
+（`prerelease` 尖端）做过测量，各自给出的诚实上限是：
+
+| 车道 | 角色 | 诚实上限 | 活体发现 |
+| --- | --- | --- | --- |
+| r1 | 调度/批处理 | 1.0025 | 0（71/71 存储配置一致：threads 均为 8、模型路径相同、402/402 对肢解长度相等） |
+| r2 | attention/KV | 1.0162 | 0（`num_kvcache_blocks` 在 0/71 份 `comparison.json` 里出现） |
+| r3 | linear/quant | 1.0250 | 0（`decode_tok_s` 2144/2144、`out_tok_s` 3216/3216 与写手定义相符；朴素公式在 b8 上错 8.4667×） |
+| r4 | 原始存储/内存 | 1.0036 | 0（确认 A327 不在 `prerelease` 上，且这是合规搁置） |
+| r5 | 采样/精度 | 1.0019 | 0（129/129 份证书已是 12/12，1172 个目录没有证书） |
+| r6 | 方法学 | 1.0000 | 0（6 个门禁 + 4 次 A/A 全部精确复算，804/804 轮-例比率干净） |
+| r7 | 正确性/测试 | 1.0000 | **319**（341 份 pytest 产物自称整轮，其中 319 份的 `passed` 与自己矛盾） |
+| r8 | 发布完整性 | 1.0000 | 4（全部是合规搁置造成的「同路径不同字节」） |
+
+最好的 1.0250 落在归档 A/A 包络（1.0290）与四轮 MDE（1.0423）之内，离 1.03 那条线还差
+1.4 ms（条线要求每步便宜 8.62 ms），所以这一轮不碰引擎、不开门禁：
+`git diff --stat f73409f4..HEAD` 为空，分支尖端就是基线本身。
+
+**批准了一个臂，但没落地。** TL 批的是 r7（提案 id 记在 `benchmarks/results/gates/120746/proposals_decision.json`，臂名 A328-gate-suite-subset）：把一份 pytest
+产物自己记的 `passed` 与它自己声称的套件范围对比。这是八个提案里唯一「今天就有活体样本、
+且落点合法」的那个——`scripts/check_evidence.py` 不在 `GATE_TIMED_ROOTS` 里，`scripts/run_gate.py:228`
+才在 `decide()` 之后 import 它，任何被测量的步都看不见它。但实现**在本轮被推迟**：八道并行 +
+TL 自己的复测已经把 10 分钟盒子用穿，半写完的 300 行臂比一份写清楚的推迟更糟。落地条件是
+TL 修正案（写进 `benchmarks/results/gates/120746/proposals_decision.json` 的 `approved.why`）：
+`schema` 上有 `whole_suite` 布尔就锚它，没有才回落到散文；只出 WARN；不给任何行下判决；
+对 1245 份根本不记范围的产物做祖父豁免。
+
+**为什么另外七个不批。** r8 的 4 条（`101334` 的 `scripts/check_evidence.py` 与 `README.md`、
+`083307` 的 A326 一对）全是**合规搁置**造成的同路径不同字节——`RELEASE_STANDARD.md:117`
+要求不达标的轮次只能留在实验分支，所以这个臂只能靠「把不该合的东西合进来」消除，属永久噪声。
+r1/r2/r3/r4/r5/r6 是「0 活体发现」或「对不可改写的产物提 71 条要求」：按 7.494 的规矩，
+本轮变量不该花在这种绿守卫上。
+
+**归档读数（发布器跑完之后）。** `python scripts/prelease_publish.py --run-id 120746` 重写了
+9 份发布方自有产物（`GATE_REGISTRY.md`、`PERF_TREND.md`、`figs/perf_trend.svg`、
+`gate_registry.json`、dashboard 五件），没有生成版本（`rejected` 行不占版本号，仍是 v011）。
+随后 `python scripts/check_evidence.py`：
+
+```
+ERRORS: 0 (0 baselined, 0 new); WARNINGS: 599; RESULT: PASS
+```
+
+599 与 `101334` 归档树的读数一致，且**没有一条**点名 `120746`：这一轮的 `no_gate.json`、
+`proposals_decision.json`、`timed_path_proof.json`、`pytest.json` 与 13 份车道/提案产物
+与账本行互相自洽。（发布器跑完之前有 14 条 ERROR，全部是 dashboard/registry/trend 落后一行
+的投影漂移，重写后归零。）
+
+**如实记的三笔债。** 一是 A328 的散文依赖（319 条会把检查器的告警量抬到读者会忽略的水平），
+这是它必须带修正案落地的原因；二是账本 `accuracy` 块在**每一行**都是全 null 字典（0 行记
+`passed: 12`），所以本归档里所有「12/12」都只是散文——这是 r5 撞上但没能关掉的洞；三是
+A327 仍然搁在 `bench-dev-improved-101334-agent1`（`88722ee5`）上，这是标准要求的形态，
+不是漏合，7.505.4 已经写明。

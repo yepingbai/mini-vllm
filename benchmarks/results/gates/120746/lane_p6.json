@@ -1,0 +1,31 @@
+{
+ "schema_version": 1,
+ "run_id": "120746",
+ "branch": "bench-dev-improved-120746-agent1",
+ "base_sha": "f73409f478a9ae906ebcc602baa1f88b87c8c475",
+ "lane": 6,
+ "role": "methodology",
+ "proposal_id": "120746-r6",
+ "verdict": "NO_ADMISSIBLE",
+ "tl_decision": "rejected",
+ "hypothesis": "Some archived perf_index cannot be reproduced from the numbers stored beside it, so the ledger carries rates that no reader can re-derive.",
+ "evidence": "Measured by the lane on this base, read-only. All 6 gated rows it re-read and all 4 A/A runs recompute exactly from their stored samples (perf_index == cbrt(r_b1*r_b8*r_pre) to the stored precision), and 804/804 round-case ratios are clean, so the reproduction population has 0 findings. The lane's only residual idea was a 'round-raw' WARN that would re-print the untouched ratios, which by construction names nothing that is wrong today.",
+ "perf_index_upper_bound": 1.0,
+ "why": "Not proposed. 0 live findings; docs/CYCLE_RUNBOOK.md 7.494 forbids spending a cycle's variable on a guard that is green on the whole archive.",
+ "files": [
+  "scripts/check_evidence.py",
+  "scripts/run_gate.py"
+ ],
+ "title": "Reproducibility of archived perf_index from stored samples",
+ "change_scope": [
+  "scripts/check_evidence.py"
+ ],
+ "expected_effect": "0 findings today.",
+ "accuracy_risk": "none.",
+ "risk": "a green-by-construction arm adds a print line and no information.",
+ "test_plan": "census test; not attempted.",
+ "rollback": "revert the arm.",
+ "estimated_minutes": 25,
+ "depends_on": [],
+ "conflicts_with": []
+}

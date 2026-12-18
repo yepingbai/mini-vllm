@@ -1,0 +1,32 @@
+{
+ "schema_version": 1,
+ "run_id": "120746",
+ "branch": "bench-dev-improved-120746-agent1",
+ "base_sha": "f73409f478a9ae906ebcc602baa1f88b87c8c475",
+ "lane": 8,
+ "role": "release-integrity",
+ "proposal_id": "120746-r8",
+ "verdict": "PROPOSED",
+ "tl_decision": "rejected",
+ "hypothesis": "A row's approved.landed.commit is recorded for every approved proposal, but nothing compares the blobs that commit names with the blobs on the published tree, so approved code could be missing or silently replaced.",
+ "evidence": "Measured by the lane on this base, read-only. Comparing approved.landed.commit's blobs against the same paths on prerelease's tip f73409f4, the arm would fire 4 times: 101334's scripts/check_evidence.py and README.md, and the 083307 pair (scripts/check_evidence.py and its A326 test). All four are present-but-different blobs, not missing files -- the missing-file case is already A323's reachability check. The lane's own reading is that the 101334 and 083307 pairs are compliant stranding under docs/RELEASE_STANDARD.md:117 and its disclosure in docs/CYCLE_RUNBOOK.md 7.505.4, and it explicitly argues against landing A327.",
+ "perf_index_upper_bound": 1.0,
+ "why": "Rejected. All four findings describe behavior the release standard requires: a rejected round's code must stay on its branch, so a present-but-different blob is the norm for every rejected audit round, not a defect. A guard that names 4 compliant states today and one more per rejected audit round is permanent noise, and its remedy (landing the stranded arms) would contradict RELEASE_STANDARD.md:117 and the documented 599 test files.",
+ "files": [
+  "scripts/check_evidence.py"
+ ],
+ "title": "A328 landed-content: approved.landed.commit blobs vs the published tree",
+ "change_scope": [
+  "scripts/check_evidence.py"
+ ],
+ "expected_effect": "4 advisory findings today, all on compliant stranding; +1 per rejected audit round.",
+ "accuracy_risk": "none.",
+ "risk": "perverse signal: the only way to clear it is to merge code the release standard forbids merging.",
+ "test_plan": "not attempted.",
+ "rollback": "revert the arm.",
+ "estimated_minutes": 30,
+ "depends_on": [],
+ "conflicts_with": [
+  "120746-r7"
+ ]
+}
