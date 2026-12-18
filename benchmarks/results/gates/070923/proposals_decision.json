@@ -1,0 +1,34 @@
+{
+  "cycle": "070923",
+  "run_id": "070923",
+  "base_sha": "c1b51059ee11b388a6cead2ee3259a2acc36586d",
+  "branch": "bench-dev-improved-070923-agent1",
+  "recorded_at": "2026-12-19T07:28:00+08:00",
+  "approved": null,
+  "approved_proposal": "",
+  "lane_count": 0,
+  "filed": [],
+  "rejected": [
+    "070923-m1kv",
+    "070923-m2ops",
+    "070923-a3price",
+    "070923-a4docs",
+    "070923-a5evid",
+    "070923-a6power",
+    "070923-a7packet",
+    "070923-a8guard"
+  ],
+  "tl_approval": "NONE (TL self-judged; nothing payable, so no approval line was issued)",
+  "tl_signoff": "NONE (perf_index never measured)",
+  "tl_judgement": {
+    "m1kv": "NOT FILED. The one in-situ measurement of the round. The fused store is real and bit-exact (18/18, max|diff| 0.0, one token stream over 46 steps) and the in-engine KV-write block drops 8.43 -> 4.90 ms/step (-42%), but the whole-step effect is 3.05% at b8 against a 1.4-1.8% A/A null measured on the same contended host, r_b8 0.9695 implies index 0.9897 with r_b1 = r_pre = 1.000 assumed, and the decisive arithmetic is that b1 cannot use the mechanism at all because plan_kv_mirror returns early for len(seqs) < 2. A 0.99 index is a rejection, so nothing is filed; the effect size and the bit-exactness result are recorded for a future round on a quiet host.",
+    "m2ops": "NOT FILED. The lane did not return inside the measurement window. Its own ceiling was already priced by a3price at index 1.0029-1.0058 (qk-norm) and 1.0001-1.0014 (sampler copy), i.e. 2-3 orders of magnitude short of a case bar, so the missing result cannot change the verdict.",
+    "a3price": "NOT FILED. Arithmetic closure from the other direction: every surviving residual is priced against the bar it would have to clear. The three best are index 1.0045-1.0122 (KV index), 1.0029-1.0058 (qk-norm) and 1.0001-1.0014 (sampler), and even their inadmissible optimistic sum is 1.026292 at P 0.399. Best single admissible mechanism in the archive remains 1.0226; the nearest miss remains 050019 at 1.02917.",
+    "a4docs": "NOT FILED as code. Its five corrections (D1-D5) to last cycle's 7.524 are carried into 7.525 and into a new CLOSED_DOORS row; no perf or test change is implied.",
+    "a5evid": "NOT FILED. Seven real defects, two of them serious (F1: only accepted rows are validated, so a green gate can be filed as a failure across 1344 of 1355 rows; F5: a NaN threshold silently deletes its own failure reason and writes invalid JSON). All are tooling changes and the only landing channel for tooling is the DRAFT docs/PROPOSAL_NON_PERF_LANDING.md, which is human-reserved.",
+    "a6power": "NOT FILED, and it is the most consequential result of the round. Simulating the shipped decision exactly (including the 12-cell CV veto the protocol's own resolution study never modelled) gives P(pass | true 1.03) = 0.199, not 0.50, with power asymptoting to 0.398 because the CV veto clears only 6/15 same-sha draws. Every remedy is a gate-clause change and therefore human-reserved; the packet's design (b) is the recommendation and design (c) is rejected.",
+    "a7packet": "NOT FILED. Confirms no self-service non-perf channel exists, delivers the ratification packet and ten open questions, and cuts six inadmissible asks including retro-relabelling landed commits and laundering 050019 through a fix channel.",
+    "a8guard": "NOT FILED. Rails verified and the closing order documented; nothing to land."
+  },
+  "note": "Empty filed list is intentional and legal: no proposal cleared both the one-variable rule and the 1.03 bar, so there is nothing to build. This is a measure-only round."
+}

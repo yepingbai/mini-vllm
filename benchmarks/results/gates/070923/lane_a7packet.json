@@ -1,0 +1,113 @@
+{
+  "lane": "a7packet",
+  "cycle": "070923",
+  "kind": "governance",
+  "admissible": true,
+  "question": "Is there any self-service non-perf landing channel open, and what would it take to open one?",
+  "answer": "None is open. docs/PROPOSAL_NON_PERF_LANDING.md:1 declares itself awaiting human adjudication and :87 says it changes nothing; docs/DECISION_PACKET_GATE.md:20 lists it as one of five pending DRAFTs. The code face is empty too: no scripts/*.py has any `kind:\"fix\"` branch, and `gate_inert_argument` has zero implementation in scripts/, benchmarks/ or RELEASE_STANDARD (only narrative fields in .orchestrator/proposals/mem-194006.json:42 and seed-200001.json:31).",
+  "deliverable": "/tmp/a7packet/RATIFICATION_PACKET.md (13 sections) + /tmp/a7packet/checker_at_head.txt (HEAD run: ERRORS 0 / WARNINGS 629 / RESULT PASS)",
+  "packet_sections": [
+    "Decision requested",
+    "Where the proposal stands today",
+    "Evidence: the perf channel is closed",
+    "The proposed fix channel -- what qualifies",
+    "`A328-fix-admission`: exact coding",
+    "Bookkeeping separation",
+    "Clause-by-clause amendment of docs/RELEASE_STANDARD.md",
+    "Risks and how each is bounded",
+    "Three cheapest fixes in month one",
+    "The alternative -- do nothing -- and its cost",
+    "Questions the decision-maker must answer",
+    "Self-check against governance",
+    "Reproduction and artifact index"
+  ],
+  "release_standard_lines_changed": [
+    "27",
+    "33",
+    "304",
+    "317",
+    "355",
+    "357-361",
+    "434",
+    "463",
+    "494"
+  ],
+  "must_change_together": {
+    "27": "the G3 row",
+    "33": "'G0-G6 are the gates for landing on prerelease'",
+    "why": "changing :27 alone leaves :33 authoritative and the new channel void; the two-site pair is the minimum self-consistent change"
+  },
+  "first_month_fixes": [
+    {
+      "id": "FIX-1",
+      "what": "fix scripts/check_evidence.py:1964 -- check_ledger_accuracy declares A16 but reports under A17 (an existing A273 one-id-one-function violation); Python and comment only, no threshold touched",
+      "gate_inert": "true -- checker-internal naming; ERRORS 0 / RESULT PASS unchanged before and after"
+    },
+    {
+      "id": "FIX-2",
+      "what": "close the A4-reason era-exemption gap: of 59 era-exempt dirs, 9 have an empty `reason` and the checker skips them without a warning because of is_modern/GEN2 plus the era gate; add WARN only, not ERROR",
+      "gate_inert": "true -- adds a warning branch, changes no existing PASS/FAIL",
+      "note": "the proposal's '32 dirs (110009-175001)' is stale; HEAD recomputes to 59 with 9 empty reasons"
+    },
+    {
+      "id": "FIX-3",
+      "what": "make A108's unchecked coverage visible: of 1279 gate artifacts it checks only 526 (string) + 219 (count), 534 missing = 58.9% unchecked",
+      "gate_inert": "true -- visibility only, no new ERROR"
+    }
+  ],
+  "forbidden_items_cut": [
+    {
+      "id": "C1",
+      "item": "retro-labelling the 14 landed timed-path `release:` commits as kind:\"fix\"",
+      "why": "the ledger is append-only; retroactive relabelling rewrites history and destroys the curve's reproducibility"
+    },
+    {
+      "id": "C2",
+      "item": "using the channel to land 050019 or any sub-bar perf lever",
+      "why": "1.02917 < 1.03 is a measured miss, not a bookkeeping problem; filing it under a fix channel launders a perf claim into an accounting claim"
+    },
+    {
+      "id": "C3",
+      "item": "changing the 1.03 threshold, CV <= 8%, the 0.98x floors, golden 12/12 or run_gate's decision logic",
+      "why": "any such change swaps 'proved no regression' for 'made the ruler shorter'"
+    },
+    {
+      "id": "C4",
+      "item": "promoting the legacy-reason gap from WARN to ERROR immediately",
+      "why": "would turn 9 of 59 era-exempt dirs red at once -- a tightening, outside this packet's mandate"
+    },
+    {
+      "id": "C5",
+      "item": "treating an A/A measurement as sufficient evidence for a gate exemption",
+      "why": "the null band 1.00795 +- 1.75pp means 1-2% is instrument-blind, so A/A passing cannot exclude a regression of that size; it is demoted to supplementary evidence F1b"
+    },
+    {
+      "id": "C6",
+      "item": "issuing versions/vNNN snapshots or counting fix rounds toward G7's 3-accepted streak",
+      "why": "release credentials must not be minted by accounting rounds"
+    }
+  ],
+  "corrections_to_the_proposal": [
+    "'144001's no_gate.json is missing two keys and has an empty reason' -- false at HEAD: the empty reason is in the ledger row benchmarks/ledger/144001.json, the artifact's reason is filled",
+    "'32 dirs (110009-175001)' -- HEAD recomputes to 59 era-exempt, 9 empty reasons",
+    "'13 release commits / 12 timed-path' -- HEAD is 43 / 14",
+    "the arm name A12-fix-admission collides with the existing A12 comparison-replay arm (check_evidence.py:104,815,870-890) and violates A273; renumbered A328 (A326/A327 are already used narratively at CYCLE_RUNBOOK:47677,47856; A325 is the highest implemented number at check_evidence.py:32371)",
+    "tightened relative to the proposal: A/A is demoted from sufficient evidence to supplementary (F1b), with a constructive reachability proof (F1a) as primary"
+  ],
+  "open_questions_for_the_human": [
+    "Q1 is the new kind literally `fix`, or a no_gate subtype that avoids extending the A0/A1 kind whitelist?",
+    "Q2 does a `fix` round reuse decision `rejected` (preserving A52's closed verb set) or add a sixth verb?",
+    "Q3 what exactly is the timed-path set T -- are sampling/, cache/, utils/ in or out?",
+    "Q4 is 'an A/A alone cannot justify a gate exemption' accepted?",
+    "Q5 a separate A328 arm or an extension of A108?",
+    "Q6 may the A4-reason era gap be WARN rather than ERROR in month one?",
+    "Q7 the proposal's 144001 claim is wrong at HEAD -- erratum or reopen the text?",
+    "Q8 must :33 be amended together with :27?",
+    "Q9 should perf_index be null rather than 1.0 for the new kind, and should record_ledger.reproducibility() return None for it?",
+    "Q10 if the answer is no, mark the proposal REJECTED and drop it from the DECISION_PACKET list, or keep it as a sixth archived item?"
+  ],
+  "filed": false,
+  "filed_reason": "NOT FILED. The packet is a ratification request addressed to a human; nothing in it can be landed by the agent. Filing it as a build would spend a gate on a governance question.",
+  "confidence": "high",
+  "notes": "Read all four governing documents in full: docs/PROPOSAL_NON_PERF_LANDING.md (87 lines), docs/RELEASE_STANDARD.md (539), docs/TEAM_PROTOCOL.md, docs/DECISION_PACKET_GATE.md. Self-check: nothing requires touching main, nothing changes a gate threshold/CV/floor/golden, nothing lands a perf claim gate-free; C1-C6 are explicitly cut with reasons. Read-only lane; no repo file edited."
+}

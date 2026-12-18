@@ -1,0 +1,49 @@
+{
+  "schema_version": 1,
+  "run_id": "070923",
+  "created_at": "2026-12-19T07:25:22+0800",
+  "branch": "bench-dev-improved-070923-agent1",
+  "proposal_id": "",
+  "agent": "agent1",
+  "tl_approval": "",
+  "tl_signoff": "",
+  "decision": "rejected",
+  "reason": "measured, arithmetic and instrument rejection: the round fused the per-layer KV store in situ (bit-exact 18/18, KV-write block 8.43->4.90 ms/step) but the whole-step b8 effect is 3.05% against a 1.4-1.8% A/A null, implies index 0.9897, and b1 cannot use it at all (mirror skipped for len(seqs)<2); every surviving residual prices at index 1.0045-1.0122 (KV index), 1.0029-1.0058 (qk-norm), 1.0001-1.0014 (sampler) against case bars of 4.956/8.229/81.5 ms, and even their inadmissible sum is 1.026292; and the instrument itself was re-measured -- the shipped gate gives P(pass|true 1.03)=0.199 because the 12-cell CV veto clears only 6/15 same-sha draws and caps power at 0.398. No candidate built, gate not spent.",
+  "notes": " ERRATUM (same round, pre-publish): `gates.G1_tests` is true here in the sense the writer means, not the sense a reader will take. record_ledger.py:658 sets it from pytest.json's `tests_passed()`, i.e. 'the tests that ran passed', regardless of `g1_earned`; this round ran a six-file 35-test spot check and earned no G1 (`pytest.json.g1_earned: false`, `test_suite.g1_earned: false`). `gates.G0_scope` is false for a different and correct reason: it is `bool(tl_approval)` and no proposal was filed, so no approval line was issued. The same G1 ambiguity exists in benchmarks/ledger/065557.json and is recorded as a tooling defect (lane a5evid F4 class: an artifact key whose name promises a full-suite gate but whose value is a spot check).",
+  "kind": "no_gate",
+  "config": null,
+  "provenance": null,
+  "rounds": null,
+  "model": {
+    "path": null,
+    "sha256": null
+  },
+  "gate_artifact": "benchmarks/results/gates/070923/no_gate.json",
+  "perf_index": 1.0,
+  "candidate": null,
+  "baseline": null,
+  "metrics": null,
+  "accuracy": {
+    "passed": null,
+    "exact": null,
+    "total": null,
+    "token_agreement": null,
+    "mode": null,
+    "git_commit": null,
+    "model_sha256": null,
+    "golden_sha256": null,
+    "invalid_token_ids": null
+  },
+  "failure_reasons": [],
+  "gates": {
+    "G0_scope": false,
+    "G1_tests": true,
+    "G2_accuracy": false,
+    "G3_performance": false,
+    "G4_reproducibility": null,
+    "G5_review": false,
+    "G6_merge": false
+  },
+  "main_touched": false,
+  "gate_duration_s": null
+}

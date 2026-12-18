@@ -1,0 +1,19 @@
+{
+  "lane": "m2ops",
+  "cycle": "070923",
+  "kind": "measurement",
+  "admissible": true,
+  "submitted": false,
+  "status": "incomplete_timebox",
+  "question": "Do q_norm+k_norm fusion and the removal of the sampler's nan_to_num copy pay at b1 and at b8?",
+  "answer": "NOT ANSWERED. The lane was dispatched at 07:10 and had not returned a closing report when the lock's bookkeeping deadline arrived; it was told to stop measuring at 07:25 and to report partials. No measurement is claimed and nothing is filed. The verdict does not depend on it: the same two mechanisms were independently priced by a3price against their case bars before the lane ran, at implied index 1.0029-1.0058 (qk-norm) and 1.0001-1.0014 (sampler copy), which is 2-3 orders of magnitude short of the 4.956 ms / 8.229 ms / 81.5 ms per-case bar prices. A confirmation could not have converted either into a filing.",
+  "context_at_dispatch": {
+    "qk_norm_cost_ms_b1": "~1.0",
+    "sampler_alloc": "torch.nan_to_num(logits) allocates a new [B,151936] fp32 copy before logits.max (mini_vllm/layers/sampler.py:204, max at :218)",
+    "qk_norm_sites": "two separate RMSNorm.forward calls per layer on [rows,16,128] and [rows,8,128] (mini_vllm/models/qwen3.py:80-81)"
+  },
+  "filed": false,
+  "filed_reason": "NOT FILED: no result, and the pre-priced ceiling is far below the bar in any case.",
+  "confidence": "n/a",
+  "notes": "Recorded so the archive shows eight dispatched lanes and what happened to the eighth. This is the only round-level process failure: two measuring lanes on a host that was not quiet (m1kv observed loadavg rising from 2.9 to 24 under another lane's 700% CPU) left the second one without a window."
+}
