@@ -1,0 +1,27 @@
+{
+ "schema_version": 1,
+ "run_id": "140945",
+ "branch": "bench-dev-improved-140945-agent1",
+ "base_sha": "de83d44697157a75ff2984599eae45813792d97a",
+ "code_commit": "de83d44697157a75ff2984599eae45813792d97a",
+ "claim": "No timed-path file differs from the base commit: this round changed no code, so there was nothing to measure and no gate was run",
+ "changed_files": [],
+ "diffstat": {},
+ "gate_timed_roots": [
+  "mini_vllm",
+  "benchmarks/bench_gate.py",
+  "scripts/run_gate.py",
+  "benchmarks/golden"
+ ],
+ "timed_roots_touched": [],
+ "runtime_imports_scanner": false,
+ "bench_gate_imports_scanner": false,
+ "run_gate_imports_scanner": false,
+ "measured": false,
+ "b8_tok_s": 78.7643590802359,
+ "timed_path_untouched": true,
+ "timed_path_intersection": [],
+ "changed_outside_timed_path": [],
+ "admission_cost_us": 0,
+ "note": "git diff --stat de83d446..HEAD over the timed roots is empty: the round never committed to mini_vllm/, benchmarks/bench_gate.py, scripts/run_gate.py or benchmarks/golden/. The only new paths are this gate directory and the ledger row."
+}
