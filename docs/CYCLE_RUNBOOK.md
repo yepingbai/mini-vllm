@@ -49345,3 +49345,41 @@ prefill 相对 0.9936 —— 于是三项相乘开立方落在 1.0292。**要过
 另有一条**流程性观察**留给下一轮：本轮 b8 单 case 的收益（1.0989）已经超过 b8-only 门槛（1.0927），
 说明「3% 几何平均」在 b1/prefill 打平时**等价于 b8 需 +9.3%**；如果协议将来允许「b8 单 case ≥ +9.3% 且另两 case 打平」直接过线，
 本轮就是这个条款的第一个受益者 —— 但那是协议问题，不是这一轮可以自己改的。
+
+### 7.520 052240：八车道普查超时（timeout），但把 pad 家族的物理规则钉住了（timeout，零施工）
+
+**结局**：`decision=timeout`，未施工、未开门禁、未合并。锁 05:22:40 取得（TTL 05:52:40），车道 05:24 发出，最后一个车道 05:43 返回，pytest 466 passed @05:46。八条**测量型**车道挤在 16 核机器上把 loadavg 推到 13–18，只读阶段从 ~4 min 变成 ~14 min，直接吃掉 T+6min 施工时限；T+14min 再起一个 ~6.5 min 的门禁，剩余 TTL 覆盖不住 pytest+ledger+publish+check，故按第 7 步记 timeout。
+
+#### 7.520.1 本轮唯一的流程教训：测量型车道最多 4 条
+八个车道里 6 条是 benchmark 型（l1/l2/l5/l6 各自的 harness 各占 5–7 个核），彼此污染。**下一轮起：≤4 条测量车道 + ≤4 条分析车道（读代码/查档案，不跑 fp32 大矩阵）**。否则一轮无法在自己的 timebox 内到达门禁。
+
+#### 7.520.2 pad 家族的物理规则（本轮最硬的结论）
+行 stride 必须是 **16 B 的奇数倍**（stride mod 64 ∈ {16, 48}）才有收益：
+- K=1024：pad 4 → 4112 B（48 mod 64）✅ 050019 用的就是这个；pad 8 → 4128 B（**32 mod 64，出了家族**）；pad 12 → 4144 B（48 mod 64）；pad 16 → 4160 B（多重 64，**比 pad4 差 2.3%**）。
+- 占用规则：`columns_per_L1_set = 64 / ((pad*4) mod 64)`，即 pad1→16、2→8、4→4、8→2、12→1.33、16→1。
+- 这解释 050019 的单调序列 0.896/0.910/0.926：pad 4 已经把 8-panel 权重放到 4 columns/set，落在 8 路 knee 内侧，pad 8/16 只多字节不再去别名。
+- **头是例外**：它的 A 是 `[8,1024]`=32 KiB=整个 L1D，所以 knee 在 2/set，pad 8（0.761）才赢 pad 4（0.805）；pad 16 到 1/set 但多付 9.27 MiB，落 0.779。
+- **pad 12 优于 050019 的组合**：qkv +1.7%、gate_up +1.1%、down +1.4%、头（对 pad8）+2.8%；整 2.27 GiB 工作集 1.013 中位（6/6 >1.0，A/A 空对照 ±2%）。折算 88.24 ms 步上 0.75–1.2 ms → index ≈1.033。**这是下一轮的第一顺位候选**（lane l1，proposal 052240-l1）。
+- 两条实现红线：① pad 必须建进 panel 缓冲再 view，**绝不能把 strided weight 交给 `_panel_plan`**——`is_contiguous()` 为假会让 M=1 和 M=8 **同时**掉回 fallback；② 计划缓存 key 必须与 pad 无关，否则 b8 静默复用 b1 的计划（K5-E1）。
+
+#### 7.520.3 b1 侧：pad 这条路彻底死（可结案）
+rows==1 走的是 panel bmm（M=1/panel），不是 `x.expand(2,-1)` 回退（那个 fallback 对五类矩阵全是死代码）。M=1 时激活 4–12 KiB 常驻 L1、每条权重行只碰一次，**没有复用可保护**，pad 只是加了永不读的空隙（pad4 +0.39%、pad12 +1.17%、pad16 +1.56% 的 touched-line span）。70/70 位精确，所有 M=1 比值落在 ±2% 噪声内，隐含 lane −1.7…+1.7 ms。→ **050019 的 0.99827 是机制上限，不是噪声**；0.0008 的缺口不可能从 b1 侧由 pad 补上。
+
+#### 7.520.4 b1 侧唯一活口：KV gather 的算子替换（proposal 052240-l6）
+b1 单步 profile：`aten::index` **84 次/步**，其中 56 次是 28 层 ×2 的 block-list KV gather，**4.55 ms**——尽管 KV mirror 存在。原因：`plan_kv_mirror` 对 b1 提前 return，前提是 `_cache_view` 零拷贝，但开了 prefix cache 后 `block_tables` 是碎片的（如 `[0,1,2,5,6]`）→ `cache_view_ok=False` → 每层退回 list gather。改成 `index_select(0, flat_per_token_positions)`：微基准 60.6 µs → **27.8 µs**/call，整步配对 **2.88–2.95 ms**（两次独立 131 对，符号 106/25 与 87/44），行选择逐位相同、零额外内存，b8 走 mirror 不经过该路径故不可能回归。**未做**端到端 logits `torch.equal`，故按 medium 记。
+附带：原地 RMSNorm 0.53 ms、缓存 cos/sin 0.31 ms（各自配对显著），fused q/k RoPE 与 `F.rms_norm` neutral-or-worse。→ l6b1pre 的"结构性、非行项"判断对这几行成立。
+
+#### 7.520.5 三条关掉的门
+1. **一次性拷贝成本（l4）**：`warm()` 在 ready 握手**之前**跑全三形状，`--burn-in 1` 在首个测量轮之前再跑一遍全 case；计划缓存是 module 级、进程生命期。所以 690 MB 的 pad 拷贝**完全在计时窗口外**，"把构建提到加载期"收益 **0.0 ms**。反事实：若落在 15 步窗口内会是 0.943(b1)/0.963(b8) 的塌陷，不可能被误认为小收益。
+2. **头单独（l5）**：上限 **4.22 ms**（17.65→13.43，即 050019 已测的那个配置）→ index 1.0150。要走头单独删 8.62 ms 需要 **120.5 GiB/s**，是实测墙（42–53 GiB/s）的 2.3 倍，等价 518 GFLOPS @ 算术强度 4 FLOP/byte，物理上不可能。8/16/32 panel 在 M=8 反而慢 1.45–1.69×；panel-major/转置/行填充全部更差或 M=1 不位精确。
+3. **别名税的位置（l3）**：步内 2.6 GiB 里只有 **2273.5 MiB 的 panel 权重**带别名税；KV mirror（235 MiB）、paged cache（130 MiB）、logits+epilogue（25 MiB）、embed 全部连续、零可回收。pad 后仍只有 ~38 GB/s（墙 67.5），那 22 ms 残差是**多流 DRAM 效率**，不是别名，任何单变量权重布局都够不到。
+
+#### 7.520.6 记账与裁定
+- l8 裁定：重调 pad 是**合法但封顶**的再申报（家族上限 8.82 ms，而按本轮自己的 b1×pre=0.991911 需要 8.95 ms）；"pad + b1 杠杆"两段式**不合规**（SCHEDULED_CYCLE_PROMPT.md:8 一轮一个性能变量；TEAM_PROTOCOL:143 一轮最多 1 个提案）。
+- l7 审计：HEAD == prerelease == origin/prerelease == 1c7b0ef5，main 882232ae 未动，树干净，050019 代码被正确隔离在 rejected 分支（`merge-base --is-ancestor` 退出 1），`check_evidence` 0 error。复算 050019 全部数字一致，唯一出入是 ledger reason 里 prefill 第 5 位（0.99363 vs 0.99369，不改判决）。
+- 本轮 check_evidence：`ERRORS: 0 (0 baselined, 0 new)`，`RESULT: PASS`（首轮曾 3 error：A18 需 `no_gate.json` 与 `proposals_decision.json` 在 `base_sha/branch/proposals.{approved,filed,record}` 上一致，且 `approved` 必须是 `{"id":...}` 或 null，A3/A5 需 `timed_path_untouched` —— 已修）。
+
+#### 7.520.7 下一轮（05:52 起）怎么做
+1. **≤4 条测量车道**，其余走静态分析。首个动作：实现 uniform **pad 12**（l1）并在同一 harness 里跑 l6 的 KV-gather 单变量。二者**不可同轮**，按预期值排序：pad12 目标 index ≈1.033（但 l8 说这是 re-filing，需 TL 明确接受"同机制不同配置"），l6 只需 b1 ≥1.0007 就能把 050019 的 1.0989 推过线 —— 但 050019 的代码不在树上，所以**单独 l6 只是 b1 +4.6%、index ≈1.0155**，不足。
+2. 因此真正的路线只有两条：(a) pad12 单变量直接过线（最可能）；(b) 促成一次**人工在空闲机上重测 0b299163**（TEAM_PROTOCOL P4 明文例外）—— 050019 的 b1 抽到 0.99827（其中位数是 1.0098），而文档记的空分布均值是 1.0221，仅此一项就值 +1.0 pp index（→1.0396）。
+3. 若 pad12 也落在 1.028–1.030，则把 pad 机制按实测上限 1.029171 写进 `CLOSED_DOORS.md`，不再让任何车道重新发现它。

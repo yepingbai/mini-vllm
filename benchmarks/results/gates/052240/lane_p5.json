@@ -1,0 +1,64 @@
+{
+ "lane": "l5headonly",
+ "task": "best possible lm_head-only pad configuration, independently and more finely than 050019",
+ "verdict": "NO_ADMISSIBLE",
+ "proposal": null,
+ "measurements": {
+  "working_set": "593.5 MiB head streamed from DRAM every rep (>> 128 MiB L3)",
+  "self_control": {
+   "M8": 0.9956,
+   "M1": 0.9982
+  },
+  "noise_floor_pct": 0.5,
+  "M8_ratio_by_pad": {
+   "0": 1.0,
+   "4": 0.8576,
+   "8": 0.8593,
+   "12": 0.8488,
+   "16": 0.8808,
+   "20": 0.8708,
+   "24": 0.8879,
+   "32": 0.8418,
+   "48": 0.8602,
+   "64": 0.8281,
+   "128": 0.8678
+  },
+  "pad8_vs_pad12_head_to_head": 0.9986,
+  "structural_variants": {
+   "P8_pad0": {
+    "M8": 1.6908
+   },
+   "P16_pad0": {
+    "M8": 1.5587
+   },
+   "P2_pad12": {
+    "M8": 0.8828,
+    "M1": 1.5612
+   },
+   "panel_major_CKP": {
+    "M8": 0.8715
+   },
+   "transposed_KxOUT": {
+    "M8": 0.9087
+   },
+   "rows_padded_M16": {
+    "M8": 1.4816
+   },
+   "plain_torch_mm_vs_panels": {
+    "M8": 2.7983
+   }
+  },
+  "wall": "593.5 MiB at 13.43 ms = 42.4 GiB/s; pure streaming read of the same bytes measures 37-50 GiB/s on this host",
+  "arithmetic": {
+   "max_head_only_saving_ms_b8": 4.22,
+   "head_only_perf_index": 1.015,
+   "head_ms_needed_for_bar": 4.81,
+   "bandwidth_needed_GiB_s": 120.5,
+   "achieved_best_GiB_s": 53.3
+  }
+ },
+ "why": "Head-only ceiling is 4.22 ms (17.65 -> 13.43, the configuration 050019 already measured), giving r_b8 1.0457 and index 1.0150 -- far short of 1.03. Deleting 8.62 ms through the head alone would need 120.5 GiB/s, 2.3x anything measurable here at 8 threads, i.e. 518 GFLOPS at arithmetic intensity 4 FLOP/byte: physically impossible for a dense fp32 head that must be fully read. Every structural variant is worse or not bit-exact at M=1. The head is a contributor only, and head+projection together is a two-variable change the protocol does not admit this round.",
+ "confidence": "high",
+ "cycle": "052240",
+ "run_id": "052240"
+}

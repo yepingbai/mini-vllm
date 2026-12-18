@@ -7,7 +7,7 @@
 
 - 最近 accepted：`033005`，perf_index **1.100**
 - 累计 accepted 倍数（几何链乘，非端到端）：**2.837×**——11 版逐轮同轮 ABBA 比值连乘，非端到端 A/B；端点实测 2.01×（95% CI 1.90–2.11，gates/204001）
-- accepted / 总轮次：**11 / 1350**
+- accepted / 总轮次：**11 / 1351**
 - 最新 B1：**15.94 tok/s**；B8：**78.76 tok/s**；prefill512 TTFT：**902 ms**
 
 ## perf_index 曲线
@@ -1447,6 +1447,7 @@ TL 批的是 `lane7-030321-row-dependent-decode-panel-count`：把 `mini_vllm/la
 | 1348 | `040239` | 2026-12-19T04:21:23 | rejected | 1.000 | — → — | — → — | — → — | None/None |  |
 | 1349 | `042831` | 2026-12-19T04:51:27 | rejected | 1.000 | — → — | — → — | — → — | None/None |  |
 | 1350 | `050019` | 2026-12-19T05:19:02 | rejected | 1.029 | 16.88 → 16.85 | 82.48 → 90.64 | 889 → 895 | 12/12 | perf_index=1.029<1.03 (measured 1.0291707747807792; b8 82.4812->90.6399 tok/s ratio 1.09892, b1 neutral 0.99827, prefill 0.99363; 4-round median 1.02790>1.0; accuracy 12/12 exact; 466 governance tests pass) |
+| 1351 | `052240` | 2026-12-19T05:41:45 | timeout | 1.000 | — → — | — → — | — → — | None/None | cycle timeout: the eight-lane survey overran the T+6min construction timebox (eight concurrent measurement lanes on a 16-core box drove loadavg to 13-18 and the read-only phase took ~14 min), so no candidate was built and no gate was run; recording timeout rather than starting a ~6.5 min gate at T+14 min inside a 30 min lock whose remaining TTL could not also cover pytest, the ledger, the publish and the evidence check. |
 
 ## 读图规则
 
