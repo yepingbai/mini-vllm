@@ -7,7 +7,7 @@
 
 - 最近 accepted：`033005`，perf_index **1.100**
 - 累计 accepted 倍数（几何链乘，非端到端）：**2.837×**——11 版逐轮同轮 ABBA 比值连乘，非端到端 A/B；端点实测 2.01×（95% CI 1.90–2.11，gates/204001）
-- accepted / 总轮次：**11 / 1341**
+- accepted / 总轮次：**11 / 1342**
 - 最新 B1：**15.94 tok/s**；B8：**78.76 tok/s**；prefill512 TTFT：**902 ms**
 
 ## perf_index 曲线
@@ -1438,6 +1438,7 @@ TL 批的是 `lane7-030321-row-dependent-decode-panel-count`：把 `mini_vllm/la
 | 1339 | `130438` | 2026-12-18T13:37:24 | rejected | 1.000 | — → — | — → — | — → — | None/None |  |
 | 1340 | `134526` | 2026-12-18T13:55:17 | rejected | 1.000 | — → — | — → — | — → — | None/None | No admissible variable: all eight read-only lanes returned NO_ADMISSIBLE on c2accc94 (best surviving ceiling 1.011), and at rounds 4 the bar sits at power 0.50 with MDE90 1.0504, so no gate run was spent |
 | 1341 | `140945` | 2026-12-18T14:16:34 | rejected | 1.000 | — → — | — → — | — → — | None/None |  |
+| 1342 | `143347` | 2026-12-18T14:43:49 | rejected | 1.000 | — → — | — → — | — → — | None/None |  |
 
 ## 读图规则
 
