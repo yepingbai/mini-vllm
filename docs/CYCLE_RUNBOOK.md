@@ -47794,4 +47794,24 @@ timed_path_proof + red_first_A326_null_draw + no_gate + pytest）、
 - `approved.landed.commit` 记分支 sha（`12c96d5cdf7961a9e289d0d106c521a6767b6b5d`），
   A56 读 cycle 分支的树，归档上不响。
 
-归档侧实测数字与归档模块复跑结果记在下一条在 `prerelease` 上的提交里。
+**归档树实测（`6c4eee4d` 上跑，不是推断）：**
+
+```
+python scripts/check_evidence.py
+  -> ERRORS: 0 (0 baselined, 0 new); WARNINGS: 596; RESULT: PASS
+     596 = 基线 48e52235 的 593 + 三条本条目的 advisory：
+       A50-changed-file-missing  (benchmarks/results/gates/083307/no_gate.json:85 点名
+                                  tests/test_check_evidence_ledger_null_draw.py)
+       A57-new-test-file-missing (benchmarks/results/gates/083307/pytest.json:10 的
+                                  new_tests 指向同一路径)
+       A52-ledger-artifact-decision (timeout 行 vs rejected 产物，与分支上同一句)
+```
+
+分支上的 606 与归档上的 596 相差 10，正好是 A326 的 12 条减去归档上不会出现的 2 条
+（A326 只存在于分支树；A52 两边各一条）。基线 593 一条不多一条不少，
+说明本轮没有任何一条警告是「写坏了」的——增量全部是「代码没跟过来」的预期形态。
+
+归档树上把 `tests/test_check_evidence.py` 与 `tests/test_check_evidence_pytest_raw_consistency.py`
+各跑一遍（`A6/A7` 与 `pytest.json` 的原始文本都在这两个文件里，共 66 条）：
+`66 passed in 205.37s (0:03:25)`——`A6-changed-file-missing` / `A7-pytest-json-missing`
+那几条 ERROR 随 `pytest.json` 与 ledger 行一起消失，归档与记录自洽这件事从推断变成实测。
