@@ -50953,3 +50953,63 @@ contiguous 是 0.062 + 0.124 = 0.186（更慢），拷进新 buffer 是 2.50 ms/
 perf<1.03 是 0/11、accuracy 11/11，都已由 `accepted_cycle` 覆盖）。
 
 **发布后复跑**：在 `prerelease` 的发布提交 `43f773f4` 上跑同一条 36 文件命令：**471 passed in 237.61s (0:03:57)**，与施工树上的 239.89s 同量级、同条数、无新增红。发布**之前**的中间态会红在面向存档的用例上——那是投影还没重建，不是本轮改动的问题；所以 `timing_note` 只把发布后这次算数。
+
+## 7.546 Cycle 134032 (tooling): 发布路径上最后一位没有读者的门
+**一个变量：一个。** 一个模块、一个调用点；不改判定、阈值、金标准用例、线程数或基准负载。两个落地文件都在
+`GATE_TIMED_ROOTS`（`check_evidence.py:24962-24963`）之外，`timed_path_untouched: true`，`gate: null`。
+
+**时间盒**。13:40:31 起跑，T+6 = 13:46:31；施工提交 `8aaf6d82` 落在 **13:41:07**，在盒内。
+
+**要解决的是什么。** `G0_scope` 落盘时就是 `bool(tl_approval)`（`record_ledger.py:971`），任何一个非空 token 都能
+把它冻成 `true`，而**本轮之前没有任何读者再看过这个字段**：`grep -n tl_approval scripts/*.py` 只命中写手
+（`:551`、`:587`）和 `check_release_state.py:44`（只测键在不在，不测形状）。写手自己的规则是
+`APPROVED:<这一行的 proposal_id>`（`record_ledger.py:313` `APPROVAL_FORM`，`:316`
+`approval_format_error`），所以本轮**重放这个函数**而不是把契约再抄一遍——拷一份规则就是同一份契约的第二个
+版本，正是本项目反复踩的那类坑。前两轮各给一个声明配了读者：`G1_tests` 读该行自己的 `pytest.json`（§7.543）、`G5_review` 重放 `signoff_format_error`（§7.544）、`timed_path_untouched` 对
+`changed_files` 求交（§7.545）；这是发布路径上最后一位能「无证据为真」的门。
+
+**普查（由 `g0spec` 车道独立复核，并对真存档重放）**。1376 行 / 11 条 accepted：**8** 条通过，
+恰好 **3** 条不通过 —— `033005`（`"APPROVED_ONE"`）、`082254`、`172002`（后两条是裸 proposal id），
+正是写手 docstring 点名的三条前置契约行，因此按 `run_id` 祖父化（`APPROVAL_GRANDFATHERED`）。在 `/tmp`
+的存档副本上用真函数跑：带祖父集 → 0 条，不带 → 上述 3 条；活树 `--ref HEAD` → `ok:true, problems:[],
+accepted:11, cumulative:2.837`。
+
+**祖父集不能复用。** `APPROVAL_GRANDFATHERED = {033005,082254,172002}` 是
+`SIGNOFF_GRANDFATHERED = {033005,082254,091641,172002}` 的**真子集**：`091641` 的 approval 合规
+（`APPROVED:thd-091641-prefill-threads`）只有 signoff 是散文。一个测试把这条不等式钉住——两个契约共用一个
+集合，第二个契约就会在某天悄悄停止执行，而任何测试都不会红。
+
+**类型先判、再重放。** 写手对真值非字符串（例如 `12`）会在 `.strip()` 上抛 `AttributeError`，对假值非字符串
+报「missing」；读者先 `isinstance` 再决定要不要重放，所以一条 `tl_approval: 12` 的历史行会得到
+「not a string (int: 12)」而不是让诊断崩掉。`proposal_id` 非字符串一律按 `""` 处理（fail-closed）。
+
+**只判 accepted 行。** 按 `decision == "accepted"` 过滤，**不能**按 `G0_scope`：1234 条非 accepted 行也写着
+`G0_scope: true`，其中 **194** 条会因此假红；另有 260 条 rejected 行会被写手函数拒绝（例如 `001001` 的
+`tl_approval: ""`）。这条陷阱是 `g0spec` 车道对本地存档实测出来的，写进了模块的注释。
+
+**两次踩同一个坑（本轮唯一一次范围外改动）。** 新读者让 `tl_approval` 变成承重字段之后，
+`tests/test_release_state.py` 里那个**共享的** `ACCEPTED` fixture 被照出了原形：它有 `proposal_id`、有
+`tl_signoff`，却没有 `tl_approval` —— 一行写手根本不会写出来的行。两个和本轮规则毫不相干的用例随即变红
+（`test_consistent_cycle_passes_from_a_bench_branch`、
+`test_stamp_beside_the_cited_artifact_wins_over_the_convention`），报的却是本轮的新规则。130444 已经为
+`tl_signoff` 踩过一次，这是第二次。处理方式和上次一致（fixture 补 `tl_approval: "APPROVED:P-0810"`，
+记为 `scope_extension`，那条规则仍然 fail-closed），但这次多做了一件事：被批准的模块加**第 14 个**用例，
+把那个 fixture 直接喂给写手自己的 `approval_format_error`。第三个读者将来若再让某个字段承重，会在这个模块里
+以一条点名 fixture 的断言变红，而不是在某个讲 stamp 的用例里。
+
+**为什么不跑门禁（`claims2` 车道的结论，用于记账）。** 未试过的单变量杠杆全部天花板：
+`#4` 常驻打包权重 `~1.025*`、`#5` head panel `1.0085–1.0147`（全下到 floor 也只有 `1.0374*`，从未实测）、
+`#12` prefill 可实现部分 `≤1.017*`、`#14` dispatch 合并 `1.017–1.03066` 原始 / `~1.025` 去偏、
+`#1` 落地后残量 `1.0162`；**实测过但没合入的最好是 050019 重移植 1.02917**（`0b299163` 不是祖先，
+差 0.0008 到线），HEAD 上可达的最好是 qk-norm 融合 1.0130。即 `max_untried_index ≈ 1.0292`，对着
+1.03 的线和 1.0423 的四轮 MDE；`P(pass|1.030)=0.199`、上界 `~0.40`。没有一条未试杠杆够到 1.03，
+所以这轮的钱继续花在发布路径上。
+
+**两条已记账、本轮不重复发现的残量。** ①`tl_approved: true` / `tl_proposal_id`（5 条 rejected 行，与同行
+`tl_approval:"APPROVED:warn-census"` 并存）已在 `docs/CYCLE_RUNBOOK.md:1594-1628` 列表，本轮读者只判
+accepted，所以它仍未读；②`errata`（`121236`、`122003`、`173004-r2`，自己宣告自己那条已发布结论为假，而
+`PERF_TREND.md:255` 行 231 仍在印）见 §7.38，第 868 行已写明「errata 是本账本唯一撤回结论的机制，且没有
+检查器读它」。两条都在存档自己的普查里，不构成新的未读声明。
+
+**发布后复跑**：见本节末尾补记（施工树上的两次运行如上；发布中间态会红在面向存档的 4 个用例上——投影还没
+重建、registry 还是 1376 行，那不是本轮改动的问题）。
