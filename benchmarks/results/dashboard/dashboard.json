@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-20T01:51:27+0800",
+ "generated_at": "2026-12-20T02:06:42+0800",
  "git": {
-  "branch": "bench-dev-improved-014743-agent1",
-  "head_sha": "8f2df14e",
-  "head_subject": "bench(014743): a round's artifact and its row state the same verdict"
+  "branch": "bench-dev-improved-020257-agent1",
+  "head_sha": "9f530834",
+  "head_subject": "bench(020257): a round's artifact and its row agree on whether timed files moved"
  },
  "summary": {
-  "cycles": 1430,
+  "cycles": 1431,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 1.0995477010754384,
@@ -17171,6 +17171,18 @@
    "n": 1430,
    "run_id": "014743",
    "created_at": "2026-12-20T01:48:36+0800",
+   "decision": "rejected",
+   "perf_index": null,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 1431,
+   "run_id": "020257",
+   "created_at": "2026-12-20T02:03:51+0800",
    "decision": "rejected",
    "perf_index": null,
    "cumulative": 2.8371683108159402,
