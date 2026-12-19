@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-19T10:47:59+0800",
+ "generated_at": "2026-12-19T11:18:34+0800",
  "git": {
-  "branch": "bench-dev-improved-102652-agent1",
-  "head_sha": "86eccedf",
-  "head_subject": "bench(102652): record the ledger-reader round -- one main proposal, no gate owed"
+  "branch": "bench-dev-improved-110212-agent1",
+  "head_sha": "d6846c43",
+  "head_subject": "bench(110212): the candidate 102652 carried had already landed"
  },
  "summary": {
-  "cycles": 1368,
+  "cycles": 1369,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 1.0995477010754384,
@@ -16427,6 +16427,18 @@
    "n": 1368,
    "run_id": "102652",
    "created_at": "2026-12-19T10:47:30+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 1369,
+   "run_id": "110212",
+   "created_at": "2026-12-19T11:18:15+0800",
    "decision": "rejected",
    "perf_index": 1.0,
    "cumulative": 2.8371683108159402,

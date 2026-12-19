@@ -8,5 +8,13 @@
  "baseline": 66,
  "raw": "66 passed in 3.96s",
  "new_tests": [],
- "note": "Every test file that reads docs/CLOSED_DOORS.md or docs/CYCLE_RUNBOOK.md, i.e. the whole surface this round's append-only docs edit could break. No new test was added and no code changed, so the pre-change count is the same 66."
+ "note": "Every test file that reads docs/CLOSED_DOORS.md or docs/CYCLE_RUNBOOK.md, i.e. the whole surface this round's append-only docs edit could break. No new test was added and no code changed, so the pre-change count is the same 66.",
+ "published": {
+  "final_head": "d6846c43161cd4e55398a80b162dedd86f38b1e5",
+  "final_tree": "110752651016b34dedaafcb641a5b692dc837df3",
+  "refs_containing": [
+   "refs/heads/bench-dev-improved-110212-agent1"
+  ],
+  "contract": "run-tree-sha/1"
+ }
 }
