@@ -1,0 +1,40 @@
+{
+ "cycle": "130444",
+ "run_id": "130444",
+ "kind": "no_gate",
+ "branch": "bench-dev-improved-130444-agent1",
+ "base_sha": "4c6cfb9ec45368f42bec18c9d8b9309647cd4d18",
+ "approved_proposal": "p4risk -- approved as the round's single main proposal (APPROVED:p4risk)",
+ "decision": "rejected",
+ "passed": false,
+ "perf_index": 1.0,
+ "b8_basis": "not measured this cycle. Only a diagnostic script and its test changed; no engine file, no gate file, no golden case, so there is nothing to time.",
+ "one_variable": "the G5 receipt is re-derived on the release path: an accepted row's tl_signoff must be SIGNED:<its own proposal_id>, judged by replaying the writer's own signoff_format_error; no threshold, no golden case, no gate semantic, no benchmark load",
+ "reason": "tooling, zero tok/s. G5_review is the one gate on the release path that no reader re-derives. check_release_state.py re-derives G1_tests from the row's pytest.json and G2/G3/perf_index from the row's own numbers precisely because 'the row's own assertion is not evidence', yet tl_signoff has zero readers in scripts/ (only the writer, record_ledger.py:279-311/:964/:1008) and the receipt collapses to a single boolean G5_review=true. Measured A/B in a /tmp copy of the archive: rewrite an accepted row's tl_signoff to 'yes' and check_release_state.py --root <copy> --ref HEAD reports the SAME problem count and the SAME ok=False as the row with its real SIGNED:<proposal_id> receipt (byte-identical verdict: 1 problem, the pre-existing pytest.json absence), while additionally setting gates.G2_accuracy=false raises the count 1 -> 16 and prints 'G2_accuracy=False'. The blindness is specific to the signature, not to the row. So a truncated, replaced or sibling receipt in the immutable archive is certified as review evidence. Fix: one reader, _accepted_signoff_unbound(), that replays record_ledger.signoff_format_error over each canonically accepted row's own two strings (one definition of the contract, not two that can drift), wired into the existing problems list; non-string receipts are reported instead of crashing; the four pre-contract accepted rows the writer's own docstring names (033005, 082254, 091641, 172002) are grandfathered by run_id. Census: 11 accepted rows, 7 carry SIGNED:<own proposal_id> and 4 carry the legacy prose, so the live tree stays green (problems: []). Not claimed: that any recorded release was actually forged -- this is preventive. tl_approval (G0) is left for a separate round.",
+ "changed_files": [
+  "scripts/check_release_state.py",
+  "tests/test_check_release_state_signoff_binding.py",
+  "benchmarks/ledger/130444.json",
+  "benchmarks/results/gates/130444/no_gate.json",
+  "benchmarks/results/gates/130444/proposals.json",
+  "benchmarks/results/gates/130444/proposals_decision.json",
+  "benchmarks/results/gates/130444/pytest.json",
+  "docs/CYCLE_RUNBOOK.md"
+ ],
+ "timed_path_untouched": true,
+ "timed_path_proof": "GATE_TIMED_ROOTS = ('mini_vllm', 'benchmarks/bench_gate.py', 'scripts/run_gate.py', 'benchmarks/golden') at check_evidence.py:24962-24963; both shipped files are outside all four roots and no benchmark was run.",
+ "defect_provenance": "reader gap at scripts/check_release_state.py (:56-59 states the re-derive principle, the checks list at :340-362 has no tl_signoff entry); writer contract at scripts/record_ledger.py:279-311 (signoff_format_error) and :976 (G5_review = bool(tl_signoff)).",
+ "correctness_evidence": "7 new cases in tests/test_check_release_state_signoff_binding.py: own-proposal receipt green, non-token receipt reported, sibling proposal reported, missing receipt reported, non-string receipt reported instead of crashing, the four grandfathered run_ids green, rejected rows never judged. Live tree: python scripts/check_release_state.py --ref HEAD -> problems: [] (11 accepted, 7 conform + 4 grandfathered).",
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/130444/pytest.json",
+  "command": "python -m pytest -q -p no:cacheprovider tests/test_approval_binding_key.py tests/test_bench_report_row_shape.py tests/test_check_evidence_doc_cli_flags.py tests/test_check_evidence_registry_contract.py tests/test_check_evidence_scan_scope.py tests/test_cycle_guard_run_id.py tests/test_gate_provenance.py tests/test_gate_registry.py tests/test_gate_tooling.py tests/test_ledger_branch_binding.py tests/test_ledger_g1_gate.py tests/test_ledger_g1_unreadable.py tests/test_ledger_g1_zero_collection.py tests/test_ledger_g2_gate.py tests/test_ledger_g3_verdict_type.py tests/test_ledger_g4_structural.py tests/test_ledger_integrity.py tests/test_ledger_signoff_prefix.py tests/test_prelease_unrecorded_gate_dir.py tests/test_record_ledger_approval_receipt.py tests/test_record_ledger_atomic.py tests/test_record_ledger_changed_files.py tests/test_record_ledger_comparison_guard.py tests/test_record_ledger_pin_hint.py tests/test_record_ledger_proposal_binding.py tests/test_record_ledger_provenance_marker.py tests/test_trend_canonical_accepted.py tests/test_version_snapshot_approval_identity.py tests/test_version_snapshot_atomic_refresh.py tests/test_version_snapshot_ledger_stem.py  tests/test_release_state.py tests/test_release_state_load_shape.py tests/test_check_release_state_test_evidence.py tests/test_check_release_state_stamp_containment.py tests/test_check_release_state_signoff_binding.py",
+  "passed": 463,
+  "failed": 0,
+  "errors": 0,
+  "baseline": 456,
+  "skipped": 0
+ },
+ "failure_reasons": [],
+ "main_touched": false,
+ "notes": "tooling round, no gate. Construction commit f0150cf7 at 13:07:35, inside the box (start 13:04:42, T+6 13:10:42). Pytest scope = the 30-file record_ledger scope + the 5 release-state test files, because the fix imports record_ledger. Four lanes filed; p1mine falsified the 'bmm repack' attribution behind the linear lane (packed-B buys 1.14x on the head, not the 1.90x the ceiling assumed) and p2hot priced the remaining b8 attention layout residual at 4-5 ms/step -- both are b8-only and cannot clear the 1.0423 MDE, so neither is a gate this round; p3meas measured the headline statistic itself (pooled median is +0.65pp favourable on 14 same-code A/A runs and contradicts its own per-round median on 6/14) and is deferred as a governance change, not a patch to slip in."
+}
