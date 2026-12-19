@@ -627,6 +627,71 @@ def _decision_self_receipt_unbound(root) -> list[str]:
     return bad
 
 
+def _artifact_approval_verb_unbound(root) -> list[str]:
+    """``tl_approved`` is the boolean half of the receipt beside it.
+
+    A gate artifact records the approval twice: ``tl_approved`` (a boolean) and
+    ``tl_approval`` (the receipt, ``APPROVED:<proposal>``).  The readers in this
+    file all read the *receipt* -- its id, its binding to the decision file, its
+    signoff sibling -- and none reads the boolean, so the two halves of one
+    statement were never compared: an artifact could say ``tl_approved: false``
+    while carrying ``APPROVED:something``, or ``true`` while carrying no
+    receipt at all, and every arm would stay green.
+
+    The archive is already of one mind here, which is why the rule is free: 428
+    artifacts carry ``tl_approved: true`` and every one of them carries an
+    ``APPROVED:<id>`` receipt; exactly one carries ``false`` (130438, the
+    all-lanes-NO_ADMISSIBLE round) and it carries no approval at all.  So the
+    rule is agreement, not presence: judge an artifact only when it states the
+    boolean, and require the receipt to agree with it.
+
+    Seven artifacts spell the absent boolean as ``"tl_approved": null``
+    (134526/140945/143347/145117/151224/153501/164800); a null is the second
+    spelling of absent, exactly as with the ledger's ``kind``, and reading it as
+    a malformed boolean would red seven well-formed artifacts.
+
+    The 92 artifacts that carry a receipt and no boolean are not judged.  They
+    hold three things in that slot: 76 real approval receipts, two verdict
+    spellings, and -- this is the part worth naming rather than hiding -- seven
+    that carry ``SIGNED:<run>-<slug>``, a *signoff* receipt sitting in the
+    approval slot (175339, 180643, 182416, 183626, 185431, 192243, 200739).
+    All seven are on 2026-12-01 between 18:06 and 20:32, one contiguous run of
+    cycles, and every neighbouring cycle before and after writes the signoff to
+    ``tl_signoff`` and the approval to ``tl_approval``.  That is one writer-era,
+    not a convention, so a slot-typing rule would have to carve out an epoch --
+    the failure §7.552.1 names.  The window is dated here instead, and waiting
+    for a boolean on those seven is what keeps them out of this arm's scope: a
+    boolean rule written now would silently accept the wrong document in the
+    slot, so the rule states that it does not read that case.
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    for artifact in sorted(list(gates.glob("*/no_gate.json")) + list(gates.glob("*/gate.json"))):
+        run = artifact.parent.name
+        try:
+            record = load(artifact)
+        except (OSError, ValueError):
+            continue
+        if not isinstance(record, dict) or "tl_approved" not in record:
+            continue
+        approved = record.get("tl_approved")
+        if approved is None:
+            continue
+        if not isinstance(approved, bool):
+            bad.append(f"{run}: tl_approved is not a boolean "
+                       f"({type(approved).__name__}: {_text(approved)})")
+            continue
+        receipt = record.get("tl_approval")
+        names = _approval_id_of(receipt) if isinstance(receipt, str) else None
+        if approved and not (names or "").strip():
+            bad.append(f"{run}: tl_approved is true but its tl_approval "
+                       f"({_text(receipt)}) is not an APPROVED:<proposal> receipt")
+        if not approved and names:
+            bad.append(f"{run}: tl_approved is false but its tl_approval names "
+                       f"{names!r}")
+    return bad
+
+
 LEDGER_KINDS = frozenset({"no_gate", "gate_comparison"})
 
 
@@ -954,6 +1019,7 @@ def main() -> int:
     bad_decision_receipt = _decision_self_receipt_unbound(root)
     bad_errata = _errata_unbound(root)
     bad_kind = _ledger_kind_unbound(root, entries)
+    bad_approval_verb = _artifact_approval_verb_unbound(root)
 
     summary = (load(root / "benchmarks/results/dashboard/dashboard.json").get("summary") or {})
     printed = summary.get("accepted")
@@ -995,6 +1061,8 @@ def main() -> int:
         (not bad_decision_receipt, "decision file's own approval receipt does not "
                                    "name the proposal its approved block names: "
                                    + "; ".join(bad_decision_receipt)),
+        (not bad_approval_verb, "artifact's tl_approved boolean contradicts the "
+                                "receipt beside it: " + "; ".join(bad_approval_verb)),
         (not bad_kind, "row kind contradicts its own run's artifact: "
                        + "; ".join(bad_kind)),
         (not bad_errata, "errata entry is not readable as a correction of "
