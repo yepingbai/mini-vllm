@@ -10,5 +10,13 @@
   "errors": 0,
   "skipped": 0,
   "baseline": 1194,
-  "note": "Suite 1209 = 1194 + 15 new cases; the pre-publish run reds only the registry tests until publish regenerates them."
+  "note": "Suite 1209 = 1194 + 15 new cases; the pre-publish run reds only the registry tests until publish regenerates them.",
+  "published": {
+    "final_head": "b92be98d045031d5e0b5816676e42c8bf1ca1124",
+    "final_tree": "29f184315177381cf2e3f45a9a06ae331936cd52",
+    "refs_containing": [
+      "refs/heads/bench-dev-improved-024824-agent1"
+    ],
+    "contract": "run-tree-sha/1"
+  }
 }
