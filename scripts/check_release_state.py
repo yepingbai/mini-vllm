@@ -1915,6 +1915,78 @@ def _perf_index_ratios_unbound(root) -> list[str]:
     return bad
 
 
+def _ttft_summary_unbound(root) -> list[str]:
+    """A case block's ttft summary must follow from the ttft values it lists.
+
+    Each case block records the per-run time-to-first-token values beside two
+    summaries of them: ``ttft_p50_ms`` and ``ttft_cv``.  The reader arms bind the
+    sample count and the CV of the throughput values, and the ``primary_tok_s_cv``
+    beside them, but the ttft pair is written once and compared with nothing: a
+    block can state a median of 12 ms over values whose middle is 30 ms, or a CV
+    of 0.01 over a list that scatters by 10%, and every field reads fine alone.
+
+    The median is the middle value of the sorted list (the mean of the two middle
+    values for an even count), and the CV is the population standard deviation
+    over the mean, which is how the harness defines it.
+
+    Measured: 558 blocks list their ttft values, and all 558 state a median equal
+    to those values' middle and a CV equal to their spread, both to within 1e-9
+    relative (largest: 120420 decode_b1 baseline, cv 0.021488017295120582 against
+    0.02148801729512059).
+
+    Not judged: a block with no ttft value list, a list holding anything but
+    numbers, a summary that is not a number, and a mean of zero.
+    """
+    bad: list[str] = []
+    ledger = Path(root) / "benchmarks" / "ledger"
+    if not ledger.is_dir():
+        return bad
+    for path in sorted(ledger.glob("*.json")):
+        row = load(path)
+        if not isinstance(row, dict):
+            continue
+        metrics = row.get("metrics")
+        if not isinstance(metrics, dict):
+            continue
+        run = path.stem
+        for case in sorted(metrics):
+            block = metrics[case]
+            if not isinstance(block, dict):
+                continue
+            for side in ("baseline", "candidate"):
+                stat = block.get(side)
+                if not isinstance(stat, dict):
+                    continue
+                values = stat.get("ttft_values")
+                if (not isinstance(values, list) or not values
+                        or not all(isinstance(v, (int, float)) and not isinstance(v, bool)
+                                   for v in values)):
+                    continue
+                ordered = sorted(float(v) for v in values)
+                middle = len(ordered) // 2
+                if len(ordered) % 2:
+                    median = ordered[middle]
+                else:
+                    median = (ordered[middle - 1] + ordered[middle]) / 2.0
+                p50 = stat.get("ttft_p50_ms")
+                if isinstance(p50, (int, float)) and not isinstance(p50, bool):
+                    if abs(median - p50) > 1e-9 * max(1.0, abs(p50)):
+                        bad.append(f"{run}: {case}.{side} states p50 {p50} over values "
+                                   f"whose middle is {median}")
+                cv = stat.get("ttft_cv")
+                if not isinstance(cv, (int, float)) or isinstance(cv, bool):
+                    continue
+                mean = sum(ordered) / len(ordered)
+                if mean == 0:
+                    continue
+                spread = math.sqrt(sum((v - mean) ** 2 for v in ordered) / len(ordered))
+                recomputed = spread / mean
+                if abs(recomputed - cv) > 1e-9 * max(1.0, abs(cv)):
+                    bad.append(f"{run}: {case}.{side} states ttft_cv {cv} over values "
+                               f"that spread {recomputed}")
+    return bad
+
+
 def _accuracy_gate_claim_unbound(root) -> list[str]:
     """A row that ticks the accuracy gate must carry a full accuracy block.
 
@@ -3313,6 +3385,7 @@ def main() -> int:
     bad_runbook_commit = _runbook_commit_touch_unbound(root)
     bad_metric_spread = _metric_spread_unbound(root)
     bad_perf_ratios = _perf_index_ratios_unbound(root)
+    bad_ttft_summary = _ttft_summary_unbound(root)
 
     summary = (load(root / "benchmarks/results/dashboard/dashboard.json").get("summary") or {})
     printed = summary.get("accepted")
@@ -3428,6 +3501,8 @@ def main() -> int:
                                 "the values it lists: " + "; ".join(bad_metric_spread)),
         (not bad_perf_ratios, "a headline perf_index does not follow from the "
                                "case ratios beside it: " + "; ".join(bad_perf_ratios)),
+        (not bad_ttft_summary, "a case block's ttft summary does not follow from "
+                               "the ttft values it lists: " + "; ".join(bad_ttft_summary)),
         (not bad_proposal_ids, "a proposal file repeats an id: "
                                + "; ".join(bad_proposal_ids)),
         (not bad_scope, "a round changed less than the scope it was approved for: "
