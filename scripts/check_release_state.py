@@ -68,6 +68,13 @@ TIMED_ROOTS = ("mini_vllm", "benchmarks/bench_gate.py", "scripts/run_gate.py",
 # append-only -- so the rule binds rows written after it and these two stay
 # grandfathered by run_id.
 TIMED_PATH_GRANDFATHERED = frozenset({"155631", "233002"})
+# The three accepted rows that predate the *approval* contract: the writer's
+# own docstring (``record_ledger.approval_format_error``) names exactly these --
+# 172002 and 082254 carry a bare proposal id, 033005 carries "APPROVED_ONE".
+# Note this is not the signoff set: 091641 passes the approval rule while its
+# signoff is prose, and 033005 fails approval while its signoff is prose too.
+# Grandfathering by run_id is the narrowest reading of an append-only archive.
+APPROVAL_GRANDFATHERED = frozenset({"033005", "082254", "172002"})
 # The boundary is an instant, not a string prefix.  Compared as text, a row
 # with no ``created_at`` at all collapses to ``""`` and sorts before every
 # boundary; so does a genuine UTC spelling of an instant *after* it
@@ -204,6 +211,45 @@ def _timed_path_contradiction(entries) -> list[str]:
             bad.append(f"{run}: timed_path_untouched=true but changed_files cites "
                        f"{', '.join(cited[:3])}"
                        + (f" (+{len(cited) - 3} more)" if len(cited) > 3 else ""))
+    return bad
+
+
+def _accepted_approval_unbound(cycles, entries) -> list[str]:
+    """G0: the approval on an accepted row must name that row's own proposal.
+
+    ``G0_scope`` is stored as ``bool(tl_approval)``, so any non-empty token --
+    ``yes``, ``NONE``, ``APPROVED:<a sibling proposal>`` -- freezes
+    ``G0_scope: true`` into a row that can never be rewritten, and until this
+    check nothing downstream re-read the field at all: ``G1``/``G5``/
+    ``perf_index``/``timed_path_untouched`` each got a reader in the preceding
+    rounds, and this was the last gate bit on the release path that could be
+    true without evidence.  The writer already implements the rule
+    (``record_ledger.approval_format_error``); replaying that function keeps one
+    definition of the contract instead of two that can drift.
+    """
+    from scripts.record_ledger import approval_format_error  # the writer's own rule
+
+    bad: list[str] = []
+    for cycle in cycles:
+        if cycle["decision"] != "accepted":
+            continue
+        run = cycle["run_id"]
+        if run in APPROVAL_GRANDFATHERED:
+            continue
+        row = entries.get(run) or {}
+        proposal = row.get("proposal_id")
+        proposal = proposal if isinstance(proposal, str) else ""
+        approval = row.get("tl_approval")
+        if not isinstance(approval, str):
+            # A hand-edited row can carry a number, a list or null here; an
+            # unreadable receipt is not an approval, so report it rather than
+            # letting the writer's ``.strip()`` crash the diagnostic.
+            bad.append(f"{run}: G0_scope approval is not a string "
+                       f"({type(approval).__name__}: {approval!r})")
+            continue
+        error = approval_format_error(approval, proposal)
+        if error:
+            bad.append(f"{run}: {error}")
     return bad
 
 
@@ -388,6 +434,7 @@ def main() -> int:
     bad_test_anchor = _accepted_test_evidence_unbound(cycles, entries, root)
     bad_signoff = _accepted_signoff_unbound(cycles, entries)
     bad_timed = _timed_path_contradiction(entries)
+    bad_approval = _accepted_approval_unbound(cycles, entries)
 
     summary = (load(root / "benchmarks/results/dashboard/dashboard.json").get("summary") or {})
     printed = summary.get("accepted")
@@ -423,6 +470,9 @@ def main() -> int:
                         + "; ".join(bad_index)),
         (not bad_accuracy, "accuracy block is not a clean sweep: "
                            + "; ".join(bad_accuracy)),
+        (not bad_approval, "accepted row's G0_scope approval does not name its own "
+                           "proposal (the writer's APPROVED:<proposal_id> rule): "
+                           + "; ".join(bad_approval)),
         (not bad_signoff, "accepted row's G5_review receipt does not name its own "
                           "proposal (the writer's SIGNED:<proposal_id> rule): "
                           + "; ".join(bad_signoff)),
