@@ -958,6 +958,30 @@ def _proposals_single_approval_unbound(root) -> list[str]:
     return bad
 
 
+def _gate_artifacts_both_unbound(root) -> list[str]:
+    """A run's directory holds one verdict file, not two.
+
+    ``no_gate.json`` says the round made no perf claim and ``gate.json`` says it
+    ran the gate; they are the two answers to one question, and every reader
+    takes whichever it globs first (the metric and verdict arms walk both lists
+    in one loop).  If a directory held both, the same round would have two
+    verdicts and a reader could disagree with itself depending on iteration
+    order.
+
+    Measured: 1367 run directories, none holds both -- 1325 hold one and 42 hold
+    neither (their artifacts were never kept, which is a shape rule's business
+    and not this one's).  So this is a contradiction check between two files
+    that exist, not a demand that either exist.
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    for directory in sorted(item for item in gates.glob("*") if item.is_dir()):
+        if (directory / "no_gate.json").exists() and (directory / "gate.json").exists():
+            bad.append(f"{directory.name}: holds both no_gate.json and gate.json; "
+                       f"a round has one verdict")
+    return bad
+
+
 GATE_PERF_BAR = 1.03
 
 
@@ -1644,6 +1668,7 @@ def main() -> int:
     bad_verdict_metric = _artifact_verdict_metric_unbound(root)
     bad_pass_accuracy = _artifact_pass_accuracy_unbound(root)
     bad_single_approval = _proposals_single_approval_unbound(root)
+    bad_both_verdicts = _gate_artifacts_both_unbound(root)
 
     summary = (load(root / "benchmarks/results/dashboard/dashboard.json").get("summary") or {})
     printed = summary.get("accepted")
@@ -1698,6 +1723,8 @@ def main() -> int:
                             "not its own directory: " + "; ".join(bad_record_id)),
         (not bad_membership, "a decision names a proposal its own proposals file "
                              "never lists: " + "; ".join(bad_membership)),
+        (not bad_both_verdicts, "a run directory holds both gate artifacts: "
+                                + "; ".join(bad_both_verdicts)),
         (not bad_single_approval, "a round's proposal file marks more than one "
                                   "proposal approved: " + "; ".join(bad_single_approval)),
         (not bad_pass_accuracy, "gate artifact declares a pass beside an accuracy "
