@@ -1105,6 +1105,42 @@ def _main_touched_unbound(root) -> list[str]:
     return bad
 
 
+def _row_run_id_names_its_file_unbound(root) -> list[str]:
+    """A ledger row's ``run_id`` must name the file the row lives in.
+
+    The ledger is read two ways: the file name is the cycle identifier in every
+    index and dashboard link, and ``run_id`` is the identifier inside the record.
+    If the two drift, the row is addressed as one cycle and describes another --
+    a duplicate under a second key, or a copy of one cycle filed under another
+    cycle's name, and no reader that trusts either one alone can see it.
+
+    Measured: 1417 rows state a ``run_id`` and every one of them names its own
+    file.
+
+    Every file in the ledger is a row -- all 1417 are named as cycles -- so the
+    arm reads the directory, not a pattern.
+
+    Not judged: the rows that state no ``run_id``, and a value that is not a
+    string -- absence is the schema before the field, and a number is not a name.
+    """
+    bad: list[str] = []
+    ledger = Path(root) / "benchmarks" / "ledger"
+    for path in sorted(ledger.glob("*.json")):
+        try:
+            row = load(path)
+        except (OSError, ValueError):
+            continue
+        if not isinstance(row, dict):
+            continue
+        stated = row.get("run_id")
+        if not isinstance(stated, str):
+            continue
+        if stated.strip() != path.stem:
+            bad.append(f"{path.stem}: the row states run_id {stated.strip()!r}, which "
+                       f"is not the file it lives in")
+    return bad
+
+
 ROW_VERDICT_KINDS = {"no_gate.json": "no_gate", "gate.json": "gate"}
 
 
@@ -2362,6 +2398,7 @@ def main() -> int:
     bad_accuracy_verdict = _accuracy_verdict_arithmetic_unbound(root)
     bad_perf_agreement = _perf_index_row_agreement_unbound(root)
     bad_row_kind = _row_kind_agreement_unbound(root)
+    bad_row_identity = _row_run_id_names_its_file_unbound(root)
 
     summary = (load(root / "benchmarks/results/dashboard/dashboard.json").get("summary") or {})
     printed = summary.get("accepted")
@@ -2440,6 +2477,8 @@ def main() -> int:
                                    "indices: " + "; ".join(bad_perf_agreement)),
         (not bad_row_kind, "a ledger row files the round as a different kind "
                             "than its artifact: " + "; ".join(bad_row_kind)),
+        (not bad_row_identity, "a ledger row's run_id is not the file it lives "
+                               "in: " + "; ".join(bad_row_identity)),
         (not bad_proposal_ids, "a proposal file repeats an id: "
                                + "; ".join(bad_proposal_ids)),
         (not bad_scope, "a round changed less than the scope it was approved for: "
