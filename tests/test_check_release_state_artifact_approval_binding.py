@@ -1,0 +1,121 @@
+"""A gate artifact's approval receipt must name its own decision's proposal.
+
+``gates/<run>/no_gate.json`` records two halves of one fact: the receipt
+(``tl_approval`` + ``tl_proposal_id``) and the prose summary
+(``approved_proposal``), with ``proposals_decision.json`` beside them holding
+the record of what was actually approved.  436 gate artifacts carry
+``tl_proposal_id`` and until now no reader opened any of the three together.
+
+The anchor matters more than the rule.  Anchored on ``approved_proposal`` the
+rule binds 427 artifacts and reds 10, seven of which store a *lane label*
+(``lane8``) in that field rather than a proposal name; anchored on
+``proposals.approved`` it binds 216 and finds none of the six real breaks.
+Anchored on the decision file it binds 426 and reds exactly six, each a receipt
+copied from a neighbouring cycle.
+"""
+
+from __future__ import annotations
+
+import json
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT))
+
+from scripts import check_release_state as crs  # noqa: E402
+
+
+def _artifact(root, run, receipt, approved, *, decision=True, field="tl_proposal_id",
+              approved_id=None):
+    gate = Path(root) / "benchmarks" / "results" / "gates" / run
+    gate.mkdir(parents=True, exist_ok=True)
+    record = {"approved_proposal": approved, "decision": "rejected"}
+    if field is not None:
+        record[field] = receipt
+    (gate / "no_gate.json").write_text(json.dumps(record))
+    if decision is not None:
+        named = approved if approved_id is None else approved_id
+        (gate / "proposals_decision.json").write_text(json.dumps(
+            {"approved": {"id": named} if decision is True else decision}))
+    return gate
+
+
+def test_a_receipt_that_names_its_own_decision_is_green(tmp_path):
+    _artifact(tmp_path, "101010", "cpu-kv-budget", "cpu-kv-budget")
+    assert crs._artifact_tl_proposal_unbound(tmp_path) == []
+
+
+def test_a_receipt_copied_from_another_cycle_is_reported(tmp_path):
+    _artifact(tmp_path, "235959", "scheduler-stats-counters", "cpu-kv-budget-cgroup-headroom")
+    problems = crs._artifact_tl_proposal_unbound(tmp_path)
+    assert len(problems) == 1
+    assert "235959" in problems[0]
+    assert "scheduler-stats-counters" in problems[0]
+    assert "cpu-kv-budget-cgroup-headroom" in problems[0]
+
+
+def test_the_decision_may_name_its_proposal_as_a_plain_string(tmp_path):
+    _artifact(tmp_path, "101011", "other", "cpu-kv-budget", decision="cpu-kv-budget")
+    assert len(crs._artifact_tl_proposal_unbound(tmp_path)) == 1
+
+
+def test_padding_is_tolerated_the_way_the_writer_strips_it(tmp_path):
+    _artifact(tmp_path, "101012", "  cpu-kv-budget  ", "cpu-kv-budget")
+    assert crs._artifact_tl_proposal_unbound(tmp_path) == []
+
+
+def test_a_lane_label_in_the_prose_field_is_not_the_anchor(tmp_path):
+    """The seven false positives that killed the first anchor."""
+    _artifact(tmp_path, "143901", "cpu-kv-budget", "lane8", approved_id="cpu-kv-budget")
+    assert crs._artifact_tl_proposal_unbound(tmp_path) == []
+
+
+def test_a_null_receipt_is_how_an_unproposed_cycle_says_so(tmp_path):
+    _artifact(tmp_path, "130438", None, "cpu-kv-budget")
+    assert crs._artifact_tl_proposal_unbound(tmp_path) == []
+
+
+def test_a_blank_receipt_is_reported(tmp_path):
+    _artifact(tmp_path, "101013", "   ", "cpu-kv-budget")
+    problems = crs._artifact_tl_proposal_unbound(tmp_path)
+    assert len(problems) == 1 and "blank" in problems[0]
+
+
+def test_a_receipt_that_is_not_a_string_is_reported(tmp_path):
+    _artifact(tmp_path, "101014", 12, "cpu-kv-budget")
+    problems = crs._artifact_tl_proposal_unbound(tmp_path)
+    assert len(problems) == 1 and "int" in problems[0]
+
+
+def test_an_artifact_without_a_decision_file_is_skipped(tmp_path):
+    """Ten archived gates have no decision file; none states what is violated."""
+    _artifact(tmp_path, "101015", "cpu-kv-budget", "cpu-kv-budget", decision=None)
+    assert crs._artifact_tl_proposal_unbound(tmp_path) == []
+
+
+def test_a_decision_that_names_no_proposal_is_skipped(tmp_path):
+    _artifact(tmp_path, "101016", "cpu-kv-budget", "cpu-kv-budget", decision={"filed": []})
+    assert crs._artifact_tl_proposal_unbound(tmp_path) == []
+
+
+def test_the_real_232002_r4_is_grandfathered():
+    """The census six are the runs the rule would red without the set."""
+    assert crs._artifact_tl_proposal_unbound(
+        ROOT / "benchmarks" / "results" / "gates") == []
+    gate = ROOT / "benchmarks" / "results" / "gates" / "232002-r4" / "no_gate.json"
+    if not gate.exists():
+        return
+    assert "232002-r4" in crs.ARTIFACT_APPROVAL_GRANDFATHERED
+
+
+def test_the_grandfathered_six_are_the_six_the_census_found():
+    assert crs.ARTIFACT_APPROVAL_GRANDFATHERED == frozenset(
+        {"171700", "175249", "181154", "232002-r4", "233311", "234002-r2"})
+
+
+def test_the_reader_is_wired_and_the_archive_is_green():
+    source = Path(crs.__file__).read_text()
+    assert "_artifact_tl_proposal_unbound(root)" in source
+    assert "bad_artifact_tlid" in source
+    assert crs._artifact_tl_proposal_unbound(ROOT) == []

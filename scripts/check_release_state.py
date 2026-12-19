@@ -75,6 +75,17 @@ TIMED_PATH_GRANDFATHERED = frozenset({"155631", "233002"})
 # signoff is prose, and 033005 fails approval while its signoff is prose too.
 # Grandfathering by run_id is the narrowest reading of an append-only archive.
 APPROVAL_GRANDFATHERED = frozenset({"033005", "082254", "172002"})
+# The gate artifacts whose own approval receipt names a proposal their
+# ``proposals_decision.json`` never approved.  Three copied a neighbouring
+# cycle's winning id (``232002-r4``/``233311``/``234002-r2`` all name
+# ``scheduler-stats-counters``, which is 231003's), three name
+# ``preempt-self-vs-tail`` while their decision file approved a stop-string
+# proposal (``171700``/``175249``/``181154``).  Both are the same shape: the
+# receipt half of a no_gate record was copied from another run and nothing ever
+# compared it with the filing record.  The archive is append-only, so the six
+# stay grandfathered by run_id and the rule binds what is written after it.
+ARTIFACT_APPROVAL_GRANDFATHERED = frozenset(
+    {"171700", "175249", "181154", "232002-r4", "233311", "234002-r2"})
 # The boundary is an instant, not a string prefix.  Compared as text, a row
 # with no ``created_at`` at all collapses to ``""`` and sorts before every
 # boundary; so does a genuine UTC spelling of an instant *after* it
@@ -309,6 +320,74 @@ def _tl_proposal_unbound(entries) -> list[str]:
     return bad
 
 
+def _approved_id_of(decision):
+    """The proposal id a ``proposals_decision.json`` says the TL approved."""
+    if not isinstance(decision, dict):
+        return None
+    approved = decision.get("approved")
+    if isinstance(approved, str):
+        return approved.strip() or None
+    if isinstance(approved, dict):
+        name = approved.get("id")
+        if isinstance(name, str) and name.strip():
+            return name.strip()
+    return None
+
+
+def _artifact_tl_proposal_unbound(root) -> list[str]:
+    """A no_gate receipt must name the proposal its own decision filed.
+
+    ``gates/<run>/no_gate.json`` states two halves of one fact: ``tl_approval``/
+    ``tl_proposal_id`` (the receipt) and ``approved_proposal`` (the prose
+    summary), and ``proposals_decision.json`` beside it is the record of what
+    was actually approved.  ``_tl_proposal_unbound`` binds the same field on the
+    *ledger* side, but the field's real population is here: 436 gate artifacts
+    carry it and no arm read the receipt at all.
+
+    The anchor was the hard part and it is the decision file, not either prose
+    field: anchored on ``approved_proposal`` the rule binds 427 artifacts and
+    reds 10, seven of which carry a *lane label* (``lane8``) in that field;
+    anchored on ``proposals.approved`` it binds 216 and catches none of the real
+    ones.  Anchored here it binds 426 and reds exactly 6, every one of them a
+    receipt copied from another cycle.  An artifact with no decision file, or a
+    decision file that names no proposal, is skipped: the archive has 10 of
+    those and none of them states what would be violated.
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    for artifact in sorted(gates.glob("*/no_gate.json")):
+        run = artifact.parent.name
+        if run in ARTIFACT_APPROVAL_GRANDFATHERED:
+            continue
+        try:
+            record = load(artifact)
+        except (OSError, ValueError):
+            continue
+        if not isinstance(record, dict) or "tl_proposal_id" not in record:
+            continue
+        recorded = record.get("tl_proposal_id")
+        if recorded is None:
+            continue  # null is how an unproposed cycle says so
+        if not isinstance(recorded, str):
+            bad.append(f"{run}: no_gate.json tl_proposal_id is not a proposal name "
+                       f"({type(recorded).__name__}: {recorded!r})")
+            continue
+        if not recorded.strip():
+            bad.append(f"{run}: no_gate.json tl_proposal_id is blank")
+            continue
+        try:
+            decision = load(artifact.parent / "proposals_decision.json")
+        except (OSError, ValueError):
+            continue
+        approved = _approved_id_of(decision)
+        if approved is None:
+            continue
+        if recorded.strip() != approved:
+            bad.append(f"{run}: no_gate.json receipt names {recorded.strip()!r} but "
+                       f"its own decision approved {approved!r}")
+    return bad
+
+
 def _accepted_signoff_unbound(cycles, entries) -> list[str]:
     """G5: the receipt on an accepted row must name that row's own proposal.
 
@@ -492,6 +571,7 @@ def main() -> int:
     bad_timed = _timed_path_contradiction(entries)
     bad_approval = _accepted_approval_unbound(cycles, entries)
     bad_tlid = _tl_proposal_unbound(entries)
+    bad_artifact_tlid = _artifact_tl_proposal_unbound(root)
 
     summary = (load(root / "benchmarks/results/dashboard/dashboard.json").get("summary") or {})
     printed = summary.get("accepted")
@@ -527,6 +607,9 @@ def main() -> int:
                         + "; ".join(bad_index)),
         (not bad_accuracy, "accuracy block is not a clean sweep: "
                            + "; ".join(bad_accuracy)),
+        (not bad_artifact_tlid, "gate artifact's approval receipt names a proposal "
+                                "its own decision file never approved: "
+                                + "; ".join(bad_artifact_tlid)),
         (not bad_tlid, "row records a tl_proposal_id that is not its own "
                        "proposal: " + "; ".join(bad_tlid)),
         (not bad_approval, "accepted row's G0_scope approval does not name its own "
