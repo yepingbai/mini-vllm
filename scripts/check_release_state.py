@@ -982,6 +982,60 @@ def _gate_artifacts_both_unbound(root) -> list[str]:
     return bad
 
 
+def _approved_scope_unbound(root) -> list[str]:
+    """The files the TL approved are among the files the round records changing.
+
+    ``proposals_decision.json`` states ``approved_scope`` -- the files the TL
+    allowed the round to touch -- and the artifact (or the row, when the
+    artifact predates the field) states ``changed_files``.  Both describe the
+    same round's work and no arm put them side by side: a round could be
+    approved for one file, edit another, and the record would read as a clean
+    single-variable round.
+
+    Measured: 35 runs state a string list for both and every approved scope file
+    appears among the changed files -- zero exceptions, so the rule costs no
+    budget.  Not judged: the far larger set of runs whose decision carries no
+    ``approved_scope`` (most of the archive writes the scope into the artifact,
+    or into prose) and runs with no verdict artifact or row to compare against.
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    for path in sorted(gates.glob("*/proposals_decision.json")):
+        run = path.parent.name
+        try:
+            decision = load(path)
+        except (OSError, ValueError):
+            continue
+        if not isinstance(decision, dict):
+            continue
+        scope = decision.get("approved_scope")
+        if not isinstance(scope, list) or not scope:
+            continue
+        if not all(isinstance(item, str) for item in scope):
+            continue
+        changed = None
+        for name in ("no_gate.json", "gate.json"):
+            artifact = path.parent / name
+            if artifact.exists():
+                record = load(artifact)
+                candidate = record.get("changed_files") if isinstance(record, dict) else None
+                if isinstance(candidate, list):
+                    changed = candidate
+                    break
+        if changed is None:
+            row = load(Path(root) / "benchmarks" / "ledger" / f"{run}.json")
+            candidate = row.get("changed_files") if isinstance(row, dict) else None
+            if isinstance(candidate, list):
+                changed = candidate
+        if changed is None:
+            continue
+        missing = [item for item in scope if item not in changed]
+        if missing:
+            bad.append(f"{run}: the TL approved scope files the round does not "
+                       f"record changing: {', '.join(missing[:4])}")
+    return bad
+
+
 GATE_PERF_BAR = 1.03
 
 
@@ -1669,6 +1723,7 @@ def main() -> int:
     bad_pass_accuracy = _artifact_pass_accuracy_unbound(root)
     bad_single_approval = _proposals_single_approval_unbound(root)
     bad_both_verdicts = _gate_artifacts_both_unbound(root)
+    bad_scope = _approved_scope_unbound(root)
 
     summary = (load(root / "benchmarks/results/dashboard/dashboard.json").get("summary") or {})
     printed = summary.get("accepted")
@@ -1723,6 +1778,8 @@ def main() -> int:
                             "not its own directory: " + "; ".join(bad_record_id)),
         (not bad_membership, "a decision names a proposal its own proposals file "
                              "never lists: " + "; ".join(bad_membership)),
+        (not bad_scope, "a round changed less than the scope it was approved for: "
+                        + "; ".join(bad_scope)),
         (not bad_both_verdicts, "a run directory holds both gate artifacts: "
                                 + "; ".join(bad_both_verdicts)),
         (not bad_single_approval, "a round's proposal file marks more than one "
