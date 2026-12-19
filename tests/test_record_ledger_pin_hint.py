@@ -250,3 +250,41 @@ def test_the_hint_is_silent_for_a_row_the_registry_calls_measured_clean(tmp_path
     assert row["status"] == "measured_clean"
     written = json.loads((tmp_path / "ledger" / "999003.json").read_text())
     assert _pin_lines(written) == []
+
+
+# --------------------------------------------------------------------------- #
+# Position: the END is only correct for a row that sorts last
+# --------------------------------------------------------------------------- #
+
+
+def _entry(run_id: str, created_at: str | None = None) -> dict:
+    entry = {
+        "run_id": run_id,
+        "kind": "gate_comparison",
+        "metrics": CV_REJECTED["metrics"],
+        "failure_reasons": CV_REJECTED["failure_reasons"],
+    }
+    if created_at is not None:
+        entry["created_at"] = created_at
+    return entry
+
+
+def test_a_backfilled_row_is_told_to_insert_where_it_sorts():
+    """``2026-11-30`` predates every member, so END would red the suite."""
+    hint = "\n".join(_pin_lines(_entry("999410", "2026-11-30T00:00:00+0800")))
+    assert 'pin: insert `    "999410",` at the START of the MEASURED_UNSTABLE literal' in hint
+    assert "at the END of the MEASURED_UNSTABLE tuple" not in hint
+    # ...and it names the member it must precede, so the edit is unambiguous
+    # even though the literal writes several members per line.
+    assert '"010008"' in hint
+
+
+def test_the_append_is_only_called_correct_when_the_order_was_proved():
+    proved = "\n".join(_pin_lines(_entry("999411", "2027-01-01T00:00:00+0800")))
+    assert "END of the MEASURED_UNSTABLE tuple" in proved
+    assert "sorts after the last member's" in proved
+    # No created_at -- the shape a hand-made comparison produces -- must not
+    # claim a position the tool could not prove.
+    unproved = "\n".join(_pin_lines(_entry("999412")))
+    assert "END of the MEASURED_UNSTABLE tuple" in unproved
+    assert "sorts after the last member's" not in unproved
