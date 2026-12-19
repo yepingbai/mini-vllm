@@ -298,7 +298,16 @@ def test_a_receiptless_schema_is_skipped_not_judged(tmp_path):
 
 
 def test_the_receiptless_population_is_still_197():
-    """Pinned so that a later rule cannot quietly start judging absence."""
+    """Pinned so that a later rule cannot quietly start judging absence.
+
+    Bounded by the ledger's own clock rather than counting the whole archive:
+    every later cycle that records a receipt-less artifact of its own would
+    otherwise move the number, and the pin would fail on the round that wrote
+    it -- which is exactly what happened on the first post-publish run of this
+    case (198 against an expected 197, this cycle's own record being the extra
+    one).  A census is a statement about a moment, so the bound is the
+    ``created_at`` of each run's ledger row.
+    """
     import collections
     gates = ROOT / "benchmarks" / "results" / "gates"
     count = 0
@@ -318,5 +327,10 @@ def test_the_receiptless_population_is_still_197():
         if any(record.get(k) is not None for k in
                ("tl_proposal_id", "tl_approval", "tl_approved", "tl_signoff")):
             continue
+        row = ROOT / "benchmarks" / "ledger" / f"{artifact.parent.name}.json"
+        if row.exists():
+            created = json.loads(row.read_text()).get("created_at") or ""
+            if created >= "2026-12-19T15:39":
+                continue  # recorded after the census, so not part of it
         count += 1
     assert count == 197
