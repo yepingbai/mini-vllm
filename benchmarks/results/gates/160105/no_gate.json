@@ -1,0 +1,39 @@
+{
+ "cycle": "160105",
+ "run_id": "160105",
+ "kind": "no_gate",
+ "branch": "bench-dev-improved-160105-agent1",
+ "base_sha": "7aca9ba4",
+ "approved_proposal": "signoffreceipt",
+ "tl_approval": "APPROVED:signoffreceipt",
+ "tl_signoff": "SIGNED:160105",
+ "decision": "rejected",
+ "passed": false,
+ "perf_index": 1.0,
+ "b8_basis": "not measured this cycle. One reader and seven cases changed; no engine file, no gate file, no golden case, so there is nothing to time.",
+ "one_variable": "the artifact tl_signoff receipt is read: 350 SIGNED:<x> values bind against two anchors (own run id 299, approved proposal 45), 6 foreign run ids grandfathered by value, 0 new reds",
+ "reason": "tooling, zero tok/s, and coverage by construction. tl_signoff is the last named receipt on the artifact side: 151303 bound tl_approval on gate.json and 153702 measured the receipt-less population, but both left 'a signoff is not an approval id' as the reason the field stayed shut. It is not an approval id -- it names a run, not a proposal -- and that is exactly why it needed its own anchor instead of the approval one: 299 of 350 name the run they sit in, 45 name the proposal the decision approved, and 6 name a neighbouring cycle's run.",
+ "failure_reasons": [
+  "no perf claim: this round changes a verifier and its cases only"
+ ],
+ "changed_files": [
+  "scripts/check_release_state.py",
+  "tests/test_check_release_state_artifact_approval_binding.py",
+  "benchmarks/ledger/160105.json",
+  "benchmarks/results/gates/160105/proposals.json",
+  "benchmarks/results/gates/160105/proposals_decision.json",
+  "benchmarks/results/gates/160105/no_gate.json",
+  "benchmarks/results/gates/160105/pytest.json",
+  "docs/CYCLE_RUNBOOK.md"
+ ],
+ "timed_path_untouched": true,
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/160105/pytest.json",
+  "command": "python -m pytest -q $(cat /tmp/scope160105.txt)",
+  "passed": 538,
+  "failed": 0,
+  "errors": 0,
+  "skipped": 0,
+  "baseline": 531
+ }
+}

@@ -1,0 +1,74 @@
+{
+ "schema_version": 1,
+ "run_id": "160105",
+ "created_at": "2026-12-19T16:08:58+0800",
+ "branch": "bench-dev-improved-160105-agent1",
+ "proposal_id": "signoffreceipt",
+ "agent": "agent1",
+ "tl_approval": "APPROVED:signoffreceipt",
+ "tl_signoff": "APPROVED",
+ "decision": "rejected",
+ "reason": "tooling, zero tok/s. tl_signoff is the last named receipt on the artifact side: 350 gate artifacts carry SIGNED:<x> and no arm opened it. x names the run it sits in 299 times, its decision's approved proposal 45 times, and a foreign run id 6 times -- the same six rows whose approval receipt was copied, so the signoff is a second witness to one defect, not six new ones.",
+ "notes": "tooling round, no gate. 151303 bound tl_approval on gate.json and 153702 measured the receipt-less population, but both left the same line: '200739 stores SIGNED:<proposal> in gate.json's tl_approval, still unread because a signoff is not an approval id'. The answer is that a signoff is not an approval id because it names a *run*, not a proposal -- and the field's real population is 350 no_gate artifacts, not one gate.json: x is the artifact's own run id 299 times, its decision's approved proposal 45 times, and a foreign run id 6 times. Those six are 171700/175249/181154 (SIGNED:165452) and 232002-r4/233311/234002-r2 (SIGNED:231003), i.e. exactly the six rows whose approval receipt was already known to be copied, so the signoff is a second witness to one defect rather than six new ones; they are grandfathered by value in ARTIFACT_SIGNOFF_GRANDFATHERED. Seven pins. Construction fd4e68c1 at 16:02:27 inside the box (start 16:01:05, T+6 16:07:05). Deferred by name: the same slot also holds 31 bare APPROVED and 84 bare REJECTED signoffs against the record's own decision field (plus one blank, one 'agent1 (TL)'), and proposals_decision.json carries its own unread tl_approval on 78 rows (only 080544 anomalies, APPROVED:c7docs with approved null).",
+ "kind": "no_gate",
+ "config": null,
+ "provenance": null,
+ "rounds": null,
+ "model": {
+  "path": null,
+  "sha256": null
+ },
+ "gate_artifact": "benchmarks/results/gates/160105/no_gate.json",
+ "perf_index": 1.0,
+ "candidate": null,
+ "baseline": null,
+ "metrics": null,
+ "accuracy": {
+  "passed": null,
+  "exact": null,
+  "total": null,
+  "token_agreement": null,
+  "mode": null,
+  "git_commit": null,
+  "model_sha256": null,
+  "golden_sha256": null,
+  "invalid_token_ids": null
+ },
+ "failure_reasons": [
+  "no_perf_claim_tooling_round"
+ ],
+ "gates": {
+  "G0_scope": true,
+  "G1_tests": true,
+  "G2_accuracy": false,
+  "G3_performance": false,
+  "G4_reproducibility": null,
+  "G5_review": false,
+  "G6_merge": false
+ },
+ "main_touched": false,
+ "gate_duration_s": null,
+ "cycle": "160105",
+ "base_sha": "7aca9ba4",
+ "changed_files": [
+  "scripts/check_release_state.py",
+  "tests/test_check_release_state_artifact_approval_binding.py",
+  "benchmarks/ledger/160105.json",
+  "benchmarks/results/gates/160105/proposals.json",
+  "benchmarks/results/gates/160105/proposals_decision.json",
+  "benchmarks/results/gates/160105/no_gate.json",
+  "benchmarks/results/gates/160105/pytest.json",
+  "docs/CYCLE_RUNBOOK.md"
+ ],
+ "timed_path_untouched": true,
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/160105/pytest.json",
+  "command": "python -m pytest -q <39 files>",
+  "passed": 538,
+  "failed": 0,
+  "errors": 0,
+  "skipped": 0,
+  "baseline": 531
+ },
+ "one_variable": "the artifact tl_signoff receipt is read: 350 SIGNED:<x> values bind against two anchors (own run id 299, its decision's approved proposal 45), the 6 foreign run ids are grandfathered by value, 0 new reds"
+}

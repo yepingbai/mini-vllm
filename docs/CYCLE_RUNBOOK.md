@@ -51213,3 +51213,44 @@ problems: []。施工 `dffca69b` 于 15:39:19（起 15:37:02，T+6 15:43:02，�
 教训记在这里而不是只留在 commit 里：**任何「截至目前的计数」断言，都必须用时间/账本行来界定，不能用目录遍历的
 全量结果**——否则它会恰好在写它的那一轮红，而发布后的第一次全量跑才会发现。本轮因此多花了一次 4 分钟的全量跑。
 
+
+## 7.553 Cycle 160105 (tooling): signoff 不是 approval id，是因为它数的是「轮」不是「提案」
+
+§7.551 和 §7.552 连着两轮把同一句话按名字留下：`200739` 把 `SIGNED:<proposal>` 存在 `gate.json` 的 `tl_approval` 里，
+仍然没有被读——「signoff 不是 approval id」。这一轮去读它，发现这句话既对又不够：对，因为 signoff 从来不指名提案；
+不够，因为它的真实人群根本不在那一个 accepted artifact 上。
+
+普查四个凭据面之后，`tl_signoff` 的形状是：**350 个** gate artifact 带 `SIGNED:<x>`，**全部**在 `no_gate.json` 里，
+`gate.json` 一个都没有。而 x 有三种：
+
+- **299** 次是这个 artifact 自己的 run id（`SIGNED:101010` 躺在 `gates/101010/` 里）；
+- **45** 次是它自己决定文件里 approved 的那个提案 id；
+- **6** 次是**邻轮的 run id**：`171700`/`175249`/`181154` 写 `SIGNED:165452`，`232002-r4`/`233311`/`234002-r2`
+  写 `SIGNED:231003`。
+
+那 6 个正是 `ARTIFACT_APPROVAL_GRANDFATHERED` 里已经按值大赦过的六行——它们的 approval 凭据是从邻轮抄来的，
+signoff 抄的是同一个邻轮的 run id。所以这不是六个新缺陷，而是**同一个缺陷的第二个目击者**：一条记录被整体复制，
+两个凭据字段同时指错，而过去只读其中一个，于是证据链断在半边。
+
+规则因此不能借用 approval 的锚：signoff 有两个合法锚（自己的 run id，或自己决定文件 approved 的提案），
+两者都不是就红的。落地方式是最小改动——读数收集与 approval 那侧并列，锚点判定放在决定文件解析之后，
+六个历史值进 `ARTIFACT_SIGNOFF_GRANDFATHERED`（同样**钉值不钉轮**：同一行里写别的外来 run id 仍然会红）。
+关掉大赦跑一遍，正好红 6；开着跑，绑 350、红 0。七条用例钉住：自己 run 绿、自己提案绿、外来 run 红、
+无 approval 凭据的记录也照读、裸 `SIGNED` 不算凭据、非 SIGNED 前缀不动、六个历史值按值豁免且钉在各自的轮上。
+
+**计数。** 538 passed / 0 failed（基线 531，+7），`check_evidence` ERRORS: 0（WARNINGS 651），
+`check_release_state --ref HEAD` problems: []。施工 `fd4e68c1` 于 16:02:27（起 16:01:05，T+6 16:07:05，盒内）。
+按名字留下两件：同一个槽位还有 31 个裸 `APPROVED`、84 个裸 `REJECTED` 的 signoff（外加 1 个空、1 个 `agent1 (TL)`），
+它们与本记录自己的 `decision` 字段是否允许矛盾，是另一个变量；以及 `proposals_decision.json` 自己带的 `tl_approval`
+有 78 行，没有任何读法与旁边的 `approved.id` 对照（唯一异常 `080544`：`APPROVED:c7docs` 而 `approved` 为 null）。
+
+### 7.553.1 勘误：本轮第一次全量跑被自己的半成品 artifact 判红
+
+第一次 `pytest` 红了 `test_the_real_archive_still_passes_by_default_discovery`：`bad == []` 但 `ce.main()` 返回 1。
+不是规则错，是本轮**先写 `no_gate.json`、后跑全量**——那个目录当时缺 `pytest.json`，也没有
+`changed_files`/`timed_path_untouched`/`test_suite`，于是 A3/A5/A7 四条臂对着一个半成品纪录开了 4 个 ERROR。
+而这条用例扫描的就是真实归档，等于本轮自己还没写完就把自己的验收判红。
+
+教训：**artifact 必须在第一次全量跑之前就是完整的**，尤其当 scope 里含 `test_check_evidence_scan_scope.py`
+这种「扫真实归档」的模块。正确顺序是先补齐 `no_gate.json` 的四个必填面并写出 `pytest.json` 的预期读数，再跑全量，
+最后用真实读数回填。本轮因此多花了一次 4 分钟的全量跑（16:07→16:11）。
