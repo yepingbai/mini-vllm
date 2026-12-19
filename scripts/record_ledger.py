@@ -898,7 +898,16 @@ def main() -> None:
     unbound = accuracy_identity_mismatches(comparison)
     if unbound:  # surface the contradiction as a reason, so the row records why
         comparison["failure_reasons"] = list(comparison.get("failure_reasons") or []) + unbound
-    accuracy = comparison.get("accuracy") or {}
+    # A truthy non-mapping (``"12/12 exact"``, a list, a number) survives
+    # ``or {}`` and then dies on the ``accuracy.get(...)`` calls below with a
+    # bare AttributeError that names neither the flag nor the field.  This is
+    # the writer half of the rule the report readers already follow
+    # (make_dashboard/make_trend/gate_registry, CYCLE_RUNBOOK 7.539-7.540): a
+    # field whose shape is not a mapping carries nothing.  ``accuracy_gate``
+    # (:337) and ``accuracy_identity_mismatches`` (:224) already read it this
+    # way, so the row literal was the one place that disagreed with them.
+    accuracy = comparison.get("accuracy")
+    accuracy = accuracy if isinstance(accuracy, dict) else {}
     perf_ok = comparison.get("passed") is True
     accuracy_ok = accuracy_gate(comparison)
     accepted = args.decision == "accepted"

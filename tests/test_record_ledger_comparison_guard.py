@@ -141,3 +141,92 @@ def test_cli_reports_the_refusal_as_one_line(tmp_path):
     assert lines[0].startswith("error: cannot read comparison ")
     assert str(broken.resolve()) in lines[0]
     assert result.stdout == ""
+
+
+# --------------------------------------------------------------------------- #
+# The writer half of the row-shape rule (CYCLE_RUNBOOK 7.539-7.540)
+#
+# The report readers type-test a hand-authorable field before dereferencing it.
+# The recorder had one place that did not: ``accuracy = comparison.get("accuracy")
+# or {}`` survived a truthy non-mapping (``"12/12 exact"``, a list, a number) and
+# then died on ``accuracy.get("passed")`` with a 16-line AttributeError naming
+# neither ``--comparison`` nor ``accuracy``.  ``accuracy_gate`` (:337) and
+# ``accuracy_identity_mismatches`` (:224) already read the field the guarded way,
+# so the row literal was the one site disagreeing with them.
+#
+# Same claim as the reader rule, same trigger (a hand-editable comparison), same
+# idiom, no verdict or number changed for a well-formed payload.  Measured:
+# three real archived comparisons produce byte-identical rows before and after.
+# --------------------------------------------------------------------------- #
+
+_TRUTHY_NON_MAPPING = ["12/12 exact", ["12/12 exact"], 12, True]
+
+
+def _record_cli(tmp_path, payload):
+    """Run the real CLI against ``payload`` and return (result, row-or-None)."""
+    comparison = tmp_path / "comparison.json"
+    comparison.write_text(json.dumps(payload), encoding="utf-8")
+    out_dir = tmp_path / "ledger"
+    out_dir.mkdir(exist_ok=True)
+    result = subprocess.run(
+        [
+            sys.executable,
+            str(RECORD),
+            "--comparison", str(comparison),
+            "--out-dir", str(out_dir),
+            "--run-id", "999001",
+            "--branch", "bench-dev-improved-999001-agent1",
+            "--decision", "rejected",
+            "--reason", "shape",
+        ],
+        cwd=str(ROOT), capture_output=True, text=True,
+    )
+    row_path = out_dir / "999001.json"
+    row = json.loads(row_path.read_text(encoding="utf-8")) if row_path.exists() else None
+    return result, row
+
+
+@pytest.mark.parametrize("bad", _TRUTHY_NON_MAPPING)
+def test_a_truthy_non_mapping_accuracy_does_not_kill_the_recorder(tmp_path, bad):
+    """The row must still be written, with no accuracy verdict claimed.
+
+    ``accuracy_gate`` already refuses a non-mapping (``:337``), so the recorder's
+    only correct reading is "no verdict": the row keeps the fact that something
+    was recorded and says nothing it cannot back.
+    """
+    result, row = _record_cli(
+        tmp_path, {"kind": "gate_comparison", "passed": True, "accuracy": bad}
+    )
+
+    assert result.returncode == 0, result.stderr[-800:]
+    assert "Traceback" not in result.stderr
+    assert row is not None, "the recorder wrote no row"
+    assert row["accuracy"] == dict.fromkeys(
+        ["passed", "exact", "total", "token_agreement", "mode", "git_commit",
+         "model_sha256", "golden_sha256", "invalid_token_ids"], None
+    ), f"accuracy={bad!r} was recorded as a verdict: {row['accuracy']}"
+    assert row["gates"]["G2_accuracy"] is False
+
+
+def test_a_falsy_accuracy_still_writes_a_null_block(tmp_path):
+    """The shapes ``or {}`` already covered must keep working (no regression)."""
+    result, row = _record_cli(
+        tmp_path, {"kind": "gate_comparison", "passed": True, "accuracy": None}
+    )
+    assert result.returncode == 0, result.stderr[-800:]
+    assert row["accuracy"]["passed"] is None
+    assert row["gates"]["G2_accuracy"] is False
+
+
+def test_a_mapping_accuracy_is_recorded_unchanged(tmp_path):
+    """The real shape must be untouched -- the guard is a type test, not a drop."""
+    accuracy = {"passed": True, "exact": 12, "total": 12, "mode": "exact",
+                "git_commit": "a" * 40, "model_sha256": "b" * 64,
+                "golden_sha256": "c" * 64, "token_agreement": 1.0,
+                "invalid_token_ids": []}
+    result, row = _record_cli(
+        tmp_path, {"kind": "gate_comparison", "passed": True, "accuracy": accuracy}
+    )
+    assert result.returncode == 0, result.stderr[-800:]
+    assert row["accuracy"] == accuracy
+    assert row["gates"]["G2_accuracy"] is True
