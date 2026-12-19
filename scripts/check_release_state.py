@@ -1850,6 +1850,71 @@ def _metric_spread_unbound(root) -> list[str]:
                                f"spread {recomputed}")
     return bad
 
+def _perf_index_ratios_unbound(root) -> list[str]:
+    """The headline perf_index must follow from the case ratios beside it.
+
+    ``perf_index`` is the geometric mean of the three case ratios, and the ratios
+    are recoverable from the ``metrics`` block stored in the same row: each case
+    records ``primary_tok_s`` for baseline and candidate.  The arms that read the
+    number compare it with other copies of itself -- the artifact's, the version
+    manifest's -- so a row whose three cases improved by 1% and whose headline
+    says 1.03 is consistent with every other field of the record, because the
+    headline is the only place the geometric mean is written down.
+
+    The recomputation is not exact: the headline is taken from the run set before
+    the per-case values are rounded into the block, so the two differ in the fifth
+    decimal.  1e-3 relative is far below one round's movement and far above that
+    rounding.
+
+    Measured: 93 rows carry both a numeric perf_index and all three cases with
+    both sides, and all 93 agree with the recomputation to within 2.3e-4 relative
+    (largest: 022341, 0.9949690380123227 against 0.9951888405735099).
+
+    Not judged: a row without a numeric perf_index (a tooling round has none), a
+    row missing a case or a side, and a non-positive throughput.
+    """
+    bad: list[str] = []
+    ledger = Path(root) / "benchmarks" / "ledger"
+    if not ledger.is_dir():
+        return bad
+    for path in sorted(ledger.glob("*.json")):
+        row = load(path)
+        if not isinstance(row, dict):
+            continue
+        published = row.get("perf_index")
+        if not isinstance(published, (int, float)) or isinstance(published, bool):
+            continue
+        metrics = row.get("metrics")
+        if not isinstance(metrics, dict):
+            continue
+        ratios: list[float] = []
+        incomplete = False
+        for case in ("decode_b1", "decode_b8", "prefill_512"):
+            block = metrics.get(case)
+            if not isinstance(block, dict):
+                incomplete = True
+                break
+            pair: list[float] = []
+            for side in ("baseline", "candidate"):
+                stat = block.get(side)
+                value = stat.get("primary_tok_s") if isinstance(stat, dict) else None
+                if (not isinstance(value, (int, float)) or isinstance(value, bool)
+                        or value <= 0):
+                    incomplete = True
+                    break
+                pair.append(float(value))
+            if incomplete:
+                break
+            ratios.append(pair[1] / pair[0])
+        if incomplete or len(ratios) != 3 or published <= 0:
+            continue
+        recomputed = math.prod(ratios) ** (1.0 / 3.0)
+        if abs(recomputed / published - 1.0) > 1e-3:
+            bad.append(f"{path.stem}: perf_index {published} does not follow from "
+                       f"case ratios that give {recomputed}")
+    return bad
+
+
 def _accuracy_gate_claim_unbound(root) -> list[str]:
     """A row that ticks the accuracy gate must carry a full accuracy block.
 
@@ -3247,6 +3312,7 @@ def main() -> int:
     bad_gate_value = _gate_tick_value_unbound(root)
     bad_runbook_commit = _runbook_commit_touch_unbound(root)
     bad_metric_spread = _metric_spread_unbound(root)
+    bad_perf_ratios = _perf_index_ratios_unbound(root)
 
     summary = (load(root / "benchmarks/results/dashboard/dashboard.json").get("summary") or {})
     printed = summary.get("accepted")
@@ -3360,6 +3426,8 @@ def main() -> int:
                                  "touch its round's files: " + "; ".join(bad_runbook_commit)),
         (not bad_metric_spread, "a metrics block's count or cv does not follow from "
                                 "the values it lists: " + "; ".join(bad_metric_spread)),
+        (not bad_perf_ratios, "a headline perf_index does not follow from the "
+                               "case ratios beside it: " + "; ".join(bad_perf_ratios)),
         (not bad_proposal_ids, "a proposal file repeats an id: "
                                + "; ".join(bad_proposal_ids)),
         (not bad_scope, "a round changed less than the scope it was approved for: "
