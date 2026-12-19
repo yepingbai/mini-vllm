@@ -51644,3 +51644,24 @@ artifact 在 `test_suite` 里报了四个数（`passed`/`failed`/`errors`/`skipp
 
 **计数。** 728 passed / 0 failed（基线 714，+14），`check_evidence` ERRORS: 0，
 `check_release_state --ref HEAD` problems: []。施工 `5a1f5abc` 于 19:12:58（起 19:12:29，T+6 19:18:29，盒内）。
+
+## 7.571 Cycle 192425 (tooling): 一轮只批准一个提案
+
+`proposals.json` 是只读 lane 的提案第一次变成记录的地方，也是 TL 第一次写下裁决的地方：协议是一轮批准
+一个提案、只动一个变量。但没有任何一条臂**数过**那份文件里的 `approved` 标记——裁决读者比的是 id，
+不是「有几个被叫 approved」。于是一轮可以把两个 lane 都标成批准、只落地其中一个，而两者都读作已接受的工作。
+
+**只数标记：`status == "approved"` 的条目多于一个就判红。** 63 份提案文件给条目带了 `status`，其中 62 份
+恰好标一个 approved（一份一个都没有），没有一份标两个——档案今天与规则一致，规则不花预算。
+
+不判：**242 份提案文件的条目没有 `status`**（散文 schema，一条提案是一句话而不是一条记录）；**本体是
+裸数组或没有 `proposals` 列表的**（更老的形状，`load` 把非对象文档读成 `{}`，所以数组文件根本到不了这条
+臂）；**`status` 不是字符串的**。缺与错是两件事。
+
+**反例记录。** 否掉三个变体：要求每份文件恰好一个 approved（有一份是零——那是没落地工作的一轮；242 份
+散文根本没有这个字段）、把 `status` 限成观察到的十个词（deferred/declined/refuted/recorded/dropped/
+read_only/no_proposal/needs_design/rejected/approved——那是词表规则，会红掉下一个换了说法但完全合规的
+lane）、要求 approved 条目必须带 scope（多数档案的 scope 写在裁决文件里，老条目一个都不带）。
+
+**计数。** 741 passed / 0 failed（基线 728，+13），`check_evidence` ERRORS: 0，
+`check_release_state --ref HEAD` problems: []。施工 `091ccaf5` 于 19:25:12（起 19:24:25，T+6 19:30:25，盒内）。
