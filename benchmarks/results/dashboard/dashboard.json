@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-19T07:45:22+0800",
+ "generated_at": "2026-12-19T08:03:40+0800",
  "git": {
-  "branch": "bench-dev-improved-073020-agent1",
-  "head_sha": "661900b9",
-  "head_subject": "release: cycle 073020 no_gate -- the 0.199 was the box not the rule (CV tracks loadavg at r=0.842; clears 34/34 quiet vs 4/20 busy); cv-scope is not free; decode step closed at this granularity; 12 errata to 7.525"
+  "branch": "bench-dev-improved-075232-agent1",
+  "head_sha": "19d86556",
+  "head_subject": "cycle 075232: A/A calibration draw on a quiet box (start loadavg 0.68) -- the CV veto fires anyway; retract 7.526.1's load-meter reading"
  },
  "summary": {
-  "cycles": 1357,
+  "cycles": 1358,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 1.0995477010754384,
@@ -16301,6 +16301,18 @@
    "b1": null,
    "b8": null,
    "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 1358,
+   "run_id": "075232",
+   "created_at": "2026-12-19T08:03:13+0800",
+   "decision": "rejected",
+   "perf_index": 1.0099074660321634,
+   "cumulative": 2.8371683108159402,
+   "b1": 17.30156348211848,
+   "b8": 82.73363737312732,
+   "prefill_ms": 898.3837626874447,
    "perf_ok": false
   }
  ],
