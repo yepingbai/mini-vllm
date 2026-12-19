@@ -3107,6 +3107,77 @@ def _live_cycles_entry_unbound(root) -> list[str]:
     return bad
 
 
+def _ledger_index_run_list_unbound(root) -> list[str]:
+    """The run index the live page pages through must be the archive's own order.
+
+    ``benchmarks/results/dashboard/ledger-index.json`` is the list of runs the
+    dashboard walks: its ``runs`` array, its ``count``, its ``gate`` bar and the
+    ``generated_at`` stamp it was built at.  No arm reads it, so the page can
+    page through a list that drops a round, repeats one, sits in the wrong
+    order, or was built at a different instant than the cycle data beside it.
+    """
+    path = root / "benchmarks/results/dashboard/ledger-index.json"
+    if not path.exists():
+        return []
+    try:
+        index = json.loads(path.read_text())
+    except (OSError, ValueError) as exc:
+        return [f"ledger-index.json is unreadable: {exc}"]
+    if not isinstance(index, dict):
+        return ["ledger-index.json is not an object"]
+    runs = index.get("runs")
+    if not isinstance(runs, list) or not all(isinstance(r, str) for r in runs):
+        return ["ledger-index.json carries no runs list"]
+    rows = {}
+    for item in sorted((root / "benchmarks/ledger").glob("*.json")):
+        try:
+            row = json.loads(item.read_text())
+        except (OSError, ValueError):
+            continue
+        if isinstance(row, dict):
+            rows[str(row.get("run_id") or item.stem)] = row
+    bad = []
+    if index.get("count") != len(runs):
+        bad.append(f"the index counts {index.get('count')!r} runs over the {len(runs)} "
+                   f"it lists")
+    if len(runs) != len(rows):
+        bad.append(f"the index lists {len(runs)} runs over the archive's {len(rows)}")
+    seen = set()
+    for run_id in runs:
+        if run_id in seen:
+            bad.append(f"{run_id}: the index lists the round twice")
+        seen.add(run_id)
+    for run_id in sorted(set(rows) - seen):
+        bad.append(f"{run_id}: a ledger row the index does not list")
+    for run_id in sorted(seen - set(rows)):
+        bad.append(f"{run_id}: the index lists a run the archive does not hold")
+    previous = None
+    for run_id in runs:
+        row = rows.get(run_id)
+        created = (row or {}).get("created_at")
+        if not isinstance(created, str):
+            continue
+        if isinstance(previous, tuple) and created < previous[1]:
+            bad.append(f"{run_id}: the index lists the round before {previous[0]}, "
+                       f"which the archive dates later")
+        previous = (run_id, created)
+    live = root / "benchmarks/results/dashboard/live-cycles-data.js"
+    if live.exists():
+        try:
+            text = live.read_text()
+            payload = json.loads(text[text.find("{"):text.rfind("}") + 1])
+        except (OSError, ValueError):
+            payload = None
+        if isinstance(payload, dict):
+            if index.get("gate") != payload.get("gate"):
+                bad.append(f"the index carries the gate bar {index.get('gate')!r} over the "
+                           f"cycle data's {payload.get('gate')!r}")
+            if index.get("generated_at") != payload.get("built_at"):
+                bad.append(f"the index is stamped {index.get('generated_at')!r} over the "
+                           f"cycle data's {payload.get('built_at')!r}")
+    return bad
+
+
 def _accuracy_gate_claim_unbound(root) -> list[str]:
     """A row that ticks the accuracy gate must carry a full accuracy block.
 
@@ -4518,6 +4589,7 @@ def main() -> int:
     bad_version_readme = _version_readme_unbound(root)
     bad_gate_registry = _gate_registry_tally_unbound(root)
     bad_live_cycles = _live_cycles_entry_unbound(root)
+    bad_ledger_index = _ledger_index_run_list_unbound(root)
 
     summary = (load(root / "benchmarks/results/dashboard/dashboard.json").get("summary") or {})
     printed = summary.get("accepted")
@@ -4659,6 +4731,8 @@ def main() -> int:
                                 "lists: " + "; ".join(bad_gate_registry)),
         (not bad_live_cycles, "the dashboard's live data is not the ledger row it plots: "
                                + "; ".join(bad_live_cycles)),
+        (not bad_ledger_index, "the run index does not list the archive's rows in its "
+                                "own order: " + "; ".join(bad_ledger_index)),
         (not bad_proposal_ids, "a proposal file repeats an id: "
                                + "; ".join(bad_proposal_ids)),
         (not bad_scope, "a round changed less than the scope it was approved for: "
