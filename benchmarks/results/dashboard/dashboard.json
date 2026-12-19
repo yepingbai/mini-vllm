@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-19T12:16:25+0800",
+ "generated_at": "2026-12-19T12:35:18+0800",
  "git": {
-  "branch": "bench-dev-improved-120302-agent1",
-  "head_sha": "baaed6fd",
-  "head_subject": "bench(120302): tooling round, no gate -- the recorder reads a non-mapping accuracy as no verdict"
+  "branch": "bench-dev-improved-122547-agent1",
+  "head_sha": "af37ff43",
+  "head_subject": "bench(122547): tooling round, no gate -- an unreadable failure_reasons cannot certify a gate"
  },
  "summary": {
-  "cycles": 1372,
+  "cycles": 1373,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 1.0995477010754384,
@@ -16475,6 +16475,18 @@
    "n": 1372,
    "run_id": "120302",
    "created_at": "2026-12-19T12:16:07+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 1373,
+   "run_id": "122547",
+   "created_at": "2026-12-19T12:35:04+0800",
    "decision": "rejected",
    "perf_index": 1.0,
    "cumulative": 2.8371683108159402,

@@ -10,5 +10,13 @@
  "scope_note": "The same 30 files 120302 used: every test module under tests/ that mentions record_ledger, minus tests/test_check_evidence_ledger.py (archive-wide, ~741 s, blows the box -- 112534's lesson). Chosen once and reused, so the two rounds' numbers are comparable.",
  "baseline_note": "404 - 14 new cases = 390, which is exactly 120302's total: the shape file grew 18 -> 32.",
  "new_tests_count": 14,
- "timing_note": "Measured on the construction tree (05451d98) BEFORE this directory's records were written. Re-running the same command with the 122547 row present but before prelease_publish gives the usual mid-cycle failures in the archive-facing cases; that is the normal state, and the same command was verified green again after the publish commit."
+ "timing_note": "Measured on the construction tree (05451d98) BEFORE this directory's records were written. Re-running the same command with the 122547 row present but before prelease_publish gives the usual mid-cycle failures in the archive-facing cases; that is the normal state, and the same command was verified green again after the publish commit.",
+ "published": {
+  "final_head": "af37ff43ea502509283824260595eee8b82ad987",
+  "final_tree": "f0bce849817fae96bbda7247b2415ebf4bf59cf4",
+  "refs_containing": [
+   "refs/heads/bench-dev-improved-122547-agent1"
+  ],
+  "contract": "run-tree-sha/1"
+ }
 }
