@@ -627,6 +627,66 @@ def _decision_self_receipt_unbound(root) -> list[str]:
     return bad
 
 
+def _artifact_verdict_unbound(root, entries) -> list[str]:
+    """The artifact's own verdict must agree with the verdict published beside it.
+
+    ``gates/<run>/no_gate.json`` and ``gate.json`` each carry a ``decision``, and
+    the ledger row for the same run carries another.  No reader compared the two:
+    the artifact arms read the receipt half of the file, the ledger arms read the
+    row, and nothing put the two verdicts side by side.  They are not the same
+    vocabulary -- the artifact says whether the gate passed, the row says how the
+    cycle ended (``accepted``/``rejected``/``timeout``/``inconclusive``/
+    ``skipped``) -- but they overlap in the only two places where a disagreement
+    would mean the record contradicts itself:
+
+    - an artifact that says ``passed`` for a run whose row is not ``accepted``;
+    - an artifact whose verdict is ``rejected`` for a run whose row is
+      ``accepted`` (the two ``passed`` artifacts, 000402 and 000703, both sit
+      beside an accepted row).
+
+    The rest of the cross-tab is a vocabulary difference, not a defect, and it is
+    measured rather than assumed: 33 artifacts say ``rejected`` beside a row that
+    says ``timeout`` and 3 beside ``inconclusive``, because a timed-out cycle's
+    gate did reject -- the words answer different questions.  Sixteen artifacts
+    append prose to the verdict (``rejected (gate-inert tooling landing, no gate
+    burned)``), so the head word is what is read, and the suffix is left as the
+    author's note.  Fourteen carry no decision at all and are not judged, nor are
+    artifacts with no row (the row is where a published verdict lives).
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    for artifact in sorted(list(gates.glob("*/no_gate.json")) + list(gates.glob("*/gate.json"))):
+        run = artifact.parent.name
+        row = entries.get(run)
+        if not isinstance(row, dict):
+            continue
+        try:
+            record = load(artifact)
+        except (OSError, ValueError):
+            continue
+        if not isinstance(record, dict):
+            continue
+        verdict = record.get("decision")
+        if verdict is None:
+            continue
+        if not isinstance(verdict, str):
+            bad.append(f"{run}: artifact decision is not a string "
+                       f"({type(verdict).__name__}: {_text(verdict)})")
+            continue
+        head = verdict.strip().split(" ")[0].strip("(),;:")
+        decision = row.get("decision")
+        if head == "passed" and decision != "accepted":
+            bad.append(f"{run}: artifact says passed but its ledger row says "
+                       f"{decision!r}")
+        elif head == "rejected" and decision == "accepted":
+            bad.append(f"{run}: artifact says rejected but its ledger row says "
+                       f"accepted")
+        elif head not in ("passed", "rejected"):
+            bad.append(f"{run}: artifact decision {verdict!r} is neither passed "
+                       f"nor rejected")
+    return bad
+
+
 GATE_ARTIFACT_GRANDFATHERED = frozenset({"124848", "130141"})
 
 
@@ -1082,6 +1142,7 @@ def main() -> int:
     bad_kind = _ledger_kind_unbound(root, entries)
     bad_approval_verb = _artifact_approval_verb_unbound(root)
     bad_gate_artifact = _gate_artifact_unbound(root, entries)
+    bad_artifact_verdict = _artifact_verdict_unbound(root, entries)
 
     summary = (load(root / "benchmarks/results/dashboard/dashboard.json").get("summary") or {})
     printed = summary.get("accepted")
@@ -1123,6 +1184,9 @@ def main() -> int:
         (not bad_decision_receipt, "decision file's own approval receipt does not "
                                    "name the proposal its approved block names: "
                                    + "; ".join(bad_decision_receipt)),
+        (not bad_artifact_verdict, "artifact verdict contradicts the ledger row "
+                                   "published beside it: "
+                                   + "; ".join(bad_artifact_verdict)),
         (not bad_gate_artifact, "ledger row's gate_artifact pointer does not "
                                  "resolve: " + "; ".join(bad_gate_artifact)),
         (not bad_approval_verb, "artifact's tl_approved boolean contradicts the "
