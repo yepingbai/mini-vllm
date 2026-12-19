@@ -925,8 +925,22 @@ def main() -> None:
     # compared on, or the two fields can disagree again.
     args.branch = args.branch.strip()
     unbound = accuracy_identity_mismatches(comparison)
+    # The writer half of the reason-shape rule the two readers already follow
+    # (:160, :370 fail closed on failure_reason_list's None).  `list(x) + unbound`
+    # iterated whatever it was given: a bare string became fifteen one-letter
+    # reasons, a dict became its keys, an int raised a TypeError from inside the
+    # concatenation, and with no unbound the raw value was copied verbatim at
+    # :1025.  The row is append-only, so a shape no reader can read back can
+    # never be repaired once written -- refuse it here, with one legible line,
+    # against the 13 refusals this file already raises (``:913`` etc.).
+    reasons = failure_reason_list(comparison)
+    if reasons is None:
+        raise SystemExit(
+            "comparison.failure_reasons must be a list of strings, not "
+            f"{type(comparison.get('failure_reasons')).__name__}: "
+            f"{comparison.get('failure_reasons')!r}")
     if unbound:  # surface the contradiction as a reason, so the row records why
-        comparison["failure_reasons"] = list(comparison.get("failure_reasons") or []) + unbound
+        comparison["failure_reasons"] = list(reasons) + unbound
     # A truthy non-mapping (``"12/12 exact"``, a list, a number) survives
     # ``or {}`` and then dies on the ``accuracy.get(...)`` calls below with a
     # bare AttributeError that names neither the flag nor the field.  This is

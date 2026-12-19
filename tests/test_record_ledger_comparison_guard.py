@@ -315,12 +315,62 @@ def test_a_non_string_inside_the_list_is_skipped_as_before():
     assert record_ledger.reproducibility(payload) is True
 
 
-def test_the_cli_records_a_bare_string_as_g2_false(tmp_path):
-    """End to end: no traceback, a row, and no green square claimed."""
-    result, row = _record_cli(
-        tmp_path, _clean_gate_comparison(failure_reasons="accuracy_failed")
-    )
+# --------------------------------------------------------------------------- #
+# The same rule at the writer: the row may not record a shape the readers
+# cannot read back
+#
+# ``:929`` extended ``comparison["failure_reasons"]`` with ``list(x) + unbound``.
+# Measured on 790ca485, with ``unbound`` non-empty (the only path that rewrites):
+# a bare string became **sixteen** entries, fifteen of them single characters; a
+# dict became its keys with the values silently lost; an int raised
+# ``TypeError: 'int' object is not iterable`` from inside the concatenation.  With
+# ``unbound`` empty nothing rewrote the field and ``:1025`` copied the raw value
+# verbatim -- a row whose ``failure_reasons`` is the string ``"accuracy_failed"``.
+# The row is append-only, so none of those can be repaired after the fact.
+# --------------------------------------------------------------------------- #
+
+_UNBOUND_CANDIDATE = {"sha": "d" * 40, "branch": "bench-dev-improved-999001-agent1"}
+
+
+def _unbound_gate_comparison(**overrides):
+    """A payload whose accuracy block names another run, so :929 fires."""
+    payload = _clean_gate_comparison()
+    payload["candidate"] = dict(_UNBOUND_CANDIDATE)
+    payload.update(overrides)
+    return payload
+
+
+def test_the_healthy_list_is_extended_with_the_unbound_reason(tmp_path):
+    """The behaviour :929 exists for must survive the guard."""
+    payload = _unbound_gate_comparison(failure_reasons=["accuracy_failed"])
+    assert record_ledger.accuracy_identity_mismatches(payload) == ["accuracy_unbound:git_commit"]
+    result, row = _record_cli(tmp_path, payload)
     assert result.returncode == 0, result.stderr[-800:]
-    assert "Traceback" not in result.stderr
-    assert row is not None
+    assert row["failure_reasons"] == ["accuracy_failed", "accuracy_unbound:git_commit"]
     assert row["gates"]["G2_accuracy"] is False
+
+
+@pytest.mark.parametrize("shape", ["accuracy_failed", {"accuracy_failed": 1}, 12, True])
+def test_a_non_list_reasons_field_is_refused_with_one_legible_line(tmp_path, shape):
+    """Refused, not shredded and not copied: the row could never be repaired."""
+    result, row = _record_cli(tmp_path, _unbound_gate_comparison(failure_reasons=shape))
+    assert result.returncode != 0
+    assert "Traceback" not in result.stderr, result.stderr[-800:]
+    assert "failure_reasons must be a list of strings" in result.stderr
+    assert row is None, f"a row was written for {shape!r}: {row and row.get('failure_reasons')}"
+
+
+def test_a_bare_string_with_no_unbound_is_refused_too(tmp_path):
+    """Without the rewrite the raw value was copied verbatim at :1025."""
+    result, row = _record_cli(tmp_path, _clean_gate_comparison(failure_reasons="accuracy_failed"))
+    assert result.returncode != 0
+    assert "failure_reasons must be a list of strings" in result.stderr
+    assert row is None
+
+
+def test_an_absent_reasons_field_records_an_empty_list(tmp_path):
+    """17 archived rows carry no reasons; the writer must keep accepting them."""
+    result, row = _record_cli(tmp_path, _clean_gate_comparison())
+    assert result.returncode == 0, result.stderr[-800:]
+    assert row["failure_reasons"] == []
+    assert row["gates"]["G2_accuracy"] is True
