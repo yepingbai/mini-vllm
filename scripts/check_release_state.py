@@ -47,6 +47,14 @@ GATES = {"G0_scope", "G1_tests", "G2_accuracy", "G3_performance", "G4_reproducib
 # (2026-11-30T17:26:54+0800); the seven earlier accepted rows predate the
 # recorder writing the flag at all and stay grandfathered as None.
 TEST_EVIDENCE_SINCE = "2026-11-30T17:00:00"
+# The four accepted rows that predate the receipt contract: the writer's own
+# docstring names exactly these (``record_ledger.signoff_format_error``), and
+# their ``tl_signoff`` is the prose the recorder accepted at the time
+# ("APPROVED_ONE", "approved: only lever...", ...).  Grandfathering them by
+# run_id is the narrowest reading of an append-only archive: the rule binds
+# every row written after the contract, and cannot retro-fail rows the writer
+# of that era could not have written any other way.
+SIGNOFF_GRANDFATHERED = frozenset({"033005", "082254", "091641", "172002"})
 # The boundary is an instant, not a string prefix.  Compared as text, a row
 # with no ``created_at`` at all collapses to ``""`` and sorts before every
 # boundary; so does a genuine UTC spelling of an instant *after* it
@@ -153,6 +161,48 @@ def _accepted_test_evidence_unbound(cycles, entries, root: Path) -> list[str]:
             bad.append(f"{cycle['run_id']}: G1_tests=true but {label} does not report a "
                        f"green suite (verdict={verdict!r})")
     return bad
+
+
+def _accepted_signoff_unbound(cycles, entries) -> list[str]:
+    """G5: the receipt on an accepted row must name that row's own proposal.
+
+    ``G5_review`` is a boolean the row asserts about itself, and until this
+    check nothing on the release path re-derived it: this file re-derives
+    ``G1_tests`` from ``pytest.json`` and ``G2``/``G3``/``perf_index`` from the
+    row's own numbers, and ``_accepted_test_evidence_unbound`` exists because
+    "the row's own assertion is not evidence".  The same argument applies to the
+    signature, and the writer already implements the rule
+    (``record_ledger.signoff_format_error``: ``SIGNED:<this proposal_id>``); it
+    is simply never replayed by a reader, so a row whose receipt is ``"yes"``,
+    or names a sibling proposal, keeps satisfying the release gate.  Replaying
+    the writer's own function keeps one definition of the contract instead of
+    two that can drift.
+    """
+    from scripts.record_ledger import signoff_format_error  # the writer's own rule
+
+    bad: list[str] = []
+    for cycle in cycles:
+        if cycle["decision"] != "accepted":
+            continue
+        run = cycle["run_id"]
+        if run in SIGNOFF_GRANDFATHERED:
+            continue
+        row = entries.get(run) or {}
+        proposal = row.get("proposal_id")
+        proposal = proposal if isinstance(proposal, str) else ""
+        signoff = row.get("tl_signoff")
+        if not isinstance(signoff, str):
+            # ``signoff_format_error`` calls ``.strip()``; a hand-edited row can
+            # carry a number, a list or null here.  An unreadable receipt is not
+            # a signature, so report it rather than crash the diagnostic.
+            bad.append(f"{run}: G5_review receipt is not a string "
+                       f"({type(signoff).__name__}: {signoff!r})")
+            continue
+        error = signoff_format_error(signoff, proposal)
+        if error:
+            bad.append(f"{run}: {error}")
+    return bad
+
 
 def load(src: "str | Path") -> dict:
     """Parse JSON from a path or ``git show`` output; {} when unusable.
@@ -292,6 +342,7 @@ def main() -> int:
                                 f"not a clean sweep while G2_accuracy is true")
 
     bad_test_anchor = _accepted_test_evidence_unbound(cycles, entries, root)
+    bad_signoff = _accepted_signoff_unbound(cycles, entries)
 
     summary = (load(root / "benchmarks/results/dashboard/dashboard.json").get("summary") or {})
     printed = summary.get("accepted")
@@ -327,6 +378,9 @@ def main() -> int:
                         + "; ".join(bad_index)),
         (not bad_accuracy, "accuracy block is not a clean sweep: "
                            + "; ".join(bad_accuracy)),
+        (not bad_signoff, "accepted row's G5_review receipt does not name its own "
+                          "proposal (the writer's SIGNED:<proposal_id> rule): "
+                          + "; ".join(bad_signoff)),
         (_close(printed_chain, chain),
          f"cumulative chain {_text(chain)} != dashboard summary {_text(printed_chain)}"),
         (len(bundles) == accepted,
