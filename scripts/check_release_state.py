@@ -1105,6 +1105,64 @@ def _main_touched_unbound(root) -> list[str]:
     return bad
 
 
+VERSION_MANIFEST_METRIC_TOL = 1e-9
+
+
+def _version_manifest_metric_unbound(root) -> list[str]:
+    """A version snapshot must publish the number its own row published.
+
+    ``benchmarks/results/versions/vNNN/manifest.json`` is the release: it is the
+    file every later reader quotes when it says how much a release was worth.
+    The reader already holds a bundle to its slot name, to a canonically accepted
+    run, and to the re-derived cumulative chain -- but never to the row's own
+    ``perf_index``, so a snapshot could publish a headline its ledger row does
+    not support while the product it multiplies stayed correct.
+
+    Measured: 11 manifests, every one stating exactly its row's ``perf_index``
+    (equal to the last bit, not merely close).  The tolerance is 1e-9, which is
+    the float noise a re-serialised number can pick up, not a rounding licence.
+
+    Not judged: a manifest without a numeric ``perf_index``, a manifest whose
+    ``run_id`` has no row (the accepted-run rule already reports that), and a
+    row without a numeric index.  Absence is not a number.
+    """
+    bad: list[str] = []
+    versions = Path(root) / "benchmarks" / "results" / "versions"
+    ledger = Path(root) / "benchmarks" / "ledger"
+    for manifest_path in sorted(versions.glob("v*/manifest.json")):
+        try:
+            manifest = load(manifest_path)
+        except (OSError, ValueError):
+            continue
+        if not isinstance(manifest, dict):
+            continue
+        run = manifest.get("run_id")
+        if not isinstance(run, str) or not run:
+            continue
+        row_path = ledger / f"{run}.json"
+        if not row_path.exists():
+            continue
+        try:
+            row = load(row_path)
+        except (OSError, ValueError):
+            continue
+        if not isinstance(row, dict):
+            continue
+        published = manifest.get("perf_index")
+        recorded = row.get("perf_index")
+        numeric = [v for v in (published, recorded)
+                   if isinstance(v, (int, float)) and not isinstance(v, bool)]
+        if len(numeric) != 2:
+            continue
+        if abs(float(published) - float(recorded)) > VERSION_MANIFEST_METRIC_TOL:
+            bad.append(
+                f"versions/{manifest_path.parent.name}: manifest perf_index "
+                f"{float(published):.6f} != the row {run} recorded "
+                f"{float(recorded):.6f}"
+            )
+    return bad
+
+
 def _no_gate_verdict_unbound(root) -> list[str]:
     """A round that ran no gate cannot declare that something passed.
 
@@ -1945,6 +2003,7 @@ def main() -> int:
     bad_perf_arithmetic = _perf_index_arithmetic_unbound(root)
     bad_gate_perf_metric = _gate_performance_metric_unbound(root)
     bad_no_gate_verdict = _no_gate_verdict_unbound(root)
+    bad_version_metric = _version_manifest_metric_unbound(root)
 
     summary = (load(root / "benchmarks/results/dashboard/dashboard.json").get("summary") or {})
     printed = summary.get("accepted")
@@ -2007,6 +2066,8 @@ def main() -> int:
                                      "the bar: " + "; ".join(bad_gate_perf_metric)),
         (not bad_no_gate_verdict, "a no-gate artifact declares a pass: "
                                    + "; ".join(bad_no_gate_verdict)),
+        (not bad_version_metric, "a version snapshot publishes a number its row does "
+                                  "not support: " + "; ".join(bad_version_metric)),
         (not bad_proposal_ids, "a proposal file repeats an id: "
                                + "; ".join(bad_proposal_ids)),
         (not bad_scope, "a round changed less than the scope it was approved for: "
