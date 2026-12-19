@@ -699,6 +699,31 @@ def pin_members(pin_path: Path = PIN_FILE):
     return members
 
 
+#: The comparison the hint cites as the provenance of its advice.  Read from the
+#: file for the same reason the closing ``)`` is: the assertion sits *below* the
+#: tuple, so every member appended above it moves it down, and a hardcoded
+#: number rots into a citation of an unrelated line -- the exact failure mode
+#: this tool exists to avoid.
+_PIN_ASSERT = "assert unstable == list(MEASURED_UNSTABLE)"
+
+
+def pin_assert_line(pin_path: Path = PIN_FILE):
+    """1-based line of the ordered ``MEASURED_UNSTABLE`` assertion, or ``None``.
+
+    ``None`` when the file or the assertion cannot be found; the caller then
+    cites the file without a line number rather than a stale one.
+    """
+    try:
+        lines = Path(pin_path).read_text(encoding="utf-8").splitlines()
+    except OSError:
+        return None
+    return next(
+        (number for number, line in enumerate(lines, 1)
+         if line.strip().startswith(_PIN_ASSERT)),
+        None,
+    )
+
+
 def _member_created_at(run_id: str, ledger_dir: Path):
     """The member's frozen ``created_at``, or ``None`` if it cannot be read."""
     try:
@@ -772,6 +797,12 @@ def pin_hint(entry: dict, pin_path: Path = PIN_FILE):
     where = pin_close_line(pin_path)
     location = (f"{pin_path}:{where}" if where is not None
                 else f"{pin_path} (closing line not found)")
+    asserted = pin_assert_line(pin_path)
+    # Relative path on purpose: the absolute ``location`` belongs to the
+    # instruction line, and two absolute citations would make "the first
+    # ``<pin>:<line>`` token" ambiguous for a reader (or a test) parsing it.
+    citation = ("tests/test_gate_registry.py" if asserted is None
+                else f"tests/test_gate_registry.py:{asserted}")
     members, index, why = pin_position(entry, pin_path)
     if members and index < len(members):
         # A backfilled row: the registry orders by ``(created_at, run_id)``, so
@@ -821,7 +852,7 @@ def pin_hint(entry: dict, pin_path: Path = PIN_FILE):
     return [
         f"pin: {run_id} derives structural_g4=false with metrics measured: the "
         f"registry will list it as MEASURED_UNSTABLE and "
-        f"tests/test_gate_registry.py:265 compares that list, in order, to "
+        f"{citation} compares that list, in order, to "
         f"{PIN_TUPLE}",
         instruction,
     ]

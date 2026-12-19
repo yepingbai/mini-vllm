@@ -50324,3 +50324,58 @@ in `pin_hint`, not on the write path).
 it prints `append "001005", at the END ...`, and obeying it makes
 `tests/test_gate_registry.py:265` (`assert unstable == list(MEASURED_UNSTABLE)`)
 fail.  A wrong hint is a wrong edit -- the same failure class as §7.533.
+
+## 7.535 Cycle 095547 (tool supplement): the pin hint cites the assertion by number, and the number was a literal
+
+**What landed.** `scripts/record_ledger.py` now reads the line of
+`assert unstable == list(MEASURED_UNSTABLE)` out of `tests/test_gate_registry.py`
+(`pin_assert_line`, new, prints `:265` today) instead of spelling `:265` into the
+hint's first sentence.  Fourteen tests green; no timed path touched.
+
+**The defect, stated as the pair of citations it prints.** Every `pin:` hint is
+two lines: provenance ("the registry will list it as MEASURED_UNSTABLE and
+`tests/test_gate_registry.py:265` compares that list, in order") and instruction
+("append `"095547",` at the END … (`/abs/tests/test_gate_registry.py:161`,
+immediately before the closing `)`)").  The closing line was already *read* --
+`pin_close_line` exists precisely because the tuple grows and a constant "would
+rot into a hint that points at the wrong place" (its own docstring).  The
+assertion line below the tuple moves for the same reason, one line per appended
+member, and was the one number in the hint still frozen: it reads `:265` today
+and `:266` the moment one member is appended above it, while the same cycle's
+instruction line cites the tuple's closer -- `:161` today -- correctly *because*
+that one is read.  So the tool already knew the rule and applied it to one of its
+two citations.
+
+**Why the direction of the rot is worth a section.** The provenance sentence is
+the one an operator reads for *confidence*: it names the test that will go red if
+the append is wrong.  Rotting it does not corrupt an edit -- the instruction line
+is the edit, and it was correct -- it corrupts the reason to believe the edit.
+That is a milder failure than §7.532/§7.533 (which printed a wrong *position*),
+and this section claims only the milder thing.
+
+**The test is falsifiable, and that was checked by reverting.** The new
+`test_the_cited_assertion_line_is_read_not_hardcoded` builds a fake pin whose
+assertion sits at line 9 and whose closer at line 4, asserts both numbers appear,
+and asserts the not-found case cites the file with **no** line number. Putting the
+old `:265` f-string back leaves `1 failed, 13 passed`; restoring the read leaves
+`14 passed`.  Two different numbers, so no single hardcoded pair satisfies both.
+
+**Filed, not landed: `--out-dir` suppression (`t5outdir`/`u5outdir`, third
+filing).** This round finally executed the migration instead of reasoning about
+it, and the result is why it did not land: with the guard wired,
+`tests/test_record_ledger_pin_hint.py` goes **3 failed / 11 passed** -- `:123`
+(`hint == ''` where the literal is asserted), `:194` (the contradiction warning
+disappears because the guard sits above the metrics branch), `:207` (`--dry-run`
+silent).  Moving the guard *below* the metrics branch gives 2 failed / 12 passed,
+so the warning is separable but the two literal assertions are not.  Every CLI
+test in the file writes to `--out-dir tmp_path/ledger` **on purpose**, because
+that is how the hint is observed without touching the archive; suppressing the
+hint outside `benchmarks/ledger` therefore removes the only end-to-end coverage
+of the `main()` -> print path.  The honest fix is a copied-mini-repo test (lane
+`l6e2e` worked one out that seeds its own ledger and pin under `tmp_path`) plus
+the guard, which is more than the 6 minutes hold.
+
+**Timebox.** Construction committed 09:58:56 against a 10:01:47 T+6 (cycle start
+09:55:47); the ledger/publish stage still runs past it, as §7.534 recorded.  No
+gate was spent and no performance claim is made: `perf_index = 1.0`,
+`kind = no_gate`, `timed_path_untouched = true`.

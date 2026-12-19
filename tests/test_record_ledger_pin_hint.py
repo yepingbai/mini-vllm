@@ -317,3 +317,43 @@ def test_a_nested_bracket_does_not_move_the_cited_closing_line(tmp_path):
     # Grouped members are not positions this tool may name: refuse outright
     # rather than count the group's ids as two extra members.
     assert rl.pin_members(fake_pin) == []
+
+
+def test_the_cited_assertion_line_is_read_not_hardcoded(tmp_path):
+    """The provenance must cite where the assertion *is*, not where it was.
+
+    ``assert unstable == list(MEASURED_UNSTABLE)`` sits below the tuple, so every
+    appended member pushes it down; a frozen ``:265`` would cite an unrelated
+    line of the module the hint tells the operator to edit -- the same rot the
+    closing-line lookup exists to avoid.
+    """
+    fake_pin = tmp_path / "pin.py"
+    fake_pin.write_text(
+        'MEASURED_UNSTABLE = (\n'
+        '    "010008",\n'
+        '    "075232",\n'
+        ')\n'
+        '\n'
+        '\n'
+        'def test_recorded_false_entries_are_real_measured_failures(registry):\n'
+        '    unstable = [row["run_id"] for row in registry["entries"]]\n'
+        '    assert unstable == list(MEASURED_UNSTABLE)\n',
+        encoding="utf-8",
+    )
+    assert rl.pin_assert_line(fake_pin) == 9
+    entry = {"run_id": "999008", "kind": "gate_comparison",
+             "metrics": CV_REJECTED["metrics"],
+             "failure_reasons": CV_REJECTED["failure_reasons"]}
+    hint = "\n".join(_pin_lines(entry, pin_path=fake_pin))
+    assert "tests/test_gate_registry.py:9 " in hint
+    # The tuple's own closer is cited too, and on its own line -- two different
+    # numbers, so a single hardcoded pair could not satisfy both.
+    assert str(fake_pin) + ":4" in hint
+    # An unreadable/absent assertion must not be cited at all rather than be
+    # cited wrongly.
+    bare = tmp_path / "bare.py"
+    bare.write_text('MEASURED_UNSTABLE = (\n    "010008",\n)\n', encoding="utf-8")
+    assert rl.pin_assert_line(bare) is None
+    bare_hint = "\n".join(_pin_lines(entry, pin_path=bare))
+    assert "tests/test_gate_registry.py " in bare_hint
+    assert "tests/test_gate_registry.py:" not in bare_hint

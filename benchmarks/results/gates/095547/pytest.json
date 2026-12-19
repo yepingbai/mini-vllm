@@ -1,0 +1,16 @@
+{
+ "cycle": "095547",
+ "command": "python -m pytest -q -p no:cacheprovider tests/test_record_ledger_pin_hint.py tests/test_record_ledger_atomic.py tests/test_record_ledger_provenance_marker.py tests/test_ledger_g2_gate.py tests/test_gate_registry.py",
+ "passed": 76,
+ "failed": 0,
+ "raw": "76 passed in 4.69s",
+ "note": "Scoped to the change's blast radius: the pin-hint file itself, the three other record_ledger CLI/provenance suites, and the gate-registry suite whose tuple the hint cites. The neighbouring record_ledger test modules ran 14 more tests (90 passed in 4.85s) before this narrower flash: a full pytest run is ~780-800 s and does not fit the cycle.",
+ "published": {
+  "final_head": "a337096c69a920c0be42a29526943bc05b528693",
+  "final_tree": "3f73cc28275201fb56b2dff0cb0191326df18493",
+  "refs_containing": [
+   "refs/heads/bench-dev-improved-095547-agent1"
+  ],
+  "contract": "run-tree-sha/1"
+ }
+}
