@@ -52650,3 +52650,15 @@ runbook 是只能追加的，那些句子改不了；判它们只会永久报同
 **反例记录。** 先量的「与 dashboard.json 的 generated_at 相等」在完好树上就差 1 秒，当场否掉，没有给这 1 秒开白名单。还想过「清单顺序等于 accepted 序号」：清单列的是全部 1449 行而不只是 accepted 的 11 行，这条规则本身就是错的，没有量。
 
 **计数。** 1449 条对 1449 条例：缺行 0、多行 0、重行 0、次序不符 0、count 与长度相等、gate 1.03 与逐轮数据一致、构建时刻与 `built_at` 相等；`check_evidence` ERRORS: 0，`check_release_state --ref HEAD` problems: []，套件 1452 passed / 0 failed（基线 1437，+15）；施工 bbd34108 于 07:16:41（起 07:16:11，T+6 07:22:11，盒内）。
+
+## 7.620 Cycle 073234 (tooling): 每个版本包要冻结它自己那一行的账
+
+`benchmarks/results/versions/vNNN/ledger.jsonl` 是版本包自带的那份账快照：一个 JSON 对象，就是 `benchmarks/ledger/<run_id>.json` 里这一轮的记录。索引那几支臂把 manifest 绑到账集上，唯独没读立在它们旁边的这份冻结快照：包可以拷来别人的行、拷来自己更早的草稿、或者一份 decision 与 perf_index 已经对不上的旧拷贝，而 manifest、README、metrics.csv 全都照样自洽。
+
+**判一条。** 全在包内快照与它自称的那一行之间：文件必须恰好是一个 JSON 对象（多一段记录、多一段尾巴都算）；`run_id` 必须存在且非空；与 `benchmarks/ledger/<run_id>.json` 在七个出处字段（`run_id`/`created_at`/`branch`/`proposal_id`/`agent`/`decision`/`perf_index`，浮点按 1e-9 容差）上逐项相等；同一包 `manifest.json` 若写了 `run_id` 必须与之一致；两个包不得冻结同一轮；包按目录名递增时 `created_at` 不得回退。
+
+**不判：** 整行逐键相等——量出来 11 份 0 差异，但快照是切包那一刻的冻结件，账行后续还会被补字段，逐键相等会在一次合法的补写后误红，所以只判七个出处字段；也不判「accepted 轮是否都有包」——那是索引臂的人口普查，在合成仓库里会误伤，量到这支臂上就是两条既有用例被自己的规则红掉（见反例记录）。
+
+**反例记录。** 第一版带了两条人口规则：「每个 accepted 轮都要有快照」「快照不得来自 rejected 轮」，在完好树上 11/11 绿，但跑 scoped 套件时 `tests/test_release_state.py` 的两条既有用例被自己的规则判红（合成仓库里 accepted 行没有版本包），当场删掉这两条、连测试一起删，保留纯粹的包内关系。另外 `ledger.jsonl` 不是一行一记录，是按 indent=2 摊开的多行对象，第一遍按行 `json.loads` 直接抛 JSONDecodeError，改成对全文 `raw_decode` 再检查尾巴。
+
+**计数。** 11 个版本包 / 11 份快照：多记录 0、字段不符 0、manifest 轮号不符 0、重冻结 0、次序回退 0；`check_evidence` ERRORS: 0，`check_release_state --ref HEAD` problems: []，套件 1466 passed / 0 failed（基线 1452，+14）；施工 084f4287 于 07:34:33（起 07:32:34，T+6 07:38:34，盒内）。

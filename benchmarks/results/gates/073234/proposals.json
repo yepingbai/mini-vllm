@@ -1,0 +1,56 @@
+{
+ "run_id": "073234",
+ "agent": "agent1",
+ "base_sha": "0ca0b9f5cc88bbd5c1421aa446a092ed0d79a637",
+ "proposals": [
+  {
+   "id": "version-ledger-snapshot-073234",
+   "lane": "read-only-checker",
+   "claim": "each versions/vNNN/ledger.jsonl is one frozen object naming its bundle's run, agreeing with that run's archive row on run_id/created_at/branch/proposal_id/agent/decision/perf_index, the bundles covering exactly the accepted cycles in archive order",
+   "measured": {
+    "bundles": 11,
+    "snapshots": 11,
+    "multi_record_snapshots": 0,
+    "field_mismatches": 0,
+    "manifest_run_mismatches": 0,
+    "duplicate_runs": 0,
+    "unknown_runs": 0,
+    "accepted_without_snapshot": 0,
+    "snapshot_of_rejected": 0,
+    "order_mismatches": 0
+   },
+   "outcome": "approved",
+   "files": [
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_version_ledger.py"
+   ],
+   "note": "no timed file is read or written; the arm only reads benchmarks/results/versions/v*/{ledger.jsonl,manifest.json} and benchmarks/ledger/*.json"
+  },
+  {
+   "id": "version-ledger-whole-row",
+   "lane": "read-only-checker",
+   "claim": "the frozen snapshot equals its archive record key for key",
+   "outcome": "rejected",
+   "measured": {
+    "note": "measured 0 differences over 11 snapshots, but the snapshot is frozen at cut time while the archive row keeps being enriched by later passes, so key-for-key equality would red on a legitimate later enrichment; the arm judges the seven provenance fields instead"
+   }
+  },
+  {
+   "id": "version-ledger-digest",
+   "lane": "read-only-checker",
+   "claim": "the snapshot carries the archive row's ledger digest",
+   "outcome": "rejected",
+   "measured": {
+    "note": "no snapshot in the 11 bundles carries a digest field; there is nothing to bind, and the digest family is already unjudged"
+   }
+  },
+  {
+   "id": "perf-gate",
+   "claim": "raise B8 decode throughput",
+   "outcome": "rejected",
+   "measured": {
+    "note": "documented exhausted: best unmerged 1.02917 against a 1.03 bar and a 1.0423 four-round MDE; b8-only lever needs r_b8 >= 1.0927"
+   }
+  }
+ ]
+}
