@@ -1,0 +1,38 @@
+{
+ "cycle": "164022",
+ "run_id": "164022",
+ "kind": "no_gate",
+ "branch": "bench-dev-improved-164022-agent1",
+ "base_sha": "55e76864",
+ "approved_proposal": "headingtwoschemes",
+ "tl_approval": "APPROVED:headingtwoschemes",
+ "tl_signoff": "SIGNED:164022",
+ "decision": "rejected",
+ "passed": false,
+ "perf_index": 1.0,
+ "changed_files": [
+  "tests/test_runbook_numbering.py",
+  "benchmarks/ledger/164022.json",
+  "benchmarks/results/gates/164022/proposals.json",
+  "benchmarks/results/gates/164022/proposals_decision.json",
+  "benchmarks/results/gates/164022/no_gate.json",
+  "benchmarks/results/gates/164022/pytest.json",
+  "docs/CYCLE_RUNBOOK.md"
+ ],
+ "timed_path_untouched": true,
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/164022/pytest.json",
+  "command": "python -m pytest -q <40 files>",
+  "passed": 549,
+  "failed": 0,
+  "errors": 0,
+  "skipped": 0,
+  "baseline": 546
+ },
+ "b8_basis": "not measured this cycle. One test module and one runbook section changed; no engine file, no gate file, no golden case, so there is nothing to time.",
+ "one_variable": "the runbook's heading space is parsed with its two schemes instead of one: 481 modern + 82 imported headings, exactly 7.399 and 7.400 in both, no scheme repeating itself",
+ "reason": "tooling, zero tok/s, and documentation by construction. Section citations are how the ledger is read across cycles, so a citation space that silently contains two 7.399s is a reading hazard; the round pins the parser instead of renumbering two append-only blocks.",
+ "failure_reasons": [
+  "no_perf_claim_tooling_round"
+ ]
+}
