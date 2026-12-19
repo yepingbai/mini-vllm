@@ -875,6 +875,49 @@ def _artifact_metric_unbound(root) -> list[str]:
     return bad
 
 
+GATE_PERF_BAR = 1.03
+
+
+def _artifact_verdict_metric_unbound(root) -> list[str]:
+    """A gate that says it passed must publish a metric that clears the bar.
+
+    ``passed`` is the artifact's own verdict and ``perf_index`` is the number it
+    passed on; both sit in the same file and nothing read them together.  An
+    artifact could therefore declare success beside a sub-bar measurement and
+    every reader would take whichever of the two it happened to want.
+
+    Measured: 1249 artifacts state a boolean verdict and a numeric index --
+    1215 ``no_gate`` rejections below the bar, 30 ``gate`` rejections below it,
+    and exactly 2 that declare a pass, both well above 1.03 (210135 at 1.0311
+    and 215701 at 1.0609 were rejected beside indices that cleared it, which is
+    a rejection for another reason -- accuracy or a clause -- so ``false`` is
+    never evidence about the number and is not judged).
+
+    So the rule is one direction only: ``true`` beside a number under the bar.
+    A missing or non-numeric index is not judged either -- the artifact either
+    states the measurement or it does not.
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    for artifact in sorted(list(gates.glob("*/no_gate.json")) + list(gates.glob("*/gate.json"))):
+        run = artifact.parent.name
+        try:
+            record = load(artifact)
+        except (OSError, ValueError):
+            continue
+        if not isinstance(record, dict):
+            continue
+        if record.get("passed") is not True:
+            continue
+        stated = record.get("perf_index")
+        if isinstance(stated, bool) or not isinstance(stated, (int, float)):
+            continue
+        if stated < GATE_PERF_BAR:
+            bad.append(f"{run}: {artifact.name} declares passed=true beside "
+                       f"perf_index={stated} under the {GATE_PERF_BAR} bar")
+    return bad
+
+
 BRANCH_GRANDFATHERED = frozenset({"023003", "102101"})
 
 
@@ -1515,6 +1558,7 @@ def main() -> int:
     bad_record_id = _record_identifier_unbound(root)
     bad_membership = _decision_membership_unbound(root)
     bad_metric = _artifact_metric_unbound(root)
+    bad_verdict_metric = _artifact_verdict_metric_unbound(root)
 
     summary = (load(root / "benchmarks/results/dashboard/dashboard.json").get("summary") or {})
     printed = summary.get("accepted")
@@ -1569,6 +1613,8 @@ def main() -> int:
                             "not its own directory: " + "; ".join(bad_record_id)),
         (not bad_membership, "a decision names a proposal its own proposals file "
                              "never lists: " + "; ".join(bad_membership)),
+        (not bad_verdict_metric, "gate artifact declares a pass beside a sub-bar "
+                                 "metric: " + "; ".join(bad_verdict_metric)),
         (not bad_metric, "gate artifact and ledger row publish different headline "
                          "metrics: " + "; ".join(bad_metric)),
         (not bad_artifact_verdict, "artifact verdict contradicts the ledger row "
