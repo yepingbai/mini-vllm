@@ -52030,3 +52030,25 @@ artifact 写 `rejected`、行写 `timeout` 或 `inconclusive`——行记的是�
 
 **计数。** 984 passed / 0 failed（基线 969，+15），`check_evidence` ERRORS: 0，
 `check_release_state --ref HEAD` problems: []。施工 `42e7f022` 于 23:10:44（起 23:10:05，T+6 23:16:05，盒内）。
+
+## 7.589 Cycle 232321 (tooling): 一轮留下的每一份文件，都得说自己是这一轮
+
+`_record_identifier_unbound` 只读四种形状：门禁 artifact、套件、两份提案文件。
+但一个 run 目录里躺着的东西不止这些——`timed_path_proof.json`、八个只读 lane 的提案、
+`b8_breakdown.json`、`gate_resolution.json`、还有更深一层 `lane-b/probe4.json` 这样的探针结果。
+这些文件里的 `cycle` **从来没有被任何人读过**，而它是这些文件与自己那一轮之间**唯一的连接**：
+一份文件放在 A 轮的目录里、正文说它属于 B 轮，两边各自都读得通，只有把它们放在一起才看得见。
+
+**判一条。** 5509 份 JSON 躺在 run 目录下的任意深度，**2513 份写下了 `cycle`，全部指名自己所在的目录**，
+没有一份例外——其中 **147 份**是之前的绑定根本没读过的形状（58 份计时证明、50 份 lane 提案，其余是分解与裁决）。
+
+不判：没写 `cycle` 的（2996 份比这个字段老）、写成布尔或其它非名字的。
+整数按**值**比而不是按拼写：有两份 artifact 把轮次写成数字 `205315`，它们确实指的是自己的目录。
+
+**反例记录。** 否掉两个同样测过的变体：要求 ledger 行的精度计数与它的 artifact 一致
+（66 对、0 处分歧——但十二用例那条臂已经把两边都钉死在 12，这个一致是**被推出来的**，
+不是独立的一条规则）、要求 artifact 的 `branch` 写着这一轮自己的分支名
+（2152 份写下 branch，8 份例外——要给一个纯文档性的字段配 8 条豁免表）。
+
+**计数。** 999 passed / 0 failed（基线 984，+15），`check_evidence` ERRORS: 0，
+`check_release_state --ref HEAD` problems: []。施工 `e3213e20` 于 23:24:29（起 23:23:21，T+6 23:29:21，盒内）。
