@@ -206,7 +206,7 @@ def main(out_dir: Path | None = None) -> None:
         b8c = metric(entry, "decode_b8", "candidate", "decode_tok_s") or metric(entry, "decode_b8", "candidate", "out_tok_s")
         pfb = metric(entry, "prefill_512", "baseline", "ttft_p50_ms")
         pfc = metric(entry, "prefill_512", "candidate", "ttft_p50_ms")
-        acc = entry.get("accuracy") or {}
+        acc = entry.get("accuracy") if isinstance(entry.get("accuracy"), dict) else {}
         acc_text = f"{acc.get('exact')}/{acc.get('total')}"
         reason = (entry.get("reason") or "").replace("|", "\\|")
         # The column shows the row's claim, and says so when the canonical

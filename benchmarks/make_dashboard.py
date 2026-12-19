@@ -195,8 +195,11 @@ def load_cycles(ledger_dir: Path = LEDGER) -> list[dict]:
             # (``{"decode_b1": "skipped"}``) carries no measurement either.
             block = metrics.get(case)
             block = block if isinstance(block, dict) else {}
-            base = block.get("baseline") or {}
-            cand = block.get("candidate") or {}
+            # And one level further: a side that is not a mapping carries no
+            # numbers.  ``or {}`` covers absent/null; ``{"baseline": "x"}`` is
+            # the same truthy-non-dict shape as ``metrics`` above.
+            base = block.get("baseline") if isinstance(block.get("baseline"), dict) else {}
+            cand = block.get("candidate") if isinstance(block.get("candidate"), dict) else {}
             kind = CASES[case][1]
             record = {
                 "case": case,
@@ -226,7 +229,14 @@ def load_cycles(ledger_dir: Path = LEDGER) -> list[dict]:
                 cv_max = record["cv"] if cv_max is None else max(cv_max, record["cv"])
             cases[case] = record
 
-        accuracy = entry.get("accuracy") or {}
+        # The same rule the metrics read above follows: a field whose shape is
+        # not the one the writers produce carries nothing.  ``or {}`` covers
+        # absent, null and ``{}`` but lets a truthy non-dict through to ``.get``,
+        # and ``accuracy``/``candidate``/``baseline``/``gates`` are all written
+        # by hand in the no_gate records as well as by record_ledger.
+        accuracy = entry.get("accuracy") if isinstance(entry.get("accuracy"), dict) else {}
+        candidate = entry.get("candidate") if isinstance(entry.get("candidate"), dict) else {}
+        baseline = entry.get("baseline") if isinstance(entry.get("baseline"), dict) else {}
         cycle = {
             "n": index,
             "run_id": str(entry.get("run_id") or entry["_path"].replace(".json", "")),
@@ -259,17 +269,17 @@ def load_cycles(ledger_dir: Path = LEDGER) -> list[dict]:
             # baseline_ref="prerelease", so a gate measured against any other ref
             # still froze a manifest claiming prerelease.
             "provenance": entry.get("provenance") if isinstance(entry.get("provenance"), dict) else {},
-            "sha": _short_sha((entry.get("candidate") or {}).get("sha")),
+            "sha": _short_sha(candidate.get("sha")),
             # Carried for version_snapshot: the bundle only ever recorded the
             # 8-char display prefix, so which commit was measured could not be
             # established beyond its first four bytes of hex.
-            "sha_full": str((entry.get("candidate") or {}).get("sha") or "").strip(),
-            "base_sha": _short_sha((entry.get("baseline") or {}).get("sha")),
-            "base_sha_full": str((entry.get("baseline") or {}).get("sha") or "").strip(),
+            "sha_full": str(candidate.get("sha") or "").strip(),
+            "base_sha": _short_sha(baseline.get("sha")),
+            "base_sha_full": str(baseline.get("sha") or "").strip(),
             "reason": str(entry.get("reason") or ""),
             "notes": str(entry.get("notes") or ""),
             "failure_reasons": reasons,
-            "gates": entry.get("gates") or {},
+            "gates": entry.get("gates") if isinstance(entry.get("gates"), dict) else {},
             "perf_ok": perf_index is not None and perf_index >= GATE,
         }
         accepted = accepted_cycle(cycle)

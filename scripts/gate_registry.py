@@ -171,7 +171,9 @@ def build_registry(ledger_dir: Path = LEDGER, gates_dir: Path = GATES) -> dict:
     entries: list[dict] = []
     for entry in ledger_integrity.load_entries(ledger_dir):
         run_id = entry["run_id"]
-        recorded = (entry.get("gates") or {}).get("G4_reproducibility")
+        recorded = (entry.get("gates") if isinstance(entry.get("gates"), dict) else {}).get(
+            "G4_reproducibility"
+        )
         # The ledger keeps metrics + failure_reasons but never `kind`, so an
         # empty-metrics entry re-derives as None ("not assessed"), which is the
         # honest reading of an entry that carries no gate evidence.

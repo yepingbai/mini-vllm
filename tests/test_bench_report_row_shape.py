@@ -63,6 +63,11 @@ def _row(run_id, **overrides):
     return row
 
 
+# Shapes a hand-authored row can carry that are *not* mappings, and that ``or {}``
+# does not cover because all of them are truthy.  Shared by every shape test below.
+_NOT_A_MAPPING = ["none", ["exact"], 1, True, "4/4"]
+
+
 # --------------------------------------------------------------------------- #
 # make_dashboard: a truthy non-dict ``metrics`` carries no cases
 # --------------------------------------------------------------------------- #
@@ -107,6 +112,25 @@ def test_a_null_metrics_still_reads_as_no_cases(tmp_path):
     ledger = _write(tmp_path, [_row("120001", metrics=None)])
     cycles = make_dashboard.load_cycles(ledger)
     assert [c["run_id"] for c in cycles] == ["120001"]
+
+
+@pytest.mark.parametrize("side", ["baseline", "candidate"])
+@pytest.mark.parametrize("bad", _NOT_A_MAPPING)
+def test_a_truthy_non_dict_side_is_read_as_no_measurement(tmp_path, side, bad):
+    """One level further down: ``metrics[case][side]`` is a mapping or nothing.
+
+    ``{"decode_b1": "skipped"}`` was the case-value instance fixed earlier; the
+    value *inside* a well-formed case block has the same problem, and reaches the
+    same board build through ``make_trend.load``.
+    """
+    block = {"baseline": {"primary_tok_s": 80.0}, "candidate": {"primary_tok_s": 84.0}}
+    block[side] = bad
+    ledger = _write(tmp_path, [_row("120016", metrics={"decode_b8": block})])
+
+    cycle = make_dashboard.load_cycles(ledger)[0]
+
+    case = next(c for c in cycle["cases"].values() if c["case"] == "decode_b8")
+    assert case[side] is None, f"{side}={bad!r} was read as a measurement"
 
 
 def test_a_dict_metrics_still_carries_its_cases(tmp_path):
@@ -157,3 +181,103 @@ def test_a_null_created_at_renders_a_blank_cell_not_a_crash(tmp_path, monkeypatc
     row = next(line for line in report.splitlines() if "120003" in line)
     cells = [cell.strip() for cell in row.strip("|").split("|")]
     assert cells[2] == "", f"expected an empty date cell, got {cells[2]!r} in {row!r}"
+
+
+# --------------------------------------------------------------------------- #
+# The same rule on the other hand-authorable fields of a ledger row.
+#
+# ``metrics`` was one instance of one rule: *a field whose shape is not the one
+# the writers produce carries nothing*.  Four more readers trust the shape and
+# each dies with a bare ``AttributeError``/``TypeError`` that names neither the
+# row nor the field:
+#
+# * ``make_dashboard.py:229`` -- ``accuracy`` (``accuracy.get("exact")`` ...)
+# * ``make_dashboard.py:262-268`` -- ``candidate`` / ``baseline`` (``.get("sha")``)
+# * ``make_dashboard.py:272`` -- ``gates``, copied into the board record verbatim
+# * ``make_trend.py:209`` -- ``accuracy`` (``acc.get('exact')``)
+# * ``scripts/gate_registry.py:174`` -- ``gates`` (``.get("G4_reproducibility")``)
+#
+# None of these shapes occurs in the archive today (0 rows of 1370), and that is
+# the honest claim here as well: the guards are for shapes the writers permit --
+# ``record_ledger.py:973`` copies fields verbatim, and the ``no_gate`` comparison
+# is authored by hand -- not for a crash this archive has produced.
+# --------------------------------------------------------------------------- #
+
+@pytest.mark.parametrize("bad", _NOT_A_MAPPING)
+def test_a_truthy_non_dict_accuracy_is_read_as_no_accuracy(tmp_path, bad):
+    ledger = _write(tmp_path, [_row("120010", accuracy=bad)])
+
+    cycles = make_dashboard.load_cycles(ledger)
+
+    assert [c["run_id"] for c in cycles] == ["120010"]
+    assert cycles[0]["accuracy"] == {"exact": None, "total": None, "passed": None}, (
+        f"accuracy={bad!r} was read as if it carried a result"
+    )
+
+
+@pytest.mark.parametrize("field", ["candidate", "baseline"])
+@pytest.mark.parametrize("bad", _NOT_A_MAPPING)
+def test_a_truthy_non_dict_sha_block_is_read_as_no_sha(tmp_path, field, bad):
+    """``candidate``/``baseline`` hold the measured commits; a bad shape is no sha."""
+    blocks = {"candidate": {"sha": "a" * 40}, "baseline": {"sha": "b" * 40}}
+    blocks[field] = bad  # the field under test overrides the valid shape
+    ledger = _write(tmp_path, [_row("120011", **blocks)])
+
+    cycle = make_dashboard.load_cycles(ledger)[0]
+
+    # ``_short_sha`` renders an absent sha as an em dash, never an empty cell.
+    got_sha, got_full = (
+        (cycle["sha"], cycle["sha_full"])
+        if field == "candidate"
+        else (cycle["base_sha"], cycle["base_sha_full"])
+    )
+    assert got_sha == "\u2014", f"{field}={bad!r} produced a sha: {got_sha!r}"
+    assert got_full == "", f"{field}={bad!r} produced a full sha: {got_full!r}"
+
+
+@pytest.mark.parametrize("bad", _NOT_A_MAPPING)
+def test_a_truthy_non_dict_gates_is_read_as_no_gates(tmp_path, bad):
+    """``gates`` is copied into the board record, so a bad shape must not leak."""
+    ledger = _write(tmp_path, [_row("120012", gates=bad)])
+
+    cycle = make_dashboard.load_cycles(ledger)[0]
+
+    assert cycle["gates"] == {}, f"gates={bad!r} leaked into the board record"
+
+
+def test_the_guarded_fields_keep_their_real_shape(tmp_path):
+    """The guards are type tests, not drops: the written shape must survive."""
+    row = _row(
+        "120013",
+        accuracy={"exact": 12, "total": 12, "passed": True},
+        candidate={"sha": "76826272" + "0" * 32},
+        baseline={"sha": "882232ae" + "0" * 32},
+        gates={"G4_reproducibility": "pass"},
+    )
+    cycle = make_dashboard.load_cycles(_write(tmp_path, [row]))[0]
+
+    assert cycle["accuracy"] == {"exact": 12, "total": 12, "passed": True}
+    assert cycle["sha"] == "76826272" and cycle["sha_full"].startswith("76826272")
+    assert cycle["base_sha"] == "882232ae"
+    assert cycle["gates"] == {"G4_reproducibility": "pass"}
+
+
+@pytest.mark.parametrize("bad", _NOT_A_MAPPING)
+def test_trend_survives_a_truthy_non_dict_accuracy(tmp_path, monkeypatch, bad):
+    report = _render_trend(tmp_path, monkeypatch, [_row("120014", accuracy=bad)])
+    assert "120014" in report, "the row vanished from the trend report"
+
+
+@pytest.mark.parametrize("bad", _NOT_A_MAPPING)
+def test_registry_survives_a_truthy_non_dict_gates(tmp_path, bad):
+    """The registry reads ``gates.G4_reproducibility``; a bad shape is 'not recorded'."""
+    from scripts import gate_registry
+
+    ledger = _write(tmp_path, [_row("120015", gates=bad)])
+
+    registry = gate_registry.build_registry(ledger_dir=ledger, gates_dir=tmp_path / "gates")
+
+    row = next(e for e in registry["entries"] if e["run_id"] == "120015")
+    assert row["recorded_g4"] is None, (
+        f"gates={bad!r} was read as if it carried a gate result: {row['recorded_g4']!r}"
+    )
