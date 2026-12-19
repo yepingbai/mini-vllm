@@ -627,6 +627,64 @@ def _decision_self_receipt_unbound(root) -> list[str]:
     return bad
 
 
+LEDGER_KINDS = frozenset({"no_gate", "gate_comparison"})
+
+
+def _ledger_kind_unbound(root, entries) -> list[str]:
+    """A row's ``kind`` is a claim about which artifact its run wrote.
+
+    ``kind`` sorts the archive: 1244 rows say ``no_gate`` and 65 say
+    ``gate_comparison``; 79 predate the field and carry neither.  Nothing reads
+    it -- the evidence walk keys off ``gate_artifact`` and the file that
+    happens to exist, so a row could be labelled one thing and its run's
+    directory could hold the other, and both readers would stay green.  The
+    two spellings also have to be exactly these two: ``gate`` is the file name,
+    not a row kind, and a third spelling would silently fall out of every count
+    that groups by this field.
+
+    The archive agrees with itself today, which is why the rule costs nothing:
+    all 1244 ``no_gate`` rows have ``no_gate.json`` and none has ``gate.json``;
+    all 65 ``gate_comparison`` rows have no ``no_gate.json`` (34 have
+    ``gate.json``, 31 have neither, because their directory was never kept).
+    So the rule is written as a contradiction check, not as a presence check:
+    a row that says ``no_gate`` must not sit beside a merged ``gate.json``,
+    and a row that says ``gate_comparison`` must not sit beside a
+    ``no_gate.json`` -- each is the other one's counterexample.
+
+    The 79 rows with no ``kind`` are not judged, and neither are the four that
+    spell absence as ``"kind": null`` (153245/160143/172712/183422): the field
+    is either there or it is not, and a null is the second spelling of the
+    first.  They span the whole archive -- this is the schema before the field,
+    not one era -- so "must carry a kind" would red 79 well-formed rows.
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    for run, row in sorted(entries.items()):
+        if not isinstance(row, dict) or "kind" not in row:
+            continue
+        kind = row.get("kind")
+        if kind is None:
+            continue
+        if not isinstance(kind, str):
+            bad.append(f"{run}: kind is not a string "
+                       f"({type(kind).__name__}: {_text(kind)})")
+            continue
+        if kind not in LEDGER_KINDS:
+            bad.append(f"{run}: kind {kind!r} is not one of "
+                       f"{sorted(LEDGER_KINDS)}")
+            continue
+        directory = gates / run
+        no_gate = (directory / "no_gate.json").exists()
+        gate = (directory / "gate.json").exists()
+        if kind == "no_gate" and gate:
+            bad.append(f"{run}: row says no_gate but its directory holds "
+                       f"gate.json, the artifact of a merged run")
+        if kind == "gate_comparison" and no_gate:
+            bad.append(f"{run}: row says gate_comparison but its directory "
+                       f"holds no_gate.json, the artifact of an unmerged run")
+    return bad
+
+
 RUNBOOK_HEADING = re.compile(r"^#{2,6}\s*(?:§\s*)?([0-9]+(?:\.[0-9]+)+)\s", re.M)
 ERRATA_SECTION_REF = re.compile(r"(?:§\s*|section\s+)([0-9]+(?:\.[0-9]+)+)")
 
@@ -895,6 +953,7 @@ def main() -> int:
     bad_artifact_tlid = _artifact_tl_proposal_unbound(root)
     bad_decision_receipt = _decision_self_receipt_unbound(root)
     bad_errata = _errata_unbound(root)
+    bad_kind = _ledger_kind_unbound(root, entries)
 
     summary = (load(root / "benchmarks/results/dashboard/dashboard.json").get("summary") or {})
     printed = summary.get("accepted")
@@ -936,6 +995,8 @@ def main() -> int:
         (not bad_decision_receipt, "decision file's own approval receipt does not "
                                    "name the proposal its approved block names: "
                                    + "; ".join(bad_decision_receipt)),
+        (not bad_kind, "row kind contradicts its own run's artifact: "
+                       + "; ".join(bad_kind)),
         (not bad_errata, "errata entry is not readable as a correction of "
                          "record: " + "; ".join(bad_errata)),
         (not bad_tlid, "row records a tl_proposal_id that is not its own "
