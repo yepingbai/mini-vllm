@@ -7,5 +7,13 @@
   "skipped": 0,
   "baseline": 1329,
   "command": "python -m pytest -q @/tmp/scope051922.txt",
-  "note": "predicted post-publish counts: 1329 baseline + 15 new cases in tests/test_check_release_state_versions_index.py"
+  "note": "predicted post-publish counts: 1329 baseline + 15 new cases in tests/test_check_release_state_versions_index.py",
+  "published": {
+    "final_head": "f811bc872d9048d32abf41180bb24b0fb5cf9d8a",
+    "final_tree": "e4a2034d60d821a3b175e0e22bb1da2dbb4a0c4b",
+    "refs_containing": [
+      "refs/heads/bench-dev-improved-051922-agent1"
+    ],
+    "contract": "run-tree-sha/1"
+  }
 }
