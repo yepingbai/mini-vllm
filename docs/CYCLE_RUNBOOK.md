@@ -51924,3 +51924,24 @@ decision 记下 TL 批了什么，判决把它抄成「我是按这个授权跑�
 
 **计数。** 909 passed / 0 failed（基线 894，+15），`check_evidence` ERRORS: 0，
 `check_release_state --ref HEAD` problems: []。施工 `8ea8b715` 于 22:04:24（起 22:03:38，T+6 22:09:38，盒内）。
+
+## 7.584 Cycle 221625 (tooling): 判失败的 accuracy，不能在同一个块里报一个满分扫场
+
+「声明通过」那条臂只读一个方向：`passed: true` 必须 `exact == total`。**反方向从来没有被读过**：
+一个块写着 `passed: false`，旁边又是 `exact: 12, total: 12`——同一口气里既报失败又报满分扫场。
+两个数都在块里，所以这不是解释问题，是算术问题：判决与计数互相矛盾。
+
+**判一条。** 56 份 artifact、130 行 ledger 写下了布尔判决与两个计数，**没有一份自相矛盾**。
+档案今天与规则一致。
+
+不判：块里没有布尔判决的、缺 `exact` 或缺 `total` 的、计数不是数字的（布尔不是计数）、
+以及 `accuracy` 不是映射的。缺失不是数字，也不是矛盾。
+
+**反例记录。** 否掉两个同样测过的变体：要求每份写下的 `branch` 点出自己那一轮
+（2152 份写下 branch、**8** 份不点——`023003`、`102101`、`143001-r2`、`113627` 的 `prerelease`，
+把八处真实例外列进 grandfather 才是说谎）、要求 `pytest.json` 的 `scope_files` 等于它
+`command` 里的 `<N files>`（只有 **16** 份同时写下这两样、且全部一致——总体太小，
+而套件每轮还要多一个文件，这个字段的总体本来就该由别人去长）。
+
+**计数。** 924 passed / 0 failed（基线 909，+15），`check_evidence` ERRORS: 0，
+`check_release_state --ref HEAD` problems: []。施工 `b568f58c` 于 22:17:01（起 22:16:25，T+6 22:22:25，盒内）。
