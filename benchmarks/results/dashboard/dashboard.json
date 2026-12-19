@@ -1,9 +1,9 @@
 {
- "generated_at": "2026-12-19T14:25:03+0800",
+ "generated_at": "2026-12-19T14:28:47+0800",
  "git": {
   "branch": "bench-dev-improved-142426-agent1",
-  "head_sha": "bdf83b43",
-  "head_subject": "bench(142426): record the timeout and the anchor census"
+  "head_sha": "51c1d028",
+  "head_subject": "chore(142426): publish ledger projections"
  },
  "summary": {
   "cycles": 1379,
