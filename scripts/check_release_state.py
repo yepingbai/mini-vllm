@@ -1505,6 +1505,59 @@ def _suite_quote_agreement_unbound(root) -> list[str]:
 
 
 
+
+def _row_agent_agreement_unbound(root) -> list[str]:
+    """The ledger row names the same agent as the artifact it cites.
+
+    Both the row and the gate artifact record which lane ran the round.  The
+    artifact's ``agent`` is what the reader of the evidence sees; the row's is
+    what the archive attributes the work to -- it is the field every later census
+    groups by.  Nothing compared them: the row arms read decision, counts and
+    identifiers, the artifact arms read receipts and verdicts.
+
+    Measured: 444 rows and their artifact both name an agent, and every pair
+    agrees.  A row that names one lane while its own artifact names another
+    attributes the round to the wrong worker, and both files read fine alone.
+
+    Not judged: a side that states nothing (an empty string or a missing field
+    asserts no attribution), and a run with no artifact in its directory.
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    ledger = Path(root) / "benchmarks" / "ledger"
+    for row_path in sorted(ledger.glob("*.json")):
+        try:
+            row = load(row_path)
+        except (OSError, ValueError):
+            continue
+        if not isinstance(row, dict):
+            continue
+        stated = row.get("agent")
+        if not isinstance(stated, str) or not stated.strip():
+            continue
+        run = row_path.stem
+        artifact_path = None
+        for name in ("no_gate.json", "gate.json"):
+            if (gates / run / name).is_file():
+                artifact_path = gates / run / name
+                break
+        if artifact_path is None:
+            continue
+        try:
+            artifact = load(artifact_path)
+        except (OSError, ValueError):
+            continue
+        if not isinstance(artifact, dict):
+            continue
+        written = artifact.get("agent")
+        if not isinstance(written, str) or not written.strip():
+            continue
+        if stated.strip() != written.strip():
+            bad.append(f"{run}: row names agent {stated.strip()!r} but its "
+                       f"{artifact_path.name} names {written.strip()!r}")
+    return bad
+
+
 def _record_branch_agreement_unbound(root) -> list[str]:
     """A round's records must all name one branch.
 
@@ -2740,6 +2793,7 @@ def main() -> int:
     bad_suite_quote = _suite_quote_agreement_unbound(root)
     bad_proof_b8 = _timed_path_proof_b8_unbound(root)
     bad_branch_agreement = _record_branch_agreement_unbound(root)
+    bad_row_agent = _row_agent_agreement_unbound(root)
 
     summary = (load(root / "benchmarks/results/dashboard/dashboard.json").get("summary") or {})
     printed = summary.get("accepted")
@@ -2833,6 +2887,8 @@ def main() -> int:
                             "hold: " + "; ".join(bad_proof_b8)),
         (not bad_branch_agreement, "a round's records name different branches: "
                                     + "; ".join(bad_branch_agreement)),
+        (not bad_row_agent, "a row names a different agent than its artifact: "
+                            + "; ".join(bad_row_agent)),
         (not bad_proposal_ids, "a proposal file repeats an id: "
                                + "; ".join(bad_proposal_ids)),
         (not bad_scope, "a round changed less than the scope it was approved for: "
