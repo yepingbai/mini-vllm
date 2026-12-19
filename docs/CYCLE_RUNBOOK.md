@@ -52160,3 +52160,25 @@ artifact 从它引用的那份套件里抄四个计数，`_artifact_suite_counts
 
 **计数。** 1074 passed / 0 failed（基线 1059，+15），`check_evidence` ERRORS: 0，
 `check_release_state --ref HEAD` problems: []。施工 `a33d94c7` 于 00:38:17（起 00:37:26，T+6 00:43:26，盒内）。
+
+## 7.595 Cycle 005035 (tooling): ledger 行说的 agent，得是它旁边那份 artifact 说的 agent
+
+行和 artifact 都记着这一轮是哪条 lane 跑的。artifact 的 `agent` 是读证据的人看到的，
+行的 `agent` 是档案把工作**归给谁**——后来每一次按 agent 的分组都靠这个字段。
+**没有人把两者并排过**：行的臂读裁决、计数、标识符，artifact 的臂读回执与结论。
+
+**判一条。** 444 行与它的 artifact 两边都写了 agent，
+**444 对全部相同**。一行说一条 lane、自己的 artifact 说另一条，就是把这一轮记到了别的 worker 名下，
+而两份文件各自都读得通。
+
+不判：任一边什么都没写（空串或没有这个字段——空值不主张归属）、以及目录里没有 artifact 的轮次。
+
+**反例记录。** 否掉三个同样测过的变体：要求行的 `branch` 等于 artifact 的
+（1323 对里 12 对不同：十一行写 `prerelease` 而 artifact 写轮次分支——它们在合入之后才写，`023003` 那份写的是
+`bench-dev-improved--agent1`，与 `pytest.json` 是同一个一字段两义的问题，要绑就得有一张按 run id 的表）、
+要求行的 `base_sha` 等于 artifact 的（1276 行根本不写 `base_sha`、77 个轮次没有 artifact，只剩 72 对且全相同——
+这个总体是"缺席"，不是那个关系）、要求裁决的 `approved.landed.files` 等于提交真的改了什么
+（89 份里 8 份不符：提交多动/少动了文件、三份列的文件被后来的 squash 抹掉）。
+
+**计数。** 1089 passed / 0 failed（基线 1074，+15），`check_evidence` ERRORS: 0，
+`check_release_state --ref HEAD` problems: []。施工 `7998f098` 于 00:51:10（起 00:50:35，T+6 00:56:35，盒内）。

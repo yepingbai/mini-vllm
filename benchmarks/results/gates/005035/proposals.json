@@ -1,0 +1,53 @@
+{
+ "cycle": "005035",
+ "run_id": "005035",
+ "branch": "bench-dev-improved-005035-agent1",
+ "base_sha": "7fcf451b",
+ "agent": "agent1",
+ "proposals": [
+  {
+   "id": "row-agent-agreement",
+   "title": "a row names the agent its own artifact names",
+   "lane": "read-only",
+   "status": "approved",
+   "tl_approval": "APPROVED:row-agent-agreement",
+   "measured": "444 rows and their artifact both name an agent; 0 disagree",
+   "scope": [
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_row_agent.py"
+   ]
+  },
+  {
+   "id": "row-branch-vs-artifact",
+   "title": "the row's branch must equal the artifact's",
+   "lane": "read-only",
+   "status": "rejected",
+   "measured": "1323 pairs, 12 differ: eleven rows say prerelease where the artifact names the round branch (they were written after the merge) and 023003 writes bench-dev-improved--agent1",
+   "rejected_because": "the same two-meaning field that pytest.json carries; a rule here needs a table keyed by run id"
+  },
+  {
+   "id": "row-base-sha-vs-artifact",
+   "title": "the row's base_sha must equal the artifact's",
+   "lane": "read-only",
+   "status": "rejected",
+   "measured": "1276 rows state no base_sha at all and 77 runs have no artifact, leaving 72 pairs that all agree",
+   "rejected_because": "the population is the absence, not the relation"
+  },
+  {
+   "id": "landed-files-vs-commit",
+   "title": "the decision's landed.files must be the files the commit changed",
+   "lane": "read-only",
+   "status": "rejected",
+   "measured": "89 decisions name a readable commit; 81 agree, 8 differ (README.md added by the commit, a runbook listed but not changed, three lists a later squash dropped)",
+   "rejected_because": "8 findings on introduction would force a grandfather table"
+  },
+  {
+   "id": "perf-gate",
+   "title": "clear the 1.03 perf bar",
+   "lane": "perf",
+   "status": "rejected",
+   "measured": "documented exhausted: best unmerged 1.02917 against a 1.03 bar and 1.0423 four-round MDE; b8-only lever needs r_b8 >= 1.0927",
+   "rejected_because": "no configured change clears the bar"
+  }
+ ]
+}
