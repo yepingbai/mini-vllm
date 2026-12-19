@@ -2828,6 +2828,134 @@ def _version_readme_unbound(root) -> list[str]:
     return bad
 
 
+def _gate_registry_tally_unbound(root) -> list[str]:
+    """The gate registry must list the ledger's rows and count its own entries.
+
+    ``benchmarks/results/gate_registry.json`` is rebuilt from
+    ``benchmarks/ledger/*.json``: every entry it carries is one ledger row, the
+    entry's decision and ``created_at`` are that row's, the exempt set is the
+    rows it names, and the ``by_decision``/``by_status`` crosses and the
+    ``summary`` block are counts of its own entries.  A tally that no longer
+    counts its rows is a silent lie even when every row alone is right, so this
+    reads the numbers back against the population they claim to summarise.
+    """
+    path = root / "benchmarks/results/gate_registry.json"
+    if not path.exists():
+        return []
+    try:
+        registry = json.loads(path.read_text())
+    except (OSError, ValueError) as exc:
+        return [f"gate_registry.json is unreadable: {exc}"]
+    if not isinstance(registry, dict):
+        return ["gate_registry.json is not an object"]
+    entries = registry.get("entries")
+    if not isinstance(entries, list) or not all(isinstance(e, dict) for e in entries):
+        return ["gate_registry.json carries no entries list"]
+    rows = {}
+    for item in sorted((root / "benchmarks/ledger").glob("*.json")):
+        try:
+            row = json.loads(item.read_text())
+        except (OSError, ValueError):
+            continue
+        if not isinstance(row, dict):
+            continue
+        rows[str(row.get("run_id") or item.stem)] = row
+    bad = []
+    listed = {}
+    for entry in entries:
+        run_id = str(entry.get("run_id") or "")
+        if not run_id:
+            bad.append("a registry entry names no run")
+            continue
+        if run_id in listed:
+            bad.append(f"{run_id}: the registry lists the round twice")
+        listed[run_id] = entry
+    for run_id in sorted(set(rows) - set(listed)):
+        bad.append(f"{run_id}: a ledger row the registry does not list")
+    for run_id in sorted(set(listed) - set(rows)):
+        bad.append(f"{run_id}: the registry lists a run the ledger does not hold")
+    for run_id in sorted(set(rows) & set(listed)):
+        entry, row = listed[run_id], rows[run_id]
+        decision = row.get("decision")
+        if decision not in (None, "") and entry.get("decision") != decision:
+            bad.append(f"{run_id}: the registry calls the round "
+                       f"{entry.get('decision')!r} over the ledger's {decision!r}")
+        created = row.get("created_at")
+        if created not in (None, "") and entry.get("created_at") != created:
+            bad.append(f"{run_id}: the registry dates the round "
+                       f"{entry.get('created_at')!r} over the ledger's {created!r}")
+
+    def cross(key):
+        counts = {}
+        for entry in entries:
+            name = str(entry.get(key))
+            counts[name] = counts.get(name, 0) + 1
+        return counts
+
+    statuses = cross("status")
+    decisions = cross("decision")
+    stored_status = registry.get("by_status") or {}
+    if not isinstance(stored_status, dict):
+        stored_status = {}
+    for name, value in stored_status.items():
+        if statuses.get(name, 0) != value:
+            bad.append(f"by_status[{name!r}] is {value} over the "
+                       f"{statuses.get(name, 0)} entries that carry it")
+    for name in sorted(set(statuses) - set(stored_status)):
+        bad.append(f"by_status does not count the {statuses[name]} entries with "
+                   f"status {name!r}")
+    stored_decision = registry.get("by_decision") or {}
+    if not isinstance(stored_decision, dict):
+        stored_decision = {}
+    for name, block in stored_decision.items():
+        if decisions.get(name, 0) != sum(block.values()):
+            bad.append(f"by_decision[{name!r}] sums to {sum(block.values())} over the "
+                       f"{decisions.get(name, 0)} entries that carry it")
+        for status, value in block.items():
+            actual = sum(1 for entry in entries
+                         if str(entry.get("decision")) == name
+                         and str(entry.get("status")) == status)
+            if actual != value:
+                bad.append(f"by_decision[{name!r}][{status!r}] is {value} over the "
+                           f"{actual} entries that carry both")
+    for name in sorted(set(decisions) - set(stored_decision)):
+        bad.append(f"by_decision does not count the {decisions[name]} entries with "
+                   f"decision {name!r}")
+    invariant = registry.get("invariant") or {}
+    exempted = sorted(str(entry.get("run_id")) for entry in entries
+                      if entry.get("exempt") is True)
+    claimed = sorted(str(run_id) for run_id in (invariant.get("exempt_run_ids") or []))
+    if exempted != claimed:
+        bad.append(f"the invariant exempts {len(claimed)} runs over the "
+                   f"{len(exempted)} entries flagged exempt")
+    summary = registry.get("summary") or {}
+    if not isinstance(summary, dict):
+        summary = {}
+    measured = statuses.get("measured_clean", 0) + statuses.get("measured_unstable", 0)
+    for label, actual, computed in (
+            ("entries", len(entries), len(entries)),
+            ("gates_assessed_clean", summary.get("gates_assessed_clean"),
+             statuses.get("measured_clean", 0)),
+            ("measured_entries", summary.get("measured_entries"), measured),
+            ("measured_unstable", summary.get("measured_unstable"),
+             statuses.get("measured_unstable", 0)),
+            ("not_assessed", summary.get("not_assessed"),
+             statuses.get("not_assessed", 0)),
+            ("recorded_true_unmeasured", summary.get("recorded_true_unmeasured"),
+             statuses.get("recorded_true_unmeasured", 0)),
+            ("moves", summary.get("moves"),
+             statuses.get("recorded_true_unmeasured", 0))):
+        if label == "entries":
+            if summary.get("entries") != actual:
+                bad.append(f"summary entries is {summary.get('entries')} over the "
+                           f"{actual} entries carried")
+            continue
+        if actual != computed:
+            bad.append(f"summary {label} is {actual} over the {computed} entries "
+                       f"that carry it")
+    return bad
+
+
 def _accuracy_gate_claim_unbound(root) -> list[str]:
     """A row that ticks the accuracy gate must carry a full accuracy block.
 
@@ -4237,6 +4365,7 @@ def main() -> int:
     bad_board_cycles = _dashboard_cycle_unbound(root)
     bad_trend_summary = _trend_summary_unbound(root)
     bad_version_readme = _version_readme_unbound(root)
+    bad_gate_registry = _gate_registry_tally_unbound(root)
 
     summary = (load(root / "benchmarks/results/dashboard/dashboard.json").get("summary") or {})
     printed = summary.get("accepted")
@@ -4374,6 +4503,8 @@ def main() -> int:
                                 "numbers: " + "; ".join(bad_trend_summary)),
         (not bad_version_readme, "a version README is not its own manifest's page: "
                                  + "; ".join(bad_version_readme)),
+        (not bad_gate_registry, "the gate registry does not count the ledger rows it "
+                                "lists: " + "; ".join(bad_gate_registry)),
         (not bad_proposal_ids, "a proposal file repeats an id: "
                                + "; ".join(bad_proposal_ids)),
         (not bad_scope, "a round changed less than the scope it was approved for: "
