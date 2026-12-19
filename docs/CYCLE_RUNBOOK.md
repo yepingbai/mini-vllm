@@ -50907,3 +50907,50 @@ MDE 与 `P(pass|1.030)`；p2hot 的 b8 K/V 布局残留（~4-5 ms / 101.3 ms 步
 MDE 不够）；p1mine 直接证伪了 linear 那条归因（622 MB head：transposed view 34.9 GB/s、预打包
 contiguous 39.8 GB/s = 1.14x、K-major + `torch.mm(transB)` 11.3 GB/s），并自己填
 `worth_a_gate=false`。**`tl_approval`（G0）仍然没有读者，留到单独一轮。**
+
+## 7.545 Cycle 132552 (tooling): 给「计时路径没被动过」这句话配一个读者
+
+`timed_path_untouched` 是整个账本里**最像许可证**的字段：它说「`check_evidence.GATE_TIMED_ROOTS` 下没有文件被改」，
+而这句话正是「这个 tok/s 数可以跟基线比」的前提。上一轮给 G5 收据配了读者之后，`scripts/` 里仍然没有任何东西
+把这句话和**同一行自己的** `changed_files` 比一次。
+
+**普查（全部 1375 行）**：27 行带这个字段（全是 `true`，没有一行 `false`），其中 25 行同时带 `changed_files`，
+**恰好 2 行自相矛盾**——`155631` 引 `mini_vllm/server/{api_server,protocol}.py`，`233002` 引
+`mini_vllm/utils/loader.py`。两行都是 `rejected` 的 no_gate 行，并且**各自带证人**（`155631.timed_path_proof`：
+`bench_gate.py` 只 import `LLMEngine`/`SamplingParams`，从不 import `api_server`；`233002`：守卫在 `load_model`
+里、任何计时步之前）。所以这不是「补一个漏洞把历史判红」，而是「从今往后这句话要被读」——按 `run_id` 祖父化这两行，
+与上一轮 `SIGNOFF_GRANDFATHERED` 同一套窄读法。另有一个必须知道的事实：**0/11 条 accepted 行带 `changed_files`**，
+所以任何只在 accepted 行上生效的检查都是空的；规则针对的是**未来写下的行**，这也是它必须现在就位的原因。
+
+**补丁**（`96a9cc1a`）：一个读者 `_timed_path_contradiction()`，匹配按**根边界**而不是子串
+（`mini_vllm_notes.md` 不在 `mini_vllm/` 下，用例钉住），结果接进已有的 `problems` 列表；不带这个字段的行
+**不被审判**（缺席不是谎言，字段本身是后来的约定）。
+
+**红→绿**。`tests/test_check_release_state_timed_path.py` 在 `44228e25` 上先红（函数与常量都还不存在），
+补丁后 **8 passed**：只引 docs 的行绿；引引擎文件的行红并点名那个文件；四个根**逐个**都被判（含两个裸文件项）；
+前缀不是匹配；无字段 / `false` / 无 `changed_files` 都不判；两行存档矛盾被祖父化且集合精确相等；
+最后一条是**接线用例**——只断言函数存在而不断言它被接进报告，会让一个没人调用的守卫全绿通过。
+
+**一个变量：一个。** 一个模块、一个调用点，不改任何判定、阈值、金标准用例、线程数或基准负载；两个落地文件都在
+`GATE_TIMED_ROOTS`（`check_evidence.py:24962-24963`）之外，`timed_path_untouched: true`，`gate: null`。
+
+**时间盒**。13:25:52 起跑，T+6 = 13:31:52；两车道在 13:30 交卷，施工提交 `96a9cc1a` 落在 **13:27:06**，在盒内。
+
+**两条车道（本轮只要两条，理由记下）**。`l1perf` 把「最后一个 ≥5% 的解码块」**用测量打死**了：b8 解码 SDPA
+（`attention.py:317-361`，memo 在 `:259-274`）的 SDPA 5.11 + mirror store 0.657 = 5.77 ms = 101.3 ms 步的 5.7%，
+而线上那个 strided mirror slice 已经以 **0.150 ms/层 = 294 MB / 4.2 ms ≈ 70 GB/s** 跑在记录的读墙上；预打包
+contiguous 是 0.062 + 0.124 = 0.186（更慢），拷进新 buffer 是 2.50 ms/层（65 ms/步）。唯一真正大的杠杆
+（packed panel operand，body 33.83 → 25.28 ms = 8.4%）就是已经拒掉的 gate `200739`（perf_index 1.02736）。
+上限算术：只做 b8 的杠杆要 `r_b8 ≥ 1.0927` 才够 1.03、≥ 1.1324 才够 1.0423 的 MDE，而**把剩下的整个 attention
+桶删掉**也只有 index 1.0199。所以这一轮的钱花在发布路径上，是诚实的排序，不是逃避。
+
+**故意留下的（下一轮的第一件事）**。`l4risk` 自己把 `tl_approval`（G0）排在本轮这一条**前面**：把它绑定到
+`APPROVED:<自己的 proposal_id>`（重放写手的 `approval_format_error`），11 条 accepted 里 **3 条会红**
+（`033005` 是 `"APPROVED_ONE"`，`082254`/`172002` 是裸 proposal id），三条都是写手 docstring 点名的前置契约行，
+需要的祖父集 `{033005,082254,172002}` 是 `SIGNOFF_GRANDFATHERED` 的**真子集**；在 `/tmp` 里模拟带祖父集跑
+→ `ok=true, problems=[]`，不带 → 3 条。它没进本轮只是因为「一个变量」：同一文件第二个读者。
+另两件被本轮证否、不必再试：`decision`-vs-`gates` 的算术（`G6_merge` 写手硬编码 `false`，11/11 全是假阳性；
+perf<1.03 是 0/11、accuracy 11/11，都已由 `accepted_cycle` 覆盖）。
+
+**发布后复跑**：在 `prerelease` 的发布提交上跑同一条 36 文件命令：**471 passed in 239.89s**，与施工树同量级、
+无新增红。
