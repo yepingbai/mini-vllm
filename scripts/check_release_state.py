@@ -1105,6 +1105,66 @@ def _main_touched_unbound(root) -> list[str]:
     return bad
 
 
+SUITE_COUNT_KEYS = ("passed", "failed", "errors", "skipped", "baseline")
+
+
+def _row_suite_artifact_unbound(root) -> list[str]:
+    """A row's suite counts must be the counts of the file it cites.
+
+    ``test_suite`` is how a row answers "did the suite stay green": it names the
+    ``pytest.json`` of its round and repeats the numbers.  Nothing compared the
+    two, so a row could claim 848 passed while its own artifact recorded four
+    failures -- the reader that trusted the row and the reader that trusted the
+    artifact would have disagreed about the same round.
+
+    Measured: 47 rows cite a suite artifact, every citation resolves, and every
+    one of them repeats its artifact's ``passed``/``failed``/``errors``/
+    ``skipped``/``baseline`` exactly.  The archive agrees with the rule today.
+
+    Not judged: rows without ``test_suite`` (1362 -- the field is new), a
+    non-string ``artifact``, an artifact whose body is not a mapping, and a
+    count that only one of the two files states.  Absence is not a number.
+    """
+    bad: list[str] = []
+    base = Path(root)
+    for path in sorted((base / "benchmarks" / "ledger").glob("*.json")):
+        try:
+            row = load(path)
+        except (OSError, ValueError):
+            continue
+        if not isinstance(row, dict):
+            continue
+        suite = row.get("test_suite")
+        if not isinstance(suite, dict):
+            continue
+        cited = suite.get("artifact")
+        if not isinstance(cited, str) or not cited:
+            continue
+        target = base / cited
+        if not target.is_file():
+            bad.append(f"{path.stem}: test_suite cites {cited}, which is not in the archive")
+            continue
+        try:
+            artifact = load(target)
+        except (OSError, ValueError):
+            continue
+        if not isinstance(artifact, dict):
+            continue
+        for key in SUITE_COUNT_KEYS:
+            claimed = suite.get(key)
+            recorded = artifact.get(key)
+            numbers = [v for v in (claimed, recorded)
+                       if isinstance(v, (int, float)) and not isinstance(v, bool)]
+            if len(numbers) != 2:
+                continue
+            if float(claimed) != float(recorded):
+                bad.append(
+                    f"{path.stem}: test_suite {key}={claimed} but {cited} records "
+                    f"{key}={recorded}"
+                )
+    return bad
+
+
 VERSION_MANIFEST_METRIC_TOL = 1e-9
 
 
@@ -2004,6 +2064,7 @@ def main() -> int:
     bad_gate_perf_metric = _gate_performance_metric_unbound(root)
     bad_no_gate_verdict = _no_gate_verdict_unbound(root)
     bad_version_metric = _version_manifest_metric_unbound(root)
+    bad_row_suite = _row_suite_artifact_unbound(root)
 
     summary = (load(root / "benchmarks/results/dashboard/dashboard.json").get("summary") or {})
     printed = summary.get("accepted")
@@ -2068,6 +2129,8 @@ def main() -> int:
                                    + "; ".join(bad_no_gate_verdict)),
         (not bad_version_metric, "a version snapshot publishes a number its row does "
                                   "not support: " + "; ".join(bad_version_metric)),
+        (not bad_row_suite, "a row's suite counts are not its artifact's: "
+                             + "; ".join(bad_row_suite)),
         (not bad_proposal_ids, "a proposal file repeats an id: "
                                + "; ".join(bad_proposal_ids)),
         (not bad_scope, "a round changed less than the scope it was approved for: "
