@@ -1,0 +1,16 @@
+{
+ "cycle": "170021",
+ "command": "python -m pytest -q $(cat /tmp/scope170021.txt)",
+ "passed": 573,
+ "failed": 0,
+ "errors": 0,
+ "skipped": 0,
+ "baseline": 562,
+ "raw": "573 passed",
+ "new_tests_count": 11,
+ "new_tests": [
+  "tests/test_check_release_state_ledger_kind.py"
+ ],
+ "scope_note": "165036's 41-file scope plus tests/test_check_release_state_ledger_kind.py (42 files). tests/test_check_evidence_ledger.py stays out (~741 s).",
+ "baseline_note": "573 - 11 new cases = 562, which is 165036's post-publish 562; no case was deleted or skipped."
+}
