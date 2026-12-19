@@ -1643,6 +1643,48 @@ def _timed_path_claim_agreement_unbound(root) -> list[str]:
                            f"but the row says {claimed}")
     return bad
 
+
+def _record_run_name_unbound(root) -> list[str]:
+    """A round's own records must name the round they live in.
+
+    Every round writes several records into one directory: its proposals, the
+    decision, the gate artifact and the suite artifact.  Each of them stamps the
+    run id it was made for.  The arms that read them read fields inside a record
+    or across two records' numbers, and the reader that walks the gate tree takes
+    the directory name as the run.  Nothing compared a record's own stamp to the
+    directory it sits in, so a round whose files were copied from another round --
+    or a directory renamed after its records were written -- still reads fine: the
+    directory says one thing, the file inside it says another.
+
+    Measured: 929 records state a run id, and all 929 state their own directory's.
+
+    Not judged: a record that states no run id (most early rounds never stamped
+    one) and ``comparison.json``, which records the gate harness's own run key
+    (``20261203-041343``) rather than the cycle's -- a different namespace.
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    if not gates.is_dir():
+        return bad
+    names = ("proposals.json", "proposals_decision.json", "no_gate.json", "gate.json", "pytest.json")
+    for folder in sorted(gates.iterdir()):
+        if not folder.is_dir():
+            continue
+        run = folder.name
+        for name in names:
+            path = folder / name
+            if not path.is_file():
+                continue
+            record = load(path)
+            if not isinstance(record, dict):
+                continue
+            stated = record.get("run_id")
+            if not isinstance(stated, str) or not stated:
+                continue
+            if stated != run:
+                bad.append(f"{run}/{name} says its run is {stated}")
+    return bad
+
 def _accuracy_gate_claim_unbound(root) -> list[str]:
     """A row that ticks the accuracy gate must carry a full accuracy block.
 
@@ -3036,6 +3078,7 @@ def main() -> int:
     bad_runbook_run = _runbook_section_run_unbound(root)
     bad_verdict = _verdict_agreement_unbound(root)
     bad_timed_claim = _timed_path_claim_agreement_unbound(root)
+    bad_record_name = _record_run_name_unbound(root)
 
     summary = (load(root / "benchmarks/results/dashboard/dashboard.json").get("summary") or {})
     printed = summary.get("accepted")
@@ -3141,6 +3184,8 @@ def main() -> int:
                           "verdicts: " + "; ".join(bad_verdict)),
         (not bad_timed_claim, "a round's artifact and its ledger row disagree on "
                               "whether timed files moved: " + "; ".join(bad_timed_claim)),
+        (not bad_record_name, "a round's record names a different round than its "
+                              "directory: " + "; ".join(bad_record_name)),
         (not bad_proposal_ids, "a proposal file repeats an id: "
                                + "; ".join(bad_proposal_ids)),
         (not bad_scope, "a round changed less than the scope it was approved for: "
