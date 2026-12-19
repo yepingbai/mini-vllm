@@ -1,0 +1,93 @@
+{
+ "cycle": "112534",
+ "run_id": "112534",
+ "kind": "no_gate",
+ "branch": "bench-dev-improved-112534-agent1",
+ "base_sha": "760b0d771eb5b9e96ec5471c75b1fc0adbc42844",
+ "approved_proposal": "m1spec -- approved as the round's single main proposal (APPROVED:m1spec)",
+ "decision": "rejected",
+ "passed": false,
+ "perf_index": 1.0,
+ "b8_basis": "not measured this cycle. No engine file, no gate file and no golden case changed, so there is nothing to time; the last frozen decode_b8 remains the only honest figure.",
+ "one_variable": "the derived-report readers treat a ledger field whose shape is not the expected one as absent instead of dereferencing it; no threshold, no golden file, no thread count, no benchmark load",
+ "reason": "tooling, zero tok/s: two derived-report readers dereferenced a ledger field without a shape test and died with a bare traceback naming neither the row nor the field. benchmarks/make_dashboard.py:185 read (entry.get('metrics') or {}).get(case); 'or {}' covers absent, null, {} and [] but not a truthy non-dict, which reaches .get and raises AttributeError out of load_cycles -- the one loader behind the board, dashboard.json, PERF_TREND.md (make_trend.py:45) and prelease_publish's rebuild-and-compare (:365, :1334), i.e. four writers that all fail at publish time, after the gate has been spent. benchmarks/make_trend.py:219 sliced entry.get('created_at', '')[:19]; the default covers only the absent key, so a present null returns None and None[:19] raises TypeError. metrics is not machine-owned: record_ledger.py:973 copies comparison['metrics'] verbatim and the no_gate comparison is hand-written per CYCLE_RUNBOOK.md:212-220, so a single typo suffices. Both now read the field the way the twelve metrics readers in check_evidence.py and the three other created_at readers in these files already read it, including the nested case value ({\"decode_b1\": \"skipped\"}), so the fix is one rule rather than a patch on the first expression that crashed. Zero archive rows hold either shape (33 absent / 1232 null / 104 dict / 0 non-dict metrics over 1369 rows), so neither crash has ever fired and the honest claim is 'the reader no longer dies', never 'this crash happened'. Red on 760b0d77: 8 failed / 2 passed; green: 10 passed, and the guarded build is byte-identical to the pristine one on all five generated files. No perf claim, no gate owed: neither module is under GATE_TIMED_ROOTS and no gate path imports them.",
+ "changed_files": [
+  "benchmarks/ledger/112534.json",
+  "benchmarks/results/gates/112534/no_gate.json",
+  "benchmarks/results/gates/112534/proposals.json",
+  "benchmarks/results/gates/112534/proposals_decision.json",
+  "benchmarks/results/gates/112534/pytest.json",
+  "benchmarks/make_dashboard.py",
+  "benchmarks/make_trend.py",
+  "docs/CYCLE_RUNBOOK.md",
+  "tests/test_bench_report_row_shape.py"
+ ],
+ "timed_path_untouched": true,
+ "timed_path_proof": [
+  "git diff --stat 760b0d77 -- mini_vllm/ prints nothing: no engine source changed this cycle",
+  "git diff --stat 760b0d77 -- benchmarks/bench_gate.py scripts/run_gate.py benchmarks/golden/ prints nothing",
+  "GATE_TIMED_ROOTS at check_evidence.py:24962-24963 is (mini_vllm, benchmarks/bench_gate.py, scripts/run_gate.py, benchmarks/golden); benchmarks/make_dashboard.py and benchmarks/make_trend.py are neither entries nor imported by any gate path"
+ ],
+ "defect_provenance": [
+  {
+   "id": "report-reader-row-shape",
+   "filed_by": "u5alt in cycle 102652 (make_trend.py:219 and make_dashboard.py:185 listed as the two remaining reader gaps), approved and built in cycle 112534",
+   "approved_by": "m1spec in cycle 112534, which reduced it to one guarded read at the chokepoint and found the nested case-value hole"
+  }
+ ],
+ "correctness_evidence": "Both hunks replace a dereference with a shape test that maps a wrong shape to the same value the old expression produced for null, so no archived row changes meaning. Red-then-green against a pristine 760b0d77 extract: 8 failed / 2 passed before, 10 passed after; the two that pass on base are the ones asserting the shapes base already handled (null metrics, dict metrics), so the matrix is non-vacuous in both directions. The nested case value ({\"decode_b1\": \"skipped\"}) is covered because the first draft left it open: metrics is then a dict, the outer guard passes, and :186 still raised. Byte-neutrality measured twice independently over the real 1369-row archive: PERF_TREND.md, figs/perf_trend.svg, figs/perf_abs.svg, dashboard/index.html and dashboard.json are sha256-identical between pristine and guarded builds; the only differing fields between any two runs are git.head_sha, git.branch and generated_at. 207 passed across the 17 test files that drive the two writers or pin their artifacts.",
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/112534/pytest.json",
+  "command": "python -m pytest -q -p no:cacheprovider tests/test_bench_report_row_shape.py tests/test_bench_trend_throughput_key.py tests/test_bench_trend_x_is_row_index.py tests/test_chain_label.py tests/test_chain_note_count.py tests/test_dashboard.py tests/test_dashboard_accepted_predicate.py tests/test_live_cycles.py tests/test_live_dashboard.py tests/test_trend_canonical_accepted.py tests/test_ledger_integrity.py tests/test_check_evidence_dashboard_projection.py tests/test_check_evidence_trend_report.py tests/test_check_evidence_dashboard_versions.py tests/test_check_evidence_index_kpis.py tests/test_check_evidence_dashboard_summary.py tests/test_check_evidence_dashboard_tallies.py",
+  "passed": 207,
+  "failed": 0,
+  "errors": 0,
+  "skipped": 0,
+  "baseline": 197
+ },
+ "main_touched": false,
+ "failure_reasons": [],
+ "proposals": {
+  "approved": "m1spec",
+  "filed": [
+   "m1spec",
+   "m2test",
+   "m3risk",
+   "m4alt"
+  ],
+  "record": "benchmarks/results/gates/112534/proposals_decision.json",
+  "lane_count": 4
+ },
+ "deferred_findings": [
+  {
+   "id": "make-dashboard-accuracy-candidate-shapes",
+   "finding": "The same class one field over: non-dict `accuracy` (make_dashboard.py:226 then :240-242, make_trend.py:209-210), non-dict `candidate`/`baseline` (make_dashboard.py:259-265), non-dict `gates` (gate_registry.py:174). Archive is clean for all three (accuracy 1335 dict / 33 absent / 1 null; candidate and baseline 1229 null / 107 dict / 33 absent; gates 1336 dict / 33 absent).",
+   "blocker": "kept out on purpose so this round's patch stayed one rule rather than a census sweep",
+   "next": "one round with the same shape: accuracy + candidate/baseline as a single 'a row field that is not a mapping carries nothing' rule, with the four sites named in the test matrix"
+  },
+  {
+   "id": "record-ledger-shape-validation",
+   "finding": "record_ledger.py:544-551 load_comparison refuses an unreadable file or a non-object top level but explicitly not wrong-typed fields, and :973 then copies comparison['metrics'] verbatim -- which is how the shape this round guards could have entered.",
+   "blocker": "validating at the writer changes what a cycle is allowed to record, so it is a second variable",
+   "next": "refuse a non-dict metrics/created_at at load_comparison with a red-first test that a hand-made comparison is rejected rather than copied"
+  },
+  {
+   "id": "check-evidence-3056-false-positive",
+   "finding": "scripts/check_evidence.py:3056 rows = payload['cycles'] was carried since 102652 as an unguarded read; it is already guarded at :3019-3025 (isinstance(payload, dict) and isinstance(payload.get('cycles'), list), both returning early).",
+   "blocker": "nothing to fix -- recorded so no later round spends a slot on it",
+   "next": "strike it from the carried list"
+  }
+ ],
+ "note": "tooling round: four read-only lanes, one APPROVED (m1spec), built and committed at f6dc7488. No gate was owed and none was spent. All artefacts live under benchmarks/results/gates/112534/; nothing was stashed or reset. The T+6 construction box was overrun -- see notes on the ledger row and runbook 7.539 for the cause and the correction.",
+ "regenerated_artifacts_by_publish": [
+  "benchmarks/results/GATE_REGISTRY.md",
+  "benchmarks/results/PERF_TREND.md",
+  "benchmarks/results/dashboard/dashboard.json",
+  "benchmarks/results/dashboard/index.html",
+  "benchmarks/results/dashboard/ledger-index.json",
+  "benchmarks/results/dashboard/live-cycles-data.js",
+  "benchmarks/results/dashboard/live.html",
+  "benchmarks/results/figs/perf_trend.svg",
+  "benchmarks/results/gate_registry.json"
+ ]
+}

@@ -50529,3 +50529,62 @@ baseline 同为 66）。
 **这一轮真正的方法论收获**：低产出来自「候选池」而不是「车道数」。1223 行 `no_gate` 产出 0 个
 accept，而全部 11 个 accept 都来自门禁行——但这一轮说明反过来也成立：**门禁行同样会空转，只要候选
 早已上岸**。carry 名单需要一条 landedness 前置检查，否则每一轮都会把上一轮的推荐当作事实继承下去。
+
+
+## 7.539 Cycle 112534 (tooling): a wrong-shaped row field is absent, not fatal
+
+本轮是 perf 路线耗尽后的第一个工具轮（110212 已把最后一批「已上岸」候选关掉）。四个只读车道，
+一个批准（m1spec），两条守卫行，无门禁。
+
+**缺陷**。`benchmarks/make_dashboard.py:185` 读的是
+`(entry.get("metrics") or {}).get(case)`。`or {}` 只兜**falsy**：absent、`null`、`{}`、`[]`、`""` 都能过，
+但**真值非 dict**（`"none"`、`1`、`["decode_b1"]`、`true`）会走到 `.get`，抛
+`AttributeError: 'str' object has no attribute 'get'`。这不是一个渲染器的小毛病：`load_cycles` 是
+**唯一**的加载器，看板、`dashboard.json`、`PERF_TREND.md`（`make_trend.py:45` 调它）、以及
+`prelease_publish` 的「重建并逐字节比对」（`:365`、`:1334`）全部经过它。所以一行坏形状会让**发布在门禁
+已经花掉之后**才炸——m3risk 把这个时机点列为真正的成本，而不是数据损坏（三个写手都是 fail-loud、
+零残留文件：`load_cycles` 在 `out_dir.mkdir` 之前就抛）。
+
+`metrics` 不是机器独占字段：`record_ledger.py:973` 把 `comparison["metrics"]` **原样**抄进台账行，而
+`no_gate` 的 comparison 是**手写**的（`CYCLE_RUNBOOK.md:212-220`），`load_comparison`（`:544-551`）只拒绝
+读不出或顶层非对象，明确不管字段类型。一个手滑就够了。
+
+第二条：`benchmarks/make_trend.py:219` 的 `entry.get('created_at', '')[:19]`。默认值只兜**缺失**的键，
+**present-but-null** 会返回 `None`，`None[:19]` 抛 `TypeError`。同一文件另外两处（`:34`、`:182`）和
+`make_dashboard` 三处（`:221`、`:222` 经 `_stamp`、`:753`）都已经守了——所以 `:219` 是例外，不是规矩。
+
+**两条陷阱，都是车道抓出来的，值得单独记**：
+
+1. **`"metrics": []` 复现不出来**。空列表是 falsy，`or {}` 直接吃掉。照着「非 dict」写 fixture 会得到
+   一个永远绿的测试。真值形状才复现。
+2. **守了外层，还有里层**。`{"decode_b1": "skipped"}` 本身是 dict，外层 `isinstance` 通过，
+   `block.get("baseline")`（`:186`）照样抛。第一稿就漏了这一层，m1spec 在把补丁跑遍十种顶层形状时抓到；
+   现在 `block = metrics.get(case); block = block if isinstance(block, dict) else {}`，测试矩阵里也有
+   `{"decode_b1": 3}`、`{"decode_b8": ["a"]}`。**一条规则要么守完整，要么就只是把崩溃挪了一行。**
+
+**红→绿**（对着 `git show 760b0d77:` 抽出的原始模块，跑完立刻还原并断言还原成功）：
+base 上 `8 failed, 2 passed`，补丁后 `10 passed`。base 上通过的那两个恰好是断言「旧表达式已经处理好的
+形状」（null metrics、dict metrics），所以矩阵两个方向都不是空转。全档 `benchmarks/ledger/*.json`
+1369 行的字段形状普查：`metrics` 33 absent / 1232 null / 104 dict / **0 non-dict**；`created_at` 1369 全 str。
+两个坏形状都从未发生过——因此本轮的口径只能是「读者不再死」，**不是**「这个崩溃发生过」，测试
+docstring 和提交信息都是这么写的。
+
+**中性性**（m3risk 与 m4alt 各自独立跑了一遍）：对真实 1369 行档，pristine 与 guarded 两棵树的
+`index.html`、`dashboard.json`、`PERF_TREND.md`、`figs/perf_trend.svg`、`figs/perf_abs.svg` **五个文件
+sha256 全同**；两次运行之间唯一会变的字段是 `git.head_sha`、`git.branch`、`generated_at`。结构上也是必然：
+每一行的 `metrics` 是 dict 或 null、`created_at` 是 str，所以 `isinstance` 恒真、`str(x or '')[:19] == x[:19]`。
+
+**一个变量还是两个：一个。** 两处 hunk 是同一个论断——「报表读者把一个手写字段的坏形状当作缺失，而不是
+去解引用它」；同一个触发源（手写 `no_gate` 行）；同一套 `check_evidence.py` 已经在用的写法
+（`created_at` 在 `:31093`，`metrics` 有 15 处 `isinstance`）；不改任何判定或数字。m4alt 同时把同类里
+的 `accuracy`、`candidate`/`baseline`、`gates` 判为**必须留下轮**：`candidate`/`baseline` 是同一函数里的
+四个点，塞进来就不再是一个变量。另外它**划掉了一个假候选**：`check_evidence.py:3056 payload['cycles']`
+从 102652 起就被 carrying，其实 `:3019-3025` 早就守了。
+
+**测试范围与一次真实的超时**。选的 17 个文件合跑 `207 passed in 12.91s`（baseline 197 = 207 − 10 个新
+用例）。这里有一次我自己的失误，照实记：本轮先起了一个 32 文件的宽范围，里面包含
+`tests/test_check_evidence_ledger.py`——其中一个用例 shell out 到 `check_evidence.py` 扫全档，约 12 分钟，
+而它**根本不 import 这两个模块**。它把 T+6（11:31:34）整个吃掉了，施工提交最后落在 11:38。
+教训很具体：**pytest 范围要在起跑之前按「改动了哪些模块」定，且全档级用例永远不进一个周期的范围。**
+这不是施工本身超时（代码在 11:27 就写完并红绿验证过了），但时间盒是被我起的那个命令破的，
+记录里不留模糊。
