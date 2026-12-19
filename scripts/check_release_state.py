@@ -627,6 +627,59 @@ def _decision_self_receipt_unbound(root) -> list[str]:
     return bad
 
 
+def _artifact_identifier_unbound(root) -> list[str]:
+    """An artifact must name the run whose directory it sits in.
+
+    Every gate artifact stamps ``cycle`` and/or ``run_id``, and the directory it
+    lives in is the run it belongs to.  No arm compared the two: the readers
+    read receipts, verdicts and changed files out of these records, but an
+    artifact copied into a neighbour's directory would keep answering questions
+    as if it were that neighbour.  The archive already has this failure class on
+    the receipt side -- six artifacts carry an approval receipt copied from a
+    neighbouring cycle -- so the identifier is worth binding for the same
+    reason.
+
+    The comparison is by *value*, not spelling.  1315 artifacts stamp an
+    identifier and all 1315 agree; five of them agree numerically rather than
+    textually (``run_id: 2`` in 000002, and four bare integers in
+    204130/205315/234625/235159 where the directory name is the same digits as
+    text).  A textual rule would red those five for a type drift that says
+    nothing about identity, so a numeric spelling is compared as a number: the
+    identifier must denote this directory, and how it is spelled is not the
+    claim.  An artifact that stamps neither field is not judged.
+
+    A non-string, non-integer identifier is reported: ``true`` and ``["000002"]``
+    are not spellings of a run id, and coercing them would make the rule fire on
+    a value that no writer produces.
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    for artifact in sorted(list(gates.glob("*/no_gate.json")) + list(gates.glob("*/gate.json"))):
+        run = artifact.parent.name
+        try:
+            record = load(artifact)
+        except (OSError, ValueError):
+            continue
+        if not isinstance(record, dict):
+            continue
+        for field in ("cycle", "run_id"):
+            stated = record.get(field)
+            if stated is None:
+                continue
+            if isinstance(stated, bool) or not isinstance(stated, (str, int)):
+                bad.append(f"{run}: {artifact.name} {field} is not a run "
+                           f"identifier ({type(stated).__name__}: {_text(stated)})")
+                continue
+            text = stated.strip() if isinstance(stated, str) else str(stated)
+            if text == run:
+                continue
+            if text.isdigit() and run.isdigit() and int(text) == int(run):
+                continue
+            bad.append(f"{run}: {artifact.name} {field} names {text!r}, which is "
+                       f"not this artifact's own run")
+    return bad
+
+
 def _artifact_verdict_unbound(root, entries) -> list[str]:
     """The artifact's own verdict must agree with the verdict published beside it.
 
@@ -1143,6 +1196,7 @@ def main() -> int:
     bad_approval_verb = _artifact_approval_verb_unbound(root)
     bad_gate_artifact = _gate_artifact_unbound(root, entries)
     bad_artifact_verdict = _artifact_verdict_unbound(root, entries)
+    bad_artifact_id = _artifact_identifier_unbound(root)
 
     summary = (load(root / "benchmarks/results/dashboard/dashboard.json").get("summary") or {})
     printed = summary.get("accepted")
@@ -1184,6 +1238,8 @@ def main() -> int:
         (not bad_decision_receipt, "decision file's own approval receipt does not "
                                    "name the proposal its approved block names: "
                                    + "; ".join(bad_decision_receipt)),
+        (not bad_artifact_id, "gate artifact names a run that is not its own "
+                               "directory: " + "; ".join(bad_artifact_id)),
         (not bad_artifact_verdict, "artifact verdict contradicts the ledger row "
                                    "published beside it: "
                                    + "; ".join(bad_artifact_verdict)),
