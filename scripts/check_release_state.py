@@ -385,6 +385,15 @@ def _artifact_tl_proposal_unbound(root) -> list[str]:
         if recorded.strip() != approved:
             bad.append(f"{run}: no_gate.json receipt names {recorded.strip()!r} but "
                        f"its own decision approved {approved!r}")
+        approval = record.get("tl_approval")
+        if not isinstance(approval, str) or not approval.startswith("APPROVED:"):
+            continue
+        named = approval.split(":", 1)[1].strip()
+        if not named:
+            bad.append(f"{run}: no_gate.json tl_approval is APPROVED: with no proposal name")
+        elif named != approved:
+            bad.append(f"{run}: no_gate.json tl_approval approves {named!r} but its own "
+                       f"decision approved {approved!r}")
     return bad
 
 

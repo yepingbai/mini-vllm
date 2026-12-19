@@ -27,12 +27,14 @@ from scripts import check_release_state as crs  # noqa: E402
 
 
 def _artifact(root, run, receipt, approved, *, decision=True, field="tl_proposal_id",
-              approved_id=None):
+              approved_id=None, approval=None):
     gate = Path(root) / "benchmarks" / "results" / "gates" / run
     gate.mkdir(parents=True, exist_ok=True)
     record = {"approved_proposal": approved, "decision": "rejected"}
     if field is not None:
         record[field] = receipt
+    if approval is not None:
+        record["tl_approval"] = approval
     (gate / "no_gate.json").write_text(json.dumps(record))
     if decision is not None:
         named = approved if approved_id is None else approved_id
@@ -118,4 +120,47 @@ def test_the_reader_is_wired_and_the_archive_is_green():
     source = Path(crs.__file__).read_text()
     assert "_artifact_tl_proposal_unbound(root)" in source
     assert "bad_artifact_tlid" in source
+    assert crs._artifact_tl_proposal_unbound(ROOT) == []
+
+
+def test_the_approval_half_naming_its_own_decision_is_green(tmp_path):
+    _artifact(tmp_path, "101020", "cpu-kv-budget", "cpu-kv-budget",
+              approval="APPROVED:cpu-kv-budget")
+    assert crs._artifact_tl_proposal_unbound(tmp_path) == []
+
+
+def test_the_approval_half_naming_a_foreign_proposal_is_reported(tmp_path):
+    _artifact(tmp_path, "101021", "cpu-kv-budget", "cpu-kv-budget",
+              approval="APPROVED:scheduler-stats-counters")
+    problems = crs._artifact_tl_proposal_unbound(tmp_path)
+    assert len(problems) == 1
+    assert "tl_approval" in problems[0] and "scheduler-stats-counters" in problems[0]
+
+
+def test_both_halves_wrong_are_two_findings(tmp_path):
+    """The two siblings are separate claims and each is reported on its own."""
+    _artifact(tmp_path, "101022", "preempt-self-vs-tail", "stop-floor-start-vs-overlap",
+              approval="APPROVED:preempt-self-vs-tail")
+    assert len(crs._artifact_tl_proposal_unbound(tmp_path)) == 2
+
+
+def test_an_empty_approved_prefix_is_reported(tmp_path):
+    _artifact(tmp_path, "101023", "cpu-kv-budget", "cpu-kv-budget", approval="APPROVED:")
+    problems = crs._artifact_tl_proposal_unbound(tmp_path)
+    assert len(problems) == 1 and "no proposal name" in problems[0]
+
+
+def test_the_signed_and_lane_forms_are_not_approval_ids(tmp_path):
+    """SIGNED: and NO_LANE_APPROVED are states, not proposals; the id half is
+    the only part that can name one."""
+    _artifact(tmp_path, "101024", "cpu-kv-budget", "cpu-kv-budget",
+              approval="SIGNED:cpu-kv-budget")
+    _artifact(tmp_path, "101025", "cpu-kv-budget", "cpu-kv-budget",
+              approval="NO_LANE_APPROVED")
+    assert crs._artifact_tl_proposal_unbound(tmp_path) == []
+
+
+def test_the_six_real_breaks_are_still_the_six_after_the_extension():
+    """The approval half adds no red: 484 artifacts name an id there and the
+    same six, already grandfathered, are the ones that name a foreign one."""
     assert crs._artifact_tl_proposal_unbound(ROOT) == []
