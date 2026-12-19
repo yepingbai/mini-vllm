@@ -735,6 +735,52 @@ def _artifact_suite_citation_unbound(root) -> list[str]:
     return bad
 
 
+RECORD_SHAPES = ("pytest.json", "proposals.json", "proposals_decision.json")
+
+
+def _record_identifier_unbound(root) -> list[str]:
+    """The other records a run leaves behind must also name that run.
+
+    The binding above reads the gate artifact; a run directory holds three more
+    records that stamp the same identifier -- the suite it cites and the two
+    proposal files -- and those shapes were left unread.  Measured: 249 suites,
+    237 proposal files and 767 decision files stamp ``cycle``/``run_id``, every
+    one of them denotes its own directory, and three suites agree numerically
+    rather than textually.  The comparison is the same one, by value: the
+    identifier must denote this directory and the spelling is not the claim.
+
+    Not judged: records that stamp neither field (1066 suites, 11 proposal
+    files, 211 decision files) predate the key.
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    for shape in RECORD_SHAPES:
+        for record_path in sorted(gates.glob(f"*/{shape}")):
+            run = record_path.parent.name
+            try:
+                record = load(record_path)
+            except (OSError, ValueError):
+                continue
+            if not isinstance(record, dict):
+                continue
+            for field in ("cycle", "run_id"):
+                stated = record.get(field)
+                if stated is None:
+                    continue
+                if isinstance(stated, bool) or not isinstance(stated, (str, int)):
+                    bad.append(f"{run}: {record_path.name} {field} is not a run "
+                               f"identifier ({type(stated).__name__}: {_text(stated)})")
+                    continue
+                text = stated.strip() if isinstance(stated, str) else str(stated)
+                if text == run:
+                    continue
+                if text.isdigit() and run.isdigit() and int(text) == int(run):
+                    continue
+                bad.append(f"{run}: {record_path.name} {field} names {text!r}, which "
+                           f"is not this record's own run")
+    return bad
+
+
 BRANCH_GRANDFATHERED = frozenset({"023003", "102101"})
 
 
@@ -1372,6 +1418,7 @@ def main() -> int:
     bad_suite_citation = _artifact_suite_citation_unbound(root)
     bad_branch = _artifact_branch_unbound(root)
     bad_suite_counts = _artifact_suite_counts_unbound(root)
+    bad_record_id = _record_identifier_unbound(root)
 
     summary = (load(root / "benchmarks/results/dashboard/dashboard.json").get("summary") or {})
     printed = summary.get("accepted")
@@ -1422,6 +1469,8 @@ def main() -> int:
         (not bad_suite_counts, "gate artifact quotes suite numbers its own cited "
                                "pytest.json does not hold: "
                                + "; ".join(bad_suite_counts)),
+        (not bad_record_id, "a run's suite or proposal record names a run that is "
+                            "not its own directory: " + "; ".join(bad_record_id)),
         (not bad_artifact_verdict, "artifact verdict contradicts the ledger row "
                                    "published beside it: "
                                    + "; ".join(bad_artifact_verdict)),
