@@ -589,6 +589,87 @@ def _ledger_provenance(comparison: dict):
     return {"kind": "unavailable", "why": UNAVAILABLE_PROVENANCE_WHY}
 
 
+#: The hand-maintained pin this writer must not edit but can describe exactly.
+#: ``tests/test_gate_registry.py`` asserts ``unstable == list(MEASURED_UNSTABLE)``
+#: over the registry's chronological rows, so a row that derives
+#: ``structural_g4 is False`` joins that tuple at the END, and a cycle that
+#: publishes one without appending it reds the *next* cycle's suite -- the
+#: ordering bug 191509, 225740 and 075232 each demonstrated.  The tool prints
+#: the literal; a human still makes the edit, so the pin keeps its power.
+PIN_FILE = ROOT / "tests" / "test_gate_registry.py"
+PIN_TUPLE = "MEASURED_UNSTABLE"
+
+
+def pin_close_line(pin_path: Path = PIN_FILE):
+    """1-based line of the ``)`` closing ``MEASURED_UNSTABLE``, or ``None``.
+
+    Read from the file, never hardcoded: the tuple grows one member per
+    rejected cycle, so its closing line moves and a constant would rot into a
+    hint that points at the wrong place.
+    """
+    try:
+        lines = Path(pin_path).read_text(encoding="utf-8").splitlines()
+    except OSError:
+        return None
+    start = next(
+        (number for number, line in enumerate(lines, 1)
+         if line.strip().startswith(PIN_TUPLE + " = (")),
+        None,
+    )
+    if start is None:
+        return None
+    for number in range(start, len(lines) + 1):
+        if lines[number - 1].strip() == ")":
+            return number
+    return None
+
+
+def pin_hint(entry: dict, pin_path: Path = PIN_FILE):
+    """Lines naming the exact pin append this row needs, or ``[]``.
+
+    Membership is *derived*, not guessed: ``gate_registry.build_registry``
+    (:178-184) re-runs ``reproducibility`` over the frozen row fields
+    ``kind``/``metrics``/``failure_reasons``, and the test's ``unstable`` list is
+    every row whose ``structural_g4 is False``.  The entry built below carries
+    exactly those three fields, so this predicate is the same one the suite
+    will apply -- including the ``kind == "gate_comparison"`` dimension the
+    ``gate_registry`` call passes explicitly.
+    """
+    structural = reproducibility(
+        {
+            "kind": entry.get("kind"),
+            "metrics": entry.get("metrics"),
+            "failure_reasons": entry.get("failure_reasons"),
+        }
+    )
+    if structural is not False:
+        return []
+    run_id = entry.get("run_id")
+    metrics = entry.get("metrics")
+    if not (isinstance(metrics, dict) and metrics):
+        # ``gate_comparison`` with no metrics is G4=false but not *measured*:
+        # the registry files it as ``contradiction``, and no tuple append can
+        # make the suite agree with it.  Say so instead of pointing at the pin.
+        return [
+            f"pin: warning: {run_id} derives structural_g4=false but metrics is "
+            f"not measured; the registry will report it as a contradiction, not "
+            f"MEASURED_UNSTABLE, and appending it to {PIN_TUPLE} would not "
+            f"reconcile the suite -- fix the row/gate instead"
+        ]
+    where = pin_close_line(pin_path)
+    location = (f"{pin_path}:{where}" if where is not None
+                else f"{pin_path} (closing line not found)")
+    return [
+        f"pin: {run_id} derives structural_g4=false with metrics measured: the "
+        f"registry will list it as MEASURED_UNSTABLE and "
+        f"tests/test_gate_registry.py:265 compares that list, in order, to "
+        f"{PIN_TUPLE}",
+        f'pin: append `    "{run_id}",` at the END of the {PIN_TUPLE} tuple '
+        f"({location}, immediately before the closing `)`) -- this tool does not "
+        f"edit the pin",
+    ]
+
+
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--comparison", required=True)
@@ -603,6 +684,9 @@ def main() -> None:
                         choices=["accepted", "rejected", "inconclusive", "timeout", "skipped"])
     parser.add_argument("--reason", default="")
     parser.add_argument("--notes", default="")
+    parser.add_argument("--dry-run", action="store_true",
+                        help="print the row path and any MEASURED_UNSTABLE pin "
+                             "hint without writing the row")
     args = parser.parse_args()
 
     comparison = load_comparison(args.comparison)
@@ -718,11 +802,22 @@ def main() -> None:
         "gate_duration_s": comparison.get("duration_s"),
     }
     out = Path(args.out_dir) / f"{args.run_id}.json"
-    out.parent.mkdir(parents=True, exist_ok=True)
     if out.exists():
         raise SystemExit(f"{out} already exists; ledger entries are immutable")
+    # Computed before the write so the hint can never be lost to an I/O error
+    # after the row is immutable, and printed either way so ``--dry-run`` shows
+    # a real cycle's hint without creating a row.
+    hints = pin_hint(entry)
+    if args.dry_run:
+        print(f"dry-run: would write {out} (nothing written)")
+        for line in hints:
+            print(line)
+        return
+    out.parent.mkdir(parents=True, exist_ok=True)
     _write_entry(out, json.dumps(entry, indent=2, ensure_ascii=False) + "\n")
     print(f"wrote {out}")
+    for line in hints:
+        print(line)
 
 
 if __name__ == "__main__":

@@ -1,0 +1,18 @@
+{
+ "cycle": "082432",
+ "command": "python -m pytest -q -p no:cacheprovider tests/test_gate_registry.py tests/test_record_ledger_pin_hint.py tests/test_record_ledger_atomic.py tests/test_record_ledger_comparison_guard.py tests/test_ledger_g2_gate.py tests/test_check_evidence_doc_cli_flags.py",
+ "passed": 97,
+ "failed": 0,
+ "raw": "97 passed in 4.71s",
+ "note": "supplement d4evid shipped a new test module; the 22 existing pin tests and 144-test recorder regression were run in the lane's mirror and re-run here on the landing tree",
+ "published": {
+  "final_head": "e9498385c9df5058a94d24a3649967179e1d8d26",
+  "final_tree": "ff550343be9a9fe178de31c70ee8d4b16649f07d",
+  "refs_containing": [
+   "refs/heads/bench-dev-improved-082432-agent1",
+   "refs/heads/prerelease",
+   "refs/remotes/origin/prerelease"
+  ],
+  "contract": "run-tree-sha/1"
+ }
+}
