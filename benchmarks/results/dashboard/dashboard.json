@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-19T15:43:55+0800",
+ "generated_at": "2026-12-19T16:11:59+0800",
  "git": {
-  "branch": "bench-dev-improved-153702-agent1",
-  "head_sha": "aa53f75a",
-  "head_subject": "bench(153702): record the receipt-less census"
+  "branch": "bench-dev-improved-160105-agent1",
+  "head_sha": "66f3bcb1",
+  "head_subject": "bench(160105): record the signoff-receipt round (no gate, rejected, 538 passed)"
  },
  "summary": {
-  "cycles": 1383,
+  "cycles": 1384,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 1.0995477010754384,
@@ -16607,6 +16607,18 @@
    "n": 1383,
    "run_id": "153702",
    "created_at": "2026-12-19T15:43:50+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 1384,
+   "run_id": "160105",
+   "created_at": "2026-12-19T16:08:58+0800",
    "decision": "rejected",
    "perf_index": 1.0,
    "cumulative": 2.8371683108159402,

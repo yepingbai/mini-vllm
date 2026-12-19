@@ -7,7 +7,7 @@
 
 - 最近 accepted：`033005`，perf_index **1.100**
 - 累计 accepted 倍数（几何链乘，非端到端）：**2.837×**——11 版逐轮同轮 ABBA 比值连乘，非端到端 A/B；端点实测 2.01×（95% CI 1.90–2.11，gates/204001）
-- accepted / 总轮次：**11 / 1383**
+- accepted / 总轮次：**11 / 1384**
 - 最新 B1：**15.94 tok/s**；B8：**78.76 tok/s**；prefill512 TTFT：**902 ms**（最后一条 accepted：`033005` · 2026-12-03）
 
 ## perf_index 曲线
@@ -1480,6 +1480,7 @@ TL 批的是 `lane7-030321-row-dependent-decode-panel-count`：把 `mini_vllm/la
 | 1381 | `144950` | 2026-12-19T15:00:28 | rejected | 1.000 | — → — | — → — | — → — | None/None | tooling, zero tok/s; binds both halves of the approval receipt to the artifact's own decision file (426 bind, the same 6 grandfathered) |
 | 1382 | `151303` | 2026-12-19T15:22:33 | rejected | 1.000 | — → — | — → — | — → — | None/None | tooling, zero tok/s; binds the accepted sibling gate.json receipt (15 carry one, 14 bind on their id-shaped approved_proposal) |
 | 1383 | `153702` | 2026-12-19T15:43:50 | rejected | 1.000 | — → — | — → — | — → — | None/None | tooling, zero tok/s; measures the receipt-less population (197, schema fact not defect) and pins it with two cases |
+| 1384 | `160105` | 2026-12-19T16:08:58 | rejected | 1.000 | — → — | — → — | — → — | None/None | tooling, zero tok/s. tl_signoff is the last named receipt on the artifact side: 350 gate artifacts carry SIGNED:<x> and no arm opened it. x names the run it sits in 299 times, its decision's approved proposal 45 times, and a foreign run id 6 times -- the same six rows whose approval receipt was copied, so the signoff is a second witness to one defect, not six new ones. |
 
 ## 读图规则
 
