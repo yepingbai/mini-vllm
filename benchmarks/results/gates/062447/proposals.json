@@ -1,0 +1,61 @@
+{
+  "run_id": "062447",
+  "agent": "agent1",
+  "base_sha": "a65a9b03",
+  "proposals": [
+    {
+      "id": "version-readme",
+      "lane": "read-only",
+      "kind": "tooling",
+      "claim": "every benchmarks/results/versions/vNNN/README.md must be the page its manifest records: run id, created_at, proposal id and the two commit shas equal; perf_index at four places, the cumulative chain at three, accuracy and CV_max at two; and each case row's baseline and candidate at two places with its ratio at four",
+      "scope": {
+        "files": [
+          "scripts/check_release_state.py"
+        ]
+      },
+      "measured": {
+        "bundles": 11,
+        "header_fields": 55,
+        "case_cells": 27,
+        "contradictions": 0
+      },
+      "one_variable": "one reader arm over benchmarks/results/versions/vNNN/README.md"
+    },
+    {
+      "id": "readme-chain-length",
+      "lane": "read-only",
+      "kind": "tooling",
+      "claim": "the README's N \u7248 chain length is the bundle's accepted rank",
+      "outcome": "rejected",
+      "measured": {
+        "bundles": 11,
+        "mismatches": 2,
+        "examples": [
+          "v010 says 8 \u7248 over rank 10",
+          "v011 says 8 \u7248 over rank 11"
+        ],
+        "note": "the snapshots are immutable and the evidence scanner already reports these two as an advisory; judging them here would require grandfathering a measured exception"
+      }
+    },
+    {
+      "id": "endpoint-citation",
+      "lane": "read-only",
+      "kind": "tooling",
+      "claim": "the endpoint A/B cited in the cumulative line is re-derivable from the tree",
+      "outcome": "rejected",
+      "measured": {
+        "note": "the sentence cites gates/204001 and a 95% CI from an external endpoint measurement this tree does not hold"
+      }
+    },
+    {
+      "id": "perf-gate",
+      "lane": "perf",
+      "kind": "perf",
+      "claim": "raise B8 decode throughput",
+      "outcome": "rejected",
+      "measured": {
+        "note": "documented exhausted: best unmerged 1.02917 against a 1.03 bar and 1.0423 four-round MDE; b8-only lever needs r_b8 >= 1.0927"
+      }
+    }
+  ]
+}

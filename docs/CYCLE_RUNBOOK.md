@@ -52602,3 +52602,15 @@ runbook 是只能追加的，那些句子改不了；判它们只会永久报同
 **反例记录。** 端点引用这一条先量过：句子给的是一份外部端点实测的置信区间，本树不持有该测量，判它就是拿不存在的产物去对一句话，直接否掉。
 
 **计数。** 四条摘要与 summary 的 7 个打印位全对；summary 的 latest 字段落回 033005 这一轮的账与产物，B1/B8/ttft_p50 三项相等；`check_evidence` ERRORS: 0，`check_release_state --ref HEAD` problems: []，套件 1389 passed / 0 failed（基线 1374，+15）；施工 924cb173 于 06:09:15（起 06:08:10，T+6 06:14:10，盒内）。
+
+## 7.616 Cycle 062447 (tooling): 版本的 README 要是它那份 manifest 的页面
+
+`versions/vNNN/README.md` 是一轮 accepted 给人看的页面：run 与两个 commit、这一轮的 perf_index 与累计链、精度与最大 CV，以及三个 case 的 baseline/candidate/ratio 表。读一个版本目录的臂里，有把 manifest 绑到 ledger 行、把 metrics.csv 绑到 manifest、把 trend.json 绑到链条的，没有一条读这个页面：README 可以在 manifest 记着候选 70.00 的情况下印出 15.94，可以在记着 2.6 的一轮上印 12.8% 的 CV，而目录里那几个文件彼此仍然一致。
+
+**判一条。** 全在一页与它自己的 manifest 之间：run id、合入时间、提案号、两个 commit 相等；perf_index 行印 manifest 的四位、累计行印三位；精度与 CV_max 行印 manifest 的精度与两位 CV；每个 case 行的 baseline/candidate 两位、ratio 四位。
+
+**不判：** 累计行里那句「N 版」的链长度——快照不可回改，证据扫描已把 v010（写 8 版、实为第 10 位）与 v011（写 8 版、实为第 11 位）作为 advisory 报出，在这里判它就得给量出来的反例开白名单；累计行里引的端点 A/B（gates/204001）也是本树没有的外部实测。
+
+**反例记录。** 先量的「N 版等于 accepted 序号」在 11 个版本上有 2 处不符（v010、v011），当场否掉，没有开白名单。第一版量的 CV 是字符串比对，把「7.4」与「7.40」判成矛盾——改成按位数取整后 11 个版本 0 处不符，这条改写记在这里，免得下一轮再踩。
+
+**计数。** 11 个版本、55 个头字段与 27 个 case 格全对；`check_evidence` ERRORS: 0，`check_release_state --ref HEAD` problems: []，套件 1404 passed / 0 failed（基线 1389，+15）；施工 262379dd 于 06:25:33（起 06:24:47，T+6 06:30:47，盒内）。
