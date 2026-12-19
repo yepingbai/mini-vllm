@@ -1,0 +1,42 @@
+{
+ "run_id": "231004",
+ "cycle": "231004",
+ "branch": "bench-dev-improved-231004-agent1",
+ "base_sha": "52d106a3",
+ "proposals": [
+  {
+   "id": "pass-means-unanimous-agreement",
+   "title": "a passing accuracy block must report unanimous token agreement",
+   "status": "approved",
+   "variable": "an accuracy block's passed verdict against its own token_agreement",
+   "census": "257 accuracy blocks state passed=true; all 257 state token_agreement as the number 1.0; 0 state anything below",
+   "rule": "where an accuracy block in a gate artifact or ledger row states passed is exactly true and states token_agreement as a number, that number must be 1.0 within float-sum noise",
+   "risk": "none measurable: the population is unanimous at construction time",
+   "why": "the gate admits a round only on twelve exact cases, so a pass IS unanimity; a block passing beside a fraction below 1.0 reports a verdict its own tally cannot have produced, and all three numbers read fine on their own"
+  },
+  {
+   "id": "version-manifest-perf-vs-index",
+   "title": "a version manifest's perf_index must equal its index entry",
+   "status": "rejected",
+   "measured": true,
+   "census": "11 manifests state the metric, 0 disagree with versions/index.json",
+   "why_rejected": "clean but the population is 11 -- one arm cannot be wrong twice in eleven documents, so a rule there would be a rule nobody can test against the archive; the same relation over 257 accuracy blocks is judged, this one is not."
+  },
+  {
+   "id": "decision-tl-approval-spelled",
+   "title": "a decision's tl_approval must be APPROVED: plus the approved id",
+   "status": "rejected",
+   "measured": true,
+   "census": "92 decisions, 91 agree, 1 states an empty string (050019)",
+   "why_rejected": "one measured exception whose only fix is a grandfather entry keyed by run id, which is a lie about the rule rather than a reading of it; and the id the decision carries is already judged by the membership arm."
+  },
+  {
+   "id": "perf-gate",
+   "title": "raise the pooled perf index above the 1.03 bar",
+   "status": "rejected",
+   "measured": true,
+   "census": "documented exhausted: best unmerged 1.02917 against a 1.03 bar and 1.0423 four-round MDE; b8-only lever needs r_b8 >= 1.0927",
+   "why_rejected": "the perf route is measured closed for this model on this host; no lever remains that moves the index without a gate-clause change, which the protocol forbids."
+  }
+ ]
+}

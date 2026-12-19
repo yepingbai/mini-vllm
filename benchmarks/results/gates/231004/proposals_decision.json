@@ -1,0 +1,16 @@
+{
+ "run_id": "231004",
+ "tl_approval": "APPROVED:pass-means-unanimous-agreement",
+ "approved": {
+  "id": "pass-means-unanimous-agreement",
+  "landed": {
+   "commit": "42e7f022"
+  }
+ },
+ "rejected": [
+  "version-manifest-perf-vs-index",
+  "decision-tl-approval-spelled",
+  "perf-gate"
+ ],
+ "tl_signoff": "SIGNED:231004"
+}
