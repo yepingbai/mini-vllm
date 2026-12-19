@@ -1,0 +1,43 @@
+{
+ "run_id": "165036",
+ "round": "the archive's own correction field has no reader",
+ "proposals": [
+  {
+   "id": "errata-reader",
+   "kind": "construction",
+   "title": "read the ledger's errata field",
+   "claim": "`errata` is the correction of record -- three rows, four entries -- and neither check_evidence nor check_release_state opens it: a correction nothing parses is a comment. The four entries agree on a shape (target/claim/defect non-empty text, truthy supersedes_not_rewrites) and make one referential promise (a runbook section cited by number resolves in either heading scheme). Read that, judge nothing else.",
+   "scope": [
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_errata.py"
+   ],
+   "owner": "agent1",
+   "status": "approved"
+  },
+  {
+   "id": "errata-wording",
+   "kind": "construction",
+   "title": "require defect to use the word false",
+   "claim": "An errata must say the claim is false, so the reader should require the word.",
+   "status": "rejected",
+   "reason": "measured false: 122003's first entry refutes its claim with 'the commit did not touch ... (12 files changed, that path absent)' and a grep count, and never uses the word. The rule would red a real correction -- the same false-positive shape the neighbours had to back out of."
+  },
+  {
+   "id": "path-anchors",
+   "kind": "construction",
+   "title": "require every errata to name a resolvable path",
+   "claim": "Each entry should anchor on a ledger row or gate artifact that exists, so a correction cannot be filed as unattached prose.",
+   "status": "rejected",
+   "reason": "121236's entry anchors on PERF_TREND row 231 and a bare 7-hex commit, neither of which is a tree path; making it anchored would demand a git subprocess or rewriting history. Deferred by name."
+  },
+  {
+   "id": "perf-gate",
+   "kind": "perf",
+   "title": "re-open the perf route",
+   "claim": "An untried lever could clear 1.03.",
+   "status": "rejected",
+   "reason": "no untried lever reaches the bar: best unmerged is 1.02917 (050019 re-port, 0b299163 not an ancestor); #4 ~1.025*, #5 1.0085-1.0147, #12 <=1.017*, #14 1.017-1.03066 raw / ~1.025 de-biased, #1 1.0162, against a four-round MDE of 1.0423. Documented, not retried."
+  }
+ ],
+ "note": "Found by asking what `errata` means and who reads it: nothing does. The round gives the field one reader and no verdict on whether any correction is right."
+}
