@@ -1786,6 +1786,70 @@ def _runbook_commit_touch_unbound(root, show=None) -> list[str]:
                        f"of the {len(declared)} files the round declares")
     return bad
 
+
+def _metric_spread_unbound(root) -> list[str]:
+    """A metrics block's sample count and CV must follow from the samples it lists.
+
+    Each case block records the per-run values beside a summary of them:
+    ``samples``, ``primary_tok_s`` and ``primary_tok_s_cv``.  The arms that read
+    these numbers use them -- the CV decides whether a round is reproducible, the
+    sample count decides how much the CV is worth -- and nothing recomputed either
+    one from the list.  A block can report a CV of 0.01 over values that scatter by
+    5%, or count eight samples beside twelve values, and every field reads fine
+    alone: the summary says "steady", the list is not steady.
+
+    The CV is recomputed as population standard deviation over mean, which is how
+    the harness defines it.
+
+    Measured: 558 blocks list their per-run values, and all 558 state their own
+    length and their own CV to within 1e-9 relative.  (Their ``primary_tok_s`` is
+    not compared with the plain mean: the primary value is read off the run set,
+    not averaged, so the two were never meant to agree.)
+
+    Not judged: a block with no value list, a non-numeric CV or count, and a list
+    holding anything but numbers.
+    """
+    bad: list[str] = []
+    ledger = Path(root) / "benchmarks" / "ledger"
+    if not ledger.is_dir():
+        return bad
+    for path in sorted(ledger.glob("*.json")):
+        row = load(path)
+        if not isinstance(row, dict):
+            continue
+        metrics = row.get("metrics")
+        if not isinstance(metrics, dict):
+            continue
+        run = path.stem
+        for case in sorted(metrics):
+            block = metrics[case]
+            if not isinstance(block, dict):
+                continue
+            for side in ("baseline", "candidate"):
+                stat = block.get(side)
+                if not isinstance(stat, dict):
+                    continue
+                values = stat.get("primary_tok_s_values")
+                if (not isinstance(values, list) or not values
+                        or not all(isinstance(v, (int, float)) and not isinstance(v, bool) for v in values)):
+                    continue
+                samples = stat.get("samples")
+                if isinstance(samples, int) and not isinstance(samples, bool) and samples != len(values):
+                    bad.append(f"{run}: {case}.{side} counts {samples} samples beside "
+                               f"{len(values)} values")
+                cv = stat.get("primary_tok_s_cv")
+                if not isinstance(cv, (int, float)) or isinstance(cv, bool):
+                    continue
+                mean = sum(values) / len(values)
+                if mean == 0:
+                    continue
+                spread = math.sqrt(sum((v - mean) ** 2 for v in values) / len(values))
+                recomputed = spread / mean
+                if abs(recomputed - cv) > 1e-9 * max(1.0, abs(cv)):
+                    bad.append(f"{run}: {case}.{side} states cv {cv} over values that "
+                               f"spread {recomputed}")
+    return bad
+
 def _accuracy_gate_claim_unbound(root) -> list[str]:
     """A row that ticks the accuracy gate must carry a full accuracy block.
 
@@ -3182,6 +3246,7 @@ def main() -> int:
     bad_record_name = _record_run_name_unbound(root)
     bad_gate_value = _gate_tick_value_unbound(root)
     bad_runbook_commit = _runbook_commit_touch_unbound(root)
+    bad_metric_spread = _metric_spread_unbound(root)
 
     summary = (load(root / "benchmarks/results/dashboard/dashboard.json").get("summary") or {})
     printed = summary.get("accepted")
@@ -3293,6 +3358,8 @@ def main() -> int:
                              + "; ".join(bad_gate_value)),
         (not bad_runbook_commit, "a runbook section credits a commit that did not "
                                  "touch its round's files: " + "; ".join(bad_runbook_commit)),
+        (not bad_metric_spread, "a metrics block's count or cv does not follow from "
+                                "the values it lists: " + "; ".join(bad_metric_spread)),
         (not bad_proposal_ids, "a proposal file repeats an id: "
                                + "; ".join(bad_proposal_ids)),
         (not bad_scope, "a round changed less than the scope it was approved for: "
