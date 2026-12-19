@@ -1506,6 +1506,58 @@ def _suite_quote_agreement_unbound(root) -> list[str]:
 
 
 
+
+def _artifact_suite_citation_scope_unbound(root) -> list[str]:
+    """The suite an artifact cites must be the one in its own run directory.
+
+    The artifact quotes counts it took from a ``pytest.json``, and the arm that
+    binds the quote resolves whatever path the citation names.  Nothing asked
+    *whose* record it is: a round citing another round's suite quotes another
+    round's numbers as its own evidence, and both files read correctly -- the
+    quote matches the record, it is simply the wrong record.
+
+    Measured: 1104 artifacts cite a suite, and every one resolves into the
+    artifact's own run directory (two cite the bare ``pytest.json``, which
+    resolves beside them).
+
+    Not judged: an artifact with no citation, a citation that names no file, and
+    a suite in a subdirectory of the same run directory.
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    if not gates.is_dir():
+        return bad
+    for artifact in sorted(gates.glob("*/no_gate.json")) + sorted(gates.glob("*/gate.json")):
+        run = artifact.parent.name
+        try:
+            record = load(artifact)
+        except (OSError, ValueError):
+            continue
+        if not isinstance(record, dict):
+            continue
+        suite = record.get("test_suite")
+        if not isinstance(suite, dict):
+            continue
+        cited = suite.get("artifact")
+        if not isinstance(cited, str) or not cited.strip():
+            continue
+        target = Path(cited.strip())
+        candidates = [target] if target.is_absolute() else [
+            artifact.parent / target, Path(root) / target]
+        resolved = next((c for c in candidates if c.is_file()), None)
+        if resolved is None:
+            continue
+        try:
+            resolved = resolved.resolve()
+            here = artifact.parent.resolve()
+        except OSError:
+            continue
+        if resolved.parent != here and here not in resolved.parents:
+            bad.append(f"{run}: {artifact.name} cites a suite outside its own "
+                       f"run directory: {cited.strip()}")
+    return bad
+
+
 def _row_agent_agreement_unbound(root) -> list[str]:
     """The ledger row names the same agent as the artifact it cites.
 
@@ -2794,6 +2846,7 @@ def main() -> int:
     bad_proof_b8 = _timed_path_proof_b8_unbound(root)
     bad_branch_agreement = _record_branch_agreement_unbound(root)
     bad_row_agent = _row_agent_agreement_unbound(root)
+    bad_citation_scope = _artifact_suite_citation_scope_unbound(root)
 
     summary = (load(root / "benchmarks/results/dashboard/dashboard.json").get("summary") or {})
     printed = summary.get("accepted")
@@ -2889,6 +2942,8 @@ def main() -> int:
                                     + "; ".join(bad_branch_agreement)),
         (not bad_row_agent, "a row names a different agent than its artifact: "
                             + "; ".join(bad_row_agent)),
+        (not bad_citation_scope, "an artifact cites a suite outside its own run "
+                                  "directory: " + "; ".join(bad_citation_scope)),
         (not bad_proposal_ids, "a proposal file repeats an id: "
                                + "; ".join(bad_proposal_ids)),
         (not bad_scope, "a round changed less than the scope it was approved for: "
