@@ -1,0 +1,85 @@
+{
+  "run_id": "033525",
+  "base_sha": "17c6f4d6",
+  "branch": "bench-dev-improved-033525-agent1",
+  "agent": "agent1",
+  "one_variable": "a fourteenth reader arm: a row's headline perf_index must follow from the three case ratios stored beside it in metrics, to within 1e-3 relative. No timed file is read or written.",
+  "proposals": [
+    {
+      "id": "proposal-perf-ratios",
+      "claim": "a headline perf_index follows from the case ratios beside it",
+      "scope": {
+        "files": [
+          "scripts/check_release_state.py",
+          "tests/test_check_release_state_perf_ratios.py",
+          "benchmarks/results/gates/033525/proposals.json",
+          "benchmarks/results/gates/033525/proposals_decision.json",
+          "benchmarks/results/gates/033525/no_gate.json",
+          "benchmarks/results/gates/033525/pytest.json",
+          "benchmarks/ledger/033525.json",
+          "docs/CYCLE_RUNBOOK.md"
+        ]
+      },
+      "measurement": {
+        "rows_with_headline_and_cases": 93,
+        "recomputation_disagreements": 0,
+        "max_relative_gap": 0.0002209139709776764,
+        "worst_row": "022341"
+      },
+      "decision": "approved",
+      "landed": {
+        "commit": "4a078c28",
+        "files": [
+          "scripts/check_release_state.py",
+          "tests/test_check_release_state_perf_ratios.py",
+          "benchmarks/results/gates/033525/proposals.json",
+          "benchmarks/results/gates/033525/proposals_decision.json",
+          "benchmarks/results/gates/033525/no_gate.json",
+          "benchmarks/results/gates/033525/pytest.json",
+          "benchmarks/ledger/033525.json",
+          "docs/CYCLE_RUNBOOK.md"
+        ]
+      },
+      "why": "the headline is the only place the geometric mean is written down, and the arms that read it only compare it with other copies of itself"
+    },
+    {
+      "id": "v1",
+      "claim": "judge that perf_index equals the geometric mean of the stored ratio_tok_s fields",
+      "outcome": "rejected",
+      "measured": {
+        "blocks": 279,
+        "carrying_ratio_tok_s": 186,
+        "rows_with_all_three": 0,
+        "why": "no row stores all three ratio fields, so the comparison cannot be evaluated on any row"
+      }
+    },
+    {
+      "id": "v2",
+      "claim": "judge that the prefill case enters as a latency ratio rather than a throughput ratio",
+      "outcome": "rejected",
+      "measured": {
+        "rows": 93,
+        "disagree": 87,
+        "why": "the archive measures all three cases as throughput; the inverted reading puts 87 of 93 rows outside one per mille of the published headline"
+      }
+    },
+    {
+      "id": "v3",
+      "claim": "judge that perf_index equals the arithmetic mean of the three case ratios",
+      "outcome": "rejected",
+      "measured": {
+        "rows": 93,
+        "disagree": 29,
+        "why": "the published index is a geometric mean, so an arithmetic reading passes only where the three ratios happen to sit close together"
+      }
+    },
+    {
+      "id": "perf-gate",
+      "claim": "raise B8 decode throughput",
+      "outcome": "rejected",
+      "measured": {
+        "note": "documented exhausted: best unmerged 1.02917 against a 1.03 bar and 1.0423 four-round MDE; b8-only lever needs r_b8 >= 1.0927"
+      }
+    }
+  ]
+}
