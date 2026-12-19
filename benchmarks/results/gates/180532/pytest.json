@@ -1,0 +1,16 @@
+{
+  "cycle": "180532",
+  "command": "python -m pytest -q $(cat /tmp/scope180532.txt)",
+  "passed": 650,
+  "failed": 0,
+  "errors": 0,
+  "skipped": 0,
+  "baseline": 636,
+  "raw": "650 passed",
+  "new_tests_count": 14,
+  "new_tests": [
+    "tests/test_check_release_state_artifact_branch.py"
+  ],
+  "scope_note": "175806's 47-file scope plus tests/test_check_release_state_artifact_branch.py (48 files). tests/test_check_evidence_ledger.py stays out (~741 s).",
+  "baseline_note": "650 - 14 new cases = 636, which is 175806's post-publish 636; no case was deleted or skipped."
+}
