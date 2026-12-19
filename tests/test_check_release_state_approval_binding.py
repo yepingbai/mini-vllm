@@ -114,3 +114,27 @@ def test_the_two_receipts_do_not_share_one_grandfather_set():
     """033005 fails approval while 091641 passes it: the sets must differ."""
     assert crs.APPROVAL_GRANDFATHERED != crs.SIGNOFF_GRANDFATHERED
     assert crs.APPROVAL_GRANDFATHERED < crs.SIGNOFF_GRANDFATHERED
+
+
+def test_the_shared_accepted_fixture_is_a_row_the_writer_could_write():
+    """The next gate bit must not have to discover this fixture the hard way.
+
+    Twice now a new reader has made a field load-bearing and the *shared*
+    fixture in ``tests/test_release_state.py`` turned out to be a row the writer
+    (``record_ledger.py``) would have refused: 130444 needed ``tl_signoff``,
+    this round needed ``tl_approval``.  Both times two unrelated cases went red
+    for a reason that had nothing to do with the rule under test.  Pinning the
+    fixture against the writer's own function here means the third reader fails
+    in this module with a message that names the fixture, not in a case about
+    stamps.
+    """
+    import importlib.util
+
+    from scripts.record_ledger import approval_format_error
+
+    spec = importlib.util.spec_from_file_location(
+        "_release_state_fixture", ROOT / "tests" / "test_release_state.py")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    row = module.ACCEPTED
+    assert approval_format_error(row["tl_approval"], row["proposal_id"]) is None

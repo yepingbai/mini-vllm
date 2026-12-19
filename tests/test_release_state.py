@@ -38,6 +38,10 @@ ACCEPTED = {
     "created_at": "2026-11-30T08:10:08+0800",
     "branch": "bench-dev-improved-081008-agent1",
     "proposal_id": "P-0810",
+    #: The same discipline applies to the scope receipt: ``G0_scope`` is stored
+    #: as ``bool(tl_approval)``, so the release path now replays the writer's
+    #: own ``APPROVED:`` + *this* row's ``proposal_id`` rule over the field.
+    "tl_approval": "APPROVED:P-0810",
     #: A canonically accepted row carries the reviewer's own receipt, and the
     #: release path re-derives it: ``SIGNED:`` + *this* row's ``proposal_id``.
     #: The fixture must be shaped like a row the writer would have written,

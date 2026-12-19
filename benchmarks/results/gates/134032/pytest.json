@@ -1,0 +1,18 @@
+{
+ "cycle": "134032",
+ "command": "python -m pytest -q -p no:cacheprovider tests/test_approval_binding_key.py tests/test_bench_report_row_shape.py tests/test_check_evidence_doc_cli_flags.py tests/test_check_evidence_registry_contract.py tests/test_check_evidence_scan_scope.py tests/test_cycle_guard_run_id.py tests/test_gate_provenance.py tests/test_gate_registry.py tests/test_gate_tooling.py tests/test_ledger_branch_binding.py tests/test_ledger_g1_gate.py tests/test_ledger_g1_unreadable.py tests/test_ledger_g1_zero_collection.py tests/test_ledger_g2_gate.py tests/test_ledger_g3_verdict_type.py tests/test_ledger_g4_structural.py tests/test_ledger_integrity.py tests/test_ledger_signoff_prefix.py tests/test_prelease_unrecorded_gate_dir.py tests/test_record_ledger_approval_receipt.py tests/test_record_ledger_atomic.py tests/test_record_ledger_changed_files.py tests/test_record_ledger_comparison_guard.py tests/test_record_ledger_pin_hint.py tests/test_record_ledger_proposal_binding.py tests/test_record_ledger_provenance_marker.py tests/test_trend_canonical_accepted.py tests/test_version_snapshot_approval_identity.py tests/test_version_snapshot_atomic_refresh.py tests/test_version_snapshot_ledger_stem.py  tests/test_release_state.py tests/test_release_state_load_shape.py tests/test_check_release_state_test_evidence.py tests/test_check_release_state_stamp_containment.py tests/test_check_release_state_signoff_binding.py tests/test_check_release_state_timed_path.py tests/test_check_release_state_approval_binding.py",
+ "passed": 485,
+ "failed": 0,
+ "errors": 0,
+ "skipped": 0,
+ "baseline": 471,
+ "raw": "485 passed",
+ "new_tests_count": 14,
+ "new_tests": [
+  "tests/test_check_release_state_approval_binding.py"
+ ],
+ "scope_note": "132552's 37-file scope (130444's 35 files plus the two check_release_state modules written since) plus this round's tests/test_check_release_state_approval_binding.py; still minus tests/test_check_evidence_ledger.py (archive-wide, ~741 s, blows the box).",
+ "baseline_note": "485 - 14 new cases = 471, which is 132552's post-publish 471; no case was deleted, superseded or weakened. 13 of the 14 pin the new G0 reader; the 14th pins the shared ACCEPTED fixture against the writer's own approval_format_error, because that fixture has now had to grow a receipt twice (tl_signoff in 130444, tl_approval here) and both times two unrelated stamp cases went red first.",
+ "timing_note": "The first full run of this scope (238.82s) came back 481 passed, 3 failed, and all three were mid-flight or fixture, not rule: the archive recital read the gate directory while no_gate.json cited a ledger row that did not exist yet, and the two stamp cases died on the shared fixture's missing tl_approval. Only the fixture needed a code change; the archive case is re-run after publish.",
+ "published": null
+}
