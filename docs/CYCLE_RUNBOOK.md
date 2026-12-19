@@ -51852,3 +51852,28 @@ null 是老行，不是声明）、把 `false` 比到低于门线（见上）、
 
 **计数。** 863 passed / 0 failed（基线 848，+15），`check_evidence` ERRORS: 0，
 `check_release_state --ref HEAD` problems: []。施工 `2090afe6` 于 21:19:23（起 21:18:48，T+6 21:24:48，盒内）。
+
+## 7.581 Cycle 213111 (tooling): 一份 accuracy 块，必须量的是门所固定的那十二道题
+
+「声明通过」这条臂把 `accuracy.passed` 绑到 `exact == total`。这条约束**三比三全过也满足**——
+一个只量了三道题、全对的轮次，在档案里读起来和 12/12 的满分扫场没有区别。
+发布标准把题集固定成十二道，而块里的 `total` 正是「量了几道」的那个数：它是可查的，却从来没有人查。
+
+**判一条。** 71 份 artifact、129 行 ledger 写下了 `total`，**每一份都写 12**。档案今天与规则一致。
+
+**顺手发现的一处陈旧。** 共享 fixture `tests/test_release_state.py` 里的 accuracy 块还写着
+`exact: 8, total: 8`——那是旧题集的遗留。新臂第一次跑全套就把它照出来了（两个用例红）。
+这不是把 fixture 加进 grandfather 名单的事：标准是十二道，fixture 该改成十二道，改完即绿。
+
+不判：`accuracy` 不是映射的、块里没有 `total` 的、`total` 不是数字（含布尔）的——
+452 份 artifact 与 1245 行带着块却没写数，没写数不是「量得少」，是「没说」。
+
+**反例记录。** 否掉两个同样测过的变体：要求 artifact 的 `tl_signoff` 点自己的 run id
+（839 份没有 signoff、378 份 `SIGNED:`，其中 **51** 份写的是 slug 而不是 run——`000007`
+`SIGNED:accuracy-triple-exact-total-passed`、`001008` `SIGNED:aa-gate-noise-floor-versus-1-03`；
+ledger 侧还有 942 行同一个笔法：半个档案签字时点的是「签的那件事」，不是「签的那一轮」）、
+要求每条 deferred finding 都写理由（2211 条里 1937 条是裸字符串、274 条是带 `finding` 键的映射，
+整个总体里没有 reason 字段，规则只会判 2211 条「没写一个从没有人写过的字段」）。
+
+**计数。** 879 passed / 0 failed（基线 863，+16），`check_evidence` ERRORS: 0，
+`check_release_state --ref HEAD` problems: []。施工 `688b5424` 于 21:32:03（起 21:31:11，T+6 21:37:11，盒内）。
