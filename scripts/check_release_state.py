@@ -29,7 +29,7 @@ silently multiplying the chain.
 
 from __future__ import annotations
 
-import argparse, json, math, subprocess, sys
+import argparse, json, math, re, subprocess, sys
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
@@ -627,6 +627,88 @@ def _decision_self_receipt_unbound(root) -> list[str]:
     return bad
 
 
+RUNBOOK_HEADING = re.compile(r"^#{2,6}\s*(?:§\s*)?([0-9]+(?:\.[0-9]+)+)\s", re.M)
+ERRATA_SECTION_REF = re.compile(r"(?:§\s*|section\s+)([0-9]+(?:\.[0-9]+)+)")
+
+
+def _errata_unbound(root) -> list[str]:
+    """An errata entry is a claim of falsity, and it must be readable as one.
+
+    ``errata`` is the archive's own correction-of-record field: it exists so a
+    published row can carry "this sentence was false" without rewriting the
+    sentence (the archive is append-only, and the trend keeps its history).
+    Three rows carry it in four entries, and no reader opened the field at all:
+    ``check_evidence`` has no keyword for it and neither does this file.  A
+    correction no reader can parse is a comment.
+
+    The contract read here is the one the four entries already keep:
+
+    - an entry is an object carrying ``target``, ``claim`` and ``defect`` as
+      non-empty text -- what it corrects, what was claimed, what is wrong;
+    - ``defect`` is read as text, and its *wording* is not judged: 122003's
+      first entry refutes its claim with a file count and a grep result and
+      never uses the word "false", so a rule demanding that word would red a
+      real correction -- exactly the false-positive shape the readers in this
+      file keep having to back out of.  What the entry is for is left to its
+      author; what it must be is parseable;
+    - ``supersedes_not_rewrites``, when present, must be truthy -- the two
+      spellings in the archive are ``true`` and a sentence saying so, and both
+      mean the historical text stands;
+    - a runbook section cited by number (``§7.446`` or ``section 7.446``) must
+      exist as a heading.  The correction is the one place a reader is sent to
+      another document by number, so the number has to be resolvable; the
+      runbook numbers headings in two schemes (``### 7.N`` and ``## §7.N``),
+      both of which this accepts.
+
+    Nothing here judges whether the correction is *right* -- that is the
+    author's claim, and the four entries are its record.
+    """
+    bad: list[str] = []
+    ledger = Path(root) / "benchmarks" / "ledger"
+    runbook = Path(root) / "docs" / "CYCLE_RUNBOOK.md"
+    try:
+        headings = set(RUNBOOK_HEADING.findall(runbook.read_text(encoding="utf-8")))
+    except OSError:
+        headings = set()
+    for path in sorted(ledger.glob("*.json")):
+        run = path.stem
+        try:
+            row = load(path)
+        except (OSError, ValueError):
+            continue
+        errata = row.get("errata")
+        if errata is None:
+            continue
+        if not isinstance(errata, list):
+            bad.append(f"{run}: errata is not a list "
+                       f"({type(errata).__name__}: {_text(errata)})")
+            continue
+        for index, entry in enumerate(errata):
+            where = f"{run}: errata[{index}]"
+            if not isinstance(entry, dict):
+                bad.append(f"{where} is not an object "
+                           f"({type(entry).__name__}: {_text(entry)})")
+                continue
+            missing = [key for key in ("target", "claim", "defect")
+                       if not isinstance(entry.get(key), str)
+                       or not entry[key].strip()]
+            if missing:
+                bad.append(f"{where} does not carry {missing} as non-empty text, "
+                           f"so the correction cannot be told from a note")
+                continue
+            if "supersedes_not_rewrites" in entry:
+                if not entry["supersedes_not_rewrites"]:
+                    bad.append(f"{where} supersedes_not_rewrites is falsy, which "
+                               f"would mean the quoted text was rewritten")
+            cited = ERRATA_SECTION_REF.findall(
+                " ".join(str(entry[key]) for key in ("target", "claim", "defect")))
+            for number in cited:
+                if number not in headings:
+                    bad.append(f"{where} cites runbook section {number}, which no "
+                               f"heading carries")
+    return bad
+
+
 def _accepted_signoff_unbound(cycles, entries) -> list[str]:
     """G5: the receipt on an accepted row must name that row's own proposal.
 
@@ -812,6 +894,7 @@ def main() -> int:
     bad_tlid = _tl_proposal_unbound(entries)
     bad_artifact_tlid = _artifact_tl_proposal_unbound(root)
     bad_decision_receipt = _decision_self_receipt_unbound(root)
+    bad_errata = _errata_unbound(root)
 
     summary = (load(root / "benchmarks/results/dashboard/dashboard.json").get("summary") or {})
     printed = summary.get("accepted")
@@ -853,6 +936,8 @@ def main() -> int:
         (not bad_decision_receipt, "decision file's own approval receipt does not "
                                    "name the proposal its approved block names: "
                                    + "; ".join(bad_decision_receipt)),
+        (not bad_errata, "errata entry is not readable as a correction of "
+                         "record: " + "; ".join(bad_errata)),
         (not bad_tlid, "row records a tl_proposal_id that is not its own "
                        "proposal: " + "; ".join(bad_tlid)),
         (not bad_approval, "accepted row's G0_scope approval does not name its own "
