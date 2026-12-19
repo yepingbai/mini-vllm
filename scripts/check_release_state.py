@@ -1685,6 +1685,44 @@ def _record_run_name_unbound(root) -> list[str]:
                 bad.append(f"{run}/{name} says its run is {stated}")
     return bad
 
+
+def _gate_tick_value_unbound(root) -> list[str]:
+    """A gate tick is a boolean or nothing -- never a string, never a number.
+
+    The row's ``gates`` mapping is what every reader consults to ask "was this gate
+    cleared?".  Every arm reads a specific key and compares it with ``True``, so a
+    tick written as the string ``"false"`` (or ``"no"``, or ``0`` grown into a
+    string) is simply not ``True`` there -- while any reader that asks ``if
+    row["gates"].get(key)`` sees a truthy value and reports the gate as cleared.
+    The two readers disagree because the value is not a boolean at all.
+
+    Measured: 9772 tick values across the archive, every one either a boolean or
+    ``None`` -- 8242 ticks and 1530 explicit non-ticks, and not a single string or
+    number in the whole history.
+
+    Not judged: a row with no ``gates`` mapping, and a value that is ``None`` (that
+    is how a round says "this gate was not run", which is a fact, not a tick).
+    """
+    bad: list[str] = []
+    ledger = Path(root) / "benchmarks" / "ledger"
+    if not ledger.is_dir():
+        return bad
+    for path in sorted(ledger.glob("*.json")):
+        row = load(path)
+        if not isinstance(row, dict):
+            continue
+        gates = row.get("gates")
+        if not isinstance(gates, dict):
+            continue
+        run = path.stem
+        for key in sorted(gates):
+            value = gates[key]
+            if value is None or isinstance(value, bool):
+                continue
+            bad.append(f"{run}: gates.{key} is {type(value).__name__} "
+                       f"({value!r}) rather than a boolean")
+    return bad
+
 def _accuracy_gate_claim_unbound(root) -> list[str]:
     """A row that ticks the accuracy gate must carry a full accuracy block.
 
@@ -3079,6 +3117,7 @@ def main() -> int:
     bad_verdict = _verdict_agreement_unbound(root)
     bad_timed_claim = _timed_path_claim_agreement_unbound(root)
     bad_record_name = _record_run_name_unbound(root)
+    bad_gate_value = _gate_tick_value_unbound(root)
 
     summary = (load(root / "benchmarks/results/dashboard/dashboard.json").get("summary") or {})
     printed = summary.get("accepted")
@@ -3186,6 +3225,8 @@ def main() -> int:
                               "whether timed files moved: " + "; ".join(bad_timed_claim)),
         (not bad_record_name, "a round's record names a different round than its "
                               "directory: " + "; ".join(bad_record_name)),
+        (not bad_gate_value, "a gate tick is not a boolean: "
+                             + "; ".join(bad_gate_value)),
         (not bad_proposal_ids, "a proposal file repeats an id: "
                                + "; ".join(bad_proposal_ids)),
         (not bad_scope, "a round changed less than the scope it was approved for: "
