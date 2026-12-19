@@ -832,6 +832,49 @@ def _decision_membership_unbound(root) -> list[str]:
     return bad
 
 
+def _artifact_metric_unbound(root) -> list[str]:
+    """The artifact's headline metric must be the row's headline metric.
+
+    Both files state ``perf_index`` for the same run: the artifact is the gate's
+    record and the row is the cycle's.  Every reader took the number from one of
+    them and no arm compared the two.  Measured: 1239 pairs state both, 82 rows
+    state one -- and the pairs agree to within 7e-8 (``045005`` rounds
+    0.9947289307 to six places), which is a spelling of the same measurement,
+    not a different one.
+
+    The comparison is numeric with a 1e-6 tolerance for that rounding; anything
+    larger is two different measurements wearing the same name.
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    for artifact in sorted(list(gates.glob("*/no_gate.json")) + list(gates.glob("*/gate.json"))):
+        run = artifact.parent.name
+        row_path = Path(root) / "benchmarks" / "ledger" / f"{run}.json"
+        if not row_path.exists():
+            continue
+        try:
+            record = load(artifact)
+            row = load(row_path)
+        except (OSError, ValueError):
+            continue
+        if not isinstance(record, dict) or not isinstance(row, dict):
+            continue
+        stated, published = record.get("perf_index"), row.get("perf_index")
+        if stated is None or published is None:
+            continue
+        try:
+            stated_value, published_value = float(stated), float(published)
+        except (TypeError, ValueError):
+            bad.append(f"{run}: {artifact.name} perf_index is not a number "
+                       f"({_text(stated)}) beside a row that publishes "
+                       f"{_text(published)}")
+            continue
+        if abs(stated_value - published_value) > 1e-6:
+            bad.append(f"{run}: {artifact.name} states perf_index={stated_value} "
+                       f"but its ledger row publishes {published_value}")
+    return bad
+
+
 BRANCH_GRANDFATHERED = frozenset({"023003", "102101"})
 
 
@@ -1471,6 +1514,7 @@ def main() -> int:
     bad_suite_counts = _artifact_suite_counts_unbound(root)
     bad_record_id = _record_identifier_unbound(root)
     bad_membership = _decision_membership_unbound(root)
+    bad_metric = _artifact_metric_unbound(root)
 
     summary = (load(root / "benchmarks/results/dashboard/dashboard.json").get("summary") or {})
     printed = summary.get("accepted")
@@ -1525,6 +1569,8 @@ def main() -> int:
                             "not its own directory: " + "; ".join(bad_record_id)),
         (not bad_membership, "a decision names a proposal its own proposals file "
                              "never lists: " + "; ".join(bad_membership)),
+        (not bad_metric, "gate artifact and ledger row publish different headline "
+                         "metrics: " + "; ".join(bad_metric)),
         (not bad_artifact_verdict, "artifact verdict contradicts the ledger row "
                                    "published beside it: "
                                    + "; ".join(bad_artifact_verdict)),
