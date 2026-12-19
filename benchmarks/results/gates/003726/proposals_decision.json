@@ -1,0 +1,52 @@
+{
+ "cycle": "003726",
+ "run_id": "003726",
+ "branch": "bench-dev-improved-003726-agent1",
+ "base_sha": "8bebe2de",
+ "agent": "agent1",
+ "tl_approval": "APPROVED:artifact-suite-baseline",
+ "tl_signoff": "SIGNED:003726",
+ "decision": "rejected",
+ "approved_proposal": "artifact-suite-baseline",
+ "approved": {
+  "id": "artifact-suite-baseline",
+  "landed": {
+   "commit": "a33d94c7",
+   "files": [
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_suite_baseline.py"
+   ]
+  },
+  "why": "read-only reader arm; zero tok/s claim"
+ },
+ "deferred": [
+  {
+   "id": "landed-files-vs-commit",
+   "reason": "8 measured departures in 89; a grandfather table keyed by run id would be a lie about the rule"
+  },
+  {
+   "id": "deferred-membership",
+   "reason": "413 of 500 rejected entries are prose, not proposal ids"
+  },
+  {
+   "id": "pytest-branch-in-scope",
+   "reason": "pytest.json's branch names where the suite finally ran"
+  }
+ ],
+ "rejected": [
+  {
+   "id": "perf-gate",
+   "reason": "documented exhausted: best unmerged 1.02917 against a 1.03 bar and 1.0423 four-round MDE"
+  }
+ ],
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/003726/pytest.json",
+  "command": "python -m pytest -q <78 files>",
+  "passed": 1074,
+  "failed": 0,
+  "errors": 0,
+  "skipped": 0,
+  "baseline": 1059
+ },
+ "one_variable": "an artifact's quoted test_suite.baseline equals the suite it cites: 476 pairs, 0 disagreements"
+}

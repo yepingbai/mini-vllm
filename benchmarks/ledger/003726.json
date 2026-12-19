@@ -1,0 +1,74 @@
+{
+ "schema_version": 1,
+ "run_id": "003726",
+ "created_at": "2026-12-20T00:41:13+0800",
+ "branch": "bench-dev-improved-003726-agent1",
+ "proposal_id": "artifact-suite-baseline",
+ "agent": "agent1",
+ "tl_approval": "APPROVED:artifact-suite-baseline",
+ "tl_signoff": "APPROVED",
+ "decision": "rejected",
+ "reason": "tooling, zero tok/s. The artifact repeats the suite size the round was measured against, and that number is the base of its delta; the four counts beside it were bound and the baseline was never read.",
+ "notes": "Suite 1074 = 1059 + 15 new cases; timed roots untouched. Pre-publish scoped run: 1073 passed + the known A6 changed-file-missing red; post-publish green.",
+ "kind": "no_gate",
+ "config": null,
+ "provenance": null,
+ "rounds": null,
+ "model": {
+  "path": null,
+  "sha256": null
+ },
+ "gate_artifact": "benchmarks/results/gates/003726/no_gate.json",
+ "perf_index": 1.0,
+ "candidate": null,
+ "baseline": null,
+ "metrics": null,
+ "accuracy": {
+  "passed": null,
+  "exact": null,
+  "total": null,
+  "token_agreement": null,
+  "mode": null,
+  "git_commit": null,
+  "model_sha256": null,
+  "golden_sha256": null,
+  "invalid_token_ids": null
+ },
+ "failure_reasons": [
+  "no_perf_claim_tooling_round"
+ ],
+ "gates": {
+  "G0_scope": true,
+  "G1_tests": true,
+  "G2_accuracy": false,
+  "G3_performance": false,
+  "G4_reproducibility": null,
+  "G5_review": false,
+  "G6_merge": false
+ },
+ "main_touched": false,
+ "gate_duration_s": null,
+ "cycle": "003726",
+ "base_sha": "8bebe2de",
+ "changed_files": [
+  "scripts/check_release_state.py",
+  "tests/test_check_release_state_suite_baseline.py",
+  "benchmarks/ledger/003726.json",
+  "benchmarks/results/gates/003726/proposals.json",
+  "benchmarks/results/gates/003726/proposals_decision.json",
+  "benchmarks/results/gates/003726/no_gate.json",
+  "benchmarks/results/gates/003726/pytest.json",
+  "docs/CYCLE_RUNBOOK.md"
+ ],
+ "timed_path_untouched": true,
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/003726/pytest.json",
+  "command": "python -m pytest -q <78 files>",
+  "passed": 1074,
+  "failed": 0,
+  "errors": 0,
+  "skipped": 0,
+  "baseline": 1059
+ },
+ "one_variable": "an artifact's quoted test_suite.baseline equals the suite it cites: 476 pairs, 0 disagreements"
+}

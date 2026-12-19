@@ -52138,3 +52138,25 @@ artifact 写 `rejected`、行写 `timeout` 或 `inconclusive`——行记的是�
 
 **计数。** 1059 passed / 0 failed（基线 1044，+15），`check_evidence` ERRORS: 0，
 `check_release_state --ref HEAD` problems: []。施工 `619a48b0` 于 00:25:04（起 00:23:59，T+6 00:29:59，盒内）。
+
+## 7.594 Cycle 003726 (tooling): artifact 抄的基线，得是它引用的那份套件里的基线
+
+artifact 从它引用的那份套件里抄四个计数，`_artifact_suite_counts_unbound` 已经把
+`passed`/`failed`/`errors`/`skipped` 四个槽绑住了。同一个 `test_suite` 块里还躺着**第五个数字**：
+`baseline`——这一轮被测时所对的套件规模，也就是它那个 delta 的底座。**没有人读过它。**
+一份 artifact 说基线 1029、引用的套件说 1014，就是在用自己的底座之外的数字报一个增量，
+而两边文件各自都读得通。
+
+**判一条。** 476 份 artifact 的引用解析得开、且两边都给出整数基线，
+**476 份全部相等**。两边都不写基线的 635 份不判（早期轮次两边同样不写，不是缺陷）。
+
+不判：布尔或浮点、字符串、没引用或引用指不到文件的、以及只缺 `baseline` 一侧的。
+
+**反例记录。** 否掉三个同样测过的变体：要求裁决里 `approved.landed.files` 等于那次提交真的改了哪些文件
+（89 份能读，81 份相符、8 份不符——四份提交还动了裁决没写的 `README.md`、一份裁决写了提交没动的 runbook、
+三份列的文件被后来的 squash 抹掉；一上来就有 8 处发现的规则，只能靠一张按 run id 键的豁免表活下去，那是对规则的谎）、
+要求 `deferred`/`rejected` 里的 id 都在 `proposals.json` 里（500 条里有 413 条是散文，不是 id）、
+把 `pytest.json` 的 `branch` 并进分支规则（31 份里 3 份写 `prerelease`，是 cherry-pick 后套件最终跑的分支）。
+
+**计数。** 1074 passed / 0 failed（基线 1059，+15），`check_evidence` ERRORS: 0，
+`check_release_state --ref HEAD` problems: []。施工 `a33d94c7` 于 00:38:17（起 00:37:26，T+6 00:43:26，盒内）。
