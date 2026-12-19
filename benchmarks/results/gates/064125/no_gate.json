@@ -1,10 +1,20 @@
 {
- "kind": "no_gate",
- "run_id": "064125",
- "decision": "rejected",
- "perf_index": null,
- "reason": "tooling round: a read-only checker arm plus its test module; no timed file is touched and no perf claim is made",
- "one_variable": "a twenty-sixth reader arm: the gate registry must list the ledger's rows and count its own entries. No timed file is read or written.",
- "timed_path_untouched": true,
- "cases": {}
+  "kind": "no_gate",
+  "run_id": "064125",
+  "decision": "rejected",
+  "perf_index": null,
+  "reason": "tooling round: a read-only checker arm plus its test module; no timed file is touched and no perf claim is made",
+  "one_variable": "a twenty-sixth reader arm: the gate registry must list the ledger's rows and count its own entries. No timed file is read or written.",
+  "timed_path_untouched": true,
+  "cases": {},
+  "regenerated_artifacts_by_publish": [
+    "benchmarks/results/GATE_REGISTRY.md",
+    "benchmarks/results/PERF_TREND.md",
+    "benchmarks/results/dashboard/dashboard.json",
+    "benchmarks/results/dashboard/index.html",
+    "benchmarks/results/dashboard/ledger-index.json",
+    "benchmarks/results/dashboard/live-cycles-data.js",
+    "benchmarks/results/dashboard/live.html",
+    "benchmarks/results/gate_registry.json"
+  ]
 }
