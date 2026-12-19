@@ -875,6 +875,47 @@ def _artifact_metric_unbound(root) -> list[str]:
     return bad
 
 
+def _artifact_pass_accuracy_unbound(root) -> list[str]:
+    """A gate that says it passed must report every case exact.
+
+    ``passed`` is the artifact's verdict and the ``accuracy`` block beside it
+    reports how many cases the two arms agreed on (``exact``) out of how many
+    ran (``total``).  Nothing read the two together, so an artifact could
+    declare a pass while its own accuracy block reports a missed case.
+
+    Measured: exactly 2 artifacts declare a pass and both report ``exact`` 12 of
+    ``total`` 12 (082254, 091641); the other 1245 reject and are not judged,
+    because a rejection is a statement about the whole gate and not about the
+    block.  So the rule is one direction, and it needs no case count: a pass
+    must not sit beside a block that disagrees with itself.
+
+    A missing block, a non-dict block, or a non-integer ``exact``/``total`` is
+    not judged -- the block states the count or it does not.
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    for artifact in sorted(list(gates.glob("*/no_gate.json")) + list(gates.glob("*/gate.json"))):
+        run = artifact.parent.name
+        try:
+            record = load(artifact)
+        except (OSError, ValueError):
+            continue
+        if not isinstance(record, dict) or record.get("passed") is not True:
+            continue
+        block = record.get("accuracy")
+        if not isinstance(block, dict):
+            continue
+        exact, total = block.get("exact"), block.get("total")
+        if isinstance(exact, bool) or isinstance(total, bool):
+            continue
+        if not isinstance(exact, int) or not isinstance(total, int):
+            continue
+        if exact != total:
+            bad.append(f"{run}: {artifact.name} declares passed=true while its "
+                       f"accuracy block reports {exact} of {total} cases exact")
+    return bad
+
+
 GATE_PERF_BAR = 1.03
 
 
@@ -1559,6 +1600,7 @@ def main() -> int:
     bad_membership = _decision_membership_unbound(root)
     bad_metric = _artifact_metric_unbound(root)
     bad_verdict_metric = _artifact_verdict_metric_unbound(root)
+    bad_pass_accuracy = _artifact_pass_accuracy_unbound(root)
 
     summary = (load(root / "benchmarks/results/dashboard/dashboard.json").get("summary") or {})
     printed = summary.get("accepted")
@@ -1613,6 +1655,8 @@ def main() -> int:
                             "not its own directory: " + "; ".join(bad_record_id)),
         (not bad_membership, "a decision names a proposal its own proposals file "
                              "never lists: " + "; ".join(bad_membership)),
+        (not bad_pass_accuracy, "gate artifact declares a pass beside an accuracy "
+                                "block that misses a case: " + "; ".join(bad_pass_accuracy)),
         (not bad_verdict_metric, "gate artifact declares a pass beside a sub-bar "
                                  "metric: " + "; ".join(bad_verdict_metric)),
         (not bad_metric, "gate artifact and ledger row publish different headline "
