@@ -4,15 +4,15 @@
  "kind": "no_gate",
  "branch": "bench-dev-improved-235016-agent1",
  "base_sha": "65053e06",
- "approved_proposal": "cited-suite-counts",
- "tl_approval": "APPROVED:cited-suite-counts",
+ "approved_proposal": "decision-suite-quote",
+ "tl_approval": "APPROVED:decision-suite-quote",
  "tl_signoff": "SIGNED:235016",
  "decision": "rejected",
  "passed": false,
  "perf_index": 1.0,
  "changed_files": [
   "scripts/check_release_state.py",
-  "tests/test_check_release_state_suite_citation.py",
+  "tests/test_check_release_state_suite_quote_agreement.py",
   "benchmarks/ledger/235016.json",
   "benchmarks/results/gates/235016/proposals.json",
   "benchmarks/results/gates/235016/proposals_decision.json",
@@ -31,8 +31,8 @@
   "baseline": 1014
  },
  "b8_basis": "not measured this cycle. One checker function and one test module; no engine file, no gate file, no golden case, so there is nothing to time.",
- "one_variable": "a quoted suite count equals the count in the record it cites: 1389 failed, 197 errors, 106 skipped, 0 disagreements",
- "reason": "tooling, zero tok/s. The citation and the quoted counts are two statements about one suite run; a document quoting a failure the cited record does not report states a result that exists nowhere, and both the quote and the record read fine alone.",
+ "one_variable": "a decision's suite quote equals the cited record: 350 quotes of failed/errors/skipped, 0 disagreements",
+ "reason": "tooling, zero tok/s. The decision repeats the suite result as the evidence it decided on, and only the gate artifacts' copy of that quote was ever read; a decision claiming a failure the cited record does not report states evidence that exists nowhere.",
  "failure_reasons": [
   "no_perf_claim_tooling_round"
  ],

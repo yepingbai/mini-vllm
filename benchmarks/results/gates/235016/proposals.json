@@ -5,22 +5,22 @@
  "base_sha": "65053e06",
  "proposals": [
   {
-   "id": "cited-suite-counts",
-   "title": "a cited suite must report the counts it is quoted for",
+   "id": "decision-suite-quote",
+   "title": "the suite quote in a decision must match the record it cites",
    "status": "approved",
-   "variable": "the counts a document quotes from its test_suite citation against the record it cites",
-   "census": "1389 documents quote failed, 197 errors, 106 skipped beside a countable citation; all agree with the cited record",
-   "rule": "where a document's test_suite cites a file that exists and both sides state failed, errors or skipped as numbers, they must be equal",
+   "variable": "the counts a proposals_decision.json quotes from its test_suite citation against the record it cites",
+   "census": "350 quotes of failed/errors/skipped sit in decision documents beside a countable citation; all 350 equal the cited record. The gate artifacts' own quote was already bound, and only there",
+   "rule": "where a decision's test_suite cites a file that exists and both sides state failed, errors or skipped as numbers, they must be equal",
    "risk": "none measurable: the population is unanimous at construction time",
-   "why": "a document saying the cited suite left one failure while the cited record says none reports a suite result that exists nowhere; the citation and the quote are two statements about one run and only one of them is a measurement."
+   "why": "the decision repeats the suite result as the evidence it decided on -- it is the record that sent the round to the gate -- and no reader touched those numbers; a decision claiming a failing suite while citing a clean record reports evidence that exists nowhere, and both the decision and the record read fine alone"
   },
   {
-   "id": "suite-passed-count",
-   "title": "the quoted pass count must equal the cited record's",
+   "id": "decision-suite-passed-quote",
+   "title": "the quoted pass count in a decision must equal the cited record's",
    "status": "rejected",
    "measured": true,
-   "census": "1189 documents quote passed, 7 disagree: 001511, 010139, 143237, 144950, 151303 and two more keep 0 while the cited record reports 509-992 passing tests",
-   "why_rejected": "the slot meant something else before it meant a count; binding it would need either a seven-entry grandfather table (a lie about the rule) or a redefinition of the field. The finding is recorded here and the field stays unjudged."
+   "census": "1189 documents quote passed, 7 decisions disagree: 001511, 010139, 143237, 144950, 151303 and two more keep 0 while the cited record reports 509-992 passing tests",
+   "why_rejected": "the slot meant a flag before it meant a count, and the older artifact arm already carries three of these as grandfathers; binding the slot here would only force a table keyed by run id, which is a lie about the rule. The finding stays recorded and the slot stays unjudged."
   },
   {
    "id": "version-manifest-perf-vs-index",
