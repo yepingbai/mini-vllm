@@ -2239,6 +2239,73 @@ def _runbook_suite_count_unbound(root) -> list[str]:
     return bad
 
 
+def _runbook_clock_claim_unbound(root) -> list[str]:
+    """A runbook section's stated clock must pass its own time-box.
+
+    Each closing section states the time its construction was committed -- "施工
+    `<sha>` 于 HH:MM:SS（起 HH:MM:SS，T+6 HH:MM:SS，盒内）" -- and the three clock
+    readings in that sentence are related to each other: the box opens at 起, the
+    T+6 deadline is six minutes later, and the verdict says whether the commit
+    landed inside it.  The arms that read a section bind the run it names to the
+    files that run wrote, its suite counts, and its verdict word, but none of them
+    reads the times: a section can state 于 05:41:00（起 05:03:06，T+6 05:09:06，盒内）
+    and the run resolves, the counts match, and the sentence still reads fine.
+
+    Measured: 59 sections state all three readings, the deadline is start + 6
+    minutes in all 59, the commit is never stated before the box opens, and all
+    59 verdicts are 盒内 with a commit inside the window.
+
+    Not judged: the commit's own git timestamp (six sections state a time 1-7 s
+    off it and §7.581 states 21:32:03 over a commit stamped 21:38:01, so the
+    stated clock is the minute the commit was written, not the commit record),
+    the second by which 起 may trail the run id it is derived from (three
+    sections: 7.567, 7.588, 7.605), and a section that states no clock, names no
+    run, or carries no verdict.
+    """
+    bad: list[str] = []
+    runbook = Path(root) / "docs" / "CYCLE_RUNBOOK.md"
+    if not runbook.is_file():
+        return bad
+    try:
+        text = runbook.read_text(encoding="utf-8")
+    except (OSError, UnicodeDecodeError):
+        return bad
+    sections = re.findall(r"^##\s+(\d+\.\d+)(.*?)$([\s\S]*?)(?=^##\s+\d+\.\d+|\Z)",
+                          text, re.M)
+    stamps = re.compile(
+        r"施工\s*`([0-9a-f]{7,40})`\s*于\s*(\d{2}):(\d{2}):(\d{2})"
+        r"（起\s*(\d{2}):(\d{2}):(\d{2})，T\+6\s*(\d{2}):(\d{2}):(\d{2})，([^）]*)）")
+
+    def seconds(hh, mm, ss):
+        return int(hh) * 3600 + int(mm) * 60 + int(ss)
+
+    for number, _heading, body in sections:
+        stated = stamps.search(body)
+        if not stated:
+            continue
+        commit = seconds(*stated.group(2, 3, 4))
+        start = seconds(*stated.group(5, 6, 7))
+        deadline = seconds(*stated.group(8, 9, 10))
+        verdict = stated.group(11).strip()
+        if (start + 360) % 86400 != deadline:
+            bad.append(f"§{number}: T+6 {deadline // 3600:02d}:{deadline % 3600 // 60:02d}"
+                       f":{deadline % 60:02d} is not six minutes after start {start // 3600:02d}"
+                       f":{start % 3600 // 60:02d}:{start % 60:02d}")
+            continue
+        elapsed = (commit - start) % 86400
+        if elapsed > 43200:
+            bad.append(f"§{number}: states the commit before the box opens "
+                       f"({commit // 3600:02d}:{commit % 3600 // 60:02d}:{commit % 60:02d} "
+                       f"before {start // 3600:02d}:{start % 3600 // 60:02d}:"
+                       f"{start % 60:02d})")
+        elif verdict == "盒内" and elapsed > 360:
+            bad.append(f"§{number}: says 盒内 over a commit stated {elapsed // 60} min "
+                       f"{elapsed % 60} s after the box opened")
+        elif not verdict:
+            bad.append(f"§{number}: states a clock with no verdict")
+    return bad
+
+
 def _accuracy_gate_claim_unbound(root) -> list[str]:
     """A row that ticks the accuracy gate must carry a full accuracy block.
 
@@ -3642,6 +3709,7 @@ def main() -> int:
     bad_trend_chain = _trend_chain_unbound(root)
     bad_metrics_csv = _metrics_csv_manifest_unbound(root)
     bad_runbook_counts = _runbook_suite_count_unbound(root)
+    bad_runbook_clocks = _runbook_clock_claim_unbound(root)
 
     summary = (load(root / "benchmarks/results/dashboard/dashboard.json").get("summary") or {})
     printed = summary.get("accepted")
@@ -3767,6 +3835,8 @@ def main() -> int:
                               "manifest rounded: " + "; ".join(bad_metrics_csv)),
         (not bad_runbook_counts, "a runbook section's suite counts are not its "
                                  "run's counts: " + "; ".join(bad_runbook_counts)),
+        (not bad_runbook_clocks, "a runbook section's stated clock does not pass "
+                                 "its own box: " + "; ".join(bad_runbook_clocks)),
         (not bad_proposal_ids, "a proposal file repeats an id: "
                                + "; ".join(bad_proposal_ids)),
         (not bad_scope, "a round changed less than the scope it was approved for: "
