@@ -20,5 +20,15 @@
     "docs/CYCLE_RUNBOOK.md"
   ],
   "comparison": null,
-  "note": "a reader arm cannot move perf_index; the perf route is documented exhausted"
+  "note": "a reader arm cannot move perf_index; the perf route is documented exhausted",
+  "regenerated_artifacts_by_publish": [
+    "benchmarks/results/GATE_REGISTRY.md",
+    "benchmarks/results/PERF_TREND.md",
+    "benchmarks/results/dashboard/dashboard.json",
+    "benchmarks/results/dashboard/index.html",
+    "benchmarks/results/dashboard/ledger-index.json",
+    "benchmarks/results/dashboard/live-cycles-data.js",
+    "benchmarks/results/dashboard/live.html",
+    "benchmarks/results/gate_registry.json"
+  ]
 }
