@@ -1597,6 +1597,52 @@ def _verdict_agreement_unbound(root) -> list[str]:
                 bad.append(f"{run}: {name} says {stated} but the row says {verdict}")
     return bad
 
+
+def _timed_path_claim_agreement_unbound(root) -> list[str]:
+    """A round's row and its artifact must agree on whether timed files moved.
+
+    ``timed_path_untouched`` is the flag every later claim rests on: a round that
+    says no timed file moved is allowed to land without burning a gate.  It is
+    written twice -- in the gate artifact the round ships and in its ledger row --
+    and the arms that read it read one side only: the artifact's flag against the
+    artifact's own proof, the row's flag against the row's own file list.  The two
+    records can disagree about whether timed files moved, and each reads fine
+    alone: one says the round was free, the other says it was not.
+
+    Measured: 80 rounds state the flag as a boolean in both records, and all 80
+    agree.
+
+    Not judged: either side missing the flag or stating it as something other than
+    a boolean, and a round with no artifact.
+    """
+    bad: list[str] = []
+    ledger = Path(root) / "benchmarks" / "ledger"
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    if not ledger.is_dir() or not gates.is_dir():
+        return bad
+    for path in sorted(ledger.glob("*.json")):
+        row = load(path)
+        if not isinstance(row, dict):
+            continue
+        claimed = row.get("timed_path_untouched")
+        if not isinstance(claimed, bool):
+            continue
+        run = path.stem
+        for name in ("no_gate.json", "gate.json"):
+            artifact_path = gates / run / name
+            if not artifact_path.is_file():
+                continue
+            artifact = load(artifact_path)
+            if not isinstance(artifact, dict):
+                continue
+            stated = artifact.get("timed_path_untouched")
+            if not isinstance(stated, bool):
+                continue
+            if stated != claimed:
+                bad.append(f"{run}: {name} says timed_path_untouched={stated} "
+                           f"but the row says {claimed}")
+    return bad
+
 def _accuracy_gate_claim_unbound(root) -> list[str]:
     """A row that ticks the accuracy gate must carry a full accuracy block.
 
@@ -2989,6 +3035,7 @@ def main() -> int:
     bad_accuracy_claim = _accuracy_gate_claim_unbound(root)
     bad_runbook_run = _runbook_section_run_unbound(root)
     bad_verdict = _verdict_agreement_unbound(root)
+    bad_timed_claim = _timed_path_claim_agreement_unbound(root)
 
     summary = (load(root / "benchmarks/results/dashboard/dashboard.json").get("summary") or {})
     printed = summary.get("accepted")
@@ -3092,6 +3139,8 @@ def main() -> int:
                               "not record: " + "; ".join(bad_runbook_run)),
         (not bad_verdict, "a round's artifact and its ledger row state different "
                           "verdicts: " + "; ".join(bad_verdict)),
+        (not bad_timed_claim, "a round's artifact and its ledger row disagree on "
+                              "whether timed files moved: " + "; ".join(bad_timed_claim)),
         (not bad_proposal_ids, "a proposal file repeats an id: "
                                + "; ".join(bad_proposal_ids)),
         (not bad_scope, "a round changed less than the scope it was approved for: "
