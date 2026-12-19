@@ -11,5 +11,12 @@
  "baseline_note": "463 - 7 new cases = 456. The 7 are tests/test_check_release_state_signoff_binding.py; no case was deleted or superseded, and the fixture rows in tests/test_release_state.py gained tl_signoff without changing that module's count.",
  "new_tests_count": 7,
  "timing_note": "Measured on the construction tree (f0150cf7) plus the fixture repair, BEFORE this directory's records were written. The archive-facing case (test_check_evidence_scan_scope.py::test_the_real_archive_still_passes_by_default_discovery) reds transiently until no_gate.json's cited ledger row and this pytest.json are in the tree; the authoritative green run is the one repeated after the record commit and after the publish commit, both recorded in the runbook.",
- "published": null
+ "published": {
+  "final_head": "e670acc779b1e36f6638e1b046c86bd7c2a6f2b2",
+  "final_tree": "88a5a5ff3c7df0f0fbae17b39f1bfd1fbef9e2a3",
+  "refs_containing": [
+   "refs/heads/bench-dev-improved-130444-agent1"
+  ],
+  "contract": "run-tree-sha/1"
+ }
 }

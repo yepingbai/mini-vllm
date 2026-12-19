@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-19T12:54:49+0800",
+ "generated_at": "2026-12-19T13:15:22+0800",
  "git": {
-  "branch": "bench-dev-improved-124402-agent1",
-  "head_sha": "029dd850",
-  "head_subject": "bench(124402): tooling round, no gate -- the writer may not record a shape the readers cannot read back"
+  "branch": "bench-dev-improved-130444-agent1",
+  "head_sha": "e670acc7",
+  "head_subject": "chore(130444): record the round -- G5 gets a reader"
  },
  "summary": {
-  "cycles": 1374,
+  "cycles": 1375,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 1.0995477010754384,
@@ -16499,6 +16499,18 @@
    "n": 1374,
    "run_id": "124402",
    "created_at": "2026-12-19T12:53:59+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 1375,
+   "run_id": "130444",
+   "created_at": "2026-12-19T13:13:18+0800",
    "decision": "rejected",
    "perf_index": 1.0,
    "cumulative": 2.8371683108159402,
