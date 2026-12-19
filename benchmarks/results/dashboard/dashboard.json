@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-20T03:39:58+0800",
+ "generated_at": "2026-12-20T03:53:25+0800",
  "git": {
-  "branch": "bench-dev-improved-033525-agent1",
-  "head_sha": "0323e50e",
-  "head_subject": "bench(033525): ledger row, proposals and no_gate artifacts for the perf_index ratio arm"
+  "branch": "bench-dev-improved-034950-agent1",
+  "head_sha": "ffc7e4d1",
+  "head_subject": "bench(034950): ledger row, proposals and no_gate artifacts for the ttft summary arm"
  },
  "summary": {
-  "cycles": 1436,
+  "cycles": 1437,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 1.0995477010754384,
@@ -17243,6 +17243,18 @@
    "n": 1436,
    "run_id": "033525",
    "created_at": "2026-12-20T03:37:06+0800",
+   "decision": "rejected",
+   "perf_index": null,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 1437,
+   "run_id": "034950",
+   "created_at": "2026-12-20T03:50:33+0800",
    "decision": "rejected",
    "perf_index": null,
    "cumulative": 2.8371683108159402,
