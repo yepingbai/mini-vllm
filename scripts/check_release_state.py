@@ -1504,6 +1504,59 @@ def _suite_quote_agreement_unbound(root) -> list[str]:
     return bad
 
 
+def _timed_path_proof_b8_unbound(root) -> list[str]:
+    """The B8 a round quotes must be the B8 its own timing proof holds.
+
+    ``timed_path_proof.json`` is the record that the round did or did not touch
+    the timed roots, and it stamps the B8 figure it stands on -- either measured
+    that round or reused from the last public median, and its note says which.
+    The artifact stamps the same figure as the number the round quotes.  Nothing
+    put the two side by side.  A round quoting a B8 its own proof does not hold
+    reports a number whose stated provenance is a document that says something
+    else, and both documents read fine alone.
+
+    Measured: 213 run directories hold a proof that states the figure beside an
+    artifact that states it too, and every pair agrees.
+
+    Not judged: a proof that states no figure (the release-safety rounds record a
+    note instead), a directory with no gate artifact, and a figure that is absent
+    or not a number.  The tolerance is float noise: every honest pair is equal.
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    for proof_path in sorted(gates.glob("*/timed_path_proof.json")):
+        try:
+            proof = load(proof_path)
+        except (OSError, ValueError):
+            continue
+        if not isinstance(proof, dict):
+            continue
+        quoted = proof.get("b8_tok_s")
+        if isinstance(quoted, bool) or not isinstance(quoted, (int, float)):
+            continue
+        run = proof_path.parent.name
+        artifact_path = None
+        for name in ("no_gate.json", "gate.json"):
+            if (proof_path.parent / name).is_file():
+                artifact_path = proof_path.parent / name
+                break
+        if artifact_path is None:
+            continue
+        try:
+            artifact = load(artifact_path)
+        except (OSError, ValueError):
+            continue
+        if not isinstance(artifact, dict):
+            continue
+        reported = artifact.get("b8_tok_s")
+        if isinstance(reported, bool) or not isinstance(reported, (int, float)):
+            continue
+        if abs(float(quoted) - float(reported)) > 1e-9:
+            bad.append(f"{run}: {artifact_path.name} quotes b8_tok_s={reported:g} "
+                       f"but its own timing proof holds {quoted:g}")
+    return bad
+
+
 def _approval_agreement_unbound(root) -> list[str]:
     """A verdict and the decision it executes must record the same approval.
 
@@ -2622,6 +2675,7 @@ def main() -> int:
     bad_document_cycle = _gate_document_cycle_unbound(root)
     bad_case_list = _accuracy_case_list_unbound(root)
     bad_suite_quote = _suite_quote_agreement_unbound(root)
+    bad_proof_b8 = _timed_path_proof_b8_unbound(root)
 
     summary = (load(root / "benchmarks/results/dashboard/dashboard.json").get("summary") or {})
     printed = summary.get("accepted")
@@ -2711,6 +2765,8 @@ def main() -> int:
                              "sweep it reports: " + "; ".join(bad_case_list)),
         (not bad_suite_quote, "a decision quotes a suite result the record it "
                               "cites does not report: " + "; ".join(bad_suite_quote)),
+        (not bad_proof_b8, "a round quotes a B8 its own timing proof does not "
+                            "hold: " + "; ".join(bad_proof_b8)),
         (not bad_proposal_ids, "a proposal file repeats an id: "
                                + "; ".join(bad_proposal_ids)),
         (not bad_scope, "a round changed less than the scope it was approved for: "
