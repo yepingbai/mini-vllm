@@ -7,7 +7,7 @@
 
 - 最近 accepted：`033005`，perf_index **1.100**
 - 累计 accepted 倍数（几何链乘，非端到端）：**2.837×**——11 版逐轮同轮 ABBA 比值连乘，非端到端 A/B；端点实测 2.01×（95% CI 1.90–2.11，gates/204001）
-- accepted / 总轮次：**11 / 1449**
+- accepted / 总轮次：**11 / 1450**
 - 最新 B1：**15.94 tok/s**；B8：**78.76 tok/s**；prefill512 TTFT：**902 ms**（最后一条 accepted：`033005` · 2026-12-03）
 
 ## perf_index 曲线
@@ -1546,6 +1546,7 @@ TL 批的是 `lane7-030321-row-dependent-decode-panel-count`：把 `mini_vllm/la
 | 1447 | `062447` | 2026-12-20T06:25:42 | rejected | — | — → — | — → — | — → — | None/None | tooling round: one reader arm over the version bundle README pages; no timed path read or written, so no perf claim and no gate |
 | 1448 | `064125` | 2026-12-20T06:43:02 | rejected | — | — → — | — → — | — → — | None/None | tooling round: the gate registry must list the ledger's rows and count its own entries; no timed file is touched and no perf claim is made |
 | 1449 | `065835` | 2026-12-20T07:00:43 | rejected | — | — → — | — → — | — → — | None/None | tooling round: the dashboard's live cycle data must plot the ledger rows it came from; no timed file is touched and no perf claim is made |
+| 1450 | `071611` | 2026-12-20T07:17:00 | rejected | — | — → — | — → — | — → — | None/None | tooling round: the dashboard's run index must list the archive rows in its own order; no timed file is touched and no perf claim is made |
 
 ## 读图规则
 
