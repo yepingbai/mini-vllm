@@ -50653,3 +50653,81 @@ baseline 510 = 563 − 53 个新用例。N4 车道闭轮前未交，按「未提
 `CYCLE_RUNBOOK.md:212-220`，跑不出 comparison 的轮**根本没有 comparison**——手写的是**台账行本身**
 （`RELEASE_STANDARD.md` §10 的字段形状）。可达性结论不变（读者读的正是那个手写产物），但这句话点错了
 产物名，下一轮改记录时不重复。
+
+## 7.541 Cycle 120302 (tooling): 记录器不再被一个非映射的 `accuracy` 杀死
+
+7.539/7.540 收的是**读者**：`make_dashboard.py`、`make_trend.py`、`gate_registry.py` 拿到手写字段先
+`isinstance(..., dict)` 再解引用。那一轮把写手侧明确挂起（`deferred_findings` 第 2 条：「
+`record_ledger.py:901`/`:977` 直接解引用 `accuracy`，非 dict 会在写出之前杀死记录器」）。本轮收的就是这一条，
+而且是同一条规则的**最后一个**站点——不是新规则。
+
+**缺陷**。`record_ledger.py:901` 是 `accuracy = comparison.get("accuracy") or {}`。`or {}` 吃掉全部 falsy
+形状（`[]`/`{}`/`0`/`False`/`None`/`""`），**只有 truthy 非映射**会穿过去：`"12/12 exact"`、`["12/12 exact"]`、
+`12`、`True`，然后在行字面量（base 上 `:977-985`，现 `:986-994`）的九个 `accuracy.get(...)` 上炸，
+**16 行 AttributeError，既没点名 `--comparison` 也没点名 `accuracy`**。同一个文件里已经有两处按守卫写法读它：
+`accuracy_gate`（`:337`）、`accuracy_identity_mismatches`（`:224`）；`_ledger_provenance`（`:584-587`）和
+`branch_identity_mismatch`（`:423`）也早就是守卫写法。所以行字面量是**唯一一处和它们不一致**的地方。
+
+**补丁**（`7891cf6d`，2 行 + 10 行注释）：
+
+```python
+accuracy = comparison.get("accuracy")
+accuracy = accuracy if isinstance(accuracy, dict) else {}
+```
+
+**它不会伪造通过**，这是本轮最重要的一句。同一个 payload，`accuracy_gate` 本来就返回 `False`，所以守卫之后
+的行是 `G2_accuracy=false` + 九个 `null` —— 和 `accuracy: null` 的行**逐字段相等**（p3risk 实测）。
+
+**红→绿**。在 `158a6679` 上装同一份测试文件：**4 failed / 14 passed**，四个 truthy 形状四个方向，
+每个都是 `AttributeError: '<str|list|int|bool>' object has no attribute 'get'`（`:977`）；补丁后 **18 passed**。
+`[]`/`{}`/`0`/`False`/`None`/`""` **从来不复现**——这就是 112534 用 `metrics: []` 做出空转夹具的同一个坑，
+所以夹具必须用 truthy 形状。6 个新用例：4 个 truthy 非映射 + 1 个 falsy（证明旧行为不变）+ 1 个合法映射
+（证明守卫是类型测试、不是丢弃）。p2test 在自己那份拷贝上独立量到 **4 failed / 12 passed** / **16 passed**
+（它的版本早于两个非回归用例）。
+
+**失败方式：响而干净**。崩溃发生在 `out.exists()`（`:1002`）和 `_write_entry` **之前**，所以没有半行台账、
+没有半建的 gates 目录、没有临时文件——代价是**发布跑不动**，不是记录被污染。这个结论比 7.540 的更轻，
+也写在提交信息里，避免下一轮把它当成「数据损坏」重新论证。
+
+**可达性（诚实地收窄）**。只有一种入口：**有门禁**的轮次走到 P7 第 1 步，而 comparison 被人手改过。
+`no_gate` 行走不到写手（它的行本身是手写的，`CYCLE_RUNBOOK.md:212-220`——这是 7.540 闭轮后更正的用词）；
+`check_accuracy.py:174` 永远写 dict；`--decision accepted` 在 `:905` 更早就拒了；`--dry-run` **照样崩**，
+所以连彩排都会死。
+
+**普查（这是本轮的口径）**。台账 **1371 行**：`accuracy` 1336 dict / 1 null / 34 absent / **0 non-dict**；
+磁盘上 **74-79 个** `gates/*/comparison.json`：只有 dict 或 null / **0 non-dict**。**一个坏形状都没发生过。**
+所以能写的只有「记录器不再死」，绝不能写「这个崩溃发生过」；提交信息、测试 docstring、`no_gate.json`
+三处都是这个口径。
+
+**中性性**。三个真实存档 comparison（`gates/172002`、`gates/231304`）守卫前后**逐字节相同**的行；
+`PERF_TREND.md`、`GATE_REGISTRY.md`、`gate_registry.json`、`dashboard.json`、`index.html` 重建**完全一致**。
+结构上也是必然：这些字段在全档里只有 dict 或 null。
+
+**一条车道反对，照原样记着**。p4alt 投了**反对票**，三条理由：(1) 这是相对 114242 的**第二个变量**（那轮判的是
+读者，这轮是写手），一变量口径因此变弱；(2) 可达性靠的是一个**没有文档描述**的操作流——34 个无 `accuracy`
+的行和 1 个 null 行都不需要写手崩就能存在，runbook 里没有任何一步教人往 comparison 里手改 `accuracy`；
+(3) 把字段强制成 `{}` 写进**只追加**的台账行，可能被读成「把畸形记录洗白」，哪怕得到的判定和 `accuracy_gate`
+一致。它更想要的是：在 `failure_reasons` 里加一个**点名畸形字段**的标记（便宜、留痕），或者干脆在
+`load_comparison` 里做**字段形状契约**（它的第一选择，一次覆盖所有字段）。它还给了下一轮的排序：
+(1) `load_comparison` 字段形状契约，(2) `gates: []` / `gates: "x"` 的语义，(3) `check_evidence.py:28200-28201`
+/`:28303` 的 case 侧读取。**这三条原样进 `deferred_findings`**，不消化、不改写。
+
+主控的判断（也是 `approval_reason` 里的那句）：发布路径上一个 16 行、点不出名的崩溃，值两行代码——即使普查
+干净；而 p4alt 自己的第一选择（`load_comparison` 契约）是**更大的**改动，动的是「一轮允许记录什么」。
+
+**已归档、未落地：`failure_reasons` 是同一个形状规则，但是另一个变量，而且它是 fail-open。** 三处未守卫：
+`:136`（`any(... for r in ...)`）、`:344`（同）、`:900`（`list(comparison.get("failure_reasons") or [])`）。
+p3risk 量到：正确的列表 `["accuracy_failed"]` 让 G2 保持 false，而写错成字符串 `"accuracy_failed"` 会被
+**逐字符**迭代并让 G2 变 **true**；`rounds_incomplete` 对 G4 同理。这不是「杀死写手」，这是**打开闸门**，
+值得单独一轮论证，不该搭在崩溃修复上——所以只记录，不落。
+
+**一个变量：一个。** 一处站点、一个 `isinstance`、同一套 `accuracy_gate` 已在用的写法，不改任何判定、阈值、
+金标准用例、线程数或基准负载。两个落地文件都在 `GATE_TIMED_ROOTS`
+（`check_evidence.py:24962-24963`）之外，`record_ledger.py` 的导入方全是**门禁之后**的发布器
+（`prelease_publish.py`、`version_snapshot.py`、`check_release_state.py`）——这也正是为什么它一崩就崩在
+闸门已经花掉之后。
+
+**时间盒**。12:03:02 起跑，T+6 = 12:09:02；施工提交 `7891cf6d` 落在 12:07:06，**在盒内**。pytest 范围
+沿用 114242 定好的口径（`tests/` 下所有提到 `record_ledger` 的模块，**排除**
+`tests/test_check_evidence_ledger.py` 这个全档级用例）：**30 文件 390 passed in 228.78s**，
+baseline 384 = 390 − 6 个新用例。四车道全部交卷（本轮与 114242 不同），反对意见也进了档。
