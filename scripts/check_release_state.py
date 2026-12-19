@@ -1105,6 +1105,48 @@ def _main_touched_unbound(root) -> list[str]:
     return bad
 
 
+ARTIFACT_KINDS = {"no_gate.json": "no_gate", "gate.json": "gate", "pytest.json": "pytest"}
+
+
+def _artifact_kind_unbound(root) -> list[str]:
+    """An artifact's ``kind`` must name the file it is written into.
+
+    A run directory holds three fixed names and each one means a role: the gate
+    verdict, the tooling verdict, the suite.  ``kind`` restates that role inside
+    the file, and a reader who dispatches on it -- a dashboard, a report, a
+    person -- has no other way to know a ``no_gate.json`` that says ``gate`` is
+    not a gate.  Nothing compared the two.
+
+    Measured: 2666 files carry one of the three names across 1377 directories;
+    1375 state a ``kind`` and every one of them names its own file.
+
+    Not judged: the 1291 older artifacts that state no ``kind`` at all.  A file
+    that does not describe itself is not describing itself wrongly.  A ``kind``
+    that is not a string cannot name a role, as is a file that does not parse.
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    for name, expected in ARTIFACT_KINDS.items():
+        for artifact in sorted(gates.glob(f"*/{name}")):
+            try:
+                record = load(artifact)
+            except (OSError, ValueError):
+                continue
+            if not isinstance(record, dict):
+                continue
+            if "kind" not in record:
+                continue
+            kind = record["kind"]
+            if not isinstance(kind, str):
+                bad.append(f"{artifact.parent.name}: {name} kind is not a name "
+                           f"({type(kind).__name__}: {_text(kind)})")
+                continue
+            if kind.strip() != expected:
+                bad.append(f"{artifact.parent.name}: {name} says kind {kind!r}, "
+                           f"but the file's name means {expected!r}")
+    return bad
+
+
 ACCURACY_CASES = 12
 
 
@@ -2127,6 +2169,7 @@ def main() -> int:
     bad_version_metric = _version_manifest_metric_unbound(root)
     bad_row_suite = _row_suite_artifact_unbound(root)
     bad_accuracy_cases = _accuracy_case_count_unbound(root)
+    bad_artifact_kind = _artifact_kind_unbound(root)
 
     summary = (load(root / "benchmarks/results/dashboard/dashboard.json").get("summary") or {})
     printed = summary.get("accepted")
@@ -2195,6 +2238,8 @@ def main() -> int:
                              + "; ".join(bad_row_suite)),
         (not bad_accuracy_cases, "an accuracy block measures a case set the gate "
                                   "does not fix: " + "; ".join(bad_accuracy_cases)),
+        (not bad_artifact_kind, "an artifact's kind is not the role its file "
+                                 "name means: " + "; ".join(bad_artifact_kind)),
         (not bad_proposal_ids, "a proposal file repeats an id: "
                                + "; ".join(bad_proposal_ids)),
         (not bad_scope, "a round changed less than the scope it was approved for: "
