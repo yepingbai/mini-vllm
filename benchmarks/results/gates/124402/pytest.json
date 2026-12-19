@@ -10,5 +10,13 @@
  "scope_note": "The same 30 files 120302 and 122547 used: every test module under tests/ that mentions record_ledger, minus tests/test_check_evidence_ledger.py (archive-wide, ~741 s, blows the box -- 112534's lesson).",
  "baseline_note": "410 - 7 new cases = 403, which is 122547's 404 minus the one superseded case removed from tests/test_record_ledger_comparison_guard.py (the writer guard makes its scenario unwritable); the shape file went 32 -> 38.",
  "new_tests_count": 7,
- "timing_note": "Measured on the construction tree (2e231f1a) BEFORE this directory's records were written. Re-running the same command with the 124402 row present but before prelease_publish gives the usual mid-cycle failures in the archive-facing cases; the run that matters is the one repeated after the publish commit, recorded in the runbook."
+ "timing_note": "Measured on the construction tree (2e231f1a) BEFORE this directory's records were written. Re-running the same command with the 124402 row present but before prelease_publish gives the usual mid-cycle failures in the archive-facing cases; the run that matters is the one repeated after the publish commit, recorded in the runbook.",
+ "published": {
+  "final_head": "029dd850893061598c22db622b7a70423cd73a87",
+  "final_tree": "03d3106b7cb7324a3d0df03f685d4949f9bf94d7",
+  "refs_containing": [
+   "refs/heads/bench-dev-improved-124402-agent1"
+  ],
+  "contract": "run-tree-sha/1"
+ }
 }
