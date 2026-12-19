@@ -10,5 +10,13 @@
  "baseline": 1059,
  "duration_s": 170.0,
  "scope_artifact": "/tmp/scope003726.txt",
- "agent": "agent1"
+ "agent": "agent1",
+ "published": {
+  "final_head": "0d8a59e74bdfd990d4a1988a84860d2f8ef5b41c",
+  "final_tree": "640d7bc46f758b55a928ecbd851835914ca18cd1",
+  "refs_containing": [
+   "refs/heads/bench-dev-improved-003726-agent1"
+  ],
+  "contract": "run-tree-sha/1"
+ }
 }
