@@ -52566,3 +52566,15 @@ runbook 是只能追加的，那些句子改不了；判它们只会永久报同
 **反例记录。** 先量的两条候选都在档案里否掉了：一是「decision 里点到的 id 都要在同一轮的 proposals 里」——485 对里有 135 轮做不到，早期提案文件写的是短 id 与 lane 名（004012 批的与拒的都是 004012-p1..p8，013036 是 -r1..-r8），decision 引用的是另一套写法；二是「一轮的 decision 只列一个批准的、其余全列拒绝」——485 对里 459 对不符，早期轮次只在八个提案旁记一条常设的 perf-gate 拒绝，这条计数关系在档案里从来没成立过。两条都是量出来的反例，不是漏判。
 
 **计数。** 11 版、33 格 case 全对，比值方向按 case 记法取，perf_index 全部等于三比值几何平均；`check_evidence` ERRORS: 0，`check_release_state --ref HEAD` problems: []，套件 1344 passed / 0 failed（基线 1329，+15）；施工 1a3be867 于 05:20:15（起 05:19:22，T+6 05:25:22，盒内）。
+
+## 7.613 Cycle 053528 (tooling): 趋势表的每一行都要是它点名的那条账
+
+`benchmarks/results/PERF_TREND.md` 是读整个历史的表——一轮一行，写着它的 run、决策、perf_index 和三个 case 的基线到候选读数。可读档案的臂里，有把 ledger 行绑到门禁产物与链条的，没有一条读这张表：一行可以在 ledger 记着 rejected 的轮次上写 accepted，可以写 1.090 而 ledger 记的是 1.021，而表上方的摘要、版本快照和每个产物都还是绿的。
+
+**判一条。** 全在一行与它点名的 run 之间：ledger 里有这条 run；决策词等于那条账的 decision；表上的 perf_index 是那条账的 perf_index 按表打印的三位小数；run 留下 comparison.json 时，B1 与 B8 两格是这份产物里 baseline 与 candidate 的 primary_tok_s 按两位小数打印的值。
+
+**不判：** prefill 那一列，它打印的是由 prefill 吞吐按门禁自己的换算得出的毫秒 TTFT，不是同一个量；精度与原因两列是表自己重排的散文；格子里不是「x → y」的（有「—」与只写一端的），以及没有 comparison.json 的轮次。
+
+**反例记录。** 先量的两条候选仍在档案里否着，这一轮没有复活它们：「decision 里的 id 要出现在同轮 proposals 里」有 135/485 轮不符，「一轮只列一个批准其余全拒」有 459/485 对不符——早期提案文件与 decision 用的是两套写法，且早期只记一条常设的 perf-gate 拒绝。
+
+**计数。** 1328 行全部点名了存在的 ledger 行，决策 1328 行全对，perf_index 1328 行全对；93 行的 B1/B8 两格是数值对，全部与产物的两位小数相等；`check_evidence` ERRORS: 0，`check_release_state --ref HEAD` problems: []，套件 1359 passed / 0 failed（基线 1344，+15）；施工 ca8f5665 于 05:36:40（起 05:35:28，T+6 05:41:28，盒内）。

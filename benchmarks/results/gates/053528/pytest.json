@@ -1,0 +1,11 @@
+{
+  "run_id": "053528",
+  "kind": "pytest",
+  "passed": 1359,
+  "failed": 0,
+  "errors": 0,
+  "skipped": 0,
+  "baseline": 1344,
+  "command": "python -m pytest -q @/tmp/scope053528.txt",
+  "note": "predicted post-publish counts: 1344 baseline + 15 new cases in tests/test_check_release_state_trend_rows.py"
+}
