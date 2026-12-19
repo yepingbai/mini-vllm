@@ -7,7 +7,7 @@
 
 - 最近 accepted：`033005`，perf_index **1.100**
 - 累计 accepted 倍数（几何链乘，非端到端）：**2.837×**——11 版逐轮同轮 ABBA 比值连乘，非端到端 A/B；端点实测 2.01×（95% CI 1.90–2.11，gates/204001）
-- accepted / 总轮次：**11 / 1394**
+- accepted / 总轮次：**11 / 1395**
 - 最新 B1：**15.94 tok/s**；B8：**78.76 tok/s**；prefill512 TTFT：**902 ms**（最后一条 accepted：`033005` · 2026-12-03）
 
 ## perf_index 曲线
@@ -1491,6 +1491,7 @@ TL 批的是 `lane7-030321-row-dependent-decode-panel-count`：把 `mini_vllm/la
 | 1392 | `173001-r4` | 2026-12-19T17:30:44 | rejected | 1.000 | — → — | — → — | — → — | None/None | tooling, zero tok/s. A gate artifact and the ledger row for the same run each carry a decision and no reader compared them; the round binds the two overlapping meanings (passed beside non-accepted, rejected beside accepted) and pins the 36 vocabulary-differing pairs instead of rewriting them. |
 | 1393 | `174001-r4` | 2026-12-19T17:43:28 | rejected | 1.000 | — → — | — → — | — → — | None/None | tooling, zero tok/s. Each gate artifact stamps the run it describes and sits in that run's directory, and every reader trusted the stamp without reading the directory; the round binds the identifier to the directory by value, so a record filed under a neighbour can no longer answer as that neighbour. |
 | 1394 | `175806` | 2026-12-19T17:59:06 | rejected | 1.000 | — → — | — → — | — → — | None/None | tooling, zero tok/s. An artifact names the suite that licensed its round and the row's pointer to that suite is bounded while the artifact's was not; the round resolves the citation inside the run's own directory. |
+| 1395 | `180532` | 2026-12-19T18:06:19 | rejected | 1.000 | — → — | — → — | — → — | None/None | tooling, zero tok/s. A round records the branch it built on and no arm asked whose branch it is; the round binds the recorded branch to the run whose directory holds it. |
 
 ## 读图规则
 
