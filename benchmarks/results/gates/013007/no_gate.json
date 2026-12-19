@@ -1,0 +1,22 @@
+{
+  "run_id": "013007",
+  "branch": "bench-dev-improved-013007-agent1",
+  "agent": "agent1",
+  "gate": "not_run",
+  "reason": "tooling-only round: no timed root, no perf claim",
+  "decision": "rejected",
+  "tl_approval": "APPROVED:proposal-runbook-run",
+  "timed_path_untouched": true,
+  "changed_files": [
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_runbook_run.py",
+    "benchmarks/results/gates/013007/proposals.json",
+    "benchmarks/results/gates/013007/proposals_decision.json",
+    "benchmarks/results/gates/013007/no_gate.json",
+    "benchmarks/results/gates/013007/pytest.json",
+    "benchmarks/ledger/013007.json",
+    "docs/CYCLE_RUNBOOK.md"
+  ],
+  "comparison": null,
+  "note": "a reader arm cannot move perf_index; the perf route is documented exhausted"
+}
