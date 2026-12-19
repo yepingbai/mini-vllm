@@ -7,7 +7,7 @@
 
 - 最近 accepted：`033005`，perf_index **1.100**
 - 累计 accepted 倍数（几何链乘，非端到端）：**2.837×**——11 版逐轮同轮 ABBA 比值连乘，非端到端 A/B；端点实测 2.01×（95% CI 1.90–2.11，gates/204001）
-- accepted / 总轮次：**11 / 1379**
+- accepted / 总轮次：**11 / 1380**
 - 最新 B1：**15.94 tok/s**；B8：**78.76 tok/s**；prefill512 TTFT：**902 ms**（最后一条 accepted：`033005` · 2026-12-03）
 
 ## perf_index 曲线
@@ -1476,6 +1476,7 @@ TL 批的是 `lane7-030321-row-dependent-decode-panel-count`：把 `mini_vllm/la
 | 1377 | `134032` | 2026-12-19T13:46:17 | rejected | 1.000 | — → — | — → — | — → — | None/None | tooling, zero tok/s: G0_scope was the last gate bit on the release path with no reader; the verifier now replays record_ledger.approval_format_error against each accepted row's own proposal_id, grandfathering the 3 pre-contract rows by run_id |
 | 1378 | `140306` | 2026-12-19T14:04:28 | rejected | 1.000 | — → — | — → — | — → — | None/None | tooling, zero tok/s: tl_proposal_id was the last named ledger field with no reader; the verifier now requires a row that records it to record its own proposal_id (5 archived rows, all self-bound, so no grandfather set) |
 | 1379 | `142426` | 2026-12-19T14:24:58 | timeout | 1.000 | — → — | — → — | — → — | None/None | timeout: the artifact-side tl_proposal_id rule had no defensible anchor by T+6; the census (436 artifacts, 3 real cross-wirings, two ambiguous anchors) is the round's product |
+| 1380 | `143237` | 2026-12-19T14:38:08 | rejected | 1.000 | — → — | — → — | — → — | None/None | tooling, zero tok/s; binds each gate artifact's approval receipt to the proposal its own decision file approved (426 bind, 6 grandfathered cross-wirings) |
 
 ## 读图规则
 

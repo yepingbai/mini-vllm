@@ -13,5 +13,13 @@
  ],
  "scope_note": "140306's 38-file scope plus this round's tests/test_check_release_state_artifact_approval_binding.py; tests/test_check_evidence_ledger.py stays out (~741 s).",
  "baseline_note": "509 - 13 new cases = 496, which is 140306's post-publish 496; no case was deleted or skipped and no existing module was edited except through the shared fixture (untouched this round).",
- "timing_note": "The archive-facing cases cannot be green while the record is half-written, so the scope was run after the construction commit b8f479a8 and before the ledger row existed; the published/ block below is written by prelease_publish and must not be amended."
+ "timing_note": "The archive-facing cases cannot be green while the record is half-written, so the scope was run after the construction commit b8f479a8 and before the ledger row existed; the published/ block below is written by prelease_publish and must not be amended.",
+ "published": {
+  "final_head": "22ba66d4d4bfee3bf81653de6d9a5f6cfc7eab8d",
+  "final_tree": "198864b7ed7ee1a784c7d762adcbfb347aa1b6e3",
+  "refs_containing": [
+   "refs/heads/bench-dev-improved-143237-agent1"
+  ],
+  "contract": "run-tree-sha/1"
+ }
 }

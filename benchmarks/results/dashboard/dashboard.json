@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-19T14:28:47+0800",
+ "generated_at": "2026-12-19T14:38:15+0800",
  "git": {
-  "branch": "bench-dev-improved-142426-agent1",
-  "head_sha": "51c1d028",
-  "head_subject": "chore(142426): publish ledger projections"
+  "branch": "bench-dev-improved-143237-agent1",
+  "head_sha": "22ba66d4",
+  "head_subject": "bench(143237): record the artifact-side approval receipt binding"
  },
  "summary": {
-  "cycles": 1379,
+  "cycles": 1380,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 1.0995477010754384,
@@ -16560,6 +16560,18 @@
    "run_id": "142426",
    "created_at": "2026-12-19T14:24:58+0800",
    "decision": "timeout",
+   "perf_index": 1.0,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 1380,
+   "run_id": "143237",
+   "created_at": "2026-12-19T14:38:08+0800",
+   "decision": "rejected",
    "perf_index": 1.0,
    "cumulative": 2.8371683108159402,
    "b1": null,
