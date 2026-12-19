@@ -49980,3 +49980,129 @@ The number is *reported*, exactly like the `d6kv` "3114 trials" claim the same s
 (n=13, mean `1.002870`, sd `0.014719`, `P(draw >= 1.03) = 0.077`) and agrees to three decimals on the
 mean and to 0.0005 on the sd — so the figure is probably right, but the archive does not hold the
 artifact and the section should not have implied it did.
+
+## 7.532 Cycle 092238 (tool supplement) — the pin hint learns *where*, and the literal it reads turns out to be several members to a line
+
+### 7.532.1 What was wrong
+
+`scripts/record_ledger.py::pin_hint` told the operator to append the new id "at the END of the
+`MEASURED_UNSTABLE` tuple" — unconditionally. `tests/test_gate_registry.py:265` compares the derived
+list to the literal with an ordered `==`, and `scripts/gate_registry.py:199` sorts rows by
+`(created_at, run_id)`, so "the END" is correct only for a row whose `created_at` is the newest. For a
+backfilled row the append is just as wrong as omitting the id: the tuple stays the right *set* and the
+wrong *order*, which is the failure shape this whole pin exists to prevent. `l7pin` filed it last
+cycle; this round landed the fix as the tool supplement `TEAM_PROTOCOL.md:143` allows.
+
+### 7.532.2 The near-miss: my first parser was wrong about the file it parses
+
+I wrote `pin_members` assuming one member per line — `^"(\d{6})",$` — and it returned `[]` on the
+real file. The literal is not written that way:
+
+```
+81:  MEASURED_UNSTABLE = (
+82:      "010008", "015004", "021011", "023005", "113627", "122003", "210135",
+83:      "212458", "215701", "001005", "002004",
+84:      "004224",
+...
+160:     "075232",
+161: )
+```
+
+**32 members, 81-161, but only 19 member-bearing lines**: line 82 carries seven ids and line 83 four,
+and **56 comment lines** are interleaved between the later members (97-100 above `061001`, 128-136
+above `191509`, 149-159 above `075232`, and so on). An all-or-nothing canonical parser therefore
+rejects the file on line 82 — and because the design says "degrade to append-at-END when the position
+cannot be read", it would have failed *silently and safely*, which is the worst kind of bug to ship in
+a hint: the fix would look landed and never fire. The shipped parser scans **tokens** with
+`re.finditer(r'"(\d{6})"')` over the region, strips a trailing `#` comment per line first, and still
+refuses (`[]`) if a comment inside the literal quotes an id, since then textual order no longer decides
+tuple order.
+
+### 7.532.3 What the hint now says, and what it refuses to claim
+
+`pin_position(entry, pin_path, ledger_dir)` returns `(members, index, why)`. The hint has three shapes:
+
+- **sorted last** — the old sentence plus a proof clause: "*its created_at sorts after the last
+  member's, so the append is the correct position*". The word "correct" is now earned, not assumed.
+- **backfilled** — `insert`, naming both neighbours: before the first member it sorts before, and after
+  the member that precedes that one. Because several members share a line, "line N" alone is not enough:
+  when the two neighbours are on the same line the hint says so and tells the operator to split the
+  line; when they differ it cites the target line and the previous member's line; when the row sorts
+  before every member it says "at the START of the literal".
+- **unproved** — no `created_at` on the row (the shape every hand-made comparison has) or an unreadable
+  member row: the old append-at-END sentence, with **no** proof clause. The tool says what it knows.
+
+`pin_members` parses the position, `pin_hint` describes the edit, and the pin stays a literal a human
+edits: the guard keeps its power and the tests pin the description, not the pin.
+
+### 7.532.4 Tests
+
+Two added to `tests/test_record_ledger_pin_hint.py`, both on the real pin file rather than a fake one:
+`test_a_backfilled_row_is_told_to_insert_where_it_sorts` (`created_at 2026-11-30` predates every member,
+so it must say START, name `"010008"`, and must *not* say "END"), and
+`test_the_append_is_only_called_correct_when_the_order_was_proved` (a 2027 row gets the proof clause; a
+row without `created_at` gets the old sentence and no clause). 17 files, **187 passed in 7.40s** —
+including `test_prelease_unstable_pin_preflight.py`, which is the check that refuses to publish while
+the pin is stale, and `test_gate_registry.py`, whose ordered `==` is what all of this serves.
+
+### 7.532.5 Filed, not landed
+
+- `q3outdir` **reproduced** a second misleading sentence: under `--out-dir /tmp/...` the hint still says
+  "the registry will list it as MEASURED_UNSTABLE", but the registry reads only
+  `benchmarks/ledger/` (`gate_registry.py:45`, `ledger_integrity.py:58`), `check_evidence.py:402`
+  resolves a ledger root only from a `benchmarks` ancestor, and nothing validates `--out-dir`. The row
+  is valid; the claim about it is false. Not landed: it needs its own wording decision (warn, or
+  refuse an `--out-dir` outside the ledger) and this round had one supplement.
+- `q7gap` confirmed the panel-cache gap is real but **narrower** than `l3test` reported: `_panel_plan`
+  never sees the row, so the row decision lives in `_linear`'s guard *outside* the cache (linear.py:99,
+  key at :109). Rows 1 and 8 are never exercised *through* a cache, and a frozen branch would be
+  value-correct anyway (panel bmm and `F.linear` are both exact at rows 1/8), so no test could see it.
+  The 8-line pure-test addition `q7gap` specifies belongs to the cycle that actually builds the pad.
+- `q1order` verified the 32 members are strictly increasing by `created_at` (no exceptions) and that
+  lexicographic equals chronological *for this ledger* — but `%z` is colon-less so two rows in the same
+  second tie (the key then degenerates to `run_id`, which is not chronological), 27 rows spell the
+  offset `+08:00` while the rest use `+0800`, and `084008.json` is naive. The ordering is a property of
+  this archive's spelling, not of the format; parsing to an aware datetime would remove the class.
+- `q4parse` found a latent hazard left in place deliberately: `pin_close_line` returns the first line
+  whose `strip() == ")"`, so a *nested* tuple added inside the literal would steal the scan and point
+  the hint inside the tuple. Correct today (the first bare `)` after line 81 is 161); bracket-depth
+  counting would fix the class, and that is a bigger change than a supplement.
+
+### 7.532.6 Timebox
+
+Opened 09:22:38, this section committed at ~09:27 — inside the T+6 min rule at T+4.5. `perf_index` 1.0
+with `timed_path_untouched: true` (A243): `scripts/record_ledger.py` and `tests/` are outside
+`GATE_TIMED_ROOTS`, and no file under `mini_vllm/`, `benchmarks/bench_gate.py`, `scripts/run_gate.py` or
+`benchmarks/golden/` changed.
+
+### 7.532.7 Errata on 7.531, one cycle old (and one that weakens its own case)
+
+`q8errata` re-derived every number in the section appended one cycle ago. Most of it holds -- the
+footprint table's $1,767,112,704 / $627,191,808 / $2,394,304,512 / $4,778,242,048 / 2.004349 and both
+indices ($1.0319422$, $1.0291522$) recompute exactly, as do 7.531.7's four figures ($\Phi(0.234)=0.5925$,
+$\Phi(0.1368)=0.5544$, 1.69 and 1.80 gates, 41% and 45%). Four claims do not:
+
+- **7.531.2's load evidence is false as written, and it is the one that mattered.** It said "all six
+  recorded gate `env_start` values are 0.6-1.2 ... in **every** gate the archive holds". Eighteen gates
+  record `provenance.env_start`, not six, and **nine of the eighteen exceed 1.2 at one minute**:
+  `041002` 5.03, `053002` 4.64, `033005` 3.89, **`050019` 3.30** -- the very gate the pad was priced
+  from, quoted two paragraphs later -- `035008` 2.93, `225740` 2.25, `061001` 2.02, `130001` 1.70,
+  `191509` 1.25. Seventeen of eighteen exceed 1.2 on some component. The corrected statement is narrow:
+  *the six gates `ANALYSIS_LOAD_PROVENANCE` sampled have 1-minute `env_start` 0.60-1.19; across all
+  eighteen the 1-minute value ranges 0.18-5.03*. So the "there is no quiet/busy axis at all"
+  conclusion is an artefact of a six-gate sample, not a property of the archive, and the retraction in
+  7.531.2 is overdrawn. What survives is weaker and still enough to refuse: the *gate that measured this
+  candidate* opened at 3.30, so its 1.02917 is not explained by a busy box, and no gate's `env_start`
+  predicts which arm the index will be carried by.
+- **2,283.44 MiB should be 2,283.39** ($2,394,304,512 / 1,048,576 = 2,283.3867$); 0.05 MiB, but it is
+  printed to two decimals in a table of exact byte counts.
+- **"0.137 null sd"** divides by `e7gate`'s 0.01420 while listing `l5power`'s 0.014719 first in the same
+  sentence; against that one it is **0.132**. The label should name the sd it used.
+- **Two off-by-one citations**: `tests/test_linear_panel_plan_cache.py`'s literal 2-tuple sites are
+  `:67, :89, :90, :115, :124, :147` (six, not five) -- 7.531.5/7.531.6 cited `:68-69` and `:125`, which
+  are the assert and the plan read. And `run_gate.py`'s `env_start` is taken at **:616** (written :752)
+  and `comparison.loadavg` at **:738** (written :753), not `:598`/`:721`.
+
+The lesson worth keeping is about 7.531.2 specifically: a conclusion of the form "this axis does not
+exist" was drawn from six rows that were themselves chosen for another purpose, and it was wrong by a
+factor of three in coverage. An absence claim needs the whole population, not a sample.

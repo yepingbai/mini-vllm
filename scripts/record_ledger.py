@@ -624,6 +624,88 @@ def pin_close_line(pin_path: Path = PIN_FILE):
     return None
 
 
+LEDGER_DIR = ROOT / "benchmarks" / "ledger"
+
+#: One member token of the pin literal.  The tuple is written several members
+#: to a line, so positions are found by scanning tokens, not lines.
+_PIN_MEMBER_RE = re.compile(r'"(\d{6})"')
+
+
+def pin_members(pin_path: Path = PIN_FILE):
+    """Ordered ``[(run_id, 1-based line)]`` of the ``MEASURED_UNSTABLE`` literal.
+
+    The tuple is a flat sequence written several ids per line, so the order is
+    the *textual* order of the tokens, not the order of the lines.  ``[]``
+    whenever the region cannot be read unambiguously -- no tuple, no closing
+    line, an unreadable file, or a ``#`` comment inside the literal (which could
+    hide or reorder a token) -- and callers then fall back to the append-at-END
+    wording instead of claiming a position they could not prove.
+    """
+    close = pin_close_line(pin_path)
+    if close is None:
+        return []
+    try:
+        lines = Path(pin_path).read_text(encoding="utf-8").splitlines()
+    except OSError:
+        return []
+    start = next(
+        (number for number, line in enumerate(lines, 1)
+         if line.strip().startswith(PIN_TUPLE + " = (")),
+        None,
+    )
+    if start is None:
+        return []
+    members = []
+    for number in range(start, close):
+        # The literal carries editorial comments between members, so strip the
+        # comment before scanning -- but refuse if the comment itself quotes an
+        # id, since then the textual order no longer decides the tuple order.
+        code, _sep, comment = lines[number - 1].partition("#")
+        if _PIN_MEMBER_RE.search(comment):
+            return []
+        members.extend((match.group(1), number)
+                       for match in _PIN_MEMBER_RE.finditer(code))
+    return members
+
+
+def _member_created_at(run_id: str, ledger_dir: Path):
+    """The member's frozen ``created_at``, or ``None`` if it cannot be read."""
+    try:
+        data = json.loads((Path(ledger_dir) / f"{run_id}.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    created = data.get("created_at")
+    return created if isinstance(created, str) else None
+
+
+def pin_position(entry: dict, pin_path: Path = PIN_FILE, ledger_dir: Path | None = None):
+    """``(members, index, why)`` -- where this row belongs in the ordered literal.
+
+    ``index == len(members)`` is the append-at-END edit.  The tuple is compared
+    in the registry's own key order ``(created_at, run_id)``
+    (``gate_registry.py:199``), so a row whose ``created_at`` sorts *before* a
+    member belongs before the first such member.  ``why`` is ``"sorted"`` when
+    every comparison succeeded and ``"unknown"`` when it did not (a missing
+    ``created_at`` on either side), in which case the caller must not claim the
+    position was proved.
+    """
+    # Resolved here, not in the default: a default would freeze the module
+    # constant, so a test could not point the lookup at its own ledger.
+    ledger_dir = LEDGER_DIR if ledger_dir is None else ledger_dir
+    members = pin_members(pin_path)
+    run_id = entry.get("run_id")
+    created = entry.get("created_at")
+    if not members or not isinstance(created, str) or not isinstance(run_id, str):
+        return members, len(members), "unknown"
+    for index, (member, _line) in enumerate(members):
+        member_created = _member_created_at(member, ledger_dir)
+        if member_created is None:
+            return members, len(members), "unknown"
+        if (created, run_id) < (member_created, member):
+            return members, index, "sorted"
+    return members, len(members), "sorted"
+
+
 def pin_hint(entry: dict, pin_path: Path = PIN_FILE):
     """Lines naming the exact pin append this row needs, or ``[]``.
 
@@ -659,14 +741,58 @@ def pin_hint(entry: dict, pin_path: Path = PIN_FILE):
     where = pin_close_line(pin_path)
     location = (f"{pin_path}:{where}" if where is not None
                 else f"{pin_path} (closing line not found)")
+    members, index, why = pin_position(entry, pin_path)
+    if members and index < len(members):
+        # A backfilled row: the registry orders by ``(created_at, run_id)``, so
+        # "append at the END" would put it out of order and fail the ordered
+        # ``==`` just as surely as omitting it would.  Positions are textual
+        # (several members share a line), so name the two neighbours instead of
+        # pretending a line number is enough.
+        target_id, target_line = members[index]
+        previous = members[index - 1] if index else None
+        if previous is not None and previous[1] == target_line:
+            between = (
+                f"between `    \"{previous[0]}\",` and `    \"{target_id}\",`, which "
+                f"share {pin_path}:{target_line} -- split the line so the row sits "
+                f"after {previous[0]} and before {target_id}"
+            )
+        elif previous is not None:
+            between = (
+                f"immediately before `    \"{target_id}\",` on {pin_path}:{target_line} "
+                f"(i.e. after `    \"{previous[0]}\",` on line {previous[1]})"
+            )
+        else:
+            between = (
+                f"at the START of the {PIN_TUPLE} literal ({pin_path}:{target_line}, "
+                f"before `    \"{target_id}\",`)"
+            )
+        instruction = (
+            f'pin: insert `    "{run_id}",` {between} -- the registry orders rows by '
+            f"(created_at, run_id), and this row's created_at "
+            f"{entry.get('created_at')} sorts before {target_id}'s, so an append at "
+            f"the END would fail the ordered comparison just as omitting the row "
+            f"would; this tool does not edit the pin"
+        )
+    else:
+        instruction = (
+            f'pin: append `    "{run_id}",` at the END of the {PIN_TUPLE} tuple '
+            f"({location}, immediately before the closing `)`) -- this tool does not "
+            f"edit the pin"
+        )
+        if why == "sorted" and members:
+            # Proved, not assumed: say so, because the previous wording asserted
+            # the END for every row and was silently wrong for a backfill.
+            instruction = instruction.replace(
+                " -- this tool does not edit the pin",
+                f" -- its created_at sorts after the last member's, so the append is "
+                f"the correct position; this tool does not edit the pin",
+            )
     return [
         f"pin: {run_id} derives structural_g4=false with metrics measured: the "
         f"registry will list it as MEASURED_UNSTABLE and "
         f"tests/test_gate_registry.py:265 compares that list, in order, to "
         f"{PIN_TUPLE}",
-        f'pin: append `    "{run_id}",` at the END of the {PIN_TUPLE} tuple '
-        f"({location}, immediately before the closing `)`) -- this tool does not "
-        f"edit the pin",
+        instruction,
     ]
 
 
