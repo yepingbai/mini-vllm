@@ -1,0 +1,51 @@
+{
+ "cycle": "235016",
+ "run_id": "235016",
+ "kind": "no_gate",
+ "branch": "bench-dev-improved-235016-agent1",
+ "base_sha": "65053e06",
+ "approved_proposal": "cited-suite-counts",
+ "tl_approval": "APPROVED:cited-suite-counts",
+ "tl_signoff": "SIGNED:235016",
+ "decision": "rejected",
+ "passed": false,
+ "perf_index": 1.0,
+ "changed_files": [
+  "scripts/check_release_state.py",
+  "tests/test_check_release_state_suite_citation.py",
+  "benchmarks/ledger/235016.json",
+  "benchmarks/results/gates/235016/proposals.json",
+  "benchmarks/results/gates/235016/proposals_decision.json",
+  "benchmarks/results/gates/235016/no_gate.json",
+  "benchmarks/results/gates/235016/pytest.json",
+  "docs/CYCLE_RUNBOOK.md"
+ ],
+ "timed_path_untouched": true,
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/235016/pytest.json",
+  "command": "python -m pytest -q <75 files>",
+  "passed": 1029,
+  "failed": 0,
+  "errors": 0,
+  "skipped": 0,
+  "baseline": 1014
+ },
+ "b8_basis": "not measured this cycle. One checker function and one test module; no engine file, no gate file, no golden case, so there is nothing to time.",
+ "one_variable": "a quoted suite count equals the count in the record it cites: 1389 failed, 197 errors, 106 skipped, 0 disagreements",
+ "reason": "tooling, zero tok/s. The citation and the quoted counts are two statements about one suite run; a document quoting a failure the cited record does not report states a result that exists nowhere, and both the quote and the record read fine alone.",
+ "failure_reasons": [
+  "no_perf_claim_tooling_round"
+ ],
+ "regenerated_artifacts_by_publish": [
+  "benchmarks/results/GATE_REGISTRY.md",
+  "benchmarks/results/PERF_TREND.md",
+  "benchmarks/results/dashboard/dashboard.json",
+  "benchmarks/results/dashboard/index.html",
+  "benchmarks/results/dashboard/ledger-index.json",
+  "benchmarks/results/dashboard/live-cycles-data.js",
+  "benchmarks/results/dashboard/live.html",
+  "benchmarks/results/figs/perf_trend.svg",
+  "benchmarks/results/gate_registry.json"
+ ],
+ "notes": "Suite 1029 = 1014 + 15 new cases; timed roots untouched."
+}

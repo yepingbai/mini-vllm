@@ -1,0 +1,13 @@
+{
+ "run_id": "235016",
+ "kind": "pytest",
+ "command": "python -m pytest -q <75 files>",
+ "passed": 1029,
+ "failed": 0,
+ "errors": 0,
+ "skipped": 0,
+ "baseline": 1014,
+ "new_tests_count": 15,
+ "scope_files": 75,
+ "notes": "75 scoped files; tests/test_check_evidence_ledger.py excluded (741s, not in scope)."
+}

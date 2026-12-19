@@ -1437,6 +1437,73 @@ def _accuracy_case_list_unbound(root) -> list[str]:
     return bad
 
 
+def _suite_quote_agreement_unbound(root) -> list[str]:
+    """The suite quote in a decision must be the counts its own citation holds.
+
+    ``_artifact_suite_counts_unbound`` binds the quote in the two gate artifacts,
+    and only there.  The same quote sits in ``proposals_decision.json`` beside the
+    approval that sent the round to the gate -- the decision repeats the suite
+    result as the evidence it decided on -- and no reader touched it: the
+    decision-side arms read the approval and the identifier, never the numbers.
+    A decision claiming a failing suite while citing a clean record reports
+    evidence that exists nowhere, and the decision and the record each read fine.
+
+    Measured: 350 quotes of ``failed``/``errors``/``skipped`` sit in decision
+    documents beside a countable citation, and every one equals the cited record.
+
+    Not judged: the gate artifacts themselves (the older arm owns them, and it
+    carries the three measured ``passed`` drifts as grandfathers), a decision
+    citing nothing or a path that names no file, and a count that is absent or
+    not a number.  ``passed`` is not judged here at all: seven decision documents
+    keep 0 in that slot while citing 509-992 passing tests, the same drift the
+    older arm measured in three artifacts -- binding it would only force a table
+    keyed by run id, which is a lie about the rule.
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    base = Path(root).resolve()
+    for document in sorted(gates.rglob("*.json")):
+        if document.name in ("no_gate.json", "gate.json"):
+            continue
+        try:
+            record = load(document)
+        except (OSError, ValueError):
+            continue
+        if not isinstance(record, dict):
+            continue
+        suite = record.get("test_suite")
+        if not isinstance(suite, dict):
+            continue
+        cited = suite.get("artifact")
+        if not isinstance(cited, str) or not cited.strip():
+            continue
+        target = (base / cited.strip())
+        try:
+            target = target.resolve()
+        except OSError:
+            continue
+        if not target.is_file() or base not in target.parents:
+            continue
+        try:
+            cited_record = load(target)
+        except (OSError, ValueError):
+            continue
+        if not isinstance(cited_record, dict):
+            continue
+        label = document.relative_to(Path(root)).as_posix()
+        for field in ("failed", "errors", "skipped"):
+            stated = suite.get(field)
+            recorded = cited_record.get(field)
+            for value in (stated, recorded):
+                if isinstance(value, bool) or not isinstance(value, (int, float)):
+                    break
+            else:
+                if float(stated) != float(recorded):
+                    bad.append(f"{label}: test_suite {field}={stated:g} but the "
+                               f"cited {cited.strip()} reports {recorded:g}")
+    return bad
+
+
 def _approval_agreement_unbound(root) -> list[str]:
     """A verdict and the decision it executes must record the same approval.
 
@@ -2554,6 +2621,7 @@ def main() -> int:
     bad_pass_agreement = _accuracy_pass_token_agreement_unbound(root)
     bad_document_cycle = _gate_document_cycle_unbound(root)
     bad_case_list = _accuracy_case_list_unbound(root)
+    bad_suite_quote = _suite_quote_agreement_unbound(root)
 
     summary = (load(root / "benchmarks/results/dashboard/dashboard.json").get("summary") or {})
     printed = summary.get("accepted")
@@ -2641,6 +2709,8 @@ def main() -> int:
                                   "different run: " + "; ".join(bad_document_cycle)),
         (not bad_case_list, "an accuracy block's cases do not add up to the "
                              "sweep it reports: " + "; ".join(bad_case_list)),
+        (not bad_suite_quote, "a decision quotes a suite result the record it "
+                              "cites does not report: " + "; ".join(bad_suite_quote)),
         (not bad_proposal_ids, "a proposal file repeats an id: "
                                + "; ".join(bad_proposal_ids)),
         (not bad_scope, "a round changed less than the scope it was approved for: "
