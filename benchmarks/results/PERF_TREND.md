@@ -7,7 +7,7 @@
 
 - 最近 accepted：`033005`，perf_index **1.100**
 - 累计 accepted 倍数（几何链乘，非端到端）：**2.837×**——11 版逐轮同轮 ABBA 比值连乘，非端到端 A/B；端点实测 2.01×（95% CI 1.90–2.11，gates/204001）
-- accepted / 总轮次：**11 / 1391**
+- accepted / 总轮次：**11 / 1392**
 - 最新 B1：**15.94 tok/s**；B8：**78.76 tok/s**；prefill512 TTFT：**902 ms**（最后一条 accepted：`033005` · 2026-12-03）
 
 ## perf_index 曲线
@@ -1488,6 +1488,7 @@ TL 批的是 `lane7-030321-row-dependent-decode-panel-count`：把 `mini_vllm/la
 | 1389 | `170021` | 2026-12-19T17:01:05 | rejected | 1.000 | — → — | — → — | — → — | None/None | tooling, zero tok/s. The row field that sorts the archive (kind: 1244 no_gate, 65 gate_comparison) has no reader binding it to the run's own artifact directory, so a label and a file could disagree silently; the round reads the two spellings and reds contradictions only. |
 | 1390 | `171001-r5` | 2026-12-19T17:10:52 | rejected | 1.000 | — → — | — → — | — → — | None/None | tooling, zero tok/s. A gate artifact states its approval twice (tl_approved boolean and tl_approval receipt) and every reader read only the receipt half; the round binds the two halves: 428 true-beside-receipt, 1 false-beside-nothing, 7 nulls read as absence, 92 receipt-only artifacts unjudged. |
 | 1391 | `172001-r2` | 2026-12-19T17:20:35 | rejected | 1.000 | — → — | — → — | — → — | None/None | tooling, zero tok/s. The ledger reads itself back by following each row's gate_artifact, and that field was followed only on accepted rows; two rejected rows cite /tmp files that no longer exist. The round resolves all 1295 citations inside the archive and grandfathers the two /tmp-era rows by run id. |
+| 1392 | `173001-r4` | 2026-12-19T17:30:44 | rejected | 1.000 | — → — | — → — | — → — | None/None | tooling, zero tok/s. A gate artifact and the ledger row for the same run each carry a decision and no reader compared them; the round binds the two overlapping meanings (passed beside non-accepted, rejected beside accepted) and pins the 36 vocabulary-differing pairs instead of rewriting them. |
 
 ## 读图规则
 
