@@ -680,6 +680,61 @@ def _artifact_identifier_unbound(root) -> list[str]:
     return bad
 
 
+def _artifact_suite_citation_unbound(root) -> list[str]:
+    """An artifact's test-suite citation must resolve inside its own run directory.
+
+    Both the ledger row and the gate artifact point at the suite that licensed
+    the round: the row through ``test_suite.artifact`` and the artifact through
+    the same key.  The row's pointer is bounded to the archive; the artifact's
+    was not bounded to anything.  Measured: 1082 artifacts cite a suite, every
+    citation is a relative path, and every one of them resolves inside its own
+    run directory, so the rule costs nothing today.  What it forbids is a run
+    quoting a neighbour's suite -- the copy failure that already exists on the
+    receipt side.
+
+    Not judged: ten artifacts keep ``test_suite`` as a prose string and four
+    cite an empty string.  Both are absences, not citations; demanding a
+    citation would red records older than the field and rewrite evidence to fit
+    a parser.
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    for artifact in sorted(list(gates.glob("*/no_gate.json")) + list(gates.glob("*/gate.json"))):
+        run = artifact.parent.name
+        try:
+            record = load(artifact)
+        except (OSError, ValueError):
+            continue
+        if not isinstance(record, dict):
+            continue
+        suite = record.get("test_suite")
+        if not isinstance(suite, dict):
+            continue
+        cited = suite.get("artifact")
+        if cited is None or (isinstance(cited, str) and not cited.strip()):
+            continue
+        if not isinstance(cited, str):
+            bad.append(f"{run}: {artifact.name} test_suite.artifact is not a path "
+                       f"({type(cited).__name__}: {_text(cited)})")
+            continue
+        path = Path(cited)
+        candidates = ([path] if path.is_absolute()
+                      else [artifact.parent / path, Path(root) / path])
+        resolved = next((c for c in candidates if c.exists()), None)
+        if resolved is None:
+            bad.append(f"{run}: {artifact.name} cites a test suite that is not in "
+                       f"the archive ({cited})")
+            continue
+        try:
+            inside = resolved.resolve().parent == artifact.parent.resolve()
+        except OSError:
+            inside = False
+        if not inside:
+            bad.append(f"{run}: {artifact.name} cites a suite outside its own run "
+                       f"directory ({cited})")
+    return bad
+
+
 def _artifact_verdict_unbound(root, entries) -> list[str]:
     """The artifact's own verdict must agree with the verdict published beside it.
 
@@ -1197,6 +1252,7 @@ def main() -> int:
     bad_gate_artifact = _gate_artifact_unbound(root, entries)
     bad_artifact_verdict = _artifact_verdict_unbound(root, entries)
     bad_artifact_id = _artifact_identifier_unbound(root)
+    bad_suite_citation = _artifact_suite_citation_unbound(root)
 
     summary = (load(root / "benchmarks/results/dashboard/dashboard.json").get("summary") or {})
     printed = summary.get("accepted")
@@ -1240,6 +1296,8 @@ def main() -> int:
                                    + "; ".join(bad_decision_receipt)),
         (not bad_artifact_id, "gate artifact names a run that is not its own "
                                "directory: " + "; ".join(bad_artifact_id)),
+        (not bad_suite_citation, "gate artifact cites a test suite outside its own "
+                                 "run directory: " + "; ".join(bad_suite_citation)),
         (not bad_artifact_verdict, "artifact verdict contradicts the ledger row "
                                    "published beside it: "
                                    + "; ".join(bad_artifact_verdict)),
