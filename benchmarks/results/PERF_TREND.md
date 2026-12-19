@@ -7,7 +7,7 @@
 
 - 最近 accepted：`033005`，perf_index **1.100**
 - 累计 accepted 倍数（几何链乘，非端到端）：**2.837×**——11 版逐轮同轮 ABBA 比值连乘，非端到端 A/B；端点实测 2.01×（95% CI 1.90–2.11，gates/204001）
-- accepted / 总轮次：**11 / 1445**
+- accepted / 总轮次：**11 / 1446**
 - 最新 B1：**15.94 tok/s**；B8：**78.76 tok/s**；prefill512 TTFT：**902 ms**（最后一条 accepted：`033005` · 2026-12-03）
 
 ## perf_index 曲线
@@ -1542,6 +1542,7 @@ TL 批的是 `lane7-030321-row-dependent-decode-panel-count`：把 `mini_vllm/la
 | 1443 | `051922` | 2026-12-20T05:20:24 | rejected | — | — → — | — → — | — → — | None/None | tooling round: one reader arm over the versions index; no timed path read or written, so no perf claim and no gate |
 | 1444 | `053528` | 2026-12-20T05:36:48 | rejected | — | — → — | — → — | — → — | None/None | tooling round: one reader arm over the generated trend table; no timed path read or written, so no perf claim and no gate |
 | 1445 | `055202` | 2026-12-20T05:52:54 | rejected | — | — → — | — → — | — → — | None/None | tooling round: one reader arm over the dashboard cycle series; no timed path read or written, so no perf claim and no gate |
+| 1446 | `060810` | 2026-12-20T06:09:23 | rejected | — | — → — | — → — | — → — | None/None | tooling round: one reader arm over the trend page summary; no timed path read or written, so no perf claim and no gate |
 
 ## 读图规则
 
