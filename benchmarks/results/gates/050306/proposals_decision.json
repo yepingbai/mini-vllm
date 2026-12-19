@@ -1,0 +1,38 @@
+{
+  "run_id": "050306",
+  "agent": "agent1",
+  "tl_approval": "APPROVED:clock-claim",
+  "decision": "accepted",
+  "approved": {
+    "id": "clock-claim",
+    "landed": {
+      "commit": "c4698b1ec7a9e0b5c6b4ee7b09c1849ad92b9c05",
+      "files": [
+        "scripts/check_release_state.py",
+        "tests/test_check_release_state_runbook_clocks.py"
+      ]
+    }
+  },
+  "rejected": [
+    {
+      "id": "clock-vs-commit-time",
+      "measured": {
+        "sections": 59,
+        "mismatches": 6
+      }
+    },
+    {
+      "id": "clock-vs-run-id",
+      "measured": {
+        "sections": 62,
+        "mismatches": 3
+      }
+    },
+    {
+      "id": "perf-gate",
+      "measured": {
+        "note": "documented exhausted: best unmerged 1.02917 against a 1.03 bar and 1.0423 four-round MDE; b8-only lever needs r_b8 >= 1.0927"
+      }
+    }
+  ]
+}
