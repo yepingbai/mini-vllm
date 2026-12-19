@@ -50379,3 +50379,34 @@ the guard, which is more than the 6 minutes hold.
 09:55:47); the ledger/publish stage still runs past it, as §7.534 recorded.  No
 gate was spent and no performance claim is made: `perf_index = 1.0`,
 `kind = no_gate`, `timed_path_untouched = true`.
+
+## 7.536 Cycle 101450 (timeout): the round's best finding arrived after the box closed
+
+八条只读车道全部在窗口内交卷，但没有一条能在 T+6 之前变成施工结果，所以本轮按
+`construction_timeout` 收尾：`APPROVED:` 一个都没发，`perf_index = 1.0`，计时路径零改动。
+
+- **make_trend.py:219 的空时间戳崩溃**（a1spec 复现，a3risk 证明逐字节中性）：`created_at: null`
+  的台账行会让 `f"…{entry.get('created_at', '')[:19]}…"` 抛 `TypeError`，整份报告中止，只留下两个
+  71 字节的空 SVG。这是该文件唯一一个把 `created_at` 当字符串用的地方（`:34` 排序用 `or ""`，
+  `:182` 用 `str(... or '')`），也是所有同类读取者里唯一没做归一化的（`make_dashboard.py:221`、
+  `gate_registry.py:189`、`check_evidence.py:31093` 都归一化）。修法一行，
+  `str(entry.get('created_at') or '')[:19]`，1366 行输出 sha256 不变（`df51611e…`）。但 a8red
+  指出它守的是一个**本仓库产生不出来的状态**：`record_ledger.py:951` 无条件 `strftime`，
+  `ledger_integrity.py:45-47` 只校验 `run_id`，1366/1366 行都是字符串；仓库自己模拟手写行的
+  形状是**省略**键（`tests/test_record_ledger_pin_hint.py:260-268`），省略不崩。要让空格子
+  「响」而不是「静」，还得把 A306 的 present-but-null 从空转 WARN 提到 ERROR——那是改
+  `check_evidence.py`，也就是本轮判自己 PASS 的那个 checker。故记为 carried，带红-first 测试。
+- **非 UTF-8 台账行绕过 `LedgerIntegrityError`**（a5alt，本轮唯一可被写入者真正触发的缺陷）：
+  `ledger_integrity.py:37` 只包了 `read_text` 的 `OSError`，切在多字节字符中间的残行会以裸
+  `UnicodeDecodeError` 逃出，消息里没有路径；`check_release_state.py:171` 同洞
+  （`except (json.JSONDecodeError, OSError)`，`read_text()` 不带 encoding）。同一个真实行：
+  700 B 的 ASCII 坏 JSON → `LedgerIntegrityError` + 998 字节报告；1016 B 的 CJK 中间截断 →
+  `UnicodeDecodeError` + 0 字节输出。台账里本来就有中文（`001002.json`），所以这不是假想形状。
+  它在 T+6 之后才到，四行的修法留到下一轮，附带「两种截断都必须抛 `LedgerIntegrityError`」的测试。
+- **perf 路线本轮关闭**：a4perf 清点 996 个未合分支的 1320 个非 HEAD 提交，只有 17 个是
+  `mini_vllm/` 上的 `perf(...)`；离 hazard 最远的 bit-exact 构建是 `807d44dd`（约 1.0278），
+  最接近的 1.0292（`0b299163`）正是 +2.4 GiB 的常驻副本（CLOSED_DOORS #4）。4 轮 MDE 1.0423，
+  这两者都不值得停掉全部子代理烧一次门禁。
+
+时间盒的意义在这一轮是这样体现的：车道在 `lane_p*.json` 里给出的两条规格（一行归一化、四行
+异常收窄）都写清楚了红-first 断言与复现命令，下一轮可以直接照做，不必重跑七个只读车道。
