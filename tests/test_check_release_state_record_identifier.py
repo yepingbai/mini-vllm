@@ -90,8 +90,12 @@ def test_the_stamped_populations_are_the_known_census():
             if "cycle" in record or "run_id" in record:
                 stamped += 1
         counts[shape] = stamped
-    assert counts == {"pytest.json": 249, "proposals.json": 237,
-                      "proposals_decision.json": 767}
+    # A floor, not an equality: every published round adds one record of each
+    # shape to the tree this arm reads, so an exact pin would go red on the next
+    # cycle's own artifacts.  The census that the runbook records is the floor.
+    assert counts["pytest.json"] >= 249
+    assert counts["proposals.json"] >= 237
+    assert counts["proposals_decision.json"] >= 767
 
 
 def test_the_real_archive_is_green():
