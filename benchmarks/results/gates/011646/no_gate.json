@@ -1,0 +1,51 @@
+{
+ "cycle": "011646",
+ "run_id": "011646",
+ "kind": "no_gate",
+ "branch": "bench-dev-improved-011646-agent1",
+ "base_sha": "e3e1ee1c",
+ "approved_proposal": "row-accuracy-claim",
+ "tl_approval": "APPROVED:row-accuracy-claim",
+ "tl_signoff": "SIGNED:011646",
+ "decision": "rejected",
+ "passed": false,
+ "perf_index": 1.0,
+ "changed_files": [
+  "scripts/check_release_state.py",
+  "tests/test_check_release_state_accuracy_claim.py",
+  "benchmarks/ledger/011646.json",
+  "benchmarks/results/gates/011646/proposals.json",
+  "benchmarks/results/gates/011646/proposals_decision.json",
+  "benchmarks/results/gates/011646/no_gate.json",
+  "benchmarks/results/gates/011646/pytest.json",
+  "docs/CYCLE_RUNBOOK.md"
+ ],
+ "timed_path_untouched": true,
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/011646/pytest.json",
+  "command": "python -m pytest -q <81 files>",
+  "passed": 1119,
+  "failed": 0,
+  "errors": 0,
+  "skipped": 0,
+  "baseline": 1104
+ },
+ "b8_basis": "not measured this cycle. One checker function and one test module; no engine file, no gate file, no golden case, so there is nothing to time.",
+ "one_variable": "a row that ticks G2_accuracy states a full accuracy block: 124 rows, 0 without",
+ "reason": "tooling, zero tok/s. The row's gates mapping is its own checklist and the accuracy block is the evidence for that tick; the block's numbers were bound to each other but never to the claim that the gate was cleared.",
+ "failure_reasons": [
+  "no_perf_claim_tooling_round"
+ ],
+ "regenerated_artifacts_by_publish": [
+  "benchmarks/results/GATE_REGISTRY.md",
+  "benchmarks/results/PERF_TREND.md",
+  "benchmarks/results/dashboard/dashboard.json",
+  "benchmarks/results/dashboard/index.html",
+  "benchmarks/results/dashboard/ledger-index.json",
+  "benchmarks/results/dashboard/live-cycles-data.js",
+  "benchmarks/results/dashboard/live.html",
+  "benchmarks/results/figs/perf_trend.svg",
+  "benchmarks/results/gate_registry.json"
+ ],
+ "notes": "Suite 1119 = 1104 + 15 new cases; timed roots untouched."
+}
