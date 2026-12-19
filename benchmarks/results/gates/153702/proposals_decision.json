@@ -1,0 +1,38 @@
+{
+ "run_id": "153702",
+ "tl": "agent1",
+ "tl_approval": "APPROVED:receiptcensus",
+ "approved_scope": [
+  "scripts/check_release_state.py",
+  "tests/test_check_release_state_artifact_approval_binding.py"
+ ],
+ "approved": {
+  "id": "receiptcensus",
+  "landed": {
+   "commit": "dffca69b"
+  }
+ },
+ "rejected": [],
+ "rejected_scope": [
+  {
+   "id": "perf-gate",
+   "reason": "no untried lever reaches the bar: best is 1.02917 (050019 re-port, 0b299163 not an ancestor) against 1.03 and a 1.0423 four-round MDE; #4 ~1.025*, #5 1.0085-1.0147, #12 <=1.017*, #14 1.017-1.03066 raw / ~1.025 de-biased, #1 1.0162"
+  },
+  {
+   "id": "signed-receipt",
+   "reason": "200739 stores SIGNED:<proposal> in gate.json's tl_approval; a signoff is not an approval id, and binding it is a separate variable -- deferred by name"
+  }
+ ],
+ "one_variable": "the receipt-less population is measured and pinned: 197 artifacts whose decision names an approved id and which carry no receipt at all are skipped by rule, not judged",
+ "gate": null,
+ "protocol_note": "Documentation round by construction: the shipped change is the function docstring plus two cases that pin the census. Construction dffca69b at 15:39:19, inside the box (start 15:37:02, T+6 15:43:02). No verification lane this round: there is no behavior to falsify, and the census is reproducible from the pinned test itself.",
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/153702/pytest.json",
+  "command_summary": "python -m pytest -q -p no:cacheprovider <39 files: unchanged>",
+  "passed": 0,
+  "failed": 0,
+  "errors": 0,
+  "skipped": 0,
+  "baseline": 529
+ }
+}
