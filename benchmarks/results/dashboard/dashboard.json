@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-19T18:48:08+0800",
+ "generated_at": "2026-12-19T19:03:52+0800",
  "git": {
-  "branch": "bench-dev-improved-184001-agent1",
-  "head_sha": "b01baace",
-  "head_subject": "bench(184001): no_gate round for artifact-metric-binding"
+  "branch": "bench-dev-improved-190027-agent1",
+  "head_sha": "8e1c0761",
+  "head_subject": "bench(190027): no_gate round for verdict-metric-binding"
  },
  "summary": {
-  "cycles": 1399,
+  "cycles": 1400,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 1.0995477010754384,
@@ -16799,6 +16799,18 @@
    "n": 1399,
    "run_id": "184001",
    "created_at": "2026-12-19T18:47:58+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 1400,
+   "run_id": "190027",
+   "created_at": "2026-12-19T19:03:44+0800",
    "decision": "rejected",
    "perf_index": 1.0,
    "cumulative": 2.8371683108159402,
