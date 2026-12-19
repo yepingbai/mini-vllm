@@ -52490,3 +52490,28 @@ cv 0.021488017295120582 对 0.02148801729512059）。
 
 **计数。** 1284 passed / 0 failed（基线 1269，+15），`check_evidence` ERRORS: 0，
 `check_release_state --ref HEAD` problems: []。施工 `420627e4` 于 04:22:02（起 04:21:13，T+6 04:27:13，盒内）。
+
+## 7.609 Cycle 043455 (tooling): 版本快照里的数字表，得是它 manifest 四舍五入到四位
+
+每个 `versions/vNNN` 把同三个 case 数字写了两遍：一份精确在 `manifest.json`，
+一份给人看的在 `metrics.csv`。读快照的臂读的都是 manifest，
+**旁边那张表只被写了一次、从没被跟 manifest 对过**：
+表里可以在 15.0944 的 manifest 底下写 15.09，也可以少写一行 case，两个文件单独看都读得通。
+
+**判一条。** 11 个快照共 99 个数字格，
+**99 个格都等于 manifest 里对应值四舍五入到四位**（1e-9 内），对不上的 0 个；
+表里点到的 case 名也都是同一份 manifest 的 case，缺行的 0 个。
+
+不判：没有表或没有 manifest 的快照、manifest 没有 `cases` 的、
+行里没有 case 名的、格读不成数字的、manifest 该字段不是数字的。
+
+**反例记录。** 否掉三个同样测过的变体：
+要求表格与 manifest 逐位全等（99 个格里 0 个全等——表就是按四位小数写出来的，
+不四舍五入会把每个诚实格都判红）、
+要求表格 ratio 等于 candidate 除以 baseline（33 行里 11 行不等——prefill 那个 case 按毫秒记、
+lower_is_better，它的比值是倒数，方向跟着单位列走而不是跟着算术走）、
+要求每行都标 tok/s 与 higher_is_better（33 行里有 11 行是毫秒延迟，
+这条判的是记法约定而不是数字）。
+
+**计数。** 1299 passed / 0 failed（基线 1284，+15），`check_evidence` ERRORS: 0，
+`check_release_state --ref HEAD` problems: []。施工 `db6fa4f3` 于 04:36:04（起 04:34:55，T+6 04:40:55，盒内）。
