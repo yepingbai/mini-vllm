@@ -7,7 +7,7 @@
 
 - 最近 accepted：`033005`，perf_index **1.100**
 - 累计 accepted 倍数（几何链乘，非端到端）：**2.837×**——11 版逐轮同轮 ABBA 比值连乘，非端到端 A/B；端点实测 2.01×（95% CI 1.90–2.11，gates/204001）
-- accepted / 总轮次：**11 / 1413**
+- accepted / 总轮次：**11 / 1414**
 - 最新 B1：**15.94 tok/s**；B8：**78.76 tok/s**；prefill512 TTFT：**902 ms**（最后一条 accepted：`033005` · 2026-12-03）
 
 ## perf_index 曲线
@@ -1510,6 +1510,7 @@ TL 批的是 `lane7-030321-row-dependent-decode-panel-count`：把 `mini_vllm/la
 | 1411 | `211848` | 2026-12-19T21:19:29 | rejected | 1.000 | — → — | — → — | — → — | None/None | tooling, zero tok/s. A row answers the green-suite question with test_suite and names the file that answers it; nothing compared the two. 47 rows, all citations resolve, all five counts agree. |
 | 1412 | `213111` | 2026-12-19T21:37:57 | rejected | 1.000 | — → — | — → — | — → — | None/None | tooling, zero tok/s. A declared accuracy pass is held to exact == total, so a round that measured three cases and got all three reads as a sweep; total says how many were measured and nothing compared it to the case set the gate fixes. |
 | 1413 | `215058` | 2026-12-19T21:54:32 | rejected | 1.000 | — → — | — → — | — → — | None/None | tooling, zero tok/s. A run directory's three names each mean a role and kind restates it inside the file; a reader that dispatches on kind cannot otherwise tell that a no_gate.json claiming kind: gate is not a gated pass. |
+| 1414 | `220338` | 2026-12-19T22:07:16 | rejected | 1.000 | — → — | — → — | — → — | None/None | tooling, zero tok/s. Both files stamp tl_approval and each reads fine alone, so a verdict naming a different approval than the decision beside it is the only place that disagreement shows. |
 
 ## 读图规则
 
