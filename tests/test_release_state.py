@@ -38,6 +38,11 @@ ACCEPTED = {
     "created_at": "2026-11-30T08:10:08+0800",
     "branch": "bench-dev-improved-081008-agent1",
     "proposal_id": "P-0810",
+    #: A canonically accepted row carries the reviewer's own receipt, and the
+    #: release path re-derives it: ``SIGNED:`` + *this* row's ``proposal_id``.
+    #: The fixture must be shaped like a row the writer would have written,
+    #: otherwise the verifier is being tested against a row that cannot exist.
+    "tl_signoff": "SIGNED:P-0810",
     "decision": "accepted",
     "perf_index": PERF,
     "accuracy": {"passed": True, "exact": 8, "total": 8},
