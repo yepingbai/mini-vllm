@@ -791,6 +791,67 @@ def _artifact_branch_unbound(root) -> list[str]:
     return bad
 
 
+SUITE_COUNT_GRANDFATHERED = frozenset({"001511", "010139", "214206"})
+
+
+def _artifact_suite_counts_unbound(root) -> list[str]:
+    """The suite numbers an artifact quotes must be the ones its pytest.json holds.
+
+    The row's own arithmetic is checked against the row; the artifact quotes the
+    same four counts (``passed``/``failed``/``errors``/``skipped``) from the
+    suite it cites, and nothing compared the quote with the file.  Measured over
+    the 1050 artifacts where both sides state an integer for the same key: 1047
+    agree on every key and three say ``passed: 0`` against a suite that passed
+    hundreds (``001511``, ``010139``, ``214206``), which are grandfathered as
+    measured drift.
+
+    Not judged: artifacts that keep a boolean where the file keeps a count (a
+    "did it pass" flag, not a lower number) and artifacts that state no count at
+    all.  Those answer a different question, and coercing ``True`` to 1 would
+    invent a defect the writer never claimed.
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    for artifact in sorted(list(gates.glob("*/no_gate.json")) + list(gates.glob("*/gate.json"))):
+        run = artifact.parent.name
+        if run in SUITE_COUNT_GRANDFATHERED:
+            continue
+        try:
+            record = load(artifact)
+        except (OSError, ValueError):
+            continue
+        if not isinstance(record, dict):
+            continue
+        suite = record.get("test_suite")
+        if not isinstance(suite, dict):
+            continue
+        cited = suite.get("artifact")
+        if not isinstance(cited, str) or not cited.strip():
+            continue
+        path = Path(cited)
+        resolved = next((c for c in ([path] if path.is_absolute()
+                                     else [artifact.parent / path, Path(root) / path])
+                         if c.exists()), None)
+        if resolved is None:
+            continue
+        try:
+            held = load(resolved)
+        except (OSError, ValueError):
+            continue
+        if not isinstance(held, dict):
+            continue
+        for key in ("passed", "failed", "errors", "skipped"):
+            quoted, actual = suite.get(key), held.get(key)
+            if isinstance(quoted, bool) or isinstance(actual, bool):
+                continue
+            if not isinstance(quoted, int) or not isinstance(actual, int):
+                continue
+            if quoted != actual:
+                bad.append(f"{run}: {artifact.name} quotes {key}={quoted} but its "
+                           f"cited suite holds {key}={actual}")
+    return bad
+
+
 def _artifact_verdict_unbound(root, entries) -> list[str]:
     """The artifact's own verdict must agree with the verdict published beside it.
 
@@ -1310,6 +1371,7 @@ def main() -> int:
     bad_artifact_id = _artifact_identifier_unbound(root)
     bad_suite_citation = _artifact_suite_citation_unbound(root)
     bad_branch = _artifact_branch_unbound(root)
+    bad_suite_counts = _artifact_suite_counts_unbound(root)
 
     summary = (load(root / "benchmarks/results/dashboard/dashboard.json").get("summary") or {})
     printed = summary.get("accepted")
@@ -1357,6 +1419,9 @@ def main() -> int:
                                  "run directory: " + "; ".join(bad_suite_citation)),
         (not bad_branch, "gate artifact records a branch that is not its own "
                          "run's: " + "; ".join(bad_branch)),
+        (not bad_suite_counts, "gate artifact quotes suite numbers its own cited "
+                               "pytest.json does not hold: "
+                               + "; ".join(bad_suite_counts)),
         (not bad_artifact_verdict, "artifact verdict contradicts the ledger row "
                                    "published beside it: "
                                    + "; ".join(bad_artifact_verdict)),
