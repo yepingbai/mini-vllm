@@ -51422,3 +51422,30 @@ rejected 行的引用都指向一个没人核过的地方。而那两行 `/tmp` 
 
 **计数。** 596 passed / 0 failed（基线 584，+12），`check_evidence` ERRORS: 0，`check_release_state --ref HEAD`
 problems: []。施工 `5d4ac014` 于 17:20:29（起 17:20:01，T+6 17:26:01，盒内）。
+
+## 7.561 Cycle 173001-r4 (tooling): 一轮的裁决写了两份，两份从没并排看过
+
+`gates/<run>/no_gate.json`（或 `gate.json`）里有一个 `decision`，同一个 run 的账本行里也有一个 `decision`。
+没有任何读者把这两份裁决并排放在一起：artifact 侧的臂读这个文件的**收据那一半**，账本侧的臂读**行**，
+中间的对照从来不存在。
+
+两者不是同一套词表，这必须先说清楚，否则规则会写错：
+
+- artifact 说的是**门禁**结果（`passed` / `rejected`，另有 16 个在裁决词后面缀了一句「为什么没烧门禁」的说明）；
+- 账本行说的是**这一轮怎么结束**（`accepted`/`rejected`/`timeout`/`inconclusive`/`skipped`）。
+
+所以**不判相等**：36 对按设计就不同——33 个 artifact 写 `rejected` 而账本写 `timeout`，3 个对 `inconclusive`，
+因为一轮超时的循环，它的门禁确实拒了。这两个词回答的是不同的问题，判相等会红掉 36 对正常记录。
+
+只判**两个含义重叠的位置**，也就是「两个文件说的是同一件事」的那两处：
+
+- artifact 写 `passed`，而账本行不是 `accepted` → 红；
+- artifact 的裁决词是 `rejected`，而账本行是 `accepted` → 红（两个写 `passed` 的 artifact——`000402`、`000703`——旁边都是 accepted 行）。
+
+裁决词有 16 个带说明后缀，读者只看**首词**，后缀原样保留：把已发布的证据改写成解析器喜欢的形状，正是 append-only 规则禁止的事。
+14 个没有 `decision` 的 artifact 不判；没有对应账本行的 artifact 也不判——已发布的裁决住在行里。
+
+档案在这两处目前一致（1300 个 artifact 绑上，0 个矛盾），所以规则今天不花预算。
+
+**计数。** 609 passed / 0 failed（基线 596，+13），`check_evidence` ERRORS: 0，`check_release_state --ref HEAD`
+problems: []。施工 `fc5e4c4c` 于 17:30:38（起 17:30:01，T+6 17:36:01，盒内）。
