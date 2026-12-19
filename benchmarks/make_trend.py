@@ -169,7 +169,17 @@ def main(out_dir: Path | None = None) -> None:
             f"- accepted / 总轮次：**{len(accepted)} / {len(entries)}**",
             f"- 最新 B1：**{fmt(metric(latest, 'decode_b1', 'candidate', 'decode_tok_s') or metric(latest, 'decode_b1', 'candidate', 'out_tok_s'), 2)} tok/s**；"
             f"B8：**{fmt(metric(latest, 'decode_b8', 'candidate', 'decode_tok_s') or metric(latest, 'decode_b8', 'candidate', 'out_tok_s'), 2)} tok/s**；"
-            f"prefill512 TTFT：**{fmt(metric(latest, 'prefill_512', 'candidate', 'ttft_p50_ms'), 0)} ms**",
+            f"prefill512 TTFT：**{fmt(metric(latest, 'prefill_512', 'candidate', 'ttft_p50_ms'), 0)} ms**"
+            # The trio is the *last accepted* row's candidate side, not the
+            # current level: the anchor is 16 days old at this writing and the
+            # same site's baselines now sit ~5% higher, which no row can
+            # attribute because only the within-cycle ABBA ratio is controlled.
+            # Naming the row and its date is the difference between a datum and
+            # a claim about today.  Keep "最新 B1" contiguous: A23 triggers on
+            # that literal and a label moved in front of it silently unbinds the
+            # only arm watching this line.
+            f"（最后一条 accepted：`{latest['run_id']}`"
+            f"{' · ' + str(latest.get('created_at') or '')[:10] if latest.get('created_at') else ''}）",
         ]
     else:
         lines.append("- 还没有 accepted 轮次；下方曲线仅含 baseline 与失败轮次。")

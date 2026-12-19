@@ -125,3 +125,20 @@ def test_the_real_archive_is_unchanged():
     assert len(entries) == len(canonical) > 200
     for entry in entries:
         assert entry["_accepted"] == canonical[entry["run_id"]]
+
+
+def test_the_anchor_names_the_row_and_date_it_was_measured_on(trend):
+    """``最新`` must not imply today: the trio is the last accepted row's.
+
+    The anchor is rebuilt from ``accepted[-1]`` on every render and the page is
+    byte-compared by ``prelease_publish``, so a stale value cannot appear
+    silently -- but an unlabelled ``最新`` lets a reader take a 16-day-old
+    candidate for the box's current level.  The label is the fix, not the
+    number: the archive controls only the within-cycle ABBA ratio.
+    """
+    ledger, results = trend
+    text = _render([_row("999003", "2026-12-03T11:00:00", decision="accepted",
+                         perf_index=1.10)], ledger, results)
+    assert "最新 B1" in text
+    # "最新 B1" must stay contiguous: A23 triggers on it (check_evidence.py).
+    assert "（最后一条 accepted：`999003` · 2026-12-03）" in text
