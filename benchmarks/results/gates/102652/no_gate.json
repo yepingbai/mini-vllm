@@ -9,7 +9,7 @@
  "passed": false,
  "perf_index": 1.0,
  "b8_basis": "not re-measured this cycle. No engine file, no gate file and no golden case changed, so there is nothing to time; the last frozen decode_b8 remains the only honest figure.",
- "one_variable": "how a ledger row that is not valid UTF-8 fails: a bare UnicodeDecodeError with no path, or the module's own LedgerIntegrityError naming the path. One behaviour, two readers.",
+ "one_variable": "the read-failure normalisation in the two ledger readers; no threshold, no golden file, no thread count, no benchmark load",
  "reason": "tooling: scripts/ledger_integrity._check guarded path.read_text(encoding='utf-8') with except OSError only, and UnicodeDecodeError is a ValueError, so a row whose bytes are not valid UTF-8 escaped as a bare traceback that could not say which of 1367 rows was corrupt -- contradicting the module docstring one screen above and breaking check_release_state, the only caller that turns LedgerIntegrityError into a reported integrity_problem. scripts/check_release_state.load had the same hole on the other half: it caught (json.JSONDecodeError, OSError) around src.read_text() with no encoding, and its entries map is a bare glob('*.json') that never reaches ledger_integrity. Widened both guards, pinned the encoding, and added three tests that fail on base_sha with a bare UnicodeDecodeError and pass with the patch. No perf claim, no gate, no timed path touched.",
  "changed_files": [
   "benchmarks/ledger/102652.json",
