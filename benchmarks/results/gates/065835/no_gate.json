@@ -1,0 +1,10 @@
+{
+ "kind": "no_gate",
+ "run_id": "065835",
+ "decision": "rejected",
+ "perf_index": null,
+ "reason": "tooling round: a read-only checker arm plus its test module; no timed file is touched and no perf claim is made",
+ "one_variable": "a twenty-seventh reader arm: the dashboard's live cycle data must plot the ledger rows it came from. No timed file is read or written.",
+ "timed_path_untouched": true,
+ "cases": {}
+}

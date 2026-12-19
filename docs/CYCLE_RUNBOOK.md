@@ -52626,3 +52626,15 @@ runbook 是只能追加的，那些句子改不了；判它们只会永久报同
 **反例记录。** 先量的「entry status 为 measured_clean 就等于那条例的 perf_index 非空」在 23 条 status 为 not_assessed、recorded_true_unmeasured 为 true 的账上成立不了——status 数的是 G4 那个勾，不是 perf_index 在不在，当场否掉，没有开白名单。还量过一句「decision 的 id 都出现在同轮 proposals 里」：这张表的 entry 只有 run_id 没有提案号，无从比对，也否掉。
 
 **计数。** 1447 条 entry 对 1447 条账，缺行 0、多行 0、重行 0、decision 不符 0、created_at 不符 0；四张交叉表与 summary 的 7 个计数、23 个 exempt 行全对；`check_evidence` ERRORS: 0，`check_release_state --ref HEAD` problems: []，套件 1419 passed / 0 failed（基线 1404，+15）；施工 16366dbe 于 06:42:33（起 06:41:25，T+6 06:47:25，盒内）。
+
+## 7.618 Cycle 065835 (tooling): 看板实时数据要是它画的那条例的账
+
+`benchmarks/results/dashboard/live-cycles-data.js` 是看板刷新时真正读的那份数据：每一轮一个对象，带序号、run、时间、decision、perf_index、累计链、提案号、commit 前缀、精度三元组与三个 case 的读数。读看板的臂里，有读 `dashboard.json` 的 cycles、读摘要那四条的，没有一条读这份 JS：页面可以多画一轮账里没有的、可以把某轮画成 accepted、可以让 accepted 那行挂着上一轮的链，而 dashboard.json 与趋势页两张表仍然逐格正确。
+
+**判一条。** 全在这份数据与账集之间：对象数等于 ledger 行数、run 集合相等（不多不少不重）；每个对象的序号等于它在 created_at 序里的位置，created_at 不减；decision、accepted 布尔、perf_index、提案号、commit 前缀（账里存完整 sha，页面印八位，比前缀）、精度三元组都与那条例相等；累计等于到那一条为止所有 accepted 行的 perf_index 连乘；三个 case 的 baseline/candidate 等于那条例的 `primary_tok_s`（decode）与 `ttft_p50_ms`（prefill），ratio 等于那条例自己存的 `ratio_tok_s` / `ratio_ttft_base_over_candidate`。
+
+**不判：** 每格那个 cv——量出来是生成器按 case 自己算的派生量（decode_b1 上等于基线 CV， decode_b8 上等于候选 CV，prefill 上两个都不等），账里没有同名字段可对；`cv_max` 同理，它只在 cv 那一格已经错的地方错；`reason` 那句话——720 处与账里的原文字节不同，生成器会截断长句、清控制字符，并且 accepted 轮留空。
+
+**反例记录。** 先量的「每格 cv 等于候选 primary_tok_s_cv」在 1448 行上有 242 处不符，当场否掉，没有开白名单；「reason 等于账里的 reason」720 处不符，也否掉。第一版把 prefill 的格位当成 tok/s 去比 `primary_tok_s`，量出 186 处不符——那是我判错了字段（prefill 的格位是毫秒的 `ttft_p50_ms`），换成毫秒字段后 0 处不符，这条改写记在这里。
+
+**计数。** 1448 个对象对 1448 条例：缺行 0、多行 0、重行 0、序号 0、时间 0、decision 0、accepted 0、perf_index 0、提案号 0、commit 前缀 0、精度 0、case 读数与 ratio 0，累计连乘 0 处不符；`check_evidence` ERRORS: 0，`check_release_state --ref HEAD` problems: []，套件 1437 passed / 0 failed（基线 1419，+18）；施工 51d4f3ac 于 07:00:18（起 06:58:35，T+6 07:04:35，盒内）。

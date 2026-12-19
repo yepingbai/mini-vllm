@@ -1,0 +1,71 @@
+{
+ "run_id": "065835",
+ "agent": "agent1",
+ "base_sha": "e78333aa23ae68a3b7b5443a481ca72766a90b83",
+ "proposals": [
+  {
+   "id": "live-cycles-ledger-065835",
+   "lane": "read-only-checker",
+   "claim": "the dashboard's live cycle data must plot exactly the ledger's rows: nothing missing or extra, each entry numbered by position in created_at order, and each entry carrying its row's created_at, decision, accepted flag, perf_index, proposal id, commit prefix, accuracy triple, three case readings with the row's stored ratio, and the cumulative its accepted rows multiply to",
+   "measured": {
+    "plotted_cycles": 1448,
+    "ledger_rows": 1448,
+    "missing_rows": 0,
+    "unknown_runs": 0,
+    "duplicate_runs": 0,
+    "position_mismatches": 0,
+    "created_at_mismatches": 0,
+    "decision_mismatches": 0,
+    "accepted_flag_mismatches": 0,
+    "perf_index_mismatches": 0,
+    "proposal_id_mismatches": 0,
+    "commit_prefix_mismatches": 0,
+    "accuracy_mismatches": 0,
+    "case_cell_mismatches": 0,
+    "ratio_mismatches": 0,
+    "cumulative_chain_mismatches": 0
+   },
+   "outcome": "approved",
+   "files": [
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_live_cycles.py"
+   ],
+   "note": "no timed file is read or written; the arm only reads benchmarks/results/dashboard/live-cycles-data.js and benchmarks/ledger/*.json"
+  },
+  {
+   "id": "live-cycles-cv-cell",
+   "lane": "read-only-checker",
+   "claim": "the plotted per-case cv cell is the row's candidate primary_tok_s_cv",
+   "outcome": "rejected",
+   "measured": {
+    "note": "measured 242 contradictions: the cell is a CV the generator derives per case, matching the baseline CV on decode_b1, the candidate CV on decode_b8 and neither on prefill_512, so the ledger carries no same-named field to read back"
+   }
+  },
+  {
+   "id": "live-cycles-cv-max",
+   "lane": "read-only-checker",
+   "claim": "the plotted cv_max is the largest per-case cv the entry carries",
+   "outcome": "rejected",
+   "measured": {
+    "note": "it fails wherever the per-case cv cell already fails (242 rows), so the candidate would only re-judge the derivation the previous variant already measured as undocumented"
+   }
+  },
+  {
+   "id": "live-cycles-reason",
+   "lane": "read-only-checker",
+   "claim": "the plotted reason string equals the ledger row's reason",
+   "outcome": "rejected",
+   "measured": {
+    "note": "measured 720 contradictions: the generator rewrites long prose (truncation and control-character cleanup) and drops the reason on accepted rounds, so the page keeps a normalized copy and not the row's bytes"
+   }
+  },
+  {
+   "id": "perf-gate",
+   "claim": "raise B8 decode throughput",
+   "outcome": "rejected",
+   "measured": {
+    "note": "documented exhausted: best unmerged 1.02917 against a 1.03 bar and a 1.0423 four-round MDE; b8-only lever needs r_b8 >= 1.0927"
+   }
+  }
+ ]
+}
