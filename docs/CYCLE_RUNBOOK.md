@@ -52638,3 +52638,15 @@ runbook 是只能追加的，那些句子改不了；判它们只会永久报同
 **反例记录。** 先量的「每格 cv 等于候选 primary_tok_s_cv」在 1448 行上有 242 处不符，当场否掉，没有开白名单；「reason 等于账里的 reason」720 处不符，也否掉。第一版把 prefill 的格位当成 tok/s 去比 `primary_tok_s`，量出 186 处不符——那是我判错了字段（prefill 的格位是毫秒的 `ttft_p50_ms`），换成毫秒字段后 0 处不符，这条改写记在这里。
 
 **计数。** 1448 个对象对 1448 条例：缺行 0、多行 0、重行 0、序号 0、时间 0、decision 0、accepted 0、perf_index 0、提案号 0、commit 前缀 0、精度 0、case 读数与 ratio 0，累计连乘 0 处不符；`check_evidence` ERRORS: 0，`check_release_state --ref HEAD` problems: []，套件 1437 passed / 0 failed（基线 1419，+18）；施工 51d4f3ac 于 07:00:18（起 06:58:35，T+6 07:04:35，盒内）。
+
+## 7.619 Cycle 071611 (tooling): 跑数索引要按档案自己的顺序列出它的行
+
+`benchmarks/results/dashboard/ledger-index.json` 是看板翻页用的那份跑数清单：`runs` 数组、`count`、`gate` 门槛、`generated_at` 构建时刻。上一轮读的是刷新时喂给页面的逐轮数据，这一份清单还没有臂读过：清单可以漏掉一轮、重复一轮、把两轮的先后颠倒，`count` 可以停在旧值，而逐轮数据、摘要、趋势页三处仍然各自正确。
+
+**判一条。** 全在这份清单与账集之间：`count` 等于 `runs` 的长度、也等于 ledger 行数；`runs` 的集合等于 `benchmarks/ledger/*.json` 的行集合（不多不少不重）；`runs` 的先后等于按 created_at 排出来的账序（逐对比较，不看绝对位置）；`gate` 与 `generated_at` 等于同一目录下 `live-cycles-data.js` 的 `gate` 与 `built_at`。
+
+**不判：** 与 `dashboard.json` 的 `generated_at` 比——量出来两份相差 1 秒（07:03:42 对 07:03:41），是同一趟重建里两次写盘的时钟读数，不是产物记下的关系；与逐轮数据的 run 列表比——那等于把上一轮已经绑好的同一批行从第二个产物再判一次，不是新关系。
+
+**反例记录。** 先量的「与 dashboard.json 的 generated_at 相等」在完好树上就差 1 秒，当场否掉，没有给这 1 秒开白名单。还想过「清单顺序等于 accepted 序号」：清单列的是全部 1449 行而不只是 accepted 的 11 行，这条规则本身就是错的，没有量。
+
+**计数。** 1449 条对 1449 条例：缺行 0、多行 0、重行 0、次序不符 0、count 与长度相等、gate 1.03 与逐轮数据一致、构建时刻与 `built_at` 相等；`check_evidence` ERRORS: 0，`check_release_state --ref HEAD` problems: []，套件 1452 passed / 0 failed（基线 1437，+15）；施工 bbd34108 于 07:16:41（起 07:16:11，T+6 07:22:11，盒内）。

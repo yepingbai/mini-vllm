@@ -1,0 +1,55 @@
+{
+ "run_id": "071611",
+ "agent": "agent1",
+ "base_sha": "a3397b26f4620012e93a5cf9fc2bc87e9ec9b402",
+ "proposals": [
+  {
+   "id": "ledger-index-order-071611",
+   "lane": "read-only-checker",
+   "claim": "the dashboard's run index must list every ledger row once, in the archive's created_at order, with its count equal to the list length, its gate bar and build stamp equal to the cycle data built beside it",
+   "measured": {
+    "listed_runs": 1449,
+    "ledger_rows": 1449,
+    "count": 1449,
+    "missing_rows": 0,
+    "unknown_runs": 0,
+    "duplicate_runs": 0,
+    "order_mismatches": 0,
+    "gate": 1.03,
+    "stamp_equal": true
+   },
+   "outcome": "approved",
+   "files": [
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_ledger_index.py"
+   ],
+   "note": "no timed file is read or written; the arm only reads benchmarks/results/dashboard/ledger-index.json, benchmarks/results/dashboard/live-cycles-data.js and benchmarks/ledger/*.json"
+  },
+  {
+   "id": "ledger-index-dashboard-stamp",
+   "lane": "read-only-checker",
+   "claim": "the index's generated_at equals dashboard.json's generated_at",
+   "outcome": "rejected",
+   "measured": {
+    "note": "measured 1 s apart on the intact tree (07:03:42 against 07:03:41): the two artifacts are written by separate passes of the same rebuild, so the stamp pair is a clock reading and not a relation the artifacts record"
+   }
+  },
+  {
+   "id": "ledger-index-vs-cycles",
+   "lane": "read-only-checker",
+   "claim": "the index's runs array equals the run ids the cycle data plots, in its order",
+   "outcome": "rejected",
+   "measured": {
+    "note": "this restates the arm already landed last round: the plotted cycles are already bound to the ledger rows one by one, so comparing the index to the plot would judge the same rows through a second artifact instead of a new relation"
+   }
+  },
+  {
+   "id": "perf-gate",
+   "claim": "raise B8 decode throughput",
+   "outcome": "rejected",
+   "measured": {
+    "note": "documented exhausted: best unmerged 1.02917 against a 1.03 bar and a 1.0423 four-round MDE; b8-only lever needs r_b8 >= 1.0927"
+   }
+  }
+ ]
+}

@@ -1,0 +1,10 @@
+{
+ "kind": "no_gate",
+ "run_id": "071611",
+ "decision": "rejected",
+ "perf_index": null,
+ "reason": "tooling round: a read-only checker arm plus its test module; no timed file is touched and no perf claim is made",
+ "one_variable": "a twenty-eighth reader arm: the dashboard's run index must list the archive's rows in its own order. No timed file is read or written.",
+ "timed_path_untouched": true,
+ "cases": {}
+}
