@@ -51901,3 +51901,26 @@ ledger 侧另有 942 行同一笔法：点的是签的那件事，不是签的�
 
 **计数。** 894 passed / 0 failed（基线 879，+15），`check_evidence` ERRORS: 0，
 `check_release_state --ref HEAD` problems: []。施工 `76133d4f` 于 21:51:43（起 21:50:58，T+6 21:56:58，盒内）。
+
+## 7.583 Cycle 220338 (tooling): 判决写的授权，必须是它自己那份 decision 给的那一个
+
+`no_gate.json`/`gate.json` 和 `proposals_decision.json` 住在同一个目录里，**两边都盖 `tl_approval`**：
+decision 记下 TL 批了什么，判决把它抄成「我是按这个授权跑的」。这两处从来没有被一起读过。
+一份判决写着自己那份 decision 从未给出的授权，就是**一轮在没被批准的授权下施工**——
+而且两个文件各自读起来都没有毛病，唯一能让人看见的就是「它们不一致」这件事本身。
+
+**判一条。** 63 个目录两边都写下了这个字段，**每一对写的是同一个授权**。档案今天与规则一致。
+
+不判：任一侧没写的、写了空串的、写的不是字符串的——454 份 artifact 从没写过授权，它们是旧于这个字段的。
+前后空格不算不一致；大小写算（`approved:a` 与 `APPROVED:a` 是两个不同的拼写，而这份字段的全部意义就是
+「逐字抄一遍」）。
+
+**反例记录。** 否掉两个同样测过的变体：要求每一份写下的 `branch` 都点出自己那一轮的名字
+（2152 份写下 branch、**8** 份不点：`023003` 的 `bench-dev-improved--agent1` 与 `102101` 那条写着 `100430`
+的分支正是别处已经记过的两处异常、`143001-r2` 跑在第一次尝试的分支上、`113627` 的 `pytest.json` 写
+`prerelease` 因为它量的是已发布的树；把 8 处真实例外列进 grandfather 名单才是说谎）、
+要求 `proposals.json` 的 `status` 与 decision 的分类一致（72 个目录两边都有、**没有一处不一致**——
+干净，但总体最小，且是 decision 按 id 已经绑过的东西的子集）。
+
+**计数。** 909 passed / 0 failed（基线 894，+15），`check_evidence` ERRORS: 0，
+`check_release_state --ref HEAD` problems: []。施工 `8ea8b715` 于 22:04:24（起 22:03:38，T+6 22:09:38，盒内）。
