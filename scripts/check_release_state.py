@@ -1723,6 +1723,69 @@ def _gate_tick_value_unbound(root) -> list[str]:
                        f"({value!r}) rather than a boolean")
     return bad
 
+
+def _runbook_commit_touch_unbound(root, show=None) -> list[str]:
+    """The commit a runbook section credits must have touched that round's files.
+
+    A section closes with the commit that built the round -- ``施工 <sha>``.  The
+    round's ledger row declares which files the round shipped.  Nothing read the
+    two together, so a section can credit a commit and name a round whose declared
+    work that commit never touched: the page says "this is what built it", the row
+    says "these are the files it changed", and both read fine alone.
+
+    The commit is read with ``git show --name-only``; a sha git cannot resolve is
+    the same finding, because a credit to a commit nobody can look at is not a
+    credit.
+
+    Measured: 54 sections both name a round and credit a commit, every one of those
+    commits touches at least one file its round declares.
+
+    Not judged: a section that names no round or credits no commit, a round with no
+    ledger row (the section-to-run arm owns that finding), and a row that declares
+    no changed files.
+    """
+    bad: list[str] = []
+    runbook = Path(root) / "docs" / "CYCLE_RUNBOOK.md"
+    if not runbook.is_file():
+        return bad
+    try:
+        text = runbook.read_text(encoding="utf-8", errors="replace")
+    except OSError:
+        return bad
+    if show is None:
+        def show(sha):
+            try:
+                done = subprocess.run(
+                    ["git", "-C", str(root), "show", "--name-only", "--pretty=", "--no-renames", sha],
+                    capture_output=True, text=True, timeout=60)
+            except (OSError, subprocess.SubprocessError):
+                return None
+            if done.returncode != 0:
+                return None
+            return [line.strip() for line in done.stdout.splitlines() if line.strip()]
+    ledger = Path(root) / "benchmarks" / "ledger"
+    pattern = re.compile(r"^##\s+(\d+\.\d+)(.*?)$([\s\S]*?)(?=^##\s+\d+\.\d+|\Z)", re.M)
+    for match in pattern.finditer(text):
+        heading, body = match.group(2), match.group(3)
+        run_match = re.search(r"Cycle\s+(\d{6}(?:-r\d+)?)", heading)
+        sha_match = re.search(r"施工\s*`([0-9a-f]{7,40})`", body)
+        if not run_match or not sha_match:
+            continue
+        run, sha = run_match.group(1), sha_match.group(1)
+        row = load(ledger / f"{run}.json")
+        if not isinstance(row, dict):
+            continue
+        declared = {p for p in (row.get("changed_files") or []) if isinstance(p, str) and p}
+        if not declared:
+            continue
+        touched = show(sha)
+        if touched is None:
+            bad.append(f"runbook credits {sha} for {run} but that commit cannot be read")
+        elif not (set(touched) & declared):
+            bad.append(f"runbook credits {sha} for {run} but that commit touched none "
+                       f"of the {len(declared)} files the round declares")
+    return bad
+
 def _accuracy_gate_claim_unbound(root) -> list[str]:
     """A row that ticks the accuracy gate must carry a full accuracy block.
 
@@ -3118,6 +3181,7 @@ def main() -> int:
     bad_timed_claim = _timed_path_claim_agreement_unbound(root)
     bad_record_name = _record_run_name_unbound(root)
     bad_gate_value = _gate_tick_value_unbound(root)
+    bad_runbook_commit = _runbook_commit_touch_unbound(root)
 
     summary = (load(root / "benchmarks/results/dashboard/dashboard.json").get("summary") or {})
     printed = summary.get("accepted")
@@ -3227,6 +3291,8 @@ def main() -> int:
                               "directory: " + "; ".join(bad_record_name)),
         (not bad_gate_value, "a gate tick is not a boolean: "
                              + "; ".join(bad_gate_value)),
+        (not bad_runbook_commit, "a runbook section credits a commit that did not "
+                                 "touch its round's files: " + "; ".join(bad_runbook_commit)),
         (not bad_proposal_ids, "a proposal file repeats an id: "
                                + "; ".join(bad_proposal_ids)),
         (not bad_scope, "a round changed less than the scope it was approved for: "
