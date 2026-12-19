@@ -31,5 +31,16 @@
     "skipped": 0,
     "baseline": 509
   },
-  "notes": "tooling round, no gate. Construction 4a5f03dc at 14:50:16 (start 14:49:50, T+6 14:55:50, inside the box); amendment 93197412 at 14:54:49 after both read-only lanes filed, per the 140306 precedent. 523 passed / 0 failed. No perf gate attempted: no untried lever reaches 1.03 (best 1.02917, de-biased ~1.025) against a 1.0423 four-round MDE."
+  "notes": "tooling round, no gate. Construction 4a5f03dc at 14:50:16 (start 14:49:50, T+6 14:55:50, inside the box); amendment 93197412 at 14:54:49 after both read-only lanes filed, per the 140306 precedent. 523 passed / 0 failed. No perf gate attempted: no untried lever reaches 1.03 (best 1.02917, de-biased ~1.025) against a 1.0423 four-round MDE.",
+  "regenerated_artifacts_by_publish": [
+    "benchmarks/results/GATE_REGISTRY.md",
+    "benchmarks/results/PERF_TREND.md",
+    "benchmarks/results/dashboard/dashboard.json",
+    "benchmarks/results/dashboard/index.html",
+    "benchmarks/results/dashboard/ledger-index.json",
+    "benchmarks/results/dashboard/live-cycles-data.js",
+    "benchmarks/results/dashboard/live.html",
+    "benchmarks/results/figs/perf_trend.svg",
+    "benchmarks/results/gate_registry.json"
+  ]
 }
