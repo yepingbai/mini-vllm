@@ -462,6 +462,20 @@ def _artifact_tl_proposal_unbound(root) -> list[str]:
     value.  Reading it costs nothing: with the exemption in place the reader
     binds 350 signoffs and reds 0.
 
+    The same slot also carries bare verdicts -- 84 ``REJECTED`` and 17
+    ``APPROVED`` -- and those are not read, for a reason that is measured
+    rather than stylistic.  Ordered by the ledger's own ``created_at`` they are
+    not two conventions in parallel but one window in sequence: the last
+    ``REJECTED`` before the window is 145812 (2026-12-16T15:02), then
+    152522..192448 (15:45 to 19:34, 17 consecutive cycles) all write
+    ``APPROVED`` beside an ``APPROVED:<proposal>`` approval, and from 032353
+    (2026-12-17T03:32) every one of them writes ``REJECTED`` again.  So for
+    about four hours the field held the *approval* verb and everywhere else the
+    *cycle* verb, all rows otherwise identical.  A verdict rule would therefore
+    have to carve out an epoch, which is the failure §7.552.1 names: a horizon
+    used to *judge* rather than to count.  The honest reading is that a bare
+    verdict is unbound, and this paragraph is the record of why.
+
     An artifact with no decision file, or a decision file that names no
     approved proposal at all, is skipped: the archive has 340 of those and none
     states what would be violated.  A decision file whose ``approved`` is

@@ -445,3 +445,48 @@ def test_the_one_decision_receipt_with_no_approved_block_is_grandfathered():
     # and the archive is append-only.
     assert crs.DECISION_RECEIPT_GRANDFATHERED == frozenset({"080544"})
     assert crs._decision_self_receipt_unbound(ROOT) == []
+
+
+def _bare_verdicts_by_time():
+    """The archive's bare tl_signoff verdicts, ordered by the ledger's clock."""
+    gates = ROOT / "benchmarks" / "results" / "gates"
+    ledger = ROOT / "benchmarks" / "ledger"
+    rows = []
+    for path in sorted(gates.glob("*/no_gate.json")):
+        try:
+            record = json.loads(path.read_text())
+        except ValueError:
+            continue
+        signoff = record.get("tl_signoff") if isinstance(record, dict) else None
+        if not isinstance(signoff, str) or signoff.strip().upper() not in ("APPROVED", "REJECTED"):
+            continue
+        try:
+            created = json.loads((ledger / f"{path.parent.name}.json").read_text())["created_at"]
+        except (OSError, ValueError, KeyError):
+            continue
+        rows.append((created, path.parent.name, signoff.strip().upper()))
+    return sorted(rows)
+
+
+def test_the_bare_signoff_verdict_is_one_epoch_not_a_convention():
+    # 84 REJECTED + 17 APPROVED, and the 17 are one contiguous run: the field
+    # held the approval verb for about four hours and the cycle verb otherwise.
+    rows = _bare_verdicts_by_time()
+    approved = [row for row in rows if row[2] == "APPROVED"]
+    assert len(approved) == 17
+    assert len(rows) == 101
+    start, end = approved[0][0], approved[-1][0]
+    inside = [row for row in rows if start <= row[0] <= end]
+    assert inside == approved, "the APPROVED verdicts are not one contiguous window"
+
+
+def test_a_verdict_rule_would_have_to_carve_out_that_epoch():
+    # Both sides of the window write REJECTED, so no anchor distinguishes them
+    # and no rule is written: the reader leaves bare verdicts unbound.
+    rows = _bare_verdicts_by_time()
+    start = [row for row in rows if row[2] == "APPROVED"][0][0]
+    end = [row for row in rows if row[2] == "APPROVED"][-1][0]
+    outside = [row for row in rows if not (start <= row[0] <= end)]
+    assert outside and all(row[2] == "REJECTED" for row in outside)
+    assert start == "2026-12-16T15:45:00+08:00"
+    assert end == "2026-12-16T19:34:00+08:00"
