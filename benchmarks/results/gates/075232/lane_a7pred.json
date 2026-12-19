@@ -1,0 +1,38 @@
+{
+  "lane": "a7pred",
+  "question": "Is corr(loadavg1, max 12-cell CV)=0.842 reproducible from archived gate artifacts, and does it license the claim that the CV veto's low A/A clear rate is co-tenancy that will disappear at load ~1?",
+  "answer": "The 0.842 reproduces EXACTLY (Pearson r=0.84206, n=73) but it is NOT a co-tenancy measurement and must not be used to predict that a load~1 A/A gate will pass. The archived `loadavg` is a WINDOW-CLOSE sample (run_gate.py:738, written after the last round), not the load the gate ran under; the repo's own commit 1745023e says a close sample 'cannot say whether the box was already busy when the first sample was drawn, and that is the question a CV failure raises'. Only 16/73 gates carry the window-OPEN control (provenance.env_start), and those 16 opened at 0.18-5.03 (median 1.47) - i.e. every gate that ever recorded a pre-window load started at or below the lead's planned load~1. On that clean subset r(open_la1, max_cv)=0.11 (95% CI -0.41..0.57) and r(close_la1, max_cv)=0.18; the 0.842 is carried entirely by the 57 pre-fix gates (r=0.869) that have no open sample. Directly against the pre-registered prediction: the 8 same-sha A/A gates that opened at load 0.60-2.93 cleared 3/8 (37.5%, Wilson 13.7-69.4%), and the 7 that opened below 2.0 cleared 3/7 (42.9%) - statistically identical to the overall A/A rate 6/15 (40%) and nowhere near the claimed 34/34. A/A is NOT the confound (r(load,AA)=0.16; partial r(load,CV|AA)=0.85), but the '34/34 at load<9' band is 32/34 candidate and 34/34 pre-fix-generation, so that split is a generation/base-rate artifact, not a within-condition load effect.",
+  "loadavg_source": "benchmarks/results/gates/<id>/comparison.json:loadavg[0] (1-min; sampled at WINDOW CLOSE, run_gate.py:738) for all 73 gates; window-OPEN control only in benchmarks/results/gates/<id>/comparison.json:provenance.env_start[0] for 16/73 (post-commit 1745023e). No other host-load artifact exists: benchmarks/ledger/*.json has loadavg in 0 usable records (2 keys total, both no_gate), gate raw.json carries only per-side sample arrays, and no monitor/uptime log was found under /data/home/lucasbai (only a frozen repo copy in dsh_output/171344/r6/probe/freeze-4ca43ffe/).",
+  "gates_with_12_cells": 73,
+  "max_cv_distribution": {"p10": 0.042239, "median": 0.067484, "p90": 0.097316},
+  "clear_rate": {
+    "aa": {"n": 15, "cleared": 6, "wilson": [0.1982, 0.6425]},
+    "candidate": {"n": 58, "cleared": 40, "wilson": [0.562, 0.7938]},
+    "by_load_band": [
+      {"band": "<9 (close 1m)", "n": 34, "cleared": 34},
+      {"band": "9-12 (close 1m)", "n": 19, "cleared": 8},
+      {"band": ">=12 (close 1m)", "n": 20, "cleared": 4}
+    ],
+    "by_open_load_band": [
+      {"band": "<2 (open 1m)", "n": 9, "cleared": 4, "aa_n": 7, "aa_cleared": 3},
+      {"band": "2-9 (open 1m)", "n": 7, "cleared": 3, "aa_n": 1, "aa_cleared": 0}
+    ],
+    "aa_quiet_start": {"n": 8, "cleared": 3, "wilson": [0.1368, 0.6943], "criterion": "same-sha A/A gates with provenance.env_start[0] < 3.0 (range 0.60-2.93, the lead's target condition)"}
+  },
+  "confound_test": "A/A-vs-candidate does NOT explain the correlation: r(close_la1, AA)=0.158, partial r(close_la1, max_cv | AA)=0.846, and within-stratum r=0.878 (candidate, n=58) / 0.613 (A/A, n=15). But the previous lane's banded claim is confounded twice. (a) Type: the '<9' band is 32/34 candidate, the '>=12' band is 16/20 candidate, so 34/34-vs-4/20 is largely a candidate-vs-A/A base-rate contrast (candidate 40/58 vs A/A 6/15, Fisher p=0.039). (b) Gate-script generation/date: all 34 gates with close-load<9 are from the pre-2026-12-03T03:22 generation that has no env_start; within that old generation the close-load gradient is real (34/34 at <9, 4/9 at 9-12, 1/14 at >=12), but in the 16 post-fix gates no gate closes below 10.15 and the gradient is gone (4/10 at 9-12, 3/6 at >=12, r=0.18). The close sample also correlates with gate duration (r(dur,close)= -0.61) and duration with CV (r(dur,CV)= -0.63), so 'load' and 'CV' share a duration/noise common cause. Decisive: with the pre-window control, load does not predict CV at all.",
+  "corr_reproduced": 0.8420641633594982,
+  "single_draw_likelihood_ratio": 2.357,
+  "filed": false,
+  "confidence": "high on the artifact facts (exact field, exact sample point, 16/73 open-sample coverage, 3/8 quiet-start A/A clear rate); medium-low on the causal reading of the residual old-generation gradient, which cannot be separated from date/co-tenancy because no pre-window sample exists for those 57 gates.",
+  "notes": [
+    "LOUD: the 0.842 is arithmetically real but it is corr(CV, load AT GATE CLOSE), which is partly the gate's own 8-thread burst. Do not spend a gate on the premise that archived gates ran under load<9; no gate ever OPENED above 5.03.",
+    "Pre-registered prediction 'all 12 cells < 0.08': under H_load (the previous lane's own 34/34 -> Beta(35,1) mean 0.971) a PASS gives LR=2.36 (~1.2 bits; posterior odds 1:1 -> 2.4:1); a FAIL gives LR=0.049 (20:1 against H_load). Under H_noise (6/15 -> Beta(7,10) mean 0.412) P(pass)=0.41. Four consecutive passes would be needed for ~95% rejection of H_noise; one pass cannot distinguish the hypotheses, and if H_load is instead anchored on the only open-sample A/A data (3/8=0.375) the LR of a pass is ~1.0 - zero discriminating power.",
+    "A FAIL at load~1 is the high-information outcome: it would falsify the co-tenancy story at ~20:1 and leave the veto as a property of the rule/noise (notably ttft_cv, which is the argmax cell in 41/73 gates vs 32/73 for primary_tok_s_cv).",
+    "A PASS at load~1 is consistent with both hypotheses (41% of A/A gates pass) and should not be reported as vindicating the load hypothesis.",
+    "max_cv by subset: A/A median 0.0852 (p10 0.0648, p90 0.1011, max 0.1316); candidate median 0.0595 (p10 0.0419, p90 0.0956, max 0.1289). Overall 46/73 clear = 63.0% (Wilson 51.6-73.2%).",
+    "Wilson intervals: A/A 6/15 [0.198,0.642]; candidate 40/58 [0.562,0.794]; quiet-start A/A 3/8 [0.137,0.694]; close-load<9 34/34 [0.899,1.0]; 9-12 8/19 [0.231,0.637]; >=12 4/20 [0.081,0.416].",
+    "Reproduction recipe: 73 dirs benchmarks/results/gates/*/comparison.json, each rounds==4 and exactly 12 numeric CV cells (3 cases x 2 sides x {primary_tok_s_cv, ttft_cv}); max_cv = max of those 12; pearson(loadavg[0], max_cv)=0.84206. Same-sha A/A = candidate.sha == baseline.sha (15/73). Per-gate table: /tmp/a7pred/gates.csv.",
+    "Evidence anchors: scripts/run_gate.py:738 (comparison['loadavg'] = _loadavg() after the final round), scripts/run_gate.py:616 (env_start sampled before the first round), commit 1745023e 'fix(gate-provenance): record the window-open and window-close loadavg, as G4 already requires' (2026-12-03 03:22) whose message states the close sample alone cannot answer the CV question.",
+    "Read-only: nothing in /data/home/lucasbai/code/mini-vllm was modified; artifacts written only under /tmp/a7pred/."
+  ]
+}

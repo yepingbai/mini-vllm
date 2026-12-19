@@ -1,0 +1,850 @@
+{
+  "lane": "a6docs",
+  "question": "Does Section 7.526 of docs/CYCLE_RUNBOOK.md survive a fact-check against the artifacts it names - every quantitative claim, every file:line citation, the two new provenance claims about the annex commit and no_gate.json:6, and the 073020 artifact count - and where it does not, what is the exact replacement text?",
+  "answer": "Mostly yes: the load/CV measurements, the whole probability and discrimination arithmetic, the m2bytes byte/FLOP ledger and the archive counts reproduce from the lane artifacts, and every code citation in 7.526.6/7.526.7 resolves to the right construct except `sampler.py:166`. Five things are wrong. The artifact inventory in 7.526.9 says 11 files where the directory holds 12 (no_gate.json, the file carrying the round's decision, is the omission). sampler.py:166 should be :168. The errata header's counts (48/39/12) are arithmetically impossible and contradict a7docs' own 59/44/11/4. 7.526.8's '28 gated rows' above 1.0226 is 24 (35 in all; 28 is the count above 1.03). And 082254 touched 7 modules, not 6. Two further sentences state inference as measurement ('reproduced to three digits'; 'the honest quiet-box number is ~0.50'). Both new provenance claims check out: git log -S shows the :49475 authorising sentence was introduced by the annex commit 8ea9b379 itself, and no_gate.json:6's 07:29:00 postdates both commits (07:25:41, 07:28:17) although the file is byte-identical in each, so neither commit wrote it. The count audit is otherwise clean: 8 dispatched / 8 submitted in proposals.json, lane_count: 0 in proposals_decision.json, which is correct because check_evidence.py:2228 compares it to len(filed)=0.",
+  "claims": [
+    {
+      "id": "C01",
+      "section": "7.526.1",
+      "claim": "a6stat rebuilt decide() from scratch and calibrated per-cell CV from 73 archived four-round gates, 15 of them same-sha A/A",
+      "artifact": "benchmarks/results/gates/073020/lane_a6stat.json:4,38",
+      "status": "confirmed",
+      "correction": ""
+    },
+    {
+      "id": "C02",
+      "section": "7.526.1",
+      "claim": "\"reproduced the published curve to three digits\"",
+      "artifact": "benchmarks/results/gates/073020/lane_a6stat.json:4,142-205; benchmarks/results/gates/073020/proposals.json:40",
+      "status": "wrong",
+      "correction": "Only 1.03 matches to three digits. Against the published series in the same artifact (0.0125/0.1087/0.199/0.2908/0.398): 1.00 is 0.0095 vs 0.0125 (-24%), 1.02 is 0.1031 vs 0.1087 (-5.2%), 1.04 is 0.2959 vs 0.2908 (+1.8%), ceiling 0.4016 vs 0.398 (+0.9%)."
+    },
+    {
+      "id": "C03",
+      "section": "7.526.1",
+      "claim": "P(pass|1.00)=0.0095",
+      "artifact": "benchmarks/results/gates/073020/lane_a6stat.json:142",
+      "status": "confirmed",
+      "correction": ""
+    },
+    {
+      "id": "C04",
+      "section": "7.526.1",
+      "claim": "P(1.02)=0.1031",
+      "artifact": "benchmarks/results/gates/073020/lane_a6stat.json:169",
+      "status": "confirmed",
+      "correction": ""
+    },
+    {
+      "id": "C05",
+      "section": "7.526.1",
+      "claim": "P(1.03)=0.1994",
+      "artifact": "benchmarks/results/gates/073020/lane_a6stat.json:178",
+      "status": "confirmed",
+      "correction": ""
+    },
+    {
+      "id": "C06",
+      "section": "7.526.1",
+      "claim": "P(1.04)=0.2959",
+      "artifact": "benchmarks/results/gates/073020/lane_a6stat.json:187",
+      "status": "confirmed",
+      "correction": ""
+    },
+    {
+      "id": "C07",
+      "section": "7.526.1",
+      "claim": "ceiling 0.4016",
+      "artifact": "benchmarks/results/gates/073020/lane_a6stat.json:205,213",
+      "status": "confirmed",
+      "correction": ""
+    },
+    {
+      "id": "C08",
+      "section": "7.526.1",
+      "claim": "CV-free P(1.03)=0.498 against documented 0.5001",
+      "artifact": "benchmarks/results/gates/073020/lane_a6stat.json:4",
+      "status": "confirmed",
+      "correction": ""
+    },
+    {
+      "id": "C09",
+      "section": "7.526.1",
+      "claim": "MDE(p80)=1.0437 against 1.0441",
+      "artifact": "benchmarks/results/gates/073020/lane_a6stat.json:4",
+      "status": "confirmed",
+      "correction": ""
+    },
+    {
+      "id": "C10",
+      "section": "7.526.1",
+      "claim": "corr(loadavg1, max 12-cell CV) = 0.842",
+      "artifact": "benchmarks/results/gates/073020/lane_a6stat.json:100",
+      "status": "confirmed",
+      "correction": ""
+    },
+    {
+      "id": "C11",
+      "section": "7.526.1",
+      "claim": "veto clears 34/34 at load<9 but 4/20 at load>=12",
+      "artifact": "benchmarks/results/gates/073020/lane_a6stat.json:113-118",
+      "status": "confirmed",
+      "correction": "cv_clear_by_load split 'loadavg1 >= 9': n_low 34 / clear_low 34; split '>= 12': n_high 20 / clear_high 4."
+    },
+    {
+      "id": "C12",
+      "section": "7.526.1",
+      "claim": "the 15-gate A/A sample ran at loadavg 11-14.5",
+      "artifact": "benchmarks/results/gates/073020/proposals.json:40",
+      "status": "confirmed",
+      "correction": "Recorded as 'the A/A sample ran at load 11-14.5'."
+    },
+    {
+      "id": "C13",
+      "section": "7.526.1",
+      "claim": "... on a 16-core box shared with a second measuring lane and six auditors",
+      "artifact": "benchmarks/results/gates/073020/lane_a6stat.json:101-130; benchmarks/results/gates/073020/proposals.json:40",
+      "status": "unreproducible",
+      "correction": "No artifact ties the archived 15 A/A gates to 073020's box occupancy. The 16-core/eight-lane description belongs to the 073020 round; the A/A sample predates it. The loadavg values are per-gate recorded, the occupant count is not."
+    },
+    {
+      "id": "C14",
+      "section": "7.526.1",
+      "claim": "\"P(1.03)=0.199 is not a property of run_gate.py; it is a property of measuring in a kitchen with the oven on\"",
+      "artifact": "benchmarks/results/gates/073020/lane_a6stat.json:4",
+      "status": "confirmed",
+      "correction": "Supported as correlation (0.842) plus a CV-free counterfactual (0.498); the causal wording is interpretation, see G8/G9."
+    },
+    {
+      "id": "C15",
+      "section": "7.526.1",
+      "claim": "\"the 0.398 ceiling is a co-tenancy artifact and the honest quiet-box number is ~0.50, i.e. exactly what the protocol was designed around\"",
+      "artifact": "benchmarks/results/gates/073020/lane_a6stat.json:4,213",
+      "status": "unreproducible",
+      "correction": "0.50 is the CV-free arm of a simulation, not a measurement on a quiet box. No gate in the archive was run at load<9 with CV disabled, so 'the quiet-box number' is unmeasured."
+    },
+    {
+      "id": "C16",
+      "section": "7.526.1",
+      "claim": "the 0.398 ceiling corresponds to loads ~11-14.5",
+      "artifact": "benchmarks/results/gates/073020/lane_a6stat.json:4",
+      "status": "confirmed",
+      "correction": ""
+    },
+    {
+      "id": "C17",
+      "section": "7.526.2",
+      "claim": "At load<9 the bar costs 50% of its power, not 80%",
+      "artifact": "benchmarks/results/gates/073020/lane_a6stat.json:4,178,213",
+      "status": "confirmed",
+      "correction": "Derived, not measured: 1-0.498=50.2% and 1-0.1994=80.1%. Both arms are simulation outputs."
+    },
+    {
+      "id": "C18",
+      "section": "7.526.2",
+      "claim": "operational decision: do not start run_gate.py unless loadavg(1m)<9 verified read-only beforehand and recorded in the artifact",
+      "artifact": "benchmarks/results/gates/073020/proposals.json:14",
+      "status": "confirmed",
+      "correction": "Policy statement by the agent, not a measurement; no artifact shows the field being recorded yet."
+    },
+    {
+      "id": "C19",
+      "section": "7.526.2",
+      "claim": "no threshold, floor, CV or consistency clause is touched and SCHEDULED_CYCLE_PROMPT.md is not edited",
+      "artifact": "benchmarks/results/gates/073020/proposals.json:14; no_gate.json:4",
+      "status": "unreproducible",
+      "correction": "No artifact enumerates the round's file writes; the claim is only consistent with the absence of code edits in the 073020 commits, which I did not audit."
+    },
+    {
+      "id": "C20",
+      "section": "7.526.3",
+      "claim": "power factorises: shipped 0.499 x 0.400 = 0.199",
+      "artifact": "benchmarks/results/gates/073020/lane_a3adm.json:4",
+      "status": "confirmed",
+      "correction": "Exact inputs 0.4994 x 0.400 = 0.1998."
+    },
+    {
+      "id": "C21",
+      "section": "7.526.3",
+      "claim": "cv-scope-throughput gives P(1.03)=0.366",
+      "artifact": "benchmarks/results/gates/073020/lane_a3adm.json:4,57,159",
+      "status": "confirmed",
+      "correction": "0.3661."
+    },
+    {
+      "id": "C22",
+      "section": "7.526.3",
+      "claim": "null false-accept 0.0128 -> 0.0232 (+81%)",
+      "artifact": "benchmarks/results/gates/073020/lane_a3adm.json:157,161",
+      "status": "confirmed",
+      "correction": "+81.25%."
+    },
+    {
+      "id": "C23",
+      "section": "7.526.3",
+      "claim": "P(1.03)/FA is 21.1 shipped, 21.1 cv-scope, 20.7-21.2 for every max_cv from 0.08 to infinity",
+      "artifact": "benchmarks/results/gates/073020/lane_a6stat.json:248-249,364",
+      "status": "confirmed",
+      "correction": ""
+    },
+    {
+      "id": "C24",
+      "section": "7.526.3",
+      "claim": "re-solved against a rebar of 1.0342 it gives 0.292 at unchanged 0.0127",
+      "artifact": "benchmarks/results/gates/073020/lane_a3adm.json:169,173,175",
+      "status": "confirmed",
+      "correction": "0.2923 at 0.0127 (shipped 0.0128)."
+    },
+    {
+      "id": "C25",
+      "section": "7.526.3",
+      "claim": "only the consistency rule changes the ROC slope (P/FA = 31.4)",
+      "artifact": "benchmarks/results/gates/073020/lane_a6stat.json:265-267,364",
+      "status": "confirmed",
+      "correction": "0.1638/0.00522 = 31.4."
+    },
+    {
+      "id": "C26",
+      "section": "7.526.3",
+      "claim": "RELEASE_STANDARD:260 already requires all rounds",
+      "artifact": "docs/RELEASE_STANDARD.md:260",
+      "status": "confirmed",
+      "correction": ""
+    },
+    {
+      "id": "C27",
+      "section": "7.526.3",
+      "claim": "4-of-4 costs 0.0019 (~3 sigma resolved)",
+      "artifact": "benchmarks/results/gates/073020/lane_a3adm.json:189-190",
+      "status": "confirmed",
+      "correction": "-0.0019 at 1.03, -0.0011 at 1.02."
+    },
+    {
+      "id": "C28",
+      "section": "7.526.3",
+      "claim": "DECISION_PACKET_GATE.md:24-27 excludes the CV split from its table",
+      "artifact": "docs/DECISION_PACKET_GATE.md:23-24",
+      "status": "confirmed",
+      "correction": "Substance confirmed; the cited range starts on the second half of the sentence and runs into blank/---/heading. See rotten citation L2."
+    },
+    {
+      "id": "C29",
+      "section": "7.526.3",
+      "claim": "carve-out costs +0.0004 false-accept at 1.00 (real); the +0.0007 at 1.01 is +0.0002+/-0.0004 noise",
+      "artifact": "benchmarks/results/gates/073020/lane_a3adm.json:4,198",
+      "status": "confirmed",
+      "correction": ""
+    },
+    {
+      "id": "C30",
+      "section": "7.526.3",
+      "claim": "the artifact disagrees with itself: +0.0003 in fa, +0.0004 in designs",
+      "artifact": "benchmarks/results/gates/073020/lane_a3adm.json:198",
+      "status": "confirmed",
+      "correction": ""
+    },
+    {
+      "id": "C31",
+      "section": "7.526.3",
+      "claim": "carve-out threshold 1.09273 sits above every single-case ratio the same-code null produced (max 1.0541)",
+      "artifact": "benchmarks/results/gates/073020/lane_a3adm.json:127,133,175",
+      "status": "confirmed",
+      "correction": ""
+    },
+    {
+      "id": "C32",
+      "section": "7.526.3",
+      "claim": "the carve-out is the only amendment that changes the verdict of a real, already-measured, bit-exact result",
+      "artifact": "benchmarks/results/gates/073020/lane_a3adm.json:4,193",
+      "status": "unreproducible",
+      "correction": "Judgement, not measurement: it is true only for the specific set of amendments a3adm chose to price. Stated in the runbook as fact."
+    },
+    {
+      "id": "C33",
+      "section": "7.526.4",
+      "claim": "\"E1-E12, from a7docs; 48 claims checked, 39 confirmed, 12 wrong, 9 rotten line citations\"",
+      "artifact": "benchmarks/results/gates/073020/lane_a7docs.json (claims[].status)",
+      "status": "wrong",
+      "correction": "Internal arithmetic fails (39+12=51 != 48) and the artifact says otherwise: 59 claims, 44 confirmed, 11 wrong, 4 unreproducible, 12 errata, 9 rotten. a7docs' own prose says 47/39/8. See G3."
+    },
+    {
+      "id": "C34",
+      "section": "7.526.4",
+      "claim": "E1: 434 is wall_clock_s, not lateness; real lateness <=156 s",
+      "artifact": "benchmarks/results/gates/073020/lane_a4evid.json:55",
+      "status": "confirmed",
+      "correction": ""
+    },
+    {
+      "id": "C35",
+      "section": "7.526.4",
+      "claim": "E2: '1344 of 1355' is really 1345 of 1356; '1355 rows / 31 timeouts' is 1356 / 31",
+      "artifact": "benchmarks/results/gates/073020/lane_a7docs.json (errors_found E-something, errata block)",
+      "status": "confirmed",
+      "correction": ""
+    },
+    {
+      "id": "C36",
+      "section": "7.526.4",
+      "claim": "E3: 61 comparison-citing rows carry no string decision is really 61 of 64 citing artifacts",
+      "artifact": "benchmarks/results/gates/073020/lane_a7docs.json (errata)",
+      "status": "confirmed",
+      "correction": ""
+    },
+    {
+      "id": "C37",
+      "section": "7.526.4",
+      "claim": "E4: RELEASE_STANDARD:368/:383 are :363/:379",
+      "artifact": "docs/RELEASE_STANDARD.md:363,379",
+      "status": "confirmed",
+      "correction": ""
+    },
+    {
+      "id": "C38",
+      "section": "7.526.4",
+      "claim": "E5: implied_speedup_index.C reads 1.0 but 1/0.9948 = 1.0052",
+      "artifact": "benchmarks/results/gates/073020/lane_a7docs.json (errata)",
+      "status": "confirmed",
+      "correction": ""
+    },
+    {
+      "id": "C39",
+      "section": "7.526.4",
+      "claim": "E6: 1.0541 is 105009's b8 ratio not b1 (1.0344); 104009 is b1 1.0526 / b8 1.0195 / index 1.0188",
+      "artifact": "benchmarks/results/gates/073020/lane_a7docs.json (errata)",
+      "status": "confirmed",
+      "correction": ""
+    },
+    {
+      "id": "C40",
+      "section": "7.526.4",
+      "claim": "E7: the bad pairing sits in three archived copies incl. 065557 lane_q5arch traps_carried_forward[1] and 070923 lane_a6power admissibility_ruling",
+      "artifact": "benchmarks/results/gates/073020/lane_a7docs.json (errata)",
+      "status": "confirmed",
+      "correction": ""
+    },
+    {
+      "id": "C41",
+      "section": "7.526.4",
+      "claim": "E8: design (b) is +0.0004 at 1.00 against 0.0125/0.0429",
+      "artifact": "benchmarks/results/gates/073020/lane_a7docs.json (errata)",
+      "status": "confirmed",
+      "correction": ""
+    },
+    {
+      "id": "C42",
+      "section": "7.526.4",
+      "claim": "E9: suite is 26.6 min (1598.62 s)",
+      "artifact": "benchmarks/results/gates/073020/lane_a7docs.json (errata); pytest.json",
+      "status": "confirmed",
+      "correction": ""
+    },
+    {
+      "id": "C43",
+      "section": "7.526.4",
+      "claim": "E10: 30 ratios in all, 25 beyond the five in hits[], 5 adjudicated, 13 not",
+      "artifact": "benchmarks/results/gates/073020/lane_a7docs.json (errata)",
+      "status": "confirmed",
+      "correction": ""
+    },
+    {
+      "id": "C44",
+      "section": "7.526.4",
+      "claim": "E11: decode-guard range is 479-484 in both places",
+      "artifact": "benchmarks/results/gates/073020/lane_a7docs.json (errata)",
+      "status": "confirmed",
+      "correction": ""
+    },
+    {
+      "id": "C45",
+      "section": "7.526.4",
+      "claim": "E12: 1.037 GFLOP is 7.45 ms at 139.2 GFLOP/s, not 7.3 ms",
+      "artifact": "benchmarks/results/gates/073020/lane_a7docs.json (errata)",
+      "status": "confirmed",
+      "correction": ""
+    },
+    {
+      "id": "C46",
+      "section": "7.526.4",
+      "claim": "\"the measured numbers in 7.524 and 7.525.1-7.525.3 all reproduce\"",
+      "artifact": "benchmarks/results/gates/073020/lane_a7docs.json:4",
+      "status": "confirmed",
+      "correction": "Reproduces a7docs' framing, but a7docs also lists E5 as a field-level defect in 7.525, so 'all reproduce' holds only for the arithmetic."
+    },
+    {
+      "id": "C47",
+      "section": "7.526.5",
+      "claim": "two-commit shape: evidence 99325bf4 -> 6928ec07, annex 8ea9b379 -> ba14dcbc",
+      "artifact": "benchmarks/results/gates/073020/lane_a4evid.json:3,20",
+      "status": "confirmed",
+      "correction": ""
+    },
+    {
+      "id": "C48",
+      "section": "7.526.5",
+      "claim": "no_gate.json is byte-identical across the two commits",
+      "artifact": "benchmarks/results/gates/073020/lane_a4evid.json:6",
+      "status": "confirmed",
+      "correction": ""
+    },
+    {
+      "id": "C49",
+      "section": "7.526.5",
+      "claim": "lane_m2ops.json changed only submitted false->true, status incomplete_timebox->complete_after_bookkeeping_deadline, plus prose",
+      "artifact": "benchmarks/results/gates/073020/lane_a4evid.json:4",
+      "status": "confirmed",
+      "correction": ""
+    },
+    {
+      "id": "C50",
+      "section": "7.526.5",
+      "claim": "the annex rewrote published artifacts in place against the append-only rule at CYCLE_RUNBOOK.md:37626/:25313/:25111",
+      "artifact": "docs/CYCLE_RUNBOOK.md:37626,25313,25111; benchmarks/results/gates/073020/lane_a4evid.json:31",
+      "status": "confirmed",
+      "correction": ""
+    },
+    {
+      "id": "C51",
+      "section": "7.526.5",
+      "claim": "the only sentence authorising the annex (:49475) was written by the commit it describes",
+      "artifact": "docs/CYCLE_RUNBOOK.md:49475; benchmarks/results/gates/073020/lane_a4evid.json:37",
+      "status": "confirmed",
+      "correction": ""
+    },
+    {
+      "id": "C52",
+      "section": "7.526.5",
+      "claim": "post_hoc_channel_exists: false; 'bookkeeping deadline' is defined nowhere",
+      "artifact": "benchmarks/results/gates/073020/lane_a4evid.json:37",
+      "status": "confirmed",
+      "correction": ""
+    },
+    {
+      "id": "C53",
+      "section": "7.526.5",
+      "claim": "benchmarks/ledger/070923.json:11 still prices qk-norm at 1.0029-1.0058 and never mentions the late lane",
+      "artifact": "benchmarks/results/gates/073020/lane_a4evid.json:4",
+      "status": "confirmed",
+      "correction": ""
+    },
+    {
+      "id": "C54",
+      "section": "7.526.5",
+      "claim": "record_ledger.py:76 refuses to rewrite a row",
+      "artifact": "scripts/record_ledger.py:76",
+      "status": "confirmed",
+      "correction": ""
+    },
+    {
+      "id": "C55",
+      "section": "7.526.5",
+      "claim": "no_gate.json:6 created_at 07:29:00 postdates both commits (07:25:41, 07:28:17) yet neither wrote it",
+      "artifact": "benchmarks/results/gates/073020/lane_a4evid.json:49",
+      "status": "confirmed",
+      "correction": ""
+    },
+    {
+      "id": "C56",
+      "section": "7.526.5",
+      "claim": "proposals.json already said submitted: 8 while the lane said false",
+      "artifact": "benchmarks/results/gates/073020/lane_a4evid.json:4; benchmarks/results/gates/073020/proposals.json:7",
+      "status": "confirmed",
+      "correction": ""
+    },
+    {
+      "id": "C57",
+      "section": "7.526.5",
+      "claim": "check_evidence.py --since 070923 PASS is silence: 942-line report, zero 070923 findings, only match is 'skipped 377 pre-070923 dir(s)'",
+      "artifact": "benchmarks/results/gates/073020/lane_a4evid.json:4",
+      "status": "confirmed",
+      "correction": ""
+    },
+    {
+      "id": "C58",
+      "section": "7.526.6",
+      "claim": "TTL expiry is a theft: cycle_guard.py:210-217 renames the stale lock and rmtrees owner.json",
+      "artifact": "benchmarks/results/gates/073020/lane_a5guard.json",
+      "status": "confirmed",
+      "correction": ""
+    },
+    {
+      "id": "C59",
+      "section": "7.526.6",
+      "claim": "the thief re-points the shared worktree (:338, :408)",
+      "artifact": "benchmarks/results/gates/073020/lane_a5guard.json",
+      "status": "confirmed",
+      "correction": ""
+    },
+    {
+      "id": "C60",
+      "section": "7.526.6",
+      "claim": "cmd_heartbeat exists (:461-486) but nothing calls it and SCHEDULED_CYCLE_PROMPT.md never mentions it",
+      "artifact": "benchmarks/results/gates/073020/lane_a5guard.json",
+      "status": "confirmed",
+      "correction": ""
+    },
+    {
+      "id": "C61",
+      "section": "7.526.6",
+      "claim": "base sha validated once at :406 and never re-checked; run_gate re-resolves at run_gate.py:604 and make_dashboard.py:255-256 freezes it into vNNN",
+      "artifact": "benchmarks/results/gates/073020/lane_a5guard.json",
+      "status": "confirmed",
+      "correction": ""
+    },
+    {
+      "id": "C62",
+      "section": "7.526.6",
+      "claim": "all 106 rows naming a baseline.sha still have it as an ancestor",
+      "artifact": "benchmarks/results/gates/073020/lane_a5guard.json",
+      "status": "confirmed",
+      "correction": ""
+    },
+    {
+      "id": "C63",
+      "section": "7.526.6",
+      "claim": "release --run-id proves ownership, not evidence (:165); it never checks ledger_path/gate_dir/archive_taken (:359-377)",
+      "artifact": "benchmarks/results/gates/073020/lane_a5guard.json",
+      "status": "confirmed",
+      "correction": ""
+    },
+    {
+      "id": "C64",
+      "section": "7.526.6",
+      "claim": "an unrecorded_gate_dir (prelease_publish.py:1429-1458) wedges every later publish incl. --check; a crash after only raw.json is invisible (:73-82)",
+      "artifact": "benchmarks/results/gates/073020/lane_a5guard.json",
+      "status": "confirmed",
+      "correction": ""
+    },
+    {
+      "id": "C65",
+      "section": "7.526.6",
+      "claim": "a bare release with no run-id is an unconditional steal (:450, :158-159)",
+      "artifact": "benchmarks/results/gates/073020/lane_a5guard.json",
+      "status": "confirmed",
+      "correction": ""
+    },
+    {
+      "id": "C66",
+      "section": "7.526.6",
+      "claim": "--check compares 11 files and not versions/index.json, bundle bodies or either record stamp; masks blank timestamps/shas (:241-243, :189-221); --check --no-dashboard still prints changed: 无 (:1828-1837)",
+      "artifact": "benchmarks/results/gates/073020/lane_a5guard.json; scripts/prelease_publish.py",
+      "status": "confirmed",
+      "correction": "The '11 files' figure reproduces a5guard; I did not independently recount the published-file set."
+    },
+    {
+      "id": "C67",
+      "section": "7.526.7",
+      "claim": "logits.float() at sampler.py:166 returns self (verified same data_ptr) - 0 bytes",
+      "artifact": "mini_vllm/layers/sampler.py:168",
+      "status": "wrong",
+      "correction": "logits.float() is at sampler.py:168; :166 is the vocab_size parameter. See G2."
+    },
+    {
+      "id": "C68",
+      "section": "7.526.7",
+      "claim": "the nan_to_num copy at :204 is 9.72 MB = 0.145 ms at b8",
+      "artifact": "mini_vllm/layers/sampler.py:204; benchmarks/results/gates/073020/lane_m2bytes.json:114",
+      "status": "confirmed",
+      "correction": ""
+    },
+    {
+      "id": "C69",
+      "section": "7.526.7",
+      "claim": "banned-id index_put fires 0x on the gate path",
+      "artifact": "mini_vllm/layers/sampler.py:180; benchmarks/results/gates/073020/lane_m2bytes.json:30",
+      "status": "confirmed",
+      "correction": ""
+    },
+    {
+      "id": "C70",
+      "section": "7.526.7",
+      "claim": "the panel->row reshape at linear.py:116-119 copies 9.72 MB = 0.145 ms, index 1.0005",
+      "artifact": "mini_vllm/layers/linear.py:116-119; benchmarks/results/gates/073020/lane_m2bytes.json:48,53",
+      "status": "confirmed",
+      "correction": ""
+    },
+    {
+      "id": "C71",
+      "section": "7.526.7",
+      "claim": "a single-pass scrub+argmax is not expressible in torch and would be worth 0.29 ms = 3.5% of the bar",
+      "artifact": "mini_vllm/layers/sampler.py:218; benchmarks/results/gates/073020/lane_m2bytes.json:40",
+      "status": "confirmed",
+      "correction": ""
+    },
+    {
+      "id": "C72",
+      "section": "7.526.7",
+      "claim": "622.33 MB is read exactly once either way and B=8 logits are 4.86 MB",
+      "artifact": "benchmarks/results/gates/073020/lane_m2bytes.json:100,113",
+      "status": "confirmed",
+      "correction": ""
+    },
+    {
+      "id": "C73",
+      "section": "7.526.7",
+      "claim": "at b8 the head runs 2.489 GFLOP / 17.20 ms = 144.7 GFLOP/s against a 139.2 GFLOP/s platform figure (104%)",
+      "artifact": "benchmarks/results/gates/073020/lane_m2bytes.json:4,100",
+      "status": "confirmed",
+      "correction": ""
+    },
+    {
+      "id": "C74",
+      "section": "7.526.7",
+      "claim": "it streams only 36.2 GB/s of a 67-70 GB/s wall",
+      "artifact": "benchmarks/results/gates/073020/lane_m2bytes.json:4",
+      "status": "confirmed",
+      "correction": ""
+    },
+    {
+      "id": "C75",
+      "section": "7.526.7",
+      "claim": "head bytes 26.31% of step bytes, head FLOPs 26.11% of step FLOPs, intensity 3.97 vs 4.00",
+      "artifact": "benchmarks/results/gates/073020/lane_m2bytes.json:116",
+      "status": "confirmed",
+      "correction": ""
+    },
+    {
+      "id": "C76",
+      "section": "7.526.7",
+      "claim": "bf16 would buy 1.0165 and is illegal",
+      "artifact": "benchmarks/results/gates/073020/lane_m2bytes.json:90,93,117",
+      "status": "confirmed",
+      "correction": ""
+    },
+    {
+      "id": "C77",
+      "section": "7.526.8",
+      "claim": "stacking never bent for two measured levers; ledger/081008.json quote 'NOT approved: the panel's 2-variable STACK'",
+      "artifact": "benchmarks/ledger/081008.json; benchmarks/results/gates/073020/lane_a8hist.json:4",
+      "status": "confirmed",
+      "correction": ""
+    },
+    {
+      "id": "C78",
+      "section": "7.526.8",
+      "claim": "engine files touched by the 11 accepts: 1 file x6, 2 x3, 3 x1, 7 x1",
+      "artifact": "benchmarks/results/gates/073020/lane_a8hist.json (engine_files distribution)",
+      "status": "confirmed",
+      "correction": ""
+    },
+    {
+      "id": "C79",
+      "section": "7.526.8",
+      "claim": "082254 at 1.04797 touched 7 files / 6 modules",
+      "artifact": "benchmarks/results/gates/073020/lane_a8hist.json:4",
+      "status": "wrong",
+      "correction": "7 files across 7 module files: layers/{activation,attention,layernorm,linear,rotary_embedding}.py, models/qwen3.py, utils/context.py (git show --stat 710c06d1). a8hist's own enumeration names 7 modules. See G5."
+    },
+    {
+      "id": "C80",
+      "section": "7.526.8",
+      "claim": "the one-variable doctrine is codified at CYCLE_RUNBOOK.md:49417",
+      "artifact": "docs/CYCLE_RUNBOOK.md:49417",
+      "status": "confirmed",
+      "correction": ""
+    },
+    {
+      "id": "C81",
+      "section": "7.526.8",
+      "claim": "7 sub-bar near misses in [1.02,1.03): 053641 1.02370, 074008 1.02399, 080007 1.02444, 200739 1.02736, 170725 1.02778, 105009 1.02902, 050019 1.02917",
+      "artifact": "benchmarks/results/gates/073020/lane_a8hist.json:51",
+      "status": "confirmed",
+      "correction": ""
+    },
+    {
+      "id": "C82",
+      "section": "7.526.8",
+      "claim": "zero re-gates of those seven (proposal_id and candidate-sha uniqueness across all rows)",
+      "artifact": "benchmarks/results/gates/073020/lane_a8hist.json:4",
+      "status": "confirmed",
+      "correction": ""
+    },
+    {
+      "id": "C83",
+      "section": "7.526.8",
+      "claim": "050019 delivered product 1.090087 against 1.092727 required; b8 alone needed +0.242%",
+      "artifact": "benchmarks/results/gates/073020/lane_a8hist.json:4,151,169",
+      "status": "confirmed",
+      "correction": ""
+    },
+    {
+      "id": "C84",
+      "section": "7.526.8",
+      "claim": "the same code's A/A null produced 1.03164 and 1.02902 with null SD 1.51-2.06%, so the 0.0008 gap is 1/20 of the null SD",
+      "artifact": "benchmarks/results/gates/073020/lane_a8hist.json:210,212",
+      "status": "confirmed",
+      "correction": "Artifact says 'roughly 1/20'; 0.078 pp / 1.51% = 0.052, so 1/19 to 1/20."
+    },
+    {
+      "id": "C85",
+      "section": "7.526.8",
+      "claim": "accepted ceiling 031005 = 1.27760 (_linear decode fast path, 2499f0df)",
+      "artifact": "benchmarks/results/gates/073020/lane_a8hist.json:4",
+      "status": "confirmed",
+      "correction": ""
+    },
+    {
+      "id": "C86",
+      "section": "7.526.8",
+      "claim": "three accepts are not bit-exact in principle (091641, 033005, 011820 whose M=1 padding was removed by 042006)",
+      "artifact": "benchmarks/results/gates/073020/lane_a8hist.json:4",
+      "status": "confirmed",
+      "correction": ""
+    },
+    {
+      "id": "C87",
+      "section": "7.526.8",
+      "claim": "\"11 accepted rows and 28 gated rows sit above it [1.0226]\"",
+      "artifact": "benchmarks/results/gates/073020/lane_a8hist.json:4",
+      "status": "wrong",
+      "correction": "11 accepted + 24 gated = 35 rows above 1.0226 (22 rejected + 2 inconclusive: 210135, 013045, 053641, 050019, 105009, 004224, 074008, 001005, 003246, 015313, 030001, 014232, 111224, 080007, 023005, 031012, 170725, 010008, 010202, 215701, 002004, 011837, 200739, 021313). 28 is the count above 1.03. See G4."
+    },
+    {
+      "id": "C88",
+      "section": "7.526.8",
+      "claim": "first-5 accepts mean 1.1217, last-6 1.0846",
+      "artifact": "benchmarks/results/gates/073020/lane_a8hist.json:249",
+      "status": "confirmed",
+      "correction": ""
+    },
+    {
+      "id": "C89",
+      "section": "7.526.8",
+      "claim": "0 of 15 gate_comparison rows after v011 accepted, best 1.03164, an A/A null",
+      "artifact": "benchmarks/results/gates/073020/lane_a8hist.json:4,249,253",
+      "status": "confirmed",
+      "correction": ""
+    },
+    {
+      "id": "C90",
+      "section": "7.526.9",
+      "claim": "no build, no gate, nothing filed, no version bump",
+      "artifact": "benchmarks/results/gates/073020/lane_a8hist.json:4; benchmarks/ledger/073020.json",
+      "status": "confirmed",
+      "correction": "Ledger row 073020 is decision rejected / kind no_gate."
+    },
+    {
+      "id": "C91",
+      "section": "7.526.9",
+      "claim": "perf index unchanged at 1.0 and b8 stays 82.481 tok/s",
+      "artifact": "benchmarks/results/gates/073020/no_gate.json:11; benchmarks/ledger/073020.json",
+      "status": "confirmed",
+      "correction": "b8_tok_s 82.48118729204202."
+    },
+    {
+      "id": "C92",
+      "section": "7.526.9",
+      "claim": "\"artifacts benchmarks/results/gates/073020/ (11 files: 8 lane proposals + proposals.json, proposals_decision.json, pytest.json)\"",
+      "artifact": "benchmarks/results/gates/073020/ (12 entries)",
+      "status": "wrong",
+      "correction": "The directory holds 12 files; no_gate.json is omitted. See G1."
+    }
+  ],
+  "errors_found": [
+    {
+      "id": "G1",
+      "severity": "HIGH",
+      "text_quote": "artifacts `benchmarks/results/gates/073020/` (11 files: 8 lane proposals + `proposals.json`, `proposals_decision.json`, `pytest.json`)",
+      "why_wrong": "The directory has 12 entries. `no_gate.json` exists and is the artifact that carries decision=rejected, kind=no_gate, perf_index=1.0 and the round's reason string, i.e. the most load-bearing file of the set is the one missing from the inventory. The 8 lane proposals plus the 3 named housekeeping files is 11; no_gate.json is the 12th.",
+      "artifact": "benchmarks/results/gates/073020/ (12 entries, incl. no_gate.json:11 b8_tok_s)",
+      "replacement_text": "artifacts `benchmarks/results/gates/073020/` (12 files: 8 lane proposals + `no_gate.json`, `proposals.json`, `proposals_decision.json`, `pytest.json`)"
+    },
+    {
+      "id": "G2",
+      "severity": "MEDIUM",
+      "text_quote": "`logits.float()` at `sampler.py:166` returns `self` (verified same `data_ptr`)",
+      "why_wrong": "`logits.float()` is at mini_vllm/layers/sampler.py:168. Line 166 is `vocab_size=...` inside the signature. The fact is right; the citation is off by two and points at an unrelated parameter, so a reader following the pointer finds no `.float()` call.",
+      "artifact": "mini_vllm/layers/sampler.py:166 vs :168",
+      "replacement_text": "`logits.float()` at `sampler.py:168` returns `self` (verified same `data_ptr`)"
+    },
+    {
+      "id": "G3",
+      "severity": "MEDIUM",
+      "text_quote": "(E1-E12, from `a7docs`; 48 claims checked, 39 confirmed, 12 wrong, 9 rotten line citations)",
+      "why_wrong": "Internally impossible: 39+12=51 > 48. It also contradicts the artifact it cites: lane_a7docs.json has 59 claims (44 confirmed, 11 wrong, 4 unreproducible), 12 errors_found and 9 line_citations_rotten, and a7docs' own prose says 47 checked / 39 exact / 8 not. Three incompatible count triples, and the runbook prints a fourth.",
+      "artifact": "benchmarks/results/gates/073020/lane_a7docs.json (claims[].status: 44/11/4 of 59)",
+      "replacement_text": "(E1-E12, from `a7docs`; 59 claims in the artifact, 44 confirmed, 11 wrong, 4 unreproducible, 12 errata, 9 rotten line citations)"
+    },
+    {
+      "id": "G4",
+      "severity": "MEDIUM",
+      "text_quote": "11 accepted rows and 28 gated rows sit above it",
+      "why_wrong": "Ledger recount over benchmarks/ledger/*.json at HEAD: 35 rows have perf_index > 1.0226, of which 11 accepted and 24 gated (22 rejected + 2 inconclusive). 28 is the count of gated rows above 1.03, a different threshold, so the sentence understates the count by four and silently changes the bar it is counting against.",
+      "artifact": "benchmarks/ledger/*.json: 35 rows > 1.0226 = 11 accepted + 22 rejected + 2 inconclusive",
+      "replacement_text": "11 accepted rows and 24 further gated rows (35 in all) sit above it"
+    },
+    {
+      "id": "G5",
+      "severity": "LOW",
+      "text_quote": "`082254` (`1.04797`, 7 files / 6 modules)",
+      "why_wrong": "`git show --stat 710c06d1` lists 7 files in 7 module files: layers/activation.py, attention.py, layernorm.py, linear.py, rotary_embedding.py, models/qwen3.py, utils/context.py. a8hist's own enumeration in the same sentence names seven modules, so '6' is an undercount propagated from the artifact.",
+      "artifact": "git show --stat 710c06d1; lane_a8hist.json:4",
+      "replacement_text": "`082254` (`1.04797`, 7 files / 7 modules)"
+    },
+    {
+      "id": "G6",
+      "severity": "LOW",
+      "text_quote": "reproduced the published curve to three digits",
+      "why_wrong": "Only 1.03 matches to three digits (0.1994 vs 0.199). Against the published series quoted in the same artifact: 1.00 is 0.0095 vs 0.0125 (-24%), 1.02 is 0.1031 vs 0.1087 (-5.2%), 1.04 is 0.2959 vs 0.2908 (+1.8%), ceiling 0.4016 vs 0.398 (+0.9%). a6stat itself discloses the 1.00 mismatch by printing both series. The phrase is inherited from proposals.json:40.",
+      "artifact": "lane_a6stat.json:4 (both series printed); :142-205",
+      "replacement_text": "reproduced the published curve to within 1% at 1.03-1.05 and at the ceiling, but not at 1.00 (0.0095 vs 0.0125) or 1.02 (0.1031 vs 0.1087)"
+    },
+    {
+      "id": "G7",
+      "severity": "LOW",
+      "text_quote": "`docs/DECISION_PACKET_GATE.md:24-27` excludes the CV split from its table",
+      "why_wrong": "The sentence is on lines 23-24; lines 25-27 are a blank line, `---` and the next heading. The range starts on the second half of the sentence and over-runs into non-content.",
+      "artifact": "docs/DECISION_PACKET_GATE.md:23-24",
+      "replacement_text": "`docs/DECISION_PACKET_GATE.md:23-24` excludes the CV split from its table"
+    },
+    {
+      "id": "G8",
+      "severity": "LOW",
+      "text_quote": "the 0.398 ceiling is a co-tenancy artifact and the honest quiet-box number is ~0.50, i.e. exactly what the protocol was designed around",
+      "why_wrong": "Opinion presented as a measurement. 0.50 is the CV-free arm of a simulation (the veto disabled entirely), not a number obtained by running the gate on a quiet box. No gate in the archive was measured at load<9 with CV disabled. The measured quantity is that 34/34 archived gates below load 9 cleared the veto; the counterfactual P(1.03)=0.498 is model output. 'Exactly what the protocol was designed around' is a design intention, not an observation.",
+      "artifact": "lane_a6stat.json:4,213 (CV-free 0.498 is a simulation arm)",
+      "replacement_text": "the 0.398 ceiling tracks load, not the rule: every gate measured below load 9 cleared the veto (34/34), and with the veto disabled the model puts P(1.03) at 0.498"
+    },
+    {
+      "id": "G9",
+      "severity": "LOW",
+      "text_quote": "The instrument we spent three rounds calling broken is fine",
+      "why_wrong": "Verdict sentence with no measurement behind it: what was measured is that the veto is load-correlated and that the veto, not the ratio test, supplies most of the specificity loss. Whether the instrument is 'fine' also depends on the null width (A/A reaches 1.03164 against a 1.03 bar), which a8hist in the same section shows is not fine.",
+      "artifact": "lane_a6stat.json:100-118; lane_a8hist.json:210 (A/A 1.03164 > bar)",
+      "replacement_text": "the rule is not the main cause of the 0.199: the CV veto is, and it is load-driven"
+    },
+    {
+      "id": "G10",
+      "severity": "LOW",
+      "text_quote": "The 15-gate A/A sample that produced `6/15` ran at loadavg 11-14.5 on a 16-core box shared with a second measuring lane and six auditors.",
+      "why_wrong": "Conflates two provenances. The 15 A/A gates are archived gates from earlier cycles; the 16-core box with a second measuring lane and six auditors is this round's (073020) occupancy. The per-gate loadavg is recorded, but the occupant count of the box during those historical gates is not in any artifact, so the causal picture ('our co-tenants loaded the box that produced 6/15') is asserted, not measured.",
+      "artifact": "lane_a6stat.json:101-130 (per-gate load only); proposals.json:40 (load 11-14.5)",
+      "replacement_text": "The 15-gate A/A sample that produced `6/15` ran at loadavg 11-14.5 (recorded per gate)."
+    }
+  ],
+  "line_citations_rotten": [
+    {
+      "citation": "mini_vllm/layers/sampler.py:166",
+      "now_contains": "`vocab_size: int` in the Sampler.forward signature (the `.float()` call is two lines below)",
+      "should_be": "mini_vllm/layers/sampler.py:168"
+    },
+    {
+      "citation": "docs/DECISION_PACKET_GATE.md:24-27",
+      "now_contains": ":24 is the second line of the sentence; :25 blank, :26 `---`, :27 heading `## 2. 表：...`",
+      "should_be": "docs/DECISION_PACKET_GATE.md:23-24"
+    }
+  ],
+  "filed": false,
+  "confidence": "high on G1-G5 (each recomputed from the named artifact); medium on G6 (rhetorical but arithmetically false); low-stakes but firm on G7. G8-G10 are judgement calls flagged as such, not arithmetic errors. Claims C13, C15, C19, C32 are the ones I could not close from artifacts.",
+  "notes": [
+    "No build, gate or benchmark was run; every number here comes from JSON/text/git reads only.",
+    "Ledger population is snapshot-sensitive: 1356 rows at the audited 070923 snapshot (and at ba14dcbc), 1357 at HEAD after benchmarks/ledger/073020.json was added. 7.526.4's '1345 of 1356' is right for the snapshot it audits.",
+    "proposals_decision.json's `lane_count: 0` is semantically correct, not an error: scripts/check_evidence.py:2228 compares lane_count to len(filed), and filed is empty. The field name invites the misreading that 8 lanes were dispatched and 0 counted.",
+    "a7docs is itself internally inconsistent: prose says 47 checked / 39 exact / 8 not, arrays say 59 / 44 / 11 / 4. G3's replacement uses the arrays because they are the machine-readable record, but a human should reconcile the artifact, not just the runbook sentence.",
+    "proposals.json:40 already carries 'reproduces to three digits' and 'the A/A sample ran at load 11-14.5'; G6 and C12/G10 are inherited from the lead's summary rather than invented in the runbook.",
+    "lane_m1redund is internally inconsistent on the reformulation slowdown (1.9-2.6x in :4 and proposals.json:14, but 2.0-2.6x for bmm and 1.5-2.5x for mm in :24). 7.526 does not quote this figure, so it is not a 7.526 error, but the two derived summaries repeat the wider range.",
+    "7.526 quotes no number from lane_m1redund, so its 17.7 MB/3.31 ms/index 1.0169 figures are not at issue here; they do reproduce from lane_m1redund.json:22-24 and proposals_decision.json:49.",
+    "Opinions dressed as measurements, for the lead's judgement rather than as errata: 'The instrument ... is fine'; 'measuring in a kitchen with the oven on'; 'the honest quiet-box number is ~0.50, i.e. exactly what the protocol was designed around'; 'run the gate quiet'; and the loadavg<9 rule, which the text itself labels a scheduling choice rather than a rule change.",
+    "The loadavg<9 operational rule has a feedback hazard worth one line in the record: a gate that is only run when load is low will systematically censor its own null, so 'the quiet-box number' will never be measured against a loaded control unless both are recorded."
+  ]
+}
