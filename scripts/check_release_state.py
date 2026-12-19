@@ -268,11 +268,32 @@ def _tl_proposal_unbound(entries) -> list[str]:
     same pair, and the id is the part that can name a foreign row, so reading
     one field keeps the rule about the thing that can be wrong.  A non-string id
     is reported rather than coerced, because ``12`` and ``["x"]`` are not
-    spellings of a proposal.
+    spellings of a proposal, and so is a blank one: ``"" == ""`` would make a
+    row with no ``proposal_id`` and a whitespace id compare equal, which is the
+    shape that switched the rule off when it was first written.
+
+    What this rule does *not* catch, stated here because it is in the same five
+    rows: every one of them also carries ``tl_approval: "APPROVED:warn-census"``
+    -- 193249's proposal, not their own -- with ``tl_approved: true``.  That is
+    the approval half, and ``_accepted_approval_unbound`` only judges accepted
+    rows by design (194 rejected rows carry a ``G0_scope`` square they never
+    made, and reading them would red the archive for a claim it never stated).
+    The five are tabulated in ``docs/CYCLE_RUNBOOK.md:1594-1628``.  The field
+    also lives in 436 ``gates/*/no_gate.json`` artifacts, three of which name a
+    foreign proposal outright (232002-r4, 233311, 234002-r2 all name
+    ``scheduler-stats-counters``) and no arm reads that population at all --
+    that is the next reader, and it is an artifact-side rule, not this one.
     """
     bad: list[str] = []
     for run, row in sorted(entries.items()):
-        if not isinstance(row, dict) or "tl_proposal_id" not in row:
+        if not isinstance(row, dict):
+            # ``load()`` maps a non-object to ``{}``, so ``main()`` cannot reach
+            # this; a different caller can, and silently skipping it would be
+            # the same fail-open the blank case was.
+            bad.append(f"{run}: ledger entry is not a JSON object "
+                       f"({type(row).__name__})")
+            continue
+        if "tl_proposal_id" not in row:
             continue
         recorded = row.get("tl_proposal_id")
         own = row.get("proposal_id")
@@ -280,6 +301,8 @@ def _tl_proposal_unbound(entries) -> list[str]:
         if not isinstance(recorded, str):
             bad.append(f"{run}: tl_proposal_id is not a string "
                        f"({type(recorded).__name__}: {recorded!r})")
+        elif not recorded.strip():
+            bad.append(f"{run}: tl_proposal_id is blank, so it names no proposal")
         elif recorded.strip() != own:
             bad.append(f"{run}: tl_proposal_id names {recorded.strip()!r} but the "
                        f"row's own proposal_id is {own!r}")

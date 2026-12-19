@@ -67,3 +67,33 @@ def test_the_reader_is_wired_into_the_release_report():
     source = (ROOT / "scripts/check_release_state.py").read_text()
     assert "bad_tlid = _tl_proposal_unbound(entries)" in source
     assert "(not bad_tlid," in source
+
+
+def test_a_blank_id_does_not_equal_a_row_that_names_nothing():
+    """``"" == ""`` switched the rule off when it was first written."""
+    rows = _row(tl_proposal_id="   ")
+    rows["194116"].pop("proposal_id")
+    problems = crs._tl_proposal_unbound(rows)
+    assert len(problems) == 1 and "blank" in problems[0]
+
+
+def test_a_non_object_entry_is_reported_not_skipped():
+    assert len(crs._tl_proposal_unbound({"194116": ["not", "a", "row"]})) == 1
+
+
+def test_the_rule_survives_the_loader_it_runs_behind(tmp_path):
+    """``main()`` reads rows through ``crs.load``; that shape must not absorb this.
+
+    ``load`` maps a non-object to ``{}`` and leaves a dict as-is, so the rule has
+    to be judged *after* that mapping -- the field survives it, and a row that
+    names a foreign proposal is still reported.
+    """
+    import json
+
+    path = tmp_path / "194116.json"
+    path.write_text(json.dumps({"run_id": "194116",
+                                "proposal_id": "runbook-7.3-summary-line",
+                                "tl_proposal_id": "scheduler-stats-counters"}))
+    rows = {"194116": crs.load(path)}
+    problems = crs._tl_proposal_unbound(rows)
+    assert len(problems) == 1 and "scheduler-stats-counters" in problems[0]
