@@ -29,7 +29,7 @@ silently multiplying the chain.
 
 from __future__ import annotations
 
-import argparse, json, math, re, subprocess, sys
+import argparse, csv, json, math, re, subprocess, sys
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
@@ -2095,6 +2095,83 @@ def _trend_chain_unbound(root) -> list[str]:
     return bad
 
 
+def _metrics_csv_manifest_unbound(root) -> list[str]:
+    """A version bundle's numbers table must be its manifest rounded to four places.
+
+    Each ``versions/vNNN`` ships the same three case numbers twice: once exact in
+    ``manifest.json`` and once in the human-readable ``metrics.csv``.  Nothing
+    compares the two files -- the arms that read a bundle read the manifest -- so
+    the table beside it can state a baseline of 15.09 under a manifest that says
+    15.0944, or drop a case, and both files still read fine alone.
+
+    The table is written to four decimals, so each cell must equal the manifest's
+    value rounded to four places; the case names must be the manifest's own.
+
+    Measured: 11 bundles state 99 numeric cells and all 99 equal the manifest
+    rounded to four places; every case named in a table is a manifest case of the
+    same bundle.
+
+    Not judged: a bundle without a table or without a manifest, a manifest
+    without a ``cases`` mapping, a row without a case name, and a cell that does
+    not parse as a number.
+    """
+    bad: list[str] = []
+    versions = Path(root) / "benchmarks" / "results" / "versions"
+    if not versions.is_dir():
+        return bad
+    for table in sorted(versions.glob("v*/metrics.csv")):
+        bundle = table.parent.name
+        manifest_path = table.parent / "manifest.json"
+        try:
+            manifest = load(manifest_path)
+        except (OSError, ValueError):
+            continue
+        if not isinstance(manifest, dict):
+            continue
+        cases = manifest.get("cases")
+        if not isinstance(cases, dict):
+            continue
+        try:
+            with table.open(newline="") as handle:
+                rows = list(csv.DictReader(handle))
+        except (OSError, ValueError, UnicodeDecodeError):
+            continue
+        seen: set[str] = set()
+        for row in rows:
+            if not isinstance(row, dict):
+                continue
+            case = row.get("case")
+            if not isinstance(case, str) or case not in cases:
+                bad.append(f"versions/{bundle}: table names case {case!r} that the "
+                           f"manifest does not")
+                continue
+            seen.add(case)
+            block = cases.get(case)
+            if not isinstance(block, dict):
+                continue
+            for column, key in (("baseline", "baseline"), ("candidate", "candidate"),
+                                ("ratio_vs_baseline", "ratio")):
+                raw = row.get(column)
+                reference = block.get(key)
+                if not isinstance(reference, (int, float)) or isinstance(reference, bool):
+                    continue
+                try:
+                    cell = float(raw)
+                except (TypeError, ValueError):
+                    bad.append(f"versions/{bundle}: {case} states {column} {raw!r} "
+                               f"that does not read as a number")
+                    continue
+                rounded = round(float(reference), 4)
+                if abs(cell - rounded) > 1e-9:
+                    bad.append(f"versions/{bundle}: {case} states {column} {cell} "
+                               f"beside a manifest value of {reference}")
+        for case in sorted(cases):
+            if case not in seen:
+                bad.append(f"versions/{bundle}: table has no row for manifest case "
+                           f"{case}")
+    return bad
+
+
 def _accuracy_gate_claim_unbound(root) -> list[str]:
     """A row that ticks the accuracy gate must carry a full accuracy block.
 
@@ -3496,6 +3573,7 @@ def main() -> int:
     bad_ttft_summary = _ttft_summary_unbound(root)
     bad_agreement_ratio = _accuracy_agreement_ratio_unbound(root)
     bad_trend_chain = _trend_chain_unbound(root)
+    bad_metrics_csv = _metrics_csv_manifest_unbound(root)
 
     summary = (load(root / "benchmarks/results/dashboard/dashboard.json").get("summary") or {})
     printed = summary.get("accepted")
@@ -3617,6 +3695,8 @@ def main() -> int:
                                   "case counts give: " + "; ".join(bad_agreement_ratio)),
         (not bad_trend_chain, "a version bundle's trend chain is not the product "
                               "of the rounds it lists: " + "; ".join(bad_trend_chain)),
+        (not bad_metrics_csv, "a version bundle's numbers table is not its "
+                              "manifest rounded: " + "; ".join(bad_metrics_csv)),
         (not bad_proposal_ids, "a proposal file repeats an id: "
                                + "; ".join(bad_proposal_ids)),
         (not bad_scope, "a round changed less than the scope it was approved for: "
