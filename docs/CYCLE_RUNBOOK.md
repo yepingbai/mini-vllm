@@ -50207,3 +50207,120 @@ in this row's gate dir rather than here: five consecutive no_gate rounds, the
 last accept 16.2 days back (`033005`, perf_index 1.100), and an absolute anchor
 in `PERF_TREND.md:8` that has drifted ~5% from the same site's current
 baselines.
+
+## 7.534 Cycle 094311 (tool supplement): the trend anchor says which row and date it is
+
+### 7.534.1 What the page was claiming
+
+`benchmarks/results/PERF_TREND.md:11` published
+
+```
+- 最新 B1：**15.94 tok/s**；B8：**78.76 tok/s**；prefill512 TTFT：**902 ms**
+```
+
+and those three numbers come from `accepted[-1]` (`benchmarks/make_trend.py:155`,
+emitted `:170-172`) -- the *candidate* side of row `033005`, measured
+2026-12-03.  At this writing that is 16 days old.  Nothing on the page says so:
+the line above it names `033005`, but "最新" reads as the box's current level,
+and a reader who has never opened the ledger will take it that way.
+
+The gap is real and the same site can be compared: `031204` (baseline B1
+17.1186 / B8 83.0376 / prefill 881.9), `050019` (16.8798 / 82.4812 / 889.4),
+`075232` (16.7685 / 82.7252 / 896.8).  Decode B8 is ~5% above the anchor.
+
+### 7.534.2 Why the number itself must not move
+
+Two independent reasons, both worth stating because the obvious "fix" is to
+publish a fresher number:
+
+- **`78.76` was below its own baseline.** `033005`'s decode_b8 ratio is 0.9808
+  against a baseline of 80.30; the row passed on prefill (1.2837).  So the
+  anchor is not "the level" even for its own cycle -- it is one half of one
+  ABBA comparison that happened to be accepted.
+- **The comparison is not admissible.** Every controlled number in this archive
+  is a *within-cycle* ABBA ratio.  A cross-cycle absolute comparison mixes in
+  whatever the box was doing (033005's own note records loadavg opening 3.85-4.6
+  and closing 14.0), and no row carries a box reference or a loadavg covariate,
+  so the ~5% cannot be attributed.  Publishing a fresher absolute number beside
+  the old one would add a claim no arm witnesses -- exactly the drift class A23
+  exists to catch.
+
+So the fix is the **label**, not the datum.
+
+### 7.534.3 The fix, and the way it can silently fail
+
+One f-string (`benchmarks/make_trend.py:172`) appends
+`` （最后一条 accepted：`033005` · 2026-12-03） `` to the line, derived from the
+same `latest` row, so it cannot drift independently of the numbers it labels;
+`prelease_publish` rebuilds the page into a temp dir and byte-compares, so a
+hand-edit is refused.
+
+The failure mode is positional, and it is worth recording because the naive
+version passes the checker: A23 triggers on the literal `最新 B1`
+(`scripts/check_evidence.py:31119`) and parses with
+`r"B1：\*\*([-0-9.]+) tok/s\*\*.*?B8：..."` (`:31121-31123`).  Put the label
+*before* `B1` and the arm stops matching that line at all -- measured
+[reports, compared, matched] goes 12282 -> 12279 with **no error**, because the
+whole block is guarded by `if summary.get("latest") and bundles:`.  A trailing
+label keeps `最新 B1` contiguous and changes nothing: 12282/12282 both ways.
+The test added with this change asserts the rendered line, and deliberately
+re-asserts that `最新 B1` is contiguous so a future editor who moves the label
+reds a test instead of silently unbinding the arm.
+
+### 7.534.4 What was NOT done, and why
+
+- **`scripts/check_evidence.py` was not touched**, though the most concrete
+  defect on the table was in it: ~6 of the 7 `A198-doc-cli-flag` findings are
+  false positives, because the doc line cites `scripts/run_gate.py:475` for a
+  flag that run_gate.py forwards to `benchmarks/bench_gate.py`, so the flag is
+  not in the cited slice.  The rule to fix it is ~14 lines and was specified
+  this round -- and it is precisely the kind of change a cycle should not make:
+  it weakens the checker that judges that same cycle's PASS.  Filed for a cycle
+  that is not being judged by it, or for a human.
+- **`record_ledger.py --out-dir`** still prints the MEASURED_UNSTABLE hint for a
+  row written outside `benchmarks/ledger`.  Third cycle filed; the fix is a
+  stderr note, and it should go in a round that also decides the wording.
+- **No perf variable.** `t3perf` re-priced the three known b8 mechanisms; the
+  census from 093152 stands (GEMM at 101% of its filed M=8 ceiling), and no
+  variant has a point estimate >= 1.03 that also fits a 6-minute build.
+
+### 7.534.5 Timebox
+
+Opened 09:43:11 (T+6 = 09:49:11).  The build was green at 09:47:37 -- one
+f-string, one regenerated line, one test -- but the artifacts commit landed at
+09:49:57, so the ledger/publish stage again ran past the box by ~45s.  Two rounds running,
+the overrun is the artifact stage, not construction; the box is written about
+construction and the record should say which stage paid for it.
+
+### 7.534.6 Filed with a full spec: the `--out-dir` claim (fourth filing)
+
+Third cycle in a row flagged that `record_ledger.py --out-dir` accepts any
+directory while `pin_hint` still prints "the registry will list it as
+MEASURED_UNSTABLE" (`scripts/gate_registry.py:45` reads only
+`benchmarks/ledger`).  This round produced the spec, so the next cycle does not
+have to re-derive it.
+
+**Not a warning, and not a refusal.** The repo already has this rule at the
+sibling writer: `scripts/prelease_publish.py:1647` compares
+`LEDGER.resolve() == (ROOT/"benchmarks"/"ledger").resolve()` and stays silent for
+a fabricated archive, because such a row "has a legitimately different derived
+set".  `gates/080544/lane_c5evid.json`'s `pin_delta` was designed with the same
+guard and commit `4eb6445e` landed `pin_hint` without it.  So the fix restores
+the scope the feature lost on landing; it takes no wording decision, which is
+what has blocked three cycles.
+
+**Shape:** `pin_hint(entry, pin_path=PIN_FILE, ledger_dir=None)` returns `[]`
+when `ledger_dir.resolve() != LEDGER_DIR.resolve()`, `main()` passes
+`ledger_dir=out.parent`.  Three existing tests assert the hint for a *fixture*
+`--out-dir` (`tests/test_record_ledger_pin_hint.py:123`, `:194`, `:207`); they
+migrate to asserting `lines[1:] == []` plus a direct
+`_pin_lines(entry, ledger_dir=rl.LEDGER_DIR)` call, which keeps the derivation
+coverage and drops only the false premise.  Measured on a mirror: 35 passed ->
+3 failed -> migrated 36 passed; the wider 13-file ledger/registry set is 150
+passed before and after, and the two exact-stdout tests never move (the guard is
+in `pin_hint`, not on the write path).
+
+**Why it matters more than it looks:** the hint does not merely add a sentence,
+it prints `append "001005", at the END ...`, and obeying it makes
+`tests/test_gate_registry.py:265` (`assert unstable == list(MEASURED_UNSTABLE)`)
+fail.  A wrong hint is a wrong edit -- the same failure class as §7.533.
