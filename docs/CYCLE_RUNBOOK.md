@@ -51830,3 +51830,25 @@ null 是老行，不是声明）、把 `false` 比到低于门线（见上）、
 
 **计数。** 848 passed / 0 failed（基线 834，+14），`check_evidence` ERRORS: 0，
 `check_release_state --ref HEAD` problems: []。施工 `df39e853` 于 21:07:06（起 21:05:59，T+6 21:11:59，盒内）。
+
+## 7.580 Cycle 211848 (tooling): 一行报的测试计数，必须是它自己引用的那份文件的计数
+
+`test_suite` 是一行回答「套件还是绿的吗」的方式：它点名本轮那份 `pytest.json`，并把数字重抄一遍。
+两者从来没有被比对过——一行可以声称 848 passed，而它自己引用（cite）的那份 artifact 记着四项失败，
+于是「信任行」的读者和「信任 artifact」的读者会对**同一轮**得出相反结论。
+
+**判一条。** 47 行点名了套件 artifact，**每一处引用都解析得到**，47 行全把它的
+`passed`/`failed`/`errors`/`skipped`/`baseline` 逐字重述。档案今天与规则一致。
+
+不判：没有 `test_suite` 的行（1362 行，字段是新的）、`artifact` 不是字符串的、artifact 本体不是映射的、
+以及只有其中一份文件写了的计数。缺失不是数字。
+
+**反例记录。** 否掉三个同样测过的变体：把 artifact 的 `tl_approval` 绑到 decision 的 `approved.id`
+（454 份判到、**6** 份真的互相矛盾：`171700`、`175249`、`181154`、`232002-r4`、`233311`、`234002-r2`
+是「旧 decision 档配新 artifact」，把六处真实矛盾列进 grandfather 名单才是说谎——宁可这一轮不做）、
+要求 candidate 的 sha 与 baseline 不同（107 行带这两块，**30** 行按设计相同——`no_gate` 轮不比较任何东西，
+两点指同一个 commit 是有意的）、要求 `correctness_evidence` 带一条套件判决（272 份里 233 份是自由键的映射、
+20 份列表、19 份字符串：没有字段可绑，形状规则只会判 272 轮「没有用我的词汇」）。
+
+**计数。** 863 passed / 0 failed（基线 848，+15），`check_evidence` ERRORS: 0，
+`check_release_state --ref HEAD` problems: []。施工 `2090afe6` 于 21:19:23（起 21:18:48，T+6 21:24:48，盒内）。
