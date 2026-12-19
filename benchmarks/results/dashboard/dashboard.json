@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-20T04:25:08+0800",
+ "generated_at": "2026-12-20T04:39:12+0800",
  "git": {
-  "branch": "bench-dev-improved-042113-agent1",
-  "head_sha": "504fbea0",
-  "head_subject": "bench(042113): ledger row, proposals and no_gate artifacts for the trend-chain arm"
+  "branch": "bench-dev-improved-043455-agent1",
+  "head_sha": "a5662847",
+  "head_subject": "bench(043455): ledger row, proposals and no_gate artifacts for the metrics-table arm"
  },
  "summary": {
-  "cycles": 1439,
+  "cycles": 1440,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 1.0995477010754384,
@@ -17279,6 +17279,18 @@
    "n": 1439,
    "run_id": "042113",
    "created_at": "2026-12-20T04:22:13+0800",
+   "decision": "rejected",
+   "perf_index": null,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 1440,
+   "run_id": "043455",
+   "created_at": "2026-12-20T04:36:16+0800",
    "decision": "rejected",
    "perf_index": null,
    "cumulative": 2.8371683108159402,
