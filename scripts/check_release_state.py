@@ -2718,6 +2718,116 @@ def _trend_summary_unbound(root) -> list[str]:
     return bad
 
 
+def _version_readme_unbound(root) -> list[str]:
+    """A version bundle's README must be the page its manifest records.
+
+    Each ``versions/vNNN/README.md`` is the human page for one accepted round: the
+    run and the commits, the round's perf_index and cumulative chain, its accuracy
+    and worst CV, and a table of the three cases' baseline, candidate and ratio.  The
+    arms that read a bundle bind its manifest to the ledger row, its metrics.csv to
+    the manifest and its trend.json to the chain, but none of them reads the page:
+    the README can print a candidate of 15.94 over a manifest whose candidate is
+    70.00, or a CV of 12.8% over a round that recorded 2.6, and the bundle's own
+    files still agree with each other.
+
+    Judged inside one page against its own manifest: the run id, the created_at, the
+    proposal id and the two commit shas are equal; the perf_index line prints the
+    manifest's index at four places; the cumulative line prints the chain at three
+    places; the accuracy and the CV_max line print the manifest's accuracy and its
+    CV at two places; and each case row's baseline and candidate print at two places
+    with its ratio at four.
+
+    Measured: 11 bundles, and every header field and all 27 case cells agree.
+
+    Not judged: the snapshot aside's "N 版" chain length, which the evidence scanner
+    already reports as an advisory on the immutable snapshots (v010 and v011 both
+    say 8 over ranks 10 and 11), and the endpoint A/B citation inside the cumulative
+    line, which no bundle in this tree holds.
+    """
+    bad: list[str] = []
+    bundles = Path(root) / "benchmarks" / "results" / "versions"
+    if not bundles.is_dir():
+        return bad
+    header = re.compile(r"perf_index：\*\*([0-9.]+)×\*\*")
+    chain = re.compile(r"^- 累计[^\n]*?\*\*([0-9.]+)×\*\*", re.M)
+    quality = re.compile(r"精度：([0-9/]+) · CV_max：([0-9.]+)%")
+    cases = re.compile(r"^\| (B1 decode|B8 decode|prefill 512 TTFT) \| ([0-9.]+) (?:tok/s|ms) \| "
+                       r"([0-9.]+) (?:tok/s|ms) \| ×([0-9.]+) \|", re.M)
+    fields = {
+        "run": (re.compile(r"· run `([^`]+)`"), "run_id"),
+        "created": (re.compile(r"合入时间：([^\n]+)"), "created_at"),
+        "proposal": (re.compile(r"提案：`([^`]+)`"), "proposal_id"),
+        "candidate": (re.compile(r"候选 commit：`([^`]+)`"), "candidate_sha"),
+        "baseline": (re.compile(r"基线 commit：`([^`]+)`"), "baseline_sha"),
+    }
+
+    def printed(actual, places):
+        return f"{actual:.{places}f}"
+
+    def agrees(text, actual, places):
+        if not isinstance(actual, (int, float)) or isinstance(actual, bool):
+            return True
+        if text is None:
+            return False
+        try:
+            return abs(float(text) - round(actual, places)) < 1e-9
+        except ValueError:
+            return False
+
+    for manifest_path in sorted(bundles.glob("v*/manifest.json")):
+        version = manifest_path.parent.name
+        page = manifest_path.parent / "README.md"
+        if not page.is_file():
+            continue
+        try:
+            text = page.read_text(encoding="utf-8")
+            manifest = load(manifest_path)
+        except (OSError, ValueError, UnicodeDecodeError):
+            continue
+        if not isinstance(manifest, dict):
+            continue
+        for label, (pattern, key) in fields.items():
+            found = pattern.search(text)
+            if found and found.group(1) != manifest.get(key):
+                bad.append(f"{version}: the page's {label} is {found.group(1)!r} over the "
+                           f"manifest's {manifest.get(key)!r}")
+        found = header.search(text)
+        if found and not agrees(found.group(1), manifest.get("perf_index"), 4):
+            bad.append(f"{version}: the page prints perf_index {found.group(1)} over "
+                       f"{manifest.get('perf_index')!r}")
+        found = chain.search(text)
+        if found and not agrees(found.group(1), manifest.get("cumulative"), 3):
+            bad.append(f"{version}: the page prints the chain {found.group(1)}x over "
+                       f"{manifest.get('cumulative')!r}")
+        found = quality.search(text)
+        if found:
+            if found.group(1) != manifest.get("accuracy"):
+                bad.append(f"{version}: the page prints accuracy {found.group(1)} over "
+                           f"{manifest.get('accuracy')!r}")
+            if not agrees(found.group(2), manifest.get("cv_max"), 2):
+                bad.append(f"{version}: the page prints CV_max {found.group(2)}% over "
+                           f"{manifest.get('cv_max')!r}")
+        recorded = manifest.get("cases") or {}
+        rows = {name: (base, candidate, ratio)
+                for name, base, candidate, ratio in cases.findall(text)}
+        for label, case in (("B1 decode", "decode_b1"), ("B8 decode", "decode_b8"),
+                            ("prefill 512 TTFT", "prefill_512")):
+            source = recorded.get(case) if isinstance(recorded, dict) else None
+            if not isinstance(source, dict):
+                continue
+            row = rows.get(label)
+            if row is None:
+                continue
+            for column, actual, places in (("baseline", source.get("baseline"), 2),
+                                           ("candidate", source.get("candidate"), 2),
+                                           ("ratio", source.get("ratio"), 4)):
+                value = row[("baseline", "candidate", "ratio").index(column)]
+                if not agrees(value, actual, places):
+                    bad.append(f"{version}/{label}: the page prints {column} {value} over "
+                               f"the manifest's {actual!r}")
+    return bad
+
+
 def _accuracy_gate_claim_unbound(root) -> list[str]:
     """A row that ticks the accuracy gate must carry a full accuracy block.
 
@@ -4126,6 +4236,7 @@ def main() -> int:
     bad_trend_rows = _perf_trend_row_unbound(root)
     bad_board_cycles = _dashboard_cycle_unbound(root)
     bad_trend_summary = _trend_summary_unbound(root)
+    bad_version_readme = _version_readme_unbound(root)
 
     summary = (load(root / "benchmarks/results/dashboard/dashboard.json").get("summary") or {})
     printed = summary.get("accepted")
@@ -4261,6 +4372,8 @@ def main() -> int:
                                 "names: " + "; ".join(bad_board_cycles)),
         (not bad_trend_summary, "the trend page's summary is not the archive's "
                                 "numbers: " + "; ".join(bad_trend_summary)),
+        (not bad_version_readme, "a version README is not its own manifest's page: "
+                                 + "; ".join(bad_version_readme)),
         (not bad_proposal_ids, "a proposal file repeats an id: "
                                + "; ".join(bad_proposal_ids)),
         (not bad_scope, "a round changed less than the scope it was approved for: "
