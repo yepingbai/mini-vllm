@@ -1504,6 +1504,62 @@ def _suite_quote_agreement_unbound(root) -> list[str]:
     return bad
 
 
+
+def _record_branch_agreement_unbound(root) -> list[str]:
+    """A round's records must all name one branch.
+
+    A run directory holds three records that each name the branch the round ran
+    on: the proposal list, the decision, and the gate artifact.  The branch name
+    is how the evidence is found again -- it is the only handle a reader has on
+    the commits, and the ledger row repeats it.  The identifier arm already binds
+    ``cycle`` and ``run_id`` to the directory name, but nothing ever read
+    ``branch``: a directory whose decision names one branch and whose artifact
+    names another describes work on two different lines, and each file reads
+    correctly on its own.
+
+    Measured: 691 run directories hold two or more of those three records and
+    state a branch, and every directory names one branch.
+
+    Not judged: a value that is not a non-empty string, a directory with fewer
+    than two records that state one, and ``pytest.json`` -- its ``branch`` is a
+    different question (3 of the 31 that state one say ``prerelease``, the branch
+    the suite finally ran on after the cherry-pick), so folding it in would judge
+    a field that does not mean what the other three mean.
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    if not gates.is_dir():
+        return bad
+    for run_dir in sorted(gates.iterdir()):
+        if not run_dir.is_dir():
+            continue
+        stated: dict[str, str] = {}
+        for name in ("proposals.json", "proposals_decision.json",
+                     "no_gate.json", "gate.json"):
+            path = run_dir / name
+            if not path.is_file():
+                continue
+            try:
+                record = load(path)
+            except (OSError, ValueError):
+                continue
+            if not isinstance(record, dict):
+                continue
+            branch = record.get("branch")
+            if not isinstance(branch, str) or not branch.strip():
+                continue
+            stated[name] = branch.strip()
+        if len(stated) < 2:
+            continue
+        distinct = sorted(set(stated.values()))
+        if len(distinct) == 1:
+            continue
+        named = ", ".join(f"{name} names {value!r}"
+                          for name, value in sorted(stated.items()))
+        bad.append(f"{run_dir.name}: one round, more than one branch: {named}")
+    return bad
+
+
 def _timed_path_proof_b8_unbound(root) -> list[str]:
     """The B8 a round quotes must be the B8 its own timing proof holds.
 
@@ -2676,6 +2732,7 @@ def main() -> int:
     bad_case_list = _accuracy_case_list_unbound(root)
     bad_suite_quote = _suite_quote_agreement_unbound(root)
     bad_proof_b8 = _timed_path_proof_b8_unbound(root)
+    bad_branch_agreement = _record_branch_agreement_unbound(root)
 
     summary = (load(root / "benchmarks/results/dashboard/dashboard.json").get("summary") or {})
     printed = summary.get("accepted")
@@ -2767,6 +2824,8 @@ def main() -> int:
                               "cites does not report: " + "; ".join(bad_suite_quote)),
         (not bad_proof_b8, "a round quotes a B8 its own timing proof does not "
                             "hold: " + "; ".join(bad_proof_b8)),
+        (not bad_branch_agreement, "a round's records name different branches: "
+                                    + "; ".join(bad_branch_agreement)),
         (not bad_proposal_ids, "a proposal file repeats an id: "
                                + "; ".join(bad_proposal_ids)),
         (not bad_scope, "a round changed less than the scope it was approved for: "
