@@ -1,9 +1,9 @@
 {
- "generated_at": "2026-12-19T14:04:35+0800",
+ "generated_at": "2026-12-19T14:09:18+0800",
  "git": {
   "branch": "bench-dev-improved-140306-agent1",
-  "head_sha": "259fb0be",
-  "head_subject": "bench(140306): record tl_proposal_id binding, no gate"
+  "head_sha": "47f2481f",
+  "head_subject": "bench(140306): restate the suite after the lane-driven amendment"
  },
  "summary": {
   "cycles": 1378,

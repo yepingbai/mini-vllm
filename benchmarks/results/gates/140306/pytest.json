@@ -15,8 +15,8 @@
  "baseline_note": "496 - 11 new cases = 485, which is 134032's post-publish 485; no case was deleted, superseded or weakened.",
  "timing_note": "The archive-facing cases cannot be green while the record is half-written (a no_gate.json citing a ledger row that does not exist yet is A6/A7 red, and a ledger row newer than the dashboard is A22 red), so the authoritative number is the post-publish run. The rule was amended inside this cycle after the lanes reported: a blank tl_proposal_id compared equal to a row that names no proposal ('' == ''), and a non-object entry was skipped silently -- both fail-opens are now reported and pinned by three of the 11 cases.",
  "published": {
-  "final_head": "259fb0bef5b1ebf44c0e54b0ef73604f074ce62a",
-  "final_tree": "b2dca0d675bc9605f3ec43966527f1374744de76",
+  "final_head": "47f2481fca6cb6e4a37119d164c7fa6f01f7e477",
+  "final_tree": "b6045f840b901c862ebaf1e1b7cedd29a15a8813",
   "refs_containing": [
    "refs/heads/bench-dev-improved-140306-agent1"
   ],
