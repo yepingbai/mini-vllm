@@ -1,0 +1,74 @@
+{
+ "schema_version": 1,
+ "run_id": "144950",
+ "created_at": "2026-12-19T15:00:28+0800",
+ "branch": "bench-dev-improved-144950-agent1",
+ "proposal_id": "pairbind",
+ "agent": "agent1",
+ "tl_approval": "APPROVED:pairbind",
+ "tl_signoff": "APPROVED",
+ "decision": "rejected",
+ "reason": "tooling, zero tok/s; binds both halves of the approval receipt to the artifact's own decision file (426 bind, the same 6 grandfathered)",
+ "notes": "tooling round, no gate. 484 gate artifacts carry APPROVED:<id> in tl_approval; the two receipt siblings never disagree (0 of 428 where both are present), so one anchor binds both, and the same six are the only breaks -- 171700/175249/181154 name preempt-self-vs-tail against a stop-string decision, 232002-r4/233311/234002-r2 name scheduler-stats-counters. Adversarial lane found four fail-opens, all closed at 93197412: literal APPROVED: only (case/space/full-width colon slipped through while the writer strips); absent tl_proposal_id disabled both arms; null/blank id receipt disabled the approval arm; malformed decision switched the rule off. The grandfather exemption now pins the historical foreign id instead of the run, so a re-filed value inside those six is still read. Deferred with counts: 195 artifacts name an approved id in their decision but carry no receipt field at all; 210135 keeps its receipt in gate.json, unread. Construction 4a5f03dc at 14:50:16 inside the box (start 14:49:50, T+6 14:55:50), amendment 93197412 at 14:54:49.",
+ "kind": "no_gate",
+ "config": null,
+ "provenance": null,
+ "rounds": null,
+ "model": {
+  "path": null,
+  "sha256": null
+ },
+ "gate_artifact": "benchmarks/results/gates/144950/no_gate.json",
+ "perf_index": 1.0,
+ "candidate": null,
+ "baseline": null,
+ "metrics": null,
+ "accuracy": {
+  "passed": null,
+  "exact": null,
+  "total": null,
+  "token_agreement": null,
+  "mode": null,
+  "git_commit": null,
+  "model_sha256": null,
+  "golden_sha256": null,
+  "invalid_token_ids": null
+ },
+ "failure_reasons": [
+  "no_perf_claim_tooling_round"
+ ],
+ "gates": {
+  "G0_scope": true,
+  "G1_tests": true,
+  "G2_accuracy": false,
+  "G3_performance": false,
+  "G4_reproducibility": null,
+  "G5_review": false,
+  "G6_merge": false
+ },
+ "main_touched": false,
+ "gate_duration_s": null,
+ "cycle": "144950",
+ "base_sha": "93197412cb70eb2c0b9179518999a473b9df71d1",
+ "changed_files": [
+  "scripts/check_release_state.py",
+  "tests/test_check_release_state_artifact_approval_binding.py",
+  "benchmarks/ledger/144950.json",
+  "benchmarks/results/gates/144950/no_gate.json",
+  "benchmarks/results/gates/144950/proposals.json",
+  "benchmarks/results/gates/144950/proposals_decision.json",
+  "benchmarks/results/gates/144950/pytest.json",
+  "docs/CYCLE_RUNBOOK.md"
+ ],
+ "timed_path_untouched": true,
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/144950/pytest.json",
+  "command": "python -m pytest -q -p no:cacheprovider <39 files>",
+  "passed": 523,
+  "failed": 0,
+  "errors": 0,
+  "skipped": 0,
+  "baseline": 509
+ },
+ "one_variable": "the release verifier also reads the approval half of the receipt (tl_approval) and binds its id to the artifact's own decision"
+}

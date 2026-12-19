@@ -1,0 +1,35 @@
+{
+  "cycle": "144950",
+  "run_id": "144950",
+  "kind": "no_gate",
+  "branch": "bench-dev-improved-144950-agent1",
+  "base_sha": "93197412cb70eb2c0b9179518999a473b9df71d1",
+  "approved_proposal": "pairbind -- approved as the round's single main proposal (APPROVED:pairbind)",
+  "decision": "rejected",
+  "passed": false,
+  "perf_index": 1.0,
+  "b8_basis": "not measured this cycle. One verifier function and its cases changed; no engine file, no gate file, no golden case, so there is nothing to time.",
+  "one_variable": "the release verifier also reads the approval half of the receipt (tl_approval) and binds its id to the artifact's own decision; still no threshold, no golden case, no gate semantic, no benchmark load",
+  "reason": "tooling, zero tok/s. Last round read tl_proposal_id on gate artifacts and deliberately left the sibling tl_approval alone; this round read it and the receipt half is now closed as a pair. The two fields never disagree with each other (0 of the 428 artifacts where both are present), so the same decision anchor binds both and the same six artifacts are the only breaks: 171700/175249/181154 name preempt-self-vs-tail while their decision approved a stop-string proposal, 232002-r4/233311/234002-r2 name scheduler-stats-counters while their decision approved something else. A census lane reproduced all of that independently. The adversarial lane then took the extension apart and found four fail-opens, all real and all closed in the same cycle: only the literal APPROVED: prefix was read (lowercase, surrounding space and full-width colon all slipped through, though the writer strips before comparing); an absent tl_proposal_id key disabled both arms; a null or blank id receipt disabled the approval arm; and a malformed decision file silently switched the rule off instead of being reported. It also showed the blanket grandfather skip hid any re-filed value inside those six runs, so the exemption now pins the historical foreign id rather than the run id. Deferred with a name and a count, not a shrug: 195 artifacts have a decision that names an approved id and no receipt field at all (reddening them is an amnesty decision, not a rule), and 210135 stores its receipt in gate.json, which no arm reads.",
+  "changed_files": [
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_artifact_approval_binding.py",
+    "benchmarks/ledger/144950.json",
+    "benchmarks/results/gates/144950/no_gate.json",
+    "benchmarks/results/gates/144950/proposals.json",
+    "benchmarks/results/gates/144950/proposals_decision.json",
+    "benchmarks/results/gates/144950/pytest.json",
+    "docs/CYCLE_RUNBOOK.md"
+  ],
+  "timed_path_untouched": true,
+  "timed_path_proof": "GATE_TIMED_ROOTS = ('mini_vllm', 'benchmarks/bench_gate.py', 'scripts/run_gate.py', 'benchmarks/golden') at check_evidence.py:24962-24963; both shipped files are outside all four roots and no benchmark was run.",
+  "test_suite": {
+    "artifact": "benchmarks/results/gates/144950/pytest.json",
+    "passed": 523,
+    "failed": 0,
+    "errors": 0,
+    "skipped": 0,
+    "baseline": 509
+  },
+  "notes": "tooling round, no gate. Construction 4a5f03dc at 14:50:16 (start 14:49:50, T+6 14:55:50, inside the box); amendment 93197412 at 14:54:49 after both read-only lanes filed, per the 140306 precedent. 523 passed / 0 failed. No perf gate attempted: no untried lever reaches 1.03 (best 1.02917, de-biased ~1.025) against a 1.0423 four-round MDE."
+}
