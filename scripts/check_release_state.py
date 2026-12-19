@@ -1987,6 +1987,53 @@ def _ttft_summary_unbound(root) -> list[str]:
     return bad
 
 
+def _accuracy_agreement_ratio_unbound(root) -> list[str]:
+    """A row's token_agreement must be the ratio its own case counts give.
+
+    The accuracy block states three things about the same run: how many cases
+    matched (``exact``), how many were run (``total``), and the agreement
+    fraction (``token_agreement``).  The arm that reads the fraction only binds
+    it to the verdict -- a passing run must state 1.0 -- so a row that records
+    8 of 12 cases and an agreement of 1.0 contradicts itself while every field
+    reads fine alone: the counts say "eight matched", the fraction says "all".
+
+    The fraction is recomputed as ``exact / total``.  A rejected round can state
+    any fraction its counts give, including 1.0 with a failing verdict, which is
+    the arm's business only when the counts disagree with the fraction.
+
+    Measured: 126 rows state all three numbers, and all 126 state the fraction
+    their counts give to within 1e-9.
+
+    Not judged: a row without a numeric exact/total/token_agreement, and a total
+    of zero.
+    """
+    bad: list[str] = []
+    ledger = Path(root) / "benchmarks" / "ledger"
+    if not ledger.is_dir():
+        return bad
+    for path in sorted(ledger.glob("*.json")):
+        row = load(path)
+        if not isinstance(row, dict):
+            continue
+        block = row.get("accuracy")
+        if not isinstance(block, dict):
+            continue
+        exact = block.get("exact")
+        total = block.get("total")
+        stated = block.get("token_agreement")
+        numbers = (exact, total, stated)
+        if not all(isinstance(v, (int, float)) and not isinstance(v, bool)
+                   for v in numbers):
+            continue
+        if total <= 0:
+            continue
+        recomputed = exact / total
+        if abs(recomputed - stated) > 1e-9 * max(1.0, abs(stated)):
+            bad.append(f"{path.stem}: states token_agreement {stated} over counts "
+                       f"that give {recomputed} ({exact} of {total})")
+    return bad
+
+
 def _accuracy_gate_claim_unbound(root) -> list[str]:
     """A row that ticks the accuracy gate must carry a full accuracy block.
 
@@ -3386,6 +3433,7 @@ def main() -> int:
     bad_metric_spread = _metric_spread_unbound(root)
     bad_perf_ratios = _perf_index_ratios_unbound(root)
     bad_ttft_summary = _ttft_summary_unbound(root)
+    bad_agreement_ratio = _accuracy_agreement_ratio_unbound(root)
 
     summary = (load(root / "benchmarks/results/dashboard/dashboard.json").get("summary") or {})
     printed = summary.get("accepted")
@@ -3503,6 +3551,8 @@ def main() -> int:
                                "case ratios beside it: " + "; ".join(bad_perf_ratios)),
         (not bad_ttft_summary, "a case block's ttft summary does not follow from "
                                "the ttft values it lists: " + "; ".join(bad_ttft_summary)),
+        (not bad_agreement_ratio, "a row's token_agreement is not the ratio its "
+                                  "case counts give: " + "; ".join(bad_agreement_ratio)),
         (not bad_proposal_ids, "a proposal file repeats an id: "
                                + "; ".join(bad_proposal_ids)),
         (not bad_scope, "a round changed less than the scope it was approved for: "
