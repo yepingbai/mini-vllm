@@ -1,0 +1,48 @@
+{
+ "cycle": "000424",
+ "run_id": "000424",
+ "branch": "bench-dev-improved-000424-agent1",
+ "base_sha": "24b42a2c",
+ "agent": "agent1",
+ "tl_approval": "APPROVED:decision-proof-b8",
+ "tl_signoff": "SIGNED:000424",
+ "decision": "rejected",
+ "approved_proposal": "decision-proof-b8",
+ "approved": {
+  "id": "decision-proof-b8",
+  "landed": {
+   "commit": "cf77549e",
+   "files": [
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_proof_b8.py"
+   ]
+  },
+  "why": "read-only reader arm; zero tok/s claim"
+ },
+ "deferred": [
+  {
+   "id": "decision-b8-basis",
+   "reason": "free prose by design; a wording rule decides nothing"
+  },
+  {
+   "id": "row-timed-proof",
+   "reason": "no recorded relation between the row and the proof"
+  }
+ ],
+ "rejected": [
+  {
+   "id": "perf-gate",
+   "reason": "documented exhausted: best unmerged 1.02917 against a 1.03 bar and 1.0423 four-round MDE"
+  }
+ ],
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/000424/pytest.json",
+  "command": "python -m pytest -q <76 files>",
+  "passed": 1044,
+  "failed": 0,
+  "errors": 0,
+  "skipped": 0,
+  "baseline": 1029
+ },
+ "one_variable": "a round's quoted b8_tok_s equals the figure its own timed_path_proof.json stamps: 213 pairs, 0 disagreements"
+}

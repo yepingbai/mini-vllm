@@ -52096,3 +52096,24 @@ artifact 写 `rejected`、行写 `timeout` 或 `inconclusive`——行记的是�
 
 **计数。** 1029 passed / 0 failed（基线 1014，+15），`check_evidence` ERRORS: 0，
 `check_release_state --ref HEAD` problems: []。施工 `4b52b58b` 于 23:52:02（起 23:50:16，T+6 23:56:16，盒内）。
+
+## 7.592 Cycle 000424 (tooling): 一轮引用的 B8，得是它自己那份计时证明里的数
+
+`timed_path_proof.json` 存在的理由，是让一轮**不重跑也能被读回来**：它记下这一轮有没有碰计时根，
+并把这一轮所站的 B8 数字盖在上面。artifact 把同一个数字作为「本轮引用的 B8」写在 `b8_tok_s` 里。
+同一轮的两份文件，说的是同一个数——**从来没有人把它们并排放过**。既有的臂读 proof 的
+`timed_path_untouched` 与 `measured`，读 artifact 的每个计数，唯独没有把两份文件里的 B8 对起来。
+
+**判一条。** 213 个 run 目录里，proof 与 artifact 都写着这个数，
+**213 对全部相等**。（260 份 proof、1387 个 run 目录；其余的 proof 是发布安全轮，
+`measured: false`，只留一句说明、不落数字，这些不判。）
+
+不判：proof 没有 `b8_tok_s` 的（发布安全轮）、artifact 没有 `b8_tok_s` 的、目录里缺任一份文件的、
+数字是字符串或布尔的、proof 不是映射的。容差只到浮点噪声（1e-9）；差一个末位小数就是另一个数，算红。
+
+**反例记录。** 否掉两个同样测过的变体：要求 `b8_basis` 是散文还是测量（1387 个目录里 1301 份是一句没有数字的话、
+86 份给了数字，两边的槽位对不上，按措辞判等于什么都没判）、
+要求 ledger 行与 proof 相连（1417 行里没有一行按路径或数字引用 proof，这个连接要发明、不是找到）。
+
+**计数。** 1044 passed / 0 failed（基线 1029，+15），`check_evidence` ERRORS: 0，
+`check_release_state --ref HEAD` problems: []。施工 `cf77549e` 于 00:05:16（起 00:04:24，T+6 00:10:24，盒内）。
