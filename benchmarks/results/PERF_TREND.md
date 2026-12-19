@@ -7,7 +7,7 @@
 
 - 最近 accepted：`033005`，perf_index **1.100**
 - 累计 accepted 倍数（几何链乘，非端到端）：**2.837×**——11 版逐轮同轮 ABBA 比值连乘，非端到端 A/B；端点实测 2.01×（95% CI 1.90–2.11，gates/204001）
-- accepted / 总轮次：**11 / 1361**
+- accepted / 总轮次：**11 / 1362**
 - 最新 B1：**15.94 tok/s**；B8：**78.76 tok/s**；prefill512 TTFT：**902 ms**
 
 ## perf_index 曲线
@@ -1458,6 +1458,7 @@ TL 批的是 `lane7-030321-row-dependent-decode-panel-count`：把 `mini_vllm/la
 | 1359 | `080544` | 2026-12-19T08:15:36 | rejected | 1.000 | — → — | — → — | — → — | None/None | DOCS-ONLY ROUND, NO GATE SPENT. TL approved exactly one proposal (c7docs): correct the sixteen defects its fact-check found in runbook section 7.527 (written last cycle) and record the one rule that section broke, plus append section 7.528 documenting the thirteen in-place replacements and the three claims withdrawn for want of a reproducing artifact. No engine, gate, benchmark, or test code changed; perf_index is pinned to exactly 1.0 because A243 forbids any other value on a no_gate row whose timed path is untouched. |
 | 1360 | `082432` | 2026-12-19T08:42:43 | rejected | 1.000 | — → — | — → — | — → — | None/None | NO GATE SPENT. TL approved one main proposal (d7docs: append runbook 7.529, a defect register for two client-reachable defects reproduced at this HEAD plus this round's corrections) and the one pure test/tool supplement TEAM_PROTOCOL.md:143 allows (d4evid: scripts/record_ledger.py now prints the exact MEASURED_UNSTABLE pin append and grows a --dry-run, with tests/test_record_ledger_pin_hint.py). No engine source changed, so the timed path is untouched and perf_index is pinned to exactly 1.0 per A243. |
 | 1361 | `084632` | 2026-12-19T09:07:05 | rejected | 1.000 | — → — | — → — | — → — | None/None | docs-only errata append; no gate spent; perf_index pinned to 1.0 per A243 (timed path untouched) |
+| 1362 | `091052` | 2026-12-19T09:15:24 | rejected | 1.000 | — → — | — → — | — → — | None/None | no gate spent: conditional pad's optimistic index 1.031942 is below the instrument's drift floor 1.0321 and its true index 1.029152 below the bar, for +2.23 GiB resident; construction timed out at T+6min |
 
 ## 读图规则
 

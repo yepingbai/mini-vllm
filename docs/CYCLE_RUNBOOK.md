@@ -49764,3 +49764,219 @@ Eight read-only lanes at `4eb6445e`; two filed. Nothing in this round's file set
 | `gates/*/comparison.json` | 74 with `perf_index`; 15 rejected at ≥ 1.03; 7 CV-only | regex classification of `failure_reasons` |
 | `gates/**/accuracy*.json` | 135 files × 192 ids = 25,920; max 118139; 0 ≥ 151669 | recursive glob + sum |
 | `gates/084632/proposals.json` | this cycle: 8 lanes dispatched, **2 filed** (`e6docs`, `e4api`), 1 approved | JSON load |
+
+## 7.531 Cycle 091052 (docs-only, read-only land) — the pad is a full copy, not a stride: +2.23 GiB doubles weight residency, and the thirty-minute construction timebox expires before a single padded byte can be built
+
+### 7.531.1 What was dispatched, what filed, what lands
+
+Eight read-only lanes opened at 09:12 on base `0267b143` (`l1pad`, `l2risk`, `l3test`, `l4gate`,
+`l5power`, `l6docs`, `l7pin`, `l8red`), all on the same question the previous round closed on: should
+cycle 091052 spend its one gate on `CLOSED_DOORS` #17's panel-stride pad conditioned on `rows >= 8`?
+`e7gate` had authorised exactly one re-spend condition — `loadavg1 < 9` at gate open *and* close, on the
+theory that a quiet host lifts `P(pass | 1.031946)` from 0.22 to ~0.5. The box did open quiet
+(0.96 / 1.33 / 2.51), so the round began building. It did not finish building, and §7.531.2 and §7.531.3
+are the two reasons the unbuilt gate would not have been worth its slot anyway.
+
+Lands here: this section, and this round's own `no_gate` record. No file under `mini_vllm/`,
+`benchmarks/bench_gate.py`, `scripts/run_gate.py` or `benchmarks/golden/` changed, so the row carries
+`perf_index` exactly `1.0` with `timed_path_untouched: true` (A243). The pad itself is *not* landed: it
+was not even written to the tree this round.
+
+### 7.531.2 The premise that authorised the re-spend is retracted by the archive that produced it
+
+`l8red` re-read the six gate `env_start` values the archive actually recorded — `110003` 0.81,
+`111224` 0.90, `114004` 0.60, `122008` 0.69, `123009` 1.19, `125002` 0.98 — and every one of them is
+between 0.6 and 1.2. That is the machine *empty*, at gate open, in **every** gate the archive holds.
+The 6–12 figures quoted around the archive as "busy" are `comparison.loadavg` / `env_end`, i.e. the
+gate's own two 8-thread servers (`scripts/run_gate.py:721` vs `:598`). `ANALYSIS_LOAD_PROVENANCE`
+concludes from this that "there is no quiet/busy axis at all — the machine was always empty", and that
+CV fired 7 of 14 independent of it. `ANALYSIS_AA_QUIET_HOST` states the consequence directly: two
+same-binary A/A draws ten minutes apart on a host that started at `loadavg < 1` gave **0.9902 and
+1.0316**, index swinging four points and `decode_b1` twelve (`0.9715` vs `1.0879`) — "any hope that
+waiting for an idle host makes the verdict accurate ends here; both started at `loadavg < 1`". And
+`050019` itself, the only in-situ measurement the pad has ever had, recorded `env_start 3.30` — still a
+nominally quiet start — and drew `1.02917`.
+
+So the condition `loadavg1 < 9` is satisfied by every gate in the archive, including the ones that
+rejected. It is not a condition; it is the default. The movement the re-spend hoped to dodge is
+*inside* the gate — `decode_b1` phase alternation plus prefill drift — and a 3.3-minute gate samples
+that movement rather than controlling it.
+
+`l5power` reached the opposite recommendation from the same field, and the disagreement is worth
+recording rather than resolving by fiat. Classifying all 74 rows by `comparison.loadavg` gives 34
+"quiet" (CV clears 34/34) and 40 "loud" (12 clears, 28 fails), an A/A pool of n=13 with mean
+`1.002870`, sd `0.014719`, `P(draw >= 1.03) = 0.077`, and `P(pass | 1.031946) = 0.466` — *spend*,
+expected 2.15 gates per accept. The classification is real: CV failures do track whatever that field
+measures. But the field is measured at gate end, after the gate's own servers have loaded the box, so
+it cannot distinguish "co-tenants made this gate loud" from "this gate was loud because it ran"; and
+`env_start` — the only value read before any measurement — has never exceeded 1.2 in the archive. Both
+lanes agree on the arithmetic (`0.466` vs `~0.45`) and disagree only on whether a 0.47 coin flip on a
+real 3.2% win, against a 7.7% coin flip on nothing, is worth a one-shot verdict. That is a judgement,
+not a measurement, and it is not this round's to make: see §7.531.6.
+
+### 7.531.3 The pad is a full copy, not a stride: resident growth 2,394,304,512 B (2,283.44 MiB)
+
+The previous round carried one unexamined assumption: that conditioning the pad on `rows >= 8` leaves
+`decode_b1` and `prefill_512` running "in a bit-identical environment". `l1pad` delivered the exact
+conditional diff this round and it *is* bit-exact at the code level — the `padded=False` arm returns
+HEAD's own expression `weight.view(n_panels, panels, weight.size(1)).transpose(1, 2)` on the same
+storage, and the new cache key `(weight.data_ptr(), bias is None, padded)` keeps a `b8` plan from
+leaking into `b1`. What is *not* bit-identical is the memory environment, because `_padded_weight`
+allocates a **full** `[out, in + pad]` buffer and copies the weight into it:
+
+| quantity | bytes |
+| --- | --- |
+| pad columns only (`pad=4` body, `pad=8` head) | 10,366,976 (9.89 MiB) |
+| padded body, 28 layers (`4096x1028`, `6144x1028`, `1024x3076`, `1024x2052`) | 1,767,112,704 |
+| padded LM head (`151936x1032`) | 627,191,808 |
+| **new resident, additive** | **2,394,304,512 = 2,283.44 MiB** |
+| original weights, still live | 2,383,937,536 |
+| **total fp32 footprint** | **4,778,242,048 = 4.45 GiB (ratio 2.0043)** |
+
+`l2risk` confirms the allocation is process-lifetime (`_PADDED_WEIGHTS` is keyed by `data_ptr`, no
+eviction) and that `bench_gate.serve()` runs a `warm()` pass before any measured sample, and `run_gate.py:77`
+fixes `CASES = ("decode_b8", "decode_b1", "prefill_512")`. So the copies are built during warmup *and*
+during the first b8 measurement, and `decode_b1` and `prefill_512` are then measured with the weight set
+resident **twice**, in both baseline and candidate processes… except the baseline has no pad, so only
+the candidate does. The candidate's `b1` and `prefill` arms therefore run at 2.00x the baseline's
+residency while executing byte-identical code.
+
+A copy-free variant does not exist as a single variable. Padding the stride at load —
+`torch.empty_strided((n, k), (k + pad, 1))` filled in place — would keep one buffer, but the weight
+becomes non-contiguous, which breaks `weight.view(n_panels, panels, k)` in `_panel_plan` and forces
+`F.linear` to copy internally on every prefill and every `b1` step. The mechanism's price is intrinsic:
+either 2.23 GiB resident, or a non-contiguous weight that costs the other two arms.
+
+### 7.531.4 Which means the conditional has far less to recover than the archived ratios imply
+
+`050019` measured, on the *unconditional* pad, `r_b8 1.09892`, `r_b1 0.99827`, `r_pre 0.99363`, index
+`1.02917`. The previous round argued those last two "cannot be mechanism responses" because the pad
+never executes on the b1 or prefill path — and that argument is sound about the *code path* and wrong
+about the *process*. The footprint is allocated by the b8 case, which every gate pass runs first, so
+b1 and prefill pay for it regardless of which branch they take. Recomputed with the archived ratios
+taken at face value:
+
+| assumption | index | vs bar 1.03 |
+| --- | --- | --- |
+| `r_b1 = r_pre = 1` (the re-spend's premise) | 1.031942 | **+0.001942** = 0.137 null sd |
+| `r_b1 0.99827`, `r_pre 0.99363` (the archived draw) | 1.029152 | **-0.000848** |
+
+Both are inside one fifth of the clean-null sd (`0.014719`, `l5power`; `0.01420`, `e7gate`), and the
+optimistic one is *below the instrument's own n=infinity drift floor* `1.0321` and far below its MDE90
+`1.0507`. The null has already produced `1.03164` on byte-identical code (`111224`). There is no
+measurement this instrument can make that distinguishes the conditional pad from no change, and the
+2.23 GiB is a real cost paid either way. That is the whole finding: the candidate is not "one good draw
+away from landing", it is **below the resolution of the only gate we are allowed to run it through**.
+
+### 7.531.5 Traps recorded for whoever does spend a gate on this
+
+- The row predicate must be **in the plan-cache key**. `self._linear_cache` is per-module and
+  `_panel_plan`'s guard would freeze the decision at the first call; `warm()` reaches `b1` (`rows=1`)
+  before `b8`, so a row-blind key would silently store HEAD's unpadded view and `decode_b8` would
+  measure HEAD's own path — a false reject with `r_b8 ~ 1.00` while the mechanism is sound. `l1pad`'s
+  diff keys on `(data_ptr, bias is None, padded)`; any future implementation must, and should assert the
+  padded `data_ptr` differs at b8.
+- `tests/test_linear_panel_plan_cache.py` pins the exact 2-tuple `(weight.data_ptr(), bias is None)` at
+  :68-69, :88-90, :125, :132-133 and asserts one cache entry per module. Adding the predicate breaks
+  those assertions, so the pad is a **code + test** change, not the one-line change its diff suggests.
+- `_PADDED_WEIGHTS` has no liveness guard: a `weight_loader` `copy_` reload after the first b8 call
+  returns a stale buffer and corrupts b8 logits only.
+- Treat `r_b1`/`r_pre` as diagnostics, not evidence. If a future gate reports a pass driven by a b1 or
+  prefill ratio inside ±1%, it is the footprint talking.
+
+### 7.531.6 Decision: no gate — the protocol's own construction timebox fires before the patch can exist
+
+The rule is the runbook's: *"时间盒：T+6min 还没 commit 施工结果，就停止施工，按 timeout 记录并释放锁"*. This
+cycle opened at **09:10:52**, so the construction deadline was **09:16:52**. `l3test` priced what
+building the pad actually requires, and it is not the one-line diff `l1pad`'s patch suggests:
+
+- `tests/test_linear_panel_plan_cache.py` pins the literal 2-tuple `(weight.data_ptr(), bias is None)`
+  at :68-69, :88-90, :125, :132-133 and asserts one cache entry per module — every one of those
+  assertions breaks the moment the row predicate enters the key, and they must be repaired in the same
+  commit or the suite goes red.
+- The landmine is real and the suite is blind to it: **no existing test calls the panel path at `rows==8`
+  with a cache attached**, so nothing orders `b1` after `b8` on one weight. `_linear` is called without a
+  cache by every test except `test_linear_panel_plan_cache.py` (whose only multi-row case is `rows==2`),
+  `embed_head.py:72` passes none, and the two tests that do exercise 8 rows run 1 *before* 8 and are
+  cache-less. A row-blind key is invisible in both directions, and numerics cannot catch it either —
+  padded and unpadded panel bmm are `torch.equal` at every row count 1..8 on all four shipped K=1024
+  shapes. Only structure (`view.data_ptr()`, `view.stride(0)` = 524288 vs 526336) distinguishes them.
+- So the change needs a new file — `l3test` specifies six functions: b1-after-b8 keeps the unpadded plan,
+  b8 pad is bit-identical to HEAD, rows 2..7 stay unpadded, the predicate fires at exactly eight, and
+  b8-after-b1 *upgrades* (the reverse poisoning that would make the pad dead code).
+
+That is a source edit plus five assertion repairs plus a six-function test file, inside a lock that also
+has to hold a ~200 s gate (`l4gate`: median 223 s, max 248 s) and ~6 min of mandatory bookkeeping
+(`record_ledger` → `prelease_publish` → `check_evidence` → commit → cherry-pick → push → release) before
+**09:40:52**. It cannot be committed by 09:16:52, so construction is not attempted and the round is
+recorded as a **timeout** on the perf entry, not as a legal rejection of it.
+
+The timeout is not the round's only reason, and a later cycle with a full window should not read this as
+"ran out of clock, try again tomorrow": §7.531.4 stands on its own. The conditional pad's true index is
+**1.0292-1.0319**, its optimistic value sits **below the instrument's drift floor 1.0321** and 0.14 of a
+null sd above the bar, and it costs 2.23 GiB of resident memory that lands on the `b1` and `prefill` arms
+of every future gate. `l8red` prices the spend at 2.2 gates per accept and ~45% one-shot discard of a real
+win; `l5power` prices it at 2.15 gates and `P = 0.466`. Both are the same coin flip viewed from opposite
+sides, and neither is a measurement. The next cycle that wants this answer should first *raise the
+effect* rather than re-roll the noise: pair the pad with a real time deletion so `r_b8 >= 1.15` (index
+`>= 1.05` = MDE90), or pre-register a b8-only statistic with its own null, so that the 80.8% of index
+variance that `decode_b1` supplies stops dominating a verdict the mechanism cannot reach.
+
+| item | value |
+| --- | --- |
+| gate spent | no (`kind: no_gate`, `timed_path_untouched: true`, `perf_index` 1.0) |
+| candidate index (optimistic / archived) | 1.031942 / 1.029152 |
+| instrument resolution (clean-null sd, drift floor, MDE90) | 0.0147, 1.0321, 1.0507 |
+| pad price | +2,394,304,512 B resident; footprint 2.0043x |
+| construction | timed out at T+6 min (09:16:52), unbuilt |
+| landed | this section + `benchmarks/results/gates/091052/` + ledger row |
+| accuracy | not run (no engine code changed) |
+
+### 7.531.7 Errata on 7.530's expected-value arithmetic (the refusal stands; its price was overstated ~2.5x)
+
+`l6docs` audited the section appended last round and found the one number that mattered to the verdict
+miscalculated. §7.530 said `P(index >= 1.03) ~= 0.27` on the filed sd 0.0083 and `~= 0.22` on the
+archive's clean A/A sd 0.0142, hence "4.5 gates per accept" and "discarding a real 3.2% win 78% of the
+time". A normal tail on the section's own mean `1.031942` does not give those numbers:
+
+| sd | `P(index >= 1.03)` at mean 1.031942 | gates per accept | one-shot discard |
+| --- | --- | --- | --- |
+| 0.0083 | 0.5925 | 1.69 | 41% |
+| 0.0142 | 0.5544 | 1.80 | 45% |
+
+The pair 0.27/0.22 is also mutually inconsistent with any single mean (`0.27` at sd 0.0083 needs mean
+`1.03509`; `0.22` at sd 0.0142 needs `1.04097`), and it contradicts the same sentence's own "0.23 of one
+index sd" — 0.23 sd above the bar is a ~59% pass, not 27%. The only reading under which 0.22 is right is
+`P(index >= 1.03) x P(CV clears)`, and that factor was never stated. Corrected: the expected cost is
+**1.7-1.8 gates**, not 4.5, and the discard probability is **~45%**, not 78%. The refusal in §7.530 stands
+— it rested on the candidate being at 1.0319 against a 1.0321 drift floor — but it was argued with a
+price that is 2.5x too high, and a wrong number that favours your own conclusion is the worst kind to
+leave in the record.
+
+Four smaller defects in the same section, all confirmed:
+
+- §7.530.1's opening claim that "the only worktree difference from the base commit is the untracked
+  `benchmarks/results/gates/084632/`" is false twice: those four files are tracked at HEAD, and
+  `git diff --stat 4eb6445e..HEAD` lists 15 changed files. The worktree was clean, not near-clean.
+- "Two of the eight filed ... neither source change can land" contradicts its own artifacts: `e6docs`
+  *did* land (it is §7.530 itself, committed at `0267b143`, and `proposals_decision.json` records
+  `approved.landed.files = ["docs/CYCLE_RUNBOOK.md"]`). Only `e4api` failed to land.
+- The hit-count column in §7.530.4's audit table was written post-append and reads as pre-append:
+  `70.26` had **3** pre-existing hits (49445, 49447, 49665) not 2, and `4.956` had **3** (49465, 49550,
+  49623) not 2.
+- Denominators: "the **74** archived `comparison.json` files" is the flat glob `gates/*/comparison.json`;
+  **79** files carry a `perf_index`, the five extras being `gates/aa_calibration/{gate_aa,gate_aa3,
+  gate_aa4,gate_aa105009}` and `gates/073009/aa`. The 15-rejected / 7-CV-only / 25,920-id results
+  reproduce over all 79, so this is an understated denominator, not a wrong result — but it should have
+  been stated. Likewise `0.084857 x baseline` in §7.530.2's header does not reproduce its own cells
+  (`96.97 x 0.084857 = 8.22859`, printed `8.2287`); the cells used the untruncated `0.08485834064`, and
+  calling an 11-dp truncation "exact" two paragraphs after faulting 6-dp truncation is inconsistent.
+
+And one provenance gap this round inherits: §7.530.6 presents `e7gate`'s A/A basis — "14 rounds=4
+same-sha rows, mean 1.00320, sd 0.01420, 1/14 >= 1.03" — as measured, but `gates/084632/` holds only
+`no_gate`, `proposals`, `proposals_decision` and `pytest`; there is no `e7gate` lane file at this HEAD.
+The number is *reported*, exactly like the `d6kv` "3114 trials" claim the same section correctly demoted.
+`l5power` re-derived it independently this round from the 74 rows that carry a top-level `loadavg`
+(n=13, mean `1.002870`, sd `0.014719`, `P(draw >= 1.03) = 0.077`) and agrees to three decimals on the
+mean and to 0.0005 on the sd — so the figure is probably right, but the archive does not hold the
+artifact and the section should not have implied it did.
