@@ -50410,3 +50410,57 @@ gate was spent and no performance claim is made: `perf_index = 1.0`,
 
 时间盒的意义在这一轮是这样体现的：车道在 `lane_p*.json` 里给出的两条规格（一行归一化、四行
 异常收窄）都写清楚了红-first 断言与复现命令，下一轮可以直接照做，不必重跑七个只读车道。
+
+## 7.537 Cycle 102652 (tool supplement): the ledger reader names the row it cannot decode
+
+7.536 留下的四行修法本轮落地，并且落地时发现它必须**两个文件同一个提交**。缺陷有两半：
+`scripts/ledger_integrity.py` 的 `_check` 用 `except OSError` 包 `path.read_text(encoding="utf-8")`，
+而非 UTF-8 字节抛的 `UnicodeDecodeError` 是 `ValueError` 不是 `OSError`，于是它带着「哪个行坏了」
+这个唯一有用的信息以裸 traceback 逃出——正好违反该模块 docstring 同一屏上方写着的契约
+（"Violations raise LedgerIntegrityError naming the offending path"）。另一半在
+`scripts/check_release_state.py:169-171`：`load()` 调 `src.read_text()`（没有 `encoding=`）却只接
+`(json.JSONDecodeError, OSError)`；而 `:223` 的 `{p.stem: load(p) for p in sorted(ledger.glob("*.json"))}`
+根本不经过 `ledger_integrity`，所以只修台账读取器，go/no-go 验证器仍然会以裸 traceback 死掉。
+修法各一行：异常元组加 `UnicodeDecodeError`，`read_text` 钉上 `encoding="utf-8"`。
+
+**提交前的三轮自我纠正**，这是本轮真正的收获：
+
+- 我第一次复现把行切在 700 B（ASCII 区），得到的是 `LedgerIntegrityError: … is not valid JSON`，
+  即**错的分支**：ASCII 截断根本到不了解码器。必须切在第一个非 ASCII 字节处（本行 1015 B）才
+  拿到裸 `UnicodeDecodeError`。u1spec 在提交前抓到同一个错误留在测试里：前一版 fixture 用
+  `row[:row.index(b"2026")+2]`，是纯 ASCII，所以它在 HEAD 上红、打了补丁**还是**红
+  （断言 `"unreadable"` 撞上 `"not valid JSON"`），即一个永远不可能转绿的测试。改成显式写入
+  `\xff\xfe` 字节之后才真正红→绿。
+- u8red 抓到我在代码注释里写的一句假话：「真实行含非 ASCII，所以撕裂写会走到这里」。含非 ASCII
+  ≠ 不可解码，而 `record_ledger.py:48-83` 是 `open(...,encoding="utf-8")` + `flush`/`os.fsync` +
+  `os.link`/`os.replace` + `_fsync_dir`，仓库内没有任何写入者能撕出一行。真实路径是**手改的行**
+  和**仓库外归档副本**。注释、测试 docstring、台账 reason 全部改成这个口径——这条比修复本身重要：
+  一个守「产生不出来的状态」的补丁必须诚实说明它守的是什么。
+- 反空转断言：测试断言异常**类型**（`type(e) is LedgerIntegrityError`）和消息里的**路径**，
+  所以一层 `except Exception: raise Li(...)` 的包装骗不过它；release-state 那边断言验证器仍然
+  打印结论（`ok:false` + 具名 problem）而不是 traceback。
+
+**红→绿实测**（对着 `f24e89c5` 抽出的原始模块）：两个新台账测试在 base 上 `2 failed, 17 passed`，
+补丁后 `19 passed`；把补丁保留但把消息里的路径去掉，测试重新失败。同一轮里 15 个提到这两个模块的
+测试文件合跑 `152 passed in 6.49s`（baseline 149 + 3 个新测试）。`tests/test_check_evidence_ledger.py`
+被排除在 pytest.json 之外：其中一个用例 shell out 到 `check_evidence.py` 扫全量 1367 行，跑很多分钟，
+且它不读这两个模块；全套约 800 s，装不进一个周期。**不欠门禁**：`GATE_TIMED_ROOTS` 是
+`("mini_vllm","benchmarks/bench_gate.py","scripts/run_gate.py","benchmarks/golden")`，
+`scripts/ledger_integrity.py` 不在其中，`run_gate.py` 也不 import 它——两个文件都只在
+报表/发布期读台账。
+
+**行为变化只有一处，且是 fail-closed**：`prelease_publish.py:1616` 的
+`try: build_registry(...) except ValueError: preflight={}`。`UnicodeDecodeError ⊂ ValueError`，
+所以今天一行坏字节会让 G4 preflight **静默降级为 `{}`**；`LedgerIntegrityError ⊂ RuntimeError`，
+逃出去使发布中止。u3risk 在两侧各自重建 `make_trend` + `make_dashboard`，82 个生成文件的 sha256
+完全相同（两个工具都在写盘之前就 exit 1）。这条值得记：把「静默跳过」换成「中止」是收紧，
+但它确实是干净的退出码之下的行为变化。
+
+**carried 的第一条换了**：u4perf 这一轮从台账里翻出 21 个 `perf_index ≥ 1.025` 的未接受行，其中
+`80d7a174`（1.1006）、`57f9880e`（1.0994）、`114a54a6`（1.0935）是**同一份内容**——`model_runner.py`/
+`platform.py` 里的线程池作用域加宽，12/12 精确、`main_touched=false`、无内存增量、不在
+CLOSED_DOORS 里。它们的拒绝理由全是**臂有效性噪声**而非候选失败：011837 是 baseline 的
+`decode_b8.ttft_cv 0.082`，031012 是三个 baseline CV 0.080/0.091/0.084 而候选臂干净，015313 是
+5 个 baseline + 1 个候选 CV。以 4 轮 MDE 1.0423 计，1.0994 高出 5.7 个 index 点，是很多轮以来
+第一个**值得单独烧一轮门禁**的候选。本轮因为「一轮一个变量」且构造盒内已经装好了完整的工具修复，
+把它记为 carried，下一轮应当整轮只做门禁（停掉所有子代理），而不是再派八个只读车道。

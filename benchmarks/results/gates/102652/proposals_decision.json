@@ -1,0 +1,83 @@
+{
+ "cycle": "102652",
+ "tl_approval": "APPROVED:u1spec",
+ "approved": {
+  "id": "u1spec",
+  "what": "normalise the non-UTF-8 read failure in the two ledger readers",
+  "files": [
+   "scripts/ledger_integrity.py",
+   "scripts/check_release_state.py",
+   "tests/test_ledger_integrity.py",
+   "tests/test_release_state_load_shape.py"
+  ]
+ },
+ "approval": "APPROVED:u1spec -- one proposal, one variable: normalise the non-UTF-8 read failure in the two ledger readers",
+ "approved_scope": [
+  "scripts/ledger_integrity.py",
+  "scripts/check_release_state.py",
+  "tests/test_ledger_integrity.py",
+  "tests/test_release_state_load_shape.py"
+ ],
+ "approval_reason": "The predecessor round filed this defect too late to build and carried it with a red-first spec; it is now the best reachable item in the queue and the only one whose two halves are both required, not optional. u1spec fixed the specification down to one guarded line per file and named the second half: check_release_state's own load() reads ledger rows through a bare glob('*.json'), so the ledger_integrity guard does not cover the go/no-go verifier and the two files must ship together. u5alt then audited every other unguarded reader and found nothing better -- each alternative needs a shape the archive has zero instances of and fixes a single consumer, while these two lines sit in the chokepoint that make_trend, make_dashboard, gate_registry and prelease_publish all funnel through. u7frozen and u3risk established that no caller is bypassed by the exception-type change and that artifact bytes are identical across 82 generated files, with the one behavioural shift (prelease_publish.py:1616's except ValueError preflight now aborts instead of silently skipping G4) being fail-closed. u8red re-ran the reachability census and ruled that the honest framing is house-style normalisation plus making the module's docstring true -- a hand-edited row or an out-of-repo truncated copy, not a torn write -- which is how the commit message and the test docstrings are written. l2test placed both tests and measured them red-then-green against pristine base_sha modules, and u6comply established the record shape: this is the round's single main proposal, kind no_gate, perf_index 1.0, decision rejected, no gate owed because scripts/ is not a GATE_TIMED_ROOTS entry. u4perf nominated one genuine perf candidate (57f9880e, 1.0994 with a clean candidate arm) but one variable per round admits only one of the two, and the tooling defect is already built, tested and free while the perf item needs a gate on an arm the archive already refused for baseline noise.",
+ "rejected": [
+  {
+   "id": "u4perf (57f9880e / 1.0994 scoped prefill widen)",
+   "why": "the strongest perf candidate filed in many rounds -- 5.7 index points above the 4-round MDE, clean candidate arm, no memory delta, no CLOSED_DOORS row -- but it requires a gate, and this round had already committed a complete tooling fix inside the construction box. One variable per round; carried for a dedicated gate round."
+  },
+  {
+   "id": "u5alt/make_trend.py:219 null created_at",
+   "why": "same item the predecessor round carried; still byte-neutral and one line, still unproducible by every writer (0/1367 nulls), and its honest form also needs the A306 upgrade in scripts/check_evidence.py, which cannot be edited in a cycle whose PASS that checker judges"
+  },
+  {
+   "id": "u5alt/make_dashboard.py:185 non-dict metrics",
+   "why": "genuinely reachable through the hand-authored no_gate comparison path, but fixes one of the four writers and needs a hand-written row with metrics of the wrong type; deferred with the reader census in this round's proposals.json"
+  },
+  {
+   "id": "u5alt/check_evidence.py:3056 absent cycles key",
+   "why": "cheapest guard but the only writer always sets the key, so it is a stale-format guard; and it edits the checker whose PASS judges the cycle"
+  }
+ ],
+ "changed_files": [
+  "scripts/ledger_integrity.py",
+  "scripts/check_release_state.py",
+  "tests/test_ledger_integrity.py",
+  "tests/test_release_state_load_shape.py"
+ ],
+ "timed_path_untouched": true,
+ "timed_path_proof": [
+  "git diff --stat f24e89c5 -- mini_vllm/ benchmarks/bench_gate.py scripts/run_gate.py benchmarks/golden/ prints nothing: no timed root touched",
+  "scripts/ledger_integrity.py is not a GATE_TIMED_ROOTS entry (check_evidence.py:24962 lists mini_vllm, benchmarks/bench_gate.py, scripts/run_gate.py, benchmarks/golden) and run_gate.py never imports it",
+  "no benchmark or gate process was reached from either module: both are report/publish-time readers only"
+ ],
+ "one_variable": "the read-failure normalisation in the two ledger readers; no threshold, no golden file, no thread count, no benchmark load",
+ "note": "Eight read-only lanes filed; one APPROVED (u1spec), built, tested red-then-green and committed inside the construction box. No gate spent, no perf claim made.",
+ "carried": [
+  {
+   "id": "57f9880e-scoped-prefill-widen",
+   "what": "gate 57f9880e (run 031012, index 1.0994) with its clean candidate arm",
+   "why_carried": "the only candidate in the archive that clears the 4-round MDE with a clean candidate arm, no memory delta and no CLOSED_DOORS row; the two sibling commits are the same content (80d7a174 1.1006, 114a54a6 1.0935) and can be substituted if the arm is bad",
+   "blocker": "needs a round where no construction happens and the gate is the only work; one variable per round",
+   "next": "run_gate against prerelease with --reps 1 --rounds 4 --accuracy, all subagents idle for the duration"
+  },
+  {
+   "id": "make-trend-null-created-at",
+   "what": "benchmarks/make_trend.py:219 -> str(entry.get('created_at') or '')[:19]",
+   "why_carried": "unchanged from 101450: one line, byte-neutral on the whole archive",
+   "blocker": "unproducible by every writer; the honest form also needs A306 promoted to ERROR in check_evidence.py",
+   "red_first": "tests/test_bench_trend_null_created_at.py, failing on base at :219"
+  },
+  {
+   "id": "make-dashboard-non-dict-metrics",
+   "what": "benchmarks/make_dashboard.py:185 -> metrics = entry.get('metrics') if isinstance(entry.get('metrics'), dict) else {}",
+   "why_carried": "takes down all four derived writers through load_cycles, and record_ledger.py:973 copies comparison['metrics'] verbatim into hand-authored no_gate rows",
+   "blocker": "filed this round as an alternative, not approved; the single slot went to the chokepoint fix",
+   "red_first": "a no_gate row with metrics: [] must make make_dashboard exit non-zero with a named error rather than AttributeError"
+  },
+  {
+   "id": "A306-present-but-null",
+   "what": "A306-ledger-timestamp fires only on a present-but-non-offset stamp (check_evidence.py:20550-20553)",
+   "why_carried": "unchanged: edits the checker whose PASS judges the same cycle",
+   "blocker": "needs its own round"
+  }
+ ]
+}
