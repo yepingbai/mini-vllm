@@ -103,6 +103,30 @@ UNUSABLE_SAMPLE = re.compile(r"^unusable_sample:")
 ROUNDS_INCOMPLETE = re.compile(r"^rounds_incomplete:")
 
 
+def failure_reason_list(comparison: dict):
+    """The field as a list, or ``None`` when its shape is not a list.
+
+    A hand edit that drops the brackets -- ``"accuracy_failed"`` for
+    ``["accuracy_failed"]`` -- used to be read as a *sequence of characters*:
+    the two gate readers below matched every letter against their regexes and
+    prefixes, so they saw no reason at all and a failed gate certified green,
+    and the row recorded fifteen one-letter reasons.  A field whose shape is
+    not the shape it is written in carries nothing, and this field is a gate's
+    only failure witness, so "carries nothing" has to mean *cannot certify*
+    here rather than *no reasons*: the readers below fail closed on ``None``.
+
+    Every other reader in the house already guards this way
+    (``accuracy_gate`` :337 on a non-mapping ``accuracy``,
+    ``accuracy_identity_mismatches``, ``_ledger_provenance``, and
+    ``make_dashboard``'s ``isinstance(reasons, list)``); ``run_gate.decide``
+    only ever writes ``list[str]``, so ``None`` means hand-edited junk.
+    """
+    reasons = comparison.get("failure_reasons")
+    if reasons is None:
+        return []
+    return reasons if isinstance(reasons, list) else None
+
+
 def reproducibility(comparison: dict) -> bool | None:
     """G4: was run-to-run stability actually measured, and did it hold?
 
@@ -133,7 +157,10 @@ def reproducibility(comparison: dict) -> bool | None:
         # A gate that ran but crashed before emitting metrics is invalid, not
         # merely unassessed; only the legacy no-proposal shapes are unmeasured.
         return False if kind == "gate_comparison" else None
-    for reason in comparison.get("failure_reasons") or []:
+    reasons = failure_reason_list(comparison)
+    if reasons is None:  # unrecognised shape: nothing to read, nothing to clear
+        return False
+    for reason in reasons:
         if not isinstance(reason, str):
             continue
         if (
@@ -340,7 +367,9 @@ def accuracy_gate(comparison) -> bool:
         return False
     if acc.get("passed") is not True:  # only the bool True is a pass
         return False
-    reasons = comparison.get("failure_reasons") or []
+    reasons = failure_reason_list(comparison)
+    if reasons is None:  # unrecognised shape: refuse, never certify
+        return False
     if any(str(r).startswith(("accuracy_failed", "accuracy_missing", "accuracy_unbound"))
            for r in reasons):
         return False

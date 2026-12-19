@@ -230,3 +230,97 @@ def test_a_mapping_accuracy_is_recorded_unchanged(tmp_path):
     assert result.returncode == 0, result.stderr[-800:]
     assert row["accuracy"] == accuracy
     assert row["gates"]["G2_accuracy"] is True
+
+
+# --------------------------------------------------------------------------- #
+# ``failure_reasons`` is a list[str] written only by ``run_gate.decide``
+#
+# A hand edit that drops the brackets -- ``"accuracy_failed"`` instead of
+# ``["accuracy_failed"]`` -- used to be read as a sequence of *characters*: both
+# gate readers matched every letter and therefore saw no reason at all, so a
+# payload that a one-element list correctly fails certified **green**.  Measured
+# on the pristine tree: ``["accuracy_failed"]`` -> G2 False, ``"accuracy_failed"``
+# -> G2 **True**; the same flip is reachable for G4 through
+# ``rounds_incomplete:``/CV sentinels.
+#
+# The rule is the house one, with the direction this field forces: a shape that
+# is not the shape it is written in carries nothing, and because this field is a
+# gate's only failure witness, "nothing" must mean *cannot certify* -- so the
+# readers fail closed on an unreadable reasons field instead of reading it as an
+# empty one.  ``None``/absent stays ``[]``: 17 archived rows have no reasons at
+# all and must keep working.
+# --------------------------------------------------------------------------- #
+
+_PASSING_ACCURACY = {
+    "passed": True, "exact": 12, "total": 12, "mode": "exact",
+    "token_agreement": 1.0, "invalid_token_ids": [],
+    "git_commit": "a" * 40, "model_sha256": "b" * 64, "golden_sha256": "c" * 64,
+}
+
+
+def _clean_gate_comparison(**overrides):
+    payload = {"kind": "gate_comparison", "passed": True,
+               "accuracy": dict(_PASSING_ACCURACY),
+               "metrics": {"decode_b8": {
+                   "baseline": {"primary_tok_s_cv": 0.01, "ttft_cv": 0.01},
+                   "candidate": {"primary_tok_s_cv": 0.01, "ttft_cv": 0.01}}}}
+    payload.update(overrides)
+    return payload
+
+
+def test_a_clean_comparison_passes_both_readers():
+    """The baseline the two flips below are measured against."""
+    payload = _clean_gate_comparison()
+    assert record_ledger.reproducibility(payload) is True
+    assert record_ledger.accuracy_gate(payload) is True
+
+
+@pytest.mark.parametrize("shape", ["accuracy_failed", ["accuracy_failed"]])
+def test_g2_fails_for_both_the_list_and_the_bare_string(shape):
+    """The bug this pins: the string form used to certify a failed accuracy."""
+    payload = _clean_gate_comparison(failure_reasons=shape)
+    assert record_ledger.accuracy_gate(payload) is False
+
+
+@pytest.mark.parametrize("shape", ["rounds_incomplete: 2/4", ["rounds_incomplete: 2/4"]])
+def test_g4_fails_for_both_the_list_and_the_bare_string(shape):
+    payload = _clean_gate_comparison(failure_reasons=shape)
+    assert record_ledger.reproducibility(payload) is False
+
+
+@pytest.mark.parametrize("shape", [{}, {"accuracy_failed": 1}, 12, True])
+def test_an_unreadable_reasons_field_carries_nothing_and_cannot_certify(shape):
+    """``081148.json`` on disk really carries a dict: this shape occurs."""
+    payload = _clean_gate_comparison(failure_reasons=shape)
+    assert record_ledger.accuracy_gate(payload) is False
+    assert record_ledger.reproducibility(payload) is False
+
+
+@pytest.mark.parametrize("payload_shape", ["absent", "none", "empty"])
+def test_a_row_with_no_reasons_still_passes(payload_shape):
+    """17 archived rows carry no reasons at all -- they must not be retro-failed."""
+    payload = _clean_gate_comparison()
+    if payload_shape == "none":
+        payload["failure_reasons"] = None
+    elif payload_shape == "empty":
+        payload["failure_reasons"] = []
+    assert record_ledger.accuracy_gate(payload) is True
+    assert record_ledger.reproducibility(payload) is True
+
+
+def test_a_non_string_inside_the_list_is_skipped_as_before():
+    """The element-wise ``isinstance`` skip is older than this guard and stays."""
+    payload = _clean_gate_comparison(failure_reasons=[12, None])
+    assert record_ledger.accuracy_gate(payload) is True
+    assert record_ledger.reproducibility(payload) is True
+
+
+def test_the_cli_records_a_bare_string_as_g2_false(tmp_path):
+    """End to end: no traceback, a row, and no green square claimed."""
+    result, row = _record_cli(
+        tmp_path, _clean_gate_comparison(failure_reasons="accuracy_failed")
+    )
+    assert result.returncode == 0, result.stderr[-800:]
+    assert "Traceback" not in result.stderr
+    assert row is not None
+    assert row["gates"]["G2_accuracy"] is False
