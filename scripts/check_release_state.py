@@ -1105,6 +1105,39 @@ def _main_touched_unbound(root) -> list[str]:
     return bad
 
 
+def _no_gate_verdict_unbound(root) -> list[str]:
+    """A round that ran no gate cannot declare that something passed.
+
+    ``no_gate.json`` is the artifact of a round that measured nothing: no timed
+    comparison, no accuracy sweep, nothing to pass.  Its ``passed`` field is
+    therefore always ``false`` -- 1297 of them -- and the two artifacts in the
+    archive that say ``true`` are both ``gate.json`` files, where a pass means
+    something.  Nothing read the pairing: a no-gate artifact could have declared
+    a pass and every reader would have had to guess whether the verdict referred
+    to the gate, the suite, or the round.
+
+    Measured: 1297 ``no_gate`` artifacts, none claims a pass.  The rule is one
+    clause: a file named ``no_gate.json`` must not carry ``passed: true``.
+
+    Not judged: the field absent (older artifacts), the field non-boolean, and
+    every ``gate.json`` -- what a gate artifact's verdict means is a different
+    question with its own arms (``_artifact_verdict_metric_unbound`` and
+    ``_artifact_pass_accuracy_unbound``), and this round does not re-judge it.
+    """
+    bad: list[str] = []
+    for artifact in sorted((Path(root) / "benchmarks" / "results" / "gates").glob("*/no_gate.json")):
+        try:
+            record = load(artifact)
+        except (OSError, ValueError):
+            continue
+        if isinstance(record, dict) and record.get("passed") is True:
+            bad.append(
+                f"{artifact.parent.name}: no_gate.json declares passed=true, but the "
+                "round ran no gate to pass"
+            )
+    return bad
+
+
 def _gate_performance_metric_unbound(root) -> list[str]:
     """A row that claims it cleared the performance gate must clear the bar.
 
@@ -1911,6 +1944,7 @@ def main() -> int:
     bad_main_touched = _main_touched_unbound(root)
     bad_perf_arithmetic = _perf_index_arithmetic_unbound(root)
     bad_gate_perf_metric = _gate_performance_metric_unbound(root)
+    bad_no_gate_verdict = _no_gate_verdict_unbound(root)
 
     summary = (load(root / "benchmarks/results/dashboard/dashboard.json").get("summary") or {})
     printed = summary.get("accepted")
@@ -1971,6 +2005,8 @@ def main() -> int:
                                    + "; ".join(bad_perf_arithmetic)),
         (not bad_gate_perf_metric, "a row claims the performance gate cleared under "
                                      "the bar: " + "; ".join(bad_gate_perf_metric)),
+        (not bad_no_gate_verdict, "a no-gate artifact declares a pass: "
+                                   + "; ".join(bad_no_gate_verdict)),
         (not bad_proposal_ids, "a proposal file repeats an id: "
                                + "; ".join(bad_proposal_ids)),
         (not bad_scope, "a round changed less than the scope it was approved for: "
