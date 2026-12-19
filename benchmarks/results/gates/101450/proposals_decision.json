@@ -1,0 +1,56 @@
+{
+ "cycle": "101450",
+ "tl_approval": "NONE",
+ "approved": null,
+ "approval": "none issued -- construction timeout",
+ "approval_reason": "The only landable candidate (the make_trend.py:219 null-created_at crash) was refuted as a premise by the red lane: no writer in this repo can emit created_at:null (record_ledger.py:951 stamps unconditionally; ledger_integrity.py requires only run_id; 1366/1366 rows are strings), and the repo's own model of a hand-made row omits the key, which renders fine. Landing a guard for an unproducible state would have to be justified by the renderer's role as sole writer of a published artifact, and the honest version of that argument also requires upgrading A306's present-but-null case to ERROR -- i.e. editing scripts/check_evidence.py, the checker whose PASS judges this same cycle. The a5alt lane then filed a second, genuinely reachable defect (a row truncated mid-multibyte-character escapes ledger_integrity as a bare UnicodeDecodeError), but it arrived after the construction box had closed. With the perf lane reporting no admissible build above the bar (best off-hazard 1.0278), there was no second candidate to spend the slot on, and the T+6 construction box expired with the worktree at base_sha.",
+ "rejected": [
+  {
+   "id": "a1spec/a2test/a3risk/a7frozen (make_trend :219 null-created_at)",
+   "why": "real, reproduced, one line, byte-neutral on all 1366 rows and falsifiably testable -- but it guards a state no producer can emit; filed as deferred with the exact patch and the red-first test, per the red lane's ruling"
+  },
+  {
+   "id": "A306 present-but-null -> ERROR",
+   "why": "would make the pipeline loud about the shape instead of blanking it, but it edits scripts/check_evidence.py while that checker's PASS judges this cycle; a separate round"
+  },
+  {
+   "id": "a5alt (invalid-UTF-8 ledger row escapes LedgerIntegrityError)",
+   "why": "reachable and four lines, and it is the best item filed this round -- but it arrived after the T+6 construction box closed, and a fix that touches the reader every other tool depends on deserves its own round with its own suite run"
+  },
+  {
+   "id": "a4perf (any perf candidate)",
+   "why": "no unmerged build above the bar that is also off-hazard: 807d44dd 1.0278 off-hazard vs 0b299163 1.0292 at +2.4 GiB; 4-round MDE 1.0423 cannot certify either"
+  }
+ ],
+ "carried": [
+  {
+   "id": "ledger-integrity-unicode",
+   "what": "scripts/ledger_integrity.py:37 catch (OSError, UnicodeDecodeError) so a non-UTF-8 row raises LedgerIntegrityError naming the path; scripts/check_release_state.py:171 read_text(encoding='utf-8') and the same tuple; a test that both truncations raise LedgerIntegrityError",
+   "why_carried": "the only item filed this round that a writer can actually produce: rows carry Chinese, so an interrupted or hand-edited write can split a multibyte character; today that escapes as a bare UnicodeDecodeError with no path and aborts every reader with an unhelpful traceback",
+   "blocker": "filed after the construction box closed",
+   "red_first": "on base both truncations raise UnicodeDecodeError; the test must fail there before it can pass"
+  },
+  {
+   "id": "make-trend-null-created-at",
+   "what": "benchmarks/make_trend.py:219 -> str(entry.get('created_at') or '')[:19], plus tests/test_bench_trend_null_created_at.py asserting the empty 时间 cell AND the run_id still being named (so a silently dropped row cannot pass)",
+   "why_carried": "One line, zero byte change on the archive (sha256 df51611e... before and after), makes the writer agree with A23's own canonicalisation, and turns a TypeError into a blank cell. Blocked by reachability, not by risk.",
+   "blocker": "the state is unproducible by every writer in the repo; land it with the A306 upgrade, or the next time make_trend.py is touched for a measurable reason",
+   "red_first": "the test fails on the unpatched file (1 failed in 1.07s, TypeError at :219) and passes with the fix applied in memory (1 passed in 1.03s)"
+  },
+  {
+   "id": "807d44dd rows-aware panel table",
+   "what": "rows-aware panel table, r_b8 1.0285 measured, bit-exact, pure view with no extra memory",
+   "why_carried": "the best off-hazard bit-exact build in the archive",
+   "blocker": "1.0278 < 1.03 and inside the A/A null band; its mechanism is CLOSED_DOORS #3/#5/#6"
+  },
+  {
+   "id": "095547 branch reachability",
+   "what": "095547's published.final_head c85a8b9b is reachable only via refs/heads/bench-dev-improved-095547-agent1 and its origin mirror",
+   "why_carried": "A313 checks the row's branch still exists and A314 would flip to ERROR if that branch were deleted; the frozen refs_containing list will not warn",
+   "blocker": "must not delete that branch"
+  }
+ ],
+ "timed_path_untouched": true,
+ "changed_files": [],
+ "note": "No gate spent, no variable moved, no timed-path file touched. All eight read-only lanes filed; the two best items (a5alt's non-UTF-8 reader crash, the make_trend null created_at) are carried with red-first tests. Timeout was taken because the box closed before either could be built."
+}
