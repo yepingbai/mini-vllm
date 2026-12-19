@@ -52614,3 +52614,15 @@ runbook 是只能追加的，那些句子改不了；判它们只会永久报同
 **反例记录。** 先量的「N 版等于 accepted 序号」在 11 个版本上有 2 处不符（v010、v011），当场否掉，没有开白名单。第一版量的 CV 是字符串比对，把「7.4」与「7.40」判成矛盾——改成按位数取整后 11 个版本 0 处不符，这条改写记在这里，免得下一轮再踩。
 
 **计数。** 11 个版本、55 个头字段与 27 个 case 格全对；`check_evidence` ERRORS: 0，`check_release_state --ref HEAD` problems: []，套件 1404 passed / 0 failed（基线 1389，+15）；施工 262379dd 于 06:25:33（起 06:24:47，T+6 06:30:47，盒内）。
+
+## 7.617 Cycle 064125 (tooling): 门禁登记表要数得清它自己列的账
+
+`benchmarks/results/gate_registry.json` 是从 `benchmarks/ledger/*.json` 重算出来的：每条 entry 对应一条账，带那一条账的 decision 与 created_at，`by_status` 与 `by_decision` 两张交叉表是它自己这些 entry 的计数，`summary` 又是交叉表的计数，`invariant.exempt_run_ids` 是被标了 exempt 的那些行。读登记表的臂里，有拿 pytest/no_gate 产物去读 G4 两个布尔的，没有一条读这张表自己的行集与计数：删掉一条账的 entry、把某轮的 decision 改成 accepted、或者让某个计数停在旧值，其余每条 entry 仍各自正确。
+
+**判一条。** 全在这张表与账集之间：entry 的 run_id 集合与 `benchmarks/ledger/*.json` 的行集合相等（不多不少不重），每条 entry 的 decision 与 created_at 等于那条账的同名字段；`by_status[*]` 等于带该 status 的 entry 数、表里没有的 status 也不许漏；`by_decision[d]` 的格子和等于带该 decision 的 entry 数，每一格 [d][s] 等于同时带 d 与 s 的 entry 数；`summary` 的 entries 是 entry 数，gates_assessed_clean 是 measured_clean，measured_entries 是 clean 加 unstable，measured_unstable / not_assessed / recorded_true_unmeasured / moves 各自等于同名 status 的计数；exempt 集合等于标了 exempt 的 entry。
+
+**不判：** `ledger_digest` 这个 sha256——表里只存一个字符串，没记它按什么顺序、拼哪些文件、用什么换行算的，重算它就是在判一个产物从没写下的约定；`invariant.rule` 与 `violations` 的重算——规则本身是散文（metrics 空不空、boundary run id），violations 按构造就是空表，重算只是把规则再说一遍；`measured_entries_that_move` 与 `true_to_false` 两个恒为 0 的位也不判，地平线只能用来数，不能用来判。
+
+**反例记录。** 先量的「entry status 为 measured_clean 就等于那条例的 perf_index 非空」在 23 条 status 为 not_assessed、recorded_true_unmeasured 为 true 的账上成立不了——status 数的是 G4 那个勾，不是 perf_index 在不在，当场否掉，没有开白名单。还量过一句「decision 的 id 都出现在同轮 proposals 里」：这张表的 entry 只有 run_id 没有提案号，无从比对，也否掉。
+
+**计数。** 1447 条 entry 对 1447 条账，缺行 0、多行 0、重行 0、decision 不符 0、created_at 不符 0；四张交叉表与 summary 的 7 个计数、23 个 exempt 行全对；`check_evidence` ERRORS: 0，`check_release_state --ref HEAD` problems: []，套件 1419 passed / 0 failed（基线 1404，+15）；施工 16366dbe 于 06:42:33（起 06:41:25，T+6 06:47:25，盒内）。
