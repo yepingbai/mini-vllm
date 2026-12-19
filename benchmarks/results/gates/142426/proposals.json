@@ -1,0 +1,51 @@
+{
+ "run_id": "142426",
+ "base_sha": "cafcff53488869e9dda5169fe138ade68463aff9",
+ "lanes_requested": [],
+ "rounds": 1,
+ "why_no_lane": "This round opened as the artifact-side follow-up that 140306's two lanes named (the tl_proposal_id population in gates/*/*.json), and the census below was done by the TL before any construction. It is filed as proposals/none because no construction proposal was approved: the census changed the question, and the box expired while the anchor was still ambiguous.",
+ "proposals": [
+  {
+   "id": "artifact-tl-proposal",
+   "author": "tl-direct (agent1 as TL)",
+   "hypothesis": "the 436 gates/*/no_gate.json artifacts that carry tl_proposal_id can be bound the way the ledger rows now are: a receipt that names a proposal must name the one the cycle approved",
+   "single_variable": "an artifact-side reader over gates/*/no_gate.json",
+   "files": [
+    "scripts/check_release_state.py"
+   ],
+   "expected_effect": "zero tok/s; would catch 232002-r4, 233311 and 234002-r2, which name scheduler-stats-counters while their own approved_proposal says cpu-kv-budget-cgroup-headroom / platform-env-resolution / usage-accounting",
+   "risk": "the anchor is ambiguous -- see census.anchor_ambiguity",
+   "test_plan": "not reached: construction boxed out",
+   "status": "withdrawn_at_census"
+  }
+ ],
+ "census": {
+  "artifacts_with_tl_proposal_id": 436,
+  "anchor_approved_proposal": {
+   "bindable": 427,
+   "mismatch": 10,
+   "of_which_lane_labels": 7,
+   "lane_label_rows": [
+    "143901 lane8",
+    "152935 lane7",
+    "161031 lane1",
+    "170621 lane8",
+    "175853 lane8",
+    "190205 lane1",
+    "200748 lane8"
+   ],
+   "real_cross_wiring": [
+    "232002-r4",
+    "233311",
+    "234002-r2"
+   ]
+  },
+  "anchor_proposals_approved": {
+   "bindable": 216,
+   "mismatch": 7,
+   "note": "same seven lane-label rows, and it does NOT contain the three real cross-wirings"
+  },
+  "anchor_ambiguity": "no_gate.json stores the winning lane in approved_proposal ('lane8') in seven artifacts and the full proposal id in the rest, and proposals.approved holds the lane label too; so comparing receipts against approved_proposal reds seven legitimate rows, while comparing against proposals.approved misses the three that are actually wrong. Neither anchor is the contract, and writing a rule against a guess would have been the fifth round in a row that shipped a checker whose first act was to grandfather noise."
+ },
+ "why_no_construction": "T+6 was 14:30:24 and the anchor was still undecided at that instant, so the box stopped the round instead of the rule being bent to fit a deadline. The census is the deliverable: it turns next round's question from 'is there a defect?' into 'which field is the contract?' -- and it names the three artifacts."
+}

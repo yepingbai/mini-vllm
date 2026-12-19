@@ -1,0 +1,26 @@
+{
+ "cycle": "142426",
+ "run_id": "142426",
+ "kind": "no_gate",
+ "branch": "bench-dev-improved-142426-agent1",
+ "base_sha": "cafcff53488869e9dda5169fe138ade68463aff9",
+ "approved_proposal": "none -- no construction proposal was approved",
+ "decision": "rejected",
+ "passed": false,
+ "perf_index": 1.0,
+ "b8_basis": "not measured this cycle; no engine file, no gate file, no golden case was touched and no benchmark was run.",
+ "one_variable": "none spent: the round stopped inside its construction box before choosing the artifact-side anchor",
+ "reason": "timeout with the census as its only product. The round opened on the follow-up 140306's lanes named: tl_proposal_id lives in 436 gates/*/no_gate.json artifacts, three of which (232002-r4, 233311, 234002-r2) name scheduler-stats-counters while their own approved_proposal says cpu-kv-budget-cgroup-headroom / platform-env-resolution / usage-accounting, and no arm reads that population. Measuring the anchor first was the point, and it is the reason nothing shipped: against approved_proposal the rule is bindable in 427 artifacts and reds 10, but 7 of those are artifacts whose approved_proposal holds a lane label ('lane8') and not a proposal id, so the rule would have been wrong seven times out of ten; against proposals.approved it is bindable in 216 and reds only those same 7 lane-label rows, missing all three real ones. Neither field is the contract, so there is no honest rule to write yet, and the box (T+6 14:30:24) expired while that was still open. Stopping was cheaper than shipping a fifth checker whose first act would be to grandfather noise.",
+ "failure_reasons": [
+  "construction_timeout"
+ ],
+ "changed_files": [
+  "benchmarks/ledger/142426.json",
+  "benchmarks/results/gates/142426/no_gate.json",
+  "benchmarks/results/gates/142426/proposals.json",
+  "docs/CYCLE_RUNBOOK.md"
+ ],
+ "timed_path_untouched": true,
+ "timed_path_proof": "GATE_TIMED_ROOTS = ('mini_vllm', 'benchmarks/bench_gate.py', 'scripts/run_gate.py', 'benchmarks/golden') at check_evidence.py:24962-24963; no tracked file outside benchmarks/ and docs/ changed, and no benchmark was run.",
+ "notes": "timeout, no construction, no gate. Box: start 14:24:26, T+6 14:30:24; the anchor was still ambiguous at 14:30:24, so the round ended there rather than bending the rule. Next round starts from the census in proposals.json: the question is which field states what a cycle approved (approved_proposal vs proposals.approved vs the proposals.json filing record), and the three known-wrong artifacts are 232002-r4, 233311, 234002-r2."
+}

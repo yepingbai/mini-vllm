@@ -51065,3 +51065,29 @@ accepted，所以它仍未读；②`errata`（`121236`、`122003`、`173004-r2`�
 (0:03:58)**，与施工树上的 496 / 238.06s 同条数、同量级、无新增红。发布中间态会红在面向存档的用例上
 （`no_gate.json` 引用的 ledger 行还没写 → A6/A7；ledger 1378 行而看板/登记表还是 1377 → A22 与三个 registry
 字节一致性用例），那些是投影还没重建，不是本轮改动。`pytest.json` 记 496 / 基线 485。
+
+## 7.548 Cycle 142426 (tooling): 先量锚，再写规则
+**结果：timeout，无施工、无门禁。** 起跑 14:24:26，T+6 = 14:30:24；到点那一刻「这条规则该拿哪个字段当锚」还没定，
+于是按时间盒停手，`failure_reasons: ["construction_timeout"]`，分支保留。
+
+**为什么停。** 本轮开的是 140306 两条车道点名的跟进项：`tl_proposal_id` 在 **436 个
+`gates/*/no_gate.json`** 里出现，其中 **3 个**（`232002-r4`、`233311`、`234002-r2`）写着
+`scheduler-stats-counters`，而它们自己的 `approved_proposal` 分别是
+`cpu-kv-budget-cgroup-headroom` / `platform-env-resolution` / `usage-accounting`——一个真正的矛盾，且**没有任何臂
+读这个种群**。写规则前先量锚，量出来的结果把事情变了：
+
+| 锚 | 可绑定 | 判红 | 其中真错 | 备注 |
+| --- | --- | --- | --- | --- |
+| `approved_proposal` | 427 / 436 | 10 | 3 | 7 条是**车道名**（`lane8`/`lane7`/`lane1`），不是提案 id |
+| `proposals.approved` | 216 / 436 | 7 | **0** | 就是那 7 条车道名，三个真错一个都没抓到 |
+
+也就是说：拿 `approved_proposal` 当锚，规则十次里错七次；拿 `proposals.approved` 当锚，可绑定数腰斩、真错全漏。
+**两个字段都不是契约**。到这里只剩一条诚实的选择：不写。前四轮（§7.543–§7.547）每次都先量再写，这次量完发现
+该问的问题不是「有没有缺陷」，而是「哪个字段在说『这轮批准了什么』」——这个问题值得下一轮整轮，不值得在时间盒
+里猜一个。
+
+**留给下一轮的东西。** ①三个已知错的 artifacts 有名单；②两套锚的绑定率与假阳/假阴矩阵在上表；③还没查的第三个
+候选锚：`gates/<run>/proposals.json` 自己的 filing 记录（`propsal-decision-binding` 臂读的是
+`proposals_decision.json`，不是 `no_gate.json`），以及 `proposals` 为 dict 时 `filed` 列表里能不能唯一定位
+被批的那个 id。谁先回答「批准了什么由哪个字段承载」，谁就能一次写完这条规则，而不是第五次写一个先大赦噪声的
+检查器。
