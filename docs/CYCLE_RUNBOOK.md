@@ -51178,3 +51178,24 @@ prose 字段天生没有形状，所以加了唯一的守卫：**只有 id 形�
 **计数。** 529 passed / 0 failed（基线 523，+6），`check_evidence` ERRORS: 0，`check_release_state --ref HEAD`
 problems: []。施工 `e0ad5eab` 于 15:13:35（起 15:13:03，T+6 15:19:03，盒内），修正 `008e83ed`（id 形状守卫）。
 
+## 7.552 Cycle 153702 (tooling): 量了才不用判——197 个「没写凭据」的不是缺陷
+
+前两轮（§7.550、§7.551）都把同一个洞按名字留了下来：「195 个 artifact 的决定文件指名了 approved id，四个凭据字段全空」。
+两次都说这是「要不要大赦」的问题而不是规则问题。这一轮把它量完，答案把问题本身改写了：
+
+- 不是 195，是 **197**；
+- 不是早期 era：从 `000053` 一直到 `235003` 都分布着；
+- 每一个都带 `cycle`、`pytest.json` 和 reason——现代形状；
+- 它们的 `approved_proposal` 是**描述改动的句子**（"a frozen dashboard's accuracy cell must be the row it froze"），不是提案名。
+
+所以这不是「忘了写凭据」的行，而是**一个没有凭据槽位的 schema**。在这种 schema 上写「必须带凭据」的规则，
+会把 197 条格式完好的行判成缺陷——正是 §7.548 那条教训的第二次兑现：**先量锚，再写规则；量完发现不该写，也是结论。**
+
+于是本轮交付的是最小的一轮：函数的 docstring 记下这份普查与结论，加两条钉住它的用例——一条证明无凭据 schema 被跳过
+而不是被审判，一条把 197 这个数字钉死，防止后来者悄悄开始审判「缺席」。**这是有意的**:另一个选项是为了填时间盒
+发明一条规则，而这一整个系列的意义就是测量先于规则。
+
+**计数。** 531 passed / 0 failed（基线 529，+2），`check_evidence` ERRORS: 0，`check_release_state --ref HEAD`
+problems: []。施工 `dffca69b` 于 15:39:19（起 15:37:02，T+6 15:43:02，盒内）。按名字留下：`200739` 把
+`SIGNED:<proposal>` 存在 `gate.json` 的 `tl_approval` 里，仍然没有被读——signoff 不是 approval id，绑它是另一个变量。
+
