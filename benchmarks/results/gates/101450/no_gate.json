@@ -1,103 +1,104 @@
 {
-  "cycle": "101450",
-  "run_id": "101450",
-  "kind": "no_gate",
-  "branch": "bench-dev-improved-101450-agent1",
-  "base_sha": "32b1c6cfc49ef234efa29d1dddca051d66653c1c",
-  "approved_proposal": "none -- no APPROVED: was issued; the single landable candidate was refuted as an unproducible premise by the red lane and the perf lane found no admissible build above the bar",
-  "decision": "rejected",
-  "passed": false,
-  "perf_index": 1.0,
-  "b8_basis": "not re-measured this cycle. No engine file, no gate file and no golden case changed, so there is nothing to time; the last frozen decode_b8 remains the only honest figure.",
-  "one_variable": "none: no construction happened, so no variable was moved",
-  "reason": "timeout (construction_timeout): all eight read-only lanes filed inside the window. The only landable item was benchmarks/make_trend.py:219, where a present-but-null created_at raises TypeError and aborts the report render. a1spec reproduced it and priced the fix at one line; a3risk proved it byte-neutral on all 1366 rows (0-byte diff, sha256 df51611e...); a2test measured a red-first test (1 failed before, 1 passed after) and found no existing coverage. a8red then refuted the premise: no writer can emit null (record_ledger.py:951 stamps unconditionally, ledger_integrity.py:45-47 requires only run_id, 1366/1366 rows are strings), and the repo's own model of a hand-made row omits the key, which renders fine -- so the fix guards a state this repo cannot produce, and its honest form also needs A306 upgraded from a no-op WARN, i.e. an edit to scripts/check_evidence.py, the checker whose PASS judges this cycle. a5alt filed a second and more reachable item after the box had closed: scripts/ledger_integrity.py:37 catches only OSError, so a row truncated mid-multibyte-character escapes as a bare UnicodeDecodeError with no path instead of LedgerIntegrityError (reproduced on a real row: bad-JSON truncation gives a 998-byte report, mid-CJK truncation gives 0 bytes). a4perf closed the perf route: the best off-hazard bit-exact build is 1.0278 and the nearest 1.0292 costs +2.4 GiB, both under the 1.03 bar with a 1.0423 MDE. The construction box expired with the worktree at base_sha and nothing edited.",
-  "changed_files": [
-    "benchmarks/ledger/101450.json",
-    "benchmarks/results/gates/101450/no_gate.json",
-    "benchmarks/results/gates/101450/proposals.json",
-    "benchmarks/results/gates/101450/proposals_decision.json",
-    "benchmarks/results/gates/101450/pytest.json"
+ "cycle": "101450",
+ "run_id": "101450",
+ "kind": "no_gate",
+ "branch": "bench-dev-improved-101450-agent1",
+ "base_sha": "32b1c6cfc49ef234efa29d1dddca051d66653c1c",
+ "approved_proposal": "none -- no APPROVED: was issued; the single landable candidate was refuted as an unproducible premise by the red lane and the perf lane found no admissible build above the bar",
+ "decision": "rejected",
+ "passed": false,
+ "perf_index": 1.0,
+ "b8_basis": "not re-measured this cycle. No engine file, no gate file and no golden case changed, so there is nothing to time; the last frozen decode_b8 remains the only honest figure.",
+ "one_variable": "none: no construction happened, so no variable was moved",
+ "reason": "timeout (construction_timeout): all eight read-only lanes filed inside the window. The only landable item was benchmarks/make_trend.py:219, where a present-but-null created_at raises TypeError and aborts the report render. a1spec reproduced it and priced the fix at one line; a3risk proved it byte-neutral on all 1366 rows (0-byte diff, sha256 df51611e...); a2test measured a red-first test (1 failed before, 1 passed after) and found no existing coverage. a8red then refuted the premise: no writer can emit null (record_ledger.py:951 stamps unconditionally, ledger_integrity.py:45-47 requires only run_id, 1366/1366 rows are strings), and the repo's own model of a hand-made row omits the key, which renders fine -- so the fix guards a state this repo cannot produce, and its honest form also needs A306 upgraded from a no-op WARN, i.e. an edit to scripts/check_evidence.py, the checker whose PASS judges this cycle. a5alt filed a second and more reachable item after the box had closed: scripts/ledger_integrity.py:37 catches only OSError, so a row truncated mid-multibyte-character escapes as a bare UnicodeDecodeError with no path instead of LedgerIntegrityError (reproduced on a real row: bad-JSON truncation gives a 998-byte report, mid-CJK truncation gives 0 bytes). a4perf closed the perf route: the best off-hazard bit-exact build is 1.0278 and the nearest 1.0292 costs +2.4 GiB, both under the 1.03 bar with a 1.0423 MDE. The construction box expired with the worktree at base_sha and nothing edited.",
+ "changed_files": [
+  "benchmarks/ledger/101450.json",
+  "benchmarks/results/gates/101450/no_gate.json",
+  "benchmarks/results/gates/101450/proposals.json",
+  "benchmarks/results/gates/101450/proposals_decision.json",
+  "benchmarks/results/gates/101450/pytest.json",
+  "docs/CYCLE_RUNBOOK.md"
+ ],
+ "timed_path_untouched": true,
+ "timed_path_proof": [
+  "git diff --stat 32b1c6cf -- mini_vllm/ prints nothing: no source file changed this cycle",
+  "git diff --stat 32b1c6cf -- benchmarks/bench_gate.py scripts/run_gate.py benchmarks/golden/ prints nothing: harness, thresholds and golden data untouched",
+  "git diff --stat 32b1c6cf -- scripts/ prints nothing: the A306 upgrade is carried, not landed"
+ ],
+ "defect_provenance": [],
+ "correctness_evidence": "no correctness-relevant change: no file under mini_vllm/ was edited and no test was added. The trend-family suites that would consume the filed patch ran green (36 passed in 1.84s) -- see pytest.json, which is the artifact named by test_suite.",
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/101450/pytest.json",
+  "command": "python -m pytest -q -p no:cacheprovider tests/test_bench_trend_x_is_row_index.py tests/test_bench_trend_throughput_key.py tests/test_trend_canonical_accepted.py tests/test_gate_tooling.py tests/test_ledger_integrity.py tests/test_chain_note_count.py",
+  "passed": 36,
+  "failed": 0,
+  "errors": 0,
+  "skipped": 0,
+  "baseline": 36
+ },
+ "main_touched": false,
+ "failure_reasons": [
+  "construction_timeout"
+ ],
+ "proposals": {
+  "approved": null,
+  "filed": [
+   "a1spec",
+   "a2test",
+   "a3risk",
+   "a4perf",
+   "a5alt",
+   "a6comply",
+   "a7frozen",
+   "a8red"
   ],
-  "timed_path_untouched": true,
-  "timed_path_proof": [
-    "git diff --stat 32b1c6cf -- mini_vllm/ prints nothing: no source file changed this cycle",
-    "git diff --stat 32b1c6cf -- benchmarks/bench_gate.py scripts/run_gate.py benchmarks/golden/ prints nothing: harness, thresholds and golden data untouched",
-    "git diff --stat 32b1c6cf -- scripts/ prints nothing: the A306 upgrade is carried, not landed"
-  ],
-  "defect_provenance": [],
-  "correctness_evidence": "no correctness-relevant change: no file under mini_vllm/ was edited and no test was added. The trend-family suites that would consume the filed patch ran green (36 passed in 1.84s) -- see pytest.json, which is the artifact named by test_suite.",
-  "test_suite": {
-    "artifact": "benchmarks/results/gates/101450/pytest.json",
-    "command": "python -m pytest -q -p no:cacheprovider tests/test_bench_trend_x_is_row_index.py tests/test_bench_trend_throughput_key.py tests/test_trend_canonical_accepted.py tests/test_gate_tooling.py tests/test_ledger_integrity.py tests/test_chain_note_count.py",
-    "passed": 36,
-    "failed": 0,
-    "errors": 0,
-    "skipped": 0,
-    "baseline": 36
+  "record": "benchmarks/results/gates/101450/proposals_decision.json",
+  "lane_count": 8
+ },
+ "deferred_findings": [
+  {
+   "id": "ledger-integrity-unicode",
+   "finding": "scripts/ledger_integrity.py:37 wraps only read_text's OSError, so bytes that are not valid UTF-8 escape the module's documented LedgerIntegrityError as a bare UnicodeDecodeError, and the message carries no path; scripts/check_release_state.py:171 has the same hole (except (json.JSONDecodeError, OSError), read_text() without encoding).",
+   "evidence": "/tmp/a5alt: one real ledger row truncated at 700 B (ASCII, bad JSON) -> LedgerIntegrityError with a 998-byte check_release_state report; the same row truncated at 1016 B mid-CJK -> UnicodeDecodeError, 0 bytes of stdout. Rows are non-ASCII in practice (001002.json carries Chinese).",
+   "blocker": "filed after the T+6 construction box closed; the reader every other tool depends on is not a four-minute change",
+   "next": "except (OSError, UnicodeDecodeError) in _check; read_text(encoding='utf-8') and the same tuple in check_release_state.load; a test asserting BOTH truncations raise LedgerIntegrityError (fails on base with UnicodeDecodeError)"
   },
-  "main_touched": false,
-  "failure_reasons": [
-    "construction_timeout"
-  ],
-  "proposals": {
-    "approved": null,
-    "filed": [
-      "a1spec",
-      "a2test",
-      "a3risk",
-      "a4perf",
-      "a5alt",
-      "a6comply",
-      "a7frozen",
-      "a8red"
-    ],
-    "record": "benchmarks/results/gates/101450/proposals_decision.json",
-    "lane_count": 8
+  {
+   "id": "make-trend-null-created-at",
+   "finding": "benchmarks/make_trend.py:219 subscripts the raw created_at, so a present-but-null value aborts the whole report with TypeError; it is the only created_at read in the file that trusts the value to be a string (:34 sorts on `or \"\"`, :182 renders str(... or '')) and the only unguarded read of the field among all its sibling readers (make_dashboard.py:221, gate_registry.py:189, check_evidence.py:31093).",
+   "evidence": "a1spec /tmp/a1spec/repro.py: null row -> TypeError at :219, exit 1, two 71-byte empty SVGs, no PERF_TREND.md; absent-key control renders '| 1 | `999999` |  | rejected | ...'; patched null render is cmp-IDENTICAL to the absent-key control. a3risk: before/after on 1366 rows, 0-byte diff, sha256 df51611e3517fb0860b87202c66a67ac5f0ac1a95e19ec1420da4666d6677957, both SVGs identical, so prelease_publish's byte gate (:371-376) is untouched.",
+   "blocker": "unproducible by every writer (record_ledger.py:951 unconditional strftime; ledger_integrity.py:45-47 validates run_id only; 1366/1366 rows strings); the repo's hand-made-row model omits the key instead of nulling it (tests/test_record_ledger_pin_hint.py:260-268)",
+   "next": "land exactly as specified with the A306 present-but-null WARN->ERROR upgrade in the same round, so the blank cell is loud rather than silent; test file tests/test_bench_trend_null_created_at.py asserting cells[3]=='' AND cells[2] naming the run_id"
   },
-  "deferred_findings": [
-    {
-      "id": "ledger-integrity-unicode",
-      "finding": "scripts/ledger_integrity.py:37 wraps only read_text's OSError, so bytes that are not valid UTF-8 escape the module's documented LedgerIntegrityError as a bare UnicodeDecodeError, and the message carries no path; scripts/check_release_state.py:171 has the same hole (except (json.JSONDecodeError, OSError), read_text() without encoding).",
-      "evidence": "/tmp/a5alt: one real ledger row truncated at 700 B (ASCII, bad JSON) -> LedgerIntegrityError with a 998-byte check_release_state report; the same row truncated at 1016 B mid-CJK -> UnicodeDecodeError, 0 bytes of stdout. Rows are non-ASCII in practice (001002.json carries Chinese).",
-      "blocker": "filed after the T+6 construction box closed; the reader every other tool depends on is not a four-minute change",
-      "next": "except (OSError, UnicodeDecodeError) in _check; read_text(encoding='utf-8') and the same tuple in check_release_state.load; a test asserting BOTH truncations raise LedgerIntegrityError (fails on base with UnicodeDecodeError)"
-    },
-    {
-      "id": "make-trend-null-created-at",
-      "finding": "benchmarks/make_trend.py:219 subscripts the raw created_at, so a present-but-null value aborts the whole report with TypeError; it is the only created_at read in the file that trusts the value to be a string (:34 sorts on `or \"\"`, :182 renders str(... or '')) and the only unguarded read of the field among all its sibling readers (make_dashboard.py:221, gate_registry.py:189, check_evidence.py:31093).",
-      "evidence": "a1spec /tmp/a1spec/repro.py: null row -> TypeError at :219, exit 1, two 71-byte empty SVGs, no PERF_TREND.md; absent-key control renders '| 1 | `999999` |  | rejected | ...'; patched null render is cmp-IDENTICAL to the absent-key control. a3risk: before/after on 1366 rows, 0-byte diff, sha256 df51611e3517fb0860b87202c66a67ac5f0ac1a95e19ec1420da4666d6677957, both SVGs identical, so prelease_publish's byte gate (:371-376) is untouched.",
-      "blocker": "unproducible by every writer (record_ledger.py:951 unconditional strftime; ledger_integrity.py:45-47 validates run_id only; 1366/1366 rows strings); the repo's hand-made-row model omits the key instead of nulling it (tests/test_record_ledger_pin_hint.py:260-268)",
-      "next": "land exactly as specified with the A306 present-but-null WARN->ERROR upgrade in the same round, so the blank cell is loud rather than silent; test file tests/test_bench_trend_null_created_at.py asserting cells[3]=='' AND cells[2] naming the run_id"
-    },
-    {
-      "id": "A306-present-but-null",
-      "finding": "A306-ledger-timestamp fires only on a present-but-non-offset stamp (check_evidence.py:20550-20553); a null or absent created_at is continue'd or passed silently, and only ERROR reaches the exit code, so the timestamp gap A23 blindly reproduces is invisible to the gate.",
-      "blocker": "edits scripts/check_evidence.py, the checker whose PASS judges the same cycle",
-      "next": "its own round, with a fixture row that has created_at:null and an assertion on the ERROR level, not on the message text"
-    },
-    {
-      "id": "807d44dd-rows-aware-panels",
-      "finding": "rows-aware panel table (170725, 807d44dd) measures r_b8 1.0285 / index ~1.0278, bit-exact, pure view, no extra memory -- the best off-hazard build in the archive.",
-      "blocker": "0.22 pp under the bar and inside the A/A null band (19 draws up to 1.0316); the mechanism is CLOSED_DOORS #3/#5/#6",
-      "next": "only worth a gate if stacked with a second few-ms item; a lone 1.0278 draw needs P(pass)~0.4 at a 1.0423 MDE"
-    },
-    {
-      "id": "095547-branch-reachability",
-      "finding": "095547's published.final_head c85a8b9b is reached only by refs/heads/bench-dev-improved-095547-agent1 and origin/bench-dev-improved-095547-agent1; the frozen refs_containing list will never warn, and A313 checks the row's branch still exists.",
-      "blocker": "not a defect, an obligation: deleting that branch flips A314 to ERROR",
-      "next": "keep the branch; room to record the coupling in the runbook"
-    }
-  ],
-  "note": "timebox round: eight independent read-only lanes. The two best items -- a5alt's non-UTF-8 reader crash (reachable) and make_trend.py:219's null created_at (reproduced, byte-neutral, but unproducible) -- are carried with red-first tests; the perf route is closed on ceiling. All artefacts live under benchmarks/results/gates/101450/; nothing was stashed, reset or gated.",
-  "regenerated_artifacts_by_publish": [
-    "benchmarks/results/GATE_REGISTRY.md",
-    "benchmarks/results/PERF_TREND.md",
-    "benchmarks/results/dashboard/dashboard.json",
-    "benchmarks/results/dashboard/index.html",
-    "benchmarks/results/dashboard/ledger-index.json",
-    "benchmarks/results/dashboard/live-cycles-data.js",
-    "benchmarks/results/dashboard/live.html",
-    "benchmarks/results/figs/perf_trend.svg",
-    "benchmarks/results/gate_registry.json"
-  ]
+  {
+   "id": "A306-present-but-null",
+   "finding": "A306-ledger-timestamp fires only on a present-but-non-offset stamp (check_evidence.py:20550-20553); a null or absent created_at is continue'd or passed silently, and only ERROR reaches the exit code, so the timestamp gap A23 blindly reproduces is invisible to the gate.",
+   "blocker": "edits scripts/check_evidence.py, the checker whose PASS judges the same cycle",
+   "next": "its own round, with a fixture row that has created_at:null and an assertion on the ERROR level, not on the message text"
+  },
+  {
+   "id": "807d44dd-rows-aware-panels",
+   "finding": "rows-aware panel table (170725, 807d44dd) measures r_b8 1.0285 / index ~1.0278, bit-exact, pure view, no extra memory -- the best off-hazard build in the archive.",
+   "blocker": "0.22 pp under the bar and inside the A/A null band (19 draws up to 1.0316); the mechanism is CLOSED_DOORS #3/#5/#6",
+   "next": "only worth a gate if stacked with a second few-ms item; a lone 1.0278 draw needs P(pass)~0.4 at a 1.0423 MDE"
+  },
+  {
+   "id": "095547-branch-reachability",
+   "finding": "095547's published.final_head c85a8b9b is reached only by refs/heads/bench-dev-improved-095547-agent1 and origin/bench-dev-improved-095547-agent1; the frozen refs_containing list will never warn, and A313 checks the row's branch still exists.",
+   "blocker": "not a defect, an obligation: deleting that branch flips A314 to ERROR",
+   "next": "keep the branch; room to record the coupling in the runbook"
+  }
+ ],
+ "note": "timebox round: eight independent read-only lanes. The two best items -- a5alt's non-UTF-8 reader crash (reachable) and make_trend.py:219's null created_at (reproduced, byte-neutral, but unproducible) -- are carried with red-first tests; the perf route is closed on ceiling. All artefacts live under benchmarks/results/gates/101450/; nothing was stashed, reset or gated.",
+ "regenerated_artifacts_by_publish": [
+  "benchmarks/results/GATE_REGISTRY.md",
+  "benchmarks/results/PERF_TREND.md",
+  "benchmarks/results/dashboard/dashboard.json",
+  "benchmarks/results/dashboard/index.html",
+  "benchmarks/results/dashboard/ledger-index.json",
+  "benchmarks/results/dashboard/live-cycles-data.js",
+  "benchmarks/results/dashboard/live.html",
+  "benchmarks/results/figs/perf_trend.svg",
+  "benchmarks/results/gate_registry.json"
+ ]
 }
