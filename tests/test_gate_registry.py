@@ -146,6 +146,18 @@ MEASURED_UNSTABLE = (
     # suite has already run, so a cycle that lands a G4=false row reds the next
     # cycle's suite.  cycle 000158's second full-suite pass surfaced it.
     "225740",
+    # 075232: the deliberate A/A calibration draw of cycle 075232, taken on the
+    # quietest gate *start* in the archive (provenance.env_start 0.705, 1m
+    # loadavg 0.68).  perf_index 1.0099 on a tree with no code change, 12/12
+    # exact, and the 12-cell CV veto still fired -- decode_b1 candidate
+    # primary_tok_s cv 0.0866 over 0.08 -- with rounds
+    # 0.9986/0.9797/0.9832/0.9986 (median 0.9910) not consistent.  It is a
+    # member for the usual reason (a gate that ran and failed the consistency
+    # rule, so G4 is false for a measured reason) and it is the draw that
+    # retired the load-meter reading of the veto: comparison.loadavg is written
+    # at run_gate.py:738 after the last round with both engines resident, and
+    # the gate's own workers drive 1m loadavg from 3 to 10.9 inside the window.
+    "075232",
 )
 
 
