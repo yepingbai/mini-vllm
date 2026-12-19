@@ -1386,6 +1386,57 @@ def _gate_document_cycle_unbound(root) -> list[str]:
     return bad
 
 
+def _accuracy_case_list_unbound(root) -> list[str]:
+    """The cases a block enumerates must be the sweep it reports.
+
+    An accuracy block that records its cases carries the whole sweep twice: once
+    as a list of per-case results and once as the tally and verdict summarising
+    them.  Nothing read the list against the summary.  A block reporting ``total:
+    12`` while enumerating three cases reports a sweep it does not show, and a
+    block that passes while one of its own listed cases says ``exact: false``
+    contradicts itself inside one document -- the verdict is the conjunction of
+    the entries it carries, so the list is the evidence for the verdict, not a
+    decoration beside it.
+
+    Measured: 86 documents enumerate their cases, every list has exactly ``total``
+    entries (1032 case results), and no listed case contradicts the pass the block
+    reports.
+
+    Not judged: a block that enumerates no cases (the field is younger than most
+    of the archive), a block without a numeric ``total``, and a case entry that is
+    not a mapping or states no boolean ``exact`` -- absence is not a mismatch.
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    for document in sorted(gates.rglob("*.json")):
+        try:
+            record = load(document)
+        except (OSError, ValueError):
+            continue
+        if not isinstance(record, dict):
+            continue
+        block = record.get("accuracy")
+        if not isinstance(block, dict):
+            continue
+        cases = block.get("cases")
+        if not isinstance(cases, list):
+            continue
+        label = document.relative_to(Path(root)).as_posix()
+        total = block.get("total")
+        if not isinstance(total, bool) and isinstance(total, (int, float)):
+            if len(cases) != int(total):
+                bad.append(f"{label}: accuracy enumerates {len(cases)} cases but "
+                           f"reports total={total:g}")
+        if block.get("passed") is True:
+            for entry in cases:
+                if not isinstance(entry, dict):
+                    continue
+                if entry.get("exact") is False:
+                    bad.append(f"{label}: accuracy passes while its own case "
+                               f"{entry.get('id', '?')!r} reports exact=false")
+    return bad
+
+
 def _approval_agreement_unbound(root) -> list[str]:
     """A verdict and the decision it executes must record the same approval.
 
@@ -2502,6 +2553,7 @@ def main() -> int:
     bad_row_identity = _row_run_id_names_its_file_unbound(root)
     bad_pass_agreement = _accuracy_pass_token_agreement_unbound(root)
     bad_document_cycle = _gate_document_cycle_unbound(root)
+    bad_case_list = _accuracy_case_list_unbound(root)
 
     summary = (load(root / "benchmarks/results/dashboard/dashboard.json").get("summary") or {})
     printed = summary.get("accepted")
@@ -2587,6 +2639,8 @@ def main() -> int:
                                   + "; ".join(bad_pass_agreement)),
         (not bad_document_cycle, "a document under a run directory names a "
                                   "different run: " + "; ".join(bad_document_cycle)),
+        (not bad_case_list, "an accuracy block's cases do not add up to the "
+                             "sweep it reports: " + "; ".join(bad_case_list)),
         (not bad_proposal_ids, "a proposal file repeats an id: "
                                + "; ".join(bad_proposal_ids)),
         (not bad_scope, "a round changed less than the scope it was approved for: "
