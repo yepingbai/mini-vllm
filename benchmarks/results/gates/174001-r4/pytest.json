@@ -1,0 +1,16 @@
+{
+  "cycle": "174001-r4",
+  "command": "python -m pytest -q $(cat /tmp/scope174001.txt)",
+  "passed": 622,
+  "failed": 0,
+  "errors": 0,
+  "skipped": 0,
+  "baseline": 609,
+  "raw": "622 passed",
+  "new_tests_count": 13,
+  "new_tests": [
+    "tests/test_check_release_state_artifact_identifier.py"
+  ],
+  "scope_note": "173001-r4's 45-file scope plus tests/test_check_release_state_artifact_identifier.py (46 files). tests/test_check_evidence_ledger.py stays out (~741 s).",
+  "baseline_note": "622 - 13 new cases = 609, which is 173001-r4's post-publish 609; no case was deleted or skipped."
+}
