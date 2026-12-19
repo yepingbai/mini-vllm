@@ -7,7 +7,7 @@
 
 - 最近 accepted：`033005`，perf_index **1.100**
 - 累计 accepted 倍数（几何链乘，非端到端）：**2.837×**——11 版逐轮同轮 ABBA 比值连乘，非端到端 A/B；端点实测 2.01×（95% CI 1.90–2.11，gates/204001）
-- accepted / 总轮次：**11 / 1397**
+- accepted / 总轮次：**11 / 1398**
 - 最新 B1：**15.94 tok/s**；B8：**78.76 tok/s**；prefill512 TTFT：**902 ms**（最后一条 accepted：`033005` · 2026-12-03）
 
 ## perf_index 曲线
@@ -1494,6 +1494,7 @@ TL 批的是 `lane7-030321-row-dependent-decode-panel-count`：把 `mini_vllm/la
 | 1395 | `180532` | 2026-12-19T18:06:19 | rejected | 1.000 | — → — | — → — | — → — | None/None | tooling, zero tok/s. A round records the branch it built on and no arm asked whose branch it is; the round binds the recorded branch to the run whose directory holds it. |
 | 1396 | `181245-r2` | 2026-12-19T18:13:34 | rejected | 1.000 | — → — | — → — | — → — | None/None | tooling, zero tok/s. An artifact quotes the suite it cites and the numbers were never read back; the round compares the four counts with the pytest.json the artifact itself names. |
 | 1397 | `182001-r4` | 2026-12-19T18:21:12 | rejected | 1.000 | — → — | — → — | — → — | None/None | tooling, zero tok/s. The identifier binding read only the gate artifact; the suite and both proposal files stamp the same key and were unread, so a record copied into a neighbour's directory could still answer as that neighbour. |
+| 1398 | `183229` | 2026-12-19T18:33:17 | rejected | 1.000 | — → — | — → — | — → — | None/None | tooling, zero tok/s. A decision names the proposals it approved and rejected and its own proposals file lists what was proposed; no arm read the two together, so an approval no lane ever proposed would have stood unread. |
 
 ## 读图规则
 
