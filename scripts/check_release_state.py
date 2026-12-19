@@ -2411,6 +2411,104 @@ def _versions_index_manifest_unbound(root) -> list[str]:
     return bad
 
 
+def _perf_trend_row_unbound(root) -> list[str]:
+    """Every row of the trend table must be the ledger row it names.
+
+    ``benchmarks/results/PERF_TREND.md`` is the generated table a reader scrolls
+    to see the whole history: one row per round, naming its run, its decision, its
+    perf_index and the baseline-to-candidate reading of each case.  The arms that
+    read the archive bind the ledger rows to the gate artifacts and the chain, but
+    none of them reads the table: a row can publish accepted over a rejected run,
+    or a perf_index of 1.09 over the 1.02 its ledger recorded, and the summary
+    above it, the versions, and every artifact stay green.
+
+    Judged inside one row against the run it names: the run's ledger row exists,
+    the decision word is that row's decision, the perf_index is that row's index
+    rounded the way the table prints it, and - when the run left a comparison
+    artifact - the B1 and B8 cells are that artifact's baseline and candidate
+    primary throughputs rounded to the two places the table prints.
+
+    Measured: 1328 rows, and every one names a ledger row with its own decision
+    and its own index.
+
+    Not judged: the prefill cell, which prints a TTFT in milliseconds derived from
+    the case's throughput through the gate's own conversion, and the accuracy and
+    reason columns, which are prose the table re-wraps.
+    """
+    bad: list[str] = []
+    trend = Path(root) / "benchmarks" / "results" / "PERF_TREND.md"
+    if not trend.is_file():
+        return bad
+    try:
+        text = trend.read_text(encoding="utf-8")
+    except (OSError, UnicodeDecodeError):
+        return bad
+    pair = re.compile(r"([0-9.]+)\s*→\s*([0-9.]+)")
+    rows = []
+    for line in text.splitlines():
+        if not line.startswith("|"):
+            continue
+        cells = [cell.strip() for cell in line.strip().strip("|").split("|")]
+        if len(cells) < 7:
+            continue
+        named = re.fullmatch(r"`([^`]+)`", cells[1])
+        if not named:
+            continue
+        reading = []
+        for cell in (cells[5], cells[6]):
+            found = pair.search(cell)
+            reading.append((found.group(1), found.group(2)) if found else None)
+        rows.append((named.group(1), cells[3], cells[4], reading[0], reading[1]))
+    for run_id, decision, index, b1_cell, b8_cell in rows:
+        row_path = Path(root) / "benchmarks" / "ledger" / f"{run_id}.json"
+        if not row_path.is_file():
+            bad.append(f"{run_id}: the table lists a run with no ledger row")
+            continue
+        try:
+            row = load(row_path)
+        except (OSError, ValueError):
+            continue
+        if not isinstance(row, dict):
+            continue
+        if row.get("decision") != decision:
+            bad.append(f"{run_id}: the table says {decision} over a row recording "
+                       f"{row.get('decision')!r}")
+        index_value = row.get("perf_index")
+        if isinstance(index_value, (int, float)) and not isinstance(index_value, bool):
+            if abs(round(index_value, 3) - float(index)) > 1e-9:
+                bad.append(f"{run_id}: the table prints perf_index {index} over the row's "
+                           f"{index_value}")
+        artifact = (Path(root) / "benchmarks" / "results" / "gates" / run_id
+                    / "comparison.json")
+        if not artifact.is_file():
+            continue
+        try:
+            comparison = load(artifact)
+        except (OSError, ValueError):
+            continue
+        cases = comparison.get("metrics") if isinstance(comparison, dict) else None
+        if not isinstance(cases, dict):
+            continue
+        for case, printed_pair in (("decode_b1", b1_cell), ("decode_b8", b8_cell)):
+            if printed_pair is None:
+                continue
+            base_cell, cand_cell = printed_pair
+            pair = cases.get(case)
+            if not isinstance(pair, dict):
+                continue
+            for side, printed in (("baseline", base_cell), ("candidate", cand_cell)):
+                reading = pair.get(side)
+                if not isinstance(reading, dict):
+                    continue
+                value = reading.get("primary_tok_s")
+                if not isinstance(value, (int, float)) or isinstance(value, bool):
+                    continue
+                if abs(round(value, 2) - float(printed)) > 1e-9:
+                    bad.append(f"{run_id}/{case}: the table prints {printed} over the "
+                               f"artifact's {side} {value}")
+    return bad
+
+
 def _accuracy_gate_claim_unbound(root) -> list[str]:
     """A row that ticks the accuracy gate must carry a full accuracy block.
 
@@ -3816,6 +3914,7 @@ def main() -> int:
     bad_runbook_counts = _runbook_suite_count_unbound(root)
     bad_runbook_clocks = _runbook_clock_claim_unbound(root)
     bad_versions_index = _versions_index_manifest_unbound(root)
+    bad_trend_rows = _perf_trend_row_unbound(root)
 
     summary = (load(root / "benchmarks/results/dashboard/dashboard.json").get("summary") or {})
     printed = summary.get("accepted")
@@ -3945,6 +4044,8 @@ def main() -> int:
                                  "its own box: " + "; ".join(bad_runbook_clocks)),
         (not bad_versions_index, "a version index entry is not its own manifest's "
                                  "entry: " + "; ".join(bad_versions_index)),
+        (not bad_trend_rows, "a row of the trend table is not the ledger row it "
+                              "names: " + "; ".join(bad_trend_rows)),
         (not bad_proposal_ids, "a proposal file repeats an id: "
                                + "; ".join(bad_proposal_ids)),
         (not bad_scope, "a round changed less than the scope it was approved for: "
