@@ -51966,3 +51966,24 @@ decision 记下 TL 批了什么，判决把它抄成「我是按这个授权跑�
 
 **计数。** 939 passed / 0 failed（基线 924，+15），`check_evidence` ERRORS: 0，
 `check_release_state --ref HEAD` problems: []。施工 `ed1c2984` 于 22:29:40（起 22:28:59，T+6 22:34:59，盒内）。
+
+## 7.586 Cycle 224138 (tooling): 一行把这一轮归成什么类，必须和它的 artifact 一致
+
+ledger 行是**看板、趋势线、报告**读的东西；artifact 是**门禁读者**读的东西。两边都写着「这一轮跑没跑门」，
+这两个说法从来没有被摆在一起看过。一行把一次**过了门禁的轮次**记成 `no_gate`，在所有读行的视图里
+它就是一轮工具轮（不进版本、不进趋势的 perf 段），而 artifact 自己读起来还是一次门禁——
+**两份文件各自都没有毛病，错的是它们不一致**。
+
+**判一条。** 1272 个轮次在行侧写下了这两个角色之一、并且目录里就有那个形状的 artifact，
+**每一行都写着它 artifact 的那个类**。档案今天与规则一致。
+
+不判：65 行用**另一套词汇**（`gate_comparison`——那批轮次归档的是 `comparison.json`/`accuracy.json`/`raw.json`）、
+33 行没写 kind、kind 不是字符串的、以及没有 ledger 行的轮次。这个档案已经不再使用的词，不是对门禁的主张。
+
+**反例记录。** 否掉两个同样测过的变体：要求行的 kind 必须指向目录里**真实存在**的同名 artifact
+（1337 行写下 kind、**65** 行写 `gate_comparison`，而那批轮次归档的是另一套文件名——规则只会判 65 轮
+「没有用现在的命名习惯」）、要求行与 artifact 的 `decision` 用词一致（1325 对里 **54** 对不一致：
+artifact 写 `rejected`、行写 `timeout` 或 `inconclusive`——行记的是这一轮怎么结束的，artifact 记的是合入判决）。
+
+**计数。** 954 passed / 0 failed（基线 939，+15），`check_evidence` ERRORS: 0，
+`check_release_state --ref HEAD` problems: []。施工 `ddd54ce0` 于 22:42:31（起 22:41:38，T+6 22:47:38，盒内）。
