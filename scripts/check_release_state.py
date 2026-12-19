@@ -1285,6 +1285,59 @@ def _accuracy_verdict_arithmetic_unbound(root) -> list[str]:
     return bad
 
 
+def _accuracy_pass_token_agreement_unbound(root) -> list[str]:
+    """A passing accuracy block must report full token agreement.
+
+    The block carries two statements of the same reading: the verdict the round
+    reached, and the fraction of generated tokens that matched the golden trace.
+    The gate admits a round only on twelve exact cases, so a pass IS unanimity --
+    the fraction is 1.0 by arithmetic, not by convention.  Nothing compared the
+    two.  A block saying ``passed: true`` beside an agreement below 1.0 reports a
+    pass the case tally it stands on cannot have produced, and the verdict, the
+    tally and the fraction can each be read on their own terms.
+
+    Measured: 257 accuracy blocks state ``passed: true``, and all 257 state the
+    agreement as the number 1.0 -- the archive is unanimous at construction time.
+    Arm the rule, then, to keep the next block from splitting the two.
+
+    Not judged: a block without a verdict (1725 predate the field), a block whose
+    verdict is not a boolean, and an agreement written as a string -- a spelling
+    is not a measurement.  The tolerance is the width of a float sum, not room
+    for a disagreement: every honest block states exactly 1.0.
+    """
+    bad: list[str] = []
+
+    def judge(block, label: str) -> None:
+        if not isinstance(block, dict):
+            return
+        if block.get("passed") is not True:
+            return
+        agreement = block.get("token_agreement")
+        if isinstance(agreement, bool) or not isinstance(agreement, (int, float)):
+            return
+        if abs(float(agreement) - 1.0) > 1e-9:
+            bad.append(f"{label}: accuracy says passed=true beside "
+                       f"token_agreement={agreement:g}, which is not the unanimity "
+                       f"a pass reports")
+
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    for artifact in sorted(list(gates.glob("*/no_gate.json")) + list(gates.glob("*/gate.json"))):
+        try:
+            record = load(artifact)
+        except (OSError, ValueError):
+            continue
+        if isinstance(record, dict):
+            judge(record.get("accuracy"), f"{artifact.parent.name}/{artifact.name}")
+    for path in sorted((Path(root) / "benchmarks" / "ledger").glob("*.json")):
+        try:
+            row = load(path)
+        except (OSError, ValueError):
+            continue
+        if isinstance(row, dict):
+            judge(row.get("accuracy"), f"{path.stem} ledger row")
+    return bad
+
+
 def _approval_agreement_unbound(root) -> list[str]:
     """A verdict and the decision it executes must record the same approval.
 
@@ -2399,6 +2452,7 @@ def main() -> int:
     bad_perf_agreement = _perf_index_row_agreement_unbound(root)
     bad_row_kind = _row_kind_agreement_unbound(root)
     bad_row_identity = _row_run_id_names_its_file_unbound(root)
+    bad_pass_agreement = _accuracy_pass_token_agreement_unbound(root)
 
     summary = (load(root / "benchmarks/results/dashboard/dashboard.json").get("summary") or {})
     printed = summary.get("accepted")
@@ -2479,6 +2533,9 @@ def main() -> int:
                             "than its artifact: " + "; ".join(bad_row_kind)),
         (not bad_row_identity, "a ledger row's run_id is not the file it lives "
                                "in: " + "; ".join(bad_row_identity)),
+        (not bad_pass_agreement, "an accuracy block passes beside less than "
+                                  "unanimous token agreement: "
+                                  + "; ".join(bad_pass_agreement)),
         (not bad_proposal_ids, "a proposal file repeats an id: "
                                + "; ".join(bad_proposal_ids)),
         (not bad_scope, "a round changed less than the scope it was approved for: "
