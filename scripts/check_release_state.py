@@ -781,6 +781,57 @@ def _record_identifier_unbound(root) -> list[str]:
     return bad
 
 
+def _decision_membership_unbound(root) -> list[str]:
+    """A decision may only name proposals its own proposals file lists.
+
+    ``proposals_decision.json`` names the members it approved and rejected by id;
+    ``proposals.json`` in the same directory lists the proposals by id.  No arm
+    read the two together, so a decision could approve an id that no lane ever
+    proposed -- an invented approval.  Measured: 65 run directories give their
+    proposals ids, and every approved and rejected id named in the decision is a
+    member of that list (one decision names no approved member).
+
+    Not judged: 144 run directories keep the proposal file as prose without an
+    ``id`` key on any entry.  Their decisions name ids the file never spells,
+    which is a vocabulary difference, not an invented proposal; demanding ids
+    would red records that predate the field.
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    for decision_path in sorted(gates.glob("*/proposals_decision.json")):
+        run = decision_path.parent.name
+        proposals_path = decision_path.parent / "proposals.json"
+        if not proposals_path.exists():
+            continue
+        try:
+            decision = load(decision_path)
+            proposals = load(proposals_path)
+        except (OSError, ValueError):
+            continue
+        if not isinstance(decision, dict) or not isinstance(proposals, dict):
+            continue
+        entries = proposals.get("proposals")
+        if not isinstance(entries, list):
+            continue
+        members = {entry["id"] for entry in entries
+                   if isinstance(entry, dict) and isinstance(entry.get("id"), str)}
+        if not members:
+            continue
+        approved = decision.get("approved")
+        named = approved.get("id") if isinstance(approved, dict) else approved
+        if isinstance(named, str) and named and named not in members:
+            bad.append(f"{run}: decision approves {named!r}, which its own "
+                       f"proposals file does not list")
+        for rejected in decision.get("rejected") or []:
+            if not isinstance(rejected, dict):
+                continue
+            name = rejected.get("id")
+            if isinstance(name, str) and name and name not in members:
+                bad.append(f"{run}: decision rejects {name!r}, which its own "
+                           f"proposals file does not list")
+    return bad
+
+
 BRANCH_GRANDFATHERED = frozenset({"023003", "102101"})
 
 
@@ -1419,6 +1470,7 @@ def main() -> int:
     bad_branch = _artifact_branch_unbound(root)
     bad_suite_counts = _artifact_suite_counts_unbound(root)
     bad_record_id = _record_identifier_unbound(root)
+    bad_membership = _decision_membership_unbound(root)
 
     summary = (load(root / "benchmarks/results/dashboard/dashboard.json").get("summary") or {})
     printed = summary.get("accepted")
@@ -1471,6 +1523,8 @@ def main() -> int:
                                + "; ".join(bad_suite_counts)),
         (not bad_record_id, "a run's suite or proposal record names a run that is "
                             "not its own directory: " + "; ".join(bad_record_id)),
+        (not bad_membership, "a decision names a proposal its own proposals file "
+                             "never lists: " + "; ".join(bad_membership)),
         (not bad_artifact_verdict, "artifact verdict contradicts the ledger row "
                                    "published beside it: "
                                    + "; ".join(bad_artifact_verdict)),
