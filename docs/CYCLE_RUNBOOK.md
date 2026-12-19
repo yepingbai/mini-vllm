@@ -52464,3 +52464,29 @@ cv 0.021488017295120582 对 0.02148801729512059）。
 
 **计数。** 1269 passed / 0 failed（基线 1254，+15），`check_evidence` ERRORS: 0，
 `check_release_state --ref HEAD` problems: []。施工 `a7bdd1b1` 于 04:08:22（起 04:07:51，T+6 04:13:51，盒内）。
+
+## 7.608 Cycle 042113 (tooling): 版本快照里的累计链，得只乘它自己列的那些 accepted 轮
+
+每个 `versions/vNNN/trend.json` 带着它建成时的整段历史：一轮一个点，
+每点有 `decision`、`perf_index`、`cumulative`。
+读这份快照的臂只把 manifest 的 cumulative 跟按 ledger 重推出来的链对一遍，
+**而快照自己体内那条链只被写了一次、从没被跟它自己列的点重算过**：
+一个点可以跳过一轮、重复乘一轮、或者把被否的轮也乘进去，每个点单独看都读得通。
+
+**判一条。** 11 个快照共 903 个点，其中 697 个点同时有数字 `perf_index` 和数字 `cumulative`，
+**697 个点的 cumulative 都等于按它自己列表顺序、只乘 accepted 轮 perf_index 得到的积**（相对误差 1e-9 内），
+对不上的 0 个；11 个快照的头部 cumulative 也都等于各自列表末值。
+其余 206 个点没记 perf_index（tooling 轮），跳过。
+
+不判：没有数字 perf_index 的点、没有数字 cumulative 的点、没有点或头部不是数字的快照。
+
+**反例记录。** 否掉三个同样测过的变体：
+只判头部 cumulative 等于链末（11 个快照 0 个不等——本来就处处成立，
+而且它把 697 个点级数值全放过去了）、
+要求每个点的 cumulative 严格递增（903 个点里 837 个与前一点相等——
+没被接受的轮把积原样带过去，不增才是常见的诚实情形）、
+要求每个点的 cumulative 等于它所在版本的 manifest cumulative（903 个点只有每版末点可能相等，
+这条会把 892 个诚实点判成假的）。
+
+**计数。** 1284 passed / 0 failed（基线 1269，+15），`check_evidence` ERRORS: 0，
+`check_release_state --ref HEAD` problems: []。施工 `420627e4` 于 04:22:02（起 04:21:13，T+6 04:27:13，盒内）。
