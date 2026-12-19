@@ -395,3 +395,53 @@ def test_the_six_foreign_signoffs_are_grandfathered_by_value(tmp_path):
               signoff="SIGNED:165452")
     problems = crs._artifact_tl_proposal_unbound(tmp_path)
     assert len(problems) == 2
+
+
+def _decision(tmp_path, run, body):
+    gate = Path(tmp_path) / "benchmarks" / "results" / "gates" / run
+    gate.mkdir(parents=True, exist_ok=True)
+    (gate / "proposals_decision.json").write_text(json.dumps(body))
+    return gate
+
+
+def test_a_decision_receipt_that_names_its_own_approved_block_is_green(tmp_path):
+    _decision(tmp_path, "101010",
+              {"tl_approval": "APPROVED:cpu-kv-budget",
+               "approved": {"id": "cpu-kv-budget"}})
+    assert crs._decision_self_receipt_unbound(tmp_path) == []
+
+
+def test_a_decision_receipt_naming_another_proposal_is_reported(tmp_path):
+    _decision(tmp_path, "236001",
+              {"tl_approval": "APPROVED:scheduler-stats-counters",
+               "approved": {"id": "cpu-kv-budget"}})
+    problems = crs._decision_self_receipt_unbound(tmp_path)
+    assert len(problems) == 1
+    assert "scheduler-stats-counters" in problems[0]
+
+
+def test_a_decision_receipt_with_no_approved_block_is_reported(tmp_path):
+    _decision(tmp_path, "236002",
+              {"tl_approval": "APPROVED:c7docs", "approved": None})
+    problems = crs._decision_self_receipt_unbound(tmp_path)
+    assert len(problems) == 1
+    assert "names no proposal" in problems[0]
+
+
+def test_a_decision_signoff_value_is_left_to_the_artifact_reader(tmp_path):
+    _decision(tmp_path, "101010",
+              {"tl_approval": "NONE (TL selected no proposal)",
+               "approved": {"id": "cpu-kv-budget"}})
+    assert crs._decision_self_receipt_unbound(tmp_path) == []
+
+
+def test_a_decision_with_no_receipt_at_all_is_not_judged(tmp_path):
+    _decision(tmp_path, "101010", {"approved": {"id": "cpu-kv-budget"}})
+    assert crs._decision_self_receipt_unbound(tmp_path) == []
+
+
+def test_the_one_decision_receipt_with_no_approved_block_is_grandfathered():
+    # Pinned by run id: the record is the only one that checks and disagrees,
+    # and the archive is append-only.
+    assert crs.DECISION_RECEIPT_GRANDFATHERED == frozenset({"080544"})
+    assert crs._decision_self_receipt_unbound(ROOT) == []

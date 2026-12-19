@@ -113,6 +113,11 @@ ARTIFACT_SIGNOFF_GRANDFATHERED = {
     "233311": "231003",
     "234002-r2": "231003",
 }
+# The one decision file whose own approval receipt names a proposal its
+# ``approved`` block never recorded (``approved`` is null): an approval with no
+# approved block.  Append-only archive, so the row is grandfathered by run id
+# and the rule binds what is written after it.
+DECISION_RECEIPT_GRANDFATHERED = frozenset({"080544"})
 # The boundary is an instant, not a string prefix.  Compared as text, a row
 # with no ``created_at`` at all collapses to ``""`` and sorts before every
 # boundary; so does a genuine UTC spelling of an instant *after* it
@@ -546,6 +551,68 @@ def _artifact_tl_proposal_unbound(root) -> list[str]:
     return bad
 
 
+def _decision_self_receipt_unbound(root) -> list[str]:
+    """A decision file's own approval receipt must name its own approved block.
+
+    ``proposals_decision.json`` is the record the artifact readers anchor on,
+    and 79 of the 966 carry their own ``tl_approval`` receipt -- the TL's
+    answer written beside the ``approved`` block it produced.  No arm compared
+    the two halves of that one file: ``_artifact_tl_proposal_unbound`` reads
+    the *artifact*, ``_tl_proposal_unbound`` reads the *ledger row*, and the
+    file that both of them trust was never checked against itself.
+
+    It is consistent where it can be checked: 62 receipts name the id their
+    ``approved`` block names.  Sixteen are not approval receipts at all -- a
+    bare ``NONE`` or ``NONE (TL selected ...)``, i.e. a signoff verdict -- and
+    those belong to the artifact readers, which own that convention.  The one
+    that does check and does not agree is ``080544``, whose receipt says
+    ``APPROVED:c7docs`` while ``approved`` is null: an approval recorded with
+    no approved block, so the link between the TL's answer and what it
+    answered for is missing from the record itself.  That is the failure this
+    rule exists to catch, and it is the only one in the archive; the archive is
+    append-only, so it is grandfathered by run id.
+
+    Absence is not judged: the 887 decision files with no receipt at all
+    predate the field or record the answer only in their ``approved`` block.
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    for path in sorted(gates.glob("*/proposals_decision.json")):
+        run = path.parent.name
+        try:
+            record = load(path)
+        except (OSError, ValueError):
+            continue
+        if not isinstance(record, dict):
+            continue
+        receipt = record.get("tl_approval")
+        if receipt is None:
+            continue
+        if not isinstance(receipt, str):
+            bad.append(f"{run}: proposals_decision.json tl_approval is not a "
+                       f"receipt ({type(receipt).__name__}: {receipt!r})")
+            continue
+        named = _approval_id_of(receipt)
+        if named is None:
+            continue
+        if named == "":
+            bad.append(f"{run}: proposals_decision.json tl_approval is "
+                       f"APPROVED: with no proposal name")
+            continue
+        state, approved = _decision_approval(record)
+        if state == "named" and named == approved:
+            continue
+        if run in DECISION_RECEIPT_GRANDFATHERED:
+            continue
+        if state == "named":
+            bad.append(f"{run}: proposals_decision.json tl_approval names "
+                       f"{named!r} but its own approved block names {approved!r}")
+        else:
+            bad.append(f"{run}: proposals_decision.json tl_approval names "
+                       f"{named!r} but its own approved block names no proposal")
+    return bad
+
+
 def _accepted_signoff_unbound(cycles, entries) -> list[str]:
     """G5: the receipt on an accepted row must name that row's own proposal.
 
@@ -730,6 +797,7 @@ def main() -> int:
     bad_approval = _accepted_approval_unbound(cycles, entries)
     bad_tlid = _tl_proposal_unbound(entries)
     bad_artifact_tlid = _artifact_tl_proposal_unbound(root)
+    bad_decision_receipt = _decision_self_receipt_unbound(root)
 
     summary = (load(root / "benchmarks/results/dashboard/dashboard.json").get("summary") or {})
     printed = summary.get("accepted")
@@ -768,6 +836,9 @@ def main() -> int:
         (not bad_artifact_tlid, "gate artifact's approval receipt names a proposal "
                                 "its own decision file never approved: "
                                 + "; ".join(bad_artifact_tlid)),
+        (not bad_decision_receipt, "decision file's own approval receipt does not "
+                                   "name the proposal its approved block names: "
+                                   + "; ".join(bad_decision_receipt)),
         (not bad_tlid, "row records a tl_proposal_id that is not its own "
                        "proposal: " + "; ".join(bad_tlid)),
         (not bad_approval, "accepted row's G0_scope approval does not name its own "
