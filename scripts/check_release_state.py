@@ -1105,6 +1105,51 @@ def _main_touched_unbound(root) -> list[str]:
     return bad
 
 
+def _gate_performance_metric_unbound(root) -> list[str]:
+    """A row that claims it cleared the performance gate must clear the bar.
+
+    ``gates.G3_performance`` is the row's own assertion that the timed comparison
+    beat the 1.03 bar, and ``perf_index`` in the same file is the number it beat
+    it with.  Only *accepted* rows were ever read -- the verifier demanded the
+    flag be true on a merge and never asked what the flag means when a row sets
+    it: a rejected round could publish ``G3_performance: true`` beside an index
+    under the bar and every reader would believe whichever of the two it wanted.
+
+    Measured: 1303 rows state a boolean flag and a numeric index; 11 set it true,
+    every one of them above the bar (the closest is 081008 at 1.0352 and the
+    highest is 031005 at 1.2776).  The archive agrees with the rule today.
+
+    The rule is one direction only, exactly as on the artifact side: ``false``
+    is never evidence about the number -- a round rejected for accuracy or a
+    clause while its index cleared the bar still records ``false`` elsewhere --
+    so only ``true`` under the bar is a contradiction.  Rows without the flag,
+    with a non-boolean spelling, without ``gates``, or without a numeric index
+    are not judged: absence is not a claim.
+    """
+    bad: list[str] = []
+    for path in sorted((Path(root) / "benchmarks" / "ledger").glob("*.json")):
+        try:
+            row = load(path)
+        except (OSError, ValueError):
+            continue
+        if not isinstance(row, dict):
+            continue
+        gates = row.get("gates")
+        index = row.get("perf_index")
+        if not isinstance(gates, dict):
+            continue
+        if gates.get("G3_performance") is not True:
+            continue
+        if isinstance(index, bool) or not isinstance(index, (int, float)):
+            continue
+        if float(index) < GATE_PERF_BAR:
+            bad.append(
+                f"{path.stem}: G3_performance is true beside perf_index "
+                f"{float(index):.6f}, under the {GATE_PERF_BAR} bar"
+            )
+    return bad
+
+
 PERF_INDEX_ARITHMETIC_TOL = 1e-3
 
 
@@ -1865,6 +1910,7 @@ def main() -> int:
     bad_proposal_ids = _proposal_ids_unique_unbound(root)
     bad_main_touched = _main_touched_unbound(root)
     bad_perf_arithmetic = _perf_index_arithmetic_unbound(root)
+    bad_gate_perf_metric = _gate_performance_metric_unbound(root)
 
     summary = (load(root / "benchmarks/results/dashboard/dashboard.json").get("summary") or {})
     printed = summary.get("accepted")
@@ -1923,6 +1969,8 @@ def main() -> int:
                                + "; ".join(bad_main_touched)),
         (not bad_perf_arithmetic, "perf_index disagrees with its own components: "
                                    + "; ".join(bad_perf_arithmetic)),
+        (not bad_gate_perf_metric, "a row claims the performance gate cleared under "
+                                     "the bar: " + "; ".join(bad_gate_perf_metric)),
         (not bad_proposal_ids, "a proposal file repeats an id: "
                                + "; ".join(bad_proposal_ids)),
         (not bad_scope, "a round changed less than the scope it was approved for: "
