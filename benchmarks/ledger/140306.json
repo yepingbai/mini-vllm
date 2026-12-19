@@ -9,7 +9,7 @@
  "tl_signoff": "APPROVED",
  "decision": "rejected",
  "reason": "tooling, zero tok/s: tl_proposal_id was the last named ledger field with no reader; the verifier now requires a row that records it to record its own proposal_id (5 archived rows, all self-bound, so no grandfather set)",
- "notes": "tooling round, no gate. Construction commit 43c6464f at 14:03:45, inside the box (start 14:03:06). Protocol deviation recorded in the decision artifact: the census was done by the TL, so construction preceded the two verification lanes.",
+ "notes": "tooling round, no gate. Construction commit 43c6464f at 14:03:45, inside the box (start 14:03:06). Protocol deviation recorded in the decision artifact: the census was done by the TL, so construction preceded the two verification lanes. Amended at b4c4af57 after both lanes reported: two fail-opens closed (blank id compared equal to a row naming nothing; non-object entry skipped), docstring corrected. The field's larger population (436 gate artifacts, 3 cross-wired) is recorded as next round's rule.",
  "kind": "no_gate",
  "config": null,
  "provenance": null,
@@ -63,7 +63,7 @@
  "test_suite": {
   "artifact": "benchmarks/results/gates/140306/pytest.json",
   "command": "python -m pytest -q -p no:cacheprovider <38 files>",
-  "passed": 493,
+  "passed": 496,
   "failed": 0,
   "errors": 0,
   "skipped": 0,

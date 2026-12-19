@@ -9,7 +9,8 @@
  "approved": {
   "id": "tlbind",
   "landed": {
-   "commit": "43c6464f"
+   "commit": "43c6464f",
+   "amended_by": "b4c4af57"
   }
  },
  "rejected": [
@@ -34,10 +35,14 @@
  "test_suite": {
   "artifact": "benchmarks/results/gates/140306/pytest.json",
   "command_summary": "python -m pytest -q -p no:cacheprovider <38 files: 134032's 37 + this round's new module>",
-  "passed": 493,
+  "passed": 496,
   "failed": 0,
   "errors": 0,
   "skipped": 0,
   "baseline": 485
+ },
+ "lane_findings": {
+  "tlcensus": "5 of 1378 rows carry tl_proposal_id, all rejected, all self-bound, 0 mismatches; no writer and no prior reader anywhere in scripts/; live --ref HEAD problems: []. It also found the field's real population: 436 gates/*/no_gate.json artifacts carry it, 3 cross-wired (232002-r4, 233311, 234002-r2 name scheduler-stats-counters), and no arm reads them -- a better-scoped rule than this one, recorded for the next cycle.",
+  "tlrisk": "verdict amend: two fail-opens (blank id == no proposal; non-object entry skipped) and the docstring omitted that the same five rows carry tl_approval APPROVED:warn-census, a foreign proposal, while tl_approved is true. Both holes are closed in b4c4af57 with three new cases; the omission is now stated in the function's docstring together with why the approval half stays out of scope (194 rejected rows carry a G0_scope square they never made) and where it is tabulated (CYCLE_RUNBOOK.md:1594-1628). It also noted A17 already binds proposal_id to the decision file's approved.id, so this rule only adds the two-sibling-fields-disagree dimension."
  }
 }
