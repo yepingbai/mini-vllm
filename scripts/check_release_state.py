@@ -55,6 +55,19 @@ TEST_EVIDENCE_SINCE = "2026-11-30T17:00:00"
 # every row written after the contract, and cannot retro-fail rows the writer
 # of that era could not have written any other way.
 SIGNOFF_GRANDFATHERED = frozenset({"033005", "082254", "091641", "172002"})
+# The paths whose modification makes a throughput number meaningless
+# (``check_evidence.GATE_TIMED_ROOTS``).  A row that carries both a
+# ``timed_path_untouched: true`` claim and a ``changed_files`` list naming one of
+# these is contradicting itself, and no reader paid attention until now.
+TIMED_ROOTS = ("mini_vllm", "benchmarks/bench_gate.py", "scripts/run_gate.py",
+               "benchmarks/golden")
+# Two archived rows claim the timed path was untouched while citing a file under
+# ``mini_vllm/``: 155631 (server/api_server.py, protocol.py) and 233002
+# (utils/loader.py).  Both are ``rejected`` with perf_index 1.0, i.e. they carry
+# the claim without ever making a throughput claim, and the archive is
+# append-only -- so the rule binds rows written after it and these two stay
+# grandfathered by run_id.
+TIMED_PATH_GRANDFATHERED = frozenset({"155631", "233002"})
 # The boundary is an instant, not a string prefix.  Compared as text, a row
 # with no ``created_at`` at all collapses to ``""`` and sorts before every
 # boundary; so does a genuine UTC spelling of an instant *after* it
@@ -160,6 +173,37 @@ def _accepted_test_evidence_unbound(cycles, entries, root: Path) -> list[str]:
         if verdict is not True:
             bad.append(f"{cycle['run_id']}: G1_tests=true but {label} does not report a "
                        f"green suite (verdict={verdict!r})")
+    return bad
+
+
+def _timed_path_contradiction(entries) -> list[str]:
+    """A row must not claim the timed path was untouched while citing it.
+
+    ``timed_path_untouched`` is the field that says "no file under
+    ``check_evidence.GATE_TIMED_ROOTS`` changed, so the tok/s number is
+    comparable".  ``check_release_state.py`` never read it, and neither did any
+    other reader: 27 rows carry the claim and nothing compares it against the
+    same row's ``changed_files``.  The contradiction is decidable from the row
+    alone -- no external truth, no tolerance -- so it costs nothing to judge.
+    A row that does not carry the claim is not judged: the field is a later
+    convention (no accepted row carries it) and an absent claim is not a lie.
+    """
+    bad: list[str] = []
+    for run, row in sorted(entries.items()):
+        if not isinstance(row, dict) or row.get("timed_path_untouched") is not True:
+            continue
+        if run in TIMED_PATH_GRANDFATHERED:
+            continue
+        changed = row.get("changed_files")
+        if not isinstance(changed, list):
+            continue
+        cited = [path for path in changed
+                 if isinstance(path, str)
+                 and any(path == root or path.startswith(root + "/") for root in TIMED_ROOTS)]
+        if cited:
+            bad.append(f"{run}: timed_path_untouched=true but changed_files cites "
+                       f"{', '.join(cited[:3])}"
+                       + (f" (+{len(cited) - 3} more)" if len(cited) > 3 else ""))
     return bad
 
 
@@ -343,6 +387,7 @@ def main() -> int:
 
     bad_test_anchor = _accepted_test_evidence_unbound(cycles, entries, root)
     bad_signoff = _accepted_signoff_unbound(cycles, entries)
+    bad_timed = _timed_path_contradiction(entries)
 
     summary = (load(root / "benchmarks/results/dashboard/dashboard.json").get("summary") or {})
     printed = summary.get("accepted")
@@ -381,6 +426,8 @@ def main() -> int:
         (not bad_signoff, "accepted row's G5_review receipt does not name its own "
                           "proposal (the writer's SIGNED:<proposal_id> rule): "
                           + "; ".join(bad_signoff)),
+        (not bad_timed, "row claims the timed path was untouched while its own "
+                        "changed_files cites it: " + "; ".join(bad_timed)),
         (_close(printed_chain, chain),
          f"cumulative chain {_text(chain)} != dashboard summary {_text(printed_chain)}"),
         (len(bundles) == accepted,
