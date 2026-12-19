@@ -52182,3 +52182,23 @@ artifact 从它引用的那份套件里抄四个计数，`_artifact_suite_counts
 
 **计数。** 1089 passed / 0 failed（基线 1074，+15），`check_evidence` ERRORS: 0，
 `check_release_state --ref HEAD` problems: []。施工 `7998f098` 于 00:51:10（起 00:50:35，T+6 00:56:35，盒内）。
+
+## 7.596 Cycle 010325 (tooling): artifact 引用的套件，得在它自己那个 run 目录里
+
+artifact 抄的数被绑到引用所指的那份文件上，可**没有人问过那是谁的文件**。
+一轮去引另一轮的 `pytest.json`，就是拿另一轮的数当自己的证据——引用与记录照样相符，只是记录拿错了。
+读证据的人看到"引用解析得开、数字对得上"，两份文件各自都读得通。
+
+**判一条。** 1104 份 artifact 写了套件引用，
+**1104 份全部解析到自己那个 run 目录里**（其中两份只写裸文件名 `pytest.json`，就落在自己旁边）。
+
+不判：没写引用的、引用指不到任何文件的、以及落在本 run 目录**子目录**里的（那仍属这一轮）。
+
+**反例记录。** 否掉三个同样测过的变体：要求 run id 就是 `created_at` 的钟点
+（1224 行可比，差值从 -56 秒到 8712 秒、240 行超过 900 秒，任何切点都不是规则）、
+要求提案的 `scope` 落在 artifact 的 `changed_files` 里（旁边同时有 artifact 与 `changed_files` 的提案只有 42 份、
+且 42 份全在，总体太小，规则没有机会错两次）、要求裁决的 `approved.landed.files` 等于提交真的改了什么
+（89 份里 8 份不符）。
+
+**计数。** 1104 passed / 0 failed（基线 1089，+15），`check_evidence` ERRORS: 0，
+`check_release_state --ref HEAD` problems: []。施工 `153a6876` 于 01:04:22（起 01:03:25，T+6 01:09:25，盒内）。

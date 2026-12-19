@@ -1,0 +1,52 @@
+{
+ "cycle": "010325",
+ "run_id": "010325",
+ "branch": "bench-dev-improved-010325-agent1",
+ "base_sha": "06800dd3",
+ "agent": "agent1",
+ "tl_approval": "APPROVED:artifact-citation-scope",
+ "tl_signoff": "SIGNED:010325",
+ "decision": "rejected",
+ "approved_proposal": "artifact-citation-scope",
+ "approved": {
+  "id": "artifact-citation-scope",
+  "landed": {
+   "commit": "153a6876",
+   "files": [
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_citation_scope.py"
+   ]
+  },
+  "why": "read-only reader arm; zero tok/s claim"
+ },
+ "deferred": [
+  {
+   "id": "run-id-clock",
+   "reason": "deltas -56 s to 8712 s with 240 past 900 s"
+  },
+  {
+   "id": "proposal-scope-vs-changed",
+   "reason": "42 pairs, all present"
+  },
+  {
+   "id": "landed-files-vs-commit",
+   "reason": "8 measured departures in 89"
+  }
+ ],
+ "rejected": [
+  {
+   "id": "perf-gate",
+   "reason": "documented exhausted: best unmerged 1.02917 against a 1.03 bar and 1.0423 four-round MDE"
+  }
+ ],
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/010325/pytest.json",
+  "command": "python -m pytest -q <80 files>",
+  "passed": 1104,
+  "failed": 0,
+  "errors": 0,
+  "skipped": 0,
+  "baseline": 1089
+ },
+ "one_variable": "an artifact's suite citation resolves inside its own run directory: 1104 citations, 0 outside"
+}
