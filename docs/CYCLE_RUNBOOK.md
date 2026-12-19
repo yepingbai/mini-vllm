@@ -51786,3 +51786,25 @@ null 是老行，不是声明）、把 `false` 比到低于门线（见上）、
 
 **计数。** 820 passed / 0 failed（基线 805，+15），`check_evidence` ERRORS: 0，
 `check_release_state --ref HEAD` problems: []。施工 `bac49dc3` 于 20:42:12（起 20:41:33，T+6 20:47:33，盒内）。
+
+## 7.578 Cycle 205353 (tooling): 什么都没量的一轮，不能说有什么通过了
+
+`no_gate.json` 是「这一轮什么都没量」的档案：没有计时比较、没有精度扫描，也就没有东西可以「通过」。
+它的 `passed` 因此永远是 `false`——这样的一共 **1297** 份。而档案里只有**两处**写 `true`，
+两处都是 `gate.json`，那里的通过是有含义的。两者的配对从来没被读过：一份 no_gate 档案可以声明通过，
+读者只能猜那个判决说的是门禁、是测试套件、还是这一轮本身。
+
+**判一条。** 名字叫 `no_gate.json` 的文件不得带 `passed: true`。
+
+不判：字段缺失的（老档案）、字段不是布尔的（`"true"` 这种拼法）、以及所有 `gate.json`——
+门禁档案的判决另有含义，已经由 `_artifact_verdict_metric_unbound` 与 `_artifact_pass_accuracy_unbound`
+各自管辖，这一轮不重复判它。
+
+**反例记录。** 否掉三个同样测过、同样干净的变体：要求 `test_suite.passed >= baseline`
+（44 行是全部population，且 `baseline` 指的是**这一轮选了谁当基线**——预算给到有 1297 个见证的那条）、
+要求 `accuracy.passed` 为真即意味着满分（accepted 行与 artifact 早已判过同一批 2 处声明，第二只手不增加见证）、
+要求 `token_agreement` 落在 [0,1]（126 行全在区间内——对一个写入时已经夹紧的字段做范围判断，
+判的是不可能错的算术，不是可能错的断言）。
+
+**计数。** 834 passed / 0 failed（基线 820，+14），`check_evidence` ERRORS: 0，
+`check_release_state --ref HEAD` problems: []。施工 `9d3b290f` 于 20:54:19（起 20:53:53，T+6 20:59:53，盒内）。
