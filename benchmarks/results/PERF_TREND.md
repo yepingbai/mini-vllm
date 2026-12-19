@@ -7,7 +7,7 @@
 
 - 最近 accepted：`033005`，perf_index **1.100**
 - 累计 accepted 倍数（几何链乘，非端到端）：**2.837×**——11 版逐轮同轮 ABBA 比值连乘，非端到端 A/B；端点实测 2.01×（95% CI 1.90–2.11，gates/204001）
-- accepted / 总轮次：**11 / 1387**
+- accepted / 总轮次：**11 / 1388**
 - 最新 B1：**15.94 tok/s**；B8：**78.76 tok/s**；prefill512 TTFT：**902 ms**（最后一条 accepted：`033005` · 2026-12-03）
 
 ## perf_index 曲线
@@ -1484,6 +1484,7 @@ TL 批的是 `lane7-030321-row-dependent-decode-panel-count`：把 `mini_vllm/la
 | 1385 | `162030` | 2026-12-19T16:21:24 | rejected | 1.000 | — → — | — → — | — → — | None/None | tooling, zero tok/s. Every reader anchors on proposals_decision.json and none compared its own tl_approval receipt with its own approved block: 79 carry the receipt, 62 agree, 16 are signoff verdicts, and 080544 records an approval with no approved block. |
 | 1386 | `163127` | 2026-12-19T16:31:54 | rejected | 1.000 | — → — | — → — | — → — | None/None | tooling, zero tok/s. The 101 bare tl_signoff verdicts are not two parallel conventions: 84 REJECTED with a contiguous 17-row APPROVED window (2026-12-16T15:45..19:34) between them, so a verdict rule would need an epoch carve-out and none is written. |
 | 1387 | `164022` | 2026-12-19T16:41:41 | rejected | 1.000 | — → — | — → — | — → — | None/None | tooling, zero tok/s. docs/CYCLE_RUNBOOK.md has 718 numbered headings in two schemes (481 modern, 82 imported); exactly 7.399 and 7.400 exist in both, so a section reference is ambiguous there and a single-space parser false-reds. |
+| 1388 | `165036` | 2026-12-19T16:51:58 | rejected | 1.000 | — → — | — → — | — → — | None/None | tooling, zero tok/s. The ledger's errata field is its correction of record (3 rows, 4 entries) and no reader opened it; the round reads target/claim/defect structurally and resolves any cited runbook section in both heading schemes, judging no wording. |
 
 ## 读图规则
 
