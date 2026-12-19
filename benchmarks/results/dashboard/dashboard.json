@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-19T08:03:40+0800",
+ "generated_at": "2026-12-19T08:19:07+0800",
  "git": {
-  "branch": "bench-dev-improved-075232-agent1",
-  "head_sha": "19d86556",
-  "head_subject": "cycle 075232: A/A calibration draw on a quiet box (start loadavg 0.68) -- the CV veto fires anyway; retract 7.526.1's load-meter reading"
+  "branch": "bench-dev-improved-080544-agent1",
+  "head_sha": "22b8a943",
+  "head_subject": "cycle 075232: record the calibration draw -- ledger row (rejected, gate_comparison, measured perf_index 1.0099), registry rebuild, MEASURED_UNSTABLE pin"
  },
  "summary": {
-  "cycles": 1358,
+  "cycles": 1359,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 1.0995477010754384,
@@ -16313,6 +16313,18 @@
    "b1": 17.30156348211848,
    "b8": 82.73363737312732,
    "prefill_ms": 898.3837626874447,
+   "perf_ok": false
+  },
+  {
+   "n": 1359,
+   "run_id": "080544",
+   "created_at": "2026-12-19T08:15:36+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
    "perf_ok": false
   }
  ],
