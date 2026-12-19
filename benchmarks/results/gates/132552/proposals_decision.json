@@ -1,0 +1,46 @@
+{
+ "cycle": "132552",
+ "tl_approval": "APPROVED:l4risk",
+ "approved": {
+  "id": "l4risk",
+  "what": "replay the row's own timed_path_untouched claim against its own changed_files: a row that cites a file under GATE_TIMED_ROOTS may not claim the timed path was untouched",
+  "files": [
+   "scripts/check_release_state.py",
+   "tests/test_check_release_state_timed_path.py"
+  ]
+ },
+ "approval": "APPROVED:l4risk -- one proposal, one variable: the claim that the timed measurement path was untouched is the one that licenses comparing a tok/s number against the baseline, and nothing in scripts/ compared it with the same row's changed_files.",
+ "approved_scope": [
+  "scripts/check_release_state.py",
+  "tests/test_check_release_state_timed_path.py"
+ ],
+ "one_variable": "the release verifier replays a row's timed_path_untouched claim against that row's own changed_files; no threshold, no golden case, no gate semantic, no benchmark load",
+ "gate": null,
+ "gate_reason": "no perf claim: a diagnostic module and its unit tests only; both shipped files are outside GATE_TIMED_ROOTS (check_evidence.py:24962-24963)",
+ "self_test": {
+  "red": "the new tests reference _timed_path_contradiction and TIMED_PATH_GRANDFATHERED, neither of which exists at 44228e25, so the file is red before the patch",
+  "green": "8 passed in tests/test_check_release_state_timed_path.py; live tree python scripts/check_release_state.py --ref HEAD -> problems: []",
+  "census": "27 rows carry timed_path_untouched (all true, none false); 25 also carry changed_files; exactly 2 contradict themselves (155631, 233002) and both are grandfathered by run_id; 0/11 accepted rows carry changed_files, so an accepted-scoped arm would be vacuous and an all-row arm needs those two",
+  "negative_control": "the same function returns 1 problem for a synthetic row citing scripts/run_gate.py (test_every_timed_root_is_judged) and 0 for mini_vllm_notes.md (test_a_prefix_is_not_a_match), so the match is on the root boundary, not on a substring"
+ },
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/132552/pytest.json",
+  "command_summary": "python -m pytest -q -p no:cacheprovider <36 files: 124402's record_ledger scope + the 5 check_release_state modules + this round's new module>",
+  "passed": 471,
+  "failed": 0,
+  "errors": 0,
+  "skipped": 0,
+  "baseline": 463,
+  "raw": "471 passed in 239.89s (0:03:59)"
+ },
+ "rejected": [
+  {
+   "id": "l4risk-g0-tl-approval",
+   "why": "the lane's own top-ranked pick and genuinely the next item, but it is a second variable in the same file: replaying record_ledger.approval_format_error over the 11 accepted rows fails 3 (033005, 082254, 172002, all pre-contract) and needs its own grandfather set {033005,082254,172002}, a strict subset of SIGNOFF_GRANDFATHERED. Deferred with the census and the simulated green run, not discarded."
+  },
+  {
+   "id": "l1perf-attention-staging",
+   "why": "filed worth_a_gate=false and now measurably dead: the strided mirror slice already runs at the 67-70 GB/s read wall, and both staging variants measured slower (0.186 vs 0.150 ms/layer warm, 2.50 fresh). Deleting the whole remaining attention bucket is index 1.0199 against a 1.0423 MDE."
+  }
+ ]
+}
