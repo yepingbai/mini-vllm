@@ -7,7 +7,7 @@
 
 - 最近 accepted：`033005`，perf_index **1.100**
 - 累计 accepted 倍数（几何链乘，非端到端）：**2.837×**——11 版逐轮同轮 ABBA 比值连乘，非端到端 A/B；端点实测 2.01×（95% CI 1.90–2.11，gates/204001）
-- accepted / 总轮次：**11 / 1440**
+- accepted / 总轮次：**11 / 1441**
 - 最新 B1：**15.94 tok/s**；B8：**78.76 tok/s**；prefill512 TTFT：**902 ms**（最后一条 accepted：`033005` · 2026-12-03）
 
 ## perf_index 曲线
@@ -1537,6 +1537,7 @@ TL 批的是 `lane7-030321-row-dependent-decode-panel-count`：把 `mini_vllm/la
 | 1438 | `040751` | 2026-12-20T04:08:37 | rejected | — | — → — | — → — | — → — | None/None | tooling-only round: a reader arm cannot move perf_index, and the perf route is documented exhausted |
 | 1439 | `042113` | 2026-12-20T04:22:13 | rejected | — | — → — | — → — | — → — | None/None | tooling-only round: a reader arm cannot move perf_index, and the perf route is documented exhausted |
 | 1440 | `043455` | 2026-12-20T04:36:16 | rejected | — | — → — | — → — | — → — | None/None | tooling-only round: a reader arm cannot move perf_index, and the perf route is documented exhausted |
+| 1441 | `044900` | 2026-12-20T04:50:20 | rejected | — | — → — | — → — | — → — | None/None | tooling-only round: a reader arm cannot move perf_index, and the perf route is documented exhausted |
 
 ## 读图规则
 
