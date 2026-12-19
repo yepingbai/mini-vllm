@@ -216,7 +216,7 @@ def main(out_dir: Path | None = None) -> None:
         if decision_text == "accepted" and not entry.get("_accepted"):
             decision_text = "accepted（canonical 判定不通过）"
         lines.append(
-            f"| {x} | `{entry.get('run_id')}` | {entry.get('created_at', '')[:19]} | "
+            f"| {x} | `{entry.get('run_id')}` | {str(entry.get('created_at') or '')[:19]} | "
             f"{decision_text} | {fmt(entry.get('perf_index'))} | "
             f"{fmt(b1b, 2)} → {fmt(b1c, 2)} | {fmt(b8b, 2)} → {fmt(b8c, 2)} | "
             f"{fmt(pfb, 0)} → {fmt(pfc, 0)} | {acc_text} | {reason} |"

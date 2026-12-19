@@ -179,10 +179,22 @@ def load_cycles(ledger_dir: Path = LEDGER) -> list[dict]:
         reasons = entry.get("failure_reasons")
         reasons = [str(r) for r in reasons] if isinstance(reasons, list) else []
 
+        # A row's ``metrics`` is a hand-authorable field (record_ledger copies
+        # ``comparison["metrics"]`` verbatim for the no_gate records, which are
+        # written by hand), so a truthy non-dict -- ``"metrics": "none"``, or a
+        # list left over from an older shape -- reaches this loop.  ``or {}``
+        # covers null and ``{}`` but not those, and ``.get`` on a str raises
+        # AttributeError out of the whole board build.  Read the field the way
+        # the twelve ``metrics`` readers in scripts/check_evidence.py already
+        # read it: a shape that is not a mapping carries no cases.
+        metrics = entry.get("metrics") if isinstance(entry.get("metrics"), dict) else {}
         cases: dict[str, dict] = {}
         cv_max = None
         for case in CASES:
-            block = (entry.get("metrics") or {}).get(case) or {}
+            # Same rule one level down: a case value that is not a mapping
+            # (``{"decode_b1": "skipped"}``) carries no measurement either.
+            block = metrics.get(case)
+            block = block if isinstance(block, dict) else {}
             base = block.get("baseline") or {}
             cand = block.get("candidate") or {}
             kind = CASES[case][1]
