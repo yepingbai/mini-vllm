@@ -1,0 +1,35 @@
+{
+  "cycle": "151303",
+  "run_id": "151303",
+  "kind": "no_gate",
+  "branch": "bench-dev-improved-151303-agent1",
+  "base_sha": "008e83ede134134154a1f14d92f19346cb46d762",
+  "approved_proposal": "acceptbind -- approved as the round's single main proposal (APPROVED:acceptbind)",
+  "decision": "rejected",
+  "passed": false,
+  "perf_index": 1.0,
+  "b8_basis": "not measured this cycle. One verifier function and its cases changed; no engine file, no gate file, no golden case, so there is nothing to time.",
+  "one_variable": "the release verifier also reads the accepted sibling gate.json, whose approval receipt no arm read at all, anchoring it on the run's own decision file where one exists and on its id-shaped approved_proposal where one does not",
+  "reason": "tooling, zero tok/s. Three rounds of this series closed the receipt on the no_gate side; this round found the file the round that actually merged writes. gates/<run>/gate.json is the accepted cycle's record, 34 of them exist, 15 carry an approval receipt -- and nothing under scripts/ opened one, because every arm globs no_gate.json. Fourteen of the fifteen have no proposals_decision.json beside them, so the anchor could not be the decision file this time: it is the record's own approved_proposal, which on this side is a single-token proposal id in all 34 cases. That field is exactly the one that must never anchor the no_gate reader -- seven artifacts there store lane8 or lane1 in it -- so the two anchors are deliberately different and the code says why. Since a prose anchor has no shape by construction, it is guarded to id-shaped tokens only: a sentence in that field is skipped rather than judged, which is the failure mode the no_gate side already demonstrated. All fourteen bind and all agree (one on its decision file, thirteen on its prose), so the rule costs the archive nothing and closes the population that merged code produced. The verification lane also confirmed nothing is read twice (0 directories hold both files) and that no accepted record carries tl_approved or tl_signoff, so no boolean can contradict a receipt there; it recorded that 200739's SIGNED: value is still unread (a signoff is not an approval id) and that is left named rather than closed.",
+  "changed_files": [
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_artifact_approval_binding.py",
+    "benchmarks/ledger/151303.json",
+    "benchmarks/results/gates/151303/no_gate.json",
+    "benchmarks/results/gates/151303/proposals.json",
+    "benchmarks/results/gates/151303/proposals_decision.json",
+    "benchmarks/results/gates/151303/pytest.json",
+    "docs/CYCLE_RUNBOOK.md"
+  ],
+  "timed_path_untouched": true,
+  "timed_path_proof": "GATE_TIMED_ROOTS = ('mini_vllm', 'benchmarks/bench_gate.py', 'scripts/run_gate.py', 'benchmarks/golden') at check_evidence.py:24962-24963; both shipped files are outside all four roots and no benchmark was run.",
+  "test_suite": {
+    "artifact": "benchmarks/results/gates/151303/pytest.json",
+    "passed": 529,
+    "failed": 0,
+    "errors": 0,
+    "skipped": 0,
+    "baseline": 523
+  },
+  "notes": "tooling round, no gate. Construction e0ad5eab at 15:13:35 (start 15:13:03, T+6 15:19:03, inside the box), amended at 008e83ed after the lane's id-shape finding. 529 passed / 0 failed. No perf gate attempted: no untried lever reaches 1.03 (best 1.02917, de-biased ~1.025) against a 1.0423 four-round MDE."
+}

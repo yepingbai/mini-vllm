@@ -1,0 +1,43 @@
+{
+ "run_id": "151303",
+ "tl": "agent1",
+ "tl_approval": "APPROVED:acceptbind",
+ "approved_scope": [
+  "scripts/check_release_state.py",
+  "tests/test_check_release_state_artifact_approval_binding.py"
+ ],
+ "approved": {
+  "id": "acceptbind",
+  "landed": {
+   "commit": "e0ad5eab",
+   "amended_by": "008e83ed"
+  }
+ },
+ "rejected": [
+  {
+   "id": "acceptcensus",
+   "reason": "read-only verification lane, not a construction proposal"
+  }
+ ],
+ "rejected_scope": [
+  {
+   "id": "perf-gate",
+   "reason": "no untried lever reaches the bar: best is 1.02917 (050019 re-port, 0b299163 not an ancestor) against 1.03 and a 1.0423 four-round MDE; #4 ~1.025*, #5 1.0085-1.0147, #12 <=1.017*, #14 1.017-1.03066 raw / ~1.025 de-biased, #1 1.0162"
+  }
+ ],
+ "one_variable": "the release verifier also reads the accepted sibling gate.json, whose approval receipt no arm read at all, anchoring it on the run's own decision file where one exists and on its id-shaped approved_proposal where one does not",
+ "gate": null,
+ "protocol_note": "Construction e0ad5eab at 15:13:35 (start 15:13:03, T+6 15:19:03, inside the box); the single read-only lane was dispatched after that and its one non-blocking finding -- the prose anchor had no id-shaped guard, so a future sentence in that field could misjudge a receipt -- was closed at 008e83ed before anything was published. Same shape as 140306 and 144950: the lane falsifies, it does not author.",
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/151303/pytest.json",
+  "command_summary": "python -m pytest -q -p no:cacheprovider <39 files: unchanged>",
+  "passed": 0,
+  "failed": 0,
+  "errors": 0,
+  "skipped": 0,
+  "baseline": 523
+ },
+ "lane_findings": {
+  "acceptcensus": "Verdict ok, zero false positives: 34 gate.json, 15 with a receipt (14 APPROVED:, 1 SIGNED:), 14 bound and all matching -- 1 anchored on the decision file (050019), 13 on their own id-shaped approved_proposal; 0 dirs have both gate.json and no_gate.json, so nothing is read twice; no gate.json carries tl_approved or tl_signoff, so no boolean can contradict its receipt. Its two amendments: reject the prose anchor unless it is id-shaped (closed at 008e83ed, with a case that a sentence in that field is skipped rather than judged), and note that 200739's SIGNED: receipt is still unread because a signoff is not an approval id -- recorded, not closed."
+ }
+}
