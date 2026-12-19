@@ -7,7 +7,7 @@
 
 - 最近 accepted：`033005`，perf_index **1.100**
 - 累计 accepted 倍数（几何链乘，非端到端）：**2.837×**——11 版逐轮同轮 ABBA 比值连乘，非端到端 A/B；端点实测 2.01×（95% CI 1.90–2.11，gates/204001）
-- accepted / 总轮次：**11 / 1367**
+- accepted / 总轮次：**11 / 1368**
 - 最新 B1：**15.94 tok/s**；B8：**78.76 tok/s**；prefill512 TTFT：**902 ms**（最后一条 accepted：`033005` · 2026-12-03）
 
 ## perf_index 曲线
@@ -1464,6 +1464,7 @@ TL 批的是 `lane7-030321-row-dependent-decode-panel-count`：把 `mini_vllm/la
 | 1365 | `094311` | 2026-12-19T09:48:01 | rejected | 1.000 | — → — | — → — | — → — | None/None | tool supplement: the PERF_TREND anchor now names the accepted row and date it came from; no number moved |
 | 1366 | `095547` | 2026-12-19T10:03:36 | rejected | 1.000 | — → — | — → — | — → — | None/None | tool supplement: the pin hint reads the cited assertion line instead of printing a frozen :265 |
 | 1367 | `101450` | 2026-12-19T10:20:31 | timeout | 1.000 | — → — | — → — | — → — | None/None | timebox: all eight read-only lanes filed; the best item (ledger_integrity.py:37 lets a non-UTF-8 row escape as a bare UnicodeDecodeError) arrived after the construction box closed, the make_trend.py:219 null created_at was refuted as an unproducible premise by the red lane, and no admissible perf build clears 1.03; no APPROVED issued, no variable moved, no gate burned |
+| 1368 | `102652` | 2026-12-19T10:47:30 | rejected | 1.000 | — → — | — → — | — → — | None/None | tooling, zero tok/s: scripts/ledger_integrity._check guarded path.read_text(encoding='utf-8') with except OSError only, so a row whose bytes are not valid UTF-8 raised UnicodeDecodeError -- a ValueError, not an OSError -- and escaped as a bare traceback with no path, contradicting the module docstring and breaking check_release_state, the only caller that converts LedgerIntegrityError into a reported integrity_problem. check_release_state.load had the same hole on the other half: it caught (json.JSONDecodeError, OSError) around src.read_text() with no encoding, and its entries map is a bare glob('*.json') that never reaches ledger_integrity, so the two files had to ship together. Both guards widened, the encoding pinned, three tests added that fail on base_sha with a bare UnicodeDecodeError and pass with the patch. No perf claim, no gate owed: neither file is under GATE_TIMED_ROOTS. |
 
 ## 读图规则
 
