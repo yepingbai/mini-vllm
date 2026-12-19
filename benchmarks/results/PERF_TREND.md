@@ -7,7 +7,7 @@
 
 - 最近 accepted：`033005`，perf_index **1.100**
 - 累计 accepted 倍数（几何链乘，非端到端）：**2.837×**——11 版逐轮同轮 ABBA 比值连乘，非端到端 A/B；端点实测 2.01×（95% CI 1.90–2.11，gates/204001）
-- accepted / 总轮次：**11 / 1400**
+- accepted / 总轮次：**11 / 1401**
 - 最新 B1：**15.94 tok/s**；B8：**78.76 tok/s**；prefill512 TTFT：**902 ms**（最后一条 accepted：`033005` · 2026-12-03）
 
 ## perf_index 曲线
@@ -1497,6 +1497,7 @@ TL 批的是 `lane7-030321-row-dependent-decode-panel-count`：把 `mini_vllm/la
 | 1398 | `183229` | 2026-12-19T18:33:17 | rejected | 1.000 | — → — | — → — | — → — | None/None | tooling, zero tok/s. A decision names the proposals it approved and rejected and its own proposals file lists what was proposed; no arm read the two together, so an approval no lane ever proposed would have stood unread. |
 | 1399 | `184001` | 2026-12-19T18:47:58 | rejected | 1.000 | — → — | — → — | — → — | None/None | tooling, zero tok/s: bind the gate artifact's perf_index to its ledger row's perf_index; 1239 pairs agree, one rounds to six places |
 | 1400 | `190027` | 2026-12-19T19:03:44 | rejected | 1.000 | — → — | — → — | — → — | None/None | tooling, zero tok/s: a gate declaring passed=true is held to the perf_index it declares beside it; 1249 judged pairs, the 2 passes clear 1.03 |
+| 1401 | `191229` | 2026-12-19T19:15:38 | rejected | 1.000 | — → — | — → — | — → — | None/None | tooling, zero tok/s: a gate declaring passed=true is held to its accuracy block's exact/total pair; 2 passes both 12 of 12 |
 
 ## 读图规则
 

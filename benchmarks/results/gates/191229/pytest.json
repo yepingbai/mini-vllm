@@ -9,5 +9,13 @@
   "baseline": 714,
   "new_tests_count": 14,
   "scope_files": 54,
-  "notes": "54 scoped files; tests/test_check_evidence_ledger.py excluded (741s, not in scope)."
+  "notes": "54 scoped files; tests/test_check_evidence_ledger.py excluded (741s, not in scope).",
+  "published": {
+    "final_head": "a11dd39841ac701aa78cd9d559590e81868e4172",
+    "final_tree": "4c6b37a5a7da91ab28f01434e13ce1d3fd478591",
+    "refs_containing": [
+      "refs/heads/bench-dev-improved-191229-agent1"
+    ],
+    "contract": "run-tree-sha/1"
+  }
 }
