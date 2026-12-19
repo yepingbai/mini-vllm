@@ -1,0 +1,51 @@
+{
+  "cycle": "201228",
+  "run_id": "201228",
+  "kind": "no_gate",
+  "branch": "bench-dev-improved-201228-agent1",
+  "base_sha": "d11d8e77",
+  "approved_proposal": "main-touched-binding",
+  "tl_approval": "APPROVED:main-touched-binding",
+  "tl_signoff": "SIGNED:201228",
+  "decision": "rejected",
+  "passed": false,
+  "perf_index": 1.0,
+  "changed_files": [
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_main_touched.py",
+    "benchmarks/ledger/201228.json",
+    "benchmarks/results/gates/201228/proposals.json",
+    "benchmarks/results/gates/201228/proposals_decision.json",
+    "benchmarks/results/gates/201228/no_gate.json",
+    "benchmarks/results/gates/201228/pytest.json",
+    "docs/CYCLE_RUNBOOK.md"
+  ],
+  "timed_path_untouched": true,
+  "test_suite": {
+    "artifact": "benchmarks/results/gates/201228/pytest.json",
+    "command": "python -m pytest -q <59 files>",
+    "passed": 790,
+    "failed": 0,
+    "errors": 0,
+    "skipped": 0,
+    "baseline": 778
+  },
+  "b8_basis": "not measured this cycle. One checker function and one test module; no engine file, no gate file, no golden case, so there is nothing to time.",
+  "one_variable": "nothing in the archive records that main was touched: 1155 artifacts and 1388 ledger rows state main_touched false, 173 artifacts and 17 rows state nothing, none states true",
+  "reason": "tooling, zero tok/s. Not touching main outranks every other rule, and both the artifact and the row carry the field that answers it; the verifier checked which ref the branch sits on, never what the round said about main itself.",
+  "failure_reasons": [
+    "no_perf_claim_tooling_round"
+  ],
+  "regenerated_artifacts_by_publish": [
+    "benchmarks/results/GATE_REGISTRY.md",
+    "benchmarks/results/PERF_TREND.md",
+    "benchmarks/results/dashboard/dashboard.json",
+    "benchmarks/results/dashboard/index.html",
+    "benchmarks/results/dashboard/ledger-index.json",
+    "benchmarks/results/dashboard/live-cycles-data.js",
+    "benchmarks/results/dashboard/live.html",
+    "benchmarks/results/figs/perf_trend.svg",
+    "benchmarks/results/gate_registry.json"
+  ],
+  "notes": "no gate: no perf claim, so run_gate.py was not invoked and B8 was not timed. Suite 790 = 778 (200030 post-publish) + 12 new cases; timed roots untouched."
+}
