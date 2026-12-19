@@ -1,0 +1,16 @@
+{
+  "cycle": "182001-r4",
+  "command": "python -m pytest -q $(cat /tmp/scope182001.txt)",
+  "passed": 676,
+  "failed": 0,
+  "errors": 0,
+  "skipped": 0,
+  "baseline": 664,
+  "raw": "676 passed",
+  "new_tests_count": 12,
+  "new_tests": [
+    "tests/test_check_release_state_record_identifier.py"
+  ],
+  "scope_note": "181245-r2's 49-file scope plus tests/test_check_release_state_record_identifier.py (50 files). tests/test_check_evidence_ledger.py stays out (~741 s).",
+  "baseline_note": "676 - 12 new cases = 664, which is 181245-r2's post-publish 664; no case was deleted or skipped."
+}
