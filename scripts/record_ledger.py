@@ -605,7 +605,8 @@ def pin_close_line(pin_path: Path = PIN_FILE):
 
     Read from the file, never hardcoded: the tuple grows one member per
     rejected cycle, so its closing line moves and a constant would rot into a
-    hint that points at the wrong place.
+    hint that points at the wrong place.  The closer is found by counting
+    bracket depth (see below), not by matching a bare ``)`` line.
     """
     try:
         lines = Path(pin_path).read_text(encoding="utf-8").splitlines()
@@ -618,9 +619,31 @@ def pin_close_line(pin_path: Path = PIN_FILE):
     )
     if start is None:
         return None
+    # Bracket depth, not "the first line that is a bare )".  A member grouped as
+    # ``("010008", "075232"),`` or a comment that mentions a parenthesis would
+    # otherwise end the region early, and the member scan -- which stops at this
+    # line -- would silently drop every id after it.  Text after ``#`` and
+    # brackets inside quotes are skipped because the literal's editorial
+    # comments contain both.
+    depth = 0
+    opened = False
     for number in range(start, len(lines) + 1):
-        if lines[number - 1].strip() == ")":
-            return number
+        code, _sep, _comment = lines[number - 1].partition("#")
+        quote = None
+        for char in code:
+            if quote is not None:
+                if char == quote:
+                    quote = None
+                continue
+            if char in "\"'":
+                quote = char
+            elif char == "(":
+                depth += 1
+                opened = True
+            elif char == ")":
+                depth -= 1
+                if opened and depth == 0:
+                    return number
     return None
 
 
@@ -656,12 +679,20 @@ def pin_members(pin_path: Path = PIN_FILE):
     if start is None:
         return []
     members = []
-    for number in range(start, close):
+    # start + 1: the opener line carries the ``(`` that delimits the region,
+    # and counting it as a grouped member would refuse every real file.
+    for number in range(start + 1, close):
         # The literal carries editorial comments between members, so strip the
         # comment before scanning -- but refuse if the comment itself quotes an
         # id, since then the textual order no longer decides the tuple order.
         code, _sep, comment = lines[number - 1].partition("#")
         if _PIN_MEMBER_RE.search(comment):
+            return []
+        # A bracket in the region means a member is grouped, so the ids inside
+        # it would be counted as its own members and a position could name a
+        # line that is not a member at all.  Refuse, like every other
+        # ambiguity here, and let the caller fall back to the append wording.
+        if "(" in code or ")" in code:
             return []
         members.extend((match.group(1), number)
                        for match in _PIN_MEMBER_RE.finditer(code))

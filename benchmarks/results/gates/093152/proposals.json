@@ -1,0 +1,64 @@
+{
+ "cycle": "093152",
+ "dispatched": 8,
+ "submitted": 8,
+ "lanes": [
+  {
+   "lane": "q1clock-perf",
+   "question": "is there one unexplored >=8.3 ms b8 win that fits one window?",
+   "filed": false,
+   "finding": "NO CANDIDATE. In-situ census: 99.46 ms/step, GEMM 70.26 ms (70.6%) at 141.1 GFLOP/s against a filed M=8 ceiling of 139.2 (101% of its own roof); no non-GEMM block reaches 8.3 ms (largest is a 12.30 ms elementwise tail that is dispatch-bound at 43-46 us/call on both 1 and 8 threads). Closest unexplored idea (KV-scatter fusion) is ~1.3 ms, ceiling 1.011 index. 15 closed doors re-checked. PANEL_STRIDE_PAD is absent from HEAD, so the pad needs a re-port before anyone re-prices it."
+  },
+  {
+   "lane": "q1pin",
+   "question": "how does a nested bracket break the closer scan, and what is the minimal fix?",
+   "filed": true,
+   "proposal_id": "q1pin",
+   "finding": "Narrower than assumed: a one-line group and comment parens do NOT move HEAD's closer (they never strip to a bare ')'). A bare nested closer on its own line does, and pasting there concatenates adjacent string literals ('075232'+'999002'), corrupting the id silently. Separately pin_members counts a group's ids as its own members (32->34). Depth counting must skip comments: the literal's comment parens balance only in aggregate (4 unbalanced lines)."
+  },
+  {
+   "lane": "q3outdir",
+   "question": "the --out-dir hint claim",
+   "filed": true,
+   "proposal_id": "q3outdir",
+   "finding": "Reproduced again at HEAD: with --out-dir /tmp/... the hint still asserts the registry will list the row, though gate_registry.py:45 reads only benchmarks/ledger. Row is valid; only the sentence is false. Filed, not landed: the fix is a wording choice (warn vs suppress) and one supplement per round."
+  },
+  {
+   "lane": "q4legal",
+   "question": "may this round land without a gate?",
+   "filed": false,
+   "finding": "Yes. GATE_TIMED_ROOTS (check_evidence.py:24962) excludes scripts/record_ledger.py and tests/; A243 (:25368) permits timed_path_untouched true with perf_index exactly 1.0; TEAM_PROTOCOL.md:143 allows 1 main + 1 pure test/tool supplement. 1363-row archive already carries 1219 no_gate rows."
+  },
+  {
+   "lane": "q5suite",
+   "question": "blast radius and runtime",
+   "filed": false,
+   "finding": "Only tests/test_record_ledger_pin_hint.py references pin_close_line (one test NAME, no assertion on the implementation detail). Nothing asserts 'first bare )'. 35 passed for the two pin/registry files; 188 passed for the scoped 17-file set in 7.18s. A full pytest run does not fit the cycle."
+  },
+  {
+   "lane": "q6defects",
+   "question": "other landable tool defects",
+   "filed": false,
+   "finding": "check_evidence.py reports 953 lines of mostly-advisory output; the two defects worth fixing in this file are the --out-dir claim (q3outdir) and a '#' inside a quoted id truncating the member scan (cannot bite with six-digit ids). Nothing blocking on a scripts/ or tests/ file."
+  },
+  {
+   "lane": "q7red",
+   "question": "is another supplement the right use of this cycle?",
+   "filed": false,
+   "finding": "Argued both ways with numbers. Against: five consecutive no_gate rounds, last accept 033005 16.2 days ago (perf_index 1.100), 1016 rejected + 31 timeout since, 41 of 2161 commits touch mini_vllm/, and PERF_TREND.md:8's published absolute anchor (B1 15.94/B8 78.76) is ~5% off the same site's current baselines. For: bar 1.03 sits below the drift floor 1.0321 and below MDE90 1.0507, P(pass|1.030)=0.501, best lever in 1363 rows is 1.0239. The red lane's own recommendation is a human bar/estimator decision, which this cycle cannot take."
+  },
+  {
+   "lane": "q8errata",
+   "question": "does anything in the archive's own record need correcting this round?",
+   "filed": false,
+   "finding": "The lane undercounted the literal's member-bearing lines (23, not 19) and its function line numbers were stale by up to 5 -- both re-verified before use. No numeric errata this round; last cycle's 7.532.7 corrections stand."
+  }
+ ],
+ "filed": [
+  "q1pin",
+  "q3outdir"
+ ],
+ "approved": "q1pin",
+ "decision": "approved 1 (q1pin: bracket-depth closer + refuse-on-grouped-member, a pure tool supplement under TEAM_PROTOCOL.md:143 - scripts/record_ledger.py + one fixture + the runbook section). q3outdir reproduced a second defect but was not approved: one supplement per round, and its fix is a policy choice. q1clock-perf filed NO CANDIDATE with a full census, so no perf variable was attempted.",
+ "note": "No gate spent. The approved change is invisible on the real artifact by construction (both the naive and depth counters answer 161 today) - it is validated only against a fixture carrying all three hazards the file is one edit away from."
+}

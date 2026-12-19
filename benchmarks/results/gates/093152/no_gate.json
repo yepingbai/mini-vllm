@@ -1,0 +1,61 @@
+{
+ "cycle": "093152",
+ "kind": "no_gate",
+ "decision": "rejected",
+ "reason": "NO GATE SPENT AND NO PERF VARIABLE ATTEMPTED - the round is the tool supplement TEAM_PROTOCOL.md:143 allows, closing the hazard the previous cycle filed but did not build: scripts/record_ledger.py::pin_close_line took the first line whose strip() == ')' as the pin literal's closer. State the defect at its true width, because the loose version is false: a one-line group like ('010008', '075232'), does NOT move the closer (it strips to '),'), and comment prose with (x) or a stray quote does not either - HEAD is immune to both. What breaks it is a nested closer written bare on its own line, valid Python exactly when the group is the tuple's last element with no trailing comma: HEAD then cites the INNER closer, and pasting the new id there puts it next to '075232' inside the group, where adjacent string literals concatenate - ('010008', '075232999002'). The id is corrupted, the row is never pinned, and the ordered == at tests/test_gate_registry.py:265 reds the next cycle, which is the shape 191509, 225740 and 075232 each already demonstrated. pin_close_line now counts bracket depth from the opener, treating text after '#' and brackets inside quotes as prose; pin_members now refuses ([]) when the region holds a bracket, so a grouped member degrades to the honest unproved append wording instead of a confident wrong position. Comment-parenthesis balance is mandatory rather than cosmetic: the literal's 56 interleaved comment lines carry 11 '(' and 11 ')', balanced only in aggregate, with four individually unbalanced lines. READ THIS BEFORE TRUSTING A GREEN RUN: the change is INVISIBLE on the real artifact - the naive depth counter and the depth counter both answer 161 on today's tests/test_gate_registry.py, so the only validation possible is the fixture, which carries a bare nested closer, an unbalanced comment paren, a comment ')' and a lone comment quote at once (HEAD fails it 8 != 9; a naive depth counter fails it as None). 17 affected test files, 188 passed in 7.18s. No file under mini_vllm/, benchmarks/bench_gate.py, scripts/run_gate.py or benchmarks/golden changed, so perf_index is pinned to exactly 1.0 with timed_path_untouched true per A243 (scripts/record_ledger.py and tests/ are outside GATE_TIMED_ROOTS, check_evidence.py:24962).",
+ "cycle_note": "The perf lane filed NO CANDIDATE and the number is worth recording: an in-situ census puts the b8 step at 99.46 ms with 70.26 ms (70.6%) in GEMM running at 141.1 GFLOP/s against a filed M=8 ceiling of 139.2 - the pool is at 101% of its own roof, and no non-GEMM block reaches the 8.3 ms that a 1.03 index needs from b8 alone (the largest is a 12.30 ms elementwise tail that is dispatch-bound at 43-46 us/call on both 1 and 8 threads under an 8.16 ms per-step budget). The only mechanism in the archive that ever deleted >=8.6 ms at b8 is the conditional pad, which misses the bar by 0.00083, costs 2.0043x resident memory and is absent from HEAD (PANEL_STRIDE_PAD is not an ancestor), so it needs a re-port before it can even be re-priced. The red lane's counterweight is recorded rather than argued away: this is the fifth consecutive no_gate round, the last accept is 033005 sixteen days back at perf_index 1.100, 1016 rows were rejected and 31 timed out since, only 41 of 2161 commits touch mini_vllm/, and PERF_TREND.md:8 still publishes B1 15.94 / B8 78.76 while the same site's current baselines are 17.1186 / 83.0376 - a ~5% absolute drift the archive cannot attribute because 1219 of its 1363 rows declare 1.0 by construction. That is a bar-and-estimator decision the round cannot take; what it can do is stop handing the operator a hint that corrupts an id.",
+ "perf_index": 1.0,
+ "timed_path_untouched": true,
+ "changed_files": [
+  "scripts/record_ledger.py",
+  "tests/test_record_ledger_pin_hint.py",
+  "docs/CYCLE_RUNBOOK.md",
+  "benchmarks/ledger/093152.json",
+  "benchmarks/results/gates/093152/no_gate.json",
+  "benchmarks/results/gates/093152/proposals.json",
+  "benchmarks/results/gates/093152/proposals_decision.json",
+  "benchmarks/results/gates/093152/pytest.json",
+  "benchmarks/results/GATE_REGISTRY.md",
+  "benchmarks/results/PERF_TREND.md",
+  "benchmarks/results/dashboard/dashboard.json",
+  "benchmarks/results/dashboard/index.html",
+  "benchmarks/results/dashboard/ledger-index.json",
+  "benchmarks/results/dashboard/live-cycles-data.js",
+  "benchmarks/results/dashboard/live.html",
+  "benchmarks/results/figs/perf_trend.svg",
+  "benchmarks/results/gate_registry.json"
+ ],
+ "test_suite": "python -m pytest -q -p no:cacheprovider tests/test_record_ledger_pin_hint.py tests/test_record_ledger_approval_receipt.py tests/test_record_ledger_atomic.py tests/test_record_ledger_changed_files.py tests/test_record_ledger_comparison_guard.py tests/test_record_ledger_proposal_binding.py tests/test_record_ledger_provenance_marker.py tests/test_prelease_unstable_pin_preflight.py tests/test_prelease_pin_preflight_precedes_freeze.py tests/test_prelease_manifest_preflight.py tests/test_version_snapshot_preflight.py tests/test_gate_registry.py tests/test_ledger_g2_gate.py tests/test_check_evidence_doc_links.py tests/test_check_evidence_document_references.py tests/test_check_evidence_docs_commands.py tests/test_check_evidence_changed_files_coverage.py -> 188 passed in 7.18s",
+ "accuracy": {
+  "gate_invoked": false,
+  "why": "no engine code changed; accuracy is a property of the model path, which this round did not touch"
+ },
+ "proposals": {
+  "dispatched": 8,
+  "submitted": 8,
+  "filed": [
+   "q1pin",
+   "q3outdir"
+  ],
+  "approved": "q1pin"
+ },
+ "approved_proposal": "q1pin",
+ "no_gate_why": "the only approved change is a pure tool supplement (scripts/record_ledger.py + its tests + docs); no timed-path file changed and no perf claim is made",
+ "spent": {
+  "gate_seconds": 0,
+  "microbench_seconds": 0,
+  "note": "the perf lane read archived census artifacts and re-checked closed doors; nothing was re-timed on the box this round"
+ },
+ "changed_files_note": "tool fix + one fixture + runbook append + this round's own record (gate dir + ledger row) + the nine publisher-regenerated projections; declared before the artifacts commit exists",
+ "regenerated_artifacts_by_publish": [
+  "benchmarks/results/GATE_REGISTRY.md",
+  "benchmarks/results/PERF_TREND.md",
+  "benchmarks/results/dashboard/dashboard.json",
+  "benchmarks/results/dashboard/index.html",
+  "benchmarks/results/dashboard/ledger-index.json",
+  "benchmarks/results/dashboard/live-cycles-data.js",
+  "benchmarks/results/dashboard/live.html",
+  "benchmarks/results/figs/perf_trend.svg",
+  "benchmarks/results/gate_registry.json"
+ ]
+}

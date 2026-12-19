@@ -288,3 +288,32 @@ def test_the_append_is_only_called_correct_when_the_order_was_proved():
     unproved = "\n".join(_pin_lines(_entry("999412")))
     assert "END of the MEASURED_UNSTABLE tuple" in unproved
     assert "sorts after the last member's" not in unproved
+
+
+def test_a_nested_bracket_does_not_move_the_cited_closing_line(tmp_path):
+    """The cited line must be the literal's closer, not a nested ``)``.
+
+    A member grouped as ``("010008", "075232"),`` puts a closer on its own line
+    before the tuple's own.  Taking that line would tell the operator to paste
+    the new id there, and pasting it next to ``"075232"`` inside the group makes
+    Python concatenate the two literals -- the id is silently corrupted and the
+    row is never pinned.  Depth counting also has to ignore the literal's
+    editorial comments, which carry unbalanced ``(``/``)`` and stray quotes.
+    """
+    fake_pin = tmp_path / "pin.py"
+    fake_pin.write_text(
+        'MEASURED_UNSTABLE = (\n'
+        '    "010008",\n'
+        '    # the "(unclosed" marker, (docs/X and (artifacts are prose\n'
+        '    # nor must this ")" close one\n'
+        '    # and the lone " quote must not start a string\n'
+        '    (\n'
+        '        "075232",\n'
+        '    )\n'
+        ')\n',
+        encoding="utf-8",
+    )
+    assert rl.pin_close_line(fake_pin) == 9
+    # Grouped members are not positions this tool may name: refuse outright
+    # rather than count the group's ids as two extra members.
+    assert rl.pin_members(fake_pin) == []
