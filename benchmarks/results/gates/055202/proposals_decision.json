@@ -1,0 +1,38 @@
+{
+  "run_id": "055202",
+  "agent": "agent1",
+  "tl_approval": "APPROVED:board-cycles",
+  "decision": "accepted",
+  "approved": {
+    "id": "board-cycles",
+    "landed": {
+      "commit": "f11ec3b666a752ca5bee28392b32ecb0964f82df",
+      "files": [
+        "scripts/check_release_state.py",
+        "tests/test_check_release_state_dashboard_cycles.py"
+      ]
+    }
+  },
+  "rejected": [
+    {
+      "id": "board-ordinal",
+      "measured": {
+        "entries": 1444,
+        "rows_with_cycle_field": 0
+      }
+    },
+    {
+      "id": "proposal-ids-vs-decision",
+      "measured": {
+        "pairs": 485,
+        "runs_with_unmatched_ids": 135
+      }
+    },
+    {
+      "id": "perf-gate",
+      "measured": {
+        "note": "documented exhausted: best unmerged 1.02917 against a 1.03 bar and 1.0423 four-round MDE; b8-only lever needs r_b8 >= 1.0927"
+      }
+    }
+  ]
+}

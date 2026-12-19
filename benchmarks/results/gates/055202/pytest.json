@@ -1,0 +1,11 @@
+{
+  "run_id": "055202",
+  "kind": "pytest",
+  "passed": 1374,
+  "failed": 0,
+  "errors": 0,
+  "skipped": 0,
+  "baseline": 1359,
+  "command": "python -m pytest -q @/tmp/scope055202.txt",
+  "note": "predicted post-publish counts: 1359 baseline + 15 new cases in tests/test_check_release_state_dashboard_cycles.py"
+}

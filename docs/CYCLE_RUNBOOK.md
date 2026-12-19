@@ -52578,3 +52578,15 @@ runbook 是只能追加的，那些句子改不了；判它们只会永久报同
 **反例记录。** 先量的两条候选仍在档案里否着，这一轮没有复活它们：「decision 里的 id 要出现在同轮 proposals 里」有 135/485 轮不符，「一轮只列一个批准其余全拒」有 459/485 对不符——早期提案文件与 decision 用的是两套写法，且早期只记一条常设的 perf-gate 拒绝。
 
 **计数。** 1328 行全部点名了存在的 ledger 行，决策 1328 行全对，perf_index 1328 行全对；93 行的 B1/B8 两格是数值对，全部与产物的两位小数相等；`check_evidence` ERRORS: 0，`check_release_state --ref HEAD` problems: []，套件 1359 passed / 0 failed（基线 1344，+15）；施工 ca8f5665 于 05:36:40（起 05:35:28，T+6 05:41:28，盒内）。
+
+## 7.614 Cycle 055202 (tooling): 看板画的每一轮都要是它点名的那条账
+
+`benchmarks/results/dashboard/dashboard.json` 带着页面画的那条逐轮序列：每一轮写它的 created_at、决策、perf_index、那一刻的累计链值，以及 B1 与 B8 两个 case 的候选读数。序列上方的摘要有别的臂在读——accepted 计数、链总值——序列本身却没有：一格可以把 rejected 的轮次画成 accepted，可以带着 2.9 的累计落在账里 1.4 的行上，而所有摘要检查照样一致，因为没有一条读单个格子。
+
+**判一条。** 全在一格与它点名的 ledger 行之间：行存在；created_at、decision、perf_index、cumulative 四个字段等于行里的值（行上没有 cumulative 的那几版不判这一项）；run 留下 comparison.json 时，b1 与 b8 两个读数等于这份产物里 candidate 的 primary_tok_s，产物有读数而格子空着也算矛盾。
+
+**不判：** 格子上的序号 `n`——ledger 行里没有这个字段（先量过：1444 格里带 cycle 字段的行是 0，只有最近几轮工具轮自己写了），拿一处没有的字段去判另一处就是凭空造关系；`perf_ok` 这个布尔，它是看板自己的阈值读数，阈值该在门禁条款那边判；`prefill_ms`，它是由 prefill 吞吐换算出来的毫秒 TTFT。
+
+**反例记录。** 序号 n 这一条先在 1444 格上量过：ledger 侧 0 行有 cycle，直接否掉，没有复活。上一轮否掉的两条提案 id 关系这一轮仍否着，没有因为「顺手」再试。
+
+**计数。** 1444 格全部解析到 ledger 行，created_at / decision / perf_index / cumulative 四项 1444 格全对；148 个 case 读数全对；`check_evidence` ERRORS: 0，`check_release_state --ref HEAD` problems: []，套件 1374 passed / 0 failed（基线 1359，+15）；施工 f11ec3b6 于 05:52:47（起 05:52:02，T+6 05:58:02，盒内）。
