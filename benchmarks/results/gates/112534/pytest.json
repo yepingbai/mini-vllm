@@ -13,5 +13,13 @@
   "tests/test_bench_report_row_shape.py::test_a_dict_metrics_still_carries_its_cases",
   "tests/test_bench_report_row_shape.py::test_a_null_created_at_renders_a_blank_cell_not_a_crash"
  ],
- "note": "Every test file that drives the two writers or pins the artifacts they generate. tests/test_check_evidence_ledger.py is excluded on purpose: one of its cases shells out over the whole 1369-row archive (~12 min) and it does not import either module; it was started as part of an over-broad 32-file scope, killed, and is not counted here."
+ "note": "Every test file that drives the two writers or pins the artifacts they generate. tests/test_check_evidence_ledger.py is excluded on purpose: one of its cases shells out over the whole 1369-row archive (~12 min) and it does not import either module; it was started as part of an over-broad 32-file scope, killed, and is not counted here.",
+ "published": {
+  "final_head": "0952be26bdeb9138573cc532ebb420705a616650",
+  "final_tree": "da132dcda3b73819acf0b666eb35cf8a5290c2b4",
+  "refs_containing": [
+   "refs/heads/bench-dev-improved-112534-agent1"
+  ],
+  "contract": "run-tree-sha/1"
+ }
 }
