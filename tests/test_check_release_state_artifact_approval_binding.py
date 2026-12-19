@@ -38,8 +38,13 @@ def _artifact(root, run, receipt, approved, *, decision=True, field="tl_proposal
     (gate / "no_gate.json").write_text(json.dumps(record))
     if decision is not None:
         named = approved if approved_id is None else approved_id
-        (gate / "proposals_decision.json").write_text(json.dumps(
-            {"approved": {"id": named} if decision is True else decision}))
+        if decision is True:            # the ordinary object form
+            body = {"approved": {"id": named}}
+        elif isinstance(decision, str):  # the plain-string form
+            body = {"approved": decision}
+        else:                            # a whole decision file, written as given
+            body = decision
+        (gate / "proposals_decision.json").write_text(json.dumps(body))
     return gate
 
 
@@ -112,8 +117,69 @@ def test_the_real_232002_r4_is_grandfathered():
 
 
 def test_the_grandfathered_six_are_the_six_the_census_found():
-    assert crs.ARTIFACT_APPROVAL_GRANDFATHERED == frozenset(
-        {"171700", "175249", "181154", "232002-r4", "233311", "234002-r2"})
+    assert set(crs.ARTIFACT_APPROVAL_GRANDFATHERED) == {
+        "171700", "175249", "181154", "232002-r4", "233311", "234002-r2"}
+    assert crs.ARTIFACT_APPROVAL_GRANDFATHERED["232002-r4"] == "scheduler-stats-counters"
+
+
+def test_grandfather_pins_the_value_not_the_run(tmp_path):
+    """A blanket per-run skip would hide anything re-filed inside the six."""
+    _artifact(tmp_path, "232002-r4", "some-third-foreign", "cpu-kv-budget",
+              approval="APPROVED:some-third-foreign")
+    problems = crs._artifact_tl_proposal_unbound(tmp_path)
+    assert len(problems) == 2
+    assert all("some-third-foreign" in p for p in problems)
+
+
+def test_the_grandfathered_value_itself_is_tolerated(tmp_path):
+    _artifact(tmp_path, "232002-r4", "scheduler-stats-counters", "cpu-kv-budget",
+              approval="APPROVED:scheduler-stats-counters")
+    assert crs._artifact_tl_proposal_unbound(tmp_path) == []
+
+
+def test_the_receipt_spelling_is_read_the_way_the_writer_strips_it(tmp_path):
+    for i, form in enumerate(("approved:cpu-kv-budget", "Approved:cpu-kv-budget",
+                              " APPROVED:cpu-kv-budget ", "APPROVED\uff1acpu-kv-budget",
+                              "APPROVED:  cpu-kv-budget  ")):
+        _artifact(tmp_path, f"10103{i}", "cpu-kv-budget", "cpu-kv-budget", approval=form)
+    assert crs._artifact_tl_proposal_unbound(tmp_path) == []
+
+
+def test_a_foreign_receipt_in_a_lowercase_spelling_is_still_reported(tmp_path):
+    _artifact(tmp_path, "101040", "cpu-kv-budget", "cpu-kv-budget",
+              approval="approved:scheduler-stats-counters")
+    problems = crs._artifact_tl_proposal_unbound(tmp_path)
+    assert len(problems) == 1 and "scheduler-stats-counters" in problems[0]
+
+
+def test_an_approval_receipt_without_an_id_receipt_is_still_bound(tmp_path):
+    """64 archived artifacts carry only the approval half."""
+    _artifact(tmp_path, "101041", None, "cpu-kv-budget", field=None,
+              approval="APPROVED:scheduler-stats-counters")
+    problems = crs._artifact_tl_proposal_unbound(tmp_path)
+    assert len(problems) == 1 and "tl_approval" in problems[0]
+
+
+def test_a_null_id_receipt_does_not_disable_the_approval_half(tmp_path):
+    _artifact(tmp_path, "101042", None, "cpu-kv-budget",
+              approval="APPROVED:scheduler-stats-counters")
+    problems = crs._artifact_tl_proposal_unbound(tmp_path)
+    assert len(problems) == 1 and "tl_approval" in problems[0]
+
+
+def test_a_non_string_receipt_is_reported_rather_than_skipped(tmp_path):
+    _artifact(tmp_path, "101043", "cpu-kv-budget", "cpu-kv-budget",
+              approval=["APPROVED:scheduler-stats-counters"])
+    problems = crs._artifact_tl_proposal_unbound(tmp_path)
+    assert len(problems) == 1 and "list" in problems[0]
+
+
+def test_a_malformed_decision_is_reported_rather_than_switching_the_rule_off(tmp_path):
+    _artifact(tmp_path, "101044", "cpu-kv-budget", "cpu-kv-budget",
+              decision={"approved": {"name": "cpu-kv-budget"}},
+              approval="APPROVED:cpu-kv-budget")
+    problems = crs._artifact_tl_proposal_unbound(tmp_path)
+    assert len(problems) == 1 and "names no proposal" in problems[0]
 
 
 def test_the_reader_is_wired_and_the_archive_is_green():

@@ -84,8 +84,17 @@ APPROVAL_GRANDFATHERED = frozenset({"033005", "082254", "172002"})
 # receipt half of a no_gate record was copied from another run and nothing ever
 # compared it with the filing record.  The archive is append-only, so the six
 # stay grandfathered by run_id and the rule binds what is written after it.
-ARTIFACT_APPROVAL_GRANDFATHERED = frozenset(
-    {"171700", "175249", "181154", "232002-r4", "233311", "234002-r2"})
+# It pins the *value* as well as the run: a blanket per-run skip would hide any
+# new or re-filed receipt inside those six, so the exemption is "this run once
+# filed this exact foreign id", and anything else written there is still read.
+ARTIFACT_APPROVAL_GRANDFATHERED = {
+    "171700": "preempt-self-vs-tail",
+    "175249": "preempt-self-vs-tail",
+    "181154": "preempt-self-vs-tail",
+    "232002-r4": "scheduler-stats-counters",
+    "233311": "scheduler-stats-counters",
+    "234002-r2": "scheduler-stats-counters",
+}
 # The boundary is an instant, not a string prefix.  Compared as text, a row
 # with no ``created_at`` at all collapses to ``""`` and sorts before every
 # boundary; so does a genuine UTC spelling of an instant *after* it
@@ -334,6 +343,46 @@ def _approved_id_of(decision):
     return None
 
 
+def _approval_id_of(value):
+    """The proposal id in an ``APPROVED:<id>`` receipt, or None for other forms.
+
+    Case, surrounding space and the colon's width are all spelling, not
+    meaning: the writer's own receipt check strips before it compares, so a
+    reader that only accepts ``APPROVED:`` exactly would accept a receipt the
+    writer wrote and never read it.  ``SIGNED:`` and the ``NO_LANE_APPROVED``
+    states are not approval ids and return None.
+    """
+    if not isinstance(value, str):
+        return None
+    text = value.strip()
+    head, sep, tail = text.partition(":")
+    if sep == "":
+        head, sep, tail = text.partition("\uff1a")
+    if sep == "" or head.strip().upper() != "APPROVED":
+        return None
+    return tail.strip()
+
+
+def _decision_approval(decision):
+    """(state, id) for a decision file: 'absent' | 'named' | 'malformed'."""
+    if not isinstance(decision, dict) or "approved" not in decision:
+        return "absent", None
+    approved = decision["approved"]
+    if approved is None:
+        return "absent", None
+    if isinstance(approved, str):
+        name = approved.strip()
+        return ("named", name) if name else ("malformed", None)
+    if isinstance(approved, dict):
+        if "id" not in approved:
+            return "malformed", None
+        name = approved["id"]
+        if isinstance(name, str) and name.strip():
+            return "named", name.strip()
+        return "malformed", None
+    return "malformed", None
+
+
 def _artifact_tl_proposal_unbound(root) -> list[str]:
     """A no_gate receipt must name the proposal its own decision filed.
 
@@ -342,58 +391,83 @@ def _artifact_tl_proposal_unbound(root) -> list[str]:
     summary), and ``proposals_decision.json`` beside it is the record of what
     was actually approved.  ``_tl_proposal_unbound`` binds the same field on the
     *ledger* side, but the field's real population is here: 436 gate artifacts
-    carry it and no arm read the receipt at all.
+    carry ``tl_proposal_id`` and no arm read the receipt at all.
 
     The anchor was the hard part and it is the decision file, not either prose
     field: anchored on ``approved_proposal`` the rule binds 427 artifacts and
     reds 10, seven of which carry a *lane label* (``lane8``) in that field;
     anchored on ``proposals.approved`` it binds 216 and catches none of the real
     ones.  Anchored here it binds 426 and reds exactly 6, every one of them a
-    receipt copied from another cycle.  An artifact with no decision file, or a
-    decision file that names no proposal, is skipped: the archive has 10 of
-    those and none of them states what would be violated.
+    receipt copied from another cycle.
+
+    Two receipts, read independently.  The pair is checked field by field so
+    that a bad ``tl_proposal_id`` cannot hide a bad ``tl_approval`` or the
+    reverse: an artifact is bound if it carries *either* receipt.  That
+    widening closes a latent hole rather than a live one -- 56 artifacts carry
+    an approval receipt and no id receipt, but none of them has a decision file
+    that names an approved proposal, so the bindable count stays 426 and the
+    same six are still the only breaks.  The two siblings also agree wherever
+    both are present (0 of 428 disagree), which is why binding the second one
+    costs nothing and there is nothing to arbitrate when they do disagree.
+
+    An artifact with no decision file, or a decision file that names no
+    approved proposal at all, is skipped: the archive has 340 of those and none
+    states what would be violated.  A decision file whose ``approved`` is
+    present but names nothing is not skipped -- that is a malformed record, and
+    it would silently switch the rule off for its run.
     """
     bad: list[str] = []
     gates = Path(root) / "benchmarks" / "results" / "gates"
     for artifact in sorted(gates.glob("*/no_gate.json")):
         run = artifact.parent.name
-        if run in ARTIFACT_APPROVAL_GRANDFATHERED:
-            continue
         try:
             record = load(artifact)
         except (OSError, ValueError):
             continue
-        if not isinstance(record, dict) or "tl_proposal_id" not in record:
+        if not isinstance(record, dict):
             continue
+        receipts: list[tuple[str, str]] = []
         recorded = record.get("tl_proposal_id")
-        if recorded is None:
-            continue  # null is how an unproposed cycle says so
-        if not isinstance(recorded, str):
-            bad.append(f"{run}: no_gate.json tl_proposal_id is not a proposal name "
-                       f"({type(recorded).__name__}: {recorded!r})")
-            continue
-        if not recorded.strip():
-            bad.append(f"{run}: no_gate.json tl_proposal_id is blank")
+        if recorded is not None:
+            if not isinstance(recorded, str):
+                bad.append(f"{run}: no_gate.json tl_proposal_id is not a proposal "
+                           f"name ({type(recorded).__name__}: {recorded!r})")
+            elif not recorded.strip():
+                bad.append(f"{run}: no_gate.json tl_proposal_id is blank")
+            else:
+                receipts.append(("tl_proposal_id", recorded.strip()))
+        approval = record.get("tl_approval")
+        if approval is not None:
+            if not isinstance(approval, str):
+                bad.append(f"{run}: no_gate.json tl_approval is not a receipt "
+                           f"({type(approval).__name__}: {approval!r})")
+            else:
+                named = _approval_id_of(approval)
+                if named == "":
+                    bad.append(f"{run}: no_gate.json tl_approval is APPROVED: with "
+                               f"no proposal name")
+                elif named is not None:
+                    receipts.append(("tl_approval", named))
+        if not receipts:
             continue
         try:
             decision = load(artifact.parent / "proposals_decision.json")
         except (OSError, ValueError):
             continue
-        approved = _approved_id_of(decision)
-        if approved is None:
+        state, approved = _decision_approval(decision)
+        if state == "malformed":
+            bad.append(f"{run}: proposals_decision.json approved names no proposal, "
+                       f"so its receipt cannot be bound")
             continue
-        if recorded.strip() != approved:
-            bad.append(f"{run}: no_gate.json receipt names {recorded.strip()!r} but "
-                       f"its own decision approved {approved!r}")
-        approval = record.get("tl_approval")
-        if not isinstance(approval, str) or not approval.startswith("APPROVED:"):
+        if state == "absent":
             continue
-        named = approval.split(":", 1)[1].strip()
-        if not named:
-            bad.append(f"{run}: no_gate.json tl_approval is APPROVED: with no proposal name")
-        elif named != approved:
-            bad.append(f"{run}: no_gate.json tl_approval approves {named!r} but its own "
-                       f"decision approved {approved!r}")
+        grandfathered = ARTIFACT_APPROVAL_GRANDFATHERED.get(run)
+        for field, named in receipts:
+            if grandfathered is not None and named == grandfathered:
+                continue
+            if named != approved:
+                bad.append(f"{run}: no_gate.json {field} names {named!r} but its own "
+                           f"decision approved {approved!r}")
     return bad
 
 
