@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-19T16:52:11+0800",
+ "generated_at": "2026-12-19T17:01:16+0800",
  "git": {
-  "branch": "bench-dev-improved-165036-agent1",
-  "head_sha": "a8bbf128",
-  "head_subject": "bench(165036): the ledger's errata field now has a reader"
+  "branch": "bench-dev-improved-170021-agent1",
+  "head_sha": "6af7a48c",
+  "head_subject": "bench(170021): bind the ledger's kind field to the artifact its run wrote"
  },
  "summary": {
-  "cycles": 1388,
+  "cycles": 1389,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 1.0995477010754384,
@@ -16667,6 +16667,18 @@
    "n": 1388,
    "run_id": "165036",
    "created_at": "2026-12-19T16:51:58+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 1389,
+   "run_id": "170021",
+   "created_at": "2026-12-19T17:01:05+0800",
    "decision": "rejected",
    "perf_index": 1.0,
    "cumulative": 2.8371683108159402,
