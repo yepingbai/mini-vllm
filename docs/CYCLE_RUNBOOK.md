@@ -51124,3 +51124,35 @@ accepted，所以它仍未读；②`errata`（`121236`、`122003`、`173004-r2`�
 **计数。** 509 passed / 0 failed（基线 496，+13），`check_evidence` ERRORS: 0，`check_release_state --ref HEAD`
 problems: []。施工 `b8f479a8` 于 14:33:49（起 14:32:37，T+6 14:38:37，盒内）。
 
+## 7.550 Cycle 144950 (tooling): 凭据是一对，两半都要读
+
+§7.549 把 `tl_proposal_id` 那一半绑上了决定文件，故意留下 `tl_approval`。这一轮把另一半读完，并顺手证明
+「凭据是一对」这件事本身是可量的：**428 个两个字段都在的 artifact 里，两个兄弟字段从不互相矛盾（0 个）**。
+所以同一个锚同时绑两半，不需要仲裁规则，也不会因为多读一半而多出 red。
+
+| 面 | 可绑定 | red |
+|---|---|---|
+| `tl_proposal_id`（143237 起） | 426 | 6（已大赦） |
+| `tl_approval` 的 id 半边（本轮） | 484 中 6 个错 | 同样的 6 个 |
+
+**但这一轮的价值不在扩展，在被打回来的四次。** 对抗车道把扩展拆了，四个 fail-open 全部可复现：
+
+1. 只认字面 `APPROVED:`——`approved:`、`Approved:`、` APPROVED:x`、全角冒号 `APPROVED：x` 全都溜过去。
+   最刺眼的是前导空格：writer 自己比对前先 strip（`record_ledger.py:346`），所以 reader 比 writer 更宽松，
+   这是整条规则里唯一一处「写得进、读不到」。
+2. `no_gate.json` 没有 `tl_proposal_id` 键时，两个臂一起被跳过——而真实归档里 56 个 artifact 只带 approval 半边。
+3. `tl_proposal_id: null` 的 `continue` 写在 approval 检查之前，于是 null 能把 approval 臂一起关掉。
+4. 决定文件 `approved` 是 `{"name": ...}` 或 `{"id": 12}` 时，规则**静默关闭**而不是报错——最坏的形状：
+   一个畸形记录换来一条永不触发的规则。
+
+另外它指出大赦集合按 run_id 整条跳过是「按名字赦免」：把 `171700` 改成第三个外来 id 依然 green。
+现在改成按**历史值**赦免（`ARTIFACT_APPROVAL_GRANDFATHERED` 是 run→当时那个外来 id 的映射），六条里任何
+重新写入的值仍然会被读。全部四条 + 这一处在 `93197412` 关掉，14 个新用例钉住。
+
+**带名字和数字留给下一轮的东西**（不是耸肩）：①195 个 artifact 的决定文件指名了 approved id，四个凭据字段
+却全空——这是一个「要不要大赦」的决定，不是一条规则；②`210135` 把凭据放在 `gate.json` 里，没有任何臂读它。
+
+**计数。** 523 passed / 0 failed（基线 509，+14），`check_evidence` ERRORS: 0，`check_release_state --ref HEAD`
+problems: []。施工 `4a5f03dc` 于 14:50:16（起 14:49:50，T+6 14:55:50，盒内），修正 `93197412` 于 14:54:49
+（两条只读车道交卷之后，140306 先例）。
+
