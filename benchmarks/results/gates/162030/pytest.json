@@ -12,5 +12,13 @@
   "tests/test_check_release_state_artifact_approval_binding.py"
  ],
  "scope_note": "160105's 39-file scope, unchanged; six cases added to an existing module. tests/test_check_evidence_ledger.py stays out (~741 s).",
- "baseline_note": "544 - 6 new cases = 538, which is 160105's post-publish 538; no case was deleted or skipped."
+ "baseline_note": "544 - 6 new cases = 538, which is 160105's post-publish 538; no case was deleted or skipped.",
+ "published": {
+  "final_head": "bd05329db7b7f926a26695a53b673ed9c65f3efe",
+  "final_tree": "43a6e4190e735134d905323de2dc3dfc6c89290c",
+  "refs_containing": [
+   "refs/heads/bench-dev-improved-162030-agent1"
+  ],
+  "contract": "run-tree-sha/1"
+ }
 }

@@ -1,39 +1,50 @@
 {
- "cycle": "162030",
- "run_id": "162030",
- "kind": "no_gate",
- "branch": "bench-dev-improved-162030-agent1",
- "base_sha": "4d51443e",
- "approved_proposal": "decisionreceipt",
- "tl_approval": "APPROVED:decisionreceipt",
- "tl_signoff": "SIGNED:162030",
- "decision": "rejected",
- "passed": false,
- "perf_index": 1.0,
- "changed_files": [
-  "scripts/check_release_state.py",
-  "tests/test_check_release_state_artifact_approval_binding.py",
-  "benchmarks/ledger/162030.json",
-  "benchmarks/results/gates/162030/proposals.json",
-  "benchmarks/results/gates/162030/proposals_decision.json",
-  "benchmarks/results/gates/162030/no_gate.json",
-  "benchmarks/results/gates/162030/pytest.json",
-  "docs/CYCLE_RUNBOOK.md"
- ],
- "timed_path_untouched": true,
- "test_suite": {
-  "artifact": "benchmarks/results/gates/162030/pytest.json",
-  "command": "python -m pytest -q <39 files>",
-  "passed": 544,
-  "failed": 0,
-  "errors": 0,
-  "skipped": 0,
-  "baseline": 538
- },
- "b8_basis": "not measured this cycle. One reader and six cases changed; no engine file, no gate file, no golden case, so there is nothing to time.",
- "one_variable": "a decision file's own approval receipt is read against the approved block it sits beside: 62 bound, 16 signoff values left alone, 1 historical approval-with-no-approved-block grandfathered, 0 new reds",
- "reason": "tooling, zero tok/s, and coverage by construction. Every reader in this file anchors on proposals_decision.json and none of them ever opened its own receipt beside its own approved block, so an approval recorded with no approved block (080544) sat in the archive unremarked while four other arms read the same file for other reasons.",
- "failure_reasons": [
-  "no_perf_claim_tooling_round"
- ]
+  "cycle": "162030",
+  "run_id": "162030",
+  "kind": "no_gate",
+  "branch": "bench-dev-improved-162030-agent1",
+  "base_sha": "4d51443e",
+  "approved_proposal": "decisionreceipt",
+  "tl_approval": "APPROVED:decisionreceipt",
+  "tl_signoff": "SIGNED:162030",
+  "decision": "rejected",
+  "passed": false,
+  "perf_index": 1.0,
+  "changed_files": [
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_artifact_approval_binding.py",
+    "benchmarks/ledger/162030.json",
+    "benchmarks/results/gates/162030/proposals.json",
+    "benchmarks/results/gates/162030/proposals_decision.json",
+    "benchmarks/results/gates/162030/no_gate.json",
+    "benchmarks/results/gates/162030/pytest.json",
+    "docs/CYCLE_RUNBOOK.md"
+  ],
+  "timed_path_untouched": true,
+  "test_suite": {
+    "artifact": "benchmarks/results/gates/162030/pytest.json",
+    "command": "python -m pytest -q <39 files>",
+    "passed": 544,
+    "failed": 0,
+    "errors": 0,
+    "skipped": 0,
+    "baseline": 538
+  },
+  "b8_basis": "not measured this cycle. One reader and six cases changed; no engine file, no gate file, no golden case, so there is nothing to time.",
+  "one_variable": "a decision file's own approval receipt is read against the approved block it sits beside: 62 bound, 16 signoff values left alone, 1 historical approval-with-no-approved-block grandfathered, 0 new reds",
+  "reason": "tooling, zero tok/s, and coverage by construction. Every reader in this file anchors on proposals_decision.json and none of them ever opened its own receipt beside its own approved block, so an approval recorded with no approved block (080544) sat in the archive unremarked while four other arms read the same file for other reasons.",
+  "failure_reasons": [
+    "no_perf_claim_tooling_round"
+  ],
+  "regenerated_artifacts_by_publish": [
+    "benchmarks/results/GATE_REGISTRY.md",
+    "benchmarks/results/PERF_TREND.md",
+    "benchmarks/results/dashboard/dashboard.json",
+    "benchmarks/results/dashboard/index.html",
+    "benchmarks/results/dashboard/ledger-index.json",
+    "benchmarks/results/dashboard/live-cycles-data.js",
+    "benchmarks/results/dashboard/live.html",
+    "benchmarks/results/figs/perf_trend.svg",
+    "benchmarks/results/gate_registry.json"
+  ]
 }
