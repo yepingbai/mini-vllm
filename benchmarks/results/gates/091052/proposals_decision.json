@@ -1,0 +1,24 @@
+{
+ "cycle": "091052",
+ "tl_approval": "APPROVED:l6docs",
+ "approved": {
+  "id": "l6docs",
+  "title": "runbook 7.531: the pad is a full copy (+2.23 GiB), the quiet-host premise is retracted by the archive, construction timed out, and 7.530's expected-value arithmetic corrected",
+  "landed": {
+   "files": [
+    "docs/CYCLE_RUNBOOK.md"
+   ]
+  }
+ },
+ "rejected": [
+  {
+   "id": "l1pad",
+   "why": "the conditional pad diff is correct and bit-exact at b1 but not approved for construction: it needs linear.py + 5 assertion repairs + a new 6-function test file (l3test) inside a T+6min timebox, and its optimistic index 1.031942 is below the instrument's drift floor 1.0321 for +2.23 GiB of resident memory"
+  },
+  {
+   "id": "l7pin",
+   "why": "pin-hint defects confirmed (unconditional 'at the END'; omits the required tests/test_record_ledger_pin_hint.py:152 edit) but not landed this round: no time inside the timebox for a code+test change, and the hint was correct for the row actually in front of us"
+  }
+ ],
+ "note": "No gate spent: no engine code changed, so the row is kind no_gate with perf_index pinned to exactly 1.0 (A243)."
+}

@@ -1,0 +1,58 @@
+{
+ "cycle": "091052",
+ "kind": "no_gate",
+ "decision": "rejected",
+ "reason": "NO GATE SPENT, AND NOT FOR THE REASON LAST ROUND GAVE. The round opened on the quiet-host window (loadavg1 0.96) that cycle 084632 made its single re-spend condition, and eight read-only lanes were dispatched to price the rows>=8-conditional panel pad before building it. Two findings retired the spend. (1) The premise: every gate in the archive opened at env_start 0.6-1.2, and the 6-12 'busy' figures are comparison.loadavg measured at gate END, i.e. the gate's own two 8-thread servers (run_gate.py:721 vs :598); ANALYSIS_LOAD_PROVENANCE concludes there is no quiet/busy axis at all and ANALYSIS_AA_QUIET_HOST drew 0.9902 and 1.0316 on a host that started below loadavg 1. The condition is satisfied by every gate in the archive, including the rejected ones. (2) The mechanism's price: the pad is a FULL [out, in+pad] copy of every weight, not a stride - resident growth 2,394,304,512 B (2,283.44 MiB), total fp32 footprint 4.45 GiB = 2.0043x - allocated during warmup by the b8 case that every gate pass measures first, so b1 and prefill run at double residency while executing byte-identical code. The archived 050019 ratios (r_b8 1.09892, r_b1 0.99827, r_pre 0.99363) then give index 1.029152, not 1.031942, and even the optimistic 1.031942 is below this instrument's n=infinity drift floor 1.0321. Construction was then closed by the protocol's own timebox: T+6min = 09:16:52, and l3test priced the build at linear.py plus five pinned cache-key assertions plus a new six-function test file (no existing test calls the panel path at rows==8 with a cache, so a row-blind key is invisible and numerics cannot catch it). Recorded as a construction timeout, not a rejection of the mechanism. No file under mini_vllm/, benchmarks/bench_gate.py, scripts/run_gate.py or benchmarks/golden changed, so perf_index is pinned to exactly 1.0 per A243.",
+ "cycle_note": "What lands is the record: runbook 7.531 (the footprint arithmetic, the retracted quiet-host premise, both lanes' disagreeing price of the spend, the traps for a future spender) and 7.531.7, the errata l6docs forced onto last round's section - 7.530's P(pass) 0.27/0.22 is arithmetically wrong (a normal tail on its own mean 1.031942 gives 0.59 at sd 0.0083 and 0.55 at sd 0.0142), so its '4.5 gates / 78% discard' is overstated ~2.5x; the correct price is 1.7-1.8 gates and ~45%. The refusal stands, its price did not.",
+ "perf_index": 1.0,
+ "timed_path_untouched": true,
+ "changed_files": [
+  "docs/CYCLE_RUNBOOK.md",
+  "benchmarks/ledger/091052.json",
+  "benchmarks/results/gates/091052/no_gate.json",
+  "benchmarks/results/gates/091052/proposals.json",
+  "benchmarks/results/gates/091052/proposals_decision.json",
+  "benchmarks/results/gates/091052/pytest.json",
+  "benchmarks/results/GATE_REGISTRY.md",
+  "benchmarks/results/PERF_TREND.md",
+  "benchmarks/results/dashboard/dashboard.json",
+  "benchmarks/results/dashboard/index.html",
+  "benchmarks/results/dashboard/ledger-index.json",
+  "benchmarks/results/dashboard/live-cycles-data.js",
+  "benchmarks/results/dashboard/live.html",
+  "benchmarks/results/figs/perf_trend.svg",
+  "benchmarks/results/gate_registry.json"
+ ],
+ "test_suite": "python -m pytest -q -p no:cacheprovider tests/test_check_evidence_doc_links.py tests/test_check_evidence_document_references.py tests/test_check_evidence_docs_commands.py tests/test_check_evidence_changed_files_coverage.py tests/test_gate_registry.py tests/test_record_ledger_pin_hint.py tests/test_ledger_g2_gate.py -> 102 passed in 5.05s",
+ "accuracy": {
+  "gate_invoked": false,
+  "why": "no engine code changed; accuracy is a property of the model path, which this round did not touch"
+ },
+ "proposals": {
+  "dispatched": 8,
+  "submitted": 8,
+  "filed": [
+   "l6docs"
+  ],
+  "approved": "l6docs"
+ },
+ "approved_proposal": "l6docs",
+ "no_gate_why": "the only approved change is documentation; the one candidate that would have needed a gate was refused before being written, because its optimistic index sits below the instrument's drift floor and its true index - with the footprint it imposes on the other two arms - is below the bar",
+ "spent": {
+  "gate_seconds": 0,
+  "microbench_seconds": 0,
+  "note": "l1pad ran pure-torch bit-exactness checks at rows 1/2/5/6/7/8 on real K=1024 shapes under /tmp (no engine, no gate, no serve); l5power and l8red worked from archived comparison.json fields only; l7pin ran record_ledger --dry-run against archived comparisons under /tmp"
+ },
+ "changed_files_note": "runbook append + this round's own record (gate dir + ledger row) + the nine publisher-regenerated projections; declared before the artifacts commit exists",
+ "regenerated_artifacts_by_publish": [
+  "benchmarks/results/GATE_REGISTRY.md",
+  "benchmarks/results/PERF_TREND.md",
+  "benchmarks/results/dashboard/dashboard.json",
+  "benchmarks/results/dashboard/index.html",
+  "benchmarks/results/dashboard/ledger-index.json",
+  "benchmarks/results/dashboard/live-cycles-data.js",
+  "benchmarks/results/dashboard/live.html",
+  "benchmarks/results/figs/perf_trend.svg",
+  "benchmarks/results/gate_registry.json"
+ ]
+}
