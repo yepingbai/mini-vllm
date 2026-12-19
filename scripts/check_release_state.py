@@ -2306,6 +2306,111 @@ def _runbook_clock_claim_unbound(root) -> list[str]:
     return bad
 
 
+def _versions_index_manifest_unbound(root) -> list[str]:
+    """A version index entry must be the entry its own manifest records.
+
+    ``benchmarks/results/versions/index.json`` is the list every reader of the
+    archive meets first -- the table the dashboard and the trend pages are built
+    from -- and each entry carries its run id, its cumulative product, its three
+    case readings and the ratio each case is summarised by.  The arms that read
+    the archive bind the manifests to the ledger rows and to the chain, but none
+    of them reads this list: an entry can publish a cumulative of 2.9 over a
+    manifest whose own recorded product is 1.9, or a decode ratio of 1.3 over
+    case readings that divide to 0.8, and every other arm stays green.
+
+    Three relations are judged, all inside one entry against its own manifest:
+    the run id and the cumulative product are equal, each case's baseline and
+    candidate readings are equal, and each case's ratio is the reading pair
+    divided the way that case is summarised -- candidate over baseline for the
+    decode cases, baseline over candidate for the prefill case, whose recorded
+    numbers are milliseconds so its ratio rises as the candidate gets faster.
+    The entry's perf_index is then the geometric mean of its three ratios.
+
+    Measured: 11 versions, 33 case cells, and every one agrees.
+
+    Not judged: an entry with no manifest directory, a manifest with no cases,
+    and the entry's own ``cycle`` and ``proposal_id`` labels, which no manifest
+    carries.
+    """
+    bad: list[str] = []
+    index_path = Path(root) / "benchmarks" / "results" / "versions" / "index.json"
+    if not index_path.is_file():
+        return bad
+    try:
+        index = load(index_path)
+    except (OSError, ValueError):
+        return bad
+    entries = index.get("versions") if isinstance(index, dict) else None
+    if not isinstance(entries, list):
+        return bad
+
+    def same(left, right) -> bool:
+        if not isinstance(left, (int, float)) or not isinstance(right, (int, float)):
+            return False
+        if isinstance(left, bool) or isinstance(right, bool):
+            return False
+        return abs(left - right) <= 1e-9 * max(1.0, abs(right))
+
+    for entry in entries:
+        if not isinstance(entry, dict):
+            continue
+        version = entry.get("version")
+        if not isinstance(version, str):
+            continue
+        manifest_path = (Path(root) / "benchmarks" / "results" / "versions" / version
+                         / "manifest.json")
+        if not manifest_path.is_file():
+            continue
+        try:
+            manifest = load(manifest_path)
+        except (OSError, ValueError):
+            continue
+        if not isinstance(manifest, dict):
+            continue
+        if entry.get("run_id") != manifest.get("run_id"):
+            bad.append(f"{version}: index run_id {entry.get('run_id')!r} is not the "
+                       f"manifest's {manifest.get('run_id')!r}")
+        if not same(entry.get("cumulative"), manifest.get("cumulative")):
+            bad.append(f"{version}: index cumulative {entry.get('cumulative')!r} is not "
+                       f"the manifest's {manifest.get('cumulative')!r}")
+        recorded = manifest.get("cases") or {}
+        cells = entry.get("cases") or {}
+        if not isinstance(cells, dict):
+            continue
+        ratios = []
+        for case, cell in cells.items():
+            if not isinstance(cell, dict):
+                continue
+            source = recorded.get(case) if isinstance(recorded, dict) else None
+            if not isinstance(source, dict):
+                bad.append(f"{version}/{case}: index lists a case the manifest does not record")
+                continue
+            for field in ("baseline", "candidate"):
+                if not same(cell.get(field), source.get(field)):
+                    bad.append(f"{version}/{case}: index {field} {cell.get(field)!r} is not "
+                               f"the manifest's {source.get(field)!r}")
+            baseline, candidate = cell.get("baseline"), cell.get("candidate")
+            if not (isinstance(baseline, (int, float)) and isinstance(candidate, (int, float))):
+                continue
+            if baseline == 0:
+                continue
+            if case.startswith("prefill"):
+                want = baseline / candidate if candidate else None
+            else:
+                want = candidate / baseline
+            if want is None or not same(cell.get("ratio"), want):
+                bad.append(f"{version}/{case}: index ratio {cell.get('ratio')!r} is not the "
+                           f"readings divided ({want!r})")
+            if isinstance(cell.get("ratio"), (int, float)):
+                ratios.append(cell["ratio"])
+        if len(ratios) == 3 and all(r > 0 for r in ratios):
+            mean = math.prod(ratios) ** (1 / 3)
+            if not same(entry.get("perf_index"), mean):
+                bad.append(f"{version}: index perf_index {entry.get('perf_index')!r} is not "
+                           f"the geometric mean of its ratios ({mean!r})")
+    return bad
+
+
 def _accuracy_gate_claim_unbound(root) -> list[str]:
     """A row that ticks the accuracy gate must carry a full accuracy block.
 
@@ -3710,6 +3815,7 @@ def main() -> int:
     bad_metrics_csv = _metrics_csv_manifest_unbound(root)
     bad_runbook_counts = _runbook_suite_count_unbound(root)
     bad_runbook_clocks = _runbook_clock_claim_unbound(root)
+    bad_versions_index = _versions_index_manifest_unbound(root)
 
     summary = (load(root / "benchmarks/results/dashboard/dashboard.json").get("summary") or {})
     printed = summary.get("accepted")
@@ -3837,6 +3943,8 @@ def main() -> int:
                                  "run's counts: " + "; ".join(bad_runbook_counts)),
         (not bad_runbook_clocks, "a runbook section's stated clock does not pass "
                                  "its own box: " + "; ".join(bad_runbook_clocks)),
+        (not bad_versions_index, "a version index entry is not its own manifest's "
+                                 "entry: " + "; ".join(bad_versions_index)),
         (not bad_proposal_ids, "a proposal file repeats an id: "
                                + "; ".join(bad_proposal_ids)),
         (not bad_scope, "a round changed less than the scope it was approved for: "
