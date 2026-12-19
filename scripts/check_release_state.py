@@ -2956,6 +2956,157 @@ def _gate_registry_tally_unbound(root) -> list[str]:
     return bad
 
 
+def _live_cycles_entry_unbound(root) -> list[str]:
+    """Every cycle the dashboard plots must be the ledger row it came from.
+
+    ``benchmarks/results/dashboard/live-cycles-data.js`` is generated from
+    ``benchmarks/ledger/*.json`` and is what the live page reads on refresh.
+    No arm reads it: the page can plot a round the archive does not hold, print
+    a decision the row does not carry, keep a stale perf_index, or hand an
+    accepted round the cumulative chain of the round before it, and the
+    dashboard.json / trend page arms stay green because they never look here.
+    """
+    path = root / "benchmarks/results/dashboard/live-cycles-data.js"
+    if not path.exists():
+        return []
+    try:
+        text = path.read_text()
+    except OSError as exc:
+        return [f"live-cycles-data.js is unreadable: {exc}"]
+    start, end = text.find("{"), text.rfind("}")
+    if start < 0 or end <= start:
+        return ["live-cycles-data.js carries no payload"]
+    try:
+        data = json.loads(text[start:end + 1])
+    except ValueError as exc:
+        return [f"live-cycles-data.js does not parse as json: {exc}"]
+    cycles = data.get("cycles") if isinstance(data, dict) else None
+    if not isinstance(cycles, list) or not all(isinstance(c, dict) for c in cycles):
+        return ["live-cycles-data.js carries no cycles list"]
+    rows = {}
+    for item in sorted((root / "benchmarks/ledger").glob("*.json")):
+        try:
+            row = json.loads(item.read_text())
+        except (OSError, ValueError):
+            continue
+        if isinstance(row, dict):
+            rows[str(row.get("run_id") or item.stem)] = row
+    bad = []
+    if len(cycles) != len(rows):
+        bad.append(f"the page plots {len(cycles)} cycles over the archive's "
+                   f"{len(rows)} rows")
+    plotted = set()
+    for cycle in cycles:
+        run_id = str(cycle.get("run_id") or "")
+        if not run_id:
+            bad.append("a plotted cycle names no run")
+            continue
+        if run_id in plotted:
+            bad.append(f"{run_id}: the page plots the round twice")
+        plotted.add(run_id)
+    for run_id in sorted(set(rows) - plotted):
+        bad.append(f"{run_id}: a ledger row the page does not plot")
+    for run_id in sorted(plotted - set(rows)):
+        bad.append(f"{run_id}: the page plots a run the archive does not hold")
+
+    def same(left, right):
+        if left is None or right is None:
+            return left is right
+        if isinstance(left, bool) or isinstance(right, bool):
+            return left == right
+        if isinstance(left, str) or isinstance(right, str):
+            return left == right
+        try:
+            return abs(float(left) - float(right)) <= 1e-12 * max(
+                1.0, abs(float(left)), abs(float(right)))
+        except (TypeError, ValueError):
+            return left == right
+
+    chain = 1.0
+    previous = None
+    for index, cycle in enumerate(cycles):
+        run_id = str(cycle.get("run_id") or "")
+        if cycle.get("n") != index + 1:
+            bad.append(f"{run_id or index}: the page numbers the round "
+                       f"{cycle.get('n')!r} at position {index + 1}")
+        created = cycle.get("created_at")
+        if isinstance(created, str) and isinstance(previous, str) and created < previous:
+            bad.append(f"{run_id}: the page plots the round before {previous}")
+        if isinstance(created, str):
+            previous = created
+        row = rows.get(run_id)
+        if row is None:
+            continue
+        row_created = row.get("created_at")
+        if row_created not in (None, "") and cycle.get("created_at") != row_created:
+            bad.append(f"{run_id}: the page dates the round "
+                       f"{cycle.get('created_at')!r} over the ledger's {row_created!r}")
+        decision = row.get("decision")
+        if decision not in (None, "") and cycle.get("decision") != decision:
+            bad.append(f"{run_id}: the page calls the round "
+                       f"{cycle.get('decision')!r} over the ledger's {decision!r}")
+        if cycle.get("accepted") is not (decision == "accepted"):
+            bad.append(f"{run_id}: the page marks accepted={cycle.get('accepted')!r} "
+                       f"over the ledger's decision {decision!r}")
+        if not same(cycle.get("perf_index"), row.get("perf_index")):
+            bad.append(f"{run_id}: the page plots perf_index "
+                       f"{cycle.get('perf_index')!r} over the ledger's "
+                       f"{row.get('perf_index')!r}")
+        wanted = row.get("proposal_id") or None
+        if (cycle.get("proposal_id") or None) != wanted:
+            bad.append(f"{run_id}: the page names proposal "
+                       f"{cycle.get('proposal_id')!r} over the ledger's {wanted!r}")
+        candidate = row.get("candidate") if isinstance(row.get("candidate"), dict) else {}
+        sha = str(candidate.get("sha") or "")
+        printed = cycle.get("sha")
+        if printed not in (None, "", "—"):
+            if not sha:
+                bad.append(f"{run_id}: the page prints commit {printed!r} over a row "
+                           f"that records none")
+            elif not sha.startswith(str(printed)):
+                bad.append(f"{run_id}: the page prints commit {printed!r} over the "
+                           f"ledger's {sha[:8]!r}")
+        accuracy = row.get("accuracy") if isinstance(row.get("accuracy"), dict) else {}
+        block = cycle.get("accuracy") if isinstance(cycle.get("accuracy"), dict) else {}
+        recorded = (accuracy.get("exact"), accuracy.get("total"), accuracy.get("passed"))
+        plotted_accuracy = (block.get("exact"), block.get("total"), block.get("passed"))
+        if recorded != (None, None, None) and recorded != plotted_accuracy:
+            bad.append(f"{run_id}: the page prints accuracy {plotted_accuracy!r} over "
+                       f"the ledger's {recorded!r}")
+        metrics = row.get("metrics") if isinstance(row.get("metrics"), dict) else {}
+        for name, field, ratio_key in (
+                ("decode_b1", "primary_tok_s", "ratio_tok_s"),
+                ("decode_b8", "primary_tok_s", "ratio_tok_s"),
+                ("prefill_512", "ttft_p50_ms", "ratio_ttft_base_over_candidate")):
+            cell = (cycle.get("cases") or {}).get(name)
+            if not isinstance(cell, dict):
+                continue
+            source = metrics.get(name) if isinstance(metrics.get(name), dict) else {}
+            base = (source.get("baseline") or {}).get(field)
+            cand = (source.get("candidate") or {}).get(field)
+            if not all(isinstance(value, (int, float)) and value > 0
+                       for value in (base, cand)):
+                if cell.get("baseline") is not None or cell.get("candidate") is not None:
+                    bad.append(f"{run_id}/{name}: the page plots a reading over a row "
+                               f"that carries none")
+                continue
+            if not same(cell.get("baseline"), base) or not same(cell.get("candidate"), cand):
+                bad.append(f"{run_id}/{name}: the page plots "
+                           f"{cell.get('baseline')!r} -> {cell.get('candidate')!r} over "
+                           f"the row's {base!r} -> {cand!r}")
+            recorded_ratio = source.get(ratio_key)
+            if isinstance(recorded_ratio, (int, float)) and not same(cell.get("ratio"),
+                                                                    recorded_ratio):
+                bad.append(f"{run_id}/{name}: the page plots the ratio "
+                           f"{cell.get('ratio')!r} over the row's {recorded_ratio!r}")
+        if decision == "accepted" and isinstance(row.get("perf_index"), (int, float)):
+            chain *= float(row["perf_index"])
+        if not same(cycle.get("cumulative"), chain):
+            bad.append(f"{run_id}: the page plots the chain {cycle.get('cumulative')!r} "
+                       f"over the {chain!r} its accepted rows multiply to")
+    return bad
+
+
 def _accuracy_gate_claim_unbound(root) -> list[str]:
     """A row that ticks the accuracy gate must carry a full accuracy block.
 
@@ -4366,6 +4517,7 @@ def main() -> int:
     bad_trend_summary = _trend_summary_unbound(root)
     bad_version_readme = _version_readme_unbound(root)
     bad_gate_registry = _gate_registry_tally_unbound(root)
+    bad_live_cycles = _live_cycles_entry_unbound(root)
 
     summary = (load(root / "benchmarks/results/dashboard/dashboard.json").get("summary") or {})
     printed = summary.get("accepted")
@@ -4505,6 +4657,8 @@ def main() -> int:
                                  + "; ".join(bad_version_readme)),
         (not bad_gate_registry, "the gate registry does not count the ledger rows it "
                                 "lists: " + "; ".join(bad_gate_registry)),
+        (not bad_live_cycles, "the dashboard's live data is not the ledger row it plots: "
+                               + "; ".join(bad_live_cycles)),
         (not bad_proposal_ids, "a proposal file repeats an id: "
                                + "; ".join(bad_proposal_ids)),
         (not bad_scope, "a round changed less than the scope it was approved for: "
