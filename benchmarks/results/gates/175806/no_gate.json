@@ -39,10 +39,13 @@
   "regenerated_artifacts_by_publish": [
     "benchmarks/results/GATE_REGISTRY.md",
     "benchmarks/results/PERF_TREND.md",
-    "benchmarks/results/gate_registry.json",
     "benchmarks/results/dashboard/dashboard.json",
-    "benchmarks/results/dashboard/dashboard.md",
-    "benchmarks/results/figs/perf_trend.svg"
+    "benchmarks/results/dashboard/index.html",
+    "benchmarks/results/dashboard/ledger-index.json",
+    "benchmarks/results/dashboard/live-cycles-data.js",
+    "benchmarks/results/dashboard/live.html",
+    "benchmarks/results/figs/perf_trend.svg",
+    "benchmarks/results/gate_registry.json"
   ],
   "notes": "no gate: no perf claim, so run_gate.py was not invoked and B8 was not timed. Suite 636 = 622 (174001-r4 post-publish) + 14 new cases; timed roots untouched."
 }
