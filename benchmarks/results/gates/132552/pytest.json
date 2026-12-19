@@ -11,5 +11,12 @@
  "baseline_note": "471 - 8 new cases = 463, which is 130444's post-publish 463; no case was deleted, superseded or weakened.",
  "new_tests_count": 8,
  "timing_note": "Measured on the construction tree (96a9cc1a) with this directory's records already present, so the archive-facing cases are green too; the run repeated after the publish commit is recorded in the runbook.",
- "published": null
+ "published": {
+  "final_head": "5e8d8151d6be7fbf8c881d7e100c00ac8c735909",
+  "final_tree": "1f434ba9c36a402f938eea3149de48fd6589c8fd",
+  "refs_containing": [
+   "refs/heads/bench-dev-improved-132552-agent1"
+  ],
+  "contract": "run-tree-sha/1"
+ }
 }
