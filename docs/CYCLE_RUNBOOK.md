@@ -52246,3 +52246,27 @@ runbook 每一节的标题都在点名一个轮次（`## 7.NNN Cycle <run>`）�
 
 **计数。** 1134 passed / 0 failed（基线 1119，+15），`check_evidence` ERRORS: 0，
 `check_release_state --ref HEAD` problems: []。施工 `40c4284c` 于 01:30:57（起 01:30:07，T+6 01:36:07，盒内）。
+
+## 7.599 Cycle 014743 (tooling): 同一轮的判决，两份记录得说得一样
+
+每一轮的判决写了两遍：一遍在它自己交的 gate 产物里（`no_gate.json` / `gate.json`），
+一遍在它的 ledger 行里。读档案的臂要么读产物、要么读行，**把字段在单份记录内部互相绑**——
+产物的计数对计数、行的门勾对证据块——从来没有把两份记录的判决摆在一起看。
+产物说这一轮被接受了、行说它被拒了，两个文件各自都读得通。
+
+**判一条。** 1284 对**两侧都用同一个两词表**（恰好是 `accepted` 或 `rejected`）的记录，
+**1284 对判决一致**。
+
+不判：判决写成散文的（`rejected (gate-inert correctness landing, no gate burned)`）、
+写成别的词的（`timeout`）、以及某一侧根本没写判决的。两份记录从没承诺共用一句更长的句子，
+把散文拉成等号是判措辞，不是判一致。
+
+**反例记录。** 否掉三个同样测过的变体：拿 `APPROVED:<id>` 里的 id 去对 `proposals.json` 的提案 id
+（255 对里 157 对对不上——后来的轮次批准的是 lane 名，提案文件里从来没列过那个名字）、
+要求 `pytest.json` 的 `command` 复述它自己记的 artifact 路径（18 对里 17 对不复述——
+早期轮次跑的是整个 `tests/`，命令是配方、不是引用）、
+要求 accepted 的行必须交 `gate.json`（11 行里 9 行没有——早期轮次把对比留在 `/tmp`，
+那些行已经按路径另案对待）。
+
+**计数。** 1149 passed / 0 failed（基线 1134，+15），`check_evidence` ERRORS: 0，
+`check_release_state --ref HEAD` problems: []。施工 `ef0001dc` 于 01:48:27（起 01:47:43，T+6 01:53:43，盒内）。

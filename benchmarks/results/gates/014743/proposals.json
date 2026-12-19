@@ -1,0 +1,82 @@
+{
+  "run_id": "014743",
+  "base_sha": "35b78bc1",
+  "branch": "bench-dev-improved-014743-agent1",
+  "agent": "agent1",
+  "one_variable": "an eighth reader arm: where a round's gate artifact and its ledger row both state a bare accepted/rejected verdict, the two must agree. No timed file is read or written.",
+  "proposals": [
+    {
+      "id": "proposal-verdict-agreement",
+      "claim": "a round's artifact and its row state the same verdict",
+      "scope": {
+        "files": [
+          "scripts/check_release_state.py",
+          "tests/test_check_release_state_verdict_agreement.py",
+          "benchmarks/results/gates/014743/proposals.json",
+          "benchmarks/results/gates/014743/proposals_decision.json",
+          "benchmarks/results/gates/014743/no_gate.json",
+          "benchmarks/results/gates/014743/pytest.json",
+          "benchmarks/ledger/014743.json",
+          "docs/CYCLE_RUNBOOK.md"
+        ]
+      },
+      "measurement": {
+        "pairs_with_a_bare_verdict": 1284,
+        "disagreeing": 0
+      },
+      "decision": "approved",
+      "landed": {
+        "commit": "ef0001dc",
+        "files": [
+          "scripts/check_release_state.py",
+          "tests/test_check_release_state_verdict_agreement.py",
+          "benchmarks/results/gates/014743/proposals.json",
+          "benchmarks/results/gates/014743/proposals_decision.json",
+          "benchmarks/results/gates/014743/no_gate.json",
+          "benchmarks/results/gates/014743/pytest.json",
+          "benchmarks/ledger/014743.json",
+          "docs/CYCLE_RUNBOOK.md"
+        ]
+      },
+      "why": "the verdict is written twice per round and every arm read one record at a time"
+    },
+    {
+      "id": "v1",
+      "claim": "judge the approval string against the proposal ids it names",
+      "outcome": "rejected",
+      "measured": {
+        "pairs": 255,
+        "disagree": 157,
+        "why": "later rounds name lane ids that the round's proposal file never listed; the approval cites the lane, not the file"
+      }
+    },
+    {
+      "id": "v2",
+      "claim": "judge that pytest.json's command repeats the artifact path it records",
+      "outcome": "rejected",
+      "measured": {
+        "pairs": 18,
+        "disagree": 17,
+        "why": "early rounds ran the whole tests/ tree and recorded a log path in command; the command is a recipe, not a citation"
+      }
+    },
+    {
+      "id": "v3",
+      "claim": "judge that an accepted row ships a gate.json",
+      "outcome": "rejected",
+      "measured": {
+        "accepted_rows": 11,
+        "missing_gate_json": 9,
+        "why": "accepted rounds before the archive rules kept their comparison under /tmp; the rows are already grandfathered by path"
+      }
+    },
+    {
+      "id": "perf-gate",
+      "claim": "raise B8 decode throughput",
+      "outcome": "rejected",
+      "measured": {
+        "note": "documented exhausted: best unmerged 1.02917 against a 1.03 bar and 1.0423 four-round MDE; b8-only lever needs r_b8 >= 1.0927"
+      }
+    }
+  ]
+}
