@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-19T23:41:06+0800",
+ "generated_at": "2026-12-19T23:55:13+0800",
  "git": {
-  "branch": "bench-dev-improved-233644-agent1",
-  "head_sha": "cc986c3b",
-  "head_subject": "bench(233644): tooling round -- the enumerated cases are the sweep"
+  "branch": "bench-dev-improved-235016-agent1",
+  "head_sha": "06911db8",
+  "head_subject": "bench(235016): tooling round -- a decision's suite quote matches its citation"
  },
  "summary": {
-  "cycles": 1421,
+  "cycles": 1422,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 1.0995477010754384,
@@ -17063,6 +17063,18 @@
    "n": 1421,
    "run_id": "233644",
    "created_at": "2026-12-19T23:40:54+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 1422,
+   "run_id": "235016",
+   "created_at": "2026-12-19T23:55:02+0800",
    "decision": "rejected",
    "perf_index": 1.0,
    "cumulative": 2.8371683108159402,
