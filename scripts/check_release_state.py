@@ -735,6 +735,62 @@ def _artifact_suite_citation_unbound(root) -> list[str]:
     return bad
 
 
+BRANCH_GRANDFATHERED = frozenset({"023003", "102101"})
+
+
+def _branch_names_own_run(run: str, branch: str) -> bool:
+    """Does ``branch`` denote ``run``?
+
+    The archive's spelling is ``bench-dev-improved-<run>-agent1``, and one round
+    put its retry suffix last (``143001-r2`` recorded as
+    ``bench-dev-improved-143001-agent1-r2``), which still denotes the same run:
+    the round is the one whose retry counter moved, not a different round.
+    """
+    if run in branch:
+        return True
+    head, _, tail = run.rpartition("-")
+    if head and tail[:1] == "r" and tail[1:].isdigit():
+        return head in branch and f"-agent1-{tail}" in branch
+    return False
+
+
+def _artifact_branch_unbound(root) -> list[str]:
+    """An artifact's branch must be the branch its own run was cut from.
+
+    ``no_gate.branch`` / ``gate.branch`` is the branch the round built on, and
+    the artifact sits in that round's directory: the two answer "which round was
+    this?" and no arm compared them.  Measured: 1292 artifacts stamp a branch,
+    none stamps a non-string, and 1289 of them name their own run; two name a
+    different one (``023003`` leaves the slot empty, ``102101`` names
+    ``100430``) and are grandfathered as measured drift rather than laundered.
+
+    Not judged: 25 artifacts predate the field.
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    for artifact in sorted(list(gates.glob("*/no_gate.json")) + list(gates.glob("*/gate.json"))):
+        run = artifact.parent.name
+        if run in BRANCH_GRANDFATHERED:
+            continue
+        try:
+            record = load(artifact)
+        except (OSError, ValueError):
+            continue
+        if not isinstance(record, dict):
+            continue
+        branch = record.get("branch")
+        if branch is None:
+            continue
+        if not isinstance(branch, str):
+            bad.append(f"{run}: {artifact.name} branch is not a branch name "
+                       f"({type(branch).__name__}: {_text(branch)})")
+            continue
+        if not _branch_names_own_run(run, branch):
+            bad.append(f"{run}: {artifact.name} records branch {branch!r}, which "
+                       f"does not denote this run")
+    return bad
+
+
 def _artifact_verdict_unbound(root, entries) -> list[str]:
     """The artifact's own verdict must agree with the verdict published beside it.
 
@@ -1253,6 +1309,7 @@ def main() -> int:
     bad_artifact_verdict = _artifact_verdict_unbound(root, entries)
     bad_artifact_id = _artifact_identifier_unbound(root)
     bad_suite_citation = _artifact_suite_citation_unbound(root)
+    bad_branch = _artifact_branch_unbound(root)
 
     summary = (load(root / "benchmarks/results/dashboard/dashboard.json").get("summary") or {})
     printed = summary.get("accepted")
@@ -1298,6 +1355,8 @@ def main() -> int:
                                "directory: " + "; ".join(bad_artifact_id)),
         (not bad_suite_citation, "gate artifact cites a test suite outside its own "
                                  "run directory: " + "; ".join(bad_suite_citation)),
+        (not bad_branch, "gate artifact records a branch that is not its own "
+                         "run's: " + "; ".join(bad_branch)),
         (not bad_artifact_verdict, "artifact verdict contradicts the ledger row "
                                    "published beside it: "
                                    + "; ".join(bad_artifact_verdict)),
