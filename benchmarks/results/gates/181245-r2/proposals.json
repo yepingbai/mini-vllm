@@ -1,0 +1,50 @@
+{
+  "run_id": "181245-r2",
+  "round": "the artifact quotes the suite and the file holds it, and nobody compared",
+  "proposals": [
+    {
+      "id": "artifact-suite-counts",
+      "kind": "construction",
+      "title": "hold an artifact's quoted suite counts to its cited pytest.json",
+      "claim": "The artifact quotes passed/failed/errors/skipped from the suite it names in test_suite.artifact, and the citation is now bounded -- but the numbers inside were never read back. The row's own arithmetic is checked against the row; the quote against the file was not. Measured over 1050 artifacts where both sides state an integer: 1047 agree on all four keys, three say passed: 0 against a suite that passed hundreds.",
+      "scope": [
+        "scripts/check_release_state.py",
+        "tests/test_check_release_state_suite_counts.py"
+      ],
+      "owner": "agent1",
+      "status": "approved"
+    },
+    {
+      "id": "coerce-booleans",
+      "kind": "construction",
+      "title": "coerce True to 1 and compare anyway",
+      "claim": "A boolean passed is just a sloppy spelling of the count.",
+      "status": "rejected",
+      "reason": "measured: 101 artifacts carry a boolean where the file carries a count -- that arm means 'did the suite pass', not 'how many cases'; coercing True to 1 invents a mismatch of 3788 the writer never claimed."
+    },
+    {
+      "id": "require-counts",
+      "kind": "construction",
+      "title": "require all four counts on every artifact",
+      "claim": "A quote without the four numbers is not evidence.",
+      "status": "rejected",
+      "reason": "33 artifacts cite a suite but state no count at all; the field is younger than the archive and demanding it reds records that were published that way."
+    },
+    {
+      "id": "strict-equality",
+      "kind": "construction",
+      "title": "require every quoted key to exist in the file",
+      "claim": "If the artifact quotes a key the file lacks, the quote is unbacked.",
+      "status": "rejected",
+      "reason": "this is the presence rule again in miniature: a key absent from either side is an absence, and the three real findings are wrong values, not missing ones."
+    },
+    {
+      "id": "perf-gate",
+      "kind": "perf",
+      "title": "re-open the perf route",
+      "claim": "An untried lever could clear 1.03.",
+      "status": "rejected",
+      "reason": "documented exhausted: best unmerged 1.02917 against a 1.03 bar and 1.0423 four-round MDE; b8-only lever needs r_b8 >= 1.0927."
+    }
+  ]
+}

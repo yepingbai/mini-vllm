@@ -1,0 +1,48 @@
+{
+  "cycle": "181245-r2",
+  "run_id": "181245-r2",
+  "kind": "no_gate",
+  "branch": "bench-dev-improved-181245-r2-agent1",
+  "base_sha": "eb5b9855",
+  "approved_proposal": "artifact-suite-counts",
+  "tl_approval": "APPROVED:artifact-suite-counts",
+  "tl_signoff": "SIGNED:181245-r2",
+  "decision": "rejected",
+  "passed": false,
+  "perf_index": 1.0,
+  "changed_files": [
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_suite_counts.py",
+    "benchmarks/ledger/181245-r2.json",
+    "benchmarks/results/gates/181245-r2/proposals.json",
+    "benchmarks/results/gates/181245-r2/proposals_decision.json",
+    "benchmarks/results/gates/181245-r2/no_gate.json",
+    "benchmarks/results/gates/181245-r2/pytest.json",
+    "docs/CYCLE_RUNBOOK.md"
+  ],
+  "timed_path_untouched": true,
+  "test_suite": {
+    "artifact": "benchmarks/results/gates/181245-r2/pytest.json",
+    "command": "python -m pytest -q <49 files>",
+    "passed": 664,
+    "failed": 0,
+    "errors": 0,
+    "skipped": 0,
+    "baseline": 650
+  },
+  "b8_basis": "not measured this cycle. One checker function and one test module; no engine file, no gate file, no golden case, so there is nothing to time.",
+  "one_variable": "an artifact's quoted suite counts are compared with the pytest.json it cites: 1050 artifacts quote an integer and 1047 agree on every key, three grandfathers quote passed=0 beside a suite that passed hundreds (001511, 010139, 214206); boolean flags and absent keys stay unjudged",
+  "reason": "tooling, zero tok/s. An artifact quotes the suite it cites and the numbers were never read back; the round compares the four counts with the pytest.json the artifact itself names, so a quote that does not hold cannot stand beside a green citation.",
+  "failure_reasons": [
+    "no_perf_claim_tooling_round"
+  ],
+  "regenerated_artifacts_by_publish": [
+    "benchmarks/results/GATE_REGISTRY.md",
+    "benchmarks/results/PERF_TREND.md",
+    "benchmarks/results/gate_registry.json",
+    "benchmarks/results/dashboard/dashboard.json",
+    "benchmarks/results/dashboard/dashboard.md",
+    "benchmarks/results/figs/perf_trend.svg"
+  ],
+  "notes": "no gate: no perf claim, so run_gate.py was not invoked and B8 was not timed. Suite 664 = 650 (180532 post-publish) + 14 new cases; timed roots untouched."
+}
