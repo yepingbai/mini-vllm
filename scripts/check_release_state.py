@@ -2598,6 +2598,126 @@ def _dashboard_cycle_unbound(root) -> list[str]:
     return bad
 
 
+def _trend_summary_unbound(root) -> list[str]:
+    """The trend page's summary must be the numbers the archive records.
+
+    The four bullets under ``## 摘要`` are the headline a reader takes away -- the
+    latest accepted round and its index, the cumulative chain, the accepted count
+    over the cycle count, and the last accepted round's B1, B8 and prefill TTFT.  No
+    arm reads them: a page can keep saying 11 / 1445 while the ledger has grown to
+    1446 rows, or print 78.76 tok/s for a round whose artifact measured 70.00, and
+    every row of the table below it, every artifact and every summary field the
+    other arms do check stay green.
+
+    Judged in two steps.  The four bullets are compared with
+    ``dashboard.json``'s summary, printed the way each bullet prints (three places
+    for the index and the chain, whole numbers for the counts, two for the
+    throughputs, none for the TTFT).  The summary's own latest fields are then
+    compared with the archive: the latest cycle is the last accepted ledger row by
+    created_at, its index is that row's perf_index, and -- when the round left a
+    comparison artifact -- its B1, B8 and prefill TTFT are that artifact's candidate
+    primary throughputs and its prefill ttft_p50.
+
+    Measured: the page and the summary agree on all seven prints, and the summary's
+    latest fields resolve to the row and artifact of run 033005.
+
+    Not judged: the endpoint citation in the chain sentence (an external A/B this
+    tree does not hold), and the deltas the summary keeps against cycle #1.
+    """
+    bad: list[str] = []
+    trend = Path(root) / "benchmarks" / "results" / "PERF_TREND.md"
+    board = Path(root) / "benchmarks" / "results" / "dashboard" / "dashboard.json"
+    if not trend.is_file() or not board.is_file():
+        return bad
+    try:
+        text = trend.read_text(encoding="utf-8")
+        summary = (load(board) or {}).get("summary") or {}
+    except (OSError, ValueError, UnicodeDecodeError):
+        return bad
+    if not isinstance(summary, dict) or not summary:
+        return bad
+    latest = re.search(r"最近 accepted：`([^`]+)`，perf_index \*\*([0-9.]+)\*\*", text)
+    chain = re.search(r"累计 accepted 倍数（几何链乘，非端到端）：\*\*([0-9.]+)×\*\*", text)
+    counts = re.search(r"accepted / 总轮次：\*\*(\d+) / (\d+)\*\*", text)
+    readings = re.search(r"最新 B1：\*\*([0-9.]+) tok/s\*\*；B8：\*\*([0-9.]+) tok/s\*\*；"
+                         r"prefill512 TTFT：\*\*([0-9.]+) ms\*\*（最后一条 accepted："
+                         r"`([^`]+)` · [^）]+）", text)
+
+    def number(value):
+        return value if isinstance(value, (int, float)) and not isinstance(value, bool) else None
+
+    if latest:
+        if latest.group(1) != summary.get("latest_cycle"):
+            bad.append(f"the page's latest accepted is {latest.group(1)} over the "
+                       f"summary's {summary.get('latest_cycle')!r}")
+        index = number(summary.get("latest_perf_index"))
+        if index is not None and f"{index:.3f}" != latest.group(2):
+            bad.append(f"the page prints the latest index {latest.group(2)} over "
+                       f"{index:.3f}")
+    if chain:
+        total = number(summary.get("cumulative"))
+        if total is not None and f"{total:.3f}" != chain.group(1):
+            bad.append(f"the page prints the chain {chain.group(1)}x over {total:.3f}")
+    if counts:
+        if (number(summary.get("accepted")) is not None
+                and int(counts.group(1)) != summary.get("accepted")):
+            bad.append(f"the page prints {counts.group(1)} accepted over the summary's "
+                       f"{summary.get('accepted')!r}")
+        if (number(summary.get("cycles")) is not None
+                and int(counts.group(2)) != summary.get("cycles")):
+            bad.append(f"the page prints {counts.group(2)} cycles over the summary's "
+                       f"{summary.get('cycles')!r}")
+    if readings:
+        for field, printed, places in (("b1", readings.group(1), 2),
+                                       ("b8", readings.group(2), 2),
+                                       ("prefill_ms", readings.group(3), 0)):
+            value = number(summary.get(field))
+            if value is not None and f"{value:.{places}f}" != printed:
+                bad.append(f"the page prints {field} {printed} over the summary's {value}")
+        if readings.group(4) != summary.get("latest_cycle"):
+            bad.append(f"the last accepted the page names is {readings.group(4)} over the "
+                       f"summary's {summary.get('latest_cycle')!r}")
+
+    accepted = []
+    for path in sorted((Path(root) / "benchmarks" / "ledger").glob("*.json")):
+        try:
+            row = load(path)
+        except (OSError, ValueError):
+            continue
+        if isinstance(row, dict) and row.get("decision") == "accepted":
+            accepted.append(row)
+    if not accepted:
+        return bad
+    accepted.sort(key=lambda row: str(row.get("created_at") or ""))
+    last = accepted[-1]
+    if summary.get("latest_cycle") != last.get("run_id"):
+        bad.append(f"the summary's latest cycle is {summary.get('latest_cycle')!r} over the "
+                   f"last accepted row {last.get('run_id')!r}")
+    if number(last.get("perf_index")) is not None and (
+            number(summary.get("latest_perf_index")) is None
+            or abs(summary["latest_perf_index"] - last["perf_index"]) > 1e-9):
+        bad.append(f"the summary's latest index is {summary.get('latest_perf_index')!r} "
+                   f"over the row's {last.get('perf_index')!r}")
+    artifact = (Path(root) / "benchmarks" / "results" / "gates" / str(last.get("run_id"))
+                / "comparison.json")
+    if not artifact.is_file():
+        return bad
+    try:
+        cases = (load(artifact) or {}).get("metrics") or {}
+    except (OSError, ValueError):
+        return bad
+    for case, field, key in (("decode_b1", "b1", "primary_tok_s"),
+                             ("decode_b8", "b8", "primary_tok_s"),
+                             ("prefill_512", "prefill_ms", "ttft_p50_ms")):
+        value = number((((cases.get(case) or {}).get("candidate")) or {}).get(key))
+        printed = number(summary.get(field))
+        if value is None or printed is None:
+            continue
+        if abs(printed - value) > 1e-9 * max(1.0, abs(value)):
+            bad.append(f"the summary's {field} is {printed} over the artifact's {value}")
+    return bad
+
+
 def _accuracy_gate_claim_unbound(root) -> list[str]:
     """A row that ticks the accuracy gate must carry a full accuracy block.
 
@@ -4005,6 +4125,7 @@ def main() -> int:
     bad_versions_index = _versions_index_manifest_unbound(root)
     bad_trend_rows = _perf_trend_row_unbound(root)
     bad_board_cycles = _dashboard_cycle_unbound(root)
+    bad_trend_summary = _trend_summary_unbound(root)
 
     summary = (load(root / "benchmarks/results/dashboard/dashboard.json").get("summary") or {})
     printed = summary.get("accepted")
@@ -4138,6 +4259,8 @@ def main() -> int:
                               "names: " + "; ".join(bad_trend_rows)),
         (not bad_board_cycles, "a cycle the board plots is not the ledger row it "
                                 "names: " + "; ".join(bad_board_cycles)),
+        (not bad_trend_summary, "the trend page's summary is not the archive's "
+                                "numbers: " + "; ".join(bad_trend_summary)),
         (not bad_proposal_ids, "a proposal file repeats an id: "
                                + "; ".join(bad_proposal_ids)),
         (not bad_scope, "a round changed less than the scope it was approved for: "
