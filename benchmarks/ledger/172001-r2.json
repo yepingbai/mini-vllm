@@ -1,0 +1,74 @@
+{
+ "schema_version": 1,
+ "run_id": "172001-r2",
+ "created_at": "2026-12-19T17:20:35+0800",
+ "branch": "bench-dev-improved-172001-r2-agent1",
+ "proposal_id": "gate-artifact-resolution",
+ "agent": "agent1",
+ "tl_approval": "APPROVED:gate-artifact-resolution",
+ "tl_signoff": "APPROVED",
+ "decision": "rejected",
+ "reason": "tooling, zero tok/s. The ledger reads itself back by following each row's gate_artifact, and that field was followed only on accepted rows; two rejected rows cite /tmp files that no longer exist. The round resolves all 1295 citations inside the archive and grandfathers the two /tmp-era rows by run id.",
+ "notes": "The archive reads itself back by following each row's own pointer, and the pointer was only followed on accepted rows -- where _accepted_test_evidence_unbound walks it to pytest.json. Every rejected row's citation was unchecked, and two of them point into /tmp (124848, 130141): a dangling evidence pointer, in the field whose whole job is to be followable. The rule is resolution plus containment, not formatting: a cited path is read relative to the archive and must exist, an absolute path is accepted only if it resolves inside (203837 cites the repo absolutely; /home/lucasbai and /data/home/lucasbai are aliases, so both sides resolve), and a path resolving outside is not this archive's evidence even if the file exists. The two /tmp rows are grandfathered by run id: both predate the write-into-the-repo convention, both are rejected rounds already published, and deleting the citation would rewrite the row. Same close shape as the last eight rounds: artifact complete before the full-suite run (7.553.1), no gate.",
+ "kind": "no_gate",
+ "config": null,
+ "provenance": null,
+ "rounds": null,
+ "model": {
+  "path": null,
+  "sha256": null
+ },
+ "gate_artifact": "benchmarks/results/gates/172001-r2/no_gate.json",
+ "perf_index": 1.0,
+ "candidate": null,
+ "baseline": null,
+ "metrics": null,
+ "accuracy": {
+  "passed": null,
+  "exact": null,
+  "total": null,
+  "token_agreement": null,
+  "mode": null,
+  "git_commit": null,
+  "model_sha256": null,
+  "golden_sha256": null,
+  "invalid_token_ids": null
+ },
+ "failure_reasons": [
+  "no_perf_claim_tooling_round"
+ ],
+ "gates": {
+  "G0_scope": true,
+  "G1_tests": true,
+  "G2_accuracy": false,
+  "G3_performance": false,
+  "G4_reproducibility": null,
+  "G5_review": false,
+  "G6_merge": false
+ },
+ "main_touched": false,
+ "gate_duration_s": null,
+ "cycle": "172001-r2",
+ "base_sha": "142ae919",
+ "changed_files": [
+  "scripts/check_release_state.py",
+  "tests/test_check_release_state_gate_artifact.py",
+  "benchmarks/ledger/172001-r2.json",
+  "benchmarks/results/gates/172001-r2/proposals.json",
+  "benchmarks/results/gates/172001-r2/proposals_decision.json",
+  "benchmarks/results/gates/172001-r2/no_gate.json",
+  "benchmarks/results/gates/172001-r2/pytest.json",
+  "docs/CYCLE_RUNBOOK.md"
+ ],
+ "timed_path_untouched": true,
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/172001-r2/pytest.json",
+  "command": "python -m pytest -q <44 files>",
+  "passed": 596,
+  "failed": 0,
+  "errors": 0,
+  "skipped": 0,
+  "baseline": 584
+ },
+ "one_variable": "every row's gate_artifact is resolved rather than only accepted rows': 1295 citations checked for existence and containment, 95 fieldless rows untouched, two /tmp-era rows grandfathered by run id"
+}
