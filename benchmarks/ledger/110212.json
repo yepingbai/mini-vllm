@@ -1,0 +1,69 @@
+{
+ "schema_version": 1,
+ "run_id": "110212",
+ "cycle": "110212",
+ "created_at": "2026-12-19T11:18:15+0800",
+ "branch": "bench-dev-improved-110212-agent1",
+ "proposal_id": "",
+ "agent": "agent1",
+ "tl_approval": "",
+ "tl_signoff": "REJECTED:no_approved_proposal",
+ "decision": "rejected",
+ "kind": "no_gate",
+ "reason": "no construction, zero tok/s: the carried candidate was void. Cycle 102652 carried 57f9880e (run 031012, perf_index 1.0994, three clean-looking arms 80d7a174 1.1006 and 114a54a6 1.0935) as the archive's only candidate above the four-round MDE. Lane v1supersede proved it is not a live delta: blob mini_vllm/platform.py is a37f60f2 in all three candidate trees, in 324e09d6 and in prerelease; tests/test_prefill_threads.py is 2da95180 in all of them; five `git log -S <marker> prerelease` searches each return exactly 324e09d6; `git diff <sha> prerelease -- mini_vllm/platform.py` is empty for all three; all 71 widen lines are present. The 1.09-1.10 readings are the pre-merge arms of code that has since landed, so re-gating them is A/A. Lane v2hunt then swept all 1368 rows for a substitute (21 rows with decision != accepted and perf_index >= 1.025, 17 of them >= 1.03), resolving each candidate.sha and dry-run applying its mini_vllm/ diff on a `git archive prerelease` tree: 13 landed, 3 unlandable (superseded or dominated by landed code), and exactly one unlanded candidate above the bar -- 5da0d2eb, 1.0311, whose own rounds are 1.0076/0.9718/1.0693/0.9921 (median 1.0001) with the entire spread in the one case its in-place SwiGLU touches, expected true effect 1.00-1.02, under the 1.0423 MDE. Nothing was worth the round's single variable, so no construction box was opened and no gate was spent. The product is the refutation, written into docs/CLOSED_DOORS.md (new 110212 block) so the next round does not carry the dead candidate a third time.",
+ "notes": "no construction, no gate, no perf claim, timed path untouched. Two read-only lanes: v1supersede voided the carried prefill-widen candidate by showing its tree is byte-identical to the landed 324e09d6, and v2hunt swept all 1368 rows and found no unlanded substitute above the noise floor. The finding is recorded in docs/CLOSED_DOORS.md.",
+ "config": null,
+ "provenance": null,
+ "rounds": null,
+ "model": {
+  "path": null,
+  "sha256": null
+ },
+ "gate_artifact": "benchmarks/results/gates/110212/no_gate.json",
+ "perf_index": 1.0,
+ "candidate": null,
+ "baseline": null,
+ "metrics": null,
+ "accuracy": {
+  "passed": null,
+  "exact": null,
+  "total": null,
+  "token_agreement": null,
+  "mode": null,
+  "git_commit": null,
+  "model_sha256": null,
+  "golden_sha256": null,
+  "invalid_token_ids": null
+ },
+ "changed_files": [
+  "benchmarks/ledger/110212.json",
+  "benchmarks/results/gates/110212/no_gate.json",
+  "benchmarks/results/gates/110212/proposals.json",
+  "benchmarks/results/gates/110212/proposals_decision.json",
+  "benchmarks/results/gates/110212/pytest.json",
+  "docs/CLOSED_DOORS.md",
+  "docs/CYCLE_RUNBOOK.md"
+ ],
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/110212/pytest.json",
+  "command": "python -m pytest -q -p no:cacheprovider tests/test_gate_registry.py tests/test_aa_calibration_findings_errata.py tests/test_runbook_axis_prose.py tests/test_check_evidence_document_references.py tests/test_check_evidence_doc_cli_flags.py tests/test_record_ledger_changed_files.py tests/test_prelease_stamp_regenerated_artifacts.py",
+  "passed": 66,
+  "failed": 0,
+  "errors": 0,
+  "skipped": 0,
+  "baseline": 66
+ },
+ "failure_reasons": [],
+ "main_touched": false,
+ "gates": {
+  "G0_scope": false,
+  "G1_tests": true,
+  "G2_accuracy": false,
+  "G3_performance": false,
+  "G4_reproducibility": null,
+  "G5_review": false,
+  "G6_merge": false
+ },
+ "gate_duration_s": null,
+ "timed_path_untouched": true
+}

@@ -1,0 +1,12 @@
+{
+ "cycle": "110212",
+ "command": "python -m pytest -q -p no:cacheprovider tests/test_gate_registry.py tests/test_aa_calibration_findings_errata.py tests/test_runbook_axis_prose.py tests/test_check_evidence_document_references.py tests/test_check_evidence_doc_cli_flags.py tests/test_record_ledger_changed_files.py tests/test_prelease_stamp_regenerated_artifacts.py",
+ "passed": 66,
+ "failed": 0,
+ "errors": 0,
+ "skipped": 0,
+ "baseline": 66,
+ "raw": "66 passed in 3.96s",
+ "new_tests": [],
+ "note": "Every test file that reads docs/CLOSED_DOORS.md or docs/CYCLE_RUNBOOK.md, i.e. the whole surface this round's append-only docs edit could break. No new test was added and no code changed, so the pre-change count is the same 66."
+}

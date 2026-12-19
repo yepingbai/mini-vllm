@@ -50464,3 +50464,68 @@ CLOSED_DOORS 里。它们的拒绝理由全是**臂有效性噪声**而非候选
 5 个 baseline + 1 个候选 CV。以 4 轮 MDE 1.0423 计，1.0994 高出 5.7 个 index 点，是很多轮以来
 第一个**值得单独烧一轮门禁**的候选。本轮因为「一轮一个变量」且构造盒内已经装好了完整的工具修复，
 把它记为 carried，下一轮应当整轮只做门禁（停掉所有子代理），而不是再派八个只读车道。
+
+
+## 7.538 Cycle 110212 (refutation): the candidate 102652 carried had already landed
+
+7.537 的结论是「下一轮整轮只做门禁」，指向 `57f9880e`（run 031012，index 1.0994）。本轮照做之前先
+问了一个更便宜的问题——**它还在吗**——答案是它已经上岸了，而且和它同期进入 carry 名单的
+`80d7a174`（1.1006）、`114a54a6`（1.0935）是同一份内容。三个 sha 的 `mini_vllm/` 与 `prerelease`
+逐字节相同的证据是机械可复算的：
+
+| 检查 | 结果 |
+|---|---|
+| `git diff <sha> prerelease -- mini_vllm/platform.py` | 三个 sha 全部 0 行 |
+| blob `mini_vllm/platform.py` | `a37f60f2`，三个 sha + `324e09d6` + `prerelease` 全同 |
+| blob `tests/test_prefill_threads.py` | `2da95180`，上述五个全同 |
+| `git log -S <marker> prerelease`（5 个加宽 marker） | 每个都只返回 `324e09d6` |
+| 71 行加宽新增行在 `prerelease` 上的存在性 | 71/71 全在 |
+| 三份 `mini_vllm/` 两两 `git diff`（9 个有序对） | 全部 0 行 |
+
+`model_runner.py` 上确实有差异，但那是无关漂移（15 个文件 1740 行，例如 `api_server.py` +429、
+kv-mirror 重构），不是这份加宽。也就是说 1.09–1.10 这三个读数都是**同一份代码合并前的臂**，
+今天再烧门禁就是 A/A。**教训比结论重要**：carry 一个候选时只看了它的 `perf_index` 和它自己的
+拒绝理由（「臂有效性噪声」），没做一步 landedness 测试。往后任何 carried 候选在进入门禁之前，
+先跑 `git diff <sha> prerelease -- <该候选改的目录>` 与 `git log -S <marker> prerelease`——
+这两条各一行，比一轮门禁便宜三个数量级。
+
+**第二个车道把全档扫完了，仍然没有替代品。** 1368 行里 `decision != accepted` 且数值
+`perf_index ≥ 1.025` 的有 21 行（≥ 1.03 的 17 行），每行取 `candidate.sha`（注意字段是
+`candidate.sha`，不是 `candidate.git_commit`；行里唯一的 `git_commit` 是 `accuracy.git_commit`），
+`git cat-file -t` 全部是 commit。landedness 用最笨也最可靠的办法判：`git archive prerelease mini_vllm`
+解到 `/tmp/v2/pr`，把 `git diff $(git merge-base S prerelease) S -- mini_vllm/` 生成的补丁
+`patch --dry-run` 上去（正向能打 = 未上岸，`-R` 能干净打 = 已上岸），结果：
+
+- **13 个已上岸**：`80d7a174`、`57f9880e`、`114a54a6`、`b85dfe6b`、`2e624ccf`、`196ec863`、
+  `ee370a30`、`5e8f7667`、`ffa5a93d`、`a40026f0`、`31b1b4e7`、`56058ae1`、`6c1266fe`
+  （最后一个本身就是同 sha 的 A/A 对照）。
+- **3 个上岸不了**：`6e3b6561`（1.0913）的 M=2 pad 已被面板路径取代，现树里它以 panel-fallback
+  形式存在；`db95a622`（1.0507）是 20 线程版，被已上岸的 24 宽版支配，补丁打不上；
+  `a37275e3`（1.0353）改的 `F.linear(x, self.weight)` 在 `embed_head.py:72` 已不存在。
+- **1 个高于 1.03 且真的未上岸**：`5da0d2eb`（1.0311，行 210135），单文件原地 SwiGLU
+  （`mini_vllm/layers/activation.py:13-19`）——**唯一**还能干净打上现树的未上岸候选。但它自己的四轮是
+  1.0076 / 0.9718 / 1.0693 / 0.9921，中位数 **1.0001**，符号互相矛盾，且全部摆动都落在它唯一触及的
+  `prefill_512` 这一个 case 上（该行正是因 0.084/0.082/0.081 的 CV 被拒）。期望真效应 1.00–1.02，
+  在 4 轮 MDE 1.0423 之下。给它烧门禁就是拿一次抛硬币换一个已知期望值。
+- 低于 bar 的四个（`0b299163` 1.0292 但 +2.4 GiB、`04e20bd3` 1.0290、`807d44dd` 1.0278、
+  `dc9b11b1` 1.0274）已在 CLOSED_DOORS 里。
+- 75 行 `perf_index` 非数值的全是 `no_gate`/`no_approved_proposal`，它们正文里的 ≥1.03 是 MDE 常数
+  1.0423 / 1.0927，不是测量值——那里没有藏着的已构造候选。
+
+**于是本轮没有打开构造盒。** 没有批准的提案就没有可施工的对象，T+6 的时间盒从未进入（而不是进入后
+爆掉）；也没有花门禁。本轮的产物就是这份否定：`docs/CLOSED_DOORS.md` 里新增的 §110212 块，
+把三条「已上岸」的事实写进去，使得下一轮不会第三次 carry 同一个死候选。记录形状是
+`kind=no_gate`、`perf_index=1.0`、`decision=rejected`、`failure_reasons=[]`、
+`timed_path_untouched=true`；`proposals_decision.json` 的 `approved` 是 `null`（无批准），
+`tl_approval` 为 `NONE`。改动的文件只有两个文档的追加和本轮的记录文件——
+`git diff --stat 23a63c23 -- mini_vllm/ benchmarks/bench_gate.py scripts/run_gate.py benchmarks/golden/`
+全空。测试范围取「读这两份文档的测试」：`tests/test_gate_registry.py`、
+`tests/test_aa_calibration_findings_errata.py`、`tests/test_runbook_axis_prose.py`、
+`tests/test_check_evidence_document_references.py`、
+`tests/test_check_evidence_doc_cli_flags.py`、`tests/test_record_ledger_changed_files.py`、
+`tests/test_prelease_stamp_regenerated_artifacts.py`，合跑 `66 passed in 3.96s`（无新测试，
+baseline 同为 66）。
+
+**这一轮真正的方法论收获**：低产出来自「候选池」而不是「车道数」。1223 行 `no_gate` 产出 0 个
+accept，而全部 11 个 accept 都来自门禁行——但这一轮说明反过来也成立：**门禁行同样会空转，只要候选
+早已上岸**。carry 名单需要一条 landedness 前置检查，否则每一轮都会把上一轮的推荐当作事实继承下去。

@@ -311,6 +311,22 @@ ceiling 写成"该 case 比值 / 折算 index"；`*` 表示由实测差值算出
   搬核 churn 相关，corr −0.38），不能外推到门禁。证据
   `benchmarks/results/gates/085003/{b1_episode_archive.py,b1_episode_archive.json}`（只读分析，无新测量）。
 
+### 110212 新登记
+
+- **E1 prefill 宽池（`57f9880e` / `80d7a174` / `114a54a6`）是「已上岸」，不是候选；今天重烧门禁是 A/A**：
+  三个 sha 的 `mini_vllm/platform.py` 与 `tests/test_prefill_threads.py` 与 `prerelease` **逐字节相同**
+  （`git diff <sha> prerelease -- mini_vllm/platform.py` 与 `-- tests/test_prefill_threads.py` 均为 0 行），
+  即在 `prefill_threads(configured=None, *, wide=True)` 里加 `sibling_wide = physical * 3 // 2 if physical >= 8 else physical`
+  与 `min(24, logical, sibling_wide)`、并由 `ModelRunner.wide_prefill_applies`（`_WIDE_PREFILL_MIN_TOKENS = 256`）
+  按形状触发的那套代码，**已经在 `prerelease` 上**。`031012`（1.0994）、`011837`（1.1006）、`015313`（1.0935）
+  记的都是它**上岸之前**的读数，其中 `031012` 的拒绝理由全在 baseline 臂（`decode_b1.baseline.primary_tok_s_cv 0.080`、
+  `prefill_512.baseline.primary_tok_s_cv 0.091`、`prefill_512.baseline.ttft_cv 0.084`，候选臂最大 CV 0.074），
+  所以那一行既不是「候选失败」也**不是可重试的候选**：候选与基线今天都含这段代码。
+  结论：任何以这三个 sha 为候选、以 `prerelease` 为基线的门禁，在 prefill 这一 case 上都是 A/A 对照；
+  唯一合法的重开形式是**先 demonstrable 地移除**该项（新的成对测量，见「重开规则」），或提出**新的**、
+  `prerelease` 上不存在的变量。这与 `807d44dd`（1.0278，低于 bar）和 `0b299163`（1.0292，+2.4 GiB）
+  是两类不同的死法：前者是「已取用」，后两者是「取不起 / 不够」。
+
 ## 重开规则（唯一入口）
 
 1. 新的**成对**测量（同形状、8 线程、同门禁参数，或同进程 interleaved A/B）必须**超过**该行
