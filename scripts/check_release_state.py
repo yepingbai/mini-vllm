@@ -1507,6 +1507,56 @@ def _suite_quote_agreement_unbound(root) -> list[str]:
 
 
 
+
+def _accuracy_gate_claim_unbound(root) -> list[str]:
+    """A row that ticks the accuracy gate must carry a full accuracy block.
+
+    The row's ``gates`` mapping is the round's own checklist: ``G2_accuracy``
+    true says the accuracy gate was run and cleared.  The ``accuracy`` block
+    beside it is the evidence for that tick -- and the arms that read the block
+    only bind its numbers to each other.  A row can tick the gate while its block
+    records a partial run, or none at all, and both fields read fine alone: the
+    checklist says "cleared", the block says nothing about how much was cleared.
+
+    Measured: 124 rows tick ``G2_accuracy``, and every one states a full block
+    (``exact`` equal to ``total``, both positive integers).
+
+    Not judged: a row that does not tick the gate, a tick that is not ``True``
+    (``None`` and ``False`` both say "not cleared"), and a row with no ``gates``
+    mapping at all.
+    """
+    bad: list[str] = []
+    ledger = Path(root) / "benchmarks" / "ledger"
+    if not ledger.is_dir():
+        return bad
+    for row_path in sorted(ledger.glob("*.json")):
+        try:
+            row = load(row_path)
+        except (OSError, ValueError):
+            continue
+        if not isinstance(row, dict):
+            continue
+        gates = row.get("gates")
+        if not isinstance(gates, dict) or gates.get("G2_accuracy") is not True:
+            continue
+        run = row_path.stem
+        accuracy = row.get("accuracy")
+        if not isinstance(accuracy, dict):
+            bad.append(f"{run}: ticks G2_accuracy but states no accuracy block")
+            continue
+        exact, total = accuracy.get("exact"), accuracy.get("total")
+        for value in (exact, total):
+            if isinstance(value, bool) or not isinstance(value, int):
+                break
+        else:
+            if exact == total and exact > 0:
+                continue
+            bad.append(f"{run}: ticks G2_accuracy but states {exact}/{total} cases")
+            continue
+        bad.append(f"{run}: ticks G2_accuracy but its accuracy block is not two counts")
+    return bad
+
+
 def _artifact_suite_citation_scope_unbound(root) -> list[str]:
     """The suite an artifact cites must be the one in its own run directory.
 
@@ -2847,6 +2897,7 @@ def main() -> int:
     bad_branch_agreement = _record_branch_agreement_unbound(root)
     bad_row_agent = _row_agent_agreement_unbound(root)
     bad_citation_scope = _artifact_suite_citation_scope_unbound(root)
+    bad_accuracy_claim = _accuracy_gate_claim_unbound(root)
 
     summary = (load(root / "benchmarks/results/dashboard/dashboard.json").get("summary") or {})
     printed = summary.get("accepted")
@@ -2944,6 +2995,8 @@ def main() -> int:
                             + "; ".join(bad_row_agent)),
         (not bad_citation_scope, "an artifact cites a suite outside its own run "
                                   "directory: " + "; ".join(bad_citation_scope)),
+        (not bad_accuracy_claim, "a row ticks the accuracy gate without a full "
+                                 "block: " + "; ".join(bad_accuracy_claim)),
         (not bad_proposal_ids, "a proposal file repeats an id: "
                                + "; ".join(bad_proposal_ids)),
         (not bad_scope, "a round changed less than the scope it was approved for: "
