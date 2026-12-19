@@ -13,5 +13,13 @@
  ],
  "scope_note": "144950's 39-file scope, unchanged; cases were added to an existing module. tests/test_check_evidence_ledger.py stays out (~741 s).",
  "baseline_note": "529 - 6 new cases = 523, which is 144950's post-publish 523; no case was deleted or skipped. An intermediate full-scope run before the lane's amendment gave 528 (523 + the 5 cases then in the module); the count was restated here after the sixth case landed.",
- "timing_note": "The published/ block below is written by prelease_publish and must not be amended; later commits are fine if they are children."
+ "timing_note": "The published/ block below is written by prelease_publish and must not be amended; later commits are fine if they are children.",
+ "published": {
+  "final_head": "5f97af60094fe261ba1aa17bfcef73e246081efa",
+  "final_tree": "3fa976822b1e4ca8e1b82726e9d58b9af8c6fa97",
+  "refs_containing": [
+   "refs/heads/bench-dev-improved-151303-agent1"
+  ],
+  "contract": "run-tree-sha/1"
+ }
 }

@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-19T15:00:34+0800",
+ "generated_at": "2026-12-19T15:22:37+0800",
  "git": {
-  "branch": "bench-dev-improved-144950-agent1",
-  "head_sha": "179cecef",
-  "head_subject": "bench(144950): record the paired approval receipt binding"
+  "branch": "bench-dev-improved-151303-agent1",
+  "head_sha": "5f97af60",
+  "head_subject": "bench(151303): record the accepted-sibling receipt binding"
  },
  "summary": {
-  "cycles": 1381,
+  "cycles": 1382,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 1.0995477010754384,
@@ -16583,6 +16583,18 @@
    "n": 1381,
    "run_id": "144950",
    "created_at": "2026-12-19T15:00:28+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 1382,
+   "run_id": "151303",
+   "created_at": "2026-12-19T15:22:33+0800",
    "decision": "rejected",
    "perf_index": 1.0,
    "cumulative": 2.8371683108159402,
