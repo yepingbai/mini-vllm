@@ -10,5 +10,13 @@
  "scope_note": "48 files: every test module that mentions make_dashboard, make_trend or gate_registry, minus tests/test_check_evidence_ledger.py -- that one case shells out over the whole archive and took ~741 s last round, blowing the time box. 112534's correction, applied before the scope was chosen this time.",
  "baseline_note": "563 - 53 new cases = 510; the shape file held 10 cases at 76826272 and holds 63 now",
  "new_tests_count": 53,
- "timing_note": "Measured on the construction tree (8c0c5aa0 + 3b7c2a7a) BEFORE this directory's records were written. Re-running the same command with the 114242 ledger row present but before prelease_publish regenerates the derived artifacts gives 17 failed / 546 passed, all of them the archive-facing cases that assert the real tree matches its derived output (12 in test_prelease_check.py, 2 in test_gate_registry.py, 1 each in test_prelease_trend_check.py, test_live_cycles.py, test_ledger_integrity.py) -- the normal mid-cycle state, not a regression: the row exists and the artifacts do not yet. Verified green again after the publish commit."
+ "timing_note": "Measured on the construction tree (8c0c5aa0 + 3b7c2a7a) BEFORE this directory's records were written. Re-running the same command with the 114242 ledger row present but before prelease_publish regenerates the derived artifacts gives 17 failed / 546 passed, all of them the archive-facing cases that assert the real tree matches its derived output (12 in test_prelease_check.py, 2 in test_gate_registry.py, 1 each in test_prelease_trend_check.py, test_live_cycles.py, test_ledger_integrity.py) -- the normal mid-cycle state, not a regression: the row exists and the artifacts do not yet. Verified green again after the publish commit.",
+ "published": {
+  "final_head": "05c144760a637ebe8d755c8fecc387ad7f187da6",
+  "final_tree": "cf382d1091e37a8bccb721ef12201609184adf37",
+  "refs_containing": [
+   "refs/heads/bench-dev-improved-114242-agent1"
+  ],
+  "contract": "run-tree-sha/1"
+ }
 }
