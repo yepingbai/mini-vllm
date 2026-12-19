@@ -7,7 +7,7 @@
 
 - 最近 accepted：`033005`，perf_index **1.100**
 - 累计 accepted 倍数（几何链乘，非端到端）：**2.837×**——11 版逐轮同轮 ABBA 比值连乘，非端到端 A/B；端点实测 2.01×（95% CI 1.90–2.11，gates/204001）
-- accepted / 总轮次：**11 / 1389**
+- accepted / 总轮次：**11 / 1390**
 - 最新 B1：**15.94 tok/s**；B8：**78.76 tok/s**；prefill512 TTFT：**902 ms**（最后一条 accepted：`033005` · 2026-12-03）
 
 ## perf_index 曲线
@@ -1486,6 +1486,7 @@ TL 批的是 `lane7-030321-row-dependent-decode-panel-count`：把 `mini_vllm/la
 | 1387 | `164022` | 2026-12-19T16:41:41 | rejected | 1.000 | — → — | — → — | — → — | None/None | tooling, zero tok/s. docs/CYCLE_RUNBOOK.md has 718 numbered headings in two schemes (481 modern, 82 imported); exactly 7.399 and 7.400 exist in both, so a section reference is ambiguous there and a single-space parser false-reds. |
 | 1388 | `165036` | 2026-12-19T16:51:58 | rejected | 1.000 | — → — | — → — | — → — | None/None | tooling, zero tok/s. The ledger's errata field is its correction of record (3 rows, 4 entries) and no reader opened it; the round reads target/claim/defect structurally and resolves any cited runbook section in both heading schemes, judging no wording. |
 | 1389 | `170021` | 2026-12-19T17:01:05 | rejected | 1.000 | — → — | — → — | — → — | None/None | tooling, zero tok/s. The row field that sorts the archive (kind: 1244 no_gate, 65 gate_comparison) has no reader binding it to the run's own artifact directory, so a label and a file could disagree silently; the round reads the two spellings and reds contradictions only. |
+| 1390 | `171001-r5` | 2026-12-19T17:10:52 | rejected | 1.000 | — → — | — → — | — → — | None/None | tooling, zero tok/s. A gate artifact states its approval twice (tl_approved boolean and tl_approval receipt) and every reader read only the receipt half; the round binds the two halves: 428 true-beside-receipt, 1 false-beside-nothing, 7 nulls read as absence, 92 receipt-only artifacts unjudged. |
 
 ## 读图规则
 
