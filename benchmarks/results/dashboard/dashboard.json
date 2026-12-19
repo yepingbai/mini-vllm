@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-19T16:32:04+0800",
+ "generated_at": "2026-12-19T16:42:23+0800",
  "git": {
-  "branch": "bench-dev-improved-163127-agent1",
-  "head_sha": "eca1db14",
-  "head_subject": "bench(163127): record the bare-signoff epoch census (no gate, rejected, 546 passed)"
+  "branch": "bench-dev-improved-164022-agent1",
+  "head_sha": "e3933831",
+  "head_subject": "bench(164022): runbook heading space is two numbering schemes, not one"
  },
  "summary": {
-  "cycles": 1386,
+  "cycles": 1387,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 1.0995477010754384,
@@ -16643,6 +16643,18 @@
    "n": 1386,
    "run_id": "163127",
    "created_at": "2026-12-19T16:31:54+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 1387,
+   "run_id": "164022",
+   "created_at": "2026-12-19T16:41:41+0800",
    "decision": "rejected",
    "perf_index": 1.0,
    "cumulative": 2.8371683108159402,
