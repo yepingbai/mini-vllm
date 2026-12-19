@@ -51684,3 +51684,24 @@ lane）、要求 approved 条目必须带 scope（多数档案的 scope 写在�
 
 **计数。** 752 passed / 0 failed（基线 741，+11），`check_evidence` ERRORS: 0，
 `check_release_state --ref HEAD` problems: []。施工 `892b1a72` 于 19:37（起 19:36:40，T+6 19:42:40，盒内）。
+
+## 7.573 Cycle 194840 (tooling): 批了哪些文件，就得动过哪些文件
+
+`proposals_decision.json` 写下 `approved_scope`——TL 允许这一轮动哪些文件；artifact（或 artifact 太老时
+的账本行）写下 `changed_files`——这一轮实际动了哪些文件。两句话描述同一轮的工作，却没有一条臂把它们
+并排看过。于是一轮可以被批准动一个文件、实际改了另一个，而记录读起来仍然是一次干净的单变量施工。
+
+**只判一个方向：批准过的文件必须出现在改动清单里。** 35 个 run 同时以字符串列表给出这两份清单，每一个
+被批准的文件都在改动清单里——零例外，规则今天不花预算。反方向不判：每一轮还要记录自己的产物、账本行和
+runbook 段落，改动清单必然比批准范围大（实测没有任何一轮两者相等）。
+
+不判：**决定文件里没有 `approved_scope` 的**（多数档案把范围写进 artifact 或散文里）、**范围为空或不是
+字符串列表的**、**两份清单都没有可比对的改动清单的**。
+
+**反例记录。** 否掉三个变体：要求裁决点名的 landed commit 在 git 里存在（实测 165 份裁决点了 commit，其中
+53 个 SHA 在本 clone 里不存在——那一轮的分支常常从未合入或被裁掉，这是**关于这份 checkout 的 git 事实**，
+不是关于那一轮的谎报）、要求 `changed_files` 完全等于 `approved_scope`（每轮都还要记产物/账本/runbook，
+测下来一轮都不相等，等号会红掉全部被判记录）、要求每份裁决都必须写 scope（红老记录）。
+
+**计数。** 765 passed / 0 failed（基线 752，+13），`check_evidence` ERRORS: 0，
+`check_release_state --ref HEAD` problems: []。施工 `17a3fbe1` 于 19:49（起 19:48:40，T+6 19:54:40，盒内）。
