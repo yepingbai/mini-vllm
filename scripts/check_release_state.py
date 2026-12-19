@@ -916,6 +916,48 @@ def _artifact_pass_accuracy_unbound(root) -> list[str]:
     return bad
 
 
+def _proposals_single_approval_unbound(root) -> list[str]:
+    """A round approves at most one proposal.
+
+    ``proposals.json`` is where the read-only lanes put what they proposed and
+    where the TL's decision is first written down: the protocol is one approved
+    proposal per round, one variable.  Nothing read the ``status`` field of the
+    file itself -- the decision reader compares the decision's ids to the file's
+    ids, never how many of them it calls approved -- so a round could mark two
+    lanes approved and land one of them while both read as accepted work.
+
+    Measured: 63 files give their entries a status, and 62 of them mark exactly
+    one approved (one round marks none); no file marks two.  So the archive
+    agrees with the rule today and the rule costs no budget.
+
+    Not judged: the 242 files whose entries carry no ``status`` (the prose
+    schema, where a proposal is a sentence, not a record) and the files whose
+    body is a bare list or has no ``proposals`` list -- older shapes that
+    predate the field (``load`` reports a non-dict document as {}, so a
+    list-shaped file never reaches this arm).  A ``status`` that is not a string
+    is not judged either.
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    for path in sorted(gates.glob("*/proposals.json")):
+        run = path.parent.name
+        try:
+            payload = load(path)
+        except (OSError, ValueError):
+            continue
+        entries = payload if isinstance(payload, list) else (
+            payload.get("proposals") if isinstance(payload, dict) else None)
+        if not isinstance(entries, list):
+            continue
+        approved = [entry.get("id") for entry in entries
+                    if isinstance(entry, dict) and entry.get("status") == "approved"]
+        if len(approved) > 1:
+            named = ", ".join(_text(item) for item in approved)
+            bad.append(f"{run}: proposals.json marks {len(approved)} proposals "
+                       f"approved ({named}); a round approves one")
+    return bad
+
+
 GATE_PERF_BAR = 1.03
 
 
@@ -1601,6 +1643,7 @@ def main() -> int:
     bad_metric = _artifact_metric_unbound(root)
     bad_verdict_metric = _artifact_verdict_metric_unbound(root)
     bad_pass_accuracy = _artifact_pass_accuracy_unbound(root)
+    bad_single_approval = _proposals_single_approval_unbound(root)
 
     summary = (load(root / "benchmarks/results/dashboard/dashboard.json").get("summary") or {})
     printed = summary.get("accepted")
@@ -1655,6 +1698,8 @@ def main() -> int:
                             "not its own directory: " + "; ".join(bad_record_id)),
         (not bad_membership, "a decision names a proposal its own proposals file "
                              "never lists: " + "; ".join(bad_membership)),
+        (not bad_single_approval, "a round's proposal file marks more than one "
+                                  "proposal approved: " + "; ".join(bad_single_approval)),
         (not bad_pass_accuracy, "gate artifact declares a pass beside an accuracy "
                                 "block that misses a case: " + "; ".join(bad_pass_accuracy)),
         (not bad_verdict_metric, "gate artifact declares a pass beside a sub-bar "
