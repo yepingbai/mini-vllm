@@ -1105,6 +1105,53 @@ def _main_touched_unbound(root) -> list[str]:
     return bad
 
 
+ROW_VERDICT_KINDS = {"no_gate.json": "no_gate", "gate.json": "gate"}
+
+
+def _row_kind_agreement_unbound(root) -> list[str]:
+    """The ledger row and its artifact must agree on what kind of round it was.
+
+    The ledger row is what the dashboard, the trend line and the report read; the
+    artifact is what the gate reader reads.  Both say whether the round ran the
+    gate, and nothing compared the two statements.  A row calling a gated round
+    ``no_gate`` is a passing round filed as a tooling round in every view built on
+    rows, while the artifact itself still reads as a gate -- and each file is
+    internally fine.
+
+    Measured: 1272 rounds state one of the two roles on the row side beside an
+    artifact of that shape, and every row names its artifact's kind.
+
+    Not judged: the 65 older rows whose ``kind`` is a vocabulary of its own
+    (``gate_comparison``, ``comparison``, ``pytest``), the 33 rows that state no
+    kind, a kind that is not a string, and rounds with no row at all.  A word this
+    archive no longer uses is not a claim about the gate.
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    ledger = Path(root) / "benchmarks" / "ledger"
+    for artifact in sorted(list(gates.glob("*/no_gate.json")) + list(gates.glob("*/gate.json"))):
+        run = artifact.parent.name
+        row_path = ledger / f"{run}.json"
+        if not row_path.exists():
+            continue
+        try:
+            row = load(row_path)
+        except (OSError, ValueError):
+            continue
+        if not isinstance(row, dict):
+            continue
+        stated = row.get("kind")
+        if not isinstance(stated, str):
+            continue
+        if stated.strip() not in ROW_VERDICT_KINDS.values():
+            continue
+        expected = ROW_VERDICT_KINDS[artifact.name]
+        if stated.strip() != expected:
+            bad.append(f"{run}: the ledger row records kind {stated.strip()!r} but "
+                       f"the artifact is {artifact.name}, which means {expected!r}")
+    return bad
+
+
 PERF_INDEX_AGREEMENT_TOL = 1e-6
 
 
@@ -2314,6 +2361,7 @@ def main() -> int:
     bad_approval_agreement = _approval_agreement_unbound(root)
     bad_accuracy_verdict = _accuracy_verdict_arithmetic_unbound(root)
     bad_perf_agreement = _perf_index_row_agreement_unbound(root)
+    bad_row_kind = _row_kind_agreement_unbound(root)
 
     summary = (load(root / "benchmarks/results/dashboard/dashboard.json").get("summary") or {})
     printed = summary.get("accepted")
@@ -2390,6 +2438,8 @@ def main() -> int:
                                     + "; ".join(bad_accuracy_verdict)),
         (not bad_perf_agreement, "a row and its artifact state different perf "
                                    "indices: " + "; ".join(bad_perf_agreement)),
+        (not bad_row_kind, "a ledger row files the round as a different kind "
+                            "than its artifact: " + "; ".join(bad_row_kind)),
         (not bad_proposal_ids, "a proposal file repeats an id: "
                                + "; ".join(bad_proposal_ids)),
         (not bad_scope, "a round changed less than the scope it was approved for: "
