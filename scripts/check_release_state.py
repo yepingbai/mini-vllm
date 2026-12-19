@@ -253,6 +253,39 @@ def _accepted_approval_unbound(cycles, entries) -> list[str]:
     return bad
 
 
+def _tl_proposal_unbound(entries) -> list[str]:
+    """A row that records which proposal the TL approved must record its own.
+
+    ``tl_proposal_id`` is a second, legacy spelling of the approval binding: it
+    names the proposal the reviewer is claimed to have approved, *beside*
+    ``tl_approval``, and nothing read it.  The five rows that carry it
+    (194116/195210/200009/201007/202011) are all ``rejected`` and all name
+    their own proposal -- so this rule costs the archive nothing today, and the
+    shape it forbids is the one A220 exists for on the decision file: a row
+    that certifies somebody else's proposal as approved here.
+
+    ``tl_approved`` is deliberately not judged: it is the boolean half of the
+    same pair, and the id is the part that can name a foreign row, so reading
+    one field keeps the rule about the thing that can be wrong.  A non-string id
+    is reported rather than coerced, because ``12`` and ``["x"]`` are not
+    spellings of a proposal.
+    """
+    bad: list[str] = []
+    for run, row in sorted(entries.items()):
+        if not isinstance(row, dict) or "tl_proposal_id" not in row:
+            continue
+        recorded = row.get("tl_proposal_id")
+        own = row.get("proposal_id")
+        own = own.strip() if isinstance(own, str) else ""
+        if not isinstance(recorded, str):
+            bad.append(f"{run}: tl_proposal_id is not a string "
+                       f"({type(recorded).__name__}: {recorded!r})")
+        elif recorded.strip() != own:
+            bad.append(f"{run}: tl_proposal_id names {recorded.strip()!r} but the "
+                       f"row's own proposal_id is {own!r}")
+    return bad
+
+
 def _accepted_signoff_unbound(cycles, entries) -> list[str]:
     """G5: the receipt on an accepted row must name that row's own proposal.
 
@@ -435,6 +468,7 @@ def main() -> int:
     bad_signoff = _accepted_signoff_unbound(cycles, entries)
     bad_timed = _timed_path_contradiction(entries)
     bad_approval = _accepted_approval_unbound(cycles, entries)
+    bad_tlid = _tl_proposal_unbound(entries)
 
     summary = (load(root / "benchmarks/results/dashboard/dashboard.json").get("summary") or {})
     printed = summary.get("accepted")
@@ -470,6 +504,8 @@ def main() -> int:
                         + "; ".join(bad_index)),
         (not bad_accuracy, "accuracy block is not a clean sweep: "
                            + "; ".join(bad_accuracy)),
+        (not bad_tlid, "row records a tl_proposal_id that is not its own "
+                       "proposal: " + "; ".join(bad_tlid)),
         (not bad_approval, "accepted row's G0_scope approval does not name its own "
                            "proposal (the writer's APPROVED:<proposal_id> rule): "
                            + "; ".join(bad_approval)),
