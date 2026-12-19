@@ -1,0 +1,39 @@
+{
+ "cycle": "163127",
+ "run_id": "163127",
+ "kind": "no_gate",
+ "branch": "bench-dev-improved-163127-agent1",
+ "base_sha": "c975c862",
+ "approved_proposal": "signoffepoch",
+ "tl_approval": "APPROVED:signoffepoch",
+ "tl_signoff": "SIGNED:163127",
+ "decision": "rejected",
+ "passed": false,
+ "perf_index": 1.0,
+ "changed_files": [
+  "scripts/check_release_state.py",
+  "tests/test_check_release_state_artifact_approval_binding.py",
+  "benchmarks/ledger/163127.json",
+  "benchmarks/results/gates/163127/proposals.json",
+  "benchmarks/results/gates/163127/proposals_decision.json",
+  "benchmarks/results/gates/163127/no_gate.json",
+  "benchmarks/results/gates/163127/pytest.json",
+  "docs/CYCLE_RUNBOOK.md"
+ ],
+ "timed_path_untouched": true,
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/163127/pytest.json",
+  "command": "python -m pytest -q <39 files>",
+  "passed": 546,
+  "failed": 0,
+  "errors": 0,
+  "skipped": 0,
+  "baseline": 544
+ },
+ "b8_basis": "not measured this cycle. One docstring paragraph and two cases changed; no engine file, no gate file, no golden case, so there is nothing to time.",
+ "one_variable": "the bare-signoff verdicts are dated: 17 APPROVED values are one contiguous window (2026-12-16T15:45..19:34) with 84 REJECTED values outside it, so no verdict rule is written and two pins hold the census",
+ "reason": "tooling, zero tok/s, and documentation by construction. 162030 left the bare verdicts deferred by name with 'two eras' as the guess; dating them by the ledger's clock replaces the guess with a bound window and dissolves the rule instead of writing it.",
+ "failure_reasons": [
+  "no_perf_claim_tooling_round"
+ ]
+}

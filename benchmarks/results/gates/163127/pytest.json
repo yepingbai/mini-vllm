@@ -1,0 +1,16 @@
+{
+ "cycle": "163127",
+ "command": "python -m pytest -q $(cat /tmp/scope163127.txt)",
+ "passed": 546,
+ "failed": 0,
+ "errors": 0,
+ "skipped": 0,
+ "baseline": 544,
+ "raw": "546 passed",
+ "new_tests_count": 2,
+ "new_tests": [
+  "tests/test_check_release_state_artifact_approval_binding.py"
+ ],
+ "scope_note": "162030's 39-file scope, unchanged; two cases added to an existing module. tests/test_check_evidence_ledger.py stays out (~741 s).",
+ "baseline_note": "546 - 2 new cases = 544, which is 162030's post-publish 544; no case was deleted or skipped."
+}
