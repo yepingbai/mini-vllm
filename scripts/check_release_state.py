@@ -2142,6 +2142,13 @@ def _artifact_suite_counts_unbound(root) -> list[str]:
     "did it pass" flag, not a lower number) and artifacts that state no count at
     all.  Those answer a different question, and coercing ``True`` to 1 would
     invent a defect the writer never claimed.
+
+    ``baseline`` joined the quote later: the artifact repeats the suite size the
+    round was measured against, which is the number its delta is a delta against.
+    Measured over the 476 artifacts whose citation resolves and where both sides
+    state an integer: all 476 say the same baseline.  The 635 that state none on
+    either side are not judged -- the early rounds wrote no baseline at all, on
+    both sides equally.
     """
     bad: list[str] = []
     gates = Path(root) / "benchmarks" / "results" / "gates"
@@ -2173,7 +2180,7 @@ def _artifact_suite_counts_unbound(root) -> list[str]:
             continue
         if not isinstance(held, dict):
             continue
-        for key in ("passed", "failed", "errors", "skipped"):
+        for key in ("passed", "failed", "errors", "skipped", "baseline"):
             quoted, actual = suite.get(key), held.get(key)
             if isinstance(quoted, bool) or isinstance(actual, bool):
                 continue
