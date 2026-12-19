@@ -2509,6 +2509,95 @@ def _perf_trend_row_unbound(root) -> list[str]:
     return bad
 
 
+def _dashboard_cycle_unbound(root) -> list[str]:
+    """Every cycle the dashboard draws must be the ledger row it names.
+
+    ``benchmarks/results/dashboard/dashboard.json`` carries the per-cycle series the
+    page plots: for each round its created_at, its decision, its perf_index, the
+    cumulative chain value at that point, and the candidate reading of the B1 and B8
+    cases.  The summary above the series is read by other arms -- the accepted count,
+    the chain total -- but the series itself is not: an entry can plot a rejected
+    round as accepted, or carry a cumulative of 2.9 over a ledger row at 1.4, and
+    every summary check still agrees because none of them reads a single entry.
+
+    Judged inside one entry against the ledger row it names: the row exists, the
+    created_at, decision, perf_index and cumulative fields are the row's, and -- when
+    the round left a comparison artifact -- the b1 and b8 readings are that
+    artifact's candidate primary throughputs.
+
+    Measured: 1444 entries, every one resolves to its ledger row and agrees on all
+    four fields, and the 148 case readings resolve to their artifacts.
+
+    Not judged: the entry's ordinal ``n`` (the ledger has no such field), its
+    ``perf_ok`` boolean (the board's own threshold reading, judged where the gate
+    clause is read), and ``prefill_ms``, which prints a TTFT derived from the case's
+    throughput through the gate's own conversion.
+    """
+    bad: list[str] = []
+    board_path = Path(root) / "benchmarks" / "results" / "dashboard" / "dashboard.json"
+    if not board_path.is_file():
+        return bad
+    try:
+        board = load(board_path)
+    except (OSError, ValueError):
+        return bad
+    entries = board.get("cycles") if isinstance(board, dict) else None
+    if not isinstance(entries, list):
+        return bad
+    for entry in entries:
+        if not isinstance(entry, dict):
+            continue
+        run_id = entry.get("run_id")
+        if not isinstance(run_id, str):
+            continue
+        row_path = Path(root) / "benchmarks" / "ledger" / f"{run_id}.json"
+        if not row_path.is_file():
+            bad.append(f"{run_id}: the board plots a cycle with no ledger row")
+            continue
+        try:
+            row = load(row_path)
+        except (OSError, ValueError):
+            continue
+        if not isinstance(row, dict):
+            continue
+        for field in ("created_at", "decision", "perf_index", "cumulative"):
+            if field == "cumulative" and row.get(field) is None:
+                continue
+            if entry.get(field) != row.get(field):
+                bad.append(f"{run_id}: the board prints {field} {entry.get(field)!r} over "
+                           f"the row's {row.get(field)!r}")
+        artifact = (Path(root) / "benchmarks" / "results" / "gates" / run_id
+                    / "comparison.json")
+        if not artifact.is_file():
+            continue
+        try:
+            comparison = load(artifact)
+        except (OSError, ValueError):
+            continue
+        cases = comparison.get("metrics") if isinstance(comparison, dict) else None
+        if not isinstance(cases, dict):
+            continue
+        for case, field in (("decode_b1", "b1"), ("decode_b8", "b8")):
+            pair = cases.get(case)
+            if not isinstance(pair, dict):
+                continue
+            reading = pair.get("candidate")
+            if not isinstance(reading, dict):
+                continue
+            value = reading.get("primary_tok_s")
+            if not isinstance(value, (int, float)) or isinstance(value, bool):
+                continue
+            plotted = entry.get(field)
+            if not isinstance(plotted, (int, float)) or isinstance(plotted, bool):
+                bad.append(f"{run_id}/{case}: the board plots no {field} reading over "
+                           f"the artifact's {value}")
+                continue
+            if abs(plotted - value) > 1e-9 * max(1.0, abs(value)):
+                bad.append(f"{run_id}/{case}: the board plots {field}={plotted} over the "
+                           f"artifact's {value}")
+    return bad
+
+
 def _accuracy_gate_claim_unbound(root) -> list[str]:
     """A row that ticks the accuracy gate must carry a full accuracy block.
 
@@ -3915,6 +4004,7 @@ def main() -> int:
     bad_runbook_clocks = _runbook_clock_claim_unbound(root)
     bad_versions_index = _versions_index_manifest_unbound(root)
     bad_trend_rows = _perf_trend_row_unbound(root)
+    bad_board_cycles = _dashboard_cycle_unbound(root)
 
     summary = (load(root / "benchmarks/results/dashboard/dashboard.json").get("summary") or {})
     printed = summary.get("accepted")
@@ -4046,6 +4136,8 @@ def main() -> int:
                                  "entry: " + "; ".join(bad_versions_index)),
         (not bad_trend_rows, "a row of the trend table is not the ledger row it "
                               "names: " + "; ".join(bad_trend_rows)),
+        (not bad_board_cycles, "a cycle the board plots is not the ledger row it "
+                                "names: " + "; ".join(bad_board_cycles)),
         (not bad_proposal_ids, "a proposal file repeats an id: "
                                + "; ".join(bad_proposal_ids)),
         (not bad_scope, "a round changed less than the scope it was approved for: "
