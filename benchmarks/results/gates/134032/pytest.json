@@ -14,5 +14,12 @@
  "scope_note": "132552's 37-file scope (130444's 35 files plus the two check_release_state modules written since) plus this round's tests/test_check_release_state_approval_binding.py; still minus tests/test_check_evidence_ledger.py (archive-wide, ~741 s, blows the box).",
  "baseline_note": "485 - 14 new cases = 471, which is 132552's post-publish 471; no case was deleted, superseded or weakened. 13 of the 14 pin the new G0 reader; the 14th pins the shared ACCEPTED fixture against the writer's own approval_format_error, because that fixture has now had to grow a receipt twice (tl_signoff in 130444, tl_approval here) and both times two unrelated stamp cases went red first.",
  "timing_note": "The first full run of this scope (238.82s) came back 481 passed, 3 failed, and all three were mid-flight or fixture, not rule: the archive recital read the gate directory while no_gate.json cited a ledger row that did not exist yet, and the two stamp cases died on the shared fixture's missing tl_approval. Only the fixture needed a code change; the archive case is re-run after publish.",
- "published": null
+ "published": {
+  "final_head": "86431bcc6de9908505661c3b9047013cbf7632e4",
+  "final_tree": "14dcaef3a63728ead5ec1372bae8b1aa6e7f2628",
+  "refs_containing": [
+   "refs/heads/bench-dev-improved-134032-agent1"
+  ],
+  "contract": "run-tree-sha/1"
+ }
 }
