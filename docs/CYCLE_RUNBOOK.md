@@ -51254,3 +51254,32 @@ signoff 抄的是同一个邻轮的 run id。所以这不是六个新缺陷，�
 教训：**artifact 必须在第一次全量跑之前就是完整的**，尤其当 scope 里含 `test_check_evidence_scan_scope.py`
 这种「扫真实归档」的模块。正确顺序是先补齐 `no_gate.json` 的四个必填面并写出 `pytest.json` 的预期读数，再跑全量，
 最后用真实读数回填。本轮因此多花了一次 4 分钟的全量跑（16:07→16:11）。
+
+## 7.554 Cycle 162030 (tooling): 所有读法都锚在它身上，没人读过它自己
+
+`proposals_decision.json` 是这个校验器里被引用最多的文件：artifact 侧的读法拿它当锚（§7.550）、账本侧的读法拿它当锚
+（§7.549）、错误信息里引用的也是它。但**没有一条读法比对过它自己的两半**——TL 写下的 `tl_approval` 凭据，和它旁边
+那个 `approved` 块（凭据回答的到底是什么）。966 个决定文件里 79 个带自己的凭据，从来没有一个臂同时打开这两半。
+
+普查结果三个形状：
+
+- **62** 个凭据指名的 id 就是自己 `approved` 块指名的那个 id——一致；
+- **16** 个根本不是 approval 凭据（裸 `NONE`、`NONE (TL selected ...)`），那是 signoff 的措辞，归 artifact 侧读法管；
+- **1** 个真的对不上：`080544` 写着 `APPROVED:c7docs`，而它的 `approved` 是 **null**。
+
+最后这个是本轮真正捞到的东西：**一条记录在案的批准，没有它批准的块**。凭据和它回答的对象之间的链接，在记录内部就断了。
+它躺在归档里，旁边四个臂都在读这个文件，为别的理由读，没有一个是读这个。记在 `DECISION_RECEIPT_GRANDFATHERED` 里按
+run id 大赦（归档只追加），规则约束之后写的行。六条用例钉住：一致绿、指名别人红、无 approved 块红、signoff 措辞不动、
+无凭据不判、`080544` 的豁免集合钉死。
+
+**计数。** 544 passed / 0 failed（基线 538，+6），`check_evidence` ERRORS: 0，`check_release_state --ref HEAD`
+problems: []。施工 `6418c130` 于 16:21:15（起 16:20:30，T+6 16:26:30，盒内）。按名字留下：artifact 侧的裸裁决值是
+**两个时代**而不是两种错误——84 个 `REJECTED` 和 17 个 `APPROVED`，都和旁边的 `APPROVED` 凭据共存，只是分布在时间两端；
+要写裁决规则，得先量出时代边界，不能假设。
+
+### 7.554.1 顺序已按 7.553.1 改正
+
+上一轮的勘误说的是「artifact 必须在第一次全量跑之前就是完整的」。本轮照做：`no_gate.json` 一次写全
+（`changed_files`/`timed_path_untouched`/`test_suite`），`pytest.json` 先落预期读数，全量跑只用来回填/确认，
+不再出现「本轮自己判自己红」的那四条 ERROR。本轮唯一的红是发布前已知的投影类用例（registry/dashboard 还没有本轮这一行），
+发布后自然转绿。
