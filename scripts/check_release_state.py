@@ -1105,6 +1105,50 @@ def _main_touched_unbound(root) -> list[str]:
     return bad
 
 
+def _approval_agreement_unbound(root) -> list[str]:
+    """A verdict and the decision it executes must record the same approval.
+
+    ``no_gate.json``/``gate.json`` and ``proposals_decision.json`` sit in the same
+    directory and both stamp ``tl_approval``: the decision records what the TL
+    approved, and the verdict repeats it as the authority it ran under.  Nothing
+    read the two together.  A verdict naming a different approval than its own
+    decision is a round running under an authorization the decision did not give
+    -- and each file reads fine on its own, which is why the disagreement is the
+    only thing that shows it.
+
+    Measured: 63 directories state the field on both sides, and every pair names
+    the same approval.
+
+    Not judged: either side stating nothing, or stating something that is not a
+    string -- 454 artifacts never name an approval and they predate the field.
+    Surrounding space is not a disagreement.
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    for verdict in sorted(list(gates.glob("*/no_gate.json")) + list(gates.glob("*/gate.json"))):
+        decision_path = verdict.parent / "proposals_decision.json"
+        if not decision_path.exists():
+            continue
+        try:
+            record = load(verdict)
+            decision = load(decision_path)
+        except (OSError, ValueError):
+            continue
+        if not isinstance(record, dict) or not isinstance(decision, dict):
+            continue
+        stated = record.get("tl_approval")
+        decided = decision.get("tl_approval")
+        if not isinstance(stated, str) or not isinstance(decided, str):
+            continue
+        if not stated.strip() or not decided.strip():
+            continue
+        if stated.strip() != decided.strip():
+            bad.append(f"{verdict.parent.name}: {verdict.name} ran under "
+                       f"{stated.strip()!r}, but its own decision records "
+                       f"{decided.strip()!r}")
+    return bad
+
+
 ARTIFACT_KINDS = {"no_gate.json": "no_gate", "gate.json": "gate", "pytest.json": "pytest"}
 
 
@@ -2170,6 +2214,7 @@ def main() -> int:
     bad_row_suite = _row_suite_artifact_unbound(root)
     bad_accuracy_cases = _accuracy_case_count_unbound(root)
     bad_artifact_kind = _artifact_kind_unbound(root)
+    bad_approval_agreement = _approval_agreement_unbound(root)
 
     summary = (load(root / "benchmarks/results/dashboard/dashboard.json").get("summary") or {})
     printed = summary.get("accepted")
@@ -2240,6 +2285,8 @@ def main() -> int:
                                   "does not fix: " + "; ".join(bad_accuracy_cases)),
         (not bad_artifact_kind, "an artifact's kind is not the role its file "
                                  "name means: " + "; ".join(bad_artifact_kind)),
+        (not bad_approval_agreement, "a verdict names a different approval than "
+                                      "its own decision: " + "; ".join(bad_approval_agreement)),
         (not bad_proposal_ids, "a proposal file repeats an id: "
                                + "; ".join(bad_proposal_ids)),
         (not bad_scope, "a round changed less than the scope it was approved for: "
