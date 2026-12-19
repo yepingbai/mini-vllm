@@ -14,5 +14,12 @@
  "scope_note": "134032's 37-file scope plus this round's tests/test_check_release_state_tl_proposal_binding.py; still minus tests/test_check_evidence_ledger.py (archive-wide, ~741 s, blows the box).",
  "baseline_note": "493 - 8 new cases = 485, which is 134032's post-publish 485; no case was deleted, superseded or weakened.",
  "timing_note": "The archive-facing cases cannot be green while the record is half-written (a no_gate.json citing a ledger row that does not exist yet is A6/A7 red, and a ledger row newer than the dashboard is A22 red), so the authoritative number is the post-publish run.",
- "published": null
+ "published": {
+  "final_head": "259fb0bef5b1ebf44c0e54b0ef73604f074ce62a",
+  "final_tree": "b2dca0d675bc9605f3ec43966527f1374744de76",
+  "refs_containing": [
+   "refs/heads/bench-dev-improved-140306-agent1"
+  ],
+  "contract": "run-tree-sha/1"
+ }
 }
