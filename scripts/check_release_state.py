@@ -1338,6 +1338,54 @@ def _accuracy_pass_token_agreement_unbound(root) -> list[str]:
     return bad
 
 
+def _gate_document_cycle_unbound(root) -> list[str]:
+    """Every document a run leaves behind names the run it belongs to.
+
+    ``_record_identifier_unbound`` reads four shapes -- the gate artifact, the
+    suite and the two proposal files.  A run directory holds more than that: the
+    timing proof, the read-only lanes' proposals, the b8 breakdown, the gate
+    resolution.  Those documents were never read for the identifier they carry,
+    and the identifier is the only thing tying a document to the round whose
+    directory it sits in -- a document filed under one round's name while saying
+    it belongs to another is invisible to every by-id reader.
+
+    Measured: 5509 JSON documents live under run directories, 2513 state ``cycle``,
+    and every one of them names the run whose directory it is at -- the 147 that
+    this arm reads for the first time (58 timing proofs, 50 lane proposals, and
+    the rest) agree as the older shapes do.
+
+    Not judged: the documents that state no ``cycle`` (2996 predate the key), and
+    an identifier that is not a string or an integer -- a boolean is not a name.
+    An integer is compared by value, not by spelling: two artifacts state the run
+    as a number and both denote their own directory.
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    for document in sorted(gates.rglob("*.json")):
+        relative = document.relative_to(gates)
+        if len(relative.parts) < 2:
+            continue
+        run = relative.parts[0]
+        inside = Path(*relative.parts[1:]).as_posix()
+        try:
+            record = load(document)
+        except (OSError, ValueError):
+            continue
+        if not isinstance(record, dict):
+            continue
+        stated = record.get("cycle")
+        if stated is None:
+            continue
+        if isinstance(stated, bool) or not isinstance(stated, (str, int)):
+            bad.append(f"{run}: {inside} states a cycle that is not "
+                       f"a run identifier")
+            continue
+        if str(stated) != run:
+            bad.append(f"{run}: {inside} states cycle={stated!r}, "
+                       f"which is a different run than the directory it sits in")
+    return bad
+
+
 def _approval_agreement_unbound(root) -> list[str]:
     """A verdict and the decision it executes must record the same approval.
 
@@ -2453,6 +2501,7 @@ def main() -> int:
     bad_row_kind = _row_kind_agreement_unbound(root)
     bad_row_identity = _row_run_id_names_its_file_unbound(root)
     bad_pass_agreement = _accuracy_pass_token_agreement_unbound(root)
+    bad_document_cycle = _gate_document_cycle_unbound(root)
 
     summary = (load(root / "benchmarks/results/dashboard/dashboard.json").get("summary") or {})
     printed = summary.get("accepted")
@@ -2536,6 +2585,8 @@ def main() -> int:
         (not bad_pass_agreement, "an accuracy block passes beside less than "
                                   "unanimous token agreement: "
                                   + "; ".join(bad_pass_agreement)),
+        (not bad_document_cycle, "a document under a run directory names a "
+                                  "different run: " + "; ".join(bad_document_cycle)),
         (not bad_proposal_ids, "a proposal file repeats an id: "
                                + "; ".join(bad_proposal_ids)),
         (not bad_scope, "a round changed less than the scope it was approved for: "
