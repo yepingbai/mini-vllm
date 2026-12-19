@@ -281,3 +281,42 @@ def test_a_prose_anchor_must_be_id_shaped(tmp_path):
     inventing a violation, which is exactly what the no_gate lane labels did."""
     _accepted(tmp_path, "131318", "gem-131318", "approved the gem lane 131318")
     assert crs._artifact_tl_proposal_unbound(tmp_path) == []
+
+
+def test_a_receiptless_schema_is_skipped_not_judged(tmp_path):
+    """197 real artifacts name an approved id in their decision and carry no
+    receipt; their approved_proposal is a sentence, not a proposal name.  A
+    "must carry a receipt" rule would red 197 well-formed rows."""
+    gate = Path(tmp_path) / "benchmarks" / "results" / "gates" / "000053"
+    gate.mkdir(parents=True, exist_ok=True)
+    (gate / "no_gate.json").write_text(json.dumps({
+        "cycle": "000053", "kind": "no_gate", "decision": "rejected",
+        "approved_proposal": "a frozen dashboard's accuracy cell must be the row it froze"}))
+    (gate / "proposals_decision.json").write_text(json.dumps(
+        {"approved": {"id": "dash-freeze"}}))
+    assert crs._artifact_tl_proposal_unbound(tmp_path) == []
+
+
+def test_the_receiptless_population_is_still_197():
+    """Pinned so that a later rule cannot quietly start judging absence."""
+    import collections
+    gates = ROOT / "benchmarks" / "results" / "gates"
+    count = 0
+    for artifact in gates.glob("*/no_gate.json"):
+        try:
+            record = json.loads(artifact.read_text())
+        except Exception:
+            continue
+        if not isinstance(record, dict):
+            continue
+        try:
+            decision = json.loads((artifact.parent / "proposals_decision.json").read_text())
+        except Exception:
+            continue
+        if crs._decision_approval(decision)[0] != "named":
+            continue
+        if any(record.get(k) is not None for k in
+               ("tl_proposal_id", "tl_approval", "tl_approved", "tl_signoff")):
+            continue
+        count += 1
+    assert count == 197

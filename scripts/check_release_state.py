@@ -417,6 +417,15 @@ def _artifact_tl_proposal_unbound(root) -> list[str]:
     field is a lane label seven times and must never be an anchor; here it is the
     proposal id, and the decision file still wins when there is one.
 
+    Absence is not judged, and that is a measured decision rather than a
+    shortcut: 197 artifacts have a decision file that names an approved id and
+    carry none of the four receipt fields at all.  They are not an early era --
+    they span 000053 to 235003, all carry ``cycle``, ``pytest.json`` and a
+    reason, and their ``approved_proposal`` is a prose sentence describing the
+    change rather than a proposal name.  Their schema simply has no receipt
+    slot, so a "must carry one" rule would red 197 well-formed rows; the honest
+    rule is the one written here, which binds a receipt where one exists.
+
     An artifact with no decision file, or a decision file that names no
     approved proposal at all, is skipped: the archive has 340 of those and none
     states what would be violated.  A decision file whose ``approved`` is
