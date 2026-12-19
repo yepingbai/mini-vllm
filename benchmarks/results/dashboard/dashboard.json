@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-20T01:20:48+0800",
+ "generated_at": "2026-12-20T01:38:14+0800",
  "git": {
-  "branch": "bench-dev-improved-011646-agent1",
-  "head_sha": "32b59387",
-  "head_subject": "bench(011646): record the rejected accuracy-claim tooling round"
+  "branch": "bench-dev-improved-013007-agent1",
+  "head_sha": "66871e7d",
+  "head_subject": "bench(013007): a runbook section names a round the archive records"
  },
  "summary": {
-  "cycles": 1428,
+  "cycles": 1429,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 1.0995477010754384,
@@ -17149,6 +17149,18 @@
    "created_at": "2026-12-20T01:20:43+0800",
    "decision": "rejected",
    "perf_index": 1.0,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 1429,
+   "run_id": "013007",
+   "created_at": "2026-12-20T01:31:14+0800",
+   "decision": "rejected",
+   "perf_index": null,
    "cumulative": 2.8371683108159402,
    "b1": null,
    "b8": null,

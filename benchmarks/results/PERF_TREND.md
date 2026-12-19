@@ -7,7 +7,7 @@
 
 - 最近 accepted：`033005`，perf_index **1.100**
 - 累计 accepted 倍数（几何链乘，非端到端）：**2.837×**——11 版逐轮同轮 ABBA 比值连乘，非端到端 A/B；端点实测 2.01×（95% CI 1.90–2.11，gates/204001）
-- accepted / 总轮次：**11 / 1428**
+- accepted / 总轮次：**11 / 1429**
 - 最新 B1：**15.94 tok/s**；B8：**78.76 tok/s**；prefill512 TTFT：**902 ms**（最后一条 accepted：`033005` · 2026-12-03）
 
 ## perf_index 曲线
@@ -1525,6 +1525,7 @@ TL 批的是 `lane7-030321-row-dependent-decode-panel-count`：把 `mini_vllm/la
 | 1426 | `005035` | 2026-12-20T00:54:06 | rejected | 1.000 | — → — | — → — | — → — | None/None | tooling, zero tok/s. The row's agent is the field every later census groups by and the artifact's is what a reader of the evidence sees; nothing compared them. |
 | 1427 | `010325` | 2026-12-20T01:07:16 | rejected | 1.000 | — → — | — → — | — → — | None/None | tooling, zero tok/s. The counts an artifact quotes are bound to the file its citation names, but nothing asked whose file it is. |
 | 1428 | `011646` | 2026-12-20T01:20:43 | rejected | 1.000 | — → — | — → — | — → — | None/None | tooling, zero tok/s. The row's gates mapping is its own checklist and the accuracy block is the evidence for that tick; the block's numbers were bound to each other but never to the claim. |
+| 1429 | `013007` | 2026-12-20T01:31:14 | rejected | — | — → — | — → — | — → — | None/None | tooling-only round: a reader arm cannot move perf_index, and the perf route is documented exhausted |
 
 ## 读图规则
 
