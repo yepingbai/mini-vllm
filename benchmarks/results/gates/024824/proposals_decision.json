@@ -1,0 +1,56 @@
+{
+  "run_id": "024824",
+  "branch": "bench-dev-improved-024824-agent1",
+  "agent": "agent1",
+  "tl_approval": "APPROVED:proposal-runbook-commit",
+  "tl_signoff": "APPROVED",
+  "decision": "rejected",
+  "approved": {
+    "id": "proposal-runbook-commit",
+    "landed": {
+      "commit": "353200aa",
+      "files": [
+        "scripts/check_release_state.py",
+        "tests/test_check_release_state_runbook_commit.py",
+        "benchmarks/results/gates/024824/proposals.json",
+        "benchmarks/results/gates/024824/proposals_decision.json",
+        "benchmarks/results/gates/024824/no_gate.json",
+        "benchmarks/results/gates/024824/pytest.json",
+        "benchmarks/ledger/024824.json",
+        "docs/CYCLE_RUNBOOK.md"
+      ]
+    }
+  },
+  "rejected": [
+    {
+      "id": "v1",
+      "measured": {
+        "sections_citing_a_commit": 54,
+        "unresolvable": 0,
+        "why": "existence alone is a lookup, not a contradiction; the arm also asks whether the commit touched the round's files"
+      }
+    },
+    {
+      "id": "v2",
+      "measured": {
+        "sections_with_a_time": 54,
+        "why": "the stated minute is when construction finished, the commit date is when git stamped it; a minute of skew is normal and any tolerance would be invented"
+      }
+    },
+    {
+      "id": "v3",
+      "measured": {
+        "sections": 54,
+        "reachable_from_prerelease": 0,
+        "why": "cherry-pick rewrites the sha on purpose, so the work-branch commit is reachable only through its bench branch"
+      }
+    },
+    {
+      "id": "perf-gate",
+      "measured": {
+        "note": "documented exhausted: best unmerged 1.02917 against a 1.03 bar and 1.0423 four-round MDE; b8-only lever needs r_b8 >= 1.0927"
+      }
+    }
+  ],
+  "one_variable": "a twelfth reader arm: every runbook section that names a round and credits a commit must credit a commit whose diff touches at least one file the round declares. No timed file is read or written."
+}
