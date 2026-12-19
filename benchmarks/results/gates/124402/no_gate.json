@@ -1,0 +1,39 @@
+{
+ "cycle": "124402",
+ "run_id": "124402",
+ "kind": "no_gate",
+ "branch": "bench-dev-improved-124402-agent1",
+ "base_sha": "790ca4857cac43d0350d4f5eb20d742f801508f8",
+ "approved_proposal": "r1spec -- approved as the round's single main proposal (APPROVED:r1spec)",
+ "decision": "rejected",
+ "passed": false,
+ "perf_index": 1.0,
+ "b8_basis": "not measured this cycle. No engine file, no gate file and no golden case changed, so there is nothing to time; the last frozen decode_b8 remains the only honest figure.",
+ "one_variable": "the writer may not record a failure_reasons shape the two readers cannot read back: `list(x) + unbound` and the verbatim copy at :1025 accepted a bare string, a dict and (via TypeError) nothing at all; no threshold, no golden file, no thread count, no benchmark load",
+ "reason": "tooling, zero tok/s. The writer half of the reasons rule 122547 landed at the readers. 122547 made the two readers (reproducibility :160 / accuracy_gate :370) fail closed on a field that is not a list, and deliberately left the writer alone because it fires only when accuracy_identity_mismatches is non-empty. That writer is a record-corruption site, not a gate switch, and the row is append-only, so a shape that no reader can read back can never be repaired afterwards. Measured on 790ca485 through the real CLI, with an unbound candidate (the only path that rewrites): failure_reasons='accuracy_failed' became 16 entries, 15 of them single characters; a dict became its keys with the values lost; 12 and True raised TypeError: '<int|bool>' object is not iterable from inside the concatenation, exiting 1 with no row. With no unbound, nothing rewrote the field and :1025 copied the raw value verbatim -- a row whose failure_reasons is the string 'accuracy_failed'. Fix: parse the field once with the same helper the readers use (failure_reason_list) and refuse any non-None return that is not a list, with one legible line naming the actual type, on the pattern of the 13 refusals this file already raises; the healthy list is still extended with the unbound reason, absent stays an empty list, and non-string members inside a list are still skipped. Neutral on the archive: structural G4 re-derived for all 1373 ledger rows with the old and the new module gives 0 differences (1280 None / 61 True / 32 False both ways); the 74 archived comparisons are all lists, so no producer output can hit the refusal. One variable: one call site plus its tests. Not claimed: that any recorded verdict was ever wrong -- this is preventive.",
+ "changed_files": [
+  "scripts/record_ledger.py",
+  "tests/test_record_ledger_comparison_guard.py",
+  "benchmarks/ledger/124402.json",
+  "benchmarks/results/gates/124402/no_gate.json",
+  "benchmarks/results/gates/124402/proposals.json",
+  "benchmarks/results/gates/124402/proposals_decision.json",
+  "benchmarks/results/gates/124402/pytest.json",
+  "docs/CYCLE_RUNBOOK.md"
+ ],
+ "timed_path_untouched": true,
+ "timed_path_proof": "GATE_TIMED_ROOTS = ('mini_vllm', 'benchmarks/bench_gate.py', 'scripts/run_gate.py', 'benchmarks/golden') at check_evidence.py:24962-24963; the two shipped files are outside all four roots, and no benchmark was run.",
+ "defect_provenance": "writer: scripts/record_ledger.py:929 (`list(comparison.get('failure_reasons') or []) + unbound`) and :1025 (the verbatim row copy) at base 790ca485; readers: :160 and :370, already fail-closed since 122547.",
+ "correctness_evidence": "7 new cases in tests/test_record_ledger_comparison_guard.py: the healthy extension still happens, the four unreadable shapes are refused with no row written, a bare string with no unbound is refused too, an absent field still records []. The previous cycle's CLI case that pinned 'records a bare string as G2 false' is superseded and removed -- that row can no longer exist, and the function-level G2/G4 flips still pin the readers.",
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/124402/pytest.json",
+  "command": "python -m pytest -q -p no:cacheprovider tests/test_approval_binding_key.py tests/test_bench_report_row_shape.py tests/test_check_evidence_doc_cli_flags.py tests/test_check_evidence_registry_contract.py tests/test_check_evidence_scan_scope.py tests/test_cycle_guard_run_id.py tests/test_gate_provenance.py tests/test_gate_registry.py tests/test_gate_tooling.py tests/test_ledger_branch_binding.py tests/test_ledger_g1_gate.py tests/test_ledger_g1_unreadable.py tests/test_ledger_g1_zero_collection.py tests/test_ledger_g2_gate.py tests/test_ledger_g3_verdict_type.py tests/test_ledger_g4_structural.py tests/test_ledger_integrity.py tests/test_ledger_signoff_prefix.py tests/test_prelease_unrecorded_gate_dir.py tests/test_record_ledger_approval_receipt.py tests/test_record_ledger_atomic.py tests/test_record_ledger_changed_files.py tests/test_record_ledger_comparison_guard.py tests/test_record_ledger_pin_hint.py tests/test_record_ledger_proposal_binding.py tests/test_record_ledger_provenance_marker.py tests/test_trend_canonical_accepted.py tests/test_version_snapshot_approval_identity.py tests/test_version_snapshot_atomic_refresh.py tests/test_version_snapshot_ledger_stem.py",
+  "passed": 410,
+  "failed": 0,
+  "errors": 0,
+  "baseline": 403
+ },
+ "failure_reasons": [],
+ "main_touched": false,
+ "notes": "tooling round, no gate. 410 passed in 230.31s over the 30-file record_ledger scope; baseline 403 = 410 - 7 new cases, which is 122547's 404 minus the one superseded case. Structural G4 neutral over all 1373 rows (0 differences old vs new module). Three lanes filed; r3alt was against touching the writer this round and ranked the `gates: []` coercion first -- recorded as deferred, not overruled on the facts: it concedes that refusing is not a publish dead-end and that coerce-at-write is."
+}

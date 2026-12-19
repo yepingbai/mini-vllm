@@ -1,0 +1,37 @@
+{
+ "cycle": "124402",
+ "tl_approval": "APPROVED:r1spec",
+ "approved": {
+  "id": "r1spec",
+  "what": "the writer may not record a failure_reasons shape the two readers cannot read back: parse it with the readers' own helper and refuse any other shape with one legible line",
+  "files": [
+   "scripts/record_ledger.py",
+   "tests/test_record_ledger_comparison_guard.py"
+  ]
+ },
+ "approval": "APPROVED:r1spec -- one proposal, one variable: the writer may not record a shape the readers cannot read back. The row is append-only, so this is the last place the shape can be refused.",
+ "approved_scope": [
+  "scripts/record_ledger.py",
+  "tests/test_record_ledger_comparison_guard.py"
+ ],
+ "approval_reason": "r2test's matrix settled the facts: every unreadable shape either gets shredded (bare string -> 16 entries, dict -> keys) or is copied verbatim through :1025 when no unbound fires, and none of those can be read back by the two readers 122547 just fixed, nor by make_dashboard:179-181, gate_registry:177-186 or check_evidence:12766-12768. r3alt is right that it is the least consequential of the three open items and that `gates: []` can flip a verdict where this cannot, but its own concession decides the order: refusing a malformed comparison at write is recoverable for the operator, while coercing at write permanently records a shape-valid guess in an append-only row. A same-file second variable (the `gates` coercion) is excluded by the one-variable rule, and the reader half was already spent last round.",
+ "rejected": [
+  {
+   "id": "coerce-at-write",
+   "why": "wrapping a bare string, or mapping a dict to its values, guesses the operator's intent and hands a malformed value to five downstream readers as if it were well-formed; the house rule is that a wrong shape carries nothing, and 122547 already refused exactly this coercion at the readers"
+  },
+  {
+   "id": "r3alt-defer-writer",
+   "why": "its ranking is reasonable but its own concession removes the reason to wait: refuse-at-write is recoverable for the operator, and the writer is where an unrepairable shape is created. The `gates` coercion it ranks first is a genuine open item and is carried into the next round's ordering"
+  }
+ ],
+ "one_variable": "the writer may not record a failure_reasons shape the two readers cannot read back: `list(x) + unbound` and the verbatim copy at :1025 accepted a bare string, a dict and (via TypeError) nothing at all; no threshold, no golden file, no thread count, no benchmark load",
+ "gate": null,
+ "gate_reason": "no perf claim: no engine file, no gate file, no golden case, no benchmark load; both shipped files are outside GATE_TIMED_ROOTS (check_evidence.py:24962-24963)",
+ "self_test": {
+  "red": "2 failed / 37 passed on the first run of the new file after the writer guard went in (the superseded CLI case, and the healthy-list case whose fixture sha accidentally matched accuracy.git_commit)",
+  "green": "38 passed in tests/test_record_ledger_comparison_guard.py; 410 passed in 230.31s over the 30-file scope",
+  "shape_matrix": "measured on 790ca485: healthy list extended; bare string 16 entries / 15 single chars; dict keys only; int and bool TypeError; with no unbound all four copied verbatim",
+  "byte_neutral": "structural G4 re-derived for all 1373 ledger rows with the old (790ca485) and the new module: 0 differences (1280 None / 61 True / 32 False both ways)"
+ }
+}
