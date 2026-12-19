@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-19T19:40:02+0800",
+ "generated_at": "2026-12-19T19:51:50+0800",
  "git": {
-  "branch": "bench-dev-improved-193640-agent1",
-  "head_sha": "cb91f4b0",
-  "head_subject": "bench(193640): no_gate round for one-verdict-file"
+  "branch": "bench-dev-improved-194840-agent1",
+  "head_sha": "273640da",
+  "head_subject": "bench(194840): no_gate round for approved-scope-binding"
  },
  "summary": {
-  "cycles": 1403,
+  "cycles": 1404,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 1.0995477010754384,
@@ -16847,6 +16847,18 @@
    "n": 1403,
    "run_id": "193640",
    "created_at": "2026-12-19T19:39:55+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 1404,
+   "run_id": "194840",
+   "created_at": "2026-12-19T19:51:42+0800",
    "decision": "rejected",
    "perf_index": 1.0,
    "cumulative": 2.8371683108159402,
