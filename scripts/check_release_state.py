@@ -2034,6 +2034,67 @@ def _accuracy_agreement_ratio_unbound(root) -> list[str]:
     return bad
 
 
+def _trend_chain_unbound(root) -> list[str]:
+    """A version bundle's trend chain must be the product of the rounds it lists.
+
+    Each ``versions/vNNN/trend.json`` carries the whole history it was built on:
+    one point per round, with a ``decision``, a ``perf_index`` and a
+    ``cumulative`` running product.  The arm that reads the bundle compares the
+    manifest's cumulative with the chain re-derived from the ledger, but the
+    chain inside the snapshot itself is written once and compared with nothing:
+    a point can state a cumulative that skips a round, repeats one, or counts a
+    round the archive rejected, and every point still reads fine alone.
+
+    The chain is recomputed by multiplying the perf_index of each point whose
+    decision is ``accepted``, in list order; any other decision carries the
+    product forward.  The header ``cumulative`` must be the final value.
+
+    Measured: 697 of 903 points carry both a numeric perf_index and a numeric
+    cumulative across 11 bundles, and all 697 state the product their own list
+    gives to within 1e-9; all 11 headers equal their list's final value.  (The
+    other 206 points record no perf_index -- a tooling round -- and are skipped.)
+
+    Not judged: a point without a numeric perf_index, a point without a numeric
+    cumulative, and a bundle without points or without a numeric header.
+    """
+    bad: list[str] = []
+    versions = Path(root) / "benchmarks" / "results" / "versions"
+    if not versions.is_dir():
+        return bad
+    for path in sorted(versions.glob("v*/trend.json")):
+        bundle = path.parent.name
+        try:
+            data = load(path)
+        except (OSError, ValueError):
+            continue
+        if not isinstance(data, dict):
+            continue
+        points = data.get("points")
+        if not isinstance(points, list) or not points:
+            continue
+        product = 1.0
+        for point in points:
+            if not isinstance(point, dict):
+                continue
+            index = point.get("perf_index")
+            if not isinstance(index, (int, float)) or isinstance(index, bool):
+                continue
+            if point.get("decision") == "accepted":
+                product *= float(index)
+            stated = point.get("cumulative")
+            if not isinstance(stated, (int, float)) or isinstance(stated, bool):
+                continue
+            if abs(product - stated) > 1e-9 * max(1.0, abs(stated)):
+                bad.append(f"versions/{bundle}: point {point.get('n')} states "
+                           f"cumulative {stated} over a chain that gives {product}")
+        header = data.get("cumulative")
+        if isinstance(header, (int, float)) and not isinstance(header, bool):
+            if abs(product - header) > 1e-9 * max(1.0, abs(header)):
+                bad.append(f"versions/{bundle}: header states cumulative {header} "
+                           f"over a chain that ends at {product}")
+    return bad
+
+
 def _accuracy_gate_claim_unbound(root) -> list[str]:
     """A row that ticks the accuracy gate must carry a full accuracy block.
 
@@ -3434,6 +3495,7 @@ def main() -> int:
     bad_perf_ratios = _perf_index_ratios_unbound(root)
     bad_ttft_summary = _ttft_summary_unbound(root)
     bad_agreement_ratio = _accuracy_agreement_ratio_unbound(root)
+    bad_trend_chain = _trend_chain_unbound(root)
 
     summary = (load(root / "benchmarks/results/dashboard/dashboard.json").get("summary") or {})
     printed = summary.get("accepted")
@@ -3553,6 +3615,8 @@ def main() -> int:
                                "the ttft values it lists: " + "; ".join(bad_ttft_summary)),
         (not bad_agreement_ratio, "a row's token_agreement is not the ratio its "
                                   "case counts give: " + "; ".join(bad_agreement_ratio)),
+        (not bad_trend_chain, "a version bundle's trend chain is not the product "
+                              "of the rounds it lists: " + "; ".join(bad_trend_chain)),
         (not bad_proposal_ids, "a proposal file repeats an id: "
                                + "; ".join(bad_proposal_ids)),
         (not bad_scope, "a round changed less than the scope it was approved for: "
