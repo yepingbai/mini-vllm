@@ -7,7 +7,7 @@
 
 - 最近 accepted：`033005`，perf_index **1.100**
 - 累计 accepted 倍数（几何链乘，非端到端）：**2.837×**——11 版逐轮同轮 ABBA 比值连乘，非端到端 A/B；端点实测 2.01×（95% CI 1.90–2.11，gates/204001）
-- accepted / 总轮次：**11 / 1410**
+- accepted / 总轮次：**11 / 1411**
 - 最新 B1：**15.94 tok/s**；B8：**78.76 tok/s**；prefill512 TTFT：**902 ms**（最后一条 accepted：`033005` · 2026-12-03）
 
 ## perf_index 曲线
@@ -1507,6 +1507,7 @@ TL 批的是 `lane7-030321-row-dependent-decode-panel-count`：把 `mini_vllm/la
 | 1408 | `204133` | 2026-12-19T20:42:21 | rejected | 1.000 | — → — | — → — | — → — | None/None | tooling, zero tok/s. gates.G3_performance is the row's assertion that the timed comparison beat 1.03; perf_index beside it is the number. 1303 rows state both, 11 claim it, all 11 clear the bar. |
 | 1409 | `205353` | 2026-12-19T20:54:26 | rejected | 1.000 | — → — | — → — | — → — | None/None | tooling, zero tok/s. no_gate.json records a round that measured nothing, so nothing in it can have passed; 1297 no-gate artifacts, none claims a pass, both true verdicts are gate.json. |
 | 1410 | `210559` | 2026-12-19T21:07:13 | rejected | 1.000 | — → — | — → — | — → — | None/None | tooling, zero tok/s. The version snapshot is the file every later reader quotes; the reader held it to its slot, its accepted run and the chain, never to its own row perf_index. 11 manifests, all equal to the last bit. |
+| 1411 | `211848` | 2026-12-19T21:19:29 | rejected | 1.000 | — → — | — → — | — → — | None/None | tooling, zero tok/s. A row answers the green-suite question with test_suite and names the file that answers it; nothing compared the two. 47 rows, all citations resolve, all five counts agree. |
 
 ## 读图规则
 

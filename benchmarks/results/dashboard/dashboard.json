@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-19T21:10:03+0800",
+ "generated_at": "2026-12-19T21:22:21+0800",
  "git": {
-  "branch": "bench-dev-improved-210559-agent1",
-  "head_sha": "13aa6a7e",
-  "head_subject": "bench(210559): no_gate round for version-manifest-metric"
+  "branch": "bench-dev-improved-211848-agent1",
+  "head_sha": "e49a1e9d",
+  "head_subject": "bench(211848): no_gate round for row-suite-artifact"
  },
  "summary": {
-  "cycles": 1410,
+  "cycles": 1411,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 1.0995477010754384,
@@ -16931,6 +16931,18 @@
    "n": 1410,
    "run_id": "210559",
    "created_at": "2026-12-19T21:07:13+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 1411,
+   "run_id": "211848",
+   "created_at": "2026-12-19T21:19:29+0800",
    "decision": "rejected",
    "perf_index": 1.0,
    "cumulative": 2.8371683108159402,
