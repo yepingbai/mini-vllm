@@ -1105,6 +1105,75 @@ def _main_touched_unbound(root) -> list[str]:
     return bad
 
 
+PERF_INDEX_ARITHMETIC_TOL = 1e-3
+
+
+def _perf_index_arithmetic_unbound(root) -> list[str]:
+    """A row's ``perf_index`` must be the geometric mean of its own three ratios.
+
+    The whole bar is judged on one number, and that number is defined as the cube
+    root of the product of the three case ratios.  The row that states the index
+    also states the bytes-per-second it was computed from -- ``metrics.<case>.
+    baseline.primary_tok_s`` and ``metrics.<case>.candidate.primary_tok_s`` -- so
+    the arithmetic is checkable from the file itself, and nothing checked it: a
+    row could publish an index that no combination of its own three measurements
+    produces, and every reader would take the verdict side of the file.
+
+    Measured: 93 rows carry all three cases and an index; all 93 agree with the
+    geometric mean of their own ratios to within 2.2e-4 (the largest, 022341, is
+    off by 2.2e-4 because the published index is the median of the per-round
+    ratios while ``primary_tok_s`` is the median of the per-round values -- a
+    legitimate difference, not a contradiction).  The tolerance is 1e-3, four and
+    a half times the largest honest gap.
+
+    Not judged: rows whose ``metrics`` is null or empty (1302 of 1406 -- most
+    rounds record a verdict without the raw pairs), rows missing one of the
+    three cases (11), rows whose tokens-per-second are absent, non-numeric, or
+    paired with a non-positive baseline, and rows with no numeric ``perf_index``.
+    Absence is not arithmetic.
+    """
+    bad: list[str] = []
+    cases = ("decode_b1", "decode_b8", "prefill_512")
+    for path in sorted((Path(root) / "benchmarks" / "ledger").glob("*.json")):
+        try:
+            row = load(path)
+        except (OSError, ValueError):
+            continue
+        if not isinstance(row, dict):
+            continue
+        index = row.get("perf_index")
+        metrics = row.get("metrics")
+        if isinstance(index, bool) or not isinstance(index, (int, float)):
+            continue
+        if not isinstance(metrics, dict):
+            continue
+        ratios: dict[str, float] = {}
+        for case in cases:
+            block = metrics.get(case)
+            if not isinstance(block, dict):
+                break
+            base = block.get("baseline")
+            cand = block.get("candidate")
+            if not isinstance(base, dict) or not isinstance(cand, dict):
+                break
+            low = base.get("primary_tok_s")
+            high = cand.get("primary_tok_s")
+            numeric = [v for v in (low, high)
+                       if isinstance(v, (int, float)) and not isinstance(v, bool)]
+            if len(numeric) != 2 or low <= 0:
+                break
+            ratios[case] = high / low
+        if len(ratios) != 3:
+            continue
+        mean = (ratios["decode_b1"] * ratios["decode_b8"] * ratios["prefill_512"]) ** (1.0 / 3.0)
+        if abs(float(index) - mean) > PERF_INDEX_ARITHMETIC_TOL:
+            bad.append(
+                f"{path.stem}: perf_index {float(index):.6f} is not the geometric mean of "
+                f"its own three case ratios ({mean:.6f}, off by {abs(float(index) - mean):.2e})"
+            )
+    return bad
+
+
 GATE_PERF_BAR = 1.03
 
 
@@ -1795,6 +1864,7 @@ def main() -> int:
     bad_scope = _approved_scope_unbound(root)
     bad_proposal_ids = _proposal_ids_unique_unbound(root)
     bad_main_touched = _main_touched_unbound(root)
+    bad_perf_arithmetic = _perf_index_arithmetic_unbound(root)
 
     summary = (load(root / "benchmarks/results/dashboard/dashboard.json").get("summary") or {})
     printed = summary.get("accepted")
@@ -1851,6 +1921,8 @@ def main() -> int:
                              "never lists: " + "; ".join(bad_membership)),
         (not bad_main_touched, "a record claims main was touched: "
                                + "; ".join(bad_main_touched)),
+        (not bad_perf_arithmetic, "perf_index disagrees with its own components: "
+                                   + "; ".join(bad_perf_arithmetic)),
         (not bad_proposal_ids, "a proposal file repeats an id: "
                                + "; ".join(bad_proposal_ids)),
         (not bad_scope, "a round changed less than the scope it was approved for: "
