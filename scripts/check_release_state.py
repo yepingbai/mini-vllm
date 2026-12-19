@@ -1105,6 +1105,53 @@ def _main_touched_unbound(root) -> list[str]:
     return bad
 
 
+PERF_INDEX_AGREEMENT_TOL = 1e-6
+
+
+def _perf_index_row_agreement_unbound(root) -> list[str]:
+    """A row and the artifact it was recorded from must state the same perf index.
+
+    ``perf_index`` is the number the merge decision rests on.  The artifact
+    computes it and ``record_ledger.py`` copies it into the row, and two readers
+    -- the dashboard, which reads rows, and the gate reader, which reads the
+    artifact -- can therefore be looking at two different numbers for the same
+    round while each file checks out on its own.
+
+    Measured: 1256 verdict artifacts have a row beside them and both state the
+    index; one pair differs by 7e-8 because the artifact rounds to six decimals
+    (045005: 0.994729 against 0.9947289307976362).  The tolerance is the rounding
+    width, not slack for disagreement: a transcription that goes wrong goes wrong
+    in the third decimal.
+
+    Not judged: a round with no row, an artifact or row whose ``perf_index`` is
+    absent or not a number, and a boolean, which is not a metric.
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    ledger = Path(root) / "benchmarks" / "ledger"
+    for artifact in sorted(list(gates.glob("*/no_gate.json")) + list(gates.glob("*/gate.json"))):
+        run = artifact.parent.name
+        row_path = ledger / f"{run}.json"
+        if not row_path.exists():
+            continue
+        try:
+            record = load(artifact)
+            row = load(row_path)
+        except (OSError, ValueError):
+            continue
+        if not isinstance(record, dict) or not isinstance(row, dict):
+            continue
+        stated = record.get("perf_index")
+        recorded = row.get("perf_index")
+        if any(isinstance(value, bool) or not isinstance(value, (int, float))
+               for value in (stated, recorded)):
+            continue
+        if abs(float(stated) - float(recorded)) > PERF_INDEX_AGREEMENT_TOL:
+            bad.append(f"{run}: the artifact states perf_index={stated:g} and its "
+                       f"ledger row states {recorded:g}")
+    return bad
+
+
 def _accuracy_verdict_arithmetic_unbound(root) -> list[str]:
     """A failed accuracy verdict may not report a full sweep.
 
@@ -2266,6 +2313,7 @@ def main() -> int:
     bad_artifact_kind = _artifact_kind_unbound(root)
     bad_approval_agreement = _approval_agreement_unbound(root)
     bad_accuracy_verdict = _accuracy_verdict_arithmetic_unbound(root)
+    bad_perf_agreement = _perf_index_row_agreement_unbound(root)
 
     summary = (load(root / "benchmarks/results/dashboard/dashboard.json").get("summary") or {})
     printed = summary.get("accepted")
@@ -2340,6 +2388,8 @@ def main() -> int:
                                       "its own decision: " + "; ".join(bad_approval_agreement)),
         (not bad_accuracy_verdict, "an accuracy block fails beside a full sweep: "
                                     + "; ".join(bad_accuracy_verdict)),
+        (not bad_perf_agreement, "a row and its artifact state different perf "
+                                   "indices: " + "; ".join(bad_perf_agreement)),
         (not bad_proposal_ids, "a proposal file repeats an id: "
                                + "; ".join(bad_proposal_ids)),
         (not bad_scope, "a round changed less than the scope it was approved for: "
