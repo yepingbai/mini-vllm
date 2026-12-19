@@ -51665,3 +51665,22 @@ lane）、要求 approved 条目必须带 scope（多数档案的 scope 写在�
 
 **计数。** 741 passed / 0 failed（基线 728，+13），`check_evidence` ERRORS: 0，
 `check_release_state --ref HEAD` problems: []。施工 `091ccaf5` 于 19:25:12（起 19:24:25，T+6 19:30:25，盒内）。
+
+## 7.572 Cycle 193640 (tooling): 一轮只有一个裁决文件
+
+`no_gate.json` 和 `gate.json` 回答的是同一个问题——这一轮到底跑没跑门禁。而每条读侧臂都把两份文件放在
+**同一个循环**里遍历（指标臂、裁决臂都是 `glob("*/no_gate.json") + glob("*/gate.json")`）。如果同一个
+目录里两份都在，这一轮就有两个裁决，读者会随遍历顺序不同而自相矛盾。
+
+**只判两份文件同时存在这件事。** 1367 个 run 目录，1325 个只有一份，42 个两份都没有（它们的产物从来
+没被保存），没有一个两份都有——档案今天与规则一致，规则不花预算。这是两份**都存在**的文件之间的矛盾，
+不是「必须有哪一份」的存在性规则。
+
+**反例记录。** 否掉三个变体：要求每个 run 目录必须留一份裁决（实测 42 个已发布目录两份都没有，那是写者
+没保存，不是谎报）、禁止同一个 id 同时出现在 approved 和 rejected 里（实测 3 份裁决 `004012`/`013036`/
+`023039` 把已批准的 id 写进 rejected 并注明「approved -- see approved.why」——那是**交叉引用**，不是矛盾）、
+把 artifact 的 `kind` 限成两个词（artifact 的 kind 是文件名，账本行的 kind 是 gate_comparison/no_gate，
+两套词表本来就不同）。
+
+**计数。** 752 passed / 0 failed（基线 741，+11），`check_evidence` ERRORS: 0，
+`check_release_state --ref HEAD` problems: []。施工 `892b1a72` 于 19:37（起 19:36:40，T+6 19:42:40，盒内）。

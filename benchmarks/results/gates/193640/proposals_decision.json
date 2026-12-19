@@ -1,0 +1,38 @@
+{
+  "run_id": "193640",
+  "tl": "agent1",
+  "tl_approval": "APPROVED:one-verdict-file",
+  "approved_scope": [
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_both_verdicts.py"
+  ],
+  "approved": {
+    "id": "one-verdict-file",
+    "landed": {
+      "commit": "892b1a72"
+    }
+  },
+  "rejected": [
+    {
+      "id": "require-one-file",
+      "reason": "42 published directories hold neither; their artifacts were never kept"
+    },
+    {
+      "id": "approved-not-rejected",
+      "reason": "3 decisions cross-reference the approved id in the rejected list ('approved -- see approved.why'); a spelling, not a contradiction"
+    },
+    {
+      "id": "kind-vocabulary",
+      "reason": "artifact kind is the file stem, row kind is gate_comparison/no_gate; two vocabularies by design"
+    }
+  ],
+  "rejected_scope": [
+    {
+      "id": "perf-gate",
+      "reason": "1.02917 best vs 1.03 bar and 1.0423 MDE; route documented exhausted"
+    }
+  ],
+  "one_variable": "a run directory holds at most one of no_gate.json and gate.json: 1367 run directories, 1325 hold one, 42 hold neither, none holds both",
+  "gate": null,
+  "protocol_note": "Tooling round: one checker function, one problems-tuple entry, one test module (11 cases); no engine file, no gate file, no golden case. Construction 892b1a72 at 19:37 inside the box (start 19:36:40, T+6 19:42:40). No perf claim, so no gate run."
+}
