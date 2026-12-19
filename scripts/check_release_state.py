@@ -627,6 +627,67 @@ def _decision_self_receipt_unbound(root) -> list[str]:
     return bad
 
 
+GATE_ARTIFACT_GRANDFATHERED = frozenset({"124848", "130141"})
+
+
+def _gate_artifact_unbound(root, entries) -> list[str]:
+    """The row's pointer to its own evidence must still resolve.
+
+    ``gate_artifact`` is how every row names the file that proves it: 1292 rows
+    cite a path under ``benchmarks/results/gates/``, one cites the same tree by
+    absolute path, 95 predate the field, and exactly two cite ``/tmp``
+    (124848, 130141).  Until now the field was only read on *accepted* rows,
+    where ``_accepted_test_evidence_unbound`` follows it to ``pytest.json`` --
+    every rejected row's citation has been pointing at something nobody checks.
+    A ledger whose evidence pointer can dangle is a ledger that cannot be read
+    back, and the two ``/tmp`` rows are the proof: their target is long gone.
+
+    The rule is resolution, not formatting: a cited path is read relative to the
+    archive and must exist.  An absolute path is accepted if it resolves inside
+    the archive (203837 cites the repo by absolute path; /home/lucasbai is an
+    alias of /data/home/lucasbai here, so both sides are resolved before the
+    containment test).  A path that resolves outside it is not this archive's
+    evidence even if the file happens to exist.
+
+    The two ``/tmp`` rows are grandfathered by run id, and they are the reason
+    the convention exists: both predate the rule that gate artifacts are written
+    under ``benchmarks/results/gates/``, and both are ``rejected`` rounds whose
+    numbers were already published.  Deleting the citation would rewrite the
+    row; the honest record is the citation plus this note.  Absence is not
+    judged -- 95 rows are older than the field.
+    """
+    bad: list[str] = []
+    base = Path(root).resolve()
+    for run, row in sorted(entries.items()):
+        if not isinstance(row, dict) or "gate_artifact" not in row:
+            continue
+        cited = row.get("gate_artifact")
+        if cited is None:
+            continue
+        if not isinstance(cited, str):
+            bad.append(f"{run}: gate_artifact is not a path string "
+                       f"({type(cited).__name__}: {_text(cited)})")
+            continue
+        if not cited.strip():
+            bad.append(f"{run}: gate_artifact is blank, so it cites no evidence")
+            continue
+        if run in GATE_ARTIFACT_GRANDFATHERED:
+            continue
+        cited_path = Path(cited)
+        target = (cited_path if cited_path.is_absolute() else base / cited_path)
+        try:
+            resolved = target.resolve()
+            resolved.relative_to(base)
+        except (OSError, RuntimeError, ValueError):
+            bad.append(f"{run}: gate_artifact {cited!r} resolves outside the "
+                       f"archive, so it is not this archive's evidence")
+            continue
+        if not resolved.is_file():
+            bad.append(f"{run}: gate_artifact {cited!r} does not exist, so the "
+                       f"row's evidence pointer dangles")
+    return bad
+
+
 def _artifact_approval_verb_unbound(root) -> list[str]:
     """``tl_approved`` is the boolean half of the receipt beside it.
 
@@ -1020,6 +1081,7 @@ def main() -> int:
     bad_errata = _errata_unbound(root)
     bad_kind = _ledger_kind_unbound(root, entries)
     bad_approval_verb = _artifact_approval_verb_unbound(root)
+    bad_gate_artifact = _gate_artifact_unbound(root, entries)
 
     summary = (load(root / "benchmarks/results/dashboard/dashboard.json").get("summary") or {})
     printed = summary.get("accepted")
@@ -1061,6 +1123,8 @@ def main() -> int:
         (not bad_decision_receipt, "decision file's own approval receipt does not "
                                    "name the proposal its approved block names: "
                                    + "; ".join(bad_decision_receipt)),
+        (not bad_gate_artifact, "ledger row's gate_artifact pointer does not "
+                                 "resolve: " + "; ".join(bad_gate_artifact)),
         (not bad_approval_verb, "artifact's tl_approved boolean contradicts the "
                                 "receipt beside it: " + "; ".join(bad_approval_verb)),
         (not bad_kind, "row kind contradicts its own run's artifact: "
