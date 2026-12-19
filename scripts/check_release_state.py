@@ -1105,6 +1105,67 @@ def _main_touched_unbound(root) -> list[str]:
     return bad
 
 
+ACCURACY_CASES = 12
+
+
+def _accuracy_case_count_unbound(root) -> list[str]:
+    """An accuracy block must measure the twelve cases the gate fixes.
+
+    ``_artifact_pass_accuracy_unbound`` holds a declared pass to ``exact ==
+    total`` -- which is satisfied by a round that measured three cases and got
+    all three.  The release standard fixes the case set at twelve, and the two
+    numbers in the block say how many were measured, so the count itself is
+    checkable and nothing checked it.
+
+    Measured: 71 artifacts and 129 rows state a ``total``; every one of them says
+    12.  The archive agrees with the rule today.
+
+    Not judged: an ``accuracy`` block that is not a mapping, and a ``total`` that
+    is absent or not a number -- 452 artifacts and 1245 rows carry the block with
+    no count inside it, and a block without a count is not a smaller sweep, it is
+    a block that did not say.
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    for artifact in sorted(list(gates.glob("*/no_gate.json")) + list(gates.glob("*/gate.json"))):
+        try:
+            record = load(artifact)
+        except (OSError, ValueError):
+            continue
+        if not isinstance(record, dict):
+            continue
+        block = record.get("accuracy")
+        if not isinstance(block, dict):
+            continue
+        total = block.get("total")
+        if isinstance(total, bool) or not isinstance(total, (int, float)):
+            continue
+        if float(total) != ACCURACY_CASES:
+            bad.append(
+                f"{artifact.parent.name}: {artifact.name} states accuracy over "
+                f"{total:g} cases, not the {ACCURACY_CASES} the gate fixes"
+            )
+    for path in sorted((Path(root) / "benchmarks" / "ledger").glob("*.json")):
+        try:
+            row = load(path)
+        except (OSError, ValueError):
+            continue
+        if not isinstance(row, dict):
+            continue
+        block = row.get("accuracy")
+        if not isinstance(block, dict):
+            continue
+        total = block.get("total")
+        if isinstance(total, bool) or not isinstance(total, (int, float)):
+            continue
+        if float(total) != ACCURACY_CASES:
+            bad.append(
+                f"{path.stem}: the ledger row states accuracy over {total:g} cases, "
+                f"not the {ACCURACY_CASES} the gate fixes"
+            )
+    return bad
+
+
 SUITE_COUNT_KEYS = ("passed", "failed", "errors", "skipped", "baseline")
 
 
@@ -2065,6 +2126,7 @@ def main() -> int:
     bad_no_gate_verdict = _no_gate_verdict_unbound(root)
     bad_version_metric = _version_manifest_metric_unbound(root)
     bad_row_suite = _row_suite_artifact_unbound(root)
+    bad_accuracy_cases = _accuracy_case_count_unbound(root)
 
     summary = (load(root / "benchmarks/results/dashboard/dashboard.json").get("summary") or {})
     printed = summary.get("accepted")
@@ -2131,6 +2193,8 @@ def main() -> int:
                                   "not support: " + "; ".join(bad_version_metric)),
         (not bad_row_suite, "a row's suite counts are not its artifact's: "
                              + "; ".join(bad_row_suite)),
+        (not bad_accuracy_cases, "an accuracy block measures a case set the gate "
+                                  "does not fix: " + "; ".join(bad_accuracy_cases)),
         (not bad_proposal_ids, "a proposal file repeats an id: "
                                + "; ".join(bad_proposal_ids)),
         (not bad_scope, "a round changed less than the scope it was approved for: "

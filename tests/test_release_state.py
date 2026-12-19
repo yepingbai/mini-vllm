@@ -49,7 +49,7 @@ ACCEPTED = {
     "tl_signoff": "SIGNED:P-0810",
     "decision": "accepted",
     "perf_index": PERF,
-    "accuracy": {"passed": True, "exact": 8, "total": 8},
+    "accuracy": {"passed": True, "exact": 12, "total": 12},
     "gates": {
         "G0_scope": True,
         "G1_tests": True,
