@@ -1,0 +1,57 @@
+{
+ "schema_version": 1,
+ "run_id": "223004",
+ "created_at": "2026-12-02T22:40:50+0800",
+ "branch": "bench-dev-improved-223004-agent1",
+ "proposal_id": "h223004",
+ "agent": "agent1",
+ "tl_approval": "APPROVED:h223004",
+ "tl_signoff": "",
+ "decision": "rejected",
+ "reason": "",
+ "notes": "no_gate sentinel: gate-harness reporting change (single-sourced case -> judged-field map, metrics[case].judged recorded from the same float the verdict divides on), no timing claimed, gate deliberately not run because mini_vllm/, benchmarks/bench_gate.py, benchmarks/golden/ and every threshold are byte-identical to 7a43777 -- the diff is scripts/run_gate.py (+69/-14) and a new test file. Suite 1296 passed (1291 at v010 + 5 new tests); accuracy 12/12 exact, token_agreement 1.0000, invalid 0. RULE 7 OVERRUN, recorded honestly: construction commit cef1622 landed at T+7:38 (22:37:42) against the T+6:00 deadline (22:36:04), i.e. ~1.6 min late; no gate was skipped as a result because this round never needed one. Round shape: 3 of 8 lanes proposed (h223004 approved and built; f223004 and g223004 deferred as construction-ready defect fixes) and 5 abstained with measurements. a223004 WITHDRAWS the previous cycle's reading of 215701: the decode_b8 deficit is NOT attributable to the prefill thread widening. In-process gate-geometry evidence on the real model: decode effective parallelism cpu_ms/wall_ms is 7.96 at prefill_env=16 vs 8.05 at 24 (the finally restore provably returns the pool to 8 before decode), torch.set_num_threads costs 0.5-0.6 us and decode_b8 has exactly one prefill step, and after a real 24-thread GEMM region 20 consecutive 8-thread decode-shaped GEMMs show no decay (0.743/0.734/0.769 ms vs 0.711/0.758 control, CPU 7.75 vs 7.68 ms). A permanently-24 pool does cost 2.7x CPU/step at par 23.89, but the gate never decodes there. So the 222029 note's 'real ~2.4-3.8% decode_b8 cost' is itself withdrawn as a mechanism claim; if the 0.9764 trend is genuine it is case-level CPU oversubscription across the prefill boundary on a loaded host (loadavg 42-49 during that probe), which needs a quiet-host decode_b8-only re-run to certify, not a fix cycle. b223004: prefill has no bit-exact lever left (RoPE cat->out= is bit-exact but +28 ms per 28 layers warmed; cos/sin hoist 2.8 ms; q/k/v and gate/up already fused). c223004: the decode residual is 18.4 ms/step of ~200 small aten ops with no dominant term, the only coherent lever being 113 add+RMSNorm calls at 3.6 ms/step (index ceiling ~1.029) which needs a custom kernel. d223004: the 2.384 GB decode read is one pass at 47.1/48.2 GB/s, the tied-embedding gather is 32 KiB, no legal cross-step fusion, and the 3.74x call-count signal is contaminated by loadavg 53-57. e223004: 220932's stop-string straddle fix is still absent from this base and every remaining detokenizer grid cell is pinned policy (two tests fix the stream-vs-finalize split). CODE NOT MERGED: correctness/tooling rounds have no merge path under the scheduled-cycle contract (perf_index >= 1.03 required), so this fix joins 220932's and 222029's on their branches.",
+ "kind": "no_gate",
+ "config": null,
+ "provenance": null,
+ "rounds": null,
+ "model": {
+  "path": null,
+  "sha256": null
+ },
+ "gate_artifact": "benchmarks/results/gates/223004/no_gate.json",
+ "perf_index": 1.0,
+ "candidate": null,
+ "baseline": null,
+ "metrics": null,
+ "accuracy": {
+  "passed": true,
+  "exact": 12,
+  "total": 12,
+  "token_agreement": 1.0,
+  "mode": null,
+  "git_commit": null,
+  "model_sha256": null,
+  "golden_sha256": null,
+  "invalid_token_ids": 0
+ },
+ "failure_reasons": [],
+ "gates": {
+  "G0_scope": true,
+  "G1_tests": true,
+  "G2_accuracy": true,
+  "G3_performance": false,
+  "G4_reproducibility": null,
+  "G5_review": false,
+  "G6_merge": false
+ },
+ "main_touched": false,
+ "gate_duration_s": null,
+ "changed_files": [
+  "scripts/run_gate.py",
+  "tests/test_gate_judged_field.py",
+  "benchmarks/results/gates/223004/no_gate.json",
+  "benchmarks/results/gates/223004/accuracy.json",
+  "benchmarks/results/gates/223004/pytest.json",
+  "benchmarks/ledger/223004.json"
+ ]
+}

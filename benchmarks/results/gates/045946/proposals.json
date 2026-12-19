@@ -1,0 +1,66 @@
+[
+  {
+    "agent": "agent1",
+    "claim": "seed 语义的七条记录（max_model_len=32、block=8、0 哨兵 → 16 块、toy 引擎）：（1）带 seed 的请求严格可复现且与引擎实例无关：temperature=1.0、seed=7 在同引擎两次与两个独立引擎上都返回 [123,88,104,100,110]；seed=8 返回 [7,26,45,77,98]；机制是 mix_seed_with_step + 每行 torch.Generator（model_runner.py:36-54、sampler.py:82-103），每次抽样是 (seed, step, probs) 的纯函数；（2）greedy（temperature=0）与 top_k=1 下 seed 无可观察效果：两者都返回 [102,100,96,5,5]，seed 7/8 无差别；（3）无 seed 请求共用进程全局 torch 流（prepare_seeds 返回 None、sampler.py:204 的 multinomial），连续两次必然不同（[123,1,52,115,59] vs [42,11,52,3,55]）；（4）构造第二个引擎会 seed_everything(config.seed)（llm_engine.py:41，Config.seed 默认 0），把第一条引擎的无 seed 流倒回起点：a 消费 3 次后构造 b，a 的下一条 [123,1,52,115,59] 逐 token 复现 a 的第一条，b 的第一条等于 a 的第二条、b 第二条等于 a 的第三条（共用同一条流，不是各自一条）；（5）重置对带 seed 请求无效：构造 b 之后 a_seed7 仍逐 token 等于构造之前；（6）seed 校验在门口：-1 → 'seed must be in [0, 9223372036854775807]'；True → 'seed must be a non-negative integer'（显式排除 bool）；1.5 同样被拒；0 通过且不是'未设置'哨兵；（7）所有臂结束时池账 0/0/16、is_fatal None，最后一条 clean 请求与初始一致。纯文档记录，无 perf 变量，不跑门禁，不改代码。",
+    "measured": true,
+    "variable": "SamplingParams.seed 的复现范围与无 seed 全局流的跨引擎共享/重置（文档记录，无 perf 变量）",
+    "verdict": "approved",
+    "id": "seed-reproducibility-scope"
+  },
+  {
+    "agent": "w2",
+    "claim": "在 waiting 队列头部插入新序列可把 ITL 抖动压到 1.2x 以内",
+    "measured": false,
+    "variable": "调度顺序",
+    "verdict": "refuted",
+    "id": "prefill-insertion-itl-b1"
+  },
+  {
+    "agent": "w3",
+    "claim": "线性注意力把 decode 带宽压到 0.8x 即可换来 1.1x 吞吐",
+    "measured": false,
+    "variable": "注意力实现",
+    "verdict": "refuted",
+    "id": "linear-bandwidth-ceiling-b3"
+  },
+  {
+    "agent": "w4",
+    "claim": "块分配器按水位 trim 能把 RSS 峰值降 15%",
+    "measured": false,
+    "variable": "内存回收时机",
+    "verdict": "refuted",
+    "id": "allocator-trim-rss-channel-b4"
+  },
+  {
+    "agent": "w5",
+    "claim": "top_k/top_p 合批向量化能省 0.3ms/step",
+    "measured": false,
+    "variable": "采样实现",
+    "verdict": "refuted",
+    "id": "sampler-topktopp-temb1-nucleus-b5"
+  },
+  {
+    "agent": "w6",
+    "claim": "token 估计器换向能减少 50% 重算",
+    "measured": false,
+    "variable": "长度估计",
+    "verdict": "refuted",
+    "id": "estimator-flip-census-b6"
+  },
+  {
+    "agent": "k7",
+    "claim": "同一进程两个引擎共享 _CONTEXT 单例导致配置串味",
+    "measured": false,
+    "variable": "全局状态",
+    "verdict": "refuted",
+    "id": "context-singleton-cross-engine-k7"
+  },
+  {
+    "agent": "k8",
+    "claim": "发布版本快照应随 dashboard 自动递增",
+    "measured": false,
+    "variable": "版本归档",
+    "verdict": "refuted",
+    "id": "release-version-snapshot-k8"
+  }
+]

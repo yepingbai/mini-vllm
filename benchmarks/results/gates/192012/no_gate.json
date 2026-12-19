@@ -1,0 +1,49 @@
+{
+ "approved_proposal": "release-state-check",
+ "b8_basis": "not measured. 78.76 is v011's decode_b8 candidate (row 033005); this cycle changed no engine file, no gate code and no golden case.",
+ "b8_tok_s": 78.76,
+ "base_sha": "fa11b21b",
+ "branch": "bench-dev-improved-192012-agent1",
+ "changed_files": [
+  "benchmarks/ledger/192012.json",
+  "benchmarks/results/gates/192012/no_gate.json",
+  "benchmarks/results/gates/192012/pytest.json",
+  "benchmarks/results/gates/192012/proposals_decision.json",
+  "docs/CYCLE_RUNBOOK.md"
+ ],
+ "cycle": "192012",
+ "decision": "rejected",
+ "failure_reasons": [],
+ "kind": "no_gate",
+ "main_touched": false,
+ "note": "The publish sequence in §7 ends at `git push origin prerelease`, but push success is not publish-landed: scripts/check_release_state.py is the go/no-go and docs/ mentioned it exactly once, in an unrelated aside, never as a step. Its semantics are two-phase -- before the push it exits 1 with `origin/prerelease lacks benchmarks/ledger/<run_id>.json -- publish push not landed yet?` (:216-217), which is the go-push signal, and after the push it must print ok:true with an empty problems list, where `dashboard accepted=<remote> is stale vs local <printed>` (:219-220) means the commit landed without its derived dashboards. It re-derives rather than trusts: canonical accepted_cycle over load_cycles, perf_index recomputed from the row's own metrics with the gate's geometric mean, accuracy re-checked as a clean sweep, and every comparison run against versions/vNNN manifests and the remote ref -- so it proves coherence, not truth (module docstring :1-24). It is read-only on any branch. The trap now documented: with no --run-id it verifies the ledger row with the largest created_at (:112-116), not the row just recorded, and multiple actors push between cycles, so pass --run-id explicitly. Nothing measured: release-engineering record, perf_index stays 1.0.",
+ "one_variable": "release-state-check",
+ "passed": false,
+ "perf_index": 1.0,
+ "proposals": {
+  "approved": "release-state-check",
+  "filed": [
+   "release-state-check",
+   "release-state-check-w2",
+   "release-state-check-w3",
+   "release-state-check-w4",
+   "release-state-check-w5",
+   "release-state-check-w6",
+   "release-state-check-w7",
+   "release-state-check-w8"
+  ],
+  "record": "benchmarks/results/gates/192012/proposals_decision.json"
+ },
+ "reason": "accepted release-engineering record, no perf variable: The publish sequence in §7 ends at `git push origin prerelease`, but push success is not publish-landed: scripts/check_release_state.py is the go/no-go and docs/ mentioned it exactly once, in an unrelated aside, never as a step. Its semantics are two-phase -- before the push it exits 1 with `origin/prerelease lacks benchmarks/ledger/<run_id>.json -- publish push not landed yet?` (:216-217), which is the go-push signal, and after the push it must print ok:true with an empty problems list, where `dashboard accepted=<remote> is stale vs local <printed>` (:219-220) means the commit landed without its derived dashboards. It re-derives rather than trusts: canonical accepted_cycle over load_cycles, perf_index recomputed from the row's own metrics with the gate's geometric mean, accuracy re-checked as a clean sweep, and every comparison run against versions/vNNN manifests and the remote ref -- so it proves coherence, not truth (module docstring :1-24). It is read-only on any branch. The trap now documented: with no --run-id it verifies the ledger row with the largest created_at (:112-116), not the row just recorded, and multiple actors push between cycles, so pass --run-id explicitly. Nothing measured: release-engineering record, perf_index stays 1.0.",
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/192012/pytest.json",
+  "baseline": 4490,
+  "delta": 0,
+  "failed": 0,
+  "note": "full suite on this cycle's tree: 4490 passed, 1 warning",
+  "passed": 4490,
+  "raw": "4490 passed, 1 warning"
+ },
+ "timed_path_proof": "git diff --stat fa11b21b..HEAD lists only the ledger row, this gate directory and CYCLE_RUNBOOK.md: no file under mini_vllm/, no script, no test, no golden case, no threshold and no 评测口径 is touched",
+ "timed_path_untouched": true
+}

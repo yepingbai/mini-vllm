@@ -1,0 +1,90 @@
+[
+ {
+  "id": "032353-p1",
+  "agent": "r1-032353",
+  "lane": "scheduling/batching/queueing/step-assembly",
+  "claim": "The scheduling lane is empty at this tree. Every remaining host-side lever -- the per-step decode plan rebuild, block-table assembly, postprocess fan-out -- costs 0.0465 ms of b1's 94.88 ms step and 0.0733 ms of b8's 134.14 ms step, so deleting 100% of the whole host surface still re-derives index 1.005458. The lane's own arithmetic on the b8 half alone (r_b8 1.006151) is 1.002047, i.e. a fifth of the 1.092727 a single-case win needs.",
+  "variable": "none proposed (honest empty lane).",
+  "measured": false,
+  "verdict": "refuted",
+  "perf_index_max": 1.005458,
+  "below_bar": true
+ },
+ {
+  "id": "032353-p2",
+  "agent": "r2-032353",
+  "lane": "attention/kv-cache",
+  "claim": "The attention lane is empty: after the shipped dense-mirror zero-copy read, the b8 attention residual is SDPA's real KV bytes plus matmul, and every surviving glue lever is inside the A/A null band. Deleting attention entirely (physically impossible) is 1.04507; handing SDPA a zero-cost kernel caps at 1.02886; the best real mirror re-layout (head-major) is 1.001489. Also noted: with enable_gqa=True on the SDPA call, the hand-rolled GQA expansion at attention.py:177 is dead code.",
+  "variable": "none proposed. Strongest surviving: head-major dense mirror so SDPA receives contiguous [B,H,L,D] (0.451 ms/step => 1.001489).",
+  "measured": false,
+  "verdict": "refuted",
+  "perf_index_max": 1.04507,
+  "below_bar": true
+ },
+ {
+  "id": "032353-p3",
+  "agent": "r3-032353",
+  "lane": "linear/prefill/fusion",
+  "claim": "The linear lane is empty: body linear and LM head already run at 93-104% of the 139.2 GFLOP/s M=8 sgemm platform, qkv/gate_up are fused, and the surviving prefill/fusion candidates cap below the bar. In-place SwiGLU (remove the out-of-place activation copies) is capped at 1.0198 total; the only unregistered branch left (gate 025005's prefill packing) prices at ~1.01; the b8 panel widening is a memory-shape change already refused.",
+  "variable": "none proposed. Strongest surviving: in-place SwiGLU activation, cap 1.0198.",
+  "measured": false,
+  "verdict": "refuted",
+  "perf_index_max": 1.0198,
+  "below_bar": true
+ },
+ {
+  "id": "032353-p4",
+  "agent": "r4-032353",
+  "lane": "memory/residency",
+  "claim": "The memory/residency lane is empty: every remaining byte moved per decode step is a required weight/KV read or an ATen kernel-internal transient served from the hot pool, and the only explicit Python-side copies are guarded off the greedy path or are O(batch) metadata. Per-step non-weight traffic is ~40.2 MB = 1.66% of b8's 2.384 GB stream; all-allocation-free is index 1.0201 and the lane-movable remainder after shipped work is 1.00000006.",
+  "variable": "none proposed. The only unshipped duplicate write (mirror append on top of the paged scatter) is 2.643 ms/step = 1.0088 and belongs to the attention lane.",
+  "measured": false,
+  "verdict": "refuted",
+  "perf_index_max": 1.0201,
+  "below_bar": true
+ },
+ {
+  "id": "032353-p5",
+  "agent": "r5-032353",
+  "lane": "tokenizer/sampling",
+  "claim": "The sampling lane is empty: the entire greedy-path sampling surface costs 34.5 us/step, i.e. index 1.00032, and the three guards at sampler.py:50/:52/:166 are load-bearing (penalty no-op, clone-elision, greedy shortcut), so no single edit inside them can be both bit-exact and measurable.",
+  "variable": "none proposed.",
+  "measured": false,
+  "verdict": "refuted",
+  "perf_index_max": 1.00032,
+  "below_bar": true
+ },
+ {
+  "id": "032353-p6",
+  "agent": "r6-032353",
+  "lane": "bench-methodology/ledger",
+  "claim": "scripts/prelease_publish.py documents --check as 'verify only, write nothing' (module docstring, argparse help, tests/test_prelease_check.py), but the git-write block at :1827 is guarded only by `if args.commit:` and never by `not args.check`. Every other write step (dry-run, in-memory registry, trend, dashboard, run-tree stamp at :1653) got the args.check guard; the commit/push block did not. So `--check --commit [--push]` silently performs the irreversible publication it claims merely to preview: git add -A benchmarks, git commit, and with --push `git push origin prerelease`, then exits 0 -- and the summary already prints 'commit: 已提交'.",
+  "variable": "Add a `not args.check` guard (or a 3-line up-front refusal when args.check and (args.commit or args.push)) to the commit/push block at :1827, leaving argv parsing and every other step untouched.",
+  "measured": false,
+  "verdict": "refuted",
+  "perf_index_max": 1.0,
+  "below_bar": true
+ },
+ {
+  "id": "032353-p7",
+  "agent": "r7-032353",
+  "lane": "correctness/audit-integrity",
+  "claim": "CONFIRMED. scripts/check_evidence.py:5186-5191 reads the version-bundle README under `except OSError: vreadme_counts[3] += 1; continue`; the only finding in the arm is appended at :5313 and gated by `if not out: return` (:5311), and RESULT/PASS plus the exit code derive solely from findings (:33249-33250). A bundle whose README.md is a directory passes the :5184 guard (os.path.exists is true for a dir) and then hits IsADirectoryError, so it increments counts[3] and reports NOTHING: the run prints `version-readme: 0 bundle(s) ... 1 unreadable` and `RESULT: PASS`, exit 0. Measured on a temp tree with the real fixture: findings=[] counts=[0,0,0,1]. No other arm covers it: A13 lists README.md in A13_UNOWNED_FILES so it never opens it and its inventory is a name-set comparison where a directory still lists; A215/A217/A218 use os.path.isfile then `except OSError: continue`, i.e. silent skip. In-repo precedent: A39's _unreadable closure at :4912-4923.",
+  "variable": "the README read changes from `except OSError:` silent count to `except (OSError, ValueError):` routing through one `_unreadable(rm_path, what)` closure (A39 shape) that bumps vreadme_counts[3] then appends one A40-version-readme-unreadable ERROR naming the path -- counts semantics, guard and all other branches byte-identical.",
+  "measured": false,
+  "verdict": "refuted",
+  "perf_index_max": 1.0,
+  "below_bar": true
+ },
+ {
+  "id": "032353-p8",
+  "agent": "r8-032353",
+  "lane": "release/docs",
+  "claim": "README's stated suite size is stale: :252 advertises 5219 个测试 while `pytest --collect-only` on the current tree reports 5232 (tests/test_*.py now 504), and :284's '502 个 test_*.py、5,219 个用例' is wrong in both numbers. A119 already fires a live WARN. Nothing derives or pins either number: A119 recomputes it at audit time (check_evidence.py:29451, regex :29429) and its green state is silence; the fixture test uses only synthetic counts; no frozen artifact requires 5219.",
+  "variable": "README's stated test-suite size: 5219 -> 5232 at :252 and 502 -> 504 / 5,219 -> 5,232 at :284 (same sentence, same quantity).",
+  "measured": false,
+  "verdict": "refuted",
+  "perf_index_max": 1.0,
+  "below_bar": true
+ }
+]

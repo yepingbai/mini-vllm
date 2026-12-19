@@ -1,0 +1,26 @@
+{
+  "id": "085005-y4",
+  "lane": "y4-landed-sha-unreachable",
+  "verdict": "DEFERRED (quantified)",
+  "hypothesis": "Every round records `landed.commit` as the cycle-branch sha; the release chain cherry-picks it onto prerelease, so a reader of prerelease cannot resolve it. A56 only sees the cycle-branch tree, so it never fires.",
+  "single_variable": "Which sha a row records as landed.",
+  "files": [
+    "docs/RELEASE_STANDARD.md",
+    "scripts/record_ledger.py"
+  ],
+  "expected_effect": "A landed sha resolves on the branch that carries the work.",
+  "risk": "Medium: the prerelease sha does not exist when the row is written either (the cherry-pick happens after the ledger), so this is the same chicken-and-egg as y1 and needs the same answer -- record the mapping, not the sha.",
+  "test_plan": "Not proposed this round.",
+  "ceiling_estimate": "perf_index_max 1.000.",
+  "measurements": {
+    "cycle_branch_shas_unreachable": 3
+  },
+  "evidence": [
+    "benchmarks/ledger/082530.json",
+    "benchmarks/ledger/083433.json",
+    "benchmarks/ledger/084039.json"
+  ],
+  "patch_sketch": "n/a (deferred).",
+  "red_first": "n/a (deferred).",
+  "transcribed": false
+}

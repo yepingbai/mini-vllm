@@ -1,0 +1,38 @@
+{
+ "captured": 40,
+ "shapes": [
+  "[1, 1024]",
+  "[1, 16, 128]",
+  "[1, 8, 128]"
+ ],
+ "strides": [
+  "[1024, 128, 1]",
+  "[1024, 1]",
+  "[2048, 128, 1]"
+ ],
+ "all_contiguous": true,
+ "in_situ": {
+  "mul_inplace_us": 10.24,
+  "mul_alloc_us": 6.08
+ },
+ "replay_captured_tensor": {
+  "shape": [
+   1,
+   1024
+  ],
+  "stride": [
+   1024,
+   1
+  ],
+  "mul_inplace_us": 4.21,
+  "mul_alloc_us": 4.52
+ },
+ "replay_fresh_tensor_inference_mode": {
+  "mul_inplace_us": 4.31,
+  "mul_alloc_us": 4.95
+ },
+ "replay_fresh_tensor_normal_mode": {
+  "mul_inplace_us": 4.94,
+  "mul_alloc_us": 5.07
+ }
+}

@@ -1,0 +1,27 @@
+{
+ "id": "025057-p5",
+ "lane": "sampling/detokenizer/stopping",
+ "agent": "q5-sampling",
+ "hypothesis": "No unclaimed lever. On the gate path the sampler does exactly 4 small tensor builds (18.5 us b1 / 20.7 us b8), one greedy all() short-circuit (9.1 us), then argmax and tolist; the previously measured 26.8 us IS those two blocks (micro-timing reproduces 18.5+9.1=27.6). The only residue is contract-bearing identity guards worth 4.6 us (b1) / 7.7 us (b8).",
+ "single_variable": "delete the residual python identity guards (prepare_seeds/prepare_bans/_finish_reason/float()/tolist) -- not implementable without breaking min_tokens/seed/penalty/stop contracts",
+ "files": [
+  "mini_vllm/layers/sampler.py:144,:146,:165-167",
+  "mini_vllm/engine/model_runner.py:595-672,:769-784",
+  "mini_vllm/engine/scheduler.py:234-245",
+  "mini_vllm/utils/detokenizer.py:25"
+ ],
+ "expected_effect": "7.7 us/step -> index 1.00007; whole lane including the already-counted 26.8 us = 34.5 us -> index 1.00032",
+ "perf_index_max": 1.00032,
+ "below_bar": true,
+ "ceiling_basis": "additive model calibrated on the lane's own prior measurement (26.8 us == index 1.000247 -> 9.2e-6 index/us); a 34.5 us saving is 0.2% of the smallest case and 0.004% of the largest, cube-rooted over three cases",
+ "measurements": [
+  "four tensor builds 18.46 us (b1) / 20.68 us (b8)",
+  "greedy all() 9.06 / 8.95 us",
+  "tolist 2.64 / 2.70 us",
+  "residual total 4.6 / 7.7 us",
+  "detokenizer structurally 0.000 ms (constructed only in llm_engine.generate:201)"
+ ],
+ "risk": "every removal is a correctness regression for <8 us/step: prepare_bans is the only pre-draw min_tokens enforcement, _finish_reason drives stop/length, prepare_seeds is the seeded-sampling contract",
+ "test_plan": "no benchmark run; the arithmetic rules out a gate",
+ "transcribed": false
+}

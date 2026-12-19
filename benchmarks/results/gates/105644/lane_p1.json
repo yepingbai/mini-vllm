@@ -1,0 +1,95 @@
+{
+ "id": "105644-y1",
+ "lane": "scheduling/batching",
+ "verdict": "PROPOSED",
+ "hypothesis": "Scheduler.add() refuses only sequences it still owns in waiting/running (mini_vllm/engine/scheduler.py:60-64), so a Sequence that abort()/postprocess() already marked FINISHED (scheduler.py:76, :283-284) is still admitted: it re-enters the prefill branch, re-allocates KV blocks, is set RUNNING again, and postprocess appends tokens after finish_reason was already set and the block table was cleared. Refusing FINISHED at the same entry point removes the whole class.",
+ "single_variable": "whether Scheduler.add() additionally refuses a Sequence whose status is SequenceStatus.FINISHED (one predicate added inside add(), independent of and not touching the waiting/running predicate).",
+ "files": [
+  "mini_vllm/engine/scheduler.py",
+  "tests/test_scheduler_add_admission.py"
+ ],
+ "expected_effect": "The measured resurrection becomes a RuntimeError at the add() call instead of 63 extra generated tokens, a re-allocated KV block pair and a stale-then-overwritten finish_reason.",
+ "risk": "low: no in-tree caller re-adds a finished sequence -- the only production call site is mini_vllm/engine/llm_engine.py:127, which passes a freshly built Sequence (llm_engine.py:126), and every internal re-queue leaves status WAITING (scheduler.py:224 via _requeue_unaccounted, :248 via preempt). A deliberate resurrection (reusing an object for a second run) would now raise; that is the intended contract. Guard is placed before self.waiting.append (scheduler.py:65) so no partial state is created.",
+ "test_plan": "Extend tests/test_scheduler_add_admission.py with two cases: (a) finish a sequence naturally (ignore_eos=True, max_tokens=3, drive schedule/postprocess until FINISHED 'length') then assert scheduler.add(seq) raises RuntimeError and waiting/running stay empty and num_free_blocks is unchanged; (b) abort one after one step (finish_reason 'abort') then assert only the status check fires, not the waiting/running one. Red-first: assert on HEAD the add is accepted and one more step grows completion_token_ids past max_tokens (measured 3 -> 4). Run only: pytest tests/test_scheduler_add_admission.py tests/test_scheduler.py tests/test_scheduler_preempt_detach.py tests/test_scheduler_unaccounted_step.py. Not run in this round (read-only proposal).",
+ "ceiling_estimate": "3 added lines (one status predicate + its message) in Scheduler.add(), 0 call-site edits, 0 hot-path cost (one enum identity compare per add_request, once per request, no per-step work). Removes a measured 63-token run after abort() (completion 1 -> 64), a +1 token breach of max_tokens=3, and a 2-block KV re-allocation; it is a correctness/API-contract fix, so no throughput or latency claim.",
+ "measurements": [
+  {
+   "what": "waiting/running guard still fires (control)",
+   "observed": "RuntimeError: sequence 0 is already admitted (waiting or running); Scheduler.add() takes new requests only",
+   "source": "probe.py, tests/test_scheduler_add_admission.py:66-72; guard at mini_vllm/engine/scheduler.py:60-64"
+  },
+  {
+   "what": "FINISHED, not resident: add() accepted today",
+   "observed": "result 'accepted', seq appended to waiting (in_waiting True) while status stays FINISHED",
+   "source": "probe.py scenario 'aborted'/'natural'; mini_vllm/engine/scheduler.py:47-65"
+  },
+  {
+   "what": "abort() leaves a re-addable object",
+   "observed": "status FINISHED, finish_reason 'abort', completion_token_ids=1, block_table [], num_free_blocks 32",
+   "source": "probe.py abort trace; mini_vllm/engine/scheduler.py:67-77, block_manager.py:182-189"
+  },
+  {
+   "what": "re-add then one schedule(): re-allocated KV + RUNNING again",
+   "observed": "schedule#0 scheduled the same seq, is_prefill=True, num_scheduled_tokens=6, block_table [2,3], num_free_blocks 32 -> 30, status RUNNING",
+   "source": "probe.py abort trace (schedule#0); scheduler.py:137-148, block_manager.py:163-180"
+  },
+  {
+   "what": "tokens appended after finish_reason was set",
+   "observed": "completion_token_ids 1 -> 7 over 6 steps while finish_reason stayed 'abort' and status was RUNNING; num_tokens 6 -> 12",
+   "source": "probe.py abort trace; scheduler.py:277 (append_token) vs :283-284"
+  },
+  {
+   "what": "full post-abort run (limit 200 steps)",
+   "observed": "63 steps, completion_token_ids 1 -> 64 (+63), num_tokens 6 -> 69, finish_reason 'abort' finally overwritten to 'length', engine only then finished",
+   "source": "probe2.json abort_run; _finish_reason scheduler.py:251-262"
+  },
+  {
+   "what": "natural finish (max_tokens=3) violated by one token",
+   "observed": "first life completion=3, num_tokens=8, 'length'; re-add accepted, next schedule re-prefills 8 tokens into fresh block_table [2,3] (free 32 -> 30) and postprocess appends a 4th token: completion=4, num_tokens=9, reason 'length', engine finished",
+   "source": "probe2.json natural; scheduler.py:253-254, :277"
+  },
+  {
+   "what": "same with prefix caching on",
+   "observed": "re-add prefills only 4 tokens (block_table [0,2], one cached block reused) and still appends one token past max_tokens (completion 3 -> 4)",
+   "source": "probe.py scenario 'pc_on'; block_manager.py:145-161"
+  },
+  {
+   "what": "call-site inventory",
+   "observed": "1 production call site (llm_engine.py:127, fresh Sequence at :126); internal re-queues set WAITING (scheduler.py:224, :248)",
+   "source": "grep of mini_vllm/**.py for '.add('"
+  }
+ ],
+ "evidence": [
+  {
+   "claim": "add() guards waiting/running only",
+   "cite": "mini_vllm/engine/scheduler.py:60-65"
+  },
+  {
+   "claim": "FINISHED is set by abort() and postprocess(), both after releasing blocks",
+   "cite": "mini_vllm/engine/scheduler.py:76-77, :283-287; mini_vllm/engine/block_manager.py:182-189"
+  },
+  {
+   "claim": "prefill branch allocates on empty block_table and moves the seq to RUNNING",
+   "cite": "mini_vllm/engine/scheduler.py:137-148"
+  },
+  {
+   "claim": "postprocess unconditionally appends a token when the prefill condition is false and re-sets finish_reason",
+   "cite": "mini_vllm/engine/scheduler.py:272-284"
+  },
+  {
+   "claim": "completion_token_ids is derived from num_tokens, so it grows after finish",
+   "cite": "mini_vllm/engine/sequence.py:92-93, :107-110"
+  },
+  {
+   "claim": "only production add() call site builds a new Sequence",
+   "cite": "mini_vllm/engine/llm_engine.py:126-127"
+  },
+  {
+   "claim": "measurement transcripts",
+   "cite": "/data/home/lucasbai/dsh_output/l1-105644/probe.json, probe2.json (scripts probe.py, probe2.py)"
+  }
+ ],
+ "patch_sketch": "diff --git a/mini_vllm/engine/scheduler.py b/mini_vllm/engine/scheduler.py\n@@ def add(self, seq: Sequence) -> None:\n     if seq in self.waiting or seq in self.running:\n         raise RuntimeError(\n             f\"sequence {seq.seq_id} is already admitted (waiting or running); \"\n             \"Scheduler.add() takes new requests only\"\n         )\n+    if seq.status is SequenceStatus.FINISHED:\n+        raise RuntimeError(\n+            f\"sequence {seq.seq_id} is finished ({seq.finish_reason}); \"\n+            \"Scheduler.add() takes new requests only\"\n+        )\n     self.waiting.append(seq)\n# SequenceStatus is already imported (scheduler.py:16); the waiting/running predicate is untouched, so its message and the landed test at tests/test_scheduler_add_admission.py:66-72 still hold.",
+ "red_first": "test_scheduler_add_admission.py::test_add_must_not_admit_a_finished_sequence: drive a 5-token prompt with max_tokens=3 to FINISHED 'length' (completion=3, num_tokens=8), then assert scheduler.add(seq) raises and completion stays 3. Fails on HEAD (add returns, next step appends token 4 -> completion=4), passes with the guard. A second assertion for the abort path pins that finish_reason 'abort' is never followed by appended tokens (HEAD: 1 -> 64 over 63 steps).",
+ "transcribed": false
+}

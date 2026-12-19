@@ -1,0 +1,335 @@
+{
+  "schema_version": 1,
+  "run_id": "011837",
+  "created_at": "2026-12-03T01:28:06+0800",
+  "branch": "bench-dev-improved-011837-agent1",
+  "proposal_id": "prefill-011837",
+  "agent": "agent1",
+  "tl_approval": "APPROVED:prefill_widen_scope",
+  "tl_signoff": "REJECTED",
+  "decision": "rejected",
+  "reason": "scoped prefill widen carried again (b454f53+80d7a17, no new construction): perf_index 1.1006 on the recorded run (attempt 1: 1.0800), decode floors held in both runs and prefill_512 read 1.2484/1.2255, but the row cannot be accepted -- the only failure reason is decode_b8.baseline.ttft_cv 0.082 on the unpatched baseline arm, a metric not scored for that case; not merged",
+  "notes": "attempt 1 = attempt-1-comparison.json: perf_index 1.07999, failure decode_b8.baseline.ttft_cv 0.097 + candidate 0.094; attempt 2 = comparison.json: perf_index 1.10060, failure decode_b8.baseline.ttft_cv 0.082 only. Both at loadavg ~12-13.",
+  "kind": "gate_comparison",
+  "config": {
+    "threads": 8,
+    "reps": 1,
+    "rounds": 4,
+    "order": "warm engines, ABBA x rounds, two passes with opposite start order",
+    "prefix_cache": false,
+    "cases": [
+      "decode_b8",
+      "decode_b1",
+      "prefill_512"
+    ],
+    "min_perf_index": 1.03,
+    "min_samples": 2,
+    "max_cv": 0.08,
+    "sentinel_min_ratio": 0.9,
+    "sentinel_max_cv": 0.2,
+    "floors": {
+      "decode_b1": 0.98,
+      "decode_b8": 0.98,
+      "prefill_512": 0.95
+    },
+    "consistency": {
+      "enforced": true,
+      "enabled": true,
+      "rule": "median",
+      "threshold": 1.0
+    },
+    "burn_in": 1,
+    "cooldown": 2.0,
+    "golden": "/data/home/lucasbai/code/mini-vllm/benchmarks/golden/golden.json",
+    "accuracy": true,
+    "sentinel_cases": []
+  },
+  "provenance": {
+    "argv": [
+      "/data/home/lucasbai/code/mini-vllm/scripts/run_gate.py",
+      "--baseline-ref",
+      "prerelease",
+      "--candidate-repo",
+      ".",
+      "--model",
+      "/data/home/lucasbai/models/Qwen3-0.6B",
+      "--out",
+      "/tmp/gate011837b",
+      "--reps",
+      "1",
+      "--rounds",
+      "4",
+      "--accuracy"
+    ],
+    "gate_script_sha256": "909bf837f615768e131107f17cf76c486df590fe7af64dca6f3deaae4195a877",
+    "python_version": "3.11.6",
+    "torch_version": "2.15.0+cpu",
+    "platform": "Linux-6.6.119-49.27.tl4.x86_64-x86_64-with-glibc2.38",
+    "cpu_count": 32
+  },
+  "rounds": [
+    {
+      "round": 1,
+      "order": "ABBA",
+      "start_order": "baseline-first",
+      "decode_b8": 0.978356299337752,
+      "decode_b1": 1.0306626459658588,
+      "prefill_512": 1.1562301256681893,
+      "perf_index": 1.0524931732620189
+    },
+    {
+      "round": 2,
+      "order": "BAAB",
+      "start_order": "baseline-first",
+      "decode_b8": 1.0466775917638982,
+      "decode_b1": 1.1054339684830232,
+      "prefill_512": 1.2697954033742525,
+      "perf_index": 1.1368238098065808
+    },
+    {
+      "round": 3,
+      "order": "ABBA",
+      "start_order": "candidate-first",
+      "decode_b8": 1.014102383091299,
+      "decode_b1": 0.9250813803385604,
+      "prefill_512": 1.235967728652281,
+      "perf_index": 1.0505650728833529
+    },
+    {
+      "round": 4,
+      "order": "BAAB",
+      "start_order": "candidate-first",
+      "decode_b8": 0.9922498390094266,
+      "decode_b1": 1.1056318409376757,
+      "prefill_512": 1.255071774088268,
+      "perf_index": 1.1125000667582363
+    }
+  ],
+  "model": {
+    "path": "/data/home/lucasbai/models/Qwen3-0.6B",
+    "sha256": "f47f71177f32bcd101b7573ec9171e6a57f4f4d31148d38e382306f42996874b"
+  },
+  "gate_artifact": "benchmarks/results/gates/011837/comparison.json",
+  "perf_index": 1.1006016331462727,
+  "candidate": {
+    "repo": "/data/home/lucasbai/code/mini-vllm",
+    "sha": "80d7a174c1b1c66470ed8c18d64ccd8c13883f78",
+    "branch": "bench-dev-improved-011837-agent1",
+    "dirty": false
+  },
+  "baseline": {
+    "ref": "prerelease",
+    "sha": "aef7cf524b8bed3e9c738466f720c8808c108a83",
+    "worktree": "/tmp/mini-vllm-baseline-wl4vgaxx/repo"
+  },
+  "metrics": {
+    "decode_b8": {
+      "baseline": {
+        "out_tok_s": 31.86884706096842,
+        "decode_tok_s": 76.47238892734063,
+        "primary_tok_s": 76.47238892734063,
+        "primary_tok_s_values": [
+          70.0342391060985,
+          76.64748201770945,
+          78.44896899059302,
+          77.83309355201943,
+          75.99007221100503,
+          76.29729583697183,
+          75.29936346324831,
+          79.01743639808679
+        ],
+        "primary_tok_s_cv": 0.03433143417558202,
+        "ttft_p50_ms": 2401.2407744303346,
+        "ttft_values": [
+          2361.817916855216,
+          2316.523065790534,
+          2066.2208758294582,
+          1991.2531170994043,
+          2498.2457030564547,
+          2532.451320439577,
+          2506.1480943113565,
+          2440.663632005453
+        ],
+        "ttft_cv": 0.08242863590866673,
+        "samples": 8
+      },
+      "candidate": {
+        "out_tok_s": 31.62237024613399,
+        "decode_tok_s": 77.70672825259541,
+        "primary_tok_s": 77.70672825259541,
+        "primary_tok_s_values": [
+          66.76248527438158,
+          76.74450058479934,
+          81.71938271444299,
+          81.85755014355351,
+          78.6689559203915,
+          75.76602693176356,
+          73.59452595212744,
+          79.5262938667322
+        ],
+        "primary_tok_s_cv": 0.060491163504854666,
+        "ttft_p50_ms": 2503.587202169001,
+        "ttft_values": [
+          2539.891295135021,
+          2521.1001075804234,
+          2389.9509236216545,
+          2432.527180761099,
+          2486.074296757579,
+          2814.792452380061,
+          2558.646272867918,
+          2470.016064122319
+        ],
+        "ttft_cv": 0.047793281351113964,
+        "samples": 8
+      },
+      "ratio_tok_s": 1.01614098032726
+    },
+    "decode_b1": {
+      "baseline": {
+        "out_tok_s": 11.543806390810836,
+        "decode_tok_s": 14.96659127435938,
+        "primary_tok_s": 14.96659127435938,
+        "primary_tok_s_values": [
+          15.647457628067112,
+          17.4913289100495,
+          13.980928719587645,
+          14.074002614272937,
+          16.09782693408494,
+          14.833200287166866,
+          14.297922287921619,
+          15.099982261551894
+        ],
+        "primary_tok_s_cv": 0.07348400040370677,
+        "ttft_p50_ms": 401.9500697031617,
+        "ttft_values": [
+          404.0389843285084,
+          422.335272654891,
+          399.86115507781506,
+          384.7000915557146,
+          421.097232028842,
+          398.94790947437286,
+          408.58361311256886,
+          329.79633659124374
+        ],
+        "ttft_cv": 0.06958864192736267,
+        "samples": 8
+      },
+      "candidate": {
+        "out_tok_s": 11.716593550218224,
+        "decode_tok_s": 15.528356270681257,
+        "primary_tok_s": 15.528356270681257,
+        "primary_tok_s_values": [
+          16.56533170656329,
+          17.589577710909758,
+          15.478903283723703,
+          15.533970796184512,
+          14.052755578217546,
+          14.560961778907656,
+          15.522741745178003,
+          16.98051758156647
+        ],
+        "primary_tok_s_cv": 0.07089385377854092,
+        "ttft_p50_ms": 403.724305331707,
+        "ttft_values": [
+          430.34518882632256,
+          340.10343067348003,
+          395.1792065054178,
+          406.8507719784975,
+          423.3670774847269,
+          407.49997831881046,
+          400.5978386849165,
+          388.6826019734144
+        ],
+        "ttft_cv": 0.06451162142616472,
+        "samples": 8
+      },
+      "ratio_tok_s": 1.0375345986286328
+    },
+    "prefill_512": {
+      "baseline": {
+        "out_tok_s": 0.8720658647187859,
+        "decode_tok_s": null,
+        "primary_tok_s": 0.8720658647187859,
+        "primary_tok_s_values": [
+          1.074983048877454,
+          0.8730306820727014,
+          0.8460003836218443,
+          0.8747547667947787,
+          0.8699662417957122,
+          0.8687613882944251,
+          0.8711010473648704,
+          0.9054567949924073
+        ],
+        "primary_tok_s_cv": 0.0763538893626598,
+        "ttft_p50_ms": 1146.6996176168323,
+        "ttft_values": [
+          930.2425887435675,
+          1145.4310361295938,
+          1182.0284128189087,
+          1143.1730892509222,
+          1149.4653709232807,
+          1151.0586068034172,
+          1147.9681991040707,
+          1104.4104471802711
+        ],
+        "ttft_cv": 0.0661809948892484,
+        "samples": 8
+      },
+      "candidate": {
+        "out_tok_s": 1.1027873844623084,
+        "decode_tok_s": null,
+        "primary_tok_s": 1.1027873844623084,
+        "primary_tok_s_values": [
+          1.0975906400216644,
+          1.131054421359897,
+          1.095555148676511,
+          1.0888421062759401,
+          1.0324995822179193,
+          1.1200711733744662,
+          1.120963604041676,
+          1.1079841289029522
+        ],
+        "primary_tok_s_cv": 0.026074531210610926,
+        "ttft_p50_ms": 906.8088782951236,
+        "ttft_values": [
+          911.081587895751,
+          884.1264583170414,
+          912.7597883343697,
+          918.402535840869,
+          968.5183651745319,
+          892.7955869585276,
+          892.0852169394493,
+          902.5361686944962
+        ],
+        "ttft_cv": 0.02703535666251263,
+        "samples": 8
+      },
+      "ratio_ttft_base_over_candidate": 1.2645438802636375
+    }
+  },
+  "accuracy": {
+    "passed": true,
+    "exact": 12,
+    "total": 12,
+    "token_agreement": 1.0,
+    "mode": "exact",
+    "git_commit": "80d7a174c1b1c66470ed8c18d64ccd8c13883f78",
+    "model_sha256": "f47f71177f32bcd101b7573ec9171e6a57f4f4d31148d38e382306f42996874b",
+    "golden_sha256": "654aaf2a236d93e461ad4c350047d82c183f5da370e0ec1750d4c4368fd03f85",
+    "invalid_token_ids": []
+  },
+  "failure_reasons": [
+    "decode_b8.baseline.ttft_cv=0.082>0.08"
+  ],
+  "gates": {
+    "G0_scope": true,
+    "G1_tests": true,
+    "G2_accuracy": true,
+    "G3_performance": false,
+    "G4_reproducibility": false,
+    "G5_review": false,
+    "G6_merge": false
+  },
+  "main_touched": false,
+  "gate_duration_s": 216.3414004445076
+}

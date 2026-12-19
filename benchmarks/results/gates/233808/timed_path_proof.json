@@ -1,0 +1,45 @@
+{
+ "schema_version": 1,
+ "run_id": "233808",
+ "claim": "The timed region of the gate executes none of this round's changed bytecode.",
+ "method": "import-graph and call-site inspection, not a timing claim",
+ "changed_product_files": [],
+ "changed_test_files": [
+  "tests/test_prelease_unfrozen_refusal_precedes_freeze.py",
+  "tests/test_prelease_freeze_violation.py",
+  "tests/test_prelease_pin_preflight_precedes_freeze.py",
+  "tests/test_prelease_publish_run_tree.py",
+  "tests/test_prelease_unstable_pin_preflight.py"
+ ],
+ "changed_tooling_files": [
+  "scripts/prelease_publish.py"
+ ],
+ "facts": [
+  "The round's only non-test change is scripts/prelease_publish.py, an offline release tool run by hand at the end of a cycle (docs/SCHEDULED_CYCLE_PROMPT.md step 10); no engine, runner, kernel, scheduler, sampler or tokenizer bytecode moved.",
+  "`grep -rn 'prelease_publish' benchmarks/*.py scripts/run_gate.py mini_vllm/` returns three matches, all inside string literals: benchmarks/make_dashboard.py:730 (a hint shown in the empty-state HTML), benchmarks/make_report.py:435 (a docstring), benchmarks/make_trend.py:93 (a comment). There is no import, so the module cannot execute inside a timed step.",
+  "benchmarks/bench_gate.py:161 drives engine.step() and :254 engine.generate(); the module imports the engine, the model runner, the tokenizer and the sampler -- nothing under scripts/.",
+  "The five changed test files are collected by pytest, not imported by any product, benchmark or release module.",
+  "The freeze the new preflight protects is step 1 of prelease_publish.py itself, i.e. a write that happens after the gate has already finished and its numbers have already been recorded; the preflight only decides whether that write happens at all.",
+  "Therefore a gate on this branch would compare identical timed bytecode and could only report the instrument's noise (this round's lane p6: 7 of 71 archived gates cleared 1.03 and all died on CV; 4-round MDE 1.0423 against a best archived lever of 1.02917), which is why the cycle is recorded as a no_gate sentinel row with the index pinned at the parity value 1.0 (NOT MEASURED: no comparison ran) rather than spending ~226 s of a quiet box on a measurement with no signal."
+ ],
+ "measured_effect_outside_the_gate": {
+  "what_the_preflight_refuses": "publishing while an older accepted cycle still has no immutable versions/vNNN bundle",
+  "where_it_used_to_be_evaluated": "step 1.5, after stamp_run_tree (:1755), the --latest freeze (:1779), write_registry() (:1812), PERF_TREND.md (:1824), the dashboards (:1839/:1841) and stamp_regenerated_artifacts (:1853); refused at :1932-1943",
+  "where_it_is_evaluated_now": "a new 0e-bis block immediately before 0f's checkout-ability check, guarded by `not args.check`, i.e. before the first write of any kind",
+  "why_the_subtraction_is_required": "version_snapshot.py:862-864 -- `--latest` freezes exactly pending[-1]; without subtracting that entry the preflight would refuse every publish that has anything left to freeze, i.e. every accepted round",
+  "bundle_error_carve_out": "a BundleError answer is one synthetic element describing a broken archive, not a pending cycle, so it is never sliced away",
+  "behaviour_before": "a run whose older accepted cycle had no bundle stamped 0g, spent an immutable vNNN, rewrote the registry/trend/boards, and only then exited 1 -- leaving evidence of a publication it declined to perform and a version number it could not give back",
+  "behaviour_after": "exit 1 before anything is read for writing; stdout carries one `stale: <path>` line per older missing bundle plus a one-line refusal",
+  "status_today": "1330 ledger rows, 11 accepted, 11 frozen bundles, 0 pending, so the predicate is false on the current archive and this round's own publish is not refused"
+ },
+ "verification": {
+  "red_first": "tests/test_prelease_unfrozen_refusal_precedes_freeze.py -> 4 failed in 1.21 s on base 5ce1b477 with the tests in place and the patch stashed; 4 passed with the patch",
+  "refusal_ordering": "the source-order test anchors `if unfrozen_before_freeze:` before stamp_run_tree(args.run_id), before py(\"scripts/version_snapshot.py\", \"--latest\") and before the first `git add -A benchmarks`",
+  "positive_control": "test_a_clean_run_still_stamps_and_commits: a run with no older missing bundle still exits 0 and its only writes are add/commit/push",
+  "neighbourhood": "15 passed across the four prelease suites named in the plan; 349 passed across every tests/test_prelease_*.py and tests/test_version_snapshot_*.py file",
+  "live_archive_check": "python -c 'import prelease_publish as pp; pp.unfrozen_bundles(), pp.unfrozen_bundles(except_newest=True)' -> [] and []",
+  "repo_state_before_code_commit": "git status --porcelain empty at HEAD 5ce1b477"
+ },
+ "timed_path_intersection": [],
+ "timed_path_intersection_note": "empty by construction: the timed set is the bytecode benchmarks/bench_gate.py executes (model runner, attention/kv, scheduler, sampler, lm head, tokenizer). This cycle's diff lies entirely in scripts/ and tests/, so it intersects the timed set in zero files."
+}

@@ -1,0 +1,24 @@
+{
+ "cycle": "160105",
+ "command": "python -m pytest -q $(cat /tmp/scope160105.txt)",
+ "passed": 538,
+ "failed": 0,
+ "errors": 0,
+ "skipped": 0,
+ "baseline": 531,
+ "raw": "538 passed",
+ "new_tests_count": 7,
+ "new_tests": [
+  "tests/test_check_release_state_artifact_approval_binding.py"
+ ],
+ "scope_note": "153702's 39-file scope, unchanged; seven cases added to an existing module. tests/test_check_evidence_ledger.py stays out (~741 s).",
+ "baseline_note": "538 - 7 new cases = 531, which is 153702's post-publish 531; no case was deleted or skipped.",
+ "published": {
+  "final_head": "66f3bcb141e0d92eca520d316c6288581ddd87f5",
+  "final_tree": "f3eb3bb7a3f6263075fef3dfed5cd8a31d9a0aca",
+  "refs_containing": [
+   "refs/heads/bench-dev-improved-160105-agent1"
+  ],
+  "contract": "run-tree-sha/1"
+ }
+}

@@ -1,0 +1,11 @@
+{
+ "passed": 1731,
+ "failed": 0,
+ "errors": 0,
+ "skipped": 0,
+ "baseline": 1731,
+ "raw": "1731 passed, 1 warning",
+ "command": "python -m pytest -q",
+ "new_tests": [],
+ "note": "full suite on branch bench-dev-improved-130001-r2-agent1, which is the prerelease tree with no edit; equals the 1731 base count of 125017."
+}

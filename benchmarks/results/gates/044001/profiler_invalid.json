@@ -1,0 +1,44 @@
+{
+ "cycle": "044001",
+ "kind": "instrument_probe",
+ "question": "Is there host-side / Python overhead in the batch-1 decode step left to reclaim, and does cProfile give a usable breakdown?",
+ "method": "cProfile over a warm 16-token b1 generate (prof_b1.py) compared against the same generate timed only by llm.trace step_ms (043003 quiet_vs_load.py protocol).",
+ "cprofile": {
+  "wall_ms": 2889.2,
+  "steps": 16,
+  "implied_step_ms": 180.6,
+  "loadavg": [
+   "6.54",
+   "4.39",
+   "4.90"
+  ],
+  "top_frames": {
+   "torch._C._nn.linear": {
+    "ncalls": 112,
+    "tottime_s": 1.939,
+    "per_call_ms": 17.3
+   },
+   "torch.bmm": {
+    "ncalls": 1696,
+    "tottime_s": 0.473
+   },
+   "F.scaled_dot_product_attention": {
+    "ncalls": 448,
+    "tottime_s": 0.099
+   }
+  }
+ },
+ "control": {
+  "method": "same tree, same 16-token b1 generate, no profiler",
+  "median_step_ms": 50.8,
+  "min": 49.7,
+  "max": 52.6,
+  "decode_tok_s": 18.3,
+  "loadavg": [
+   "7.31",
+   "4.71",
+   "4.99"
+  ]
+ },
+ "verdict": "cProfile is INVALID on this harness: it reports 180.6 ms/step against 50.8 ms/step measured without it (3.55x inflation), so its frame table cannot be used to apportion the step and the 042106 attempt to do so was never going to work. Do not profile this path again with cProfile; use ablation or in-engine counters."
+}

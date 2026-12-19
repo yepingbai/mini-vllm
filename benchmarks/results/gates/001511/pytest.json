@@ -1,0 +1,15 @@
+{
+ "passed": 992,
+ "failed": 0,
+ "errors": 0,
+ "skipped": 0,
+ "baseline": 989,
+ "raw": "992 passed, 1 warning in 33.99s",
+ "command": "python -m pytest tests/ -q -p no:cacheprovider",
+ "new_tests": [
+  "tests/test_kv_budget_charges_mirror.py::test_kv_pool_plus_mirror_stays_inside_the_cpu_budget",
+  "tests/test_kv_budget_charges_mirror.py::test_tight_scope_is_never_sized_past_its_limit",
+  "tests/test_kv_budget_charges_mirror.py::test_when_the_budget_binds_the_mirror_is_still_charged"
+ ],
+ "note": "989 on base 94bd192 + 3 new = 992. Two of the three new tests fail on base (the two where the budget, not worst_case, binds) and all three pass here; no existing assertion changed."
+}

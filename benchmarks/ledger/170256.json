@@ -1,0 +1,44 @@
+{
+  "schema_version": 1,
+  "run_id": "170256",
+  "created_at": "2026-11-30T17:12:38+0800",
+  "branch": "bench-dev-improved-170256-agent1",
+  "proposal_id": "api-165003-5xx-envelope",
+  "agent": "agent1",
+  "tl_approval": "api-165003-5xx-envelope",
+  "tl_signoff": "",
+  "decision": "rejected",
+  "reason": "API fix: non-streaming 5xx now returns a typed server_error JSON envelope instead of Starlette's plain-text 500; no perf claim, no gate burned, no version bump",
+  "notes": "Landed 3f420fb (single-parent, file checkout from 763fb2e). Diff: mini_vllm/server/api_server.py (+13/-2), tests/test_api_server_error_envelope.py (new, 3 tests), 3 doc count lines. Bite: revert module -> 2 failed / 1 passed (content-type not JSON). Suite 440 passed / 353 s at loadavg 98-126. Deferred and bite-verified: mem-165003 gpu_memory_utilization range gate; libra mirror designs lin-164007 (prefill-write, 293.6 MB) and lin-165003 (append-only, 285.2 MiB) -- pick exactly one, needs loadavg <60 for a gate; attn-165003 found NO correctness hole in prefix-block ownership (69,787 checks, 5/5 mutants killed) but a perf-only single-owner hash-index miss; mem-164007/sched-164007/attn-164007/samp-164007/doc-164007 still queued.",
+  "kind": "no_gate",
+  "config": null,
+  "provenance": null,
+  "rounds": null,
+  "model": {
+    "path": null,
+    "sha256": null
+  },
+  "gate_artifact": "benchmarks/results/gates/170256/no_gate.json",
+  "perf_index": null,
+  "candidate": null,
+  "baseline": null,
+  "metrics": null,
+  "accuracy": {
+    "passed": null,
+    "exact": null,
+    "total": null,
+    "token_agreement": null
+  },
+  "failure_reasons": [],
+  "gates": {
+    "G0_scope": true,
+    "G1_tests": true,
+    "G2_accuracy": false,
+    "G3_performance": false,
+    "G4_reproducibility": null,
+    "G5_review": false,
+    "G6_merge": false
+  },
+  "main_touched": false,
+  "gate_duration_s": null
+}

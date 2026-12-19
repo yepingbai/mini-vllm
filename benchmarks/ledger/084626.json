@@ -1,0 +1,49 @@
+{
+  "accuracy": {
+    "exact": null,
+    "git_commit": null,
+    "golden_sha256": null,
+    "invalid_token_ids": null,
+    "mode": null,
+    "model_sha256": null,
+    "passed": null,
+    "token_agreement": null,
+    "total": null
+  },
+  "agent": "agent1",
+  "baseline": null,
+  "branch": "bench-dev-improved-084626-agent1",
+  "candidate": null,
+  "config": null,
+  "created_at": "2026-12-06T08:52:00+0800",
+  "decision": "rejected",
+  "failure_reasons": [],
+  "gate_artifact": "benchmarks/results/gates/084626/no_gate.json",
+  "gate_duration_s": null,
+  "gates": {
+    "G0_scope": true,
+    "G1_tests": true,
+    "G2_accuracy": false,
+    "G3_performance": false,
+    "G4_reproducibility": null,
+    "G5_review": false,
+    "G6_merge": false
+  },
+  "kind": "no_gate",
+  "main_touched": false,
+  "metrics": null,
+  "model": {
+    "path": null,
+    "sha256": null
+  },
+  "notes": "release-safety arm: adds A302 (an unpacking target must expect as many values as its literal carries: 338 unpacks re-read, 0 unfilled), no timed path is touched, perf_index pinned to 1.0",
+  "perf_index": 1.0,
+  "proposal_id": "084626-unpack-arity",
+  "provenance": null,
+  "reason": "release-safety arm: no inference path is touched, only a new evidence invariant is added; the perf lanes stay closed, so the measured baseline of 78.76 tok/s is unchanged and no gate run is warranted",
+  "rounds": null,
+  "run_id": "084626",
+  "schema_version": 1,
+  "tl_approval": "APPROVED:084626-unpack-arity",
+  "tl_signoff": "agent1 (TL)"
+}

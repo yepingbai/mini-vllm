@@ -1,0 +1,44 @@
+{
+  "schema_version": 1,
+  "run_id": "155137",
+  "created_at": "2026-11-30T15:57:31+0800",
+  "branch": "bench-dev-improved-155137-agent1",
+  "proposal_id": "loader-fused-shard-integrity-155137",
+  "agent": "agent1",
+  "tl_approval": "loader-fused-shard-integrity-155137",
+  "tl_signoff": "",
+  "decision": "rejected",
+  "reason": "load_model routed tensors by substring and never verified shard completeness, so a checkpoint holding only mlp.gate_proj.weight loaded silently with uninitialized gate_up_proj rows 8:15 (NaN downstream); now planned and validated before any byte is copied",
+  "notes": "Gate-inert correctness landing, no gate burned. Approved loader-fused-shard-integrity-155137 (mini_vllm/utils/loader.py plan/apply rewrite + tests/test_loader_shard_integrity.py, 4 new tests) with meth-154326/ledger-provenance as the pure-tool supplement (one line in scripts/record_ledger.py plus its assertion in tests/test_gate_provenance.py), per TEAM_PROTOCOL.md:139 (1 main + 1 pure-test/tool supplement).\n\nWhy no gate: benchmarks/bench_gate.py loads exactly one checkpoint, the shipped Qwen3-0.6B. Loading it through HEAD's loader and through the patched loader yields 227 parameters, 0 mismatched tensors (torch.equal per tensor), 0 non-finite, all 311 keys routed, 0 skipped. That checkpoint stores 28 gate_proj + 28 up_proj and 0 fused keys, so the exact owning-component match picks exactly what the substring test picked and the new completeness check is satisfied on every layer. Identical weights means the gate cannot move. The recorder change runs after the gate exits. Host loadavg was 6.24-11.25 throughout, so no timing claim is made anywhere in this cycle.\n\nObserved suite: 414 passed in 10.38 s (baseline 410 at c630732). Bite-check, reverting only mini_vllm/utils/loader.py: 3 of the 4 new tests fail (partial shard DID NOT RAISE and loaded silently with NaN rows; fused key raised AttributeError on gate_gate_up_proj; unknown key raised AttributeError with 0 log records). Reverting only scripts/record_ledger.py: KeyError: 'provenance'.\n\nDeferred and re-queued: attn-155137 KV-content pin (test-only, bite-checked three ways, first in the supplement queue); doc-155137 CYCLE_RUNBOOK section 7 stale duplicate publish path; G4-FLOOR-1 (cv() is None below 2 samples but the single-sample median still enters perf_index); record_ledger.py:110 hardcoded G6_merge False; tri-state G2/G3 for kind=no_gate; the undefined gate-inert landing path that RELEASE_STANDARD.md:344-364 contradicts (TL-protected); README.md:17 config-stage KV claim; stale file:line refs in docs/CLOSED_DOORS.md:80,82,84,116, docs/TEAM_PROTOCOL.md:157, docs/RELEASE_STANDARD.md:135,217; mini_vllm/layers/linear.py:42-43 quoting the 8-panel head figure its own LARGE comment rejects; the host-branch-selected -1 skip in _store_kvcache_torch (comment-only). Lanes corr/sched/samp/mem-155137 did not return before the landing deadline and were not used.",
+  "kind": "no_gate",
+  "config": null,
+  "provenance": null,
+  "rounds": null,
+  "model": {
+    "path": null,
+    "sha256": null
+  },
+  "gate_artifact": "benchmarks/results/gates/155137/no_gate.json",
+  "perf_index": null,
+  "candidate": null,
+  "baseline": null,
+  "metrics": null,
+  "accuracy": {
+    "passed": null,
+    "exact": null,
+    "total": null,
+    "token_agreement": null
+  },
+  "failure_reasons": [],
+  "gates": {
+    "G0_scope": true,
+    "G1_tests": true,
+    "G2_accuracy": false,
+    "G3_performance": false,
+    "G4_reproducibility": null,
+    "G5_review": false,
+    "G6_merge": false
+  },
+  "main_touched": false,
+  "gate_duration_s": null
+}

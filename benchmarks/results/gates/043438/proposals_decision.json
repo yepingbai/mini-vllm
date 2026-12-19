@@ -1,0 +1,27 @@
+{
+ "approved": {
+  "cycle": "043438",
+  "id": "lane-median-cv-mean",
+  "note": "record the 9-key lane schema, the median centre and the mean-denominator CV"
+ },
+ "artifact": "no_gate.json",
+ "base_sha": "12c8dd96",
+ "branch": "bench-dev-improved-043438-agent1",
+ "cycle": "043438",
+ "decision": "rejected",
+ "filed": [
+  "lane-median-cv-mean",
+  "lane-median-cv-mean-w2",
+  "lane-median-cv-mean-w3",
+  "lane-median-cv-mean-w4",
+  "lane-median-cv-mean-w5",
+  "lane-median-cv-mean-w6",
+  "lane-median-cv-mean-w7",
+  "lane-median-cv-mean-w8"
+ ],
+ "kind": "no_gate",
+ "lane_count": 8,
+ "perf_index": 1.0,
+ "record": ".orchestrator/proposals/043438/proposals.json",
+ "run_id": "043438"
+}

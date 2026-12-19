@@ -1,0 +1,50 @@
+{
+  "run_id": "202843",
+  "round": "the bar is judged on one number and nothing re-derived it",
+  "proposals": [
+    {
+      "id": "perf-index-arithmetic",
+      "kind": "construction",
+      "title": "a perf_index must be the geometric mean of its own ratios",
+      "claim": "perf_index is defined as the cube root of the product of the three case ratios, and the row that states it also states the token rates behind it; no arm multiplied them back. Measured: 93 rows carry all three cases and an index, all 93 agree with their own geometric mean to within 2.2e-4.",
+      "scope": [
+        "scripts/check_release_state.py",
+        "tests/test_check_release_state_perf_index_arithmetic.py"
+      ],
+      "owner": "agent1",
+      "status": "approved"
+    },
+    {
+      "id": "index-must-clear-bar",
+      "kind": "construction",
+      "title": "require an index above 1.03 in every row",
+      "claim": "The bar is 1.03, so no row should publish less.",
+      "status": "rejected",
+      "reason": "1215 no_gate and 30 gate rejections publish a sub-bar index on purpose: a rejected round is supposed to record the number it fell short with. The bar belongs to the merge decision, not to the row."
+    },
+    {
+      "id": "artifact-arithmetic",
+      "kind": "construction",
+      "title": "hold the artifact to the same arithmetic",
+      "claim": "The artifact publishes perf_index too.",
+      "status": "rejected",
+      "reason": "measured 1328 of 1329 artifacts carry metrics as null and exactly one carries the three cases, so an artifact-side arm would judge a single file and call the rest silent; the row is where the numbers live."
+    },
+    {
+      "id": "exact-identity",
+      "kind": "construction",
+      "title": "require the index to equal the mean exactly",
+      "claim": "Two numbers, one identity, so compare them to the bit.",
+      "status": "rejected",
+      "reason": "the published index is the median of the per-round ratios while primary_tok_s is the median of the per-round values, so the largest honest gap is 2.2e-4 (022341); an exact rule reds a well-formed row. The tolerance is 1e-3, four and a half times that gap."
+    },
+    {
+      "id": "perf-gate",
+      "kind": "perf",
+      "title": "re-open the perf route",
+      "claim": "An untried lever could clear 1.03.",
+      "status": "rejected",
+      "reason": "documented exhausted: best unmerged 1.02917 against a 1.03 bar and 1.0423 four-round MDE; b8-only lever needs r_b8 >= 1.0927."
+    }
+  ]
+}

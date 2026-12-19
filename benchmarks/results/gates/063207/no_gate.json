@@ -1,0 +1,61 @@
+{
+  "schema_version": 1,
+  "kind": "no_gate",
+  "cycle": "063207",
+  "agent": "agent1",
+  "branch": "bench-dev-improved-063207-agent1",
+  "base_sha": "ae266e1ad8d8d75baacf052e61c77067772ec2fa",
+  "decision": "rejected",
+  "passed": false,
+  "reason": "release-safety record: no perf lane is open",
+  "failure_reasons": [
+    "no_perf_variable: 本轮为 release-safety 文件记录，未构建可跑门禁的性能变量"
+  ],
+  "tl_approval": "APPROVED:async-engine-parity-and-abort-accounting",
+  "tl_signoff": "SIGNED:063207",
+  "tl_approved": true,
+  "tl_proposal_id": "async-engine-parity-and-abort-accounting",
+  "approved_proposal": "async-engine-parity-and-abort-accounting",
+  "one_variable": "文档记录：异步门面与同步引擎逐 token 一致；abort 的终止帧 delta 为空且粒度是一个 step；abort/断连请求的 token 不计入 stats() 总量（requests 计入）",
+  "proposals": 8,
+  "rounds": 0,
+  "perf_index": 1.0,
+  "b8_tok_s": 78.76,
+  "b8_basis": "reused last published B8 median (no gate run this round); measured 78.76 tok/s at cycle 025001",
+  "metrics": null,
+  "baseline": null,
+  "candidate": null,
+  "config": null,
+  "accuracy": {
+    "expected": 12,
+    "passed": null
+  },
+  "model": {
+    "path": null,
+    "sha256": null
+  },
+  "gate_duration_s": null,
+  "main_touched": false,
+  "timed_path_untouched": true,
+  "timed_path_proof": "benchmarks/results/gates/063207/timed_path_proof.json",
+  "changed_files": [
+    "docs/CYCLE_RUNBOOK.md",
+    "benchmarks/results/gates/063207/no_gate.json",
+    "benchmarks/results/gates/063207/proposals.json",
+    "benchmarks/results/gates/063207/proposals_decision.json",
+    "benchmarks/results/gates/063207/timed_path_proof.json",
+    "benchmarks/results/gates/063207/pytest.json",
+    "benchmarks/ledger/063207.json"
+  ],
+  "test_suite": {
+    "artifact": "benchmarks/results/gates/063207/pytest.json",
+    "failed": 0,
+    "passed": 4490,
+    "raw": "4490 passed, 1 warning in 1022.54s (0:17:02)",
+    "suite_size": 4490
+  },
+  "runbook_section": "§7.256",
+  "runbook_heading": "异步门面与同步引擎逐 token 一致，但 abort/断连的请求不计入 stats() 的 token 总量（requests 计入、token 不计入）；abort 的终止帧 delta 为空、且粒度是一个 step",
+  "probe_dir": "/data/home/lucasbai/dsh_output/063207/async_parity",
+  "note": "release-safety record: no perf lane is open; runbook §7.256 added（异步门面一致性、abort 语义与 stats 计数口径）。（1）parity：单流 6 帧，delta 拼接 == 最终 text == 同步 text 'w100 w96 w5 w5 w5 w5'，ids [100,96,5,5,5,5] 与 reason length 全等。（2）abort 臂：第 2 帧发 abort，最终 4 帧，终止帧 finished/reason=abort/delta=''/文本 'w100 w96 w5'、usage 3；正常结束的终止帧 delta 非空（第 6 帧 ' w5'），因为 _process 里 delta += finalize，而 _finish 不填 delta。（3）abort 粒度一个 step：在途 step 的 token 已进 completion_token_ids，_finish 取当时值，故撤不掉。（4）断连臂：客户端只收 2 帧后 break+aclose，同引擎新请求 4 帧/length，active_requests 0、0/0/16 块。（5）记账：单流 1/10/6；abort 臂与断连臂都是 requests 2 但 prompt_tokens 10、generation_tokens 4；并发臂两个都正常结束 → 2/20/8；未知 abort 臂 1/10/3。requests 在 _submit:364 加，prompt_tokens/generation_tokens 只在 _process:483-484 的正常结束分支加，_finish 不碰 _totals。（6）abort('never-existed') 静默 no-op（_abort_request:378-380）。（7）shutdown 后 generate 抛 RuntimeError('engine has been shut down')，abort 不抛（只 _raise_if_fatal:255）；is_fatal False。（8）收尾全部 0/0/16、kv_cache_usage 0.0、active_requests 0。探针落 /data/home/lucasbai/dsh_output/063207/async_parity/{async_probe.py,async_probe.json}；不产生性能数字，本轮未改代码。 全量套件在冻结的树（起跑前已提交并推送、跑动期间零写入）上一次通过：4490 passed, 1 warning in 1022.54s (0:17:02), EXIT=0。"
+}

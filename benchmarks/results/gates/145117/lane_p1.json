@@ -1,0 +1,99 @@
+{
+ "id": "145117-g1",
+ "lane": "gemm-m-scaling",
+ "kind": "no_admissible",
+ "hypothesis": "The 31.6 GB/s b8 decode figure is an artefact of the 28-layer dependency chain and a code change (pipelining/prefetch across layers) could recover it.",
+ "single_variable": null,
+ "files": [],
+ "expected_effect": {
+  "m1_gb_per_s": 49.51,
+  "m8_gb_per_s": 28.72,
+  "m8_fraction_of_stream_peak": 0.586,
+  "engine_m8_gb_per_s": 31.6,
+  "engine_stream_gb_per_s": 63.8,
+  "contention_scale_measured_stream_over_engine_stream": 0.769,
+  "m8_gflop_per_s": 114.88,
+  "peak_sgemm_gflop_per_s": 303.1,
+  "m8_fraction_of_peak_flops": 0.379,
+  "m64_gflop_per_s": 228.12,
+  "m64_fraction_of_peak_flops": 0.753,
+  "bytes": 1761607680,
+  "flop_per_row": 880803840,
+  "chain8_ms": 58.414,
+  "indep8_ms": 57.859,
+  "chain_over_indep": 1.0096,
+  "same_process_stream_ms": 28.212,
+  "same_process_stream_gb_per_s": 62.4
+ },
+ "risk": "One contended box (seven peer lanes): absolute ms/GB/s are ~1.3x pessimistic, and the panel-count A/B at M=8 was not resolved past ~2%.",
+ "test_plan": "Re-run /tmp/r145117/g1/bench_gemm_m.py on an idle box; the decisive control is the M=1 chain against an in-process byte-identical read of the same 1.76 GB.",
+ "measurements": {
+  "per_m": {
+   "1": {
+    "bytes": 1761607680,
+    "ms": 35.581,
+    "gb_per_s": 49.51,
+    "gflop_per_s": 24.75,
+    "achieved_over_peak_bw": 1.01
+   },
+   "8": {
+    "ms": 61.335,
+    "gb_per_s": 28.72,
+    "gflop_per_s": 114.88,
+    "achieved_over_peak_bw": 0.586,
+    "achieved_over_peak_flops": 0.379
+   },
+   "16": {
+    "ms": 122.667,
+    "gb_per_s": 14.36,
+    "gflop_per_s": 114.89
+   },
+   "32": {
+    "ms": 156.296,
+    "gb_per_s": 11.27,
+    "gflop_per_s": 180.34
+   },
+   "64": {
+    "ms": 247.109,
+    "gb_per_s": 7.13,
+    "gflop_per_s": 228.12
+   }
+  },
+  "chain_vs_independent": {
+   "chain8_ms": 58.414,
+   "indep8_ms": 57.859,
+   "ratio": 1.0096,
+   "verdict": "no dependency stall"
+  },
+  "stream_control_same_process": {
+   "bytes": 1761607680,
+   "ms": 28.212,
+   "gb_per_s": 62.4
+  },
+  "panel_ab_m8": {
+   "1": 132.479,
+   "2": 87.399,
+   "4": 74.639,
+   "8": 73.0
+  },
+  "plain_single_bmm_m8_ms": 108.23,
+  "peak_sgemm_1024_gflop_s": 303.1,
+  "second_sweep_m16_p16_ms": 82.471,
+  "second_sweep_m16_p16_gflop_s": 170.88
+ },
+ "bound": "Two measured facts close the lane. (a) The 28-layer chain costs nothing: chaining the same 112 GEMMs / 1,761,607,680 weight bytes gives 58.414 ms vs 57.859 ms as an independent flat list (ratio 1.0096), so there is no inter-layer bubble for software pipelining or prefetch to fill - there is no idle time between layers to recover. (b) The M=8 point is intrinsically inefficient: the shipped 4/8-panel bmm runs the same bytes at 61.335 ms = 28.72 GB/s = 58.6% of the 49.04 GB/s read control measured in the same process, while the same chain at M=1 hits 35.581 ms = 49.51 GB/s = 101% of that control; achieved FLOPs are 114.88 GFLOP/s at M=8, i.e. 37.9% of the 303.1 GFLOP/s fp32 sgemm peak measured here. GB/s decays monotonically with M (49.5 -> 28.7 -> 14.4 -> 11.3 -> 7.1) as the skinny GEMM becomes compute-bound, and the plain single-bmm path is worse at M=1 and M=8 (100.472 / 108.23 ms). The remaining gap is the M=8 sgemm micro-kernel's own efficiency, not scheduling, not contention in kind, and not a removable stall.",
+ "verdict": "no_admissible",
+ "note": "Scratch only, /tmp/r145117/g1/; no repo writes, no gate, no network. The synthetic chain replaces attention with a slice of qkv -> o_proj and the MLP activation with a slice of gate_up -> down, each made contiguous exactly as the engine's freshly written intermediates are, so per-layer bytes and FLOPs are the engine's. Panel A/B at M=8 flipped across runs inside noise (74.639/73.0 then 58.96/57.627), so no panel-count change may be proposed from this lane. The same box's own stream ceiling was 62.4 GB/s in one slot and 49.04 in another: every absolute number here is load-dependent and none is a divisor.",
+ "evidence": [
+  "mini_vllm/layers/linear.py:38",
+  "mini_vllm/layers/linear.py:46-47",
+  "mini_vllm/layers/linear.py:99-127",
+  "mini_vllm/models/qwen3.py:44-49",
+  "mini_vllm/models/qwen3.py:75-92",
+  "/data/home/lucasbai/models/Qwen3-0.6B/config.json"
+ ],
+ "schema_version": 1,
+ "cycle": "145117",
+ "agent": "agent1",
+ "read_only": true
+}

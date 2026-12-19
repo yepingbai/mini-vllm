@@ -1,0 +1,13 @@
+{
+ "note": "本轮为 release-safety 的 argparse 值域修复，未跑门禁计时路径；B8 复用 v011 候选中位数 78.7643 tok/s",
+ "measured": false,
+ "b8_tok_s": 78.76,
+ "timed_path_check": {
+  "touched_files": [
+   "mini_vllm/server/cli.py",
+   "tests/test_cli_port_argument.py"
+  ],
+  "reason": "cli.py 只在 `python -m mini_vllm` 的 argparse 构造期被导入；benchmarks/bench_gate.py 的 import 只有 argparse/hashlib/json/math/os/statistics/subprocess/sys/time/pathlib + torch/transformers + `from mini_vllm import LLMEngine, SamplingParams`，对 http|uvicorn|FastAPI|api_server|socket 零引用（唯一的 CLI 命中是 :30 的注释），门禁的 b1/b8/prefill 三步不经过任何 argv 解析",
+  "grep": "grep -nE '^(import|from) ' benchmarks/bench_gate.py + grep -cEi 'http|uvicorn|api_server|fastapi|socket|mini_vllm.server|cli' -> 1 (comment at :30)"
+ }
+}

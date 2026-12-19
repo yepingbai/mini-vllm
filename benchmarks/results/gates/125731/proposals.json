@@ -1,0 +1,66 @@
+[
+  {
+    "agent": "agent1",
+    "claim": "Sequence 状态契约的八条记录（只读探针：只构造、读 property、pickle 往返、copy，不起引擎、不跑模型）：（1）容器类型从不检查，copy() 原样保留：tuple/bytes/range 构造成功、第一个 decode step 才在 append_token 上 AttributeError，生成器倒在 copy()（'cannot pickle generator'），np.ndarray 倒在 `if not token_ids`（真值不明确），dict 过了真值与 Integral 循环、倒在 token_ids[-1] → KeyError: -1；（2）bool/numpy 整数/负数/10**12 都能当 token id（numbers.Integral），词表区间在 llm_engine.add_request:93-104 才挡，所以绕过 add_request 直接构造的对象会带着坏 id 走到 embedding；（3）块几何是纯 ceil、整块边界不多开（bs=4/32/256 在 bs-1/bs/bs+1/2bs/2bs+1 上形状一致），且 block_size 的构造时快照生效（老对象在类值改小后仍按旧块切）；（4）block() 唯一保护是裸 assert（无消息），python -O 下 block(-1)/block(num_blocks) 返回 [] 而不抛——空列表是合法的 compute_hash 输入，属潜在缺陷；（5）set_block_size 零校验：0 → 构造成功但之后每个块属性 ZeroDivisionError，-1 → num_blocks=-1/last_block=1，32.0 → num_blocks 返回 float 1.0、block(0) TypeError，'32'/None → '+' TypeError；（6）token_ids 是活列表、num_tokens 是独立计数器，可以脱钩（num_tokens=3、len(token_ids)=5、completion_token_ids=[77,78] 同时成立）；没有 __setitem__；block()/切片都是副本；（7）pickle 只搬调度器可见状态：prefill 态带 token_ids，decode 态只带 last_token，反序列化后 token_ids/prompt_token_ids/completion_token_ids/block(i) 全空而 num_blocks=1；copy.copy 走同一对函数，副本缺 seq_id/status/sampling_params/finish_reason（is_finished 直接 AttributeError）；老 6 元组 payload 仍能正确反序列化；（8）seq_id 类级 count() 单调、sampling_params 逐对象新建、status 从 WAITING 开始，默认值无共享可变状态。纯文档记录，无 perf 变量，不跑门禁，不改代码。",
+    "measured": true,
+    "variable": "Sequence 的构造/块几何/序列化契约（文档记录，无 perf 变量）",
+    "verdict": "approved",
+    "id": "sequence-state-invariants-ledger"
+  },
+  {
+    "agent": "w2",
+    "claim": "在 waiting 队列头部插入新序列可把 ITL 抖动压到 1.2x 以内",
+    "measured": false,
+    "variable": "调度顺序",
+    "verdict": "refuted",
+    "id": "prefill-insertion-itl-b1"
+  },
+  {
+    "agent": "w3",
+    "claim": "线性注意力把 decode 带宽压到 0.8x 即可换来 1.1x 吞吐",
+    "measured": false,
+    "variable": "注意力实现",
+    "verdict": "refuted",
+    "id": "linear-bandwidth-ceiling-b3"
+  },
+  {
+    "agent": "w4",
+    "claim": "块分配器按水位 trim 能把 RSS 峰值降 15%",
+    "measured": false,
+    "variable": "内存回收时机",
+    "verdict": "refuted",
+    "id": "allocator-trim-rss-channel-b4"
+  },
+  {
+    "agent": "w5",
+    "claim": "top_k/top_p 合批向量化能省 0.3ms/step",
+    "measured": false,
+    "variable": "采样实现",
+    "verdict": "refuted",
+    "id": "sampler-topktopp-temb1-nucleus-b5"
+  },
+  {
+    "agent": "w6",
+    "claim": "token 估计器换向能减少 50% 重算",
+    "measured": false,
+    "variable": "长度估计",
+    "verdict": "refuted",
+    "id": "estimator-flip-census-b6"
+  },
+  {
+    "agent": "k7",
+    "claim": "同一进程两个引擎共享 _CONTEXT 单例导致配置串味",
+    "measured": false,
+    "variable": "全局状态",
+    "verdict": "refuted",
+    "id": "context-singleton-cross-engine-k7"
+  },
+  {
+    "agent": "k8",
+    "claim": "发布版本快照应随 dashboard 自动递增",
+    "measured": false,
+    "variable": "版本归档",
+    "verdict": "refuted",
+    "id": "release-version-snapshot-k8"
+  }
+]

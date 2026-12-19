@@ -1,0 +1,31 @@
+[gate] pass 1 (baseline-first): rounds 1-2
+[gate] pass 1 burn-in done
+[gate] round 1/4: {"round": 1, "order": "ABBA", "start_order": "baseline-first", "decode_b8": 1.000116096965589, "decode_b1": 1.0230359373014952, "prefill_512": 1.0103041626422435, "perf_index": 1.0111086284972373}
+[gate] round 2/4: {"round": 2, "order": "BAAB", "start_order": "baseline-first", "decode_b8": 1.040484258247495, "decode_b1": 0.9616332252203048, "prefill_512": 0.9717280738810181, "perf_index": 0.9906720447874827}
+[gate] pass 2 (candidate-first): rounds 3-4
+[gate] pass 2 burn-in done
+[gate] round 3/4: {"round": 3, "order": "ABBA", "start_order": "candidate-first", "decode_b8": 0.9733782193341515, "decode_b1": 0.9464151960716689, "prefill_512": 0.9923713708527714, "perf_index": 0.9705379426692413}
+[gate] round 4/4: {"round": 4, "order": "BAAB", "start_order": "candidate-first", "decode_b8": 0.9729603111023316, "decode_b1": 1.0053727437180666, "prefill_512": 1.0043428239775483, "perf_index": 0.994110675558483}
+acc-01: exact
+acc-02: exact
+acc-03: exact
+acc-04: exact
+acc-05: exact
+acc-06: exact
+acc-07: exact
+acc-08: exact
+acc-09: exact
+acc-10: exact
+acc-11: exact
+acc-12: exact
+PASS: exact=12/12, token_agreement=1.0000, invalid=0 -> benchmarks/results/gates/114004/accuracy.json
+{
+  "perf_index": 0.9920686714359063,
+  "passed": false,
+  "failure_reasons": [
+    "candidate_worktree_dirty",
+    "perf_index=0.992<1.03",
+    "rounds_not_consistent:1.011,0.991,0.971,0.994"
+  ]
+}
+EXIT=1

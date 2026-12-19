@@ -1,0 +1,106 @@
+{
+ "id": "053123-y6",
+ "lane": "y6-methodology",
+ "verdict": "proposable",
+ "hypothesis": "The b8_basis gap is a CITATION-RESOLUTION defect, not a numeric one. Of the 782 (artifact, cited-row) claims the archive makes in b8_basis, A113 reads 503 and silently ignores 279 (35.7%) because A113_BASIS has no 'cycle NNNNNN' form. In those 279, 271 point at ledger/025001.json, whose metrics is null, while quoting 78.76, which is v011's frozen decode_b8 candidate 78.7643590802359 (|delta| = 0.0044 <= the 0.0051 two-decimal half-unit). So the number is right and the pointer is wrong: a numeric arm would report 279 'quotes a number the row does not hold' findings of which 8 are provably false (the prose names metrics.decode_b8.baseline.primary_tok_s and the quoted 78.56844743754657 equals 170725's baseline cell to all 16 digits; the 2.84% is the candidate/baseline gap of that row, not a drift). The sound minimal change is to widen the citation regex and add one 'cited row must hold the cell it explains' ERROR arm, grandfathered by a committed baseline file, with zero numeric comparison.",
+ "single_variable": "The set of b8_basis citations scripts/check_evidence.py resolves (A113_BASIS at :11584 widened to the 'cycle NNNNNN' form already used 279 times, plus one new ERROR arm that requires the cited row to hold a metrics.decode_b8 cell). Golden data, thresholds, the estimator (per-round geomean vs pooled median) and the gate wiring are all untouched.",
+ "files": [
+  "scripts/check_evidence.py",
+  "scripts/evidence_baseline.json"
+ ],
+ "expected_effect": "basis-citations counter moves 503 -> 782 (+55.5%); the new arm opens 272 ERROR rows on today's archive (271 x ledger/025001.json + 1 x ledger/181004.json, the latter citing itself), all of one identical shape (same cited row, same null cell), and 0 numeric findings; 29 headline-vs-candidate mismatches are proven benign prose (28 equal the cited row's baseline cell exactly, 1 is 211001's errata sentence quoting 172002's candidate 79.2357 and baseline 71.2455 correctly) so they must not be graded. Net gate delta after grandfathering = 0 new errors, 0 WARNs removed, 0 thresholds moved. The measured false-positive rate of the previously-planned arm is 8/279 = 2.9% (9/301 = 3.0% over the full pair set).",
+ "risk": "LOW",
+ "test_plan": "1) Red-first fixture in /tmp: copy a gate dir, point its no_gate.json b8_basis at a fabricated ledger/<six-digit>.json whose 'metrics' is null, assert the new arm fires exactly once with path = the no_gate.json; then add the pair to a /tmp baseline copy and assert ERRORS goes 1 -> 0 and the report line reads '1 baselined'. 2) Assert A113's counter is 782 on the real archive (was 503) and stays '0 missing' (all 279 extra ids resolve to existing rows, so widening the regex alone adds no finding - the new arm is what has teeth). 3) Pin the 8 x 170725 and 1 x 211001 cases as negative fixtures: the arm must read the side the sentence names, so both stay green. 4) Run the whole archive before and after: expect 'ERRORS: 0 (0 baselined, 0 new)' both times once the 272 entries are in scripts/evidence_baseline.json, and WARNINGS unchanged at 560 (whole-archive run measured today). 5) Freeze-guard test: with frozen_at set to an ISO instant, adding '<new HHMMSS>:<check>' must produce a Z1 finding - it does not today (see evidence), so the guard must be re-based on the gate dir's own recorded timestamp before the baseline is allowed to carry the 272 entries.",
+ "ceiling_estimate": "Measurement-only lane: 0 genuinely wrong numbers exist today, so the arm's immediate yield is 0 corrections and the ceiling is preventive - 272 grandfathered ERROR rows plus a 279-claim blind spot removed (35.7% of b8_basis provenance becomes readable). It cannot move perf_index, any ratio, the A/A band (mean 1.0080, sd 1.75pp) or any gate outcome, because it reads no timed number and edits no golden data.",
+ "measurements": [
+  {
+   "what": "gate artifacts carrying b8_basis",
+   "value": "1137",
+   "how": "walk benchmarks/results/gates/*/no_gate.json and count non-empty b8_basis strings"
+  },
+  {
+   "what": "b8_basis citation pairs, wide form (ledger/ | row | cycle)",
+   "value": "782",
+   "how": "re.findall(r'(?:ledger/|row\\s+|cycle\\s+)(\\d{6})', basis), distinct per artifact"
+  },
+  {
+   "what": "citation pairs A113 reads today / misses",
+   "value": "503 read, 279 missed (35.7%)",
+   "how": "same walk with A113_BASIS (:11584) vs the wide regex; whole-archive run prints 'basis-citations: 503 ... 0 missing'"
+  },
+  {
+   "what": "the 279 missed pairs",
+   "value": "271 x ledger/025001.json + 8 x ledger/170725.json",
+   "how": "Counter over the missed set; matches the queued round's 279 exactly"
+  },
+  {
+   "what": "row 025001 metrics",
+   "value": "null (row exists, created_at 2026-12-08T02:51:34+0800)",
+   "how": "json.load(benchmarks/ledger/025001.json)['metrics'] is None"
+  },
+  {
+   "what": "is the 271-row number right",
+   "value": "yes, |78.76 - 78.7643590802359| = 0.0044 <= 0.0051",
+   "how": "compare the quoted value to v011 manifest cases.decode_b8.candidate and to ledger/033005.json candidate (identical), against A121_TOL (:11821)"
+  },
+  {
+   "what": "the 8 x 170725 findings are false positives",
+   "value": "8/279 = 2.9%; quoted 78.56844743754657 == 170725's baseline cell exactly (candidate = 80.79972328143035)",
+   "how": "read the 8 b8_basis strings: each says 'decode_b8 baseline side ... metrics.decode_b8.baseline.primary_tok_s = 78.56844743754657'; the 2.84% is (cand-base)/base of that row"
+  },
+  {
+   "what": "full-predicate error count if a naive candidate-side arm shipped",
+   "value": "301 = 272 'cited row holds no metrics' + 29 'headline != cited candidate'",
+   "how": "all 782 pairs resolved against ledger; of the 29, 28 equal the baseline cell exactly and 1 is 211001 quoting its own new 78.7567 beside 172002's 79.2357/71.2455"
+  },
+  {
+   "what": "current whole-archive state",
+   "value": "ERRORS: 0 (0 baselined, 0 new); WARNINGS: 560; RESULT: PASS",
+   "how": "python3 scripts/check_evidence.py (no args), today"
+  },
+  {
+   "what": "evidence_baseline.json as shipped",
+   "value": "523 B, frozen_at = null, known = []",
+   "how": "read scripts/evidence_baseline.json:3-4"
+  },
+  {
+   "what": "baseline freeze guard does not see an HHMMSS entry",
+   "value": "PASS, 0 errors, 0 Z1 findings for '053123:A113-basis-citation' with frozen_at 2026-12-01T00:00:00+0800",
+   "how": "/tmp/bl_hh2.json + python3 scripts/check_evidence.py benchmarks/results/gates/053001 --baseline /tmp/bl_hh2.json -> 'ERRORS: 0 (0 baselined, 0 new); RESULT: PASS'"
+  },
+  {
+   "what": "the guard does see an ISO-shaped entry, and truncates its cycle label",
+   "value": "'2027-01-01T00:A113-basis-citation' -> 1 ERROR Z1-baseline-freeze",
+   "how": "/tmp/bl_iso.json + same command; the printed cycle is '2027-01-01T00' because k.split(':',1)[0] cuts at the timestamp colon"
+  },
+  {
+   "what": "6-digit id uniqueness (is a <cycle>:<check> key safe)",
+   "value": "0 of 1296 ledger run_ids share a date; 145 ids have >1 gate dir and all are -rN rerun suffixes",
+   "how": "group ledger run_id by created_at date; tally gate dir names against ^\\d{6}(-r\\d+)?$"
+  }
+ ],
+ "evidence": [
+  "scripts/check_evidence.py:11584",
+  "scripts/check_evidence.py:28840",
+  "scripts/check_evidence.py:28879",
+  "scripts/check_evidence.py:28882",
+  "scripts/check_evidence.py:28883",
+  "scripts/check_evidence.py:32666",
+  "scripts/check_evidence.py:30913",
+  "scripts/check_evidence.py:30930",
+  "scripts/check_evidence.py:31838",
+  "scripts/check_evidence.py:31839",
+  "scripts/check_evidence.py:31843",
+  "scripts/check_evidence.py:33261",
+  "scripts/check_evidence.py:11821",
+  "scripts/check_evidence.py:11824",
+  "scripts/check_evidence.py:11840",
+  "scripts/check_evidence.py:11933",
+  "scripts/evidence_baseline.json:2",
+  "scripts/evidence_baseline.json:3",
+  "scripts/evidence_baseline.json:4",
+  "benchmarks/ledger/025001.json:28",
+  "benchmarks/results/versions/v011/manifest.json:25"
+ ],
+ "transcribed": false
+}

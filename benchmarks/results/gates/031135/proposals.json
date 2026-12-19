@@ -1,0 +1,90 @@
+[
+ {
+  "id": "031135-p1",
+  "agent": "r1-031135",
+  "lane": "scheduling/batching/queueing/step-assembly",
+  "claim": "Every scheduling/batching/queueing lever left in mini_vllm/ is bounded by the lane's own measured host cost at gate geometry, and that cost is already below the gate's noise floor: at b1 the whole lane is 0.0465 ms of a 94.88 ms step and at b8 it is 0.0733 ms of a 134.14 ms step (schedule 0.011/0.0176 ms, postprocess 0.0124/0.026 ms, prepare_block_tables 0.0231/0.0297 ms). Deleting 100% of it re-derives index 1.00039. The lane is empty.",
+  "variable": "Reuse the previous step's decode plan: skip the per-step rebuild of the decode sequence list, block_tables tensor and is_prefill flags in Scheduler._schedule_decode / LLMEngine.step when the running set and every block table are unchanged since the last step (invalidate on preempt, finish, abort or admission).",
+  "measured": false,
+  "verdict": "refuted",
+  "perf_index_max": 1.0055,
+  "below_bar": true
+ },
+ {
+  "id": "031135-p2",
+  "agent": "r2-031135",
+  "lane": "attention/kv-cache",
+  "claim": "No single-variable edit inside mini_vllm/ can move decode_b8 or decode_b1 by >=3%. After the shipped dense-mirror zero-copy read the b8 attention residual is 7.98 ms/step, of which SDPA is 5.11 ms (real KV bytes + matmul) and view/glue <=1.32 ms. The only repo change still articulating that glue is a head-major mirror (attention.py:353-358 hands SDPA a strided [B,H,L,D]) and it is capped at 16.1 us/layer = 0.451 ms/step = index 1.001489, 7x inside the measured decode_b8 out_tok_s cv (1.17%). GQA is only 2:1, so no head-panel/GQA-expansion lever survives; with 8x128 equal prompts the mask/prefix branches at attention.py:323-330 and :361 already take the no-mask path. Lane closed.",
+  "variable": "none proposed. Strongest surviving single variable: make the dense KV mirror head-major (model_runner.py:340-354 allocate (2, layers, kv_heads, rows, stride, head_dim), read K/V per head at attention.py:352-359) so SDPA gets contiguous [B,H,L,D]. Priced 0.451 ms/step on decode_b8, b1 and prefill unchanged.",
+  "measured": false,
+  "verdict": "refuted",
+  "perf_index_max": 1.001489,
+  "below_bar": true
+ },
+ {
+  "id": "031135-p3",
+  "agent": "r3-031135",
+  "lane": "linear/prefill/fusion",
+  "claim": "The decode linear path is at the top of its kernel-efficiency platform (body linear 129.6 GFLOP/s = 93% and LM head 145 GFLOP/s = 104% of the 139.2 GFLOP/s M=8 sgemm ceiling, docs/CLOSED_DOORS.md:26), prefill's 66.5% aten::mm already runs within 3.0-3.5% of bare torch.mm, qkv/gate_up are fused and the LM head already slices to last-token rows (embed_head.py:66-72). No single-variable change can move any of the three cases by 3%.",
+  "variable": "In-place SwiGLU (SiluAndMul writing silu(gate)*up back into the fused gate_up_proj output buffer instead of allocating two [T,I] temporaries, activation.py:18-19) is the last named single variable; reported as no-go: b8 Silu is 1.97 ms of 101.3 ms (1.9%), prefill Silu is inside the 77.7 ms non-GEMM census that must be entirely deleted to reach only 1.0314.",
+  "measured": false,
+  "verdict": "refuted",
+  "perf_index_max": 1.019,
+  "below_bar": true
+ },
+ {
+  "id": "031135-p4",
+  "agent": "r4-031135",
+  "lane": "memory/residency",
+  "claim": "The lane is empty at the current tree state: decode-step allocation is 63.19 MiB/step of ATen kernel-internal transients with zero explicit Python-side allocations, and the lane's delete-everything bound (all allocation and copy free) is index 1.0201 (<1.03), of which the part this lane can actually move is 1.00000006.",
+  "variable": "none - no gate-eligible single variable exists.",
+  "measured": false,
+  "verdict": "refuted",
+  "perf_index_max": 1.0201,
+  "below_bar": true
+ },
+ {
+  "id": "031135-p5",
+  "agent": "r5-031135",
+  "lane": "sampling/detokenizer/stopping",
+  "claim": "The lane is empty. Re-auditing every timing-bearing site on the sampler path against the landed guards (sampler.py:144 .float(), :156-164 ban index_put, :166 greedy all() short-circuit, :51 repetition-penalty identity all(), model_runner.py:597-600 the four _to_device row builds) leaves no removable block that is not itself a pinned contract, so the maximum defensible gain is the whole lane residue, already recorded at index 1.00032. The request-contract surface this lane owns (stop/stop_token_ids validation, n-candidate seeds, prompt normalisation, detokenizer finalize/stream trimming) has no defect an existing test pins: git status empty, and none of the 44 lane test files carry an xfail/skip.",
+  "variable": "none. Only two surviving micro-sites, each under 8 us/step and contract-bearing: sampler.py:51 (repetition-penalty identity all(), which makes penalty<1 a boost rather than a silent no-op) and sampler.py:166 (greedy all() short-circuit, which keeps greedy rows off softmax/multinomial and makes top_k/top_p ignored at temperature 0).",
+  "measured": false,
+  "verdict": "refuted",
+  "perf_index_max": 1.00032,
+  "below_bar": true
+ },
+ {
+  "id": "031135-p6",
+  "agent": "r6-031135",
+  "lane": "bench-methodology/ledger",
+  "claim": "scripts/run_gate.py:135 declares --keep-servers (action=store_true, help 'debug: leave server logs open'), but no line in the tree reads args.keep_servers. The teardown closed every BenchServer unconditionally after each measured pass (:705-706 before this round), so the one documented escape hatch for keeping gate server stderr alive was a parsed-but-dead flag: a timed-out or failed gate discarded the only server-side log, and both the flag's help string and docs/CYCLE_RUNBOOK.md:4785 advertised a behaviour the code never performed. A static probe over all 20 run_gate add_argument flags (regex add_argument(\"--x\") vs args.x) reports exactly one flag with zero reads: keep-servers.",
+  "variable": "the per-pass teardown in run_gate.main() (the 'for server in servers.values(): server.close()' loop) is routed through a new close_servers(servers, keep) helper called with args.keep_servers; no other line, threshold or recorded field changes.",
+  "measured": false,
+  "verdict": "approved",
+  "perf_index_max": 1.0,
+  "below_bar": true
+ },
+ {
+  "id": "031135-p7",
+  "agent": "r7-031135",
+  "lane": "correctness/audit-integrity",
+  "claim": "A40 (check_version_readme) is the only ERROR arm that re-derives a frozen bundle's README, but when README.md exists and cannot be opened (except OSError) it only does vreadme_counts[3] += 1; continue with no add() - scripts/check_evidence.py:5186-5190. RESULT/PASS and the exit code are decided exclusively by findings (:33249-33250), so an unreadable README silently yields PASS. The same-branch no-header path (:5191-5196) is also counts-only. This is the A43 class: an unreadable witness is counted, not reported, and no other arm covers it - README.md is a declared bundle artifact (:143-144), A13's inventory compares the name set only (:1481-1495, so a directory named README.md satisfies it), and the sibling README arms skip silently too (:27164-27168 A218, :27445-27449 A215).",
+  "variable": "whether the A40 README-open failure path emits a finding (add ERROR A40-version-readme-unreadable) or only bumps vreadme_counts[3]; everything else in check_version_readme unchanged.",
+  "measured": false,
+  "verdict": "deferred",
+  "perf_index_max": 1.0,
+  "below_bar": true
+ },
+ {
+  "id": "031135-p8",
+  "agent": "r8-031135",
+  "lane": "release/docs",
+  "claim": "docs/CLOSED_DOORS.md:10 (row #1, ceiling cell) still advertises '删除上限 1.052（gather+store 18.17 ms 全删，不可实现）' while the same file already voids 1.052 at :364 (CD1-E1: '旧读数（1.0280、1.052、1.083…）一律保留为历史，只标作废') and the newest measurement refutes the 18.17 ms numerator: gates/013815/no_gate.json:131 records the absolute ceiling as 1.006032 and :77 records that the 5.33 ms 'paged scatter' is a profiler attribution (117 us/op vs ~18 us/op in situ; real b8 scatter 1.012-1.070 ms, whole store+mirror 1.811 ms). So :10 both contradicts :364 in-tree and quotes a refuted component.",
+  "variable": "Replace the clause '删除上限 1.052（gather+store 18.17 ms 全删，不可实现）' inside the ceiling cell of docs/CLOSED_DOORS.md:10 with the same literal 1.052 marked 作废 plus its frozen provenance and the measured absolute ceiling 1.006032 - no row inserted, no line added or removed, no change to :12/:390/:391, no heading touched.",
+  "measured": false,
+  "verdict": "deferred",
+  "perf_index_max": 1.0,
+  "below_bar": true
+ }
+]

@@ -1,0 +1,49 @@
+{
+  "schema_version": 1,
+  "run_id": "041205",
+  "created_at": "2026-12-01T05:02:22+0800",
+  "branch": "bench-dev-improved-041205-agent1",
+  "proposal_id": "verification-041205",
+  "agent": "agent1",
+  "tl_approval": "APPROVED:verification-041205",
+  "tl_signoff": "TL independently reproduced the bite, both no-false-refusal controls, the negative control and the byte-identical real-tree checker output; approved exactly 1 of 8 proposals and held the other 7.",
+  "decision": "rejected",
+  "reason": "E4 fail-open closed in the evidence validator: a record that claims a pass while pytest.json / test_suite reports failed>0 is now refused (0 errors/PASS exit 0 before, 2 errors/FAIL exit 1 after), with no false refusal for a rejected record or a clean green one, and byte-identical real-tree output (md5 c7b53d93...) proving zero retro-fail. no_gate cycle: no timing was burned, so perf_index is 1.0 by construction and B8 is carried at the accepted v008 level.",
+  "notes": "705 -> 713 passed (tests/test_check_evidence.py 47 -> 55), negative control 5 failed / 50 passed. One variable, threshold-free, no gate semantics, no mini_vllm/ edit, timed path untouched (diff vs c0c5bdd over mini_vllm/ benchmarks/bench_gate.py benchmarks/check_accuracy.py benchmarks/golden/ is empty).",
+  "kind": "no_gate",
+  "config": null,
+  "provenance": null,
+  "rounds": null,
+  "model": {
+    "path": null,
+    "sha256": null
+  },
+  "gate_artifact": "benchmarks/results/gates/041205/no_gate.json",
+  "perf_index": 1.0,
+  "candidate": null,
+  "baseline": null,
+  "metrics": null,
+  "accuracy": {
+    "passed": null,
+    "exact": null,
+    "total": null,
+    "token_agreement": null,
+    "mode": null,
+    "git_commit": null,
+    "model_sha256": null,
+    "golden_sha256": null,
+    "invalid_token_ids": null
+  },
+  "failure_reasons": [],
+  "gates": {
+    "G0_scope": true,
+    "G1_tests": null,
+    "G2_accuracy": false,
+    "G3_performance": false,
+    "G4_reproducibility": null,
+    "G5_review": false,
+    "G6_merge": false
+  },
+  "main_touched": false,
+  "gate_duration_s": null
+}

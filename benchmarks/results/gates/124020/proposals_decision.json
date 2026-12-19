@@ -1,0 +1,45 @@
+{
+ "approved_proposal": "124020-doc-cli-flags",
+ "b8_basis": "not re-measured. 78.76 is v011's decode_b8 candidate (row 033005); this cycle changed only scripts/check_evidence.py, its test file and README.md, so no engine, gate or golden file moved.",
+ "b8_tok_s": 78.76,
+ "base_sha": "07eceb59",
+ "branch": "bench-dev-improved-124020-agent1",
+ "changed_files": [
+  "scripts/check_evidence.py",
+  "tests/test_check_evidence_doc_cli_flags.py",
+  "README.md",
+  "benchmarks/results/gates/124020/no_gate.json",
+  "benchmarks/results/gates/124020/proposals_decision.json",
+  "benchmarks/results/gates/124020/pytest.json",
+  ".orchestrator/proposals/124020/",
+  "benchmarks/ledger/124020.json"
+ ],
+ "cycle": "124020",
+ "decision": "rejected",
+ "failure_reasons": [],
+ "kind": "no_gate",
+ "main_touched": false,
+ "note": "README.md and the pages under docs/ show the commands a cycle runs, but nothing resolved a quoted flag against the parser it describes; a renamed flag would leave the manual instructing a command that exits on an unknown argument. 44 page lines read, 79 claims resolved, 0 unknown.",
+ "one_variable": "one variable: a documented command line must quote flags its parser accepts. A198 reads README.md and each docs/*.md line that cites scripts/<name>.py, requires the script to exist and every --flag on that line to be one of its add_argument options. A page that cites no script is not a claim. No threshold, no golden byte and no measurement path changed.",
+ "passed": false,
+ "perf_index": 1.0,
+ "proposals": {
+  "approved": "124020-doc-cli-flags",
+  "filed": [
+   "124020-doc-cli-flags"
+  ],
+  "record": "benchmarks/results/gates/124020/proposals_decision.json"
+ },
+ "reason": "one variable: a documented command line must quote flags its parser accepts. A198 reads README.md and each docs/*.md line that cites scripts/<name>.py, requires the script to exist and every --flag on that line to be one of its add_argument options. A page that cites no script is not a claim. No threshold, no golden byte and no measurement path changed.",
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/124020/pytest.json",
+  "baseline": 2925,
+  "delta": 12,
+  "failed": 0,
+  "note": "12 new tests for A198 (a documented command line must quote flags its parser accepts); the rest of the archive is unchanged.",
+  "passed": 2937,
+  "raw": "2937 passed, 1 warning"
+ },
+ "timed_path_proof": "The cycle changed only scripts/check_evidence.py, tests/test_check_evidence_doc_cli_flags.py and README.md; no file under mini_vllm/, benchmarks/golden/, benchmarks/bench_gate.py or scripts/run_gate.py was touched and run_gate was never started.",
+ "timed_path_untouched": true
+}

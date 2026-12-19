@@ -1,0 +1,9 @@
+{
+  "summary": "1295 passed, 1 warning in 48.75s",
+  "total": 1295,
+  "passed": 1295,
+  "failed": 0,
+  "warnings": 1,
+  "note": "Full suite green on branch bench-dev-improved-124004-agent1 with the ledger row and regenerated derived artifacts in place. No test file, threshold, golden case or measurement rule touched this cycle.",
+  "command": "python -m pytest -q"
+}

@@ -1,0 +1,93 @@
+{
+ "cycle": "095007",
+ "kind": "no_gate",
+ "branch": "bench-dev-improved-095007-agent1",
+ "base_sha": "1b0f815",
+ "approved_proposal": "verification",
+ "decision": "rejected",
+ "passed": false,
+ "perf_index": 1.0,
+ "b8_tok_s": 83.31,
+ "b8_basis": "unchanged; not re-measured——本轮零候选代码、零新测量（只读档案：11 个已接受版本的树是否还在、同一补丁重抽 12 次的判决分布）。",
+ "one_variable": "none built。本轮问的是『已接受的判决能不能复现』：把 scoped prefill widen 的 12 次重抽排在一起，看 bind 的是什么。",
+ "decision_reproducibility": {
+  "path": "benchmarks/results/gates/095007/same_tree_draws.json",
+  "doc": "docs/PROPOSAL_DECISION_REPRODUCIBILITY.md",
+  "family": "scoped prefill widen (patch set b454f53+80d7a17)",
+  "draws": 12,
+  "perf_index_range": [
+   1.0507,
+   1.1659
+  ],
+  "verdicts": {
+   "accepted": 2,
+   "rejected": 9,
+   "inconclusive": 1
+  },
+  "bar_failures": 0,
+  "binding_criterion": {
+   "ttft_cv_or_tok_s_cv": 9,
+   "per_case_point_floor_only": 1,
+   "rounds_not_consistent": 1,
+   "note": "003246 零 CV 触顶，仅 decode_b8_regressed:0.975 一条；011837 唯一理由 decode_b8.baseline.ttft_cv=0.082，台账原文已写 'a metric not scored for that case'"
+  },
+  "baseline_arm_cv_rejections": [
+   "011837",
+   "030001",
+   "001005",
+   "021313",
+   "031012"
+  ],
+  "tree_identity_negative_result": {
+   "gate_candidate_trees": 53,
+   "distinct_trees": 53,
+   "trees_measured_more_than_once": 0,
+   "trees_with_verdict_flip": 0,
+   "note": "53 个真跑过门禁的候选分支，53 个互不相同的 tree oid，0 组重复——档案里没有两次门禁测 bit-identical 的树；所谓『同一补丁』只能是补丁内容级（git cherry/patch-id），本文不宣称对象级同树"
+  },
+  "ver_chain_audit": {
+   "n_versions": 11,
+   "latest": "v011",
+   "n_with_code": 11,
+   "n_instrumentation_only": 0,
+   "n_patch_gone": 0,
+   "n_patch_present": 11
+  },
+  "conclusions": [
+   "12 次重抽全部清过 perf_index>=1.03（最低 1.0507），bar 从未 bind；bind 的是 CV 上限与 per-case 点估计地板",
+   "12 次里 2 accepted / 9 rejected / 1 inconclusive，同一补丁的 accept 率 2/12",
+   "5 次否决由基线臂 CV 参与（011837 是唯一理由），候选代码不可能影响基线臂排队抖动",
+   "003246 零 CV 触顶，仅 decode_b8_regressed:0.975 单独判死，而同一批样本的池化 CV 可达 0.10",
+   "对象级同树不存在（0/53），所以 E/H 那类『调 bar/调轮数』的争论不是本问题的解法",
+   "11/11 已接受版本携带的代码都仍在 HEAD（chain_audit），判决链没有丢失施工"
+  ]
+ },
+ "changed_files": [
+  "docs/PROPOSAL_DECISION_REPRODUCIBILITY.md",
+  "benchmarks/results/gates/095007/same_tree_draws.py",
+  "benchmarks/results/gates/095007/same_tree_draws.json",
+  "benchmarks/results/gates/095007/chain_audit.py",
+  "benchmarks/results/gates/095007/chain_audit.json",
+  "benchmarks/results/gates/095007/no_gate.json",
+  "benchmarks/results/gates/095007/pytest.json",
+  "benchmarks/ledger/095007.json"
+ ],
+ "timed_path_untouched": true,
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/095007/pytest.json",
+  "baseline": 1295
+ },
+ "timed_path_proof": [
+  "git diff --stat 1b0f815 -- mini_vllm/ benchmarks/bench_gate.py scripts/run_gate.py 无输出",
+  "benchmarks/results/gates/095007/ 里没有 comparison*.json，本轮未启动 run_gate",
+  "阈值/脚本默认值/ledger schema 未改；分析脚本只读 benchmarks/ledger/*.json 与 git for-each-ref",
+  "新提案是 DRAFT，未改 CYCLE_RUNBOOK.md、未改任何判定"
+ ],
+ "reason": "094005 拆开了 CV 触顶的字段级来源，但没回答一个更基本的问题：判决本身能否复现。本轮把台账里 scoped prefill widen 的 12 次重抽排在一起：perf_index 1.0507–1.1659，12 次全部清过 1.03，判决却是 2 accepted / 9 rejected / 1 inconclusive，且没有一次否决写的是 bar 没过——全部是 ttft_cv/primary_tok_s_cv 触顶或候选不针对的 case 上的点估计地板；011837 的唯一理由是 decode_b8.baseline.ttft_cv=0.082，台账原文自己写着 'a metric not scored for that case'，而候选无法影响基线臂的排队抖动；003246 零 CV 触顶，仅 decode_b8_regressed:0.975 一条就判死，同批样本的池化 CV 可到 0.10。为防过度声称，我做了对象级对照：53 个真跑过门禁的候选分支按 tree oid 分组，53 个互不相同、0 组重复，所以『同一补丁』只能是补丁内容级（git cherry/patch-id），本文件不宣称 bit-identical 重抽——这个反面结果已写进提案 §1.1。另跑 chain_audit：11/11 已接受版本携带的代码都仍在 HEAD，gone_from_HEAD=0。据此写 DRAFT：A 基线臂 CV 触顶不得否决候选（记 inconclusive:baseline_dispersion 并重抽一次）、B per-case 地板要带可判性门、C 台账记同补丁重抽的 accept 率作为仪器指标；三条都不改 perf_index 定义、不改 1.03、不改 --max-cv 0.08。未合并、无新版本（v011）。",
+ "correctness_evidence": {
+  "bite": "前几轮把 CV 触顶当成『抽样的废品率』，默认所有被否决的候选都是因为不够快或确实有回归。实际上同一个能过 bar 的补丁被反复测了 12 次，判决翻了 12 次，而台账理由从没写过『bar 没过』——我看错了问题所在。",
+  "before_after": "before: '门禁 30% 抽样被 CV 上限判死，这是负载体检的问题，靠准入/re-draw 缓解。' after: '同一补丁 12 次重抽全部清过 bar（1.0507–1.1659），判决却是 2/12 accepted；bind 的是基线臂 CV 与 per-case 点估计地板，不是 bar。而对象级同树在档案里不存在（0/53），所以调 bar/调轮数不是解法；要么改判据定义，要么承认仪器不可复现。'"
+ },
+ "next_variable": "若人类批 A/B/C：下一轮把 A 记进 CYCLE_RUNBOOK 引用段并在下次真实门禁验证理由文本。若仍无裁决：下一轮量化『同补丁重抽』的成本（12 次重抽各耗多少分钟门禁时间、换到几次落地），把一个 prefill 真收益的补丁从 1.2484 判到不落地这件事折算成机器小时；或按 BRANCH_TRIAGE 的 fixes 车道给 19 个 correctness 分支排一个只跑 pytest 的批次。",
+ "extra": "只读轮；无 --no-ff 合并；无新版本；两个分析脚本可复跑（same_tree_draws ~0.1 s，chain_audit ~1 s）。"
+}

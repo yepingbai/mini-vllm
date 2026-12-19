@@ -1,0 +1,66 @@
+[
+  {
+    "agent": "agent1",
+    "claim": "mini_vllm/engine/model_runner.py（812 行）契约二十五条（只读探针：不载权重，object.__new__ 造 runner + 真实 Sequence + 记录调用的桩模型，72 个观测点）：（1）mix_seed_with_step 在 step 0 恒等，2000 个 seed 在固定步下仍互不相同，掩码 2^63-1 保证非负；（2）wide_prefill_applies = 长度≥256 且整批 positions 严格 +1：arange(300)/arange(256) 真，arange(255)/单元素/有洞/两个短 prompt 拼批 假；（3）续跑 chunk arange(300,600) 为真，100 token 的 arange(300,400) 因长度下限为假；（4）全长 70 token 的 prefill：cu_seqlens [0,70]、block_tables None、70 个槽位跨 160..191/288..319/384..389；（5）cached=40、scheduled=32 的续跑：positions 40..71、槽位 296..319 + 384..391、block_tables [[5,9,12]]；（6）纯 prefill 不建 block_tables（cu_seqlens_k == cu_seqlens_q），有前缀才建；（7）warmup 的空 block_table 只贡献 0 个槽位；（8）decode：slot = last_block*32 + last_block_num_tokens-1（389/421），context_lens [70,38]，block_tables 右补 -1；（9）贪心行 top_k=-1、top_p=1.0，调用方设置被覆盖；（10）重复惩罚 0.9 与 1.5 都要历史张量，全 1.0 时 token_ids/cu_seqlens 为 None；（11）全未设 seed → None；混批 [11,-1]；step 3 的派生值等于 mix_seed_with_step(11,3)；（12）min_tokens 窗口前移：完成 0 个禁 eos+stop，完成 2 个（min_tokens=3）窗口关闭；（13）ignore_eos 时只禁 stop；-1/999999 被过滤而非钳位；整表禁满则放弃（不造全 -inf 行）；（14）CPU KV 定容：1024 块（ceil(2048/32)*16），块字节 262144，形状 (2,2,1024,32,8,64)；（15）预算受限时 244 块、63963136 B ≤ 预算 64000000；预算放大 100 倍仍 1024（最坏批优先）；（16）显式 64 块跳过自动定容；显式 10 块 < 64 → RuntimeError 点名 needs at least 64 blocks；（17）不足一块 → RuntimeError not enough memory for a single KV-cache block，配置块数留 0；（18）层绑定：layers[0].k_cache 与 kv_cache[0,0] 同 data_ptr，layers[1] 偏移 67108864 B；（19）镜像分配四道闸门：有图 / MB=0 / 行数<2 均不分配；MAXLEN=100000 先钳到 max_model_len=512 → stride 512、rows 16；默认 stride 160；（20）plan_kv_mirror 全有或全无：batch=1、参差批、3 行>2 row、end>stride 均返回 None 而不做部分写；（21）等长两行 decode 得 (row,start,end)=(0,31,32)/(1,31,32)；有 32 token 前缀的 prefill 得 (0,32,40)、mirror_index 32..39；（22）镜像重建行与 _gather_cached 逐元素相等；行回收用「不在本步批内」+LRU，finished 行下次 plan 释放；（23）线程对：配置 1 时 prefill 前向内 24、窄批 16、返回后恢复 1；已配置 64 时不动；（24）decode 路径：eager 直接 forward+compute_logits；非 eager bs=3 重放 bs=4 的图，slot_mapping 先整体置 -1、context_lens 清零、block_tables 余行清零；bs=513 绕过图；（25）捕获阶梯 1,2,4,8 再每 16 递到 min(max_num_seqs,512)：16 → 5 张图，3000 → 36 张图共用一 pool。（26）本轮未改代码，纯文档记录。",
+    "measured": true,
+    "variable": "model_runner.py 的批几何/槽位算术、采样三件套的短路、CPU 侧 KV 定容与两种拒绝、稠密镜像的分配闸门与计划失败模式、执行层三条路径与图捕获阶梯（文档记录，无 perf 变量）",
+    "verdict": "approved",
+    "id": "model-runner-batch-geometry-kv-sizing-mirror-capture"
+  },
+  {
+    "agent": "w2",
+    "claim": "宽 prefill 池应该按批大小而不是按 positions 连续性判定",
+    "measured": false,
+    "variable": "宽度谓词",
+    "verdict": "refuted",
+    "id": "widen-by-batch-size-b1"
+  },
+  {
+    "agent": "w3",
+    "claim": "block_tables 每步都建更简单",
+    "measured": false,
+    "variable": "block_tables 出场条件",
+    "verdict": "refuted",
+    "id": "always-build-block-tables-b2"
+  },
+  {
+    "agent": "w4",
+    "claim": "块数不足时向上钳到最小可用值更友好",
+    "measured": false,
+    "variable": "KV 定容拒绝",
+    "verdict": "refuted",
+    "id": "clamp-kv-blocks-up-b3"
+  },
+  {
+    "agent": "w5",
+    "claim": "镜像计划失败时应尽量写能写的前缀行",
+    "measured": false,
+    "variable": "镜像全有或全无",
+    "verdict": "refuted",
+    "id": "mirror-partial-write-b4"
+  },
+  {
+    "agent": "w6",
+    "claim": "镜像行只按 finished 回收就够",
+    "measured": false,
+    "variable": "镜像行回收",
+    "verdict": "refuted",
+    "id": "mirror-drop-on-abort-b5"
+  },
+  {
+    "agent": "k7",
+    "claim": "图字典缺键时应静默回退 eager",
+    "measured": false,
+    "variable": "图路径选择",
+    "verdict": "refuted",
+    "id": "eager-fallback-missing-graph-k6"
+  },
+  {
+    "agent": "k8",
+    "claim": "贪心行应保留调用方的 top_k/top_p 设置",
+    "measured": false,
+    "variable": "采样归一",
+    "verdict": "refuted",
+    "id": "greedy-keeps-topk-k7"
+  }
+]

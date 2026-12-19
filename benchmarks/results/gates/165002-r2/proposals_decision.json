@@ -1,0 +1,27 @@
+{
+ "approved": {
+  "cycle": "165002-r2",
+  "id": "golden-corpus-12x16-token-footprint",
+  "note": "one-variable doc/audit round: golden 语料构成只读盘点"
+ },
+ "filed": [
+  "golden-corpus-12x16-token-footprint",
+  "golden-corpus-12x16-token-footprint-w2",
+  "golden-corpus-12x16-token-footprint-w3",
+  "golden-corpus-12x16-token-footprint-w4",
+  "golden-corpus-12x16-token-footprint-w5",
+  "golden-corpus-12x16-token-footprint-w6",
+  "golden-corpus-12x16-token-footprint-w7",
+  "golden-corpus-12x16-token-footprint-w8"
+ ],
+ "record": "benchmarks/results/gates/165002-r2/proposals.json",
+ "refuted": [
+  "golden-corpus-12x16-token-footprint-w2",
+  "golden-corpus-12x16-token-footprint-w3",
+  "golden-corpus-12x16-token-footprint-w4",
+  "golden-corpus-12x16-token-footprint-w5",
+  "golden-corpus-12x16-token-footprint-w6",
+  "golden-corpus-12x16-token-footprint-w7",
+  "golden-corpus-12x16-token-footprint-w8"
+ ]
+}

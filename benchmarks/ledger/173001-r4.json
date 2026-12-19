@@ -1,0 +1,74 @@
+{
+ "schema_version": 1,
+ "run_id": "173001-r4",
+ "created_at": "2026-12-19T17:30:44+0800",
+ "branch": "bench-dev-improved-173001-r4-agent1",
+ "proposal_id": "artifact-verdict-binding",
+ "agent": "agent1",
+ "tl_approval": "APPROVED:artifact-verdict-binding",
+ "tl_signoff": "APPROVED",
+ "decision": "rejected",
+ "reason": "tooling, zero tok/s. A gate artifact and the ledger row for the same run each carry a decision and no reader compared them; the round binds the two overlapping meanings (passed beside non-accepted, rejected beside accepted) and pins the 36 vocabulary-differing pairs instead of rewriting them.",
+ "notes": "Two records of one run, each with a verdict, and no arm ever put them side by side: the artifact arms read the receipt half of gates/<run>/*.json and the ledger arms read the row. The vocabularies differ -- the artifact says whether the gate passed, the row says how the cycle ended -- so equality is not the rule (36 pairs differ by design: 33 rejected/timeout, 3 rejected/inconclusive, because a timed-out cycle's gate did reject). The rule is the two overlapping meanings only: passed beside a non-accepted row, rejected beside an accepted row. 16 artifacts append a why-no-gate prose suffix to the verdict, so the head word is read and the suffix is left as the author's note rather than normalised away -- rewriting published evidence to fit a parser is what the append-only rule forbids. 14 artifacts carry no verdict and are not judged. Same close shape as the last nine rounds: artifact complete before the full-suite run (7.553.1), no gate.",
+ "kind": "no_gate",
+ "config": null,
+ "provenance": null,
+ "rounds": null,
+ "model": {
+  "path": null,
+  "sha256": null
+ },
+ "gate_artifact": "benchmarks/results/gates/173001-r4/no_gate.json",
+ "perf_index": 1.0,
+ "candidate": null,
+ "baseline": null,
+ "metrics": null,
+ "accuracy": {
+  "passed": null,
+  "exact": null,
+  "total": null,
+  "token_agreement": null,
+  "mode": null,
+  "git_commit": null,
+  "model_sha256": null,
+  "golden_sha256": null,
+  "invalid_token_ids": null
+ },
+ "failure_reasons": [
+  "no_perf_claim_tooling_round"
+ ],
+ "gates": {
+  "G0_scope": true,
+  "G1_tests": true,
+  "G2_accuracy": false,
+  "G3_performance": false,
+  "G4_reproducibility": null,
+  "G5_review": false,
+  "G6_merge": false
+ },
+ "main_touched": false,
+ "gate_duration_s": null,
+ "cycle": "173001-r4",
+ "base_sha": "27b06ad0",
+ "changed_files": [
+  "scripts/check_release_state.py",
+  "tests/test_check_release_state_artifact_verdict.py",
+  "benchmarks/ledger/173001-r4.json",
+  "benchmarks/results/gates/173001-r4/proposals.json",
+  "benchmarks/results/gates/173001-r4/proposals_decision.json",
+  "benchmarks/results/gates/173001-r4/no_gate.json",
+  "benchmarks/results/gates/173001-r4/pytest.json",
+  "docs/CYCLE_RUNBOOK.md"
+ ],
+ "timed_path_untouched": true,
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/173001-r4/pytest.json",
+  "command": "python -m pytest -q <45 files>",
+  "passed": 609,
+  "failed": 0,
+  "errors": 0,
+  "skipped": 0,
+  "baseline": 596
+ },
+ "one_variable": "the artifact decision is read against the ledger row's decision: 1300 artifacts bound in the two overlapping meanings (2 passed, 1298 rejected), 14 verdict-less and row-less artifacts untouched, 36 vocabulary-differing pairs pinned"
+}

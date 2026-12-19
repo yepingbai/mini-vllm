@@ -1,0 +1,15 @@
+{
+  "kind": "pytest",
+  "cycle": "120335",
+  "branch": "bench-dev-improved-120335-agent1",
+  "command": "python -m pytest -q",
+  "passed": 1028,
+  "failed": 0,
+  "errors": 0,
+  "skipped": 0,
+  "duration_s": 37.89,
+  "result": "1028 passed, 1 warning in 37.89s",
+  "baseline": 1028,
+  "new_tests": [],
+  "note": "Tree is byte-identical to prerelease 919b986: no construction was started this cycle (T+6 box expired while the eight lanes were still reporting), so this run is a purity check on the base, not on a diff. Same count as 115705's landed tree (1028)."
+}

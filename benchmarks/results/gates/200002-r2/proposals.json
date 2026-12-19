@@ -1,0 +1,66 @@
+[
+ {
+  "agent": "agent1",
+  "claim": "CLI 的 12 个引擎开关与 Config 默认值逐一相同，但 --seed 只是进程级流种子，按请求 seed 没有入口",
+  "id": "cli-surface-defaults-and-seed-domain",
+  "measured": "serve 19 个选项、generate 20 个；_engine_kwargs 12 键与 Config 的 12 个默认值处处相等；同 argv 连跑 3 次逐字相同（w123/2 token），同进程同 prompt 两次却是 [123,1] 与 [52,115,59,42,11]；--seed 7 等于进程内 Config seed=7；按请求 seed 的批不变性在 CLI 上无法表达",
+  "variable": "docs/CYCLE_RUNBOOK.md §7.149",
+  "verdict": "approved"
+ },
+ {
+  "agent": "agent2",
+  "claim": "CLI 默认值与库默认值一致，所以三个入口的默认输出相同",
+  "id": "cli-surface-defaults-and-seed-domain-w2",
+  "measured": "temperature 0.6 对 1.0、max_tokens 128 对 64 对 HTTP 的 256，默认输出本就不该相同",
+  "variable": "none",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "agent3",
+  "claim": "--seed 在 CLI 上等价于 SamplingParams.seed",
+  "id": "cli-surface-defaults-and-seed-domain-w3",
+  "measured": "实测 --seed 7 走的是 seed_everything 的全局流，按请求 seed 无选项；批组成会改变未播种结果",
+  "variable": "none",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "agent4",
+  "claim": "argparse 会校验数值范围并给出友好报错",
+  "id": "cli-surface-defaults-and-seed-domain-w4",
+  "measured": "7 个值级拒绝全部退出码 1 加原始 traceback，只有 argparse 自身的 4 类输入是退出码 2",
+  "variable": "none",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "agent5",
+  "claim": "generate 能设置所有 11 个 SamplingParams 字段",
+  "id": "cli-surface-defaults-and-seed-domain-w5",
+  "measured": "只设 6 个，min_tokens/seed/skip_special_tokens/stop/stop_token_ids 没有选项",
+  "variable": "none",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "agent6",
+  "claim": "--default-max-tokens 只是文档性开关，实际被 schema 默认值覆盖",
+  "id": "cli-surface-defaults-and-seed-domain-w6",
+  "measured": "不写 max_tokens 的请求 completion_tokens 正好等于 3，文本 w6 w80 w26 与贪心前三个 token 相同",
+  "variable": "none",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "agent7",
+  "claim": "--max-num-batched-tokens 会被原样传给引擎",
+  "id": "cli-surface-defaults-and-seed-domain-w7",
+  "measured": "传 8 配块大小 32 时 Config 里被钳成 32，参数被静默改写",
+  "variable": "none",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "agent8",
+  "claim": "CLI 的 --seed 与 SamplingParams.seed 有同一个取值范围",
+  "id": "cli-surface-defaults-and-seed-domain-w8",
+  "measured": "SamplingParams 上界是 2 的 63 次方减 1，torch 只收 0 到 2 的 32 次方减 1，三个越界值全部启动即失败",
+  "variable": "none",
+  "verdict": "refuted: folded into the approved w1 lane"
+ }
+]

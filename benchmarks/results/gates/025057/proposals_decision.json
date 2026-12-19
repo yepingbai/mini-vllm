@@ -1,0 +1,62 @@
+{
+ "cycle": "025057",
+ "lane_count": 8,
+ "filed": [
+  "025057-p1",
+  "025057-p2",
+  "025057-p3",
+  "025057-p4",
+  "025057-p5",
+  "025057-p6",
+  "025057-p7",
+  "025057-p8"
+ ],
+ "approved": {
+  "id": "025057-p7",
+  "approval": "APPROVED:025057-p7",
+  "what": "scripts/check_evidence.py:30454-30457 (A43 check_version_metrics_identity): the unknown-case / missing-column branch bumped csvid_counts[3] and `continue`d with no finding, and that cell is read only by the stdout summary line at :32483-32485 -- so a bundle whose metrics.csv names a case the arm does not know (or drops the label/unit/note column) dropped out of the audit while the run still printed PASS. The branch now appends the finding it always owed under the id it already owns (A43-metrics-identity-drift, severity ERROR), same counter cell, same control flow; the docstring at :30419-30425 states the A13 rule it was breaking. New tests/test_check_evidence_version_metrics_case_identity.py (4 cases). No other arm, id, severity, counter or output line changes.",
+  "why": "TL 逐条核对八条车道自报的 perf_index_max：p1 1.0055（主机面 0.619 ms 全删上界）、p2 1.04507（把整个 attention 三例全删的物理不可能上界，真实最佳候选 head-major 镜像 1.001489 = 0.451 ms）、p3 1.0079（prefill GEMM 已在裸 mm 3.0-3.5% 内，需要 74.4 ms 而全部可见余量 20.4 ms）、p5 1.00032（整条车道 34.5 us）、p6 1.0、p7 1.0、p8 1.0；p4 1.003（施工盒过期后才收口，只读 in-progress 上界）。八条没有一条能诚实地烧门禁——单例要 1.092727，p2 那个 1.04507 还是删掉 SDPA 本身的上界。三个 perf-neutral 候选里选 p7：p6 是这轮最强的真实缺陷（G3_performance 绑在 run-wide passed 上，CV 违规被 G3/G4 双记，已接受行可以带着 G4=false 冻结），但核对后发现它还连带 check_evidence.py:14178-14194 的 A150（要求 G3 恰在 accepted 时为真）和两个测试夹具，是三文件改动，十分钟盒子里做不完，必须单独一轮；p8 的 docs 项被自己推翻了一半（CLOSED_DOORS.md:12/:390/:391 的 1.019 不是过期值，与 ledger/084008.json:12 一致，真正作废的只有 :10 那格），且 逐格比对 列还是 1228-chip 基准而今天 1284，任何数字手改都会把 frozen 产物弄脏；p7 是唯一在施工窗口过期后仍能当场验证的变量：改的是一个 ERROR 级 fail-closed 分支，在本工作树上实测零漂移（11 个 bundle，counts [11,99,99,0]，审计输出逐字节相同），red-first 4 例在 HEAD 上 2 failed/2 passed、打补丁后 4 passed。本轮记为 timeout，不是因为选错变量，而是八车道 fan-out 在 T+6min 施工盒（02:56:57）关闭时还没收完，施工结果落在 03:0x，超出盒子。"
+ },
+ "approval": "APPROVED:025057-p7",
+ "gate_burned": false,
+ "gate_burned_reason": "every lane self-priced below the bar and the two highest numbers are delete-everything bounds (p2 1.04507 deletes SDPA itself, p1 1.0055 deletes the whole 0.619 ms host surface); the appendix forbids burning a gate whose own ceiling is under 1.03",
+ "tl_signoff": "REJECTED",
+ "screened_out": [
+  {
+   "id": "025057-p1",
+   "role": "ceiling",
+   "why": "1.0055 is the delete-everything bound of a 0.619 ms/step host surface against a 101.3 ms step; a single-case win needs 13.89x that surface. No lever, lane closed."
+  },
+  {
+   "id": "025057-p2",
+   "role": "ceiling",
+   "why": "1.04507 deletes all attention in all three cases (physically impossible); the best real candidate (head-major mirror so SDPA stops receiving a strided [B,H,L,D]) recovers only the 16.1 us/layer view cost = 0.451 ms = 1.001489. Read side already shipped 10.10 ms, write side closed."
+  },
+  {
+   "id": "025057-p3",
+   "role": "ceiling",
+   "why": "prefill is 66.5% aten::mm and those GEMMs already run at 96.5-97% of bare torch.mm; the whole visible gap is 20.4 ms against the 74.4 ms a prefill-only win needs. Empty lane."
+  },
+  {
+   "id": "025057-p4",
+   "role": "ceiling",
+   "why": "1.003 is an in-progress read-only bound: ~7 tiny metadata tensor builds plus per-layer transient allocations, all hot-pool reuse hits, well under 1 ms of a 101.3 ms step. The lane's own delete-everything bound (every allocation and copy in the step path free) is 1.0201 (ledger/072942), still under 1.092727, and residency is already at the stream wall (THP merged ledger/074008, affinity axis exactly 1.000, mirror write already shipped at -10.10 ms/step)."
+  },
+  {
+   "id": "025057-p5",
+   "role": "ceiling",
+   "why": "34.5 us for the entire sampling/detokenizer lane, of which 26.8 us is the already-counted tensor builds + greedy all(); the only residue is contract-bearing guards worth 4.6/7.7 us."
+  },
+  {
+   "id": "025057-p6",
+   "role": "deferred",
+   "why": "STRONGEST finding of the round, queued for its own slot: G3_performance bound to the run-wide verdict at record_ledger.py:577 while G4 is computed at :598 and never enforced at :580, so a CV breach is charged twice and an accepted row can be frozen with G4 false. Corrected scope: 8 genuinely mis-charged rows (011837, 014232, 015313, 021313, 030001, 031012, 111224, 023005-inconclusive), 210135 must NOT flip (rounds_not_consistent is not owned by G4), 1130 no_gate false->null (+1 = row 022954), replay total 1168 = 1160 false->null + 8 false->true, zero true->false. Needs performance(comparison) + A150 companion + 2 fixture rewrites = 3 files."
+  },
+  {
+   "id": "025057-p8",
+   "role": "deferred",
+   "why": "docs item half refuted by its own analysis: CLOSED_DOORS.md:12/:390/:391 1.019 is not stale (matches ledger/084008.json:12); only :10's deletion-ceiling 1.052 is void (gates/013815/no_gate.json:131 records 1.006032, :77 shows 5.33 ms is a profiler attribution), and the 逐格比对 column still runs on a 1228-chip basis against 1284 today."
+  }
+ ],
+ "lane_note_p4": "lane_p4.json was reconstructed from the memory/residency worker's closing message after the construction box expired (\"transcribed\": true); its number is the lane's own in-progress ceiling 1.003 (read-only, no timing run), with the delete-everything bound 1.0201 from ledger/072942 -- still 5.4x short of the 1.092727 a single-case win needs. The TL did not adjust it."
+}

@@ -1,0 +1,52 @@
+{
+  "schema_version": 1,
+  "run_id": "020001-r2",
+  "created_at": "2026-12-08T02:01:56+0800",
+  "branch": "bench-dev-improved-020001-r2-agent1",
+  "proposal_id": "the-ledger-has-no-passed-field",
+  "agent": "agent1",
+  "tl_approval": "APPROVED:the-ledger-has-no-passed-field",
+  "tl_signoff": "SIGNED:the-ledger-has-no-passed-field",
+  "decision": "rejected",
+  "reason": "accepted release-engineering record, no perf variable: the ledger has no passed field. all 869 rows are missing it at top level; the only verdict key is decision, 832 rejected, 17 timeout, 9 inconclusive, 11 accepted, and the passed strings a grep finds in 868 files are nested accuracy.test_suite keys, not this cycle's verdict. record_ledger.py's 26-key entry never emits it, so whether a cycle passed has to be read from decision or from comparison.json's top-level boolean. there, 69 directories carry a candidate block and all 69 carry a boolean dirty, 66 false and 3 true, while passed is true in only 4: 091641 at 1.1659, 033005 at 1.0995, 082254 at 1.0480 and 172002 at 1.0436, the 4 accepted gated cycles, all of them dirty false. the three dirty ones, 114004, 200739 and 231304, are all passed false with perf_index 0.9921, 1.0274 and 1.0177, every one of them already below 1.03 on its own numbers, so candidate_worktree_dirty has never once been the deciding reason: the flag has never let a dirty tree through, but it has also never stopped a cycle that would otherwise have shipped. the sampling and the recording are also separated. run_gate.py:580 derives candidate_dirty from a non-empty git status --porcelain and writes candidate.dirty, but candidate_worktree_dirty is appended to comparison failure_reasons only at :718-719, after all 4 rounds have run, so a dirty tree does not abort early: it burns the whole gate, still produces metrics and rounds, and only adds a line to the reason list. exactly the 3 ledger rows whose failure_reasons hold that string show the boolean verdict does not cross but the reason does. the only arm that reads the boolean is A156 at check_evidence.py:13629-13690, which scans benchmarks/results/gates/*/comparison.json and fires A156-dirty-candidate-verdict only when dirty is true beside passed true, skipping anything that is not a bool; ledger-side candidate.dirty is read by no arm, and 33 of the 102 rows carrying a candidate block have no comparison.json at all, gate_artifact null and kind null, yet still assert dirty false, a false with no witness.",
+  "notes": "",
+  "kind": "no_gate",
+  "config": null,
+  "provenance": null,
+  "rounds": null,
+  "model": {
+    "path": {
+      "path": null,
+      "sha256": null
+    },
+    "sha256": null
+  },
+  "gate_artifact": "benchmarks/results/gates/020001-r2/no_gate.json",
+  "perf_index": 1.0,
+  "candidate": null,
+  "baseline": null,
+  "metrics": null,
+  "accuracy": {
+    "passed": null,
+    "exact": null,
+    "total": null,
+    "token_agreement": null,
+    "mode": null,
+    "git_commit": null,
+    "model_sha256": null,
+    "golden_sha256": null,
+    "invalid_token_ids": null
+  },
+  "failure_reasons": [],
+  "gates": {
+    "G0_scope": true,
+    "G1_tests": true,
+    "G2_accuracy": false,
+    "G3_performance": false,
+    "G4_reproducibility": null,
+    "G5_review": false,
+    "G6_merge": false
+  },
+  "main_touched": false,
+  "gate_duration_s": null
+}

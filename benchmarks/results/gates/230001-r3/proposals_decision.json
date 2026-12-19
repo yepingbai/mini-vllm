@@ -1,0 +1,41 @@
+{
+ "approved_proposal": "230001-r3-sweep-figure-geometry",
+ "b8_basis": "v011 decode_b8 (ledger 033005)",
+ "b8_tok_s": 78.76,
+ "base_sha": "7768df21",
+ "branch": "bench-dev-improved-230001-r3-agent1",
+ "changed_files": [
+  "scripts/check_evidence.py",
+  "tests/test_check_evidence_sweep_figure_geometry.py",
+  "README.md",
+  "benchmarks/results/gates/230001-r3/no_gate.json",
+  "benchmarks/results/gates/230001-r3/pytest.json",
+  "benchmarks/results/gates/230001-r3/proposals_decision.json"
+ ],
+ "cycle": "230001-r3",
+ "decision": "rejected",
+ "failure_reasons": [],
+ "kind": "no_gate",
+ "main_touched": false,
+ "note": "release-safety arm: adds A257, which requires each marker in the three hand-written sweep figures to sit on the polyline vertex it annotates and inside the axis frame; no timed path is touched",
+ "one_variable": "sweep-figure-geometry",
+ "passed": false,
+ "perf_index": 1.0,
+ "proposals": {
+  "approved": 1,
+  "filed": 8,
+  "record": ".orchestrator/proposals/230001-r3/proposals.json"
+ },
+ "reason": "release-safety arm: no inference path is touched, only a new evidence invariant is added; the perf lanes stay closed, so the measured baseline of 78.76 tok/s is unchanged and no gate run is warranted",
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/230001-r3/pytest.json",
+  "baseline": 3691,
+  "delta": 14,
+  "failed": 0,
+  "note": "14 new tests for A257",
+  "passed": true,
+  "raw": "3705 passed, 1 warning"
+ },
+ "timed_path_proof": "git diff --stat base..HEAD lists scripts/, tests/, README.md and this gate dir only: no file under vllm/ or kernels/ is modified",
+ "timed_path_untouched": true
+}

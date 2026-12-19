@@ -1,0 +1,57 @@
+{
+  "approved_proposal": "The frozen release bundle records that it cut the reason it states, and how long that reason really was",
+  "b8_basis": "not re-measured. 82.34 is the decode_b8 candidate primary_tok_s of the same-code A/A run 123009; this cycle changed no engine file, no gate code and no golden case.",
+  "b8_tok_s": 82.34,
+  "base_sha": "ccaf86c",
+  "branch": "bench-dev-improved-182004-agent1",
+  "changed_files": [
+    "scripts/version_snapshot.py",
+    "scripts/check_evidence.py",
+    "tests/test_version_snapshot_reason.py",
+    "benchmarks/results/gates/182004/proposals_decision.json",
+    "benchmarks/results/gates/182004/pytest.json",
+    "benchmarks/results/gates/182004/no_gate.json",
+    ".orchestrator/proposals/182004/",
+    "benchmarks/ledger/182004.json",
+    "benchmarks/results/gate_registry.json",
+    "benchmarks/results/GATE_REGISTRY.md",
+    "benchmarks/results/PERF_TREND.md",
+    "benchmarks/results/dashboard/dashboard.json",
+    "benchmarks/results/dashboard/index.html",
+    "benchmarks/results/dashboard/ledger-index.json",
+    "benchmarks/results/dashboard/live-cycles-data.js",
+    "benchmarks/results/dashboard/live.html"
+  ],
+  "cycle": "182004",
+  "decision": "rejected",
+  "failure_reasons": [],
+  "kind": "no_gate",
+  "main_touched": false,
+  "notes": "Not a perf round: whether the frozen bundle admits it cut the reason it states. manifest.reason was row['reason'][:600] with no marker, so a long reason became a partial sentence that nothing on disk distinguished from a complete one, in a directory that is never rewritten. This is not hypothetical: v010 froze 600 of 634 characters and has said so to nobody since, while the ledger kept the whole string and the dashboard already truncates at 150 with an ellipsis -- the manifest was the only place that cut silently. The cap stays (the text is for display and archived bundles are immutable); the writer now records reason_chars and reason_truncated beside it, with the cap named REASON_LIMIT. A13 requires the frozen reason to be a prefix of the row's in every era -- a rewrite that is not a prefix is drift -- and, where the keys exist, requires the recorded length and the truncation flag to agree with the row, skipping the eleven bundles that predate them rather than accusing them of a silence the writer produced. Measured: all 11 frozen reasons are prefixes of their rows, v010 is the only cut bundle in the archive and stays frozen exactly as it is, and check_evidence stays RESULT: PASS. Deviation stated on purpose: one lane, not eight; the performance lanes were re-closed against the corrected decode model in 152040 and every ceiling sits below the ~5% a draw must clear under the 77% CV refusal rate. main untouched; branch kept.",
+  "one_variable": "whether the frozen bundle records that its stated reason was cut (and the true length of the row's reason), or freezes a silent partial sentence -- eleven tests, no measurement.",
+  "passed": false,
+  "perf_index": 1.0,
+  "proposals": {
+    "approved": "182004-reason",
+    "approved_round": "release-safety",
+    "filed": [
+      "182004-reason"
+    ],
+    "not_filed": [
+      "performance lanes (attn, linear, mem, sched, tok, docs, meth): not filed -- closed against the corrected decode model in 152040, every ceiling below the ~5% a draw must clear under the 77% CV refusal rate."
+    ],
+    "record": "benchmarks/results/gates/182004/proposals_decision.json"
+  },
+  "reason": "The immutable bundle states why the release was cut, and it was cutting that statement to 600 chars with nothing to say it had -- v010 lost 34 chars into a permanent silence. The writer now records the true length and whether it cut, and A13 requires the frozen text to be a row prefix in every era plus agreement on the two new keys where they exist. No cap moves, no archived manifest is rewritten, no engine, gate, threshold or golden case changed, and run_gate never started.",
+  "test_suite": {
+    "artifact": "benchmarks/results/gates/182004/pytest.json",
+    "baseline": 1377,
+    "delta": 11,
+    "failed": 0,
+    "note": "full suite on branch bench-dev-improved-182004-agent1 with the reason keys in place (1388 = 1377 baseline + 11 new tests).",
+    "passed": 1388,
+    "raw": "1388 passed, 1 warning"
+  },
+  "timed_path_proof": "The construction touched only scripts/version_snapshot.py, scripts/check_evidence.py and tests/test_version_snapshot_reason.py, committed at 2be0ab9; git status --porcelain otherwise shows only benchmarks/results/gates/182004/ and (after publish) the regenerated derived artifacts. Nothing under mini_vllm/, benchmarks/golden/, benchmarks/bench_gate.py or scripts/run_gate.py is touched and run_gate was never started.",
+  "timed_path_untouched": true
+}

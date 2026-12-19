@@ -1,0 +1,68 @@
+{
+  "schema_version": 1,
+  "run_id": "232002",
+  "created_at": "2026-12-02T23:25:59+0800",
+  "branch": "bench-dev-improved-232002-agent1",
+  "proposal_id": "c232002",
+  "agent": "agent1",
+  "tl_approval": "APPROVED:c232002",
+  "tl_signoff": "APPROVED:c232002",
+  "decision": "rejected",
+  "reason": "The server accepted, echoed and never validated the request 'model' field: a completions or chat request naming 'gpt-4' returned 200 with that name in the body and in every SSE chunk while GET /v1/models/gpt-4 answered 404 on the same server. This is a REGRESSION -- benchmarks/ledger/041759.json records accepted api-041759, which validated exactly this field on these handlers. The fix adds one shared name tuple (served_model_name, engine.model_path, 'default') and one guard called as the first statement of both POST handlers, reusing the same tuple in get_model, so the read path and both write paths cannot drift. perf_index is recorded at parity 1.0 and the gate was deliberately not run: the gate never imports api_server (grep -rn api_server benchmarks/bench_gate.py scripts/run_gate.py is empty), and gate 045005 already rejected the sibling api-045005 at perf_index 0.994729 on pure noise for exactly that reason. Nothing in the timed path changed.",
+  "notes": "no_gate sentinel: served-model identity contract restored (regression of accepted api-041759). Scope: mini_vllm/server/api_server.py (+32/-3) and tests/test_api_server_model_identity.py (+171, 18 tests, 12 red on base). Semantics: None and '' mean unspecified (server echoes its own name); any other value must be one of the served names or the request is refused with 404 in GET's own error envelope, raised before prompt work so streaming and non-streaming agree; an accepted alias is echoed canonically as served_model_name. Behaviour change to state to operators: a client that relied on the server echoing a cosmetic model string now gets 404 for a name it does not serve. Verified: full suite 1309 passed (1291 at v010 + 18), accuracy 12/12 exact on candidate 914fb3d with a clean tree, red-on-base 12/18 by stashing the source file. gate deliberately not run -- no timed-path code changed and the gate cannot import the HTTP layer. Hand-off in order: d232002 loader tp-span (silent cross-tp shard corruption; prefer the smaller form inside _require_exact_shape that cycle 231008 verified against a real Qwen3-0.6B), f232002 additive decode-TTFT corroboration rule (8 pinned scenarios unchanged, 0/30 archived false positives), h232002 chat-template exception swallowing (200 for a crashed template), b232002 prefill N-panel table (gate 124848's +3.8..+5.8% prefill win; needs logit-level bit-exactness FIRST and cannot clear the bar alone at 1.0138). Abstained: a232002 decode attention layout (contiguity worth 0.03% of a step; union ceiling <=1.04 only by deleting all SDPA math), e232002 scheduler accounting (400 randomized trials, 0 issues), g232002 memory/KV capacity (all guards exact). Process: briefing lanes for a 150 s verdict instead of a measurement-first report is why this round committed at T+3:52 -- the first in five rounds inside the rule-7 budget.",
+  "kind": "no_gate",
+  "config": null,
+  "provenance": null,
+  "rounds": null,
+  "model": {
+    "path": null,
+    "sha256": null
+  },
+  "gate_artifact": "benchmarks/results/gates/232002/no_gate.json",
+  "perf_index": 1.0,
+  "candidate": null,
+  "baseline": null,
+  "metrics": null,
+  "accuracy": {
+    "passed": true,
+    "exact": 12,
+    "total": 12,
+    "token_agreement": 1.0,
+    "mode": null,
+    "git_commit": "914fb3ddb41d2137e317e81fbe79235494e87035",
+    "model_sha256": null,
+    "golden_sha256": null,
+    "invalid_token_ids": 0
+  },
+  "failure_reasons": [],
+  "gates": {
+    "G0_scope": true,
+    "G1_tests": true,
+    "G2_accuracy": true,
+    "G3_performance": false,
+    "G4_reproducibility": null,
+    "G5_review": false,
+    "G6_merge": false
+  },
+  "main_touched": false,
+  "gate_duration_s": null,
+  "changed_files": [
+    "mini_vllm/server/api_server.py",
+    "tests/test_api_server_model_identity.py",
+    "benchmarks/results/gates/232002/no_gate.json",
+    "benchmarks/results/gates/232002/accuracy.json",
+    "benchmarks/results/gates/232002/pytest.json",
+    "benchmarks/ledger/232002.json"
+  ],
+  "candidate_changed_files": [
+    "mini_vllm/server/api_server.py",
+    "tests/test_api_server_model_identity.py"
+  ],
+  "test_suite": {
+    "passed": 1309,
+    "failed": 0,
+    "baseline": 1291,
+    "raw": "1309 passed, 1 warning in 45.26s",
+    "artifact": "benchmarks/results/gates/232002/pytest.json"
+  }
+}

@@ -1,0 +1,71 @@
+[
+  {
+    "agent": "agent1+w8",
+    "claim": "`rotary_embedding.py` 契约补集 + §7.307 O 节分母订正（只读探针：TL `rope_probe.py`/`rope_share.py` 44 条观测 + w1 独立 8 文件 128 条观测 + w8 独立复算 131 条观测）：（1）表 `(40960,1,128)` fp32 = `20,971,520 B` = `20.0 MiB`，占门禁 KV 池 `1.75 GiB` 的 **1.116%**，常驻；（2）**尺寸缺陷（内存面，非 perf 面）**：`max_position` 取自 HF `max_position_embeddings`（`qwen3.py:106`）而非 `max_model_len`，门禁 `max_model_len=2048` 下 38,912 行永不使用 = **19.9 MB** 常驻浪费（20x）；（3）**单例共享是硬需求**：`get_rope` 的 `@lru_cache(maxsize=8)` 让 28 层共用 1 个对象、1 块 buffer（tiny 模型 2 层/4 层均 1 对象、`data_ptr` 相同、`hits=1/misses=1` 与 `hits=4/misses=0`）；若无此缓存 28 层各建一表 = `560 MiB` = 池子的 **30%**；（4）单 key 永不逐出；9 个 key 后 `currsize=8`、LRU 逐出（非 FIFO），逐出重建 `4.4–7.0 ms` vs 命中 `2.98 µs`（**1600x**）；（5）构造期峰值 `VmHWM 49.52 MiB`（freqs/cos/sin/cat 同时存活）> 稳态 `21 MiB`；（6）索引边界：`40960` → `IndexError`；**`-1` 静默回绕到最后一行**；2-D `(4,1)`/`(2,2)` 与 0-dim 标量 positions **静默广播**；重复/乱序正常；（7）dtype：门禁恒 fp32 走快路径，`x.float()`/`out.to(dtype)` 是**死分支**；bf16 `max_abs 0.0145–0.0154`、**31.4% 元素** 1 个 bf16 ulp 的双重舍入（不劣于原生 bf16，但不是正确舍入）；float64 输入被静默降到 fp32；（8）成本：prefill 512 单层 `676.45 µs`（16 线程，`apply` 仅 `350.06 µs`）/ `846.9 µs`（8 线程），decode b8 `83.51`/`91.72 µs`、b1 `81.99`/`67.22 µs`，折 28 层 prefill `19.17`/`23.7 ms`，约 `9x` 一个 elementwise pass；（9）门禁上 rope **确实执行**（28 层 prefill+decode 全走，静态链 + tiny 模型计数），但时间面**没有**够 1.03 的变量（prefill 可归因非 GEMM 总量 220 ms，rope 只占其一）；（10）10 条门禁死分支逐条枚举（fp32 快路径使 cast 死、负/越界/2-D/标量/float/bool positions、整型截断、部分旋转 assert、奇数 head_size、`lru_cache` 逐出、`torch.compile`——`compile_enabled()` 恒 False）；（11）**transformers 5.17.0 上 `config.rope_theta` 已不存在**（搬进 `rope_scaling`/`rope_parameters`），`qwen3.py` 实际走字面量 `1e6` 兜底：对 0.6B 数值正确，但换 `rope_theta != 1e6` 的 checkpoint 会**静默用错 base**；（12）**订正 §7.307 O 节**：`184.08 µs / 876.6 ms` = `0.021%`（不是 `0.29%`，后者是除以 b1 step `63.4455 ms`）；`5.24/5.48 µs` = `0.0006%`（不是 `0.006%`）；由 `0.29%` 推出的「抹掉也只有 1.001」实为 `~1.0002`；结论不变且更强（门禁 `--no-prefix-cache`，hashed 路径不可达）。本轮 perf_index 记 0.0000，是文档/审计记录而非性能主张；未改代码。",
+    "measured": true,
+    "variable": "文档记录：`layers/rotary_embedding.py` 的**补集**（§7.278/§7.299 没量的那一半）——表 `(40960,1,128)` fp32 20.0 MiB = 门禁 KV 池的 1.116%、按 HF `max_position_embeddings` 开表而不是 `max_model_len`（门禁下 19.9 MB 永不使用）、28 层共用 1 个对象（无 `lru_cache` 就是 560 MiB = 池子 30%）、逐出重建 4.4-7.0 ms vs 命中 2.98 µs、`-1` 静默回绕与 2-D/标量 positions 静默广播、bf16 31.4% 元素 1 ulp 双重舍入、10 条门禁死分支；并订正 §7.307 O 节三处分母错误（0.29% → 0.021%、0.006% → 0.0006%、1.001 → ~1.0002）",
+    "verdict": "approved",
+    "id": "rope-table-errata-20261211-053100"
+  },
+  {
+    "agent": "w1",
+    "claim": "`layers/rotary_embedding.py` 是一个**未被文档化**的模块，值得为它单独开一节 §7.308",
+    "measured": false,
+    "variable": "前提被证伪：§7.278 B/C 已覆盖 forward 形状、越界/负/2-D positions、半分裂布局与 `lru_cache` 身份+逐出，§7.299 E–H 已覆盖表的形状/dtype/不持久化/20 MiB、半分裂证明与 `get_rope` 单例。其 128 条观测里真正**新增**的只有 10 条（池子占比 1.1161%、构造峰值 49.52 MiB、逐出重建 4.4–7.0 ms vs 2.98 µs、bf16 双重舍入 31.4%、f64 静默降 fp32、标量/2-D positions 广播、bf16 路径上表仍 fp32、transformers 5.17 的 `rope_theta` 改名、调用点审计与「前缀偏移不会错 base」、10 条门禁死分支）——**补丁大小而非新节**。这些 delta 已并入本轮 §7.308，故原提案结案",
+    "verdict": "refuted",
+    "id": "rope-undocumented-20261211-052424"
+  },
+  {
+    "agent": "w4",
+    "claim": "仍有一条未开的单变量性能车道，能把门禁 `perf_index` 推过 1.03",
+    "measured": false,
+    "variable": "无车道可开（算术闭合）：指数是三项几何均值，单案例需要 `r >= 1.092727`（b1 `63.4455→58.06 ms`、b8 `99.69→91.23 ms`、prefill `876.6→802.21 ms`），两案例各需 `1.0453`；而注册表里最高**单案例**实测只有 `1.056`（#14 某一轮的 b1 臂），整门禁只有 `1.0278`(b8)/`1.0280`(prefill)；唯一同时动两个案例的单变量 #14 上限 `index 1.03066` raw / `~1.025` 去偏（已落入 `1.0423` MDE 的盲区，且其 patch 已 `git apply --check` 失败）；叠加两个最佳不同变量 `1.03066 × 1.0278 = 1.05931` → `index 1.0194`，仍差 3.2%。三变量叠乘 `1.056 × 1.034 × 1.028 = 1.12248` → `1.03926`，违反单变量规则且去偏后不成立。其自报还纠正了两条旧归属：b1 GEMM 占比实测 `77.8–78.2%`（非 72%）、b8 的 `mm/bmm` 旧数被**转置**（实测 mm `42–50%`、bmm `30–34%`、GEMM 合计 `76–80%`）；prefill `74.3/25.0/0.7` 复现（`76.1/23.8/0.0`，约 2 pp 内）",
+    "verdict": "refuted",
+    "id": "lane-scan-20261211-052424"
+  },
+  {
+    "agent": "w2",
+    "claim": "`layers/layernorm.py` 的 RMSNorm 数值与契约健全，但不是性能杠杆；它只产生两条**文档订正**：「weight 恒 fp32、半精度输入回来仍是 fp32」只在 fp32 默认 dtype 下成立，以及「57 次 norm = 26.7 ms / 3.0%」是分配器+负载污染的产物",
+    "measured": false,
+    "variable": "文档订正类；无可跑变量。实测：113 次 norm/512-token prefill（不是 57——57 是 28×2+1 的 hidden 子集）；`model_runner.py:112` 的 `set_default_dtype` 让 `nn.Parameter(torch.ones(h))` 在 `--dtype bfloat16` 下是 **bf16**，输出也随之 bf16（实测 `vs fp64 7.80e-03`），与 §7.158/§7.266 的「weight 恒 fp32」矛盾（门禁 fp32 下不生效）；零向量返回精确 0.0、溢出坍缩阈值实测 `sqrt(fp32max/n)`（hidden=1024 时 `5.76e17`，比 §7.266 记的 1e19 低 17 倍）；`q_norm`/`k_norm` 收到的是 `qwen3.py:75-77` 的**非连续** `[T,H,D]` 视图，代价是连续版的 `1.7–2.3x`；同形状跨进程实测 `129 µs` 与 `1490 µs` 两个值，差异来自 glibc mmap 阈值（`MALLOC_MMAP_THRESHOLD_=128MB` 后 `3186→208 µs`），所以旧 `26.7 ms` 不可跨窗口比较；两个 `maybe_compile` 分支在 CPU 上恒死（`compile_enabled()` False）",
+    "verdict": "deferred",
+    "id": "norm-contract-20261211-052424",
+    "why": "登记为下一周期的**文档订正**候选（两处：weight dtype 断言、26.7 ms 归因），不构成 perf 变量；`q/k` 连续化仍是唯一可动杠杆，但在 CLOSED 门禁下不可判定"
+  },
+  {
+    "agent": "w3",
+    "claim": "`SiluAndMul` 是正确但**会分配**的 SwiGLU 门（`silu(gate)*up`，gate 在**前半**），两个 `[T,I]` 临时量约占 512-token prefill 的 1.4%（12.2 ms / 28 层），就地版本能拿回大部分",
+    "measured": false,
+    "variable": "数值/契约侧全部**确认无误**：gate 在**前半**（`5.2848` vs 反转 `5.7154`）；bf16/fp16 的 silu 用 fp32 opmath、与「fp32 算完再 cast」逐位相同；fp32 与 fp64 差 `1.15e-6`（1.54 eps）；`silu != x*sigmoid` 逐位（差 1 ULP）；`silu(-inf)=NaN`（整行 hidden 变 NaN）但门峰 `3.75` 对应 `9e37` 余量；56 次 residual add/token **无一就地**；layer-0 的 residual **别名**调用者的 embedding 张量（潜在、无断言、未触发）；0 处 dropout/training。`12.2 ms / 1.4%` 只作为 **28 层聚合**复现（`28 × 0.4435 = 12.42 ms` = 871.4 ms 的 1.42%），不是单算子价；就地版 `_silu(gate, inplace=True).mul_(up)` 逐位等价，只值 `2.39 ms`（prefill 的 **0.27%**）与 decode `0.046 ms/token`",
+    "verdict": "deferred",
+    "id": "activation-20261211-052424",
+    "why": "真实但**亚百分点**的收益，只能在 CLOSED 门禁（MDE 1.0423）下判定；且该改动会就地改写 `gate_up_proj` 的输出，当前安全仅因为 `qwen3.py:96` 传的是新临时量。登记为「门禁重开时的候选」，本轮不动"
+  },
+  {
+    "agent": "w5",
+    "claim": "在线 dashboard 的头条 KPI 与最新已接受版本不同源：B8 `82.38` 属 **n=373 / run_id `130001`**（`decision=rejected`）而 v011（n=316 / run `033005`）是 `78.7644`；B1 `16.44` 也不匹配任何已接受候选（v011 是 `15.9362`）",
+    "measured": false,
+    "variable": "**缺陷确认且定位到行**：`benchmarks/make_dashboard.py:314-318` 的 `latest_measured(cycles)` 返回「最后一行有任何非空 case 候选」，**没有 accepted 过滤**；调用点 `:839`、消费点 `:870-877`；而正确但**零调用**的 `latest_accepted(cycles)` 就在 `:321-325`（`f83d2aa2` 加的）。上一轮把头条误记为 `082254/v009` 是**舍入碰撞**（n216 b8 `82.40019` vs n373 `82.38294`，都圆成 82.4）。缺口的连带后果：`scripts/check_evidence.py:2790-2800`(A24) 与 `:3868-3876`(A34) 用**同一套无 accepted 规则**重算「latest」，所以两条断言是**同义反复**、在坏板上照样 PASS。正确修法：`:839` 改 `measured = latest_accepted(cycles) or latest_measured(cycles)`，**必须**同时改 A24/A34 规则，然后重生成 tracked 产物（`dashboard.json`/`index.html`/`live-cycles-data.js`/`live.html`/`ledger-index.json`）并提交；修后预期头条 `latest_cycle 033005`、`perf_index 1.0995477010754384`、b1 `15.9362`、b8 `78.7644`、prefill `901.63`。版本链与 `summary.cumulative 2.8371683108159402` 本身是对的、`live.html` 已经是对的；违反 `RELEASE_STANDARD.md` §8.3(:434) 与 §4.6(:315,:319-320)；未登记进 `CLOSED_DOORS.md`",
+    "verdict": "deferred",
+    "id": "dashboard-kpi-errata-20261211-052424",
+    "why": "**下一周期首选落地项**（已证、价值最高、修复面在生成脚本不在引擎）：但它是 3 个文件的联动改动（脚本 + 两条证据断言 + 5 个 tracked 产物重生成），超出本轮「只读文档记录」的范围，本轮不授权编辑"
+  },
+  {
+    "agent": "w6",
+    "claim": "两个独立的 HTTP 表面缺陷：非根路由的尾斜杠 307 用**客户端可控 `Host`** 拼绝对 `Location`；路由层 404/405（含 HEAD/OPTIONS）绕过 OpenAI `{\"error\":{...}}` 信封",
+    "measured": false,
+    "variable": "两条都**真实可复现**（41 条观测，6.19 s，进程内 TestClient）：13/13 非根路由回显 `Host`（`Location: http://evil.example:8080/health`），`/` 被 Starlette 的 `route_path != '/'` 豁免；「307 条路由」是**笔误**（307 是状态码，路由数是 13）。信封缺口的根因是 MRO：`api_server.py:715` 只注册了 `fastapi.exceptions.HTTPException`，而 `starlette.exceptions.HTTPException` 这条基类键是 FastAPI 在 `applications.py:1029` 用 `setdefault` 自动塞进来的，路由层抛的是基类实例 → 命中基类键 → 返回 `{\"detail\":...}`。**「删掉一个注册」不是修法**（已证）：`ExceptionMiddleware` 会重新塞 `text/plain` 的默认处理器，必须**覆盖基类键**；且必须透传 `exc.headers` 否则 405 会丢掉 `Allow: POST`。还纠正一条：HEAD 的 body 按 HTTP 恒为空，「HEAD 返回 detail」只能看 status/content-type/content-length",
+    "verdict": "deferred",
+    "id": "api-routing-20261211-052424",
+    "why": "门禁不碰 HTTP（`CLOSED_DOORS #11`），期望 `perf_index` 影响恒 0；必须拆成**两个独立变量**分别立项：(a) `app.router.redirect_slashes = False`（一行；代价是缺尾斜杠的合法客户端从 307 变 404）；(b) 把信封处理器挂到 `starlette.exceptions.HTTPException` 并透传 headers。另注 ledger 记录不一致：同一 id `api-routing-20261211-205100` 在 `gates/045037` 是 `deferred`、在 `gates/041534` 是 `refuted`"
+  },
+  {
+    "agent": "w7",
+    "claim": "服务端 CLI 有未校验的操作面：`--port` 无取值域校验——越界值**静默绑到错误的端口**（70000→4464、65536→随机临时端口）却把请求值打进日志；`--port -1` 加载 ~7 s 权重后才 `exit 3`；且所有引擎初始化错误被通用 `RuntimeError` 埋掉（可行动的 `ValueError` 只出现在中间且重复两次）",
+    "measured": false,
+    "variable": "真实缺陷、全部非性能、未被任何注册表覆盖。本轮**新证据**（`port_probe.json` 4 例）：`--port 70000` → uvicorn 只绑定 `70000 & 0xFFFF = 4464` 而**日志仍打印 70000**（`connect_ok_during_run` 为真，但连的是 4464）；`--port 65536` → 绑定**临时端口**（实测 45959）却打印 65536；`--port -1` → 9 秒权重加载后 `exit 3` + `[Errno -8] Servname not supported for ai_socktype`；`error_probe.json` 4 例（不存在模型/`--dtype int8`/`--max-model-len -5`/`--num-kvcache-blocks 1`）全部 `exit 1` + 41–47 行 stderr + 3 个 traceback 块，**最后一行**都是 `RuntimeError: failed to initialize the engine`，可行动的 `ValueError` 只在中间出现（`__cause__` 被 `async_engine.py:63-65` 吞掉）",
+    "verdict": "deferred",
+    "id": "cli-surface-20261211-052424",
+    "why": "真实缺陷、全部非性能。**parse 面的事实**其实已被 §7.274(:17794) 与 §7.291(:20581) 记录（`--port 0/-1/70000` 三者都通过 argparse），但两节都是用 **stub 的 `uvicorn.run`** 得出的，§7.274 自己的 caveat 原文写着「`--port -1/70000` 只证明 argparse 接受，uvicorn 具体报什么错没有实测」——本轮实测**推翻了它的推断**（「真正的错误留给 uvicorn 的 bind」不成立：uvicorn 不报错，而是绑截断后的端口）。本轮**新证据**（`port_probe.json` 5 例 + `error_probe.json` 5 例 + `argparse_probe.json`）：`--port 70000` → 只绑 `70000 & 0xFFFF = 4464`（`127.0.0.1` 与 `0.0.0.0` 同样截断）而**两条日志都打印 70000**；`--port 65536` → 绑**随机临时端口**（实测 45959）却打印 65536；`--port -1` → 加载 ~7 s 权重后 `exit 3` + `[Errno -8] Servname not supported for ai_socktype`；`--port 0` 合法（ephemeral），但 app 行打印 `:0`、只有 uvicorn 报真实端口。机制：`socket.getaddrinfo` 截断端口，uvicorn 0.55 的 `create_server` 只捕 `OSError`。错误面：4 例 config 级非法值全部 `exit 1` + 41–47 行 stderr + 3 个 traceback 块，**最后一行**都是 `RuntimeError: failed to initialize the engine`，可行动的 `ValueError` 只在中间出现且**打印两次**（`async_engine.py:63-65` 吞掉 `__cause__`）；`--seed -1` 也在同一出口（numpy seed 范围错，Config 无校验）。另**两条文档矛盾**：§7.274 第 5 条 / §7.291 第 13 条称 `--log-level` 非法值「静默回退 INFO」，实测真进程 `exit 1` + `KeyError: 'bogus'`（`uvicorn/config.py:420`）；`--host ''` 静默绑 `0.0.0.0` 并打印 `http://:PORT`。`tests/` 没有任何用例 import `mini_vllm.server.cli`，上述行为一条都没被钉住"
+  }
+]

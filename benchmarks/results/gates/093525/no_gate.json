@@ -1,0 +1,61 @@
+{
+  "schema_version": 1,
+  "kind": "no_gate",
+  "cycle": "093525",
+  "agent": "agent1",
+  "branch": "bench-dev-improved-093525-agent1",
+  "base_sha": "ab8928ff6a852b368d6c9454da0f491dcc184da1",
+  "decision": "rejected",
+  "passed": false,
+  "reason": "release-safety record: no perf lane is open",
+  "failure_reasons": [
+    "no_perf_variable: 本轮为 release-safety 文件记录，未构建可跑门禁的性能变量"
+  ],
+  "tl_approval": "APPROVED:rope-convention-precision-boundaries",
+  "tl_signoff": "SIGNED:093525",
+  "tl_approved": true,
+  "tl_proposal_id": "rope-convention-precision-boundaries",
+  "approved_proposal": "rope-convention-precision-boundaries",
+  "one_variable": "文档记录：RoPE 的旋转约定与表精度——半维交错 rotate_half、cos|sin 表布局、fp32 表在长位置最大 3.2e-3 偏差，位置上界排他/下界回绕；分块预填 positions 连续且 slot 对齐",
+  "proposals": 8,
+  "rounds": 0,
+  "perf_index": 1.0,
+  "b8_tok_s": 78.76,
+  "b8_basis": "reused last published B8 median (no gate run this round); measured 78.76 tok/s at cycle 025001",
+  "metrics": null,
+  "baseline": null,
+  "candidate": null,
+  "config": null,
+  "accuracy": {
+    "expected": 12,
+    "passed": null
+  },
+  "model": {
+    "path": null,
+    "sha256": null
+  },
+  "gate_duration_s": null,
+  "main_touched": false,
+  "timed_path_untouched": true,
+  "timed_path_proof": "benchmarks/results/gates/093525/timed_path_proof.json",
+  "changed_files": [
+    "docs/CYCLE_RUNBOOK.md",
+    "benchmarks/results/gates/093525/no_gate.json",
+    "benchmarks/results/gates/093525/proposals.json",
+    "benchmarks/results/gates/093525/proposals_decision.json",
+    "benchmarks/results/gates/093525/timed_path_proof.json",
+    "benchmarks/results/gates/093525/pytest.json",
+    "benchmarks/ledger/093525.json"
+  ],
+  "test_suite": {
+    "artifact": "benchmarks/results/gates/093525/pytest.json",
+    "failed": 0,
+    "passed": 4490,
+    "raw": "4490 passed, 1 warning in 1051.56s (0:17:31)",
+    "suite_size": 4490
+  },
+  "runbook_section": "§7.264",
+  "runbook_heading": "RoPE 的约定、精度与位置布线实测：半维交错（rotate_half）约定正确、fp32 三角表在 40960 位置内最大偏差 3.2e-3、分块预填的绝对位置与 slot 对齐；但 rope_scaling 只认 rope_theta，linear/yarn 被静默忽略",
+  "probe_dir": "/data/home/lucasbai/dsh_output/093525/rope",
+  "note": "release-safety record: no perf lane is open; runbook §7.264 added（RoPE 约定、精度与位置布线）。（1）约定：head_dim=8、dim 0 one-hot、position=3 时输出只有 dim 0 (-0.989992) 与 dim 4 (+0.141120)，配对 (0,4),(1,5),(2,6),(3,7)，即 HF rotate_half/GPT-NeoX，不是逐维交错。（2）表布局：cos_sin_cache shape [40960,1,128]，前半 cos 后半 sin，与 float64 参考差 0/1.9e-9。（3）精度：给定表时 fp32 旋转 vs float64 为 2.5e-7（query）/2.25e-7（key），端到端 1.83e-5 全部来自 fp32 表；把 float64 表塞进 buffer 后端到端降到同量级。（4）表误差：position 1/255/1023/4095/16383/32767/40959 对应 4.8e-8/9.9e-6/3.4e-5/2.65e-4/6.5e-4/1.26e-3/2.02e-3，全表最大 3.2e-3 在 position 40897，最大角度误差 3.3e-3 rad（最高频维 inv_freq≈0.806）。（5）不变量：保范数相对变化 8.6e-8；同位置旋转同向量逐位相同；同位置不同向量点积=未旋转点积（2.6e-7）；Δ=908 点积 70.584159 vs fp64 公式 70.584025（1.3e-4，相对 1.9e-6）。（6）边界：position=40960 抛 IndexError（上界排他）；-1 静默回绕到 40959；int32 位置接受；float 位置拒绝；空位置输出 [0,1,128]。（7）分块预填：block_size=4、block_table [7,9,11]、10 token——第一块 positions [0,1,2,3] slots [28..31]，第二块 positions [4..9] slots [36,37,38,39,44,45]；块中间开始（cached=2/scheduled=4）positions [2..5] slots [30,31,36,37]；decode position=9；两条序列同批时 positions [0,1,2,3,0,1,2,3,4]。（8）rope_scaling：{\"type\":\"linear\",\"factor\":2.0} 与 {\"type\":\"yarn\",...} 的表与不传逐位相同（连对象都被 lru_cache 合并），只有 {\"rope_theta\":500000} 生效；源码 qwen3.py:54-55 只 .get(\"rope_theta\")，factor/type 未消费；Qwen3-0.6B 的 config 是 rope_scaling=null 故本模型不受影响。（9）dtype：fp16/bf16 入参先 upcast 再回写，表始终 fp32；fp16 误差 1.62e-3、bf16 1.41e-2（尾数决定）。（10）奇数 head_dim：RotaryEmbedding(7,7,…) 构造通过（只断言 rotary_dim==head_size），apply_rotary_emb 才 RuntimeError。（11）CPU 上 compile_enabled()=False、triton_available()=False，forward 未被 Dynamo 包装，量到的就是 eager 路径；get_rope(maxsize=8) 同参同对象、第 9 个 key 逐出并重建表 0.36 ms，表 20 MB persistent=False。探针落 /data/home/lucasbai/dsh_output/093525/rope/{rope_probe.py,rope_probe.json}；不产生性能数字，本轮未改代码。 全量套件在冻结的树（起跑前已提交并推送、跑动期间零写入）上一次通过：4490 passed, 1 warning in 1051.56s (0:17:31), EXIT=0。"
+}

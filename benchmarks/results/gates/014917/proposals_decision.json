@@ -1,0 +1,10 @@
+{
+  "approved": {
+    "cycle": "014917",
+    "id": "models-registry-and-forward-contract",
+    "note": "文档记录：注册表首个命中与活字典、config 双向覆盖 use_qk_norm、head_dim 的 or 默认与几何不闭合、rope_scaling 只认 rope_theta、tied 权重共享存储、前向对 set_context 的隐式依赖、内层裸 .forward 让 hook 失效"
+  },
+  "filed": 8,
+  "record": "no_gate",
+  "refuted": 7
+}

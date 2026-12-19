@@ -1,0 +1,18 @@
+{
+ "note": "The edited files are mini_vllm/layers/sampler.py, mini_vllm/engine/model_runner.py, mini_vllm/engine/llm_engine.py, tests/test_sampler_vocab_bound.py and README.md. The sampler is on the timed path, but every gate case runs `SamplingParams(temperature=0.0)` (benchmarks/bench_gate.py:152), and the mask is placed after the all-greedy early return, so `decode_b1`/`decode_b8`/`prefill` execute the same instructions as HEAD and every gate ratio is bit-identical. The only new work is one `masked_fill` on an already-materialised [B, 151936] tensor, and only for a batch that actually has a temperature>0 row.",
+ "measured": false,
+ "b8_tok_s": 78.7643590802359,
+ "timed_path_untouched": true,
+ "timed_path_intersection": [],
+ "changed_outside_timed_path": [
+  "mini_vllm/engine/llm_engine.py",
+  "tests/test_sampler_vocab_bound.py",
+  "README.md"
+ ],
+ "admission_cost_us": {
+  "masked_fill": 1,
+  "per": "one decode step, temperature>0 batches only",
+  "note": "one elementwise write over a tensor the sampler already reads in full at that point; the greedy path the gate measures never reaches it, so no timing was taken and none is claimed."
+ },
+ "numeric_delta": "One `masked_fill` on the non-greedy branch, 3 new cases, README 5310 -> 5313 on both copies, 9 projections still declared by publish rather than by hand."
+}

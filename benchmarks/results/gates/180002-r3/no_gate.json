@@ -1,0 +1,41 @@
+{
+ "approved_proposal": "180002-r3-rounds-archive-boundary",
+ "b8_basis": "not re-measured. 78.76 is v011's decode_b8 candidate (row 033005); this cycle changed no engine file, no gate code and no golden case.",
+ "b8_tok_s": 78.76,
+ "base_sha": "eceb2053",
+ "branch": "bench-dev-improved-180002-r3-agent1",
+ "changed_files": [
+  "docs/RELEASE_STANDARD.md",
+  "benchmarks/ledger/180002-r3.json",
+  "benchmarks/results/gates/180002-r3/no_gate.json",
+  "benchmarks/results/gates/180002-r3/proposals_decision.json",
+  "benchmarks/results/gates/180002-r3/pytest.json",
+  ".orchestrator/proposals/180002-r3/"
+ ],
+ "cycle": "180002-r3",
+ "decision": "rejected",
+ "failure_reasons": [],
+ "kind": "no_gate",
+ "main_touched": false,
+ "note": "release-safety repair (one variable: the standard must say which landed versions carry their rounds). Measured over benchmarks/results/versions/index.json and benchmarks/ledger/*.json: 11 accepted rows, 4 with rounds (172002, 091641, 033005, 082254), 7 without. Also verified in the same pass: every bundle's perf_index is exactly the geometric mean of its three case ratios (11/11, max delta 1e-15) and every MDE90 column in ANALYSIS_NULL_RECALIBRATION.md equals 2.927 x its SD (0 mismatches), so no other number was changed. Doc-only: 43 doc/prelease tests re-run green, suite still collects 4489, check_evidence stays 0 errors / 386 warnings.",
+ "one_variable": "rounds-archive-boundary",
+ "passed": false,
+ "perf_index": 1.0,
+ "proposals": {
+  "approved": 1,
+  "filed": 8,
+  "record": ".orchestrator/proposals/180002-r3/proposals.json"
+ },
+ "reason": "release-safety repair: doc-only. RELEASE_STANDARD.md §4.4 says the ledger entry carries rounds/config from 144001 on but never said what that means for the bundles landed before it: 7 of the 11 accepted rows (20261130-004831, 011820, 031005, 040006, 042006, 044012, 081008) hold rounds=null and config=null, so their median(round perf_index) > 1.0 cannot be recomputed from the archive -- only perf_index and the three case ratios survive, and perf_index equals the geometric mean of those ratios in all 11 bundles. The paragraph now names the boundary and forbids citing those seven as verified round-level evidence. No inference path is touched, perf_index pinned to 1.0",
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/180002-r3/pytest.json",
+  "baseline": 4489,
+  "delta": 0,
+  "failed": 0,
+  "note": "doc-only repair; 43 doc/prelease tests re-run green, suite still collects 4489",
+  "passed": true,
+  "raw": "4489 passed, 1 warning"
+ },
+ "timed_path_proof": "git diff --stat eceb2053..HEAD lists docs/RELEASE_STANDARD.md and the ledger/gate bookkeeping only: no file under vllm/ or kernels/ is modified, no script and no test changes and no golden case, threshold or 评测口径 is touched",
+ "timed_path_untouched": true
+}

@@ -1,0 +1,10 @@
+{
+  "approved": {
+    "cycle": "095953",
+    "id": "scheduler-budget-lifecycle-ledger",
+    "note": "文档记录：token 预算/max_num_seqs 是硬上限且只让队头分块；prefill 优先整步压掉 decode；掉 decode 步走全量重预填、掉 prefill 块是幂等重排；抢占牺牲队尾且受害者等赢家腾块；随机负载下块守恒与队列唯一 0 违反"
+  },
+  "filed": 8,
+  "record": "no_gate",
+  "refuted": 7
+}

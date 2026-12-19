@@ -1,0 +1,27 @@
+{
+ "approved": {
+  "cycle": "015005",
+  "id": "changed-files-is-a-hand-written-subset",
+  "note": "TL approved the single release-engineering variable; the other seven lanes were refuted and filed above"
+ },
+ "artifact": "benchmarks/results/gates/015005/no_gate.json",
+ "base_sha": "25a70df0",
+ "branch": "bench-dev-improved-015005-agent1",
+ "cycle": "015005",
+ "decision": "rejected",
+ "filed": [
+  "changed-files-is-a-hand-written-subset",
+  "changed-files-is-a-hand-written-subset-w2",
+  "changed-files-is-a-hand-written-subset-w3",
+  "changed-files-is-a-hand-written-subset-w4",
+  "changed-files-is-a-hand-written-subset-w5",
+  "changed-files-is-a-hand-written-subset-w6",
+  "changed-files-is-a-hand-written-subset-w7",
+  "changed-files-is-a-hand-written-subset-w8"
+ ],
+ "kind": "no_gate",
+ "lane_count": 8,
+ "perf_index": 1.0,
+ "record": ".orchestrator/proposals/015005/proposals.json",
+ "run_id": "015005"
+}

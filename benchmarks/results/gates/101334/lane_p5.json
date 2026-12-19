@@ -1,0 +1,18 @@
+{
+ "schema_version": 1,
+ "run_id": "101334",
+ "branch": "bench-dev-improved-101334-agent1",
+ "base_sha": "bf9dcba6aa110e781a4f8fbd76c9440127eece15",
+ "lane": 5,
+ "role": "gate-timing",
+ "proposal_id": "101334-r5",
+ "verdict": "no_admissible_proposal",
+ "tl_decision": "rejected",
+ "hypothesis": "A gated decode_tok_s is never divided by the timings its own sample prints, so a fabricated window could pass unread.",
+ "evidence": "Lane census: the prototype divides every stored decode_tok_s by its own out_tokens and wall_s over the archive and finds 2144 of 2144 samples already consistent -- 0 findings. The limb is a perfect pin today, i.e. it reports nothing.",
+ "perf_index_upper_bound": 0,
+ "why": "Rejected: 0 findings on the whole archive. A pure pin is not a defect and would add a 0-finding arm to a 33,900-line scanner; nothing in the archive is hidden by its absence.",
+ "files": [
+  "scripts/check_evidence.py"
+ ]
+}

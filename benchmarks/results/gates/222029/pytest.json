@@ -1,0 +1,18 @@
+{
+ "passed": 1297,
+ "failed": 0,
+ "errors": 0,
+ "skipped": 0,
+ "baseline": 1291,
+ "raw": "1297 passed, 1 warning in 55.08s",
+ "command": "python -m pytest -q -p no:cacheprovider",
+ "new_tests": [
+  "tests/test_max_tokens_unhonourable.py::test_over_budget_completion_is_refused",
+  "tests/test_max_tokens_unhonourable.py::test_exact_budget_completion_stays_200",
+  "tests/test_max_tokens_unhonourable.py::test_tiny_budget_completion_is_refused",
+  "tests/test_max_tokens_unhonourable.py::test_batch_over_budget_is_refused",
+  "tests/test_max_tokens_unhonourable.py::test_streaming_over_budget_is_refused_before_the_stream",
+  "tests/test_max_tokens_unhonourable.py::test_chat_over_and_at_budget"
+ ],
+ "note": "1291 on the published prerelease at v010; the candidate adds the 6 tests above, so the total is 1297. Run after this cycle's artifact and ledger row were in place."
+}

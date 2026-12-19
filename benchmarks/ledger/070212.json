@@ -1,0 +1,49 @@
+{
+ "accuracy": {
+  "exact": null,
+  "git_commit": null,
+  "golden_sha256": null,
+  "invalid_token_ids": null,
+  "mode": null,
+  "model_sha256": null,
+  "passed": null,
+  "token_agreement": null,
+  "total": null
+ },
+ "agent": "agent1",
+ "baseline": null,
+ "branch": "bench-dev-improved-070212-agent1",
+ "candidate": null,
+ "config": null,
+ "created_at": "2026-12-07T07:02:12+0800",
+ "decision": "rejected",
+ "failure_reasons": [],
+ "gate_artifact": "benchmarks/results/gates/070212/no_gate.json",
+ "gate_duration_s": null,
+ "gates": {
+  "G0_scope": true,
+  "G1_tests": true,
+  "G2_accuracy": false,
+  "G3_performance": false,
+  "G4_reproducibility": null,
+  "G5_review": false,
+  "G6_merge": false
+ },
+ "kind": "no_gate",
+ "main_touched": false,
+ "metrics": null,
+ "model": {
+  "path": null,
+  "sha256": null
+ },
+ "notes": "release-safety repair (one variable: the artifact-side decision vocabulary in §6.1 must be the one the checker parses). RELEASE_STANDARD.md §6.1 called a merged cycle's artifact decision `accepted` and said `B1-verdict`'s verb table is accepted/rejected. `check_evidence.py:271` parses `(passed|rejected)` and :278-279 raises otherwise; no `no_gate.json` in the archive carries `accepted` (0 files), and merged cycles ship `gate.json` with `decision: passed` (`gates/091641/gate.json`). The table column, the 合入 row and the B1 sentence now say so; the ledger side keeps `accepted`. No ledger row or artifact edited, no file under mini_vllm/, no script, no threshold, no golden case, no 评测口径. 4489 tests green.",
+ "perf_index": 1.0,
+ "proposal_id": "070212-artifact-verb-table",
+ "provenance": null,
+ "reason": "release-safety repair: doc-only. §6.1 of docs/RELEASE_STANDARD.md explains why a timebox cycle's ledger row and its artifact must disagree, and it stated both artifact-side facts wrong. It said the merged cycle's artifact `decision` is `accepted` and that `B1-verdict`'s verb table is `accepted`/`rejected`. `scripts/check_evidence.py:271` parses the gate record's `decision` with `re.match(r\"\\s*(passed|rejected)\\b\", raw, re.I)`, and `:278-279` raises `B1-verdict` for anything else, so `accepted` in an artifact is unparseable. No `benchmarks/results/gates/*/no_gate.json` in the archive carries `accepted` or `passed` (0 of each); merged cycles ship `gate.json`, and `gates/091641/gate.json` carries `\"decision\": \"passed\", \"kind\": \"gate\"`. The table header now says 产物 `decision`, the 合入 row says `passed` with the note that a merged cycle has no `no_gate.json`, and the B1 sentence names the regex and its location. The ledger column is unchanged and still correct (e.g. `benchmarks/ledger/033005.json` files `accepted`). The A52 census elsewhere in the section still recomputes to 16. Doc-only, no inference path touched, perf_index 1.0",
+ "rounds": null,
+ "run_id": "070212",
+ "schema_version": 1,
+ "tl_approval": "APPROVED:070212-artifact-verb-table",
+ "tl_signoff": "agent1 (TL)"
+}

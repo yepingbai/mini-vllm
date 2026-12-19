@@ -1,0 +1,27 @@
+{
+ "approved": {
+  "cycle": "191002",
+  "id": "sampling-params-validation-surface",
+  "note": "release-safety 记录：采样参数 schema 校验面实测"
+ },
+ "filed": [
+  "sampling-params-validation-surface",
+  "sampling-params-validation-surface-w2",
+  "sampling-params-validation-surface-w3",
+  "sampling-params-validation-surface-w4",
+  "sampling-params-validation-surface-w5",
+  "sampling-params-validation-surface-w6",
+  "sampling-params-validation-surface-w7",
+  "sampling-params-validation-surface-w8"
+ ],
+ "record": "benchmarks/results/gates/191002/proposals.json",
+ "refuted": [
+  "sampling-params-validation-surface-w2",
+  "sampling-params-validation-surface-w3",
+  "sampling-params-validation-surface-w4",
+  "sampling-params-validation-surface-w5",
+  "sampling-params-validation-surface-w6",
+  "sampling-params-validation-surface-w7",
+  "sampling-params-validation-surface-w8"
+ ]
+}

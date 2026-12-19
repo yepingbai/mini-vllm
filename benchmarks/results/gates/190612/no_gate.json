@@ -1,0 +1,49 @@
+{
+ "approved_proposal": "floor-rule-id",
+ "b8_basis": "not measured. 78.76 is v011's decode_b8 candidate (row 033005); this cycle changed no engine file, no gate code and no golden case.",
+ "b8_tok_s": 78.76,
+ "base_sha": "e17fae71",
+ "branch": "bench-dev-improved-190612-agent1",
+ "changed_files": [
+  "benchmarks/ledger/190612.json",
+  "benchmarks/results/gates/190612/no_gate.json",
+  "benchmarks/results/gates/190612/pytest.json",
+  "benchmarks/results/gates/190612/proposals_decision.json",
+  "docs/RELEASE_STANDARD.md"
+ ],
+ "cycle": "190612",
+ "decision": "rejected",
+ "failure_reasons": [],
+ "kind": "no_gate",
+ "main_touched": false,
+ "note": "The samples floor added to §4.1 last round described the behaviour but not the rule id it is known by. `G4-FLOOR-1` lives only in the --min-samples help string (scripts/run_gate.py:125) and two tests; no artifact ever writes it, because the string that actually enters failure_reasons is `<case>.<side>.insufficient_samples=<n><2` (:373-379) and a scan of every gates/*/comparison.json failure_reasons finds 0 entries containing G4-FLOOR. So a reader who greps an artifact for the id from --help finds nothing, while grepping the prose finds 18 files (ledger notes, generated dashboards, PERF_TREND) that mention it for unrelated reasons. §4.1 now names the id, says it is a rule name rather than a reason string, gives the string to grep instead, and contrasts it with G4-E1, which does have a registry definition (CLOSED_DOORS.md:49, printed by gate_registry.py:274). Nothing measured: release-engineering record, perf_index stays 1.0.",
+ "one_variable": "floor-rule-id",
+ "passed": false,
+ "perf_index": 1.0,
+ "proposals": {
+  "approved": "floor-rule-id",
+  "filed": [
+   "floor-rule-id",
+   "floor-rule-id-w2",
+   "floor-rule-id-w3",
+   "floor-rule-id-w4",
+   "floor-rule-id-w5",
+   "floor-rule-id-w6",
+   "floor-rule-id-w7",
+   "floor-rule-id-w8"
+  ],
+  "record": "benchmarks/results/gates/190612/proposals_decision.json"
+ },
+ "reason": "accepted release-engineering record, no perf variable: The samples floor added to §4.1 last round described the behaviour but not the rule id it is known by. `G4-FLOOR-1` lives only in the --min-samples help string (scripts/run_gate.py:125) and two tests; no artifact ever writes it, because the string that actually enters failure_reasons is `<case>.<side>.insufficient_samples=<n><2` (:373-379) and a scan of every gates/*/comparison.json failure_reasons finds 0 entries containing G4-FLOOR. So a reader who greps an artifact for the id from --help finds nothing, while grepping the prose finds 18 files (ledger notes, generated dashboards, PERF_TREND) that mention it for unrelated reasons. §4.1 now names the id, says it is a rule name rather than a reason string, gives the string to grep instead, and contrasts it with G4-E1, which does have a registry definition (CLOSED_DOORS.md:49, printed by gate_registry.py:274). Nothing measured: release-engineering record, perf_index stays 1.0.",
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/190612/pytest.json",
+  "baseline": 4490,
+  "delta": 0,
+  "failed": 0,
+  "note": "full suite on this cycle's tree: 4490 passed, 1 warning",
+  "passed": 4490,
+  "raw": "4490 passed, 1 warning"
+ },
+ "timed_path_proof": "git diff --stat e17fae71..HEAD lists only the ledger row, this gate directory and RELEASE_STANDARD.md: no file under mini_vllm/, no script, no test, no golden case, no threshold and no 评测口径 is touched",
+ "timed_path_untouched": true
+}

@@ -1,0 +1,44 @@
+{
+  "schema_version": 1,
+  "run_id": "163001",
+  "created_at": "2026-11-30T16:37:28+0800",
+  "branch": "bench-dev-improved-163001-agent1",
+  "proposal_id": "mem-163001-block-size-guard",
+  "agent": "agent1",
+  "tl_approval": "mem-163001-block-size-guard",
+  "tl_signoff": "",
+  "decision": "rejected",
+  "reason": "Gate-inert correctness/guard landing: Sequence.block_size is process-global class state republished by every LLMEngine.__init__, but prepare_decode does slot arithmetic with the runner's own self.block_size, so two live engines with different kvcache_block_size leave the older one decoding into another block's slots. mem-162157 measured that as silent wrong tokens (A at bs=8 diverged at lengths 9/12/16/33 with clean plausible ids) or a bare IndexError in the reverse order. ModelRunner.run now compares the two integers once per step and raises RuntimeError naming both values and the cause; the supplement pins the one unproven branch of the 160003 detokenizer resync (a rewrite whose common prefix is 0). No gate: mini_vllm/layers, models, attention, scheduler and sampling are byte-identical to base, the guard's raise never executes in a single-engine process, and loadavg was 41.4 at cycle start and 39-49 through the suite run, six to eight times the level at which the A/A null even sits in its recorded band, so a gate could not have separated a 3% effect from host drift. 431 passed / 0 failed on the landed tip.",
+  "notes": "Landed e5f870d (single parent 4c14fa0): model_runner.py check_block_size_agrees + one call at run entry, 2 guard tests (6 total), 1 detokenizer position-zero test (4 total), docs 428 -> 431. Bites: deleting the guard call gives 1 failed / 5 passed with the unexplained ValueError: max() arg is an empty sequence at model_runner.py:238; flipping detokenizer._emit common = 0 -> 1 gives 1 failed / 15 passed with deltas [' ', '', ' again']. OPEN DOOR (top perf lead, must not be re-sealed): the late lin-162157 lane reports the b8 dense-contiguous KV mirror at loadavg 16.5 as 1.1205 (CI 1.111-1.130), bit-exact, above the 1.0927 single-case bar, i.e. index ~1.0387, against a recorded best of 1.0278. It conflicts with attn-162157, which measured the same mirror at the op level as 0.66x end to end (0/25 pairs) despite the read itself being 1.27x faster, so the two experiments disagree on composition and must be reconciled before a gate is spent; the blocking design problem is memory (~3.7 GB of dense buffers at max_model_len 2048, and prefill_512 needs >= 528 positions), so the plausible shape is a bounded mirror with a gather fallback. b1 bandwidth is closed this round: lin-163001 verified the 2.3842 GB volume exactly (lm_head aliased to embed_tokens, tie counted once) and found no stream headroom over 39.7 GB/s at loadavg 14.7-49 (37.4 GB/s aggregate via 8 pinned procs, 30-31 GB/s summed), with per-op b1 linear already at 92% of wall and only ~41 of a 63.4 ms step streaming at all, so max r_b1 is 1.03-1.04; a loadavg<3 retest is still owed. samp-163001 settled the detokenizer holdback question in the other direction: the shipped Qwen3-0.6B sets clean_up_tokenization_spaces=false and transformers 5.17 refuses cleanup for BPE, so merge/delete rewrites are synthetic-only, ~18k prefix pairs showed no violation besides one already-handled split-UTF-8 U+FFFD, and the honest fix is to document the supersequence invariant plus a test allowing excess <= 2 rather than a K-character holdback (which would break 11/16 tests and defer every character). doc-163001 corrected a premise: 428 was right at HEAD, the rot is README's unpinnable '~10 s' and a 9-of-35 test-file list, so add tests/test_docs_test_list.py next round. corr-163001 found a second surviving wrong-value mutant: dropping index.html from prelease_publish.DASHBOARD_FILES keeps all 6 --check tests green. sched-163001 delivered two verified scheduler pins (length-guard-before-min_tokens order, and min_tokens delaying stop_token_ids), 26 lines, model-free, ~6 s, deferred only because the supplement slot was spent. Still deferred in priority order: bounded dense KV mirror; samp detokenizer contract doc+test; README test-inventory pin; sched two pins; prelease DASHBOARD_FILES pin; mem num_kvcache_blocks < -1 (recommended with the guard and deliberately not landed as a second source change, only -1/0 documented yet -5 silently auto-sizes, and Config silently clamps max_num_batched_tokens and max_model_len); attn KV-content oracle (4 tests, mutants kill 1/4 and 3/4); lin linear.py:41-42 panel figures (still the rejected 8-panel numbers, replacement text verified); doc runbook P7 plus the stale-reference table (CLOSED_DOORS:84 -> model_runner.py:315, TEAM_PROTOCOL:157 -> run_gate.py:199-207, README:17 overbroad against config.py:77); G4-FLOOR-1 (cv() is None below 2 samples yet the single-sample median enters perf_index and a None CV is never checked, reproduced acceptance at 1.042 with failure_reasons []) which needs its own TL-protected bar proposal; the A/A null at low load, still unmeasured below loadavg 30 because this round never fell below 41; and the gate-inert landing path, still defined nowhere while record_ledger enforces it and RELEASE_STANDARD contradicts it. 38th consecutive rejected cycle since v007.",
+  "kind": "no_gate",
+  "config": null,
+  "provenance": null,
+  "rounds": null,
+  "model": {
+    "path": null,
+    "sha256": null
+  },
+  "gate_artifact": "benchmarks/results/gates/163001/no_gate.json",
+  "perf_index": null,
+  "candidate": null,
+  "baseline": null,
+  "metrics": null,
+  "accuracy": {
+    "passed": null,
+    "exact": null,
+    "total": null,
+    "token_agreement": null
+  },
+  "failure_reasons": [],
+  "gates": {
+    "G0_scope": true,
+    "G1_tests": true,
+    "G2_accuracy": false,
+    "G3_performance": false,
+    "G4_reproducibility": null,
+    "G5_review": false,
+    "G6_merge": false
+  },
+  "main_touched": false,
+  "gate_duration_s": null
+}

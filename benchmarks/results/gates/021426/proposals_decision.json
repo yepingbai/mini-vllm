@@ -1,0 +1,10 @@
+{
+  "approved": {
+    "cycle": "021426",
+    "id": "entry-surface-and-version-drift",
+    "note": "文档记录：公开面与 __all__ 一致、LLM 是空子类、import 拉 29 个子模块但不拉 server、CLI 退出码矩阵、CLI 默认值与门禁配置两套数、__version__ 与发布线不同步"
+  },
+  "filed": 7,
+  "record": "no_gate",
+  "refuted": 6
+}

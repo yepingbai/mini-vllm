@@ -1,0 +1,112 @@
+{
+ "cycle": "101001",
+ "kind": "no_gate",
+ "branch": "bench-dev-improved-101001-agent1",
+ "base_sha": "bf16e2b",
+ "approved_proposal": "verification",
+ "decision": "rejected",
+ "passed": false,
+ "perf_index": 1.0,
+ "b8_tok_s": 83.31,
+ "b8_basis": "unchanged; not re-measured——本轮零候选代码、零新测量（只读档案：53 行 × 4 轮的轮间散布，算门禁功效）。",
+ "one_variable": "none built。本轮回答 100002 留下的唯一缺数：4 轮设计的功效/MDE 是多少，E（1.02@8）与 H（1.02@16）各自买到什么。",
+ "gate_power": {
+  "path": "benchmarks/results/gates/101001/power_analysis.json",
+  "doc": "docs/ANALYSIS_GATE_POWER.md",
+  "sd_round_pi_mean": 0.0216,
+  "sd_round_pi_median": 0.0187,
+  "se_of_4round_mean": 0.0108,
+  "mde_at_90pct_power_4rounds": 0.0316,
+  "sd_between_null_rows": 0.0088,
+  "pass_probability_by_true_effect": {
+   "E_8rounds_bar1.02": {
+    "1.000": 0.0044,
+    "1.010": 0.095,
+    "1.020": 0.5,
+    "1.025": 0.7439,
+    "1.030": 0.905,
+    "1.040": 0.9956,
+    "1.050": 1.0
+   },
+   "H_16rounds_bar1.02": {
+    "1.000": 0.0001,
+    "1.010": 0.0319,
+    "1.020": 0.5,
+    "1.025": 0.823,
+    "1.030": 0.9681,
+    "1.040": 0.9999,
+    "1.050": 1.0
+   },
+   "current_4rounds_bar1.03": {
+    "1.000": 0.0027,
+    "1.010": 0.0319,
+    "1.020": 0.177,
+    "1.025": 0.3216,
+    "1.030": 0.5,
+    "1.040": 0.823,
+    "1.050": 0.9681
+   },
+   "hypothetical_8rounds_bar1.03": {
+    "1.000": 0.0,
+    "1.010": 0.0044,
+    "1.020": 0.095,
+    "1.025": 0.2561,
+    "1.030": 0.5,
+    "1.040": 0.905,
+    "1.050": 0.9956
+   }
+  },
+  "rounds_needed_for_90pct_power": {
+   "0.010": {
+    "rounds_mean_estimator": 40,
+    "rounds_median_estimator": 63
+   },
+   "0.020": {
+    "rounds_mean_estimator": 10,
+    "rounds_median_estimator": 16
+   },
+   "0.025": {
+    "rounds_mean_estimator": 7,
+    "rounds_median_estimator": 10
+   },
+   "0.030": {
+    "rounds_mean_estimator": 5,
+    "rounds_median_estimator": 7
+   }
+  },
+  "conclusions": [
+   "4 轮 pi 的噪声约 ±1%（SE 0.0108），与 12 个 null 候选之间 SD 0.0088 互相印证",
+   "90% 功效的 MDE = 3.16%：1.03 这条 bar 正好压在检测下限上，17 次近失不是巧合而是分辨率边界",
+   "假通过率只有 0.27%——门禁不是放噪声进来，是功效不足；真 +2% 的候选 82% 概率被拒",
+   "E 与 H 在真效应 1.02 处功效都恰好 50%（bar 就设在 1.02），差别只在假通过率 0.44% vs 0.01%",
+   "要 90% 确认 +2% 赢面，bar 必须降到 1.006(4轮)/1.010(8轮)/1.013(16轮)——只加轮数永远只有 50%",
+   "1% 级差异需要 40+ 轮，在这台机器上不可判，任何『1% 提速』的说法在无配对设计前不成立"
+  ]
+ },
+ "changed_files": [
+  "docs/ANALYSIS_GATE_POWER.md",
+  "benchmarks/results/gates/101001/power_analysis.py",
+  "benchmarks/results/gates/101001/power_analysis.json",
+  "benchmarks/results/gates/101001/no_gate.json",
+  "benchmarks/results/gates/101001/pytest.json",
+  "benchmarks/ledger/101001.json"
+ ],
+ "timed_path_untouched": true,
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/101001/pytest.json",
+  "baseline": 1295
+ },
+ "timed_path_proof": [
+  "git diff --stat bf16e2b -- mini_vllm/ benchmarks/bench_gate.py scripts/run_gate.py 无输出",
+  "benchmarks/results/gates/101001/ 里没有 comparison*.json，本轮未启动 run_gate",
+  "阈值/脚本默认值/ledger schema 未改；分析脚本只读 benchmarks/ledger/*.json 的 rounds[]",
+  "未新增提案、未改 CYCLE_RUNBOOK.md、未改任何判定"
+ ],
+ "reason": "100002 把『门禁的钱花在哪、被谁判死』钉住了：47/53 次被拒，bar 判死 33 次，且 33 次的 pi 全落在 0.9738–1.0278、17 次近失在 1.00–1.03，而 A/A 包络上限 1.02902 已把 1.03 包住。剩下唯一缺数是功效：这台仪器到底能分辨多大的真效应。本轮用 53 行 × 4 轮的 rounds[].perf_index 实测：单轮 pi 的轮间 SD 0.0216（中位 0.0187），4 轮 SE 0.0108，12 个 null 候选之间 SD 0.0088（两条独立估计一致）。于是 90% 功效的 MDE = 2.927×0.0108 = 3.16%——bar 恰好压在检测下限上。算出各设计的通过概率：现状 4 轮 @1.03 对真 +2% 的候选只给 17.7% 通过率、对纯噪声只给 0.27% 假通过——所以门禁不是松，是功效不足，那 17 次近失大部分很可能是真的 1–2% 改善；E（8 轮 @1.02）与 H（16 轮 @1.02）在真 1.02 处都恰好 50%（bar 就在 1.02），差别只在假通过 0.44% vs 0.01% 与对 1.01 候选的拒绝率；若人类要 90% 确认 +2%，bar 必须降到 1.006/1.010/1.013（4/8/16 轮），只加轮数永远 50%。另记：1% 级差异需 40+ 轮，在此机器不可判。本轮只钉数、不改判定、不出新提案（E/H 的裁决仍归人类，本文件只补上它们缺的功效依据）。未合并、无新版本（v011）。",
+ "correctness_evidence": {
+  "bite": "前几轮一直把『门禁太严』当成 bar 位置问题（1.03 vs 1.02），从没算过这台仪器 4 轮能做到多小的 SE。算完发现 bar 恰好等于 MDE——争论 bar 位置其实是在争论一个自己刚好分不清的数。",
+  "before_after": "before: 'bar 设在 1.03 太严，候选过不去，应该讨论降到 1.02 或多跑几轮。' after: '4 轮 SE=0.0108，MDE(90%)=3.16%，bar 正好在检测下限；真 +2% 只有 17.7% 通过率、纯噪声假通过 0.27%。问题不是 bar 位置而是功效；只加轮数不改 bar 则 1.02 永远 50%，要 90% 必须把 bar 降到 1.006–1.013。'"
+ },
+ "next_variable": "若需要继续补依据：用 53 行的 rounds[] 做配对检验（同一轮内 A/B 成对差分），估计配对设计能把 SE 压到多少——若配对能把 SE 减半，等价于 4 轮变 16 轮而不加门禁时间，这是唯一可能在不改 bar 的前提下解决功效的工程手段。否则按 BRANCH_TRIAGE 的 fixes 车道给 19 个 correctness 分支排一个只跑 pytest 的批次。",
+ "extra": "只读轮；无 --no-ff 合并；无新版本；分析脚本可复跑（约 0.1 s）。"
+}

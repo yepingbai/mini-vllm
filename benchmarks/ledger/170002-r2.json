@@ -1,0 +1,49 @@
+{
+  "schema_version": 1,
+  "run_id": "170002-r2",
+  "created_at": "2026-12-05T17:06:23+0800",
+  "branch": "bench-dev-improved-170002-r2-agent1",
+  "proposal_id": "170002-row-artifact-perf-index",
+  "agent": "agent1",
+  "tl_approval": "APPROVED:170002-row-artifact-perf-index",
+  "tl_signoff": "agent1 (TL)",
+  "decision": "rejected",
+  "reason": "one variable: a row that cites a gate artifact must carry the perf_index that artifact froze. perf_index is the number the archive is read through -- the trend line, the dashboard's cumulative product and every version snapshot are built from the row field -- while the gate artifact beside it recorded the same number when the run happened. A12 binds those two sides, but only for decision == 'accepted' rows: 4 of the 572 rows that cite an artifact are accepted, so the other 568, every rejected and inconclusive row, were never compared. A rejected row could publish a perf_index its own witness does not hold and the cumulative curve, the registry and A88 would inherit the drift silently. A223 resolves each row's gate_artifact through artifact_root (A10 owns a citation that does not resolve), reads the number frozen in the artifact and requires the row field to be the same number, leaving rows that record no number on either side to the existing arms. Measured on 572 rows / 550 resolvable artifacts / 0 disagreement. No threshold, no golden byte and no measurement path changed. Chosen over lane-count, summary-csv-row-identity, docs-flag-existence, sparkline-data, snapshot-cv-tile, branch-run-id, manifest-files-existence and proposal-id-prefix, each of which lacks a portable second side, drifts on the immutable archive, or re-reads a field an existing arm already owns.",
+  "notes": "release-safety arm: no timed path touched, no gate run, perf_index pinned to 1.0; v011 decode_b8 78.76 tok/s stands as the latest measured perf number",
+  "kind": "no_gate",
+  "config": null,
+  "provenance": null,
+  "rounds": null,
+  "model": {
+    "path": null,
+    "sha256": null
+  },
+  "gate_artifact": "benchmarks/results/gates/170002-r2/no_gate.json",
+  "perf_index": 1.0,
+  "candidate": null,
+  "baseline": null,
+  "metrics": null,
+  "accuracy": {
+    "passed": null,
+    "exact": null,
+    "total": null,
+    "token_agreement": null,
+    "mode": null,
+    "git_commit": null,
+    "model_sha256": null,
+    "golden_sha256": null,
+    "invalid_token_ids": null
+  },
+  "failure_reasons": [],
+  "gates": {
+    "G0_scope": true,
+    "G1_tests": true,
+    "G2_accuracy": false,
+    "G3_performance": false,
+    "G4_reproducibility": null,
+    "G5_review": false,
+    "G6_merge": false
+  },
+  "main_touched": false,
+  "gate_duration_s": null
+}

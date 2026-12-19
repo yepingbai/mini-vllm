@@ -1,0 +1,10 @@
+{
+  "approved": {
+    "cycle": "023827",
+    "id": "multibyte-stop-holdback-units",
+    "note": "文档记录：holdback 按字符计（多字节 stop 只扣 1~2 个字符），被切开的字符由 _commit 压住从不进流；_safe_prefix 剥 U+FFFD 只在整段重解兜底里可观测，旧算式在那里会放出停串首字符"
+  },
+  "filed": 8,
+  "record": "no_gate",
+  "refuted": 7
+}

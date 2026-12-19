@@ -1,0 +1,66 @@
+[
+ {
+  "agent": "agent1",
+  "claim": "权重加载是两阶段：packed 完整性/已融合 key/多余层在写盘前拒绝，形状/类型/重复 key/tied 别名/参数缺齐在写盘后拒绝",
+  "id": "weight-loader-refusal-matrix",
+  "measured": "19 个参数里被改写数：少 q_proj 0、已融合 key 0、多一层 0、[1,1024] 6、int8 6、重复 key 冲突 10、tied 冲突 2、少 layernorm 10；25 张量/19 参数，qkv [128,64] 拼接逐位相等",
+  "variable": "docs/CYCLE_RUNBOOK.md §7.151",
+  "verdict": "approved"
+ },
+ {
+  "agent": "agent2",
+  "claim": "加载失败时模型对象一定没被写过，可以直接重试",
+  "id": "weight-loader-refusal-matrix-w2",
+  "measured": "形状/类型/重复 key/tied/参数缺齐五类在拒绝前已写 6/6/10/2/10 个参数，异常后模型是 checkpoint 值与 empty 垃圾的混合体",
+  "variable": "none",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "agent3",
+  "claim": "同形状但转置的方阵 shard 会被形状校验拒绝",
+  "id": "weight-loader-refusal-matrix-w3",
+  "measured": "64x64 转置 q_proj 直接加载成功，参数内容等于源张量转置，原值被静默替换",
+  "variable": "none",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "agent4",
+  "claim": "加载哪些 shard 由 model.safetensors.index.json 决定",
+  "id": "weight-loader-refusal-matrix-w4",
+  "measured": "index.json 从未被读；glob 到的 *.safetensors 全加载，只有一个 shard 文件加空 index 也能通过",
+  "variable": "none",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "agent5",
+  "claim": "packed 投影缺一个 shard 只是警告，缺的参数留空",
+  "id": "weight-loader-refusal-matrix-w5",
+  "measured": "缺 q_proj/k_proj/gate_proj 都是 ValueError incomplete checkpoint，报 received 与 needs 的差集，两层各一条",
+  "variable": "none",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "agent6",
+  "claim": "fp8 checkpoint 因为 is_floating_point 为真会被当浮点放过",
+  "id": "weight-loader-refusal-matrix-w6",
+  "measured": "float8_e4m3fn 被 itemsize<2 拦下并报 sub-byte storage 格式；float16 源被接受且参数仍是 float32",
+  "variable": "none",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "agent7",
+  "claim": "已经是统一 qkv_proj 格式的 checkpoint 能直接加载",
+  "id": "weight-loader-refusal-matrix-w7",
+  "measured": "qkv_proj key 与统一格式都被拒：本加载器只认 q/k/v 分片，报 already-fused projection",
+  "variable": "none",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "agent8",
+  "claim": "checkpoint 里同名 key 出现两次一定会被拒绝",
+  "id": "weight-loader-refusal-matrix-w8",
+  "measured": "两 shard 里同值重复 key 静默通过；只有值不同才报 slot 冲突并给出最大元素差 1.07",
+  "variable": "none",
+  "verdict": "refuted: folded into the approved w1 lane"
+ }
+]

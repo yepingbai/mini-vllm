@@ -1,0 +1,38 @@
+{
+ "run_id": "023001",
+ "cycle": "023001",
+ "branch": "bench-dev-improved-023001-agent1",
+ "base_sha": "dcc0f02",
+ "lane_count": 1,
+ "filed": [
+  "023001-suite-artifact-declared"
+ ],
+ "filed_note": "One lane, a documented deviation from the eight-lane brief. Performance lanes were not filed -- closed against the corrected decode model in 152040, every ceiling below the ~5% a draw must clear under the 77% CV refusal rate.",
+ "not_filed": [],
+ "rejected": {},
+ "approved": {
+  "id": "023001-suite-artifact-declared",
+  "kind": "release-safety",
+  "single_variable": "whether the pytest.json an artifact names in test_suite.artifact is declared in that same artifact's changed_files, either as the file itself or through a listed directory that contains it -- five tests covering a direct declaration, a directory declaration, an undeclared file, an artifact naming no suite artifact and a similar-but-different directory, no measurement.",
+  "why": "the artifact ships its suite result beside it and points at it, and separately enumerates what the cycle touched. A19 reads the list to prove the landed files are listed, A50 to prove the listed paths exist; nothing connects the citation to the list, so the file carrying the numbers the release gate reads can be the one file missing from the cycle's account of what it wrote.",
+  "tl_approval": "approved as the cycle's single construction; the citation and the file list are both claims about the same directory and nothing compared them.",
+  "landed": {
+   "files": [
+    "scripts/check_evidence.py",
+    "tests/test_check_evidence_suite_artifact_declared.py"
+   ],
+   "commit": "PENDING",
+   "tests_added": 5,
+   "predicate": "the path in test_suite.artifact must equal an entry of changed_files, or start with a listed directory entry followed by a separator",
+   "archive": "206 artifacts name a suite artifact, 203 declared, 3 advisory misses (015003, 120335, 121236); check_evidence RESULT: PASS"
+  }
+ },
+ "carried": {
+  "perf-index-recompute": "perf_index is not recomputable from the artifact alone: run_gate aggregates before rounding, so the median block and the index differ by ~1e-5.",
+  "accuracy-omitted-flag": "16 legacy artifacts omit accuracy.passed while the shipped accuracy.json states true.",
+  "timed-path-flag": "timed_path_untouched is still unread; its proofs argue case-by-case that the gate never enters the touched branch.",
+  "registry-status-classification": "A45 binds identity; the status column remains the registry writer's classifier.",
+  "landed-commit-pending": "approved.landed.commit stays 'PENDING'."
+ },
+ "tl_signoff": "agent1 (TL)"
+}

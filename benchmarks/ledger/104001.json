@@ -1,0 +1,49 @@
+{
+  "schema_version": 1,
+  "run_id": "104001",
+  "created_at": "2026-12-03T10:42:14+0800",
+  "branch": "bench-dev-improved-104001-agent1",
+  "proposal_id": "verification",
+  "agent": "agent1",
+  "tl_approval": "",
+  "tl_signoff": "",
+  "decision": "rejected",
+  "reason": "103001 量到过 bar 后只有 22.2% 落地，并提议『把辅助通过系数提到 0.5』；本轮把这个系数拆开。对 53 次抽样做字符串级反事实：删掉某一族失败理由重算是否通过。结果：忽略全部六个 CV 单元救回 6 次（011837 014232 015313 021313 030001 031012）、误放 0 次；只忽略基线臂 CV 或只忽略 ttft_cv 各救 2 次；只忽略地板救 1 次（003246）；而忽略候选臂 CV、忽略 tok_s_cv、忽略轮间一致性各救 0 次——候选臂 CV 与一致性在这份档案里从未单独否决过任何过 bar 的抽样。所有放宽的误放都是 0，因为 16 次真效应低于 1.0 的抽样没有一次能过 1.03 这条 bar，即 CV/地板在这份档案里的边际保护是 0。所以『把系数提到 0.5』有直接、零成本的实现：保留 bar/精度/pytest，只把六个 CV 单元从否决降级为记账，落地数 4→10、每门禁小时 1.27→3.17（约 2.5×）。紧接着查为什么逐条微调不行：14 次的失败理由条数 1-6 条，但按指标族归并后 3 次只有 1 族、6 次 2 族、5 次 3 族——一次抖动会让同族多个单元齐响，理由不独立。因此按单元切除（基线臂/ttft）最多救 2 个；按族整体取舍才救 6 个。也试了『≥K 个族才否决』：K=2 救 3 次但放行13 次空跑、K=3 救 9 次但放行 16 次，族数与证据强度反相关（抖动大才多族齐响），不可用。只钉数、不改判定：CV 是否该有否决权归属人类。未合并、无新版本（v011）。",
+  "notes": "只读轮：aux_rules.py 对 14 次过 bar 被拒的抽样做逐条判据反事实（忽略全部 CV 救 6 次/误放 0）；reason_families.py 证明理由共线（1-2 族占 9/14）。pytest 1295 passed 在加行前跑。",
+  "kind": "no_gate",
+  "config": null,
+  "provenance": null,
+  "rounds": null,
+  "model": {
+    "path": null,
+    "sha256": null
+  },
+  "gate_artifact": "benchmarks/results/gates/104001/no_gate.json",
+  "perf_index": 1.0,
+  "candidate": null,
+  "baseline": null,
+  "metrics": null,
+  "accuracy": {
+    "passed": null,
+    "exact": null,
+    "total": null,
+    "token_agreement": null,
+    "mode": null,
+    "git_commit": null,
+    "model_sha256": null,
+    "golden_sha256": null,
+    "invalid_token_ids": null
+  },
+  "failure_reasons": [],
+  "gates": {
+    "G0_scope": false,
+    "G1_tests": true,
+    "G2_accuracy": false,
+    "G3_performance": false,
+    "G4_reproducibility": null,
+    "G5_review": false,
+    "G6_merge": false
+  },
+  "main_touched": false,
+  "gate_duration_s": null
+}

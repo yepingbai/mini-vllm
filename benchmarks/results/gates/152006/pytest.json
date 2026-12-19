@@ -1,0 +1,13 @@
+{
+ "passed": 1833,
+ "failed": 0,
+ "errors": 0,
+ "skipped": 0,
+ "baseline": 1823,
+ "raw": "1833 passed, 1 warning",
+ "command": "python -m pytest -q",
+ "new_tests": [
+  "tests/test_check_evidence_sample_matrix.py"
+ ],
+ "note": "full suite on branch bench-dev-improved-152006-agent1: 1833 = 1823 baseline + 10 new tests for the sample-matrix arm."
+}

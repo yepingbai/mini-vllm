@@ -1,0 +1,64 @@
+{
+  "schema_version": 1,
+  "run_id": "215217",
+  "created_at": "2026-12-13T22:53:41+0800",
+  "branch": "bench-dev-improved-215217-agent1",
+  "proposal_id": "p-215217-lane-h-g4-rounds-not-consistent",
+  "agent": "agent1",
+  "tl_approval": "APPROVED:p-215217-lane-h-g4-rounds-not-consistent",
+  "tl_signoff": "REJECTED",
+  "decision": "rejected",
+  "reason": "approved variable withdrawn at verification: 'rounds_not_consistent:' is a SPEED verdict (emitted only at median(per-round perf_index) <= 1.0, scripts/run_gate.py:446), not a stability verdict, so making it a fourth decisive prefix in record_ledger.reproducibility() would have marked 19 honestly-stable measurements unstable, reversed cycle 191509's deliberate is-True pin (commit 2ec22a3b, whose docstring already stated the correct reading), and moved gates_assessed_clean 59 -> 40 / true_to_false 0 -> 19 over an append-only ledger whose bytes did not change. The build was reverted before any commit, any full-suite pass or any benchmarks/results/ write; the worktree is byte-identical to base_sha f260490d. Nothing landed, so no gate was run: perf_index 1.0 is the machine sentinel, rounds 0, metrics/baseline/candidate null, timed_path_untouched true.",
+  "notes": "Build archived before revert at dsh_output/215217/withdrawn/ (diff 553 lines 22:09:08, WITHDRAWN.md 22:09:14) and the red-first log at dsh_output/215217/red_first.log (4 failed / 10 passed, EXIT 1) -- the red was evidence AGAINST the variable. Suite: authoritative pass2 green (4946 passed, 1 xfailed, 1239.72 s, EXIT 0); the pass1 red (9 failed / 4937 passed) is kept in pytest.json:history because its failures were all about this cycle's own not-yet-written artifacts. All eight lane verdicts and the withdrawal reasoning are in no_gate.json and .orchestrator/tl/215217.json; the lesson is docs/CYCLE_RUNBOOK.md §7.382.",
+  "kind": "no_gate",
+  "config": {
+    "device": "cpu",
+    "dtype": "float32",
+    "threads": 8,
+    "model": "/data/home/lucasbai/models/Qwen3-0.6B",
+    "note": "本轮没有跑任何计时用例；这四格是门禁契约的机器口径，不是本轮的实测条件。"
+  },
+  "provenance": {
+    "kind": "unavailable",
+    "why": "comparison carries config but no provenance object; no gate invocation was recorded to copy argv/script digest from"
+  },
+  "rounds": 0,
+  "model": {
+    "path": "/data/home/lucasbai/models/Qwen3-0.6B",
+    "sha256": "f47f71177f32bcd101b7573ec9171e6a57f4f4d31148d38e382306f42996874b"
+  },
+  "gate_artifact": "benchmarks/results/gates/215217/no_gate.json",
+  "perf_index": 1.0,
+  "candidate": null,
+  "baseline": null,
+  "metrics": null,
+  "accuracy": {
+    "passed": true,
+    "exact": 12,
+    "total": 12,
+    "token_agreement": 1.0,
+    "mode": "exact",
+    "git_commit": null,
+    "model_sha256": "f47f71177f32bcd101b7573ec9171e6a57f4f4d31148d38e382306f42996874b",
+    "golden_sha256": "654aaf2a236d93e461ad4c350047d82c183f5da370e0ec1750d4c4368fd03f85",
+    "invalid_token_ids": []
+  },
+  "failure_reasons": [
+    "approved_variable_withdrawn_at_verification: `run_gate.decide` emits `rounds_not_consistent:<r1>,...` under exactly one predicate -- `elif median(values) <= 1.0` (scripts/run_gate.py:446), where `values` are the per-round perf_index (candidate/baseline) -- i.e. the median round was not a win. That is a SPEED statement, the territory of G3_performance, which is already `false` on all 19 rows via `perf_index < 1.03`. It is not a STABILITY statement: a round set of 0.914/0.918/0.906/0.929 has ~1% spread and is an unusually reproducible measurement of a loss. G4 is defined in docs/RELEASE_STANDARD.md:321 as metadata completeness + CV <= 8% + same hash/threads/load, and `reproducibility()` already reads the CVs directly (CV_FAILURE is decisive on its own), so the added prefix would have marked 19 honestly-stable measurements as unstable",
+    "the_withdrawal_reverses_no_prior_decision_but_would_have_created_one: the `is True` the proposal replaced was a deliberate pin from cycle 191509 (commit 2ec22a3b, tests/test_ledger_g4_structural.py::test_rounds_not_consistent_stays_reproducible) whose docstring already stated the correct reading -- 'Inconsistent-but-complete rounds are reproducible, just slower. ... Only a missing round is an absence of evidence' -- and cycle 191509 is the very cycle that added the sibling `rounds_incomplete` clause the proposal cited as precedent",
+    "the_published_numbers_would_have_moved_without_the_evidence_moving: landing it re-derives gates_assessed_clean 59 -> 40 and true_to_false 0 -> 19 over an append-only ledger whose bytes did not change, and docs/CYCLE_RUNBOOK.md §7.139 documents 59 as 'the only status a reader may quote as G4 assessed and clean'. That is the governance defect class in reverse -- a claim changing while the evidence stands still -- and the proposal carried no runbook/dashboard update for it",
+    "no_measurement_was_attempted: `git diff` base_sha..tree is empty (the withdrawn edit was in `scripts/record_ledger.py` and the three test files, all reverted; the new test file was deleted), so `timed_path_proof.json` records `intersection: []` / `timed_path_untouched: true` and this round is a genuine no_gate: perf_index 1.0 is the machine sentinel, rounds 0, metrics/baseline/candidate null. Nothing here is a reading",
+    "every_one_of_the_seven_perf_lanes_sat_at_or_below_the_bar: A <= 1.0003 (sampler metadata built then discarded under greedy), B 1.019 (the b8 KV read defect is already shipped; the exhausted remainder is inside the A/A band), C 1.0227 (linear at the sgemm peak; recommends closing the lane), D 1.085 nominal / 1.031 de-biased / 1.019 pessimistic (its 117 us/call rests on the loadavg-12.2 pre-mirror 133419 profile, while the in-engine 16-thread number in docs/CYCLE_RUNBOOK.md:11106 is 0.79 ms/step over 56 calls ~ 14 us/call -- an 8x disagreement the proposal concedes by halving, and 110 removed calls at 14-28 us is 1.5-3.1 ms ~ 1.005-1.010), E 1.0035 (argmax scalar reduce), F 1.0 (MDE 1.0309 > the 1.03 bar: no archived round set is judgeable at this sample count), G 1.0 (a real silent-wrong-output hole at engine admission, but `mini_vllm/` is TIMED, so fixing it would force a real gate this round cannot pass)"
+  ],
+  "gates": {
+    "G0_scope": true,
+    "G1_tests": true,
+    "G2_accuracy": true,
+    "G3_performance": false,
+    "G4_reproducibility": null,
+    "G5_review": false,
+    "G6_merge": false
+  },
+  "main_touched": false,
+  "gate_duration_s": null
+}

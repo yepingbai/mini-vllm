@@ -1,0 +1,116 @@
+{
+ "cycle": "014602",
+ "kind": "no_gate",
+ "branch": "bench-dev-improved-014602-agent1",
+ "base_sha": "2234713",
+ "approved_proposal": "release-014602",
+ "decision": "rejected",
+ "passed": false,
+ "perf_index": 1.0,
+ "b8_tok_s": 79.2357,
+ "b8_basis": "unchanged; accepted v008 level = benchmarks/ledger/172002.json metrics.decode_b8.candidate.primary_tok_s 79.23574815981877 tok/s (cumulative chain product 2.1118050198979734, not an end-to-end figure)",
+ "one_variable": "E1-pytest-int severity: a schema-era gate record (is_modern(cycle) OR 'cycle' in record OR 'test_suite' in record) whose pytest.json carries no integer `passed` is an ERROR instead of a WARN. No other check's severity, no threshold, no bar and no record content changes.",
+ "changed_files": [
+  "scripts/check_evidence.py",
+  "tests/test_check_evidence.py",
+  "benchmarks/results/gates/014602/no_gate.json",
+  "benchmarks/results/gates/014602/pytest.json",
+  "benchmarks/ledger/014602.json"
+ ],
+ "timed_path_untouched": true,
+ "timed_path_proof": [
+  "git diff --stat 2234713 -- mini_vllm/ benchmarks/bench_gate.py scripts/run_gate.py benchmarks/check_accuracy.py is empty (0 lines): the change is a read-only validator plus its unit tests",
+  "check_evidence.py writes nothing -- it walks gate dirs, reads json, prints and exits; running it on the patched tree leaves git status showing only the two patched files",
+  "the gate was not invoked on this cycle, so the 1.03 bar, --rounds, --reps, --max-cv and the accuracy bar are untouched by construction; perf_index is recorded 1.0 because no timing was measured"
+ ],
+ "reason": "The cycle's only landable-vs-banked decision was governance-shaped, like the two cycles before it: seven of eight lanes produced no perf variable (the perf doors documented in gate 011824 and 014602's l10 stay closed on measurement), and the remaining lanes offered one evidence-integrity fix plus five measured tests-only pins. r10 was approved because its defect is permanent rather than incidental: is_modern() compares cycle ids to GEN2='180002' as strings, so every id minted after local midnight begins with '00' and falls below it -- which means A7, landed one cycle ago specifically to make schema-era records ship pytest.json, is accompanied by an E1 check that is advisory for exactly those records, and will stay advisory for every cycle until 18:00 each day. The lane measured the hole end to end ({} plus a '9999 passed' claim -> exit 0 PASS) and I reproduced it, plus M3 across all four post-midnight dirs, in an independent /tmp copy. The patch reuses A7's own schema_era predicate so the two halves of the same requirement share one era definition, keeps the pre-schema WARNs so no published history is rewritten, leaves the real tree's output byte-identical, and is threshold-free. v10 (make_report non-finite refusal) was the better-engineered proposal and its defect is more spectacular -- a nan cell inverts the published GEMM conclusion, or silently publishes a wrong '3.8%' -- but the lane honestly measured that no current bench run can produce a non-finite wall_s, so it protects against hand-edits and tool-generated CSVs rather than against anything this project can emit today. It is banked first. No mini_vllm/ file was touched, no gate was burned, main was never touched, and the timed path (1.03 bar, --rounds 4 --accuracy, accuracy 12/12) is untouched by construction, so perf_index is recorded 1.0 and the decision is rejected.",
+ "defect_provenance": [
+  "scripts/check_evidence.py:43 (base) -- is_modern() is a string comparison against GEN2='180002', so '002252', '003730', '005237', '011824' and any post-midnight id compare below it",
+  "scripts/check_evidence.py:135 (base) -- E0-E3 are all entered inside `if os.path.exists(ptp)`, so an empty-but-present pytest.json passes E0 and gives E2/E3 nothing to compare",
+  "scripts/check_evidence.py:~204 (base) -- E1's severity predicate is `ERROR if modern else WARN`, the only reader of pytest.passed, so the four post-midnight schema-era dirs are exactly the records it exempts",
+  "scripts/check_evidence.py A7 (landed 011824) -- A7 forces a schema-era record to ship pytest.json but says nothing about its contents, so the requirement and its enforcement disagreed on which records they cover",
+  "measured on the real tree before the patch: `echo '{}' > benchmarks/results/gates/011824/pytest.json` -> ERRORS 0, WARNINGS 5, RESULT: PASS, exit 0, and still PASS with test_suite.result='9999 passed'"
+ ],
+ "correctness_evidence": {
+  "bite": "Proven by the TL in /tmp/tl-bite-014602 (cp -a of the patched tree at 2234713, .git kept, deleted afterwards). Mutation M1: `echo '{}' > benchmarks/results/gates/011824/pytest.json` (a schema-era, post-midnight record). BASE (patched, untouched): exit 0, 'ERRORS: 0 (0 baselined, 0 new); WARNINGS: 4', RESULT: PASS. M1: exit 1, '011824 ERROR E1-pytest-int ... pytest.passed=None is not an int', RESULT: FAIL (1 new error(s)). M2 (same {} plus test_suite.result rewritten to '9999 passed'): exit 1, RESULT: FAIL (1 new error(s)) -- the exact unverifiable pass count A7 was landed to prevent, reached without deleting any file. M3 (all four post-midnight dirs 002252/003730/005237/011824 set to {}): exit 1, RESULT: FAIL (4 new error(s)).",
+  "before_after": "before: an empty, null, string, float or boolean `passed` payload in a schema-era gate dir kept its 'N passed' claim and the validator reported PASS, exit 0, even with the claim rewritten to a lie, because E1 was the only reader of pytest.passed and its severity was gated on a string compare that every post-midnight id fails. after: FAIL, exit 1, naming the record and the payload. The artifact A7 makes the record ship can no longer be present and empty.",
+  "positive_control": "the real tree's verdict is unchanged: exit 0, 'ERRORS: 0 (0 baselined, 0 new); WARNINGS: 4', RESULT: PASS, and the full output is byte-identical before and after the patch (md5 3c0b8fb6a7cb1dbbda6e78181e629860 on both runs, diff empty). The four pre-schema dirs that carry no cycle/test_suite claim (115006/125347/130009/131730) keep their advisory E1-pytest-int WARN, so no history is rewritten.",
+  "regression_matrix": [
+   "M1 {} in gates/011824/pytest.json (TL-verified): base exit 0 PASS / patched exit 1 E1 ERROR",
+   "M2 {} plus test_suite.result='9999 passed' (TL-verified): base exit 0 PASS / patched exit 1 E1 ERROR",
+   "M3 all four post-midnight dirs {} (TL-verified): base exit 0 PASS / patched exit 1, 4 new errors",
+   "M4 {'passed': true} -> PASS before, FAIL after (lanes measured; also frozen as a test case)",
+   "M5 pytest.json deleted (control, must stay FAIL): FAIL before and after -- A7 already covered it",
+   "M6 modern id with {} (control, must stay FAIL): FAIL before and after -- `modern` already covered it",
+   "M7 {'passed': null} -> PASS before, FAIL after",
+   "rejected predicate variants, measured: 'decision|perf_index' retro-fails 25 pre-schema dirs; 'has a ledger row' retro-fails 4 (110009/113036/114011/175001); schema_era=False retro-fails the entire era"
+  ],
+  "negative_control": "tests/test_check_evidence.py copied onto the UNPATCHED scripts/check_evidence.py (TL-verified in /tmp/tl-neg-014602, deleted afterwards): 2 failed / 34 passed -- test_empty_pytest_json_cannot_corroborate_the_claim and test_non_int_pytest_payload_on_a_wrapped_cycle_fails. Against the patched validator: 36 passed. The new assertions fail on the old behaviour and only on it; the two positive-control tests in the same diff pass on both sides."
+ },
+ "test_suite": {
+  "command": "python -m pytest tests/ -q -p no:cacheprovider",
+  "result": "675 passed, 1 warning in 19.78s",
+  "baseline": 671,
+  "delta": 4
+ },
+ "proposals": [
+  {
+   "id": "release-014602",
+   "lane": "release",
+   "verdict": "approved",
+   "gist": "E1-pytest-int (the only reader of pytest.passed) had its severity gated on is_modern(cyc) = cyc.isdigit() and cyc >= GEN2='180002' (scripts/check_evidence.py:43), a string compare, while A7 (landed 011824) makes every schema-era record ship benchmarks/results/gates/<id>/pytest.json. Every cycle id minted after local midnight begins with '00' and therefore sorts below '180002', so the four newest records (002252/003730/005237/011824) -- and every record this project will mint until 18:00 -- are exempt from A7's own companion check. Measured at 2234713: echo '{}' > benchmarks/results/gates/011824/pytest.json -> ERRORS 0, WARNINGS 5, RESULT: PASS, exit 0, and still PASS with test_suite.result rewritten to '9999 passed'. Fix = one predicate, 'modern' -> '(modern or schema_era)', reusing A7's existing definition ('cycle' in record or 'test_suite' in record), plus a docstring sentence and 4 tests. Real-tree output byte-identical (md5 3c0b8fb6a7cb1dbbda6e78181e629860 on both sides); the four pre-schema dirs keep their advisory WARN because they carry no cycle/test_suite claim, so no history is rewritten. Rejected alternatives measured: 'decision|perf_index' predicate retro-fails 25 pre-schema dirs, 'has a ledger row' retro-fails 4 (110009/113036/114011/175001), schema_era=False retro-fails the whole era."
+  },
+  {
+   "id": "verification-014602",
+   "lane": "verification",
+   "verdict": "rejected",
+   "gist": "Fail closed on non-finite summary.csv cells in benchmarks/make_report.py: math.isfinite guard at the single choke point _coerce (placed after the try/except so it is not swallowed) + load_summary ValueError -> SystemExit before build_figures(), so any of nan/NaN/-nan/inf/Infinity/-inf/1e400 exits 1 having written ZERO artifacts and leaving the previous RESULTS.md + figs byte-identical. Reproduced the headline defect and found a worse silent case: nan@row6 flips RESULTS.md from '5.7% ... GEMM is not the bottleneck' to 'nan%' with the opposite recommendation, and nan@row10 (the real 42.28 tok/s peak) exits 0 and publishes a plausible-but-wrong '3.8%' with no nan token near it; refuted the claim that inf already exits 1 (inf@row17 exits 0 and publishes 6 'inf' tokens). Suite 671 -> 682 (+11), real report regenerated byte-identically (sha256 f4127bed0e086292cea8f987e17025bbd89b11d97f2ff7b1ca1637d7ff0a920d), negative control 10 failed / 62 passed against the unpatched generator. Banked: the lane measured that NO current bench run can emit nan/inf (perf_counter is always finite and the division is guarded by 'if wall'), so it is defence-in-depth rather than a live bug -- which is why it lost to r10."
+  },
+  {
+   "id": "gemm-linear-014602",
+   "lane": "gemm-linear",
+   "verdict": "rejected",
+   "gist": "Lane returned empty after closing the door on measurement: the LM-head panel-count lever only helps at M==1 and caps perf_index at <= 1.010-1.012, so no gate-worthy variable exists on this path. Staged fallback only: run_gate.py fail-closed when --rounds 1 is asked to enforce consistency (consistency_not_enforced:rounds=1<2 + config.consistency.enforced), suite 671 -> 674; banked."
+  },
+  {
+   "id": "correctness-014602",
+   "lane": "correctness",
+   "verdict": "rejected",
+   "gist": "Tests-only pin of the rendered PERF_TREND.md cells, driven through the real renderer (make_trend.main() plus its fmt/metric helpers) into tmp_path rather than re-implementing the formatter: tests/test_perf_trend_cells.py, suite 671 -> 675, module 0.36 s. Bite matrix with/without the pin: falsified cell 1 failed, wrong count 2, deleted 4 (+1 skip), swapped rows 2, edited reason 1, truncated row 2, baseline 671 everywhere; a 116-row .md goes red and prelease_publish.py --run-id 011824 --no-registry --no-dashboard restores sha256 a1edf56e... and the pin goes green. Only the .md is pinned (figs still have two writers). Banked."
+  },
+  {
+   "id": "prefill-sched-014602",
+   "lane": "prefill-sched",
+   "verdict": "rejected",
+   "gist": "Tests-only pin of Scheduler.preempt()'s appendleft requeue order (scheduler.py:144), victim read from SequenceStatus.WAITING: tests/test_scheduler_preempt_requeue_order.py, 2 tests, suite 671 -> 673. appendleft->append 2 failed, insert(1) 2 failed, insert(0) alias 2 passed (disclosed as an alias the pin cannot distinguish); reverse isolation green on the max_model_len double mutant; preempt census at this tip = 5 calls, 4 at waiting=0 and 1 at waiting=1 as the sole element. A wall-clock variant was measured (pristine/clamp-only/term-only pass, both-removed fails 17 <= 16) and deliberately NOT staged. Banked."
+  },
+  {
+   "id": "attn-kv-014602",
+   "lane": "attn-kv",
+   "verdict": "rejected",
+   "gist": "Replaces the self-referential KV reference (tests/test_attention_kv.py:22-30 calls A._gather_cached + A._sdpa, i.e. the code under test) with a hermetic float64 oracle that materialises paged rows one physical token at a time in listed allocation order and attends with einsum/softmax + manual GQA repeat: tests/test_attention_kv_oracle.py, suite 671 -> 675 passed + 1 strict xfail, module 0.18-0.48 s, margin 3.576e-07 vs ATOL 2e-5 (55.9x). Kill matrix oracle-alone/legacy-alone/full: M2 2F/5P/3F+672P, M3 3F/5P/5F+670P, M4 3F/5P/13F+662P, M6 1F/5P/5F+670P -- legacy green on all four, negative control holds. Honest limitation, measured by the lane: with the oracle removed all four mutants are still caught at e2e/ragged level, so this is hermetic localisation, not a new hole. Exact row order defended as a real prefill-causality contract (multiset and output-only checks provably stay green under M2 on aligned tables). Banked."
+  },
+  {
+   "id": "memory-capacity-014602",
+   "lane": "memory-capacity",
+   "verdict": "rejected",
+   "gist": "Stages the CPU KV autosize pin (model_runner.py:206-231, the only production code that sets num_kvcache_blocks on CPU) in an improved 8-test form: suite 671 -> 679, file 0.04-0.07 s, 18/18 repeats green. Found a real suite gap at this tip -- M8 (hard-coded `budget // 8192` divisor) SURVIVES both the as-is module and the ENTIRE suite, because block_bytes only ever entered as a divisor at one synthetic geometry -- and closes it by parametrizing the tight-RAM case over 8,192 B and 131,072 B: 8/8 kills in both scopes vs the as-is 7/8. Also removed the as-is 'lower max_model_len/max_num_seqs' remediation-prose assertion after measuring it redundant (M5 still dies to the match= substring, which is the only observable separating refusal 4a from 4b). Banked as the strongest tests-only item."
+  },
+  {
+   "id": "decode-sampling-014602",
+   "lane": "decode-sampling",
+   "verdict": "rejected",
+   "gist": "Pins both copies of the greedy 1e-5 temperature ceiling (kernel sampler.py:134/:135-136/:138/:155 and validator sampling_params.py:76 driving the model_runner.py:527-528 top_k/top_p strip) with a tied [1.0,1.0] row that survives the /1e-5 divisor: suite 671 -> 678, module 0.13 s, six mutants 3/3/1/1/1/1 with outside=[] every time; one anomalous 2-failure count did not reproduce (20/20 module runs green). Measured improvement over the deferred draft: the as-is module admits any constant in [1e-5, 2e-5) (1.5e-5 and 1.2e-5 pass), tightening JUST_ABOVE 2e-5 -> 1.001e-5 narrows it to [1e-5, 1.001e-5) and kills both. Defect (B) correctly reported NOT pinnable: seed 7 draws [1]*10 because _seeded_multinomial re-seeds per call, so a streaming assertion is red today. Banked."
+  }
+ ],
+ "deferred_findings": [
+  "verification-014602 (largest measured class, runner-up): non-finite summary.csv cells are accepted by _coerce today, so make_report.py publishes a nan/inf conclusion. Measured at 2234713: nan@row6 flips '5.7% ... GEMM is not the bottleneck' to 'nan%' with the opposite recommendation; nan@row10 (the real 42.28 tok/s peak) exits 0 and silently publishes a wrong but plausible '3.8%'; inf@row17 exits 0 with 6 'inf' tokens, refuting the 'inf already exits 1' claim (inf@row0 only exits 1 via an incidental OverflowError in build_figures' axis ticks). Staged patch +91/-1 over 2 files, suite 671 -> 682, real report byte-identical (f4127bed...a920d), negative control 10 failed / 62 passed. Residual: the write side (bench_cpu.summarize/_round) is still unguarded, and 'n/a' still raises TypeError instead of refusing cleanly (_NUMERIC_HINTS at make_report.py:31 is defined but unused).",
+  "memory-capacity-014602 (strongest tests-only item): M8, a hard-coded `budget // 8192` divisor in the CPU KV autosize path, SURVIVES the entire suite at 2234713 -- a real unpinned behaviour, not a style gap. Staged 8-test module kills 8/8 in both scopes and takes the suite to 679; the as-is draft from 011824 is 7/8 and only reaches 678 at this tip (not 675 as measured last cycle).",
+  "decode-sampling-014602: greedy ceiling pinned to the band [1e-5, 1.001e-5) (suite 671 -> 678, six mutants 3/3/1/1/1/1). Deliberate trade-off: a future intentional ceiling change must update CEILING/JUST_ABOVE in the same diff. Defect (B) is not pinnable without encoding the bug.",
+  "attn-kv-014602: hermetic float64 KV oracle, suite 671 -> 675 + 1 strict xfail, four-mutant kill 2/3/3/1 with the legacy self-referential module green on all four. The strict xfail becomes a failure the day _cache_view is fixed, by design; that fix must also update tests/test_attention_kv.py::test_cache_view_contiguous_returns_view, which currently asserts the buggy 130-row shape.",
+  "correctness-014602: PERF_TREND.md cell pin through the real renderer, suite 671 -> 675, six-mutant bite matrix. Only the .md is pinned -- the two figs/perf_*.svg still have two writers (make_trend vs make_dashboard), so a pin there would be a false red.",
+  "prefill-sched-014602: preempt() appendleft requeue-order pin, suite 671 -> 673; insert(0) is an indistinguishable alias and is disclosed as such.",
+  "gemm-linear-014602: no perf variable left on this path (panel count only helps the LM head at M==1 and caps perf_index at <= 1.010-1.012). Staged fallback: run_gate.py fail-closed when --rounds 1 is asked to enforce consistency, suite 671 -> 674."
+ ],
+ "main_touched": false
+}

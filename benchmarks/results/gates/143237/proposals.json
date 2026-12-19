@@ -1,0 +1,30 @@
+{
+ "run_id": "143237",
+ "round": "artifact-side approval receipt binding",
+ "proposals": [
+  {
+   "id": "artbind",
+   "kind": "construction",
+   "title": "bind a gate artifact's approval receipt to its own decision file",
+   "claim": "436 gates/*/no_gate.json carry tl_proposal_id; anchored on the artifact's own proposals_decision.json approved id, 426 bind and exactly 6 break.",
+   "scope": ["scripts/check_release_state.py", "tests/test_check_release_state_artifact_approval_binding.py"],
+   "owner": "agent1",
+   "status": "approved"
+  },
+  {
+   "id": "tlcensus",
+   "kind": "read-only verification",
+   "title": "census the artifact population and try to refute the anchor choice",
+   "owner": "agent1",
+   "status": "read_only"
+  },
+  {
+   "id": "tlrisk",
+   "kind": "read-only adversarial",
+   "title": "try to make the new reader fail open",
+   "owner": "agent1",
+   "status": "read_only"
+  }
+ ],
+ "note": "carried over from last round: the census that named the population (436 artifacts, 3 cross-wired) was filed by the tlcensus lane and is the reason this round exists."
+}

@@ -1,0 +1,61 @@
+{
+  "schema_version": 1,
+  "kind": "no_gate",
+  "cycle": "104648",
+  "agent": "agent1",
+  "branch": "bench-dev-improved-104648-agent1",
+  "base_sha": "9f9610f10dec62197e27c2fe9891b81b76c38f1a",
+  "decision": "rejected",
+  "passed": false,
+  "reason": "release-safety record: no perf lane is open",
+  "failure_reasons": [
+    "no_perf_variable: 本轮为 release-safety 文件记录，未构建可跑门禁的性能变量"
+  ],
+  "tl_approval": "APPROVED:checkpoint-loader-refusal-matrix-ledger",
+  "tl_signoff": "SIGNED:104648",
+  "tl_approved": true,
+  "tl_proposal_id": "checkpoint-loader-refusal-matrix-ledger",
+  "approved_proposal": "checkpoint-loader-refusal-matrix-ledger",
+  "one_variable": "文档记录：checkpoint 加载器的拒绝矩阵与写入足迹——坏 checkpoint 会被拒，但拒绝非原子，打包参数可能半写；fp16 文件不改模型 dtype",
+  "proposals": 8,
+  "rounds": 0,
+  "perf_index": 1.0,
+  "b8_tok_s": 78.76,
+  "b8_basis": "reused last published B8 median (no gate run this round); measured 78.76 tok/s at cycle 025001",
+  "metrics": null,
+  "baseline": null,
+  "candidate": null,
+  "config": null,
+  "accuracy": {
+    "expected": 12,
+    "passed": null
+  },
+  "model": {
+    "path": null,
+    "sha256": null
+  },
+  "gate_duration_s": null,
+  "main_touched": false,
+  "timed_path_untouched": true,
+  "timed_path_proof": "benchmarks/results/gates/104648/timed_path_proof.json",
+  "changed_files": [
+    "docs/CYCLE_RUNBOOK.md",
+    "benchmarks/results/gates/104648/no_gate.json",
+    "benchmarks/results/gates/104648/proposals.json",
+    "benchmarks/results/gates/104648/proposals_decision.json",
+    "benchmarks/results/gates/104648/timed_path_proof.json",
+    "benchmarks/results/gates/104648/pytest.json",
+    "benchmarks/ledger/104648.json"
+  ],
+  "test_suite": {
+    "artifact": "benchmarks/results/gates/104648/pytest.json",
+    "failed": 0,
+    "passed": 4490,
+    "raw": "4490 passed, 1 warning in 1059.08s (0:17:39)",
+    "suite_size": 4490
+  },
+  "runbook_section": "§7.267",
+  "runbook_heading": "checkpoint 加载器拒绝矩阵实测：形状广播 / int8 / fp8 / 缺失分片 / 重复键 / 绑定别名都会报错，但报错不是原子的——拒绝发生在第二阶段，排序在前的权重已经写进参数，打包投影会留下“一半是 checkpoint、一半是哨兵”",
+  "probe_dir": "/data/home/lucasbai/dsh_output/104648/loader",
+  "note": "release-safety record: no perf lane is open; runbook §7.267 added（checkpoint 加载器拒绝矩阵）。（1）good：8 key→5 参数逐位相等；qkv 行序 q[0:64]/k[64:96]/v[96:128]，gate_up gate[0:32]/up[32:64]。（2）fp16 文件：加载成功、参数 dtype 仍 torch.float32、值等于 half().float()。（3）形状广播：(1,64) 与 (128,64) 进 (64,64) 分片都 ValueError，消息含 'right-align the tensor and repeat its size-1 dimensions'。（4）int8 与 fp8_e4m3fn 都 ValueError（'not a floating-point weight' / 'sub-byte floating-point *storage* format'），5/5 参数仍哨兵。（5）缺 k/v 分片：第一阶段拒绝，'received ['q'] but needs ['k','q','v']'，0 写入；缺 o_proj：'1 parameter(s) never arrived'，其余 4 个已写。（6）重复 key：值差 1.0 拒绝（mismatch 1）；值相同加载成功。（7）tied：值相同成功（4 参数），值不同拒绝（mismatch 7.04503）。（8）未知 key：'rotary_emb.inv_freq' 仅 warning；'model.layers.99…q_proj.weight' 因属打包分片被拒。（9）非原子：坏 q_proj（字母序第 6）→ qkv 只有 k、gate_up 只有 gate，o/embed/lm 已加载，up/v 未处理；坏 v_proj（最后）→ 仅 qkv 缺 v，其余全写。（10）docstring 'validated before a single byte is copied' 与 _admit 在第二阶段的逐张量校验不一致。探针落 /data/home/lucasbai/dsh_output/104648/loader/{loader_probe.py,loader_probe.json}；不产生性能数字，本轮未改代码。 全量套件在冻结的树（起跑前已提交并推送、跑动期间零写入）上一次通过：4490 passed, 1 warning in 1059.08s (0:17:39), EXIT=0。"
+}

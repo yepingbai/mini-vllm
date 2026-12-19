@@ -1,0 +1,10 @@
+{
+ "approved": {
+  "cycle": "113631",
+  "id": "chunked-prefill-accounting",
+  "note": "文档记录：分块 prefill 账逐 token 对齐（预算 32、4 段 32、cached 0→32→64→96→128、输出 2/2 与整段相同、队首串行）；丢弃 step 后 _requeue_unaccounted 退回并整套重预填、输出 2/2 相同，而 preemptions 停在 0；§7.209 caveat 2 的分块半完成序列撞不出兜底 RuntimeError；无 perf 变量，不跑门禁"
+ },
+ "filed": 8,
+ "record": "no_gate",
+ "refuted": 7
+}

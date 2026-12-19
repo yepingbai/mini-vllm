@@ -1,0 +1,65 @@
+{
+ "schema_version": 1,
+ "cycle": "084039",
+ "run_id": "084039",
+ "agent": "agent1",
+ "branch": "bench-dev-improved-084039-agent1",
+ "base_sha": "1b106229f52b49c02426a3247d2a9d4dd8d9b85d",
+ "lane_count": 8,
+ "filed": [
+  "084039-y1",
+  "084039-y2",
+  "084039-y3",
+  "084039-y4",
+  "084039-y5",
+  "084039-y6",
+  "084039-y7",
+  "084039-y8"
+ ],
+ "approval": "APPROVED:084039-y1",
+ "approved": {
+  "id": "084039-y1",
+  "approval": "APPROVED:084039-y1",
+  "why": "Eight lanes, one approval. y1 is the smallest measured defect with a real failure mode: the arm reads the first six digits of a timestamp or a longer number as a row id, and y8's measurement this round shows two of the archive's eight missing-row citations are exactly that. The fix is a lookahead that can only remove matches -- the archive's counts are unchanged apart from the cycle that landed since the last round (801 existence claims, 512 provenance claims, 0 findings), and both new cases fail against the pre-change checker. The other seven are filed with measurements: y8 quantifies the field gap (146 citations outside `b8_basis`, 8 missing and all false positives, so the widening needs y1 plus a counter-example convention), y2/y3 keep the A183 laundering channel quantified and split by page, y4 records that `landed.commit` is unreachable from prerelease, y5 shows A317 fires one cycle late by construction, y6/y7 keep the decode-only and prefill-only axes closed with numbers. The A119 ratchet bit again -- the two new cases move the collected count 5275 -> 5277, so README follows in the same refresh.",
+  "landed": {
+   "commit": "24594ce149f7ad7ab3404b784490b193bf993614",
+   "files": [
+    "scripts/check_evidence.py",
+    "tests/test_check_evidence_basis_citations.py",
+    "README.md"
+   ]
+  }
+ },
+ "rejected": [
+  {
+   "id": "084039-y2",
+   "why": "filed, not this round: one variable (y1); see the lane file for the measured basis."
+  },
+  {
+   "id": "084039-y3",
+   "why": "filed, not this round: one variable (y1); see the lane file for the measured basis."
+  },
+  {
+   "id": "084039-y4",
+   "why": "filed, not this round: one variable (y1); see the lane file for the measured basis."
+  },
+  {
+   "id": "084039-y5",
+   "why": "filed, not this round: one variable (y1); see the lane file for the measured basis."
+  },
+  {
+   "id": "084039-y6",
+   "why": "filed, not this round: one variable (y1); see the lane file for the measured basis."
+  },
+  {
+   "id": "084039-y7",
+   "why": "filed, not this round: one variable (y1); see the lane file for the measured basis."
+  },
+  {
+   "id": "084039-y8",
+   "why": "filed, not this round: one variable (y1); see the lane file for the measured basis."
+  }
+ ],
+ "one_variable": "Where a cited ledger row id ends: A113's patterns gain (?!\\d), so an id is a whole token instead of the first six digits of a timestamp or a longer number.",
+ "note": "Read-only lanes; only the approved lane edited a file. No timed-path byte moved."
+}

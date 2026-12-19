@@ -1,0 +1,12 @@
+{
+  "run_id": "062005",
+  "base_sha": "f5502c05f88abd774a891622e5e47f2ad706d60d",
+  "branch": "bench-dev-improved-062005-agent1",
+  "dispatched": 8,
+  "submitted": 8,
+  "filed": [
+    "062005-a2"
+  ],
+  "approved": null,
+  "note": "m1/m2/a1/a3/a4/a5 are analysis or closure lanes and file nothing"
+}

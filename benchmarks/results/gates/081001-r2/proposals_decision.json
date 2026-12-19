@@ -1,0 +1,27 @@
+{
+ "approved": {
+  "cycle": "081001-r2",
+  "id": "proposal-record-locality",
+  "note": "the 8-worker proposal record exists only under the gitignored .orchestrator (693 run dirs, 2747 files, 22 MB); 214 of 907 ledger rows no longer have one, ledger keeps just proposal_id/tl_approval/tl_signoff, and the refuted-worker phrasing appears in 0 tracked files"
+ },
+ "artifact": "no_gate.json",
+ "base_sha": "53b2d2ae916d7b72290c19d6a3bf9499ebc8cbe3",
+ "branch": "bench-dev-improved-081001-r2-agent1",
+ "cycle": "081001-r2",
+ "decision": "rejected",
+ "filed": [
+  "proposal-record-locality",
+  "proposal-record-locality-w2",
+  "proposal-record-locality-w3",
+  "proposal-record-locality-w4",
+  "proposal-record-locality-w5",
+  "proposal-record-locality-w6",
+  "proposal-record-locality-w7",
+  "proposal-record-locality-w8"
+ ],
+ "kind": "no_gate",
+ "lane_count": 8,
+ "perf_index": 1.0,
+ "record": ".orchestrator/proposals/081001-r2/proposals.json",
+ "run_id": "081001-r2"
+}

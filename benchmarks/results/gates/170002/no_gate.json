@@ -1,0 +1,49 @@
+{
+ "cycle": "170002",
+ "kind": "no_gate",
+ "decision": "rejected",
+ "branch": "bench-dev-improved-170002-agent1",
+ "base_sha": "f08024b",
+ "main_touched": false,
+ "passed": false,
+ "perf_index": 1.0,
+ "failure_reasons": [],
+ "b8_tok_s": 78.76,
+ "b8_basis": "not re-measured. 78.76 is v011's decode_b8 candidate (row 033005), the archive's latest accepted B8; this cycle changed no engine file, no gate code and no golden case.",
+ "approved_proposal": "the published G4 table must be the projection of its own JSON",
+ "one_variable": "whether benchmarks/results/GATE_REGISTRY.md is the published projection of its own gate_registry.json -- the six cells of every row (decision, recorded G4, structural G4, metrics state, status label, evidence name) string for string, that every JSON entry has a table row and every row an entry, and that the footer ledger digest equals the JSON's ledger_digest; 487 table rows read, 3411 comparisons, 0 drift; 10 tests covering a matching table, two rows, a wrong decision, structural, metrics, status and evidence cell, a missing row, a stale digest and a missing table; no measurement",
+ "reason": "whether benchmarks/results/GATE_REGISTRY.md is the published projection of its own gate_registry.json -- the six cells of every row (decision, recorded G4, structural G4, metrics state, status label, evidence name) string for string, that every JSON entry has a table row and every row an entry, and that the footer ledger digest equals the JSON's ledger_digest; 487 table rows read, 3411 comparisons, 0 drift; 10 tests covering a matching table, two rows, a wrong decision, structural, metrics, status and evidence cell, a missing row, a stale digest and a missing table; no measurement. Nothing measured: no engine, gate, threshold or golden case changed; run_gate never started.",
+ "proposals": {
+  "filed": [
+   "170002-registry-table"
+  ],
+  "approved": "170002-registry-table",
+  "approved_round": "release-safety",
+  "not_filed": [
+   "performance lanes (attn, linear, mem, sched, tok, docs, meth): not filed -- closed against the corrected decode model in 152040, every ceiling below the ~5% a draw must clear under the 77% CV refusal rate.",
+   "164218-versions-index-projection (versions/index.json vs the 11 vNNN manifests, 196 identities, 0 drift): still carried -- the last clean candidate of the 164218 batch."
+  ],
+  "record": "benchmarks/results/gates/170002/proposals_decision.json"
+ },
+ "changed_files": [
+  "scripts/check_evidence.py",
+  "tests/test_check_evidence_registry_table.py",
+  "benchmarks/results/gates/170002/proposals_decision.json",
+  "benchmarks/results/gates/170002/pytest.json",
+  "benchmarks/results/gates/170002/no_gate.json",
+  ".orchestrator/proposals/170002/",
+  "benchmarks/ledger/170002.json"
+ ],
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/170002/pytest.json",
+  "baseline": 1917,
+  "passed": 1927,
+  "failed": 0,
+  "delta": 10,
+  "raw": "1927 passed, 1 warning",
+  "note": "full suite on branch bench-dev-improved-170002-agent1 with the registry-table arm in place (1927 = 1917 baseline, which already carries A77-A85, + 10 new tests)."
+ },
+ "timed_path_untouched": true,
+ "timed_path_proof": "The construction touched only scripts/check_evidence.py and one new test file; git status --porcelain otherwise shows only this cycle's gate artifacts, the ledger row and the gitignored proposal dir. GATE_REGISTRY.md and gate_registry.json were read, never written.",
+ "note": "release-safety lane: the published table is exactly the JSON's projection -- measured 487 rows / 3411 cells / 0 drift before construction; post-publish the same arm reads 488 rows / 3418 cells / 0 drift (the cycle's own row is now in both files) and the footer digest matches."
+}

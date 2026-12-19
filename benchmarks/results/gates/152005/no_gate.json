@@ -1,0 +1,45 @@
+{
+ "approved_proposal": "152005-version-ledger-copy",
+ "b8_basis": "not re-measured. 78.76 is v011's decode_b8 candidate (row 033005); this cycle changed only scripts/check_evidence.py, its test file and README.md, so no engine, gate or golden file moved.",
+ "b8_tok_s": 78.76,
+ "base_sha": "d95ef3a6",
+ "branch": "bench-dev-improved-152005-agent1",
+ "changed_files": [
+  "scripts/check_evidence.py",
+  "tests/test_check_evidence_version_ledger_copy.py",
+  "README.md",
+  "benchmarks/results/gates/152005/no_gate.json",
+  "benchmarks/results/gates/152005/proposals_decision.json",
+  "benchmarks/results/gates/152005/pytest.json",
+  ".orchestrator/proposals/152005/",
+  "benchmarks/ledger/152005.json"
+ ],
+ "cycle": "152005",
+ "decision": "rejected",
+ "failure_reasons": [],
+ "kind": "no_gate",
+ "main_touched": false,
+ "note": "each snapshot bundle ships a copy of the ledger row it was cut from and four arms check the frozen board against that copy; nothing re-read the copy itself, so a row rewritten after the release would leave them agreeing with a copy the archive no longer holds. 11 bundles read, 244 fields compared, 244 match, 0 the copy and the master row disagree on.",
+ "one_variable": "one variable: the ledger copy a snapshot bundle ships must be the row it was cut from. Every versions/vNNN/ bundle carries its own ledger.jsonl and the frozen board above it is checked against that copy -- A209 resolves the cycle table to its curve, A210 recomputes the KPI strip from it, A211 quotes metrics.csv against it and A212 the heat cells -- but nothing re-reads the copy itself against benchmarks/ledger/<run_id>.json, so a bundle could ship a row that had since been rewritten (a re-decided verdict, a corrected perf_index, a swapped candidate) and every arm above would keep agreeing with a copy the archive no longer holds. A213 resolves each bundle by its own run_id, opens the master row and requires every top-level field to agree in canonical JSON form, including the nested metrics, gates and provenance blocks; a copy whose master row is gone is reported the same way, because the copy claims a row the archive does not hold. Measured on 11 bundles / 244 fields with 0 drift. No threshold, no golden byte and no measurement path changed. Chosen over summary-row-identity, branch-run-id, proposal-id-prefix, changed-files-truth, manifest-files-existence, tpot-closure, figs-axis-identity and env-threads-identity, each of which lacks a portable second side, drifts on the immutable archive, or re-reads a field an existing arm already owns.",
+ "passed": false,
+ "perf_index": 1.0,
+ "proposals": {
+  "approved": "152005-version-ledger-copy",
+  "filed": [
+   "152005-version-ledger-copy"
+  ],
+  "record": "benchmarks/results/gates/152005/proposals_decision.json"
+ },
+ "reason": "one variable: the ledger copy a snapshot bundle ships must be the row it was cut from. Every versions/vNNN/ bundle carries its own ledger.jsonl and the frozen board above it is checked against that copy -- A209 resolves the cycle table to its curve, A210 recomputes the KPI strip from it, A211 quotes metrics.csv against it and A212 the heat cells -- but nothing re-reads the copy itself against benchmarks/ledger/<run_id>.json, so a bundle could ship a row that had since been rewritten (a re-decided verdict, a corrected perf_index, a swapped candidate) and every arm above would keep agreeing with a copy the archive no longer holds. A213 resolves each bundle by its own run_id, opens the master row and requires every top-level field to agree in canonical JSON form, including the nested metrics, gates and provenance blocks; a copy whose master row is gone is reported the same way, because the copy claims a row the archive does not hold. Measured on 11 bundles / 244 fields with 0 drift. No threshold, no golden byte and no measurement path changed. Chosen over summary-row-identity, branch-run-id, proposal-id-prefix, changed-files-truth, manifest-files-existence, tpot-closure, figs-axis-identity and env-threads-identity, each of which lacks a portable second side, drifts on the immutable archive, or re-reads a field an existing arm already owns.",
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/152005/pytest.json",
+  "baseline": 3105,
+  "delta": 12,
+  "failed": 0,
+  "note": "12 new tests for A213 (a snapshot bundle's ledger copy must be the row it was cut from); the rest of the archive is unchanged.",
+  "passed": 3117,
+  "raw": "3117 passed, 1 warning"
+ },
+ "timed_path_proof": "The cycle changed only scripts/check_evidence.py, tests/test_check_evidence_version_ledger_copy.py and README.md; no file under mini_vllm/, benchmarks/golden/, benchmarks/bench_gate.py or scripts/run_gate.py was touched and run_gate was never started.",
+ "timed_path_untouched": true
+}

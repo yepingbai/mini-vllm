@@ -1,0 +1,59 @@
+{
+  "id": "040656-p8",
+  "lane": "release engineering / docs truth",
+  "agent": "r8-040656",
+  "hypothesis": "README.md's test inventory is stale by one generation of suite growth: the page advertises 5219 个测试 at :252 and 502 个 `test_*.py` / 5,219 个用例 at :284, while the current tree at 41d80c74 collects 5237 tests across 505 `tests/test_*.py` files. The fix is a pure prose correction (5219 -> 5237, 502 -> 505, 5,219 -> 5,237); nothing in the suite or the checkers pins the old numbers, so the edit cannot change behaviour, only the truth of the two README lines.",
+  "single_variable": "The advertised test inventory in README.md (:252 count, :284 file count and case count) and nothing else -- no other README line, no code, no gate config.",
+  "files": [
+    "README.md"
+  ],
+  "expected_effect": "After the edit, README.md:252 reads '| 测试 | 无 | 5237 个测试，含与 transformers 的逐 token 对齐、分块/前缀缓存一致性、HTTP 全链路、压测工具与报告 |' and README.md:284 reads '`tests/` 下共 505 个 `test_*.py`、5,237 个用例；...' (rest of both lines unchanged). A119 then reports stated == collected and emits no WARN; before the edit it emits 'A119-readme-test-count ... advertises 5219 个测试, but the suite collects 5237; the page has understated the harness for 18 tests'.",
+  "perf_index_max": 1.0,
+  "below_bar": false,
+  "ceiling_basis": "Docs-only correction: no code path, no scheduling, no kernel and no benchmark scenario is touched, so the perf index is definitionally 1.0 (parity) and cannot sit below the bar. The measurable delta is an 18-test understatement in prose, not throughput.",
+  "measurements": [
+    {
+      "what": "pytest collected count on the current tree",
+      "value": "5237 tests collected in 2.31s",
+      "source": "cd /data/home/lucasbai/code/mini-vllm && python -m pytest -q --collect-only | tail -1 (branch bench-dev-improved-040656-agent1, HEAD 41d80c74)"
+    },
+    {
+      "what": "number of tests/test_*.py files",
+      "value": "505",
+      "source": "ls tests/test_*.py | wc -l; cross-checked with find tests -name 'test_*.py' | wc -l = 505 (tests/ holds 510 entries, 505 of them test modules)"
+    },
+    {
+      "what": "README.md:252 false line (quoted)",
+      "value": "| 测试 | 无 | 5219 个测试，含与 transformers 的逐 token 对齐、分块/前缀缓存一致性、HTTP 全链路、压测工具与报告 |",
+      "source": "README.md:252 -- must become 5237 个测试 (18 short)"
+    },
+    {
+      "what": "README.md:284 false line (quoted)",
+      "value": "`tests/` 下共 502 个 `test_*.py`、5,219 个用例；`pytest -q` 整套视主机负载约 15-90 秒（不加载真权重；单文件仍是秒级）。",
+      "source": "README.md:284 -- 502 must become 505 (3 short) and 5,219 must become 5,237 (18 short); the 15-90s band is a separate claim, left alone"
+    },
+    {
+      "what": "A119 checker regex line",
+      "value": "A119_CLAIM = re.compile(r'(\\d[\\d,]*)\\s*个测试')",
+      "source": "scripts/check_evidence.py:29446 (A119_README at :29443, docstring 'an understatement is stale prose' at :29476)"
+    },
+    {
+      "what": "A119 arm line that runs the comparison",
+      "value": "check_readme_test_count(rep, paths, tcount_counts)",
+      "source": "scripts/check_evidence.py:31546, inside the arm registry block; the compare lives at :29501-29523 (stated == collected passes; stated < collected emits the WARN 'the page has understated the harness for N tests')"
+    },
+    {
+      "what": "does any test pin the old numbers 5219 / 5236 / 502?",
+      "value": "no",
+      "source": "grep -rn '5219\\|5236\\|502' tests/ scripts/ -- only incidental matches: 50256 as a token id (tests/test_sampling_params_stop_token_ids.py:57,59), 205219 as a cycle id, git SHAs, and ':502' line citations in record_ledger prose. tests/test_check_evidence_readme_test_count.py builds synthetic pages (PAGE.format(n=...), n=2168 and 99) and asserts behaviour, never the literal README numbers."
+    },
+    {
+      "what": "scope note: A119 only reads the '个测试' form",
+      "value": "README:284's '502 个 `test_*.py`' and '5,219 个用例' are NOT matched by A119_CLAIM",
+      "source": "regex requires the literal 个测试, so :284 is unguarded prose that must be fixed by hand in the same edit; that is why both lines are in one claim"
+    }
+  ],
+  "risk": "Negligible. Two README lines change digits only; no import, no code path, no gate threshold. Residual risk is process, not behaviour: (a) the numbers are a moving target -- the very next test added re-stales them, so this fix should land together with (or be immediately followed by) a decision on whether A119's WARN is tolerable at 18 tests; (b) :284's file/用例 counts are unguarded by any arm, so they can silently rot again; (c) if any other branch regenerates README wholesale, the edit conflicts textually but trivially.",
+  "test_plan": "Read-only verification for this round (no gate/benchmark runs per lane budget): re-run `python -m pytest -q --collect-only | tail -1` and `ls tests/test_*.py | wc -l` and require 5237 / 505. Then, in the applying round: python scripts/check_evidence.py must show zero A119-readme-test-count WARN for README.md; python -m pytest tests/test_check_evidence_readme_test_count.py -q must stay green (it asserts arm behaviour, not the literal numbers, so the edit must not perturb it). Finally `grep -n '个测试\\|个 `test_*.py`\\|个用例' README.md` should show 5237, 505 and 5,237 and no 5219/502/5,219.",
+  "transcribed": false
+}

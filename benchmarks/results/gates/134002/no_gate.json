@@ -1,0 +1,107 @@
+{
+ "cycle": "134002",
+ "kind": "no_gate",
+ "branch": "bench-dev-improved-134002-agent1",
+ "base_sha": "ae8ce8a",
+ "approved_proposal": "corr-134002-a16-duplicate-key-cert-unreadable: a certificate that answers twice has no answer, so the A16 re-read must reject duplicate object keys instead of taking the last one",
+ "decision": "rejected",
+ "timeout": false,
+ "passed": false,
+ "perf_index": 1.0,
+ "b8_tok_s": 80.25020714912088,
+ "b8_basis": "unchanged; accepted v010 level (run_id 091641) metrics.decode_b8.candidate.primary_tok_s. No timing and no gate were run this cycle.",
+ "one_variable": "none performance-related. The single landing is one evidence-integrity variable in scripts/check_evidence.py: the JSON loader used to re-read an accepted row's accuracy certificate (inside check_ledger_accuracy, the A16 arm) now passes object_pairs_hook=_no_duplicate_keys, an 8-line module-level hook that raises ValueError on a repeated object key; the block's pre-existing `except (OSError, ValueError)` already turns that into A16-accuracy-unreadable. One line at the call site plus the hook; off the timed path; no benchmark input, threshold, golden file or measurement convention touched.",
+ "changed_files": [
+  "scripts/check_evidence.py",
+  "tests/test_check_evidence_scan_scope.py",
+  "benchmarks/results/gates/134002/no_gate.json",
+  "benchmarks/results/gates/134002/pytest.json",
+  "benchmarks/ledger/134002.json"
+ ],
+ "timed_path_untouched": true,
+ "timed_path_proof": [
+  "scripts/check_evidence.py is the archive validator; scripts/run_gate.py imports it lazily and only inside _evidence_reader() (scripts/run_gate.py:202-216) for the A15 stale-marker rule, so neither check_ledger_accuracy nor the new hook is reachable from a gate -- run_gate.py never calls check_evidence.run() or check_ledger_accuracy().",
+  "the engine, the server and benchmarks/bench_gate.py never import check_evidence at all: `grep -rn 'check_evidence' --include=*.py mini_vllm/ benchmarks/` returns prose only.",
+  "the changed code only runs when the validator re-reads an accepted row's benchmarks/results/gates/<cycle>/accuracy.json; every certificate in the archive is duplicate-free, so the hook never fires on the clean tree.",
+  "no benchmark input, golden file, threshold or measurement convention was touched: `git diff --stat ae8ce8a 0022f48` = 2 files, 35 insertions, 1 deletion, all in scripts/ and tests/.",
+  "the real archive's report is unchanged by the edit: `python3 scripts/check_evidence.py --since 133041` reports ERRORS 0 (0 baselined, 0 new), WARNINGS 13, RESULT: PASS on the patched tree, identical to the pre-patch run corr captured in a /tmp copy of the same bytes."
+ ],
+ "reason": "A correctness landing in the evidence validator, so the 1.03 bar is not in play and no gate was burned. TL approved exactly one of the eight proposals: corr-134002-a16-duplicate-key-cert-unreadable. The defect: every verdict-bearing JSON document in the evidence chain is loaded with a bare json.load(), which is last-wins on duplicate object keys, and one of those documents is the accuracy certificate that A16 re-reads to decide whether an accepted row certifies exactness. A certificate containing both \"passed\": false and \"passed\": true is therefore re-read as passed=true, A16 stays silent, and the accepted row keeps multiplying the release chain -- while any strict reader, a first-wins parser, or a human reading the same bytes reads the opposite verdict. The gate's own answer was not reproducible from its own artifact. corr proved it through the public CLI on a /tmp copy of the archive: the duplicate-key certificate produced `accuracy: 1 accepted row(s) considered, 1 certificate(s) re-read` with NO A16 line and ERRORS 2 (both from the identity mismatch the fixture induces), and the same byte string with a single \"passed\": false produced the expected A16-accuracy-not-exact ERROR; after the patch the duplicate-key file yields `ERROR A16-accuracy-unreadable ... cannot be parsed (duplicate object key 'passed'); an unreadable certificate must not be read as exact` and ERRORS 3 (3 new). The fix is honest about its scope: a document with two answers is not a parseable verdict, so it joins the already-defined 'cannot be parsed' class rather than getting a new check name, and the hook covers nested objects too. The same one-line hook belongs at the other three verdict-bearing loads (ledger row decision :449, A/A envelope :584, gate record :1436); kept out of this landing to hold the variable singular and carried as a deferred finding.",
+ "correctness_evidence": {
+  "bite": "In-repo, not just in a /tmp copy: tests/test_check_evidence_scan_scope.py::test_a_certificate_with_a_duplicate_passed_key_fails_a16 writes a certificate whose bytes carry \"passed\": false followed by \"passed\": true, runs the validator over the fixture archive, and requires an A16-accuracy-unreadable line for that gate dir. With the shipped code no A16 line exists at all -- the last-wins read hides the contradiction -- so the assertion fails.",
+  "red_first": "Test appended against the unpatched script: `python3 -m pytest tests/test_check_evidence_scan_scope.py -q -k duplicate_passed` -> 1 failed, 11 deselected, failing at `assert \"A16-accuracy-unreadable\" in \"\".join(_a16_lines(out))` with `assert '' ... and [] = _a16_lines(...)`. After the one-line call-site change and the hook: `python3 -m pytest tests/test_check_evidence_scan_scope.py -q` -> 12 passed, i.e. the 11 pre-existing cases in the file (4 of them A16) are unchanged in behaviour.",
+  "positive_control": "tests/test_check_evidence_scan_scope.py's existing A16 cases still pass unchanged: exact != total still yields A16-accuracy-not-exact, a truncated file still yields A16-accuracy-unreadable, and a clean 12/12 exact certificate still yields no finding. The duplicate-key rejection therefore adds a case to an arm that keeps discriminating in both directions, and the clean real archive still reports 0 errors / 13 warnings / PASS."
+ },
+ "rule7_note": "T0 13:40:02. All eight lane proposals were in by 13:43:5x; TL approved one proposal at 13:44 and construction finished with branch commit e33c17e at 13:45:24 = T+5:22, inside the T+6 box. Full suite green at 13:46:0x (1043 passed, 38.57s), before any record work. No gate existed to start, so the T+7 gate-launch clause is moot; the record is written after the tests, not in place of them.",
+ "proposals": [
+  {
+   "id": "corr-134002-a16-duplicate-key-cert-unreadable",
+   "lane": "correctness/tests",
+   "verdict": "ACCEPTED and landed",
+   "gist": "check_evidence.py's A16 re-read of the accepted row's accuracy certificate used bare json.load(), which is last-wins: a certificate carrying \"passed\": false and \"passed\": true re-read as exact, A16 stayed silent, and the row kept multiplying the chain while the file on disk said the opposite. Proven through the CLI on a /tmp copy: no A16 line at all before, A16-accuracy-unreadable after, and a single-key control still yields A16-accuracy-not-exact. Fix is one line (object_pairs_hook=_no_duplicate_keys) plus an 8-line module-level hook raising ValueError, which the existing `except (OSError, ValueError)` already maps to A16-accuracy-unreadable. 0 grep hits for object_pairs_hook in scripts/ or tests/ before this patch; the 4 pre-existing A16 tests stay green; clean archive identical (0 errors / 13 warnings / PASS)."
+  },
+  {
+   "id": "rel-134002-A17-accuracy-unadmitted",
+   "lane": "release/evidence",
+   "verdict": "reproduced, deferred a third time (runner-up)",
+   "gist": "Re-verified at ae8ce8a rather than recalled: both stored diffs `git apply --check` exit 0, the 5 check_evidence hunks apply at a uniform +5 line offset and the test hunk at offset 0, every anchor literal present (A16_CERT_NAME :1367, check_ledger_accuracy :1370, counter reset :1387, run() reset :1630, coverage print :1765-1767), combined 2 files / 97 insertions / 3 deletions. Blast radius: 0 errors / 13 warnings / PASS before and after, the accuracy line gains ', 0 not admitted as exact'; tests 15 passed + 67 passed. A16 only rejects exact != total, whereas record_ledger.accuracy_gate() (scripts/record_ledger.py:227-266) requires 0 < total == exact, token_agreement == 1.0 and mode in (None, 'exact'), so 0/0, \"12\"/\"12\", 12/12 with token_agreement 0.5 and mode 'approx' all pass as exact today. Deferred only because this cycle's approved variable is one line and a different documented hole; the A17 offset grew +3 lines this cycle, so it is a live drift risk."
+  },
+  {
+   "id": "attn-134002-budget-identity-falsified",
+   "lane": "attention/kv-cache",
+   "verdict": "no lever; falsifies the budget identity it was checked against",
+   "gist": "No new timing, arithmetic over stored artifacts. The settled b8 decomposition does not add up: 12.83 (gather) + 5.33 (store) + 5.11 (SDPA) = 23.27 ms, not 23.07; 23.07 is 12.83 + 5.13 + 5.11, so the store digit is transposed, and with 23.27 the four terms close at 99.87 ms (0.18 ms OVER the 99.688 step) instead of 99.67. The same register supplies 5.33 from a loadavg-12-14 reading while pricing the idle store at 1.100 ms; at idle attention+KV is 19.04 ms and 4.05 ms of the step is unaccounted. Both are stored and describe different machine states, so the 'closes to ~0.1 ms' claim has no discriminating power -- 0.2 ms of closure error vs a cheapest remaining door of 2.75 ms. Secondary erratum: the mirror fill at the end of the timed loop is 143 tokens, not 144 (ttft + 15*itl_p50 = 4429.75 ms ~ wall 4428.90 in gate 170725 raw.json, so 15 feedback tokens; the 16th sampled token is never fed back), giving 262,406,144 B = 250.25 MiB = 83.4% of the 300 MiB budget rather than 264.2 MB / 84.0% -- immaterial to the 4.17 ms but the third instance of the same 'bound read as fill' error class. The lane's no-lever verdict survives; the precision of the budget statement does not."
+  },
+  {
+   "id": "lin-134002-b8-linear-two-walls",
+   "lane": "gemm-linear",
+   "verdict": "door closed, with an index/ratio scale erratum",
+   "gist": "b8 linear moves 2.383937536 GB and 9.5371 GFLOP in 73.4 ms = 32.48 GB/s (bottom of the measured 32.5-34.9 band) and 129.93 GFLOP/s = 93.3% of the measured 139.2 GFLOP/s M=8 sgemm peak, and the achieved time equals the 32.5 GB/s floor 73.35 ms to 0.07%: the block is already on both walls it is measured against. The 8.459 ms bar demands 146.86 GFLOP/s (1.055x peak) and 36.71 GB/s (1.052x band top) simultaneously -- a hardware violation, not a kernel choice. Erratum: the prior's 'in-engine 2.75 ms -> 1.0284' prints a CASE RATIO (99.688/96.938) in an index slot; the index is 1.009368, so that door is 2.0 pp below the bar, not 0.16 pp. The owed P32 correction reproduces on 99.688 (5.67%, index 1.019639) and only reproduces on the banned 110.8 ms denominator as 5.1% / 1.019."
+  },
+  {
+   "id": "mem-134002-platform-memory-high-ceiling",
+   "lane": "memory/allocator",
+   "verdict": "proven defect, defer again (low priority)",
+   "gist": "cgroup_memory_headroom_bytes() reads only memory.max and `if limit is None: continue` skips the scope before memory.current is read (mini_vllm/platform.py:180-190), so a systemd MemoryHigh-only host is indistinguishable from an unlimited host and the KV budget is sized against host-wide MemAvailable. 17-line patch with a case-E carve-out (usage > high and no max -> continue) so a merely-throttled host still starts, a 10-row truth table and 6 tests, backward-compatible _make_cgroup(high=..., ancestor_highs=...). Zero gate-time effect (sole consumer model_runner.py:246, once at startup) and every cgroup number is formula arithmetic over tmpdir fixtures because /sys/fs/cgroup is read-only here."
+  },
+  {
+   "id": "samp-134002-round-sides",
+   "lane": "sampling/dispersion",
+   "verdict": "uphold-and-ship, deferred",
+   "gist": "Re-verified at ae8ce8a: `git apply --check` exit 0 with no fuzz and the run_gate.py blob identical to a172adc. Anchors old 261/439/596/605/656/681 -> post 264/450/455/624/636/689/718; source +1,556 B (35,329 -> 36,885); tests/test_gate_round_sides.py absent at HEAD so 5 failed -> 5 passed patched; record_ledger.py:382 copies rounds verbatim so A12 stays shape-identical. It records each round's loadavg and two sides per case, which is the precondition for ever fixing A11's pseudo-replication."
+  },
+  {
+   "id": "meth-134002-null-calibration",
+   "lane": "methodology/statistics",
+   "verdict": "landable docs block, corrected against the prior text",
+   "gist": "An 18-line '#### 4.2.1' after docs/RELEASE_STANDARD.md:175 superseding :167-175 (+18/-9). Publishes only what replays: clean-six mean 1.00504, n-1 sd 0.0202660, one-sided 5% line 1.038375, z = 1.2316 -> 10.90% per-read FAR at 1.03, CV 4.5714%. The 10.30% correction asserted last cycle was a rounding artifact of the 4-dp table -- the doc's own 0.017459/0.016332 replay exactly (all-eight mean 1.0079487, n-1 sd 0.0174594843) -- so the block bars 4.3951, the 34/side, 6.16% MDE, 27.6% power, 14.08%, frozen-four 18.05% and 6.4036% MDE / power 0.59 as unreplayable or undefined, and lands on the unified diff +18/-9."
+  },
+  {
+   "id": "sched-134002-no-door-block-size",
+   "lane": "scheduler/batching",
+   "verdict": "no door; kvcache_block_size is not a lever",
+   "gist": "Every block size in 8..2048 fits the 256-block pool at b8's 144-token extent, b8 admits its 8x128 = 1024 prompt tokens in a single prefill (<= max_num_batched_tokens 2048), and the decode window stays exactly 15 steps, so the knob prices at 0.000 ms/step and index 1.000000. Chunked prefill remains structurally unreachable; scheduler-ownable ceiling stays 1.00303."
+  }
+ ],
+ "deferred_findings": [
+  "A17-accuracy-unadmitted (rel, re-verified at ae8ce8a this cycle): A16 tests only exact != total, so 0/0, \"12\"/\"12\", 12/12 with token_agreement 0.5, or mode 'approx' all pass as exact although record_ledger.accuracy_gate() would refuse them. Patch applies (5 hunks at +5, test hunk at 0; 2 files, 97+/3-), 4 red-first tests, zero clean-archive diff. Paste-ready in /data/home/lucasbai/dsh_output/cycle-134002/rel/proposal.json. Third deferral; its line offset grew this cycle, so land it next before it drifts further.",
+  "consolidate the duplicate-key hook at the other three verdict-bearing loads: scripts/check_evidence.py :449 (ledger row decision), :584 (A/A envelope), :1436 (gate record). Same one line each; kept out of this landing to hold the variable singular.",
+  "mem-134002: land the memory.high-only-ancestor widening (mini_vllm/platform.py:180-190) with the case-E carve-out and _make_cgroup(high=..., ancestor_highs=...); every cgroup number remains formula arithmetic, the sandbox cannot write /sys/fs/cgroup.",
+  "samp-134002: land row['sides'][case] + loadavg_start in scripts/run_gate.py (anchors 261/439/596/605/656/681, tests/test_gate_round_sides.py absent at HEAD). Precondition for ever fixing A11's pseudo-replication.",
+  "meth-134002: publish the 4.2.1 block and delete/annotate the non-replaying figures at docs/RELEASE_STANDARD.md:167-175 (all-eight FAR is 10.90% at the clean-six sd, and no estimator exists for 6.4036% MDE or power 0.59).",
+  "attn-134002: the stored b8 budget identity must be restated before it is cited again -- store is 5.13 or 1.10 ms, not 5.33; with 23.27 ms the four terms are 0.18 ms OVER the step; and the mirror fill is 143 tokens / 250.25 MiB (83.4%), not 144 / 264.2 MB, with the 16th sampled token never fed back.",
+  "lin-134002: retire the '1.0284' in-engine P16 reading -- it is a case ratio, the index is 1.0094, and an index of 1.0284 would need an 8.03 ms saving; restate CLOSED_DOORS #3's '5.65 ms = 5.1% of step' as 5.67% with index 1.0197 on the 99.688 ms denominator.",
+  "corr-134002 (out of scope, next): sweep the other verdict-bearing bare json.load() sites (:449, :584, :1436) with the same hook; the 'damaged input read as absent/benign' class stays at 7 open instances until the ledger-row and gate-record loads are covered too.",
+  "sched-134002: any future census must use the 15-step b8 window (120 tokens / 80.250207 / 15 = 99.688 ms) and must not claim a chunked-prefill opportunity in decode_b8, where the prefill branch is unreachable.",
+  "Backlog unchanged: scripts/check_evidence.py:255's timeout regex accepts only (passed|rejected|timeout); the envelope max has no upper bound; scripts/run_gate.py is 0755 with no shebang; the dashboard head_sha is one commit stale; and A16 still reads a certificate without admitting what record_ledger.accuracy_gate() would require (see A17 above)."
+ ],
+ "main_touched": false,
+ "test_suite": {
+  "passed": 1043,
+  "failed": 0,
+  "errors": 0,
+  "artifact": "benchmarks/results/gates/134002/pytest.json",
+  "result": "1043 passed, 1 warning in 38.57s",
+  "note": "full suite on the patched tree: `python3 -m pytest tests -q` -> 1043 passed, 0 failed. That is ae8ce8a's 1042 plus the 1 new A16 duplicate-key case, which was run red first against the unpatched script (1 failed, 11 deselected). The one warning is the pre-existing StarletteDeprecationWarning from fastapi.testclient."
+ }
+}

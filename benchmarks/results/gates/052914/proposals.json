@@ -1,0 +1,103 @@
+{
+ "schema_version": 1,
+ "cycle": "052914",
+ "filed_lanes": [
+  "lane1",
+  "lane2",
+  "lane3",
+  "lane4",
+  "lane5",
+  "lane6",
+  "lane7",
+  "lane8"
+ ],
+ "filed": 8,
+ "lane_count": 8,
+ "not_filed": [],
+ "late_filed": [],
+ "approved": "052914-lane8-atomic-gate-record-stamp",
+ "record": "benchmarks/results/gates/052914/proposals_decision.json",
+ "note": "8 条只读车道的提案落盘在 /data/home/lucasbai/dsh_output/052914/lane*/proposal.json，时点取自各 proposal.json 的 mtime，8 条都不晚于裁决 05:50:58（lane1 与裁决同秒，其余严格更早），且都早于 B1 05:54:31。approved 恰好 1 条（lane8：已归档 gate 记录的发布戳改为原子写）。worker 自报数字（lane1 的重复驻留复现、lane2 的截短形状、lane3 的 maxdiff 与 352 ns/call、lane4 的 19018 步随机检查、lane5 的 122 次精度 run、lane6 的 `:780-787` 原文、lane7 的 /tmp RED/GREEN）一律标注为自报；TL 亲验的结论写在 §7.338.C/F/G。",
+ "proposals": [
+  {
+   "id": "052914-lane1-preempt-residency-contract-xfail",
+   "lane": "lane1",
+   "status": "deferred",
+   "verdict": null,
+   "one_variable": "Pin Scheduler.preempt's residency contract with a strict-xfail test (gate-free half of deferred 103200)",
+   "expected_effect": "unmeasured",
+   "filed_at": "/data/home/lucasbai/dsh_output/052914/lane1/proposal.json",
+   "filed_clock": "05:50:58"
+  },
+  {
+   "id": "052914-lane2-gather-short-table-xfail-pin",
+   "lane": "lane2",
+   "status": "deferred",
+   "verdict": null,
+   "one_variable": "Pin the _gather_cached partial-short truncation as a strict xfail (test-only, no gate); the one-line coverage assert stays queued for a gate slot",
+   "expected_effect": "Module scope: tests/test_attention_kv.py goes from 5 passed to 6 passed + 1 xfailed (one existing test file, two added tests); suite goes from 4702 passed + 1 xfailed to 4703 passed + 2 xfailed on the last recorded full-suite shape (+1 passed, +1 xfailed), and the run stays green because the new failure is an expected xfail. Zero runtime effect: tests/ is not imported by the engine, so bench_gate.py, llm_engine.py, async_engine.py, layers/ and models/ execute byte-identical code. No perf_index claim of any kind is made, no golden is re-run, and 12/12 exact is preserved trivially rather than measured.",
+   "filed_at": "/data/home/lucasbai/dsh_output/052914/lane2/proposal.json",
+   "filed_clock": "05:38:02"
+  },
+  {
+   "id": "052914-lane3-panel-cache-key-shape",
+   "lane": "lane3",
+   "status": "deferred",
+   "verdict": null,
+   "one_variable": "Panel-plan cache key: add the two missing plan inputs (weight.shape, weight.is_contiguous()), flip the strict xfail, fix the stale docstring numbers",
+   "expected_effect": "Correctness: the stale-hit class is closed for both proven aliases (narrowed out_features -> own entry with the right width; same-shape non-contiguous alias -> own entry with plan None -> F.linear fall-through, maxdiff 9.5e-7 = padded-path rounding rather than 14.88 wrong elements). Shipped output is unchanged bit-for-bit: every cached call site (linear.py:149, :164, :234) passes its own full Parameter, whose data_ptr/shape/is_contiguous are constant for the process, so the plan built for it is the same object it got before; the strict-xfail flip is the machine-checkable proof. Release-safety: the suite stops carrying an unowned knowledge hazard ('the key is not shape-complete, fails by design') and the docstring stops asserting a false count. Performance: 112 cached calls per decode step (4 linears/layer x 28 layers, qwen3.py:45/52/90/91), key-expression delta measured at 352 ns/call on this host -> 39 us/step = 0.062% of the 63.4455 ms b1 denominator, perf_index effect ~1.0006, i.e. below gate resolution. No >=1.03 claim is made and none is possible; this is not a perf proposal. Prefill is unaffected (rows > _BMM_PANELS never enters the cached branch).",
+   "filed_at": "/data/home/lucasbai/dsh_output/052914/lane3/proposal.json",
+   "filed_clock": "05:39:12"
+  },
+  {
+   "id": "052914-lane4-block-manager-invariants-closed",
+   "lane": "lane4",
+   "status": "rejected",
+   "verdict": null,
+   "one_variable": "No defensible block-manager defect remains: allocate/free/prefix-index candidates die on reachability, and the only live hole (assert-only double-allocate guard, 175339) is already recorded as rejected",
+   "expected_effect": "none; the block manager, scheduler and model-runner contracts are already consistent on every reachable path, so any edit would be an unmeasured no-op or a re-proposal of an already-rejected item",
+   "filed_at": "/data/home/lucasbai/dsh_output/052914/lane4/proposal.json",
+   "filed_clock": "05:41:54"
+  },
+  {
+   "id": "052914-lane5-sampler-vocab-bound-entry",
+   "lane": "lane5",
+   "status": "deferred",
+   "verdict": null,
+   "one_variable": "Give Sampler.forward an optional host-side vocab_bound and narrow the support with a zero-copy slice view (after the ban index_put, before the greedy short-circuit), so the greedy argmax, top-k/top-p, multinomial and the full-width :186 degenerate fallback all inherit the bound; default None is byte-identical and costs zero ops.",
+   "expected_effect": "Defect closed with a one-expression change and no measurable cost. Mechanism (a): sampler.py contains zero occurrences of the string 'tokenizer' (grep -c returns 0), so the brief's `if token_id >= len(tokenizer)` branch does not exist at :186 or anywhere else -- :186 is the degenerate-row uniform fallback `fallback = torch.full_like(probs, 1.0 / probs.size(-1))`, whose defect is that it rebuilds a FULL-WIDTH row (probs.size(-1) = 151936) and so can resurrect a hole id even after a logit mask; slicing at entry fixes it without touching that line. Mechanism (b): today the hole is reachable on the shipped fp32 greedy path by construction -- a plain argmax over 151936 logits has 267 candidates the tokenizer cannot name, greedy does no filtering, and the hole rows are not zero padding (archived probe: gap-row embedding norm 0.302-0.361 vs 0.361-0.393 for named rows). Empirically it was not hit: across 122 archived accuracy runs / 1464 cases / 23424 generated tokens the largest observed id is 118139, i.e. 33530 ids below the hole, and every run recorded `invalid_token_ids: []`. So the 12 golden prompts have never entered the hole -- but that is detection (check_accuracy.py:139 fails the gate if they do), not prevention, and it is 192 tokens of coverage on one checkpoint. Perf: on the timed path the only added work is one Python `is not None` test per step; when a bound IS supplied the argmax actually gets 0.18% narrower (151669 vs 151936 elements) and no new kernel is created, versus the previously prescribed `logits[:, bound:] = -inf` which either mutates a shared buffer (forbidden by sampler.py:131-133) or costs a full 151936-wide clone per step.",
+   "filed_at": "/data/home/lucasbai/dsh_output/052914/lane5/proposal.json",
+   "filed_clock": "05:39:44"
+  },
+  {
+   "id": "052914-lane6-gate-summary-rounds",
+   "lane": "lane6",
+   "status": "deferred",
+   "verdict": null,
+   "one_variable": "Print the per-round perf_index, its median, the above-1.0 count and the first->last direction in run_gate.py's terminal summary (reporting only; no timed line touched)",
+   "expected_effect": "Zero effect on perf_index, CV, accuracy, wall time or any artifact number: nothing between :1 and :778 is edited, so every measured line and every documented citation keeps its byte and its line number. The only behavioural delta is three-to-four extra keys in the JSON the gate prints last, which makes the step-8 acceptance condition readable from the console: rounds_perf_index shows whether the 4 rounds agreed, rounds_median is the number the rule talks about (same finite filter as :435), rounds_above_one says how many rounds cleared 1.0, and rounds_first_last exposes the drift signature the rule asks about. Expected reviewer cost: one new test file, ~1 s; expected gate cost: 0 (no gate is needed or run this cycle).",
+   "filed_at": "/data/home/lucasbai/dsh_output/052914/lane6/proposal.json",
+   "filed_clock": "05:39:08"
+  },
+  {
+   "id": "052914-lane7-versions-index-nonobject-reader",
+   "lane": "lane7",
+   "status": "deferred",
+   "verdict": null,
+   "one_variable": "prelease_publish step 6: a versions/index.json that parses to a non-object (and, latently, any OSError) kills main() before the refusal verdict and before the commit — extract one guarded reader, mirroring make_dashboard.py:303-310",
+   "expected_effect": "1) A versions/index.json holding `[]`/`\"v001\"`/`null`/`3`/`true` no longer aborts the publish run: `versions_index_latest()` returns None, the summary prints `versions  : —  (N 个快照)`, and main() proceeds to the existing refusal block. 2) The same for a present-but-unreadable index (permission, IsADirectoryError) once it is reached -- today it is shadowed by the earlier preflight crash at :1009, so this arm is defence-in-depth and is pinned by a direct unit test rather than by main(). 3) Zero change on every readable index: the success path's printed `versions  : vNNN` line and exit code are byte-identical (measured on the /tmp mirror for both a good index and no index). 4) The only changed output anywhere is the --commit subject for a broken index: `(no-version)` instead of a traceback -- the fallback :1431 already uses for an archive with no index.json at all.",
+   "filed_at": "/data/home/lucasbai/dsh_output/052914/lane7/proposal.json",
+   "filed_clock": "05:39:41"
+  },
+  {
+   "id": "052914-lane8-atomic-gate-record-stamp",
+   "lane": "lane8",
+   "status": "approved",
+   "verdict": null,
+   "one_variable": "The publish stamp rewrites an archived gate record in place: a failed write leaves a truncated record that the tool then refuses forever, and `git add -A benchmarks` ships it",
+   "expected_effect": "Invariant: after stamp_run_tree returns, gates/<run>/pytest.json is either the exact bytes it had before the call, or the complete stamped bytes -- never a prefix, never absent. Concretely: (a) a write that dies mid-file leaves a parseable record (today: a `{`-truncated file, JSONDecodeError); (b) the retry path at :1268-1279 still works after such a failure, because the file it re-reads is intact; (c) no partially written file is ever visible under the final name to check_evidence's E0 (:331-337) or to gate_registry; (d) the success path is byte-identical, since the same render_stamped(raw, record, merged) string is written and `merged == block` still short-circuits at :886-887 before any write. No new refusal, exit code, threshold, artifact or schema is introduced; --check still stamps nothing (:1268).",
+   "filed_at": "/data/home/lucasbai/dsh_output/052914/lane8/proposal.json",
+   "filed_clock": "05:45:10"
+  }
+ ]
+}

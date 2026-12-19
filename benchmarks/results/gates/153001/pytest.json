@@ -1,0 +1,16 @@
+{
+  "passed": 1090,
+  "failed": 0,
+  "errors": 0,
+  "skipped": 0,
+  "baseline": 1087,
+  "summary": "1090 passed, 1 warning in 40.60s",
+  "raw": "1090 passed, 1 warning in 40.60s",
+  "command": "python3 -m pytest -q",
+  "new_tests": [
+    "tests/test_trend_canonical_accepted.py::test_a_claimed_accept_that_the_predicate_rejects_is_not_published",
+    "tests/test_trend_canonical_accepted.py::test_the_chain_matches_the_dashboard_chain",
+    "tests/test_trend_canonical_accepted.py::test_the_real_archive_is_unchanged"
+  ],
+  "note": "Full suite on the patched prerelease tree: 1090 passed, 0 failed, 0 errors -- the base commit's 1087 plus three new cases. Red-first: with the base benchmarks/make_trend.py swapped back in, tests/test_trend_canonical_accepted.py gives '2 failed, 1 passed in 0.13s' (the claimed-accepted row is published as the latest accepted cycle and the canonical flag is absent); the landed tree gives 3 passed in 0.12s. One pre-existing test, tests/test_gate_tooling.py::test_trend_keeps_rejected_cycles_and_chains_only_accepted, had to be corrected: its synthetic rows carried only decision+perf_index and no gates or accuracy.passed, i.e. a row the dashboard, the version chain and check_release_state already refuse; the fields a real record_ledger row always carries were added and the assertion (1.071 = 1.05 * 1.02) is unchanged. The one warning is the pre-existing StarletteDeprecationWarning from fastapi.testclient."
+}

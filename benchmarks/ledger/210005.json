@@ -1,0 +1,49 @@
+{
+  "schema_version": 1,
+  "run_id": "210005",
+  "created_at": "2026-12-04T21:01:21+0800",
+  "branch": "bench-dev-improved-210005-agent1",
+  "proposal_id": "210005-decision-references",
+  "agent": "agent1",
+  "tl_approval": "APPROVED:210005-decision-references",
+  "tl_signoff": "agent1 (TL)",
+  "decision": "rejected",
+  "reason": "whether the two documents the gate decision rests on (docs/DECISION_PACKET_GATE.md, docs/BALLOT_GATE.md) name only files that exist, and whether every docs/PROPOSAL_*.md is cited by at least one other document: the arm resolves every capitalised .md the packet and ballot cite by basename, and requires each proposal file to appear by name in some other .md (a document citing itself does not count); A110 resolves only the four cycle documents' references, so the packet/ballot could cite a removed analysis, or a proposal could sit in the tree that no document anywhere cites, invisible to the vote; 18 claims, 18 resolving, 0 drift; 8 tests; no measurement. Nothing measured: no engine, gate, threshold or golden case changed; run_gate never started.",
+  "notes": "release-safety lane: no engine, gate, threshold or golden case changed; run_gate never started. Post-publish archive is 512 rows.",
+  "kind": "no_gate",
+  "config": null,
+  "provenance": null,
+  "rounds": null,
+  "model": {
+    "path": null,
+    "sha256": null
+  },
+  "gate_artifact": "benchmarks/results/gates/210005/no_gate.json",
+  "perf_index": 1.0,
+  "candidate": null,
+  "baseline": null,
+  "metrics": null,
+  "accuracy": {
+    "passed": null,
+    "exact": null,
+    "total": null,
+    "token_agreement": null,
+    "mode": null,
+    "git_commit": null,
+    "model_sha256": null,
+    "golden_sha256": null,
+    "invalid_token_ids": null
+  },
+  "failure_reasons": [],
+  "gates": {
+    "G0_scope": true,
+    "G1_tests": null,
+    "G2_accuracy": false,
+    "G3_performance": false,
+    "G4_reproducibility": null,
+    "G5_review": false,
+    "G6_merge": false
+  },
+  "main_touched": false,
+  "gate_duration_s": null
+}

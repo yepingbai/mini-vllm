@@ -1,0 +1,47 @@
+{
+  "schema_version": 1,
+  "run_id": "071008",
+  "created_at": "2026-11-30T07:15:49+0800",
+  "branch": "bench-dev-improved-071008-agent1",
+  "proposal_id": "verification-071008",
+  "agent": "agent1",
+  "tl_approval": "",
+  "tl_signoff": "REJECTED:no_approved_proposal",
+  "decision": "rejected",
+  "reason": "no_approved_proposal: 7/8 lanes returned measured abstains (best levers 1.006-1.011 against a 1.0927 product bar) and the single proposal (per-layer bmm panel tiers) was falsified by TL A/B on the real fp32 engine - rows==1 at 2 panels measured 0.700x B1, 4 panels 0.940x B1/0.968x B8 - so no variable was approved and no gate was burned",
+  "notes": "8 proposals collected = 7 abstain + 1 proposal (verification-071008, rejected pre-construction). TL record: .orchestrator/tl/071008.json. Falsified direction now closed: per-layer _BMM_PANELS below 8 (M=1 p2 10.76 vs p8 15.38 tok/s). No code commit; branch retained at base ed2f2e5. main untouched.",
+  "perf_index": null,
+  "candidate": {
+    "repo": "/data/home/lucasbai/code/mini-vllm",
+    "sha": "ed2f2e52ca2ce2d5ba9e1910159acfae36b7530f",
+    "branch": "bench-dev-improved-071008-agent1",
+    "dirty": false
+  },
+  "baseline": {
+    "ref": "prerelease",
+    "sha": "ed2f2e52ca2ce2d5ba9e1910159acfae36b7530f",
+    "worktree": null
+  },
+  "metrics": {},
+  "accuracy": {
+    "passed": null,
+    "exact": null,
+    "total": null,
+    "token_agreement": null
+  },
+  "failure_reasons": [
+    "no_approved_proposal",
+    "gate_not_run"
+  ],
+  "gates": {
+    "G0_scope": false,
+    "G1_tests": null,
+    "G2_accuracy": false,
+    "G3_performance": false,
+    "G4_reproducibility": true,
+    "G5_review": false,
+    "G6_merge": false
+  },
+  "main_touched": false,
+  "gate_duration_s": 0
+}

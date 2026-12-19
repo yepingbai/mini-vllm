@@ -1,0 +1,69 @@
+{
+ "cycle": "032007",
+ "kind": "no_gate",
+ "branch": "bench-dev-improved-032007-agent1",
+ "base_sha": "c63fdce",
+ "approved_proposal": "release-engineering-032007",
+ "decision": "rejected",
+ "passed": false,
+ "perf_index": 1.0,
+ "b8_tok_s": 79.2357,
+ "b8_basis": "unchanged; accepted v008 level = ledger/172002.json metrics.decode_b8.candidate.primary_tok_s 79.23574815981877. No timing was run this cycle: the change is two getloadavg() calls taken outside the measured window, so there is no performance variable to certify.",
+ "one_variable": "none in the engine. The approved scope was instrument maintenance: docs/RELEASE_STANDARD.md:250 requires a window-open AND a window-close loadavg, the gate recorded only one sample taken after the last measured round (run_gate.py:700-703 before this commit), and record_ledger.py:396 copies only provenance -- so 55/55 gate artifacts carry a close sample but the archive's ledger rows carry it in 2 of 312. The window-open sample is precisely the field that would attribute a CV refusal: it separates 'the box was already loaded when the first sample was drawn' from 'the box became loaded inside the window'.",
+ "changed_files": [
+  "scripts/run_gate.py",
+  "tests/test_gate_provenance.py",
+  "benchmarks/results/gates/032007/no_gate.json",
+  "benchmarks/results/gates/032007/pytest.json",
+  "benchmarks/ledger/032007.json"
+ ],
+ "timed_path_untouched": true,
+ "timed_path_proof": [
+  "positional pin in tests/test_gate_provenance.py::test_loadavg_is_sampled_at_both_ends_of_the_window: `env_start = _loadavg()` is captured before the comparison dict is built (before any round exists) and `env_end` is stored after the rounds loop, so neither sample is taken inside a measured window",
+  "git diff 1745023^ -- scripts/run_gate.py shows three added lines of behaviour: one helper, one assignment before the window opens, and two provenance keys; the top-level `comparison['loadavg']` value and every threshold, floor, CV rule and scoring path are unchanged",
+  "the helper is a single os.getloadavg() call behind a try/except OSError, which is one syscall and runs before the first sample and after the last one",
+  "python -m pytest -q on the committed tree: 1292 passed (benchmarks/results/gates/032007/pytest.json), 1291 before the commit + 1 new test"
+ ],
+ "reason": "The cycle produced no performance result because the performance question is closed until a human recalibrates the gate: the E1 prefill predicate now has five archived artifacts above the bar (011837 1.0800/1.1006, 030001 1.0795, 031012 1.0994, plus family samples), 031012 cleared every candidate-side check -- all three of its refusals were baseline-arm CVs -- and a sixth perf round would be a ~13% draw against the gate's own false-positive rate with nothing new to learn. What the archive could still not answer is WHY the CVs fire, because the gate records a single loadavg after the last round. That is a G4 violation in its own right (RELEASE_STANDARD.md:250 lists start/end loadavg among fields whose absence voids a result, and :253 says so explicitly), and it is the field that would make 030001/031012 attributable. So the round landed the compliance fix instead: `_loadavg()` is now the single sampling path, `env_start` is taken before the first sample of round 1, `env_end` after the last, both live in comparison.provenance (which record_ledger.py copies verbatim), and a missing sample is recorded as null rather than omitted so an artifact cannot look compliant by absence. Landed as 1745023 fix(gate-provenance) on prerelease under the repo's existing practice for non-performance fixes (compare fix(registry): pin 002004 in MEASURED_UNSTABLE, fix(loader): ..., fix(detokenizer): ...); a perf gate cannot certify it because perf_index would be a null draw. Not merged as a bench branch, main untouched.",
+ "defect_provenance": [
+  "scripts/run_gate.py:700-703 (pre-patch) -- one os.getloadavg() after the last measured round, so no artifact can say whether the box was already loaded when the window opened",
+  "scripts/record_ledger.py:396 -- the ledger copies comparison['provenance'] verbatim and nothing outside it, so the post-hoc sample reached 2 of 312 ledger rows while appearing in 55 of 55 artifacts",
+  "docs/RELEASE_STANDARD.md:250,253 -- the G4 field list already requires 开始/结束 loadavg and voids a result that lacks a field, so every gate artifact before this commit was non-compliant with its own spec",
+  "the 030001 and 031012 refusals -- both are CV failures (0.080-0.094 against a 0.08 limit) and the load signal that would settle their cause was not recorded"
+ ],
+ "correctness_evidence": {
+  "bite": "The pin is positional, not textual: tests/test_gate_provenance.py asserts env_start is assigned before the comparison dict exists and env_end after the rounds, so a future refactor that samples either one inside the window fails the suite. On this host _loadavg() returns [3.19, 4.79, 5.62] rather than raising.",
+  "before_after": "before: provenance = {argv, gate_script_sha256, python_version, torch_version, platform, cpu_count} and comparison['loadavg'] = one post-hoc tuple. after: the same six keys plus env_start/env_end, so a ledger row can answer 'was the box loaded at the start of the window'.",
+  "positive_control": "the close sample is unchanged in both value and location (comparison['loadavg'] = _loadavg()), so existing artifacts and the A11 envelope check read exactly what they read before; the new keys are additive and no consumer enumerates provenance exhaustively except the pinned key list, which was extended in the same commit.",
+  "red_first": "tests/test_gate_provenance.py:test_loadavg_is_sampled_at_both_ends_of_the_window fails on c63fdce (no env_start/env_end, no helper) and passes on 1745023; the other 4 provenance tests pass on both, so the new pin is the only one that moved.",
+  "regression_matrix": [
+   "OSError on a host without getloadavg -> both keys record null instead of the artifact omitting them",
+   "the gate's own accepted/perf path is untouched: no threshold, floor, CV limit, sample count, ordering or scoring line changed (git diff is 3 behaviour lines plus docstrings)",
+   "118 gate/ledger/tooling tests pass (test_gate_registry, test_gate_provenance, test_ledger_g4_structural, test_check_evidence, test_record_ledger_atomic)",
+   "check_evidence.py on the new ledger row: RESULT PASS, 0 errors"
+  ]
+ },
+ "test_suite": {
+  "passed": 1292,
+  "failed": 0,
+  "baseline": 1291,
+  "raw": "1292 passed, 1 warning in 45.25s",
+  "artifact": "benchmarks/results/gates/032007/pytest.json",
+  "note": "1291 on prerelease c63fdce plus 1 new provenance test, run on the committed fix 1745023; green before and after the commit."
+ },
+ "proposals": [
+  {
+   "id": "release-engineering-032007",
+   "lane": "release-engineering",
+   "verdict": "approved",
+   "gist": "G4 requires start/end loadavg (RELEASE_STANDARD.md:250,:253) but the gate records one sample after the last round, so no artifact can attribute a CV failure to the host. Adds _loadavg(), env_start before the first sample and env_end after the last, both in provenance; landed as 1745023 fix(gate-provenance) with a positional test pin. 1292 passed."
+  }
+ ],
+ "deferred_findings": [
+  "The performance question is closed pending human recalibration: E1 has five above-bar artifacts (1.0795-1.0994) and 031012 was refused on three BASELINE-arm CVs while its candidate arm was clean on every check. A PASS cannot be engineered from the candidate side.",
+  "031012's own condition forbids a third re-gate without a new argument; the new loadavg fields are the missing argument's evidence, so a future re-gate should be justified by an env_start that shows a loaded box, not by another draw.",
+  "The MEASURED_UNSTABLE literal in tests/test_gate_registry.py must be appended by hand every time a gate row lands (030001 and 031012 were appended during the 031012 cycle after the literal made the suite red mid-gate). Deriving the tuple from the registry would remove the recurring breakage; not done here to keep this round to one change.",
+  "A repo with 529 commits ahead of main and 10 accepted versions has no documented path for landing correctness fixes that have no performance variable; this round used the repo's observed practice (fix() commits on prerelease), which should be written down."
+ ],
+ "main_touched": false
+}

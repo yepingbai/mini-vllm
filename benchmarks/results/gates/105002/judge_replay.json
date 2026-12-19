@@ -1,0 +1,1047 @@
+{
+ "draws": 62,
+ "v0_reproduction": {
+  "exact_match": 60,
+  "mismatched": [
+   "200739",
+   "231304"
+  ],
+  "note": "V0 用记录里的 config 调 decide()，应与 comparison.json 的 failure_reasons 完全一致；不一致说明该文件 config 没记全判据参数，V1+ 的差值要打折。"
+ },
+ "variants": {
+  "V0_shipped": {
+   "accepted": 4,
+   "accepted_ids": [
+    "20261203-033022",
+    "082254",
+    "091641",
+    "20261130-172115"
+   ],
+   "of_draws": 62
+  },
+  "V1_cv_recorded": {
+   "accepted": 10,
+   "accepted_ids": [
+    "20261203-012417",
+    "20261203-014653",
+    "20261203-020455",
+    "20261203-021537",
+    "20261203-030207",
+    "20261203-031036",
+    "20261203-033022",
+    "082254",
+    "091641",
+    "20261130-172115"
+   ],
+   "of_draws": 62
+  },
+  "V2_cv_and_floors_off": {
+   "accepted": 17,
+   "accepted_ids": [
+    "001005",
+    "002004",
+    "003246",
+    "20261203-005603",
+    "20261203-011232",
+    "20261203-012417",
+    "20261203-013635",
+    "20261203-014653",
+    "20261203-020455",
+    "20261203-021537",
+    "20261203-030207",
+    "20261203-031036",
+    "20261203-033022",
+    "082254",
+    "091641",
+    "20261130-172115",
+    "20261202-220126"
+   ],
+   "of_draws": 62
+  },
+  "V3_bar_only": {
+   "accepted": 18,
+   "accepted_ids": [
+    "001005",
+    "002004",
+    "003246",
+    "20261203-005603",
+    "20261203-011232",
+    "20261203-012417",
+    "20261203-013635",
+    "20261203-014653",
+    "20261203-020455",
+    "20261203-021537",
+    "20261203-030207",
+    "20261203-031036",
+    "20261203-033022",
+    "082254",
+    "091641",
+    "20261130-172115",
+    "20261202-211047",
+    "20261202-220126"
+   ],
+   "of_draws": 62
+  }
+ },
+ "cv_information": {
+  "corr_perf_index_vs_max_cv": 0.3594350126491537,
+  "bar_clearers": 18,
+  "bar_clearers_mean_max_cv": 0.08591314618069275,
+  "bar_clearers_median_max_cv": 0.08788123455705381,
+  "below_bar_mean_max_cv": 0.05991457428216149,
+  "below_bar_median_max_cv": 0.054010862726059025,
+  "note": "CV 若与 perf_index 正相关、或过 bar 者 CV 系统性更高，则 CV 否决在防『噪声撑出来的高 pi』；相关系数≈0 则它只在否决随机抽样。"
+ },
+ "rows": [
+  {
+   "run_id": "001005",
+   "perf_index": 1.0594105828245086,
+   "recorded_passed": false,
+   "recorded_reasons": [
+    "decode_b1.baseline.ttft_cv=0.098>0.08",
+    "decode_b1_regressed:0.977",
+    "decode_b8_regressed:0.952"
+   ],
+   "v0_reasons": [
+    "decode_b1.baseline.ttft_cv=0.098>0.08",
+    "decode_b1_regressed:0.977",
+    "decode_b8_regressed:0.952"
+   ],
+   "v0_matches": true,
+   "max_cv": 0.09794058495868532
+  },
+  {
+   "run_id": "002004",
+   "perf_index": 1.0629370875813806,
+   "recorded_passed": false,
+   "recorded_reasons": [
+    "decode_b1.candidate.primary_tok_s_cv=0.129>0.08",
+    "decode_b8.candidate.ttft_cv=0.126>0.08",
+    "decode_b8_regressed:0.971"
+   ],
+   "v0_reasons": [
+    "decode_b1.candidate.primary_tok_s_cv=0.129>0.08",
+    "decode_b8.candidate.ttft_cv=0.126>0.08",
+    "decode_b8_regressed:0.971"
+   ],
+   "v0_matches": true,
+   "max_cv": 0.1289000193467113
+  },
+  {
+   "run_id": "003246",
+   "perf_index": 1.050712366139944,
+   "recorded_passed": false,
+   "recorded_reasons": [
+    "decode_b8_regressed:0.975"
+   ],
+   "v0_reasons": [
+    "decode_b8_regressed:0.975"
+   ],
+   "v0_matches": true,
+   "max_cv": 0.07178791544142811
+  },
+  {
+   "run_id": "20261203-005603",
+   "perf_index": 1.067224848940142,
+   "recorded_passed": false,
+   "recorded_reasons": [
+    "decode_b1_regressed:0.960",
+    "decode_b8.candidate.ttft_cv=0.118>0.08",
+    "prefill_512.baseline.primary_tok_s_cv=0.090>0.08"
+   ],
+   "v0_reasons": [
+    "decode_b1_regressed:0.960",
+    "decode_b8.candidate.ttft_cv=0.118>0.08",
+    "prefill_512.baseline.primary_tok_s_cv=0.090>0.08"
+   ],
+   "v0_matches": true,
+   "max_cv": 0.11824905655459632
+  },
+  {
+   "run_id": "20261203-011232",
+   "perf_index": 1.052857442754835,
+   "recorded_passed": false,
+   "recorded_reasons": [
+    "decode_b1_regressed:0.948",
+    "decode_b8.candidate.ttft_cv=0.092>0.08",
+    "decode_b8_regressed:0.973",
+    "prefill_512.baseline.primary_tok_s_cv=0.088>0.08"
+   ],
+   "v0_reasons": [
+    "decode_b1_regressed:0.948",
+    "decode_b8.candidate.ttft_cv=0.092>0.08",
+    "decode_b8_regressed:0.973",
+    "prefill_512.baseline.primary_tok_s_cv=0.088>0.08"
+   ],
+   "v0_matches": true,
+   "max_cv": 0.09202128669492254
+  },
+  {
+   "run_id": "20261203-012417",
+   "perf_index": 1.1006016331462727,
+   "recorded_passed": false,
+   "recorded_reasons": [
+    "decode_b8.baseline.ttft_cv=0.082>0.08"
+   ],
+   "v0_reasons": [
+    "decode_b8.baseline.ttft_cv=0.082>0.08"
+   ],
+   "v0_matches": true,
+   "max_cv": 0.08242863590866673
+  },
+  {
+   "run_id": "20261203-013635",
+   "perf_index": 1.069382867368737,
+   "recorded_passed": false,
+   "recorded_reasons": [
+    "decode_b8.candidate.ttft_cv=0.091>0.08",
+    "decode_b8_regressed:0.980",
+    "prefill_512.baseline.primary_tok_s_cv=0.092>0.08",
+    "prefill_512.baseline.ttft_cv=0.084>0.08"
+   ],
+   "v0_reasons": [
+    "decode_b8.candidate.ttft_cv=0.091>0.08",
+    "decode_b8_regressed:0.980",
+    "prefill_512.baseline.primary_tok_s_cv=0.092>0.08",
+    "prefill_512.baseline.ttft_cv=0.084>0.08"
+   ],
+   "v0_matches": true,
+   "max_cv": 0.09222633173811555
+  },
+  {
+   "run_id": "20261203-014653",
+   "perf_index": 1.0717130865363265,
+   "recorded_passed": false,
+   "recorded_reasons": [
+    "decode_b1.candidate.primary_tok_s_cv=0.101>0.08",
+    "decode_b1.candidate.ttft_cv=0.081>0.08",
+    "prefill_512.baseline.primary_tok_s_cv=0.089>0.08",
+    "prefill_512.baseline.ttft_cv=0.086>0.08"
+   ],
+   "v0_reasons": [
+    "decode_b1.candidate.primary_tok_s_cv=0.101>0.08",
+    "decode_b1.candidate.ttft_cv=0.081>0.08",
+    "prefill_512.baseline.primary_tok_s_cv=0.089>0.08",
+    "prefill_512.baseline.ttft_cv=0.086>0.08"
+   ],
+   "v0_matches": true,
+   "max_cv": 0.10113290838374576
+  },
+  {
+   "run_id": "20261203-020455",
+   "perf_index": 1.0935306200357056,
+   "recorded_passed": false,
+   "recorded_reasons": [
+    "decode_b1.baseline.primary_tok_s_cv=0.085>0.08",
+    "decode_b1.baseline.ttft_cv=0.088>0.08",
+    "decode_b8.baseline.ttft_cv=0.095>0.08",
+    "decode_b8.candidate.ttft_cv=0.093>0.08",
+    "prefill_512.baseline.primary_tok_s_cv=0.093>0.08",
+    "prefill_512.baseline.ttft_cv=0.086>0.08"
+   ],
+   "v0_reasons": [
+    "decode_b1.baseline.primary_tok_s_cv=0.085>0.08",
+    "decode_b1.baseline.ttft_cv=0.088>0.08",
+    "decode_b8.baseline.ttft_cv=0.095>0.08",
+    "decode_b8.candidate.ttft_cv=0.093>0.08",
+    "prefill_512.baseline.primary_tok_s_cv=0.093>0.08",
+    "prefill_512.baseline.ttft_cv=0.086>0.08"
+   ],
+   "v0_matches": true,
+   "max_cv": 0.09454795166271225
+  },
+  {
+   "run_id": "20261203-021537",
+   "perf_index": 1.0812932309784713,
+   "recorded_passed": false,
+   "recorded_reasons": [
+    "decode_b1.baseline.ttft_cv=0.081>0.08",
+    "decode_b8.candidate.ttft_cv=0.085>0.08",
+    "prefill_512.baseline.primary_tok_s_cv=0.081>0.08"
+   ],
+   "v0_reasons": [
+    "decode_b1.baseline.ttft_cv=0.081>0.08",
+    "decode_b8.candidate.ttft_cv=0.085>0.08",
+    "prefill_512.baseline.primary_tok_s_cv=0.081>0.08"
+   ],
+   "v0_matches": true,
+   "max_cv": 0.08467055690036045
+  },
+  {
+   "run_id": "20261203-022348",
+   "perf_index": 0.9949690380123227,
+   "recorded_passed": false,
+   "recorded_reasons": [
+    "decode_b1_regressed:0.971",
+    "decode_b8.baseline.ttft_cv=0.085>0.08",
+    "decode_b8.candidate.ttft_cv=0.084>0.08",
+    "perf_index=0.995<1.03",
+    "prefill_512.baseline.primary_tok_s_cv=0.087>0.08",
+    "prefill_512.baseline.ttft_cv=0.087>0.08",
+    "prefill_512.candidate.primary_tok_s_cv=0.086>0.08",
+    "prefill_512.candidate.ttft_cv=0.087>0.08",
+    "rounds_not_consistent:1.064,0.949,1.006,0.953"
+   ],
+   "v0_reasons": [
+    "decode_b1_regressed:0.971",
+    "decode_b8.baseline.ttft_cv=0.085>0.08",
+    "decode_b8.candidate.ttft_cv=0.084>0.08",
+    "perf_index=0.995<1.03",
+    "prefill_512.baseline.primary_tok_s_cv=0.087>0.08",
+    "prefill_512.baseline.ttft_cv=0.087>0.08",
+    "prefill_512.candidate.primary_tok_s_cv=0.086>0.08",
+    "prefill_512.candidate.ttft_cv=0.087>0.08",
+    "rounds_not_consistent:1.064,0.949,1.006,0.953"
+   ],
+   "v0_matches": true,
+   "max_cv": 0.08737572409018662
+  },
+  {
+   "run_id": "20261203-023154",
+   "perf_index": 0.989106275452103,
+   "recorded_passed": false,
+   "recorded_reasons": [
+    "decode_b1_regressed:0.976",
+    "decode_b8.baseline.ttft_cv=0.132>0.08",
+    "perf_index=0.989<1.03",
+    "prefill_512.candidate.primary_tok_s_cv=0.105>0.08",
+    "prefill_512.candidate.ttft_cv=0.095>0.08"
+   ],
+   "v0_reasons": [
+    "decode_b1_regressed:0.976",
+    "decode_b8.baseline.ttft_cv=0.132>0.08",
+    "perf_index=0.989<1.03",
+    "prefill_512.candidate.primary_tok_s_cv=0.105>0.08",
+    "prefill_512.candidate.ttft_cv=0.095>0.08"
+   ],
+   "v0_matches": true,
+   "max_cv": 0.1316042987638018
+  },
+  {
+   "run_id": "20261203-030207",
+   "perf_index": 1.0794708632554868,
+   "recorded_passed": false,
+   "recorded_reasons": [
+    "decode_b8.baseline.ttft_cv=0.082>0.08",
+    "decode_b8.candidate.ttft_cv=0.094>0.08"
+   ],
+   "v0_reasons": [
+    "decode_b8.baseline.ttft_cv=0.082>0.08",
+    "decode_b8.candidate.ttft_cv=0.094>0.08"
+   ],
+   "v0_matches": true,
+   "max_cv": 0.09394223489145771
+  },
+  {
+   "run_id": "20261203-031036",
+   "perf_index": 1.0993840196544895,
+   "recorded_passed": false,
+   "recorded_reasons": [
+    "decode_b1.baseline.primary_tok_s_cv=0.080>0.08",
+    "prefill_512.baseline.primary_tok_s_cv=0.091>0.08",
+    "prefill_512.baseline.ttft_cv=0.084>0.08"
+   ],
+   "v0_reasons": [
+    "decode_b1.baseline.primary_tok_s_cv=0.080>0.08",
+    "prefill_512.baseline.primary_tok_s_cv=0.091>0.08",
+    "prefill_512.baseline.ttft_cv=0.084>0.08"
+   ],
+   "v0_matches": true,
+   "max_cv": 0.09109191221374717
+  },
+  {
+   "run_id": "20261203-033022",
+   "perf_index": 1.0995477010754384,
+   "recorded_passed": true,
+   "recorded_reasons": [],
+   "v0_reasons": [],
+   "v0_matches": true,
+   "max_cv": 0.0785936691020279
+  },
+  {
+   "run_id": "20261203-035023",
+   "perf_index": 0.9862457525887077,
+   "recorded_passed": false,
+   "recorded_reasons": [
+    "decode_b1.baseline.ttft_cv=0.091>0.08",
+    "decode_b1_regressed:0.953",
+    "perf_index=0.986<1.03",
+    "rounds_not_consistent:1.010,0.970,0.952,0.979"
+   ],
+   "v0_reasons": [
+    "decode_b1.baseline.ttft_cv=0.091>0.08",
+    "decode_b1_regressed:0.953",
+    "perf_index=0.986<1.03",
+    "rounds_not_consistent:1.010,0.970,0.952,0.979"
+   ],
+   "v0_matches": true,
+   "max_cv": 0.09073885089747319
+  },
+  {
+   "run_id": "20261203-041343",
+   "perf_index": 0.9965074430283454,
+   "recorded_passed": false,
+   "recorded_reasons": [
+    "decode_b8_regressed:0.962",
+    "perf_index=0.997<1.03"
+   ],
+   "v0_reasons": [
+    "decode_b8_regressed:0.962",
+    "perf_index=0.997<1.03"
+   ],
+   "v0_matches": true,
+   "max_cv": 0.07645899130894804
+  },
+  {
+   "run_id": "045005",
+   "perf_index": 0.9947289307976362,
+   "recorded_passed": false,
+   "recorded_reasons": [
+    "perf_index=0.995<1.03",
+    "rounds_not_consistent:1.006,1.004,0.967,0.989"
+   ],
+   "v0_reasons": [
+    "perf_index=0.995<1.03",
+    "rounds_not_consistent:1.006,1.004,0.967,0.989"
+   ],
+   "v0_matches": true,
+   "max_cv": 0.061801640356684014
+  },
+  {
+   "run_id": "050157",
+   "perf_index": 0.9936034184588282,
+   "recorded_passed": false,
+   "recorded_reasons": [
+    "decode_b1_regressed:0.971",
+    "perf_index=0.994<1.03"
+   ],
+   "v0_reasons": [
+    "decode_b1_regressed:0.971",
+    "perf_index=0.994<1.03"
+   ],
+   "v0_matches": true,
+   "max_cv": 0.04573209816809421
+  },
+  {
+   "run_id": "051250",
+   "perf_index": 0.9986794836529613,
+   "recorded_passed": false,
+   "recorded_reasons": [
+    "perf_index=0.999<1.03",
+    "rounds_not_consistent:0.996,1.001,1.003,0.992"
+   ],
+   "v0_reasons": [
+    "perf_index=0.999<1.03",
+    "rounds_not_consistent:0.996,1.001,1.003,0.992"
+   ],
+   "v0_matches": true,
+   "max_cv": 0.04261326311823
+  },
+  {
+   "run_id": "052121",
+   "perf_index": 1.0032172898475764,
+   "recorded_passed": false,
+   "recorded_reasons": [
+    "perf_index=1.003<1.03"
+   ],
+   "v0_reasons": [
+    "perf_index=1.003<1.03"
+   ],
+   "v0_matches": true,
+   "max_cv": 0.05077719313535424
+  },
+  {
+   "run_id": "20261203-053142",
+   "perf_index": 1.0105251270036624,
+   "recorded_passed": false,
+   "recorded_reasons": [
+    "decode_b1.baseline.ttft_cv=0.085>0.08",
+    "decode_b8.baseline.ttft_cv=0.084>0.08",
+    "decode_b8.candidate.ttft_cv=0.100>0.08",
+    "perf_index=1.011<1.03"
+   ],
+   "v0_reasons": [
+    "decode_b1.baseline.ttft_cv=0.085>0.08",
+    "decode_b8.baseline.ttft_cv=0.084>0.08",
+    "decode_b8.candidate.ttft_cv=0.100>0.08",
+    "perf_index=1.011<1.03"
+   ],
+   "v0_matches": true,
+   "max_cv": 0.0995963037477743
+  },
+  {
+   "run_id": "053641",
+   "perf_index": 1.0236994404798927,
+   "recorded_passed": false,
+   "recorded_reasons": [
+    "perf_index=1.024<1.03"
+   ],
+   "v0_reasons": [
+    "perf_index=1.024<1.03"
+   ],
+   "v0_matches": true,
+   "max_cv": 0.044575104390653646
+  },
+  {
+   "run_id": "20261130-055043",
+   "perf_index": 0.8996326148071762,
+   "recorded_passed": false,
+   "recorded_reasons": [
+    "decode_b8_regressed:0.723",
+    "perf_index=0.900<1.03",
+    "rounds_not_consistent:0.880,0.877,0.948,0.911"
+   ],
+   "v0_reasons": [
+    "decode_b8_regressed:0.723",
+    "perf_index=0.900<1.03",
+    "rounds_not_consistent:0.880,0.877,0.948,0.911"
+   ],
+   "v0_matches": true,
+   "max_cv": 0.06472510050860167
+  },
+  {
+   "run_id": "055510",
+   "perf_index": 0.9993126724475884,
+   "recorded_passed": false,
+   "recorded_reasons": [
+    "perf_index=0.999<1.03",
+    "rounds_not_consistent:0.994,0.992,0.993,1.000"
+   ],
+   "v0_reasons": [
+    "perf_index=0.999<1.03",
+    "rounds_not_consistent:0.994,0.992,0.993,1.000"
+   ],
+   "v0_matches": true,
+   "max_cv": 0.04258829030400367
+  },
+  {
+   "run_id": "060435",
+   "perf_index": 1.016652347528514,
+   "recorded_passed": false,
+   "recorded_reasons": [
+    "perf_index=1.017<1.03"
+   ],
+   "v0_reasons": [
+    "perf_index=1.017<1.03"
+   ],
+   "v0_matches": true,
+   "max_cv": 0.04708404952168081
+  },
+  {
+   "run_id": "20261203-061214",
+   "perf_index": 1.0015505976362118,
+   "recorded_passed": false,
+   "recorded_reasons": [
+    "decode_b1.baseline.ttft_cv=0.090>0.08",
+    "perf_index=1.002<1.03"
+   ],
+   "v0_reasons": [
+    "decode_b1.baseline.ttft_cv=0.090>0.08",
+    "perf_index=1.002<1.03"
+   ],
+   "v0_matches": true,
+   "max_cv": 0.0904534752475329
+  },
+  {
+   "run_id": "062041",
+   "perf_index": 0.9937912225516558,
+   "recorded_passed": false,
+   "recorded_reasons": [
+    "perf_index=0.994<1.03",
+    "rounds_not_consistent:0.996,0.984,0.999,0.989"
+   ],
+   "v0_reasons": [
+    "perf_index=0.994<1.03",
+    "rounds_not_consistent:0.996,0.984,0.999,0.989"
+   ],
+   "v0_matches": true,
+   "max_cv": 0.053844138347036434
+  },
+  {
+   "run_id": "063006",
+   "perf_index": 0.9966576457861805,
+   "recorded_passed": false,
+   "recorded_reasons": [
+    "perf_index=0.997<1.03",
+    "rounds_not_consistent:0.994,0.997,0.998,1.024"
+   ],
+   "v0_reasons": [
+    "perf_index=0.997<1.03",
+    "rounds_not_consistent:0.994,0.997,0.998,1.024"
+   ],
+   "v0_matches": true,
+   "max_cv": 0.047347052379203995
+  },
+  {
+   "run_id": "063119",
+   "perf_index": 1.0115245564685014,
+   "recorded_passed": false,
+   "recorded_reasons": [
+    "perf_index=1.012<1.03"
+   ],
+   "v0_reasons": [
+    "perf_index=1.012<1.03"
+   ],
+   "v0_matches": true,
+   "max_cv": 0.05696037654926088
+  },
+  {
+   "run_id": "064432",
+   "perf_index": 1.0149857837160443,
+   "recorded_passed": false,
+   "recorded_reasons": [
+    "perf_index=1.015<1.03"
+   ],
+   "v0_reasons": [
+    "perf_index=1.015<1.03"
+   ],
+   "v0_matches": true,
+   "max_cv": 0.05510540351221883
+  },
+  {
+   "run_id": "065907",
+   "perf_index": 0.9955435994382039,
+   "recorded_passed": false,
+   "recorded_reasons": [
+    "perf_index=0.996<1.03",
+    "rounds_not_consistent:0.998,1.002,0.986,0.991"
+   ],
+   "v0_reasons": [
+    "perf_index=0.996<1.03",
+    "rounds_not_consistent:0.998,1.002,0.986,0.991"
+   ],
+   "v0_matches": true,
+   "max_cv": 0.044734713497546215
+  },
+  {
+   "run_id": "072201",
+   "perf_index": 0.9945981523510091,
+   "recorded_passed": false,
+   "recorded_reasons": [
+    "perf_index=0.995<1.03"
+   ],
+   "v0_reasons": [
+    "perf_index=0.995<1.03"
+   ],
+   "v0_matches": true,
+   "max_cv": 0.04179432348211194
+  },
+  {
+   "run_id": "073351",
+   "perf_index": 0.9923065184863648,
+   "recorded_passed": false,
+   "recorded_reasons": [
+    "perf_index=0.992<1.03",
+    "rounds_not_consistent:0.986,0.990,0.999,0.989"
+   ],
+   "v0_reasons": [
+    "perf_index=0.992<1.03",
+    "rounds_not_consistent:0.986,0.990,0.999,0.989"
+   ],
+   "v0_matches": true,
+   "max_cv": 0.03903807013467015
+  },
+  {
+   "run_id": "075357",
+   "perf_index": 0.9961462044311886,
+   "recorded_passed": false,
+   "recorded_reasons": [
+    "perf_index=0.996<1.03"
+   ],
+   "v0_reasons": [
+    "perf_index=0.996<1.03"
+   ],
+   "v0_matches": true,
+   "max_cv": 0.037850018184635965
+  },
+  {
+   "run_id": "080448",
+   "perf_index": 1.0079545745420084,
+   "recorded_passed": false,
+   "recorded_reasons": [
+    "perf_index=1.008<1.03"
+   ],
+   "v0_reasons": [
+    "perf_index=1.008<1.03"
+   ],
+   "v0_matches": true,
+   "max_cv": 0.046673696536423906
+  },
+  {
+   "run_id": "082254",
+   "perf_index": 1.047965204985951,
+   "recorded_passed": true,
+   "recorded_reasons": [],
+   "v0_reasons": [],
+   "v0_matches": true,
+   "max_cv": 0.05249357270505329
+  },
+  {
+   "run_id": "085813",
+   "perf_index": 1.000682358623734,
+   "recorded_passed": false,
+   "recorded_reasons": [
+    "perf_index=1.001<1.03",
+    "rounds_not_consistent:1.015,1.003,0.996,0.992"
+   ],
+   "v0_reasons": [
+    "perf_index=1.001<1.03",
+    "rounds_not_consistent:1.015,1.003,0.996,0.992"
+   ],
+   "v0_matches": true,
+   "max_cv": 0.056568813584391794
+  },
+  {
+   "run_id": "091641",
+   "perf_index": 1.1659242746272722,
+   "recorded_passed": true,
+   "recorded_reasons": [],
+   "v0_reasons": [],
+   "v0_matches": true,
+   "max_cv": 0.06027808660713761
+  },
+  {
+   "run_id": "repro-v007",
+   "perf_index": 1.0187904330204491,
+   "recorded_passed": false,
+   "recorded_reasons": [
+    "perf_index=1.019<1.03"
+   ],
+   "v0_reasons": [
+    "perf_index=1.019<1.03"
+   ],
+   "v0_matches": true,
+   "max_cv": 0.06748377608822427
+  },
+  {
+   "run_id": "aa-105009",
+   "perf_index": 1.0290213670611388,
+   "recorded_passed": false,
+   "recorded_reasons": [
+    "perf_index=1.029<1.03"
+   ],
+   "v0_reasons": [
+    "perf_index=1.029<1.03"
+   ],
+   "v0_matches": true,
+   "max_cv": 0.061783524425233306
+  },
+  {
+   "run_id": "20261130-111416",
+   "perf_index": 1.0051162737807882,
+   "recorded_passed": false,
+   "recorded_reasons": [
+    "decode_b1_regressed:0.928",
+    "perf_index=1.005<1.03"
+   ],
+   "v0_reasons": [
+    "decode_b1_regressed:0.928",
+    "perf_index=1.005<1.03"
+   ],
+   "v0_matches": true,
+   "max_cv": 0.05417758710508161
+  },
+  {
+   "run_id": "20261130-112538",
+   "perf_index": 0.9996056178318475,
+   "recorded_passed": false,
+   "recorded_reasons": [
+    "decode_b1_regressed:0.953",
+    "perf_index=1.000<1.03"
+   ],
+   "v0_reasons": [
+    "decode_b1_regressed:0.953",
+    "perf_index=1.000<1.03"
+   ],
+   "v0_matches": true,
+   "max_cv": 0.07803408773546343
+  },
+  {
+   "run_id": "aa9_113627",
+   "perf_index": 1.0016785379884938,
+   "recorded_passed": false,
+   "recorded_reasons": [
+    "perf_index=1.002<1.03",
+    "prefill_512.candidate.primary_tok_s_cv=0.082>0.08",
+    "prefill_512.candidate.ttft_cv=0.095>0.08",
+    "rounds_not_consistent:0.999,1.009,0.963,0.967"
+   ],
+   "v0_reasons": [
+    "perf_index=1.002<1.03",
+    "prefill_512.candidate.primary_tok_s_cv=0.082>0.08",
+    "prefill_512.candidate.ttft_cv=0.095>0.08",
+    "rounds_not_consistent:0.999,1.009,0.963,0.967"
+   ],
+   "v0_matches": true,
+   "max_cv": 0.09481944219089948
+  },
+  {
+   "run_id": "114408",
+   "perf_index": 1.0072415836022457,
+   "recorded_passed": false,
+   "recorded_reasons": [
+    "perf_index=1.007<1.03"
+   ],
+   "v0_reasons": [
+    "perf_index=1.007<1.03"
+   ],
+   "v0_matches": true,
+   "max_cv": 0.05881688965727918
+  },
+  {
+   "run_id": "20261201-122526",
+   "perf_index": 0.9929759880882917,
+   "recorded_passed": false,
+   "recorded_reasons": [
+    "perf_index=0.993<1.03",
+    "rounds_not_consistent:0.987,0.995,0.981,0.990"
+   ],
+   "v0_reasons": [
+    "perf_index=0.993<1.03",
+    "rounds_not_consistent:0.987,0.995,0.981,0.990"
+   ],
+   "v0_matches": true,
+   "max_cv": 0.04819656140816703
+  },
+  {
+   "run_id": "20261130-122218",
+   "perf_index": 1.0075922083176303,
+   "recorded_passed": false,
+   "recorded_reasons": [
+    "perf_index=1.008<1.03"
+   ],
+   "v0_reasons": [
+    "perf_index=1.008<1.03"
+   ],
+   "v0_matches": true,
+   "max_cv": 0.04199338313967326
+  },
+  {
+   "run_id": "aa10_122003",
+   "perf_index": 1.0037112836897006,
+   "recorded_passed": false,
+   "recorded_reasons": [
+    "decode_b1.baseline.ttft_cv=0.085>0.08",
+    "perf_index=1.004<1.03"
+   ],
+   "v0_reasons": [
+    "decode_b1.baseline.ttft_cv=0.085>0.08",
+    "perf_index=1.004<1.03"
+   ],
+   "v0_matches": true,
+   "max_cv": 0.08524276776707648
+  },
+  {
+   "run_id": "20261130-123405",
+   "perf_index": 1.0128756843559223,
+   "recorded_passed": false,
+   "recorded_reasons": [
+    "perf_index=1.013<1.03"
+   ],
+   "v0_reasons": [
+    "perf_index=1.013<1.03"
+   ],
+   "v0_matches": true,
+   "max_cv": 0.04708830318884402
+  },
+  {
+   "run_id": "20261201-124255",
+   "perf_index": 0.9913032364430616,
+   "recorded_passed": false,
+   "recorded_reasons": [
+    "decode_b1_regressed:0.979",
+    "perf_index=0.991<1.03",
+    "rounds_not_consistent:1.004,1.008,0.981,0.994"
+   ],
+   "v0_reasons": [
+    "decode_b1_regressed:0.979",
+    "perf_index=0.991<1.03",
+    "rounds_not_consistent:1.004,1.008,0.981,0.994"
+   ],
+   "v0_matches": true,
+   "max_cv": 0.039397722325795956
+  },
+  {
+   "run_id": "20261130-124811",
+   "perf_index": 1.0036807340155929,
+   "recorded_passed": false,
+   "recorded_reasons": [
+    "perf_index=1.004<1.03",
+    "rounds_not_consistent:1.031,0.987,0.995,1.002"
+   ],
+   "v0_reasons": [
+    "perf_index=1.004<1.03",
+    "rounds_not_consistent:1.031,0.987,0.995,1.002"
+   ],
+   "v0_matches": true,
+   "max_cv": 0.06530128579509231
+  },
+  {
+   "run_id": "20261201-125622",
+   "perf_index": 1.0138238779977857,
+   "recorded_passed": false,
+   "recorded_reasons": [
+    "perf_index=1.014<1.03"
+   ],
+   "v0_reasons": [
+    "perf_index=1.014<1.03"
+   ],
+   "v0_matches": true,
+   "max_cv": 0.04458527507278586
+  },
+  {
+   "run_id": "20261201-131531",
+   "perf_index": 0.9868057013152691,
+   "recorded_passed": false,
+   "recorded_reasons": [
+    "decode_b1_regressed:0.975",
+    "perf_index=0.987<1.03",
+    "rounds_not_consistent:1.010,0.990,0.968,0.971"
+   ],
+   "v0_reasons": [
+    "decode_b1_regressed:0.975",
+    "perf_index=0.987<1.03",
+    "rounds_not_consistent:1.010,0.990,0.968,0.971"
+   ],
+   "v0_matches": true,
+   "max_cv": 0.04215117910444096
+  },
+  {
+   "run_id": "20261201-133906",
+   "perf_index": 0.992630839088761,
+   "recorded_passed": false,
+   "recorded_reasons": [
+    "decode_b1_regressed:0.979",
+    "perf_index=0.993<1.03",
+    "rounds_not_consistent:1.000,0.982,0.976,0.997"
+   ],
+   "v0_reasons": [
+    "decode_b1_regressed:0.979",
+    "perf_index=0.993<1.03",
+    "rounds_not_consistent:1.000,0.982,0.976,0.997"
+   ],
+   "v0_matches": true,
+   "max_cv": 0.0537750029188356
+  },
+  {
+   "run_id": "170725",
+   "perf_index": 1.0277828306106862,
+   "recorded_passed": false,
+   "recorded_reasons": [
+    "perf_index=1.028<1.03"
+   ],
+   "v0_reasons": [
+    "perf_index=1.028<1.03"
+   ],
+   "v0_matches": true,
+   "max_cv": 0.04414341348793546
+  },
+  {
+   "run_id": "20261130-172115",
+   "perf_index": 1.043554161820279,
+   "recorded_passed": true,
+   "recorded_reasons": [],
+   "v0_reasons": [],
+   "v0_matches": true,
+   "max_cv": 0.03876392614533225
+  },
+  {
+   "run_id": "200739",
+   "perf_index": 1.027357705087405,
+   "recorded_passed": false,
+   "recorded_reasons": [
+    "candidate_worktree_dirty",
+    "perf_index=1.027<1.03"
+   ],
+   "v0_reasons": [
+    "perf_index=1.027<1.03"
+   ],
+   "v0_matches": false,
+   "max_cv": 0.07035548101574571
+  },
+  {
+   "run_id": "204426",
+   "perf_index": 1.0099012193282082,
+   "recorded_passed": false,
+   "recorded_reasons": [
+    "perf_index=1.010<1.03"
+   ],
+   "v0_reasons": [
+    "perf_index=1.010<1.03"
+   ],
+   "v0_matches": true,
+   "max_cv": 0.03719076288056497
+  },
+  {
+   "run_id": "20261202-211047",
+   "perf_index": 1.0311317773611344,
+   "recorded_passed": false,
+   "recorded_reasons": [
+    "prefill_512.baseline.primary_tok_s_cv=0.084>0.08",
+    "prefill_512.baseline.ttft_cv=0.081>0.08",
+    "prefill_512.candidate.primary_tok_s_cv=0.082>0.08",
+    "rounds_not_consistent:1.008,0.972,1.069,0.992"
+   ],
+   "v0_reasons": [
+    "prefill_512.baseline.primary_tok_s_cv=0.084>0.08",
+    "prefill_512.baseline.ttft_cv=0.081>0.08",
+    "prefill_512.candidate.primary_tok_s_cv=0.082>0.08",
+    "rounds_not_consistent:1.008,0.972,1.069,0.992"
+   ],
+   "v0_matches": true,
+   "max_cv": 0.08418540781651532
+  },
+  {
+   "run_id": "20261202-213032",
+   "perf_index": 0.9738011237857664,
+   "recorded_passed": false,
+   "recorded_reasons": [
+    "decode_b1.baseline.ttft_cv=0.083>0.08",
+    "decode_b1.candidate.primary_tok_s_cv=0.081>0.08",
+    "decode_b1_regressed:0.926",
+    "perf_index=0.974<1.03",
+    "prefill_512.candidate.primary_tok_s_cv=0.087>0.08",
+    "rounds_not_consistent:0.992,1.025,0.946,0.968"
+   ],
+   "v0_reasons": [
+    "decode_b1.baseline.ttft_cv=0.083>0.08",
+    "decode_b1.candidate.primary_tok_s_cv=0.081>0.08",
+    "decode_b1_regressed:0.926",
+    "perf_index=0.974<1.03",
+    "prefill_512.candidate.primary_tok_s_cv=0.087>0.08",
+    "rounds_not_consistent:0.992,1.025,0.946,0.968"
+   ],
+   "v0_matches": true,
+   "max_cv": 0.0873227597944981
+  },
+  {
+   "run_id": "20261202-220126",
+   "perf_index": 1.0609380240182062,
+   "recorded_passed": false,
+   "recorded_reasons": [
+    "decode_b8.baseline.ttft_cv=0.083>0.08",
+    "decode_b8_regressed:0.976"
+   ],
+   "v0_reasons": [
+    "decode_b8.baseline.ttft_cv=0.083>0.08",
+    "decode_b8_regressed:0.976"
+   ],
+   "v0_matches": true,
+   "max_cv": 0.08318257418125394
+  },
+  {
+   "run_id": "231304",
+   "perf_index": 1.0176993577395392,
+   "recorded_passed": false,
+   "recorded_reasons": [
+    "candidate_worktree_dirty",
+    "perf_index=1.018<1.03"
+   ],
+   "v0_reasons": [
+    "perf_index=1.018<1.03"
+   ],
+   "v0_matches": false,
+   "max_cv": 0.05834107354694905
+  }
+ ]
+}

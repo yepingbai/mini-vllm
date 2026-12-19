@@ -1,0 +1,54 @@
+{
+  "cycle": "084632",
+  "dispatched": 8,
+  "submitted": 0,
+  "lanes": [
+    {
+      "lane": "e1pad",
+      "question": "can the padded-panel-stride mechanism (CLOSED_DOORS #17, r_b8 1.09892, gate 1.02917) be conditioned on rows>=8 so b1/prefill are untouched, making it a zero-collateral single variable?",
+      "filed": false
+    },
+    {
+      "lane": "e2perf",
+      "question": "independent check of the b8-only route: is there any legal single variable that removes >= 8.229 ms from the 96.97 ms b8 step without touching b1/prefill?",
+      "filed": false
+    },
+    {
+      "lane": "e3samp",
+      "question": "turn the greedy vocab-mask defect into a zero-cost landable patch: measure logits[..., :vocab_size].max vs masked_fill on the real gate shapes",
+      "filed": false
+    },
+    {
+      "lane": "e4api",
+      "question": "exact patch + test plan for the protocol.py totality defect; quantify that it cannot move any measured number",
+      "filed": true
+    },
+    {
+      "lane": "e5evid",
+      "question": "self-test the new record_ledger pin-hint tool in production and audit this cycle's row",
+      "filed": false
+    },
+    {
+      "lane": "e6docs",
+      "question": "runbook 7.530 errata: 7.525.1 inverted ratio, stale price constants, and any claim this week's lanes falsified",
+      "filed": true
+    },
+    {
+      "lane": "e7gate",
+      "question": "given the bar algebra, is a b8-only 1.032 candidate worth a gate at all, and what does the archive say about b8-only candidates",
+      "filed": false
+    },
+    {
+      "lane": "e8red",
+      "question": "red-team this round's plan and any b8-only gate attempt",
+      "filed": false
+    }
+  ],
+  "filed": [
+    "e6docs",
+    "e4api"
+  ],
+  "note": "8 read-only lanes dispatched in one message at 08:47. Outcome: e1pad proved the rows>=8-conditional pad is buildable (index 1.03194) but e7gate priced a lone true-1.032 b8-only candidate at P(pass)~0.22 / 4.5 gates per accept / 78% chance of permanently killing a real win, and e2perf independently closed the b8 variable space, so the round spent no gate (disposition A). e3samp and e4api produced correct patches for the two filed source defects but neither can land: the only no-gate channel (docs/PROPOSAL_NON_PERF_LANDING.md) is still DRAFT and TEAM_PROTOCOL.md:143 covers pure test/tool additions only. Landing scope is therefore the single docs append approved here; lane deliverables live under /tmp/<lane>/ per the 082432 precedent.",
+  "approved": "e6docs",
+  "decision": "approved 1 main (e6docs, docs-only errata append -> no_gate row 084632); e4api filed but NOT approved (source change with no written no-gate channel, human ratification packet); e1pad/e2perf/e3samp/e5evid/e7gate/e8red filed nothing landable"
+}

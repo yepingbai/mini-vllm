@@ -1,0 +1,56 @@
+{
+  "id": "035303-p5",
+  "lane": "tokenizer/sampling/decode tail (mini_vllm/layers/sampler.py, sampling_params.py, engine/llm_engine.py)",
+  "agent": "r5-035303",
+  "hypothesis": "The whole greedy surface (34.5 us/step) is the only bit-exact variable on this path, so no single change can reach 1.03x; the honest ceiling is +0.40% and this lane is below the bar for perf work.",
+  "single_variable": "Elimination of the entire greedy sampling surface per decode step (logits.float cast + ban index_put + temperature compare + argmax, i.e. sampler.py:144-167) as one bit-exact change, including its host-side bool(greedy.all()) sync.",
+  "files": [
+    "mini_vllm/layers/sampler.py",
+    "mini_vllm/sampling_params.py",
+    "mini_vllm/engine/llm_engine.py"
+  ],
+  "expected_effect": "Upper bound: 8.619 ms - 0.0345 ms = 8.5845 ms per b8 single-case pass => 8.619/8.5845 = 1.00402x. Realistic (argmax/float only, ban+compare retained): ~1.001-1.002x.",
+  "perf_index_max": 1.004,
+  "below_bar": true,
+  "ceiling_basis": "Gate needs 1.03x on 8.619 ms, i.e. 8.619*(1-1/1.03) = 251.0 us saved per pass. The total bit-exact greedy surface is 34.5 us, so the required saving is 251/34.5 = 7.3x the entire surface. Even a physically impossible 100% removal yields 8.619/8.5845 = 1.0040x. Tokenizer/detokenizer are off-path (bench_gate.py feeds pre-tokenized ids) and contribute 0 us. sampler.py:175's finiteness guard is unreachable on an all-greedy batch because :166 returns first, so it is 0 us on the gate path and its +193 us/step fix (191000-w4-greedy-oracle) would be a pure regression.",
+  "measurements": [
+    {
+      "metric": "greedy_sampling_surface_us_per_step",
+      "value": 34.5,
+      "note": "entire greedy surface, measured"
+    },
+    {
+      "metric": "b8_single_case_pass_ms",
+      "value": 8.619,
+      "note": "gate denominator"
+    },
+    {
+      "metric": "best_case_index_if_surface_fully_removed",
+      "value": 1.00402,
+      "note": "8.619/8.5845"
+    },
+    {
+      "metric": "us_to_save_for_1.03x",
+      "value": 251.0,
+      "note": "8.619ms*(1-1/1.03)"
+    },
+    {
+      "metric": "ratio_to_greedy_surface",
+      "value": 7.28,
+      "note": "251/34.5"
+    },
+    {
+      "metric": "tokenizer_detokenizer_on_gate_path_us",
+      "value": 0,
+      "note": "bench_gate.py supplies pre-tokenized ids"
+    },
+    {
+      "metric": "greedy_oracle_fix_cost_us_per_step",
+      "value": 193.0,
+      "note": "sampler.py:166 makes :175 unreachable; fix is +193 us, queued as 191000-w4"
+    }
+  ],
+  "risk": "Removing/optimizing any part of sampler.py:144-167 is bit-exact only while every row is greedy; mixed batches must keep the slow path. Fusing the ban write or dropping the fp32 cast risks changing argmax tie order on non-fp32 logits and breaking bit-exactness.",
+  "test_plan": "No perf work here. If the seed defect below is fixed: add a unit test asserting a seeded temperature>0 request's token stream differs across steps with identical logits (two-step constant-distribution fixture) and matches a reference generator advanced across steps; plus a regression test that a mixed greedy/sampled batch and an all-greedy batch return identical argmax ids.",
+  "transcribed": false
+}

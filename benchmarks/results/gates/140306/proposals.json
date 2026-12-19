@@ -1,0 +1,47 @@
+{
+ "run_id": "140306",
+ "base_sha": "fd10e542644b5c615cecb05427cd536879727d99",
+ "rounds": 1,
+ "lanes_requested": [
+  "tlcensus",
+  "tlrisk"
+ ],
+ "why_not_eight": "The perf route is exhausted by measurement, not by preference: the best unmerged lever in the whole archive is the 050019 re-port at 1.02917 against a 1.03 bar and a 1.0423 four-round MDE, and 132552 measured the last >=5% decode block dead to the read wall. So this round spends its budget on the release path again, where the work is bounded and checkable, and it needs two lanes: one to re-derive the census independently, one to try to break the new rule. Eight lanes would have been eight ways of re-reading the same ledger.",
+ "proposals": [
+  {
+   "id": "tlbind",
+   "author": "tl-direct (agent1 as TL)",
+   "hypothesis": "tl_proposal_id is the last ledger field with a name in it and no reader: five rows carry it beside tl_approval, and nothing in scripts/ ever looked at it, so a row could record that the TL approved a foreign proposal and the release gate would still certify it. Bind it: a row that records tl_proposal_id must record its own proposal_id.",
+   "single_variable": "_tl_proposal_unbound(entries) wired into check_release_state's checks list",
+   "files": [
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_tl_proposal_binding.py"
+   ],
+   "expected_effect": "zero tok/s; archive stays green (0 violations today), and the shape A220 forbids on the decision file becomes impossible on the ledger side too",
+   "risk": "low -- five rows, all self-bound, all rejected; no grandfather set needed",
+   "test_plan": "8 cases in a new module: self-bound green, padding tolerated, foreign proposal reported, absent field not judged, non-string reported not coerced, no own proposal cannot borrow one, boolean not required, wiring pinned"
+  },
+  {
+   "id": "tlcensus",
+   "author": "lane tlcensus",
+   "role": "verification of the census",
+   "hypothesis": "the five rows named in the docstring are exactly the rows carrying the field, all name themselves, and no code writes or reads it",
+   "single_variable": "none -- read-only lane, its result is the census the rule rests on",
+   "files": [],
+   "expected_effect": "confirms or refutes the census",
+   "risk": "none",
+   "test_plan": "independent scan under /tmp + grep of the whole repo + live --ref HEAD"
+  },
+  {
+   "id": "tlrisk",
+   "author": "lane tlrisk",
+   "role": "adversarial review of the rule",
+   "hypothesis": "the rule can be switched off, or is redundant with A220/A52",
+   "single_variable": "none -- read-only lane",
+   "files": [],
+   "expected_effect": "names any switch-off vector and any extra case worth keeping",
+   "risk": "none",
+   "test_plan": "read the wiring, run proposed cases against a copy in /tmp, compare with A220/A52"
+  }
+ ]
+}

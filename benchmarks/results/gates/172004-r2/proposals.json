@@ -1,0 +1,46 @@
+{
+ "approved": [
+  "172004-k1-carry-roofline"
+ ],
+ "counts": {
+  "approved": 1,
+  "filed": 3,
+  "rejected": 2,
+  "viable_but_unapproved": 1
+ },
+ "created_at": "2026-12-16T17:21:59+08:00",
+ "filed": [
+  {
+   "carried_from": "171004-k1-docs",
+   "carried_note": "Not re-filed this window: lane k1 filed this exact finding in cycle 171004 as the third of its three audited numbers and named it the next-round variable; 171004 shipped the KV-capacity increment instead and explicitly queued this one ('one number per round'). This round approves the deferred item, scoped to the bullet that quotes the denominator.",
+   "file": "/data/home/lucasbai/dsh_output/cycle-171004/proposals/171004-k1-docs.json",
+   "lane": "k1-bench-methodology (carried from 171004)",
+   "proposal_id": "172004-k1-carry-roofline",
+   "title": "Correct the fp32 roofline denominator in BENCHMARK.md from 2.43 GB to 2.384 GB",
+   "verdict": "APPROVED",
+   "viable": true,
+   "why": "596,049,920 x 4 = 2,384,199,680 B = 2.3842 GB; the same page already states 2.384 at :51/:59/:61, so :132 contradicted its own section. ledger/163013.json:24 records the §2.3 repair that 2.43 predates."
+  },
+  {
+   "file": "/data/home/lucasbai/dsh_output/cycle-172004/proposals/172004-k1-docs.json",
+   "lane": "k1-bench-methodology",
+   "proposal_id": "172004-k1-docs",
+   "title": "README.md:284 '共 504 个' contradicts the same page's A119-verified '5219 个测试' (README.md:252); make :284 quote 5,219",
+   "verdict": "REJECTED",
+   "viable": true,
+   "why": "(a) is gone: ca21c6a6 (17:20:22, clean tree) already rewrote BENCHMARK.md:132 to 2.384 GB, naming 2.43 as the pre-repair value. (b) is the open defect, only half shippable. README.md:284 states two quantities: '共 504 个' and '约 15-90 秒'. The count is provably wrong and contradicts README.md:252 on the same page, which already advertises '5219 个测试'; :252 is the only string A119 reads (regex needs a 测试 suffix, check_evidence.py:29397), which is why the 504 survived. Pointing :284 at 5,219 needs no measurement — it aligns the page with a number the page already publishes and A119 already guards. The runtime half does need measurement and does not fit: a full `pytest -q` is ~21 min (1,285-1,314 s recorded), and A119's count method is `pytest -q --collect-only` (timeout 300); both are pytest runs barred to this lane. Ship the count, defer 15-90. For (a): no dependent number moves — §2.3 (:51-:61) already carries 596,049,920 -> 2.38/2.384 GB, and the block's only tok/s figures (28.1, 205.3, 166.3) are computed on 2.384, none on 2.43. Neither 2.43/2.384 nor 15-90 is pinned in scripts/ or tests/; test_check_evidence_readme_test_count.py:33 uses 504 only as the checker's understated fixture."
+  },
+  {
+   "file": "/data/home/lucasbai/dsh_output/cycle-172004/proposals/172004-k2-linear.json",
+   "lane": "k2-linear-head",
+   "proposal_id": "172004-k2-linear",
+   "title": "b1 weight-streaming audit: exact bytes touched, per-step copies, and full-vocab head; no exact >8.5% lever outside the closed head-bandwidth sweep",
+   "verdict": "REJECTED",
+   "viable": false,
+   "why": "{'label': 'analytical, not measured (read-only lane; no benchmark run)', 'weight_bytes_per_b1_step': 2383937536, 'breakdown_bytes': {'28_layers': 1761607680, 'tied_head_and_embedding': 622329856, 'embedding_gather_row': 4096, 'norms_and_qk_norm': 262144}, 'weight_path_copy_bytes_per_step': 0, 'weight_path_copy_ms': 0.0, 'exact_argmax_shortcut_bytes_saved': 0, 'exact_argmax_shortcut_ms': 0.01, 'candidate_head_at_ceiling': {'current_ms': 15.96, 'ceiling_ms': 10.82, 'delta_ms': 5.14, 'step_ms': '55.9 -> 50.76 (or 63.0 -> 57.86)', 'implied_single_case_ratio': '1.101 (best) / 1.089 (worst)', 'status': 'already swept, closest remaining miss (matches established 1.098)'}, 'candidate_bf16_weights': {'bytes_moved': 1191968768, 'implied_ms_saved': '~20-23 ms GEMM time halved', 'implied_single_case_ratio': '~1.3-1.4', 'status': 'REJECTED by contract docs/RELEASE_STANDARD.md:108 (not bit-identical)'}, 'implied_gate_ratio': 'no candidate reaches the required single-case 1.0927 (perf_index>=1.03 across the 3 gate cases); best exact number is 1.089-1.101 on the already-swept head gap, i.e. 0.995-1.007 of the 1.0927 requirement after the established A/A band 0.9695-1.0290'}"
+  }
+ ],
+ "run_id": "172004-r2",
+ "signoff": "agent1 (TL)",
+ "signoff_note": "One approval, and it is the item lane k1 named as next-round variable in 171004 and this window re-verified independently: the roofline denominator. `BENCHMARK.md:132` told the reader the fp32 decode lower bound uses `2.43 GB`, while 596,049,920 x 4 = 2,384,199,680 B = 2.3842 GB and the same page says 2.384 twice at :51/:59/:61 -- so the bullet contradicted its own section, and 2.43 was simply the pre-repair §2.3 value that `benchmarks/ledger/163013.json:24` records replacing. k1 also confirmed the block has no dependents on the old number: the `68.1 / 2.38 ~= 28.1 tok/s` and `205.3 / 166.3 tok/s` figures at :59-61 are already computed on 2.384, so this is a single stale cell, not a formula change. Lane k1's fresh finding this window is viable but unapproved: `README.md:284` says `共 504 个` while the same page advertises `5219 个测试` at :252 and A119 guards that one -- 504 is a module count (505 .py files minus __init__.py), and the checker's regex requires the 测试 suffix, which is why :284 was never flagged. It is queued for the next window because one number per round. Lane k2 closed the weight-streaming side: a b1 step touches 2.384 GB exactly once (tied head/embedding is one storage, so the head stream already covers the embedding row; no biases exist on the decode path; no transpose/cast copy), so the only remaining b1 gap is the head's 39 GB/s against the 57.5 GB/s ceiling -- 5.14 ms, ratio 1.089-1.101 -- whose panel/layout/packing/MKL/thread/dispatch space is already swept and closed, and whose only other cure (lower weight precision, 1.192 GB) is excluded by the token-identical contract at RELEASE_STANDARD.md:108."
+}

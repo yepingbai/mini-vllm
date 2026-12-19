@@ -1,0 +1,55 @@
+{
+  "approved_proposal": "170004-silence",
+  "b8_basis": "not re-measured. 82.34 is the decode_b8 candidate primary_tok_s of the same-code A/A run 123009; this cycle changed no engine file, no gate code and no golden case.",
+  "b8_tok_s": 82.34,
+  "base_sha": "ca03be6",
+  "branch": "bench-dev-improved-170004-agent1",
+  "changed_files": [
+    "scripts/prelease_publish.py",
+    "tests/test_prelease_proposal_binding.py",
+    "benchmarks/results/gates/170004/proposals_decision.json",
+    "benchmarks/results/gates/170004/pytest.json",
+    "benchmarks/results/gates/170004/no_gate.json",
+    ".orchestrator/proposals/170004/",
+    "benchmarks/ledger/170004.json",
+    "benchmarks/results/gate_registry.json",
+    "benchmarks/results/GATE_REGISTRY.md",
+    "benchmarks/results/PERF_TREND.md",
+    "benchmarks/results/dashboard/dashboard.json",
+    "benchmarks/results/dashboard/index.html",
+    "benchmarks/results/dashboard/ledger-index.json",
+    "benchmarks/results/dashboard/live-cycles-data.js",
+    "benchmarks/results/dashboard/live.html"
+  ],
+  "cycle": "170004",
+  "decision": "rejected",
+  "kind": "no_gate",
+  "main_touched": false,
+  "notes": "Not a perf round: the last silent branch in the approval binding. proposal_approval_mismatch read the ledger row and gates/<run_id>/proposals_decision.json inside one except (OSError, ValueError) and returned None for both -- right for the row, wrong for the decision file, which is the only evidence the cited approval was granted. A corrupt decision record therefore satisfied the check, which is the same defect 155005/160004 fixed in the release loaders and 163054 fixed in the registry's evidence column. The decision file now has its own read: absent -> nothing to bind, unparseable -> refusal naming the path and the error, non-object -> 'is not a decision record'; the row keeps the old tolerance because ledger_integrity owns it. Re-measured the archive afterwards: still exactly one reported row (151003), so no archived decision file is unreadable and the pinned audit contract did not move. Two of this cycle's measurements were also recorded as refusals-to-implement: no_gate.json's approved_proposal is free prose in 58 rows and tl_approval is 'APPROVED:<id>' or prose in 266, so neither can be compared to proposal_id without a schema era. Deviation stated on purpose: one lane, not eight; the seven performance lanes were re-closed against the corrected decode model in 152040 and every ceiling sits below the ~5% a draw must clear under the 77% CV refusal rate. main untouched; branch kept.",
+  "one_variable": "whether an approval record that is present but unreadable refuses the publish instead of satisfying the binding -- two tests and the 95 prelease-driving tests, with no measurement involved.",
+  "passed": false,
+  "perf_index": 1.0,
+  "proposals": {
+    "approved": "170004-silence",
+    "approved_round": "release-safety",
+    "filed": [
+      "170004-silence"
+    ],
+    "not_filed": [
+      "performance lanes (attn, linear, mem, sched, tok, docs, meth): not filed -- closed against the corrected decode model in 152040, every ceiling below the ~5% a draw must clear under the 77% CV refusal rate."
+    ],
+    "record": "benchmarks/results/gates/170004/proposals_decision.json"
+  },
+  "reason": "A decision record nobody can parse was indistinguishable from no objection, so a row could be published as approved on the strength of a file that does not open. The decision file now has its own read arm: absent means a bookkeeping cycle with nothing to bind, unparseable is a refusal naming the path and the parse error, and a non-object is 'not a decision record'. The ledger row keeps the old tolerance because ledger_integrity owns that file and 0/0b already refuse a missing one. Archive re-measured: still exactly the one 151003 report. No engine, gate, threshold or golden case changed; run_gate never started.",
+  "test_suite": {
+    "artifact": "benchmarks/results/gates/170004/pytest.json",
+    "baseline": 1326,
+    "delta": 2,
+    "failed": 0,
+    "note": "full suite on branch bench-dev-improved-170004-agent1 with the decision-record refusals in place (1328 = 1326 baseline + 2 new tests).",
+    "passed": 1328,
+    "raw": "1328 passed, 1 warning"
+  },
+  "timed_path_proof": "The construction touched only scripts/prelease_publish.py and tests/test_prelease_proposal_binding.py, committed at 78df41e; git status --porcelain otherwise shows only .orchestrator/proposals/170004/, benchmarks/results/gates/170004/ and the regenerated derived artifacts. Nothing under mini_vllm/, benchmarks/golden/, benchmarks/bench_gate.py or scripts/run_gate.py is touched and run_gate was never started.",
+  "timed_path_untouched": true
+}

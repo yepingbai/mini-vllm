@@ -1,0 +1,27 @@
+{
+ "id": "032353-p7",
+ "agent": "r7-032353",
+ "lane": "correctness/audit-integrity",
+ "hypothesis": "CONFIRMED. scripts/check_evidence.py:5186-5191 reads the version-bundle README under `except OSError: vreadme_counts[3] += 1; continue`; the only finding in the arm is appended at :5313 and gated by `if not out: return` (:5311), and RESULT/PASS plus the exit code derive solely from findings (:33249-33250). A bundle whose README.md is a directory passes the :5184 guard (os.path.exists is true for a dir) and then hits IsADirectoryError, so it increments counts[3] and reports NOTHING: the run prints `version-readme: 0 bundle(s) ... 1 unreadable` and `RESULT: PASS`, exit 0. Measured on a temp tree with the real fixture: findings=[] counts=[0,0,0,1]. No other arm covers it: A13 lists README.md in A13_UNOWNED_FILES so it never opens it and its inventory is a name-set comparison where a directory still lists; A215/A217/A218 use os.path.isfile then `except OSError: continue`, i.e. silent skip. In-repo precedent: A39's _unreadable closure at :4912-4923.",
+ "single_variable": "the README read changes from `except OSError:` silent count to `except (OSError, ValueError):` routing through one `_unreadable(rm_path, what)` closure (A39 shape) that bumps vreadme_counts[3] then appends one A40-version-readme-unreadable ERROR naming the path -- counts semantics, guard and all other branches byte-identical.",
+ "files": [
+  "scripts/check_evidence.py:5186-5191",
+  "scripts/check_evidence.py:4912-4923",
+  "scripts/check_evidence.py:5311-5315",
+  "tests/test_check_evidence_version_readme_unreadable.py:1"
+ ],
+ "expected_effect": "Before: dir README => findings=[], counts=[0,0,0,1], stdout `1 unreadable`, RESULT: PASS, exit 0. After: one A40-version-readme-unreadable ERROR naming the bundle, counts unchanged at [0,0,0,1], RESULT: FAIL, exit 1. Invalid UTF-8 returns one finding instead of raising UnicodeDecodeError out of this arm. Healthy bundle untouched: [1,19,19,0] and rep==[] exactly as pinned.",
+ "perf_index_max": 1.0,
+ "below_bar": true,
+ "ceiling_basis": "Audit-only static reader; no benchmark path, index exactly 1.0. One open() per version bundle, already performed today.",
+ "measurements": [
+  "silent skip at scripts/check_evidence.py:5186-5191; guard :5184 os.path.isdir(vdir) or os.path.exists(rm_path)",
+  "dynamic probe on a temp tree: README.md unlinked and re-created as a directory => findings=[] counts=[0,0,0,1] (silent PASS reproduced)",
+  "type probe: issubclass(UnicodeDecodeError, ValueError) is True, issubclass(UnicodeDecodeError, OSError) is False",
+  "A13 hole confirmed: :1488-1495 compares name sets over os.listdir, so a directory named README.md keeps A13 green",
+  "pins that must not move: tests/test_check_evidence_version_readme.py:79 counts == [1,19,19,0]; :107-118 the two rep==[] shapes"
+ ],
+ "risk": "Low. Findings appear only on paths that already bumped counts[3]; readable bundles take an identical path. A genuinely unreadable frozen README flips PASS->FAIL, which is the intended fail-closed behaviour and matches A39. Stated residual: the ValueError half does not close the invalid-UTF-8 shape end-to-end because A215/A217/A218 still catch only OSError (A218 runs after A40), so that shape stays a crash until those three sites mirror the same two words -- a follow-up, not this variable.",
+ "test_plan": "One new file, no edits to existing tests: tests/test_check_evidence_version_readme_unreadable.py reuses test_check_evidence_version_readme._tree and asserts (a) directory shape => exactly [A40-version-readme-unreadable] with counts [0,0,0,1], (b) invalid-bytes shape => the same single finding and no raise. Red first (2 failed), then green, plus the sibling 7 cases still green.",
+ "transcribed": true
+}

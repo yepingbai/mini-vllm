@@ -1,0 +1,29 @@
+{
+ "id": "140945-r7",
+ "lane": "archived-candidates-identity",
+ "kind": "no_admissible",
+ "variable": null,
+ "bit_exact": "no",
+ "measurements": {
+  "top_rejected_perf_index": [
+   1.02778283,
+   1.02735771,
+   1.02369944,
+   1.01769936,
+   1.01665235
+  ],
+  "with_verified_identity": 5
+ },
+ "bound": "Best under-bar candidate 170725 (perf_index 1.02778) would need +0.24% from a second orthogonal variable to reach 1.0303, but this round admits one variable and no admissible variable was filed, so 1.02778 x 1.0 stays short; the higher-index archives (011837 1.1006, 031012 1.0994, 015313 1.0935) were refused on CV/noise grounds, not for being under the bar, and are not re-gateable this round either; separately, addmm vs mm+add is confirmed NOT bit-exact at M=8 (eq_M8 false at 4096/6144/151936, maxdiff 2.289e-05/2.289e-05/1.526e-05, true only at M=1), and the archived 'bit-exact' claims that exist (074008, 081008 accepted, 192001 '6/6') carry 12/12 token_agreement but golden_sha256:null, so they are self-claims, not verified.",
+ "verdict": "NO_ADMISSIBLE",
+ "note": "Two findings worth keeping: the nearest miss in the whole archive is 1.02778 (170725), 0.24% short; and no accepted row in the archive carries a golden_sha256, so the 'token-identical' property is everywhere a 12/12 accuracy claim rather than a recorded golden hash.",
+ "evidence": [
+  "benchmarks/ledger/170725.json:11",
+  "benchmarks/ledger/200739.json:11",
+  "benchmarks/ledger/011837.json:11",
+  "benchmarks/results/gates/170725/comparison.json:1",
+  "benchmarks/ledger/074008.json:11",
+  "benchmarks/ledger/192001.json:11",
+  "benchmarks/results/gates/134526/lane_p3.json:43"
+ ]
+}

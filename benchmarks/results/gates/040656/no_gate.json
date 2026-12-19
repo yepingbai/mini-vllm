@@ -1,0 +1,87 @@
+{
+ "schema_version": 1,
+ "kind": "no_gate",
+ "cycle": "040656",
+ "agent": "agent1",
+ "branch": "bench-dev-improved-040656-agent1",
+ "base_sha": "41d80c74c2b0fd137753fcb7b547cb5b52876a8a",
+ "decision": "rejected",
+ "passed": false,
+ "reason": "no_gate: the audit's dashboard arms must not abort the run (A41/A212/A211/A209 catch only OSError after a strict UTF-8 read); perf-neutral, no gate burned",
+ "failure_reasons": [],
+ "tl_approval": "APPROVED:040656-p6",
+ "tl_signoff": "REJECTED",
+ "tl_approved": true,
+ "tl_proposal_id": "040656-p6",
+ "approved_proposal": "040656-p6",
+ "one_variable": "`scripts/check_evidence.py` 的 A41 (:5507)、A212 heat (:27825)、A211 kpis (:28022)、A209 rows (:28166) 四处 `except OSError:` -> `except (OSError, ValueError):`（读 versions/vNNN/dashboard.html 的容错元组，UnicodeDecodeError 是 ValueError 子类）；A98 已 catch (OSError, ValueError, UnicodeDecodeError)，A217/A218 用 errors=\"replace\"，均不动",
+ "proposals": {
+  "filed": [
+   "040656-p1",
+   "040656-p2",
+   "040656-p3",
+   "040656-p4",
+   "040656-p5",
+   "040656-p6",
+   "040656-p7",
+   "040656-p8"
+  ],
+  "approved": "040656-p6",
+  "record": "benchmarks/results/gates/040656/proposals_decision.json"
+ },
+ "rounds": 0,
+ "perf_index": 1.0,
+ "b8_tok_s": 78.76,
+ "b8_basis": "reused last published B8 median (no gate run this round); measured 78.76 tok/s at cycle 025001, frozen as v011 78.7643590802359",
+ "metrics": null,
+ "baseline": null,
+ "candidate": null,
+ "config": null,
+ "accuracy": {
+  "expected": 12,
+  "passed": null
+ },
+ "model": {
+  "path": null,
+  "sha256": null
+ },
+ "gate_duration_s": null,
+ "main_touched": false,
+ "timed_path_untouched": true,
+ "timed_path_proof": "benchmarks/results/gates/040656/timed_path_proof.json",
+ "changed_files": [
+  "docs/CYCLE_RUNBOOK.md",
+  "scripts/check_evidence.py",
+  "tests/test_check_evidence_version_dashboard_unreadable.py",
+  "benchmarks/ledger/040656.json",
+  "benchmarks/results/gates/040656/lane_p1.json",
+  "benchmarks/results/gates/040656/lane_p2.json",
+  "benchmarks/results/gates/040656/lane_p3.json",
+  "benchmarks/results/gates/040656/lane_p4.json",
+  "benchmarks/results/gates/040656/lane_p5.json",
+  "benchmarks/results/gates/040656/lane_p6.json",
+  "benchmarks/results/gates/040656/lane_p7.json",
+  "benchmarks/results/gates/040656/lane_p8.json",
+  "benchmarks/results/gates/040656/no_gate.json",
+  "benchmarks/results/gates/040656/proposals.json",
+  "benchmarks/results/gates/040656/proposals_decision.json",
+  "benchmarks/results/gates/040656/pytest.json",
+  "benchmarks/results/gates/040656/timed_path_proof.json"
+ ],
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/040656/pytest.json",
+  "passed": 74,
+  "failed": 0,
+  "suite": [
+   "tests/test_check_evidence_version_dashboard_unreadable.py",
+   "tests/test_check_evidence_version_dashboard.py",
+   "tests/test_check_evidence_version_dashboard_axis.py",
+   "tests/test_check_evidence_version_dashboard_filters.py",
+   "tests/test_check_evidence_version_dashboard_heat.py",
+   "tests/test_check_evidence_version_dashboard_kpis.py",
+   "tests/test_check_evidence_version_dashboard_rows.py"
+  ]
+ },
+ "probe_dir": null,
+ "note": "被测对象是审计器 scripts/check_evidence.py，不是被计时的引擎。改动前：一份不可解码的 dashboard.html 会让四个页面读取点抛 UnicodeDecodeError，run() 丢掉已记的 A41 ERROR、RESULT 行与退出码（fail-open）。改动后：main() 打印 RESULT: FAIL (...) 并返回 1，坏页只记 vdash[3]==1 而不再指控 drift；可解码页的 drift 向量仍是 [1,26,25,0] 且恰好一条 A41 error。八条 lane 全部低于单变量门槛（单案例需要 perf_index>=1.092727 的乘积），故按 no_gate 记录、不烧门禁。"
+}

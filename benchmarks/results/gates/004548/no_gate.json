@@ -1,0 +1,41 @@
+{
+ "approved_proposal": "004548-start-order-citation",
+ "b8_basis": "not re-measured. 78.76 is v011's decode_b8 candidate (row 033005); this cycle changed no engine file, no gate code and no golden case.",
+ "b8_tok_s": 78.76,
+ "base_sha": "c60b6572",
+ "branch": "bench-dev-improved-004548-agent1",
+ "changed_files": [
+  "docs/FINDING_THREAD_REACHABILITY.md",
+  "benchmarks/ledger/004548.json",
+  "benchmarks/results/gates/004548/no_gate.json",
+  "benchmarks/results/gates/004548/proposals_decision.json",
+  "benchmarks/results/gates/004548/pytest.json",
+  ".orchestrator/proposals/004548/"
+ ],
+ "cycle": "004548",
+ "decision": "rejected",
+ "failure_reasons": [],
+ "kind": "no_gate",
+ "main_touched": false,
+ "note": "release-safety repair (one variable: a finding's citation must contain the thing it cites). FINDING_THREAD_REACHABILITY.md:77 said '`start_order` 是每个 pass 的标签（`scripts/run_gate.py:512-536`），不是每轮的'. Verified: 512-527 is run_case's response parsing, 529 is `def pass_windows(rounds)` returning `list[tuple[str, int, int, tuple[str, str]]]`, 530-536 its docstring; `start_order` count in 512-536 is 0. The label is unpacked at 663 from pass_windows() and written into every round record at 688 as `\"start_order\": label`, constant per pass. The bullet now points at :663/:688 and says the value is constant inside the pass. Also re-checked the same document's :82 pooled-median citation (collect() :298, per-side calls :695-696, field medians :312-317) -- still resolves, repaired in 235057. No file under mini_vllm/, no script, no threshold, no golden case, no 评测口径.",
+ "one_variable": "start-order-citation",
+ "passed": false,
+ "perf_index": 1.0,
+ "proposals": {
+  "approved": 1,
+  "filed": 8,
+  "record": ".orchestrator/proposals/004548/proposals.json"
+ },
+ "reason": "release-safety repair: doc-only. The thread-reachability finding rebuts the 'whoever runs first looks ~5% faster' misreading partly by noting that `start_order` is a per-pass label rather than a per-round one, and pinned that claim to `scripts/run_gate.py:512-536`. That span is the tail of `BenchServer.run_case` (504-527) plus `def pass_windows` (529) and its docstring; the token `start_order` occurs nowhere in it. The data flow is at :663, `for pass_index, (label, lo, hi, start_order) in enumerate(passes)`, and :688, where each round record is written with `\"start_order\": label` -- a pass-constant value. The bullet now cites those two lines, which makes the 'per-pass, not per-round' claim checkable while leaving its content (2 passes x 2 rounds, ABBA/BAAB alternating inside a pass) unchanged. Doc-only, no inference path touched, perf_index 1.0",
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/004548/pytest.json",
+  "baseline": 4489,
+  "delta": 0,
+  "failed": 0,
+  "note": "doc-only repair; full suite re-run green at 4489",
+  "passed": 4489,
+  "raw": "4489 passed, 1 warning"
+ },
+ "timed_path_proof": "git diff --stat c60b6572..HEAD lists docs/FINDING_THREAD_REACHABILITY.md plus the ledger/gate bookkeeping and the publisher's regenerated artifacts only: no file under mini_vllm/ is modified, no script and no test changes and no golden case, threshold or 评测口径 is touched",
+ "timed_path_untouched": true
+}

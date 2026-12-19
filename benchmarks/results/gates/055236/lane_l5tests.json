@@ -1,0 +1,11 @@
+{
+  "lane": "l5tests",
+  "role": "analysis",
+  "admissible": false,
+  "confidence": "high",
+  "finding": "Two concrete G1 failures on the tree before the loader hook: tests/test_linear_panel_plan_cache.py::test_copy_keeps_the_key_and_tracks_new_values fails outright (7.499 absolute at one row, 32/32 mismatched), and tests/test_lm_head_last_token.py fails only when the suite order recycles a 4096x1024 address first -- per-file runs hid it. Root cause is a padded buffer cached on a recyclable pointer that does not hold the source alive. The lane also established that the 12/12 accuracy square is insensitive to the pad width (pad lanes are never read) and therefore cannot catch this class of defect.",
+  "proposal": "055236-l5",
+  "run_id": "055236",
+  "cycle": "055236",
+  "recorded_at": "2026-12-19T06:11:08+08:00"
+}

@@ -1,0 +1,41 @@
+{
+ "approved_proposal": "212402-quoted-ols-stats",
+ "b8_basis": "not re-measured. 78.76 is v011's decode_b8 candidate (row 033005); this cycle changed no engine file, no gate code and no golden case.",
+ "b8_tok_s": 78.76,
+ "base_sha": "bc7751c9",
+ "branch": "bench-dev-improved-212402-agent1",
+ "changed_files": [
+  "docs/PROPOSAL_HOST_ADMISSION.md",
+  "benchmarks/ledger/212402.json",
+  "benchmarks/results/gates/212402/no_gate.json",
+  "benchmarks/results/gates/212402/proposals_decision.json",
+  "benchmarks/results/gates/212402/pytest.json",
+  ".orchestrator/proposals/212402/"
+ ],
+ "cycle": "212402",
+ "decision": "rejected",
+ "failure_reasons": [],
+ "kind": "no_gate",
+ "main_touched": false,
+ "note": "release-safety repair (one variable: a quoted OLS se/t pair must be reproducible from its archive). docs/PROPOSAL_HOST_ADMISSION.md 2.1 argued 'load does not shift perf_index itself' from an OLS on 49 plain gates, quoting slope +0.0022, se 0.0016, t=+1.37. Recomputed from benchmarks/results/gates/092358/cv_load_corrected.json (49 rows with cls == \"plain\", using the same ddof the artifact's own 41-row regression uses, where 0.0040213/0.0017136 = 2.3467): slope 0.002180, se 0.001461, t 1.492. Robust variants give HC0 1.23, HC1 1.20, HC3 1.13, and a leave-one-out sweep over all 49 subsets finds no subset with t near 1.37, so the archived data does not produce the quoted pair. The sentence now reads se 0.0015 / t=+1.49 with the re-derivation date, the ddof cross-check against the 41-row regression, the four SE variants and the leave-one-out result; the conclusion ('not significant') is unchanged. Verified exact in the same pass: the L1 bucket table 32/0/0.00 5/1/0.20 4/4/1.00 8/7/0.875, class_counts 49/13/0, empty dup_groups, spearman 0.700 and 0.598, the per-case slopes and t values, the pi_by_L1 medians and the drift rhos. No inference path touched: no file under mini_vllm/, no script, no threshold, no golden case, no 评测口径.",
+ "one_variable": "quoted-ols-stats",
+ "passed": false,
+ "perf_index": 1.0,
+ "proposals": {
+  "approved": 1,
+  "filed": 8,
+  "record": ".orchestrator/proposals/212402/proposals.json"
+ },
+ "reason": "release-safety repair: doc-only. The host-admission proposal tells a decider that host load does not bias perf_index, and its first piece of evidence is an OLS whose se and t it quotes. Those two numbers cannot be re-derived from the artifact the same paragraph cites: the 49 plain rows give t 1.49 (HC0 1.23, HC1 1.20, HC3 1.13), and no leave-one-out subset yields 1.37, while the 41-candidate regression in the same artifact reproduces to the digit and pins the convention. The pair now reads se 0.0015 / t=+1.49, with the re-derivation noted in place; the finding survives unchanged because t stays well under 2. Everything else in the section was re-derived and left alone: the bucket table, the class counts, both spearmans, the per-case slopes, the medians and the drift rhos. Doc-only, no inference path touched, perf_index 1.0",
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/212402/pytest.json",
+  "baseline": 4489,
+  "delta": 0,
+  "failed": 0,
+  "note": "doc-only repair; full suite re-run green at 4489",
+  "passed": true,
+  "raw": "4489 passed, 1 warning"
+ },
+ "timed_path_proof": "git diff --stat bc7751c9..HEAD lists docs/PROPOSAL_HOST_ADMISSION.md plus the ledger/gate bookkeeping and the publisher's regenerated artifacts only: no file under mini_vllm/ is modified, no script and no test changes and no golden case, threshold or 评测口径 is touched",
+ "timed_path_untouched": true
+}

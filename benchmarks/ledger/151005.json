@@ -1,0 +1,49 @@
+{
+  "schema_version": 1,
+  "run_id": "151005",
+  "created_at": "2026-12-04T15:14:30+0800",
+  "branch": "bench-dev-improved-151005-agent1",
+  "proposal_id": "151005-gate-invocation",
+  "agent": "agent1",
+  "tl_approval": "APPROVED:151005-gate-invocation",
+  "tl_signoff": "agent1 (TL)",
+  "decision": "rejected",
+  "reason": "release-safety: whether provenance.argv's --baseline-ref, --model and --candidate-repo name the row's own baseline.ref, model.path and candidate.repo. Nothing measured: no engine, gate, threshold or golden case changed; run_gate never started.",
+  "notes": "A75 gate-invocation: 58 rows with a transcript, 143 identities compared, 0 drift. Measured post-publish with N = 477 ledger rows: check_evidence RESULT: PASS, A75 143/143 agreeing, 352 WARNs unchanged. Suite 1823 = 1814 + 9.",
+  "kind": "no_gate",
+  "config": null,
+  "provenance": null,
+  "rounds": null,
+  "model": {
+    "path": null,
+    "sha256": null
+  },
+  "gate_artifact": "benchmarks/results/gates/151005/no_gate.json",
+  "perf_index": 1.0,
+  "candidate": null,
+  "baseline": null,
+  "metrics": null,
+  "accuracy": {
+    "passed": null,
+    "exact": null,
+    "total": null,
+    "token_agreement": null,
+    "mode": null,
+    "git_commit": null,
+    "model_sha256": null,
+    "golden_sha256": null,
+    "invalid_token_ids": null
+  },
+  "failure_reasons": [],
+  "gates": {
+    "G0_scope": true,
+    "G1_tests": true,
+    "G2_accuracy": false,
+    "G3_performance": false,
+    "G4_reproducibility": null,
+    "G5_review": false,
+    "G6_merge": false
+  },
+  "main_touched": false,
+  "gate_duration_s": null
+}

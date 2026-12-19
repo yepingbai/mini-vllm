@@ -1,0 +1,49 @@
+{
+  "accuracy": {
+    "exact": null,
+    "git_commit": null,
+    "golden_sha256": null,
+    "invalid_token_ids": null,
+    "mode": null,
+    "model_sha256": null,
+    "passed": null,
+    "token_agreement": null,
+    "total": null
+  },
+  "agent": "agent1",
+  "baseline": null,
+  "branch": "bench-dev-improved-183002-r2-agent1",
+  "candidate": null,
+  "config": null,
+  "created_at": "2026-12-06T18:33:30+0800",
+  "decision": "rejected",
+  "failure_reasons": [],
+  "gate_artifact": "benchmarks/results/gates/183002-r2/no_gate.json",
+  "gate_duration_s": null,
+  "gates": {
+    "G0_scope": true,
+    "G1_tests": true,
+    "G2_accuracy": false,
+    "G3_performance": false,
+    "G4_reproducibility": null,
+    "G5_review": false,
+    "G6_merge": false
+  },
+  "kind": "no_gate",
+  "main_touched": false,
+  "metrics": null,
+  "model": {
+    "path": null,
+    "sha256": null
+  },
+  "notes": "release-safety repair (one variable: the branch partition in BRANCH_INVENTORY.md §4 must sum to the inventory's own total). Measured over benchmarks/results/gates/090007/branch_inventory.json: n_cycle_branches 355, branches_with_code 83, has_code=false and unlanded_commits=0 -> 239, has_code=false and unlanded_commits>0 -> 33 (their unlanded files touch benchmarks 205, tests 32, docs 19, scripts 16, README 1, and no engine file), and every has_code branch has unlanded_commits>0, so the partition is exact. Also verified unchanged in the same pass: the §3 band table sums to 81 = n_gated_cycles, and no run-id (525), version-id (20) or §-reference (104) elsewhere in docs/ fails to resolve after this cycle. Deferred to a later round (measured, not repaired): the same §4 says the [1.02,1.03) band holds 4 cycles while the JSON's E-band holds 6 -- 105009 (1.029, the A/A control) plus 170725, 200739, 080007 (1.0244) and 074008 (1.0240) are all unlanded rejected candidates, so 'real candidates only 3' omits two. Suite collects 4489, check_evidence 0 errors / 386 warnings, 50 doc tests green.",
+  "perf_index": 1.0,
+  "proposal_id": "183002-r2-branch-partition-arithmetic",
+  "provenance": null,
+  "reason": "release-safety repair: doc-only. BRANCH_INVENTORY.md concluded that of 355 cycle branches 83 carry code and 'the other 239' are already landed, but 83 + 239 = 322 leaves 33 branches unaccounted: the inventory JSON has 272 branches without code, of which 239 have zero unlanded commits while 33 still hold unlanded commits touching only benchmarks/, tests/, docs/ and scripts/. The conclusion now states the three-way split (83 + 33 + 239 = 355) with the predicate that recomputes each part. No inference path touched, perf_index pinned to 1.0",
+  "rounds": null,
+  "run_id": "183002-r2",
+  "schema_version": 1,
+  "tl_approval": "APPROVED:183002-r2-branch-partition-arithmetic",
+  "tl_signoff": "agent1 (TL)"
+}

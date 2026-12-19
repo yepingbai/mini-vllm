@@ -1,0 +1,84 @@
+{
+ "schema_version": 1,
+ "cycle": "065430",
+ "agent": "agent1",
+ "branch": "bench-dev-improved-065430-agent1",
+ "base_sha": "34098d0fb377cf712a9cb8c75193ada774b70b33",
+ "lane_count": 8,
+ "filed": [
+  {
+   "id": "065430-y1",
+   "lane": "y1-scheduling",
+   "file": "benchmarks/results/gates/065430/lane_p1.json",
+   "verdict": "closed",
+   "ceiling_estimate": "1.00047 composite for the whole host tail (runbook 45344-45345); prepare_decode-only 1.00034; block-table packing only 1.00012; harness term 1.000014. Needed: 1.092727. Short by 120.9x (8.46 ms / 0.0700 ms), so even an infinite-speed scheduler cannot pass a single case.",
+   "risk": "Zero to the engine: nothing is edited, nothing is proposed. If anyone ever did preallocate the block-table buffer, the risk would be silent KV aliasing on preemption/release paths (a padded ring buffer that is not refreshed after may_append writes a stale slot index), which is why the -1 padding at model_runner.py:565 is rebuilt per step from the live block_table rather than cached.",
+   "transcribed": false
+  },
+  {
+   "id": "065430-y2",
+   "lane": "y2-attention",
+   "file": "benchmarks/results/gates/065430/lane_p2.json",
+   "verdict": "closed",
+   "ceiling_estimate": "1.0000 as written (mask bytes 0). Counterfactual ceilings, if the mask were built at full n^2 every layer: bool 0.050 ms/layer x28 = 1.40 ms -> 1.0016; float additive 0.131 ms/layer x28 = 3.67 ms -> 1.0042; triu(ones)+bool 0.673 ms/layer x28 = 18.85 ms -> 1.0215. Even the pathological triu arm is 3.9x short of the 1.0927 single-case bar (876.6 -> 802.2 ms).",
+   "risk": "None to numerics: no change is proposed. The residual risk is only to the record - the branch that DOES allocate a mask (chunked prefill / prefix cache, attention.py:243-246) is not the one the gate measures, so a future prefill case with a warm prefix cache would see a 16 KiB/layer allocation that is still 0.01% and cannot be removed by is_causal without changing semantics.",
+   "transcribed": false
+  },
+  {
+   "id": "065430-y3",
+   "lane": "y3-linear",
+   "file": "benchmarks/results/gates/065430/lane_p3.json",
+   "verdict": "closed",
+   "ceiling_estimate": "1.0000 for the double-touch question (0 ms recoverable). For reference, the head's single stream is 17.196 ms of a 99.69 ms b8 step; even making the head free only gives 99.69/82.49 = 1.208, and the reachable part of that is already priced at CLOSED_DOORS #5 (index 1.0085-1.0147) and #5-b (contiguous operand, not bit-exact).",
+   "risk": "None for the verdict: it is a counting claim verified three ways (call sites, view storage identity, and a bandwidth impossibility argument). The only way this reopens is if a future change adds a second consumer (e.g. logits post-processing moved onto the weight, or a TP>1 gather path that re-streams the shard), which the per-step call counter in the test plan would catch.",
+   "transcribed": false
+  },
+  {
+   "id": "065430-y4",
+   "lane": "y4-memory",
+   "file": "benchmarks/results/gates/065430/lane_p4.json",
+   "verdict": "closed",
+   "ceiling_estimate": "index 1.0000000 (0 ms of a 99.69 ms b8 step). Upper bound on the whole family of step-index growth in this window: +0.5 us = 5e-6 of a step, i.e. ~6 orders of magnitude below the 8.46 ms gap.",
+   "risk": "The one way to misread this: the axis is real, the window is not. At ctx 16384 the same call is 16 KB and 383 us/step (measured), i.e. 0.38% of a step, so any future cycle that lengthens the decode window past a few thousand tokens inherits a genuine O(ctx) host cost. Inside this gate's 128->143 window it is 0.032 KB. Secondary risk: reading the b8 zero-copy mirror slice as proof that no O(ctx) buffer exists at all - the paged-gather fallback still allocates [8, L, H, D], and that is the CLOSED copy family, not a new finding.",
+   "transcribed": false
+  },
+  {
+   "id": "065430-y5",
+   "lane": "y5-sampling",
+   "file": "benchmarks/results/gates/065430/lane_p5.json",
+   "verdict": "closed",
+   "ceiling_estimate": "1.00000 (0 ms, 0 index). Not a speedup candidate: the sampling/accuracy path was closed last cycle at 246.5 us/step = 0.247% of a step; this lane prices the measurement instrument at 0 and does not reopen it. Any reopening would need a token-flip measurement, not a timing one.",
+   "risk": "No perf risk. The only residual risk is mis-citation, and it is the real finding: accuracy.json proves 'same 192 token ids on 12 greedy cases', NOT 'logits bit-identical'. Anyone citing 12/12 as bit-exactness evidence for a linear/attention rewrite is over-claiming - the harness is structurally blind to sub-argmax-flip drift (<=1 ulp changes pass silently). Conversely it is not weak: a 1-ulp top-2 GAP does flip the token and fails the gate.",
+   "transcribed": false
+  },
+  {
+   "id": "065430-y6",
+   "lane": "y6-evidence",
+   "file": "benchmarks/results/gates/065430/lane_p6.json",
+   "verdict": "PROPOSABLE",
+   "ceiling_estimate": "0 个新发现 / 0 个计时百分点：本条提案改的是证据谓词（scripts/check_evidence.py），对三个计时 case 无接触，故 ceiling 记为 1.00000（0 ms）。",
+   "risk": "The form split is the one judgement call: an author who writes 'at cycle X' for a value still escapes the unit claim, so the guarantee is exactly 'a provenance citation carries its unit', not 'every number is traceable'. 8 'counts ==' assertions in tests/test_check_evidence_basis_citations.py must move to a 6-slot tuple (the fixture's own 'cycle 132037' makes counts[0] 2, not 1). A /tmp copy cannot be diffed tree-wide: A6 derives the tree from __file__, so a relocated copy reports 4834 A6 errors and a symlink shim 176 - measure this arm in-process instead.",
+   "transcribed": false
+  },
+  {
+   "id": "065430-y7",
+   "lane": "y7-correctness",
+   "file": "benchmarks/results/gates/065430/lane_p7.json",
+   "verdict": "PROPOSABLE",
+   "ceiling_estimate": "Test-only ceiling: 0 production bytes, 0 us on any of the three timing cases, 0 gate movement. The only movable quantity is detection: for a 'bail wipes all five fields' regression this file goes from 4/8 to 6/10 detectors, and the two `_assert_pristine` cases stop being pass-through. Anything beyond that needs model_runner.py, outside this lane.",
+   "risk": "Test-only: zero production bytes, cannot move any gate. Residuals: (1) `_assert_committed` (l.245-256) still hand-copies the dirty expectations and is exactly the kind of oracle this patch replaces -- a later cycle should fold it onto `_snapshot`; (2) `_mirror_row_seq` equality is identity-based, which is sound only because `_Seq` defines no `__eq__` (the helper copies with list(), never deepcopy, precisely to keep identity); (3) runtime +~0.01 s on this file after the ~5 s torch import.",
+   "transcribed": false
+  },
+  {
+   "id": "065430-y8",
+   "lane": "y8-docs",
+   "file": "benchmarks/results/gates/065430/lane_p8.json",
+   "verdict": "PROPOSABLE",
+   "ceiling_estimate": "无性能上限可言（docs-only，perf_index=null）：收益是 0 毫秒，耐久性上限是这六句从此不能被『下一轮追加』证伪——只要新散文不再写『今天』，跨 100+ 轮的过期概率为 0（数字与命令都没变，只变了它们的时间归属）。",
+   "risk": "低。①纯散文、零净行数（518 行不变），:351/:497 的外部行号引用不受影响；②不动任何被 A64/A103/A105/A108/A110 读取的阈值、表格与判定口径，只动计数周围的限定词；③不引入 \\d+\\.\\d{6,} 形态的新小数，故 A183 的 claim 数与问题数不变；④残余风险是后续轮次用『今天』重写这些句子，属新写入而非本改动；⑤本轮 READ-ONLY，未落盘，落地时按 edit_list 逐行替换即可。",
+   "transcribed": false
+  }
+ ],
+ "approved": "065430-y6",
+ "record": "8 份只读提案全部归档，TL 只批准 `065430-y6`。依据优先级：它是 §7.467 E① 明写的下一笔债，也是八条里唯一一个「洞已在原地复现、修法是照形式拆谓词、改完归档总数一个数都不动」的提案。y1–y5 本轮再次把可测空间标完并给了新测点：整个主机尾巴 0.0700 ms/步（prepare_decode 上界 1.00034、块表打包 1.00012、计时窗内的仪器开销 0.001421 ms/步 = 1.000014 倍）、prefill 的 mask 在门禁路径上根本不存在（`attention.py:241-242` 走 `is_causal=True`，0 字节；即便按最坏情形补齐也只要 1.40–18.85 ms/步，仍低于 8.46 ms）、`lm_head.weight` 622.3 MB 每步只流一次（36.2 GB/s 已记录，两次需要 72.4 GB/s > 56.4 GB/s 读墙，物理上不可能）、计时窗内不存在任何 O(步数) 的分配（唯一随 step 增长的是块表宽度 4→5 列，合计 +32 B / +0.5 µs）、准确率 harness 是按 token id 比对且全程无 RNG（1 ulp 的 logits 漂移只在 argmax 翻转时才被抓到，而门禁恰好只承诺 argmax）。y7 的`_assert_pristine` 仍是同一类假阴性（脏起点上正确代码反而不满足，全量清空五个字段的回归正好落在那些常量上，已用 4 failed/4 passed → 6 failed/10 detectors 证到），但优先级低于证据链自身；y8 的六处现在时活体计数与 `CYCLE_RUNBOOK.md:315` 的过期描述留作下一轮的单变量。"
+}

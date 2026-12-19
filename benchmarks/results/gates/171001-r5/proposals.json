@@ -1,0 +1,43 @@
+{
+ "run_id": "171001-r5",
+ "round": "one fact written twice, one half read",
+ "proposals": [
+  {
+   "id": "approval-verb-binding",
+   "kind": "construction",
+   "title": "bind the approval boolean to its receipt",
+   "claim": "A gate artifact states the approval twice: tl_approved (bool) and tl_approval (APPROVED:<id>). Every arm in check_release_state reads the receipt -- id, decision binding, signoff sibling -- and none reads the boolean, so an artifact could say false beside APPROVED:x and stay green. Bind the two: 428 true-beside-receipt, 1 false-beside-nothing, 7 null read as absence, 92 receipt-without-boolean unjudged.",
+   "scope": [
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_approval_verb.py"
+   ],
+   "owner": "agent1",
+   "status": "approved"
+  },
+  {
+   "id": "slot-typing",
+   "kind": "construction",
+   "title": "require tl_approval to hold only approval receipts",
+   "claim": "The approval slot should reject a signoff receipt in it, so the type of the two TL slots is enforced.",
+   "status": "rejected",
+   "reason": "measured: the 7 offenders (175339..200739) are one contiguous evening, 2026-12-01 18:06..20:32, with every neighbour writing the signoff to tl_signoff; a rule would need an epoch carve-out, which is the failure 7.552.1 names. Dated in the docstring instead and left unjudged."
+  },
+  {
+   "id": "boolean-presence",
+   "kind": "construction",
+   "title": "require every artifact to carry the boolean",
+   "claim": "The field is half of the approval record, so an artifact without it is incomplete.",
+   "status": "rejected",
+   "reason": "92 artifacts carry a receipt and no boolean; 76 are real approvals, so a presence rule reds well-formed rows to catch nothing the agreement rule misses."
+  },
+  {
+   "id": "perf-gate",
+   "kind": "perf",
+   "title": "re-open the perf route",
+   "claim": "An untried lever could clear 1.03.",
+   "status": "rejected",
+   "reason": "documented exhausted: best unmerged 1.02917 (050019 re-port) vs a 1.03 bar and 1.0423 four-round MDE; the nearest alternatives measure 1.0085-1.03066 raw, ~1.025 de-biased."
+  }
+ ],
+ "note": "The round is the same shape as the last three: find a field that records half of a fact, ask who reads it, find nobody."
+}

@@ -1,0 +1,28 @@
+{
+ "id": "233808-p5",
+ "lane": "Tokenizer / detokenizer / sampling host path",
+ "verdict": "NO-PROPOSAL",
+ "hypothesis": "On a CPU engine the logits->token->text path is python and could be a visible slice of a 101.57 ms step: the argmax/sampler glue, the tokenizer's decode call and the per-step string work.",
+ "single_variable": "Whether the host token path (logits->token->detokenized text) can be removed or hoisted out of the timed step.",
+ "files": [],
+ "expected_effect": "None reachable, and the detokenizer is not even on the timed path: the gate's step() never detokenizes, so the whole logits->token span is 0.55% (b1) / 0.56% (b8) of the step and deleting ALL of it is an index of 1.00390. All non-model host work together is 1.00587.",
+ "risk": "n/a -- no patch proposed. The lane's first finding is structural: the detokenizer is unreachable from ``step()``, so the largest candidate in the hypothesis was never a candidate.",
+ "test_plan": "Trace the timed region of benchmarks/bench_gate.py:161 and :254 and enumerate exactly which host calls execute per step; then time the logits->token span and the whole non-model host region separately. A candidate that does not execute inside the timed region is priced at zero by construction, which is what happened to the detokenizer.",
+ "ceiling_estimate": "1.00390 (delete the whole logits->token span) and 1.00587 (delete all non-model host work). Both are below 1.006 and therefore an order of magnitude short of 1.0927.",
+ "measurements": {
+  "detokenizer_reachable_from_step": false,
+  "logits_to_token_share_b1": "0.55%",
+  "logits_to_token_share_b8": "0.56%",
+  "delete_all_index": 1.0039,
+  "all_non_model_host_index": 1.00587,
+  "probe": "/data/home/lucasbai/dsh_output/233808/ (timed-region host attribution, repo untouched)"
+ },
+ "evidence": [
+  "benchmarks/bench_gate.py:161 (engine.step()) and :254 (engine.generate()) - the timed region this lane enumerated",
+  "benchmarks/results/gates/233808/proposals_decision.json - the TL rejected p5 against this ceiling",
+  "benchmarks/results/gates/202905/lane_p5.json - the archived token lane whose claim this round re-measured"
+ ],
+ "patch_sketch": "none -- a lane that proposes no patch and states why",
+ "red_first": "n/a: no code change proposed; the trace and the timing are read-only.",
+ "transcribed": false
+}

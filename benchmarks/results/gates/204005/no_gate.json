@@ -1,0 +1,37 @@
+{
+ "cycle": "204005",
+ "kind": "no_gate",
+ "decision": "rejected",
+ "branch": "bench-dev-improved-204005-agent1",
+ "base_sha": "d38992e",
+ "main_touched": false,
+ "passed": false,
+ "perf_index": 1.0,
+ "failure_reasons": [],
+ "b8_tok_s": 78.76,
+ "b8_basis": "not re-measured. 78.76 is v011's decode_b8 candidate (row 033005), the archive's latest accepted B8; this cycle changed no engine file, no gate code and no golden case.",
+ "approved_proposal": "the stated parallel specialist roster size must equal the numbered roster",
+ "one_variable": "whether the parallel specialist roster size the cycle documents state (TEAM_PROTOCOL '8 个 agent 并行', the cycle prompt's '8 个只读 specialist', the runbook's '8 个只读 agent') equals the numbered roster docs/TEAM_PROTOCOL.md §1.3 actually lists: the arm counts the table's numbered role rows, requires the index column to run 1..N without gaps or repeats, and requires every stated worker count in the three documents to equal N; no checker re-counts the roster, so a role could be added or the numbering broken while every instruction still reads correctly; 4 claims, 4 matching, 0 drift; 8 tests; no measurement",
+ "reason": "whether the parallel specialist roster size the cycle documents state (TEAM_PROTOCOL '8 个 agent 并行', the cycle prompt's '8 个只读 specialist', the runbook's '8 个只读 agent') equals the numbered roster docs/TEAM_PROTOCOL.md §1.3 actually lists: the arm counts the table's numbered role rows, requires the index column to run 1..N without gaps or repeats, and requires every stated worker count in the three documents to equal N; no checker re-counts the roster, so a role could be added or the numbering broken while every instruction still reads correctly; 4 claims, 4 matching, 0 drift; 8 tests; no measurement. Nothing measured: no engine, gate, threshold or golden case changed; run_gate never started.",
+ "changed_files": [
+  "scripts/check_evidence.py",
+  "tests/test_check_evidence_specialist_roster.py",
+  "benchmarks/results/gates/204005/proposals_decision.json",
+  "benchmarks/results/gates/204005/pytest.json",
+  "benchmarks/results/gates/204005/no_gate.json",
+  ".orchestrator/proposals/204005/",
+  "benchmarks/ledger/204005.json"
+ ],
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/204005/pytest.json",
+  "baseline": 2087,
+  "passed": 2095,
+  "failed": 0,
+  "delta": 8,
+  "raw": "2095 passed, 1 warning",
+  "note": "full suite on branch bench-dev-improved-204005-agent1 with the specialist-roster arm in place (2095 = 2087 baseline, which already carries A77-A108, + 8 new tests)."
+ },
+ "timed_path_untouched": true,
+ "timed_path_proof": "The construction touched only scripts/check_evidence.py and one new test file; git status --porcelain otherwise shows only this cycle's gate artifacts, the ledger row and the gitignored proposal dir. All three documents the arm reads were left untouched.",
+ "note": "release-safety lane: the three cycle documents still state 8 read-only specialists and TEAM_PROTOCOL.md §1.3 still numbers 1..8 -- 4 claims, 4 matching, 0 drift."
+}

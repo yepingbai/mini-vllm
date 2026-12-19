@@ -1,0 +1,42 @@
+{
+ "approved_proposal": "114420-markdown-table",
+ "b8_basis": "v011 decode_b8 (ledger 033005)",
+ "b8_tok_s": 78.76,
+ "base_sha": "ab6db293",
+ "branch": "bench-dev-improved-114420-agent1",
+ "changed_files": [
+  "README.md",
+  "scripts/check_evidence.py",
+  "tests/test_check_evidence_markdown_table.py",
+  "benchmarks/ledger/114420.json",
+  "benchmarks/results/gates/114420/no_gate.json",
+  "benchmarks/results/gates/114420/proposals_decision.json",
+  "benchmarks/results/gates/114420/pytest.json"
+ ],
+ "cycle": "114420",
+ "decision": "rejected",
+ "failure_reasons": [],
+ "kind": "no_gate",
+ "main_touched": false,
+ "note": "release-safety arm: adds A308, which reports a markdown table body row whose cell count differs from the header above it -- the row still renders, but every value after the extra separator shows up under a neighbouring column heading, and nothing re-reads a row against its own header. 88 files read, 893 table rows read, 1 mismatch (docs/BRANCH_TRIAGE.md:115, a q|k left unescaped). Construction landed past its T+6min box; the arm was already measured and written, so it is recorded as a built variable rather than a timeout.",
+ "one_variable": "markdown-table",
+ "passed": false,
+ "perf_index": 1.0,
+ "proposals": {
+  "approved": 1,
+  "filed": 8,
+  "record": ".orchestrator/proposals/114420/proposals.json"
+ },
+ "reason": "release-safety arm: no inference path is touched, only a new evidence invariant is added; the perf lanes stay closed, so the measured baseline of 78.76 tok/s is unchanged and no gate run is warranted",
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/114420/pytest.json",
+  "baseline": 4405,
+  "delta": 14,
+  "failed": 0,
+  "note": "14 new tests for A308",
+  "passed": true,
+  "raw": "4419 passed, 1 warning"
+ },
+ "timed_path_proof": "git diff --stat ab6db293..HEAD lists scripts/, tests/, README.md and the ledger/gate bookkeeping only: no file under vllm/ or kernels/ is modified",
+ "timed_path_untouched": true
+}

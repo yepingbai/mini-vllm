@@ -1,0 +1,66 @@
+[
+  {
+    "agent": "agent1",
+    "claim": "decode 一步 55.71 ms 的账做平到 1.8%：embed 0.04 + 28 层 43.68（占 78.4%）+ 末层 norm 0.05 + lm_head 10.63（19.1%）+ 采样 0.32（0.6%）= 54.70，剩 1.01 ms 在模型外（含钩子开销）",
+    "measured": true,
+    "variable": "docs only",
+    "verdict": "approved",
+    "id": "decode-step-budget"
+  },
+  {
+    "agent": "w2",
+    "claim": "唯一权重 2,384,199,680 B 一步读一遍，55.71 ms 对应 42.8 GB/s（profiler 那遍 39.1 GB/s），而同机 256 MiB 张量 sum 的流式读是 70.5 GB/s，decode 只跑到上限的 55-61%",
+    "measured": true,
+    "variable": "docs only",
+    "verdict": "refuted: folded into the approved w1 lane",
+    "id": "decode-step-budget-w2"
+  },
+  {
+    "agent": "w3",
+    "claim": "算子级：一步 51.47 ms 里 aten::bmm 占 37.27 ms、调用次数 113 = 4x28+1，flash_attention 28 次、index_copy_ 56 次，整数对得上说明钩子与 profiler 走同一条路径",
+    "measured": true,
+    "variable": "docs only",
+    "verdict": "refuted: folded into the approved w1 lane",
+    "id": "decode-step-budget-w3"
+  },
+  {
+    "agent": "w4",
+    "claim": "同一个 622 MB 头：F.linear([1,1024],[151936,1024]) 在 16 线程上 34.32 ms（18.1 GB/s），引擎里的 lm_head 10.63 ms（58.5 GB/s），差 3.2 倍，方向与 §7.195 的 8 线程那组一致",
+    "measured": true,
+    "variable": "docs only",
+    "verdict": "refuted: folded into the approved w1 lane",
+    "id": "decode-step-budget-w4"
+  },
+  {
+    "agent": "w5",
+    "claim": "28 层均匀：L1-L27 的中位都在 1.55-1.58 ms，只有 L0 是 1.69 ms（+8%）且 max 2.19 ms 也在 L0，本节没有逐步拆那个 max 落在第几步",
+    "measured": true,
+    "variable": "docs only",
+    "verdict": "refuted: folded into the approved w1 lane",
+    "id": "decode-step-budget-w5"
+  },
+  {
+    "agent": "w6",
+    "claim": "lm_head 只需 26.1% 的权重字节却吃掉 19.1% 的时间；砍层能省的上限是 78%，剩 19% 在头上、0.6% 在采样上，砍层救不了 lm_head",
+    "measured": true,
+    "variable": "docs only",
+    "verdict": "refuted: folded into the approved w1 lane",
+    "id": "decode-step-budget-w6"
+  },
+  {
+    "agent": "w7",
+    "claim": "贪心采样本步只花 0.32 ms，与 §7.200 里 B=8、temperature=0.7 的 44.4 ms 差两个量级，两个数字不能混用",
+    "measured": true,
+    "variable": "docs only",
+    "verdict": "refuted: folded into the approved w1 lane",
+    "id": "decode-step-budget-w7"
+  },
+  {
+    "agent": "w8",
+    "claim": "tie_word_embeddings 让 parameters() 把 622 MB 的头数了两遍（751,632,384 个参数对唯一 596,049,920），data_ptr 相同；profiler 那一遍步长 60.89 ms 比 trace 的 55.71 高约 9%",
+    "measured": true,
+    "variable": "docs only",
+    "verdict": "refuted: folded into the approved w1 lane",
+    "id": "decode-step-budget-w8"
+  }
+]

@@ -1,0 +1,86 @@
+{
+  "cycle": "142609",
+  "kind": "no_gate",
+  "branch": "bench-dev-improved-142609-agent1",
+  "base_sha": "8ac4b60e2287615c110f9fef033715451a2deb0e",
+  "head_sha": "9be56a82784b81b633438edd03534a8a19cbe5d1",
+  "approved_proposal": "verification-142609-a11",
+  "tl_approval": "APPROVED:verification-142609-a11",
+  "tl_verdict": ".orchestrator/tl/142609.json",
+  "proposals_received": 8,
+  "decision": "rejected",
+  "passed": false,
+  "perf_index": 1.0,
+  "b8_tok_s": 80.36798849153291,
+  "b8_basis": "unchanged; no timing was run this cycle. The reference is cycle 132037's decode_b8 baseline side (benchmarks/ledger/132037.json, metrics.decode_b8.baseline.primary_tok_s = 80.36799). The round cannot move it: the production diff is scripts/check_evidence.py, a read-only validator that no timed path imports and no benchmark invokes, plus its test file.",
+  "one_variable": "Whether an accepted ledger row can be shown to support the perf_index it contributes to the release chain. Before this change nothing re-derived a stored index: check_evidence.py opened each row's cited artifact (A10) but never re-read the row's own metrics, so a false accept was undetectable, and the 8 accepted rows multiply into the chain (cumulative 2.1118050198979734) where a wrong factor is permanent (the ledger is immutable and versions are snapshotted from it). The change adds A11: every accepted row's perf_index is replayed exactly from that row's OWN primary_tok_s_values/ttft_values using run_gate.case_ratio's directions, and a mismatch is an ERROR with no threshold and no switch. That path reproduces all 8 recorded indices at 0.0e+00 today, and tampering one stored vector moves it (172002 decode_b1 candidate x1.10 -> 1.0772402106488101 vs recorded 1.043554161820279 -> exit 1). The dispersion cut (seeded 95% bootstrap CI vs the recorded A/A envelope max 1.0290213670611388) is advisory only, gated behind the single constant A11_ENFORCE_FROM = None and keyed on created_at.",
+  "timed_path_untouched": true,
+  "timed_path_proof": [
+    "`git diff --stat 8ac4b60` is exactly three paths: scripts/check_evidence.py (218 lines), tests/test_check_evidence_ledger.py (187 lines) and this cycle's own gate dir benchmarks/results/gates/142609/ (pytest.json + pytest.log). No file under mini_vllm/ is modified.",
+    "`git diff 8ac4b60 -- mini_vllm benchmarks/bench_gate.py benchmarks/check_accuracy.py scripts/run_gate.py benchmarks/golden | wc -l` -> 0. check_evidence.py is not imported by the engine, the gate or any benchmark: it is an offline validator over benchmarks/ledger/** and benchmarks/results/gates/**.",
+    "No benchmark, run_gate.py or check_accuracy.py invocation was made this cycle, so no measurement was consumed and no threshold was touched.",
+    "The validator stays read-only: A11 only opens files (ledger rows, aa_calibration/summary.json) and writes nothing; the intact-tree run left the working tree with only the intended files modified."
+  ],
+  "defect_provenance": {
+    "symptom": "A validator that never re-derives the numbers it reads cannot detect the one error class that is unrecoverable here: an accepted row whose stored samples do not support its recorded perf_index. The chain multiplies recorded values, so one bad factor silently misprices every later release decision.",
+    "reproduction": "A false accept would be invisible before this change: on the pre-change tree (8ac4b60) scale benchmarks/ledger/172002.json metrics.decode_b1.candidate.primary_tok_s_values by 1.10 and run `python scripts/check_evidence.py` -> exit 0, RESULT: PASS, 0 errors. On the patched tree the same tampered copy -> `ERROR 172002 A11-index-not-reproduced ... replaying ... gives 1.0772402106488101` and exit 1 (verified independently in a /tmp copy of the tree).",
+    "severity": "undetected (nothing re-derived an index), unrecoverable (ledger entries are immutable and version snapshots are cut from them, so a bad factor cannot be corrected in place) and self-propagating (cumulative product across 8 accepted rows), with 3 accepted rows (042006, 081008, 172002) whose own CI does not clear the A/A envelope, i.e. not separable from same-commit noise; reachable on the ordinary release path.",
+    "not_a_runtime_defect": "No engine behaviour changes. The affected surface is the archive's audit trail, which the release standard requires before every publish."
+  },
+  "correctness_evidence": {
+    "replay_exactness": "All 8 accepted rows re-derive their recorded perf_index at max absolute error 0.0e+00, before and after the change.",
+    "tamper_error_path": "/tmp copy, 172002 decode_b1 candidate x1.10 -> ERROR A11-index-not-reproduced, replay 1.0772402106488101 vs recorded 1.043554161820279, ERRORS: 1 (0 baselined, 1 new), RESULT: FAIL, exit 1 (reproduced independently by the TL).",
+    "intact_tree_invariant": "exit 0, RESULT: PASS, ERRORS: 0 (0 baselined, 0 new), WARNINGS 13 -> 16; the only added warnings are A11-accepted-within-null on 042006 [1.0245, 1.0707], 081008 [1.0128, 1.0617] and 172002 [1.0181, 1.0648] vs envelope 1.02902. Output byte-identical across two runs; runtime 0.48 s.",
+    "cutover_isolated": "A11_ENFORCE_FROM = None shipped. With \"2026-12-01T00:00:00+0800\" the run is a clean no-op (0 errors, 16 WARNs, exit 0; all 8 accepted rows are dated 2026-11-30). With \"2026-11-01T00:00:00+0800\" exactly those 3 rows flip WARN->ERROR (RESULT: FAIL (3 new error(s))) and nothing else changes. A row without created_at is never promoted. run_id is never consulted (HHMMSS does not order across days: '172002' > '142609' lexically).",
+    "no_check_weakened": "The diff is additive for the validator; benchmarks/results/evidence_baseline.json is untouched; the one pre-existing test assertion that changed (tests/test_check_evidence_ledger.py:175) is disclosed in-line: cycle 990171 is an accepted row with no metrics, so it now also carries A11-unverifiable alongside A10-artifact-undeclared.",
+    "honest_limit": "The within-run bootstrap under-covers: it covers 1.0 in only 2 of the 4 archived A/A artifacts and gate_aa3's CI contains 1.03. At the observed 8-samples/side spread a borderline row needs perf_index ~1.054 to clear the envelope, so a CI that clears it is necessary, not sufficient: a PASS is a NON-FINDING, not a certificate. This is stated in the module docstring, the constant comment and every emitted warning."
+  },
+  "test_suite": {
+    "command": "python -m pytest -q",
+    "passed": 933,
+    "failed": 0,
+    "errors": 0,
+    "skipped": 0,
+    "base_passed": 925,
+    "new_tests": 8,
+    "log": "benchmarks/results/gates/142609/pytest.log"
+  },
+  "main_touched": false,
+  "changed_files": [
+    "benchmarks/ledger/142609.json",
+    "benchmarks/results/GATE_REGISTRY.md",
+    "benchmarks/results/PERF_TREND.md",
+    "benchmarks/results/dashboard/dashboard.json",
+    "benchmarks/results/dashboard/index.html",
+    "benchmarks/results/dashboard/ledger-index.json",
+    "benchmarks/results/dashboard/live-cycles-data.js",
+    "benchmarks/results/dashboard/live.html",
+    "benchmarks/results/figs/perf_trend.svg",
+    "benchmarks/results/gate_registry.json",
+    "benchmarks/results/gates/142609/no_gate.json",
+    "benchmarks/results/gates/142609/pytest.json",
+    "benchmarks/results/gates/142609/pytest.log",
+    "scripts/check_evidence.py",
+    "tests/test_check_evidence_ledger.py"
+  ],
+  "proposals": [
+    "ak-142609",
+    "as-142609",
+    "decode-sampling-20261201-143056",
+    "gemm-linear-142609-retirement",
+    "mc-142609",
+    "pfs-142609-142730",
+    "rt-20261201-142852",
+    "verification-142609-a11"
+  ],
+  "deferred_findings": [
+    "as-142609 (rank 2): a dead engine answers stream=true with HTTP 200 + data: [DONE] while /health says 503 and stream=false says 500. +8/-0 keyed on engine.is_fatal(), now an exact 4xx/5xx boundary after 140620's admission fix. Queue head for the next cycle.",
+    "mc-142609 (rank 3) and rt-20261201-142852 (rank 4): the KV mirror clamp and the cgroup memory oracle. Each is correct alone but they must land as a tested pair (rt changes the input mc clamps), so they need a cycle that can verify the composition.",
+    "decode-sampling-20261201-143056 (rank 5): pins the greedy decode step to 14 aten ops / 1 host sync / 0 distribution ops with a temperature=1.0 positive control (33 ops / 4 syncs). Natural companion to A11 - A11 pins the record, this pins the path. Not approved only because two test-only changes in one cycle is one too many.",
+    "ak-142609: corrects the recorded attention-lane ceiling from 1.0181 to 1.0278 (the 261.2 ms b8 denominator is 2.62x the gate's 99.542 ms/step; the table is self-refuting because its Linear bucket alone exceeds the step). Closed either way: the bar needs b8 to save 0.2139 ms/layer = 1.11x the entire 0.192 ms/layer SDPA core.",
+    "gemm-linear-142609-retirement and pfs-142609-142730: both retired at 1.000 with arithmetic (b1 Linear at 0.997x the read wall with 0.11 ms residue = 0.00067 of index; scheduler/bookkeeping owns 0.044% of a 1364 ms prefill step while the bar needs 8.486%). Their docs/CLOSED_DOORS.md edits are not included this round."
+  ],
+  "reason": "No perf claim; spent on the archive's own audit trail, the highest-priority recorded carry-over from 140620. Every accepted ledger row's perf_index is now replayed exactly from that row's own stored samples, and a mismatch is an unconditional, threshold-free ERROR (8/8 reproduce at 0.0e+00; a x1.10 tamper on 172002 fails the validator). The dispersion half stays advisory behind one constant keyed on created_at, so all existing rows remain WARN (13 -> 16) and the intact tree still exits 0 with 0 errors.",
+  "notes": "925->933 tests (+8), full suite green; validator runtime 0.48 s; timed path byte-identical (empty diff on mini_vllm/, bench_gate.py, check_accuracy.py, run_gate.py, benchmarks/golden/); no gate burned because the change cannot move any case.",
+  "recorded_at": "2026-12-01T14:39:26.214727+08:00"
+}

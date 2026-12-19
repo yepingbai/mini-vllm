@@ -1,0 +1,27 @@
+{
+ "passed": 125,
+ "summary": "125 passed in 0.69s",
+ "suite": [
+  "tests/test_check_evidence_readme.py",
+  "tests/test_check_evidence_readme_test_count.py",
+  "tests/test_check_evidence_readme_references.py",
+  "tests/test_check_evidence_docs_commands.py",
+  "tests/test_make_report.py"
+ ],
+ "red_first": {
+  "base": "ea90e355",
+  "run": "Not a code fix: the 'red' state is the auditor's own reading of the stale claim. At ea90e355 `pytest --collect-only -q` reports `5253 tests collected in 2.28s` and `ls tests/test_*.py | wc -l` reports 509, while README.md:252 said 5219 and README.md:284 said 502/5,219 -- A119 flagged it as `5219 vs 5253 understated by 34` (a WARN, not an ERROR, which is why it survived five rounds of queueing).",
+  "after": "125 passed in 0.69s over the five evidence/docs suites; `个测试` still appears exactly once in README.md and now equals the collected count.",
+  "note": "Only the four advertised numbers change. No source, test, gate artifact or historical record is touched: docs/CYCLE_RUNBOOK.md, PERF_TREND.md and GATE_REGISTRY.md keep their historical counts on purpose."
+ },
+ "log": "/data/home/lucasbai/dsh_output/cycle-052003/pytest.log",
+ "scope_note": "Documentation only. No file under mini_vllm/ is modified, so the timed path cannot move and perf_index stays exactly 1.0 by construction.",
+ "published": {
+  "final_head": "9be5dec39deb64cba595b44d1f9099e9912c9fe7",
+  "final_tree": "2aae944f7993cf43fcfce49542586d7009971ed0",
+  "refs_containing": [
+   "refs/heads/bench-dev-improved-052003-agent1"
+  ],
+  "contract": "run-tree-sha/1"
+ }
+}

@@ -1,0 +1,66 @@
+[
+ {
+  "agent": "agent1",
+  "claim": "17 个模块共 76 个去重开关、111 个 token；33 个在 docs 全文里搜不到",
+  "id": "cli-flag-surface-census",
+  "measured": "default 82 / action 22 / type 25 / required 8 / choices 1；run_gate 20 个、bench_cpu 15 个",
+  "variable": "cli/flag_surface",
+  "verdict": "approved"
+ },
+ {
+  "agent": "agent2",
+  "claim": "13 个未文档化开关能改发布或门禁行为",
+  "id": "cli-flag-surface-census-w2",
+  "measured": "commit/push/latest/dry-run/backfill/refresh-dashboards/no-figs/no-trend/no-registry/no-dashboard/keep-servers/cooldown/message",
+  "variable": "cli/undocumented_pipeline_flags",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "agent3",
+  "claim": "9 个未文档化开关是 bench_cpu 的引擎旋钮",
+  "id": "cli-flag-surface-census-w3",
+  "measured": "device/dtype/port/max-model-len/max-num-seqs/max-num-batched-tokens/kvcache-block-size/num-kvcache-blocks/quiet",
+  "variable": "benchmarks/bench_cpu_flags",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "agent4",
+  "claim": "--run-id 被 6 个模块共用，--out-dir/--model/--out/--threads 各被 5 个共用",
+  "id": "cli-flag-surface-census-w4",
+  "measured": "AST 逐 flag 统计模块集合",
+  "variable": "cli/shared_flags",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "agent5",
+  "claim": "docs 里 65 个 flag token 有 22 个没有解析器认领",
+  "id": "cli-flag-surface-census-w5",
+  "measured": "16 个 git、3 个 pytest、3 个正文记号（--flag/--no-gate/--pin）",
+  "variable": "docs/flag_tokens",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "agent6",
+  "claim": "required=True 只有 8 个，默认值兜底让漏参不报错",
+  "id": "cli-flag-surface-census-w6",
+  "measured": "111 个参数里 82 个带 default=",
+  "variable": "cli/required_vs_default",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "agent7",
+  "claim": "写 docs 时引用 AGENTS.md 会被 A110 记一条新 WARN",
+  "id": "cli-flag-surface-census-w7",
+  "measured": "本次初稿 WARNINGS 395→396，改为根目录 README 后回到 395",
+  "variable": "docs/A110_document_reference",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "agent8",
+  "claim": "11 个未文档化开关是目录与文本参数",
+  "id": "cli-flag-surface-census-w8",
+  "measured": "out-dir/out-json/out-md/gates-dir/ledger-dir/versions-dir/root/tag/model-sha/title/subtitle",
+  "variable": "cli/path_and_text_flags",
+  "verdict": "refuted: folded into the approved w1 lane"
+ }
+]

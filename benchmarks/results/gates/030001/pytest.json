@@ -1,0 +1,13 @@
+{
+ "passed": 1294,
+ "failed": 0,
+ "errors": 0,
+ "skipped": 0,
+ "baseline": 1291,
+ "raw": "1294 passed, 1 warning in 45.91s",
+ "command": "python -m pytest -q",
+ "new_tests": [
+  "tests/test_prefill_threads.py::test_a_batched_prefill_keeps_the_shipped_thread_count"
+ ],
+ "note": "1291 on prerelease 437ae6d + 3 carried thread tests (b454f53/80d7a17, unmodified) = 1294. Full suite run on the candidate tree at 2e624cc before the gate; exit 0."
+}

@@ -1,0 +1,5 @@
+{
+  "note": "本轮为 release-safety 的 dashboard 头条取行修复，未跑门禁计时路径；B8 复用 v011 候选中位数 78.7643 tok/s",
+  "measured": false,
+  "b8_tok_s": 78.76
+}

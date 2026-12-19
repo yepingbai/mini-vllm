@@ -1,0 +1,61 @@
+{
+ "cycle": "031135",
+ "lane_count": 8,
+ "filed": [
+  "031135-p1",
+  "031135-p2",
+  "031135-p3",
+  "031135-p4",
+  "031135-p5",
+  "031135-p6",
+  "031135-p7",
+  "031135-p8"
+ ],
+ "approval": "APPROVED:031135-p6",
+ "approved": {
+  "id": "031135-p6",
+  "approval": "APPROVED:031135-p6",
+  "what": "scripts/run_gate.py:135 declared --keep-servers (action=store_true, help 'debug: leave server logs open') and no line in the tree ever read args.keep_servers: the per-pass teardown closed every warm BenchServer unconditionally, so the one documented escape hatch for keeping the gate's server-side stderr was inert - a failed or timed-out gate threw away the only log the flag promises to preserve, and both the flag's own help string and docs/CYCLE_RUNBOOK.md:4785 ('--keep-servers 会留下没关的进程') asserted a behaviour the code never performed. The teardown now goes through a new close_servers(servers, keep) helper called with args.keep_servers: inert on the default path (store_true -> False, byte-for-byte the old close loop, returning the tags it closed) and skipping the close loop when asked. One file touched, no threshold, sample, ratio or recorded field changed, and the timed path is not read. New tests/test_gate_keep_servers_teardown.py (6 cases).",
+  "why": "TL 逐条核对八条车道自报的 perf_index_max：p1 1.0055（主机面 0.619 ms 全删上界，车道自身 1.00039）、p2 1.001489（真实最佳候选 head-major 镜像 0.451 ms；1.04507 是把 attention 三例全删的物理不可能上界）、p3 1.019（b8 P8->P32 面板上界 5.65 ms，prefill 可动上界 <=1.017*）、p4 1.0201（ledger/072942 的全释放上界，车道可动部分 1.00000006）、p5 1.00032（整条车道 34.5 us）、p6/p7/p8 1.0。八条没有一条能诚实地烧门禁——单例要 1.092727，最高的 p2 真实候选是 1.001489、p4 是全释放上界。三个 perf-neutral 候选里选 p6：p7（A40 check_version_readme 的 except OSError 只计数不出 finding，可被 'rm README.md && mkdir README.md' 绕过而审计仍 PASS）是这轮最强的 fail-closed 缺陷，与上一轮刚修的 A43 同类，但它动的是 scripts/check_evidence.py 这个发布审计器本身（5186-5190 及 A39 的 _unreadable 先例，还要在既有 README 测试里加目录/权限两个变体），留作下一轮独占一个施工窗口；p8 是 docs 真值项（CLOSED_DOORS.md:10 的 1.052/18.17 ms 已被 gates/013815/no_gate.json:131 的 1.006032 与 :77 的 profiler 归因推翻），但它只改一格文本、不产生任何可测收益，且必须与 frozen 的 133419 产物共存，适合排在 p6 之后；p6 是唯一能在施工窗口内当场验证、且验证方式是红先绿后而不是跑基准的变量：flag 本身是死代码（静态探针 20 个 add_argument 里唯一的零读取），改动默认路径字节等价。red-first：基线 HEAD（stash 掉 run_gate.py）上新测试 4 failed / 2 passed（两个 argv 用例是既有 flag 的对照组，本来就绿），修补后 6 passed；配套三文件 46 passed in 1.02s。"
+ },
+ "gate_burned": false,
+ "gate_burned_reason": "every lane self-priced below the bar (highest real candidate p2 1.001489, highest bound p4 1.0201 = delete-everything and inside the A/A null band 0.9694-1.0290); the appendix forbids burning a gate whose own ceiling is under 1.03, and the approved variable is perf-neutral by construction",
+ "tl_signoff": "REJECTED",
+ "screened_out": [
+  {
+   "id": "031135-p1",
+   "role": "ceiling",
+   "why": "1.0055 is the delete-everything bound of a 0.619 ms/step host surface against a 101.3 ms step (lane's own 1.00039); a single-case win needs 13.89x that surface. Fourth filing of the same ceiling under this lane name (013815-p1, 022954-p1, 025057-p1)."
+  },
+  {
+   "id": "031135-p2",
+   "role": "ceiling",
+   "why": "lane closed: residual attention 7.98 ms/step with 5.11 real SDPA; the only layout lever left (head-major mirror so SDPA stops receiving a strided [B,H,L,D]) recovers 16.1 us/layer = 0.451 ms = 1.001489, inside the 1.17% b8 cv; read side already shipped 10.10 ms, write side closed at 1.006032, and even the impossible delete-all-attention bound 1.04507 is short of the bar."
+  },
+  {
+   "id": "031135-p3",
+   "role": "ceiling",
+   "why": "decode GEMM sits at 93-104% of the 139.2 GFLOP/s M=8 sgemm platform and prefill mm is within 3.0-3.5% of bare torch.mm; the whole visible prefill gap is ~20.4 ms against the 74.4 ms a prefill-only win needs. In-place SwiGLU (the last named variable) is capped at 1.97 ms of a 101.3 ms step."
+  },
+  {
+   "id": "031135-p4",
+   "role": "ceiling",
+   "why": "all-allocation-free is 1.0201 (docs/CYCLE_RUNBOOK.md:40864), lane-movable remainder 1.00000006 (:40957); 1847 allocations / 63.19 MiB per step are ATen kernel-internal transients from the hot pool with zero explicit Python-side allocations, and the only explicit copy left (sampler.py:54 logits.clone) never fires on the greedy gate path."
+  },
+  {
+   "id": "031135-p5",
+   "role": "ceiling",
+   "why": "34.5 us for the entire sampling/detokenizer lane, of which 26.8 us is the already-counted tensor builds + greedy all(); the only residue is contract-bearing identity guards worth 4.6/7.7 us, and the request-contract half has no unpinned defect (git status clean, no xfail/skip in the 44 lane suites)."
+  },
+  {
+   "id": "031135-p7",
+   "role": "deferred",
+   "why": "STRONGEST remaining finding, queued for its own slot: A40 check_version_readme's 'except OSError: vreadme_counts[3] += 1; continue' at check_evidence.py:5186-5190 emits no finding, and RESULT/PASS keys only off findings (:33249-33250), so a bundle whose README.md is a directory or unreadable still audits PASS; A13's inventory compares names only (:1481-1495) and A215/A218 skip silently (:27164-27168, :27445-27449). Same class as the A43 arm fixed last round; mirror A39's _unreadable (:4887-4895). One file + one test in the existing README suite, but it edits the auditor itself, so it gets a window of its own."
+  },
+  {
+   "id": "031135-p8",
+   "role": "deferred",
+   "why": "docs truth item, half-checked: CLOSED_DOORS.md:12/:390/:391 1.019 is NOT stale (matches ledger/084008.json:12) and must not be touched; only :10's deletion ceiling 1.052 / 18.17 ms is void (gates/013815/no_gate.json:131 = 1.006032, :77 shows 5.33 ms is a profiler attribution), and the 逐格比对 column still runs on a 1228-chip basis against 1284 today. Also established this round that the §7.399/§7.400 tail renumber is NOT a two-header fix: six top-level headers follow the last in-order §7.450 and the duplicate pair is recorded by line number in frozen artifacts, so it must not be attempted in a 10-minute box."
+  }
+ ]
+}

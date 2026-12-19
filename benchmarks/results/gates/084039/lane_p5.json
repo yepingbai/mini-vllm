@@ -1,0 +1,25 @@
+{
+ "id": "084039-y5",
+ "lane": "y5-a317-delayed-by-design",
+ "verdict": "PROPOSABLE (deferred, quantified)",
+ "hypothesis": "A317 compares `changed_files` with the paths in `base..HEAD`; the artifacts commit is created after the archive scan, so it is never in that range when the cycle's own scan runs and always is one cycle later. 081952's row reported 23 uncovered paths in the next cycle's scan, and 082530's did the same this round.",
+ "single_variable": "Would be: the publisher stamps the paths it rewrote (plus the gate dir and the ledger row) into the cycle's changed_files before the artifacts commit exists.",
+ "files": [
+  "scripts/prelease_publish.py"
+ ],
+ "expected_effect": "A317 stops adding one unavoidable finding per cycle.",
+ "risk": "Medium: the publisher would edit an archive artifact after the scan; pytest.json sets that precedent, but A169 pairs two copies of the decision and must keep agreeing.",
+ "test_plan": "Fixture: run the publisher on a temp run, then assert the committed range's paths are all covered by changed_files; A169's pairing must still match.",
+ "ceiling_estimate": "perf_index_max 1.000 (publisher only).",
+ "measurements": {
+  "uncovered_paths_last_cycle": 23,
+  "delayed_by": "one cycle"
+ },
+ "evidence": [
+  "benchmarks/results/gates/081952/no_gate.json",
+  "scripts/check_evidence.py A317 arm"
+ ],
+ "patch_sketch": "union(gate dir files, ledger row, publisher's own `changed` list) -> no_gate.changed_files.",
+ "red_first": "Measured: the 23-path list is exactly the artifacts commit of the previous cycle.",
+ "transcribed": false
+}

@@ -1,0 +1,66 @@
+[
+  {
+    "agent": "agent1",
+    "claim": "min_tokens 的 ban 是采样器里一次整行赋值（index_put 写 -inf），发生在贪心短路与 _apply_top_k/_apply_top_p 之前（sampler.py:126-140），所以它不移除候选、只把排名整体下移：vocab=16 的合成 logits（1>7>3>5>9>其余并列 -6.0）上，ban 掉 raw top-2 {eos,stop} 后 top_k=2 仍保留恰好 2 个 id（raw 排名 2/3，即 {3,5}，2000 次 1626/374，解析概率 0.8176/0.1824），top_k=3 时保留 {3,5,9}（1529/388/83 vs 0.7856/0.1753/0.0391，质量按被放行 logit 归一化、非均匀）；同一行上的算术反事实：先在未 ban 行上 _apply_top_k(raw,2) 保留 {eos,stop} 再盖 ban，剩 0 个有限项（finite_entries_left=0）→ 整行 NaN，说明 ban 若放在截断之后，一个 top_k=2 请求会被自己的 ban 清空。贪心：无 ban 抽 eos（rank0），ban eos 后抽 id7（rank1），只 ban stop 时 eos 不变（逐 id 赋值）。top_k=1 + ban eos → 50/50 全 id7（落在 raw rank1）；top_p=0.45 头部恒保留（drop=(cumsum-probs)>top_p，头 token 为 0），无 ban→eos、ban eos→stop、ban eos+stop→id3（各 2000/2000），故 top_p 不会被 ban 弄空。退化兜底（整行 -inf，合法来源是 repetition_penalty=1e-40 的 fp32 溢出）里 top_k/top_p 全失效：ban eos + top_k=1 在 800 次里均匀抽到 15 个未 ban id（43-61 次），topk1_respected=False、eos_seen=0；无 ban 则 16 个；ban 覆盖全词表才回落到 16 个。prepare_bans 的窗口是 nct+1 < min_tokens：8 行混合批只对行 0/1（mt=3,nct=0/1）与行 5（越界 99/-1 被过滤）与行 7（重复 [7,7] 合成一对）出 {1,7}，行 2（nct=2）窗口已关、行 3（mt=0）、行 4（ignore_eos+空 stop）不出，行 6（stop=0..15 覆盖全词表）被 len(banned)>=vocab_size 跳过——所以采样器里那个全词表 fallback 在窗口路径上到不了；无窗口批返回 (None,None)。无 perf 变量，不跑门禁。",
+    "measured": true,
+    "variable": "min_tokens ban 与 top_k/top_p 的先后顺序（文档记录，无 perf 变量）",
+    "verdict": "approved",
+    "id": "min-tokens-ban-before-truncation"
+  },
+  {
+    "agent": "w2",
+    "claim": "在 waiting 队列头部插入新序列可把 ITL 抖动压到 1.2x 以内",
+    "measured": false,
+    "variable": "调度顺序",
+    "verdict": "refuted",
+    "id": "prefill-insertion-itl-b1"
+  },
+  {
+    "agent": "w3",
+    "claim": "线性注意力把 decode 带宽压到 0.8x 即可换来 1.1x 吞吐",
+    "measured": false,
+    "variable": "注意力实现",
+    "verdict": "refuted",
+    "id": "linear-bandwidth-ceiling-b3"
+  },
+  {
+    "agent": "w4",
+    "claim": "块分配器按水位 trim 能把 RSS 峰值降 15%",
+    "measured": false,
+    "variable": "内存回收时机",
+    "verdict": "refuted",
+    "id": "allocator-trim-rss-channel-b4"
+  },
+  {
+    "agent": "w5",
+    "claim": "top_k/top_p 合批向量化能省 0.3ms/step",
+    "measured": false,
+    "variable": "采样实现",
+    "verdict": "refuted",
+    "id": "sampler-topktopp-temb1-nucleus-b5"
+  },
+  {
+    "agent": "w6",
+    "claim": "token 估计器换向能减少 50% 重算",
+    "measured": false,
+    "variable": "长度估计",
+    "verdict": "refuted",
+    "id": "estimator-flip-census-b6"
+  },
+  {
+    "agent": "k7",
+    "claim": "同一进程两个引擎共享 _CONTEXT 单例导致配置串味",
+    "measured": false,
+    "variable": "全局状态",
+    "verdict": "refuted",
+    "id": "context-singleton-cross-engine-k7"
+  },
+  {
+    "agent": "k8",
+    "claim": "发布版本快照应随 dashboard 自动递增",
+    "measured": false,
+    "variable": "版本归档",
+    "verdict": "refuted",
+    "id": "release-version-snapshot-k8"
+  }
+]

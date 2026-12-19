@@ -1,0 +1,132 @@
+{
+ "cycle": "104950",
+ "kind": "no_gate",
+ "branch": "bench-dev-improved-104950-agent1",
+ "base_sha": "ba6b888",
+ "base_sha_note": "Verified at start: refs/heads/prerelease == refs/remotes/origin/prerelease == ba6b888578e8c07c1387260099e708c592713fc5; admitted by cycle_guard's base_ref_refusal(). main stayed at 882232a.",
+ "approved_proposal": "gemm-linear-104950-tied-alias-conflict",
+ "decision": "rejected",
+ "passed": false,
+ "perf_index": 1.0,
+ "b8_tok_s": 79.2357,
+ "b8_basis": "unchanged; accepted v008 level = benchmarks/ledger/172002.json metrics.decode_b8.candidate.primary_tok_s 79.23574815981877 tok/s. No timing was measured this cycle, so the level is carried, not re-derived.",
+ "one_variable": "Whether load_model accepts two checkpoint names that target one parameter storage with different values. A tied alias may now only be re-filled with the value it already holds; everything else (shape rule, dtype policy, shard narrowing, numeric path) is untouched.",
+ "timed_path_untouched": true,
+ "timed_path_proof": [
+  "git diff ba6b888 --stat: loader.py +26/-3, tests/test_loader_tied_alias.py +87 new. The sampler, scheduler, attention, detokenizer, block_manager, model forward and the timed loop have empty diffs.",
+  "load_model runs once in ModelRunner.__init__ (model_runner.py:81), before any request is admitted and outside the timed loop; the added torch.equal runs only when two parameter NAMES share a data_ptr (one pair for Qwen3), once per load.",
+  "the gate was not invoked as a timing gate: no timing was burned, so perf_index is recorded 1.0 and b8_tok_s is the carried accepted level 79.23574815981877",
+  "the accuracy bar is untouched and re-measured: 12/12 exact, token_agreement 1.0000, invalid 0"
+ ],
+ "reason": "Qwen3ForCausalLM.__init__ aliases lm_head.weight.data onto model.embed_tokens.weight.data whenever config.tie_word_embeddings is true -- which is exactly the shipped Qwen3-0.6B config -- and the real safetensors ships BOTH 'lm_head.weight' and 'model.embed_tokens.weight' (311 keys, bf16 [151936,1024], bitwise equal). load_model then narrows and copy_s two distinct checkpoint tensors into one storage, so whichever key the file lists last silently wins for the logits projection AND the embedding table, and the other tensor is discarded at exit 0. Measured on pristine ba6b888: a checkpoint whose lm_head.weight is torch.full(7.0) loads with NO error, the 7.0 tensor never takes effect, and lm_head serves the embedding rows. Every token the engine then produces comes from a head the checkpoint did not ship, with no error, no warning and no signal in the response. It is the worst damage class in the release standard -- undetected, self-propagating (it corrupts every generation and any finetune warm-started from it) and unrecoverable from the artifact -- and unlike the loader holes of the last three rounds it is reachable at tp=1 on CPU with the shipped config, on the ordinary start-up path. The only reason it has never been seen is that this one artifact happens to ship the two tensors bitwise equal; any merged, quantized or reference-implementation re-save that writes them differently boots a silently wrong model.",
+ "defect_provenance": [
+  "mini_vllm/models/qwen3.py: Qwen3ForCausalLM.__init__ does self.lm_head.weight.data = self.model.embed_tokens.weight.data when tie_word_embeddings, before any checkpoint I/O",
+  "mini_vllm/utils/loader.py: phase 2 applies the plan by calling the loader for each checkpoint name in turn, with no record of which storage has already been filled, so the second copy_ overwrites the first into the shared storage",
+  "the safetensors key order decides the winner (alphabetically 'lm_head.weight' first, 'model.embed_tokens.weight' last), so the embedding table wins the logits projection as well as the embedding lookup",
+  "nothing in the loader, the model or the accuracy path compares the two tensors, and both keys are legitimately present, so there is no shape, dtype or missing-key signal to trip"
+ ],
+ "correctness_evidence": {
+  "bite": "Real checkpoint topology, measured: 311 keys, both 'lm_head.weight' and 'model.embed_tokens.weight' present, dtype bfloat16, shape [151936, 1024], torch.equal True with maxdiff 0.0, config.json tie_word_embeddings true. On pristine ba6b888, replacing lm_head.weight with torch.full_like(embed, 7.0) gives 'RESULT: loaded with NO error', 'embed==head(7.0)? False', 'embed==orig ckpt? True' -- the 7.0 tensor never takes effect. Patched, the same checkpoint raises ValueError naming both parameter names, the file, and the mismatch magnitude ('mismatch at the largest element: 7').",
+  "no_false_positive": "With the patch applied the real Qwen3-0.6B still loads in-process and generates [12095, 13, 576, 6722, 315, 15344, 374, 21718], tied True, head[0,:3] [-0.00927734375, 0.03369140625, -0.07470703125] identical to the checkpoint values. The new pin is red on the unpatched loader (fails at the pytest.raises, i.e. DID NOT RAISE) and green after (2 passed in 0.15s), covering both the refusal and the equal-pair acceptance. Full suite 877 -> 879 passed.",
+  "tests_added": "tests/test_loader_tied_alias.py (+87) -- builds a tied tiny Qwen3 checkpoint that carries both tied names (transformers drops the duplicate on save, the real artifact does not), asserts the disagreement is refused with both names and the magnitude, and asserts an equal tied pair still loads.",
+  "residual": "load_model is not transactional: the first tensor is already written when the ValueError fires at the second. That cannot serve a request because ModelRunner construction aborts, but there is no rollback. Aliasing patterns other than two names -> one data_ptr are not covered."
+ },
+ "test_suite": {
+  "command": "python -m pytest tests/ -q -p no:cacheprovider",
+  "result": "1 failed, 879 passed, 1 warning in 24.33s",
+  "passed": 879,
+  "failed": 1,
+  "errors": 0,
+  "skipped": 0,
+  "baseline": 877,
+  "delta": 2,
+  "flake_note": "The single failure is tests/test_models.py::test_llama_batched_generation_is_consistent, the known load/order-dependent flake that also fails on pristine ba6b888 at the same load and passes in isolation (1 passed, 0.26-2.10 s across runs). It is not attributable to this patch: the test constructs LLM(num_kvcache_blocks=64, ...) with an explicit pool and never enters the loader's aliased-pair branch with differing values. Loader-only suites: 21 passed on the patched tree; the new pin passes 2/2."
+ },
+ "proposals": [
+  {
+   "id": "runtime-threads-104950-cgroup-memory-headroom",
+   "lane": "runtime-threads",
+   "title": "Clamp available_memory_bytes() by the cgroup memory headroom (MemAvailable is host-wide)",
+   "verdict": "rejected",
+   "gist": "Strong and real, and the runner-up. available_memory_bytes() reads host-wide MemAvailable, so under systemd-run MemoryMax=1G it reported 45.73 GiB (45.7x the cgroup limit) and the KV budget was derived from memory the process cannot allocate; patched it reports 0.75 GiB, and on this unlimited host it is bit-identical to base. Rejected this round on damage class, not on merit: the failure mode is an OOM kill, which is loud, immediate and recoverable, whereas gl's defect silently serves a different model. Should be the next round's default candidate -- the patch is ready (+79/-5, platform.py + tests, red 1 failed/1 error -> green 2 passed)."
+  },
+  {
+   "id": "attn-kv-104950-kv-boundary-fail-closed",
+   "lane": "attn-kv",
+   "title": "KV block-table boundary: fail closed instead of compacting -1 away / viewing past the table",
+   "verdict": "rejected",
+   "gist": "Fourth round on the same finding, and this round finally settled reachability honestly AGAINST itself: an instrumented full suite on pristine ba6b888 (PYTHONPATH=/tmp pytest tests/ -p kvprobe) found 0 coverage violations from any engine producer -- all 6 hits came from the synthetic fixtures in tests/test_attention_kv.py -- after testing admission/allocate, the chunked-prefill boundary, decode may_append/_needs_new_block, preemption+recompute, finish/abort deallocate, prefix-cache reuse, prepare_block_tables tail padding, mirror-row rebuild and seq.block_table mutation. So the boundary hardening is real (base returns 64 tokens for [0,1]@200 and clamps -1 to block 0; patched refuses) but no live producer exists, and a fail-closed refusal with no producer is an invariant, not a fix. Keep it as the standing hardening candidate; it should land in a quiet round, not over a silent-wrong-model defect."
+  },
+  {
+   "id": "gemm-linear-104950-tied-alias-conflict",
+   "lane": "gemm-linear",
+   "title": "Refuse a tied-weight checkpoint whose lm_head and embed_tokens disagree",
+   "verdict": "approved",
+   "gist": "Silent wrong-model class, reachable at tp=1 on the ordinary path. Qwen3ForCausalLM.__init__ aliases lm_head.weight.data onto embed_tokens when tie_word_embeddings is true (the shipped config), and the real safetensors ships BOTH names, so load_model narrows and copy_ two distinct tensors into one storage and whichever key the file lists last silently wins for both the logits projection and the embedding table. Measured on pristine ba6b888: a checkpoint whose lm_head.weight is torch.full(7.0) loads with exit 0, the 7.0 tensor never takes effect, and lm_head serves the embedding rows -- every token after that is produced by a head that is not the one the checkpoint shipped, with no error, no warning and nothing in the response to detect it. Undetected + self-propagating (it corrupts every subsequent generation and any finetune warm-started from it) + unrecoverable (the artifact gives no signal), which is the worst class in the release standard. The one local artifact is benign only by luck: both tensors are bitwise equal, so today the bug is invisible."
+  },
+  {
+   "id": "prefill-sched-104950-decode-owed-alternation",
+   "lane": "prefill-sched",
+   "title": "Bound decode starvation: charge prefill-only steps and force the owed decode step (liveness, not throughput)",
+   "verdict": "rejected",
+   "gist": "Now properly measured (resident + 900-token prompt: base 40 prefill-only steps with the resident frozen at 0 tokens, patched 20/20 and the resident +20 tokens; arrival storm zero-run 9 -> 1; 13 -> 1 on a long head), with its cost stated (prefill 640 -> 320 tokens/40 steps) and its gate path proven byte-identical. A real liveness contract violation, but the damage is a latency the client can observe and time out on, not a wrong answer, so it ranks below a silent wrong model."
+  },
+  {
+   "id": "decode-sampling-104950-topk-count",
+   "lane": "decode-sampling",
+   "title": "top_k is a value cut-off, not an id count: keep exactly k ids with a lowest-id tie-break",
+   "verdict": "rejected",
+   "gist": "Excellent negative-with-a-bound: on the real fp32 Qwen3-0.6B, 217 decode rows over the gate prompts plus 4 text prompts, top_k=1/2/5/50 tied-at-the-k-th-value rows were 0/0/0/0 and top_k=1 kept >1 id in 0/217 rows. Exact bit-equal duplicates do exist (361/361 rows, first duplicate at rank min 124, median 2863, 37/361 only at k=1000), so the defect is real but tail-only and unreachable on the measured hot path, and temperature=0 returns argmax before top_k runs at all. The count-contract patch is ready if a future sampler change makes top_k>0 hot; this round it is unreachable, and it must not be landed as a perf item."
+  },
+  {
+   "id": "memory-capacity-104950-silent-max-model-len-clamp",
+   "lane": "memory-capacity",
+   "title": "Warn when Config clamps max_model_len to max_position_embeddings, naming requested and effective values",
+   "verdict": "rejected",
+   "gist": "True and measured (Config(tiny, max_model_len=40960) silently becomes 256 with 0 warnings, and the refusal then names 256 so the user's 40960 never appears), but its damage is that the operator debugs the wrong number; the engine still sizes consistently against the effective value. Observability, not correctness."
+  },
+  {
+   "id": "api-server-104950-detokenize-vocab-bound",
+   "lane": "api-server",
+   "title": "Bound /v1/detokenize token ids by vocab_size and align its error contract with /v1/completions",
+   "verdict": "rejected",
+   "gist": "Re-measured cleanly on real uvicorn (base: [-1] -> 500 server_error + 2 tracebacks, [1e9] -> 200 '', [0,128] -> 200 '' with the id dropped; patched: all three -> 400 invalid_request_error naming the range, 0 tracebacks, /v1/completions byte-identical). A real error-contract defect on a utility route: wrong status code, wrong text, a traceback per bad request. Behind the loader and capacity items."
+  },
+  {
+   "id": "verification-104950-ledger-provenance-loss",
+   "lane": "verification",
+   "title": "Fail the release ledger when a row blanks the accuracy provenance its own gate artifact recorded",
+   "verdict": "rejected",
+   "gist": "Much stronger than the previous round's version: it audited all 146 rows and found 46 provenance contradictions, including the accepted release head 172002 whose ledger carries accuracy.passed=true with model_sha256 and golden_sha256 null while its own gates/172002/comparison.json holds f47f7117... and 654aaf2a...; 36 rows claim accuracy and 0 pin a model or golden hash. It also cleared the perf side honestly (perf_index recomputes bit-exactly on all 29 gated rows). No past decision flips -- the gates wrote the hashes, only the ledger's copy is blank -- so its impact is the ability to refuse a FUTURE unmeasured acceptance. That is real, but it is a second-order integrity guard behind a first-order silent wrong model; next-round candidate."
+  }
+ ],
+ "deferred_findings": [
+  "runtime-threads: cgroup-blind available_memory_bytes -- 45.73 GiB reported under MemoryMax=1G (45.7x over); patch /tmp/rt-104950/runtime-threads.patch (+79/-5, platform.py + new tests/test_platform_cgroup.py). Next default candidate.",
+  "verification: ledger provenance loss -- 46 contradictions across 146 rows, 36 rows claim accuracy and 0 pin a model/golden hash, accepted head 172002 has null hashes vs its own comparison.json; validator /tmp/vf-104950/verification.patch (+376, 3 files), red 46 contradictions -> green 0.",
+  "prefill-sched: decode starvation now fully measured (40 prefill-only steps / resident frozen vs 20/20 patched, storm 9 -> 1); patch /tmp/pfs-104950/prefill-sched.patch (+143/-2), gate plan byte-identical.",
+  "attn-kv: KV boundary fails open but has NO live producer (instrumented suite: 0 violations from engine code); hardening patch /tmp/ak-104950/attn-kv.patch (+165/-18), 9 failed -> 15 passed. Standing hardening candidate.",
+  "memory-capacity: silent max_model_len clamp to max_position_embeddings (40960 -> 256, 0 warnings) makes every refusal name a value the user never chose; patch /tmp/mc-104950/patch.diff (+20/-1 + test).",
+  "api-server: /v1/detokenize out-of-vocabulary ids -> 500 + traceback; patch /tmp/as-104950/api-server.patch (+52/-0), 400 contract matching /v1/completions.",
+  "decode-sampling: top_k is a value threshold, not a count, but ties sit at rank >= 124 (median 2863) with 0/217 rows tied at k<=50, so it is unreachable on the hot path; count-contract patch /tmp/ds-104950/decode-sampling.patch (+54/-2).",
+  "gemm-linear: loader now refuses a disagreeing tied alias; the remaining loader assumption is that any two names sharing a data_ptr are the ONLY aliasing pattern (packed qkv_proj aliases are handled by the shard views, not by this check) -- worth one adversarial pass next round."
+ ],
+ "main_touched": false,
+ "notes": "no_gate cycle: silent-wrong-model class only, no timing burned. Gate artifacts here: no_gate.json, pytest.json, accuracy.json.",
+ "changed_files": [
+  "mini_vllm/utils/loader.py",
+  "tests/test_loader_tied_alias.py",
+  "benchmarks/results/gates/104950/no_gate.json",
+  "benchmarks/results/gates/104950/pytest.json",
+  "benchmarks/results/gates/104950/accuracy.json",
+  "benchmarks/ledger/104950.json",
+  "benchmarks/results/GATE_REGISTRY.md",
+  "benchmarks/results/gate_registry.json",
+  "benchmarks/results/PERF_TREND.md",
+  "benchmarks/results/figs/perf_trend.svg",
+  "benchmarks/results/dashboard/dashboard.json",
+  "benchmarks/results/dashboard/index.html",
+  "benchmarks/results/dashboard/ledger-index.json",
+  "benchmarks/results/dashboard/live.html",
+  "benchmarks/results/dashboard/live-cycles-data.js"
+ ]
+}

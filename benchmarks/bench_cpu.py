@@ -40,7 +40,11 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 if str(REPO_ROOT) not in sys.path:  # allow `python benchmarks/bench_cpu.py`
     sys.path.insert(0, str(REPO_ROOT))
 
-DEFAULT_MODEL = os.environ.get("MINI_VLLM_BENCH_MODEL", "/data/home/lucasbai/models/Qwen3-0.6B")
+#: Documented in BENCHMARK.md 10: the model comes from --model or from
+#: MINI_VLLM_BENCH_MODEL.  The fallback stays empty so that an unset knob fails here
+#: the way run_gate.py, check_accuracy.py and bench_gate.py already fail, instead of
+#: silently reading one developer's checkout of the weights.
+DEFAULT_MODEL = os.environ.get("MINI_VLLM_BENCH_MODEL", "")
 RESULTS_DIR = REPO_ROOT / "benchmarks" / "results"
 
 #: Fixed column order of ``summary.csv`` — the reported contract in BENCHMARK.md §9.
@@ -459,7 +463,14 @@ def summarize(
     tpots = [r.tpot_ms() for r in requests if r.tpot_ms() is not None]
     prompt_tokens = sum(r.prompt_len for r in result.requests)
     out_tokens = sum(r.out_tokens for r in requests)
-    wall = result.wall_s or 0.0
+    # Round the wall *once*, then derive every rate column from that printed value.
+    # ``wall_s`` reaches the table at 3 dp, so dividing the raw clock by it publishes a
+    # row whose own identity (``out_tok_s == n_requests*output_len/wall_s``, the one A319
+    # recomputes and A185 re-derives per cell) does not close -- the residual is up to
+    # half a printed unit, which is past the tolerance those arms use.  A
+    # single-repetition point reaches ``median_row``'s early return, so it gets no second
+    # chance to recompute: the writer has to be consistent at the source.
+    wall = _round(result.wall_s or 0.0, 3)
     return {
         "scenario": scenario,
         "tier": tier,
@@ -574,7 +585,10 @@ class Ctx:
     num_kvcache_blocks: int = 128
     max_num_seqs: int = 32
     max_num_batched_tokens: int = 4096
-    enable_prefix_caching: bool = True
+    #: Off by default: the engine is built once per scenario and reused for every
+    #: rep, so a cached prefix makes rep N+1 a different experiment than rep N
+    #: (BENCHMARK.md §3.2). S6 opts in explicitly; --enable-prefix-cache does too.
+    enable_prefix_caching: bool = False
     quiet: bool = False
     dtype_override: str | None = None
 
@@ -617,6 +631,12 @@ LABEL_COLUMNS = frozenset(
 )
 
 
+#: Throughput columns are ratios (tokens / wall); ``median_row`` recomputes them from the
+#: median wall instead of averaging them, because the mean of ratios is not the ratio of
+#: the means and the published table must satisfy its own identity (BENCHMARK.md §6.2).
+RATE_COLUMNS = ("out_tok_s", "total_tok_s", "req_s")
+
+
 def median_row(rows: list[dict]) -> dict:
     """Median across repetitions, per measured column; labels come from row 0."""
     if len(rows) == 1:
@@ -627,7 +647,20 @@ def median_row(rows: list[dict]) -> dict:
             continue
         values = sorted(r[key] for r in rows if isinstance(r.get(key), (int, float)))
         if values:
-            out[key] = round(float(values[len(values) // 2]), 3)
+            mid = len(values) // 2
+            if len(values) % 2:
+                point = float(values[mid])
+            else:
+                point = 0.5 * (float(values[mid - 1]) + float(values[mid]))
+            out[key] = round(point, 3)
+    wall = out.get("wall_s")
+    n_requests = out.get("n_requests")
+    if isinstance(wall, (int, float)) and wall and isinstance(n_requests, int):
+        out_tokens = n_requests * out.get("output_len", 0)
+        prompt_tokens = n_requests * out.get("prompt_len", 0)
+        out["out_tok_s"] = round(out_tokens / wall, 3)
+        out["total_tok_s"] = round((prompt_tokens + out_tokens) / wall, 3)
+        out["req_s"] = round(n_requests / wall, 3)
     return out
 
 
@@ -655,6 +688,11 @@ def _point(
     params = ctx.params(output_len)
     rows: list[dict] = []
     for rep in range(reps):
+        # ``stats()['preemptions']`` is a lifetime counter on the engine
+        # (scheduler.py increments it, nothing resets it), so a rep after the
+        # first would otherwise inherit the previous rep's preemptions and every
+        # raw row would claim work that happened outside its own window.
+        preemptions_before = engine.stats().get("preemptions", 0)
         sampler = ProcSampler().start()
         result = drive(engine, prompts, params)
         sampler.stop()
@@ -673,7 +711,7 @@ def _point(
             output_len=output_len,
             sampler=sampler,
             kv_usage_peak=kv_peak,
-            preemptions=stats.get("preemptions", 0),
+            preemptions=stats.get("preemptions", 0) - preemptions_before,
         )
         rows.append(row)
         write_raw(ctx.raw_dir / f"{_slug(row, rep)}.jsonl", [dict(row, reps=reps)], result)
@@ -869,7 +907,13 @@ def scenario_batch(ctx: Ctx) -> list[dict]:
 
 
 def scenario_prompt_len(ctx: Ctx) -> list[dict]:
-    """S3: TTFT growth with prompt length (prefill throughput)."""
+    """S3: TTFT growth with prompt length (prefill throughput).
+
+    The sweep tops out at 2048 prompt tokens and the engine below pins
+    ``max_model_len=2304``; the engine rejects a prompt of ``>= max_model_len``
+    tokens, so lowering ``--max-model-len`` under 2049 makes this scenario fail
+    loudly instead of silently truncating the prompt.
+    """
     tokenizer = _tokenizer(ctx)
     lengths = (128,) if ctx.tier == "smoke" else (128, 512, 2048)
     engine = ctx.engine(max_model_len=2304)
@@ -975,7 +1019,11 @@ def scenario_prefix_cache(ctx: Ctx) -> list[dict]:
 
 
 def scenario_chunk_budget(ctx: Ctx) -> list[dict]:
-    """S7: chunked-prefill budget vs TTFT on a long-prompt batch."""
+    """S7: chunked-prefill budget vs TTFT on a long-prompt batch.
+
+    Uses 2048-token prompts, so it needs the engine's ``max_model_len`` (2304 by
+    default) to stay above 2049 -- see ``scenario_prompt_len``.
+    """
     tokenizer = _tokenizer(ctx)
     rows: list[dict] = []
     for budget in (512, 2048, 8192):
@@ -1048,6 +1096,7 @@ def scenario_api(ctx: Ctx, port: int = 8137) -> list[dict]:
         "--num-kvcache-blocks", str(ctx.num_kvcache_blocks),
         "--max-num-seqs", str(ctx.max_num_seqs),
         "--max-num-batched-tokens", str(ctx.max_num_batched_tokens),
+        *([] if ctx.enable_prefix_caching else ["--no-prefix-caching"]),
         "--host", "127.0.0.1",
         "--port", str(port),
     ]
@@ -1197,6 +1246,7 @@ def build_ctx(args) -> Ctx:
         num_kvcache_blocks=args.num_kvcache_blocks,
         max_num_seqs=args.max_num_seqs,
         max_num_batched_tokens=args.max_num_batched_tokens,
+        enable_prefix_caching=getattr(args, "enable_prefix_cache", False),
         quiet=args.quiet,
     )
     ctx.env = capture_env(
@@ -1226,9 +1276,20 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--dtype", default="float32")
     parser.add_argument("--device", default="cpu")
     parser.add_argument("--reps", type=int, default=2, help="repetitions per point (median reported)")
+    parser.add_argument(
+        "--enable-prefix-cache",
+        action="store_true",
+        help="opt in to prefix caching; off by default so repetitions are independent samples",
+    )
     parser.add_argument("--threads", type=int, default=0, help="torch intra-op threads (0 = default)")
     parser.add_argument("--out", default=None, help=f"output dir (default {RESULTS_DIR})")
-    parser.add_argument("--max-model-len", type=int, default=2304)
+    parser.add_argument(
+        "--max-model-len",
+        type=int,
+        default=2304,
+        help="engine limit; the S3/S7 sweeps use prompts up to 2048 tokens, so "
+        "values below 2049 make those scenarios fail at add_request",
+    )
     parser.add_argument("--kvcache-block-size", type=int, default=32)
     parser.add_argument("--num-kvcache-blocks", type=int, default=128)
     parser.add_argument("--max-num-seqs", type=int, default=32)
@@ -1241,6 +1302,8 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument("--quiet", action="store_true")
     args = parser.parse_args(argv)
+    if not args.model:
+        raise SystemExit("--model or MINI_VLLM_BENCH_MODEL is required")
 
     import torch
 

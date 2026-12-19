@@ -1,0 +1,17 @@
+{
+ "passed": 991,
+ "failed": 0,
+ "errors": 0,
+ "skipped": 0,
+ "baseline": 989,
+ "raw": "991 passed, 1 warning in 34.25s",
+ "command": "python -m pytest tests/ -q -p no:cacheprovider",
+ "new_tests": [],
+ "note": "989 on base 598247a -> 991. The change moves tests rather than adding them: it deletes tests/test_detokenizer_floor_growth.py (5 instances pinning the deleted _floor_prefix/_floor_len memoisation mechanism and reading its attributes) and rewrites tests/test_detokenizer_min_tokens_stop_string.py (9 instances dropped or inverted, 13 added, 18 passing in total). Red-first, measured on this tree: with mini_vllm/utils/detokenizer.py checked back out to 598247a and the new tests left in place, 9 failed / 9 passed in 0.35 s -- the failures are exactly the leaked-stop cases (test_returned_text_never_contains_the_stop_sequence[2],[3], test_stop_completed_by_the_min_tokens_th_token_is_honoured[3], test_streaming_never_emits_part_of_a_delayed_stop, test_engine_never_returns_the_stop_string_with_min_tokens and four siblings). With the fix: 18 passed, full suite 991 passed.",
+ "deleted_tests": {
+  "file": "tests/test_detokenizer_floor_growth.py",
+  "instances": 5,
+  "why": "every instance either reads the deleted _floor_prefix/_floor_len attributes (AttributeError) or asserts that a stop inside the window must not fire, i.e. it pins the defect; the invariant it protected (memoisation invisibility) disappears with the mechanism it memoised."
+ },
+ "environment_note": "one unapproved working-tree change (mini_vllm/utils/loader.py, a quantised-checkpoint dtype guard) was found in the tree mid-cycle; it was stashed before this run so the counts below belong to the approved variable alone. Stash: 'unapproved leftover: loader.py quantised-dtype guard (found in tree 044045)'."
+}

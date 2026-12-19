@@ -1,0 +1,155 @@
+{
+ "cycle": "234625",
+ "run_id": 234625,
+ "agent": "agent1",
+ "kind": "no_gate",
+ "decision": "rejected",
+ "t0": "2026-12-02T23:46:25+08:00",
+ "branch": "bench-dev-improved-234625-agent1",
+ "base_sha": "ea845bdd3e24708cba54a679fbee6b437821b8af",
+ "candidate_sha": "ea845bdd3e24708cba54a679fbee6b437821b8af",
+ "approved_proposal": null,
+ "reason": "No construction: none of the eight lane proposals cleared the bar, and the bar itself is the finding. Four lanes (a attention/scheduler host path, b KV metadata, c linear/elementwise, d allocation) each returned a quantified ceiling below the harness's own noise floor -- a 1.3% decode-step saving at the very best, versus a gate that needs perf_index >= 1.03 and whose null CV is 1.73% -- so building any of them would have produced a noise verdict at the cost of a 6-minute solo gate run. Two lanes (e, g) proposed the /v1/detokenize vocabulary guard, which is not new work: benchmarks/ledger/114408.json already records that exact fix implemented, pinned red-first and REJECTED at perf_index 1.00724 with the gate as the only failure reason. One lane (f) measured the gate's own acceptance statistics and one (h) audited the release text, and between them they explain why the archive is stuck: the 1.03 bar is a ~1-in-65 to 1-in-100 false-accept threshold that nevertheless needs a TRUE effect of +2.6..+2.8% to clear with even 50% probability, and docs/RELEASE_STANDARD.md contains no no_gate / evidence-only exception clause at all. Building a twelfth correctness fix that can never be merged, on top of 164 orphan branches that already carry unmerged code, was judged worse for the project than recording the measurement. No code was changed, no gate was run, and no threshold, golden file or 评测口径 was touched.",
+ "timed_path_untouched": true,
+ "timed_path_proof": "No file was modified in this round: git diff --stat against base ea845bd is empty on the cycle branch, and the only files written are the artifacts under benchmarks/results/gates/234625/ and the ledger/registry outputs of the publish step. Nothing that bench_gate.py imports changed.",
+ "main_touched": false,
+ "changed_files": [],
+ "candidate_changed_files": [],
+ "proposals": {
+  "a234625": {
+   "lane": "scheduler / batching",
+   "verdict": "ABSTAIN",
+   "finding": "Decode host-side work is already the only thing a scheduling change could touch and is bounded at ~1-2% of the step; both structures that were rebuilt per layer are already memoised per step (attention.py:237-254). Clearing the ENTIRE schedule+prepare+postprocess budget would not produce the 9.3% decode_b8 needs."
+  },
+  "b234625": {
+   "lane": "attention / KV cache",
+   "verdict": "ABSTAIN",
+   "finding": "Real hoistable waste exists but its ceiling is 0.3-1.3% of a decode step: block_tables int32->int64 cast+clamp at attention.py:325 and the ragged mask build at attention.py:337 are redone once per layer (28x per step), and _cache_view's contiguity scan at attention.py:194-196 is re-walked per layer. Bit-exact, but perf_index impact ~1.003-1.006, far inside the 1.73% null CV. Lane's own words: bank it as a bundled freebie, never as its own cycle."
+  },
+  "c234625": {
+   "lane": "linear / elementwise",
+   "verdict": "ABSTAIN",
+   "finding": "Launch/elementwise axis is arithmetically capped: elementwise dispatch is ~7.7 ms of a ~1085 ms round (~0.7%) so even eliminating ALL of it cannot reach 3%. Traffic axis is already clean (panel weights are views, no per-call output allocation, fp32 path skips dtype round-trips, KV read zero-copy). One unverified lead: SDPA receives non-contiguous k/v.transpose(1,2) at attention.py:330-331; whether CPU SDPA copies them is a layout question that needs a dedicated cycle."
+  },
+  "d234625": {
+   "lane": "memory allocation",
+   "verdict": "ABSTAIN",
+   "finding": "Steady-state decode allocates ~10 small host tensors per step, measured at 33.5 us/step = ~0.03% of a ~110 ms step; the one large buffer (logits [B,151936]) costs 1.8 us because glibc reuses the block. Hard ceiling 0.03-0.05%."
+  },
+  "e234625": {
+   "lane": "tokenizer / sampling",
+   "verdict": "PROPOSE (rejected by TL)",
+   "finding": "/v1/detokenize at api_server.py:377-379 is a bare passthrough; -1 and 2**70 raise OverflowError which is not ValueError so it escapes to the 500 catch-all, and ids >= the tokenizer-narrowed bound [151669,151936) silently decode to ''. Fix is ~10 lines reusing _model_vocab_size/_first_invalid_token_id. TL rejected it because ledger 114408 already records this identical fix gated and rejected at 1.00724."
+  },
+  "f234625": {
+   "lane": "benchmark methodology",
+   "verdict": "ABSTAIN",
+   "finding": "From 43 archived 4-round comparisons (172 per-round values, 6 clean A/A runs): P(median4 >= 1.03 | true effect = 0) = 0.97% (round resampling) to 1.55% (run resampling); the same pool needs a true +2.6..+2.8% (index 1.026-1.028) to clear 1.03 with 50% probability and +4.7..+6.4% for 90%; the median rule also diverges from RELEASE_STANDARD.md:217, which demands every round > 1.0 -- 26 of 43 archived rounds pass median>1.0 while only 12 have all four rounds > 1.0, and 10 of those 26 have round 1 and round 4 on opposite sides of 1.0."
+  },
+  "g234625": {
+   "lane": "correctness / tests",
+   "verdict": "PROPOSE (rejected by TL)",
+   "finding": "Independently reproduced the detokenize defect on the toy tokenizer (decode([-1]) and decode([2**70]) raise OverflowError; decode([128]) and decode([10**6]) return '' with 200) and showed no existing test asserts the 200-empty behaviour. Also refuted two carried items: the chat tool_calls item needs a protocol.py schema change plus the api_server.py:143 dict (two files, and it changes rendered prompts; there is no _message_dict function in the tree), and the /metrics abort-path item does not match the tree at all -- /metrics calls engine.stats() per request and the string 'abort' does not occur anywhere in api_server.py."
+  },
+  "h234625": {
+   "lane": "release engineering",
+   "verdict": "ABSTAIN",
+   "finding": "No policy-compliant path exists. No script enumerates or merges cycle branches; prelease_publish.py actively refuses to push from a cycle branch (:484-501). grep for no_gate|evidence-only|waiver in docs/RELEASE_STANDARD.md returns ZERO hits while :4, :117 and :224 state the opposite. The five reported precedents (59f16db, a34b514, 4125a78, 1dca331, e428773) are genuine 2-parent merge commits whose own ledger rows say kind=no_gate, decision=rejected, perf_index=1.0 -- i.e. they are precedents of BEHAVIOUR that contradict the text, not of policy."
+  }
+ },
+ "search_findings": {
+  "perf_program_exhausted": "Four independent lanes put the best remaining measurable decode saving at 0.03% / 0.3-1.3% / 0.7% / ~1-2% of a step, against a bar that needs ~9.3% on decode_b8 (or a prefill ratio >= 1.0927).",
+  "gate_is_underpowered": "P(false accept at zero true effect) 0.97-1.55%; true effect needed for 50% power = 1.026-1.028, for 90% power = 1.047-1.064 (lane f, computed from the archive, not from theory).",
+  "no_exception_clause": "The release standard contains no correctness-only / evidence-only merge path; the five historical no_gate merges are undocumented departures from its text (lane h).",
+  "two_carried_items_refuted": "e233002 (async /metrics abort path) does not exist in the tree; h233002 (chat tool fields) is a two-file schema change that cannot be this cycle's single variable (lane g).",
+  "duplicate_of_archive": "The only two PROPOSEs (detokenize guard) re-derive benchmarks/ledger/114408.json, which already records that fix implemented, pinned and rejected at perf_index 1.00724."
+ },
+ "orphan_inventory": {
+  "note": "Measured this round with git, on the cycle branch base, because the round produced no code: this is the accumulated cost of the G3 collision.",
+  "cycle_branches_total": 300,
+  "cycle_branches_not_ancestor_of_prerelease": 169,
+  "orphan_branches_carrying_non_artifact_code": 164,
+  "changed_code_and_test_files_across_orphans": 405,
+  "most_recent_with_code": [
+   {
+    "branch": "bench-dev-improved-232002-agent1",
+    "head": "61cd63b",
+    "subject": "bench: publish artifacts for 232002",
+    "files": "mini_vllm/server/api_server.py tests/test_api_server_model_identity.py"
+   },
+   {
+    "branch": "bench-dev-improved-233002-agent1",
+    "head": "6fb3693",
+    "subject": "fix(loader): refuse a shard window that belongs to another rank",
+    "files": "mini_vllm/utils/loader.py tests/test_loader_tp_span.py"
+   },
+   {
+    "branch": "bench-dev-improved-231304-agent1",
+    "head": "4e0eafe",
+    "subject": "cycle 231304: gem-231304 weight-arena gate artifacts",
+    "files": "mini_vllm/engine/model_runner.py mini_vllm/utils/loader.py"
+   },
+   {
+    "branch": "bench-dev-improved-233337-agent1",
+    "head": "8a39eb7",
+    "subject": "cycle 233337: mem-233337 gate artifacts",
+    "files": "mini_vllm/config.py mini_vllm/engine/model_runner.py mini_vllm/platform.py"
+   },
+   {
+    "branch": "bench-dev-improved-234419-agent1",
+    "head": "5e783cf",
+    "subject": "cycle 234419: api-234419 gate artifacts",
+    "files": "mini_vllm/server/api_server.py tests/test_api_build_info.py"
+   },
+   {
+    "branch": "bench-dev-improved-235932-agent1",
+    "head": "75da06b",
+    "subject": "cycle 235932: api-235932 gate artifacts",
+    "files": "mini_vllm/engine/async_engine.py mini_vllm/server/api_server.py tests/test_api_health_stall.py"
+   },
+   {
+    "branch": "bench-dev-improved-224237-agent1",
+    "head": "81b53a2",
+    "subject": "bench: record cycle 224237",
+    "files": "mini_vllm/utils/detokenizer.py tests/test_detokenizer_stop_string_straddle_floor.py"
+   },
+   {
+    "branch": "bench-dev-improved-225002-agent1",
+    "head": "de05034",
+    "subject": "bench: publish artifacts for 225002",
+    "files": "scripts/run_gate.py tests/test_gate_judged_sample_count.py"
+   },
+   {
+    "branch": "bench-dev-improved-230001-agent1",
+    "head": "0dce6d0",
+    "subject": "bench: publish artifacts for 230001",
+    "files": "scripts/run_gate.py tests/test_gate_judged_sample_floor.py"
+   }
+  ]
+ },
+ "rule7": {
+  "t0": "2026-12-02T23:46:25+08:00",
+  "deadline": "2026-12-02T23:52:25+08:00",
+  "construction_commit": null,
+  "outcome": "no construction was started, so no rule-7 overrun was possible; the round closed on evidence rather than on a timed build"
+ },
+ "test_suite": {
+  "passed": 1291,
+  "baseline": 1291,
+  "new_tests": [],
+  "raw": "1291 passed, 1 warning in 45.50s",
+  "note": "Suite run on the unmodified cycle branch base ea845bd; no test was added because no code changed."
+ },
+ "accuracy": {
+  "passed": false,
+  "exact": null,
+  "total": 12,
+  "note": "not run: there is no candidate to certify"
+ },
+ "gate": {
+  "ran": false,
+  "perf_index": 1.0,
+  "note": "not run: nothing to measure, and a solo gate run would have consumed ~6 minutes to report noise"
+ },
+ "perf_index": 1.0
+}

@@ -1,0 +1,83 @@
+{
+ "cycle": "220218",
+ "kind": "no_gate",
+ "branch": "bench-dev-improved-220218-agent1",
+ "base_sha": "61813d7bea37d797c20dce7c67abc5d2c266c50b",
+ "candidate_sha": "ff3ac02",
+ "approved_proposal": "rel-220218",
+ "tl_approval": "APPROVED:rel-220218",
+ "tl_verdict": ".orchestrator/tl/220218.json",
+ "proposals_received": 8,
+ "proposals_expected": 8,
+ "decision": "rejected",
+ "passed": false,
+ "perf_index": 1.0,
+ "b8_tok_s": 79.23574815981877,
+ "b8_basis": "unchanged; accepted v008 level = benchmarks/ledger/172002.json metrics.decode_b8.candidate.primary_tok_s 79.23574815981877. No timing was run: the change moves an append-only check to the top of scripts/prelease_publish.py, a release CLI that neither mini_vllm/ nor benchmarks/bench_gate.py nor scripts/run_gate.py imports, so a 4-round ABBA would measure host noise and the honest reading is the sentinel 1.0.",
+ "one_variable": "Where prelease_publish.py refuses when the ledger is not append-only. Before: ledger_history_violations() was called at step 5 (:503), after version_snapshot had minted an immutable vNNN (:455), after gate_registry.write_registry() (:469), after make_trend.py (:481) and after the three dashboard writers (:496-500), and after the --commit/--push block (:541-551). After: the check runs first, before version_snapshot and before every other writer, and returns 1. 18 inserted / 13 deleted lines in one file; same operator-facing text, same exit code 1.",
+ "timed_path_untouched": true,
+ "timed_path_proof": [
+  "git diff --stat 61813d7 -- mini_vllm/ benchmarks/bench_gate.py scripts/run_gate.py benchmarks/check_accuracy.py is empty (0 lines): the change is scripts/prelease_publish.py plus one new test file.",
+  "Neither file is on the timed path: prelease_publish.py is an operator CLI run once, after a gate directory already exists; nothing under mini_vllm/ imports it and it imports no engine module.",
+  "ledger_history_violations() is a pure read of the ledger directory plus `git status`/`git diff` over tracked ledger files (scripts/prelease_publish.py:117); calling it earlier cannot itself write, freeze or republish anything.",
+  "The check is a no-op on a clean ledger - all 184 rows are unmodified today, so the hoisted call returns an empty list and the rest of main() is byte-for-byte the same execution as before."
+ ],
+ "reason": "rejected on the performance bar: perf_index=1.0 (sentinel, timed path untouched) < 1.03 by construction. The change closes the last post-publication refusal in the release tool: a run whose ledger row was rewritten republished the registry, trend, figures and ALL dashboards - and with --commit created a publish commit - before exiting 1 saying it refused to publish, and it additionally minted a version snapshot from the poisoned chain. Kept on the branch, not merged.",
+ "defect_provenance": "measured-now on 61813d7 in a scratch clone, process-level with `--run-id 215201`: with one tracked ledger row rewritten the unpatched tool exited 1 but had already rewritten 9 tracked artifacts, with registry md5 826d50ff -> bfbb3b61 (gate_registry.json) and fa1294de -> 7feb395e (GATE_REGISTRY.md), and with --commit it moved HEAD 61813d7 -> 699e3bd, committing the poisoned row and the registry that names it. The patched tool exits 1 with both registry md5s unchanged, HEAD unchanged, and only the injected ledger edit left dirty.",
+ "correctness_evidence": {
+  "red_first": "the new tests/test_prelease_publish_order.py holds 4 tests: on the pristine 61813d7 script 2 failed / 2 passed; on this tree 4 passed. The two controls are a clean-ledger publish (must proceed) and the ordering assertion itself.",
+  "adjacent_suite": "88 passed on this tree across test_prelease_publish_order, test_prelease_check, test_gate_registry, test_version_snapshot_provenance and test_ledger_g4_structural; the lane's wider run was 132 passed / 0 failed where the unpatched base gives 2 failed / 130 passed.",
+  "composed_with_215201": "the 215201 defect-2 hoist (deb5a4b) is NOT in this base, so both refusals are still post-publication here. The lane built the composed variant too (this hoist rebased onto deb5a4b, +17/-13) and measured 34 passed on it; the two patches touch disjoint regions (step 0b registry veto vs step 0 ledger append-only), and this round keeps the one-variable rule by landing only the ledger-history hoist.",
+  "message_and_exit": "the two operator lines are preserved byte-for-byte from the old step-5 block (verified by diff of the refusal region) and the exit code stays 1."
+ },
+ "test_suite": {
+  "command": "python -m pytest tests/ -q -p no:cacheprovider",
+  "result": "993 passed, 1 warning",
+  "passed": 993,
+  "failed": 0,
+  "errors": 0,
+  "skipped": 0,
+  "green": true,
+  "detail": "benchmarks/results/gates/220218/pytest.json",
+  "new_tests": 4,
+  "new_test_file": "tests/test_prelease_publish_order.py"
+ },
+ "accuracy": {
+  "passed": true,
+  "exact": 12,
+  "total": 12,
+  "token_agreement": 1.0,
+  "invalid": 0,
+  "git_commit": "ff3ac02",
+  "artifact": "benchmarks/results/gates/220218/accuracy.json"
+ },
+ "changed_files": [
+  "scripts/prelease_publish.py",
+  "tests/test_prelease_publish_order.py"
+ ],
+ "main_touched": false,
+ "proposals": {
+  "approved": "rel-220218",
+  "rejected": [
+   "ver-220218",
+   "api-220218",
+   "smp-220218",
+   "mem-220218",
+   "pfs-220218",
+   "gem-220218",
+   "akv-220218"
+  ],
+  "late": []
+ },
+ "tl_rationale": "Three lanes filed adoptable defects (rel, ver, api/smp) and four filed decisive no_lever results (gem, akv, pfs, mem). Approved rel-220218 because its defect is the only one that is reachable WITHOUT anyone lying: any ordinary ledger correction - a typo fix, a re-record - makes the next publish mint a version from the poisoned chain, rewrite 9 tracked artifacts including the registry that names the violation, and commit all of it before exiting 1. The scratch e2e reproduced exactly that (HEAD 61813d7 -> 699e3bd). ver's A15 is the strongest runner-up and a genuinely new hole - the no_gate sentinel licence timed_path_untouched was only bool-checked, so a record could claim 1.0 while touching mini_vllm/ - but it needs a deliberate forgery to fire and is recorded for the next round. api/smp are consumer-visible wrong-status/silent-loss defects, both hardened and queued with settled bounds.",
+ "deferred_findings": [
+  "ver-220218 (carried, new hole, fully specified): a no_gate row's `timed_path_untouched: true` + perf_index 1.0 is only bool-type-checked at scripts/check_evidence.py:197, `base_sha` appears nowhere in the validator, the 50 executable `git diff ... is empty` proof strings are read by no code, and nothing ties `changed_files` to the paths the proof calls empty - so the sole licence to land code with no gate is unverified. Exploit proved: append a comment to mini_vllm/layers/sampler.py, file gates/236000/no_gate.json claiming untouched with a canonical four-path proof -> current verifier ERRORS 0 / RESULT PASS; patched 2 ERRORS / FAIL. Fix A15 (+65/-1, one rule id): anchor must resolve, cited proof is executed at the record's own commit over non-artifact paths, changed_files must not sit inside a path the record calls empty. Zero-red: 127 no_gate rows, 0 trip; 115/115 anchors resolve+ancestor, 50/50 citations genuinely empty. Report md5 e906c43460eec7c06fc9c07d7017bfaa before and after (0 errors, 16 warnings, PASS, 135 dirs); tests 123 passed both ways.",
+  "rel defect 2 (still live at this base, and now composed): last round's approval (deb5a4b on bench-dev-improved-215201-agent1) is NOT in prerelease because a perf_index=1.0 fix cannot merge as code, so the registry veto is still at :554, after --commit. The composed variant of this round's hoist onto deb5a4b is verified (+17/-13, 34 passed) and touches a disjoint region, so one future round can land the file's complete state.",
+  "api-220218 (hardened, queued): /v1/detokenize still decodes client ids unvalidated - ids 151669/151700/151935 -> 200 {\"text\":\"\"} (silent loss), -1 and 2**63 -> 500 server_error. Bound settled by measurement: len(tokenizer)=151669 with tokenizer.vocab_size=151643, config.vocab_size=151936 and 26 added ids 151643-151668; a config bound would accept 151700 which decodes to \"\", a tokenizer.vocab_size bound would reject 151644 that /v1/tokenize itself emits. Patch +42/-0, 6 failed/6 passed -> 12 passed, existing server suite 61/61 both sides, unreadable bound fails closed at 500 mirroring completions.",
+  "smp-220218 (hardened, queued): stop_token_ids are accepted unvalidated - [128]/[-1]/[1e9]/[3,1e6]/128-ids all give 200 with a body identical to an empty stop list, streaming included. Bound settled on config.vocab_size=151936 (== lm_head rows == exact argmax support) rather than len(tokenizer)=151669: no logit_bias/forced-token machinery exists (protocol.py:8 only ignores such fields), yet 267 ids 151669-151935 ARE emittable and decode to '', so a len() bound would wrongly reject them. Patch +62/-1, 12 failed/4 passed -> 16 passed, neighbours 113 -> 113, scheduler/model_runner/sampler/detokenizer hashes identical and the hot-path line scheduler.py:154 untouched.",
+  "gem-220218 (no_lever, measured-now, and it corrected the payload): exactly ONE traverse of the weight payload per decode step. The 1.503 GB brief number is the bf16 checkpoint; at the gate's fp32 the unique read set is 2.3842 GB per step (28 x (qkv+o+gate_up+down+norms) 1.7619 GB + tied head 0.6223 GB once). `_linear`'s weight.view().transpose() is a pure view (1-thread probe: 126 MB weight -> VmHWM +3 MB), b1 attention reads the paged cache zero-copy, b8 reads a zero-copy mirror slice, and all remaining allocations are activation/vocab-sized (2.0 MB/step b1, 16.0 MB/step b8 = 0.08%/0.7%). A second pass is arithmetically excluded: one pass alone already fills b1's 61.61 ms. perf_index 1.0000.",
+  "akv-220218 (no_lever, measured-now, and it retires the mirror theory): the KV mirror IS written during decode under --no-prefix-cache, but it is a READ accelerator, not a prefix-reuse copy - _naive_decode slices k_mirror[:batch,:max_len] instead of gathering the paged cache (attention.py:256-275), so 'written this step' is the precondition for reading it. Cost split at gate shapes: paged 0.96 vs paged+mirror 1.96 ms/step, i.e. the mirror is 48-49% (~2.6 ms of the 5.33 ms store) and the read it avoids is view 0.30 vs gather 2.49 ms/step, so skipping would be -0.95 store +2.19 read = net worse. b1 is structurally untouched. Ceiling even with a free mirror write: r_b8 1.0238, r_b1 1.0 -> perf_index 1.008. It also corrected the standing target: the 2.67/4.38 ms/step pair yields only 1.0283, so ~3.0/5.0 is needed.",
+  "pfs-220218 (no_lever, measured-now): the decode batch is already ideal - every b8 step is a full 8-sequence batch with waiting=0 and preemptions=0 - and the whole per-step Python/tensor lane is 0.139 ms of a 101.61 ms step (prepare_sample 0.0355, prepare_decode 0.0520, prepare_seeds 0.0019, prepare_bans 0.0047, schedule+postprocess 0.0165, per-layer tolist metadata 0.0288). Only 0.0355 ms is cacheable, giving perf_index 1.00035 (b8) / 1.00054 (b1); caching the entire lane gives 1.00137, ~86x short of the barrier. Step cost decomposes as 57.9 ms batch-independent fp32 weight streaming plus 5.49 ms/sequence lm_head GEMM.",
+  "mem-220218 (rider only, never a standalone round): no mem-lane defect stronger than the env parser. The mirror cliff (legal MB=279/256 -> 7 rows, MAXLEN=128) is already pinned as deliberate semantics by tests/test_kv_mirror_budget.py:1-27/:336, preemption is block-count only so 8 rows cannot force eviction (b8 uses 40/256 blocks), and the remaining silent class is the parser: '1_000'/' 800'/'+800' accepted and double the mirror to 587,202,560 B, -5 silently off, '-3' -> stride 1/16 rows, '8O0' -> anonymous invalid literal. Patch prepared (27F/66P -> 48P), perf_index 1.0."
+ ]
+}

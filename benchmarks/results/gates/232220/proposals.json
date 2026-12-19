@@ -1,0 +1,66 @@
+[
+  {
+    "agent": "agent1",
+    "claim": "mini_vllm/sampling_params.py（219 行）契约二十二条（只读探针：只构造 SamplingParams，56 个观测点，不跑采样）：（1）11 字段 slots=True dataclass，字段序 temperature/max_tokens/min_tokens/top_k/top_p/repetition_penalty/seed/ignore_eos/stop/stop_token_ids/skip_special_tokens；（2）默认 1.0/64/0/-1/1.0/1.0/None/False/[]/[]/True；stop 传 None 但构造后是 []；（3）未知关键字 TypeError: SamplingParams.__init__() got an unexpected keyword argument 'not_a_field'；实例无 __dict__；（4）SamplingParams()==SamplingParams() 为 True，与 top_p=0.5 比 False；两实例可变字段互不共享，a.stop is b.stop 为 False；（5）三个浮点字段先 math.isfinite：nan/inf/-inf 均 ValueError「must be finite, got nan/inf」，top_p=-inf 亦然；（6）非数值 temperature='1.0'/None 被重写为 ValueError: temperature must be a finite number, got '1.0'/None；（7）temperature=-0.1 得 >= 0；top_p=0.0 与 1.0000001 得 (0, 1]；top_p=1.0 与 1e-12 均通过；repetition_penalty=0.0 得 > 0；（8）计数型只认 int：top_k=2.0 得 must be an integer；top_k=True 同样被拒（bool 显式排除）；max_tokens=nan 得 must be an integer 而非 >= 1；（9）max_tokens=0 得 >= 1；min_tokens=-1 与 65 都得 [0, max_tokens]；min_tokens=64 通过；（10）top_k=0 被原地改写成 -1（对象字段可观测）；-1 通过；-2 得 -1/0 (disabled) or a positive integer；（11）top_k=2**31-1 通过；2**31 得 must be <= 2147483647 (the per-row sampler tensor is int32), got 2147483648；（12）seed=None/0/2**63-1 通过；-1 与 2**63 得 seed must be in [0, 9223372036854775807]；True 与 1.5 得 seed must be a non-negative integer；（13）check_seed_overflow(None,5)/（0,1）/（0,2）/（MAX,1）/（MAX-1,2）/（0,0）均通过；（MAX,2）得 seed + n - 1 must be <= 9223372036854775807；（14）stop=None 得 []；stop='END' 得 ['END']；stop='' 得 []；stop=['','ab'] 得 ['ab']；tuple ('a','b') 得 ['a','b']；（15）stop=7 得 stop must be a string or a list of strings, got int；stop=['a',7] 得 stop entries must be strings, got int；（16）4 条 stop 通过、5 条得 stop must contain at most 4 sequences, got 5；5 条空串通过且 stop==[]（先过滤后计数）；（17）max_stop_len：['ab','abcd'] 为 4、无 stop 为 0；外部列表追加后对象内不变且不是同一列表；（18）stop_token_ids=None 得 []；(1,2) 得 [1,2]；[True]/[1.9]/['7']/[None] 分别以 get True (bool)/1.9 (float)/'7' (str)/None (NoneType) 拒绝（全是 ValueError，不是 TypeError/OverflowError）；（19）[numpy.int64(7)] 通过并存成 Python int 7（numbers.Integral 放行后 int() 归一化）；标量 5 得 must be a list of integers, got int；（20）128 个 id 通过、129 个得 stop_token_ids must contain at most 128 ids, got 129；外部列表追加后对象内不变；（21）greedy：temperature=0.0 与 1e-5 为 True，1.1e-5/0.5/1.0 为 False；temperature=0 且 top_p=0 仍报 (0, 1]（greedy 不放松校验）；（22）常量 _MAX_SEED=2**63-1、_MAX_TOP_K=2**31-1、_MAX_STOP_SEQUENCES=4、_MAX_STOP_TOKEN_IDS=128。（23）本轮未改代码，纯文档记录。",
+    "measured": true,
+    "variable": "sampling_params 的四类守卫次序（非有限→范围→类型→上界）、top_k 归一化与 int32 上界、seed 跨字段检查、stop/stop_token_ids 的归一化与上限（文档记录，无 perf 变量）",
+    "verdict": "approved",
+    "id": "sampling-params-guard-ordering-bounds"
+  },
+  {
+    "agent": "w2",
+    "claim": "NaN temperature 应放行并当作 greedy 处理",
+    "measured": false,
+    "variable": "非有限值守卫",
+    "verdict": "refuted",
+    "id": "sampling-allow-nan-temperature-b1"
+  },
+  {
+    "agent": "w3",
+    "claim": "范围检查应在 isfinite 之前跑以省一次调用",
+    "measured": false,
+    "variable": "守卫次序",
+    "verdict": "refuted",
+    "id": "sampling-range-before-finite-b2"
+  },
+  {
+    "agent": "w4",
+    "claim": "top_k 应接受 float 并向下取整",
+    "measured": false,
+    "variable": "整数字段纪律",
+    "verdict": "refuted",
+    "id": "sampling-accept-float-top-k-b3"
+  },
+  {
+    "agent": "w5",
+    "claim": "top_k 的 int32 上界应移除以免拒绝合法请求",
+    "measured": false,
+    "variable": "上界来源",
+    "verdict": "refuted",
+    "id": "sampling-drop-top-k-int32-bound-b4"
+  },
+  {
+    "agent": "w6",
+    "claim": "stop 的 4 条上限应在过滤空串之前计数",
+    "measured": false,
+    "variable": "上限计数点",
+    "verdict": "refuted",
+    "id": "sampling-count-stop-before-filter-b5"
+  },
+  {
+    "agent": "k7",
+    "claim": "stop_token_ids 应继续用 int() 强转而不是校验",
+    "measured": false,
+    "variable": "类型纪律",
+    "verdict": "refuted",
+    "id": "sampling-coerce-stop-ids-k6"
+  },
+  {
+    "agent": "k8",
+    "claim": "seed+n-1 溢出检查应放进 __post_init__",
+    "measured": false,
+    "variable": "跨字段检查位置",
+    "verdict": "refuted",
+    "id": "sampling-seed-overflow-in-post-init-k7"
+  }
+]

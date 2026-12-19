@@ -1,0 +1,112 @@
+{
+  "schema_version": 1,
+  "kind": "no_gate",
+  "cycle": "115119",
+  "agent": "agent1",
+  "branch": "bench-dev-improved-115119-agent1",
+  "base_sha": "1f5bb4422a3b2ef9474ac33789334b5b9802036b",
+  "decision": "rejected",
+  "passed": false,
+  "reason": "whether the engine's own token totals are billed on the retirement path too -- `_finish` computes the terminal `UsageInfo` it hands the client, so it must move `prompt_tokens`/`generation_tokens` by the same amount -- or, like HEAD, bill only `_process`'s normal-completion branch and drop the usage it just computed, so every aborted request is counted in `requests` and in the client's `usage` while contributing 0 tokens to `stats()` and `GET /metrics` for the life of the process.",
+  "failure_reasons": [],
+  "tl_approval": "APPROVED:115119-c7",
+  "tl_signoff": "REJECTED",
+  "tl_approved": true,
+  "tl_proposal_id": "115119-c7",
+  "approved_proposal": "115119-c7",
+  "one_variable": "whether the engine's own token totals are billed on the retirement path too -- `_finish` computes the terminal `UsageInfo` it hands the client, so it must move `prompt_tokens`/`generation_tokens` by the same amount -- or, like HEAD, bill only `_process`'s normal-completion branch and drop the usage it just computed, so every aborted request is counted in `requests` and in the client's `usage` while contributing 0 tokens to `stats()` and `GET /metrics` for the life of the process.",
+  "proposals": {
+    "filed": [
+      "115119-c1",
+      "115119-c2",
+      "115119-c3",
+      "115119-c4",
+      "115119-c5",
+      "115119-c6",
+      "115119-c7",
+      "115119-c8"
+    ],
+    "approved": "115119-c7",
+    "record": "benchmarks/results/gates/115119/proposals_decision.json"
+  },
+  "rounds": 0,
+  "perf_index": 1.0,
+  "b8_tok_s": 78.7643590802359,
+  "b8_basis": "not re-measured. 78.7643590802359 is v011's decode_b8 candidate (row 033005); this cycle changed no engine kernel, no gate code and no golden case.",
+  "metrics": null,
+  "baseline": null,
+  "candidate": null,
+  "config": null,
+  "accuracy": {
+    "passed": null,
+    "exact": null,
+    "total": null,
+    "token_agreement": null,
+    "mode": null,
+    "git_commit": null,
+    "model_sha256": null,
+    "golden_sha256": null,
+    "invalid_token_ids": null
+  },
+  "model": {
+    "path": null,
+    "sha256": null
+  },
+  "timed_path_untouched": true,
+  "test_suite": {
+    "artifact": "benchmarks/results/gates/115119/pytest.json",
+    "passed": 106,
+    "failed": 0,
+    "suite": [
+      "tests/test_async_usage_totals_on_abort.py",
+      "tests/test_async_engine.py",
+      "tests/test_async_engine_shutdown_window.py",
+      "tests/test_async_request_id_window.py",
+      "tests/test_api_server_gather_abort.py",
+      "tests/test_api_server_stream_usage_null.py",
+      "tests/test_engine_e2e.py",
+      "tests/test_engine_admission_after_exit.py",
+      "tests/test_benchmarks.py"
+    ]
+  },
+  "changed_files": [
+    "mini_vllm/engine/async_engine.py",
+    "tests/test_async_usage_totals_on_abort.py",
+    "README.md",
+    "docs/CYCLE_RUNBOOK.md",
+    "benchmarks/ledger/115119.json",
+    "benchmarks/results/gates/115119/no_gate.json",
+    "benchmarks/results/gates/115119/proposals.json",
+    "benchmarks/results/gates/115119/proposals_decision.json",
+    "benchmarks/results/gates/115119/pytest.json",
+    "benchmarks/results/gates/115119/timed_path_proof.json",
+    "benchmarks/results/gates/115119/lane_p1.json",
+    "benchmarks/results/gates/115119/lane_p2.json",
+    "benchmarks/results/gates/115119/lane_p3.json",
+    "benchmarks/results/gates/115119/lane_p4.json",
+    "benchmarks/results/gates/115119/lane_p5.json",
+    "benchmarks/results/gates/115119/lane_p6.json",
+    "benchmarks/results/gates/115119/lane_p7.json",
+    "benchmarks/results/gates/115119/lane_p8.json"
+  ],
+  "published": {
+    "final_head": "c1a7d9d943959d793bd10e4f82d3c5312b7144e4",
+    "final_tree": "08a281804e6e0ef4fca5adbac2d4b10dcf4015cc",
+    "refs_containing": [
+      "refs/heads/bench-dev-improved-115119-agent1"
+    ],
+    "contract": "run-tree-sha/1"
+  },
+  "note": "no_gate round: an accounting invariant, not a speed lever. Nothing in `benchmarks/results/gates/` derives a tok/s number from this record.",
+  "regenerated_artifacts_by_publish": [
+    "benchmarks/results/GATE_REGISTRY.md",
+    "benchmarks/results/PERF_TREND.md",
+    "benchmarks/results/dashboard/dashboard.json",
+    "benchmarks/results/dashboard/index.html",
+    "benchmarks/results/dashboard/ledger-index.json",
+    "benchmarks/results/dashboard/live-cycles-data.js",
+    "benchmarks/results/dashboard/live.html",
+    "benchmarks/results/figs/perf_trend.svg",
+    "benchmarks/results/gate_registry.json"
+  ]
+}

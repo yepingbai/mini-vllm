@@ -1,0 +1,120 @@
+{
+ "cycle": "123320",
+ "kind": "no_gate",
+ "branch": "bench-dev-improved-123320-agent1",
+ "base_sha": "802ebd2",
+ "approved_proposal": "rel-123320-a11-fail-open",
+ "decision": "rejected",
+ "passed": false,
+ "perf_index": 1.0,
+ "b8_tok_s": 80.25020714912088,
+ "b8_basis": "unchanged; accepted v010 level = benchmarks/results/versions/v010/manifest.json (run_id 091641) -> benchmarks/ledger/091641.json metrics.decode_b8.candidate.primary_tok_s 80.25020714912088. No timing was run this cycle: the only source change is scripts/check_evidence.py, an archive validator that benchmarks/bench_gate.py never imports.",
+ "one_variable": "whether a PRESENT but damaged A/A calibration reads as 'no envelope recorded' (one advisory WARN, exit 0) or as damage (ERROR, exit 1). scripts/check_evidence.py:565-573 caught (OSError, ValueError) around the whole load and returned None for both outcomes, so a truncated/unparseable summary.json -- or a JSON array, or a non-dict 'envelope', or a 'max' that is not a finite number -- produced the same single WARN as a file that was simply absent, and main() returned 0. The dispersion guard A11 is the only thing standing between a 1.03 bar and a 18% false-accept rate, and it was fail-open on exactly the input a botched edit produces. The function now returns a third, distinct sentinel A11_MALFORMED and the caller emits one ERROR for it, at cycle '-', once per run rather than once per row.",
+ "changed_files": [
+  "scripts/check_evidence.py",
+  "tests/test_check_evidence_ledger.py",
+  "tests/test_gate_registry.py",
+  "benchmarks/results/gates/123320/no_gate.json",
+  "benchmarks/results/gates/123320/accuracy.json",
+  "benchmarks/results/gates/123320/pytest.json",
+  "benchmarks/ledger/123320.json"
+ ],
+ "timed_path_untouched": true,
+ "timed_path_proof": [
+  "grep -c check_evidence benchmarks/bench_gate.py prints 0 and grep -rc 'import check_evidence' mini_vllm/ benchmarks/ prints 0: the touched module is a standalone CLI under scripts/, imported by nothing in the timed path",
+  "git diff --stat 802ebd2 -- mini_vllm/ benchmarks/bench_gate.py scripts/run_gate.py prints nothing (0 files): no engine, harness, or gate-driver file changed",
+  "the third changed file is a test fixture (tests/test_gate_registry.py): it changes what the suite asserts, not what the engine computes"
+ ],
+ "reason": "A guard that cannot report its own damage is not a guard. On 802ebd2 the dispersion finding A11 is the only defence against publishing a no-op: the shipped gate clears perf_index 1.03 on a same-sha pair 14-18% of the time, so the archive leans on the envelope check to refuse a cycle whose rounds disagree. Truncating benchmarks/results/gates/aa_calibration/summary.json mid-object -- the shape a bad conflict resolution or a half-written edit produces -- made the validator print one advisory WARN (A11-envelope-missing) and RESULT: PASS exit 0, i.e. the dispersion guard silently stopped existing while the run reported clean. The same expression raised an uncaught AttributeError when the top level was a list, or 'envelope' was a truthy non-dict, because `.get` was called on it; and math.isfinite coerced a JSON integer too large for a double and raised OverflowError out of the reporting function. All three now land in one labelled ERROR, and an absent file still gets its WARN -- the distinction the code never made.",
+ "defect_provenance": [
+  "scripts/check_evidence.py:565-573 (802ebd2) -- `try: ... except (OSError, ValueError): return None` covered both 'file cannot be opened' and 'file is not valid JSON', so the two states were indistinguishable to every caller",
+  "scripts/check_evidence.py:569 (802ebd2) -- `(json.load(f) or {}).get('envelope') or {}` calls .get on whatever the top-level value is: a JSON array or scalar raises AttributeError; a truthy non-dict 'envelope' likewise",
+  "scripts/check_evidence.py:573 (802ebd2) -- `float(value) if num(value) and math.isfinite(value) else None`: isfinite coerces to double, so a huge JSON int raises OverflowError instead of answering 'not finite'",
+  "scripts/check_evidence.py:655-664 (802ebd2) -- the single caller maps None to one advisory WARN at cycle '-', which is why the blast radius was 'silently PASS' rather than 'crash'"
+ ],
+ "correctness_evidence": {
+  "bite": "Real repository, real validator, one damaged byte range. Backed up benchmarks/results/gates/aa_calibration/summary.json, truncated it 40 bytes into the envelope object (1055 bytes left, invalid JSON), and ran both versions of the script in place, `--since 122003`: base 802ebd2 -> `WARN A11-envelope-missing ... is missing or unreadable` and `RESULT: PASS`, exit 0, 0 ERRORs; patched -> `ERROR A11-envelope-malformed ...` and `RESULT: FAIL (1 new error(s))`, exit 1. Restored the file afterwards (git status clean, re-run PASS).",
+  "second_bite": "Same harness with a still-valid document: envelope.max replaced by a 401-digit integer. Base raised `OverflowError: int too large to convert to float` with a traceback out of _a11_envelope (an unlabelled crash inside the code whose job is to label damage); patched reports the single ERROR A11-envelope-malformed, exit 1. The commit-order expression `num(value) and math.isfinite(value)` was reproduced standalone to show the hole is the coercion, not the caller.",
+  "before_after": "before: absent calibration and damaged calibration both reported as A11-envelope-missing (WARN, cycle '-'), exit 0. after: absent stays WARN; unparseable JSON, non-object top level, non-dict envelope, non-numeric max, non-finite max, and a too-large integer all report A11-envelope-malformed (ERROR, cycle '-') once per run and exit 1.",
+  "positive_control": "The healthy tree is unchanged in behaviour and in bytes on the finding side: patched `--since 122003` on the intact repository prints the same findings as base and `RESULT: PASS` exit 0, so the new ERROR arm does not fire on a good envelope. Reporting stays once-per-run at cycle '-', not once per ledger row, so a 232-row archive does not produce 232 copies of one broken file.",
+  "red_first": "tests/test_check_evidence_ledger.py: pre-patch loader replicated standalone returns None for the truncated document (documented as `pre-patch result on damaged doc: None`), and the new test asserts the three-state contract; tests/test_check_evidence_ledger.py went 44 -> 45 tests, green in 7.44s, and the whole-module targeted run is green.",
+  "regression_matrix": [
+   "absent file -> None -> A11-envelope-missing WARN (unchanged; a repo without a calibration is a disclosed non-finding, not an error)",
+   "unreadable file (OSError) -> A11_MALFORMED, because it exists and cannot be read",
+   "invalid/truncated JSON -> A11_MALFORMED",
+   "JSON array or scalar top level -> A11_MALFORMED instead of AttributeError",
+   "non-dict 'envelope' (string, number, list, true) -> A11_MALFORMED instead of AttributeError",
+   "missing or null or string 'max' -> A11_MALFORMED",
+   "max = 1 followed by 400 zeros -> A11_MALFORMED instead of OverflowError",
+   "intact envelope -> the numeric max, exactly as before"
+  ]
+ },
+ "test_suite": {
+  "passed": 1030,
+  "failed": 0,
+  "errors": 0,
+  "baseline": 1029,
+  "raw": "1030 passed, 1 warning in 37.97s",
+  "artifact": "benchmarks/results/gates/123320/pytest.json",
+  "note": "The base tree was RED when this cycle started: 802ebd2 collected 1029 with 1027 passed and 2 failed. tests/test_gate_registry.py::test_recorded_false_entries_are_real_measured_failures was a stale append-only fixture left behind by the previous cycle's own ledger row (cycle 122003 was recorded, MEASURED_UNSTABLE was not appended), so prerelease HEAD asserted a tuple that no longer described its own archive; that pin is append-only by design and the row is a real gate that really failed the consistency rule, so '122003' is appended. tests/test_platform_cgroup.py::test_unlimited_host_is_bit_identical_to_memavailable is host-dependent and passes on an isolated re-run. 1029 + 1 new test = 1030."
+ },
+ "proposals": [
+  {
+   "id": "rel-123320-a11-fail-open",
+   "lane": "release/evidence-engineering",
+   "verdict": "approved",
+   "gist": "A11 fail-open: a damaged A/A calibration reported as 'absent' (WARN, exit 0) while the dispersion guard was unreadable, plus an uncaught AttributeError when the top level or 'envelope' is a non-dict. Three-state refactor with an A11_MALFORMED sentinel and one cycle-'-' ERROR. Proven against the real repository: damaged -> base PASS/exit 0 vs patched FAIL/exit 1."
+  },
+  {
+   "id": "corr-123320-a11-review",
+   "lane": "correctness",
+   "verdict": "approved (conditional on C1-C4, all satisfied)",
+   "gist": "Independent review of the same target: diagnosis accurate for the common malformed shapes, no existing test newly fails if malformed becomes an ERROR, but a naive implementation breaks two exact-WARN tests and would weaken A11's exact replay; also warns that math.isfinite on a huge int raises OverflowError. The landed form covers C1-C4 and guards the coercion."
+  },
+  {
+   "id": "meth-123320-post-freeze-pooling",
+   "lane": "benchmark-methodology",
+   "verdict": "deferred",
+   "gist": "The post_freeze_same_sha block is correct (n=4, mean 1.0126117, sample_sd 1.2139pp, all four inside the frozen envelope, envelope{} untouched), but pooling it honestly leaves three clean-tree same-sha draws and a null sd of 1.91-2.60pp on the published perf_index, so a no-op clears 1.03 with 14-18% probability and the honest 5% line is 1.0409-1.0491, above mu_thr. Methodology, not code: no patch to land this cycle."
+  },
+  {
+   "id": "samp-123320-null-adjudication",
+   "lane": "sampling",
+   "verdict": "no_proposal",
+   "gist": "Formally records the lane's own low-load prediction as falsified: 122003 ran on a quiet box and within-run CV did not fall (b8 1.45/1.15%, b1 4.33/4.46%, prefill 4.16/5.40%; mean CV ratio 1.471x where 0.5-0.75x was predicted, prefill inverted 2-3x). The 1.5-4% CV is intrinsic to the gate, not contention."
+  },
+  {
+   "id": "sched-123320-b8-attribution-verify",
+   "lane": "scheduler",
+   "verdict": "no_proposal",
+   "gist": "The b8 step census holds in the sense that matters -- no bucket is both unpriced and >=10.45 ms -- but 'fully attributed' is too strong: the 16 disjoint leaves close to +0.036 ms (0.036%) against the step mean only after a named 3.24 ms residual is counted, and no timed-path source changed between the census head and HEAD."
+  },
+  {
+   "id": "123320-attn-kv-store-stress-test",
+   "lane": "attention-kv",
+   "verdict": "no_proposal (conclusion survives with one correction)",
+   "gist": "The KV-store cost conclusion survives; the correction is to the pricing of the write side, which stays capped far below the bar. No timed-path source touched."
+  },
+  {
+   "id": "lin-123320",
+   "lane": "gemm-linear",
+   "verdict": "no_proposal",
+   "gist": "Byte ledger exact at 2,383,937,536 B (2.38394 GB) and read-once holds at 113 bmm calls for both b1 and b8, but the archive's 4.6 MB curve anchor was mis-derived (o_proj divided by 16 instead of 8) and the real smallest point is 2.3 MB/46.07 GB/s; on the corrected curve the body is 11% faster than predicted, so the curve is a lower bound and even granting all bytes the best GEMM-shaped rate gives 1.0343 < 1.0376. No lever."
+  },
+  {
+   "id": "mem-123320",
+   "lane": "memory",
+   "verdict": "no_proposal",
+   "gist": "Nothing above the four-round MDE; no memory change reachable this cycle."
+  }
+ ],
+ "deferred_findings": [
+  "meth-123320: the published perf_index null sd is 1.91-2.60pp, not the 1.8pp the calibration headline implies; position-balanced per-round-geomean perf_index is specified in benchmarks/ledger/105009.json:12 but unimplemented, and would take the shipped false-accept rate from 18.05% to 9.38%.",
+  "corr-123320 (follow-up not landed): the timeout decision regex at scripts/check_evidence.py:255 still accepts only passed|rejected, so a genuine timeout must be recorded as rejected+timeout:true; widening it to (passed|rejected|timeout) needs two pinned tests updated with it.",
+  "pre-existing on entry, repaired here: tests/test_gate_registry.py MEASURED_UNSTABLE was stale by one row. Nothing in the archive detected that prerelease HEAD was red -- the cycle prompt's pytest requirement is checked at merge time, not on entry, so a red HEAD can be inherited silently.",
+  "sched-123320 vs attn-123320: still unresolved whether b8 uses the KV mirror (MIRROR_MAX_LEN_DEFAULT=160 vs a >512-token context implying the paged gather); the deciding test needs MINI_VLLM_KV_MIRROR_MAXLEN>=1024.",
+  "lin-123320: benchmarks/ledger/142609.json (35.41 ms) and benchmarks/ledger/120335.json (46.73 ms) price b1 differently; they are body-only vs body+head, not a contradiction, but 35.42 ms (all-bytes projection at 67.3 GB/s) sits numerically next to 35.23 ms and must never be paired with 46.73 ms.",
+  "scripts/run_gate.py is mode 0755 with no shebang, so `./scripts/run_gate.py` fails with 'from: command not found' and 'syntax error near unexpected token'; it must be invoked as `python3 scripts/run_gate.py`."
+ ],
+ "main_touched": false
+}

@@ -1,0 +1,19 @@
+{
+ "id": "001801-p1",
+ "role": "scheduling/batching",
+ "hypothesis": "调度/批处理在本门禁几何下已无可用杠杆：decode_b8 的 8 行是 8 个请求各一条序列（golden.json 里 8 条 prompt 完全相同、各 128 token），一步之内每字节权重已被 8 行摊薄到固定 batch=8 的最大程度；步内主机侧调度/后处理实测仅 0.0259 ms（0.026%）。唯一还能改变『每 token 权重字节数』的结构变量是 k-token 验证批（前瞻/自投机），但仓内无 draft 模型，prompt-lookup 在夹具上的接受率上界由 128-token 内的 n-gram 自重复率封顶（3-gram 9.2%、4-gram 5.8%），且要拿到 k>=2 必须引入第二份权重流与采样语义改动，不构成合规单变量。",
+ "single_variable": "decode 微批从『8 行 x 1 token』改为『8 行 x k token 验证批』（k>=2），把一步的 2.384 GB 权重流摊到 8k 行",
+ "files": [
+  "mini_vllm/engine/model_runner.py",
+  "benchmarks/golden/golden.json",
+  "docs/CLOSED_DOORS.md"
+ ],
+ "expected_effect": "~0：有效 k_eff≈1.02-1.09 token/步，只抵 0.03-0.9 ms；且 k>=2 需第二份 draft 权重（第二变量 + 第二条权重流）。",
+ "ceiling": {
+  "perf_index_max": 1.0003,
+  "below_bar": true,
+  "basis": "本 lane 可支配时间 = 步内调度/后处理 0.0259 ms（CLOSED_DOORS #11；gates/133419 index 1.004306，整条尾巴全删也只 1.0081）。101.569/(101.569-0.026)=1.00026，而过线需单 case 1.0927x（省 8.619 ms）。结构性上界：一步 2.384 GB 以实测 32.5-35 GB/s（105040 四条通道一致）需 68.1-73.4 ms = 101.569 ms 的 67-72%，余下 28-33 ms 已被 #1/#16/#15 等关闭门瓜分。唯一改分母的变量（k-token 验证）理论 k=2 上限 >=1.5x，但夹具 8 条 prompt 相同且各 128 token ⇒ 接受率 <=9.2%，折算 b8 <=0.03-0.9 ms ⇒ index <=1.008。"
+ },
+ "risk": "低（不落地）。若强行实现：非贪心拒绝采样需与全局 RNG 逐流对齐，否则 token_agreement 失败；第二份权重会在同一读墙上再加一条流，b1/prefill 可能反转。",
+ "test_plan": "零成本探针：在夹具上离线统计 n-gram 前瞻逐步接受率，<1.09 token/步即否决；只有 k_eff>=2 才值得一次成对 A/B（门槛 b8 ratio>=1.0927、token_agreement=1.0000）。"
+}

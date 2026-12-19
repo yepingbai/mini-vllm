@@ -1,0 +1,48 @@
+{
+ "approved_proposal": "decision-skipped",
+ "b8_basis": "not measured. 78.76 is v011's decode_b8 candidate (row 033005); this cycle changed no engine file, no gate code and no golden case.",
+ "b8_tok_s": 78.76,
+ "base_sha": "3ccd35ba",
+ "branch": "bench-dev-improved-172731-agent1",
+ "changed_files": [
+  "benchmarks/ledger/172731.json",
+  "benchmarks/results/gates/172731/no_gate.json",
+  "benchmarks/results/gates/172731/pytest.json",
+  "benchmarks/results/gates/172731/proposals_decision.json"
+ ],
+ "cycle": "172731",
+ "decision": "rejected",
+ "failure_reasons": [],
+ "kind": "no_gate",
+ "main_touched": false,
+ "note": "RELEASE_STANDARD §6.1 enumerates exactly three close-outs, but record_ledger's --decision has a fifth value nobody documents: `skipped` (record_ledger.py:326; check_release_state.py:42 also lists it in DECISIONS, tests/test_dashboard.py:39 asserts it as legal). Zero of the 818 archived rows use it, and the one skip path the workflow does define -- lock_busy -- writes no row at all (CYCLE_RUNBOOK.md:33), so the value has no close-out semantics and no verifier to check it against. An operator who picks it gets a row §6.1 does not explain and A52 cannot pair. The section now says so and points at the two rows that exist. Nothing measured: release-engineering record, perf_index stays 1.0.",
+ "one_variable": "decision-skipped",
+ "passed": false,
+ "perf_index": 1.0,
+ "proposals": {
+  "approved": "decision-skipped",
+  "filed": [
+   "decision-skipped",
+   "decision-skipped-w2",
+   "decision-skipped-w3",
+   "decision-skipped-w4",
+   "decision-skipped-w5",
+   "decision-skipped-w6",
+   "decision-skipped-w7",
+   "decision-skipped-w8"
+  ],
+  "record": "benchmarks/results/gates/172731/proposals_decision.json"
+ },
+ "reason": "accepted release-engineering record, no perf variable: RELEASE_STANDARD §6.1 enumerates exactly three close-outs, but record_ledger's --decision has a fifth value nobody documents: `skipped` (record_ledger.py:326; check_release_state.py:42 also lists it in DECISIONS, tests/test_dashboard.py:39 asserts it as legal). Zero of the 818 archived rows use it, and the one skip path the workflow does define -- lock_busy -- writes no row at all (CYCLE_RUNBOOK.md:33), so the value has no close-out semantics and no verifier to check it against. An operator who picks it gets a row §6.1 does not explain and A52 cannot pair. The section now says so and points at the two rows that exist. Nothing measured: release-engineering record, perf_index stays 1.0.",
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/172731/pytest.json",
+  "baseline": 4490,
+  "delta": 0,
+  "failed": 0,
+  "note": "full suite on this cycle's tree: 4490 passed, 1 warning",
+  "passed": 4490,
+  "raw": "4490 passed, 1 warning"
+ },
+ "timed_path_proof": "git diff --stat 3ccd35ba..HEAD lists only the ledger row, this gate directory and RELEASE_STANDARD.md: no file under mini_vllm/, no script, no test, no golden case, no threshold and no 评测口径 is touched",
+ "timed_path_untouched": true
+}

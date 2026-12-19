@@ -1,0 +1,46 @@
+{
+ "approved": [
+  "165040-k3-carry-table-header"
+ ],
+ "counts": {
+  "approved": 1,
+  "filed": 3,
+  "rejected": 2,
+  "viable_but_unapproved": 0
+ },
+ "created_at": "2026-12-16T16:53:06+08:00",
+ "filed": [
+  {
+   "carried_from": "164004-k3-methodology",
+   "carried_note": "Not re-filed this window: lane k3 filed the finding in cycle 164004 with the exact cells (RESULTS.md:112 header vs rows 114-117), and 164004 deliberately queued it as a second variable. This round approves the deferred item, scoped to the table itself.",
+   "file": "/data/home/lucasbai/dsh_output/cycle-164004/proposals/164004-k3-methodology.json",
+   "lane": "k3-bench-methodology (carried from 164004)",
+   "proposal_id": "165040-k3-carry-table-header",
+   "title": "Make the step-breakdown table's header describe the cells it writes",
+   "verdict": "APPROVED",
+   "viable": true,
+   "why": ""
+  },
+  {
+   "file": "/data/home/lucasbai/dsh_output/cycle-165040/proposals/165040-k1-docs.json",
+   "lane": "k1-bench-methodology",
+   "proposal_id": "165040-k1-docs",
+   "title": "Correct RESULTS.md §10 provenance: replace the not-a-scenario 'S10' label with the real pooled-raw scope and state the 占比 denominator",
+   "verdict": "REJECTED",
+   "viable": false,
+   "why": "Header/unit repair is complete and internally consistent. Recomputed from 26 step-bearing raw/*.jsonl (1,186 steps: 40 prefill + 1,146 decode): schedule 3/23 ms, forward 99,462/135,722 ms, postprocess 1/29 ms, step_ms 99,466/135,774 ms — exactly the published cells; shares 3/99,466=0.003%→0.0%, 99,462/99,466=99.996%→100.0%, 1/99,466=0.001%→0.0% (decode identical); 合计 100.0% and totals match. RESULTS.md is byte-identical to an in-memory render_report output (168 lines), so A88 is green by construction. Two residuals remain. (a) S10 is not in bench_cpu.py SCENARIOS (S0-S9); BENCHMARK.md:207/221 calls it a planned never-run decomposition reusing S2's steps, but load_raw_dir pools S1(384)+S2(320)+S3(192)+S6(64)+S8(226) = 1,186, so the heading misstates scenario and scope. (b) '占比' never names its denominator (share of that phase's step_ms, not the 235,240 ms grand total), so 100.0%/100.0% reads ambiguously. Other tables (§3-§12.3) showed no header/cell mismatch; lesser: §12.1 '实测 tok/s' is out_tok_s, §13's '`prefill` 字段' has no summary.csv column. No checker asserts §10 semantics: A88 only asserts doc == emitter (it shared the old bug), A186 only re-adds per-step phases within wall_s."
+  },
+  {
+   "file": "/data/home/lucasbai/dsh_output/cycle-165040/proposals/165040-k2-perf.json",
+   "lane": "k2-linear-sampling",
+   "proposal_id": "165040-k2-perf",
+   "title": "No still-open item clears +8.5%; closest miss is the b=1 LM-head weight stream (39 GB/s vs 57-58 GB/s ceiling), which is the already-closed M=1 head-panel item",
+   "verdict": "REJECTED",
+   "viable": false,
+   "why": "{'ratio': 1.098, 'ms_per_step': -5.0, 'labelled': 'analytical', 'basis': 'decode_b1: 622 MB head / 39 GB/s = 15.85 ms measured in-tree (linear.py:92-94); at the 57.5 GB/s whole-block ceiling = 10.8 ms; saving 5.0 ms of a 55.9-63 ms step = 8.9% -> ratio 1.098. decode_b8: same 622 MB, head 17.20 ms of 99.7 ms; at ceiling saves 6.4 ms = 6.4% -> ratio 1.068 (does not clear the bar alone). prefill_512: compute-bound, no gain. These numbers are the closed M=1 head-panel item, quoted only to show the size of the remaining gap.', 'still_open_alternatives_ms': {'per_step_invariant_rebuild': 0.15, 'detokenizer_vocab_or_length_proportional': 0.24, 'note': 'both <0.3% of a step'}}"
+  }
+ ],
+ "run_id": "165040",
+ "signoff": "agent1 (TL)",
+ "signoff_note": "One approval, and it is another column that does not say what is under it. RESULTS.md §10 printed percentages under `prefill 步数 / decode 步数` and milliseconds under `prefill 占比 / decode 占比`, and its 合计 row put the step counts (40 / 1146) into the percentage columns. The emitter (benchmarks/make_report.py:822-840) writes shares first and milliseconds second, so the header was not wrong by accident of formatting -- it was simply reversed, and the pinned test only asserted the 合计 literal, which is exactly why the swap survived. The header now reads `占比 / 占比 / 耗时 / 耗时`, the counts moved into the label (`**合计（40 / 1146 步）**`) with 100.0% in the share columns, and tests/test_make_report.py pins the header as well as the row so the mismatch cannot come back silently. Lane k1 re-derived every cell from the raw step traces the page is generated from (26 step-bearing raw/*.jsonl files, 1,186 steps = 40 prefill + 1,146 decode; schedule 3/23 ms, forward 99,462/135,722 ms, postprocess 1/29 ms, totals 99,466/135,774 ms) and confirmed the published numbers cell-for-cell, and that an in-memory render_report is byte-identical to the committed page (168 lines). Lane k2 closed the perf side of the window: nothing still open clears the bar, its closest miss is the b=1 LM head (622 MB at 15.85 ms = 39 GB/s against a 57-58 GB/s whole-block ceiling, i.e. 5.0 ms of a 55.9 ms step = ratio 1.098) and that variable -- head panel count / M=1 head layout -- is already in the closed list and already swept."
+}

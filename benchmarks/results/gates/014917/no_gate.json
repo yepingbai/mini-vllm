@@ -1,0 +1,61 @@
+{
+  "schema_version": 1,
+  "kind": "no_gate",
+  "cycle": "014917",
+  "agent": "agent1",
+  "branch": "bench-dev-improved-014917-agent1",
+  "base_sha": "5b5d3243f7257f1b8f018a1e475c0b1b2c30a426",
+  "decision": "rejected",
+  "passed": false,
+  "reason": "release-safety record: no perf lane is open",
+  "failure_reasons": [
+    "no_perf_variable: 本轮为 release-safety 文件记录，未构建可跑门禁的性能变量"
+  ],
+  "tl_approval": "APPROVED:models-registry-and-forward-contract",
+  "tl_signoff": "SIGNED:014917",
+  "tl_approved": true,
+  "tl_proposal_id": "models-registry-and-forward-contract",
+  "approved_proposal": "models-registry-and-forward-contract",
+  "one_variable": "文档记录：注册表首个命中与活字典、config 双向覆盖 use_qk_norm、head_dim 的 or 默认与几何不闭合、rope_scaling 只认 rope_theta、tied 权重共享存储、前向对 set_context 的隐式依赖、内层裸 .forward 让 hook 失效",
+  "proposals": 8,
+  "rounds": 0,
+  "perf_index": 1.0,
+  "b8_tok_s": 78.76,
+  "b8_basis": "reused last published B8 median (no gate run this round); measured 78.76 tok/s at cycle 025001",
+  "metrics": null,
+  "baseline": null,
+  "candidate": null,
+  "config": null,
+  "accuracy": {
+    "expected": 12,
+    "passed": null
+  },
+  "model": {
+    "path": null,
+    "sha256": null
+  },
+  "gate_duration_s": null,
+  "main_touched": false,
+  "timed_path_untouched": true,
+  "timed_path_proof": "benchmarks/results/gates/014917/timed_path_proof.json",
+  "changed_files": [
+    "docs/CYCLE_RUNBOOK.md",
+    "benchmarks/results/gates/014917/no_gate.json",
+    "benchmarks/results/gates/014917/proposals.json",
+    "benchmarks/results/gates/014917/proposals_decision.json",
+    "benchmarks/results/gates/014917/timed_path_proof.json",
+    "benchmarks/results/gates/014917/pytest.json",
+    "benchmarks/ledger/014917.json"
+  ],
+  "test_suite": {
+    "artifact": "benchmarks/results/gates/014917/pytest.json",
+    "failed": 0,
+    "passed": 4491,
+    "raw": "4491 passed, 1 warning in 1052.49s (0:17:32)",
+    "suite_size": 4491
+  },
+  "runbook_section": "§7.300",
+  "runbook_heading": "models/qwen3.py + models/llama.py + models/__init__.py：模型装配、注册表与「谁来调 __call__」",
+  "probe_dir": "/data/home/lucasbai/dsh_output/014917/models",
+  "note": "release-safety record: no perf lane is open; runbook §7.300 added（models/qwen3.py + models/llama.py + models/__init__.py）。（1）注册表是普通 dict，get_model_class 按 architectures 顺序取第一个能识别的键，未识别项静默跳过；错误消息带排序键。（2）architectures 为字符串会被逐字符遍历；get_model_class 每次读活字典。（3）Llama/Qwen2/Mistral 只把 use_qk_norm 类属性设成 False，config 可双向覆盖。（4）head_dim 用 `or` 取默认：None/0 都回落，-1 构造期 RuntimeError；hidden=32/heads=5 时几何不闭合（q_size=30<32）且无断言。（5）rope_scaling 只读 rope_theta，type/factor 对 cos/sin 缓存零影响（逐位相同）；非 dict 整块跳过。（6）hidden_act 只接受小写 silu；tied embedding 共享存储但不共享 Parameter，state_dict 仍有两个键。（7）前向必须先 set_context()，否则报 _naive_decode 的 NoneType.tolist()。（8）ragged (2,1) 批内每条序列与单独跑逐位相同（两处 max_abs_diff=0.0）；相同输入两次前向逐位相同、不改参数。（9）hook 分界：layers[0] 的 pre-hook 触发 1 次，self_attn/qkv_proj/mlp/input_layernorm 的 hook 全 0 次——内层一律裸 .forward。探针落 /data/home/lucasbai/dsh_output/014917/models/{models_probe.py,models_probe.json}（64 个观测点）；不产生性能数字，本轮未改代码。 全量套件在冻结的树（起跑前已提交并推送、跑动期间零写入）上一次通过：4491 passed, 1 warning in 1052.49s (0:17:32), EXIT=0。"
+}

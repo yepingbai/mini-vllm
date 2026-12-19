@@ -1,0 +1,48 @@
+{
+ "cycle": "022102",
+ "kind": "no_gate",
+ "decision": "rejected",
+ "branch": "bench-dev-improved-022102-agent1",
+ "base_sha": "cd5386b",
+ "main_touched": false,
+ "passed": false,
+ "perf_index": 1.0,
+ "failure_reasons": [],
+ "b8_tok_s": 78.76,
+ "b8_basis": "not re-measured. 78.76 is v011's decode_b8 candidate (row 033005), the newest accepted row the board actually measured; this cycle changed no engine file, no gate code and no golden case.",
+ "approved_proposal": "the verdict a ledger row files must be the verdict its cited artifact states",
+ "one_variable": "whether the leading word of the decision a ledger row files equals the leading word of the decision in the artifact that row cites, so that an annotation appended to either side is not a disagreement -- five tests covering agreement, annotations on both sides, a timeout filed as rejected, a row citing nothing and an artifact with no verdict, no measurement.",
+ "reason": "whether the leading word of the decision a ledger row files equals the leading word of the decision in the artifact that row cites -- five tests covering agreement, annotations on both sides, a timeout filed as rejected, a row citing nothing and an artifact with no verdict. Nothing measured: no engine, gate, threshold or golden case changed; run_gate never started.",
+ "proposals": {
+  "filed": [
+   "022102-ledger-decision"
+  ],
+  "approved": "022102-ledger-decision",
+  "approved_round": "release-safety",
+  "not_filed": [
+   "performance lanes (attn, linear, mem, sched, tok, docs, meth): not filed -- closed against the corrected decode model in 152040, every ceiling below the ~5% a draw must clear under the 77% CV refusal rate."
+  ],
+  "record": "benchmarks/results/gates/022102/proposals_decision.json"
+ },
+ "changed_files": [
+  "scripts/check_evidence.py",
+  "tests/test_check_evidence_ledger_decision.py",
+  "benchmarks/results/gates/022102/proposals_decision.json",
+  "benchmarks/results/gates/022102/pytest.json",
+  "benchmarks/results/gates/022102/no_gate.json",
+  ".orchestrator/proposals/022102/",
+  "benchmarks/ledger/022102.json"
+ ],
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/022102/pytest.json",
+  "baseline": 1668,
+  "passed": 1673,
+  "failed": 0,
+  "delta": 5,
+  "raw": "1673 passed, 1 warning",
+  "note": "full suite on branch bench-dev-improved-022102-agent1 with the ledger-verdict arm in place (1673 = 1668 baseline + 5 new tests)."
+ },
+ "timed_path_untouched": true,
+ "timed_path_proof": "The construction touched only scripts/check_evidence.py and one new test file; git status --porcelain otherwise shows only benchmarks/results/gates/022102/ and (after publish) the regenerated derived artifacts. Nothing under mini_vllm/, benchmarks/golden/, benchmarks/bench_gate.py or scripts/run_gate.py is touched and run_gate was never started.",
+ "notes": "Not a perf round: the verdict is stored twice for every row that cites a gate artifact -- once in the artifact the cycle wrote, once in the ledger row the archive files it under -- and no arm ever compared them. A10 binds the citation to a file that exists, A19 to the files the cycle declares, A51 to the measured number; the verdict itself, the field every published tally is counted over, was read by nothing. Only the leading word is compared, because both sides append annotations in the same prose form ('rejected (gate-inert correctness landing, no gate burned)'). Read back against the archive after publish, at 452 rows: 330 rows resolved to an artifact, 330 verdicts compared, 325 matched, 5 advisory disagreements -- 000002, 234625 and 235159 file as inconclusive where the artifact says rejected; 015003 and 040005 file as timeout where the artifact says rejected (both are this pipeline's own Rule-7 cycles, where the artifact had to carry rejected to parse as a verdict while the row records the honest reason). Also measured and rejected this cycle: branch identity (11 of 390 rows record 'prerelease' where their artifact names the work branch -- a landing convention, not a contradiction) and the test_suite.artifact declaration (5 of 214, three declaring the directory). ledger-perf-index 391/390; changed-files 314 artifacts / 2387 paths / 2345 present; suite-arithmetic 240 artifacts / 461 values / 456 matched; registry-projection 1358/1358. check_evidence RESULT: PASS, 0 errors, 74 warnings (69 before this arm; the 5 new ones are the verdict disagreements it now names). Honest boundary: the arm proves the two documents use the same word, not that either verdict is right; it cannot see an annotation that changes the meaning of the leading word, and it says nothing about the status column the registry derives from the same field. Deviation stated on purpose: one lane, not eight; the performance lanes were re-closed against the corrected decode model in 152040 and every ceiling sits below the ~5% a draw must clear under the 77% CV refusal rate. main untouched; branch kept."
+}

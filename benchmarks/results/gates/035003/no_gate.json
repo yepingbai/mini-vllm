@@ -1,0 +1,45 @@
+{
+  "cycle": "035003",
+  "kind": "no_gate",
+  "decision": "rejected",
+  "branch": "bench-dev-improved-035003-agent1",
+  "base_sha": "ad4c9f9",
+  "main_touched": false,
+  "passed": false,
+  "perf_index": 1.0,
+  "failure_reasons": [],
+  "b8_tok_s": 78.76,
+  "b8_basis": "not re-measured. 78.76 is v011's decode_b8 candidate (row 033005); this cycle changed only scripts/check_evidence.py, its test file and README.md, so no engine, gate or golden file moved.",
+  "approved_proposal": "035003-accuracy-case-exact",
+  "proposals": {
+    "filed": [
+      "035003-accuracy-case-exact"
+    ],
+    "approved": "035003-accuracy-case-exact",
+    "record": "benchmarks/results/gates/035003/proposals_decision.json"
+  },
+  "one_variable": "one variable: an accuracy case's own verdict is now recomputed. A147 requires every case entry that stores both token id lists to carry a boolean exact flag equal to the comparison of those lists, element-wise and in length. No threshold, no golden byte and no measurement path changed.",
+  "reason": "one variable: an accuracy case's own verdict is now recomputed. A147 requires every case entry that stores both token id lists to carry a boolean exact flag equal to the comparison of those lists, element-wise and in length. No threshold, no golden byte and no measurement path changed.",
+  "changed_files": [
+    "benchmarks/results/gates/035003/proposals_decision.json",
+    "benchmarks/results/gates/035003/pytest.json",
+    "benchmarks/results/gates/035003/no_gate.json",
+    "scripts/check_evidence.py",
+    "tests/test_check_evidence_accuracy_case_exact.py",
+    "README.md",
+    ".orchestrator/proposals/035003/",
+    "benchmarks/ledger/035003.json"
+  ],
+  "test_suite": {
+    "artifact": "benchmarks/results/gates/035003/pytest.json",
+    "baseline": 2392,
+    "passed": 2400,
+    "failed": 0,
+    "delta": 8,
+    "raw": "2400 passed, 1 warning",
+    "note": "8 new tests for A147; the rest of the archive is unchanged."
+  },
+  "timed_path_untouched": true,
+  "timed_path_proof": "The cycle changed only scripts/check_evidence.py, tests/test_check_evidence_accuracy_case_exact.py and README.md; no file under mini_vllm/, benchmarks/golden/, benchmarks/bench_gate.py or scripts/run_gate.py was touched and run_gate was never started.",
+  "note": "A147 continues the set-coverage lane into the accuracy report: after the report's case set (A139) and the raw sample shape (A146), the per-case verdict is the next stored claim no arm re-read. 122 reports, 1464 case entries, 0 drifted. Next unowned surface seen while measuring: duration_s/started_at per report against the ledger row's clock."
+}

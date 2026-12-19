@@ -1,0 +1,39 @@
+{
+ "approved_proposal": "204557-no-gate-parity",
+ "b8_basis": "not re-measured. 78.76 is v011's decode_b8 candidate (row 033005); this cycle changed only scripts/check_evidence.py, its new test file and README.md, so no engine, gate or golden file moved.",
+ "b8_tok_s": 78.76,
+ "base_sha": "9960b363b2989684c8ca694b3b74e590058f5bba",
+ "branch": "bench-dev-improved-204557-agent1",
+ "changed_files": [
+  "README.md",
+  "scripts/check_evidence.py",
+  "tests/test_check_evidence_no_gate_parity.py",
+  "benchmarks/results/gates/204557/pytest.json"
+ ],
+ "cycle": "204557",
+ "decision": "rejected",
+ "failure_reasons": [],
+ "kind": "no_gate",
+ "main_touched": false,
+ "note": "release-safety arm: this cycle changed only scripts/check_evidence.py, its new test file and README.md, so no engine, gate or golden file moved; the suite grew from 3495 to 3509 tests with the A243 arm, which closes the index a no-touch row publishes against the proof it prints",
+ "one_variable": "no-gate-parity",
+ "passed": false,
+ "perf_index": 1.0,
+ "proposals": {
+  "approved": 1,
+  "filed": 8,
+  "record": ".orchestrator/proposals/204557/proposals.json"
+ },
+ "reason": "release-safety arm: no timed path touched, no gate run, perf_index pinned to 1.0; the new arm A243 reads each no_gate.json that swears its timed path untouched and requires its perf_index to be exactly 1.0, closing 509 of 509 rows, so a row can no longer swear no engine file moved and publish an index no comparison produced; v011 decode_b8 78.76 tok/s stands as the latest measured perf number",
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/204557/pytest.json",
+  "baseline": 3495,
+  "delta": 14,
+  "failed": 0,
+  "note": "A243 and its 14 tests",
+  "passed": 3509,
+  "raw": "3509 passed, 1 warning"
+ },
+ "timed_path_proof": "no file under benchmarks/, mini_vllm/ or scripts/run_gate.py was modified",
+ "timed_path_untouched": true
+}

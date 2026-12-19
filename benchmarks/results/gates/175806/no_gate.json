@@ -1,0 +1,51 @@
+{
+  "cycle": "175806",
+  "run_id": "175806",
+  "kind": "no_gate",
+  "branch": "bench-dev-improved-175806-agent1",
+  "base_sha": "c4d72d35",
+  "approved_proposal": "suite-citation-binding",
+  "tl_approval": "APPROVED:suite-citation-binding",
+  "tl_signoff": "SIGNED:175806",
+  "decision": "rejected",
+  "passed": false,
+  "perf_index": 1.0,
+  "changed_files": [
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_suite_citation.py",
+    "benchmarks/ledger/175806.json",
+    "benchmarks/results/gates/175806/proposals.json",
+    "benchmarks/results/gates/175806/proposals_decision.json",
+    "benchmarks/results/gates/175806/no_gate.json",
+    "benchmarks/results/gates/175806/pytest.json",
+    "docs/CYCLE_RUNBOOK.md"
+  ],
+  "timed_path_untouched": true,
+  "test_suite": {
+    "artifact": "benchmarks/results/gates/175806/pytest.json",
+    "command": "python -m pytest -q <47 files>",
+    "passed": 636,
+    "failed": 0,
+    "errors": 0,
+    "skipped": 0,
+    "baseline": 622
+  },
+  "b8_basis": "not measured this cycle. One checker function and one test module; no engine file, no gate file, no golden case, so there is nothing to time.",
+  "one_variable": "an artifact's test_suite.artifact is resolved inside its own run directory: 1082 citations, all relative, all resolving inside their own run, zero exceptions; 10 prose test_suite blocks and 4 empty citations stay unjudged as absences",
+  "reason": "tooling, zero tok/s. An artifact names the suite that licensed its round, and the row's pointer to that suite is bounded while the artifact's was not; the round resolves the citation inside the run's own directory, so a run cannot quote the neighbour's tests.",
+  "failure_reasons": [
+    "no_perf_claim_tooling_round"
+  ],
+  "regenerated_artifacts_by_publish": [
+    "benchmarks/results/GATE_REGISTRY.md",
+    "benchmarks/results/PERF_TREND.md",
+    "benchmarks/results/dashboard/dashboard.json",
+    "benchmarks/results/dashboard/index.html",
+    "benchmarks/results/dashboard/ledger-index.json",
+    "benchmarks/results/dashboard/live-cycles-data.js",
+    "benchmarks/results/dashboard/live.html",
+    "benchmarks/results/figs/perf_trend.svg",
+    "benchmarks/results/gate_registry.json"
+  ],
+  "notes": "no gate: no perf claim, so run_gate.py was not invoked and B8 was not timed. Suite 636 = 622 (174001-r4 post-publish) + 14 new cases; timed roots untouched."
+}

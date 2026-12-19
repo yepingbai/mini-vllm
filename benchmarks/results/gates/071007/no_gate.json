@@ -1,0 +1,45 @@
+{
+ "cycle": "071007",
+ "kind": "no_gate",
+ "branch": "bench-dev-improved-071007-agent1",
+ "base_sha": "0e6bc59",
+ "approved_proposal": "gemm-linear",
+ "decision": "rejected",
+ "passed": false,
+ "perf_index": 1.0,
+ "b8_tok_s": 84.57,
+ "b8_basis": "unchanged; 本轮的 b8 读数是探针读数（8 线程 ≈99 ms/步 ≈81 tok/s，loadavg 抬高），不是门禁值，不入台账指标。",
+ "one_variable": "none built。本轮是 b8 归因测量：先量出一步的时间去向（GEMM 70.7%/非 GEMM 29.3%），再试唯一剩下的接线变量（16 线程只给 GEMM），在位交错 A/B 两种顺序都更慢（0.9206），按 CLOSED_DOORS #16 关闭。",
+ "changed_files": [
+  "docs/CLOSED_DOORS.md",
+  "benchmarks/results/gates/071007/b8_breakdown.json",
+  "benchmarks/results/gates/071007/b8_breakdown.py",
+  "benchmarks/results/gates/071007/b8_gemm_ceiling.json",
+  "benchmarks/results/gates/071007/b8_gemm_ceiling.py",
+  "benchmarks/results/gates/071007/b8_scoped_threads.json",
+  "benchmarks/results/gates/071007/b8_scoped_threads.py",
+  "benchmarks/results/gates/071007/thread_switch_cost.json",
+  "benchmarks/results/gates/071007/thread_switch_cost.py",
+  "benchmarks/results/gates/071007/no_gate.json",
+  "benchmarks/results/gates/071007/pytest.json",
+  "benchmarks/ledger/071007.json",
+  ".orchestrator/proposals/071007/"
+ ],
+ "timed_path_untouched": true,
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/071007/pytest.json",
+  "baseline": 1295
+ },
+ "timed_path_proof": [
+  "git diff --stat 0e6bc59 -- mini_vllm/ benchmarks/bench_gate.py scripts/run_gate.py prints nothing",
+  "benchmarks/results/gates/071007/ 里没有 comparison*.json，本轮未启动 run_gate",
+  "四个探针只 import 引擎并在进程内 monkeypatch，mini_vllm 未被编辑"
+ ],
+ "reason": "b8 是唯一还没做过在位归因的 case。本轮量出：一步 101.3 ms = 线性 54.35 ms（7.05 GFLOP → 129.6 GFLOP/s，+head 2.49 GFLOP/17.20 ms = 145 GFLOP/s）⇒ GEMM 占 70.7% 且已在 M=8 平台 139.2 的 93–104%；非 GEMM 29.3%（attention 13.19 / RMSNorm 6.63 / RoPE 3.53 / Silu 1.97 / sampler 0.34 / 未归因 4.05）。于是唯一还没试过的一格是「让 GEMM 用上更多线程」：孤立同进程交错里同一 panel bmm 在 16 线程下 1.28–1.76× 更快，而 MKL F.linear 慢 1.4–3.8×。把它做成在位（16 线程只包 GEMM 调用、非 GEMM 仍 8 线程）后两种顺序都是更慢：step 107.42 vs 98.89 ms、比值 0.9206 ⇒ 孤立收益在引擎里拿不到。我一开始猜是线程切换成本，实测只有 0.63 ms/步（7.5/32.3 µs × 85），该假设被自己的测量否掉并留档。结合 045010（全局 16 线程 −1.2%）与 003246（20/24 线程 0.9747/0.9709），线程/内核接线这条路记为 CLOSED_DOORS #16。本轮无候选代码：不跑门禁、不合并、不分配版本（最新仍 v011）。",
+ "correctness_evidence": {
+  "bite": "我先前把 045010 与 003246 当作两个孤立的经验 null，从没解释过「为什么加线程没用」——而 b8 明明被描述为计算受限。本轮归因把矛盾摆出来（GEMM 已到平台、内核级 16 线程确实更快），再用两种顺序的在位 A/B 证明收益拿不到，同时否掉了我自己最初的成本假设（切换 0.63 ms/步，不是原因）。",
+  "before_after": "before: 'b8 计算受限、166 GFLOPS vs 约 330 峰值，可能还有空间；线程加宽只是两次负面经验。' after: 'b8 的 GEMM 占 70.7% 且已在 M=8 平台的 93–104%（130–145 GFLOP/s），非 GEMM 只剩 29.3%；内核级 1.3× 的线程收益在位是 −8%，切换成本 0.63 ms 不足以解释 ⇒ 路关闭。'"
+ },
+ "next_variable": "无代码变量可派。非 GEMM 那 29.3% 已逐项列明（attention 13.19 / norm 6.63 / rope 3.53 / silu 1.97 / 未归因 4.05 ms），但按 065005 的仪器分辨率，即使全删也只值 1.03^3 的一小部分且低于 MDE；除非人类对阈值/估计量作决定，下一轮只做台账质量工作。",
+ "extra": "只读测量轮；无 --no-ff 合并；无新版本；CLOSED_DOORS 新增 #16。"
+}

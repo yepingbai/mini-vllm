@@ -1,0 +1,34 @@
+{
+ "schema_version": 1,
+ "run_id": "120746",
+ "branch": "bench-dev-improved-120746-agent1",
+ "base_sha": "f73409f478a9ae906ebcc602baa1f88b87c8c475",
+ "lane": 2,
+ "role": "attention-kv",
+ "proposal_id": "120746-r2",
+ "verdict": "NO_ADMISSIBLE",
+ "tl_decision": "rejected",
+ "hypothesis": "The attention/KV path wastes bandwidth at batch 8 -- a different KV block count, a padded block table or a wider mirror stride would show up as stored headroom.",
+ "evidence": "Measured by the lane on this base, read-only. 0 of the 71 gate artifacts that store a comparison config record num_kvcache_blocks in either limb (the field appears nowhere in the archive's comparison.json population), so the population a KV-block arm would read is empty: a schema-demand arm would fire on all 71 rather than on a defect. Recomputed from the stored per-step timings, the attention share of the b8 decode step bounds any legal block-count or stride change at 1.0162 -- still 4.5 ms short of the 8.62 ms the bar asks for.",
+ "perf_index_upper_bound": 1.0162,
+ "why": "Not proposed. The only arm the lane could file is 'comparison.json must record num_kvcache_blocks', which would name all 71 stored gates for a field the writer never emitted -- a 71-warning flood on artifacts that cannot be rewritten (ledger rows are immutable). Nothing to read, nothing to measure.",
+ "files": [
+  "mini_vllm/attention.py",
+  "mini_vllm/kv_cache.py"
+ ],
+ "title": "KV block count and mirror stride headroom at batch 8",
+ "change_scope": [
+  "mini_vllm/attention.py",
+  "mini_vllm/kv_cache.py"
+ ],
+ "expected_effect": "<=1.0162 perf_index; the whole attention share of the step is smaller than the bar.",
+ "accuracy_risk": "high: block-table layout changes are exactly the class that moves greedy tokens.",
+ "risk": "unmeasurable without a new gate, and the gate bar is not reachable from the attention share alone.",
+ "test_plan": "token-identical replay plus a 4-round gate; not attempted.",
+ "rollback": "revert the attention edit.",
+ "estimated_minutes": 45,
+ "depends_on": [],
+ "conflicts_with": [
+  "120746-r1"
+ ]
+}

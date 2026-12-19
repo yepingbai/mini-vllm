@@ -1,0 +1,23 @@
+{
+ "passed": 5097,
+ "failed": 0,
+ "errors": 0,
+ "skipped": 0,
+ "xfailed": 1,
+ "baseline": 5092,
+ "raw": "5097 passed, 1 xfailed, 1 warning in 1286.50s (0:21:26)",
+ "command": "python -m pytest -q",
+ "duration_s": 1286.5,
+ "new_tests": 5,
+ "note": "full suite on branch bench-dev-improved-020726-agent1 with the round's gate directory absent from the tree (A6 order: suite, then ledger row, then artifacts, then the regenerated projections, then the doc/artifact test group). 5097 = 5092 passed last round + 5 net new tests, all in the replay's own coverage (the two existing aa_calibration modules only move an expected identity count from 59 to 67). The 1 xfailed is pre-existing. This is the run whose bytes ship. No lane, microbenchmark or gate process was alive during the run.",
+ "published": {
+  "final_head": "05930a3fa269f8a304e968893b23137f52a3b194",
+  "final_tree": "5ea53449fc574cdc27b0679c2ae2a86ea4c7fd4b",
+  "refs_containing": [
+   "refs/heads/bench-dev-improved-020726-agent1",
+   "refs/heads/prerelease",
+   "refs/remotes/origin/prerelease"
+  ],
+  "contract": "run-tree-sha/1"
+ }
+}

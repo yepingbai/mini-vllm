@@ -1,0 +1,49 @@
+{
+ "schema_version": 1,
+ "run_id": "074047",
+ "created_at": "2026-12-03T07:42:04+0800",
+ "branch": "bench-dev-improved-074047-agent1",
+ "proposal_id": "verification",
+ "agent": "agent1",
+ "tl_approval": "APPROVED_ONE",
+ "tl_signoff": "APPROVED_ONE",
+ "decision": "rejected",
+ "reason": "裁决 073009 留下的 b1 采样线索。用归档 A/A 的逐样本数据（benchmarks/results/gates/073009/aa/raw.json，4 轮 × 每臂每 case 2 个连续样本 = 4 group × 2，重建的逐轮比值与 comparison.json 完全吻合）在 log 空间做一元随机效应分解：样本内 sd 1.08/2.02/2.29%（b1/b8/prefill），轮级 sd 4.59/2.84/2.03%；样本散差只占两臂独立预测方差的 10–46%，82–90% 是 cell 级漂移。故每轮采样翻倍（--reps 2，门禁时长 ×2）只能把逐轮比值 sd 压低 2–12%（b1 0.98、b8 0.95、prefill 0.88），不是杠杆。b1 是噪声源的原因是两臂轮级漂移几乎不相关（ρ=−0.14，比值抵消 −13%），而 b8（ρ=0.82，抵消 82%）与 prefill（ρ=0.68，60%）已把共同漂移约掉。结论：唯一方差杠杆是轮数，即标定提案 E（1.02/8 轮）/H（1.02/16 轮）已在买的；线索作废，写进 CLOSED_DOORS 作废登记 BC1-E2 与 docs/PROPOSAL_GATE_CALIBRATION.md §2.6。未改阈值/脚本，零候选代码、未跑门禁、不合并、无新版本（v011）。",
+ "notes": "证据 benchmarks/results/gates/074047/variance_decomposition.json（+ 生成脚本，可复跑）；输入 benchmarks/results/gates/073009/aa/{raw.json,comparison.json}。kind=no_gate：本轮无候选代码，perf_index 按约定记 1.0。4 个 group、组内 4 df，方差分量为指示性。",
+ "kind": "no_gate",
+ "config": null,
+ "provenance": null,
+ "rounds": null,
+ "model": {
+  "path": null,
+  "sha256": null
+ },
+ "gate_artifact": "benchmarks/results/gates/074047/no_gate.json",
+ "perf_index": 1.0,
+ "candidate": null,
+ "baseline": null,
+ "metrics": null,
+ "accuracy": {
+  "passed": null,
+  "exact": null,
+  "total": null,
+  "token_agreement": null,
+  "mode": null,
+  "git_commit": null,
+  "model_sha256": null,
+  "golden_sha256": null,
+  "invalid_token_ids": null
+ },
+ "failure_reasons": [],
+ "gates": {
+  "G0_scope": true,
+  "G1_tests": true,
+  "G2_accuracy": false,
+  "G3_performance": false,
+  "G4_reproducibility": null,
+  "G5_review": false,
+  "G6_merge": false
+ },
+ "main_touched": false,
+ "gate_duration_s": null
+}

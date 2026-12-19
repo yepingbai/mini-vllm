@@ -1,0 +1,21 @@
+{
+ "passed": 5052,
+ "failed": 0,
+ "errors": 0,
+ "skipped": 0,
+ "xfailed": 1,
+ "baseline": 5041,
+ "raw": "5052 passed, 1 xfailed, 1 warning in 1283.17s (0:21:23)",
+ "command": "python3 -m pytest -q",
+ "duration_s": 1283.17,
+ "new_tests": 11,
+ "note": "full suite on branch bench-dev-improved-191648-agent1 with the round's gate directory absent from the tree (A6 order: suite, then ledger row, then artifacts, then the regenerated projections, then the doc/artifact test group). 5052 = 5041 baseline + 11 net new tests, all in the new tests/test_check_evidence_page_read_ownership.py. The 1 xfailed is pre-existing. Red-first reading on the same tests against base ae613238's scripts/check_evidence.py: '8 failed, 3 passed in 8.94s'. No lane, microbenchmark or gate process was alive during the run.",
+ "published": {
+  "final_head": "f742ad43f6e550ffc089efd234a07720008c1f0a",
+  "final_tree": "4d220ae73cdc23096b51e93e17cefa1fcf38f229",
+  "refs_containing": [
+   "refs/heads/bench-dev-improved-191648-agent1"
+  ],
+  "contract": "run-tree-sha/1"
+ }
+}

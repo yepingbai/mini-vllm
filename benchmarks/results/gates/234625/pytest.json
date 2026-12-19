@@ -1,0 +1,12 @@
+{
+ "cycle": "234625",
+ "run_id": 234625,
+ "passed": 1291,
+ "baseline": 1291,
+ "delta": 0,
+ "new_tests": [],
+ "raw": "1291 passed, 1 warning in 45.50s",
+ "command": "python3 -m pytest -q",
+ "base_sha": "ea845bdd3e24708cba54a679fbee6b437821b8af",
+ "note": "unmodified tree: this round changed no code"
+}

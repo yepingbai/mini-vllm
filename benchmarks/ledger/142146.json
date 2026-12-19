@@ -1,0 +1,35 @@
+{
+  "schema_version": 1,
+  "run_id": "142146",
+  "created_at": "2026-11-30T14:26:51+0800",
+  "branch": "bench-dev-improved-142146-agent1",
+  "proposal_id": "corr-142",
+  "agent": "agent1",
+  "tl_approval": "TL approved 1 main + 1 supplement from the deferred queue: corr-141 completions-stream usage (main), corr-142 chat-stream usage shape (supplement, same contract on the sibling endpoint)",
+  "tl_signoff": "",
+  "decision": "rejected",
+  "reason": "no admissible perf variable this round (all four perf lanes structurally closed: attention 1.0278, scheduling 1.0081, linear 1.0074/null, memory 1.0167 arithmetic-only); landed two client-visible SSE usage-accounting fixes instead, gate-inert by construction",
+  "notes": "Correctness round, no perf variable. Two client-visible OpenAI-compat accounting defects in the SSE usage shape, both in mini_vllm/server/api_server.py, landed together because they are one contract on two endpoints: the include_usage chunk must be a SINGLE trailing event with choices == [] whose usage covers the whole request, immediately before [DONE].\n\n(1) /v1/completions (_stream_completions, deferred from corr-141 at 141216): each finished choice yielded its own usage chunk carrying the full prompt_tokens, so n choices produced n usage chunks and a spec-following client summing them over-billed the prompt by n. Now usages[index] is collected per finished choice and one chunk is emitted after the worker-cancel finally: prompt summed only over index % n == 0 (valid because job indices are i*body.n + j), completion summed over all choices.\n(2) /v1/chat/completions (_stream_chat, corr-142): usage was attached to a choice-bearing chunk with finish_reason null, one per candidate, also repeating prompt_tokens. Now the same aggregation shape as the completions sibling; prompt_tokens taken once from the first finished choice, completion_tokens summed.\n\nBoth surfaces previously disagreed with their own NON-streaming responses for the identical payload (measured chat n=2: stream summed prompt 14 / total 18 vs non-stream 7 / 11). Non-streaming completions/chat and streaming completions are the reference shapes; chat streaming was the last inconsistent surface.\n\nPins: tests/test_api_server.py::test_stream_usage_with_multiple_choices_is_billed_once and ::test_chat_stream_usage_matches_non_stream_and_has_no_choice. Bite for the completions pin verified in-repo: revert only api_server.py -> 1 failed / 28 passed, new test the only failure. Suite 369 -> 371, all green (10.27 s).\n\nNO GATE BURNED, deliberately. No perf variable exists: attention 1.0278 (door #1), scheduling 1.0081 (door #11), linear 1.0074 (rows==8 panel sweep; NULL control read 0.92/0.89 under loadavg 26-31, bias-corrected ~1.000), memory 1.0167 arithmetic ceiling whose largest item (293.6 MB/step KV gather inside 362 MB/step of allocator churn) IS door #1; the memory lane's bit-identical in-process A/B that removes all nine per-step input tensors read b8 0.9926 / b1 1.0057 at CV 7-9%, i.e. under the resolution floor. The change set cannot move a gate case anyway: the gate goes through LLM.generate / bench_gate, never through FastAPI. Escape clause applied per docs/SCHEDULED_CYCLE_PROMPT.md.\n\nNot landed, queued with plans: samp-142 (top_k=0 -> -1 coercion; also REFUTES the 'HTTP 500' claim queued last cycle -- all four routes already return a shaped 400 -- and finds min_tokens documented in README but forwarded by neither request model, so {\"min_tokens\":8} silently no-ops), sched-142 (scheduler.py:69 prefill admission never counts len(self.running), so running can reach 2x max_num_seqs; reproduced max_num_seqs=2 -> running=4, and the over-admission makes model_runner's worst-case KV reservation unsound; gate-inert), lin-142 (loader.py:41 marks a fused parameter loaded after its FIRST shard, so a half-supplied qkv/gate_up is certified loaded and the missing rows keep torch.empty contents -- NaN or zeros, no warning), rel-142 (dashboard snapshot landed at 141216 claimed 'current prerelease 377fa8ae', a commit no pushed ref contains; this round publishes ON prerelease so the regenerated snapshot names the true base b2668c4, and the missing guard -- check_release_state.py never compares head_sha -- is queued as the fix).\n\nGate artefacts unchanged (no_gate). threshold, estimator, sample floor, accuracy definition, golden data: untouched. main untouched.",
+  "perf_index": null,
+  "candidate": null,
+  "baseline": null,
+  "metrics": null,
+  "accuracy": {
+    "passed": null,
+    "exact": null,
+    "total": null,
+    "token_agreement": null
+  },
+  "failure_reasons": [],
+  "gates": {
+    "G0_scope": true,
+    "G1_tests": true,
+    "G2_accuracy": false,
+    "G3_performance": false,
+    "G4_reproducibility": null,
+    "G5_review": false,
+    "G6_merge": false
+  },
+  "main_touched": false,
+  "gate_duration_s": null
+}

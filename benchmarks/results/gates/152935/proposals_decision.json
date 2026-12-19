@@ -1,0 +1,172 @@
+{
+ "run_id": "152935",
+ "cycle": "152935",
+ "agent": "agent1",
+ "branch": "bench-dev-improved-152935-agent1",
+ "base_sha": "5b304b1dbbf2e644948adf16419b989ac7e33177",
+ "decided_at": "2026-12-12T15:41:23",
+ "decision_precedes_b1": false,
+ "proposals_written_after_b1": false,
+ "proposals_written_after_b1_note": "proposal.json 的 mtime 是 15:31:45–15:34:39，B1 `43c16247` 在 15:40:24 提交——8 份提案全部早于施工，所以写 false。",
+ "decision_precedes_b1_note": "裁决文件落盘在 2026-12-12T15:41:23，晚于 B1 15:40:24；但裁决的**内容**只引用 B1 之前就存在的两份提案原文（`tests/test_make_report.py:373` 与 `tests/test_sampling_params_finite.py:199` 的原文）与 worker 在仓库外做的探针，没有引用任何 B1 之后才写下的行号。为不制造假时钟，这里如实写 false。",
+ "decision_conditions_quote_implementation": false,
+ "code_existed_at_decision_time": "被改的两个断言在 base `5b304b1d` 上就有（` or report` 与 `len(...) >= 0`），裁决描述的是既有代码；B1 之后新增的只有「把兜底项删掉 / 换成等值断言」本身。",
+ "approved": {
+  "id": "152935-lane7-arm-two-tautological-assertions",
+  "lane": "lane7",
+  "why": "队列第 1 项就是这一格（`docs/CYCLE_RUNBOOK.md` §7.349 K.1 明确写「下一个 tests-only 槽位」），而它被上一轮以「刚给测试加了一条见证用例，不叠第二条」为由推迟——本轮没有别的测试改动，推迟理由不再成立。选它还有三个硬理由：(1) 证据是**本轮独立复算出来的**，不是提案自述：lane7 在仓库外的探针目录里测了 armed 谓词的四格真值表，我另外自己跑了两个反向对照——把 `tests/test_sampling_params_finite.py` 的 `== 2` 改成 `== 3` 的红副本 `1 failed`；把 `tests/test_make_report.py` 的空报告输入换成有 hw 的输入后 armed 断言 `1 failed`，而修前的 ` or report` 对同一输入返回整段 markdown（真值）——两条都证明「新断言是活的、旧的不是」。(2) 风险下界是构造性的：只动 `tests/` 两个文件各一行，不碰生产代码、不碰计时 tuple、不改变任何一次 forward、不产生也不消费任何 logits，所以既不需要门禁也不需要精度。(3) 一旦落地，`tests/` 里这一类「用真值变量当兜底」的断言就清空了：`git grep -nE \"assert .* or (True|1)\"` 只剩 `tests/test_benchmarks.py:156` 的 `cpu_count() or 1`（真实的回退，不是断言兜底）。"
+ },
+ "filed_clocks": {
+  "lane1": "15:32:58",
+  "lane2": "15:34:20",
+  "lane3": "15:33:45",
+  "lane4": "15:31:45",
+  "lane5": "15:34:39",
+  "lane6": "15:32:52",
+  "lane7": "15:33:30",
+  "lane8": "15:34:35"
+ },
+ "not_filed": [],
+ "late_filed": [],
+ "b1_clock": "15:40:24",
+ "verdicts": {
+  "lane1": {
+   "lane": "lane1",
+   "proposal_id": "152935-lane1-bounded-prefill-streak",
+   "worker_verdict": "BUILD",
+   "verdict": "deferred",
+   "reason": "本轮最强的一条**代码**改动：`Scheduler` 今天没有 prefill 连续上界，worker 在干净 base 上的复现是「900 token 的 prompt 排在 1 个常驻 decoder 前面、`max_num_batched_tokens=32` → 28 个连续 prefill-only 步、常驻请求 completion tokens 增量为 0」。但它不该挤进这一轮：守卫在门禁负载下**不会触发**（`bench_gate.py:218-228` 的预算 2048、`max_num_seqs=16`，golden prompt 最长 512，worker 模拟 decode_b8 形状量到 0 次触发），所以门禁对它是零证据——合并一条「门禁看不见、只有单测能证明」的调度语义改动，值得一个专门的轮次去写它自己的 3 个 hunk + 计数器 + 复用既有 17 个 scheduler 用例，而不是在 tests-only 轮次里顺手做。它被登记为下一轮第一顺位，配方已写进 queue_carried。"
+  },
+  "lane2": {
+   "lane": "lane2",
+   "proposal_id": "152935-lane2-block-table-clamp-dtype-write-through",
+   "worker_verdict": "BUILD",
+   "verdict": "deferred",
+   "reason": "`attention.py:343` 的 `clamp_` 写穿是真的（int64 表会被原地改成 0，int32 因为 `.to` 复制而免疫），但它落在计时 tuple（`mini_vllm/layers/`）里：即使 `copy=True` 在现网 int32 路径上值/分配中性，改计时 tuple 内的文件而**不跑门禁**会留下 `timed_path_untouched: false` + 无测量，这是本轮记不动的一笔账。登记为下一轮（它自带 out-of-tree 的 RED 用例，修法一个关键字）。"
+  },
+  "lane3": {
+   "lane": "lane3",
+   "proposal_id": "152935-lane3-doc-linear-panel-citation-repoint",
+   "worker_verdict": "BUILD",
+   "verdict": "deferred",
+   "reason": "只修 `docs/SCHEDULED_CYCLE_PROMPT.md:137` 的陈旧锚点是一行 doc-only 改动，与它同车的 fp64 表要专门 dtype 轮；两者不该并成一个变量。"
+  },
+  "lane4": {
+   "lane": "lane4",
+   "proposal_id": "152935-lane4-kvcache-blocks-zero-sentinel-comment",
+   "worker_verdict": "BUILD",
+   "verdict": "deferred",
+   "reason": "`config.py:94-95` 的假注释 + `tests/test_engine_e2e.py:405-406` 的弱断言也是零门禁，但它要顺带改注释与测试两处语义，本轮已有一个测试变量，不叠。"
+  },
+  "lane5": {
+   "lane": "lane5",
+   "proposal_id": "152935-lane5-vocab-hole-default-bound",
+   "worker_verdict": "DEFER",
+   "verdict": "deferred",
+   "reason": "DEFER：词表洞的默认路径上界要动 3 个文件、会改变 2/40 固定种子的抽样结果，而门禁对它是空的（golden 全 greedy、零个洞内 id）；需要先决定「接受种子契约变化」还是「作用域豁免」。"
+  },
+  "lane6": {
+   "lane": "lane6",
+   "proposal_id": "152935-lane6-bench-gate-sha256-additive-a73",
+   "worker_verdict": "BUILD",
+   "verdict": "deferred",
+   "reason": "BUILD 但推迟：`run_gate.py` 增记 `bench_gate_sha256` + A73 改成字段表（加法），两者必须同一变量；它比本轮变量大，且要同时改 3 处注释与计数契约。配方见 queue_carried。"
+  },
+  "lane7": {
+   "lane": "lane7",
+   "proposal_id": "152935-lane7-arm-two-tautological-assertions",
+   "worker_verdict": "BUILD",
+   "verdict": "approved",
+   "reason": "队列第 1 项；证据可独立复算；只动 tests/ 两行；零门禁、零精度、零生产代码。"
+  },
+  "lane8": {
+   "lane": "lane8",
+   "proposal_id": "152935-lane8-a103-warn-to-error",
+   "worker_verdict": "BUILD",
+   "verdict": "deferred",
+   "reason": "BUILD 但推迟：A103 从 WARN 升 ERROR 已实测「不会烧到 1179 行账本」（真树 5/5、`counts [5,5,0]`、0 findings），是下一个 governance 槽位的第一顺位；本轮先清测试债。"
+  }
+ },
+ "verdict_field_note": "verdict 只有 approved / deferred 两种取值；worker 自评的 DEFER 也记 deferred，原始自评保留在 worker_verdict。",
+ "queue_carried": [
+  {
+   "rank": 1,
+   "source": "lane1",
+   "proposal_id": "152935-lane1-bounded-prefill-streak",
+   "title": "Scheduler 连续 prefill-only 上界（下一轮第一顺位）",
+   "why_now": "worker 在干净 base 上复现 28 步饥饿；守卫在门禁负载下不触发（预算 2048 vs 最长 512 prompt），所以它是**代码**变量而不是性能变量，但它需要自己的一轮来写 3 个 hunk + 计数器 + 复用 17 个既有 scheduler 用例。",
+   "build_recipe": [
+    "`scheduler.py:68` 之后（`self._requeue_unaccounted()` 之后）加计数器与上界参数 `max_consecutive_prefill_only_steps=1`；",
+    "`:105` 的 pass-1 返回处记账；`:108-139` 的 decode 分支原样搬进 `_schedule_decode`（保留 `:128-136` 的 RuntimeError 文案与 `:138` 的 `extendleft`）；",
+    "`:158-164` 的 `_requeue_unaccounted` 里重置计数；",
+    "测试追加在 `tests/test_scheduler.py:339`，断言 `max_run <= 1`（当前代码量到 `max_run=28`，所以断言天然是红的）；",
+    "**不要**照搬 `.orchestrator/deferred/110939/` 的 patch 整段：它已不可 `git apply`（`scheduler.py:65` 锚点被 `:68` 插入打断），且其中「TPOT ≤ 2×」一句是从关闭车道带出来的未测量主张，落地前删掉。"
+   ]
+  },
+  {
+   "rank": 2,
+   "source": "lane2",
+   "proposal_id": "152935-lane2-block-table-clamp-dtype-write-through",
+   "title": "`attention.py:343` int64 block table 的 `clamp_` 写穿（一个关键字）",
+   "why_now": "`block_tables[:, :num_blocks].to(torch.long).clamp_(min=0)`：dtype 已是 int64 时 `.to` 返回同一张量，`clamp_` 把调用方的 `-1` 填充原地改成 `0`；两个生产者今天都是 int32 所以潜伏。改法是 `.to(torch.long, copy=True)`，在现网路径上值/分配中性，但它落在计时 tuple 内——下一轮要么跑门禁，要么在无门禁轮里明确记账 `timed_path_untouched: false`。",
+   "build_recipe": [
+    "新 `tests/test_block_table_dtype_purity.py`（worker 已在仓库外写好并验证过 RED：未改的树上 `1 failed, 2 passed`，只改 `:343` 的副本上 `31 passed`）；",
+    "`mini_vllm/layers/attention.py:343` 一个关键字；",
+    "既有 attention/KV 7 个文件 `28 passed` 作为回归；",
+    "该文件另有一个回退选项（只把测试作为 strict xfail 落地），但那只是把缺陷写进文档、不消除它。"
+   ]
+  },
+  {
+   "rank": 3,
+   "source": "lane8",
+   "proposal_id": "152935-lane8-a103-warn-to-error",
+   "title": "A103 `WARN` → `ERROR`（governance 槽位第一顺位）",
+   "why_now": "实测真树 `counts [5,5,0]`、0 findings、A103 不开账本行 ⇒ 升级不会烧到 1179 行历史；今天 stale `P_512 ≥ 1.20`、反向 `CV ≥ 0.08`、丢掉 `T_b1` 三行都只得到 `WARN` / `RESULT: PASS` / exit 0。",
+   "build_recipe": [
+    "`scripts/check_evidence.py:10241-10268` 三处发射点改 level；",
+    "新断言（现有 A103 测试不 pin level，所以新断言天然是 RED）+ 一条真树回归断言 `[5,5,0]` / `rep==[]`；",
+    "注意 baseline 目前 0 条、`frozen_at=None`，把 `docs:A103-...` 键塞进 baseline 会自己触发 Z1。"
+   ]
+  },
+  {
+   "rank": 4,
+   "source": "lane6",
+   "proposal_id": "152935-lane6-bench-gate-sha256-additive-a73",
+   "title": "`run_gate.py:727` 增记 `bench_gate_sha256` + A73 改成「字段→路径」加法表",
+   "why_now": "A73 实现在 `check_evidence.py:7547-7593`（`_a73_gate_script_digests`）与 `:7597-7674`（`check_gate_script_identity`），唯一读字段在 `:7644`；60/1179 行带 `gate_script_sha256`、0 行带 `bench_gate_sha256`，所以只能**加法**不能替换（替换会把现网覆盖 60→0 而没有任何测试变红）。"
+  },
+  {
+   "rank": 5,
+   "source": "lane4",
+   "proposal_id": "152935-lane4-kvcache-blocks-zero-sentinel-comment",
+   "title": "`config.py:94-95` 的假注释（`0 = 按 max_model_len 精确分配`）+ `tests/test_engine_e2e.py:405-406`",
+   "why_now": "`model_runner.py:233` 是 `if config.num_kvcache_blocks <= 0:`，所以 `0` 与 `-1` 同义（都按 RAM 自动定），注释与测试注释都在说反话；顺带 `config.py:86` 还有一条已被 `:87-88` 否掉的 `max_model_len=0` 豁免说法。"
+  },
+  {
+   "rank": 6,
+   "source": "lane5",
+   "proposal_id": "152935-lane5-vocab-hole-default-bound",
+   "title": "采样器词表洞的默认路径上界（DEFER，需先定种子契约）",
+   "why_now": "洞是 `[151669,151936)` 共 267 个 id，`convert_ids_to_tokens→None`；只改 `Sampler` 不够（无 `__init__`/无 tokenizer），实际是 3 个文件；默认开启会改变 2/40 固定种子抽样，`tests/test_sampler_seed.py` 正 pin 着这个契约；而门禁对它是**空的**（golden 全 greedy、零个洞内 id、性能只数 token）。"
+  },
+  {
+   "rank": 7,
+   "source": "lane3",
+   "proposal_id": "152935-lane3-doc-linear-panel-citation-repoint",
+   "title": "`docs/SCHEDULED_CYCLE_PROMPT.md:137` 的陈旧锚点 `linear.py:58` → `linear.py:99`（doc-only 槽位）",
+   "why_now": "`git show 07ce1923:mini_vllm/layers/linear.py` 的 `:58` 当时确实是 rows 1–8 的派发，今天是 `_panel_plan` 的 `return None`；A54（`check_evidence.py:5657-5676`）只校验行号在范围内、自述判断不了内容，`tests/test_lm_head_last_token.py:19` 有同一处，`benchmarks/results/gates/191001/no_gate.json` 是 docs-only 先例。fp64 表另起 dtype 轮。"
+  }
+ ],
+ "note_process": "8 份提案全部落盘（mtimes 15:31:45–15:34:39），B1 `43c16247` 在 15:40:24 提交：**提案早于施工**。裁决文件本身写在 2026-12-12T15:41:23，也就是 B1 之后——因为我把 8 份提案读完、决定批准 lane7、并先跑完 GREEN/RED 反向对照之后，才把决定落成文件。审计只能看文件时钟，所以 `proposals_decision.json` 里 `decision_precedes_b1` 如实记 false，并在 `decision_precedes_b1_note` 里写清「决定时刻在施工之前、裁决文件落盘在之后」，不用假时间戳把它抹平。",
+ "census": {
+  "proposals": 8,
+  "approved": 1,
+  "deferred": 7,
+  "rejected": 0,
+  "worker_self_verdicts": {
+   "BUILD": 7,
+   "DEFER": 1,
+   "REJECT": 0
+  }
+ }
+}

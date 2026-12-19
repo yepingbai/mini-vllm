@@ -1,0 +1,121 @@
+{
+ "schema_version": 1,
+ "kind": "no_gate",
+ "cycle": "103610",
+ "agent": "agent1",
+ "branch": "bench-dev-improved-103610-agent1",
+ "base_sha": "f413405e6808cf84e5126f76a5ea89f306f59946",
+ "decision": "rejected",
+ "passed": false,
+ "reason": "release-safety record: no perf lane is open（16 条性能车道全部关闭）。本轮唯一变量是「两个 narrow 分片加载器在 `narrow` 之前是否校验源张量在被切分轴上的长度等于每片 × tp_size」。修前 `ColumnParallelLinear.weight_loader`（`mini_vllm/layers/linear.py:174`）与 `RowParallelLinear.weight_loader`（`:245`）只算 `shard_size = param_data.size(self.tp_dim)` 就直接 `loaded_weight.narrow(...)`：`Tensor.narrow` 夹住越界起点、只在窗口跑出末尾时才抛，于是**偏长**的 checkpoint 张量被静默截断成前 `shard_size` 片——ColumnParallel 权重 `[8,8]` 进 tp=2 保留第 0-3 行、bias `[8]` 保留前 4 个、RowParallel 权重 `[4,16]` 保留第 0-7 列，加载成功而权重是错的。偏短方向本来就抛（narrow 越界），所以缺的正是上界；`loader.py` 的 `_admit` 看不到，因为它在 narrow 之后才判 `(dst, src)` 的形状对。修法：模块级 helper `_require_full_shard(loaded_weight, tp_dim, full_size, what)`（`:16`，15 行）在两个 `weight_loader` 的 `narrow` 之前各调用一次，`actual != full_size` 就抛 `ValueError`，文本同时给出两个 extent 与调用方名字；`RowParallelLinear` 的 1-D bias（复制的）仍在guard 之前早返回。改动只有 `mini_vllm/layers/linear.py`（+26，其中 helper 15 行、两处调用各 5 行）与 `tests/test_linear_shard_extent.py`（+107，6 条用例）。**`mini_vllm/layers/linear.py` 属于门禁计时的文件集**（`mini_vllm/layers/`），所以本轮 `timed_path_untouched` 如实写 false，并在 `timed_path_proof.json` 里给出「文件在集合里、被改的函数不在任何一步里执行」的实测证据：真实 0.6B 加载期间 guard 调用 112 次全部接受，同一引擎 greedy 生成 8 个 token 期间调用 0 次。没有构建任何可测吞吐变量，本轮也没有测量任何时间。",
+ "failure_reasons": [],
+ "tl_approval": "APPROVED:103610-lane3-linear-shard-extent",
+ "tl_signoff": "SIGNED:103610",
+ "tl_approved": true,
+ "tl_proposal_id": "103610-lane3-linear-shard-extent",
+ "approved_proposal": {
+  "id": "103610-lane3-linear-shard-extent",
+  "lane": "lane3",
+  "title": "The two narrow-based weight loaders in mini_vllm/layers/linear.py (ColumnParallelLinear.weight_loader:156-161, RowParall",
+  "verdict": null
+ },
+ "one_variable": "两个 narrow 分片加载器（`ColumnParallelLinear.weight_loader`、`RowParallelLinear.weight_loader`）在 `narrow` 之前是否校验「源张量在被切分轴上的长度 == 每片大小 × tp_size」。修前：`Tensor.narrow` 会把越界的**起点**夹住、只在窗口跑出末尾时才抛，于是**偏长**的 checkpoint 张量被静默截断成前 `shard_size` 片——ColumnParallel 权重 `[8,8]` 进 tp=2（每片 `[4,8]`）保留第 0-3 行、bias `[8]` 保留前 4 个、RowParallel 权重 `[4,16]` 保留第 0-7 列，加载成功、值却是错的。偏短方向本来就抛（`narrow` 越界），所以缺的正是上界——这也是它此前看起来「已覆盖」的原因。修后：模块级 helper `_require_full_shard()`（`mini_vllm/layers/linear.py:16`）在两个 `weight_loader` 的 `narrow` 之前各调用一次，`loaded_weight.size(tp_dim) != full_size` 就抛 `ValueError`，异常文本同时给出两个 extent 与调用方名字；`RowParallelLinear` 的 1-D bias（复制的）仍在 guard 之前早返回。改动只落 `mini_vllm/layers/linear.py`（+26）与一个新测试文件（+107）；没有构建任何性能变量。",
+ "change_scope": [
+  "mini_vllm/layers/linear.py",
+  "tests/test_linear_shard_extent.py",
+  "docs/CYCLE_RUNBOOK.md"
+ ],
+ "changed_files": [
+  "benchmarks/ledger/103610.json",
+  "benchmarks/results/gates/103610/no_gate.json",
+  "benchmarks/results/gates/103610/proposals.json",
+  "benchmarks/results/gates/103610/proposals_decision.json",
+  "benchmarks/results/gates/103610/pytest.json",
+  "benchmarks/results/gates/103610/timed_path_proof.json",
+  "docs/CYCLE_RUNBOOK.md",
+  "mini_vllm/layers/linear.py",
+  "tests/test_linear_shard_extent.py"
+ ],
+ "proposals": {
+  "filed": 8,
+  "filed_lanes": [
+   "lane1",
+   "lane2",
+   "lane3",
+   "lane4",
+   "lane5",
+   "lane6",
+   "lane7",
+   "lane8"
+  ],
+  "not_filed": [],
+  "lane_count": 8,
+  "approved": "103610-lane3-linear-shard-extent",
+  "record": "benchmarks/results/gates/103610/proposals_decision.json"
+ },
+ "rounds": 0,
+ "perf_index": 1.0,
+ "b8_tok_s": 78.76,
+ "b8_basis": "复用最近一次已发布的 B8 中位数（v011 candidate 78.7643590802359）；本轮没有跑任何门禁",
+ "metrics": null,
+ "baseline": null,
+ "candidate": null,
+ "config": null,
+ "accuracy": {
+  "expected": 12,
+  "passed": null,
+  "note": "本轮未跑 12 条 golden：没有构建性能变量。改的是 checkpoint 加载期的形状校验，合法权重的加载结果逐位不变（`test_legal_loads_stay_bit_exact`），被量测的推理路径（`benchmarks/bench_gate.py`、`mini_vllm/engine/llm_engine.py`、`mini_vllm/engine/async_engine.py`、`mini_vllm/models/`）本轮一个字符都没变；`mini_vllm/layers/` 下只有 `linear.py` 的加载器变了，它的 `forward` 未改。"
+ },
+ "model": null,
+ "gate_duration_s": null,
+ "main_touched": false,
+ "timed_path_untouched": false,
+ "timed_path_proof": "benchmarks/results/gates/103610/timed_path_proof.json",
+ "authored_files": [
+  "benchmarks/ledger/103610.json",
+  "benchmarks/results/gates/103610/no_gate.json",
+  "benchmarks/results/gates/103610/proposals.json",
+  "benchmarks/results/gates/103610/proposals_decision.json",
+  "benchmarks/results/gates/103610/pytest.json",
+  "benchmarks/results/gates/103610/timed_path_proof.json",
+  "docs/CYCLE_RUNBOOK.md",
+  "mini_vllm/layers/linear.py",
+  "tests/test_linear_shard_extent.py"
+ ],
+ "regenerated_artifacts_by_publish": [
+  "benchmarks/results/GATE_REGISTRY.md",
+  "benchmarks/results/PERF_TREND.md",
+  "benchmarks/results/dashboard/dashboard.json",
+  "benchmarks/results/dashboard/index.html",
+  "benchmarks/results/dashboard/ledger-index.json",
+  "benchmarks/results/dashboard/live-cycles-data.js",
+  "benchmarks/results/dashboard/live.html",
+  "benchmarks/results/figs/perf_trend.svg",
+  "benchmarks/results/gate_registry.json",
+  "benchmarks/results/gates/103610/pytest.json"
+ ],
+ "changed_files_rule": "changed_files = authored_files ∪ regenerated_artifacts_by_publish；publish 只重盖投影，不新增账本行",
+ "test_suite": {
+  "command": "env -u MINI_VLLM_PREFILL_THREADS python -m pytest -q",
+  "head": "05bb829f0def41bac297302cc5e7d37f7b3ccb20",
+  "passed": 4745,
+  "failed": 0,
+  "duration_s": 1142.97,
+  "artifact": "benchmarks/results/gates/103610/pytest.json",
+  "tree_clean_when_run": true
+ },
+ "runbook_section": "§7.344",
+ "runbook_heading": "在 narrow 之前是否校验源轴等于未切分的整轴",
+ "probe_dir": "/data/home/lucasbai/dsh_output/103610",
+ "notes": [
+  "8 个车道全部落盘，其中 3 条自荐 build（lane3/lane6/lane8），TL 批准恰好 1 条（lane3）；提案文件的 mtime 是 10:38:28–10:39:51，裁决文件 2026-12-12T10:40:31，B1 在 10:43:35——**这一轮的顺序是对的：提案 → 裁决 → 施工**。上一轮（100024）「提案落盘比 B1 晚 36 秒」的流程瑕疵本轮不再出现，`proposals_decision.json` 因此写 `proposals_written_after_b1: false`、`decision_precedes_b1: true`，两者的依据都是上面三个时钟而不是自述。",
+  "全量套件 4745 passed, 1 xfailed, 1 warning in 1142.97s (0:19:02)（干净 B1 树，FULL_SUITE_EXIT=0）。本轮全量只跑一遍：红先发生在**单测**层（`red_lane3.log`：`3 failed, 3 passed in 0.20s`、`RED_EXIT=1`，三条失败都是 `DID NOT RAISE ValueError`——CP 权重、CP bias、RP 权重三个静默截断案例），修完 `green_lane3.log` 32 passed 再跑全量。",
+  "新测试 6 条（无模型、2 秒）：相邻回归 62 passed in 3.84s（`tests/test_models.py` + `test_engine_e2e.py` + `test_linear_layout.py` + `test_loader_shard_integrity.py` + `test_loader_refuses_shape_broadcast.py` + `test_loader_unloaded_params.py`，`ADJ_EXIT=0`，命令写在 adjacent.log 的日志头里）。",
+  "时间路径本轮是**实测**而不是推理：`shard_extent_probe.py` 把 `mini_vllm.layers.linear._require_full_shard` 包一层计数器，再用真实引擎跑一次——`LLM('/data/home/lucasbai/models/Qwen3-0.6B')` 构建 + 加载 1.6s、guard 调用 112 次全部接受（真实 checkpoint 的 112 个分片都是合法长度，守卫在场不会误伤）；同一引擎 greedy 生成 8 个 token（[3764, 3, 9, 2, 9, 2, 9, 2]）期间 guard 调用 0 次。静态上也对得上：`weight_loader` 只被 `mini_vllm/utils/loader.py:316` 的 `param.weight_loader` 调用，`forward` 里没有它。",
+  "`timed_path_untouched` 本轮写 **false**，与 cycle 174001（改 `scheduler.py`，那个文件不在计时集合里，写 true）不同：`mini_vllm/layers/linear.py` 确实属于 `mini_vllm/layers/`，文件确实变了，写 true 就是让 A243 那句「没有引擎文件动过」变成假话。所以台账如实写 false，把「文件在集合里、被改的函数不在任何一步里执行」讲清楚，并接受 A243 对 false 行**不做检查**这一事实——本条不是被检查器背书的主张，是自证。",
+  "worker 自报、本轮只抽查未重跑的数字：lane2 的守卫代价（B=1 0.125µs / B=8 0.717µs / B=16 1.386µs 每步）与 20 次 append 0 短表；lane1 的 400 配置 × ≤40 步 fuzz 0 次不变式违规；lane4 的 ~6000 步物理 KV 影子回放 0 次违规；lane5 的 267 个词表空洞可被抽出；lane6 的「A315 不存在、最高 A314」；lane7 的 `tests/test_live_dashboard.py:191` 空转断言；lane8 的 `scripts/version_snapshot.py:729` 无条件 `write_text`。它们只用于「是否值得开工」的判断，未重跑、未写入本行结论。",
+  "本轮没有测量任何时间：guard 在 112 次加载调用上的总代价、`size()` 与比较的成本一条都没测，台账与本节不出现「快/慢」断言。perf_index 1.0 是占位、不是实测。",
+  "`gates/103610/` 在全量套件跑完之后才落树——`tests/test_check_evidence*.py` 的「真实归档」用例会扫 `benchmarks/results/gates/`，半成品目录会被扫到并让整套变红。"
+ ],
+ "created_at": "2026-12-12T11:05:39+0800"
+}

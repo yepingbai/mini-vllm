@@ -1,0 +1,49 @@
+{
+  "schema_version": 1,
+  "run_id": "181004",
+  "created_at": "2026-12-05T18:13:54+0800",
+  "branch": "bench-dev-improved-181004-agent1",
+  "proposal_id": "181004-deadline-audit",
+  "agent": "agent1",
+  "tl_approval": "APPROVED:181004-deadline-audit",
+  "tl_signoff": "agent1 (TL)",
+  "decision": "rejected",
+  "reason": "audit-only arm: cycle 181004 closed rejected with no construction commit. Probes and their outcome: bundle manifest.accuracy string (only 4/11 resolve to a confirmation, refused); GATE_REGISTRY.md table (owned by A86/A89); row config vs artifact config (owned by check_config_identity, 1333 leaf claims clean); accuracy certificate case set vs golden's acc-01..acc-12 (122 certificates set-equal, owned by check_accuracy_case_coverage/exact); checker-id vs test-docstring coverage (159 ids, only A43 unnamed, A197 owns); accepted-row order vs version numbering (11 vs 11, drift 0); rounds[*].perf_index vs the geometric mean of that round's own case ratios (638 rows read, 60 with rounds, 0 drift, case keys decode_b8/decode_b1/prefill_512) -- a genuine unowned arithmetic closure, carried to the next cycle. No threshold, no golden byte and no measurement path changed; v011 decode_b8 78.76 tok/s stands as the latest measured perf number.",
+  "notes": "release-safety arm: no timed path touched, no gate run, perf_index pinned to 1.0; v011 decode_b8 78.76 tok/s stands as the latest measured perf number",
+  "kind": "no_gate",
+  "config": null,
+  "provenance": null,
+  "rounds": null,
+  "model": {
+    "path": null,
+    "sha256": null
+  },
+  "gate_artifact": "benchmarks/results/gates/181004/no_gate.json",
+  "perf_index": 1.0,
+  "candidate": null,
+  "baseline": null,
+  "metrics": null,
+  "accuracy": {
+    "passed": null,
+    "exact": null,
+    "total": null,
+    "token_agreement": null,
+    "mode": null,
+    "git_commit": null,
+    "model_sha256": null,
+    "golden_sha256": null,
+    "invalid_token_ids": null
+  },
+  "failure_reasons": [],
+  "gates": {
+    "G0_scope": true,
+    "G1_tests": null,
+    "G2_accuracy": false,
+    "G3_performance": false,
+    "G4_reproducibility": null,
+    "G5_review": false,
+    "G6_merge": false
+  },
+  "main_touched": false,
+  "gate_duration_s": null
+}

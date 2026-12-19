@@ -1,0 +1,58 @@
+{
+ "run_id": "215620",
+ "cycle": "215620",
+ "agent": "agent1",
+ "branch": "bench-dev-improved-215620-agent1",
+ "base_sha": "c1041a2a5bca2de71f8e26b7ebf6456d0d5d5119",
+ "decided_at": "22:04:43",
+ "approved": {
+  "id": "215620-lane7-approved-field-shape-guard",
+  "lane": "lane7",
+  "title": "prelease_publish 的 approved 字段：把 AttributeError 崩溃换成一行可读拒绝（崩溃集合不变）",
+  "one_variable": "prelease_publish 读决定文件的 `approved` 时先判 isinstance(dict)：真值非对象返回既有「is not a decision record」拒绝串，falsy 非对象走原路径，使拒绝集合等于今天的崩溃集合。公式、常量、archive 扫描的报告语义、写端一律不动。",
+  "verdict": "PATCH_READY",
+  "reason": "本轮唯一变量。TL 亲验：补丁前 4 条新用例 3 条红（AttributeError @ scripts/prelease_publish.py:450，四种真值形状 str/list/int/bool 各一次），补丁后 11 passed；形状普查 771 份决定文件 = 458 dict / 310 无键 / 3 null / 0 真值非 dict（与 lane7、lane8 各自独立数出的一致）；--check exit 0 且 changed 无，archive 报告仍是同样那一条 151003。lane8 独立复现同一崩溃点并同意把它排在队列第 0（它提的另一条 ci_local commit claim 被本轮顶到下一轮第 0）。",
+  "approval_conditions": [
+   "isinstance guard on `approved` only; falsy non-objects keep the old path so the refusal set == today's crash set",
+   "refusal text reuses the existing 'not a decision record' sentence (:443) and names the run",
+   "4 new tests: string approved, all four truthy non-object shapes, missing/null/[]/\"\" stay quiet, archive scan survives one malformed file",
+   "no change to the archive scan's report-only semantics, to mini_vllm/, to any timed path, or to any other reader"
+  ]
+ },
+ "filed_clocks": {
+  "lane1": "21:59:32",
+  "lane2": "22:01:09",
+  "lane3": "21:59:39",
+  "lane4": "22:03:39",
+  "lane5": "22:00:14",
+  "lane6": "22:00:28",
+  "lane7": "22:00:35",
+  "lane8": "22:01:34"
+ },
+ "late_filed": [],
+ "verdicts": {
+  "lane1": "deferred",
+  "lane2": "deferred",
+  "lane3": "deferred",
+  "lane4": "declined",
+  "lane5": "deferred",
+  "lane6": "declined",
+  "lane7": "approved",
+  "lane8": "deferred"
+ },
+ "census": {
+  "decision_files": 771,
+  "approved_dict": 458,
+  "approved_missing": 310,
+  "approved_null": 3,
+  "approved_null_rows": [
+   "130001-r2",
+   "150001",
+   "025204"
+  ],
+  "approved_truthy_non_object": 0,
+  "unparseable": 0,
+  "crash_hits_today": 0,
+  "flips_after_patch": 0
+ }
+}

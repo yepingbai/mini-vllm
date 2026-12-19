@@ -1,0 +1,27 @@
+{
+ "approved": {
+  "cycle": "014006",
+  "id": "errata-is-the-only-amendment-nobody-reads",
+  "note": "TL approved the single release-engineering variable; the other seven lanes were refuted and filed above"
+ },
+ "artifact": "benchmarks/results/gates/014006/no_gate.json",
+ "base_sha": "dc385885",
+ "branch": "bench-dev-improved-014006-agent1",
+ "cycle": "014006",
+ "decision": "rejected",
+ "filed": [
+  "errata-is-the-only-amendment-nobody-reads",
+  "errata-is-the-only-amendment-nobody-reads-w2",
+  "errata-is-the-only-amendment-nobody-reads-w3",
+  "errata-is-the-only-amendment-nobody-reads-w4",
+  "errata-is-the-only-amendment-nobody-reads-w5",
+  "errata-is-the-only-amendment-nobody-reads-w6",
+  "errata-is-the-only-amendment-nobody-reads-w7",
+  "errata-is-the-only-amendment-nobody-reads-w8"
+ ],
+ "kind": "no_gate",
+ "lane_count": 8,
+ "perf_index": 1.0,
+ "record": ".orchestrator/proposals/014006/proposals.json",
+ "run_id": "014006"
+}

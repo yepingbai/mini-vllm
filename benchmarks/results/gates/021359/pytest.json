@@ -1,0 +1,25 @@
+{
+  "artifact": "benchmarks/results/gates/021359/pytest.json",
+  "passed": 4968,
+  "failed": 0,
+  "errors": 0,
+  "skipped": 0,
+  "baseline": 4951,
+  "raw": "4968 passed, 1 xfailed, 1 warning in 1211.38s (0:20:11)",
+  "command": "python -m pytest -q",
+  "tree": "07eaf99c (cc6c1b66) — code-only tree: the gate dir was parked outside the repo while the suite ran",
+  "new_tests": [
+    "tests/test_prelease_unstable_pin_preflight.py"
+  ],
+  "new_tests_count": 17,
+  "note": "4951 on the base tree (the v011 freeze count) + 17 new = 4968; the 17 new tests are the publish pin preflight pins. The suite started on the code-only tree with benchmarks/results/gates/021359 parked outside the repo; the docs edits (§7.386 plus the CLOSED_DOORS field path) landed while it ran, so the four doc-reading files were re-run afterwards on the final tree (doc_tests_rerun). Load was shared with unrelated jobs (scripts/ci.py --cov and a weengine pytest, 80-97% CPU each), which is why this run took 1211 s inside the 995-1253 s the archive already reports rather than at its fast end.",
+  "doc_tests_rerun": "89 passed in 170.83s (0:02:50) — tests/test_check_evidence.py, test_check_evidence_doc_links.py, test_check_evidence_document_references.py, test_check_evidence_markdown_table.py, run on 03:0x after the ledger row, the docs edits and the publish regeneration of the nine projections. The earlier attempt on the pre-publish tree was 2 failed / 87 passed: both failures were the dashboards and gate_registry still being one cycle behind (A22-A37, A44/A45), which is the projection lag the publish step exists to clear, not a doc defect.",
+  "published": {
+    "final_head": "4a90651c86f5ebc32b050fb5ad93a95214a98d13",
+    "final_tree": "596ecc13563dbc6a7400882d63e5c91742a1cc96",
+    "refs_containing": [
+      "refs/heads/prerelease"
+    ],
+    "contract": "run-tree-sha/1"
+  }
+}

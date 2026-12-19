@@ -1,0 +1,66 @@
+[
+ {
+  "agent": "worker1",
+  "claim": "模型分派只认 architectures 的第一个匹配，不要求全部已知",
+  "id": "model-registry-dispatch-asymmetry",
+  "measured": "['Foo','MistralForCausalLM'] 返回 MistralForCausalLM；四个注册名各自返回同一个类对象（is 为 True）",
+  "variable": "docs/CYCLE_RUNBOOK.md §7.160（只读盘点）",
+  "verdict": "approved"
+ },
+ {
+  "agent": "worker2",
+  "claim": "注册表 4 项、错误消息带排序后的支持列表",
+  "id": "model-registry-dispatch-asymmetry-w2",
+  "measured": "未知 arch 抛 ValueError: unsupported architecture(s) ['FooForCausalLM']; supported: [LlamaForCausalLM, MistralForCausalLM, Qwen2ForCausalLM, Qwen3ForCausalLM]",
+  "variable": "docs/CYCLE_RUNBOOK.md §7.160（只读盘点）",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "worker3",
+  "claim": "空/缺失/None 三种 architectures 被 or [] 合并成同一条错误",
+  "id": "model-registry-dispatch-asymmetry-w3",
+  "measured": "architectures=[]、缺属性、None 都渲染成 unsupported architecture(s) []",
+  "variable": "docs/CYCLE_RUNBOOK.md §7.160（只读盘点）",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "worker4",
+  "claim": "类属性 use_qk_norm 只是兜底，config 能双向覆盖",
+  "id": "model-registry-dispatch-asymmetry-w4",
+  "measured": "同一 Qwen3 类在 config use_qk_norm 缺省/False/True 下建出 (True,27968)/(False,27936)/(True,27968)；Llama 类吃 True 也建出 qk-norm",
+  "variable": "docs/CYCLE_RUNBOOK.md §7.160（只读盘点）",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "worker5",
+  "claim": "qk-norm 开关的参数代价恒为 2*head_dim*num_layers",
+  "id": "model-registry-dispatch-asymmetry-w5",
+  "measured": "tiny 配置差 32 个参数（2*8*2），真实 0.6B 差 7168 个（2*128*28）",
+  "variable": "docs/CYCLE_RUNBOOK.md §7.160（只读盘点）",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "worker6",
+  "claim": "checkpoint 与类不匹配是非对称的：多张量只警告、缺张量硬失败",
+  "id": "model-registry-dispatch-asymmetry-w6",
+  "measured": "Qwen3 权重走 Llama 类加载成功并打 4 条 warning、logits 最大差 0.261；去掉 qk-norm 的权重走 Qwen3 类抛 incomplete checkpoint 的 ValueError（点名 4 个参数）",
+  "variable": "docs/CYCLE_RUNBOOK.md §7.160（只读盘点）",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "worker7",
+  "claim": "多出来的 checkpoint tensor 由 _plan_one 的 logger.warning 报告，skipped 列表是死变量",
+  "id": "model-registry-dispatch-asymmetry-w7",
+  "measured": "loader.py 的 warning 文案为 matches no parameter of <类名>; skipping it；skipped 只被 append、从未被读取",
+  "variable": "docs/CYCLE_RUNBOOK.md §7.160（只读盘点）",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "worker8",
+  "claim": "真实 0.6B 走错类会打 56 条 warning 并丢 7168 个参数，进程仍 exit 0",
+  "id": "model-registry-dispatch-asymmetry-w8",
+  "measured": "28 层 × q/k 两条 = 56 条 warning，参数差 2*128*28=7168，加载不抛异常",
+  "variable": "docs/CYCLE_RUNBOOK.md §7.160（只读盘点）",
+  "verdict": "refuted: folded into the approved w1 lane"
+ }
+]

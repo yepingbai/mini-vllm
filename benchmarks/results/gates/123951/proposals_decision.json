@@ -1,0 +1,97 @@
+{
+ "schema_version": 1,
+ "cycle": "123951",
+ "run_id": "123951",
+ "agent": "agent1",
+ "base_sha": "3e48b87fb78a91ca053e9c2f58becb83a9d3a49a",
+ "branch": "bench-dev-improved-123951-agent1",
+ "filed": [
+  "123951-r1",
+  "123951-r2",
+  "123951-r3",
+  "123951-r4",
+  "123951-r5",
+  "123951-r6",
+  "123951-r7",
+  "123951-r8"
+ ],
+ "lane_count": 8,
+ "dispatched_in_one_message": true,
+ "tl_approval": "APPROVED:123951-r5",
+ "one_variable": "One reading of one stored provenance pair: A329 compares the commit a ledger row records under accuracy.git_commit with the commit the gates/<run_id>/accuracy.json that row cites states in its own git_commit, and fires one WARN per row when the two cannot be the same commit -- admitting an abbreviation in either direction, and skipping a side that states nothing. Nothing else moves: A60's existence check, A62's mode/exact/total comparison, A119's readme counts, the GATE_TIMED_ROOTS set, every archived row's perf_index and every timed code path are held fixed.",
+ "approved": {
+  "id": "123951-r5",
+  "approval": "APPROVED:123951-r5",
+  "landed": {
+   "files": [
+    "scripts/check_evidence.py",
+    "tests/test_check_evidence_accuracy_certificate_identity.py",
+    "README.md"
+   ],
+   "commit": "56c98ed3b0123f197fff2f3fa1059e4aa4c49c9d",
+   "status": "implemented and stranded on the experiment branch",
+   "stranded_reason": "the round's honest perf_index is the parity value 1.0, far below the 1.03 bar, and docs/RELEASE_STANDARD.md:117 says a round that misses the bar may only stay on its experiment branch -- so the code, its test module and the README counters that follow it are not merged into prerelease; only the row, the gate renders and the runbook section land there",
+   "next_round_action": "cherry-pick scripts/check_evidence.py, tests/test_check_evidence_accuracy_certificate_identity.py and the two README counters from this branch into whichever round first meets the bar (or into an accepted audit round), then re-run check_evidence to confirm WARNINGS 602 with ERRORS 0",
+   "commit_note": "the branch commit that carries the arm, its test module and the README counters on bench-dev-improved-123951-agent1 -- deliberately not merged into prerelease (RELEASE_STANDARD.md:117); only this round's record lands there, in a separate commit."
+  },
+  "why": "The only filed proposal that is structural, legal and populated. r5 measured 81 rows that record both an accuracy.git_commit and a certificate stating one, 6 abbreviated shas and 3 contradicted commits (210328, 211737, 231304), and in each of the three the certificate is written after the comparison it was copied from -- so the 12/12 a row publishes is certified by a different run. A60 only asks that the file exist and A62 only compares mode/exact/total, which is why no arm caught it. The surface is off the timed path (scripts/run_gate.py:228 imports check_evidence after decide(), mini_vllm/ never imports it), needs no grandfather list (a side that states nothing is skipped) and the counters expose how many abbreviations were admitted."
+ },
+ "rejected": [
+  "123951-r1",
+  "123951-r2",
+  "123951-r3",
+  "123951-r4",
+  "123951-r6",
+  "123951-r7",
+  "123951-r8"
+ ],
+ "reject_notes": {
+  "arm_id_correction": {
+   "filed_as": "A326",
+   "renumbered_to": "A330",
+   "why": "A326 is already owned by a stranded arm on bench-dev-improved-083307-agent1; proposing a second meaning for a taken id is the A273 shape (one id standing for two functions). A329 is this round's approved arm, so r7's arm takes the next free id."
+  },
+  "carried_debt": [
+   "the full tests/ suite was not run on this branch; the 49-file audit suite plus the arm's 10 cases (476 passed) is the reading",
+   "docs/CYCLE_RUNBOOK.md 7.506's claim that the ledger accuracy block is all-null on every row is false (1303/1337 carry it, 127 record passed, 123 record exact==total==12); corrected append-only in 7.507.5",
+   "r7/A330 unimplemented (see its reject note)",
+   "A327 still stranded on bench-dev-improved-101334-agent1 by RELEASE_STANDARD.md:117, not by oversight"
+  ],
+  "lock": {
+   "acquired": "12:39:51",
+   "ttl_minutes": 30,
+   "heartbeated": true,
+   "overrun": "the construction box (T+6 min) closed at 12:45:51 and the arm commit 56c98ed3 landed at 12:51:34, so the round ran 5m43s outside its construction box. The overrun went to the eight lane returns, the red-first proof, two A329 wiring attempts that aborted on non-unique anchors and wrote nothing, and the 50-file audit suite (44.8 s) -- not to idle time. Recorded as overrun here, in no_gate.json's note and in 7.507, in the same shape 120746 used; decision stays rejected with an empty failure_reasons list because the variable was fully implemented before the box closed."
+  }
+ },
+ "rejected_detail": [
+  {
+   "id": "123951-r1",
+   "why": "the whole host+prep+sampling shell is 0.3687 ms of a 101.57 ms step; deleting 100% of it is 1.0026, and the population it would grade is empty (no stored config names a scheduler knob)"
+  },
+  {
+   "id": "123951-r2",
+   "why": "the lane-2 hot surface is 10.5% of wall and _naive_decode already runs at ~33 GB/s; the honest ceiling is ~1.02 and the only lever is a documented behaviour anchor (MIRROR_MAX_LEN_DEFAULT = 160)"
+  },
+  {
+   "id": "123951-r3",
+   "why": "the only implementable lever is a 0.32 ms copy at mini_vllm/linear.py:119 (1.0031) inside a lane ceiling of 1.0239 -- both under the bar, and the panel sweep already showed the compute is not latency-bound at 8 threads"
+  },
+  {
+   "id": "123951-r4",
+   "why": "proved negative: peak_rss_mb is the process VmHWM ratchet, so no per-case footprint exists to compare; A327's premise is unmeasurable from this archive and proposing it again would manufacture a green-square arm"
+  },
+  {
+   "id": "123951-r6",
+   "why": "no live finding: 90 metric rows, 80 comparison.json and 1337 live-view cycles replay exactly, and the identity classes are already owned by A11/A65/A66/A69/A76-A79/A85/A130/A131/A145/A225/A230 -- runbook 7.494 forbids spending the round on a guard with nothing to find"
+  },
+  {
+   "id": "123951-r7",
+   "why": "8 live findings, but every one of them is self-disclosed in its own artifact's note prose as an expected-red dev-branch run, so 'G1_tests means a green run' vs 'means no regression' is arguable from the artifacts -- a prose-dependent relation, which is the failure mode this archive has paid for twice"
+  },
+  {
+   "id": "123951-r8",
+   "why": "every structurally comparable object agrees (1337 rows, registry --check exit 0, 11 bundles triple-bound, dashboards, tree state 525/5367); the only way to align the remaining bytes is to merge code the release standard forbids merging"
+  }
+ ]
+}

@@ -1,0 +1,135 @@
+{
+  "cycle": "154905",
+  "kind": "no_gate",
+  "branch": "bench-dev-improved-154905-agent1",
+  "base_sha": "e428773931f3840bf83bafa98ff8f9a6f27a8b97",
+  "head_sha": "25a692f",
+  "approved_proposal": "verification-154905",
+  "tl_approval": "APPROVED:verification-154905",
+  "tl_verdict": ".orchestrator/tl/154905.json",
+  "proposals_received": 8,
+  "decision": "rejected",
+  "passed": false,
+  "perf_index": 1.0,
+  "b8_tok_s": 80.36798849153291,
+  "b8_basis": "unchanged; no timing was run this cycle. The reference is cycle 132037's decode_b8 baseline side (benchmarks/ledger/132037.json, metrics.decode_b8.baseline.primary_tok_s = 80.36799 tok/s = 99.5421 ms/step, the registered denominator). A13 only adds read-only readers to scripts/check_evidence.py; no timed path imports that script (benchmarks/bench_gate.py:66 and benchmarks/check_accuracy.py:51 import torch/transformers/mini_vllm.LLMEngine only, scripts/run_gate.py imports no mini_vllm at all), so the program the gate would time is byte-identical and a measurement would only sample the A/A null band 0.9694504025481641-1.0290213670611388.",
+  "one_variable": "Whether an accepted ledger row is re-read against the frozen versions/vNNN bundle it cites: ledger.jsonl compared as BYTES, 9 manifest scalars, 24 case triples (3 cases x {baseline, candidate, delta}), 9 metrics.csv cells. One checker gains one reader function (check_ledger_bundles) plus its helpers; A10/A11/A12 are untouched and no writer changed.",
+  "timed_path_untouched": true,
+  "timed_path_proof": [
+    "`git diff --numstat e428773..25a692f` is exactly scripts/check_evidence.py (435 added, 5 removed) and tests/test_check_evidence_ledger.py (238 added, 0 removed). Zero files under mini_vllm/, benchmarks/golden/, or benchmarks/bench_gate.py, benchmarks/check_accuracy.py, scripts/run_gate.py.",
+    "Import graph: `grep -rn check_evidence` over benchmarks/ and mini_vllm/ returns nothing outside scripts/ and tests/; the gate entry points are benchmarks/bench_gate.py (:66 imports torch, transformers, mini_vllm.LLMEngine), benchmarks/check_accuracy.py (:51 the same) and scripts/run_gate.py (no mini_vllm import).",
+    "The new code only READS: no open() in write mode, no os.remove, no shutil; the only writes in the file remain the pre-existing report emitters, and every new path is opened 'rb'/'r' (json.load, read_bytes, csv.DictReader).",
+    "Gate thresholds, benchmarks/golden/**, benchmarks/results/gates/aa_calibration/**, and every mini_vllm/ file are untouched (all 12 case prompts and the 3 timed cases are byte-identical)."
+  ],
+  "defect_provenance": {
+    "symptom": "The frozen versions/vNNN/ tree is the ONLY in-archive witness for 7 of the 8 accepted ledger rows, and no checker opens it. If a bundle payload drifts (bit rot, a hand edit, a bad copy), the ledger row still certifies a number whose witness no longer says the same thing - undetected, and because ledger rows are append-only with no second copy there is nothing to rebuild from.",
+    "why_the_existing_checks_cannot_see_it": "check_release_state.py:173-222 compares only run_id membership, cumulative sum and row count. prelease_publish.py --check byte-compares no payload, and its versions/index.json list is deleted at :553 before it could be used. gate_registry.py hashes only benchmarks/ledger/. check_evidence.py's ARTIFACT_ROOTS excludes versions/, so A10/A11/A12 all resolve to gate artifacts and never to the bundle.",
+    "provenance": "Found while building A12's coverage map during cycle 153348 (verification-153348 was deferred as 'lands intact next'), confirmed by enumerating the 8 accepted rows' bundle slots and the 7 with no other in-archive witness."
+  },
+  "correctness_evidence": {
+    "T1_empty_bundle": "An emptied bundle directory (witness removed) fails closed with A13-bundle-layout/A13-bundle-unreadable instead of passing by absence. Red on base (base PASSes: no bundle reader exists).",
+    "T2_one_byte_ledger_drift": "A single flipped byte in the bundle's ledger.jsonl is caught by A13-ledger-bytes (compared as BYTES, not parsed-and-compared). Red on base.",
+    "T3_manifest_scalar_drift": "Each of the 9 manifest scalars (run_id, branch, agent, base_sha, head_sha, decision, accepted_at, plus per-case arms) is individually drifted and caught. Note manifest['agent'] is \"\" for all 8 accepted rows, so the comparison is empty-or-equal, not string equality.",
+    "T4_case_triple_drift": "Each of the 24 case triples (decode_b1/decode_b8/prefill_512 x baseline/candidate/delta) is drifted at 1e-9 and caught; prefill_512's cases carry ttft_p50_ms, not primary_tok_s, and the reader follows the writer's map rather than assuming a uniform key.",
+    "T5_csv_drift": "Each of the 9 metrics.csv cells is drifted above the half-ulp tolerance 5e-05 and caught.",
+    "T6_disjoint_slots": "Rows with no bundle slot are SKIPPED and left to check_release_state.py:201/:222 (the owner of missing/orphan slots), so no finding is double-reported; a printed-line test pins the new `bundle:` line's exact wording and counts.",
+    "T7_intact_archive_parity": "The real archive is unchanged in substance: 22 lines become 23 with exactly one new `bundle:` line, 116 documents scanned, 163 rows read, 0 ERRORS, 16 WARNINGS, RESULT: PASS, exit 0.",
+    "red_before": "With the base validator restored (git checkout HEAD -- scripts/check_evidence.py, sha256 re-verified as the base file) the new test file is 8 failed, 31 passed in 4.70s; the 8 failures are exactly the new assertions, e.g. test_disjoint_from_the_checks_that_own_missing_and_orphan_slots, test_an_emptied_bundle_witness_fails_closed, test_the_bundle_line_reports_the_real_archive. The patch was then re-applied and the file sha256 re-checked (sha256=927a45b942485e1d185db582e1dc55ca8305b582e4f2194873b494ae7ec88a30)."
+  },
+  "test_suite": {
+    "command": "python -m pytest tests/ -q",
+    "passed": 966,
+    "failed": 0,
+    "errors": 0,
+    "skipped": 0,
+    "base_passed": 958,
+    "new_tests": 8,
+    "red_before": "8 failed, 31 passed (new test file against the restored base validator, 4.70 s); 39 passed on the patched tree (4.52 s)"
+  },
+  "flake_note": "No failure in any run this cycle: the full suite was run on the patched tree (966 passed, 32.39 s), the new test file alone twice (39 passed on the patched tree, 8 failed/31 passed on the base), and check_evidence.py three times against the real archive with byte-identical output each time (23 lines, 0 ERRORS, 16 WARNINGS, PASS).",
+  "main_touched": false,
+  "changed_files": [
+    "scripts/check_evidence.py",
+    "tests/test_check_evidence_ledger.py",
+    "benchmarks/results/gates/154905/no_gate.json",
+    "benchmarks/results/gates/154905/pytest.json",
+    "benchmarks/results/gates/154905/pytest.log"
+  ],
+  "proposals": [
+    {
+      "proposal_id": "verification-154905",
+      "agent": "verification",
+      "rank": 1,
+      "decision": "approved",
+      "summary": "A13: re-read every frozen versions/vNNN bundle against the accepted row it froze (ledger.jsonl bytes + 9 copied scalars + 24 case triples + 9 CSV cells at 4dp) - the only in-archive witness for 7 of the 8 accepted rows, and the one layer no checker opens",
+      "hypothesis": "A12 binds an accepted row to the gate artifact that row cites, and reaches exactly 1 of 8 accepted rows (172002) because it is the only accepted row whose artifact survives in-archive. The other 7 were frozen, by the publish chain itself, into benchmarks/results/versions/vNNN/: scripts/version_snapshot.py:423 copies the ledger row byte-for-byte (shutil.copyfile, not a re-serialization) and :370-39"
+    },
+    {
+      "proposal_id": "api-server-154905",
+      "agent": "api-server",
+      "rank": 2,
+      "decision": "deferred",
+      "summary": "Bound prompt token ids the server derives itself, not only the ones the client spells",
+      "hypothesis": "The vocabulary pre-flight added in 7407a31 checks only prompts whose ids the client spelled as list[int]. Ids produced by the server's own tokenizer are never checked: create_completion computes len(prompt) from tokenizer.encode(prompt) and then throws the ids away (api_server.py:372), and create_chat_completion encodes the templated transcript and only checks emptiness and length (api_server.py:5"
+    },
+    {
+      "proposal_id": "runtime-threads-154905",
+      "agent": "runtime-threads",
+      "rank": 3,
+      "decision": "deferred",
+      "summary": "AsyncLLMEngine.shutdown() returns success when its 30 s worker join expires: check liveness after the join and fail loudly",
+      "hypothesis": "One variable: after `await loop.run_in_executor(None, self._thread.join, 30.0)` in `AsyncLLMEngine.shutdown()`, the facade never asks whether the worker actually died. `Thread.join(timeout)` has no return value, so an expired timeout is indistinguishable from a clean stop, and `is_alive` does not appear anywhere in the repository (grep: zero hits outside `_thread`/`_shutdown`/`_fatal` bookkeeping)"
+    },
+    {
+      "proposal_id": "memory-capacity-154905",
+      "agent": "memory-capacity",
+      "rank": 4,
+      "decision": "deferred",
+      "summary": "ONE VARIABLE: the memory oracle the dense-mirror reservation is sized against -- available_memory_bytes(device=None) stops asking is_cuda() with no argument (platform.py:176 is dead code on every host) and the mirror asks that same oracle at model_runner.py:291 instead of trusting a flat 300 MiB on top of the pool it already holds; gate identity 1.000 by arithmetic (300 MiB, 8 rows, 293,601,280 B, 44.5x above the 1,174,405,120 B cliff), no gate slot requested",
+      "hypothesis": "SINGLE VARIABLE, and it is one semantic quantity even though it is two edits: WHICH MEMORY THE DENSE MIRROR'S RESERVATION IS SIZED AGAINST. Today that quantity is not a quantity at all -- the mirror reserves a flat 300 MiB (model_runner.py:53 MIRROR_BUDGET_MB_DEFAULT, read at :291) without consulting any oracle, and the oracle it would have to consult cannot answer for a named device because it di"
+    },
+    {
+      "proposal_id": "decode-sampling-154905",
+      "agent": "decode-sampling",
+      "rank": 5,
+      "decision": "deferred",
+      "summary": "Test-only pin of the gate's timed greedy decode path, re-validated at e428773 and materially strengthened: the budget is DERIVED shape-dependent (13 single-row / 14 the gate's own b8 identity-row step / 15 b8 with a non-identity mirror row), the 14th op is proved to be the mirror_index lift at model_runner.py:540 and proved LIVE in the gate's timed b8 step (128-token prompts, max_tokens 16, stride 160, mirror rows exactly 8), logits.float() at sampler.py:113 dispatches zero ops at fp32, and both copies of the 1e-5 greedy predicate are pinned with their genuine float32/float64 boundary gap documented instead of asserted equal. One new file, price exactly 1.000000, no gate, no slot claim.",
+      "hypothesis": "SINGLE VARIABLE: add exactly one new file, tests/test_gate_decode_path_pin.py (MARKER gate-decode-path-pin-154905). Nothing under mini_vllm/, benchmarks/, scripts/, docs/ or benchmarks/golden/ is touched, so no byte inside the timed loop changes and the price is 1.000000 by construction (proof from the import graph, not an estimate): benches import only mini_vllm (benchmarks/bench_gate.py:66) and "
+    },
+    {
+      "proposal_id": "gemm-linear-154905",
+      "agent": "gemm-linear",
+      "rank": 6,
+      "decision": "deferred",
+      "summary": "Land CLOSED_DOORS row #15 (docs-only, priced exactly 1.000): the 153348 deferred row re-verified against the current head e428773, 31/31 numbers reproduce bit-for-bit, with two label corrections (150015's 1.0566 is a case RATIO, not an index -> index 1.0185; reading it as an index would have contradicted the row's own 'far short' conclusion). Honest ceiling of the lane: index 1.000922 at the 0.997037x endpoint and 1.008984-1.022546 over 115006's recorded 0.934-0.956 shipped/wall band, i.e. below 1.03 at every corner. The only single-variable route the task asked me to price needs b8 linear 73.4 -> <=64.953 ms (32.48 -> 36.70 GB/s, +13.0%), and both measured attempts are closed AND individually insufficient (P8->P32 5.65 ms = 67% of the 8.446979 ms need; resident packed weights 5.18 ms = 61% plus 1.76-2.38 GB). No gate slot requested, none should be granted.",
+      "hypothesis": "SINGLE VARIABLE: one append-only registry row in docs/CLOSED_DOORS.md. No source file, no test, no benchmark, no threshold, no dtype, no thread count: the diff is prose, so perf_index is 1.000 by construction and no gate slot is requested.\n\nTHIS CYCLE IS A RE-VERIFICATION, NOT A RE-DERIVATION. I replayed all 31 numbers of the deferred .orchestrator/proposals/153348/gemm-linear.json against the CUR"
+    },
+    {
+      "proposal_id": "prefill-sched-154905",
+      "agent": "prefill-sched",
+      "rank": 7,
+      "decision": "deferred",
+      "summary": "CLOSED_DOORS row #16 (docs-only, price exactly 1.000, NO gate slot claimed): the scheduler / chunked-prefill lane's entire recorded bookkeeping is 0.045226% of the 1326.6724301502109 ms prefill TTFT against the 8.485834% (112.57922100445816 ms) a prefill-only 1.03 needs - 187.63x short; deleting 100% of schedule()+postprocess() in all three cases caps at 1.000521058376549, an absurd O(T) host bound caps at 1.0055714357679852, and CLOSED_DOORS #12's outer envelope caps at 1.0286238906814795, all < 1.03. One appended table line, row number kept as the single token 16 so a renumber to 15 stays trivial",
+      "hypothesis": "THE DECISION: the registry row, re-scoped from .orchestrator/proposals/153348/prefill-sched.json and re-verified against the CURRENT head (branch bench-dev-improved-154905-agent1, HEAD e428773, tree clean). No gate slot is claimed and no source file is touched. pfs-151625 was refused for capacity, not for its arithmetic; the arithmetic survives re-verification to the last digit, but three of its s"
+    },
+    {
+      "proposal_id": "attn-kv-154905",
+      "agent": "attn-kv",
+      "rank": 8,
+      "decision": "deferred",
+      "summary": "Non-finding memo: the KV/attention lane is clean under adversarial probing. Five model-free probes driven through the real Scheduler, BlockManager and the unbound ModelRunner methods cover all seven requested surfaces -- prefix-cache sharing and block ownership, free-but-cached resurrection, recompute-preemption and re-allocation, chunked-prefill boundaries, block_table vs token_ids consistency, the paged store/read path, and attention metadata under mixed batches -- and record 0 invariant violations over 1000+ engine steps. Honest price is exactly 1.000 and the slot is NOT claimed. Nothing here re-litigates the 153348 retire; that decision stands.",
+      "hypothesis": "{\"one_variable\": \"The single variable is the presence of a genuine correctness hole in the paged KV / attention metadata path, not the provenance of any already-measured speed term (153348 settled that and is not reopened). Two mutually exclusive readings: H1 the engine can be made to read or write a KV slot that does not correspond to the (sequence, token position) pair it believes it is serving "
+    }
+  ],
+  "deferred_findings": [
+    "api-server-154905 (rank 2, next in line): the pre-flight bounds only the token ids the client SUPPLIES; ids the server derives itself from a text prompt are never checked against config.vocab_size, so with len(tokenizer) > config.vocab_size an over-range id reaches F.embedding and the IndexError is stored as _fatal, killing the engine. Strongest new finding of the round; loses only because the damage stops at restart and needs an inconsistent tokenizer/config pair.",
+    "runtime-threads-154905 (rank 3): AsyncLLMEngine.shutdown() discards the result of Thread.join(timeout) at mini_vllm/engine/async_engine.py:258-261, so a worker that outlives its join still returns success.",
+    "memory-capacity-154905 (rank 4): merged platform.py:168/176 available_memory_bytes(device=None) + a 3-line KV-mirror clamp at model_runner.py:291; byte-identical at the gate's pinned 256 blocks, so no gate slot.",
+    "decode-sampling-154905 (rank 5): test-only pin proving the gate's b8 greedy decode stays inside its 14-op budget (13/14/15 by shape).",
+    "gemm-linear-154905 (rank 6, CLOSED_DOORS row #15) and prefill-sched-154905 (rank 7, row #16): docs-only registry prose, priced exactly 1.000.",
+    "attn-kv-154905 (rank 8): non-finding memo - the KV/attention lane is clean under 5 adversarial probes."
+  ],
+  "reason": "No perf claim; the round spent its one slot on the validator that certifies the ledger rather than on a measurement. Before A13, the frozen versions/vNNN bundle - the only in-archive witness for 7 of the 8 accepted rows - was opened by no checker at all, so a drifted payload still certified a number nothing could re-derive, with append-only rows and no second copy to repair from. A13 closes that by re-reading ledger.jsonl bytes, 9 manifest scalars, 24 case triples and 9 CSV cells per accepted row, skipping the slots check_release_state.py already owns (so no finding is double-reported) and failing closed on an empty or unreadable witness. No gate was run because no proposal requested one and none could pass one: all eight priced their single variable at exactly 1.000, and A13's change lives in a script no timed path imports, so a 4-round gate could only sample the 0.9694-1.0290 A/A null band.",
+  "notes": "958 -> 966 tests (+8, all red on the base validator before the patch: 8 failed / 31 passed), full suite green on the patched tree; red-before re-measured independently by the TL on the real tree (base file restored with `git checkout HEAD --`, sha256 verified, then `git apply` of the saved patch and sha256 re-verified). Timed path untouched (see timed_path_proof). Accuracy corpus untouched: the 12/12 case set and benchmarks/golden/** are byte-identical, so accuracy was not re-run and the standing 12/12 carries. changed_files lists the round's own change plus its gate artifacts; record_ledger.py and prelease_publish.py additionally regenerate the derived bookkeeping (benchmarks/ledger/154905.json, gate_registry.json, GATE_REGISTRY.md, PERF_TREND.md, figs/, dashboard/) from that same data - no hand edit goes into them.",
+  "recorded_at": "2026-12-01T16:06:32.134555+08:00"
+}

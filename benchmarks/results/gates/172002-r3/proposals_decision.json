@@ -1,0 +1,27 @@
+{
+ "approved": {
+  "cycle": "172002-r3",
+  "id": "docs-surface-half-runbook",
+  "note": "w1 独批：文档面 52.7% 是 runbook，39 份里只有 8 份被证据检查读到"
+ },
+ "filed": [
+  "docs-surface-half-runbook",
+  "docs-surface-half-runbook-w2",
+  "docs-surface-half-runbook-w3",
+  "docs-surface-half-runbook-w4",
+  "docs-surface-half-runbook-w5",
+  "docs-surface-half-runbook-w6",
+  "docs-surface-half-runbook-w7",
+  "docs-surface-half-runbook-w8"
+ ],
+ "record": "benchmarks/results/gates/172002-r3/proposals.json",
+ "refuted": [
+  "docs-surface-half-runbook-w2",
+  "docs-surface-half-runbook-w3",
+  "docs-surface-half-runbook-w4",
+  "docs-surface-half-runbook-w5",
+  "docs-surface-half-runbook-w6",
+  "docs-surface-half-runbook-w7",
+  "docs-surface-half-runbook-w8"
+ ]
+}

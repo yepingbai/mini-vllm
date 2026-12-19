@@ -1,0 +1,38 @@
+{
+  "run_id": "200030",
+  "tl": "agent1",
+  "tl_approval": "APPROVED:proposal-ids-unique",
+  "approved_scope": [
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_proposal_ids.py"
+  ],
+  "approved": {
+    "id": "proposal-ids-unique",
+    "landed": {
+      "commit": "0a4f3d89"
+    }
+  },
+  "rejected": [
+    {
+      "id": "rejected-scope-membership",
+      "reason": "14 of 26 decisions name scope ids the file never lists (perf-gate, signed-receipt); the field names a declined scope, not a lane proposal"
+    },
+    {
+      "id": "require-ids",
+      "reason": "prose files state a sentence, not a record"
+    },
+    {
+      "id": "unique-across-files",
+      "reason": "ids are run-local by design; global uniqueness reds every round that reuses a lane name"
+    }
+  ],
+  "rejected_scope": [
+    {
+      "id": "perf-gate",
+      "reason": "1.02917 best vs 1.03 bar and 1.0423 MDE; route documented exhausted"
+    }
+  ],
+  "one_variable": "no two proposals in one file share an id: 297 proposal files state string ids and none repeats one, so the membership and decision readers key on a set that is a set",
+  "gate": null,
+  "protocol_note": "Tooling round: one checker function, one problems-tuple entry, one test module (13 cases); no engine file, no gate file, no golden case. Construction 0a4f3d89 at 20:00:50 inside the box (start 20:00:30, T+6 20:06:30). No perf claim, so no gate run."
+}

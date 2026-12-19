@@ -1,0 +1,78 @@
+{
+ "id": "053123-y7",
+ "lane": "y7-correctness",
+ "verdict": "proposable",
+ "hypothesis": "The TP shm transport (ModelRunner.write_shm/read_shm, model_runner.py:179/:173) ships Sequence.__getstate__'s 8-tuple, which carries geometry and scheduler arithmetic but not *identity*: seq_id and status. Rank>0 never runs Sequence.__init__ (sequence.py:48-49 are the only writers of those two attributes), and run() calls plan_kv_mirror (model_runner.py:840) *before* any tensor work, so with TP>1 + enforce_eager + an allocated mirror the worker dies on the very first step at model_runner.py:495 `current = {seq.seq_id: seq for seq in seqs}` with AttributeError: 'Sequence' object has no attribute 'seq_id'. On the second step the same class of failure moves to _release_finished_mirror_rows (model_runner.py:395 -> sequence.py:81 `self.status`), because a row bound on step 1 still holds a far-side object. Fix: append (seq_id, status) as fields 9 and 10 of the state tuple, keep the 8 and 6 prefixes readable, and synthesize a local identity for those legacy payloads. Serialization only: no tensor, no dtype, no sampling, no gate wiring, and no arithmetic changes, so fp32 paths are bit-identical.",
+ "single_variable": "The wire format of Sequence.__getstate__/__setstate__ (8-tuple -> 10-tuple with seq_id, status appended; 6- and 8-field prefixes now delegate and get a local identity).",
+ "files": [
+  "mini_vllm/engine/sequence.py"
+ ],
+ "expected_effect": "Adds 2 transported fields per sequence per step (8 -> 10) and removes 3 AttributeError sites on the rank>0 eager path: model_runner.py:495 (seq.seq_id, first step), model_runner.py:395 via sequence.py:81 (status, second step) and model_runner.py:380 (evicted.seq_id, eviction). Payload cost measured: batch-8 decode wire message 290 -> 347 bytes (+57 B, +0.0054% of the 2**20 shm at model_runner.py:141); per-sequence state tuple 34 -> 89 bytes on decode and 722 -> 777 bytes on a 300-token prefill (+55 B). Zero numeric delta: no float/tensor/dtype/sampler line is touched, num_tokens/num_prompt_tokens/num_cached_tokens/num_scheduled_tokens/block_table/last_state keep their exact positions and values, and __setstate__'s tail (sequence.py:157-162) is unchanged, so every object that leaves the wire is field-for-field identical to today's except for the two new attributes. 111 existing tests (36 + 75) stay green.",
+ "risk": "LOW",
+ "test_plan": "1) New file tests/test_sequence_pickle_identity.py (5 cases, model-free, no CUDA, no dist): (a) pickle round-trip of two Sequences preserves seq_id and status by identity (status is SequenceStatus.RUNNING, isinstance Enum); (b) ModelRunner.plan_kv_mirror accepts a transported batch and binds _mirror_plan keys to the transported seq_ids (rows 0 and 1); (c) a transported FINISHED sequence is released by _release_finished_mirror_rows; (d) the 6-field legacy tuple (as tests/test_sequence_pickle_geometry.py:106 already builds) still adopts the published block_size and gains a local seq_id/status; (e) the 8-field tuple still unpickles and gains a local seq_id/status. Build the runner with ModelRunner.__new__(ModelRunner) plus the 5 mirror attributes (kv_mirror, mirror_stride, mirror_seqs, _mirror_*) so no model is loaded. 2) Must stay green, verified now at 111 passed: tests/test_sequence_pickle_geometry.py, test_sequence_token_ids.py, test_seq_block_size.py, test_sequence_block_size_ownership.py, test_kv_mirror_plan_atomic.py, test_kv_mirror.py, test_kv_mirror_mixed_length.py (36 passed) and test_engine_e2e.py, test_scheduler.py, test_async_engine.py, test_kv_mirror_alloc.py, test_kv_mirror_budget.py, test_kv_budget_charges_mirror.py, test_generate_step_failure_rollback.py (75 passed). Run with PYTHONDONTWRITEBYTECODE=1 pytest -q -p no:cacheprovider. 3) Not covered and must be stated: no 2-rank TP run on this host, so the end-to-end TP>1 reproduction is asserted only at the plan_kv_mirror boundary that actually raises.",
+ "ceiling_estimate": "Closes (a) completely at the layer where it fails: 6 changed lines in __getstate__, a 5-line branch restructure in __setstate__, 1 new test file of ~5 cases, no new module-level state beyond reusing Sequence.counter. It cannot prove TP>1 numerics parity (no multi-rank harness here) and it deliberately does not touch (b) the O(batch) duplicate-id bail at model_runner.py:495 or (c) _assert_pristine / the pre-bail _release_finished_mirror_rows call at model_runner.py:462 -- both stay open, and neither is made worse: the identity keys the mirror uses become stable across steps for the first time, which is a precondition for reasoning about (b) at all.",
+ "measurements": [
+  {
+   "what": "red-before, first eager step",
+   "value": "AttributeError: 'Sequence' object has no attribute 'seq_id' at model_runner.py:495",
+   "how": "cd /tmp/y7-corr && PYTHONPATH=/data/home/lucasbai/code/mini-vllm PYTHONDONTWRITEBYTECODE=1 python repro_pickle_identity.py  -> EXIT=1, traceback: File \".../mini_vllm/engine/model_runner.py\", line 495, in <dictcomp> current = {seq.seq_id: seq for seq in seqs}"
+  },
+  {
+   "what": "red-before, mirror release path",
+   "value": "AttributeError: 'Sequence' object has no attribute 'status' at sequence.py:81 via model_runner.py:395",
+   "how": "python /tmp/y7-corr/repro_status_release.py -> EXIT=1; _release_finished_mirror_rows -> seq.is_finished -> self.status"
+  },
+  {
+   "what": "green-after (methods swapped in memory, repo untouched)",
+   "value": "G1..G8 pass, exit 0",
+   "how": "python /tmp/y7-corr/green_after.py -> 'GREEN: G1..G8 all pass' (identity+status survive, plan binds rows 0/1, FINISHED row released, geometry bs4 3-blocks intact after class republished to 8, decode double round-trip, prefill token list, 6-field legacy, 8-field legacy)"
+  },
+  {
+   "what": "existing suite baseline before the change",
+   "value": "111 passed = 36 + 75 in 1.25 s / 3.57 s",
+   "how": "PYTHONDONTWRITEBYTECODE=1 python -m pytest -q -p no:cacheprovider <14 files listed in test_plan>"
+  },
+  {
+   "what": "wire growth from the 2 new fields",
+   "value": "+57 bytes on a batch-8 decode message (290 -> 347 B), +55 B on a 300-token prefill state tuple (722 -> 777 B)",
+   "how": "python /tmp/y7-corr/measure_wire2.py and measure_wire.py (pickle.dumps with the default protocol write_shm uses)"
+  },
+  {
+   "what": "shm headroom",
+   "value": "347 B used of 1048576 B (0.033%) for a batch-8 decode step; the change costs 0.0054% of the buffer",
+   "how": "model_runner.py:141 size=2**20 vs the measured message length"
+  },
+  {
+   "what": "live producers of the legacy 6-field payload inside the repo",
+   "value": "0 live, 1 test-only (tests/test_sequence_pickle_geometry.py:106 restored.__setstate__(legacy))",
+   "how": "grep -rn '__setstate__|len(state)' --include=*.py mini_vllm tests -> only sequence.py:134-135 and that manual call; grep for pickle.dumps shows one writer (model_runner.py:179) and one reader (:173), always the same binary inside one run"
+  },
+  {
+   "what": "repo mutation by this lane",
+   "value": "git status --porcelain empty before and after all probing",
+   "how": "cd /data/home/lucasbai/code/mini-vllm && git status --porcelain; repros live in /tmp/y7-corr and import the repo read-only"
+  }
+ ],
+ "evidence": [
+  "mini_vllm/engine/sequence.py:114-132",
+  "mini_vllm/engine/sequence.py:134-156",
+  "mini_vllm/engine/sequence.py:48-49",
+  "mini_vllm/engine/sequence.py:80-81",
+  "mini_vllm/engine/model_runner.py:141",
+  "mini_vllm/engine/model_runner.py:173",
+  "mini_vllm/engine/model_runner.py:179",
+  "mini_vllm/engine/model_runner.py:380",
+  "mini_vllm/engine/model_runner.py:391-396",
+  "mini_vllm/engine/model_runner.py:457-463",
+  "mini_vllm/engine/model_runner.py:495",
+  "mini_vllm/engine/model_runner.py:546",
+  "mini_vllm/engine/model_runner.py:589",
+  "mini_vllm/engine/model_runner.py:639",
+  "mini_vllm/engine/model_runner.py:839-842",
+  "mini_vllm/engine/llm_engine.py:151",
+  "tests/test_sequence_pickle_geometry.py:100-118"
+ ],
+ "patch_sketch": "--- a/mini_vllm/engine/sequence.py\n+++ b/mini_vllm/engine/sequence.py\n@@ CURRENT 130-132 (tail of __getstate__, the 8-tuple)\n             self.block_size,\n             self.is_prefill,\n         )\n@@ REPLACEMENT\n             self.block_size,\n             self.is_prefill,\n             # Identity, not geometry.  ``__setstate__`` never runs ``__init__``,\n             # and rank>0 reads both of these off the *unpickled* object before\n             # any tensor work: ``plan_kv_mirror`` keys its row binding on\n             # ``seq_id`` (``_take_mirror_row`` even pops ``evicted.seq_id``) and\n             # ``_release_finished_mirror_rows`` asks ``seq.is_finished``, which\n             # is ``status``.  Without them the first eager step on a TP worker\n             # raises AttributeError.\n             self.seq_id,\n             self.status,\n         )\n@@ CURRENT 134-156 (whole __setstate__ head)\n     def __setstate__(self, state):\n         if len(state) == 6:  # payload from before the geometry was transported\n             (\n                 self.num_tokens,\n                 self.num_prompt_tokens,\n                 self.num_cached_tokens,\n                 self.num_scheduled_tokens,\n                 self.block_table,\n                 last_state,\n             ) = state\n             self.block_size = Sequence.block_size\n             self.is_prefill = isinstance(last_state, list)\n         else:\n             (\n                 self.num_tokens,\n                 self.num_prompt_tokens,\n                 self.num_cached_tokens,\n                 self.num_scheduled_tokens,\n                 self.block_table,\n                 last_state,\n                 self.block_size,\n                 self.is_prefill,\n             ) = state\n@@ REPLACEMENT\n     def __setstate__(self, state):\n         if len(state) in (6, 8):  # payload from before identity was transported\n             (\n                 self.num_tokens,\n                 self.num_prompt_tokens,\n                 self.num_cached_tokens,\n                 self.num_scheduled_tokens,\n                 self.block_table,\n                 last_state,\n             ) = state[:6]\n             if len(state) == 8:\n                 self.block_size, self.is_prefill = state[6], state[7]\n             else:\n                 self.block_size = Sequence.block_size\n                 self.is_prefill = isinstance(last_state, list)\n             # No identity on the wire: one shm run is one binary, so these bytes\n             # can only come from an older build.  Take a local id; the mirror row\n             # binding is still safe because it re-validates ``filled[row] != start``\n             # (a rebuild) before any row is read.\n             self.seq_id = next(Sequence.counter)\n             self.status = SequenceStatus.WAITING\n         else:\n             (\n                 self.num_tokens,\n                 self.num_prompt_tokens,\n                 self.num_cached_tokens,\n                 self.num_scheduled_tokens,\n                 self.block_table,\n                 last_state,\n                 self.block_size,\n                 self.is_prefill,\n                 self.seq_id,\n                 self.status,\n             ) = state\n@@ UNCHANGED (157-162): the isinstance(last_state, list) tail stays byte-identical.\n@@ SequenceStatus is defined in this same module (line 16), so no import is added.\n",
+ "red_first": "RED (run, exit 1): cd /tmp/y7-corr && PYTHONPATH=/data/home/lucasbai/code/mini-vllm PYTHONDONTWRITEBYTECODE=1 python repro_pickle_identity.py\n  far-side has seq_id: [False, False]\n  far-side has status: [False, False]\n  RED-1: AttributeError: 'Sequence' object has no attribute 'seq_id'\n  Traceback (most recent call last):\n    File \"/tmp/y7-corr/repro_pickle_identity.py\", line 55, in main\n      ModelRunner.plan_kv_mirror(_bare_runner(), far, is_prefill)\n    File \".../mini_vllm/engine/model_runner.py\", line 495, in plan_kv_mirror\n      current = {seq.seq_id: seq for seq in seqs}\n    File \".../mini_vllm/engine/model_runner.py\", line 495, in <dictcomp>\n      current = {seq.seq_id: seq for seq in seqs}\n  AttributeError: 'Sequence' object has no attribute 'seq_id'\nThe script pickles [\"run\", seqs, True] exactly as write_shm does, unpickles it, and feeds the far side to the real plan_kv_mirror on a ModelRunner built with __new__ (no model, no CUDA, no dist). Second red: python repro_status_release.py -> AttributeError: 'Sequence' object has no attribute 'status' at sequence.py:81 through model_runner.py:395. GREEN after applying patch_sketch in memory: python green_after.py -> 'GREEN: G1..G8 all pass'.",
+ "transcribed": false
+}

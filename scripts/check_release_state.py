@@ -1,0 +1,2276 @@
+"""Assert one published cycle really landed: ledger <-> versions <-> prerelease.
+
+Read-only; safe from any bench branch (the branch is reported, never asserted).
+Run after ``prelease_publish.py`` + ``git push origin prerelease``; before that
+push it MUST exit 1 ("publish push not landed yet?") -- that is the go-push signal.
+
+"Accepted" is not trusted from the row: it is re-derived with the canonical
+predicate (``accepted_cycle`` in ``benchmarks/make_dashboard.py``) over
+``load_cycles`` output, so the count is exactly what the dashboard and the
+immutable ``versions/vNNN`` bundles were built from.  The cumulative chain is
+recomputed from the ledger and compared with the dashboard summary and with
+every version manifest, because the chain is the number that multiplies every
+headline forever: a tampered ``perf_index`` keeps the accepted *count* at 8 while
+silently moving the chain.
+
+That comparison proves the chain is *consistent* across artifacts, not that it is
+*true*: every artifact is generated from the same ``perf_index`` scalar, so a
+coherently re-published tamper agrees with itself.  The scalar is therefore
+re-derived from the row's own ``metrics`` too, with the formula the gate applies
+(``RELEASE_STANDARD.md:205``, ``run_gate.py:250``): the geometric mean of the
+three case ratios.  A row is refused when its ratios are missing or when they
+imply a different number than the one it records.
+
+``accuracy`` is checked the same way: the gate's ``G2_accuracy`` flag is the
+row's own assertion, so an accepted row whose recorded ``exact``/``total`` pair is
+not a clean sweep (or is not a pair of case counts at all) is refused instead of
+silently multiplying the chain.
+"""
+
+from __future__ import annotations
+
+import argparse, json, math, re, subprocess, sys
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+
+from benchmarks.make_dashboard import CASES, load_cycles  # noqa: E402
+from scripts.ledger_integrity import LedgerIntegrityError  # noqa: E402
+
+DECISIONS = {"accepted", "rejected", "inconclusive", "timeout", "skipped"}
+GATES = {"G0_scope", "G1_tests", "G2_accuracy", "G3_performance", "G4_reproducibility",
+         "G5_review", "G6_merge"}
+# The first accepted row that actually carries G1_tests=true is 172002
+# (2026-11-30T17:26:54+0800); the seven earlier accepted rows predate the
+# recorder writing the flag at all and stay grandfathered as None.
+TEST_EVIDENCE_SINCE = "2026-11-30T17:00:00"
+# The four accepted rows that predate the receipt contract: the writer's own
+# docstring names exactly these (``record_ledger.signoff_format_error``), and
+# their ``tl_signoff`` is the prose the recorder accepted at the time
+# ("APPROVED_ONE", "approved: only lever...", ...).  Grandfathering them by
+# run_id is the narrowest reading of an append-only archive: the rule binds
+# every row written after the contract, and cannot retro-fail rows the writer
+# of that era could not have written any other way.
+SIGNOFF_GRANDFATHERED = frozenset({"033005", "082254", "091641", "172002"})
+# The paths whose modification makes a throughput number meaningless
+# (``check_evidence.GATE_TIMED_ROOTS``).  A row that carries both a
+# ``timed_path_untouched: true`` claim and a ``changed_files`` list naming one of
+# these is contradicting itself, and no reader paid attention until now.
+TIMED_ROOTS = ("mini_vllm", "benchmarks/bench_gate.py", "scripts/run_gate.py",
+               "benchmarks/golden")
+# Two archived rows claim the timed path was untouched while citing a file under
+# ``mini_vllm/``: 155631 (server/api_server.py, protocol.py) and 233002
+# (utils/loader.py).  Both are ``rejected`` with perf_index 1.0, i.e. they carry
+# the claim without ever making a throughput claim, and the archive is
+# append-only -- so the rule binds rows written after it and these two stay
+# grandfathered by run_id.
+TIMED_PATH_GRANDFATHERED = frozenset({"155631", "233002"})
+# The three accepted rows that predate the *approval* contract: the writer's
+# own docstring (``record_ledger.approval_format_error``) names exactly these --
+# 172002 and 082254 carry a bare proposal id, 033005 carries "APPROVED_ONE".
+# Note this is not the signoff set: 091641 passes the approval rule while its
+# signoff is prose, and 033005 fails approval while its signoff is prose too.
+# Grandfathering by run_id is the narrowest reading of an append-only archive.
+APPROVAL_GRANDFATHERED = frozenset({"033005", "082254", "172002"})
+# The gate artifacts whose own approval receipt names a proposal their
+# ``proposals_decision.json`` never approved.  Three copied a neighbouring
+# cycle's winning id (``232002-r4``/``233311``/``234002-r2`` all name
+# ``scheduler-stats-counters``, which is 231003's), three name
+# ``preempt-self-vs-tail`` while their decision file approved a stop-string
+# proposal (``171700``/``175249``/``181154``).  Both are the same shape: the
+# receipt half of a no_gate record was copied from another run and nothing ever
+# compared it with the filing record.  The archive is append-only, so the six
+# stay grandfathered by run_id and the rule binds what is written after it.
+# It pins the *value* as well as the run: a blanket per-run skip would hide any
+# new or re-filed receipt inside those six, so the exemption is "this run once
+# filed this exact foreign id", and anything else written there is still read.
+ARTIFACT_APPROVAL_GRANDFATHERED = {
+    "171700": "preempt-self-vs-tail",
+    "175249": "preempt-self-vs-tail",
+    "181154": "preempt-self-vs-tail",
+    "232002-r4": "scheduler-stats-counters",
+    "233311": "scheduler-stats-counters",
+    "234002-r2": "scheduler-stats-counters",
+}
+# The signoff half of those same six no_gate records, which is the field's real
+# population and not a proposal receipt at all.  ``tl_signoff`` carries
+# ``SIGNED:<x>`` on 350 artifacts, and x names the cycle's own run id 299 times
+# and its decision's approved proposal 45 times -- two conventions, one field.
+# Six name neither: 171700/175249/181154 write ``SIGNED:165452`` and
+# 232002-r4/233311/234002-r2 write ``SIGNED:231003``, i.e. the run id of the
+# neighbouring cycle whose *approval* receipt the same record copied.  That is
+# an independent witness for the six above rather than a new defect, and the
+# archive is append-only, so they are grandfathered by value here too: the
+# exemption is "this run once signed this exact foreign run", not the run.
+ARTIFACT_SIGNOFF_GRANDFATHERED = {
+    "171700": "165452",
+    "175249": "165452",
+    "181154": "165452",
+    "232002-r4": "231003",
+    "233311": "231003",
+    "234002-r2": "231003",
+}
+# The one decision file whose own approval receipt names a proposal its
+# ``approved`` block never recorded (``approved`` is null): an approval with no
+# approved block.  Append-only archive, so the row is grandfathered by run id
+# and the rule binds what is written after it.
+DECISION_RECEIPT_GRANDFATHERED = frozenset({"080544"})
+# The boundary is an instant, not a string prefix.  Compared as text, a row
+# with no ``created_at`` at all collapses to ``""`` and sorts before every
+# boundary; so does a genuine UTC spelling of an instant *after* it
+# (``2026-11-30T10:00:00Z`` is 18:00+08:00).  Both silently switched the
+# obligation off, which is the one direction this check must never fail.
+_TEST_EVIDENCE_BOUNDARY = datetime.fromisoformat(TEST_EVIDENCE_SINCE).replace(
+    tzinfo=timezone(timedelta(hours=8)))
+
+
+def _before_test_boundary(created_at) -> bool:
+    """True only for a stamp that proves the row predates the boundary.
+
+    Missing, empty, non-string, offset-less and unparseable stamps all return
+    False: an unreadable timestamp is not evidence of age, so the row is
+    judged rather than grandfathered.
+    """
+    if not isinstance(created_at, str) or not created_at.strip():
+        return False
+    text = created_at.strip()
+    if len(text) > 5 and text[-5] in "+-" and text[-4:].isdigit():
+        text = f"{text[:-2]}:{text[-2:]}"  # %z writes +0800; 3.10 needs the colon
+    try:
+        stamp = datetime.fromisoformat(text)
+    except (TypeError, ValueError):
+        return False
+    if stamp.tzinfo is None:
+        return False  # no offset => cannot be placed against a +0800 boundary
+    return stamp < _TEST_EVIDENCE_BOUNDARY
+
+
+def _accepted_without_test_evidence(cycles) -> list[str]:
+    """Accepted rows after the boundary must carry ``G1_tests is True``.
+
+    ``bad_gates`` below re-checks only G2/G3, so a row accepted while its unit
+    suite was red (``G1_tests: false``) or never ran (``None``) still multiplied
+    the chain and shipped in a bundle.  Legacy rows before the recorder wrote
+    the flag are exempt by timestamp, not by run_id (run_ids are clock-shaped
+    but not monotonic across days).
+    """
+    bad: list[str] = []
+    for cycle in cycles:
+        if cycle["decision"] != "accepted":
+            continue
+        if _before_test_boundary(cycle.get("created_at")):
+            continue
+        gates = cycle["gates"] if isinstance(cycle["gates"], dict) else {}
+        if gates.get("G1_tests") is not True:
+            bad.append(f"{cycle['run_id']}: G1_tests={gates.get('G1_tests')!r} on an "
+                       f"accepted row created at/after {TEST_EVIDENCE_SINCE}")
+    return bad
+
+def _accepted_test_evidence_unbound(cycles, entries, root: Path) -> list[str]:
+    """A ``G1_tests: True`` square must be re-derivable from the cited artifact.
+
+    ``_accepted_without_test_evidence`` above only asks whether the *row* says
+    True.  The flag is written once by ``record_ledger`` from
+    ``Path(comparison).parent / "pytest.json"`` and no reader ever opens that
+    file again, so a True square is a claim with no witness.  Here the writer's
+    own tri-state parser is replayed over the writer's own path, and only a
+    green verdict certifies the square: ``None`` -- missing, unreadable,
+    skipped or zero-collection -- leaves the claim unbound, because that is
+    exactly what the writer records as ``None``, never as ``True``.
+    """
+    from scripts.record_ledger import tests_passed  # the writer's own tri-state
+
+    bad: list[str] = []
+    for cycle in cycles:
+        if cycle["decision"] != "accepted":
+            continue
+        gates = cycle["gates"] if isinstance(cycle["gates"], dict) else {}
+        if gates.get("G1_tests") is not True:
+            continue  # the boundary check above owns every other value
+        row = entries.get(cycle["run_id"]) or {}
+        cited = row.get("gate_artifact")
+        if isinstance(cited, str) and cited:
+            artifact = Path(cited)
+            stamp = (artifact if artifact.is_absolute() else root / artifact).parent / "pytest.json"
+        else:
+            # Rows recorded before gate_artifact was stamped still name their
+            # cycle by run_id; the gate directory convention is all they have.
+            stamp = root / "benchmarks/results/gates" / cycle["run_id"] / "pytest.json"
+        # Lexical containment is not evidence.  ``stamp.is_relative_to(root)``
+        # compares path *parts*, so ``gates/1/../../../../outside`` (or an
+        # absolute citation, or a symlinked stamp) reads a green file outside
+        # the archive while still printing a repo-relative label.  Resolve both
+        # sides -- /home/lucasbai is an alias of /data/home/lucasbai here, so a
+        # one-sided resolve would call a legitimate in-repo stamp foreign -- and
+        # let a failed containment mean "unbound", never "certified".
+        try:
+            resolved = stamp.resolve()
+            label = str(resolved.relative_to(root.resolve()))
+        except (OSError, RuntimeError, ValueError):
+            # Outside the archive (ValueError), or unresolvable: a symlink cycle
+            # raises RuntimeError on 3.11/3.12 and OSError on 3.13.  Both are
+            # reported, never raised -- an uncaught error here would abort main()
+            # and replace the release go/no-go report with a crash.
+            resolved, label = None, str(stamp)
+        try:
+            verdict = (tests_passed(json.loads(resolved.read_text(encoding="utf-8")))
+                       if resolved is not None else None)
+        except (OSError, ValueError):
+            verdict = None
+        if verdict is not True:
+            bad.append(f"{cycle['run_id']}: G1_tests=true but {label} does not report a "
+                       f"green suite (verdict={verdict!r})")
+    return bad
+
+
+def _timed_path_contradiction(entries) -> list[str]:
+    """A row must not claim the timed path was untouched while citing it.
+
+    ``timed_path_untouched`` is the field that says "no file under
+    ``check_evidence.GATE_TIMED_ROOTS`` changed, so the tok/s number is
+    comparable".  ``check_release_state.py`` never read it, and neither did any
+    other reader: 27 rows carry the claim and nothing compares it against the
+    same row's ``changed_files``.  The contradiction is decidable from the row
+    alone -- no external truth, no tolerance -- so it costs nothing to judge.
+    A row that does not carry the claim is not judged: the field is a later
+    convention (no accepted row carries it) and an absent claim is not a lie.
+    """
+    bad: list[str] = []
+    for run, row in sorted(entries.items()):
+        if not isinstance(row, dict) or row.get("timed_path_untouched") is not True:
+            continue
+        if run in TIMED_PATH_GRANDFATHERED:
+            continue
+        changed = row.get("changed_files")
+        if not isinstance(changed, list):
+            continue
+        cited = [path for path in changed
+                 if isinstance(path, str)
+                 and any(path == root or path.startswith(root + "/") for root in TIMED_ROOTS)]
+        if cited:
+            bad.append(f"{run}: timed_path_untouched=true but changed_files cites "
+                       f"{', '.join(cited[:3])}"
+                       + (f" (+{len(cited) - 3} more)" if len(cited) > 3 else ""))
+    return bad
+
+
+def _accepted_approval_unbound(cycles, entries) -> list[str]:
+    """G0: the approval on an accepted row must name that row's own proposal.
+
+    ``G0_scope`` is stored as ``bool(tl_approval)``, so any non-empty token --
+    ``yes``, ``NONE``, ``APPROVED:<a sibling proposal>`` -- freezes
+    ``G0_scope: true`` into a row that can never be rewritten, and until this
+    check nothing downstream re-read the field at all: ``G1``/``G5``/
+    ``perf_index``/``timed_path_untouched`` each got a reader in the preceding
+    rounds, and this was the last gate bit on the release path that could be
+    true without evidence.  The writer already implements the rule
+    (``record_ledger.approval_format_error``); replaying that function keeps one
+    definition of the contract instead of two that can drift.
+    """
+    from scripts.record_ledger import approval_format_error  # the writer's own rule
+
+    bad: list[str] = []
+    for cycle in cycles:
+        if cycle["decision"] != "accepted":
+            continue
+        run = cycle["run_id"]
+        if run in APPROVAL_GRANDFATHERED:
+            continue
+        row = entries.get(run) or {}
+        proposal = row.get("proposal_id")
+        proposal = proposal if isinstance(proposal, str) else ""
+        approval = row.get("tl_approval")
+        if not isinstance(approval, str):
+            # A hand-edited row can carry a number, a list or null here; an
+            # unreadable receipt is not an approval, so report it rather than
+            # letting the writer's ``.strip()`` crash the diagnostic.
+            bad.append(f"{run}: G0_scope approval is not a string "
+                       f"({type(approval).__name__}: {approval!r})")
+            continue
+        error = approval_format_error(approval, proposal)
+        if error:
+            bad.append(f"{run}: {error}")
+    return bad
+
+
+def _tl_proposal_unbound(entries) -> list[str]:
+    """A row that records which proposal the TL approved must record its own.
+
+    ``tl_proposal_id`` is a second, legacy spelling of the approval binding: it
+    names the proposal the reviewer is claimed to have approved, *beside*
+    ``tl_approval``, and nothing read it.  The five rows that carry it
+    (194116/195210/200009/201007/202011) are all ``rejected`` and all name
+    their own proposal -- so this rule costs the archive nothing today, and the
+    shape it forbids is the one A220 exists for on the decision file: a row
+    that certifies somebody else's proposal as approved here.
+
+    ``tl_approved`` is deliberately not judged: it is the boolean half of the
+    same pair, and the id is the part that can name a foreign row, so reading
+    one field keeps the rule about the thing that can be wrong.  A non-string id
+    is reported rather than coerced, because ``12`` and ``["x"]`` are not
+    spellings of a proposal, and so is a blank one: ``"" == ""`` would make a
+    row with no ``proposal_id`` and a whitespace id compare equal, which is the
+    shape that switched the rule off when it was first written.
+
+    What this rule does *not* catch, stated here because it is in the same five
+    rows: every one of them also carries ``tl_approval: "APPROVED:warn-census"``
+    -- 193249's proposal, not their own -- with ``tl_approved: true``.  That is
+    the approval half, and ``_accepted_approval_unbound`` only judges accepted
+    rows by design (194 rejected rows carry a ``G0_scope`` square they never
+    made, and reading them would red the archive for a claim it never stated).
+    The five are tabulated in ``docs/CYCLE_RUNBOOK.md:1594-1628``.  The field
+    also lives in 436 ``gates/*/no_gate.json`` artifacts, three of which name a
+    foreign proposal outright (232002-r4, 233311, 234002-r2 all name
+    ``scheduler-stats-counters``) and no arm reads that population at all --
+    that is the next reader, and it is an artifact-side rule, not this one.
+    """
+    bad: list[str] = []
+    for run, row in sorted(entries.items()):
+        if not isinstance(row, dict):
+            # ``load()`` maps a non-object to ``{}``, so ``main()`` cannot reach
+            # this; a different caller can, and silently skipping it would be
+            # the same fail-open the blank case was.
+            bad.append(f"{run}: ledger entry is not a JSON object "
+                       f"({type(row).__name__})")
+            continue
+        if "tl_proposal_id" not in row:
+            continue
+        recorded = row.get("tl_proposal_id")
+        own = row.get("proposal_id")
+        own = own.strip() if isinstance(own, str) else ""
+        if not isinstance(recorded, str):
+            bad.append(f"{run}: tl_proposal_id is not a string "
+                       f"({type(recorded).__name__}: {recorded!r})")
+        elif not recorded.strip():
+            bad.append(f"{run}: tl_proposal_id is blank, so it names no proposal")
+        elif recorded.strip() != own:
+            bad.append(f"{run}: tl_proposal_id names {recorded.strip()!r} but the "
+                       f"row's own proposal_id is {own!r}")
+    return bad
+
+
+def _approved_id_of(decision):
+    """The proposal id a ``proposals_decision.json`` says the TL approved."""
+    if not isinstance(decision, dict):
+        return None
+    approved = decision.get("approved")
+    if isinstance(approved, str):
+        return approved.strip() or None
+    if isinstance(approved, dict):
+        name = approved.get("id")
+        if isinstance(name, str) and name.strip():
+            return name.strip()
+    return None
+
+
+def _approval_id_of(value):
+    """The proposal id in an ``APPROVED:<id>`` receipt, or None for other forms.
+
+    Case, surrounding space and the colon's width are all spelling, not
+    meaning: the writer's own receipt check strips before it compares, so a
+    reader that only accepts ``APPROVED:`` exactly would accept a receipt the
+    writer wrote and never read it.  ``SIGNED:`` and the ``NO_LANE_APPROVED``
+    states are not approval ids and return None.
+    """
+    if not isinstance(value, str):
+        return None
+    text = value.strip()
+    head, sep, tail = text.partition(":")
+    if sep == "":
+        head, sep, tail = text.partition("\uff1a")
+    if sep == "" or head.strip().upper() != "APPROVED":
+        return None
+    return tail.strip()
+
+
+def _decision_approval(decision):
+    """(state, id) for a decision file: 'absent' | 'named' | 'malformed'."""
+    if not isinstance(decision, dict) or "approved" not in decision:
+        return "absent", None
+    approved = decision["approved"]
+    if approved is None:
+        return "absent", None
+    if isinstance(approved, str):
+        name = approved.strip()
+        return ("named", name) if name else ("malformed", None)
+    if isinstance(approved, dict):
+        if "id" not in approved:
+            return "malformed", None
+        name = approved["id"]
+        if isinstance(name, str) and name.strip():
+            return "named", name.strip()
+        return "malformed", None
+    return "malformed", None
+
+
+def _artifact_tl_proposal_unbound(root) -> list[str]:
+    """A no_gate receipt must name the proposal its own decision filed.
+
+    ``gates/<run>/no_gate.json`` states two halves of one fact: ``tl_approval``/
+    ``tl_proposal_id`` (the receipt) and ``approved_proposal`` (the prose
+    summary), and ``proposals_decision.json`` beside it is the record of what
+    was actually approved.  ``_tl_proposal_unbound`` binds the same field on the
+    *ledger* side, but the field's real population is here: 436 gate artifacts
+    carry ``tl_proposal_id`` and no arm read the receipt at all.
+
+    The anchor was the hard part and it is the decision file, not either prose
+    field: anchored on ``approved_proposal`` the rule binds 427 artifacts and
+    reds 10, seven of which carry a *lane label* (``lane8``) in that field;
+    anchored on ``proposals.approved`` it binds 216 and catches none of the real
+    ones.  Anchored here it binds 426 and reds exactly 6, every one of them a
+    receipt copied from another cycle.
+
+    Two receipts, read independently.  The pair is checked field by field so
+    that a bad ``tl_proposal_id`` cannot hide a bad ``tl_approval`` or the
+    reverse: an artifact is bound if it carries *either* receipt.  That
+    widening closes a latent hole rather than a live one -- 56 artifacts carry
+    an approval receipt and no id receipt, but none of them has a decision file
+    that names an approved proposal, so the bindable count stays 426 and the
+    same six are still the only breaks.  The two siblings also agree wherever
+    both are present (0 of 428 disagree), which is why binding the second one
+    costs nothing and there is nothing to arbitrate when they do disagree.
+
+    The accepted sibling ``gates/<run>/gate.json`` carries the same receipt and
+    no arm read it at all: 15 accepted artifacts (the cycles that actually
+    merged) name a proposal there, 14 of them with no decision file beside them,
+    so their anchor is their own ``approved_proposal``.  On the no_gate side that
+    field is a lane label seven times and must never be an anchor; here it is the
+    proposal id, and the decision file still wins when there is one.
+
+    Absence is not judged, and that is a measured decision rather than a
+    shortcut: 197 artifacts have a decision file that names an approved id and
+    carry none of the four receipt fields at all.  They are not an early era --
+    they span 000053 to 235003, all carry ``cycle``, ``pytest.json`` and a
+    reason, and their ``approved_proposal`` is a prose sentence describing the
+    change rather than a proposal name.  Their schema simply has no receipt
+    slot, so a "must carry one" rule would red 197 well-formed rows; the honest
+    rule is the one written here, which binds a receipt where one exists.
+
+    The signoff is a third receipt and it is not a proposal receipt at all:
+    ``tl_signoff`` carries ``SIGNED:<x>`` on 350 artifacts, where x is the run's
+    own id 299 times and its decision's approved proposal 45 times.  One field,
+    two conventions, so it gets two anchors rather than the approval anchor: a
+    signoff may name its cycle or the thing it approved, and anything else is a
+    receipt copied from a neighbouring cycle.  Six name neither --
+    ``SIGNED:165452`` on 171700/175249/181154 and ``SIGNED:231003`` on
+    232002-r4/233311/234002-r2 -- and those handful are the *same six* rows
+    whose approval receipt was copied, which makes the signoff a second
+    witness to one defect instead of six new ones.  They stay grandfathered by
+    value.  Reading it costs nothing: with the exemption in place the reader
+    binds 350 signoffs and reds 0.
+
+    The same slot also carries bare verdicts -- 84 ``REJECTED`` and 17
+    ``APPROVED`` -- and those are not read, for a reason that is measured
+    rather than stylistic.  Ordered by the ledger's own ``created_at`` they are
+    not two conventions in parallel but one window in sequence: the last
+    ``REJECTED`` before the window is 145812 (2026-12-16T15:02), then
+    152522..192448 (15:45 to 19:34, 17 consecutive cycles) all write
+    ``APPROVED`` beside an ``APPROVED:<proposal>`` approval, and from 032353
+    (2026-12-17T03:32) every one of them writes ``REJECTED`` again.  So for
+    about four hours the field held the *approval* verb and everywhere else the
+    *cycle* verb, all rows otherwise identical.  A verdict rule would therefore
+    have to carve out an epoch, which is the failure §7.552.1 names: a horizon
+    used to *judge* rather than to count.  The honest reading is that a bare
+    verdict is unbound, and this paragraph is the record of why.
+
+    An artifact with no decision file, or a decision file that names no
+    approved proposal at all, is skipped: the archive has 340 of those and none
+    states what would be violated.  A decision file whose ``approved`` is
+    present but names nothing is not skipped -- that is a malformed record, and
+    it would silently switch the rule off for its run.
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    for artifact in sorted(list(gates.glob("*/no_gate.json")) + list(gates.glob("*/gate.json"))):
+        run = artifact.parent.name
+        kind = artifact.name
+        try:
+            record = load(artifact)
+        except (OSError, ValueError):
+            continue
+        if not isinstance(record, dict):
+            continue
+        receipts: list[tuple[str, str]] = []
+        recorded = record.get("tl_proposal_id")
+        if recorded is not None:
+            if not isinstance(recorded, str):
+                bad.append(f"{run}: {kind} tl_proposal_id is not a proposal "
+                           f"name ({type(recorded).__name__}: {recorded!r})")
+            elif not recorded.strip():
+                bad.append(f"{run}: {kind} tl_proposal_id is blank")
+            else:
+                receipts.append(("tl_proposal_id", recorded.strip()))
+        approval = record.get("tl_approval")
+        if approval is not None:
+            if not isinstance(approval, str):
+                bad.append(f"{run}: {kind} tl_approval is not a receipt "
+                           f"({type(approval).__name__}: {approval!r})")
+            else:
+                named = _approval_id_of(approval)
+                if named == "":
+                    bad.append(f"{run}: {kind} tl_approval is APPROVED: with "
+                               f"no proposal name")
+                elif named is not None:
+                    receipts.append(("tl_approval", named))
+        signoffs: list[str] = []
+        signoff = record.get("tl_signoff")
+        if isinstance(signoff, str) and signoff.strip().upper().startswith("SIGNED"):
+            named = signoff.split(":", 1)[1].strip() if ":" in signoff else ""
+            if named:
+                signoffs.append(named)
+        if not receipts and not signoffs:
+            continue
+        try:
+            decision = load(artifact.parent / "proposals_decision.json")
+        except (OSError, ValueError):
+            decision = None
+        state, approved = _decision_approval(decision)
+        if state == "absent" and kind == "gate.json":
+            prose = record.get("approved_proposal")
+            # Only an id-shaped token can be an anchor.  The no_gate side shows
+            # what happens without this guard: seven artifacts write a lane
+            # label in the prose field, and a prose anchor there manufactures
+            # violations out of a formatting convention.
+            if isinstance(prose, str) and prose.strip() and not any(
+                    c.isspace() for c in prose.strip()):
+                state, approved = "named", prose.strip()
+        foreign = ARTIFACT_SIGNOFF_GRANDFATHERED.get(run)
+        for named in signoffs:
+            # Two conventions in one field, so two anchors: the cycle's own run
+            # id (299 artifacts) or the proposal its decision approved (45).
+            # Anything else is a receipt copied from a neighbouring run.
+            if named == run or (state == "named" and named == approved):
+                continue
+            if foreign is not None and named == foreign:
+                continue
+            bad.append(f"{run}: {kind} tl_signoff names {named!r}, which is "
+                       f"neither this run nor the proposal its decision "
+                       f"approved ({approved!r})")
+        if state == "malformed":
+            bad.append(f"{run}: proposals_decision.json approved names no proposal, "
+                       f"so its receipt cannot be bound")
+            continue
+        if state == "absent":
+            continue
+        grandfathered = ARTIFACT_APPROVAL_GRANDFATHERED.get(run)
+        for field, named in receipts:
+            if grandfathered is not None and named == grandfathered:
+                continue
+            if named != approved:
+                bad.append(f"{run}: {kind} {field} names {named!r} but its own "
+                           f"decision approved {approved!r}")
+    return bad
+
+
+def _decision_self_receipt_unbound(root) -> list[str]:
+    """A decision file's own approval receipt must name its own approved block.
+
+    ``proposals_decision.json`` is the record the artifact readers anchor on,
+    and 79 of the 966 carry their own ``tl_approval`` receipt -- the TL's
+    answer written beside the ``approved`` block it produced.  No arm compared
+    the two halves of that one file: ``_artifact_tl_proposal_unbound`` reads
+    the *artifact*, ``_tl_proposal_unbound`` reads the *ledger row*, and the
+    file that both of them trust was never checked against itself.
+
+    It is consistent where it can be checked: 62 receipts name the id their
+    ``approved`` block names.  Sixteen are not approval receipts at all -- a
+    bare ``NONE`` or ``NONE (TL selected ...)``, i.e. a signoff verdict -- and
+    those belong to the artifact readers, which own that convention.  The one
+    that does check and does not agree is ``080544``, whose receipt says
+    ``APPROVED:c7docs`` while ``approved`` is null: an approval recorded with
+    no approved block, so the link between the TL's answer and what it
+    answered for is missing from the record itself.  That is the failure this
+    rule exists to catch, and it is the only one in the archive; the archive is
+    append-only, so it is grandfathered by run id.
+
+    Absence is not judged: the 887 decision files with no receipt at all
+    predate the field or record the answer only in their ``approved`` block.
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    for path in sorted(gates.glob("*/proposals_decision.json")):
+        run = path.parent.name
+        try:
+            record = load(path)
+        except (OSError, ValueError):
+            continue
+        if not isinstance(record, dict):
+            continue
+        receipt = record.get("tl_approval")
+        if receipt is None:
+            continue
+        if not isinstance(receipt, str):
+            bad.append(f"{run}: proposals_decision.json tl_approval is not a "
+                       f"receipt ({type(receipt).__name__}: {receipt!r})")
+            continue
+        named = _approval_id_of(receipt)
+        if named is None:
+            continue
+        if named == "":
+            bad.append(f"{run}: proposals_decision.json tl_approval is "
+                       f"APPROVED: with no proposal name")
+            continue
+        state, approved = _decision_approval(record)
+        if state == "named" and named == approved:
+            continue
+        if run in DECISION_RECEIPT_GRANDFATHERED:
+            continue
+        if state == "named":
+            bad.append(f"{run}: proposals_decision.json tl_approval names "
+                       f"{named!r} but its own approved block names {approved!r}")
+        else:
+            bad.append(f"{run}: proposals_decision.json tl_approval names "
+                       f"{named!r} but its own approved block names no proposal")
+    return bad
+
+
+def _artifact_identifier_unbound(root) -> list[str]:
+    """An artifact must name the run whose directory it sits in.
+
+    Every gate artifact stamps ``cycle`` and/or ``run_id``, and the directory it
+    lives in is the run it belongs to.  No arm compared the two: the readers
+    read receipts, verdicts and changed files out of these records, but an
+    artifact copied into a neighbour's directory would keep answering questions
+    as if it were that neighbour.  The archive already has this failure class on
+    the receipt side -- six artifacts carry an approval receipt copied from a
+    neighbouring cycle -- so the identifier is worth binding for the same
+    reason.
+
+    The comparison is by *value*, not spelling.  1315 artifacts stamp an
+    identifier and all 1315 agree; five of them agree numerically rather than
+    textually (``run_id: 2`` in 000002, and four bare integers in
+    204130/205315/234625/235159 where the directory name is the same digits as
+    text).  A textual rule would red those five for a type drift that says
+    nothing about identity, so a numeric spelling is compared as a number: the
+    identifier must denote this directory, and how it is spelled is not the
+    claim.  An artifact that stamps neither field is not judged.
+
+    A non-string, non-integer identifier is reported: ``true`` and ``["000002"]``
+    are not spellings of a run id, and coercing them would make the rule fire on
+    a value that no writer produces.
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    for artifact in sorted(list(gates.glob("*/no_gate.json")) + list(gates.glob("*/gate.json"))):
+        run = artifact.parent.name
+        try:
+            record = load(artifact)
+        except (OSError, ValueError):
+            continue
+        if not isinstance(record, dict):
+            continue
+        for field in ("cycle", "run_id"):
+            stated = record.get(field)
+            if stated is None:
+                continue
+            if isinstance(stated, bool) or not isinstance(stated, (str, int)):
+                bad.append(f"{run}: {artifact.name} {field} is not a run "
+                           f"identifier ({type(stated).__name__}: {_text(stated)})")
+                continue
+            text = stated.strip() if isinstance(stated, str) else str(stated)
+            if text == run:
+                continue
+            if text.isdigit() and run.isdigit() and int(text) == int(run):
+                continue
+            bad.append(f"{run}: {artifact.name} {field} names {text!r}, which is "
+                       f"not this artifact's own run")
+    return bad
+
+
+def _artifact_suite_citation_unbound(root) -> list[str]:
+    """An artifact's test-suite citation must resolve inside its own run directory.
+
+    Both the ledger row and the gate artifact point at the suite that licensed
+    the round: the row through ``test_suite.artifact`` and the artifact through
+    the same key.  The row's pointer is bounded to the archive; the artifact's
+    was not bounded to anything.  Measured: 1082 artifacts cite a suite, every
+    citation is a relative path, and every one of them resolves inside its own
+    run directory, so the rule costs nothing today.  What it forbids is a run
+    quoting a neighbour's suite -- the copy failure that already exists on the
+    receipt side.
+
+    Not judged: ten artifacts keep ``test_suite`` as a prose string and four
+    cite an empty string.  Both are absences, not citations; demanding a
+    citation would red records older than the field and rewrite evidence to fit
+    a parser.
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    for artifact in sorted(list(gates.glob("*/no_gate.json")) + list(gates.glob("*/gate.json"))):
+        run = artifact.parent.name
+        try:
+            record = load(artifact)
+        except (OSError, ValueError):
+            continue
+        if not isinstance(record, dict):
+            continue
+        suite = record.get("test_suite")
+        if not isinstance(suite, dict):
+            continue
+        cited = suite.get("artifact")
+        if cited is None or (isinstance(cited, str) and not cited.strip()):
+            continue
+        if not isinstance(cited, str):
+            bad.append(f"{run}: {artifact.name} test_suite.artifact is not a path "
+                       f"({type(cited).__name__}: {_text(cited)})")
+            continue
+        path = Path(cited)
+        candidates = ([path] if path.is_absolute()
+                      else [artifact.parent / path, Path(root) / path])
+        resolved = next((c for c in candidates if c.exists()), None)
+        if resolved is None:
+            bad.append(f"{run}: {artifact.name} cites a test suite that is not in "
+                       f"the archive ({cited})")
+            continue
+        try:
+            inside = resolved.resolve().parent == artifact.parent.resolve()
+        except OSError:
+            inside = False
+        if not inside:
+            bad.append(f"{run}: {artifact.name} cites a suite outside its own run "
+                       f"directory ({cited})")
+    return bad
+
+
+RECORD_SHAPES = ("pytest.json", "proposals.json", "proposals_decision.json")
+
+
+def _record_identifier_unbound(root) -> list[str]:
+    """The other records a run leaves behind must also name that run.
+
+    The binding above reads the gate artifact; a run directory holds three more
+    records that stamp the same identifier -- the suite it cites and the two
+    proposal files -- and those shapes were left unread.  Measured: 249 suites,
+    237 proposal files and 767 decision files stamp ``cycle``/``run_id``, every
+    one of them denotes its own directory, and three suites agree numerically
+    rather than textually.  The comparison is the same one, by value: the
+    identifier must denote this directory and the spelling is not the claim.
+
+    Not judged: records that stamp neither field (1066 suites, 11 proposal
+    files, 211 decision files) predate the key.
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    for shape in RECORD_SHAPES:
+        for record_path in sorted(gates.glob(f"*/{shape}")):
+            run = record_path.parent.name
+            try:
+                record = load(record_path)
+            except (OSError, ValueError):
+                continue
+            if not isinstance(record, dict):
+                continue
+            for field in ("cycle", "run_id"):
+                stated = record.get(field)
+                if stated is None:
+                    continue
+                if isinstance(stated, bool) or not isinstance(stated, (str, int)):
+                    bad.append(f"{run}: {record_path.name} {field} is not a run "
+                               f"identifier ({type(stated).__name__}: {_text(stated)})")
+                    continue
+                text = stated.strip() if isinstance(stated, str) else str(stated)
+                if text == run:
+                    continue
+                if text.isdigit() and run.isdigit() and int(text) == int(run):
+                    continue
+                bad.append(f"{run}: {record_path.name} {field} names {text!r}, which "
+                           f"is not this record's own run")
+    return bad
+
+
+def _decision_membership_unbound(root) -> list[str]:
+    """A decision may only name proposals its own proposals file lists.
+
+    ``proposals_decision.json`` names the members it approved and rejected by id;
+    ``proposals.json`` in the same directory lists the proposals by id.  No arm
+    read the two together, so a decision could approve an id that no lane ever
+    proposed -- an invented approval.  Measured: 65 run directories give their
+    proposals ids, and every approved and rejected id named in the decision is a
+    member of that list (one decision names no approved member).
+
+    Not judged: 144 run directories keep the proposal file as prose without an
+    ``id`` key on any entry.  Their decisions name ids the file never spells,
+    which is a vocabulary difference, not an invented proposal; demanding ids
+    would red records that predate the field.
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    for decision_path in sorted(gates.glob("*/proposals_decision.json")):
+        run = decision_path.parent.name
+        proposals_path = decision_path.parent / "proposals.json"
+        if not proposals_path.exists():
+            continue
+        try:
+            decision = load(decision_path)
+            proposals = load(proposals_path)
+        except (OSError, ValueError):
+            continue
+        if not isinstance(decision, dict) or not isinstance(proposals, dict):
+            continue
+        entries = proposals.get("proposals")
+        if not isinstance(entries, list):
+            continue
+        members = {entry["id"] for entry in entries
+                   if isinstance(entry, dict) and isinstance(entry.get("id"), str)}
+        if not members:
+            continue
+        approved = decision.get("approved")
+        named = approved.get("id") if isinstance(approved, dict) else approved
+        if isinstance(named, str) and named and named not in members:
+            bad.append(f"{run}: decision approves {named!r}, which its own "
+                       f"proposals file does not list")
+        for rejected in decision.get("rejected") or []:
+            if not isinstance(rejected, dict):
+                continue
+            name = rejected.get("id")
+            if isinstance(name, str) and name and name not in members:
+                bad.append(f"{run}: decision rejects {name!r}, which its own "
+                           f"proposals file does not list")
+    return bad
+
+
+def _artifact_metric_unbound(root) -> list[str]:
+    """The artifact's headline metric must be the row's headline metric.
+
+    Both files state ``perf_index`` for the same run: the artifact is the gate's
+    record and the row is the cycle's.  Every reader took the number from one of
+    them and no arm compared the two.  Measured: 1239 pairs state both, 82 rows
+    state one -- and the pairs agree to within 7e-8 (``045005`` rounds
+    0.9947289307 to six places), which is a spelling of the same measurement,
+    not a different one.
+
+    The comparison is numeric with a 1e-6 tolerance for that rounding; anything
+    larger is two different measurements wearing the same name.
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    for artifact in sorted(list(gates.glob("*/no_gate.json")) + list(gates.glob("*/gate.json"))):
+        run = artifact.parent.name
+        row_path = Path(root) / "benchmarks" / "ledger" / f"{run}.json"
+        if not row_path.exists():
+            continue
+        try:
+            record = load(artifact)
+            row = load(row_path)
+        except (OSError, ValueError):
+            continue
+        if not isinstance(record, dict) or not isinstance(row, dict):
+            continue
+        stated, published = record.get("perf_index"), row.get("perf_index")
+        if stated is None or published is None:
+            continue
+        try:
+            stated_value, published_value = float(stated), float(published)
+        except (TypeError, ValueError):
+            bad.append(f"{run}: {artifact.name} perf_index is not a number "
+                       f"({_text(stated)}) beside a row that publishes "
+                       f"{_text(published)}")
+            continue
+        if abs(stated_value - published_value) > 1e-6:
+            bad.append(f"{run}: {artifact.name} states perf_index={stated_value} "
+                       f"but its ledger row publishes {published_value}")
+    return bad
+
+
+def _artifact_pass_accuracy_unbound(root) -> list[str]:
+    """A gate that says it passed must report every case exact.
+
+    ``passed`` is the artifact's verdict and the ``accuracy`` block beside it
+    reports how many cases the two arms agreed on (``exact``) out of how many
+    ran (``total``).  Nothing read the two together, so an artifact could
+    declare a pass while its own accuracy block reports a missed case.
+
+    Measured: exactly 2 artifacts declare a pass and both report ``exact`` 12 of
+    ``total`` 12 (082254, 091641); the other 1245 reject and are not judged,
+    because a rejection is a statement about the whole gate and not about the
+    block.  So the rule is one direction, and it needs no case count: a pass
+    must not sit beside a block that disagrees with itself.
+
+    A missing block, a non-dict block, or a non-integer ``exact``/``total`` is
+    not judged -- the block states the count or it does not.
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    for artifact in sorted(list(gates.glob("*/no_gate.json")) + list(gates.glob("*/gate.json"))):
+        run = artifact.parent.name
+        try:
+            record = load(artifact)
+        except (OSError, ValueError):
+            continue
+        if not isinstance(record, dict) or record.get("passed") is not True:
+            continue
+        block = record.get("accuracy")
+        if not isinstance(block, dict):
+            continue
+        exact, total = block.get("exact"), block.get("total")
+        if isinstance(exact, bool) or isinstance(total, bool):
+            continue
+        if not isinstance(exact, int) or not isinstance(total, int):
+            continue
+        if exact != total:
+            bad.append(f"{run}: {artifact.name} declares passed=true while its "
+                       f"accuracy block reports {exact} of {total} cases exact")
+    return bad
+
+
+def _proposals_single_approval_unbound(root) -> list[str]:
+    """A round approves at most one proposal.
+
+    ``proposals.json`` is where the read-only lanes put what they proposed and
+    where the TL's decision is first written down: the protocol is one approved
+    proposal per round, one variable.  Nothing read the ``status`` field of the
+    file itself -- the decision reader compares the decision's ids to the file's
+    ids, never how many of them it calls approved -- so a round could mark two
+    lanes approved and land one of them while both read as accepted work.
+
+    Measured: 63 files give their entries a status, and 62 of them mark exactly
+    one approved (one round marks none); no file marks two.  So the archive
+    agrees with the rule today and the rule costs no budget.
+
+    Not judged: the 242 files whose entries carry no ``status`` (the prose
+    schema, where a proposal is a sentence, not a record) and the files whose
+    body is a bare list or has no ``proposals`` list -- older shapes that
+    predate the field (``load`` reports a non-dict document as {}, so a
+    list-shaped file never reaches this arm).  A ``status`` that is not a string
+    is not judged either.
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    for path in sorted(gates.glob("*/proposals.json")):
+        run = path.parent.name
+        try:
+            payload = load(path)
+        except (OSError, ValueError):
+            continue
+        entries = payload if isinstance(payload, list) else (
+            payload.get("proposals") if isinstance(payload, dict) else None)
+        if not isinstance(entries, list):
+            continue
+        approved = [entry.get("id") for entry in entries
+                    if isinstance(entry, dict) and entry.get("status") == "approved"]
+        if len(approved) > 1:
+            named = ", ".join(_text(item) for item in approved)
+            bad.append(f"{run}: proposals.json marks {len(approved)} proposals "
+                       f"approved ({named}); a round approves one")
+    return bad
+
+
+def _gate_artifacts_both_unbound(root) -> list[str]:
+    """A run's directory holds one verdict file, not two.
+
+    ``no_gate.json`` says the round made no perf claim and ``gate.json`` says it
+    ran the gate; they are the two answers to one question, and every reader
+    takes whichever it globs first (the metric and verdict arms walk both lists
+    in one loop).  If a directory held both, the same round would have two
+    verdicts and a reader could disagree with itself depending on iteration
+    order.
+
+    Measured: 1367 run directories, none holds both -- 1325 hold one and 42 hold
+    neither (their artifacts were never kept, which is a shape rule's business
+    and not this one's).  So this is a contradiction check between two files
+    that exist, not a demand that either exist.
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    for directory in sorted(item for item in gates.glob("*") if item.is_dir()):
+        if (directory / "no_gate.json").exists() and (directory / "gate.json").exists():
+            bad.append(f"{directory.name}: holds both no_gate.json and gate.json; "
+                       f"a round has one verdict")
+    return bad
+
+
+def _approved_scope_unbound(root) -> list[str]:
+    """The files the TL approved are among the files the round records changing.
+
+    ``proposals_decision.json`` states ``approved_scope`` -- the files the TL
+    allowed the round to touch -- and the artifact (or the row, when the
+    artifact predates the field) states ``changed_files``.  Both describe the
+    same round's work and no arm put them side by side: a round could be
+    approved for one file, edit another, and the record would read as a clean
+    single-variable round.
+
+    Measured: 35 runs state a string list for both and every approved scope file
+    appears among the changed files -- zero exceptions, so the rule costs no
+    budget.  Not judged: the far larger set of runs whose decision carries no
+    ``approved_scope`` (most of the archive writes the scope into the artifact,
+    or into prose) and runs with no verdict artifact or row to compare against.
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    for path in sorted(gates.glob("*/proposals_decision.json")):
+        run = path.parent.name
+        try:
+            decision = load(path)
+        except (OSError, ValueError):
+            continue
+        if not isinstance(decision, dict):
+            continue
+        scope = decision.get("approved_scope")
+        if not isinstance(scope, list) or not scope:
+            continue
+        if not all(isinstance(item, str) for item in scope):
+            continue
+        changed = None
+        for name in ("no_gate.json", "gate.json"):
+            artifact = path.parent / name
+            if artifact.exists():
+                record = load(artifact)
+                candidate = record.get("changed_files") if isinstance(record, dict) else None
+                if isinstance(candidate, list):
+                    changed = candidate
+                    break
+        if changed is None:
+            row = load(Path(root) / "benchmarks" / "ledger" / f"{run}.json")
+            candidate = row.get("changed_files") if isinstance(row, dict) else None
+            if isinstance(candidate, list):
+                changed = candidate
+        if changed is None:
+            continue
+        missing = [item for item in scope if item not in changed]
+        if missing:
+            bad.append(f"{run}: the TL approved scope files the round does not "
+                       f"record changing: {', '.join(missing[:4])}")
+    return bad
+
+
+def _proposal_ids_unique_unbound(root) -> list[str]:
+    """Two proposals in one file cannot share an id.
+
+    Every later reader keys on ``id``: the decision names the ids it approved
+    and rejected, and the membership arm holds those names to the set the
+    proposal file lists.  A repeated id collapses the set -- one decision would
+    read as naming both entries, and a rejection would silently cover the other
+    proposal too -- so the file's own keys have to be distinct before any of
+    that reading means anything.
+
+    Measured: 297 proposal files state string ids and none repeats one, so the
+    archive agrees with the rule and it costs no budget.  Files whose entries
+    carry no id (the prose schema) are not judged: there is nothing to collide.
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    for path in sorted(gates.glob("*/proposals.json")):
+        run = path.parent.name
+        try:
+            payload = load(path)
+        except (OSError, ValueError):
+            continue
+        entries = payload if isinstance(payload, list) else (
+            payload.get("proposals") if isinstance(payload, dict) else None)
+        if not isinstance(entries, list):
+            continue
+        seen: dict[str, int] = {}
+        for entry in entries:
+            if not isinstance(entry, dict):
+                continue
+            ident = entry.get("id")
+            if not isinstance(ident, str):
+                continue
+            seen[ident] = seen.get(ident, 0) + 1
+        repeated = sorted(name for name, count in seen.items() if count > 1)
+        if repeated:
+            bad.append(f"{run}: proposals.json repeats the id(s) "
+                       f"{', '.join(repeated[:4])}; a decision names an id once")
+    return bad
+
+
+def _main_touched_unbound(root) -> list[str]:
+    """Nothing in the archive may record that ``main`` was touched.
+
+    The one prohibition that outranks every other rule in the protocol is that a
+    cycle never touches ``main``.  Both files carry the field that answers it --
+    the artifact's ``main_touched`` and the row's -- and nothing read it: the
+    verifier checked which *ref* the branch sits on, never what the round said
+    about ``main`` itself.
+
+    Measured: 1155 artifacts and 1388 rows state ``false``; 173 artifacts and 17
+    rows state nothing at all (they predate the field); none states ``true``.
+    So the archive agrees with the rule today.  A missing or null field is not
+    judged -- absence is the schema before the field, not a claim.
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    artifacts = sorted(list(gates.glob("*/no_gate.json")) + list(gates.glob("*/gate.json")))
+    for artifact in artifacts:
+        record = load(artifact)
+        if isinstance(record, dict) and record.get("main_touched") is True:
+            bad.append(f"{artifact.parent.name}: {artifact.name} records main_touched=true")
+    for path in sorted((Path(root) / "benchmarks" / "ledger").glob("*.json")):
+        row = load(path)
+        if isinstance(row, dict) and row.get("main_touched") is True:
+            bad.append(f"{path.stem}: the ledger row records main_touched=true")
+    return bad
+
+
+ACCURACY_CASES = 12
+
+
+def _accuracy_case_count_unbound(root) -> list[str]:
+    """An accuracy block must measure the twelve cases the gate fixes.
+
+    ``_artifact_pass_accuracy_unbound`` holds a declared pass to ``exact ==
+    total`` -- which is satisfied by a round that measured three cases and got
+    all three.  The release standard fixes the case set at twelve, and the two
+    numbers in the block say how many were measured, so the count itself is
+    checkable and nothing checked it.
+
+    Measured: 71 artifacts and 129 rows state a ``total``; every one of them says
+    12.  The archive agrees with the rule today.
+
+    Not judged: an ``accuracy`` block that is not a mapping, and a ``total`` that
+    is absent or not a number -- 452 artifacts and 1245 rows carry the block with
+    no count inside it, and a block without a count is not a smaller sweep, it is
+    a block that did not say.
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    for artifact in sorted(list(gates.glob("*/no_gate.json")) + list(gates.glob("*/gate.json"))):
+        try:
+            record = load(artifact)
+        except (OSError, ValueError):
+            continue
+        if not isinstance(record, dict):
+            continue
+        block = record.get("accuracy")
+        if not isinstance(block, dict):
+            continue
+        total = block.get("total")
+        if isinstance(total, bool) or not isinstance(total, (int, float)):
+            continue
+        if float(total) != ACCURACY_CASES:
+            bad.append(
+                f"{artifact.parent.name}: {artifact.name} states accuracy over "
+                f"{total:g} cases, not the {ACCURACY_CASES} the gate fixes"
+            )
+    for path in sorted((Path(root) / "benchmarks" / "ledger").glob("*.json")):
+        try:
+            row = load(path)
+        except (OSError, ValueError):
+            continue
+        if not isinstance(row, dict):
+            continue
+        block = row.get("accuracy")
+        if not isinstance(block, dict):
+            continue
+        total = block.get("total")
+        if isinstance(total, bool) or not isinstance(total, (int, float)):
+            continue
+        if float(total) != ACCURACY_CASES:
+            bad.append(
+                f"{path.stem}: the ledger row states accuracy over {total:g} cases, "
+                f"not the {ACCURACY_CASES} the gate fixes"
+            )
+    return bad
+
+
+SUITE_COUNT_KEYS = ("passed", "failed", "errors", "skipped", "baseline")
+
+
+def _row_suite_artifact_unbound(root) -> list[str]:
+    """A row's suite counts must be the counts of the file it cites.
+
+    ``test_suite`` is how a row answers "did the suite stay green": it names the
+    ``pytest.json`` of its round and repeats the numbers.  Nothing compared the
+    two, so a row could claim 848 passed while its own artifact recorded four
+    failures -- the reader that trusted the row and the reader that trusted the
+    artifact would have disagreed about the same round.
+
+    Measured: 47 rows cite a suite artifact, every citation resolves, and every
+    one of them repeats its artifact's ``passed``/``failed``/``errors``/
+    ``skipped``/``baseline`` exactly.  The archive agrees with the rule today.
+
+    Not judged: rows without ``test_suite`` (1362 -- the field is new), a
+    non-string ``artifact``, an artifact whose body is not a mapping, and a
+    count that only one of the two files states.  Absence is not a number.
+    """
+    bad: list[str] = []
+    base = Path(root)
+    for path in sorted((base / "benchmarks" / "ledger").glob("*.json")):
+        try:
+            row = load(path)
+        except (OSError, ValueError):
+            continue
+        if not isinstance(row, dict):
+            continue
+        suite = row.get("test_suite")
+        if not isinstance(suite, dict):
+            continue
+        cited = suite.get("artifact")
+        if not isinstance(cited, str) or not cited:
+            continue
+        target = base / cited
+        if not target.is_file():
+            bad.append(f"{path.stem}: test_suite cites {cited}, which is not in the archive")
+            continue
+        try:
+            artifact = load(target)
+        except (OSError, ValueError):
+            continue
+        if not isinstance(artifact, dict):
+            continue
+        for key in SUITE_COUNT_KEYS:
+            claimed = suite.get(key)
+            recorded = artifact.get(key)
+            numbers = [v for v in (claimed, recorded)
+                       if isinstance(v, (int, float)) and not isinstance(v, bool)]
+            if len(numbers) != 2:
+                continue
+            if float(claimed) != float(recorded):
+                bad.append(
+                    f"{path.stem}: test_suite {key}={claimed} but {cited} records "
+                    f"{key}={recorded}"
+                )
+    return bad
+
+
+VERSION_MANIFEST_METRIC_TOL = 1e-9
+
+
+def _version_manifest_metric_unbound(root) -> list[str]:
+    """A version snapshot must publish the number its own row published.
+
+    ``benchmarks/results/versions/vNNN/manifest.json`` is the release: it is the
+    file every later reader quotes when it says how much a release was worth.
+    The reader already holds a bundle to its slot name, to a canonically accepted
+    run, and to the re-derived cumulative chain -- but never to the row's own
+    ``perf_index``, so a snapshot could publish a headline its ledger row does
+    not support while the product it multiplies stayed correct.
+
+    Measured: 11 manifests, every one stating exactly its row's ``perf_index``
+    (equal to the last bit, not merely close).  The tolerance is 1e-9, which is
+    the float noise a re-serialised number can pick up, not a rounding licence.
+
+    Not judged: a manifest without a numeric ``perf_index``, a manifest whose
+    ``run_id`` has no row (the accepted-run rule already reports that), and a
+    row without a numeric index.  Absence is not a number.
+    """
+    bad: list[str] = []
+    versions = Path(root) / "benchmarks" / "results" / "versions"
+    ledger = Path(root) / "benchmarks" / "ledger"
+    for manifest_path in sorted(versions.glob("v*/manifest.json")):
+        try:
+            manifest = load(manifest_path)
+        except (OSError, ValueError):
+            continue
+        if not isinstance(manifest, dict):
+            continue
+        run = manifest.get("run_id")
+        if not isinstance(run, str) or not run:
+            continue
+        row_path = ledger / f"{run}.json"
+        if not row_path.exists():
+            continue
+        try:
+            row = load(row_path)
+        except (OSError, ValueError):
+            continue
+        if not isinstance(row, dict):
+            continue
+        published = manifest.get("perf_index")
+        recorded = row.get("perf_index")
+        numeric = [v for v in (published, recorded)
+                   if isinstance(v, (int, float)) and not isinstance(v, bool)]
+        if len(numeric) != 2:
+            continue
+        if abs(float(published) - float(recorded)) > VERSION_MANIFEST_METRIC_TOL:
+            bad.append(
+                f"versions/{manifest_path.parent.name}: manifest perf_index "
+                f"{float(published):.6f} != the row {run} recorded "
+                f"{float(recorded):.6f}"
+            )
+    return bad
+
+
+def _no_gate_verdict_unbound(root) -> list[str]:
+    """A round that ran no gate cannot declare that something passed.
+
+    ``no_gate.json`` is the artifact of a round that measured nothing: no timed
+    comparison, no accuracy sweep, nothing to pass.  Its ``passed`` field is
+    therefore always ``false`` -- 1297 of them -- and the two artifacts in the
+    archive that say ``true`` are both ``gate.json`` files, where a pass means
+    something.  Nothing read the pairing: a no-gate artifact could have declared
+    a pass and every reader would have had to guess whether the verdict referred
+    to the gate, the suite, or the round.
+
+    Measured: 1297 ``no_gate`` artifacts, none claims a pass.  The rule is one
+    clause: a file named ``no_gate.json`` must not carry ``passed: true``.
+
+    Not judged: the field absent (older artifacts), the field non-boolean, and
+    every ``gate.json`` -- what a gate artifact's verdict means is a different
+    question with its own arms (``_artifact_verdict_metric_unbound`` and
+    ``_artifact_pass_accuracy_unbound``), and this round does not re-judge it.
+    """
+    bad: list[str] = []
+    for artifact in sorted((Path(root) / "benchmarks" / "results" / "gates").glob("*/no_gate.json")):
+        try:
+            record = load(artifact)
+        except (OSError, ValueError):
+            continue
+        if isinstance(record, dict) and record.get("passed") is True:
+            bad.append(
+                f"{artifact.parent.name}: no_gate.json declares passed=true, but the "
+                "round ran no gate to pass"
+            )
+    return bad
+
+
+def _gate_performance_metric_unbound(root) -> list[str]:
+    """A row that claims it cleared the performance gate must clear the bar.
+
+    ``gates.G3_performance`` is the row's own assertion that the timed comparison
+    beat the 1.03 bar, and ``perf_index`` in the same file is the number it beat
+    it with.  Only *accepted* rows were ever read -- the verifier demanded the
+    flag be true on a merge and never asked what the flag means when a row sets
+    it: a rejected round could publish ``G3_performance: true`` beside an index
+    under the bar and every reader would believe whichever of the two it wanted.
+
+    Measured: 1303 rows state a boolean flag and a numeric index; 11 set it true,
+    every one of them above the bar (the closest is 081008 at 1.0352 and the
+    highest is 031005 at 1.2776).  The archive agrees with the rule today.
+
+    The rule is one direction only, exactly as on the artifact side: ``false``
+    is never evidence about the number -- a round rejected for accuracy or a
+    clause while its index cleared the bar still records ``false`` elsewhere --
+    so only ``true`` under the bar is a contradiction.  Rows without the flag,
+    with a non-boolean spelling, without ``gates``, or without a numeric index
+    are not judged: absence is not a claim.
+    """
+    bad: list[str] = []
+    for path in sorted((Path(root) / "benchmarks" / "ledger").glob("*.json")):
+        try:
+            row = load(path)
+        except (OSError, ValueError):
+            continue
+        if not isinstance(row, dict):
+            continue
+        gates = row.get("gates")
+        index = row.get("perf_index")
+        if not isinstance(gates, dict):
+            continue
+        if gates.get("G3_performance") is not True:
+            continue
+        if isinstance(index, bool) or not isinstance(index, (int, float)):
+            continue
+        if float(index) < GATE_PERF_BAR:
+            bad.append(
+                f"{path.stem}: G3_performance is true beside perf_index "
+                f"{float(index):.6f}, under the {GATE_PERF_BAR} bar"
+            )
+    return bad
+
+
+PERF_INDEX_ARITHMETIC_TOL = 1e-3
+
+
+def _perf_index_arithmetic_unbound(root) -> list[str]:
+    """A row's ``perf_index`` must be the geometric mean of its own three ratios.
+
+    The whole bar is judged on one number, and that number is defined as the cube
+    root of the product of the three case ratios.  The row that states the index
+    also states the bytes-per-second it was computed from -- ``metrics.<case>.
+    baseline.primary_tok_s`` and ``metrics.<case>.candidate.primary_tok_s`` -- so
+    the arithmetic is checkable from the file itself, and nothing checked it: a
+    row could publish an index that no combination of its own three measurements
+    produces, and every reader would take the verdict side of the file.
+
+    Measured: 93 rows carry all three cases and an index; all 93 agree with the
+    geometric mean of their own ratios to within 2.2e-4 (the largest, 022341, is
+    off by 2.2e-4 because the published index is the median of the per-round
+    ratios while ``primary_tok_s`` is the median of the per-round values -- a
+    legitimate difference, not a contradiction).  The tolerance is 1e-3, four and
+    a half times the largest honest gap.
+
+    Not judged: rows whose ``metrics`` is null or empty (1302 of 1406 -- most
+    rounds record a verdict without the raw pairs), rows missing one of the
+    three cases (11), rows whose tokens-per-second are absent, non-numeric, or
+    paired with a non-positive baseline, and rows with no numeric ``perf_index``.
+    Absence is not arithmetic.
+    """
+    bad: list[str] = []
+    cases = ("decode_b1", "decode_b8", "prefill_512")
+    for path in sorted((Path(root) / "benchmarks" / "ledger").glob("*.json")):
+        try:
+            row = load(path)
+        except (OSError, ValueError):
+            continue
+        if not isinstance(row, dict):
+            continue
+        index = row.get("perf_index")
+        metrics = row.get("metrics")
+        if isinstance(index, bool) or not isinstance(index, (int, float)):
+            continue
+        if not isinstance(metrics, dict):
+            continue
+        ratios: dict[str, float] = {}
+        for case in cases:
+            block = metrics.get(case)
+            if not isinstance(block, dict):
+                break
+            base = block.get("baseline")
+            cand = block.get("candidate")
+            if not isinstance(base, dict) or not isinstance(cand, dict):
+                break
+            low = base.get("primary_tok_s")
+            high = cand.get("primary_tok_s")
+            numeric = [v for v in (low, high)
+                       if isinstance(v, (int, float)) and not isinstance(v, bool)]
+            if len(numeric) != 2 or low <= 0:
+                break
+            ratios[case] = high / low
+        if len(ratios) != 3:
+            continue
+        mean = (ratios["decode_b1"] * ratios["decode_b8"] * ratios["prefill_512"]) ** (1.0 / 3.0)
+        if abs(float(index) - mean) > PERF_INDEX_ARITHMETIC_TOL:
+            bad.append(
+                f"{path.stem}: perf_index {float(index):.6f} is not the geometric mean of "
+                f"its own three case ratios ({mean:.6f}, off by {abs(float(index) - mean):.2e})"
+            )
+    return bad
+
+
+GATE_PERF_BAR = 1.03
+
+
+def _artifact_verdict_metric_unbound(root) -> list[str]:
+    """A gate that says it passed must publish a metric that clears the bar.
+
+    ``passed`` is the artifact's own verdict and ``perf_index`` is the number it
+    passed on; both sit in the same file and nothing read them together.  An
+    artifact could therefore declare success beside a sub-bar measurement and
+    every reader would take whichever of the two it happened to want.
+
+    Measured: 1249 artifacts state a boolean verdict and a numeric index --
+    1215 ``no_gate`` rejections below the bar, 30 ``gate`` rejections below it,
+    and exactly 2 that declare a pass, both well above 1.03 (210135 at 1.0311
+    and 215701 at 1.0609 were rejected beside indices that cleared it, which is
+    a rejection for another reason -- accuracy or a clause -- so ``false`` is
+    never evidence about the number and is not judged).
+
+    So the rule is one direction only: ``true`` beside a number under the bar.
+    A missing or non-numeric index is not judged either -- the artifact either
+    states the measurement or it does not.
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    for artifact in sorted(list(gates.glob("*/no_gate.json")) + list(gates.glob("*/gate.json"))):
+        run = artifact.parent.name
+        try:
+            record = load(artifact)
+        except (OSError, ValueError):
+            continue
+        if not isinstance(record, dict):
+            continue
+        if record.get("passed") is not True:
+            continue
+        stated = record.get("perf_index")
+        if isinstance(stated, bool) or not isinstance(stated, (int, float)):
+            continue
+        if stated < GATE_PERF_BAR:
+            bad.append(f"{run}: {artifact.name} declares passed=true beside "
+                       f"perf_index={stated} under the {GATE_PERF_BAR} bar")
+    return bad
+
+
+BRANCH_GRANDFATHERED = frozenset({"023003", "102101"})
+
+
+def _branch_names_own_run(run: str, branch: str) -> bool:
+    """Does ``branch`` denote ``run``?
+
+    The archive's spelling is ``bench-dev-improved-<run>-agent1``, and one round
+    put its retry suffix last (``143001-r2`` recorded as
+    ``bench-dev-improved-143001-agent1-r2``), which still denotes the same run:
+    the round is the one whose retry counter moved, not a different round.
+    """
+    if run in branch:
+        return True
+    head, _, tail = run.rpartition("-")
+    if head and tail[:1] == "r" and tail[1:].isdigit():
+        return head in branch and f"-agent1-{tail}" in branch
+    return False
+
+
+def _artifact_branch_unbound(root) -> list[str]:
+    """An artifact's branch must be the branch its own run was cut from.
+
+    ``no_gate.branch`` / ``gate.branch`` is the branch the round built on, and
+    the artifact sits in that round's directory: the two answer "which round was
+    this?" and no arm compared them.  Measured: 1292 artifacts stamp a branch,
+    none stamps a non-string, and 1289 of them name their own run; two name a
+    different one (``023003`` leaves the slot empty, ``102101`` names
+    ``100430``) and are grandfathered as measured drift rather than laundered.
+
+    Not judged: 25 artifacts predate the field.
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    for artifact in sorted(list(gates.glob("*/no_gate.json")) + list(gates.glob("*/gate.json"))):
+        run = artifact.parent.name
+        if run in BRANCH_GRANDFATHERED:
+            continue
+        try:
+            record = load(artifact)
+        except (OSError, ValueError):
+            continue
+        if not isinstance(record, dict):
+            continue
+        branch = record.get("branch")
+        if branch is None:
+            continue
+        if not isinstance(branch, str):
+            bad.append(f"{run}: {artifact.name} branch is not a branch name "
+                       f"({type(branch).__name__}: {_text(branch)})")
+            continue
+        if not _branch_names_own_run(run, branch):
+            bad.append(f"{run}: {artifact.name} records branch {branch!r}, which "
+                       f"does not denote this run")
+    return bad
+
+
+SUITE_COUNT_GRANDFATHERED = frozenset({"001511", "010139", "214206"})
+
+
+def _artifact_suite_counts_unbound(root) -> list[str]:
+    """The suite numbers an artifact quotes must be the ones its pytest.json holds.
+
+    The row's own arithmetic is checked against the row; the artifact quotes the
+    same four counts (``passed``/``failed``/``errors``/``skipped``) from the
+    suite it cites, and nothing compared the quote with the file.  Measured over
+    the 1050 artifacts where both sides state an integer for the same key: 1047
+    agree on every key and three say ``passed: 0`` against a suite that passed
+    hundreds (``001511``, ``010139``, ``214206``), which are grandfathered as
+    measured drift.
+
+    Not judged: artifacts that keep a boolean where the file keeps a count (a
+    "did it pass" flag, not a lower number) and artifacts that state no count at
+    all.  Those answer a different question, and coercing ``True`` to 1 would
+    invent a defect the writer never claimed.
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    for artifact in sorted(list(gates.glob("*/no_gate.json")) + list(gates.glob("*/gate.json"))):
+        run = artifact.parent.name
+        if run in SUITE_COUNT_GRANDFATHERED:
+            continue
+        try:
+            record = load(artifact)
+        except (OSError, ValueError):
+            continue
+        if not isinstance(record, dict):
+            continue
+        suite = record.get("test_suite")
+        if not isinstance(suite, dict):
+            continue
+        cited = suite.get("artifact")
+        if not isinstance(cited, str) or not cited.strip():
+            continue
+        path = Path(cited)
+        resolved = next((c for c in ([path] if path.is_absolute()
+                                     else [artifact.parent / path, Path(root) / path])
+                         if c.exists()), None)
+        if resolved is None:
+            continue
+        try:
+            held = load(resolved)
+        except (OSError, ValueError):
+            continue
+        if not isinstance(held, dict):
+            continue
+        for key in ("passed", "failed", "errors", "skipped"):
+            quoted, actual = suite.get(key), held.get(key)
+            if isinstance(quoted, bool) or isinstance(actual, bool):
+                continue
+            if not isinstance(quoted, int) or not isinstance(actual, int):
+                continue
+            if quoted != actual:
+                bad.append(f"{run}: {artifact.name} quotes {key}={quoted} but its "
+                           f"cited suite holds {key}={actual}")
+    return bad
+
+
+def _artifact_verdict_unbound(root, entries) -> list[str]:
+    """The artifact's own verdict must agree with the verdict published beside it.
+
+    ``gates/<run>/no_gate.json`` and ``gate.json`` each carry a ``decision``, and
+    the ledger row for the same run carries another.  No reader compared the two:
+    the artifact arms read the receipt half of the file, the ledger arms read the
+    row, and nothing put the two verdicts side by side.  They are not the same
+    vocabulary -- the artifact says whether the gate passed, the row says how the
+    cycle ended (``accepted``/``rejected``/``timeout``/``inconclusive``/
+    ``skipped``) -- but they overlap in the only two places where a disagreement
+    would mean the record contradicts itself:
+
+    - an artifact that says ``passed`` for a run whose row is not ``accepted``;
+    - an artifact whose verdict is ``rejected`` for a run whose row is
+      ``accepted`` (the two ``passed`` artifacts, 000402 and 000703, both sit
+      beside an accepted row).
+
+    The rest of the cross-tab is a vocabulary difference, not a defect, and it is
+    measured rather than assumed: 33 artifacts say ``rejected`` beside a row that
+    says ``timeout`` and 3 beside ``inconclusive``, because a timed-out cycle's
+    gate did reject -- the words answer different questions.  Sixteen artifacts
+    append prose to the verdict (``rejected (gate-inert tooling landing, no gate
+    burned)``), so the head word is what is read, and the suffix is left as the
+    author's note.  Fourteen carry no decision at all and are not judged, nor are
+    artifacts with no row (the row is where a published verdict lives).
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    for artifact in sorted(list(gates.glob("*/no_gate.json")) + list(gates.glob("*/gate.json"))):
+        run = artifact.parent.name
+        row = entries.get(run)
+        if not isinstance(row, dict):
+            continue
+        try:
+            record = load(artifact)
+        except (OSError, ValueError):
+            continue
+        if not isinstance(record, dict):
+            continue
+        verdict = record.get("decision")
+        if verdict is None:
+            continue
+        if not isinstance(verdict, str):
+            bad.append(f"{run}: artifact decision is not a string "
+                       f"({type(verdict).__name__}: {_text(verdict)})")
+            continue
+        head = verdict.strip().split(" ")[0].strip("(),;:")
+        decision = row.get("decision")
+        if head == "passed" and decision != "accepted":
+            bad.append(f"{run}: artifact says passed but its ledger row says "
+                       f"{decision!r}")
+        elif head == "rejected" and decision == "accepted":
+            bad.append(f"{run}: artifact says rejected but its ledger row says "
+                       f"accepted")
+        elif head not in ("passed", "rejected"):
+            bad.append(f"{run}: artifact decision {verdict!r} is neither passed "
+                       f"nor rejected")
+    return bad
+
+
+GATE_ARTIFACT_GRANDFATHERED = frozenset({"124848", "130141"})
+
+
+def _gate_artifact_unbound(root, entries) -> list[str]:
+    """The row's pointer to its own evidence must still resolve.
+
+    ``gate_artifact`` is how every row names the file that proves it: 1292 rows
+    cite a path under ``benchmarks/results/gates/``, one cites the same tree by
+    absolute path, 95 predate the field, and exactly two cite ``/tmp``
+    (124848, 130141).  Until now the field was only read on *accepted* rows,
+    where ``_accepted_test_evidence_unbound`` follows it to ``pytest.json`` --
+    every rejected row's citation has been pointing at something nobody checks.
+    A ledger whose evidence pointer can dangle is a ledger that cannot be read
+    back, and the two ``/tmp`` rows are the proof: their target is long gone.
+
+    The rule is resolution, not formatting: a cited path is read relative to the
+    archive and must exist.  An absolute path is accepted if it resolves inside
+    the archive (203837 cites the repo by absolute path; /home/lucasbai is an
+    alias of /data/home/lucasbai here, so both sides are resolved before the
+    containment test).  A path that resolves outside it is not this archive's
+    evidence even if the file happens to exist.
+
+    The two ``/tmp`` rows are grandfathered by run id, and they are the reason
+    the convention exists: both predate the rule that gate artifacts are written
+    under ``benchmarks/results/gates/``, and both are ``rejected`` rounds whose
+    numbers were already published.  Deleting the citation would rewrite the
+    row; the honest record is the citation plus this note.  Absence is not
+    judged -- 95 rows are older than the field.
+    """
+    bad: list[str] = []
+    base = Path(root).resolve()
+    for run, row in sorted(entries.items()):
+        if not isinstance(row, dict) or "gate_artifact" not in row:
+            continue
+        cited = row.get("gate_artifact")
+        if cited is None:
+            continue
+        if not isinstance(cited, str):
+            bad.append(f"{run}: gate_artifact is not a path string "
+                       f"({type(cited).__name__}: {_text(cited)})")
+            continue
+        if not cited.strip():
+            bad.append(f"{run}: gate_artifact is blank, so it cites no evidence")
+            continue
+        if run in GATE_ARTIFACT_GRANDFATHERED:
+            continue
+        cited_path = Path(cited)
+        target = (cited_path if cited_path.is_absolute() else base / cited_path)
+        try:
+            resolved = target.resolve()
+            resolved.relative_to(base)
+        except (OSError, RuntimeError, ValueError):
+            bad.append(f"{run}: gate_artifact {cited!r} resolves outside the "
+                       f"archive, so it is not this archive's evidence")
+            continue
+        if not resolved.is_file():
+            bad.append(f"{run}: gate_artifact {cited!r} does not exist, so the "
+                       f"row's evidence pointer dangles")
+    return bad
+
+
+def _artifact_approval_verb_unbound(root) -> list[str]:
+    """``tl_approved`` is the boolean half of the receipt beside it.
+
+    A gate artifact records the approval twice: ``tl_approved`` (a boolean) and
+    ``tl_approval`` (the receipt, ``APPROVED:<proposal>``).  The readers in this
+    file all read the *receipt* -- its id, its binding to the decision file, its
+    signoff sibling -- and none reads the boolean, so the two halves of one
+    statement were never compared: an artifact could say ``tl_approved: false``
+    while carrying ``APPROVED:something``, or ``true`` while carrying no
+    receipt at all, and every arm would stay green.
+
+    The archive is already of one mind here, which is why the rule is free: 428
+    artifacts carry ``tl_approved: true`` and every one of them carries an
+    ``APPROVED:<id>`` receipt; exactly one carries ``false`` (130438, the
+    all-lanes-NO_ADMISSIBLE round) and it carries no approval at all.  So the
+    rule is agreement, not presence: judge an artifact only when it states the
+    boolean, and require the receipt to agree with it.
+
+    Seven artifacts spell the absent boolean as ``"tl_approved": null``
+    (134526/140945/143347/145117/151224/153501/164800); a null is the second
+    spelling of absent, exactly as with the ledger's ``kind``, and reading it as
+    a malformed boolean would red seven well-formed artifacts.
+
+    The 92 artifacts that carry a receipt and no boolean are not judged.  They
+    hold three things in that slot: 76 real approval receipts, two verdict
+    spellings, and -- this is the part worth naming rather than hiding -- seven
+    that carry ``SIGNED:<run>-<slug>``, a *signoff* receipt sitting in the
+    approval slot (175339, 180643, 182416, 183626, 185431, 192243, 200739).
+    All seven are on 2026-12-01 between 18:06 and 20:32, one contiguous run of
+    cycles, and every neighbouring cycle before and after writes the signoff to
+    ``tl_signoff`` and the approval to ``tl_approval``.  That is one writer-era,
+    not a convention, so a slot-typing rule would have to carve out an epoch --
+    the failure §7.552.1 names.  The window is dated here instead, and waiting
+    for a boolean on those seven is what keeps them out of this arm's scope: a
+    boolean rule written now would silently accept the wrong document in the
+    slot, so the rule states that it does not read that case.
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    for artifact in sorted(list(gates.glob("*/no_gate.json")) + list(gates.glob("*/gate.json"))):
+        run = artifact.parent.name
+        try:
+            record = load(artifact)
+        except (OSError, ValueError):
+            continue
+        if not isinstance(record, dict) or "tl_approved" not in record:
+            continue
+        approved = record.get("tl_approved")
+        if approved is None:
+            continue
+        if not isinstance(approved, bool):
+            bad.append(f"{run}: tl_approved is not a boolean "
+                       f"({type(approved).__name__}: {_text(approved)})")
+            continue
+        receipt = record.get("tl_approval")
+        names = _approval_id_of(receipt) if isinstance(receipt, str) else None
+        if approved and not (names or "").strip():
+            bad.append(f"{run}: tl_approved is true but its tl_approval "
+                       f"({_text(receipt)}) is not an APPROVED:<proposal> receipt")
+        if not approved and names:
+            bad.append(f"{run}: tl_approved is false but its tl_approval names "
+                       f"{names!r}")
+    return bad
+
+
+LEDGER_KINDS = frozenset({"no_gate", "gate_comparison"})
+
+
+def _ledger_kind_unbound(root, entries) -> list[str]:
+    """A row's ``kind`` is a claim about which artifact its run wrote.
+
+    ``kind`` sorts the archive: 1244 rows say ``no_gate`` and 65 say
+    ``gate_comparison``; 79 predate the field and carry neither.  Nothing reads
+    it -- the evidence walk keys off ``gate_artifact`` and the file that
+    happens to exist, so a row could be labelled one thing and its run's
+    directory could hold the other, and both readers would stay green.  The
+    two spellings also have to be exactly these two: ``gate`` is the file name,
+    not a row kind, and a third spelling would silently fall out of every count
+    that groups by this field.
+
+    The archive agrees with itself today, which is why the rule costs nothing:
+    all 1244 ``no_gate`` rows have ``no_gate.json`` and none has ``gate.json``;
+    all 65 ``gate_comparison`` rows have no ``no_gate.json`` (34 have
+    ``gate.json``, 31 have neither, because their directory was never kept).
+    So the rule is written as a contradiction check, not as a presence check:
+    a row that says ``no_gate`` must not sit beside a merged ``gate.json``,
+    and a row that says ``gate_comparison`` must not sit beside a
+    ``no_gate.json`` -- each is the other one's counterexample.
+
+    The 79 rows with no ``kind`` are not judged, and neither are the four that
+    spell absence as ``"kind": null`` (153245/160143/172712/183422): the field
+    is either there or it is not, and a null is the second spelling of the
+    first.  They span the whole archive -- this is the schema before the field,
+    not one era -- so "must carry a kind" would red 79 well-formed rows.
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    for run, row in sorted(entries.items()):
+        if not isinstance(row, dict) or "kind" not in row:
+            continue
+        kind = row.get("kind")
+        if kind is None:
+            continue
+        if not isinstance(kind, str):
+            bad.append(f"{run}: kind is not a string "
+                       f"({type(kind).__name__}: {_text(kind)})")
+            continue
+        if kind not in LEDGER_KINDS:
+            bad.append(f"{run}: kind {kind!r} is not one of "
+                       f"{sorted(LEDGER_KINDS)}")
+            continue
+        directory = gates / run
+        no_gate = (directory / "no_gate.json").exists()
+        gate = (directory / "gate.json").exists()
+        if kind == "no_gate" and gate:
+            bad.append(f"{run}: row says no_gate but its directory holds "
+                       f"gate.json, the artifact of a merged run")
+        if kind == "gate_comparison" and no_gate:
+            bad.append(f"{run}: row says gate_comparison but its directory "
+                       f"holds no_gate.json, the artifact of an unmerged run")
+    return bad
+
+
+RUNBOOK_HEADING = re.compile(r"^#{2,6}\s*(?:§\s*)?([0-9]+(?:\.[0-9]+)+)\s", re.M)
+ERRATA_SECTION_REF = re.compile(r"(?:§\s*|section\s+)([0-9]+(?:\.[0-9]+)+)")
+
+
+def _errata_unbound(root) -> list[str]:
+    """An errata entry is a claim of falsity, and it must be readable as one.
+
+    ``errata`` is the archive's own correction-of-record field: it exists so a
+    published row can carry "this sentence was false" without rewriting the
+    sentence (the archive is append-only, and the trend keeps its history).
+    Three rows carry it in four entries, and no reader opened the field at all:
+    ``check_evidence`` has no keyword for it and neither does this file.  A
+    correction no reader can parse is a comment.
+
+    The contract read here is the one the four entries already keep:
+
+    - an entry is an object carrying ``target``, ``claim`` and ``defect`` as
+      non-empty text -- what it corrects, what was claimed, what is wrong;
+    - ``defect`` is read as text, and its *wording* is not judged: 122003's
+      first entry refutes its claim with a file count and a grep result and
+      never uses the word "false", so a rule demanding that word would red a
+      real correction -- exactly the false-positive shape the readers in this
+      file keep having to back out of.  What the entry is for is left to its
+      author; what it must be is parseable;
+    - ``supersedes_not_rewrites``, when present, must be truthy -- the two
+      spellings in the archive are ``true`` and a sentence saying so, and both
+      mean the historical text stands;
+    - a runbook section cited by number (``§7.446`` or ``section 7.446``) must
+      exist as a heading.  The correction is the one place a reader is sent to
+      another document by number, so the number has to be resolvable; the
+      runbook numbers headings in two schemes (``### 7.N`` and ``## §7.N``),
+      both of which this accepts.
+
+    Nothing here judges whether the correction is *right* -- that is the
+    author's claim, and the four entries are its record.
+    """
+    bad: list[str] = []
+    ledger = Path(root) / "benchmarks" / "ledger"
+    runbook = Path(root) / "docs" / "CYCLE_RUNBOOK.md"
+    try:
+        headings = set(RUNBOOK_HEADING.findall(runbook.read_text(encoding="utf-8")))
+    except OSError:
+        headings = set()
+    for path in sorted(ledger.glob("*.json")):
+        run = path.stem
+        try:
+            row = load(path)
+        except (OSError, ValueError):
+            continue
+        errata = row.get("errata")
+        if errata is None:
+            continue
+        if not isinstance(errata, list):
+            bad.append(f"{run}: errata is not a list "
+                       f"({type(errata).__name__}: {_text(errata)})")
+            continue
+        for index, entry in enumerate(errata):
+            where = f"{run}: errata[{index}]"
+            if not isinstance(entry, dict):
+                bad.append(f"{where} is not an object "
+                           f"({type(entry).__name__}: {_text(entry)})")
+                continue
+            missing = [key for key in ("target", "claim", "defect")
+                       if not isinstance(entry.get(key), str)
+                       or not entry[key].strip()]
+            if missing:
+                bad.append(f"{where} does not carry {missing} as non-empty text, "
+                           f"so the correction cannot be told from a note")
+                continue
+            if "supersedes_not_rewrites" in entry:
+                if not entry["supersedes_not_rewrites"]:
+                    bad.append(f"{where} supersedes_not_rewrites is falsy, which "
+                               f"would mean the quoted text was rewritten")
+            cited = ERRATA_SECTION_REF.findall(
+                " ".join(str(entry[key]) for key in ("target", "claim", "defect")))
+            for number in cited:
+                if number not in headings:
+                    bad.append(f"{where} cites runbook section {number}, which no "
+                               f"heading carries")
+    return bad
+
+
+def _accepted_signoff_unbound(cycles, entries) -> list[str]:
+    """G5: the receipt on an accepted row must name that row's own proposal.
+
+    ``G5_review`` is a boolean the row asserts about itself, and until this
+    check nothing on the release path re-derived it: this file re-derives
+    ``G1_tests`` from ``pytest.json`` and ``G2``/``G3``/``perf_index`` from the
+    row's own numbers, and ``_accepted_test_evidence_unbound`` exists because
+    "the row's own assertion is not evidence".  The same argument applies to the
+    signature, and the writer already implements the rule
+    (``record_ledger.signoff_format_error``: ``SIGNED:<this proposal_id>``); it
+    is simply never replayed by a reader, so a row whose receipt is ``"yes"``,
+    or names a sibling proposal, keeps satisfying the release gate.  Replaying
+    the writer's own function keeps one definition of the contract instead of
+    two that can drift.
+    """
+    from scripts.record_ledger import signoff_format_error  # the writer's own rule
+
+    bad: list[str] = []
+    for cycle in cycles:
+        if cycle["decision"] != "accepted":
+            continue
+        run = cycle["run_id"]
+        if run in SIGNOFF_GRANDFATHERED:
+            continue
+        row = entries.get(run) or {}
+        proposal = row.get("proposal_id")
+        proposal = proposal if isinstance(proposal, str) else ""
+        signoff = row.get("tl_signoff")
+        if not isinstance(signoff, str):
+            # ``signoff_format_error`` calls ``.strip()``; a hand-edited row can
+            # carry a number, a list or null here.  An unreadable receipt is not
+            # a signature, so report it rather than crash the diagnostic.
+            bad.append(f"{run}: G5_review receipt is not a string "
+                       f"({type(signoff).__name__}: {signoff!r})")
+            continue
+        error = signoff_format_error(signoff, proposal)
+        if error:
+            bad.append(f"{run}: {error}")
+    return bad
+
+
+def load(src: "str | Path") -> dict:
+    """Parse JSON from a path or ``git show`` output; {} when unusable.
+
+    Every input of the release verifier goes through this one reader, and every
+    caller does ``.get()`` on what it returns.  A document can be valid JSON and
+    still be the wrong shape -- ``[]``, ``[1]``, ``"x"``, ``3``, ``null`` -- and
+    that is exactly the corruption ``ledger_integrity`` refuses as a list-shaped
+    row.  Returning it verbatim used to raise ``AttributeError`` three call
+    sites later, which aborted main() before it printed the report, i.e. the
+    go/no-go signal for a push became an unhandled crash with no verdict.  Bad
+    shape is a reported problem, not a reason to lose the report.
+    """
+    try:
+        data = json.loads(src.read_text(encoding="utf-8") if isinstance(src, Path) else src)
+    except (json.JSONDecodeError, OSError, UnicodeDecodeError):
+        # Undecodable bytes are a parse failure like any other: the verifier
+        # must report them, not die with a traceback before printing a verdict.
+        return {}
+    return data if isinstance(data, dict) else {}
+
+def git(root: Path, *args: str) -> tuple[int, str]:
+    proc = subprocess.run(["git", "-C", str(root), *args], capture_output=True, text=True)
+    return proc.returncode, proc.stdout.strip()
+
+def _close(left, right) -> bool:
+    """Compare two chain values without pretending floats are exact."""
+    if isinstance(left, bool) or isinstance(right, bool):
+        return False
+    try:
+        a, b = float(left), float(right)
+    except (TypeError, ValueError):
+        return False
+    return math.isfinite(a) and math.isfinite(b) and math.isclose(
+        a, b, rel_tol=1e-9, abs_tol=1e-12)
+
+def _text(value) -> str:
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        return repr(value)
+    return repr(float(value))
+
+def _index_from_ratios(cases: dict) -> "float | None":
+    """Re-derive ``perf_index`` the way the gate measured it.
+
+    ``run_gate.py:250`` writes ``(r_b1 * r_b8 * r_pre) ** (1/3)`` into the row and
+    ``RELEASE_STANDARD.md:205`` documents that as the definition; the chain, the
+    dashboard headline and every bundle are built from it.  ``None`` means the row
+    cannot be verified -- an accepted row with no derivable ratio set is refused
+    rather than given the benefit of the doubt.
+    """
+    ratios = []
+    for case in CASES:
+        record = cases.get(case) or {}
+        ratios.append(record.get("ratio"))
+    if any(r is None for r in ratios):
+        return None
+    product = 1.0
+    for r in ratios:
+        product *= r
+    return product ** (1.0 / 3.0)
+
+def main() -> int:
+    ap = argparse.ArgumentParser(description="assert the publish actually landed")
+    ap.add_argument("--run-id", default="")
+    ap.add_argument("--ref", default="origin/prerelease")
+    ap.add_argument("--root", default=str(Path(__file__).resolve().parent.parent))
+    args = ap.parse_args()
+    root = Path(args.root).resolve()
+    ledger, versions = root / "benchmarks/ledger", root / "benchmarks/results/versions"
+    entries = {p.stem: load(p) for p in sorted(ledger.glob("*.json"))}
+    run_id = args.run_id or max(entries, key=lambda k: entries[k].get("created_at") or "", default="")
+    e = entries.get(run_id) or {}
+    g = e.get("gates") if isinstance(e.get("gates"), dict) else {}
+    dirs = len(list(versions.glob("v*/manifest.json")))
+
+    # Canonical re-derivation.  ``load_cycles`` is the only supported input to
+    # ``accepted_cycle``: raw ledger rows do not carry the flattened case block,
+    # so feeding them would measure 0/8 accepted.
+    # A corrupt row is a reported problem, not a reason to abort this
+    # diagnostic: it must still emit its JSON report and exit 1.  (The three
+    # artifact writers abort instead -- they would otherwise publish the hole.)
+    integrity_problem = ""
+    try:
+        cycles = load_cycles(ledger)
+    except LedgerIntegrityError as exc:
+        cycles = []
+        integrity_problem = f"{exc} (missing or unparseable)"
+    accepted = sum(1 for c in cycles if c["accepted"])
+    accepted_ids = [c["run_id"] for c in cycles if c["accepted"]]
+    accepted_set = set(accepted_ids)
+    by_run = {c["run_id"]: c for c in cycles}
+    chain = cycles[-1]["cumulative"] if cycles else 1.0
+    bogus = [c["run_id"] for c in cycles
+             if c["decision"] == "accepted" and not c["accepted"]]
+    bad_gates: list[str] = []
+    for cycle in cycles:
+        if cycle["decision"] != "accepted":
+            continue
+        gates = cycle["gates"] if isinstance(cycle["gates"], dict) else {}
+        for name in ("G2_accuracy", "G3_performance"):
+            if gates.get(name) is not True:
+                bad_gates.append(f"{cycle['run_id']}: {name}={gates.get(name)!r}")
+    bad_test_evidence = _accepted_without_test_evidence(cycles)
+    # The chain multiplies ``perf_index``; the row's own metrics are the only
+    # evidence that number was measured rather than typed, and no artifact
+    # disagrees with it as long as they were all regenerated from it.
+    bad_index: list[str] = []
+    for cycle in cycles:
+        if not cycle["accepted"]:
+            continue
+        cases = cycle["cases"] if isinstance(cycle["cases"], dict) else {}
+        derived = _index_from_ratios(cases)
+        if derived is None:
+            bad_index.append(f"{cycle['run_id']}: no derivable b1/b8/prefill ratio "
+                             f"block to re-derive perf_index from")
+        elif not _close(cycle["perf_index"], derived):
+            bad_index.append(f"{cycle['run_id']}: perf_index {_text(cycle['perf_index'])} "
+                             f"!= {_text(derived)} re-derived from its own metrics")
+
+    # ``G2_accuracy`` is a boolean the row asserts about itself; the evidence
+    # behind it is the row's ``accuracy`` block, and a *clean sweep* is the only
+    # outcome the standard accepts.  Trusting ``passed`` alone let a re-published
+    # row recording 11/12 exact keep multiplying the chain and ship in a bundle
+    # labelled with its own exact/total -- no other check reads those two numbers.
+    bad_accuracy: list[str] = []
+    for cycle in cycles:
+        if not cycle["accepted"]:
+            continue
+        accuracy = cycle["accuracy"] if isinstance(cycle["accuracy"], dict) else {}
+        exact, total = accuracy.get("exact"), accuracy.get("total")
+        if (isinstance(exact, bool) or isinstance(total, bool)
+                or not isinstance(exact, int) or not isinstance(total, int)):
+            bad_accuracy.append(f"{cycle['run_id']}: accuracy exact/total are not case "
+                                f"counts ({_text(exact)}/{_text(total)})")
+        elif total <= 0 or exact != total:
+            bad_accuracy.append(f"{cycle['run_id']}: accuracy {exact}/{total} exact is "
+                                f"not a clean sweep while G2_accuracy is true")
+
+    bad_test_anchor = _accepted_test_evidence_unbound(cycles, entries, root)
+    bad_signoff = _accepted_signoff_unbound(cycles, entries)
+    bad_timed = _timed_path_contradiction(entries)
+    bad_approval = _accepted_approval_unbound(cycles, entries)
+    bad_tlid = _tl_proposal_unbound(entries)
+    bad_artifact_tlid = _artifact_tl_proposal_unbound(root)
+    bad_decision_receipt = _decision_self_receipt_unbound(root)
+    bad_errata = _errata_unbound(root)
+    bad_kind = _ledger_kind_unbound(root, entries)
+    bad_approval_verb = _artifact_approval_verb_unbound(root)
+    bad_gate_artifact = _gate_artifact_unbound(root, entries)
+    bad_artifact_verdict = _artifact_verdict_unbound(root, entries)
+    bad_artifact_id = _artifact_identifier_unbound(root)
+    bad_suite_citation = _artifact_suite_citation_unbound(root)
+    bad_branch = _artifact_branch_unbound(root)
+    bad_suite_counts = _artifact_suite_counts_unbound(root)
+    bad_record_id = _record_identifier_unbound(root)
+    bad_membership = _decision_membership_unbound(root)
+    bad_metric = _artifact_metric_unbound(root)
+    bad_verdict_metric = _artifact_verdict_metric_unbound(root)
+    bad_pass_accuracy = _artifact_pass_accuracy_unbound(root)
+    bad_single_approval = _proposals_single_approval_unbound(root)
+    bad_both_verdicts = _gate_artifacts_both_unbound(root)
+    bad_scope = _approved_scope_unbound(root)
+    bad_proposal_ids = _proposal_ids_unique_unbound(root)
+    bad_main_touched = _main_touched_unbound(root)
+    bad_perf_arithmetic = _perf_index_arithmetic_unbound(root)
+    bad_gate_perf_metric = _gate_performance_metric_unbound(root)
+    bad_no_gate_verdict = _no_gate_verdict_unbound(root)
+    bad_version_metric = _version_manifest_metric_unbound(root)
+    bad_row_suite = _row_suite_artifact_unbound(root)
+    bad_accuracy_cases = _accuracy_case_count_unbound(root)
+
+    summary = (load(root / "benchmarks/results/dashboard/dashboard.json").get("summary") or {})
+    printed = summary.get("accepted")
+    printed_chain = summary.get("cumulative")
+
+    bundles = []
+    for path in sorted(versions.glob("v*/manifest.json")):
+        manifest = load(path)
+        bundles.append((path.parent.name, manifest.get("run_id"), manifest))
+
+    code, tree = git(root, "ls-tree", "--name-only", args.ref, "benchmarks/ledger/")
+    remote = (load(git(root, "show", f"{args.ref}:benchmarks/results/dashboard/dashboard.json")[1])
+              .get("summary") or {}).get("accepted")
+    ahead = int(git(root, "rev-list", "--count", f"origin/main..{args.ref}")[1] or 0)
+    checks = [
+        (bool(entries), "benchmarks/ledger is empty"),
+        (bool(e), f"benchmarks/ledger/{run_id}.json missing or unparseable"),
+        (e.get("schema_version") == 1, f"{run_id}: schema_version != 1"),
+        (e.get("run_id") == run_id, f"{run_id}: run_id != file name"),
+        (e.get("decision") in DECISIONS, f"{run_id}: decision outside enum"),
+        (not (GATES - set(g)), f"{run_id}: gates missing {sorted(GATES - set(g))}"),
+        (isinstance(e.get("accuracy"), dict), f"{run_id}: accuracy block missing"),
+        (printed == dirs, f"dashboard accepted={printed} != {dirs} versions/v*/ dirs"),
+        (printed == accepted, f"dashboard accepted={printed} != {accepted} accepted ledger cycles"),
+        (not integrity_problem, integrity_problem),
+        (not bogus, f"accepted rows fail canonical accepted_cycle(): {bogus}"),
+        (not bad_gates, "gate not true on an accepted row: " + "; ".join(bad_gates)),
+        (not bad_test_evidence, "accepted row without a green unit-test gate: "
+                                + "; ".join(bad_test_evidence)),
+        (not bad_test_anchor, "accepted row's G1_tests cannot be re-derived from its "
+                              "pytest.json: " + "; ".join(bad_test_anchor)),
+        (not bad_index, "perf_index disagrees with the row's own metrics: "
+                        + "; ".join(bad_index)),
+        (not bad_accuracy, "accuracy block is not a clean sweep: "
+                           + "; ".join(bad_accuracy)),
+        (not bad_artifact_tlid, "gate artifact's approval receipt names a proposal "
+                                "its own decision file never approved: "
+                                + "; ".join(bad_artifact_tlid)),
+        (not bad_decision_receipt, "decision file's own approval receipt does not "
+                                   "name the proposal its approved block names: "
+                                   + "; ".join(bad_decision_receipt)),
+        (not bad_artifact_id, "gate artifact names a run that is not its own "
+                               "directory: " + "; ".join(bad_artifact_id)),
+        (not bad_suite_citation, "gate artifact cites a test suite outside its own "
+                                 "run directory: " + "; ".join(bad_suite_citation)),
+        (not bad_branch, "gate artifact records a branch that is not its own "
+                         "run's: " + "; ".join(bad_branch)),
+        (not bad_suite_counts, "gate artifact quotes suite numbers its own cited "
+                               "pytest.json does not hold: "
+                               + "; ".join(bad_suite_counts)),
+        (not bad_record_id, "a run's suite or proposal record names a run that is "
+                            "not its own directory: " + "; ".join(bad_record_id)),
+        (not bad_membership, "a decision names a proposal its own proposals file "
+                             "never lists: " + "; ".join(bad_membership)),
+        (not bad_main_touched, "a record claims main was touched: "
+                               + "; ".join(bad_main_touched)),
+        (not bad_perf_arithmetic, "perf_index disagrees with its own components: "
+                                   + "; ".join(bad_perf_arithmetic)),
+        (not bad_gate_perf_metric, "a row claims the performance gate cleared under "
+                                     "the bar: " + "; ".join(bad_gate_perf_metric)),
+        (not bad_no_gate_verdict, "a no-gate artifact declares a pass: "
+                                   + "; ".join(bad_no_gate_verdict)),
+        (not bad_version_metric, "a version snapshot publishes a number its row does "
+                                  "not support: " + "; ".join(bad_version_metric)),
+        (not bad_row_suite, "a row's suite counts are not its artifact's: "
+                             + "; ".join(bad_row_suite)),
+        (not bad_accuracy_cases, "an accuracy block measures a case set the gate "
+                                  "does not fix: " + "; ".join(bad_accuracy_cases)),
+        (not bad_proposal_ids, "a proposal file repeats an id: "
+                               + "; ".join(bad_proposal_ids)),
+        (not bad_scope, "a round changed less than the scope it was approved for: "
+                        + "; ".join(bad_scope)),
+        (not bad_both_verdicts, "a run directory holds both gate artifacts: "
+                                + "; ".join(bad_both_verdicts)),
+        (not bad_single_approval, "a round's proposal file marks more than one "
+                                  "proposal approved: " + "; ".join(bad_single_approval)),
+        (not bad_pass_accuracy, "gate artifact declares a pass beside an accuracy "
+                                "block that misses a case: " + "; ".join(bad_pass_accuracy)),
+        (not bad_verdict_metric, "gate artifact declares a pass beside a sub-bar "
+                                 "metric: " + "; ".join(bad_verdict_metric)),
+        (not bad_metric, "gate artifact and ledger row publish different headline "
+                         "metrics: " + "; ".join(bad_metric)),
+        (not bad_artifact_verdict, "artifact verdict contradicts the ledger row "
+                                   "published beside it: "
+                                   + "; ".join(bad_artifact_verdict)),
+        (not bad_gate_artifact, "ledger row's gate_artifact pointer does not "
+                                 "resolve: " + "; ".join(bad_gate_artifact)),
+        (not bad_approval_verb, "artifact's tl_approved boolean contradicts the "
+                                "receipt beside it: " + "; ".join(bad_approval_verb)),
+        (not bad_kind, "row kind contradicts its own run's artifact: "
+                       + "; ".join(bad_kind)),
+        (not bad_errata, "errata entry is not readable as a correction of "
+                         "record: " + "; ".join(bad_errata)),
+        (not bad_tlid, "row records a tl_proposal_id that is not its own "
+                       "proposal: " + "; ".join(bad_tlid)),
+        (not bad_approval, "accepted row's G0_scope approval does not name its own "
+                           "proposal (the writer's APPROVED:<proposal_id> rule): "
+                           + "; ".join(bad_approval)),
+        (not bad_signoff, "accepted row's G5_review receipt does not name its own "
+                          "proposal (the writer's SIGNED:<proposal_id> rule): "
+                          + "; ".join(bad_signoff)),
+        (not bad_timed, "row claims the timed path was untouched while its own "
+                        "changed_files cites it: " + "; ".join(bad_timed)),
+        (_close(printed_chain, chain),
+         f"cumulative chain {_text(chain)} != dashboard summary {_text(printed_chain)}"),
+        (len(bundles) == accepted,
+         f"versions: {len(bundles)} manifest(s) != {accepted} canonically accepted cycle(s)"),
+        (code == 0, f"cannot read {args.ref} (git fetch first)"),
+        (f"benchmarks/ledger/{run_id}.json" in tree.splitlines(),
+         f"{args.ref} lacks benchmarks/ledger/{run_id}.json -- publish push not landed yet?"),
+        (remote == printed, f"{args.ref} dashboard accepted={remote} is stale vs local {printed}"),
+    ]
+    seen: set[str] = set()
+    for name, run, manifest in bundles:
+        # A bundle must not lie about its slot: ``version_snapshot`` refuses
+        # exactly this on the producer side and ``update_index`` catalogues by
+        # the declared field, so an unchecked manifest publishes green while
+        # naming a ``vNNN`` that does not exist.
+        if str(manifest.get("version") or "") != name:
+            checks.append((False, f"versions/{name}: manifest declares version "
+                                  f"{_text(manifest.get('version'))}, not its own "
+                                  f"directory {name} -- a bundle must not lie about its slot"))
+        if run in accepted_set:
+            seen.add(run)
+            expected = by_run[run]["cumulative"]
+            if not _close(manifest.get("cumulative"), expected):
+                checks.append((False, f"versions/{name}: cumulative "
+                                      f"{_text(manifest.get('cumulative'))} != re-derived chain "
+                                      f"{_text(expected)}"))
+        else:
+            checks.append((False, f"versions/{name}: run_id {run!r} is not a canonically "
+                                  f"accepted cycle"))
+    for run in accepted_ids:
+        if run not in seen:
+            checks.append((False, f"versions: no manifest for accepted cycle {run}"))
+
+    bad = [msg for ok, msg in checks if not ok]
+    report = {"ok": not bad, "run_id": run_id,
+              "branch": git(root, "rev-parse", "--abbrev-ref", "HEAD")[1],
+              "ledger_cycles": len(entries), "accepted": accepted, "versions": dirs,
+              "dashboard_accepted": printed, "cumulative": chain,
+              "ahead_of_main": ahead, "problems": bad}
+    print(json.dumps(report, ensure_ascii=False, indent=1))
+    return 0 if not bad else 1
+
+if __name__ == "__main__":
+    raise SystemExit(main())

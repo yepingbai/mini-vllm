@@ -1,0 +1,228 @@
+{
+ "cycle": "104001",
+ "kind": "no_gate",
+ "branch": "bench-dev-improved-104001-agent1",
+ "base_sha": "c365590",
+ "approved_proposal": "verification",
+ "decision": "rejected",
+ "passed": false,
+ "perf_index": 1.0,
+ "b8_tok_s": 83.31,
+ "b8_basis": "unchanged; not re-measured——本轮零候选代码、零新测量（只读台账 53 行）。",
+ "one_variable": "none built。本轮把 103001 的『辅助通过系数 0.222』拆成逐条判据：删掉哪一条能救回几次、误放几次。",
+ "aux_rule_counterfactual": {
+  "path": "benchmarks/results/gates/104001/aux_rules.json",
+  "doc": "docs/ANALYSIS_AUX_RULE_COUNTERFACTUAL.md",
+  "draws": 53,
+  "bar_clearers_not_accepted": 14,
+  "null_draws_true_below_1.0": 16,
+  "ranking_by_net": [
+   [
+    "ignore_all_aux",
+    14,
+    14,
+    0
+   ],
+   [
+    "ignore_all_cv",
+    6,
+    6,
+    0
+   ],
+   [
+    "ignore_baseline_cv",
+    2,
+    2,
+    0
+   ],
+   [
+    "ignore_ttft_cv",
+    2,
+    2,
+    0
+   ],
+   [
+    "ignore_floors",
+    1,
+    1,
+    0
+   ],
+   [
+    "ignore_tok_s_cv",
+    0,
+    0,
+    0
+   ],
+   [
+    "ignore_candidate_cv",
+    0,
+    0,
+    0
+   ],
+   [
+    "ignore_rounds",
+    0,
+    0,
+    0
+   ]
+  ],
+  "rescued_by_rule": {
+   "ignore_all_aux": {
+    "would_be_winners": 14,
+    "wrongly_accepted_nulls": 0,
+    "ids": [
+     "001005",
+     "002004",
+     "003246",
+     "004224",
+     "010202",
+     "011837",
+     "013045",
+     "014232",
+     "015313",
+     "021313",
+     "030001",
+     "031012",
+     "210135",
+     "215701"
+    ]
+   },
+   "ignore_all_cv": {
+    "would_be_winners": 6,
+    "wrongly_accepted_nulls": 0,
+    "ids": [
+     "011837",
+     "014232",
+     "015313",
+     "021313",
+     "030001",
+     "031012"
+    ]
+   },
+   "ignore_baseline_cv": {
+    "would_be_winners": 2,
+    "wrongly_accepted_nulls": 0,
+    "ids": [
+     "011837",
+     "031012"
+    ]
+   },
+   "ignore_candidate_cv": {
+    "would_be_winners": 0,
+    "wrongly_accepted_nulls": 0,
+    "ids": []
+   },
+   "ignore_floors": {
+    "would_be_winners": 1,
+    "wrongly_accepted_nulls": 0,
+    "ids": [
+     "003246"
+    ]
+   },
+   "ignore_rounds": {
+    "would_be_winners": 0,
+    "wrongly_accepted_nulls": 0,
+    "ids": []
+   },
+   "ignore_tok_s_cv": {
+    "would_be_winners": 0,
+    "wrongly_accepted_nulls": 0,
+    "ids": []
+   },
+   "ignore_ttft_cv": {
+    "would_be_winners": 2,
+    "wrongly_accepted_nulls": 0,
+    "ids": [
+     "011837",
+     "030001"
+    ]
+   }
+  },
+  "headline": "忽略全部六个 CV 单元（保留 bar=1.03/精度/pytest）= 救回 6 次、误放 0 次：18 次过 bar 的落地数 4→10，过 bar 后通过率 22.2%→55.6%，每门禁小时落地 1.27→3.17（约 2.5×）",
+  "zero_yield_rules": [
+   "ignore_candidate_cv",
+   "ignore_tok_s_cv",
+   "ignore_rounds"
+  ]
+ },
+ "reason_families": {
+  "path": "benchmarks/results/gates/104001/reason_families.json",
+  "label_partition": "按指标族归并（ttft_cv / tok_s_cv / floor / rounds）；臂不单算族，因为 prefill.baseline.ttft_cv 同属两维，按臂切不是划分",
+  "reason_count_histogram": {
+   "1": 2,
+   "2": 2,
+   "3": 5,
+   "4": 4,
+   "6": 1
+  },
+  "family_count": {
+   "1": 3,
+   "2": 6,
+   "3": 5
+  },
+  "corroboration_sweep": {
+   "K1": {
+    "rescued_clearers": 0,
+    "rescued_ids": [],
+    "total_accepts_if_bar_kept": 4,
+    "nulls_passing_aux_but_below_bar": 0
+   },
+   "K2": {
+    "rescued_clearers": 3,
+    "rescued_ids": [
+     "003246",
+     "011837",
+     "030001"
+    ],
+    "total_accepts_if_bar_kept": 7,
+    "nulls_passing_aux_but_below_bar": 13
+   },
+   "K3": {
+    "rescued_clearers": 9,
+    "rescued_ids": [
+     "001005",
+     "003246",
+     "011837",
+     "014232",
+     "015313",
+     "021313",
+     "030001",
+     "031012",
+     "215701"
+    ],
+    "total_accepts_if_bar_kept": 13,
+    "nulls_passing_aux_but_below_bar": 16
+   }
+  },
+  "conclusion": "理由共线：5/14 次看似 3-4 条理由其实只有 1-2 个族；『≥K 个族才否决』（保留 bar）K=2 救 3 次但放行 13 次空跑、K=3 救 9 次放行 16 次，族数与证据强度反相关（抖动大才多族齐响），不可作为判据"
+ },
+ "changed_files": [
+  "docs/ANALYSIS_AUX_RULE_COUNTERFACTUAL.md",
+  "benchmarks/results/gates/104001/aux_rules.py",
+  "benchmarks/results/gates/104001/aux_rules.json",
+  "benchmarks/results/gates/104001/reason_families.py",
+  "benchmarks/results/gates/104001/reason_families.json",
+  "benchmarks/results/gates/104001/no_gate.json",
+  "benchmarks/results/gates/104001/pytest.json",
+  "benchmarks/results/gates/104001/pytest.txt",
+  "benchmarks/ledger/104001.json"
+ ],
+ "timed_path_untouched": true,
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/104001/pytest.json",
+  "baseline": 1295
+ },
+ "timed_path_proof": [
+  "git diff --stat c365590 -- mini_vllm/ benchmarks/bench_gate.py scripts/run_gate.py 无输出",
+  "benchmarks/results/gates/104001/ 里没有 comparison*.json，本轮未启动 run_gate",
+  "阈值/脚本默认值/ledger schema 未改；分析脚本只读 benchmarks/ledger/*.json",
+  "未新增提案、未改 CYCLE_RUNBOOK.md、未改任何判定"
+ ],
+ "reason": "103001 量到过 bar 后只有 22.2% 落地，并提议『把辅助通过系数提到 0.5』；本轮把这个系数拆开。对 53 次抽样做字符串级反事实：删掉某一族失败理由重算是否通过。结果：忽略全部六个 CV 单元救回 6 次（011837 014232 015313 021313 030001 031012）、误放 0 次；只忽略基线臂 CV 或只忽略 ttft_cv 各救 2 次；只忽略地板救 1 次（003246）；而忽略候选臂 CV、忽略 tok_s_cv、忽略轮间一致性各救 0 次——候选臂 CV 与一致性在这份档案里从未单独否决过任何过 bar 的抽样。所有放宽的误放都是 0，因为 16 次真效应低于 1.0 的抽样没有一次能过 1.03 这条 bar，即 CV/地板在这份档案里的边际保护是 0。所以『把系数提到 0.5』有直接、零成本的实现：保留 bar/精度/pytest，只把六个 CV 单元从否决降级为记账，落地数 4→10、每门禁小时 1.27→3.17（约 2.5×）。紧接着查为什么逐条微调不行：14 次的失败理由条数 1-6 条，但按指标族归并后 3 次只有 1 族、6 次 2 族、5 次 3 族——一次抖动会让同族多个单元齐响，理由不独立。因此按单元切除（基线臂/ttft）最多救 2 个；按族整体取舍才救 6 个。也试了『≥K 个族才否决』：K=2 救 3 次但放行13 次空跑、K=3 救 9 次但放行 16 次，族数与证据强度反相关（抖动大才多族齐响），不可用。只钉数、不改判定：CV 是否该有否决权归属人类。未合并、无新版本（v011）。",
+ "correctness_evidence": {
+  "bite": "我上一轮说『把辅助通过系数提到 0.5 等于产出翻倍』却没说是改哪一条，也没验证逐条切除能不能达到；直觉上『说明理由的那几个单元各自重要』，实测候选臂 CV 与轮间一致性各救 0 次，而它们看起来是最该被信任的两条。",
+  "before_after": "before: 'CV/地板/一致性各自都在拦人，需要逐条评估哪条该放松。' after: '三者共线且不对称：候选臂 CV 与一致性从未单独否决过任何过 bar 的抽样，只有 ttft_cv/基线臂 CV 与地板在拦；整体取消 CV 否决救 6 次、误放 0 次。'"
+ },
+ "next_variable": "若人类给 CV 降级的授权，下一轮就按『CV 只记账不否决』跑一次真门禁（单变量：只在 decide() 里改，不动 bar/精度），验证同一候选在两种判据下的落地差异；否则下一轮转向 BRANCH_TRIAGE 的 fixes 车道取证，不再做判据侧分析。",
+ "extra": "只读轮；无 --no-ff 合并；无新版本；两个分析脚本可复跑（各约 0.2 s）。"
+}

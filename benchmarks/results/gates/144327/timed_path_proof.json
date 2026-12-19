@@ -1,0 +1,19 @@
+{
+  "note": "The edited files are scripts/check_evidence.py (one new function, one run_checks parameter, one call beside A314, one counter list in main() and one summary print), tests/test_check_evidence_landed_sha.py (new) and README.md (two counts). None is imported by `benchmarks/bench_gate.py`, `scripts/run_gate.py` or any module under `mini_vllm/`: check_evidence.py is a post-hoc archive scanner that runs after the round, `mini_vllm/` imports nothing from `scripts/` at all, and the timed triple is `mini_vllm/`, `benchmarks/bench_gate.py` and `scripts/run_gate.py`. The new arm shells out to git twice (`cat-file --batch-check` and `rev-list --all`) inside that offline scanner, which cannot reach a measured step even transitively.",
+  "measured": false,
+  "b8_tok_s": 78.7643590802359,
+  "timed_path_untouched": true,
+  "timed_path_intersection": [],
+  "changed_outside_timed_path": [
+    "scripts/check_evidence.py",
+    "tests/test_check_evidence_landed_sha.py",
+    "README.md",
+    "docs/CYCLE_RUNBOOK.md"
+  ],
+  "admission_cost_us": {
+    "a323_git_join": 155000,
+    "per": "one batched `git cat-file --batch-check=%(objectname)` over the distinct shas the archive cites, plus one `git rev-list --all` over 3846 commits, both inside the offline scanner; measured at +0.155 s on a ~2 m 10 s audit, against a naive `for-each-ref --contains` at 51.8 s per 126 shas (i.e. ~9 min at full archive scope), which is why the batched join is the implementation",
+    "note": "the scanner runs after the round, never inside it; no step timing was taken and none is claimed."
+  },
+  "numeric_delta": "A323 joins ledger rows to git history for the first time: 185 sha claims across 126 rows ([rows, claims, reached, missing, unreachable, unclassifiable] = [126, 185, 184, 0, 1, 0]); existence alone would have passed all 185, so the one finding -- benchmarks/ledger/233002.json:32 cites 8ca45db2, an object the object database still holds but that `git rev-list --all` cannot walk to, because that cycle's branch was amended to 6fb36935 -- is exactly what the reachability half buys. 0 new findings on the 11 accepted landed commits (all are ancestors of HEAD). Whole-tree audit before and after: both exit 0 / `RESULT: PASS` / ERRORS 0, and the diff of the output adds one counters line `landed-sha: 126 row(s) naming a commit, 185 claim(s) ...` plus the single WARN line for 233002. Cost +0.155 s on a ~2 m 10 s run."
+}

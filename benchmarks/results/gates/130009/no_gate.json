@@ -1,0 +1,85 @@
+{
+  "schema_version": 2,
+  "kind": "no_gate",
+  "run_id": "130009",
+  "created_at": "2026-11-30T13:17:00+0800",
+  "base_sha": "9ca0515",
+  "note": "No gate run: no perf variable was approved. 6 of 8 lanes abstained with a measured ceiling, and the other 2 proposed non-perf work. TL approved exactly one main deliverable - meth-130's A/A-pool errata in docs/RELEASE_STANDARD.md (text only) - plus one pure-test supplement allowed by TEAM_PROTOCOL.md:139, corr-130's tests/test_top_p_token_order.py. Neither touches the executable inference path, so a gate would measure a null by construction. Every admissible single-variable ceiling measured this cycle is 1.0025-1.0203 against a 1.0927 single-case requirement.",
+  "lane_summary": {
+    "scheduler_dispatch": {
+      "verdict": "abstain",
+      "measured": "fresh engine probe in the exact gate config: b1 decode step 64.214 ms with host tail 0.513 ms (schedule 0.0091 + postprocess 0.0132 + prepare_decode 0.0840 + prepare_sample 0.0346 + sampler+tolist 0.3645 + reset_context 0.0080) = 0.800% of the step; b8 step 115.12 ms with tail 0.558 ms = 0.485%",
+      "hard_ceiling": "delete the ENTIRE host tail for free: r_b1 1.00806, r_b8 1.00487, prefill 1.000 -> perf_index 1.0043 - a quarter of the 3% noise floor",
+      "mandatory_part": "0.217 ms of the 0.3645 ms sampler is the required argmax over 151936 logits, so the addressable remainder is ~0.30 ms = 0.46% of b1",
+      "why_not_adopted": "no single variable in a 0.5 ms surface can reach 1.0927; the closed launch-count route (47->35/layer = 0.72 ms) is CLOSED_DOORS #10"
+    },
+    "attention_kv": {
+      "verdict": "abstain",
+      "measured": "three in-repo formulations of the b1 decode SDPA call site in one process: shipped 38.8 us/layer, materialised GQA expand 32.8 us/layer (+0.17 ms/step), bmm+softmax+bmm 42.0 us/layer (slower), per-layer-transposed bmm 313.9 us/layer; _cache_view 12.8 us/layer; KV store 23.5 -> 12.2 us/layer (0.32 ms/step, and 063006 already falsified that route in situ: 2.0 ms of profiled store time removed, gate read 0.997)",
+      "b8_floor": "index_select(..., out=preallocated) = 188 us/tensor vs the in-situ 396 us for k+v, i.e. the shipped gather is already at the copy floor; only the zero-copy dense mirror beats it (CLOSED_DOORS #1, 1.017-1.025)",
+      "ceiling": "all realisable new levers sum to 0.75 ms b1 + 0.30 ms b8 = perf_index 1.0050; even stripping ALL SDPA overhead to its 0.55 ms read floor is 1.0186 alone"
+    },
+    "linear_quant": {
+      "verdict": "abstain",
+      "measured": "panel sweep at rows==8 (the one region no closed row covered, since the head is keyed by weight size and keeps 4 panels there): shipped body p8 + head p4 = 54.83 ms, per-shape best = 53.93 ms, gain 0.90 ms of a 110.9 ms step = r_b8 1.0081 = perf_index 1.0027; head p8/p16 at rows==8 REGRESS by 12 ms (66.79 ms)",
+      "rows1": "the only 2.78 ms available is the head p4->p8 swap = CLOSED_DOORS #5 (in-situ A/B of the opposite sign), and the remaining 0.50 ms is the body 16-panel surface of CLOSED_DOORS #6",
+      "dispatch_audit": "rows 1 and 8: all five shapes take the panel branch ([8] body, [4] head); rows 512: none do (plain F.linear, correct at M=512); prefill's head is sliced to 1 row. No gate shape falls through to F.linear",
+      "structure": "b8 linear is compute-bound (43.5 GB/s, 174 GFLOPS ~ 45% of the 8-thread Zen2 AVX2 peak, byte floor 37.8 ms), so the whole 16.9 ms prize needs a faster bit-exact M=8 sgemm - exactly the oneDNN/W@xT/panel space measured at +-3% in CLOSED_DOORS #3"
+    },
+    "memory_allocator": {
+      "verdict": "abstain",
+      "measured": "decode pays only 56 (b1) / 448 (b8) minor faults per step = 0.22 / 1.8 MB; no hot-path memset exists (aten::zero_/fill_ only in the unused cudagraph branch); transient allocation 6.5 MB/step b1, 387 MB/step b8 (330 MB of it the already-closed dense KV gather), 3.05 GB/step prefill",
+      "kv_first_touch": "prefill_512 faults 28672 minor faults/step = 112 MB = the 512-token KV write of one layer; a one-time pre-touch (0.15 s at build) drives minflt to 0 and buys 0 ms (1331.2 -> 1371.1 ms median, n=8) - the only genuinely unmeasured lever in the lane is worth index 1.000",
+      "host_metadata": "prepare_decode 0.038 ms/step (0.060% of b1); 28x block_tables.tolist()+context_lens.item() = 0.148 ms; 28x slot_mapping.to(long)+int(min()) = 0.181 ms; hoisting all of it is 0.36 ms = 0.57%",
+      "allocator_mode": "forcing heap reuse (no mmap/trim) changed prefill_512 by +0.55% (noise) and b8 decode by 0.00%",
+      "ceiling": "r_b1 <= 1.0083, r_b8 <= 1.0074, r_pre <= 1.022 -> perf_index <= 1.012 even if the whole lane were deleted for free"
+    },
+    "sampling_head": {
+      "verdict": "abstain",
+      "measured": "head rows==1: 4 panels 11.275 ms -> 8 panels 9.231 ms (67.4 GB/s = the 66.8 GB/s torch.sum wall), bit-exact, interleaved B/A 1.1963; NumPy argmax 0.223 -> 0.016 ms (b1) and 0.225 -> 0.117 (b8), index-identical; skipping the head transpose+reshape copy 0.117/0.159 ms, token-identical",
+      "b8_head": "already optimal at 4 panels (18.85 ms; p8 27.3, p16 29.3); the untested p2 point (16.76 ms isolated) does not reproduce interleaved (0.9962)",
+      "best_bundle": "b1 -2.37 ms (r_b1 1.0387) + b8 -0.27 ms + prefill 1.0015 = perf_index 1.0203 in the unreproduced best case; the single-variable version is 1.0110",
+      "why_not_adopted": "the head p4->p8 swap is CLOSED_DOORS #5 (ceiling 1.0085-1.0147) and the whole greedy tail is under CLOSED_DOORS #11's 1.0081 ceiling; nothing reaches 1.03 without stacking two variables, which this cycle forbids"
+    },
+    "measurement_methodology": {
+      "verdict": "propose (APPROVED and landed; text only)",
+      "defect": "docs/RELEASE_STANDARD.md claimed an 8-draw A/A pool but enumerated only 7 values - 1.0129 (gates/122800) was missing - and gave no path for 1.0146 (which is gates/120804/comparison_precommit_dirty.json, not gates/120804/comparison.json). Recomputing from the printed 7 gives mean 1.00724 / sd 1.87pp, so the doc's own 1.0080 / 1.75pp was unreproducible from its text",
+      "fix": "replaced the paragraph with a table of all 8 draws, each with its unique path, plus the note that aa_calibration/gate_aa105009 is a byte-identical copy of gates/105009 (md5 c07b9a85..., run_id aa-105009) and not a 9th draw",
+      "scope_correction": "the pool is not uniformly --rounds 4: gate_aa is rounds=3 and gate_aa3 is rounds=2, so the --rounds 4 per-case +-4-6% claim is now explicitly scoped to the n=6 rounds=4 subset",
+      "verified": "8 paths re-read: 0.96945 / 1.003681 / 1.007444 / 1.007592 / 1.012876 / 1.014593 / 1.018932 / 1.029021 -> mean 1.0079487, sample sd 0.0174595 (1.746pp), population 0.016332 (1.633pp), z(1.03)=1.263"
+    },
+    "release_engineering": {
+      "verdict": "propose (DEFERRED: changes recorded gate semantics, needs its own cycle)",
+      "defect": "scripts/record_ledger.py:48 computes G4 as `not any(\"cv\" in r for r in failure_reasons)` - a substring scan over prose. 46/51 ledger entries read G4=True, including 5 cycles whose gate evidence is no_gate.json with metrics=null (110009, 113036, 114011, 115006, 125347), i.e. reproducibility 'passed' with zero evidence",
+      "institutionalised": "docs/SCHEDULED_CYCLE_PROMPT.md:146 tells authors to word reasons without the letters cv, and tests/test_gate_finite_guard.py:242-249 enforces that workaround",
+      "proposed_fix": "structural reproducibility() over comparison.metrics (primary_tok_s_cv present per case per side, anchored CV-reason regex, no_gate -> None), ~70 lines across record_ledger.py + a new test + two retargets; a read-only replay over the 14 recoverable gate files changes nothing on the 9 real comparisons and flips only the 5 no_gate entries to None",
+      "why_deferred": "it redefines what a recorded gate means and it edits the very script this cycle must run at its own close - routing it as its own proposal (hard rule 8) instead of self-applying it mid-cycle"
+    },
+    "correctness": {
+      "verdict": "propose (APPROVED as pure-test supplement and landed)",
+      "deliverable": "tests/test_top_p_token_order.py - 7 tests, 0.06 s, suite 289 -> 296 passed in 5.65 s",
+      "hole": "_apply_top_p sorts to find the nucleus then must undo the sort with out.scatter_(1, indices, sorted_logits). Replacing that with `return sorted_logits` passes the entire old 289-test suite while making every top_p<1 request sample a vocabulary RANK instead of a token id - valid distribution, in-range token, wrong text",
+      "why_unseen": "the only top_p<1 test used a descending row where sorted order is the identity permutation, and no other test drives top_p below 1.0 although it is a public server/example parameter",
+      "coverage": "float64 tensor-free cumulative-mass oracle over an unsorted row at top_p 0.5/0.7/0.9/0.95 (support set AND each survivor carrying its own value at its own index); 32 sampler draws must all return token 2; two rows with different top_p pin per-row thresholds; uniform 4-way logits at top_p=0.5 must keep exactly 3 tokens, pinning the documented strict '>' boundary",
+      "proof_it_bites": "in the real repo, replacing the scatter restore with `return sorted_logits` gives 6 failed / 1 passed; sampler.py restored via git checkout. The lane also reports `>=` boundary and `top_p.max()` broadcast mutations pass the 289-suite and fail the new file, while _cache_view ceil/slice, top-k ties and block_size appends are already pinned by the old suite"
+    }
+  },
+  "perf_index": null,
+  "candidate": null,
+  "baseline": null,
+  "metrics": null,
+  "passed": false,
+  "accuracy": {},
+  "failure_reasons": [
+    "no approved perf variable: 6/8 abstain with a measured ceiling, 2 propose non-perf (A/A-pool errata approved; G4 structural fix deferred to its own cycle) - every admissible single-variable ceiling measured this cycle is 1.0025-1.0203 and a single-case pass needs 1.0927",
+    "the b1 host tail is 0.513 ms of a 64.2 ms step and deleting 100% of it is perf_index 1.0043; the b1 attention/KV block is 6.72 ms and every realisable rewrite sums to 0.75 ms = 1.0050",
+    "the b8 linear re-tune at rows==8 is 0.90 ms = 1.0027 and the b8 head is already optimal at 4 panels; the only larger b8 prize (16.9 ms) needs a faster bit-exact M=8 sgemm, which CLOSED_DOORS #3 measured at +-3%"
+  ],
+  "aa_calibration_reference": "benchmarks/results/gates/aa_calibration/summary.json (null envelope 0.9695-1.0290 from 8 identical-code draws; mean 1.0079487, sample sd 1.75pp, z(1.03)=1.263; the 8 unique paths are now enumerated in docs/RELEASE_STANDARD.md)",
+  "reference_numbers": {
+    "decode_b1_tok_s": 14.7989,
+    "decode_b8_tok_s": 67.7427,
+    "prefill_512_ttft_ms": 1356.3,
+    "source": "benchmarks/results/gates/123839/comparison.json (prerelease baseline; no gate ran this cycle)"
+  }
+}

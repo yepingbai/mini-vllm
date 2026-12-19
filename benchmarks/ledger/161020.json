@@ -1,0 +1,49 @@
+{
+  "schema_version": 1,
+  "run_id": "161020",
+  "created_at": "2026-12-02T16:13:55+0800",
+  "branch": "bench-dev-improved-161020-agent1",
+  "proposal_id": "c160003-r2",
+  "agent": "agent1",
+  "tl_approval": "approved c160003-r2 (carried from 160003-r2): api_key admission is the highest-severity landable item -- fail-open unauthenticated serving plus a permanently unreachable credential, both through the only supported entrypoint; all reds re-derived in-repo this cycle",
+  "tl_signoff": "",
+  "decision": "rejected",
+  "reason": "api_key that cannot authenticate is refused at create_app instead of being handed to a fail-open _authorize; 7 red / 2 control-green on the unpatched tree, 9 passed patched, full suite 1121 passed",
+  "notes": "",
+  "kind": "no_gate",
+  "config": null,
+  "provenance": null,
+  "rounds": null,
+  "model": {
+    "path": null,
+    "sha256": null
+  },
+  "gate_artifact": "benchmarks/results/gates/161020/no_gate.json",
+  "perf_index": 1.0,
+  "candidate": null,
+  "baseline": null,
+  "metrics": null,
+  "accuracy": {
+    "passed": null,
+    "exact": null,
+    "total": null,
+    "token_agreement": null,
+    "mode": null,
+    "git_commit": null,
+    "model_sha256": null,
+    "golden_sha256": null,
+    "invalid_token_ids": null
+  },
+  "failure_reasons": [],
+  "gates": {
+    "G0_scope": true,
+    "G1_tests": true,
+    "G2_accuracy": false,
+    "G3_performance": false,
+    "G4_reproducibility": null,
+    "G5_review": false,
+    "G6_merge": false
+  },
+  "main_touched": false,
+  "gate_duration_s": null
+}

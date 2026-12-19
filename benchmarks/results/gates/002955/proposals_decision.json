@@ -1,0 +1,118 @@
+{
+ "cycle": "002955",
+ "run_id": "002955",
+ "kind": "no_gate",
+ "branch": "bench-dev-improved-002955-agent1",
+ "base_sha": "ffb7aa4f513c9cc93c210da944dcd3b0ec27b269",
+ "approved_proposal": "002955-release-estimator-replay",
+ "decision": "rejected",
+ "passed": false,
+ "perf_index": 1.0,
+ "b8_tok_s": 78.7643590802359,
+ "b8_basis": "unchanged; the accepted v011 level = benchmarks/results/versions/v011/manifest.json cases.decode_b8.candidate (78.7643590802359 tok/s). No gate was run this round, so this is the frozen version's number, not a measurement.",
+ "one_variable": "Whether the A/A calibration's `estimator_comparison` block is derived from its own draws. The block is load-bearing: its 2.60pp (pooled-median) against 1.90pp (per-round geomean) is the 27%-of-the-noise-floor claim quoted in `docs/SCHEDULED_CYCLE_PROMPT.md`, `docs/CLOSED_DOORS.md` and the runbook, and nothing in `scripts/check_evidence.py` recomputed it: A83 replayed the envelope, each pooled index and each case's rho, A84 replayed the post-freeze append, and this block was simply trusted. The arm now recomputes each run's `per_round_geomean_index` as the geometric mean of its per-round `cbrt(r_b1*r_b8*r_pre)` values and each estimator's `mean`/`sd`/`min`/`max` as the sample statistics of its own draws (`pooled_median` over the runs' `pooled_perf_index`, `per_round_geomean` over the runs' recomputed geomeans), and its docstring now records which estimator the gate actually ships: the pooled path (`scripts/run_gate.py:418` takes the cube root of the pooled case ratios, `:451-455` does the pooling), with the per-round series feeding only the consistency check at `:441-446`. That is 12 new identities per audit run (4 per-run geomeans + 8 scalars) at 0.0 drift today, plus one new test module. No production module, no gate file, no golden file, no threshold, no evidence baseline, and the calibration's bytes are not touched.",
+ "reason": "no_gate round (audit-correctness variable): perf_index 1.0 means NOT MEASURED. All eight lanes returned and not one of them could build a performance variable above the bar. Five abstained inside their own arithmetic: the whole scheduler/host path is 0.0465 ms of a b1 step and 0.0733 ms of a b8 step (index ceiling 1.00039, and the harness prices deleting ALL Python at 1.0020/1.0022); attention/KV's entire post-mirror residual is 5.4-5.8 ms of the 100.96 ms b8 step (index 1.0199 for deleting 100% of it, and the 12.83 ms gather that the 133419 decomposition prices has already shipped in v011); the linear lane is at its measured stream roof with every single lever <= 1.019 (only the sum of two closed panel doors reaches the 1.0927 product, by +0.7%, i.e. inside the harness's own 1.75pp A/A sd); the memory lane's whole copy surface is 9.0/72.1 MB per step (index <= 1.0128 for deleting all of it); the sampling tail is 0.504 ms (index <= 1.0037 even if the argmax were free). The correctness lane proved a real false accept -- `isinstance(True, numbers.Integral)` admits `add_request([True, 5, False, 6])` as tokens `[1, 5, 0, 6]` at `mini_vllm/engine/sequence.py:41-46` while `stop_token_ids` refuses the same body -- but that variable was already decided at 225740 (APPROVED, then refused by the 1.03 bar at perf_index 0.9952), so re-proposing it would re-run a decided round. The methodology lane filed the best defect of the cycle -- `bench_cpu` measures with prefix caching on and one engine reused, and its own raw traces prove it: S3/L2048 rep 0 prefill 3999.54 ms against rep 1 289.08 ms with identical decode time -- predicting -10.5% to -31.9% on twelve published rows, but that is zero tok/s, it needs a 7-13 minute quiet-host run this round did not execute, and publishing predicted absolutes is worse than publishing known-stale ones. TL approved exactly one -- 002955-release-estimator-replay -- because it is the one proposal that turns an asserted number into a replayed one, it opens at 0 findings (0.0 drift on all 8 scalars and all 4 per-round geomeans), and it cannot move a tok/s number.",
+ "approved": {
+  "id": "002955-release-estimator-replay",
+  "lane": "release",
+  "cycle": "002955",
+  "tl_approval": "APPROVED:002955-release-estimator-replay",
+  "why": "the block that carries the 27%-of-the-noise-floor argument was never replayed by any arm, and the file never states which estimator the gate ships. The replay opens at 0.0 drift on all 8 scalars and all 4 per-run geomeans (12 new identities), so the audit reading cannot move; it makes a hand-edited calibration detectable instead of invisible."
+ },
+ "rejected": [
+  "002955-l1-sched-hostpath-floor",
+  "002955-l2-kv-residual-at-wall",
+  "002955-l3-linear-panel-sum-under-noise",
+  "002955-l4-copy-alloc-floor",
+  "002955-l5-sampling-tail-bound",
+  "002955-l6-bench-prefixcache-reps",
+  "002955-l7-bool-prompt-token-id"
+ ],
+ "rejection_reasons": {
+  "002955-l1-sched-hostpath-floor": "index ceiling 1.00039 for deleting the lane's entire per-step cost; abstained by the lane itself.",
+  "002955-l2-kv-residual-at-wall": "the block it was told to attack has shipped; the post-mirror residual caps at index 1.0199 and 88% of it is one fused SDPA call whose alternatives measured slower.",
+  "002955-l3-linear-panel-sum-under-noise": "every single lever <= 1.019; the only above-bar number is the illegal sum of two closed doors, by a margin inside the A/A sd.",
+  "002955-l4-copy-alloc-floor": "index ceilings 1.0128 (delete all b8 copies) and 1.0026 (b1), below the 1.0423 MDE.",
+  "002955-l5-sampling-tail-bound": "0.504 ms tail -> index 1.0020; the detokenizer and API are not even in the gate's window.",
+  "002955-l6-bench-prefixcache-reps": "a real measurement-honesty defect with a phase-level proof, but zero tok/s, and its landing unit needs a RESULTS.md re-baseline from a run this round did not execute: deferred to next cycle, not refused.",
+  "002955-l7-bool-prompt-token-id": "already decided at 225740 (APPROVED, refused by the 1.03 bar); re-proposing a refused variable is not allowed."
+ },
+ "single_variable_guard": "One replay block inside the existing A83 arm plus one helper (`_a83_stats`) and a docstring paragraph in `scripts/check_evidence.py`, plus one new test module. `git diff ffb7aa4f --stat` shows exactly two source files and no production module; no new arm, no new counter, no new wiring point, and the calibration file is not touched.",
+ "timed_path_untouched": true,
+ "timed_path_proof": [
+  "`git diff --stat ffb7aa4f -- mini_vllm/ benchmarks/bench_gate.py scripts/run_gate.py benchmarks/bench_cpu.py benchmarks/golden/` prints nothing: no timed-path file, no gate harness, no bench_cpu and no golden file moved.",
+  "The only source file that changed is `scripts/check_evidence.py`, the read-only auditor the release step runs after the gate; it is not imported by the engine, by run_gate or by bench_gate, and it writes no artifact. Inside it the change is one replay block inside the existing A83 arm plus one helper (`_a83_stats`) and a docstring paragraph -- no new arm, no new counter, no new wiring point.",
+  "The other new file is `tests/test_check_evidence_aa_calibration_estimator.py`, which only imports the auditor.",
+  "`benchmarks/results/gates/aa_calibration/summary.json` is byte-identical (the replay reads it and never writes it), so the frozen calibration and the :N line references in archived artifacts stand.",
+  "The remaining hunks are this run's ledger row, its four artifacts, the projections the publish step rewrites, and docs/CYCLE_RUNBOOK.md. No gate was run and no microbenchmark or subagent overlapped the full test suite."
+ ],
+ "defect_provenance": {
+  "proposal_id": "002955-release-estimator-replay",
+  "source": "lane 8 (release/audit) proposal, filed as an A83 extension after the reviewer reproduced the block from `summary.json`'s own per-round ratios with run_gate's own formula; queued as the aa_calibration note since round 232209",
+  "pre_existing": true,
+  "introduced_this_round": false,
+  "how_found": "grep-ing the arms that read the calibration: A11 reads `envelope.max`, A83 replays `envelope`, each `runs[i].perf_index` against `runs_detail[i].pooled_perf_index`, each pooled index against the cube root of its three pooled case ratios, each case's `rho` against the geomean of its `per_round_ratio` list and the 4dp display, A84 replays `post_freeze_same_sha`. No arm reads `estimator_comparison`, and the file never says which of the two estimators the gate ships.",
+  "faces": [
+   "An asserted spread: the runbook's 2.60pp/1.90pp and the derived '27% of the noise floor' are read off a block that no arm recomputes, so a hand-edited scalar or a draw appended without updating the statistics would leave the argument intact while its numbers moved.",
+   "A stated-of-nothing estimator: the block compares two estimators but never says the gate ships the pooled one (`run_gate.py:418`/:451-455), so a reader can come away believing the gate already uses the per-round estimator the note recommends.",
+   "Not invisible on today's tree: both blocks replay exactly (0.0 delta on all 8 scalars and all 4 per-run geomeans), so the arm reports 0 findings today and can only move if a number is later edited by hand."
+  ],
+  "measurement": "Read-only reproduction before any code: per-round `cbrt(r_b1*r_b8*r_pre)` then geomean over rounds reproduces all four `per_round_geomean_index` values to 0.0e+00 (0.9781044871680228 / 1.0157923239142401 / 1.0204697831035587 / 1.005642229374122), and both estimator blocks' mean/sd/min/max reproduce exactly with the sample sd (n-1). On the patched bytes the arm prints 47 identities and 0 drift where A83 printed 35."
+ },
+ "correctness_evidence": [
+  "The new tests were written against the replayed numbers, not against the implementation: `tests/test_check_evidence_aa_calibration_estimator.py` builds a synthetic calibration whose estimator block is the statistics of its own draws (clean), edits one `sd` (one WARN naming `estimator_comparison.pooled_median.sd`), moves one run's `per_round_geomean_index` (the run's own WARN plus the estimator's mean/sd/one bound, 4 findings), and shortens one case's per-round list so that run cannot be replayed (skipped, 0 findings, one fewer identity). The fifth test reads the shipped file and requires 0 findings with exactly 47 identities.",
+  "The skip path is a decision, not an accident: a run whose three per-round lists differ in length cannot be replayed, so it is skipped rather than failed, and because that rule landed late in the write-up the first version also dropped its `pooled_perf_index` from the estimator's draw set (counts 20 instead of 28) -- the uneven-series test caught it before the audit did.",
+  "The pre-existing A83 suite still passes untouched (10 tests) because the synthetic summaries it builds carry neither `per_round_geomean_index` nor an estimator block: the new replay is additive, so no archived reading changes.",
+  "No accuracy run and no gate case was run: this is a no_gate round and perf_index 1.0 is NOT MEASURED, not measured-no-change. `timed_path_untouched` is written true because only `scripts/check_evidence.py` (a read-only auditor) and one test module moved -- no `mini_vllm/` module, no `benchmarks/bench_gate.py`, no `scripts/run_gate.py`, no `benchmarks/bench_cpu.py` and no `benchmarks/golden/` file."
+ ],
+ "main_touched": false,
+ "failure_reasons": [],
+ "proposals": {
+  "approved": "002955-release-estimator-replay",
+  "filed": [
+   "002955-l1-sched-hostpath-floor",
+   "002955-l2-kv-residual-at-wall",
+   "002955-l3-linear-panel-sum-under-noise",
+   "002955-l4-copy-alloc-floor",
+   "002955-l5-sampling-tail-bound",
+   "002955-l6-bench-prefixcache-reps",
+   "002955-l7-bool-prompt-token-id",
+   "002955-release-estimator-replay"
+  ],
+  "record": "benchmarks/results/gates/002955/proposals_decision.json"
+ },
+ "deferred_findings": [
+  {
+   "lane": "benchmark",
+   "finding": "`bench_cpu`'s repetitions are not independent (prefix caching on, one engine reused; prefill 3999.54 -> 289.08 ms at identical decode time) and the landing unit is a one-line default flip plus a full `RESULTS.md`/`README.md` re-baseline from a 7-13 minute quiet-host run: next in the queue."
+  },
+  {
+   "lane": "linear",
+   "finding": "Documentation truth: `linear.py:38-43` (4-vs-8 panel ordering stated as shape-independent, the reverse is measured at rows==1), `:101-105` (the `data_ptr` cache's cited tied-head rebind never touches the cache -- `embed_head.py:72` passes none), `:82-83` (stale figures against the in-situ 16.47/13.05 ms)."
+  },
+  {
+   "lane": "correctness",
+   "finding": "The bool prompt-token guard (`sequence.py:41-46`) is a real false accept that 225740 already approved and the 1.03 bar refused; it needs the no_gate route 172746 used, not another perf round."
+  },
+  {
+   "lane": "attention",
+   "finding": "gates/230536 lane a converted its prefill-SDPA saving against the stale 1336 ms TTFT; on the real ~876.6 ms TTFT its 163.0 ms figure is the last un-re-measured arm in this lane."
+  },
+  {
+   "lane": "release",
+   "finding": "`scripts/prelease_publish.py:87`'s `RUN_DIR_RE` still cannot see `<id>-rN` directories: recomputed today as 1200 gate dirs / 1008 matching / 192 not (191 `-rN` + `aa_calibration`), all 191 ledger-backed, so widening would inspect 1007 -> 1198 dirs and refuse 0 -- zero verdicts flip, and `:85-86` records the strict shape as deliberate. Recorded, not landed."
+  },
+  {
+   "lane": "release",
+   "finding": "A243's three-state version cannot open at 0 findings (its entire output is the 34 new advisory findings, 521 -> 555 when carried) and this round's contract forbids changing an arm's state set: it needs a round authorized to move the reading."
+  },
+  {
+   "lane": "release",
+   "finding": "`per_case_null` is the next slice of the same file: it is exact today but it is a different claim (per-case null bands), and replaying it belongs to its own round."
+  },
+  {
+   "lane": "release",
+   "finding": "Citation defect found while reading the block: `docs/CLOSED_DOORS.md:304` and `gates/072010/calibration_options.py:5,63` attribute `estimator_comparison` to 115006, which holds no such key (`grep -rl` finds it only in `aa_calibration/summary.json`, added by 34e3130e)."
+  }
+ ]
+}

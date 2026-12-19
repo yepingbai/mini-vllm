@@ -1,0 +1,10 @@
+{
+  "approved": {
+    "cycle": "151356",
+    "id": "http-request-schema-ledger",
+    "note": "文档记录：请求 schema——pydantic 只查形状与一半范围、_build_sampling_params 是第二道校验、ChatMessage.text() 对 part 类型有缝、Usage 静默丢弃未知字段"
+  },
+  "filed": 8,
+  "record": "no_gate",
+  "refuted": 7
+}

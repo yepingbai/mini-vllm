@@ -1,0 +1,46 @@
+{
+  "cycle": "132552",
+  "run_id": "132552",
+  "kind": "no_gate",
+  "branch": "bench-dev-improved-132552-agent1",
+  "base_sha": "44228e25002f7f819d5693df5db817aebc290602",
+  "approved_proposal": "l4risk -- approved as the round's single main proposal (APPROVED:l4risk)",
+  "decision": "rejected",
+  "passed": false,
+  "perf_index": 1.0,
+  "b8_basis": "not measured this cycle. Only a diagnostic module and its tests changed; no engine file, no gate file, no golden case, so there is nothing to time.",
+  "one_variable": "the release verifier replays a row's timed_path_untouched claim against that row's own changed_files; no threshold, no golden case, no gate semantic, no benchmark load",
+  "reason": "tooling, zero tok/s. timed_path_untouched is the field that licenses comparing a tok/s number against the baseline -- it says 'no file under check_evidence.GATE_TIMED_ROOTS changed' -- and no reader in scripts/ ever compared it with the same row's own changed_files. Census over 1375 rows: 27 carry the claim (all true, none false), 25 of those also carry changed_files, and exactly 2 contradict themselves -- 155631 cites mini_vllm/server/{api_server,protocol}.py and 233002 cites mini_vllm/utils/loader.py. Both are rejected no_gate rows that carry their own witness (155631: bench_gate.py imports only LLMEngine/SamplingParams and never api_server; 233002: the guard runs inside load_model, before any timed step), which is precisely why the archive is grandfathered by run_id rather than retro-failed. 0/11 accepted rows carry changed_files at all, so an accepted-scoped arm would be vacuous; the rule binds every row written after it. Fix: one reader, _timed_path_contradiction(), matching on the root boundary (not a substring: mini_vllm_notes.md is not under mini_vllm/) and wired into the existing problems list. Live tree stays green (problems: []). Not claimed: that any recorded perf number was measured on a changed path -- this is preventive, and the two witnessed rows are the reason it has to be.",
+  "changed_files": [
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_timed_path.py",
+    "benchmarks/ledger/132552.json",
+    "benchmarks/results/gates/132552/no_gate.json",
+    "benchmarks/results/gates/132552/proposals.json",
+    "benchmarks/results/gates/132552/proposals_decision.json",
+    "benchmarks/results/gates/132552/pytest.json",
+    "docs/CYCLE_RUNBOOK.md"
+  ],
+  "timed_path_untouched": true,
+  "timed_path_proof": "GATE_TIMED_ROOTS = ('mini_vllm', 'benchmarks/bench_gate.py', 'scripts/run_gate.py', 'benchmarks/golden') at check_evidence.py:24962-24963; both shipped files are outside all four roots and no benchmark was run.",
+  "test_suite": {
+    "artifact": "benchmarks/results/gates/132552/pytest.json",
+    "passed": 471,
+    "failed": 0,
+    "errors": 0,
+    "skipped": 0,
+    "baseline": 463
+  },
+  "notes": "tooling round, no gate. Construction commit 96a9cc1a at 13:27:06, inside the box (start 13:25:52, T+6 13:31:52). Two read-only lanes this round and why: the perf route is exhausted (l1perf re-falsified the remaining attention block by measurement, and the only archived >=5% lever is gate 200739 at 1.02736), so the budget went to the release path. The lane's own top-ranked item, binding tl_approval (G0) to APPROVED:<own proposal_id>, is recorded as the deferred next variable with its census (3/11 accepted rows fail, all pre-contract).",
+  "regenerated_artifacts_by_publish": [
+    "benchmarks/results/GATE_REGISTRY.md",
+    "benchmarks/results/PERF_TREND.md",
+    "benchmarks/results/dashboard/dashboard.json",
+    "benchmarks/results/dashboard/index.html",
+    "benchmarks/results/dashboard/ledger-index.json",
+    "benchmarks/results/dashboard/live-cycles-data.js",
+    "benchmarks/results/dashboard/live.html",
+    "benchmarks/results/figs/perf_trend.svg",
+    "benchmarks/results/gate_registry.json"
+  ]
+}

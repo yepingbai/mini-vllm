@@ -1,0 +1,47 @@
+{
+ "cycle": "050006",
+ "kind": "no_gate",
+ "branch": "bench-dev-improved-050006-agent1",
+ "base_sha": "e601922",
+ "approved_proposal": "verification",
+ "decision": "rejected",
+ "passed": false,
+ "perf_index": 1.0,
+ "b8_tok_s": 79.06,
+ "b8_basis": "unchanged; not re-measured this round (045010 reproduced 78.78/79.06 on the gate's own case). No gate was run and no candidate code exists.",
+ "one_variable": "none built. The round apportioned the gate's own b1 step: engine overhead 0.1 ms, mirror 5.2 ms, forward 60.1 ms, with 9.3 ms still attributable to the construction path.",
+ "changed_files": [
+  "benchmarks/results/gates/050006/no_gate.json",
+  "benchmarks/results/gates/050006/step_apportion.json",
+  "benchmarks/results/gates/050006/step_split.py",
+  "benchmarks/results/gates/050006/step_split2.py",
+  "benchmarks/results/gates/050006/pytest.json",
+  "benchmarks/ledger/050006.json"
+ ],
+ "timed_path_untouched": true,
+ "test_suite": {
+  "passed": 1295,
+  "failed": 0,
+  "baseline": 1295,
+  "raw": "1295 passed, 1 warning",
+  "artifact": "benchmarks/results/gates/050006/pytest.json",
+  "note": "Full suite on the branch tree, which is e601922 with no edit; equals the base count."
+ },
+ "timed_path_proof": [
+  "git diff --stat e601922 -- mini_vllm/ benchmarks/bench_gate.py scripts/run_gate.py prints nothing",
+  "no gate was launched: pgrep -f scripts/run_gate.py was empty for the whole round and benchmarks/results/gates/050006/ contains no comparison*.json",
+  "the engine was driven directly from a probe script with the same config bench_gate builds; mini_vllm was unmodified"
+ ],
+ "reason": "The b1 step is now apportioned on the gate's own engine config, and two of the three results close questions that were open for several rounds. First, engine.step() minus runner.run is 0.1 ms over 48 steps, so there is no scheduling/sampling/bookkeeping overhead to chase: the 042106 counter build and the 'request bookkeeping' lane are both dead, and 100% of the b1 step is run_model. Second, the dense KV mirror is written at batch-1 decode and never read there -- the batch==1 branch of _naive_decode reads the paged cache through _cache_view -- and turning the mirror off drops the forward from 65.3 to 60.1 ms, i.e. 5.2 ms (8%) of every b1 step is provably wasted. It was NOT built, because suppressing the writes is only correct if a sequence that later joins a batch re-syncs the mirror first; doing it as a one-liner would trade 8% for silently wrong tokens, which is not a trade this cycle makes. Third, the 042106 residual is relocated rather than explained: with the mirror off the gate's engine forward is still 60.1 ms against 50.8 ms for the LLM construction path on the same model, threads and prompt length, so 9.3 ms (15% of b1) is a construction/config difference -- num_kvcache_blocks=256 pins about 1.17 GB of equally-live pages and is the first knob to sweep. Nothing built, nothing merged, main untouched.",
+ "correctness_evidence": {
+  "bite": "F1 is a difference of two numbers taken in the same process on the same steps, so a nonzero engine overhead is impossible to hide behind host noise. F2 is an on/off A/B of one config flag, and its sign is the opposite of what the mirror is sold for: the mirror is a decode optimisation that costs b1 8% while never being read at b1.",
+  "before_after": "before: 'b1 is 65 ms at the gate and 50.8 ms in a probe, the difference is load, and 044001 said the step is at the DRAM roofline.' after: 'the engine adds 0.1 ms; the mirror adds 5.2 ms for nothing at b1; 65.3 ms for 2.38 GB is 36.4 GB/s, i.e. NOT the roofline -- the LLM path already gets 47 GB/s on the same weights.'",
+  "positive_control": "The mirror-off run is the control for F2 in both directions: it lowers the forward by exactly one mechanism (no mirror writes, no mirror reads to lose) and the paged path is still exercised, so a 5.2 ms drop cannot come from skipping work that was needed. F1's control is the LLM path itself, which lands at a different level, which is what makes the 0.1 ms within-engine result meaningful rather than a global constant.",
+  "regression_matrix": [
+   "no runtime file touched, so nothing to regress: 1295 passed, equal to base",
+   "the mirror change is recorded with its correctness constraint attached, not as a ready-to-apply patch"
+  ]
+ },
+ "carry_queue_note": "(1) recalibrate 1.03 / 0.98 floor / zero-weight CV veto -- human-blocking; (2) derive MEASURED_UNSTABLE from reg.build_registry(); (3) document the fix(scope) landing path; (4) linear panel rows 9-16; (5) MKL_NUM_THREADS struck; (6) docs fixes; (7) ~172 unmerged branches. NEW build queue: (8) suppress the dense mirror at b1 WITH a re-sync rule for batch growth, worth 5.2 ms (8% of b1); (9) sweep num_kvcache_blocks / block_size against the 9.3 ms construction-path gap. Closed: engine-side bookkeeping (0.1 ms), decode thread widen.",
+ "outcome_detail": "rejected: read-only round, no gate charged, no code change, branch kept, main untouched"
+}

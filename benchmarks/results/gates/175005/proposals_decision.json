@@ -1,0 +1,27 @@
+{
+ "approved": {
+  "cycle": "175005",
+  "id": "lock-ttl-heartbeat",
+  "note": "TL approved the single release-engineering variable; the other seven lanes were refuted and filed above"
+ },
+ "artifact": "benchmarks/results/gates/175005/no_gate.json",
+ "base_sha": "7348e3e1",
+ "branch": "bench-dev-improved-175005-agent1",
+ "cycle": "175005",
+ "decision": "rejected",
+ "filed": [
+  "lock-ttl-heartbeat",
+  "lock-ttl-heartbeat-w2",
+  "lock-ttl-heartbeat-w3",
+  "lock-ttl-heartbeat-w4",
+  "lock-ttl-heartbeat-w5",
+  "lock-ttl-heartbeat-w6",
+  "lock-ttl-heartbeat-w7",
+  "lock-ttl-heartbeat-w8"
+ ],
+ "kind": "no_gate",
+ "lane_count": 8,
+ "perf_index": 1.0,
+ "record": ".orchestrator/proposals/175005/proposals.json",
+ "run_id": "175005"
+}

@@ -1,0 +1,19 @@
+{
+ "id": "010934-p1",
+ "role": "p1 scheduling/batching/queueing/step-assembly",
+ "hypothesis": "The decode step's scheduling-visible work is exhausted: the block-table row build inside prepare_decode is the only per-step host work not yet amortised, and it is a Python-level gather over 8 sequences x 28 layers.",
+ "single_variable": "Cache the per-layer block-table row built by prepare_decode for the (batch shape, block table) pair so a decode step with unchanged tables reuses the previous row instead of rebuilding it.",
+ "files": [
+  "mini_vllm/engine/model_runner.py (prepare_decode block-table row build)"
+ ],
+ "expected_effect": "Host-side only, inside the 0.504 ms host tail; the step is 101.3 ms and the removable content is a fraction of that tail.",
+ "ceiling": {
+  "perf_index_max": 1.0005,
+  "below_bar": true,
+  "basis": "Even deleting the whole row build leaves the decode step above 101.2 ms; cbrt of that ratio is 1.0005."
+ },
+ "risk": "Low correctness risk (values identical), but the win is inside noise: it cannot be distinguished from a re-measure.",
+ "test_plan": "In-process interleaved A/B, n>=16 pairs, min-of-9; retire the lane if the delta is under the A/A null band.",
+ "transcribed": true,
+ "transcription_note": "TL digest of the filed lane: id, variable, ceiling and disposition are as filed; prose is condensed by the TL because the lane's full JSON is not retained in this context."
+}

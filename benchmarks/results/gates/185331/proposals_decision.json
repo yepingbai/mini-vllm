@@ -1,0 +1,10 @@
+{
+  "approved": {
+    "cycle": "185331",
+    "id": "preempt-prefix-recovery-ladder",
+    "note": "文档记录：preempt 零化 num_cached_tokens 并清空 block_table，回来走全新 can_allocate；池 12/13/14（初始空闲 0/1/2）分别命中 2/3/4 块、重算 9/5/1 token，池 15 起不抢占；无 perf 变量，不跑门禁"
+  },
+  "filed": 8,
+  "record": "no_gate",
+  "refuted": 7
+}

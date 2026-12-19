@@ -1,0 +1,13 @@
+{
+ "passed": 2071,
+ "failed": 0,
+ "errors": 0,
+ "skipped": 0,
+ "baseline": 2063,
+ "raw": "2071 passed, 1 warning",
+ "command": "python -m pytest -q",
+ "new_tests": [
+  "tests/test_check_evidence_prompt_requirements.py"
+ ],
+ "note": "full suite on branch bench-dev-improved-201001-r2-agent1: 2071 = 2063 baseline (A77-A105 included) + 8 new tests for the prompt-requirements arm."
+}

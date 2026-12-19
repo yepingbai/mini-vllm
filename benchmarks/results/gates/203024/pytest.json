@@ -1,0 +1,8 @@
+{
+ "command": "python -m pytest tests/ -q -p no:randomly",
+ "elapsed_s": 58.0,
+ "failed": 0,
+ "note": "full suite on prerelease after rebasing 203024 onto 78b8c01 (the concurrent --static feature): 1503 baseline + 5 tests that landed with 78b8c01 + 6 new A25 tests = 1514.",
+ "passed": 1514,
+ "summary": "1514 passed, 1 warning"
+}

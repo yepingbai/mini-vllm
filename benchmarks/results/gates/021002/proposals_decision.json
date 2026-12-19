@@ -1,0 +1,27 @@
+{
+ "approved": {
+  "cycle": "021002",
+  "id": "activation-inplace-audit",
+  "note": "写 §7.187：activation.py 的 20 行、偶数维前提、未合入的原位优化与 12,256 次缺页复算"
+ },
+ "filed": [
+  "activation-inplace-audit",
+  "activation-inplace-audit-w2",
+  "activation-inplace-audit-w3",
+  "activation-inplace-audit-w4",
+  "activation-inplace-audit-w5",
+  "activation-inplace-audit-w6",
+  "activation-inplace-audit-w7",
+  "activation-inplace-audit-w8"
+ ],
+ "record": "benchmarks/results/gates/021002/proposals.json",
+ "refuted": [
+  "activation-inplace-audit-w2",
+  "activation-inplace-audit-w3",
+  "activation-inplace-audit-w4",
+  "activation-inplace-audit-w5",
+  "activation-inplace-audit-w6",
+  "activation-inplace-audit-w7",
+  "activation-inplace-audit-w8"
+ ]
+}

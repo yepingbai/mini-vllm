@@ -1,0 +1,42 @@
+{
+ "approved_proposal": "070322-finally-exit",
+ "b8_basis": "v011 decode_b8 (ledger 033005)",
+ "b8_tok_s": 78.76,
+ "base_sha": "7503fa61",
+ "branch": "bench-dev-improved-070322-agent1",
+ "changed_files": [
+  "README.md",
+  "scripts/check_evidence.py",
+  "tests/test_check_evidence_finally_exit.py",
+  "benchmarks/ledger/070322.json",
+  "benchmarks/results/gates/070322/no_gate.json",
+  "benchmarks/results/gates/070322/proposals_decision.json",
+  "benchmarks/results/gates/070322/pytest.json"
+ ],
+ "cycle": "070322",
+ "decision": "rejected",
+ "failure_reasons": [],
+ "kind": "no_gate",
+ "main_touched": false,
+ "note": "release-safety arm: adds A296, which reads every try/finally in scripts/ and rejects a return, break, continue or raise inside the finally block, because a jump out of finally discards the exception already in flight and the report then names the cleanup instead of the cause; 5 finally blocks / 8 statements are clean today and no timed path is touched",
+ "one_variable": "finally-exit",
+ "passed": false,
+ "perf_index": 1.0,
+ "proposals": {
+  "approved": 1,
+  "filed": 8,
+  "record": ".orchestrator/proposals/070322/proposals.json"
+ },
+ "reason": "release-safety arm: no inference path is touched, only a new evidence invariant is added; the perf lanes stay closed, so the measured baseline of 78.76 tok/s is unchanged and no gate run is warranted",
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/070322/pytest.json",
+  "baseline": 4237,
+  "delta": 14,
+  "failed": 0,
+  "note": "14 new tests for A296",
+  "passed": true,
+  "raw": "4251 passed, 1 warning"
+ },
+ "timed_path_proof": "git diff --stat base..HEAD lists scripts/, tests/, README.md and the ledger/gate bookkeeping only: no file under vllm/ or kernels/ is modified",
+ "timed_path_untouched": true
+}

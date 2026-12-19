@@ -1,0 +1,66 @@
+[
+ {
+  "agent": "agent1",
+  "claim": "968 条里只有 111 条被判过，绿点 59",
+  "id": "gate-registry-g4-appeal-surface",
+  "measured": "状态分布 measured_clean 59 / unstable 29 / 误记 23 / not_assessed 857",
+  "variable": "docs/CYCLE_RUNBOOK.md §7.139 文本（只读归档，不改评测口径）",
+  "verdict": "approved"
+ },
+ {
+  "agent": "agent1",
+  "claim": "recorded 与 structural 的 23 条分歧全部是 True→None，0 条 True→False、0 条 False→True",
+  "id": "gate-registry-g4-appeal-surface-w2",
+  "measured": "分歧面全量对账",
+  "variable": "docs/CYCLE_RUNBOOK.md §7.139 文本（只读归档，不改评测口径）",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "agent1",
+  "claim": "23 条历史误记与豁免集是同一个集合（23=23）",
+  "id": "gate-registry-g4-appeal-surface-w3",
+  "measured": "集合相等检查",
+  "variable": "docs/CYCLE_RUNBOOK.md §7.139 文本（只读归档，不改评测口径）",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "agent1",
+  "claim": "误记行 metrics 形态是 null 13 条、empty 10 条",
+  "id": "gate-registry-g4-appeal-surface-w4",
+  "measured": "按字段形态拆分",
+  "variable": "docs/CYCLE_RUNBOOK.md §7.139 文本（只读归档，不改评测口径）",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "agent1",
+  "claim": "边界 131730 自己也是 not_assessed（metrics null）",
+  "id": "gate-registry-g4-appeal-surface-w5",
+  "measured": "边界行单读",
+  "variable": "docs/CYCLE_RUNBOOK.md §7.139 文本（只读归档，不改评测口径）",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "agent1",
+  "claim": "11 条 empty 里第 11 条是 094009，recorded 为 null 故判 not_assessed",
+  "id": "gate-registry-g4-appeal-surface-w6",
+  "measured": "empty 行全列",
+  "variable": "docs/CYCLE_RUNBOOK.md §7.139 文本（只读归档，不改评测口径）",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "agent1",
+  "claim": "evidence 有 36 条为 —，其中 18 条 metrics 是 measured",
+  "id": "gate-registry-g4-appeal-surface-w7",
+  "measured": "evidence 字段分布",
+  "variable": "docs/CYCLE_RUNBOOK.md §7.139 文本（只读归档，不改评测口径）",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "agent1",
+  "claim": "accepted 11 条全部 measured_clean，0 条未测",
+  "id": "gate-registry-g4-appeal-surface-w8",
+  "measured": "按 decision 交叉",
+  "variable": "docs/CYCLE_RUNBOOK.md §7.139 文本（只读归档，不改评测口径）",
+  "verdict": "refuted: folded into the approved w1 lane"
+ }
+]

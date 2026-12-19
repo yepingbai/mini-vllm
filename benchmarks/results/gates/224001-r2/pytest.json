@@ -1,0 +1,11 @@
+{
+ "baseline": 3663,
+ "command": "python -m pytest -q",
+ "errors": 0,
+ "failed": 0,
+ "new_tests": 14,
+ "note": "full suite green after adding the A255 arm and its 14 tests",
+ "passed": 3677,
+ "raw": "3677 passed, 1 warning",
+ "skipped": 0
+}

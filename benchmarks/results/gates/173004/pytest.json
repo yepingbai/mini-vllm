@@ -1,0 +1,11 @@
+{
+ "baseline": 3255,
+ "command": "python -m pytest -q",
+ "errors": 0,
+ "failed": 0,
+ "new_tests": 13,
+ "note": "13 new tests for A226 (a row's metrics must cover the golden's perf cases); the rest of the archive is unchanged.",
+ "passed": 3268,
+ "raw": "3268 passed, 1 warning",
+ "skipped": 0
+}

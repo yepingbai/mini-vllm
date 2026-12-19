@@ -1,0 +1,27 @@
+{
+ "approved": {
+  "cycle": "181005",
+  "id": "rounds-incomplete",
+  "note": "TL approved the single release-engineering variable; the other seven lanes were refuted and filed above"
+ },
+ "artifact": "benchmarks/results/gates/181005/no_gate.json",
+ "base_sha": "367f2e51",
+ "branch": "bench-dev-improved-181005-agent1",
+ "cycle": "181005",
+ "decision": "rejected",
+ "filed": [
+  "rounds-incomplete",
+  "rounds-incomplete-w2",
+  "rounds-incomplete-w3",
+  "rounds-incomplete-w4",
+  "rounds-incomplete-w5",
+  "rounds-incomplete-w6",
+  "rounds-incomplete-w7",
+  "rounds-incomplete-w8"
+ ],
+ "kind": "no_gate",
+ "lane_count": 8,
+ "perf_index": 1.0,
+ "record": ".orchestrator/proposals/181005/proposals.json",
+ "run_id": "181005"
+}

@@ -1,0 +1,98 @@
+{
+  "cycle": "213002",
+  "kind": "no_gate",
+  "branch": "bench-dev-improved-213002-agent1",
+  "base_sha": "c29dda4c4443fc567fbbd8a9c2b8167196b80dd2",
+  "approved_proposal": "corr-213002",
+  "supplement_proposal": null,
+  "decision": "rejected",
+  "passed": false,
+  "perf_index": 1.0,
+  "b8_tok_s": 79.2357,
+  "b8_basis": "unchanged; accepted v008 level = ledger/172002.json metrics.decode_b8.candidate.primary_tok_s 79.23574815981877 (per GOV-E1)",
+  "one_variable": "POST /v1/tokenize must derive the shape of `tokens` from the request shape rather than from the prompt count, so a one-element batch stays a batch",
+  "changed_files": [
+    "mini_vllm/server/api_server.py",
+    "tests/test_api_server.py",
+    "benchmarks/results/gates/213002/no_gate.json",
+    "benchmarks/results/gates/213002/pytest.json",
+    "benchmarks/ledger/213002.json"
+  ],
+  "timed_path_untouched": true,
+  "timed_path_proof": [
+    "git diff --stat c29dda4 -- mini_vllm/ benchmarks/bench_gate.py shows only mini_vllm/server/api_server.py (+6/-2, the tokenize response shape); the server is not on the gate path"
+  ],
+  "reason": "tokenize chose its response schema with `encoded[0] if len(encoded) == 1 else encoded`, i.e. from the prompt count. {\"prompt\": [\"w3 w4\"]} therefore returned the flat list [3, 4], shape-identical to the single-string form, while a two-element batch returned a list of lists. `count` is the same integer either way, so no existing assertion could see it and a client iterating tokens as a batch received ints for n == 1. The shape now follows isinstance(body.prompt, str).",
+  "defect_provenance": [
+    "mini_vllm/server/api_server.py:293 (schema derived from len(encoded), not from the request shape)",
+    "tests/test_api_server.py::test_tokenize_accepts_a_list_of_prompts only sends a two-prompt batch, so n == 1 was never exercised"
+  ],
+  "correctness_evidence": {
+    "bite": "detached worktree at c29dda4 + the two new tests: test_one_element_batch_keeps_the_batch_shape FAILS (`assert [3, 4] == [[3, 4]]`), test_tokenize_of_an_empty_batch passes; with the fix both pass",
+    "before_after_counts": "unpatched: 1 failed, 1 passed (33 deselected, test_api_server.py -k 'one_element or empty_batch'); patched: 2 passed; full suite 559 passed",
+    "empty_batch": "{\"prompt\": []} returned tokens [] and count 0 before and after; covered by the new test so the fix cannot regress it silently",
+    "string_form": "{\"prompt\": \"w3 w4\"} still returns a flat id list (asserted in the same test)"
+  },
+  "test_suite": {
+    "result": "559 passed, 1 warning in 18.57s",
+    "baseline": 557,
+    "new_tests": 2
+  },
+  "proposals": {
+    "ran": 8,
+    "fresh": 7,
+    "lanes": [
+      {
+        "id": "kernel-213002",
+        "verdict": "empty",
+        "gist": "new same-process sweep of the [151936,1024] head at M=8: the shipped 4 panels are the strict optimum (P4 49.6 ms vs P8 99.3, P16 90.9, P32 86.0), closing the last unmeasured cell of the panel family"
+      },
+      {
+        "id": "attn-213002",
+        "verdict": "resolved",
+        "gist": "15 interleaved triples: SDPA 1.30-1.31 ms/step (1.9% of step), whole attention block 6.19 ms (8.7%); refutes both the profiler-derived 2.97/7.00 ms figures AND the lead's contaminated 4.26 ms; door #8 STAYS CLOSED"
+      },
+      {
+        "id": "sched-213002",
+        "verdict": "empty",
+        "gist": "whole host region bracketed in one wall-clock measurement: 0.235 ms b1 / 0.288 ms b8; deleting 100% is 1.0033x/1.0024x against a 1.0926 bar; the sampler (0.342 ms) is the largest host item and appears in no prior component list; the b8 plan_kv_mirror figure is refuted (0.017 vs 0.165 claimed)"
+      },
+      {
+        "id": "kv-213002",
+        "verdict": "empty",
+        "gist": "the previous cycle's byte identity was measured at L~1488 tokens/seq, 10.9x the gate footprint; at the real gate context SDPA moves 8.95 MB/layer at 48.5 GB/s, i.e. byte-minimal AND at the read wall, so the lane supremum is the register's own 1.0154"
+      },
+      {
+        "id": "torchrt-213002",
+        "verdict": "empty",
+        "gist": "in-engine min-of-7 wall clock of the shipped decode GEMM path alone: 33.08 ms (1.762 GB at 53.2 GB/s = 79% of the touched-memory wall), leaving <=17.3 ms of non-GEMM across ~1.5k sub-3us dispatches whose largest coherent group is 0.4 ms"
+      },
+      {
+        "id": "corr-213002",
+        "verdict": "propose",
+        "gist": "tokenize one-element batch collapses into the single-string response shape",
+        "outcome": "APPROVED and landed"
+      },
+      {
+        "id": "gov-213002",
+        "verdict": "issue",
+        "gist": "GOV-E1 verified consistent, but it flagged two register problems: door #8's row (docs/CLOSED_DOORS.md:17) records SDPA at 3.45% of step against a measured 1.9%, and row #5's 'true b1 step 63.4455 ms' is 14% below a direct in-engine measurement (72.556 ms)",
+        "outcome": "deferred, register corrections are their own cycle"
+      },
+      {
+        "id": "test-213002",
+        "verdict": "no_result",
+        "gist": "the block_manager test-hardening lane did not return inside the cycle budget; the merge-ready proposal from 212002 is unchanged and still queued",
+        "outcome": "deferred"
+      }
+    ],
+    "tl_approval": "APPROVED:corr-213002",
+    "tl_signoff": "REJECTED: no performance variable changed; the bar needs b1*b8 >= 1.0926 and all four perf lanes returned empty, with the attention lane this time settling the b1 contradiction in the closed direction"
+  },
+  "follow_ups": [
+    "attn-213002 supersedes my own 4.26 ms SDPA figure (loadavg 13 contamination) and the 212002 lane's 7.00/14.56 ms; the honest b1 numbers are SDPA 1.30 ms, block 6.19 ms, so door #8 stays closed and its row should record 1.9% SDPA / 8.7% block",
+    "kv-213002 corrects gates/212002's evidence text: the 2.7305 GB byte identity is an off-gate footprint (L~1488), not the gate context; the verdict (empty) is unaffected",
+    "gov-213002: row #5's canonical 'true b1 step 63.4455 ms' should be re-derived; two different measurements now sit 14% apart",
+    "test-212002/213002: the block_manager stale-owner test is merge-ready and still queued"
+  ]
+}

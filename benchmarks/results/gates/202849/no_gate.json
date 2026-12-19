@@ -1,0 +1,41 @@
+{
+ "approved_proposal": "202849-stale-negative-claim",
+ "b8_basis": "not re-measured. 78.76 is v011's decode_b8 candidate (row 033005); this cycle changed no engine file, no gate code and no golden case.",
+ "b8_tok_s": 78.76,
+ "base_sha": "4a762a9d",
+ "branch": "bench-dev-improved-202849-agent1",
+ "changed_files": [
+  "docs/PROPOSAL_NON_PERF_LANDING.md",
+  "benchmarks/ledger/202849.json",
+  "benchmarks/results/gates/202849/no_gate.json",
+  "benchmarks/results/gates/202849/proposals_decision.json",
+  "benchmarks/results/gates/202849/pytest.json",
+  ".orchestrator/proposals/202849/"
+ ],
+ "cycle": "202849",
+ "decision": "rejected",
+ "failure_reasons": [],
+ "kind": "no_gate",
+ "main_touched": false,
+ "note": "release-safety repair (one variable: a doc's negative claim about the checker must still be true). docs/PROPOSAL_NON_PERF_LANDING.md 2.3 read 'reason 可以为空（144001），而 check_evidence 不检查这一点'. scripts/check_evidence.py:237-238 has run A4-reason for a long time: an empty `reason` is an ERROR. 144001 escapes for a different reason -- the arm is gated on era = is_modern(cyc) or 'cycle'/'test_suite' in d, and 144001's no_gate.json carries neither key (keys: run_id, generated_at, kind, base_sha, branch, reason, accepted_change, deferred_with_plan, docs_errata, gate_invoked, loadavg_during_lanes, proposal_lanes), with is_modern('144001') False and GEN2=180002. Measured while repairing: benchmarks/results/gates/ holds 719 gate dirs, of which 32 (110009 .. 175001) are in that pre-schema generation and are exempt from A4-reason. The paragraph now states the check, its era gate, 144001's actual key set and the 32-dir count, so the third structural problem reads as a coverage gap rather than a missing rule. Refuted in the same pass: the doc's 12-row inventory table (all run ids, shas, file cells and kind labels match nonperf_landing_inventory.json's timed_path_landers, and its 288/13/12/10 summary matches), a search for other '不检查' claims naming an existing rule, and the fixes from 192231/194313/200137/201002. No inference path touched: no file under mini_vllm/, no script, no threshold, no golden case, no 评测口径.",
+ "one_variable": "stale-negative-claim",
+ "passed": false,
+ "perf_index": 1.0,
+ "proposals": {
+  "approved": 1,
+  "filed": 8,
+  "record": ".orchestrator/proposals/202849/proposals.json"
+ },
+ "reason": "release-safety repair: doc-only. The proposal's third structural problem was built on a premise about the tooling that is no longer the whole truth -- it said check_evidence does not check an empty `reason`, but A4-reason does exactly that, and the row it names escapes only because the arm is gated on the schema era and 144001 predates it. Left as written, the doc would send the next decider to add a rule that already exists instead of widening an era gate. The paragraph now says the rule exists, where it lives, why 144001 slips past it, and that 32 of the 719 gate dirs share that generation. Doc-only, no inference path touched, perf_index 1.0",
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/202849/pytest.json",
+  "baseline": 4489,
+  "delta": 0,
+  "failed": 0,
+  "note": "doc-only repair; full suite re-run green at 4489",
+  "passed": true,
+  "raw": "4489 passed, 1 warning"
+ },
+ "timed_path_proof": "git diff --stat 4a762a9d..HEAD lists docs/PROPOSAL_NON_PERF_LANDING.md plus the ledger/gate bookkeeping and the publisher's regenerated artifacts only: no file under mini_vllm/ is modified, no script and no test changes and no golden case, threshold or 评测口径 is touched",
+ "timed_path_untouched": true
+}

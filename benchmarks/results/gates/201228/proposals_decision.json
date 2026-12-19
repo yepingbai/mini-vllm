@@ -1,0 +1,38 @@
+{
+  "run_id": "201228",
+  "tl": "agent1",
+  "tl_approval": "APPROVED:main-touched-binding",
+  "approved_scope": [
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_main_touched.py"
+  ],
+  "approved": {
+    "id": "main-touched-binding",
+    "landed": {
+      "commit": "8171d75e"
+    }
+  },
+  "rejected": [
+    {
+      "id": "require-field",
+      "reason": "173 artifacts and 17 rows predate the field; absence is not a claim"
+    },
+    {
+      "id": "artifact-vs-row",
+      "reason": "the two files rarely both carry the field; compare the value, not the agreement"
+    },
+    {
+      "id": "timed-path-claim",
+      "reason": "126 artifacts claim the timed path untouched while listing a timed root as changed; the field describes the measurement walk, not the round's whole footprint"
+    }
+  ],
+  "rejected_scope": [
+    {
+      "id": "perf-gate",
+      "reason": "1.02917 best vs 1.03 bar and 1.0423 MDE; route documented exhausted"
+    }
+  ],
+  "one_variable": "nothing in the archive records that main was touched: 1155 artifacts and 1388 ledger rows state main_touched false, 173 artifacts and 17 rows state nothing, none states true",
+  "gate": null,
+  "protocol_note": "Tooling round: one checker function, one problems-tuple entry, one test module (12 cases); no engine file, no gate file, no golden case. Construction 8171d75e at 20:12:52 inside the box (start 20:12:28, T+6 20:18:28). No perf claim, so no gate run."
+}

@@ -1,0 +1,13 @@
+{
+ "passed": 2005,
+ "failed": 0,
+ "errors": 0,
+ "skipped": 0,
+ "baseline": 1998,
+ "raw": "2005 passed, 1 warning",
+ "command": "python -m pytest -q",
+ "new_tests": [
+  "tests/test_check_evidence_bundle_trend.py"
+ ],
+ "note": "full suite on branch bench-dev-improved-184002-agent1: 2005 = 1998 baseline (A77-A96 included) + 7 new tests for the bundle-trend arm."
+}

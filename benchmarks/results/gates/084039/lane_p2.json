@@ -1,0 +1,28 @@
+{
+ "id": "084039-y2",
+ "lane": "y2-a183-witness-laundering",
+ "verdict": "PROPOSABLE (deferred, quantified)",
+ "hypothesis": "A183 counts a doc decimal as carried when *any* float under benchmarks/results lands within half a unit of the printed last digit, and its walk also harvests decimals out of arbitrary JSON strings. Quoting the warning's own message into an artifact adds exactly the numbers the warning is about, so the warning disappears without the doc changing: 075828's lane_p6.json quoted the four decimals of an A183 message and the arm went from 13 findings to zero.",
+ "single_variable": "Would be: A183's witness set, or the lane-file rule that forbids quoting another arm's finding.",
+ "files": [
+  "scripts/check_evidence.py",
+  "docs/CYCLE_RUNBOOK.md"
+ ],
+ "expected_effect": "Removes a free silencer: a warning can no longer be retired by copying its numbers into an artifact.",
+ "risk": "Medium: floats-only witness reports 119 unbacked doc decimals; string-length cutoffs (40/80/120/200/400) report 113/100/90/69/50; skipping arm-id strings still reports 0.",
+ "test_plan": "Fixture: a narrative string mentioning a doc decimal must not retire the warning; then the archive scan must not exceed the current WARN count.",
+ "ceiling_estimate": "perf_index_max 1.000 (validator only).",
+ "measurements": {
+  "unbacked_today": 0,
+  "unbacked_floats_only": 119,
+  "unbacked_len_40": 113,
+  "unbacked_len_400": 50
+ },
+ "evidence": [
+  "scripts/check_evidence.py:17017-17090 (the arm and its walk)",
+  "benchmarks/results/gates/075828/lane_p6.json:5"
+ ],
+ "patch_sketch": "restrict the witness to structured floats and scope the arm's pages, or forbid quoting an arm's own message.",
+ "red_first": "Replay: floats-only harvest reports 119, the shipped harvest 0 -- the gap is the laundering channel.",
+ "transcribed": false
+}

@@ -1,0 +1,49 @@
+{
+  "schema_version": 1,
+  "run_id": "190001-r2",
+  "created_at": "2026-12-04T19:02:05+0800",
+  "branch": "bench-dev-improved-190001-r2-agent1",
+  "proposal_id": "190001-r2-gate-dir-identity",
+  "agent": "agent1",
+  "tl_approval": "APPROVED:190001-r2-gate-dir-identity",
+  "tl_signoff": "agent1 (TL)",
+  "decision": "rejected",
+  "reason": "whether every *.json inside benchmarks/results/gates/<cycle>/ that states a cycle states that directory's own name: 468 dirs, 571 claims, 0 drift as committed; 7 tests; no measurement. Nothing measured: no engine, gate, threshold or golden case changed; run_gate never started.",
+  "notes": "release-safety lane: every gate directory's own records still name that directory's cycle (A99). Post-publish archive is 500 rows and 468 gate dirs; check_evidence reports gate-dir-identity 468 dir(s), 571 claim(s), 0 drift, bundle-dashboard 11 boards 0 drift, bundle-trend 936 claims 0 drift, ledger-identities 500 files/1000 checks 0 drift, RESULT: PASS, 0 ERROR, 352 WARN (A62-A99 all zero); full suite 2019 passed.",
+  "kind": "no_gate",
+  "config": null,
+  "provenance": null,
+  "rounds": null,
+  "model": {
+    "path": null,
+    "sha256": null
+  },
+  "gate_artifact": "benchmarks/results/gates/190001-r2/no_gate.json",
+  "perf_index": 1.0,
+  "candidate": null,
+  "baseline": null,
+  "metrics": null,
+  "accuracy": {
+    "passed": null,
+    "exact": null,
+    "total": null,
+    "token_agreement": null,
+    "mode": null,
+    "git_commit": null,
+    "model_sha256": null,
+    "golden_sha256": null,
+    "invalid_token_ids": null
+  },
+  "failure_reasons": [],
+  "gates": {
+    "G0_scope": true,
+    "G1_tests": true,
+    "G2_accuracy": false,
+    "G3_performance": false,
+    "G4_reproducibility": null,
+    "G5_review": false,
+    "G6_merge": false
+  },
+  "main_touched": false,
+  "gate_duration_s": null
+}

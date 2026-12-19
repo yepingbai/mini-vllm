@@ -1,0 +1,27 @@
+{
+ "approved": {
+  "cycle": "154323",
+  "id": "pushed-ledger-field",
+  "note": "TL approved the single release-engineering variable; the other seven lanes were refuted and filed above"
+ },
+ "artifact": "benchmarks/results/gates/154323/no_gate.json",
+ "base_sha": "23d533fd",
+ "branch": "bench-dev-improved-154323-agent1",
+ "cycle": "154323",
+ "decision": "rejected",
+ "filed": [
+  "pushed-ledger-field",
+  "pushed-ledger-field-w2",
+  "pushed-ledger-field-w3",
+  "pushed-ledger-field-w4",
+  "pushed-ledger-field-w5",
+  "pushed-ledger-field-w6",
+  "pushed-ledger-field-w7",
+  "pushed-ledger-field-w8"
+ ],
+ "kind": "no_gate",
+ "lane_count": 8,
+ "perf_index": 1.0,
+ "record": ".orchestrator/proposals/154323/proposals.json",
+ "run_id": "154323"
+}

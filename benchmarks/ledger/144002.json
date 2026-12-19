@@ -1,0 +1,49 @@
+{
+  "schema_version": 1,
+  "run_id": "144002",
+  "created_at": "2026-12-02T14:46:08+0800",
+  "branch": "bench-dev-improved-144002-agent1",
+  "proposal_id": "cycle-guard-run-id-archive-collision",
+  "agent": "agent1",
+  "tl_approval": "cycle-guard-run-id-archive-collision: resolve the cycle run id once against benchmarks/ledger/<id>.json AND benchmarks/results/gates/<id>/ (plus the branch) instead of suffixing only the branch, so the id handed out by start() can never name an archive that already exists",
+  "tl_signoff": "",
+  "decision": "rejected",
+  "reason": "Tooling-integrity landing; the 1.03 bar is not in play and no gate was burned. Cycle 143001's clock id was already archived (ledger/143001.json plus gates/143001/) but ensure_branch() checked only the branch, renamed the branch to ...-agent1-r2 and kept run_id 143001, so the new cycle overwrote the archived no_gate.json/pytest.json and record_ledger refused the immutable ledger. resolve_run_id() now checks ledger + gate archive + branch, and branch/receipt/owner/hint all use the resolved id; exhaustion raises NoFreeRunId, releases the lock and exits 1. Red first: 8 failed in 0.12s; guard quartet 27 passed in 0.74s. Only scripts/cycle_guard.py and one new test file changed.",
+  "notes": "",
+  "kind": "no_gate",
+  "config": null,
+  "provenance": null,
+  "rounds": null,
+  "model": {
+    "path": null,
+    "sha256": null
+  },
+  "gate_artifact": "benchmarks/results/gates/144002/no_gate.json",
+  "perf_index": 1.0,
+  "candidate": null,
+  "baseline": null,
+  "metrics": null,
+  "accuracy": {
+    "passed": null,
+    "exact": null,
+    "total": null,
+    "token_agreement": null,
+    "mode": null,
+    "git_commit": null,
+    "model_sha256": null,
+    "golden_sha256": null,
+    "invalid_token_ids": null
+  },
+  "failure_reasons": [],
+  "gates": {
+    "G0_scope": true,
+    "G1_tests": true,
+    "G2_accuracy": false,
+    "G3_performance": false,
+    "G4_reproducibility": null,
+    "G5_review": false,
+    "G6_merge": false
+  },
+  "main_touched": false,
+  "gate_duration_s": null
+}

@@ -1,0 +1,49 @@
+{
+ "accuracy": {
+  "exact": null,
+  "git_commit": null,
+  "golden_sha256": null,
+  "invalid_token_ids": null,
+  "mode": null,
+  "model_sha256": null,
+  "passed": null,
+  "token_agreement": null,
+  "total": null
+ },
+ "agent": "agent1",
+ "baseline": null,
+ "branch": "bench-dev-improved-150156-agent1",
+ "candidate": null,
+ "config": null,
+ "created_at": "2026-12-07T15:01:56+0800",
+ "decision": "rejected",
+ "failure_reasons": [],
+ "gate_artifact": "benchmarks/results/gates/150156/no_gate.json",
+ "gate_duration_s": null,
+ "gates": {
+  "G0_scope": true,
+  "G1_tests": true,
+  "G2_accuracy": false,
+  "G3_performance": false,
+  "G4_reproducibility": null,
+  "G5_review": true,
+  "G6_merge": false
+ },
+ "kind": "no_gate",
+ "main_touched": false,
+ "metrics": null,
+ "model": {
+  "path": null,
+  "sha256": null
+ },
+ "notes": "The runbook and the proposal schema both taught a run id the tool never issues: their example payloads print `20261130-113000` (`YYYYMMDD-HHMMSS`), while `cycle_guard.py start` emits a bare 6-digit `HHMMSS` (`resolve_run_id`, time.strftime(\"%H%M%S\"), scripts/cycle_guard.py:354-369) and appends `-r2`/`-r3` when that second's archive is already taken. The run id is not decoration: it is the branch suffix, the `.orchestrator/proposals/<run_id>/` directory, `benchmarks/ledger/<run_id>.json` and `benchmarks/results/gates/<run_id>/`, so a copy-pasted date-style id produces a proposal directory with no ledger row -- the anomaly PROPOSAL_HOST_ADMISSION.md 2.1 already counts. This round rewrites both examples to the format the tool prints and states the format, the `-rN` retry suffix and the four artifacts the id names. Nothing measured: release-engineering record, perf_index stays 1.0.",
+ "perf_index": 1.0,
+ "proposal_id": "run-id-hhmmss-format",
+ "provenance": null,
+ "reason": "accepted release-engineering record, no perf variable: The runbook and the proposal schema both taught a run id the tool never issues: their example payloads print `20261130-113000` (`YYYYMMDD-HHMMSS`), while `cycle_guard.py start` emits a bare 6-digit `HHMMSS` (`resolve_run_id`, time.strftime(\"%H%M%S\"), scripts/cycle_guard.py:354-369) and appends `-r2`/`-r3` when that second's archive is already taken. The run id is not decoration: it is the branch suffix, the `.orchestrator/proposals/<run_id>/` directory, `benchmarks/ledger/<run_id>.json` and `benchmarks/results/gates/<run_id>/`, so a copy-pasted date-style id produces a proposal directory with no ledger row -- the anomaly PROPOSAL_HOST_ADMISSION.md 2.1 already counts. This round rewrites both examples to the format the tool prints and states the format, the `-rN` retry suffix and the four artifacts the id names. Nothing measured: release-engineering record, perf_index stays 1.0.",
+ "rounds": null,
+ "run_id": "150156",
+ "schema_version": 1,
+ "tl_approval": "APPROVED:run-id-hhmmss-format",
+ "tl_signoff": "SIGNED:run-id-hhmmss-format"
+}

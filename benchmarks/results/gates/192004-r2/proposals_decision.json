@@ -1,0 +1,27 @@
+{
+ "approved": {
+  "cycle": "192004-r2",
+  "id": "async-engine-fatal-blast-radius",
+  "note": "release-safety 记录：异步引擎 fatal 影响面实测"
+ },
+ "filed": [
+  "async-engine-fatal-blast-radius",
+  "async-engine-fatal-blast-radius-w2",
+  "async-engine-fatal-blast-radius-w3",
+  "async-engine-fatal-blast-radius-w4",
+  "async-engine-fatal-blast-radius-w5",
+  "async-engine-fatal-blast-radius-w6",
+  "async-engine-fatal-blast-radius-w7",
+  "async-engine-fatal-blast-radius-w8"
+ ],
+ "record": "benchmarks/results/gates/192004-r2/proposals.json",
+ "refuted": [
+  "async-engine-fatal-blast-radius-w2",
+  "async-engine-fatal-blast-radius-w3",
+  "async-engine-fatal-blast-radius-w4",
+  "async-engine-fatal-blast-radius-w5",
+  "async-engine-fatal-blast-radius-w6",
+  "async-engine-fatal-blast-radius-w7",
+  "async-engine-fatal-blast-radius-w8"
+ ]
+}

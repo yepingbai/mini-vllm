@@ -1,0 +1,44 @@
+{
+  "schema_version": 1,
+  "run_id": "183001",
+  "created_at": "2026-11-30T18:48:51+0800",
+  "branch": "bench-dev-improved-183001-agent1",
+  "proposal_id": "corr-183001",
+  "agent": "agent1",
+  "tl_approval": "APPROVED:corr-183001",
+  "tl_signoff": "REJECTED",
+  "decision": "rejected",
+  "reason": "gate-inert request-lifecycle fix: a duplicate live request_id no longer orphans the incumbent (worker-thread assert death, hung stream, leaked KV block, cross-request text); no timed path touched",
+  "notes": "Landed 7b8a700 on prerelease (single-parent file checkout from branch 009b012, no merge commit; same landing shape as 3473910/182109 and d367f8d/180002). Diff: mini_vllm/engine/async_engine.py (new _claim() = dict.setdefault over _requests, loser sets finished and raises ValueError before enqueuing and without popping; new _fail_with() retires one request via abort_request + pop _seq_to_request/_requests + emit exc/_DONE; _process()'s assert detokenizer is not None becomes a _fail_with call so a bookkeeping bug cannot kill the worker thread), tests/test_async_engine.py (+3 tests, all temperature=0.0 and asyncio.wait_for(5.0)-bounded so the failure is a clean pytest.fail instead of a hang), README.md + docs/TEAM_PROTOCOL.md (456 -> 459). Bite: revert only self._claim(state) -> self._requests[request_id] = state -> 2 failed / 15 passed ('the duplicate request_id was admitted instead of refused'); revert the whole module to base -> same 2 failed / 15 passed; restored 459 passed / 13.95 s. Standalone repro (benchmarks/results/gates/183001/repro_duplicate_request_id.py) on base: fatal? True err=AssertionError(), incumbent HUNG, _seq_to_request == {1: 'dup'}, free blocks 64 -> 63; with the fix: duplicate refused with ValueError, incumbent completes with its own text, 64 -> 64. Gate-inert by import graph, not by timing: benchmarks/bench_gate.py imports/constructs LLMEngine only (:66, :219), check_accuracy.py likewise (:51, :103), scripts/run_gate.py does not import mini_vllm at all, and AsyncLLMEngine is constructed solely at mini_vllm/server/cli.py:87, so no changed line is reachable from a gate run and perf_index is 1.0000 by construction. Eight lanes this round, seven refutations or queued singles: perfb1-183001 measured prologue fusion (rope+norm) SLOWER (+4.9/+16.9 us per layer fusedA, +10.9/+18.0 fusedB over 80/200 reps => -0.47 to -0.50 ms/step; ceiling index 1.013-1.019) so the last >=1.05 hope is dead and belongs in CLOSED_DOORS; perfstep-183001 proved there is no padding to remove (eager batch == n_seqs; b1's expand(2) never fires because every Qwen3 out-dim is %8==0), metadata 0.0655 ms/step, prefill already single-pass last-row-only, b8 already one bmm/layer with optimal panels (ceiling 1.0084); lin-183001 reconfirmed the head reads 622.6 MB exactly once, layout span only 3.50 ms (index <= 1.0265) and the 5.23 ms target needs 82.9 GB/s against 67.4 measured; attn-183001 found no attention change can reach the bar and queued zero-copy mirror reads; samp-183001 (stop strings bypassing min_tokens), mem-183001 (mirror budget unvalidated: 4096 MB is 2.29x the 1.88 GB pool), docs-183001 (12 of 27 citations wrong) each are their own single variable and stay queued behind this round, and mth-183001 (derate the bar to 1.035) is governance and must travel as its own proposal. Host load 0.5-2.7 throughout; no gate was burned.",
+  "kind": "no_gate",
+  "config": null,
+  "provenance": null,
+  "rounds": null,
+  "model": {
+    "path": null,
+    "sha256": null
+  },
+  "gate_artifact": "benchmarks/results/gates/183001/no_gate.json",
+  "perf_index": 1.0,
+  "candidate": null,
+  "baseline": null,
+  "metrics": null,
+  "accuracy": {
+    "passed": null,
+    "exact": null,
+    "total": null,
+    "token_agreement": null
+  },
+  "failure_reasons": [],
+  "gates": {
+    "G0_scope": true,
+    "G1_tests": true,
+    "G2_accuracy": false,
+    "G3_performance": false,
+    "G4_reproducibility": null,
+    "G5_review": false,
+    "G6_merge": false
+  },
+  "main_touched": false,
+  "gate_duration_s": null
+}

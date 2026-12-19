@@ -1,0 +1,58 @@
+[
+  {
+    "agent": "agent1",
+    "claim": "AsyncLLMEngine 并发/abort/关停契约十六条（只读探针：真实 Qwen3-0.6B、CPU/bf16、门禁几何 16/2048/32/256，16 个观测点）：（1）引擎构造返回时线程已就绪，线程名 mini-vllm-engine、daemon、热加载 1.631 s；（2）未传 dtype 时按模型 torch_dtype 解析为 bf16（门禁是 fp32），本轮数值都在 bf16 下；（3）三路 gather 各 6 帧、finish_reason 全 length、三条文本互不相同，账本 prompt=20/generation=18、结束后 running=0；（4）同一 prompt 贪心：三路批处理得 Paris. The capital of France，单独解码得 Paris. The capital of Italy；（5）两种形状各自重复跑结果不变（fan_repeatable=True、serial_repeatable=True），分叉不是随机采样；（6）三个 prompt 只有一个分叉，另两个两种形状相同；（7）§7.303 的贪心一致性成立于固定 batch 形状，跨批次不能把逐 token 文本当回归基线；（8）三路并发 0.557 s vs 三次串行 0.876 s（1.57×），串行命中并发缓存，不能当加速比；（9）在飞时 running=1、active_requests=1、free=255、kv=0.0039；（10）abort() 20 ms 内使生成器返回：10 帧、尾帧 finished=True、finish_reason=abort、只生成 9 token（上限 200）；（11）abort 未知 id 静默 no-op，abort 后新请求 0.082 s 正常完成、引擎非 fatal；（12）在飞 id 被 _claim 预约：重复 id 抛 ValueError: request_id 'dup-1' is already in flight；（13）被拒的重复请求不影响原请求槽位（active_requests 仍 1），原请求结束后同一 id 可复用；（14）取消协程得 CancelledError，引擎侧转 abort（active_requests 归零），running/free/kv 快照陈旧到下一次 step；（15）shutdown 0.024 s、线程退出、控制队列排空、is_fatal 仍 False；（16）关停后 generate 抛 RuntimeError: engine has been shut down，而 abort 静默 no-op。本轮未改代码，纯文档记录。",
+    "measured": true,
+    "variable": "文档记录：真实 0.6B 上 AsyncLLMEngine 并发语义——三路 gather 扇出 6 帧/请求、同一 prompt 批处理得 France 而单跑得 Italy 且两种形状各自可复现、abort 尾帧 finished+reason=abort、在飞 request_id 重复报 ValueError 且原请求不受影响、取消协程得 CancelledError 且引擎仍可服务、shutdown 24 ms 后 generate 抛 RuntimeError 而 abort 静默",
+    "verdict": "approved",
+    "id": "async-engine-concurrency-lifecycle"
+  },
+  {
+    "agent": "w2",
+    "claim": "同 prompt + temperature=0 在任何批次形状下都逐 token 一致",
+    "measured": false,
+    "variable": "batch=3 与 batch=1 分叉",
+    "verdict": "refuted",
+    "id": "greedy-cross-batch-b1"
+  },
+  {
+    "agent": "w3",
+    "claim": "三路并发 0.557 s 对串行 0.876 s 可以当 1.57× 加速比",
+    "measured": false,
+    "variable": "串行命中并发缓存",
+    "verdict": "refuted",
+    "id": "concurrent-speedup-b2"
+  },
+  {
+    "agent": "k4",
+    "claim": "abort() 应当让生成器抛异常而不是返回终止帧",
+    "measured": false,
+    "variable": "尾帧 finished+reason=abort",
+    "verdict": "refuted",
+    "id": "abort-raises-k3"
+  },
+  {
+    "agent": "k5",
+    "claim": "重复 request_id 会顶掉在飞请求的槽位",
+    "measured": false,
+    "variable": "setdefault 拒绝且原槽位保留",
+    "verdict": "refuted",
+    "id": "duplicate-id-overwrites-k4"
+  },
+  {
+    "agent": "k6",
+    "claim": "取消协程后序列会继续 decode 到 max_tokens",
+    "measured": false,
+    "variable": "active_requests 立刻归零",
+    "verdict": "refuted",
+    "id": "cancel-keeps-decoding-k5"
+  },
+  {
+    "agent": "k7",
+    "claim": "干净关停后引擎应被标记为 fatal",
+    "measured": false,
+    "variable": "is_fatal 仍 False",
+    "verdict": "refuted",
+    "id": "shutdown-is-fatal-k6"
+  }
+]

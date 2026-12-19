@@ -1,0 +1,45 @@
+{
+ "approved_proposal": "070003-r2-config-identity",
+ "b8_basis": "not re-measured. 78.76 is v011's decode_b8 candidate (row 033005); this cycle changed only scripts/check_evidence.py, its test file and README.md, so no engine, gate or golden file moved.",
+ "b8_tok_s": 78.76,
+ "base_sha": "95a008b",
+ "branch": "bench-dev-improved-070003-r2-agent1",
+ "changed_files": [
+  "benchmarks/results/gates/070003-r2/proposals_decision.json",
+  "benchmarks/results/gates/070003-r2/pytest.json",
+  "benchmarks/results/gates/070003-r2/no_gate.json",
+  "scripts/check_evidence.py",
+  "tests/test_check_evidence_config_identity.py",
+  "README.md",
+  ".orchestrator/proposals/070003-r2/",
+  "benchmarks/ledger/070003-r2.json"
+ ],
+ "cycle": "070003-r2",
+ "decision": "rejected",
+ "failure_reasons": [],
+ "kind": "no_gate",
+ "main_touched": false,
+ "note": "A166 binds the two copies of the gate's own rule: comparison.config and row.config. All 69 gate directories that have both files state the same 18-key configuration, value for value (1140 leaves compared, 0 drifted), so no row files a looser floor or a wider CV ceiling than the artifact applied. Next unowned surface seen while measuring: the booleans in config (accuracy, prefix_cache, consistency.enforced) are skipped by this arm, and row.model vs comparison.model is unpaired.",
+ "one_variable": "one variable: the gate configuration a comparison records must equal the one its ledger row files. A166 flattens config to leaf paths and compares min_perf_index, max_cv, floors, rounds/reps, the case list and the rest against the row's copy -- the two records of the rule a cycle was judged by that no arm had compared. No threshold, no golden byte and no measurement path changed.",
+ "passed": false,
+ "perf_index": 1.0,
+ "proposals": {
+  "approved": "070003-r2-config-identity",
+  "filed": [
+   "070003-r2-config-identity"
+  ],
+  "record": "benchmarks/results/gates/070003-r2/proposals_decision.json"
+ },
+ "reason": "one variable: the gate configuration a comparison records must equal the one its ledger row files. A166 flattens config to leaf paths and compares min_perf_index, max_cv, floors, rounds/reps, the case list and the rest against the row's copy -- the two records of the rule a cycle was judged by that no arm had compared. No threshold, no golden byte and no measurement path changed.",
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/070003-r2/pytest.json",
+  "baseline": 2559,
+  "delta": 10,
+  "failed": 0,
+  "note": "10 new tests for A166 (a comparison's gate config must match its ledger row); the rest of the archive is unchanged.",
+  "passed": 2569,
+  "raw": "PENDING"
+ },
+ "timed_path_proof": "The cycle changed only scripts/check_evidence.py, tests/test_check_evidence_config_identity.py and README.md; no file under mini_vllm/, benchmarks/golden/, benchmarks/bench_gate.py or scripts/run_gate.py was touched and run_gate was never started.",
+ "timed_path_untouched": true
+}

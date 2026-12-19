@@ -1,0 +1,103 @@
+{
+ "schema_version": 1,
+ "cycle": "041015",
+ "filed_lanes": [
+  "lane1",
+  "lane2",
+  "lane3",
+  "lane4",
+  "lane5",
+  "lane6",
+  "lane7",
+  "lane8"
+ ],
+ "filed": 8,
+ "lane_count": 8,
+ "not_filed": [],
+ "late_filed": [],
+ "approved": "041015-lane7-gather-abandoned-generators",
+ "record": "benchmarks/results/gates/041015/proposals_decision.json",
+ "note": "8 条只读车道的提案落盘在 /data/home/lucasbai/dsh_output/041015/lane*/proposal.json，时点取自各 proposal.json 的 mtime，全部早于裁决 04:14:40 与 B1 04:19:50。approved 恰好 1 条（lane7：非流式 handler 在首异常后关闭兄弟候选生成器）。worker 自报数字（lane1 的 (64,4,8)/(96,4,8)、lane3 的 taskset 读数、lane4 的 [628,891,680,47]、lane5 的 267 行范数、lane8 的 3→1 站点普查）一律标注为自报；TL 亲验的结论写在 §7.336.C/F/G。",
+ "proposals": [
+  {
+   "id": "041015-lane1-gather-length-pin",
+   "lane": "lane1",
+   "status": "deferred",
+   "verdict": null,
+   "one_variable": "Pin the _gather_cached silent-truncation hazard with a strict-xfail test (no gate; the one-line assert itself stays deferred)",
+   "expected_effect": "One new strict-xfail test (~15 lines) that calls _gather_cached with a block table covering less than the requested length and with a -1 hole inside the first num_blocks entries, asserting the returned row count equals length. It xfails today (verified by probe: 64 and 96 rows instead of 100), so the suite stays green, and it becomes XPASS the day the length assert lands in attention.py, which breaks the run and forces the assertion to be rewritten as a real check. No runtime behavior changes; no perf claim of any kind is made (test-only, and the test is not on the timed path).",
+   "filed_at": "/data/home/lucasbai/dsh_output/041015/lane1/proposal.json",
+   "filed_clock": "04:12:19"
+  },
+  {
+   "id": "041015-lane2-no-gate-free-candidate",
+   "lane": "lane2",
+   "status": "no_proposal",
+   "verdict": null,
+   "one_variable": "Empty proposal: every remaining gemm/linear defect lands on the timed path (mini_vllm/layers/linear.py) and is already queue item #4; the gate-free remainder is already pinned",
+   "expected_effect": "No code change. This round should record that lane2 has no gate-free candidate: the panel-cache key fix (the only real defect here) is queue item #4 and needs a gate slot, and the three plausible gate-free alternatives I checked are either already pinned (4-panel branch, threshold, row edge), already correct (>= threshold, bf16, non-contiguous x), or cosmetic (the false '0 of 15' docstring at tests/test_linear_panel_plan_cache.py:29-31).",
+   "filed_at": "/data/home/lucasbai/dsh_output/041015/lane2/proposal.json",
+   "filed_clock": "04:12:46"
+  },
+  {
+   "id": "041015-lane3-affinity-clamp",
+   "lane": "lane3",
+   "status": "rejected",
+   "verdict": null,
+   "one_variable": "Clamp the prefill intra-op width to the CPUs this process may actually use (mask, not machine)",
+   "expected_effect": "Adds `def _available_cpus() -> int` (try: `len(os.sched_getaffinity(0))`; except (AttributeError, OSError): `os.cpu_count() or 1`; floor 1) and caps both returns: narrow -> `max(1, min(16, physical, available))`, wide -> `max(1, min(24, logical, sibling_wide, available))`. Documented in prefill_threads' docstring. Effect: mask 8 -> wide 8 / narrow 8 (was 24/16); mask 4 -> 4/4; full mask 32 -> 24/16 unchanged. `MINI_VLLM_PREFILL_THREADS` stays an explicit unclamped override (the operator is asserting their own mask; silently overriding an explicit override is how overrides stop being trusted). Gate: NOT needed -- platform.py is outside the declared timed_path_files, neither run_gate nor ci_local pin the process, and on the gate host the mask equals the machine so every width stays 24/16. If the TL judges a `mini_vllm/` thread-count change to be a performance variable regardless, DEFER rather than land it blind: this round has no gate slot.",
+   "filed_at": "/data/home/lucasbai/dsh_output/041015/lane3/proposal.json",
+   "filed_clock": "04:14:21"
+  },
+  {
+   "id": "041015-lane4-preempt-stream-invariant",
+   "lane": "lane4",
+   "status": "deferred",
+   "verdict": null,
+   "one_variable": "Pin the shutdown of queue item #8 as one scheduler test: mid-decode preemption must not change the completion token stream, and a chunked head is never preempted",
+   "expected_effect": "Adds one read-only regression test (~70-90 lines) that drives the real Scheduler and BlockManager with a deterministic fake forward and no model/tokenizer, asserting three invariants: (1) a sequence preempted mid-decode after k sampled tokens re-prefills to the same completion token stream it produces with a roomier pool; (2) no partially-prefilled prefill head is ever handed to preempt() (num_completion_tokens == 0 while status is WAITING for any chunked head in a scheduled batch); (3) every block is returned at the end (num_free_blocks == num_total_blocks) and a block table always covers num_tokens. Closes queue item #8 as 'answered: no defect, invariant pinned' and gives the next round a cheap tripwire if block_manager.deallocate or scheduler.preempt is touched. No runtime code change, no measurement claim.",
+   "filed_at": "/data/home/lucasbai/dsh_output/041015/lane4/proposal.json",
+   "filed_clock": "04:13:47"
+  },
+  {
+   "id": "041015-lane5-sampler-exit-vocab-bound",
+   "lane": "lane5",
+   "status": "deferred",
+   "verdict": null,
+   "one_variable": "Sampler exit side has no vocabulary bound: a hole id passes through every sampling path (DEFER: fix is on the timed decode path)",
+   "expected_effect": "If landed next round: no id >= token_id_upper_bound (151669 for Qwen3-0.6B) can ever leave the sampler, so the hole id cannot reach sequence.token_ids, the next-step embedding, or tokenizer.decode (which would render it as ''). Correctness only; no perf claim is made because no measurement was taken and any mask/narrow is on the measured decode step.",
+   "filed_at": "/data/home/lucasbai/dsh_output/041015/lane5/proposal.json",
+   "filed_clock": "04:13:28"
+  },
+  {
+   "id": "041015-lane6-no-gate-free-capacity-candidate",
+   "lane": "lane6",
+   "status": "no_proposal",
+   "verdict": null,
+   "one_variable": "无提案：本车道在 KV-cache / capacity / memory-accounting 上没有「真实 + 免门禁 + 一轮可完成」的候选",
+   "expected_effect": "无代码变更。本提案的产出是把「mirror 未计入 paged KV 预算」这一疑点明确标记为需要门禁的容量变更（DEFER），并明确拒绝把 num_kvcache_blocks=0 的两义性钉成契约，避免重犯 033606-lane6 的 REJECT。",
+   "filed_at": "/data/home/lucasbai/dsh_output/041015/lane6/proposal.json",
+   "filed_clock": "04:12:46"
+  },
+  {
+   "id": "041015-lane7-gather-abandoned-generators",
+   "lane": "lane7",
+   "status": "approved",
+   "verdict": null,
+   "one_variable": "Non-streaming /v1/completions and /v1/chat/completions abandon sibling `_collect` generators after the first error; close them so the engine's abort path actually runs",
+   "expected_effect": "On the first candidate error in either non-streaming handler, the remaining candidate generators are cancelled and closed before the 500 is returned, so each one's `finally` in AsyncLLMEngine.generate queues its abort and the engine retires the sequence instead of decoding it to max_tokens. Success path (all candidates succeed) is byte-identical: same gather ordering, same zip/enumerate over results, same usage arithmetic at :485-497 and :631-643. Error path keeps the same externally visible response (the existing `@app.exception_handler(Exception)` -> 500 server_error envelope at api_server.py:763-770 (`unhandled_error_handler` at :764), and for the fatal case the same runtime error text). No timed-path code is touched: `_stream_completions` :511-586 and `_stream_chat` :657-... already use create_task + `task.cancel()` in `finally`, and this proposal deliberately does not change their un-awaited cancel (separate queue item, needs its own red).",
+   "filed_at": "/data/home/lucasbai/dsh_output/041015/lane7/proposal.json",
+   "filed_clock": "04:12:38"
+  },
+  {
+   "id": "041015-lane8-check-unreadable-dashboard-json",
+   "lane": "lane8",
+   "status": "deferred",
+   "verdict": null,
+   "one_variable": "`prelease_publish.py --check` must name the dashboard file instead of tracebacking on unparsable JSON (and the #5 'three json.loads' row is really one reachable site, not three)",
+   "expected_effect": "`--check` on a tree whose committed dashboard JSON is unparsable prints `stale: benchmarks/results/dashboard/dashboard.json (unreadable: <JSONDecodeError message>)` and exits 1, instead of raising a traceback with no file name. A parseable-but-different tree behaves exactly as today. Zero effect on the publish path (`--check` only; no write path touched), zero effect on any timed path, zero effect on gate artifacts.",
+   "filed_at": "/data/home/lucasbai/dsh_output/041015/lane8/proposal.json",
+   "filed_clock": "04:12:38"
+  }
+ ]
+}

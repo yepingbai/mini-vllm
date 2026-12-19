@@ -1,0 +1,88 @@
+{
+ "schema_version": 1,
+ "cycle": "040656",
+ "run_id": "040656",
+ "agent": "agent1",
+ "branch": "bench-dev-improved-040656-agent1",
+ "base_sha": "41d80c74c2b0fd137753fcb7b547cb5b52876a8a",
+ "lane_count": 8,
+ "filed": [
+  "040656-p1",
+  "040656-p2",
+  "040656-p3",
+  "040656-p4",
+  "040656-p5",
+  "040656-p6",
+  "040656-p7",
+  "040656-p8"
+ ],
+ "approval": "APPROVED:040656-p6",
+ "approved": {
+  "id": "040656-p6",
+  "approval": "APPROVED:040656-p6",
+  "what": "Four arms read benchmarks/results/versions/vNNN/dashboard.html with a strict UTF-8 read but catch only OSError: A41's open/read/except at scripts/check_evidence.py :5505-:5507, A212 heat at :27823-:27825, A211 kpis at :28020-:28022, and A209 rows at :28164-:28166. UnicodeDecodeError subclasses ValueError, not OSError, so one bad byte in the page raises straight out of run(): run() wraps none of its arm list in a try and main() calls it bare, so the exception escapes with the already-recorded findings still in the local rep list -- the A41 ERROR the arm had just pushed, the report loop, the RESULT: line and the exit code are all discarded, and every arm after the dispatcher never runs. The operator sees a traceback instead of a FAIL. A98 on the same page already catches (OSError, ValueError, UnicodeDecodeError) and A217/A218 read with errors=\"replace\"; only these four page reads were strict-but-narrow. The fix widens the four handlers to (OSError, ValueError), nothing else: no arm, no count, no message and no accepted bundle changes, because an accepted bundle's page is UTF-8 by construction. Dispatch order is A41 -> A98 -> rows -> kpis -> heat, so patching only A41 would leave three live crash sites; all four must move together.",
+  "reachability": "Reachable on any tree whose frozen version dashboard is not decodable as UTF-8 -- a corrupted checkout, a partially written blob, or a bundle deliberately probed with garbage bytes. Measured on a detached worktree of the pre-patch commit f3746520^: the new case dies with UnicodeDecodeError at position 0 out of check_version_dashboard (1 failed in 1.76s). On the patched tree the same case passes and the page is a finding, not an abort: vdash[3] == 1, no drift accusation, main() prints RESULT: FAIL (...) and returns 1. The decodable-page control is unchanged: drift vector [1,26,25,0] with exactly one A41 error.",
+  "why": "TL checked all eight self-reported perf_index_max. p1 scheduling 1.0025 (whole lane 0.3687 ms of a b8 step, ceiling 1.0025, 23x short), p2 attention/KV 1.001 (memoizing the non-uniform key_mask across 28 layers saves ~0.1 ms; the index_select/slice reorder is bit-exact but unreachable on frozen B8 because uniform rows mean rows is None), p3 linear/prefill 1.0216 (the linear.py:119 transpose+reshape re-layout is 16.89 MiB/step, 2.15 ms, and no stride triple avoids it -- fusing still 4.0x short), p4 memory 1.005 (mirror rows capped at 8 by the 300 MiB budget, and the 9th-seq guard is a capacity cliff that falls back to the exact paged gather, not a wrong read), p5 sampling 1.00034 (whole greedy surface 34.5 us/step), p6/p7/p8 perf-neutral (1.0). A single-case win needs the product 1.03^3 = 1.092727, not 1.03; the highest honest candidate here is p3's 1.0216, so per the appendix (有量测上限就放弃烧门禁) no gate is burned. Of the three perf-neutral lanes, p6 is chosen: (1) it is the audit's own fail-open -- not a missing WARN but the loss of already-decided ERRORs, the RESULT line and the exit code, so CI turns from FAIL into a traceback; (2) it can be proven red-then-green inside the construction window without any benchmark; (3) p7 (plan_kv_mirror's non-atomic row binding) is a more severe silent-wrong-read class but is latent -- :462 and :467 fire before binding, only :472 leaves a committed row -- and its red case needs two more iterations than the box allows; p8 (README 5219->5237, 502->505) is a docs-truth item A119 already reports, zero measurable gain, so it is queued behind. p7/p8 residual is written into the runbook, not claimed closed. p5 also refuted a queued claim (manual_seed is already per-step via mix_seed_with_step, guarded by tests/test_sampler_seed_step.py) and confirmed another (sampler.py:166 returns before the :175 guard and that guard scrubs probs, not logits).",
+  "landed": {
+   "files": [
+    "scripts/check_evidence.py",
+    "tests/test_check_evidence_version_dashboard_unreadable.py"
+   ]
+  }
+ },
+ "rejected": [
+  {
+   "id": "040656-p1",
+   "perf_index_max": 1.0025,
+   "filed_perf_index_max": 1.0025,
+   "why": "perf_index = cbrt(r_b1*r_b8*r_pre) = 1.03 needs the product 1.092727, i.e. 8.619 ms off b8 (101.3 ms step), 5.176 ms off b1 (~58 ms step) or 74.4 ms off prefill (~876.6 ms). Measured host totals (PERF_TREND row 1290, in-process instrumentation of the real engine) are 0.3687 ms at b8 and 0.2285 ms at b1 for schedule+postprocess+plan_kv_mirror+prepare_decode+prepare_sample+seeds+bans+run() residual; baselines in this repo also record schedule 0.0112-0.0194 ms and postprocess 0.0137-0.0281 ms per step, block manager a no-op (0 preemptions, 0 appends at the gate geometry), so the addressable fraction is 0.3-0.6% of a decode step and 0.06% of prefill. Zeroing the lane: r_b8 = 101.3/(101.3-0.3687) = 1.00366, r_b1 = 58.0/(58.0-0.2285) = 1.00395, r_pre = 1.0006 => cbrt = 1.0027; with the repo's own 104.81/70.33 ms baselines 1.00353/1.00326 => 1.00226. Required 8.619 ms is 23x the entire lane."
+  },
+  {
+   "id": "040656-p2",
+   "perf_index_max": 1.001,
+   "filed_perf_index_max": 1.001,
+   "why": "Bar: a single-case win needs 1.03^3 = 1.092727 perf_index = 8.619 ms off the ~101.3 ms b8 decode step. The mask hoist touches only [8, L] bool work (~8-32 KB) that is skipped entirely when lengths are uniform; even on a mixed-length step its ceiling is ~0.05-0.1 ms => at most 1.001x. No copy is left to remove inside the mirror path: with mirror_rows None the read is a zero-copy slice of the dense mirror, and the paged gather branch is not taken. The one structural candidate with headroom (transposing the mirror to [rows, H, stride, D] so SDPA gets contiguous K/V instead of stride-`stride` views) is not single-variable and is unmeasured."
+  },
+  {
+   "id": "040656-p3",
+   "perf_index_max": 1.0216,
+   "filed_perf_index_max": 1.0216,
+   "why": "b8 step = 8 tokens / 78.76 tok/s = 101.55 ms; bar 1.092727 needs that step to shrink by 8.619 ms (101.55 - 101.55/1.092727). The entire object of this candidate is the re-layout copy, measured at 2.15 ms/step (16.89 MiB moved). Even with the copy reduced to exactly zero the index ceiling is 101.55/(101.55-2.15) = 1.0216, i.e. 4.0x short of the 8.619 ms the bar demands and 4.3x short of the 74.4 ms prefill-side bar (prefill M>8 does not take the panel branch at all, so this copy does not even exist there). No arrangement of this copy, fused or not, can reach 1.092727."
+  },
+  {
+   "id": "040656-p4",
+   "perf_index_max": 1.005,
+   "filed_perf_index_max": 1.005,
+   "why": "Bar 1.092727 (== 1.03^3) requires 78.76 -> 86.063 tok/s, i.e. 101.574 ms/step -> 92.955 ms/step at B8: 8.62 ms/step must be saved. Mirror write in steady-state decode is 1 token/seq/step (8 x 229376 B = 1.75 MiB, ~0.12 ms at 15 GB/s) and is zero when filled[row] == start; block_manager/allocator code never appears in the per-step hot path. Total removable memory work < ~16 ms over a 3.25 s B8 run (0.5%), so the lane's arithmetic ceiling is ~1.005, ~18x short of the 8.62 ms/step the bar demands."
+  },
+  {
+   "id": "040656-p5",
+   "perf_index_max": 1.00034,
+   "filed_perf_index_max": 1.00034,
+   "why": "Arithmetic: B8 = 78.76 tok/s over 8 rows => 9.845 steps/s => 101.57 ms per step. Whole greedy sampler surface = 34.5 us/step => 34.5e-6 / 101.57e-3 = 3.40e-4 = 0.034% of step time. Even deleting 100% of the surface yields perf_index = 101.57/(101.57-0.0345) = 1.00034, versus the required 1.092727 (a 9.27% step-time cut, i.e. ~9.4 ms/step). The bar must be won in the model forward / attention / KV path, not here: the ceiling is off by a factor of ~270x."
+  },
+  {
+   "id": "040656-p7",
+   "perf_index_max": 1.0,
+   "filed_perf_index_max": 1.0,
+   "why": "Read-only audit of 26 lines of planner code plus its three row-lifecycle helpers (:355-415) and both consumers (:499-517, :556-565); no benchmark or gate was run, and the claimed wrong read is not reachable through the current zeroing of _mirror_filled on every row-free path."
+  },
+  {
+   "id": "040656-p8",
+   "perf_index_max": 1.0,
+   "filed_perf_index_max": 1.0,
+   "why": "Docs-only correction: no code path, no scheduling, no kernel and no benchmark scenario is touched, so the perf index is definitionally 1.0 (parity) and cannot sit below the bar. The measurable delta is an 18-test understatement in prose, not throughput."
+  }
+ ],
+ "gate_burned": false,
+ "gate_burned_reason": "every lane prices under the single-case bar: the highest honest candidate is p3 1.0216 (linear.py:119 re-layout, and only part of its 2.15 ms is recoverable), the next are p4 1.005 (whose ceiling sits inside the measured A/A null band 0.9695-1.0290) and p1 1.0025; a single-case win needs 1.03^3 = 1.092727, and the appendix forbids burning a gate whose own ceiling is under the bar. The approved proposal is perf-neutral by construction: no engine path is read or timed.",
+ "one_variable": "`scripts/check_evidence.py` 的 A41 (:5507)、A212 heat (:27825)、A211 kpis (:28022)、A209 rows (:28166) 四处 `except OSError:` -> `except (OSError, ValueError):`（读 versions/vNNN/dashboard.html 的容错元组，UnicodeDecodeError 是 ValueError 子类）；A98 已 catch (OSError, ValueError, UnicodeDecodeError)，A217/A218 用 errors=\"replace\"，均不动",
+ "timebox": {
+  "lock_acquired": "2026-12-16T20:06:56Z",
+  "deadline": "2026-12-16T20:12:56Z",
+  "construction_commit": "2026-12-16T20:08:49Z",
+  "overrun_s": -247,
+  "outcome": "inside the box: the four-site widening and its regression case were committed 247 s before the T+6min deadline, so this round is filed rejected (no gate burned), not timeout. The red case was measured on a draft outside the repo before the patch and re-measured afterwards on a detached worktree of f3746520^ (1 failed in 1.76s), which is exact because the worktree is built from the recorded parent sha."
+ },
+ "record": "benchmarks/results/gates/040656/proposals_decision.json"
+}

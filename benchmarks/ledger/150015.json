@@ -1,0 +1,49 @@
+{
+  "schema_version": 1,
+  "run_id": "150015",
+  "created_at": "2026-12-01T15:16:06+0800",
+  "branch": "bench-dev-improved-150015-agent1",
+  "proposal_id": "as-150015",
+  "agent": "agent1",
+  "tl_approval": "APPROVED:as-150015",
+  "tl_signoff": "REJECTED",
+  "decision": "rejected",
+  "reason": "No perf claim; spent on the live ordinary-path defect at the head of the queue since 140620: a dead engine answered stream=true with HTTP 200 and a terminal data: [DONE] while /health said 503 and stream=false said 500, so a cheap status-plus-terminator check recorded success. A fatal engine is now refused before the status line is committed, through the same handler as the non-stream 500, and a fatal mid-stream stops after one error frame with no usage chunk and no [DONE].",
+  "notes": "933->940 tests (+7), full suite green on three consecutive runs after one unreproduced async-gate flake in an unrelated file (recorded); red-before proved on a pristine base worktree (4 failed / 3 passed, failures exactly the defect); timed path byte-identical; no gate burned because no gate case can execute the patch.",
+  "kind": "no_gate",
+  "config": null,
+  "provenance": null,
+  "rounds": null,
+  "model": {
+    "path": null,
+    "sha256": null
+  },
+  "gate_artifact": "benchmarks/results/gates/150015/no_gate.json",
+  "perf_index": 1.0,
+  "candidate": null,
+  "baseline": null,
+  "metrics": null,
+  "accuracy": {
+    "passed": null,
+    "exact": null,
+    "total": null,
+    "token_agreement": null,
+    "mode": null,
+    "git_commit": null,
+    "model_sha256": null,
+    "golden_sha256": null,
+    "invalid_token_ids": null
+  },
+  "failure_reasons": [],
+  "gates": {
+    "G0_scope": true,
+    "G1_tests": true,
+    "G2_accuracy": false,
+    "G3_performance": false,
+    "G4_reproducibility": null,
+    "G5_review": false,
+    "G6_merge": false
+  },
+  "main_touched": false,
+  "gate_duration_s": null
+}

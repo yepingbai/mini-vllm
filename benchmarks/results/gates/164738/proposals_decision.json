@@ -1,0 +1,136 @@
+{
+ "cycle": "164738",
+ "run_id": "164738",
+ "kind": "no_gate",
+ "branch": "bench-dev-improved-164738-agent1",
+ "base_sha": "ec28dd31026e23317faa80bd08517d034c40cd75",
+ "approved_proposal": "correctness-a25-live-cycles-unreadable",
+ "decision": "rejected",
+ "passed": false,
+ "perf_index": 1.0,
+ "b8_tok_s": 78.7643590802359,
+ "b8_basis": "unchanged; the accepted v011 level = benchmarks/results/versions/v011/manifest.json cases.decode_b8.candidate (78.7643590802359 tok/s). No gate was run this round, so this is the frozen version's number, not a measurement.",
+ "one_variable": "WHETHER A25's DECLARED unreadable code is reachable. scripts/check_evidence.py's check_live_cycles_data now calls add(..., 'A25-live-cycles-unreadable') on every read-failure path whose subject is this arm's own artifact -- benchmarks/results/dashboard/live-cycles-data.js cannot be opened (including bytes that are not UTF-8) or parsed, carries no window.__CYCLES__ assignment, assigns it to no JSON object, inlines a payload where `cycles` is not a list, or inlines cycle rows that are not JSON objects -- naming which of the six shapes failed and keeping the live_counts[3] bump; a ledger-directory listdir failure is counted once and never reported (that directory is not this arm's artifact, and one defect must not be billed to two ids); an absent bundle stays silent and uncounted; and the bundle's row order is now established once before the comparison walk instead of skipping bad rows one at a time, so a bundle of junk rows cannot certify itself clean while every anchor below the first bad row is off by one. The drift predicate, the 15953 re-derived comparisons, the [bundles, values, matched, unreadable] shape, every A22/A38 surface, every other arm and every threshold are untouched; the only other edited file is the test that used to pin the fail-open.",
+ "reason": "No perf lane produced a single variable above the 1.03 bar or the 1.0423 four-round MDE -- all five closed by arithmetic below the bar, three of them at a measured hardware roof (host tail 0.62 ms of a 102.70 ms step (index 1.00202 single case, 1.00404 both); decode attention+KV 7.56 ms (index 1.02582, and the one-case bar 1.09273 exceeds the case's entire attainable 1.07946); prefill GEMM share 88.08% x 9.6% deficit = 8.46% of TTFT (r_pre 1.09237 -> index 1.02989, short of 1.03 by 0.00011, and 1.0281 at the best measured efficiency); head-major KV mirror 1.80 ms/step (index 1.01185 both cases); whole output path 0.109 ms/step (index 1.00071)) -- so the eight read-only lanes converged on the one class of work that is both provable and load-bearing: the fail-open family in scripts/check_evidence.py, where an arm declares an '-unreadable' code in its docstring and never reaches an add() on any read-failure path. A25 was chosen by arithmetic over the previous round's first pick A29: its declared guard, if unreachable, discards 15953 of 15953 comparisons (1227 cycles x 13 cells + 2 headers), 2.6x A29's 6136 and 4.3x A30/A31's 3681, on the bundle the static per-cycle page renders -- and it is that bundle's only cell-level reader (A38 binds the cumulative chain and the per-cycle stamps, and is itself still fail-open). A29/A30/A31/A32 all read the board's index table, so repairing one of them emits a finding per arm rather than protection per artifact: that is a batch variable for a dedicated round. Rejected as a matter of kind (no_gate: nothing measured, perf_index 1.0 means NOT MEASURED), not as a failed experiment.",
+ "changed_files": [
+  "benchmarks/ledger/164738.json",
+  "benchmarks/results/GATE_REGISTRY.md",
+  "benchmarks/results/PERF_TREND.md",
+  "benchmarks/results/dashboard/dashboard.json",
+  "benchmarks/results/dashboard/index.html",
+  "benchmarks/results/dashboard/ledger-index.json",
+  "benchmarks/results/dashboard/live-cycles-data.js",
+  "benchmarks/results/dashboard/live.html",
+  "benchmarks/results/gate_registry.json",
+  "benchmarks/results/gates/164738/no_gate.json",
+  "benchmarks/results/gates/164738/proposals.json",
+  "benchmarks/results/gates/164738/proposals_decision.json",
+  "benchmarks/results/gates/164738/pytest.json",
+  "docs/CYCLE_RUNBOOK.md",
+  "scripts/check_evidence.py",
+  "tests/test_check_evidence_live_cycles_data.py"
+ ],
+ "timed_path_untouched": true,
+ "timed_path_proof": [
+  "`git diff --stat ec28dd31 -- mini_vllm/ benchmarks/bench_gate.py scripts/run_gate.py` prints nothing (0 lines).",
+  "The authored change is scripts/check_evidence.py (five silent read-failure returns plus one bare listdir return replaced by findings that name the artifact and the failing shape, the count-only listdir path, the count-once-and-stop rule for non-object rows, the docstring rule they obey) and tests/test_check_evidence_live_cycles_data.py (one fail-open pin replaced by its witness, eight cases added); the rest of the diff is this run's ledger row, artifacts, the projections the publish step rewrites, and docs/CYCLE_RUNBOOK.md.",
+  "scripts/check_evidence.py is a read-only auditor run by hand and by the publish checklist; no benchmark process imports it and no case's step time can observe it.",
+  "No gate was run and no microbenchmark or subagent overlapped the full test suite."
+ ],
+ "defect_provenance": [
+  "The declaration was in the docstring from the start: scripts/check_evidence.py:2917-2918 at base reads \"Codes: ``A25-live-cycles-drift`` and ``A25-live-cycles-unreadable``.\" and :2920 documents live_counts as [bundles, values compared, matched, unreadable].",
+  "The emission was absent on five read-failure paths at base: the open (:2935-2936), the missing window.__CYCLES__ assignment (:2939-2940), the missing '{' (:2943-2944), the JSON parse failure (:2951-2952) and the payload-shape guard (:2954-2955) each executed `live_counts[3] += 1` followed by a bare `return`, so the unreadable count only ever reached the closing 'live-cycles-data: ... N unreadable' print line -- never rep, never the exit code.",
+  "The sixth path did not even count: the ledger-directory listdir handler (:2958-2961) was a bare `return`, so '0 unreadable' read identically whether nothing was unreadable or nothing could be read.",
+  "The seventh hole was worse than silent: `if not isinstance(row, dict): live_counts[3] += 1; continue` (:3000-3003) skipped bad rows one at a time, so a bundle whose rows were all non-objects reported no finding at all -- while the bundle's identity is exactly its row order, so every row below the first bad one was compared against the wrong ledger anchor.",
+  "The consequence is structural, and it was pinned as intended behaviour by the arm's own test: tests/test_check_evidence_live_cycles_data.py:146-154 at base asserted rep == [] with counts [0,0,0,1] for a bundle that does not parse. A bundle this arm cannot read certified itself as clean (0 errors, RESULT: PASS) with 0 of its 15953 cells compared -- exactly the shape A27 (533f77d0) and A34 (6dc267dc) repaired."
+ ],
+ "correctness_evidence": {
+  "bite": "Red-first on base ec28dd31 (scripts/check_evidence.py swapped to the base bytes, sha256 4984d2e9987498a54ef6695bbb53cf586dbd04ea89a524c0fec9629d6f119160, archived as ce_base.py; new tests in place): tests/test_check_evidence_live_cycles_data.py reads '7 failed, 6 passed in 0.54s' -- the seven corrupted-input cases red (non-UTF-8 bytes, no marker, no object, unparsable JSON, cycles not a list, cycles missing, non-object rows) and the six pre-existing witnesses green on both trees. On the patched tree (sha256 534d401c7051549c981f14546c794f210bc202945dbf1f56ae190edc259a93d4) the same file reads '14 passed in 0.49s' (6 -> 14 tests), and the module's sha256 is restored after every mutation.",
+  "mutation_matrix": [
+   "read-path: narrowing `except (OSError, UnicodeDecodeError)` back to `except OSError` reddens exactly the non-UTF-8 bytes case (1 failed, 13 passed).",
+   "marker: removing the emitting call on the missing-window.__CYCLES__ branch reddens exactly the 'no marker' case (1 failed, 13 passed).",
+   "no-object: removing the emitting call on the missing-'{' branch reddens exactly the 'assigns to no object' case (1 failed, 13 passed).",
+   "shape-guard: removing the emitting call at the payload-shape guard reddens exactly the two shape cases -- `cycles` missing and `cycles` not a list (2 failed, 12 passed) -- one site, two input classes.",
+   "junk-rows: removing the count-once-and-stop block reddens exactly the non-object-row case (1 failed, 13 passed).",
+   "emit-level: downgrading the emitted ERROR to WARN reddens all seven unreadable cases (7 failed, 7 passed)."
+  ],
+  "before_after": [
+   "Before: an unopenable, undecodable, unmarked, object-less, unparsable or shapeless bundle produced no finding at all (count 1 in the print line, ERRORS 0); a ledger-directory listdir failure produced no count either; a bundle of non-object rows certified itself clean while its row order was already broken.",
+   "After: all six bundle-shaped failures emit A25-live-cycles-unreadable (ERROR, the artifact named, the failing shape named); a listdir failure is counted once and never reported; a bundle with non-object rows costs one unreadable count and stops rather than compare shifted anchors; an absent bundle is still silent and still uncounted.",
+   "The real tree does not move by one byte: 'live-cycles-data: 1 bundle(s) considered, 15953 value(s) re-derived from the ledger, 15953 matched, 0 unreadable' on the 1227-cycle tree the fix was measured on, and '15966 ... 15966 matched, 0 unreadable' once this round's ledger row lands (1228 cycles: the 13 new cells are that row); ERRORS 0, WARNINGS 521, RESULT: PASS in both readings."
+  ]
+ },
+ "test_suite": {
+  "result": "5027 passed, 1 xfailed, 1 warning in 1273.43s (0:21:13)",
+  "failed": 0,
+  "errors": 0,
+  "command": "python3 -m pytest -q",
+  "duration_s": 1273.43,
+  "artifact": "benchmarks/results/gates/164738/pytest.json",
+  "note": "full suite on branch bench-dev-improved-164738-agent1 with the round's gate directory absent from the tree (A6 order: suite, then ledger row, then artifacts, then the regenerated projections, then the doc/artifact test group). tests/test_check_evidence_live_cycles_data.py went 6 -> 14 tests; the 1 xfailed is pre-existing. This is the only full run of the round and it was taken on the bytes that ship; no earlier launch was killed. No lane, microbenchmark or gate process was alive during the run."
+ },
+ "main_touched": false,
+ "failure_reasons": [],
+ "proposals": {
+  "approved": "correctness-a25-live-cycles-unreadable",
+  "filed": [
+   "scheduler-a29-unreadable-emit",
+   "attention-a30-index-range-unreadable-arm",
+   "linear-a31-unreadable-fail-open",
+   "memory-a29-index-table-fail-open",
+   "tokenizer-a29-a30-unreadable-fail-open",
+   "benchmarks-regate-name-grammar-failopen",
+   "correctness-a25-live-cycles-unreadable",
+   "release-a29-index-table-unreadable-failopen"
+  ],
+  "record": "benchmarks/results/gates/164738/proposals_decision.json"
+ },
+ "deferred_findings": [
+  {
+   "lane": "G",
+   "finding": "NEXT ROUND'S FIRST ENTRY: A29 (scripts/check_evidence.py:3478 on this round's bytes, :3435 on base), then A28 (:3389), A30 (:3607), A31 (:3705), A32 (:3852), A24 (:2760), A35 (:4213) and A38 (:4549). The family is 8 arms by AST, down from 9 after this round's A25 fix. But A29/A30/A31/A32 all read the board's index table, so the next round should decide ownership among the four before emitting: one repair per reader emits a finding per arm, not protection per artifact."
+  },
+  {
+   "lane": "G",
+   "finding": "p-164738-w6 / release-a29-index-table-unreadable-failopen stand: scripts/prelease_publish.py:87 RUN_DIR_RE cannot match '<id>-rN' re-gate dirs, so 191 of 1191 gate dirs (16.0%) are invisible to unrecorded_gate_dir (:1334). Both lanes independently checked all 191: every one already has a ledger row, so widening raises 0 refusals and changes 0 recorded numbers. Own round, red-first fixture."
+  },
+  {
+   "lane": "G",
+   "finding": "The board's cv_max is six cells (benchmarks/make_dashboard.py:184-214) while scripts/run_gate.py:372-387 enforces twelve: 51 of 90 rows disagree and 16 print <= 8% while carrying a decisive cv failure reason. Needs a versioned definition across three writers (renderer, version_snapshot, A13/A41 replay) -- still its own round."
+  },
+  {
+   "lane": "G",
+   "finding": "The meta-audit blind spot is unchanged and is why this family keeps growing: check_arm_docstring_id (:21397 at base) and check_arm_id_emission (:22188) compare only the arm prefix ('A25'), so a docstring promising an extra '-unreadable' companion code is invisible to them. The AST rescan used this round shows the 9 -> 8 count directly; the one-line extension must compare only codes carrying the arm's OWN prefix (or only the 'Codes:' line)."
+  },
+  {
+   "lane": "G",
+   "finding": "Lane arithmetic that closes the perf search this round: host tail 0.62 ms of a 102.70 ms step (index 1.00202 single case, 1.00404 both); decode attention+KV 7.56 ms (index 1.02582, and the one-case bar 1.09273 exceeds the case's entire attainable 1.07946); prefill GEMM share 88.08% x 9.6% deficit = 8.46% of TTFT (r_pre 1.09237 -> index 1.02989, short of 1.03 by 0.00011, and 1.0281 at the best measured efficiency); head-major KV mirror 1.80 ms/step (index 1.01185 both cases); whole output path 0.109 ms/step (index 1.00071). None reaches 1.03, let alone the 1.0423 four-round MDE."
+  }
+ ],
+ "filed": [
+  "scheduler-a29-unreadable-emit",
+  "attention-a30-index-range-unreadable-arm",
+  "linear-a31-unreadable-fail-open",
+  "memory-a29-index-table-fail-open",
+  "tokenizer-a29-a30-unreadable-fail-open",
+  "benchmarks-regate-name-grammar-failopen",
+  "correctness-a25-live-cycles-unreadable",
+  "release-a29-index-table-unreadable-failopen"
+ ],
+ "lane_count": 8,
+ "record": "benchmarks/results/gates/164738/no_gate.json",
+ "not_approved": [
+  "scheduler-a29-unreadable-emit",
+  "attention-a30-index-range-unreadable-arm",
+  "linear-a31-unreadable-fail-open",
+  "memory-a29-index-table-fail-open",
+  "tokenizer-a29-a30-unreadable-fail-open",
+  "benchmarks-regate-name-grammar-failopen",
+  "release-a29-index-table-unreadable-failopen"
+ ],
+ "approved": {
+  "id": "correctness-a25-live-cycles-unreadable",
+  "note": "只批 w7（correctness-a25-live-cycles-unreadable）：A25 从写下的第一天就在 docstring 里声明了 A25-live-cycles-unreadable（scripts/check_evidence.py:2917-2918），live_counts 的第四格也一直在被喂，但六条路径里五条是「加一就裸 return」——那个计数只出现在最后那行 live-cycles-data 打印里，从不进 rep、不影响退出码；第六条（账本目录 os.listdir 失败，:2958-2961）连计数都不加，于是「没数可读」和「读不了」打印出来一模一样。更要紧的是第七条：cycles 里夹一个非对象行时逐行 continue（:3000-3003），单看是跳过坏行，实际意味着整包都是坏行时一条 finding 都没有 —— 而这个包的身份就是行序，坏行站在第 k 位，它下面每一行的对照都错位一格，拿错位的锚点去比只会造出假 drift。这一条被它自己的测试钉成了「预期行为」（tests/test_check_evidence_live_cycles_data.py:146-154 断言 rep == [] 且计数 [0,0,0,1]），与 A27（533f77d0）、A34（6dc267dc）是同一形状。为什么这一轮改判给 A25 而不是上一轮排第一顺位的 A29：沉默面是实测的算术，不是审美 —— 同一棵干净树上 A25 覆盖 15953 格（1227 轮 × 13 格 + 2 个表头），A29 6136 格、A30 与 A31 各 3681 格，A25 是 A29 的 2.6 倍、A30/A31 的 4.3 倍；而且 A25 是自己那份产物唯一的逐格读者（A38 读同一个包，但只绑累计链与戳，且 A38 自己也在未修的名单里）。反过来 index.html 有四个读者（A29/A30/A31/A32），只修一个，产物对另外三个仍然敞开 —— 那是「按产物成批修」的一轮，必须同时决定一块坏看板由谁记账，不能这一轮顺手做。收口规则沿用上一轮那句：两个 arm 的分界是文件归谁，不是它坏得多难看 —— live-cycles-data.js 是 A25 自己的文件，六条失败路径统一走本地 unreadable() 闭包发 A25-live-cycles-unreadable（ERROR，消息点名 live-cycles-data.js 并写清是哪一类：打不开 / 不是 UTF-8 / 没有 window.__CYCLES__ 赋值 / 赋值不是对象 / 不是 JSON / cycles 不是 list）；读盘那一条现在收 (OSError, UnicodeDecodeError)，因为非 UTF-8 抛的是 UnicodeDecodeError（ValueError 的子类），只收 OSError 会让它冒出去崩在审计里而不是变成一条 finding；账本目录 listdir 失败只计数、不发声（那不是 A25 的产物，一个缺陷不能记到两个 id 上，这正是 A27 里 unreadable_elsewhere() 的位置）；cycles 里的非对象行按「一块包记一次」发声后整段停下，而不是逐行跳过；不存在的包继续沉默且不计数。走板里那句恒真的逐行守卫因此成了死代码，一并删掉，让「所有行都是对象」在入口成立一次。15953 格重算、[bundles, values, matched, unreadable] 形状、A22/A38 的每个面、其他 arm 与所有阈值都没动；唯一另一个改动文件是把旧行为钉死的那个测试（6 → 14）。红先 7 failed / 6 passed（0.54s），补丁后 14 passed（0.49s），六处变异各自只红自己的用例（read-path 1、marker 1、no-object 1、shape-guard 2、junk-rows 1、emit-level 7），真实树上读数逐字未变（15953 matched、0 unreadable、ERRORS 0、WARNINGS 521、PASS），族计数 9 → 8，下一轮第一顺位 A29；但 A29/A30/A31/A32 共读一张表，下一轮应先定归属再发声。"
+ },
+ "record_only_note": "no_gate round: no variable was measured. perf_index 1.0 means NOT MEASURED and b8_tok_s is the frozen v011 level, not a reading. The round landed one evidence-integrity repair (A25's declared unreadable code is now reachable on all six bundle-shaped read failures, a ledger-directory listdir failure is count-only, a bundle with non-object rows costs one unreadable count and stops instead of comparing shifted anchors, and an absent bundle stays silent) with red-first, a six-site mutation matrix and a byte-identical reading on the real tree; no TIMED file was touched."
+}

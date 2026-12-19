@@ -1,0 +1,10 @@
+{
+  "approved": {
+    "cycle": "035138",
+    "id": "async-engine-concurrency-lifecycle",
+    "note": "文档记录：真实 0.6B 上 AsyncLLMEngine 并发/abort/关停（批次组成决定贪心输出、request_id 预约与复用、取消语义、关停后 generate 拒绝而 abort 静默）"
+  },
+  "filed": 7,
+  "record": "no_gate",
+  "refuted": 6
+}

@@ -1,0 +1,35 @@
+{
+  "schema_version": 1,
+  "run_id": "143001",
+  "created_at": "2026-11-30T14:35:08+0800",
+  "branch": "bench-dev-improved-143001-agent1",
+  "proposal_id": "samp-142",
+  "agent": "",
+  "tl_approval": "",
+  "tl_signoff": "",
+  "decision": "rejected",
+  "reason": "",
+  "notes": "no gate: every perf lane structurally closed (attention 1.0278 door #1; scheduling 1.0081 door #11; linear 1.0074 null; memory 1.0167 with the ENTIRE per-step KV movement deleted = 18.16 ms of 128.2 ms -> index 1.052 < 1.06). One perf variable per round cannot clear the 1.03 index bar, so per the escape clause the round records the reason instead of burning gate time. Accepted change is gate-inert: samp-142 (SamplingParams normalises top_k=0 to -1 and the message names 0; min_tokens declared on CompletionRequest and ChatCompletionRequest and forwarded by _build_sampling_params) plus the meth-143 docs errata supplement (13 items: cost 105.26%=1/0.95, no gate auto-retry, inconclusive is a human label, norm vs median + --no-consistency, rounds=4 tolerates 2, CLOSED_DOORS #5 arithmetic upper bound 1.2616 vs measured 1.1963, top_k/min_tokens entry rewritten as fixed, corr-141 rewritten as landed). The gate never constructs the API server and model_runner.py:297 forces top_k=-1 for greedy, so perf is provably unchanged. Tests 371 -> 375 (4 new); bite reverting only the three source files keeps 3 failures. Deferred with plan: rel-143 dashboard ancestry guard + runbook section 7, sched-143 corrected admission predicate, lin-143 loader shard accounting, attn-140/143 gather rider, corr-143 shaped-500 catch-all handler.",
+  "perf_index": null,
+  "candidate": null,
+  "baseline": null,
+  "metrics": null,
+  "accuracy": {
+    "passed": null,
+    "exact": null,
+    "total": null,
+    "token_agreement": null
+  },
+  "failure_reasons": [],
+  "gates": {
+    "G0_scope": false,
+    "G1_tests": true,
+    "G2_accuracy": false,
+    "G3_performance": false,
+    "G4_reproducibility": null,
+    "G5_review": false,
+    "G6_merge": false
+  },
+  "main_touched": false,
+  "gate_duration_s": null
+}

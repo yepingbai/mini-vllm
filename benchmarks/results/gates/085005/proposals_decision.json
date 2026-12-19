@@ -1,0 +1,50 @@
+{
+  "schema_version": 1,
+  "cycle": "085005",
+  "agent": "agent1",
+  "tl_approval": "APPROVED:085005-y1",
+  "approved": {
+    "id": "085005-y1",
+    "approval": "APPROVED:085005-y1",
+    "why": "One variable, no timed path, no predicate change: it fixes the moment the list is written rather than the arm that reads it, and its effect is measurable next round (085005's A317 must be absent). The other seven are filed with measurements: y2/y3 carry the A183 laundering channel and the page-scoping route out of it (119 unbacked decimals without the string channel, 116 of them frozen history), y4 records that a cycle-branch sha is unreachable from prerelease, y5 is the mechanism version of y1 (append-only ledger blocks it), y6 keeps the A119 ratchet priced, and y7/y8 are the two large immutable historical classes (A57 123, A56 69) that must not be silenced.",
+    "landed": {
+      "commit": "a443e6ae94dbac0215740b42b3577e46620b02e1",
+      "files": [
+        "docs/RELEASE_STANDARD.md",
+        "docs/CYCLE_RUNBOOK.md"
+      ]
+    }
+  },
+  "rejected": [
+    {
+      "id": "085005-y2",
+      "why": "filed, not this round: one variable (y1); see the lane file for the measured basis."
+    },
+    {
+      "id": "085005-y3",
+      "why": "filed, not this round: one variable (y1); see the lane file for the measured basis."
+    },
+    {
+      "id": "085005-y4",
+      "why": "filed, not this round: one variable (y1); see the lane file for the measured basis."
+    },
+    {
+      "id": "085005-y5",
+      "why": "filed, not this round: one variable (y1); see the lane file for the measured basis."
+    },
+    {
+      "id": "085005-y6",
+      "why": "filed, not this round: one variable (y1); see the lane file for the measured basis."
+    },
+    {
+      "id": "085005-y7",
+      "why": "filed, not this round: one variable (y1); see the lane file for the measured basis."
+    },
+    {
+      "id": "085005-y8",
+      "why": "filed, not this round: one variable (y1); see the lane file for the measured basis."
+    }
+  ],
+  "one_variable": "What a record declares as `changed_files`: the round's whole shipped path set (code files, `gates/<run_id>/` artifacts, `benchmarks/ledger/<run_id>.json`, the new runbook section), instead of only the code paths it edited.",
+  "note": "Read-only lanes; only the approved lane edited a file. No timed-path byte moved."
+}

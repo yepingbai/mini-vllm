@@ -1,0 +1,51 @@
+{
+ "accuracy": {
+  "exact": null,
+  "git_commit": null,
+  "golden_sha256": null,
+  "invalid_token_ids": null,
+  "mode": null,
+  "model_sha256": null,
+  "passed": null,
+  "token_agreement": null,
+  "total": null
+ },
+ "agent": "agent1",
+ "baseline": null,
+ "branch": "bench-dev-improved-195210-agent1",
+ "candidate": null,
+ "config": null,
+ "created_at": "2026-12-07T19:52:10+0800",
+ "decision": "rejected",
+ "failure_reasons": [],
+ "gate_artifact": "benchmarks/results/gates/195210/no_gate.json",
+ "gate_duration_s": null,
+ "gates": {
+  "G0_scope": true,
+  "G1_tests": true,
+  "G2_accuracy": false,
+  "G3_performance": false,
+  "G4_reproducibility": null,
+  "G5_review": true,
+  "G6_merge": false
+ },
+ "kind": "no_gate",
+ "main_touched": false,
+ "metrics": null,
+ "model": {
+  "path": null,
+  "sha256": null
+ },
+ "notes": "prelease_publish.py prints 'cycles 832 · accepted 11 · measured 781 · 累计 2.837×' but docs/ never mentioned the chain (grep -c cumulative docs/*.md = 0), so the number reads like an end-to-end speedup vs main. It is not: benchmarks/make_dashboard.py:56-65 defines CHAIN_LABEL/CHAIN_NOTE and :255-260 multiplies each accepted row's perf_index, rejected rows carry the previous value unchanged -- 832 rows yield only 11 distinct cumulative values and the chain is monotone. The one endpoint A/B in the repo is gates/204001 endpoint_ab: bc0da9d8 -> b5cb80b, median 2.0111, bias-corrected 2.0031, 95% CI 1.903-2.107, accuracy 12/12, i.e. the true end-to-end gain is 2.01x and the chain overstates it by ~5%. That caveat ships in the vNNN manifest (version_snapshot.py:414) and the dashboard KPI and is pinned by 5 tests in tests/test_chain_label.py, but the publish summary line prints the bare number. The same value reappears as the manifest 'cumulative', the dashboard summary.cumulative and check_release_state's 'cumulative' output, and check_release_state.py:211/:231-235 compare all three, so the number is gated even though its meaning is undocumented. §7.4 records the definition, the 11/832 accounting, the endpoint truth and the do-not-edit warning on CHAIN_NOTE. Nothing measured: release-engineering record, perf_index stays 1.0.",
+ "perf_index": 1.0,
+ "proposal_id": "cumulative-chain-meaning",
+ "provenance": null,
+ "reason": "accepted release-engineering record, no perf variable: prelease_publish.py prints 'cycles 832 · accepted 11 · measured 781 · 累计 2.837×' but docs/ never mentioned the chain (grep -c cumulative docs/*.md = 0), so the number reads like an end-to-end speedup vs main. It is not: benchmarks/make_dashboard.py:56-65 defines CHAIN_LABEL/CHAIN_NOTE and :255-260 multiplies each accepted row's perf_index, rejected rows carry the previous value unchanged -- 832 rows yield only 11 distinct cumulative values and the chain is monotone. The one endpoint A/B in the repo is gates/204001 endpoint_ab: bc0da9d8 -> b5cb80b, median 2.0111, bias-corrected 2.0031, 95% CI 1.903-2.107, accuracy 12/12, i.e. the true end-to-end gain is 2.01x and the chain overstates it by ~5%. That caveat ships in the vNNN manifest (version_snapshot.py:414) and the dashboard KPI and is pinned by 5 tests in tests/test_chain_label.py, but the publish summary line prints the bare number. The same value reappears as the manifest 'cumulative', the dashboard summary.cumulative and check_release_state's 'cumulative' output, and check_release_state.py:211/:231-235 compare all three, so the number is gated even though its meaning is undocumented. §7.4 records the definition, the 11/832 accounting, the endpoint truth and the do-not-edit warning on CHAIN_NOTE. Nothing measured: release-engineering record, perf_index stays 1.0.",
+ "rounds": null,
+ "run_id": "195210",
+ "schema_version": 1,
+ "tl_approval": "APPROVED:warn-census",
+ "tl_approved": true,
+ "tl_proposal_id": "cumulative-chain-meaning",
+ "tl_signoff": "SIGNED:cumulative-chain-meaning"
+}

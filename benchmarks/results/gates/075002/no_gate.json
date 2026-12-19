@@ -1,0 +1,124 @@
+{
+ "cycle": "075002",
+ "kind": "no_gate",
+ "branch": "bench-dev-improved-075002-agent1",
+ "base_sha": "7f3999d",
+ "base_sha_note": "Verified at start: refs/heads/prerelease == refs/remotes/origin/prerelease == 7f3999de7b5aca7a0d02a337c38cff55f6982f1a, so the base_ref_refusal() gate landed in 074006 admitted this cycle (it is the first thing cmd_start runs, before acquire()).",
+ "approved_proposal": "075002-verification-figs-single-writer",
+ "decision": "rejected",
+ "passed": false,
+ "perf_index": 1.0,
+ "b8_tok_s": 79.2357,
+ "b8_basis": "unchanged; accepted v008 level = benchmarks/ledger/172002.json metrics.decode_b8.candidate.primary_tok_s 79.23574815981877 tok/s. No timing was measured this cycle, so the level is carried, not re-derived.",
+ "one_variable": "Whether benchmarks/results/figs/perf_{trend,abs}.svg have exactly ONE writer. make_trend.py and make_dashboard.py both rendered those two paths with different geometry (make_trend: light 620x360 trend chart; make_dashboard: dark 880x340 dashboard chart), so whichever ran second silently overwrote the other, and scripts/prelease_publish.py --check certified the resulting bytes as fresh without ever rendering them. The patch makes make_trend.py the sole writer (empty the figs branch of make_dashboard.py, anchor PERF_TREND/FIG_DIR/FIG_FILES at import, add --out-dir) and turns --check into a byte comparison of PERF_TREND.md plus both figs against a fresh render into a temp dir, with no threshold and no tolerance. No other variable: no dashboard HTML, no gate, no ledger schema, no timed path.",
+ "changed_files": [
+  "benchmarks/make_dashboard.py",
+  "benchmarks/make_trend.py",
+  "benchmarks/results/figs/perf_abs.svg",
+  "benchmarks/results/figs/perf_trend.svg",
+  "scripts/prelease_publish.py",
+  "tests/test_prelease_trend_check.py",
+  "benchmarks/results/gates/075002/no_gate.json",
+  "benchmarks/results/gates/075002/pytest.json",
+  "benchmarks/ledger/075002.json",
+  "benchmarks/results/dashboard.html",
+  "benchmarks/results/RESULTS.md"
+ ],
+ "timed_path_untouched": true,
+ "timed_path_proof": [
+  "git diff 7f3999d -- mini_vllm/ benchmarks/bench_gate.py benchmarks/check_accuracy.py benchmarks/golden/ is empty (0 lines): no engine source, no sampling/attention/gemm path, no gate harness, no accuracy harness and no golden data changed",
+  "the three edited production files are reporting scripts run by hand or by prelease_publish.py (make_dashboard.py, make_trend.py, prelease_publish.py); none is imported by mini_vllm/, by the server, or by the timed loop",
+  "benchmarks/bench_gate.py, benchmarks/check_accuracy.py, --reps/--rounds/--max-cv and the accuracy bar are untouched, so the gate definition is unchanged for later perf cycles",
+  "the gate (run_gate.py --rounds 4 --accuracy) was not invoked this cycle: no timing was burned, so perf_index is recorded 1.0 because nothing was measured, and b8_tok_s is the carried accepted level 79.23574815981877",
+  "the two committed SVG payloads ARE rewritten (52492 -> 7208 B for perf_trend.svg, 22679 -> 9673 B for perf_abs.svg) but they are derived documentation figures read only by RESULTS.md embeds, never by the engine or the gate; they are regenerated deterministically from the ledger by one renderer"
+ ],
+ "reason": "This was the only candidate whose defect fires on the NORMAL path of every cycle with no hand-broken input, and the only one whose wrong bytes are already published before anyone could notice. Two renderers owned one path: make_trend.py wrote the light trend chart (620x360) and make_dashboard.py wrote a dark dashboard variant (880x340) to the same two filenames, so the committed figure depended on which script ran last, and prelease_publish.py --check then declared the tree up to date without ever rendering the trend. I re-ran the decisive repro myself on both trees. Unpatched (/tmp/tl-vf-un, pristine 7f3999d): after `printf 'x' > benchmarks/results/figs/perf_trend.svg`, `python scripts/prelease_publish.py --check` exited 0 and listed the file only as a generic `changed` M entry -- a 1-byte figure passed the release gate. Patched (/tmp/tl-vf2 = 7f3999d + patch): the same command exits 1 with `stale: benchmarks/results/figs/perf_trend.svg (committed 1 B, renderer produces 7208 B)`, and on the intact patched tree it exits 0. The pin is a byte comparison, so there is nothing to tune. I also measured idempotence directly in the patched tree: sha256 of perf_trend.svg (07b1e3a0c5f4a3bf...), perf_abs.svg (4df64cb5f481271f...) and PERF_TREND.md (09022cde8336c389...) are IDENTICAL before and after running make_trend.py followed by make_dashboard.py, so the second renderer no longer touches the figures and a publish no longer flips the committed bytes between two variants. Damage profile: undetected (rc 0), already published inside an immutable version bundle, and repeated by every later cycle -- which is why it outranked the other seven.",
+ "defect_provenance": [
+  "benchmarks/make_dashboard.py:1073-1077 (7f3999d): `if figs:` wrote (FIGS/'perf_trend.svg') and (FIGS/'perf_abs.svg') via _standalone(perf_figure(...)) / _standalone(absolute_figure(...)) -- a second writer of the same two paths, with different geometry from make_trend.py",
+  "benchmarks/make_trend.py:110-135 (7f3999d): writes the same two paths at height=360 with the light trend palette; module-level RESULTS/FIGS constants made it impossible to render into a temp dir",
+  "scripts/prelease_publish.py:432-433 (7f3999d): the --check path deliberately skipped make_trend, so --check never produced the bytes it was certifying",
+  "scripts/prelease_publish.py:197 (7f3999d): --check rendered the dashboard with --no-figs, hiding the disagreement between the two renderers",
+  "scripts/prelease_publish.py:261-263 (7f3999d): stale_derived_paths() did not include PERF_TREND.md or figs/*.svg at all, so a corrupted figure could not be named as stale even in principle"
+ ],
+ "correctness_evidence": {
+  "bite": "Deterministic and end-to-end at the CLI. Two trees differing only in whether the patch is applied. Unpatched: `printf 'x' > figs/perf_trend.svg` then `prelease_publish.py --check` exits 0 (the file appears only in the generic `changed:` list, never in a stale finding). Patched: the same command exits 1 and prints `stale: benchmarks/results/figs/perf_trend.svg (committed 1 B, renderer produces 7208 B)`. Patched on the intact tree: rc 0. No threshold, no size tolerance, no allowlist.",
+  "before_after": "before: the committed figure is whichever renderer ran last, --check certifies bytes it never rendered, and a publish silently swaps the trend chart for the dashboard variant (and back on the next run). after: exactly one writer, --check renders PERF_TREND.md + both figs into a temp dir and byte-compares them against the committed files, naming the stale path and both sizes when they differ.",
+  "no_false_positive": "The positive control is part of the same module (test_an_intact_tree_reports_the_trend_outputs_up_to_date): on the intact patched tree `prelease_publish.py --check` exits 0 and the module is 2 passed. Back-to-back `make_trend.py` + `make_dashboard.py` on the patched tree leave all three files byte-identical (same sha256 before and after), so the checker does not oscillate.",
+  "negative_control": "Same test module run against pristine 7f3999d with only the test file copied in: 2 errors (AttributeError -- the contract names the patch introduces do not exist unpatched), i.e. the module cannot pass on an unpatched tree and is not vacuous. The independent behavioural control is the CLI repro above: rc 0 unpatched vs rc 1 patched on a 1-byte figure.",
+  "suite": "python -m pytest -q -> 828 passed, 1 warning in 22.39s (baseline 826 at 7f3999d, delta +2 = exactly the new test module)"
+ },
+ "test_suite": {
+  "command": "python -m pytest tests/ -q -p no:cacheprovider",
+  "result": "828 passed, 1 warning in 22.39s",
+  "passed": 828,
+  "failed": 0,
+  "errors": 0,
+  "skipped": 0,
+  "baseline": 826,
+  "delta": 2
+ },
+ "proposals": [
+  {
+   "id": "075002-verification-figs-single-writer",
+   "lane": "verification",
+   "verdict": "approved",
+   "gist": "make_trend.py becomes the sole writer of figs/perf_{trend,abs}.svg (make_dashboard's figs branch emptied, paths anchored at import, --out-dir added) and prelease_publish.py --check byte-compares PERF_TREND.md + both figs against a fresh temp render. Decisive CLI A/B re-run by me: unpatched rc 0 on a 1-byte fig; patched rc 1 `stale: ... (committed 1 B, renderer produces 7208 B)`; intact patched tree rc 0. Idempotent: sha256 of all three outputs identical before/after make_trend + make_dashboard. 2 errors unpatched, 2 passed patched, suite 826 -> 828."
+  },
+  {
+   "id": "075002-decode-sampling-degenerate-row",
+   "lane": "decode-sampling",
+   "verdict": "rejected",
+   "gist": "Degenerate (all-NaN) probability row falls back to a uniform draw instead of raising and bricking the step; I reproduced the KV 64->63->62 leak and the next legal greedy generate dying with KeyError: 1 at llm_engine.py:179, and the healthy-path digest 9de05a80...53ed stays byte-identical. 12 failed unpatched, 15 passed patched, suite 826 -> 841. Falls short on reachability only: the trigger is an injected NaN row, not a normal path. Named fallback."
+  },
+  {
+   "id": "075002-prefill-sched-lock-lease",
+   "lane": "prefill-sched",
+   "verdict": "rejected",
+   "gist": "lock_age_s() (:58-62) ages the lock by the DIRECTORY mtime, so one os.utime(LOCK, now-3600) makes acquire() (:168-187) rename and rmtree a live owner.json. 5 failed / 1 passed unpatched, 6/6 patched, suite 826 -> 832. Needs a deliberate backdated mtime, and the natural fix is a TTL threshold while cmd_heartbeat() (:352-377) still has zero call sites."
+  },
+  {
+   "id": "075002-gemm-linear-conformance",
+   "lane": "gemm-linear",
+   "verdict": "rejected",
+   "gist": "Loader REFUSES a tensor that copy_ would broadcast or lossily cast; dtype rule narrowed to lossless widening (bf16/fp16 -> fp32 allowed, fp32 -> bf16 refused, which the old rule got exactly backwards for the shipped all-bf16 checkpoint). 6 failed / 3 passed unpatched, 9/9 patched, accuracy exact 12/12. Needs a hand-broken or mismatched checkpoint to bite."
+  },
+  {
+   "id": "075002-attn-kv-block-table-coverage",
+   "lane": "attn-kv",
+   "verdict": "rejected",
+   "gist": "Block table validated against the context it must address at the prepare boundary, reader backstops behind it: _cache_view([0,1], 16) returned (16,2,3) instead of raising. sha256 d54ad722, byte-identical to the 074006 carry, so already adjudicated and deferred; 4 failed / 3 passed unpatched, 7/7 patched, suite 833."
+  },
+  {
+   "id": "075002-memory-capacity-kvbound",
+   "lane": "memory-capacity",
+   "verdict": "rejected",
+   "gist": "Config refuses an explicit positive num_kvcache_blocks whose KV bytes exceed available memory (real geometry 54687500 GiB promised vs ~46 GiB available). 3 failed / 1 passed unpatched, 4 passed patched, suite 826 -> 830. Guards a hand-typed number against a host-dependent quantity, so its pass condition is environment-sensitive."
+  },
+  {
+   "id": "075002-api-server-stream-empty-prompt-400",
+   "lane": "api-server",
+   "verdict": "rejected",
+   "gist": "Zero-token streaming prompt returns 400 JSON before SSE instead of 200 + engine_error + [DONE], matching the non-streaming path. md5-identical to the 074006 carry. 5 of 13 failed unpatched (assert 200 == 400), 838 passed patched plus the known pre-existing async flake. Protocol nicety on a non-timed path."
+  },
+  {
+   "id": "075002-runtime-threads-positive-count-args",
+   "lane": "runtime-threads",
+   "verdict": "rejected",
+   "gist": "argparse positive_int on 5 flags (--max-num-batched-tokens, --kvcache-block-size, --tensor-parallel-size, --max-tokens, --reps) so a zero/negative count exits 2 instead of silently measuring nothing. 13 failed / 1 passed unpatched, 14/14 patched, suite 840. Loud, recoverable, self-announcing at the moment of use."
+  }
+ ],
+ "deferred_findings": [
+  "decode-sampling: sampler degenerate-row uniform fallback is the strongest remaining candidate (KV leak + KeyError: 1 brick, healthy path bit-identical) but needs an injected NaN row; ready patch /tmp/ds-075002/nan-logits-uniform-fallback.patch, 12 failed unpatched / 15 passed patched.",
+  "prefill-sched: the cycle-lock TTL is still stealable via a backdated lock-directory mtime (one os.utime evicts a live lock) and cmd_heartbeat() still has no call sites; ready patch /tmp/pfs-075002/cycle-lock-lease-clock.patch, 5 failed / 1 passed unpatched, 6/6 patched.",
+  "gemm-linear: the loader copy_'s a broadcast or lossily cast tensor with no shape/dtype comparison; ready patch /tmp/gl-075002/conformance.patch, 6 failed / 3 passed unpatched, 9/9 patched, accuracy 12/12. Land the REFUSE half alone.",
+  "memory-capacity: explicit num_kvcache_blocks upper bound, ready patch /tmp/mc-075002/kvcache-upper-bound.patch; keep the zero-byte margin and the monkeypatched available-memory helper so it cannot flap with host RAM.",
+  "api-server: streaming zero-token 200 + engine_error + [DONE] vs non-streaming 400; ready patch /tmp/as-075002/stream-empty-prompt-400.patch; prompt=[] must keep its existing 'prompt must not be empty' message.",
+  "runtime-threads: argparse positive ints, ready patch /tmp/rt-075002/runtime-threads-positive-int-args.patch; --max-num-batched-tokens must be fixed in argparse because config.py clamps rather than rejects it.",
+  "attn-kv: block-table coverage at the prepare boundary, ready patch /tmp/ak-075002/kv-block-table-coverage.patch; two existing fixtures encode the over-read and must be corrected with it.",
+  "verification (still open, was the 074006 default): the four hardcoded 'measured' recommendation sentences in benchmarks/make_report.py (~840/849/856/866) still apply cleanly (/tmp/qv-062055/verification-062055.patch, 2 files +253/-12, RESULTS.md and figs byte-identical) and are dormant only because the committed RESULTS.md happens to match.",
+  "attn-kv/tests-only: 11 derived write sites are still non-atomic (/tmp/qa-062055/attn-kv-062055.patch).",
+  "residual: a damaged versions/index.json is still only caught indirectly via live.html and is written with a plain write_text after the bundles land.",
+  "residual: pre-existing async test flake (test_async_engine timeout / duplicate-live-request-id) under concurrent load; my sequential runs are 828 passed / 0 failed on both the pristine and the patched tree."
+ ],
+ "main_touched": false
+}

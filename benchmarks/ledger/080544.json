@@ -1,0 +1,49 @@
+{
+  "schema_version": 1,
+  "run_id": "080544",
+  "created_at": "2026-12-19T08:15:36+0800",
+  "branch": "bench-dev-improved-080544-agent1",
+  "proposal_id": "c7docs",
+  "agent": "agent1",
+  "tl_approval": "APPROVED:c7docs",
+  "tl_signoff": "",
+  "decision": "rejected",
+  "reason": "DOCS-ONLY ROUND, NO GATE SPENT. TL approved exactly one proposal (c7docs): correct the sixteen defects its fact-check found in runbook section 7.527 (written last cycle) and record the one rule that section broke, plus append section 7.528 documenting the thirteen in-place replacements and the three claims withdrawn for want of a reproducing artifact. No engine, gate, benchmark, or test code changed; perf_index is pinned to exactly 1.0 because A243 forbids any other value on a no_gate row whose timed path is untouched.",
+  "notes": "Lanes: 8 dispatched, 8 submitted (6 before the TL decision, 2 after: c4api filed a ChatMessage.text() totality defect and c3samp closed negative; both are carried to the next cycle's decision rather than retro-approved). c1state (175 fuzz scenarios) and c2kv (325 scenarios) both negative. c6perf re-derived the closed perf space from committed anchors and returned new_mechanism: null; largest unattributed decode bucket is 6.20 ms/step of stride/alloc glue whose total deletion is only b8-index 1.0223. Gate not spent: the approved change is documentation only. pytest 74 passed. c8red red-teamed the no-gate landing shape and confirmed timed_path_untouched holds (no file under mini_vllm/, benchmarks/bench_gate.py, scripts/run_gate.py, benchmarks/golden changed).",
+  "kind": "no_gate",
+  "config": null,
+  "provenance": null,
+  "rounds": null,
+  "model": {
+    "path": null,
+    "sha256": null
+  },
+  "gate_artifact": "benchmarks/results/gates/080544/no_gate.json",
+  "perf_index": 1.0,
+  "candidate": null,
+  "baseline": null,
+  "metrics": null,
+  "accuracy": {
+    "passed": null,
+    "exact": null,
+    "total": null,
+    "token_agreement": null,
+    "mode": null,
+    "git_commit": null,
+    "model_sha256": null,
+    "golden_sha256": null,
+    "invalid_token_ids": null
+  },
+  "failure_reasons": [],
+  "gates": {
+    "G0_scope": true,
+    "G1_tests": true,
+    "G2_accuracy": false,
+    "G3_performance": false,
+    "G4_reproducibility": null,
+    "G5_review": false,
+    "G6_merge": false
+  },
+  "main_touched": false,
+  "gate_duration_s": null
+}

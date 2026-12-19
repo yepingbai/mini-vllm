@@ -1,0 +1,44 @@
+{
+  "cycle": "191001",
+  "kind": "no_gate",
+  "reason": "docs-only: 12 stale line-number citations across 5 governance documents are repointed at the lines they actually describe. No source file under mini_vllm/, tests/, scripts/ or benchmarks/ was touched, so both the timed path and the golden path are untouched and perf_index is 1.0000 by construction",
+  "approved_proposal": "docs-191001",
+  "changed_files": [
+    "docs/CLOSED_DOORS.md",
+    "docs/OPTIMIZATION_CHARTER.md",
+    "docs/RELEASE_STANDARD.md",
+    "docs/SCHEDULED_CYCLE_PROMPT.md",
+    "docs/TEAM_PROTOCOL.md"
+  ],
+  "timed_path_untouched": true,
+  "timed_path_proof": {
+    "gate_harness_references": [
+      "no .py file is in changed_files; git diff --stat lists only the 5 docs",
+      "scripts/run_gate.py never imports mini_vllm and is not modified",
+      "benchmarks/bench_gate.py and benchmarks/check_accuracy.py are not modified",
+      "tests/test_gate_registry.py reads docs/CLOSED_DOORS.md as text and only substring-checks 'GATE_REGISTRY' and 'G4-E1' (:265-267); no test parses a doc line number",
+      "the only reference to CLOSED_DOORS.md from code is the string in scripts/gate_registry.py:15 (docstring)"
+    ],
+    "hot_path_files_changed": []
+  },
+  "bite_proof": {
+    "uniqueness": "every old_string was asserted to occur exactly once before substitution (12/12 occ=1); no edit was applied blind",
+    "target_verification": "each new line number was read out of the current tree before the edit: run_gate.py:74/85/181-183/213-219/235/243-248/454/501-511/528-529, scheduler.py:152 (min_tokens guard), model_runner.py:527 (top_ks), README.md:26/195/246 (min_tokens), SCHEDULED_CYCLE_PROMPT.md:109-119",
+    "regression_check": "468 passed; no test asserts on a doc line number, so the suite cannot catch a wrong citation -- the citation was verified by reading the cited line, which is why each target is listed above with its content"
+  },
+  "test_suite": {
+    "result": "468 passed",
+    "duration_s": 13.99
+  },
+  "perf_index": 1.0,
+  "decision": "rejected",
+  "generated_at": "2026-11-30T19:16:00",
+  "accuracy": {
+    "passed": true,
+    "exact": 12,
+    "total": 12,
+    "token_agreement": 1.0
+  },
+  "accuracy_note": "benchmarks/check_accuracy.py run on this tree as a formality (12/12 exact): a docs-only change cannot move it, but the ledger's G2_accuracy should not be null",
+  "passed": false
+}

@@ -1,0 +1,172 @@
+{
+ "cycle": "062016",
+ "headline": "b1 每步 55.9 ms 里只有 39 ms 是权重读取（linear 28.2 + head 10.8），其余 16.9 ms 是 attention/rmsnorm/rope/silu 与每算子调度开销——占了 30%，这是过去所有“孤立微基准”都没算进去的部分。",
+ "b1_phase_map": {
+  "step_ms": 55.9,
+  "forward_ms": 55.87,
+  "parts_ms": {
+   "linear_small": 28.15,
+   "head": 10.76,
+   "attention": 5.39,
+   "rmsnorm": 4.87,
+   "rope": 2.51,
+   "silu_mul": 0.71
+  },
+  "unaccounted_ms": 3.48,
+  "calls_per_step": {
+   "rmsnorm": 113.0,
+   "linear_small": 112.0,
+   "rope": 28.0,
+   "attention": 28.0,
+   "silu_mul": 28.0,
+   "head": 1.0
+  },
+  "share_pct": {
+   "linear_small": 50.4,
+   "head": 19.2,
+   "attention": 9.6,
+   "rmsnorm": 8.7,
+   "rope": 4.5,
+   "silu_mul": 1.3
+  },
+  "reading": "linear_small + head = 38.9 ms 是 2.38 GB fp32 权重按 ~61 GB/s 读完的物理成本；attention 5.4 / rmsnorm 4.9 / rope 2.5 / silu 0.7 / 未计入 3.5 合计 16.9 ms 全是小算子（113 次 norm + 28 次 attention + 28 次 rope）。"
+ },
+ "why_microbenchmarks_never_landed": "孤立的 bmm/panel 微基准只测权重读取那一段（而且权重常常热在 L3 里），这份相位图解释了 061001 的 head 面板 2.9 ms 孤立收益只兑现 0.9 ms：head 只占 10.8 ms，且它的收益会被后面的 attention/norm 排队吸收。",
+ "b8_panel_sweep": {
+  "result": "M=8 时小权重 panel16 微弱最优（gate_up 0.507->0.475、qkv 0.340->0.324、down 0.230->0.229、o_proj 0.167->0.166），28 层合计约省 1.4 ms/步 ≈ 1.3%，低于门槛；head 在 M=8 是 panel2 16.59 / panel4 16.73 / panel8 28.15，即 055007 的“panel4 最优”结论成立，panel2 与之打平。",
+  "verdict": "面板数路线彻底到顶（b8 ≤1.3%，b1 已由 061001 实测 +1.6%），关闭。",
+  "data": {
+   "gate_up": {
+    "shape": [
+     6144,
+     1024
+    ],
+    "plain": 1.304,
+    "panel2": {
+     "ms": 0.522,
+     "equal": true
+    },
+    "panel4": {
+     "ms": 0.543,
+     "equal": true
+    },
+    "panel8": {
+     "ms": 0.507,
+     "equal": true
+    },
+    "panel16": {
+     "ms": 0.475,
+     "equal": true
+    },
+    "best": "panel16",
+    "gbps": 423.8
+   },
+   "qkv": {
+    "shape": [
+     4096,
+     1024
+    ],
+    "plain": 0.638,
+    "panel2": {
+     "ms": 0.357,
+     "equal": true
+    },
+    "panel4": {
+     "ms": 0.355,
+     "equal": true
+    },
+    "panel8": {
+     "ms": 0.34,
+     "equal": true
+    },
+    "panel16": {
+     "ms": 0.324,
+     "equal": true
+    },
+    "best": "panel16",
+    "gbps": 414.3
+   },
+   "down": {
+    "shape": [
+     1024,
+     3072
+    ],
+    "plain": 0.375,
+    "panel2": {
+     "ms": 0.27,
+     "equal": true
+    },
+    "panel4": {
+     "ms": 0.245,
+     "equal": true
+    },
+    "panel8": {
+     "ms": 0.23,
+     "equal": true
+    },
+    "panel16": {
+     "ms": 0.229,
+     "equal": true
+    },
+    "best": "panel16",
+    "gbps": 439.6
+   },
+   "o_proj": {
+    "shape": [
+     1024,
+     2048
+    ],
+    "plain": 0.257,
+    "panel2": {
+     "ms": 0.191,
+     "equal": true
+    },
+    "panel4": {
+     "ms": 0.178,
+     "equal": true
+    },
+    "panel8": {
+     "ms": 0.167,
+     "equal": true
+    },
+    "panel16": {
+     "ms": 0.166,
+     "equal": true
+    },
+    "best": "panel16",
+    "gbps": 404.3
+   },
+   "head": {
+    "shape": [
+     151936,
+     1024
+    ],
+    "plain": 47.572,
+    "panel2": {
+     "ms": 16.59,
+     "equal": true
+    },
+    "panel4": {
+     "ms": 16.728,
+     "equal": true
+    },
+    "panel8": {
+     "ms": 28.148,
+     "equal": true
+    },
+    "panel16": {
+     "ms": 26.556,
+     "equal": true
+    },
+    "best": "panel2",
+    "gbps": 300.1
+   }
+  }
+ },
+ "next_variable": {
+  "name": "b1 decode 小算子开销（attention 5.4 + rmsnorm 4.9 + rope 2.5 = 12.8 ms，占步长 23%）",
+  "why": "这是唯一还有量级空间的一块：把它们减半就能让 b1 步长从 55.9 降到 ~49.5（比值 1.13），单独就够 perf_index≈1.04，而面板/线程/采样尾这些路线都已被证伪。",
+  "first_probe": "逐项量 in-situ：attention 每调用 192 µs（1 序列、KV 128，理论上 ~30 µs）、rmsnorm 每调用 43 µs（孤立 23 µs，其中 ~20 µs 是算子调度地板）、rope 每调用 90 µs。先把 attention 的 192 µs 拆开（cache_view / mask / softmax / 写回），再决定动哪个。"
+ },
+ "round_status": "只读诊断轮：给出 b1 的完整相位图、关闭面板数路线、把下一变量锁定到小算子开销。无候选代码、未跑门禁、未合并。"
+}

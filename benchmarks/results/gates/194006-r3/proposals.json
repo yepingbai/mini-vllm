@@ -1,0 +1,66 @@
+[
+ {
+  "agent": "agent1",
+  "claim": "成功路径的请求契约可与失败面分开盘点：46 个字段、未知字段全放行、finish_reason 三值与 usage 口径互不一致",
+  "id": "protocol-contract-finish-reason-usage",
+  "measured": "protocol.py 103 行 6 类 46 字段，_LENIENT 挂在 5 类上；8 个 OpenAI 参数静默接受且 choices 与基线相等；14 行 finish_reason 矩阵（length 先于 stop、stop token 留在 token_ids 但被剥出 text、字符串 stop 留尾空格、自然 eos 在第 54 个 token）；usage 含被剥掉的 stop token；abort 后 totals 归零且 running 仍为 1、64 个块只剩 63 个空闲",
+  "variable": "docs/CYCLE_RUNBOOK.md §7.147",
+  "verdict": "approved"
+ },
+ {
+  "agent": "agent2",
+  "claim": "未知字段应该一律 400 而不是静默忽略",
+  "id": "protocol-contract-finish-reason-usage-w2",
+  "measured": "实测 8 个字段全部 200 且输出与基线逐字节相同，属于设计取舍而非缺陷，未做客户端兼容性验证",
+  "variable": "none",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "agent3",
+  "claim": "finish_reason 的 length 与 stop 应互斥可判定，不应由判定顺序决定",
+  "id": "protocol-contract-finish-reason-usage-w3",
+  "measured": "已定位 scheduler.py:174-184 的判定顺序，并把「最后一个 token 恰为 stop token」这一行实测成 length",
+  "variable": "none",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "agent4",
+  "claim": "usage.completion_tokens 应等于 text 的 token 数",
+  "id": "protocol-contract-finish-reason-usage-w4",
+  "measured": "实测触发 stop 时 usage 为 3 而 text 只有 2 个 token，差在留在 token_ids 里的 stop token",
+  "variable": "none",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "agent5",
+  "claim": "abort 只是把请求摘掉，不该影响块的归属与累计计数",
+  "id": "protocol-contract-finish-reason-usage-w5",
+  "measured": "实测 abort 后 prompt_tokens 与 generation_tokens 均为 0、running 仍为 1、空闲块 63 个（总 64）",
+  "variable": "none",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "agent6",
+  "claim": "离线 generate 的返回里应带 usage 以便对账",
+  "id": "protocol-contract-finish-reason-usage-w6",
+  "measured": "实测返回字典只有 finish_reason、prompt_token_ids、text、token_ids 四个键，没有 usage",
+  "variable": "none",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "agent7",
+  "claim": "chat 的 prompt_tokens 应等于原文 token 数",
+  "id": "protocol-contract-finish-reason-usage-w7",
+  "measured": "实测正文 2 个 token，套模板后 usage.prompt_tokens 为 6",
+  "variable": "none",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "agent8",
+  "claim": "流式响应应无条件给出 usage 帧",
+  "id": "protocol-contract-finish-reason-usage-w8",
+  "measured": "实测只有 stream_options.include_usage 为真时才多一帧空 choices 的 usage",
+  "variable": "none",
+  "verdict": "refuted: folded into the approved w1 lane"
+ }
+]

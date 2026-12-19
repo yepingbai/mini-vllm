@@ -1,0 +1,66 @@
+[
+ {
+  "agent": "agent1",
+  "claim": "The reason column of benchmarks/results/PERF_TREND.md is the archive's only narrative column, and its longest rows belong to cycles that measured nothing.",
+  "id": "perf-trend-note-census",
+  "measured": "929 rows, 10 columns, zero mis-shaped rows under the A308 cell splitter while 16 rows break a naive pipe split; reason length median 282 chars, max 2767 at line 142 (run 014602), 92 rows over 1000; 87 of those 92 carry perf_index 1.000 and 5 carry a dash; 791 of 929 rows state 1.000.",
+  "variable": "perf-trend-note-census",
+  "verdict": "approved"
+ },
+ {
+  "agent": "agent2",
+  "claim": "Whether the markdown-table arm validates this page.",
+  "id": "perf-trend-note-census-w2",
+  "measured": "A308 (scripts/check_evidence.py:18360) walks every markdown file but _A308_SKIP at :18298 excludes the results directory, so PERF_TREND.md is never shape-checked.",
+  "variable": "perf-trend-note-census-w2",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "agent3",
+  "claim": "Whether the reason prose is machine-consumed.",
+  "id": "perf-trend-note-census-w3",
+  "measured": "No script parses that column; prelease_publish.py re-renders the row from the ledger note and the page is rebuilt whole each cycle (932 commits).",
+  "variable": "perf-trend-note-census-w3",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "agent4",
+  "claim": "Whether the decision column sums to the row count.",
+  "id": "perf-trend-note-census-w4",
+  "measured": "rejected 892 + timeout 17 + accepted 11 + inconclusive 9 = 929 rows.",
+  "variable": "perf-trend-note-census-w4",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "agent5",
+  "claim": "How often the prose names harness machinery.",
+  "id": "perf-trend-note-census-w5",
+  "measured": "101 reasons mention run_gate and 68 carry a backticked path, so the column is informative yet unconstrained by any schema.",
+  "variable": "perf-trend-note-census-w5",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "agent6",
+  "claim": "Whether the perf_index column carries measurement information.",
+  "id": "perf-trend-note-census-w6",
+  "measured": "66 distinct values, but 791 rows read 1.000 and 51 read a dash, so 842 of 929 rows carry no measured index.",
+  "variable": "perf-trend-note-census-w6",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "agent7",
+  "claim": "Whether the rendered rows can be reproduced from the ledger.",
+  "id": "perf-trend-note-census-w7",
+  "measured": "Not attempted beyond the count: the page is rebuilt from ledger notes and I did not diff the two sources row by row.",
+  "variable": "perf-trend-note-census-w7",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "agent8",
+  "claim": "Whether a perf variable exists for this cycle.",
+  "id": "perf-trend-note-census-w8",
+  "measured": "Every perf lane stays closed, so this is a release-safety record at perf_index 1.0 with no gate spent.",
+  "variable": "perf-trend-note-census-w8",
+  "verdict": "refuted: folded into the approved w1 lane"
+ }
+]

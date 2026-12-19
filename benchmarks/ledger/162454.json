@@ -1,0 +1,49 @@
+{
+  "accuracy": {
+    "exact": null,
+    "git_commit": null,
+    "golden_sha256": null,
+    "invalid_token_ids": null,
+    "mode": null,
+    "model_sha256": null,
+    "passed": null,
+    "token_agreement": null,
+    "total": null
+  },
+  "agent": "agent1",
+  "baseline": null,
+  "branch": "bench-dev-improved-162454-agent1",
+  "candidate": null,
+  "config": null,
+  "created_at": "2026-12-06T16:27:00+0800",
+  "decision": "rejected",
+  "failure_reasons": [],
+  "gate_artifact": "benchmarks/results/gates/162454/no_gate.json",
+  "gate_duration_s": null,
+  "gates": {
+    "G0_scope": true,
+    "G1_tests": true,
+    "G2_accuracy": false,
+    "G3_performance": false,
+    "G4_reproducibility": null,
+    "G5_review": false,
+    "G6_merge": false
+  },
+  "kind": "no_gate",
+  "main_touched": false,
+  "metrics": null,
+  "model": {
+    "path": null,
+    "sha256": null
+  },
+  "notes": "release-safety arm (A313): a row asserts a branch name that no checker resolved against refs/heads, so a merged-and-deleted or renamed branch left the row pointing at nothing while its decision and counts stayed intact. The arm reads 736 rows, names 723 cycle branches, and warns on the 1 missing one (011820/bench-dev-improved-011820-lead, append-only row, reported not rewritten). Suite 4475 -> 4489 (+14). Warning count 384 -> 385, all advisory.",
+  "perf_index": 1.0,
+  "proposal_id": "162454-ledger-branch-present",
+  "provenance": null,
+  "reason": "release-safety arm: a ledger row's branch field is the only pointer a reader has to the commits behind a decision, and nothing re-read the name against the repository; the new arm resolves all 723 cycle branches the 736 rows name and reports the 1 the tree no longer holds (row 011820 -> bench-dev-improved-011820-lead) as an advisory instead of editing an append-only row; no timed path is touched, perf_index pinned to 1.0",
+  "rounds": null,
+  "run_id": "162454",
+  "schema_version": 1,
+  "tl_approval": "APPROVED:162454-ledger-branch-present",
+  "tl_signoff": "agent1 (TL)"
+}

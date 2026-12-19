@@ -1,0 +1,49 @@
+{
+ "schema_version": 1,
+ "run_id": "020039",
+ "created_at": "2026-12-12T02:29:04+0800",
+ "branch": "bench-dev-improved-020039-agent1",
+ "proposal_id": "020039-lane8-record-ledger-comparison-read-guard",
+ "agent": "agent1",
+ "tl_approval": "APPROVED:020039-lane8-record-ledger-comparison-read-guard",
+ "tl_signoff": "SIGNED:020039",
+ "decision": "rejected",
+ "reason": "correctness record: no perf lane is open（16 条性能车道全部关闭）；本轮唯一变量是台账写入器读 comparison 的入口守卫——它把坏 comparison 的 16 行 traceback （路径 0 次出现）与 list/null 顶层的 `AttributeError` 换成一行带绝对路径的 SystemExit，不构建任何可跑门禁的性能变量",
+ "notes": "8/8 车道落盘（lane1 02:03:51 / lane2 02:05:19 / lane3 02:03:37 / lane4 02:05:00 / lane5 02:07:39 / lane6 02:09:16 / lane7 02:03:39 / lane8 02:04:25，全部早于裁决 02:09:34 与 B1 提交 02:09:46；无迟到登记）；全量套件 4669 passed, 1 warning in 1118.64s (0:18:38)（B1 202e82e6，跑时不传 --timeout、env -u MINI_VLLM_PREFILL_THREADS）。本轮唯一变量：`record_ledger.py` 的 comparison 读入口——`main()` 原来的 `comparison = json.loads(Path(args.comparison).read_text())` 换成 `load_comparison(args.comparison)`，helper 用 `try/except (OSError, ValueError)` + `isinstance(payload, dict)` 两支都以一行带绝对路径的 `SystemExit` 收场。这是写入器里最后一个没有 `try` 的 parse（同文件另两处 :297/:434 本来就在 guard 里）。改前实测（HEAD 副本 + 同一 CLI 命令形状）：截断 JSON → exit 1 / stderr 16 行 / 路径出现 0 次，末行只有 `JSONDecodeError: Unterminated string …`；顶层 list → 10 行、路径 0 次，末行 `AttributeError: 'list' object has no attribute 'get'`，异常落在三帧之外的 `accuracy_identity_mismatches:216`；缺文件 → 13 行、路径 1 次。改后同一组输入各为 1 行，都含绝对路径（list/null 还含类型名）。GREEN 12 passed（0.42s）；同族 56 passed（1.70s）；`scripts/` 不在 `timed_path_files`，run_gate.py / bench_gate.py / mini_vllm/** 都不 import 它，所以 timed_path_untouched 写 True，不起门禁的许可来自「没有构建任何性能变量」。§7.333 追加后读文档的 6 个测试文件重跑见 gates/020039/pytest.json:doc_reading_tests。",
+ "kind": "no_gate",
+ "config": null,
+ "provenance": null,
+ "rounds": 0,
+ "model": {
+  "path": null,
+  "sha256": null
+ },
+ "gate_artifact": "benchmarks/results/gates/020039/no_gate.json",
+ "perf_index": 1.0,
+ "candidate": null,
+ "baseline": null,
+ "metrics": null,
+ "accuracy": {
+  "passed": null,
+  "exact": null,
+  "total": null,
+  "token_agreement": null,
+  "mode": null,
+  "git_commit": null,
+  "model_sha256": null,
+  "golden_sha256": null,
+  "invalid_token_ids": null
+ },
+ "failure_reasons": [],
+ "gates": {
+  "G0_scope": true,
+  "G1_tests": true,
+  "G2_accuracy": false,
+  "G3_performance": false,
+  "G4_reproducibility": null,
+  "G5_review": false,
+  "G6_merge": false
+ },
+ "main_touched": false,
+ "gate_duration_s": null
+}

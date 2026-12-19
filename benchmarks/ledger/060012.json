@@ -1,0 +1,47 @@
+{
+  "schema_version": 1,
+  "run_id": "060012",
+  "created_at": "2026-11-30T06:08:29+0800",
+  "branch": "bench-dev-improved-060012-agent1",
+  "proposal_id": "none",
+  "agent": "agent1",
+  "tl_approval": "",
+  "tl_signoff": "REJECTED:no_approved_proposal",
+  "decision": "rejected",
+  "reason": "no_approved_proposal: gemm p16 ~+4% B8 (perf_index ~1.013) and runtime store-slot hoist is a re-run of 034009 (1.007); all other directions measured <2% or abstained - no change can clear 1.03 without burning a gate on a sub-threshold edit",
+  "notes": "8 proposals collected; 4 abstain + 1 timeout + 3 measured proposals rejected by TL. No gate run. .orchestrator/tl/060012.json has the full adjudication.",
+  "perf_index": null,
+  "candidate": {
+    "repo": "/data/home/lucasbai/code/mini-vllm",
+    "sha": "c0ab9bbe556b54398b0b58d6c8440d96de65f9fd",
+    "branch": "bench-dev-improved-060012-agent1",
+    "dirty": false
+  },
+  "baseline": {
+    "ref": "prerelease",
+    "sha": "c0ab9bbe556b54398b0b58d6c8440d96de65f9fd",
+    "worktree": null
+  },
+  "metrics": {},
+  "accuracy": {
+    "passed": false,
+    "exact": null,
+    "total": null,
+    "token_agreement": null
+  },
+  "failure_reasons": [
+    "no_approved_proposal",
+    "gate_not_run"
+  ],
+  "gates": {
+    "G0_scope": false,
+    "G1_tests": null,
+    "G2_accuracy": false,
+    "G3_performance": false,
+    "G4_reproducibility": true,
+    "G5_review": false,
+    "G6_merge": false
+  },
+  "main_touched": false,
+  "gate_duration_s": 0
+}

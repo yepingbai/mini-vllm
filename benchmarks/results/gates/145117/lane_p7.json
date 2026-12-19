@@ -1,0 +1,37 @@
+{
+ "id": "145117-g7",
+ "lane": "attention-hoist-and-launch",
+ "kind": "no_admissible",
+ "hypothesis": "Decode attention is launch/layout-bound, so hoisting the GQA reshape and per-layer mask construction out of the 28-layer loop, or fusing the 28 per-layer SDPA calls, could recover a bit-exact share of its 7.977-8.06 ms.",
+ "single_variable": null,
+ "files": [
+  "mini_vllm/layers/attention.py"
+ ],
+ "expected_effect": null,
+ "risk": "Code reading only: the lane produced no timing, and its 293.6 MB batch-8 KV figure is an arithmetic derivation, not a measurement, so nothing here can be used to price a change.",
+ "test_plan": "Measure the shipped per-layer forward against a hoisted-tensor and a fused-SDPA variant at B=8/L=160, 28 layers, 16 q / 8 kv heads / head_dim 128, fp32, 8 threads, interleaved min-of-pairs.",
+ "measurements": {
+  "status": "NOT MEASURED - the harness aborted before any timing",
+  "kv_bytes_b8_derived": 293601280,
+  "kv_bytes_b1_recorded": 36923536,
+  "recorded_attn_gb_per_s": 4.62,
+  "recorded_attn_ms": [
+   7.977,
+   8.06
+  ]
+ },
+ "bound": "No bound can be priced from this lane: the microbench never produced a number. What the code reading establishes is narrower and still useful - on this torch (2.15.0+cpu) GQA is handled by enable_gqa=True at attention.py:169, so there is no repeat_interleave (attention.py:177 is the torch<2.5 fallback only) and no per-layer GQA reshape to hoist; the per-layer arange/lt mask at attention.py:360 only fires when context_lens is ragged, which the gate's uniform-length batch is not; and the batch-8 decode body at attention.py:409-443 is two cache index_copy_ pairs plus .view, then a 4-D gather, reshape, two transposes, two unsqueezes and a squeeze - shape work, not arithmetic. What is unmeasured is whether that shape work costs anything at all.",
+ "verdict": "no_admissible",
+ "note": "The lane aborted on a SyntaxError in its own scratch script ('name B is used prior to global declaration') before the first timing pass, so zero numbers exist and none are invented here. It nonetheless removes two candidate constructions from the round's search space by code reading: there is no per-layer GQA reshape on this torch, and the per-layer mask does not fire for the gate's uniform batch. The recorded 4.62 GB/s is a batch-1 figure and cannot be re-derived from a batch-8 measurement - the derived batch-8 KV traffic is 293,601,280 B per step, 8x the recorded 36,923,536 B - so the delete-everything counterfactual for this segment remains unmeasured at batch 8 and the g6 census figure (1.0855 at batch 1) is the only one in the archive.",
+ "evidence": [
+  "mini_vllm/layers/attention.py:165-181",
+  "mini_vllm/layers/attention.py:294-362",
+  "mini_vllm/layers/attention.py:409-443",
+  "mini_vllm/engine/model_runner.py:641-670",
+  "mini_vllm/config.py:127-138"
+ ],
+ "schema_version": 1,
+ "cycle": "145117",
+ "agent": "agent1",
+ "read_only": true
+}

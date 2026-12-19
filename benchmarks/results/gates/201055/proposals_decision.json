@@ -1,0 +1,27 @@
+{
+ "approved": {
+  "cycle": "201055",
+  "id": "incremental-detokenizer-stream-equals-whole",
+  "note": "release-safety 记录：增量去分词与流式增量等价性实测"
+ },
+ "filed": [
+  "incremental-detokenizer-stream-equals-whole",
+  "incremental-detokenizer-stream-equals-whole-w2",
+  "incremental-detokenizer-stream-equals-whole-w3",
+  "incremental-detokenizer-stream-equals-whole-w4",
+  "incremental-detokenizer-stream-equals-whole-w5",
+  "incremental-detokenizer-stream-equals-whole-w6",
+  "incremental-detokenizer-stream-equals-whole-w7",
+  "incremental-detokenizer-stream-equals-whole-w8"
+ ],
+ "record": "benchmarks/results/gates/201055/proposals.json",
+ "refuted": [
+  "incremental-detokenizer-stream-equals-whole-w2",
+  "incremental-detokenizer-stream-equals-whole-w3",
+  "incremental-detokenizer-stream-equals-whole-w4",
+  "incremental-detokenizer-stream-equals-whole-w5",
+  "incremental-detokenizer-stream-equals-whole-w6",
+  "incremental-detokenizer-stream-equals-whole-w7",
+  "incremental-detokenizer-stream-equals-whole-w8"
+ ]
+}

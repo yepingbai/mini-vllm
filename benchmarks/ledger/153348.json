@@ -1,0 +1,49 @@
+{
+  "schema_version": 1,
+  "run_id": "153348",
+  "created_at": "2026-12-01T15:48:40+0800",
+  "branch": "bench-dev-improved-153348-agent1",
+  "proposal_id": "api-server-153348",
+  "agent": "api-server",
+  "tl_approval": "APPROVED:api-server-153348",
+  "tl_signoff": "REJECTED",
+  "decision": "rejected",
+  "reason": "No perf claim; the one slot went to a live client-facing defect. The approved change is a single /v1/completions pre-flight branch that refuses a zero-token prompt before the status line, so stream=false (400 invalid_request_error) and stream=true (HTTP 200 + engine_error frame + [DONE]) stop disagreeing about the same request; it reuses the engine's own message text and error_response path so the bodies are byte-identical, and covers all zero-token spellings including a batch member. No gate: every candidate priced its variable at exactly 1.000 (pre-flight branch unreachable from the timed program, a clamp that never binds at the pinned block count, a dead predicate, test/validator files, two registry rows and a retirement memo), so a 4-round gate could only sample the 0.9694-1.0290 A/A null band.",
+  "notes": "Full suite 952 -> 958 (+6: 3 red on base, 3 green-on-base guards), green twice; red-before reproduced by the TL on the real tree. Timed path untouched.",
+  "kind": "no_gate",
+  "config": null,
+  "provenance": null,
+  "rounds": null,
+  "model": {
+    "path": null,
+    "sha256": null
+  },
+  "gate_artifact": "benchmarks/results/gates/153348/no_gate.json",
+  "perf_index": 1.0,
+  "candidate": null,
+  "baseline": null,
+  "metrics": null,
+  "accuracy": {
+    "passed": null,
+    "exact": null,
+    "total": null,
+    "token_agreement": null,
+    "mode": null,
+    "git_commit": null,
+    "model_sha256": null,
+    "golden_sha256": null,
+    "invalid_token_ids": null
+  },
+  "failure_reasons": [],
+  "gates": {
+    "G0_scope": true,
+    "G1_tests": true,
+    "G2_accuracy": false,
+    "G3_performance": false,
+    "G4_reproducibility": null,
+    "G5_review": false,
+    "G6_merge": false
+  },
+  "main_touched": false,
+  "gate_duration_s": null
+}

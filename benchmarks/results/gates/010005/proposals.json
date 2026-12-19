@@ -1,0 +1,66 @@
+[
+ {
+  "agent": "agent1",
+  "claim": "11 个版本快照的 run_id/perf_index/created_at/candidate_sha 四层 11/11 对得上，但 gates/<run_id>/ 只有 4 个还有目录，正好是通过门禁的那 4 期",
+  "id": "version-snapshot-gate-chain",
+  "measured": "index 11 条×9 键；四层 11/11 相同；gates 4/11；4/4 comparison.perf_index 逐位相同；24/24 case 侧 primary 相同",
+  "variable": "docs/CYCLE_RUNBOOK.md §7.179",
+  "verdict": "approved"
+ },
+ {
+  "agent": "agent2",
+  "claim": "预填 case 的 ttft 与速率是两把尺子，prefill_512 上 1000/primary 与 ttft_p50 对不上",
+  "id": "version-snapshot-gate-chain-w2",
+  "measured": "22 侧 21 侧不相等，相对差 1e-6–7.5e-05，v010 candidate 最大",
+  "variable": "prefill_512 两侧中位数不可互换",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "agent3",
+  "claim": "台账行键面把代际写进结构：6 个键只在 v008–v011 那 4 行",
+  "id": "version-snapshot-gate-chain-w3",
+  "measured": "并集 26，全勤 20，4-only 6（kind/config/provenance/rounds/model/gate_artifact）",
+  "variable": "台账行键面分层",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "agent4",
+  "claim": "gate_artifact 是唯一门禁指针，4/4 指向真文件；前 7 版没有这个字段",
+  "id": "version-snapshot-gate-chain-w4",
+  "measured": "4/4 存在；provenance.argv 与 gate_script_sha256 在 4 行",
+  "variable": "门禁指针字段代际差",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "agent5",
+  "claim": "行内 branch 指针 10/11 还在，v001 写的是 prerelease 本身，v002 的 lead 分支已不在",
+  "id": "version-snapshot-gate-chain-w5",
+  "measured": "show-ref 10/11；v001=prerelease；v002 refs 缺失",
+  "variable": "branch 指针可解析率",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "agent6",
+  "claim": "断链后证据仍在 metrics 内联，但样本数从 6 涨到 8",
+  "id": "version-snapshot-gate-chain-w6",
+  "measured": "v001 6 侧各 6 样本；其余 30 侧各 8 样本",
+  "variable": "逐轮样本留存厚度",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "agent7",
+  "claim": "decode 两 case 的行内 ratio 与两侧 primary 之比逐位相同，只有 prefill 有双算法",
+  "id": "version-snapshot-gate-chain-w7",
+  "measured": "22/22 逐位相同；prefill 用 ttft 算（run_gate.py:453）",
+  "variable": "比值可复算性按 case 分",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "agent8",
+  "claim": "11 个版本跨 74.7 小时、cycle 到 316，而台账已 1008 行",
+  "id": "version-snapshot-gate-chain-w8",
+  "measured": "created_at 2026-11-30T00:55:53→2026-12-03T03:37:06；cycles 1..316；11/1008",
+  "variable": "版本密度",
+  "verdict": "refuted: folded into the approved w1 lane"
+ }
+]

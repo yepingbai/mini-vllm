@@ -1,0 +1,14 @@
+{
+ "passed": 1042,
+ "failed": 0,
+ "errors": 0,
+ "skipped": 0,
+ "baseline": 1041,
+ "summary": "1042 passed, 1 warning in 38.69s",
+ "raw": "1042 passed, 1 warning in 38.69s",
+ "command": "python3 -m pytest tests -q",
+ "new_tests": [
+  "tests/test_check_evidence_ledger.py::test_a_dangling_symlink_envelope_is_damage_not_an_absence"
+ ],
+ "note": "baseline 1041 is a172adc's green suite; +1 new A11 dangling-symlink case gives 1042. The new case was run red first: it failed at `assert ce._a11_envelope(str(repo)) is ce.A11_MALFORMED` because the shipped code returned None -- the fail-open itself, in-repo. The one warning is the pre-existing StarletteDeprecationWarning from fastapi.testclient."
+}

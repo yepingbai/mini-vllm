@@ -1,0 +1,75 @@
+{
+ "schema_version": 1,
+ "cycle": "041554",
+ "agent": "agent1",
+ "branch": "bench-dev-improved-041554-agent1",
+ "base_sha": "4817986dceaaba1b157bed4ac36b1a8009b7b9c2",
+ "lane_count": 8,
+ "filed": [
+  {
+   "id": "041554-p1",
+   "lane": "scheduling / batching / step assembly",
+   "file": "benchmarks/results/gates/041554/lane_p1.json",
+   "perf_index_max": 1.004,
+   "below_bar": true,
+   "single_variable": "Reuse persistent per-step staging buffers in ModelRunner.run/prepare_decode (plus prepare_block_tables repad and plan_kv_mirror bookkeeping), eliminating the per-step python-side rebuild of the decode step's input tensors, with the forward call and its tensor values unchanged."
+  },
+  {
+   "id": "041554-p2",
+   "lane": "attention_kv_cache",
+   "file": "benchmarks/results/gates/041554/lane_p2.json",
+   "perf_index_max": 1.0175,
+   "below_bar": true,
+   "single_variable": "In _naive_prefill, hand SDPA contiguous [1,H,L,D] operands instead of the transposed strided views: q_i.transpose(0,1).unsqueeze(0).contiguous(), k_i.transpose(0,1).unsqueeze(0).contiguous(), v_i.transpose(0,1).unsqueeze(0).contiguous() at attention.py:248-250 (bit-exact: contiguity changes only memory layout, never the values or the reduction order of the kernel; verified numerically identical by the 3.7% 'fold' cross-check, and the existing tests/test_attention_scale_forwarding.py + accuracy golden pin the outputs)."
+  },
+  {
+   "id": "041554-p3",
+   "lane": "Linear / GEMM / prefill fusion (mini_vllm/layers/linear.py, model forward)",
+   "file": "benchmarks/results/gates/041554/lane_p3.json",
+   "perf_index_max": 0.0,
+   "below_bar": true,
+   "single_variable": "In _linear's panel branch (mini_vllm/layers/linear.py:116-120), replace `out = torch.bmm(x.expand(n,-1,-1), weight_panels); out = out.transpose(0,1).reshape(rows, out_features)` with a copy-free write: allocate `out = torch.empty(rows, out_features)` and call `torch.bmm(..., out=out.view(rows, n_panels, panels).transpose(0,1))` (variant B), or `torch.mm(x, weight_panels[c], out=out[:, c*panels:(c+1)*panels])` per panel (variant C). No other line, dtype, thread count or weight layout changes."
+  },
+  {
+   "id": "041554-p4",
+   "lane": "memory/residency/allocator (model_runner.py, block_manager.py, KV mirror rows)",
+   "file": "benchmarks/results/gates/041554/lane_p4.json",
+   "perf_index_max": 1.005,
+   "below_bar": true,
+   "single_variable": "One change in mini_vllm/engine/model_runner.py allocate_kv_cache only: after `self.kv_cache = torch.empty(...)` and the per-module view assignment, add a one-shot pre-fault of the whole pool (e.g. `self.kv_cache.zero_()` under torch.inference_mode right there, once, at init). Nothing else moves: same dtype, same dtype bytes, same num_kvcache_blocks, same block_size, same mirror plan (rows stays 8), same scheduler, no flag, no env var, no change to the paged read/write path. It is deliberately a *residency* variable, not a traffic variable, so it cannot hide an algorithmic change."
+  },
+  {
+   "id": "041554-p5",
+   "lane": "tokenizer / sampling / decode tail (mini_vllm/layers/sampler.py and callers)",
+   "file": "benchmarks/results/gates/041554/lane_p5.json",
+   "perf_index_max": 1.002675,
+   "below_bar": true,
+   "single_variable": "None is worth landing for perf. One correctness variable exists: a single sync-free insertion between the ban index_put (:164) and the greedy predicate (:165) -- logits = torch.nan_to_num(logits, nan=float('-inf'), posinf=float('inf'), neginf=float('-inf')) -- which reassigns logits, so both the all-greedy :167 argmax and the mixed-batch :228 argmax are fixed without touching either call site. It is an exact identity for every finite logit (bit-identical gate / existing tests) and costs one elementwise pass (measured 30-70 us on 4.86 MB)."
+  },
+  {
+   "id": "041554-p6",
+   "lane": "benchmark methodology / gate integrity / audit tooling (scripts/check_evidence.py)",
+   "file": "benchmarks/results/gates/041554/lane_p6.json",
+   "perf_index_max": 1.0,
+   "below_bar": false,
+   "single_variable": "the decode-failure guard of the audit's strict-UTF-8 page readers: an unreadable page must be a named ERROR finding and the arm must continue, never an exception that aborts the run (one shared page reader replacing the ad-hoc `except OSError` guards at A184:17140 and A183:17068; no other behavior changes)"
+  },
+  {
+   "id": "041554-p7",
+   "lane": "correctness / KV mirror bookkeeping",
+   "file": "benchmarks/results/gates/041554/lane_p7.json",
+   "perf_index_max": 1.0,
+   "below_bar": false,
+   "single_variable": "Atomicity of the plan_kv_mirror commit: make every failure return leave all four mirror bookkeeping fields exactly as they were on entry (single deferred commit of _mirror_row_of, _mirror_row_seq, _mirror_filled, _mirror_last_use, plus _mirror_step), instead of mutating them per-iteration. Mechanism = shadow copies + one assignment at :476-:477."
+  },
+  {
+   "id": "041554-p8",
+   "lane": "release engineering / docs truth",
+   "file": "benchmarks/results/gates/041554/lane_p8.json",
+   "perf_index_max": 1.0,
+   "below_bar": false,
+   "single_variable": "The documented suite size in README.md only: two integers in one table cell and two in one prose sentence (5219 -> 5238 tests; 502 -> 506 test_*.py files; 5,219 -> 5,238 cases). No test file is added or removed, no dependency changes, no 个测试/个用例 suffix is touched, and no other line of README.md moves."
+  }
+ ],
+ "note": "Eight read-only lanes filed their own files. Every throughput lane priced under the 1.092727 single-case product bar, so the TL approved the one correctness lane (p7) and no gate was burned."
+}

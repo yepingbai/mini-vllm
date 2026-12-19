@@ -1,0 +1,27 @@
+{
+ "approved": {
+  "cycle": "163002-r3",
+  "id": "proposal-text-survival",
+  "note": "w1 独批：提案文本存活率 33/572，8 条一组/6 键一条/verdict 只有 2 种字符串。"
+ },
+ "filed": [
+  "proposal-text-survival",
+  "proposal-text-survival-w2",
+  "proposal-text-survival-w3",
+  "proposal-text-survival-w4",
+  "proposal-text-survival-w5",
+  "proposal-text-survival-w6",
+  "proposal-text-survival-w7",
+  "proposal-text-survival-w8"
+ ],
+ "record": "benchmarks/results/gates/163002-r3/proposals.json",
+ "refuted": [
+  "proposal-text-survival-w2",
+  "proposal-text-survival-w3",
+  "proposal-text-survival-w4",
+  "proposal-text-survival-w5",
+  "proposal-text-survival-w6",
+  "proposal-text-survival-w7",
+  "proposal-text-survival-w8"
+ ]
+}

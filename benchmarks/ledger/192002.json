@@ -1,0 +1,49 @@
+{
+  "schema_version": 1,
+  "run_id": "192002",
+  "created_at": "2026-12-05T19:24:47+0800",
+  "branch": "bench-dev-improved-192002-agent1",
+  "proposal_id": "192002-manifest-snapshot-order",
+  "agent": "agent1",
+  "tl_approval": "APPROVED:192002-manifest-snapshot-order",
+  "tl_signoff": "agent1 (TL)",
+  "decision": "rejected",
+  "reason": "no frozen version bundle may claim it was snapshotted before the version it freezes. prelease_publish.py writes two stamps into every benchmarks/results/versions/vNNN/manifest.json -- created_at when the record is minted and snapshot_at when the bundle is copied beside it -- and A13 re-reads the copied scalars and case triples against the artifact while the bundle arms re-read the projection, but snapshot_at was named nowhere in check_evidence.py, so a release whose evidence says its own history ran backwards stayed green. A235 reads 11 manifests: all 11 carry both stamps and all 11 are ordered; a manifest missing either stamp makes no claim and an unparseable stamp is counted apart. No threshold, no golden byte and no measurement path changed.",
+  "notes": "release-safety arm: no timed path touched, no gate run, perf_index pinned to 1.0; v011 decode_b8 78.76 tok/s stands as the latest measured perf number",
+  "kind": "no_gate",
+  "config": null,
+  "provenance": null,
+  "rounds": null,
+  "model": {
+    "path": null,
+    "sha256": null
+  },
+  "gate_artifact": "benchmarks/results/gates/192002/no_gate.json",
+  "perf_index": 1.0,
+  "candidate": null,
+  "baseline": null,
+  "metrics": null,
+  "accuracy": {
+    "passed": null,
+    "exact": null,
+    "total": null,
+    "token_agreement": null,
+    "mode": null,
+    "git_commit": null,
+    "model_sha256": null,
+    "golden_sha256": null,
+    "invalid_token_ids": null
+  },
+  "failure_reasons": [],
+  "gates": {
+    "G0_scope": true,
+    "G1_tests": true,
+    "G2_accuracy": false,
+    "G3_performance": false,
+    "G4_reproducibility": null,
+    "G5_review": false,
+    "G6_merge": false
+  },
+  "main_touched": false,
+  "gate_duration_s": null
+}

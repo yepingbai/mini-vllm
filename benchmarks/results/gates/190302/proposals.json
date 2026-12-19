@@ -1,0 +1,66 @@
+[
+  {
+    "agent": "agent1",
+    "claim": "mini_vllm/engine/block_manager.py（221 行）的前缀缓存账目十四条（只读探针：玩具 token + 手工 Sequence，block_size=4 与 1，直驱 can_allocate/allocate/hash_blocks/deallocate/_allocate_block/_needs_new_block；不加载权重、不起服务，27 个观测点）：（1）compute_hash 确定且链式：同块内容 0x73f859a04f669e6d，带前缀 0x0b4f08559fe144c1 不同，同一 [5,6,7,8] 配不同前缀 0x87884241753df3e ≠ 0xd6700da8ede9fbbb；（2）hash_blocks 登记整块：8 token/2 块 → 2 个条目（含刚填满的最后一块），6 token → 只 1 个条目（尾块未满不登记），cached=4 且本步只 1 token 时 start==end 不登记，第二块跨满后哈希接在第一块之后；（3）can_allocate 的循环是 range(num_blocks-1)：12 token 请求（前 8 token 相同）shared=2、只新分配 1 块、两块 ref_count=2；而完全相同 8 token 请求 shared=1、第二块另分配（table=[0,3]），尽管它已登记；（4）索引一个哈希一个所有者，后登记覆盖前者：两条相同 prompt 各自分配后 table=[0,1]/[2,3]，各自 hash_blocks 后条目 h0→2、h1→3；（5）deallocate 走 _handoff_hash 把条目交给活双生块：条目 2→0、1→1，entry_survives=True，被释放块保留自己的 hash 但不在 used_block_ids；再来一条相同请求 shared=1、table=[0,4]、block0 ref=2；（6）没有活双生块时条目留在被释放块上（owner/after 都是 0、live_holders=[]、不删除）；（7）真正删除只在回收路径：deallocate 后条目仍在，池子 4 块两条不同 8 token prompt 依次复用 2,3 与 1,0 后两个旧条目消失；回收非所有者的旧块（双生已移交）时活块条目保持不变；（8）关闭前缀缓存：两条相同 prompt 都 shared=0、块不同、索引 0 条目；池子 2 块请求 3 块 -1、池子 4 块请求 3 块 0；（9）block_size=1 时 append 一个 token：table 3→4、needs_new_block=True，而 len(seq)%1==1 恒 False；（10）can_append：池子 4 块 append 第 5 token → True（free 3）；池子 1 块 → False（free 0）；（11）账目：空 free 8/usage 0.0、两块在用 free 6/usage 0.25、全释放 free 8/usage 0.0 且 cached_tokens=0、table=[]、索引条目保留；Block.reset() → ref_count=1、hash=-1、token_ids=[]。（12）本轮未改代码，纯文档记录。",
+    "measured": true,
+    "variable": "engine/block_manager.py 的链式块哈希、hash_blocks 的整块登记区间、can_allocate 的共享折扣与最后一块规则、_handoff_hash/_retract_hash 的索引所有者生命周期（文档记录，无 perf 变量）",
+    "verdict": "approved",
+    "id": "block-manager-chained-hash-handoff-retract-ledger"
+  },
+  {
+    "agent": "w2",
+    "claim": "最后一块也参与共享能提高命中率",
+    "measured": false,
+    "variable": "最后一块规则",
+    "verdict": "refuted",
+    "id": "share-last-block-b1"
+  },
+  {
+    "agent": "w3",
+    "claim": "释放即删索引条目能保持索引干净",
+    "measured": false,
+    "variable": "条目生命周期",
+    "verdict": "refuted",
+    "id": "entry-delete-on-free-b2"
+  },
+  {
+    "agent": "w4",
+    "claim": "尾块也登记能让短 prompt 也命中",
+    "measured": false,
+    "variable": "登记粒度",
+    "verdict": "refuted",
+    "id": "hash-on-partial-block-b3"
+  },
+  {
+    "agent": "w5",
+    "claim": "can_append 用 len(seq) % block_size == 1 更直观",
+    "measured": false,
+    "variable": "块表增长判据",
+    "verdict": "refuted",
+    "id": "modulo-append-predicate-b4"
+  },
+  {
+    "agent": "w6",
+    "claim": "只要 token 相同就算命中并减免",
+    "measured": false,
+    "variable": "减免条件",
+    "verdict": "refuted",
+    "id": "owner-agnostic-discount-b5"
+  },
+  {
+    "agent": "k7",
+    "claim": "块哈希不必带前缀，能少一次链式计算",
+    "measured": false,
+    "variable": "哈希链",
+    "verdict": "refuted",
+    "id": "flat-hash-k6"
+  },
+  {
+    "agent": "k8",
+    "claim": "kv_cache_usage 应当算上索引里可复用的块",
+    "measured": false,
+    "variable": "使用率定义",
+    "verdict": "refuted",
+    "id": "usage-counts-index-k7"
+  }
+]

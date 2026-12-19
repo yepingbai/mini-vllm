@@ -1,0 +1,61 @@
+{
+  "schema_version": 1,
+  "kind": "no_gate",
+  "cycle": "230121",
+  "agent": "agent1",
+  "branch": "bench-dev-improved-230121-agent1",
+  "base_sha": "bb8169ca96fede817a318bda59eba33f59c099ae",
+  "decision": "rejected",
+  "passed": false,
+  "reason": "release-safety record: no perf lane is open",
+  "failure_reasons": [
+    "no_perf_variable: 本轮为 release-safety 文件记录，未构建可跑门禁的性能变量"
+  ],
+  "tl_approval": "APPROVED:async-shutdown-abort-finalize",
+  "tl_signoff": "SIGNED:230121",
+  "tl_approved": true,
+  "tl_proposal_id": "async-shutdown-abort-finalize",
+  "approved_proposal": "async-shutdown-abort-finalize",
+  "one_variable": "文档记录：shutdown 的 _abort_all('abort') 把在飞/排队请求收成正常 abort 终态（含空终态），holdback 冲刷、停止串裁剪不门控 abort、停止 id 裁剪在引擎路径不可达",
+  "proposals": 8,
+  "rounds": 0,
+  "perf_index": 1.0,
+  "b8_tok_s": 78.76,
+  "b8_basis": "reused last published B8 median (no gate run this round); measured 78.76 tok/s at cycle 025001",
+  "metrics": null,
+  "baseline": null,
+  "candidate": null,
+  "config": null,
+  "accuracy": {
+    "expected": 12,
+    "passed": null
+  },
+  "model": {
+    "path": null,
+    "sha256": null
+  },
+  "gate_duration_s": null,
+  "main_touched": false,
+  "timed_path_untouched": true,
+  "timed_path_proof": "benchmarks/results/gates/230121/timed_path_proof.json",
+  "changed_files": [
+    "docs/CYCLE_RUNBOOK.md",
+    "benchmarks/results/gates/230121/no_gate.json",
+    "benchmarks/results/gates/230121/proposals.json",
+    "benchmarks/results/gates/230121/proposals_decision.json",
+    "benchmarks/results/gates/230121/timed_path_proof.json",
+    "benchmarks/results/gates/230121/pytest.json",
+    "benchmarks/ledger/230121.json"
+  ],
+  "test_suite": {
+    "artifact": "benchmarks/results/gates/230121/pytest.json",
+    "failed": 0,
+    "passed": 4490,
+    "raw": "4490 passed, 1 warning in 1024.52s (0:17:04)",
+    "suite_size": 4490
+  },
+  "runbook_section": "§7.237",
+  "runbook_heading": "关停（shutdown()）不是错误：worker 的 finally 用 _abort_all('abort') 把在飞/排队请求逐条 _finish 成正常终态，只有还没开始迭代的 generate() 会在第一次 __anext__ 抛 RuntimeError",
+  "probe_dir": "/data/home/lucasbai/dsh_output/230121/shutdown",
+  "note": "release-safety record: no perf lane is open; runbook §7.237 added（shutdown/_abort_all 终态语义）。机制：shutdown（async_engine.py:258-275）置 _shutdown、塞控制消息、join(30) 后清控制队列；worker finally（:311-321）先 _fail_pending()——无 fatal 时第一行 return（:170-174）——再 _abort_all('abort')（:385-388），逐条 _finish(state,'abort')（:400-432）：有 seq 的走 detokenizer.finalize(completion, 'abort')，没有的给空结果。（1）mid_stream_k3：收 3 条 delta（2/6/11 字符）后关停 → 终态 abort、15 字符、4 token、usage 4/3、text==decode；关停前多到一条未 finalize delta（+4）。（2）queued_pair（max_num_seqs=1）：关停瞬间 running=1/waiting=1、kv 0.1562、free 54；A（running）37 条 delta → 136 字符 abort；B（waiting，prompt 4 token）第一条输出即 finished abort、text=''、ids=[]、usage 0/4、prompt_token_ids 4 个。（3）submit_then_shutdown：第一个 __anext__ 挂起时关停（inbound 1/active 1）→ 空 abort 终态、usage 0/3。（4）holdback_k2：24 字符串停止串（holdback 23），2 条 delta 全空 → 终态 11 字符（+11）。（5）finalize_trim（3 token [5,93,100]、min_tokens=8）：stop id 在 abort 保留 11 字符、stop 裁到 6；停止串 'w100' 在 abort 与 stop 都裁到 7 且 fbs True。（6）引擎路径不可达 id 分支：min_tokens 窗口内 model_runner.py:628-646 把 stop_token_ids/eos 从 logits 屏蔽，贪心序列由 w5 w93 w100 w96 变为 w5 w93 w97 w110 w93（第 3 个 token 100→97）。（7）关停后：空闲 shutdown 0.0205 s、第二次 0.0002 s 不抛、is_fatal False、thread_alive False、队列与 active 归零；generate() 调用不抛（生成器惰性，active=0），第一次 __anext__ 抛 RuntimeError('engine has been shut down')；已完成请求再关停不补发终态（post_shutdown_iteration=[]，totals.requests 仍 1）。探针落 /data/home/lucasbai/dsh_output/230121/shutdown/{shutdown_probe.py,shutdown_probe.json}；合成小模型（tests.tiny_model）词表极小，不产生性能数字。 全量套件在冻结的树（起跑前已提交并推送、跑动期间零写入）上一次通过：4490 passed, 1 warning in 1024.52s (0:17:04), EXIT=0。"
+}

@@ -1,0 +1,49 @@
+{
+  "schema_version": 1,
+  "run_id": "214003-r2",
+  "created_at": "2026-12-04T21:41:08+0800",
+  "branch": "bench-dev-improved-214003-r2-agent1",
+  "proposal_id": "214003-r2-doc-gate-ids",
+  "agent": "agent1",
+  "tl_approval": "APPROVED:214003-r2-doc-gate-ids",
+  "tl_signoff": "agent1 (TL)",
+  "decision": "rejected",
+  "reason": "whether every gate cycle a document under docs/ points a reader at still exists: the five analysis/proposal documents and the cycle docs cite gate directories by six-digit id (benchmarks/results/gates/<id>/, some with the -rN rerun suffix), and the arm resolves each id against the archive; A110 resolves the *.md names those documents cite and A111 the names in the decision documents, but a path that carries a cycle id is a different reference -- the directory is named by a run id, not a file, and nothing resolved one, so a digit typed wrong, or an id cited after its directory was folded into another run, leaves a reader at a path that was never there; 72 claims (115 occurrences), 72 resolving, 0 missing; 8 tests; no measurement. Nothing measured: no engine, gate, threshold or golden case changed; run_gate never started.",
+  "notes": "Post-publish archive is 516 rows. All 72 gate cycles the docs cite resolve; this row adds no measurement.",
+  "kind": "no_gate",
+  "config": null,
+  "provenance": null,
+  "rounds": null,
+  "model": {
+    "path": null,
+    "sha256": null
+  },
+  "gate_artifact": "benchmarks/results/gates/214003-r2/no_gate.json",
+  "perf_index": 1.0,
+  "candidate": null,
+  "baseline": null,
+  "metrics": null,
+  "accuracy": {
+    "passed": null,
+    "exact": null,
+    "total": null,
+    "token_agreement": null,
+    "mode": null,
+    "git_commit": null,
+    "model_sha256": null,
+    "golden_sha256": null,
+    "invalid_token_ids": null
+  },
+  "failure_reasons": [],
+  "gates": {
+    "G0_scope": true,
+    "G1_tests": null,
+    "G2_accuracy": false,
+    "G3_performance": false,
+    "G4_reproducibility": null,
+    "G5_review": false,
+    "G6_merge": false
+  },
+  "main_touched": false,
+  "gate_duration_s": null
+}

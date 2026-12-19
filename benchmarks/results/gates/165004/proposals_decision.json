@@ -1,0 +1,37 @@
+{
+  "approved": {
+    "id": "165004-archive",
+    "kind": "release-safety",
+    "landed": {
+      "commit": "7c70f7a",
+      "files": [
+        "scripts/prelease_publish.py",
+        "tests/test_prelease_proposal_binding.py"
+      ],
+      "placement": "after 0e and before step 1; prints and continues",
+      "predicate": "archive_proposal_mismatches(): proposal_approval_mismatch over every ledger stem",
+      "tests_added": 2
+    },
+    "single_variable": "does every publish report, rather than hide, an archived row whose cited approval its own decision file never recorded",
+    "tl_approval": "approved as the cycle's single construction; measuring the archive found exactly one such row (151003), so the report is stable enough to pin as an audit contract, and 93 prelease-driving tests stay green because the lines print only when a mismatch exists.",
+    "why": "164007-r2 bound the row being published and carried the sweep. The sweep found a real defect that has been in the archive since 151003: a row that cites profile-attribution while its decision file approved 151003-profile-attribution. The ledger is append-only and record_ledger refuses to overwrite, so nobody can repair it -- the most a tool can honestly do is say it out loud on every run."
+  },
+  "base_sha": "67d1d61",
+  "branch": "bench-dev-improved-165004-agent1",
+  "carried": {
+    "binding-belongs-in-check_evidence": "the sweep currently reports through publish; the durable home is a check_evidence id with a legacy/modern split, which needs a count contract over 395 rows and is carried rather than rushed.",
+    "full-candidate-sha": "the full candidate sha is not in the ledger at all (150001 candidate/baseline are null), so storing it needs a decision between git rev-parse at freeze time and the comparison record.",
+    "inflight-recordless-dir": "a dead gate that never wrote a record is still skipped at prelease_publish.py's step 0 and left to check_evidence A15/A0; reopening it needs a refusal whose remedy is not record_ledger.",
+    "record-ledger-blank-proposal": "scripts/record_ledger.py:321 defaults --proposal-id to \"\", the source of 46 blank rows; empty cites nothing, so neither 0e nor the sweep fires on them, and the sentinel decision is still owed."
+  },
+  "cycle": "165004",
+  "filed": [
+    "165004-archive"
+  ],
+  "filed_note": "One lane, a documented deviation from the eight-lane brief. The variable is the archive-wide version of 164007-r2's binding: whether a published row that cites an approval its decision file never recorded stays invisible. Performance lanes were not filed -- closed against the corrected decode model in 152040, every ceiling below the ~5% a draw must clear under the 77% CV refusal rate.",
+  "lane_count": 1,
+  "not_filed": [],
+  "rejected": {},
+  "run_id": "165004",
+  "tl_signoff": "agent1 (TL)"
+}

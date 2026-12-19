@@ -1,0 +1,66 @@
+[
+  {
+    "agent": "agent1",
+    "claim": "mini_vllm/engine/scheduler.py（214 行）的调度契约十二条（只读探针：手工 Sequence + SimpleNamespace 假配置，block_size=4、前缀缓存关闭、num_kvcache_blocks=8，直驱 schedule/postprocess/abort/_requeue_unaccounted/_finish_reason；不加载权重、不起服务，24 个观测点）：（1）准入：6 token prompt 一步走完（sched 0/6、RUNNING、2 块），postprocess 后 cached=6、tokens=7、completion=1；（2）只有队头能切块：队头 4 + 队尾 12 时本轮只出 4 token 的队头，队尾不动；单个 12 token prompt 分两步 8+4，第一步返回 (None, False) 且 status 仍 WAITING；（3）num_active 从 len(self.running) 起算：max_num_seqs=2 时 3 个请求只准入 2 个；已有 1 个常驻 running 时新请求仍准入（本轮到 2），第 3 个才被挡；（4）decode 一次 1 token，块表只在 (len(seq)-1)//block_size 跨块时增长：4 token 序列 2 块、长到 7 token 仍 2 块；（5）抢占是 LIFO：2 块池 + 两个 4 token 序列跑满后，第一次 decode 抢 running.pop() 的队尾（11 → WAITING、is_prefill=True、num_cached_tokens=0、块表清空、preemptions=1）；（6）连自己都抢不到时报错：prompt 需 3 块而池子 1 块 → RuntimeError \"KV cache is too small to run a single sequence: 1 total blocks x 4 tokens, sequence 12 needs 3 blocks (raise num_kvcache_blocks or lower max_model_len)\"；4 token 序列解码到第 5 token 无法 append 时同一句（needs 2 blocks）；（7）_requeue_unaccounted 只修「已记 num_scheduled_tokens 但没进 postprocess」的序列：RUNNING/2 块/free 6 → WAITING/is_prefill=True/0 块/free 8/preemptions 仍 0，再 schedule 一次重新 prefill 整段 6 token；（8）_finish_reason 顺序 length → min_tokens → stop id → eos：max_tokens=3 满 3 token 为 \"length\"（即使该 token 是 stop id），满 2 token 为 \"stop\"；min_tokens=5 未满足时 None、满 5 才 \"stop\"；stop id 命中 \"stop\"、eos \"stop\"、ignore_eos 时 None、普通 token None；（9）长度上限 min(max_tokens, max_model_len - num_prompt_tokens)：max_model_len=6、prompt 4、completion 2 为 \"length\"、1 为 None；（10）postprocess 结束步立刻释放块（free 7 → 8）、status FINISHED、移出 running、is_finished() 为 True；（11）abort 对 running/waiting/已结束都安全（重复 abort 不抛），status FINISHED、reason \"abort\"、块表清空；全 abort 后 stats() = waiting 0/running 0/blocks 8/free 8/usage 0.0/preemptions 0；（12）本轮未改代码，纯文档记录。",
+    "measured": true,
+    "variable": "engine/scheduler.py 的 prefill 准入三重约束（batch token 预算 / max_num_seqs 的 num_active / can_allocate）、队头独占切块、LIFO 抢占与 KV 池不足报错、_requeue_unaccounted 的丢步回退、长度优先的 _finish_reason（文档记录，无 perf 变量）",
+    "verdict": "approved",
+    "id": "scheduler-head-split-num-active-lifo-preempt-requeue-ledger"
+  },
+  {
+    "agent": "w2",
+    "claim": "num_active 只数本轮 scheduled_seqs 就够了",
+    "measured": false,
+    "variable": "num_active 起算点",
+    "verdict": "refuted",
+    "id": "num-active-scheduled-only-b1"
+  },
+  {
+    "agent": "w3",
+    "claim": "允许任意等待序列切块能提高填充率",
+    "measured": false,
+    "variable": "切块权限",
+    "verdict": "refuted",
+    "id": "any-queue-split-b2"
+  },
+  {
+    "agent": "w4",
+    "claim": "抢占改成 FIFO 能更公平",
+    "measured": false,
+    "variable": "抢占顺序",
+    "verdict": "refuted",
+    "id": "preempt-fifo-b3"
+  },
+  {
+    "agent": "w5",
+    "claim": "_requeue_unaccounted 应当计入 num_preemptions",
+    "measured": false,
+    "variable": "计数器语义",
+    "verdict": "refuted",
+    "id": "requeue-count-preempt-b4"
+  },
+  {
+    "agent": "w6",
+    "claim": "can_append 用 len(seq) % block_size == 1 更直观",
+    "measured": false,
+    "variable": "块表增长判据",
+    "verdict": "refuted",
+    "id": "append-mod-block-b5"
+  },
+  {
+    "agent": "k7",
+    "claim": "_finish_reason 应当先看 stop id 再看长度",
+    "measured": false,
+    "variable": "结束原因优先级",
+    "verdict": "refuted",
+    "id": "finish-stop-first-k6"
+  },
+  {
+    "agent": "k8",
+    "claim": "丢步的序列可以直接丢弃、不必回退",
+    "measured": false,
+    "variable": "丢步处理",
+    "verdict": "refuted",
+    "id": "requeue-drop-k7"
+  }
+]

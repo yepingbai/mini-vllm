@@ -1,0 +1,28 @@
+{
+ "schema_version": 1,
+ "run_id": "165003",
+ "created_at": "2026-11-30T17:01:40+08:00",
+ "command": "python -m pytest -q  (full suite on the branch tree 51c2128, which is byte-identical to landed tip dd77d60 apart from nothing: the landing checked out the same six files)",
+ "passed": 437,
+ "failed": 0,
+ "errors": 0,
+ "skipped": 0,
+ "duration_s": 545.97,
+ "baseline_before_this_cycle": 435,
+ "baseline_state": "GREEN: commit ed0417e ships 435 passed / 0 failed. The 546 s duration is a load artefact, not a regression: loadavg was 143.26 / 79.12 / 48.96 at cycle start and 144.81 at landing, i.e. ~18x the loadavg-8 figure of ~13 s. Same suite, 39x the wall clock.",
+ "landed_tip_checks": {
+  "collect_only": "python -m pytest -q --collect-only on prerelease tip dd77d60 -> 437 tests collected in 0.46 s (matches the recorded count; docs bumped 435 -> 437).",
+  "targeted_rerun": "python -m pytest -q tests/test_gate_min_samples.py tests/test_gate_finite_guard.py tests/test_scheduler.py tests/test_benchmarks.py on prerelease tip dd77d60 -> 81 passed in 0.61 s."
+ },
+ "new_tests_this_cycle": [
+  "tests/test_gate_min_samples.py::test_a_case_side_below_the_floor_fails_the_gate",
+  "tests/test_gate_min_samples.py::test_a_missing_cv_fails_the_gate_at_the_default_floor"
+ ],
+ "bite": "The new tests are written against the pre-patch decide(): with the sample floor removed from decide(), a case side carrying one sample and a null primary_tok_s_cv is certified and failure_reasons stays empty -- the exact G4-FLOOR-1 shape. Applying the patch turns both into reasons (insufficient_samples=1<2 and primary_tok_s_cv_missing) and the verdict becomes a failure. No existing test was modified except that tests/test_gate_finite_guard.py's fixture now declares min_samples=2 and samples=8 explicitly, so it no longer relies on an implicit assumption the gate is now entitled to check.",
+ "per_file": {
+  "tests/test_gate_min_samples.py": "NEW, 121 lines, 2 tests, 0.05 s. Builds gate items directly and asserts on decide(): a single-sample side must be rejected on the floor, and a present-but-null CV must be rejected rather than skipped.",
+  "tests/test_gate_finite_guard.py": "17-line fixture hunk only (+min_samples, +samples); its own 18 tests keep passing unchanged in intent.",
+  "rest of suite": "435 pre-existing tests passed. No test was skipped or weakened."
+ },
+ "warning": "One StarletteDeprecationWarning from fastapi.testclient (httpx2), pre-existing. pytest-asyncio and pytest-timeout are still not installed; nothing in this cycle needed them."
+}

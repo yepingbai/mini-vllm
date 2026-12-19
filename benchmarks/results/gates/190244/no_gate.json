@@ -1,0 +1,44 @@
+{
+  "cycle": "190244",
+  "kind": "no_gate",
+  "reason": "single variable is how the min_tokens character floor is derived from the isolated prefix decode. This repairs a behavioural regression introduced by 6300046 (cycle 184940): the floor was cached as len(decode(ids[:min_tokens])), an isolated decode, and frozen as an int, so on a tokenizer that rewrites text at the boundary it pointed past a stop string produced after the window and suppressed that legal stop for the rest of the request (finish_reason=length, stop marker leaked to the client). No kernel, model graph, scheduler policy, sampler or tokenizer binding touched; the timed path never constructs a detokenizer, so perf_index is 1.0000 by construction",
+  "approved_proposal": "samp-190244",
+  "changed_files": [
+    "mini_vllm/utils/detokenizer.py",
+    "tests/test_detokenizer_min_tokens_stop_string.py"
+  ],
+  "timed_path_untouched": true,
+  "timed_path_proof": {
+    "gate_harness_references": [
+      "benchmarks/bench_gate.py:143-168 run_case times raw engine.add_request/engine.step; the only generate() calls are the untimed warm() (:325) and serve (:273-296) paths, and both use min_tokens=0 with no stop strings",
+      "benchmarks/bench_gate.py:66,219 constructs LLMEngine only; no IncrementalDetokenizer is created in any timed region",
+      "benchmarks/check_accuracy.py:103 constructs LLMEngine; its generate() calls (:125-129) pass SamplingParams(temperature=0.0, max_tokens=..., ignore_eos=True) with no stop and min_tokens=0, so _floor returns 0 before any decode",
+      "scripts/run_gate.py does not import mini_vllm"
+    ],
+    "other_mentions_in_tree": [
+      "mini_vllm/server/cli.py:87 (HTTP server) is the only other construction site of the async facade"
+    ],
+    "hot_path_files_changed": []
+  },
+  "bite_proof": {
+    "revert_the_common_prefix_to_len_of_isolated_prefix": "floor = min(len(self._floor_prefix), len(text)): 2 failed, 7 passed in tests/test_detokenizer_min_tokens_stop_string.py -- test_isolated_prefix_decode_must_not_hide_a_later_stop and test_isolated_prefix_decode_must_not_hide_a_later_stop_at_finalize, both asserting finished_by_stop (measured False)",
+    "why_caching_the_common_prefix_first_would_not_have_been_enough": "the divergence only appears on the step where the rewriting token arrives, which is the same step len(token_ids) first reaches min_tokens and the cache is filled, so the offset has to be recomputed per call from a cached prefix string",
+    "with_fix": "468 passed in 14.23s"
+  },
+  "test_suite": {
+    "result": "468 passed",
+    "duration_s": 14.23
+  },
+  "perf_index": 1.0,
+  "decision": "rejected",
+  "generated_at": "2026-11-30T19:16:00",
+  "accuracy": {
+    "passed": true,
+    "exact": 12,
+    "total": 12,
+    "token_agreement": 1.0
+  },
+  "accuracy_note": "benchmarks/check_accuracy.py re-run on this tree (12/12 exact, token_agreement 1.0000) to prove the min_tokens=0 path is byte-identical; no gate run",
+  "repro": "benchmarks/results/gates/190244/repro_floor_overshoot.py",
+  "passed": false
+}

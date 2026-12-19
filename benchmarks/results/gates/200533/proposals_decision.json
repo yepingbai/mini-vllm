@@ -1,0 +1,10 @@
+{
+  "approved": {
+    "cycle": "200533",
+    "id": "min-tokens-ban-before-truncation",
+    "note": "文档记录：min_tokens 的 ban 先于 top_k/top_p 生效——被 ban 的是整行赋值而非候选删除，raw top-2 全 ban 时 top_k=2 仍返回 raw 排名 2/3 的 2 个 id，先截断后 ban 会剩 0 个有限项；退化兜底里 top_k/top_p 失效但支撑集仍不含被 ban 的 id；无 perf 变量，不跑门禁"
+  },
+  "filed": 8,
+  "record": "no_gate",
+  "refuted": 7
+}

@@ -1,0 +1,5 @@
+{
+ "note": "本轮为发布审计器的 fail-open 修复（scripts/check_evidence.py 的 A40 README 读取只计数不出 finding），改动只落在一个错误分支上：没有任何 engine 计时路径被读到，未跑计时路径；B8 复用上次公开中位数 78.76 tok/s",
+ "measured": false,
+ "b8_tok_s": 78.76
+}

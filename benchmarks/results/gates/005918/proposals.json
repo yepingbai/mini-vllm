@@ -1,0 +1,116 @@
+{
+ "schema_version": 1,
+ "cycle": "005918",
+ "filed": [
+  "005918-lane1-prefill-affinity-clamp",
+  "005918-lane2-load-baseline-json-guard",
+  "005918-lane3-sampler-exit-vocab-bound",
+  "005918-lane4-golden-config-snapshot",
+  "005918-lane5-signoff-form-doc-fix",
+  "005918-lane6-a314-located-warn",
+  "005918-lane7-attention-scale-ctor-validation",
+  "005918-lane8-errata-a110-file"
+ ],
+ "lane_count": 8,
+ "approved": "005918-lane2-load-baseline-json-guard",
+ "record": "benchmarks/results/gates/005918/proposals_decision.json",
+ "note": "8 条只读车道的提案落盘在 /data/home/lucasbai/dsh_output/005918/lane*/proposal.json，8/8 全部提交（时点取自各 proposal.json 的 mtime，全部早于裁决 01:20:28 与 B1 01:32:58）。approved 恰好 1 条（lane2：`load_baseline` 的 JSON 守卫）。worker 自报数字一律标注「自报」，TL 亲验过的结论写在本文件同目录的 proposals_decision.json 与 §7.332.C/J。",
+ "proposals": [
+  {
+   "id": "005918-lane1-prefill-affinity-clamp",
+   "lane": "lane1",
+   "status": "deferred",
+   "verdict": "DEFER",
+   "title": "platform.prefill_threads A arm: clamp the derived width to the CPU affinity mask (measured: fixes the narrow path, overcorrects the wide path)",
+   "one_variable": "The CPU count that prefill_threads() derives the prefill pool from: min(host logical CPUs, len(os.sched_getaffinity(0))) instead of host logical CPUs alone (with a try/except fallback to the host count when the query is unavailable). Everything else is untouched: the //2 physical-core heuristic, the physical>=8 SMT gate, the 16 narrow cap, the 24 wide cap, the `configured <= 0 -> 1` floor, the MINI_VLLM_PREFILL_THREADS override, and the no-argument is_cuda() at platform.py:255 (B arm).",
+   "gate_required": false,
+   "timed_path_touched": true,
+   "filed_at": "/data/home/lucasbai/dsh_output/005918/lane1/proposal.json",
+   "filed_clock": "01:09:27"
+  },
+  {
+   "id": "005918-lane2-load-baseline-json-guard",
+   "lane": "lane2",
+   "status": "approved",
+   "verdict": "PATCH_READY",
+   "title": "load_baseline: guard the unguarded json.load and reject non-dict baseline payloads (+6/-1)",
+   "one_variable": "Only the failure behaviour of load_baseline changes: malformed/unreadable baseline files and non-dict JSON payloads now exit with one line naming the absolute path instead of raising a bare JSONDecodeError/AttributeError traceback. The return value for every input the old code accepted (a dict with/without the optional keys, an absent path, an empty path) is unchanged, and no other line of check_evidence.py or any other file is touched (+6/-1 in one function).",
+   "gate_required": false,
+   "timed_path_touched": false,
+   "filed_at": "/data/home/lucasbai/dsh_output/005918/lane2/proposal.json",
+   "filed_clock": "01:20:10"
+  },
+  {
+   "id": "005918-lane3-sampler-exit-vocab-bound",
+   "lane": "lane3",
+   "status": "deferred",
+   "verdict": "PATCH_READY",
+   "title": "Bound the sampler's exit-side vocabulary by len(tokenizer) (mask logits[:, limit:] = -inf), fail-open when the tokenizer cannot be sized",
+   "one_variable": "One variable: whether Sampler.forward may emit a token id >= len(tokenizer). Nothing else changes -- same arithmetic, same seeds, same top-k/top-p/repetition-penalty code; greedy output is bit-identical whenever no gap column wins argmax (measured: the best gap column ranks 24544-100042 of 151936 on real Qwen3-0.6B logits, so all 9 captured steps are unchanged), and the only distributional change is the removal of the measured 267-column tail mass (median 1.796e-07 at T=1, 2.772e-04 at T=2). The default None leaves the sampler exactly as it is today, which is what keeps every existing sampler test green.",
+   "gate_required": true,
+   "timed_path_touched": true,
+   "filed_at": "/data/home/lucasbai/dsh_output/005918/lane3/proposal.json",
+   "filed_clock": "01:11:59"
+  },
+  {
+   "id": "005918-lane4-golden-config-snapshot",
+   "lane": "lane4",
+   "status": "deferred",
+   "verdict": "PATCH_READY",
+   "title": "Self-contained fallback snapshot for the golden-config lookup (_config_candidates), add-only under benchmarks/golden/",
+   "one_variable": "The provenance of the model-config geometry used by tests/test_kv_mirror_budget.py: it gains a fourth, LAST-resort candidate (the committed snapshot benchmarks/golden/qwen3-0.6b-config.json) while host-checkpoint precedence is preserved, so geometry resolves to the same 28/8/128 from a committed byte-identical file instead of falling back to the test's own module literals. Nothing else changes: no assertion content, no constant, no threshold, no candidate order above the new last entry, no modification of golden.json, and the :258 skipif is left in place (it simply becomes unreachable).",
+   "gate_required": false,
+   "timed_path_touched": false,
+   "filed_at": "/data/home/lucasbai/dsh_output/005918/lane4/proposal.json",
+   "filed_clock": "01:03:48"
+  },
+  {
+   "id": "005918-lane5-signoff-form-doc-fix",
+   "lane": "lane5",
+   "status": "deferred",
+   "verdict": "PATCH_READY",
+   "title": "Resolve the tl_signoff form contradiction in the docs only: make `SIGNED:<proposal_id>` the single printed form for accepted rows",
+   "one_variable": "The legal form of an accepted row's tl_signoff, stated identically everywhere it is printed: `SIGNED:<proposal_id>` for accepted rows, `REJECTED:<reason>` for non-accepted rows, with no bare `SIGNED` permitted anywhere. This patch changes the prose only and touches no enforcer, no row, and no test.",
+   "gate_required": false,
+   "timed_path_touched": false,
+   "filed_at": "/data/home/lucasbai/dsh_output/005918/lane5/proposal.json",
+   "filed_clock": "01:08:28"
+  },
+  {
+   "id": "005918-lane6-a314-located-warn",
+   "lane": "lane6",
+   "status": "deferred",
+   "verdict": "PATCH_READY",
+   "title": "A314: report a run-tree field whose value is not a commit id as a located WARN (cycle:path) instead of only bumping the 'not classifiable' counter",
+   "one_variable": "One variable: what A314 does with a run-tree claim whose value fails _A314_SHA (7..40 hex) — from 'counted in rtsha_counts[5] and otherwise dropped' to 'one located WARN naming cycle:path per (record, value), listing the fields'. Nothing else moves: the claim whitelist, the _A314_SHA regex, the git questions, the ERROR/WARN severity of every already-shaped claim, counter slot 6's meaning (still the count of unclassifiable claims) and the printed summary integer are all unchanged.",
+   "gate_required": false,
+   "timed_path_touched": false,
+   "filed_at": "/data/home/lucasbai/dsh_output/005918/lane6/proposal.json",
+   "filed_clock": "01:13:04"
+  },
+  {
+   "id": "005918-lane7-attention-scale-ctor-validation",
+   "lane": "lane7",
+   "status": "deferred",
+   "verdict": "PATCH_READY",
+   "title": "Constructor-side validation of Attention.scale (real, finite, > 0; bool rejected; None preserved)",
+   "one_variable": "Only Attention.__init__ gains a domain check on its existing `scale` argument (plus two stdlib imports); no numeric expression, stored value, dispatch branch or data path changes.",
+   "gate_required": false,
+   "timed_path_touched": true,
+   "filed_at": "/data/home/lucasbai/dsh_output/005918/lane7/proposal.json",
+   "filed_clock": "01:10:16"
+  },
+  {
+   "id": "005918-lane8-errata-a110-file",
+   "lane": "lane8",
+   "status": "deferred",
+   "verdict": "PATCH_READY",
+   "title": "A110 fires exactly once on a filename the runbook only ever PLANS to create; the honest fix is to land the deferred errata file at benchmarks/results/versions/ERRATA.md, not to delete the plan from the record",
+   "one_variable": "One new append-only file, benchmarks/results/versions/ERRATA.md, 60 added lines and 0 removed lines. No existing file's bytes change (git status stays clean apart from that one untracked path), no production code, no threshold, no estimator, no golden data, no frozen versions/vNNN/ byte, and no timed path. The erratum it records is the one already machine-witnessed by replaying version_snapshot._chain_versions (9/10/11) against the frozen '8 版'.",
+   "gate_required": false,
+   "timed_path_touched": false,
+   "filed_at": "/data/home/lucasbai/dsh_output/005918/lane8/proposal.json",
+   "filed_clock": "01:10:34"
+  }
+ ]
+}

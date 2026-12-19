@@ -1,0 +1,122 @@
+{
+  "affinity_probe": {
+    "arms_ms_min": {
+      "compact_8_physical": [
+        27.89,
+        28.19,
+        28.24
+      ],
+      "default_0_31": [
+        20.64,
+        20.8,
+        22.28
+      ],
+      "filled_4_physical": [
+        47.68,
+        48.13,
+        47.7
+      ]
+    },
+    "artifacts": [
+      "benchmarks/results/gates/121012/probe_default_1.json",
+      "benchmarks/results/gates/121012/probe_default_2.json",
+      "benchmarks/results/gates/121012/probe_default_3.json",
+      "benchmarks/results/gates/121012/probe_compact_1.json",
+      "benchmarks/results/gates/121012/probe_compact_2.json",
+      "benchmarks/results/gates/121012/probe_compact_3.json",
+      "benchmarks/results/gates/121012/probe_filled_1.json",
+      "benchmarks/results/gates/121012/probe_filled_2.json",
+      "benchmarks/results/gates/121012/probe_filled_3.json"
+    ],
+    "reading": "Three alternating subprocess rounds, no overlap between arms. Confining the 8 intra-op threads to one thread per physical core is 0.73x and to four physical cores 0.44x: the box is shared (loadavg in the teens), so the default full mask lets the scheduler dodge busy CPUs. Pinning is a regression, not a lever -- same failure shape as CLOSED_DOORS #16 (scoped 16 threads, 0.9206).",
+    "script": "benchmarks/results/gates/121012/affinity_probe.py"
+  },
+  "approved_proposal": "verification",
+  "b8_basis": "unchanged; not re-measured -- no candidate was built, so run_gate was never started. 80.58 is the decode_b8 candidate primary_tok_s of the same-code A/A run 114004; every commit after it (b96ff6e, 442b0cd, f97fc21, 09fdd1b) is docs/ledger/dashboard only, so the engine binary is unchanged.",
+  "b8_tok_s": 80.58,
+  "base_sha": "09fdd1b",
+  "branch": "bench-dev-improved-121012-agent1",
+  "changed_files": [
+    "docs/ANALYSIS_OPTION_REPLAY.md",
+    "benchmarks/results/gates/121012/affinity_probe.py",
+    "benchmarks/results/gates/121012/option_replay.py",
+    "benchmarks/results/gates/121012/option_replay.json",
+    "benchmarks/results/gates/121012/probe_default_1.json",
+    "benchmarks/results/gates/121012/probe_default_2.json",
+    "benchmarks/results/gates/121012/probe_default_3.json",
+    "benchmarks/results/gates/121012/probe_compact_1.json",
+    "benchmarks/results/gates/121012/probe_compact_2.json",
+    "benchmarks/results/gates/121012/probe_compact_3.json",
+    "benchmarks/results/gates/121012/probe_filled_1.json",
+    "benchmarks/results/gates/121012/probe_filled_2.json",
+    "benchmarks/results/gates/121012/probe_filled_3.json",
+    "benchmarks/results/gates/121012/pytest.json",
+    "benchmarks/results/gates/121012/pytest.txt",
+    "benchmarks/results/gates/121012/no_gate.json",
+    "benchmarks/ledger/121012.json",
+    "benchmarks/results/gate_registry.json",
+    "benchmarks/results/GATE_REGISTRY.md",
+    "benchmarks/results/PERF_TREND.md",
+    "benchmarks/results/figs/perf_trend.svg",
+    "benchmarks/results/dashboard/dashboard.json",
+    "benchmarks/results/dashboard/index.html",
+    "benchmarks/results/dashboard/ledger-index.json",
+    "benchmarks/results/dashboard/live-cycles-data.js",
+    "benchmarks/results/dashboard/live.html"
+  ],
+  "cycle": "121012",
+  "decision": "rejected",
+  "kind": "no_gate",
+  "main_touched": false,
+  "one_variable": "none built. Two closures instead of a doomed gate: (1) thread affinity, the last unmeasured environment dimension in CLOSED_DOORS; (2) a replay of the A/B/C gate options against the measured A/A null instead of the analytic one.",
+  "option_replay": {
+    "doc": "docs/ANALYSIS_OPTION_REPLAY.md",
+    "false_accept": {
+      "A_1.030_m1": {
+        "analytic": 0.029,
+        "empirical": 0.111
+      },
+      "B_1.013_m4": {
+        "analytic": 0.05,
+        "empirical": 0.42
+      },
+      "C_1.015_m3": {
+        "analytic": 0.05,
+        "empirical": 0.347
+      }
+    },
+    "path": "benchmarks/results/gates/121012/option_replay.json",
+    "pool_r4": {
+      "mean": 1.0112,
+      "n": 9,
+      "sd": 0.01583
+    },
+    "reading": "The packet's false-accept rates assume the null is centred at exactly 1.0. The 9 four-round A/A draws are centred at 1.0112, which puts option B's bar 1.013 only 0.25 sigma above the mean of 4 draws' mean, so its measured zero-effect pass rate is 42% (C 35%, A 11%), not 5%. This is not hypothetical: the measured no-op 111224 (1.0316, zero code delta) passes under B with p=0.99 and under C with p=0.97 -- shipped only stopped it with the decode_b1 baseline CV rule, which none of the options touch. Narrowing that 5%-42% bracket needs more A/A draws (~200 s each), not a bar move.",
+    "script": "benchmarks/results/gates/121012/option_replay.py",
+    "zero_effect_replay": {
+      "111224_pi1.0316": {
+        "A": 0.541,
+        "B": 0.991,
+        "C": 0.966
+      },
+      "114004_pi0.9921": {
+        "A": 0.008,
+        "B": 0.004,
+        "C": 0.006
+      }
+    }
+  },
+  "passed": false,
+  "perf_index": 1.0,
+  "reason": "No candidate this cycle; two measured closures. (1) Thread affinity is not a lever: on the same b8-shaped GEMM step, default full mask 20.6-22.3 ms, one thread per physical core 27.9-28.2 ms (0.73x), four physical cores 47.7-48.1 ms (0.44x), three alternating subprocess rounds with no overlap -- pinning loses because the box is shared. (2) The gate options A/B/C were replayed against the measured zero distribution instead of the analytic one: the 9 four-round A/A draws are centred at 1.0112, so the measured zero-effect pass rate is 11% for A, 42% for B and 35% for C, versus the packet's 2.9%/5.0%/5.0%; and the measured no-op 111224 (1.0316) would clear option B with p=0.99 and C with p=0.97, where shipped only refused it on a baseline CV cell. The vote should weigh that bracket, and the only way to narrow it is more A/A draws.",
+  "test_suite": {
+    "artifact": "benchmarks/results/gates/121012/pytest.json",
+    "baseline": 1295,
+    "failed": 0,
+    "note": "full suite on branch bench-dev-improved-121012-agent1 with the ledger row and regenerated derived artifacts in place; no test file touched.",
+    "passed": 1295,
+    "raw": "1295 passed, 1 warning in 48.40s"
+  },
+  "timed_path_proof": "git status --porcelain shows only docs/, benchmarks/results/gates/121012/ and the regenerated derived artifacts; nothing under mini_vllm/ or benchmarks/golden/ is touched, and run_gate was never started, so the cases, floors, CV limit, accuracy set and perf_index formula are all unchanged.",
+  "timed_path_untouched": true
+}

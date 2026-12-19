@@ -1,0 +1,45 @@
+{
+ "approved_proposal": "112003-trace-contract",
+ "b8_basis": "not re-measured. 78.76 is v011's decode_b8 candidate (row 033005); this cycle changed only scripts/check_evidence.py, its test file and README.md, so no engine, gate or golden file moved.",
+ "b8_tok_s": 78.76,
+ "base_sha": "830d0e0b",
+ "branch": "bench-dev-improved-112003-agent1",
+ "changed_files": [
+  "benchmarks/results/gates/112003/proposals_decision.json",
+  "benchmarks/results/gates/112003/pytest.json",
+  "benchmarks/results/gates/112003/no_gate.json",
+  "scripts/check_evidence.py",
+  "tests/test_check_evidence_trace_contract.py",
+  "README.md",
+  ".orchestrator/proposals/112003/",
+  "benchmarks/ledger/112003.json"
+ ],
+ "cycle": "112003",
+ "decision": "rejected",
+ "failure_reasons": [],
+ "kind": "no_gate",
+ "main_touched": false,
+ "note": "the version manifest's contract is what makes a trace's number admissible and nothing compared the two. 34 traces read, 102 fields compared, 0 the contract and the trace disagree on.",
+ "one_variable": "one variable: a published trace must report the environment the release pins. A190 reads the contract from the manifest of the version index.json calls latest and requires each raw trace's model and dtype to equal it and its device to name the same device family (cpu also admits the cpu+http transport label). A repo with no snapshot or no contract is skipped; threads is not compared because the trace grid varies it on purpose. No threshold, no golden byte and no measurement path changed.",
+ "passed": false,
+ "perf_index": 1.0,
+ "proposals": {
+  "approved": "112003-trace-contract",
+  "filed": [
+   "112003-trace-contract"
+  ],
+  "record": "benchmarks/results/gates/112003/proposals_decision.json"
+ },
+ "reason": "one variable: a published trace must report the environment the release pins. A190 reads the contract from the manifest of the version index.json calls latest and requires each raw trace's model and dtype to equal it and its device to name the same device family (cpu also admits the cpu+http transport label). A repo with no snapshot or no contract is skipped; threads is not compared because the trace grid varies it on purpose. No threshold, no golden byte and no measurement path changed.",
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/112003/pytest.json",
+  "baseline": 2841,
+  "delta": 12,
+  "failed": 0,
+  "note": "12 new tests for A190 (a trace must report the environment the release pins); the rest of the archive is unchanged.",
+  "passed": 2853,
+  "raw": "2853 passed, 1 warning"
+ },
+ "timed_path_proof": "The cycle changed only scripts/check_evidence.py, tests/test_check_evidence_trace_contract.py and README.md; no file under mini_vllm/, benchmarks/golden/, benchmarks/bench_gate.py or scripts/run_gate.py was touched and run_gate was never started.",
+ "timed_path_untouched": true
+}

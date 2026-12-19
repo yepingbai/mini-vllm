@@ -1,0 +1,20 @@
+{
+ "approved": {
+  "cycle": "072805",
+  "id": "cli-port-range-validation-20261211-072805",
+  "note": "release-safety 修复：--port 加 argparse 范围校验（0..65535，0 仍合法），+16/−1 行 + 20 条新测试；70000/65536/-1 由「日志与实绑端口不一致却一直服务」变为启动即 exit 2",
+  "landed": {
+   "files": [
+    "mini_vllm/server/cli.py",
+    "tests/test_cli_port_argument.py"
+   ]
+  }
+ },
+ "filed": 8,
+ "record": "no_gate",
+ "approved_count": 1,
+ "refuted": 2,
+ "deferred": 4,
+ "recorded": 1,
+ "note_extra": "w7 的独立复核为 MIXED：5 条确认、2 条订正（首跑失败计数、§J #6/#7 自身写错），并另报 4 处新缺陷；全部记入 runbook §7.311.J。八个状态之和 = 1 approved + 4 deferred + 2 refuted + 1 recorded = 8 filed（063828 的 decision 里三个计数之和曾为 9，本轮按 proposal 文件逐条对账）。"
+}

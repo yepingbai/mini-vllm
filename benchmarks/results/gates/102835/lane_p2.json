@@ -1,0 +1,96 @@
+{
+ "id": "102835-y2",
+ "lane": "attention/kv-cache",
+ "verdict": "PROPOSED",
+ "hypothesis": "`_gather_cached` (mini_vllm/layers/attention.py:184-193) uses its `[:length]` slice for two incompatible purposes: trimming the padding of an over-covering block table and silently hiding an under-covering one. A table naming fewer than ceil(length/block_size) blocks yields a shorter KV tensor than the declared length with no error; in the batch==1 decode branch (attention.py:305-316) that tensor feeds an unmasked SDPA, so the newest positions vanish from the context instead of raising. The function is the single shared KV read for three callers with three different loudness levels: prefill (attention.py:238) incidentally raises on the mask shape, the mirror rebuild (model_runner.py:442) incidentally raises on the assignment shape and is additionally pre-checked by `_can_rebuild_mirror_row` (model_runner.py:425: `len(ids) * block_size >= start`), and decode is silent. The missing row-count refusal is an enforcement defect, not a reachable-today corruption: a block table that under-covers its declared length is not produced by the current scheduler, but nothing in the read path witnesses it.",
+ "single_variable": "Inside `_gather_cached`, distinguish 'the slice trims a partial last block' from 'the table cannot cover `length`': after building k, refuse with RuntimeError when `k.size(0) != length` (and assert the same for v), instead of returning the truncated tensor.",
+ "files": [
+  "mini_vllm/layers/attention.py:184-193",
+  "tests/test_gather_cached_shortfall.py (new test file)"
+ ],
+ "expected_effect": "Zero expected latency change, by construction: the witness is one integer comparison on an already-materialised tensor (measured 0.44 us per call inside a Python loop, probe_callers_and_cost.py D_compare_ns_per_call), against a 2.68-2.96 ms gather at a 1024-token context (same probe, D_gather.plain_us_min/median). The measured median delta of +32.2 us (1.09%) is inside run-to-run noise: min(checked)=2611.8 us is BELOW min(plain)=2677.1 us. The effect is enforcement: any future under-covering table fails at the first layer instead of producing fluent-looking wrong tokens. The corruption it closes is not marginal - a table naming 3 of 4 blocks at a 1024-token context silently dropped 25% of the context and moved the decode output by up to 0.222 absolute, i.e. 1.38x the correct output's max magnitude.",
+ "risk": [
+  "The batch==1 decode gather is live, not dead code: in a b1 prefix-caching workload it accounted for 42 of 54 gathers across 4 sequential requests (probe_b1_decode_gather.py), so a raise here would fire on a hot path if any accounting path does emit a short table. No such emission was found: 104 gathers across 9 workloads, including one preemption and chunked prefill, produced 0 short calls (probe_runtime_short_table.py total_calls=50/total_short=0; probe_b1_decode_gather.py 54/0).",
+  "Raising could surface an upstream accounting bug as a crash rather than silently degraded output; that is the intended trade, but it moves the failure from the sampler to the layer stack, so the message must name the numbers (rows delivered, length declared, blocks needed) to be actionable.",
+  "A false positive would break a correct run, so the predicate must be `k.size(0) != length` after the slice, not `len(ids) * block_size != length`: over-covering tables (last block partially filled, and batch tables padded with -1 past the declared length) must still be accepted. Verified: exact [0,1,2,3], wide padded [0,1,2,3,-1,-1] and offset run [3,4,5,6] all return the full 1024 rows (probe_realistic_shortfall.py A_realistic.witness_accepts_valid_tables_rows)."
+ ],
+ "test_plan": [
+  "RED FIRST: tests/test_gather_cached_shortfall.py::test_gather_refuses_table_that_cannot_cover_length builds a [num_slots, 16, 4, 8] cache, calls `_gather_cached(k, v, [0], 40)` and asserts RuntimeError. It is red today: the call returns a [16, 4, 8] tensor and no exception (probe_gather_shortfall.py part1.gather_rows=16, rows_missing=24, raised=false).",
+  "test_gather_refuses_mid_table_hole: `_gather_cached(k, v, [0, -1, 2, 3], 1024)` must raise - the -1 filter (attention.py:188) drops a named block too, so the witness must catch holes, not just short lists. Currently returns 768 rows (probe_realistic_shortfall.py A_realistic.witness_refuses_hole=true for the patched body, i.e. it would be red for the current body).",
+  "test_gather_accepts_over_covering_tables: [0,1,2,3], [0,1,2,3,-1,-1] and [3,4,5,6] at length 1024 must each return exactly 1024 rows - guards against turning the legitimate `[:length]` trim into a false positive (numbers as above).",
+  "test_decode_b1_is_loud_and_prefill_agrees: drive `_naive_decode` and `_naive_prefill` with the same short table and assert both raise. Today prefill raises RuntimeError('The size of tensor a (768) must match the size of tensor b (1024) at non-singleton dimension 3') while decode returns silently (probe_callers_and_cost.py C_callers), which is the asymmetry being removed.",
+  "End-to-end no-regression: the existing suite path `python -m pytest tests/test_cache_view_scope.py tests/test_kv_mirror_plan_atomic.py tests/test_engine_e2e.py` must stay green; the witness fires on 0 of their gather calls (measured 0/104 under the same workloads, probe_runtime_short_table.py, probe_b1_decode_gather.py).",
+  "Optional live assertion before merging the raise: ship the check as a recording wrapper for one gate run on Qwen3-0.6B at b1 with prefix caching on (the configuration where the b1 gather is actually exercised 42/54 times), and promote recording to raising only if it stays at 0."
+ ],
+ "ceiling_estimate": "Latency ceiling: 0% - this proposal buys no speed, and its own cost is bounded by one int compare (0.44 us measured) on a path costing 2.68-2.96 ms per call at 1024 tokens, i.e. below the noise floor (min-of-7 says the checked body is 65 us FASTER, which is measurement noise, not a win). Value ceiling: it converts an entire silent-wrong-answer class into a deterministic, first-layer RuntimeError for all three `_gather_cached` callers at once, and it makes `_cache_view`'s documented promise true ('Refuse it and let the caller gather what is really declared', attention.py:209) - today that fallback gathers what is named, not what is declared. Worst-case undetected damage if a short table ever appears: 25% of a 1024-token context silently dropped, output error up to 1.38x the correct output's max magnitude (measured, probe_realistic_shortfall.py A_realistic).",
+ "measurements": [
+  {
+   "claim": "A table naming 1 of 3 needed blocks delivers 16 rows for a declared length of 40, with no exception.",
+   "value": "gather_rows=16, rows_missing=24 (60% of the context), raised=false",
+   "source": "/data/home/lucasbai/dsh_output/l2-102835/probe_gather_shortfall.py:38-63 -> probe_gather_shortfall.json part1",
+   "how": "direct call to attention._gather_cached with k_cache [8,16,4,8], table [0], length 40"
+  },
+  {
+   "claim": "The same input is refused by _cache_view, which routes the caller into the silent gather.",
+   "value": "cache_view_result='None (refused)' on both the 40/16 and 1024/256 cases",
+   "source": "mini_vllm/layers/attention.py:207-211; probe_gather_shortfall.json part1.cache_view_result; probe_realistic_shortfall.json A_realistic.cache_view",
+   "how": "compared _cache_view and _gather_cached on identical arguments"
+  },
+  {
+   "claim": "In the batch==1 decode branch the short tensor is attended unmasked, so the output is exactly attention over the truncated context.",
+   "value": "decode_equals_short_reference=true (bit-identical to a manual SDPA over the 16 rows); decode_vs_correct_max_abs_diff=0.409",
+   "source": "mini_vllm/layers/attention.py:309-316 (no mask argument); probe_gather_shortfall.json part2",
+   "how": "compared _naive_decode(short table) against _naive_decode(full table) and against a hand-built SDPA over the gathered rows"
+  },
+  {
+   "claim": "At realistic Qwen3-0.6B geometry the silent drop is 25% of the context and materially changes the answer.",
+   "value": "1024 declared, 768 rows delivered, positions_dropped=256, pct=25.0, max_abs_diff=0.222, correct output abs mean 0.0394, relative_error 1.38",
+   "source": "probe_realistic_shortfall.py:70-120 -> probe_realistic_shortfall.json A_realistic; block_size 256 from mini_vllm/config.py:45, 8 KV heads / 128 head_dim for Qwen3-0.6B",
+   "how": "8-thread fp32 CPU probe over a [8,256,8,128] paged cache"
+  },
+  {
+   "claim": "Prefill is loud on the identical short table; decode batch==1 is silent. The read path has no uniform verdict.",
+   "value": "prefill -> RuntimeError('The size of tensor a (768) must match the size of tensor b (1024) ...'); decode -> returned (silent)",
+   "source": "probe_callers_and_cost.py:44-84 -> probe_callers_and_cost.json C_callers; attention.py:238 (prefill gather) vs attention.py:305-307 (decode gather)",
+   "how": "same k_cache, same table [0,1,2], same length 1024, called through both public paths"
+  },
+  {
+   "claim": "The mirror rebuild already enforces the precondition the gather omits, so the witness makes one of three callers redundant-but-consistent rather than inventing a new rule.",
+   "value": "_can_rebuild_mirror_row requires len(ids) * block_size >= start",
+   "source": "mini_vllm/engine/model_runner.py:425; its gather call at model_runner.py:442-446",
+   "how": "read of the predicate; the same predicate is what the proposed check makes `_gather_cached` enforce for every caller"
+  },
+  {
+   "claim": "The invariant 'block table covers the declared length' currently holds by construction, which is why the defect is latent rather than live.",
+   "value": "0 mismatches for len(block_table) = ceil(L/bs) identity over L=1..19999 at bs=256 and L=1..1999 at bs=4; the allocator appends in _schedule_decode before every decode step",
+   "source": "mini_vllm/engine/block_manager.py:198,215 (append) + mini_vllm/engine/scheduler.py:154-163 (can_append/may_append before the step); identity checked numerically in-session",
+   "how": "compared (L-1)//block_size+1 against ceil(L/block_size); traced the only append site"
+  },
+  {
+   "claim": "No real workload tested ever produced an under-covering table - including one preemption, chunked prefill, prefix caching on/off and a tight KV pool.",
+   "value": "104 gather calls, 0 short (8-case stress: 50 calls; b1 prefix-on sequential: 54 calls, of which 42 from _naive_decode)",
+   "source": "probe_runtime_short_table.py -> probe_runtime_short_table.json (total_calls=50, total_short=0); probe_b1_decode_gather.py -> probe_b1_decode_gather.json (total_gather_calls=54, by_caller {_naive_decode: 42, _naive_prefill: 6, _rebuild_mirror_row: 6}, short_calls=0)",
+   "how": "monkeypatched attention._gather_cached with a recording wrapper (no repo edit) around the real tiny-model engine"
+  },
+  {
+   "claim": "The witness costs one int compare and is indistinguishable from noise at production context sizes.",
+   "value": "compare 440.7 ns/call in a Python loop; gather at length 1024: plain min 2677.05 us / median 2962.68 us, checked min 2611.79 us / median 2994.92 us, median delta +32.24 us (1.09%), min delta -65.26 us",
+   "source": "probe_callers_and_cost.py:86-135 -> probe_callers_and_cost.json D_compare_ns_per_call and D_gather (7 interleaved rounds x 400 iters, 8 threads)",
+   "how": "min/median over interleaved rounds of the unmodified body vs the body plus the check"
+  }
+ ],
+ "evidence": [
+  "mini_vllm/layers/attention.py:184-193 - _gather_cached: `[:length]` at 191-193 has no row-count check; the only raise is the empty-table guard at 190.",
+  "mini_vllm/layers/attention.py:188 - the `b >= 0` filter runs before the slice, so a mid-table hole shrinks the row count exactly like a short list does.",
+  "mini_vllm/layers/attention.py:207-211 - _cache_view refuses a table shorter than the coverage `length`, with the comment 'Refuse it and let the caller gather what is really declared' (209); the fallback then gathers what is named instead.",
+  "mini_vllm/layers/attention.py:295-316 - the batch==1 decode branch: _cache_view (305) -> _gather_cached (307) -> unmasked _sdpa (309-316). No key mask, so a short k_i is simply a shorter context.",
+  "mini_vllm/layers/attention.py:238 - the prefill caller passes the same table into a masked SDPA, where a short k_i trips a shape mismatch (measured, see measurements[4]).",
+  "mini_vllm/engine/model_runner.py:400-425,442-446 - the mirror rebuild pre-checks the exact precondition (`len(ids) * block_size >= start`) and then also fails loudly on the assignment shape, so it never needed the gather to validate.",
+  "mini_vllm/engine/block_manager.py:191-198,213-215 and mini_vllm/engine/scheduler.py:154-163 - the block table is extended before every decode step, so today no short table can reach the read path; the witness guards the contract, not a current bug.",
+  "mini_vllm/config.py:45 - kvcache_block_size default 256, the block size used for the realistic 25%-drop probe.",
+  "Tests: tests/test_cache_view_scope.py:92-116 pins what _cache_view accepts, and nothing pins what _gather_cached does with an under-covering table - the gap this proposal closes."
+ ],
+ "patch_sketch": "--- a/mini_vllm/layers/attention.py\n+++ b/mini_vllm/layers/attention.py\n@@ def _gather_cached(k_cache, v_cache, block_ids, length):\n     block_size = k_cache.size(1)\n     num_blocks = (length + block_size - 1) // block_size\n     ids = [b for b in block_ids[:num_blocks] if b >= 0]\n     if not ids:  # pragma: no cover - defensive\n         raise RuntimeError(\"empty block table while gathering the KV cache\")\n     k = k_cache[ids].reshape(-1, k_cache.size(-2), k_cache.size(-1))[:length]\n     v = v_cache[ids].reshape(-1, v_cache.size(-2), v_cache.size(-1))[:length]\n+    # The slice above is meant to trim a partially-filled last block, not to\n+    # paper over a table that cannot cover `length`.  Without this, the caller\n+    # gets fewer KV rows than it declared and - in the batch==1 decode branch,\n+    # whose SDPA carries no mask - silently loses the newest positions.\n+    if k.size(0) != length:\n+        raise RuntimeError(\n+            \"KV block table covers {} of {} tokens ({} blocks named, {} needed)\".format(\n+                k.size(0), length, len(ids), num_blocks\n+            )\n+        )\n     return k, v\n\nRed-first test file to add: tests/test_gather_cached_shortfall.py with the cases listed in test_plan.",
+ "red_first": "tests/test_gather_cached_shortfall.py::test_gather_refuses_table_that_cannot_cover_length is RED on this checkout (HEAD 833919d1): `attention._gather_cached(k, v, [0], 40)` over a [8,16,4,8] cache returns shape [16,4,8] with no exception (probe_gather_shortfall.json part1: gather_rows=16, rows_missing=24, raised=false), and the same call through `_naive_decode` returns a normal-looking [1,4,8] output that is bit-identical to an SDPA over only those 16 rows (part2: short_matches_manual_short_sdpa=true) while differing from the correct 40-token result by 0.409 max abs. Write the test expecting RuntimeError, watch it fail with the 16-row tensor, then add the two-line witness.",
+ "transcribed": false
+}

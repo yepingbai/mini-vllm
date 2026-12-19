@@ -1,0 +1,10 @@
+{
+ "approved": {
+  "cycle": "131002",
+  "id": "abba-round-order-two-front-two-back",
+  "note": "release-safety 记录：三层证据覆盖差异 + ABBA 两前两后排布，无性能变量"
+ },
+ "filed": 8,
+ "record": "benchmarks/results/gates/131002/proposals.json",
+ "refuted": 7
+}

@@ -1,0 +1,25 @@
+{
+ "schema_version": 1,
+ "kind": "pytest",
+ "command": "python -m pytest -q -p no:cacheprovider <49 governance modules>",
+ "passed": 466,
+ "failed": 0,
+ "errors": 0,
+ "skipped": 0,
+ "summary": "466 passed in 46.00s",
+ "base_passed": 466,
+ "new_tests": 0,
+ "changed_test_file": "none -- 052240 is a no-construction round; no file was edited",
+ "artifact": "benchmarks/results/gates/052240/pytest.log",
+ "note": "Same 49-module governance suite as the previous cycle (/tmp/suite_040239.txt, 49 files), run on the clean tree at 1c7b0ef5 (branch bench-dev-improved-052240-agent1, HEAD == base_sha) after all eight read-only lanes were stopped and before the ledger row was written. 466 passed, exit 0; the total is unchanged from 050019 because nothing was built.",
+ "published": {
+  "final_head": "1c7b0ef526e5f013fcdf63144fa50a45e5c2fae5",
+  "final_tree": "0d30d8b92ec0257c9b691f7804f9c0a29436cb06",
+  "refs_containing": [
+   "refs/heads/bench-dev-improved-052240-agent1",
+   "refs/heads/prerelease",
+   "refs/remotes/origin/prerelease"
+  ],
+  "contract": "run-tree-sha/1"
+ }
+}

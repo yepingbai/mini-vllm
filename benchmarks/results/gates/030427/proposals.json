@@ -1,0 +1,84 @@
+{
+ "run_id": "030427",
+ "cycle": "030427",
+ "branch": "bench-dev-improved-030427-agent1",
+ "base_sha": "3562b65d4e9b45a11c765112a9f9802953a4d73a",
+ "dispatched": 8,
+ "returned": 8,
+ "no_proposal_returned": [],
+ "note": "Eight read-only lanes were dispatched in one message; 8/8 returned structured JSON (lane 3, the last, returned during the decision window). Every measurement lane abstained inside its own arithmetic: host path index 1.0009, attention legal residual 1.0053, memory 1.0198, sampling 1.0021, linear product 1.0003. Lane 6 filed the `bench_cpu` R=2 independence defect again and lane 7 the `LLMEngine` unknown-kwarg drop again, both abstaining for the same meta-reason: the fix for each moves a file the no_gate credential names, so neither can publish an honest row. Lane 3 also filed a prose-only docs-truth patch. Lane 8 filed the approved proposal: a declaration block plus a new arm that re-derives the confinement, which is the proof form both blocked defects need. TL approved exactly one.",
+ "lanes": [
+  {
+   "id": "030427-l1-sched-hostpath-residual",
+   "role": "scheduler/batching (read-only)",
+   "verdict": "closed",
+   "viable": false,
+   "finding": "The per-step host path still has no legal lever: the schedulable surface is one block-table rebuild, one `_needs_new_block` comparison and a `--no-prefix-cache` short circuit, and the two removable items are the decode block-table tensor construction and its index bookkeeping.",
+   "arithmetic": "0.10 ms/step (b1) and 0.11 ms/step (b8) removable against the 1.90 / 2.99 ms a single-case +9.2727% needs -> index ceiling 1.0009, inside the 0.9694-1.0290 A/A null band and three orders of magnitude below the bar.",
+   "recommendation": "abstain."
+  },
+  {
+   "id": "030427-l2-attn-legal-residual",
+   "role": "attention/KV (read-only)",
+   "verdict": "closed",
+   "viable": false,
+   "finding": "Every legal attention change left in this lane was re-priced against the current bytes: the block delete-all path is the only large number and it is already closed; what remains is operand and index arithmetic inside a kernel that sits at the read wall.",
+   "arithmetic": "Legal residual <= 1.0053; the delete-all path is 1.0236 and still inside the 1.0423 four-round MDE, so even the illegal half could not clear the bar.",
+   "recommendation": "abstain."
+  },
+  {
+   "id": "030427-l3-linear-docs-truth",
+   "role": "linear/GEMM (read-only)",
+   "verdict": "viable-not-selected",
+   "viable": true,
+   "finding": "Part (a): the lane's whole executable residual is the reshape copy (4.03/6.36 us/step) plus per-step re-plan (7.36 us/step) = 11.4-13.7 us of a 63.4455 ms b1 step (<= 0.022%), and the only remaining code lever (a rows-aware 8-panel head at M=1) is CLOSED_DOORS #5. Part (b): a prose-only docs-truth patch for six statements contradicted by the archived measurements or by the code beside them -- `linear.py:40-43` (4-vs-8 panel ordering stated as shape-independent while rows==1 reverses it: 8 panels 9.58-9.63 ms / 64.6-65.0 GB/s against 4 panels 11.63-11.93 ms / 52.4-53.5 GB/s), `:101-105` (a `data_ptr` cache justified by a tied-head rebind that never touches it -- `embed_head.py:72` passes no cache, so the head re-plans at 7.36 us/step), `:82-83` (stale 34.8 -> 18.9 / 40.4 -> 29.0 ms figures against the in-situ 16.47 -> 13.05 ms), `:84-94` (a batch-1 pad branch dead for Qwen3-0.6B on all five weights), `config.py` (`:86` says 0 is exempt above `if max_model_len < 1: raise`; `:94-95` says 0 sizes exactly from `max_model_len` while `model_runner.py:233` treats 0 and -1 identically; `:63`'s 'ignored entirely' predates 1f81d721's `min(0.5, util)`) and `platform.py:255` (a dead `if is_cuda():` guard: `is_cuda(None)` is `str(None).startswith('cuda')` = False).",
+   "arithmetic": "Part (a): product <= 1.0003. Part (b): zero tok/s by construction, with an AST-docstring-stripped identity proof against base 3562b65d as the landing condition.",
+   "recommendation": "not selected this round: prose cannot be the round's single variable while a proof form that unblocks two carried defects is available. It stays first in the zero-tok/s queue."
+  },
+  {
+   "id": "030427-l4-copy-allocation-class",
+   "role": "memory/allocation (read-only)",
+   "verdict": "closed",
+   "viable": false,
+   "finding": "The copy route was re-priced end to end and reproduces the carried ceiling; the only removable duplicate remains a 16 MB/step b8 re-layout.",
+   "arithmetic": "Whole class <= 1.0198 at a pessimistic 15 GB/s, inside the A/A envelope and below the 1.0423 MDE.",
+   "recommendation": "abstain."
+  },
+  {
+   "id": "030427-l5-sampling-residual",
+   "role": "sampling/tokenizer (read-only)",
+   "verdict": "closed",
+   "viable": false,
+   "finding": "The gate path's sampling content is one `Sampler.forward` per step; the lane re-measured the split it corrected last round and confirmed the argmax floor is inside a closed family.",
+   "arithmetic": "`argmax` 0.2244 ms and `.max().indices` 0.0617 ms, both closed; bit-exact content ~0.029 ms -> index <= 1.0021.",
+   "recommendation": "abstain."
+  },
+  {
+   "id": "030427-l6-bench-rep-independence",
+   "role": "benchmark methodology (read-only)",
+   "verdict": "measurement-only-blocked",
+   "viable": true,
+   "finding": "`bench_cpu` publishes numbers no single run produced: prompts are built once outside `for rep in range(reps)` (`:658` vs `:661`), one engine serves every rep, `enable_prefix_caching` defaults True at `:581` with no CLI opt-out, and `median_row` at `:634` takes `values[len(values)//2]`, which at the shipped `--reps 2` is the maximum. 14 of the 20 published rows are therefore a per-column splice of one cold and one warm run, and 11 of 20 fail `out_tok_s == n_requests*output_len/wall_s` at 2% (S3/B1/L2048 prefill 3999.54 -> 289.08 ms at identical decode).",
+   "arithmetic": "Zero tok/s by construction; the gate chain is insulated (`bench_gate.py:210` uses `statistics.median`, `run_gate.py:475` passes `--no-prefix-cache`), so v001-v011 and the 78.76 tok/s b8 series cannot move.",
+   "recommendation": "deferred again, not refused -- and now unblocked: the approved arm is the proof form this defect needed. Its landing unit (two co-dependent hunks plus a quiet-host re-baseline of `summary.csv`, `RESULTS.md`, `raw/`, `env.json`, `hw.json`, `figs/`, README and `BENCHMARK.md`) is next round's queue head."
+  },
+  {
+   "id": "030427-l7-engine-kwargs-silent-filter",
+   "role": "correctness/tests (read-only)",
+   "verdict": "viable-blocked",
+   "viable": true,
+   "finding": "`LLMEngine.__init__` builds `config_fields` from `fields(Config)` and forwards only the surviving kwargs, so an unknown keyword yields a fully functional but differently-configured engine with no exception (`mini_vllm/engine/llm_engine.py:35-37`). Verified on the current bytes this round: `num_kvcache_block=16` (singular) builds a 2048-block pool (the default) and `prefix_cache=False` leaves prefix caching ON. The in-tree blast radius is zero (83 call sites, 0 non-Config literals, 26 `**spread` sites that resolve Config-only), and the archived precedent for engine-adjacent proof forms is 94 rows naming a timed path, 79 of them under `mini_vllm/`; `scripts/land_verified.py`, which earlier rounds cited, does not exist.",
+   "arithmetic": "No throughput variable: the check runs once per engine build before the first tensor op, so r = 1.0000 for all three cases and the index is the 1.0 sentinel.",
+   "recommendation": "still blocked, and honestly so: this round licensed the measurement/harness class only (`MEASUREMENT_ONLY_FILES = ('benchmarks/bench_cpu.py',)`), because the engine-inert class is a second schema decision and two schema decisions in one round is two variables. First in the correctness queue; it needs the engine-inert class or a gate round."
+  },
+  {
+   "id": "030427-l8-no-gate-measurement-only-declaration",
+   "role": "release/evidence (read-only)",
+   "verdict": "PATCH_READY",
+   "viable": true,
+   "finding": "The no_gate credential is two-state and the archive is already stretching it: 1087 rows carry `timed_path_untouched: true`, 11 carry `false`, 32 omit the field, 94 true rows name a timed path (79 under `mini_vllm/`) and exactly 2 rows (114552, 115705) list `scripts/run_gate.py` with no `timed_path_proof`. Two confirmed defects are blocked on that shape, not on merit. The approved arm adds `A319`/`check_measurement_only_declaration`, which reads a `measurement_only_change` block (versioned `measurement-only/1`, six keys) and re-derives the confinement from git and the shipped `summary.csv`: gate path clean at `base_sha..anchor`, declared list equal to the real diff over the licensed producer, `perf_index` exactly 1.0, rebaseline row count and identity-violation count recomputed, a compensating proof (test or witness), and a prose inertness argument.",
+   "arithmetic": "Index exactly 1.000 and 0 new audit rows: the arm opens at 0 declaring rows on the shipped archive (`measurement-only: 0 ... 0 ... 0`), so the reading (517 warnings / 0 errors, 67 aa-calibration identities, 0 drift) must not move; the arm's own 16 tests are the only suite delta.",
+   "recommendation": "APPROVED: the only proposal this round that unblocks two carried defects without moving a measured number, and its scope is a reviewed constant with one entry rather than a parameter a row may widen."
+  }
+ ]
+}

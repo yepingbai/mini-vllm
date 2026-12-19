@@ -1,0 +1,166 @@
+{
+ "cv_refused_above_median_load": 2,
+ "cv_refused_below_median_load": 2,
+ "end_load": {
+  "load_range": [
+   10.76953125,
+   16.556640625
+  ],
+  "n": 12,
+  "rows": [
+   {
+    "end": 14.0,
+    "id": "033005",
+    "max_cv": 0.0786,
+    "start": 3.89
+   },
+   {
+    "end": 12.38,
+    "id": "035008",
+    "max_cv": 0.0907,
+    "start": 2.93
+   },
+   {
+    "end": 15.73,
+    "id": "041002",
+    "max_cv": 0.0765,
+    "start": 5.03
+   },
+   {
+    "end": 16.56,
+    "id": "053002",
+    "max_cv": 0.0996,
+    "start": 4.64
+   },
+   {
+    "end": 10.77,
+    "id": "061001",
+    "max_cv": 0.0905,
+    "start": 2.02
+   },
+   {
+    "end": 12.14,
+    "id": "110003",
+    "max_cv": 0.0692,
+    "start": 0.81
+   },
+   {
+    "end": 11.11,
+    "id": "111224",
+    "max_cv": 0.0895,
+    "start": 0.9
+   },
+   {
+    "end": 11.26,
+    "id": "114004",
+    "max_cv": 0.0753,
+    "start": 0.6
+   },
+   {
+    "end": 11.01,
+    "id": "122008",
+    "max_cv": 0.0812,
+    "start": 0.69
+   },
+   {
+    "end": 11.6,
+    "id": "123009",
+    "max_cv": 0.1052,
+    "start": 1.19
+   },
+   {
+    "end": 11.66,
+    "id": "125002",
+    "max_cv": 0.092,
+    "start": 0.98
+   },
+   {
+    "end": 11.95,
+    "id": "130001",
+    "max_cv": 0.0777,
+    "start": 1.7
+   }
+  ],
+  "spearman_cvrefusal_vs_end": -0.3672,
+  "spearman_maxcv_vs_end": -0.042,
+  "spearman_maxcv_vs_start": 0.2797
+ },
+ "load_options": [
+  0.6,
+  0.69,
+  0.81,
+  0.9,
+  0.98,
+  1.19,
+  1.7
+ ],
+ "load_range": [
+  0.60498046875,
+  1.6962890625
+ ],
+ "mean_pi_above_median_load": 1.00182,
+ "mean_pi_below_median_load": 1.00232,
+ "median_load": 0.90380859375,
+ "n": 7,
+ "pooled": {
+  "cv_refusal_rate": 0.5833,
+  "cv_refused_above_median": 3,
+  "cv_refused_below_median": 4,
+  "load_range": [
+   0.60498046875,
+   5.02734375
+  ],
+  "median_load": 1.445556640625,
+  "n": 12,
+  "n_above_median": 6,
+  "n_below_median": 6,
+  "spearman_cv_vs_load": -0.0245
+ },
+ "rows": [
+  {
+   "cv_refused": false,
+   "env_start_1m": 0.80859375,
+   "id": "110003",
+   "pi": 0.990223875984318
+  },
+  {
+   "cv_refused": true,
+   "env_start_1m": 0.90380859375,
+   "id": "111224",
+   "pi": 1.0316442212805603
+  },
+  {
+   "cv_refused": false,
+   "env_start_1m": 0.60498046875,
+   "id": "114004",
+   "pi": 0.9920686714359063
+  },
+  {
+   "cv_refused": true,
+   "env_start_1m": 0.68798828125,
+   "id": "122008",
+   "pi": 0.9953420580323363
+  },
+  {
+   "cv_refused": true,
+   "env_start_1m": 1.19482421875,
+   "id": "123009",
+   "pi": 1.0043238042062472
+  },
+  {
+   "cv_refused": true,
+   "env_start_1m": 0.97900390625,
+   "id": "125002",
+   "pi": 1.0123789448933134
+  },
+  {
+   "cv_refused": false,
+   "env_start_1m": 1.6962890625,
+   "id": "130001",
+   "pi": 0.9887597382090458
+  }
+ ],
+ "spearman_cv_vs_load": 0.1443,
+ "spearman_pi_vs_load": 0.0,
+ "verdict": "load at gate start spans 0.60-1.70; Spearman(pi, load) = 0.000, Spearman(CV refusal, load) = 0.144"
+}

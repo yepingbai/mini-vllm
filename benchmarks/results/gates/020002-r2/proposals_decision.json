@@ -1,0 +1,27 @@
+{
+ "approved": {
+  "cycle": "020002-r2",
+  "id": "ci-workflow-census",
+  "note": "写 §7.186：两份 workflow 的 22 个 step、静态对账与 7 个未被调用的门禁脚本"
+ },
+ "filed": [
+  "ci-workflow-census",
+  "ci-workflow-census-w2",
+  "ci-workflow-census-w3",
+  "ci-workflow-census-w4",
+  "ci-workflow-census-w5",
+  "ci-workflow-census-w6",
+  "ci-workflow-census-w7",
+  "ci-workflow-census-w8"
+ ],
+ "record": "benchmarks/results/gates/020002-r2/proposals.json",
+ "refuted": [
+  "ci-workflow-census-w2",
+  "ci-workflow-census-w3",
+  "ci-workflow-census-w4",
+  "ci-workflow-census-w5",
+  "ci-workflow-census-w6",
+  "ci-workflow-census-w7",
+  "ci-workflow-census-w8"
+ ]
+}

@@ -1,0 +1,122 @@
+{
+ "schema_version": 1,
+ "cycle": "051401",
+ "filed_lanes": "[{\"lane\": \"laneA\", \"id\": \"laneA-051401-linear-deletion-upper-bound\", \"title\": \"量测 §7.364.G#1 的「删除上界」：b1 线性路径比同字节纯读只多 4.23 ms（r_b1 = 1.0714 ⇒ index 1.0233），唯一可施工的 no-copy 变体在 M=1 省 −0.09 ms、在 M=8 慢 2.21×（本条 lane 应予划掉）\", \"filed_at\": \"/data/home/lucasbai/dsh_output/051401/laneA/proposal.json\", \"filed_clock\": \"05:47:20\", \"gate_required\": false, \"verdict\": \"REJECTED_CLOSED\"}, {\"lane\": \"laneB\", \"id\": \"laneB-051401-sdpa-operand-contiguity\", \"title\": \"SDPA operand continuity: the really-deleted attention segment is 10-16% of a decode step (so the carried 1.0263 upper bound is wrong), but the only constructible one-variable version of it buys 0.6-1.5% -> index <= 1.009. Do not file as a gate change; drop laneB from the candidate pool and re-scope the 10-16% as a kernel-writing line, not a one-variable line.\", \"filed_at\": \"/data/home/lucasbai/dsh_output/051401/laneB/proposal.json\", \"filed_clock\": \"05:38:36\", \"gate_required\": false, \"verdict\": \"REJECTED_CLOSED\"}, {\"lane\": \"laneC\", \"id\": \"laneC-kv-write-decode\", \"title\": \"Decode KV-cache write/scatter/index block: measured, deletable share < 8.5%, line refuted\", \"filed_at\": \"/data/home/lucasbai/dsh_output/051401/laneC/proposal.json\", \"filed_clock\": \"05:44:17\", \"gate_required\": false, \"verdict\": \"REJECTED_CLOSED\"}, {\"lane\": \"laneD\", \"id\": \"laneD-prefill-thread-width-16\", \"title\": \"Prefill 耗时构成实测：98% 是 28 层前向、其中 83% 是稠密 SGEMM；唯一可施工的最小变量（prefill 线程宽度 24→16）只买到 r_pre 1.0262，prefill 这条线上界不足，建议划掉\", \"filed_at\": \"/data/home/lucasbai/dsh_output/051401/laneD/proposal.json\", \"filed_clock\": \"05:46:55\", \"gate_required\": false, \"verdict\": \"REJECTED_CLOSED\"}, {\"lane\": \"laneE\", \"id\": \"051401-laneE-threads-positivity-freeze\", \"title\": \"threads 可用性判据在 HEAD 已落地（§7.362 / c3d0c2ec）：再补一条「解析后为正整数」的冻结条款只会弱化现有严格整数守卫，真正的剩余债在 _contract 的静默回落\", \"filed_at\": \"/data/home/lucasbai/dsh_output/051401/laneE/proposal.json\", \"filed_clock\": \"05:17:06\", \"gate_required\": false, \"verdict\": \"REJECTED_CLOSED\"}, {\"lane\": \"laneF\", \"id\": \"laneF-051401-a316-threads-not-positive\", \"title\": \"A316: a thread count that parses to a non-positive integer (or a JSON bool) is a run that cannot have happened -- one new read-only arm beside A20, which keeps its own rule untouched\", \"filed_at\": \"/data/home/lucasbai/dsh_output/051401/laneF/proposal.json\", \"filed_clock\": \"05:24:45\", \"gate_required\": false, \"verdict\": \"REJECTED_QUEUED\"}, {\"lane\": \"laneG\", \"id\": \"laneG-051401-a198-owner-binding\", \"title\": \"A198: bind each quoted --flag to the parser its own command span names, not to the line's first scripts/ mention (flag findings 15 -> 3, checked flags 150 -> 143, legitimate spans lost 0)\", \"filed_at\": \"/data/home/lucasbai/dsh_output/051401/laneG/proposal.json\", \"filed_clock\": \"05:23:04\", \"gate_required\": false, \"verdict\": \"APPROVED\"}, {\"lane\": \"laneH\", \"id\": \"laneH-051401-audit-cycle-040355\", \"title\": \"只读复核 cycle 040355（§7.364/§7.364.L）：13 条可机器复核断言里 12 条逐字复现，1 条（published 块的来源解释）被 git 推翻——M3 把 M2 盖的章 6fde5356/1bbf9498 手改成了发布提交自己的 727e0b7d/2e6ccc19\", \"filed_at\": \"/data/home/lucasbai/dsh_output/051401/laneH/proposal.json\", \"filed_clock\": \"05:30:31\", \"gate_required\": false, \"verdict\": \"REJECTED_QUEUED\"}]",
+ "filed": "[\"laneA\", \"laneB\", \"laneC\", \"laneD\", \"laneE\", \"laneF\", \"laneG\", \"laneH\"]",
+ "lane_count": 8,
+ "not_filed": "[]",
+ "late_filed": "[]",
+ "filed_after_decision": "[]",
+ "approved": "laneG-051401-a198-owner-binding",
+ "approved_lane": "laneG",
+ "record": "每份提案的完整 JSON 在 /data/home/lucasbai/dsh_output/051401/<lane>/proposal.json；本文件只留 id、单变量与裁决。",
+ "note": "8 个只读 worker 各写 1 份，全部早于裁决（最晚 05:47:20，裁决 05:48:19）；TL 只批 1 个。",
+ "proposals": {
+  "laneA": {
+   "lane": "laneA",
+   "id": "laneA-051401-linear-deletion-upper-bound",
+   "title": "量测 §7.364.G#1 的「删除上界」：b1 线性路径比同字节纯读只多 4.23 ms（r_b1 = 1.0714 ⇒ index 1.0233），唯一可施工的 no-copy 变体在 M=1 省 −0.09 ms、在 M=8 慢 2.21×（本条 lane 应予划掉）",
+   "single_variable": "本提案是**否证提案**（verdict (b)），不建议施工；被否证的那个变量是 mini_vllm/layers/linear.py:116-120 的 panel 运输步：改前 `out = torch.bmm(x.expand(n_panels, -1, -1), weight_panels)` / `out = out.transpose(0, 1).reshape(rows, out_features)` / `return out[:rows]`（一次 [C,rows,panels] → [rows,out] 的跨步拷贝，b1 每步 1.98 MB、113 次拷贝实测 1.41 ms）；改后 `y = torch.empty(rows, out_features); torch.bmm(x.expand(n_panels, -1, -1), weight_panels, out=y.view(rows, n_panels, out_features // n_panels).transpose(0, 1)); return y`（拷贝写进目标，数值逐位相同）。替换件与对照组都已在 scratch 模块里做成进程内替身（/data/home/lucasbai/dsh_output/051401/laneA/probe6b.py 的 var_nocopy / var_preT），未改动 mini_vllm/ 任何字节。",
+   "gate_required": false,
+   "verdict": "REJECTED_CLOSED",
+   "filed_at": "/data/home/lucasbai/dsh_output/051401/laneA/proposal.json",
+   "filed_clock": "05:47:20",
+   "not_approved_why": "它把 §7.364.G#1 的「删除上界」实测掉了：b1 每步 63.4455 ms 里 `_linear` 占 60.16%，而「同字节纯读」比运输路径只少 4.23 ms（6.66%，r_b1=1.0714），门禁档案口径的 4.90 ms 也只给 1.0272，都低于单 case 所需的 1.0927；它自己的 no-copy 变体（bmm `out=`）省 −0.089 ms、在 M=8 上慢 2.21×。它顺带改正了 carried 的 `r_b1=1.0961`：那个数需要省 5.56 ms，比它自己引用的 4.90 ms 还大 13.5%。预登记预测 [1.13,1.22] 落在区间下方外侧 ⇒ 这条 lane 划掉。"
+  },
+  "laneB": {
+   "lane": "laneB",
+   "id": "laneB-051401-sdpa-operand-contiguity",
+   "title": "SDPA operand continuity: the really-deleted attention segment is 10-16% of a decode step (so the carried 1.0263 upper bound is wrong), but the only constructible one-variable version of it buys 0.6-1.5% -> index <= 1.009. Do not file as a gate change; drop laneB from the candidate pool and re-scope the 10-16% as a kernel-writing line, not a one-variable line.",
+   "single_variable": "Make the SDPA operands contiguous in the layout SDPA wants, at the two call sites that hand it non-contiguous transposed views: mini_vllm/layers/attention.py:304-307 (b1 decode, q[0:1].transpose(0,1).unsqueeze(0) / k_i.transpose(0,1).unsqueeze(0) / v_i.transpose(0,1).unsqueeze(0), where k_i/v_i are a zero-copy view out of the paged cache) and mini_vllm/layers/attention.py:347-353 (b8 decode, q_b = q.unsqueeze(2) then k_b = k.transpose(1,2) / v_b = v.transpose(1,2) on top of a k_mirror slice; the non-mirror branch gathers with k_cache[ids].reshape(...) at :341-343). Before: operands are strided views (is_contiguous() == [True, False, False] for k/v in both cases; measured strides recorded in p4.json). After: k/v materialised as contiguous [B, H_kv, L, D] (a .contiguous() at the call site, or a k_mirror whose token stride is exactly H_kv*D so the [B,L,H,D] slice stays dense). Pre-registered prediction for this exact edit: body 27.5% faster at the real shapes (A 160us -> B 116us per layer at b1 L=144, 1 thread), but it must pay the operand copy itself (copy_kv 54us per layer measured in the same process), so net per step = 28*(160-116-54) us = -0.03 ms, i.e. a measured net loss, and therefore index does NOT pass; predicted index for the whole edit in both decode cases is 1.000 +/- 0.004, not 1.03.",
+   "gate_required": false,
+   "verdict": "REJECTED_CLOSED",
+   "filed_at": "/data/home/lucasbai/dsh_output/051401/laneB/proposal.json",
+   "filed_clock": "05:38:36",
+   "not_approved_why": "它推翻了 carried 的「SDPA 整块免费也只 1.0263」：把整段 `_naive_decode` 换成形状正确的零张量，b1 省 9.41 ms（10.5%）、b8 省 36.55 ms（16.4%），删除上界 index 1.1016——**这是本轮各 lane 量到的最大单块**。但唯一可施工的单变量（操作数连续性）实测净收益为负：SDPA 本体快 27.5%（44 µs/层）却必须自付 54 µs/层的 k/v 拷贝，净 −0.28…−0.39 ms/step，index ≤1.009。要吃下这块必须在 TIMED 文件里写新的 attention kernel，那是项目不是 bench 变量 ⇒ 本轮不开，转入「kernel 工作」清单，重开条件是空闲机上重测 b1 段占比仍 ≥8%。"
+  },
+  "laneC": {
+   "lane": "laneC",
+   "id": "laneC-kv-write-decode",
+   "title": "Decode KV-cache write/scatter/index block: measured, deletable share < 8.5%, line refuted",
+   "single_variable": null,
+   "gate_required": false,
+   "verdict": "REJECTED_CLOSED",
+   "filed_at": "/data/home/lucasbai/dsh_output/051401/laneC/proposal.json",
+   "filed_clock": "05:44:17",
+   "not_approved_why": "KV 写入/搬运/索引整块在 decode 每步 2.06 ms（b1，2.0%）与 4.97 ms（b8，2.9%）；删除上界（no-op 替身，交替 9 次）b1 r=1.0413、b8 r=1.0613 ⇒ index 上界 1.0339，但机器被其它 lane 压到 loadavg 32–52，配对中位比只有 4.1%/3.0% ⇒ index 1.024。两套估计都不到 1.03，更远低于单 case 的 1.0927；子块里 `index_copy_` 只有 1.62 GB/s、每层固定开销 hoist 只值 0.44%，且 key 已 contiguous、无隐式拷贝 ⇒ 划掉。"
+  },
+  "laneD": {
+   "lane": "laneD",
+   "id": "laneD-prefill-thread-width-16",
+   "title": "Prefill 耗时构成实测：98% 是 28 层前向、其中 83% 是稠密 SGEMM；唯一可施工的最小变量（prefill 线程宽度 24→16）只买到 r_pre 1.0262，prefill 这条线上界不足，建议划掉",
+   "single_variable": "mini_vllm/platform.py:108-110 `prefill_threads(wide=True)` 的 SMT 加宽量（sibling_wide = physical*3//2 → min(24, logical)）：把 prefill forward 的线程数从 24 改成 16（等价于 MINI_VLLM_PREFILL_THREADS=16 的常量版本），只影响 `_run_prefill`（model_runner.py:713-721）在 prefill 期间 set_num_threads 的目标值，decode 期间仍是配置的 8。",
+   "gate_required": false,
+   "verdict": "REJECTED_CLOSED",
+   "filed_at": "/data/home/lucasbai/dsh_output/051401/laneD/proposal.json",
+   "filed_clock": "05:46:55",
+   "not_approved_why": "它是本轮唯一系统量过 prefill 的 lane：gate 形状下 874.4 ms 里 98.1% 是 28 层前向，其中 MLP 47.5%、attention 14.8%，约 83% 是稠密 SGEMM、实测 ≈600 GFLOP/s（16 核 AVX2 fp32 峰值的 38%）。三个典型浪费（lm_head 算全部 token、batch padding、显式 causal mask）被逐条实测否掉。唯一可施工的旋钮 `prefill_threads(wide=True)` 24→16 只值 22.3 ms / 2.55%（index 1.0087），离门禁要求的 74.2 ms（r_pre 1.0927）只到 30%；attention 段即使换成完美内核也只 9.05%（index ≤1.0320），而 carried 的真实实现只到 1.020 ⇒ 这条线本轮划掉，记入「更快 SGEMM」这条不属于 repo 级变量的清单。"
+  },
+  "laneE": {
+   "lane": "laneE",
+   "id": "051401-laneE-threads-positivity-freeze",
+   "title": "threads 可用性判据在 HEAD 已落地（§7.362 / c3d0c2ec）：再补一条「解析后为正整数」的冻结条款只会弱化现有严格整数守卫，真正的剩余债在 _contract 的静默回落",
+   "single_variable": "任务要求的那一处 code 级变化，改前/改后都落在 scripts/version_snapshot.py 的 _freeze_preconditions 尾部：改前（HEAD e3c97930，scripts/version_snapshot.py:661-669）`threads = contract.get(\"threads\")` 后接 `if isinstance(threads, bool) or not isinstance(threads, int) or threads <= 0: raise BundleError(...)`（严格 int 守卫，报错文本已含 'not a positive integer' 与原值 `threads={threads!r}`）；改后（本提案若施工的唯一形态）= 把该条件换成 A20/A13 的数值口径，即 `num = float(threads) (TypeError/ValueError -> None, NaN -> None)`；`if num is None or num <= 0: raise BundleError(...)`，从而文本 \"8\" 判为可用、\"eight\" 判为不可用。净差异实测只有一格：`contract[\"threads\"]` 为文本 \"8\" 时由拒变放行（proposal 附 probe_red.py）；而 _contract（scripts/version_snapshot.py:354-357，`threads = _num(config.get(\"threads\")); contract[\"threads\"] = int(threads)`）保证输出永远是 int，所以这一格在真实档案上不可达（1194/1194 行、11/11 包 contract.threads 都是 int 8）。真正的债（§7.362.G#3 = §7.364.G#2 正文）不在这条条款，而在 scripts/version_snapshot.py:354-357：_num 把 \"eight\"/\"\"/null 一并吞成 None，再回落到字面量 8，冻结条款按值永远看不见。",
+   "gate_required": false,
+   "verdict": "REJECTED_CLOSED",
+   "filed_at": "/data/home/lucasbai/dsh_output/051401/laneE/proposal.json",
+   "filed_clock": "05:17:06",
+   "not_approved_why": "它把 §7.364.G#2 这条 carried 队列项**证伪**了：`_freeze_preconditions` 尾部的严格正整数守卫（`scripts/version_snapshot.py:661-669`）早在 015712（`c3d0c2ec`）就已落地，`0`/`-1`/`True` 今天全抛，7 条测试在 `tests/test_version_snapshot_contract_usability.py:198-285`；所以本轮没有「写入端收 threads」这个变量可做。它同时改正了两个数字：账本是 1194 行不是 1193、`config.threads` 为 8 的是 69 行不是 66。真债在**另一个函数**：`_contract` 的 `_num→None→字面量 8` 回落会让 `\"eight\"`/`\"\"`/`null` 静默冻成 8（今天 0 行），且必须区分「缺席」（v001–v007 依赖回落）与「写了但不可解析」⇒ 作为**新变量**排下一轮，不与守卫混。"
+  },
+  "laneF": {
+   "lane": "laneF",
+   "id": "laneF-051401-a316-threads-not-positive",
+   "title": "A316: a thread count that parses to a non-positive integer (or a JSON bool) is a run that cannot have happened -- one new read-only arm beside A20, which keeps its own rule untouched",
+   "single_variable": "One new arm id and nothing else: `check_bundle_threads_positive(rep, paths, threadpos_counts=None)` in scripts/check_evidence.py emits `A316-threads-not-positive` (ERROR) when a thread-count value, judged ON ITS OWN SIDE, parses through `_a13_float` to a number that is not > 0, or is a JSON bool (float(True) == 1.0, so the bool test has to come first). Both sides of the A20 pair are judged independently and unconditionally: `versions/vNNN/manifest.json` `contract.threads` (bundle side) and every `benchmarks/ledger/*.json` `config.threads` (row side, including rows no bundle is bound to). A20's body, its five-cell counter, its `contract:` summary line and its code `A20-contract-drift` are NOT touched; A13's `_a13_float` is reused, not modified. `8`, `8.0`, `\"8\"`, `\"8.0\"` stay silent; `0`, `-1`, `0.0`, `\"0\"`, `true` are reported. A positive non-integer (8.5) and an unparseable value (\"abc\", null) are explicitly out of scope (stated limit in the docstring), so this is not the rejected lane1 guard re-run: it never says \"threads was not written\".",
+   "gate_required": false,
+   "verdict": "REJECTED_QUEUED",
+   "filed_at": "/data/home/lucasbai/dsh_output/051401/laneF/proposal.json",
+   "filed_clock": "05:24:45",
+   "not_approved_why": "提案本身是干净的（新 arm A316、真实档案三处面 0 命中、finding 集 1480/1480 逐字节相同、8/8 变异被抓、6/6 正确值形状静默、A20 五格计数一位不改），但它是**新增一条 ERROR**：今天 0 命中不改变 `ERRORS 0 / WARNINGS 503`，可一旦未来出现 `threads<=0` 的行或契约，发布门禁就会变红——这是设计意图，但按 A315 的先例（同类「未来才会发生」的债选 WARN）需要在 parity 与 severity 之间先想清楚，而且它在 030321 的未落地提案里已被按名字预登记过（A316/A317 二选一）。一轮只批一个变量，本轮批了 laneG，它排下一轮第一顺位（先定 severity，再定 id）。"
+  },
+  "laneG": {
+   "lane": "laneG",
+   "id": "laneG-051401-a198-owner-binding",
+   "title": "A198: bind each quoted --flag to the parser its own command span names, not to the line's first scripts/ mention (flag findings 15 -> 3, checked flags 150 -> 143, legitimate spans lost 0)",
+   "single_variable": "One predicate change inside check_doc_cli_flags (scripts/check_evidence.py:17469-17549): a flag is bound to the parser its own inline-code span names when that span names one, otherwise to any parser the line cites; a flag inside a span that is some other program's command (git diff ...) is skipped instead of accused. Concretely: insert helpers after scripts/check_evidence.py:17466 (A198_BARE = bare '<name>.py' mentions; _a198_span() = inline-code span around a position; _a198_program()/ _a198_resolve() = program token -> scripts/<name>.py, skipping python/uv/sudo wrappers and ':NNN' line suffixes; _a198_owners() = every parser the line cites by full path or bare basename; _a198_span_owner() = (owner, is_foreign) for the span holding the flag). Replace scripts/check_evidence.py:17543-17549 ('for flag in A198_FLAG.findall(line):' + acceptance against accepted[name] + add()) with a finditer loop that (a) skips a flag when _a198_span_owner() reports a foreign program and no scripts/ parser is cited inside that span, (b) otherwise accepts the flag when the span's owner (or, if the span names no program, any parser the line cites) defines it, (c) still counts every non-skipped flag in docflag_counts and reports the same A198-doc-cli-flag WARN with the same message. The line set (all 574 lines citing scripts/<name>.py, README.md + docs/*.md), the missing-script branch (17534-17541), and flags that live in a neighbouring span of the same line all stay in scope; nothing is scoped to the command tail.",
+   "gate_required": false,
+   "verdict": "APPROVED",
+   "filed_at": "/data/home/lucasbai/dsh_output/051401/laneG/proposal.json",
+   "filed_clock": "05:23:04",
+   "not_approved_why": null
+  },
+  "laneH": {
+   "lane": "laneH",
+   "id": "laneH-051401-audit-cycle-040355",
+   "title": "只读复核 cycle 040355（§7.364/§7.364.L）：13 条可机器复核断言里 12 条逐字复现，1 条（published 块的来源解释）被 git 推翻——M3 把 M2 盖的章 6fde5356/1bbf9498 手改成了发布提交自己的 727e0b7d/2e6ccc19",
+   "single_variable": "benchmarks/results/gates/040355/pytest.json:22-23 把 `final_head`/`final_tree` 恢复为 M2 由 run_tree_stamp() 实际盖下的 `6fde53560e5b09fd5f088b3b1c2637304945348c` / `1bbf9498b2e9154bd4cd01278a0f25299dac5975`（= 全量套件真正跑的那棵树），并同步改掉 docs/CYCLE_RUNBOOK.md:36755 的解释句（现句把“改名后的值”说成 run_tree_stamp 的产物，且声称与 030321 记法一致——两者都不成立）",
+   "gate_required": false,
+   "verdict": "REJECTED_QUEUED",
+   "filed_at": "/data/home/lucasbai/dsh_output/051401/laneH/proposal.json",
+   "filed_clock": "05:30:31",
+   "not_approved_why": "它的 13 条可机器复核断言里 12 条逐字复现（普查 1194/69/65/65/4、上一轮 1193/68/64/64/4、四条自普查位移 +5/+2/+2/+2、ahead 三档、16 文件 +706/−35、行 26 键、gate-dir-copy-pairing 5228/0 等），并抓到**一条真缺陷**：cycle 040355 的 `pytest.json` 的 `published.final_head/final_tree` 被我在 M3 里手改成了发布提交 `727e0b7d`/`2e6ccc19`，而 `run_tree_stamp()` 盖的是**套件跑的那棵树** `6fde5356`/`1bbf9498`（`git show 727e0b7d:…/pytest.json` 是原值，M3 的 diff 是手改）。这条不是「再做一个变量」，是对上一轮证据的更正，本轮以**证据更正**身份落地（不占变量位），原始值在 §7.365.D 保留。"
+  }
+ },
+ "verdicts": {
+  "laneA-051401-linear-deletion-upper-bound": "REJECTED_CLOSED",
+  "laneB-051401-sdpa-operand-contiguity": "REJECTED_CLOSED",
+  "laneC-kv-write-decode": "REJECTED_CLOSED",
+  "laneD-prefill-thread-width-16": "REJECTED_CLOSED",
+  "051401-laneE-threads-positivity-freeze": "REJECTED_CLOSED",
+  "laneF-051401-a316-threads-not-positive": "REJECTED_QUEUED",
+  "laneG-051401-a198-owner-binding": "APPROVED",
+  "laneH-051401-audit-cycle-040355": "REJECTED_QUEUED"
+ },
+ "verdict_vocabulary": {
+  "APPROVED": "本轮唯一施工的变量",
+  "REJECTED_NEEDS_INFO": "提案自身的事实基础有错或与已批准变量争同一个值的判定，须收窄/重测后再提",
+  "REJECTED_QUEUED": "提案成立且可施工，但本轮已批了别的变量（一轮一变量），排进下一轮队列",
+  "REJECTED_MEASUREMENT_ONLY": "本轮只交付度量与`删除上界`算术，不构成可提交的性能变量",
+  "REJECTED_CLOSED": "本轮用算术把自己的假设关死，这条线从候选池划掉"
+ },
+ "verdicts_note": "裁决原文逐条在 proposals_decision.json 的 `verdicts` / `not_approved_ids` / `notes`；本字段只做词表解释，不新增判断。"
+}

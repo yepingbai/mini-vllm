@@ -1,0 +1,75 @@
+{
+ "run_id": "134905",
+ "filed": [
+  {
+   "proposal_id": "134905-p1-sched-host-prelude-fusion",
+   "lane": "scheduling",
+   "kind": null,
+   "title": "Fuse the per-step host input prelude (prepare_decode + prepare_sample + prepare_bans + prepare_seeds + plan_kv_mirror row/tables) into one preallocated, reused buffer written in place",
+   "viable": false,
+   "verdict": "REJECTED",
+   "why": "Viable=false by its own arithmetic: deleting 100% of the fusable host prelude (prepare_decode + prepare_sample + prepare_bans + prepare_seeds + plan_kv_mirror) gives r_b1 1.002415, r_b8 1.002065, r_pre 1.000467 -> perf_index 1.00165, inside the A/A null band.",
+   "file": "/data/home/lucasbai/dsh_output/cycle-134905/proposals/p1-sched.json"
+  },
+  {
+   "proposal_id": "134905-p2-kv-prefill-store-contiguous-run",
+   "lane": "attention/kv",
+   "kind": null,
+   "title": "Attention+KV is 11.5% (b8) / 5.1% (b1) / 14.2% (prefill) of the three gate steps; the only lever that survives measurement is the prefill KV-store contiguous-run fast path, worth perf_index 1.0062 - lane is dead",
+   "viable": false,
+   "verdict": "REJECTED",
+   "why": "Not approved this round.",
+   "file": "/data/home/lucasbai/dsh_output/cycle-134905/proposals/p2-kv.json"
+  },
+  {
+   "proposal_id": "134905-p3-linear-b8-blocking-ceiling",
+   "lane": "linear",
+   "kind": null,
+   "title": "Per-shape bmm panel count + panel->row-major epilogue copy are bit-exact but capped at index ~1.024 measured (need 1.0927 on one case): do not burn a gate",
+   "viable": false,
+   "verdict": "REJECTED",
+   "why": "Not approved this round.",
+   "file": "/data/home/lucasbai/dsh_output/cycle-134905/proposals/p3-linear.json"
+  },
+  {
+   "proposal_id": "134905-p4-mem-decode-alloc-churn",
+   "lane": "memory",
+   "kind": null,
+   "title": "Decode-loop allocator churn is 6.27 MB/1506 blocks (b1) and 66.0 MB/1648 blocks (b8) per step and costs only 0.65/1.09 ms of allocator CPU; even deleting all of it caps perf_index at 1.0072 < 1.03",
+   "viable": false,
+   "verdict": "REJECTED",
+   "why": "Ceiling arithmetic closes it: 0.649 ms (b1) and 1.088 ms (b8) of allocator CPU against 61.639/100.162 ms steps, and even deleting 100% of the churn caps perf_index at 1.00719; the removable subset is 0.079/0.122 ms.",
+   "file": "/data/home/lucasbai/dsh_output/cycle-134905/proposals/p4-mem.json"
+  },
+  {
+   "proposal_id": "134905-p5-samp-chat-tools-refused",
+   "lane": "tokenizer/sampling",
+   "kind": "no_gate",
+   "title": "Refuse the OpenAI tool-calling contract on /v1/chat/completions instead of silently swallowing it as an unknown extra",
+   "viable": true,
+   "verdict": "APPROVED",
+   "why": "The only filed lane whose unit is both red on today's bytes and entirely off the timed path: the refusal is a field check in the FastAPI handler, and benchmarks/bench_gate.py:66 imports only LLMEngine and SamplingParams, so no gate window is spent. Same declare-and-refuse decision as echo (130743) and suffix (133217), with the red state measured on the real checkpoint, not just the toy fixture.",
+   "file": "/data/home/lucasbai/dsh_output/cycle-134905/proposals/p5-samp.json"
+  },
+  {
+   "proposal_id": "134905-p6-meth-a322-cited-construct",
+   "lane": "methodology",
+   "kind": "no_gate",
+   "title": "A322-cited-construct: the operating prompt's line-number citations must still name the construct they point at (13 pinned probes, 6 already wrong today)",
+   "viable": true,
+   "verdict": "REJECTED",
+   "why": "New WARN-only audit arm (A322-cited-construct: line-number citations in the operating prompt must still name the construct they point at; its counts triple fires 6 times on today's tree, so WARNINGS would go 532 -> 538). Honest and off the timed path, but it is an auditor extension rather than a repair of the round's subject, and one unit per round is the rule: re-queued as the audit-arm candidate for the next round.",
+   "file": "/data/home/lucasbai/dsh_output/cycle-134905/proposals/p6-meth.json"
+  },
+  {
+   "proposal_id": "134905-p7-corr-abort-usage-counters",
+   "lane": "correctness",
+   "kind": "needs_gate",
+   "title": "Count an aborted request's usage in the facade token counters so /metrics stops contradicting the usage the client was handed",
+   "viable": false,
+   "verdict": "REJECTED",
+   "why": "Real defect (aborted requests never fold their usage into _totals, so /metrics counts the request and none of its tokens), but the one-line fix sits in mini_vllm/engine/async_engine.py, which is on the timed path, so a perf-neutral no_gate merge is not available: it needs a real gate window and is re-queued unchanged.",
+   "file": "/data/home/lucasbai/dsh_output/cycle-134905/proposals/p7-corr.json"
+  }
+ ]
+}

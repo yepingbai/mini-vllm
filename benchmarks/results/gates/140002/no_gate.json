@@ -1,0 +1,105 @@
+{
+ "cycle": "140002",
+ "kind": "no_gate",
+ "branch": "bench-dev-improved-140002-agent1",
+ "base_sha": "3a8df55",
+ "approved_proposal": "rel-140002-A17-accuracy-unadmitted: the A16 certificate reader must admit exactness only in the shapes the writer's accuracy_gate() would record -- 0 < total == exact, token_agreement 1.0, mode None or 'exact'",
+ "decision": "rejected",
+ "timeout": false,
+ "passed": false,
+ "perf_index": 1.0,
+ "b8_tok_s": 80.25020714912088,
+ "b8_basis": "unchanged; accepted v010 level (run_id 091641) metrics.decode_b8.candidate.primary_tok_s. No timing and no gate were run this cycle.",
+ "one_variable": "none performance-related. The single landing is one evidence-integrity variable in scripts/check_evidence.py: a new A17 arm inside check_ledger_accuracy that re-applies the writer's own admission predicate (scripts/record_ledger.py:227-267) to the certificate it re-reads, so a certificate that A16 currently calls exact while record_ledger.accuracy_gate() would refuse it is reported as A17-accuracy-unadmitted instead of silently certifying the chain. +65/-3 in scripts/check_evidence.py plus 4 cases in tests/test_check_evidence_scan_scope.py; off the timed path; no benchmark input, threshold, golden file or measurement convention touched.",
+ "changed_files": [
+  "scripts/check_evidence.py",
+  "tests/test_check_evidence_scan_scope.py",
+  "benchmarks/results/gates/140002/no_gate.json",
+  "benchmarks/results/gates/140002/pytest.json",
+  "benchmarks/ledger/140002.json"
+ ],
+ "timed_path_untouched": true,
+ "timed_path_proof": [
+  "scripts/check_evidence.py is the archive validator; scripts/run_gate.py imports it lazily and only inside _evidence_reader() (scripts/run_gate.py:202-216) for the A15 stale-marker rule, and never calls check_ledger_accuracy, so the new arm is unreachable from a gate.",
+  "the engine, the server and benchmarks/bench_gate.py never import check_evidence at all: `grep -rn 'check_evidence' --include=*.py mini_vllm/ benchmarks/` returns prose only.",
+  "the new arm only runs when the validator re-reads an accepted row's benchmarks/results/gates/<cycle>/accuracy.json; every certificate in the real archive is already admissible, which the report proves: the accuracy line gains ', 0 not admitted as exact'.",
+  "no benchmark input, golden file, threshold or measurement convention was touched: `git diff --stat 3a8df55 bb5b63b` = 2 files, 103 insertions, 3 deletions, all in scripts/ and tests/.",
+  "the real archive's report differs by exactly that one clause: ERRORS 0 (0 baselined, 0 new), WARNINGS 13, RESULT: PASS before and after, and check_release_state.py reports ok true with problems []."
+ ],
+ "reason": "A correctness landing in the evidence validator, so the 1.03 bar is not in play and no gate was burned. TL approved exactly one of the eight proposals: rel-140002-A17-accuracy-unadmitted, carried and re-verified across five cycles and paste-ready at this HEAD with zero offset. The defect is the same reader/writer asymmetry that the last two cycles closed one shape at a time: A16 called a certificate exact whenever `exact == total`, while the writer scripts/record_ledger.py's accuracy_gate() (:227-267) also requires `0 < total`, numeric (not string) counts, `token_agreement == 1.0`, and `mode in (None, \"exact\")`. So a certificate with 0/0, \"12\"/\"12\", 12/12 but token_agreement 0.5, or mode \"approx\" passed A16 as proof of exactness although the writer would have refused to record the row, and the accepted row went on multiplying the released chain. The fix does not invent a policy: the new arm re-applies the writer's own predicate to the same document and reports A17-accuracy-unadmitted when it fails, so the reader and the writer can no longer disagree about what an exact run is. Proven in-repo: the 4 new cases fail against the unpatched script (4 failed, 12 passed) and pass after (16 passed), one of them the positive control that a writer-admissible certificate is still admitted, so the arm discriminates in both directions; the full suite is 1053 passed and the clean archive keeps 0 errors / 13 warnings / PASS with the new ', 0 not admitted as exact' clause.",
+ "correctness_evidence": {
+  "bite": "In-repo: tests/test_check_evidence_scan_scope.py::test_a_certificate_the_writer_would_refuse_fails_a17 is parameterised over three certificates that A16 accepts today -- exact 0 / total 0, exact 12 / total 12 with token_agreement 0.5, and string counts \"12\"/\"12\" -- and requires an A17-accuracy-unadmitted line for each; test_an_admissible_certificate_passes_a17 is the positive control that a writer-clean certificate produces none.",
+  "red_first": "The tests diff alone on the unpatched script: `python3 -m pytest tests/test_check_evidence_scan_scope.py -q` -> 4 failed, 12 passed in 1.43s, failing at the A17 assertions because the arm did not exist (the fail-open itself). After the code diff: 16 passed in 1.51s, and `git apply --check -R` confirms the diff is exactly the applied change.",
+  "positive_control": "test_an_admissible_certificate_passes_a17 requires no A17 line for a clean 12/12, token_agreement 1.0, mode 'exact' certificate; the pre-existing A16 cases (missing, unreadable, duplicate-key, not-exact) all still pass, so the two arms stay disjoint and the real archive still reports ', 0 not admitted as exact' with ERRORS 0 / WARNINGS 13 / PASS."
+ },
+ "rule7_note": "T0 14:00:02. All eight lane proposals were in by 14:04:1x; TL approved A17 at 14:03:40 and the construction result was committed at 14:04:42 = T+4:40, inside the T+6 box (branch commit bb5b63b). Full suite green at 14:04:40 (1053 passed, 39.30s) before any record work. No gate existed to start, so the T+7 gate-launch clause is moot.",
+ "proposals": [
+  {
+   "id": "rel-140002-A17-accuracy-unadmitted",
+   "lane": "release/evidence",
+   "verdict": "ACCEPTED and landed (fifth cycle of verification, first landing)",
+   "gist": "A16 called a certificate exact whenever exact == total; the writer's accuracy_gate() also requires 0 < total, numeric counts, token_agreement 1.0 and mode in (None,'exact'), so 0/0, \"12\"/\"12\", token_agreement 0.5 and mode 'approx' certified the chain although the writer would refuse the row. New A17 arm re-applies the writer's predicate. At 3a8df55 both diffs apply with zero offset (2 files, +103/-3); anchors A16_CERT_NAME 1367, _no_duplicate_keys 1370, check_ledger_accuracy 1386, A16 block end 1463, A17 call site 1466, run() reset 1646, print 1781-1783. 4 failed/12 passed -> 16 passed; archive unchanged apart from ', 0 not admitted as exact'; full suite 1053 passed."
+  },
+  {
+   "id": "corr-140002-gate-registry-truthy-g4",
+   "lane": "correctness/tests",
+   "verdict": "proven, deferred (runner-up, now one line from landing)",
+   "gist": "scripts/gate_registry.py:113 accepts `recorded == structural`, so \"G4_reproducibility\": 1 equals True and is published as measured_clean and counted as a citable G4 green, while the same file's :184 refuses that exact value via `is True`. One-line fix `isinstance(recorded, bool) and recorded == structural and metrics == \"measured\"`. On an archive copy: red 1 failed (measured_clean), green 18 passed, 24 related release-state/tooling tests pass, and the real artifact is byte-identical (159 null / 6 false / 76 true, zero numeric values in the archive)."
+  },
+  {
+   "id": "mem-140002-platform-memory-high",
+   "lane": "memory/allocator",
+   "verdict": "re-confirmed red->green at this HEAD, deferred",
+   "gist": "The memory.high-only-host widening (mini_vllm/platform.py:180-190, net +17 lines) re-applies at 3a8df55 with zero offset/fuzz; test-only red half 6 failed / 13 passed, after the prod diff 19 passed; the 3 hardened double-/proc/meminfo-read tests pass 15/15. No gate-time behaviour changes: the sole consumer is model_runner.py:246 startup KV sizing, and /sys/fs/cgroup is read-only here so every cgroup number stays formula arithmetic over tmpdir fixtures."
+  },
+  {
+   "id": "samp-140002-round-sides-test-file",
+   "lane": "sampling/dispersion",
+   "verdict": "the missing half is now written, deferred",
+   "gist": "Wrote the absent tests/test_gate_round_sides.py (5 cases) and regenerated the round-sides diff, because the one stored in cycle-134002 carried a wrong hunk header (+447,25 vs +447,26) that made a verbatim copy 'corrupt patch at line 73'. Red: test alone on an unpatched archive copy -> 5 failed (no build_case_row/side_cv/_loadavg); after applying the regenerated diff -> 5 passed, py_compile clean, source 35,329 -> 36,885 B (+1,556 B), neighbours 22 passed. This is the standing precondition for ever fixing A11's pseudo-replication."
+  },
+  {
+   "id": "meth-140002-null-calibration-block",
+   "lane": "methodology/statistics",
+   "verdict": "final and apply-checked, deferred",
+   "gist": "The corrected block (+20/-9, one file) applies clean inside an archive copy: 369 -> 380 lines, '#### 4.2.1' at L167, block ends L186, the bash fence moves 177 -> 188. Every figure now replays: 10.30% replaced by 10.33% via z = (1.03 - 1.0079487)/0.0174595 = 1.2629983 and Phi(-z) = 0.1032949, CV 4.5714% replaced by sd/mean 2.0165%, and the six-value list that gives 1.01253/0.00900 stays out."
+  },
+  {
+   "id": "sched-140002-max-tokens-context-clamp",
+   "lane": "scheduler/batching",
+   "verdict": "proven silent clamp, deferred",
+   "gist": "Four admission paths are clean (prompt >= max_model_len gives a 400 at api_server.py:382-386/:530-533 and llm_engine.py:78-81; max_num_seqs queues; max_num_batched_tokens chunks head-only; KV exhaustion breaks and stays queued with no spin). The defect: max_tokens is never checked against the remaining context in _build_sampling_params (api_server.py:141-166), so it is silently clamped at scheduler.py:149-151 and the caller gets a 200 with a short output instead of a refusal. 5-line _check_context_budget 400 at both endpoints, with a recorded red/green."
+  },
+  {
+   "id": "attn-140002-per-pass-loadavg",
+   "lane": "attention/kv-cache",
+   "verdict": "legal and cheap, deferred",
+   "gist": "Per-pass loadavg can be recorded off the timed path at scripts/run_gate.py:659-660 (after row['perf_index'], before comparison['rounds'].append(row)) as `row['loadavg'] = os.getloadavg()` guarded by try/except, mirroring :679-682. record_ledger.py:382 passes `rounds` through wholesale, so the field reaches the ledger with zero ledger edits -- unlike a new top-level comparison['passes'], which the whitelisted entry would silently drop. A10/A11 untouched, A12's _a12_walk sees equal dict copies, A13 inert; the only red path is re-recording against a stale artifact. This is what makes any future 'at loadavg N' budget statement falsifiable."
+  },
+  {
+   "id": "lin-140002-fp32-honest-detector-weak",
+   "lane": "gemm-linear",
+   "verdict": "no defect in the path; a real detection gap behind it",
+   "gist": "fp32 is honest end to end -- no fp64, autocast, set_float32_matmul_precision, bias/activation promotion, KV-cache downcast or tied-lm_head downcast (the loader's copy_ is a lossless bf16->fp32 upcast). But the detector is weak: the golden set is self-generated by this same engine, compares only 192 greedy tokens, and check_accuracy.py:106 hardcodes dtype=\"float32\" without asserting the golden's recorded dtype, so a silent precision change could still pass 12/12. Recommended next step: a dtype/rounding assertion plus a bf16 negative control."
+  }
+ ],
+ "deferred_findings": [
+  "corr-140002: one-line `isinstance(recorded, bool)` guard at scripts/gate_registry.py:113 so 1/0 cannot equal True/False and publish as measured_clean; proven red 1 failed -> green 18 passed and the real registry artifact is byte-identical, so this is the cheapest next landing.",
+  "mem-140002: land the memory.high widening (prod.diff + test.diff, zero-offset at this HEAD, 6 failed/13 passed -> 19 passed); state plainly in the record that no cgroup measurement exists.",
+  "samp-140002: land the regenerated round-sides diff together with the new tests/test_gate_round_sides.py (5 failed -> 5 passed) and use only the regenerated diff -- the cycle-134002 copy is corrupt at its hunk header.",
+  "meth-140002: publish the 4.2.1 block (+20/-9 at :167) now that 10.33% replays at z = 1.2629983 and CV is sd/mean 2.0165%.",
+  "sched-140002: reject max_tokens that exceeds the remaining context at admission instead of silently clamping it at scheduler.py:149-151; 5-line _check_context_budget at api_server.py:141-166 plus a 400 at both endpoints.",
+  "attn-140002: record per-pass loadavg at scripts/run_gate.py:659-660 (row['loadavg'] = os.getloadavg(), try/except, mirroring :679-682); `rounds` pass-through already carries it to the ledger. Without it every 'at loadavg N' budget statement stays unfalsifiable.",
+  "lin-140002: the accuracy detector cannot see a silent precision change -- add the dtype assertion at check_accuracy.py:106 against the golden's recorded dtype and a bf16 negative control that must fail 12/12.",
+  "Backlog unchanged: the duplicate-key hook belongs at scripts/check_evidence.py :449/:584/:1436; dangling-symlink 'missing' labels at :482/:839/:1319/:1415/:1727; the timeout regex at :255; the envelope max upper bound; run_gate.py is 0755 with no shebang; the dashboard head_sha is one commit stale."
+ ],
+ "main_touched": false,
+ "test_suite": {
+  "passed": 1053,
+  "failed": 0,
+  "errors": 0,
+  "artifact": "benchmarks/results/gates/140002/pytest.json",
+  "result": "1053 passed, 1 warning in 39.30s",
+  "note": "full suite on the patched tree: `python3 -m pytest tests -q` -> 1053 passed, 0 failed. That is 3a8df55's 1049 plus the 4 new A17 cases, which were run red first in-repo against the unpatched script (4 failed, 12 passed). The one warning is the pre-existing StarletteDeprecationWarning from fastapi.testclient."
+ }
+}

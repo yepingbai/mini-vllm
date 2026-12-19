@@ -1,0 +1,27 @@
+{
+ "id": "075828-y2",
+ "lane": "y2-pristine-snapshot",
+ "verdict": "PROPOSABLE (deferred: one variable per round, y1 took it)",
+ "hypothesis": "tests/test_kv_mirror_plan_atomic.py:57-63 `_assert_pristine` pins the field values of a virgin runner ({} / [None]*ROWS / [0]*ROWS / 0), but plan_kv_mirror mutates before any bail (model_runner.py:459 clears the plan, :462 releases finished rows), so a correct dirty-start bail is unrepresentable and a wipe-to-virgin rollback satisfies every constant.",
+ "single_variable": "Only that test file: replace the constants with an entry snapshot plus `_assert_bail_committed_nothing`, and add two dirty-start cases. Zero production edits.",
+ "files": [
+  "tests/test_kv_mirror_plan_atomic.py"
+ ],
+ "expected_effect": "8 existing cases stay green, 8 -> 10 cases, +3407 characters, test-only.",
+ "risk": "Low; the two new cases assume :459/:462 are the only legal pre-bail mutations.",
+ "test_plan": "Red first: the old `_assert_pristine(wipe)` returns None (lets a wipe through); the new assertion reports 5 moved fields on the same wipe.",
+ "ceiling_estimate": "perf_index_max 1.000 (precision, not bits).",
+ "measurements": {
+  "patch_chars": 3407,
+  "cases": "8 -> 10",
+  "red": "4 failed, 17 passed on the old module"
+ },
+ "evidence": [
+  "tests/test_kv_mirror_plan_atomic.py:57-63",
+  "mini_vllm/model_runner.py:459",
+  "mini_vllm/model_runner.py:462"
+ ],
+ "patch_sketch": "_snapshot / _diff / _assert_bail_committed_nothing + two dirty-start tests.",
+ "red_first": "Measured in 071101-y1: old assertion returns None where the new one names 5 fields.",
+ "transcribed": false
+}

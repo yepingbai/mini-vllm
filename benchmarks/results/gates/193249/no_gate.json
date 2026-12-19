@@ -1,0 +1,49 @@
+{
+ "approved_proposal": "warn-census",
+ "b8_basis": "not measured. 78.76 is v011's decode_b8 candidate (row 033005); this cycle changed no engine file, no gate code and no golden case.",
+ "b8_tok_s": 78.76,
+ "base_sha": "dfafc8e3",
+ "branch": "bench-dev-improved-193249-agent1",
+ "changed_files": [
+  "benchmarks/ledger/193249.json",
+  "benchmarks/results/gates/193249/no_gate.json",
+  "benchmarks/results/gates/193249/pytest.json",
+  "benchmarks/results/gates/193249/proposals_decision.json",
+  "docs/CYCLE_RUNBOOK.md"
+ ],
+ "cycle": "193249",
+ "decision": "rejected",
+ "failure_reasons": [],
+ "kind": "no_gate",
+ "main_touched": false,
+ "note": "The cycle contract treats `WARNINGS: N` from check_evidence.py as a baseline, but no doc said what N is made of. A per-rule census reproduces it: 394 warnings come from 30 rule ids, the top five (A57-new-test-file-missing 126, A56-landed-commit-unresolvable 69, A50-changed-file-missing 42, A58-new-test-name-absent 33, A61-perf-claim-unbacked 21) are 291 = 74%, and the remaining 25 rules add 103 (A52 20, A60 19, A227 13 the largest). Nearly all are advisory notes on immutable historical rows, so the total only grows: it moved 393 -> 394 earlier in this session, and A52 itself moved 18 -> 20 because two more rows were filed by other actors, not because of any regression this cycle. WARNs are not baselined at all: :30796-30798 computes baselined/new for level == ERROR only and prints len(rep) - len(hard) as WARNINGS, so the number is a count, not a baseline. §7.2 therefore gives the grep that reproduces the per-rule split, the dated snapshot, and says to gate on per-rule counts instead of the total. Nothing measured: release-engineering record, perf_index stays 1.0.",
+ "one_variable": "warn-census",
+ "passed": false,
+ "perf_index": 1.0,
+ "proposals": {
+  "approved": "warn-census",
+  "filed": [
+   "warn-census",
+   "warn-census-w2",
+   "warn-census-w3",
+   "warn-census-w4",
+   "warn-census-w5",
+   "warn-census-w6",
+   "warn-census-w7",
+   "warn-census-w8"
+  ],
+  "record": "benchmarks/results/gates/193249/proposals_decision.json"
+ },
+ "reason": "accepted release-engineering record, no perf variable: The cycle contract treats `WARNINGS: N` from check_evidence.py as a baseline, but no doc said what N is made of. A per-rule census reproduces it: 394 warnings come from 30 rule ids, the top five (A57-new-test-file-missing 126, A56-landed-commit-unresolvable 69, A50-changed-file-missing 42, A58-new-test-name-absent 33, A61-perf-claim-unbacked 21) are 291 = 74%, and the remaining 25 rules add 103 (A52 20, A60 19, A227 13 the largest). Nearly all are advisory notes on immutable historical rows, so the total only grows: it moved 393 -> 394 earlier in this session, and A52 itself moved 18 -> 20 because two more rows were filed by other actors, not because of any regression this cycle. WARNs are not baselined at all: :30796-30798 computes baselined/new for level == ERROR only and prints len(rep) - len(hard) as WARNINGS, so the number is a count, not a baseline. §7.2 therefore gives the grep that reproduces the per-rule split, the dated snapshot, and says to gate on per-rule counts instead of the total. Nothing measured: release-engineering record, perf_index stays 1.0.",
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/193249/pytest.json",
+  "baseline": 4490,
+  "delta": 0,
+  "failed": 0,
+  "note": "full suite on this cycle's tree: 4490 passed, 1 warning",
+  "passed": 4490,
+  "raw": "4490 passed, 1 warning"
+ },
+ "timed_path_proof": "git diff --stat dfafc8e3..HEAD lists only the ledger row, this gate directory and CYCLE_RUNBOOK.md: no file under mini_vllm/, no script, no test, no golden case, no threshold and no 评测口径 is touched",
+ "timed_path_untouched": true
+}

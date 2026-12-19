@@ -1,0 +1,9 @@
+{
+ "artifact": "benchmarks/results/gates/082327/pytest.json",
+ "failed": 0,
+ "passed": 4544,
+ "raw": "4544 passed, 1 warning in 1080.70s (0:18:00)",
+ "suite_size": 4544,
+ "exit_code": 0,
+ "note": "发布时间线：第一次全量跑在分支树上（4544 passed, 1073.78s），发布再生 9 个工件后在同一 HEAD 上重跑一次（4544 passed, 1080.70s），记录采用后者。"
+}

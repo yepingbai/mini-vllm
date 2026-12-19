@@ -1,0 +1,49 @@
+{
+  "schema_version": 1,
+  "run_id": "153245",
+  "created_at": "2026-12-17T15:55:20+0800",
+  "branch": "bench-dev-improved-153245-agent1",
+  "proposal_id": "153245-c7",
+  "agent": "agent1",
+  "tl_approval": "APPROVED:153245-c7",
+  "tl_signoff": "REJECTED",
+  "decision": "rejected",
+  "reason": "A324: the approval receipt a gate artifact files must equal the one its own ledger row files -- joins the paired receipt for the first time (1324 rows, 1083 with a receipt, 509 with one on both sides) and names the 6 directories that file another proposal's approval, 3 of which also contradict their own approved_proposal",
+  "notes": "",
+  "kind": null,
+  "config": null,
+  "provenance": null,
+  "rounds": null,
+  "model": {
+    "path": null,
+    "sha256": null
+  },
+  "gate_artifact": "benchmarks/results/gates/153245/proposals_decision.json",
+  "perf_index": null,
+  "candidate": null,
+  "baseline": null,
+  "metrics": null,
+  "accuracy": {
+    "passed": null,
+    "exact": null,
+    "total": null,
+    "token_agreement": null,
+    "mode": null,
+    "git_commit": null,
+    "model_sha256": null,
+    "golden_sha256": null,
+    "invalid_token_ids": null
+  },
+  "failure_reasons": [],
+  "gates": {
+    "G0_scope": true,
+    "G1_tests": true,
+    "G2_accuracy": false,
+    "G3_performance": false,
+    "G4_reproducibility": null,
+    "G5_review": false,
+    "G6_merge": false
+  },
+  "main_touched": false,
+  "gate_duration_s": null
+}

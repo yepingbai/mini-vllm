@@ -1,0 +1,39 @@
+{
+ "run_id": "141001",
+ "cycle": "141001",
+ "branch": "bench-dev-improved-141001-agent1",
+ "base_sha": "898d9e6",
+ "lane_count": 1,
+ "filed": [
+  "141001-surviving-samples"
+ ],
+ "filed_note": "One lane, a documented deviation from the eight-lane brief. Performance lanes (attn, linear, mem, sched, tok, docs, meth): not filed -- closed against the corrected decode model in 152040, every ceiling below the ~5% a draw must clear under the 77% CV refusal rate.",
+ "not_filed": [
+  "performance lanes (attn, linear, mem, sched, tok, docs, meth): not filed -- closed against the corrected decode model in 152040, every ceiling below the ~5% a draw must clear under the 77% CV refusal rate."
+ ],
+ "rejected": {},
+ "approved": {
+  "id": "141001-surviving-samples",
+  "kind": "release-safety",
+  "single_variable": "whether every sample a gate keeps in comparison.json's metrics block appears in the raw.json run archived beside it -- as a multiset, so a duplicated value needs two raw samples; 65 comparisons and 6240 kept values, 7 tests covering a vector drawn from its raw run, a primary value the run never measured, a TTFT value the run never measured, a value kept twice, the prefill out_tok_s fallback, a comparison with no raw file and a missing gates directory, no measurement",
+  "why": "comparison.json keeps a filtered view of the measurement -- collect drops non-finite and non-positive reps -- and the unfiltered reps live in the raw.json beside it. No arm in check_evidence.py mentioned raw.json at all, so the one file that can justify the kept vector had no reader: every ratio, CV and index is computed from that vector, and a value the run never measured would leave all of them unverifiable while the file still looked complete.",
+  "tl_approval": "approved as the cycle's single construction; raw.json is the archive's only unprocessed evidence and nothing had ever read it.",
+  "landed": {
+   "files": [
+    "scripts/check_evidence.py",
+    "tests/test_check_evidence_surviving_samples.py"
+   ],
+   "commit": "343e960357001f6cae2f1e78f79cca983ee45cbd",
+   "tests_added": 7,
+   "predicate": "every value in a metrics block's primary_tok_s_values/ttft_values must appear, as a multiset, in the corresponding field of the raw.json beside it; a value the run never measured is advisory",
+   "archive": "65 comparisons with a raw.json, 6240 kept values traced, 0 not found"
+  }
+ },
+ "carried": {
+  "one-direction": "the arm proves the kept vector is drawn from the raw run; it cannot show the raw run was measured honestly, only that the two files agree.",
+  "four-legacy": "4 of the archive's 69 comparisons predate raw.json and are skipped rather than guessed.",
+  "sampled-away": "a raw sample collect dropped is not required to be in the vector -- the arm never demands the reverse direction.",
+  "commit-reachability": "A56 reads the spelling only; cherry-picks rewrite the SHA, so reachability stays unwitnessed."
+ },
+ "tl_signoff": "agent1 (TL)"
+}

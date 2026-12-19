@@ -1,0 +1,126 @@
+{
+ "cycle": "180643",
+ "run_id": "180643",
+ "kind": "no_gate",
+ "branch": "bench-dev-improved-180643-agent1",
+ "base_sha": "a0b9237613e70de5d7addd04b440e2a6fe75d83b",
+ "head_sha": "13977ed8961c453e0253c4b4e0394c41ec98dc10",
+ "approved_proposal": "memory-capacity-180643",
+ "tl_approval": "SIGNED:memory-capacity-180643",
+ "tl_verdict": ".orchestrator/tl/180643.json (8 verdicts: 1 approved, 7 deferred, 0 rejected)",
+ "proposals_received": 8,
+ "decision": "rejected",
+ "passed": false,
+ "perf_index": 1.0,
+ "perf_index_basis": "sentinel, not a measurement: no gate was run (kind=no_gate). The change executes only inside ModelRunner.allocate_kv_mirror, i.e. during engine construction, and is a numeric identity at the gate's geometry (256 blocks leave 48.4 GiB of the measured 50.2 GiB, a quarter of that is 12.1 GiB, so min(300 MiB, ...) still selects 8 rows / 293,601,280 B), so a 4-round gate could only re-sample the archived A/A envelope (8 rows, mean 1.00795, sd 1.75 pp) and attribute nothing to the change. 172746, 173425 and 175339 recorded the same sentinel for the same reason.",
+ "b8_tok_s": 78.56844743754657,
+ "b8_basis": "unchanged; no timing was run this cycle. Reference is cycle 170725's decode_b8 baseline side (benchmarks/results/gates/170725/comparison.json, metrics.decode_b8.baseline.primary_tok_s = 78.56844743754657 tok/s), the same denominator every no-gate row since has quoted.",
+ "one_variable": "How the dense KV mirror's byte budget is bounded at its reservation site: a flat 300 MiB on top of a paged pool that was already sized against the same headroom, versus the same 300 MiB capped at a quarter of what the pool actually left (CPU only, where unfaulted torch.empty pages still count as MemAvailable). No read/write path, no config field, no block manager, no gate config.",
+ "timed_path_untouched": true,
+ "timed_path_proof": [
+  "`git diff --numstat a0b9237..13977ed` touches three files: mini_vllm/engine/model_runner.py (+23/-0), tests/test_kv_mirror_budget.py (+122/-3) and tests/test_kv_mirror_alloc.py (+4/-0). mini_vllm/layers/, the attention kernels, the sampler, the scheduler body, benchmarks/golden/**, the gate thresholds, bench_gate.py, check_accuracy.py and run_gate.py are untouched.",
+  "The production change is 23 added lines in two places: `self._kv_pool_bytes = config.num_kvcache_blocks * block_bytes` right after the pool tensor is created in allocate_kv_cache(), and a clamp of the local `budget_mb` inside allocate_kv_mirror(). Both run once, during ModelRunner construction (model_runner.py:111 then :277), before any step, any decode clock, or any Sequence exists.",
+  "It is a numeric identity on the gate: the gate's 256-block pool leaves 50.2 GiB - 1.75 GiB = 48.4 GiB, a quarter of that is 12.1 GiB, so min(300 MiB, 12.1 GiB) is still 300 MiB and rows is still 8 with the same (2, 28, 8, 160, 8, 128) buffer of 293,601,280 B. `tests/test_kv_mirror_budget.py::test_gate_mirror_reservation_is_byte_identical` pins that identity on the real allocator, so the post-construction engine state is bit-for-bit the state the base commit produced.",
+  "The mirror's read path (plan_kv_mirror, prepare_decode, the attention mirror read) is not edited at all: the only effect of the clamp is to decline the mirror entirely on a host whose pool already consumed the headroom, which is the intended failure mode of an optional accelerator."
+ ],
+ "defect_provenance": {
+  "defect": "allocate_kv_cache() sizes the paged pool against available_memory_bytes() and allocate_kv_mirror() then reserves a flat MIRROR_BUDGET_MB on top, with no reference to what the pool left, so pool + mirror can exceed the memory the engine was told it may use.",
+  "why_invisible": "On CPU torch.empty returns unfaulted anonymous pages, so MemAvailable (platform.available_memory_bytes(), platform.py:168-183) still counts the pool as free. The second reservation therefore sees a headroom that the first has already spent, and nothing fails until the pages are touched -- at which point the kernel OOM-kills the process instead of the allocator declining the mirror.",
+  "measurement": "Against the real allocate_kv_mirror with torch.empty stubbed to record shapes: headroom 1024 MiB, num_kvcache_blocks=128 (legal: config.py:95 requires >= max_model_len/block = 64), shipped budget 300 MiB -> pool 939,524,096 B + mirror 293,601,280 B = 1,233,125,376 B = 1.148x available. Red before the fix, green after (where the clamp computes a 32 MiB budget, 0 rows, and declines the mirror).",
+  "provenance": "Discovered by the memory-allocator specialist this round as the byte half of the standing memory-capacity item; the block-table half landed as evidence in cycle 175339 (commit 822f199, unmerged)."
+ },
+ "correctness_evidence": {
+  "red_before": "With the base allocator (git show a0b9237:mini_vllm/engine/model_runner.py) and the new test file: `python -m pytest tests/test_kv_mirror_budget.py -k 'headroom or byte_identical or shrinks' -q` -> 2 failed, 1 passed. Failure text: `AssertionError: pool+mirror 1233125376 B = 1.148x available 1073741824 B (mirror 293601280 B of 134217728 B left)` / `assert (939524096 + 293601280) <= 1073741824`, and `assert 8 < 8` for the tight-headroom case.",
+  "after": "Same selection on the patched tree: 3 passed. Whole file: 9 passed. Neighbouring mirror suites: 38 passed (budget + alloc + mixed_length + engine_e2e).",
+  "mutants": "M1 clamp deleted -> the red test fails again (1.148x). M2 pool not charged (`leftover = available` instead of `available - _kv_pool_bytes`) -> red test fails. M3 slack divisor 4 -> 2 -> the tight-headroom test fails (8 rows where 4 are affordable), so the divisor is pinned rather than decorative.",
+  "invariant": "pool_bytes + mirror_bytes <= available_memory_bytes() at the allocation site, for every headroom; and on the gate's geometry the reservation is unchanged byte-for-byte."
+ },
+ "accuracy": {
+  "passed": true,
+  "exact": 12,
+  "total": 12,
+  "token_agreement": 1.0,
+  "mode": "exact",
+  "git_commit": "a0b9237613e70de5d7addd04b440e2a6fe75d83b",
+  "model_sha256": "f47f71177f32bcd101b7573ec9171e6a57f4f4d31148d38e382306f42996874b",
+  "golden_sha256": "654aaf2a236d93e461ad4c350047d82c183f5da370e0ec1750d4c4368fd03f85",
+  "duration_s": 11.67859161645174,
+  "note": "12/12 exact, greedy, 8 threads, on this branch with the tree dirty only by the untracked gate artifact directory."
+ },
+ "test_suite": {
+  "command": "python -m pytest tests/ -q",
+  "passed": 992,
+  "failed": 0,
+  "errors": 0,
+  "skipped": 0,
+  "base_passed": 989,
+  "new_tests": 3,
+  "summary": "992 passed, 1 warning in 33.83s"
+ },
+ "flake_note": "The suite is green at the finished state (992 passed). It is NOT green while this directory is half-written: tests/test_check_evidence*.py scan the real archive, and an existing gate directory without no_gate.json is an A0-no-evidence ERROR, so a suite run between mkdir and the artifact write reports 9 failures that are about the archive, not the code. Recorded here so the next cycle does not mistake that for a regression.",
+ "main_touched": false,
+ "changed_files": [
+  "mini_vllm/engine/model_runner.py",
+  "tests/test_kv_mirror_budget.py",
+  "tests/test_kv_mirror_alloc.py",
+  "benchmarks/results/gates/180643/no_gate.json",
+  "benchmarks/results/gates/180643/pytest.json",
+  "benchmarks/results/gates/180643/pytest.log",
+  "benchmarks/results/gates/180643/accuracy.json"
+ ],
+ "gate_skipped_reason": "Construction-time-only change with a test-pinned numeric identity at the gate's own geometry: a gate run could not attribute a delta to it and would only re-sample the A/A envelope. The release standard's no-gate convention (172746, 173425, 175339) requires the substitute evidence recorded above instead of a perf_index.",
+ "reason": "Correctness round, rejected under the release standard because no gate pass exists (perf_index is a declared sentinel, not a measurement). It repairs a measured memory-accounting defect: with a legal 128-block pool and 1 GiB of headroom the shipped engine reserves pool + mirror = 1,233,125,376 B = 1.148x available, so the process is OOM-killed at first touch instead of declining the optional mirror.",
+ "notes": "Every perf lane remains a measured closure this cycle (attention+KV deleted 1.0184-1.0235, linear/GEMM bounded by 1.027783+1.0005, host <= 1.0001, allocator 1.0087), so the bar 1.092727 is unreachable by any single-variable compute change; the TL deferred the two highest-value non-perf findings (scheduler head-of-line block, eos None/list TypeError) rather than force a perf round that could not pass.",
+ "deferred_findings": [
+  "prefill-sched-180643",
+  "decode-sampling-180643",
+  "harness-integrity-180643",
+  "runtime-threads-180643",
+  "attn-kv-180643",
+  "docs-registry-180643",
+  "gemm-linear-180643"
+ ],
+ "proposals": [
+  {
+   "id": "memory-capacity-180643",
+   "decision": "approved",
+   "kind": "correctness"
+  },
+  {
+   "id": "prefill-sched-180643",
+   "decision": "deferred",
+   "kind": "correctness"
+  },
+  {
+   "id": "decode-sampling-180643",
+   "decision": "deferred",
+   "kind": "correctness"
+  },
+  {
+   "id": "harness-integrity-180643",
+   "decision": "deferred",
+   "kind": "tooling"
+  },
+  {
+   "id": "runtime-threads-180643",
+   "decision": "deferred",
+   "kind": "correctness"
+  },
+  {
+   "id": "attn-kv-180643",
+   "decision": "deferred",
+   "kind": "correctness"
+  },
+  {
+   "id": "docs-registry-180643",
+   "decision": "deferred",
+   "kind": "docs"
+  },
+  {
+   "id": "gemm-linear-180643",
+   "decision": "deferred",
+   "kind": "correctness"
+  }
+ ],
+ "recorded_at": "2026-12-01T18:22:11+08:00"
+}

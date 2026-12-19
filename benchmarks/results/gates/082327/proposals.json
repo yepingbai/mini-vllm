@@ -1,0 +1,143 @@
+{
+ "schema_version": 1,
+ "cycle": "082327",
+ "filed": 8,
+ "note": "8 条只读车道的原始提案逐条落盘在 /data/home/lucasbai/dsh_output/082327/<lane>/proposal.json；这里是 TL 视角的登记表，approved 恰好 1 条。",
+ "proposals": [
+  {
+   "id": "ENVELOPE-ROUTER-404-405-082327",
+   "lane": "api-server (w1)",
+   "status": "approved",
+   "verdict": "ready",
+   "title": "Register the error-envelope handler on starlette.exceptions.HTTPException (the base class) and forward exc.headers, so router-level 404/405 keep the {\"error\":{...}} envelope and preserve Allow",
+   "one_variable": "mini_vllm/server/api_server.py 的 exception_handler 注册键：fastapi.exceptions.HTTPException（子类）→ starlette.exceptions.HTTPException（基类），并把 exc.headers 透传给 JSONResponse；+16/−5 行",
+   "evidence": {
+    "matrix_requests": 40,
+    "shape_changes": 23,
+    "unchanged": 17,
+    "status_changes": 0,
+    "content_type_changes": 0,
+    "router_404_body": "{\"detail\":\"Not Found\"} (22B) -> {\"error\":{\"message\":\"Not Found\",\"type\":\"invalid_request_error\"}} (64B)",
+    "router_405_body": "{\"detail\":\"Method Not Allowed\"} (31B) -> envelope (73B), Allow 保留",
+    "starlette_418_body": "{\"detail\":\"teapot\"} (19B) -> envelope (61B), X-Probe 保留",
+    "app_arms_byte_identical": "/v1/models/nope 77B; 400 validation 77/79/72B; 401 106B（sha 相同）",
+    "api_regression": "7 个 API 测试文件 90 passed；加新文件共 99 passed",
+    "new_tests": {
+     "unpatched": "5 failed, 4 passed",
+     "patched": "9 passed"
+    }
+   },
+   "proposal_path": "/data/home/lucasbai/dsh_output/082327/envelope/proposal.json"
+  },
+  {
+   "id": "config-max-model-len-clamp-warning",
+   "lane": "loader/config (w5)",
+   "status": "deferred",
+   "verdict": "ready",
+   "title": "Config: an explicit max_model_len above the checkpoint limit is clamped with no diagnostic",
+   "one_variable": "mini_vllm/config.py:81 的 min() 钳位后补一行 WARNING 日志（钳位结果与数值不变）；+import logging",
+   "evidence": {
+    "before": "max_model_len=1024 / max_position_embeddings=256 → 256，warning 记录 0 条；真模型 Qwen3-0.6B 上 65536→40960，0 条",
+    "after": "同输入 256，warning 1 条（text: max_model_len=1024 exceeds the checkpoint's max_position_embeddings=256; clamping to 256）",
+    "test": "tests/test_config_max_model_len_clamp_warning.py 修前 1 failed / 1 passed，修后 2 passed；回归子集 75 passed"
+   },
+   "deferred_reason": "同一文件、同一钳位面已在 063828 的 clamp 提案里登记（/data/home/lucasbai/dsh_output/063828/clamp/proposal.json）；本轮只批准一条变量，降级排队",
+   "proposal_path": "/data/home/lucasbai/dsh_output/082327/loader/proposal.json"
+  },
+  {
+   "id": "record-ledger-proposal-binding",
+   "lane": "tooling/evidence (w6)",
+   "status": "deferred",
+   "verdict": "ready",
+   "title": "record_ledger.py writes a row citing an approval the TL never granted; check_evidence (A17 ERROR) and prelease_publish both refuse it afterwards",
+   "one_variable": "scripts/record_ledger.py 写入前对照 gates/<run_id>/proposals_decision.json 校验 --proposal-id（镜像 A17 的 exact-or-legacy-prefix 规则），不一致即 refuse 并 exit 1",
+   "evidence": {
+    "before": "--proposal-id totally-invented 退出 0 并写行；随后 check_evidence 报 A17-approval-unbound ERROR、prelease_publish 拒绝发布（账本 append-only，无法撤回）",
+    "after": "同输入 refuse 并 exit 1，不写行；合法 id 仍 exit 0",
+    "test": "tests/test_record_ledger_proposal_binding.py 修前 DID NOT RAISE SystemExit，修后 4/4；既有 ledger/prelease 测试 122 passed"
+   },
+   "deferred_reason": "本轮批准 envelope；这是本轮最强候选之一，建议下一轮优先。附带发现：prelease_publish.proposal_approval_mismatch 与 A17 对真实行 151003 判定不一致，但被 test_prelease_proposal_binding.py:72-84 钉住，属两变量，需 TL 仲裁",
+   "proposal_path": "/data/home/lucasbai/dsh_output/082327/tooling/proposal.json"
+  },
+  {
+   "id": "perf-trend-version-count-literal",
+   "lane": "release bookkeeping (w7)",
+   "status": "deferred",
+   "verdict": "ready",
+   "title": "PERF_TREND.md renders the accepted-version count from a frozen '8 版' literal while the same page says 11 accepted",
+   "one_variable": "benchmarks/make_dashboard.py:65 的 CHAIN_NOTE 常量改为模板 + chain_note(n)，make_trend.py:165 / version_snapshot.py:414 插值实际版本数，重新生成 PERF_TREND.md（仅第 9 行变化）",
+   "evidence": {
+    "before": "PERF_TREND.md:9 说 8 版，同页 :10 说 11/1141；versions/index.json 有 11 个 accepted 版本，perf_index 连乘 2.8371683108159402 与页面 2.837× 一致",
+    "after": "PERF_TREND.md:9 说 11 版；dashboard/index.html:160 本来就是 11 版同轮",
+    "test": "tests/test_perf_trend_version_count.py 修前 1 failed，修后 7 passed（含既有 test_chain_label.py 5 条）"
+   },
+   "deferred_reason": "已知旧账：docs/CYCLE_RUNBOOK.md §7.87 已记录该字面量，门禁 090436/092654 提过同类补丁但未合入；属「重提」，不是新发现",
+   "proposal_path": "/data/home/lucasbai/dsh_output/082327/release/proposal.json"
+  },
+  {
+   "id": "samp-no-defect-082327",
+   "lane": "sampling/logits (w2)",
+   "status": "refuted",
+   "verdict": "rejected",
+   "title": "No reproducible defect in the sampling/logits/detokenizer/stop-string lane at 71318895",
+   "evidence": {
+    "tests": "17 个车道测试文件 + test_scheduler*.py → 201 passed",
+    "probe1_sampler": "12/12 hold（top_k=1 平票、混合批 top_k=-1、ban 掉 argmax、rep p=2.0/0.5）",
+    "probe2_detok": "13/13 hold（stop 跨 token、重复/空 stop、stop==全文、min_tokens 内外、skip_special_tokens=False、stop_token_ids）",
+    "probe3_schema": "25/25 hold（nan/inf temp、top_p 0/1、top_k=0→-1、min_tokens>max_tokens、stop 上限 4、非法类型）"
+   },
+   "refuted_because": "两个「接受但下游无效」的值（top_k=200000、stop_token_ids=[-5]）都不可能被兑现（sampler.py:17 钳到行宽、model_runner.py:639 过滤越界），不构成静默钳位；top_k=0 与 min_tokens 已由 143001 修复并在 CLOSED_DOORS.md:114 登记",
+   "proposal_path": "/data/home/lucasbai/dsh_output/082327/sampler/proposal.json"
+  },
+  {
+   "id": "mem-no-defect-082327",
+   "lane": "memory/KV (w3)",
+   "status": "refuted",
+   "verdict": "rejected",
+   "title": "No reproducible single-variable defect in the memory/KV lane at 71318895",
+   "evidence": {
+    "tests": "40 passed（block_manager / prefix-cache handoff / ownership / scheduler）+ 17 passed（tail-preempt / unaccounted-step / block size / kv mirror）",
+    "stress": "BlockManager 随机压力 30 trials × 600 ops，0 条不变式违背（free/used 划分、ref_count⇔used、无重复 block id、索引 hash 一致）"
+   },
+   "refuted_because": "准入/抢占/放不下时的报错已由 tests/test_scheduler.py 与 runbook §7.283 钉住；prefix on/off 等价由 test_engine_e2e.py::test_shared_prefix_gets_identical_continuation 钉住；唯一的静默钳位在 config.py（w5 车道）",
+   "proposal_path": "/data/home/lucasbai/dsh_output/082327/memory/proposal.json"
+  },
+  {
+   "id": "sched-no-defect-082327",
+   "lane": "scheduler/batching (w4)",
+   "status": "refuted",
+   "verdict": "rejected",
+   "title": "No reproducible scheduler-side correctness defect found on HEAD 71318895",
+   "evidence": {
+    "differential_oracle": "假模型 = 纯 f(喂进去的切片, end position)，切片错就换 token；40 随机跑 / 736 步 / 11 次真实抢占 / 0 token 不一致；40/40 池子被抽干到 0 空闲块；开 prefix cache 再 20 跑，0 不一致",
+    "tests": "tests/test_scheduler*.py → 21 passed",
+    "structural_findings": "「chunked prefill 期间被抢占」结构上不可达（chunk 头始终在 waiting[0]，chunk 步不接纳/不解码）；「prefill+decode 共享一步」不存在（scheduler.py:105-106 提前 return）"
+   },
+   "refuted_because": "两条潜伏不对称（preempt() 不清 num_scheduled_tokens、_requeue_unaccounted 跳过 chunk 头）在任何消费者读取前就被覆盖，今天无可观测差异",
+   "proposal_path": "/data/home/lucasbai/dsh_output/082327/sched/proposal.json"
+  },
+  {
+   "id": "audit-072805",
+   "lane": "independent audit (w8)",
+   "status": "recorded",
+   "verdict": "mixed",
+   "title": "Independent audit of cycle 072805 (--port range validation) and of §7.311's own errata list",
+   "evidence": {
+    "claim_1_port_sweep": "CONFIRMED（70000 绑 4464 并持续服务；65536 绑 44795；-1 exit 3 且在 Application startup complete 之后；修后 exit 2，4.71/5.01/4.71 s，bound_ports=[]，无 traceback）",
+    "claim_2_tests": "CONFIRMED（20 passed；把 guard 换成 type=int 的变异体上 3 条 ordering 测试红；help 测试在未修 parser 上也过，故非判别性但口径诚实）",
+    "claim_3_changed_files": "CONFIRMED（18 vs 18，对称差为空）",
+    "claim_4_suite_arithmetic": "CONFIRMED（bfbc2ee9 的 pytest.json=4515，仅新增一个测试文件，4515+20=4535；全量未重跑）",
+    "claim_5_errata": "OVER-GENERAL：J#1/#2/#6/#7 完全成立（#1 复现为 7 failed / 59 passed），J#3 的 int32 分句写错、J#5 列举多了一个 index.json、J#8 定性错了方向、J#4 未能溯源",
+    "claim_6_prose_numbers": "CONFIRMED（argparse 0.0662 ms；floor 4.97 s；bench_gate.py 对 http/uvicorn/FastAPI/api_server/socket 零引用；-1 8.22 s；exit-2 本轮观察到 4.71–5.01 s，上限比正文高 0.18 s）"
+   },
+   "errata_for_section_7_311": [
+    "J 标题写「七处订正」但列了 8 条（#1–#8）",
+    "J#5 说「9 个重生成产物」却列了 10 个，且把 benchmarks/results/versions/index.json 算进去，而该文件在 e271036e..bfbc2ee9 里 0 次出现，§7.311 自己的 changed_files_rule 也说它没变",
+    "J#3 的 int32/int64 分句写错：(4,1) 位置 + 4 token 在 int32/int64 下同样静默广播成 (4,4,2,128)，只有形状真的不兼容才报错；bool 那半段（#True==1、0/2/3/5 RuntimeError、长度不对 IndexError）完全正确",
+    "J#8 定性错方向：档案里确实存在 /v1/models/a%20b（修前 307 + Host 回显、修后相对路径），真正的缺陷是 pct 分支的 12 个隐藏 404 与 §7.310.D 的 13+13+13+2=41 对不上正文「53 个请求」",
+    "J#4 的时间小数（814.87/856.19/…）无法指向具体工件，未验证"
+   ],
+   "proposal_path": "/data/home/lucasbai/dsh_output/082327/audit/proposal.json"
+  }
+ ]
+}

@@ -1,0 +1,31 @@
+{
+ "schema_version": 1,
+ "cycle": "164343",
+ "passed": 4909,
+ "failed": 0,
+ "skipped": 0,
+ "xfailed": 1,
+ "errors": 0,
+ "raw": "4909 passed, 1 xfailed, 1 warning in 1195.63s",
+ "command": "env -u MINI_VLLM_PREFILL_THREADS python -m pytest -q -p no:cacheprovider > /data/home/lucasbai/dsh_output/164343/prod/full_suite.log 2>&1",
+ "head": "6bf270cdd3028ded90064fe0a055fc622606146d",
+ "run_head": "6bf270cdd3028ded90064fe0a055fc622606146d",
+ "note": "这一遍在 M1 `6bf270cdd3028ded90064fe0a055fc622606146d` 之后的**干净**树上跑（跑前 `git status --porcelain -uall` 为空），所以套件读的字节就是提交的字节。跑前快照 `dsh_output/164343/prod/pretest_snapshot.txt` 记的是当时的 `git rev-parse HEAD HEAD^{tree}` = `6bf270cdd3028ded90064fe0a055fc622606146d` / `5b7a7a2bca8d79ba0bf7ca7b0acb2c98f7c7262f`，与提交的 M1 完全相同（构建脚本里已断言）。基线 143245 是 4895 passed / 1 xfailed，152355 在其上新增 5 条并已合入 base，本轮再新增 9 条用例（`test_check_evidence_run_tree_sha.py` 4 条、`test_prelease_publish_run_tree.py` 5 条）、不改任何既有用例，所以期望 4909。命令里**没有** `OMP_NUM_THREADS`——钉它会与既有的 `tests/test_prefill_threads.py` 冲突（见 §7.377.E 与 `notes` 第 5 条）。",
+ "exit_code": 0,
+ "exit_code_source": "本轮的启动命令没有像 152355 那样把 `FULL_SUITE_EXIT=$?` 追加进日志（日志里没有这一行），所以这个 0 是**推出来的**而不是捕获的：摘要行是 `4909 passed, 1 xfailed, 1 warning in 1195.63s`，没有 failed、没有 error、没有 collection error，而 pytest 的 ExitCode.OK 正是「无失败、无错误、无收集错误」时的 0。不伪造那一行日志。",
+ "flake": {
+  "runs_this_cycle": 1,
+  "result": "one full run this cycle, on the clean M1 tree whose bytes are commit 6bf270cdd3028ded90064fe0a055fc622606146d. Before it, the touched files were run as a small set: red on the unpatched code (19 failed, 25 passed -- the mismatch node really failed on the old predicate, it was not an AttributeError), green after the fix (44 passed). No wider `-k` slice was run this cycle; the full suite below is the second read. No test node failed and then passed with the bytes unchanged."
+ },
+ "doc_reading_tests": null,
+ "doc_reading_tests_note": "沿用前几轮留 null：没有 arm 读它、`scripts/` 里也没有写它的地方。本轮改的是发布器/校验器的一个同一性谓词与它的测试，套件里没有读 runbook 的测试节点。",
+ "created_at": "2026-12-13T18:07:41+08:00",
+ "published": {
+  "final_head": "6bf270cdd3028ded90064fe0a055fc622606146d",
+  "final_tree": "5b7a7a2bca8d79ba0bf7ca7b0acb2c98f7c7262f",
+  "refs_containing": [
+   "refs/heads/bench-dev-improved-164343-agent1"
+  ],
+  "contract": "run-tree-sha/1"
+ }
+}

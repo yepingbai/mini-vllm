@@ -1,0 +1,52 @@
+{
+  "schema_version": 1,
+  "run_id": "082530",
+  "created_at": "2026-12-17T08:30:24+0800",
+  "branch": "bench-dev-improved-082530-agent1",
+  "proposal_id": "082530-y1",
+  "agent": "agent1",
+  "tl_approval": "APPROVED:082530-y1",
+  "tl_signoff": "REJECTED",
+  "decision": "rejected",
+  "reason": "no_gate 轮：改的是 README 的用例数（5253 -> 5273）和 A119 的下边界用例，没有性能变量可门禁。开工时套件收 5272、页面写 5253（少 19）；本轮新增用例后收 5273，页面即写 5273。新用例在 stated=2167/collected=2168 时要求告警，钉死「容差一」变异体（红先：8 passed, 1 failed）。9 passed in 0.14s。",
+  "notes": "",
+  "kind": "no_gate",
+  "config": null,
+  "provenance": null,
+  "rounds": 0,
+  "model": {
+    "path": {
+      "path": null,
+      "sha256": null
+    },
+    "sha256": null
+  },
+  "gate_artifact": "benchmarks/results/gates/082530/no_gate.json",
+  "perf_index": 1.0,
+  "candidate": null,
+  "baseline": null,
+  "metrics": null,
+  "accuracy": {
+    "passed": null,
+    "exact": null,
+    "total": null,
+    "token_agreement": null,
+    "mode": null,
+    "git_commit": null,
+    "model_sha256": null,
+    "golden_sha256": null,
+    "invalid_token_ids": null
+  },
+  "failure_reasons": [],
+  "gates": {
+    "G0_scope": true,
+    "G1_tests": true,
+    "G2_accuracy": false,
+    "G3_performance": false,
+    "G4_reproducibility": null,
+    "G5_review": false,
+    "G6_merge": false
+  },
+  "main_touched": false,
+  "gate_duration_s": null
+}

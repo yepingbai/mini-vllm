@@ -1,0 +1,66 @@
+[
+ {
+  "agent": "agent1",
+  "claim": "linear-panel-threshold-audit: 候选审计项，量 _linear 快路边界",
+  "id": "linear-panel-threshold-audit",
+  "measured": true,
+  "variable": "linear-panel-threshold-audit",
+  "verdict": "approved"
+ },
+ {
+  "agent": "w2",
+  "claim": "panel-vs-f-linear-equivalence: 候选审计项，量 _linear 快路边界",
+  "id": "panel-vs-f-linear-equivalence",
+  "measured": true,
+  "variable": "panel-vs-f-linear-equivalence",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "w3",
+  "claim": "divisibility-gate: 候选审计项，量 _linear 快路边界",
+  "id": "divisibility-gate",
+  "measured": true,
+  "variable": "divisibility-gate",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "w4",
+  "claim": "lm-head-prefill-gather: 候选审计项，量 _linear 快路边界",
+  "id": "lm-head-prefill-gather",
+  "measured": true,
+  "variable": "lm-head-prefill-gather",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "w5",
+  "claim": "small-m-padding-branch: 候选审计项，量 _linear 快路边界",
+  "id": "small-m-padding-branch",
+  "measured": true,
+  "variable": "small-m-padding-branch",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "w6",
+  "claim": "panel-count-counterfactual: 候选审计项，量 _linear 快路边界",
+  "id": "panel-count-counterfactual",
+  "measured": true,
+  "variable": "panel-count-counterfactual",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "w7",
+  "claim": "bias-disables-panels: 候选审计项，量 _linear 快路边界",
+  "id": "bias-disables-panels",
+  "measured": true,
+  "variable": "bias-disables-panels",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "w8",
+  "claim": "_linear-cache-key: 候选审计项，量 _linear 快路边界",
+  "id": "_linear-cache-key",
+  "measured": true,
+  "variable": "_linear-cache-key",
+  "verdict": "refuted: folded into the approved w1 lane"
+ }
+]

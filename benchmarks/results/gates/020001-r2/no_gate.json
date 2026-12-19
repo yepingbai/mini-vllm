@@ -1,0 +1,76 @@
+{
+ "accuracy": {
+  "exact": null,
+  "git_commit": null,
+  "golden_sha256": null,
+  "invalid_token_ids": null,
+  "mode": null,
+  "model_sha256": null,
+  "passed": null,
+  "token_agreement": null,
+  "total": null
+ },
+ "agent": "agent1",
+ "approved_proposal": "the-ledger-has-no-passed-field",
+ "b8_basis": "not measured this cycle. 78.76 is row 033005's candidate decode_b8, whose baseline side was 80.30 (ratio 0.9808); that row cleared the bar on prefill TTFT. No engine, gate or golden file changed here.",
+ "b8_tok_s": 78.76,
+ "base_sha": "16db047b",
+ "baseline": null,
+ "branch": "bench-dev-improved-020001-r2-agent1",
+ "candidate": null,
+ "changed_files": [
+  "benchmarks/ledger/020001-r2.json",
+  "benchmarks/results/gates/020001-r2/no_gate.json",
+  "benchmarks/results/gates/020001-r2/pytest.json",
+  "benchmarks/results/gates/020001-r2/proposals_decision.json",
+  "docs/CYCLE_RUNBOOK.md"
+ ],
+ "config": null,
+ "cycle": "020001-r2",
+ "decision": "rejected",
+ "failure_reasons": [],
+ "gate_duration_s": null,
+ "kind": "no_gate",
+ "main_touched": false,
+ "metrics": null,
+ "model": {
+  "path": null,
+  "sha256": null
+ },
+ "note": "docs-only variable; no timed path touched, so no gate was burned. Full-suite pytest.json is reused from this session's green run.",
+ "one_variable": true,
+ "passed": false,
+ "perf_index": 1.0,
+ "proposals": {
+  "approved": "the-ledger-has-no-passed-field",
+  "filed": [
+   "the-ledger-has-no-passed-field",
+   "the-ledger-has-no-passed-field-w2",
+   "the-ledger-has-no-passed-field-w3",
+   "the-ledger-has-no-passed-field-w4",
+   "the-ledger-has-no-passed-field-w5",
+   "the-ledger-has-no-passed-field-w6",
+   "the-ledger-has-no-passed-field-w7",
+   "the-ledger-has-no-passed-field-w8"
+  ],
+  "record": "benchmarks/results/gates/020001-r2/proposals_decision.json"
+ },
+ "reason": "accepted release-engineering record, no perf variable: the ledger has no passed field. all 869 rows are missing it at top level; the only verdict key is decision, 832 rejected, 17 timeout, 9 inconclusive, 11 accepted, and the passed strings a grep finds in 868 files are nested accuracy.test_suite keys, not this cycle's verdict. record_ledger.py's 26-key entry never emits it, so whether a cycle passed has to be read from decision or from comparison.json's top-level boolean. there, 69 directories carry a candidate block and all 69 carry a boolean dirty, 66 false and 3 true, while passed is true in only 4: 091641 at 1.1659, 033005 at 1.0995, 082254 at 1.0480 and 172002 at 1.0436, the 4 accepted gated cycles, all of them dirty false. the three dirty ones, 114004, 200739 and 231304, are all passed false with perf_index 0.9921, 1.0274 and 1.0177, every one of them already below 1.03 on its own numbers, so candidate_worktree_dirty has never once been the deciding reason: the flag has never let a dirty tree through, but it has also never stopped a cycle that would otherwise have shipped. the sampling and the recording are also separated. run_gate.py:580 derives candidate_dirty from a non-empty git status --porcelain and writes candidate.dirty, but candidate_worktree_dirty is appended to comparison failure_reasons only at :718-719, after all 4 rounds have run, so a dirty tree does not abort early: it burns the whole gate, still produces metrics and rounds, and only adds a line to the reason list. exactly the 3 ledger rows whose failure_reasons hold that string show the boolean verdict does not cross but the reason does. the only arm that reads the boolean is A156 at check_evidence.py:13629-13690, which scans benchmarks/results/gates/*/comparison.json and fires A156-dirty-candidate-verdict only when dirty is true beside passed true, skipping anything that is not a bool; ledger-side candidate.dirty is read by no arm, and 33 of the 102 rows carrying a candidate block have no comparison.json at all, gate_artifact null and kind null, yet still assert dirty false, a false with no witness.",
+ "rounds": null,
+ "schema_version": 1,
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/020001-r2/pytest.json",
+  "baseline": 4490,
+  "delta": 0,
+  "failed": 0,
+  "note": "docs-only delta against the tree that produced this session's full-suite run: 4490 passed, 1 warning",
+  "passed": 4490,
+  "raw": "4490 passed, 1 warning"
+ },
+ "timed_path_proof": "git diff --name-only 16db047b..HEAD touches only docs/CYCLE_RUNBOOK.md; no mini_vllm/, scripts/, tests/ or benchmarks/golden/ file is in the diff.",
+ "timed_path_untouched": true,
+ "tl_approval": "APPROVED:the-ledger-has-no-passed-field",
+ "tl_approved": true,
+ "tl_proposal_id": "the-ledger-has-no-passed-field",
+ "tl_signoff": "SIGNED:the-ledger-has-no-passed-field"
+}

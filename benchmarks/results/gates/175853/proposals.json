@@ -1,0 +1,238 @@
+{
+ "schema_version": 1,
+ "cycle": "175853",
+ "filed_lanes": [
+  {
+   "lane": "lane1",
+   "id": "175853-lane1-lock-ttl-recorded",
+   "verdict": "defer",
+   "filed_clock": "18:07:40",
+   "filed_at": "/data/home/lucasbai/dsh_output/175853/lane1/proposal.json"
+  },
+  {
+   "lane": "lane2",
+   "id": "175853-lane2-kv-blocktable-inplace-clamp-alias",
+   "verdict": "defer",
+   "filed_clock": "18:04:50",
+   "filed_at": "/data/home/lucasbai/dsh_output/175853/lane2/proposal.json"
+  },
+  {
+   "lane": "lane3",
+   "id": "175853-lane3-linear-anchor-repoint-pinned",
+   "verdict": "defer",
+   "filed_clock": "18:05:07",
+   "filed_at": "/data/home/lucasbai/dsh_output/175853/lane3/proposal.json"
+  },
+  {
+   "lane": "lane4",
+   "id": "175853-lane4-kvcache-zero-sentinel-doc",
+   "verdict": "defer",
+   "filed_clock": "18:04:52",
+   "filed_at": "/data/home/lucasbai/dsh_output/175853/lane4/proposal.json"
+  },
+  {
+   "lane": "lane5",
+   "id": "175853-lane5-sampler-support-mass-pin",
+   "verdict": "defer",
+   "filed_clock": "18:06:14",
+   "filed_at": "/data/home/lucasbai/dsh_output/175853/lane5/proposal.json"
+  },
+  {
+   "lane": "lane6",
+   "id": "175853-lane6-a73-unrecorded-gate-script-floor",
+   "verdict": "defer",
+   "filed_clock": "18:07:03",
+   "filed_at": "/data/home/lucasbai/dsh_output/175853/lane6/proposal.json"
+  },
+  {
+   "lane": "lane7",
+   "id": "175853-lane7-kv-mirror-headroom-bound",
+   "verdict": "defer",
+   "filed_clock": "18:03:04",
+   "filed_at": "/data/home/lucasbai/dsh_output/175853/lane7/proposal.json"
+  },
+  {
+   "lane": "lane8",
+   "id": "175853-lane8-a64-summary-row-blindness",
+   "verdict": "approved",
+   "filed_clock": "18:25:07",
+   "filed_at": "/data/home/lucasbai/dsh_output/175853/lane8/proposal.json"
+  }
+ ],
+ "filed": 8,
+ "lane_count": 8,
+ "not_filed": [],
+ "late_filed": [],
+ "filed_after_decision": [],
+ "approved": "175853-lane8-a64-summary-row-blindness",
+ "approved_lane": "lane8",
+ "record": "benchmarks/results/gates/175853/proposals_decision.json",
+ "note": "8 个车道各 1 份 JSON，全部早于裁决（tl/decision.json 落盘 18:25:50）也全部早于 B1 `36af5dda`（18:28:28）：最晚一份是 lane8 的 18:25:07。TL 恰好批准 1 条（lane8），其余 7 条 deferred（lane1–lane7 的 worker 自评也是 DEFER），0 REJECT。lane8 的 worker 前 26 分钟没有落盘（目录一直是空的），TL 发令后它在 3 分钟内按已测事实收尾，mtime 18:25:07 仍早于裁决 43 秒——这一条记在 tl/decision.json 的 notes 里，本文件不倒填任何时间戳。",
+ "proposals": {
+  "lane1": {
+   "id": "175853-lane1-lock-ttl-recorded",
+   "role": "scheduling/batching",
+   "worker_verdict": null,
+   "single_variable": "Whether the effective lock TTL is the value carried in the `start` receipt and in owner.json (threaded from cmd_start's args.ttl_min) instead of the hardcoded literal 30. No locking, stealing, heartbeat or release behaviour changes.",
+   "files": [
+    "scripts/cycle_guard.py:389",
+    "scripts/cycle_guard.py:394",
+    "scripts/cycle_guard.py:410",
+    "scripts/cycle_guard.py:324",
+    "tests/test_cycle_guard_ttl_record.py:1",
+    "tests/test_cycle_guard_start_exit.py:116"
+   ],
+   "declared_timed_path": [],
+   "filed_at": "/data/home/lucasbai/dsh_output/175853/lane1/proposal.json",
+   "filed_clock": "18:07:40",
+   "verdict": "deferred"
+  },
+  "lane2": {
+   "id": "175853-lane2-kv-blocktable-inplace-clamp-alias",
+   "role": "attention/kv-cache",
+   "worker_verdict": null,
+   "single_variable": "mini_vllm/layers/attention.py:343: `.to(torch.long)` -> `.to(torch.long, copy=True)` (one keyword argument; no other line, no behavioural change to values), plus one dtype-parametrized regression test.",
+   "files": [
+    "mini_vllm/layers/attention.py:343",
+    "tests/test_attention_ragged_decode.py:147",
+    "tests/test_attention_ragged_decode.py:65",
+    "mini_vllm/engine/model_runner.py:470",
+    "docs/PROPOSAL_NON_PERF_LANDING.md:3"
+   ],
+   "declared_timed_path": [
+    "mini_vllm/layers/attention.py"
+   ],
+   "filed_at": "/data/home/lucasbai/dsh_output/175853/lane2/proposal.json",
+   "filed_clock": "18:04:50",
+   "verdict": "deferred"
+  },
+  "lane3": {
+   "id": "175853-lane3-linear-anchor-repoint-pinned",
+   "role": "linear/quantization",
+   "worker_verdict": null,
+   "single_variable": "The target line numbers of the `linear.py:<N>` citations in the live tree (9 occurrences in 5 existing files) - repointed to the code each one actually claims, and pinned by one new content-checking test file that is red on the pristine tree and green after the repoint. No mini_vllm/**, benchmarks/** or scripts/** line changes; the diff is prose plus one new test.",
+   "files": [
+    "tests/test_lm_head_last_token.py:19",
+    "tests/test_linear_panel_plan_cache.py:3",
+    "tests/test_linear_panel_plan_cache.py:4",
+    "tests/test_linear_panel_plan_cache.py:8",
+    "tests/test_linear_panel_plan_cache.py:113",
+    "tests/test_linear_layout.py:13",
+    "docs/SCHEDULED_CYCLE_PROMPT.md:137",
+    "docs/ANALYSIS_STEP_PROFILE_2026.md:28",
+    "tests/test_linear_anchor_citations.py:1"
+   ],
+   "declared_timed_path": [],
+   "filed_at": "/data/home/lucasbai/dsh_output/175853/lane3/proposal.json",
+   "filed_clock": "18:05:07",
+   "verdict": "deferred"
+  },
+  "lane4": {
+   "id": "175853-lane4-kvcache-zero-sentinel-doc",
+   "role": "memory-allocation",
+   "worker_verdict": null,
+   "single_variable": "Documentation-only: correct the num_kvcache_blocks=0 semantics text and its placement. No executable token, constant, branch condition, default value or allocation arithmetic changes. Concretely: (1) move the pool-floor rationale now at config.py:83-86 from above the `max_model_len < 1` guard down to just above the `min_blocks` check at config.py:101-102, where the `0` exemption actually applies; (2) replace the false half of the comment at config.py:94-95 with '-1 and 0 are both auto-size sentinels; the pool is then min(worst_case, util-bounded budget)', and keep only the '-2 and below is neither' justification; (3) fix the same false claim repeated in the test comment at tests/test_engine_e2e.py:405 (comment only, no assertion); (4) optional, same variable, non-gating: docs/CYCLE_RUNBOOK.md:7888 restates the false claim and :7937-7938 explicitly admits the 0-pool was never measured -- now it is, so those lines should carry the measured fact.",
+   "files": [
+    "mini_vllm/config.py:83-86",
+    "mini_vllm/config.py:94-95",
+    "mini_vllm/config.py:101-102",
+    "tests/test_engine_e2e.py:405",
+    "docs/CYCLE_RUNBOOK.md:7888",
+    "docs/CYCLE_RUNBOOK.md:7937-7938"
+   ],
+   "declared_timed_path": [],
+   "filed_at": "/data/home/lucasbai/dsh_output/175853/lane4/proposal.json",
+   "filed_clock": "18:04:52",
+   "verdict": "deferred"
+  },
+  "lane5": {
+   "id": "175853-lane5-sampler-support-mass-pin",
+   "role": "tokenizer/sampling",
+   "worker_verdict": null,
+   "single_variable": "Add exactly one new test file, tests/test_sampler_support_mass.py (3 tests), asserting the post-mask support through the real Sampler.forward path. Zero production-code edits: no change to _apply_top_k, _apply_top_p, model_runner.py, config.py or sampling_params.py, hence no change to the timed path and no change to the fp32 greedy token stream.",
+   "files": [
+    "mini_vllm/layers/sampler.py:10-33",
+    "mini_vllm/layers/sampler.py:28-33",
+    "mini_vllm/layers/sampler.py:68-78",
+    "mini_vllm/layers/sampler.py:144-146",
+    "mini_vllm/layers/sampler.py:203-207",
+    "mini_vllm/engine/model_runner.py:577-578",
+    "mini_vllm/engine/model_runner.py:752-762",
+    "mini_vllm/sampling_params.py:214-216",
+    "mini_vllm/config.py:163",
+    "tests/test_sampler_support_mass.py:1"
+   ],
+   "declared_timed_path": [
+    "mini_vllm/layers/sampler.py"
+   ],
+   "filed_at": "/data/home/lucasbai/dsh_output/175853/lane5/proposal.json",
+   "filed_clock": "18:06:14",
+   "verdict": "deferred"
+  },
+  "lane6": {
+   "id": "175853-lane6-a73-unrecorded-gate-script-floor",
+   "role": "benchmark-methodology",
+   "worker_verdict": null,
+   "single_variable": "One added presence floor inside check_gate_script_identity: for a ledger row that records a measured metrics matrix (any case vertex or arm with a numeric primary_tok_s / ttft_p50_ms / out_tok_s) but no valid 64-hex provenance.gate_script_sha256, emit WARN A73-gate-script-unrecorded and increment a new, separately-shaped counter list (new optional 5th argument unrecorded_counts, so the existing 3-slot script_counts contract at 7617/7620/30413-30415 and all 7 tests asserting it stay untouched). No change to _a73_gate_script_digests (7547), to any resolution rule, to any threshold, or to the ERROR/WARN split.",
+   "files": [
+    "scripts/check_evidence.py:7597",
+    "scripts/check_evidence.py:7614",
+    "scripts/check_evidence.py:7617",
+    "scripts/check_evidence.py:7620",
+    "scripts/check_evidence.py:7642",
+    "scripts/check_evidence.py:7644",
+    "scripts/check_evidence.py:7648",
+    "scripts/check_evidence.py:7661",
+    "scripts/check_evidence.py:29364",
+    "scripts/check_evidence.py:29900",
+    "scripts/check_evidence.py:30413",
+    "scripts/check_evidence.py:29705",
+    "scripts/check_evidence.py:31101",
+    "tests/test_check_evidence_gate_script_identity.py:26",
+    "tests/test_check_evidence_gate_script_identity.py:48",
+    "tests/test_check_evidence_gate_script_identity.py:53",
+    "tests/test_check_evidence_gate_script_identity.py:82"
+   ],
+   "declared_timed_path": [],
+   "filed_at": "/data/home/lucasbai/dsh_output/175853/lane6/proposal.json",
+   "filed_clock": "18:07:03",
+   "verdict": "deferred"
+  },
+  "lane7": {
+   "id": "175853-lane7-kv-mirror-headroom-bound",
+   "role": "correctness/testing",
+   "worker_verdict": null,
+   "single_variable": "Line 301 of tests/test_kv_mirror_budget.py only: replace the vacuous chained literal comparison with one computed headroom assertion (0 <= SHIPPED_BUDGET_MB*MIB - B8_SEQS*ROW_BYTES < ROW_BYTES). No other test line, no implementation code, no constant changed.",
+   "files": [
+    "tests/test_kv_mirror_budget.py:301"
+   ],
+   "declared_timed_path": [],
+   "filed_at": "/data/home/lucasbai/dsh_output/175853/lane7/proposal.json",
+   "filed_clock": "18:03:04",
+   "verdict": "deferred"
+  },
+  "lane8": {
+   "id": "175853-lane8-a64-summary-row-blindness",
+   "role": "release-engineering",
+   "worker_verdict": null,
+   "single_variable": "Which places in docs/RELEASE_STANDARD.md A64 compares: today only the five section-8 decision-table rows; proposed also the G3 summary row (perf_index, the B1/B8 floor, the prefill bound) and the G4 CV row. run_gate.py is untouched (read only), the five existing comparisons keep their patterns, values, message text and WARN level, and no threshold, tolerance, gate default or gate rule changes. The new summary-row findings are emitted at ERROR because no other arm reads those rows; the section-8 copies stay WARN because A103 already reports those same five rows at ERROR, so a second hard finding there would only double-count one drift.",
+   "files": [
+    "scripts/check_evidence.py:6417-6423 (STD_THRESHOLD_PATTERNS: five patterns anchored on the section-8 cell layout; sole site of the blindness)",
+    "scripts/check_evidence.py:6429-6438 (docstring claim 'The arm reads both statements' -- false today, made true by the change)",
+    "scripts/check_evidence.py:6473-6477 (five-row loop; 6476-6477 is the `if not m or target is None: continue` silent skip the backlog names)",
+    "scripts/check_evidence.py:6484 (existing add(... 'WARN', 'A64-standard-threshold-drift', ...) left byte-identical)",
+    "scripts/check_evidence.py:6489-6490 (function tail where the new summary-row block is inserted)",
+    "docs/RELEASE_STANDARD.md:27 (G3 summary row -- unparsed by A64 and A103; read, never edited)",
+    "docs/RELEASE_STANDARD.md:28 (G4 summary row 'CV <=8%' -- same)",
+    "docs/RELEASE_STANDARD.md:255-259 (section-8 table both arms already parse; unchanged)",
+    "scripts/run_gate.py:42 (CASE_FLOORS = decode_b1/decode_b8 0.98, prefill_512 0.95; read only, no edit)",
+    "scripts/run_gate.py:117-118 (--min-perf-index default 1.03, --max-cv default 0.08; read only, no edit)",
+    "tests/test_check_evidence_a64_summary_row.py (new file, 7 tests)"
+   ],
+   "declared_timed_path": [],
+   "filed_at": "/data/home/lucasbai/dsh_output/175853/lane8/proposal.json",
+   "filed_clock": "18:25:07",
+   "verdict": "approved"
+  }
+ }
+}

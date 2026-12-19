@@ -1,0 +1,91 @@
+{
+ "schema_version": 1,
+ "cycle": "121851",
+ "filed": 8,
+ "note": "8 条只读车道的原始提案逐条落盘在 /data/home/lucasbai/dsh_output/121851/<lane>/proposal.json；这里是 TL 视角的登记表。approved 恰好 1 条（w1）；w2–w6 五条 ready/accept 排下一轮队列；w7（静默错 token 根因）与 w8（105523 审计）是 recorded，不产出代码。批准 w1 是**上一轮自己写下的第一顺位**（§7.315.E 表头 + gates/105523/no_gate.json 的 note），不是本轮的新点子；w8 提出的更强候选（运行树 SHA 机械导出）登记为下一轮第一，本轮不跳队。",
+ "proposals": [
+  {
+   "id": "121851-a243-timed-path-witness",
+   "lane": "w1: evidence arms / A243 witness dereference",
+   "status": "approved",
+   "verdict": "ready",
+   "title": "A243 从不打开它引用的 timed_path_proof witness：no_gate 行可以在自己的许可证列出计时路径文件的同时声称「计时路径未动」，扫描照样 PASS",
+   "one_variable": "`scripts/check_evidence.py::check_no_gate_parity`（A243）在 parity 行计数之后（现 `:22936`）+29 行：把 `no_gate.json` 的 `timed_path_proof` 当指针解引用（先 gate 目录相对、再仓相对，第一个能 `json.load` 的胜出），若 witness 的 `timed_path_intersection` 非空则恰好一条 ERROR `A243-timed-path-proof-intersection`；散文指针/缺失 witness/witness 无该字段 → 不做联合声明。计数桶不变。",
+   "evidence": {
+    "before": "`check_evidence.py` 里 A3 把 `timed_path_proof` 当字段读，A108 当字段读，A243 只读 claim —— `grep -n timed_path_proof scripts/*.py` 无一处 `json.load` 该文件；因此同一 gate 目录里 `no_gate.json` 的 `timed_path_untouched: true` 与 `timed_path_proof.json` 的 `timed_path_intersection: [\"mini_vllm/engine/llm_engine.py\"]` 可以并存而不响。",
+    "after": "同一形状 → 1 条 ERROR，消息含 witness 路径、交集文件名、`measured` 值。",
+    "red_green": "未打补丁树（`git archive HEAD benchmarks/ mini_vllm/` → /tmp/red121851）：`2 failed, 3 passed in 1.06s`；打补丁后 5 passed；四个 no-gate 模块合计 `45 passed in 0.65s`。",
+    "false_positive_check": "真实仓库 1110 个门禁目录上，未打补丁脚本（worktree 取 `da6ea78f` 的 `scripts/`，cwd 仍是本仓）→ ERRORS 0 / WARNINGS 439；打补丁后 → ERRORS 0 / WARNINGS 439。同一 439 说明零误报、零新警告。"
+   },
+   "why_this_one": "§7.315.E 与 gates/105523/no_gate.json 的 note 都把它写成下一轮第一顺位；本轮照办，没有跳队去抢 w8 新提的「运行树 SHA 机械导出」（那条登记为下一轮第一）。"
+  },
+  {
+   "id": "121851-release-state-ref-bundle",
+   "lane": "w2: release engineering / check_release_state --ref bundle presence",
+   "status": "deferred",
+   "verdict": "ready",
+   "title": "`check_release_state.py` 从不在 `--ref` 侧找冻结的 `versions/vNNN` 包：一次落了账本行与 dashboard、却没落 bundle 的发布会照样 `ok:true` 且 exit 0",
+   "one_variable": "`scripts/check_release_state.py` +20/−0（253→273 行），2 个 hunk：`:189` 后 +14 行，一次 `git ls-tree -r --name-only <ref> benchmarks/results/versions/`；`:229` 的 `checks` 里 +6 行，加 fail-closed 的 unlanded-bundle 与 unreadable-versions-tree 两个 problem。",
+   "why_deferred": "本轮只批 1 条（一轮一个变量）。它的判据依赖 `--ref` 侧的文件清单，与下一轮的「运行树 SHA 机械导出」同属「发布侧自证」，排在 §7.316.E 第 4 位。"
+  },
+  {
+   "id": "121851-prelease-approved-read-guard",
+   "lane": "w3: release tooling / prelease_publish approved read",
+   "status": "deferred",
+   "verdict": "accept",
+   "title": "`prelease_publish` 未守卫地读非 dict 的 `approved`：发布路径在 0e 步 traceback（第一次写盘之前），而 `record_ledger` 与 A17 已经「不做声明」",
+   "one_variable": "`scripts/prelease_publish.py:449` +2/−1：给 `(decision.get(\"approved\") or {}).get(\"id\")` 补 `isinstance(decision.get(\"approved\"), dict)` 三元守卫，与 `record_ledger.py:302` 和 A17 读取端逐字同形。",
+   "why_deferred": "与 105523 落地的写端守卫同源，但它在**发布路径**上（比离线写账本更危险）。TL 复核确认 `:449` 至今未守卫，w3 的隔离测量：`AttributeError: 'str' object has no attribute 'get'`，来自 `main():814` 步 0e，exit 1，且第一次写盘在 `:844` 所以不会半写。排在 §7.316.E 第 2 位。"
+  },
+  {
+   "id": "121851-a17-a19-toplevel-guards",
+   "lane": "w4: evidence arms / non-dict artifacts",
+   "status": "deferred",
+   "verdict": "ready",
+   "title": "A17：非 dict 的 `proposals_decision.json` 让 `check_ledger_approval` 抛 AttributeError，并通过同样未守卫的 A19 读取把整个 `check_evidence` 扫描打断（一行都不打印）",
+   "one_variable": "`scripts/check_evidence.py::check_ledger_approval`（A17）`:2107` 后 +2 行顶层 `isinstance(decision, dict)` 守卫（与 A18 同形）。**A16/A273/A19 与所有计数器不动**。",
+   "why_deferred": "w4 自己写明：单独修 A17 **不闭环**——同一次 `run()` 里更晚的 A19（`:2302`）有同一处未守卫的读，整体仍 abort（CLI 零输出 + traceback + exit 1）。所以这是一条需要「两处一起」的变量，下一轮按 §7.316.E 第 3 位做。"
+  },
+  {
+   "id": "121851-config-clamp-warning",
+   "lane": "w5: config diagnostics / silent clamp (resubmission #5)",
+   "status": "deferred",
+   "verdict": "ready",
+   "title": "`Config`：显式的 `max_model_len` 超过 checkpoint 上限时被静默钳位，不给任何诊断",
+   "one_variable": "`mini_vllm/config.py` +17/−1（sha256 `67cf4aa62c348fcf35015a6065eb0255288cbcaa9c70cc8262c2189075df595c`）：`:81` 的 `min(int(max_model_len), int(max_positions))` 在真的发生钳位时打一条 WARNING。",
+   "why_deferred": "第 5 次重提。同一文件还有两处同族静默（`:70-72` 非正 `max_num_batched_tokens` 被抬到 block size、`:77` 凭空 `4096` 的 `getattr` 默认）——一条变量要把三处口径一起定，否则只是把静默挪个位置。§7.316.E 第 5 位。"
+  },
+  {
+   "id": "121851-perf-trend-chain-derived",
+   "lane": "w6: release bookkeeping / generated-artifact truth (resubmission #5)",
+   "status": "deferred",
+   "verdict": "ready",
+   "title": "`PERF_TREND.md:9` 仍印冻结的「8 版」，同页 `:10` 已是「11 / 1145」：链长改为由账本/清单派生（第 5 次重提）",
+   "one_variable": "4 个文件 +25/−6：`benchmarks/make_dashboard.py:65` 的 `CHAIN_NOTE` 去掉字面量前缀并新增 `chain_note(n)`；`make_trend.py:165` 与 `version_snapshot.py:414` 改用 `chain_note(...)`；`version_snapshot.py` 增 `manifest['chain_versions']`；+72 行测试。",
+   "why_deferred": "第 5 次重提，同页自相矛盾一眼可见，但它只影响派生文档的表述，不是安全/正确性；§7.316.E 第 6 位。worker 自报「其他数值字符零变化」属自报，未独立复核。"
+  },
+  {
+   "id": "121851-kvcache-nan-silent-token",
+   "lane": "w7: correctness investigation / flaky batched greedy",
+   "status": "recorded",
+   "verdict": "ready",
+   "title": "静默错 token 的根因：`torch.empty` 的 KV cache + 被 mask 的 `0 * NaN` + 贪心先于有限性检查（未改代码）",
+   "one_variable": "无代码改动（本轮只记录）。结论：`model_runner.py:271` 的 `torch.empty` 未初始化；`attention.py:322-340` 把块尾未写 lane gather 进来再 mask，masked value 乘 `0.0` 权重 → `0*NaN=NaN` 污染整行；`sampler.py:145-146` 贪心在有限性处理前短路到 `argmax`，`argmax(all-NaN)=0` → 静默发 token 0。",
+   "evidence": {
+    "trials": "裸引擎/裸执行 0/5563 失败（128 KiB 请求压在 glibc `M_MMAP_THRESHOLD` 上，新进程走 mmap 零填充）；把分配器预热（释放 1 MiB NaN 块 + 停放 32768 float 的 NaN 块）后 6/70 = 8.6% 失败；释放同尺寸 NaN 块后 20/20 立即复用即非有限；有限垃圾（1e9）无害。",
+    "end_to_end": "只在 prompt 0 从未写过的块尾放 NaN，复现出与 105523 记录逐位相同的 `[[15,50,21,0],[20,38,5,3],[60,34,53,80]]` vs 参考 `[[15,0,0,0],[20,0,0,0],[60,34,53,80]]`；在 SDPA 前把 k/v 洗干净则与参考完全一致。",
+    "confidence": "机制「高」（构造 + 端到端双重证明，未改引擎代码）；105523 那一遍的具体脏 tensor 未被观测，触发事件是推断。"
+   },
+   "why_recorded": "这是至今发现的最高严重度缺陷（不报错、不告警、`finish_reason` 健康、token 静默变 0），但**修法在计时路径上**（`torch.zeros` 或 sampler 有限性守卫），必须单独一轮带性能门禁。记为 §7.316.E 第 0 项，并关闭 §7.206 的开放问题。"
+  },
+  {
+   "id": "121851-audit-105523",
+   "lane": "w8: read-only audit of cycle 105523",
+   "status": "recorded",
+   "verdict": "recorded",
+   "title": "复核 105523 的 33 条声明：23 成立 / 7 真但过窄 / 3 false，9 条 errata，8 条 new_defect",
+   "one_variable": "无代码改动（只读审计）。3 条 false 分别是：运行树 SHA `6c852764` 无任何 ref 可达却被写成「与发布树同一 commit、这次没有孤立 SHA 问题」；「54 files → 360 passed in 30.60s」复算只有 35 files / 276 passed（34 文件子集）且无命令归档；§7.315 引用的 `w1/probes/approved_shape_probe.py` 不存在。",
+   "why_recorded": "审计车道的产物是 errata 与下一轮顺位，不产出代码。它的三条 false 已写进 §7.316.F（E1–E9），其中 E1 直接改变了本轮的发布方法（§7.316.K：不再 amend）。"
+  }
+ ]
+}

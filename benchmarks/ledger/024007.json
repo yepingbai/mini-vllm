@@ -1,0 +1,49 @@
+{
+  "schema_version": 1,
+  "run_id": "024007",
+  "created_at": "2026-12-03T02:44:48+0800",
+  "branch": "bench-dev-improved-024007-agent1",
+  "proposal_id": "",
+  "agent": "agent1",
+  "tl_approval": "",
+  "tl_signoff": "",
+  "decision": "rejected",
+  "reason": "Desk audit, no gate spent: the 022341/023149 A/A decode_b1 deficit is noise, not an arm bias (7 archived A/A runs; b1 grand mean 1.0056 over n=55, 1.0070 over A/A; 0.971/0.976 are 10.9th/14.5th percentile on the two highest-loadavg A/A runs). Real defect: identical-code spread (b1 sd 2.59-3.44%, A/A b8 0.901-1.054) is wider than the 0.98 floors.",
+  "notes": "Withdraws the 'structural candidate penalty' reading in 022341/023149. No gate: A/A is already covered at n=7 and an 11th widen re-run would only reproduce a known CV refusal.",
+  "kind": "no_gate",
+  "config": null,
+  "provenance": null,
+  "rounds": null,
+  "model": {
+    "path": null,
+    "sha256": null
+  },
+  "gate_artifact": "benchmarks/results/gates/024007/no_gate.json",
+  "perf_index": 1.0,
+  "candidate": null,
+  "baseline": null,
+  "metrics": null,
+  "accuracy": {
+    "passed": null,
+    "exact": null,
+    "total": null,
+    "token_agreement": null,
+    "mode": null,
+    "git_commit": null,
+    "model_sha256": null,
+    "golden_sha256": null,
+    "invalid_token_ids": null
+  },
+  "failure_reasons": [],
+  "gates": {
+    "G0_scope": false,
+    "G1_tests": null,
+    "G2_accuracy": false,
+    "G3_performance": false,
+    "G4_reproducibility": null,
+    "G5_review": false,
+    "G6_merge": false
+  },
+  "main_touched": false,
+  "gate_duration_s": null
+}

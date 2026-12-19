@@ -1,0 +1,10 @@
+{
+  "approved": {
+    "cycle": "125731",
+    "id": "sequence-state-invariants-ledger",
+    "note": "文档记录：Sequence 状态契约——容器类型不校验导致延迟 AttributeError、bool/numpy/越界 id 直通、block() 的裸 assert 在 -O 下静默返回 []、set_block_size 零校验、pickle 只搬调度器可见状态"
+  },
+  "filed": 8,
+  "record": "no_gate",
+  "refuted": 7
+}

@@ -1,0 +1,49 @@
+{
+ "accuracy": {
+  "exact": null,
+  "git_commit": null,
+  "golden_sha256": null,
+  "invalid_token_ids": null,
+  "mode": null,
+  "model_sha256": null,
+  "passed": null,
+  "token_agreement": null,
+  "total": null
+ },
+ "agent": "agent1",
+ "baseline": null,
+ "branch": "bench-dev-improved-055008-agent1",
+ "candidate": null,
+ "config": null,
+ "created_at": "2026-12-07T05:50:08+0800",
+ "decision": "rejected",
+ "failure_reasons": [],
+ "gate_artifact": "benchmarks/results/gates/055008/no_gate.json",
+ "gate_duration_s": null,
+ "gates": {
+  "G0_scope": true,
+  "G1_tests": true,
+  "G2_accuracy": false,
+  "G3_performance": false,
+  "G4_reproducibility": null,
+  "G5_review": false,
+  "G6_merge": false
+ },
+ "kind": "no_gate",
+ "main_touched": false,
+ "metrics": null,
+ "model": {
+  "path": null,
+  "sha256": null
+ },
+ "notes": "release-safety repair (one variable: the bullet that retires the 'invented --threads flag' doubt must point at the comment and the flag that exist). FINDING_THREAD_REACHABILITY.md §13.5 item 4 placed the `--threads` mentions at `model_runner.py:669/674` and the real switch at `run_gate.py:96`. :669 closes `wide_prefill_applies`'s docstring and :674 is `@torch.inference_mode()`; the mentions are :698/:703 inside `_run_prefill`'s docstring (`:694-722`). run_gate.py:96 is `_torch_version`'s docstring; the flag is declared :111 (default 8) and forwarded to each arm's server command at :472, and to the accuracy check at :766. bench_gate.py:42 carries the same name. Both coordinates now resolve. No ledger row or artifact edited, no file under mini_vllm/, no script, no threshold, no golden case, no 评测口径. 4489 tests green.",
+ "perf_index": 1.0,
+ "proposal_id": "055008-threads-flag-pins",
+ "provenance": null,
+ "reason": "release-safety repair: doc-only. §13.5 item 4 of docs/FINDING_THREAD_REACHABILITY.md retires the worry that `--threads` in the engine comments is an invented flag, by identifying it with the gate's real switch; both coordinates it uses have drifted. `mini_vllm/engine/model_runner.py:669` is the closing `\"\"\"` of `wide_prefill_applies`'s docstring and `:674` is `@torch.inference_mode()`; the two `--threads` mentions are `:698` and `:703`, inside `_run_prefill`'s docstring (`:694-722`). `scripts/run_gate.py:96` is `_torch_version`'s docstring, not a flag definition; `--threads` is declared at `:111` (`type=int, default=8`) and forwarded to each arm's server command at `:472` (and to the accuracy check at `:766`). `benchmarks/bench_gate.py` declares the same flag at `:42`, as the bullet already said without a line number. Both pointers now name the current lines and the substantive claim was re-verified: the comment's `--threads` is the gate's own flag, at the same name in both entry points, so nothing was invented. Doc-only, no inference path touched, perf_index 1.0",
+ "rounds": null,
+ "run_id": "055008",
+ "schema_version": 1,
+ "tl_approval": "APPROVED:055008-threads-flag-pins",
+ "tl_signoff": "agent1 (TL)"
+}

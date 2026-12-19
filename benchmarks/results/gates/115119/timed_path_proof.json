@@ -1,0 +1,18 @@
+{
+ "note": "The edited files are mini_vllm/engine/async_engine.py, tests/test_async_usage_totals_on_abort.py and README.md. `AsyncLLMEngine` is not constructed by the timed harness at all: `grep -c AsyncLLMEngine benchmarks/bench_gate.py` is 0 and bench_gate.py:66 imports only `LLMEngine`, so `decode_b1`/`decode_b8`/`prefill` and every gate ratio are bit-identical. The change is two dict increments per *retired* request (abort or error) on the worker thread, next to the `_usage(seq)` call that already ran on that path; it is paid once per request, never per step and never per token, and it cannot fire on a completion that `_process` already billed.",
+ "measured": false,
+ "b8_tok_s": 78.7643590802359,
+ "timed_path_untouched": true,
+ "timed_path_intersection": [],
+ "changed_outside_timed_path": [
+  "mini_vllm/engine/async_engine.py",
+  "tests/test_async_usage_totals_on_abort.py",
+  "README.md"
+ ],
+ "admission_cost_us": {
+  "dict_increments": 2,
+  "per": "one retired request (abort/error path only)",
+  "note": "two `dict.__setitem__`+`int.__add__` pairs against a path that already runs `detokenizer.finalize`, builds a `RequestOutput` and does two queue hand-offs; no measured timing was taken because the path is unreachable from the gate harness."
+ },
+ "numeric_delta": "Two counter increments on the retirement path, 2 new cases, README 5308 -> 5310, 9 projections still declared by publish rather than by hand."
+}

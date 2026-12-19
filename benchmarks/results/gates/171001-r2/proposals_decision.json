@@ -1,0 +1,39 @@
+{
+ "run_id": "171001-r2",
+ "cycle": "171001-r2",
+ "branch": "bench-dev-improved-171001-r2-agent1",
+ "base_sha": "8463628",
+ "lane_count": 1,
+ "filed": [
+  "171001-versions-index"
+ ],
+ "filed_note": "One lane built, a documented deviation from the eight-lane brief: the cycle adopts the last of the 164218 batch's carried clean candidates. Performance lanes: not filed -- closed against the corrected decode model in 152040.",
+ "not_filed": [
+  "performance lanes (attn, linear, mem, sched, tok, docs, meth): not filed -- closed against the corrected decode model in 152040, every ceiling below the ~5% a draw must clear under the 77% CV refusal rate.",
+  "164218-proposal-batch: exhausted -- both carried clean candidates are now arms (A86 last cycle, A87 this one)."
+ ],
+ "rejected": {},
+ "approved": {
+  "id": "171001-versions-index",
+  "kind": "release-safety",
+  "single_variable": "whether benchmarks/results/versions/index.json is the projection of the vNNN bundles it catalogues: per entry the four identity strings (run_id, created_at, candidate_sha, proposal_id), cycle, perf_index and cumulative, and the three case triples (baseline/candidate/ratio) compared with the manifest.json in the same vNNN directory at 1e-9 relative; the cumulative of every entry replayed as the product of the perf_index values up to it; and the catalogue's own shape -- count == len(versions) == the bundle dirs on disk, latest == last entry == newest dir, versions and run ids unique and ascending, cycles strictly ascending, no phantom entry and no unlisted bundle; 11 bundles read, 195 identities, 0 drift; 11 tests; no measurement",
+  "why": "index.json is the listing the published live dashboard fetches and the only place the accepted curve's chain multiplier is stated as data. Nothing read it: A13's docstring lists it among the derived artifacts that arm never opens, prelease_publish --check's freshness set omits it, and the only 'index.json' a checker opened was A26's different dashboard/ledger-index.json. A13 proves each bundle's payload against its ledger row and A86 proves the G4 page against its JSON, but between the bundles and the catalogue nothing bound the two.",
+  "tl_approval": "approved as the cycle's single construction; the catalogue that draws the accepted curve had no reader comparing it to the bundles it lists.",
+  "landed": {
+   "files": [
+    "scripts/check_evidence.py",
+    "tests/test_check_evidence_versions_index.py"
+   ],
+   "commit": "ea4480979a7e5764573c87ab95d03c5bff272abd",
+   "tests_added": 11,
+   "predicate": "every entry's four identity strings, cycle, perf_index, cumulative and nine case numbers equal the manifest in the same vNNN dir; cumulative == prefix product of perf_index; count/latest/order/uniqueness/coverage/cycle order all hold",
+   "archive": "11 bundles read, 195 identities replayed, 0 drift"
+  }
+ },
+ "carried": {
+  "read-only": "opens the catalogue and the manifests only; never re-renders, never writes.",
+  "one-direction": "it proves the catalogue is the manifests' projection and that the cumulative is the prefix product; it cannot prove the manifests' case numbers were measured (A13's ledger binding covers the bundle payload).",
+  "immutable": "a disagreement is a WARN: the catalogue is derived and the archive must not turn red."
+ },
+ "tl_signoff": "agent1 (TL)"
+}

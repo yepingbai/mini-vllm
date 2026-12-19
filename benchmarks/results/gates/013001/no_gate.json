@@ -1,0 +1,49 @@
+{
+  "cycle": "013001",
+  "kind": "no_gate",
+  "decision": "rejected",
+  "branch": "bench-dev-improved-013001-agent1",
+  "base_sha": "a2cb6e5",
+  "main_touched": false,
+  "passed": false,
+  "perf_index": 1.0,
+  "failure_reasons": [],
+  "b8_tok_s": 78.76,
+  "b8_basis": "not re-measured. 78.76 is v011's decode_b8 candidate (row 033005), the newest accepted row the board actually measured; this cycle changed no engine file, no gate code and no golden case.",
+  "approved_proposal": "a gate artifact's config must be the acceptance function run_gate.py enforces",
+  "one_variable": "whether the acceptance function a gate artifact records in its own comparison.json config -- the three per-case floors, the perf-index bar, the CV ceiling, the minimum sample count, the cooldown, the burn-in, the two sentinel limits and the consistency rule with its threshold -- is the one scripts/run_gate.py enforces, or is trusted because the artifact is internally consistent and A71 only compares the ledger copy of the same run; eight tests covering a clean config, a loosened floor, a laxer bar, a reduced sample floor, an omitted key, a source that states no settings, an unreadable artifact and several drifts in one file, no measurement.",
+  "reason": "A71 compares a ledger row's config with run_gate.py's CASE_FLOORS and argparse defaults, and A64 compares that source with docs/RELEASE_STANDARD.md; the artifact copy -- the file a reader opens beside the numbers it explains -- was read by nothing. A gate artifact whose floors were looser than the script now holds would show a pass the script would not grant, and every other arm would agree, because the artifact is internally consistent and the index is divided from the ratios it stores (A134). Measured before proposing: all 69 archived comparison.json files that record a config match the source on all 720 comparable values, so the arm reports and does not rewrite. No engine, gate, threshold or golden case changed; run_gate never started.",
+  "proposals": {
+    "filed": [
+      "013001-gate-config-frozen"
+    ],
+    "approved": "013001-gate-config-frozen",
+    "approved_round": "release-safety",
+    "not_filed": [
+      "performance lanes (attn, linear, mem, sched, tok, docs, meth): not filed -- closed against the corrected decode model in 152040, every ceiling below the ~5% a draw must clear under the 77% CV refusal rate."
+    ],
+    "record": "benchmarks/results/gates/013001/proposals_decision.json"
+  },
+  "changed_files": [
+    "scripts/check_evidence.py",
+    "tests/test_check_evidence_gate_config_frozen.py",
+    "README.md",
+    "benchmarks/results/gates/013001/proposals_decision.json",
+    "benchmarks/results/gates/013001/pytest.json",
+    "benchmarks/results/gates/013001/no_gate.json",
+    ".orchestrator/proposals/013001/",
+    "benchmarks/ledger/013001.json"
+  ],
+  "test_suite": {
+    "artifact": "benchmarks/results/gates/013001/pytest.json",
+    "baseline": 2296,
+    "passed": 2304,
+    "failed": 0,
+    "delta": 8,
+    "raw": "2304 passed, 1 warning",
+    "note": "full suite on branch bench-dev-improved-013001-agent1 with the gate-config arm in place (2304 = 2296 baseline + 8 new tests)."
+  },
+  "timed_path_untouched": true,
+  "timed_path_proof": "The construction touched only scripts/check_evidence.py, one new test file and README.md; git status --porcelain otherwise shows only benchmarks/results/gates/013001/ and (after publish) the regenerated derived artifacts. Nothing under mini_vllm/, benchmarks/golden/, benchmarks/bench_gate.py or scripts/run_gate.py is touched and run_gate was never started.",
+  "notes": "Release-safety arm A135: gate artifact config vs run_gate.py. Advisory WARN, no threshold, no opt-in. Post-publish archive is 539 rows."
+}

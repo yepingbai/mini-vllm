@@ -1,0 +1,10 @@
+{
+  "approved": {
+    "cycle": "065932",
+    "id": "decode-step-budget",
+    "note": "文档记录：decode 一步的组件账与算子份额；无 perf 变量，不跑门禁"
+  },
+  "filed": 8,
+  "record": "no_gate",
+  "refuted": 7
+}

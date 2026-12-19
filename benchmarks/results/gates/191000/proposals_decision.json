@@ -1,0 +1,75 @@
+{
+ "run_id": "191000",
+ "cycle": "191000",
+ "branch": "bench-dev-improved-191000-agent1",
+ "base_sha": "b9f4f928b0805e4881b536ae7ddd460f78f73f7a",
+ "approved": {
+  "id": "191000-w1-release-bar",
+  "lane": "w1",
+  "title": "accepted 必须是「过了发布门槛的 accepted」：把 GATE 写进唯一判据，并镜像到浏览器端",
+  "one_variable": "benchmarks/make_dashboard.py 的 accepted_cycle()：把「perf_index 不是 None」改成「perf_index 经 _num() 归一化后 >= GATE」，另把 make_live_cycles.py:328 的浏览器端判据镜像成同一条件，并把 fixture 里那条 accepted 但在门槛以下的 1.02 行改成「必须不成链」（另加一条 1.04 行证明成链仍在发生）。",
+  "verdict": "PATCH_READY",
+  "reason": "本轮唯一变量。TL 亲验：同一份 charted record（033005 改 perf_index）base 接受 0.97 / 1.0299，补丁后拒绝，1.03 收、1.05 收；真档案 1152 行 accepted 集合 11 条逐个相同、cumulative 链 2.8371683108159402 逐位相同；check_release_state exit 0 / problems []；tests/test_gate_tooling.py 5 passed；RED 对照（换回 base make_dashboard.py）1 failed 4 passed；8 个消费端测试文件 111 passed。",
+  "landed": {
+   "files": [
+    "benchmarks/make_dashboard.py",
+    "benchmarks/make_live_cycles.py",
+    "benchmarks/results/dashboard/ledger-index.json",
+    "benchmarks/results/dashboard/live-cycles-data.js",
+    "benchmarks/results/dashboard/live-cycles.html",
+    "tests/test_gate_tooling.py"
+   ],
+   "commit": "f7af6eb3ca472880fa54607213ef89a9c245c6ce"
+  }
+ },
+ "approved_id": "191000-w1-release-bar",
+ "filed": [
+  "191000-w1-release-bar",
+  "191000-w2-approved-shape",
+  "191000-w3-scanner-shape-guards",
+  "191000-w4-greedy-oracle",
+  "191000-w5-frozen-errata",
+  "191000-w6-run-tree-contract",
+  "191000-w7-test-evidence-anchor",
+  "191000-w8-absolute-path-census"
+ ],
+ "lane_count": 8,
+ "rejected": {
+  "w2": "潜在形状：767 份 decision 里非对象 0 命中；崩溃发生在任何写之前；历史真实命中 1 例（082002-r2）已在 37ecbe54 修，无半途发布；gates/105523 也记过同一命题。队列第 0（补丁最小）。",
+  "w3": "自报 AST 扫 304 个 json.load 站点 → 10 处无 isinstance(dict) 守卫（check_evidence.py:214/335/1721/2107/2297/2376/2486/4108/10939/28776 的读点）；1 目录副本注入 [] → 0.385 s 崩在 check_dir:227、stdout 0 行、无 RESULT；run()/main() 无兜底。与 §7.322 记录的「13 读点 / 72.76 s」数字冲突，两套都是自报，TL 未复核。残留：WARN 会把 abort(1) 变成 PASS(0)，级必须保持 ERROR；proposals_decision.json 被读两次会出两条 finding。队列第 1。",
+  "w4": "自报：torch 2.15.0+cpu 的 argmax 在含 NaN 行返回第一个 NaN 下标；lm_head.weight[12345] 一行 NaN → 恰好 1 个 NaN logit，base 返回 12345、真最大 92013；92,720 向量 oracle HEAD 31,755 不匹配 → patched 0；成本自报 +193 µs/step（这是它继续排队的原因）。队列第 2。",
+  "w5": "残留只在冻结的 v009/v010/v011（冻结提交 7c7b4ccf / 0e02b0d7 / 4ca43ffe）；生成器侧的 CHAIN_NOTE 已在 c9ffb07e 修好。纯文档、扫描面为零。队列第 3。",
+  "w6": "自报：1099 份 pytest.json 里 7 份有 published、其中 6 份还是 /1；仓库里漂的只是常量与注释，0 个判决消费者。队列第 4。",
+  "w7": "自报 217 条 null 行（183 有 gates/<id>/ 目录 / 34 无目录）；check_release_state.py:48 的 TEST_EVIDENCE_SINCE 是硬编码常量 —— 与 §7.322 w7 的「归档 stamp」方案是同一命题的两个设计，落之前必须二选一。队列第 5。",
+  "w8": "自报：现存活的绝对路径依赖只剩这 1 处（tests/test_kv_mirror_budget.py:146，有 env 覆盖 + 仓内相对回退）；6 passed / 0.13 s；改法 = 把 726 B 的 config 提交到 benchmarks/golden/。队列第 6。"
+ },
+ "lanes": [
+  "w1",
+  "w2",
+  "w3",
+  "w4",
+  "w5",
+  "w6",
+  "w7",
+  "w8"
+ ],
+ "filed_clocks": {
+  "w1": "19:14:20",
+  "w2": "19:13:31",
+  "w3": "19:15:26",
+  "w4": "19:13:43",
+  "w5": "19:13:01",
+  "w6": "19:12:58",
+  "w7": "19:13:50",
+  "w8": "19:14:02"
+ },
+ "decision_clock": "19:14:47",
+ "decision_clock_note": "裁决首次写入 19:14:47；随后追加 w3 迟到登记，文件 mtime 变为 19:16:16，所以这里记的是观察到的首次写入时点，不是当前 mtime",
+ "filed_after_decision": {
+  "w3": "19:15:26",
+  "note": "裁决写入于 19:14:47；该批提案落盘更晚、未参与本次裁决，按迟到登记，判决理由不变（本轮只允许一个变量，w1 已采纳）。"
+ },
+ "late_filed": {},
+ "not_filed": [],
+ "one_variable": "benchmarks/make_dashboard.py 的 accepted_cycle()：把「perf_index 不是 None」改成「perf_index 经 _num() 归一化后 >= GATE」，另把 make_live_cycles.py:328 的浏览器端判据镜像成同一条件，并把 fixture 里那条 accepted 但在门槛以下的 1.02 行改成「必须不成链」（另加一条 1.04 行证明成链仍在发生）。"
+}

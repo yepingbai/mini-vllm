@@ -1,0 +1,37 @@
+{
+ "cycle": "195001",
+ "kind": "no_gate",
+ "decision": "rejected",
+ "branch": "bench-dev-improved-195001-agent1",
+ "base_sha": "46cf1c2",
+ "main_touched": false,
+ "passed": false,
+ "perf_index": 1.0,
+ "failure_reasons": [],
+ "b8_tok_s": 78.76,
+ "b8_basis": "not re-measured. 78.76 is v011's decode_b8 candidate (row 033005), the archive's latest accepted B8; this cycle changed no engine file, no gate code and no golden case.",
+ "approved_proposal": "a ledger row's archive-count prose must match its position",
+ "one_variable": "whether the archive-count claim a ledger row writes into its own prose ('Post-publish archive is N rows') equals the position that row actually holds in the archive ordered by (created_at, run_id): the arm reads every ledger row's notes/reason, extracts the claim, sorts the archive the way the published artifacts do and compares the stated count with the row's 1-based position; notes are free text no checker ever recomputed; 9 claims, 9 match, 0 drift; 7 tests; no measurement",
+ "reason": "whether the archive-count claim a ledger row writes into its own prose ('Post-publish archive is N rows') equals the position that row actually holds in the archive ordered by (created_at, run_id): the arm reads every ledger row's notes/reason, extracts the claim, sorts the archive the way the published artifacts do and compares the stated count with the row's 1-based position; notes are free text no checker ever recomputed; 9 claims, 9 match, 0 drift; 7 tests; no measurement. Nothing measured: no engine, gate, threshold or golden case changed; run_gate never started.",
+ "changed_files": [
+  "scripts/check_evidence.py",
+  "tests/test_check_evidence_archive_claims.py",
+  "benchmarks/results/gates/195001/proposals_decision.json",
+  "benchmarks/results/gates/195001/pytest.json",
+  "benchmarks/results/gates/195001/no_gate.json",
+  ".orchestrator/proposals/195001/",
+  "benchmarks/ledger/195001.json"
+ ],
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/195001/pytest.json",
+  "baseline": 2048,
+  "passed": 2055,
+  "failed": 0,
+  "delta": 7,
+  "raw": "2055 passed, 1 warning",
+  "note": "full suite on branch bench-dev-improved-195001-agent1 with the archive-claims arm in place (2055 = 2048 baseline, which already carries A77-A103, + 7 new tests)."
+ },
+ "timed_path_untouched": true,
+ "timed_path_proof": "The construction touched only scripts/check_evidence.py and one new test file; git status --porcelain otherwise shows only this cycle's gate artifacts, the ledger row and the gitignored proposal dir. benchmarks/ledger/*.json was read, never written by the arm.",
+ "note": "release-safety lane: every ledger row that states its own archive position still states it correctly -- 9 archive-count claims, 9 matching the row's position, 0 drift."
+}

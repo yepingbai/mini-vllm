@@ -1,0 +1,103 @@
+{
+ "schema_version": 1,
+ "cycle": "044611",
+ "filed_lanes": [
+  "lane1",
+  "lane2",
+  "lane3",
+  "lane4",
+  "lane5",
+  "lane6",
+  "lane7",
+  "lane8"
+ ],
+ "filed": 8,
+ "lane_count": 8,
+ "not_filed": [],
+ "late_filed": [],
+ "approved": "044611-lane8-unreadable-dashboard-json",
+ "record": "benchmarks/results/gates/044611/proposals_decision.json",
+ "note": "8 条只读车道的提案落盘在 /data/home/lucasbai/dsh_output/044611/lane*/proposal.json，时点取自各 proposal.json 的 mtime，全部早于裁决 04:55:37 与 B1 04:55:09。approved 恰好 1 条（lane8：`--check` 遇到坏 dashboard.json 时点名文件并继续检查）。worker 自报数字（lane1 的重复驻留复现、lane2 的截短形状、lane3 的 1/8/1 逐位相同、lane4 的 24 线程与 004224 读数、lane5 的 5 条采样路径、lane6 的 `:418`/`:701` 原文、lane7 的 1060/1166 普查）一律标注为自报；TL 亲验的结论写在 §7.337.C/F/G。",
+ "proposals": [
+  {
+   "id": "044611-lane1-preempt-stale-resident-ref",
+   "lane": "lane1",
+   "status": "rejected",
+   "verdict": null,
+   "one_variable": "preempt() does not own its queue transition: the same Sequence ends up in running and waiting (already filed as deferred 103200 — do not re-propose)",
+   "expected_effect": "unmeasured (no perf intent; scheduler.py is outside the timing path, so no perf_index gate applies — the effect is state hygiene: a batch can no longer contain the same Sequence twice, and a sequence can no longer be resident and queued at the same time)",
+   "filed_at": "/data/home/lucasbai/dsh_output/044611/lane1/proposal.json",
+   "filed_clock": "04:52:49"
+  },
+  {
+   "id": "044611-lane2-gather-cached-silent-truncation",
+   "lane": "lane2",
+   "status": "deferred",
+   "verdict": null,
+   "one_variable": "_gather_cached has no length guard: a block table shorter than ceil(length/block_size) silently returns FEWER than `length` KV tokens (decode path swallows it, no error)",
+   "expected_effect": "unmeasured (a guard is a negative-path check; the timing-path cost of one list comprehension over <=max_num_blocks ints per layer per step is not worth a perf_index run while all perf lanes are closed)",
+   "filed_at": "/data/home/lucasbai/dsh_output/044611/lane2/proposal.json",
+   "filed_clock": "04:49:59"
+  },
+  {
+   "id": "044611-lane3-panel-key-shape",
+   "lane": "lane3",
+   "status": "deferred",
+   "verdict": null,
+   "one_variable": "Panel-plan cache key is not shape-complete (missing out_features/in_features/dtype), but the claimed M=1 vs M=8 collision is false; fix is on the timed path -> DEFER, pure-test guard already landed",
+   "expected_effect": "unmeasured",
+   "filed_at": "/data/home/lucasbai/dsh_output/044611/lane3/proposal.json",
+   "filed_clock": "04:50:00"
+  },
+  {
+   "id": "044611-lane4-thread-width-gate-adjudication",
+   "lane": "lane4",
+   "status": "deferred",
+   "verdict": null,
+   "one_variable": "不要在没有 perf 门禁槽的情况下改线程宽度：prefill 宽池是计时路径上的隐式性能变量，且门禁 --threads 8 并不等于 prefill 8 线程",
+   "expected_effect": "unmeasured",
+   "filed_at": "/data/home/lucasbai/dsh_output/044611/lane4/proposal.json",
+   "filed_clock": "04:49:38"
+  },
+  {
+   "id": "044611-lane5-sampler-vocab-hole",
+   "lane": "lane5",
+   "status": "deferred",
+   "verdict": null,
+   "one_variable": "Sampler samples over logits.shape[-1] (=151936), not the tokenizer's 151669 named ids: ids in the 267-wide hole decode to '' silently; fix is in the timing path, so DEFER",
+   "expected_effect": "unmeasured",
+   "filed_at": "/data/home/lucasbai/dsh_output/044611/lane5/proposal.json",
+   "filed_clock": "04:51:13"
+  },
+  {
+   "id": "044611-lane6-run-gate-index-two-aggregations-audit",
+   "lane": "lane6",
+   "status": "rejected",
+   "verdict": null,
+   "one_variable": "Audit: the gate's two perf_index aggregations (pooled ratios vs per-round) are the same formula, persisted == printed, and no display/verdict divergence exists",
+   "expected_effect": "unmeasured",
+   "filed_at": "/data/home/lucasbai/dsh_output/044611/lane6/proposal.json",
+   "filed_clock": "04:51:13"
+  },
+  {
+   "id": "044611-lane7-docstring-callsite-census",
+   "lane": "lane7",
+   "status": "deferred",
+   "verdict": null,
+   "one_variable": "tests/test_linear_panel_plan_cache.py 模块 docstring 的调用点普查（\"0 of the 15\"）与实测不符：修正为 18 个 _linear 调用点、其中 3 个传 cache",
+   "expected_effect": "unmeasured",
+   "filed_at": "/data/home/lucasbai/dsh_output/044611/lane7/proposal.json",
+   "filed_clock": "04:51:33"
+  },
+  {
+   "id": "044611-lane8-unreadable-dashboard-json",
+   "lane": "lane8",
+   "status": "approved",
+   "verdict": null,
+   "one_variable": "Wrap the unguarded json.loads at scripts/prelease_publish.py:221 so a corrupt committed dashboard.json reports a path instead of aborting the whole --check",
+   "expected_effect": "unmeasured",
+   "filed_at": "/data/home/lucasbai/dsh_output/044611/lane8/proposal.json",
+   "filed_clock": "04:50:50"
+  }
+ ]
+}

@@ -1,0 +1,56 @@
+{
+ "accuracy": {
+  "expected": 12,
+  "passed": null
+ },
+ "agent": "agent1",
+ "approved_proposal": "cli-flag-census",
+ "b8_basis": "reused last published B8 median (no gate run this round); measured 78.76 tok/s at cycle 025001",
+ "b8_tok_s": 78.76,
+ "base_sha": "77ee48729c3f7d080de0cc9fe0b6cd4e1697ae64",
+ "baseline": null,
+ "branch": "bench-dev-improved-013001-r3-agent1",
+ "candidate": null,
+ "changed_files": [
+  "docs/CYCLE_RUNBOOK.md",
+  "benchmarks/results/gates/013001-r3/no_gate.json",
+  "benchmarks/results/gates/013001-r3/proposals.json",
+  "benchmarks/results/gates/013001-r3/proposals_decision.json",
+  "benchmarks/results/gates/013001-r3/pytest.json"
+ ],
+ "config": null,
+ "cycle": "013001-r3",
+ "decision": "rejected",
+ "failure_reasons": [
+  "no_perf_variable: 本轮为 release-safety 文件记录，未构建可跑门禁的性能变量"
+ ],
+ "gate_duration_s": null,
+ "kind": "no_gate",
+ "main_touched": false,
+ "metrics": null,
+ "model": {
+  "path": null,
+  "sha256": null
+ },
+ "note": "release-safety 记录：只读普查 mini_vllm/server/cli.py 的 27 个开关（28 次注册、12 个引擎开关覆盖 Config 16 字段中的 12 个、--top-p 在 40 份文档里 0 次），无 perf 车道开放，未跑门禁",
+ "one_variable": "docs/CYCLE_RUNBOOK.md §7.183（cli.py 27 个开关的普查）",
+ "passed": false,
+ "perf_index": 1.0,
+ "proposals": 8,
+ "reason": "release-safety record: no perf lane is open",
+ "rounds": 0,
+ "schema_version": 1,
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/013001-r3/pytest.json",
+  "failed": 0,
+  "passed": 4490,
+  "raw": "4490 passed, 1 warning",
+  "suite_size": 4490
+ },
+ "timed_path_proof": "benchmarks/results/gates/013001-r3/proposals_decision.json",
+ "timed_path_untouched": true,
+ "tl_approval": "APPROVED:cli-flag-census",
+ "tl_approved": true,
+ "tl_proposal_id": "cli-flag-census",
+ "tl_signoff": "SIGNED:013001-r3"
+}

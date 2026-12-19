@@ -1,0 +1,41 @@
+{
+ "approved_proposal": "160519-landed-version-sentence",
+ "b8_basis": "not re-measured. 78.76 is v011's decode_b8 candidate (row 033005); this cycle changed no engine file, no gate code and no golden case.",
+ "b8_tok_s": 78.76,
+ "base_sha": "6bc9d4b4",
+ "branch": "bench-dev-improved-160519-agent1",
+ "changed_files": [
+  "docs/ANALYSIS_NULL_RECALIBRATION.md",
+  "benchmarks/ledger/160519.json",
+  "benchmarks/results/gates/160519/no_gate.json",
+  "benchmarks/results/gates/160519/proposals_decision.json",
+  "benchmarks/results/gates/160519/pytest.json",
+  ".orchestrator/proposals/160519/"
+ ],
+ "cycle": "160519",
+ "decision": "rejected",
+ "failure_reasons": [],
+ "kind": "no_gate",
+ "main_touched": false,
+ "note": "release-safety repair: docs/ANALYSIS_NULL_RECALIBRATION.md §7 claimed the landed perf_index values bottom out at 1.0436 with the rest in 1.048-1.1659 and all outside +2 sigma -- the versions index publishes 11 bundles whose minimum is 1.0352 (v007/081008), whose maximum is 1.2776 (v003/031005) and which include 1.0462 (v005/042006) between the quoted bands; the sentence now cites the index, states the 0.52 pp margin over the 1.03 line against the measured SD band, and no longer claims a sigma distance the document's own §4 denies. A310 re-reads 88 documents and 509 citations with 0 nothing holds, advisories hold at 384. No timed path is touched, perf_index pinned to 1.0",
+ "one_variable": "landed-version-sentence",
+ "passed": false,
+ "perf_index": 1.0,
+ "proposals": {
+  "approved": 1,
+  "filed": 8,
+  "record": ".orchestrator/proposals/160519/proposals.json"
+ },
+ "reason": "release-safety repair: no inference path is touched, only a stale statistical sentence inside a DRAFT analysis document is made to match the versions index it summarises; the perf lanes stay closed, so the measured baseline of 78.76 tok/s is unchanged and no gate run is warranted",
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/160519/pytest.json",
+  "baseline": 4475,
+  "delta": 0,
+  "failed": 0,
+  "note": "doc-only repair; the suite is unchanged at 4475",
+  "passed": true,
+  "raw": "4475 passed, 1 warning"
+ },
+ "timed_path_proof": "git diff --stat 6bc9d4b4..HEAD lists docs/ANALYSIS_NULL_RECALIBRATION.md and the ledger/gate bookkeeping only: no file under vllm/ or kernels/ is modified, no script and no test changes and no golden case, threshold or 评测口径 is touched",
+ "timed_path_untouched": true
+}

@@ -1,0 +1,118 @@
+{
+ "schema_version": 1,
+ "kind": "no_gate",
+ "cycle": "234634",
+ "agent": "agent1",
+ "branch": "bench-dev-improved-234634-agent1",
+ "base_sha": "1c2d3ac8ede55190b9e9c64755f5af1ede3ca350",
+ "decision": "rejected",
+ "passed": false,
+ "reason": "correctness record: no perf lane is open（16 条性能车道全部关闭）。本轮唯一变量是 SDPA 实际使用的 softmax scale 取值来源——把 `Attention.scale` 接进 CPU naive 后端；现行配置 `self.scale == head_dim**-0.5 == torch 默认`，所以它没有构建任何可跑门禁的性能变量：期望吞吐变化为 0，任何 tok/s 读数只能是噪声。",
+ "failure_reasons": [],
+ "tl_approval": "APPROVED:234634-lane2-attention-scale-forwarding",
+ "tl_signoff": "SIGNED:234634",
+ "tl_approved": true,
+ "tl_proposal_id": "234634-lane2-attention-scale-forwarding",
+ "approved_proposal": {
+  "id": "234634-lane2-attention-scale-forwarding",
+  "lane": "lane2",
+  "title": "把 Attention.scale 真正送进 portable SDPA（naive prefill/decode 双侧），并新增一条非默认 scale 的守卫测试",
+  "verdict": "PATCH_READY"
+ },
+ "one_variable": "SDPA 实际使用的 softmax scale 取值来源：从 torch 内部默认 1/sqrt(E) → 显式传入 `Attention.scale`。`_sdpa` 新增 `scale: float | None = None` 并在 GQA / 普通 / torch<2.5 回退三个分支上转发；`_naive_prefill` 把一直收着却 0 引用的 `scale` 传给 `_sdpa`；`_naive_decode` 在 `v_mirror` **之后**新增 `scale=None` 并在 batch==1、batched-uniform、batched-ragged 三处转发。不改 dtype、不改线程数、不改 kernel、不改 mask 语义。",
+ "change_scope": [
+  "mini_vllm/layers/attention.py",
+  "tests/test_attention_ragged_decode.py",
+  "tests/test_attention_scale_forwarding.py"
+ ],
+ "changed_files": [
+  "benchmarks/ledger/234634.json",
+  "benchmarks/results/gates/234634/no_gate.json",
+  "benchmarks/results/gates/234634/proposals.json",
+  "benchmarks/results/gates/234634/proposals_decision.json",
+  "benchmarks/results/gates/234634/pytest.json",
+  "benchmarks/results/gates/234634/timed_path_proof.json",
+  "docs/CYCLE_RUNBOOK.md",
+  "mini_vllm/layers/attention.py",
+  "tests/test_attention_ragged_decode.py",
+  "tests/test_attention_scale_forwarding.py"
+ ],
+ "proposals": {
+  "filed": [
+   "234634-lane1-prefill-threads-affinity-noop",
+   "234634-lane2-attention-scale-forwarding",
+   "234634-lane3-no-safe-single-var",
+   "234634-lane4-golden-gate-config-snapshot",
+   "234634-lane5-vocab-tail-clip",
+   "234634-lane6-a314-unshaped-claim",
+   "234634-lane7-check-evidence-baseline-unreadable",
+   "234634-lane8-tl-signoff-reader"
+  ],
+  "lane_count": 8,
+  "approved": "234634-lane2-attention-scale-forwarding",
+  "record": "benchmarks/results/gates/234634/proposals_decision.json"
+ },
+ "rounds": 0,
+ "perf_index": 1.0,
+ "b8_tok_s": 78.76,
+ "b8_basis": "复用最近一次已发布的 B8 中位数（v011 candidate 78.7643590802359）；本轮没有跑任何门禁",
+ "metrics": null,
+ "baseline": null,
+ "candidate": null,
+ "config": null,
+ "accuracy": {
+  "expected": 12,
+  "passed": null,
+  "note": "本轮未跑 12 条 golden。本改动在现行配置下逐位中性（`F.sdpa(q,k,v)` 与 `scale=D**-0.5` 在 D=64/96/128 上 `torch.equal=True`、maxdiff 0.0），所以 golden 的 token 不可能变化；跑 12 条只会花 10 分钟去证明一个已经用 `torch.equal` 证过的恒等。"
+ },
+ "model": null,
+ "gate_duration_s": null,
+ "main_touched": false,
+ "timed_path_untouched": false,
+ "timed_path_proof": "benchmarks/results/gates/234634/timed_path_proof.json",
+ "authored_files": [
+  "benchmarks/ledger/234634.json",
+  "benchmarks/results/gates/234634/no_gate.json",
+  "benchmarks/results/gates/234634/proposals.json",
+  "benchmarks/results/gates/234634/proposals_decision.json",
+  "benchmarks/results/gates/234634/pytest.json",
+  "benchmarks/results/gates/234634/timed_path_proof.json",
+  "docs/CYCLE_RUNBOOK.md",
+  "mini_vllm/layers/attention.py",
+  "tests/test_attention_ragged_decode.py",
+  "tests/test_attention_scale_forwarding.py"
+ ],
+ "regenerated_artifacts_by_publish": [
+  "benchmarks/results/GATE_REGISTRY.md",
+  "benchmarks/results/PERF_TREND.md",
+  "benchmarks/results/dashboard/dashboard.json",
+  "benchmarks/results/dashboard/index.html",
+  "benchmarks/results/dashboard/ledger-index.json",
+  "benchmarks/results/dashboard/live-cycles-data.js",
+  "benchmarks/results/dashboard/live.html",
+  "benchmarks/results/figs/perf_trend.svg",
+  "benchmarks/results/gate_registry.json",
+  "benchmarks/results/gates/234634/pytest.json"
+ ],
+ "changed_files_rule": "changed_files = authored_files ∪ regenerated_artifacts_by_publish；publish 只重盖投影，不新增账本行",
+ "test_suite": {
+  "command": "env -u MINI_VLLM_PREFILL_THREADS python -m pytest -q",
+  "head": "66b95d9e16cc6adf5f6b94057cd34a64b49db6aa",
+  "passed": 4643,
+  "failed": 0,
+  "duration_s": 1112.67,
+  "artifact": "benchmarks/results/gates/234634/pytest.json",
+  "tree_clean_when_run": true
+ },
+ "runbook_section": "§7.330",
+ "runbook_heading": "cycle 234634 — `Attention.scale` 在 CPU naive 路径上是一条「声明了但从不生效」的死参数：SDPA 三个分支 + 两条 decode + 两条 prefill 同轮接线（产品正确性轮）",
+ "probe_dir": "/data/home/lucasbai/dsh_output/234634",
+ "notes": [
+  "8/8 车道提案落盘，批准恰好 1 条（lane2）。lane1/lane3 明确 no_proposal，其余 5 条 deferred（都有具体理由，见 proposals_decision.json）。",
+  "裁决时钟 23:50:20；最后一份提案 mtime 23:49:58，8/8 全部早于裁决。",
+  "RED：在 prerelease 的干净 worktree 里跑新测试文件 → 4 条 TypeError（`_naive_decode` 根本没有 scale 形参）+ 1 条 `assert not True`（`_naive_prefill(...,1.0)` 与 `(...,D**-0.5)` 在 float64 下 torch.equal 为真，即 scale 被静默丢弃）；GREEN 16 passed（4 个 attention 文件）、家族 181 passed、相邻 48 passed。",
+  "全量套件 4643 passed, 1 warning in 1112.67s (0:18:32)（干净 B1 树，FULL_SUITE_EXIT=0）。",
+  "本轮没有跑 run_gate.py，perf_index 记 1.0 表示「未测量」。与 §7.329 不同的是：本轮**动过**计时路径上的文件（attention.py 在 bench_gate 的 forward 里），所以 timed_path_untouched 写 False，而不是像上一轮那样写 True——被改的是一条只做「把构造期 float 传下去」的接线，现行配置下 `scale` 恰等于 torch 默认值，逐位中性由 torch.equal 实证。"
+ ],
+ "created_at": "2026-12-12T00:11:42+0800"
+}

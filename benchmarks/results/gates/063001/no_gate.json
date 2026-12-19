@@ -1,0 +1,45 @@
+{
+ "approved_proposal": "063001-baseline-identity",
+ "b8_basis": "not re-measured. 78.76 is v011's decode_b8 candidate (row 033005); this cycle changed only scripts/check_evidence.py, its test file and README.md, so no engine, gate or golden file moved.",
+ "b8_tok_s": 78.76,
+ "base_sha": "6101354",
+ "branch": "bench-dev-improved-063001-agent1",
+ "changed_files": [
+  "benchmarks/results/gates/063001/proposals_decision.json",
+  "benchmarks/results/gates/063001/pytest.json",
+  "benchmarks/results/gates/063001/no_gate.json",
+  "scripts/check_evidence.py",
+  "tests/test_check_evidence_baseline_identity.py",
+  "README.md",
+  ".orchestrator/proposals/063001/",
+  "benchmarks/ledger/063001.json"
+ ],
+ "cycle": "063001",
+ "decision": "rejected",
+ "failure_reasons": [],
+ "kind": "no_gate",
+ "main_touched": false,
+ "note": "A163 binds the mirror of A162 on the other side of a gate: comparison.baseline.{ref,sha,worktree} against the ledger row's baseline block. All 69 gate directories that have both files name the same reference in all three fields, so the artifact and the row agree about what the pass was divided by, down to the /tmp/mini-vllm-baseline-<rand> worktree; 207 field claims compared, 0 drifted. Next unowned surface seen while measuring: the candidate block's fourth field dirty (bool, still unpaired), and the 9 legacy comparisons whose provenance block is absent altogether.",
+ "one_variable": "one variable: a comparison's baseline block must name the same reference as its ledger row. A163 compares baseline.ref/sha/worktree in comparison.json against the same three fields in benchmarks/ledger/<cycle>.json -- the two statements of what the numbers were divided by that no arm had read as a pair. No threshold, no golden byte and no measurement path changed.",
+ "passed": false,
+ "perf_index": 1.0,
+ "proposals": {
+  "approved": "063001-baseline-identity",
+  "filed": [
+   "063001-baseline-identity"
+  ],
+  "record": "benchmarks/results/gates/063001/proposals_decision.json"
+ },
+ "reason": "one variable: a comparison's baseline block must name the same reference as its ledger row. A163 compares baseline.ref/sha/worktree in comparison.json against the same three fields in benchmarks/ledger/<cycle>.json -- the two statements of what the numbers were divided by that no arm had read as a pair. No threshold, no golden byte and no measurement path changed.",
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/063001/pytest.json",
+  "baseline": 2533,
+  "delta": 10,
+  "failed": 0,
+  "note": "10 new tests for A163 (a comparison's baseline block must match its ledger row); the rest of the archive is unchanged.",
+  "passed": 2543,
+  "raw": "PENDING"
+ },
+ "timed_path_proof": "The cycle changed only scripts/check_evidence.py, tests/test_check_evidence_baseline_identity.py and README.md; no file under mini_vllm/, benchmarks/golden/, benchmarks/bench_gate.py or scripts/run_gate.py was touched and run_gate was never started.",
+ "timed_path_untouched": true
+}

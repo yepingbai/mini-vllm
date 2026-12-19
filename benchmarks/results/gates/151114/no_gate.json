@@ -1,0 +1,104 @@
+{
+ "cycle": "151114",
+ "kind": "no_gate",
+ "branch": "bench-dev-improved-151114-agent1",
+ "base_sha": "5a41df5",
+ "approved_proposal": "loader-nonfloat-dtype-guard (carried from the 150004 linear lane's lin-150004 proposal, re-verified red-first this cycle): refuse a checkpoint tensor that is not floating point at all instead of letting copy_ cast integer quantisation codes into a float parameter",
+ "decision": "rejected",
+ "timeout": false,
+ "passed": false,
+ "perf_index": 1.0,
+ "b8_tok_s": 80.25020714912088,
+ "b8_basis": "unchanged; accepted v010 level (run_id 091641) metrics.decode_b8.candidate.primary_tok_s. No timing and no gate were run this cycle.",
+ "one_variable": "one variable in the weight loader: whether a checkpoint tensor's dtype *kind* is admitted. mini_vllm/utils/loader.py's _require_exact_shape refused a broadcastable *shape* but returned immediately on an exact shape, and Tensor.copy_ casts, so an int8/int32/bool tensor with the destination's exact shape was copied in as the weights themselves at exit code 0 -- a 622 MB head of [-127,127] codes lands in a float32 parameter and multiplies every logit by roughly 600, with no error and no warning. A new _require_float_kind guard on that equal-shape fast path refuses a non-floating-point source into a floating-point parameter and names the tensor, file, dtype, parameter and shape; float-family casts (fp16/bf16 checkpoints, which --dtype relies on) are untouched. No engine, server, benchmark, gate, golden or measurement-convention source changed.",
+ "changed_files": [
+  "mini_vllm/utils/loader.py",
+  "tests/test_loader_refuses_nonfloat_dtype.py",
+  "benchmarks/results/gates/151114/no_gate.json",
+  "benchmarks/results/gates/151114/pytest.json",
+  "benchmarks/ledger/151114.json"
+ ],
+ "timed_path_untouched": true,
+ "timed_path_proof": [
+  "the construction commit 1e9c172 (cherry-picked to prerelease as 6746312) touches exactly two files: mini_vllm/utils/loader.py and the new tests/test_loader_refuses_nonfloat_dtype.py.",
+  "the guard lives in _require_exact_shape, which is called from _admit during load_model only; load_model runs once per engine start (model_runner.py:113) and nothing in the gate, the decode loop or the sampling path calls it.",
+  "`git diff 5a41df5 HEAD -- benchmarks/` is empty: no benchmark input, golden, threshold or measurement convention was touched. The only engine file touched is the loader.",
+  "on every valid configuration the new branch is one `src.is_floating_point()` call that returns True for every float tensor in the shipped fp32 checkpoint, so the load path takes the identical code and produces byte-identical weights."
+ ],
+ "reason": "A correctness landing on the load path, so the 1.03 bar is not in play and no gate was burned. The defect: the loader's shape guard stopped at shape, but copy_ also casts, so a checkpoint tensor that is not a float at all (int8 quantisation codes, int32 indices, bool masks) with exactly the destination's shape was written into a float32 parameter as the integers themselves and served, exit code 0. That is the same failure class as the shape broadcast the guard already refuses -- the tensor is not a value of the parameter at all -- and the neighbouring docstring's 'dtype is deliberately not policed' was written for float-family casts, which stay accepted. Proven red first in-repo: tests/test_loader_refuses_nonfloat_dtype.py gives 2 failed / 1 passed with the base loader swapped in and 3 passed after it, the passing case being the fp16 cast control. perf_index is exactly 1.0 because nothing on the timed path changed.",
+ "correctness_evidence": {
+  "bite": "In-repo: tests/test_loader_refuses_nonfloat_dtype.py drives the real load_model against safetensors files written to tmp_path, using the same toy module shape as tests/test_loader_refuses_shape_broadcast.py. Pre-patch the int8 and bool cases load silently (the parameter leaves NaN and receives the codes); post-patch both raise ValueError naming the dtype and the parameter, and the parameter stays untouched (assert torch.isnan(model.proj.weight).all()).",
+  "red_first": "`python3 -m pytest tests/test_loader_refuses_nonfloat_dtype.py -q` with the base loader swapped in (`git checkout HEAD -- mini_vllm/utils/loader.py`): 2 failed / 1 passed in 0.43s (test_int8_codes_are_refused, test_bool_mask_is_refused; the fp16 control passes). Restoring the patched file: 3 passed in 0.39s.",
+  "positive_control": "test_float16_checkpoint_still_loads_as_a_cast asserts an fp16 checkpoint still loads into an fp32 parameter and equals src.float(), so the guard cannot be satisfied by refusing every cast and --dtype float16|bfloat16 keeps working.",
+  "adjacent_regression": "adjacent loader set (test_loader_refuses_shape_broadcast.py, test_loader_duplicate_key.py, test_loader_packed_orphan.py, test_loader_shard_integrity.py, test_loader_tied_alias.py, test_loader_unloaded_params.py): green. Full suite: 1084 passed, 1 warning in 40.12s."
+ },
+ "rule7_note": "T0 15:11:14. The construction commit 1e9c172 was made at 15:12:51 = T+1:37, inside the T+6 box, after the new file went 2 red then 3 green; it was cherry-picked to prerelease as 6746312 before any record work. Full suite green on the landed tree (1084 passed, 40.12s). No gate existed to start, so the T+7 gate-launch clause is moot.",
+ "proposals": [
+  {
+   "id": "loader-nonfloat-dtype-guard",
+   "lane": "linear/loader (carried from 150004)",
+   "verdict": "ACCEPTED and landed",
+   "gist": "loader._require_exact_shape returned on an exact shape without checking dtype kind, so copy_ cast int8 quantisation codes (or bool masks) into float32 parameters at exit 0. _require_float_kind refuses a non-float source into a float parameter; float-family casts stay accepted. 2 red -> 3 green."
+  },
+  {
+   "id": "t151114-accepted-cycle-never-checks-the-bar",
+   "lane": "methodology",
+   "verdict": "real governance hole, deferred",
+   "gist": "benchmarks/make_dashboard.py:119 accepted_cycle re-derives 'accepted' from decision/gates/accuracy/cases/failure_reasons but never compares perf_index against the gate's own threshold, so G3 is only the row's self-assertion; a sub-bar row can chain-multiply the cumulative curve and be minted into an immutable version bundle. 3 red. Deferred because it changes the acceptance predicate itself, which is a policy decision that should be landed on its own cycle."
+  },
+  {
+   "id": "r151114-refusal-before-version-freeze",
+   "lane": "release",
+   "verdict": "real, deferred",
+   "gist": "last cycle moved the blocking refusal above `if args.commit:` but step 1 (version_snapshot --latest) freezes an immutable versions/vNNN bundle by byte-copying the ledger row before step 5 evaluates ledger_history_violations, so a refused publish still mints a tampered row as permanent evidence. 2 red. Next release-lane landing."
+  },
+  {
+   "id": "s151114-silent-prefill-budget-clamp",
+   "lane": "scheduler",
+   "verdict": "real, deferred",
+   "gist": "Config.__post_init__ silently rewrites max_num_batched_tokens UP to kvcache_block_size (5 -> 256, no log), and the missing type check lets NaN disable the per-step cap entirely and a fractional value reach range() after blocks are charged. 3 red. Fail-closed rewrite is a behaviour change for sub-block budgets, so it wants its own cycle."
+  },
+  {
+   "id": "c151114-sequence-pickle-state",
+   "lane": "correctness",
+   "verdict": "proven red->green, deferred",
+   "gist": "Sequence.__getstate__/__setstate__ drops seq_id, status and is_prefill, so the unpickled TP-worker copy is not a usable Sequence: is_finished, seq_id and even a re-pickle raise AttributeError, and ModelRunner._release_finished_mirror_rows/_take_mirror_row read exactly those on the worker side. 1 red, zero test coverage of pickling."
+  },
+  {
+   "id": "a151114-mirror-plan-no-block-table",
+   "lane": "attention/KV",
+   "verdict": "proven red->green, deferred",
+   "gist": "plan_kv_mirror admits a sequence with an empty block_table (the CPU warmup stand-in), books its row as filled with 64 tokens, while prepare_prefill skips the same sequence and store_kvcache silently declines the write -- so an uninitialised mirror row is pinned to a sequence that never finishes. 1 red, narrow guard, mirror off the measured path at the default budget."
+  },
+  {
+   "id": "l151114-loader-nodot-owner-lookup",
+   "lane": "linear/loader",
+   "verdict": "real but unreachable in-repo, deferred",
+   "gist": "loader.py's packed-completeness sweep indexes param_name.split('.')[-2] unconditionally, so a parameter whose name has no dot raises IndexError after a complete checkpoint was planned; _plan_one already uses the guarded form. 1 red, but no in-repo model or checkpoint has an ownerless parameter."
+  },
+  {
+   "id": "m151114-memory-arith-no-defect",
+   "lane": "memory",
+   "verdict": "no defect found",
+   "gist": "replayed the KV byte budget against the allocation (58,720,256 B per block, identical expressions), the slot-mapping partition, hash/block arithmetic, panel divisibility and the mirror sizing; every site is already guarded, structurally unreachable, or already claimed. Only residual is num_kv_heads // world_size truncation, which needs TP>1."
+  }
+ ],
+ "deferred_findings": [
+  "t151114: make accepted_cycle() compare perf_index against the gate threshold instead of trusting G3_performance, so a sub-bar row cannot be accepted or multiply the cumulative chain.",
+  "r151114: hoist the append-only ledger_history refusal above the version_snapshot freeze, so a refused publish cannot mint a tampered row into an immutable versions/vNNN bundle.",
+  "s151114: refuse a max_num_batched_tokens that is not a positive int >= kvcache_block_size instead of silently raising it (NaN currently disables the per-step prefill cap).",
+  "c151114: Sequence.__getstate__/__setstate__ must carry seq_id and restore status/is_prefill so worker copies are usable sequences.",
+  "a151114: plan_kv_mirror must not book a row for a sequence without a block table.",
+  "l151114: guard the packed-completeness owner lookup (loader.py) the same way _plan_one already does.",
+  "Still open from earlier cycles: samp _check_context_budget 400, sched _round_window + exact rep check, lin GENERATION_DTYPE fail-closed check, attn covered-window invariant at attention.py:172, mem cpu_kv_budget_bytes mirror charge, corr script shebangs, meth RELEASE_STANDARD.md:175 median wording, mem mirror env-knob strict parsing (proposals/210328/mem-210328.json), corr ChatMessage.text() non-str part, samp per-choice role frame, meth --sentinel-cases validation ordering."
+ ],
+ "main_touched": false,
+ "test_suite": {
+  "passed": 1084,
+  "failed": 0,
+  "errors": 0,
+  "artifact": "benchmarks/results/gates/151114/pytest.json",
+  "result": "1084 passed, 1 warning in 40.12s",
+  "note": "full suite on the patched prerelease tree: `python3 -m pytest -q` -> 1084 passed, 0 failed. That is the base commit's 1081 plus the three new cases in tests/test_loader_refuses_nonfloat_dtype.py, written red first (2 failed / 1 passed with the base loader). The one warning is the pre-existing StarletteDeprecationWarning from fastapi.testclient."
+ }
+}

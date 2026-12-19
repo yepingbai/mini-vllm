@@ -1,0 +1,40 @@
+{
+ "approved": {
+  "cycle": "110001-r2",
+  "id": "figs-provenance-mtime",
+  "note": "figs 目录五个文件的 mtime / 生成器 / git 历史三者互不一致：只有 perf_trend 与 perf_abs 在发布链上，三张扫描图自 base 提交起未再生成，mtime 只是最后一次写盘"
+ },
+ "cycle": "110001-r2",
+ "filed": 8,
+ "record": "benchmarks/results/gates/110001-r2/proposals.json",
+ "refuted": [
+  {
+   "id": "figs-provenance-mtime-w2",
+   "why": "folded into the approved w1 lane"
+  },
+  {
+   "id": "figs-provenance-mtime-w3",
+   "why": "folded into the approved w1 lane"
+  },
+  {
+   "id": "figs-provenance-mtime-w4",
+   "why": "folded into the approved w1 lane"
+  },
+  {
+   "id": "figs-provenance-mtime-w5",
+   "why": "folded into the approved w1 lane"
+  },
+  {
+   "id": "figs-provenance-mtime-w6",
+   "why": "folded into the approved w1 lane"
+  },
+  {
+   "id": "figs-provenance-mtime-w7",
+   "why": "folded into the approved w1 lane"
+  },
+  {
+   "id": "figs-provenance-mtime-w8",
+   "why": "folded into the approved w1 lane"
+  }
+ ]
+}

@@ -1,0 +1,13 @@
+{
+ "passed": 1292,
+ "failed": 0,
+ "errors": 0,
+ "skipped": 0,
+ "baseline": 1291,
+ "raw": "1292 passed, 1 warning in 45.25s",
+ "command": "python -m pytest -q",
+ "new_tests": [
+  "tests/test_gate_provenance.py::test_loadavg_is_sampled_at_both_ends_of_the_window"
+ ],
+ "note": "1291 on prerelease c63fdce + 1 new provenance test = 1292, run on the committed fix (1745023). Green before and after the commit."
+}

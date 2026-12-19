@@ -1,0 +1,117 @@
+{
+ "cycle": "073003",
+ "kind": "no_gate",
+ "branch": "bench-dev-improved-073003-agent1",
+ "base_sha": "b78bbc7",
+ "base_sha_note": "`cycle_guard.py start` recorded c684538 because the local prerelease ref lagged origin/prerelease: cycle 072002 committed on its cycle branch and pushed HEAD:prerelease without fast-forwarding the local ref. Repaired before any work (prerelease fast-forwarded to b78bbc7, cycle branch reset onto it), so the real base of every change here is b78bbc7. This is the incident the deferred prefill-sched proposal closes.",
+ "approved_proposal": "073003-decode-sampling-finite-params",
+ "decision": "rejected",
+ "passed": false,
+ "perf_index": 1.0,
+ "b8_tok_s": 79.2357,
+ "b8_basis": "unchanged; accepted v008 level = benchmarks/ledger/172002.json metrics.decode_b8.candidate.primary_tok_s 79.23574815981877 tok/s. No timing was measured this cycle, so the level is carried, not re-derived.",
+ "one_variable": "Whether a non-finite sampling parameter is refused at construction instead of reaching the sampler. SamplingParams.__post_init__ tested temperature/top_p/repetition_penalty with </<=, which are all false for NaN, and accepted max_tokens/min_tokens/top_k with no type check, so temperature=nan was admitted, the sampler divided the logits by NaN, the all-NaN row scrubbed to zeros and torch.multinomial raised after Scheduler.schedule had already allocated the step's KV blocks. The patch adds math.isfinite checks and a plain-int check at the top of __post_init__ only: no torch code, no sampler change, no engine change, existing range checks and their messages untouched, and no new threshold.",
+ "changed_files": [
+  "mini_vllm/sampling_params.py",
+  "tests/test_sampling_params_finite.py",
+  "benchmarks/results/gates/073003/no_gate.json",
+  "benchmarks/results/gates/073003/pytest.json",
+  "benchmarks/ledger/073003.json"
+ ],
+ "timed_path_untouched": true,
+ "timed_path_proof": [
+  "git diff b78bbc7 -- mini_vllm/layers mini_vllm/engine mini_vllm/config.py mini_vllm/platform.py benchmarks/bench_gate.py benchmarks/bench_cpu.py benchmarks/check_accuracy.py benchmarks/golden/ is empty (0 lines): the only source file touched is mini_vllm/sampling_params.py, a dataclass whose __post_init__ runs once per request before the request is admitted",
+  "git diff shows 46 added lines and 0 removed: every existing comparison and its message is byte-identical, so no legal request changes behaviour and no sampling distribution moves",
+  "SamplingParams is constructed outside the timed loop (the gate builds one params object per case), and the added work is a handful of math.isfinite/isinstance calls per request, not per token; the gate was not invoked this cycle so no timing was burned and perf_index is recorded 1.0 because nothing was measured",
+  "the new tests are unit/engine tests on a tiny fixture model, not benchmark code"
+ ],
+ "reason": "A single legal-looking request kills the engine. I measured it on b78bbc7 in /tmp/g0: SamplingParams(temperature=nan), (temperature=inf) and (max_tokens=nan) are all accepted, and the pin fails with RuntimeError 'invalid multinomial distribution (sum of probabilities <= 0)' at mini_vllm/layers/sampler.py:152 instead of a ValueError -- after scheduler.py has already allocated the step's KV blocks, so the sequence stays resident, offline every later generate re-raises on it and leaks one more block per call, and the async engine turns the error into a fatal state for every in-flight request. Nothing detects it at the boundary: the request is admitted, the error is a RuntimeError from inside the sampler, and HTTP clients sending temperature: 1e400 (which json.loads turns into inf) got 200 with silently degraded uniform sampling. Patched: those constructions raise ValueError naming the field, the same request raises before the engine sees it, the KV block ledger is unmoved, and the same engine serves the next request; an HTTP 1e400 is a 400 invalid_request_error naming temperature.",
+ "defect_provenance": [
+  "mini_vllm/sampling_params.py:__post_init__ (b78bbc7): `if self.temperature < 0` is False for NaN, `if not 0 < self.top_p <= 1.0` is True for NaN only by accident of `not`, and max_tokens/min_tokens/top_k had no type check at all -- a float 2.5 or True was accepted and then used in budget arithmetic",
+  "mini_vllm/layers/sampler.py:138-152: the logits are divided by temperature, nan_to_num scrubs the all-NaN row to zeros, the row is renormalised by clamp_min(1e-20) and torch.multinomial raises 'invalid multinomial distribution'",
+  "mini_vllm/engine/scheduler.py:_schedule allocates the step's KV blocks before the model step, so the raise leaves the sequence resident: the block is never returned, and each retry adds one",
+  "mini_vllm/server/protocol.py:16/60 bound the fields with pydantic ge=0.0, which lets +inf through and (via json.loads('1e400')) turns an oversized literal into inf, so the HTTP surface both accepted inf and silently degraded to uniform sampling"
+ ],
+ "correctness_evidence": {
+  "bite": "Deterministic, two levels. Unit: SamplingParams(temperature=nan/inf/-inf), (max_tokens=nan), (min_tokens=nan), (top_k=nan) and the plain-int cases (2.5, True, '8') all raise ValueError naming the field. Engine: a two-prompt generate whose second request carries temperature=nan raises ValueError before the engine admits it, stats() stays (waiting=0, running=0), num_free_kvcache_blocks is unchanged before/after, and the follow-up request succeeds and still leaves the ledger unchanged.",
+  "before_after": "before: a NaN temperature is accepted, the step raises RuntimeError from inside the sampler after KV allocation, the block is stranded, and the async engine goes fatal for every in-flight request. after: ValueError naming the field before any sequence is admitted, ledger unmoved, engine alive.",
+  "no_false_refusal": "The legal range is pinned unchanged: top_k=0 still normalises to -1, top_k=-1 stays, temperature=0.0/top_p=1.0/top_k=40/repetition_penalty=0.5/max_tokens=4/min_tokens=0/seed=2**63-1 all construct, and seed=None stays None. The full suite (which exercises greedy and non-greedy generation throughout) stays green 780 -> 820.",
+  "negative_control": "tests/test_sampling_params_finite.py against the b78bbc7 mini_vllm/sampling_params.py in a detached worktree: 24 failed / 16 passed; against the patched module: 40 passed. The 16 survivors are exactly the fields that were already refused (top_p NaN) plus the legal-range control, so the module is not vacuous.",
+  "suite": "python -m pytest tests/ -q -p no:cacheprovider -> 820 passed, 1 warning in 20.86s (baseline 780 at b78bbc7, delta +40)"
+ },
+ "test_suite": {
+  "command": "python -m pytest tests/ -q -p no:cacheprovider",
+  "result": "820 passed, 1 warning in 20.86s",
+  "passed": 820,
+  "failed": 0,
+  "errors": 0,
+  "skipped": 0,
+  "baseline": 780,
+  "delta": 40
+ },
+ "proposals": [
+  {
+   "id": "073003-decode-sampling-finite-params",
+   "lane": "decode-sampling",
+   "verdict": "approved",
+   "gist": "Refuse non-finite sampling parameters (and non-int counts) at construction. Measured unpatched: NaN temperature accepted, RuntimeError 'invalid multinomial distribution' at sampler.py:152 after KV allocation, one block stranded per retry, later requests fail; patched ValueError before admission, ledger unmoved, engine alive. 780 -> 820, control 24 failed / 16 passed."
+  },
+  {
+   "id": "073003-prefill-sched-base-gate",
+   "lane": "prefill-sched",
+   "verdict": "deferred",
+   "gist": "cycle_guard start takes base_sha from `git rev-parse HEAD` with only an existence precondition on prerelease, so a stale local ref cuts the cycle one merge behind origin and the stale sha is later published as baseline_sha in an immutable bundle. Today's incident exactly; NEXT-CYCLE DEFAULT."
+  },
+  {
+   "id": "073003-gemm-linear-loader-tensor-conformance",
+   "lane": "gemm-linear",
+   "verdict": "deferred",
+   "gist": "loader hands whatever arrives to copy_/narrow, so a [1,8] tensor broadcasts into a [4,8] parameter and a NaN tensor loads into a [1] one at rc 0. Staged patch does not apply (hunk #6 collides with 072002's data_ptr REFUSE) and needs a rewrite."
+  },
+  {
+   "id": "073003-trend-figs-single-writer-byte-diff",
+   "lane": "verification",
+   "verdict": "deferred",
+   "gist": "make_trend.py and make_dashboard.py both write perf_abs.svg/perf_trend.svg with different renderers (51441 -> 7080 bytes), and prelease --check neither renders nor compares them, so it prints 'up to date' on a figure it never produced. Repairable from the ledger."
+  },
+  {
+   "id": "api-server-073003",
+   "lane": "api-server",
+   "verdict": "deferred",
+   "gist": "prompt='' and prompt=[[]] reach the engine; the streaming path has already committed 200 and yields an engine_error frame + [DONE] where non-streaming returns 400, while the chat endpoint has the missing check."
+  },
+  {
+   "id": "mem-capacity-073003",
+   "lane": "memory-capacity",
+   "verdict": "deferred",
+   "gist": "an explicit num_kvcache_blocks still bypasses the RAM clamp (model_runner.py:197) with only a floor validated: 10**9 claims 122070 GiB against 52 GiB and ends in an OOM SIGKILL. Wants an available-memory comparison and a platform.py sentinel."
+  },
+  {
+   "id": "073003-attn-kv-block-table-coverage-guard",
+   "lane": "attn-kv",
+   "verdict": "deferred",
+   "gist": "_cache_view sliced block_ids[:num_blocks] and read 4 blocks out of a 2-block table at rc 0 while _gather_cached returned half the rows; unreachable from the block manager (allocate sizes exactly num_blocks, may_append runs first)."
+  },
+  {
+   "id": "073003-runtime-threads-cli-positive-int",
+   "lane": "runtime-threads",
+   "verdict": "deferred",
+   "gist": "--reps 0 exits 0 after swallowing IndexError and --max-num-batched-tokens 0 is silently rewritten to kvcache_block_size; one argparse positive-int guard, which must stay in argparse because tests/test_engine_e2e.py:117 depends on the config.py clamp."
+  }
+ ],
+ "deferred_findings": [
+  "prefill-sched (NEXT CYCLE DEFAULT): cycle_guard.py:242 `base_sha = git(\"rev-parse\", \"HEAD\")` after only an existence check at :219, written to owner.json:255 and published as baseline_sha (version_snapshot.py:381-382). Verified merge-base --is-ancestor c684538 b78bbc7 returns 0 with 2 commits between, so ancestry cannot catch it -- only an equality/divergence gate before the cut can. Proposed: base_problem() as the first statement of cmd_start, exit 1 with no lock and no branch.",
+  "verification: make_trend.py and make_dashboard.py both own figs/perf_abs.svg + figs/perf_trend.svg; a fresh `python benchmarks/make_trend.py` rewrites the committed files 51441 -> 7080 bytes (deterministic), and prelease --check skips make_trend (:432-433), renders the dashboard with --no-figs (:197) and omits PERF_TREND.md/figs from stale_derived_paths() (:261-263), so --check prints 'up to date' on a figure it never compared. tests/test_gate_tooling.py:114-115 asserts st_size > 0 only.",
+  "gemm-linear: loader shape/dtype conformance REFUSE is genuinely severe (broadcast [1,8] into [4,8], NaN into [1]) but the staged /tmp/wg-055436/final/loader.patch no longer applies -- hunk #6 deletes the missing/logger.warning block that 072002 replaced; hunks 1-5 apply with offsets. Rebase required.",
+  "verification (8th cycle default): the four hardcoded 'measured' recommendation sentences in benchmarks/make_report.py (~840/849/856/866) still apply cleanly (/tmp/qv-062055/verification-062055.patch, 2 files +253/-12, RESULTS.md and figs byte-identical) and are currently dormant because the committed RESULTS.md happens to match. Same unconditional-prose pattern also at :775-785.",
+  "api-server: streaming zero-token 200 + engine_error + [DONE] vs non-streaming 400 -- one pre-stream predicate; nothing in tests/ pins '', [[]] or any streaming variant (test_api_server.py:266-267 covers only non-streaming []).",
+  "memory-capacity: explicit num_kvcache_blocks upper bound (no block_size divisibility check exists anywhere; all block math is ceiling division). Pin must monkeypatch the available-memory helper so it cannot flap with host RAM.",
+  "attn-kv: _cache_view/_gather_cached do not validate that the block table covers the context length; read view and write view disagree.",
+  "runtime-threads: --reps 0 / --max-num-batched-tokens 0 remain fail-open report-emitters; one argparse guard, 5 flags, never in config.py.",
+  "decode-sampling: staged 02 (sampler degenerate-row fallback for NaN logits born in the model) is a separate variable and remains unlanded; 03's sampler-side tests were deliberately not taken, 04 is a green contract pin, 05 is docs errata.",
+  "attn-kv/tests-only: 11 derived write sites are still non-atomic (/tmp/qa-062055/attn-kv-062055.patch).",
+  "prefill-sched: the cycle-lock TTL is still stealable via a backdated lock mtime and 4/130 ledger cycles ran longer than 1800 s.",
+  "residual: a damaged versions/index.json is still only caught indirectly via live.html and is written with a plain write_text after the bundles land."
+ ],
+ "main_touched": false
+}

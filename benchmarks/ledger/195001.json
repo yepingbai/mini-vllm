@@ -1,0 +1,49 @@
+{
+  "schema_version": 1,
+  "run_id": "195001",
+  "created_at": "2026-12-04T19:51:06+0800",
+  "branch": "bench-dev-improved-195001-agent1",
+  "proposal_id": "195001-ledger-archive-claims",
+  "agent": "agent1",
+  "tl_approval": "APPROVED:195001-ledger-archive-claims",
+  "tl_signoff": "agent1 (TL)",
+  "decision": "rejected",
+  "reason": "a ledger row's archive-count prose must match its position; A104 reads each row's notes/reason claim and compares it with the row's 1-based position in (created_at, run_id) order: 9 claims, 9 match, 0 drift; nothing measured",
+  "notes": "release-safety lane: no engine, gate, threshold or golden case changed; run_gate never started. Post-publish archive is 505 rows.",
+  "kind": "no_gate",
+  "config": null,
+  "provenance": null,
+  "rounds": null,
+  "model": {
+    "path": null,
+    "sha256": null
+  },
+  "gate_artifact": "benchmarks/results/gates/195001/no_gate.json",
+  "perf_index": 1.0,
+  "candidate": null,
+  "baseline": null,
+  "metrics": null,
+  "accuracy": {
+    "passed": null,
+    "exact": null,
+    "total": null,
+    "token_agreement": null,
+    "mode": null,
+    "git_commit": null,
+    "model_sha256": null,
+    "golden_sha256": null,
+    "invalid_token_ids": null
+  },
+  "failure_reasons": [],
+  "gates": {
+    "G0_scope": true,
+    "G1_tests": null,
+    "G2_accuracy": false,
+    "G3_performance": false,
+    "G4_reproducibility": null,
+    "G5_review": false,
+    "G6_merge": false
+  },
+  "main_touched": false,
+  "gate_duration_s": null
+}

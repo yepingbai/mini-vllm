@@ -1,0 +1,45 @@
+{
+ "approved_proposal": "153004-manifest-cases",
+ "b8_basis": "not re-measured. 78.76 is v011's decode_b8 candidate (row 033005); this cycle changed only scripts/check_evidence.py, its test file and README.md, so no engine, gate or golden file moved.",
+ "b8_tok_s": 78.76,
+ "base_sha": "48a4217a",
+ "branch": "bench-dev-improved-153004-agent1",
+ "changed_files": [
+  "scripts/check_evidence.py",
+  "tests/test_check_evidence_version_manifest_cases.py",
+  "README.md",
+  "benchmarks/results/gates/153004/no_gate.json",
+  "benchmarks/results/gates/153004/proposals_decision.json",
+  "benchmarks/results/gates/153004/pytest.json",
+  ".orchestrator/proposals/153004/",
+  "benchmarks/ledger/153004.json"
+ ],
+ "cycle": "153004",
+ "decision": "rejected",
+ "failure_reasons": [],
+ "kind": "no_gate",
+ "main_touched": false,
+ "note": "each snapshot manifest publishes a cases block that later tools read; only the ratio beside it was checked, so a baseline from another release or a rounded candidate would still look plausible. 11 bundles read, 33 cases read, 77 claims compared, 0 disagreement between the manifest and the row.",
+ "one_variable": "one variable: the case numbers a snapshot manifest publishes must be the numbers the ledger row it copied holds. Each versions/vNNN/manifest.json carries a cases block -- per case the baseline, the candidate and the ratio -- and that block is the machine-readable summary a later tool reads when it compares releases. A204 recomputes only the ratio beside them against the CSV and the manifest, A211 quotes the CSV against the row, A213 keeps the bundle's copy honest and A214 nothing yet read: a manifest could carry a baseline from another release, a candidate rounded to four decimals, or a case the row does not hold, while every ratio beside it still looked plausible. A214 resolves the bundle to the metric block of its own ledger.jsonl copy and requires each case's baseline and candidate to equal the row's numbers exactly (decode_b1 primary_tok_s, decode_b8 decode_tok_s, prefill_512 ttft_p50_ms), and the set of cases the manifest lists to be exactly the set the row carries. Measured on 11 bundles / 33 cases / 77 claims with 0 drift. No threshold, no golden byte and no measurement path changed. Chosen over summary-row-identity, branch-run-id, proposal-id-prefix, changed-files-truth, manifest-files-existence, tpot-closure, figs-axis-identity and env-threads-identity, each of which lacks a portable second side, drifts on the immutable archive, or re-reads a field an existing arm already owns.",
+ "passed": false,
+ "perf_index": 1.0,
+ "proposals": {
+  "approved": "153004-manifest-cases",
+  "filed": [
+   "153004-manifest-cases"
+  ],
+  "record": "benchmarks/results/gates/153004/proposals_decision.json"
+ },
+ "reason": "one variable: the case numbers a snapshot manifest publishes must be the numbers the ledger row it copied holds. Each versions/vNNN/manifest.json carries a cases block -- per case the baseline, the candidate and the ratio -- and that block is the machine-readable summary a later tool reads when it compares releases. A204 recomputes only the ratio beside them against the CSV and the manifest, A211 quotes the CSV against the row, A213 keeps the bundle's copy honest and A214 nothing yet read: a manifest could carry a baseline from another release, a candidate rounded to four decimals, or a case the row does not hold, while every ratio beside it still looked plausible. A214 resolves the bundle to the metric block of its own ledger.jsonl copy and requires each case's baseline and candidate to equal the row's numbers exactly (decode_b1 primary_tok_s, decode_b8 decode_tok_s, prefill_512 ttft_p50_ms), and the set of cases the manifest lists to be exactly the set the row carries. Measured on 11 bundles / 33 cases / 77 claims with 0 drift. No threshold, no golden byte and no measurement path changed. Chosen over summary-row-identity, branch-run-id, proposal-id-prefix, changed-files-truth, manifest-files-existence, tpot-closure, figs-axis-identity and env-threads-identity, each of which lacks a portable second side, drifts on the immutable archive, or re-reads a field an existing arm already owns.",
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/153004/pytest.json",
+  "baseline": 3117,
+  "delta": 12,
+  "failed": 0,
+  "note": "12 new tests for A214 (a snapshot manifest's case numbers must be its ledger numbers); the rest of the archive is unchanged.",
+  "passed": 3129,
+  "raw": "3129 passed, 1 warning"
+ },
+ "timed_path_proof": "The cycle changed only scripts/check_evidence.py, tests/test_check_evidence_version_manifest_cases.py and README.md; no file under mini_vllm/, benchmarks/golden/, benchmarks/bench_gate.py or scripts/run_gate.py was touched and run_gate was never started.",
+ "timed_path_untouched": true
+}

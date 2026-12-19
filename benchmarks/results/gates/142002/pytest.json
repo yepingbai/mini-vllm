@@ -1,0 +1,11 @@
+{
+ "baseline": 3033,
+ "command": "python -m pytest -q",
+ "errors": 0,
+ "failed": 0,
+ "new_tests": 12,
+ "note": "12 new tests for A207 (a curve point's ordinal and cumulative must follow from the series); the rest of the archive is unchanged.",
+ "passed": 3045,
+ "raw": "3045 passed, 1 warning",
+ "skipped": 0
+}

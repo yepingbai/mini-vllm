@@ -1,0 +1,15 @@
+{
+ "command": "python -m pytest tests/ -q -p no:cacheprovider",
+ "result": "1 failed, 904 passed, 1 warning in 24.49s",
+ "passed": 904,
+ "failed": 1,
+ "errors": 0,
+ "skipped": 0,
+ "baseline": 900,
+ "delta": 4,
+ "new_tests": "tests/test_loader_packed_orphan.py (+4 tests: an orphan packed shard is refused before any copy; the refusal is a ValueError not an AttributeError; a complete checkpoint still loads and packs q/k/v and gate/up; a plain orphan keeps its warn-and-skip behaviour).",
+ "known_failure": {
+  "node": "tests/test_models.py::test_llama_batched_generation_is_consistent",
+  "status": "passes in isolation on this tree (1 passed); fails only under load, on pristine and patched trees alike; pre-existing, documented in docs/CYCLE_RUNBOOK.md"
+ }
+}

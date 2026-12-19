@@ -1,0 +1,131 @@
+{
+ "id": "164800-l6",
+ "lane": "gate-arithmetic",
+ "kind": "no_admissible",
+ "hypothesis": "Before spending the round's one variable, recompute what the gate could possibly resolve: for each root (b1 step, b8 step, prefill TTFT) the ms that must be deleted to reach perf_index 1.03, the same figure for the one-case bar 1.092727, and the largest bit-exact deletion the archive has ever measured on that root. If no root's best archived bit-exact deletion reaches its budget, the round cannot file anything admissible and the honest output is a bound.",
+ "single_variable": null,
+ "files": [],
+ "expected_effect": {
+  "b8_step_ms": 0.0,
+  "b1_step_ms": 0.0,
+  "ttft_ms": 0.0,
+  "index": 1.0,
+  "note": "analysis only: the arithmetic says no single root has an archived bit-exact deletion within 3x of the ms its bar needs"
+ },
+ "risk": "The lane's product is an arithmetic ceiling, not a measurement, so its risk is that a future round treats a bound as a refutation. Two guards: every budget below uses the frozen denominators (101.568782 / 63.4455 / 876.6541769728065 ms), never a loaded census; and the verdict is 'the gate cannot resolve a win below ~5 ms at b8', which is a statement about detectability, not about whether the time exists.",
+ "test_plan": "No engine run. Recomputed in one process from benchmarks/results/gate_registry.json + benchmarks/ledger/*.json: (a) the three bars on the three frozen anchors; (b) the largest bit-exact deletion any archived lane measured per root; (c) the per-round ratio CV and MDE90 from the rounds-4 A/A archive; (d) the accepted/rejected/timeout census since the frozen v011 bundle. Cross-checked against gates/111224 (1.031644 nominal, passed=false on decode_b1.baseline.ttft_cv=0.090 > 0.08) and gates/125002 (1.012379).",
+ "measurements": {
+  "frozen_anchors_ms": {
+   "b1_step": 63.4455,
+   "b8_step": 101.568782,
+   "prefill_512_ttft": 876.6541769728065
+  },
+  "single_case_bar": {
+   "index": 1.092727,
+   "delete_ms": {
+    "b1": 5.384,
+    "b8": 8.619,
+    "prefill": 74.391
+   }
+  },
+  "two_case_bar": {
+   "index": 1.045336,
+   "delete_ms_per_case": {
+    "b1": 2.752,
+    "b8": 4.405,
+    "prefill": 38.02
+   }
+  },
+  "three_case_bar": {
+   "index": 1.03,
+   "delete_ms": {
+    "b1": 1.848,
+    "b8": 2.958,
+    "prefill": 25.534
+   }
+  },
+  "census_scaled_b8_bar_ms": 8.990741,
+  "largest_archived_bit_exact_deletion_ms": {
+   "b8_attention_block": [
+    13.649,
+    16.656
+   ],
+   "b8_share_of_step_that_would_have_to_go_pct": [
+    51.7,
+    63.1
+   ],
+   "best_archived_bit_exact_saving_on_that_block": 0.0,
+   "b8_head_rows8_best_panel_saving": 0.0,
+   "b1_panel_m_dependent": 3.31,
+   "prefill_head_panel_lever": [
+    10.16,
+    31.52
+   ],
+   "guards_and_validation": [
+    0.1203,
+    0.311
+   ],
+   "page_tax": [
+    0.5,
+    3.55
+   ]
+  },
+  "instrument_resolution": {
+   "rounds4_empty_distribution": {
+    "n": 6,
+    "mean": 1.014485,
+    "sd": 0.011975,
+    "a_a_draws_at_or_above_1.03": "0/10"
+   },
+   "archived_per_round_ratio_cv_pct": {
+    "b1": 2.33,
+    "b8": 1.87,
+    "pre": 1.84
+   },
+   "mde90_ms": {
+    "b1": 3.819,
+    "b8": 4.965,
+    "pre": 42.201
+   },
+   "mde90_ms_at_5_to_9pct_b8_cv": [
+    12.27,
+    20.14
+   ]
+  },
+  "gate_census": {
+   "rejected_rows_at_or_above_1.03": 1,
+   "largest_rejected_index": 1.031644,
+   "largest_rejected_note": "gates/111224, nominal 1.031644 but passed=false on decode_b1.baseline.ttft_cv=0.090 > 0.08",
+   "second_largest_rejected": 1.012379,
+   "second_largest_row": "gates/125002",
+   "rows_above_1.027": 1
+  },
+  "cycle_census_since_v011": {
+   "cycles": 1029,
+   "accepted": 0,
+   "rejected": 1000,
+   "timeout": 29
+  },
+  "v011_provenance": {
+   "perf_index": 1.099548,
+   "cumulative": 2.837168,
+   "sha": "324e09d6"
+  }
+ },
+ "bound": "Only the whole b8 attention block (13.649-16.656 ms) exceeds its 8.619 ms single-case budget, and capturing it would need 51.7-63.1% of that block deleted bit-exactly while the best archived bit-exact construction deletes 0% of it; every other root's best bit-exact deletion is 1.4-25x below its own budget (b1 3.31 vs 5.384 ms, guards 0.311 vs 8.619, page tax 3.55 vs 8.619, prefill head 31.52 vs 74.391). Below roughly 5 ms of b8 step the gate cannot resolve a win at all (MDE90 4.965 ms at the archived 1.87% CV, 12.27-20.14 ms at 5-9%), so a sub-5 ms lever is unmeasurable-by-this-gate rather than rejected. 1029 cycles since v011 with 0 accepted (1000 rejected / 29 timeout) is the empirical size of that wall.",
+ "verdict": "NO_ADMISSIBLE",
+ "note": "Analysis-only lane: no repo writes, no git changes, no gate, no pytest, no engine run; all arithmetic is recomputed from the registry and ledger JSON in one process. The arithmetic is the reason this round is a record rather than a construction: with the SMT/affinity lever dead (l1), the M=8 shape dead (l3), paging dead (l2), allocation dead (l4) and the rows=8 head swept and optimal (l5), no dispatched lane can put a bit-exact deletion inside any root's budget, and the two largest archived bit-exact constructions (b1 M-dependent panels 3.31 ms, prefill head panels 10.16-31.52 ms) are already refused or short. The one caveat repeated from 153501: 1.031644 in gates/111224 is a nominal index whose gate was refused on a CV violation, so the archive contains no accepted row above 1.03 and no rejected row above 1.032.",
+ "evidence": [
+  "bars on the frozen anchors: 1.092727 -> delete 5.384 ms (b1) / 8.619 ms (b8) / 74.391 ms (prefill); 1.045336 -> 2.752 / 4.405 / 38.020; 1.03 -> 1.848 / 2.958 / 25.534",
+  "b8 attention in situ 13.649-16.656 ms (153501 l5) vs the 8.619 ms budget = 51.7-63.1% of the block must go, and the best archived bit-exact saving on that block is 0.0 ms",
+  "b1 M-dependent panels 3.31 ms (153501 l4) vs 5.384 ms budget = 61% of budget; prefill head panels 10.16-31.52 ms (153501 l7) vs 74.391 ms = 14-42%; guards 0.1203-0.311 ms; page tax 0.50-3.55 ms (p=1.0)",
+  "instrument: rounds-4 empty distribution n=6 mean 1.014485 sd 0.011975, 0/10 archived A/A draws reached 1.03; archived per-round ratio CV b1 2.33% / b8 1.87% / pre 1.84% -> MDE90 3.819 / 4.965 / 42.201 ms",
+  "gates/111224 = 1.031644 nominal but passed=false on decode_b1.baseline.ttft_cv=0.090 > 0.08; largest genuinely rejected index 1.031644, second 1.012379 (gates/125002); 1 of 980 rejected rows >= 1.03, 1 > 1.027",
+  "census since v011: 1029 cycles, 0 accepted, 1000 rejected, 29 timeout; v011 index 1.099548, cumulative 2.837168, sha 324e09d6",
+  "recomputed from benchmarks/results/gate_registry.json and benchmarks/ledger/*.json in one process; no derived file written"
+ ],
+ "schema_version": 1,
+ "cycle": "164800",
+ "agent": "agent1",
+ "read_only": true
+}

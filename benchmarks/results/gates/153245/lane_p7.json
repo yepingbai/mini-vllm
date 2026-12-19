@@ -1,0 +1,139 @@
+{
+ "id": "153245-c7",
+ "lane": 7,
+ "verdict": "PROPOSED",
+ "hypothesis": "The `tl_approval` receipt -- the machine-readable string that IS the G0 scope-approval bit (`G0_scope = bool(tl_approval)`) and is documented as `APPROVED:<proposal_id>` -- is written twice for the same run: once into the ledger row and once into the gate artifact (`no_gate.json` / `gate.json` / `proposals_decision.json`). No arm in `scripts/check_evidence.py` reads it at all (`grep -c tl_approval scripts/check_evidence.py` = 0; `docs/CYCLE_RUNBOOK.md` S7.45 states the same and calls it a field with zero readers). Because nothing compares the two copies, a gate artifact can file a receipt naming a *different* proposal than the row it belongs to -- i.e. the artifact says 'the TL approved proposal X' while the row says 'the TL approved proposal Y' for the same cycle -- and both files remain internally plausible because each states one coherent receipt. The writer only enforces the `APPROVED:<proposal_id>` shape for *accepted* rows (`scripts/record_ledger.py:289` `approval_format_error`, call site `:636`), so rejected/no-gate rows are never checked at all.",
+ "single_variable": "One new arm, A324-approval-receipt: for every run id whose artifact carries a `tl_approval` string matching `^APPROVED:(\\S+)$` AND whose ledger row also carries one, the two strings must be **equal**. That is the whole relation -- one string compared to one string, same run id, no floats, no derivation, no cross-cycle pairing.",
+ "files": [
+  "scripts/check_evidence.py",
+  "tests/test_check_evidence_approval_receipt.py"
+ ],
+ "expected_effect": "6 live findings (WARN, advisory) on the full archive, up from 0 today. Live WARN count for the new arm: 6. No existing arm changes count, no ERROR is added, the auditor's exit code is unchanged (full run today: rc=0, 888 output lines, 110.85 s; the new arm adds 0.209 s).",
+ "risk": "WARN-only and read-only: the arm compares two strings of the same run id and touches no performance cell, no `perf_index`, no `b8_tok_s`, no ratio, so it can never change a perf number or flip a gate verdict -- worst case it prints one advisory line per drifted dir. Semantic risk is low because the receipt has a single documented form (`APPROVED:<proposal_id>`, `docs/RELEASE_STANDARD.md:497`, `scripts/record_ledger.py` APPROVAL_FORM); a dir with an empty/missing `proposals.json` or a row without a receipt is merely not enrolled, never flagged. Scope honesty: this field sits *adjacent to, not inside* the three nominated hunting grounds -- it is the receipt behind nominated area 2's `decision` bit, and nominated areas 1 (config/env identity, 1270 leaves, 0 mismatches, already A166/A135/A142/A71/A141/A20) and 3 (row `perf_index` vs cbrt of case ratios, already A225/A230/A65/A167, and explicitly declared non-derivable in `docs/CYCLE_RUNBOOK.md` S7.26) were both probed and found toothless, as was the `failure_reasons` vocabulary (369 strings, 88 distinct, no enumeration exists).",
+ "test_plan": "New `tests/test_check_evidence_approval_receipt.py`, modelled on `tests/test_check_evidence_approval.py` (A17): build a minimal tmp archive (one ledger row json + one gate dir with `no_gate.json` and `proposals.json`), then assert (a) matching receipts and a matching `proposal_id` -> `apprrec_counts == [1, 1, 0]` and `rep.warns` empty; (b) artifact `APPROVED:other-proposal` vs row `APPROVED:this-proposal`, with `proposals.json` listing only `this-proposal` -> exactly one WARN whose message contains both ids and whose location points at the artifact tl_approval line; (c) missing/unparseable receipt on either side -> enrolled but not compared ([1, 0, 0]), no WARN (shape is A17's job, not this arm's); (d) `gate.json` and `proposals_decision.json` variants of the same dir each enrol independently. Reuse `from scripts import check_evidence as ce` and call `ce.check_approval_receipt(...)` on the tmp root.",
+ "ceiling_estimate": "Structural ceiling = number of (row, artifact) pairs where both sides carry a receipt = 509 identity cells on today's archive (1083 rows carry `APPROVED:<id>`, of which 509 have a gate dir shipping the field). Realistic near-term yield = the 6 live drifts below; a repaired archive drives it to 0 without needing the arm removed, and the arm keeps a permanent 509-cell net over a field that currently has no reader at all.",
+ "measurements": {
+  "rows_with_APPROVED_receipt": 1083,
+  "identity_cells_compared": 509,
+  "mismatches": 6,
+  "runtime_seconds": 0.209,
+  "coverage_by_artifact": {
+   "no_gate.json": {
+    "both": 463,
+    "mismatch": 6
+   },
+   "proposals_decision.json": {
+    "both": 25,
+    "mismatch": 0
+   },
+   "gate.json": {
+    "both": 12,
+    "mismatch": 0
+   }
+  },
+  "mismatches_found": [
+   {
+    "run": "171700",
+    "row": "APPROVED:stop-holdback-emit-vs-detect",
+    "artifact": "APPROVED:preempt-self-vs-tail",
+    "artifact_also_says": "tl_proposal_id=preempt-self-vs-tail, approved_proposal=preempt-self-vs-tail",
+    "G0_scope": true,
+    "decision": "rejected/rejected"
+   },
+   {
+    "run": "175249",
+    "row": "APPROVED:stop-floor-start-vs-overlap",
+    "artifact": "APPROVED:preempt-self-vs-tail",
+    "G0_scope": true,
+    "decision": "rejected/rejected"
+   },
+   {
+    "run": "181154",
+    "row": "APPROVED:pc-twin-cross-step-fifo",
+    "artifact": "APPROVED:preempt-self-vs-tail",
+    "G0_scope": true,
+    "decision": "rejected/rejected"
+   },
+   {
+    "run": "232002-r4",
+    "row": "APPROVED:cpu-kv-budget-cgroup-headroom",
+    "artifact": "APPROVED:scheduler-stats-counters",
+    "artifact_self_contradiction": "no_gate.json:51 tl_approval names scheduler-stats-counters while approved_proposal names cpu-kv-budget-cgroup-headroom",
+    "G0_scope": true,
+    "decision": "rejected/rejected"
+   },
+   {
+    "run": "233311",
+    "row": "APPROVED:platform-env-resolution",
+    "artifact": "APPROVED:scheduler-stats-counters",
+    "artifact_self_contradiction": "approved_proposal names platform-env-resolution",
+    "G0_scope": true,
+    "decision": "rejected/rejected"
+   },
+   {
+    "run": "234002-r2",
+    "row": "APPROVED:usage-accounting",
+    "artifact": "APPROVED:scheduler-stats-counters",
+    "artifact_self_contradiction": "approved_proposal names usage-accounting",
+    "G0_scope": true,
+    "decision": "rejected/rejected"
+   }
+  ],
+  "six_row_receipts_match_their_own_proposal_id": "6/6 (row tl_approval == APPROVED:<row proposal_id>)",
+  "six_artifact_receipt_ids_absent_from_the_dirs_proposals_json": "6/6 (171700/175249/181154 cite preempt-self-vs-tail, absent from that dir proposals.json; 232002-r4/233311/234002-r2 cite scheduler-stats-counters, absent, while the dir proposals.json DOES list the row id)",
+  "runtime_context": "full auditor run 110.85 s / rc=0 / 888 lines; the arm itself 0.209 s over the whole ledger+gates tree"
+ },
+ "evidence": [
+  {
+   "claim": "tl_approval appears zero times in the auditor -- no arm reads the field.",
+   "where": "scripts/check_evidence.py (grep -c tl_approval = 0)"
+  },
+  {
+   "claim": "The runbook itself records that tl_approval/tl_signoff have zero readers in check_evidence.py, prelease_publish.py, check_release_state.py and make_dashboard.py.",
+   "where": "docs/CYCLE_RUNBOOK.md:1500-1518 (S7.45)"
+  },
+  {
+   "claim": "The documented receipt form is APPROVED:<proposal_id>; the ledger row example carries it.",
+   "where": "docs/RELEASE_STANDARD.md:497"
+  },
+  {
+   "claim": "Writer enforces only the shape of the receipt and only for accepted rows (approval_format_error), so rejected/no-gate rows are unchecked.",
+   "where": "scripts/record_ledger.py:289 (approval_format_error), :636 (call site)"
+  },
+  {
+   "claim": "A17/A18/A220 bind the row proposal id to the decision file / gate approval, but never read the receipt string itself.",
+   "where": "scripts/check_evidence.py:2058 (check_ledger_approval), :2132 (check_gate_approval), :27254 (check_gate_filed_approval)"
+  },
+  {
+   "claim": "A169 field table for no_gate <-> proposals_decision omits tl_approval entirely (it lists cycle, run_id, branch, base_sha, decision, kind, passed, perf_index, b8_tok_s, approved_proposal, one_variable, main_touched, failure_reasons, proposals).",
+   "where": "scripts/check_evidence.py:15793 (A169_FIELDS)"
+  },
+  {
+   "claim": "A170 pairs row with no_gate.json on decision, perf_index and main_touched only -- never on the receipt.",
+   "where": "scripts/check_evidence.py:15904 (A170)"
+  },
+  {
+   "claim": "A12 copied-field list includes provenance etc. but applies only to accepted/bindable rows (~1 row), not to the 1170 no_gate rows.",
+   "where": "scripts/check_evidence.py:112 (A12_COPIED)"
+  },
+  {
+   "claim": "Nominated area 1 (config identity) is already covered: A166 compares comparison.json config against the row leaf-by-leaf; A135/A142/A71/A141/A20 cover the rest. Probe: 86 rows with both config blocks (60 comparison.json + 26 no_gate.json), 1270 leaf cells, 0 mismatches.",
+   "where": "scripts/check_evidence.py:15536 (check_config_identity), :112"
+  },
+  {
+   "claim": "Nominated area 3 (perf_index vs cube root of case ratios) is already covered and semantically invalid at row level: A225 checks the comparison top-level perf_index, A230 the per-round geometric mean, A65 gate arithmetic, A167 rounds identity; the runbook states the row-level perf_index is not derivable from rounds (different sampling windows; 5 rows legitimately fall outside their rounds min/max).",
+   "where": "scripts/check_evidence.py:26801 (A225), :26409 (A230), :7154 (A65), :15620 (A167); docs/CYCLE_RUNBOOK.md S7.26"
+  },
+  {
+   "claim": "Nominated area 2 failure_reasons has no closed vocabulary to check against: 369 strings / 88 distinct across no_gate.json (leading tokens no_perf_variable 211, no_approved_perf_variable 62, construction_timeout 24, no_timed_path_change 8), and the runbook says so explicitly; A132 regex-reads only gate.json.",
+   "where": "docs/CYCLE_RUNBOOK.md:869-940 (S7.25); scripts/check_evidence.py:12720 (A132_REASON)"
+  },
+  {
+   "claim": "The 6 drifts are not double-reported by A52/A170/A6/A7: those arms' compared fields (decision verb, perf_index, main_touched) agree on all 6 (858 decision pairs are (rejected,rejected)), and their WARN lists do not name these run ids.",
+   "where": "scripts/check_evidence.py:15793-15960 (A169/A170 region)"
+  }
+ ],
+ "patch_sketch": "In scripts/check_evidence.py, next to A220 (check_gate_filed_approval, ~line 27254) add:\n\n    A324_RECEIPT = re.compile(r'^APPROVED:([^\\s]+)\\s*$')\n\n    def check_approval_receipt(rep, paths, apprrec_counts=None):\n        '''A324: the TL-approval receipt in a gate artifact is the one the row files.\n\n        tl_approval is APPROVED:<proposal_id> and is the machine-readable form of the\n        row G0 scope approval (G0_scope = bool(tl_approval)); the same string is written\n        both into the ledger row and into the gate artifact.  A17/A18/A220 bind the row\n        proposal id to the decision file, but no arm reads the receipt itself, so an\n        artifact can carry another proposal approval than its own row.\n\n        apprrec_counts is [run(s) with a receipt on both sides, receipt(s) compared,\n        where they name different proposals].\n        '''\n        apprrec_counts = apprrec_counts if apprrec_counts is not None else []\n        apprrec_counts[:] = [0, 0, 0]\n        root = ledger_root(paths)\n        if root is None:\n            return\n        repo = os.path.dirname(os.path.dirname(root))\n        gates = os.path.join(repo, 'benchmarks', 'results', 'gates')\n        ledger = os.path.join(repo, 'benchmarks', 'ledger')\n        if not os.path.isdir(gates) or not os.path.isdir(ledger):\n            return\n        for name in sorted(os.listdir(gates)):\n            row_path = os.path.join(ledger, name + '.json')\n            if not os.path.isfile(row_path):\n                continue\n            try:\n                with open(row_path, encoding='utf-8') as f:\n                    row = json.load(f)\n            except (OSError, ValueError):\n                continue\n            if not isinstance(row, dict):\n                continue\n            mine = A324_RECEIPT.match(str(row.get('tl_approval') or ''))\n            if not mine:\n                continue\n            for base in ('no_gate.json', 'gate.json', 'proposals_decision.json'):\n                path = os.path.join(gates, name, base)\n                if not os.path.isfile(path):\n                    continue\n                try:\n                    with open(path, encoding='utf-8') as f:\n                        data = json.load(f)\n                except (OSError, ValueError):\n                    continue\n                if not isinstance(data, dict):\n                    continue\n                seen = A324_RECEIPT.match(str(data.get('tl_approval') or ''))\n                if not seen:\n                    continue\n                apprrec_counts[0] += 1\n                apprrec_counts[1] += 1\n                if seen.group(1) == mine.group(1):\n                    continue\n                apprrec_counts[2] += 1\n                add(rep, name, 'WARN', 'A324-approval-receipt',\n                    '%s: %s files tl_approval for %r, the ledger row files %r -- the receipt '\n                    'is the machine-readable form of this cycle scope approval (G0_scope = '\n                    'bool(tl_approval)), and A17/A18/A220 bind the row proposal id to the '\n                    'decision file but no arm ever reads the receipt, so an artifact can carry '\n                    'another proposal approval while every reader stays green -- both records '\n                    'are immutable, so the drift stays advisory'\n                    % (name, base, seen.group(1), mine.group(1)),\n                    path, loc(path, 'tl_approval'))\n\nThen wire it exactly like A166: apprrec_counts=None in the dispatcher signature (~31385), check_approval_receipt(rep, paths, apprrec_counts) beside check_config_identity(rep, paths, cfgid_counts) (~31958), apprrec_counts = [] (~32513), apprrec_counts=apprrec_counts, in the call (~32647), and a print beside the config-identity line (~33189):\n    print(f'approval-receipt: {apprrec_counts[0]} run(s) with a receipt on both sides, '\n          f'{apprrec_counts[1]} receipt(s) compared, '\n          f'{apprrec_counts[2]} naming a different proposal')",
+ "red_first": "python3 scripts/check_evidence.py 2>/dev/null | grep -c 'A324-approval-receipt'   # 0 today; 6 after the patch (full run ~111 s; the arm itself 0.209 s)",
+ "transcribed": false
+}

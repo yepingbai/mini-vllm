@@ -1,0 +1,58 @@
+{
+  "cycle": "163002",
+  "kind": "no_gate",
+  "branch": "bench-dev-improved-163002-agent1",
+  "base_sha": "ac24caf",
+  "approved_proposal": "k161020 (carried from the 161020 kernel lane, where it arrived after that cycle's release; its reds re-derived in-repo this cycle): SamplingParams accepted any truthy non-string entry in `stop`, and the first code to touch it was `len(s)` in IncrementalDetokenizer.__init__, which AsyncEngine._submit calls outside its admission try and after add_request already built a Sequence -- the TypeError unwound into _engine_loop and latched self._fatal, so one malformed stop entry killed the worker thread for every request instead of returning one 400",
+  "decision": "rejected",
+  "timeout": false,
+  "passed": false,
+  "perf_index": 1.0,
+  "b8_tok_s": 80.25020714912088,
+  "b8_basis": "unchanged; accepted v010 level (run_id 091641) metrics.decode_b8.candidate.primary_tok_s. No timing and no gate were run this cycle.",
+  "one_variable": "one variable at request admission: what a `stop` entry is allowed to be. Before, SamplingParams.__post_init__ only wrapped a bare string and then filtered by truthiness (`[s for s in (self.stop or []) if s]`, sampling_params.py:150), so `[5]`, `[{'text': '\\n\\n'}]`, `[b'\\n\\n']` or `[['\\n\\n']]` all survived; the first consumer is `len(s)` in IncrementalDetokenizer.__init__ (utils/detokenizer.py:60, self._holdback), which AsyncEngine._submit calls at async_engine.py:339 *after* the `try: seq = self.engine.add_request(...)` at :322 and outside it -- the raise propagates through _drain_requests into _engine_loop's `except BaseException`, which sets self._fatal. Fix: in the same normalisation block, refuse a `stop` that is neither a string nor a list/tuple by name (`stop must be a string or a list of strings, got int` -- previously a bare scalar died with `TypeError: 'int' object is not iterable` from the comprehension), and refuse each non-string entry (`stop entries must be strings, got dict/bytes/list/float`). The truthiness filter, the []-wrap, the _MAX_STOP_SEQUENCES bound after the filter, and the detokenizer itself are unchanged.",
+  "changed_files": [
+    "mini_vllm/sampling_params.py",
+    "tests/test_sampling_params_stop_types.py",
+    "benchmarks/results/gates/163002/no_gate.json",
+    "benchmarks/results/gates/163002/pytest.json",
+    "benchmarks/ledger/163002.json"
+  ],
+  "timed_path_untouched": true,
+  "timed_path_proof": [
+    "the construction commit 79c60bb (cherry-picked to prerelease as 1500b63) touches two files: mini_vllm/sampling_params.py (one type check inside the existing stop normalisation) and the new tests/test_sampling_params_stop_types.py.",
+    "the check is per admitted request, in the constructor the API layer already calls for every field check; it adds no work per decoded token and touches no decode step, scheduler accounting, sampler, attention path, KV pool or measurement harness.",
+    "the gate's 8x128 benchmark prompts are built from golden ids with no `stop` strings at all, so on the timed path the new loop has nothing to iterate over.",
+    "`git diff ac24caf HEAD -- benchmarks/golden/ benchmarks/bench_gate.py scripts/run_gate.py` is empty: no golden input, no gate geometry, no threshold and no measurement convention was touched.",
+    "full suite on the patched prerelease tree: 1136 passed, 1 warning -- the base commit's 1126 plus the ten new cases in tests/test_sampling_params_stop_types.py."
+  ],
+  "reason": "A correctness landing at request admission, so the 1.03 bar is not in play and no gate was burned. The defect is a type-confusion path that escalates a client error into engine death: (a) `SamplingParams(stop=[5])` is accepted by the schema-adjacent validation and the constructor returns normally; (b) the request is admitted -- `add_request` builds a Sequence and charges KV blocks -- and only then, at mini_vllm/engine/async_engine.py:339, IncrementalDetokenizer.__init__ evaluates `max((len(s) for s in self.stop), default=0)` at utils/detokenizer.py:60 and raises TypeError('object of type int has no len()'); (c) that call is outside the `try` at :322, so the exception leaves _submit, leaves _drain_requests, and is caught by _engine_loop's `except BaseException` (:291) which latches self._fatal and fails every queued and future request -- one client typo permanently bricks the engine. bytes entries are worse than a crash: `len(b'\\n\\n')` succeeds, so they reach `str.find(b'...')` per token. Proven red first in-repo: `python3 -m pytest tests/test_sampling_params_stop_types.py -q` against the unpatched sampling_params.py is 6 failed / 4 passed; with the patch it is 10 passed, and the adjacent api_server/detokenizer files together are 38 passed. perf_index is exactly 1.0 because nothing on the timed path changed.",
+  "correctness_evidence": {
+    "bite": "the new file pins the contract from both sides. Refusal: `stop=[5]` raises ValueError naming int; a parametrised case covers dict, bytes, list and float entries and asserts each refusal names the offending type; a bare scalar (`stop=5`) is refused as 'stop must be a string or a list of strings' instead of the base tree's field-less TypeError. Controls keep the fix narrow: a bare string is still wrapped, `stop=None` is still [], the empty-string filter still drops \"\" while keeping \" \" (so max_stop_len stays 1), and admitted params still build an IncrementalDetokenizer. A final case shows why admission must be the boundary: IncrementalDetokenizer(object(), stop=[5]) is exactly the call _submit makes outside its try, and it still raises TypeError.",
+    "red_first": "`python3 -m pytest tests/test_sampling_params_stop_types.py -q` with mini_vllm/sampling_params.py reverted to ac24caf (git stash of that one file): 6 failed, 4 passed in 0.12s. The six are the int-entry, the four parametrised entry types, and the bare-scalar case (base raises TypeError at sampling_params.py:150 from the comprehension instead of a ValueError naming the field); the four that pass are the controls. With the patch: 10 passed.",
+    "positive_control": "the empty-string filter and the wrapper are asserted unchanged in the same file, and the pre-existing stop behaviour tests stay green: tests/test_detokenizer_stop_token_ids.py and tests/test_detokenizer_min_tokens_stop_string.py together with the new file are 38 passed, including the case that drives real `stop` strings through generate().",
+    "adjacent_regression": "tests/test_api_server_api_key_admission.py (the previous admission-landing file) still passes, so the api_server entry points that build SamplingParams from a request body are unaffected. Full suite on the patched prerelease tree: 1136 passed, 1 warning in 42.38s."
+  },
+  "rule7_note": "T0 16:30:02, T+6 = 16:36:02. The construction commit 79c60bb was made at 16:32:24 = T+2:22, inside the box, and cherry-picked to prerelease as 1500b63 immediately after; the red run (6 failed / 4 passed) preceded the commit. No gate existed to start, so the T+7 gate-start target does not apply. The approved variable is the carried k161020: it arrived after the 161020 release, its reds were re-derived in-repo this cycle against ac24caf rather than trusted, and the fix is one type check inside the existing stop normalisation plus one test file. The eight 163002 lanes were still running when the box closed, so no fresh proposal competed for the slot; whatever they return is recorded as deferred.",
+  "proposals": [
+    {
+      "id": "k161020",
+      "lane": "kernel / sampling / detokenizer (carried from 161020, re-verified this cycle)",
+      "verdict": "ACCEPTED and landed",
+      "gist": "SamplingParams kept any truthy non-string `stop` entry, and IncrementalDetokenizer.__init__'s len() then raised outside AsyncEngine._submit's admission try, latching _engine_loop's fatal flag. Admission now refuses a non-string `stop` or a non-string entry by name.",
+      "red_count": 6
+    }
+  ],
+  "deferred_findings": [
+    "carried queue unchanged, in rank order: c161020 (5 red, --default-max-tokens accepted at 0/negative then 400s every request that omits the field), t162001 (3 red, invalid_token_ids is copied into the ledger at record_ledger.py:409 and read by nobody; A16/A17/A12 blind), r162001 (4 red, ledger_integrity.py:45-48 never checks run_id uniqueness; a duplicated row yields 257/11/3.0084 vs 256/10/2.5803 with 'freeze pending []'), k160003-r2 (4 red, async handlers run blocking tokenizer work on the event loop; 0.407/0.402/0.804/0.408 s vs 0.010-0.012 s), c162001 (7 red, seed domain [0, 2**32-1] accepted then mis-seeded), k162001 (3 red, streamed stop leak below min_tokens), t161020 (2 red, gate raw.json is never read, so a forged accepted row still PASSes; A20 arm), r161020 (4 red, check_release_state's remote arm reads one scalar and never compares artifact contents at --ref), m162001 (2 red, RLIMIT_AS/DATA never read; 36212 MiB vs 256 MiB headroom), m160003-r2 (3 red, prefill_threads uses host cpu_count instead of the affinity mask), meth-160003-r2 (3 red, check_evidence Z1 compares an HHMMSS cycle id against an ISO frozen_at), rel-160003-r2 (4 red, benchmarks/results/versions/index.json unverified by every release check), l161020 (2 red, Config accepts a 4-bit AWQ/GPTQ checkpoint as fp32 and the loader blames a stale shard), l160003-r2 (2 red, loader silently skips known keys), s161020 (2 red, the serving path drops the scheduler's preemption counter), m161020/m153001 (3 red, allocate_kv_cache never checks module count vs num_hidden_layers; m161020 supplied measured IndexError proof), a160003-r2 (2 red, the -1 block-table sentinel is skipped on the batch==1 path and clamped to block 0 in place on the batched path), a161020/a155012 (3 red, Attention.scale dead on the naive backend), s155012 (2 red, Scheduler.postprocess unguarded zip), rope_scaling silence (5 red), c155012 (2 red, silent max_model_len clamp), k155012 (2 red, unbounded stop-string length starves streaming), t155012 (3 red, A18 aggregate arm), r155012 (1 red, A19 certificate binding), m155012 (3 red, cgroup v1 memory ceiling), mem154122, akv-154122, k153001, s153001, m153001, a153001, meth-153001, l153001, c153001, c154122, k154122, akv-152001, sched-152001, l152001, c152001, mem-152001, samp-152001, k151114, t151114, r151114, s151114, c151114, a151114, l151114, plus the samp/sched/lin/attn/mem/corr/meth minors."
+  ],
+  "main_touched": false,
+  "test_suite": {
+    "passed": 1136,
+    "failed": 0,
+    "errors": 0,
+    "artifact": "benchmarks/results/gates/163002/pytest.json",
+    "result": "1136 passed, 1 warning in 42.38s",
+    "note": "full suite on the patched prerelease tree (1500b63): `python3 -m pytest tests -q` -> 1136 passed, 0 failed. That is the base commit's 1126 plus the ten new cases in tests/test_sampling_params_stop_types.py; no existing test needed a fixture change."
+  }
+}

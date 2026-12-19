@@ -1,0 +1,49 @@
+{
+  "accuracy": {
+    "exact": null,
+    "git_commit": null,
+    "golden_sha256": null,
+    "invalid_token_ids": null,
+    "mode": null,
+    "model_sha256": null,
+    "passed": null,
+    "token_agreement": null,
+    "total": null
+  },
+  "agent": "agent1",
+  "baseline": null,
+  "branch": "bench-dev-improved-204717-agent1",
+  "candidate": null,
+  "config": null,
+  "created_at": "2026-12-06T20:52:44+0800",
+  "decision": "rejected",
+  "failure_reasons": [],
+  "gate_artifact": "benchmarks/results/gates/204717/no_gate.json",
+  "gate_duration_s": null,
+  "gates": {
+    "G0_scope": true,
+    "G1_tests": true,
+    "G2_accuracy": false,
+    "G3_performance": false,
+    "G4_reproducibility": null,
+    "G5_review": false,
+    "G6_merge": false
+  },
+  "kind": "no_gate",
+  "main_touched": false,
+  "metrics": null,
+  "model": {
+    "path": null,
+    "sha256": null
+  },
+  "notes": "release-safety repair (one variable: a table cell must be re-readable from the ledger row it names). docs/PROPOSAL_DECISION_REPRODUCIBILITY.md section 1 tabulates 12 re-draws of the scoped-prefill-widen patch with a 'why it was rejected' column. Two cells did not survive a row-by-row re-read: (a) 004224's cell said decode_b8_regressed, but benchmarks/ledger/004224.json records ['decode_b8.candidate.ttft_cv=0.118>0.08','prefill_512.baseline.primary_tok_s_cv=0.090>0.08','decode_b1_regressed:0.960'] -- a b1 regression at 0.960, not a b8 one; (b) the 031012 row was labelled '030001 之前' though its created_at (2026-12-03T03:16:19+0800) is after 030001's (03:07:37), and its parenthetical named decode_b8.baseline.ttft_cv, which is 030001's field, while 031012's own baseline-arm CVs are decode_b1.baseline.primary_tok_s_cv=0.080, prefill_512.baseline.primary_tok_s_cv=0.091 and prefill_512.baseline.ttft_cv=0.084. Both cells now quote their rows, and a new paragraph states the quoting rule, the re-read date and what changed. Verified clean in the same pass: all 12 perf_index values to 4 dp, the 2 accepted / 9 rejected / 1 inconclusive split, the min 1.0507 and median 1.0756, and the extra cite 021313 (its row does carry decode_b1.baseline.ttft_cv=0.081). No inference path touched: no file under mini_vllm/, no script, no threshold, no golden case, no 评测口径.",
+  "perf_index": 1.0,
+  "proposal_id": "204717-table-cell-fidelity",
+  "provenance": null,
+  "reason": "release-safety repair: doc-only. The proposal argues that accept/reject is not reproducible on a fixed patch, and it leans on a 12-row table whose reason column is its evidence. Two of those cells misquoted the ledger: 004224 attributes its rejection to a decode_b8 regression that its row does not contain (the row has decode_b1_regressed:0.960), and the 031012 row is ordered before 030001 though it ran nine minutes after it, with a parenthetical naming 030001's CV field instead of its own. Both are the exact class this project keeps repairing -- a quoted copy nothing re-reads -- and both were provably wrong against benchmarks/ledger/<run>.json. Each cell now reproduces its row verbatim, and the section states the rule plus the re-read date. Doc-only, no inference path touched, perf_index 1.0",
+  "rounds": null,
+  "run_id": "204717",
+  "schema_version": 1,
+  "tl_approval": "APPROVED:204717-table-cell-fidelity",
+  "tl_signoff": "agent1 (TL)"
+}

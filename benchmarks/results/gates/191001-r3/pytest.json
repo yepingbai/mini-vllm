@@ -1,0 +1,13 @@
+{
+ "passed": 2026,
+ "failed": 0,
+ "errors": 0,
+ "skipped": 0,
+ "baseline": 2019,
+ "raw": "2026 passed, 1 warning",
+ "command": "python -m pytest -q",
+ "new_tests": [
+  "tests/test_check_evidence_runbook_commands.py"
+ ],
+ "note": "full suite on branch bench-dev-improved-191001-r3-agent1: 2026 = 2019 baseline (A77-A99 included) + 7 new tests for the runbook-commands arm."
+}

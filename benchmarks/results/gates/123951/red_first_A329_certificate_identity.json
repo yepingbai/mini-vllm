@@ -1,0 +1,32 @@
+{
+ "schema_version": 1,
+ "run_id": "123951",
+ "branch": "bench-dev-improved-123951-agent1",
+ "base_sha": "3e48b87fb78a91ca053e9c2f58becb83a9d3a49a",
+ "arm": "A329-accuracy-certificate-identity",
+ "claim": "tests/test_check_evidence_accuracy_certificate_identity.py is red on the base module and green only after the arm is wired.",
+ "base_module": {
+  "cmd": "git archive 3e48b87f scripts | tar -x -C /tmp/rf123951 && cp tests/test_check_evidence_accuracy_certificate_identity.py /tmp/rf123951/tests/ && python -m pytest tests -q",
+  "exit": 1,
+  "out": "10 failed in 1.46s",
+  "failure": "AttributeError: module 'check_evidence' has no attribute 'check_accuracy_certificate_identity' (all ten cases die on the missing attribute, so each one is a red-first case, not a smoke test)"
+ },
+ "after": {
+  "cmd": "python -m pytest tests/test_check_evidence_accuracy_certificate_identity.py -q",
+  "exit": 0,
+  "out": "10 passed in 0.17s"
+ },
+ "archive_scan": {
+  "base": {
+   "WARNINGS": 599,
+   "accuracy_certificate_identity_printed": false
+  },
+  "after": {
+   "ERRORS": 0,
+   "WARNINGS": 602,
+   "accuracy_certificate_identity_printed": true,
+   "summary": "accuracy-certificate-identity: 81 row(s) carry both a recorded and a certified commit, 6 sha(s) admitted as abbreviations, 3 certificate(s) written at another commit"
+  }
+ },
+ "note": "The delta on the archive is exactly the three findings the arm exists to make (210328, 211737, 231304) and nothing else: 599 -> 602 WARN lines, ERRORS stays 0, RESULT stays PASS."
+}

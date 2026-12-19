@@ -1,0 +1,61 @@
+{
+ "schema_version": 1,
+ "run_id": "130438",
+ "branch": "bench-dev-improved-130438-agent1",
+ "base_sha": "ef9ecf588870eaaf30c113c34abfb00eea146955",
+ "code_commit": "ef9ecf588870eaaf30c113c34abfb00eea146955",
+ "claim": "The round changed no source file: the branch tip is the base commit ef9ecf58 and the gate's timed path is byte-identical, so a gate run would have been a pure A/A draw and this round must not spend one.",
+ "changed_files": [],
+ "diffstat": {
+  "cmd": "git diff --stat ef9ecf588870eaaf30c113c34abfb00eea146955..HEAD",
+  "exit": 0,
+  "out": ""
+ },
+ "gate_timed_roots": [
+  "mini_vllm",
+  "benchmarks/bench_gate.py",
+  "scripts/run_gate.py",
+  "benchmarks/golden"
+ ],
+ "timed_roots_touched": {
+  "cmd": "git diff --name-only ef9ecf588870eaaf30c113c34abfb00eea146955..HEAD -- mini_vllm benchmarks/bench_gate.py scripts/run_gate.py benchmarks/golden",
+  "exit": 0,
+  "out": ""
+ },
+ "runtime_imports_scanner": {
+  "cmd": "git grep -rn check_evidence -- mini_vllm/",
+  "exit": 1,
+  "out": ""
+ },
+ "bench_gate_imports_scanner": {
+  "cmd": "git grep -n check_evidence -- benchmarks/bench_gate.py",
+  "exit": 1,
+  "out": ""
+ },
+ "run_gate_imports_scanner": {
+  "cmd": "git grep -n check_evidence -- scripts/run_gate.py",
+  "exit": 0,
+  "out": "scripts/run_gate.py:49:#: A15: the sentinel ``scripts/check_evidence.py`` honours while a gate dir holds\nscripts/run_gate.py:220:    ``scripts/check_evidence.py`` already decides what a leftover marker means\nscripts/run_gate.py:228:    import check_evidence\nscripts/run_gate.py:230:    return check_evidence"
+ },
+ "measured": false,
+ "b8_tok_s": 78.7643590802359,
+ "timed_path_untouched": true,
+ "timed_path_intersection": [],
+ "changed_outside_timed_path": [
+  "benchmarks/results/gates/130438/lane_p1.json",
+  "benchmarks/results/gates/130438/lane_p2.json",
+  "benchmarks/results/gates/130438/lane_p3.json",
+  "benchmarks/results/gates/130438/lane_p4.json",
+  "benchmarks/results/gates/130438/lane_p5.json",
+  "benchmarks/results/gates/130438/lane_p6.json",
+  "benchmarks/results/gates/130438/lane_p7.json",
+  "benchmarks/results/gates/130438/lane_p8.json",
+  "benchmarks/results/gates/130438/proposals.json",
+  "benchmarks/results/gates/130438/proposals_decision.json"
+ ],
+ "admission_cost_us": {
+  "this_round": 0,
+  "per": "no arm was implemented, so nothing new runs on admission this round; every lane was a read-only probe and the only files written are the round's own record under benchmarks/results/gates/130438/"
+ },
+ "note": "git diff --stat ef9ecf58..HEAD is empty because the eight lanes and the TL wrote only the round's record; no engine byte, test module, README counter or timed-path file was edited. The b8 anchor is quoted as provenance only - nothing in this round measured it - and the index recorded is the parity sentinel 1.0, not a measured value."
+}

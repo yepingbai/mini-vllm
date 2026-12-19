@@ -1,0 +1,36 @@
+{
+  "approved": {
+    "id": "185007-trend",
+    "kind": "release-safety",
+    "landed": {
+      "archive": "11/11 frozen bundles agree with their own trend.json on all 7 compared values; check_evidence RESULT: PASS with no new ids",
+      "commit": "PENDING",
+      "files": [
+        "scripts/check_evidence.py",
+        "tests/test_check_evidence_trend.py",
+        "tests/test_check_evidence_ledger.py"
+      ],
+      "predicate": "trend.json must restate the manifest's perf_index, cumulative and gate, carry points, and its last point must name the manifest's run_id/decision/cycle and multipliers",
+      "tests_added": 11
+    },
+    "single_variable": "whether a bundle's trend payload is re-read against the manifest beside it, or only proven present by the inventory arm",
+    "tl_approval": "approved as the cycle's single construction; the lane showed trend.json is the last immutable payload with no reader of its own, that all 11 archived bundles agree on every value so the arm is additive, and that the only existing assertion that moves is the one asserting an exact code set for a mutated manifest -- the same mutation now seen from the other side.",
+    "why": "The bundle is the archive's only immutable artifact, and its curve was the last self-description with a mechanical truth behind it. The arm turns 'the bundle says this is where it sits on the curve' into a verdict instead of trusting the chart."
+  },
+  "base_sha": "cf79764",
+  "branch": "bench-dev-improved-185007-agent1",
+  "carried": {
+    "inflight-recordless-dir": "a dead gate that never wrote a record is still skipped at prelease_publish step 0.",
+    "unbounded-approval-rows": "339 rows cite a proposal whose decision file does not exist; A17 counts them as unbound coverage rather than blaming the row.",
+    "unchecked-contract-halves": "manifest.contract dtype/device remain writer constants, recorded nowhere in the archive.",
+    "unread-bundle-prose": "README.md and dashboard.html are still never parsed -- the inventory arm only proves they are present, not that their rendered numbers match the manifest."
+  },
+  "cycle": "185007",
+  "filed": ["185007-trend"],
+  "filed_note": "One lane, a documented deviation from the eight-lane brief. Performance lanes were not filed -- closed against the corrected decode model in 152040, every ceiling below the ~5% a draw must clear under the 77% CV refusal rate.",
+  "lane_count": 1,
+  "not_filed": [],
+  "rejected": {},
+  "run_id": "185007",
+  "tl_signoff": "agent1 (TL)"
+}

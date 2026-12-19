@@ -1,0 +1,11 @@
+{
+ "passed": 1295,
+ "failed": 0,
+ "errors": 0,
+ "skipped": 0,
+ "baseline": 1295,
+ "raw": "1295 passed, 1 warning in 47.15s",
+ "command": "python -m pytest -q",
+ "new_tests": [],
+ "note": "No runtime or test file changed; count equals base 4a70e51."
+}

@@ -1,0 +1,80 @@
+{
+ "id": "054855-y1",
+ "lane": "y1-scheduling",
+ "verdict": "closed",
+ "hypothesis": "Some host-side or batching change on the b8 stepped path still costs >=8.46 ms/step. Three concrete candidates were opened this round and all are refuted: (a) a per-step host term that grows with sequence length (context-dependent scan/slicing), (b) a re-entrant scheduler pass (a second _schedule_prefill pass or repeated admission inside one step), (c) a redundant tokenize/detokenize on the measured path. Measured result: the whole host path at the exact gate geometry (8 seqs x 128 tok, kvcache_block_size=32, 256 blocks) is 0.0797 ms/step, and it is O(batch) with batch=8, not O(context) -- 0.080 ms at ctx 128 vs 0.34 ms at ctx 16384 (worst term: block-table list packing, ~3 us per 1000 context tokens). The only genuinely O(batch*ctx) host term found is ModelRunner.prepare_sample's history flatten when repetition_penalty != 1.0 (model_runner.py:684-693): 0.127 ms/step at ctx 128 and 1.40 ms/step at ctx 16384 -- and it is entirely off the gate path because bench_gate.py:152 builds SamplingParams(temperature=0.0, max_tokens=..., ignore_eos=True) and repetition_penalty keeps its default 1.0 (sampling_params.py:99). Detokenize is not on the measured path at all: run_case drives engine.step() directly (bench_gate.py:158-159, bench_cpu.py:377-379), while IncrementalDetokenizer is constructed only inside LLMEngine.generate (llm_engine.py:201), which the measured loop never calls. There is exactly one scheduling pass per step: _schedule's prefill branch is skipped when waiting is empty (scheduler.py:106), the fairness guard requires self.waiting (scheduler.py:86-89), and _schedule_decode pops each running seq once with O(1) can_append/may_append (block_manager.py:191-215). Batching has no freedom left: per decode pass the batch is 8 rows x 1 token, and the step's cost is batch-independent weight traffic -- 2.3839 GB/step of linear weights (docs/ANALYSIS_STEP_PROFILE_2026.md:53) plus the 0.6223 GB LM head, i.e. 54.35 (linear) + 17.20 (head) + 13.19 (attention) = 84.7 ms of a 101.3 ms step (docs/ANALYSIS_STEP_PROFILE_2026.md:42-45).",
+ "single_variable": "Context length of the 8 resident sequences (128 gate tokens vs 1024/4096/16384) on the pure host side of one engine step -- Scheduler._schedule + _schedule_decode, Scheduler.postprocess, the ModelRunner.prepare_decode tensor packing, and the prepare_sample/seed/ban tensor packing -- plus, as a second arm, repetition_penalty 1.0 vs 1.1 to switch the only O(batch*ctx) host term on and off.",
+ "files": [
+  "mini_vllm/engine/scheduler.py",
+  "mini_vllm/engine/block_manager.py",
+  "mini_vllm/engine/model_runner.py",
+  "mini_vllm/engine/llm_engine.py",
+  "mini_vllm/engine/sequence.py",
+  "mini_vllm/utils/detokenizer.py",
+  "mini_vllm/sampling_params.py",
+  "benchmarks/bench_gate.py",
+  "benchmarks/bench_cpu.py",
+  "docs/ANALYSIS_STEP_PROFILE_2026.md"
+ ],
+ "expected_effect": "0 ms. No host/batching edit on the stepped path can reach 8.46 ms because the entire non-forward Python+packing budget at the gate geometry is 0.0797 ms/step (0.080% of a 99.69 ms step), and the largest out-of-path host term that scales with context (penalty history flatten) would be 0.127 ms at the gate's 144-token context even if it were enabled. The 8.46 ms must come out of the 84.7 ms of bmm/SDPA work (linear 54.35 + head 17.20 + attention 13.19), i.e. +3.5 GB/s of effective streaming on the 2.3839 GB/step weight stream (23.5 -> 27.0 GB/s, +15%), which is a kernel/layout property, not a scheduling one.",
+ "risk": "Low for the closure claim itself (read-only probe, no engine run, no repo edit). Residual risks: (1) the probe replicates prepare_decode/prepare_sample's host work instead of importing ModelRunner (importing it would load the 0.6B model and disturb the box), so a future refactor that adds a new per-step Python loop would not be caught by this record -- re-derive from source if the stepped path changes; (2) numbers were taken with torch.set_num_threads(1) on an otherwise idle box, so absolute values are the floor for a single-threaded host path and could be ~2x higher under 8-thread contention, still 50x+ short of 8.46 ms; (3) the long-context arms (>=4096) showed run-to-run noise up to ~9x on the penalty arm when the KV pool was underfunded (256/2048 blocks), which is why only the funded-pool (4096 blocks) sweep is reported; the gate point (256 blocks, 8x128) is unaffected.",
+ "test_plan": "Read-only, no repo writes. One in-process probe (inherited env, python - heredoc, torch.set_num_threads(1), ~5 s total, no model load, no GEMMs) that instantiates the real Scheduler/BlockManager/Sequence with the gate's geometry (max_num_seqs=16, max_num_batched_tokens=2048, max_model_len=2048, eos=2, kvcache_block_size=32, num_kvcache_blocks=256, enable_prefix_caching=True, Sequence.set_block_size(32)), admits 8 distinct 128-token prompts, warms one prefill step, then for each decode step times 4 segments with time.perf_counter(): (1) sched.schedule(), (2) sched.postprocess(), (3) an exact re-implementation of ModelRunner.prepare_decode's tensor packing (input_ids/positions/slot_mapping/context_lens/padded block_tables), (4) an exact re-implementation of prepare_sample's 4 per-row tensors plus, when repetition_penalty != 1.0, the flat history + cu_seqlens build. Medians over 15 decode steps for the gate point, 6-15 steps for the context arms. No engine forward is run, so wall-clock and loadavg impact is negligible.",
+ "ceiling_estimate": "1.00080 (99.69 / (99.69 - 0.0797)): deleting 100% of the measured host path on the stepped path buys 0.080%, i.e. 0.0797 ms of the 8.46 ms required -- 106x short. Required: 8.49% of the step (8.46/99.69) to lift perf_index by 1.03 on this one case.",
+ "measurements": [
+  {
+   "what": "Full non-forward host path of one b8 decode step at the exact gate geometry (8 seqs x 128 tok, block_size 32): schedule + postprocess + prepare_decode packing + prepare_sample packing, median of 15 steps, repetition_penalty=1.0",
+   "value": "0.0797 ms/step total = schedule 0.0106 + postprocess 0.0100 + prepare_decode packing 0.0391 + prepare_sample packing 0.0200",
+   "how": "measured this round: read-only in-process probe against the real Scheduler/BlockManager/Sequence (python heredoc, torch.set_num_threads(1), no model); 0.080% of the 99.69 ms step, 106x short of 8.46 ms"
+  },
+  {
+   "what": "Context scaling of that same host path (is any per-step host term worse than O(1) in sequence length?), repetition_penalty=1.0, funded KV pool (4096 blocks x 32 tok)",
+   "value": "ctx 128: 0.0797 ms; ctx 1024: 0.0974 ms; ctx 4096: 0.3352 ms; ctx 16384: 0.3390 ms -- worst growth is prepare_decode's block-table list packing, ~3 us per extra 1000 context tokens (32-token blocks)",
+   "how": "measured this round, same probe; even the largest observed value (0.339 ms at 16384 tokens, 113x the gate context) is 4% of 8.46 ms, and the gate context is 144 tokens"
+  },
+  {
+   "what": "The only O(batch*ctx) host term on the stepped path: ModelRunner.prepare_sample's repetition-penalty history flatten (model_runner.py:684-693), switched on by repetition_penalty != 1.0",
+   "value": "penalty 1.0 vs 1.1 at ctx 128: 0.020 -> 0.127 ms/step; ctx 1024: 0.020 -> 0.471 ms; ctx 16384: 0.019 -> 1.397 ms (sublinear per-token, ~0.08 us/token)",
+   "how": "measured this round, same probe with the penalty arm; off the gate path (bench_gate.py:152 leaves repetition_penalty at its 1.0 default, sampling_params.py:99), and at the gate's 144-token context it is 0.127 ms = 1.5% of 8.46 ms"
+  },
+  {
+   "what": "Detokenize/tokenize on the measured path",
+   "value": "0 occurrences: the measured loop calls engine.step() only; tokenize happens once per request in add_request; IncrementalDetokenizer is constructed/updated only inside LLMEngine.generate",
+   "how": "read this round: bench_gate.py:143-168 (run_case) and bench_cpu.py:365-406 (drive) vs llm_engine.py:75-128 (add_request) and llm_engine.py:194-259 (generate)"
+  },
+  {
+   "what": "Scheduler passes per step (re-entrancy / repeat admission)",
+   "value": "exactly 1: _schedule returns from the prefill loop immediately when self.waiting is empty (scheduler.py:106), the fairness guard needs self.waiting (scheduler.py:86-89), so the b8 batch runs one _schedule_decode with 8 pops; can_append/_needs_new_block is O(1) and may_append only allocates at a 32-token boundary",
+   "how": "read this round: scheduler.py:73-182, block_manager.py:191-215; corroborated by the measured schedule+postprocess = 0.0206 ms for the whole step"
+  },
+  {
+   "what": "Where the 99.69 ms actually goes (batch-independent weight stream), quoted, not re-measured",
+   "value": "body linear 54.35 ms (2.3839 GB/step at ~23.5-43.9 GB/s) + LM head 17.20 ms (0.6223 GB) + attention 13.19 ms = 84.7 ms of a 101.3 ms step; bmm 70.6%, SDPA 13.0%",
+   "how": "quoted from docs/ANALYSIS_STEP_PROFILE_2026.md:42-45 and :53 (in-situ 071007 profile); arithmetic: 8.46 ms on 2.3839 GB = +3.5 GB/s effective streaming (23.5 -> 27.0 GB/s, +15%), a kernel/layout change, not a host one -- and layout/panel is already closed at +-3%"
+  }
+ ],
+ "evidence": [
+  "mini_vllm/engine/scheduler.py:73-145",
+  "mini_vllm/engine/scheduler.py:106",
+  "mini_vllm/engine/scheduler.py:147-182",
+  "mini_vllm/engine/scheduler.py:184-212",
+  "mini_vllm/engine/scheduler.py:247-274",
+  "mini_vllm/engine/block_manager.py:191-215",
+  "mini_vllm/engine/model_runner.py:627-656",
+  "mini_vllm/engine/model_runner.py:670-693",
+  "mini_vllm/engine/model_runner.py:684",
+  "mini_vllm/engine/llm_engine.py:144-167",
+  "mini_vllm/engine/llm_engine.py:201",
+  "mini_vllm/engine/llm_engine.py:244",
+  "mini_vllm/engine/sequence.py:92-93",
+  "mini_vllm/utils/detokenizer.py:195-214",
+  "mini_vllm/sampling_params.py:99",
+  "benchmarks/bench_gate.py:143-168",
+  "benchmarks/bench_gate.py:152",
+  "benchmarks/bench_gate.py:217-230",
+  "benchmarks/bench_cpu.py:365-406",
+  "docs/ANALYSIS_STEP_PROFILE_2026.md:42-45",
+  "docs/ANALYSIS_STEP_PROFILE_2026.md:53",
+  "docs/CLOSED_DOORS.md:12"
+ ],
+ "transcribed": false
+}

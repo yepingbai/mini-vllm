@@ -1,0 +1,97 @@
+{
+ "cycle": "064018",
+ "question": "b1 pays 16.9 ms of small-op cost; is that code (dispatch count / allocation / layout) or environment?",
+ "loadavg_at_measurement": "0.65 1.09 1.74",
+ "verdict": "environment. On a quiet box the SAME op on the SAME captured engine tensor replays 2.4x cheaper outside the loop, the tensor is contiguous fp32 with no layout defect, allocation is 6% of a norm call, and 062016/192001 already measured that reducing decode dispatches 49->36 per layer made b1 1.77 ms SLOWER. So the 16.9 ms is ~5 us/op of environment tax (~2800 dispatches), not a code property.",
+ "evidence": {
+  "alloc_vs_kernel": {
+   "isolated": {
+    "empty_like_1x1024_us": 1.76,
+    "empty_like_8x1024_us": 1.82,
+    "mul_out_of_place_us": 2.27,
+    "mul_inplace_us": 4.76
+   },
+   "in_situ": {
+    "empty_like_us": 3.95,
+    "mul_inplace_us": 9.51,
+    "mul_alloc_us": 6.22,
+    "norm_forward_us": 35.86,
+    "calls_per_step": 113.0
+   },
+   "derived": {
+    "alloc_cost_in_situ_us": 2.19,
+    "kernel_cost_in_situ_us": 4.75,
+    "alloc_share_of_norm_pct": 6.1
+   }
+  },
+  "tensor_vs_env": {
+   "captured": 40,
+   "shapes": [
+    "[1, 1024]",
+    "[1, 16, 128]",
+    "[1, 8, 128]"
+   ],
+   "strides": [
+    "[1024, 128, 1]",
+    "[1024, 1]",
+    "[2048, 128, 1]"
+   ],
+   "all_contiguous": true,
+   "in_situ": {
+    "mul_inplace_us": 10.24,
+    "mul_alloc_us": 6.08
+   },
+   "replay_captured_tensor": {
+    "shape": [
+     1,
+     1024
+    ],
+    "stride": [
+     1024,
+     1
+    ],
+    "mul_inplace_us": 4.21,
+    "mul_alloc_us": 4.52
+   },
+   "replay_fresh_tensor_inference_mode": {
+    "mul_inplace_us": 4.31,
+    "mul_alloc_us": 4.95
+   },
+   "replay_fresh_tensor_normal_mode": {
+    "mul_inplace_us": 4.94,
+    "mul_alloc_us": 5.07
+   }
+  },
+  "dispatch_merge_counter_example": "docs/CLOSED_DOORS.md #14: per-layer decode dispatches 49->36 (-13), b1 +1.77 ms/step, b8 +2.36 ms/step (three interleaved rounds); bit-exact, so the loss is pure code shape, not correctness"
+ },
+ "decomposition": {
+  "in_situ_mul_inplace_us": 10.24,
+  "replay_same_tensor_us": 4.21,
+  "replay_fresh_inference_mode_us": 4.31,
+  "replay_fresh_normal_mode_us": 4.94,
+  "environment_tax_us_per_op": 6.0,
+  "alloc_isolated_us": 1.76,
+  "alloc_in_situ_us": 3.95,
+  "alloc_share_of_a_norm_call_pct": 6.1,
+  "norm_call_us": 35.86,
+  "norm_calls_per_step": 113.0,
+  "tensor_shapes_touched_by_norm": [
+   "[1, 1024]",
+   "[1, 16, 128]",
+   "[1, 8, 128]"
+  ],
+  "tensor_strides": [
+   "[1024, 128, 1]",
+   "[1024, 1]",
+   "[2048, 128, 1]"
+  ],
+  "all_contiguous": true
+ },
+ "arithmetic": {
+  "small_op_class_ms": 16.9,
+  "implied_dispatches_per_step": 3380,
+  "if_tax_were_isolated_level_ms_saved": 14.3,
+  "but": "the tax is per-op environment cost (frequency/preemption), so the only code-side remedy is fewer ops -- which #14 measured to be counterproductive. Nothing here is reachable."
+ },
+ "conclusion": "b1 is closed on both axes: 39 ms of weight streaming at 88% of the 70.3 GB/s ceiling, and 16.9 ms of ~5 us/op environment tax that no source edit shrinks. The approved variable for this cycle (RMSNorm dispatch collapse) is therefore NOT built: F.rms_norm is bit-exact but measured worth 0.5 ms in situ (063015), and its only remaining idea -- fewer dispatches -- is the #14 counter-example."
+}

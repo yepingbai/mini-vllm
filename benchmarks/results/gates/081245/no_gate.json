@@ -1,0 +1,42 @@
+{
+ "approved_proposal": "081245-exception-name",
+ "b8_basis": "v011 decode_b8 (ledger 033005)",
+ "b8_tok_s": 78.76,
+ "base_sha": "755811d0",
+ "branch": "bench-dev-improved-081245-agent1",
+ "changed_files": [
+  "README.md",
+  "scripts/check_evidence.py",
+  "tests/test_check_evidence_exception_name.py",
+  "benchmarks/ledger/081245.json",
+  "benchmarks/results/gates/081245/no_gate.json",
+  "benchmarks/results/gates/081245/proposals_decision.json",
+  "benchmarks/results/gates/081245/pytest.json"
+ ],
+ "cycle": "081245",
+ "decision": "rejected",
+ "failure_reasons": [],
+ "kind": "no_gate",
+ "main_touched": false,
+ "note": "release-safety arm: adds A300, which resolves every bare name a raise or an except refers to against the names its own module binds (import aliases, classes, defs, assignments, parameters, caught-as names) plus the builtins, so a renamed class or a dropped import cannot turn a diagnosis into a NameError or crash inside a recovery path; 440 files and 1185 names resolve today and no timed path is touched",
+ "one_variable": "exception-name",
+ "passed": false,
+ "perf_index": 1.0,
+ "proposals": {
+  "approved": 1,
+  "filed": 8,
+  "record": ".orchestrator/proposals/081245/proposals.json"
+ },
+ "reason": "release-safety arm: no inference path is touched, only a new evidence invariant is added; the perf lanes stay closed, so the measured baseline of 78.76 tok/s is unchanged and no gate run is warranted",
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/081245/pytest.json",
+  "baseline": 4293,
+  "delta": 14,
+  "failed": 0,
+  "note": "14 new tests for A300",
+  "passed": true,
+  "raw": "4307 passed, 1 warning"
+ },
+ "timed_path_proof": "git diff --stat 755811d0..HEAD lists scripts/, tests/, README.md and the ledger/gate bookkeeping only: no file under vllm/ or kernels/ is modified",
+ "timed_path_untouched": true
+}

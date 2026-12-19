@@ -1,0 +1,23 @@
+{
+ "passed": 5124,
+ "failed": 0,
+ "errors": 0,
+ "skipped": 0,
+ "xfailed": 1,
+ "baseline": 5124,
+ "raw": "5124 passed, 1 xfailed, 1 warning in 1339.97s (0:22:19)",
+ "command": "python -m pytest -q",
+ "duration_s": 1339.97,
+ "new_tests": 0,
+ "note": "full suite on the round's final code bytes with benchmarks/results/gates/103629 absent from the tree (A6 order); the gate directory was created after the run and before the ledger row was written. Baseline 5124 is the 094245 reading; this round is docs-only (README.md) and adds no test, so the expected total stays 5124 passed plus 1 xfailed.",
+ "published": {
+  "final_head": "a4f3c17e835df525eebde92f6dfb7d0ff56b2ec5",
+  "final_tree": "8e128cbb6980f60a64c70a6675a93da8d5fac93c",
+  "refs_containing": [
+   "refs/heads/bench-dev-improved-103629-agent1",
+   "refs/heads/prerelease",
+   "refs/remotes/origin/prerelease"
+  ],
+  "contract": "run-tree-sha/1"
+ }
+}

@@ -1,0 +1,56 @@
+{
+  "lane": "c6perf",
+  "repo_head": "22b8a943",
+  "arithmetic": {
+    "instrument_law": "perf_index = (r_b1*r_b8*r_pre)^(1/3) (scripts/run_gate.py:418); pass needs >=1.03, i.e. product >= 1.03^3 = 1.092727",
+    "single_case_price_constant": "K = 1 - 1/1.092727 = 0.084857 (one case carries the whole cube, other two 1.000)",
+    "three_case_price_constant": "k = 1 - 1/1.03 = 0.029126 (all three cases move 2.91%)",
+    "anchors": {
+      "decode_b8_ms": 96.97,
+      "decode_b8_tok_s": 82.48,
+      "decode_b1_ms": 58.4,
+      "prefill_512_ms": 960.0
+    },
+    "per_case_prices_recomputed": {
+      "b1_only_ms": "58.4*0.084857 = 4.956",
+      "b8_only_ms": "96.97*0.084857 = 8.229",
+      "prefill_only_ms": "960*0.084857 = 81.46",
+      "three_case_cheap_route_ms": "b1 1.701 / b8 2.825 / pre 27.96 -- reproduces the filed table (4.956/8.229/81.5) to rounding"
+    },
+    "what_a_single_bit_exact_change_could_actually_take": {
+      "b1_measured_available_pool_0.95ms": "r_b1 = 58.4/57.45 = 1.01654 -> index 1.00548",
+      "b1_best_known_single_item_qk_norm_1.0ms": "index ~1.0057 (7.524.3)",
+      "b1_illegal_union_of_every_known_item_4.58_to_4.72ms": "r = 1.0851-1.0879 -> index 1.0275-1.0285, still < 1.03 even with the one-variable rule suspended",
+      "b8_largest_legal_single_remainder_kv_scatter_1.3ms": "r_b8 = 96.97/95.67 = 1.01359 -> index 1.00452; even the generous filed bound r_b8 1.035 gives index 1.0115",
+      "b8_delete_ALL_6.20ms_unattributed_glue": "r_b8 = 96.97/90.77 = 1.06831 -> index 1.02227 (b8-only overall 1.0074)",
+      "b8_delete_ENTIRE_attention_plus_KV_block_9.81ms": "4.04 SDPA + 4.77 KV store + 1.00 gather/view -> r = 1.11258 -> index 1.03620; this is the ONLY b8 route above 1.03 and it deletes mandatory work (not one bit-exact variable; not even one variable)",
+      "prefill_single_variable_ceiling_1.017": "reachable tail 2-5% = 19-48 ms -> r_pre <= 960/912 = 1.05263 -> index 1.01724 < 1.03",
+      "best_archive_single_mechanism_1.0226": "unbuildable at HEAD; P(pass) ~0.305",
+      "best_measured_single_050019_1.02917": "0.0008 short, code 0b299163 not an ancestor, pad12 nulled at 1.0071, b1 side 0.99827 -- unreachable and itself a 1/20-sigma miss",
+      "best_measured_at_this_HEAD_qk_norm_1.0130": "m2ops, bit-exact, b1 0.9678 / b8 0.9941; combined arm 1.0140; P(pass|1.013) ~ 0.03"
+    },
+    "optimistic_bound": "illegal union of the per-case optima: 1.01654 * 1.035 * 1.05263 = 1.10749 -> index 1.03462 (matches the filed 1.03466). It needs three separate subsystems and is inadmissible under 7.522.6; it is also inside the instrument's own +-1.5-2% A/A null",
+    "verdict": "NO. Required product 1.092727; the best single bit-exact mechanism reachable at HEAD delivers 1.0130 (product 1.0395), the best in the whole archive 1.0226 (product 1.0696), and the only route above 1.03 is deleting 9.81 ms of mandatory b8 attention+KV work, which is not a bit-exact single change. Gap at HEAD = 1.7 pp of index; gap from the archive best = 0.74 pp."
+  },
+  "largest_remaining_bucket": {
+    "name": "unaccounted metadata/dispatch glue in the decode step",
+    "size_ms_per_step": 6.20,
+    "share_of_step": "6.4% of the 96.97 ms anchor (6.2% of the 99.459 ms in-situ step)",
+    "class": "dispatch",
+    "why_not_memory": "it moves ~0 DRAM bytes: 1240 as_strided + 253 view + 338 transpose + 393 slice + 141 reshape are pure strides, plus empty/empty_strided allocation bookkeeping (2.68 ms profiler self for the views, 0.67 ms for allocs)",
+    "why_not_arithmetic": "0 FLOP: no kernel body is entered for a view/stride/alloc",
+    "microbench_evidence": "/tmp/c6perf/glue_dispatch.py, pure torch, 8 threads: 236-op pass 0.585 ms = 2.48 us/op; 2365 ops ~ 5.9 ms, matching the profiled 6.20 ms. Thread-count invariant: 0.598/0.588/0.571/0.585 ms at 1/2/4/8 threads (4.6% spread over 8x threads) -> CPU ATen/TensorIterator dispatch + allocator tax, not thread-pool wake-up and not bandwidth",
+    "priced": "deleting 100% of it is index 1.0223 b8-only (1.0074 overall); it is the largest unattributed bucket and still 2.0 ms short of the 8.23 ms b8-only price"
+  },
+  "new_mechanism": null,
+  "new_mechanism_reason": "No genuinely new bit-exact single-variable mechanism exists with a defensible >=1.03 expectation. The 6.20 ms residue is the only unattributed block and its full deletion is 1.0223 (b8-only); the qk-norm fusion is already the best measured at 1.0130; the KV-scatter fusion is negative at b1 (mirror absent for len<2) and sub-bar at b8; prefill's single-variable ceiling is 1.017; body/head panels, THP, dispatch merge, thread scoping and the b1 tail are all closed by paired measurement. Filing anything here would be the 1.0130 result re-dressed.",
+  "recommendation": {
+    "pick": null,
+    "why": "The candidate space is closed by arithmetic, not hope: every legal single remainder is priced at index <= 1.0226 (archive, unbuildable) and <= 1.0130 at HEAD, against a 1.03 bar that additionally has P(pass|true 1.03) ~ 0.199 on this instrument (12-cell CV veto; the quiet-box A/A draw 075232 read index 1.0099 with decode_b1 CV 0.0866 and 3/8 quiet same-sha A/A clears). The only two routes over 1.03 are physical deletion of mandatory b8 attention+KV work (1.0362) or a forbidden 3-mechanism stack (1.0346). Do not build, do not spend the gate: the remaining lever is the bar/admission amendment, which is human-reserved."
+  },
+  "confidence": {
+    "verdict": "high",
+    "basis": "arithmetic closes on committed anchors; the negative survives the instrument's own null (A/A index SD 1.51-2.06%, A/A draws span 1.0037-1.0316), and the measured per-case A/A nulls (0.9856-1.034) are far smaller than the 1.7 pp gap. Residual uncertainty is only in the prefill 2-5% tail and in whether a future archive revival could rebuild 050019, which would still be a 0.0008 miss at P(pass) ~ 0.48."
+  },
+  "filed": false
+}

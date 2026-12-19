@@ -1,0 +1,33 @@
+{
+ "id": "004012-p3",
+ "lane": "Linear / GEMM",
+ "verdict": "NO-PROPOSAL",
+ "hypothesis": "Every timed linear shape in the gate is already at a measured wall: b8 body GEMM runs at 105% of the in-situ whole-stack read wall (32.4 vs 30.75 GB/s) and 93% of the M=8 sgemm plateau (129.6 vs 139.2 GFLOP/s); the LM head is at/above that plateau (145 GFLOP/s) and cannot be driven to its 9.22 ms read floor without 270 GFLOP/s; prefill runs at ~700 GFLOP/s against the re-measured 694-744 GFLOP/s peak. Only b1 body has slack, and its residual is the per-op environment tax, not a layout lever.",
+ "single_variable": "None that alone clears the bar. The only continuation is the already-rejected rows-aware _panel_plan; its strict subsets are body-only (1.0193, FAILS) and head-only (1.0085-1.0147, closed door #5).",
+ "files": [
+  "mini_vllm/layers/linear.py:38",
+  "mini_vllm/layers/linear.py:46-47",
+  "mini_vllm/layers/linear.py:50-65",
+  "mini_vllm/layers/linear.py:109",
+  "mini_vllm/layers/linear.py:116",
+  "mini_vllm/layers/linear.py:119-120",
+  "tests/test_linear_layout.py"
+ ],
+ "expected_effect": "~0.000 on all three cases for any not-yet-tried single variable. Forced, the best per-case linear variables combine to index 1.0213.",
+ "risk": "High risk of a fifth silent re-proposal of closed doors: changing _BMM_PANELS globally is #3/#6; reading rows inside _panel_plan without bucketing the cache key at :109 makes the b1 tail inherit the b8 plan (bit-exact tokens still pass, which hides the bug); a load-time contiguous B rewrite is NOT bit-exact (maxdiff 4.29e-06) and its M=8 arm was 0.939.",
+ "test_plan": "No code change. If reopened: extend tests/test_linear_layout.py (rows=1 and rows=8 must produce different plans; the :109 key must separate them) red on HEAD first, then in-situ ABBA (>=16 pairs, interleaved, loadavg logged) requiring body P8->P32 >=4.2 ms AND head P4->P8 >=2.5 ms, abort with zero edits otherwise.",
+ "ceiling_estimate": "index 1.0213: r_b1 1.045 (closed door #5, 3.42 ms of a 79.74 ms step) x r_b8 1.0193 (body-only P8->P32) x r_pre 1.000 = 1.0652 -> 1.0213. Even the never-observed full capture of the b1 GEMM gap (40 -> 34.1 ms, r_b1 1.103) yields 1.0332 alone and 1.0398 with b8. The rejected rows-aware plan tops out at 1.0324 point / 1.0343 ceiling; 1.0927 is never reachable from this lane.",
+ "measurements": "No new measurement (read-only). b8 linear block 54.35 ms streaming the 1.7616 GB stack at 32.4 GB/s (in-situ wall 30.75 GB/s), LM head 17.20 ms = 2.489 GFLOP at 145 GFLOP/s, prefill 0.615 TFLOP / 876.6 ms ~ 700 GFLOP/s vs peak 694-744. The old 523.1 GFLOP/s wall is stale and must not be used.",
+ "evidence": [
+  "mini_vllm/layers/linear.py:50-65",
+  "mini_vllm/layers/linear.py:109",
+  "docs/CLOSED_DOORS.md:12",
+  "docs/CLOSED_DOORS.md:14",
+  "docs/CLOSED_DOORS.md:15",
+  "docs/CLOSED_DOORS.md:98-106",
+  "docs/CLOSED_DOORS.md:334-347"
+ ],
+ "patch_sketch": "None -- NO-PROPOSAL. The rejected shape: pass rows into _panel_plan and split _BMM_PANELS by a rows bucket, bucketing rows into the :109 cache key; recorded point 1.0324, body-only 1.0193 fails alone.",
+ "red_first": "Abort-gated: body P8->P32 step delta >=4.2 ms AND head P4->P8 step delta >=2.5 ms in the real engine, interleaved, 8 threads. Code order: the new tests/test_linear_layout.py assertions must fail on HEAD before any edit, and 12/12 bit-exact tokens + maxdiff 0.0 must follow.",
+ "transcribed": false
+}

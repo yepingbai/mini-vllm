@@ -1,0 +1,10 @@
+{
+  "approved": {
+    "cycle": "234651",
+    "id": "config-construction-gate-and-dtype-resolution",
+    "note": "文档记录：Config 的构造期拒绝面与两条静默钳制、dtype 四种来源与同一张白名单、token_id_upper_bound 取小语义"
+  },
+  "filed": 8,
+  "record": "no_gate",
+  "refuted": 7
+}

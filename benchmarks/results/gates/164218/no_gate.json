@@ -1,0 +1,53 @@
+{
+ "cycle": "164218",
+ "kind": "no_gate",
+ "decision": "rejected",
+ "branch": "bench-dev-improved-164218-agent1",
+ "base_sha": "d4e640b",
+ "main_touched": false,
+ "passed": false,
+ "perf_index": 1.0,
+ "failure_reasons": [],
+ "b8_tok_s": 78.76,
+ "b8_basis": "not re-measured. 78.76 is v011's decode_b8 candidate (row 033005), the archive's latest accepted B8; this cycle changed no engine file, no gate code and no golden case.",
+ "approved_proposal": "the post-freeze append must be the draws its own summary describes",
+ "one_variable": "whether benchmarks/results/gates/aa_calibration/summary.json's post_freeze_same_sha block is the append it describes -- n/mean/sample_sd/min/max against its own four draws' perf_index, all_inside_frozen_bounds against the file's frozen envelope, each draw's same_sha flag against whether its sha_pair is genuinely one sha, and each draw's named ledger row (exists, and reports that cycle's run_id); 1 calibration read, 14 identities replayed, 0 drift; 10 tests covering a matching append, a stale n, mean and sample_sd, stale min/max, a containment flag its draws break, a same_sha flag contradicting its pair, a missing row, a row naming another cycle, and a missing or blockless file; no measurement",
+ "reason": "whether benchmarks/results/gates/aa_calibration/summary.json's post_freeze_same_sha block is the append it describes -- n/mean/sample_sd/min/max against its own four draws' perf_index, all_inside_frozen_bounds against the file's frozen envelope, each draw's same_sha flag against whether its sha_pair is genuinely one sha, and each draw's named ledger row (exists, and reports that cycle's run_id); 1 calibration read, 14 identities replayed, 0 drift; 10 tests covering a matching append, a stale n, mean and sample_sd, stale min/max, a containment flag its draws break, a same_sha flag contradicting its pair, a missing row, a row naming another cycle, and a missing or blockless file; no measurement. Nothing measured: no engine, gate, threshold or golden case changed; run_gate never started.",
+ "proposals": {
+  "filed": [
+   "164218-post-freeze-append",
+   "164218-versions-index-projection",
+   "164218-gate-registry-md-projection",
+   "164218-ratio-arithmetic"
+  ],
+  "approved": "164218-post-freeze-append",
+  "approved_round": "release-safety",
+  "not_filed": [
+   "performance lanes (attn, linear, mem, sched, tok, docs, meth): not filed -- closed against the corrected decode model in 152040, every ceiling below the ~5% a draw must clear under the 77% CV refusal rate.",
+   "164218-versions-index-projection (versions/index.json vs the 11 vNNN manifests, 196 identities, 0 drift -- archive-auditor) and 164218-gate-registry-md-projection (GATE_REGISTRY.md vs gate_registry.json, 2910 cells + 3 digests, 0 drift -- docs-auditor): both filed, both clean, but only one variable may be built per cycle; carried to a future cycle.",
+   "164218-ratio-arithmetic (a row's ratio_tok_s / ratio_ttft_base_over_candidate vs its own two scalars, 264 identities, 0 drift -- ledger-auditor): filed, clean, carried; it is the largest of the three and would need a new arm reading 88 metric rows."
+  ],
+  "record": "benchmarks/results/gates/164218/proposals_decision.json"
+ },
+ "changed_files": [
+  "scripts/check_evidence.py",
+  "tests/test_check_evidence_post_freeze_append.py",
+  "benchmarks/results/gates/164218/proposals_decision.json",
+  "benchmarks/results/gates/164218/pytest.json",
+  "benchmarks/results/gates/164218/no_gate.json",
+  ".orchestrator/proposals/164218/",
+  "benchmarks/ledger/164218.json"
+ ],
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/164218/pytest.json",
+  "baseline": 1897,
+  "passed": 1907,
+  "failed": 0,
+  "delta": 10,
+  "raw": "1907 passed, 1 warning",
+  "note": "full suite on branch bench-dev-improved-164218-agent1 with the post-freeze-append arm in place (1907 = 1897 baseline, which already carries A77-A83, + 10 new tests)."
+ },
+ "timed_path_untouched": true,
+ "timed_path_proof": "The construction touched only scripts/check_evidence.py and one new test file; git status --porcelain otherwise shows only this cycle's gate artifacts, the ledger row and the gitignored proposal dir. The calibration summary was read, never written.",
+ "note": "release-safety lane: the post-freeze append holds -- n/mean/sample_sd/min/max are its four draws (mean 1.0126117211262846, sample_sd 0.012139197795806862), every draw is inside the frozen envelope, every same_sha flag matches its sha_pair, every named ledger row reports its own cycle; 14 identities, 0 drift."
+}

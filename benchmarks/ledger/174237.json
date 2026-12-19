@@ -1,0 +1,49 @@
+{
+  "accuracy": {
+    "exact": null,
+    "git_commit": null,
+    "golden_sha256": null,
+    "invalid_token_ids": null,
+    "mode": null,
+    "model_sha256": null,
+    "passed": null,
+    "token_agreement": null,
+    "total": null
+  },
+  "agent": "agent1",
+  "baseline": null,
+  "branch": "bench-dev-improved-174237-agent1",
+  "candidate": null,
+  "config": null,
+  "created_at": "2026-12-06T17:47:00+0800",
+  "decision": "rejected",
+  "failure_reasons": [],
+  "gate_artifact": "benchmarks/results/gates/174237/no_gate.json",
+  "gate_duration_s": null,
+  "gates": {
+    "G0_scope": true,
+    "G1_tests": true,
+    "G2_accuracy": false,
+    "G3_performance": false,
+    "G4_reproducibility": null,
+    "G5_review": false,
+    "G6_merge": false
+  },
+  "kind": "no_gate",
+  "main_touched": false,
+  "metrics": null,
+  "model": {
+    "path": null,
+    "sha256": null
+  },
+  "notes": "release-safety repair (one variable: the sigma distance in §6.1 must be the arithmetic of the SD band the same sentence names). §1 was brought to this convention by 165227; §6.1 still carried the blanket 'under 1 SD'. Arithmetic: 2%/2.06% = 0.97, 2%/1.58% = 1.27. Doc-only: no test references the document, the doc-reading tests plus tests/test_check_evidence_ledger.py re-ran green (exit 0), suite still collects 4489, check_evidence stays 0 errors / 386 warnings.",
+  "perf_index": 1.0,
+  "proposal_id": "174237-six-one-sigma-arithmetic",
+  "provenance": null,
+  "reason": "release-safety repair: doc-only. ANALYSIS_NULL_RECALIBRATION.md §6.1 justified rejecting the 1.02 threshold by saying 1.02 sits 'under 1 SD' from the noise centre while the same sentence names an SD band of 1.5%-2.1%, where 2% is 0.97-1.27 SD -- true only at the band's top. The sentence now shows the division (2% / 2.06% to 2% / 1.58%) and states 0.97-1.27, the same centre-and-band convention §1 uses since 165227. No inference path is touched, perf_index pinned to 1.0",
+  "rounds": null,
+  "run_id": "174237",
+  "schema_version": 1,
+  "tl_approval": "APPROVED:174237-six-one-sigma-arithmetic",
+  "tl_signoff": "agent1 (TL)"
+}

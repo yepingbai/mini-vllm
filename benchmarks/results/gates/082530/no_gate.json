@@ -1,0 +1,74 @@
+{
+ "schema_version": 1,
+ "kind": "no_gate",
+ "cycle": "082530",
+ "agent": "agent1",
+ "branch": "bench-dev-improved-082530-agent1",
+ "base_sha": "738d64522eab55ab0b9d9deeda3e153defa3d99a",
+ "decision": "rejected",
+ "passed": false,
+ "reason": "no_gate: the approved variable is one integer in README.md plus the fixture that pins the arm reading it, so there is no performance variable to gate: perf_index stays 1.0 by assumption, not by measurement, and no timing byte was touched. What the round buys is that the page stops understating the suite: README.md:252 advertised 5253 个测试 while the tree collected 5272 at the start of the round (19 short) and 5273 once the case below was added, and A119 -- the arm written for exactly this claim -- had no case at a small delta, so a page one test stale, or a comparison relaxed to a tolerance, would have stayed silent. The new case states 2167 against 2168 and requires the warning; replayed against a copy of the checker with `stated < collected` relaxed to `stated < collected - 1`, the file reports 8 passed and 1 failed, the failure being only the new case. 9 passed in 0.14s on the shipped tree. Seven further lanes are filed and deferred: y2 measures the A183 laundering channel, and y8 corrects its premise this round by measuring where the 119 unbacked decimals live under a floats-only witness -- 116 of them (97.5%) in docs/CYCLE_RUNBOOK.md, whose historical sections are frozen, so the strict witness has to be scoped by page rather than paid for by cleaning pages; y3 widens A113 (434 -> 505 claims, 0 new findings), y4 records that a landed sha is unreachable from prerelease, y5 shows A317 fires one cycle late by construction, y6/y7 keep the decode-only and prefill-only axes closed. Crossing 1.03 still needs a structural change, and the fast lane (quantisation, bf16) is pinned shut by RELEASE_STANDARD.md:108.",
+ "failure_reasons": [],
+ "tl_approval": "APPROVED:082530-y1",
+ "tl_signoff": "REJECTED",
+ "tl_approved": true,
+ "tl_proposal_id": "082530-y1",
+ "approved_proposal": "082530-y1",
+ "one_variable": "The number of tests README.md advertises: 5253 -> 5273, pinned by one A119 case at a delta of one test.",
+ "proposals": {
+  "filed": [
+   "082530-y1",
+   "082530-y2",
+   "082530-y3",
+   "082530-y4",
+   "082530-y5",
+   "082530-y6",
+   "082530-y7",
+   "082530-y8"
+  ],
+  "approved": "082530-y1",
+  "record": "benchmarks/results/gates/082530/proposals_decision.json"
+ },
+ "rounds": 0,
+ "perf_index": 1.0,
+ "b8_tok_s": 78.7643590802359,
+ "b8_basis": "reused published B8 median (no gate run this round): benchmarks/ledger/033005.json records candidate decode_b8 primary_tok_s 78.7643590802359. perf_index 1.0 is parity-by-assumption: the edit is prose plus a test, so no throughput claim is made either way.",
+ "metrics": null,
+ "baseline": null,
+ "candidate": null,
+ "config": null,
+ "accuracy": {
+  "passed": null,
+  "exact": null,
+  "total": null,
+  "token_agreement": null,
+  "mode": null,
+  "git_commit": null,
+  "model_sha256": null,
+  "golden_sha256": null,
+  "invalid_token_ids": null
+ },
+ "model": {
+  "path": null,
+  "sha256": null
+ },
+ "gate_duration_s": null,
+ "main_touched": false,
+ "timed_path_untouched": true,
+ "timed_path_proof": "benchmarks/results/gates/082530/timed_path_proof.json",
+ "changed_files": [
+  "README.md",
+  "tests/test_check_evidence_readme_test_count.py",
+  "benchmarks/results/gates/082530/pytest.json"
+ ],
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/082530/pytest.json",
+  "passed": 9,
+  "failed": 0,
+  "suite": [
+   "tests/test_check_evidence_readme_test_count.py"
+  ]
+ },
+ "probe_dir": null,
+ "note": "Docs+fixture round: no gate, no accuracy run, B8 reused from v011."
+}

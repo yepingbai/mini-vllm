@@ -1,0 +1,49 @@
+{
+  "accuracy": {
+    "exact": null,
+    "git_commit": null,
+    "golden_sha256": null,
+    "invalid_token_ids": null,
+    "mode": null,
+    "model_sha256": null,
+    "passed": null,
+    "token_agreement": null,
+    "total": null
+  },
+  "agent": "agent1",
+  "baseline": null,
+  "branch": "bench-dev-improved-160519-agent1",
+  "candidate": null,
+  "config": null,
+  "created_at": "2026-12-06T16:07:10+0800",
+  "decision": "rejected",
+  "failure_reasons": [],
+  "gate_artifact": "benchmarks/results/gates/160519/no_gate.json",
+  "gate_duration_s": null,
+  "gates": {
+    "G0_scope": true,
+    "G1_tests": true,
+    "G2_accuracy": false,
+    "G3_performance": false,
+    "G4_reproducibility": null,
+    "G5_review": false,
+    "G6_merge": false
+  },
+  "kind": "no_gate",
+  "main_touched": false,
+  "metrics": null,
+  "model": {
+    "path": null,
+    "sha256": null
+  },
+  "notes": "release-safety repair: makes docs/ANALYSIS_NULL_RECALIBRATION.md §7's landed-version sentence match versions/index.json (min 1.0352 v007/081008, max 1.2776 v003/031005, 1.0462 v005/042006 between the old bands) and drops the +2 sigma claim; no timed path is touched, perf_index pinned to 1.0",
+  "perf_index": 1.0,
+  "proposal_id": "160519-landed-version-sentence",
+  "provenance": null,
+  "reason": "release-safety repair: no inference path is touched, only a stale statistical sentence inside a DRAFT analysis document is made to match the versions index it summarises; the perf lanes stay closed, so the measured baseline of 78.76 tok/s is unchanged and no gate run is warranted",
+  "rounds": null,
+  "run_id": "160519",
+  "schema_version": 1,
+  "tl_approval": "APPROVED:160519-landed-version-sentence",
+  "tl_signoff": "agent1 (TL)"
+}

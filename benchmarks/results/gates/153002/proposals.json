@@ -1,0 +1,66 @@
+[
+ {
+  "agent": "agent1",
+  "claim": "用例数量（4490 个 id）一直被当成检查数量的代理，但没人数过测试里到底有多少条断言。",
+  "id": "test-assertion-density",
+  "measured": "4271 个 test_* 函数、9980 条 assert（每 id 2.22 条、每函数 2.34 条）、中位数与众数都是 2、单函数最多 22 条；57 个函数体内无 assert，20 个连 pytest.raises 都没有。",
+  "variable": "文档：§7.122 测试断言密度普查",
+  "verdict": "approved"
+ },
+ {
+  "agent": "agent1",
+  "claim": "除了 assert，测试是否还靠 pytest.raises 之外的机制判定。",
+  "id": "test-assertion-density-w2",
+  "measured": "还靠 raise AssertionError 26、torch.testing.assert_close 8、pytest.fail 6（3 处是哨兵）、pytest.warns 1；unittest 风格 0。",
+  "variable": "文档：§7.122（并入 w1 已批车道）",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "agent1",
+  "claim": "零断言的测试函数是否等于没人检查的测试。",
+  "id": "test-assertion-density-w3",
+  "measured": "不等于：57 个里 37 个用 pytest.raises，其余 20 个交给断言助手 8、场景函数 4、手工 AssertionError 4、torch 1、warns 1、fail 1。",
+  "variable": "文档：§7.122（并入 w1 已批车道）",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "agent1",
+  "claim": "断言最少的模块是否就是测试最弱的模块。",
+  "id": "test-assertion-density-w4",
+  "measured": "不一定：test_platform_cgroup 密度最低（16 个函数 15 条断言，0.94），但它有 4 个零断言用例全部交给 _assert_available，该助手被调用 7 次、体内 3 条断言。",
+  "variable": "文档：§7.122（并入 w1 已批车道）",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "agent1",
+  "claim": "是否存在整个模块一条断言都没有的缺口。",
+  "id": "test-assertion-density-w5",
+  "measured": "没有：断言为 0 的三个文件是 tests/__init__.py、tests/conftest.py、tests/tiny_model.py，都是非测试模块，与 §7.115 的零用例名单一致。",
+  "variable": "文档：§7.122（并入 w1 已批车道）",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "agent1",
+  "claim": "参数化是否让断言密度被高估或低估。",
+  "id": "test-assertion-density-w6",
+  "measured": "219 个额外 id 与所属函数共用同一份断言，所以按 id 摊薄的 2.22 是下界，按函数算的 2.34 才是源码里的真实密度。",
+  "variable": "文档：§7.122（并入 w1 已批车道）",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "agent1",
+  "claim": "AST 计数能否直接当断言强度用。",
+  "id": "test-assertion-density-w7",
+  "measured": "不能：assert x is not None 与 assert x == expected 都算 1 条；本节只承诺数量与分布，不承诺强度。",
+  "variable": "文档：§7.122（并入 w1 已批车道）",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "agent1",
+  "claim": "断言助手体内的断言会不会被重复计入父用例。",
+  "id": "test-assertion-density-w8",
+  "measured": "会：46 个非测试函数合计 127 条断言，其中一部分是测试函数内部定义的嵌套助手，已被父函数计入，所以模块级断言总数不能与用例数直接相除当密度。",
+  "variable": "文档：§7.122（并入 w1 已批车道）",
+  "verdict": "refuted: folded into the approved w1 lane"
+ }
+]

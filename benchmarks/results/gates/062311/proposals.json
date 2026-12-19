@@ -1,0 +1,103 @@
+{
+ "schema_version": 1,
+ "cycle": "062311",
+ "filed_lanes": [
+  "lane1",
+  "lane2",
+  "lane3",
+  "lane4",
+  "lane5",
+  "lane6",
+  "lane7",
+  "lane8"
+ ],
+ "filed": 8,
+ "lane_count": 8,
+ "not_filed": [],
+ "late_filed": [],
+ "approved": "062311-lane7-index-catalogue-non-object",
+ "record": "benchmarks/results/gates/062311/proposals_decision.json",
+ "note": "8 条只读车道的提案落盘在 /data/home/lucasbai/dsh_output/062311/lane*/proposal.json，时点取自各 proposal.json 的 mtime，8 条都早于裁决 06:37:42，且都早于 B1 06:40:51。approved 恰好 1 条（lane7：非对象目录的具名拒绝与自愈）。worker 自报数字一律标注为自报；TL 亲验的结论写在 §7.339.C/F/G。",
+ "proposals": [
+  {
+   "id": "062311-lane1-preempt-guard-before-mutate",
+   "lane": "lane1",
+   "status": "deferred",
+   "verdict": null,
+   "one_variable": "Scheduler.preempt must refuse a still-resident Sequence before it mutates anything (duplicate-residency tripwire)",
+   "expected_effect": "none: correctness only",
+   "filed_at": "/data/home/lucasbai/dsh_output/062311/lane1/proposal.json",
+   "filed_clock": "06:28:25"
+  },
+  {
+   "id": "062311-lane2-gather-token-arity-unpinned",
+   "lane": "lane2",
+   "status": "rejected",
+   "verdict": null,
+   "one_variable": "The queue item's 'assert at attention.py:184' does not exist; the real gap is an unpinned token-arity in _gather_cached AND _cache_view, and no legal caller can violate it, so no gate-free fix exists",
+   "expected_effect": "Zero, and that is the honest number: the guard would be dead code on every input the engine can produce, so 0% perf change (or a tiny negative from a per-layer comparison) and 0 correctness delta on any reachable path. The only measurable 'effect' would be that a hand-constructed short table raises instead of returning (64,8,128)/a foreign (100,...) view.",
+   "filed_at": "/data/home/lucasbai/dsh_output/062311/lane2/proposal.json",
+   "filed_clock": "06:27:09"
+  },
+  {
+   "id": "062311-lane3-no-gate-free-linear-fix",
+   "lane": "lane3",
+   "status": "rejected",
+   "verdict": null,
+   "one_variable": "Queue item 3 fully adjudicated: one real defect (shape-incomplete panel-cache key at linear.py:91), and it is inside the timed path — no gate-free candidate",
+   "expected_effect": "Nothing shippable this round: the identity of the change is `key = (weight.data_ptr(), weight.shape, bias is None)` on the per-step decode path, i.e. inside mini_vllm/layers/, which the runbook names as timed path (docs/CYCLE_RUNBOOK.md:23705, 23908, 24109: '计时路径（benchmarks/bench_gate.py、mini_vllm/engine/、mini_vllm/layers/）零改动'). If it ever lands in a gate round the effect is correctness-only and negative-cost-adjacent: the stale plan disappears and the extra key work is one shape tuple lookup per layer per step, which is below measurement noise (the entry already does a dict lookup). No latency claim is made. Severity today is latent, not live: every production caller passes the module's own Parameter (linear.py:149, :164, :234), the tied-LM-head rebind at models/qwen3.py:170 replaces `.data` and so changes data_ptr (and the entry at linear.py:94 pins the old storage, so the allocator cannot recycle that pointer), and the 622 MB head bypasses the cache entirely (embed_head.py:64 calls `_linear(x, self.weight)` with no cache argument). I found no reachable path that feeds a narrower view of a pinned storage back into the same module's cache.",
+   "filed_at": "/data/home/lucasbai/dsh_output/062311/lane3/proposal.json",
+   "filed_clock": "06:28:22"
+  },
+  {
+   "id": "062311-lane4-kvcache-zero-contract",
+   "lane": "lane4",
+   "status": "deferred",
+   "verdict": null,
+   "one_variable": "Landing (b): the block manager's invariants are closed and pinned; the one open item is that num_kvcache_blocks=0 is documented twice with two different meanings and the true one (0 is an alias of -1, auto-size) is stated nowhere",
+   "expected_effect": "Zero runtime behaviour change: no pool gets a different size, no error message changes, nothing in block_manager.py is touched. The effect is confined to (i) deleting the false ':94-95' claim and the misplaced ':86' sentence in favour of one sentence in Config's docstring, (ii) adding the '0 = derived from memory' half to the --num-kvcache-blocks help at mini_vllm/server/cli.py:25, and (iii) one test asserting a 0-configured ModelRunner and a -1-configured ModelRunner size the same pool (the measurement below, 1000 blocks for both). The value is purely prophylactic and it is small: the current ':94-95' comment tells a future editor that 0 has a different, tighter meaning, and implementing it would silently cut the default-adjacent pool by 15.6x on the numbers measured here. If this round accepts only behaviour-changing work, treat this as an honest empty -- it is a one-comment-plus-one-test item and should rank below anything that moves a number.",
+   "filed_at": "/data/home/lucasbai/dsh_output/062311/lane4/proposal.json",
+   "filed_clock": "06:28:43"
+  },
+  {
+   "id": "062311-lane5-sampler-hole-phase-a-inert",
+   "lane": "lane5",
+   "status": "rejected",
+   "verdict": null,
+   "one_variable": "Phase A (a vocab-bound hook on Sampler) is verifiably gate-free but fixes nothing; the hole is reachable through Sampler.forward and only Phase B, on the timed path, closes it",
+   "expected_effect": "Honest accounting, split by phase. Phase A alone: exactly zero tokens of behaviour change and zero microseconds -- it adds an attribute no code path reads, so the defect remains fully open and no test can go RED for it. Phase B (the only defect-closing shape): removes a 1.594e-07/token silent-text-loss risk on the ordinary sampling path and a 1.757e-03/token risk on the degenerate-fallback path (267/151936), and turns 'silent empty delta' into 'cannot be drawn' at the source; it does not raise correctness, since greedy on real logits never reaches the hole (gap between top1 and hole max was 10.00-16.54 across the last two rounds). Cost is the open number: the previous round self-reported 87.5 us/step at bs1 (0.14% of a 62.7504 ms step) and 204.6 us at bs8, explicitly marked 'needs own re-measurement', so the perf verdict is not yet evidence-backed in either direction.",
+   "filed_at": "/data/home/lucasbai/dsh_output/062311/lane5/proposal.json",
+   "filed_clock": "06:29:19"
+  },
+  {
+   "id": "062311-lane6-gate-summary-per-round",
+   "lane": "lane6",
+   "status": "deferred",
+   "verdict": null,
+   "one_variable": "Print the already-computed per-round perf_index values in run_gate.py's terminal summary (stdout only; no recorded artifact changes)",
+   "expected_effect": "No performance effect at all. This is a reporting/forensics fix: zero change to any measured number, to comparison.json bytes, or to raw.json bytes. It only adds keys to the JSON object already printed to stdout after the artifacts are written.",
+   "filed_at": "/data/home/lucasbai/dsh_output/062311/lane6/proposal.json",
+   "filed_clock": "06:28:05"
+  },
+  {
+   "id": "062311-lane7-index-catalogue-non-object",
+   "lane": "lane7",
+   "status": "approved",
+   "verdict": null,
+   "one_variable": "A non-object versions/index.json must be named (publish summary) or rebuilt (catalogue writer), never AttributeError",
+   "expected_effect": "Robustness only: no number, threshold, throughput or verdict changes, no exit-code change, nothing on the timed path. A catalogue whose top level is `[]`/`\"v001\"`/`null`/`3`/`true` (or an unreadable one) stops producing a traceback that names no file and hides every later check; the publish summary says in one line that the catalogue cannot be summarised (the snapshots on disk are unaffected) and a writing run heals the derived file instead of dying. Zero effect on the currently healthy tree: benchmarks/results/versions/index.json is `{\"schema_version\":1,\"updated_at\":...,\"count\":11,\"latest\":\"v011\",\"versions\":[...]}` today, and the guarded paths are unchanged for it (GREEN prototype printed `versions  : v011` and no `!` line).",
+   "filed_at": "/data/home/lucasbai/dsh_output/062311/lane7/proposal.json",
+   "filed_clock": "06:30:48"
+  },
+  {
+   "id": "062311-lane8-write-census-no-remaining-class-a",
+   "lane": "lane8",
+   "status": "rejected",
+   "verdict": null,
+   "one_variable": "Full write census of prelease_publish.py: the one class-(a) in-place rewrite was already the fixed one; every remaining evidence write is regenerable (b) or fresh (c)",
+   "expected_effect": "Durability/robustness only, and this round the honest effect is zero: no bytes on disk change because nothing is proposed. The deliverable is a checkable negative result that closes next-queue item #8 and prevents a future cycle from re-litigating 'maybe there are more in-place rewrites' without evidence.",
+   "filed_at": "/data/home/lucasbai/dsh_output/062311/lane8/proposal.json",
+   "filed_clock": "06:26:39"
+  }
+ ]
+}

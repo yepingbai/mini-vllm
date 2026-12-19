@@ -1,0 +1,36 @@
+{
+ "cycle": "112534",
+ "dispatched": 4,
+ "submitted": 4,
+ "note": "Four read-only lanes; the perf route is exhausted (see 110212), so the round was a tooling round with no gate. All scratch work in /tmp/m112534{spec,test,risk,alt}/, no lane edited the repo.",
+ "lanes": [
+  {
+   "lane": "m1spec",
+   "question": "what is the exact minimal patch that makes the report readers stop dying on a non-dict `metrics`, and which readers share the hole?",
+   "filed": true,
+   "proposal_id": "m1spec",
+   "finding": "`or {}` covers only falsy values: null, absent, {}, [] and \"\" survive, while any truthy non-dict (`\"x\"`, 3, [\"a\"]) reaches `.get` and raises AttributeError out of load_cycles. make_dashboard.py:185 is the only `metrics` read in benchmarks/, and it is the chokepoint: make_trend.py:45 (load), prelease_publish.py:1334 (read_ledger) and its rebuild at :365 all funnel through it, so one guard fixes four writers. The other readers are already safe -- gate_registry.py:101-110 returns 'invalid', check_evidence.py has 15 inline `isinstance(..., dict) else {}` guards, record_ledger.py:973 is the injector rather than a reader. depth matters: `(entry.get('metrics') or {})` also hides `[]`, so the cron-popular fixture `metrics: []` does NOT reproduce; the row census is 33 absent / 1232 null / 104 dict / 0 non-dict over 1369 rows. Found a second hole one level down that the first draft left open: `{\"decode_b1\": \"skipped\"}` is a dict, so the guard on `metrics` passes and `block.get(\"baseline\")` at :186 still raises -- closed in the same expression."
+  },
+  {
+   "lane": "m2test",
+   "question": "where do the tests belong, and are they red on base?",
+   "filed": true,
+   "proposal_id": "m2test",
+   "finding": "Import the module and hand it a tmp ledger dir; this is the dominant convention (test_dashboard.py:154 write_dashboard(out_dir=tmp_path, figs=False); test_dashboard_accepted_predicate.py:98-107 _ledger() then dash.load_cycles). Subprocess is used only for real CLI entry points and make_dashboard has no --root flag at all. No output path needs redirecting for a loader test: load_cycles writes nothing and crashes before out_dir.mkdir (:1081). For the trend side the established harness is test_bench_trend_x_is_row_index.py:71-97 -- monkeypatch LEDGER and line_chart, then main(out_dir=tmp_path); note RESULTS/FIGS monkeypatching is unnecessary once out_dir is passed (:92-97). Red verified against a `git archive` of 760b0d77 in /tmp: AttributeError at make_dashboard.py:185 and TypeError at make_trend.py:219. No existing test pins the crashing behaviour; the only pytest.raises nearby are version-manifest ValueError at test_dashboard.py:297,301."
+  },
+  {
+   "lane": "m3risk",
+   "question": "what happens end to end when one row carries a non-dict metrics, and is the guard byte-neutral?",
+   "filed": true,
+   "proposal_id": "m3risk",
+   "finding": "Fail-loud-and-late, with no corruption: make_dashboard exits 1 with AttributeError at :185 and creates nothing (load_cycles runs before out_dir.mkdir) ; make_trend exits 1 through the same line via its load() and writes neither results/ nor figs/; prelease_publish --check exits 1 in read_ledger before any write; gate_registry tolerates it by design (metrics:'invalid', status:'not_assessed'). 'Late' is literal and is the real cost: no gate path reaches these writers, so the crash surfaces at publish time, after the gate has already been spent. Byte-neutrality measured twice independently: five generated files (index.html, dashboard.json, PERF_TREND.md, perf_trend.svg, perf_abs.svg) sha256-identical between a pristine 760b0d77 tree and the guarded one over the real 1369-row archive; the only fields that differ between any two runs are git.head_sha/git.branch/generated_at. Structurally inevitable: every archived row has metrics dict-or-null and created_at str, so isinstance is true and str(x or '')[:19] == x[:19]."
+  },
+  {
+   "lane": "m4alt",
+   "question": "is this the best single item for the round's one slot, and is the metrics guard plus the null-created_at guard one variable or two?",
+   "filed": true,
+   "proposal_id": "m4alt",
+   "finding": "It is the best item, and the two hunks are ONE variable: identical claim (a report reader treats a hand-authorable field whose shape is wrong as absent instead of dereferencing it), same trigger source (hand-written no_gate rows per CYCLE_RUNBOOK.md:212-220 and record_ledger.py:973 copying comparison['metrics'] verbatim), same idiom already used by the PASS checker for both fields (check_evidence.py:31093 for created_at, 15x isinstance for metrics), two lines, no decision or number changes, one falsifiable statement. Ranking of the same defect class: A make_dashboard metrics (shared derivation path, four writers) > B make_trend created_at (trend table only, already guarded at :34/:182) > C non-dict accuracy > D non-dict candidate/baseline (four sites, would stop being one variable) > E gate_registry non-dict gates. C/D/E are archive-clean and deferred so the patch stays one rule. Struck one candidate from the earlier list: check_evidence.py:3056 payload['cycles'] is NOT a defect -- it is already guarded at :3019-3025, a recorded false positive. Also confirmed no writer-side change is needed and none was made: adding validation to record_ledger would turn one variable into two. Archive census for the neighbouring fields: created_at 1369 str, accuracy 1335 dict / 33 absent / 1 null, failure_reasons 1 dict (081148) already guarded at make_dashboard.py:180."
+  }
+ ]
+}

@@ -1,0 +1,102 @@
+{
+ "approved": [
+  "192448-k5-doors"
+ ],
+ "counts": {
+  "approved": 1,
+  "filed": 8,
+  "findings": 3,
+  "rejected": 0,
+  "viable_but_unapproved": 4
+ },
+ "created_at": "2026-12-16T19:31:00+08:00",
+ "filed": [
+  {
+   "file": "/data/home/lucasbai/dsh_output/cycle-192448/proposals/192448-k1-linear.json",
+   "lane": "k1-linear",
+   "proposal_id": "192448-k1-linear",
+   "title": "The panel count is a function of (weight, rows), not of weight alone: at rows<=2 the body GEMMs want _BMM_PANELS=8 while the 622 MB head wants 32 (linear.py:38,47 make both M-blind",
+   "verdict": "READY",
+   "viable": true,
+   "why": "Call sites: _linear is reached from four places, and every one has rows in hand as x.size(0) — linear.py:167 (ReplicatedLinear), :186 (ColumnParallelLinear, inherited by Merged/QKV), :260 (RowParallelLinear), and embed_head.py:72 (ParallelLMHead, cache=None so it re-plans each step for free). qwen3.py and attention.py have zero _linear/nn.Linear hits. So no caller is unable to supply rows; and rows is computed at linear.py:100 before the plan lookup, so a caller that omits it degrades to today's M-blind plan rather than erroring. Diff: (a) linear.py:47 add _BMM_PANELS_WIDE_ROWS=32, _BMM_ROWS_W"
+  },
+  {
+   "file": "/data/home/lucasbai/dsh_output/cycle-192448/proposals/192448-k2-kv.json",
+   "lane": "k2 (Attention/KV) - collision check only",
+   "proposal_id": "192448-k2-kv",
+   "title": "The pending row-dependent panel plan (body 8 panels at rows<=2 / 32 at rows>=8; head 32 at rows<=2 / 4 at rows>=8) may collide with the attention/KV path, with the shared per-modul",
+   "verdict": "FINDING",
+   "viable": false,
+   "why": "Three answers, and none of them is 'no collision'.\n(1) attention.py never imports or calls _linear (attention.py:12-19 imports only torch/F/triton/context; its math is SDPA + KV store at attention.py:277-362 and :409-443), so pure attention and the KV mirror are untouched by any panel plan. But the attention BLOCK does: Qwen3Attention.forward calls qkv_proj (qwen3.py:74) and o_proj (qwen3.py:84), which enter ColumnParallelLinear.forward (linear.py:186) and RowParallelLinear.forward (linear.py:260) with rows = hidden_states.size(0) = token count (1 at b1, 8 at b8). qkv [4096,1024] + o [1024,204"
+  },
+  {
+   "file": "/data/home/lucasbai/dsh_output/cycle-192448/proposals/192448-k3-correct.json",
+   "lane": "k3-correctness-tests",
+   "proposal_id": "192448-k3-correct",
+   "title": "Making the bmm panel plan rows-dependent (body 8 panels rows<=2 / 32 panels rows>=8; LM head 32 panels rows<=2 / 4 panels rows>=8) preserves fp32 greedy token identity, because pan",
+   "verdict": "VIABLE",
+   "viable": true,
+   "why": "VIABLE, conditional on three edits that are part of the correctness contract, not polish. (1) The contract holds where it matters: _panel_plan (linear.py:50-64) splits weight.size(0) into n panels and _linear (linear.py:114-121) runs bmm over [C, rows, in] x [C, in, panels] and reshapes [C, rows, panels] -> [rows, C*panels], so panel c owns columns c*panels..(c+1)*panels-1: every output element is still one K-ordered dot product over the same contiguously-stored row (weight.contiguous check at :55). Changing C changes which N-tile BLAS picks, not the K sum, which is exactly the 1-ulp drift alr"
+  },
+  {
+   "file": "/data/home/lucasbai/dsh_output/cycle-192448/proposals/192448-k4-method.json",
+   "lane": "k4-method",
+   "proposal_id": "192448-k4-method",
+   "title": "The stated gate cannot certify the bmm panel change: (a) the change is not in the tree the gate would measure (prerelease == HEAD == 8fb35a09, worktree clean), so the run is A/A an",
+   "verdict": "FINDING",
+   "viable": false,
+   "why": "Gate requirements, quoted: perf_index = (r_b1*r_b8*r_pre)**(1/3) must be >= --min-perf-index 1.03 (run_gate.py:117,421-422); per-case floors decode_b1 0.98, decode_b8 0.98, prefill_512 0.95 (run_gate.py:42); every case, both sides, primary_tok_s_cv and ttft_cv <= --max-cv 0.08 (run_gate.py:118,373-385) with samples >= --min-samples 2 (run_gate.py:123-125); consistency = median of per-round perf_index > 1.0 (run_gate.py:444-447) with all --rounds rounds complete (run_gate.py:442-443). Cube-root algebra at the bar: r_b1*r_b8*r_pre >= 1.03^3 = 1.092727. Taking the claimed b1 1.0110 and pre 0.9951"
+  },
+  {
+   "file": "/data/home/lucasbai/dsh_output/cycle-192448/proposals/192448-k5-doors.json",
+   "lane": "k5 (release engineering / governance of closed doors)",
+   "proposal_id": "192448-k5-doors",
+   "title": "The row-dependent panel plan (body 8 panels at rows<=2 / 32 at rows>=8; head 32 at rows<=2 / 4 at rows>=8) is claimed bit-identical with r_b8 1.0531-1.1065, i.e. 'above the recorde",
+   "verdict": "FINDING",
+   "viable": false,
+   "why": "The registry closes three separate knobs. #3 (docs/CLOSED_DOORS.md:12) records b8 linear M=8 panel P8->P32 saving 5.65 ms = 5.1% of the step, ceiling 1.019 (084008, never gate-fired). #5 (:14) records b1 LM head rows==1 4 panel 11.63-11.93 ms (52.4-53.5 GB/s) vs 8 panel 9.58-9.63 ms (64.6-65.0 GB/s), 8/16/32 a flat platform (p8/p16 = 0.997-1.002), 64/128 losing bit-exactness, converted index 1.0085-1.0147. #6 (:15) records b1 body already saturated at 8 panels, 8 >= 16 >= 32, differences below the lane's resolution, no index value. The only reopening entry is rule 1 (:316-318): a NEW PAIRED me"
+  },
+  {
+   "file": "/data/home/lucasbai/dsh_output/cycle-192448/proposals/192448-k6-sched.json",
+   "lane": "scheduler / batching (read-only batch-shape audit)",
+   "proposal_id": "192448-k6-sched",
+   "title": "The row-dependent bmm panel path cannot misfire on batch shape: in the gate's decode_b8 step every body linear AND the LM head see exactly rows=8, and _panel_plan is row-invariant ",
+   "verdict": "FINDING",
+   "viable": false,
+   "why": "1) Rows in the gate's decode step. decode_b8 is 8 prompts of 128 tokens (benchmarks/golden/golden.json perf_cases.decode_b8), ignore_eos=True with one max_tokens=16 for all of them (benchmarks/bench_gate.py:148-151), so no sequence finishes early and bs stays 8 for all 16 steps. prepare_decode emits exactly one row per sequence (mini_vllm/engine/model_runner.py:556-560), and the gate runs CPU with enforce_eager=True (bench_gate.py:221,229; model_runner.py:76), so there is no CUDA-graph capture bucket padding (model_runner.py:701-713 would otherwise inflate rows to the next graph_bs). Body line"
+  },
+  {
+   "file": "/data/home/lucasbai/dsh_output/cycle-192448/proposals/192448-k7-mem.json",
+   "lane": "k7-memory-allocator",
+   "proposal_id": "192448-k7-mem",
+   "title": "Making the bmm panel count row-dependent (body 8->32, LM head 4->32) is memory-neutral: the panel loop allocates ONE contiguous bmm output of size rows*out_features elements, so to",
+   "verdict": "VIABLE",
+   "viable": true,
+   "why": "Today the panel branch makes exactly one temporary: `out = torch.bmm(x.expand(n_panels,-1,-1), weight_panels)` (mini_vllm/layers/linear.py:116), shape [C, rows, out_features/C], contiguous fp32. Its element count is C*rows*(out/C) = rows*out, so bytes are independent of C: at rows=8, gate_up 196,608 B, qkv 131,072 B, head 4,861,952 B at both 8 and 32 panels (verified with torch, fp32: 4 B/elem; the 622 MB head at linear.py:40 confirms fp32). Both inputs are views: `x.expand(...)` is stride-0 and `weight_panels` is `view(...).transpose(1,2)` (linear.py:66), so neither allocates. Line 119 then d"
+  },
+  {
+   "file": "/data/home/lucasbai/dsh_output/cycle-192448/proposals/192448-k8-release.json",
+   "lane": "k8-release-engineering/evidence-accounting",
+   "proposal_id": "192448-k8-release",
+   "title": "The gate artifact for 192448 is modern-era by DIRECTORY NAME (GEN2=\"180002\", scripts/check_evidence.py:47; is_modern :168-176 compares the dir string, not the row), so comparison.j",
+   "verdict": "VIABLE",
+   "viable": true,
+   "why": "Era is decided by the DIRECTORY name: GEN2=\"180002\" (check_evidence.py:47), is_modern :168-176 is a string comparison, so 192448 is modern and A3 (:243-249) demands the eight REQUIRED keys (cycle, kind, reason, decision, perf_index, changed_files, timed_path_untouched, test_suite; :74-75) while A7 (:264-267) demands pytest.json beside the record. Both are read from the GATE ARTIFACT, not the ledger row: the checks parse comparison.json/no_gate.json, and A53 (:6077-6143) likewise reads the artifact's test_suite.artifact against that same artifact's changed_files. run_gate.py emits only kind=\"ga"
+  }
+ ],
+ "findings": [
+  "192448-k2-kv",
+  "192448-k4-method",
+  "192448-k6-sched"
+ ],
+ "rejected": [],
+ "run_id": "192448",
+ "signoff": "agent1 (TL)",
+ "signoff_note": "Eight lanes filed. Approved one claim: lane k5's erratum K5-E1, appended to docs/CLOSED_DOORS.md, which records that the row-dependent panel plan is a PROPOSAL and not a measurement, so #3/#5/#6 stay closed with unchanged ceilings until a new PAIRED measurement is archived under benchmarks/results/gates/<run>/ with a ledger line naming the exceeded ceiling. Lane k5's own verdict is viable:false because 'viable' here asks whether the panel change may ship this round (it may not: it moves two knobs and one of them is row-dependent), and the deliverable it filed IS the erratum that was approved -- so it appears under approved, not under findings. Lanes k2/k4/k6 re-derived their lanes closed and, more importantly, refuted THIS round's own premise three times over: k4 showed the typed gate command cannot run at all (--out is required, scripts/run_gate.py:110) and that prerelease == HEAD == 8fb35a09 on a clean tree, i.e. the run would have been an A/A control whose perf_index is the null distribution; k2 showed the plan cache key (weight.data_ptr(), bias is None) at mini_vllm/layers/linear.py:109 is row-blind and would silently reuse the b1 plan at b8 (numerically valid, so all 5,219 tests stay green while the measurement is mislabeled), and that the head-32 arm moves prefill_512 too because prefill keeps only the last token per sequence; k6 showed rows=8 holds for all 16 decode steps of the b8 gate case, so k3's r_b8 is at the right shape, and that rows 3..7 have no structural gap to exploit. Lanes k1/k3/k7/k8 stand as queued work: k1's minimal diff for a rows-aware _panel_plan, k3's three contract edits (four pinned test functions must be re-pinned inside themselves; the cache key must gain rows; the %8 divisibility guard must become %32), k7's proof that the panel loop is memory-neutral (rows*out elements regardless of panel count), and k8's A322 sketch. Queued, not shipped: it changes a timed path, so it needs a real gate with --rounds 4 --accuracy, and one round gets one claim. Lane k8 also queued a measurable fact this window acted on: A17's coverage gap. Measured archive-wide this round (1211 rows cite a proposal): 545 are bound by gates/<cyc>/proposals_decision.json (0 mismatches), 23 more are bindable ONLY through gates/<cyc>/proposals.json's `approved` list (23/23 match, 0 mismatches) because that file's `approved` is a LIST, not a dict -- an earlier sketch that read it as a dict reported 0 and would have under-counted the win -- and 643 remain unbindable because neither file exists. That is the number A322 would turn green on arrival.",
+ "viable_but_unapproved": [
+  "192448-k1-linear",
+  "192448-k3-correct",
+  "192448-k7-mem",
+  "192448-k8-release"
+ ]
+}

@@ -1,0 +1,66 @@
+[
+  {
+    "agent": "agent1",
+    "claim": "mini_vllm/utils/detokenizer.py（276 行）的增量解码契约十一条（只读探针：可编程假 tokenizer 只按 id 拼片段、可选整串 cleanup，驱动 update/finalize 并直调 _floor/_safe_prefix/_first_stop；不加载 Qwen 词表、不起服务，31 个观测点）：（1）无 stop 时一次只发新增（\"a\"/\"b\"/\"c\"），首次喂整段一次发 \"abc\"，重复喂同一列表发空串；（2）stop 串保留窗口是 max(len(stop))-1 个字符（stop=[\"ZZ\"] 时不命中仍扣住 1 个字符，增量 \"\"/\"a\"/\"b\"、finalize 补 \"c\"），stop=[\"bc\"] 在 \"abc\" 第 1 位命中后冻结，累计只发 \"a\"，冻结后 update/finalize 都返回空串；空串 stop 被忽略（窗口 0、直接发 \"ab\"）；stop=[\"ab\"] 命中在第 0 位时什么都不发。（3）min_tokens 的下界是「从 floor 开始搜」而不是过滤最早命中：min_tokens=4、stop=[\"c\"] 时只到 3 个 token 仍发 \"abc\"（窗口内不截），到 4 个 token 时 floor=4；第 2 位与第 4 位各有一个 \"c\" 时增量 \"ab\"/\"c\"/\"!\"/\"\"，在第二位之后停住（早命中不遮蔽后面的合法命中）；3 个 token 就 length 结束时 finalize 返回 \"ab\"；min_tokens=0 时 floor=0。（4）stop_token_ids 的末尾 id 在 update 里被 token_ids[:-1] 扣住，只有 finalize 且 reason in (None,\"stop\") 才剪：stop 时累计 \"a\"，length 时累计 \"a###\"，abort 时保留 \"###\"，None 时按旧语义剪。（5）扣住是暂时的：下一轮 update 再扣一次、随后 finalize([0,1,2],\"length\") 给出 \"###b\"，合法 token 只延迟一步。（6）多字节字符被切在 token 边界时（decode([4,5]) 以 \\ufffd 结尾）第一步增量是空串，补下一个 token 后一次发 \"E中!\"。（7）_safe_prefix 先把尾部 \\ufffd 剥掉再减保留字符：_safe_prefix(\"abc\\ufffd\") 在 stop=[\"END\"] 下是 \"a\"，无 stop 时是 \"abc\"。（8）tokenizer 改写已发文本（\"a \" → \"a.\"）时增量是 \"a \" 然后 \".\"，累计 \"a.\"；不是冻结在旧值，之后再喂同一列表发空串。（9）窗口不前缀稳定时 _decode_pending 返回 None 并整体重解码：解码调用长度序列 [2,2,3,3] = 首段整体、上下文、窗口、整体重解。（10）CONTEXT_TOKENS=4；_floor 在 min_tokens=0 时是 0、len(ids)<min_tokens 时是 len(text)、缓存后第二次直接复用 _floor_len=2（_floor_prefix=\"ab\"）；_first_stop 无命中返回 -1。（11）本轮未改代码，纯文档记录。",
+    "measured": true,
+    "variable": "utils/detokenizer.py 的 stop 串保留窗口、min_tokens 下界搜索、待定 stop id 的三态裁剪、半字符扣留与已发文本改写后的重对齐（文档记录，无 perf 变量）",
+    "verdict": "approved",
+    "id": "detokenizer-holdback-floor-stopid-ledger"
+  },
+  {
+    "agent": "w2",
+    "claim": "把保留窗口记在 len(text) 上能少一次 rstrip",
+    "measured": false,
+    "variable": "保留窗口算术",
+    "verdict": "refuted",
+    "id": "holdback-len-text-b1"
+  },
+  {
+    "agent": "w3",
+    "claim": "用 len(_floor_prefix) 当初下界能省掉逐字符比较",
+    "measured": false,
+    "variable": "下界语义",
+    "verdict": "refuted",
+    "id": "floor-prefix-len-b2"
+  },
+  {
+    "agent": "w4",
+    "claim": "stop_token_ids 不看 reason 一律裁剪能简化接口",
+    "measured": false,
+    "variable": "id 裁剪",
+    "verdict": "refuted",
+    "id": "stop-ids-ungated-b3"
+  },
+  {
+    "agent": "w5",
+    "claim": "允许冻结后再解冻能支持继续生成",
+    "measured": false,
+    "variable": "冻结语义",
+    "verdict": "refuted",
+    "id": "frozen-unfreeze-b4"
+  },
+  {
+    "agent": "w6",
+    "claim": "已发文本被改写时冻结在旧值能避免重复发字符",
+    "measured": false,
+    "variable": "重对齐",
+    "verdict": "refuted",
+    "id": "emit-freeze-b5"
+  },
+  {
+    "agent": "k7",
+    "claim": "尾部 \\ufffd 直接发出去能让客户端自己拼",
+    "measured": false,
+    "variable": "半字符",
+    "verdict": "refuted",
+    "id": "fffd-drop-k6"
+  },
+  {
+    "agent": "k8",
+    "claim": "min_tokens 下界改成 0 能省掉 O(min_tokens) 扫描",
+    "measured": false,
+    "variable": "下界语义",
+    "verdict": "refuted",
+    "id": "min-tokens-skip-k7"
+  }
+]

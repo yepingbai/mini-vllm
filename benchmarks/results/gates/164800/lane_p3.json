@@ -1,0 +1,162 @@
+{
+ "id": "164800-l3",
+ "lane": "m8-sgemm-shape",
+ "kind": "no_admissible",
+ "hypothesis": "The M=8 decode GEMM shape itself (8 rows through one BLAS call) is why body weights stream at only 22-24 GB/s at 8 threads; padding the batch to M=16/24/32, or switching to plain mm/addmm/a transposed-contiguous B, might land the same bytes on a faster kernel. Tested bit-exactly against the shipped _linear. FALSIFIED: every row-padded variant is slower, plain mm/addmm is 0.54x, and the only axis that moves the body is parallelism (panel count), not M.",
+ "single_variable": null,
+ "files": [
+  "mini_vllm/layers/linear.py"
+ ],
+ "expected_effect": {
+  "b8_step_ms": 0.0,
+  "b1_step_ms": 0.0,
+  "ttft_ms": 0.0,
+  "index": 1.0,
+  "m_shape_padding_measured": "NEGATIVE: every row-padded variant is slower than shipped; pad16_zero with P8 = 110.85 ms vs shipped 80.87 ms for the same 1.762 GB body (0.73x), pad32 0.55-0.60x, M=24 0.55-0.65x",
+  "plain_mm_addmm_measured": "0.54x (148.9 vs 80.9 ms body pass); addmm equals mm, both are the same transposed-B GEMM and far worse than the shipped panel bmm",
+  "transposed_contiguous_copy_measured": "0.82-0.85x on per-shape spot checks (qkv 1.045 vs 0.858 ms, gate_up 1.422 vs 0.755 ms)",
+  "stack_28layers_bmm_measured": "1.09-1.13x vs shipped (71.8 vs 80.9 ms run4; 65.7 vs 74.2 ms run3), bit-exact on all 112 outputs, but it needs all 28 layers contiguous per projection = a weight-layout/loader restructure, and it is beaten by simply raising the panel count",
+  "best_bit_exact_variant_is_not_m_shape": "the only axis that reproducibly moves the body is depth of parallelism (panel count 16/32/64: 1.07-1.26x, unstable; concentrated in gate_up 1.204 -> 1.097 ms/layer)",
+  "ceiling_if_best_bit_exact_variant_adopted_for_all_28_body_projects": {
+   "body_share_ms_of_b8_step": 56.23,
+   "conservative_1.098x": {
+    "b8_step_ms": 96.55,
+    "case_ratio": 1.052,
+    "index_factor": 1.017
+   },
+   "optimistic_1.256x": {
+    "b8_step_ms": 90.11,
+    "case_ratio": 1.1272,
+    "index_factor": 1.0407
+   },
+   "required_case_ratio": 1.0927,
+   "required_index_factor": 1.03
+  }
+ },
+ "risk": "(1) The only winning axis (panels 16/32/64) is already partly claimed by another lane and its gain is unstable on this shared box: 1.20-1.26x in a quiet window, 1.07-1.10x with 15-min loadavg 14, so any commit must be measured on the real step, not accepted from this microbenchmark. (2) Raising panels changes the bmm batch size 8 -> 32/64; b1 body streaming does not regress (1.012-1.019x, 54.7 -> 55.5-56.5 GB/s, all bit-exact) but prefill (rows > 8) bypasses panels entirely, so prefill TTFT is untouched only as long as _panel_plan keeps its rows <= _BMM_PANELS gate. (3) Panel counts require out_features % P == 0 (4096/6144/1024/3072 all divide 64, but the 151936 head would need a fallback). (4) All numbers here use random fp32 weights; only timing depends on values and it does not, but the real model's 76.1 ms includes overlap with attention/norm/sampling that a pure matmul pass cannot reproduce, so the ceiling is an upper bound on a non-overlapped saving.",
+ "test_plan": "Do not ship any M-shape change; there is nothing to gate. If the lead ports the panel signal from this lane: (a) assert torch.equal over all 28 layers x 4 projections at rows in {1,2,4,8} against _linear with _BMM_PANELS=8 (this lane already shows 112/112 equal for P2/4/8/16/32/64 and for the 28-layer stacked bmm); (b) assert b1 step and b8 step each improve or hold on 3 consecutive runs, since the microbenchmark gain (1.07-1.26x) is smaller than this box's run-to-run spread; (c) assert prefill TTFT is bit-identical (panels must stay behind the rows <= 8 gate); (d) re-run the same 1.762 GB full-body working-set harness - never a single <= 25 MB weight, where the 64 MB L3 makes the read 1.4-1.9x too fast.",
+ "measurements": {
+  "harness": "8 intra-op threads, 1 interop, fp32 contiguous weights, rows=8, working set = all 28 layers x 4 real body projections = 1,761,607,680 B (so the 64 MiB L3 cannot hold it). Single-weight sweeps are reported only to show they are cache-inflated: the shipped body pass measured 74.21 ms with a fresh working set vs 46.95 ms when the same shapes were re-hit in a <= 25 MB L3-resident loop.",
+  "full_body_pass_run3_quiet_ms_min": {
+   "shipped_P8": 74.21,
+   "P2": 67.04,
+   "P4": 66.33,
+   "P16": 61.48,
+   "P32": 59.09,
+   "pad16_zero_P8": 83.64,
+   "plain_mm": 113.58,
+   "stack28_P8": 65.66,
+   "stack28_P16": 68.62
+  },
+  "full_body_pass_run3_gbs_min": {
+   "shipped_P8": 23.7,
+   "P16": 28.7,
+   "P32": 29.8,
+   "pad16_zero_P8": 21.1,
+   "plain_mm": 15.5,
+   "read_control_sum": 39.7
+  },
+  "full_body_pass_run4_ms_min_med": {
+   "shipped_P8": [
+    80.87,
+    85.71
+   ],
+   "P16": [
+    75.84,
+    77.17
+   ],
+   "P32": [
+    74.93,
+    80.33
+   ],
+   "P64": [
+    73.63,
+    76.72
+   ],
+   "pad16_zero_P8": [
+    110.85,
+    121.96
+   ],
+   "plain_mm": [
+    148.87,
+    157.17
+   ],
+   "stack28_P8": [
+    71.81,
+    78.09
+   ],
+   "read_control_sum": [
+    44.39,
+    51.99
+   ]
+  },
+  "full_body_pass_run4_speedup_vs_shipped_median": {
+   "P16": 1.07,
+   "P32": 1.07,
+   "P64": 1.113,
+   "pad16_zero_P8": 0.724,
+   "plain_mm": 0.537,
+   "stack28_P8": 1.088
+  },
+  "bit_exactness": "torch.equal True for 112/112 (28 layers x {qkv, gate_up, o_proj, down}) for P2,P4,P8,P16,P32,P64, pad16_zero, plain_mm, stack28_P8, stack28_P16, at both rows=8 and rows=1. Padding rows with zeros or duplicates leaves rows 0..7 untouched as required.",
+  "per_shape_rows8_per_layer_ms_run4": {
+   "qkv": {
+    "shipped": 0.753,
+    "P32": 0.721,
+    "gbs_shipped": 22.3
+   },
+   "gate_up": {
+    "shipped": 1.204,
+    "P16": 1.127,
+    "P32": 1.097,
+    "gbs_shipped": 20.9
+   },
+   "o_proj": {
+    "shipped": 0.386,
+    "P32": 0.402,
+    "gbs_shipped": 21.7
+   },
+   "down": {
+    "shipped": 0.555,
+    "P32": 0.562,
+    "gbs_shipped": 22.7
+   },
+   "sum_shipped_ms_per_layer": 2.898
+  },
+  "rows1_control_same_1762MB": {
+   "shipped_P8": [
+    32.2,
+    54.7
+   ],
+   "P16": [
+    31.36,
+    56.2
+   ],
+   "P32": [
+    31.75,
+    55.5
+   ],
+   "P64": [
+    31.18,
+    56.5
+   ],
+   "note": "rows=1 streams the identical bytes at 54.7-56.5 GB/s vs 21.8-23.7 GB/s at rows=8; this reproduces the frozen 49.5 -> 28.7 decay with everything else held fixed, and shows the b8 penalty is a function of M (extra FLOPs per byte), not of the weight bytes or the panel path"
+  },
+  "cache_inflation_check": "identical shapes timed in a <= 25 MB L3-resident loop give shipped qkv 0.491 ms / gate_up 0.765 ms vs 0.753 / 1.204 ms per layer under the 1.762 GB stream, a 1.4-1.6x error that invalidates single-weight GB/s numbers"
+ },
+ "bound": "Any bit-exact rearrangement of the body weights at b8 is bounded by the pure-read rate, 39.7 GB/s (44.4 ms for 1.762 GB) measured under the same 8 threads, and by the rows=1 sgemm rate of 54.7 GB/s (32.2 ms) - the same kernel family on the same bytes. Shipped rows=8 sits at 21.8-23.7 GB/s, i.e. 1.7-2.5x above the floor, but the whole M-shape family tested captures none of it: padding makes it 0.72-0.89x, plain mm/addmm 0.54x, transposed copy 0.82-0.85x. The largest bit-exact win this lane found anywhere is the panel/stacking parallelism axis at 1.07-1.26x on the body, which maps to at most 11.5 ms off a 101.57 ms step: b8 ratio <= 1.127, index <= +4.1%, and only ~+1.7% at the reproducible level, versus the 1.0927 case ratio (index +3.0%) still needed.",
+ "verdict": "NO_ADMISSIBLE",
+ "note": "M=8 shape is not the lever, and the one thing the frozen decay invites (pad rows so BLAS picks a bigger-M kernel) is strictly counterproductive because it adds FLOPs at 8 threads without adding bandwidth: the b8 regime already pays 8x the FLOPs/byte of b1 and the pool has no spare throughput to hide it. Two reusable measurement facts for other lanes: (1) single-weight microbenchmarks on this box are cache-inflated (64 MiB L3 vs 8-25 MB weights) - the shipped body pass reads 46.95 ms in an L3-resident loop but 74.21-80.87 ms when the 1.762 GB working set is streamed, so any body-weight GB/s claim must use a working set > 64 MB; (2) the same 8 threads stream the same bytes at 54.7 GB/s for rows=1 vs 21.8-23.7 GB/s for rows=8, so the b8 body cost (~56.2 ms of the 101.57 ms step) is a small-M matmul efficiency problem, not a memory problem. The only bit-exact handle seen is more bmm batch items (panels 32/64 or stacking the 28 layers), worth 1.07-1.26x on the body, unstable on this shared box, and it belongs to the panel lane rather than the M-shape lane. Read-only: no repo edits, no git changes, no gate, no pytest; scratch only under /tmp/r164800/l3/.",
+ "evidence": [
+  "mini_vllm/layers/linear.py:38-47 ships _BMM_PANELS=8 and _BMM_PANELS_LARGE=4; _panel_plan escalates to 4 panels only at >= 64M elements, so all four body weights [4096,1024] [6144,1024] [1024,2048] [1024,3072] run the P=8 path at rows=8",
+  "/tmp/r164800/l3/stream.py run 3: shipped 74.21 ms / 23.7 GB/s, P16 61.48 / 28.7, P32 59.09 / 29.8, pad16_zero 83.64 / 21.1, plain_mm 113.58 / 15.5, stack28_P8 65.66 for 1,761,607,680 B",
+  "/tmp/r164800/l3/confirm.py run 4 (15-min loadavg 14): shipped 80.87/85.71 ms, P16 75.84/77.17, P32 74.93/80.33, P64 73.63/76.72, pad16_zero 110.85/121.96, plain_mm 148.87/157.17, stack28_P8 71.81/78.09 ms min/median",
+  "read control in the same process: torch.sum over the same 1.762 GB = 44.39 ms min (39.7 GB/s) at 8 threads, so shipped rows=8 sgemm runs at 55-60% of the achievable read rate",
+  "/tmp/r164800/l3/b1.py: same 1.762 GB, rows=1, shipped P8 32.2 ms (54.7 GB/s), P16 31.36 (56.2), P32 31.75 (55.5), P64 31.18 (56.5); all torch.equal",
+  "torch.equal verification: 112/112 (28 layers x 4 projections) for P2,P4,P8,P16,P32,P64, pad16_zero_P8, plain_mm, stack28_P8, stack28_P16 at rows=8, and 112/112 for P16,P32,P64 at rows=1"
+ ],
+ "schema_version": 1,
+ "cycle": "164800",
+ "agent": "agent1",
+ "read_only": true
+}

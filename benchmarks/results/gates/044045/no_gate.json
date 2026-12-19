@@ -1,0 +1,136 @@
+{
+ "cycle": "044045",
+ "kind": "no_gate",
+ "branch": "bench-dev-improved-044045-agent1",
+ "base_sha": "598247a",
+ "approved_proposal": "smp-044045",
+ "decision": "rejected",
+ "passed": false,
+ "perf_index": 1.0,
+ "b8_tok_s": 79.2357,
+ "b8_basis": "unchanged; accepted v008 level = benchmarks/ledger/172002.json metrics.decode_b8.candidate.primary_tok_s 79.23574815981877. No timing is claimed: the change is confined to mini_vllm/utils/detokenizer.py (the incremental detokeniser's stop-string/min_tokens bookkeeping), which runs once per generated token per request but whose cost was measured as +1.10 to +4.48 microseconds per step in pure-Python A/B (the old path also spent 1.5-167.7 microseconds decoding a min_tokens prefix that this change deletes). benchmarks/bench_gate.py does drive this module through the engine, so this is a no_gate row because the expected movement is far below the host's 0.97-1.03 noise envelope and a claim either way would be indistinguishable from noise -- not because the code is unreachable from the timed path.",
+ "one_variable": "min_tokens becomes a delay instead of a veto on stop strings: while fewer than min_tokens completion tokens exist nothing may finish (floor == len(text)), and once the window is met every occurrence is honoured, including one that started inside the window. Previously _floor() returned the length of a character prefix decoded in isolation and _first_stop() searched from that offset, so a stop string whose first character arrived inside the window was suppressed for the rest of the request: the client's own stop text came back as content and the request ran on to max_tokens. Streaming caps its prefix at a delayed match so a fragment of the stop sequence is never emitted before the window is met.",
+ "changed_files": [
+  "mini_vllm/utils/detokenizer.py",
+  "tests/test_detokenizer_min_tokens_stop_string.py",
+  "tests/test_detokenizer_floor_growth.py",
+  "benchmarks/results/gates/044045/no_gate.json",
+  "benchmarks/results/gates/044045/accuracy.json",
+  "benchmarks/results/gates/044045/pytest.json",
+  "benchmarks/ledger/044045.json"
+ ],
+ "timed_path_untouched": false,
+ "timed_path_proof": [
+  "git diff --stat 598247a..HEAD  # mini_vllm/utils/detokenizer.py + two test files; no other source file",
+  "grep -n 'detokenizer' mini_vllm/engine/llm_engine.py mini_vllm/engine/async_llm_engine.py  # the incremental detokeniser is on the per-token output path, so this change DOES run under the gate"
+ ],
+ "reason": "The client's own stop string was returned to the client. A stop sequence whose first character arrived inside the min_tokens window was suppressed forever, because the floor was a character offset derived from an isolated decode of the first min_tokens tokens and the search then started at that offset. Measured on the real model: 213/288 streaming and 212/288 non-streaming cases return the stop text as ordinary content, and 208/288 of those then run to max_tokens -- so a client that sets stop and min_tokens gets a response that violates the OpenAI contract and README.md:199 ('stop ... 不会出现在输出里') and, worse, cannot be detected by the client: the text simply contains the delimiter it asked to be cut at. After the fix 0/288 leak and 288/288 fire, min_tokens=0 remains byte-identical (400/400), and the delay semantics still never stop before the window (0/300 fuzz cases). This has been the top of the deferred queue for three cycles; it was finally built because the whole breakage surface turned out to be 21 assertion sites that pin either the deleted mechanism or the leak itself, so no legitimate contract had to change.",
+ "defect_provenance": [
+  "mini_vllm/utils/detokenizer.py _floor() (base, line ~75) -- returned len(text) inside the window and otherwise the length of a character prefix decoded in isolation, so the earliest occurrence of a stop string was permanently shadowed",
+  "mini_vllm/utils/detokenizer.py _first_stop() (base) -- searched from that floor, making the shadowing an actual veto rather than a delay",
+  "mini_vllm/utils/detokenizer.py IncrementalDetokenizer.__init__ (base) -- cached _floor_prefix/_floor_len, the memoisation that made the offset sticky across steps",
+  "tests/test_detokenizer_min_tokens_stop_string.py (base) -- asserted that a stop inside the window must not fire and that the stop text appears in the completion, i.e. pinned the defect"
+ ],
+ "correctness_evidence": {
+  "bite": "On the real Qwen3-0.6B tokenizer, 288-case matrix (streaming and non-streaming): base returns the client's own stop text in 213/288 streaming and 212/288 non-streaming responses, and 208/288 then finish with reason='length' instead of 'stop'. After the fix: 0/288 leak, 288/288 finish on the stop string. The engine-level case is reproduced by tests/test_detokenizer_min_tokens_stop_string.py::test_engine_never_returns_the_stop_string_with_min_tokens.",
+  "before_after": "before: a request with stop=['###'] and min_tokens=8 whose '###' begins at token 6 never stops; the response body contains '###' and continues to max_tokens. after: the same request stops at the first '###' at or after the window, and no prefix of the stop string is ever streamed before the window is met.",
+  "positive_control": "min_tokens=0 must be byte-identical: 400/400 cases identical before and after, and test_floor_zero_is_byte_identical_and_costs_no_extra_decode pins it by counting tokenizer calls and decoded ids. 'Never stops before the window' holds on 0/300 fuzz cases. The rest of the suite is 991 passed with no pre-existing test touched except the ones the fix semantically inverts.",
+  "red_first": "With mini_vllm/utils/detokenizer.py checked back out to 598247a and the new tests left in place: 9 failed / 9 passed in 0.35 s, the failures being exactly test_returned_text_never_contains_the_stop_sequence[2] and [3], test_stop_completed_by_the_min_tokens_th_token_is_honoured[3], test_streaming_never_emits_part_of_a_delayed_stop, test_engine_never_returns_the_stop_string_with_min_tokens and four siblings. With the fix: 18 passed.",
+  "cost": "pure-Python interleaved A/B over the stop-matching function, 5001 reps, median plus IQR: +1.10 us/step for one stop string on short text, +4.48 us/step for four stop strings on 2 KiB, i.e. +3.8 to +9.2 ms over a 2048-token completion -- while deleting a prefix decode that cost 1.5 us (8 tokens), 22.7 us (256) and 167.7 us (2048). Held-back characters are unchanged at k-1 per step; the fix withholds the k-1 characters base leaked rather than withholding more."
+ },
+ "test_suite": {
+  "command": "python -m pytest tests/ -q -p no:cacheprovider",
+  "passed": 991,
+  "failed": 0,
+  "errors": 0,
+  "skipped": 0,
+  "baseline": 989,
+  "artifact": "benchmarks/results/gates/044045/pytest.json",
+  "note": "the count moves by +2 because a whole test module (5 instances) is deleted and the min_tokens module is rewritten (9 inverted, 13 added)"
+ },
+ "accuracy": {
+  "artifact": "benchmarks/results/gates/044045/accuracy.json",
+  "exact": 12,
+  "total": 12,
+  "token_agreement": 1.0,
+  "invalid_token_ids": 0
+ },
+ "proposals": [
+  {
+   "id": "smp-044045",
+   "lane": "sampling",
+   "verdict": "approved",
+   "gist": "min_tokens as a veto on stop strings (see one_variable). Live matrix 213/288 streaming / 212/288 non-streaming leak on base, 0/288 after; 208/288 finished on 'length' before, 288/288 on 'stop' after; min_tokens=0 byte-identical 400/400; never-stops-before-the-window 0/300 fuzz violations. Cost +1.10 to +4.48 us/step, deleting a 1.5/22.7/167.7 us prefix decode. Breakage surface: 21 assertion sites / 8 functions / 2 files, every one pinning either the deleted _floor_prefix/_floor_len mechanism or the leak itself.",
+   "why_approved": "Worst defect in the repository by operator harm: the server returns the client's own delimiter as content and the client cannot tell. It was fully characterised across three cycles, is reachable in one variable, and this cycle proved the whole test rewrite is mechanical rather than a second variable.",
+   "proposal_path": "dsh_output/cycle-044045/smp/verify.json"
+  },
+  {
+   "id": "api-044045",
+   "lane": "api",
+   "verdict": "deferred",
+   "gist": "Ranked the HTTP-surface defects and found the mechanism behind the old tokenize story wrong: there is no jsonable_encoder call in the tree, so the 549 ms is FastAPI's implicit serialize_response and is unattributed; the lane that once chased it has been deleted from __pycache__ as a failed lever. The real worst defect is logprobs/echo: protocol.py:9,30,76 declares extra='allow' and no logprobs field, api_server.py:421,488 hardcode 'logprobs': null, and :148-168 forwards nothing -- a client asking for logprobs gets a 200 it cannot distinguish from a real null. Fix 2 files/~14 lines: reject with the existing 400 envelope before the stream's status line.",
+   "why_deferred": "Only one variable per cycle; this one is now specified well enough to build next.",
+   "proposal_path": "dsh_output/cycle-044045/api/proposal.json"
+  },
+  {
+   "id": "ver-044045",
+   "lane": "evidence-archive",
+   "verdict": "deferred",
+   "gist": "Forged five tamperings against a copy of the archive. Caught: F1 edit of a cited artifact, F2 cross-cycle citation on an accepted row, F4 delete/edit of manifest/ledger.jsonl/metrics.csv. Sails through today (worst): F3 -- set versions/v008/trend.json perf_index 1.0436 -> 1.99 and delete v008/README.md, and the checker still exits 0 with 0 errors; also F5 numeric edits in uncited gates/*/comparison.json. Fix specified and verified: an _a15_aux rule binding trend.json's this_version_perf_index/cumulative to the manifest, plus a README presence check.",
+   "why_deferred": "Second-order next to a live contract violation, and the patch is already written and verified.",
+   "proposal_path": "dsh_output/cycle-044045/ver/proposal.json"
+  },
+  {
+   "id": "sched-044045",
+   "lane": "scheduler",
+   "verdict": "no_lever",
+   "gist": "Evaluated the closed form per case instead of at its n=16 worst case: decode_b1 5/256 blocks, decode_b8 40/256, prefill_512 17/256 -- 6.4x slack, so 0 preemptions and every branch (:83-84, :90-91, :109-114, :144 appendleft, :111 LIFO) is unreachable. Admission guard never rejects; FIFO wait is bounded at 16 steps; completion order equals submission order. The only real defect found is the :113 self-preemption raising the fatal :128 RuntimeError, which needs one resident holding all 256 blocks -- reachable only when num_kvcache_blocks <= 63, i.e. a genuinely undersized pool, a capacity fact rather than a scheduling lever.",
+   "why_no_lever": "Nothing on the scheduler path is reachable at gate geometry, and the one reachable defect belongs to configuration validation, not scheduling.",
+   "proposal_path": "dsh_output/cycle-044045/sched/proposal.json"
+  },
+  {
+   "id": "mem-044045",
+   "lane": "memory",
+   "verdict": "deferred",
+   "gist": "Specified the Config-time bound that turns the 56 GiB SIGKILL into a catchable error: 28 lines in Config.__post_init__ after _resolve_dtype (config.py:104), comparing num_kvcache_blocks * block_bytes against available_memory_bytes() -- min(MemAvailable, cgroup headroom), so no MemTotal constant and no false refusal on a big host. Message must print bytes and GiB, the oracle, the largest affordable block count and three remedies, and say explicitly that gpu_memory_utilization cannot help. Testable at zero cost by monkeypatching available_memory_bytes.",
+   "why_deferred": "A governance/robustness fix, not a perf lever; specified but not built.",
+   "proposal_path": "dsh_output/cycle-044045/mem/proposal.json"
+  },
+  {
+   "id": "gem-044045",
+   "lane": "linear",
+   "verdict": "deferred",
+   "gist": "Wrote the exact probe that settles the lane's 1.035-vs-1.051 question: two perf_counter calls around mini_vllm/layers/embed_head.py:55 inside ParallelLMHead.forward (so the span holds the :79 bmm and :82 reorder and excludes the gather, the tp gather and the sampler), 8 reps x 16 steps on decode_b1, reported as head_share = t_head/itl_p50 with the across-rep range and an admissibility check that itl_p50 is in 59.94-69.10 ms. Decision rule: at t_head = 12.59 ms (49.43 GB/s, 20.5% of the step) the ceiling falls to 1.03; only if BOTH prior errors hold (step really 94-110 ms and the head already at floor) does it collapse to 1.013.",
+   "why_deferred": "A probe specification, not a change; the decision rule is now precise enough to run next cycle.",
+   "proposal_path": "dsh_output/cycle-044045/gem/proposal.json"
+  },
+  {
+   "id": "akv-044045",
+   "lane": "attention-kv",
+   "verdict": "no_lever",
+   "gist": "Sized the head-major mirror lever honestly and killed it: the mirror is [2,L,rows,stride,H,D] written at attention.py:80-97 via flat(-1,H,D).index_copy_, read at :272-275 then transposed; head-major removes the transpose but turns the write into an 8-way strided scatter (8 x 512 B at 81,920 B stride instead of 1 x 4096 B). Bytes move identically (229,376 B/step), so 0.921 ms is a 1.785x speedup of a 2.1-2.8 ms term, but that term is only 3.4-4.4% of a 61.3 ms step: an honest 1.50% at b1 and 1.09% at b8, perf_index 1.0087.",
+   "why_no_lever": "1.0087 is below the 1.03 bar and inside the host's noise envelope, and the strided-write cost the prior lane called 'one dispatch' is unmeasured.",
+   "proposal_path": "dsh_output/cycle-044045/akv/proposal.json"
+  },
+  {
+   "id": "rel-044045",
+   "lane": "release-engineering",
+   "verdict": "deferred",
+   "gist": "Confirmed first-hand that pre-release's published artifacts are the old renderers (no has_measurement at 598247a) and found three incoherences that are NOT mere staleness: GATE_REGISTRY says 39 measured while the board in the same commit says 149; the board plots 1.0 dots for #189-#199 while its own tail note calls those 11 unmeasured; and the KPI shows B8 81.8 tok/s from row 188 (a REJECTED cycle) against PERF_TREND's 79.24 from accepted 172002 -- the fd93808 predicate does not reconcile that last one. Recommended cheapest coherent step: cherry-pick fd93808 onto prerelease and re-run the four renderers over the committed ledger (evidence-only, chain unchanged). Its own new defect: record_ledger.py accepts a perf_index with metrics:null, so the sentinel is created by the writer rather than only consumed by the readers -- one guard.",
+   "why_deferred": "Landing it means merging benchmarks/ and scripts/ changes without a gate, which this cycle refused to do late in its time box; the incoherence is now named precisely enough for a decision to be made deliberately rather than by drift.",
+   "proposal_path": "dsh_output/cycle-044045/rel/proposal.json"
+  }
+ ],
+ "deferred_findings": [
+  "The smp fix (min_tokens as delay) is now ON A BRANCH but NOT on prerelease: prerelease still returns the client's own stop text in ~74% of the characterised matrix. If the loop never merges a non-perf change, this defect ships forever -- the release policy needs a decision on landing correctness fixes that cannot produce a perf_index. This is now the most important open question in the repository, not a lane item.",
+  "rel-044045: prerelease's own published archive is internally inconsistent -- GATE_REGISTRY 39 measured vs board 149 in one commit, dots for #189-#199 called unmeasured by the tail note, and a KPI B8 of 81.8 taken from a REJECTED row (188) against the trend's 79.24 from accepted 172002. The renderer fix that closes the first two is fd93808 (benchmarks/ + scripts/ only, no engine code); landing it is a policy decision about merging non-engine changes without a gate, not a technical one.",
+  "api-044045: logprobs/echo are accepted and silently dropped (protocol.py extra='allow', api_server.py:421,488 hardcode null). ~14 lines to reject with the existing 400 envelope. Also corrects the record: the 549 ms tokenize figure is FastAPI's implicit serialize_response, not jsonable_encoder -- there is no such call in the tree.",
+  "ver-044045: versions/vNNN/trend.json can be edited arbitrarily and vNNN/README.md deleted with the checker still PASSing (F3); the _a15_aux patch is written and verified (2 errors on the forgery, 0 on the pristine archive).",
+  "mem-044045: Config accepts 10,000,000 KV blocks; the 28-line __post_init__ bound against available_memory_bytes() turns a 56 GiB SIGKILL (exit 137) into a catchable error and is testable by monkeypatching.",
+  "gem-044045: the head-cost probe is two perf_counter calls at embed_head.py:55, decision rule t_head = 12.59 ms / 49.43 GB/s / 20.5% of step.",
+  "akv-044045: head-major KV mirror is worth 1.0087 and needs an unmeasured strided-write cost; the lane is closed for the second independent reason.",
+  "sched-044045: the only reachable scheduler defect is the :113 self-preemption -> fatal RuntimeError at num_kvcache_blocks <= 63, which is a configuration-capacity fact.",
+  "An unapproved working-tree edit (mini_vllm/utils/loader.py: a guard refusing a non-floating-point checkpoint tensor copied into a float parameter) was found in the tree mid-cycle and stashed as 'unapproved leftover: loader.py quantised-dtype guard (found in tree 044045)'. It is not part of this cycle's variable and was excluded from every count here; whoever wrote it should claim it."
+ ],
+ "main_touched": false
+}

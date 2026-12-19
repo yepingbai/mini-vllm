@@ -1,0 +1,105 @@
+{
+ "cycle": "225001",
+ "kind": "no_gate",
+ "branch": "bench-dev-improved-225001-agent1",
+ "base_sha": "3295d0625a01bd547bb64334da0208ee31068747",
+ "approved_proposal": "r224",
+ "supplement_proposal": "v225",
+ "decision": "rejected",
+ "passed": false,
+ "perf_index": 1.0,
+ "b8_tok_s": 79.2357,
+ "b8_basis": "unchanged; accepted v008 level = ledger/172002.json metrics.decode_b8.candidate.primary_tok_s 79.23574815981877. No timing was run this cycle.",
+ "one_variable": "how a cycle becomes 'accepted': re-derived from the row's own evidence in load_cycles instead of trusting the literal decision string",
+ "changed_files": [
+  "benchmarks/make_dashboard.py",
+  "tests/test_dashboard.py",
+  "tests/test_dashboard_accepted_predicate.py",
+  "benchmarks/results/gates/225001/no_gate.json",
+  "benchmarks/results/gates/225001/pytest.json",
+  "benchmarks/ledger/225001.json"
+ ],
+ "timed_path_untouched": true,
+ "timed_path_proof": [
+  "git diff --stat 3295d06 -- mini_vllm/ benchmarks/bench_gate.py is empty (0 lines): the change is the ledger reader's acceptance predicate and the dashboard tests, neither of which runs inside the timed loop",
+  "load_cycles is imported by scripts/prelease_publish.py:55 and scripts/version_snapshot.py, both post-measurement tools"
+ ],
+ "reason": "Acceptance was a string comparison. benchmarks/make_dashboard.py:135 did accepted = decision == 'accepted' and perf_index is not None, and that one predicate drives two permanent artifacts: the cumulative chain (cumulative *= perf_index, :137, so every later headline number inherits the row) and which rows mint an immutable bundle (scripts/version_snapshot.py:364 pending filters on c['accepted']; scripts/prelease_publish.py:311 counts the same flag). A row that merely says accepted therefore multiplied itself into the chain forever and got a vNNN. Acceptance is now re-derived by accepted_cycle(): decision accepted, finite perf_index, own gates.G2_accuracy and G3_performance strictly true, G1_tests/G4_reproducibility not contradicted by an explicit false, accuracy.passed strictly true, no failure_reasons, and all three gate cases present with finite baseline and candidate. failure_reasons is now carried onto the cycle record (it was dropped, which is why a contradicted row looked clean downstream). The predicate is deliberately restricted to fields every legacy row has, so nothing retrospective moves: 105 rows still yield exactly 8 accepted and the chain is byte-identical at 2.1118050198979734.",
+ "defect_provenance": [
+  "benchmarks/make_dashboard.py:135 accepted = decision == 'accepted' and perf_index is not None (no re-derivation)",
+  "benchmarks/make_dashboard.py:137 cumulative *= perf_index (the chain is a product, so one unvalidated row is a permanent multiplier)",
+  "scripts/version_snapshot.py:360-364 pending = [c for c in accepted if c['run_id'] not in known] (mints an immutable bundle from the same flag)",
+  "benchmarks/make_dashboard.py:189-193 build of the cycle record dropped failure_reasons, so a row whose own failure_reasons contradicted 'accepted' looked clean to every downstream consumer"
+ ],
+ "correctness_evidence": {
+  "bite": "pristine 3295d06 worktree: a ledger of one honest accepted row plus the forged row {decision:accepted, perf_index:1.5, metrics:{}, gates:{}, failure_reasons:[decode_b8_regressed:0.500, perf_index_not_finite:nan]} reports accepted 2, chain 1.5750000000000002, and version_snapshot mints [('v001','900001'), ('v002','999999')]. Post-patch: accepted 1, chain 1.05, the forged row refused, and only v001 is minted.",
+  "before_after_counts": "patched: 615 passed in the full suite (598 before + 17 new in tests/test_dashboard_accepted_predicate.py)",
+  "archived_blast_radius": "re-derivation over all 105 archived rows: 8 accepted before, 8 after, 0 flips, chain 2.1118050198979734 identical to the last bit, pending for versions/ empty (v001-v008 untouched)",
+  "non_circularity": "tests/test_dashboard.py::test_cumulative_only_grows_on_accepted now asserts cycle['accepted'] is dash.accepted_cycle(cycle) instead of recomputing from cycle['accepted'] itself, so a silent regression of the predicate fails a test instead of passing one"
+ },
+ "test_suite": {
+  "result": "615 passed, 1 warning in 17.96s",
+  "baseline": 598,
+  "new_tests": 17
+ },
+ "proposals": {
+  "ran": 8,
+  "fresh": 7,
+  "lanes": [
+   {
+    "id": "s225",
+    "verdict": "empty",
+    "gist": "scheduler: measured total per-step scheduler Python at b8 gate shape = Scheduler._schedule 0.0075 ms + postprocess 0.0105 ms = 0.018 ms/step, 0.018% of the 100.97 ms b8 step. Deleting 100% of it gives r_b1*r_b8 ~1.0005, index ~1.0002; the bar needs ~3.5 ms/step in BOTH cases, ~200x this lane's entire budget. Block-table materialization is 160 B/step; all 8x128-token prompts fit one 2048-token prefill, and splitting the batch costs a full 63 ms weight stream"
+   },
+   {
+    "id": "a225",
+    "verdict": "empty",
+    "gist": "attention: with the mirror in the baseline (b8 step 110.72 ms) the whole remaining b8 attention+KV block is ~6.1 ms/step (paged store 0.99 + mirror store 0.92 + masked SDPA 3.87 over 28 layers) and deleting ALL of it is r_b8 1.0585, index 1.019 -- a fiction. The one bounded variable left (hoisting int32->int64 slot conversion and slot_mapping.min() out of the 28-layer loop) is ~0.28 ms/step, index ~1.002. Confirms the b1 _cache_view -> _gather_cached fallback is ratio-neutral provided allocation order is untouched"
+   },
+   {
+    "id": "l225",
+    "verdict": "empty",
+    "gist": "linear: re-derived the byte floor exactly on HEAD -- 15,728,640 params/layer x 28 + the tied 151,936x1024 head = 2,383,937,536 B/step, and weight.view(...).transpose(1,2) is a verified zero-copy view, so no admissible edit deletes a byte. The required cut is 168 MB/step at b1 (7.04%) and ~259 MB/step at b8. Decisive: the product of ALL three closed linear ceilings is 1.08354 < the 1.09262 the bar needs, i.e. index <= 1.0271"
+   },
+   {
+    "id": "m225",
+    "verdict": "pending",
+    "gist": "did not report inside the box; assigned to independently check the per-step host surface and to confirm or refute that docs/CLOSED_DOORS.md row 8's '812/812 hits' is a 29-decode-step prefix rather than a whole-run count"
+   },
+   {
+    "id": "k225",
+    "verdict": "empty",
+    "gist": "sampling: the gate is greedy (temperature=0.0) so the sampler is one 151,936-wide argmax whose 0.6077 MB vocabulary read is the floor (0.219 ms best / 0.245 ms whole Sampler+.tolist()); everything after the short-circuit is unreachable and run_case never builds a detokenizer, so tokenizer/detokenizer cost inside the gate is exactly 0. Lane ceiling = the 0.0346 ms prepare_sample tail = index 1.0003-1.0005. Backlogged four unaddressed correctness defects (reseeded RNG per step, eos=None TypeError, NaN temperature, dead all-NaN guard), none pinned by tests"
+   },
+   {
+    "id": "t225",
+    "verdict": "propose",
+    "gist": "G2 is not actually bound: accuracy_gate validates the payload's shape but never its identity, while candidate.sha/model_sha256 and the payload's git_commit/model_sha256 are both recorded and never compared. Verified -- a comparison with candidate.sha=cand111 records decision=accepted, G2_accuracy=true, exit 0 against a verbatim 12/12 payload produced at git_commit=base000. tests/test_ledger_g2_gate.py:54-59 pins the reader's accuracy_unbound:git_commit path, for which no producer exists",
+    "outcome": "queued for the next cycle (one variable, scripts/record_ledger.py + a producer side in run_gate.py)"
+   },
+   {
+    "id": "v225",
+    "verdict": "propose",
+    "gist": "independently proposed the same single variable as r224 (the :135 predicate, which alone drives cumulative and pending) and REFUTED the 'correction' I had recorded against r224: line 135 iterates raw ledger entries, so r224's predicate was aimed at the right object and my normalized-record dry run was mis-targeted. Confirmed the constraints that decide the wording: G6_merge is false on all 8 legacy accepted rows (any G6 clause zeroes the chain) and G1_tests is null on 7/8 (must be 'is not False'). Also flagged that scripts/check_release_state.py:41 duplicates the weak predicate",
+    "outcome": "APPROVED as the supplemental proposal; its two constraints are why the landed predicate omits G6 and treats G1/G4 as tri-state"
+   },
+   {
+    "id": "r225",
+    "verdict": "propose",
+    "gist": "version_snapshot: reproduced H4 end-to-end -- truncate v002/manifest.json, roll one ledger row off, add another: _existing drops v002, _next_version recycles v002, build_bundle mkdir(exist_ok=True) overwrites manifest+ledger.jsonl+metrics.csv+README (SHA changed) and index.json then claims the prior run never existed, exit 0, no warning. Also reproduced H2 (run_id '03100' binds to 031005.json; --ledger-dir ignored) and H3 (duplicate run_id collapses two versions, re-run skipped=2). Severity H4 > H2 > H3; single-variable guard = reserve version numbers from directory names, one line in snapshot()",
+    "outcome": "queued for the next cycle (H4 guard), H2/H3 after it"
+   }
+  ]
+ },
+ "deferred_findings": [
+  "t225 (ready, propose): bind the G2 accuracy payload's identity -- accuracy.git_commit/model_sha256 must equal comparison.candidate.sha/model_sha256 when both sides carry them, emitting the accuracy_unbound:<field> reason the reader already honours; must stay legal when either side is absent or the change retro-fails the existing fixture that passes git_commit=cafe with no comparison identity",
+  "r225 (ready, propose): scripts/version_snapshot.py:362 -- seed `used` from the on-disk directory names, not only from readable manifests: used = {p.name for p in versions_dir.glob('v[0-9][0-9][0-9]')} | {m['version'] for m in known.values() if m.get('version')}. One expression; closes the overwrite of a published bundle. Then H2 (exact-name _ledger_path + honour --ledger-dir) and H3 (refuse collapsing two versions onto one run_id)",
+  "v225: scripts/check_release_state.py:41-42 duplicates the weak acceptance predicate, so a forged row makes it count 9 against the dashboard's 8 and report a misleading 'stale dashboard'; its tests/test_release_state.py fixtures carry no metrics/cases and would need three-case blocks before it can share the predicate",
+  "m224 late (empty): every per-step ceiling is under 1.03 (host prep + block bookkeeping deleted everywhere 1.00066-1.00079, dormant flatten 1.0053, b1 paged gather 1.0099-1.0119). Actionable only as an evidence correction: docs/CLOSED_DOORS.md row 8 records '_cache_view 812/812 hits = 0 ms', but 812 = 29 x 28 layer-steps while a full gate process runs 82 b1 decode steps (2296 layer-steps), and attention.py:165-185 shows the fallback fires once the free deque wraps (+2.12 ms/step); the door stays closed on arithmetic but the recorded floor is a prefix, not a whole run",
+  "p224 late (empty): the scheduling lane is closed by measurement AND by metric geometry -- 0.010-0.041% of each case metric; the decode window starts after the first step returns, so the entire admission step (29.6% of b1 wall, 62.6% of b8) is outside decode_wall, hash_blocks is a no-op under --no-prefix-cache, and prefill_512's primary_tok_s is out_tok_s = 1/wall because its decode window is empty (it is judged on ratio_ttft 1.004314, floor 0.95). Recorded arithmetic reproduces perf_index 1.003681 = (0.986771 x 1.020237 x 1.004314)^(1/3)",
+  "k225 backlog (unpinned correctness, no landing path under the merge rule): sampler.py:91-93 reseeds a fresh torch.Generator every forward so a seeded temperature>0 request never advances; model_runner.py:580-583 puts a None eos into the ban set and raises TypeError for min_tokens>1 when the tokenizer has no eos_token_id; sampling_params.py:43 lets NaN/+inf temperature through (`< 0` is False for NaN) and fails inside torch.multinomial instead of at construction; sampler.py:144-146's all-NaN guard cannot fire (nan_to_num -> zeros -> clamp_min -> multinomial still raises)",
+  "structural (unchanged): the release rule merges only on perf_index >= 1.03, so no correctness fix inside mini_vllm/ has a landing path; four more are now queued. Human decision"
+ ],
+ "main_touched": false,
+ "gate_duration_s": null
+}

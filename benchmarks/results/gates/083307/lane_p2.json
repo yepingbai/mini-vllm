@@ -1,0 +1,19 @@
+{
+ "schema_version": 1,
+ "run_id": "083307",
+ "branch": "bench-dev-improved-083307-agent1",
+ "base_sha": "48e5223502247d9e6eee273b6d3e8a601201bc0e",
+ "lane": 2,
+ "role": "attention-kv",
+ "proposal_id": "083307-r2",
+ "verdict": "no_admissible_proposal",
+ "tl_decision": "rejected",
+ "hypothesis": "The post-mirror attention+KV residual on b8 still holds removable gate-legal work.",
+ "evidence": "Recomputed from this round's step clocks: after 172002 landed the b8 KV/attention mirror (measured 1.0436), the residual attention+KV mass on b8 is 13.08 ms of a 101.57 ms step -- not the 18.17 ms the closed-doors table still quotes. The only gate-legal subset left is a head-major mirror re-layout of 0.896 ms/step.",
+ "perf_index_upper_bound": 1.003,
+ "why": "0.896 ms/step folds to 1.0030. The delete-everything envelope is the arithmetic CLOSED_DOORS #1 already closed (1.052 projected, 1.0278 measured for the mirror that has since landed), and the mirror itself is the variable 172002 already spent. No remaining legal term exceeds 1 ms.",
+ "files": [
+  "mini_vllm/engine/model_runner.py",
+  "mini_vllm/layers/attention.py"
+ ]
+}

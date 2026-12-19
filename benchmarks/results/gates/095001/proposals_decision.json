@@ -1,0 +1,45 @@
+{
+ "approved_proposal": "095001-trend-point-chain",
+ "b8_basis": "not re-measured. 78.76 is v011's decode_b8 candidate (row 033005); this cycle changed only scripts/check_evidence.py, its test file and README.md, so no engine, gate or golden file moved.",
+ "b8_tok_s": 78.76,
+ "base_sha": "3ff45a2a",
+ "branch": "bench-dev-improved-095001-agent1",
+ "changed_files": [
+  "benchmarks/results/gates/095001/proposals_decision.json",
+  "benchmarks/results/gates/095001/pytest.json",
+  "benchmarks/results/gates/095001/no_gate.json",
+  "scripts/check_evidence.py",
+  "tests/test_check_evidence_trend_point_chain.py",
+  "README.md",
+  ".orchestrator/proposals/095001/",
+  "benchmarks/ledger/095001.json"
+ ],
+ "cycle": "095001",
+ "decision": "rejected",
+ "failure_reasons": [],
+ "kind": "no_gate",
+ "main_touched": false,
+ "note": "Each version directory ships a trend.json whose points are quoted in reports as a curve; the manifest is bound to its row (A13) and to the index (A180), the curve to nothing. 11 curves read, 1806 point claims recomputed, 0 drift.",
+ "one_variable": "one variable: the trend.json a version snapshot ships must be the curve it draws. A182 walks every points[] array of every versions/vNNN/trend.json, re-derives each point from the series it belongs to (its x and its metric value taken from the same or an earlier point of that series), and requires every declared point to be reproduced. Curves with fewer than two points or without a declared value are skipped. No threshold, no golden byte and no measurement path changed.",
+ "passed": false,
+ "perf_index": 1.0,
+ "proposals": {
+  "approved": "095001-trend-point-chain",
+  "filed": [
+   "095001-trend-point-chain"
+  ],
+  "record": "benchmarks/results/gates/095001/proposals_decision.json"
+ },
+ "reason": "one variable: the trend.json a version snapshot ships must be the curve it draws. A182 walks every points[] array of every versions/vNNN/trend.json, re-derives each point from the series it belongs to (its x and its metric value taken from the same or an earlier point of that series), and requires every declared point to be reproduced. Curves with fewer than two points or without a declared value are skipped. No threshold, no golden byte and no measurement path changed.",
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/095001/pytest.json",
+  "baseline": 2745,
+  "delta": 12,
+  "failed": 0,
+  "note": "12 new tests for A182 (the trend curve a snapshot ships must be the chain it draws); the rest of the archive is unchanged.",
+  "passed": 2757,
+  "raw": "2757 passed, 1 warning"
+ },
+ "timed_path_proof": "The cycle changed only scripts/check_evidence.py, tests/test_check_evidence_trend_point_chain.py and README.md; no file under mini_vllm/, benchmarks/golden/, benchmarks/bench_gate.py or scripts/run_gate.py was touched and run_gate was never started.",
+ "timed_path_untouched": true
+}

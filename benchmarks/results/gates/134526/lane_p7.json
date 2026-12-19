@@ -1,0 +1,36 @@
+{
+ "schema_version": 1,
+ "run_id": "134526",
+ "branch": "bench-dev-improved-134526-agent1",
+ "base_sha": "c2accc94704c84fc0bf3c861174fe5b95de5ae80",
+ "lane": 7,
+ "role": "correctness-tests",
+ "perf_index_upper_bound": 1.0,
+ "title": "Adjudicator pass over the four candidates: bias and logits fusion are no-ops (no bias tensors), a kernel switch is not bit-exact, and only the prefill arena is bit-exact - but it is not a single variable",
+ "hypothesis": "Pre-screen each candidate against RELEASE_STANDARD.md:108 (token-identical) and the 12/12 golden gate before any construction. Done: three of four are dead on arrival and the fourth fails the single-variable test.",
+ "evidence": {
+  "no_bias_tensor": "Qwen3-0.6B config attention_bias=False, ParallelLMHead bias=False, tie_word_embeddings=True; linear.py:50-57 _panel_plan returns None on bias, and aten::linear already folds bias via addmm",
+  "sdpa_not_bitexact": "flash does online softmax with block-wise max rescaling, so the K-dim fp32 accumulation order differs from math; precedent CLOSED_DOORS 141216 #5-b observed maxdiff 4.29e-06 from a layout-only change and golden is a 12/12 hard gate",
+  "arena_conditionally_bitexact": "pure allocation change can be bit-exact if dtype/shape/stride and write sequence are unchanged; the real risk is aliasing/liveness, and a pointer-alignment change can reselect BLAS blocking, so it needs a torch.equal/maxdiff probe on the real 12 cases, not a synthetic one",
+  "gates": "tests/test_decode_determinism.py, tests/test_models.py (greedy vs HF), benchmarks/check_accuracy.py (12 golden cases, exit 0 only at 12/12 and two identical runs), tests/test_attention_kv.py, tests/test_attention_ragged_decode.py, tests/test_lm_head_last_token.py, tests/test_linear_layout.py, tests/test_linear_panel_dispatch_pin.py, tests/test_sampler_greedy_nonfinite_logits.py, tests/test_sampler_greedy_degenerate_row_bans.py"
+ },
+ "why": "This lane prepares the adjudicator rather than shipping. If only bit-exact single variables are admissible this round, exactly one candidate stays on the table - the prefill arena - and it is already refuted on size (1.0071) and on variable count (six files plus shape-keyed branches). The SDPA kernel switch must go through the section 3.3 approximate gate (exact_match >= 10/12 plus 50-prompt task evaluation) and therefore cannot be adopted here.",
+ "files": [
+  "tests/test_models.py",
+  "tests/test_decode_determinism.py",
+  "tests/test_attention_kv.py",
+  "tests/test_attention_ragged_decode.py",
+  "tests/test_lm_head_last_token.py",
+  "tests/test_linear_layout.py",
+  "tests/test_linear_panel_dispatch_pin.py",
+  "tests/test_sampler_greedy_nonfinite_logits.py",
+  "tests/test_sampler_greedy_degenerate_row_bans.py"
+ ],
+ "change_scope": "none - adjudicator only",
+ "expected_effect": "none",
+ "accuracy_risk": "Main risk is treating 'just a kernel swap' as mathematically equivalent; second is misreading an arena aliasing bug as a numerical one (tokens drift while a synthetic maxdiff probe reads 0)",
+ "risk": "none to the timed path",
+ "test_plan": "Per-file runs, each <=60 s; the 12-case accuracy command is listed as the post-construction acceptance command and was not executed this round",
+ "rollback": "not applicable - no code change",
+ "tl_decision": "REJECTED - adjudicator lane, no variable; confirms the prefill arena is the only surviving bit-exact candidate and that it is already priced out"
+}

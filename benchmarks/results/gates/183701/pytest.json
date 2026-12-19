@@ -1,0 +1,11 @@
+{
+ "baseline": 0,
+ "command": "python -m pytest -q",
+ "errors": 0,
+ "failed": 0,
+ "new_tests": 0,
+ "note": "no pytest run this cycle: audit-only cycle with no construction commit, so no test file was added or changed.",
+ "passed": 0,
+ "raw": "no pytest run this cycle: 0 passed, 0 failed",
+ "skipped": 0
+}

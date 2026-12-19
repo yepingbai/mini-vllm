@@ -1,0 +1,64 @@
+{
+ "schema_version": 1,
+ "cycle": "082530",
+ "run_id": "082530",
+ "agent": "agent1",
+ "branch": "bench-dev-improved-082530-agent1",
+ "base_sha": "738d64522eab55ab0b9d9deeda3e153defa3d99a",
+ "lane_count": 8,
+ "filed": [
+  "082530-y1",
+  "082530-y2",
+  "082530-y3",
+  "082530-y4",
+  "082530-y5",
+  "082530-y6",
+  "082530-y7",
+  "082530-y8"
+ ],
+ "approval": "APPROVED:082530-y1",
+ "approved": {
+  "id": "082530-y1",
+  "approval": "APPROVED:082530-y1",
+  "why": "Eight lanes, one approval. y1 is the README count A119 exists to catch and had not caught on the page itself: the table says 5253 while the tree collects 5272 (5273 with the case this round adds), and the arm's fixture only pins deltas of 1664 and 7831, so relaxing the comparison to a tolerance would stay green for ever. The round fixes the number and pins the boundary with a case at a delta of one, which the mutant replay shows is the only case that kills the relaxed predicate. The other seven are filed with measurements: y2 quantifies the A183 laundering channel, y8 corrects y2's central assumption by measuring where the unbacked decimals actually live (116 of 119 inside the frozen runbook, so the fix must scope pages, not clean pages), y3 widens A113 (434 -> 505 claims, 0 new findings), y4 records that `landed.commit` is unreachable from prerelease, y5 shows A317 fires one cycle late by construction, y6/y7 keep the decode-only and prefill-only perf axes closed with numbers.",
+  "landed": {
+   "commit": "7cd6e267857308c0efff42d44d3910755486bb2b",
+   "files": [
+    "README.md",
+    "tests/test_check_evidence_readme_test_count.py"
+   ]
+  }
+ },
+ "rejected": [
+  {
+   "id": "082530-y2",
+   "why": "filed, not this round: one variable (y1); see the lane file for the measured basis."
+  },
+  {
+   "id": "082530-y3",
+   "why": "filed, not this round: one variable (y1); see the lane file for the measured basis."
+  },
+  {
+   "id": "082530-y4",
+   "why": "filed, not this round: one variable (y1); see the lane file for the measured basis."
+  },
+  {
+   "id": "082530-y5",
+   "why": "filed, not this round: one variable (y1); see the lane file for the measured basis."
+  },
+  {
+   "id": "082530-y6",
+   "why": "filed, not this round: one variable (y1); see the lane file for the measured basis."
+  },
+  {
+   "id": "082530-y7",
+   "why": "filed, not this round: one variable (y1); see the lane file for the measured basis."
+  },
+  {
+   "id": "082530-y8",
+   "why": "filed, not this round: one variable (y1); see the lane file for the measured basis."
+  }
+ ],
+ "one_variable": "The number of tests README.md advertises: 5253 -> 5273, pinned by one A119 case at a delta of one test.",
+ "note": "Read-only lanes; only the approved lane edited a file. No timed-path byte moved."
+}

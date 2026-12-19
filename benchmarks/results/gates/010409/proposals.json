@@ -1,0 +1,66 @@
+[
+  {
+    "agent": "agent1",
+    "claim": "mini_vllm/server/protocol.py（102 行，pydantic 2.13.5）契约十八条（只读探针：六个模型的构造/校验/dump + _normalize_prompts 直接调用，54 个观测点，不起 HTTP 服务、不载权重）：（1）六个模型里五个显式 extra='allow'（_LENIENT），Usage 留默认 'ignore'（多传字段被丢、负 token 数照收）；（2）必填字段只有五处：CompletionRequest.prompt、ChatMessage.role、ChatCompletionRequest.messages、TokenizeRequest.prompt、DetokenizeRequest.tokens；（3）上下界只覆盖 7 个采样字段；top_k 完全没有界（-1/0/-99/10**18 全通过）；（4）prompt 是 str|list[str]|list[int]|list[list[int]] 四形态联合，混合列表一次报出 5 条候选分支错误；（5）prompt=[True,False] 被 lax 规则变成 [1,0]——bool 与 int 在 HTTP 层不可区分；（6）_normalize_prompts 用 isinstance(prompt[0], int) 判族：[1,2]→[[1,2]]、[[1,2],[3]]→两条、[]→[]、[[]]→[[]]；bool 也算 int；（7）[[]] 能过 schema 与 normalize，靠 handler 的 length==0 检查拦下；（8）max_tokens：0/-5 报 greater_than_equal；3.7 报 int_from_float，3.0 与 '7' 都通过；（9）temperature：-0.1/NaN/-inf 报 greater_than_equal，+inf 通过 schema（要在 SamplingParams 的有限性检查里再拦）；（10）top_p 0.0 报 greater_than、1.5 报 less_than_equal；min_tokens=-1、repetition_penalty=0.0 分别被 greater_than_equal/greater_than 拒；（11）seed：-1 报 greater_than_equal、2**63 报 less_than_equal、2**63-1 通过；seed+n-1 的溢出不在 schema 层（在 check_seed_overflow）；（12）n：0 与 9 分别被 greater_than_equal/less_than_equal 拒，1..8 通过；（13）bool/str 宽松：stream 接受 True/1/'true'/'false'/0，只有 2/'maybe' 报 bool_parsing；skip_special_tokens 的 'false'/0 都得 False；（14）stop_token_ids=['5']→[5]、[True]→[1]、[3.7] 报 int_from_float；stop=[] 合法、stop=[1] 报 string_type；（15）extra='allow' 的后果：额外字段可用属性读到、出现在 model_dump() 里，拼错的字段名不报错；max_completion_tokens 对 /v1/completions 是额外字段、静默忽略；（16）effective_max_tokens 是 max_completion_tokens or max_tokens：两者都给时新字段胜出（5/4→4），都不给得 None；max_completion_tokens=0 被 schema 拒，故 or 的 0 退化不会发生；（17）ChatMessage.text() 两条分支守卫不对称：type='text' 的整数 text 抛 TypeError: sequence item 0: expected str instance, int found，而 type='image_url' 的整数 text 被安静跳过得 ''；无 type 键与 type=None 都算文本；（18）model 只做 str|None 校验，不校验模型名是否存在；Usage 无任何上下界。本轮未改代码，纯文档记录。",
+    "measured": true,
+    "variable": "HTTP 边界上 pydantic 的松紧线：哪些字段有上下界、prompt 四形态与 _normalize_prompts 的判族假设、bool/str 宽松转换、extra=allow 的后果、effective_max_tokens 的 or 语义与 ChatMessage.text() 的不对称守卫（文档记录，无 perf 变量）",
+    "verdict": "approved",
+    "id": "protocol-laxness-map-and-normalize-assumptions"
+  },
+  {
+    "agent": "w2",
+    "claim": "应改成 extra='forbid' 让拼错的字段名报错",
+    "measured": false,
+    "variable": "extra=allow",
+    "verdict": "refuted",
+    "id": "protocol-reject-extra-fields-b1"
+  },
+  {
+    "agent": "w3",
+    "claim": "top_k 应在 schema 层加下界",
+    "measured": false,
+    "variable": "无界字段",
+    "verdict": "refuted",
+    "id": "protocol-bound-top-k-b2"
+  },
+  {
+    "agent": "w4",
+    "claim": "prompt 里的 bool 应被拒绝而不是转成 0/1",
+    "measured": false,
+    "variable": "lax 转换",
+    "verdict": "refuted",
+    "id": "protocol-reject-bool-tokens-b3"
+  },
+  {
+    "agent": "k5",
+    "claim": "应改成 strict=True 拒绝 '5'→5、'true'→True",
+    "measured": false,
+    "variable": "lax 转换",
+    "verdict": "refuted",
+    "id": "protocol-strict-continuation-b4"
+  },
+  {
+    "agent": "k6",
+    "claim": "Usage 应加 ge=0 并改成 extra='forbid'",
+    "measured": false,
+    "variable": "无校验",
+    "verdict": "refuted",
+    "id": "protocol-usage-validate-k6"
+  },
+  {
+    "agent": "k7",
+    "claim": "effective_max_tokens 应取两者较大值而非新字段优先",
+    "measured": false,
+    "variable": "or 语义",
+    "verdict": "refuted",
+    "id": "protocol-effective-max-tokens-max-k7"
+  },
+  {
+    "agent": "k8",
+    "claim": "ChatMessage.text() 两条分支应统一守卫，整数 text 走同一条路",
+    "measured": false,
+    "variable": "不对称守卫",
+    "verdict": "refuted",
+    "id": "protocol-text-guard-unify-k8"
+  }
+]

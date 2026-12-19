@@ -1,0 +1,52 @@
+{
+  "schema_version": 1,
+  "run_id": "084039",
+  "created_at": "2026-12-17T08:42:15+0800",
+  "branch": "bench-dev-improved-084039-agent1",
+  "proposal_id": "084039-y1",
+  "agent": "agent1",
+  "tl_approval": "APPROVED:084039-y1",
+  "tl_signoff": "REJECTED",
+  "decision": "rejected",
+  "reason": "no_gate 轮：改的是 A113 里「行号到哪结束」——三条引用正则加 (?!\\d)，时间戳 cycle 20261130-113000 不再被读成第 202611 行、七位数不再被截成六位；只删匹配，档案上 0 条新发现。16 passed，红先 2 failed / 14 passed；两条新用例把收集数推到 5277，README 同步。",
+  "notes": "",
+  "kind": "no_gate",
+  "config": null,
+  "provenance": null,
+  "rounds": 0,
+  "model": {
+    "path": {
+      "path": null,
+      "sha256": null
+    },
+    "sha256": null
+  },
+  "gate_artifact": "benchmarks/results/gates/084039/no_gate.json",
+  "perf_index": 1.0,
+  "candidate": null,
+  "baseline": null,
+  "metrics": null,
+  "accuracy": {
+    "passed": null,
+    "exact": null,
+    "total": null,
+    "token_agreement": null,
+    "mode": null,
+    "git_commit": null,
+    "model_sha256": null,
+    "golden_sha256": null,
+    "invalid_token_ids": null
+  },
+  "failure_reasons": [],
+  "gates": {
+    "G0_scope": true,
+    "G1_tests": true,
+    "G2_accuracy": false,
+    "G3_performance": false,
+    "G4_reproducibility": null,
+    "G5_review": false,
+    "G6_merge": false
+  },
+  "main_touched": false,
+  "gate_duration_s": null
+}

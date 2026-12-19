@@ -1,0 +1,169 @@
+{
+  "id": "144327-c5",
+  "lane": 5,
+  "verdict": "NO-PROPOSAL",
+  "hypothesis": "The ~16 ms/step of the b8 decode step that is NOT inside any aten kernel duration is host-side per-op launch/dispatch cost (Python frame + aten dispatch) spread over ~2571 top-level ops, 96% of it inside the 28 decoder layers; it is not one synchronisation block and not a single hot boundary.",
+  "single_variable": "No proposal. Diagnostic single variable used to falsify the 'thread-pool barrier after each big bmm' reading: torch.set_num_threads(1) vs 8 (all else identical, gate config). The 56 slice->add boundaries per step kept the same count and the same 81-116 us median at 1 thread as at 8 threads (60-95 us), so the post-bmm boundary cost is not an at::parallel_for/OpenMP barrier; it is per-op host cost after a large kernel.",
+  "files": [
+    "benchmarks/bench_gate.py (run_case: decode_wall computed as max token time - min token time, only decode_tok_s exposed; build_engine; --no-prefix-cache)",
+    "mini_vllm/engine/llm_engine.py:157 (step(): perf_counter, schedule, model_runner.call('run'), postprocess)",
+    "mini_vllm/engine/model_runner.py:853 (run), :785 (run_model), :641-740 (prepare_decode/prepare_sample/prepare_seeds/prepare_bans)",
+    "mini_vllm/models/qwen3.py (Qwen3DecoderLayer x28: input_layernorm add_rms_forward -> qkv/o_proj _linear -> post_attention_layernorm -> MLP gate_up/silu/down)",
+    "mini_vllm/layers/linear.py (_linear panel path: bmm over 8 panels -> transpose/reshape -> out[:rows] aten::slice)",
+    "mini_vllm/layers/layernorm.py (add_rms_forward: total = x + residual -> aten::add, immediately after the _linear slice)",
+    "mini_vllm/layers/attention.py:87 (_store_kvcache_mirror), :277 (_naive_decode; kv mirror disabled by default, plan_kv_mirror = 0.049 ms/step)",
+    "docs/ANALYSIS_STEP_PROFILE_2026.md (v2 attribution: body linear 54.35 + LM head 17.20 + attention 13.19 = 84.74 ms of a 101.3 ms decode step)"
+  ],
+  "expected_effect": "none; no patch proposed. Upper bound if the entire gap mass were deleted by magic: b8 step 100.96 -> 84.06 ms, r_b8 = 1.2011, perf_index = cbrt(1.2011) = 1.0628, still below the 1.0927 needed for a single-case win.",
+  "risk": "n/a (read-only diagnosis). The only mechanism that could plausibly halve per-op host cost is whole-graph fusion / torch.compile-style lowering, which changes float32 accumulation order and cannot keep token-identical output (docs/RELEASE_STANDARD.md G2), and is out of scope for a lane-sized patch.",
+  "test_plan": "1) probe_profile.py: gate b8 decode case (8 seqs x 128 prompt tokens, one prefill, 15 decode steps, max_tokens=16, temperature=0, ignore_eos, --no-prefix-cache, OMP/MKL=8, torch.set_num_threads(8)), torch.profiler with record_function ranges seg.run/run_model/model_forward/layer/lm_head/sampler/prepare_*, exported chrome traces profile_b8_a (loadavg 50-68), profile_b8_b (loadavg 22-46), profile_b8_t1 (1 thread, loadavg 40-46). 2) analyze gaps as the complement of the union of cpu_op intervals on the main tid, with top-level-op detection skipping ops contained in a preceding op. 3) calibrate profiler overhead with 3000 tiny ops profiled vs not (0.51 us/op at light load, 1.02 at 1 thread, 2.27 at heavy load) and subtract 0.51 us x 2571 from the floor. 4) triangulate with the independent v2 attribution (101.3 - 84.74 = 16.56 ms outside op durations). 5) falsify the barrier reading with threads=1.",
+  "ceiling_estimate": "b8 gate baseline = 100.96 ms/step (78.7643590802359 tok/s). Gap floor = sum over 2571 top-level boundaries of the per-index minimum across 30 profiled steps = 16.91 ms/step, minus profiler overhead 0.51 us x 2571 = 1.31 ms -> 15.60 ms; median-based estimate 22.70 ms; per-step mean 25.24 ms. Take 15.6 ms as the floor: CPU kernel time = 100.96 - 15.6 = 85.36 ms, r_b8 = 1.1828, index = cbrt(1.1828) = 1.0575 < 1.0927. A single-case win needs 100.96 - 100.96/1.0927 = 8.57 ms, i.e. deleting 54.9% of the entire gap mass. The largest coherent single identity is the 56 slice->add residual-add boundaries at 4.85 ms/step (4.8% of the step); deleting them for free gives r_b8 = 1.0505 and index = 1.0165. So even the impossible full-gap removal does not reach the 1.0927 gate: this residual is not a viable lane-5 win.",
+  "measurements": {
+    "config": "Qwen3-0.6B fp32, CPU, gate b8 decode case: 8 seqs x 128 prompt tokens, 1 prefill (~2613.5 ms), 15 decode steps (max_tokens=16, temperature=0, ignore_eos=True), enforce_eager=True, enable_prefix_caching=False (--no-prefix-cache), OMP/MKL/OPENBLAS/NUMEXPR_NUM_THREADS=8, torch.set_num_threads(8), set_num_interop_threads(1), host 32 cores",
+    "baseline_b8_step_ms": 100.96,
+    "baseline_b8_tok_s": 78.7643590802359,
+    "top_level_ops_per_step": 2571,
+    "aten_ops_per_step_total": 7370,
+    "gaps_per_step": 2571,
+    "gap_ms_per_step_floor_per_index_min_over_30_steps": 16.91,
+    "gap_ms_per_step_median_per_index": 22.7,
+    "gap_ms_per_step_mean_of_15_steps_run_b": 25.24,
+    "profiler_overhead_us_per_op": {
+      "light_load": 0.51,
+      "one_thread": 1.02,
+      "heavy_load": 2.27
+    },
+    "gap_floor_corrected_ms": 15.6,
+    "cpu_kernel_ms_implied": 85.36,
+    "gap_share_of_step_pct_range": "15.5-22.5 (floor 15.6 ms to median 22.7 ms) of 100.96 ms",
+    "max_single_gap_ms": {
+      "under_load_8t": 0.2306,
+      "max_per_index_min_30_steps": 0.1397,
+      "pct_of_step": 0.23
+    },
+    "gap_position_attribution_ms_per_step": {
+      "seg.layer": 23.114,
+      "seg.lm_head": 0.257,
+      "seg.prepare_sample": 0.214,
+      "seg.model_forward_outside_layer": 0.19,
+      "seg.prepare_decode": 0.151,
+      "seg.run_outside": 0.122,
+      "seg.sampler": 0.091
+    },
+    "gap_share_inside_decoder_layers_pct": 95.7,
+    "top_gap_boundary_identities_us_mean_count_per_step": {
+      "aten::slice->aten::add (o_proj/down_proj residual add)": [
+        86.5,
+        56
+      ],
+      "aten::mul->aten::expand": [
+        28.4,
+        84
+      ],
+      "aten::bmm->aten::transpose": [
+        13.8,
+        113
+      ],
+      "aten::mul->aten::mul": [
+        5.2,
+        225
+      ],
+      "aten::reshape->aten::slice": [
+        9.2,
+        113
+      ],
+      "aten::slice->aten::split_with_sizes": [
+        31.5,
+        28
+      ],
+      "aten::mean->aten::add": [
+        6.5,
+        113
+      ],
+      "aten::cat->aten::view": [
+        26.3,
+        27
+      ]
+    },
+    "slice_add_total_ms_per_step": 4.85,
+    "run_b_profiled_step_walls_ms": [
+      196.0,
+      183.0,
+      196.2,
+      194.3,
+      192.7,
+      193.9,
+      194.1,
+      195.7,
+      200.1,
+      203.7,
+      203.4,
+      202.4,
+      206.0,
+      207.8,
+      212.7
+    ],
+    "run_b_gaps_ms": [
+      23.67,
+      19.24,
+      22.35,
+      23.18,
+      22.04,
+      22.95,
+      23.72,
+      22.03,
+      24.34,
+      25.72,
+      26.27,
+      25.86,
+      26.66,
+      27.23,
+      26.82
+    ],
+    "run_a_gaps_ms_under_heavy_load": [
+      22.67,
+      25.18,
+      27.1,
+      24.05,
+      28.9,
+      23.15,
+      24.33,
+      32.02,
+      26.12,
+      23.36,
+      33.13,
+      31.63,
+      26.27,
+      22.48,
+      24.79
+    ],
+    "key_invariance": "absolute gap per step stays 19-33 ms while step wall spans 183-2047 ms (8 threads) and 766-1201 ms (1 thread): the gap mass tracks op count, not kernel time or contention",
+    "threads_1_slice_add_median_us": [
+      85,
+      116,
+      96,
+      95,
+      107,
+      96,
+      81,
+      97
+    ],
+    "independent_cross_check": "docs/ANALYSIS_STEP_PROFILE_2026.md: 101.3 ms step - 54.35 (body linear) - 17.20 (LM head) - 13.19 (attention) = 16.56 ms outside op durations, matching the 15.6-16.9 ms floor",
+    "loadavg_during_runs": "22-68 (peer lanes busy); gap and op counts are load-invariant, absolute kernel times are not"
+  },
+  "evidence": [
+    "/data/home/lucasbai/dsh_output/l5-144327/probe_profile.py (profiler probe, gate config, --no-prefix-cache)",
+    "/data/home/lucasbai/dsh_output/l5-144327/profile_b8_b_rep0.json (15 clean decode steps, step 183.0-212.7 ms, chrome trace)",
+    "/data/home/lucasbai/dsh_output/l5-144327/profile_b8_a_rep0.json (heavy-load replicate, step 540.7-2047.5 ms)",
+    "/data/home/lucasbai/dsh_output/l5-144327/profile_b8_t1_rep0.json (threads=1 falsification: same 56 slice->add boundaries, 81-116 us)",
+    "/data/home/lucasbai/dsh_output/l5-144327/analysis_gaps_b.json, analysis_gaps_a.json (per-step busy/gap/max/n_top and boundary inventory)",
+    "/data/home/lucasbai/dsh_output/l5-144327/profile_b8_b_meta.json (profiled vs unprofiled decode walls, calibration)",
+    "mini_vllm/layers/linear.py (_linear returns out[:rows] -> the aten::slice that precedes each residual add)",
+    "mini_vllm/layers/layernorm.py (add_rms_forward: total = x + residual is the aten::add)",
+    "docs/ANALYSIS_STEP_PROFILE_2026.md (v2 attribution, 84.74 ms accounted of 101.3 ms)",
+    "docs/RELEASE_STANDARD.md G2 (fp32, token-identical output)"
+  ],
+  "patch_sketch": "none — no boundary, region or mechanism in the gap mass meets the 8.6 ms (8.5%) bar. The two candidates that would each need to shrink by ~10x are (a) per-op Python/aten dispatch inside Qwen3DecoderLayer (2571 dispatches, ~6.6-9.3 us each) and (b) the 56 post-linear residual-add boundaries at 86 us each; neither has a patch that keeps fp32 token-identical output, and (b) is only 4.8 ms even if free.",
+  "red_first": false,
+  "transcribed": false
+}

@@ -1,0 +1,18 @@
+{
+ "baseline": 986,
+ "command": "python -m pytest tests/ -q -p no:cacheprovider",
+ "failed": 0,
+ "errors": 0,
+ "skipped": 0,
+ "passed": 994,
+ "delta": 0,
+ "result": "994 passed, 1 warning",
+ "summary": "994 passed, 1 warning in 36.10s",
+ "green_after": "green",
+ "new_tests": [
+  "tests/test_prefill_threads.py"
+ ],
+ "red_first": "Without the production change the new file cannot even import (`ImportError: cannot import name 'prefill_threads' from 'mini_vllm.platform'`, 1 collection error) -- verified by stashing mini_vllm/ and re-running. The 5 tests pin: the count is derived as min(cpu_count//2, 16) rather than a literal, the env override wins and is validated, prefill widens while decode does not, a failing forward restores the configured count, and a narrower override is a no-op.",
+ "red_first_detail": "The perf claim was priced independently by the TL before construction in one process on the gate harness (bench_gate.build_engine/case_specs/run_case, ABBA, 12 samples per count): prefill_512 ttft median 1323.6 ms at 8 threads vs 852.4 ms at 16 (ratio 1.5528, cv 2.96%), with the 8-thread cell reproducing the ledger's documented ~1335 ms. The numerical risk of a wider reduction tree was checked before the gate too: check_accuracy.py -> exact 12/12, token_agreement 1.0000.",
+ "note": "994 = 986 (the candidate tree with 5 new tests and 8 stale archive fixtures repaired) with 0 failures; 986 = 981 prerelease baseline + 5 new tests. The 4 fixture files were repaired in the same commit because the release standard requires a green suite and the 8 red on HEAD 55c1b65 were archive-count drift, not product defects (see gate.json errata)."
+}

@@ -1,0 +1,60 @@
+{
+  "run_id": "110008",
+  "cycle": "110008",
+  "branch": "bench-dev-improved-110008-agent1",
+  "base_sha": "2835fec137d8ff5453d9abf54f3396a647bcc824",
+  "dispatched": 8,
+  "returned": 8,
+  "no_proposal_returned": [],
+  "note": "Eight read-only lanes were dispatched in one message and 8/8 returned structured JSON. Five perf lanes closed with new measurement rather than restatement: A priced the whole scheduler/postprocess surface (delete 100% => index 1.00601), B showed decode attention is 3.7% of a b8 step and its padded-tail branch is dead at uniform gate lengths (1.0125 even if free), C bounded the panel dispatch plus reorder copy jointly (1.0166 for the impossible case), D measured the KV first-touch bill at 18.75 us per 224 KiB token (index 1.0020, ceiling 1.003), E confirmed the detokenizer is outside the timed region and worth 1.00049 if it were inside. F replayed decide() over all 71 archived comparisons and found no harness defect. Two defects were filed: G the A33 fail-open (the deferred first entry from 100015) and H the unretried publish push. TL approved G only: it is the round's deferred entry, the arm is the only reader of the board's 1223 cumulative cells, the repair is three branches plus one flipped and three new tests, it cannot move any timed byte, and it leaves the real tree byte-identical. H stays deferred because it rewrites the publish tool this round uses.",
+  "lanes": [
+    {
+      "id": "p-110008-w1",
+      "role": "scheduling/batching",
+      "verdict": "closed",
+      "finding": "The gate's scheduler/block-manager/batch surface is O(seqs) Python over 1-8 sequences and touches zero KV bytes, and the gate disables the only part that could scale (--no-prefix-cache => can_allocate early-returns 0 at block_manager.py:143 and hash_blocks returns immediately at :219). Measured per decode step: schedule 0.011 (b1) / 0.017 (b8) ms, postprocess 0.022 / 0.040 ms; per case b1 0.528 ms of 61.398 ms, b8 0.912 ms of 99.542 ms, prefill 0.187-0.221 ms of a 1326.672 ms TTFT. Deleting 100% of schedule()+postprocess() in all three cases is ((61.398/60.870)*(99.542/98.630)*(1326.672/1326.485))**(1/3) = 1.00601 -- inside the 0.9694-1.0290 null band and short of 1.03. The bar's single-case requirement (+9.2727% = 8.447 ms off b8) is 9.26x the lane's entire 0.912 ms budget. The only algorithm left, BlockManager._handoff_hash's O(num_blocks) scan (block_manager.py:94-98, reached from _deallocate_block :136 and _retract_hash :109), runs once per case over <=8 frees (~2k list iterations, ~0.1 ms = 0.006% of the b8 window) and is not per-step."
+    },
+    {
+      "id": "p-110008-w2",
+      "role": "attention/KV",
+      "verdict": "closed",
+      "finding": "Decode attention at gate lengths is not memory-bound while the dense mirror is live: torch's CPU SDPA math backend at B=8/Hq=16/Hkv=8/D=128/L=1024 costs 1.82 ms per layer with enable_gqa=True vs 3.22 ms pre-expanded and 29.1 ms with repeat_interleave, while a k/v contiguous copy costs 0.0007 ms -- the KV read is <0.1% of the kernel and this is the best available path. b8 decode attention is 0.352 GFLOP of a ~9.6 GFLOP step (3.7%), so making it literally free is index 1.0125. The one token-exact FLOP removal left, bucketing the non-uniform batched decode (:350-356, which attends every row out to max_len and masks the excess), is dead in the gate: decode_b8 golden is 8 prompts x 128 tokens in greedy lockstep, so memo['uniform'] is True and the mask branch never runs. The known -1 hole (attention.py:184-193, :343) is a correctness/bounds bug that adds a mask rather than saving traffic, and needs its own gate window."
+    },
+    {
+      "id": "p-110008-w3",
+      "role": "linear/GEMM",
+      "verdict": "closed",
+      "finding": "The panel dispatch's non-kernel residual is bounded end to end: the linear.py:119 reorder copy materialises 15.8 MB/step at b8 (11.0 MB body + 4.86 MB head) = ~1.27 ms of 101.3 ms (1.25%), and 113 _linear calls at a pessimistic 15 us each is 1.70 ms (1.80%); deleting BOTH -- impossible, the bmm still has to run -- caps at b8 2.9% / b1 2.0% => index <= cbrt(1.0505) = 1.0166, under the bar and under the noise ceiling. The realistic single slice (linear.py:109 panel-plan cache key plus feeding that cache into embed_head.py:72, which currently passes None and rebuilds a 622 MB panel view every step) is 4.75 us/step = index 1.00005-1.000061. The wall is the kernel: b8 body linear runs 43.9 GB/s / 177 GFLOP/s = 0.62x of the 70.3 GB/s read wall, and prefill GEMM is 87-89% of the 768 GFLOP/s fp32 FMA roof."
+    },
+    {
+      "id": "p-110008-w4",
+      "role": "memory/allocation",
+      "verdict": "closed",
+      "finding": "The only allocator cost inside the timed drive() window is minor-fault first-touch of KV pages actually written: 224 KiB/token into the paged pool (torch.empty at model_runner.py:271, written by index_copy_ at attention.py:76-77/100-101) plus a second 224 KiB/token into the dense mirror row on decode cases (model_runner.py:319). Measured: mapping the full 896 MiB pool costs 0.2 ms (lazy mmap) but first-touching it costs 76.8 ms (11.7 GB/s including page zeroing), and a free+realloc of the identical shape re-faults at 76.0 ms because the CPU allocator returns the mapping to the OS -- so the cost is per engine, not amortised. The gate bodies write only 256 (b1), ~1280 (b8) and ~512 (prefill_512) tokens, so the lane is worth 0.08 / 0.24 / 0.27% per case => index 1.0020; even the unreachable ideal (zero in-region faults, all of them moved into untimed construction) caps at 1.003. Useful output: the first-touch budget is ~5x smaller than the 1.017 working assumption, so it cannot be where the missing 9.27% lives."
+    },
+    {
+      "id": "p-110008-w5",
+      "role": "tokenizer/sampling",
+      "verdict": "closed",
+      "finding": "NULL RESULT by construction and by measurement: the gate drives engine.step() directly, so the only caller of IncrementalDetokenizer (llm_engine.py:221-233) is warm() (bench_gate.py:254) and every timed sample in run_case (:143-168) contains zero detokenizer work; step() touches no tokenizer and add_request() with pre-tokenised golden ids skips encode entirely, leaving a min/max scan over <=512 ints. Counterfactually the real class costs 15.23 us/token here (two HF-fast decodes of a 5-6 id window at 5.08 and 5.84 us plus the prefix/emit compares), i.e. 0.0243% of a b1 step and 0.120% of a b8 step if it were on the path => index 1.00049 -- and 0.000000% as measured, which matches the earlier harness ceiling (0.0014%, index 1.0000005) and prefill host path (0.12%, 1.0004). The refactor would carry stop-string/partial-character risk for <=0.05% of a metric the gate does not sample."
+    },
+    {
+      "id": "p-110008-w6",
+      "role": "benchmark methodology",
+      "verdict": "no-bug",
+      "finding": "Replayed run_gate.decide() over all 71 archived comparison.json: ordering is symmetric and correctly cancelled (fixed CASES, discarded burn-in after both engines restart, pass_windows(4)=2+2 opposite-start passes, per-round ABBA/BAAB, and the per-round slice raw[side][case][-2*args.reps:] is exactly that round's samples), the timing boundaries are shared code, and every stored rounds_not_consistent / CV reason is reproducible from the stored per-round perf_index. One genuine boundary row: 210135 has pooled perf_index 1.03113 (>= the 1.03 bar) but per-round median 0.99985 (<= 1.0) and fails only on rounds_not_consistent -- the known two-estimator split, i.e. the closed pooled-median door, not a harness bug. Refuted the attractive hypothesis that the CV guard is inflated by the deliberately-cancelled between-pass restart: split-half within-pass CV >= pooled CV in most breach cases (111224 10.34% vs 8.95%, 014232 9.34% vs 8.10%), so the breaches are genuine box noise. Residual uncertainty is a rubric question, not a defect: decode-case ttft_cv can fail a gate although ttft feeds no decode ratio (34 decode ttft_cv breaches vs 21 throughput breaches; 7/71 gates died on CV alone at 1.0316-1.1006, 3 of them decisively on decode ttft_cv) -- that needs its own proposal and a fresh A/A."
+    },
+    {
+      "id": "p-110008-w7",
+      "role": "correctness/tests",
+      "verdict": "defect-approved",
+      "finding": "A33 check_dashboard_chain (scripts/check_evidence.py:3855) declared A33-dashboard-chain-unreadable and emitted it nowhere: its three read-failure branches -- json OSError/ValueError, 'cycles' not a non-empty list, and a per-row non-object -- only bumped chain_counts[4]. This arm is the only reader of the board's 1223 per-row cumulative cells, so a truncated dashboard.json printed the same '0 board(s) considered, 0 row(s), 0 value(s) ... 1 unreadable' line as a tree that never published, with zero findings and RESULT: PASS. Landed this round: all three branches emit the declared code at ERROR (the per-row case emits one bounded summary finding with positions capped at 5) and the docstring states the rule -- unreadable is an ERROR, not a skip. Red-first 3 failed / 6 passed on base 2835fec1, 9 passed on the patched tree; the real tree is byte-identical (1223 rows, 3670 values re-derived, 0 unreadable, ERRORS 0, WARNINGS 521, PASS)."
+    },
+    {
+      "id": "p-110008-w8",
+      "role": "release engineering",
+      "verdict": "defect-deferred",
+      "finding": "The publish push is not retried. `changed` is captured at scripts/prelease_publish.py:1781, the published stamp is written at :1652-1662, and `git push origin prerelease` lives only inside the else of `if not changed:` at :1836-1845, so a run whose commit landed and whose push failed raises SystemExit from run() (:127-131) and leaves a clean tree plus a local commit; the retry computes changed == '', prints 'nothing to commit', never pushes, and exits 0. Reproduced with /tmp/repro_push.py driving the real main() against a stubbed git layer: run 1 SystemExit with [add, commit, push]; run 2 rc=0 with []. The proposed fix is one predicate -- push when `git rev-list --count origin/prerelease..HEAD` != '0' (not `in ('', '0')`, so an unanswerable rev-list still pushes) -- which survives a failed push, is a no-op when up to date, and leaves the --commit scoping and the pre-write branch refusal untouched. Deferred: it changes operator-visible exit codes for no-op re-runs, needs its own test file, and would rewrite the very tool this round's publish runs."
+    }
+  ]
+}

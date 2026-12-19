@@ -1,0 +1,40 @@
+{
+ "approved_proposal": "",
+ "b8_basis": "not re-measured. 78.76 is v011's decode_b8 candidate (row 033005); this cycle changed no file outside its own gate directory and ledger row, so no engine, gate or golden file moved.",
+ "b8_tok_s": 78.76,
+ "base_sha": "cf410e6",
+ "branch": "bench-dev-improved-075002-r2-agent1",
+ "changed_files": [
+  "benchmarks/results/gates/075002-r2/proposals_decision.json",
+  "benchmarks/results/gates/075002-r2/pytest.json",
+  "benchmarks/results/gates/075002-r2/no_gate.json",
+  "benchmarks/ledger/075002-r2.json",
+  ".orchestrator/proposals/075002-r2/"
+ ],
+ "cycle": "075002-r2",
+ "decision": "rejected",
+ "failure_reasons": [],
+ "kind": "no_gate",
+ "main_touched": false,
+ "note": "Timeout round: no code changed and no gate ran. The measured probes and their refusals are recorded in one_variable. Nothing measured: no engine, gate, threshold or golden case changed.",
+ "one_variable": "no construction inside the T+6 window. Three candidate variables were measured and refused: (1) each of the 59 gate dirs whose no_gate.json/gate.json copies an accuracy summary beside an accuracy.json -- 278 claims would compare, but git_commit is recorded both abbreviated and full and one dir (210328) genuinely names a different commit, so the arm would accuse an abbreviation convention; (2) gate.json against the comparison.json of the same cycle -- 30 dirs, but kind (gate vs gate_comparison), schema_version and a rounded perf_index differ by design, leaving only passed/failure_reasons/run_id; (3) the runbook's documented commands -- already owned by A100/A101/A107, and versions/index.json, the version manifest and PERF_TREND.md by A87/A13/A23.",
+ "passed": false,
+ "perf_index": 1.0,
+ "proposals": {
+  "approved": "",
+  "filed": [],
+  "record": "benchmarks/results/gates/075002-r2/proposals_decision.json"
+ },
+ "reason": "no construction inside the T+6 window. Three candidate variables were measured and refused: (1) each of the 59 gate dirs whose no_gate.json/gate.json copies an accuracy summary beside an accuracy.json -- 278 claims would compare, but git_commit is recorded both abbreviated and full and one dir (210328) genuinely names a different commit, so the arm would accuse an abbreviation convention; (2) gate.json against the comparison.json of the same cycle -- 30 dirs, but kind (gate vs gate_comparison), schema_version and a rounded perf_index differ by design, leaving only passed/failure_reasons/run_id; (3) the runbook's documented commands -- already owned by A100/A101/A107, and versions/index.json, the version manifest and PERF_TREND.md by A87/A13/A23.",
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/075002-r2/pytest.json",
+  "baseline": 2612,
+  "delta": 0,
+  "failed": 0,
+  "note": "no test added this cycle; the suite is the one 074001 left green.",
+  "passed": 2612,
+  "raw": "2612 passed, 1 warning"
+ },
+ "timed_path_proof": "The cycle changed nothing outside benchmarks/results/gates/075002-r2/ and benchmarks/ledger/075002-r2.json; no file under mini_vllm/, benchmarks/golden/, benchmarks/bench_gate.py or scripts/run_gate.py was touched and run_gate was never started.",
+ "timed_path_untouched": true
+}

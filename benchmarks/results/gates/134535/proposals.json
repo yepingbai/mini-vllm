@@ -1,0 +1,66 @@
+[
+  {
+    "agent": "agent1",
+    "claim": "Config.__post_init__ 校验矩阵的九条记录（只读探针：只构造 Config、读 hf_config、不落盘、不起引擎、不分配 KV cache、不碰 CUDA）：（1）校验顺序=源码顺序：model 目录门最先、dtype 最末；model+非法块大小报 model，块大小+tp=9 报块大小，tp=9+util=0 报 tp，util=0+max_model_len=0 报 util，blocks=-2+dtype=int8 报 blocks；model='.' 过了目录门，死在 AutoConfig（Unrecognized model in ..）；（2）tp 只做 1<=tp<=8 比较：tp=1.0 与 tp=True 都通过并存成原类型；与模型 28 层不整除的 3/5/6/7/8 也通过；（3）gpu_memory_utilization 不查类型：True 通过（存成 true）、'0.5' 抛 TypeError 而非 ValueError，0/-0.1/nan/1.5 由同一条比较挡下；（4）max_num_batched_tokens 被静默抬到 kvcache_block_size：0/8/255/-100 全变 256，8.5 变 256 且 float→int，'abc'/None 抛裸 TypeError；块大小 32 时下界跟着变 32；（5）max_model_len 两处静默改写：100000 钳到 40960 无警告、4096.9 截断 4096、'4096' 被 int() 收下、True 变成 min(1,40960)=1 并通过 >=1 检查（1 token 窗口的合法配置）；0/-5 报错；（6）num_kvcache_blocks 的 0 通道：Config 注释说 0=按 max_model_len 精确开池，model_runner.py:232 却是 <=0 全走自动定容（worst_case=ceil(max_model_len/bs)*max_num_seqs 再按 RAM 截断），注释与实现不一致，而 min_blocks 守卫（0 < blocks < min_blocks）正是靠那条注释豁免 0；（7）dtype 两条通道宽容度不同：字符串只认 5 个别名且大小写敏感（FLOAT16 被拒、'float64' 被拒），torch.dtype 通道放行 torch.float64（_RUNTIME_DTYPES 里有，与门禁 cpu/float32 契约不同），checkpoint 声明 not-a-dtype 抛 AttributeError 而非 ValueError，无元数据兜底 float32；（8）零校验字段：eos=-5/10**12/'eos'/None、seed=-1/2**70/'seed'、enable_prefix_caching='no'（真值→缓存照开）、enforce_eager=1、device='cuda'（无 GPU 主机也通过，resolve_device 显式值原样透传）、served_model_name=''/123 全部通过；eos 还会被 llm_engine.py:44 的 tokenizer.eos_token_id 覆盖；（9）token_id_upper_bound：151936→151669（tokenizer 收窄），零长/不可 len() 退回表宽，len=100 的 tokenizer 收到 100。纯文档记录，无 perf 变量，不跑门禁，不改代码。",
+    "measured": true,
+    "variable": "Config.__post_init__ 的字段校验/静默改写矩阵（文档记录，无 perf 变量）",
+    "verdict": "approved",
+    "id": "config-validation-ledger"
+  },
+  {
+    "agent": "w2",
+    "claim": "在 waiting 队列头部插入新序列可把 ITL 抖动压到 1.2x 以内",
+    "measured": false,
+    "variable": "调度顺序",
+    "verdict": "refuted",
+    "id": "prefill-insertion-itl-b1"
+  },
+  {
+    "agent": "w3",
+    "claim": "线性注意力把 decode 带宽压到 0.8x 即可换来 1.1x 吞吐",
+    "measured": false,
+    "variable": "注意力实现",
+    "verdict": "refuted",
+    "id": "linear-bandwidth-ceiling-b3"
+  },
+  {
+    "agent": "w4",
+    "claim": "块分配器按水位 trim 能把 RSS 峰值降 15%",
+    "measured": false,
+    "variable": "内存回收时机",
+    "verdict": "refuted",
+    "id": "allocator-trim-rss-channel-b4"
+  },
+  {
+    "agent": "w5",
+    "claim": "top_k/top_p 合批向量化能省 0.3ms/step",
+    "measured": false,
+    "variable": "采样实现",
+    "verdict": "refuted",
+    "id": "sampler-topktopp-temb1-nucleus-b5"
+  },
+  {
+    "agent": "w6",
+    "claim": "token 估计器换向能减少 50% 重算",
+    "measured": false,
+    "variable": "长度估计",
+    "verdict": "refuted",
+    "id": "estimator-flip-census-b6"
+  },
+  {
+    "agent": "k7",
+    "claim": "同一进程两个引擎共享 _CONTEXT 单例导致配置串味",
+    "measured": false,
+    "variable": "全局状态",
+    "verdict": "refuted",
+    "id": "context-singleton-cross-engine-k7"
+  },
+  {
+    "agent": "k8",
+    "claim": "发布版本快照应随 dashboard 自动递增",
+    "measured": false,
+    "variable": "版本归档",
+    "verdict": "refuted",
+    "id": "release-version-snapshot-k8"
+  }
+]

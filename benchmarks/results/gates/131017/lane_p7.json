@@ -1,0 +1,34 @@
+{
+ "id": "131017-c7",
+ "lane": 7,
+ "verdict": "PROPOSED",
+ "hypothesis": "A119 的声明正则只要字面后缀 `个测试`（check_evidence.py:29592，HEAD 上已含 A317 补丁后行号从 29559 移到 29592），所以 README.md:284 用同一句话写出的另外两个数字——`520 个 `test_*.py`` 与 `5,318 个用例`——结构上不被任何 arm 看管。盲区在后缀，不在漏读行：:252 的 `5318 个测试` 被精确读取且今天恰好相等，于是页面可以静默漂移而 arm 保持绿色。这三个数字是同一个套件的同一件事，而 arm 已经跑过一次 `pytest --collect-only -q`（_a119_collected 缓存），该输出每行是一个 `path::name`，文件数就藏在里面，所以加宽断言不需要第二次 collect。",
+ "single_variable": "唯一变量：A119 的声明覆盖范围从 `个测试` 一个后缀扩到 `个测试` / `个 test_*.py` / `个用例` 三个后缀，并按短语分派到两套 ground truth（用例数 vs 模块数），两套 ground truth 复用同一次已有 collect 的结果。不改判据语义（仍是精确相等）、不改闸门、不触碰 A317。",
+ "files": [
+  "scripts/check_evidence.py",
+  "tests/test_check_evidence_readme_test_count.py"
+ ],
+ "expected_effect": "今天在真实归档上零判决变动：README.md:252 的 5318 与 :284 的 520/5,318 三条声明全部精确命中（实测 counts [3,3,0]，0 findings），只是被读取的声明从 1 条变成 3 条。将来任一数字漂移都会在 docs 面产生一条 WARN，而不是静默通过。",
+ "risk": "低。三个后缀在同一句里，模块数正则 `(\\d[\\d,]*)\\s*个\\s*`?test_\\*?\\.py`?` 不会误吃用例数；真实树上实测 3 条声明全等。唯一行为面变化是 _a119_collected 的缓存值从 int 变成 (tests, modules) 元组——该符号只有 A119 自己用（grep 确认：定义处 + :29644 一处调用 + 测试内 monkeypatch），为兼容旧值保留了 isinstance(tuple) 归一（旧 int 缓存读成 (n, None)）。不跑全量 collect：文件数从 _a119_collected_count 已经取回的那份 stdout 里数，新增开销是一次 splitlines 集合推导。与 A317（changed_files 覆盖）无交集：tests/test_check_evidence_changed_files_coverage.py 18 passed 未受影响。",
+ "test_plan": "在 tests/test_check_evidence_readme_test_count.py 追加 2 条（改一个文件，不新增文件）：test_the_module_and_case_counts_are_guarded_too（999 个 test_*.py、9,999 个用例 ⇒ 2 WARNs，counts [2,0,2]）与 test_a_drifted_module_count_alone_is_flagged（只有模块数漂到 999、用例数仍 5,318 ⇒ 1 WARN，counts [2,1,1]）。两条都通过 ce._a119_collected[str(repo)]=(5318, 520) 注入 ground truth，不触发真实 collect。既有 9 条用例的 monkeypatch（int 缓存）在归一后语义不变。",
+ "ceiling_estimate": "n/a: 非性能轮——scripts/check_evidence.py 不被 benchmarks/bench_gate.py、scripts/run_gate.py 或 mini_vllm/ 下任何模块导入，计时段为空集；新增开销是一次内存内集合推导。",
+ "measurements": {
+  "collect_only_ground_truth": "python -m pytest -q --collect-only -p no:cacheprovider（只读，2.34s，exit 0）：`5318 tests collected in 2.34s`；`^tests/[^:]+.py(?=::)` 去重 = 520 个文件 —— 正是 README.md:284 的两个数字，所以今天的两处副本是对的，缺的是看管。",
+  "head_readme_lines": "README.md:252 `5318 个测试`（A119 精确相等对象，无千分位）；README.md:284 `520 个 `test_*.py`、5,318 个用例`（无看管副本，与 runbook §7.488 的记载一致）。",
+  "head_arm_on_real_tree": "check_readme_test_count 对真实 benchmarks/ledger：0 findings，counts [1,1,0]（只有 :252 一条被读）。",
+  "patched_arm_on_real_tree": "同一调用：0 findings，counts [3,3,0] —— 三条声明全读且全等，零误报、零判决变动。",
+  "patch_size": "3 处 hunk，diff +35/−19（净 +16 行；19 行删除是既有 f-string 为了插入 {noun}/{actual} 而重排，不是删逻辑）。"
+ },
+ "evidence": {
+  "mutation_before_findings": 0,
+  "mutation_after_findings": 2,
+  "mutation_setup": "cp HEAD:scripts/check_evidence.py 与 README.md 到 /tmp/red-131017；README 副本经 sed 把 :284 改成 `999 个 `test_*.py`、9,999 个用例`（其余字节不变），放在指向真实树的 symlink farm 里（benchmarks/ledger、tests/、mini_vllm/ 等全部软链），因此 collect 仍在真实套件上进行、ground truth 仍是 520/5318。",
+  "head_on_mutated_readme": "{\"findings\": 0, \"counts\": [1, 1, 0], \"msgs\": []} —— 999 与 9999 两条声明完全没有被读，上一轮 lane 7 的 0 findings 复现。",
+  "patched_on_mutated_readme": "{\"findings\": 2, \"counts\": [3, 1, 2], \"msgs\": [\"README.md advertises 999 个 test_*.py, but the suite holds 520; the page claims tests the tree does not hold\", \"README.md advertises 9999 个用例, but the suite holds 5318; the page claims tests the tree does not hold\"]}",
+  "red_first_counts": "追加 2 条用例后的同一个文件：对 HEAD 脚本 `2 failed, 9 passed in 1.25s`（两条都停在 assert，实测 counts [0,0,0] 即声明根本没被读出）；对打补丁脚本 `11 passed in 1.31s`。",
+  "no_conflict_with_a317": "tests/test_check_evidence_changed_files_coverage.py `18 passed in 0.52s`（§7.488 的 A317 谓词用例全绿），本次改动不触碰 check_gate_changed_files_coverage / _gate_changed_files_claims。"
+ },
+ "patch_sketch": "scripts/check_evidence.py 三处（净 +16 行）：(1) 在 A119_CLAIM 旁加 A119_MODULE_CLAIM = re.compile(r'(\\d[\\d,]*)\\s*个\\s*`?test_\\*?\\.py`?') 与 A119_CASE_CLAIM = re.compile(r'(\\d[\\d,]*)\\s*个用例')；(2) _a119_collected_count → _a119_collected_stats，返回 (tests, modules)，modules 从同一次 collect 的 stdout 里用 {ln.split('::',1)[0] for ln in done.stdout.splitlines() if '::' in ln and ln.split('::',1)[0].endswith('.py')} 数出，缓存值变元组并保留 isinstance(tuple) 归一以兼容旧的 int 缓存；(3) arm 体把 claims 拼成 [(raw, noun)] 三元组并集、actual = modules if noun == '个 test_*.py' else collected，消息里的 `个测试` 换成 {noun}、`collects {collected}` 换成 `holds {actual}`，其余判据（精确相等、understated / claims tests the tree does not hold / will not collect 三段文案与计数 tcount_counts 语义）一字不动。",
+ "red_first": "tests/test_check_evidence_readme_test_count.py 追加（≤2 条，参考同文件既有 _repo/_scan 写法，注入 ce._a119_collected[str(repo)] = (5318, 520)）：SPLIT = '`tests/` 下共 {n} 个 `test_*.py`、{m} 个用例；`pytest -q` 整套视主机负载。\\n'；_repo_split(tmp_path, modules=520, cases=5318) 建 benchmarks/ledger 与 README；test_the_module_and_case_counts_are_guarded_too 断言 _scan(_repo_split(modules=999, cases=9999)) 得 len(rep)==2 且 counts==[2,0,2]；test_a_drifted_module_count_alone_is_flagged 断言 _scan(_repo_split(modules=999, cases=5318)) 得 len(rep)==1、rep[0]['msg'] 含 '个 test_*.py'、counts==[2,1,1]。两条在 HEAD 上都红（声明未被读，counts [0,0,0]），补丁后全绿。",
+ "transcribed": false
+}

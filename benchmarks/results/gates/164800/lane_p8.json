@@ -1,0 +1,154 @@
+{
+ "id": "164800-l8",
+ "lane": "record-audit",
+ "kind": "no_admissible",
+ "hypothesis": "The 153501 record and runbook 7.514 are internally consistent and satisfy every invariant a new record-only row must meet, with exactly one drifted figure (the ledger/registry row count, 1344 -> 1345 because the row itself landed) and one internally mixed bar denominator (the two-case half-bar 4.595013 ms is census-scaled on 105.95 ms, not anchor-scaled on 101.568782 ms as 7.514 asserts).",
+ "single_variable": null,
+ "files": [],
+ "expected_effect": {
+  "engine_runs": 0,
+  "repo_edits": 0,
+  "git_state_changes": 0,
+  "ledger_rows_added": 0,
+  "error_delta": 0,
+  "warn_delta": 0,
+  "invariants_confirmed": [
+   "gate_registry 1345 == 1345, 23 void green squares, up to date, 0 drift",
+   "check_evidence PASS 0 ERROR / 611 WARN, 0 findings on 153501",
+   "A18 clean on 153501",
+   "15/15 changed_files exist",
+   "ledger perf_index 1.0 / rounds 0 / tl_signoff REJECTED / approved null"
+  ]
+ },
+ "risk": "None to the repo: strictly read-only (no edits, no run_gate.py, no pytest, no worktree add; scratch only under /tmp/r164800/l8). The residual risk is epistemic: the 608/610 intermediate WARN counts quoted in 7.514 were not re-derived (that needs a historical tree plus a real .git for A317), so only the HEAD value 611 is independently confirmed.",
+ "test_plan": "Ran python scripts/gate_registry.py --check and python scripts/check_evidence.py at HEAD c0f08247, counted findings by severity and grepped the full check_evidence output for 153501/151224/123951/A317/A50; re-parsed benchmarks/ledger/153501.json, benchmarks/results/gates/153501/no_gate.json and proposals_decision.json and re-ran A18's exact comparisons by hand; resolved every changed_files path with os.path.exists; recomputed 28*161*8*128*4*2, 8000/78.7643590802359 and the bar -> step conversions for 1.0927/1.0453 on both 101.568782 and 105.95; ran git merge-base --is-ancestor for the three SHAs and rev-parse --verify for the two parked branches.",
+ "measurements": {
+  "gate_registry": {
+   "output": "gate_registry: 1345 entries, 23 void green squares, up to date",
+   "entries": 1345,
+   "ledger_json_files": 1345,
+   "matches_row_count": true,
+   "void_green_squares": 23,
+   "drift": 0,
+   "registry_at_17709968": 1344,
+   "registry_at_head": 1345
+  },
+  "check_evidence": {
+   "result": "PASS",
+   "errors": 0,
+   "warns": 611,
+   "findings_mentioning_153501": 0,
+   "findings_mentioning_151224": 1,
+   "finding_151224": "WARN A317-changed-files-coverage gates/151224/no_gate.json: 1 path(s) in 5067674c..76ceb422 absent -- benchmarks/results/gates/151224/no_gate.json (its own no_gate.json)",
+   "a317_total": 37,
+   "a317_distinct_gate_ids": 120,
+   "a50_123951": "present: gates/123951/no_gate.json:125 lists tests/test_check_evidence_accuracy_certificate_identity.py, absent from tree",
+   "a317_avoided_for_153501": true
+  },
+  "a18_153501": {
+   "run_id": "153501",
+   "base_sha_matches_artifact": true,
+   "branch_matches_artifact": true,
+   "filed": [
+    "153501-l7"
+   ],
+   "lane_count": 1,
+   "lane_count_equals_len_filed": true,
+   "approved": null,
+   "record_pointer_exists": true,
+   "a18_errors": 0
+  },
+  "ledger_row_153501": {
+   "perf_index": 1.0,
+   "rounds": 0,
+   "tl_signoff": "REJECTED",
+   "tl_approval": "",
+   "tl_approved": null,
+   "approved_proposal": null,
+   "decision": "rejected",
+   "main_touched": false,
+   "internally_consistent": true
+  },
+  "no_gate_153501": {
+   "changed_files": 15,
+   "paths_missing": 0,
+   "proposals": {
+    "submitted": 1,
+    "admitted": 1,
+    "filed": [
+     "153501-l7"
+    ],
+    "approved": null
+   },
+   "b8_tok_s": 78.7643590802359,
+   "timed_path_untouched": true,
+   "test_suite": {
+    "passed": 466,
+    "failed": 0,
+    "errors": 0,
+    "skipped": 0,
+    "modules": 49
+   }
+  },
+  "seven_514_corrections": {
+   "1_row_count": {
+    "claim": 1344,
+    "head": 1345,
+    "verdict": "true at measurement (registry at 17709968 = 1344), stale at HEAD by exactly +1 = its own row"
+   },
+   "2_warn_count": {
+    "claim": 611,
+    "head": 611,
+    "verdict": "exact match; the pre-history 608/610 were not re-derived"
+   },
+   "3_a317_on_151224": {
+    "claim": "exactly one finding, because 151224 omitted its own no_gate.json",
+    "verdict": "confirmed"
+   },
+   "4_attention_bytes": {
+    "claim": 36929536,
+    "recomputed": 36929536,
+    "verdict": "exact (28*161*8*128*4*2)"
+   },
+   "5_frozen_b8_denominator": {
+    "claim_b8_ms": 101.568782,
+    "recomputed_from_tok_s": 101.56878178682996,
+    "bar_1.0927_step_on_frozen": 8.618958,
+    "implied_bar_from_8.618958": 1.0927269964,
+    "verdict": "both steps are consistent with the unrounded bar 1.092727, not the rounded 1.0927"
+   },
+   "extra_flag_two_case_half_bar": {
+    "claim": "4.595013 ms, 'scaled on the 101.568782 anchor'",
+    "implied_bar_on_105.95": 1.0453358353,
+    "implied_bar_on_101.568782": 1.0473840818,
+    "sqrt_of_1.092727": 1.0453358312,
+    "anchor_scaled_per_case": 4.4050008,
+    "verdict": "4.595013 is sqrt(bar)-scaled on the 105.95 census, NOT on the frozen anchor, where the same proportion is 4.405001 ms (0.190 ms / 4.3% lower). 7.514's parenthetical is wrong."
+   }
+  },
+  "reachability": {
+   "324e09d6": "ANCESTOR of origin/prerelease",
+   "81493983": "NOT ancestor",
+   "88722ee5": "NOT ancestor",
+   "origin_prerelease_tip": "c0f08247",
+   "parked_branches_present": true
+  }
+ },
+ "bound": "Read-only audit inside the lane budget: two script runs (gate_registry --check, check_evidence), file parsing and arithmetic in-process, three merge-base and two rev-parse calls. No engine, no gate, no pytest, no git writes; scratch under /tmp/r164800/l8/. Only the HEAD WARN total was re-derived; the historical 608/610 counts are taken as unverified.",
+ "verdict": "NO_ADMISSIBLE",
+ "note": "The record holds: ledger and registry agree at 1345 rows with 23 void green squares and zero drift, check_evidence is PASS with 0 ERROR / 611 WARN and not one finding points at 153501, A18's seven comparisons all match between proposals_decision.json and no_gate.json, all 15 declared paths exist, and the row reads perf_index 1.0 / rounds 0 / tl_signoff REJECTED / approved null exactly as a refused-filing record should. The 151224 A317 WARN was avoided for two independent reasons: 153501 lists its own no_gate.json, and its 9 remaining undeclared publisher paths are all is_projection() == True, which A317's skip set exempts. Of the five provenance corrections in 7.514, four are exact at HEAD (611 WARN, the single A317 on 151224, 28*161*8*128*4*2 = 36,929,536 B, and 101.568782 = 8000/78.7643590802359); the row count is 1345 now, not 1344, because the row 7.514 documents is itself the +1. One figure is genuinely wrong rather than merely stale: 7.514's two-case half-bar 4.595013 ms is sqrt(1.092727)-scaled on the 105.95 ms census, not on the frozen 101.568782 ms anchor, where it would be 4.405001 ms - this record uses 4.405001 for the anchor-scaled half-bar and flags the earlier text.",
+ "evidence": [
+  "python scripts/gate_registry.py --check -> 'gate_registry: 1345 entries, 23 void green squares, up to date'",
+  "ls benchmarks/ledger/*.json | wc -l -> 1345; json.load(benchmarks/results/gate_registry.json)['entries'] -> 1345; git show 17709968:benchmarks/results/gate_registry.json -> 1344",
+  "python scripts/check_evidence.py -> 'RESULT: PASS', grep -c ' ERROR ' -> 0, grep -c ' WARN ' -> 611, grep -c 153501 -> 0",
+  "grep 151224 -> one line (A317 on its own no_gate.json); grep 123951 -> the expected A50 changed-file-missing, left unsilenced",
+  "proposals_decision.json: run_id=153501 cycle=153501 base_sha=1770996810a4ca1dbd343a8884f1bca69d0e7ade branch=bench-dev-improved-153501-agent1 lane_count=1 filed=['153501-l7'] approved=None; no_gate.json base_sha and branch identical; proposals.record exists",
+  "28*161*8*128*4*2 = 36929536; 8000/78.7643590802359 = 101.56878178682996; bar implied by 8.618958 = 1.0927269964",
+  "4.595013 implies bar 1.0453358353 on 105.95 (== sqrt(1.092727) 1.0453358312) but 1.0473840818 on 101.568782; anchor-scaled half-bar = 4.4050008 ms",
+  "git merge-base --is-ancestor 324e09d6 origin/prerelease -> ANCESTOR; 81493983 -> NOT; 88722ee5 -> NOT; git rev-parse --short bench-dev-improved-123951-agent1 -> 81493983, bench-dev-improved-101334-agent1 -> 88722ee5"
+ ],
+ "schema_version": 1,
+ "cycle": "164800",
+ "agent": "agent1",
+ "read_only": true
+}

@@ -1,0 +1,10 @@
+{
+  "schema_version": 1,
+  "run_id": "130009",
+  "collected": 296,
+  "passed": true,
+  "summary": "296 passed, 1 warning in 5.65s  (OMP_NUM_THREADS=8 MKL_NUM_THREADS=8 python -m pytest -q)",
+  "baseline_suite": "289 passed in 5.74 s before this round's new file",
+  "new_file": "tests/test_top_p_token_order.py -> 7 passed in 0.06 s (marker top-p-token-index-order-pin-130)",
+  "mutation_check": "in the real repo: _apply_top_p `out.scatter_(1, indices, sorted_logits); return out` -> `return sorted_logits` gives 6 failed, 1 passed; sampler.py restored with git checkout, git status clean apart from the approved files"
+}

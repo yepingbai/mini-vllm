@@ -1,0 +1,27 @@
+{
+ "approved": {
+  "cycle": "004002-r2",
+  "id": "gate-json-prose-era",
+  "note": "只读清点早期 gate.json 的键面与散文层，写成一个 runbook 小节，不动任何评测口径"
+ },
+ "filed": [
+  "gate-json-prose-era",
+  "gate-json-prose-era-w2",
+  "gate-json-prose-era-w3",
+  "gate-json-prose-era-w4",
+  "gate-json-prose-era-w5",
+  "gate-json-prose-era-w6",
+  "gate-json-prose-era-w7",
+  "gate-json-prose-era-w8"
+ ],
+ "record": "benchmarks/results/gates/004002-r2/proposals.json",
+ "refuted": [
+  "gate-json-prose-era-w2",
+  "gate-json-prose-era-w3",
+  "gate-json-prose-era-w4",
+  "gate-json-prose-era-w5",
+  "gate-json-prose-era-w6",
+  "gate-json-prose-era-w7",
+  "gate-json-prose-era-w8"
+ ]
+}

@@ -1,0 +1,31 @@
+{
+ "schema_version": 1,
+ "id": "042831-l2",
+ "lane": "numa-socket-placement",
+ "agent": "specialist-l2",
+ "read_only": true,
+ "verdict": "NO_ADMISSIBLE",
+ "filed": false,
+ "approved": false,
+ "single_variable": null,
+ "title": "NUMA placement is structurally absent: one socket, one node, distance 10 to itself",
+ "hypothesis": "The weight region sits on a node that is not the one issuing the loads, so every step pays remote-DRAM latency that re-placement could remove.",
+ "measurements": {
+  "socket": "1",
+  "numa_nodes": 1,
+  "node_cpus": "0-31",
+  "node_distances": "0 -> 10 (only entry)",
+  "cpus_allowed_list": "0-31",
+  "smt": "2-way (0-1, 2-3, ...) so 8 threads on 0-7 are 8 distinct physical cores",
+  "mem_total_MB": 63781,
+  "placement_microbench": "not measured: the purpose-built probe segfaulted on every configuration and was cut off by the round deadline; buffers freed, no processes left",
+  "recoverable_share": "0% by construction (interleave == local mapping on a single node)",
+  "lane_own_bar_arithmetic": "276.6 GB/s needed for 8.62 ms - REJECTED as an arithmetic error (it prices the whole weight read against the bar window instead of pricing the deletion)"
+ },
+ "why": "The topology question has no lever on this machine: numactl reports one node with a single distance entry, lscpu reports one socket, all 32 CPUs are in node 0 and the cgroup allows all of them, so no load can be remote and --interleave=all degenerates to local allocation. The lane's secondary bound (276.6 GB/s) is not adopted: it divides the entire 2,384,199,680 B weight read by the 8.62 ms deletion window, which measures a different quantity than the bar, which asks for 8.62 ms to be *deleted* from a 96-101 ms step. What survives is the structural fact: there is no second node to place onto, so this lane can never be a lever here, and adding mbind/numactl wiring would be a no-op whose A/B arms are literally the same mapping.",
+ "files": [],
+ "expected_effect": "none: no admissible change",
+ "risk": "none (read-only lane)",
+ "test_plan": "reopen only if a future host asserts more than one NUMA node",
+ "edits": 0
+}

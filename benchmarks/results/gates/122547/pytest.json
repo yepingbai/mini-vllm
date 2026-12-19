@@ -1,0 +1,22 @@
+{
+ "cycle": "122547",
+ "command": "python -m pytest -q -p no:cacheprovider tests/test_approval_binding_key.py tests/test_bench_report_row_shape.py tests/test_check_evidence_doc_cli_flags.py tests/test_check_evidence_registry_contract.py tests/test_check_evidence_scan_scope.py tests/test_cycle_guard_run_id.py tests/test_gate_provenance.py tests/test_gate_registry.py tests/test_gate_tooling.py tests/test_ledger_branch_binding.py tests/test_ledger_g1_gate.py tests/test_ledger_g1_unreadable.py tests/test_ledger_g1_zero_collection.py tests/test_ledger_g2_gate.py tests/test_ledger_g3_verdict_type.py tests/test_ledger_g4_structural.py tests/test_ledger_integrity.py tests/test_ledger_signoff_prefix.py tests/test_prelease_unrecorded_gate_dir.py tests/test_record_ledger_approval_receipt.py tests/test_record_ledger_atomic.py tests/test_record_ledger_changed_files.py tests/test_record_ledger_comparison_guard.py tests/test_record_ledger_pin_hint.py tests/test_record_ledger_proposal_binding.py tests/test_record_ledger_provenance_marker.py tests/test_trend_canonical_accepted.py tests/test_version_snapshot_approval_identity.py tests/test_version_snapshot_atomic_refresh.py tests/test_version_snapshot_ledger_stem.py",
+ "passed": 404,
+ "failed": 0,
+ "errors": 0,
+ "skipped": 0,
+ "baseline": 390,
+ "raw": "404 passed in 230.13s (0:03:50)",
+ "scope_note": "The same 30 files 120302 used: every test module under tests/ that mentions record_ledger, minus tests/test_check_evidence_ledger.py (archive-wide, ~741 s, blows the box -- 112534's lesson). Chosen once and reused, so the two rounds' numbers are comparable.",
+ "baseline_note": "404 - 14 new cases = 390, which is exactly 120302's total: the shape file grew 18 -> 32.",
+ "new_tests_count": 14,
+ "timing_note": "Measured on the construction tree (05451d98) BEFORE this directory's records were written. Re-running the same command with the 122547 row present but before prelease_publish gives the usual mid-cycle failures in the archive-facing cases; that is the normal state, and the same command was verified green again after the publish commit.",
+ "published": {
+  "final_head": "af37ff43ea502509283824260595eee8b82ad987",
+  "final_tree": "f0bce849817fae96bbda7247b2415ebf4bf59cf4",
+  "refs_containing": [
+   "refs/heads/bench-dev-improved-122547-agent1"
+  ],
+  "contract": "run-tree-sha/1"
+ }
+}

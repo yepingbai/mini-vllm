@@ -1,0 +1,27 @@
+{
+ "approved": {
+  "cycle": "015001-r2",
+  "id": "ledger-integrity-boundary",
+  "note": "写 §7.185：ledger_integrity 的 3 条规则、15 种篡改与 3/9 的调用覆盖"
+ },
+ "filed": [
+  "ledger-integrity-boundary",
+  "ledger-integrity-boundary-w2",
+  "ledger-integrity-boundary-w3",
+  "ledger-integrity-boundary-w4",
+  "ledger-integrity-boundary-w5",
+  "ledger-integrity-boundary-w6",
+  "ledger-integrity-boundary-w7",
+  "ledger-integrity-boundary-w8"
+ ],
+ "record": "benchmarks/results/gates/015001-r2/proposals.json",
+ "refuted": [
+  "ledger-integrity-boundary-w2",
+  "ledger-integrity-boundary-w3",
+  "ledger-integrity-boundary-w4",
+  "ledger-integrity-boundary-w5",
+  "ledger-integrity-boundary-w6",
+  "ledger-integrity-boundary-w7",
+  "ledger-integrity-boundary-w8"
+ ]
+}

@@ -1,0 +1,24 @@
+{
+ "cycle": "132552",
+ "dispatched": 2,
+ "submitted": 2,
+ "note": "Two read-only lanes, deliberately: the perf route is exhausted by three rounds of measurement (p1mine re-falsified the remaining attention block this round; the only >=5% lever left in the archive is gate 200739 at 1.02736, already rejected), so the round spent its budget on the release path, where the last two rounds each found a claim with no reader. Both lanes read only; scratch /tmp/p132552{risk,mine}/; neither edited the repo. tl_approval (G0) was the lane's top pick and is recorded as the deferred next item with its census.",
+ "lanes": [
+  {
+   "lane": "l4risk",
+   "question": "which ledger-row claim is still never re-derived, and is the contradiction decidable from the row itself",
+   "filed": true,
+   "proposal_id": "l4risk",
+   "finding": "Audited three candidates against the live archive (1375 rows, 11 accepted, baseline problems=[]). (a) timed_path_untouched=true while changed_files cites GATE_TIMED_ROOTS: 25 rows carry both fields, 2 violate (155631 mini_vllm/server/*.py, 233002 mini_vllm/utils/loader.py), both rejected no_gate rows; 0/11 accepted rows carry changed_files at all. (b) decision-vs-gates arithmetic: G6_merge is false on 11/11 accepted rows (the writer hardcodes it, record_ledger.py:975) so that arm is 11 false positives, and perf<1.03 (0/11) plus accuracy (12/12 on 11/11) are already covered by accepted_cycle. (c) tl_approval must equal APPROVED:<own proposal_id>: 8/11 pass, 3 fail (033005 'APPROVED_ONE', 082254 and 172002 bare proposal id) -- all three are the pre-contract rows the writer's approval_format_error docstring names, and the needed grandfather set is a strict subset of SIGNOFF_GRANDFATHERED. Ranked c > a > b; simulated c with grandfather -> ok=true, 0 problems.",
+   "worth_a_gate": false
+  },
+  {
+   "lane": "l1perf",
+   "question": "is there any untried decode-path variable budgeted at >=5% of the b8 step",
+   "filed": true,
+   "proposal_id": "l1perf",
+   "finding": "No, and it is now measured rather than argued. The only block still >=5% on paper is the b8 decode SDPA over the mirror slice (attention.py:317-361, memo at :259-274): SDPA 5.11 + mirror store 0.657 = 5.77 ms = 5.7% of the 101.3 ms step. p2hot had priced ~4-5 ms of that as per-layer layout staging; measured in situ, the shipped strided mirror slice already feeds CPU SDPA at 0.150 ms/layer = 294 MB / 4.2 ms ~= 70 GB/s, i.e. exactly the recorded read wall. Pre-staging contiguous is 0.062 + 0.124 = 0.186 ms/layer (worse); staging into a fresh buffer is 2.50 ms/layer (65 ms/step). The only genuinely large lever, the packed panel operand (linear.py:50-65,116; body 33.83 -> 25.28 ms = 8.4%), is gate 200739 (perf_index 1.02736, rejected) and CLOSED_DOORS #4. Ceiling arithmetic: a b8-only lever needs r_b8 >= 1.0927 for the 1.03 bar and >= 1.1324 for the 1.0423 MDE; deleting the entire remaining attention bucket is index 1.0199.",
+   "worth_a_gate": false
+  }
+ ]
+}

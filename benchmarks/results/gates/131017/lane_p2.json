@@ -1,0 +1,39 @@
+{
+ "id": "131017-c2",
+ "lane": 2,
+ "verdict": "PROPOSED",
+ "hypothesis": "allocate_kv_cache 的 CUDA 自动定容分支（HEAD 3166fd93，model_runner.py:248-255）只用 total*gpu_memory_utilization - used - peak + current 定容，从不减去 _kv_mirror_plan 返回的 mirror 字节；而 CPU 分支在 :271-272 明确减了。因为 :308 无条件调用 allocate_kv_mirror()，且 _kv_mirror_plan（:311-341）在 enforce_eager=True 时返回最多 300 MiB，CUDA 侧的不变量 pool + mirror <= util*available 是假话：桩化 CUDA 探针复算得 614 blocks（1228.0 MiB 池）+ 300.0 MiB mirror 对 1228.8 MiB 预算 = 超 299.2 MiB。修法是把两处记账统一进一个不依赖 GPU 的纯算术方法，CUDA 侧同样先扣 mirror 再整除 block_bytes。",
+ "single_variable": "CUDA 自动定容预算里是否计入 mirror 字节（一处算术项），不改 CPU 路径的数值、不改 mirror 的规模、不改 dtype/精度路径（不碰 RELEASE_STANDARD G2 第 26 行禁的 bf16/量化）。",
+ "files": [
+  "mini_vllm/engine/model_runner.py (248-255, 271-273, 311-341；新增约 :246 后的纯方法 _kv_auto_budget_bytes)",
+  "tests/test_kv_budget_charges_mirror.py（追加 CUDA 用例；现有 3 条用例全为 CPU-only，:48/:66/:89）"
+ ],
+ "expected_effect": "内存正确性修复，非吞吐收益：CUDA+enforce_eager 下 pool+mirror 从超预算 299.2 MiB 变为 <= 预算，代价是同场景块数 614 -> 464（-24.4% KV 容量，这是本来就不该被超发的量）。默认 CUDA 路径（enforce_eager=False，_kv_mirror_plan 在 :319-322 直接返回 (0,0,0)）字节级不变；CPU 路径字节级不变。门禁是 CPU-only，够不到这条分支，故不产生 perf_index。",
+ "risk": "低-中：(1) 只在 CUDA 且 enforce_eager=True 时改变块数，可能让紧 scope 下 614->464 触发 :283-290 的 min_blocks 检查或 :274-278 的 not-enough-memory —— 这是正确的失败前置，但属于行为变化，需要在 docs/CLOSED_DOORS 或 runbook 记一行；(2) 若实现时把 int() 截断位置换错（int(a-mirror) vs int(a)-mirror，浮点 0.4 字节量级差）可能让 CPU 侧 1 block 漂移，必须把 CPU 分支算式原样搬进纯方法而不重排；(3) _kv_mirror_plan 被调用两次（定容 + :350 分配），若其间环境变量变化会不一致——沿用 CPU 侧现状，不在本变量内。",
+ "test_plan": [
+  "红：新用例 tests/test_kv_budget_charges_mirror.py::test_cuda_auto_sizer_charges_the_mirror_too —— 复用本文件 :13-45 的 _runner() 构造（ModelRunner.__new__，device='cuda'，enforce_eager=True，layers=8/kv_heads=2/head_dim=128/block_size=64/fp32 => block_bytes=2 MiB，max_model_len=512，max_num_seqs=128），monkeypatch model_runner.is_cuda -> True、torch.cuda.mem_get_info -> (2048-614.4 MiB, 2048 MiB)、torch.cuda.memory_stats -> peak/current 0；只调用纯方法 _kv_auto_budget_bytes(2,128)：HEAD 上 AttributeError/或读到 1228.8 MiB 未扣 mirror => 断言 == 928.8 MiB 失败（差 300.0 MiB），block 数 614 != 464。",
+  "绿：同用例打补丁后 _kv_auto_budget_bytes == 928.8 MiB，blocks == 464，且 pool(464*2=928.0 MiB) + mirror(300.0 MiB) = 1228.0 <= 1228.8 MiB。",
+  "回归钉：现有 3 条 CPU 用例（:48/:66/:89）必须原值通过（CPU 预算与块数逐字节不变），另加一条 assert 默认 CUDA（enforce_eager=False）下 _kv_mirror_plan 返回 (0,0,0)，即 CUDA 默认路径块数不变。",
+  "只读验证：pytest -q tests/test_kv_budget_charges_mirror.py tests/test_kv_mirror_budget.py tests/test_kv_mirror_alloc.py（<60s，无需 GPU，绝不跑整套 pytest / run_gate）。"
+ ],
+ "ceiling_estimate": "n/a: 纯内存记账正确性修复，计时段为空集（方法只在 ModelRunner.__init__ 跑一次，不在 decode/prefill 热路径）；CPU-only 门禁结构上够不到 CUDA 分支，且按 CLOSED_DOORS 的标定，任何真实杠杆都落在 4 轮 MDE 1.0423 之下，无可认证的 perf 收益可报。",
+ "measurements": [
+  "git log -1 --format=%H = 3166fd93e7a3caa35a1f82bb3da0cc2ce30c40e4，分支 bench-dev-improved-131017-agent1（与任务给定一致）。",
+  "sed/awk 逐行核对：CUDA 分支 248-255（:253-255 为 int(total*gpu_memory_utilization - used - peak + current) // block_bytes，无 mirror 项）；CPU 分支 :271 budget=int(available_memory_bytes()*min(0.5,util))，:272 budget=max(0, budget - self._kv_mirror_plan(...)[2])；:308 无条件 self.allocate_kv_mirror(num_kv_heads, head_dim)。",
+  "预算常量来源：config.py:39 gpu_memory_utilization=0.9（校验 :66-68）、config.py:41 enforce_eager=False；platform.py:247-262 available_memory_bytes（CUDA 下返回 torch.cuda.mem_get_info 的 free）；model_runner.py:63 MIRROR_BUDGET_MB_DEFAULT=300（:323 可被 MINI_VLLM_KV_MIRROR_MB 覆盖）；mirror 字节在 :335-341 由 rows*stride*per_token 给出，纯函数。",
+  "算术复算（不依赖 GPU，按 :311-341 与 :248-255 的公式）：block_bytes = 2*8*64*2*128*4 = 2,097,152 B (2.0 MiB)；total=2048 MiB、used=614.4 MiB、peak=current=0 => 预算 1228.8 MiB => HEAD 614 blocks = 1228.0 MiB；mirror：stride=160、per_token=16,384 B、rows=min(128, 300 MiB//2.5 MiB=120)=120 => 120*160*16384 = 314,572,800 B = 300.0 MiB。pool+mirror = 1528.0 MiB vs 1228.8 MiB => 超 299.2 MiB（与前两轮 lane 报数逐位一致）。修后预算 928.8 MiB => 464 blocks => 928.0+300.0 = 1228.0 MiB 达标。",
+  "可测性证据：tests/test_kv_budget_charges_mirror.py 全文 108 行、3 条用例（:48/:66/:89）全部 device='cpu'，grep cuda 无命中 => CUDA 侧今天完全未被钉住，缺口可被新用例捕获；该文件 :13-45 的 ModelRunner.__new__ + SimpleNamespace 夹具可直接复用，配 monkeypatch model_runner.is_cuda / torch.cuda.mem_get_info / torch.cuda.memory_stats 即可零 GPU 触发（124227 的 c2/c4 两条 lane 已用同一手法在仓库外打出红绿，c4 原文红态：「KV pool 300.0 MiB + mirror 40.0 MiB exceeds the 300.0 MiB utilization budget by 40.0 MiB」，HEAD 2 failed -> 补丁后 2 passed）。",
+  "重复立案核对：CYCLE_RUNBOOK §7.488 记 124227 的 c2 与 c4 是同一变量、两条只能施工一条，当时因同轮已花掉唯一变量而拒；本轮仍无落地痕迹（代码与测试均未含 CUDA 记账），故按债务复核重提。"
+ ],
+ "evidence": [
+  "docs/CYCLE_RUNBOOK.md §7.488 末尾「八个提案的去向」c2/c4 两条（原句含 614 blocks / 1228.0 MiB / 300.0 MiB / 1228.8 MiB / 299.2 MiB）",
+  "benchmarks/results/gates/124227/lane_p2.json 与 lane_p4.json（探针原文，只读引用）",
+  "docs/CLOSED_DOORS.md 末尾 CD1-E1（mirror 已由 172002 上岸、_kv_mirror_plan 是现行活路径）与 K5-E1（单变量/成对测量规则）",
+  "docs/RELEASE_STANDARD.md G2 行 26 附近（禁 bf16/量化；本提案不触碰 dtype）",
+  "code: mini_vllm/engine/model_runner.py:248-255 / :271-273 / :308 / :311-341 / :63; mini_vllm/platform.py:247-262; mini_vllm/config.py:39,41",
+  "tests/test_kv_budget_charges_mirror.py:1-108（CPU-only，CUDA 分支无覆盖）"
+ ],
+ "patch_sketch": "在 _kv_mirror_plan 旁新增一个纯算术方法（约 14 行），并把两处分支改成调用它（净 +约 12 行 / -约 10 行，共 <=30 行）：\n\n    def _kv_auto_budget_bytes(self, num_kv_heads: int, head_dim: int) -> int:\n        \"\"\"Bytes the auto-sizer may spend on the *paged pool*.\n\n        The dense mirror is a sibling heap allocation (:308), so it is charged\n        here on every backend -- the paged pool alone used to be charged.\"\"\"\n        config = self.config\n        if is_cuda(self.device):\n            free, total = torch.cuda.mem_get_info()\n            used = total - free\n            peak = torch.cuda.memory_stats()[\"allocated_bytes.all.peak\"]\n            current = torch.cuda.memory_stats()[\"allocated_bytes.all.current\"]\n            budget = int(total * config.gpu_memory_utilization - used - peak + current)\n        else:\n            budget = int(available_memory_bytes() * min(0.5, config.gpu_memory_utilization))\n            budget = max(0, budget)\n        return budget - self._kv_mirror_plan(num_kv_heads, head_dim)[2]\n\nallocate_kv_cache 内：\n    budget = self._kv_auto_budget_bytes(num_kv_heads, head_dim)   # :247 之前算一次\n    if is_cuda(...): config.num_kvcache_blocks = budget // block_bytes\n    else:            config.num_kvcache_blocks = min(worst_case, budget // block_bytes)\n（CPU 的 int() 截断位置与 max(0,...) 原样保留 => CPU 字节级不变；CUDA 的 -mirror 在 int() 之内，避免浮点 0.4 B 级差。）",
+ "red_first": "红在 tests/test_kv_budget_charges_mirror.py 新增的 CUDA 用例上，不在任何吞吐数字上：HEAD 3166fd93 上 test_cuda_auto_sizer_charges_the_mirror_too 读到 1228.8 MiB 预算（= 未扣 mirror）而断言期望 928.8 MiB，差恰好 300.0 MiB；等价的端到端断言是 pool 614*2.0=1228.0 MiB + mirror 300.0 MiB = 1528.0 MiB > 1228.8 MiB（超 299.2 MiB）。补 _kv_auto_budget_bytes 同一用例转绿（928.8 MiB / 464 blocks / 1228.0 <= 1228.8）。红绿全程 monkeypatch torch.cuda.*，不需要真 GPU、不写仓库、单文件跑 <5s。",
+ "transcribed": false
+}

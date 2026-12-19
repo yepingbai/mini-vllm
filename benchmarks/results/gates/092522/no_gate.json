@@ -1,0 +1,42 @@
+{
+ "approved_proposal": "none -- no lane survived measurement inside the timebox",
+ "b8_basis": "not re-measured. 78.76 is v011's decode_b8 candidate (row 033005); this cycle changed no engine file, no gate code and no golden case.",
+ "b8_tok_s": 78.76,
+ "base_sha": "e828a46f",
+ "branch": "bench-dev-improved-092522-agent1",
+ "changed_files": [
+  "benchmarks/ledger/092522.json",
+  "benchmarks/results/gates/092522/no_gate.json",
+  "benchmarks/results/gates/092522/proposals_decision.json",
+  "benchmarks/results/gates/092522/pytest.json",
+  ".orchestrator/proposals/092522/"
+ ],
+ "cycle": "092522",
+ "decision": "rejected",
+ "failure_reasons": [
+  "construction_timeout"
+ ],
+ "kind": "no_gate",
+ "main_touched": false,
+ "note": "release-safety cycle that ran out of its construction box while measuring: eight candidate universes were measured and every one died on the measurement (0 zip truncations, 0 empty ranges of 28, 0 reversed slices of 11, 2 uncalled test helpers of 1149 and both cross-file, 14 unreferenced defs of 1895 and all fixtures or public helpers, 54 unmatched prose symbols of 179 and almost all JSON keys or vllm methods), so no arm was landed and no timed path is touched",
+ "one_variable": "none built. Eight candidate lanes were measured and each turned out to be already bound, too small, or noise.",
+ "passed": false,
+ "perf_index": 1.0,
+ "proposals": {
+  "approved": 0,
+  "filed": 8,
+  "record": ".orchestrator/proposals/092522/proposals.json"
+ },
+ "reason": "construction timeout: no proposal was approved and no code was written, so the evidence archive is unchanged. Measured and refused this cycle, in order: (1) a literal zip() that truncates to the shorter argument -- 0 such calls exist; (2) a literal range() that can never iterate -- 28 range calls, 0 empty; (3) a literal slice whose bounds are reversed -- 11 slices, 0 empty; (4) a test helper no test calls -- 1149 helpers, 2 unmatched and both reached from another file; (5) a module-level def no file references -- 1895 defs, 14 unmatched and each one a pytest fixture, a hook or a public helper the string scan missed, so the arm would only add advisories about live code; (6) a docstring naming a symbol the repo no longer defines -- 179 references, 54 unmatched and almost all JSON field names, dunders, dict keys or methods of the vllm/ package the scan does not parse; (7) the three universes already closed this session (call binding, exception names, %-format values) re-measured clean at 10682/1185/341 sites. Both remaining candidates died on measurement rather than on taste, so the cycle stops construction inside its box and records a timeout instead of landing a duplicate arm.",
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/092522/pytest.json",
+  "baseline": 4349,
+  "delta": 0,
+  "failed": 0,
+  "note": "full suite on branch bench-dev-improved-092522-agent1: 4349 passed, unchanged -- this cycle wrote no code, only artifacts.",
+  "passed": true,
+  "raw": "4349 passed, 1 warning"
+ },
+ "timed_path_proof": "No code was written at all this cycle: git status --porcelain shows only benchmarks/results/gates/092522/, .orchestrator/ and (after publish) the regenerated derived artifacts and the ledger row. Nothing under vllm/, benchmarks/golden/, benchmarks/bench_gate.py or scripts/run_gate.py is touched and run_gate was never started.",
+ "timed_path_untouched": true
+}

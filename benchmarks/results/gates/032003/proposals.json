@@ -1,0 +1,66 @@
+[
+ {
+  "agent": "agent1",
+  "claim": "rmsnorm-scale-order-dedup: 候选维护项，处理 §7.193 与既有小节的重复",
+  "id": "rmsnorm-scale-order-dedup",
+  "measured": true,
+  "variable": "rmsnorm-scale-order-dedup",
+  "verdict": "approved"
+ },
+ {
+  "agent": "w2",
+  "claim": "duplicate-section-sweep: 候选维护项，处理 §7.193 与既有小节的重复",
+  "id": "duplicate-section-sweep",
+  "measured": true,
+  "variable": "duplicate-section-sweep",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "w3",
+  "claim": "bf16-return-claim: 候选维护项，处理 §7.193 与既有小节的重复",
+  "id": "bf16-return-claim",
+  "measured": true,
+  "variable": "bf16-return-claim",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "w4",
+  "claim": "rope-table-overlap: 候选维护项，处理 §7.193 与既有小节的重复",
+  "id": "rope-table-overlap",
+  "measured": true,
+  "variable": "rope-table-overlap",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "w5",
+  "claim": "fp16-vs-bf16-drift: 候选维护项，处理 §7.193 与既有小节的重复",
+  "id": "fp16-vs-bf16-drift",
+  "measured": true,
+  "variable": "fp16-vs-bf16-drift",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "w6",
+  "claim": "layernorm-timing: 候选维护项，处理 §7.193 与既有小节的重复",
+  "id": "layernorm-timing",
+  "measured": true,
+  "variable": "layernorm-timing",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "w7",
+  "claim": "rmsnorm-native-equivalence: 候选维护项，处理 §7.193 与既有小节的重复",
+  "id": "rmsnorm-native-equivalence",
+  "measured": true,
+  "variable": "rmsnorm-native-equivalence",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "w8",
+  "claim": "dedup-checker-hook: 候选维护项，处理 §7.193 与既有小节的重复",
+  "id": "dedup-checker-hook",
+  "measured": true,
+  "variable": "dedup-checker-hook",
+  "verdict": "refuted: folded into the approved w1 lane"
+ }
+]

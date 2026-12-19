@@ -1,0 +1,51 @@
+{
+ "cycle": "192001-r2",
+ "kind": "no_gate",
+ "decision": "rejected",
+ "branch": "bench-dev-improved-192001-r2-agent1",
+ "base_sha": "07856ae",
+ "main_touched": false,
+ "passed": false,
+ "perf_index": 1.0,
+ "failure_reasons": [],
+ "b8_tok_s": 78.76,
+ "b8_basis": "not re-measured. 78.76 is v011's decode_b8 candidate (row 033005), the archive's latest accepted B8; this cycle changed no engine file, no gate code and no golden case.",
+ "approved_proposal": "the cycle prompt's inline commands must still be runnable",
+ "one_variable": "whether the inline commands docs/SCHEDULED_CYCLE_PROMPT.md and docs/TEAM_PROTOCOL.md spell out still name an existing script and flags its argparse accepts: the arm reads each document's single-backtick spans, collects (script, --flag) pairs and checks each flag against that script's add_argument('--flag') calls; A100 reads only fenced bash blocks, so the cycle prompt's own commands were never checked; 12 scripts, 18 flags, 0 drift; 7 tests; no measurement",
+ "reason": "whether the inline commands docs/SCHEDULED_CYCLE_PROMPT.md and docs/TEAM_PROTOCOL.md spell out still name an existing script and flags its argparse accepts: the arm reads each document's single-backtick spans, collects (script, --flag) pairs and checks each flag against that script's add_argument('--flag') calls; A100 reads only fenced bash blocks, so the cycle prompt's own commands were never checked; 12 scripts, 18 flags, 0 drift; 7 tests; no measurement. Nothing measured: no engine, gate, threshold or golden case changed; run_gate never started.",
+ "proposals": {
+  "filed": [
+   "192001-r2-prompt-commands"
+  ],
+  "approved": "192001-r2-prompt-commands",
+  "approved_round": "release-safety",
+  "not_filed": [
+   "performance lanes (attn, linear, mem, sched, tok, meth): not filed -- closed against the corrected decode model in 152040, every ceiling below the ~5% a draw must clear under the 77% CV refusal rate.",
+   "the same command check for docs/RELEASE_STANDARD.md and docs/CYCLE_RUNBOOK.md's inline spans: deferred, so this cycle changes exactly one variable (the two prompt/protocol documents).",
+   "summary.csv vs the per-rep medians in benchmarks/results/raw/*.jsonl: still REFUSED (148 of 266 cells disagree, S1/B1/T8 ttft_p50 430.82 vs raw median 326.58); the CSV's aggregation must be read out of bench_cpu.py first.",
+   "root README.md's '504 tests' vs the 2033-test suite: real drift, but the count moves every cycle the suite grows, so the arm would fire by design."
+  ],
+  "record": "benchmarks/results/gates/192001-r2/proposals_decision.json"
+ },
+ "changed_files": [
+  "scripts/check_evidence.py",
+  "tests/test_check_evidence_prompt_commands.py",
+  "benchmarks/results/gates/192001-r2/proposals_decision.json",
+  "benchmarks/results/gates/192001-r2/pytest.json",
+  "benchmarks/results/gates/192001-r2/no_gate.json",
+  ".orchestrator/proposals/192001-r2/",
+  "benchmarks/ledger/192001-r2.json"
+ ],
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/192001-r2/pytest.json",
+  "baseline": 2026,
+  "passed": 2033,
+  "failed": 0,
+  "delta": 7,
+  "raw": "2033 passed, 1 warning",
+  "note": "full suite on branch bench-dev-improved-192001-r2-agent1 with the prompt-commands arm in place (2033 = 2026 baseline, which already carries A77-A100, + 7 new tests)."
+ },
+ "timed_path_untouched": true,
+ "timed_path_proof": "The construction touched only scripts/check_evidence.py and one new test file; git status --porcelain otherwise shows only this cycle's gate artifacts, the ledger row and the gitignored proposal dir. docs/SCHEDULED_CYCLE_PROMPT.md, docs/TEAM_PROTOCOL.md and the scripts they name were read, never written by the arm.",
+ "note": "release-safety lane: every command the cycle prompt spells inline still names a script that exists and flags that script accepts -- 0 drift across 12 scripts; A100's runbook counts are unchanged (5 scripts, 13 flags)."
+}

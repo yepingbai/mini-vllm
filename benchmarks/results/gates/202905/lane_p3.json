@@ -1,0 +1,47 @@
+{
+ "id": "202905-c3",
+ "lane": "memory allocation / residency (allocator, tensor lifetimes, peak RSS, weight residency, KV pool, _cache_view, mirror sizing)",
+ "verdict": "defect",
+ "hypothesis": "No latency lever: the entire footprint is allocated once in the constructor (kv pool model_runner.py:292, mirror :354) and b1 decode reads KV zero-copy via _cache_view (attention.py:196-221, called at :305) with mirror writes deliberately skipped for batch-1 decode (:479-484). None of these bytes move per step, so ceiling = 1.0000 and no 1.0927 reach exists. But the existing 'sum' sizing invariant is enforced only on the CPU auto-size branch: the CUDA branch (:248-255) sizes the pool from total*util-used-peak+current and never subtracts _kv_mirror_plan()[2] as :272 does, so a CUDA run with enforce_eager=True (mirror live) reserves up to 300 MiB (280 MiB measured) outside gpu_memory_utilization. Same defect class as landed 214357, untouched on that path by that row; already filed as unresolved in 122917-c4.",
+ "single_variable": "Whether allocate_kv_cache()'s CUDA auto-size branch subtracts the dense mirror's byte count from the block budget, exactly as the CPU branch does at :272.",
+ "files": ["mini_vllm/engine/model_runner.py", "tests/test_kv_budget_charges_mirror.py"],
+ "expected_effect": "perf_index 1.0000 on all three cases (uncharged-branch repair; gate pins num_kvcache_blocks=256, so the branch is unreachable from every timed case). No case reaches 1.0927 from this lane.",
+ "risk": "Low: CUDA+enforce_eager only. A budget too small for pool+mirror now raises the existing RuntimeError naming gpu_memory_utilization (:274-278) instead of over-reserving; pool/mirror bytes are unchanged whenever they fit; CPU/gate path byte-identical.",
+ "test_plan": "Model-free RED in tests/test_kv_budget_charges_mirror.py: reuse _runner() with device='cpu', enforce_eager=True, monkeypatch model_runner.is_cuda->True, torch.cuda.mem_get_info->(total-used,total), torch.cuda.memory_stats->{peak:800MB,current:700MB}, total=1024MB, used=700MB; call allocate_kv_cache(); require either RuntimeError containing 'gpu_memory_utilization' or pool+mirror <= int(total*0.9-used-peak+current). Then rerun test_kv_budget_charges_mirror.py, test_kv_mirror_budget.py, test_kv_mirror_alloc.py, test_attention_kv.py.",
+ "ceiling_estimate": "1.0000 (no resident-bytes lever); best payable case = the defect, priced 0 index.",
+ "measurements": {
+  "gate_block_bytes": 7340032,
+  "pool_256_blocks": 1879048192,
+  "pool_matches_reported_peak_term": true,
+  "weights_bytes": 2384199680,
+  "weights_params_fp32": 596049920,
+  "mirror_row_bytes": 36700160,
+  "mirror_rows_at_gate": 8,
+  "mirror_bytes": 293601280,
+  "true_peak_estimate_bytes": 4556545152,
+  "red_probe": {
+   "pool_MiB": 120.0,
+   "mirror_MiB": 300.0,
+   "budget_MiB": 121.6,
+   "verdict": "RED",
+   "overshoot_MiB": 298.4,
+   "wall_s": 5.5
+  },
+  "repo_clean": true
+ },
+ "evidence": [
+  "mini_vllm/engine/model_runner.py:248-255 CUDA branch, no mirror subtraction",
+  "mini_vllm/engine/model_runner.py:265-272 invariant comment + CPU subtraction",
+  "mini_vllm/engine/model_runner.py:311-341 _kv_mirror_plan returns bytes; :341 rows*stride*per_token",
+  "mini_vllm/engine/model_runner.py:354 mirror torch.empty, 293,601,280 B at gate geometry",
+  "mini_vllm/engine/model_runner.py:292-308 pool then mirror, both constructor-only",
+  "mini_vllm/engine/model_runner.py:479-484 batch-1 decode never plans a mirror row",
+  "mini_vllm/engine/model_runner.py:512-538 lone prefill still plans an unread row (<=29.4 MB once)",
+  "mini_vllm/layers/attention.py:196-221 and :305 _cache_view is a pure view, no allocation",
+  "benchmarks/bench_gate.py:223-227 gate pins max_model_len=2048, block=32, num_kvcache_blocks=256",
+  "benchmarks/results/gates/122917/proposals_decision.json:24-30 CUDA gap filed, not landed"
+ ],
+ "patch_sketch": "In allocate_kv_cache()'s is_cuda branch, after computing current/peak, do: budget = int(total*util - used - peak + current); budget = max(0, budget - self._kv_mirror_plan(num_kv_heads, head_dim)[2]); config.num_kvcache_blocks = budget // block_bytes. 2 lines, one file, mirroring :271-273.",
+ "red_first": "assert pool + mirror <= int(total*0.9 - used - peak + current), else RuntimeError containing 'gpu_memory_utilization'; measured today pool=120.0 MiB + mirror=300.0 MiB vs budget=121.6 MiB (fails by 298.4 MiB, /tmp/c3_cuda_mirror_red.py)",
+ "transcribed": false
+}

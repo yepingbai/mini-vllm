@@ -1,0 +1,27 @@
+{
+ "approved": {
+  "cycle": "172731",
+  "id": "decision-skipped",
+  "note": "TL approved the single release-engineering variable; the other seven lanes were refuted and filed above"
+ },
+ "artifact": "benchmarks/results/gates/172731/no_gate.json",
+ "base_sha": "3ccd35ba",
+ "branch": "bench-dev-improved-172731-agent1",
+ "cycle": "172731",
+ "decision": "rejected",
+ "filed": [
+  "decision-skipped",
+  "decision-skipped-w2",
+  "decision-skipped-w3",
+  "decision-skipped-w4",
+  "decision-skipped-w5",
+  "decision-skipped-w6",
+  "decision-skipped-w7",
+  "decision-skipped-w8"
+ ],
+ "kind": "no_gate",
+ "lane_count": 8,
+ "perf_index": 1.0,
+ "record": ".orchestrator/proposals/172731/proposals.json",
+ "run_id": "172731"
+}

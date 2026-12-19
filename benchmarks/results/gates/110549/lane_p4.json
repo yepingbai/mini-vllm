@@ -1,0 +1,110 @@
+{
+ "id": "110549-y4",
+ "lane": "memory/allocator",
+ "verdict": "NO-PROPOSAL",
+ "hypothesis": "One of four allocator accounting defects is reachable through the real scheduler/engine call sites at cb1f60b9: (1) double free / refcount underflow -- free the same block twice (abort after preempt, abort after _requeue_unaccounted, an eviction racing a refcounted prefix block), letting num_free_blocks exceed num_blocks or two live sequences share a block; (2) a block kept for prefix hashing stays pinned against recycling while a running sequence still references it; (3) a decode step needs a block and gets None without a clean preemption (hard failure), and the preemption path's accounting is inexact; (4) a request that raises inside add/abort leaks partially allocated blocks. If any were real the damage class would be silent KV aliasing (two resident sequences writing one slot) or a pool leak at rest.",
+ "single_variable": "No code variable is changed. The single predicate under test was: after every scheduler step, block.ref_count == the number of resident sequences holding that block, free_block_ids is a duplicate-free partition of the pool (|free| + |used| == num_blocks, free AND used empty), no resident sequence holds a block outside measured used_block_ids, and no two resident sequences claim the same (block, offset) slot for different token positions.",
+ "files": [
+  "mini_vllm/engine/block_manager.py (read only: 77-113 _handoff_hash/_retract_hash, 114-121 _allocate_block, 123-139 _deallocate_block, 141-161 can_allocate, 163-180 allocate, 182-189 deallocate, 191-215 _needs_new_block/blocks_needed/can_append/may_append, 217-231 hash_blocks)",
+  "mini_vllm/engine/scheduler.py (read only: 79-90 abort, 176-211 _schedule_decode incl. the 'KV cache is too small' raise at 203, 213-241 _requeue_unaccounted, 243-256 preempt, 276-303 postprocess)",
+  "mini_vllm/engine/llm_engine.py (read only: 130-135 abort_request, 170-275 generate incl. the two rollback abort loops at 218 and 271)",
+  "mini_vllm/engine/async_engine.py (read only: 164, 353, 374-383, 455 engine.abort_request call sites and the _drain_control/_process ordering)",
+  "mini_vllm/engine/sequence.py (read only: 34-95 identity/geometry, 96-118 append_token/block, 120-185 pickle state)",
+  "mini_vllm/config.py (read only: 89-108 num_kvcache_blocks lower bound + min_blocks guard, which closes the num_blocks==0 divide path in kv_cache_usage)",
+  "/data/home/lucasbai/dsh_output/l4-110549/probe_alloc.py, probe_fuzz.py, probe_final.py, probe_counts.py, probe_real_engine.py (new probes, output outside the repo)"
+ ],
+ "expected_effect": "0.0. No code change is proposed, and the predicate never fires, so the would-be guard has no measured effect. The surface is also off the timed tuple: BlockManager.hash_blocks early-returns when enable_prefix_caching is False, which is exactly the gate geometry (scripts/run_gate.py passes --no-prefix-cache), and scheduler.schedule/postprocess are already priced at 0.044 ms of a ~101-128 ms step in earlier rounds.",
+ "risk": "None: this lane wrote only under /data/home/lucasbai/dsh_output/l4-110549/ and ran read-only probes plus short pytest. Nothing in the repo was modified, added, deleted, checked out or committed; run_gate.py was not run.",
+ "test_plan": "Engine-shaped driver over the REAL Scheduler + REAL BlockManager: schedule() -> postprocess(seqs, tokens, is_prefill), i.e. LLMEngine.step() minus the model forward, with add()/abort()/preempt() called from the same sites the engine uses. Nine invariant families checked after every step and after every abort: I1 free/used partition (no duplicate free ids, |free|+|used|==total, free AND used empty, |free|<=total); I2 ref_count == number of resident holders per block; I3 every block of a resident sequence is in used_block_ids; I4 |free| never exceeds total; I5 physical slot uniqueness -- no two resident sequences claim the same (block_id, offset) for different token positions (this is the 'two live sequences share a block' damage, checked on the real slot geometry, not just on refcounts); I6 the previously rejected table-coverage invariant len(block_table)*block_size >= num_cached_tokens, recorded as a soft statistic; I7 ownership uniqueness -- one queue slot per resident sequence, no duplicate seq ids, status coherent with the queue; I8 prefix-chain integrity -- each resident sequence's recorded block.hash equals the chain recomputed from its own tokens, so a chain break (which would register a position-independent hash and let a later request share KV computed under a different prefix) is caught; I9 every hash_to_block_id entry that points at a live block points at a block whose recorded hash is the key. Randomized fuzz over 400-600 configurations per pass: block_size in {1,2,3,4,8}, pools 2-40 blocks, max_num_seqs 1-4, batched-token budget 1-32, prefix caching on/off, duplicate and shared prefixes, prompts up to 40 tokens, max_tokens 1-10, random aborts at 30% per step, and 8% of steps DROPPED between schedule() and postprocess() (the _requeue_unaccounted repair path). End state per run: every block free, every ref_count 0. Plus one REAL Qwen3-0.6B fp32 engine run (8 blocks x 16 tokens, prefix caching on, 3 requests, one mid-run abort_request) and the 8-file allocator/scheduler regression set.",
+ "ceiling_estimate": "0.0 perf and 0.0 correctness: the predicate this lane would enforce measured zero violations in 25,692 randomized scheduler steps plus a real-engine run, so there is nothing to fix and no ceiling to claim. If a guard were added anyway it would sit on allocation/free events (not per token): the cheapest form is one membership test in deallocate, well under 1 us per event, and 0 events in this measurement needed it.",
+ "measurements": {
+  "probe_paths": [
+   "/data/home/lucasbai/dsh_output/l4-110549/probe_alloc.py (8 hand-built cases: duplicate-prefix, duplicate-prefix+abort, tight-pool preemption, tight-pool+abort, chunked prefill, chunked-prefill-head abort, prefix-caching-off preemption, block_size=1)",
+   "/data/home/lucasbai/dsh_output/l4-110549/probe_fuzz.py (randomized engine-shaped fuzz + the 9 invariant families)",
+   "/data/home/lucasbai/dsh_output/l4-110549/probe_final.py (same fuzz, instrumented: counts + index bound; log probe_final.log)",
+   "/data/home/lucasbai/dsh_output/l4-110549/probe_counts.py (counts _requeue_unaccounted repairs)",
+   "/data/home/lucasbai/dsh_output/l4-110549/probe_real_engine.py (real Qwen3-0.6B engine audit; log probe_real_engine.log)",
+   "/data/home/lucasbai/dsh_output/l4-110549/cover.py (coverage counter: prefix admissions / shared blocks / preemptions)"
+  ],
+  "randomized_steps_total": 25692,
+  "per_pass": {
+   "seeds_0_399": {
+    "steps": 2852,
+    "dropped_steps": 204,
+    "errors": 0
+   },
+   "seeds_1000_1399": {
+    "steps": 4193,
+    "dropped_steps": 322,
+    "errors": 0
+   },
+   "seeds_2000_2499": {
+    "steps": 5511,
+    "dropped_steps": 429,
+    "errors": 0
+   },
+   "seeds_424242_424841": {
+    "runs": 600,
+    "steps": 6248,
+    "dropped_steps": 445,
+    "preemptions": 38,
+    "aborts": 2219,
+    "allocate_calls": 1673,
+    "prefix_cache_admissions": 386,
+    "blocks_shared_through_the_prefix_cache": 2002,
+    "errors": 0,
+    "soft_I6": 0,
+    "end_leaks": 0,
+    "violations": {}
+   },
+   "seeds_777000_777399": {
+    "steps": 4005,
+    "requeue_unaccounted_repairs": 176,
+    "errors": 0
+   },
+   "seeds_9000_9299": {
+    "steps": 2883,
+    "dropped_steps": 227,
+    "prefix_cache_admissions": 154,
+    "blocks_shared_through_the_prefix_cache": 744,
+    "preemptions": 29,
+    "errors": 0
+   }
+  },
+  "duplicate_block_ids_in_free_list": 0,
+  "max_num_free_blocks_observed_vs_total": "never exceeded num_blocks in any checked step (|free|+\\|used\\| == num_blocks at all 25,692 + 8*steps checkpoints)",
+  "blocks_held_by_a_sequence_while_ref_count_0_or_while_free": 0,
+  "cross_sequence_slot_collisions_different_positions": 0,
+  "prefix_chain_breaks_recorded_hash_vs_recomputed_chain": 0,
+  "stale_index_entries_entry_hash_not_equal_to_block_hash_for_live_block": 0,
+  "double_resident_sequences_in_waiting_or_running": 0,
+  "negative_or_nonzero_ref_counts_at_rest": 0,
+  "end_state_free_equals_total_every_run": true,
+  "prefix_index_bound": "max |hash_to_block_id| = 39 when the pool was 39 blocks; the index never exceeded the pool, so the 'freed block keeps its hash on purpose' design (block_manager.py:123-139) is not a dict-growth leak either",
+  "exceptions_raised_other_than_the_documented_too_small_RuntimeError": 0,
+  "real_engine_run": {
+   "model": "/data/home/lucasbai/models/Qwen3-0.6B fp32, 8 threads",
+   "pool": "8 blocks x 16 tokens, enable_prefix_caching=True, max_num_seqs=3, max_num_batched_tokens=32, max_model_len=64",
+   "steps": 5,
+   "mid_run_abort": "abort_request(seq 3) after step 2, free=5/8 at that instant",
+   "end_state": "FREE=8/8, used=[], waiting=0, running=0, NONZERO_REFCOUNTS=[], errors=0",
+   "second_wave": "a fresh request with the same 20-token prefix ran and finished; pool returned to 8/8, all ref_counts 0"
+  },
+  "regression_tests": "python -B -m pytest -q tests/test_block_manager.py tests/test_prefix_cache_free_path_handoff.py tests/test_prefix_cache_surviving_owner.py tests/test_prefix_index_ownership.py tests/test_scheduler.py tests/test_scheduler_tail_preempt.py tests/test_scheduler_unaccounted_step.py tests/test_scheduler_add_admission.py -> 50 passed in 0.82s",
+  "gate": "not run (read-only lane, no patch); no_gate semantics would be perf_index 1.0 by construction and acc untouched"
+ },
+ "evidence": [
+  "Double free is structurally unreachable, and I verified why rather than only that: every block_table entry is charged exactly once (block_manager.py:163-180 increments by 1 per cached hit and exactly one _allocate_block per tail block at :171-172), deallocate clears the table after the walk (:182-189), and the only two entry points that can append to free_block_ids are _deallocate_block (:123-139, reached only when ref_count hits 0) and nothing else -- so a second deallocate of the same sequence is a no-op (empty table) and a second free of the same block id would need ref_count to go negative, which needs a deallocate without a matching allocate. Measured: 0 negative ref_counts, 0 duplicate free ids, 0 steps where |free|+|used| != num_blocks.",
+  "The exact-refcount predicate held over 386 real prefix-cache admissions sharing 2,002 blocks (probe_final.log) and over 154 admissions / 744 shared blocks in an independent pass (cover.py), including 38 real preemptions (scheduler.py:243-256) and 445 dropped steps repaired by _requeue_unaccounted (scheduler.py:213-241, 176 repairs counted in probe_counts.py). This covers the three named abort-after-preempt / abort-after-requeue / eviction-races-a-refcounted-prefix shapes.",
+  "Angle 2 (pinning) is also refuted on the mechanism, not just by counting: _deallocate_block intentionally keeps hash_to_block_id pointing at the FREED block (:123-139) so a finished prompt's KV stays reusable, but the block is on the free list and the next _allocate_block retracts that entry (:114-121 -> _retract_hash :100-113) before reset() clears the hash, so no block is pinned and the index never exceeds the pool: max |hash_to_block_id| = 39 with a 39-block pool (probe_final.log).",
+  "Angle 3's accounting is exact because can_allocate and allocate are adjacent per admission with nothing between them (scheduler.py:98-115): can_allocate charges num_blocks minus only those prefix blocks whose owner is in used_block_ids (block_manager.py:141-161), and allocate pays exactly one free-list removal for each cached block NOT in used plus one _allocate_block per tail block (:163-180) -- identical sets, evaluated twice against the same used set, so the charge equals the spend. can_append/may_append read the same _needs_new_block (:191-215), so a decode step cannot ask for a block without a preemption having freed one; in 25,692 steps the free list never went negative and may_append never raised. The only hard failure left is the documented 'KV cache is too small to run a single sequence' raise (scheduler.py:203), which fires only when the running sequence already holds the whole pool and needs one more block, i.e. when the request genuinely cannot fit -- not an accounting error.",
+  "Angle 4 (leak on the raise paths) is refuted end-to-end: every randomized run terminates with free == num_blocks and every ref_count 0 (probe_final.log end_leaks=0), including runs that injected exceptions by dropping the step between schedule() and postprocess() (445 dropped steps) and runs with 2,219 aborts; the model-visible analogue (llm_engine.py:218 and :271 rollback loops, async_engine.py:353/455) aborts through Scheduler.abort (scheduler.py:79-90), which deallocates whenever block_table is non-empty, and a partially-extended table is exactly what allocate leaves behind, so the partial allocation is returned rather than leaked.",
+  "The previously rejected table-coverage invariant is confirmed unreachable rather than merely unviolated: nothing in the codebase shortens a block_table (only deallocate clears it, and it zeroes num_cached_tokens on the same line, block_manager.py:186-189), so I6 was recorded as a soft statistic over all 25,692 steps and stayed 0 -- consistent with the 36 real boundary checks that rejected it last cycle. I did not re-file it.",
+  "The one suspicious caller asymmetry I checked and could not turn into a defect: Scheduler.abort (scheduler.py:79-90) does not clear num_scheduled_tokens, which is the known queue item that would make postprocess -> hash_blocks index past block_table (block_manager.py:217-231) if abort could run between schedule() and postprocess(). I re-audited all 8 abort call sites (llm_engine.py:218, 247, 271 and the abort_request chain at :130-135; async_engine.py:164, 353, 375-383, 455): every one runs on the single engine thread strictly between steps (async_engine.py:292-307 drains control before step, _process after step), so the window does not exist at cb1f60b9.",
+  "Real-engine corroboration (probe_real_engine.log): Qwen3-0.6B fp32, 8x16 pool, prefix caching on, 3 requests with a shared 20-token prefix, one abort_request mid-run at free=5/8 -> the run ends at FREE=8/8, used=[], NONZERO_REFCOUNTS=[], errors=0, and a second wave reusing the same prefix also returns the pool to 8/8. No exception was raised.",
+  "Regression baseline is green without any change: 50 passed in 0.82s over the 8 allocator/scheduler test files, so the probe assertions are not hiding an existing failure."
+ ],
+ "patch_sketch": "None. No patch is proposed. For the record, the minimal patch had one of the predicates fired would have been a membership guard in BlockManager.deallocate (mini_vllm/engine/block_manager.py:182) that refuses to decrement a block whose ref_count is already 0 or that is already on free_block_ids, plus a debug assert in _deallocate_block (:123) that the id is not already in the free list -- the current assert at :117 only catches a re-allocated duplicate at pop time, not a duplicated free-list entry at push time. Neither is justified: both would be dead code on every measured flow.",
+ "red_first": "NO-PROPOSAL, so the refuting measurement replaces the failing run. If the double-free/leak predicate were real, a red test would be: drive the real Scheduler through engine-shaped steps with the pool small enough to force preemption, abort sequences at random, drop 8% of steps between schedule() and postprocess(), then assert (a) block.ref_count == resident holders per block, (b) free_block_ids duplicate-free with |free|+|used| == num_blocks, (c) no two resident sequences claim the same (block, offset) for different positions, (d) at rest free == num_blocks and all ref_counts 0. On cb1f60b9 that test is GREEN, not red: /data/home/lucasbai/dsh_output/l4-110549/probe_final.py (probe_final.log) ran 600 configurations / 6,248 steps with 38 real preemptions, 2,219 aborts, 386 prefix-cache admissions sharing 2,002 blocks and 445 dropped steps produced 0 violations of all 9 families; five fuzz passes plus 8 hand-built boundary cases total 25,692 steps with 0 errors, 0 duplicate block ids, 0 negative ref_counts, 0 end-state leaks and 0 unexpected exceptions; the real Qwen3-0.6B engine run ends at FREE=8/8 with all ref_counts 0. The candidate variable therefore has no reachable defect on this commit and no throughput ceiling worth claiming (the schedule/postprocess surface is 0.044 ms of a ~101-128 ms step and hash_blocks early-returns in the gate geometry).",
+ "transcribed": false
+}

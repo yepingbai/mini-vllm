@@ -1,0 +1,44 @@
+{
+  "schema_version": 1,
+  "run_id": "171253",
+  "created_at": "2026-11-30T17:16:53+0800",
+  "branch": "bench-dev-improved-171253-agent1",
+  "proposal_id": "mem-165003-gpu-util-validation",
+  "agent": "agent1",
+  "tl_approval": "mem-165003-gpu-util-validation",
+  "tl_signoff": "",
+  "decision": "rejected",
+  "reason": "Config: gpu_memory_utilization must be in (0,1]; 0/-0.5/1.5/NaN now rejected at construction instead of surfacing as a bogus OOM; no perf claim, no gate burned, no version bump",
+  "notes": "Landed f7cdd4b (single-parent, file checkout from 629a9ac). Diff: mini_vllm/config.py (+10), tests/test_engine_e2e.py (+16), 3 doc lines. Bite: revert config.py -> DID NOT RAISE ValueError. Suite 441 passed / 11.09 s at loadavg 51 (vs 353 s at 98 last cycle: durations track host load, not code). Deferred and bite-verified: corr-164007 found the cancelled-flag guard sound (60 randomised disconnects, 0 admissions) but 3 lifecycle interleavings remain -- abandon after _submit's guard inside add_request still decodes 1 token, generate() after shutdown hangs, duplicate request ids cross-deliver; its mutation audit also shows the suite does not kill enable_prefix_caching True->False, seed 0->1, max_num_seqs 512->256, max_num_batched_tokens 16384->8192, scheduler len<=max_num_seqs or remaining==1. KV mirror: choose lin-164007 (prefill-write 293.6 MB) or lin-165003 (append-only 285.2 MiB), gate only below loadavg 60.",
+  "kind": "no_gate",
+  "config": null,
+  "provenance": null,
+  "rounds": null,
+  "model": {
+    "path": null,
+    "sha256": null
+  },
+  "gate_artifact": "benchmarks/results/gates/171253/no_gate.json",
+  "perf_index": null,
+  "candidate": null,
+  "baseline": null,
+  "metrics": null,
+  "accuracy": {
+    "passed": null,
+    "exact": null,
+    "total": null,
+    "token_agreement": null
+  },
+  "failure_reasons": [],
+  "gates": {
+    "G0_scope": true,
+    "G1_tests": true,
+    "G2_accuracy": false,
+    "G3_performance": false,
+    "G4_reproducibility": null,
+    "G5_review": false,
+    "G6_merge": false
+  },
+  "main_touched": false,
+  "gate_duration_s": null
+}

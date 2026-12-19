@@ -1,0 +1,49 @@
+{
+  "schema_version": 1,
+  "run_id": "213044",
+  "created_at": "2026-12-04T21:34:18+0800",
+  "branch": "bench-dev-improved-213044-agent1",
+  "proposal_id": "213044-basis-citations",
+  "agent": "agent1",
+  "tl_approval": "APPROVED:213044-basis-citations",
+  "tl_signoff": "agent1 (TL)",
+  "decision": "rejected",
+  "reason": "whether every ledger row a gate artifact names as the source of its B8 is still in the archive: 363 no_gate artifacts state a b8_basis, 191 of them name a six-digit row id (ledger/<id>.json or 'row <id>'), and the arm resolves each name against benchmarks/ledger/; A6 resolves the paths a row lists in changed_files/gate_artifact and A10 walks a row to its artifact, but the citation inside the artifact's own prose is a string no checker opened, so a row renamed or pruned after the fact leaves a B8 whose stated provenance cannot be read while the artifact still counts as evidence; 192 claims, 192 resolving, 0 missing; 8 tests; no measurement. Nothing measured: no engine, gate, threshold or golden case changed; run_gate never started.",
+  "notes": "Post-publish archive is 515 rows. The 192 ledger rows the gate artifacts cite as the source of their B8 all resolve; this row adds no measurement.",
+  "kind": "no_gate",
+  "config": null,
+  "provenance": null,
+  "rounds": null,
+  "model": {
+    "path": null,
+    "sha256": null
+  },
+  "gate_artifact": "benchmarks/results/gates/213044/no_gate.json",
+  "perf_index": 1.0,
+  "candidate": null,
+  "baseline": null,
+  "metrics": null,
+  "accuracy": {
+    "passed": null,
+    "exact": null,
+    "total": null,
+    "token_agreement": null,
+    "mode": null,
+    "git_commit": null,
+    "model_sha256": null,
+    "golden_sha256": null,
+    "invalid_token_ids": null
+  },
+  "failure_reasons": [],
+  "gates": {
+    "G0_scope": true,
+    "G1_tests": true,
+    "G2_accuracy": false,
+    "G3_performance": false,
+    "G4_reproducibility": null,
+    "G5_review": false,
+    "G6_merge": false
+  },
+  "main_touched": false,
+  "gate_duration_s": null
+}

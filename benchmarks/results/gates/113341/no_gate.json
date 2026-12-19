@@ -1,0 +1,65 @@
+{
+ "cycle": "113341",
+ "kind": "no_gate",
+ "branch": "bench-dev-improved-113341-agent1",
+ "base_sha": "db73837",
+ "base_sha_note": "Verified at start: refs/heads/prerelease == refs/remotes/origin/prerelease == db73837810e7df4211edf5cedf5ae6ef86128449; main stayed at 882232a. The dev branch was cut from that tip.",
+ "approved_proposal": "gemm-linear-113341-packed-orphan",
+ "decision": "rejected",
+ "passed": false,
+ "perf_index": 1.0,
+ "b8_tok_s": 79.2357,
+ "b8_basis": "unchanged; accepted v008 level = benchmarks/ledger/172002.json metrics.decode_b8.candidate.primary_tok_s 79.23574815981877 tok/s. No timing was measured this cycle, so the level is carried, not re-derived.",
+ "one_variable": "Whether the packed branch of loader._plan_one resolves its fused destination parameter in phase 1, exactly as the plain branch twelve lines below already does. It now calls model.get_parameter() on the rewritten name and raises the loader's named ValueError (checkpoint key, source file, fused projection, missing destination) instead of returning an unchecked name. The copy loop, the shape/broadcast rule, the dtype policy, the tied-alias rule, the duplicate-shard-key rule, the incomplete-projection check and every sizing number are untouched.",
+ "timed_path_untouched": true,
+ "timed_path_proof": [
+  "git diff db73837 --stat:  3 files changed, 146 insertions(+), 4 deletions(-)",
+  "load_model runs once in ModelRunner.__init__ (model_runner.py:81), before any request is admitted and outside the timed loop; the added work is one model.get_parameter() call per packed checkpoint tensor (140 of the gate model's 311 keys).",
+  "the gate was not invoked as a timing gate: no timing was burned, so perf_index is recorded 1.0 and b8_tok_s is the carried accepted level 79.23574815981877",
+  "the accuracy bar is untouched and re-measured on the patched tree: 12/12 exact, token_agreement 1.0000, invalid 0 (benchmarks/results/gates/113341/accuracy.json)",
+  "gate-checkpoint no-op is proven, not asserted: 311 keys, 140 packed, 0 orphan destinations, so the new predicate never fires on the bytes the gate loads"
+ ],
+ "reason": "loader.py:131-134 returned the rewritten fused destination without resolving it against the model, although the plain branch (loader.py:144-151) resolves and warns+skips. A checkpoint that declares one layer the model does not have was therefore warned-and-skipped for its plain tensors and then died inside the copy loop at loader.py:239 with AttributeError: ModuleList has no attribute '9' -- after every earlier parameter had already been overwritten by checkpoint values. Measured on pristine db73837 with a tiny Qwen3 checkpoint plus one extra layer's packed q_proj shard: the two new tests fail with that AttributeError on base and pass on the patched tree, and on base the write happens before the raise. Damage class: partial write is unrecoverable by retrying, has no diagnostic naming the key or the destination, and a caller that wraps load_model in except Exception serves a half-checkpoint model; it also breaks the loader's own documented promise that a whole checkpoint is validated before a single byte is copied.",
+ "red_on_base": {
+  "how": "git archive db73837 -> /tmp/base113341, new test file copied in, pytest run against that tree",
+  "result": "2 failed, 2 passed in 0.32s",
+  "failures": [
+   "tests/test_loader_packed_orphan.py::test_orphan_packed_shard_is_refused_before_any_copy (AttributeError: ModuleList has no attribute `9`)",
+   "tests/test_loader_packed_orphan.py::test_orphan_is_a_value_error_not_an_attribute_error (AttributeError leaked)"
+  ],
+  "patched": "4 passed in 0.20s"
+ },
+ "side_repair": "benchmarks/results/gates/112435/no_gate.json changed_files repaired: the committed list had a truncated path (enchmarks/results/GATE_REGISTRY.md) and omitted all five code/test files the previous cycle changed; replaced with git diff --name-only f653001 db73837, with a note in the artifact. Found by verification-113341 as the first CHANGED_FILES_MISMATCH; the ledger row is immutable and untouched.",
+ "accuracy": {
+  "passed": true,
+  "exact": 12,
+  "total": 12,
+  "token_agreement": 1.0,
+  "mode": "exact",
+  "git_commit": "858f32f80ca688cac0d335f1f37171cec630144c",
+  "model_sha256": "f47f71177f32bcd101b7573ec9171e6a57f4f4d31148d38e382306f42996874b",
+  "golden_sha256": "654aaf2a236d93e461ad4c350047d82c183f5da370e0ec1750d4c4368fd03f85",
+  "invalid_token_ids": []
+ },
+ "main_touched": false,
+ "changed_files": [
+  "benchmarks/results/gates/112435/no_gate.json",
+  "mini_vllm/utils/loader.py",
+  "tests/test_loader_packed_orphan.py",
+  "benchmarks/results/gates/113341/no_gate.json",
+  "benchmarks/results/gates/113341/pytest.json",
+  "benchmarks/results/gates/113341/accuracy.json"
+ ],
+ "test_suite": {
+  "command": "python -m pytest tests/ -q -p no:cacheprovider",
+  "result": "1 failed, 904 passed, 1 warning in 24.49s",
+  "passed": 904,
+  "failed": 1,
+  "errors": 0,
+  "skipped": 0,
+  "baseline": 900,
+  "delta": 4,
+  "flake_note": "tests/test_models.py::test_llama_batched_generation_is_consistent: passes in isolation on this tree (1 passed); fails only under load, on pristine and patched trees alike; pre-existing, documented in docs/CYCLE_RUNBOOK.md",
+  "new_tests": "tests/test_loader_packed_orphan.py (+4 tests: an orphan packed shard is refused before any copy; the refusal is a ValueError not an AttributeError; a complete checkpoint still loads and packs q/k/v and gate/up; a plain orphan keeps its warn-and-skip behaviour)."
+ }
+}

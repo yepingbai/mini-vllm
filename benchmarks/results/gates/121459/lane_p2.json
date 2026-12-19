@@ -1,0 +1,37 @@
+{
+ "id": "121459-c2",
+ "lane": 2,
+ "verdict": "NO-PROPOSAL",
+ "hypothesis": "After 115119-c2 (b1 KV read is zero-copy and b8 batch>1 already reads the dense mirror), 115119-c3 (b8 KV stream 18.4 GB/s vs 51.5 GB/s read wall; the only closer is a K re-layout, closed) and the mirror landing at 172002/133419, no remaining single-variable change in the b1/b8 KV read+write or SDPA path can move one gate case by the required -8.5% (-8.46 ms on b8, -5.38 ms on b1, -74.4 ms on prefill). Every candidate left is either already-closed ground or physically required work (delete the KV store / delete SDPA), not a lever.",
+ "single_variable": "none admissible: the only un-closed code item in the path is the residual dense-mirror append (mini_vllm/layers/attention.py:102-115 _store_kvcache_mirror, called from :140-144 with mirror_index from mini_vllm/engine/model_runner.py:449-530 plan_kv_mirror); its measured size is 2.643 ms/step, and removing the whole thing still leaves index 1.0090 < 1.03.",
+ "files": [
+  "mini_vllm/layers/attention.py",
+  "mini_vllm/engine/model_runner.py",
+  "docs/CLOSED_DOORS.md"
+ ],
+ "expected_effect": "-ms/step: best admissible residual = -2.643 ms/step on b8 (mirror append, 045851), i.e. -2.65% of b8 step 99.69 ms; b1 = -0 ms (zero-copy read already, SDPA floor 0.53 ms unreachable in a -8.5% budget); prefill = -0 ms (mirror fill r_pre 0.996). Folded index: b8 ratio 99.69/(99.69-2.643)=1.0272 -> index 1.0272^(1/3)=1.0090. Registered ceiling from the same residual is 1.0162 (045851), still far below 1.03 and inside the 4-round MDE 1.0423.",
+ "risk": "A rewrite of the append would be bit-identical in values (same rows written) but carries the 133419 hazard class: the mirror is position-indexed, so prefix-cache reuse leaves holes and any skipped append reads a stranger's row (130141 already produced [15,0,0,0] vs [15,21,80,44] on a ragged batch). Downside is not accuracy alone but a silent wrong-token path the gate only catches at 12/12.",
+ "test_plan": "Cheap falsification only (no gate): in /data/home/lucasbai/dsh_output/l2-121459/ run an interleaved same-process step-clock A/B on the gate b8 shape (8x128 prompt, 16 decode tokens, 8 threads, 3 x A/B/A/B pairs) with _store_kvcache_mirror's k/v index_copy_ stubbed to a no-op, and report the paired step ratio. Reopen this lane only if that A/B shows >= 8.46 ms/step (paired ratio >= 1.0927 on b8), not the registered 2.643 ms.",
+ "ceiling_estimate": "1.0090 index from the only remaining admissible single variable (mirror append 2.643 ms on b8 99.69 ms step; registered ceiling 1.0162 from 045851). For reference, deleting 100% of the b8 KV store (5.33 ms) is 1.0565 -> index 1.0185, deleting 100% of decode SDPA (5.11 ms) is 1.0540 -> index 1.0177; both together, 10.44 ms, is 1.1170 -> index 1.0375, but that deletes required per-token work (same non-variable defect as closed door #12) and is not implementable as one variable. The registration reads 'deletion ceiling 1.052 (gather+store 18.17 ms, not implementable), 1.083 needs SDPA deleted too'.",
+ "measurements": {
+  "bar": "index 1.03 => one case must hit 1.0927 (-8.5% time): b8 needs -8.458 ms of 99.69 ms; b1 needs -5.383 ms of 63.4455 ms; prefill needs -74.38 ms of 876.6 ms (120804 basis).",
+  "b8_attention_kv_block": "per-layer 571.0 -> 200.7 us after mirror (115006); pre-mirror same-run block: paged gather 12.83 + KV store 5.33 + SDPA 5.11 = 23.07 ms = 18.0% of a 128.2 ms step (133419 step-clock, loadavg 12.2).",
+  "b8_after_mirror": "residual = mirror append 2.643 ms/step (045851); 133419 in-situ interleaved A/B n=28: shipped 120.82 -> mirror 110.72 ms, paired 1.0901 (10.10 ms) on that run; shipped state already contains it (172002, index 1.0436).",
+  "b8_kv_stream": "18.4 GB/s achieved vs 51.5 GB/s measured read wall (115119-c3); head rows==1 panel 4/8/16 = 21.474/14.393/14.348 ms, i.e. the stream gap is a layout/gather property, closable only by K re-layout (closed).",
+  "b1_attention": "SDPA 3.45% of step; 33 MB / 62.7 GB/s = 0.53 ms floor => <=2.6% of attention, -0.53 ms of 63.4455 ms = ratio 1.0084 index 1.0028; _cache_view zero-copy (1680/1680 gate hits, 812/812 in 115006).",
+  "prefill": "mirror fill r_pre = 0.996 (TTFT 3.2/28.16/5.04 ms for b1/b8/prefill_512); non-GEMM + KV delete-all is 1.0445 (104154) but is ~15 required ops, not one variable (closed door #12)."
+ },
+ "evidence": [
+  "docs/CLOSED_DOORS.md:10 (row 1: mirror landed, residual append 2.643 ms/step, ceiling 1.0162, 1.0278 pre-landing, deletion ceiling 1.052)",
+  "docs/CLOSED_DOORS.md:17 (row 8: b1 SDPA 3.45%, 0.53 ms floor, _cache_view hits 812/812 and 1680/1680)",
+  "docs/CLOSED_DOORS.md:21 (row 12: prefill non-GEMM/attention is not a single variable)",
+  "docs/CLOSED_DOORS.md:22-23 (rows 13/14: key_mask removal 0.0 ms; decode dispatch merge 1.017-1.031 raw, 1.030 not a reading)",
+  "benchmarks/results/gates/133419/no_gate.json (mirror-ab n=28 1.0901, kept_costs.append 2.64 ms, r_prefill 0.996, 3-case 1.0278)",
+  "benchmarks/results/gates/045851/proposals_decision.json (residual append 2.643 ms/step, ceiling 1.0162)",
+  "mini_vllm/layers/attention.py:102-144 (mirror append + store_kvcache), :196-217 (_cache_view), :225-360 (_naive_prefill/_naive_decode)",
+  "mini_vllm/engine/model_runner.py:459-479 (b1 and ragged batches deliberately take no mirror write)"
+ ],
+ "patch_sketch": "none. For the record, the only shape a patch could take is inside _store_kvcache_mirror (attention.py:102-115): drop the two flat index_copy_ calls when the step is not going to read the mirror, or fuse K+V appends into one index_copy_ on a [slots, 2*H*D] view. The first is the closed write-once/read-path door and the second only halves the dispatch of a 2.643 ms block; neither can reach -8.46 ms on b8.",
+ "red_first": "What would prove this NO-PROPOSAL wrong: an interleaved same-process b8 step-clock A/B (8x128, 16 decode tokens, 8 threads) with the mirror append stubbed showing >= 8.46 ms/step, or a step-clock attribution showing a single non-required op inside attention.py/model_runner.py's KV path larger than 8.46 ms that is not already the mirror append, KV store or SDPA. Neither exists in the archive: the measured residual is 2.643 ms (045851), and the largest pre-mirror blocks are 12.83/5.33/5.11 ms, all of which are required work or already-closed doors.",
+ "transcribed": false
+}

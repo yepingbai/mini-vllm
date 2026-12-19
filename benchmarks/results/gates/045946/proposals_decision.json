@@ -1,0 +1,10 @@
+{
+  "approved": {
+    "cycle": "045946",
+    "id": "seed-reproducibility-scope",
+    "note": "文档记录：带 seed 的请求跨引擎逐 token 可复现，greedy/top_k=1 下 seed 无效果；无 seed 请求共用一条进程全局流，构造第二个引擎会 seed_everything 把第一条引擎的流倒回起点，带 seed 请求不受影响"
+  },
+  "filed": 8,
+  "record": "no_gate",
+  "refuted": 7
+}

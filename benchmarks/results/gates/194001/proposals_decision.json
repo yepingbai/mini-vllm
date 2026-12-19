@@ -1,0 +1,39 @@
+{
+ "approved": {
+  "id": "194001-contract",
+  "kind": "release-safety",
+  "landed": {
+   "archive": "11 bundles considered, 4 bindable to their row (v008-v011), 4 matched, 7 legacy skipped (v001-v007); check_evidence RESULT: PASS with no new ids",
+   "commit": "PENDING",
+   "files": [
+    "scripts/check_evidence.py",
+    "tests/test_check_evidence_contract.py"
+   ],
+   "predicate": "manifest.contract.model must equal the basename of the row's model.path, contract.threads must equal config.threads, and contract.device must equal the device implied by provenance.torch_version; dtype is not bound because the row records no dtype",
+   "tests_added": 8
+  },
+  "single_variable": "whether a frozen bundle's typed contract is re-read against the environment its accepted row recorded, or stays four writer constants",
+  "tl_approval": "approved as the cycle's single construction; the lane refuted the carried claim that dtype/device are recorded nowhere -- three of the four fields have a witness -- and showed all four bindable bundles agree, so the arm is additive.",
+  "why": "contract is what a reader believes the bundle ran on. Two of its fields were checked by nothing at all while the ledger row had the answer sitting beside it."
+ },
+ "base_sha": "e2c49ad",
+ "branch": "bench-dev-improved-194001-agent1",
+ "carried": {
+  "inflight-recordless-dir": "a dead gate that never wrote a record is still skipped at prelease_publish step 0.",
+  "unbounded-approval-rows": "339 rows cite a proposal whose decision file does not exist; A17 counts them as unbound coverage rather than blaming the row.",
+  "unchecked-contract-dtype": "contract.dtype is still a writer constant: no row, config or provenance field records a dtype anywhere in the archive, so A20 binds model, threads and device only and says so.",
+  "unread-board-body": "dashboard.html's own tables and charts are still not parsed; A13 binds only the badge and the version card.",
+  "landed-commit-pending": "approved.landed.commit stays 'PENDING' -- nothing checks it against the construction commit.",
+  "tests-added-delta": "approved.landed.tests_added counts the round's delta, not the file's total, so it cannot be re-derived from the tree without git."
+ },
+ "cycle": "194001",
+ "filed": [
+  "194001-contract"
+ ],
+ "filed_note": "One lane, a documented deviation from the eight-lane brief. Performance lanes were not filed -- closed against the corrected decode model in 152040, every ceiling below the ~5% a draw must clear under the 77% CV refusal rate.",
+ "lane_count": 1,
+ "not_filed": [],
+ "rejected": {},
+ "run_id": "194001",
+ "tl_signoff": "agent1 (TL)"
+}

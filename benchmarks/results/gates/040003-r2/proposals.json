@@ -1,0 +1,66 @@
+[
+ {
+  "agent": "agent1",
+  "claim": "outputs.py: CompletionOutput.index 写 3 次读 0 次，choice 下标由服务器 job 元组重推",
+  "id": "outputs-choice-index-unread",
+  "measured": true,
+  "variable": "outputs-choice-index-unread",
+  "verdict": "approved"
+ },
+ {
+  "agent": "w2",
+  "claim": "outputs.py: StepOutput 4 字段全靠位置参数构造（3 个构造点 kwarg=0）",
+  "id": "outputs-choice-index-unread-w2",
+  "measured": true,
+  "variable": "docs only",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "w3",
+  "claim": "outputs.py: delta 2 写 5 读，是流式唯一通道",
+  "id": "outputs-choice-index-unread-w3",
+  "measured": true,
+  "variable": "docs only",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "w4",
+  "claim": "outputs.py: UsageInfo 构造 1 次、total_tokens 只有 1 个转发读点",
+  "id": "outputs-choice-index-unread-w4",
+  "measured": true,
+  "variable": "docs only",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "w5",
+  "claim": "outputs.py: RequestOutput 6 字段全部 kwarg=3",
+  "id": "outputs-choice-index-unread-w5",
+  "measured": true,
+  "variable": "docs only",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "w6",
+  "claim": "outputs.py: 18 字段中 0 个有校验，约束只写在注释里",
+  "id": "outputs-choice-index-unread-w6",
+  "measured": true,
+  "variable": "docs only",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "w7",
+  "claim": "outputs.py: 输出类无 to_dict/asdict 出口，序列化在 api_server 手工拼",
+  "id": "outputs-choice-index-unread-w7",
+  "measured": true,
+  "variable": "docs only",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "w8",
+  "claim": "outputs.py: 字段顺序为隐式契约，无测试拦截",
+  "id": "outputs-choice-index-unread-w8",
+  "measured": true,
+  "variable": "docs only",
+  "verdict": "refuted: folded into the approved w1 lane"
+ }
+]

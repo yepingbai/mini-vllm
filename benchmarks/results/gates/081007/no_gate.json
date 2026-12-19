@@ -1,0 +1,76 @@
+{
+ "cycle": "081007",
+ "kind": "no_gate",
+ "branch": "bench-dev-improved-081007-agent1",
+ "base_sha": "5527f95",
+ "approved_proposal": "verification",
+ "decision": "rejected",
+ "passed": false,
+ "perf_index": 1.0,
+ "b8_tok_s": 83.31,
+ "b8_basis": "probe-only (3 个 6 窗口块，块 2 = 83.31 tok/s)；不是门禁读数——本轮零候选代码、未启动 run_gate。",
+ "one_variable": "none built。本轮追 080017 那个「b1 单进程慢游走」的来源：先验 GC（gc.callbacks 计时 + A-B-A 开关），再看序列形状。",
+ "b1_two_state": {
+  "summary": "benchmarks/results/gates/081007/b1_gc_probe_summary.json",
+  "raw": "benchmarks/results/gates/081007/b1_gc_probe.json",
+  "gc_collections_in_120s": 0,
+  "gc_by_gen": {
+   "0": 0,
+   "1": 0,
+   "2": 0
+  },
+  "step": {
+   "080017": {
+    "at_t_s": 22.691,
+    "largest_step_pct": -7.97,
+    "pre_mean": 18.044,
+    "post_mean": 16.052,
+    "change_pct": -11.04
+   },
+   "081007": {
+    "at_t_s": 22.814,
+    "largest_step_pct": -8.56,
+    "pre_mean": 18.087,
+    "post_mean": 16.401,
+    "change_pct": -9.32
+   }
+  },
+  "control_cases_same_process": {
+   "decode_b8_block0_to_2": "82.55 -> 83.31 (+0.9%)",
+   "prefill_512_block0_to_2": "1.1445 -> 1.1582 (+1.2%)"
+  },
+  "inert_manipulation_effect": {
+   "b1_on_over_off": 1.0331,
+   "b1_sd_ratio": 5.541,
+   "note": "B 臂 gc.disable() 在 GC 从不触发时是空操作，仍造出 3.3% 均值差与 5.5x sd 差"
+  }
+ },
+ "changed_files": [
+  "docs/PROPOSAL_GATE_CALIBRATION.md",
+  "docs/CLOSED_DOORS.md",
+  "benchmarks/results/gates/081007/b1_gc_probe.json",
+  "benchmarks/results/gates/081007/b1_gc_probe_summary.json",
+  "benchmarks/results/gates/081007/b1_gc_probe.py",
+  "benchmarks/results/gates/081007/no_gate.json",
+  "benchmarks/results/gates/081007/pytest.json",
+  "benchmarks/ledger/081007.json",
+  ".orchestrator/proposals/081007/"
+ ],
+ "timed_path_untouched": true,
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/081007/pytest.json",
+  "baseline": 1295
+ },
+ "timed_path_proof": [
+  "git diff --stat 5527f95 -- mini_vllm/ benchmarks/bench_gate.py scripts/run_gate.py prints nothing",
+  "benchmarks/results/gates/081007/ 里没有 comparison*.json，本轮未启动 run_gate",
+  "阈值/脚本默认值/ledger schema 未改；新增只有 docs 叙述与作废登记"
+ ],
+ "reason": "080017 说 b1 在单进程里以 6% 量级慢游走、相关时间 11 s。本轮先排掉最像的物理原因（CPython GC 在解码稳态触发），结果是 18 个窗口/120 s 内 gc.callbacks 收到 0 个 start 事件——稳态不回收，gc.disable/freeze 对计时路径是空操作。再看序列形状：两个独立进程里 b1 都是前 4 个窗口 18.04/18.09（sd 0.4%/0.7%），在 t=22.7/22.8 s 处阶跃到 16.05/16.40（-11.0%/-9.3%），段内 sd 0.4-2.6%；同一进程同一时刻 b8 与 prefill 没有对应变化（+0.9%/+1.2%，方向相反），所以不是频率掉档或整机共模，而是 b1 路径自己在进程活了约 22 s 后进入第二态。因此 080017 的『慢游走/相关时间 11 s』是单次阶跃在 10 点序列上的假象，b1 实际是两态信号（18.0 与 16.4，相距 10%）。对门禁的含义：每臂 b1 活跃约 25 s，正好横跨阶跃，两臂若落在阶跃两侧，比值带一个约 10% 的系统性误差，比任何采样手段能压的白噪声大一个量级，也解释了 073009 的『每趟第 1 轮快、第 2 轮慢』与 ρ(b1)=-0.14。据此在标定提案里加选项 J（每臂 b1 预热跨过阶跃 ≥30 s 或丢弃第 1 轮，代价约 +1 min/门禁，需先用一次加长预热 A/A 验证），并把 GC 路线写进作废登记（BC1-E4）。另记一条方法学警告：本轮 A-B-A 的 B 臂是空操作，仍造出 3.3% 均值差与 5.5x sd 差，故对 b1 禁止用单块前后对比证明任何降噪/提速。未改任何阈值/脚本/schema，不合并、无新版本（v011）。",
+ "correctness_evidence": {
+  "bite": "上一轮我刚把 b1 的噪声写成『慢游走、相关时间 11 s』，这一轮把序列摊开看才发现那是一个阶跃、不是游走——我引用自己 10 个点的 lag-1 就下了机制结论。",
+  "before_after": "before: 'b1 在单进程内以 6% 量级慢游走，相关时间约 11 s。' after: 'b1 是两态：进程活了约 22 s 后从 18.0 掉到 16.4（-10%），段内 sd 仅 0.4–2.6%；GC 一次都没触发；单次阶跃就是那个假 lag-1 的来源。'"
+ },
+ "next_variable": "阶跃的物理来源未定位。下一轮候选：同一进程跑 20 个 b1 窗口并每窗口记录 KV 空闲块数/块表地址散布（验 KV 池累积假说），或中途重建 engine 看阶跃是否复位；若确认，选项 J（≥30 s 预热或丢弃第 1 轮）用一次 A/A 验证。两份 DRAFT 提案（标定 E/H + J、kind=fix 落地）仍在等人类裁决。",
+ "extra": "仪器轮；无 --no-ff 合并；无新版本；探针可复跑（python benchmarks/results/gates/081007/b1_gc_probe.py，约 100 s）。"
+}

@@ -1,0 +1,54 @@
+{
+  "schema_version": 1,
+  "run_id": "092332",
+  "created_at": "2026-12-11T09:50:29+0800",
+  "branch": "bench-dev-improved-092332-agent1",
+  "proposal_id": "092332-ledger-proposal-binding",
+  "agent": "agent1",
+  "tl_approval": "APPROVED:092332-ledger-proposal-binding",
+  "tl_signoff": "SIGNED:092332",
+  "decision": "rejected",
+  "reason": "no perf lane is open; release-safety record",
+  "notes": "record_ledger.py 写入前把 --proposal-id 绑到 gates/<run_id>/proposals_decision.json 的 approved.id（镜像 A17 的 exact-or-legacy-prefix 规则），不一致即 refuse 并 exit 1，不写行；+38 行（1 函数 + 1 调用）+ 4 条新测试（未修树 1 failed / 修后 4 passed）；既有 9 个 ledger/prelease 文件 118 passed 修前修后一致。诚实边界：writer 与 A17 一致、与 prelease_publish 的 exact-only 规则不一致（真实行 151003 就是那对 legacy 前缀），该差异被 tests/test_prelease_proposal_binding.py:70-84 故意钉住，不能声称两者一致。计时路径零改动；未跑门禁、未跑 12 条 golden。runbook §7.313。",
+  "kind": "no_gate",
+  "config": null,
+  "provenance": null,
+  "rounds": 0,
+  "model": {
+    "path": {
+      "path": null,
+      "sha256": null
+    },
+    "sha256": null
+  },
+  "gate_artifact": "benchmarks/results/gates/092332/no_gate.json",
+  "perf_index": 1.0,
+  "candidate": null,
+  "baseline": null,
+  "metrics": null,
+  "accuracy": {
+    "passed": null,
+    "exact": null,
+    "total": null,
+    "token_agreement": null,
+    "mode": null,
+    "git_commit": null,
+    "model_sha256": null,
+    "golden_sha256": null,
+    "invalid_token_ids": null
+  },
+  "failure_reasons": [
+    "no_perf_variable: 本轮为 release-safety 的工具链修复（record_ledger.py 写入前把 --proposal-id 绑到提案裁决文件），未构建可跑门禁的性能变量"
+  ],
+  "gates": {
+    "G0_scope": true,
+    "G1_tests": true,
+    "G2_accuracy": false,
+    "G3_performance": false,
+    "G4_reproducibility": null,
+    "G5_review": false,
+    "G6_merge": false
+  },
+  "main_touched": false,
+  "gate_duration_s": null
+}

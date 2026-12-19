@@ -1,0 +1,14 @@
+{
+  "passed": 996,
+  "failed": 0,
+  "errors": 0,
+  "skipped": 0,
+  "baseline": 994,
+  "raw": "996 passed, 1 warning in 37.23s",
+  "command": "python -m pytest tests/ -q -p no:cacheprovider",
+  "new_tests": [
+    "tests/test_check_evidence_scan_scope.py::test_an_in_flight_marker_skips_a_half_written_dir",
+    "tests/test_check_evidence_scan_scope.py::test_an_in_flight_marker_on_a_recorded_cycle_fails_closed"
+  ],
+  "note": "baseline 994 on 076a85a + 2 new A15 pins in tests/test_check_evidence_scan_scope.py; no test weakened or skipped"
+}

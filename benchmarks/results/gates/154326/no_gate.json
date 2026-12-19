@@ -1,0 +1,105 @@
+{
+ "run_id": "154326",
+ "kind": "no_gate",
+ "branch": "bench-dev-improved-154326-agent1",
+ "base_sha": "94c98ef78f2bf82f3a584e70502b8c5e3eb8a482",
+ "generated_at": "2026-11-30T15:50:47+08:00",
+ "gate_invoked": false,
+ "decision": "rejected (gate-inert correctness landing, no gate burned)",
+ "reason": "The cycle lands the allocator defect that ledger 153137 queued as its first taker: kvcache_block_size=1 is a legal configuration, but can_append/may_append decided 'a new block is needed' from `len(seq) % block_size == 1`, which is never true at block_size 1, so the block table froze at the prompt length -- IndexError in hash_blocks with prefix caching on, silent KV overwrites of the previous token with it off. No gate: the gate pins kvcache_block_size=32 with 128/512-token prompts, and at every block_size >= 2 the new predicate is algebraically identical to the modulo, so block_manager.py is not on a gate-distinguishable path. The perf side stays closed on its own terms: lin-154326 re-derived the best-end composition of the two best surviving bit-exact levers as index 1.0295 against the 1.03 bar, and the host was at loadavg 3.17-7.06 so nothing would have been measurable anyway.",
+ "approved": "sched-154326-block-size-one-decode-block",
+ "gate_inert_proof": {
+  "claim": "The block_manager change cannot move any of the three gate cases.",
+  "argument": [
+   "The gate pins kvcache_block_size=32 (benchmarks/bench_gate.py, scripts/check_accuracy.py, benchmarks/bench_cpu.py), and its prompts are 128 and 512 tokens -- both divisible by 32 -- so the only divergence between the old and new predicate (the old one over-allocated by one block when a prompt length is 1 mod block_size) is never taken.",
+   "For every block_size >= 2 on the reachable decode-entry invariant len(block_table) == ceil((len(seq)-1)/block_size), `len(block_table) < (len(seq)-1)//block_size + 1` is the same truth value as `len(seq) % block_size == 1`: 1.02M exhaustive states (bs 2..256 x n 1..4000) and 240 real-BlockManager decode cells give 0 mismatches.",
+   "Only mini_vllm/engine/block_manager.py changes; scheduler, sampler, KV layout and the model are untouched."
+  ],
+  "measured_cost": "Zero in-gate: the gate's block_size and prompt lengths make the two predicates agree at every step."
+ },
+ "defect": {
+  "where": "mini_vllm/engine/block_manager.py:143-149 (can_append/may_append); crash site :161 via mini_vllm/engine/scheduler.py:164; corruption visible at mini_vllm/engine/model_runner.py:285-296",
+  "what": "kvcache_block_size=1 is legal (config.py:49-50 only rejects < 1) but `len(seq) % 1 == 0` always, so the `== 1` test never fired and the block table stayed at the prompt length while the sequence grew. With prefix caching on, hash_blocks asks for block_table[start] past the end -> IndexError. With it off there is no exception at all: prepare_decode derives the slot as block_table[-1] * 1 + last_block_num_tokens - 1, which stays pinned at the last prompt block, so every decode token overwrites the KV written for the token before it -- the model quietly sees a one-token context.",
+  "repro": "End to end on the repo's tiny_model at block_size=1: prefix-off generated [15,25,80,67,80,67] where greedy HF gives [15,50,21,15,21,80]; prefix-on raised the IndexError. Reproduced independently by the TL with a direct BlockManager probe (table 4 while len(seq) 5,6,7).",
+  "fix": "Add BlockManager._needs_new_block(seq) = len(seq.block_table) < (len(seq) - 1) // block_size + 1 and use it in both can_append and may_append. A decode step needs KV for positions 0..len(seq)-1, so it needs that many blocks.",
+  "rejected_alternative": "Special-casing block_size == 1 (`if self.block_size == 1: return True`) would fix the crash but leave the modulo as the source of truth and keep the one-block over-allocation at prompt lengths 1 mod block_size; counting blocks is the same predicate everywhere and removes both."
+ },
+ "bite": {
+  "method": "Revert only mini_vllm/engine/block_manager.py to HEAD (the tests kept), run tests/test_block_manager.py, restore.",
+  "result": "2 failed / 13 passed pre-fix (both parametrizations fail at `assert len(seq.block_table) == len(seq)`, the frozen-table signature); 15 passed post-fix; 410 passed for the full suite in 10.21 s."
+ },
+ "proposal_lanes": {
+  "sched-154326": {
+   "verdict": "approve (SELECTED)",
+   "one_variable": "BlockManager.can_append/may_append: derive 'needs a new block' from block-table occupancy instead of `len(seq) % block_size == 1`",
+   "effort": "S (~10 min)",
+   "gate_inert": true,
+   "note": "REAL defect: kvcache_block_size=1 is legal but `len(seq) % 1` is never 1, so the block table freezes at the prompt length. Prefix caching on -> IndexError at block_manager.py:161 via scheduler.py:164; off -> prepare_decode's slot stays pinned at the last prompt block, so every decode token silently overwrites the previous token's KV. Reproduced end to end on the tiny model at bs=1: prefix-off generated [15,25,80,67,80,67] vs greedy HF [15,50,21,15,21,80]; prefix-on raised. Fix `len(seq.block_table) < (len(seq)-1)//block_size + 1` is exhaustive-equivalent for bs 2..256 x n 1..4000 (1.02M states) and 240 real BlockManager cells, and also stops the one-block over-allocation the modulo did at prompt lengths 1 mod bs. Gate pins bs=32 with 128/512-token prompts (both divisible), so nothing moves in-gate."
+  },
+  "meth-154326": {
+   "verdict": "approve (deferred; best next supplement)",
+   "one_variable": "carry comparison['provenance'] into the ledger entry: one line in scripts/record_ledger.py after :137",
+   "effort": "S",
+   "gate_inert": true,
+   "note": "0 of 65 ledger entries carry a `provenance` key at all (absent, not null) while run_gate.py:468-475 computes it, :506 writes it to comparison.json, and record_ledger.py:131-134 claims it is persisted. Premise correction: the 16 archived comparisons lack it only because they predate 5a11d95 (provenance has been written since run 144001); run_gate ordering is already correct. Additive, no consumer asserts a strict key set (check_release_state.py:51,57 use schema_version and a subset test), and the 65 historical entries cannot be backfilled (record_ledger.py:158 refuses overwrite). Not taken because this cycle's own entry is kind=no_gate and would still read provenance:null; first non-null appears at the next gate_comparison cycle."
+  },
+  "doc-154326": {
+   "verdict": "approve (deferred; highest-severity runner-up)",
+   "one_variable": "load_model routing/accounting: exact owning-component match plus a two-phase plan/apply that validates shard completeness before any byte is copied (mini_vllm/utils/loader.py:32-47)",
+   "effort": "M (30-45 min)",
+   "gate_inert": true,
+   "note": "Model-free Toy probe at HEAD found the genuinely silent bug the earlier recipes missed: a checkpoint holding only mlp.gate_proj.weight LOADS with no exception and no warning while rows 8:16 of gate_up_proj keep torch.empty() garbage (probe: up rows NaN, 'LOADED') -- silent numeric corruption that reaches logits. Two corrections to the queued recipe: an already-fused key raises AttributeError on 'gate_gate_up_proj' (because 'up_proj' matches first and str.replace mangles the name) rather than a shape-error at weight_loader, so the 'silent gate/up swap' path is unreachable; and /tmp/lin145/loader.diff is ~90% right but fails both required assertions, so it must not be pasted as-is. A hardened version at /tmp/doc154326/loader_v2.py verified drop-in: 412 passed (408 + 4 new). Deferred only because this round's single slot went to the live engine bug; the shipped Qwen3-0.6B checkpoint (311 keys, 28 gate_proj + 28 up_proj, 0 fused) routes exactly, so the gate is inert either way."
+  },
+  "lin-154326": {
+   "verdict": "reject (abstain: no admissible single perf variable)",
+   "one_variable": "none admissible",
+   "effort": "0",
+   "gate_inert": true,
+   "note": "Re-derived the lane closed with a hard number and no timing claim (loadavg 3.17 -> 7.06, so nothing measurable). With r_pre = 1.000 (M=512 falls through linear.py:58) the bar needs r_b1*r_b8 >= 1.03^3 = 1.092727, i.e. a uniform 5.27-5.91% GEMM speedup. Taking each surviving bit-exact leg at the favourable END of its measured range on the REGISTERED denominators: b1 head rows==1 panels = 4.29% of step -> r_b1 <= 1.0429; b8 P8->P32 = 5.65 ms = 4.41% of the 128.207 ms budget (the 5.09% figure uses the retired 110.9 ms v007 denominator CLOSED_DOORS says never to cite) -> r_b8 <= 1.0441; composition 1.0910 -> index 1.0295 < 1.030, i.e. it misses by 0.05% at best ends, and 1.0239 at the low ends. Single-variable maximum anywhere in the lane is 1.0141-1.0145. No third lever exists: b1 GEMM moves 2.384 GB in 60.02 ms = 39.7 GB/s against a 35.3 ms floor at the box's best-ever 67.5 GB/s, but the head already reads 96% of that wall, b1 body panels are saturated, M=8 sgemm is the 33-35 GB/s wall, every repack costs a >=35.3 ms pass or +2.38 GB resident, and all non-bit-exact reformulations are out. Secondary doc defect (comments only): linear.py:42-43 quotes the M=1 head as 34.8->18.9 ms, which is the 8-panel figure the LARGE comment at :26-31 explicitly rejects; a tuner following it would pick 8 panels and make the b1 step ~5.4% slower."
+  },
+  "attn-154326": {
+   "verdict": "reject (audit: lane closed; one test gap)",
+   "one_variable": "none (audit only)",
+   "effort": "0",
+   "gate_inert": true,
+   "note": "All four attention/KV block classes are already measured closed (#1 b8 mirror 1.0278, #2 paged zero-copy 0.78-0.83x, #8 b1 SDPA/_cache_view <=2.6%, #12 prefill non-GEMM delete-all 1.0280). Re-derived the b8 envelope: a b8-only lever needs 10.87 ms off 128.207 ms = 37.5% of the entire 29.01 ms non-GEMM budget, and the best rewrite ever measured took 10.10 ms = 34.8% of it (ratio 1.0901 -> index 1.0278) -- 93% of the required milliseconds and still short. New, load-independent result: preemption/recompute is BIT-EXACT (0/160 token diffs across plain, chunked and prefix-cache-reuse shapes with 2 preemptions each). New test gap: no e2e test preempts, and the obvious token-level oracle is provably toothless because allocate() re-derives num_cached_tokens; a useful pin must compare gathered KV or last-token logits, not argmax. Also flagged: _store_kvcache_torch's -1 skip is host-branch-selected so it is not CUDA-graph-replay-safe by construction (loud IndexError via index_copy_ bounds-check today, worth a one-line comment so a future 'remove the .min() sync' patch does not make it silent)."
+  },
+  "mem-154326": {
+   "verdict": "abstain (no defect)",
+   "one_variable": "none",
+   "effort": "0",
+   "gate_inert": true,
+   "note": "Lane re-audited clean; the KV auto-sizing, ref-counts, eviction map and per-step allocation were already exercised and correct in the previous cycle, and nothing new surfaced this round. The known host-policy follow-up stands and is not fixed: with the default num_kvcache_blocks=-1 the CPU path asks for ~24.1 GiB because 0.5 * MemAvailable is host-wide and ignores cgroup limits, then lazy-faults it."
+  }
+ },
+ "lanes_pending": {
+  "corr-154326": "not returned before the landing deadline (the cycle's single slot was already decided by the pre-queued allocator defect); no proposal from this lane was used.",
+  "samp-154326": "not returned before the landing deadline; no proposal from this lane was used."
+ },
+ "ceilings": {
+  "bar_arithmetic": "prefill_512 is sgemm-pinned (~1.00), so a decode-only lever needs case ratio 1.03^3 = 1.0927.",
+  "best_measured_ceiling": "1.0278 (dense-contiguous KV mirror, b8-only, n=28 interleaved pairs).",
+  "new_this_cycle": "lin-154326: composing the two best surviving bit-exact levers at the favourable end of each measured range on the registered denominators gives 1.0295 -- below the 1.03 bar and only 0.19pp over a 1.9pp per-round estimator sd. Single-variable maximum anywhere in that lane is 1.0141-1.0145, i.e. 5-6x short of 1.0927.",
+  "conclusion": "No admissible bit-exact single variable clears the bar; the only class whose arithmetic clears is the governed precision change, which redefines accuracy and must travel as its own bar proposal."
+ },
+ "docs": {
+  "changed": [
+   "README.md:252,284 -- test count 408 -> 410 from the observed run.",
+   "docs/TEAM_PROTOCOL.md:220 -- tests: 410 passed.",
+   "docs/SCHEDULED_CYCLE_PROMPT.md:130 -- 153137 时点整套 408 条 -> 154326 时点整套 410 条."
+  ],
+  "deferred": "README.md:17 config-stage KV validation claim; docs/CLOSED_DOORS.md:80,82,84,116 stale file:line refs; docs/TEAM_PROTOCOL.md:157 and docs/RELEASE_STANDARD.md:135,217 CV/median citations; mini_vllm/layers/linear.py:42-43 stale head-at-M=1 comment (lin-154326, comments only); the still-undefined 'gate-inert landing path' (needs TL acknowledgement, RELEASE_STANDARD.md is TL-protected)."
+ },
+ "deferred_candidates": {
+  "doc-154326 loader shard integrity": "highest-severity runner-up, verified drop-in at /tmp/doc154326/loader_v2.py (412 passed with its 4 new tests): a checkpoint holding only mlp.gate_proj.weight currently LOADS with no exception and no warning while rows 8:16 of gate_up_proj keep torch.empty() garbage, i.e. silent numeric corruption that reaches logits. Deferred only for the single-slot rule.",
+  "meth-154326 provenance": "one line in scripts/record_ledger.py: 0/65 ledger entries carry the provenance block run_gate.py:468-475 already computes. Best next supplement.",
+  "attn-154326": "no e2e test preempts, and the obvious token-level oracle is provably toothless because allocate() re-derives num_cached_tokens; a useful pin must compare gathered KV or last-token logits."
+ },
+ "artifacts": [
+  "benchmarks/results/gates/154326/pytest.json (410 passed, 2 new tests, bite 2/2 fail on reverted source)",
+  "benchmarks/results/gates/154326/no_gate.json (this file)",
+  "benchmarks/ledger/154326.json"
+ ],
+ "main_touched": false,
+ "versions_bumped": null
+}

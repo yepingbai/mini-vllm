@@ -1,0 +1,50 @@
+{
+  "run_id": "194840",
+  "round": "a round could edit less than the scope it was approved for",
+  "proposals": [
+    {
+      "id": "approved-scope-binding",
+      "kind": "construction",
+      "title": "bind the approved scope to the files the round changed",
+      "claim": "`approved_scope` names what the TL allowed and `changed_files` names what the round touched; both describe one round and no arm compared them. Measured: 35 runs state both as string lists and every approved file appears among the changed ones.",
+      "scope": [
+        "scripts/check_release_state.py",
+        "tests/test_check_release_state_approved_scope.py"
+      ],
+      "owner": "agent1",
+      "status": "approved"
+    },
+    {
+      "id": "landed-commit-exists",
+      "kind": "construction",
+      "title": "require the approved landed commit to exist in git",
+      "claim": "An approval must point at a commit the archive can show.",
+      "status": "rejected",
+      "reason": "measured 165 decisions name a landed commit and 53 of those SHAs are absent from this clone; the round's branch often was never merged or was pruned, so the rule would red well-formed closures for a git fact about this checkout, not about the round."
+    },
+    {
+      "id": "exact-equality",
+      "kind": "construction",
+      "title": "require changed_files to equal approved_scope",
+      "claim": "A single-variable round touches exactly what it was approved for.",
+      "status": "rejected",
+      "reason": "every round also records its own artifacts, its ledger row and the runbook section; measured zero runs where the two lists are equal, so exact equality reds every judged row."
+    },
+    {
+      "id": "require-scope",
+      "kind": "construction",
+      "title": "require every decision to state an approved scope",
+      "claim": "Approval must name files.",
+      "status": "rejected",
+      "reason": "most of the archive writes the scope into the artifact or into prose; demanding it reds published closed rounds for a writer they never had."
+    },
+    {
+      "id": "perf-gate",
+      "kind": "perf",
+      "title": "re-open the perf route",
+      "claim": "An untried lever could clear 1.03.",
+      "status": "rejected",
+      "reason": "documented exhausted: best unmerged 1.02917 against a 1.03 bar and 1.0423 four-round MDE; b8-only lever needs r_b8 >= 1.0927."
+    }
+  ]
+}

@@ -1,0 +1,31 @@
+{
+  "schema_version": 1,
+  "kind": "no_gate",
+  "run_id": "121604",
+  "created_at": "2026-12-16T12:30:00+0800",
+  "branch": "bench-dev-improved-121604-agent1",
+  "base_sha": "95232118",
+  "approved_proposal": "121604-p6-headline-itl-first-row-not-min",
+  "proposal_id": "121604-p6-headline-itl-first-row-not-min",
+  "tl_approval": "APPROVED:121604-p6-headline-itl-first-row-not-min",
+  "tl_signoff": "REJECTED",
+  "decision": "rejected",
+  "passed": false,
+  "perf_index": null,
+  "b8_tok_s": 78.7643590802359,
+  "b8_basis": "unchanged and unmeasured this round: 78.7643590802359 tok/s is the frozen accepted level at benchmarks/results/versions/v011/manifest.json cases.decode_b8.candidate. No gate was run, so this is a carried version number, not a measurement of this branch. perf_index is null rather than 1.0 for that reason: null states 未测量; 1.0 would claim parity nobody measured.",
+  "one_variable": "the selector behind the RESULTS.md 单流 ITL p50 bullet: benchmarks/make_report.py:615 published best_itl[0] (the first batch==1 row in summary.csv order) under the superlative 每 token 最快; the approved unit takes min() over the same already-filtered list. Nothing else moves - same rows, same filter, same formatting, no engine file, no threshold, no ledger row, no decision function.",
+  "reason": "Zero-tok/s release-safety repair, approved as the only admissible unit of a round in which all eight filing lanes priced their own perf ceiling below the bar: p1 scheduler whole-shell deletion 1.00601, p3 linear whole per-call dispatch removal 1.0152, p5 sampling tail 1.001512 (1.002662 even deleting the argmax illegally), p2 attention/KV 1.0000 by construction (run_gate.py:451-455 subtracts prefill out of primary_tok_s), p7 probed six engine paths against an external transformers greedy reference and found no divergence. The gate bar needs r_b1*r_b8 >= 1.0927 (4.54% on BOTH decode cases at r_pre ~= 1); no lane filed above 1.0152, inside the measured A/A null band 0.97-1.03 (sd 1.75pp), so no gate was burned and no benchmark tier was re-run. The defect being repaired is published, not hypothetical: with the ledgers in the tree the bullet printed 62.37 ms as the fastest per-token latency against a true minimum of 56.365 ms (benchmarks/results/summary.csv:13 vs :2), a 10.66% overstatement, on the very page whose R1 detail (benchmarks/make_report.py:442-450) derives min(itls) = 56 ms - the artifact contradicted itself. The fix makes the superlative the extreme of the rows it names and is order-invariant by construction; benchmarks/results/RESULTS.md regenerates as exactly 1 insertion / 1 deletion (56.37 ms), verified against the in-tree summary.csv with no bench_cpu run in the commit. Guarded by a red-first test that cannot pass by accident: tests/test_make_report.py::test_headline_itl_is_the_minimum_batch1_row feeds a slow row FIRST (the case the old selector could not pass), asserts the bullet prints 56.37 and not 71.70, asserts the bullet is invariant under reversed row order, and asserts it agrees with measured_findings()['R1'] on the same page. tests/test_make_report.py: 87 passed in 0.73s; no full-suite run this round (1348.89 s measured on 135806, outside a 30-minute lock TTL) - the focused module is the only consumer of render_report, and the change adds no import and no new code path outside it. Lane D (memory) filed at 12:36, after the approval window closed: a viable test-only geometry correction (tests/test_kv_mirror_alloc.py pins KV_HEADS=16 against the shipped 8, so it budgets 70 MiB rows / 4 rows at the 300 MiB default while tests/test_kv_mirror_budget.py and benchmarks/ledger/214357.json pin 35 MiB / 8 rows). Recorded verbatim in proposals.json and deferred with p8 and p2; it was not eligible once construction had started.",
+  "changed_files": [
+    "benchmarks/make_report.py",
+    "benchmarks/results/RESULTS.md",
+    "tests/test_make_report.py"
+  ],
+  "timed_path_untouched": true,
+  "timed_path_proof": "nothing under mini_vllm/ is touched (git diff --name-only 95232118..HEAD lists exactly the three files above); both decode cases' ratio is cand.primary_tok_s/base.primary_tok_s (scripts/run_gate.py:451-455) over benchmarks/bench_gate.py windows, and neither the engine, the sampler, the mirror, the allocator nor the tokenizer bytes changed. The only runtime consumer of make_report.render_report is the report writer itself.",
+  "main_touched": false,
+  "failure_reasons": [],
+  "notes": "Recorded in the 115807 pre-schema no_gate shape (schema_version 1, no cycle key, no test_suite key) because no gate and no full-suite run were performed this round. That choice is deliberate and disclosed: with cycle absent the A3/A5/A7 era checks stay off, so the record cannot claim a pytest.json or a test_suite count it does not have, and every number in this file is either a carried frozen version value (b8_tok_s) or a scoped measurement named with its command. The branch was merged into prerelease with --no-ff (merge commit follows the 135806/130801/012114 precedent for no_gate rounds that carry construction) and version v011 is unchanged: no accepted row, so prelease_publish freezes nothing new and ver=-. Late-filing disclosure: the memory lane's filing landed ten minutes after the approval was issued, so the record carries eight proposals and one approval.",
+  "proposals_record": "benchmarks/results/gates/121604/proposals.json (eight lane filings verbatim + TL verdict; lane D's arrived after the approval window and is recorded as a deferred unit, never reconstructed)",
+  "tl_record": ".orchestrator/tl/121604.json"
+}

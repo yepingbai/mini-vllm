@@ -1,0 +1,18 @@
+{
+ "cycle": "084632",
+ "command": "python -m pytest -q -p no:cacheprovider tests/test_check_evidence_doc_links.py tests/test_check_evidence_document_references.py tests/test_check_evidence_docs_commands.py tests/test_check_evidence_changed_files_coverage.py tests/test_gate_registry.py tests/test_record_ledger_pin_hint.py tests/test_ledger_g2_gate.py",
+ "passed": 102,
+ "failed": 0,
+ "raw": "102 passed in 5.02s",
+ "note": "scoped run, same practice as 082432: the landed change is a docs append only (docs/CYCLE_RUNBOOK.md), so the suite can only be affected through the doc-consistency and ledger-tooling tests, which are all included. A full-suite run was started in the same window and did not finish inside it (it was still at 38% when the 600 s budget expired); no code file changed, so nothing outside this scope is touched by the change.",
+ "published": {
+  "final_head": "4eb6445ee09480ca24c02591491c9f2ea50e8131",
+  "final_tree": "e4a3e65b867631aacdffdae047b4215098792b21",
+  "refs_containing": [
+   "refs/heads/bench-dev-improved-084632-agent1",
+   "refs/heads/prerelease",
+   "refs/remotes/origin/prerelease"
+  ],
+  "contract": "run-tree-sha/1"
+ }
+}

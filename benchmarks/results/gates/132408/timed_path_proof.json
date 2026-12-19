@@ -1,0 +1,18 @@
+{
+ "note": "The edited files are scripts/check_evidence.py, tests/test_check_evidence_documented_defaults.py and README.md. None is imported by `benchmarks/bench_gate.py`, `scripts/run_gate.py` or any module under `mini_vllm/`: `scripts/check_evidence.py` is a post-hoc evidence scanner that reads the archive, and the timed triple is `mini_vllm/`, `benchmarks/bench_gate.py` and `scripts/run_gate.py`. The change replaces one membership test with an equality against the maximum key of a dict with at most 11 entries; nothing on a timed path is executed, imported or measured.",
+ "measured": false,
+ "b8_tok_s": 78.7643590802359,
+ "timed_path_untouched": true,
+ "timed_path_intersection": [],
+ "changed_outside_timed_path": [
+  "scripts/check_evidence.py",
+  "tests/test_check_evidence_documented_defaults.py",
+  "README.md"
+ ],
+ "admission_cost_us": {
+  "a117_span_endpoint": 0,
+  "per": "one max() over the SCENARIOS keys already parsed, per matched claim (2 on the real page), off any timed path",
+  "note": "the scanner runs after the round, never inside it; no timing was taken and none is claimed."
+ },
+ "numeric_delta": "One predicate widened from membership to endpoint equality; 2 new tests; README 5320 -> 5322 on both copies; the arm's counters on the live archive are unchanged at [3, 3, 0] / the A117 counters [15, 15, 0], with zero findings either way."
+}

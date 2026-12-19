@@ -1,0 +1,61 @@
+{
+  "schema_version": 1,
+  "kind": "no_gate",
+  "cycle": "082843-r2",
+  "agent": "agent1",
+  "branch": "bench-dev-improved-082843-r2-agent1",
+  "base_sha": "9476fa84e324a21d955d142bdef2b8a1b46f5228",
+  "decision": "rejected",
+  "passed": false,
+  "reason": "release-safety record: no perf lane is open",
+  "failure_reasons": [
+    "no_perf_variable: 本轮为 release-safety 文件记录，未构建可跑门禁的性能变量"
+  ],
+  "tl_approval": "APPROVED:paged-kv-index-numerics",
+  "tl_signoff": "SIGNED:082843-r2",
+  "tl_approved": true,
+  "tl_proposal_id": "paged-kv-index-numerics",
+  "approved_proposal": "paged-kv-index-numerics",
+  "one_variable": "文档记录：分页 KV 索引数学与 ragged 屏蔽语义——float64 下逐元素相等（6.7e-16），_cache_view 只在升序块表启用，ragged decode 按 max_len 统一 gather 再 mask（2.3 倍读放大），NaN 在 padding lane 会穿透 mask 把该行输出打成 NaN",
+  "proposals": 8,
+  "rounds": 0,
+  "perf_index": 1.0,
+  "b8_tok_s": 78.76,
+  "b8_basis": "reused last published B8 median (no gate run this round); measured 78.76 tok/s at cycle 025001",
+  "metrics": null,
+  "baseline": null,
+  "candidate": null,
+  "config": null,
+  "accuracy": {
+    "expected": 12,
+    "passed": null
+  },
+  "model": {
+    "path": null,
+    "sha256": null
+  },
+  "gate_duration_s": null,
+  "main_touched": false,
+  "timed_path_untouched": true,
+  "timed_path_proof": "benchmarks/results/gates/082843-r2/timed_path_proof.json",
+  "changed_files": [
+    "docs/CYCLE_RUNBOOK.md",
+    "benchmarks/results/gates/082843-r2/no_gate.json",
+    "benchmarks/results/gates/082843-r2/proposals.json",
+    "benchmarks/results/gates/082843-r2/proposals_decision.json",
+    "benchmarks/results/gates/082843-r2/timed_path_proof.json",
+    "benchmarks/results/gates/082843-r2/pytest.json",
+    "benchmarks/ledger/082843-r2.json"
+  ],
+  "test_suite": {
+    "artifact": "benchmarks/results/gates/082843-r2/pytest.json",
+    "failed": 0,
+    "passed": 4490,
+    "raw": "4490 passed, 1 warning in 1034.99s (0:17:14)",
+    "suite_size": 4490
+  },
+  "runbook_section": "§7.261",
+  "runbook_heading": "分页 KV 索引在 float64 下与手写参考逐元素相等（1e-16 级）：block_size 1–32、乱序块表、GQA/MQA/MHA、ragged 批次全对上；但 ragged decode 是“按 max_len 统一 gather 再 mask”，屏蔽不是算术护盾——padding lane 里放一个 NaN 就能把该行输出打成 NaN，而 KV cache 是 torch.empty",
+  "probe_dir": "/data/home/lucasbai/dsh_output/082843-r2/paged",
+  "note": "release-safety record: no perf lane is open; runbook §7.261 added（分页 KV 索引数值与屏蔽语义）。（1）decode 精确性：19 个正常例（除 poison）与手写 float64 softmax 参考最大绝对误差 6.7e-16，block_size 1/2/4/8/32 × (Hq,Hkv)=(8,2)/(4,4)/(8,1) × 长度 [1,3,5,8,9]/[7,7]/[12,1] 全部覆盖；batch 内 gather 与逐条 batch=1 之差为 0。（2）_cache_view：升序连续段（first=0 或 first≠0）全部启用且与 _gather_cached 差 0.0；15 个乱序块表全部返回 None 走 gather。（3）读放大：block 4、lens [1,3,5,8,9] 时每行按 max_len=9 取 ceil(9/4)=3 块，batch 合计 60 slot vs 26 活跃 token（2.3 倍），短行块表 -1 被 clamp 成 block 0（读 block 0 的 KV 再屏蔽）。（4）屏蔽语义：零填充缓存下同布局两行都对；只把 NaN 写进第 0 行 context_len 之外的 lane（block 0 slot 3），第 0 行输出 NaN、第 1 行正常——bool mask 走 masked_fill(-inf)，0*NaN 仍是 NaN；而 KV cache 用 torch.empty（model_runner.py:271、:319），未初始化内存里的 NaN/inf 不是护盾能挡住的。（5）clamp_ 副作用：ids = block_tables[:, :n].to(long).clamp_(min=0) 在 dtype 已匹配时 .to 返回 self，实测 int64 块表 2 个 -1 在 decode 后变 0；生产 prepare_block_tables 返回 int32（model_runner.py:467-470），必然拷贝所以无害，但把 runner 改成 int64 会静默破坏 _cache_view/_gather_cached 的 -1 判定。（6）分块 prefill：块表乱序 + cached 5/new 3（first_pos=5）显式 mask 精确，12 例最大误差 1.11e-15，无 off-by-one。（7）未覆盖：flash 后端的两条 block_table 路径（CPU-only）、dense decode mirror（mirror_index=None 强制走 paged gather）。探针落 /data/home/lucasbai/dsh_output/082843-r2/paged/{paged_probe.py,paged_probe.json}；不产生性能数字，本轮未改代码。 全量套件在冻结的树（起跑前已提交并推送、跑动期间零写入）上一次通过：4490 passed, 1 warning in 1034.99s (0:17:14), EXIT=0。"
+}

@@ -1,0 +1,84 @@
+{
+ "run_id": "191648",
+ "cycle": "191648",
+ "branch": "bench-dev-improved-191648-agent1",
+ "base_sha": "ae613238ba35de67b8347861e1e4b8cf1688a5a6",
+ "dispatched": 8,
+ "returned": 8,
+ "no_proposal_returned": [],
+ "note": "Eight read-only lanes were dispatched in one message; 8/8 returned structured JSON. The perf lanes stay closed by arithmetic rather than by restatement: the host tail is 0.62 ms of a 102.70 ms step (index 1.00404 both decode cases), decode attention including KV is 7.56 ms of the step (1.02582, and the one-case bar 1.09273 is higher than that case's entire attainable 1.07946 -- itself a bandwidth projection the attention lane now disputes, which is a measurement question a no_gate round cannot adjudicate), the prefill GEMM deficit is 8.46% of TTFT against a bar of 8.48% (1.02989, short by 0.00011), the head-major KV mirror ceiling is 1.80 ms/step (1.01185, with the shipped mirror lever already measured at 1.0278) and the whole output path is 0.109 ms/step (1.00071) -- and the gate never detokenizes. None of them reaches 1.03 or the 1.0423 four-round MDE, so no gate is run and no microbenchmark is repeated. The correctness lane's A27 page-read ownership (one undecodable byte aborts the whole audit; six of the eight readers of the same page raise, and the arm dispatched first is one of them) was approved; the benchmark lane's A243 tri-state audit (which would move WARNINGS 521 -> 555) and the release lane's docstring-code arm (521 -> 527) were deferred so an evidence contract that must read byte-identically does not move the recorded warning total. TL approved 191648-correctness only.",
+ "lanes": [
+  {
+   "id": "191648-scheduler",
+   "role": "scheduling / batching / host tail (read-only)",
+   "verdict": "viable but deferred",
+   "viable": true,
+   "finding": "The perf side of the lane is closed by arithmetic, so it audited the recorder instead: the `preemptions` column every cycle row publishes is stamped from a **lifetime** counter of a reused engine, not from the point it labels. benchmarks/bench_cpu.py:665 and :680 read the engine's cumulative count into each point, while the engine itself is constructed once and reused across points (:845-851), and the column is declared alongside the other per-point labels at :619. A preemption that happens in point 3 therefore appears as a step in the recorded value of every later point, and the column cannot be read as the delta its label implies.",
+   "arithmetic": "Evidence-only: the column is one integer per point in benchmarks/results/cycles/*.json. No timed byte moves and no gate case reads it, so perf_index is 1.0000 by construction.",
+   "recommendation": "defer: a true per-point/lifetime mismatch, but the fix rewrites the benchmark recorder's contract (snapshot the counter at point start, record the delta, rename the column in LABEL_COLUMNS) and needs its own round; it also cannot be validated this cycle, because validating it means running the recorder."
+  },
+  {
+   "id": "191648-attention",
+   "role": "attention / KV cache (lane-closure provenance)",
+   "verdict": "rejected this round",
+   "viable": false,
+   "finding": "The lane re-opens the recorded decode attention+KV closure (7.56 ms of the step, index 1.02582) as a bandwidth projection rather than a measured block, and asks this round to rewrite the 130141 explanation and its NaN-poisoning test to match a block-granular gather reading (attention.py:342-346).",
+   "arithmetic": "Its own stated envelope is 1.0184-1.0188, which is wrong: the figures it quotes for the block do not reproduce its own final index, and a no_gate round has no way to adjudicate 7.56 ms against a re-derived block time.",
+   "recommendation": "reject: this is a measurement question, and this round is the one kind of round forbidden to measure. Landing an errata on arithmetic that does not close would be the exact failure mode the proposal complains about. Recorded as a measurement-worthy candidate for a round that may run the gate or a microbench, not as an offline edit."
+  },
+  {
+   "id": "191648-linear",
+   "role": "linear / GEMM / LM head (documentation truth)",
+   "verdict": "viable but deferred",
+   "viable": true,
+   "finding": "Three shipped statements are not true of the code they describe: mini_vllm/layers/linear.py:96-97 documents a pad branch the guard above it does not take, mini_vllm/layers/embed_head.py:70-71 claims the head 'shares the decode fast path' where it does not, and docs/CYCLE_RUNBOOK.md:8812 states 'Qwen3 qkv_bias=True' while the loaded checkpoint's config carries no such bias. Each is a comment/doc sentence a maintainer will trust and act on.",
+   "arithmetic": "No executable byte moves, so perf_index is 1.0000 by construction; the cost of the wrong sentence is the round somebody spends implementing the branch it describes.",
+   "recommendation": "defer: comment-only plus one structural coupling test, so it cannot be a perf variable and must not travel with an evidence-integrity repair. It is the natural next documentation-truth round, together with the stale `linear.py:NNN` citations already queued."
+  },
+  {
+   "id": "191648-memory",
+   "role": "memory / allocator / KV capacity",
+   "verdict": "viable but deferred",
+   "viable": true,
+   "finding": "`num_kvcache_blocks=0` is a sentinel meaning 'auto-size', and the comment that explains it (mini_vllm/config.py:83-86) contradicts the code that acts on it (:93-97): the comment describes 0 as an explicit empty cache, the branch treats it as 'derive the count from available memory'. A reader who trusts the comment sizes a zero-block cache and gets an auto-sized one.",
+   "arithmetic": "Latent: no CPU gate case sets 0, so the gate is bit-identical. Value is preventing a future explicit-zero attempt from silently over-allocating.",
+   "recommendation": "defer: the same item is already recorded at docs/CYCLE_RUNBOOK.md:34723 (round 190205) as a config-truth follow-up; re-landing it here would duplicate a queued round rather than advance it."
+  },
+  {
+   "id": "191648-sampling",
+   "role": "sampling / tokenizer (accuracy harness contract)",
+   "verdict": "viable but deferred",
+   "viable": true,
+   "finding": "A131 still re-derives token agreement with the wrong denominator: scripts/check_evidence.py:12277 uses `min(len(want), len(got))` where the producer (benchmarks/check_accuracy.py:148) sums `max(len(expected), len(actual))`. A truncated-but-matching prefix therefore scores 1.0 (fail-open) and an honest max-width scalar draws a false WARN.",
+   "arithmetic": "Archive-inert by the lane's own measurement: 129 `accuracy.json` files, all 129 with equal vector widths, so min == max for every archived case and no archived number moves. 0 readings change.",
+   "recommendation": "defer: a correct one-operator fix (min -> max) plus two docstring corrections, but a genuinely zero-reading variable; it belongs in its own small correctness round rather than inside the page-read repair."
+  },
+  {
+   "id": "191648-benchmark",
+   "role": "methodology / gate estimator / dashboards",
+   "verdict": "viable but deferred",
+   "viable": true,
+   "finding": "A243 skips a row whose `timed_path_untouched` field is absent or false instead of judging it, so the one field that proves a round did not move the timed path is the one field the arm does not audit when it is missing. The lane measured the arm's own corpus to price the fix.",
+   "arithmetic": "It would add 34 advisory lines to today's corpus, i.e. WARNINGS 521 -> 555, with RESULT still PASS (the exit code is ERROR-only). Zero findings are errors, zero perf_index values move.",
+   "recommendation": "defer: correct, but it moves the recorded WARNINGS total by +34 in a round whose evidence contract is a byte-identical reading, and a tri-state audit of one metadata field is its own variable. Queued behind the page-read family."
+  },
+  {
+   "id": "191648-correctness",
+   "role": "correctness / tests / evidence integrity (A27 page-read ownership)",
+   "verdict": "approved",
+   "viable": true,
+   "finding": "Eight arms in scripts/check_evidence.py open the same generated page, benchmarks/results/dashboard/index.html, and six of them guard that read with `except OSError` only: A27 (check_index_board, dispatched first at :30435), A28 (:3415), A30 (:3662), A31 (:3765), A32 (:3906) and A37 (:4547). A page that is on disk but is not UTF-8 therefore raises `UnicodeDecodeError` straight out of the arm and out of the un-guarded dispatch, aborting the whole audit before any report is rendered -- 305 summary lines plus the verdict, from one bad byte. A29 (:3527) and A35 (:4296) had already been taught to survive it, which is the shipped precedent the other six never got.",
+   "arithmetic": "Measured on HEAD bytes: the six arms raise `UnicodeDecodeError: 'utf-8' codec can't decode byte 0xff in position 28` on the same fixture tree, while A29 returns its own finding and A35 returns 0 findings with its counter at 1. Surface: the entire report, on every cycle, from one byte. No timed byte moves, so perf_index is 1.0000 by construction; the real tree is UTF-8, so the successful reading is unchanged (ERRORS 0, WARNINGS 521, RESULT PASS).",
+   "recommendation": "approve: one variable -- what an undecodable page means to the eight arms that read it. A27, the owner of the page, reports it once with the encoding named; A29 keeps its own pre-existing table finding; the other six abstain and count. Red-first witnesses per arm plus a dispatch-level witness, a real-tree reading that is byte-for-byte the same verdict, and the AST fail-open family does not grow."
+  },
+  {
+   "id": "191648-release",
+   "role": "release engineering / publish tooling / docs provenance",
+   "verdict": "viable but deferred",
+   "viable": true,
+   "finding": "scripts/prelease_publish.py:87 `RUN_DIR_RE` cannot match a `<id>-rN` re-gate directory, so 191 re-gate evidence directories are invisible to the publish guard that is supposed to refuse a release whose artifacts are not backed by a ledger row. The guard is silent about them today.",
+   "arithmetic": "Latent, by the lane's own measurement: every one of the 191 dirs already has a ledger row, so widening the pattern yields 0 new refusals on today's archive and 0 findings. Zero perf_index movement.",
+   "recommendation": "defer: a latent guard widening with zero current findings, in a publish-chain file that the round's own publish step runs; a no_gate round must not edit the tool that publishes it. Queued as a small release-integrity round."
+  }
+ ]
+}

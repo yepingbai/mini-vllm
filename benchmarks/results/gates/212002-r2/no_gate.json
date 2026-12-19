@@ -1,0 +1,37 @@
+{
+ "cycle": "212002-r2",
+ "kind": "no_gate",
+ "decision": "rejected",
+ "branch": "bench-dev-improved-212002-r2-agent1",
+ "base_sha": "5a46d14",
+ "main_touched": false,
+ "passed": false,
+ "perf_index": 1.0,
+ "failure_reasons": [
+  "construction_timeout"
+ ],
+ "b8_tok_s": 78.76,
+ "b8_basis": "not re-measured. 78.76 is v011's decode_b8 candidate (row 033005); this cycle changed no engine file, no gate code and no golden case.",
+ "approved_proposal": "none -- no lane survived measurement inside the timebox",
+ "one_variable": "none built. Four candidate lanes were measured inside the timebox and each was already bound by an existing arm, so no proposal was approved and no code was written.",
+ "reason": "construction timeout: no proposal approved and no construction commit inside the T+6 window (acquired 21:20:02). Measured and refused, in order: (1) the frozen version bundle's README numbers, metrics.csv cells and versions/index.json entries against the manifest beside them -- A13 binds the README's three case rows, cv_max, accuracy, gate and cumulative to the manifest and the manifest to its ledger row, and A87 binds every index entry to the bundle directory, so all three are owned; (2) a manifest field sweep for anything A13 leaves unread -- baseline_ref, contract, gate, ledger_entry, files, version are all compared, and perf_index/cumulative/cv_max/accuracy are the copied scalars, so the bundle is saturated; (3) the gate bar stamped by the artifact generators against run_gate.py's --min-perf-index default -- version_snapshot.py imports the single GATE constant rather than restating 1.03, so there is one value and no second place to drift. (4) each no_gate.json's b8_basis citation against the decode_b8 candidate of the ledger row it names: 363 rows state a B8 with a basis, 170 agree with the row they cite, 21 disagree (e.g. 134408/140620/142609/150015/151625/153348 quote 80.367988 for a row whose candidate is 80.268800) and 172 cite no resolvable row; REFUSED this cycle -- which side is the authority (the citing row's number or the cited row's candidate) has to be established from how the editors wrote the basis before an arm can call either one drift.",
+ "changed_files": [
+  "benchmarks/results/gates/212002-r2/proposals_decision.json",
+  "benchmarks/results/gates/212002-r2/pytest.json",
+  "benchmarks/results/gates/212002-r2/no_gate.json",
+  ".orchestrator/proposals/212002-r2/",
+  "benchmarks/ledger/212002-r2.json"
+ ],
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/212002-r2/pytest.json",
+  "baseline": 2120,
+  "passed": 2120,
+  "failed": 0,
+  "delta": 0,
+  "raw": "2120 passed, 1 warning",
+  "note": "full suite on branch bench-dev-improved-212002-r2-agent1: 2120 passed, unchanged -- a timeout cycle writes artifacts only."
+ },
+ "timed_path_untouched": true,
+ "timed_path_proof": "No construction commit: git status --porcelain shows only this cycle's gate artifacts and the ledger row (the proposal dir is gitignored). No engine, gate, threshold, golden or checker file was written.",
+ "note": "timeout cycle: measurements only, no construction. The A112 ballot-evidence arm landed in 211003 stands at 38/38 priced cells, 0 drift; this row adds no measurement."
+}

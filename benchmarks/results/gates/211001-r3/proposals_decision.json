@@ -1,0 +1,27 @@
+{
+ "approved": {
+  "cycle": "211001-r3",
+  "id": "prefill-mask-regimes-and-cache-gather",
+  "note": "release-safety 记录：预填两级掩码与缓存 gather 的数值等价实测"
+ },
+ "filed": [
+  "prefill-mask-regimes-and-cache-gather",
+  "prefill-mask-regimes-and-cache-gather-w2",
+  "prefill-mask-regimes-and-cache-gather-w3",
+  "prefill-mask-regimes-and-cache-gather-w4",
+  "prefill-mask-regimes-and-cache-gather-w5",
+  "prefill-mask-regimes-and-cache-gather-w6",
+  "prefill-mask-regimes-and-cache-gather-w7",
+  "prefill-mask-regimes-and-cache-gather-w8"
+ ],
+ "record": "benchmarks/results/gates/211001-r3/proposals.json",
+ "refuted": [
+  "prefill-mask-regimes-and-cache-gather-w2",
+  "prefill-mask-regimes-and-cache-gather-w3",
+  "prefill-mask-regimes-and-cache-gather-w4",
+  "prefill-mask-regimes-and-cache-gather-w5",
+  "prefill-mask-regimes-and-cache-gather-w6",
+  "prefill-mask-regimes-and-cache-gather-w7",
+  "prefill-mask-regimes-and-cache-gather-w8"
+ ]
+}

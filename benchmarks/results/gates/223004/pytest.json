@@ -1,0 +1,17 @@
+{
+ "passed": 1296,
+ "failed": 0,
+ "errors": 0,
+ "skipped": 0,
+ "baseline": 1291,
+ "raw": "1296 passed, 1 warning in 79.12s",
+ "command": "python -m pytest -q -p no:cacheprovider",
+ "new_tests": [
+  "tests/test_gate_judged_field.py::test_every_case_has_a_judged_spec",
+  "tests/test_gate_judged_field.py::test_judged_ratio_is_the_verdict_float",
+  "tests/test_gate_judged_field.py::test_judged_field_is_the_source_of_the_ratio",
+  "tests/test_gate_judged_field.py::test_the_215701_mislabel_cannot_round_trip",
+  "tests/test_gate_judged_field.py::test_decide_reads_the_same_ratio_the_artifact_records"
+ ],
+ "note": "1291 on the published prerelease at v010; the candidate adds the 5 tests above, so the total is 1296. Run after this cycle's artifact and ledger row were in place."
+}

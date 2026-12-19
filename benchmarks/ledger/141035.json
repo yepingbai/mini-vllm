@@ -1,0 +1,49 @@
+{
+  "schema_version": 1,
+  "run_id": "141035",
+  "created_at": "2026-12-02T14:17:55+0800",
+  "branch": "bench-dev-improved-141035-agent1",
+  "proposal_id": "corr141035-g4-bool-asymmetry-registry-113",
+  "agent": "agent1",
+  "tl_approval": "APPROVED:corr141035-g4-bool-asymmetry-registry-113",
+  "tl_signoff": "REJECTED",
+  "decision": "rejected",
+  "reason": "evidence-integrity landing only; no performance variable can clear 1.03 (ceiling 1.0214), so no gate was burned",
+  "notes": "",
+  "kind": "no_gate",
+  "config": null,
+  "provenance": null,
+  "rounds": null,
+  "model": {
+    "path": null,
+    "sha256": null
+  },
+  "gate_artifact": "benchmarks/results/gates/141035/no_gate.json",
+  "perf_index": 1.0,
+  "candidate": null,
+  "baseline": null,
+  "metrics": null,
+  "accuracy": {
+    "passed": null,
+    "exact": null,
+    "total": null,
+    "token_agreement": null,
+    "mode": null,
+    "git_commit": null,
+    "model_sha256": null,
+    "golden_sha256": null,
+    "invalid_token_ids": null
+  },
+  "failure_reasons": [],
+  "gates": {
+    "G0_scope": true,
+    "G1_tests": true,
+    "G2_accuracy": false,
+    "G3_performance": false,
+    "G4_reproducibility": null,
+    "G5_review": false,
+    "G6_merge": false
+  },
+  "main_touched": false,
+  "gate_duration_s": null
+}

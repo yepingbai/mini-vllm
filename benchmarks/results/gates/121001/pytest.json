@@ -1,0 +1,13 @@
+{
+ "passed": 1707,
+ "failed": 0,
+ "errors": 0,
+ "skipped": 0,
+ "baseline": 1701,
+ "raw": "1707 passed, 1 warning",
+ "command": "python -m pytest -q",
+ "new_tests": [
+  "tests/test_check_evidence_new_test_names.py"
+ ],
+ "note": "full suite on branch bench-dev-improved-121001-agent1: 1707 = 1701 baseline + 6 new tests for the new-test-name arm."
+}

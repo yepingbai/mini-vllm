@@ -1,0 +1,57 @@
+{
+ "schema_version": 1,
+ "run_id": "224237",
+ "created_at": "2026-12-02T22:47:36+0800",
+ "branch": "bench-dev-improved-224237-agent1",
+ "proposal_id": "g224237",
+ "agent": "agent1",
+ "tl_approval": "APPROVED:g224237",
+ "tl_signoff": "",
+ "decision": "rejected",
+ "reason": "",
+ "notes": "no_gate sentinel: detokenizer min_tokens stop-straddle fix, promoted from the already-adjudicated commit 7e155f2 (cycle 220932) by cherry-pick -x rather than re-derived. No timing claimed; gate deliberately not run because mini_vllm/engine, the layers, benchmarks/bench_gate.py, benchmarks/golden/ and every threshold are byte-identical to aeaa6fa -- the diff is mini_vllm/utils/detokenizer.py (+12/-1) and one test file. Suite 1294 passed (1291 at v010 + 3 new tests); accuracy 12/12 exact, token_agreement 1.0000, invalid 0. Construction e50478f at T+2:58, inside the rule-7 T+6min budget (first round in several cycles that did not overrun). APPROVAL DEVIATION, recorded rather than dressed up: g224237 filed ABSTAIN and handed the exact one-expression patch because the defect is the one 220932 already adjudicated, so the TL approved that content and promoted the commit. Two lanes filed fresh PROPOSEs (e224237, f224237) plus a third (h224237); all three were deferred unbuilt under the one-variable-per-round rule. Findings of the round. a224237: decode attention has no >=10 ms/step bit-exact win -- SDPA is 9.38 ms/step at 470 MFLOP/step = ~53 GFLOPS fp32, the zero-copy mirror already avoids the 129 ms/step paged gather, store_kvcache is one index_copy per tensor at 1.16 ms/step, and the only layout lever that moves SDPA (contiguous K/V) is worth 2.7 ms/step gross but costs 242 ms/step to materialise. b224237: the decode panel heuristic never runs at M=512 (bmm branch gated at M<=8), panel splits are equal-or-slower, weights are already contiguous, and the 151936-wide lm_head already gathers one row per sequence -- prefill GEMM is at ~500 GFLOPS = ~95% of the achievable 525 GFLOPS 16-thread kernel peak, so the '58-70% of peak' figure was measured against theoretical AVX-512 peak that MKL does not reach on Zen2. c224237: the genuinely step-invariant rebuilds total 0.0553 ms/step (0.043% of a step) and the greedy short-circuit already skips the ENTIRE sampler branch; also measured that one non-greedy row in a greedy b8 batch costs 45.9 ms vs 0.363 ms (126x), so batch-wide greedy is load-bearing. d224237: raw NumPy sgemm tops out at ~30 GB/s vs a ~50 GB/s wall and is not bit-exact (max abs diff 2.0-2.9e-6), the panel path is torch.equal and the best bit-exact option, and the host is a single NUMA node. DEFERRED PROPOSALS (construction-ready, unbuilt). e224237: body.model is accepted and echoed but never validated, so POST answers 200 stamped with an unserved name (and in every SSE chunk) while GET /v1/models/<name> answers 404 -- a 12-row stub matrix has 5 red rows on base and 12 green patched, with 44 existing api_server tests still green. f224237: the loader accepts a checkpoint tensor whose tp span is neither 1 nor the world size, so a C=2 shard in a W=4 world silently copies the wrong window on the in-bounds ranks at exit 0 (Column relerr 3.50/1.31, Row 0.0341/0.0329) while the other ranks raise; C=1 into W=4 is bit-exact today and must stay so; 20-param test, 8 red on base, 20 green patched. h224237: a prefill rep that writes ttft_p50_ms as JSON null is dropped from the pooled median instead of counted, so an 8-vs-7 asymmetry reads as 1.03306 / perf_index 1.03102 PASS where the honest median gives 1.02273 / 1.02757 FAIL -- a real gate-integrity hole, but its proposed fix (reject None on the judged field) is exactly the rule pinned by tests/test_gate_min_samples.py:74,105,109, so it needs the different framing of flagging the per-field usable-count asymmetry instead. That is the most consequential finding of the round and should be the next round's variable. CODE NOT MERGED: no_gate rounds have no merge path under the scheduled-cycle contract (perf_index >= 1.03 required), so this fix joins 220932's, 222029's and 223004's on their branches -- the unmerged correctness queue is now four rounds deep, and this exact patch has been carried since 220932 while being re-confirmed absent from the base three times.",
+ "kind": "no_gate",
+ "config": null,
+ "provenance": null,
+ "rounds": null,
+ "model": {
+  "path": null,
+  "sha256": null
+ },
+ "gate_artifact": "benchmarks/results/gates/224237/no_gate.json",
+ "perf_index": 1.0,
+ "candidate": null,
+ "baseline": null,
+ "metrics": null,
+ "accuracy": {
+  "passed": true,
+  "exact": 12,
+  "total": 12,
+  "token_agreement": 1.0,
+  "mode": null,
+  "git_commit": null,
+  "model_sha256": null,
+  "golden_sha256": null,
+  "invalid_token_ids": 0
+ },
+ "failure_reasons": [],
+ "gates": {
+  "G0_scope": true,
+  "G1_tests": true,
+  "G2_accuracy": true,
+  "G3_performance": false,
+  "G4_reproducibility": null,
+  "G5_review": false,
+  "G6_merge": false
+ },
+ "main_touched": false,
+ "gate_duration_s": null,
+ "changed_files": [
+  "mini_vllm/utils/detokenizer.py",
+  "tests/test_detokenizer_stop_string_straddle_floor.py",
+  "benchmarks/results/gates/224237/no_gate.json",
+  "benchmarks/results/gates/224237/accuracy.json",
+  "benchmarks/results/gates/224237/pytest.json",
+  "benchmarks/ledger/224237.json"
+ ]
+}

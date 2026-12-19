@@ -1,0 +1,33 @@
+{
+ "id": "004012-p4",
+ "lane": "Memory / allocation",
+ "verdict": "NO-PROPOSAL",
+ "hypothesis": "Every remaining allocation/copy/layout site on the timed path is either already measured and closed, or strictly smaller than the already-closed per-step allocation block, so the lane's entire deletable mass cannot produce a gate-scale win at any case count.",
+ "single_variable": "N/A. The nearest would be eliding the panel-output permute at linear.py:119 -- <=0.5 ms at b8, <=0.06 ms at b1.",
+ "files": [
+  "mini_vllm/engine/model_runner.py:655",
+  "mini_vllm/engine/model_runner.py:686",
+  "mini_vllm/layers/linear.py:119",
+  "mini_vllm/layers/attention.py:228",
+  "mini_vllm/layers/attention.py:98",
+  "mini_vllm/layers/embed_head.py:69",
+  "mini_vllm/layers/sampler.py:74"
+ ],
+ "expected_effect": "Zero net: the whole per-step allocation block is 0.54/0.55 ms (index 1.00469 if deleted outright) and every other site is a subset of it. b1 has only ~0.6 ms of total lane mass, which blocks every multi-case shape.",
+ "risk": "Would-be patch touches the hottest loop for <0.5%, and the panel permute defines column order; an archived allocation change in this lane measured 0.9186 (slower).",
+ "test_plan": "If reopened: single-process interleaved A/B (min-of-9, 4 rounds) on the three gate cases with token_agreement 1.0000. Not run here.",
+ "ceiling_estimate": "index 1.0156: max deletable mass = 0.55 alloc + ~0.50 panel permute + 2.643 mirror append = 3.69 ms -> r_b8 1.0377; b1 = 0.60 ms -> r_b1 1.0096; prefill 1.000 -> product 1.0477 -> index 1.0156. Three-case needs 3.08 ms at b8 and 1.84 ms at b1; only 3.69 ms exists in total and 2.64 of it is already closed.",
+ "measurements": "No new measurement. Two tempting batch-scaling copies are dead on the gate path: sampler.py:74-77 logits.clone() is behind repetition_penalty != 1.0 (gate is greedy, penalty 1.0) and embed_head.py:74-76 torch.cat(all_logits) is tp_size>1 only -- both execute zero times.",
+ "evidence": [
+  "benchmarks/bench_gate.py:161",
+  "benchmarks/bench_gate.py:254",
+  "mini_vllm/layers/linear.py:106-120",
+  "mini_vllm/layers/sampler.py:74-77",
+  "mini_vllm/layers/embed_head.py:64-76",
+  "docs/CLOSED_DOORS.md:1",
+  "benchmarks/ledger/045003.json"
+ ],
+ "patch_sketch": "None worth writing; the one non-closed site cannot be elided without a bmm out= into a non-contiguous view (unsupported) or dropping the panels.",
+ "red_first": "Arithmetic: any candidate in this lane is a mass census that tops out at index 1.0156; b1 alone cannot supply a 2.9% leg.",
+ "transcribed": false
+}

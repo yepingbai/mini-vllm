@@ -1,0 +1,10 @@
+{
+  "approved": {
+    "cycle": "134535",
+    "id": "config-validation-ledger",
+    "note": "文档记录：Config 校验矩阵——固定校验顺序、tp/util 不查类型、max_num_batched_tokens 与 max_model_len 的静默改写、num_kvcache_blocks=0 的语义分歧、dtype 双通道、零校验字段"
+  },
+  "filed": 8,
+  "record": "no_gate",
+  "refuted": 7
+}

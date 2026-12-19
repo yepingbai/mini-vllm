@@ -1,0 +1,63 @@
+{
+ "cycle": "043003",
+ "kind": "instrument_probe",
+ "question": "042106 recorded a 26% residual on decode_b1: warm in-process 51.7 ms/step (19.35 tok/s) vs the gate's 15.4-15.9 tok/s (~63-65 ms/step). Is that residual code, or is it the measurement environment?",
+ "method": "benchmarks/results/gates/043003/quiet_vs_load.py: warm 4-token b1 generate, then one 16-token b1 generate with per-step step_ms taken from llm.trace, on an unmodified tree (base 8af2d9a). Run three ways: alone, and as two concurrent instances (pairA/pairB) to emulate a co-resident peer. cold_b1.py repeats the same measurement with no warmup to test the cold-start hypothesis. loadavg is sampled at the end of each run.",
+ "runs": [
+  {
+   "tag": "quiet",
+   "n_steps": 15,
+   "median_step_ms": 50.5,
+   "min_step_ms": 46.5,
+   "max_step_ms": 57.6,
+   "decode_tok_s": 18.37,
+   "loadavg": [
+    "7.13",
+    "5.01",
+    "5.39"
+   ]
+  },
+  {
+   "tag": "pairA",
+   "n_steps": 15,
+   "median_step_ms": 52.1,
+   "decode_tok_s": 16.34,
+   "loadavg": [
+    "12.03",
+    "6.20",
+    "5.77"
+   ]
+  },
+  {
+   "tag": "pairB",
+   "n_steps": 15,
+   "median_step_ms": 70.2,
+   "decode_tok_s": 13.9,
+   "loadavg": [
+    "12.03",
+    "6.20",
+    "5.77"
+   ]
+  },
+  {
+   "tag": "cold-no-warmup",
+   "n_steps": 15,
+   "median_step_ms": "50.8-53.7 range",
+   "decode_tok_s": 17.92,
+   "loadavg": "not sampled"
+  }
+ ],
+ "findings": [
+  "Cold start is refuted: with no warmup the first decode steps are 50.8-53.7 ms, i.e. no slower than the warm quiet run, so 042106's residual is not first-touch/page-fault cost.",
+  "A single concurrent peer on the same 8 threads reproduces most of the gap: the slowest of the pair lands at 70.2 ms / 13.9 tok/s, past the gate's 63-65 ms level, while its partner keeps 52.1 ms -- so the cost is real, large (up to +39% step time) and peer-dependent, not tree-dependent.",
+  "The gate's own environment readings match the pair regime, not the quiet one: 035008 env_end [12.384, 8.331, 6.211] and 033005 env_end [13.995, 8.419, 6.298], against quiet loadavg [7.13, 5.01, 5.39].",
+  "Identical code spans 50.5 -> 70.2 ms/step (1.39x) in this probe, and 035008 already measured a 4.9% b1 swing between two arms of the SAME commit ed60452. A 26% residual is therefore inside what the instrument can produce with no code difference at all."
+ ],
+ "conclusion": "The 042106 framing ('26% residual on the highest-leverage case' = a code lead worth chasing) is retracted. decode_b1's gate-level level is dominated by co-resident load, which is why the case is also the one that swings most in A/A. No code change follows from it, and none was built this round.",
+ "caveats": [
+  "Absolute loadavg is a poor predictor: the quiet run still reads 7.13 and stays fast, while the pair at 12.03 is slow. What matters is a co-resident CPU-bound neighbour, not the 1-minute average, so this probe does not yield a live gate-time control -- only an upper bound on the environment's cost.",
+  "The probe does not fully close the gap: quiet 18.37 tok/s vs gate 15.4-15.9 leaves ~15% unaccounted for after the ~5% A/A null, and the remaining candidate is the gate harness itself (two sequential arms in one process, 4 rounds, tokenizer and detokenizer work around the timed generate). Separating those needs the per-round env series the gate already prints, not another microbenchmark.",
+  "Single host, one repetition per condition; the pair runs are two concurrent instances rather than a controlled background load, so the 70.2 ms figure is an illustration of magnitude, not a calibrated coefficient."
+ ],
+ "implication_for_carry_item_1": "This is the third independent observation that decode_b1 noise, not code, decides sub-1.03 rounds (033005 load drift, 035008 A/A 4.9%, now 1.39x under a peer). The 1.03 accept bar is ~2.3x the A/A null half-width and the 0.98 case floor sits inside the null, so recalibration is the highest-value change available and it stays human-blocking."
+}

@@ -1,0 +1,112 @@
+{
+ "cycle": "063237",
+ "kind": "no_gate",
+ "branch": "bench-dev-improved-063237-agent1",
+ "base_sha": "40a42db",
+ "approved_proposal": "prefill-sched-063237",
+ "decision": "rejected",
+ "passed": false,
+ "perf_index": 1.0,
+ "b8_tok_s": 79.2357,
+ "b8_basis": "unchanged; accepted v008 level = benchmarks/ledger/172002.json metrics.decode_b8.candidate.primary_tok_s 79.23574815981877 tok/s. No timing was measured this cycle, so the level is carried, not re-derived.",
+ "one_variable": "Whether the heartbeat subcommand refreshes the cycle lock unconditionally or only after proving ownership: --run-id becomes a required argument and cmd_heartbeat exits 1 without touching LOCK/OWNER when there is no lock, no run id, or a run id that does not match owner.json. acquire(), release_checked(), the TTL, owner.json and every documented command keep their behaviour; no gate semantics, no timed path, no mini_vllm/ edit.",
+ "changed_files": [
+  "scripts/cycle_guard.py",
+  "tests/test_cycle_guard_heartbeat_ownership.py",
+  "benchmarks/results/gates/063237/no_gate.json",
+  "benchmarks/results/gates/063237/pytest.json",
+  "benchmarks/ledger/063237.json"
+ ],
+ "timed_path_untouched": true,
+ "timed_path_proof": [
+  "git diff 40a42db -- mini_vllm/ benchmarks/bench_gate.py benchmarks/check_accuracy.py benchmarks/golden/ is empty (0 lines): the two touched files are the cycle lock CLI and one new test module",
+  "cycle_guard.py is imported by no benchmark, gate or accuracy path (run_gate/bench_gate/check_accuracy import nothing from scripts/cycle_guard.py) and runs once at the start and once at the end of a cycle, outside the timed window",
+  "the gate was not invoked on this cycle, so no timing was burned; perf_index is recorded 1.0 because nothing was measured",
+  "relevance to timing: the lock is the only thing that keeps two cycles from timing the same box; the 062055 GEMM measurement showed the same probe move 569.4 -> 853.7 GFLOPS between loadavg 11.5 and 1.6 (1.50x), so a lock that cannot be reclaimed is a measurement hazard even though it burns no clock itself"
+ ],
+ "reason": "cmd_heartbeat gated its owner check on the flag being present (`if args.run_id and owner.get('run_id') != args.run_id`), so `python scripts/cycle_guard.py heartbeat` with no arguments refreshed whatever lock was on disk and exited 0. Combined with the 30-minute TTL, that lets any process hold a dead cycle's lock fresh forever: the dead owner will never call release, the TTL can never expire the directory, and every later cycle prints `cycle skipped: lock_busy`. Re-proved on 40a42db with the real CLI on two throwaway clones. Control: a lock left at age 3600 s (> the 1800 s TTL) by run_id dead-000001 is taken over normally and `start` returns {\"acquired\": true}. With the same expired lock, one bare `heartbeat` (rc 0) returns the lock to age 0.0 and `start` now returns {\"acquired\": false, \"reason\": \"lock_busy\", \"holder\": {\"run_id\": \"dead-000001\"}, \"age_s\": 0.1}. Patched: the bare call exits 2 at parse time ('the following arguments are required: --run-id'), the lock stays at age 3600 and `start` acquires immediately; `heartbeat --run-id dead-000001` still returns ok with age 0.0; a foreign id refuses; a call with no lock exits 1 instead of 0. The failure direction is fail-closed -- refusal leaves LOCK and OWNER byte-identical.",
+ "defect_provenance": [
+  "scripts/cycle_guard.py cmd_heartbeat: the ownership comparison is short-circuited by `args.run_id` being falsy, and every refusal path returned before the patch with exit code 0",
+  "055436 and 060611 both recorded the fail-open heartbeat while deferring it behind the more severe unguarded release; 062055 landed the release fix, which makes heartbeat the last unproved write on the lock's ownership surface",
+  "the same command pre-dates the TTL, so nothing in the documented flow (start/release/status) depends on a bare heartbeat: the runbook has 0 references to it",
+  "consequence direction: a refreshed dead lock produces repeated skipped cycles and needs a manual rm -rf of .orchestrator/cycle.lock; the inverse bug (deleting a live lock, fixed in 062055) produced overlapping benchmarks, which is why both halves of the ownership proof are needed"
+ ],
+ "correctness_evidence": {
+  "bite": "Real CLI, two throwaway clones at 40a42db, lock seeded at age 3600 s with owner.json run_id dead-000001. Unpatched: control `start` acquires; after one bare `heartbeat` (rc 0, age 0.0) `start` returns lock_busy against the dead owner. Patched: bare `heartbeat` rc 2, age still 3600.0, `start` acquires; owner heartbeat still rc 0 / age 0.0.",
+  "before_after": "before: heartbeat refreshes any lock and returns 0 even when it cannot prove ownership (no lock -> {'ok': false, 'reason': 'no_lock'} rc 0). after: bare call rc 2 and the lock mtime is untouched (3600 -> 3600); foreign id rc 1 with the lock untouched; missing lock rc 1; owner id rc 0 with the lock refreshed to age 0.0.",
+  "no_false_refusal": "The documented flow still works: this cycle's own lock was acquired by the base script and released with --run-id 063237 by the patched script, and the full suite keeps every existing test (760 -> 766, 0 failures).",
+  "negative_control": "tests/test_cycle_guard_heartbeat_ownership.py against the 40a42db scripts/cycle_guard.py (sha256 89b397c6...): 4 failed, 2 passed -- the four guards are bare-call-refuses, foreign-id-refuses, no-lock-refuses and the CLI requirement; against the patched script (sha256 1f415dde...): 6 passed.",
+  "suite": "python -m pytest tests/ -q -p no:cacheprovider -> 766 passed, 1 warning in 22.17s (baseline 760 at 40a42db, delta +6)"
+ },
+ "test_suite": {
+  "command": "python -m pytest tests/ -q -p no:cacheprovider",
+  "result": "766 passed, 1 warning in 22.17s",
+  "passed": 766,
+  "failed": 0,
+  "errors": 0,
+  "skipped": 0,
+  "baseline": 760,
+  "delta": 6
+ },
+ "proposals": [
+  {
+   "id": "prefill-sched-063237",
+   "lane": "prefill-sched",
+   "verdict": "approved",
+   "gist": "heartbeat requires --run-id and proves ownership against owner.json; bare or foreign invocation exits non-zero without touching LOCK/OWNER. Measured: a dead owner's 3600 s lock (TTL 1800 s) is returned to age 0.0 by a bare heartbeat rc 0 and `start` then reports lock_busy forever; patched, bare heartbeat exits 2, the age stays 3600, and `start` acquires. 760 -> 766, negative control 4 failed / 2 passed."
+  },
+  {
+   "id": "verification-063237",
+   "lane": "verification",
+   "verdict": "deferred",
+   "gist": "Gates the four hardcoded 'measured' recommendation sentences on a presence+band check (else '未验证'), intact data byte-identical, 760 -> 766, negative control 5 failed / 79 passed. NEXT CYCLE DEFAULT."
+  },
+  {
+   "id": "attn-kv-063237",
+   "lane": "attn-kv",
+   "verdict": "deferred",
+   "gist": "Derived-artifact writers still truncate the final name: RLIMIT_FSIZE=1024 leaves gate_registry.json at 1,024 B (JSONDecodeError char 1022) and both --check gates exit 1; patch stages + fsync + os.replace at 9 call sites, 760 -> 764, negative control 3 failed / 1 passed."
+  },
+  {
+   "id": "runtime-threads-063237",
+   "lane": "runtime-threads",
+   "verdict": "deferred",
+   "gist": "--check polices 8 derived paths; patch replays trend then dashboard (8 -> 11 paths, 11/11 red control) and adds a read-only scripts/check_consistency.py (129 rows, 0 findings intact; 5/5 mutations named red). 760 -> 782 with both."
+  },
+  {
+   "id": "gemm-linear-063237",
+   "lane": "gemm-linear",
+   "verdict": "deferred",
+   "gist": "MFU denominator is min() of up to 15 samples on a 2048-square GEMM; provenance-only fix (median from the same samples + one unconditional note), 760 -> 763, negative control 3/3, committed data prose only. Edits the same two files as verification-063237."
+  },
+  {
+   "id": "memory-capacity-063237",
+   "lane": "memory-capacity",
+   "verdict": "deferred",
+   "gist": ">=1 validator on --num-kvcache-blocks/--kvcache-block-size exits 2 in parse_args before any output dir; 760 -> 765, negative control 4 failed / 1 passed, intact render byte-identical."
+  },
+  {
+   "id": "decode-sampling-063237",
+   "lane": "decode-sampling",
+   "verdict": "deferred",
+   "gist": "11-test stop/zero-token contract module green on the unmodified tree, 760 -> 771, negative controls 6 failed / 5 passed and 2 failed / 9 passed; all three defects it pins sit in frozen mini_vllm/."
+  },
+  {
+   "id": "g0-package-063237",
+   "lane": "g0-package",
+   "verdict": "deferred",
+   "gist": "docs-only G0/G5 decision packet over six correctness items (engine permanently fatal on non-finite SamplingParams with a KV block leaked per retry, loader accepts NaN/inf, _apply_chat_template fabricates a transcript); waits on a human SIGNED ruling."
+  }
+ ],
+ "deferred_findings": [
+  "verification-063237 (NEXT CYCLE DEFAULT): the four hardcoded 'measured' recommendation sentences in make_report (~840/849/856/866) must be gated on presence+band, else print '未验证'. Patch /tmp/qv-062055/verification-062055.patch. Its own probe shows two false sub-clauses survive (R2 cpu_util 0.46 vs measured 0.883/0.914; R3 23 -> 13 tok/s vs S8 10.12 -> 13.46).",
+  "attn-kv-063237: derived-artifact writers still non-atomic; a crash leaves a truncated gate_registry.json under the final name. Worse variant measured by the same lane: a crash inside version_snapshot leaves versions/v009/ledger.jsonl at 1,024 B with no manifest, prelease_publish refuses forever, `--check` still exits 0, and only rm -rf versions/v009 clears it. Patch /tmp/qa-062055/attn-kv-062055.patch.",
+  "runtime-threads-063237: --check must police PERF_TREND.md + figs/perf_trend.svg + figs/perf_abs.svg in publish order (8 -> 11 paths); new read-only scripts/check_consistency.py has 0 findings on the intact tree and 5/5 named red mutations. Patches /tmp/qb-062055/out/062055-runtime-threads-trend-check.patch and /tmp/rb-063237/out/063237-runtime-threads-consistency.patch.",
+  "memory-capacity-063237: >=1 validator for --num-kvcache-blocks/--kvcache-block-size. New silent-provenance holes measured: --max-num-batched-tokens 0 exits 0 and records 0 in env.json while the engine clamps to 32; --reps 0 exits 0 and publishes an all-'—' S1 table with the IndexError hidden in summary.csv. Patch /tmp/rm-063237/staged/memory-capacity-063237.patch.",
+  "gemm-linear-063237: provenance-only MFU denominator fix (min() of 15 samples on a 2048-square shape), and the measured honest batch-1 number: 20.97% of the 25.90 tok/s memory roofline vs the published 0.733% of 882.9 GFLOPS compute peak (28.6x understatement). Patch /tmp/qg-062055/gemm-linear-062055.patch.",
+  "decode-sampling-063237: 11-test contract module; new measured boundary defect -- a stop string that starts before the min_tokens character floor and completes after it is never honoured, and the verdict flips between 8 and 9 on identical completion (sharding dependent). /tmp/rk-063237/staged/test_decode_stop_and_zero_token_contract.py.",
+  "G0/G5 batch (unchanged, highest severity in the queue): non-finite SamplingParams make the engine permanently fatal and leak a KV block per retry (/tmp/zs-053951/staged/prefill-sched.patch); loader byte validation REFUSE (/tmp/wg-055436/final/loader.patch); _apply_chat_template drops kwargs or fabricates a transcript; _cache_view short-table non-refusal; streaming zero-token prompt returns 200 + engine_error (NEEDS-REWORK, no patch).",
+  "residual: a bare heartbeat is no longer able to refresh a foreign lock, but nothing yet proves the TTL itself is longer than a real cycle (the runbook has no heartbeat step), so a cycle that legitimately exceeds 30 minutes still loses its lock to the next starter; and a normal-looking `git add -A` can still commit a truncated derived artifact because --check never lists it."
+ ],
+ "main_touched": false
+}

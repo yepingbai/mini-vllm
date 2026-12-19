@@ -1,0 +1,49 @@
+{
+  "schema_version": 1,
+  "run_id": "034015",
+  "created_at": "2026-12-02T03:49:55+0800",
+  "branch": "bench-dev-improved-034015-agent1",
+  "proposal_id": "api-034015",
+  "agent": "agent1",
+  "tl_approval": "APPROVED:api-034015",
+  "tl_signoff": "REJECTED",
+  "decision": "rejected",
+  "reason": "/v1/completions tokenized string prompts inline on the uvicorn event loop over an unbounded body, so one oversized -- even rejected -- prompt froze /health, /metrics and all in-flight SSE for the encode: real Qwen3 tokenizer 1 MB = 0.73 s 400 with a 724 ms loop stall (500 KB: 329 ms), linear in body size (18 MB = 19.4 s on real uvicorn, 2 health samples in 19.9 s). Moved the same measurement to asyncio.to_thread: identical 400s, worst loop gap 14-22 ms at 1 MB, health p95 1.7 ms. 1 red (1004 ms) -> 1 green, suite 989 -> 990, accuracy 12/12.",
+  "notes": "no_gate sentinel: no timing claimed (perf_index 1.0). bench_gate.py drives LLMEngine directly and never constructs the app; the patch only changes the thread that runs the pre-validation encode. Re-verified independently by the lead with the real Qwen3 tokenizer in-process (base 329/724 ms loop stall -> patched 21.7/13.8 ms at unchanged 400s). Deferred: mem-034015 (zero-block bail-out message inert in all three prescriptions), ver-034015 (A15 accuracy witness), rel-034015 (published measured count 145 vs 39), smp-034015 (010139 re-validation, needs 7 assertions rewritten).",
+  "kind": "no_gate",
+  "config": null,
+  "provenance": null,
+  "rounds": null,
+  "model": {
+    "path": null,
+    "sha256": null
+  },
+  "gate_artifact": "benchmarks/results/gates/034015/no_gate.json",
+  "perf_index": 1.0,
+  "candidate": null,
+  "baseline": null,
+  "metrics": null,
+  "accuracy": {
+    "passed": null,
+    "exact": null,
+    "total": null,
+    "token_agreement": null,
+    "mode": null,
+    "git_commit": null,
+    "model_sha256": null,
+    "golden_sha256": null,
+    "invalid_token_ids": null
+  },
+  "failure_reasons": [],
+  "gates": {
+    "G0_scope": true,
+    "G1_tests": true,
+    "G2_accuracy": false,
+    "G3_performance": false,
+    "G4_reproducibility": null,
+    "G5_review": false,
+    "G6_merge": false
+  },
+  "main_touched": false,
+  "gate_duration_s": null
+}

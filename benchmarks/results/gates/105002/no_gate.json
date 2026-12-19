@@ -1,0 +1,72 @@
+{
+ "cycle": "105002",
+ "kind": "no_gate",
+ "branch": "bench-dev-improved-105002-agent1",
+ "base_sha": "4ff83a9",
+ "approved_proposal": "verification",
+ "decision": "rejected",
+ "passed": false,
+ "perf_index": 1.0,
+ "b8_tok_s": 83.31,
+ "b8_basis": "unchanged; not re-measured——8 份提案 7 份 none，本轮未施工、未跑 run_gate。",
+ "one_variable": "none built。8 个只读 specialist 全部 reject（w7 FTZ 性能为 no-op；w8 provenance.sides 只记账）；本轮改为用真判据 `decide()` 重放 62 次归档门禁，量清『关掉每条规则会接受什么』以及 CV 到底在拦什么。",
+ "judge_replay": {
+  "path": "benchmarks/results/gates/105002/judge_replay.json",
+  "doc": "docs/ANALYSIS_JUDGE_REPLAY.md",
+  "v0_reproduction": {
+   "exact_match": 60,
+   "of": 62,
+   "mismatched": [
+    "200739",
+    "231304"
+   ],
+   "note": "用各文件的 config 调真 decide()；两份不一致是早期 config 未记全判据键"
+  },
+  "variants": {
+   "V0_shipped": 4,
+   "V1_cv_recorded": 10,
+   "V2_cv_and_floors_off": 17,
+   "V3_bar_only": 18
+  },
+  "v1_confirms": "104001 的字符串反事实（4→10、救 6）在真判据下成立",
+  "cv_information": {
+   "corr_perf_index_vs_max_cv": 0.3594,
+   "corr_within_null_band": -0.108,
+   "null_band_n": 44,
+   "bar_clearers_mean_max_cv": 0.0859,
+   "below_bar_mean_max_cv": 0.0599,
+   "accepted4_mean_max_cv": 0.0576,
+   "widen_family_mean_max_cv": 0.0941,
+   "legacy_mean_max_cv": 0.0565
+  }
+ },
+ "correction_of_104001": "104001 写的『CV 的边际保护是 0』被本轮否定：CV 只在 16 次本就不过 bar 的空跑上看不出保护，而 18 次过 bar 者平均 max CV 0.086 对 44 次不过 bar 者 0.060；高 pi 集中在 CV 0.094 的 prefill-widen 重抽族（095007 已证同补丁 12 次重抽仅 2 次可复现、该补丁 in-situ 0.9206 负收益）。所以把 CV 降级为记账不是零成本：它会放行那一段的 6 次高 pi 抽样。救回 6 次的算术成立，『零成本』的结论不成立。",
+ "changed_files": [
+  "docs/ANALYSIS_JUDGE_REPLAY.md",
+  "benchmarks/results/gates/105002/judge_replay.py",
+  "benchmarks/results/gates/105002/judge_replay.json",
+  "benchmarks/results/gates/105002/no_gate.json",
+  "benchmarks/results/gates/105002/pytest.json",
+  "benchmarks/results/gates/105002/pytest.txt",
+  ".orchestrator/proposals/105002/",
+  "benchmarks/ledger/105002.json"
+ ],
+ "timed_path_untouched": true,
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/105002/pytest.json",
+  "baseline": 1295
+ },
+ "timed_path_proof": [
+  "git diff --stat 4ff83a9 -- mini_vllm/ benchmarks/bench_gate.py scripts/run_gate.py 无输出",
+  "benchmarks/results/gates/105002/ 里没有 comparison*.json，本轮未启动 run_gate",
+  "阈值/脚本默认值/ledger schema 未改；judge_replay.py 只 import decide() 并以参数切换变体，未改判据代码",
+  "未改 CYCLE_RUNBOOK.md、未新增提案、未合并任何分支"
+ ],
+ "reason": "8 份提案 7 份明确 none：w1 调度块只占 step 0.015%、w2 建议的 SDPA 就是已发布代码、w3 新测的 panel 输出装配≤1.8% 且只能走已关闭的 #14/#15、w4 的 flush_denormal 上限 ≤1.01、w5 采样尾 0.504 ms、w6 指出 bar 已在仪器检测限上（MDE90 3.16%）、w7 证明 FTZ 在 12/12 贪心路径上是 no-op、w8 的 provenance.sides 只记账不提判定。按协议只批准 1 个且必须是性能变量，故不施工。TL 用这一轮做了决定性的一件事：不重写判据，import run_gate.decide() 把 62 份归档 comparison.json 用各自的 config 重放，V0 与记录 60/62 一致，然后只通过参数关掉规则族：V0 接受 4、CV 只记账 10、再去地板 17、只看 bar 18——104001 的字符串级反事实（4→10）在真判据下成立。但同一份重放否证了 104001 的『CV 边际保护为 0』：corr(pi,max_cv)=+0.36，过 bar 的 18 次平均 CV 0.086 对44 次不过 bar 者 0.060，而空分布带内（0.95-1.035）corr=−0.11；把抽样按来源分开后，过 bar 的高 pi 集中在CV 0.094 的 prefill-widen 重抽族（其余 0.057），而那一族已由 095007（同补丁 12 次重抽、2 次接受）与in-situ 0.9206 双重否定。所以救回 6 次的算术没错，但『零成本』错了：那 6 次来自一个已知不可复现的时段，CV 恰好把它标了出来。结论：要动的是 bar 的可达性（已挂起的 PROPOSAL_GATE_CALIBRATION），不是 CV。只钉数、不改判定；未合并、无新版本（v011）。",
+ "correctness_evidence": {
+  "bite": "我上一轮把『CV 拦下的 14 次真效应 96% 高于 1.03』当成结论，并写下『CV 的边际保护是 0』；那 14 次的 CV 其实全是 0.08-0.13，而且集中在同一天同一份补丁的重抽里——我用真判据重放一遍才看见，救回的 6 次和『不可复现的那一族』是同一批抽样。",
+  "before_after": "before: 'CV 在否决真赢家，且零成本可降级。' after: 'CV 否决的是高 pi 与高 CV 同现的同一批抽样，而该批已被独立证明不可复现；降到只记账会接受 10 次而非 4 次，其中 6 次来自那一批。'"
+ },
+ "next_variable": "不再做判据侧分析。下一轮按 w8 的方向做一次真施工：把 `--serve` 路径已有的运行时信封（affinity/torch 线程/OMP-MKL 环境）落进 comparison.json.provenance.sides，只记账不改判定，为 G4 补上唯一还没记的字段；它不提升 perf_index，所以要在 ledger 里明确写成证据脊柱修复。",
+ "extra": "只读轮；无 --no-ff 合并；无新版本；judge_replay.py 可复跑（约 0.5 s）。"
+}

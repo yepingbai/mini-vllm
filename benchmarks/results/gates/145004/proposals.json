@@ -1,0 +1,502 @@
+{
+  "schema_version": 1,
+  "cycle": "145004",
+  "filed": [
+    "w1",
+    "w2",
+    "w3",
+    "w4",
+    "w5",
+    "w6",
+    "w7",
+    "w8"
+  ],
+  "lane_count": 8,
+  "approved": "145004-a243-witness-hoist",
+  "record": "benchmarks/results/gates/145004/proposals_decision.json",
+  "note": "8 条只读车道的提案逐条落盘在 /data/home/lucasbai/dsh_output/145004/<lane>/proposal.json；这里是 TL 视角的登记表。approved 恰好 1 条（w1，§7.317.K 的队首第 1 位：把 A243 的 witness 解引用从 `perf_index==1.0` 分支里提出来）；w2/w4/w5/w6 四条 ready/PATCH_READY 顺延下一轮队列；w3 同样 deferred（A17+A19 必须一起修）；w7 是 KV 设计轮，任何候选都要单独一轮带性能门禁；w8 是审计（recorded，不产出代码）。",
+  "proposals": [
+    {
+      "id": "145004-a243-witness-hoist",
+      "lane": "w1: checker",
+      "status": "approved",
+      "verdict": "PATCH_READY",
+      "title": "A243: dereference timed_path_proof independently of perf_index parity",
+      "one_variable": "Whether the witness named by timed_path_proof is dereferenced for a row whose perf_index is not exactly 1.0. Nothing else changes: the same rows are in scope (timed_path_untouched is exactly True, numeric perf_index), the same witness resolution order (gate dir, then repo root), the same silence for prose/missing/unreadable witnesses, the same empty-intersection clean case, and the same counters [claiming, at-parity, off-parity] (the `else` keeps ngpar_counts[1] counting only parity rows). The one consequential text edit is the ERROR message, which used to assert 'pins perf_index at parity' and would otherwise lie once it can fire on an off-parity row; it now prints the index it actually saw.",
+      "evidence": {
+        "before": "Unpatched arm over the toy tree: findings=1 (1 WARN A243-no-gate-parity naming perf_index=1.02, 0 ERROR), counts=[1,0,1]; the witness at benchmarks/results/gates/900001-toyA/timed_path_proof.json with timed_path_intersection=['mini_vllm/engine/llm_engine.py'] was never opened. Toy B (timed_path_untouched=false) produced no line at all. Log: logs/toy_before_patch.log. Real-repo baseline (unpatched, cwd=/home/lucasbai/code/mini-vllm): scanned 1071 evidence dir(s); ERRORS: 0 (0 baselined, 0 new); WARNINGS: 442; RESULT: PASS; 0 A243 lines in 746 lines of output, 72.16s. Log: logs/real_baseline_unpatched.log.",
+        "after": "Patched arm over the same toy tree: findings=2 - WARN A243-no-gate-parity (perf_index=1.02) AND ERROR A243-timed-path-proof-intersection naming witness 'benchmarks/results/gates/900001-toyA/timed_path_proof.json', measured=True and timed_path_intersection=['mini_vllm/engine/llm_engine.py']; errors=1 warns=1, counts=[1,0,1]. Log: logs/toy_after_patch.log. Real repo, read-only, cwd=/home/lucasbai/code/mini-vllm, patched scanner: scanned 1071 evidence dir(s); ERRORS: 0 (0 baselined, 0 new); WARNINGS: 442; RESULT: PASS; 71.30s; diff against the unpatched baseline log is EMPTY (0 lines, exit 0). NOTE the archive's current warning count is 442, not the 438 the task text assumed; 438 was stale - the two runs agree exactly, which is what the no-verdict-change claim rests on. git status --porcelain in the real repo: 0 lines before and after. Logs: logs/real_patched.log, logs/real_diff.txt.",
+        "red_green": "RED (unpatched): a row that swears the timed path untouched, publishes 1.02 and cites a witness listing mini_vllm/engine/llm_engine.py as moved reports only 'WARN A243-no-gate-parity' - the contradiction is invisible. GREEN (patched): the same row reports the WARN plus 'ERROR A243-timed-path-proof-intersection' that quotes the witness path and the intersection. Toy B (timed_path_untouched=false, identical witness) is unchanged: silence before and after, and that is correct rather than a miss - a row that disclaims the untouched claim does not contradict a witness that agrees the timed path moved; the arm's scope predicate is the claim itself, and the existing test test_measured_row_may_publish_its_index pins that exclusion. Closing the false-row half is a second variable (and would need a new invariant, e.g. a no_gate row that publishes any index while its witness records a moved timed path), so this round does not take it.",
+        "false_positive_check": "1) On the real archive the patched arm reports findings=0, counts=[1003,1003,0] (same as unpatched). 2) 262 of the 1003 claiming rows carry a timed_path_proof that actually resolves to a readable JSON file; every one of those 262 records an empty or absent timed_path_intersection, so the newly-hoisted dereference opens 262 real witnesses and fires 0 times - the hoist does not turn prose pointers or clean witnesses into noise. 3) The 1005 proof values that are prose/bullet lists, the 6 timed_path_untouched=false rows and the 32 rows without the field stay exactly as silent as before (their skip sites are untouched). 4) No message is emitted for a missing/unreadable witness, by design and unchanged: escalating those would fire on roughly 740 prose pointers in this archive and would change the current verdict, so it is not part of this variable. 5) A243 arm-level run over the real gates dir: 0 findings, 0 errors. 6) Patch sanity: git apply --check -R succeeds against the as-is file; git diff --stat = 1 file changed, 4 insertions(+), 3 deletions(-)."
+      },
+      "why_this_one": "This is the smallest possible change that closes a real bypass in the release-safety checker: the row's two author-writable fields, perf_index and timed_path_proof, are read by two arms that never meet, and A243 was written to set them against each other - but it gated the harder half behind the softer half's test, so a row that publishes an off-parity index (the very sign that a comparison ran) silently opted out of having its citation opened. Removing the `continue` costs three lines, keeps every existing severity assignment and every existing test green (19 passed), and is provably verdict-neutral on today's archive (byte-identical 746-line report: ERRORS 0, WARNINGS 442, RESULT PASS, 1071 dirs scanned) while converting the toy row from 'one advisory WARN, zero ERROR' into 'WARN + ERROR naming the witness'. It has no runtime surface - check_evidence.py is a read-only validator that nothing in mini_vllm/, benchmarks/bench_gate.py or scripts/run_gate.py imports - so it cannot perturb a measured window, and its blast radius is one function whose contract is already pinned by two dedicated test files."
+    },
+    {
+      "id": "145004-prelease-approved-guard",
+      "lane": "w2: queue-2 / prelease_publish decision-record parsing",
+      "status": "deferred",
+      "verdict": "PATCH_READY",
+      "title": "prelease_publish: guard a non-dict `approved` in proposal_approval_mismatch before .get('id')",
+      "one_variable": "Only the `approved` read at scripts/prelease_publish.py:449 changes, from an unguarded `.get(\"id\")` chain to the record_ledger.py:302-303 conditional expression. No other line, message, return value, ordering or refusal policy is touched.",
+      "evidence": {
+        "before": "pristine copy, tests/test_r2_approved_guard.py: `8 failed, 8 passed in 0.49s`; representative traceback ends `scripts/prelease_publish.py:449: AttributeError: 'bool' object has no attribute 'get'`. CLI with a bare-string `approved` in gates/000001: `[--check] exit=1`, `[--run-id 000002 --check] exit=1`, `[--run-id 000001 --check] exit=1`; bare --check traceback = main :1221 -> main :1031 `mismatches = archive_proposal_mismatches()` -> :473 listcomp/genexpr -> :449 `approved = (decision.get(\"approved\") or {}).get(\"id\")` -> `AttributeError: 'str' object has no attribute 'get'`.",
+        "after": "patched copy: guard file `16 passed in 0.16s`, guard+binding `23 passed`, guard+binding+run_tree `39 passed`. CLI with the same injected file: `[--check] exit=0`, `[--run-id 000002 --check] exit=0`, `[--run-id 000001 --check] exit=0`; after output contains the normal report plus `! proposal binding: 1 archived row(s) cite an approval their decision file never recorded ... ledger row 151003 cites proposal profile-attribution but gates/151003/proposals_decision.json approved 151003-profile-attribution`. Healthy archive before vs after, elapsed/changed masked: `(no diff)`. Patch does not touch the real repo: sha256 of /home/lucasbai/code/mini-vllm/scripts/prelease_publish.py == 4b366d986e63c16b9a33e901dbac34dc7fe11c3c13b8f4f284dbbd83829723de, identical to the pristine copy used to build the diff.",
+        "red_green": "RED 8 failed / 8 passed; GREEN 16 passed (guard file alone). Failures were exactly the truthy non-dict cases (\"lane-a\", [\"lane-a\"], 7, True) in both the direct call and the archive-scan test; the 8 that were already green are the falsy controls (None, \"\", [], {}) plus the dict-shaped control ({\"id\": [\"lane-a\"]}, which old code survives because the is-string check catches it) and the two false-positive guards.",
+        "false_positive_check": "Three independent checks. (a) Shape identity: a script compares the stripped text of prelease_publish.py:449-450 with record_ledger.py:302-303 -> `identical: True`. (b) No behaviour change on valid input: tests/test_prelease_proposal_binding.py (existing suite for this function) stays green at 23/39 passed, and a genuine mismatch is still reported: `test_a_real_mismatch_is_still_reported` asserts the message contains `approved lane-b`; the live CLI still prints the 151003 mismatch. (c) Whole-command output on a healthy archive is identical before vs after once `elapsed`/`changed` are masked. Also confirmed the repo's own current archive contains zero gate dirs with a non-dict `approved` (762 decision files, 0 malformed), so this bug is latent rather than already burning a real cycle — the injection was synthetic and confined to /tmp/r2_guard."
+      },
+      "why_this_one": "It is the smallest possible change that removes a whole-command kill switch: +2/-1 on a single line, word-for-word the guard already shipping in scripts/record_ledger.py:302-303 for the same field, verified identical by script. It is also the only one of the queue-2 candidates where the failure is triggered by an unconditionally executed code path (archive_proposal_mismatches() from main():1031), so a single malformed file in an unrelated archived gate dir turns a read-only `--check` into a traceback and exit 1 — a diagnostic tool that crashes on bad data instead of reporting on it. The fix is behaviour-preserving for every well-formed record (verified by diffing full CLI output and by the existing binding suite), it cannot introduce a new refusal, and its residual risk is confined to the pre-existing 'unparseable artifact is another check's turf' policy rather than being new logic."
+    },
+    {
+      "id": "145004-a17-a19-toplevel-guard",
+      "lane": "w3: queue-3 / check_evidence hardening",
+      "status": "deferred",
+      "verdict": "PATCH_READY",
+      "title": "Guard the two remaining top-level `decision.get(...)` reads (A17, A19) so a syntactically valid non-object proposals_decision.json cannot abort the whole scan",
+      "one_variable": "Insert `if not isinstance(decision, dict): continue` immediately after the json.load try/except in check_ledger_approval (A17, before line 2110) and in check_landed_files (A19, before line 2300). Nothing else changes: no new checks, no message text, no counter semantics touched for dict payloads, no change to A18 or to the loader.",
+      "evidence": {
+        "before": {
+          "sites": "A17 scripts/check_evidence.py:2110-2111: `approved = (decision.get(\"approved\") or {}).get(\"id\") if isinstance(decision.get(\"approved\"), dict) else None` -- the isinstance test itself evaluates decision.get first, so a non-dict dies there. A18 :2174-2175 already guarded. A19 :2300: `approved = decision.get(\"approved\")` -- unguarded.",
+          "failure": "grep of the pristine scan: AttributeError from json-valid non-object payloads. Example pre-patch stderr: File \".../scripts/check_evidence.py\", line 2111, in check_ledger_approval -> AttributeError: 'list' object has no attribute 'get' (same at 'str'/'int'/'NoneType').",
+          "fixtures_pristine": {
+            "ctrl_({})": {
+              "exit": 1,
+              "stdout_lines": 312,
+              "traceback": false,
+              "findings": 8,
+              "summary": "ERRORS: 6 (0 baselined, 6 new); WARNINGS: 2; RESULT: FAIL (6 new error(s))",
+              "note": "6 errors are A1/A3/A4/A5/A7 on the deliberately skeletal synthetic no_gate.json, not A17/A19"
+            },
+            "list_([])": {
+              "exit": 1,
+              "stdout_lines": 13,
+              "traceback": true,
+              "findings": "none rendered (11 indented traceback frames only)",
+              "summary": "absent -- no ERRORS:/WARNINGS:/RESULT: line"
+            },
+            "str_(\"x\")": {
+              "exit": 1,
+              "stdout_lines": 13,
+              "traceback": true,
+              "findings": "none rendered",
+              "summary": "absent"
+            },
+            "int_(42)": {
+              "exit": 1,
+              "stdout_lines": 13,
+              "traceback": true,
+              "findings": "none rendered",
+              "summary": "absent"
+            },
+            "null": {
+              "exit": 1,
+              "stdout_lines": 13,
+              "traceback": true,
+              "findings": "none rendered",
+              "summary": "absent"
+            }
+          },
+          "single_fix_insufficient": "With ONLY the A17 guard applied, the same [] fixture still exits 1 with a traceback, now at check_evidence.py:2302 in check_landed_files -> `approved = decision.get(\"approved\")` -> AttributeError: 'list' object has no attribute 'get'. Log: logs/red_a17only_still_aborts_at_a19.log. A17 runs before A19 in run(), so fixing either one alone just moves the abort two functions later."
+        },
+        "after": {
+          "patch": "one_variable.diff: exactly 2 hunks, +4/-0, each insertion the two lines `        if not isinstance(decision, dict):` / `            continue`, word-for-word identical to the A18 guard at :2174-2175. `python3 -m py_compile` passes on the patched file.",
+          "fixtures_patched": {
+            "ctrl_({})": {
+              "exit": 1,
+              "stdout_lines": 312,
+              "traceback": false,
+              "findings": 8,
+              "summary": "ERRORS: 6 (0 baselined, 6 new); WARNINGS: 2; RESULT: FAIL (6 new error(s))"
+            },
+            "list_([])": {
+              "exit": 1,
+              "stdout_lines": 312,
+              "traceback": false,
+              "findings": 8,
+              "summary": "ERRORS: 6 (0 baselined, 6 new); WARNINGS: 2; RESULT: FAIL (6 new error(s))"
+            },
+            "str_(\"x\")": {
+              "exit": 1,
+              "stdout_lines": 312,
+              "traceback": false,
+              "findings": 8,
+              "summary": "ERRORS: 6 (0 baselined, 6 new); WARNINGS: 2; RESULT: FAIL (6 new error(s))"
+            },
+            "int_(42)": {
+              "exit": 1,
+              "stdout_lines": 312,
+              "traceback": false,
+              "findings": 8,
+              "summary": "ERRORS: 6 (0 baselined, 6 new); WARNINGS: 2; RESULT: FAIL (6 new error(s))"
+            },
+            "null": {
+              "exit": 1,
+              "stdout_lines": 312,
+              "traceback": false,
+              "findings": 8,
+              "summary": "ERRORS: 6 (0 baselined, 6 new); WARNINGS: 2; RESULT: FAIL (6 new error(s))"
+            }
+          },
+          "note_on_exit_1": "Exit 1 after the patch is the fixture's own six synthetic A1/A3/A4/A5/A7 findings on the skeleton no_gate.json, not the crash: the scan now reaches its summary. The signal is traceback false + 312 stdout lines + a rendered ERRORS:/RESULT: pair, which the four non-dict payloads previously never produced.",
+          "real_repo_read_only": {
+            "cwd": "/home/lucasbai/code/mini-vllm",
+            "before": "ERRORS: 0 (0 baselined, 0 new); WARNINGS: 442; RESULT: PASS; exit 0",
+            "after": "ERRORS: 0 (0 baselined, 0 new); WARNINGS: 442; RESULT: PASS; exit 0",
+            "diff": "output byte-identical before vs after (746 lines each, diff empty). NB: the brief expected 438 warnings; this checkout reports 442, measured twice identically, so 442 is today's number and the delta from the brief is not introduced by this patch.",
+            "a17_a19_counters": "approval and landed-files counters unchanged because every archived decision file is a dict."
+          },
+          "full_copy": {
+            "path": "/tmp/r3b_a17a19",
+            "result": "ERRORS: 0 (0 baselined, 0 new); WARNINGS: 501; RESULT: PASS; exit 0",
+            "delta_vs_real": "+59 warnings, all from a single check: A141-gate-golden-pointer (real 0, copy 59). 59 archived comparison.json files record an absolute config.golden='/home/lucasbai/code/mini-vllm/benchmarks/golden/golden.json', which resolves to the real repo, not to the copy's frozen /tmp/r3b_a17a19/benchmarks/golden/golden.json. Those 59 advisories are relocation artifacts of copying the tree, not a second measurement of the same quantity: 442 path-independent findings + 59 path-dependent ones = 501. The two numbers must not be compared as if the copy were a second opinion on the real archive."
+          }
+        },
+        "red_green": {
+          "red": "pristine: 4/4 non-dict payloads ([] , \"x\", 42, null) -> traceback, 13 stdout lines, no summary, exit 1. A17-only patch: still traceback, now at check_landed_files:2302.",
+          "green": "patched: 4/4 non-dict payloads -> no traceback, 312 stdout lines, full counters + `ERRORS: 6 (...); WARNINGS: 2` + `RESULT: FAIL (6 new error(s))`, exactly the control's shape, exit 1 for the fixture's unrelated synthetic errors.",
+          "why_both_land_together": "A17 (check_ledger_approval) and A19 (check_landed_files) are independent top-level loops both reached from run(). Repairing only A17 leaves run() aborting later at A19:2300 on the very same file, which the A17-only run demonstrates. One hunk alone is not a fix, it is a shorter stack trace; the variable under test is 'no non-dict decision file aborts the scan', and only +4/-0 across both hunks establishes it."
+        },
+        "false_positive_check": {
+          "control_unchanged": "ctrl {} output is identical before vs after at 312 lines / 8 findings, same six A1/A3/A4/A5/A7 errors and two warnings. The only textual difference anywhere is a self-instrumentation counter, `dead-statement: 6634 block(s)` -> `6636 block(s)`, i.e. the scanner counting its own two new statements; zero findings changed.",
+          "real_repo_unchanged": "Real-repo output is byte-identical before vs after (diff empty), 0 errors / 442 warnings / PASS, exit 0 -- the guard never fires on a dict.",
+          "no_new_findings": "No A17-approval-unbound or A19-landed-files-unlisted finding appears in any fixture, in the real repo, or in the copy.",
+          "skip_semantics": "Non-dict dirs are counted by A17 in approval_counts[0] and by A19 in landed_counts[0] but bind nothing; A19 does not count them as 'legacy skipped' (that counter is for pre-schema dict records). Expected and stated in risk, not hidden."
+        }
+      },
+      "why_this_one": "It is the smallest change that removes a whole-class crash: two copies of a guard the file already uses, +4/-0, no new behaviour, no message change, no counter change for any payload the archive actually contains. It is also demonstrably incomplete at any smaller size -- the A17-only run still dies at A19 -- so the pair is the correct unit and cannot be split into two proposals. The residual gap it deliberately leaves (a non-object decision file is skipped silently rather than reported as schema-invalid) is a separate, additive check: it needs a finding id, a message and a baseline story, none of which belong in a crash fix. Logs: /data/home/lucasbai/dsh_output/145004/w3/logs/ (before_*.log, after_*.log, real_repo_before_patch.log, real_repo_after_patch.log, copy_after_patch.log, red_a17only_still_aborts_at_a19.log). Patch: /data/home/lucasbai/dsh_output/145004/w3/one_variable.diff. The real repo was only read: all edits were made in /tmp/r3b_a17a19."
+    },
+    {
+      "id": "145004-release-state-ref-bundle",
+      "lane": "w4: release-state-verifier / scripts/check_release_state.py",
+      "status": "deferred",
+      "verdict": "PATCH_READY",
+      "title": "check_release_state.py: verify the frozen versions bundles of --ref, not just the work tree",
+      "one_variable": "The source of the versions/bundles listing only: work tree (`versions.glob('v*/manifest.json')`) is joined by the ref-side `git ls-tree --name-only <ref> benchmarks/results/versions/`, and one problem string is added when the ref lacks a slot the work tree has. Nothing else changes: same ledger reader, same dashboard read, same accepted re-derivation, same per-manifest loop, same report schema, same exit-code rule.",
+      "evidence": {
+        "before": {
+          "command": "python scripts/check_release_state.py --ref synth-no-v011   # unpatched, in /tmp/r4b_synth (work tree = prerelease, still has v011)",
+          "output": {
+            "ok": true,
+            "run_id": "134302",
+            "branch": "prerelease",
+            "ledger_cycles": 1147,
+            "accepted": 11,
+            "versions": 11,
+            "dashboard_accepted": 11,
+            "cumulative": 2.8371683108159402,
+            "ahead_of_main": 2070,
+            "problems": []
+          },
+          "exit": 0,
+          "log": "/data/home/lucasbai/dsh_output/145004/w4/logs/01_red_unpatched_synth_no_v011.log",
+          "reading": "The ref's tree has no benchmarks/results/versions/v011 at all, yet `versions: 11` (work tree) and every check pass -- the tool certifies a ref whose bundle set it never read."
+        },
+        "after": {
+          "command": "python scripts/check_release_state_patched.py --ref synth-no-v011",
+          "output_problems": [
+            "synth-no-v011 lacks frozen bundle(s) the work tree has: ['v011']"
+          ],
+          "ok": false,
+          "exit": 1,
+          "log": "/data/home/lucasbai/dsh_output/145004/w4/logs/02_green_patched_synth_no_v011.log",
+          "reading": "Same repo, same work tree, same ref: the only delta is the new problem string, and it names the exact missing bundle."
+        },
+        "red_green": {
+          "synthetic_ref": "branch synth-no-v011 = prerelease tree with `git rm -r benchmarks/results/versions/v011` committed (b4a56bcf); prerelease, origin/prerelease and origin/main untouched",
+          "proof_ref_tree_lacks_v011": "git ls-tree --name-only synth-no-v011 benchmarks/results/versions/ -> index.json v001..v010 (no v011); prerelease still lists v011; work tree still lists v011",
+          "red": {
+            "log": "/data/home/lucasbai/dsh_output/145004/w4/logs/01_red_unpatched_synth_no_v011.log",
+            "exit": 0,
+            "problems": []
+          },
+          "green": {
+            "log": "/data/home/lucasbai/dsh_output/145004/w4/logs/02_green_patched_synth_no_v011.log",
+            "exit": 1,
+            "problems": [
+              "synth-no-v011 lacks frozen bundle(s) the work tree has: ['v011']"
+            ]
+          },
+          "distinct_from_unreadable": {
+            "log": "/data/home/lucasbai/dsh_output/145004/w4/logs/06_patched_unreadable_ref.log",
+            "command": "python scripts/check_release_state_patched.py --ref synth-does-not-exist",
+            "exit": 1,
+            "problems": [
+              "cannot read synth-does-not-exist (git fetch first)",
+              "synth-does-not-exist lacks benchmarks/ledger/134302.json -- publish push not landed yet?",
+              "synth-does-not-exist dashboard accepted=None is stale vs local 11"
+            ],
+            "reading": "No 'lacks frozen bundle' string: when the ref is unreadable, ref_bundles stays None and the bundle check stays silent rather than claiming 11 bundles are missing. The bundle string is therefore a distinct, ref-resolved-only failure."
+          },
+          "empty_versions_ref_fails_closed": {
+            "log": "/data/home/lucasbai/dsh_output/145004/w4/logs/07_patched_main.log",
+            "note": "main resolves but its tree carries zero bundles and zero ledger rows; patched reports all 11 slots missing (true positive) on top of its two pre-existing problems."
+          }
+        },
+        "false_positive_check": {
+          "green_real_refs": [
+            {
+              "ref": "prerelease",
+              "unpatched_exit": 0,
+              "patched_exit": 0,
+              "patched_problems": [],
+              "logs": [
+                "/data/home/lucasbai/dsh_output/145004/w4/logs/05_unpatched_prerelease_baseline.log",
+                "/data/home/lucasbai/dsh_output/145004/w4/logs/03_green_patched_prerelease.log"
+              ]
+            },
+            {
+              "ref": "origin/prerelease",
+              "unpatched_exit": 0,
+              "patched_exit": 0,
+              "patched_problems": [],
+              "logs": [
+                "/data/home/lucasbai/dsh_output/145004/w4/logs/05_unpatched_prerelease_baseline.log",
+                "/data/home/lucasbai/dsh_output/145004/w4/logs/04_green_patched_origin_prerelease.log"
+              ]
+            }
+          ],
+          "sweep": {
+            "log": "/data/home/lucasbai/dsh_output/145004/w4/logs/10_false_positive_sweep.log",
+            "result": "prerelease, origin/prerelease and four bench-dev-improved refs that carry all 11 slots get no bundle problem; main and attn-kv-015004-backup (0 slots each) get it as a true positive."
+          },
+          "delta": {
+            "log": "/data/home/lucasbai/dsh_output/145004/w4/logs/11_verdict_delta.log",
+            "result": "patched-minus-unpatched problem sets: [] for prerelease, origin/prerelease, bench-dev-improved-002002-agent1, bench-dev-improved-003003-r2-agent1; non-empty only for main and attn-kv-015004-backup, both of which genuinely have no versions tree."
+          },
+          "main_caveat": "`main` (882232ae) is a pre-existing RED ref -- its tree has 0 ledger rows and 0 bundles, so unpatched already exits 1 with 2 problems (log 08). It therefore cannot serve as a green control; the green control is prerelease / origin/prerelease, and main is instead the proof that a resolving-but-bundleless ref fails closed with the distinct new string."
+        },
+        "tree_identity": {
+          "log": "/data/home/lucasbai/dsh_output/145004/w4/logs/09_ref_vs_worktree_versions_tree_identity.log",
+          "proof": "For ref=prerelease: `git ls-tree -r prerelease -- benchmarks/results/versions/` was reduced to '<blob-sha> <path>' and sorted, and compared with the work tree's own files hashed by `git hash-object` and printed in the same format: `diff -u` produced no output -- IDENTICAL, 67 files. The plain path listing also compares equal (`git ls-tree -r --name-only prerelease benchmarks/results/versions/ | sort | diff - <find output>` empty).",
+          "why_it_matters": "The new check compares slot NAMES; because the ref's versions tree is byte-for-byte the work tree's on a real published ref, missing_bundles is empty there by construction and the check cannot fire spuriously."
+        },
+        "patch_hygiene": {
+          "diff": "/data/home/lucasbai/dsh_output/145004/w4/one_variable.diff",
+          "stats": "+26 / -0, exactly 2 hunks",
+          "applies_clean": "`git apply --check` on a pristine `cp -a` of the real repo (/tmp/r4b_verify) succeeded; `ast.parse` OK",
+          "read_only_discipline": "the real repo /home/lucasbai/code/mini-vllm was never written to; all edits in /tmp/r4b_ref and /tmp/r4b_synth"
+        }
+      },
+      "why_this_one": "It is a one-place, +26/-0 change that closes a certification hole rather than a cosmetic one: today the verifier's verdict for `--ref` covers the ref's ledger and dashboard but nothing about the frozen bundles, which is the exact artifact set the release standard treats as immutable. The failure mode is silent -- exit 0 with \"problems\": [] on a ref missing the newest bundle -- so no downstream red flag exists. The patch keeps the new failure string distinct from 'cannot read <ref>', deliberately avoids turning an unreadable ref into an 11-bundle false alarm, fails closed on refs with no versions tree, and is proven not to change any real ref's verdict (problem-set delta empty on every ref that carries the full bundle set, with the ref-side tree proven byte-identical to the work tree's)."
+    },
+    {
+      "id": "145004-config-clamp-warning",
+      "lane": "w5: observability/logging",
+      "status": "deferred",
+      "verdict": "ready",
+      "title": "Warn exactly once on each silent Config rewrite (clamp, batched-token raise, invented max_position_embeddings)",
+      "one_variable": "Whether a rewrite emits a WARNING. The three branch conditions and the assigned values are untouched; no field, default, validation or exception changes.",
+      "evidence": {
+        "before": "Pristine config.py (189 lines), subprocess with no logging configured, real tiny Qwen3 (max_position_embeddings=256): normal -> 0 B stdout / 0 B stderr; max_model_len=512 -> 0 B / 0 B (silent, effective 256); kvcache_block_size=32 + max_num_batched_tokens=16 -> 0 B / 0 B (silent, effective 32); gate kwargs on /data/home/lucasbai/models/Qwen3-0.6B -> 0 B / 0 B. Every rewrite left no trace.",
+        "after": "Patched config.py (216 lines, +29/-2), same probe: normal -> 0 B / 0 B; max_model_len=512 -> 0 B / 74 B `max_model_len=512 exceeds max_position_embeddings=256; clamping it to 256`; kvcache_block_size=32 + max_num_batched_tokens=16 -> 0 B / 87 B `max_num_batched_tokens=16 is below kvcache_block_size=32; raising it to the block size`; gate kwargs on Qwen3-0.6B -> 0 B / 0 B (unchanged, no gate-log pollution). Effective values identical before and after in every case (256/16384, 256/16384, 256/32, 2048 on the real model).",
+        "red_green": "Pristine config.py + new tests: `4 failed, 5 passed` (the four rewrite-detecting cases fail; the five silence/non-regression cases pass, which is correct -- they guard that nothing new is emitted). Patched config.py: `9 passed in 10.55s`. No full pytest run; a targeted regression subset around Config passed: `tests/test_config_aliases.py tests/test_config_dtype_validation.py tests/test_models.py tests/test_cli_port_argument.py tests/test_token_id_tokenizer_bound.py` -> 57 passed.",
+        "false_positive_check": "The byte-level tests run a subprocess instead of capfd on purpose: under pytest the root logger already has handlers, so logging.lastResort never fires and an in-process capture would have passed against a print-based implementation too. The gate-log question was answered by running the gate's exact kwargs against the real /data/home/lucasbai/models/Qwen3-0.6B checkpoint (max_position_embeddings=40960 from its config.json) rather than against the tiny 256-position test model, and comparing before/after: 0 bytes both. doc-citation risk was measured, not guessed: 167 `mini_vllm/config.py:NNN` citations in docs/CYCLE_RUNBOOK.md, max NNN=133 < 216, so the range-only arms stay green while the anchors drift (documented above as follow-up work). Existing-test interference was checked by intersecting tests/*.py files that use caplog with files that construct Config: only the new file."
+      },
+      "why_this_one": "It is a closed, self-contained defect with an exact pass/fail shape: three known rewrite sites, one message each, zero bytes otherwise, byte-countable from outside the process. It touches no inference path, no numeric value, and no exception, so it cannot move a perf lane; and the one real blast radius (the timing gate's own Config call) was measured to be silent on the actual gate checkpoint. The only follow-up it creates is renumbering config.py citations in docs/CYCLE_RUNBOOK.md, which the range-only evidence arms will not catch."
+    },
+    {
+      "id": "145004-perf-trend-chain-note",
+      "lane": "w6: w6: 文档生成器 / 「N 版」链长",
+      "status": "deferred",
+      "verdict": "ready",
+      "title": "`benchmarks/make_dashboard.py:65` 的 `CHAIN_NOTE` 把「8 版」冻结成字面量，被 `make_trend.py:165` 与 `scripts/version_snapshot.py:414` 插值：`benchmarks/results/PERF_TREND.md:9` 至今印「8 版」，而同页 `:10` 已是 `11 / 1147`",
+      "one_variable": "唯一变量是链长的来源：从 `make_dashboard.py:65` 的冻结字面量 `8 版`，改为渲染时由证据派生（趋势用 `len(accepted)`；版本 README 优先 `manifest['chain_versions']`，旧清单回算账本，两者皆无则 `ValueError`）。不改阈值、不改计时路径、不改 ledger、不改任何 `versions/vNNN` 冻结产物、不重写 v009/v010/v011 的 README。",
+      "evidence": {
+        "before": "未打补丁副本 `/tmp/r6b_chain`（= HEAD 79284603）上 `python benchmarks/make_trend.py --out-dir /tmp/r6b_out` 输出 `wrote ... (1147 cycles)`；`cmp /tmp/r6b_out/PERF_TREND.md /tmp/r6b_head.md` 无输出，`BYTE_IDENTICAL`，两者均 557943 B，sha256 fbdaba1a…。即：提交的 PERF_TREND.md 就是当前未修生成器的确定性输出，缺陷不是手工编辑而是生成器本身。当前字面量与插值点：`benchmarks/make_dashboard.py:65` `CHAIN_NOTE = \"8 版逐轮同轮 ABBA 比值连乘，非端到端 A/B；端点实测 2.01×（95% CI 1.90–2.11，gates/204001）\"`；`benchmarks/make_trend.py:21` `from benchmarks.make_dashboard import CHAIN_NOTE, load_cycles`；`benchmarks/make_trend.py:165` `f\"- 累计 accepted 倍数（几何链乘，非端到端）：**{fmt(cumulative)}×**——{CHAIN_NOTE}\"`；`scripts/version_snapshot.py:47` `CHAIN_NOTE,`；`scripts/version_snapshot.py:414` `f\"- 累计 accepted 轮几何链乘（非端到端）：**{manifest.get('cumulative'):.3f}×**——{CHAIN_NOTE}\"`。PERF_TREND.md 当前 1-14 行逐字为：1 `# mini-vllm CPU 性能变化曲线`；2 空行；3 `> 自动生成，数据源 `benchmarks/ledger/*.json`（append-only，含失败轮次）。`；4 `> 每轮都是同机、同模型、同线程的 ABBA 成对比较；`perf_index = 1.0` 表示与当轮 baseline 持平。`；5 空行；6 `## 摘要`；7 空行；8 `- 最近 accepted：`033005`，perf_index **1.100**`；9 `- 累计 accepted 倍数（几何链乘，非端到端）：**2.837×**——8 版逐轮同轮 ABBA 比值连乘，非端到端 A/B；端点实测 2.01×（95% CI 1.90–2.11，gates/204001）`；10 `- accepted / 总轮次：**11 / 1147**`；11 `- 最新 B1：**15.94 tok/s**；B8：**78.76 tok/s**；prefill512 TTFT：**902 ms**`；12 空行；13 `## perf_index 曲线`；14 空行。",
+        "after": "打补丁副本重生成：old_len 557943 -> new_len 557944；common_prefix 391；common_suffix 557551；391+557551 = 557942 = 557943-1。唯一不同区间：旧 `b'8'`，新 `b'11'`（即 PERF_TREND.md:9 的链长，偏移 391）。新旧第 9 行分别为 `…**2.837×**——8 版逐轮…` / `…**2.837×**——11 版逐轮…`。端点字面量未被触碰：`2.01×` 旧/新各 1 次，`1.90–2.11` 各 1 次，`204001` 各 3 次，`2.837×` 各 2 次。新文件 sha256 3244fc1f…。",
+        "red_green": "红（未打补丁 `/tmp/r6b_pristine`，只放入新测试文件）：`python -m pytest tests/test_chain_note_count.py -q -p no:cacheprovider` -> `7 failed in 0.64s`，EXIT=1；7 条失败原因正确（2 条 ImportError: cannot import name 'chain_note'；趋势/README 三条断言实际印 `8 版` 而非 `11 版`；ValueError 用例 `DID NOT RAISE`；build_bundle `KeyError: 'chain_versions'`）。绿（打补丁）：同命令 `7 passed`；加上既有 5 条 `tests/test_chain_label.py` -> `12 passed in 1.38s`；再跑 9 个版本快照测试文件共 `79 passed in 2.38s`。",
+        "false_positive_check": "反向对照（同一份新代码 + 旧 8 版 PERF_TREND.md）：`python scripts/prelease_publish.py --check` -> `EXIT=1`，输出 `stale: benchmarks/results/PERF_TREND.md (committed 557943 B, renderer produces 557944 B)` 与 `--check: 1 derived artifact(s) are STALE; re-run without --check to republish`；该检查不会静默放过旧文件。冻结产物未被篡改：v009/v010/v011 三个 README 的 sha256 在 `--check` 和 `python scripts/version_snapshot.py --latest`（输出 `versions: 11 个快照已是最新（accepted 11 轮）`，EXIT=0）前后逐字节相同（3b710af2… / d5217a43… / 713428fc…），`git status --porcelain benchmarks/results/versions` 前后都是 0 行，三者第 8 行仍为 `——8 版逐轮…`。保证机制：`_readme()` 只有一个调用点 `build_bundle()`；`build_bundle()` 若目标 vNNN 已存在直接 `raise BundleError(... refusing to overwrite it ...)`；`snapshot()` 只对 `accepted` 中 `run_id` 不在 `_existing()` 的 pending 轮调用 `build_bundle`，`--refresh-dashboards` 也只写旧 bundle 的 `dashboard.html`，从不写 README/manifest。"
+      },
+      "why_this_one": "第 5 次提交，仍是同一处用户可见的自相矛盾：同一页 9 行说 8 版、10 行说 11 / 1147，而生成器每次发布都会把这个错误再印一遍。修法只改一个变量的来源（链长由证据派生），字节级证明唯一差异就是那一个 `8` -> `11`，端点证据与 11 份冻结归档一个字节不动；红/绿 7 例、反向 `--check` exit 1、相邻 79 passed 都已备好，没有打开任何性能通道。"
+    },
+    {
+      "id": "145004-kvcache-nan-fix-design",
+      "lane": "w7: correctness (read-only analysis; does NOT occupy a release-safety lane slot)",
+      "status": "deferred",
+      "verdict": "NOT_MERGEABLE_THIS_ROUND",
+      "title": "Non-finite KV pad lanes reach a greedy argmax and silently change a token; the <=0.23% lever cannot pass a >=1.03 perf gate",
+      "one_variable": "the greedy sampling terminal only: sampler.py:144-146 stops taking argmax of a row it has not proven finite (argmax -> torch.max + isfinite on the reduced [B] values). No change to the KV allocator, the gather, the mask, or any kernel. The KV pool zero-init and the attention-side scrub are costed as the two rejected alternatives, not bundled.",
+      "evidence": {
+        "mechanism": {
+          "tensor_and_index": "kv_cache[0, layer, blk, off, :, :] / [1, ...] for the LAST block of row i, offsets off = len_i - (nb-1)*32 .. 31, i.e. exactly the (max_len - len_i) lanes that attention.py:327-328 gathers and 337-338 marks False.",
+          "path": "model_runner.py:271 torch.empty -> [nothing ever writes lanes >= len_i in that block] -> attention.py:327-328 k/v gather -> 337-338 bool mask -> F.scaled_dot_product_attention (CPU, enable_gqa) -> o row non-finite -> lm_head -> logits row non-finite -> sampler.py:146 argmax -> token id = first NaN index (or the +Inf index).",
+          "why_silent": "no finiteness test runs before the greedy argmax, and argmax does not raise on NaN: torch.argmax returns the index of the first NaN (measured: NaN planted at index 1234 -> token 1234; +Inf at 1000 -> token 1000), and an all-NaN row returns index 0 (measured: poisoned rows emitted token id 0 for the rest of the run). The non-greedy branch would have caught it at sampler.py:154; greedy never reaches that line.",
+          "masking_does_not_save_you": "measured on the real shapes (B=8, Hq=16, Hkv=8, D=128, L=208, bool key mask built exactly as attention.py:337): NaN / +Inf / -Inf in a masked lane all yield finite=False for the SDPA output; an additive -inf float mask is worse (NaN + -inf = NaN); only a huge-but-finite 1e30 is scrubbed (max_abs_delta 0.0). So the hazard is specifically non-finite bytes, not 'large' bytes.",
+          "cost_of_the_obvious_check": "torch.isfinite(logits).all() on the real [8, 151936] logits costs 0.488 ms median vs a 105.3 ms decode step (0.46%); torch.isnan(...).any() 0.283 ms. Both are BELOW the 3% gate but that is exactly why they cannot PASS it either."
+        },
+        "acceptance_arithmetic": {
+          "gate_statistic": "scripts/run_gate.py:418 perf_index = (r_b1 * r_b8 * r_pre) ** (1/3), r_b1/r_b8 = candidate/baseline decode tok/s, r_pre = baseline/candidate prefill TTFT; pass needs perf_index >= 1.03 (--min-perf-index) with case floors decode 0.98 / prefill 0.95, max CV 0.08, 4 rounds",
+          "single_case_required_ratio": "1.03 ** 3 = 1.0927 - if only one case moves it must move 9.27%; if all three move, each must move 9.27%",
+          "why_no_candidate_can_pass": "the entire lever is the sampler tail: 0.243 ms argmax on a 105.3 ms decode step = 0.23%. Even an infinitely fast argmax caps r_b8 at 1/0.9977 = 1.0023, so perf_index <= 1.0023 << 1.03. C2 has a lever of exactly 0. C3 has a lever of -1.3% to -18%. No correctness fix in this chain can be expressed as a >=3% throughput win, so a >=1.03 perf gate is arithmetically unpassable for all three, independent of measurement noise."
+        },
+        "candidates": [
+          {
+            "id": "C1",
+            "name": "greedy fail-closed at the argmax (sampler.py:144-146)",
+            "lines_added": 11,
+            "shape": "values, tokens = logits.max(dim=-1); if bool(torch.isfinite(values).all()): return tokens; else route to a helper that re-runs the row over its finite support (or raises NonFiniteLogits) - 4 changed/added lines in the hot path + a 7-line helper",
+            "gate_cases": "not prefill; touches decode_b1 and decode_b8 by -47 us/step (measured max+isfinite 0.196 ms vs argmax 0.243 ms on both B=1 and B=8: max is cheaper than argmax because it skips index bookkeeping)",
+            "visible_to_the_gate": "no - 0.047 ms of a 105.3 ms step is 0.045%, i.e. 1/66 of the 3% the index needs, and far inside the 4-8% CV the gate itself tolerates",
+            "arithmetic": "r_b1 = r_b8 = 1.00045, r_pre = 1.0 -> perf_index = (1.00045^2)^(1/3) = 1.0003 < 1.03"
+          },
+          {
+            "id": "C2",
+            "name": "zero-initialise the pool (model_runner.py:271 and 319: torch.empty -> torch.zeros)",
+            "lines_added": 11,
+            "shape": "2 changed lines + 9 doc lines; one 1.879 GB memset at startup",
+            "gate_cases": "none - the memset happens in ModelRunner.__init__, and bench_gate.warm() plus the timed window run after it; it is not on any measured path",
+            "visible_to_the_gate": "no - zero per-step cost, therefore exactly 0 effect on all three ratios",
+            "arithmetic": "perf_index = 1.000 exactly < 1.03; and it is incomplete - it only fixes the first touch of a block, not a block freed by preemption and reallocated holding stale pad lanes (nor the CUDA caching allocator, nor the mirror rows)"
+          },
+          {
+            "id": "C3",
+            "name": "scrub the gathered KV (attention.py:327-338: nan_to_num, optionally gated by a per-row isfinite reduction)",
+            "lines_added": 23,
+            "shape": "15 lines = torch.nan_to_num on k and v right after the gather at 327-328; 23 lines = plus a per-row isfinite reduction so only rows that need it are scrubbed",
+            "gate_cases": "slows BOTH decode cases and leaves prefill_512 untouched (prefill goes through _naive_prefill / _gather_cached, not this branch)",
+            "visible_to_the_gate": "yes - measured on the real gather shape [8, 208, 8, 128] fp32: nan_to_num 0.048 ms x 28 layers = 1.34 ms/step = 1.3% slower (r_b8 = r_b1 = 0.987), and the isfinite variant 0.688 ms x 28 = 19.3 ms/step = 18.3% slower (r = 0.845, which also breaches the 0.98 case floor)",
+            "arithmetic": "15-line variant: perf_index = ((0.987)^2 x 1.0)^(1/3) = 0.991 < 1.03; 23-line variant: ((0.845)^2)^(1/3) = 0.894 < 1.03 and below the 0.98 floor"
+          }
+        ],
+        "measurements": {
+          "dir": "/data/home/lucasbai/dsh_output/145004/w7/",
+          "files": [
+            "measurements.json",
+            "measurements2.json",
+            "micro_sdpa.json",
+            "check_cost.json",
+            "scrub_cost.json",
+            "probe.py",
+            "probe2.py",
+            "micro_sdpa.py",
+            "probe_run.log",
+            "probe2_run.log"
+          ],
+          "commands": [
+            "cp -a /home/lucasbai/code/mini-vllm /tmp/r7_kv",
+            "cd /tmp/r7_kv && python /data/home/lucasbai/dsh_output/145004/w7/micro_sdpa.py",
+            "cd /tmp/r7_kv && python /data/home/lucasbai/dsh_output/145004/w7/probe.py",
+            "cd /tmp/r7_kv && python /data/home/lucasbai/dsh_output/145004/w7/probe2.py"
+          ],
+          "pool_geometry": {
+            "shape": [
+              2,
+              28,
+              256,
+              32,
+              8,
+              128
+            ],
+            "numel": 469762048,
+            "bytes": 1879048192,
+            "blocks": 256,
+            "block_size": 32,
+            "max_num_seqs": 16,
+            "max_model_len": 2048,
+            "mirror_stride": 160,
+            "mirror_rows": 8
+          },
+          "a_masked_lane_touch_count": {
+            "mixed_lengths_8x128": {
+              "decode_steps": 127,
+              "steps_touching_a_masked_lane": 127,
+              "masked_lanes_per_step": 9408,
+              "masked_lane_reads_total": 1194816,
+              "note": "9408 = 28 layers x 8 rows x 42 avg pad lanes; prompts [32,48,64,80,96,112,128,128], greedy, ignore_eos, max_tokens=128; counter patched onto attention._naive_decode, decode_steps = calls / 28"
+            },
+            "homogeneous_8x128": {
+              "decode_steps": 127,
+              "steps_touching_a_masked_lane": 0,
+              "masked_lanes_per_step": 0,
+              "note": "this is what the gate's decode_b8 case is: 8 prompts of exactly 128 tokens -> lengths stay equal -> memo['uniform'] path at 334-335, zero pad lanes"
+            }
+          },
+          "b_torch_empty": {
+            "fresh_built_cache_nonzero": 0,
+            "reuse_after_dirty_free": {
+              "4KB": 1048,
+              "1MB": 262144,
+              "16MB": 4194304,
+              "1792MB": 0
+            },
+            "verdict": "zeros today, but by the OS, not by torch: 1792MB is above the malloc mmap threshold, so glibc mmaps it and free() munmaps it, and a fresh mapping is demand-zero. The same allocator returns 100% dirty bytes at 16MB (4194304/4194304 nonzero). So a small pool, an arena-served size, or a CUDA caching allocator would hand back garbage; nothing in torch.empty promises zeros and the guarantee is size/allocator dependent."
+          },
+          "c_check_cost_at_real_shapes": {
+            "step_ms_median_B8": 105.3,
+            "isfinite_all_8x151936_ms": 0.488,
+            "isnan_any_8x151936_ms": 0.283,
+            "argmax_8x151936_ms": 0.243,
+            "max_8x151936_ms": 0.18,
+            "max_plus_isfinite_on_reduced_values_ms": 0.196,
+            "isfinite_over_gathered_kv_per_step_ms": 19.3,
+            "nan_to_num_over_gathered_kv_per_step_ms": 1.34,
+            "samples": 60
+          },
+          "chain_end_to_end": {
+            "method": "poison ONLY lanes [len_i, block_end) of the last block of every row, every layer, every decode step (probe2.py); prefix caching OFF so no block was ever re-read from a previous run",
+            "mixed_lengths_nan": {
+              "rows_identical": 2,
+              "rows": 8,
+              "first_diff_token_index": 1,
+              "per_row_prefix_match": [
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                128,
+                128
+              ],
+              "clean_row0": [
+                1462,
+                5415,
+                26,
+                220,
+                17,
+                15
+              ],
+              "poisoned_row0": [
+                1462,
+                0,
+                0,
+                0,
+                0,
+                0
+              ],
+              "poison_lane_writes": 443072
+            },
+            "homogeneous_nan": {
+              "rows_identical": 8,
+              "rows": 8,
+              "note": "no pad lanes -> no effect, confirms the mechanism is the pad lane and not the poison call"
+            },
+            "reading": "the 6 rows that have pad lanes diverge at the FIRST decode token (index 1; index 0 came from the prefill step) and then emit token id 0 forever; the 2 rows whose length equals max_len are bit-identical. Silent: no exception, no NaN check, no accuracy case sees it because the 12 golden accuracy cases are single-sequence or equal-length."
+          },
+          "greedy_argmax_semantics": {
+            "nan_at_1234": 1234,
+            "inf_at_1000": 1000,
+            "all_nan_row": 0,
+            "inf_beats_finite_max": 5
+          }
+        }
+      },
+      "why_this_one": "KV cache 的零初始化/非有限值守卫改的是计时路径，必须单独一轮带性能门禁；本轮 reslease-safety 位不占（§7.318.F/G）",
+      "release_safety_note": "This round is the correctness route and takes no release-safety lane slot. The proposal is a design for a separate correctness round: red tests + 12/12 accuracy + pytest, with perf measured only as a non-regression sentinel (decode floor 0.98 / prefill 0.95). The >=1.03 perf gate is left to a perf lane whose lever is not the sampler tail."
+    },
+    {
+      "id": "145004-audit-134302",
+      "lane": "w8: w8 (independent audit, read-only)",
+      "status": "recorded",
+      "verdict": "recorded",
+      "title": "Audit of cycle 134302 (77664d4d -> c82feb77 -> 6a44d67c -> 79284603): run-tree SHA chain verified; 0g indentation rewrite sized",
+      "one_variable": null,
+      "evidence": {
+        "claims": 12,
+        "errata": 7,
+        "new_defects": 4,
+        "summary": "The 134302 chain is sound where it claims to be: tree(M1)=tree(B2)=021226af, M2 is M1's single child changing exactly the ten named artifacts (tree 7956bbc7, deliberately != final_tree), and gates/134302/pytest.json's published block is exactly what git at M1 yields (final_head 6a44d67c, final_tree 021226af, refs_containing [refs/heads/prerelease]) and is written only by step 0g. The suite claim (4591 passed / 1108.23s / EXIT=0, 4561+30) matches the log and the tree's collection count, though the log cannot itself bind the commit - the timing (start ~14:23:04 vs B1 at 14:22:54) only corroborates it. A314 and 0f behave as 7.317.C says (ERROR iff a dict `published` block, WARN otherwise; 0f returns 1 before 0g/step 1 and the test asserts zero writes). The numbers in 7.317 are the weak part: the bare scanner today prints ERRORS 0 / WARNINGS 442 / PASS (4 records, 12 claims, 8 anchored, 4 advisory), 438 only reproduces with an undisclosed `--since 134302`, and 7.317.E (441, 3/9/5) and 7.317.L (442, 4/11/7) contradict each other for the same boundary; 7.317.C also mis-states 0g's field list (no run_head/tree_*) and wrongly calls every `published` block machine-written (121851's is hand-written). The requested new defect is real but narrower than the brief: 0g's indent=1 re-indented exactly 16 whitespace-only lines and changed no value, yet the brief's premise ('every gate pytest.json is 2-space') is false - 824 of 1095 gate records are 1-space, so 134302's 2-space file was the minority and the writer imposed the repo's dominant convention on one hand-written file. Minimal fix: sniff the existing indent in stamp_run_tree (fallback 1) and assert byte-stability of untouched lines. Repo left untouched: `git status --porcelain` empty before and after."
+      },
+      "why_this_one": "只读复核：不产出代码，登记为 recorded（§7.318.G）"
+    }
+  ]
+}

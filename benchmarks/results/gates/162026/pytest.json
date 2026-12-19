@@ -1,0 +1,9 @@
+{
+  "command": "python -m pytest -q",
+  "elapsed_s": 49.6,
+  "failed": 0,
+  "note": "full suite green on branch bench-dev-improved-162026-agent1 with step 0d in scripts/prelease_publish.py and three new tests in tests/test_prelease_freeze_violation.py; 1314 baseline + 3 new tests, no engine file touched",
+  "passed": 1317,
+  "run_id": "162026",
+  "summary": "1317 passed, 1 warning"
+}

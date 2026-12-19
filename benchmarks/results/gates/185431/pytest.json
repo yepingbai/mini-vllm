@@ -1,0 +1,17 @@
+{
+  "schema_version": 1,
+  "kind": "pytest",
+  "command": "python -m pytest tests/ -q -p no:cacheprovider",
+  "passed": 989,
+  "failed": 0,
+  "errors": 0,
+  "skipped": 0,
+  "summary": "989 passed, 1 warning in 33.57s",
+  "base_passed": 989,
+  "new_tests": 0,
+  "changed_test_file": "tests/test_platform_cgroup.py (+25/-10, 117 -> 132 lines: a `mem_available` fixture that reads /proc/meminfo once and pins mini_vllm.platform._mem_available_bytes, plus the 3 `== _mem_available()` assertions, the 2 `min(_mem_available(), ...)` assertions and the 5 test signatures rewritten against that frozen value)",
+  "red_before": "Deterministic drift seam (dsh_output/cycle-185431/verify/drift/sitecustomize.py: every read of platform._mem_available_bytes loses one 4 KiB page, the same drift two back-to-back /proc/meminfo reads show on a loaded host). Base tree at 3e1a352 (git archive HEAD): `3 failed, 4 passed`, exit 1 - test_unlimited_host_is_bit_identical_to_memavailable, test_absent_cgroup_v2_falls_back_to_memavailable, test_missing_memory_max_falls_back_to_memavailable. Same seam, patched tree: `7 passed`, exit 0. This is the same 3/4 split the specialist reproduced on a pristine tree.",
+  "live_observations": "Unmodified file, 12 consecutive runs at loadavg 3.86: 12/12 green (0 failures) - the race needs concurrent page churn to bite. Under loadavg ~12.6 the specialist measured 9 of 12 runs red (patterns 7 passed / 1 failed / 2 failed), plus a 2 failed / 5 passed red in the live checkout minutes later. The seam reproduction above is therefore the load-independent proof.",
+  "mutants": "M1 `available_memory_bytes()` ignores cgroup headroom and returns MemAvailable unconditionally (throwaway copy dsh_output/cycle-185431/scratch/mut1) -> 3 failed, exit 1 (test_scope_limit_caps_host_wide_memavailable, test_tightest_ancestor_limit_wins, test_limit_below_usage_clamps_to_zero_not_negative), so the frozen value has not weakened the 105920 pin.",
+  "after": "tests/test_platform_cgroup.py 10/10 runs `7 passed` exit 0 at loadavg 3.86; related lane subset (cgroup + block_manager + scheduler + kv_mirror x3 + scheduler_tail_preempt) 55 passed exit 0."
+}

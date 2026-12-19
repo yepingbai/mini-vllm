@@ -1,0 +1,49 @@
+{
+ "schema_version": 1,
+ "cycle": "132408",
+ "agent": "agent1",
+ "phase": "proposals",
+ "lanes": [
+  {
+   "id": "132408-c1",
+   "lane": 1,
+   "record": "benchmarks/results/gates/132408/lane_p1.json"
+  },
+  {
+   "id": "132408-c2",
+   "lane": 2,
+   "record": "benchmarks/results/gates/132408/lane_p2.json"
+  },
+  {
+   "id": "132408-c3",
+   "lane": 3,
+   "record": "benchmarks/results/gates/132408/lane_p3.json"
+  },
+  {
+   "id": "132408-c4",
+   "lane": 4,
+   "record": "benchmarks/results/gates/132408/lane_p4.json"
+  },
+  {
+   "id": "132408-c5",
+   "lane": 5,
+   "record": "benchmarks/results/gates/132408/lane_p5.json"
+  },
+  {
+   "id": "132408-c6",
+   "lane": 6,
+   "record": "benchmarks/results/gates/132408/lane_p6.json"
+  },
+  {
+   "id": "132408-c7",
+   "lane": 7,
+   "record": "benchmarks/results/gates/132408/lane_p7.json"
+  },
+  {
+   "id": "132408-c8",
+   "lane": 8,
+   "record": "benchmarks/results/gates/132408/lane_p8.json"
+  }
+ ],
+ "note": "Eight read-only lanes, filed in one dispatch. Three proposed (c6 docs A/A cell, c7 A117 scenario-span predicate, c8 approval-key reader), five closed themselves with a number: c1 scheduler 51.3 us/step = 0.05% of the b8 step, c2 attention 13.39 of 103.11 ms with a physics floor of 1.0262, c3 linear 1.0234 against a 1.0423 MDE, c4 allocation 1.004274, c5 sampler-deleted 1.0021."
+}

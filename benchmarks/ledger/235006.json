@@ -1,0 +1,52 @@
+{
+  "schema_version": 1,
+  "run_id": "235006",
+  "created_at": "2026-12-07T23:55:01+0800",
+  "branch": "bench-dev-improved-235006-agent1",
+  "proposal_id": "metrics-empty-dict-marks-a-gate-that-never-ran",
+  "agent": "agent1",
+  "tl_approval": "APPROVED:metrics-empty-dict-marks-a-gate-that-never-ran",
+  "tl_signoff": "SIGNED:metrics-empty-dict-marks-a-gate-that-never-ran",
+  "decision": "rejected",
+  "reason": "accepted release-engineering record, no perf variable: an empty metrics dict is the durable signature of a cycle whose gate never ran, and gate_duration_s==0 is not a substitute for it - across 856 ledger rows metrics is null in 757, a three-case dict in 88 and an empty dict in 11; 11 rows hold gate_duration_s==0 but only 8 of them are the empty-metrics rows (083006/084008/100041 are zero-duration with null metrics, 101004/102001/103009 are empty-metrics with null duration), so neither marker implies the other, while all 11 empty-metrics rows agree on rejected + perf_index null + a no_gate/no_approved_proposal reason + gates.G0_scope false + no kind key. The written blocks are complete rather than partial: 264 case items share one nine-key signature per side with zero null primary or ratio values, and samples is 8 in 516 items and 6 in 12.",
+  "notes": "docs-only variable; no timed path touched",
+  "kind": "no_gate",
+  "config": null,
+  "provenance": null,
+  "rounds": null,
+  "model": {
+    "path": {
+      "path": null,
+      "sha256": null
+    },
+    "sha256": null
+  },
+  "gate_artifact": "benchmarks/results/gates/235006/no_gate.json",
+  "perf_index": 1.0,
+  "candidate": null,
+  "baseline": null,
+  "metrics": null,
+  "accuracy": {
+    "passed": null,
+    "exact": null,
+    "total": null,
+    "token_agreement": null,
+    "mode": null,
+    "git_commit": null,
+    "model_sha256": null,
+    "golden_sha256": null,
+    "invalid_token_ids": null
+  },
+  "failure_reasons": [],
+  "gates": {
+    "G0_scope": true,
+    "G1_tests": true,
+    "G2_accuracy": false,
+    "G3_performance": false,
+    "G4_reproducibility": null,
+    "G5_review": false,
+    "G6_merge": false
+  },
+  "main_touched": false,
+  "gate_duration_s": null
+}

@@ -1,0 +1,23 @@
+{
+ "schema_version": 1,
+ "run_id": "173005",
+ "created_at": "2026-11-30T17:32:20+08:00",
+ "command": "python -m pytest -q  (full suite on the landed prerelease tip 7ca0225)",
+ "passed": 444,
+ "failed": 0,
+ "errors": 0,
+ "skipped": 0,
+ "duration_s": 11.04,
+ "baseline_before_this_cycle": 443,
+ "baseline_state": "GREEN at e954c2b (443 passed) only after two gate-registry count pins were moved from 28 to 29: cycle 172002 landed the first accepted gate since v007, so the registry now has 29 measured rows. The pins count measured rows; they are not behavioural assertions.",
+ "new_tests_this_cycle": [
+  "tests/test_engine_e2e.py::test_num_kvcache_blocks_below_the_auto_sentinel_is_rejected"
+ ],
+ "bite": "Reverting only mini_vllm/config.py with the new test kept: 1 failed / 21 deselected, 'Failed: DID NOT RAISE ValueError' -- i.e. -2 was accepted at construction. Restoring: 2 passed in 0.17 s for the sentinel/floor pair, whole suite 444 passed in 11.04 s.",
+ "per_file": {
+  "tests/test_engine_e2e.py": "22 tests. The new case asserts -2 raises a ValueError naming the field, then asserts -1 and 0 still construct and round-trip unchanged, so the sentinels cannot be rejected by accident.",
+  "tests/test_gate_registry.py": "17 tests. Two count pins 28 -> 29 (measured rows, and clean+unstable == measured). No other assertion changed.",
+  "rest of suite": "443 pre-existing tests passed."
+ },
+ "warning": "One StarletteDeprecationWarning from fastapi.testclient (httpx2), pre-existing."
+}

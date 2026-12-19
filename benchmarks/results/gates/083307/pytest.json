@@ -1,0 +1,27 @@
+{
+ "passed": 5372,
+ "failed": 0,
+ "errors": 0,
+ "skipped": 0,
+ "xfailed": 1,
+ "baseline": 5366,
+ "raw": "5372 passed, 1 xfailed, 1 warning in 1454.17s (0:24:14)",
+ "command": "python -m pytest -q -p no:cacheprovider",
+ "new_tests": [
+  "tests/test_check_evidence_ledger_null_draw.py"
+ ],
+ "note": "full suite on branch bench-dev-improved-083307-agent1 at 12c96d5c with the cycle's gate directory present but no_gate.json/pytest.json not yet written (no_gate.json cites benchmarks/ledger/083307.json, and A6/A7 cannot see the tree green until both exist; writing them needs these numbers -- so the suite was taken first, the records after). 5372 passed + 1 xfailed = 5373 collected, against a 5367-collected baseline (5366 passed + the same 1 xfailed), i.e. 6 new tests for the A326 null-draw arm. Exit 0. The two archive modules were re-run on the final tree after the recording commit.",
+ "delta": 6,
+ "suite": [
+  "tests/"
+ ],
+ "whole_suite": true,
+ "published": {
+  "final_head": "12c96d5cdf7961a9e289d0d106c521a6767b6b5d",
+  "final_tree": "27c0d16de92ad651dc6cdbdf438b61d36ea1980a",
+  "refs_containing": [
+   "refs/heads/bench-dev-improved-083307-agent1"
+  ],
+  "contract": "run-tree-sha/1"
+ }
+}

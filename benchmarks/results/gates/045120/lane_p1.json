@@ -1,0 +1,44 @@
+{
+  "id": "045120-p1",
+  "lane": "p1 scheduling / batching / step assembly",
+  "agent": "n1-sched",
+  "hypothesis": "No variable in this lane can reach 1.092727 on any gate case. At the gate's fixed shapes every scheduling decision is degenerate, so the lane's entire addressable surface is the already-measured host block (Scheduler._schedule + postprocess + prepare_prefill/prepare_decode/prepare_sample/seeds/bans and the run() residual), which is 0.3687 ms of a 101.57 ms b8 step (0.352%), 0.513 ms of 63.45 ms b1 (0.8%) and 0.2638 ms of 877 ms prefill (0.03%). The gate shapes are: decode_b1 one 128-token prompt, decode_b8 eight identical 128-token prompts, prefill_512 one 512-token prompt, all at max_num_batched_tokens=2048 / max_num_seqs=16 / block_size=32 / max_len=2048, prefix cache on, enforce_eager, temperature 0, 16 new tokens. Consequently: prefill_512 is one un-chunked prefill step (512 < 2048 budget, no prefix at rep start), decode_b8 is one uniform-length batch (all eight contexts identical, so _naive_decode takes the `uniform` branch with zero padding waste and one batched SDPA per layer), no admission split, no preemption, no requeue, no fairness-guard firing, and no per-step sorting/hashing/allocation left in _schedule/_schedule_decode. Anything this lane could still restructure is arithmetic on the same 1533/1564 host allocations or a reordering of the same metadata tensors -- i.e. it moves time inside the 0.3687 ms that is already counted, so its hard ceiling is the staging cap, not 1.09.",
+  "single_variable": "none: no source change proposed. Candidate considered and rejected (not a new variable, and all four are host-side within the already-measured 0.3687 ms tail): (a) persistent step-assembly staging buffers -> re-confirmed ceiling <= 1.0040; (b) length-sorted / padded-batch compaction for decode -> gate batch is already uniform (8x128 tokens), so the padded-compute saving it could buy is exactly 0; (c) chunk-size / max_num_batched_tokens tuning -> prefill_512 (512 tokens) already fits un-chunked in one step, so the knob has no effect at gate shapes; (d) admission-splitting or fairness-guard tuning -> waiting queue is empty on all 16 decode steps of b1/b8 and the streak never reaches MAX_CONSECUTIVE_PREFILL_ONLY_STEPS=8.",
+  "files": [
+    "mini_vllm/engine/scheduler.py",
+    "mini_vllm/engine/llm_engine.py",
+    "mini_vllm/engine/model_runner.py",
+    "mini_vllm/layers/attention.py",
+    "benchmarks/bench_gate.py",
+    "benchmarks/golden/golden.json"
+  ],
+  "expected_effect": "0.0 ms/step. No measurable effect on b1, b8 or prefill; the lane's total addressable time is 0.513 ms (b1), 0.3687 ms (b8), 0.2638 ms (prefill), and every remaining change is a reallocation inside that block rather than a reduction of it.",
+  "perf_index_max": 1.004,
+  "below_bar": true,
+  "ceiling_basis": "Hard bound = 1 + (host block)/(case step time), applied to whichever case is most favourable: b8 0.3687/101.57 -> r_b8 <= 1.00363; b1 0.513/63.45 -> r_b1 <= 1.00809; prefill 0.2638/877 -> r_pre <= 1.00030. Gate index = cbrt(r_b1 * r_b8 * r_pre) with all three set to their individual maxima <= cbrt(1.00809 * 1.00363 * 1.00030) = 1.0040. Even the impossible assumption that the block goes to exactly zero cannot produce the 1.092727 single-case bar: zeroing b8's host block yields r_b8 = 1.00363, zeroing b1's yields 1.00809, zeroing prefill's yields 1.00030. This reproduces the prior round's in-process instrumentation on the same gate shapes (PERF_TREND.md: 'schedule 0.0112/0.0186 ms, postprocess 0.0137/0.0271, plan_kv_mirror, prepare_decode, prepare_sample, seeds, bans and the run() residual' = 0.2285 ms / 70.33 ms = 0.325% on b1, 0.3687 ms / 104.81 ms = 0.352% on b8, r_b1 = 1.00326 / r_b8 = 1.00353, index <= 1.00226); this round makes the ceiling looser, not tighter, by charging the whole tail against the updated frozen case times, so the conclusion does not depend on profile drift. The single writable lever previously identified in this block (persistent staging buffers, 21-25 us/step) caps at perf_index 1.00020-1.0040.",
+  "measurements": {
+    "mode": "read-only; no benchmark executed (budget <= 3 min and a concurrent measurement window must not be poisoned by microbenchmarks)",
+    "archived_evidence": [
+      {
+        "source": "benchmarks/results/PERF_TREND.md (laneA scheduler/batching round, in-process gate instrumentation)",
+        "numbers": "schedule 0.0112/0.0186 ms, postprocess 0.0137/0.0271 ms, plus plan_kv_mirror/prepare_decode/prepare_sample/seeds/bans/run() residual; whole block 0.2285 ms of 70.33 ms on b1 (0.325%), 0.3687 ms of 104.81 ms on b8 (0.352%); r_b1=1.00326, r_b8=1.00353, index<=1.00226 (gate baseline 1.00250); only constructible staging buffer 21-25 us/step (1.00020)"
+      },
+      {
+        "source": "benchmarks/results/raw/S1_B1_L128_out32_T32_r0.jsonl and S2_B2_L128_out32_T16_r0.jsonl (step traces, same 128-token shape as the gate)",
+        "numbers": "prefill step schedule_ms 0.02099 / postprocess_ms 0.02131 vs forward_ms 332.87 (128 tokens); decode step schedule_ms 0.01648 vs forward_ms ~59-60 -> host share < 0.04% of the step, forward owns >99.9%"
+      }
+    ],
+    "shape_facts_from_code": [
+      "golden.json perf_cases: decode_b1 = [128]; decode_b8 = 8 x [128]; prefill_512 = [512]; max_tokens 16/16/1",
+      "bench_gate.build_engine: max_model_len=2048, max_num_seqs=16, max_num_batched_tokens=2048, kvcache_block_size=32, num_kvcache_blocks=256, enforce_eager=True",
+      "512-token prefill < 2048 token budget -> single un-chunked prefill step; no chunked-prefill mask, no fairness-guard path",
+      "all eight decode_b8 contexts have identical length -> attention._naive_decode memo['uniform'] is True -> no key_mask and no padding waste to compact away",
+      "Scheduler._schedule/_schedule_decode contain no sort/hash/allocation beyond Sequence bookkeeping (re-read this round); _requeue_unaccounted and MAX_CONSECUTIVE_PREFILL_ONLY_STEPS never trigger because waiting is empty during the 16 decode steps"
+    ],
+    "case_times_ms": {"b1": 63.45, "b8": 101.57, "prefill_512": 877.0},
+    "derived_r_max": {"r_b1": 1.00809, "r_b8": 1.00363, "r_pre": 1.00030},
+    "perf_index_max": 1.004
+  },
+  "risk": "Low/none: nothing is proposed, so nothing can regress. The residual risk is opportunity cost only -- leaving this lane closed is correct as long as the gate shapes stay fixed (single un-chunked prefill, uniform decode batch, empty waiting queue). If the gate ever adopts heterogeneous prompt lengths, small token budgets (chunking) or a sustained waiting queue, batching-policy levers such as padding-aware batch packing and chunk sizing reappear and would need a fresh read; at the current shapes their expected saving is exactly zero.",
+  "test_plan": "No gate run for this round (lane closed at the ceiling, and a 3-minute read-only budget forbids a measurement in the shared window). Verification performed instead, all by reading: (1) golden perf-case prompt lengths show a single uniform decode batch and a single 512-token prefill; (2) bench_gate.build_engine budgets (2048 tokens/16 seqs) confirm no chunking or admission split at those shapes; (3) Scheduler._schedule/_schedule_decode re-read to confirm no remaining allocation/sort/hash in the host path; (4) attention._naive_decode confirms the uniform branch removes the only padding-compaction lever; (5) archived in-process traces bound the whole lane below 1.0040. If a later reviewer wants a number rather than a bound, the smallest honest experiment is an in-process trace on the existing gate shapes (schedule_ms + postprocess_ms + prepare_* + run() residual), which cannot exceed the 1.0040 ceiling already derived."
+}

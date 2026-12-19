@@ -1,0 +1,19 @@
+{
+ "id": "001801-p3",
+ "role": "linear/quant-audit",
+ "hypothesis": "在位宽不变（fp32，4 B/param）、数值不变的前提下，权重读取项唯一剩余杠杆不是字节而是有效带宽：intra-tensor 遍历顺序（panel->bmm-batch 映射，即每个并发 panel 先流哪段 DRAM 行）是否能推高已实测的纯读墙。已关闭：panel 单常量 1.0308、packed residency ~1.025、streaming 1.0066、对齐 1.0141、bf16（RELEASE_STANDARD.md:108）、oneDNN/MKL（0 primitives）、torch.compile（无 Python.h）。",
+ "single_variable": "linear.py:69-78 中权重切片->bmm-batch 索引的映射（例如 rotate panel i 到 slice (i+k) mod C），n_panels/dtype/线程数/算子序列逐字节不变，输出列块在 :110-112 前复原",
+ "files": [
+  "mini_vllm/layers/linear.py",
+  "benchmarks/results/gates/063015/bw_ceiling.py",
+  "benchmarks/results/gates/063015/bw_ceiling.json"
+ ],
+ "expected_effect": "~0。最大张量（622 MB LM head，占 2.384 GB 的 26.1%）已跑到 69.4 GB/s（panel8 bmm 8.97 ms），而纯读墙是 69.7 GB/s，间隙只有 0.43%；下一批大张量的 gate_up 25 MB panel8 = 0.092 ms = 273.5 GB/s，早已是 DRAM 墙的 3.9 倍（L3 驻留），重排无益。",
+ "ceiling": {
+  "perf_index_max": 1.001,
+  "below_bar": true,
+  "basis": "字节下限固定：2.384 GB = N_params x 4 B，任何遍历都不减少字节，减字节只能丢权重（改 logits）或 bf16/int8（:108 禁止）。带宽上限固定：69.7 GB/s 是纯 sum kernel 量出的 kernel-independent 读墙。可达份额：head 占 26.1% 字节、已达墙的 99.57% ⇒ 步内最多 0.0043*0.261*0.70 = 0.08%；cbrt(1.0008*1.0008)=1.0005。lane 自报的 12%/17% 残余是小算子 mix/dispatch 效应，已被 1.0066 的 weight-streaming 关闭项记账，不独立。NUMA/CCX 绑定在本机退化：lscpu 单 socket 单 NUMA（node0=0-31）。"
+ },
+ "risk": "效应 <=0.43% x 26% 字节，远低于 101.569 ms 步与 8.97 ms 算子的 run-to-run 波动，A/B 必然噪声主导；旋转映射还可能扰动 _BMM_PANELS_LARGE=4 的最优性，null 结果无法与小回归区分。",
+ "test_plan": "按 bw_ceiling.py 做只读探针：同一 head [151936,1024] fp32、8 线程、固定 4 panel，baseline 顺序 vs rotate (i+1)%4，各 >=15 rep，报 median/IQR；预登记判据：旋转臂 median GB/s 需超过 69.4 的 pooled IQR 且落到 69.7 以上才算，否则按空结果并入 1.0066 关闭项，不新开行号。"
+}

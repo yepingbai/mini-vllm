@@ -1,0 +1,64 @@
+{
+ "schema_version": 1,
+ "cycle": "130626",
+ "measured": false,
+ "measured_this_round": false,
+ "b8_tok_s": 78.76,
+ "b8_basis": "复用最近一次已发布的 B8 中位数（v011 candidate 78.7643590802359）；本轮没有跑任何门禁",
+ "timed_path_files": [
+  "benchmarks/bench_gate.py",
+  "mini_vllm/engine/llm_engine.py",
+  "mini_vllm/engine/async_engine.py",
+  "mini_vllm/layers/",
+  "mini_vllm/models/"
+ ],
+ "changed_files_this_cycle": [
+  "benchmarks/ledger/130626.json",
+  "benchmarks/results/gates/130626/no_gate.json",
+  "benchmarks/results/gates/130626/proposals.json",
+  "benchmarks/results/gates/130626/proposals_decision.json",
+  "benchmarks/results/gates/130626/pytest.json",
+  "benchmarks/results/gates/130626/timed_path_proof.json",
+  "docs/CYCLE_RUNBOOK.md",
+  "scripts/cycle_guard.py",
+  "tests/test_cycle_guard_reattach_age.py"
+ ],
+ "timed_path_intersection": [],
+ "timed_path_check": {
+  "bench_gate_sha256": "662ccd3e0be6eb8cf3df9ec81dd51c534f110f6720eb23604953f4dabc716523",
+  "bench_gate_unchanged_since": "v011 candidate (cycle 033005); identical 092332 -> 101251 -> 105523 -> ... -> 121051 -> 130626",
+  "what_changed_on_the_timed_path": "nothing. 本轮改的两个文件是 `scripts/cycle_guard.py` 与 `tests/test_cycle_guard_reattach_age.py`，都不在 tuple 里；`mini_vllm/` 下 0 处 import `cycle_guard`（`git grep -l cycle_guard mini_vllm/` 输出为空），而 `scripts/` 与 `tests/` 从来不在 tuple 里。`benchmarks/bench_gate.py` 的 sha256 仍是 `662ccd3e0be6eb8cf3df9ec81dd51c534f110f6720eb23604953f4dabc716523`，`benchmarks/golden/`、`scripts/run_gate.py`、`docs/RELEASE_STANDARD.md` 本轮零改动。",
+  "what_a243_does_with_this_row": "`scripts/check_evidence.py` 的 A243（`check_no_gate_parity`，`:23079`）只检查 `timed_path_untouched is True` 的行，本行因此被它覆盖：它要求的 `perf_index == 1.0` 与空交集都成立，且 `timed_path_intersection` 非空时它会报 ERROR。",
+  "licence_is_not_a_speed_claim": "不跑门禁的许可来自「本轮没有构建任何性能变量 + 改的是锁文件的 mtime、不在任何一步 forward 里」，而不是「这段代码不可能变快」。保存一次 `stat()` 加一次 `os.utime()` 的成本一条都没测，所以台账与本行都不含加速/变慢主张。",
+  "counting_method": "`changed_files_this_cycle` = 本轮全部改动文件（authored ∪ publish 重生成），与 `no_gate.json` 的 `changed_files` 同源；交集用同一份 tuple 逐条前缀匹配算出来，不是抄上一轮的 `[]`。",
+  "why_no_runtime_probe": "上一轮（§7.346）改的是 `scripts/check_evidence.py`，那还是被发布流程直接调用的脚本；本轮改的 `scripts/cycle_guard.py` 是**编排工具**，一次推理不会走到它，锁也不参与 forward。跑一遍引擎只会得到「当然没变」，那是装饰而不是证据，所以没跑，并把「为什么没跑」写在这里。"
+ },
+ "reattach_check": {
+  "why": "`lock_age_s()` 读 `LOCK.stat().st_mtime`，`heartbeat` 用 `LOCK.touch()` 刷新它——这把「陈旧时钟」的语义就是最后一次心跳。`_reattach` 在拒绝释放后 `LOCK.mkdir()` 造新 inode、再逐个 `rename` 子项，两步都把目录 mtime 顶到当前时间，于是「一次写错 `--run-id` 的 release」把一把 3600 s 的锁改写成 0 s。",
+  "measured_lock_ages": [
+   3600.0,
+   0.0,
+   0.0,
+   0.0
+  ],
+  "measured_how": "lane8 的测试用 `tmp_path` 造真锁：`os.utime` 把目录年龄摆到 3600 s，然后连打三次 `cmd_release(run_id='A')`，每次读 `lock_age_s()`——修前 `[3600.0, 0.0, 0.0, 0.0]`，修后四值都 > 3500；修前随后的 `acquire(ttl_min=30)` 返回 False，修后返回 True。两条正控制（活锁仍不可被抢、owner 匹配的 release 根本不进 `_reattach`）在打补丁前后都必须绿，用来挡住「顺手把锁变成随便抢」这种过度修复。",
+  "before_after": {
+   "before": "3 failed, 2 passed in 0.16s",
+   "after": "5 passed in 0.36s",
+   "red_exit": 1,
+   "green_exit": 0
+  },
+  "surrounding_guard_tests": {
+   "files": 6,
+   "passed_after_patch": 34,
+   "raw": "34 passed in 3.01s",
+   "passed_before_patch_note": "补丁前同一组 6 个文件也跑过一遍，同样是 34 passed（0.85 s），但那一遍是本会话里跑的、没有单独存档；有日志的只有补丁后这一遍（regress_lane8.log）。",
+   "why_it_matters": "打补丁前后都是 34 passed，说明仓库里没有任何既有测试钉住旧行为，也就没有隐藏的第二侧需要改；同时它证明新行为没有把既有的锁语义弄红。"
+  },
+  "current_cycle_path": "本轮自己的 `cycle_guard.py release --run-id 130626` 走 owner 匹配分支直接 `_drop()`（TL 独立读 `:139-166` 确认），根本进不到 `_reattach`；因此这条改动对本轮自己的收尾没有影响，也不存在「用本轮自己的锁验证自己」的循环论证。",
+  "semantics_change_disclosed": "这是一个**有意的行为改变**：真的超过 TTL 且没心跳的锁，下一次 `acquire` 会立刻可被拿走——这正是 `acquire`（`:174-191`）与 runbook 第 60 行「过期不是拒绝，是被下一个人拿走」的既定契约，今天的 bug 只是把该状态藏起来了。不得写成「修复了锁被永久卡死」：一次 `reattach` 只把时钟回拨一次，症状是「每次手误多赔最多一个 TTL」，不是永久死锁。",
+  "severity": "本轮修的是编排工具，不是门禁；`check_evidence.py` 里没有任何一条规则会读这把锁的 mtime，所以这条改动不会移动任何过/不过的门槛。",
+  "follow_up": "队列里的下一项与锁无关（`tests/test_live_dashboard.py:191` 死断言、`bench_gate.py` digest 进 `run_gate.py` provenance 需要真门禁轮），本轮按批准的收敛范围明确不做。"
+ },
+ "note": "no gate was run this round; the B8 figure is the last published median, not a measurement. The change makes `_reattach` restore the lock directory's mtime after rebuilding it, so a refused release stops rewinding the staleness clock. Both changed files are outside the gate's timed tuple, nothing under mini_vllm/ imports the guard, and the only call site is inside the ownership-refusal branch, so timed_path_untouched is honestly true. The licence for not gating is that no performance variable was constructed, not that the change cannot be faster."
+}

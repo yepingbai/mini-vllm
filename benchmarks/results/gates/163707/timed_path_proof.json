@@ -1,0 +1,44 @@
+{
+ "schema_version": 1,
+ "cycle": "163707",
+ "measured": false,
+ "measured_this_round": false,
+ "b8_tok_s": 78.76,
+ "b8_basis": "复用最近一次已发布的 B8 中位数（v011 candidate 78.7643590802359）；本轮没有跑任何门禁",
+ "timed_path_files": [
+  "benchmarks/bench_gate.py",
+  "mini_vllm/engine/llm_engine.py",
+  "mini_vllm/engine/async_engine.py",
+  "mini_vllm/layers/",
+  "mini_vllm/models/"
+ ],
+ "changed_files_this_cycle": [
+  "benchmarks/ledger/163707.json",
+  "benchmarks/results/GATE_REGISTRY.md",
+  "benchmarks/results/PERF_TREND.md",
+  "benchmarks/results/dashboard/dashboard.json",
+  "benchmarks/results/dashboard/index.html",
+  "benchmarks/results/dashboard/ledger-index.json",
+  "benchmarks/results/dashboard/live-cycles-data.js",
+  "benchmarks/results/dashboard/live.html",
+  "benchmarks/results/figs/perf_trend.svg",
+  "benchmarks/results/gate_registry.json",
+  "benchmarks/results/gates/163707/no_gate.json",
+  "benchmarks/results/gates/163707/proposals.json",
+  "benchmarks/results/gates/163707/proposals_decision.json",
+  "benchmarks/results/gates/163707/pytest.json",
+  "benchmarks/results/gates/163707/timed_path_proof.json",
+  "docs/CYCLE_RUNBOOK.md",
+  "scripts/check_release_state.py",
+  "tests/test_check_release_state_test_evidence.py"
+ ],
+ "timed_path_intersection": [],
+ "timed_path_check": {
+  "bench_gate_sha256": "662ccd3e0be6eb8cf3df9ec81dd51c534f110f6720eb23604953f4dabc716523",
+  "bench_gate_unchanged_since": "v011 candidate (cycle 033005); identical 092332 -> 101251 -> 105523 -> 121851 -> 134302 -> 145004 -> 154705 -> 163707",
+  "what_changed_is_not_on_the_timed_path": "本轮源码改动是一个发布端只读 verifier（`scripts/check_release_state.py`）+ 一条测试 + 一段 runbook；`git diff --name-only 85df27e5..HEAD | grep -c '^mini_vllm/'` = 0。这是连续第七次「mini_vllm/ 零改动」。`scripts/check_release_state.py` 不被 `bench_gate.py` 导入，只在发布后跑一次。",
+  "intersection_is_empty_because": "改动集合里既没有 mini_vllm/ 文件，也没有 bench_gate.py；交集为空是结构性的，不是抽样结果。",
+  "how_verified": "`python - <<'PY'` 取两集合交集 = []（本轮）"
+ },
+ "note": "计时路径未改的证据是「改动集合里一个计时文件都没有」，不是「跑了一个 A/A 门禁」——本轮没有跑门禁。"
+}

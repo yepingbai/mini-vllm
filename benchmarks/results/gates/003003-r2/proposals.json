@@ -1,0 +1,66 @@
+[
+ {
+  "agent": "agent1",
+  "claim": "只读清点 11 个版本快照的文件面与体积构成",
+  "id": "version-snapshot-self-proof",
+  "measured": "11/11 都是同一组 6 个文件；合计 3259755 字节，dashboard 占 91.3%",
+  "variable": "docs/CYCLE_RUNBOOK.md §7.176",
+  "verdict": "approved"
+ },
+ {
+  "agent": "agent2",
+  "claim": "快照里的 ledger.jsonl 是不是按行读的账本",
+  "id": "version-snapshot-self-proof-w2",
+  "measured": "不是：单个 pretty JSON，按行是 204–343 行排版，内容只有 1 条记录",
+  "variable": "docs/CYCLE_RUNBOOK.md §7.176",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "agent3",
+  "claim": "快照与账本副本是否逐字节相同",
+  "id": "version-snapshot-self-proof-w3",
+  "measured": "11 份 sha256 与 benchmarks/ledger/<run_id>.json 全部相同",
+  "variable": "docs/CYCLE_RUNBOOK.md §7.176",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "agent4",
+  "claim": "index.json 与 manifest.json 是否一致",
+  "id": "version-snapshot-self-proof-w4",
+  "measured": "22 键；run_id/cycle/perf_index/cumulative 11/11 逐位相等",
+  "variable": "docs/CYCLE_RUNBOOK.md §7.176",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "agent5",
+  "claim": "cumulative 是否为 11 个 perf_index 的连乘",
+  "id": "version-snapshot-self-proof-w5",
+  "measured": "连乘逐位等于存档值；逐版中间值 11/11 相等",
+  "variable": "docs/CYCLE_RUNBOOK.md §7.176",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "agent6",
+  "claim": "metrics.csv 的舍入比率能否反推 perf_index",
+  "id": "version-snapshot-self-proof-w6",
+  "measured": "3 行 4 位小数，几何平均与 perf_index 相对差 <1e-4，11/11 通过",
+  "variable": "docs/CYCLE_RUNBOOK.md §7.176",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "agent7",
+  "claim": "README 模板里的『8 版』是否与版本数相符",
+  "id": "version-snapshot-self-proof-w7",
+  "measured": "不符：该句只在 v009–v011 出现，而链乘由 11 个数构成",
+  "variable": "docs/CYCLE_RUNBOOK.md §7.176",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "agent8",
+  "claim": "manifest.cv_max 的单位与 v002 的 12.8",
+  "id": "version-snapshot-self-proof-w8",
+  "measured": "cv_max 是百分数、阈值是 0.08 小数；v002 12.8 配 rounds=null、failure_reasons=[]",
+  "variable": "docs/CYCLE_RUNBOOK.md §7.176",
+  "verdict": "refuted: folded into the approved w1 lane"
+ }
+]

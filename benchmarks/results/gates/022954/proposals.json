@@ -1,0 +1,57 @@
+{
+ "cycle": "022954",
+ "lane_count": 8,
+ "filed": [
+  "022954-p1",
+  "022954-p2",
+  "022954-p3",
+  "022954-p4",
+  "022954-p5",
+  "022954-p6",
+  "022954-p7",
+  "022954-p8"
+ ],
+ "note": "All eight lane records were reconstructed verbatim-in-substance from the workers' closing messages: no lane wrote its own JSON to disk this round (they were read-only and the construction box expired while the fan-out closed). Each record carries \"transcribed\": true and its numbers are the lane's own self-reported figures, not a TL restatement.",
+ "lanes": {
+  "022954-p1": {
+   "lane": "scheduling/batching/queueing/step-assembly",
+   "perf_index_max": 1.0048,
+   "below_bar": true
+  },
+  "022954-p2": {
+   "lane": "attention / KV cache",
+   "perf_index_max": 1.028,
+   "below_bar": true
+  },
+  "022954-p3": {
+   "lane": "linear/prefill/fusion",
+   "perf_index_max": 1.026,
+   "below_bar": true
+  },
+  "022954-p4": {
+   "lane": "memory/residency",
+   "perf_index_max": 1.0088,
+   "below_bar": true
+  },
+  "022954-p5": {
+   "lane": "tokenizer/sampling",
+   "perf_index_max": 1.000247,
+   "below_bar": true
+  },
+  "022954-p6": {
+   "lane": "bench-methodology",
+   "perf_index_max": 1.0,
+   "below_bar": true
+  },
+  "022954-p7": {
+   "lane": "audit/evidence",
+   "perf_index_max": 1.0,
+   "below_bar": true
+  },
+  "022954-p8": {
+   "lane": "docs/runbook",
+   "perf_index_max": 1.0,
+   "below_bar": true
+  }
+ }
+}

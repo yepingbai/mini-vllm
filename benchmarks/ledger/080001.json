@@ -1,0 +1,49 @@
+{
+  "schema_version": 1,
+  "run_id": "080001",
+  "created_at": "2026-12-05T08:01:03+0800",
+  "branch": "bench-dev-improved-080001-agent1",
+  "proposal_id": "080001-accuracy-summary-pairing",
+  "agent": "agent1",
+  "tl_approval": "APPROVED:080001-accuracy-summary-pairing",
+  "tl_signoff": "agent1 (TL)",
+  "decision": "rejected",
+  "reason": "one variable: the accuracy summary a gate record copies must be the certificate beside it; A171 compares mode/exact/total/token_agreement/passed in no_gate.json and gate.json against the sibling accuracy.json (59 records, 231 claims, 0 drift), no threshold or measurement path changed.",
+  "notes": "A171 binds the third copy of a cycle's correctness result; A138 owned the comparison's embedded report, the record copies had no reader.",
+  "kind": "no_gate",
+  "config": null,
+  "provenance": null,
+  "rounds": null,
+  "model": {
+    "path": null,
+    "sha256": null
+  },
+  "gate_artifact": "benchmarks/results/gates/080001/no_gate.json",
+  "perf_index": 1.0,
+  "candidate": null,
+  "baseline": null,
+  "metrics": null,
+  "accuracy": {
+    "passed": null,
+    "exact": null,
+    "total": null,
+    "token_agreement": null,
+    "mode": null,
+    "git_commit": null,
+    "model_sha256": null,
+    "golden_sha256": null,
+    "invalid_token_ids": null
+  },
+  "failure_reasons": [],
+  "gates": {
+    "G0_scope": true,
+    "G1_tests": true,
+    "G2_accuracy": false,
+    "G3_performance": false,
+    "G4_reproducibility": null,
+    "G5_review": false,
+    "G6_merge": false
+  },
+  "main_touched": false,
+  "gate_duration_s": null
+}

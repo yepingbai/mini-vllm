@@ -1,0 +1,22 @@
+{
+ "cycle": "124402",
+ "command": "python -m pytest -q -p no:cacheprovider tests/test_approval_binding_key.py tests/test_bench_report_row_shape.py tests/test_check_evidence_doc_cli_flags.py tests/test_check_evidence_registry_contract.py tests/test_check_evidence_scan_scope.py tests/test_cycle_guard_run_id.py tests/test_gate_provenance.py tests/test_gate_registry.py tests/test_gate_tooling.py tests/test_ledger_branch_binding.py tests/test_ledger_g1_gate.py tests/test_ledger_g1_unreadable.py tests/test_ledger_g1_zero_collection.py tests/test_ledger_g2_gate.py tests/test_ledger_g3_verdict_type.py tests/test_ledger_g4_structural.py tests/test_ledger_integrity.py tests/test_ledger_signoff_prefix.py tests/test_prelease_unrecorded_gate_dir.py tests/test_record_ledger_approval_receipt.py tests/test_record_ledger_atomic.py tests/test_record_ledger_changed_files.py tests/test_record_ledger_comparison_guard.py tests/test_record_ledger_pin_hint.py tests/test_record_ledger_proposal_binding.py tests/test_record_ledger_provenance_marker.py tests/test_trend_canonical_accepted.py tests/test_version_snapshot_approval_identity.py tests/test_version_snapshot_atomic_refresh.py tests/test_version_snapshot_ledger_stem.py",
+ "passed": 410,
+ "failed": 0,
+ "errors": 0,
+ "skipped": 0,
+ "baseline": 403,
+ "raw": "410 passed in 230.31s (0:03:50)",
+ "scope_note": "The same 30 files 120302 and 122547 used: every test module under tests/ that mentions record_ledger, minus tests/test_check_evidence_ledger.py (archive-wide, ~741 s, blows the box -- 112534's lesson).",
+ "baseline_note": "410 - 7 new cases = 403, which is 122547's 404 minus the one superseded case removed from tests/test_record_ledger_comparison_guard.py (the writer guard makes its scenario unwritable); the shape file went 32 -> 38.",
+ "new_tests_count": 7,
+ "timing_note": "Measured on the construction tree (2e231f1a) BEFORE this directory's records were written. Re-running the same command with the 124402 row present but before prelease_publish gives the usual mid-cycle failures in the archive-facing cases; the run that matters is the one repeated after the publish commit, recorded in the runbook.",
+ "published": {
+  "final_head": "029dd850893061598c22db622b7a70423cd73a87",
+  "final_tree": "03d3106b7cb7324a3d0df03f685d4949f9bf94d7",
+  "refs_containing": [
+   "refs/heads/bench-dev-improved-124402-agent1"
+  ],
+  "contract": "run-tree-sha/1"
+ }
+}

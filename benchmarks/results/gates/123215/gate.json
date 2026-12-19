@@ -1,0 +1,88 @@
+{
+ "cycle": "123215",
+ "kind": "gate",
+ "branch": "bench-dev-improved-123215-agent1",
+ "base_sha": "ab41a9b",
+ "base_sha_note": "Verified at start: refs/heads/prerelease == refs/remotes/origin/prerelease == ab41a9b; main stayed at 882232a and was never touched. The dev branch was cut from that tip.",
+ "approved_proposal": "vf-123215",
+ "tl_approval": "APPROVED:vf-123215",
+ "tl_verdict": ".orchestrator/tl/123215.json",
+ "proposals_received": 8,
+ "decision": "rejected",
+ "passed": false,
+ "perf_index": 0.9913032364430616,
+ "b8_tok_s": 81.60776654859418,
+ "b8_baseline_tok_s": 81.13326066718,
+ "b8_basis": "measured this cycle, both sides, paired ABBA in one session: decode_b8 primary_tok_s baseline 81.1333 -> candidate 81.6078 tok/s (ratio 1.00585, CV 0.87% / 0.94%), 8 samples per side over 4 rounds and two passes with opposite start order. The carried v008 level is NOT re-quoted.",
+ "one_variable": "Every verification number is READ from the artifact it describes instead of being re-typed: G1 is derived from the counts in the shipped pytest.json (failed==0 -> True, failed>0 -> False, unknown shape -> None), and the registry tripwire is derived from summary.measured_entries instead of the literal 29. One property, two call sites: fixing either half alone leaves the other (G1 blind, or prerelease red). mini_vllm/**, benchmarks/golden/**, the thresholds, the timed loop and CI wiring are untouched.",
+ "timed_path_untouched": true,
+ "timed_path_proof": [
+  "git diff ab41a9b..HEAD --stat: 2 files changed, 31 insertions(+), 3 deletions(-) (scripts/record_ledger.py +14/-1, tests/test_gate_registry.py +17/-2).",
+  "neither file is imported by mini_vllm/ or benchmarks/: record_ledger.py is a release-time CLI, test_gate_registry.py is a test module; grep for record_ledger/tests.test_gate_registry in mini_vllm/ and benchmarks/ returns nothing.",
+  "the comparison was measured, not skipped: 4 rounds, warm engines, two passes with opposite start order, candidate tree clean (dirty=false, sha 79d4f01).",
+  "accuracy re-measured on the patched tree: 12/12 exact, token_agreement 1.0000, invalid 0, git_commit 79d4f01 matches candidate.sha.",
+  "the variation is the known b1 noise: b1 ratio 0.97884 (CV 1.4%/1.5%) dragged perf_index to 0.9913 while b8 measured +0.58%; nothing in the diff can touch either case."
+ ],
+ "why_not_accepted": "The bar is perf_index >= 1.03 and a tooling round cannot move it; the measured 0.99130 is noise plus a b1 trough (rounds 1.004/1.008/0.981/0.994). The round's value is that the release branch is green again (905 passed, exit 0) and that G1 can no longer be recorded as unassessed for a red suite.",
+ "defect_measured": {
+  "g1_blind": "record_ledger.py:173-174 honoured only a bool; 105 of 106 shipped gate dirs carry the count shape, and 7 of them ship failed>0 (104950, 105920, 110939, 112435, 113341, 114408=905/1, 120420=921/3). All seven sit in the append-only ledger as G1_tests=null, which record_ledger.py:302-305 accepts; check_evidence.py:252-271 (E4) only reads failed/errors when a record already claims a pass, so it prints PASS over all of them.",
+  "tripwire_red": "tests/test_gate_registry.py:143,:172 pinned 29 while the append-only ledger reached 152 rows at 81e6fc6 (30 measured, 26 clean) and 153 at ab41a9b (31 measured, 27 clean). Pristine git-archive controls this cycle: 81e6fc6 -> 2 failed/15 passed (assert (26+4)==29), ab41a9b -> 2 failed/15 passed (assert (27+4)==29).",
+  "compounding": "the red was invisible precisely because of the G1 hole: pytest.json is count-shaped, so each cycle's red suite was filed as 'not assessed' instead of as a failure. This round is the first since 81e6fc6 whose full suite is green."
+ },
+ "red_on_base": {
+  "how": "pristine git-archive of base ab41a9b in /tmp/base123215, then python -m pytest tests/test_gate_registry.py -q",
+  "result": "2 failed, 15 passed (test_no_measured_entry_moves: assert 31 == 29; test_status_taxonomy_is_exhaustive_and_consistent: assert (27+4) == 29)",
+  "patched": "17 passed for the same file on the patched tree; 32 passed for tests/test_gate_registry.py + tests/test_ledger_g1_gate.py together"
+ },
+ "test_suite": {
+  "command": "python -m pytest tests/ -q",
+  "result": "905 passed, 1 warning in 24.79s",
+  "passed": 905,
+  "failed": 0,
+  "new_tests": 0,
+  "green_on_this_cycle": true,
+  "detail": "benchmarks/results/gates/123215/pytest.json",
+  "summary": "First green full suite on prerelease since 81e6fc6. Collect-only is 905 on both base and candidate (no nodes added or removed); the documented load-dependent llama flake did not fire this run."
+ },
+ "accuracy": {
+  "passed": true,
+  "exact": 12,
+  "total": 12,
+  "token_agreement": 1.0,
+  "invalid": 0,
+  "git_commit": "79d4f01658048c4940d4a9b2d1d08ddd7478137b"
+ },
+ "main_touched": false,
+ "rounds": [
+  1.0044293221619047,
+  1.0079707217458027,
+  0.980658528204099,
+  0.9935121610889894
+ ],
+ "changed_files": [
+  "benchmarks/ledger/123215.json",
+  "benchmarks/results/GATE_REGISTRY.md",
+  "benchmarks/results/PERF_TREND.md",
+  "benchmarks/results/dashboard/dashboard.json",
+  "benchmarks/results/dashboard/index.html",
+  "benchmarks/results/dashboard/ledger-index.json",
+  "benchmarks/results/dashboard/live-cycles-data.js",
+  "benchmarks/results/dashboard/live.html",
+  "benchmarks/results/figs/perf_abs.svg",
+  "benchmarks/results/figs/perf_trend.svg",
+  "benchmarks/results/gate_registry.json",
+  "benchmarks/results/gates/123215/accuracy.json",
+  "benchmarks/results/gates/123215/baseline_server_p1.log",
+  "benchmarks/results/gates/123215/baseline_server_p2.log",
+  "benchmarks/results/gates/123215/candidate_server_p1.log",
+  "benchmarks/results/gates/123215/candidate_server_p2.log",
+  "benchmarks/results/gates/123215/comparison.json",
+  "benchmarks/results/gates/123215/gate.json",
+  "benchmarks/results/gates/123215/pytest.json",
+  "benchmarks/results/gates/123215/pytest.log",
+  "benchmarks/results/gates/123215/raw.json",
+  "scripts/record_ledger.py",
+  "tests/test_gate_registry.py"
+ ],
+ "reason": "Gate ran and did not clear the bar, so no perf claim is made and no perf branch is merged: perf_index 0.99130 < 1.03 (failure reasons decode_b1_regressed:0.979, perf_index=0.991<1.03, rounds_not_consistent:1.004/1.008/0.981/0.994) with accuracy 12/12 and a green suite (905 passed). The round's change is release infrastructure, so it lands on prerelease as its own commit (d755018) rather than as a perf merge: G1 now reads the shipped pytest.json counts and the registry tripwire reads measured_entries, which turns the base from '2 failed since 81e6fc6' into green and stops red suites from being filed as G1_tests=null."
+}

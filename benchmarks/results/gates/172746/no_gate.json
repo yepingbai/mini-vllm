@@ -1,0 +1,146 @@
+{
+ "cycle": "172746",
+ "run_id": "172746",
+ "kind": "no_gate",
+ "branch": "bench-dev-improved-172746-agent1",
+ "base_sha": "238b3cdac033975630643538b52551e23ded433a",
+ "head_sha": "3930eb59d37e028efa3428bd3db852654b85c506",
+ "approved_proposal": "verification-172746",
+ "tl_approval": "APPROVED:verification-172746",
+ "tl_verdict": ".orchestrator/tl/172746.json",
+ "proposals_received": 8,
+ "decision": "rejected",
+ "passed": false,
+ "perf_index": 0.9999946680136543,
+ "b8_tok_s": 78.56844743754657,
+ "b8_basis": "unchanged; no timing was run this cycle. Denominator reference is cycle 170725's decode_b8 baseline side (benchmarks/results/gates/170725/comparison.json, metrics.decode_b8.baseline.primary_tok_s = 78.56844743754657 tok/s). The approved change cannot move either side of decode_b1 or decode_b8: benchmarks/bench_gate.py:186-192 starts the decode clocks only after add_request has returned for all 8 sequences, and the guard runs once per admitted request inside add_request, so each decode window contains only engine.step() calls and r_b1 = r_b8 = 1.0 exactly. The guard does sit inside the prefill_512 TTFT window (bench_gate.py:145 starts the clock before the add_request loop, :171 takes ttft = first token time - start), where its per-token scan over 512 ids costs the measured 21.309 us above the old min/max pair (33.263 us vs 11.954 us, medians of 301), giving r_pre = 0.9999840041262531 and perf_index = (1*1*r_pre)**(1/3) = 0.9999946680136543.",
+ "one_variable": "How the admission guard judges a prompt token id: by ordering alone (min/max against config.vocab_size) versus by integrality and range per token. Nothing else in mini_vllm/ changes; the only other diff is the new test file that pins it.",
+ "timed_path_untouched": false,
+ "timed_path_proof": [
+  "`git diff --numstat 238b3cd..3930eb5` touches exactly two files: mini_vllm/engine/llm_engine.py (32 added, 7 removed) and tests/test_llm_engine_token_id_types.py (new, 21 tests). Nothing under mini_vllm/layers/, mini_vllm/engine/scheduler.py, model_runner.py, block_manager.py, sequence.py, mini_vllm/attention/, benchmarks/bench_gate.py, benchmarks/golden/, benchmarks/check_accuracy.py or scripts/run_gate.py is touched.",
+  "The 32 added lines are an expanded comment block, one `import operator`, and the guard inside add_request. In the ordered source the guard still sits after the O(1) length check (`len(prompt) >= max_model_len`) and before `seq = Sequence(...)`, so it runs once per admitted request and never inside step(), prepare_decode, prepare_prefill, attention, the sampler or the detokenizer.",
+  "Decode windows are unaffected by construction: bench_gate.py:186-187 measures decode_b1/decode_b8 as (n_out - len(seqs)) tokens over (max(all_times) - min(all_times)) with all_times collected after add_request returned, so add_request's cost is outside both decode windows and r_b1 = r_b8 = 1.0 exactly.",
+  "Prefill window is affected by design and priced: the per-token scan replaced a C-speed min/max pair, measured 33.263 us vs 11.954 us over 512 ids (medians of 301, 8 threads), i.e. +21.309 us inside a 1332.1135183796287 ms window = 1.48e-5. Charged in full above.",
+  "No frozen surface is touched: benchmarks/golden/golden.json, the gate thresholds, benchmarks/bench_gate.py, benchmarks/check_accuracy.py and scripts/run_gate.py are byte-identical to 238b3cd, so the gate definition did not move.",
+  "Accuracy cannot move for admitted prompts: the guard only refuses ids that are not integers or not in [0, vocab_size); every prompt the engine serves today takes the identical Sequence path and emits identical ids. The 12/12 carries by construction, and a no-gate round does not run an accuracy sweep."
+ ],
+ "defect_provenance": {
+  "symptom": "An id that is not an integer is not refused at the door, so it reaches F.embedding inside step()'s forward, after Scheduler.schedule moved the sequence to `running` and charged it a KV block; generate()'s admission rollback (llm_engine.py:164-177) wraps only the add_request loop, so the exception escapes with the sequence stranded.",
+  "why_the_ordering_guard_misses_it": "torch.tensor([1.5], int64) truncates to id 1 and torch.tensor([True], int64) is id 1; nan compares False against BOTH bounds, so `low < 0 or high >= vocab_size` is False for it. The 163446 round closed the range half of this door and explicitly left this half open ('[[1.5]] and [[True]] pass the vocab guard and silently truncate to token id 1 -- the same door, a different defect').",
+  "measured_blast_radius": "Reproduced end-to-end on the unpatched tree this session by the verification lane with a real engine (num_kvcache_blocks=64): a healthy baseline generate succeeds, then prompt=[nan], [1.5] and [True] each raise inside the step while leaving the sequence stranded (running 0->1, 1->2, 2->3; free_blocks 64->63->62->61), and the following HEALTHY request re-raises `value cannot be converted to type int64 without overflow` forever, ending with free_blocks=60 and is_finished=False. That is exactly the wedge the guard's own comment (llm_engine.py:82-92) claims to prevent, still reachable: a single bad id plus a retry loop drains the whole pool.",
+  "reachability_note": "The HTTP layer is only a partial substitute: pydantic rejects [1.5] and [nan], but CompletionRequest(prompt=[True]).prompt becomes [1] (accepted), and api_server.py:81-85 `_first_invalid_token_id` has the same comparison-only shape. Only the engine-level guard protects direct LLM/AsyncLLMEngine callers, which is where the demo lives."
+ },
+ "correctness_evidence": {
+  "T1_non_integer_ids_refused": "Parametrized over 10 prompts ([nan], [inf], [-inf], [1.5], [0.0], [-0.5], [True], [False], [3,4,1.5], [1.0,2.0,3.0]) with VOCAB_SIZE=128: each raises ValueError naming the offending id and its type.",
+  "T2_engine_left_clean_after_refusal": "After each refusal scheduler.waiting and scheduler.running are empty, is_finished() is True, and num_free_kvcache_blocks == num_kvcache_blocks. This is the property the round exists for.",
+  "T3_engine_still_serves_after_refusal": "A baseline greedy result is recorded, three poisoned prompts are refused, and the same healthy prompt then returns identical token_ids and text -- the exact assertion that is RED on base, where the healthy call re-raises instead of returning.",
+  "T4_legal_integers_still_admitted": "Python ints, the boundary id VOCAB_SIZE-1, ndarray.tolist() ids, and numpy.int64 ids are all admitted; a numpy.int64 prompt produces the same token_ids as the same plain-int prompt (kills the over-tightening mutant that would accept only `type(t) is int`).",
+  "T5_bound_is_inclusive_below_exclusive_at_vocab_size": "id 127 accepted, id 128 refused with 'outside the model vocabulary', and the bound is config.vocab_size (128 in the fixture) rather than len(tokenizer), which is larger than the embedding table on the real checkpoint.",
+  "T6_length_error_precedence": "A prompt that is both over-long and non-integral reports the max_model_len error, pinning the O(1) length guard as first (kills the mutant that hoists the scan above it).",
+  "T7_string_path_unchanged": "The tokenizer path still works: a string prompt is encoded to plain python ints and admitted.",
+  "red_before": "With the new test file and the BASE llm_engine.py: 12 failed, 9 passed in 0.98 s. On the patched tree: 21 passed in 0.63 s."
+ },
+ "test_suite": {
+  "command": "python -m pytest -q",
+  "passed": 1010,
+  "failed": 0,
+  "errors": 0,
+  "skipped": 0,
+  "summary": "1010 passed, 1 warning in 34.82s",
+  "base_passed": 989,
+  "new_tests": 21,
+  "new_test_file": "tests/test_llm_engine_token_id_types.py (21 collected)",
+  "red_before": "tests/test_llm_engine_token_id_types.py against the base llm_engine.py (git show HEAD:...): 12 failed, 9 passed in 0.98 s. On the patched tree: 21 passed in 0.63 s.",
+  "flake_note": "Green twice on the patched tree (new file 21 passed 0.63 s; full suite 1010 passed 34.82 s, exit 0). One pre-existing warning only.",
+  "note": "No accuracy sweep and no gate were run: the approved change is an admission-boundary type check that cannot move any timed decode window, and it is priced below the noise floor (see no_gate.json)."
+ },
+ "flake_note": "Green twice on the patched tree (new file 21 passed 0.63 s; full suite 1010 passed 34.82 s, exit 0). One pre-existing warning only.",
+ "main_touched": false,
+ "changed_files": [
+  "mini_vllm/engine/llm_engine.py",
+  "tests/test_llm_engine_token_id_types.py",
+  "benchmarks/results/gates/172746/no_gate.json",
+  "benchmarks/results/gates/172746/pytest.json",
+  "benchmarks/results/gates/172746/pytest.log"
+ ],
+ "gate_skipped_reason": "The approved change is an admission-boundary type check, so it is gate-inert by construction and cannot be accepted: r_b1 = r_b8 = 1.0 exactly (decode clocks start after add_request returns) and r_pre = 0.9999840041262531 from a 21.309 us scan inside a 1332.11 ms window, giving perf_index 0.9999946680136543 -- 0.00053% below 1.0, i.e. ~5,600x inside the A/A half-width 0.029785. No pairing could resolve that, so the round is recorded as no_gate with the cost charged in full.",
+ "reason": "No-gate round: no lane in this cycle can pay the 1.03 bar, and five of them reported it as a measured closure rather than a projection (whole attention+KV lane deleted = 1.0184, whole host scheduling path deleted = 1.0001, linear non-panel residue = 1.0005, allocator = 1.0087, and the best real residue of the round, an RMSNorm fusion measured bit-identical at 0.75 ms/step on both decode cases = index ~1.005, a quarter of the 1.75pp A/A sd). The round therefore takes the head of the correctness queue: the admission guard's type hole, which 163446 explicitly left unbundled, and whose blast radius was demonstrated end-to-end (three poisoned prompts strand three sequences, pool 64->60, and every later healthy request re-raises). Priced honestly at perf_index 0.9999946680136543: risk retired, throughput unchanged.",
+ "notes": "Full suite 1010 passed / 0 failed / 0 errors / 0 skipped in 34.82 s on branch bench-dev-improved-172746-agent1 at 3930eb5 (base suite was 989, +21 new tests). No accuracy sweep was run and none is needed: the guard cannot change any emitted token id because it only refuses ids that are not integers or not addressable. main was not touched (main == origin/main == 882232a); the branch is kept. TL acted as PM with the ranking and reasons recorded in .orchestrator/tl/172746.json (8 proposals received, 8 expected, 1 approved). One variable held: only the add_request guard and its test file changed.",
+ "deferred_findings": [
+  "decode-sampling-172746 (rank 2, next head of the additive stack): replace RMSNorm's 8-op eager chain with one fused F.rms_norm (layernorm.py:16-30, 57 calls/step). Measured 0.75 ms saved at BOTH b1 and b8 (2.40->1.65 ms, 2.75->2.00 ms at 28 layers x 2 norms + final), max|F.rms_norm - rms_forward| = 0.000e+00, i.e. bit-identical. Ratio 1.0095 b1 / 1.0059 b8 => index ~1.005: real, additive, and unmeasurable this round because it is a quarter of the 1.75pp A/A sd.",
+  "release-172746 (rank 3): scripts/record_ledger.py parses the adjacent pytest.json at :348-353 but keeps only a boolean in gates['G1_tests'], so NO row in the 168-row archive records a test count; 7 of the 8 accepted chain-multiplying rows have G1_tests=null, and the 7 legacy accepted rows have lost their pytest.json, making the row the last witness of a fact it does not store. Fix is additive (26->27 keys).",
+  "bench-methodology-172746 (rank 4): decide() is a pure function of raw.json, so 23 archived artifacts re-score bit-exactly and form a free regression oracle; the 7 raw-backed A/A rows give pooled sd 1.86pp vs paired 1.34pp. It also finds that 2 rows in the documented envelope are NOT raw-reproducible (120804's 1.0146 has candidate sha 07ce1923/run_id 121810 while its sibling raw.json is run_id 122218/sha a4b89dd1 and re-scores to 1.0076; 114408's precommit 0.9961 re-scores to 1.0072), so the published A/A envelope mixes 7 auditable rows with 1 that cannot be audited. Its finding that 170725 would cross under the paired estimator (1.0278->1.0311) is an estimator change and needs its own proposal.",
+  "attn-kv-172746 (rank 5): closure with a correction to the register. At HEAD the zero-copy mirror (attention.py:255-276) means the gate b8 case takes NO paged gather at all, so the lane's residual is 5.32 ms of a step (store 1.10 ms over 112 index_copy_, SDPA 4.22 ms over 28 layers) => delete-everything index 1.0184, versus the 23.07 ms/1.052 in the 133419 register measured at loadavg 12.2. Its two sub-levers are priced 1.0035 (layer-major KV layout) and 1.0022 (contiguous SDPA operand, 0.66 ms).",
+  "gemm-linear-172746 (rank 6): the only non-panel residual is the [C,rows,P]->[rows,C*P] reshape at linear.py:82: 0.032 ms (301 GB/s) on the b8 head shape and literally free at rows=1 (data_ptr equal), capping the whole non-panel lane at index 1.0005. Retires the lane alongside the panel work retired at 170725.",
+  "prefill-sched-172746 (rank 7): the entire host scheduling path is 0.0167 ms/step at b8 (schedule 0.0065 + postprocess 0.0102) and 0.0032 ms at b1, so deleting 100% of it is index <=1.0001. The gate shape never exercises policy: 8 seqs x 144 tokens = 40 of 256 blocks, batch 8 of max_num_seqs 16, 1024 of 2048 tokens, so preempt(), the can_allocate==-1 break and the :94 clip are dead on all three cases.",
+  "memory-capacity-172746 (rank 8): 8.0 us/step of block bookkeeping at b8, 1.10 us at b1; the allocator is not capacity-starved (free >= ~215 of 256). Its int64-slot variant (kill the per-layer slot_mapping.to(torch.long)) measures 307 us at b8 but only 119 us at b1 -> index 1.0087, correctly withheld rather than overclaimed. The assert-under-python--O item is a correctness lane's and remains queued.",
+  "Still-open, deliberately not bundled (one variable per round): api_server.py:81-85 `_first_invalid_token_id` has the same comparison-only shape as the old engine guard, and pydantic turns prompt=[True] into [1] before the engine sees it. The engine-level guard now protects direct callers; the server-side door has its own narrower gap and is a separate change."
+ ],
+ "proposals": [
+  {
+   "proposal_id": "verification-172746",
+   "agent": "verification",
+   "rank": 1,
+   "decision": "approved",
+   "summary": "Judge token-id integrality, not only ordering, at admission (reject nan/inf/float/bool; accept int and operator.index types)",
+   "expected_effect": "0.9999946680136543 measured (strict cost: 21.309 us of the 1332.1135183796287 ms prefill_512 window; b1/b8 exactly 1.0). Gate-inert by construction, a no-gate round."
+  },
+  {
+   "proposal_id": "decode-sampling-172746",
+   "agent": "decode-sampling",
+   "rank": 2,
+   "decision": "deferred",
+   "summary": "Fuse the 57-per-step RMSNorm eager chain into one F.rms_norm call (bit-identical)",
+   "expected_effect": "1.005 (0.75 ms on both decode cases); real but a quarter of the 1.75pp A/A sd, so it cannot be judged by the gate."
+  },
+  {
+   "proposal_id": "release-172746",
+   "agent": "release",
+   "rank": 3,
+   "decision": "deferred",
+   "summary": "record_ledger: persist the pytest counts it already reads instead of a nullable G1 boolean",
+   "expected_effect": "1.0 (metadata). No row in the 168-row archive records a test count; 7/8 accepted rows are G1_tests=null."
+  },
+  {
+   "proposal_id": "bench-methodology-172746",
+   "agent": "bench-methodology",
+   "rank": 4,
+   "decision": "deferred",
+   "summary": "Offline re-scorer over raw.json as a pinned two-estimator oracle, plus a within-round CV-guard calibration",
+   "expected_effect": "0% index. 23 artifacts re-score bit-exactly; 7 auditable A/A rows give 1.34pp paired vs 1.86pp pooled; 2 published A/A rows are not raw-reproducible."
+  },
+  {
+   "proposal_id": "attn-kv-172746",
+   "agent": "attn-kv",
+   "rank": 5,
+   "decision": "rejected",
+   "summary": "Accept the attention/KV closure at the HEAD-era price: whole lane deleted is index 1.0184",
+   "expected_effect": "0% (closure). Store 1.10 ms + SDPA 4.22 ms = 5.32 ms/step; sub-levers 1.0035 and 1.0022."
+  },
+  {
+   "proposal_id": "gemm-linear-172746",
+   "agent": "gemm-linear",
+   "rank": 6,
+   "decision": "rejected",
+   "summary": "Close the GEMM/linear lane: the only non-panel residual is 0.032 ms on the b8 head and free at rows=1",
+   "expected_effect": "0% (closure). Whole non-panel lane capped at 1.0005."
+  },
+  {
+   "proposal_id": "prefill-sched-172746",
+   "agent": "prefill-sched",
+   "rank": 7,
+   "decision": "rejected",
+   "summary": "Close the scheduling/batching lane by measurement: the whole host path is <=0.04 ms/step",
+   "expected_effect": "0% (closure). Deleting 100% of it is index <=1.0001."
+  },
+  {
+   "proposal_id": "memory-capacity-172746",
+   "agent": "memory-capacity",
+   "rank": 8,
+   "decision": "rejected",
+   "summary": "Close the allocator/bookkeeping sub-lane: 8.0 us/step at b8, not capacity-starved",
+   "expected_effect": "0% (closure). int64-slot variant priced at 1.0087 and withheld."
+  }
+ ],
+ "recorded_at": "2026-12-01T17:33:34"
+}

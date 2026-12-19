@@ -1,0 +1,54 @@
+{
+  "schema_version": 1,
+  "run_id": "114718",
+  "created_at": "2026-12-10T11:49:05+0800",
+  "branch": "bench-dev-improved-114718-agent1",
+  "proposal_id": "detokenizer-stream-contract-ledger",
+  "agent": "agent1",
+  "tl_approval": "APPROVED:detokenizer-stream-contract-ledger",
+  "tl_signoff": "SIGNED:114718",
+  "decision": "rejected",
+  "reason": "release-safety record: no perf lane is open",
+  "notes": "runbook 7.269 incremental detokenizer stream contract: multi-byte deltas are held until complete (['','','𠀀'], no U+FFFD, _commit does not advance _committed), every step's emitted equals decode(ids[:i]) without stop strings, min_tokens permanently discards a stop inside the protected window rather than deferring it (min_tokens=3 on '。a。' never stops), stop_token_ids are trimmed only when reason=='stop' (length keeps the token; only the last id is withheld), holdback is charged after stripping a trailing U+FFFD, and a rewriting tokenizer (clean_up_tokenization_spaces) makes the deltas concatenate to 'a .' while emitted is 'a.'. Probe at /data/home/lucasbai/dsh_output/114718/detok/. No perf variable, no gate.",
+  "kind": "no_gate",
+  "config": null,
+  "provenance": null,
+  "rounds": 0,
+  "model": {
+    "path": {
+      "path": null,
+      "sha256": null
+    },
+    "sha256": null
+  },
+  "gate_artifact": "benchmarks/results/gates/114718/no_gate.json",
+  "perf_index": 1.0,
+  "candidate": null,
+  "baseline": null,
+  "metrics": null,
+  "accuracy": {
+    "passed": null,
+    "exact": null,
+    "total": null,
+    "token_agreement": null,
+    "mode": null,
+    "git_commit": null,
+    "model_sha256": null,
+    "golden_sha256": null,
+    "invalid_token_ids": null
+  },
+  "failure_reasons": [
+    "no_perf_variable: 本轮为 release-safety 文件记录，未构建可跑门禁的性能变量"
+  ],
+  "gates": {
+    "G0_scope": true,
+    "G1_tests": true,
+    "G2_accuracy": false,
+    "G3_performance": false,
+    "G4_reproducibility": null,
+    "G5_review": false,
+    "G6_merge": false
+  },
+  "main_touched": false,
+  "gate_duration_s": null
+}

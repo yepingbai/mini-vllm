@@ -1,0 +1,43 @@
+{
+  "schema_version": 1,
+  "run_id": "150354",
+  "created_at": "2026-11-30T15:11:30+0800",
+  "branch": "bench-dev-improved-150354-agent1",
+  "proposal_id": "corr-150354",
+  "agent": "agent1",
+  "tl_approval": "corr-150354",
+  "tl_signoff": "",
+  "decision": "rejected",
+  "reason": "gate-inert liveness fix; all perf lanes structurally closed, no gate burned",
+  "notes": "Gate-inert liveness fix; no gate was run.\n\nDefect: one uncaught exception in LLMEngine.step killed the AsyncLLMEngine worker\nthread. The except BaseException branch only logged, called _abort_all(\"abort\") and\n_engine.exit(), leaving no state behind, so:\n  - an in-flight request received HTTP 200 with empty text and finish_reason=\"abort\",\n    indistinguishable from a client-side cancel;\n  - every later generate() put its state on _inbound (nobody drains it), kept it in\n    _requests, and awaited state.queue.get() forever -> permanent hang, no error;\n  - abort() only pushed onto _control, also drained by the dead thread;\n  - /health kept returning 200 {\"status\":\"ok\"} because it never consulted the engine.\nMeasured on the unpatched tree (/tmp/probe_hang.py, step() forced to raise ValueError):\nattempt 1 completed without error, attempt 2 HANG (no error, no result after 3 s),\nand there was no liveness attribute to ask at all.\n\nFix (mini_vllm/engine/async_engine.py, mini_vllm/server/api_server.py):\n  - _fatal records the exception; is_fatal()/fatal_error expose it;\n  - _raise_if_fatal() at the top of generate() and abort() raises RuntimeError with the\n    original exception as __cause__ (the raw type is never handed to callers, otherwise\n    an internal ValueError would be misread as a 400 upstream);\n  - _fail_pending() fails every request nobody will step: it drains _inbound first, then\n    walks _requests, isolating per-request failures so one cannot strand the rest;\n  - generate() re-checks _fatal after enqueue, closing the race where the thread dies\n    between the guard and the put;\n  - the finally block records \"step thread exited unexpectedly\" if the loop ended with\n    neither a crash nor a shutdown, then still runs _engine.exit();\n  - GET /health returns 503 {status:\"error\", detail} once the thread is dead.\nClean shutdown stays non-fatal (guarded on _shutdown); a rejected prompt stays a\nper-request ValueError and the engine keeps serving.\n\nTests: 6 new (tests/test_async_engine.py, new file, + tests/test_api_server.py),\n384 -> 390 passed, 9.0 s. Bite verified by reverting both source files: 3 of 3\nspot-checked tests fail on the old tree (/health asserted 200 == 503).\n\nWhy no gate: the change touches only thread-lifecycle plumbing and one FastAPI handler.\nNo file under the timed region (model_runner forward, Scheduler._schedule/postprocess,\nattention kernels, sampler, tokenizer) changes, so decode_b1 / decode_b8 / prefill_512\ncannot move. Decision is \"rejected\" only because this cycle adds no perf variable; the\nchange itself is landed and green.\n\nTL ruling over 8 read-only lanes: 1 approved and landed (corr-150354).\nDeferred with recipes: sched-150354 (REAL unfixed defect, not gate-inert: scheduler.py:69\ncaps admission on this call's scheduled_seqs and never on len(running), so the running set\ngrows to KV capacity; naive len(running)+len(scheduled_seqs) double-counts and breaks two\ntests), rel-150354 (dashboard head_sha ancestry, cafb9fb precedent), samp-150354\n(min_tokens already exists but is only enforced post-hoc in _finish_reason, so EOS still\nleaks into completions), meth-150354 (0/61 ledger entries carry provenance; 8/9 archived\ncomparison run_ids mismatch; 18/28 metric entries lack a gate dir), test-150354\n(ref_count>1 deallocate branch has zero coverage), doc-150354 (README:17 overstates\nconfig-stage enforcement for the auto-sized sentinel), corr-150354b (client disconnect\nstill strands the engine sequence). Rejected: lin-150354 (dead code; loader.py:49-55\nalready warns, no checkpoint can trigger the new raise).",
+  "kind": "no_gate",
+  "config": null,
+  "rounds": null,
+  "model": {
+    "path": null,
+    "sha256": null
+  },
+  "gate_artifact": "benchmarks/results/gates/150354/no_gate.json",
+  "perf_index": null,
+  "candidate": null,
+  "baseline": null,
+  "metrics": null,
+  "accuracy": {
+    "passed": null,
+    "exact": null,
+    "total": null,
+    "token_agreement": null
+  },
+  "failure_reasons": [],
+  "gates": {
+    "G0_scope": true,
+    "G1_tests": true,
+    "G2_accuracy": false,
+    "G3_performance": false,
+    "G4_reproducibility": null,
+    "G5_review": false,
+    "G6_merge": false
+  },
+  "main_touched": false,
+  "gate_duration_s": null
+}

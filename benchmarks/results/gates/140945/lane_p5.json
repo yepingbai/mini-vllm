@@ -1,0 +1,26 @@
+{
+ "id": "140945-r5",
+ "lane": "decode-kv-bytes",
+ "kind": "no_admissible",
+ "variable": null,
+ "bit_exact": "yes",
+ "measurements": {
+  "kv_bytes_per_token_per_layer": 8192,
+  "allocated_bytes": 1879048192,
+  "used_bytes": 293601280,
+  "waste_fraction": 0.0,
+  "implied_r_b8": 1.0
+ },
+ "bound": "The layout is already byte-tight on the touched path: 2*8 heads*128 head_dim*4 B = 8192 B/token/layer with no head padding, block_size=32 divides the 160-token b8 sequence exactly (0 tail slots), prepare_decode writes exactly one slot per sequence, and the 1.88 GB pool (256 blocks x 7,340,032 B) is over-provisioned capacity that is torch.empty and never zero-filled or otherwise touched, so a decode step's KV traffic is ~1.75 MiB of writes + mirror/TODO reads with 0 removable bytes (<1% of a ~120 ms step, r_b8=1.000).",
+ "verdict": "NO_ADMISSIBLE",
+ "note": "First lane to price the KV pool as capacity rather than traffic: 1.88 GB allocated, 293.6 MB ever used, and never touched, so the over-provisioning costs address space, not bandwidth.",
+ "evidence": [
+  "mini_vllm/engine/model_runner.py:224",
+  "mini_vllm/engine/model_runner.py:232",
+  "mini_vllm/engine/model_runner.py:650",
+  "mini_vllm/layers/attention.py:340",
+  "mini_vllm/layers/attention.py:350",
+  "mini_vllm/config.py:45",
+  "benchmarks/bench_gate.py:226"
+ ]
+}

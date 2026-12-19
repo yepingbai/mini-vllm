@@ -1,0 +1,100 @@
+{
+ "cycle": "071007",
+ "case": "decode_b8",
+ "threads": 8,
+ "model": "/data/home/lucasbai/models/Qwen3-0.6B",
+ "method": "in-situ timing wrappers around every leaf layer class (no nesting); steady-state steps only",
+ "step_ms": 101.335,
+ "forward_ms": 101.282,
+ "tok_per_s": 78.95,
+ "attributed_ms": 97.236,
+ "unattributed_ms": 4.046,
+ "per_class": {
+  "MergedColumnParallelLinear": {
+   "ms_per_step": 21.989,
+   "calls_per_step": 28.0,
+   "gflops": 128.2,
+   "gb_per_s": 32.0,
+   "gflop_per_step": 2.819,
+   "gb_per_step": 0.705
+  },
+  "RowParallelLinear": {
+   "ms_per_step": 17.39,
+   "calls_per_step": 56.0,
+   "gflops": 135.1,
+   "gb_per_s": 33.8,
+   "gflop_per_step": 2.349,
+   "gb_per_step": 0.587
+  },
+  "LMHead": {
+   "ms_per_step": 17.196,
+   "calls_per_step": 1.0,
+   "gflops": 0.0,
+   "gb_per_s": 0.0,
+   "gflop_per_step": 0.0,
+   "gb_per_step": 0.0
+  },
+  "QKVParallelLinear": {
+   "ms_per_step": 14.966,
+   "calls_per_step": 28.0,
+   "gflops": 125.6,
+   "gb_per_s": 31.4,
+   "gflop_per_step": 1.879,
+   "gb_per_step": 0.47
+  },
+  "Attention": {
+   "ms_per_step": 13.187,
+   "calls_per_step": 28.0,
+   "gflops": 0.0,
+   "gb_per_s": 0.0,
+   "gflop_per_step": 0.0,
+   "gb_per_step": 0.0
+  },
+  "RMSNorm": {
+   "ms_per_step": 6.627,
+   "calls_per_step": 113.0,
+   "gflops": 0.0,
+   "gb_per_s": 0.0,
+   "gflop_per_step": 0.0,
+   "gb_per_step": 0.0
+  },
+  "RotaryEmbedding": {
+   "ms_per_step": 3.527,
+   "calls_per_step": 28.0,
+   "gflops": 0.0,
+   "gb_per_s": 0.0,
+   "gflop_per_step": 0.0,
+   "gb_per_step": 0.0
+  },
+  "SiluAndMul": {
+   "ms_per_step": 1.969,
+   "calls_per_step": 28.0,
+   "gflops": 0.0,
+   "gb_per_s": 0.0,
+   "gflop_per_step": 0.0,
+   "gb_per_step": 0.0
+  },
+  "Sampler": {
+   "ms_per_step": 0.344,
+   "calls_per_step": 1.0,
+   "gflops": 0.0,
+   "gb_per_s": 0.0,
+   "gflop_per_step": 0.0,
+   "gb_per_step": 0.0
+  },
+  "Embedding": {
+   "ms_per_step": 0.041,
+   "calls_per_step": 1.0,
+   "gflops": 0.0,
+   "gb_per_s": 0.0,
+   "gflop_per_step": 0.0,
+   "gb_per_step": 0.0
+  }
+ },
+ "totals": {
+  "gflop_per_step": 7.047,
+  "gb_per_step": 1.762,
+  "overall_gflops": 69.5,
+  "overall_gb_s": 17.39
+ }
+}

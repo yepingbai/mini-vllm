@@ -1,0 +1,40 @@
+{
+  "approved": {
+    "id": "174001-gatebar",
+    "kind": "release-safety",
+    "landed": {
+      "archive": "4 recorded rows (v008-v011) agree with 1.03; 7 legacy rows fall back to the constant; check_evidence RESULT: PASS",
+      "commit": "efcc665",
+      "files": [
+        "benchmarks/make_dashboard.py",
+        "scripts/version_snapshot.py",
+        "scripts/check_evidence.py",
+        "tests/test_version_snapshot_gate_bar.py"
+      ],
+      "predicate": "the frozen gate bar comes from the row's config.min_perf_index when recorded and A13 reports a bundle that claims a different one",
+      "tests_added": 6
+    },
+    "single_variable": "whether the frozen bundle's gate bar is the one the row was judged against, or the threshold compiled into whichever checkout froze it",
+    "tl_approval": "approved as the cycle's single construction; the lane showed the manifest asserted a checkout constant rather than the row's recorded bar, that no checker read the field, that every recorded row agrees with 1.03 so nothing archived moves, and that 210 affected tests stay green.",
+    "why": "The three previous cycles made the writer refuse empty shas and empty citations and made the checker re-read the CV ceiling; this one closes the remaining field the bundle asserts about itself. A release that says it cleared 1.03 because today's constant says 1.03 is the same defect as an approval nobody can bind: the record and its evidence never meet."
+  },
+  "base_sha": "9b50337",
+  "branch": "bench-dev-improved-174001-r2-agent1",
+  "carried": {
+    "binding-belongs-in-check_evidence": "the approval sweep still reports through publish; its durable home is a check_evidence id with a legacy/modern split and a count contract over 399 rows.",
+    "full-candidate-sha": "load_cycles truncates the sha to 8 chars for display and the bundle inherits the truncation; storing the full sha needs a schema era for the 11 frozen v1 bundles.",
+    "inflight-recordless-dir": "a dead gate that never wrote a record is still skipped at prelease_publish step 0.",
+    "record-ledger-blank-proposal": "the writer still defaults --proposal-id to \"\"; the freeze refuses an accepted row with one.",
+    "unchecked-manifest-fields": "reason, baseline_ref, contract and files are still copied with no reader; none can be re-derived from the row, so they stay carried rather than guessed."
+  },
+  "cycle": "174001-r2",
+  "filed": [
+    "174001-gatebar"
+  ],
+  "filed_note": "One lane, a documented deviation from the eight-lane brief. Performance lanes were not filed -- closed against the corrected decode model in 152040, every ceiling below the ~5% a draw must clear under the 77% CV refusal rate.",
+  "lane_count": 1,
+  "not_filed": [],
+  "rejected": {},
+  "run_id": "174001-r2",
+  "tl_signoff": "agent1 (TL)"
+}

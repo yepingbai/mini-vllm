@@ -1,0 +1,252 @@
+{
+ "schema_version": 1,
+ "cycle": "161031",
+ "filed_lanes": [
+  {
+   "lane": "lane1",
+   "id": "161031-lane1-prefill-streak-guard",
+   "verdict": "approved",
+   "filed_clock": "16:24:49",
+   "filed_at": "/data/home/lucasbai/dsh_output/161031/lane1/proposal.json"
+  },
+  {
+   "lane": "lane2",
+   "id": "161031-lane2-attn-blocktable-clamp-writethrough",
+   "verdict": "defer",
+   "filed_clock": "16:15:16",
+   "filed_at": "/data/home/lucasbai/dsh_output/161031/lane2/proposal.json"
+  },
+  {
+   "lane": "lane3",
+   "id": "161031-lane3-doc-linear-anchor-repoint",
+   "verdict": "defer",
+   "filed_clock": "16:14:51",
+   "filed_at": "/data/home/lucasbai/dsh_output/161031/lane3/proposal.json"
+  },
+  {
+   "lane": "lane4",
+   "id": "161031-lane4-kvcache-zero-alias-comment",
+   "verdict": "defer",
+   "filed_clock": "16:16:24",
+   "filed_at": "/data/home/lucasbai/dsh_output/161031/lane4/proposal.json"
+  },
+  {
+   "lane": "lane5",
+   "id": "161031-lane5-sampler-dead-tail-mask",
+   "verdict": "defer",
+   "filed_clock": "16:35:25",
+   "filed_at": "/data/home/lucasbai/dsh_output/161031/lane5/proposal.json"
+  },
+  {
+   "lane": "lane6",
+   "id": "161031-lane6-bench-gate-digest-paired-with-a73-reader",
+   "verdict": "defer",
+   "filed_clock": "16:15:43",
+   "filed_at": "/data/home/lucasbai/dsh_output/161031/lane6/proposal.json"
+  },
+  {
+   "lane": "lane7",
+   "id": "161031-lane7-kv-mirror-headroom-literal",
+   "verdict": "defer",
+   "filed_clock": "16:22:53",
+   "filed_at": "/data/home/lucasbai/dsh_output/161031/lane7/proposal.json"
+  },
+  {
+   "lane": "lane8",
+   "id": "161031-lane8-a103-warn-to-error",
+   "verdict": "defer",
+   "filed_clock": "16:23:22",
+   "filed_at": "/data/home/lucasbai/dsh_output/161031/lane8/proposal.json"
+  }
+ ],
+ "filed": 8,
+ "lane_count": 8,
+ "not_filed": [],
+ "late_filed": [],
+ "approved": "161031-lane1-prefill-streak-guard",
+ "approved_lane": "lane1",
+ "record": "benchmarks/results/gates/161031/proposals_decision.json",
+ "note": "8 个车道各 1 份 JSON，全部在裁决之前、也在 B1 之前落盘；TL 恰好批准 1 条（lane1），其余 7 条 deferred（含 1 条 worker 自评 DEFER 的 lane4）。",
+ "proposals": {
+  "lane1": {
+   "id": "161031-lane1-prefill-streak-guard",
+   "role": "调度/批处理",
+   "worker_verdict": "BUILD",
+   "single_variable": "Adds one constant plus one counter and one guard to Scheduler._schedule in mini_vllm/engine/scheduler.py: MAX_CONSECUTIVE_PREFILL_ONLY_STEPS = 8 at module level, self.max_consecutive_prefill_only_steps copied onto the instance in __init__ (so tests can override it per scheduler), and self.num_prefill_only_streak = 0. The counter is incremented when a prefill pass returns only chunked (still WAITING) sequences, zeroed when a pass completes its prefills, when a decode pass runs, and when _requeue_unaccounted actually drops a sequence back to waiting. At the top of _schedule, after _requeue_unaccounted, pass 1 is skipped for one step iff num_prefill_only_streak >= max_consecutive_prefill_only_steps and self.running and self.waiting are both non-empty and block_manager.num_free_blocks >= sum(block_manager.blocks_needed(seq) for seq in self.running). To let the guard take a decode step without duplicating code, the existing decode pass (scheduler.py:108-121) is moved verbatim into a new method _schedule_decode, keeping the preempt-and-retry loop, the extendleft(reversed(...)) ordering at :138 and the byte-identical RuntimeError text at :128-136. Nothing else changes: schedule() keeps its 2-tuple (seqs, is_prefill) contract, postprocess is untouched, no step ever mixes prefill and decode, admission/budget/chunk-splitting rules are unchanged, and block_manager gains only a public read-only helper blocks_needed(seq) -> int that returns int(self._needs_new_block(seq)).",
+   "files": [
+    "mini_vllm/engine/scheduler.py",
+    "mini_vllm/engine/block_manager.py",
+    "tests/test_scheduler.py"
+   ],
+   "declared_timed_path": [],
+   "filed_at": "/data/home/lucasbai/dsh_output/161031/lane1/proposal.json",
+   "filed_clock": "16:24:49"
+  },
+  "lane2": {
+   "id": "161031-lane2-attn-blocktable-clamp-writethrough",
+   "role": "Attention/KV cache",
+   "worker_verdict": "BUILD",
+   "single_variable": "The dtype-conversion/ownership of the decode gather index at mini_vllm/layers/attention.py:343 only: `.to(torch.long)` -> `.to(torch.long, copy=True)`. The clamp, the slice width, num_blocks, gather, reshape and SDPA are untouched. Values produced are identical (verified: ids tensors equal, decode output equal, max abs diff 0.0); only tensor ownership changes.",
+   "files": [
+    "mini_vllm/layers/attention.py:343 (the only change; line 343 inside _naive_decode, function starts at line 272)",
+    "tests/test_attention_ragged_decode.py:147 (existing assertion that pins the SAME invariant but only for int32 tables, which is why it is green today)",
+    "mini_vllm/engine/model_runner.py:470 (producer 1: prepare_block_tables -> _to_device(..., torch.int32))",
+    "mini_vllm/engine/model_runner.py:780 (producer 2: cudagraph block_tables = torch.zeros(max_bs, max_num_blocks, dtype=torch.int32))"
+   ],
+   "declared_timed_path": [
+    "mini_vllm/layers/attention.py"
+   ],
+   "filed_at": "/data/home/lucasbai/dsh_output/161031/lane2/proposal.json",
+   "filed_clock": "16:15:16"
+  },
+  "lane3": {
+   "id": "161031-lane3-doc-linear-anchor-repoint",
+   "role": "Linear/量化禁区",
+   "worker_verdict": "BUILD",
+   "single_variable": "Prose only: repoint the six stale `linear.py:NN` line anchors to their HEAD lines. Exact substitutions, one token each, no line added or removed, no executable line touched. (a) docs/SCHEDULED_CYCLE_PROMPT.md:137 `linear.py:58` -> `linear.py:99`. (b) tests/test_lm_head_last_token.py:19 `linear.py:58` -> `linear.py:99`. (c) docs/ANALYSIS_STEP_PROFILE_2026.md:28 `linear.py:81,93` -> `linear.py:99`. (d) tests/test_linear_layout.py:13 `linear.py:84-85` -> `linear.py:126-127`. (e) tests/test_linear_panel_plan_cache.py:3 `linear.py:91` -> `linear.py:109`. (f) tests/test_linear_panel_plan_cache.py:113 `linear.py:94` -> `linear.py:112`. Nothing in mini_vllm/ changes, so timed_path_untouched is true and perf_index is 1.000 by construction; no gate slot is requested. Deliberately NOT in scope: the historical `linear.py:NN` citations inside docs/CYCLE_RUNBOOK.md (they are the append-only log of past cycles and describe the tree as it was), and any code/docstring figure change (e.g. linear.py:41-42's 8-panel head numbers, a separate carried errata item).",
+   "files": [
+    "docs/SCHEDULED_CYCLE_PROMPT.md:137 - `linear.py:58` -> `linear.py:99` (the rows 1-8 panel gate); the rest of the sentence, including the bit-exact rows 1,2,3,4,8 and 6.1e-5 @ rows 5,6,7 figures, is untouched",
+    "tests/test_lm_head_last_token.py:19 - `linear.py:58` -> `linear.py:99` (same drift, in the module docstring)",
+    "docs/ANALYSIS_STEP_PROFILE_2026.md:28 - `linear.py:81,93` -> `linear.py:99`; :81 and :93 are now docstring prose, the `0 < rows <= _BMM_PANELS(8)` branch the sentence describes lives at :99",
+    "tests/test_linear_layout.py:13 - `linear.py:84-85` -> `linear.py:126-127`; :84-85 is the batch-1 padding docstring, the F.linear fall-through is the two returns at :126-127",
+    "tests/test_linear_panel_plan_cache.py:3 - `linear.py:91` -> `linear.py:109` (cache key `(weight.data_ptr(), bias is None)`)",
+    "tests/test_linear_panel_plan_cache.py:113 - `linear.py:94` -> `linear.py:112` (the `entry = cache[key] = (weight, _panel_plan(...))` store); this is the only non-comment site (an assert message), see risk 1"
+   ],
+   "declared_timed_path": [],
+   "filed_at": "/data/home/lucasbai/dsh_output/161031/lane3/proposal.json",
+   "filed_clock": "16:14:51"
+  },
+  "lane4": {
+   "id": "161031-lane4-kvcache-zero-alias-comment",
+   "role": "内存分配",
+   "worker_verdict": "DEFER",
+   "single_variable": "The documented meaning of num_kvcache_blocks == 0 (prose only). No executable line changes: config.py:86, config.py:94-95, config.py:31-32 and tests/test_engine_e2e.py:405-406 are comments/docstring. Dispatch (model_runner.py:233), budget arithmetic (model_runner.py:248-252), Config validation (config.py:93-108) and the post-size re-check (model_runner.py:261-269) are untouched, so this variable is gate-inert by construction.",
+   "files": [
+    {
+     "path": "mini_vllm/config.py",
+     "lines": "86",
+     "change": "DELETE the misplaced sentinel sentence. Current text: `        # ``0`` means \"size the pool from available memory\", so it is exempt.` It sits above `if self.max_model_len < 1:` (config.py:87-88), which raises for 0 (measured: ValueError: max_model_len must be positive, got 0), so as written it contradicts the next two lines, and the sentinel it describes belongs to num_kvcache_blocks, not max_model_len. The two sentences above it (config.py:83-85, 'A pool that cannot hold one full-length sequence...') describe the min_blocks floor and belong with the guard at config.py:101-108; moving them there is the same prose-only variable."
+    },
+    {
+     "path": "mini_vllm/config.py",
+     "lines": "94-95",
+     "change": "Replace the false two-line claim. Was: `            # -1 means \"size from available memory\" and 0 means \"size the pool / # exactly from max_model_len\"; anything below -1 is neither, and used` -> `            # Both -1 and 0 mean \"size from available memory\": ModelRunner / # dispatches on ``<= 0`` (model_runner.py:233), so on CPU the pool becomes / # min(ceil(max_model_len/kvcache_block_size) * max_num_seqs, / # budget // block_bytes) -- the whole worst-case batch, not one sequence. / # Anything below -1 is neither, and used` (remaining lines 96-97 unchanged)."
+    },
+    {
+     "path": "mini_vllm/config.py",
+     "lines": "31-32",
+     "change": "Docstring completeness, same variable: `when left at ``-1``.` -> `when left at ``-1`` or ``0`` (exact aliases: ModelRunner dispatches on ``<= 0``).`"
+    },
+    {
+     "path": "tests/test_engine_e2e.py",
+     "lines": "405-406",
+     "change": "Mirror comment. Was: `    # -1 sizes from memory and 0 sizes exactly from max_model_len; -2 is neither / # and used to reach the allocator as a negative count.` -> `    # 0 is an exact alias of -1 (both auto-size from memory); -2 is neither and / # used to reach the allocator as a negative count.`"
+    },
+    {
+     "path": "tests/test_engine_e2e.py",
+     "lines": "239-318 (existing _bare_model_runner auto-size tests)",
+     "change": "OPTIONAL, for the test_plan below: add one test next to test_cpu_auto_size_honours_gpu_memory_utilization that drives the same bare runner once with 0 and once with -1 at identical monkeypatched available_memory_bytes and asserts equal blocks. Green at HEAD by construction; it is a regression guard against someone implementing the old comment, not a red->green."
+    },
+    {
+     "path": "docs/CYCLE_RUNBOOK.md",
+     "lines": "7888, 13927, 14928, 14955, 17729, 20692, 21204, 21227, 21230, 20327",
+     "change": "NO edit to these historical lines. The runbook is an append-only cycle log; it already carries later corrections at :31364, :31681, :32817 (alias confirmed) while :7888/:13927/:14955/:20692 still repeat the false claim and :20327 (1024 = ceil(2048/32)*16) and :14955's own measurement (8 = 2 * ceil(16/4)) contradict it in place. Correct by appending a new section that cites this proposal, following the established pattern. README.md:17 needs no change -- it already says `-1` and `0` both bypass the early check and that the real guarantee is the post-size re-check."
+    }
+   ],
+   "declared_timed_path": [],
+   "filed_at": "/data/home/lucasbai/dsh_output/161031/lane4/proposal.json",
+   "filed_clock": "16:16:24"
+  },
+  "lane5": {
+   "id": "161031-lane5-sampler-dead-tail-mask",
+   "role": "Tokenizer/采样",
+   "worker_verdict": "BUILD",
+   "single_variable": "The exclusive upper bound on the ids the sampler may emit: today logits.size(-1) (= config.vocab_size, 151936 for Qwen3-0.6B), after the fix min(config.vocab_size, len(tokenizer)) (= 151669), applied as one -inf mask over the tail columns before the sampler draws. Nothing else changes: no new sampling rule, no change to greedy/top-k/top-p/repetition-penalty/ban semantics, and the value is the same token_id_upper_bound() the prompt path already uses.",
+   "files": [
+    {
+     "path": "mini_vllm/config.py",
+     "line": 44,
+     "change": "Declare the field next to `eos: int = -1`: `token_id_limit: int = 0`, documented as the exclusive sampler support bound where 0 means 'no narrowing'. Required because Config is @dataclass(slots=True) (config.py:26), so an undeclared attribute cannot be assigned; this follows the existing precedent of `eos` (declared config.py:44, overwritten from the tokenizer at llm_engine.py:44).",
+     "required": true
+    },
+    {
+     "path": "mini_vllm/engine/llm_engine.py",
+     "line": 44,
+     "change": "Immediately after `config.eos = self.tokenizer.eos_token_id` (llm_engine.py:44, tokenizer loaded at :43): `config.token_id_limit = token_id_upper_bound(config.vocab_size, self.tokenizer)`. This is the only place the tokenizer's named width is known, and token_id_upper_bound is already imported at llm_engine.py:12.",
+     "required": true
+    },
+    {
+     "path": "mini_vllm/engine/model_runner.py",
+     "line": 751,
+     "change": "Between `logits = self.run_model(...)` (:751) and `token_ids = self.sampler(...)` (:752), mask the dead tail: read `limit = self.config.token_id_limit`, `width = logits.size(-1)`, and when `0 < limit < width` do `logits = logits.index_fill(1, torch.arange(limit, width, device=logits.device), float('-inf'))`. Out-of-place index_fill because logits may be a view of the persistent CUDA-graph output buffer (the same reason _apply_repetition_penalty copies, sampler.py:53).",
+     "required": true
+    },
+    {
+     "path": "mini_vllm/layers/sampler.py",
+     "line": 123,
+     "change": "NO CHANGE REQUIRED. This refutes the queue item's file list. Sampler is a generic nn.Module constructed with no arguments (model_runner.py:119 `self.sampler = Sampler()`) and holds no tokenizer or tokenizer width, so it cannot derive the bound; giving it one would mean a signature change plus a second call site (model_runner.py:119) -- strictly more surface than masking upstream at model_runner.run. Masking upstream also covers every sampler branch at once: the greedy short-circuit returns argmax at sampler.py:145, and the degenerate-row fallback builds its uniform support from `torch.isfinite(scaled)` at sampler.py:175, so a -inf tail is automatically excluded from the fallback too. The queue item's other cited line, llm_engine.py:56, is stale -- :56 is now inside the ModelRunner/Scheduler construction, while the tokenizer load is :43 and config.eos :44.",
+     "required": false
+    }
+   ],
+   "declared_timed_path": [],
+   "filed_at": "/data/home/lucasbai/dsh_output/161031/lane5/proposal.json",
+   "filed_clock": "16:35:25"
+  },
+  "lane6": {
+   "id": "161031-lane6-bench-gate-digest-paired-with-a73-reader",
+   "role": "基准方法学",
+   "worker_verdict": "BUILD",
+   "single_variable": "Which file the archive names as the measuring implementation, read through one instrument: (provenance key set x A73) becomes {run_gate.py, bench_gate.py}. The key write and the arm read are one edit set; neither half ships alone, and benchmarks/bench_gate.py is never touched (sha256 stays 662ccd3e0be6eb8cf3df9ec81dd51c534f110f6720eb23604953f4dabc716523).",
+   "files": [
+    {
+     "path": "scripts/run_gate.py",
+     "change": "H1: one line inserted after :727, inside the 8-key provenance literal at :725-737 -> \"bench_gate_sha256\": hashlib.sha256(BENCH.read_bytes()).hexdigest(), . BENCH is already defined at :38 (ROOT / 'benchmarks' / 'bench_gate.py', already used at :465) and hashlib is imported at :24, so no new constant and no new import. Literal becomes 9 keys.",
+     "lines": "+1 / -0"
+    },
+    {
+     "path": "scripts/check_evidence.py",
+     "change": "H2 :7547-7594 rename _a73_gate_script_digests(repo) -> _a73_script_digests(repo, relpath) and replace the two hardcoded 'scripts/run_gate.py' literals (:7562 in the git log pathspec, :7571 in the cat-file --batch spec) with relpath. H3: insert A73_GATE_FIELDS = (('gate_script_sha256','scripts/run_gate.py'), ('bench_gate_sha256','benchmarks/bench_gate.py')) immediately before :7597. H4 :7628-7673: the single read at :7644-7647 becomes a per-field loop over A73_GATE_FIELDS, keyed recorded[(field, relpath)][digest]; the known-set + working-tree-file block at :7650-7659 moves inside the per-(field,relpath) iteration (:7653 live path built as os.path.join(repo, *relpath.split('/'))); the emission loop :7660-7673 names relpath in the message and locates the field with loc(rec, f'\"{field}\"'). H5 :30413-30415 print text: 'row(s) with a gate-script digest' -> count of script-digest occurrences, because one row can now contribute two.",
+     "lines": "+38 / -26 (prototype applied and exercised in scratch, not in the repo)"
+    },
+    {
+     "path": "tests/test_check_evidence_gate_script_identity.py",
+     "change": "Two additive tests: (1) a ledger row carrying BOTH fields where the bench digest is 64x'b' -> exactly 1 finding, msg names benchmarks/bench_gate.py, counts [3,2,1] for a 2-row fixture (gate-only legacy row + this row); (2) a gate-only row on a repo whose bench_gate.py is committed -> counts [1,1,0], 0 findings (the 60-row regression guard). Both measured against the prototype.",
+     "lines": "+~26 / -0"
+    },
+    {
+     "path": "tests/test_gate_provenance.py",
+     "change": "Append \"bench_gate_sha256\" to PROVENANCE_KEYS (:48-57) and add one literal-slice test: slice scripts/run_gate.py from 'comparison[\"provenance\"] = {' to the closing brace (same technique as test_run_gate_records_the_acceptance_function at :63-69, which is why a comment cannot satisfy it) and assert the literal contains hashlib.sha256(BENCH.read_bytes()).hexdigest(), plus assert BENCH = ROOT / \"benchmarks\" / \"bench_gate.py\". Needed because :76-77 only asserts f'\"{key}\"' in source over the whole file — membership-only, so it passes today even if the new key is deleted.",
+     "lines": "+~14 / -1"
+    }
+   ],
+   "declared_timed_path": [],
+   "filed_at": "/data/home/lucasbai/dsh_output/161031/lane6/proposal.json",
+   "filed_clock": "16:15:43"
+  },
+  "lane7": {
+   "id": "161031-lane7-kv-mirror-headroom-literal",
+   "role": "正确性/测试",
+   "worker_verdict": "BUILD",
+   "single_variable": "the frozen literal middle operand of the comparison chain at tests/test_kv_mirror_budget.py:301 (`... == 20 < 35`, i.e. the second comparison `20 < 35`) is replaced by a comparison against the derived row size, `headroom_mib * MIB < ROW_BYTES`; every other assertion, fixture and production line in the file is untouched.",
+   "files": [
+    "tests/test_kv_mirror_budget.py"
+   ],
+   "declared_timed_path": [],
+   "filed_at": "/data/home/lucasbai/dsh_output/161031/lane7/proposal.json",
+   "filed_clock": "16:22:53"
+  },
+  "lane8": {
+   "id": "161031-lane8-a103-warn-to-error",
+   "role": "发布工程",
+   "worker_verdict": "BUILD",
+   "single_variable": "check_evidence.py 中 A103 三处 add() 调用的 level 字面量从 'WARN' 改为 'ERROR'（:10248 missing-side、:10257 direction、:10266 magnitude），其余一切不变：判定谓词、消息文本、计数 relth_counts、调用点 :29400、打印 :30490-30492 全部逐字节不动。",
+   "files": [
+    "scripts/check_evidence.py  (唯一生产改动：3 个 level 字面量 WARN -> ERROR，位于 :10248 / :10257 / :10266，+3/-3 字符，无逻辑改动)",
+    "tests/test_check_evidence_a103_level.py  (可选但强烈建议：唯一能钉住这一级的见证用例；见 test_plan。它只动 tests/，不在门禁计时路径内，也不能单独构成一轮)"
+   ],
+   "declared_timed_path": [],
+   "filed_at": "/data/home/lucasbai/dsh_output/161031/lane8/proposal.json",
+   "filed_clock": "16:23:22"
+  }
+ }
+}

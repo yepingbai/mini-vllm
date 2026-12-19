@@ -1,0 +1,54 @@
+{
+  "schema_version": 1,
+  "run_id": "052424",
+  "created_at": "2026-12-11T05:34:53+0800",
+  "branch": "bench-dev-improved-052424-agent1",
+  "proposal_id": "rope-table-errata-20261211-053100",
+  "agent": "agent1",
+  "tl_approval": "APPROVED:rope-table-errata-20261211-053100",
+  "tl_signoff": "SIGNED:052424",
+  "decision": "rejected",
+  "reason": "release-safety record: no perf lane is open (runbook §7.308 RoPE table complement + §7.307 O-section denominator errata)",
+  "notes": "no gate run; perf_index 1.0 is the no-gate placeholder; B8 78.76 reused from v011. §7.308 records: table 20.0 MiB = 1.116% of the 1.75 GiB KV pool; 19.9 MB of rows unused at max_model_len=2048 (sized by HF max_position_embeddings); 28 layers share one buffer via lru_cache (else 560 MiB = 30% of pool); eviction rebuild 4.4-7.0 ms vs 2.98 us hit; -1 position silently wraps; 2-D/scalar positions silently broadcast; bf16 31.4% elements 1 ulp double-rounded; 10 gate-dead branches. Errata: 184.08us is 0.021% of prefill_512 ttft (876.6 ms), not 0.29% (which divides by b1 step 63.4455 ms); 5.24/5.48us are 0.0006%, not 0.006%. Next-cycle candidates registered in proposals.json: dashboard headline selector missing accepted filter (make_dashboard.py:314-318 + :839, A24/A34 tautological), api 307 Host echo + router 404/405 envelope, CLI --port validation + init __cause__ surfacing, norm docs two corrections.",
+  "kind": "no_gate",
+  "config": null,
+  "provenance": null,
+  "rounds": 0,
+  "model": {
+    "path": {
+      "path": null,
+      "sha256": null
+    },
+    "sha256": null
+  },
+  "gate_artifact": "benchmarks/results/gates/052424/no_gate.json",
+  "perf_index": 1.0,
+  "candidate": null,
+  "baseline": null,
+  "metrics": null,
+  "accuracy": {
+    "passed": null,
+    "exact": null,
+    "total": null,
+    "token_agreement": null,
+    "mode": null,
+    "git_commit": null,
+    "model_sha256": null,
+    "golden_sha256": null,
+    "invalid_token_ids": null
+  },
+  "failure_reasons": [
+    "no_perf_variable: 本轮为 release-safety 的 RoPE 表契约补集记录，未构建可跑门禁的性能变量"
+  ],
+  "gates": {
+    "G0_scope": true,
+    "G1_tests": true,
+    "G2_accuracy": false,
+    "G3_performance": false,
+    "G4_reproducibility": null,
+    "G5_review": false,
+    "G6_merge": false
+  },
+  "main_touched": false,
+  "gate_duration_s": null
+}

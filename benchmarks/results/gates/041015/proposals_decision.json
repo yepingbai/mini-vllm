@@ -1,0 +1,101 @@
+{
+ "run_id": "041015",
+ "cycle": "041015",
+ "agent": "agent1",
+ "branch": "bench-dev-improved-041015-agent1",
+ "base_sha": "cadcba1e68f7e4081212358e9134a03fd5ea1dc6",
+ "decided_at": "04:14:40",
+ "approved": {
+  "id": "041015-lane7-gather-abandoned-generators",
+  "lane": "lane7",
+  "one_variable": "非流式 `/v1/completions` 与 `/v1/chat/completions` 在一个候选抛异常时关闭兄弟候选的 `_collect` 生成器：cancel 掉排干任务、await 它们（return_exceptions=True）、再 aclose 每个生成器，然后原样重抛同一个异常对象。成功路径的顺序与 usage 累加不变。没有构建任何性能变量。",
+  "reason": "Queue item #1 of docs/CYCLE_RUNBOOK.md §7.335.K, and the only filed candidate that (a) reaches a real, reproduced defect, (b) is off the timed path so it needs no gate, and (c) has a deterministic red that does not require standing up an HTTP server or gutting `_collect`. The hazard is measured, not inferred: lane7 ran the exact bare-gather shape in memory and the siblings kept emitting every token AFTER gather had already raised (`a:0, b:0, c:0, a:finally, b:1, c:1, gather raised a boom, b:2..b:4, c:2..c:4`) with no cancellation and no aclose; because those generators then exhaust normally, AsyncLLMEngine.generate's finally (async_engine.py:242-252) sees state.finished == True and never queues ('abort', request_id), so the engine's only abort path for an abandoned request never runs. With n>1 one bad candidate therefore burns (n-1) full-length decodes while the caller already holds a 500 -- the cost figure is lane7's self-report and is NOT to be repeated as measured. Two earlier rounds deferred this lane for budget reasons; it is now the top of the queue and the fix is one module-level helper plus two call sites.",
+  "approval_conditions": [
+   "Scope is exactly mini_vllm/server/api_server.py and the new tests/test_api_server_gather_abort.py. No edit to mini_vllm/engine/**, none to the streaming handlers (_stream_completions / _stream_chat), none to scripts/, docs/ or benchmarks/.",
+   "Cleanup order is cancel -> await (return_exceptions=True) -> aclose, and the helper must re-raise the SAME exception object it caught, not a new one and not a wrapped HTTPException. `aclose()` on a generator whose task is still iterating raises RuntimeError('asynchronous generator is already running'); if that happens the patch is wrong, not the test.",
+   "The success path must be byte-identical: same coroutine creation order, same results order, same zip/enumerate and usage arithmetic at :485-497 and :631-643. The helper only runs its cleanup after a BaseException has already propagated.",
+   "Do not call abort() directly in the helper. Cleanup stays the generator's own finally, so the engine's _requests bookkeeping and the abort message cannot disagree.",
+   "The witness half of the test file must stay: a local reproduction of today's bare-gather shape that pins that siblings drain to max_tokens and never see cancellation. It documents why the helper exists; the helper test is what flips to green.",
+   "L1 (fake async generators, no engine, no FastAPI) is mandatory and must assert exception identity, that B and C were closed, and that they emitted strictly fewer than their full token count. L2 (in-process TestClient with a duck-typed FakeEngine) may be dropped if it proves flaky; dropping it must not weaken L1.",
+   "No perf or latency claim in code, comments, test names or the runbook section: the (n-1)x max_tokens cost was not measured. Say 'unmeasured' if it must be mentioned.",
+   "Full pytest must be green on the final tree (it is ~19 minutes; run it once, redirect to a log, append FULL_SUITE_EXIT into that log, never pipe it through tail and never pass --timeout). If the full suite is red for a reason this patch caused, revert the patch rather than fixing forward."
+  ]
+ },
+ "filed_clocks": {
+  "lane1": "04:12:19",
+  "lane2": "04:12:46",
+  "lane3": "04:14:21",
+  "lane4": "04:13:47",
+  "lane5": "04:13:28",
+  "lane6": "04:12:46",
+  "lane7": "04:12:38",
+  "lane8": "04:12:38"
+ },
+ "not_filed": [],
+ "late_filed": [],
+ "b1_clock": "04:19:50",
+ "verdicts": [
+  {
+   "id": "041015-lane1-gather-length-pin",
+   "verdict": "deferred",
+   "reason": "DEFER. The measurement is good and current (synthetic (8,32,4,8) cache: [0,1] with length=100 returns (64,4,8), [0,-1,2,3] returns (96,4,8), no exception; only the all-padding case raises), and the two strict-xfail pins would lock queue #3 against rot without pretending to fix it. But it pins behaviour we intend to change: when the real assert lands, this file has to be rewritten in the same commit, and the repo already carries that lesson from the panel-cache pin. It is also tests-only, so it cannot be the round's one substantive variable while a reproduced production leak is on the table. Queue it directly behind the gated assert."
+  },
+  {
+   "id": "041015-lane2-no-gate-free-candidate",
+   "verdict": "no_proposal",
+   "reason": "NO PROPOSAL (honest empty). Correct call: the only real fix (panel-plan key) is inside mini_vllm/layers/linear.py, i.e. the timed path, and everything gate-free around it is already pinned. Two findings worth keeping from it: the docstring at tests/test_linear_panel_plan_cache.py:29-31 claims '0 of 15 call sites pass a cache' while the measured count is 19 call sites / 3 with cache / 3 inside that file, and that docstring must be corrected in the same edit that flips the strict xfail; and linear.py:11-13's `divide()` is a bare assert, so python -O would silently floor a non-divisible TP shard."
+  },
+  {
+   "id": "041015-lane3-affinity-clamp",
+   "verdict": "rejected",
+   "reason": "REJECT. The measurement is real and reproducible (cpu_count 32, affinity 8 -> wide 24 / narrow 16, a 3x oversubscription under taskset; -c 0-3 -> affinity 4, wide 24) and it is honest that on the gate host the clamp is an identity. But it changes a thread width inside mini_vllm/platform.py, and a thread-count change is a performance variable in this repo: 'gate-inert on the gate host' is exactly the kind of reasoning that lets an unmeasured width land. It also needs a second file's semantics changed (tests/test_prefill_threads.py:71-78 asserts flat 24/4/24/12) to stay green under taskset, which is a second variable. If it is to land, it must either take a gate slot or get an explicit written ruling that platform.py thread widths are outside the timed path -- that ruling is itself a round's worth of work."
+  },
+  {
+   "id": "041015-lane4-preempt-stream-invariant",
+   "verdict": "deferred",
+   "reason": "DEFER, and thank the lane for answering the question negatively instead of filing a defect: a chunked head is never preempted (it stays in waiting; preempt() only sees running), mid-decode preemption after one sampled token re-prefilled to a byte-identical stream [628,891,680,47] against a roomier pool with blocks back to 4/4, and abort never reaches postprocess (sole call site llm_engine.py:132; embed_head.py:68 keeps one logit row per seq). The tripwire test is honest but overlaps tests/test_scheduler.py:266-304, so it is not this round's variable. §7.336.K may close queue #8 as 'no defect found, one tripwire optional'."
+  },
+  {
+   "id": "041015-lane5-sampler-exit-vocab-bound",
+   "verdict": "deferred",
+   "reason": "DEFER, and this is now the best-evidenced gated item in the queue. The probe is real: a logits row with its max at hole id 151700 is returned as 151700 by all five sampler paths (greedy, T=1 multinomial, seeded, top_k, and when it merely beats a named id), the real lm_head has 267 non-zero hole rows with norms 0.30-0.36 vs 0.93 named (so no structural reason argmax cannot pick one), and the real tokenizer decodes those ids to the empty string. It still cannot land this round: every sound fix is on the measured decode step (narrow/mask logits in Sampler.forward, narrow lm_head rows at load, or a host-side clamp), so it needs a gate slot, and the criterion is 'the hole id never escapes', not perf_index. Also note the degenerate-row fallback (sampler.py:154-198) uniforms over the full width and needs the same bound."
+  },
+  {
+   "id": "041015-lane6-no-gate-free-capacity-candidate",
+   "verdict": "no_proposal",
+   "reason": "NO PROPOSAL (honest empty), and the REJECT from last round stands: do not pin num_kvcache_blocks=0 as 'means auto-size' while config.py:86 and config.py:94-95 still disagree about it. The paged-pool plus independent 300 MiB mirror accounting note is worth keeping as a question, not a contract: tests/test_kv_mirror_budget.py shows the 300 MiB is a gate-geometry guard constant, and any fix that changes num_kvcache_blocks is a gated capacity change."
+  },
+  {
+   "id": "041015-lane8-check-unreadable-dashboard-json",
+   "verdict": "deferred",
+   "reason": "DEFER, and record its correction: queue item #5 said prelease_publish.py had three unguarded json.loads (:221/:692/:776); lane8 checked and there is exactly ONE -- :692 re-parses bytes already guarded at :847-851, and :776 sits inside render_stamped's try/except (ValueError, IndexError) at :806/:833. The surviving one is real: --check on an unparsable committed dashboard.json raises a bare JSONDecodeError naming a character offset, not the file. Cheap, scripts/-only, no gate. It is the natural first item of the next round, and the §7.336.K queue is corrected to say one site, not three."
+  }
+ ],
+ "census": {
+  "proposals_filed": 8,
+  "proposals_not_filed": 0,
+  "proposals_late_filed": 0,
+  "approved": 1,
+  "deferred": 4,
+  "rejected": 1,
+  "honest_empty": 2,
+  "source_lines_changed": {
+   "added": 196,
+   "removed": 9
+  },
+  "files_changed": 2,
+  "tests_added": 3,
+  "tests_passing": 3,
+  "server_family_files_rerun": 12,
+  "server_family_tests_passing": 126,
+  "streaming_handlers_touched": 0,
+  "engine_files_touched": 0,
+  "cost_measured": false,
+  "queue_sites_corrected": {
+   "prelease_publish_unguarded_json_loads": {
+    "was": 3,
+    "now": 1
+   }
+  }
+ }
+}

@@ -1,0 +1,18 @@
+{
+ "id": "003052-p8",
+ "role": "release-engineering",
+ "hypothesis": "carried from 001801-p8 and approved this round: A221's trend-figure arm was dead because its x-axis calibration hardcoded the literal ticks 200/600 while the shipped figure labels its axis 500 and 1k, so figpt_counts[0] += 1 was unreachable and the summary printed '0 figure(s) read' forever; the green suite was a fixture artefact.",
+ "single_variable": "only the x-axis calibration inside check_trend_figure_points: (a) _A221_XLBL captures ([^<]+) instead of (\\d+); (b) a new _a221_row(text) parses 500/1k/1.5k/2M/1,000 and returns None on garbage; (c) the fixed (200,600) anchors become skip-unparseable / require >=2 distinct x / take the first and last of sorted(ticks.items()); (d) _cycle(px) interpolates between that anchor pair. Claim set, tolerances (0.002 value / 0.3 cycle), WARN level, A221 wording, perf_index semantics and the 200/400/600 fixture path are untouched.",
+ "files": [
+  "scripts/check_evidence.py",
+  "tests/test_check_evidence_trend_figure.py"
+ ],
+ "expected_effect": "on the real prerelease tree figpt_counts[0] goes 0 -> 1 and 24 claims are actually compared. Red-first: the 500/1k fixture yields counts==[0,0,0,0] with no finding before the change and [1,6,6,0] after it; a misplaced accepted point yields counts[3]==1 with check=='A221-trend-figure'. Honest side effect: unfreezing the arm makes the current tree WARN (the audit arm is advisory and WARN-only).",
+ "ceiling": {
+  "perf_index_max": 1.0,
+  "below_bar": true,
+  "basis": "A221 is a WARN-only evidence/figure check in scripts/check_evidence.py; it is not on the benchmark or gate timing path, changes no timing, records no ledger row, and moves no golden or perf_index. This round could not pass a gate because of it. It restores coverage (0 -> 1 figure, 24 claims evaluated), so below_bar=true is constructive."
+ },
+ "risk": "(1) unfreezing adds an advisory WARN which must be triaged as stale/extrapolated evidence, never as a regression or a perf claim; (2) calibration becomes data-driven, so a future renderer that places ticks non-linearly would mis-fire for the first time (guards len(ticks)>=2 and x_lo!=x_hi still fail open on malformed axes); (3) min/max anchors are a no-op for the 3-integer fixture so no golden or fixture needs rebasing; (4) the post-change WARN count was inferred from the SVG and the ledger census before construction, not measured.",
+ "test_plan": "red-first inside tests/test_check_evidence_trend_figure.py with all 13 pre-existing tests unchanged and green: a 1000-row ledger builder, a real-label SVG (500 at x=276.6, 1k at x=491.7), Test A (clean fixture -> rep==[] and counts==[1,6,6,0]), Test B (misplaced point -> counts==[1,6,5,1], check A221-trend-figure), Test C (_a221_row unit cases). Budget ~14 lines in check_evidence.py and ~35 in the test, net +6. Verified this round: 16 passed, and the base commit's script reproduces the dead arm (counts [0,0,0,0], 0 findings) on the same fixtures."
+}

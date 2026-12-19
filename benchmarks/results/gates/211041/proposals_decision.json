@@ -1,0 +1,10 @@
+{
+  "approved": {
+    "cycle": "211041",
+    "id": "model-runner-batch-geometry-kv-sizing-mirror-capture",
+    "note": "文档记录：批几何与槽位算术、采样三件套短路、CPU 侧 KV 定容与两种拒绝、稠密镜像的分配闸门/计划失败模式/行回收、执行层三条路径与图捕获阶梯"
+  },
+  "filed": 8,
+  "record": "no_gate",
+  "refuted": 7
+}

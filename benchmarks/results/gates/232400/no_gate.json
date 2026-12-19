@@ -1,0 +1,48 @@
+{
+ "cycle": "232400",
+ "kind": "no_gate",
+ "decision": "rejected",
+ "branch": "bench-dev-improved-232400-agent1",
+ "base_sha": "87dcb3c",
+ "main_touched": false,
+ "passed": false,
+ "perf_index": 1.0,
+ "failure_reasons": [],
+ "b8_tok_s": 78.76,
+ "b8_basis": "not re-measured. 78.76 is v011's decode_b8 candidate (row 033005), the newest accepted row the board actually measured; this cycle changed no engine file, no gate code and no golden case.",
+ "approved_proposal": "each frozen version's dashboard still restates the archive rows it summarises",
+ "one_variable": "whether each bundle's frozen dashboard.html is re-read against the rows it lists, or trusted because version_snapshot.py wrote it at freeze time -- five tests, no measurement.",
+ "reason": "a frozen version ships a self-contained board: one row per cycle with its run_id, decision and gate index, plus a header badge, an accepted/total KPI and a cumulative chain. Nothing re-read it, so the page could keep a superseded index, flip a decision, or summarise a body it does not contain. A41 re-reads it, row by row, against the archive and then checks the page's summary against its own body. No engine, gate, threshold or golden case changed; run_gate never started.",
+ "proposals": {
+  "filed": [
+   "232400-version-dashboard"
+  ],
+  "approved": "232400-version-dashboard",
+  "approved_round": "release-safety",
+  "not_filed": [
+   "performance lanes (attn, linear, mem, sched, tok, docs, meth): not filed -- closed against the corrected decode model in 152040, every ceiling below the ~5% a draw must clear under the 77% CV refusal rate."
+  ],
+  "record": "benchmarks/results/gates/232400/proposals_decision.json"
+ },
+ "changed_files": [
+  "scripts/check_evidence.py",
+  "tests/test_check_evidence_version_dashboard.py",
+  "benchmarks/results/gates/232400/proposals_decision.json",
+  "benchmarks/results/gates/232400/pytest.json",
+  "benchmarks/results/gates/232400/no_gate.json",
+  ".orchestrator/proposals/232400/",
+  "benchmarks/ledger/232400.json"
+ ],
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/232400/pytest.json",
+  "baseline": 1607,
+  "passed": 1612,
+  "failed": 0,
+  "delta": 5,
+  "raw": "1612 passed, 1 warning",
+  "note": "full suite on branch bench-dev-improved-232400-agent1 with the version-dashboard arm in place (1612 = 1607 baseline + 5 new tests)."
+ },
+ "timed_path_untouched": true,
+ "timed_path_proof": "The construction touched only scripts/check_evidence.py and one test file; git status --porcelain otherwise shows only benchmarks/results/gates/232400/ and (after publish) the regenerated derived artifacts. Nothing under mini_vllm/, benchmarks/golden/, benchmarks/bench_gate.py or scripts/run_gate.py is touched and run_gate was never started.",
+ "notes": "Not a perf round: whether the board a reader opens inside a frozen version still says what the archive recorded. versions/vNNN/dashboard.html carries one <tr id=\"cycle-RUN\"> per cycle with a CSS class, data-decision, a three-digit gate index (an em dash where nothing was measured), a header badge, an '合入 / 总轮次' KPI and a three-digit cumulative chain. A13 binds the manifest, A39 the trend, A40 the README, and A13_UNOWNED_FILES still named this file as opened by no arm -- so the largest frozen document in a bundle was the one nothing re-read. A41 resolves every listed row by run_id against the ledger (never by position): class and data-decision must both equal the row's decision, the printed index must equal perf_index at three digits, and a dash must appear exactly where the row measured nothing -- a dash must not hide a measured cycle and a number must not fill an empty one. It then binds the page's summary to its own body: the accepted/total KPI to the counts of the rows it prints, the header badge's run, four-digit index and cycle count to its newest row, and the cumulative chain to the product over the accepted rows it lists. A page listing a run the archive cannot resolve (a partial checkout, a pruned ledger) counts unreadable, not accused; the chain KPI is read only where the page prints one, since v001-v008 predate that block (a layout era, not a finding). Honest boundary: the per-case cells at one significant digit, the CV and accuracy cells and every reason string stay unread; the page is bound to the rows, so a page and the ledger wrong in the same commit still agrees. Measured after publish, on 433 rows: 11 bundles, 2745 values compared with the archive rows, 2745 matched, 0 findings, 0 unreadable. Deviation stated on purpose: one lane, not eight; the performance lanes were re-closed against the corrected decode model in 152040 and every ceiling sits below the ~5% a draw must clear under the 77% CV refusal rate. main untouched; branch kept."
+}

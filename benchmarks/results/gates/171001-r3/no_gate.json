@@ -1,0 +1,42 @@
+{
+ "approved_proposal": "171001-withdrawn-duplicate",
+ "b8_basis": "not re-measured. 78.76 is v011's decode_b8 candidate (row 033005); this cycle changed no file and ran no gate.",
+ "b8_tok_s": 78.76,
+ "base_sha": "21efd82b",
+ "branch": "bench-dev-improved-171001-r3-agent1",
+ "changed_files": [
+  "benchmarks/results/gates/171001-r3/no_gate.json",
+  "benchmarks/results/gates/171001-r3/proposals_decision.json",
+  "benchmarks/results/gates/171001-r3/pytest.json",
+  ".orchestrator/proposals/171001-r3/",
+  "benchmarks/ledger/171001-r3.json"
+ ],
+ "cycle": "171001-r3",
+ "decision": "rejected",
+ "failure_reasons": [],
+ "kind": "no_gate",
+ "main_touched": false,
+ "note": "the approved variable was found to be owned by A197 before construction and was reverted, so this cycle has no code change: 0 files changed, 0 tests added, no gate run, perf_index pinned to 1.0.",
+ "one_variable": "no variable was built this round. The proposal I approved (171001-docstring-arm: a test file's docstring must name an arm the checker still carries) turned out to be already owned by A197, which collects every label the checker's add(...) calls can produce and requires each test file's declared arm id to name one of them. The draft arm was reverted before any commit, so this cycle changed no file, ran no gate and left every measurement path untouched. Recorded as rejected rather than merging work that would have restated an existing invariant.",
+ "passed": false,
+ "perf_index": 1.0,
+ "proposals": {
+  "approved": "171001-withdrawn-duplicate",
+  "filed": [
+   "171001-withdrawn-duplicate"
+  ],
+  "record": "benchmarks/results/gates/171001-r3/proposals_decision.json"
+ },
+ "reason": "no variable was built this round. The proposal I approved (171001-docstring-arm: a test file's docstring must name an arm the checker still carries) turned out to be already owned by A197, which collects every label the checker's add(...) calls can produce and requires each test file's declared arm id to name one of them. The draft arm was reverted before any commit, so this cycle changed no file, ran no gate and left every measurement path untouched. Recorded as rejected rather than merging work that would have restated an existing invariant.",
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/171001-r3/pytest.json",
+  "baseline": 3242,
+  "delta": 0,
+  "failed": 0,
+  "note": "no test was added or changed; the suite still collects 3242 and passes.",
+  "passed": 3242,
+  "raw": "3242 passed, 1 warning"
+ },
+ "timed_path_proof": "No file was changed at all this cycle: the draft arm was reverted with git checkout before any commit, and no file under mini_vllm/, benchmarks/golden/, benchmarks/bench_gate.py or scripts/run_gate.py was opened for writing; run_gate was never started.",
+ "timed_path_untouched": true
+}

@@ -1,0 +1,40 @@
+{
+  "lane": "q6gov",
+  "admissible": false,
+  "question": "With the perf channel closed in practice, which non-perf landing channels are open today without a human?",
+  "open_channels": [
+    {
+      "channel": "P7 bookkeeping / meta commit",
+      "open": true,
+      "what": "ledger row + gate evidence + runbook section + regenerated registry/trend/dashboard",
+      "gate": "check_evidence.py exit 0 and prelease_publish.py --check exit 0; no perf bar",
+      "note": "This is the channel every recent 'no_gate' round has actually used, including 064226 and this one."
+    },
+    {
+      "channel": "TL-approved pure test/tool supplement",
+      "open": true,
+      "what": "TEAM_PROTOCOL.md:143 '1 main + 1 test/tool supplement'",
+      "gate": "TL approval; no written G3 carve-out exists, so it is usable but unlegislated"
+    },
+    {
+      "channel": "1.03 perf bar",
+      "open": false,
+      "why": "closed in practice: best single admissible mechanism 1.0226 (lane q4three), below the 1.0423 MDE"
+    },
+    {
+      "channel": "docs/PROPOSAL_NON_PERF_LANDING.md",
+      "open": false,
+      "why": "still DRAFT/unratified. It would add a kind:'fix' channel with a mandatory gate_inert_argument and a new A12-fix-admission arm, but it amends RELEASE_STANDARD and therefore needs a human."
+    }
+  ],
+  "no_non_perf_code_channel_today": true,
+  "human_reserved": [
+    "bar amendment admitting one case >= +9.3% with parity elsewhere (7.519.6)",
+    "vote on the five DRAFTs (docs/DECISION_PACKET_GATE.md)",
+    "G7 prerelease->main"
+  ],
+  "recommendation": "File a ratification packet for docs/PROPOSAL_NON_PERF_LANDING.md rather than waiting for another cycle to re-derive the same dead end. Until then the only self-service action is the P7 commit this round already makes.",
+  "confidence": "high",
+  "notes": "Read-only lane: no repo edits, no git writes.",
+  "run_id": "065557"
+}

@@ -1,0 +1,11 @@
+{
+ "baseline": 3282,
+ "command": "python -m pytest -q",
+ "errors": 0,
+ "failed": 0,
+ "new_tests": 14,
+ "note": "14 new tests for A228 (a row must cite its own cycle's gate directory); the rest of the archive is unchanged.",
+ "passed": 3296,
+ "raw": "3296 passed, 1 warning",
+ "skipped": 0
+}

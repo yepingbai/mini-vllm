@@ -1,0 +1,10 @@
+{
+  "approved": {
+    "cycle": "213635",
+    "id": "api-server-normalize-sse-auth-error-contract",
+    "note": "文档记录：prompt 归一化与形状歧义、SSE 帧序与三种错误中断、鉴权与 api_key 启动校验矩阵、prompt/词表/采样参数校验边界、异常 400/500 映射、lifespan 关停"
+  },
+  "filed": 8,
+  "record": "no_gate",
+  "refuted": 7
+}

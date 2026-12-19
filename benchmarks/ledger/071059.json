@@ -1,0 +1,49 @@
+{
+ "schema_version": 1,
+ "run_id": "071059",
+ "created_at": "2026-12-12T08:26:41+0800",
+ "branch": "bench-dev-improved-071059-agent1",
+ "proposal_id": "071059-lane5-stop-token-id-vocab-bound",
+ "agent": "agent1",
+ "tl_approval": "APPROVED:071059-lane5-stop-token-id-vocab-bound",
+ "tl_signoff": "SIGNED:071059",
+ "decision": "rejected",
+ "reason": "correctness record: no perf lane is open（16 条性能车道全部关闭）；本轮唯一变量是 `stop_token_ids` 的取值域——越界 id 以前被静默接受（200 + finish_reason=length，停止条件从未触发），现在在调用引擎之前回 400，与 prompt 路径和 /v1/detokenize 用同一个词汇表界；不构建任何可跑门禁的性能变量",
+ "notes": "8/8 车道落盘（lane1 07:14:43 / lane2 07:16:12 / lane3 07:14:37 / lane4 07:15:11 / lane5 07:31:41 / lane6 07:14:20 / lane7 07:15:30 / lane8 07:15:14），8 条都严格早于裁决 2026-12-12T07:33:16+0800，且都早于 B1 提交 08:00:22，本轮无迟到件；全量套件 4733 passed, 1 xfailed, 1 warning in 1124.99s (0:18:44)（B1 3f7c2662，跑时不传 --timeout、env -u MINI_VLLM_PREFILL_THREADS）。本轮唯一变量：`stop_token_ids` 的取值域。该字段是与采样 id **比较**的，采样器只在 `[0, vocab_size)` 内取 token，所以一个越界 id（负数或 >= vocab_size）永远不会命中——今天它被静默接受，请求跑满 `max_tokens` 并回 `finish_reason=\"length\"`，客户端以为自己的停止条件生效了，而响应里没有任何东西区分它与「模型就是没吐这个 token」。prompt 路径（`mini_vllm/server/api_server.py:495-513`）与 `/v1/detokenize`（`:472-484`）早就用同一个 `_model_vocab_size` 回 `400 invalid_request_error`；`stop` 是最后一个不一致的 token-id 字段。现在 `/v1/completions`（`:531`）与 `/v1/chat/completions`（`:685`）在 `_build_sampling_params` 之后、任何 engine 调用之前用 `_refuse_unreachable_stop_ids` 回 `400 stop token id <id> is outside the model vocabulary [0, <n>)`；未知词表（`_model_vocab_size` 返回 None）时**跳过**检查而不是新增 500——一个没被检查的 stop id 不会杀死 step loop，一个未校验的 prompt id 会，这一支写成 docstring 里的理由。顺序照实记（第一版搞反了，全量套件抓到的）：第一版把词汇检查放在 `_build_sampling_params` **之前**，于是既有用例 `tests/test_api_server.py::test_stop_cap_is_enforced_on_both_endpoints`（它用 `list(range(129))` 喂一个 128 词表的小模型，既超长又越界，钉的是形状文案 `at most`）红了一条——也就是说我改掉了一条既有承诺的答案。修法是把词汇检查挪到 `_build_sampling_params` 之后：**形状**（列表多长）先于**取值**（id 可不可达），词汇界只对通过 cap 之后剩下的 id 负责；并新增 `test_a_runaway_list_keeps_its_shape_error` 把顺序两侧都钉住（超长 → `at most`；同一个越界 id 单独送 → `outside the model vocabulary`）。代价是 B1 `--amend`、RED/GREEN 重跑、全量套件重跑一遍；第一遍全量是红的（`1 failed, 4731 passed, 1 xfailed in 1125.59s`，`FULL_SUITE_EXIT=1`），它的完整日志被第二遍覆盖，保住的是尾部逐字摘录 + 那条断言原文（`pytest_full_first_order_bug.md`），不补一份「看起来完整」的日志。新增一个测试文件（147 行、6 个函数 / 9 条用例）：RED（第一遍 `git checkout --` 回 base、第二遍 `git show fe5b0421:mini_vllm/server/api_server.py >` 写回 base，B1 已提交时 checkout 只会回到 B1）`6 failed, 3 passed, 1 warning in 1.48s`（`RED_EXIT=1`），失败体是今天真实的 200 + `finish_reason=\"length\"`，3 条通过的是「合法 id 不变」「None」「[]」三条护栏；打回 patch 后同一批 46 passed（9 新 + 37 既有，`GREEN_EXIT=0`）。相邻回归 46 passed in 2.15s，命令追加在 `redgreen.log`。裁决记录排在 B1 之前：`decided_at` = 8 份全部落盘后的时刻 2026-12-12T07:33:16+0800，B1 提交 08:00:22；11 条条件里引用了实现细节（如 400 文案的逐字形状、两个调用点在 `_build_sampling_params` 之后），所以「写条件时代码字节是否已存在」无法由产物证明，按未知记录，不宣称「先于一切代码」。本轮批准恰好 1 条（lane5），7 条全部 DEFER（lane1 公开契约、lane2/lane3 timed path 需门禁档期、lane4 文档轮、lane6 门禁可审计性独立一轮、lane7 要改钉住的测试、lane8 连续第三轮写安全）、0 条诚实空、0 条 REJECT；8 份提案的 `honest_empty` 都是 `false`（本轮每条都指出了真实缺口）。`mini_vllm/server/api_server.py`、`tests/` 与 `docs/` 都不在 `timed_path_files`，`mini_vllm/engine/**`、`mini_vllm/layers/`、`mini_vllm/models/` 与 `benchmarks/bench_gate.py` 零改动（sha256 仍是 662ccd3e…），所以 timed_path_untouched 写 True，不起门禁的许可来自「本轮没有构建任何性能变量」——不是「这段代码不可能变快」。perf_index 1.0 是占位、不是实测；本轮没有测量任何时间：新函数每次请求的耗时、400 相对 200 的代价一条都没测，台账与本行都不含加速/变慢主张。采样器那 267 个 id 的空洞（[151669, 151936)）**没有**修：那是 timed path，要门禁档期；本轮只保证「客户端能立刻知道自己的 id 不可能命中」。§7.340 追加后读文档的 6 个测试文件重跑见 gates/071059/pytest.json:doc_reading_tests。",
+ "kind": "no_gate",
+ "config": null,
+ "provenance": null,
+ "rounds": 0,
+ "model": {
+  "path": null,
+  "sha256": null
+ },
+ "gate_artifact": "benchmarks/results/gates/071059/no_gate.json",
+ "perf_index": 1.0,
+ "candidate": null,
+ "baseline": null,
+ "metrics": null,
+ "accuracy": {
+  "passed": null,
+  "exact": null,
+  "total": null,
+  "token_agreement": null,
+  "mode": null,
+  "git_commit": null,
+  "model_sha256": null,
+  "golden_sha256": null,
+  "invalid_token_ids": null
+ },
+ "failure_reasons": [],
+ "gates": {
+  "G0_scope": true,
+  "G1_tests": true,
+  "G2_accuracy": false,
+  "G3_performance": false,
+  "G4_reproducibility": null,
+  "G5_review": false,
+  "G6_merge": false
+ },
+ "main_touched": false,
+ "gate_duration_s": null
+}

@@ -1,0 +1,152 @@
+{
+ "cycle": "120420",
+ "kind": "gate",
+ "branch": "bench-dev-improved-120420-agent1",
+ "base_sha": "81e6fc6",
+ "base_sha_note": "Verified at start: refs/heads/prerelease == refs/remotes/origin/prerelease == 81e6fc6; main stayed at 882232a and was never touched. The dev branch was cut from that tip.",
+ "approved_proposal": "vf-120420",
+ "tl_approval": "APPROVED:vf-120420",
+ "tl_verdict": ".orchestrator/tl/120420.json",
+ "proposals_received": 8,
+ "decision": "rejected",
+ "passed": false,
+ "perf_index": 0.9929759880882917,
+ "b8_tok_s": 80.86048416473957,
+ "b8_baseline_tok_s": 81.04501987845698,
+ "b8_basis": "measured this cycle, both sides, paired ABBA in one session: decode_b8 primary_tok_s baseline 81.0450 -> candidate 80.8605 tok/s (ratio 0.99772, CV 0.98% / 1.45%), 8 samples per side across 4 rounds and two passes with opposite start order. The carried v008 level is NOT re-quoted.",
+ "one_variable": "Whether the ledger's G1 (unit-test) square is bound to the pytest.json a cycle actually ships. The new reader derives the verdict from the counts instead of from a bool the recorder alone honours: True for a green count payload, False for a red one, None for an unreadable shape, exit 1 for a gate dir whose red suite the recorder would record as unassessed, and an archive mode over benchmarks/ledger/*.json that stays silent on all 152 rows. Two new files only; record_ledger.py, check_evidence.py, make_dashboard.py, every ledger row, every gate dir, the goldens, the thresholds, the timed loop and the CI workflow are untouched.",
+ "timed_path_untouched": true,
+ "timed_path_proof": [
+  "git diff 81e6fc6..HEAD --stat: 2 files changed, 354 insertions(+), 0 deletions(-) (scripts/check_g1_binding.py +207, tests/test_check_g1_binding.py +147).",
+  "neither file is imported by mini_vllm/ or benchmarks/: the script reads JSON off disk only when invoked (grep for check_g1_binding in mini_vllm/ and benchmarks/ returns nothing), and the test module imports the script plus json/pathlib.",
+  "the comparison was measured, not skipped: 4 rounds, warm engines, two passes with opposite start order, candidate tree clean (dirty=false, sha 574bff3), gate script sha256 455a53b2.",
+  "accuracy re-measured on the patched tree: 12/12 exact, token_agreement 1.0000, invalid 0, git_commit 574bff3 matches candidate.sha.",
+  "the measured 0.993 is noise: no runtime line changed, so the expected value is 1.000 and the outcome is a rejection on a correctness-only round, exactly as predicted before construction."
+ ],
+ "why_not_accepted": "The bar is perf_index >= 1.03 and a read-only audit tool cannot move a decode/prefill ratio; the measured 0.99298 is noise (and this host-day ran hot: loadavg 7.07/4.19/3.16). The change is kept on the branch, unmerged, with its evidence, so a later round can re-approve it as part of a perf-bearing cycle.",
+ "defect_measured": {
+  "the_hole": "record_ledger.py:153-174 (tests_passed) honours an explicit bool and returns None for every other shape. Every gate dir since 104950 ships the count shape, so 98 of the 105 archived pytest.json payloads map to G1_tests=null no matter what the counts say; six of them state failed=1 (104950, 105920, 110939, 112435, 113341, 114408).",
+  "why_null_is_enough": "record_ledger.py:301-305 refuses an accepted row only on an explicit False; benchmarks/make_dashboard.py:145 drops an accepted row only on 'is False'; scripts/check_release_state.py:188 asserts only that the key exists; versions/v008/manifest.json carries no gates block at all.",
+  "live_replay_on_this_tree": "114408's byte-identical pytest.json (1 failed, 905 passed) beside a comparison with passed=true -> record_ledger.py --decision accepted exits 0 and writes decision=accepted with G1_tests=null (control in /tmp/g1replay, reproduced this cycle).",
+  "detector_now": "scripts/check_g1_binding.py benchmarks/results/gates/114408 -> 'ERROR G1-red-suite 114408: pytest.json states a red suite (passed=905, failed=1) but record_ledger.py:153-174 reads only a bool and would record G1_tests=null', exit 1. On a green dir (235754, 234227) -> RESULT: PASS, exit 0. Archive mode over 152 rows -> 'scanned 152 ledger row(s); 6 gate dir(s) ship a red suite; 105 pytest.json payload(s) read' / RESULT: PASS, exit 0 (zero false positives)."
+ },
+ "red_on_base": {
+  "how": "mv scripts/check_g1_binding.py aside, then python -m pytest tests/test_check_g1_binding.py -q",
+  "result": "ERROR tests/test_check_g1_binding.py - FileNotFoundError (collection error), i.e. the 19 tests do not exist without the script",
+  "patched": "19 passed in 0.07s with the script in place (sha256 019d2d89...); the script is byte-identical to the approved proposal."
+ },
+ "test_suite": {
+  "command": "python -m pytest tests/ -q",
+  "result": "3 failed, 921 passed, 1 warning in 24.81s",
+  "passed": 921,
+  "failed": 3,
+  "new_tests": 19,
+  "green_on_this_cycle": false,
+  "red_is_preexisting": true,
+  "detail": "benchmarks/results/gates/120420/pytest.json",
+  "summary": "Two deterministic failures are PRE-EXISTING ON THE BASE and invisible to the recorder: tests/test_gate_registry.py hardcodes 'len(measured) == 29' and 'clean + unstable == 29', while 81e6fc6 -- last cycle's evidence commit -- appended the 152nd row and moved the registry to measured_entries 30 / clean 26. Both fail in isolation on the candidate (2 failed, 15 passed) and on a pristine git-archive of 81e6fc6 (/tmp/base120420, 2 failed, 15 passed). The third is the documented load-dependent llama flake (passes in isolation; reproduced on pristine 3015d8a in cycle 114408). None is caused by this diff: the new files are neither imported by the registry nor by the model runner, and collect-only is 924 vs 905 on the base (delta = exactly the 19 new nodes).",
+  "named_next": "Fix the stale constant at its source next cycle (derive it from the registry summary, do not hardcode 29) -- and note that this red has been live on prerelease since 81e6fc6 and would have been recorded as G1_tests=null, not False, which is precisely the defect this cycle measures."
+ },
+ "accuracy": {
+  "passed": true,
+  "exact": 12,
+  "total": 12,
+  "token_agreement": 1.0,
+  "invalid": 0,
+  "git_commit": "574bff3e53829bcfca9e176a35d417bc7acae4b8"
+ },
+ "main_touched": false,
+ "rounds": [
+  {
+   "round": 1,
+   "order": "ABBA",
+   "start_order": "baseline-first",
+   "decode_b8": 0.9961738342468099,
+   "decode_b1": 0.9957422461336233,
+   "prefill_512": 0.9679171565895843,
+   "perf_index": 0.9865219449342951
+  },
+  {
+   "round": 2,
+   "order": "BAAB",
+   "start_order": "baseline-first",
+   "decode_b8": 1.0143464279296808,
+   "decode_b1": 0.9964379097202153,
+   "prefill_512": 0.9756856241454469,
+   "perf_index": 0.9953645076222619
+  },
+  {
+   "round": 3,
+   "order": "ABBA",
+   "start_order": "candidate-first",
+   "decode_b8": 0.9848673422603154,
+   "decode_b1": 0.9914504917358975,
+   "prefill_512": 0.9677220519008414,
+   "perf_index": 0.9812954886984186
+  },
+  {
+   "round": 4,
+   "order": "BAAB",
+   "start_order": "candidate-first",
+   "decode_b8": 0.9774736951056041,
+   "decode_b1": 0.9975041666190845,
+   "prefill_512": 0.9945802267419953,
+   "perf_index": 0.9898131198374205
+  }
+ ],
+ "metrics": {
+  "decode_b8": {
+   "ratio": 0.9977230468448999,
+   "baseline_primary_tok_s": 81.04501987845698,
+   "candidate_primary_tok_s": 80.86048416473957,
+   "cv_baseline": 0.00975941508400801,
+   "cv_candidate": 0.014474432908915296
+  },
+  "decode_b1": {
+   "ratio": 0.9952353869621361,
+   "baseline_primary_tok_s": 16.554000113086758,
+   "candidate_primary_tok_s": 16.475126708319145,
+   "cv_baseline": 0.0409066248171482,
+   "cv_candidate": 0.03914685163359771
+  },
+  "prefill_512": {
+   "ratio": 0.9860079713460739,
+   "baseline_primary_tok_s": 0.7611396964369316,
+   "candidate_primary_tok_s": 0.7504977523078558,
+   "cv_baseline": 0.01591490285461801,
+   "cv_candidate": 0.012062569359514835
+  }
+ },
+ "loadavg": [
+  7.06640625,
+  4.18798828125,
+  3.16064453125
+ ],
+ "duration_s": 228.32802233472466,
+ "reason": "Gate ran and did not clear the bar, so the cycle is rejected and nothing is merged: perf_index 0.99298 < 1.03 (failure reasons perf_index=0.993<1.03 and rounds_not_consistent:0.987,0.995,0.981,0.990). A read-only audit script cannot move decode/prefill timing; the round's value is the measured hole plus the detector, recorded here and on the kept branch.",
+ "changed_files": [
+  "benchmarks/ledger/120420.json",
+  "benchmarks/results/GATE_REGISTRY.md",
+  "benchmarks/results/PERF_TREND.md",
+  "benchmarks/results/dashboard/dashboard.json",
+  "benchmarks/results/dashboard/index.html",
+  "benchmarks/results/dashboard/ledger-index.json",
+  "benchmarks/results/dashboard/live-cycles-data.js",
+  "benchmarks/results/dashboard/live.html",
+  "benchmarks/results/figs/perf_abs.svg",
+  "benchmarks/results/figs/perf_trend.svg",
+  "benchmarks/results/gate_registry.json",
+  "benchmarks/results/gates/120420/accuracy.json",
+  "benchmarks/results/gates/120420/baseline_server_p1.log",
+  "benchmarks/results/gates/120420/baseline_server_p2.log",
+  "benchmarks/results/gates/120420/candidate_server_p1.log",
+  "benchmarks/results/gates/120420/candidate_server_p2.log",
+  "benchmarks/results/gates/120420/comparison.json",
+  "benchmarks/results/gates/120420/gate.json",
+  "benchmarks/results/gates/120420/pytest.json",
+  "benchmarks/results/gates/120420/pytest.log",
+  "benchmarks/results/gates/120420/raw.json",
+  "scripts/check_g1_binding.py",
+  "tests/test_check_g1_binding.py"
+ ]
+}

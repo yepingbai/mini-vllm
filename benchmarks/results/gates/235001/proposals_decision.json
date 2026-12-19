@@ -1,0 +1,52 @@
+{
+ "approved_proposal": "",
+ "b8_basis": "not re-measured. 78.76 is v011's decode_b8 candidate (row 033005); this cycle changed no engine file, no gate code and no golden case.",
+ "b8_tok_s": 78.76,
+ "base_sha": "9be774f",
+ "branch": "bench-dev-improved-235001-agent1",
+ "changed_files": [
+  "benchmarks/results/gates/235001/proposals_decision.json",
+  "benchmarks/results/gates/235001/pytest.json",
+  "benchmarks/results/gates/235001/no_gate.json",
+  ".orchestrator/proposals/235001/",
+  "benchmarks/ledger/235001.json"
+ ],
+ "cycle": "235001",
+ "decision": "rejected",
+ "failure_reasons": [],
+ "kind": "no_gate",
+ "main_touched": false,
+ "note": "construction timeout: six candidate subjects measured, all owned or false; the seventh (new_tests vs changed_files) was written, tested green and discarded at T+10 to honour the timebox. Archive unchanged at 2232 tests.",
+ "one_variable": "construction timeout: no construction commit inside the T+6 window (acquired 23:50:01; the deadline passed at 23:56 while probing candidate invariants, and the one arm that reached green tests was discarded uncommitted). Measured and refused, in order: (1) a version bundle's metrics.csv ratio_vs_baseline column against its own baseline/candidate pair -- already owned, landed as A125 in 233001; (2) the cumulative product in each bundle -- already owned, landed as A126 in 234001; (3) pytest.json baseline chaining to the previous cycle's passed count -- measured, the archive does not chain (285 breaks in 322 pairs), so no invariant exists to arm; (4) a row's proposals.approved id appearing in its own proposals.filed list -- measured, two historical rows approve an id filed in another cycle (151003, 152040), so the form is not universal; (5) the figure set: perf_trend.svg plots 477 points and perf_abs.svg 352 for 528 rows, so the two pictures chart different subsets and no count binds them; (6) the version bundle's unit column, manifest cases and files list -- A13 and A43 already bind them. The arm that was written (A127: a cycle's new_tests must be files its own changed_files lists) read 424 path entries across 149 cycles with 3 disagreements, all prose-annotated entries whose leading path token is listed; it was discarded uncommitted to honour the timebox, so this cycle builds nothing.",
+ "passed": false,
+ "perf_index": 1.0,
+ "proposals": {
+  "approved": "",
+  "approved_round": "",
+  "filed": [
+   "235001-new-tests-changed"
+  ],
+  "not_filed": [
+   "performance lanes (attn, linear, mem, sched, tok, meth): not filed -- closed against the corrected decode model in 152040, every ceiling below the ~5% a draw must clear under the 77% CV refusal rate.",
+   "a bundle's stored ratio vs its own pair: already owned -- A125 (233001).",
+   "the cumulative product along the release chain: already owned -- A126 (234001).",
+   "pytest baseline chaining: measured, no invariant (285 of 322 adjacent pairs break).",
+   "a row's approved proposal id appearing in its own filed list: measured, not universal (151003, 152040).",
+   "figure point counts: perf_trend.svg 477 points, perf_abs.svg 352, 528 rows -- different subsets, nothing binds them.",
+   "a cycle's new_tests against its own changed_files (A127): measured 424 entries / 3 annotated disagreements, arm written and green, discarded at the T+6 deadline."
+  ],
+  "record": "benchmarks/results/gates/235001/proposals_decision.json"
+ },
+ "reason": "construction timeout: no construction commit inside the T+6 window (acquired 23:50:01; the deadline passed at 23:56 while probing candidate invariants, and the one arm that reached green tests was discarded uncommitted). Measured and refused, in order: (1) a version bundle's metrics.csv ratio_vs_baseline column against its own baseline/candidate pair -- already owned, landed as A125 in 233001; (2) the cumulative product in each bundle -- already owned, landed as A126 in 234001; (3) pytest.json baseline chaining to the previous cycle's passed count -- measured, the archive does not chain (285 breaks in 322 pairs), so no invariant exists to arm; (4) a row's proposals.approved id appearing in its own proposals.filed list -- measured, two historical rows approve an id filed in another cycle (151003, 152040), so the form is not universal; (5) the figure set: perf_trend.svg plots 477 points and perf_abs.svg 352 for 528 rows, so the two pictures chart different subsets and no count binds them; (6) the version bundle's unit column, manifest cases and files list -- A13 and A43 already bind them. The arm that was written (A127: a cycle's new_tests must be files its own changed_files lists) read 424 path entries across 149 cycles with 3 disagreements, all prose-annotated entries whose leading path token is listed; it was discarded uncommitted to honour the timebox, so this cycle builds nothing.",
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/235001/pytest.json",
+  "baseline": 2232,
+  "delta": 0,
+  "failed": 0,
+  "note": "full suite on branch bench-dev-improved-235001-agent1 with no construction in the tree (2232 = 2232 baseline + 0 new tests); the discarded arm would have made it 2240.",
+  "passed": 2232,
+  "raw": "2232 passed, 1 warning"
+ },
+ "timed_path_proof": "Nothing was built: git status --porcelain shows only this cycle's gate artifacts, the ledger row and the gitignored proposal dir. The A127 arm and its test file were reverted before the artifacts were written (grep -c A127 scripts/check_evidence.py is 0). No engine, gate, golden case, checker or benchmark harness file was written.",
+ "timed_path_untouched": true
+}

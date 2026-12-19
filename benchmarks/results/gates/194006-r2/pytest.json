@@ -1,0 +1,21 @@
+{
+  "run_id": "194006-r2",
+  "cycle": "194006-r2",
+  "passed": 1224,
+  "failed": 0,
+  "errors": 0,
+  "baseline": 1219,
+  "summary": "1224 passed, 1 warning in 44.95s",
+  "tree": "1257d59",
+  "command": "python3 -m pytest -q",
+  "new_tests": [
+    "tests/test_top_k_batch_invariant_ties.py::test_a_fully_tied_row_keeps_the_same_token_solo_and_in_batch",
+    "tests/test_top_k_batch_invariant_ties.py::test_the_tie_fill_is_ascending_index",
+    "tests/test_top_k_batch_invariant_ties.py::test_exactly_k_survives_a_tie_at_the_cut_off",
+    "tests/test_top_k_batch_invariant_ties.py::test_an_untied_row_is_the_ranked_prefix",
+    "tests/test_top_k_batch_invariant_ties.py::test_a_disabled_row_still_keeps_its_whole_support"
+  ],
+  "red_first": "with mini_vllm/layers/sampler.py at the base revision (7fff075, the rank cut landed in 192030) and only the new test file added: `python3 -m pytest tests/test_top_k_batch_invariant_ties.py -q` -> 2 failed, 3 passed in 0.23s. A fully tied 151,936-token row asking top_k=1 kept index 1 on its own and a different index beside a co-row asking top_k=V; and the 3-way tie [1.0, 1.0, 1.0, 0.0] with k=1 kept a token other than index 0.",
+  "green_after": "`python3 -m pytest tests/test_top_k_batch_invariant_ties.py tests/test_top_k_ties_exact_k.py tests/test_top_k_mixed_row_noop.py tests/test_sampling.py -q` -> 40 passed in 1.18s: the 192030 exactly-k pins, the mixed-batch no-op pin and the older sampling tests are all unchanged and green under the value-cut + index-fill rule.",
+  "note": "full suite on the prerelease tree after the cherry-pick (1257d59): 1224 passed, 0 failed -- the base 1219 plus the five new cases."
+}

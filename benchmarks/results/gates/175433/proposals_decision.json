@@ -1,0 +1,45 @@
+{
+ "approved_proposal": "175433-row-gate-dir-identity",
+ "b8_basis": "not re-measured. 78.76 is v011's decode_b8 candidate (row 033005); this cycle changed only scripts/check_evidence.py, its test file and README.md, so no engine, gate or golden file moved.",
+ "b8_tok_s": 78.76,
+ "base_sha": "eb9c24b1",
+ "branch": "bench-dev-improved-175433-agent1",
+ "changed_files": [
+  "scripts/check_evidence.py",
+  "tests/test_check_evidence_row_gate_dir_identity.py",
+  "README.md",
+  "benchmarks/results/gates/175433/no_gate.json",
+  "benchmarks/results/gates/175433/proposals_decision.json",
+  "benchmarks/results/gates/175433/pytest.json",
+  ".orchestrator/proposals/175433/",
+  "benchmarks/ledger/175433.json"
+ ],
+ "cycle": "175433",
+ "decision": "rejected",
+ "failure_reasons": [],
+ "kind": "no_gate",
+ "main_touched": false,
+ "note": "a ledger row citing an in-archive gate artifact must cite the directory its own run_id names. 575 rows read, 575 filed under their own run_id, 0 filed elsewhere.",
+ "one_variable": "one variable: a ledger row that cites an in-archive gate artifact must cite the directory named by its own run_id. A12 proves an artifact resolves, A18 binds a gate's decision to it, A223 re-reads the perf_index it carries, A225/A226 bind the numbers inside it -- but each follows the path the row wrote, so a row pointing at another cycle's directory passes every one of them while attributing that cycle's measurement to its own. A228 reads 575 rows that cite benchmarks/results/gates/<cycle>/... and finds 575 filed under their own run_id and 0 elsewhere; 2 further rows cite absolute /tmp paths from the pre-archive era and make no claim. No threshold, no golden byte and no measurement path changed. Chosen over row-test-suite-copy (suite family saturated by four arms), branch-existence (not checkable from the committed archive), decision-suite-copy (owned, 6 immutable drifts), gate-dir-cycle-name (check_gate_dir_identity owns it), model-digest-identity (owned by A138 and the golden-ground-truth arm), pytest-baseline-chain (era bookkeeping), b8-basis-row-resolution (27 timestamp run_ids) and new-tests-count (7 archived drifts).",
+ "passed": false,
+ "perf_index": 1.0,
+ "proposals": {
+  "approved": "175433-row-gate-dir-identity",
+  "filed": [
+   "175433-row-gate-dir-identity"
+  ],
+  "record": "benchmarks/results/gates/175433/proposals_decision.json"
+ },
+ "reason": "release-safety arm: a ledger row that cites an in-archive gate artifact must cite the directory named by its own run_id. A228 reads 575 rows that cite benchmarks/results/gates/<cycle>/..., finds 575 filed under their own run_id and 0 filed under another cycle's directory; 2 further rows cite absolute /tmp paths from the pre-archive era and make no claim. No timed path, threshold, golden byte or measurement was touched, so no gate was run and perf_index is pinned to 1.0; the latest measured perf number remains v011 decode_b8 78.76 tok/s (ledger row 033005).",
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/175433/pytest.json",
+  "baseline": 3282,
+  "delta": 14,
+  "failed": 0,
+  "note": "14 new tests for A228 (a row must cite its own cycle's gate directory); the rest of the archive is unchanged.",
+  "passed": 3296,
+  "raw": "3296 passed, 1 warning"
+ },
+ "timed_path_proof": "The cycle changed only scripts/check_evidence.py, tests/test_check_evidence_row_gate_dir_identity.py and README.md; no file under mini_vllm/, benchmarks/golden/, benchmarks/bench_gate.py or scripts/run_gate.py was touched and run_gate was never started.",
+ "timed_path_untouched": true
+}

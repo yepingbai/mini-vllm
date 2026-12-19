@@ -1,0 +1,121 @@
+{
+ "cycle": "204426",
+ "kind": "gate",
+ "branch": "bench-dev-improved-204426-agent1",
+ "base_sha": "b0a23b19a590594a3f54be1d142ee032fa9ef9be",
+ "candidate_sha": "34ad88e722c6ffd663f82c7118144cec6a9ce451",
+ "base_sha_note": "Verified at start: refs/heads/prerelease == refs/remotes/origin/prerelease == b0a23b1; main stayed at 882232a and was never touched. The branch was cut from that tip by cycle_guard. An earlier gate pass measured the pre-commit worktree (comparison dirty=true, failure_reasons candidate_worktree_dirty) and is preserved as a probe at dsh_output/cycle-204426/probe/gate_dirty_r1; this record is the second pass, run on the committed tree, whose provenance carries no dirty flag and whose only failure reason is perf_index.",
+ "approved_proposal": "gem-204426",
+ "tl_approval": "APPROVED:gem-204426",
+ "tl_verdict": ".orchestrator/tl/204426.json",
+ "proposals_received": 8,
+ "decision": "rejected",
+ "passed": false,
+ "perf_index": 1.0099012193282082,
+ "b8_tok_s": 79.9002434275522,
+ "b8_baseline_tok_s": 79.54956545712996,
+ "b8_basis": "Measured this cycle, paired ABBA over 4 rounds and two passes with opposite start order, 8 samples per side: decode_b8 primary_tok_s 79.5496 -> 79.9002 tok/s (ratio 1.00441, CV 2.19% / 0.79%). rows>1 keeps _BMM_PANELS_LARGE=4, so the B8 GEMM is the same call it was; the reading is neutral as predicted, not a regression.",
+ "b1_basis": "decode_b1 primary_tok_s 16.1922 -> 16.3767 tok/s (ratio 1.01140, CV 3.72% / 3.55%). This is the case the change is aimed at and the one that moved: every round is on the right side of 1.0 (1.0222 / 1.0332 / 1.0198 / 1.0128).",
+ "prefill_basis": "prefill_512 ttft 1326.4441 ms baseline vs 1308.2285 ms candidate (ratio 1.013924, CV 1.32% / 1.64%). Untouched by design -- prefill takes M>8 and falls through to plain F.linear; the -1.4% reading is the case's own sampling noise, and the 0.95 floor was not approached.",
+ "one_variable": "Which panel count the decode torch.bmm split uses at rows == 1 for a very large weight (>= 64M elements, i.e. the 622 MB [151936,1024] LM head): before, the large-weight branch took _BMM_PANELS_LARGE = 4 for every row count; now it takes 4 only when rows > 1 and falls back to the already-proven _BMM_PANELS = 8 at rows == 1. One added condition. No constant, threshold, panel order, reshape or arithmetic change; rows > 1 and the prefill fall-through are byte-identical code paths.",
+ "timed_path_untouched": false,
+ "timed_path_proof": [
+  "This round changes a timed path on purpose (mini_vllm/layers/linear.py +2/-1, tests/*.py +5 files updated in the same commit), so the comparison was measured rather than skipped: 4 rounds, warm engines, two passes with opposite start order, 8 samples per side, run alone on the host.",
+  "The change picks a different number of panels for the SAME bmm: panel count only decides how the output columns are grouped, each logit is still the same K-ordered dot product, so torch.equal holds against F.linear at every shape tested (40/40, maxabs 0), including the real 151936x1024 head at rows 1 and 8 (tests/test_linear_layout.py::test_head_rows_1_and_8_are_bit_exact).",
+  "Rows > 1 and the prefill path are textually unchanged: the added conjunct is `rows > 1`, so rows>1 still selects _BMM_PANELS_LARGE and rows==1 is the only case that moves. decode_b8 reads 1.0044 (neutral, as designed) and prefill_512 0.9861 (noise, floor 0.95).",
+  "Four pins that asserted the old constant were updated in the same commit to pin BOTH halves (rows==1 -> _BMM_PANELS, rows>1 -> _BMM_PANELS_LARGE) plus the arithmetic equality, so a silent re-tune in either direction still fails; on the unpatched tree they are red by construction (4 failed)."
+ ],
+ "why_not_accepted": "perf_index 1.00990 < 1.03. The lever is real and correctly aimed -- decode_b1 16.19 -> 16.38 tok/s (+1.14%), positive in all four rounds -- but perf_index is the geometric mean of three cases and a single decode case needs 1.03**3 = 1.0927 (+9.27%) to carry the bar alone. +1.14% on b1 with b8 flat (1.0044) and prefill at 0.9861 gives 1.0100. The predicted band from the 204426 probe was 1.0066..1.0183, so the gate landed inside the prediction; the shortfall is the lever's size, not the measurement's fidelity.",
+ "test_suite": {
+  "command": "python -m pytest tests/ -q -p no:cacheprovider",
+  "result": "989 passed, 1 warning in 33.96s",
+  "passed": 989,
+  "failed": 0,
+  "errors": 0,
+  "skipped": 0,
+  "green": true,
+  "detail": "benchmarks/results/gates/204426/pytest.json",
+  "new_tests": 0,
+  "note": "no new test file this round; four existing panel-dispatch pins were updated to pin both halves of the rows-conditional guard, and they are the red-first proof (4 failed on the unpatched tree, 989 passed / 0 failed on this tree)."
+ },
+ "accuracy": {
+  "passed": true,
+  "exact": 12,
+  "total": 12,
+  "token_agreement": 1.0,
+  "invalid": 0,
+  "git_commit": "34ad88e722c6ffd663f82c7118144cec6a9ce451"
+ },
+ "main_touched": false,
+ "rounds": [
+  1.02315908007888,
+  1.0142333717908838,
+  1.0100860238680345,
+  0.9996135066209727
+ ],
+ "round_details": [
+  {
+   "round": 1,
+   "order": "ABBA",
+   "start_order": "baseline-first",
+   "decode_b8": 1.0263451215985047,
+   "decode_b1": 1.0221591473255853,
+   "prefill_512": 1.0209807327144051,
+   "perf_index": 1.02315908007888
+  },
+  {
+   "round": 2,
+   "order": "BAAB",
+   "start_order": "baseline-first",
+   "decode_b8": 1.021432796406529,
+   "decode_b1": 1.0332240798701684,
+   "prefill_512": 0.9885744264361878,
+   "perf_index": 1.0142333717908838
+  },
+  {
+   "round": 3,
+   "order": "ABBA",
+   "start_order": "candidate-first",
+   "decode_b8": 0.9875032111111558,
+   "decode_b1": 1.019751120666492,
+   "prefill_512": 1.0233928495359623,
+   "perf_index": 1.0100860238680345
+  },
+  {
+   "round": 4,
+   "order": "BAAB",
+   "start_order": "candidate-first",
+   "decode_b8": 0.9762843983532932,
+   "decode_b1": 1.0127582272144393,
+   "prefill_512": 1.0102159423363495,
+   "perf_index": 0.9996135066209727
+  }
+ ],
+ "candidate_changed_files": [
+  "mini_vllm/layers/linear.py",
+  "tests/test_linear_layout.py",
+  "tests/test_linear_panel_dispatch_pin.py",
+  "tests/test_lm_head_last_token.py",
+  "tests/test_models.py"
+ ],
+ "changed_files": [
+  "benchmarks/ledger/204426.json",
+  "benchmarks/results/gates/204426/accuracy.json",
+  "benchmarks/results/gates/204426/baseline_server_p1.log",
+  "benchmarks/results/gates/204426/baseline_server_p2.log",
+  "benchmarks/results/gates/204426/candidate_server_p1.log",
+  "benchmarks/results/gates/204426/candidate_server_p2.log",
+  "benchmarks/results/gates/204426/comparison.json",
+  "benchmarks/results/gates/204426/pytest.json",
+  "benchmarks/results/gates/204426/raw.json",
+  "benchmarks/results/dashboard/dashboard.json",
+  "benchmarks/results/dashboard/index.html",
+  "benchmarks/results/dashboard/ledger-index.json",
+  "benchmarks/results/dashboard/live-cycles-data.js",
+  "benchmarks/results/dashboard/live.html",
+  "benchmarks/results/figs/perf_abs.svg",
+  "benchmarks/results/figs/perf_trend.svg",
+  "benchmarks/results/gate_registry.json"
+ ],
+ "reason": "rejected on the performance bar: perf_index=1.0100 < 1.03. Correct and bit-exact, kept on the branch for a later combination; not merged into prerelease."
+}

@@ -1,0 +1,27 @@
+{
+ "schema_version": 1,
+ "run_id": "143347",
+ "branch": "bench-dev-improved-143347-agent1",
+ "base_sha": "f0cc8d3bd97380b5c2aec1a61790ea02281aca1e",
+ "code_commit": "f0cc8d3bd97380b5c2aec1a61790ea02281aca1e",
+ "claim": "No timed-path file differs from the base commit: this round changed no code, so there was nothing to measure and no gate was run",
+ "changed_files": [],
+ "diffstat": {},
+ "gate_timed_roots": [
+  "mini_vllm",
+  "benchmarks/bench_gate.py",
+  "scripts/run_gate.py",
+  "benchmarks/golden"
+ ],
+ "timed_roots_touched": [],
+ "runtime_imports_scanner": false,
+ "bench_gate_imports_scanner": false,
+ "run_gate_imports_scanner": false,
+ "measured": false,
+ "b8_tok_s": 78.7643590802359,
+ "timed_path_untouched": true,
+ "timed_path_intersection": [],
+ "changed_outside_timed_path": [],
+ "admission_cost_us": 0,
+ "note": "git diff --stat f0cc8d3b..HEAD over the timed roots is empty: the round never committed to mini_vllm/, benchmarks/bench_gate.py, scripts/run_gate.py or benchmarks/golden/. r5's proposal, had it been approved, would have needed a mini_vllm/layers/linear.py change and therefore a real gate run; it was filed and refused, so the round lands as a record."
+}

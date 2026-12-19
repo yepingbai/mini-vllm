@@ -1,0 +1,10 @@
+{
+ "approved": {
+  "cycle": "161257",
+  "id": "stop-string-min-tokens-floor",
+  "note": "文档记录：min_tokens 对停止串是推迟而非拦截（字符窗、匹配起点判据、一字符边界）；stop_token_ids 走禁采样路径；无 perf 变量，不跑门禁"
+ },
+ "filed": 8,
+ "record": "no_gate",
+ "refuted": 7
+}

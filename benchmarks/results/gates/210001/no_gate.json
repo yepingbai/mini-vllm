@@ -1,0 +1,48 @@
+{
+ "approved_proposal": "the board's cycle axis is re-derived from the ledger",
+ "b8_basis": "not re-measured. 82.34 is the decode_b8 candidate primary_tok_s of the same-code A/A run 123009; this cycle changed no engine file, no gate code and no golden case.",
+ "b8_tok_s": 82.34,
+ "base_sha": "1cbbe21",
+ "branch": "bench-dev-improved-210001-agent1",
+ "changed_files": [
+  "scripts/check_evidence.py",
+  "tests/test_check_evidence_index_heat.py",
+  "benchmarks/results/gates/210001/proposals_decision.json",
+  "benchmarks/results/gates/210001/pytest.json",
+  "benchmarks/results/gates/210001/no_gate.json",
+  ".orchestrator/proposals/210001/",
+  "benchmarks/ledger/210001.json"
+ ],
+ "cycle": "210001",
+ "decision": "rejected",
+ "failure_reasons": [],
+ "kind": "no_gate",
+ "main_touched": false,
+ "notes": "Not a perf round: whether the front board's cycle axis is a projection of the ledger. Below the headline strip, benchmarks/results/dashboard/index.html opens with a heat table whose column headers carry an ordinal (#n), a run_id and an MM-DD HH:MM stamp. make_dashboard derives all three -- the ordinal from enumerate(entries, start=1), the stamp from _stamp(created_at), the id from the row itself -- and nothing re-read them, so a board built from a shorter or reordered run of the ledger still rendered: every cell kept its colour and the axis quietly relabelled which cycle each column belonged to. A27 closed the strip above it last cycle; A28 closes the axis below. It binds the shown window (min(40, ledger rows)) and every column's ordinal, run_id and stamp against the (created_at, run_id)-ordered ledger row at that position. Measured after publish, on 421 rows: 1 table, 40 columns re-derived, 40 triples compared, 40 matched, 0 findings. Deviation stated on purpose: one lane, not eight; the performance lanes were re-closed against the corrected decode model in 152040 and every ceiling sits below the ~5% a draw must clear under the 77% CV refusal rate. main untouched; branch kept.",
+ "one_variable": "whether the heat table's column count, ordinals, run_ids and stamps are re-derived from the ledger, or trusted as a header the reader can only read back -- six tests, no measurement.",
+ "passed": false,
+ "perf_index": 1.0,
+ "proposals": {
+  "approved": "210001-index-heat-axis",
+  "approved_round": "release-safety",
+  "filed": [
+   "210001-index-heat-axis"
+  ],
+  "not_filed": [
+   "performance lanes (attn, linear, mem, sched, tok, docs, meth): not filed -- closed against the corrected decode model in 152040, every ceiling below the ~5% a draw must clear under the 77% CV refusal rate."
+  ],
+  "record": "benchmarks/results/gates/210001/proposals_decision.json"
+ },
+ "reason": "The axis decides which cycle each coloured cell belongs to, and no arm had read it. A28 re-derives the window length, every ordinal, id and stamp from the ledger. No engine, gate, threshold or golden case changed; run_gate never started.",
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/210001/pytest.json",
+  "baseline": 1526,
+  "delta": 6,
+  "failed": 0,
+  "note": "full suite on branch bench-dev-improved-210001-agent1 with the index-heat arm in place (1532 = 1526 baseline + 6 new tests).",
+  "passed": 1532,
+  "raw": "1532 passed, 1 warning"
+ },
+ "timed_path_proof": "The construction touched only scripts/check_evidence.py and one test file; git status --porcelain otherwise shows only benchmarks/results/gates/210001/ and (after publish) the regenerated derived artifacts. Nothing under mini_vllm/, benchmarks/golden/, benchmarks/bench_gate.py or scripts/run_gate.py is touched and run_gate was never started.",
+ "timed_path_untouched": true
+}

@@ -1,0 +1,49 @@
+{
+ "accuracy": {
+  "exact": null,
+  "git_commit": null,
+  "golden_sha256": null,
+  "invalid_token_ids": null,
+  "mode": null,
+  "model_sha256": null,
+  "passed": null,
+  "token_agreement": null,
+  "total": null
+ },
+ "agent": "agent1",
+ "baseline": null,
+ "branch": "bench-dev-improved-074004-agent1",
+ "candidate": null,
+ "config": null,
+ "created_at": "2026-12-07T07:40:04+0800",
+ "decision": "rejected",
+ "failure_reasons": [],
+ "gate_artifact": "benchmarks/results/gates/074004/no_gate.json",
+ "gate_duration_s": null,
+ "gates": {
+  "G0_scope": true,
+  "G1_tests": true,
+  "G2_accuracy": false,
+  "G3_performance": false,
+  "G4_reproducibility": null,
+  "G5_review": false,
+  "G6_merge": false
+ },
+ "kind": "no_gate",
+ "main_touched": false,
+ "metrics": null,
+ "model": {
+  "path": null,
+  "sha256": null
+ },
+ "notes": "release-safety repair (one variable: §13.5 item 3's env-override pin). FINDING_THREAD_REACHABILITY.md §13.5 item 3 cited `mini_vllm/platform.py:74-79` for `prefill_threads()` reading `MINI_VLLM_PREFILL_THREADS` first and raising on a non-integer. Today `:74-79` is measurement prose inside the function's docstring; the read is `:104`, the `int()` conversion `:105-108`, the raise `:109`. At `54cb5cf` the block did sit at `:74-79`, so the item now gives the current coordinates and says why they moved. No numbers changed, no ledger row or artifact edited, no file under mini_vllm/, no script, no threshold, no golden case, no 评测口径. 4489 tests green.",
+ "perf_index": 1.0,
+ "proposal_id": "074004-env-pin",
+ "provenance": null,
+ "reason": "release-safety repair: doc-only. §13.5 of docs/FINDING_THREAD_REACHABILITY.md is the list of carry-over items that no longer hold, and item 3 backs its claim by pointing at `mini_vllm/platform.py:74-79`. In today's file `:62` opens `prefill_threads()`, `:63-99` is its docstring — `:74-79` is the 16-physical/32-logical measurement paragraph — and the env override is `:104` `os.environ.get(\"MINI_VLLM_PREFILL_THREADS\")`, `:105-108` `max(1, int(env))`, `:109` `raise ValueError` for a non-integer. `git show 54cb5cf:mini_vllm/platform.py` puts the same block at `:74-79`, so the citation was true when §13.5 was written and went stale when the docstring grew; the item is written in the present tense with no per-line commit qualifier. It now cites `:104-109` and records why the coordinates moved. Whether the override is wide-branch-only is a separate question and was not adjudicated this round. Doc-only, no inference path touched, perf_index 1.0",
+ "rounds": null,
+ "run_id": "074004",
+ "schema_version": 1,
+ "tl_approval": "APPROVED:074004-env-pin",
+ "tl_signoff": "agent1 (TL)"
+}

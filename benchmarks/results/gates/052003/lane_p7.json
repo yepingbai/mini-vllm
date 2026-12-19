@@ -1,0 +1,20 @@
+{
+  "lane": "y7-correctness",
+  "proposal_id": "052003-y7",
+  "hypothesis": "The proposed predicate is mis-stated and would pessimise: model_runner.py:514/526 test filled[row] != start, and steady-state decode is filled[row] == start (after a step with len=L, filled=end=L; the next step has start=len-1=L), so `filled < end -> rebuild` rebuilds the whole row on EVERY decode step. Only the first decode is redundant (filled=prompt_len, start=prompt_len-1). The correct minimal guard is `if filled[row] < start:` (rebuild only when the mirror lacks the needed prefix). Reuse is safe when filled >= start, even if filled > end, because attention reads only [0, max_len) and masks by context_lens.",
+  "single_variable": "Replace both `filled[row] != start` tests (model_runner.py:514 and :526) with `filled[row] < start`, i.e. rebuild only when the mirror's valid prefix is shorter than the prefix this step reads. Do NOT use `filled[row] < end`, and gate _can_rebuild_mirror_row on the same `< start` condition so a reuse step never bails on the block table.",
+  "files": [
+    "mini_vllm/engine/model_runner.py:514,526 (guard + its can_rebuild gate)",
+    "mini_vllm/engine/model_runner.py:449-460 (plan_kv_mirror docstring: exactly [0,end) -> prefix of length >= start/end valid)",
+    "mini_vllm/engine/model_runner.py:495 (add `if len(current) != len(seqs): return` duplicate-seq_id bail, mandatory once reuse is silent)",
+    "tests/test_kv_mirror_decode_reuse.py (new, 6 cases)",
+    "mini_vllm/engine/sequence.py:114-164 + tests/test_sequence_pickle_transport.py (second priority, model-free)"
+  ],
+  "expected_effect": "Removes exactly one full-row gather+copy (28 layers x 128 positions, both K and V) on the first decode step of every generate; steady-state decode is unchanged (filled == start, no rebuild either way). The candidate as written would instead add that copy to every decode step, a multi-percent loss. Magnitude of the intended win is small: one prefill-sized memcpy per request, visible only for short generations, well under 1% of a 100+ token generate.",
+  "risk": "MEDIUM",
+  "test_plan": "tests/test_kv_mirror_decode_reuse.py, fake _runner() pattern from test_kv_mirror_plan_atomic.py + stub _rebuild/_can_rebuild recorders. T1: prefill 2 seqs 128 tok then decode len=128 (cached=127) -> 0 rebuilds, plan set, filled [128,128], last_use [2,2], step 2; fails old code (2 calls). T2: same fakes len=129 -> 0 rebuilds; kills `filled < end`. T3 gap filled=[8,0], prefill cached=16,scheduled=8 -> one rebuild start=16. T4 shrink filled=[100,0], prefill 0/8 with raising can_rebuild stub -> 0 rebuilds, 0 stub calls, filled [8,0] (reuse must not consult the block table). T5 duplicate seq_id -> plan None. T6 stamp refreshed on reuse (folded into T1/T2/T4).",
+  "verdict": "proposable",
+  "ceiling_estimate": "One 28-layer x stride copy per generate saved (both K and V, ~stride*H*D*2*28 floats copied from the paged cache); roughly 0.2-0.5% on short-prompt/short-output generate, ~0 on long outputs. The candidate's literal form is negative: it adds that copy to every decode step.",
+  "evidence": "HEAD ea90e355. model_runner.py:514 `filled[row] != start and not _can_rebuild...`, :526 `filled[row] != start:`; :544-546 filled=end, last_use=step unconditional after the rebuild branch. attention.py:317-320 max_len=max(context_lens); :340-343 k_mirror[:batch,:max_len]; :359-360 mask arange(max_len)<context_lens -> tail past end never attended. start==0 rebuild is a no-op: model_runner.py:427-428. _take_mirror_row:383-389 evicts min(last_use) among absent rows. Pickle repro (executed, model-free): pickle.loads(pickle.dumps(Sequence([1,2,3,4]))).seq_id -> AttributeError; getstate len 8; status absent so is_finished raises. pytest: atomic+sampler 12 passed 0.29s; kv_mirror(+mixed_length) 7 passed 0.49s.",
+  "transcribed": false
+}

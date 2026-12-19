@@ -1,0 +1,42 @@
+{
+ "run_id": "234127",
+ "cycle": "234127",
+ "branch": "bench-dev-improved-234127-agent1",
+ "base_sha": "4fbb4e6",
+ "lane_count": 1,
+ "filed": [
+  "234127-artifact-row-claim"
+ ],
+ "filed_note": "One lane, a documented deviation from the eight-lane brief. Performance lanes were not filed -- closed against the corrected decode model in 152040, every ceiling below the ~5% a draw must clear under the 77% CV refusal rate.",
+ "not_filed": [],
+ "rejected": {},
+ "approved": {
+  "id": "234127-artifact-row-claim",
+  "kind": "release-safety",
+  "single_variable": "whether an artifact's 'on N rows' sentence is re-derived against its row's place in the archive, or trusted because the writer typed it",
+  "why": "the sentence that anchors every figure in an artifact to a particular archive was the one sentence no checker re-read, and the two most recent cycles had it wrong.",
+  "tl_approval": "approved as the cycle's single construction; advisory level, no new counter on the happy path, and it reports the two errors this agent wrote rather than hiding them.",
+  "landed": {
+   "files": [
+    "scripts/check_evidence.py",
+    "tests/test_check_evidence_artifact_row_claim.py"
+   ],
+   "commit": "PENDING",
+   "tests_added": 3,
+   "predicate": "per gate artifact carrying 'Measured after publish, on N rows': the cycle resolved from cycle/run_id/directory must be the row at 1-based place N in the (created_at, run_id) archive order; a cycle with no row counts unresolved, not accused; mismatch is WARN because rows are immutable",
+   "archive": "18 artifacts, 18 compared, 14 matched, 4 WARN (205005, 220003-r2, 232400, 233455), 0 unresolved; check_evidence RESULT: PASS"
+  }
+ },
+ "carried": {
+  "artifact-prose-unread": "A42 reads one sentence pattern; an artifact's other prose -- the lane count, the deviation note, the honest-boundary clauses -- stays unread.",
+  "bundle-dashboard-cases": "A41 reads each frozen row's decision and gate index, not its per-case cells at one significant digit, its CV cell or its reason string -- those stay unread.",
+  "ci-derivation-unrerun": "A36 binds the note to the record's ci95 and checks the measurement lies inside it; the bootstrap behind 1.903/2.107 is not re-run.",
+  "cv-max-unread": "A40 reads the README's accuracy line but not the CV_max beside it: version_snapshot derives that as the max over the gate record's per-case CVs, an aggregation the ledger row does not restate.",
+  "landed-commit-pending": "approved.landed.commit stays 'PENDING' -- nothing checks it against the construction commit.",
+  "rowclaim-immutable": "A42 cannot repair the four rows it reports: ledger rows are immutable, so its only leverage is that it runs before a cycle commits its own artifacts.",
+  "snapshot-vs-archive": "A39 binds a frozen snapshot to the rows the ledger holds now; a bundle and the ledger corrupted identically in the same commit still passes.",
+  "unbounded-approval-rows": "339 rows cite a proposal whose decision file does not exist; A17 counts them as unbound coverage rather than blaming the row.",
+  "unchecked-contract-dtype": "contract.dtype is still a writer constant: no row, config or provenance field records a dtype anywhere in the archive."
+ },
+ "tl_signoff": "agent1 (TL)"
+}

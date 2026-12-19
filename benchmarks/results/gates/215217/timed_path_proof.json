@@ -1,0 +1,37 @@
+{
+ "schema_version": 1,
+ "run_id": "215217",
+ "base_sha": "f260490de1b7fe94ffd34df5c931b3f09a1d5da6",
+ "head": "f260490de1b7fe94ffd34df5c931b3f09a1d5da6",
+ "head_equals_base": true,
+ "numstat_base_to_head": {
+  "files": 0,
+  "added": 0,
+  "deleted": 0,
+  "rows": {}
+ },
+ "timed_tuples": [
+  "mini_vllm/",
+  "benchmarks/bench_gate.py",
+  "scripts/run_gate.py"
+ ],
+ "intersection": [],
+ "timed_path_intersection": [],
+ "timed_path_untouched": true,
+ "measured": false,
+ "perf_index": 1.0,
+ "method": "This round landed nothing: the approved variable was withdrawn at verification, the four edited files were reverted with `git checkout --` (plus `rm` of the new test file), and `git status --porcelain=v1` immediately before the suite shows exactly one line -- the untracked gate directory `benchmarks/results/gates/215217/` -- with no tracked path modified. `git write-tree` on the restored worktree is 754e6475fb07ce9ae68181897e127b90e78be519, base is f260490d..., and the numstat base..head is therefore empty. Compared path by path against the three TIMED members: `mini_vllm/` (directory prefix), `benchmarks/bench_gate.py` (exact), `scripts/run_gate.py` (exact). The withdrawn change itself touched only `scripts/record_ledger.py` and three files under `tests/` -- `scripts/` as a directory is not a TIMED member, and `tests/` is not in the tuple at all -- so even the change that was withdrawn could not have reached the timing path.",
+ "withdrawn_change": {
+  "files": 4,
+  "paths": [
+   "scripts/record_ledger.py",
+   "tests/test_gate_registry.py",
+   "tests/test_ledger_g4_structural.py",
+   "tests/test_ledger_g4_rounds_inconsistent.py"
+  ],
+  "landed": false,
+  "archive": "/data/home/lucasbai/dsh_output/215217/withdrawn/h-215217-built-but-withdrawn.diff",
+  "why_not_timed_anyway": "all four paths are outside the TIMED tuple (scripts/record_ledger.py is not scripts/run_gate.py; tests/ is not a member), so this round would have been no_gate even had it landed -- the withdrawal is on the merits, not on the timing inventory"
+ },
+ "note": "An empty intersection does not mean nothing was measured: the 12 golden accuracy cases were really run (accuracy.json, exact 12/12, 22:09:49+0800) and the full pytest suite ran on this exact tree (pytest.json, 22:11+0800), plus the withdrawn lane's red-first 4-failed/10-passed then 14-passed ledger nodes. What is empty is the *timing* intersection, so `perf_index` 1.0 here is the machine sentinel of a no_gate row, not a reading."
+}

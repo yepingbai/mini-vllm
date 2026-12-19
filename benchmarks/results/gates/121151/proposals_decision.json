@@ -1,0 +1,10 @@
+{
+  "approved": {
+    "cycle": "121151",
+    "id": "sampling-params-schema-ledger",
+    "note": "文档记录：SamplingParams 校验矩阵——bool 在 float/int 字段间的双重标准、numpy 两套整数口径、空白 stop 计入名额、stop_token_ids 无词表范围检查"
+  },
+  "filed": 8,
+  "record": "no_gate",
+  "refuted": 7
+}

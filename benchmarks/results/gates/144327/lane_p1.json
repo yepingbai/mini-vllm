@@ -1,0 +1,86 @@
+{
+  "id": "144327-c1",
+  "lane": 1,
+  "verdict": "NO-PROPOSAL",
+  "hypothesis": "The prefill third of perf_index still hides an avoidable component worth the single-case bar: that the ~24% of the gate prefill step which is NOT the four per-layer GEMMs (RMSNorm pow/mean/rsqrt/mul, RoPE chunk+mul+cat, SwiGLU, the paged KV store, and the SDPA call) could be collapsed far enough to give r_pre >= 1.0927 on its own. Measured false: that whole bundle is 222 ms of a 919.9 ms step, and the largest single member of it (SDPA, 106 ms) has a delete-100%-of-it ceiling of index 1.0434 and a realizable patch measured elsewhere at 57 ms (index 1.0215). The dominant component, the body GEMM (670 ms, 72.8%), is not avoidable at all: 451.0 GFLOP at 670.7 GFLOP/s is 87-101% of this host's 8-core AVX2 fp32 ceiling, and a paired in-situ-vs-bare-F.linear test says the engine adds nothing around it.",
+  "single_variable": "None. No single fp32-preserving variable survives: the GEMM is at the hardware roof (in-situ/bare ratio 1.031, i.e. zero reclaimable wrapper), and each non-GEMM family is a mandatory operator whose measured single-variable attack is <= 1.0215 index or outright negative at T=512 (docs/CLOSED_DOORS.md:21,23,25).",
+  "files": [
+    "/data/home/lucasbai/code/mini-vllm/benchmarks/bench_gate.py",
+    "/data/home/lucasbai/code/mini-vllm/scripts/run_gate.py",
+    "/data/home/lucasbai/code/mini-vllm/mini_vllm/models/qwen3.py",
+    "/data/home/lucasbai/code/mini-vllm/mini_vllm/layers/linear.py",
+    "/data/home/lucasbai/code/mini-vllm/mini_vllm/layers/attention.py",
+    "/data/home/lucasbai/code/mini-vllm/mini_vllm/layers/layernorm.py",
+    "/data/home/lucasbai/code/mini-vllm/mini_vllm/layers/rotary_embedding.py",
+    "/data/home/lucasbai/code/mini-vllm/mini_vllm/layers/embed_head.py",
+    "/data/home/lucasbai/code/mini-vllm/docs/CLOSED_DOORS.md",
+    "/data/home/lucasbai/dsh_output/l1-144327/probe_prefill.py",
+    "/data/home/lucasbai/dsh_output/l1-144327/probe_families.py",
+    "/data/home/lucasbai/dsh_output/l1-144327/probe3.py",
+    "/data/home/lucasbai/dsh_output/l1-144327/wall8.json",
+    "/data/home/lucasbai/dsh_output/l1-144327/fam8.json",
+    "/data/home/lucasbai/dsh_output/l1-144327/fam4.json"
+  ],
+  "expected_effect": "0.0000. No patch is proposed, so r_pre stays 1.000 and perf_index is unchanged. The deliverable is the corrected bar and a fresh, reconciled per-family census of the real gate prefill case.",
+  "risk": "None: the repo was read-only for this lane. Every probe script, JSON and scratch file was written under /data/home/lucasbai/dsh_output/l1-144327/ and the checkout is clean on bench-dev-improved-144327-agent1 (no symlink farm was needed because attribution used runtime monkeypatched timers, never a rewritten source file).",
+  "test_plan": "Reproduce with (a) `python /data/home/lucasbai/dsh_output/l1-144327/probe_prefill.py --mode wall --reps 5` -> gate prefill_512 wall ms; (b) `python .../probe_families.py --reps 8` -> per-family in-situ min-of-N plus a reconciliation against the un-instrumented wall; (c) `python .../probe3.py --reps 9` -> interleaved in-situ-body-GEMM vs bare-F.linear-floor paired ratio, the load-robust form of the roofline test. All three build the engine exactly as bench_gate.build_engine() with enable_prefix_caching=False (the run_gate.py:475 gate config) at 8 threads and call bench_gate.warm()'s three cases first.",
+  "ceiling_estimate": "Bar: single-case r_pre >= 1.0927 means prefill_512 TTFT <= 919.9/1.0927 = 841.8 ms, i.e. save >= 78.1 ms of 919.9 ms. Component-by-component arithmetic, all against the measured gate-config step: (1) body GEMM 670 ms (451.0 GFLOP) at 670.7 GFLOP/s. Saving 78 ms needs 592 ms = 762 GFLOP/s = 1.136x MKL, and the paired interleaved control already shows in-situ/bare-F.linear = 1.031, so the wrapper contributes ~0. GEMM ceiling 1.000. (2) SDPA 106 ms: deleting 100% of it (physically impossible) gives 919.9/813.9 = 1.1302 -> index 1.0416; the best realizable attack on record (hand-written causal, docs/CLOSED_DOORS.md:21) saves 57 ms -> r_pre 1.0660 -> index 1.0215 < 1.03. (3) RMSNorm 52.5 + RoPE 26.7 + SwiGLU 13.9 = 93.1 ms: deleting all three (mandatory ops) gives 919.9/826.8 = 1.1126 -> index 1.0362, which is exactly the archived census ceiling (1.0314/1.0445 family, docs/CLOSED_DOORS.md:21); the realizable single variable is F.rms_norm at -0.5 ms per 113 calls (door #15) and the RoPE cat removal measured +0.4 ms, i.e. negative. Master-move double check: delete EVERY non-GEMM millisecond (222 ms) -> 697.9 ms -> r_pre 1.3181 -> index 1.0965, but that deletes layernorm, rope, silu, attention and the KV write, so it is an upper bound on a transformer with no transformer in it, not a patch. CONCLUSION: 78.1 ms is 34.9% of the entire non-GEMM budget and 11.6% of the GEMM; nothing fp32-preserving reaches it.",
+  "measurements": [
+    {
+      "what": "gate prefill_512 case wall time, HEAD, 5 reps",
+      "value": "median 919.9 ms (reps 913.9, 919.9, 912.7, 946.7, 931.4); out token stream [[2022]]",
+      "config": "GATE: --no-prefix-cache, prefix caching OFF, 8 threads, Qwen3-0.6B fp32, max_tokens=1; loadavg 2.02 at start, host quiet"
+    },
+    {
+      "what": "per-family in-situ attribution, min over 8 reps, reconciled against the un-instrumented wall of the same loop",
+      "value": "body GEMM 672.4 ms (72.1%) / SDPA 106.1 (11.4%) / RMSNorm 52.5 (5.6%, 113 calls) / RoPE 26.7 (2.9%, 28 calls) / KV store 22.5 (2.4%, 28 calls) / SwiGLU 13.9 (1.5%) / LM head 7.7-15.3 (1.6%) / embedding 0.85 (0.1%) / sampler 0.54 (0.06%) / host-glue remainder 21.7 ms (2.3%); family sum 910.8 ms vs wall 932.5 ms",
+      "config": "GATE: --no-prefix-cache, 8 threads, warm() first; loadavg 37.9-42.7. Absolute ms chosen as the min over 8 reps (load only adds time); this run's min wall 932.5 ms is within 1.4% of the quiet-host 919.9 ms, so the shares are usable"
+    },
+    {
+      "what": "torch.profiler op-inventory cross-check (CPU-only, with_stack=False, record_shapes=False)",
+      "value": "aten::mm 112 calls (4 GEMMs x 28 layers); aten::_scaled_dot_product_flash_attention_for_cpu 28; 113 norm reductions (pow 113, mean->sum 113, add 225 = 113 norm + 112 rope); aten::cat 56 (RoPE q and k per layer); aten::index_copy_ 56 (KV store k,v per layer); aten::mul 478 = 226 norm + 224 rope + 28 silu; aten::embedding 1; aten::bmm 1",
+      "config": "GATE: --no-prefix-cache, 8 threads. Only the op COUNTS are quoted: under loadavg 39-62 the wall inflated 7-27x and the shares moved 2x between runs (aten::mul 15.3% -> 31.8%), so profiler shares were discarded in favour of the in-situ timers above"
+    },
+    {
+      "what": "body GEMM achieved rate and the host fp32 roof",
+      "value": "451.0 GFLOP (28 layers x [2*512*1024*4096 + 2*512*2048*1024 + 2*512*1024*6144 + 2*512*3072*1024]) in 672.4 ms = 670.7 GFLOP/s. Roof = 8 cores x 32 fp32 flops/cycle (AVX2, 2xFMA x 8 lanes x 2) x 2.595 GHz (cpuinfo) = 664 GFLOP/s, x 3.0 GHz all-core boost = 768. Achieved = 87-101% of the ceiling",
+      "config": "same gate run; /proc/cpuinfo MHz 2595.124, AMD EPYC 7K62 (Zen2, AVX2 only, no AVX-512), 8 threads"
+    },
+    {
+      "what": "paired in-situ GEMM vs bare-F.linear floor, arms interleaved 9 rounds so load drift hits both",
+      "value": "in-situ body GEMM / bare F.linear over the model's real weights at M=512 = 1.0307 (1883.8 ms vs 1827.6 ms in the same loaded window); bare floor 247 GFLOP/s and in-situ 239 GFLOP/s in that window",
+      "config": "GATE: --no-prefix-cache, 8 threads, loadavg 22.9-34.2, heavily contaminated absolute ms; the RATIO is the load-robust quantity and it says the engine adds ~3% around the GEMMs, i.e. nothing to reclaim"
+    },
+    {
+      "what": "cross-check of the fresh census against the archived one",
+      "value": "archived gates/121236 census on an 876.6 ms anchor: GEMM 669.9 ms (76.47%), SDPA 98.9, non-GEMM elementwise 77.7, KV 29.6, host 0.85. This lane's fresh run: GEMM 672.4 ms. Agreement on the dominant term to 0.4%",
+      "config": "archived artifact benchmarks/results/gates/121236/no_gate.json, quoted under 'why_no_timed_variable.sched'; my run is the gate config above"
+    },
+    {
+      "what": "what the bar actually is (correcting the round brief)",
+      "value": "prefill_512 is max_tokens=1 (benchmarks/bench_gate.py:239-241) and r_pre is a TTFT ratio (scripts/run_gate.py:451-454), so the case IS the single 512-token prefill step. Six most recent real gates put r_pre at 0.9715-1.0233, so the frozen baseline prefill is ~876-920 ms and the bar is 78.1 ms, NOT 227 ms of 2613.5 ms. 2613.5 ms is the decode_b8 case's TTFT (8 x 128-token batched prefill), a different case that does not enter r_pre; at HEAD the decode_b8 TTFT in gates/033005/raw.json is 2108-2479 ms",
+      "config": "gates/033005/raw.json (prefill_512 ttft_p50 1117.7-1171.3 ms baseline, 891.7-935.9 ms candidate), last six comparison.json prefill_512 ratios"
+    }
+  ],
+  "evidence": [
+    "benchmarks/bench_gate.py:239-241 — the prefill_512 case is prompt 512, max_tokens=1, so the timed region is exactly one 512-token prefill step",
+    "scripts/run_gate.py:451-454 — case_ratio() uses ttft_p50_ms for prefill_512 (ratio_ttft_base_over_candidate), not out_tok_s",
+    "scripts/run_gate.py:475 — the gate always passes --no-prefix-cache; every number above was taken with prefix caching OFF",
+    "benchmarks/bench_gate.py:220-232 — build_engine() params reproduced exactly (max_model_len 2048, max_num_seqs 16, max_num_batched_tokens 2048, block_size 32, 256 blocks, enforce_eager, dtype float32)",
+    "benchmarks/bench_gate.py:250-258 — warm() runs all three cases with max_tokens=8 before measuring; my probes do the same",
+    "mini_vllm/layers/linear.py:96-99 — `if x.dim() == 2 and 0 < x.size(0) <= _BMM_PANELS` (8): prefill's M=512 skips the decode panel bmm and takes plain F.linear, so the 112 GEMMs are stock sgemm",
+    "mini_vllm/layers/attention.py:241-242 — at first_pos==0 and seqlen_q==seqlen_k the prefill passes mask=None, is_causal=True: no 512x512 mask is materialised",
+    "mini_vllm/layers/attention.py:263-268 — _sdpa forwards to F.scaled_dot_product_attention, which the profiler shows landing on aten::_scaled_dot_product_flash_attention_for_cpu (28 calls)",
+    "mini_vllm/layers/layernorm.py:22-24 — _norm is x.pow(2).mean(-1,keepdim=True) then x*rsqrt(v+eps): 5-6 separate ATen kernels per call, 113 calls per prefill step",
+    "mini_vllm/layers/rotary_embedding.py:15-24 — apply_rotary_emb does 2 chunks, 4 muls, 2 add/sub and a cat per q/k, i.e. the 56 aten::cat per step",
+    "mini_vllm/layers/embed_head.py:64-72 — the prefill head slices to cu_seqlens_q[1:]-1, so the LM head runs at rows=1 and reads the full 622 MB tied table (~8-15 ms), already the smallest term",
+    "mini_vllm/models/qwen3.py:122-133 — per-layer order qkv_proj -> q/k norm -> rope -> attn -> o_proj -> post norm -> gate_up -> silu -> down; this is the shape the timers wrap",
+    "docs/CLOSED_DOORS.md:21 — door #12: the prefill non-GEMM census (elementwise 77.7 ms, +KV 107.3 ms) is already recorded, and both delete-100% ceilings (1.0314, 1.0445) are declared physically impossible, with every realizable single variable <= 1.017",
+    "docs/CLOSED_DOORS.md:23 — door #14: merging q/k RMSNorm+RoPE into one call measured T=512 at 17.25 -> 19.10 ms/layer (TTFT 379 -> 431 ms), i.e. NEGATIVE on exactly the shape this lane owns",
+    "docs/CLOSED_DOORS.md:25 — door #15: F.rms_norm measured 4.84 -> 4.33 ms per 113 calls and removing the RoPE cat measured +0.4 ms (2.50 -> 2.89), both inside the 0.65 ms round noise",
+    "benchmarks/results/gates/121236/no_gate.json — archived prefill census on an 876.6 ms anchor: GEMM 669.9 ms (76.47%), SDPA 98.9, non-GEMM elementwise 77.7, KV 29.6, host 0.85; my fresh GEMM 672.4 ms agrees to 0.4%"
+  ],
+  "patch_sketch": "None, deliberately. The only sketches that would reach 78.1 ms are all rule-violating or arithmetically impossible: (a) cut GEMM FLOPs -> requires lower precision (banned by docs/RELEASE_STANDARD.md G2) or a shorter/skipped prompt (banned by the token-identical contract); (b) make the GEMM 13.6% faster than MKL at M=512 while already at 87-101% of the AVX2 fp32 ceiling; (c) delete mandatory operators (layernorm/rope/silu/attention/KV write). A future lane that wants this door must first produce a paired measurement beating the 670.7 GFLOP/s in-situ GEMM with fp32 and bit-identical tokens, which is the same wall CLOSED_DOORS.md:12/#3 and #16 already hit from the decode side.",
+  "red_first": "The probe that demonstrates the closed door (run it; it passes today, meaning the door is shut): `python /data/home/lucasbai/dsh_output/l1-144327/probe3.py --reps 9`. It prints the paired in-situ-body-GEMM / bare-F.linear-floor ratio (measured 1.0307; a patch that removed engine-side GEMM overhead would have to drive this below 1.0) and the achieved rate (670.7 GFLOP/s against a 664-768 GFLOP/s AVX2 fp32 roof). A PROPOSED lane would need a variant of this probe showing the gate prefill_512 wall below 841.8 ms with the four GEMM shapes still doing 451.0 GFLOP in fp32 and the token stream still [[2022]]; today's wall is 919.9 ms and the same probe reports the GEMM alone at 672.4 ms, so no such variant can exist without touching precision or skipping tokens.",
+  "transcribed": false
+}

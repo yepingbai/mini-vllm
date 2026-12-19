@@ -1,0 +1,88 @@
+{
+ "schema_version": 1,
+ "cycle": "051002-r2",
+ "run_id": "051002-r2",
+ "agent": "agent1",
+ "branch": "bench-dev-improved-051002-r2-agent1",
+ "base_sha": "e0adee44793c1b1183110b8dd94401cb9076a6ba",
+ "lane_count": 8,
+ "filed": [
+  "051002-y1",
+  "051002-y2",
+  "051002-y3",
+  "051002-y4",
+  "051002-y5",
+  "051002-y6",
+  "051002-y7",
+  "051002-y8"
+ ],
+ "approval": "APPROVED:051002-y2",
+ "approved": {
+  "id": "051002-y2",
+  "approval": "APPROVED:051002-y2",
+  "what": "045120-p7 split plan_kv_mirror into a reserve pass and a rebuild pass and declared the second pass infallible because the first pass copied _rebuild_mirror_row's only refusal -- an empty block table. But _rebuild_mirror_row does not merely refuse: it delegates to _gather_cached, which RAISES on an all-negative block prefix, raises IndexError on an id past k_cache.size(0), and raises a size mismatch from the assignment when the table is shorter than the prefix. A raise in the rebuild pass is the 045120 corruption through a different door: rows rebuilt before it are physically overwritten, the bookkeeping rolls back, and the committed owner then sees filled[row] == start and skips the rebuild it needs, so SDPA reads a stranger's KV. The shipped code also discarded _rebuild_mirror_row's bool at the call site. The fix adds _can_rebuild_mirror_row, a pure predicate that mirrors the gather's consumption exactly (same prefix slice, same >=0 filter, plus the id bound and the block-count-vs-prefix check), so the reserve pass refuses every case that could raise; the rebuild pass now honours the bool and, if it ever fires, unbinds the rows this pass already wrote instead of leaving a stale filled[row] == start. Being byte-equivalent to the gather also rules out over-refusal, so the accepted set on legal tables is unchanged and no extra paged-gather fallback appears.",
+  "reachability": "Three real-tensor cases appended to tests/test_kv_mirror_plan_atomic.py (BS=8, NB=8, LAYERS=2, TROWS=2, TSTRIDE=32): a new sequence whose first block is -1, one whose ids are 99/98 (past the 8-block cache), and one whose table holds a single block for a 16-token prefix. On the pre-patch tree the file reads 3 failed, 5 passed in 0.27s, each test dying inside plan_kv_mirror with the gather's RuntimeError/IndexError and row 0 already overwritten (the assertion that would have caught it prints row0[0,0,0,0,0]); after the patch 8 passed in 0.15s and the five kv-mirror suites 24 passed in 0.73s. Lane y2 additionally verified that today's BlockManager cannot produce these shapes, so this is contract/atomicity hardening against geometry mismatches, foreign Sequence objects and future gather refusal modes -- not an observed production fault, which is why the perf claim is exactly 1.000.",
+  "why": "TL priced all eight lanes. y1 scheduling: the four remaining per-step callables total 0.09 ms of a 99.69 ms b8 step and the whole host tail measures 1.0081, lane ceiling 1.00557 -- closed. y3 linear: prefill has no padding waste (the only rows==1 pad branch is skipped for prefill), _panel_plan is row-blind by design, and the LM head already narrows M to num_prefill_seqs, so the prefill-only bar of 1.0927 (74.4 ms of 876.6 ms) is two orders of magnitude away -- closed. y4 memory REOPENED its direction with numbers: after prefill leaves filled[row] == 128, the first decode step asks start = len(seq) - 1 = 127, so the guard fires one entirely redundant rebuild of [0,127) per sequence -- 8 x 29.1 MB = 233 MB, microbench 65 ms per decode_b8 generate, 4.1 ms/step amortised -- queued as next round's first candidate with the one-line filled[row] < end fix and a gate run. y5 sampling found no duplicate of last round's defect (the seeded path's argmax is overwritten by the greedy token) and priced last round's guard at 10 us/step plus a data-dependent branch that would break fullgraph compile -- queued as a static-guard cleanup. y6 evidence: a numeric b8_basis arm would open 279 historical ERRORs today (271 rows citing 025001 whose metrics are null, 8 citing 170725 off by 2.84%), so it needs an ENFORCE_FROM gate before it can land -- queued. y7 correctness found the bound: Sequence.__getstate__ omits seq_id and __setstate__ never restores it, and rank>0 receives sequences by pickle from shm, so TP>1 + enforce_eager + mirror would crash on the first step -- queued with the duplicate-id bail. y8 docs re-measured the suite at 5250 tests / 509 files on this base (5253 after this round's three cases) against README's 5219/502 -- queued. y2 is approved because it closes a raise path inside the write pass of a correctness fix this project shipped two rounds ago, its predicate is provably neither over- nor under-refusing, and its repro is deterministic and model-free.",
+  "landed": {
+   "files": [
+    "mini_vllm/engine/model_runner.py",
+    "tests/test_kv_mirror_plan_atomic.py"
+   ]
+  }
+ },
+ "rejected": [
+  {
+   "id": "051002-y1",
+   "verdict": "closed",
+   "ceiling_estimate": "{'best_case_perf_index': 1.0081, 'best_case_single_case_index': 1.004306, 'whole_lane_ceiling_index': 1.00557, 'basis': \"CLOSED_DOORS #11 (docs/CLOSED_DOORS.md:20) measures the ENTIRE host tail - deleting prepare_decode + prepare_sample + sampler + tolist + schedule together, i.e. strictly more than this whole lane - at 0.504 ms/step, worth only 1.0081*, and benchmarks/results/gates/133419 actually measured that deletion end-to-end: b1_host_tail_case_ratio 1.008059, gate index 1.004306 (the instrumented-shell 1.0040 figure). benchmarks/ledger/103024.json independently gives the sched lane 1.0…",
+   "why": "None. Summing the four callables at their measured/generous bounds gives <= 0.082 ms/step (the entire prepare_decode), <= 0.09 ms/step even after adding plan_kv_mirror and set_context as separate line items, i.e. <= 0.09% of the b8 step (99.69 ms) and <= 0.14% of the b1 step (63.45 ms). A single-variable deletion of any one of them is expected to land at perf_index 1.000 +/- the A/A null band (sd 0.900 pp, so any reading below ~1.02 is indistinguishable from noise), and to be CV-rejected for lack of separation, not accepted."
+  },
+  {
+   "id": "051002-y3",
+   "verdict": "closed：prefill（rows 大）路径上不存在「只改 b8 之外 case、且逐 token bit-exact」的 matmul 侧可立项改动。三条点名路径全部闭合在代码层，不是「数字差一点」：(1) _panel_plan …",
+   "ceiling_estimate": "prefill-only matmul 侧改动 ceiling ≈ 1.000（比值）；即使把「matmul 时间全额归零」这种物理不可实现的假设拿来当上界，也只能落在 1.09 这条线上而需要 1.0927，且 panel/M-split 连 FLOP 都不减。逐项上界：(a) P 随 rows 走 —— 上界 0，因为 rows>8 时根本不进 panel 分支（linear.py:99），改 P 的语义等价于「让 rows>8 也用 bmm」，而 M=512 prefill 的 sgemm 已在高 M 有效区（b8 M=8 已达平台 93-104%，M 增大只会更接近平台），无 8.5% 可捡；(b) qkv/gate_up padding 浪费 —— 上界精确为 0 行 0 FLOP（prefill 无 pad 代码路径）；(c) head —— 非 last token 的 logits 早已不计算（embed_head.py:66-70），残留为 0；B>8 时 head 的 622 MB 权重读是带宽项（_LARGE_WEIGHT_ELEMS 路径，linear.py:41-46）而非 matmul 效率项，改 panel 数只改带宽、不改 FLOP，属已闭合的 body bmm 同族结论。",
+   "why": "0（无实现）。定量推理：现行 prefill 锚点 876.6 ms（CLOSED_DOORS.md:227-234 归一锚点）。门禁判据要求 b1·b8·prefill >= 1.03^3 = 1.0927（CLOSED_DOORS.md:23 的同一算术），因此一条**只动 prefill** 的杠杆必须单独给出 prefill 比值 >= 1.0927，即至少省下 876.6*(1-1/1.0927) = 74.4 ms 的 prefill 时间。而 prefill 里全部 non-GEMM elementwise 也只有 77.7 ms，且那是 ~15 个必做算子（CLOSED_DOORS.md:21）。本 lane 的候选全是 FLOP-neutral：面板切分、M 分块、改 P 一个 FLOP 都不省，padding 浪费经上面核对应为 0 ms，head 的「少算非 last token」已在树里。故 prefill-only matmul 改动的可省时间是 0 ms 量级，距 74.4 ms 差两个数量级。"
+  },
+  {
+   "id": "051002-y4",
+   "verdict": "OPEN (not closed, not zero): under the gate shapes the rebuild is 0 for decode_b1 and prefill_512 but 8 calls / 233.0 M…",
+   "ceiling_estimate": "perf_index <= ~1.03 if the gate score weights decode_tok_s (decode_b8 primary metric moves -20.8%), and ~1.006 if it only sees end-to-end out_tok_s (-2.5%). Case-level ceilings: decode_b8 only. Zero for decode_b1 and prefill_512 (both hit the `not is_prefill and len(seqs) < 2` early return before any rebuild). Upper bound is bounded by the 65 ms measured burst; there is no path where this exceeds one rebuild per sequence per generate call at these shapes.",
+   "why": "Removes 8 redundant gathers+row copies per decode_b8 generate call. Bytes: start=127 tokens, KV geometry 229,376 B/token (2*28 layers*8 kv_heads*128 head_dim*4 B fp32) -> 127*229,376 = 29,130,752 B = 27.78 MiB per call; 8 seqs -> 233,046,016 B = 222.2 MiB = 233.0 MB per generate call. Measured (this session, torch CPU 8 threads, shapes of _gather_cached + strided row write, 5 reps): 65.0 ms per generate call at 3.6 GB/s effective, i.e. the whole burst lands inside decode step 1 (amortized 4.1 ms/step over the 16 decode steps). decode_tok_s 80.0 -> 16/(15*12.5+65) ~= 63.4 (-20.8%) ; full-run w…"
+  },
+  {
+   "id": "051002-y5",
+   "verdict": "seeded 路径无缺陷（同一缺陷不成立，argmax 在 sampler.py:137 被 sampler.py:288 覆盖，仅浪费一次归约）；_first_admissible_token 的实际临时是约 22 MB 而非 1.2 …",
+   "ceiling_estimate": "天花板很低且是“防御性”的：门禁形状下 broken.any() 恒为 False（8×151936 全有限，探针确认），所以任何性能收益 ≤10 µs/step（<0.1%），bench 数字基本不动；唯一硬收益是 torch.compile(fullgraph=True) 从 UserError 图断裂恢复为可编译（这是 GPU 默认路径的可用性，不是 CPU bench 的分数）。因此本提案不应被当作提速项，只能当作 compile/正确性护栏，预期 tokens 完全不变、吞吐变化在噪声内。",
+   "why": "输出 token 逐位不变（探针：seeded 贪心带 ban(7) 得 5，无 ban 得 7；全 -inf 行 ban(3) 得 0，无 ban 得 3 —— 修复在 seeded 路径已生效）。收益只在“可编译性 + 每步固定开销”：_first_admissible 的 int64 临时从 ~22 MB 降到 ~2.4 MB（bool+uint8），门禁的 host 读取从每步 1 次降到 0 次；CPU 8 线程实测 max+isneginf+any+bool = 0.190 ms/step vs 纯 max 0.180 ms/step（≈10 µs/step，约为 8 线程 CPU 单步 decode 的 <0.1%），CUDA 上则是每步一次 D2H 同步并在 CUDA-graph capture 中直接非法。"
+  },
+  {
+   "id": "051002-y6",
+   "verdict": "选方案 1，但必须按上面的形式改一处再施工：原提案的无门槛数值臂今天会新增 279 ERROR（271 条引用 metrics=null 的 025001 + 8 条引用 170725 但差 2.84%），直接违反硬约束；最小可施工臂 =…",
+   "ceiling_estimate": "上限有限且必须诚实标注：(a) 它只能判定『引用可解析且数值相符』，判不了『该行是否真的测过这个数』——045120 的 78.76 与 033005 的候选值一致，若有人把来源改写为正确的 033005 就能通过，因此它是反静默矛盾、不是溯源证书（与 A12/A13 的 COHERENCE 定位同构）；(b) 门槛前 279 条历史矛盾永久留在档内，只有 errata 一条文字线索，除非另开一轮专修（改写 271 个 no_gate 属改证据，不建议）；(c) 只能覆盖 b8_basis 这一种散文引用，其他 'cycle NNNNNN' 散文（perf 说明、note 字段）仍无人读；(d) 1% 容差是为兼容 A113 docstring 记录的『引用的是某侧样本中位数而非 primary』书写惯例，代价是 0.1%~1% 的系统性漂移可穿过。",
+   "why": "今天全库 0 新增 ERROR（也不新增 WARN）。离线复算（脚本：遍历 benchmarks/results/gates/*/no_gate.json 1186 个，用 re.search(r'cycle\\s+(\\d{6})') 取引用，只保留命中 289 个；对每个引用打开 benchmarks/ledger/<id>.json，读 metrics.decode_b8.candidate.primary_tok_s 与自身 b8_tok_s 比较）：引用分布 Counter({'025001': 271, '132037': 10, '170725': 8})；025001 全部 metrics=null（271 条），132037 全部 metrics 可读但值 80.26884930351034 vs 记录 80.36798849153291（+0.124%，超 1e-12 但在 1% 内），170725 值 80.79972328143035 vs 记录 78.56844743754657（+2.84%，超 1%）。即无门槛版会新增 271(ERROR null) + 8(ERROR 超差) = 279 ERROR，另有 10 条仅在容差 <0.12% 时才红；把 279 条全部压到 '051003' 之前，今天的 ERROR 增量精确为 0。效用：从下一轮起，任何 …"
+  },
+  {
+   "id": "051002-y7",
+   "verdict": "三个点的裁定：(1) 真但无害 —— start==0 早退导致 filled 缩小确实存在，读被 end/本序列长度界住，缩小安全；只需补一条“preemption→start=0→再 decode”用例，不建议为此改代码。(3) 真且…",
+   "ceiling_estimate": "小的确定性修复：__getstate__ 加一个字段 + __setstate__ 三个长度分支（6/8/9），约 10 行；单测 <1s。收益是把 mirror 从“TP>1 + eager 不可用”提升为可用（该配置今天的失败是硬 AttributeError，不是性能）；memory ceiling 不变（mirror 预算与 rows 逻辑未动）。不指望吞吐提升，属于可达性/正确性修复，不是性能 lane 的 ceiling 变量。",
+   "why": "修复后：pickle 往返的 Sequence 保留 seq_id；init 时 counter 单调，所以正常单进程内仍无重复，但 rank>0 的 plan_kv_mirror 不再 AttributeError，TP>1 + enforce_eager（mirror 开启）从 100% 首步崩溃变为可运行；同时为“同 id 塌陷”提供前置条件，后续再单独加一条 O(batch) bail：`current = {seq.seq_id: seq for seq in seqs}; if len(current) != len(seqs): return`（放在任何 shadow/写之前，语义是退回 paged gather，绝不 half-plan）。"
+  },
+  {
+   "id": "051002-y8",
+   "verdict": "PROCEED (recommend as a no_gate prose-truth repair, not a performance round). The finding is measured, not asserted: at…",
+   "ceiling_estimate": "tok/s ceiling = 0, by construction (this is a prose-truth repair; the same class as ledger rounds 160535 (:252 4489 -> 5219) and 173004-r2 (:284 `共 504 个` -> `502 个 test_*.py`、5,219 个用例), both recorded kind=no_gate / decision=rejected with perf_index 1.0). Honest ceiling of the repair itself: the number is only a copy of what the suite collects at this same tree, so it is exact only until the next test is added or removed -- it has already drifted twice (5219 -> 5250 = +31, 502 -> 509 = +7 in the last two rounds), and A119 will flag the :252 half on the very run after the next collection chan…",
+   "why": "Zero performance effect by construction: docstring/summary prose only, no engine, no benchmark, no gate parameter touched; `timed_path_untouched` = true and `perf_index` is the no_gate sentinel 1.0, not a reading. Measured effect on the audit surface: A119's `tcount_counts` goes from [1, 0, 1] (one claim read, zero matching, one stale) to [1, 1, 0] (one claim read, one matching, none stale) -- i.e. the live A119 WARN disappears and a `--since 051002` run loses exactly that one docs WARN. Truth effect: the page's error goes from 31 tests / 7 files wrong to 0 / 0 at this tree."
+  }
+ ],
+ "gate_burned": false,
+ "gate_burned_reason": "No throughput lane reaches the bar this round either: y1's absolute ceiling is 1.00557, y3's is 1.000, y5 prices its own item at <=10 us/step, and y4's newly reopened 233 MB redundancy is a NEXT-round candidate whose one-line fix would itself need a gate to claim anything -- it was not the approved variable, and shipping it here would be two variables in one round. The approved change is a pure predicate whose accepted set on legal tables is identical, so no timing improvement is claimed and no gate is burned.",
+ "one_variable": "`mini_vllm/engine/model_runner.py` 的 `plan_kv_mirror`：把第一趟守卫从「只照抄 `_rebuild_mirror_row` 唯一的拒绝条件（空 block_table）」换成新的 `_can_rebuild_mirror_row(seq, start)`——它与 `_gather_cached` 的消费面逐条对应（同一 `[:ceil(start/block_size)]` 切片、同一 `>=0` 过滤、新增 `max(ids) < k_cache.size(0)` 与 `len(ids) * block_size >= start`），使第二趟在任何情况下都不会抛异常；同时在第二趟尊重 `_rebuild_mirror_row` 的返回值（失败时把本趟已写的行从已提交属主上解绑），成功路径的 plan/row_of/filled/last_use/step 与镜像内容逐字节不变。",
+ "timebox": {
+  "lock_acquired": "2026-12-16T21:10:02Z",
+  "deadline": "2026-12-16T21:16:02Z",
+  "construction_commit": "2026-12-16T21:18:41Z",
+  "overrun_s": 159,
+  "outcome": "The T+6min box was overrun by 159 s: the eight lanes needed longer than expected (two of them were still running when the patch landed and were asked to file their JSON immediately), and the red re-measurement against the pre-patch tree had to be repeated after the working tree was stashed. The construction did land and is red-first verified, so the row is recorded rejected (no gate burned) rather than timeout -- the gate decision would not have differed, because no lane's ceiling reached the bar."
+ },
+ "record": "benchmarks/results/gates/051002-r2/proposals_decision.json"
+}

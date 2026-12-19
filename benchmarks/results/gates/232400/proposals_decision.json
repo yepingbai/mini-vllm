@@ -1,0 +1,41 @@
+{
+ "run_id": "232400",
+ "cycle": "232400",
+ "branch": "bench-dev-improved-232400-agent1",
+ "base_sha": "87dcb3c",
+ "lane_count": 1,
+ "filed": [
+  "232400-version-dashboard"
+ ],
+ "filed_note": "One lane, a documented deviation from the eight-lane brief. Performance lanes were not filed -- closed against the corrected decode model in 152040, every ceiling below the ~5% a draw must clear under the 77% CV refusal rate.",
+ "not_filed": [],
+ "rejected": {},
+ "approved": {
+  "id": "232400-version-dashboard",
+  "kind": "release-safety",
+  "single_variable": "whether each bundle's frozen dashboard.html is re-read against the rows it lists, or trusted because version_snapshot.py wrote it at freeze time",
+  "why": "the largest frozen document in a bundle asserted a decision, an index and a summary about 300-odd cycles, and no checker re-read one row of it.",
+  "tl_approval": "approved as the cycle's single construction; additive on the archive (2745/2745), one code, and it closes the file A13_UNOWNED_FILES named.",
+  "landed": {
+   "files": [
+    "scripts/check_evidence.py",
+    "tests/test_check_evidence_version_dashboard.py"
+   ],
+   "commit": "PENDING",
+   "tests_added": 5,
+   "predicate": "per bundle dashboard.html: every <tr id=\"cycle-RUN\"> resolved by run_id; CSS class and data-decision equal the row's decision; the three-digit gate index equals perf_index (em dash where the row measured nothing); the accepted/total KPI equals the counts of the rows printed; the header badge's run, four-digit index and cycle count equal the newest row printed; the three-digit cumulative chain equals the product over accepted rows printed where the page prints one",
+   "archive": "11 bundles, 2745 values compared with the archive rows, 2745 matched, 0 unreadable; check_evidence RESULT: PASS with no new ids"
+  }
+ },
+ "carried": {
+  "bundle-dashboard-cases": "A41 reads each frozen row's decision and gate index, not its per-case cells at one significant digit, its CV cell or its reason string -- those stay unread.",
+  "ci-derivation-unrerun": "A36 binds the note to the record's ci95 and checks the measurement lies inside it; the bootstrap behind 1.903/2.107 is not re-run.",
+  "landed-commit-pending": "approved.landed.commit stays 'PENDING' -- nothing checks it against the construction commit.",
+  "palette-not-rederived": "A37 requires the heat dot and the timeline chip to agree with each other, not with a palette.",
+  "readme-not-second-source": "A40 binds the README to the archive row, so a row and README wrong in the same commit still passes; A13 is what binds the manifest to the row in the first place.",
+  "snapshot-vs-archive": "A39 binds a frozen snapshot to the rows the ledger holds now; a bundle and the ledger corrupted identically in the same commit still passes.",
+  "unbounded-approval-rows": "339 rows cite a proposal whose decision file does not exist; A17 counts them as unbound coverage rather than blaming the row.",
+  "unchecked-contract-dtype": "contract.dtype is still a writer constant: no row, config or provenance field records a dtype anywhere in the archive."
+ },
+ "tl_signoff": "agent1 (TL)"
+}

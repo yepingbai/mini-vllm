@@ -1,0 +1,49 @@
+{
+  "schema_version": 1,
+  "run_id": "045001",
+  "created_at": "2026-12-05T04:53:16+0800",
+  "branch": "bench-dev-improved-045001-agent1",
+  "proposal_id": "045001-load-witness-shape",
+  "agent": "agent1",
+  "tl_approval": "APPROVED:045001-load-witness-shape",
+  "tl_signoff": "agent1 (TL)",
+  "decision": "rejected",
+  "reason": "one variable: the machine-load witnesses a comparison records are now checked. A153 requires comparison.loadavg, and provenance.env_start/env_end when the block carries either, to be three finite non-negative numbers and the env pair to be present together. No threshold, no golden byte and no measurement path changed.",
+  "notes": "A153 advisory release-safety arm: 69 comparisons, 93 witnesses, 0 drifted; 10 new tests, suite 2452 passed, check_evidence 0 ERROR / 355 WARN.",
+  "kind": "no_gate",
+  "config": null,
+  "provenance": null,
+  "rounds": null,
+  "model": {
+    "path": null,
+    "sha256": null
+  },
+  "gate_artifact": "benchmarks/results/gates/045001/no_gate.json",
+  "perf_index": 1.0,
+  "candidate": null,
+  "baseline": null,
+  "metrics": null,
+  "accuracy": {
+    "passed": null,
+    "exact": null,
+    "total": null,
+    "token_agreement": null,
+    "mode": null,
+    "git_commit": null,
+    "model_sha256": null,
+    "golden_sha256": null,
+    "invalid_token_ids": null
+  },
+  "failure_reasons": [],
+  "gates": {
+    "G0_scope": true,
+    "G1_tests": true,
+    "G2_accuracy": false,
+    "G3_performance": false,
+    "G4_reproducibility": null,
+    "G5_review": false,
+    "G6_merge": false
+  },
+  "main_touched": false,
+  "gate_duration_s": null
+}

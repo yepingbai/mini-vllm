@@ -1,0 +1,49 @@
+{
+  "schema_version": 1,
+  "run_id": "174001",
+  "created_at": "2026-12-02T17:45:34+0800",
+  "branch": "bench-dev-improved-174001-agent1",
+  "proposal_id": "s173429",
+  "agent": "agent1",
+  "tl_approval": "APPROVED:s173429",
+  "tl_signoff": "",
+  "decision": "rejected",
+  "reason": "correctness landing off the timed path: a scheduler step that never reached postprocess stranded the sequence in running with a stale num_scheduled_tokens and its blocks deallocated, and the next schedule decoded it from uninitialized KV. perf_index 1.0, no gate burned.",
+  "notes": "no_gate cycle: landed s173429 (requeue unaccounted running sequences at the top of _schedule); suite 1173 -> 1176, 2 red on base.",
+  "kind": "no_gate",
+  "config": null,
+  "provenance": null,
+  "rounds": null,
+  "model": {
+    "path": null,
+    "sha256": null
+  },
+  "gate_artifact": "benchmarks/results/gates/174001/no_gate.json",
+  "perf_index": 1.0,
+  "candidate": null,
+  "baseline": null,
+  "metrics": null,
+  "accuracy": {
+    "passed": null,
+    "exact": null,
+    "total": null,
+    "token_agreement": null,
+    "mode": null,
+    "git_commit": null,
+    "model_sha256": null,
+    "golden_sha256": null,
+    "invalid_token_ids": null
+  },
+  "failure_reasons": [],
+  "gates": {
+    "G0_scope": true,
+    "G1_tests": true,
+    "G2_accuracy": false,
+    "G3_performance": false,
+    "G4_reproducibility": null,
+    "G5_review": false,
+    "G6_merge": false
+  },
+  "main_touched": false,
+  "gate_duration_s": null
+}

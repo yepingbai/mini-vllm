@@ -1,0 +1,20 @@
+{
+ "id": "001801-p4",
+ "role": "memory",
+ "hypothesis": "权重流剩余的内存布局变量不在『拼大读取』（大权重已 fused/panel 化为零拷贝 view，linear.py:34-90；loader.py:230-254 逐 tensor 拷进 anon 参数），而在跨层边界的手递：每层 ~85 MB fp32 slab 进入下一层时才开始 page-walk/预取，层边界首个 panel GEMM 承担冷 TLB+冷行填充延迟，可尝试用 madvise(WILLNEED|SEQUENTIAL) 或显式 prefetch 把这部分藏进上一层 GEMM 的执行窗口。这是 THP/packed residency/对齐三者之外的访问时序维度。",
+ "single_variable": "per-layer 权重 slab 的跨层预取时序（slab i+1 的 WILLNEED/顺序预取在 layer i 的 GEMM 期间发起），不改页大小、不改对齐、不改常驻布局",
+ "files": [
+  "mini_vllm/layers/linear.py:34-90",
+  "mini_vllm/utils/loader.py:230-254",
+  "docs/CLOSED_DOORS.md:12-15",
+  "/sys/devices/system/node/online"
+ ],
+ "expected_effect": "乐观 0.1-0.5 ms/step，方向甚至可能为负（冗余预取抬高 2.3839 GB/step 读流量与 8 线程带宽竞争）。",
+ "ceiling": {
+  "perf_index_max": 1.0168,
+  "below_bar": true,
+  "basis": "需省 8.619 ms。字节不可减：引擎常驻 fp32 2.3839 GB/步全读，<=64 KiB 小张量共 0.131 MB = 0.0087%（全删也只 0.006 ms），qkv/gate_up 已 fused 且 decode 走 view-only 8/4 panel。带宽残余已被量尽：shipped 67.3 vs 同进程纯读墙 67.5 GB/s，残余 0.105 ms（0.17%）；悲观端点 63.045 GB/s 也只 2.4957 ms。页粒度机制被 THP 实测封顶（raw 1.0240 = <=2.44 ms），2.3839 GB/2 MB = 1192 页已落在 L2 TLB 覆盖内。硬件排除 interleave：/sys/devices/system/node/online = 0。把两个互不叠加的上界强行相加 2.4957+2.44 = 4.94 ms ⇒ cbrt(101.569/96.63) = 1.0168，仍远低于 1.0927。"
+ },
+ "risk": "预取线程扰动已按 panel/M 调优的 8 线程池（可能放慢）；MADV_WILLNEED 在 2.3839 GB 上可能同步回填并与 KV/workspace 抢页；ru_minflt 可能从 0.00 变非零。无正确性风险。",
+ "test_plan": "只读 in-situ 同进程逐步交错 A/B：B 臂在 layer i 的 bmm 前后用后台线程对 slab i+1 发 MADV_WILLNEED|SEQUENTIAL；5x30 rep 取 min，记录 step ms、读带宽、ru_minflt/iter。判据 Δ>=8.619 ms 且 CV<2% 才算候选；Δ<1 ms 即按 below_bar 关闭并并入 THP 行，不新开行号。"
+}

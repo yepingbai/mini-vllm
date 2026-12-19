@@ -1,0 +1,18 @@
+{
+ "note": "The edited files are scripts/check_evidence.py, tests/test_check_evidence_changed_files_coverage.py and README.md. None of the three is imported by `benchmarks/bench_gate.py`, `scripts/run_gate.py` or any module under `mini_vllm/`: `scripts/check_evidence.py` is a post-hoc evidence scanner that reads the archive, and the timed triple is `mini_vllm/`, `benchmarks/bench_gate.py` and `scripts/run_gate.py`. The change adds one module-level tuple pair and one predicate function and filters one set comprehension inside one function; nothing on a timed path is executed, imported or measured.",
+ "measured": false,
+ "b8_tok_s": 78.7643590802359,
+ "timed_path_untouched": true,
+ "timed_path_intersection": [],
+ "changed_outside_timed_path": [
+  "scripts/check_evidence.py",
+  "tests/test_check_evidence_changed_files_coverage.py",
+  "README.md"
+ ],
+ "admission_cost_us": {
+  "a317_exemption_filter": 0,
+  "per": "one `startswith` tuple test per name in a record's published block, off any timed path",
+  "note": "the scanner runs after the round, never inside it; no timing was taken and none is claimed."
+ },
+ "numeric_delta": "One set comprehension now filters through a copied 6-entry projection constant set; 3 new tests; README 5315 -> 5318 on both copies; the arm's four counters on the live archive unchanged at [142, 111, 31, 0] and one WARN text grows by one path name."
+}

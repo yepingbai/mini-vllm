@@ -1,0 +1,11 @@
+{
+ "schema_version": 1,
+ "cycle": "101251",
+ "passed": 4553,
+ "failed": 0,
+ "skipped": 0,
+ "raw": "4553 passed, 1 warning in 1096.26s (0:18:16)",
+ "command": "env -u MINI_VLLM_PREFILL_THREADS python -m pytest -q  （不传 --timeout；该 pytest 不支持，传了会 exit 4）",
+ "head": "1c18e2401cbb5521071f9ed9ca5b8caddafaaadb",
+ "note": "实测：4553 passed, 1 warning in 1096.26s（0:18:16），exit 0。相对上一轮 4548 增加的 5 条全部来自新增的 tests/test_api_server_detokenize_bounds.py。诚实边界：本轮全量在**已发布的 HEAD（1c18e240）**上启动并跑完，中途工作树没有被推进（跑前跑后 git rev-parse 都是 1c18e240、git status 干净）；唯一的 warning 是 fastapi/testclient 的 StarletteDeprecationWarning（既有）。"
+}

@@ -1,0 +1,47 @@
+{
+  "cycle": "014002",
+  "kind": "no_gate",
+  "decision": "rejected",
+  "branch": "bench-dev-improved-014002-agent1",
+  "base_sha": "1d0e27d",
+  "main_touched": false,
+  "passed": false,
+  "perf_index": 1.0,
+  "failure_reasons": [],
+  "b8_tok_s": 78.76,
+  "b8_basis": "not re-measured. 78.76 is v011's decode_b8 candidate (row 033005), the newest accepted row the board actually measured; this cycle changed no engine file, no gate code and no golden case.",
+  "approved_proposal": "an accuracy case's first_mismatch must be where its tokens diverge",
+  "one_variable": "whether the first_mismatch index an accuracy case records -- the position a reader trusts to tell a truncated answer from a divergent one -- is where its expected and actual token vectors actually diverge, or is trusted because A67 recounts exact/total/passed and the per-case flags, A68 the ground truth and A131 the token agreement; eight tests covering a clean index, a wrong index, a null index over agreeing tokens, a prefix (truncated) answer, a case without an index, a case without vectors, an unreadable artifact and several bad cases in one file, no measurement.",
+  "reason": "A67 recounts accuracy.json's exact/total/passed and the per-case exact flags, A68 checks the expected token ids against the golden cases and A131 recomputes token_agreement; first_mismatch, the index that says which token went wrong, was read by nothing. A case that names the wrong position would misdiagnose a near miss while every count beside it stayed right, and the accuracy verdict rests on that diagnosis. Measured before proposing: all 1464 cases in the 122 archived accuracy.json files record the index their vectors show, so the arm reports and does not rewrite. No engine, gate, threshold or golden case changed; run_gate never started.",
+  "proposals": {
+    "filed": [
+      "014002-first-mismatch"
+    ],
+    "approved": "014002-first-mismatch",
+    "approved_round": "release-safety",
+    "not_filed": [],
+    "record": "benchmarks/results/gates/014002/proposals_decision.json"
+  },
+  "changed_files": [
+    "scripts/check_evidence.py",
+    "tests/test_check_evidence_first_mismatch.py",
+    "README.md",
+    "benchmarks/results/gates/014002/proposals_decision.json",
+    "benchmarks/results/gates/014002/pytest.json",
+    "benchmarks/results/gates/014002/no_gate.json",
+    ".orchestrator/proposals/014002/",
+    "benchmarks/ledger/014002.json"
+  ],
+  "test_suite": {
+    "artifact": "benchmarks/results/gates/014002/pytest.json",
+    "baseline": 2304,
+    "passed": 2312,
+    "failed": 0,
+    "delta": 8,
+    "raw": "2312 passed, 1 warning",
+    "note": "full suite on branch bench-dev-improved-014002-agent1 with the first-mismatch arm in place (2312 = 2304 baseline + 8 new tests)."
+  },
+  "timed_path_untouched": true,
+  "timed_path_proof": "The construction touched only scripts/check_evidence.py, one new test file and README.md; git status --porcelain otherwise shows only benchmarks/results/gates/014002/ and (after publish) the regenerated derived artifacts. Nothing under mini_vllm/, benchmarks/golden/, benchmarks/bench_gate.py or scripts/run_gate.py is touched and run_gate was never started.",
+  "notes": "Release-safety arm A136: accuracy first_mismatch vs token vectors. Advisory WARN, no threshold, no opt-in. Post-publish archive is 540 rows."
+}

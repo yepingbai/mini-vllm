@@ -1,0 +1,13 @@
+{
+ "passed": 990,
+ "failed": 0,
+ "errors": 0,
+ "skipped": 0,
+ "baseline": 989,
+ "raw": "990 passed, 1 warning in 35.08s",
+ "command": "python -m pytest tests/ -q -p no:cacheprovider",
+ "new_tests": [
+  "tests/test_api_server_prompt_tokenize_offloop.py::test_event_loop_stays_responsive_while_oversized_prompt_is_validated"
+ ],
+ "note": "989 on base 118053e + 1 new = 990. The new test fails on base ('event loop stalled for 1004 ms in one prompt encode') and passes here; no existing assertion changed."
+}

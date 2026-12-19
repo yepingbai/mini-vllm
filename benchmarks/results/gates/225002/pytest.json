@@ -1,0 +1,18 @@
+{
+ "passed": 1297,
+ "failed": 0,
+ "errors": 0,
+ "skipped": 0,
+ "baseline": 1291,
+ "raw": "1297 passed, 1 warning in 46.26s",
+ "command": "python -m pytest -q -p no:cacheprovider",
+ "new_tests": [
+  "tests/test_gate_judged_sample_count.py::test_null_ttft_on_one_side_fails_the_round",
+  "tests/test_gate_judged_sample_count.py::test_equal_count_honest_run_does_not_trip_the_rule",
+  "tests/test_gate_judged_sample_count.py::test_zero_samples_on_both_sides_keeps_the_existing_reason",
+  "tests/test_gate_judged_sample_count.py::test_dropped_decode_sample_fails_the_round",
+  "tests/test_gate_judged_sample_count.py::test_metrics_without_value_arrays_are_out_of_scope",
+  "tests/test_gate_judged_sample_count.py::test_judged_values_maps_each_case_to_its_judged_field"
+ ],
+ "note": "1291 on the published prerelease at v010; the candidate adds the 6 tests above, so the total is 1297. Run on candidate 1e8e9aa."
+}

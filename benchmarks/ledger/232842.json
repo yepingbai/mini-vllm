@@ -1,0 +1,55 @@
+{
+  "schema_version": 1,
+  "run_id": "232842",
+  "created_at": "2026-12-13T00:07:51+0800",
+  "branch": "bench-dev-improved-232842-agent1",
+  "proposal_id": "lane2-232842-contract-write-presence",
+  "agent": "agent1",
+  "tl_approval": "APPROVED:lane2-232842-contract-write-presence",
+  "tl_signoff": "APPROVED:lane2-232842-contract-write-presence",
+  "decision": "rejected",
+  "reason": "证据记录：冻结的 `contract` 是 manifest 里唯一由写者**手打**、而且没有任何东西在写前检查的字段。\n`scripts/version_snapshot.py` 的 `_contract()`（`aef7e5ac` 上是 `:336-364`）拼出四个键——两个从账本行抄（`provenance.argv` 的 `--model`、`config.threads`），两个是写者常量（`dtype`、`device`）——`build_bundle()` 把它原样塞进 manifest 字面量（`:633`），中间没有一处判据。\n版本目录是不可回改的，所以一份缺键的 contract 只能**事后**被 A20 指控（`scripts/check_evidence.py:2324-2430`，判词自己写着 \"a key absent from an immutable version can never be added\"），也就是在档案本可被修好的那一刻过去之后。\n改法是把 A20 的**存在性**判据提前到 `_freeze_preconditions()`（本轮插入点 `:586` 之前，常量 `CONTRACT_KEYS` 在 `build_bundle` 上方）：那个规则对象是本文件里唯一的规则副本，两个写调用者都走它——`snapshot()` 的预检（`:759-764`，`dry_run` 时跳过）和 `build_bundle()` 自己（`:596`）——所以拒绝发生在 `--refresh-dashboards` 循环之前、在任何 `vNNN`/`.tmp-*` 出现之前，是**写前**拒绝，不是写后回滚。\n只查存在性，不查值：档案里没有任何地方记录 `dtype` 的值，查值会拒绝全部历史行，所以 `dtype` 的值仍是写者常量，这条边界写进注释和测试。\nRED 是实测的（`/tmp/red232842` 是 `git archive aef7e5ac` 的整棵树，未打补丁）：把 `_contract` monkeypatch 成丢掉 `dtype` 后，`snapshot()` 正常返回、CLI **exit 0**、`v001/manifest.json` 的 contract 只剩 `['device','model','threads']` 三键；带 `--refresh-dashboards` 的路径还会先把不可回改的 `v001/dashboard.html` 覆盖掉（SENTINEL → `<!DOCTYPE html>`），然后才在别处被 A20 判 `[1,0,0,0,1]` + `A20-contract-drift`。\nGREEN 也是实测的：打补丁后同一条 CLI 路径 **exit 1**，stderr 恰好两行——`version_snapshot: refusing to freeze v001: run '172002' would freeze a contract that does not state dtype; ...` 与 `version_snapshot: refusing to write; nothing was changed`——盘上 `versions/` 目录根本没有被创建（0 个 `v*`、0 个 `.tmp-*`）；refresh 路径上 `v001/dashboard.html` 仍是 SENTINEL、`v002` 没有生成；`proposal_id` 与 contract 同时坏时，报的仍是 `proposal_id` 那一句（顺序：ledger 文件 → sha → `proposal_id` → contract → `return source`）。\n不误伤历史是实测的，不是推的：真实账本 `benchmarks/ledger` 在打补丁后冻进一个空目录，仍然产出 `v001..v011` 共 11 个 bundle，11 份 `manifest.json` 的 contract 键集合全部是 `('device','dtype','model','threads')`、`index.json count=11`；`benchmarks/results/versions/` 里已冻结的 11 份也是如此（它们是 `v001-v011`，其中 7 份早于 `provenance`/`config`，靠常量兜底，本来就是四键）。\nRED→GREEN 也是实测的：新增 `tests/test_version_snapshot_contract_presence.py`（`+178` 行，8 个用例），在 `git archive aef7e5ac` 的 HEAD 树上 **6 failed / 2 passed**（`probe/red_baseline.log`，`RED_EXIT=1`），打补丁后 **8 passed**；邻居 `tests/test_version_snapshot_*.py` 15 个文件加 `test_prelease_publish_*.py` 合跑 **145 passed**。\n需要读者知道的是：那 2 个在 HEAD 树上也通过的用例里，`test_every_frozen_bundle_states_all_four_keys` 是一条 **pass-to-pass 守卫**（它扫真实档案，今天 11/11 本来就是四键，它在 HEAD 上的红只是因为 `CONTRACT_KEYS` 还不存在——开发中先把这条改成用字面量，正是为了让它的红不再冒充缺陷证据），`test_the_refusal_does_not_refresh_frozen_boards_first` 才是真反例（HEAD 上它红在\"拒绝没发生、板子被改\"）。\n本轮**没有构建性能变量**，所以不起门禁：`timed_path_files` 是 `benchmarks/bench_gate.py`、`mini_vllm/engine/llm_engine.py`、`mini_vllm/engine/async_engine.py`、`mini_vllm/layers/`、`mini_vllm/models/`，本轮 authored 2 个路径与它的交集为空、authored ∪ regenerated 共 18 个路径的交集也为空；`benchmarks/bench_gate.py` 的 sha256 仍是 `662ccd3e0be6eb8cf3df9ec81dd51c534f110f6720eb23604953f4dabc716523`（`timed_path_proof.json`）。\n因此 `perf_index` 写占位的 1.0、`b8_tok_s` 复述 v011 的 78.76、`accuracy.passed` 为 null（`acc -/12` 是如实写法：没有性能变量，也没有跑 12 条 golden）。\n操作面须知：本轮改的是**发布链自己会调用的脚本**，所以 B1 之后立刻在真实树上跑了一次 `check_evidence.py`（`post_b1_check.log`：`ERRORS: 0 (0 baselined, 0 new)`、`WARNINGS: 502`、`RESULT: PASS`，与 B1 前的 `pre_b1_baseline.log` 逐字相同），确认没有任何 arm 因这次改动换了判决；本轮 M2 的 `prelease_publish --run-id 232842` 就是对这条新拒绝的**真实集成测试**（本行自己的 contract 是四键，如果拒绝写错了会在这里撞上）。\n三处边界要如实记：(a) 只查存在性——空字符串、`0`、`False` 这类\"写了但不成立\"的值仍会过（`contract.get(k) is None` 只抓 None 与缺键），这是本轮**故意**留下的下一步；(b) `--dry-run` 按设计跳过预检，所以 `--dry-run` 不会报这条拒绝（同一文件里 `sha`/`proposal_id` 的拒绝在 `dry_run` 下也是这个行为，不是本轮引入的）；(c) 本轮只加写前拒绝，不改 `_contract` 的类型来源，也不改 A20 的读侧判据——读侧一个字没动。\n另外披露两处过程事实：其一，裁决书 `assertion_sites_expected_to_flip` 写的是\"5 个用例\"，实际落下 **8 个**（写测试时把\"每个缺失键都点名\"\"proposal_id 排在前\"\"写者与检查器的四个名字一致\"各拆成了一条），这是裁决文字与实现的**计数漂移**，不是改过裁决（`tl/decision.json` 全程只写一次）；其二，测试第一次跑时 refresh 用例因重复 `mkdir` 报 `FileExistsError`，改的是测试自身的 `mkdir(exist_ok=True)`，不是产品代码。",
+  "notes": "8 份提案全部在裁决前落盘（最晚 23:40:46（lane4） << 裁决 23:42:19），裁决只写一次、之后再没改；本轮只有 1 个变量（lane2 的写前契约存在性拒绝），7 份 deferred 并进入 /data/home/lucasbai/dsh_output/232842/tl/decision.json 的 next_round_queue。RED 证据在 /data/home/lucasbai/dsh_output/232842/probe/red_baseline.log（HEAD 树 6 failed / 2 passed，RED_EXIT=1），GREEN 是同文件对应的 8 passed。",
+  "kind": "no_gate",
+  "config": {
+    "device": "cpu",
+    "dtype": "float32",
+    "threads": 8,
+    "model": "/data/home/lucasbai/models/Qwen3-0.6B",
+    "note": "本轮没有跑任何计时用例，这里只记仓库与 runbook 一贯的口径。"
+  },
+  "provenance": null,
+  "rounds": 0,
+  "model": {
+    "path": "/data/home/lucasbai/models/Qwen3-0.6B",
+    "sha256": null
+  },
+  "gate_artifact": "benchmarks/results/gates/232842/no_gate.json",
+  "perf_index": 1.0,
+  "candidate": null,
+  "baseline": null,
+  "metrics": null,
+  "accuracy": {
+    "passed": null,
+    "exact": null,
+    "total": null,
+    "token_agreement": null,
+    "mode": null,
+    "git_commit": null,
+    "model_sha256": null,
+    "golden_sha256": null,
+    "invalid_token_ids": null
+  },
+  "failure_reasons": [],
+  "gates": {
+    "G0_scope": true,
+    "G1_tests": true,
+    "G2_accuracy": false,
+    "G3_performance": false,
+    "G4_reproducibility": null,
+    "G5_review": false,
+    "G6_merge": false
+  },
+  "main_touched": false,
+  "gate_duration_s": null
+}

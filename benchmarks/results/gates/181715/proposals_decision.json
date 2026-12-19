@@ -1,0 +1,59 @@
+{
+ "schema_version": 1,
+ "kind": "no_gate",
+ "cycle": "181715",
+ "run_id": "181715",
+ "agent": "agent1",
+ "branch": "bench-dev-improved-181715-agent1",
+ "base_sha": "7c6b176e1e918fae8ba1d4bd8dcda5a3800ed07c",
+ "decision": "rejected",
+ "passed": false,
+ "perf_index": 1.0,
+ "b8_tok_s": 79.2357,
+ "approved_proposal": "evidence-181715-changed-files-diff-coverage",
+ "approved_build": "evidence-181715-changed-files-diff-coverage",
+ "one_variable": "One audit arm, A317-changed-files-coverage, in scripts/check_evidence.py (outside TIMED): for every gate record whose sibling pytest.json carries the machine-stamped `published` block, require the artifact's `changed_files` to be a SUPERSET of `git diff --name-only <base_sha>..<commit that last touched benchmarks/ledger/<run>.json>` minus the artifact's own `regenerated_artifacts_by_publish`. One direction only (coverage, not equality), WARN only, one counter line, no writer change, no new field, no ledger byte touched. Degrades to silence (not to an accusation) when base_sha is absent/unresolvable, the anchor is a merge commit, base_sha is not an ancestor of the anchor, the ledger row is absent, or git refuses to answer.",
+ "main_touched": false,
+ "failure_reasons": [
+  "no_measurable_timed_variable: `git diff --numstat 7c6b176e 31dfc7e8` = 2 files (`scripts/check_evidence.py` +204, `tests/test_check_evidence_changed_files_coverage.py` +219), and neither is `mini_vllm/`, `benchmarks/bench_gate.py` or `scripts/run_gate.py` -- `scripts/` as a directory is NOT in the TIMED tuple, so the intersection is empty (timed_path_proof records `[]` and `timed_path_untouched: true`)",
+  "perf_index placeholder 1.0: a no_gate round measures nothing, so the 1.03 bar cannot be met by construction; rounds=0 and metrics/baseline/candidate are null because no timing case was run, and quoting CV noise as the cost of a release-evidence audit would be worse than measuring nothing",
+  "every lane that sat on or beside the timed path measured a ceiling far below the bar: A 1.002185 (widest archived numerator 1.003324; forcing can_append to bind costs only 0.192-0.389 ms per preemption event), B 1.0129 (strided KV store 79.1->26.0 us/layer in vitro, but the same shape in situ was measured at 0 by ledger/094009), C 1.0172 for b1 (body already saturates 8 panels: 28.93/28.90/29.23 ms at P8/P16/P32) and 1.0202 for b8 (98.5% of the 139.2 GFLOP/s M=8 platform), D <=1.00738 (the head reshape's hidden copy is b8 2.11 ms/step, b1 0.08 ms, and deleting all of it is worth 1.00738 at most), E 1.0014 (whole lane 0.14-0.24%, the timed window runs no tokenizer at all), F 1.000015 (65.2 us/case of harness-owned overhead) -- nothing reaches the 1.0927 one case would need",
+  "the approved change is an evidence audit, not a kernel: it compares a record's `changed_files` with the diff of the cycle it describes, reports one WARN, and moves exactly zero tok/s",
+  "preventive rather than a live fire: the census found 63 records under the contract, 62 covered by the diff they shipped, 1 under-declared (run 211602, anchor aedee70d, five paths missing) and 0 not classifiable -- so the new arm's archived hit is a 5-year-old row that cannot be repaired, and the red had to be manufactured on a scratch tree first"
+ ],
+ "lane_verdicts": {
+  "sched-181715-laneA-reopen-condition-refuted-forced-bind-priced-no-candidate": "REJECTED_QUEUED",
+  "181715-laneB-kv-store-contiguous-source": "REJECTED_QUEUED",
+  "c181715-body-panel-saturation-no-build": "REJECTED_QUEUED",
+  "d181715-head-panel-major-consume-no-build": "REJECTED_QUEUED",
+  "181715-laneE-greedy-static-shortcircuit": "REJECTED_QUEUED",
+  "181715-lane-f-01-timed-window-harness-overhead-ceiling": "REJECTED_QUEUED",
+  "g181715-none-eos-ban-window-kills-engine": "REJECTED_QUEUED",
+  "evidence-181715-changed-files-diff-coverage": "APPROVED"
+ },
+ "decided_at": "2026-12-13T18:52:00+0800",
+ "decided_clock": "18:52:00",
+ "decided_at_note": "`.orchestrator/tl/181715.json` 与 `.orchestrator/proposals/181715/*` 的 mtime 都是 `18:52:00`（同一进程写），八份 lane 提案在此之前各自落盘（最早 lane C 18:24:11、最后 lane H 18:37:11），第一次改仓内文件在其后。所以本轮 `code_existed_at_decision_time` 是 `false`、`decision_precedes_first_edit` 是 `true`，是实测。",
+ "approved": {
+  "id": "evidence-181715-changed-files-diff-coverage",
+  "build_id": "evidence-181715-changed-files-diff-coverage",
+  "title": "`changed_files` is read as the record's proof of what the cycle shipped (A19 landed files, A10 gate artifact, the cycle contract's timed-path claim) and no arm ever re-reads it against the diff it describes: an artifact can under-list five files and every check stays green, because A50 only asks whether the listed paths still exist -- the opposite direction",
+  "kind": "release evidence (non-TIMED path)",
+  "verdict_reason": "八条提案里 A/B/C/D/E/F 六条落在或贴着计时路径上的都做了实测而不是估算，结论一致：门禁三件套\n上不存在 >=3% 的单变量（A 整段调度包络 => 1.002185，并且本轮把 164343 的 reopen 条件逐条打绑：\nb8 峰值 40/256 块、16 例上限无人触及、prefill 与 decode 不同批 => 三个决策点在门禁里全部未绑定，\n强行造绑定后每个抢占事件只有 0.192-0.389 ms；B 唯一剩下的面是 b8 KV 写的非连续源，in vitro\n79.1->26.0 us/layer 但同形状 in-situ 已被 ledger/094009 的 A/B/C/D/A2 五臂量成 0，整块\nindex_copy_ 全删也只有 1.0129；C b1 的 body 已是 8 panel = 8 线程饱和（P8 28.93 / P16 28.90 /\nP32 29.23 ms），b8 的 panel 天花板 137.1 GFLOP/s = M=8 平台 98.5% => 1.0202；D 把 head reshape\n的隐藏拷贝量出来（b8 2.11 ms/步、b1 0.08 ms），全删 <=1.00738；E 门禁计时窗内根本没有\ntokenizer 工作，整条 lane 0.14-0.24%、全删 1.0014；F 唯一的 harness 自有开销 65.2 us/例 =\n1.000015）。所以本轮不存在能过 1.03 的性能变量，诚实的选项只剩 no_gate 正确性/发布工程轮。\n在两条无门禁提案（G 的 eos=None、H 的 changed_files 覆盖）里选 H，理由不是 G 价值低而是 G 的\n标签：eos=None 的修复点在 mini_vllm/engine/llm_engine.py:44，落在 TIMED 内，只能走门禁、只能\n产出 index 1.0，就是 152355/164343 已经烧过两次的那一轮；它已作为本轮发现的第二个活缺陷登记\n进正确性队列（与 164343 的 repetition_penalty=1e40 并列），并附复现脚本与回归测试位置。H 是\n本轮唯一「缺陷是结构性的、修法是单向覆盖、范围严格在 TIMED 之外、落地不碰任何 digest」的一条：\n`changed_files` 被 A19/A50/轮次合同当作「本轮改了什么的证明」在读，而全仓没有一处把它跟实际\ndiff 对账（check_evidence.py:5398-5410 的 A50 docstring 自己写着 'All three read the list as a\nclaim; none re-reads the list against the tree'，docs/CYCLE_RUNBOOK.md:4539 也自认没有逐条对账），\n唯一会做这个比较的 A174 只对 proposal 的 landed.files 做。这个错在本仓已经发生过一次并记在账上：\n§7.310 的 changed_files 只列 9 条而发布提交实改 18 条（docs/CYCLE_RUNBOOK.md:24300-24305），当时\n只能靠人工约定兜住。选择它的代价与风险都可量：63 份在合同内的记录、62 份被自己发的 diff 覆盖、\n1 份欠声明（211602，合同之前的行）、0 份无法分类；13/63 行存在「声明了但 anchor 的 diff 里没有」\n的路径 => 检查必须是覆盖而不是等式；六个降级条件全部沉默而非指控 => gates/121851 这类史前行\n不受影响；红先是 lane H 在 /tmp 副本上真跑出来的，在本仓是 14 failed -> 15 passed。"
+ },
+ "lane_count": 8,
+ "code_existed_at_decision_time": false,
+ "decision_precedes_b1": true,
+ "code_existed_at_decision_time_note": "如实的 false：纸面（八份提案 + TL 裁决 + 提案索引）mtime 分别为 18:24:11–18:37:11 与 `18:52:00`，M1 施工提交在其后。",
+ "decision_precedes_b1_note": "如实的 true：裁决 `18:52:00` 早于第一笔施工提交（见 `run_head`）。",
+ "rejection_reasons": {
+  "A": "reopen 条件逐条打绑后不成立，而且不是复算而是新测：门禁三例最多 8 个 seq（b8=8x128），16 例上限无人触及；KV 池 256x32=8192 token slot，b8 峰值 40 块、216/256 空闲，can_append 只在 0 空闲块时绑定 => 池要缩到 <=40 块（6.4x）才绑；三例都在首个 step() 之前把请求全加完、逐例串行，故各 1 次 prefill、0 次 chunk split。强行让 can_append 绑定（池 36/33/32 块）量到 1/2/2 次抢占、每个事件 0.192-0.389 ms，而抢占真正的代价是它逼出来的 re-prefill 前向，调度只能加不能减。整段包络 index 1.002185 / 最宽 1.003324，离 1.014 差 4.2-4.6 倍。lane A 在门禁改形状之前不再入队。",
+  "B": "carried 的『0 miss』不是本轮的问题，本轮找的是别的杠杆，找到的一个也被实测关掉：b8 KV 写的源是 qkv.split()/view() 出来的 strided 张量（stride (4096,128,1)），in vitro index_copy_ 79.1->26.0 us/layer（3.04x、逐字节相同），但同形状 in-situ 已经量过——ledger/094009 的预分配 index_select 与 flat[slots]=key 四臂 A/B/C/D/A2 = 112.6/116.8/121.9/114.4/116.4 ms，全在 3.3% A/A 漂移内 => 真实收益 0；核比不迁移有先例（CLOSED_DOORS #16：isolated 1.28-1.76x 到 in-situ 变 0.9206）。就算把 index_copy_ 整块白删（in-situ profiler 2.81 ms / step-clock 5.33 ms，两个仪器不一致，取区间）也只有 1.0434 => index 1.0129。b1 全段 attention <=2.6%，永远当不了第二个 case（需 1.0453），于是 b8 必须独自 1.0927，而唯一到过 1.0901 的密集镜像是 1.0278 已关。建议把 lane B 结案为『evidence-exhausted』。",
+  "C": "两个问题都答 NO，且是交错同进程实测：rows==1 的 body 在 8 线程下已饱和（P8 28.93 / P16 28.90 / P32 29.23 ms，同环 torch.sum 读墙 25.25 ms=69.8 GB/s，P8 已 87.3%），结构原因是 8 等分 panel 对 8 worker 恰好 1 项/人、无尾巴；即使 panel 完美到读墙也只值 index 1.0172，且那 3.16 ms 是环境税不是分块选择。b8 那侧唯一的 bit-exact 旋钮是输出列分块，K 切分改归约序、逐行 GEMV 重放 1.76 GB 8 次，均已排除；该旋钮被 sgemm 平台而非 panel 数封顶（P32 51.38 ms = 137.1 GFLOP/s = 实测 M=8 平台 139.2 的 98.5%），三条互不相同的路径分别给出 1.0202 / 1.0176 / 1.0196，全部低于 #3 的 1.019。登记行不变：bf16 读+fp32-FMA 融合（311 个 checkpoint 张量本来就是 BF16，loader.py:31 只是 copy_ 拓宽）仍需编译扩展，属维护者决策。",
+  "D": "本轮把 carried 的 1.014 复核到 ±0.001（r_b1 1.01785、r_b8 1.02706 => 1.01524；同 run 分母 1.01415），并且找到了比它更紧的一个真实删除上限：linear.py:99-127 的 bmm->[C,rows,vocab/C]->transpose->reshape 会**物化一份拷贝**（data_ptr 变了）4.64 MB(b8)/0.58 MB(b1)，只被 argmax 消费，行内只跑 3.2 GB/s（同一批字节的裸拷贝是 8.7x 于它），交错五臂量到 b8 1.496 ms 拷贝 + 0.61 ms 分配 = 2.11 ms、b1 0.08 ms => index <=1.00738。b8 的缺口是 8.57 ms 而可得 2.11 ms（24%）。另外量到 bmm(out=常驻缓冲) 反而更慢（18.25 vs 17.64 ms），独立支持『工作区预分配』这条门已关；torch.empty 从 4 KB 到 4.64 MB 恒为 1.64-1.67 us（成本是 dispatch 不是字节），把每步约 90 次分配全删只有 0.148 ms => 1.00082。建议把 2.11/0.08 ms 记成 lane D 新的更紧删除上限，不施工。",
+  "E": "本轮把『有没有第三件事』答成没有，而且是结构性的：bench_gate.py:143-168 就是整个计时窗（while not is_finished: step() 然后读 wall），tokenizer 只在 :303-312 被加载来算 tokenizer.json 的哈希；每步的 detokenizer.update/finalize 确实存在，但它在 LLMEngine.generate（llm_engine.py:219-238）与 AsyncEngine（async_engine.py:441-451）里，两者都不被门禁计时，门禁唯一的 generate() 是 :250-258 的 warm()，在时钟之前。所以不是『低于地板』而是『不存在』。第二问也答零而不是小：sampler.py:151-153 无条件 return argmax，top_k/top_p 派发从 :155-159 才开始，是不可达代码，执行成本恰好为零（值上也惰性：门禁行 top_k=-1、top_p=1.0，_apply_top_k:14-16 与 _apply_top_p:69-70 在这两个值上早退）。整条 lane 271-293 us/步 = 0.14-0.24%，全删 1.0014、可实现预算 1.0002，而要 1.014 需要 2.4-3.5 ms/步（是它的 77 倍）。lane E 关灯，只把 repetition_penalty=1e40 的 NaN 缺陷留在正确性队列。",
+  "F": "没有任何能载 index 的方法学杠杆，两问都给了算术：唯一仍在计时窗内的 harness 自有开销是 bench_gate.py:158-167 的 perf_counter()+每 token 一次 dict append/lookup（b8 65.2 us、b1 14.5 us/例），对归档窗口是 0.0045%/0.0017% => index 1.000015。『门禁会不会把 1.03 藏起来』也答了：统计上 P(pass|真值 1.030)=0.501（4 轮）与 0.498（8 轮），因为 bar 等于效应，加轮数不能修，而真值 1.05 的通过率是 0.913 —— 所以 brief 里担心的 1.05 被掩蔽不成立；有效性上 --max-cv 0.08 的 21/62 拒绝里 0/62 是 primary_tok_s_cv 单独触发，而 decode ttft 根本不在 perf_index 里却能否决（两次 ttft-only 里 6/8 打在 baseline 臂），但按字段拆闸在 11 份归档判决上重放只翻一条（111224 1.0316，同码误收），收益等于代价。结构原因：测量修法移动的是判决分布，不是 perf_index 的值（两臂同一 harness，期望 index 恒为 1.000），而载体文件全在 TIMED 内，需要 >=1.03 才能合。队列不变：A243 切片 2 仍阻塞在 canonical TIMED 常量。",
+  "G": "真缺陷、可复现、但本轮不能占名额，理由与 164343 判 G 时同源：修法在 TIMED 内。eos 为 None 的 tokenizer 会经 llm_engine.py:44 无条件覆盖 config.eos（config.py:44 声明的是 int=-1），把 None 装进 config；model_runner.py:636-639 在 min_tokens>=2 且 ignore_eos=False 时把 eos 放进 banned，随后 {t for t in banned if 0 <= t < vocab_size} 抛 TypeError。注意注释说的『A -1 eos sentinel』是安全的（已实测 -1 通过），没处理的是引擎实际装进去的 None。严重性分路：LLMEngine.generate 会回滚（llm_engine.py:233-248），而服务端在 _engine_loop 里调 step()，任何异常都置 self._fatal（async_engine.py:305-309），实测一次 min_tokens=2 请求之后好请求也失败、worker 线程已死，即一个 HTTP POST 能把 OpenAI 兼容服务打死。它被登记为本轮第二个活缺陷（与 repetition_penalty 并列）并附复现脚本 repro_none_eos{,_async}.py；一行修法定在 llm_engine.py:44 而不是两个消费者。不施工的理由是标签：mini_vllm/ 在 TIMED 内，施工就要门禁，而门禁只产出 index 1.0（它就是 152355 烧掉的那一轮的形状）。",
+  "H": "本轮唯一自洽的 no_gate 项，且是本轮唯一被 TL 独立重算过人口的一条（见 measured_before_build）。范围：scripts/check_evidence.py + tests/ + docs/CYCLE_RUNBOOK.md + benchmarks/{ledger,results/gates}/181715/**，全部在 TIMED 元组之外（TIMED 只在 benchmarks/results/gates/075006/nonperf_landing_inventory.py:17 定义一次，scripts/run_gate.py 里 timed 出现 0 次）。落地形状：一个 WARN 臂 + 一行计数器，人口 63、覆盖 62、欠报 1（211602）、不可分类 0，WARNINGS 501->502，ERRORS 仍 0（0 baselined, 0 new），不动任何 ledger 字节（A44 的 ledger_digest 安全），不新增 baseline 条目（scripts/evidence_baseline.json 的 _doc 明写不可加）。它还被明确限制在『单向覆盖、只比名字』：等式会因为 13/63 行的良性差异误报，内容比对不可做，历史不可修，且 WARN 不是闸 —— 这些上限会原样写进 ledger 与 runbook，不粉饰。"
+ }
+}

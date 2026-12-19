@@ -1,0 +1,49 @@
+{
+  "schema_version": 1,
+  "run_id": "105001",
+  "created_at": "2026-12-05T10:51:27+0800",
+  "branch": "bench-dev-improved-105001-agent1",
+  "proposal_id": "105001-request-itl-closure",
+  "agent": "agent1",
+  "tl_approval": "APPROVED:105001-request-itl-closure",
+  "tl_signoff": "agent1 (TL)",
+  "decision": "rejected",
+  "reason": "one variable: a request's token intervals must account for its decode time (A187, 179 requests / 340 claims, 0 mismatched); release-safety only, no gate run",
+  "notes": "advisory arm A187; 12 new tests; suite 2805->2817",
+  "kind": "no_gate",
+  "config": null,
+  "provenance": null,
+  "rounds": null,
+  "model": {
+    "path": null,
+    "sha256": null
+  },
+  "gate_artifact": "benchmarks/results/gates/105001/no_gate.json",
+  "perf_index": 1.0,
+  "candidate": null,
+  "baseline": null,
+  "metrics": null,
+  "accuracy": {
+    "passed": null,
+    "exact": null,
+    "total": null,
+    "token_agreement": null,
+    "mode": null,
+    "git_commit": null,
+    "model_sha256": null,
+    "golden_sha256": null,
+    "invalid_token_ids": null
+  },
+  "failure_reasons": [],
+  "gates": {
+    "G0_scope": true,
+    "G1_tests": true,
+    "G2_accuracy": false,
+    "G3_performance": false,
+    "G4_reproducibility": null,
+    "G5_review": false,
+    "G6_merge": false
+  },
+  "main_touched": false,
+  "gate_duration_s": null
+}

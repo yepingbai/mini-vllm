@@ -1,0 +1,49 @@
+{
+  "schema_version": 1,
+  "run_id": "210328",
+  "created_at": "2026-12-01T21:16:32+0800",
+  "branch": "bench-dev-improved-210328-agent1",
+  "proposal_id": "ver-210328",
+  "agent": "agent1",
+  "tl_approval": "APPROVED:ver-210328",
+  "tl_signoff": "REJECTED",
+  "decision": "rejected",
+  "reason": "perf_index=1.0 sentinel (validator-only change, timed path untouched, gate not run) < 1.03; the guard refuses an accepted ledger row below the release bar and the real archive report is byte-identical",
+  "notes": "one new ERROR arm A11-accepted-below-bar in scripts/check_evidence.py; 3 red tests -> 48 passed, 4 mutants killed; pytest 993 passed / 0 failed; accuracy 12/12. code commit 8e5d115 on the bench branch; branch kept, not merged.",
+  "kind": "no_gate",
+  "config": null,
+  "provenance": null,
+  "rounds": null,
+  "model": {
+    "path": null,
+    "sha256": null
+  },
+  "gate_artifact": "benchmarks/results/gates/210328/no_gate.json",
+  "perf_index": 1.0,
+  "candidate": null,
+  "baseline": null,
+  "metrics": null,
+  "accuracy": {
+    "passed": true,
+    "exact": 12,
+    "total": 12,
+    "token_agreement": 1.0,
+    "mode": null,
+    "git_commit": "8e5d115513397583db78cd28890a85c43e12aa8d",
+    "model_sha256": null,
+    "golden_sha256": null,
+    "invalid_token_ids": null
+  },
+  "failure_reasons": [],
+  "gates": {
+    "G0_scope": true,
+    "G1_tests": true,
+    "G2_accuracy": true,
+    "G3_performance": false,
+    "G4_reproducibility": null,
+    "G5_review": false,
+    "G6_merge": false
+  },
+  "main_touched": false,
+  "gate_duration_s": null
+}

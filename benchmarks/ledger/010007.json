@@ -1,0 +1,52 @@
+{
+  "schema_version": 1,
+  "run_id": "010007",
+  "created_at": "2026-12-08T01:05:40+0800",
+  "branch": "bench-dev-improved-010007-agent1",
+  "proposal_id": "gate-artifact-pointer-not-evidence",
+  "agent": "agent1",
+  "tl_approval": "APPROVED:gate-artifact-pointer-not-evidence",
+  "tl_signoff": "SIGNED:gate-artifact-pointer-not-evidence",
+  "decision": "rejected",
+  "reason": "accepted release-engineering record, no perf variable: a null gate_artifact does not mean the gate never ran. Of the 863 ledger rows, 59 carry no gate_artifact key at all, and 10 of them have real gate output sitting under benchmarks/results/gates/<run>/: 9 with a comparison.json and 010008 with comparison_attempt1/2.json. In all 10 the row's perf_index is non-null and bit-identical to the artifact's, accuracy is passed/exact 12/total 12, and reason quotes the artifact's own ratios, so the row was written from a gate run and simply never recorded the pointer. The other 13 orphan directories hold only no_gate.json plus pytest.json and their rows have perf_index null, which is the real never-ran shape (section 7.27). On disk the two populations are separable, in the ledger they are not. Neither the artifact's own run_id nor gate_artifact is a usable join key: only 32 of 69 comparison.json files carry a six-digit clock run_id (all equal to their directory name) while 37 use other id spaces such as 20261203-041343, aa-105009, aa10_122003, repro-v007, and the two rows pointing at /tmp (124848, 130141) already carry A10-artifact-outside WARNs even though the identical comparison.json exists under gates/<run>/ with the same perf_index. No arm enumerates directories, so 26 orphan directories stay invisible: A10 reads only non-null pointers, A200 resolves test_suite.artifact and proposals.record, A309 scans artifacts for base_sha.",
+  "notes": "docs-only record; no timed path touched",
+  "kind": "no_gate",
+  "config": null,
+  "provenance": null,
+  "rounds": null,
+  "model": {
+    "path": {
+      "path": null,
+      "sha256": null
+    },
+    "sha256": null
+  },
+  "gate_artifact": "benchmarks/results/gates/010007/no_gate.json",
+  "perf_index": 1.0,
+  "candidate": null,
+  "baseline": null,
+  "metrics": null,
+  "accuracy": {
+    "passed": null,
+    "exact": null,
+    "total": null,
+    "token_agreement": null,
+    "mode": null,
+    "git_commit": null,
+    "model_sha256": null,
+    "golden_sha256": null,
+    "invalid_token_ids": null
+  },
+  "failure_reasons": [],
+  "gates": {
+    "G0_scope": true,
+    "G1_tests": true,
+    "G2_accuracy": false,
+    "G3_performance": false,
+    "G4_reproducibility": null,
+    "G5_review": false,
+    "G6_merge": false
+  },
+  "main_touched": false,
+  "gate_duration_s": null
+}

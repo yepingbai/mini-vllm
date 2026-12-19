@@ -1,0 +1,129 @@
+{
+ "cycle": "084118",
+ "kind": "no_gate",
+ "branch": "bench-dev-improved-084118-agent1",
+ "base_sha": "e921f6c",
+ "base_sha_note": "Verified at start: refs/heads/prerelease == refs/remotes/origin/prerelease == e921f6cda06b494fe92c452728a77449d2c006f7, admitted by cycle_guard's base_ref_refusal() (074006).",
+ "approved_proposal": "084118-verification-report-claims-derived",
+ "decision": "rejected",
+ "passed": false,
+ "perf_index": 1.0,
+ "b8_tok_s": 79.2357,
+ "b8_basis": "unchanged; accepted v008 level = benchmarks/ledger/172002.json metrics.decode_b8.candidate.primary_tok_s 79.23574815981877 tok/s. No timing was measured this cycle, so the level is carried, not re-derived.",
+ "one_variable": "Whether a number printed in benchmarks/results/RESULTS.md section 11.2 is a MEASUREMENT of the committed ledger or a sentence someone typed. Fourteen clauses across the five recommendations (R1 R2 R3 R4 R5 and the S6 note) were hard-coded literal prose inside make_report.py, so the renderer re-emitted them verbatim every cycle no matter what benchmarks/results/summary.csv said, and scripts/prelease_publish.py --check never reads RESULTS.md at all. The patch deletes every one of those literals and derives each number from the CSV row it talks about, and when the row is absent it prints 未验证 instead of a stale figure. No other variable: no threshold, no epsilon, no gate parameter, no number changed in summary.csv or in any gate artifact, and the rendered English/structural sections of RESULTS.md are byte-identical.",
+ "timed_path_untouched": true,
+ "timed_path_proof": [
+  "git diff e921f6c --stat: benchmarks/make_report.py +141/-10, tests/test_make_report.py +94, benchmarks/results/RESULTS.md +12/-12. Nothing under mini_vllm/, benchmarks/golden/, benchmarks/bench_gate.py, benchmarks/check_accuracy.py or scripts/run_gate.py is touched (empty diff)",
+  "the changed program is a report generator: it reads benchmarks/results/summary.csv and writes markdown. It is not imported by the engine, the scheduler, the model runner or the timed loop, so it cannot be on any measured path",
+  "rendered output is reproducible, which is the property the fix depends on: running make_report.py twice in a row yields the same sha256 23f9d7727be38fc5c9a6f7967d32d3cff6d3e3af33222bcf73a2658466971b62, i.e. the render is a pure function of the CSV and the diff after a second render is empty",
+  "the gate (run_gate.py --rounds 4 --accuracy) was not invoked as a timing gate this cycle: no timing was burned, so perf_index is recorded 1.0 because nothing was measured, and b8_tok_s is the carried accepted level 79.23574815981877",
+  "the accuracy bar is untouched and was re-measured anyway: 12/12 exact, token_agreement 1.0000, invalid 0, because the patch must not be allowed to hide behind \"docs only\""
+ ],
+ "reason": "The file this repo publishes as its results report contradicts the CSV that generates it, and it does so on the ordinary path every single cycle. On e921f6c the committed RESULTS.md says in section 11.2 that S1 shows CPU utilisation 0.46 while summary.csv measures 0.883 at B=1 and 0.914 at B=8; that raising the thread count takes out_tok_s from 23 to 13 while the CSV measures 10.12 -> 13.46, i.e. throughput RISES 33 percent; that in-batch prefix sharing brings TTFT within 1 percent when the same S6 cell moves 3,848.94 -> 466.72 ms, an 8.2x difference, and no S7 row exists anywhere to support the claim; and that prefill is single-digit percent of roofline when S3 measures 262.76 tok/s against an 882.9 GFLOPS roofline, i.e. 35.5 percent. This is the exact candidate I deferred last cycle under my own severity rule, on the argument that a regenerable prose artifact ranks below a silent wrong-token emission; 082843 then spent its slot on the sampler ban leak, so the defect is live on disk today and has now survived a second version. It carries all three irreversibility markers I require: it is undetected (prelease_publish.py --check has zero references to RESULTS.md or make_report, so nothing in the release path can see it), it is unrecoverable (the wrong bytes are committed and get packed into the version bundles), and it is self-propagating (the renderer is the thing that writes the file, so the wrong numbers are re-typed by the machine every cycle and a hand-fix is overwritten). No other candidate this round is provably wrong on disk right now; the gemm and sampler findings are real but need either a policy decision (lossy cast) or land in code whose blast radius is larger, and both are recorded as deferred with ready patches so they are not lost. The change is a strict derivation refactor: every number now comes from the row it names, and an absent row fails closed to 未验证 rather than silently keeping an old number.",
+ "defect_provenance": [
+  "benchmarks/make_report.py (e921f6c): section 11.2 建议清单 embeds 14 hard-coded 实测 clauses as literal strings, at lines 152-155 (R1 R2 R3 R4 R5) and line 166 (the S6 note); none of them is computed from summary.csv, which the module has already parsed in the same function",
+  "benchmarks/results/RESULTS.md (e921f6c) is that renderer's own output: re-running make_report.py on an unpatched e921f6c worktree reproduces the committed file byte-identically (sha256 f4127bed0e086292cea8f987e17025bbd89b11d97f2ff7b1ca1637d7ff0a920d, verified by me on a pristine copy), which proves the numbers were not hand-edited into the markdown after generation but are re-typed by the generator on every run",
+  "scripts/prelease_publish.py contains 0 references to RESULTS.md or make_report, so its --check mode validates the ledger, the registry and the dashboard while the report can say anything",
+  "benchmarks/results/summary.csv contradicts four of the fourteen clauses: S1 cpu_util 0.883 (B=1) / 0.914 (B=8) against a published 0.46; S8 out_tok_s 10.12 (B=8) -> 13.46 (B=32) against a published fall 23 -> 13; S6off ttft_p50 3848.94 -> S6on 466.72 (8.2x) against a published within-1-percent in-batch claim, with no S7 scenario row in the file; S3 total_tok_s 262.76 against a roofline of 882.9 GFLOPS, i.e. 35.5 percent, against a published single-digit-percent claim",
+  "the same class was already recorded as a deferred finding in the previous cycle's ledger row and in .orchestrator/tl/082843.json, so landing it now is discharging a debt, not opening a new front"
+ ],
+ "correctness_evidence": {
+  "bite": "Deterministic, at the renderer boundary. /tmp/vf-084118/check_report_claims.py reads RESULTS.md and summary.csv and asserts that every number in section 11.2 equals the CSV cell it names. Unpatched e921f6c: exit 1 with 9 findings (4 contradicted numbers plus 5 unsupported clauses). Patched: exit 0, 'OK: every recommendation number matches this ledger'. The patch also fails closed on missing input: deleting the S1 rows from a copy of summary.csv and re-rendering makes R2 print 未验证：S1 缺少同批 T=32 与 T=8/16 的吞吐行 rather than the old figure, and the oracle reports INPUT MISSING: S1 with exit 1.",
+  "before_after": "before: 14 clauses typed once, wrong in 4 places, re-emitted every render, invisible to --check. after: 0 clauses typed; every figure is read from the row it names, and a gap is stated as 未验证 instead of being filled with a remembered number. The non-claim portions of RESULTS.md (structure, tables, English text) are unchanged, and the diff is +12/-12 in the markdown, i.e. exactly the 4 wrong sentences plus the S6 note.",
+  "no_false_positive": "The change cannot alter a measurement because it computes nothing that is measured; the CSV is input, never output. Verified: summary.csv is untouched by the patch (empty diff), the render is idempotent (two consecutive renders give sha256 23f9d7727be38fc5c9a6f7967d32d3cff6d3e3af33222bcf73a2658466971b62), and full suite passes 847 with 0 failures.",
+  "tests_added": "tests/test_make_report.py grew by 94 lines: it pins each derived clause against a synthetic CSV, asserts the 未验证 fail-closed path for a missing scenario, and would have failed on all 6 contradicted cases against the unpatched renderer (6 failed / 78 passed unpatched -> 86 passed patched in that file alone)."
+ },
+ "test_suite": {
+  "command": "python -m pytest tests/ -q -p no:cacheprovider",
+  "result": "847 passed, 1 warning in 23.48s",
+  "passed": 847,
+  "failed": 0,
+  "errors": 0,
+  "skipped": 0,
+  "baseline": 839,
+  "delta": 8,
+  "flake_note": "The pre-existing flake tests/test_async_engine.py::test_duplicate_live_request_id_is_refused_and_survivor_completes fails on BOTH the pristine e921f6c tree and the patched tree when the machine is loaded; sequential idle runs are clean on both. No delta attributable to this patch."
+ },
+ "proposals": [
+  {
+   "id": "084118-verification-report-claims-derived",
+   "lane": "verification",
+   "verdict": "approved",
+   "gist": "The committed RESULTS.md is the renderer's own output (re-render reproduces sha256 f4127bed byte for byte) and 4 of its 14 '实测' clauses are contradicted by its own CSV: CPU 0.46 vs 0.883/0.914 (0.46 is S2 B=4), 23->13 tok/s vs 10.12->13.46 (it rises 33%), in-batch TTFT 'within 1%' vs the same cell's 8.2x and no S7 row, prefill single-digit % vs 35.5%. prelease_publish.py never reads RESULTS.md so --check exits 0. Patched derives every clause from the rows and fails closed with 未验证; oracle exit 1 with 9 findings -> exit 0, missing S1 rows fail open unpatched vs 未验证 patched; 6 failed/78 passed unpatched -> 847 passed, suite +8."
+  },
+  {
+   "id": "084118-gemm-linear-refuse-broadcast-lossy-cast",
+   "lane": "gemm-linear",
+   "verdict": "rejected",
+   "gist": "Exact per-tensor round-trip rule replaces the dtype whitelist: 0/311 tensors and 0/751,632,384 elements refused for a value-lossless fp32 export (state_dict sha256 e6968773 bit-identical, predicate agrees with copy_ 28/28), while [1,1024] into a (2048,1024) qkv shard and 1-D [1024] loads that pristine accepts at exit 0 with 2048 identical rows are refused. 7 failed/5 passed unpatched, 12 passed patched. Deferred on reachability (shipped checkpoint byte-identical, bites only non-canonical exports) and because the cast arm's fp16 case sits on a door closed by mechanism; land the shape/broadcast arm next, cast arm needs --allow-lossy-cast."
+  },
+  {
+   "id": "084118-decode-sampling-top-k-int32-overflow",
+   "lane": "decode-sampling",
+   "verdict": "rejected",
+   "gist": "top_k >= 2**31 is schema-legal and dies at model_runner.py:527 (_to_device int32) after Scheduler.schedule charged KV blocks, leaving the row running so every later step re-raises -- the 081107 brick class. Pristine real-model run: RuntimeError, running=1, next healthy request fails with free 63->62; patched ValueError naming the bound, running=0, free 64. Zero draw changes over 44,800 fixed-seed draws, 3 failed/3 passed unpatched, 6 passed patched. Next for the lane; trigger is a deliberate sentinel."
+  },
+  {
+   "id": "084118-api-server-empty-prompt-400",
+   "lane": "api-server",
+   "verdict": "rejected",
+   "gist": "stream=true on a zero-token prompt returns 200 SSE engine_error + [DONE] where stream=false returns 400, and a mixed batch can return one 200 interleaving chunks with an error frame. Patched 400 with the same envelope before the stream opens; 5 failed/8 passed unpatched, 13 passed patched, suite +13. Lane also re-killed the early-disconnect and id-reuse candidates with numbers, and separately measured a MORE severe unfixed defect not bundled here: an out-of-vocab prompt token id ([1000000]) is accepted by CompletionRequest and kills the engine thread at embed_head.py:35."
+  },
+  {
+   "id": "084118-attn-kv-atomic-derived-publish",
+   "lane": "attn-kv",
+   "verdict": "rejected",
+   "gist": "13 in-place derived write_text sites over 11 artifacts -> same-dir mkstemp+fsync+os.replace+dir-fsync, versions/index.json allowlisted; half-write-then-ENOSPC leaves the legacy artifact at 856 B with JSONDecodeError vs the 39 B original intact, and a halved dashboard.json turns an unhandled JSONDecodeError naming no file into exit 1 naming both stale artifacts. 394-file sha256 identical, 5 passed, 4 failed/1 passed unpatched, suite +5."
+  },
+  {
+   "id": "084118-runtime-threads-env-json-must-equal-live-config",
+   "lane": "runtime-threads",
+   "verdict": "rejected",
+   "gist": "env.json now records the Config the engine builds (--max-model-len 999999 -> 40960 == live) and fails closed on a typed flag the engine would rewrite (--max-num-batched-tokens 16 with block 32 -> exit 2 naming flag/requested/effective; --num-kvcache-blocks -1 was still mislabelled even with the previous ready patch and is now covered). 6 failed/0 passed unpatched, 6 passed patched, default env.json identical after masking timestamp/mem_available."
+  },
+  {
+   "id": "084118-memory-capacity-kv-budget-single-source",
+   "lane": "memory-capacity",
+   "verdict": "rejected",
+   "gist": "One kv_cache_budget_bytes() consumed by both config admission and runner allocation; --num-kvcache-blocks 1000000000 goes from a 58720256000000000-byte allocator failure to a ValueError naming promised/budgeted/max affordable, boundary pinned at 476 accepted vs 477 refused, sentinels byte-identical. 5 failed/1 passed unpatched, 6 passed patched, suite +6."
+  },
+  {
+   "id": "084118-prefill-sched-lease-reclaim",
+   "lane": "prefill-sched",
+   "verdict": "rejected",
+   "gist": "Lock staleness from the owner's recorded lease only, with 5 in-tree tests (backdated dir cannot evict a live owner; expired lease without heartbeat IS reclaimable; heartbeat renewal blocks a competitor; unreadable lease fails closed; normal path unchanged) and a CLI A/B where the attack evicts a live owner unpatched and gets lock_busy patched. 3 failed/2 passed unpatched, 5 passed patched, suite +5. Deferred: fails closed on a legacy owner.json without lease_until (today's locks are all legacy), and it needs an out-of-band mtime change."
+  }
+ ],
+ "deferred_findings": [
+  "gemm-linear (NEXT for this lane): land the shape/broadcast refusal only (cannot false-refuse); do not land the cast arm without an explicit --allow-lossy-cast, since as written it refuses a deliberate fp32-checkpoint -> bf16-model load. Patch /tmp/gl-084118/gemm-linear.patch, 7 failed/5 passed unpatched, 12 passed patched.",
+  "decode-sampling (NEXT safety item): top_k >= 2**31 is schema-legal and bricks the engine after KV allocation; ready patch /tmp/ds-084118/decode-sampling.patch, 3 failed/3 passed unpatched, 6 passed patched, zero draw changes over 44,800 draws.",
+  "api-server (NEXT after that, needs its own proposal+patch): a schema-legal prompt with an out-of-vocab or negative token id ([1000000], [-1]) is accepted by CompletionRequest and dies at mini_vllm/layers/embed_head.py:35 with IndexError, fatally killing the engine thread (is_fatal True, later requests 500, /health 200 -> 503). Measured by the lane on pristine and patched alike; not bundled into the empty-prompt proposal.",
+  "attn-kv: 13 atomic derived writes; ready patch /tmp/ak-084118/attn-kv.patch, 4 failed/1 passed unpatched, 5 passed patched, suite +5.",
+  "runtime-threads: env.json must equal the live Config; ready patch /tmp/rt-084118/runtime-threads.patch, 6 failed/0 passed unpatched, 6 passed patched, suite +6.",
+  "memory-capacity: single kv-budget definition, boundary pinned; ready patch /tmp/mc-084118/memory-capacity.patch, 5 failed/1 passed unpatched, 6 passed patched, suite +6.",
+  "prefill-sched: recorded-lease lock needs a back-compat path for a lease-less owner.json before it can land (it fails closed and would make today's legacy locks unreclaimable); patch /tmp/pfs-084118/prefill-sched.patch, 3 failed/2 passed unpatched, 5 passed patched.",
+  "api-server carry: streaming zero-token prompt 400; ready patch /tmp/as-084118/api-server.patch, 5 failed/8 passed unpatched, 13 passed patched, suite +13.",
+  "verification secondary (dormant, same class): benchmarks/make_dashboard.py CHAIN_NOTE hard-codes '8 版…端点实测 2.01×' and is re-emitted every render; true only while the accepted count is 8, so the 9th accepted cycle silently falsifies it and the byte-compare cannot see it.",
+  "residual: pre-existing flake test_duplicate_live_request_id_is_refused_and_survivor_completes fails on BOTH pristine and patched trees under load; sequential idle runs are clean and patch deltas are the signal."
+ ],
+ "main_touched": false,
+ "notes": "no_gate cycle: the approved variable is a documentation/generator derivation, so no timing gate was run and perf_index is recorded 1.0 (nothing measured). Gate artifacts in this directory: no_gate.json (this file), pytest.json, accuracy.json.",
+ "changed_files": [
+  "benchmarks/make_report.py",
+  "benchmarks/results/RESULTS.md",
+  "tests/test_make_report.py",
+  "benchmarks/results/gates/084118/no_gate.json",
+  "benchmarks/results/gates/084118/pytest.json",
+  "benchmarks/results/gates/084118/accuracy.json",
+  "benchmarks/ledger/084118.json",
+  "benchmarks/results/GATE_REGISTRY.md",
+  "benchmarks/results/gate_registry.json",
+  "benchmarks/results/PERF_TREND.md",
+  "benchmarks/results/figs/perf_trend.svg",
+  "benchmarks/results/dashboard/dashboard.json",
+  "benchmarks/results/dashboard/index.html",
+  "benchmarks/results/dashboard/ledger-index.json",
+  "benchmarks/results/dashboard/live.html",
+  "benchmarks/results/dashboard/live-cycles-data.js"
+ ]
+}

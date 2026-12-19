@@ -1,0 +1,54 @@
+{
+  "schema_version": 1,
+  "run_id": "031001",
+  "created_at": "2026-12-08T03:12:49+0800",
+  "branch": "bench-dev-improved-031001-agent1",
+  "proposal_id": "ledger-has-no-schema",
+  "agent": "agent1",
+  "tl_approval": "APPROVED:ledger-has-no-schema",
+  "tl_signoff": "SIGNED:ledger-has-no-schema",
+  "decision": "rejected",
+  "reason": "no_approved_perf_variable: all 11 perf lanes remain closed; the approved lane is a release-safety docs record (runbook 7.47 ledger key-set census), so the round is rejected with no gate burned",
+  "notes": "",
+  "kind": "no_gate",
+  "config": null,
+  "provenance": null,
+  "rounds": null,
+  "model": {
+    "path": {
+      "path": null,
+      "sha256": null
+    },
+    "sha256": null
+  },
+  "gate_artifact": "benchmarks/results/gates/031001/no_gate.json",
+  "perf_index": 1.0,
+  "candidate": null,
+  "baseline": null,
+  "metrics": null,
+  "accuracy": {
+    "passed": null,
+    "exact": null,
+    "total": null,
+    "token_agreement": null,
+    "mode": null,
+    "git_commit": null,
+    "model_sha256": null,
+    "golden_sha256": null,
+    "invalid_token_ids": null
+  },
+  "failure_reasons": [
+    "no_approved_perf_variable"
+  ],
+  "gates": {
+    "G0_scope": true,
+    "G1_tests": true,
+    "G2_accuracy": false,
+    "G3_performance": false,
+    "G4_reproducibility": null,
+    "G5_review": false,
+    "G6_merge": false
+  },
+  "main_touched": false,
+  "gate_duration_s": null
+}

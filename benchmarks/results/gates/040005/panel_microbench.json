@@ -1,0 +1,46 @@
+{
+ "note": "Standalone microbenchmark on the gate host, torch 2.15.0+cpu, torch.set_num_threads(8), fp32, weights allocated once outside the timed loop, 5-20 iters, panel view via W.view(p, N//p, K).transpose(1, 2). Shapes are the real Qwen3-0.6B ones.",
+ "lm_head_151936x1024_622MB": {
+  "M=1": {
+   "panels_1": "34.84 ms / 17.9 GB/s",
+   "panels_2": "17.74 ms / 35.1 GB/s",
+   "panels_4_shipped": "11.08 ms / 56.2 GB/s",
+   "panels_8": "11.55 ms / 53.9 GB/s",
+   "panels_16": "9.19 ms / 67.7 GB/s"
+  },
+  "M=8": {
+   "panels_1": "60.18 ms / 10.3 GB/s",
+   "panels_2": "16.75 ms / 37.1 GB/s",
+   "panels_4_shipped": "16.95 ms / 36.7 GB/s",
+   "panels_8": "31.47 ms / 19.8 GB/s",
+   "panels_16": "28.44 ms / 21.9 GB/s"
+  }
+ },
+ "small_weights_cached_so_optimistic": {
+  "gate_up_6144x1024": {
+   "M=1 p8": "0.092 ms",
+   "M=1 p16": "0.096 ms",
+   "M=8 p8": "0.517 ms",
+   "M=8 p16": "0.691 ms"
+  },
+  "qkv_4096x1024": {
+   "M=1 p8": "0.088 ms",
+   "M=1 p16": "0.073 ms",
+   "M=8 p8": "0.345 ms",
+   "M=8 p16": "0.326 ms"
+  },
+  "down_1024x3072": {
+   "M=1 p8": "0.044 ms",
+   "M=1 p16": "0.046 ms",
+   "M=8 p8": "0.242 ms",
+   "M=8 p16": "0.240 ms"
+  },
+  "o_proj_1024x2048": {
+   "M=1 p8": "0.036 ms",
+   "M=1 p16": "0.035 ms",
+   "M=8 p8": "0.229 ms",
+   "M=8 p16": "0.226 ms"
+  }
+ },
+ "reading": "The 622 MB head is the only shape large enough to be DRAM-bound in this test, and it is the only one where the panel count is not already optimal: at M=1 the shipped 4 panels give 56.2 GB/s while 16 panels give 67.7 GB/s (11.08 -> 9.19 ms, -17%), whereas at M=8 16 panels collapse to 21.9 GB/s and the shipped 4 (or 2) stay at ~37 GB/s. So the panel plan wants to depend on the row count for this weight: rows==1 -> 16 panels, rows>1 -> 4. The small-weight rows are L2/L3-resident across iterations and are reported only to show that their shipped 8 panels is already on the plateau."
+}

@@ -1,0 +1,49 @@
+{
+  "schema_version": 1,
+  "run_id": "175001-r2",
+  "created_at": "2026-12-02T17:59:55+0800",
+  "branch": "bench-dev-improved-175001-r2-agent1",
+  "proposal_id": "c173334",
+  "agent": "agent1",
+  "tl_approval": "APPROVED:c173334",
+  "tl_signoff": "",
+  "decision": "rejected",
+  "reason": "correctness landing off the timed path: shutdown() only published 'closed' through the worker's control drain, so a request issued after shutdown() was called passed both guards and was admitted into a thread that was leaving. perf_index 1.0, no gate burned.",
+  "notes": "no_gate cycle: landed c173334 (set self._shutdown before the control put and drain the control queue after the join); suite 1176 -> 1178, 1 red on base.",
+  "kind": "no_gate",
+  "config": null,
+  "provenance": null,
+  "rounds": null,
+  "model": {
+    "path": null,
+    "sha256": null
+  },
+  "gate_artifact": "benchmarks/results/gates/175001-r2/no_gate.json",
+  "perf_index": 1.0,
+  "candidate": null,
+  "baseline": null,
+  "metrics": null,
+  "accuracy": {
+    "passed": null,
+    "exact": null,
+    "total": null,
+    "token_agreement": null,
+    "mode": null,
+    "git_commit": null,
+    "model_sha256": null,
+    "golden_sha256": null,
+    "invalid_token_ids": null
+  },
+  "failure_reasons": [],
+  "gates": {
+    "G0_scope": true,
+    "G1_tests": true,
+    "G2_accuracy": false,
+    "G3_performance": false,
+    "G4_reproducibility": null,
+    "G5_review": false,
+    "G6_merge": false
+  },
+  "main_touched": false,
+  "gate_duration_s": null
+}

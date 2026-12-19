@@ -1,0 +1,71 @@
+{
+ "approved_proposal": "r150001",
+ "b8_basis": "not re-measured. 82.34 is the decode_b8 candidate primary_tok_s of the same-code A/A run 123009; this cycle changed no engine file, no gate code and no golden case.",
+ "b8_tok_s": 82.34,
+ "base_sha": "73247cb",
+ "branch": "bench-dev-improved-152040-agent1",
+ "changed_files": [
+  "scripts/prelease_publish.py",
+  "tests/test_prelease_unrecorded_gate_dir.py",
+  "tests/conftest.py",
+  "benchmarks/results/gates/152040/proposals_decision.json",
+  "benchmarks/results/gates/152040/pytest.json",
+  "benchmarks/results/gates/152040/no_gate.json",
+  ".orchestrator/proposals/152040/",
+  "benchmarks/ledger/152040.json",
+  "benchmarks/results/gate_registry.json",
+  "benchmarks/results/GATE_REGISTRY.md",
+  "benchmarks/results/PERF_TREND.md",
+  "benchmarks/results/dashboard/dashboard.json",
+  "benchmarks/results/dashboard/index.html",
+  "benchmarks/results/dashboard/ledger-index.json",
+  "benchmarks/results/dashboard/live-cycles-data.js",
+  "benchmarks/results/dashboard/live.html"
+ ],
+ "cycle": "152040",
+ "decision": "rejected",
+ "kind": "no_gate",
+ "main_touched": false,
+ "notes": "Not a perf round: the one construction slot went to the release guard carried out of 150001, so no engine file, no gate code, no threshold and no golden case changed and run_gate never started. The guard is release-safety, not speed, so there is nothing to gate; the seven performance lanes all re-closed against the corrected decode model from 151003 and none named a variable whose ceiling is above the ~5% a draw must clear under the 77% CV refusal rate. Two things are carried with full evidence rather than rushed into the same commit: five silent-failure sites in the bookkeeping pipeline (one of which is already freezing agent=\"\" into all 11 shipped version manifests) and two historical artifacts whose reasoning predates the correction. main untouched; branch kept.",
+ "one_variable": "whether prelease_publish refuses to publish while a finished gate directory has no ledger row -- a release-safety predicate over the archive, decided by six new tests and one ordering test, with no measurement involved.",
+ "passed": false,
+ "perf_index": 1.0,
+ "proposals": {
+  "approved": "r150001",
+  "approved_round": "release-safety",
+  "filed": [
+   "152040-attn",
+   "152040-docs",
+   "152040-linear",
+   "152040-mem",
+   "152040-meth",
+   "152040-rel",
+   "152040-sched",
+   "152040-tok"
+  ],
+  "not_filed": [],
+  "record": "benchmarks/results/gates/152040/proposals_decision.json"
+ },
+ "reason": "The cycle landed the guard that two cycles kept carrying. prelease_publish derives the registry, the trend, the dashboard and every frozen versions/vNNN bundle from the ledger, and gate_registry iterates the ledger only, so a finished gate record on disk with no benchmarks/ledger/<id>.json is evidence that silently drops out of all of them -- the on-disk twin of the phantom cycle unrecorded_run already refuses for --run-id. The predicate is narrow on purpose: direct children only (aa_calibration/gate_aa*/ is calibration), names that fullmatch \\d{6} or the %Y%m%d-%H%M%S form run_gate falls back to (a digits-only shape is fail-open for timestamp dirs such as ledger/20261130-004831.json), a record from run_gate.RECORD_NAMES present (2 names would be fail-open for gate.json-only), no in_flight.json (a live gate legitimately holds both, by run_gate's finally ordering), and unrecorded_run() non-None. It fires on zero of the 346 regex-matching dirs today. It sits before the first write and before the --run-id check so a bare --check is refused too, and one test pins that ordering by making every write a hard failure. Six predicate tests cover fire/silent/in-flight/empty/raw-only/nested-calibration/regate/timestamp; an autouse conftest fixture now points pp.GATES away from the real archive because six main()-driving prelease tests stubbed everything except the archive and would have flipped the moment a gate dir was orphaned -- the exact state this guard exists for. Performance-wise the cycle is a full re-audit: linear is pinned at the M=8 sgemm ridge (32.48 GB/s at 93.3% of the 8-thread platform, peak/AI 32.5 GB/s matching to 0.1%; the 70.3 GB/s wall would need 2.16x platform FMA), attention's zero-cost bound is 1.0267, memory's full-removal bound is 1.0169/1.0042, the sampler tail is 0.50% with argmax 0.28% of it, and scheduling's only survivor is a weaker cousin of the paged gather at 1.0278 in situ. No engine, gate, threshold, golden case or proposal status changed; run_gate never started.",
+ "release_guard": {
+  "commit": "aaf4abc",
+  "function": "scripts/prelease_publish.py::unrecorded_gate_dir",
+  "call_site": "main(), immediately after read_ledger() and before the --run-id check",
+  "scheduled": "no_gate",
+  "tests": "tests/test_prelease_unrecorded_gate_dir.py (6 predicate tests + 1 ordering test)",
+  "isolation": "tests/conftest.py::_no_live_gate_archive (autouse) points pp.GATES at a nonexistent path so no test reads the live archive",
+  "fires_on_archive_today": 0,
+  "archive_dirs_matching": 346
+ },
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/152040/pytest.json",
+  "baseline": 1295,
+  "delta": 6,
+  "failed": 0,
+  "note": "full suite on branch bench-dev-improved-152040-agent1 with the guard, the new test module, the conftest isolation fixture and the ledger row in place.",
+  "passed": 1301,
+  "raw": "1301 passed, 1 warning"
+ },
+ "timed_path_proof": "The construction touched only scripts/prelease_publish.py, one new test module and tests/conftest.py, all committed at aaf4abc; git status --porcelain otherwise shows only .orchestrator/proposals/152040/, benchmarks/results/gates/152040/ and the regenerated derived artifacts. Nothing under mini_vllm/, benchmarks/golden/, benchmarks/bench_gate.py or scripts/run_gate.py is touched and run_gate was never started.",
+ "timed_path_untouched": true
+}

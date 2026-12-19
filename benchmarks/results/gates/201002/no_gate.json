@@ -1,0 +1,41 @@
+{
+ "approved_proposal": "201002-door-id-resolution",
+ "b8_basis": "not re-measured. 78.76 is v011's decode_b8 candidate (row 033005); this cycle changed no engine file, no gate code and no golden case.",
+ "b8_tok_s": 78.76,
+ "base_sha": "3d61589c",
+ "branch": "bench-dev-improved-201002-agent1",
+ "changed_files": [
+  "docs/CLOSED_DOORS.md",
+  "benchmarks/ledger/201002.json",
+  "benchmarks/results/gates/201002/no_gate.json",
+  "benchmarks/results/gates/201002/proposals_decision.json",
+  "benchmarks/results/gates/201002/pytest.json",
+  ".orchestrator/proposals/201002/"
+ ],
+ "cycle": "201002",
+ "decision": "rejected",
+ "failure_reasons": [],
+ "kind": "no_gate",
+ "main_touched": false,
+ "note": "release-safety repair (one variable: a door id cited outside the registry must be defined inside it). docs/BRANCH_TRIAGE.md:124 cites the door 'prec' in 132037's row and :150 tallies it; benchmarks/results/gates/093001/branch_triage.json carries {'door':'prec','why':'rejected by RELEASE_STANDARD 3.3'} and \"prec\": 1. docs/CLOSED_DOORS.md, the registry those citations point at, had 0 occurrences of 'prec': its 16 numbered rows are all measured doors, and low precision appeared only as an un-numbered paragraph ('不占行但同样关闭'). The paragraph now names the handle, says it is cited by the triage table and the 093001 JSON, that it is the 132037 entry, why it carries no 1-16 number (no paired measurement, no ceiling, an eligibility exclusion under RELEASE_STANDARD 3.3) and that its re-entry is a threshold proposal, not a re-measurement. Refuted in the same pass (not edited): the 1-16 ids themselves (all 58 triage door cells resolve, no cd#17+ anywhere), the door tally (prec is the only non-numeric handle), and the fixes from 192231/194313/200137. No inference path touched: no file under mini_vllm/, no script, no threshold, no golden case, no 评测口径.",
+ "one_variable": "door-id-resolution",
+ "passed": false,
+ "perf_index": 1.0,
+ "proposals": {
+  "approved": 1,
+  "filed": 8,
+  "record": ".orchestrator/proposals/201002/proposals.json"
+ },
+ "reason": "release-safety repair: doc-only. The door registry is the single place a closed door can be looked up, and it defined 16 numbered doors while two files (BRANCH_TRIAGE.md's 132037 row and its tally, plus the 093001 triage JSON's doors list) cite a 17th handle, 'prec', that the registry never named. Following that citation into CLOSED_DOORS.md found only an un-numbered paragraph about low precision being excluded by RELEASE_STANDARD 3.3, with nothing tying it to the id in use. The paragraph now carries the handle so the citation resolves, states that it is the 132037 entry, and explains why it has no numeric row (no measurement, no ceiling, an eligibility exclusion rather than a measured dead end). Doc-only, no inference path touched, perf_index 1.0",
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/201002/pytest.json",
+  "baseline": 4489,
+  "delta": 0,
+  "failed": 0,
+  "note": "doc-only repair; full suite re-run green at 4489",
+  "passed": true,
+  "raw": "4489 passed, 1 warning"
+ },
+ "timed_path_proof": "git diff --stat 3d61589c..HEAD lists docs/CLOSED_DOORS.md plus the ledger/gate bookkeeping and the publisher's regenerated artifacts only: no file under mini_vllm/ is modified, no script and no test changes and no golden case, threshold or 评测口径 is touched",
+ "timed_path_untouched": true
+}

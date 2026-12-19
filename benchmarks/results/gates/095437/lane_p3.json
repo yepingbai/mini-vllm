@@ -1,0 +1,40 @@
+{
+ "id": "095437-y3",
+ "lane": "y3-auto-dtype-precision",
+ "verdict": "APPROVED",
+ "hypothesis": "`Config(dtype=\"auto\")` took the checkpoint's declared dtype as-is (`mini_vllm/config.py:128`), so the shipped model -- whose config.json declares bfloat16 -- built every weight in bf16 under the project's default `--dtype auto`, while RELEASE_STANDARD 3.2/3.3 require the default path to be fp32 greedy and a lower-precision path to be entered only by an explicit switch. The gate builders pin `float32` themselves (`benchmarks/check_accuracy.py:110`, `benchmarks/bench_gate.py:350`), which is the tell: the harness had to defend the release rule the library default was breaking.",
+ "single_variable": "what `Config(dtype=\"auto\")` may resolve to when the checkpoint itself declares a sub-fp32 float: the checkpoint's declared dtype (today, so the shipped bf16 checkpoint builds bf16 weights under the default `--dtype auto`) or fp32, with the clamp scoped to bfloat16/float16 so int8/uint8/float8 still raise and an explicit `dtype=` remains the only lower-precision switch.",
+ "files": [
+  "mini_vllm/config.py",
+  "tests/test_config_auto_dtype_is_fp32.py",
+  "README.md"
+ ],
+ "expected_effect": "`dtype=\"auto\"` over a checkpoint that declares bfloat16 or float16 resolves to fp32; an explicit `dtype=torch.bfloat16` still returns bf16, and int8/uint8/float8 still raise through the existing allow-list. The shipped model therefore runs the release-declared precision by default.",
+ "risk": "The clamp is deliberately narrow -- `dtype in (torch.bfloat16, torch.float16)`, not `dtype.itemsize < float32.itemsize` -- because the wider form also swallowed int8/uint8/float8 and turned four existing refusal tests red instead of raising. A checkpoint that declares no dtype at all is unaffected (it already resolves to the fp32 default). Users who want bf16 keep it by asking for it.",
+ "test_plan": [
+  "tests/test_config_auto_dtype_is_fp32.py: `_declaring()` copies a tiny model and rewrites config.json, then asserts auto->fp32 for bfloat16 and for float16, that auto never resolves narrower than fp32, and that an explicit dtype is still the switch",
+  "python3 -m pytest -q on the new file plus the pre-existing dtype-validation file"
+ ],
+ "ceiling_estimate": "perf_index_max 1.000 (the round changes a default's precision, not a kernel)",
+ "measurements": {
+  "shipped_model_auto_dtype_before": "torch.bfloat16",
+  "shipped_model_auto_dtype_after": "torch.float32",
+  "explicit_bfloat16_after": "torch.bfloat16",
+  "new_cases": 4,
+  "related_cases_green": 70,
+  "red_first_on_base": "3 failed, 1 passed",
+  "collect_before": 5294,
+  "collect_after": 5298
+ },
+ "evidence": [
+  "mini_vllm/config.py:128 `dtype, source = self._checkpoint_dtype(), f\"checkpoint ...\"` (the resolved value was returned as-is)",
+  "mini_vllm/config.py:136-137 the clamp `if dtype in (torch.bfloat16, torch.float16): dtype = torch.float32`",
+  "mini_vllm/config.py:153 `_checkpoint_dtype()` reads the checkpoint's own declaration",
+  "benchmarks/check_accuracy.py:110 and benchmarks/bench_gate.py:350 pin float32 for the gate builders",
+  "docs/RELEASE_STANDARD.md:26 G2 forbids a sub-fp32 default; §3.3 (:110, :116) names the explicit switch",
+  "real model: Config(model='/data/home/lucasbai/models/Qwen3-0.6B', dtype='auto').dtype was torch.bfloat16 on HEAD and torch.float32 with the clamp"
+ ],
+ "patch_sketch": "+            # RELEASE_STANDARD 3.2/3.3: fp32 is the default path ...\n+            if dtype in (torch.bfloat16, torch.float16):\n+                dtype = torch.float32",
+ "red_first": "A `git worktree` at the base commit with only the new test file copied in: `3 failed, 1 passed in 0.64s` -- the two auto cases and the never-narrower case fail because the base returns the checkpoint's bf16/fp16; the explicit-dtype case passes there too, which is what makes it a regression pin rather than a new behaviour. Shipped tree: the new file plus tests/test_config_dtype_validation.py is `24 passed in 0.44s`; the wider engine/loader set is `70 passed in 5.20s`.",
+ "transcribed": false
+}

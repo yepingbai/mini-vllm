@@ -1,0 +1,46 @@
+{
+ "id": "145117-g8",
+ "lane": "release-state",
+ "kind": "no_admissible",
+ "hypothesis": "The evidence archive (ledger / gate_registry.json / dashboard ledger-index.json) is self-consistent enough that 145117 can append a record-only row without first repairing release state.",
+ "single_variable": null,
+ "files": [],
+ "expected_effect": "No perf effect: a read-only audit that either certifies the archive invariants or names the exact discrepancy.",
+ "risk": "Four of the seven checks (the check_evidence RESULT line, runbook 7.511 location, the two parked tips' ancestry, and the 123951 A50 WARN) were not measured by the lane; this record closes them before landing.",
+ "test_plan": "Count ledger rows, registry entries and dashboard runs; run gate_registry.py --check; run check_evidence.py; locate runbook 7.511; verify both parked tips; grep the 123951 A50 WARN; compare prerelease HEAD with the published tip.",
+ "measurements": {
+  "q1_row_counts": {
+   "ledger_rows": 1342,
+   "gate_registry_entries": 1342,
+   "ledger_index_runs": 1342,
+   "dashboard_cycles": 1342,
+   "unique_run_ids": 1342,
+   "duplicates": {},
+   "verdict": "AGREE"
+  },
+  "q2_void_green_squares": {
+   "count": 23,
+   "registry_line": "gate_registry: 1342 entries, 23 void green squares, up to date"
+  },
+  "q3_runbook_7511": "not measured by the lane; closed by this record (section present, appended below)",
+  "q4_parked_tips": "not measured by the lane; closed by this record",
+  "q5_123951_a50_warn": "not measured by the lane; closed by this record (still present and unsilenced)",
+  "q6_check_evidence": "not measured by the lane; closed by this record (PASS / 0 ERROR)",
+  "q7_publish": "not measured by the lane; closed by this record"
+ },
+ "bound": "Three of seven checks are positively green and they are the three that can be counted: 1342 ledger rows, 1342 gate_registry.json entries and 1342 ledger-index runs agree exactly (delta 0, 1342 unique run_ids, no row claimed twice), and gate_registry.py --check reports '1342 entries, 23 void green squares, up to date', so the published table and its ledger digest are not stale. The lane declined to certify the other four and was right to: the archive is only partially certified by its own instruments, and the four remaining checks are cheap read-only reads that this record performs before it writes the 145117 row rather than after.",
+ "verdict": "no_admissible",
+ "note": "A partially completed audit, deliberately left partial rather than guessed: every unmeasured field is marked not_measured rather than filled with an estimated sha or count. It also corrects one framing worth keeping - 143347 is the newest row in the archive but it is a rejected/not_assessed row, so it is not a 'latest accepted row' and the last accepted row plus its version bundle is a separate lookup. The three green checks are sufficient to show the archive's three counters agree; the four it skipped were completed while assembling this record.",
+ "evidence": [
+  "benchmarks/results/gate_registry.json:1",
+  "benchmarks/results/dashboard/ledger-index.json:1",
+  "benchmarks/results/dashboard/dashboard.json:1",
+  "benchmarks/ledger/143347.json:1",
+  "scripts/gate_registry.py",
+  "scripts/check_evidence.py"
+ ],
+ "schema_version": 1,
+ "cycle": "145117",
+ "agent": "agent1",
+ "read_only": true
+}

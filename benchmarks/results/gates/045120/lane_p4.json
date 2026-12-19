@@ -1,0 +1,48 @@
+{
+  "id": "045120-p4",
+  "lane": "memory/residency/allocator (attention.py SDPA K/V operand, mirror staging, allocator churn)",
+  "agent": "n4-mem",
+  "hypothesis": "SETTLED AND FALSIFIED: CPU SDPA does NOT materialise the transposed [B,H_kv,L,D] mirror view. On this host's torch 2.15.0+cpu the call dispatches to aten::_scaled_dot_product_flash_attention_for_cpu, which reads the strided [B,H_kv,L,D] argument in place: a 3-call profiler window at the exact engine geometry (fp32, mirror view [8,160,8,128] sliced to L=144, head stride 128, position stride 1024) allocates only the 65 KB output per call (aten::empty_strided 0.197 MB total for 3 calls) and shows zero clone/copy_/contiguous/cat ops; emulating one full 28-layer decode step over the real 56 K/V tensors allocates 1.835 MB total, i.e. exactly 28 outputs (28 x 8x16x1x128x4 = 1.84 MB), versus the 264.2 MB that the previously-claimed 56 x 4.719 MB staging would have to allocate. The strided result is also bit-identical to the same call on .contiguous() K/V (max|diff| = 0.0). Therefore last round's head-major-mirror + 2-persistent-staging-buffer item (perf_index_max 1.043) rests on a false premise: its entire 264 MB/step of removable traffic does not exist, and the candidate is dead, not merely unverified. No re-proposal of THP/madvise(MADV_HUGEPAGE) on the 2.38 GB of weights (closed door, merged ledger/074008).",
+  "single_variable": "Does the portable SDPA operand (the non-contiguous transpose of a dense mirror row) get copied into a dense buffer before the attention math, or read in place? Measured as an allocation/op census under torch.profiler (profile_memory=True), not as wall clock. Nothing in the repo was changed; this variable decides whether the previous lane item (mirror layout + persistent staging) has any physical content at all.",
+  "files": [
+    "mini_vllm/layers/attention.py:151-182",
+    "mini_vllm/layers/attention.py:283-367",
+    "mini_vllm/layers/attention.py:353-354",
+    "mini_vllm/layers/attention.py:87-104",
+    "mini_vllm/engine/model_runner.py:329-358",
+    "mini_vllm/engine/model_runner.py:571-600"
+  ],
+  "expected_effect": "Zero removable traffic. The 264 MB/step staging that the previous item proposed to delete was never allocated: the kernel walks the mirror's position stride (1024 elements = 4096 B) directly and writes only its output, so the item's ceiling arithmetic (264 MB of a ~2.91 GB step = 9.1% -> index 1.0295 generous / 1.015 realistic) collapses to the allocator residue: 28 output allocations of 65 KB = 1.835 MB per step, plus 0.505 MB of style-empty temporaries, against a step carrying ~2.9 GB. That residue is 0.06% of the step even if all of it were deleted, i.e. it is inside the A/A null envelope (per-case b8 ratio 0.9013..1.0541). Expected perf_index = 1.000 (no proposal); the honest ceiling for any remaining allocator-only edit in this lane is 1.005.",
+  "perf_index_max": 1.0,
+  "below_bar": true,
+  "ceiling_basis": "Gate index = cbrt(r_b1*r_b8*r_pre), single-case bar 1.03^3 = 1.092727 (scripts/run_gate.py:418); b8 candidate 78.7643590802359 decode_tok_s = 120 decode tokens / 1.5234 s = 15 ITLs x 101.56 ms/step, so the bar demands 8.62 ms/step off b8 alone. The previous 1.043 booking credited ~264 MB/step of K/V staging traffic (9.1% of a ~2.91 GB step). Measurement says that traffic is 0 bytes: the only allocations attributable to SDPA over all 56 K/V tensors of a step are 1.835 MB of outputs. Even a hypothetical perfect removal of 100% of this lane's remaining per-step memory work (1.835 MB outputs + 0.505 MB style empties + 1.8 MB mirror write = ~4.1 MB of ~2.9 GB) is 0.14% on b8 = index 1.0005. The lane's next candidate (THP over the 2.38 GB weight stream, which would be a real bandwidth lever at 4 KiB granularity on this host) is a CLOSED DOOR: merged ledger/074008, not re-proposed here. Hence no single variable left in memory/residency/allocator can reach the 8.62 ms/step the bar requires, and the previously filed 1.043 must be withdrawn rather than re-booked.",
+  "measurements": [
+    {
+      "what": "dispatch target of F.scaled_dot_product_attention on a non-contiguous mirror view (torch 2.15.0+cpu)",
+      "value": "aten::scaled_dot_product_attention -> aten::_scaled_dot_product_flash_attention_for_cpu; op census per call: empty x3, empty_strided x1, transpose/as_strided metadata only; NO clone, NO copy_, NO contiguous, NO cat, NO bmm/matmul/softmax fallback",
+      "source": "torch.profiler (CPU activity, profile_memory=True) over 1-3 calls, /data/home/lucasbai/dsh_output/p4probe/sdpa_copy_probe.py + exact.py; identical op list to the fully contiguous control call"
+    },
+    {
+      "what": "bytes allocated by one full 28-layer emulated decode step over the real 56 K/V mirror tensors (fp32, [2,28,8,160,8,128] mirror, B=8, L=144, Hq=16, Hkv=8, D=128)",
+      "value": "1.835 MB(self; = 28 x 65536 B outputs) + 0.505 MB style empties; the claimed 4.719 MB per-tensor staging does not appear; 56 x 4.719 MB = 264.2 MB expected if the premise were true",
+      "source": "same profiler run: 28x aten::_scaled_dot_product_flash_attention_for_cpu, 28x aten::empty_strided 1.835 MB total, 56x select/slice and 224x transpose all 0.000 MB"
+    },
+    {
+      "what": "numerical consequence of reading the strided view in place",
+      "value": "strided vs .contiguous() reference max|diff| = 0.0 (bit-identical, fp32 and bf16); flash-CPU vs MATH backend max|diff| = 0.001953125 at bf16, i.e. bf16 rounding only",
+      "source": "exact.py / equiv.py on this host"
+    },
+    {
+      "what": "geometry reproduced from source (unchanged from the prior lane, still correct)",
+      "value": "mirror [2, 28, 8, 160, 8, 128] fp32, per layer [8,160,8,128]; decode view [B,H_kv,L,D] with strides (163840, 128, 1024, 1) at L=144; the transpose at attention.py:353-354 is metadata only",
+      "source": "model_runner.py:329-358, attention.py:340-360, then confirmed by the probe's printed strides"
+    },
+    {
+      "what": "frozen baseline and bar",
+      "value": "v011 b8 = 78.7643590802359 decode_tok_s; bar 1.092727 = 8.62 ms/step off b8",
+      "source": "task statement / benchmarks/results/versions/v011/manifest.json"
+    }
+  ],
+  "risk": "The measurement is a census, not a timing, so it does not by itself say the strided read is as *fast* as a dense one; a slower strided walk would be invisible here. That is deliberate: the item being adjudicated claimed 264 MB of copies, and copies are countable, so the census decides it. Two caveats worth recording: (1) the flash-CPU kernel is selected for the strides this engine actually produces (D contiguous, position stride > D); a future mirror layout that breaks last-dim contiguity, or a dtype/shape the kernel rejects, would silently fall back to the math path, which DOES build a dense operand (key.transpose(-2,-1) * scale materialises) - so this verdict is conditional on the current [B,L,H,D] mirror geometry and must be re-measured if the mirror layout ever changes. (2) The remaining allocator residue (28 x 65 KB output buffers per step, allocated and freed every layer) is real but 0.06% of the step and cannot be separated from the A/A null band (0.9013..1.0541 per-case b8), so chasing it would be noise laundering, not a win.",
+  "test_plan": "Read-only lane: nothing in the repo was edited, the probes live in /data/home/lucasbai/dsh_output/p4probe/ and only this JSON was written. Action for the lead: (1) withdraw the previous 1.043 mirror+staging item and mark it dead-by-premise, not unverified; do not spend an ABBA on it - its removable traffic measured at 0 bytes. (2) Close the memory/residency/allocator lane for this cycle: with THP of weights a closed door (ledger/074008), the only survivors are <=0.14% allocator residue, well under the 8.62 ms/step the bar needs. (3) If anyone later changes the mirror layout or the torch version, re-run the same census first (one substitute profiler call: count aten::clone/copy_/contiguous under SDPA and compare self-alloc against B*H_kv*L*D*itemsize) - it costs under 5 s and it is the difference between a 9% item and a dead one."
+}

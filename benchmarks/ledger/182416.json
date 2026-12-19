@@ -1,0 +1,49 @@
+{
+  "schema_version": 1,
+  "run_id": "182416",
+  "created_at": "2026-12-01T18:35:58+0800",
+  "branch": "bench-dev-improved-182416-agent1",
+  "proposal_id": "decode-eos-182416",
+  "agent": "agent1",
+  "tl_approval": "SIGNED:decode-eos-182416",
+  "tl_signoff": "REJECTED",
+  "decision": "rejected",
+  "reason": "No-gate correctness round, rejected under the release standard because there is no gate pass (perf_index is a declared sentinel, not a measurement). Every perf lane remains a measured closure: attention+KV whole lane deleted = 1.0184-1.0235, linear/GEMM bounded by the retired 1.027783 panel lane plus 1.0005 residue, host scheduling <= 1.0001, allocator 1.0087, and the only live single lever (decode-sampling B==1 KV mirror) prices at 1.0266 -- no single-variable compute change reaches the 1.092727 product. Two domains were closed as honest NO-OPs this round, so the open-lever set is now empty except the banned two-variable stack.",
+  "notes": "Repairs a reachable crash: config.eos was assigned tokenizer.eos_token_id verbatim over Config's int -1 default, and both readers of the field are int-only (ModelRunner.prepare_bans adds it to a set and range-checks it at model_runner.py:626-629; Scheduler._finish_reason compares a token id to it at scheduler.py:156). A checkpoint that declares None (no end token) or list[int] therefore raised TypeError inside a decode step -- after Scheduler.schedule had already charged the sequence a KV block -- which stranded the sequence and latched async_engine._fatal instead of rejecting the request; min_tokens is a public request field, so the ban window and hence the crash were client-reachable. normalise_eos() reduces the declaration to one int in [-1, vocab_size) at the single write point (llm_engine.py:44), which is the domain the existing ban filter already handles, so prepare_bans and the whole per-step decode path stay byte-identical and any int eos in range is published unchanged. Red-before on a git archive of c62b26b: eos=None -> TypeError '<=' not supported between int and NoneType, eos=[1,7] -> TypeError unhashable type list, engine.config.eos None where -1 is required (3 assertions, exit 1). Suite 1033 passed (base 989, +44); accuracy 12/12 exact; mutants M1 publish-verbatim, M2 bool-guard-dropped, M3 vocab-bound-dropped, M4 list-first-element all killed. Branch kept unmerged.",
+  "kind": "no_gate",
+  "config": null,
+  "provenance": null,
+  "rounds": null,
+  "model": {
+    "path": null,
+    "sha256": null
+  },
+  "gate_artifact": "benchmarks/results/gates/182416/no_gate.json",
+  "perf_index": 1.0,
+  "candidate": null,
+  "baseline": null,
+  "metrics": null,
+  "accuracy": {
+    "passed": true,
+    "exact": 12,
+    "total": 12,
+    "token_agreement": 1.0,
+    "mode": "exact",
+    "git_commit": "c62b26b6b6c6e833eccc0ca1c061bf806db740a5",
+    "model_sha256": "f47f71177f32bcd101b7573ec9171e6a57f4f4d31148d38e382306f42996874b",
+    "golden_sha256": "654aaf2a236d93e461ad4c350047d82c183f5da370e0ec1750d4c4368fd03f85",
+    "invalid_token_ids": null
+  },
+  "failure_reasons": [],
+  "gates": {
+    "G0_scope": true,
+    "G1_tests": true,
+    "G2_accuracy": true,
+    "G3_performance": false,
+    "G4_reproducibility": null,
+    "G5_review": false,
+    "G6_merge": false
+  },
+  "main_touched": false,
+  "gate_duration_s": null
+}

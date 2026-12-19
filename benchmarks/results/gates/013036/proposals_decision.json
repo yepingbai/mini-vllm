@@ -1,0 +1,87 @@
+{
+ "schema_version": 1,
+ "cycle": "013036",
+ "run_id": "013036",
+ "agent": "agent1",
+ "base_sha": "974898ab83060d250777cfa7e7cd352c16b6dcc4",
+ "branch": "bench-dev-improved-013036-agent1",
+ "filed": [
+  "013036-r1",
+  "013036-r2",
+  "013036-r3",
+  "013036-r4",
+  "013036-r5",
+  "013036-r6",
+  "013036-r7",
+  "013036-r8"
+ ],
+ "lane_count": 8,
+ "tl_approval": "APPROVED:013036-r8",
+ "one_variable": "The write mechanism of the catalogue: ``path.write_text(...)`` at ``scripts/version_snapshot.py:832`` -> the module's own ``_write_text_atomic(path, ...)`` (same-directory mkstemp, flush+fsync, chmod, os.replace), plus the one staging-glob line in ``snapshot()`` that sweeps the leftover name it mints. One call site, one file; ``update_index``'s signature, its payload-equality early return, the JSON bytes it produces and every reader are unchanged.",
+ "approved": {
+  "id": "013036-r8",
+  "approval": "APPROVED:013036-r8",
+  "landed": {
+   "files": [
+    "scripts/version_snapshot.py",
+    "tests/test_version_snapshot_index_atomic.py",
+    "tests/test_version_snapshot_atomic_refresh.py",
+    "README.md"
+   ],
+   "commit": "af4b387d88bdd2dbe809350b49b7178ee0d39ee3"
+  },
+  "why": "Seven of eight lanes closed themselves against arithmetic they measured rather than stories: deleting 100% of the host-side step tail is 1.00452, the only new attention candidate (fusing the mirror K/V pair) is <=1.0043 and is not even single-variable because the two destinations are non-adjacent slices of one flat buffer, the nearest untested GEMM literal (_BMM_PANELS_LARGE 4->2) is bounded at 1.02857 by the head read floor while the b8 body already streams its stack at 32.41 GB/s against a 69.7 GB/s same-bytes stream, the entire deletable memory mass is 3.69 ms (1.018072, and it is an unimplementable sum of overlapping closed masses), the whole tokenizer/sampling tail is 1.002818 because the sampler IS its argmax, and nothing new remains live in the correctness lane. r6 is the round's most valuable finding rather than a lever -- the 12/12 certificate is a batch-1 certificate, so a wrong 8-way mirror at r_b8=1.0927 scores 1.0300 and passes -- but it is already filed at 004012-p6 and cannot move perf_index at all. r8 is the only variable whose value does not depend on the instrument, and it is the same half-written-publication shape the last five publish-tooling rounds took: the catalogue versions/index.json was the last in-place rewriter in the chain, and all four of its readers (A87, A91, A92, make_live_dashboard's embedded seed) treat a torn prefix as 'no versions' rather than as an error."
+ },
+ "rejected": [
+  {
+   "id": "013036-r1",
+   "why": "Measured ceiling, not a hypothesis: the entire host-side step tail is 0.504 ms/step (prepare_decode 0.082 + prepare_sample 0.035 + sampler 0.357 with argmax alone 0.217 + tolist 0.006 + schedule 0.024), so deleting 100% of it is index 1.00452 and the legal 0.287 ms subset is 1.00256. A passable single-case shape needs 2.733 ms off b1 or 4.376 ms off b8 -- 5.4x to 15.2x MORE than the whole path that exists. hash_blocks and the preemption/fairness guard execute zero times under the gate's --no-prefix-cache, 256-block, single-request geometry."
+  },
+  {
+   "id": "013036-r2",
+   "why": "After the mirror landed (1.0436) the only new candidate is fusing the two mirror writes at attention.py:100-101, worth <=1.0043 index -- and it is not a legal single variable, because k_mirror and v_mirror are non-adjacent slices of the same flat buffer (model_runner.py:355-358), so a true one-call fuse has to change the mirror layout as well. It is also a decomposition of the already-closed 2.643 ms append (ceiling 1.0162), never additive to it."
+  },
+  {
+   "id": "013036-r3",
+   "why": "The lane corrects the brief: the 30.75 GB/s 'wall' is derived, not measured -- the b8 body streams 32.41 GB/s while the archived same-bytes stream on this host read 69.7 GB/s. The correction does not open the door: the nearest untested literal (_BMM_PANELS_LARGE 4->2) is bounded by the head read floor at 1.02857, and the rows==8 direction of the head microbench is the reverse of the b1 result (4 panels 27.7 ms vs 8 panels 16.7 ms)."
+  },
+  {
+   "id": "013036-r4",
+   "why": "Mass census: the whole deletable surface is 0.55 alloc + ~0.50 panel permute + 2.643 mirror append = 3.69 ms -> 1.018072, and 2.64 ms of that is already closed. The one NEW site the earlier censuses missed -- the per-layer int32->int64 cast of the decode mirror_index at attention.py:98, 28x/step on b8 and 0x on b1 -- is 0.067-0.140 ms/step = 1.00023-1.00046, ~90x below the 4-round MDE 1.0423 and inside the 4.4% same-arm spread recorded at 133009, so a gate on it would be a coin flip. The in-process knobs are already closed (threads pinned at the gate, MALLOC_* are pre-libc only, set_flush_denormal 0.997)."
+  },
+  {
+   "id": "013036-r5",
+   "why": "The sampler IS its argmax (0.2241 ms measured vs 0.2244 ms for a bare argmax of the same tensor), so only ~0.021-0.029 ms of the lane is bit-exact removable: the one constructible variable (hoisting the logits staging copy out of the step loop) is 21-25 us/step = 1.00020 and the physically impossible whole-host-face delete is 1.002818. Detokenizer and stop-string handling execute zero times inside the timed window (prompts arrive as list[int]; generate() runs only in warm())."
+  },
+  {
+   "id": "013036-r6",
+   "why": "The round's best finding, rejected as a duplicate rather than on the argument: the certificate defect is real (check_accuracy.py:133-141 sends one prompt per generate(), so the 12/12 certificate is batch-1 while the b8 limb is timed on an 8-deep decode; a wrong 8-way mirror at r_b8=1.0927 scores 1.0300 and PASSES) but it is already filed at 004012-p6 with a full red-first plan, and it cannot move perf_index at all -- the certificate runs after the timed window and only binds a payload (run_gate.py:767-792), so it contributes factor 1.000000. Carried, not re-derived."
+  },
+  {
+   "id": "013036-r7",
+   "why": "Nothing NEW remains live in this lane: the M=2 pad branch at linear.py:99-127 is unreachable for Qwen3-0.6B because the panel plan fires first, the b8 mirror read is coherent (reserve-then-commit leaves filled==end only on full acceptance, the ragged case bails, hole rows are gathered via mirror_rows), the -1 block-table padding cannot alias block 0 because prepare_block_tables emits int32 so decode's clamp_ mutates a copy, and the sampler's ban-then-scrub-then-argmax order is exact-identity on finite rows and pinned. The one dead pin left (the head 4-panel literal) forbids a lever already closed at 1.0085-1.0147."
+  },
+  {
+   "id": "013036-r8",
+   "why": "approved -- see approved.why"
+  }
+ ],
+ "reject_notes": {
+  "carried_debt": [
+   {
+    "id": "004012-p6",
+    "priority": 1,
+    "blocker": "10-minute box: a new certificate shape (one generate() over the 12 distinct prompts with per-lane exact prefix comparison) plus a two-arm injected-fault differential on a scratch worktree. Re-filed by 013036-r6 unchanged; it needs its own round, not a re-derivation.",
+    "next_round_first_step": "The red-first harness, not the fix: on unmodified HEAD both certificates pass, so the red must be attributable to the injected fault only. Inject a batch>1 row roll at attention.py:338-344 or a lane-i -> i+1 slot write at model_runner.py:643-668; require OLD green / NEW red with a named case and lane, then revert and rerun green, then the negative control (max_tokens -1 must report a length mismatch, not a mirror desync)."
+   },
+   {
+    "id": "013036-r4-int64",
+    "priority": 2,
+    "blocker": "Below the instrument: 0.067-0.140 ms/step on b8 only (1.00023-1.00046 index) against a 4.4% same-arm min spread and a 4-round MDE of 1.0423. Land it only as a by-product of a round that already touches prepare_decode, never as its own gate.",
+    "next_round_first_step": "Pin the dtype first (slots dtype == int64 and k_mirror rows bit-exact against the paged-scatter rows on b8), then fold the one-line change in with another prepare_decode edit."
+   }
+  ],
+  "stale_figures_corrected": "The 30.75 GB/s b8 body wall quoted by earlier rounds is derived, not measured: the body streams at 32.41 GB/s against an archived same-bytes stream of 69.7 GB/s on this host (lane r3). Any later lane citing 30.75 as a measured wall must re-measure first."
+ },
+ "decision_rule": "One variable per round; approve only a variable whose value does not depend on the instrument being able to resolve it, or whose measured ceiling clears r_b1*r_b8*r_pre >= 1.092727. r8 meets the first clause and needs no gate; r1-r5 and r7 fail the second on arithmetic; r6 is already filed and contributes exactly 1.000000."
+}

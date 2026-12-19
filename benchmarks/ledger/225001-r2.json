@@ -1,0 +1,49 @@
+{
+  "schema_version": 1,
+  "run_id": "225001-r2",
+  "created_at": "2026-12-04T22:50:58+0800",
+  "branch": "bench-dev-improved-225001-r2-agent1",
+  "proposal_id": "225001-r2-b8-provenance",
+  "agent": "agent1",
+  "tl_approval": "APPROVED:225001-r2-b8-provenance",
+  "tl_signoff": "agent1 (TL)",
+  "decision": "rejected",
+  "reason": "whether a row's self-identified B8 provenance is true: 90 no_gate rows state `X is vNNN's decode_b8 candidate`, and A113 resolves only the row ids those bases name -- its docstring records that it leaves quoted numbers alone. Nothing compared the sentence, or the b8_tok_s beside it, with the frozen candidate cell of versions/vNNN/metrics.csv, so a republished version or a copied basis keeps a provenance no checker recomputes. The arm reads only the self-identifying form (the looser prose that merely mentions a version makes no claim) and requires both the quoted number and the artifact's own field to equal the frozen candidate within the half-unit the two-decimal print rounds; 90 claims read, 90 matching, 0 drifted; 8 tests; no measurement. Nothing measured: no engine, gate, threshold or golden case changed; run_gate never started.",
+  "notes": "release-safety lane, no gate: every self-identified B8 provenance holds against its frozen bundle -- 90 claims, 90 matching, 0 drifted. 2192 passed, 1 warning. Post-publish archive is 523 rows.",
+  "kind": "no_gate",
+  "config": null,
+  "provenance": null,
+  "rounds": null,
+  "model": {
+    "path": null,
+    "sha256": null
+  },
+  "gate_artifact": "benchmarks/results/gates/225001-r2/no_gate.json",
+  "perf_index": 1.0,
+  "candidate": null,
+  "baseline": null,
+  "metrics": null,
+  "accuracy": {
+    "passed": null,
+    "exact": null,
+    "total": null,
+    "token_agreement": null,
+    "mode": null,
+    "git_commit": null,
+    "model_sha256": null,
+    "golden_sha256": null,
+    "invalid_token_ids": null
+  },
+  "failure_reasons": [],
+  "gates": {
+    "G0_scope": true,
+    "G1_tests": true,
+    "G2_accuracy": false,
+    "G3_performance": false,
+    "G4_reproducibility": null,
+    "G5_review": false,
+    "G6_merge": false
+  },
+  "main_touched": false,
+  "gate_duration_s": null
+}

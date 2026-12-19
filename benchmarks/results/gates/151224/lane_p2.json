@@ -1,0 +1,148 @@
+{
+ "id": "151224-l2",
+ "lane": "b1-gemv-dispatch-sweep",
+ "kind": "propose",
+ "variable": "raise _BMM_PANELS_LARGE from 4 to 16 for weights >= 64,000,000 elements (i.e. only the [151936,1024] lm_head), a one-constant edit at mini_vllm/layers/linear.py:47",
+ "bit_exact": "verified with torch.equal on the full [M,151936] logits for M in {1,8} and panels in 1..32 (max|diff| 0.0); NOT equal at panels 64 and 128 (98/303 sampled elements differ)",
+ "hypothesis": "The 622 MB lm_head is the largest single weight object in the step and runs on a 4-panel bmm at 43.3 GB/s while the same-shape read control reaches far higher; more panels per bmm call should stream it faster without changing any dot product.",
+ "single_variable": "_BMM_PANELS_LARGE: 4 -> 16",
+ "files": [
+  "mini_vllm/layers/linear.py"
+ ],
+ "expected_effect": {
+  "control_panels4_ms": [
+   14.37,
+   15.405
+  ],
+  "control_gb_per_s": 43.3,
+  "panels8_ms": 18.846,
+  "panels16_ms": [
+   25.03,
+   26.979
+  ],
+  "panels16_gb_per_s": 46.6,
+  "panels32_ms": [
+   11.651,
+   13.419
+  ],
+  "panels32_gb_per_s": 53.4,
+  "panels64_128_bit_exact": false,
+  "aggregate_28L_plus_head_control_ms": [
+   26.024,
+   28.677
+  ],
+  "delta_fraction": -0.038,
+  "b1_ms_saved_range": [
+   1.0,
+   1.7
+  ],
+  "b1_step_ms": 63.4455,
+  "cbrt_index_at_1_7_ms": 1.009
+ },
+ "risk": "The branch at linear.py:40-47 is gated on numel, not on M, so raising the constant changes the M<=8 body shapes as well as the M=1 head - and linear.py:40-47 records a contrary M=8 measurement (8 panels 34 GB/s vs 4 panels 52 GB/s), which is exactly the b8 case this gate would have to keep. Panels 64/128 are not bit-equal.",
+ "test_plan": "Gate both cases before any merge: run_gate.py --baseline-ref prerelease --candidate-repo . --model /data/home/lucasbai/models/Qwen3-0.6B --reps 1 --rounds 4 --accuracy, and read r_b8 as the pass/fail because r_b1 alone is inside its sample sd.",
+ "measurements": {
+  "head_151936x1024": {
+   "control_panels4_ms": [
+    14.37,
+    15.405
+   ],
+   "control_gb_per_s": 43.3,
+   "p1": null,
+   "p8_ms": 18.846,
+   "p16_ms": [
+    13.352,
+    13.707
+   ],
+   "p16_gb_per_s": 46.6,
+   "p32_ms": [
+    11.651,
+    13.419
+   ],
+   "p32_gb_per_s": 53.4
+  },
+  "bit_exactness": {
+   "equal_panels": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10,
+    11,
+    12,
+    13,
+    14,
+    15,
+    16,
+    17,
+    18,
+    19,
+    20,
+    21,
+    22,
+    23,
+    24,
+    25,
+    26,
+    27,
+    28,
+    29,
+    30,
+    31,
+    32
+   ],
+   "not_equal_panels": [
+    64,
+    128
+   ],
+   "mismatch_example": "98 of 303 sampled elements differ at p=64",
+   "max_abs_diff_at_p16": 0.0
+  },
+  "aggregate": {
+   "control_ms": [
+    26.024,
+    28.677
+   ],
+   "p16_ms": [
+    25.03,
+    26.979
+   ],
+   "min_saving": 0.994,
+   "median_saving": 1.698,
+   "pct": -3.8
+  },
+  "anchor_scaled_b1": {
+   "step_ms": 63.4455,
+   "saving_ms_range": [
+    1.0,
+    1.7
+   ],
+   "index": 1.009
+  },
+  "caveat_cache_inflation": {
+   "gate_up_gb_per_s": 285,
+   "note": "0.09-0.15 ms body-shape cells are cache-resident and cannot be summed into a step"
+  }
+ },
+ "bound": "The lever is real but too small to clear the bar by an order of magnitude. On the [151936,1024] head, 16 panels measures 13.352/13.707 ms against the shipped 4-panel 14.370/15.405 ms, i.e. 46.6 vs 43.3 GB/s and about 1.0-1.7 ms per step at real load; scaled onto the frozen 63.4455 ms b1 step that is cbrt(63.4455/61.75..62.45) = 1.005-1.009, and even the 32-panel point (11.651 ms, 53.4 GB/s) only reaches ~1.011. The bar from one case is 1.0927 and needs 5.38 ms out of the b1 step outright, so the construction cannot be the round's accepted variable on magnitude alone. The mechanism is also mis-gated: linear.py:40-47 selects the large-panel branch by numel >= 64,000,000, so the same constant governs M<=8 body weights, and the code's own measurement there says 4 panels win (34 vs 52 GB/s) - which is the b8 case, whose 78.764 tok/s the gate divides by.",
+ "verdict": "PROPOSE",
+ "note": "Filed because it is the only measured, bit-exact, single-constant win any of the eight lanes produced this round, and because a negative on it is worth recording. The TL does not approve it, for three measured reasons: (1) magnitude - 1.0-1.7 ms of a 63.4455 ms step is index ~1.006-1.009, an order of magnitude under the 1.0927 single-case bar; (2) scope - the numel gate means it also rewrites the M=8 body path, where linear.py:40-47 records the opposite ordering and the b8 case carries two thirds of the cube root; (3) the 0.09-0.15 ms body cells in the lane's own table are cache-resident (285 GB/s on gate_up) and cannot be summed into a per-step saving. Independently: b1 has the archive's largest per-round sample sd (4.39%), so a b1-only 1.7 ms lever has no gate power at all - it would be measured as noise.",
+ "evidence": [
+  "mini_vllm/layers/linear.py:38",
+  "mini_vllm/layers/linear.py:40-47",
+  "mini_vllm/layers/linear.py:99-120",
+  "mini_vllm/layers/linear.py:109-113",
+  "mini_vllm/layers/linear.py:121-127",
+  "mini_vllm/layers/embed_head.py:67-69",
+  "/data/home/lucasbai/models/Qwen3-0.6B/config.json"
+ ],
+ "schema_version": 1,
+ "cycle": "151224",
+ "agent": "agent1",
+ "read_only": true
+}

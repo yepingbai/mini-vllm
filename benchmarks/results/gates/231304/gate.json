@@ -1,0 +1,96 @@
+{
+ "cycle": "231304",
+ "kind": "gate",
+ "branch": "bench-dev-improved-231304-agent1",
+ "base_sha": "d08285e8834eb86e0d463f4e636201243d5c4f8e",
+ "candidate_sha": "70d98807b709bfccf951a741a933cb568bed5bf8",
+ "base_sha_note": "Verified at start: refs/heads/prerelease == refs/remotes/origin/prerelease == d08285e (the cycle 224801 artifacts commit); refs/heads/main == 882232a and was never touched. The branch was cut from that tip. The gate measured the pre-commit worktree, which is why comparison.json carries candidate.dirty=true and failure_reasons[0] is candidate_worktree_dirty: the dirty content was (a) the two patched files and (b) the archive directory benchmarks/results/gates/231304/ that the gate itself writes into. The code that was measured was committed unchanged as 70d9880 immediately afterwards, so `git diff` between the measured code and that commit is empty; the only difference is that the artifacts now sit at the archive paths. This reason is recorded as it stands rather than wished away: the run measured a worktree, not a commit.",
+ "approved_proposal": "gem-231304",
+ "tl_approval": "APPROVED:gem-231304",
+ "tl_verdict": ".orchestrator/tl/231304.json",
+ "proposals_received": 8,
+ "decision": "rejected",
+ "passed": false,
+ "perf_index": 1.0176993577395392,
+ "b8_tok_s": 81.84079153856023,
+ "b8_baseline_tok_s": 79.87063140956651,
+ "b8_basis": "Measured this cycle, paired ABBA over 4 rounds and two passes with opposite start order, 8 samples per side: decode_b8 79.8706 -> 81.8408 tok/s (ratio 1.02467, CV 1.39% / 1.89%). Per-round b8 ratios 1.0208 / 1.0533 / 1.0310 / 1.0011 -- positive in 3 of 4 rounds. The arena helped here less than the b1 estimate predicted: b8 is GEMM-throughput bound at M=8 (29.3 GFLOP/s vs 88.4 at M=128), so only the weight-stream share of the step moved, which is why the +5.9% the specialist projected for b8 came in at +2.5%.",
+ "b1_basis": "decode_b1 16.2235 -> 16.7570 tok/s (ratio 1.03288, CV 5.70% / 5.83%): the case the change is aimed at. Per-round b1 ratios 1.0510 / 1.0275 / 1.0112 / 1.0108 -- above 1.0 in 4 of 4 rounds, which is the strongest evidence in this run that the mechanism is real rather than a session offset. The b1 CV (5.7-5.8%) is the highest of the three cases and is the reason a +3.3% point estimate cannot be separated from noise by one 4-round gate.",
+ "prefill_basis": "prefill_512 ttft 1325.24 -> 1330.67 ms (ratio 0.99592, CV 1.78% / 0.95%): flat, exactly as designed. prefill is one M=512 forward whose weight share is negligible against 512x512 attention and GEMM work, so the arena changes nothing measurable here. Its four per-round ratios (0.9954 / 0.9980 / 0.9912 / 1.0035) are all within 1% of 1.0.",
+ "one_variable": "The memory layout of the weight payload: 226 scattered anonymous mappings with 4 KiB pages (AnonHugePages 0 kB) became one contiguous mapping backed by 2 MiB huge pages, values copied verbatim. Nothing else moved: no kernel changed, no GEMM shape changed, no thread count changed, no op was fused. The second hunk in this commit (hasattr(model, 'named_parameters') guard) is not a second variable -- it is what keeps tests/test_seq_block_size.py's _DummyModel stand-in working and has no effect on a real model, which always has named_parameters.",
+ "timed_path_untouched": false,
+ "timed_path_proof": [
+  "git diff --name-only d08285e 70d9880 -> mini_vllm/engine/model_runner.py, mini_vllm/utils/loader.py; the model_runner hunk is one added call site (line 107 area, after load_model) and the loader hunk is a new function, so the per-step code path is unchanged in source",
+  "python -m pytest tests/ -q -p no:cacheprovider -> see pytest.json (full suite on the committed tree)",
+  "python benchmarks/check_accuracy.py --model /data/home/lucasbai/models/Qwen3-0.6B --out benchmarks/results/gates/231304/accuracy.json -> 12/12 exact, token_agreement 1.0000, git_commit 70d9880"
+ ],
+ "why_not_accepted": "perf_index 1.0176993577395392 < 1.03. The bar was not met, no merge, the branch keeps the code. This is the honest outcome and it is also the informative one: the four per-round b1 ratios are all above 1.0 and the b1/b8 point estimates are +3.3% / +2.5%, so the mechanism the gem lane measured (identical M=1 stream 15-17% faster after MADV_HUGEPAGE) is real but does not translate into a 3% step win, because the weight stream is only 62% of a b1 step and less on b8.",
+ "defect_measured": "Not a correctness round: the payload is copied verbatim (max|after-before| = 0.0 over all 227 parameters, the tied lm_head/embed_tokens storage stays shared) and accuracy is 12/12 exact, so nothing is broken by this change. The defect this round measured is the opposite: a real, mechanism-verified ~2.5% weight-stream gain that the 3% bar refuses. The specialist's own estimate (1.055 best, 1.035 floor) was optimistic by ~2-3.5 pp, and this run is the measurement that says so.",
+ "test_suite": "python -m pytest tests/ -q -p no:cacheprovider",
+ "accuracy": {
+  "path": "benchmarks/results/gates/231304/accuracy.json",
+  "exact": 12,
+  "token_agreement": 1.0,
+  "passed": true,
+  "git_commit": "70d98807b709bfccf951a741a933cb568bed5bf8",
+  "note": "Re-run after committing the code so that accuracy.json's git_commit is 70d9880, the candidate_sha. The gate's own --accuracy pass (inside the same run, commit d08285e = the same code content) also returned 12/12."
+ },
+ "main_touched": false,
+ "rounds": 4,
+ "round_details": [
+  {
+   "round": 1,
+   "order": "ABBA",
+   "start_order": "baseline-first",
+   "decode_b8": 1.0208035698992537,
+   "decode_b1": 1.0510223713162057,
+   "prefill_512": 0.9954348718295816,
+   "perf_index": 1.0221681166911145
+  },
+  {
+   "round": 2,
+   "order": "BAAB",
+   "start_order": "baseline-first",
+   "decode_b8": 1.053290060765281,
+   "decode_b1": 1.0275208363392165,
+   "prefill_512": 0.9980360589499054,
+   "perf_index": 1.026033684145364
+  },
+  {
+   "round": 3,
+   "order": "ABBA",
+   "start_order": "candidate-first",
+   "decode_b8": 1.030966929246918,
+   "decode_b1": 1.0112417207017617,
+   "prefill_512": 0.991192320569334,
+   "perf_index": 1.0110032398821094
+  },
+  {
+   "round": 4,
+   "order": "BAAB",
+   "start_order": "candidate-first",
+   "decode_b8": 1.0010610022164939,
+   "decode_b1": 1.0108024910005065,
+   "prefill_512": 1.0034735781491866,
+   "perf_index": 1.0051038337034692
+  }
+ ],
+ "candidate_changed_files": [
+  "mini_vllm/engine/model_runner.py",
+  "mini_vllm/utils/loader.py"
+ ],
+ "changed_files": [
+  "mini_vllm/engine/model_runner.py",
+  "mini_vllm/utils/loader.py"
+ ],
+ "gate_environment": {
+  "loadavg_1_5_15": [
+   6.775390625,
+   7.51220703125,
+   13.2041015625
+  ],
+  "duration_s": 224.10861416719854,
+  "note": "Started in the quietest window of the session (loadavg 3.47 at launch; 6.78/7.51/13.20 recorded at the end of the run). Previous cycles' gates ran at loadavg 4-88 with eight specialist lanes resident; this one had no lane computing during the timed section, which is why it is quotable as a real attempt rather than a load-contaminated one."
+ },
+ "reason": "Rejected on the perf bar: perf_index 1.018 < 1.03. Everything else in the round is green -- accuracy 12/12 exact, 989 tests pass on the committed tree, no timed-path source change beyond one call site, one variable only. The measurement itself is of unusually good quality for this archive: b1 above 1.0 in 4/4 rounds, b8 in 3/4, prefill flat within 1%, and a quiet box. It says the huge-page arena buys ~2.5% and not 3%, so the round is rejected and the code stays on bench-dev-improved-231304-agent1."
+}

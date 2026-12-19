@@ -1,0 +1,46 @@
+{
+  "schema_version": 1,
+  "run_id": "083006",
+  "created_at": "2026-11-30T08:36:10+0800",
+  "branch": "bench-dev-improved-083006-agent1",
+  "proposal_id": "",
+  "agent": "agent1",
+  "tl_approval": "",
+  "tl_signoff": "REJECTED:no_approved_proposal",
+  "decision": "rejected",
+  "reason": "no_approved_proposal: 7/8 lanes measured abstain and the 8th (verification rows-aware bmm panels) is self-declared 1.021-1.025; its domain owner gemm-linear measured the same lever at 1.044 B1 x 1.019 B8 => ~1.021 on a real ABBA slice, it bundles two tiers (head P8 is a re-run of gated 051009/080007), and the B8 non-head GEMM already runs at ~410 GFLOPS vs a 435 GFLOPS same-shape sgemm peak so the residual panel headroom is ~6%. Strongest new attention lever (flat token-index gather) measured B8 1.0176 => perf_index ~1.008; the B>1 zero-copy view was gated at 065006 (1.011). No gate burned, per 060012/061009/065006 precedent.",
+  "notes": "8 proposals at .orchestrator/proposals/083006 (7 abstain + 1 sub-threshold proposal); TL record .orchestrator/tl/083006.json. Branch retained at base 035a20b, no commit, no merge, prerelease at 035a20b, main untouched. Box was unusually quiet this cycle (loadavg 0.56 vs 5-7 in earlier noisy cycles), so the abstains are measurement-clean rather than noise-driven. Structural exit for the owner: the sub-threshold value-safe levers (074008 THP B8 1.064, 080007 head operand flip B1 1.044, 051009 head panels B1 1.037, flat-token gather B8 ~1.024, 061009 packed panels B8 1.076 at +2.38GB RSS) cannot accumulate under a one-variable + 1.03 cube-root gate; either authorise one explicit stack cycle or move to RELEASE_STANDARD 3.3 numerics, the only lever that cuts the 2.38GB/step weight stream that now binds B8 at the sgemm roofline.",
+  "perf_index": null,
+  "candidate": {
+    "repo": "/data/home/lucasbai/code/mini-vllm",
+    "sha": "035a20b4cfba528a0b182a63fa1bce7209e7fdb4",
+    "branch": "bench-dev-improved-083006-agent1",
+    "dirty": false,
+    "commit_created": false
+  },
+  "baseline": {
+    "ref": "prerelease",
+    "sha": "035a20b4cfba528a0b182a63fa1bce7209e7fdb4"
+  },
+  "metrics": null,
+  "accuracy": {
+    "passed": null,
+    "exact": null,
+    "total": null,
+    "token_agreement": null
+  },
+  "failure_reasons": [
+    "no_gate_burned: no approved single-variable proposal could reach perf_index>=1.03"
+  ],
+  "gates": {
+    "G0_scope": false,
+    "G1_tests": null,
+    "G2_accuracy": false,
+    "G3_performance": false,
+    "G4_reproducibility": true,
+    "G5_review": false,
+    "G6_merge": false
+  },
+  "main_touched": false,
+  "gate_duration_s": 0
+}

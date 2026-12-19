@@ -1,0 +1,49 @@
+{
+ "cycle": "165004-r2",
+ "kind": "no_gate",
+ "decision": "rejected",
+ "branch": "bench-dev-improved-165004-r2-agent1",
+ "base_sha": "1793963",
+ "main_touched": false,
+ "passed": false,
+ "perf_index": 1.0,
+ "failure_reasons": [],
+ "b8_tok_s": 78.76,
+ "b8_basis": "not re-measured. 78.76 is v011's decode_b8 candidate (row 033005), the archive's latest accepted B8; this cycle changed no engine file, no gate code and no golden case.",
+ "approved_proposal": "a row's published ratio must be the division of its own two scalars",
+ "one_variable": "whether a ledger row's own published ratio is the division of the two scalars frozen beside it in the same case block -- metrics.decode_b8.ratio_tok_s and metrics.decode_b1.ratio_tok_s against candidate.primary_tok_s / baseline.primary_tok_s, and metrics.prefill_512.ratio_ttft_base_over_candidate against baseline.ttft_p50_ms / candidate.ttft_p50_ms (the writer is scripts/run_gate.py case_ratio); 88 rows carry a ratio, 264 quotients replayed, 0 drift at 1e-12 relative; 10 tests covering a clean row, a mutated decode ratio, a mutated prefill ttft ratio, the inverted quotient, a two-row archive, a block without a ratio, a block missing a scalar, a zero baseline, an empty metrics block and a row without metrics; no measurement",
+ "reason": "whether a ledger row's own published ratio is the division of the two scalars frozen beside it in the same case block -- metrics.decode_b8.ratio_tok_s and metrics.decode_b1.ratio_tok_s against candidate.primary_tok_s / baseline.primary_tok_s, and metrics.prefill_512.ratio_ttft_base_over_candidate against baseline.ttft_p50_ms / candidate.ttft_p50_ms (the writer is scripts/run_gate.py case_ratio); 88 rows carry a ratio, 264 quotients replayed, 0 drift at 1e-12 relative; 10 tests covering a clean row, a mutated decode ratio, a mutated prefill ttft ratio, the inverted quotient, a two-row archive, a block without a ratio, a block missing a scalar, a zero baseline, an empty metrics block and a row without metrics; no measurement. Nothing measured: no engine, gate, threshold or golden case changed; run_gate never started.",
+ "proposals": {
+  "filed": [
+   "165004-r2-ratio-arithmetic"
+  ],
+  "approved": "165004-r2-ratio-arithmetic",
+  "approved_round": "release-safety",
+  "not_filed": [
+   "performance lanes (attn, linear, mem, sched, tok, docs, meth): not filed -- closed against the corrected decode model in 152040, every ceiling below the ~5% a draw must clear under the 77% CV refusal rate.",
+   "164218-versions-index-projection (versions/index.json vs the 11 vNNN manifests, 196 identities, 0 drift) and 164218-gate-registry-md-projection (GATE_REGISTRY.md vs gate_registry.json, 2910 cells + 3 digests, 0 drift): both clean, both still carried -- only one variable is built per cycle."
+  ],
+  "record": "benchmarks/results/gates/165004-r2/proposals_decision.json"
+ },
+ "changed_files": [
+  "scripts/check_evidence.py",
+  "tests/test_check_evidence_ratio_arithmetic.py",
+  "benchmarks/results/gates/165004-r2/proposals_decision.json",
+  "benchmarks/results/gates/165004-r2/pytest.json",
+  "benchmarks/results/gates/165004-r2/no_gate.json",
+  ".orchestrator/proposals/165004-r2/",
+  "benchmarks/ledger/165004-r2.json"
+ ],
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/165004-r2/pytest.json",
+  "baseline": 1907,
+  "passed": 1917,
+  "failed": 0,
+  "delta": 10,
+  "raw": "1917 passed, 1 warning",
+  "note": "full suite on branch bench-dev-improved-165004-r2-agent1 with the ratio-arithmetic arm in place (1917 = 1907 baseline, which already carries A77-A84, + 10 new tests)."
+ },
+ "timed_path_untouched": true,
+ "timed_path_proof": "The construction touched only scripts/check_evidence.py and one new test file; git status --porcelain otherwise shows only this cycle's gate artifacts, the ledger row and the gitignored proposal dir. The ledger rows were read, never written.",
+ "note": "release-safety lane: every published ratio is the quotient of its own two scalars -- 264 quotients across 88 rows, 0 drift at 1e-12 relative."
+}

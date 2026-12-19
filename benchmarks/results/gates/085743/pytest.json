@@ -1,0 +1,31 @@
+{
+ "schema_version": 1,
+ "cycle": "085743",
+ "passed": 4855,
+ "failed": 0,
+ "skipped": 0,
+ "xfailed": 1,
+ "errors": 0,
+ "raw": "4855 passed, 1 xfailed, 1 warning in 1170.75s (0:19:30)",
+ "command": "env -u MINI_VLLM_PREFILL_THREADS python -m pytest -q -p no:cacheprovider > /data/home/lucasbai/dsh_output/085743/prod/pytest_full.log 2>&1; echo FULL_SUITE_EXIT=$? >> 同一份日志",
+ "head": "9a265d70",
+ "run_head": "9a265d70",
+ "note": "实测：`4855 passed, 1 xfailed, 1 warning in 1170.75s (0:19:30)`，`FULL_SUITE_EXIT=0`（这一轮的日志自己写出了退出码，上一轮是反推的）。这是本轮**唯一**一遍全套件，跑在干净的已提交树上（`HEAD=9a265d70800524b5adfc611e3462f497b60fc460`，树 `d8bb9a27375c59004e2ef3c3399a4d12ec98b3f6`，`git status --porcelain` 为空），且跑之前 `benchmarks/results/gates/085743/` 尚不存在。`4855 = 4854 + 1` 正是本轮新增的那条用例（`tests/test_check_evidence_doc_cli_flags.py::test_span_owner_same_as_first_script_has_no_divergence_note`）；`xfailed` 仍是那 1 条。日志：`/data/home/lucasbai/dsh_output/085743/prod/pytest_full.log`。",
+ "exit_code": 0,
+ "exit_code_source": "日志末行 `FULL_SUITE_EXIT=0`（本轮把 `$?` 追加进日志，不再靠汇总行反推）。",
+ "flake": {
+  "runs_this_cycle": 1,
+  "result": "one run, green; no test node failed and then passed with the tree unchanged. The suite ran on the final construction tree, so there was no need to re-run"
+ },
+ "doc_reading_tests": null,
+ "doc_reading_tests_note": "这一栏沿用前几轮的写法留 null：没有 arm 读它、`scripts/` 里也没有写它的地方。本轮改的是一条 WARN 文案、钉它的测试与 runbook，A198 本身由 `check_evidence.py` 覆盖；套件里没有读 runbook 的测试节点。",
+ "created_at": "2026-12-13T09:34:01+0800",
+ "published": {
+  "final_head": "9a265d70800524b5adfc611e3462f497b60fc460",
+  "final_tree": "d8bb9a27375c59004e2ef3c3399a4d12ec98b3f6",
+  "refs_containing": [
+   "refs/heads/bench-dev-improved-085743-agent1"
+  ],
+  "contract": "run-tree-sha/1"
+ }
+}

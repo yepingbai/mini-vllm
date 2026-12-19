@@ -1,0 +1,56 @@
+{
+ "approved_proposal": "a B8 stated as a version's candidate must be that version's candidate",
+ "b8_basis": "not re-measured. 78.76 is v011's decode_b8 candidate (row 033005); this cycle changed no engine file, no gate code and no golden case.",
+ "b8_tok_s": 78.76,
+ "base_sha": "f845b78",
+ "branch": "bench-dev-improved-225001-r2-agent1",
+ "changed_files": [
+  "scripts/check_evidence.py",
+  "README.md",
+  "tests/test_check_evidence_b8_provenance.py",
+  "benchmarks/results/gates/225001-r2/proposals_decision.json",
+  "benchmarks/results/gates/225001-r2/pytest.json",
+  "benchmarks/results/gates/225001-r2/no_gate.json",
+  ".orchestrator/proposals/225001-r2/",
+  "benchmarks/ledger/225001-r2.json"
+ ],
+ "cycle": "225001-r2",
+ "decision": "rejected",
+ "failure_reasons": [],
+ "kind": "no_gate",
+ "main_touched": false,
+ "note": "release-safety lane: every self-identified B8 provenance holds against its frozen bundle -- 90 claims, 90 matching, 0 drifted.",
+ "one_variable": "whether a row's self-identified B8 provenance is true: 90 no_gate rows state `X is vNNN's decode_b8 candidate`, and A113 resolves only the row ids those bases name -- its docstring records that it leaves quoted numbers alone. Nothing compared the sentence, or the b8_tok_s beside it, with the frozen candidate cell of versions/vNNN/metrics.csv, so a republished version or a copied basis keeps a provenance no checker recomputes. The arm reads only the self-identifying form (the looser prose that merely mentions a version makes no claim) and requires both the quoted number and the artifact's own field to equal the frozen candidate within the half-unit the two-decimal print rounds; 90 claims read, 90 matching, 0 drifted; 8 tests; no measurement.",
+ "passed": false,
+ "perf_index": 1.0,
+ "proposals": {
+  "approved": "225001-r2-b8-provenance",
+  "approved_round": "release-safety",
+  "filed": [
+   "225001-r2-b8-provenance"
+  ],
+  "not_filed": [
+   "performance lanes (attn, linear, mem, sched, tok, meth): not filed -- closed against the corrected decode model in 152040, every ceiling below the ~5% a draw must clear under the 77% CV refusal rate.",
+   "test_suite.artifact path / sibling pytest.json agreement: already owned -- A34/A48/A59 read the sibling artifact, and the three PENDING dirs (001511, 010139, 214206) are already advisories.",
+   "trend.json and the frozen dashboard vs the manifest: already bound by A13/A87.",
+   "every no_gate row that merely names a version without claiming to quote it: REFUSED -- 11 of the 230 version-mentioning rows quote a locally measured B8 rather than the frozen candidate, so binding mentions rather than self-identification would write 11 advisories about prose that never claimed the number.",
+   "README's '3 个 Python 版本' vs the CI matrix: only 1 claim; the CI harness contract (A120) is the substantive half of that row.",
+   "the .github/workflows/ci.yml matrix vs pyproject requires-python: only 1 claim, too thin to arm.",
+   "documented analysis counts in docs (e.g. the historical '366 条账本行'): frozen history, not a current claim.",
+   "A113 numeric extension beyond this form: REFUSED again -- the remaining quotes are sample medians, not candidates."
+  ],
+  "record": "benchmarks/results/gates/225001-r2/proposals_decision.json"
+ },
+ "reason": "whether a row's self-identified B8 provenance is true: 90 no_gate rows state `X is vNNN's decode_b8 candidate`, and A113 resolves only the row ids those bases name -- its docstring records that it leaves quoted numbers alone. Nothing compared the sentence, or the b8_tok_s beside it, with the frozen candidate cell of versions/vNNN/metrics.csv, so a republished version or a copied basis keeps a provenance no checker recomputes. The arm reads only the self-identifying form (the looser prose that merely mentions a version makes no claim) and requires both the quoted number and the artifact's own field to equal the frozen candidate within the half-unit the two-decimal print rounds; 90 claims read, 90 matching, 0 drifted; 8 tests; no measurement. Nothing measured: no engine, gate, threshold or golden case changed; run_gate never started.",
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/225001-r2/pytest.json",
+  "baseline": 2184,
+  "delta": 8,
+  "failed": 0,
+  "note": "full suite on branch bench-dev-improved-225001-r2-agent1 with the B8-provenance arm in place (2192 = 2184 baseline, which already carries A77-A120, + 8 new tests).",
+  "passed": 2192,
+  "raw": "2192 passed, 1 warning"
+ },
+ "timed_path_proof": "The construction touched scripts/check_evidence.py and one new test file; the only other edit is one README number, which A119 requires to follow the collected count. git status --porcelain otherwise shows this cycle's gate artifacts, the ledger row and the gitignored proposal dir. No engine, gate, golden case or benchmark harness file was written.",
+ "timed_path_untouched": true
+}

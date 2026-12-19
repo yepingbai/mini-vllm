@@ -1,0 +1,116 @@
+{
+ "id": "105644-y2",
+ "lane": "Lane 2 (Attention/KV cache)",
+ "verdict": "NO-PROPOSAL",
+ "hypothesis": "Candidate hypotheses probed this round (all four already-suggested ideas, each measured on the real tiny-engine CPU fp32 path before dismissing): (H4) the batched b>1 ragged decode feeds SDPA a key mask whose length disagrees with the gathered KV rows, because prepare_block_tables pads short block tables with -1 (mini_vllm/engine/model_runner.py:565) and _naive_decode clamps those to block 0 (mini_vllm/layers/attention.py:348), so a short row's gathered tail holds another live sequence's tokens and only key_mask (mini_vllm/layers/attention.py:360) excludes them; (H1/H3) a KV row is written at a position the sequence never claims, or num_cached_tokens disagrees with rows written, across chunked-prefill boundaries and decode interleaves; (H2) prefix-cache block-hash bookkeeping (mini_vllm/engine/block_manager.py:217) diverges from the freed-block set across double preemption. All three hypotheses are refuted by measurement below.",
+ "single_variable": "The one thing varied per probe run: the decode batch's length profile (uniform vs ragged) for H4, and the KV-pool size / prefill token budget (max_num_batched_tokens 256 -> 4, num_kvcache_blocks 256 -> 16) to force chunked prefill and repeated preemption, for H1/H2/H3.",
+ "files": [
+  "mini_vllm/layers/attention.py",
+  "mini_vllm/engine/model_runner.py",
+  "mini_vllm/engine/block_manager.py",
+  "mini_vllm/engine/scheduler.py"
+ ],
+ "expected_effect": "None (no change proposed). If a defect had been confirmed, the reachable-paths-only ceiling for the ragged-mask idea was bounded by how many decode steps actually run ragged with b>1; the measured engine never produced a wrong row, so the expected effect of the candidate fix is zero on these workloads.",
+ "risk": "N/A for NO-PROPOSAL. Residual risk is coverage, not code: the masked-ragged path is only exercised by >=2 concurrently decoding sequences of unequal length, and the prefix-cache/preemption path only by pools small enough to preempt; both were driven deliberately here (see measurements) but only on a 0.6B-class random tiny config with 12-token completions, not on the full Qwen3-0.6B weights.",
+ "test_plan": "Scratch probes only, no repo tests, no suite run. (1) probe_ragged.py monkeypatches mini_vllm.layers.attention._naive_decode, and for every b>1 decode step recomputes each row's attention exactly as _gather_cached(k_cache,v_cache,block_table[i],context_lens[i]) + unmasked _sdpa, then reports max abs / max relative deviation from the batched masked output. (2) probe_pfx.py compares greedy completion token ids of 7 prompts (including a duplicated prompt to force a prefix-cache hit) against a reference run with enable_prefix_caching=False, max_num_batched_tokens=256 and a 256-block pool, while sweeping the pool/budget down to 16 blocks / 4 tokens per step to force chunked prefill and preemption; requires preemptions>0 in the small configs. A follow-up (not run, out of budget) would be the same two probes on the full Qwen3-0.6B fp32 checkpoint.",
+ "ceiling_estimate": "0 (no defect found, nothing to land). Absolute bound if a fix had been justified: the ragged-mask path is 1 tensor op (key_mask construction, mini_vllm/layers/attention.py:360) executed once per layer per ragged decode step; on CPU fp32 0.6B that is below the measurable noise floor of a step, i.e. <=1% of decode time at best, and the correctness upside measured here is 5.96e-08 abs (fp32 ULP), so there is no accuracy headroom to recover either.",
+ "measurements": {
+  "ragged_masked_decode_max_abs_dev_vs_exact_gather": 5.960464477539063e-08,
+  "ragged_masked_decode_max_rel_dev_vs_exact_gather": 2.9174236934492977e-07,
+  "ragged_decode_steps_checked": 90,
+  "ragged_decode_rows_checked": 372,
+  "ragged_decode_steps_with_mirror_live": 0,
+  "uniform_b1_branch": "not exercised by these probes (b>1 only); uniform_steps=0 because every multi-sequence decode step in all three configs was ragged",
+  "engine_runs_ragged_probe": 3,
+  "engine_configs_ragged_probe": "num_kvcache_blocks/max_num_batched_tokens = 64/16, 40/8, 24/8; kvcache_block_size=4; max_model_len=128/128/96; max_num_seqs=5; device=cpu dtype=float32; enforce_eager=True; enable_prefix_caching=True; preemptions=0 in all three",
+  "prefix_cache_equivalence_mismatched_prompts": 0,
+  "prefix_cache_equivalence_prompt_completions_compared": 42,
+  "prefix_cache_equivalence_prompts": 7,
+  "prefix_cache_equivalence_configs": [
+   {
+    "num_kvcache_blocks": 256,
+    "max_num_batched_tokens": 256,
+    "prefix_caching": false,
+    "preemptions": 0,
+    "mismatched_prompts": []
+   },
+   {
+    "num_kvcache_blocks": 256,
+    "max_num_batched_tokens": 256,
+    "prefix_caching": true,
+    "preemptions": 0,
+    "mismatched_prompts": []
+   },
+   {
+    "num_kvcache_blocks": 64,
+    "max_num_batched_tokens": 16,
+    "prefix_caching": true,
+    "preemptions": 0,
+    "mismatched_prompts": []
+   },
+   {
+    "num_kvcache_blocks": 40,
+    "max_num_batched_tokens": 8,
+    "prefix_caching": true,
+    "preemptions": 0,
+    "mismatched_prompts": []
+   },
+   {
+    "num_kvcache_blocks": 24,
+    "max_num_batched_tokens": 8,
+    "prefix_caching": true,
+    "preemptions": 1,
+    "mismatched_prompts": []
+   },
+   {
+    "num_kvcache_blocks": 16,
+    "max_num_batched_tokens": 4,
+    "prefix_caching": true,
+    "preemptions": 5,
+    "mismatched_prompts": []
+   }
+  ],
+  "max_preemptions_observed": 5,
+  "reference_completion_length_tokens": 12,
+  "reference_tokens_prompt0": [
+   25,
+   98,
+   123,
+   21,
+   81,
+   17,
+   50,
+   21,
+   81,
+   21,
+   81,
+   21
+  ],
+  "reference_tokens_prompt3": [
+   2,
+   46,
+   38,
+   100,
+   96,
+   5,
+   5,
+   5,
+   5,
+   5,
+   5,
+   20
+  ]
+ },
+ "evidence": [
+  "mini_vllm/layers/attention.py:348 -- batched paged decode builds ids via block_tables[:, :num_blocks].clamp_(min=0), so every -1 padding cell (produced at mini_vllm/engine/model_runner.py:565) aliases block 0, a *live* block of another sequence; the gathered rows for a short sequence therefore contain foreign tokens.",
+  "mini_vllm/layers/attention.py:356-361 -- the foreign rows are excluded only by the explicit key_mask arange(max_len) < context_lens when lengths are not uniform; measured exact against per-row _gather_cached + unmasked SDPA at 5.960464477539063e-08 abs (372 rows / 90 ragged steps / 3 engine configs), i.e. fp32 ULP, so the mask length does agree with the gathered rows on this path.",
+  "mini_vllm/engine/model_runner.py:471 -- mixed-length (ragged) decode is explicitly refused a mirror plan, and the probe confirms it: mirror_steps=0 across all 90 ragged decode steps, so the ragged path always reads the paged cache and the mask is always built.",
+  "mini_vllm/layers/attention.py:295-320 -- the b==1 decode branch remains unmasked, but the ragged b>1 probe never routes there (batch>1), and the prior finding (b) already filed that branch; nothing new here.",
+  "mini_vllm/engine/block_manager.py:188 -- deallocate() resets seq.num_cached_tokens = 0 and clears seq.block_table together, so a preempted-then-reprefilled sequence cannot start a chunk at a stale cached offset; mini_vllm/engine/scheduler.py:268-269 hashes the completed blocks *before* advancing num_cached_tokens by num_scheduled_tokens, keeping hash_blocks' [start,end) window exactly the blocks completed by this step.",
+  "mini_vllm/engine/block_manager.py:217-228 -- hash_blocks' chain prefix is blocks[block_table[start-1]].hash only for a block that is already full (end is floor division), so a partially-filled decode block never enters hash_to_block_id; the double-preemption sweep (5 preemptions, 16-block pool, prefix caching on) reproduced all 42 reference completions, so hash set vs freed blocks stayed consistent.",
+  "mini_vllm/layers/attention.py:184-199 -- _gather_cached still silently drops -1 rows; consistent with the allocator lane's 0-in-104 short tables, and this round's 42/42 exact completions under a 4-token prefill budget add no shipped path that reaches it."
+ ],
+ "patch_sketch": "None. Recorded for the next round instead: the only structural asymmetry left in this path is that the ragged b>1 paged gather allocates and reads ceil(max_len/block_size) blocks for *every* row, including rows whose context_lens is far below max_len (mini_vllm/layers/attention.py:344-351), i.e. wasted gather bandwidth proportional to the length spread -- but it is not a correctness defect and its measured cost is inside the same step whose exactness was just verified, so it was not promoted to a proposal without a timing number.",
+ "red_first": "Would-be red test (not written, nothing to fix): a b>1 decode with context_lens [5, 9, 13] on a 4-token block size and a -1-padded block table, asserting batched _naive_decode output equals per-row _gather_cached + unmasked SDPA within 1e-6. This test already passes at 5.96e-08, which is exactly why this round files NO-PROPOSAL.",
+ "transcribed": false
+}

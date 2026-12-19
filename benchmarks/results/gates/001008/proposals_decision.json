@@ -1,0 +1,27 @@
+{
+ "approved": {
+  "cycle": "001008",
+  "id": "aa-gate-noise-floor-versus-1-03",
+  "note": "TL approved the single release-engineering variable; the other seven lanes were refuted and filed above"
+ },
+ "artifact": "benchmarks/results/gates/001008/no_gate.json",
+ "base_sha": "a34aec27",
+ "branch": "bench-dev-improved-001008-agent1",
+ "cycle": "001008",
+ "decision": "rejected",
+ "filed": [
+  "aa-gate-noise-floor-versus-1-03",
+  "aa-gate-noise-floor-versus-1-03-w2",
+  "aa-gate-noise-floor-versus-1-03-w3",
+  "aa-gate-noise-floor-versus-1-03-w4",
+  "aa-gate-noise-floor-versus-1-03-w5",
+  "aa-gate-noise-floor-versus-1-03-w6",
+  "aa-gate-noise-floor-versus-1-03-w7",
+  "aa-gate-noise-floor-versus-1-03-w8"
+ ],
+ "kind": "no_gate",
+ "lane_count": 8,
+ "perf_index": 1.0,
+ "record": ".orchestrator/proposals/001008/proposals.json",
+ "run_id": "001008"
+}

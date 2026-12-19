@@ -1,0 +1,52 @@
+{
+ "id": "013036-r4",
+ "lane": "Memory / allocation",
+ "verdict": "NO-PROPOSAL",
+ "hypothesis": "After the mirror landed, the only per-step allocation/copy mass left on the timed path is (a) the 0.54/0.55 ms prepare_* allocation block, (b) the unavoidable ~0.50 ms panel-output materialisation, (c) the 2.643 ms mirror append, and (d) one site the earlier censuses missed: attention.py:98 casts the decode mirror_index from int32 to int64 once per layer per step (28x/step on b8 only). (d) is new and single-variable but too small to price above noise; (a)-(c) are already closed or structurally undeletable.",
+ "single_variable": "Whether building decode mirror_index as torch.int64 in prepare_decode (one cast per step) instead of torch.int32 (one .to(torch.long) per layer inside _store_kvcache_mirror) removes measurable per-step allocation/copy time.",
+ "files": [
+  "mini_vllm/engine/model_runner.py:660",
+  "mini_vllm/engine/model_runner.py:627",
+  "mini_vllm/engine/model_runner.py:477",
+  "mini_vllm/layers/attention.py:98",
+  "mini_vllm/layers/attention.py:142-143",
+  "mini_vllm/layers/linear.py:121-123",
+  "benchmarks/bench_gate.py:161",
+  "benchmarks/bench_gate.py:298-299"
+ ],
+ "expected_effect": "Only b8 can move: 28 casts/step x 2.4-5 us = 0.067-0.140 ms/step of 101.57 ms => r_b8 1.00069-1.00138, r_b1 1.0000, r_pre 1.0000 => index 1.00023-1.00046. That is 24x-78x short of the 1.0014-versus-1.092727 requirement and ~90x below the 4-round MDE 1.0423. It is also already inside the 2.643 ms mirror-append block, so it is a decomposition of closed mass, not additive new mass.",
+ "risk": "Low but non-zero: int64 slot indexing is exact for all reachable sizes (row*stride+position), so values are bit-identical, but the change touches the mirror write path that CLOSED_DOORS #1's mixed-length/row-rebuild invariants protect. The only behaviour change is the dtype of the slots tensor. It cannot be validated as a perf win because the effect is below the measurement floor (133009 recorded a 4.4% same-arm min spread).",
+ "test_plan": "n/a for a patch. The only verification run would be a dtype pin (slots dtype == int64, k_mirror rows bit-exact against the paged-scatter rows on b8) plus an in-situ interleaved b8 A/B; against 1.08-1.73 ms run-to-run drift any such gate would be a coin flip and must not be burned.",
+ "ceiling_estimate": "New lever: r_b1 1.0000, r_b8 101.57/(101.57-0.140)=1.001380 best / 1.000690 worst, r_pre 1.0000 => index 1.000460 / 1.000230. For reference the handed maximal mass 3.69 ms (0.55 alloc + 0.50 panel + 2.643 mirror append, the last being CLOSED_DOORS #1 residue) applied only where it exists gives r_b1 1.016834 x r_b8 1.037744 => index 1.018072, still < 1.03 and an unimplementable sum of overlapping closed masses.",
+ "measurements": {
+  "new_missed_site": "attention.py:98 int32->int64 cast per layer; 28 calls/step on b8 decode (mirror active), 0 on b1 decode (model_runner.py:477)",
+  "tiny_op_cost_us": "2.4-2.6 isolated / ~5 in-place (CLOSED_DOORS row 15)",
+  "new_site_delta_ms": 0.067,
+  "new_site_index": 1.00023,
+  "per_step_alloc_block_ms": 0.55,
+  "panel_permute_copy_ms": 0.5,
+  "mirror_append_ms": 2.643,
+  "maximal_deletable_mass_ms": 3.69,
+  "maximal_mass_index": 1.018072,
+  "archived_alloc_churn_attempt_index": 0.9186420640111447,
+  "set_flush_denormal_index": 0.997,
+  "same_arm_min_spread_pct": 4.4
+ },
+ "evidence": [
+  "mini_vllm/engine/model_runner.py:660 (decode mirror_index built as torch.int32)",
+  "mini_vllm/layers/attention.py:98 (slots = ... mirror_index.to(torch.long))",
+  "mini_vllm/layers/attention.py:142-143 (cast runs only when the mirror is active)",
+  "mini_vllm/engine/model_runner.py:477 (b1 decode early return => 0 casts)",
+  "mini_vllm/layers/linear.py:121-123 (panel-output materialisation)",
+  "benchmarks/results/gates/233808/lane_p4.json (0.54/0.55 ms alloc block, index 1.00469)",
+  "benchmarks/results/gates/045851/no_gate.json (mirror append 2.643 ms, ceiling 1.0162)",
+  "benchmarks/ledger/045003.json (alloc-churn attempt, 0.9186420640111447, rejected)",
+  "benchmarks/ledger/094009.json (set_flush_denormal 0.997, rejected)",
+  "docs/ANALYSIS_ALLOCATOR_PROBE.md (MALLOC_* are pre-libc only)",
+  "benchmarks/results/gates/133009 (three-arm MALLOC probe <2%, 4.4% min spread)",
+  "docs/CLOSED_DOORS.md row 15 (tiny-op cost), row 1 (mirror append residue)"
+ ],
+ "patch_sketch": "none -- no patch proposed. If ever revisited: mini_vllm/engine/model_runner.py:660 (and :627 for symmetry) torch.int32 -> torch.int64, making attention.py:98's cast a no-op; honest price 1.0002-1.0005 index.",
+ "red_first": "n/a: no code change proposed; work was reading the repo plus an in-process stride/dtype check of the panel bmm output. No engine step, no benchmark, no file written.",
+ "transcribed": false
+}

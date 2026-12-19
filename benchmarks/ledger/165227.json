@@ -1,0 +1,49 @@
+{
+  "accuracy": {
+    "exact": null,
+    "git_commit": null,
+    "golden_sha256": null,
+    "invalid_token_ids": null,
+    "mode": null,
+    "model_sha256": null,
+    "passed": null,
+    "token_agreement": null,
+    "total": null
+  },
+  "agent": "agent1",
+  "baseline": null,
+  "branch": "bench-dev-improved-165227-agent1",
+  "candidate": null,
+  "config": null,
+  "created_at": "2026-12-06T17:00:00+0800",
+  "decision": "rejected",
+  "failure_reasons": [],
+  "gate_artifact": "benchmarks/results/gates/165227/no_gate.json",
+  "gate_duration_s": null,
+  "gates": {
+    "G0_scope": true,
+    "G1_tests": true,
+    "G2_accuracy": false,
+    "G3_performance": false,
+    "G4_reproducibility": null,
+    "G5_review": false,
+    "G6_merge": false
+  },
+  "kind": "no_gate",
+  "main_touched": false,
+  "metrics": null,
+  "model": {
+    "path": null,
+    "sha256": null
+  },
+  "notes": "release-safety repair (one variable: the sigma distance and its tail probability in §1 must be the arithmetic of the SD band §4 measures). No test references this document (grep over tests/: 0 files), the 49 doc-reading tests re-run green, and the suite still collects 4489, so the full suite's 4489 stands from cycle 162454 on identical sources. check_evidence stays at 0 errors and 386 warnings (the one new advisory is the timeout verdict gap recorded by 164622).",
+  "perf_index": 1.0,
+  "proposal_id": "165227-sigma-distance-arithmetic",
+  "provenance": null,
+  "reason": "release-safety repair: doc-only. ANALYSIS_NULL_RECALIBRATION.md §1 stated that the 1.03 line sits 1.0-1.2 sigma from the null centre while the same document's §4 measures SD 1.58%-2.06%, which puts 3.0% at 1.46-1.90 sigma and the quoted tail at 2.9%-7.2% rather than the 2.3% the sentence paired with it; the sentence now shows the division and matches both, and no inference path is touched, so perf_index stays pinned to 1.0",
+  "rounds": null,
+  "run_id": "165227",
+  "schema_version": 1,
+  "tl_approval": "APPROVED:165227-sigma-distance-arithmetic",
+  "tl_signoff": "agent1 (TL)"
+}

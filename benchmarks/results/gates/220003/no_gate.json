@@ -1,0 +1,105 @@
+{
+ "cycle": "220003",
+ "kind": "no_gate",
+ "branch": "bench-dev-improved-220003-agent1",
+ "base_sha": "ac8874ab7714de5d681ed046fa89730b88c8b69f",
+ "approved_proposal": "gate-220003",
+ "supplement_proposal": null,
+ "decision": "rejected",
+ "passed": false,
+ "perf_index": 1.0,
+ "b8_tok_s": 79.2357,
+ "b8_basis": "unchanged; accepted v008 level = ledger/172002.json metrics.decode_b8.candidate.primary_tok_s 79.23574815981877 (per GOV-E1). No timing was run this cycle.",
+ "one_variable": "scripts/run_gate.py must FAIL a gate whose round list has fewer than --rounds finite per-round perf_index values, instead of the consistency check being vacuous on an all-None round list",
+ "changed_files": [
+  "scripts/run_gate.py",
+  "tests/test_gate_min_samples.py",
+  "tests/test_gate_finite_guard.py",
+  "benchmarks/results/gates/220003/no_gate.json",
+  "benchmarks/results/gates/220003/pytest.json",
+  "benchmarks/ledger/220003.json"
+ ],
+ "timed_path_untouched": true,
+ "timed_path_proof": [
+  "git diff --stat ac8874a -- mini_vllm/ benchmarks/bench_gate.py is empty: the change is inside the verdict function of scripts/run_gate.py (the measurement driver) plus its tests, and touches neither the engine nor the benchmark case implementations"
+ ],
+ "reason": "decide()'s consistency check was `if values and median(values) <= 1.0` after filtering rounds with `r.get('perf_index') is not None`. When every round is missing or non-finite the filter empties the list, `values` is falsy and the round loop is simply skipped, so a run in which no round ever completed contributes no failure reason at all; the verdict then rested on the pooled metrics alone, which can clear 1.03 even though nothing was reproducibly measured. The check now requires len(values) == args.rounds and emits rounds_incomplete:<n>/<rounds> otherwise. --no-consistency still opts out, and all 10 archived comparison.json round lists are complete, so no historical verdict changes.",
+ "defect_provenance": [
+  "scripts/run_gate.py:243-252 (consistency block: `values and ...` short-circuits on an empty filter)",
+  "the loop's own purpose is reproducibility (G4): a gate that never finished a round is precisely the run it must not certify",
+  "all 10 archived benchmarks/results/gates/*/comparison.json have a finite perf_index on every round, so this closes a hole without rewriting history"
+ ],
+ "correctness_evidence": {
+  "bite": "detached worktree at ac8874a with this cycle's tests copied in: `python -m pytest -q tests/test_gate_min_samples.py -k no_complete_round` FAILS on the pre-patch code with `AssertionError: []` (perf_index 1.0331, reasons empty -> verdict True) and PASSES after the patch",
+  "before_after_counts": "patched: 564 passed in the full suite (563 before + 1 new test); the two gate modules are 21 passed",
+  "no_historical_verdict_changes": "0 of 10 archived comparison.json have any round missing perf_index, and every complete finite round list still takes the identical median branch",
+  "opt_out_preserved": "test asserts decide(..., _args(no_consistency=True)) == [] for the same incomplete round list",
+  "parity_fixtures_reconciled": "tests/test_gate_finite_guard.py compared decide() to the frozen pre-patch _legacy_decide() on empty round lists -- the exact case that must now diverge; those fixtures now pass a complete round set and the module docstring records the single deliberate divergence. _legacy_decide itself is untouched"
+ },
+ "test_suite": {
+  "result": "564 passed, 1 warning in 17.17s",
+  "baseline": 563,
+  "new_tests": 1
+ },
+ "proposals": {
+  "ran": 8,
+  "fresh": 6,
+  "lanes": [
+   {
+    "id": "k220",
+    "verdict": "empty",
+    "gist": "scheduling/host: every remaining per-step cost sits inside the measured host lane (0.235 ms b1 / 0.288 ms b8), whose 100% deletion is 1.0038x/1.0026x"
+   },
+   {
+    "id": "a220",
+    "verdict": "empty",
+    "gist": "attention/KV: SDPA is 1.79% of a 72.556 ms b1 step (ceiling index 1.018) and the block residual is qkv/o projections at the memory wall; the KV supremum 1.0154 is dominated by the shipped mirror's in-situ 1.0278"
+   },
+   {
+    "id": "l220",
+    "verdict": "empty",
+    "gist": "linear/head: b1 headroom <=2.6% (2.386 GB at 52.5 of 53.6 GB/s), b8 compute-roofed at 495-528 GFLOP/s, head panel inside noise, low precision barred by RELEASE_STANDARD.md"
+   },
+   {
+    "id": "m220",
+    "verdict": "empty",
+    "gist": "allocation: b8 is served identity-row from the dense mirror; remaining KV traffic <=3.67 MB/step (<=1.0015x) and the block-manager work is host-lane"
+   },
+   {
+    "id": "b220",
+    "verdict": "propose",
+    "gist": "reproduced the fail-open: decide(metrics, [{'perf_index': None}]*4, args, set()) returns (1.2, []) with verdict True, i.e. a gate with zero completed rounds certifies a pass; confirmed 0 of 10 archived comparison.json are affected and that --no-consistency opts out",
+    "outcome": "APPROVED and landed"
+   },
+   {
+    "id": "c220",
+    "verdict": "issue",
+    "gist": "VERIFIED: llm_engine.py:44 overwrites Config.eos (-1 sentinel) with tokenizer.eos_token_id, None for an eos-less tokenizer; prepare_bans then evaluates `0 <= token_id < vocab_size` with None and raises TypeError, killing the whole step for any row with min_tokens>=1 and ignore_eos=False (stop_token_ids bans are lost to the same comprehension). Companion silent half: Scheduler._finish_reason compares to eos=None so such a request never eos-stops and reports 'length'",
+    "outcome": "deferred; one-line normalisation at llm_engine.py:44, needs its own cycle"
+   },
+   {
+    "id": "t220",
+    "verdict": "issue",
+    "gist": "VERIFIED: SamplingParams' temperature validation `if self.temperature < 0` admits nan and inf (both comparisons False), reachable from a JSON config carrying NaN/Infinity",
+    "outcome": "deferred; needs its own cycle"
+   },
+   {
+    "id": "g220",
+    "verdict": "issue",
+    "gist": "VERIFIED: check_evidence.py:119-132 E2 reads p.get('summary'), which no modern pytest.json writes (they write baseline/passed/raw), so `failed: 2` still passes as PASS",
+    "outcome": "deferred; needs its own cycle"
+   }
+  ]
+ },
+ "deferred_findings": [
+  "c220: config.eos = None (eos-less tokenizer) crashes ModelRunner.prepare_bans with TypeError and makes Scheduler._finish_reason silently never eos-stop; fix is one line at llm_engine.py:44 (None -> -1), which repairs both consumers",
+  "t220: SamplingParams admits temperature=nan/inf because `if self.temperature < 0` is False for both",
+  "g220: check_evidence.py E2 keys on a `summary` field that modern pytest.json no longer writes, so a failing pytest.json can still PASS",
+  "t214/t215: seeded sampling never advances its RNG (sampler.py:91-93); needs an advancing per-seed stream plus a restated purity contract",
+  "door #8's '3.45%' is arithmetically impossible on row #5's canonised 63.4455 ms denominator (0.53/63.4455 = 0.84%); the two rows use incompatible step baselines -- ceiling must be recomputed before it rejects anything",
+  "register errata still owed: door #8's premise and row #5's canonical 63.4455 ms b1 step (measured 72.556 ms)",
+  "b214: report the paired per-round aggregate next to the pooled perf_index"
+ ],
+ "main_touched": false,
+ "gate_duration_s": null
+}

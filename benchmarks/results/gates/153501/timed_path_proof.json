@@ -1,0 +1,27 @@
+{
+ "schema_version": 1,
+ "run_id": "153501",
+ "branch": "bench-dev-improved-153501-agent1",
+ "base_sha": "1770996810a4ca1dbd343a8884f1bca69d0e7ade",
+ "code_commit": "1770996810a4ca1dbd343a8884f1bca69d0e7ade",
+ "claim": "No timed-path file differs from the base commit: the round filed one proposal (key the M=1 lm_head panel plan on the live intra-op pool) and refused it without editing the source, so there was nothing to measure and no gate was run",
+ "changed_files": [],
+ "diffstat": {},
+ "gate_timed_roots": [
+  "mini_vllm",
+  "benchmarks/bench_gate.py",
+  "scripts/run_gate.py",
+  "benchmarks/golden"
+ ],
+ "timed_roots_touched": [],
+ "runtime_imports_scanner": false,
+ "bench_gate_imports_scanner": false,
+ "run_gate_imports_scanner": false,
+ "measured": false,
+ "b8_tok_s": 78.7643590802359,
+ "timed_path_untouched": true,
+ "timed_path_intersection": [],
+ "changed_outside_timed_path": [],
+ "admission_cost_us": 0,
+ "note": "git diff --stat 17709968..HEAD over the timed roots is empty: the round never committed to mini_vllm/, benchmarks/bench_gate.py, scripts/run_gate.py or benchmarks/golden/. The one filing, l7's panel plan keyed on torch.get_num_threads(), is a proposal only - the linear.py and embed_head.py that would carry it are byte-identical to the base commit - and l4's M-dependent panel count was measured and also refused, so no source file changed and no gate ran."
+}

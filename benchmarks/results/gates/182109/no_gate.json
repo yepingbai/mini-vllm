@@ -1,0 +1,45 @@
+{
+  "cycle": "182109",
+  "kind": "no_gate",
+  "reason": "single variable is release-tooling ownership of a derived artifact; the gate harness never imports scripts/prelease_publish.py or scripts/gate_registry.py, so perf_index is 1.0000 by construction, below the 1.03 bar",
+  "approved_proposal": "rel-182109",
+  "changed_files": [
+    "README.md",
+    "docs/CYCLE_RUNBOOK.md",
+    "docs/RELEASE_STANDARD.md",
+    "docs/SCHEDULED_CYCLE_PROMPT.md",
+    "docs/TEAM_PROTOCOL.md",
+    "scripts/gate_registry.py",
+    "scripts/prelease_publish.py",
+    "tests/test_prelease_check.py"
+  ],
+  "timed_path_untouched": true,
+  "timed_path_proof": {
+    "gate_harness_references": [
+      "grep -n 'gate_registry\\|prelease_publish' scripts/run_gate.py benchmarks/bench_gate.py -> no match (exit 1)"
+    ],
+    "other_mentions_in_tree": [
+      "benchmarks/make_dashboard.py:637 (HTML string only: '<code>python scripts/prelease_publish.py</code>')"
+    ],
+    "hot_path_files_changed": []
+  },
+  "bite_proof": {
+    "revert_check_wiring_only": "stale = stale_derived_paths(...) -> stale_dashboard_paths(...): 1 failed, 12 passed (test_cli_exits_one_when_only_the_registry_is_stale)",
+    "with_fix": "456 passed"
+  },
+  "test_suite": {
+    "result": "456 passed",
+    "duration_s": 12.07
+  },
+  "perf_index": 1.0,
+  "decision": "rejected",
+  "generated_at": "2026-11-30T18:35:00",
+  "accuracy": {
+    "passed": null,
+    "exact": null,
+    "total": null,
+    "token_agreement": null
+  },
+  "accuracy_note": "not re-measured: no gate run (gate-inert by import graph)",
+  "passed": false
+}

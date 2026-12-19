@@ -1,0 +1,13 @@
+{
+ "passed": 2128,
+ "failed": 0,
+ "errors": 0,
+ "skipped": 0,
+ "baseline": 2120,
+ "raw": "2128 passed, 1 warning",
+ "command": "python -m pytest -q",
+ "new_tests": [
+  "tests/test_check_evidence_basis_citations.py"
+ ],
+ "note": "full suite on branch bench-dev-improved-213044-agent1: 2128 = 2120 baseline (A77-A112 included) + 8 new tests for the basis-citations arm."
+}

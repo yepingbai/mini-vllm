@@ -1,0 +1,98 @@
+{
+ "id": "151224-l3",
+ "lane": "b1-attention-bytes",
+ "kind": "no_admissible",
+ "hypothesis": "The archived 7.98 ms attention figure is a real b8 attention cost that a dedicated b1 path could remove, and the 28 per-layer SDPA calls could be batched into one.",
+ "single_variable": null,
+ "files": [],
+ "expected_effect": {
+  "archived_bytes": 36923536,
+  "archived_gb_per_s": 4.62,
+  "archived_ms": [
+   7.977,
+   8.06
+  ],
+  "archived_is_b1_shaped": true,
+  "true_b8_attention_bytes_l128": 234881024,
+  "true_b8_attention_ms": [
+   59.275,
+   75.178
+  ],
+  "true_b8_gb_per_s": 3.96,
+  "b1_shipped_sdpa_l128_ms": 5.67,
+  "b1_shipped_sdpa_l128_bytes": 29360128,
+  "b1_shipped_sdpa_l128_gb_per_s": 5.18,
+  "b1_shipped_sdpa_l160_ms": 7.397,
+  "b1_batched_28layer_ms": 1.925,
+  "b1_batched_bit_equal": false,
+  "b1_batched_max_abs_diff": 2.384185791015625e-07,
+  "read_one_kernel_same_bytes_ms": 0.193,
+  "read_one_kernel_gb_per_s": 152,
+  "store_only_28x_ms": 0.711,
+  "delete_segment_index": {
+   "l128": 1.0317,
+   "l160": 1.0422,
+   "batched_if_admissible_l128": 1.0205,
+   "batched_if_admissible_l160": 1.0266
+  }
+ },
+ "risk": "The archived 36,923,536 B is a b1-shaped byte count (28 x 161 x 8 x 128 x 4 x 2), so every round that priced attention at 7.98 ms has been pricing the wrong shape; the b8 attention cost is 234,881,024 B and is up to 9x larger.",
+ "test_plan": "Re-measure at K=128 and K=160 on an idle box; the decisive pair is shipped 28x SDPA against one batched 28-layer SDPA, with torch.equal as the admission test.",
+ "measurements": {
+  "archived": {
+   "bytes": 36923536,
+   "gb_per_s": 4.62,
+   "ms": [
+    7.977,
+    8.06
+   ],
+   "verdict": "b1-shaped, not a b8 cost"
+  },
+  "b8_true": {
+   "bytes": 234881024,
+   "ms_min": 59.275,
+   "ms_median": 75.178,
+   "gb_per_s": 3.96,
+   "load_drift": [
+    5.4,
+    17.9
+   ]
+  },
+  "b1_shipped": {
+   "l128_bytes": 29360128,
+   "l128_ms": 5.67,
+   "l128_gb_per_s": 5.18,
+   "l160_ms": 7.397
+  },
+  "b1_batched_28layer": {
+   "ms": 1.925,
+   "torch_equal": false,
+   "max_abs_diff": 2.384185791015625e-07
+  },
+  "controls": {
+   "read_one_kernel_same_bytes_ms": 0.193,
+   "read_one_kernel_gb_per_s": 152,
+   "store_only_28x_ms": 0.711
+  },
+  "delete_segment_index": {
+   "l128": 1.0317,
+   "l160": 1.0422,
+   "batched_l128": 1.0205,
+   "batched_l160": 1.0266
+  }
+ },
+ "bound": "Attention's only large win is inadmissible, and its admissible win is too small. The shipped b1 path (28 SDPA calls at L=128) costs 5.670 ms against a 29,360,128 B footprint - 5.18 GB/s, i.e. it is dispatch-bound, since reading the same bytes in one kernel takes 0.193 ms (152 GB/s) and storing them 28 times takes 0.711 ms. One batched 28-layer SDPA takes 1.925 ms, but torch.equal is False (max|diff| 2.384185791015625e-07), so it is not a candidate under the frozen greedy path; even if it were admitted, cbrt(63.4455/(63.4455-3.745)) = 1.0205 at L=128 and 1.0266 at L=160. The admissible ceiling is deletion of the shipped 5.670 ms: 1.0317 at L=128 (0.29 ms of margin past the 1.03 bar before the other two cases are even considered) and 1.0422 at L=160 - not 1.0927.",
+ "verdict": "no_admissible",
+ "note": "Scratch only, /tmp/r151224/l3/. The load-bearing correction is a provenance one: the archive's attention line has been quoting a b1-shaped byte count since it was written, so the b8 attention segment is 234,881,024 B and measured 59.275-75.178 ms (3.96 GB/s) under this load - not 7.98 ms. Both are dispatch-bound at 3.96-5.18 GB/s, and the one construction that removes the dispatch cost (batching the 28 calls) is not bit-exact. No file was modified.",
+ "evidence": [
+  "mini_vllm/layers/attention.py:169",
+  "mini_vllm/layers/attention.py:295-317",
+  "mini_vllm/layers/attention.py:357-361",
+  "mini_vllm/models/qwen3.py:75-92",
+  "benchmarks/gates/../results/gates/143347/lane_p2.json"
+ ],
+ "schema_version": 1,
+ "cycle": "151224",
+ "agent": "agent1",
+ "read_only": true
+}

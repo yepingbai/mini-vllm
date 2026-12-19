@@ -1,0 +1,10 @@
+{
+  "run_id": "064226",
+  "base_sha": "4bb09e4ae638a2982d5f98c0937e2e958e334de0",
+  "branch": "bench-dev-improved-064226-agent1",
+  "dispatched": 4,
+  "submitted": 4,
+  "filed": [],
+  "approved": null,
+  "note": "all four lanes are measurement/specification lanes and file nothing: p1insitu and p2bodysweep measure and close the head/body panel question, p3spec specifies the diff that would be built if it were payable, p4bar rules it unpayable. 062005-a2 is not re-filed: this round closes it by measurement rather than re-queueing it."
+}

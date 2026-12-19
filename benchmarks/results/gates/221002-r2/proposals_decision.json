@@ -1,0 +1,41 @@
+{
+ "approved_proposal": "221002-r2-raw-sample-rate",
+ "b8_basis": "v011 decode_b8 (ledger 033005)",
+ "b8_tok_s": 78.76,
+ "base_sha": "538d645f",
+ "branch": "bench-dev-improved-221002-r2-agent1",
+ "changed_files": [
+  "scripts/check_evidence.py",
+  "tests/test_check_evidence_raw_sample_rate.py",
+  "README.md",
+  "benchmarks/results/gates/221002-r2/no_gate.json",
+  "benchmarks/results/gates/221002-r2/pytest.json",
+  "benchmarks/results/gates/221002-r2/proposals_decision.json"
+ ],
+ "cycle": "221002-r2",
+ "decision": "rejected",
+ "failure_reasons": [],
+ "kind": "no_gate",
+ "main_touched": false,
+ "note": "release-safety arm: adds A252, which recomputes each raw sample's out_tok_s from its own out_tokens and wall_s; no timed path is touched",
+ "one_variable": "raw-sample-rate",
+ "passed": false,
+ "perf_index": 1.0,
+ "proposals": {
+  "approved": 1,
+  "filed": 8,
+  "record": ".orchestrator/proposals/221002-r2/proposals.json"
+ },
+ "reason": "release-safety arm: no inference path is touched, only a new evidence invariant is added; the perf lanes stay closed, so the measured baseline of 78.76 tok/s is unchanged and no gate run is warranted",
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/221002-r2/pytest.json",
+  "baseline": 3621,
+  "delta": 14,
+  "failed": 0,
+  "note": "14 new tests for A252",
+  "passed": true,
+  "raw": "3635 passed, 1 warning"
+ },
+ "timed_path_proof": "git diff --stat base..HEAD lists scripts/, tests/, README.md and this gate dir only: no file under vllm/ or kernels/ is modified",
+ "timed_path_untouched": true
+}

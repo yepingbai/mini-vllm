@@ -1,0 +1,57 @@
+{
+ "approved": {
+  "cycle": "144002-r2",
+  "id": "write-site-census",
+  "note": "35 处写盘落在 14 个文件；检查器与发布器自身 0 处；make_golden 无调用者"
+ },
+ "cycle": "144002-r2",
+ "filed": [
+  "write-site-census",
+  "write-site-census-w2",
+  "write-site-census-w3",
+  "write-site-census-w4",
+  "write-site-census-w5",
+  "write-site-census-w6",
+  "write-site-census-w7",
+  "write-site-census-w8"
+ ],
+ "record": {
+  "agent": "agent1",
+  "approved": "write-site-census",
+  "approved_variable": "ast/write_sites",
+  "cycle": "144002-r2",
+  "filed": 8,
+  "note": "release-safety: 未构建性能变量，未开门禁",
+  "tl_signoff": "SIGNED:144002-r2"
+ },
+ "refuted": [
+  {
+   "id": "write-site-census-w2",
+   "reason": "refuted: folded into the approved w1 lane"
+  },
+  {
+   "id": "write-site-census-w3",
+   "reason": "refuted: folded into the approved w1 lane"
+  },
+  {
+   "id": "write-site-census-w4",
+   "reason": "refuted: folded into the approved w1 lane"
+  },
+  {
+   "id": "write-site-census-w5",
+   "reason": "refuted: folded into the approved w1 lane"
+  },
+  {
+   "id": "write-site-census-w6",
+   "reason": "refuted: folded into the approved w1 lane"
+  },
+  {
+   "id": "write-site-census-w7",
+   "reason": "refuted: folded into the approved w1 lane"
+  },
+  {
+   "id": "write-site-census-w8",
+   "reason": "refuted: folded into the approved w1 lane"
+  }
+ ]
+}

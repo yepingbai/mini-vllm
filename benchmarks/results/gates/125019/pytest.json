@@ -1,0 +1,17 @@
+{
+ "passed": 1034,
+ "failed": 0,
+ "errors": 0,
+ "skipped": 0,
+ "baseline": 1030,
+ "summary": "1034 passed, 1 warning in 37.85s",
+ "raw": "1034 passed, 1 warning in 37.85s",
+ "command": "python3 -m pytest tests -q",
+ "new_tests": [
+  "tests/test_platform_cgroup.py::test_unreadable_memory_current_fails_closed[None]",
+  "tests/test_platform_cgroup.py::test_unreadable_memory_current_fails_closed[garbage\\n]",
+  "tests/test_platform_cgroup.py::test_unreadable_memory_current_fails_closed[max\\n]",
+  "tests/test_platform_cgroup.py::test_a_readable_memory_current_is_still_subtracted"
+ ],
+ "note": "baseline 1030 is c956d89's green suite; +4 new cases in tests/test_platform_cgroup.py gives 1034. The one warning is the pre-existing StarletteDeprecationWarning from fastapi.testclient, present on the baseline tree too."
+}

@@ -1,0 +1,19 @@
+{
+ "schema_version": 1,
+ "run_id": "083307",
+ "branch": "bench-dev-improved-083307-agent1",
+ "base_sha": "48e5223502247d9e6eee273b6d3e8a601201bc0e",
+ "lane": 1,
+ "role": "prefill-sched",
+ "proposal_id": "083307-r1",
+ "verdict": "no_admissible_proposal",
+ "tl_decision": "rejected",
+ "hypothesis": "The scheduler and block manager still hold removable per-step work under the gate geometry.",
+ "evidence": "Re-derived this round, not assumed: under the gate geometry the lane has no policy freedom at all. scripts/run_gate.py:475 forces --no-prefix-cache, so block_manager.hash_blocks returns at :219-220 and the hash/reuse machinery is inert; benchmarks/bench_gate.py:146-160 admits all 8 requests before step 1 on a 1024-token batch against max_num_seqs 16 / max_num_batched_tokens 2048, so admission order, the chunk split, the fairness guard (scheduler.py:115-122), the requeue path (:230-241) and preemption (:243-260) never decide anything. The lane-legal timed mass measured this round is _schedule 0.024 ms/step; the illegal envelope -- delete the entire non-transformer host tail -- is 0.535 ms/step.",
+ "perf_index_upper_bound": 1.000205,
+ "why": "Deleting 100% of the lane-legal work folds to 1.000205 at this round's step clock, and even the illegal full-host-tail deletion is 1.004326. Both are ~30x under the 1.03 bar and ~44x under the 4-round MDE 1.0423 (4.122 ms/step at b8). The strong half is structural: no scheduling DECISION executes under this geometry, so what is left is a constant, and the constant is 60x too small.",
+ "files": [
+  "mini_vllm/engine/scheduler.py",
+  "mini_vllm/engine/block_manager.py"
+ ]
+}

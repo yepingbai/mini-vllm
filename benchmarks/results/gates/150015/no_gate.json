@@ -1,0 +1,90 @@
+{
+  "cycle": "150015",
+  "kind": "no_gate",
+  "branch": "bench-dev-improved-150015-agent1",
+  "base_sha": "c9a2d9b396caa6891b75f58d5528685c94b36973",
+  "head_sha": "961d2d0473cda73d40deac376c0bcee6a79e4e79",
+  "approved_proposal": "as-150015",
+  "tl_approval": "APPROVED:as-150015",
+  "tl_verdict": ".orchestrator/tl/150015.json",
+  "proposals_received": 8,
+  "decision": "rejected",
+  "passed": false,
+  "perf_index": 1.0,
+  "b8_tok_s": 80.36798849153291,
+  "b8_basis": "unchanged; no timing was run this cycle. The reference is cycle 132037's decode_b8 baseline side (benchmarks/ledger/132037.json, metrics.decode_b8.baseline.primary_tok_s = 80.36799). The round cannot move it: the diff is 26 added lines in mini_vllm/server/api_server.py plus a new test file, and no gate case, benchmark or accuracy run imports mini_vllm.server (benchmarks/bench_gate.py times LLMEngine.step() in-process; `grep -rn 'mini_vllm.server' benchmarks scripts` is empty).",
+  "one_variable": "Whether a fatal engine is a terminal condition on the streaming surface, exactly as it already is on /health (503, api_server.py:263) and on stream=false (500 server_error, :648-655). Before this change a dead engine answered stream=true with HTTP 200, an SSE engine_error frame and a terminal `data: [DONE]`, so a caller that checks status plus a terminator - the only cheap check - recorded success for a request that would never be served, while /health said 503 and the same payload without stream said 500. The patch adds one module helper `_refuse_fatal_stream(engine)` (:97-108) that raises, so the refusal travels the SAME `Exception` handler that produces the non-stream 500 and the two bodies cannot drift; one call at the head of each stream branch (:392 completions, :539 chat), before StreamingResponse exists because Starlette commits the status line at the first body byte; and `if engine.is_fatal(): return` after the engine_error frame in both consumers (:460-465, :616-619), gated on fatality only so a per-request error on a live engine keeps streaming.",
+  "timed_path_untouched": true,
+  "timed_path_proof": [
+    "`git diff --numstat c9a2d9b` is exactly mini_vllm/server/api_server.py (26 added, 0 removed), tests/test_api_server_fatal_stream.py (334, new) and this cycle's gate dir (pytest.json + pytest.log).",
+    "`git diff c9a2d9b -- mini_vllm/engine mini_vllm/layers benchmarks/golden benchmarks/bench_gate.py scripts/run_gate.py | wc -l` -> 0. The engine, the layers and the whole measurement harness are byte-identical to base.",
+    "mini_vllm/server is not on any timed path: benchmarks/bench_gate.py times LLMEngine.step() in-process and `grep -rn 'mini_vllm.server' benchmarks scripts` returns nothing, so no gate case, benchmark or accuracy run can execute a line of the patch.",
+    "No benchmark, run_gate.py or check_accuracy.py invocation was made this cycle.",
+    "The three added call sites are all inside HTTP handlers or SSE generators; the engine's step/schedule/forward/postprocess path has no new statement."
+  ],
+  "defect_provenance": {
+    "symptom": "A dead engine answers a streaming request with HTTP 200 and a well-formed terminal event. A caller checking status code plus `data: [DONE]` - the standard cheap success check - records a successful empty completion, while the same engine reports 503 on /health and 500 on the identical payload with stream=false.",
+    "reproduction": "Red-before on a pristine detached worktree of base c9a2d9b with only the new test file copied in: `python -m pytest -q tests/test_api_server_fatal_stream.py` -> 4 failed / 3 passed, the failures being exactly test_completions_stream_on_a_dead_engine_is_a_500 (`assert 200 == 500`), test_chat_stream_on_a_dead_engine_is_a_500, test_fatal_mid_stream_drops_the_usage_chunk_and_done (`assert 6 == 4`, i.e. role + 2 chunks + finish + usage + [DONE]) and test_chat_fatal_mid_stream_drops_the_done. The three that pass are the anti-regression pin (T5) and the two healthy-path byte-identity pins (T6/T7), which is exactly what a correct red-before looks like: the defect tests fail on base, the unchanged-behaviour tests pass on base. Patched: those 7 tests pass.",
+    "severity": "undetected at the surface that matters (200 plus a terminator is indistinguishable from a legitimately empty completion; the only signal is the absence of content, which is legal), unrecoverable in-process (engine.is_fatal() never clears, so every later request is dead too) and self-propagating (whatever recorded the 200 believes the service is healthy). Reachable on the ordinary path with one POST. Ranked above the audit proposals this cycle because A11/A12 protect the record while this silently misreports the live service.",
+    "why_deferred_twice": "Filed in 140620 and 142609 and ranked #2 both times; it lost each time to a change whose damage is permanent rather than retryable. With A11 landed and no permanent-damage candidate of comparable reachability in this round, deferring it again would have been a process failure."
+  },
+  "correctness_evidence": {
+    "fatal_at_entry": "stream=true on a dead engine now returns 500 with type=server_error, no b'data:' anywhere in the body, no [DONE], a content-type identical to the non-stream refusal, and a body byte-equal to the same payload's stream=false 500; /health stays 503 for the same state.",
+    "fatal_mid_stream": "Status is already committed (200) once the first byte is out - a documented ceiling - but the stream now terminates with exactly one engine_error frame and NO usage chunk and NO [DONE].",
+    "live_engine_unchanged": "T5 drives n=2 where candidate 1 raises ValueError (the 140620 rejected-prompt path) with the engine alive: one engine_error frame, then the surviving candidate's every chunk plus finish_reason='stop', exactly one usage chunk {prompt 3, completion 2, total 5}, then [DONE]. An unconditional return fails this test - which is the specific bug that kept as-142609 off the merge.",
+    "healthy_path_byte_identical": "T6/T7 capture the raw SSE text and compare it after normalising only the request id and created; the expected literals were captured on c9a2d9b BEFORE the implementation was edited, and the same tests passed on the unedited base worktree (they are among base's 3 passes) and after the change.",
+    "nothing_else_moved": "/health (:263), the non-stream 500, the 4xx typing and every non-streaming endpoint are byte-untouched; `git diff` on those paths is empty.",
+    "residual": "A fatal landing between the entry check and the first byte is still a 200 (now with an error frame and no [DONE]) - that is the ceiling once headers are out. A fatal after the last chunk/finalizer is deliberately not reported, because that request delivered every token and its finish_reason. Client disconnect and the tracked corr-150354b abort race are unchanged and out of scope."
+  },
+  "test_suite": {
+    "command": "python -m pytest -q",
+    "passed": 940,
+    "failed": 0,
+    "errors": 0,
+    "skipped": 0,
+    "base_passed": 933,
+    "new_tests": 7,
+    "log": "benchmarks/results/gates/150015/pytest.log"
+  },
+  "flake_note": "The FIRST full-suite run on the patched tree reported 1 failed / 939 passed: tests/test_async_engine.py::test_duplicate_live_request_id_is_refused_and_survivor_completes, an asyncio-gate test in a file that does not import mini_vllm.server. It passes in isolation (0.37 s) and as a file (17 passed), and three consecutive subsequent full runs were 940 passed / 940 passed / 940 passed, with base at 933 passed in the same window. Recorded rather than hidden because an unreproduced red is still a red.",
+  "main_touched": false,
+  "changed_files": [
+    "benchmarks/ledger/150015.json",
+    "benchmarks/results/GATE_REGISTRY.md",
+    "benchmarks/results/PERF_TREND.md",
+    "benchmarks/results/dashboard/dashboard.json",
+    "benchmarks/results/dashboard/index.html",
+    "benchmarks/results/dashboard/ledger-index.json",
+    "benchmarks/results/dashboard/live-cycles-data.js",
+    "benchmarks/results/dashboard/live.html",
+    "benchmarks/results/figs/perf_trend.svg",
+    "benchmarks/results/gate_registry.json",
+    "benchmarks/results/gates/150015/no_gate.json",
+    "benchmarks/results/gates/150015/pytest.json",
+    "benchmarks/results/gates/150015/pytest.log",
+    "mini_vllm/server/api_server.py",
+    "tests/test_api_server_fatal_stream.py"
+  ],
+  "proposals": [
+    "ak-150015",
+    "as-150015",
+    "decode-sampling-150015",
+    "gemm-linear-150015",
+    "mc-150015",
+    "pfs-150015",
+    "rt-150015",
+    "verification-150015"
+  ],
+  "deferred_findings": [
+    "verification-150015 (rank 2, queue head for next cycle): A12 binds each accepted ledger row to the artifact it cites, closing the one hole A11 cannot - a coherent forgery that edits a stored vector and rewrites perf_index to match passes A11 today (proved: tampered 172002 at a consistent 1.0772402106488101 exits 0 and even silences its own advisory). Only 1 of 8 accepted rows has a citable witness, which is why it waited.",
+    "memory-capacity-150015 (rank 3): a three-line clamp at the KV-mirror reservation site (model_runner.py:291) that turns a 924 MiB scope's 280 MiB mirror into 110,100,480 B and is a proved no-op at the gate's 256-block pool. Loud failure (exit 137), unconstrained host - waiting, not rejected.",
+    "runtime-threads-150015 (rank 4): cgroup v1 memory-controller parse for available_memory_bytes(), which is None on this host and therefore a proved no-op here; belongs after mc's clamp, not before it.",
+    "decode-sampling-150015 (rank 5): the derived 14-aten-op greedy decode pin (9 lift_fresh + 1 float + 3 predicate + 1 argmax) with a softmax/multinomial negative control. Buys 0% speed by construction; first in line after A12.",
+    "attn-kv-150015 (rank 6): new measurement - the paged half of the decode KV store is write-only on mirror hits (56 of 112 index_copy_ per b8 step never read), worth 2.69 ms = index 1.00709; deleting every decode KV write would still be 1.02952, under the bar. Lane stays closed.",
+    "gemm-linear-150015 (rank 7): retirement with all 12 sub-items priced - entire remaining slack 0.1050 ms = index 1.000922, and the bar needs 221.4 MB/step of bytes deleted, which only bf16 would do and bf16 is barred.",
+    "prefill-sched-150015 (rank 8): retirement; bookkeeping is 0.045% of the prefill step against the 8.486% required, and even deleting all prefill non-GEMM tops out at index 1.028624. Its memo restates b8_tok_s as 79.23574815981877, contradicting the registered 8*1000/99.5421 = 80.36799 - recorded so the constant does not propagate into an accepted row."
+  ],
+  "reason": "No perf claim; spent on the live ordinary-path defect that has been at the head of the queue since 140620: a dead engine answered stream=true with HTTP 200 and a terminal data: [DONE] while /health said 503 and stream=false said 500, so a caller doing the cheap status-plus-terminator check recorded success for a request that would never be served. A fatal engine is now refused before the status line is committed, through the same handler that produces the non-stream 500, and a fatal mid-stream stops after one error frame with no usage chunk and no [DONE] - while a per-request error on a live engine still streams its siblings to completion.",
+  "notes": "933->940 tests (+7), full suite green on three consecutive runs after one unreproduced async-gate flake in an unrelated file (recorded in flake_note); red-before proved on a pristine base worktree (4 failed / 3 passed, the failures being exactly the defect); timed path byte-identical (empty diff on mini_vllm/engine, mini_vllm/layers, bench_gate.py, run_gate.py, benchmarks/golden); no gate burned because no gate case can execute the patch.",
+  "recorded_at": "2026-12-01T15:16:04.417307+08:00"
+}

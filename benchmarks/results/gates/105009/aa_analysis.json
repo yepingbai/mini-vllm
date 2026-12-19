@@ -1,0 +1,132 @@
+{
+ "schema_version": 1,
+ "kind": "aa_control_analysis",
+ "run_id": "aa-105009",
+ "note": "Identical code on both sides (baseline SHA == candidate SHA). Everything measured here is pure harness bias.",
+ "candidate_sha": "04e20bd3cb3f3178afbfbfd9bf9de058e83b8f70",
+ "baseline_sha": "04e20bd3cb3f3178afbfbfd9bf9de058e83b8f70",
+ "gate_reported_perf_index": 1.0290213670611388,
+ "cases": {
+  "decode_b8": {
+   "orders": [
+    "ABBA",
+    "BAAB",
+    "ABBA",
+    "BAAB"
+   ],
+   "per_round_ratio": [
+    1.0495344214338624,
+    1.0134054017110012,
+    0.9830854378214103,
+    1.048923084207439
+   ],
+   "rho_position_balanced": 1.0233606226235556,
+   "order_contrast_a": 0.9925794349489379,
+   "baseline_values": [
+    63.677939722996626,
+    64.88896936894615,
+    69.8739151527055,
+    68.17832367302891,
+    60.34519993329072,
+    64.76211701122632,
+    69.28970923988238,
+    64.5092540859261
+   ],
+   "candidate_values": [
+    66.93563422998969,
+    67.99976231936245,
+    71.23785079377119,
+    68.66503375052528,
+    61.53936164054464,
+    61.45181981251784,
+    70.15680559110385,
+    70.18801568436119
+   ],
+   "ratio_spread_pp": 6.644898361245211,
+   "gate_pooled_ratio": 1.0540968061705949
+  },
+  "decode_b1": {
+   "orders": [
+    "ABBA",
+    "BAAB",
+    "ABBA",
+    "BAAB"
+   ],
+   "per_round_ratio": [
+    1.0427442646106968,
+    1.0022627032382017,
+    1.0376854222788694,
+    1.0343794459689242
+   ],
+   "rho_position_balanced": 1.0291442318696293,
+   "order_contrast_a": 1.0107541158132862,
+   "baseline_values": [
+    15.821804532854374,
+    15.199138297773915,
+    13.8386959915521,
+    13.725760816374322,
+    14.84021846670671,
+    13.985109950801318,
+    14.482302286386949,
+    14.462321839652127
+   ],
+   "candidate_values": [
+    16.247329914780654,
+    16.099580304673303,
+    13.909309850979133,
+    13.717517142625857,
+    14.202702327667117,
+    15.708920763581796,
+    14.729622108945156,
+    15.210102158325894
+   ],
+   "ratio_spread_pp": 4.0481561372495145,
+   "gate_pooled_ratio": 1.0343794459689242
+  },
+  "prefill_512": {
+   "orders": [
+    "ABBA",
+    "BAAB",
+    "ABBA",
+    "BAAB"
+   ],
+   "per_round_ratio": [
+    0.9967471078890286,
+    0.9864212325256021,
+    1.0089638640912235,
+    0.9888179159662078
+   ],
+   "rho_position_balanced": 0.9951987772052993,
+   "order_contrast_a": 1.0076749547591706,
+   "baseline_values": [
+    0.7324292050606421,
+    0.7373797931304812,
+    0.7260894689096596,
+    0.7312777067057836,
+    0.7335689463826163,
+    0.7346895186800237,
+    0.7311599191437949,
+    0.7342203149700377
+   ],
+   "candidate_values": [
+    0.7326213436444482,
+    0.7324065244518244,
+    0.7189300264292006,
+    0.7186478991837404,
+    0.7444723507200721,
+    0.736947383674178,
+    0.7140652221865688,
+    0.7349290070079448
+   ],
+   "ratio_spread_pp": 2.254263156562142,
+   "gate_pooled_ratio": 0.9993381414935412
+  }
+ },
+ "position_balanced_perf_index": 1.0157923239142401,
+ "conclusions": [
+  "A/A null: the gate's own estimator reports 1.0290 on byte-identical code; the 1.03 bar is at the median of the null distribution.",
+  "Position-balanced re-estimate (geomean of the 4 per-round ratios) = 1.0158, so ~1.3 pp of the excess is the pooled-median aggregation, and ~1.6 pp survives every balancing available in the current data.",
+  "Order contrast a = 0.993 (b8) / 1.011 (b1) / 1.008 (prefill): this run shows NO ABBA-vs-BAAB role asymmetry, so the residual bias is side-persistent (baseline runs from a fresh /tmp worktree copy), not slot order.",
+  "Per-round ratio scatter on identical code: b8 0.983-1.050 (6.7 pp), b1 1.002-1.043 (4.1 pp), prefill 0.986-1.009. Any per-case effect <=2.5% is indistinguishable from zero at --rounds 4."
+ ]
+}

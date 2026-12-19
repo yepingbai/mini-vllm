@@ -1,0 +1,33 @@
+{
+ "id": "004012-p2",
+ "lane": "Attention / KV cache",
+ "verdict": "NO-PROPOSAL",
+ "hypothesis": "Both decode cases share exactly one attention/KV structure that is not already free: the per-layer KV write (two index_copy_ per layer). Everything else is already zero-copy (b1 _cache_view 1680/1680 hits at --no-prefix-cache; b8 mirror slice) or mandatory (SDPA is the softmax; the store writes the bytes the next step reads). The one item this round had not audited -- whether the mirror charges b1 a write it can never read -- is already refused by plan_kv_mirror. What remains is dispatch-bound, not bandwidth-bound.",
+ "single_variable": "None admissible. The lane-wide single variable would be fusing the two per-layer index_copy_ into one scatter over [2N,H,D] slots.",
+ "files": [
+  "mini_vllm/layers/attention.py:61-84",
+  "mini_vllm/layers/attention.py:87-104",
+  "mini_vllm/layers/attention.py:107-143",
+  "mini_vllm/layers/attention.py:151-181",
+  "mini_vllm/layers/attention.py:184-221",
+  "mini_vllm/layers/attention.py:277-362",
+  "mini_vllm/engine/model_runner.py:292-306",
+  "mini_vllm/engine/model_runner.py:463-566"
+ ],
+ "expected_effect": "+0.000 ms. Best admissible variant (fused k+v scatter) halves the faithful store 1.3083 -> ~0.65 ms at b8 and 0.925 -> ~0.46 ms at b1: index 1.0046.",
+ "risk": "Low but pointless: a fused scatter touches the path every case depends on for correctness (a wrong slot offset silently corrupts KV; the read side is pinned, the write side is not) for ~0.6 ms, inside a 1.75pp A/A band.",
+ "test_plan": "Read-only falsification: one process, --no-prefix-cache, gate geometry, 9 alternating A/B pairs with the two index_copy_ replaced by one fused call, paired step-clock per case. Reopen only if that run shows >=2.752 ms at b1 AND >=4.405 ms at b8.",
+ "ceiling_estimate": "index 1.0046 implementable (fused scatter). Deleting 100% of the KV-write surface on the faithful basis = 1.0150; on the most generous legal basis (step-clock store 5.33 + mirror append 2.643 fully deleted at b8) = 1.0345, still under 1.04 and it deletes required work. Two-case split needs 2.752 ms off b1 and 4.405 ms off b8; b1's whole attention+store inventory is 3.114 ms of which 0.53 ms is the mandatory 33.03 MB read, so b1 cannot reach 2.752 even at zero cost.",
+ "measurements": "b1 surface: SDPA 2.189 ms (3.45% of the step) with a 33.03 MB / 62.7 GB/s = 0.53 ms read floor, store 0.925 ms, _cache_view 1680/1680 hits. b8 post-mirror: store 5.33 + mirror append 2.643 + SDPA 5.11 of a 128.2 ms step; SDPA 5.11 is at its own read floor (264.2 MB / 50.2 GB/s = 5.26 ms). The b8 paged scatter moves 1.835 MB/step = 0.037 ms at 50 GB/s against 1.3083 ms faithful measured, i.e. 97-99% per-call overhead.",
+ "evidence": [
+  "mini_vllm/layers/attention.py:76-77",
+  "mini_vllm/engine/model_runner.py:479-484",
+  "docs/CLOSED_DOORS.md:10",
+  "benchmarks/results/gates/133419/no_gate.json",
+  "benchmarks/results/gates/045851/no_gate.json",
+  "benchmarks/results/gates/012114/lane-d/result.json"
+ ],
+ "patch_sketch": "slots2 = cat(slots, slots + num_blocks*block_size); one index_copy_ over the [2N,H,D] view instead of two calls per layer -- trades one dispatch for one 1.8 MB cat per layer, hence 1.0046 at best.",
+ "red_first": "A step-clock attribution finding >2.752 ms/step of b1 attention time outside SDPA/store/the read floor, or >4.405 ms/step of b8 attention time outside store/append/SDPA/its read floor. Absent that, any patch here is a sub-1.02 variable filed against a 1.0423 MDE.",
+ "transcribed": false
+}

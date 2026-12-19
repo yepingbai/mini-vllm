@@ -1,0 +1,66 @@
+[
+ {
+  "agent": "agent1",
+  "claim": "HTTP 失败面有一份可枚举的信封契约：4 个 handler、5 个调用点，422 被改写成 400，code 只在 401 出现",
+  "id": "http-error-envelope-census",
+  "measured": "api_server.py 735 行 / 10 个路由装饰器 / 10 处 raise HTTPException 全带 detail= / error_response 5 个调用点；17 请求实测 10×400、6×200、1×404；信封两键 10 例、三键仅 401；4 字段非法在 pydantic 层给 7 条错误而 HTTP body 只报 1 条；顺手纠正 §7.123 的「10 条 HTTPException 都不带消息」",
+  "variable": "docs/CYCLE_RUNBOOK.md §7.146",
+  "verdict": "approved"
+ },
+ {
+  "agent": "agent2",
+  "claim": "422 应该保持 FastAPI 原生状态码，改写会让 SDK 的重试分支失效",
+  "id": "http-error-envelope-census-w2",
+  "measured": "本节只记录改写事实与实测状态码，是否正确属于设计取舍，未做客户端侧验证",
+  "variable": "none",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "agent3",
+  "claim": "鉴权应该覆盖包括 /docs 与 /openapi.json 在内的全部路径",
+  "id": "http-error-envelope-census-w3",
+  "measured": "已实测 PUBLIC_PATHS 只有 /health、11 条路径里 10 条 401 且带 WWW-Authenticate，注释 :118-124 说明是有意为之",
+  "variable": "none",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "agent4",
+  "claim": "流式请求遇到 fatal 仍会走 SSE 的 engine_error 分支",
+  "id": "http-error-envelope-census-w4",
+  "measured": "实测被 _refuse_fatal_stream 提前拦下，返回 500 且 content-type 是 application/json，SSE 分支在 fatal 时序里走不到",
+  "variable": "none",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "agent5",
+  "claim": "model 字段应该在 /v1/completions 上校验并与 /v1/models 一致",
+  "id": "http-error-envelope-census-w5",
+  "measured": "实测两个生成端点都原样回显任意 model 字符串，404 只发生在 /v1/models/{id}",
+  "variable": "none",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "agent6",
+  "claim": "错误信封应始终带 code 字段，便于客户端分支",
+  "id": "http-error-envelope-census-w6",
+  "measured": "实测 11 个错误响应里只有 401 带 code，其余 10 个是 message 与 type 两键",
+  "variable": "none",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "agent7",
+  "claim": "400 与 422 的分界应由异常类型决定，不需要单独处理器",
+  "id": "http-error-envelope-census-w7",
+  "measured": "实测 4 个处理器的映射表已给出：ValueError 400、HTTPException 透传、校验错误 400、未捕获 500",
+  "variable": "none",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "agent8",
+  "claim": "/health 的 503 也应使用统一 error 信封",
+  "id": "http-error-envelope-census-w8",
+  "measured": "实测 503 的键是 status、uptime、detail，与 error 信封不同，探针需同时读两套形状",
+  "variable": "none",
+  "verdict": "refuted: folded into the approved w1 lane"
+ }
+]

@@ -1,0 +1,45 @@
+{
+ "approved_proposal": "165001-abs-figure",
+ "b8_basis": "not re-measured. 78.76 is v011's decode_b8 candidate (row 033005); this cycle changed only scripts/check_evidence.py, its test file and README.md, so no engine, gate or golden file moved.",
+ "b8_tok_s": 78.76,
+ "base_sha": "099d0385",
+ "branch": "bench-dev-improved-165001-agent1",
+ "changed_files": [
+  "scripts/check_evidence.py",
+  "tests/test_check_evidence_abs_figure.py",
+  "README.md",
+  "benchmarks/results/gates/165001/no_gate.json",
+  "benchmarks/results/gates/165001/proposals_decision.json",
+  "benchmarks/results/gates/165001/pytest.json",
+  ".orchestrator/proposals/165001/",
+  "benchmarks/ledger/165001.json"
+ ],
+ "cycle": "165001",
+ "decision": "rejected",
+ "failure_reasons": [],
+ "kind": "no_gate",
+ "main_touched": false,
+ "note": "the throughput figure plots four polylines over run order; nothing re-read them, so a figure drawn from a stale or partial ledger, or a point at the wrong value, still passed as self-consistent. 1 figure read, 356 claims compared, 356 plotted as the ledger holds, 0 disagreement.",
+ "one_variable": "one variable: the throughput figure must plot the numbers its own ledger holds. benchmarks/results/figs/perf_abs.svg is the page a reader looks at when asking how fast the engine decodes -- four polylines over run order (B1 and B8, candidate and baseline) with a value axis drawn from gridlines and printed tick labels. A23 re-renders PERF_TREND.md from the ledger and A88 re-renders the report, and A221 now re-reads the trend figure, but this absolute-throughput figure was only ever byte-compared against a fresh render of itself, so a figure drawn from a stale or partial ledger, a point placed at the wrong value, or a series that lost a point would all pass as self-consistent. A222 locates the four polylines in the writer's series order, maps each y pixel back to tok/s through the figure's own gridlines (0 and 25 tok/s) and tick labels, resolves the same series from every ledger row (decode_b8/decode_b1 x candidate/baseline, falling back to the whole-clock out_tok_s), and reports each point count and each value that disagrees. Measured on 1 figure / 356 claims (4 point counts + 352 values) with 0 drift. No threshold, no golden byte and no measurement path changed.",
+ "passed": false,
+ "perf_index": 1.0,
+ "proposals": {
+  "approved": "165001-abs-figure",
+  "filed": [
+   "165001-abs-figure"
+  ],
+  "record": "benchmarks/results/gates/165001/proposals_decision.json"
+ },
+ "reason": "one variable: the throughput figure must plot the numbers its own ledger holds. benchmarks/results/figs/perf_abs.svg is the page a reader looks at when asking how fast the engine decodes -- four polylines over run order (B1 and B8, candidate and baseline) with a value axis drawn from gridlines and printed tick labels. A23 re-renders PERF_TREND.md from the ledger and A88 re-renders the report, and A221 now re-reads the trend figure, but this absolute-throughput figure was only ever byte-compared against a fresh render of itself, so a figure drawn from a stale or partial ledger, a point placed at the wrong value, or a series that lost a point would all pass as self-consistent. A222 locates the four polylines in the writer's series order, maps each y pixel back to tok/s through the figure's own gridlines (0 and 25 tok/s) and tick labels, resolves the same series from every ledger row (decode_b8/decode_b1 x candidate/baseline, falling back to the whole-clock out_tok_s), and reports each point count and each value that disagrees. Measured on 1 figure / 356 claims (4 point counts + 352 values) with 0 drift. No threshold, no golden byte and no measurement path changed.",
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/165001/pytest.json",
+  "baseline": 3216,
+  "delta": 13,
+  "failed": 0,
+  "note": "13 new tests for A222 (the throughput figure's points must be the ledger's rows); the rest of the archive is unchanged.",
+  "passed": 3229,
+  "raw": "3229 passed, 1 warning"
+ },
+ "timed_path_proof": "The cycle changed only scripts/check_evidence.py, tests/test_check_evidence_abs_figure.py and README.md; no file under mini_vllm/, benchmarks/golden/, benchmarks/bench_gate.py or scripts/run_gate.py was touched and run_gate was never started.",
+ "timed_path_untouched": true
+}

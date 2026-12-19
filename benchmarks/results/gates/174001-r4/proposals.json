@@ -1,0 +1,50 @@
+{
+  "run_id": "174001-r4",
+  "round": "the record answers as whichever run it is filed under",
+  "proposals": [
+    {
+      "id": "artifact-identity-binding",
+      "kind": "construction",
+      "title": "bind an artifact's run identifier to its own directory",
+      "claim": "gates/<run>/{no_gate,gate}.json each stamp cycle and/or run_id, and the directory is the run they describe. No arm compared the two: the readers take receipts, verdicts, changed files and suites out of these records, so a record copied into a neighbour's directory keeps answering as that neighbour -- the same class as the six artifacts that already carry a copied approval receipt. Compare by value, not spelling: 1315 artifacts stamp an identifier, all 1315 agree, five agree numerically (a type drift, not a different run); an artifact that stamps neither field is not judged.",
+      "scope": [
+        "scripts/check_release_state.py",
+        "tests/test_check_release_state_artifact_identifier.py"
+      ],
+      "owner": "agent1",
+      "status": "approved"
+    },
+    {
+      "id": "textual-equality",
+      "kind": "construction",
+      "title": "require the stamped string to equal the directory name",
+      "claim": "The identifier is written beside the directory name, so the characters should match.",
+      "status": "rejected",
+      "reason": "measured false five times: 000002 writes run_id 2 and 204130/205315/234625/235159 write bare integers, so a textual rule reds five well-formed artifacts over a JSON type drift that says nothing about identity."
+    },
+    {
+      "id": "require-identifier",
+      "kind": "construction",
+      "title": "require every artifact to stamp cycle and run_id",
+      "claim": "A record that does not name its run cannot be bound, so the absence should be an error.",
+      "status": "rejected",
+      "reason": "1971 records beside the 4671 run directories stamp neither field and are not artifacts of this shape (comparisons, per-attempt notes); demanding presence would red records that predate the field and rewrite evidence to fit a parser."
+    },
+    {
+      "id": "coerce-value",
+      "kind": "construction",
+      "title": "coerce the identifier to text and compare",
+      "claim": "Type drift is noise; str() the value and compare strings.",
+      "status": "rejected",
+      "reason": "coercion would also accept true and [\"000002\"] as spellings of a run; the rule reports a non-string, non-integer identifier as a defect of its own rather than laundering it."
+    },
+    {
+      "id": "perf-gate",
+      "kind": "perf",
+      "title": "re-open the perf route",
+      "claim": "An untried lever could clear 1.03.",
+      "status": "rejected",
+      "reason": "documented exhausted: best unmerged 1.02917 against a 1.03 bar and 1.0423 four-round MDE; b8-only lever needs r_b8 >= 1.0927."
+    }
+  ]
+}

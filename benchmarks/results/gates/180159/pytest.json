@@ -1,0 +1,15 @@
+{
+  "passed": 1180,
+  "failed": 0,
+  "errors": 0,
+  "skipped": 0,
+  "baseline": 1178,
+  "summary": "1180 passed, 1 warning in 43.25s",
+  "raw": "1180 passed, 1 warning in 43.25s",
+  "command": "python3 -m pytest tests -q",
+  "new_tests": [
+    "tests/test_prelease_publish_freeze.py::test_the_writer_refuses_an_older_accepted_cycle_that_was_never_frozen",
+    "tests/test_prelease_publish_freeze.py::test_the_writer_still_publishes_a_complete_archive"
+  ],
+  "note": "full suite on the patched prerelease tree (9da0c99): 1180 passed, 0 failed -- the base 1178 plus the two new cases. The six prelease test files together are 53 passed."
+}

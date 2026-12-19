@@ -1,0 +1,9 @@
+{
+  "command": "python -m pytest -q",
+  "elapsed_s": 53.0,
+  "failed": 0,
+  "note": "full suite green on branch bench-dev-improved-164007-r2-agent1 with the proposal-binding preflight in scripts/prelease_publish.py and three new tests in tests/test_prelease_proposal_binding.py; 1321 baseline + 3 new tests, no engine file touched",
+  "passed": 1324,
+  "run_id": "164007-r2",
+  "summary": "1324 passed, 1 warning"
+}

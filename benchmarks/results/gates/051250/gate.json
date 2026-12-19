@@ -1,0 +1,89 @@
+{
+ "kind": "gate",
+ "schema_version": 1,
+ "cycle": "051250",
+ "run_id": "051250",
+ "base_sha": "2871205",
+ "branch": "bench-dev-improved-051250-agent1",
+ "commit": "8492869",
+ "approved_proposal": "rel-051250",
+ "decision": "rejected",
+ "perf_index": 0.9986794836529613,
+ "min_perf_index": 1.03,
+ "passed": false,
+ "failure_reasons": [
+  "perf_index=0.999<1.03",
+  "rounds_not_consistent:0.996,1.001,1.003,0.992"
+ ],
+ "reason": "The gate rejected a display-only change, as arithmetic requires: benchmarks/make_dashboard.py is not imported by the server or the engine, so it cannot move a single timed byte. perf_index 0.9987 is a clean A/A null (rounds 0.9958/1.0011/1.0027/0.9924, all within the archived envelope 0.9695-1.0290) and the round inconsistency is the expected signature of a null, not of a regression.",
+ "one_variable": "dashboard headline provenance only: one function in benchmarks/make_dashboard.py plus two additive summary fields, 2 tests, regenerated dashboard.json/index.html",
+ "timed_path_untouched": true,
+ "timed_path_evidence": "git diff 2871205..8492869 --stat -- mini_vllm/ is empty; benchmarks/make_dashboard.py is a reporting script imported only by tests/test_dashboard.py and scripts/prelease_publish.py, never by mini_vllm.",
+ "perf": {
+  "decode_b8": {"baseline_tok_s": 80.4296, "candidate_tok_s": 81.2047, "ratio": 1.009637, "baseline_cv": 0.0154, "candidate_cv": 0.0061},
+  "decode_b1": {"baseline_tok_s": 16.524, "candidate_tok_s": 16.6153, "ratio": 1.005524, "baseline_cv": 0.0419, "candidate_cv": 0.0426},
+  "prefill_512": {"baseline_ttft_p50_ms": 1293.9, "candidate_ttft_p50_ms": 1318.6, "ratio": 0.981117, "baseline_cv": 0.0247, "candidate_cv": 0.0228},
+  "rounds_perf_index": [0.995827, 1.001065, 1.002726, 0.992386],
+  "host_loadavg_during_run": [7.130859375, 5.0283203125, 4.79833984375],
+  "null_note": "Every round sits inside the archived A/A band and the four rounds straddle 1.0 (two above, two below) -- the textbook null. This is the honest control result for a change with no timed-path content, and it is also the closest thing this cycle produced to a clean A/A measurement on a loaded host."
+ },
+ "accuracy": {"exact": 12, "total": 12, "token_agreement": 1.0, "invalid_token_ids": 0, "artifact": "benchmarks/results/gates/051250/accuracy.json"},
+ "pytest": {"passed": 991, "failed": 0, "baseline": 989, "artifact": "benchmarks/results/gates/051250/pytest.json"},
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/051250/pytest.json",
+  "baseline": 989,
+  "command": "python -m pytest tests/ -q -p no:cacheprovider",
+  "errors": 0,
+  "failed": 0,
+  "passed": 991,
+  "result": "991 passed, 1 warning in 34.33s",
+  "skipped": 0
+ },
+ "changed_files": [
+  "benchmarks/make_dashboard.py",
+  "benchmarks/results/dashboard/dashboard.json",
+  "benchmarks/results/dashboard/index.html",
+  "tests/test_dashboard.py",
+  "benchmarks/ledger/051250.json",
+  "benchmarks/results/gates/051250/gate.json",
+  "benchmarks/results/gates/051250/comparison.json",
+  "benchmarks/results/gates/051250/accuracy.json",
+  "benchmarks/results/gates/051250/pytest.json"
+ ],
+ "defect_provenance": [
+  "benchmarks/make_dashboard.py:285-289 (base) latest_measured returns the newest row with a candidate number, regardless of `accepted`",
+  "benchmarks/make_dashboard.py:842 (base) the summary publishes that row's run_id as latest_cycle with no decision field, so the board cannot say whether the number it shows was shipped",
+  "benchmarks/make_dashboard.py:292-296 (base) latest_accepted existed all along -- the correct predicate was already in the file, just not used for the headline"
+ ],
+ "defect_evidence": {
+  "before_after": "before: benchmarks/results/dashboard/dashboard.json summary = {latest_cycle: '050157', latest_perf_index: 0.9936034184588282, b8: 81.67, prefill_ms: 1331.47} -- row 050157 was REJECTED at perf_index 0.9936. after: {latest_cycle: '172002', latest_cycle_decision: 'accepted', latest_cycle_n: 76, latest_perf_index: 1.043554161820279, b8: 79.23574815981877, b1: 16.231463287187903, prefill_ms: 1328.4919932484627}, byte-equal to the figures PERF_TREND.md has been reporting from row 172002 all along.",
+  "bite": "Two committed artifacts published contradictory numbers for 'current performance': the KPI board showed the rejected regression (79.24 -> 81.67 tok/s as a gain, which it is not) while PERF_TREND.md showed the shipped 79.24. A reader of index.html was told the project had shipped a 2.5% b8 gain; in fact nothing had shipped since 172002 and the newest cycle had been rejected. The defect is self-inflicted and recurring: every rejected cycle renews it, so leaving it alone guarantees the board drifts further from the ledger with each run.",
+  "cost": "none on the timed path; the reporting script now does two linear passes over at most a few hundred rows.",
+  "positive_control": "the fallback loop keeps the old behaviour for an archive with no accepted sample, so a fresh repository still renders a headline; latest_accepted and every other KPI path are untouched; 21/21 dashboard tests pass, 991/991 suite.",
+  "red_first": "2 failed / 19 passed with make_dashboard.py checked back out to 2871205; 21 passed with the fix."
+ },
+ "proposals": {
+  "rel-051250": "approved and built: latest_measured prefers the newest accepted row carrying a sample, falls back to the newest sampled row; additive latest_cycle_decision/latest_cycle_n in the summary; 2 tests in tests/test_dashboard.py; dashboard.json + index.html regenerated in the same commit. Constants for the 202-row ledger were recomputed rather than copied (measured 41, non-null 152, sentinel 111, accepted 8, cumulative 2.1118050198979734).",
+  "mem-051250": "deferred, re-verified paste-ready on 2871205 (5 hunks byte-exact, one drift vs 050157 in H3's note fixed; largest explicit num_kvcache_blocks in tests is 128 at tests/test_benchmarks.py:547; tiny geometry gives a 131072 B block so 128 blocks = 16 MiB).",
+  "ver-051250": "deferred, re-verified paste-ready on 2871205: A13 opens only manifest.json/ledger.jsonl/metrics.csv, so a forger may rewrite trend.json and delete README.md undetected -- proven on a mini archive built from the real v008 bundle (trend this_version_perf_index 1.99, cumulative 3.0, README unlinked -> PASS rc=0). The _a15_aux patch turns that into FAIL with A15-bundle-aux-drift + A15-bundle-readme-missing, and is warning-neutral on the pristine archive.",
+  "sched-051250": "approved-but-not-this-cycle: mini_vllm/engine/scheduler.py:149-159 _finish_reason tests the length cap BEFORE the stop conditions, so a sequence whose EOS or stop_token_id lands exactly on its last allowed token is reported finish_reason='length'. A client reads that as truncation and retries, duplicating the answer. Reproduced model-free; one predicate reorder; next cycle's variable.",
+  "api-051250": "approved-but-not-this-cycle: presence_penalty / frequency_penalty are undeclared, swallowed by extra=\"allow\", and replaced by 0.0 -- so a 200 returns text from the unmodified distribution, byte-identical to the same request without the penalty. Also silently swallowed: logit_bias, best_of, suffix, and max_completion_tokens on /v1/completions. Cleared as non-defects: n is honoured on both doors, stop=\"\" is deliberately dropped, include_usage is implemented, max_tokens+max_completion_tokens follows OpenAI precedence.",
+  "gem-051250": "no_lever, with the sharpest statement of the ceiling so far: body 440.4 M + head 155.6 M = 596.0 M params = 2.3839 GB fp32, read once per step in all three cases (reconciles to env.json params_est 596049920). At 62.7 GB/s that is 38.0 ms/step of compulsory traffic. decode_b1's whole GEMM is 30.80 ms, below the compulsory read, so the ceiling for any linear.py/embed_head.py edit on b1 is 1.000x -- which makes 'all three >= 1.0453x' arithmetically impossible. Empirical cross-check: 1.245x on the b1 head is 1.0438x on the step, 0.15 pp short of the bar.",
+  "attn-051250": "no_lever: 30 configurations (lengths 32/33/64/96/200, batches 4x64/4x32/8x64, ragged 8x(64,5)/4x(200,5), chunked prefill budgets 8/40/64/200) bit-exact against HF transformers with prefix cache both on and off. Two deliberate inefficiencies found and correctly classified as non-defects: can_allocate shares one block too few (missed prefix-cache hit, values correct), and one redundant _rebuild_mirror_row per sequence after prefill.",
+  "samp-051250": "no_lever: temperature=0 with top_k/top_p stays exactly greedy (sampler.py:134-136 short-circuit plus the argmax branch at :197), seeds replay bit-identically in-process, skip_special_tokens=False returns specials, and the detokenizer's U+FFFD holdback survives all 2384 one-token CJK splits with 0 mismatches. One genuine coverage hole noted: no test pins temperature=0 combined with top_k."
+ },
+ "deferred_findings": [
+  "Eight approved correctness fixes are now stranded on branches because none can produce a perf_index: api 035026, smp 010139, smp 044045, rel 042613, rel 035026, api 045005, api 050157, rel 051250. This cycle's code and its regenerated dashboard live only on bench-dev-improved-051250-agent1; only the evidence is on prerelease. The loop approves work it structurally cannot ship.",
+  "sched-051250's finish_reason precedence bug is the most user-visible defect found in this cycle's scan: EOS landing exactly on max_tokens is reported as truncation, which invites a client to retry and duplicate the answer. It is one predicate reorder plus a test, and it is next cycle's variable.",
+  "api-051250 found that presence_penalty/frequency_penalty are silently ignored (byte-identical output), which is the same class of lie as the logprobs fix already sitting on branch 050157. The two should probably ship together, which means the merge policy needs an answer first.",
+  "The dashboard fix is not a fix to the policy that produced the defect: every rejected cycle still writes a row with a metrics block, and the board will again need to be told to ignore it. A longer-term answer is for record_ledger.py to emit no candidate metrics for a rejected row, but that changes the ledger schema and the trend charts.",
+  "mem-051250, ver-051250, sched-051250 and api-051250 all delivered paste-ready patches this cycle, so the backlog of verified-but-unshippable work now exceeds what one cycle can consume; the honest constraint is the merge policy, not the supply of fixes."
+ ],
+ "repo_state": {
+  "prerelease_before": "2871205",
+  "main_sha": "882232a",
+  "main_touched": false,
+  "ahead_of_main": 347,
+  "ledger_cycles_before": 202
+ }
+}

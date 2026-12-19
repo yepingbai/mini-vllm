@@ -1,0 +1,43 @@
+{
+ "approved": {
+  "id": "211001-index-cycle-table",
+  "kind": "release-safety",
+  "landed": {
+   "archive": "1 table considered, 422 rows, 2111 values re-derived from the ledger, 2111 matched, 0 unreadable; check_evidence RESULT: PASS with no new ids",
+   "commit": "PENDING",
+   "files": [
+    "scripts/check_evidence.py",
+    "tests/test_check_evidence_index_table.py"
+   ],
+   "predicate": "index.html's <table class=\"cycles\"> must hold one row per ledger row in newest-first order, and each row's ordinal, run_id, stamp, perf_index (3dp) and accuracy (exact/total) must equal the (created_at, run_id)-ordered ledger row at that position",
+   "tests_added": 6
+  },
+  "single_variable": "whether the board's per-cycle table (row count, order, ordinal, id, stamp, perf_index, accuracy) is re-derived from the ledger, or trusted as a table the reader can only read back",
+  "tl_approval": "approved as the cycle's single construction; additive on the archive (2106/2106), one code, and it closes the table below the axis A28 bound last cycle.",
+  "why": "the table asserts a verdict and a number for every cycle; make_dashboard writes it from the same model and nothing re-read it."
+ },
+ "base_sha": "f953859",
+ "branch": "bench-dev-improved-211001-r2-agent1",
+ "carried": {
+  "index-sha-cell-unbound": "index.html's publish-commit cell stays unbound by design; its witness is git, not the archive.",
+  "index-table-range-cells-unbound": "the table's B1/B8/prefill range cells, max-CV cell and reason text stay unparsed; A29 binds the identity and verdict columns.",
+  "index-heat-body-unbound": "the heat table's coloured ratio cells and decision dots stay unparsed; A28 binds the axis, not the palette.",
+  "accepted-rederived-not-bound": "dashboard.json's per-row 'cumulative' chain and its accepted/pending classification stay unbound rather than duplicating make_dashboard's re-derivation.",
+  "inflight-recordless-dir": "a dead gate that never wrote a record is still skipped at prelease_publish step 0.",
+  "landed-commit-pending": "approved.landed.commit stays 'PENDING' -- nothing checks it against the construction commit.",
+  "unbounded-approval-rows": "339 rows cite a proposal whose decision file does not exist; A17 counts them as unbound coverage rather than blaming the row.",
+  "unchecked-contract-dtype": "contract.dtype is still a writer constant: no row, config or provenance field records a dtype anywhere in the archive.",
+  "unread-board-body": "dashboard.html's per-case panels and charts stay unparsed (A13 badge+vcard, A21 six cells).",
+  "unread-trend-prose": "A23 binds the summary block and every table row; the report's prose sections above the table are not parsed."
+ },
+ "cycle": "211001-r2",
+ "filed": [
+  "211001-index-cycle-table"
+ ],
+ "filed_note": "One lane, a documented deviation from the eight-lane brief. Performance lanes were not filed -- closed against the corrected decode model in 152040, every ceiling below the ~5% a draw must clear under the 77% CV refusal rate.",
+ "lane_count": 1,
+ "not_filed": [],
+ "rejected": {},
+ "run_id": "211001-r2",
+ "tl_signoff": "agent1 (TL)"
+}

@@ -1,0 +1,27 @@
+{
+ "approved": {
+  "cycle": "062003",
+  "id": "ledger-index-four-key-contract",
+  "note": "ledger-index.json is a 4-key listing: runs is compared positionally against the created_at-sorted ledger and count/gate numerically, while generated_at is read by no arm and an absent file is not a finding"
+ },
+ "artifact": "no_gate.json",
+ "base_sha": "936bd2db",
+ "branch": "bench-dev-improved-062003-agent1",
+ "cycle": "062003",
+ "decision": "rejected",
+ "filed": [
+  "ledger-index-four-key-contract",
+  "ledger-index-four-key-contract-w2",
+  "ledger-index-four-key-contract-w3",
+  "ledger-index-four-key-contract-w4",
+  "ledger-index-four-key-contract-w5",
+  "ledger-index-four-key-contract-w6",
+  "ledger-index-four-key-contract-w7",
+  "ledger-index-four-key-contract-w8"
+ ],
+ "kind": "no_gate",
+ "lane_count": 8,
+ "perf_index": 1.0,
+ "record": ".orchestrator/proposals/062003/proposals.json",
+ "run_id": "062003"
+}

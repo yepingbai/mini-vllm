@@ -1,0 +1,27 @@
+{
+ "approved": {
+  "cycle": "215007",
+  "id": "era-exempts-empty-reason",
+  "note": "TL approved the single release-engineering variable; the other seven lanes were refuted and filed above"
+ },
+ "artifact": "benchmarks/results/gates/215007/no_gate.json",
+ "base_sha": "1409626c",
+ "branch": "bench-dev-improved-215007-agent1",
+ "cycle": "215007",
+ "decision": "rejected",
+ "filed": [
+  "era-exempts-empty-reason",
+  "era-exempts-empty-reason-w2",
+  "era-exempts-empty-reason-w3",
+  "era-exempts-empty-reason-w4",
+  "era-exempts-empty-reason-w5",
+  "era-exempts-empty-reason-w6",
+  "era-exempts-empty-reason-w7",
+  "era-exempts-empty-reason-w8"
+ ],
+ "kind": "no_gate",
+ "lane_count": 8,
+ "perf_index": 1.0,
+ "record": ".orchestrator/proposals/215007/proposals.json",
+ "run_id": "215007"
+}

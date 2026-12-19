@@ -1,0 +1,124 @@
+{
+ "cycle": "095921",
+ "kind": "no_gate",
+ "branch": "bench-dev-improved-095921-agent1",
+ "base_sha": "1c9c17a",
+ "base_sha_note": "Verified at start: refs/heads/prerelease == refs/remotes/origin/prerelease == 1c9c17a623c12a148227a96c8d30538479b798d2, admitted by cycle_guard's base_ref_refusal().",
+ "approved_proposal": "095921-gemm-linear-shape-broadcast-refusal",
+ "decision": "rejected",
+ "passed": false,
+ "perf_index": 1.0,
+ "b8_tok_s": 79.2357,
+ "b8_basis": "unchanged; accepted v008 level = benchmarks/ledger/172002.json metrics.decode_b8.candidate.primary_tok_s 79.23574815981877 tok/s. No timing was measured this cycle, so the level is carried, not re-derived.",
+ "one_variable": "Whether a checkpoint tensor whose shape differs from the destination parameter (or shard view) is refused at load time, instead of being copy_ broadcast into it. Only the shape/extent comparison is added; dtype policy, assignment order and all other loader behaviour are unchanged.",
+ "timed_path_untouched": true,
+ "timed_path_proof": [
+  "git diff 1c9c17a --stat: mini_vllm/utils/loader.py +100/-3, tests/test_loader_refuses_shape_broadcast.py +183 (new). The loader runs once at construction, before any request; the sampler, scheduler, model_runner, kernels and the timed loop have empty diffs.",
+  "the gate (run_gate.py --rounds 4 --accuracy) was not invoked as a timing gate: no timing was burned, so perf_index is recorded 1.0 and b8_tok_s is the carried accepted level 79.23574815981877",
+  "the loader is provably non-false-refusing on real weights: 311/311 tensors, 751,632,384 elements, state_dict sha256 f6ec8f98 identical on pristine and patched, and both trees run the load in 1.2-8.5 s (noise, not slowdown)",
+  "the accuracy bar is untouched and re-measured: 12/12 exact, token_agreement 1.0000, invalid 0"
+ ],
+ "reason": "A broadcast load is silent corruption. With one checkpoint key replaced by its own first row, the (1,1024) tensor is copy_ broadcast into the (2048,1024) q shard of a (4096,1024) parameter: exit code 0, 8.54 s load, 1 distinct row repeated 2048 times, 0 NaN, no warning, no test failure. Every query head then sees the same projection, so the model keeps producing fluent tokens and any benchmark row, accuracy claim or published number derived from that run is silently false. Undetected (no shape check), unrecoverable (the parameter is wrong for the process's whole life and nothing downstream can tell), self-propagating (every token of every request is generated from the duplicated rows). The trigger is a normal user mistake -- truncated, partial, mis-sharded or wrong-model checkpoint -- not an exotic input. The patch compares the destination parameter (or its shard view) with the source tensor at the loader's own call sites and refuses with a message naming source shape, destination shape and full parameter shape. It cannot false-refuse: 311/311 tensors and 751,632,384 elements load identically, state hash unchanged, accuracy 12/12. The lossy-cast arm is not included and stays closed per docs/CLOSED_DOORS.md.",
+ "defect_provenance": [
+  "mini_vllm/utils/loader.py (1c9c17a): the loader validates dtype against a whitelist and then assigns with copy_, which right-aligns and repeats size-1 dimensions, so any source shape that is broadcastable into the destination is accepted",
+  "a [1,1024] checkpoint row assigned into the (2048,1024) q shard of a (4096,1024) qkv parameter therefore fills 2048 rows with the same value and returns successfully",
+  "nothing downstream validates the parameter: the engine starts, generation succeeds, and the model's output is wrong in a way that looks fluent",
+  "the same loader serves the packed and non-packed paths, so the hole applies to every model shape the repo loads"
+ ],
+ "correctness_evidence": {
+  "bite": "Deterministic on the real 1.5 GB Qwen3-0.6B checkpoint. Unpatched with one key replaced by its first row: exit 0, q_shard_distinct_rows 1, q_shard_all_rows_equal_first true, 0 NaN. Patched: exit 1 in 0.25 s, ValueError naming source (1,1024), destination (2048,1024) and parameter (4096,1024), differing dimension 0.",
+  "no_false_positive": "311/311 tensors, 751,632,384 elements, 0 differing, state_dict sha256 f6ec8f98 identical; accuracy 12/12 exact with identical token ids; full suite 867 passed (860 baseline + 7 new); the lane's two suite failures under concurrent load were not reproducible in an isolated run and are the known load-sensitive flake class.",
+  "tests_added": "tests/test_loader_refuses_shape_broadcast.py (183 lines, 7 tests): broadcastable row, wrong extent, packed and non-packed paths, exact-shape accept, error message content. Unpatched 4 failed / 3 passed; patched 7 passed."
+ },
+ "test_suite": {
+  "command": "python -m pytest tests/ -q -p no:cacheprovider",
+  "result": "867 passed, 1 warning in 24.66s",
+  "passed": 867,
+  "failed": 0,
+  "errors": 0,
+  "skipped": 0,
+  "baseline": 860,
+  "delta": 7,
+  "flake_note": "The pre-existing flake tests/test_async_engine.py::test_duplicate_live_request_id_is_refused_and_survivor_completes, and a load-sensitive test_models case, fail under concurrent/loaded runs on pristine too; both passed in this isolated run."
+ },
+ "proposals": [
+  {
+   "id": "095921-api-server-zero-token-prompt",
+   "lane": "api-server",
+   "verdict": "rejected",
+   "gist": "Reject a zero-token prompt with the same 400 invalid_request_error on the streaming and non-streaming paths, before the 200 text/event-stream header is committed (on 1c9c17a {\"prompt\": \"\", \"stream\": true} is still answered 200 + engine_error + [DONE], and a mixed batch [\"Hi\", \"\"] even emits a real text_completion chunk next to the error frame) — Correctness/contract defect, not a denial of service"
+  },
+  {
+   "id": "095921-attn-kv-atomic-derived-publish",
+   "lane": "attn-kv",
+   "verdict": "rejected",
+   "gist": "A derived artifact must never be published by truncate-then-fill: write-temp + fsync + os.replace, and --check must name a truncated file instead of dying on it — Silent, self-concealing data loss on a code path the project runs every cycle: the failure does not lose a *pending* write, it destroys the *last good* artifact and leaves a file that exists, so no fallback triggers and no exception is r"
+  },
+  {
+   "id": "095921-engine-step-fault-containment",
+   "lane": "decode-sampling (SCAN duty: engine/admission boundary)",
+   "verdict": "rejected",
+   "gist": "Contain a failed forward inside LLMEngine.step: a step-level exception currently leaves the scheduled rows resident with their KV blocks charged, so the same request is re-scheduled forever, the free-block pool shrinks, and every later request keeps failing; abort exactly the step's batch and return its blocks before re-raising — This is the structural root behind the lane's last three bricks and "
+  },
+  {
+   "id": "095921-gemm-linear-shape-broadcast-refusal",
+   "lane": "gemm-linear",
+   "verdict": "approved",
+   "gist": "Refuse a checkpoint tensor that copy_ would broadcast across a parameter, instead of silently repeating one row 2048 times at exit 0 — Silent wrong weights are worse than a crash: the affected shard is a real, plausible-looking float tensor (one row repeated), so nothing downstream can detect it - no NaN, no shape error, no warning. Accuracy degrades in a way that looks like a model or prompt prob"
+  },
+  {
+   "id": "095921-memory-capacity",
+   "lane": "memory-capacity",
+   "verdict": "rejected",
+   "gist": "Bound an explicit --num-kvcache-blocks by the engine's own KV budget at Config time — A single user-supplied CLI/API integer turns a configuration mistake into a multi-GiB wasted weight load followed by an unintelligible allocator failure (or CUDA OOM), with no actionable message and no indication that the block count was the cause. The engine has all the information needed to refuse at Config tim"
+  },
+  {
+   "id": "095921-prefill-sched",
+   "lane": "prefill-sched",
+   "verdict": "rejected",
+   "gist": "Decide lock staleness from the owner-recorded lease, not the lock directory mtime — The failure silently deletes a live cycle's ownership proof mid-run (owner.json gone, lock re-mkdir'd by the attacker), so two cycles can edit and commit to the same tree concurrently, and the original owner's later release can no longer prove ownership. Silent, persistent, and corrupts the coordination record; a s"
+  },
+  {
+   "id": "095921-runtime-threads-env-json-publishes-the-live-config",
+   "lane": "runtime-threads",
+   "verdict": "rejected",
+   "gist": "bench_cpu publishes env.json from argv, not from the Config the engine runs — Medium. The defect does not corrupt a measurement, it corrupts the record of the measurement: every number in summary.csv stays valid, but the provenance block that a reader (or `make_report`/DASHBOARD) uses to decide whether two result directories are comparable states a config the engine never ran. Concretely, `--max-m"
+  },
+  {
+   "id": "095921-derived-chain-note",
+   "lane": "verification",
+   "verdict": "rejected",
+   "gist": "Derive the cumulative-chain sentence from the accepted-version count and the endpoint gate artifact instead of a remembered literal — The sentence is the only place the trend report and each version README quantify the endpoint measurement; the same file prints the true accepted count and the true chain product next to it. A stale count is a self-contradiction inside one rendered artifact, and a s"
+  }
+ ],
+ "deferred_findings": [
+  "decode-sampling (now engine-structural): LLMEngine.step has no rollback on a forward exception, leaving the row resident with blocks charged forever; containment patch /tmp/ds-095921/containment.patch (+13/-1) measured running 0/free 8/8 after fault vs 1/7 unpatched.",
+  "api-server: streaming zero-token prompt 400; ready patch /tmp/as-095921/api-server.patch (4 failed/8 passed -> 12 passed); residual /v1/detokenize out-of-range tokens 500 while health stays 200.",
+  "verification: derived chain note; ready patch /tmp/vf-095921/verification.patch; residual doc-only 8.2x literals in README/BENCHMARK.",
+  "attn-kv: 13 publish-site atomic writes; ready patch /tmp/ak-095921/attn-kv.patch; residual raw/*.jsonl swallowed by load_raw_dir.",
+  "runtime-threads: env.json from the live Config; ready patch /tmp/rt-095921/runtime-threads.patch; residuals: keep-first env.json on rerun, --dtype unrecorded.",
+  "memory-capacity: single kv budget; ready patch /tmp/mc-095921/memory-capacity.patch.",
+  "prefill-sched: lease-based reclaim with legacy back-compat; ready patch /tmp/pfs-095921/prefill-sched.patch.",
+  "gemm-linear residual: same-shape dtype loss (bf16->fp16, closed door) and element order remain unguarded; tp_rank-0 truncation of a too-short pre-shard extent still loads silently.",
+  "residual: pre-existing flake test_async_engine.py::test_duplicate_live_request_id_is_refused_and_survivor_completes fails on pristine under load; patch deltas are the signal."
+ ],
+ "main_touched": false,
+ "notes": "no_gate cycle: loader validation only, no timing burned. Gate artifacts here: no_gate.json, pytest.json, accuracy.json.",
+ "changed_files": [
+  "mini_vllm/utils/loader.py",
+  "tests/test_loader_refuses_shape_broadcast.py",
+  "benchmarks/results/gates/095921/no_gate.json",
+  "benchmarks/results/gates/095921/pytest.json",
+  "benchmarks/results/gates/095921/accuracy.json",
+  "benchmarks/ledger/095921.json",
+  "benchmarks/results/GATE_REGISTRY.md",
+  "benchmarks/results/gate_registry.json",
+  "benchmarks/results/PERF_TREND.md",
+  "benchmarks/results/figs/perf_trend.svg",
+  "benchmarks/results/dashboard/dashboard.json",
+  "benchmarks/results/dashboard/index.html",
+  "benchmarks/results/dashboard/ledger-index.json",
+  "benchmarks/results/dashboard/live.html",
+  "benchmarks/results/dashboard/live-cycles-data.js"
+ ]
+}

@@ -1,0 +1,17 @@
+{
+ "cycle": "065005",
+ "branch": "bench-dev-improved-065005-agent1",
+ "base_sha": "133d1ae",
+ "raw": "20 failed, 1275 passed, 1 warning in 44.03s",
+ "passed": 1275,
+ "failed": 20,
+ "baseline_passed": 1295,
+ "baseline_failed": 0,
+ "note": "dev 分支预期：prelease_* 与 trend 输出在 prelease_publish.py --run-id 之前必然红（本 run 仍未发布）；1295 总量不变，失败 20 项全是 prelease/trend 契约测试，发布后在 prerelease 上复跑。",
+ "source_edit": "none (docs + benchmarks/results only)",
+ "prerelease_rerun": {
+  "raw": "1295 passed, 1 warning in 47.44s",
+  "passed": 1295,
+  "failed": 0
+ }
+}

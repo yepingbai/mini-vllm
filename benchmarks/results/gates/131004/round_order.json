@@ -1,0 +1,184 @@
+{
+ "schema": 1,
+ "note": "Round position is confounded with the pass by construction (rounds 1-2 are the baseline-first pass, 3-4 the candidate-first pass), so position_means mix 'later' with 'candidate opened'. within_pass_* compares rounds that share a start_order and differ only in arm order; pass_shift is the confounded contrast. Per-draw centring removes each draw's own level, so a candidate's true effect cancels.",
+ "aa": {
+  "n": 11,
+  "ids": [
+   "110003",
+   "111224",
+   "113627",
+   "114004",
+   "122003",
+   "122008",
+   "123009",
+   "125002",
+   "130001",
+   "200739",
+   "231304"
+  ],
+  "position_mean_pct": [
+   0.766,
+   0.88,
+   -0.952,
+   -0.694
+  ],
+  "within_pass_p1_pct": 0.114,
+  "within_pass_p2_pct": 0.258,
+  "within_pass_pooled_pct": 0.186,
+  "within_pass_pooled_t": 0.46,
+  "pass_shift_pct": -1.647,
+  "pass_shift_t": -4.72,
+  "last_round_is_min_of_4": 5,
+  "last_round_is_min_rate": 0.455,
+  "expected_rate_if_no_structure": 0.25,
+  "per_case_position_mean_pct": {
+   "decode_b8": [
+    0.911,
+    1.759,
+    -0.965,
+    -1.706
+   ],
+   "decode_b1": [
+    0.796,
+    0.17,
+    -0.709,
+    -0.257
+   ],
+   "prefill_512": [
+    0.595,
+    0.717,
+    -1.159,
+    -0.152
+   ]
+  }
+ },
+ "all": {
+  "n": 69,
+  "ids": [
+   "001005",
+   "002004",
+   "003246",
+   "004224",
+   "010202",
+   "011837",
+   "013045",
+   "014232",
+   "015313",
+   "021313",
+   "022341",
+   "023149",
+   "030001",
+   "031012",
+   "033005",
+   "035008",
+   "041002",
+   "045005",
+   "050157",
+   "051250",
+   "052121",
+   "053002",
+   "053641",
+   "054005",
+   "055510",
+   "060435",
+   "061001",
+   "062041",
+   "063006",
+   "063119",
+   "064432",
+   "065907",
+   "072201",
+   "073351",
+   "075357",
+   "080448",
+   "082254",
+   "085813",
+   "091641",
+   "104009",
+   "105009",
+   "110003",
+   "111014",
+   "111224",
+   "112001",
+   "113627",
+   "114004",
+   "114408",
+   "120420",
+   "120804",
+   "122003",
+   "122008",
+   "122800",
+   "123009",
+   "123215",
+   "123839",
+   "124848",
+   "125002",
+   "130001",
+   "130141",
+   "132037",
+   "170725",
+   "172002",
+   "200739",
+   "204426",
+   "210135",
+   "212458",
+   "215701",
+   "231304"
+  ],
+  "position_mean_pct": [
+   1.096,
+   -0.045,
+   -0.64,
+   -0.411
+  ],
+  "within_pass_p1_pct": -1.142,
+  "within_pass_p2_pct": 0.23,
+  "within_pass_pooled_pct": -0.456,
+  "within_pass_pooled_t": -1.53,
+  "pass_shift_pct": -1.051,
+  "pass_shift_t": -3.69,
+  "last_round_is_min_of_4": 19,
+  "last_round_is_min_rate": 0.275,
+  "expected_rate_if_no_structure": 0.25,
+  "per_case_position_mean_pct": {
+   "decode_b8": [
+    0.895,
+    0.792,
+    -0.921,
+    -0.766
+   ],
+   "decode_b1": [
+    1.221,
+    -0.182,
+    -1.027,
+    -0.011
+   ],
+   "prefill_512": [
+    1.209,
+    -0.853,
+    0.151,
+    -0.507
+   ]
+  }
+ },
+ "aa_by_case": {
+  "decode_b8": [
+   0.911,
+   1.759,
+   -0.965,
+   -1.706
+  ],
+  "decode_b1": [
+   0.796,
+   0.17,
+   -0.709,
+   -0.257
+  ],
+  "prefill_512": [
+   0.595,
+   0.717,
+   -1.159,
+   -0.152
+  ]
+ }
+}

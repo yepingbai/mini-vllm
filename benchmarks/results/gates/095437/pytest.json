@@ -1,0 +1,35 @@
+{
+ "passed": 70,
+ "failed": 0,
+ "errors": 0,
+ "skipped": 0,
+ "raw": "70 passed in 5.20s",
+ "summary": "70 passed in 5.20s",
+ "command": "python3 -m pytest -q -p no:cacheprovider tests/test_config_auto_dtype_is_fp32.py tests/test_config_dtype_validation.py tests/test_config_aliases.py tests/test_accuracy_engine_config_parity.py tests/test_engine_e2e.py tests/test_engine_unknown_kwarg_rejected.py tests/test_loader_refuses_fp8_dtype.py tests/test_loader_refuses_nonfloat_dtype.py",
+ "suite": [
+  "tests/test_config_auto_dtype_is_fp32.py",
+  "tests/test_config_dtype_validation.py",
+  "tests/test_config_aliases.py",
+  "tests/test_accuracy_engine_config_parity.py",
+  "tests/test_engine_e2e.py",
+  "tests/test_engine_unknown_kwarg_rejected.py",
+  "tests/test_loader_refuses_fp8_dtype.py",
+  "tests/test_loader_refuses_nonfloat_dtype.py"
+ ],
+ "collected_repo_wide": 5298,
+ "red_first": {
+  "base": "4fade29deff8eff1b230d3f16d94523d489d7879",
+  "run": "A `git worktree` at the base commit with only the new test file copied in: `3 failed, 1 passed in 0.64s`. The two auto cases and the never-narrower case fail because the base returns the checkpoint's bf16/fp16; the explicit dtype case passes on both sides, which is what makes it a regression pin.",
+  "after": "new file + tests/test_config_dtype_validation.py: `24 passed in 0.44s`; the wider engine/loader set in `command` above: `70 passed in 5.20s`",
+  "why_it_mattered": "the shipped model declares bfloat16, so the project's own default `--dtype auto` built bf16 weights while the release standard and every gate builder assume fp32."
+ },
+ "note": "PYTHONDONTWRITEBYTECODE=1 not needed; `-p no:cacheprovider` used. The whole suite (~24 minutes on this host) was started this round and stopped part-way at 38% to stay inside the lock window -- that is not a green reading and is not recorded as one; the affected module's consumers are all inside `suite` above. Collected count moved 5294 -> 5298, so README.md was bumped in the same commit (A119 exact equality).",
+ "published": {
+  "final_head": "a94fbfb6102f49d28994238f1c740ef5f233adf3",
+  "final_tree": "2b1b2460fe925dffdf732edcb998e5beb0d2023b",
+  "refs_containing": [
+   "refs/heads/bench-dev-improved-095437-agent1"
+  ],
+  "contract": "run-tree-sha/1"
+ }
+}

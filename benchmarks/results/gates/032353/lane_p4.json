@@ -1,0 +1,27 @@
+{
+ "id": "032353-p4",
+ "agent": "r4-032353",
+ "lane": "memory/residency",
+ "hypothesis": "The memory/residency lane is empty: every remaining byte moved per decode step is a required weight/KV read or an ATen kernel-internal transient served from the hot pool, and the only explicit Python-side copies are guarded off the greedy path or are O(batch) metadata. Per-step non-weight traffic is ~40.2 MB = 1.66% of b8's 2.384 GB stream; all-allocation-free is index 1.0201 and the lane-movable remainder after shipped work is 1.00000006.",
+ "single_variable": "none proposed. The only unshipped duplicate write (mirror append on top of the paged scatter) is 2.643 ms/step = 1.0088 and belongs to the attention lane.",
+ "files": [
+  "mini_vllm/engine/model_runner.py:278",
+  "mini_vllm/engine/model_runner.py:340",
+  "mini_vllm/engine/model_runner.py:433",
+  "mini_vllm/layers/attention.py:142",
+  "mini_vllm/layers/block_manager.py:143"
+ ],
+ "expected_effect": "0.0% -- no change. All-free bound 1.0201; lane-movable 1.00000006; duplicate mirror write 1.0088.",
+ "perf_index_max": 1.0201,
+ "below_bar": true,
+ "ceiling_basis": "docs/CYCLE_RUNBOOK.md:40864 (all-free 1.0201) and :40957 (model_runner share ~10-13 allocations / ~416 B per step => 1.00000006).",
+ "measurements": [
+  "b8 decode 1847 ATen allocations / 63.19 MiB per step, zero explicit Python-side allocations",
+  "KV per token 229,376 B; paged pool 256 blocks x 32 tokens = 1792 MiB; mirror 8 rows x 160 tokens = 280 MiB, both allocated once",
+  "b1 decode takes no mirror write (model_runner.py:433-437 early return)",
+  "duplicate paged+mirror index_copy_ measured 2.643 ms/step = 1.0088, only 30.7% of b8's 8.617 ms requirement"
+ ],
+ "risk": "No change. Dropping the mirrored paged scatter would risk silent KV corruption on any sequence that later becomes B>8, ragged, evicted or re-enters prefill.",
+ "test_plan": "No test: empty lane. A future attempt needs a bit-exact >=3.05 ms/step variable plus a paged-rebuild fallback test.",
+ "transcribed": true
+}

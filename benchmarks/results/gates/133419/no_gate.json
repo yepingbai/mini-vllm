@@ -1,0 +1,178 @@
+{
+  "schema_version": 1,
+  "run_id": "133419",
+  "kind": "no_gate",
+  "created_at": "2026-11-30T13:51:00+0800",
+  "branch": "bench-dev-improved-133419-agent1",
+  "base_sha": "6345d7774e06c12305ac9c1cb35951622fb97ea1",
+  "decision": "rejected",
+  "perf_index": null,
+  "failure_reasons": [
+    "no_candidate_worth_a_gate: every lane that produced a lever measured below the bar; the decisive mirror-ab in-situ A/B tops out at 3-case index 1.0278 < 1.03",
+    "mirror_ab_abstain: 9.73 ms needed, three estimators give 9.48 / 7.44 / 4.1 ms; b1 has no gather to remove (1680/1680 _cache_view hits) and the harness shows a ~4.6 ms unattributed bias of the same size as the b8 gain",
+    "gate_window_exceeded: 8 lanes + TL ruling landed at T+18min, past the T+7min gate budget; per the escape clause the round does not burn a gate",
+    "no_accuracy_run: no candidate tree existed to check, so G2 is not applicable this cycle"
+  ],
+  "lane_summary": {
+    "mirror-ab": {
+      "verdict": "abstain",
+      "why": "b8 mirror read is real but too small: in-situ interleaved A/B n=28, shipped 120.82 -> mirror 110.72 ms, paired ratio 1.0901 (10.10 ms on that run's step); per-layer 5-arm block probe n=100 ratio 1.396 -> 4.08 ms/step at the block's own scale (step ratio 1.0693). Three estimators give 9.48 / 7.44 / 4.1 ms recovered vs the 9.73 ms bar.",
+      "decisive": "3-case cube root tops out at 1.0278 < 1.03 even with the most favourable b8 ratio, b1 flat and prefill paying nothing; b1 shows 1.069 in the same harness despite 1680/1680 _cache_view hits and 0 gathers, i.e. ~4.6 ms unattributed harness bias of the same size as the gain over the block estimate.",
+      "kept_costs": {
+        "append_ms_per_step": 2.64,
+        "mirror_footprint_gib": 7.0,
+        "prefill_fill_ttft_ms": {
+          "b8": 28.16,
+          "b1": 3.2,
+          "prefill_512": 5.04
+        },
+        "r_prefill": 0.996
+      },
+      "tokens_bit_identical": true,
+      "raw": "/tmp/mir133419/final.json, probe2.json, ab_run2.json"
+    },
+    "mirror-cost": {
+      "verdict": "abstain",
+      "why": "Memory side conditionally admissible, bookkeeping is the real objection. As specified [max_num_seqs=16, max_model_len=2048] K+V = 7.516 GB = 3.16x the rejected packed-weights proposal and 4.0x the 1.879 GB paged pool it mirrors; real gate shape 8x144 = 264.2 MB, floor 0.264-0.529 GB.",
+      "bookkeeping": "Context (utils/context.py:12-33) carries no positions/row index and store_kvcache sees only slot_mapping (attention.py:88-111), so the mirror needs new per-token metadata + a persistent seq_id->row map across context.py/model_runner.py/attention.py; prefix-cache reuse leaves holes in a position-indexed row (dead at the gate via --no-prefix-cache, live in the production default).",
+      "hazard": "NaN in untouched mirror rows leaks through SDPA under both bool and additive masks (measured), so the free torch.empty trick (3.65% residency) is only safe while every padding row holds finite bytes.",
+      "raw": "/tmp/cost133419/mirror-cost.json"
+    },
+    "ceiling-audit": {
+      "verdict": "propose (APPROVED)",
+      "why": "#1's 1.0397* is a rule-5 splice AND a non-sequitur: 1.0397 > 1.03, so 'structurally impossible' was arithmetically false, and 1.1236 single-case ratio also exceeds the 1.0927 bar. 12.2 ms is a 588 MB/48 GB/s projection, not a measured block; 073004 actually measured 1.26 ms/step, so 'matches 073004' is false. Corrected ceiling 1.051-1.087, central 1.083 -> the door must be measured, not arithmetically sealed.",
+      "registry": {
+        "invalid_rows": [
+          1
+        ],
+        "suspect_rows": [
+          2,
+          3,
+          4,
+          5,
+          7,
+          8,
+          9,
+          11
+        ],
+        "sound_rows": [
+          6,
+          10,
+          12,
+          13
+        ]
+      },
+      "floors_verified": {
+        "row12_prefill_nongemm": 1.027956,
+        "b1_host_tail_case_ratio": 1.008059,
+        "b1_host_tail_index": 1.004306
+      },
+      "side_corrections": "110.9 ms is a stale v007 canonical b8 step (contemporaneous: 112.46 pooled / 114.75-115.12 / 118.09); 131730's 97.1 ms bucket labelled index 1.0282 is actually 107.7 ms (97.1/1344.9 = 1.0253).",
+      "raw": "/tmp/audit133419/ceiling_audit.json"
+    },
+    "step-clock": {
+      "verdict": "review",
+      "why": "Wall-anchored decomposition: step median 128.2 ms (IQR 2.1, n=30, loadavg 12.2); schedule 0.013 + forward 129.76 + postprocess 0.031. Attention.forward core 23.07 ms = gather 12.83 + store 5.33 + SDPA 5.11, matching 131730's 24.33 within 5% -> 24.33 is CORRECT in scope, 12.2 is gather only, and the whole Qwen3Attention module is 56.1 ms of which 33 ms is qkv/o_proj GEMM (never deletable attention).",
+      "ceiling": "Deleting gather+store = 18.17 ms = 14.2% -> b8 x1.165 -> index 1.0522; 1.083 requires deleting SDPA too; 1.0397 is the gather-only floor. Executable non-free variant capped by the gather alone = 1.036.",
+      "profiler": "bmm 75.5 ms/step (113 panels), index 23.08 (84), index_copy_ 6.54 (56), SDPA 4.74 (28), argmax 0.275; op sum 129.6 vs 148.5 profiled wall = 12.75% unexplained, stable across both profiler modes.",
+      "raw": "/tmp/clock133419/step_probe2.json"
+    },
+    "gate-samples": {
+      "verdict": "propose (deferred: gate-protocol change, own proposal)",
+      "why": "--min-samples (default 8, 0 disables) refuses 2*reps*rounds < min before mkdir/worktree/model sha, records config.min_samples + expected_samples_per_side, and adds insufficient_samples:<case>.<side>=n<min additively. Compliant runs byte-identical (proven against _legacy_decide). 326 -> 336 passed; mutating out the decide() block kills the new test.",
+      "defer_reason": "--rounds 1 (n=2) and --rounds 2 runs that used to produce a verdict are now refused: that is a gate-protocol change and must travel as its own proposal, never inside a perf cycle (hard rule 8).",
+      "raw": "/tmp/samp133419/proposal.json"
+    },
+    "g4-erratum": {
+      "verdict": "propose (deferred: larger artifact set, own cycle)",
+      "why": "Nothing in the repo re-derived a gate value: make_dashboard copies entry['gates'] without rendering it, prelease_publish only checks the ledger wasn't git-modified, and the 作废登记 had no G4 entry (131730's notes promised one but never wrote it). Re-derivation over 53 entries: 47 recorded true but only 24 structurally clean; exactly 23 move, all rejected, all with metrics null/{}; 0 measured entries move, true->false = 0. Quotable G4 pass rate is 24/53, not 47/53.",
+      "artifact": "scripts/gate_registry.py (379 lines, imports the shipped reproducibility() identity-asserted in a test) + tests/test_gate_registry.py (17 tests) + benchmarks/results/GATE_REGISTRY.md + gate_registry.json + a 7-line G4-E1 register bullet. 343 passed in /tmp clone; injecting a fabricated 235959 (G4=true, metrics={}) fails 5 tests.",
+      "defer_reason": "4 new files + a generated artifact with a drift test; landing it needs its own cycle so the drift test is not the first thing run before publishing.",
+      "raw": "/tmp/g4e133419/clone"
+    },
+    "release-state": {
+      "verdict": "propose (deferred)",
+      "why": "72-line branch-agnostic verifier, 12 checks each killed by exactly one test under a one-at-a-time mutation harness (12/12, no survivors); exit 0 on today's repo (53 ledger / 7 accepted / 7 versions / dashboard 7 / ahead 83). End-to-end: mid-cycle unpushed -> 1 with two named problems, post-push -> 0 on the same bench branch.",
+      "defer_reason": "New tooling, not release-blocking this cycle; the three dropped assertions (index count, manifest linkage, ahead>=accepted) were tested, not assumed, and are unreachable through the pipeline.",
+      "raw": "/tmp/rel133419/proposal.json"
+    },
+    "sched-pin": {
+      "verdict": "propose (APPROVED as the pure-test supplement)",
+      "why": "tests/test_scheduler_tail_preempt.py covers scheduler.py:103 for the first time (settrace: LINE103 False -> True) and pins that the running-queue TAIL is evicted so the served head keeps its KV. Bite: mutating :103 to self.preempt(seq) gives 1 failed / 326 passed with the new test the only failure; an equivalent refactor stays green. Suite 326 -> 327.",
+      "side_findings": {
+        "line117": "DEAD and inert - unreachable for every config (preempt removes victims before the guard is read); making the guard live changes nothing. Do not pin; cleanup-only.",
+        "top_k_minus_1": "genuine defect: README/sampling_params document -1 as disabled, yet a co-batched -1 row is clamped to k=1 and becomes greedy (2000/2000 argmax mixed vs 6 distinct tokens alone). One-line per-row mask fix validated in /tmp (328 green). Needs its OWN fix lane."
+      },
+      "raw": "/tmp/sched133419/repo/tests/test_scheduler_tail_preempt.py"
+    }
+  },
+  "reference_numbers": {
+    "gate_config": {
+      "model": "/data/home/lucasbai/models/Qwen3-0.6B",
+      "dtype": "float32",
+      "threads": 8,
+      "max_model_len": 2048,
+      "max_num_seqs": 16,
+      "max_num_batched_tokens": 2048,
+      "kvcache_block_size": 32,
+      "num_kvcache_blocks": 256,
+      "enforce_eager": true,
+      "enable_prefix_caching": false
+    },
+    "b8_step_ms_this_cycle": {
+      "step_clock_primary_median": 128.207,
+      "step_clock_control_median": 123.01,
+      "mirror_ab_shipped": 120.82,
+      "mirror_ab_mirror": 110.72,
+      "high_load_median": 230.132
+    },
+    "b8_attention_decomposition_ms": {
+      "gather": 12.83,
+      "kv_store": 5.33,
+      "sdpa": 5.11,
+      "core_total": 23.07,
+      "qwen3attention_module_total": 56.075,
+      "qwen3attention_gemm_share": 33.0
+    },
+    "mirror_ab": {
+      "pairs": 28,
+      "paired_ratio": 1.0901,
+      "recovered_ms_in_run": 10.1,
+      "block_probe_ratio": 1.3959,
+      "block_probe_ms_per_step": 4.08,
+      "best_case_index": 1.0278,
+      "block_implied_index": 1.0212
+    },
+    "loadavg_during_cycle": [
+      [
+        8.46,
+        4.85,
+        4.11
+      ],
+      [
+        13.18,
+        18.57,
+        11.88
+      ],
+      [
+        24.59,
+        18.03,
+        9.78
+      ],
+      [
+        14.28,
+        17.63,
+        12.04
+      ]
+    ]
+  },
+  "approved_proposal": "ceiling-audit: DD1-E1 - correct CLOSED_DOORS #1 and retract the SCHEDULED_CYCLE_PROMPT.md non-sequitur; the door is closed by the fresh in-situ measurement (1.0278), not by the void 1.0397 splice",
+  "pure_test_supplement": "sched-pin: tests/test_scheduler_tail_preempt.py (scheduler.py:103 coverage, 326 -> 327 passed)",
+  "next_cycle_candidate": "top_k=-1 mixed-batch fix (layers/sampler.py::_apply_top_k per-row mask; measured 2000/2000 argmax corruption, one-line fix already validated at 328 green) as its own single-variable fix lane, or the --min-samples gate contract as its own protocol proposal",
+  "tests": {
+    "passed": 327,
+    "failed": 0,
+    "baseline_before_this_cycle": 326
+  },
+  "note": "No perf claim is made. The only shipped engine-adjacent change is a test file; the rest is registry truth correction."
+}

@@ -1,0 +1,10 @@
+{
+  "base_sha": "2b6f5c7ddfacb7d7f8e18b2b8b9b1510f08607d3",
+  "branch": "bench-dev-improved-065557-agent1",
+  "dispatched": 8,
+  "submitted": 8,
+  "filed": [],
+  "approved": null,
+  "note": "all eight lanes are read-only measurement, audit or governance lanes and file no candidate. q1clock is the only lane that measures; q2b1sum, q3pre, q4three and q5arch audit and close the lever space; q6gov rules on non-perf channels; q7fresh is the adversarial fresh-eyes scan; q8guard verifies the rails and the G1/gate budget conflict. Nothing is re-filed from 062005-a2 or 050019: this round closes them by measurement and arithmetic rather than re-queueing them.",
+  "run_id": "065557"
+}

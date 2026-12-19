@@ -1,0 +1,45 @@
+{
+ "approved_proposal": "164002-trend-figure",
+ "b8_basis": "not re-measured. 78.76 is v011's decode_b8 candidate (row 033005); this cycle changed only scripts/check_evidence.py, its test file and README.md, so no engine, gate or golden file moved.",
+ "b8_tok_s": 78.76,
+ "base_sha": "33750743",
+ "branch": "bench-dev-improved-164002-agent1",
+ "changed_files": [
+  "scripts/check_evidence.py",
+  "tests/test_check_evidence_trend_figure.py",
+  "README.md",
+  "benchmarks/results/gates/164002/no_gate.json",
+  "benchmarks/results/gates/164002/proposals_decision.json",
+  "benchmarks/results/gates/164002/pytest.json",
+  ".orchestrator/proposals/164002/",
+  "benchmarks/ledger/164002.json"
+ ],
+ "cycle": "164002",
+ "decision": "rejected",
+ "failure_reasons": [],
+ "kind": "no_gate",
+ "main_touched": false,
+ "note": "the trend figure plots two point counts, 11 accepted perf_index values and 11 cycle numbers; nothing re-read them, so a figure drawn from a stale or partial ledger still passed as self-consistent. 1 figure read, 24 claims compared, 24 plotted as the ledger holds, 0 disagreement.",
+ "one_variable": "one variable: the trend figure must plot the cycles its own ledger holds. benchmarks/results/figs/perf_trend.svg is the page a reader looks at when asking what the archive measured -- two polylines over cycle #, one for the accepted rows and one for everything that was refused, with the value axis drawn from gridlines and the cycle axis from three numbered ticks. A23 re-renders PERF_TREND.md from the ledger and A88 re-renders the report, but the figure itself was only ever byte-compared against a fresh render of itself, so a figure drawn from a stale or partial ledger, a point placed on the wrong cycle, or a value the row does not carry would pass as self-consistent. A221 reads both polylines and both axes, maps each accepted point back through the figure's own gridlines and cycle ticks, and requires the plotted value and cycle number to be the row's perf_index and its position in the created_at order, and the two point counts to be the accepted and refused rows that record a perf_index. Measured on 1 figure / 24 claims (2 point counts + 11 values + 11 cycles) with 0 drift. No threshold, no golden byte and no measurement path changed. Chosen over lane-count, summary-csv-row-identity, docs-flag-existence, gate-registry-reason, snapshot-cv-tile, branch-run-id, manifest-files-existence and fig-svg-label, each of which lacks a portable second side, drifts on the immutable archive, or re-reads a field an existing arm already owns.",
+ "passed": false,
+ "perf_index": 1.0,
+ "proposals": {
+  "approved": "164002-trend-figure",
+  "filed": [
+   "164002-trend-figure"
+  ],
+  "record": "benchmarks/results/gates/164002/proposals_decision.json"
+ },
+ "reason": "one variable: the trend figure must plot the cycles its own ledger holds. benchmarks/results/figs/perf_trend.svg is the page a reader looks at when asking what the archive measured -- two polylines over cycle #, one for the accepted rows and one for everything that was refused, with the value axis drawn from gridlines and the cycle axis from three numbered ticks. A23 re-renders PERF_TREND.md from the ledger and A88 re-renders the report, but the figure itself was only ever byte-compared against a fresh render of itself, so a figure drawn from a stale or partial ledger, a point placed on the wrong cycle, or a value the row does not carry would pass as self-consistent. A221 reads both polylines and both axes, maps each accepted point back through the figure's own gridlines and cycle ticks, and requires the plotted value and cycle number to be the row's perf_index and its position in the created_at order, and the two point counts to be the accepted and refused rows that record a perf_index. Measured on 1 figure / 24 claims (2 point counts + 11 values + 11 cycles) with 0 drift. No threshold, no golden byte and no measurement path changed. Chosen over lane-count, summary-csv-row-identity, docs-flag-existence, gate-registry-reason, snapshot-cv-tile, branch-run-id, manifest-files-existence and fig-svg-label, each of which lacks a portable second side, drifts on the immutable archive, or re-reads a field an existing arm already owns.",
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/164002/pytest.json",
+  "baseline": 3203,
+  "delta": 13,
+  "failed": 0,
+  "note": "13 new tests for A221 (the trend figure's points must be the ledger's rows); the rest of the archive is unchanged.",
+  "passed": 3216,
+  "raw": "3216 passed, 1 warning"
+ },
+ "timed_path_proof": "The cycle changed only scripts/check_evidence.py, tests/test_check_evidence_trend_figure.py and README.md; no file under mini_vllm/, benchmarks/golden/, benchmarks/bench_gate.py or scripts/run_gate.py was touched and run_gate was never started.",
+ "timed_path_untouched": true
+}

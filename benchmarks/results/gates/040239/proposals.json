@@ -1,0 +1,93 @@
+{
+ "schema_version": 1,
+ "cycle": "040239",
+ "agent": "agent1",
+ "phase": "read-only proposal round",
+ "dispatched_in_one_message": true,
+ "dispatched": 8,
+ "submitted": 8,
+ "admitted": 0,
+ "lanes": [
+  {
+   "id": "040239-l1",
+   "role": "lm-head-bandwidth",
+   "admissible": false,
+   "filed": false,
+   "approved": false,
+   "verdict": "NO_ADMISSIBLE",
+   "title": "the rows=8 head is already on the optimal path, and the whole in-situ/isolated gap is worth less than the bar",
+   "evidence": "lane_p1.json"
+  },
+  {
+   "id": "040239-l2",
+   "role": "in-situ-step-budget",
+   "admissible": false,
+   "filed": false,
+   "approved": false,
+   "verdict": "NO_ADMISSIBLE",
+   "title": "the b8 step budget leaves no single line above the 8.62 ms bar that is not the sgemm stream itself",
+   "evidence": "lane_p2.json"
+  },
+  {
+   "id": "040239-l3",
+   "role": "attention-mirror-shape",
+   "admissible": false,
+   "filed": false,
+   "approved": false,
+   "verdict": "NO_ADMISSIBLE",
+   "title": "at the gate's true 8x128 shape the mirror is live and the attention block is already near its own byte floor",
+   "evidence": "lane_p3.json"
+  },
+  {
+   "id": "040239-l4",
+   "role": "norm-and-dispatch",
+   "admissible": false,
+   "filed": false,
+   "approved": false,
+   "verdict": "NO_ADMISSIBLE",
+   "title": "113 norm sites per step are dispatch-bound, and the dispatch ceiling is 1.10 ms",
+   "evidence": "lane_p4.json"
+  },
+  {
+   "id": "040239-l5",
+   "role": "duplicate-kv-traffic",
+   "admissible": false,
+   "filed": false,
+   "approved": false,
+   "verdict": "NO_ADMISSIBLE",
+   "title": "the only duplicate traffic is the 1,835,008 B mirror append, and deleting either side of it costs more than it saves",
+   "evidence": "lane_p5.json"
+  },
+  {
+   "id": "040239-l6",
+   "role": "sampler-tail",
+   "admissible": false,
+   "filed": false,
+   "approved": false,
+   "verdict": "NO_ADMISSIBLE",
+   "title": "the whole post-GEMM sampling tail is 0.545 ms and the family is closed",
+   "evidence": "lane_p6.json"
+  },
+  {
+   "id": "040239-l7",
+   "role": "host-and-dispatch-b8",
+   "admissible": false,
+   "filed": false,
+   "approved": false,
+   "verdict": "NO_ADMISSIBLE",
+   "title": "the b8 step is not host-bound, and every math-identical hoist together is 0.87 ms",
+   "evidence": "lane_p7.json"
+  },
+  {
+   "id": "040239-l8",
+   "role": "weight-stream-kernel",
+   "admissible": false,
+   "filed": false,
+   "approved": false,
+   "verdict": "NO_ADMISSIBLE",
+   "title": "the missing bandwidth is the small-M batched sgemm micro-kernel itself, not layout, panels, threads or streams",
+   "evidence": "lane_p8.json"
+  }
+ ],
+ "note": "Eight read-only lanes were dispatched in one message against 6234a71e and all eight returned no_admissible with single_variable null. No proposal was filed, so the TL had nothing to approve and no construction was attempted: the round's content is the eight closures, which retire the remaining cheap explanations of the b8 bandwidth deficit (the head, the step budget, the attention block, the norm family, the duplicate KV traffic, the sampler tail, the host path, and the weight-stream kernel)."
+}

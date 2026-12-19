@@ -1,0 +1,68 @@
+{
+ "schema_version": 1,
+ "run_id": "164800",
+ "cycle": "164800",
+ "agent": "agent1",
+ "branch": "bench-dev-improved-164800-agent1",
+ "base_sha": "c0f082471ea8a46543ec7eb3b348ee7cc30a3e00",
+ "tl_approval": "",
+ "tl_signoff": "REJECTED",
+ "approved": null,
+ "approved_proposal": null,
+ "filed": [],
+ "lane_count": 0,
+ "dispatched": 8,
+ "rejected": [],
+ "closed": [
+  {
+   "id": "164800-l1",
+   "lane": "thread-placement-smt",
+   "verdict": "NO_ADMISSIBLE",
+   "why": "The best measured effect of the placement lever is zero, and its actual direction is negative: binding to eight distinct cores costs 1.40x on b8 (95.1 -> 133.2 ms best-of-rounds) and 1.60x on b1 (56.6 -> 90.6 ms), and binding to four SMT-paired cores costs 2.12x on b8. Against the frozen anchors a 0% delta leaves r_b1 = r_b8 = r_pre = 1.0, so perf_index = 1.000 versus the 1.03 target; the lever's realistic ceiling is 1.000 and its measured direction is 0.85-0.95 (a regression). It cannot reach 1.03, and the single-case win that would (delete 8.6 ms of a 101.568782 ms step, ratio 1.0927) is nowhere in this lever."
+  },
+  {
+   "id": "164800-l2",
+   "lane": "kv-block-layout",
+   "verdict": "NO_ADMISSIBLE",
+   "why": "Frozen anchors 101.568782 / 63.4455 / 876.6541769728065 ms. The gate's KV read is 262,406,144 B per b8 step for every block size, so block_size cannot reduce per-step KV traffic at all (measured: identical byte count, identical assembled K/V, bit-exact). The only measurable block_size-sensitive term is the 28-layer store, 1,835,008 B, 1.91-3.26 ms/step (1.9-3.2% of the b8 step, 0.5-0.9 GB/s, 25.4 us per index_copy_ dispatch) and it is block-size-invariant to <= 0.15 ms (<= 0.15% of the step, index <= 1.0005). The absolute ceiling of the entire KV-store/paging lane, i.e. a free store, is r_b8 = 101.568782/(101.568782 - 1.98..3.11) = 1.0199-1.0315 -> perf_index gain 1.0066-1.0104. The required per-case gain is 1.0927, so this lane's ceiling is 8.8x too small and the block_size/ordering sub-lever inside it is ~200x too small."
+  },
+  {
+   "id": "164800-l3",
+   "lane": "m8-sgemm-shape",
+   "verdict": "NO_ADMISSIBLE",
+   "why": "Any bit-exact rearrangement of the body weights at b8 is bounded by the pure-read rate, 39.7 GB/s (44.4 ms for 1.762 GB) measured under the same 8 threads, and by the rows=1 sgemm rate of 54.7 GB/s (32.2 ms) - the same kernel family on the same bytes. Shipped rows=8 sits at 21.8-23.7 GB/s, i.e. 1.7-2.5x above the floor, but the whole M-shape family tested captures none of it: padding makes it 0.72-0.89x, plain mm/addmm 0.54x, transposed copy 0.82-0.85x. The largest bit-exact win this lane found anywhere is the panel/stacking parallelism axis at 1.07-1.26x on the body, which maps to at most 11.5 ms off a 101.57 ms step: b8 ratio <= 1.127, index <= +4.1%, and only ~+1.7% at the reproducible level, versus the 1.0927 case ratio (index +3.0%) still needed."
+  },
+  {
+   "id": "164800-l4",
+   "lane": "allocator-churn",
+   "verdict": "NO_ADMISSIBLE",
+   "why": "Measured, not modelled. Per-step allocation at the gate point is 67.8 MB / 1850 calls (b8) and 6.8 MB / 1707 calls (b1); the pure allocator cost of exactly that b8 pattern is 4.19 ms/step single-threaded, which is an upper bound on anything hoisting can recover because the real step interleaves it with ~100 ms of GEMM work and shows no page-fault amplification at the site (0.0 minor faults per _linear call in the op-level A/B; 896 faults/step engine-wide, i.e. ~3.5 MB of first-touch per step, so glibc is reusing the heap rather than re-mmapping per step). The largest coherent hoistable site (the _linear panel bmm output + transpose/reshape merge copy, ~30 MB/step) was hoisted with out= and measured: torch.equal true and a bit-identical 30-step greedy token stream, but the engine-level time did not improve (-3.9 ms vs baseline A, -19.6 ms vs baseline B, both inside the 15% run-to-run drift of two identical baselines). The realizable saving is therefore bounded above by ~0 ms/step at both b8 and b1, i.e. below the 0.56/0.64 ms/step host budget it would have to beat and far below the 1.0927 index gap."
+  },
+  {
+   "id": "164800-l5",
+   "lane": "b8-lm-head-rows8",
+   "verdict": "NO_ADMISSIBLE",
+   "why": "Hard bound measured on this host at 8 threads: rows=8 head floor = max(622,329,856 B / 67.5 GB/s = 9.22 ms, 2.49 GFLOP / 314.8 GFLOP/s = 7.91 ms) = 9.22 ms. Shipped reaches 17.03 ms (1.85x off), but every bit-exact panel count (2, 4, 8, 16, 32, 64), the single M=8 mm, the 2x4 row split and 16-row padding were tested and none beats 4 panels; closing the remaining 1.85x needs a different fp32 GEBP kernel at M=8, which is outside this read-only measurement lane and cannot be expressed by monkeypatching panel constants."
+  },
+  {
+   "id": "164800-l6",
+   "lane": "gate-arithmetic",
+   "verdict": "NO_ADMISSIBLE",
+   "why": "Only the whole b8 attention block (13.649-16.656 ms) exceeds its 8.619 ms single-case budget, and capturing it would need 51.7-63.1% of that block deleted bit-exactly while the best archived bit-exact construction deletes 0% of it; every other root's best bit-exact deletion is 1.4-25x below its own budget (b1 3.31 vs 5.384 ms, guards 0.311 vs 8.619, page tax 3.55 vs 8.619, prefill head 31.52 vs 74.391). Below roughly 5 ms of b8 step the gate cannot resolve a win at all (MDE90 4.965 ms at the archived 1.87% CV, 12.27-20.14 ms at 5-9%), so a sub-5 ms lever is unmeasurable-by-this-gate rather than rejected. 1029 cycles since v011 with 0 accepted (1000 rejected / 29 timeout) is the empirical size of that wall."
+  },
+  {
+   "id": "164800-l7",
+   "lane": "correctness-suite",
+   "verdict": "NO_ADMISSIBLE",
+   "why": "A green cycle suite certifies 466 tests over 49 governance modules, i.e. 8.7% of the 5367 collected, and none of them executes a thread-affinity, panel-count or block_size variant. So the suite can be used as a regression floor, never as evidence that a measured lever is safe: every bit-exactness claim this round makes rests on the lanes' own torch.equal checks, not on the suite."
+  },
+  {
+   "id": "164800-l8",
+   "lane": "record-and-provenance",
+   "verdict": "NO_ADMISSIBLE",
+   "why": "Read-only audit inside the lane budget: two script runs (gate_registry --check, check_evidence), file parsing and arithmetic in-process, three merge-base and two rev-parse calls. No engine, no gate, no pytest, no git writes; scratch under /tmp/r164800/l8/. Only the HEAD WARN total was re-derived; the historical 608/610 counts are taken as unverified."
+  }
+ ],
+ "one_variable": "no variable was spent. All eight lanes were read-only against c0f08247, each returned exactly one JSON proposal, and every one of them came back no_admissible with single_variable null - not for lack of measurement but because each measured its own hypothesis to a negative. The round therefore closes, one by one, the remaining explanations for the standing anomaly that b8 streams 28-32 GB/s of weights where a pure read of the same bytes reaches 52-64 GB/s. l1 kills thread placement from both directions: the default unbound 8-thread process already spans 8-12 physical cores, pinning it to 8 distinct cores costs 1.40x on b8 (95.061 -> 133.212 ms) and 1.60x on b1, sinking it onto 4 SMT pairs costs 2.12x, and the M=8 sgemm ceiling stays at 24.63 GB/s (lm_head 24.2, qkv 32.61) at every one of those placements against 16.84 for pack, 16.19 for spreadwide and 13.40 for spread - with byte-identical tokens throughout (b8 digest d022863b14a14795, b1 4b926b2a84c79acc, prefill 67499abef895d9e), and the free-at-low-load controls (b8 96.8 ms, prefill 903.5 ms) land on the frozen 101.568782 / 876.6541769728065 ms anchors. l2 falsifies the KV-layout hypothesis: the gate reads 262,406,144 B of KV per b8 step at every block size 16/32/64/256, the store is block-size-invariant to <=0.15 ms, all four assembled K/V sets are torch.equal at 0.0, the mirror path runs 19.667 GB/s against paged 6.796, and the entire lane ceiling is index 1.0066-1.0104, 8.8x short of the bar. l3 falsifies shape rearrangement: the full 1.762 GB body pass ships 80.87 ms / 23.7 GB/s and every bit-exact variant (pad16 0.72x, plain_mm 0.54x, stack28 1.09x, P16/P32/P64 75.84/74.93/73.63 ms) is worth at most +1.7% reproducibly and +4.1% optimistically, against a 39.7 GB/s read control. l4 prices allocation at zero for the step: 67.8 MB / 1850 calls, 896 minor faults, 4.19 ms of pure allocator time for that exact pattern, no win from hoisting (the out= variant is exact and 4.76 ms slower, engine A/B 123.69 vs 119.74/104.12), and zero paged-gather fallbacks at the gate point. l5 sweeps the one component that was still assumed rather than measured - the rows=8 LM head - and finds the shipped 4-panel plan already optimal: 17.033 ms / 36.54 GB/s, bit-exact, beating every panel count 2/8/16/32/64 and every row split, with a compute-and-memory roof of max(9.22, 7.91) ms and a share of 16.77% of the step, so even deleting the head outright caps the index at 1.060162. l6 does the arithmetic that remains: only the whole b8 attention block (13.649-16.656 ms) exceeds its 8.619 ms budget, and it would need 51.7-63.1% of itself deleted bit-exactly against an archived best of 0%. l7 closes the coverage question and l8 the record. The honest state after ten non-accepted rounds is that every cheap hypothesis has been measured to a negative, the bar is 8.618958 ms of b8 step (1.0927) or 4.405001 ms from two cases (1.045336) above a drift floor of 1.0321 and an MDE90 of 1.0507, and the one measured gap left is inside the fp32 M=8 sgemm micro-kernel - which no lane in this round, and none in the archive, has been able to reach from above the kernel. The next admissible hypothesis must therefore be a construction that beats 24.63 GB/s at M=8, must be bit-exact at b8, and must be priced end to end at the gate rather than per op.",
+ "note": "record-only round with no filing. The eight lanes were dispatched in one message and every one was read-only against c0f08247; all eight returned no_admissible with single_variable null, so no construction was attempted, no gate was run, no source file was edited (the timed-path diff against the base commit is empty), and no test module, README counter, historical runbook section, version bundle or historical artifact was changed. The only writes are this round's record under benchmarks/results/gates/164800/, the ledger row, runbook 7.515 and the publisher-owned paths. main is untouched. lane_count is 0 and filed is the empty list because no lane filed - A18 compares lane_count against len(filed) and both are zero, which is the schema-valid empty case; approved is null because there is nothing to approve and A220 has no non-empty approved list to check. This record also lists its own no_gate.json in changed_files, which is the one A317 WARN that pointed at 151224. Timing honesty: the lock was taken at 16:48:00 and refreshed by heartbeat throughout; the eight lanes, the 49-module suite and the follow-up probes all ran on the same host, so every absolute in this record is an upper bound measured at loadavg 1.11 rising to 12-24 against the lanes' own quiet controls, and no lane number is used as a divisor - every r/index figure divides by the frozen 63.4455 ms and 101.568782 ms denominators. Rule 7 is honoured in spirit and letter: no construction was ever started, so the T+6 deadline never bound a live edit, but the lead stopped l1 and l4 mid-measurement at T+8 rather than let them run into the next round, and both reported partial results that are in their lane files. Two debts stay parked: A329 (bench-dev-improved-123951-agent1, tip 81493983) and A327 (bench-dev-improved-101334-agent1, tip 88722ee5) are confirmed non-ancestors and can only be cherry-picked into the first round that clears 1.03, and the expected single A50 changed-file-missing WARN for 123951 is left unsilenced."
+}

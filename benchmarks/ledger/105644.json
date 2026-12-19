@@ -1,0 +1,52 @@
+{
+  "schema_version": 1,
+  "run_id": "105644",
+  "created_at": "2026-12-17T11:03:15+0800",
+  "branch": "bench-dev-improved-105644-agent1",
+  "proposal_id": "105644-y1",
+  "agent": "agent1",
+  "tl_approval": "APPROVED:105644-y1",
+  "tl_signoff": "REJECTED",
+  "decision": "rejected",
+  "reason": "correctness lane: add() refuses a finished sequence; no gate run",
+  "notes": "",
+  "kind": "no_gate",
+  "config": null,
+  "provenance": null,
+  "rounds": 0,
+  "model": {
+    "path": {
+      "path": null,
+      "sha256": null
+    },
+    "sha256": null
+  },
+  "gate_artifact": "benchmarks/results/gates/105644/no_gate.json",
+  "perf_index": 1.0,
+  "candidate": null,
+  "baseline": null,
+  "metrics": null,
+  "accuracy": {
+    "passed": null,
+    "exact": null,
+    "total": null,
+    "token_agreement": null,
+    "mode": null,
+    "git_commit": null,
+    "model_sha256": null,
+    "golden_sha256": null,
+    "invalid_token_ids": null
+  },
+  "failure_reasons": [],
+  "gates": {
+    "G0_scope": true,
+    "G1_tests": true,
+    "G2_accuracy": false,
+    "G3_performance": false,
+    "G4_reproducibility": null,
+    "G5_review": false,
+    "G6_merge": false
+  },
+  "main_touched": false,
+  "gate_duration_s": null
+}

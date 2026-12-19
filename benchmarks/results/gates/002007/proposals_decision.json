@@ -1,0 +1,27 @@
+{
+ "approved": {
+  "cycle": "002007",
+  "id": "b8-7876-is-a-regressed-decode-value",
+  "note": "TL approved the single release-engineering variable; the other seven lanes were refuted and filed above"
+ },
+ "artifact": "benchmarks/results/gates/002007/no_gate.json",
+ "base_sha": "aacda280",
+ "branch": "bench-dev-improved-002007-agent1",
+ "cycle": "002007",
+ "decision": "rejected",
+ "filed": [
+  "b8-7876-is-a-regressed-decode-value",
+  "b8-7876-is-a-regressed-decode-value-w2",
+  "b8-7876-is-a-regressed-decode-value-w3",
+  "b8-7876-is-a-regressed-decode-value-w4",
+  "b8-7876-is-a-regressed-decode-value-w5",
+  "b8-7876-is-a-regressed-decode-value-w6",
+  "b8-7876-is-a-regressed-decode-value-w7",
+  "b8-7876-is-a-regressed-decode-value-w8"
+ ],
+ "kind": "no_gate",
+ "lane_count": 8,
+ "perf_index": 1.0,
+ "record": ".orchestrator/proposals/002007/proposals.json",
+ "run_id": "002007"
+}

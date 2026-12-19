@@ -1,0 +1,45 @@
+{
+ "approved_proposal": "085001-proposal-cycle-identity",
+ "b8_basis": "not re-measured. 78.76 is v011's decode_b8 candidate (row 033005); this cycle changed only scripts/check_evidence.py, its test file and README.md, so no engine, gate or golden file moved.",
+ "b8_tok_s": 78.76,
+ "base_sha": "35e4afa0",
+ "branch": "bench-dev-improved-085001-agent1",
+ "changed_files": [
+  "benchmarks/results/gates/085001/proposals_decision.json",
+  "benchmarks/results/gates/085001/pytest.json",
+  "benchmarks/results/gates/085001/no_gate.json",
+  "scripts/check_evidence.py",
+  "tests/test_check_evidence_proposal_cycle_identity.py",
+  "README.md",
+  ".orchestrator/proposals/085001/",
+  "benchmarks/ledger/085001.json"
+ ],
+ "cycle": "085001",
+ "decision": "rejected",
+ "failure_reasons": [],
+ "kind": "no_gate",
+ "main_touched": false,
+ "note": "A172 holds the archive's immutable gate records to their directory name; the workers' own filings are where a wrong-cycle copy is actually produced, because each proposal is written from the previous cycle's template. 370 cycle directories, 1020 filings naming a cycle, 0 filed under another number. A174 now resolves a proposal's landed block against history, so which cycle a filing belongs to is no longer decorative.",
+ "one_variable": "one variable: a worker's proposal must name the cycle whose directory holds it. A176 reads run_id from every filing under .orchestrator/proposals/<cycle>/ and compares a run-id-shaped value with the directory name; numeric counters, timestamp ids and absent fields are skipped, and the tl directory is not a cycle. No threshold, no golden byte and no measurement path changed.",
+ "passed": false,
+ "perf_index": 1.0,
+ "proposals": {
+  "approved": "085001-proposal-cycle-identity",
+  "filed": [
+   "085001-proposal-cycle-identity"
+  ],
+  "record": "benchmarks/results/gates/085001/proposals_decision.json"
+ },
+ "reason": "one variable: a worker's proposal must name the cycle whose directory holds it. A176 reads run_id from every filing under .orchestrator/proposals/<cycle>/ and compares a run-id-shaped value with the directory name; numeric counters, timestamp ids and absent fields are skipped, and the tl directory is not a cycle. No threshold, no golden byte and no measurement path changed.",
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/085001/pytest.json",
+  "baseline": 2672,
+  "delta": 12,
+  "failed": 0,
+  "note": "12 new tests for A176 (a worker proposal must name the cycle that files it); the rest of the archive is unchanged.",
+  "passed": 2684,
+  "raw": "2684 passed, 1 warning"
+ },
+ "timed_path_proof": "The cycle changed only scripts/check_evidence.py, tests/test_check_evidence_proposal_cycle_identity.py and README.md; no file under mini_vllm/, benchmarks/golden/, benchmarks/bench_gate.py or scripts/run_gate.py was touched and run_gate was never started.",
+ "timed_path_untouched": true
+}

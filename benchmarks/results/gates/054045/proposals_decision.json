@@ -1,0 +1,45 @@
+{
+ "approved_proposal": "054045-decode-overall-rate",
+ "b8_basis": "not re-measured. 78.76 is v011's decode_b8 candidate (row 033005); this cycle changed only scripts/check_evidence.py, its test file and README.md, so no engine, gate or golden file moved.",
+ "b8_tok_s": 78.76,
+ "base_sha": "4f9ceda",
+ "branch": "bench-dev-improved-054045-agent1",
+ "changed_files": [
+  "benchmarks/results/gates/054045/proposals_decision.json",
+  "benchmarks/results/gates/054045/pytest.json",
+  "benchmarks/results/gates/054045/no_gate.json",
+  "scripts/check_evidence.py",
+  "tests/test_check_evidence_decode_overall_rate.py",
+  "README.md",
+  ".orchestrator/proposals/054045/",
+  "benchmarks/ledger/054045.json"
+ ],
+ "cycle": "054045",
+ "decision": "rejected",
+ "failure_reasons": [],
+ "kind": "no_gate",
+ "main_touched": false,
+ "note": "A158 binds a field nothing had checked: comparison.metrics.<decode case>.<side>.out_tok_s, which the dividing arms only ever use as a fallback. All 276 decode arms that record both rates satisfy the order, with the overall rate running 0.349-0.795 of the phase rate, so the arm is quiet today: 276 arms compared, 0 drifted. Next unowned surface seen while measuring: comparison.candidate.repo/branch against the gate dir's own branch naming, and baseline.worktree (a /tmp path) against baseline.sha.",
+ "one_variable": "one variable: a decode arm's two published rates are now bound to each other. A158 requires out_tok_s (tokens over the whole request) not to exceed decode_tok_s (tokens over the decoding phase) and both to be positive, since the wall the overall rate divides includes the prefill and the first-token wait. No threshold, no golden byte and no measurement path changed.",
+ "passed": false,
+ "perf_index": 1.0,
+ "proposals": {
+  "approved": "054045-decode-overall-rate",
+  "filed": [
+   "054045-decode-overall-rate"
+  ],
+  "record": "benchmarks/results/gates/054045/proposals_decision.json"
+ },
+ "reason": "one variable: a decode arm's two published rates are now bound to each other. A158 requires out_tok_s (tokens over the whole request) not to exceed decode_tok_s (tokens over the decoding phase) and both to be positive, since the wall the overall rate divides includes the prefill and the first-token wait. No threshold, no golden byte and no measurement path changed.",
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/054045/pytest.json",
+  "baseline": 2487,
+  "delta": 9,
+  "failed": 0,
+  "note": "9 new tests for A158 (a decode arm's overall rate may not beat its decode-phase rate); the rest of the archive is unchanged.",
+  "passed": 2496,
+  "raw": "2496 passed, 1 warning"
+ },
+ "timed_path_proof": "The cycle changed only scripts/check_evidence.py, tests/test_check_evidence_decode_overall_rate.py and README.md; no file under mini_vllm/, benchmarks/golden/, benchmarks/bench_gate.py or scripts/run_gate.py was touched and run_gate was never started.",
+ "timed_path_untouched": true
+}

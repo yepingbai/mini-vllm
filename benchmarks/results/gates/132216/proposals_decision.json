@@ -1,0 +1,10 @@
+{
+  "approved": {
+    "cycle": "132216",
+    "id": "context-singleton-lifecycle-ledger",
+    "note": "文档记录：模块级 Context 生命周期——set_context 换对象、张量只存引用、零校验与位置参数陷阱、reset 不在 finally、decode_memo 的 step-scoped 边界、两引擎最后一写者赢"
+  },
+  "filed": 8,
+  "record": "no_gate",
+  "refuted": 7
+}

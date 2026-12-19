@@ -1,0 +1,77 @@
+{
+ "accuracy": {
+  "exact": null,
+  "git_commit": null,
+  "golden_sha256": null,
+  "invalid_token_ids": null,
+  "mode": null,
+  "model_sha256": null,
+  "passed": null,
+  "token_agreement": null,
+  "total": null
+ },
+ "agent": "agent1",
+ "approved_proposal": "manifest-cycle-is-timestamp-rank",
+ "b8_basis": "not measured. 78.76 is v011's decode_b8 candidate (row 033005); this cycle changed no engine file, no gate code and no golden case.",
+ "b8_tok_s": 78.76,
+ "base_sha": "9efd0a3f",
+ "baseline": null,
+ "branch": "bench-dev-improved-223007-agent1",
+ "candidate": null,
+ "changed_files": [
+  "benchmarks/ledger/223007.json",
+  "benchmarks/results/gates/223007/no_gate.json",
+  "benchmarks/results/gates/223007/pytest.json",
+  "benchmarks/results/gates/223007/proposals_decision.json",
+  "docs/CYCLE_RUNBOOK.md"
+ ],
+ "config": null,
+ "cycle": "223007",
+ "decision": "rejected",
+ "failure_reasons": [],
+ "gate_duration_s": null,
+ "kind": "no_gate",
+ "main_touched": false,
+ "metrics": null,
+ "model": {
+  "path": null,
+  "sha256": null
+ },
+ "note": "versions/vNNN/manifest.json `cycle` comes from version_snapshot.py:519 `cycle[\"n\"]`, and `n` is assigned by benchmarks/make_dashboard.py:167-171 `load_cycles`, which sorts entries by (created_at, run_id) and enumerates from 1. So `cycle` is a created_at rank, not a filename ordinal: today v001 (20261130-004831) is file #708 but cycle 1, and v011 (033005) is file #112 but cycle 316. Checked all eleven bundles: manifest.cycle equals today's created_at rank 11/11 (1/3/8/11/12/13/29/76/216/218/316), so the field is stable while the ledger is append-only. The fragility is the sort key itself: a backdated or missing created_at renumbers every later cycle while the frozen `cycle` does not move, and A306-ledger-timestamp only flags rows whose stamp has no offset (one such row today). To resolve a `cycle` back to a row, re-sort by (created_at, run_id) and take the Nth, not the Nth file. Nothing measured: release-engineering record, perf_index 1.0.",
+ "one_variable": "docs/CYCLE_RUNBOOK.md §7.19",
+ "passed": false,
+ "perf_index": 1.0,
+ "proposals": {
+  "approved": "manifest-cycle-is-timestamp-rank",
+  "filed": [
+   "manifest-cycle-is-timestamp-rank",
+   "manifest-cycle-is-timestamp-rank-w2",
+   "manifest-cycle-is-timestamp-rank-w3",
+   "manifest-cycle-is-timestamp-rank-w4",
+   "manifest-cycle-is-timestamp-rank-w5",
+   "manifest-cycle-is-timestamp-rank-w6",
+   "manifest-cycle-is-timestamp-rank-w7",
+   "manifest-cycle-is-timestamp-rank-w8"
+  ],
+  "record": "benchmarks/results/gates/223007/proposals_decision.json"
+ },
+ "provenance": null,
+ "reason": "accepted release-engineering record, no perf variable: versions/vNNN/manifest.json `cycle` comes from version_snapshot.py:519 `cycle[\"n\"]`, and `n` is assigned by benchmarks/make_dashboard.py:167-171 `load_cycles`, which sorts entries by (created_at, run_id) and enumerates from 1. So `cycle` is a created_at rank, not a filename ordinal: today v001 (20261130-004831) is file #708 but cycle 1, and v011 (033005) is file #112 but cycle 316. Checked all eleven bundles: manifest.cycle equals today's created_at rank 11/11 (1/3/8/11/12/13/29/76/216/218/316), so the field is stable while the ledger is append-only. The fragility is the sort key itself: a backdated or missing created_at renumbers every later cycle while the frozen `cycle` does not move, and A306-ledger-timestamp only flags rows whose stamp has no offset (one such row today). To resolve a `cycle` back to a row, re-sort by (created_at, run_id) and take the Nth, not the Nth file. Nothing measured: release-engineering record, perf_index 1.0.",
+ "rounds": null,
+ "schema_version": 1,
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/223007/pytest.json",
+  "baseline": 4490,
+  "delta": 0,
+  "failed": 0,
+  "note": "docs-only delta against the tree that produced this session's full-suite run: 4490 passed, 1 warning",
+  "passed": 4490,
+  "raw": "4490 passed, 1 warning"
+ },
+ "timed_path_proof": "git diff --stat 9efd0a3f..HEAD lists only the ledger row, this gate directory and CYCLE_RUNBOOK.md: no file under mini_vllm/, no script, no test, no golden case, no threshold and no 评测口径 is touched",
+ "timed_path_untouched": true,
+ "tl_approval": "APPROVED:manifest-cycle-is-timestamp-rank",
+ "tl_approved": true,
+ "tl_proposal_id": "manifest-cycle-is-timestamp-rank",
+ "tl_signoff": "SIGNED:manifest-cycle-is-timestamp-rank"
+}

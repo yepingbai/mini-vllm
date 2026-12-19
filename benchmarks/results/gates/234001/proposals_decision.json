@@ -1,0 +1,55 @@
+{
+ "approved_proposal": "each bundle's cumulative must be the previous cumulative times its own gain",
+ "b8_basis": "not re-measured. 78.76 is v011's decode_b8 candidate (row 033005); this cycle changed no engine file, no gate code and no golden case.",
+ "b8_tok_s": 78.76,
+ "base_sha": "53f706b",
+ "branch": "bench-dev-improved-234001-agent1",
+ "changed_files": [
+  "scripts/check_evidence.py",
+  "README.md",
+  "tests/test_check_evidence_cumulative_chain.py",
+  "benchmarks/results/gates/234001/proposals_decision.json",
+  "benchmarks/results/gates/234001/pytest.json",
+  "benchmarks/results/gates/234001/no_gate.json",
+  ".orchestrator/proposals/234001/",
+  "benchmarks/ledger/234001.json"
+ ],
+ "cycle": "234001",
+ "decision": "rejected",
+ "failure_reasons": [],
+ "kind": "no_gate",
+ "main_touched": false,
+ "note": "release-safety lane: every bundle's cumulative re-multiplied along the chain -- 11 products, 11 holding, 0 contradicted.",
+ "one_variable": "whether the cumulative chain multiplies: versions/vNNN/manifest.json freezes cumulative = previous cumulative x this cycle's perf_index, and every reader compares copies of that number (A13 binds it to the ledger row, the dashboard reprints it, A23 checks the newest), so nothing multiplies the chain; a revised perf_index or a retyped cumulative leaves a product no factor of the archive produces while all readers agree. The arm re-multiplies the accepted bundles in version order; 11 products read, 11 re-multiplied, 0 contradicted; 8 tests; no measurement.",
+ "passed": false,
+ "perf_index": 1.0,
+ "proposals": {
+  "approved": "234001-cumulative-chain",
+  "approved_round": "release-safety",
+  "filed": [
+   "234001-cumulative-chain"
+  ],
+  "not_filed": [
+   "performance lanes (attn, linear, mem, sched, tok, meth): not filed -- closed against the corrected decode model in 152040, every ceiling below the ~5% a draw must clear under the 77% CV refusal rate.",
+   "a bundle's stored ratio vs its own pair: landed in 233001 as A125.",
+   "the two records of one decision: landed in 232002-r2 as A124.",
+   "the test_suite note arithmetic vs its row: landed in 231001 as A123.",
+   "pytest baseline chaining to the previous cycle's passed: measured, the archive does not chain (285 of 322 breaks), so no invariant exists.",
+   "a row's proposals.approved id appearing in its proposals.filed list: measured, two historical rows approve an id filed elsewhere, so the form is not universal.",
+   "PERF_TREND.md, its summary line and the dashboard: already re-derived by A23/A13/A87."
+  ],
+  "record": "benchmarks/results/gates/234001/proposals_decision.json"
+ },
+ "reason": "whether the cumulative chain multiplies: versions/vNNN/manifest.json freezes cumulative = previous cumulative x this cycle's perf_index, and every reader compares copies of that number (A13 binds it to the ledger row, the dashboard reprints it, A23 checks the newest), so nothing multiplies the chain; a revised perf_index or a retyped cumulative leaves a product no factor of the archive produces while all readers agree. The arm re-multiplies the accepted bundles in version order; 11 products read, 11 re-multiplied, 0 contradicted; 8 tests; no measurement. Nothing measured: no engine, gate, threshold or golden case changed; run_gate never started.",
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/234001/pytest.json",
+  "baseline": 2224,
+  "delta": 8,
+  "failed": 0,
+  "note": "full suite on branch bench-dev-improved-234001-agent1 with the cumulative-chain arm in place (2232 = 2224 baseline, which already carries A77-A125, + 8 new tests).",
+  "passed": 2232,
+  "raw": "2232 passed, 1 warning"
+ },
+ "timed_path_proof": "The construction touched scripts/check_evidence.py and one new test file; the only other edit is one README number, which A119 requires to follow the collected count. git status --porcelain otherwise shows this cycle's gate artifacts, the ledger row and the gitignored proposal dir. No engine, gate, golden case or benchmark harness file was written.",
+ "timed_path_untouched": true
+}

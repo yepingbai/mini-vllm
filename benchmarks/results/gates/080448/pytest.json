@@ -1,0 +1,18 @@
+{
+ "baseline": 989,
+ "command": "python -m pytest tests/ -q -p no:cacheprovider",
+ "failed": 0,
+ "errors": 0,
+ "skipped": 0,
+ "passed": 1012,
+ "delta": 23,
+ "result": "green",
+ "summary": "1012 passed, 1 warning in 34.92s",
+ "green_after": "1012 passed, 1 warning in 34.92s",
+ "new_tests": [
+  "tests/test_stop_ids_vocab_bound.py (23 tests: 8 construction refusals, bare-string, index naming, engine admission, both HTTP doors, unknown-vocabulary 400, back-compat pins)"
+ ],
+ "red_first": "18 failed, 5 passed, 1 warning in 1.08s",
+ "red_first_detail": "With the three runtime files reverted to 188e343 and the new test file kept, 18 of 23 tests fail on the shipped engine: stop_token_ids=[128] on the 128-token tiny model answers 200 with 4 completion tokens and finish_reason='length' (the id is dropped by prepare_bans and never matches), and 151645.9/True/'42'/[-1] all construct silently. With the patch: 23 passed, 1 warning in 0.97s.",
+ "note": "989 -> 1012 (23 additive tests, no test touched). Zero decode-path cost: the gate passes no stop_token_ids (bench_gate.py:152/256), so the new per-element loop runs zero iterations under measurement."
+}

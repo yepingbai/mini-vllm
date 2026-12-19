@@ -1,0 +1,66 @@
+[
+ {
+  "agent": "agent1",
+  "claim": "看板目录下 4 个文件是同一份 1009 行台账的四个投影，每行字段数 1/10/14/0，字节数差 194 倍",
+  "id": "dashboard-four-projections",
+  "measured": "1009 行集三方相等且顺序相同；12744/259262/835608/2473122 B；index.html 无内联 JSON 无 fetch",
+  "variable": "docs/CYCLE_RUNBOOK.md §7.180",
+  "verdict": "approved"
+ },
+ {
+  "agent": "agent2",
+  "claim": "三份投影对「没有测量」有三种写法：无法表达 / 12 个字段的空壳 / null",
+  "id": "dashboard-four-projections-w2",
+  "measured": "dashboard b1/b8/prefill 各 921 null；live cases 全 1009 非空但 921 行 12 字段全 null",
+  "variable": "空值三态",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "agent3",
+  "claim": "dashboard 的 n 是位次不是轮次号，summary 只描述最后一个有数的行",
+  "id": "dashboard-four-projections-w3",
+  "measured": "n 密排 1..1009；130001 的 n=373；11 个 accepted 位次与 index cycle 11/11 相同",
+  "variable": "位次语义",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "agent4",
+  "claim": "summary 三个数各只命中 1 行，取的是 candidate 侧绝对值而非 perf_index",
+  "id": "dashboard-four-projections-w4",
+  "measured": "b1 16.44/b8 82.38/901.73 命中 n=373；与 ledger 130001 decode_b1 candidate 逐位相同",
+  "variable": "顶部数字的来源",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "agent5",
+  "claim": "自述的 head_sha 永远是父提交，因为 prelease_publish 在 commit 之前跑",
+  "id": "dashboard-four-projections-w5",
+  "measured": "最近 40 次改 dashboard.json 的提交，40/40 head_sha == parent",
+  "variable": "生成时序",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "agent6",
+  "claim": "88 个有数的位次到 373 为止，之后 636 行一个数字都没进 summary",
+  "id": "dashboard-four-projections-w6",
+  "measured": "max gap 76；373 之后 636 行 = 63.0%",
+  "variable": "覆盖率",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "agent7",
+  "claim": "ledger-index.json 把 1009 行压成 1009 个字符串，只剩 run_id",
+  "id": "dashboard-four-projections-w7",
+  "measured": "12744 B；count 1009；runs 元素类型 str",
+  "variable": "最薄投影",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "agent8",
+  "claim": "decision 四值分布与 perf_ok 的 28 比 accepted 11 多 17",
+  "id": "dashboard-four-projections-w8",
+  "measured": "rejected 972/timeout 17/accepted 11/inconclusive 9；perf_ok 28；reason 空 100；P- 旧式仅 2",
+  "variable": "口径分层",
+  "verdict": "refuted: folded into the approved w1 lane"
+ }
+]

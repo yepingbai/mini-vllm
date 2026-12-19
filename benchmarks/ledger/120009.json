@@ -1,0 +1,49 @@
+{
+  "schema_version": 1,
+  "run_id": "120009",
+  "created_at": "2026-12-03T12:03:53+0800",
+  "branch": "bench-dev-improved-120009-agent1",
+  "proposal_id": "verification",
+  "agent": "agent1",
+  "tl_approval": "",
+  "tl_signoff": "",
+  "decision": "rejected",
+  "reason": "Desk audit, no gate spent: the 366-row ledger holds no retryable near-miss. 17 rows reached perf_index>=1.03 and were never merged; 0 of them were refused on environment alone, and exactly 3 failed only on one per-cell CV. Each is closed: 011837 is the already-disproved scoped prefill widen family (095007: 2 of 12 redraws, in-situ 0.9206); 023005 is LM-head vocab tiling whose premise is gone (shipped zero-copy 4-panel bmm is 3.25x/1.35x/1.92x faster at M=1/2/8 on the same 622 MB tensor); 111224 is a zero-delta same-code A/A. So the cheap route to a landing does not exist.",
+  "notes": "Measured in this cycle: (1) archive_retry_audit.{py,json} over all 366 ledger rows, families cell_cv 16 / case_floor 8 / rounds_not_consistent 1; (2) head_tile_vs_panel.{py,json}, same-process interleaved min-of-5 at 8 threads on one 622 MB fp32 tensor -- shipped _linear 11.29/15.07/19.60 ms at M=1/2/8 vs 023005 tiling 36.67/20.37/37.57 vs plain F.linear 34.25/27.56/57.41; plain M=8 = 57.41 ms reproduces 023005's recorded 57 ms, and the tiling is bitwise identical to shipped (torch.equal True). Read ceiling torch.sum 65.1 GB/s at 9.56 ms. docs/ANALYSIS_ARCHIVE_RETRY.md section 4 states the three pre-flight checks (diff still non-empty vs prerelease, slow path not superseded, family not already closed) that must pass before any future cycle spends 200 s on a re-draw. No code built, run_gate not started, main untouched.",
+  "kind": "no_gate",
+  "config": null,
+  "provenance": null,
+  "rounds": null,
+  "model": {
+    "path": null,
+    "sha256": null
+  },
+  "gate_artifact": "benchmarks/results/gates/120009/no_gate.json",
+  "perf_index": 1.0,
+  "candidate": null,
+  "baseline": null,
+  "metrics": null,
+  "accuracy": {
+    "passed": null,
+    "exact": null,
+    "total": null,
+    "token_agreement": null,
+    "mode": null,
+    "git_commit": null,
+    "model_sha256": null,
+    "golden_sha256": null,
+    "invalid_token_ids": null
+  },
+  "failure_reasons": [],
+  "gates": {
+    "G0_scope": false,
+    "G1_tests": null,
+    "G2_accuracy": false,
+    "G3_performance": false,
+    "G4_reproducibility": null,
+    "G5_review": false,
+    "G6_merge": false
+  },
+  "main_touched": false,
+  "gate_duration_s": null
+}

@@ -1,0 +1,277 @@
+{
+  "schema_version": 1,
+  "kind": "no_gate",
+  "cycle": "200748",
+  "agent": "agent1",
+  "branch": "bench-dev-improved-200748-agent1",
+  "base_sha": "683281615d81516cc3a1f82f8bd52902dcc89aab",
+  "decision": "rejected",
+  "passed": false,
+  "reason": "publish-safety record: A64 只比较「文档写了什么数」，不检查「那行还在不在」。`scripts/check_evidence.py` 的两个 value pass（`STD_THRESHOLD_PATTERNS` 与 `STD_SUMMARY_PATTERNS`）都用 `re.search` 在全文里找数，找不到就 `continue` 当「未陈述」跳过，于是一行被**删掉**和一行从未漂移在读法上完全一样。实测（lane8 用真函数在 /tmp 树上复现）：把 `docs/RELEASE_STANDARD.md:27-28` 的 G3/G4 两行删掉，`stdt_counts` 从 `[10,10,0]` 掉到 `[6,6,0]`、findings 仍是 0、A103 仍是 `[5,5,0]`——审阅者第一眼看的两条门槛可以整体消失而门禁照报 PASS。改法是给这两行加一个**按标签**的存在性维度（`^\\|\\s*G3\\s*\\|` / `^\\|\\s*G4\\s*\\|`，必须 `re.M`，否则 `^` 不是行首、真实文档上恒 False），计入同一个 `[比较, 一致, 冲突]` 三元组、按 ERROR 报告（真实树两行都在，所以这条在真实树上是零噪声，实测 `[12,12,0]`、0 findings）。存在性检查只在 `run_gate.py` 至少读出一个数时才跑，这样「gate 脚本什么都不陈述」的仓库不会被反过来说文档不完整。既有的 10 条 value 比较、它们的 WARN/ERROR 分级、A103 一个字都没动。编号为什么记成 rejected：本轮没有构建性能变量，`perf_index` 是占位 1.0，而账本的 `accepted` 需要一份通过的门禁记录；这是账本口径，不是「这一轮没价值」——判别力由删行探针证明：删除前 0 findings，删除后 2 条 ERROR。一处如实更正：提案说「改 1 个文件、翻转 7 处 `counts == [10,…]`」，实测两处都不精确——`counts == [10, 10, 0]` 字面只有 1 处，是 7 处**首元素为 10** 的断言（`:68`→`[12,12,0]`、`:77/:85/:93/:101/:118`→`[12,11,1]`、`:110`→`[12,10,2]`）；而 `tests/test_check_evidence_standard_thresholds.py` 的 4 条用例的 fixture 本身不带 G3/G4 行，必须一并补行（`[5,5,0]`→`[7,7,0]`、`[5,4,1]`→`[7,6,1]`），否则它们会因为「缺行」误报——这是同一变量的必然连带。另记本轮**发现但未修**的一项：`docs/CYCLE_RUNBOOK.md:34529` 与 `:34578` 把 A64 的 stdout 记成 `5 documented threshold(s)` / `10 documented threshold(s)`，本轮之后同一个计数是 12；runbook 是 append-only，所以不改旧段落，只在本轮 §7.355 里写清新口径。",
+  "why_no_gate": "本轮没有构建性能变量：改的是 `scripts/check_evidence.py` 里 A64 的一条审计规则（给 G3/G4 两行加按标签的存在性检查，ERROR），外加两个测试文件的断言与一个 fixture，三个 authored 路径都不在 `timed_path_files` 里（tuple 是 `benchmarks/bench_gate.py` + `mini_vllm/engine/llm_engine.py` + `mini_vllm/engine/async_engine.py` + `mini_vllm/layers/` + `mini_vllm/models/`），authored ∪ regenerated ∪ gates 产物与 tuple 前缀匹配的交集为空，`benchmarks/bench_gate.py` 的 sha256 仍是 `662ccd3e0be6eb8cf3df9ec81dd51c534f110f6720eb23604953f4dabc716523`。",
+  "failure_reasons": [],
+  "tl_approval": "APPROVED:200748-lane8-a64-summary-row-existence",
+  "tl_signoff": "SIGNED:200748",
+  "tl_approved": true,
+  "tl_proposal_id": "200748-lane8-a64-summary-row-existence",
+  "approved_proposal": {
+    "id": "200748-lane8-a64-summary-row-existence",
+    "lane": "lane8",
+    "repo": "/data/home/lucasbai/code/mini-vllm",
+    "branch": "bench-dev-improved-200748-agent1",
+    "head": "68328161",
+    "hypothesis": "A64 (scripts/check_evidence.py:6440 check_standard_thresholds) checks only that the G3/G4 VALUE regexes (STD_SUMMARY_PATTERNS, :6432-6437) match somewhere in the text, with `if not m: continue` (:6513-6514) silently skipping a row that is gone, so deleting the G3 and G4 rows of docs/RELEASE_STANDARD.md section 1 removes 4 value comparisons from the audit and produces ZERO findings. Softest evidence is the deleted-rows experiment measured this session against the real function on a /tmp tree whose docs/RELEASE_STANDARD.md is a byte-identical copy of the repo's: TODAY counts=[10, 10, 0] findings=0; with lines 27-28 (G3/G4) deleted counts=[6, 6, 0] findings=0 and A103 still [5, 5, 0] findings=0 -- the four thresholds a reviewer reads first leave the checked set silently, while a missing section-8 row is still an ERROR via A103. The row labels are the only thing that can detect this: a value regex cannot (after deleting G4 the `CV <= N%` prose elsewhere in the document still matches), and the fix is one label-anchored existence dimension reported at ERROR because the real tree has both rows today (0 findings, verified).",
+    "single_variable": "add label-anchored G3/G4 row-existence dimension to A64 (ERROR), nothing else",
+    "files": [
+      {
+        "path": "scripts/check_evidence.py",
+        "lines": "6438 (insert constant after the closing `)` at :6437); 6548 (insert loop after the last `add(...)` of the summary loop, which ends at :6547); 6457-6458 (docstring sentence that currently promises the opposite policy)",
+        "change_summary": "1) New module constant STD_SUMMARY_ROW_LABELS = ((\"G3\", r\"^\\|\\s*G3\\s*\\|\"), (\"G4\", r\"^\\|\\s*G4\\s*\\|\")) with a comment saying the value patterns cannot judge existence and that the check runs only in a document that states a threshold at all. 2) New third loop at the end of check_standard_thresholds, guarded by `if stdt_counts[0]:` (so a stub / table-less document keeps the existing [0, 0, 0] quiet contract), which for each label does stdt_counts[0]+=1, and on re.search(pattern, text, re.M) match stdt_counts[1]+=1 else stdt_counts[2]+=1 and add(rep, 'RELEASE_STANDARD', 'ERROR', 'A64-standard-threshold-drift', msg, doc) -- same check id, same function, 5-arg add like A103's missing-row finding (scripts/check_evidence.py:10305). re.MULTILINE is load-bearing: measured `re.search(r'^\\|\\s*G3\\s*\\|', text)` is False without the flag and True with it. 3) Docstring: replace 'A threshold the document stops stating is skipped rather than guessed' with a version that names the G3/G4-row exception. Nothing else changes: STD_THRESHOLD_PATTERNS and STD_SUMMARY_PATTERNS stay byte-identical, their severities stay WARN/ERROR as today, docs/RELEASE_STANDARD.md and scripts/run_gate.py are not touched.",
+        "verified": true
+      },
+      {
+        "path": "tests/test_check_evidence_a64_summary_row.py",
+        "lines": "68, 77, 85, 93, 101, 110, 118 (the 7 `counts == [10, ...]` sites); 121-132 (test_a_document_without_the_summary_rows_stays_quiet, the absence expectation at :131-:132)",
+        "change_summary": "Add exactly +2 to counts[0] and +2 to counts[1] everywhere both rows are present: :68 [10, 10, 0] -> [12, 12, 0]; :77, :85, :93, :101, :118 [10, 9, 1] -> [12, 11, 1]; :110 [10, 8, 2] -> [12, 10, 2]. Flip the absence test: :131 `assert rep == []` becomes 'two ERROR findings naming G3 and G4' and :132 [1, 1, 0] -> [3, 1, 2] (its doc states one section-8 threshold, so the `if stdt_counts[0]:` guard lets existence run). Optionally rename test_agreeing_summary_rows_add_five_comparisons (:65) whose name no longer matches the count. All new values MEASURED this session with a patched byte-copy of check_evidence.py in /tmp, not assumed.",
+        "verified": true
+      },
+      {
+        "path": "tests/test_check_evidence_standard_thresholds.py",
+        "lines": "49-50, 57-61, 68-70, 77-79 (fixtures whose DOC at :10-16 has the five section-8 rows but no G3/G4 rows); :91 and :104 stay unchanged",
+        "change_summary": "The prompt's premise missed this file: its fixture DOC deliberately contains only the five value rows, so the new dimension fires there too (measured). Update :49 `assert rep == []` + :50 [5, 5, 0] -> 2 ERRORs + [7, 5, 2]; and at :57/:61, :68/:70, :77/:79 `assert len(rep) == 1` -> 3 with [5, 4, 1] -> [7, 4, 3] (the pre-existing WARN plus the two existence ERRORs). :91 [0, 0, 0] (doc is '# nothing', so stdt_counts[0]==0 and the guard skips existence) and :104 [0, 0, 0] (no run_gate.py, the early return at :6472-6474 fires before any loop) are UNCHANGED, both measured. Alternative if the maintainer prefers the fixture to model the real document: add the two G rows to DOC and keep len(rep)==1 -- but counts still become [7, ...] because existence adds two comparisons.",
+        "verified": true
+      }
+    ],
+    "expected_effect": "A64 findings on the real tree: 0 -> 0 (both label anchors match docs/RELEASE_STANDARD.md:27 and :28 today; measured with the patched module in /tmp: counts [12, 12, 0], findings=0). Deleted-G3/G4 case: 0 findings -> 2 ERROR findings, counts [6, 6, 0] -> [8, 6, 2] (measured). Counts [10, 10, 0] -> [12, 12, 0]: the prompt's '7 occurrences of counts == [10, 10, 0]' is not what the tree holds -- there is exactly ONE literal `counts == [10, 10, 0]` (tests/test_check_evidence_a64_summary_row.py:68) and exactly SEVEN `counts == [10, ...]` sites (lines 68, 77, 85, 93, 101, 110, 118), which is the 7 the prompt means: line 68 -> [12, 12, 0]; 77/85/93/101/118 -> [12, 11, 1]; 110 -> [12, 10, 2]. Plus the absence assertion at tests/test_check_evidence_a64_summary_row.py:121-132 ([1, 1, 0] -> [3, 1, 2], rep 0 -> 2 ERRORs) and the four additional sites in tests/test_check_evidence_standard_thresholds.py:49-50 / 57-61 / 68-70 / 77-79 listed above. A103 is unaffected: measured [5, 5, 0] findings=0 both before and after the patch, and both with and without the G3/G4 rows (A103_ROW at :10215 needs a `|` immediately before the operator, which a prose cell never has, so G3/G4 were never A103 inputs). The real-tree print line becomes `standard-thresholds: 12 documented threshold(s) compared with scripts/run_gate.py, 12 agree, 0 drift` (:30462-30464); no test pins that string (grep tests/ for 'documented threshold' -> 0 hits).",
+    "risk": "Medium-low. (1) A64 gains a new hard-fail path for documentation edits: any commit that removes or renames the G3/G4 row labels now fails `python scripts/check_evidence.py` with 2 ERRORs and exit 1 where it used to pass silently. That is the point, but it is a new ERROR in a repo whose reviewers edit docs/RELEASE_STANDARD.md often; the mitigation is that the two labels are the first rows of the gate table and no other arm reports their absence. (2) The label set is hard-coded as G3/G4; a legitimate renumbering (or translating the table into prose) is indistinguishable from a deletion and will be a false positive -- accepted deliberately, since a renamed row is an unreviewed edit to the bar a reviewer reads, but it must be stated in the review. (3) The `if stdt_counts[0]:` guard means a document that loses the section-8 rows AND the summary rows is still fully quiet at [0, 0, 0]; that case is covered by A103 today (missing section-8 rows are ERRORs), measured, but it is coverage-by-another-arm, not by A64 alone. (4) Deleting ALL gate rows including G0..G2/G5..G7 leaves A64 quiet -- deferred debt below. (5) Blast radius on tests is larger than the prompt assumed (4 extra assertion sites in tests/test_check_evidence_standard_thresholds.py), all mechanical and all measured; if a maintainer only applies the a64 file's edits the suite stays red. (6) No perf surface: scripts/ + tests/ only, neither path is in the timing tuple.",
+    "test_plan": {
+      "red": "Before the change, with the new expectations in place: tests/test_check_evidence_a64_summary_row.py:68 asserts [12, 12, 0] but the module returns [10, 10, 0]; :77/:85/:93/:101/:118 assert [12, 11, 1] vs [10, 9, 1]; :110 asserts [12, 10, 2] vs [10, 8, 2]; and the flipped absence test at :121-132 fails hardest -- it asserts two ERROR findings but the current module returns 0 findings and counts [1, 1, 0] (measured: a doc with the G3/G4 rows deleted gives [6, 6, 0] / 0 findings). tests/test_check_evidence_standard_thresholds.py:49-50 / :57-61 / :68-70 / :77-79 fail the same way ([7, 5, 2] and [7, 4, 3] with 3 findings vs [5, 5, 0] and [5, 4, 1] with 1). The strongest single red is the row-deletion probe: 0 findings before, 2 ERRORs after.",
+      "green": "After the patch (measured this session on a byte-copy at /tmp/lane8_patch/check_evidence.py, AST-validated): real docs/RELEASE_STANDARD.md -> counts [12, 12, 0], findings=0; deleted G3/G4 -> counts [8, 6, 2], exactly 2 ERRORs on check A64-standard-threshold-drift; A103 [5, 5, 0] findings=0 in all four combinations; tests/test_check_evidence_a64_summary_row.py's 8 fixtures -> [12,12,0]/0, [12,11,1]/1, [12,11,1]/1, [12,11,1]/1, [12,11,1]/1, [12,10,2]/2, [12,11,1]/1 WARN, [3,1,2]/2 ERRORs; tests/test_check_evidence_standard_thresholds.py's 6 fixtures -> [7,5,2]/2, [7,4,3]/3, [7,4,3]/3, [7,4,3]/3, [0,0,0]/0, [0,0,0]/0. No pytest was run by this lane (read-only round); the maintainer must run the commands below.",
+      "commands": [
+        "python -m pytest tests/test_check_evidence_a64_summary_row.py tests/test_check_evidence_standard_thresholds.py -q   # after edits: 14 passed; before the module patch, with the new expectations: 11 failed",
+        "python scripts/check_evidence.py; echo EXIT=$?   # expect 'standard-thresholds: 12 documented threshold(s) compared with scripts/run_gate.py, 12 agree, 0 drift', 'ERRORS: 0', 'RESULT: PASS', EXIT=0",
+        "python -m pytest tests/test_check_evidence_arm_can_report.py tests/test_check_evidence_arm_docstring_id.py tests/test_check_evidence_arm_id_emission.py tests/test_check_evidence_arm_id_ownership.py tests/test_check_evidence_arm_independence.py tests/test_check_evidence_test_arm_binding.py tests/test_check_evidence_test_arm_declared.py tests/test_check_evidence_test_docstring_arm.py -q   # 8-arm meta suite: the new add() reuses id A64-standard-threshold-drift inside the same function",
+        "python -m pytest tests/test_check_evidence.py tests/test_check_evidence_scan_scope.py tests/test_check_evidence_ledger.py tests/test_check_evidence_release_thresholds.py tests/test_check_evidence_a103_direction.py -q   # real-archive + A103 suites must stay green (A103 [5, 5, 0] unchanged)",
+        "env -u MINI_VLLM_PREFILL_THREADS python -m pytest -q   # full suite once, on the clean committed tree; no perf variable is built this round so no gate is raised"
+      ]
+    },
+    "evidence": [
+      {
+        "file": "scripts/check_evidence.py",
+        "line": 6511,
+        "quote": "    for key, pattern, direction in STD_SUMMARY_PATTERNS:"
+      },
+      {
+        "file": "scripts/check_evidence.py",
+        "line": 6513,
+        "quote": "        if not m:\n            continue"
+      },
+      {
+        "file": "scripts/check_evidence.py",
+        "line": 6432,
+        "quote": "STD_SUMMARY_PATTERNS = ("
+      },
+      {
+        "file": "scripts/check_evidence.py",
+        "line": 6440,
+        "quote": "def check_standard_thresholds(rep, paths, stdt_counts=None):"
+      },
+      {
+        "file": "scripts/check_evidence.py",
+        "line": 6460,
+        "quote": "    ``stdt_counts`` is [values compared, agreeing, contradicted]."
+      },
+      {
+        "file": "scripts/check_evidence.py",
+        "line": 6541,
+        "quote": "            add(rep, 'RELEASE_STANDARD', 'ERROR', 'A64-standard-threshold-drift',"
+      },
+      {
+        "file": "scripts/check_evidence.py",
+        "line": 6457,
+        "quote": "    state a bar the gate does not apply.  A threshold the document stops\n    stating is skipped rather than guessed, and the arm never edits either side."
+      },
+      {
+        "file": "scripts/check_evidence.py",
+        "line": 10215,
+        "quote": "A103_ROW = re.compile(r'(?m)^\\|\\s*(.*?)\\s*\\|\\s*(?:\\*\\*)?([≥≤])\\s*([\\d.]+)')"
+      },
+      {
+        "file": "docs/RELEASE_STANDARD.md",
+        "line": 27,
+        "quote": "| G3 | Performance | 同轮成对 `perf_index ≥ 1.03`；B1/B8 ≥0.98×；prefill ≤1.0526×（`1/0.95`） | `comparison.json` |"
+      },
+      {
+        "file": "docs/RELEASE_STANDARD.md",
+        "line": 28,
+        "quote": "| G4 | Reproducibility | 同模型哈希/线程/负载；CV ≤8%；无并发压测 | `gate_*.json` + env |"
+      },
+      {
+        "file": "tests/test_check_evidence_a64_summary_row.py",
+        "line": 68,
+        "quote": "    assert counts == [10, 10, 0]"
+      },
+      {
+        "file": "tests/test_check_evidence_a64_summary_row.py",
+        "line": 121,
+        "quote": "def test_a_document_without_the_summary_rows_stays_quiet(tmp_path):"
+      },
+      {
+        "file": "tests/test_check_evidence_a64_summary_row.py",
+        "line": 131,
+        "quote": "    assert rep == []\n    assert counts == [1, 1, 0]"
+      },
+      {
+        "file": "tests/test_check_evidence_a64_summary_row.py",
+        "line": 110,
+        "quote": "    assert counts == [10, 8, 2]"
+      },
+      {
+        "file": "tests/test_check_evidence_standard_thresholds.py",
+        "line": 50,
+        "quote": "    assert counts == [5, 5, 0]"
+      },
+      {
+        "file": "tests/test_check_evidence_standard_thresholds.py",
+        "line": 10,
+        "quote": "DOC = \"\"\"\n| `perf_index` | **≥ {pi}** |   (no G3/G4 rows in this fixture: the new dimension fires here)"
+      },
+      {
+        "file": "scripts/check_evidence.py",
+        "line": 30462,
+        "quote": "    print(f\"standard-thresholds: {stdt_counts[0]} documented threshold(s) \""
+      },
+      {
+        "file": "scripts/check_evidence.py",
+        "line": 6472,
+        "quote": "    if not os.path.isfile(doc) or not os.path.isfile(code):\n        return   # the early return that keeps tests/test_check_evidence_standard_thresholds.py:104 at [0, 0, 0]"
+      }
+    ],
+    "measurements": {
+      "method": "read-only; no repo writes, no pytest. scripts/check_evidence.py was copied to /tmp/lane8_patch/check_evidence.py, the two edits applied there (AST-validated), and base-vs-patched modules were imported and called on /tmp trees (PYTHONDONTWRITEBYTECODE=1). `git status --porcelain` in the repo is empty after every probe.",
+      "real_tree_byte_identical_doc": {
+        "A64_before": "[10, 10, 0], findings 0",
+        "A64_after": "[12, 12, 0], findings 0",
+        "A103_before": "[5, 5, 0], findings 0",
+        "A103_after": "[5, 5, 0], findings 0"
+      },
+      "deleted_G3_G4_rows": {
+        "A64_before": "[6, 6, 0], findings 0  <-- the defect",
+        "A64_after": "[8, 6, 2], findings 2 (both ERROR, A64-standard-threshold-drift)",
+        "A103_both": "[5, 5, 0], findings 0"
+      },
+      "anchor_regex": "re.search(r'^\\|\\s*G3\\s*\\|', text, re.M) is True on docs/RELEASE_STANDARD.md:27 and False after deleting the row; the same regex WITHOUT re.M is False on the real document, so re.MULTILINE is required",
+      "files_A64_reads": "exactly two: <repo>/docs/RELEASE_STANDARD.md and <repo>/scripts/run_gate.py (:6476-6478, from os.path.dirname(os.path.dirname(ledger_root(paths)))); the `paths` argument is used only to locate the repo root, so no benchmarks/results/** row (and no benchmarks/ledger/** row) is read by A64 -- the zero-noise claim is checkable by checking those two files only"
+    },
+    "effort_minutes": 55,
+    "gate_required": false,
+    "deferred_debt": [
+      "A64 still cannot see the disappearance of the WHOLE section-1 gate table: it judges only the G3/G4 labels, so deleting G0..G7 (or rewriting section 1 as prose) leaves it silent -- at that point the value patterns also stop matching and counts fall to [0, 0, 0]. A table-presence precondition (any `^\\|\\s*G\\d+\\s*\\|` row) would close it, but that is a second dimension and a second variable.",
+      "The `if stdt_counts[0]:` guard is coverage-by-another-arm: a document that loses the section-8 rows AND the summary rows is caught only by A103 (measured: A103 [5, 5, 0] when section 1 is intact, and it is A103 that errors once the section-8 rows go). Making A64 report absence independently of any matched value would be stricter and noisier on stub fixtures.",
+      "print wording: `standard-thresholds: N documented threshold(s) compared ...` (:30462) now counts 2 existence checks that are not threshold values; a reader of the summary line is slightly misled. Renaming the counter (e.g. 'documented threshold(s)/row label(s)') touches the stdout contract, so it is deliberately not in this variable.",
+      "tests/test_check_evidence_standard_thresholds.py's fixture DOC models only section 8; after this change it also exercises the section-1 absence path, and the file's name/docstring no longer describe what it covers. Cleanup candidate.",
+      "tests/test_check_evidence_a64_summary_row.py:65 test name 'test_agreeing_summary_rows_add_five_comparisons' now covers 12 comparisons; cosmetic rename deferred to keep the diff minimal."
+    ]
+  },
+  "one_variable": "**A64 是否报告「G3/G4 汇总行整行不存在」**：新增 `STD_SUMMARY_ROW_LABELS = (\"G3\", \"G4\")` 与一趟存在性检查（`^\\|\\s*<label>\\s*\\|`，`re.M`），计入同一个 `stdt_counts` 三元组、按 ERROR 报告，且只在 `run_gate.py` 至少读出一个阈值时运行。既有 10 条 value 比较、它们的分级、A103、其余任何 arm 一字未动。",
+  "change_scope": [
+    "docs/CYCLE_RUNBOOK.md",
+    "scripts/check_evidence.py",
+    "tests/test_check_evidence_a64_summary_row.py",
+    "tests/test_check_evidence_standard_thresholds.py"
+  ],
+  "changed_files": [
+    "benchmarks/ledger/200748.json",
+    "benchmarks/results/GATE_REGISTRY.md",
+    "benchmarks/results/PERF_TREND.md",
+    "benchmarks/results/dashboard/dashboard.json",
+    "benchmarks/results/dashboard/index.html",
+    "benchmarks/results/dashboard/ledger-index.json",
+    "benchmarks/results/dashboard/live-cycles-data.js",
+    "benchmarks/results/dashboard/live.html",
+    "benchmarks/results/figs/perf_trend.svg",
+    "benchmarks/results/gate_registry.json",
+    "benchmarks/results/gates/200748/no_gate.json",
+    "benchmarks/results/gates/200748/proposals.json",
+    "benchmarks/results/gates/200748/proposals_decision.json",
+    "benchmarks/results/gates/200748/pytest.json",
+    "benchmarks/results/gates/200748/timed_path_proof.json",
+    "docs/CYCLE_RUNBOOK.md",
+    "scripts/check_evidence.py",
+    "tests/test_check_evidence_a64_summary_row.py",
+    "tests/test_check_evidence_standard_thresholds.py"
+  ],
+  "proposals": {
+    "filed": 8,
+    "filed_lanes": [
+      "lane1",
+      "lane2",
+      "lane3",
+      "lane4",
+      "lane5",
+      "lane6",
+      "lane7",
+      "lane8"
+    ],
+    "not_filed": [],
+    "lane_count": 8,
+    "approved": "lane8",
+    "record": "benchmarks/results/gates/200748/proposals_decision.json"
+  },
+  "rounds": 0,
+  "perf_index": 1.0,
+  "b8_tok_s": 78.76,
+  "b8_basis": "复用最近一次已发布的 B8 中位数（v011 candidate 78.7643590802359）；本轮没有跑任何门禁",
+  "metrics": null,
+  "baseline": null,
+  "candidate": null,
+  "config": null,
+  "accuracy": {
+    "expected": 12,
+    "passed": null,
+    "note": "本轮未跑 12 条 golden：没有构建性能变量。改的是一条文档自证规则（一行还在不在），不改变任何一步 forward 的数学、不产生也不消费任何 logits、不读 `benchmarks/bench_gate.py` 的任何路径，所以 12 条 golden 的输入分布与输出都应逐位不变——但「应」不是实测，`acc -/12` 是本轮的如实写法，不是「跑过了没掉」。"
+  },
+  "model": "Qwen3-0.6B",
+  "gate_duration_s": 0,
+  "main_touched": false,
+  "timed_path_untouched": true,
+  "timed_path_proof": "benchmarks/results/gates/200748/timed_path_proof.json",
+  "authored_files": [
+    "scripts/check_evidence.py",
+    "tests/test_check_evidence_a64_summary_row.py",
+    "tests/test_check_evidence_standard_thresholds.py"
+  ],
+  "regenerated_artifacts_by_publish": [
+    "benchmarks/ledger/200748.json",
+    "benchmarks/results/GATE_REGISTRY.md",
+    "benchmarks/results/PERF_TREND.md",
+    "benchmarks/results/dashboard/dashboard.json",
+    "benchmarks/results/dashboard/index.html",
+    "benchmarks/results/dashboard/ledger-index.json",
+    "benchmarks/results/dashboard/live-cycles-data.js",
+    "benchmarks/results/dashboard/live.html",
+    "benchmarks/results/figs/perf_trend.svg",
+    "benchmarks/results/gate_registry.json"
+  ],
+  "changed_files_rule": "authored（B1 的 git numstat，3 个）+ publish 重渲染的 10 个产物 + 本轮 5 个 gates 产物 + docs/CYCLE_RUNBOOK.md = 19 个路径",
+  "test_suite": {
+    "command": "env -u MINI_VLLM_PREFILL_THREADS python -m pytest -q",
+    "result": "4774 passed, 1 xfailed, 1 warning in 1157.09s (0:19:17)",
+    "exit": 0,
+    "duration_s": 1157.09,
+    "log": "/data/home/lucasbai/dsh_output/200748/full_suite.log",
+    "new_tests": [
+      "tests/test_check_evidence_a64_summary_row.py::test_deleted_rows_are_not_masked_by_the_decision_table",
+      "tests/test_check_evidence_a64_summary_row.py::test_a_summary_table_without_the_g3_g4_rows_is_an_error"
+    ]
+  },
+  "runbook_section": "7.355",
+  "runbook_heading": "## §7.355 cycle 200748（2026-12-12 20:07:48，agent1）",
+  "probe_dir": "/data/home/lucasbai/dsh_output/200748",
+  "notes": [
+    "删行探针：真函数 + 真文档的字节副本，删掉 G3/G4 两行前 `[10,10,0]`/0 findings，删后 `[6,6,0]`/0 findings（修复前）",
+    "修复后真实树：`[12,12,0]`/0 findings，即零噪声",
+    "修复后删行：2 条 ERROR；A103 在两态都是 `[5,5,0]`，没有被牵连"
+  ],
+  "created_at": "2026-12-12T20:46:12+08:00"
+}

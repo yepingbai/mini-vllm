@@ -1,0 +1,67 @@
+{
+ "schema_version": 1,
+ "cycle": "183422",
+ "run_id": "183422",
+ "agent": "agent1",
+ "base_sha": "ff977ccb05fe3ed7f04a8cccb711b46176e5b34f",
+ "branch": "bench-dev-improved-183422-agent1",
+ "filed": [
+  "183422-c1",
+  "183422-c2",
+  "183422-c3",
+  "183422-c4",
+  "183422-c5",
+  "183422-c6",
+  "183422-c7",
+  "183422-c8"
+ ],
+ "lane_count": 8,
+ "tl_approval": "APPROVED:183422-c6",
+ "approved": {
+  "id": "183422-c6",
+  "approval": "APPROVED:183422-c6",
+  "landed": {
+   "files": [
+    "tests/test_api_server.py",
+    "tests/test_api_server_echo_refused.py",
+    "tests/test_api_server_logit_bias_refused.py",
+    "tests/test_api_server_response_format_refused.py",
+    "tests/test_api_server_suffix_refused.py"
+   ],
+   "commit": "bbbe6c2723a1d0f213e608ecc0a1472ebbc650cd"
+  },
+  "why": "The tree went green for the first time in this project's recent history last round, and this is the measured top cause of it going red again for reasons that have nothing to do with the code under test. Every /v1 response body carries `created = int(time.time())` (mini_vllm/server/api_server.py:754 and :915) next to `id`, but four test files project the body with only `id` removed, so two byte-identical requests issued a second apart compare unequal. Measured, not argued: 400 identical requests through the in-process TestClient straddle the boundary in 4/399 adjacent pairs when the box is quiet (1.0%, mean 10.0 ms/request => 0.17 expected false failures across this round's 14 comparisons, ~15% chance of a red suite from nothing) and in 203/399 pairs (50.9%, mean 510.1 ms/request) while the other investigation lanes were running at loadavg 57-72 => 7.8 expected false failures, i.e. a certainly-red suite produced entirely by machine load. That second number is the whole argument for this round: the suite is the G1 evidence every cycle is judged on, and it is currently red-by-construction whenever the host is busy. The fix is one excluded-key set in one place -- the repo already declares the correct volatile set twice (tests/test_api_server_fatal_stream.py:144-147 blanks exactly id and created; tests/test_api_server_stop_token_id_bounds.py:110-112 says both are per-request) -- applied at the four files that strip only `id`, including tests/test_api_server_echo_refused.py:80-84, the fourth site the previous round's three-file sweep missed. Chosen over ver-183422-c7 (scripts/version_snapshot.py renders README's gate bar from make_dashboard.GATE while it freezes manifest['gate'] from the row, and nothing reads the staged bundle back before the rename that makes it immutable): that is a real write-never-read defect with a measured reachable instance and a ballot-imminent trigger, and it stays at the head of the debt queue, but it has 0 live instances in 11 shipped bundles, its own author ranks it medium priority, and its shape is against this round's one-variable rule -- the render fix alone is a landmine (a read-back without it would refuse every future moved-bar bundle forever), and repairing it also means re-pointing A40 at scripts/check_evidence.py:5247 and leaving four dashboard strings still baking GATE, i.e. three touches and a knowingly incomplete ship. A round that halves the false-red surface of the whole suite is worth more today than a round that pre-empts a ballot. Rejected the rest as measured-closed: c1 (whole scheduler host path is 0.088 ms/step at b1, 0.146 at b8 -- the 1.0927 bar is 59-65x the lane's entire budget, and step count is already minimal), c2 (b8 KV read equals 1.0000x the unique bytes in the pool; even at the 68.1 GB/s peak the index only reaches 1.0046), c3 (peak RSS is exactly weights 2,384,199,680 B + KV pool 1,879,048,192 B = 4.26 GB with +16 MB for prefill; gate-reachable ceiling 1.0000), c4 (the only un-swept byte lever left is the [C,rows,P]->[rows,N] epilogue at linear.py:119, 1.0064; the _BMM_PANELS 8->16 idea was refuted by a fresh-engine A/B/A control returning 0.974-1.001, i.e. the +5.4% was drift), c5 (deleting the sampler outright is 1.0054 and the gate bench never tokenizes; its two real defects are live-path, not gate wins) and c8 (8/8 perf_index=1.0; 13 A/A gates put sd at 1.542% and MDE80 at 1.0435, so 1.03 remains unreachable-by-noise)."
+ },
+ "rejected": [
+  {
+   "id": "183422-c1",
+   "why": "量到整条调度/批处理 host 路径 0.088 ms/步（b1）、0.146 ms/步（b8），删掉 100% 的 index 只有 1.001390；单例门槛 1.0927 是这条通道全部预算的 59-65 倍。同时证伪了「step 数还可以减」：b1/b8/prefill 已是最小 16/16/1 次调度。无单变量提案。"
+  },
+  {
+   "id": "183422-c2",
+   "why": "b8 的 KV 读 264,241,152 B 恰好是池里唯一字节的 1.0000 倍，5.264 ms 是 50.2 GB/s 纯读地板；即使按 68.1 GB/s 峰值也只有 1.38 ms，index 1.0046。每层一个 flash-attention 算子、没有全尺寸拷贝、每层 2 次 scatter，没有可删的复制。无单变量提案。"
+  },
+  {
+   "id": "183422-c3",
+   "why": "峰值 RSS = 权重 2,384,199,680 B + KV 池 1,879,048,192 B = 4.26 GB，prefill 只多 16 MB；b1 的 _cache_view 28/28 层 0 gather；prefill 在 10 GB/s 上是算力受限。门禁可达上限 1.0000。无单变量提案。"
+  },
+  {
+   "id": "183422-c4",
+   "why": "唯一未扫的字节杠杆是 linear.py:119 的 [C,rows,P]->[rows,N] epilogue，b8 1.216 ms/步，index 1.0064；b1 的 linear 已跑到同进程读墙的 96.7%，prefill 685-748 GF/s 是同进程 2048^3 sgemm 的 85-93%。_BMM_PANELS 8->16 看似 +5.4%，但全新引擎的 A/B/A 对照只有 0.974-1.001，即该收益是漂移（且 plan cache 只按 weight.data_ptr() 做键）。无单变量提案。"
+  },
+  {
+   "id": "183422-c5",
+   "why": "删掉 100% 采样器的 index 是 1.0054，且门禁 bench 从不分词/去分词。发现两处真实的活路径成本缺陷（completion_token_ids 每步复制 3 次、字符串 prompt 每请求编码两次 = 1740 tokens 时 8.38 ms），但都不是门禁可计的收益。无单变量提案。"
+  },
+  {
+   "id": "183422-c7",
+   "why": "真缺陷、可红先证、且被投票迫近：scripts/version_snapshot.py 的 build_bundle() 用模块常量 make_dashboard.GATE 渲染 README 的「门禁 ≥ 1.03」（:488），却用行里的 _gate_bar() 冻结 manifest['gate']（:750），六个文件写进 .tmp-vNNN-<pid> 后一次 os.rename 就不可变（:772-785），全程没有回读；唯一比较两者的 A13 在重命名之后才跑，A40 又是拿 README 与同一个 BAR 常量比（check_evidence.py:5247），所以恰好看不见这件事。已复现：以 config.min_perf_index=1.05 冻结，exit 0，manifest.gate=1.05，README 仍印 1.03。但 11 个既有 bundle 里 0 个实例（全部 1.03），触发要靠一行投票改门禁；而且修复形状与本轮的单变量规则冲突——只加回读是地雷（未来的移动门禁 bundle 会被永久拒收），修渲染则要同时改 check_evidence.py:5247 并留下一处 bundled dashboard 仍印旧门禁。它留在债务队首，不与假红共用一轮。"
+  },
+  {
+   "id": "183422-c8",
+   "why": "8/8 的 perf_index=1.0。harness 是 4 轮 = 2 pass x 2 轮相反的服务端启动顺序，每轮 ABBA/BAAB，每 case 每臂 8 样本、池化中位数；13 次 A/A 门禁 sd 1.542%、MDE80 1.0435、真值 1.03 时通过率只有 50%，加轮次只买到 0.1 pp；gate 间方差的 82.5% 是门级共同偏移，配对统计只回收 -10%。prefill_512 里 63.3% 是 GEMM（499-775 GFLOP/s 对 1331 上限）。测量方法学结论已记账，本轮无可落地单变量。"
+  }
+ ],
+ "one_variable": "One variable: the set of per-request-volatile keys excluded from a response-body identity comparison is {id} today and {id, created} after this round, defined once as tests/test_api_server.body_without_volatile -- next to make_engine, which all four files already import -- and used at every comparison site in tests/test_api_server_logit_bias_refused.py, tests/test_api_server_suffix_refused.py, tests/test_api_server_response_format_refused.py and tests/test_api_server_echo_refused.py, whose inline comprehension at :80-84 is the fourth site the previous round's three-file sweep missed. mini_vllm/server/api_server.py stamps `created = int(time.time())` per request at :754 and :915, so two byte-identical requests that straddle a second boundary compared unequal although nothing under test changed: measured 4/399 adjacent request pairs idle (1.0%, mean 10.0 ms/request => 0.17 expected false failures across this round's 14 comparisons, ~15% chance of a red suite out of nothing) and 203/399 = 50.9% while the investigation lanes were running at loadavg 57-72 (mean 510.1 ms/request => 7.8 expected false failures, a certainly-red suite produced by machine load alone). The excluded set is exactly the one the repo's own SSE normaliser already blanks (tests/test_api_server_fatal_stream.py:144-147) and the one tests/test_api_server_stop_token_id_bounds.py:110-112 states in prose; a mutation probe confirms the new projection still flags drift in model, object, choices.text, choices.finish_reason and usage.total_tokens, so it narrows nothing but the two fields the server itself generates. Deliberately NOT in scope: tests/test_api_server_tools_refused.py:64-65 also excludes `model`; narrowing that is a different variable (a strengthening of an existing assertion, not a false-red fix) and stays in that file untouched. No file under mini_vllm/ changes, no request payload, no sampling or refusal path, no docs/RELEASE_STANDARD.md, no gate code, no threshold, no golden case, and no test count: collected stays 5367 and tests/ stays 525 test_*.py files.",
+ "note": "c6 approved out of three filings. The round's shape was decided by arithmetic: five lanes closed themselves with measured ceilings (1.001390 / 1.0046 / 1.0000 / 1.0064 / 1.0054) against a 1.03 bar and a 1.0927 one-case threshold, and the eighth put 13 A/A gates at sd 1.542% with an MDE80 of 1.0435, so no perf lever could honestly be filed. The two correctness filings were both real; c6 wins because it is the measured top cause of the whole suite going red for reasons unrelated to the code under test -- 0.17 expected false failures per run idle, 7.8 under the load this host actually reaches -- it is a single excluded-key set in a single definition, and its red-first is deterministic. c7 stays at the head of the debt queue: it is forward-only, has 0 live instances, and needs three touches. The approved lane's id was not renumbered: 183422-c6 has no audit-arm id at all, because this change adds no arm."
+}

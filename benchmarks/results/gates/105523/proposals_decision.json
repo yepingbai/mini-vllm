@@ -1,0 +1,20 @@
+{
+ "approved": {
+  "cycle": "105523",
+  "id": "105523-ledger-approved-shape-guard",
+  "note": "账本写入端的形状守卫：`scripts/record_ledger.py::proposal_approval_mismatch` 只守卫了 decision 的顶层（:300-301），第 302 行 `(decision.get('approved') or {}).get('id')` 对 `approved` 是字符串/列表/数字的 decision 文件直接 `AttributeError` traceback 退出 1（不是工具其余部分统一的受控 SystemExit）。读取端 A17 早就在同一读上用 `isinstance(..., dict)` 守卫并静默跳过，本轮让写端与它一致：非 dict 的 `approved` 不命名任何 id=不做绑定声明，行按既有规则写入。+2/−1，单文件，测试 +26（str/list/int 一条参数化）。",
+  "landed": {
+   "files": [
+    "scripts/record_ledger.py",
+    "tests/test_record_ledger_proposal_binding.py"
+   ]
+  }
+ },
+ "filed": 8,
+ "record": "no_gate",
+ "approved_count": 1,
+ "deferred": 6,
+ "refuted": 0,
+ "recorded": 1,
+ "note_extra": "1 approved + 6 deferred + 0 refuted + 1 recorded = 8 filed（与 proposals.json 的 8 条逐条对账）。**批准理由**：本轮没有一条候选是新点子——w1 是 `benchmarks/ledger/101251.json` 的 notes、`gates/101251/no_gate.json` 的 note 与 runbook §7.314.E 三处都写着「下一轮第一顺位」的那一条，本轮照既定队列执行，不跳队。它同时满足三个可验证条件：(a) 未修树上 RED 的理由正确（三条参数化都是 `AttributeError` 而不是别的失败），(b) 修后 3 红转 7 绿、54 个 ledger/prelease/record 测试文件 357+3 → 360 passed，(c) 写端与读端（A17）从此对同一份文件给出同一个判断——这是「writer 与 reader 必须同意」的最小闭环。**为什么不是别的**：w5（A243 从不解引用 timed_path_proof，1000 条 parity 行里 259 条指针可解析）与 w7（`--ref` 从不问 vNNN bundle，发布后置校验 fail-open）是技术上更重的两条，但都是**审计/发布后置**的洞，且各自需要一轮完整讨论；w3（钳位 WARNING）、w4（PERF_TREND「8 版」）已是第 4 次重提、仍在排队；w6（非正 max_num_batched_tokens）是**行为变更**，不该和形状守卫挤在同一轮；w2（A16 臂号）纯卫生级。**下一轮第一顺位**：w7 的 `--ref` bundle 存在性（发布后置 fail-open，一旦真的漏 bundle，永久证据缺失而校验说 ok）与 w5 的 A243 witness 解引用（审计臂无法证伪自证清单，w8 的 new_defect#3 正好从另一侧指出 `timed_path_files` 是作者手写、无脚本定义）——两者合起来才是「计时路径零改动」这句声明的完整闭环，建议下一轮先做 w5（单文件 +29 行，红绿已备），w7 紧随。**仍欠的账**：`scripts/prelease_publish.py:449` 有逐字同源的未守卫读（w1 探针在纯净树上复现 `AttributeError`），A17 对**顶层**非 dict 的 decision 文件也会崩（w1 探针复现）；两条都按 one-variable 排除在本轮之外，记在 §7.315.F。"
+}

@@ -1,0 +1,86 @@
+{
+  "cycle": "031039",
+  "run_id": "031039",
+  "kind": "no_gate",
+  "branch": "bench-dev-improved-031039-agent1",
+  "base_sha": "e39923f4",
+  "approved_proposal": "p-031039-lane-h",
+  "decision": "rejected",
+  "passed": false,
+  "perf_index": 1.0,
+  "b8_tok_s": 78.7643590802359,
+  "b8_basis": "unchanged; accepted v011 level = benchmarks/results/versions/v011/manifest.json cases.decode_b8.candidate 78.7643590802359 tok/s. No engine byte changed this round, so this is the last accepted reading, not a measurement taken now.",
+  "one_variable": "The evaluation position, not the predicate, of the release publisher's pin check: `unstable_pin_problem(preflight)` was reached only in step 2's writing branch -- after 0g stamped gates/<run>/pytest.json and after step 1 ran `version_snapshot.py --latest`, which publishes an immutable vNNN by rename -- and `--check` never reached it at all. The one variable this round is moving that same call to the 0d preflight block, evaluated on the registry already built in memory there, scoped to the committed archive (`LEDGER.resolve() == ROOT/benchmarks/ledger`) and to runs that did not pass `--no-registry`. The predicate, its message, `pinned_unstable_ids` and step 2's write-time belt-and-braces are byte-identical. No timing path, threshold, gate config or printed number changes: mini_vllm/, benchmarks/bench_gate.py and scripts/run_gate.py are untouched (`git diff --stat e39923f4 -- mini_vllm/ benchmarks/bench_gate.py scripts/run_gate.py` prints nothing), so no variable was measured and perf_index stays the no_gate sentinel 1.0.",
+  "reason": "No perf lane constructed a single variable above the 1.03 bar this round. The best constructible b1 lever is the b8 panel width at 1.0229-1.0257 (cap 1.026), the highest lane ceiling anywhere is the already-shipped b8 dense attention mirror at 1.0278, lane D's only forced copy (the b8 panel re-layout, 15.9 MB/step = 1.87 ms = 1.9% of b8) caps the index at 1.0063 and is the price of a 2.17x faster design, lane A's own three pieces (schedule + postprocess + prepare_decode, 0.1217 ms) cap it at 1.0022, and lane E is structurally inert on the gate path (bench_gate calls engine.step(), never generate(); greedy short-circuits at sampler.py:166-167), capping that lane at 1.0022. Burning a gate on any of them would only add a row the ledger cannot certify. The single approved change is the publisher defect instead: the pin preflight 021359 added fires after the version freeze, so a cycle whose ledger row moves the derived G4 set consumes an irreversible vNNN and then refuses, and `--check` previews green on exactly the shape the writer refuses.",
+  "changed_files": [
+    "benchmarks/ledger/031039.json",
+    "benchmarks/results/gates/031039/no_gate.json",
+    "benchmarks/results/gates/031039/proposals.json",
+    "benchmarks/results/gates/031039/proposals_decision.json",
+    "benchmarks/results/gates/031039/pytest.json",
+    "docs/CYCLE_RUNBOOK.md",
+    "scripts/prelease_publish.py",
+    "tests/test_prelease_pin_preflight_precedes_freeze.py",
+    "tests/test_prelease_publish_run_tree.py"
+  ],
+  "timed_path_untouched": true,
+  "timed_path_proof": [
+    "`git diff --stat e39923f4 -- mini_vllm/ benchmarks/bench_gate.py scripts/run_gate.py` prints nothing (0 lines).",
+    "The changed set is scripts/prelease_publish.py, tests/test_prelease_pin_preflight_precedes_freeze.py (new), tests/test_prelease_publish_run_tree.py (4 lines), docs/CYCLE_RUNBOOK.md and this run's own artifacts -- all outside the TIMED set.",
+    "scripts/prelease_publish.py is invoked by the cycle after the gate, never by the gate: scripts/run_gate.py imports nothing from it, and no microbenchmark ran while it was edited (the full suite ran single-track with no gate subagents alive).",
+    "No gate was run this round, so no microbenchmark or subagent overlapped a gate."
+  ],
+  "defect_provenance": [
+    "021359 landed the pin preflight at the wrong position: `scripts/prelease_publish.py:1653-1658` (the step-2 writing branch), i.e. after 0g's `stamp_run_tree()` at :1601-1607 and after step 1's `py('scripts/version_snapshot.py','--latest')` at :1626.",
+    "That freeze is irreversible by construction: scripts/version_snapshot.py:775-787 publishes versions/vNNN with os.rename from a staging dir, so the number is consumed before the refusal is printed.",
+    "Same call site makes `--check` blind to the pin: the :1646-1648 check branch returns before step 2 is ever reached, so the 191509 shape (a tree whose pin test is red) previews exit 0 while a writing run exits 1.",
+    "The pin itself is the shipped invariant of tests/test_gate_registry.py:250-251 (`unstable == list(MEASURED_UNSTABLE)`, order load-bearing; literal at :81), derived as `structural_g4 is False` over the registry order.",
+    "Carried forward from 021359's own §7.386 defect list, which fixed 'refuse before writing' but left 'refuse before freezing' open; lane H this round proposed exactly that relocation."
+  ],
+  "correctness_evidence": {
+    "bite": "A publish whose ledger row moves the derived unstable set now refuses before 0g stamps pytest.json and before step 1 publishes a vNNN, and `--check` returns the writer's verdict instead of previewing green. Measured on the final source shape: remove the guard (`if False:`) and exactly the three intended tests go red; restore and all 5 pass.",
+    "before_after": "Before: `--check` never evaluated the pin (0 s on that path); a writing run froze vNNN, stamped the run tree, then refused with rc=1. After: `unstable_pin_problem(preflight)` runs in 0d on the registry already in memory -- 0 extra `build_registry()` calls, cost is the comparison alone (2.35 ms measured in 021359), and the freeze is never reached on drift. Step 2's call is kept verbatim, so the total cost is one extra comparison of a registry the run already built.",
+    "positive_control": "On today's archive the 0d call returns None (31 pinned == 31 derived) and `prelease_publish.py --check` exits 0 with `changed: 无（产物已是最新）`, so the new block is not always-on; the same call on a registry carrying one extra `structural_g4: false` row refuses and names that row.",
+    "red_control": "Mutation on the shipped shape -- `if not args.no_registry and committed_archive and \"entries\" in preflight:` replaced by `if False:` -- turns test_a_drifted_pin_refuses_before_the_freeze, test_check_mode_carries_the_writer_verdict and test_the_relocated_check_precedes_the_freeze_in_the_source red (3 failed) while test_a_matching_pin_still_freezes and test_an_unbuildable_registry_never_reaches_the_pin stay green (2 passed). Restored: 5 passed, and with test_prelease_publish_run_tree.py 31 passed.",
+    "red_first": "Measured, not assumed: with `scripts/prelease_publish.py` restored to its base e39923f4 content, `python3 -m pytest -q tests/test_prelease_pin_preflight_precedes_freeze.py` gives 3 failed / 2 passed in 0.59s -- the drifted-pin refusal, the `--check` verdict and the source-order literal. The two that pass on base are the ones that assert the guard is not always-on (a matching pin still freezes; an unbuildable registry never reaches the pin), so they are deliberately not the red proof. `git show e39923f4:scripts/prelease_publish.py | grep -c 'pin_problem = unstable_pin_problem(preflight)'` is 0.",
+    "self_inflicted_defect": "The first version of the 0d-ter block was unscoped (`if \"entries\" in preflight:`), which made the full suite 8 failed / 4965 passed: three tests in tests/test_prelease_version_gate.py and three in tests/test_prelease_publish_run_tree.py fabricate their own tmp_path ledger, so their registry can never agree with the repo's 31-entry MEASURED_UNSTABLE literal, and the new block refused them before they reached the freeze/stamp behaviour they actually test. Fixed by scoping the block to the committed archive plus `not args.no_registry`; the last case (test_check_mode_never_writes_the_stamp, which uses the real ledger with a stubbed run-tree check) got a one-line `unstable_pin_problem` stub in the fixture, since its subject is '--check never writes the stamp', not the pin. Recorded in docs/CYCLE_RUNBOOK.md §7.387.G. Weakening the guard to accommodate the fixtures was rejected: a rule relaxed for its own tests is void on the day it lands.",
+    "scope_of_change": "scripts/prelease_publish.py (+30 lines: committed_archive + the 0d-ter block), one new test file (5 tests), one 4-line fixture edit, docs/CYCLE_RUNBOOK.md §7.387/.G. mini_vllm/, benchmarks/bench_gate.py and scripts/run_gate.py untouched; no proposal asked for a gate; main untouched.",
+    "why_not_lane_g": "Lane G's finding is real and was verified independently this round: check_trend_report (A23) re-derived 0 of 1216 rows and 0 of 9728 cells, printing `trend-report: 0 report(s) considered, 0 value(s) re-derived from the ledger, 0 matched, 1 unreadable` while still ending `RESULT: PASS`. The cause is the writer: benchmarks/make_trend.py:198 escapes `\\|` but not `\\n`, so 10 ledger rows whose reason contains a newline render as one physical line (232842's 15 lines become PERF_TREND.md:1213-1227), the scanner takes physical lines for rows and `break`s at the first wrapped cell, `trend_counts[3] += 1` increments silently, and the promised slug `A23-trend-report-unreadable` is never emitted -- while tests/test_check_evidence_trend_report.py:158-165 pins that fail-open as correct. Not approved this round for one reason: fixing it means redefining 'row' in a 28k-line checker AND flipping an existing contract test, which is a round of its own, not a second variable beside H.",
+    "why_not_lane_c": "Also real, also deferred: the panel-plan cache key `(weight.data_ptr(), bias is None)` at mini_vllm/layers/linear.py:109 is not shape-complete, so `wide(4096,8)` followed by `narrow(0,0,1024)` hits the wide weight's plan and silently returns a (1,4096) result; the repo already pins the behaviour with a strict xfail at tests/test_linear_panel_plan_cache.py:152-176. Including shape in the key costs ~54 us/step (0.085% of b1) -- correctness work, not a perf row, and it would have to flip the xfail."
+  },
+  "test_suite": {
+    "result": "4973 passed, 1 xfailed, 1 warning",
+    "failed": 0,
+    "errors": 0,
+    "command": "python3 -m pytest -q",
+    "duration_s": 1221.56,
+    "artifact": "benchmarks/results/gates/031039/pytest.json",
+    "note": "4968 on the base tree + 5 new = 4973. Started on the code-only tree (tree 9fa06cc4 at base e39923f4) with the gate dir parked at /data/home/lucasbai/dsh_output/031039/parked_gates_r1/; the §7.387/.G docs edits landed during the run, so the four doc-reading files were re-run afterwards on the final tree. The single warning is the pre-existing StarletteDeprecationWarning from fastapi.testclient, present on the base tree too.",
+    "doc_tests_rerun": "89 passed in 172.52s (0:02:52) on the final tree (after the ledger row and after prelease_publish.py regenerated the nine projections); no pre-publish attempt was needed because the projections were regenerated before the doc tests ran."
+  },
+  "proposals": {
+    "approved": "p-031039-lane-h",
+    "filed": [
+      "p-031039-lane-a",
+      "p-031039-lane-b",
+      "p-031039-lane-c",
+      "p-031039-lane-d",
+      "p-031039-lane-e",
+      "p-031039-lane-f",
+      "p-031039-lane-g",
+      "p-031039-lane-h"
+    ],
+    "record": "benchmarks/results/gates/031039/proposals_decision.json"
+  },
+  "deferred_findings": [
+    "Lane G (A23 fail-open): check_trend_report verifies 0/1216 rows and 0/9728 cells and says so only through a silent counter while printing RESULT: PASS; the writer (benchmarks/make_trend.py:198) escapes `|` but not newlines, and tests/test_check_evidence_trend_report.py:158-165 pins the fail-open. Fixing it needs the row definition and the contract test changed together, plus the never-emitted `A23-trend-report-unreadable` slug actually emitted.",
+    "Lane C (panel-plan cache key lacks shape): mini_vllm/layers/linear.py:109 keys the panel plan on (data_ptr, bias is None); a narrower view of a wide weight silently returns a wider out_features. Already xfailed at tests/test_linear_panel_plan_cache.py:152-176. Cost of the fix is ~54 us/step = 0.085% of b1, so it is a correctness round, not a perf round.",
+    "Lane F (decision unit k=3 draws): between-draw variance is 1.309% = 59.7% of total, so adding rounds cannot buy below MDE90 3.83pp (rounds 4/8/16/64 -> 4.96/4.43/4.14/3.91pp); k=3 draws would give sd 0.978% and cut P(pass|no change) from 5.78% to 0.32%. Needs three gates (~12 min) to test the independence assumption, so it cannot ride along with another change.",
+    "Lane A (evidence correction): cd#11 row 11's 1.0081* attributes sampler 0.357 ms + argmax 0.217 ms to lane A's tail; lane A's own three pieces total 0.1217 ms, so its arithmetic ceiling is 1.0022*, not 1.0081*.",
+    "Lane D (irreducible copy): the b8 panel re-layout copies 15.9 MB/step = 1.87 ms = 1.9% of b8 and cannot be removed without giving back the 2.17x faster panel layout; index ceiling 1.0063.",
+    "Lane E (structural inertness): sampler/detokenizer are off the gate path entirely (bench_gate calls engine.step(); greedy short-circuits at sampler.py:166-167), so that lane's absolute ceiling is 1.0022 and a chunked argmax reaches only 1.0011.",
+    "Lane B returned no proposal at all this round (no JSON, no text); that is recorded as 'no delivery', not as 'no finding'. Its previous ceiling -- the shipped b8 dense attention+KV mirror at 1.0278 -- remains the strongest evidence for that lane."
+  ],
+  "main_touched": false,
+  "failure_reasons": []
+}

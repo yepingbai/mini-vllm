@@ -1,0 +1,45 @@
+{
+ "approved_proposal": "113001-trace-repetitions",
+ "b8_basis": "not re-measured. 78.76 is v011's decode_b8 candidate (row 033005); this cycle changed only scripts/check_evidence.py, its test file and README.md, so no engine, gate or golden file moved.",
+ "b8_tok_s": 78.76,
+ "base_sha": "92b5d08a",
+ "branch": "bench-dev-improved-113001-r2-agent1",
+ "changed_files": [
+  "benchmarks/results/gates/113001-r2/proposals_decision.json",
+  "benchmarks/results/gates/113001-r2/pytest.json",
+  "benchmarks/results/gates/113001-r2/no_gate.json",
+  "scripts/check_evidence.py",
+  "tests/test_check_evidence_repeat_grid.py",
+  "README.md",
+  ".orchestrator/proposals/113001-r2/",
+  "benchmarks/ledger/113001-r2.json"
+ ],
+ "cycle": "113001-r2",
+ "decision": "rejected",
+ "failure_reasons": [],
+ "kind": "no_gate",
+ "main_touched": false,
+ "note": "the trace grid names its runs _r<k> and each summary declares reps, the number of repetitions behind the cell, and nothing compared the two. 28 cells read, 28 compared, 0 whose declared reps is not its run count.",
+ "one_variable": "one variable: a published trace's declared repetition count must be the number of runs its cell kept. A191 groups benchmarks/results/raw/*_r<k>.jsonl by cell prefix and requires each summary's reps to equal the number of files in that cell. Names without the _r<k> suffix, single-run cells and summaries without a numeric reps are skipped. No threshold, no golden byte and no measurement path changed.",
+ "passed": false,
+ "perf_index": 1.0,
+ "proposals": {
+  "approved": "113001-trace-repetitions",
+  "filed": [
+   "113001-trace-repetitions"
+  ],
+  "record": "benchmarks/results/gates/113001-r2/proposals_decision.json"
+ },
+ "reason": "one variable: a published trace's declared repetition count must be the number of runs its cell kept. A191 groups benchmarks/results/raw/*_r<k>.jsonl by cell prefix and requires each summary's reps to equal the number of files in that cell. Names without the _r<k> suffix, single-run cells and summaries without a numeric reps are skipped. No threshold, no golden byte and no measurement path changed.",
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/113001-r2/pytest.json",
+  "baseline": 2853,
+  "delta": 12,
+  "failed": 0,
+  "note": "12 new tests for A191 (a trace cell's declared reps must be the runs it kept); the rest of the archive is unchanged.",
+  "passed": 2865,
+  "raw": "2865 passed, 1 warning"
+ },
+ "timed_path_proof": "The cycle changed only scripts/check_evidence.py, tests/test_check_evidence_repeat_grid.py and README.md; no file under mini_vllm/, benchmarks/golden/, benchmarks/bench_gate.py or scripts/run_gate.py was touched and run_gate was never started.",
+ "timed_path_untouched": true
+}

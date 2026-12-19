@@ -1,0 +1,61 @@
+{
+  "schema_version": 1,
+  "kind": "no_gate",
+  "cycle": "001803",
+  "agent": "agent1",
+  "branch": "bench-dev-improved-001803-agent1",
+  "base_sha": "e4fc9d19fbe18657d6629207012ae02b08e282c2",
+  "decision": "rejected",
+  "passed": false,
+  "reason": "release-safety record: no perf lane is open",
+  "failure_reasons": [
+    "no_perf_variable: 本轮为 release-safety 文件记录，未构建可跑门禁的性能变量"
+  ],
+  "tl_approval": "APPROVED:stop-token-ids-ban-and-trim",
+  "tl_signoff": "SIGNED:001803",
+  "tl_approved": true,
+  "tl_proposal_id": "stop-token-ids-ban-and-trim",
+  "approved_proposal": "stop-token-ids-ban-and-trim",
+  "one_variable": "文档记录：stop_token_ids 在 min_tokens 窗口内被屏蔽且轨迹永久改道，length 判定先于 id 导致同一 token 两种 reason/文本，id 裁剪删整段 token 文本而字符串只删匹配字符",
+  "proposals": 8,
+  "rounds": 0,
+  "perf_index": 1.0,
+  "b8_tok_s": 78.76,
+  "b8_basis": "reused last published B8 median (no gate run this round); measured 78.76 tok/s at cycle 025001",
+  "metrics": null,
+  "baseline": null,
+  "candidate": null,
+  "config": null,
+  "accuracy": {
+    "expected": 12,
+    "passed": null
+  },
+  "model": {
+    "path": null,
+    "sha256": null
+  },
+  "gate_duration_s": null,
+  "main_touched": false,
+  "timed_path_untouched": true,
+  "timed_path_proof": "benchmarks/results/gates/001803/timed_path_proof.json",
+  "changed_files": [
+    "docs/CYCLE_RUNBOOK.md",
+    "benchmarks/results/gates/001803/no_gate.json",
+    "benchmarks/results/gates/001803/proposals.json",
+    "benchmarks/results/gates/001803/proposals_decision.json",
+    "benchmarks/results/gates/001803/timed_path_proof.json",
+    "benchmarks/results/gates/001803/pytest.json",
+    "benchmarks/ledger/001803.json"
+  ],
+  "test_suite": {
+    "artifact": "benchmarks/results/gates/001803/pytest.json",
+    "failed": 0,
+    "passed": 4490,
+    "raw": "4490 passed, 1 warning in 1026.35s (0:17:06)",
+    "suite_size": 4490
+  },
+  "runbook_section": "§7.240",
+  "runbook_heading": "stop_token_ids 走另一条路：min_tokens 窗口内 id 被从 logits 屏蔽且轨迹永久改道，length 判定排在 id 之前（同一 token 两种 reason/文本），id 裁剪删整段 token 文本而字符串 stop 只删匹配字符",
+  "probe_dir": "/data/home/lucasbai/dsh_output/001803/stopid",
+  "note": "release-safety record: no perf lane is open; runbook §7.240 added（stop_token_ids 语义）。三处与 stop 字符串不同：ModelRunner.prepare_bans（model_runner.py:628-646）在 n+1 < min_tokens 窗口内把 id 打出 -inf；Scheduler._finish_reason（scheduler.py:174-185）先判 length、再判 min_tokens、最后判 id；Detokenizer.finalize（detokenizer.py:216-276）只在 reason in (None,'stop') 时裁 token 文本。（1）[100] → ids=[102,100]、text 4 'w102'、stop；[102] → ids=[102]、text ''；[96,100] → 先到的 100 赢（2 条）；[7] → 8 条/length。（2）同 id=102：max_tokens=1 → ids=[102]、text 'w102'、reason length（不裁）；max_tokens=8 → text ''、reason stop。（3）[100]+min_tokens=3 → ids=[102,33,33,57,93,100]、text 20 字符、stop（前两次 draw 被换掉）；[102]+min_tokens=3 → ids=[93,100,96,5,5,5,5,5]、text 27 字符、length（102 被屏蔽后再不出现）。（4）id 停 text 'w102'（token 文本 ' w100' 含前导空格整段删）；stop='w100'+id [5] → text 'w102 '（5 字符）；stop='w96'+id [100] → id 在位置 2、字符串在位置 3，id 赢，text 'w102'。（5）[-1]（本模型 eos 哨兵）与 [999]（vocab 128）都接受、8 条/length；128 条接受；129 条 ValueError 'at most 128 ids, got 129'。（6）批 [w1 + [100], w2 无 stop] → 2 条/4 字符 stop 与 8 条/28 字符 length；之后 waiting 0/running 0/free 8/preemptions 0；健康 3 条/11 字符。（7）异步：baseline 8/28/usage 2/8/10；[100] → text 4、ids 2、stop、deltas ['w102','']、拼接==text、不含 'w100'、usage 2/2/4；停止后 free 8/requests 2/is_fatal False/active 0；健康 length/7 字符。探针落 /data/home/lucasbai/dsh_output/001803/stopid/{stopid_probe.py,stopid_probe.json}；不产生性能数字。 全量套件在冻结的树（起跑前已提交并推送、跑动期间零写入）上一次通过：4490 passed, 1 warning in 1026.35s (0:17:06), EXIT=0。"
+}

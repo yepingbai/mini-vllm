@@ -1,0 +1,66 @@
+[
+ {
+  "agent": "agent1",
+  "claim": "环境变量 10 处读覆盖 4 个键，8 处写覆盖 6 个键；同一条 8 线程口径有三种写法",
+  "id": "env-var-surface-census",
+  "measured": "MODEL 5 读、OMP 2 读、MKL 2 读、GATES 1 读；写为 bench_gate 4 处赋值、check_accuracy 2 处赋值、make_golden 2 处 setdefault",
+  "variable": "tooling/env_surface",
+  "verdict": "approved"
+ },
+ {
+  "agent": "agent2",
+  "claim": "门禁报表里的 omp/mkl 是自证",
+  "id": "env-var-surface-census-w2",
+  "measured": "bench_gate.py:352-353 读的正是 :55-56 写进去的值",
+  "variable": "benchmarks/bench_gate_self_report",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "agent3",
+  "claim": "精度检查只钉 2 个线程变量，OPENBLAS 与 NUMEXPR 留给宿主机",
+  "id": "env-var-surface-census-w3",
+  "measured": "check_accuracy.py:42-43 只写 OMP 与 MKL",
+  "variable": "benchmarks/check_accuracy_env",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "agent4",
+  "claim": "OPENBLAS 与 NUMEXPR 只被写从未被读",
+  "id": "env-var-surface-census-w4",
+  "measured": "两个键的读点为 0，写点在 bench_gate.py:57-58",
+  "variable": "tooling/unread_env_keys",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "agent5",
+  "claim": "6 个键在 docs 里都不是零提及（最少 1 次）",
+  "id": "env-var-surface-census-w5",
+  "measured": "OMP 5、MODEL 3、MKL 2、GATES 2、OPENBLAS 1、NUMEXPR 1",
+  "variable": "docs/env_mentions",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "agent6",
+  "claim": "只有 MINI_VLLM_BENCH_MODEL 是缺失即停的硬门槛",
+  "id": "env-var-surface-census-w6",
+  "measured": "5 个读点后接 SystemExit；其余键缺失可继续",
+  "variable": "tooling/env_required",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "agent7",
+  "claim": "第一遍扫描把赋值目标算成读，得到 16 读的错误口径",
+  "id": "env-var-surface-census-w7",
+  "measured": "排除 os.environ 赋值下标后为 10 读 8 写",
+  "variable": "tooling/env_count_correction",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "agent8",
+  "claim": "make_golden 用 setdefault，用户设了就不改",
+  "id": "env-var-surface-census-w8",
+  "measured": "make_golden.py:108-109 两处 setdefault",
+  "variable": "benchmarks/make_golden_env",
+  "verdict": "refuted: folded into the approved w1 lane"
+ }
+]

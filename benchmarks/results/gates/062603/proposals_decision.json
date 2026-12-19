@@ -1,0 +1,41 @@
+{
+ "approved_proposal": "062603-prefill-thread-pins",
+ "b8_basis": "not re-measured. 78.76 is v011's decode_b8 candidate (row 033005); this cycle changed no engine file, no gate code and no golden case.",
+ "b8_tok_s": 78.76,
+ "base_sha": "d9f50863",
+ "branch": "bench-dev-improved-062603-agent1",
+ "changed_files": [
+  "docs/CLOSED_DOORS.md",
+  "benchmarks/ledger/062603.json",
+  "benchmarks/results/gates/062603/no_gate.json",
+  "benchmarks/results/gates/062603/proposals_decision.json",
+  "benchmarks/results/gates/062603/pytest.json",
+  ".orchestrator/proposals/062603/"
+ ],
+ "cycle": "062603",
+ "decision": "rejected",
+ "failure_reasons": [],
+ "kind": "no_gate",
+ "main_touched": false,
+ "note": "release-safety repair (one variable: the pre-091641 anchor entry that voids every 1326 ms Amdahl table must pin the widening it cites). CLOSED_DOORS.md:144 placed the prefill `torch.set_num_threads` pair at `model_runner.py:686`/`:690`; those lines are CUDA-graph `slot_mapping`/`block_tables` writes in the `:680-692` replay branch. The calls are `:718` (target from `prefill_threads(...)` at `:714`) and `:722` (restore in `finally`) inside `_run_prefill` `:694-722`. The entry now names the current lines and keeps its own point: the widening exists, so the 1326/1325 ms denominators stay void. No ledger row or artifact edited, no file under mini_vllm/, no script, no threshold, no golden case, no 评测口径. 4489 tests green.",
+ "one_variable": "prefill-thread-pins",
+ "passed": false,
+ "perf_index": 1.0,
+ "proposals": {
+  "approved": 1,
+  "filed": 8,
+  "record": ".orchestrator/proposals/062603/proposals.json"
+ },
+ "reason": "release-safety repair: doc-only. The 「pre-091641 的 prefill 基准锚点」 entry in docs/CLOSED_DOORS.md is what voids every Amdahl table computed against 1326.672 / 1325.240 ms: it says commit 091641 raised `torch.set_num_threads` around the prefill forward and cites `mini_vllm/engine/model_runner.py:686`/`:690` as the two calls with the restore in `finally`. On the current tree `:686` is `graph_vars[\"slot_mapping\"].fill_(-1)` and `:690` is the `block_tables` write, both inside the graph-replay branch `:680-692`; the two `set_num_threads` calls are `:718` (widening to the target chosen at `:714` by `prefill_threads(...)`) and `:722` (restore in `finally`), inside `_run_prefill` `:694-722`. The entry now cites `:718`/`:722` and names `:714` as where the width is decided, so the claim stays checkable on the tree it is read on: the prefill forward is still widened, which is why 1326/1325 ms remain the 8-thread pre-091641 denominators. The 1335.4 -> 876.6 ms figures are the ledger row's own text and are left untouched. Doc-only, no inference path touched, perf_index 1.0",
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/062603/pytest.json",
+  "baseline": 4489,
+  "delta": 0,
+  "failed": 0,
+  "note": "doc-only repair; full suite re-run green at 4489",
+  "passed": 4489,
+  "raw": "4489 passed, 1 warning"
+ },
+ "timed_path_proof": "git diff --stat d9f50863..HEAD lists docs/CLOSED_DOORS.md plus the ledger/gate bookkeeping and the publisher's regenerated artifacts only: no file under mini_vllm/ is modified, no script and no test changes and no golden case, threshold or 评测口径 is touched",
+ "timed_path_untouched": true
+}

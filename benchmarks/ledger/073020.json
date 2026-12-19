@@ -1,0 +1,49 @@
+{
+  "schema_version": 1,
+  "run_id": "073020",
+  "created_at": "2026-12-19T07:43:25+0800",
+  "branch": "bench-dev-improved-073020-agent1",
+  "proposal_id": "",
+  "agent": "agent1",
+  "tl_approval": "",
+  "tl_signoff": "",
+  "decision": "rejected",
+  "reason": "audit+arithmetic rejection, no build, no gate: m1redund closed the decode step (70-71% GEMM at roof, nothing non-GEMM over ~4 ms vs an 8.6 ms bar, the one remaining 3.31 ms re-layout copy has only bit-exact replacements that measure 1.5-2.6x slower), m2bytes closed the head (FLOP-bound at 104% of its platform figure), and the round's headline reverses the instrument question: the 0.199 pass probability is a co-tenancy artifact (corr(load, max CV)=0.842; veto clears 34/34 at load<9 vs 4/20 at load>=12), so the quiet-box figure is ~0.50 and the fix is to gate quiet, not to change the rule",
+  "notes": "8 lanes, 8 submitted, 0 approved, 0 filed. Adopted operationally (no rule change): verify loadavg(1m)<9 before run_gate. Carried to a human: one-case carve-out (+0.0004 FA at 1.00), cv-scope is NOT free (null FA 0.0128->0.0232, P/FA 21 everywhere), a real post-hoc annex channel (none exists), and the CRITICAL TTL-theft defect in cycle_guard.py. 12 errata to 7.525 in runbook 7.526.4.  ERRATUM on the gates block: G1_tests:true means only that the tests which ran passed (a three-file, 21-test spot check on the unpatched tree), NOT that G1 was earned -- no candidate was built, so no suite run was owed and none is claimed; G0_scope:false is correct because no approval line was issued, and G2/G3/G5/G6 are false because no gate ran and nothing merged.",
+  "kind": "no_gate",
+  "config": null,
+  "provenance": null,
+  "rounds": null,
+  "model": {
+    "path": null,
+    "sha256": null
+  },
+  "gate_artifact": "benchmarks/results/gates/073020/no_gate.json",
+  "perf_index": 1.0,
+  "candidate": null,
+  "baseline": null,
+  "metrics": null,
+  "accuracy": {
+    "passed": null,
+    "exact": null,
+    "total": null,
+    "token_agreement": null,
+    "mode": null,
+    "git_commit": null,
+    "model_sha256": null,
+    "golden_sha256": null,
+    "invalid_token_ids": null
+  },
+  "failure_reasons": [],
+  "gates": {
+    "G0_scope": false,
+    "G1_tests": true,
+    "G2_accuracy": false,
+    "G3_performance": false,
+    "G4_reproducibility": null,
+    "G5_review": false,
+    "G6_merge": false
+  },
+  "main_touched": false,
+  "gate_duration_s": null
+}

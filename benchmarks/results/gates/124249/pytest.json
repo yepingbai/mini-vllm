@@ -1,0 +1,11 @@
+{
+ "passed": 1030,
+ "failed": 0,
+ "errors": 0,
+ "skipped": 0,
+ "baseline": 1030,
+ "raw": "1030 passed, 1 warning in 37.97s",
+ "command": "python -m pytest tests -q",
+ "new_tests": [],
+ "note": "No source file changed this cycle, so the suite is 06b9a5d's: 1030 passed, 0 failed. Two intermediate runs went red with 9 failures in tests/test_check_evidence_scan_scope.py::test_the_real_archive_still_passes_by_default_discovery while this gate dir was half-written (artifact present, pytest.json missing) -- the archive-scope test was reacting to the incomplete record, not to a code regression. That is also the strongest available proof that the archive-scope test actually reads this directory."
+}

@@ -1,0 +1,27 @@
+{
+ "approved": {
+  "cycle": "212003",
+  "id": "kv-write-paths-and-slots-nonneg",
+  "note": "release-safety 记录：KV 写入两条散射路径与 slots_nonneg 的边界实测"
+ },
+ "filed": [
+  "kv-write-paths-and-slots-nonneg",
+  "kv-write-paths-and-slots-nonneg-w2",
+  "kv-write-paths-and-slots-nonneg-w3",
+  "kv-write-paths-and-slots-nonneg-w4",
+  "kv-write-paths-and-slots-nonneg-w5",
+  "kv-write-paths-and-slots-nonneg-w6",
+  "kv-write-paths-and-slots-nonneg-w7",
+  "kv-write-paths-and-slots-nonneg-w8"
+ ],
+ "record": "benchmarks/results/gates/212003/proposals.json",
+ "refuted": [
+  "kv-write-paths-and-slots-nonneg-w2",
+  "kv-write-paths-and-slots-nonneg-w3",
+  "kv-write-paths-and-slots-nonneg-w4",
+  "kv-write-paths-and-slots-nonneg-w5",
+  "kv-write-paths-and-slots-nonneg-w6",
+  "kv-write-paths-and-slots-nonneg-w7",
+  "kv-write-paths-and-slots-nonneg-w8"
+ ]
+}

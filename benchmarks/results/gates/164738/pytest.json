@@ -1,0 +1,30 @@
+{
+ "passed": 5027,
+ "failed": 0,
+ "errors": 0,
+ "skipped": 0,
+ "xfailed": 1,
+ "baseline": 5019,
+ "raw": "5027 passed, 1 xfailed, 1 warning in 1273.43s (0:21:13)",
+ "command": "python3 -m pytest -q",
+ "duration_s": 1273.43,
+ "new_tests": [
+  "tests/test_check_evidence_live_cycles_data.py::test_a_bundle_that_cannot_be_decoded_is_unreadable",
+  "tests/test_check_evidence_live_cycles_data.py::test_a_bundle_without_the_cycles_marker_is_unreadable",
+  "tests/test_check_evidence_live_cycles_data.py::test_a_bundle_whose_assignment_is_not_an_object_is_unreadable",
+  "tests/test_check_evidence_live_cycles_data.py::test_a_payload_whose_cycles_is_not_a_list_is_unreadable",
+  "tests/test_check_evidence_live_cycles_data.py::test_a_payload_without_a_cycles_list_is_unreadable",
+  "tests/test_check_evidence_live_cycles_data.py::test_a_payload_row_that_is_not_an_object_is_unreadable",
+  "tests/test_check_evidence_live_cycles_data.py::test_an_absent_bundle_stays_silent_and_uncounted",
+  "tests/test_check_evidence_live_cycles_data.py::test_a_bundle_that_is_unreadable_is_not_a_drift"
+ ],
+ "note": "full suite on branch bench-dev-improved-164738-agent1 with the round's gate directory absent from the tree (A6 order: suite, then ledger row, then artifacts, then the regenerated projections, then the doc/artifact test group). 5027 = 5019 baseline + 8 net new tests, all in the existing tests/test_check_evidence_live_cycles_data.py (6 -> 14: the unparsable-bundle case that used to pin the fail-open now expects the A25-live-cycles-unreadable finding, and eight cases were added -- non-UTF-8 bytes, no window.__CYCLES__ marker, an assignment that is not an object, two shapes of a bad `cycles` (not a list, missing), non-object rows, the absent bundle staying silent and uncounted, and the unreadable bundle not being a drift). The 1 xfailed is pre-existing. Red-first reading on the same tests against base ec28dd31's scripts/check_evidence.py: '7 failed, 6 passed in 0.54s'. The six-site mutation matrix is recorded in no_gate.json. No lane, microbenchmark or gate process was alive during the run.",
+ "published": {
+  "final_head": "812c76bf534d0eb8e4a25cc3cee22caa6bbf3f1a",
+  "final_tree": "cab33ab7c4bc246510137dfd8ebb739e91e0e5b3",
+  "refs_containing": [
+   "refs/heads/bench-dev-improved-164738-agent1"
+  ],
+  "contract": "run-tree-sha/1"
+ }
+}

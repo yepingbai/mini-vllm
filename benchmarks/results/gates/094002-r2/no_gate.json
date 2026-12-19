@@ -1,0 +1,41 @@
+{
+ "approved_proposal": "094002-r2-a52-census",
+ "b8_basis": "not re-measured. 78.76 is v011's decode_b8 candidate (row 033005); this cycle changed no engine file, no gate code and no golden case.",
+ "b8_tok_s": 78.76,
+ "base_sha": "342df8b6",
+ "branch": "bench-dev-improved-094002-r2-agent1",
+ "changed_files": [
+  "docs/RELEASE_STANDARD.md",
+  "benchmarks/ledger/094002-r2.json",
+  "benchmarks/results/gates/094002-r2/no_gate.json",
+  "benchmarks/results/gates/094002-r2/pytest.json",
+  "benchmarks/results/gates/094002-r2/proposals_decision.json",
+  ".orchestrator/proposals/094002-r2/"
+ ],
+ "cycle": "094002-r2",
+ "decision": "rejected",
+ "failure_reasons": [],
+ "kind": "no_gate",
+ "main_touched": false,
+ "note": "release-safety repair (one variable: the A52 census in §6.1). The paragraph tells the reader to recount A52 with `grep -c A52-ledger-artifact-decision` and then answers 16; the checker prints 18, because this session added two timebox rows (`075806` last round, `092025` the round before). The timeout group is now fifteen ids and the inconclusive group is still three, so 15+3=18. The paragraph now says eighteen, keeps the recompute command, states that the two groups must sum to it, and lists the two new ids in run-id order. No checker, artifact or ledger row edited; no file under mini_vllm/, no threshold, no golden case, no 评测口径.",
+ "one_variable": "a52-census",
+ "passed": false,
+ "perf_index": 1.0,
+ "proposals": {
+  "approved": 1,
+  "filed": 8,
+  "record": ".orchestrator/proposals/094002-r2/proposals.json"
+ },
+ "reason": "release-safety repair: doc-only. RELEASE_STANDARD §6.1 is the paragraph that explains why a timebox row's `timeout` decision can disagree with the artifact's `rejected` without being an error, and it fixes the size of that set: \"不是五行，而是十六行\", with the recount command printed beside it. `python scripts/check_evidence.py | grep -c A52-ledger-artifact-decision` prints 18 on today's archive. The two extra rows are this session's own timebox rounds: `075806` and `092025`, which filed `decision: \"timeout\"` against a `no_gate.json` that can only say `rejected`. The timeout group in the paragraph is therefore fifteen ids, not thirteen, and the inconclusive group is still the same three (`000002`, `234625`, `235159`), so 15 + 3 = 18 agrees with the checker line for line. The paragraph now says eighteen, keeps the command, adds the invariant that the two groups must sum to the printed count, and inserts the two new ids in run-id order. No artifact, ledger row or checker was touched. Doc-only, no inference path touched, perf_index 1.0",
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/094002-r2/pytest.json",
+  "baseline": 4489,
+  "delta": 0,
+  "failed": 0,
+  "note": "doc-only repair; full suite re-run green at 4489",
+  "passed": 4489,
+  "raw": "4489 passed, 1 warning"
+ },
+ "timed_path_proof": "git diff --stat 342df8b6..HEAD lists docs/RELEASE_STANDARD.md plus the ledger/gate bookkeeping and the publisher's regenerated artifacts only: no file under mini_vllm/ is modified, no script and no test changes and no golden case, threshold or 评测口径 is touched",
+ "timed_path_untouched": true
+}

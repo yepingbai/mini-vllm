@@ -1,0 +1,27 @@
+{
+ "approved": {
+  "cycle": "033002-r2",
+  "id": "seven-gates-four-unread",
+  "note": "TL approved the single release-engineering variable; the other seven lanes were refuted and filed above"
+ },
+ "artifact": "benchmarks/results/gates/033002-r2/proposals_decision.json",
+ "base_sha": "e1a5d8ea",
+ "branch": "bench-dev-improved-033002-r2-agent1",
+ "cycle": "033002-r2",
+ "decision": "rejected",
+ "filed": [
+  "seven-gates-four-unread",
+  "seven-gates-four-unread-w2",
+  "seven-gates-four-unread-w3",
+  "seven-gates-four-unread-w4",
+  "seven-gates-four-unread-w5",
+  "seven-gates-four-unread-w6",
+  "seven-gates-four-unread-w7",
+  "seven-gates-four-unread-w8"
+ ],
+ "kind": "no_gate",
+ "lane_count": 8,
+ "perf_index": 1.0,
+ "record": ".orchestrator/proposals/033002-r2/proposals.json",
+ "run_id": "033002-r2"
+}

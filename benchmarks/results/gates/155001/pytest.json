@@ -1,0 +1,13 @@
+{
+ "passed": 1860,
+ "failed": 0,
+ "errors": 0,
+ "skipped": 0,
+ "baseline": 1851,
+ "raw": "1860 passed, 1 warning",
+ "command": "python -m pytest -q",
+ "new_tests": [
+  "tests/test_check_evidence_sample_count.py"
+ ],
+ "note": "full suite on branch bench-dev-improved-155001-agent1: 1860 = 1851 baseline (A77/A78 included) + 9 new tests for the sample-count arm."
+}

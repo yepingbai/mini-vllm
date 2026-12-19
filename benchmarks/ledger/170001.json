@@ -1,0 +1,49 @@
+{
+  "schema_version": 1,
+  "run_id": "170001",
+  "created_at": "2026-12-02T17:04:19+0800",
+  "branch": "bench-dev-improved-170001-agent1",
+  "proposal_id": "t170200",
+  "agent": "agent1",
+  "tl_approval": "",
+  "tl_signoff": "",
+  "decision": "rejected",
+  "reason": "no_gate correctness/tooling landing: check_release_state never bound a version bundle's declared slot to its own directory, so a manifest lying about vNNN published green while version_snapshot refuses exactly that and update_index catalogues by the declared field. Landed on prerelease as 906e2fe; the 1.03 bar is not in play and no gate was burned.",
+  "notes": "TL re-checked carried m165440 and rejected it as an API-order artifact (can_append before append_token, may_append after); 5 fresh proposals queued (k170145, r170410, m170256, c170331, t170200 accepted), 3 lanes null (s, a, l).",
+  "kind": "no_gate",
+  "config": null,
+  "provenance": null,
+  "rounds": null,
+  "model": {
+    "path": null,
+    "sha256": null
+  },
+  "gate_artifact": "benchmarks/results/gates/170001/no_gate.json",
+  "perf_index": 1.0,
+  "candidate": null,
+  "baseline": null,
+  "metrics": null,
+  "accuracy": {
+    "passed": null,
+    "exact": null,
+    "total": null,
+    "token_agreement": null,
+    "mode": null,
+    "git_commit": null,
+    "model_sha256": null,
+    "golden_sha256": null,
+    "invalid_token_ids": null
+  },
+  "failure_reasons": [],
+  "gates": {
+    "G0_scope": false,
+    "G1_tests": true,
+    "G2_accuracy": false,
+    "G3_performance": false,
+    "G4_reproducibility": null,
+    "G5_review": false,
+    "G6_merge": false
+  },
+  "main_touched": false,
+  "gate_duration_s": null
+}

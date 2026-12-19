@@ -1,0 +1,49 @@
+{
+ "schema_version": 1,
+ "run_id": "121051",
+ "created_at": "2026-12-12T13:00:19+0800",
+ "branch": "bench-dev-improved-121051-agent1",
+ "proposal_id": "121051-lane6-a103-direction-dropped-by-regex",
+ "agent": "agent1",
+ "tl_approval": "APPROVED:121051-lane6-a103-direction-dropped-by-regex",
+ "tl_signoff": "SIGNED:121051",
+ "decision": "rejected",
+ "reason": "release-safety record: no perf lane is open（16 条性能车道全部关闭）；本轮唯一变量是 A103 读发布标准 §4.4 的阈值表时是否捕获并比较方向符号（≥/≤）。修前 A103_ROW 把字形放在未捕获的字符类里、只返回数字，于是 CV ≥ 0.08 与 CV ≤ 0.08 是同一行、T_b8 ≤ 0.98 能通过一道「低于 0.98 就拦住」的门：实测把真实表五行方向全部反转，修前报 0 条发现、5/5「compared with the gate code」、0 drift，整套 check_evidence 打印 ERRORS: 0 / WARNINGS: 484 / RESULT: PASS / exit 0，修后同一张表报 5 条 A103 发现。修法是捕获字形、给 A103_KEYS 增加 direction 字段、在量级比较之前加方向分支（WARN，刻意不升 ERROR——那会移动过/不过的门槛）；真实表上方向与量级都与门禁逐行相等，所以报告不动（ce_patched_full.log 仍是 0 drift、WARNINGS: 484、PASS）。改的两个文件都在门禁计时 tuple 之外、mini_vllm/ 下 0 处 import 该检查器，不构建任何可跑门禁的性能变量",
+ "notes": "8/8 车道落盘（lane1 12:19:00 / lane2 12:18:38 / lane3 12:17:44 / lane4 12:30:56 / lane5 12:19:44 / lane6 12:31:04 / lane7 12:20:23 / lane8 12:19:38），裁决文件写在 2026-12-12T12:34:45，B1 提交在 12:38:56——**提案 → 裁决 → 施工，顺序正确**：三个时钟都能从文件本身复核，台账按事实写 `proposals_written_after_b1: false` / `decision_precedes_b1: true`；全量套件 4752 passed, 1 xfailed, 1 warning in 1146.62s (0:19:06)（B1 dd8e5e8e，跑时不传 --timeout、env -u MINI_VLLM_PREFILL_THREADS；读文档的 6 个文件在 §7.346 追加并填完占位后重跑：51 passed in 0.54s（DOC_EXIT=0，doc_tests.log，2 次调用））。本轮唯一变量：**A103（发布标准 §4.4 的阈值表 vs `run_gate.py` 实际强制的值）在比较时是否捕获并比较方向符号（`≥`/`≤`），还是只比数字**。修前 `scripts/check_evidence.py:10158` 的 `A103_ROW` 把字形放在**未捕获**的字符类里（`(?:\\*\\*)?[≥≤]\\s*([\\d.]+)`），`_a103_doc_rows` 只返回数字，`check_release_thresholds` 只比 `abs(stated - enforced) <= 1e-9`——于是 `CV ≥ 0.08` 与 `CV ≤ 0.08` 解析成同一行，`T_b8 ≤ 0.98` 能通过一道「低于 0.98 就拦住」的门。A103 存在的全部意义就是「文档与代码不许各说各话」，而它把**数字**比对了、把**方向**丢了，丢掉的恰好是「拦住还是放过」的那一半。修法只动 A103 这一支：`:10158` 捕获 `([≥≤])`；`:10165-10171` 的 `A103_KEYS` 从 `(kind, name)` 变成 `(kind, name, direction)`（方向写在已经写着 kind 的地方，因为 `--min-perf-index` 从下界、`--max-cv` 从上界，名字读不出来）；`_a103_doc_rows` 返回 `(number, direction)`；`check_release_thresholds` 在量级比较**之前**加方向分支，不一致时 `relth_counts[2] += 1` 并把两个方向与两个数都写进消息。改动 **107 增 / 17 删**、1 个源文件 + 一个新测试文件（4 条用例全绿，无模型、1 秒以内），diff 只有 10 个 hunk、全部落在 `:10158-:10267`、A64 一行没碰。RED→GREEN 是真实链路：RED（未修的代码 + 想让它通过的测试）`2 failed, 2 passed in 0.40s`、`RED_EXIT=1`，两条失败都是 `assert 0 == 1`——**零条发现**，不是「符号找不到」（把一行写成 `CV ≥ 0.08`、另一行写成 `CV ≤ 0.08`，旧代码认为它们是同一张表）；GREEN `4 passed in 0.35s`、`GREEN_EXIT=0`。两条没红的用例（真实表干净、量级陈旧仍被抓）在修复前也通过，它们是防过度修复的护栏。相邻回归 11 passed in 0.2s（`tests/test_check_evidence_a103_direction.py` + `tests/test_check_evidence_release_thresholds.py`，`ADJ_EXIT=0`）；旧用例一行没改、一条没红。批准恰好 1 条（lane6），4 条 DEFER / 0 条 REJECT / 3 条 DROP。3 条 DROP 都是被**证伪**而不是「不重要」：lane1 把 abort 计数器改成 10000 后输出逐字节不变（`[15, 50, 21, 15]`，崩溃需要步中 abort，今天 8 个 abort 站点全在步间）；lane2 的 KV 镜像读写两半都是活路径（`KV_MIRROR_MB=0` 才让它看起来是死代码）；lane3 的打包 extent 来自 config、`chunk(tp_size)[tp_rank]` 精确互补，CPU 上 `tp_size` 恒为 1。4 条 DEFER 是「真缺陷、但本轮只允许一个变量」：lane4 显式 `num_kvcache_blocks` 无上界（10000000 块 → 34179.6875 GiB vs 可用 41.39 GiB，2.12 秒后 `RuntimeError`，本轮顺带把旧273437.5 GiB 的口径改正）；lane7 `tests/test_live_dashboard.py` 的 `... or True` 空转断言（该文件 0 个 `lower_is_better`，删掉后 22 passed，3 个变异全活）；lane8 `cycle_guard._reattach` 会重置 mtime（锁年龄 `[3600, 0, 0, 0]`）——它改的正是本轮握着的锁协议；lane5 自己建议 drop（四条结论里三条被证伪，最好洞排名 90,466、最差 7,096、detokenizer 会跳过），TL 仍判 DEFER，把残余的采样器掩码留在队列里。**时间路径这一轮是静态论证，没有跑运行期探针，如实记录**：改的两个文件都不在被计时的 tuple（`benchmarks/bench_gate.py`、`mini_vllm/engine/llm_engine.py`、`mini_vllm/engine/async_engine.py`、`mini_vllm/layers/`、`mini_vllm/models/`）里——`scripts/` 根本不在 tuple 中——所以 `timed_path_intersection` 是空数组；更强的静态证据是 `grep -rn check_evidence mini_vllm/` = 0 命中，`import check_evidence` 只出现在 `scripts/run_gate.py:228`（惰性）与 `scripts/prelease_publish.py:62`（发布流程），任何一步 prefill/decode 都不可能执行到本轮的代码。上一轮（§7.345）跑引擎探针是因为改的文件虽在 tuple 外、仍属于被发布流程 import 的 `scripts/`；本轮连那条 import 路径都不存在，探针只会得到「当然没有」，所以没有跑，`timed_path_proof.json` 把「为什么没跑」写清而不是把没跑的东西写成跑过。因此 `timed_path_untouched` 如实写 **true**、交集为空数组，与 §7.344（改 `mini_vllm/layers/linear.py`，那个文件**在**集合里，只能写 false 并公开交集）刻意不同：证据形态取决于改了什么，不能互相照抄。`scripts/check_evidence.py` 的 A243（`check_no_gate_parity`，`:23079`）只检查 `timed_path_untouched is True` 的行，本行因此**被它覆盖**，它要求的 `perf_index == 1.0` 与空交集都成立。坠落半径是**实测**的：`a103_fallout.py` 把真实 `docs/RELEASE_STANDARD.md` 与真实 `scripts/run_gate.py` 放进同一个假 repo，分别用修前/修后两份 `check_evidence` 扫——真实表两边都是 `0` 条发现 [5, 5, 0]（这就是「方向分支在真实树上不可达」的运行时证据，且报告不可能移动）；五行方向全反转时修前 `0` 条 / 修后 `5` 条；只反转 CV 时修前 `0` 条 / 修后 `1` 条。更强的一条是**结构性**的：真实表五行的方向与 `A103_KEYS` 声明的门禁方向逐行相等、五个数也与 `CASE_FLOORS`/argparse 默认值逐个相等（`gen_artifacts.py` 的 `read_checked_table()` 用 `_a103_doc_rows` 与 `_a103_code_values` 重新解析并断言），所以新分支在真实树上不可达。主工作区修后那一遍全量报告的实测是 `ce_patched_full.log`：`release-thresholds: 5 threshold(s) stated, 5 compared with the gate code, 0 drift`、`ERRORS: 0 (0 baselined, 0 new); WARNINGS: 484`、`RESULT: PASS`。整份报告的**修前/修后对照没有做成**，如实记在这里：把 base `8f72b79a` 检出成第二个 worktree（`/tmp/prefix121051`）各跑一遍之后两份报告不可比——那个 worktree 没有主工作区的**未跟踪** `.orchestrator/proposals/`、也没有本轮的周期分支 ref，于是 A55/A200/A56 在那里触发 1162 次（`WARNINGS: 2532` vs 主工作区 `484`），差异全部来自工作区形态而不是本轮改动。这条对照被**删掉**而不是留着当证据；能比的只有被改的那个函数（上面的 `a103_fallout.log`）。**A103 修完仍然只是 WARN**：方向反转现在**可见**（多五条 `A103-release-threshold-drift`），但 `RESULT: PASS`、exit 0，**不拦发布**；`WARN`→`ERROR` 是 `:10257` 的 1 行，属于队列里的下一项，本轮按批准的收敛范围明确不做——任何「反转现在会让 release 失败」的说法都是错的。同一类失明还有第二处：A64（`:6416-6421`）的两条正则把 `≥/≤` 硬编码在模式里，方向一反转 `compared` 从 5 变 0、静默跳过；它是独立变量，登记进队列，本轮不碰。worker 自报、本轮只抽查未重跑的数字：lane1 的计数器 10000 实验、lane2 的 7 次 plan / 168 次镜像写 / 140 次镜像读、lane3 的 tp=1/tp=2 字节级验证、lane4 的 2.12 秒 `RuntimeError` 与34179.6875 GiB、lane5 的洞质量与排名、lane7 的 3/3 变异、lane8 的 `[3600, 0, 0, 0]` 锁年龄。它们只用于「是否值得开工」的判断；lane6 的 RED、坠落半径与真实报告是 TL 亲验的。`benchmarks/bench_gate.py`（sha256 仍是 662ccd3e…）、`benchmarks/golden/`、`scripts/run_gate.py`、`docs/RELEASE_STANDARD.md` 本轮零改动；不起门禁的许可来自「本轮没有构建任何性能变量 + 改的是检查器、不在任何一步 forward 里」，不是「这段代码不可能变快」。perf_index 1.0 是占位、不是实测；本轮没有测量任何时间（捕获一个字符类、比较一个字符串的成本一条都没测），台账与本行都不含加速/变慢主张；`b8_tok_s 78.76` 是复述 v011 的基准值。`gates/121051/` 在全量套件跑完之后才落树（`tests/test_check_evidence*.py` 的真实归档用例会扫 `benchmarks/results/gates/`，半成品目录会被扫到并让整套变红）。",
+ "kind": "no_gate",
+ "config": null,
+ "provenance": null,
+ "rounds": 0,
+ "model": {
+  "path": null,
+  "sha256": null
+ },
+ "gate_artifact": "benchmarks/results/gates/121051/no_gate.json",
+ "perf_index": 1.0,
+ "candidate": null,
+ "baseline": null,
+ "metrics": null,
+ "accuracy": {
+  "passed": null,
+  "exact": null,
+  "total": null,
+  "token_agreement": null,
+  "mode": null,
+  "git_commit": null,
+  "model_sha256": null,
+  "golden_sha256": null,
+  "invalid_token_ids": null
+ },
+ "failure_reasons": [],
+ "gates": {
+  "G0_scope": true,
+  "G1_tests": true,
+  "G2_accuracy": false,
+  "G3_performance": false,
+  "G4_reproducibility": null,
+  "G5_review": false,
+  "G6_merge": false
+ },
+ "main_touched": false,
+ "gate_duration_s": null
+}

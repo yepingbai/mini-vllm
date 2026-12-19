@@ -1,0 +1,49 @@
+{
+  "schema_version": 1,
+  "run_id": "121012",
+  "created_at": "2026-12-03T12:14:17+0800",
+  "branch": "bench-dev-improved-121012-agent1",
+  "proposal_id": "verification",
+  "agent": "agent1",
+  "tl_approval": "",
+  "tl_signoff": "",
+  "decision": "rejected",
+  "reason": "Desk audit, no gate spent, two measured closures. (1) Thread affinity (the last unmeasured environment dimension; CLOSED_DOORS only ever closed thread COUNT) is a regression: same b8-shaped GEMM step, alternating subprocess rounds, default mask 20.64/20.80/22.28 ms vs one-thread-per-physical-core 27.89/28.19/28.24 (0.73x) vs four physical cores 47.68/48.13/47.70 (0.44x) -- pinning loses because the box is shared. (2) The decision packet's A/B/C false-accept rates are analytic around 1.0; the 9 four-round A/A draws are centred at 1.0112, so the measured zero-effect pass rate is A 11% / B 42% / C 35% (vs 2.9/5.0/5.0), and the measured no-op 111224 (1.0316, zero code delta) clears B with p=0.99 and C with p=0.97 -- shipped refused it only on decode_b1 baseline CV, which no option touches. The 5%-42% bracket narrows only with more A/A draws, not with a bar move.",
+  "notes": "Artifacts: benchmarks/results/gates/121012/{affinity_probe.py,probe_{default,compact,filled}_{1,2,3}.json,option_replay.py,option_replay.json}, docs/ANALYSIS_OPTION_REPLAY.md. Affinity probe deliberately measures only GEMM (4 body GEMMs + 622 MB head, M=8, shipped _linear) at 21 ms/step to isolate placement; it is not the 100 ms b8 step. Pool stats used: P_all n=11 mean 1.0081 sd 1.924%; P_clean n=8 1.0065/2.058%; P_r4 n=9 1.0112/1.583%; P_r4_clean n=6 1.0106/1.634%; P_r4 mean level is only marginally significant (t=2.1, two-sided p~0.06), which is exactly why the false-accept rate should be quoted as a bracket. No code built, run_gate not started, main untouched, branch kept.",
+  "kind": "no_gate",
+  "config": null,
+  "provenance": null,
+  "rounds": null,
+  "model": {
+    "path": null,
+    "sha256": null
+  },
+  "gate_artifact": "benchmarks/results/gates/121012/no_gate.json",
+  "perf_index": 1.0,
+  "candidate": null,
+  "baseline": null,
+  "metrics": null,
+  "accuracy": {
+    "passed": null,
+    "exact": null,
+    "total": null,
+    "token_agreement": null,
+    "mode": null,
+    "git_commit": null,
+    "model_sha256": null,
+    "golden_sha256": null,
+    "invalid_token_ids": null
+  },
+  "failure_reasons": [],
+  "gates": {
+    "G0_scope": false,
+    "G1_tests": null,
+    "G2_accuracy": false,
+    "G3_performance": false,
+    "G4_reproducibility": null,
+    "G5_review": false,
+    "G6_merge": false
+  },
+  "main_touched": false,
+  "gate_duration_s": null
+}

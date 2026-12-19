@@ -1,0 +1,42 @@
+{
+  "run_id": "155005",
+  "cycle": "155005",
+  "base_sha": "4aead8d",
+  "branch": "bench-dev-improved-155005-agent1",
+  "lane_count": 1,
+  "filed": [
+    "155005-snap"
+  ],
+  "filed_note": "One lane, a documented deviation from the eight-lane brief. The variable was chosen before the lane started and the lane's job was to make it safe: whether a present-but-unreadable version manifest may keep being skipped. Performance lanes were not filed -- they were re-closed against the corrected decode model in 152040 and every ceiling sits below the ~5% a draw must clear under the 77% CV refusal rate; the last two cycles landed the two highest-ranked bookkeeping holes, and this is the third-ranked one.",
+  "approved": {
+    "id": "155005-snap",
+    "kind": "release-surface",
+    "single_variable": "does load_versions() refuse to build when a shipped <vNNN>/manifest.json is present but unreadable, instead of skipping it",
+    "tl_approval": "approved as the cycle's single construction; 155005-snap mapped every caller and every test that pins the current behaviour before the patch was written.",
+    "why": "benchmarks/results/versions/vNNN/manifest.json is the ground truth for a shipped release, and load_versions() answered a corrupt one with `continue`. The effect is silent and total: the version disappears from dashboard/index.html, from the embedded seed in live.html, and from the release surface a human reads, while the build prints success. dashboard/index.html is how this project reports which versions exist -- a board that quietly lists 10 of 11 releases is worse than a board that refuses to build, because nothing downstream can notice the gap. Raising ValueError names the offending path and stops prelease_publish at its step 4.",
+    "landed": {
+      "commit": "f278e68",
+      "files": [
+        "benchmarks/make_dashboard.py",
+        "tests/test_dashboard.py"
+      ],
+      "predicate": "the glob decides existence (a missing manifest is simply not found, so a fresh clone and a temp fixture still yield no versions); a manifest that is found but raises JSONDecodeError/OSError, or parses to a non-object, raises ValueError naming the path.",
+      "scope_decision": "only the manifest half. versions/index.json keeps its old tolerance on purpose: tests/test_dashboard.py:243 pins the trade-off that the index is auxiliary (every version's record is its own manifest), so a junk index may only lose index-only rows and must not abort a build whose manifests are all readable. Fighting that pinned decision would have made this cycle argue with a design note instead of closing a hole. The one new test that asserts the tolerance still holds is there to keep the two halves from being conflated later.",
+      "call_sites": "make_dashboard.py:1040 inside main(); prelease_publish.py:707 runs it through run(check=True), so the refusal propagates and the publish aborts before its commit step.",
+      "tests_added": 2
+    },
+    "known_limits": [
+      "prelease_publish calls make_dashboard as step 4, after version_snapshot, gate_registry and make_trend have written: a raise there leaves those artifacts written but uncommitted, so the tree is half-published. No bad commit is created and the next run rewrites them, but moving the dashboard check ahead of the writers is its own variable.",
+      "benchmarks/make_live_dashboard.py:62 carries a duplicate swallow of the same index/manifest family; it does not call load_versions and is untouched, so the two implementations can still diverge."
+    ]
+  },
+  "rejected": {},
+  "carried": {
+    "registry-evidence-not-parsed": "scripts/gate_registry.py:124-131 lists comparison*.json without parsing, so a truncated gate artifact still counts as archived evidence in the registry's evidence column. Display-level, and check_evidence already reports the artifact it cannot read, so it ranks below the sites that decide outcomes.",
+    "record-ledger-blank-proposal": "scripts/record_ledger.py:321 defaults --proposal-id to \"\", which is how 46 rows carry blank provenance. A hard-fail would reject legitimate no-construction cycles (153003-prov), so the honest fix is an explicit sentinel, which changes what A13 compares rather than what the recorder writes.",
+    "agent-field-at-risk-siblings": "Still open from 153003-ver, now with a measured blocker: the full candidate sha is not in the ledger at all (150001's candidate/baseline are null), so 'store the full sha' first needs a decision about where the full sha comes from -- git rev-parse at freeze time or the comparison record. Not a one-predicate change.",
+    "inflight-recordless-dir": "A dead gate that never wrote a record is still skipped at prelease_publish.py:449 and left to check_evidence A15/A0; reopening it needs a refusal whose remedy is not record_ledger."
+  },
+  "not_filed": [],
+  "tl_signoff": "agent1 (TL)"
+}

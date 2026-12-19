@@ -1,0 +1,115 @@
+{
+ "id": "153501-l2",
+ "lane": "post-anchor-commit-audit",
+ "kind": "no_admissible",
+ "hypothesis": "A static, line-level audit of all 41 commits that touch mini_vllm/ between the last accepted candidate 324e09d6 and HEAD 17709968 finds decode-step additions large enough to reach the gate bar, and something removable bit-exact.",
+ "single_variable": null,
+ "files": [],
+ "expected_effect": {
+  "proposal": "none (no_admissible)",
+  "best_case_b1_ms": 0.0015,
+  "best_case_b8_ms": 0.0031,
+  "ceiling_if_non_bit_exact_scrub_removed_b8_ms": 0.133,
+  "bar_b1_ms": 4.595,
+  "bar_b8_ms": 8.990741,
+  "shortfall_factor_b8": "~2900x on removable bit-exact work; ~68x if the sampler NaN scrub were excised too"
+ },
+ "risk": "n/a (no change proposed). The nearest item, 0687a347's nan_to_num, is load-bearing: deleting it re-opens the defect it fixes (argmax propagates NaN, so one overflowed logit silently rewrites the token on the all-greedy gate path). A guard that skips it when every row is finite cannot be cheaper than the op itself (it needs the same isfinite pass).",
+ "test_plan": "No gate run proposed. Two cheap static checks: git log --oneline 324e09d6..17709968 -- mini_vllm/ (41 commits) with git show <sha> -- mini_vllm/ for each; git show 324e09d6:mini_vllm/layers/sampler.py vs HEAD to confirm the greedy branch changed only by the scrub plus max/isneginf(any). tests/ already holds the NaN-path tests from 0687a347/e671481d.",
+ "measurements": {
+  "method": "static census of every commit's diff (all 41), then read of the current file at the quoted lines and a walk of the decode call chain with element counts x measured per-element throughput",
+  "counts": {
+   "commits_total": 41,
+   "off_timed_path": 19,
+   "admission_only": 6,
+   "constructor_or_load_time": 3,
+   "tp_only": 1,
+   "non_greedy_branch": 3,
+   "decode_hot_but_free": 4,
+   "decode_hot_small_removable_bit_exact": 4,
+   "decode_hot_largest_not_removable": 1
+  },
+  "removable_bit_exact_totals": {
+   "b1_ms_per_step": 0.0015,
+   "b8_ms_per_step": 0.0031,
+   "components_b8_us": "mirror shadow copies 1.2, plan pending list 0.4, _requeue_unaccounted 0.7, fairness-guard short-circuit 0.13, _cache_view compare 0.06 (b1)"
+  },
+  "near_miss_not_bit_exact": {
+   "op": "mini_vllm/layers/sampler.py:204-206 torch.nan_to_num over [B,151936] fp32",
+   "b1_ms": 0.016,
+   "b8_ms": 0.13,
+   "note": "16.1 us for one 151936-element fp32 tensor (1.22 MB at ~75 GB/s) x 8 rows"
+  },
+  "the_8_that_execute_per_decode_step": [
+   {
+    "sha": "a0096a02",
+    "work": "one list comp over running seqs (0.667 us for 8 residents) + a guard that short-circuits on empty waiting (0.129 us)",
+    "bit_exact_removable": true,
+    "ms_b8": 0.0008
+   },
+   {
+    "sha": "3f57cb4f",
+    "work": "one int compare per layer on the b1 fast path",
+    "bit_exact_removable": true,
+    "ms_b1": 6e-05
+   },
+   {
+    "sha": "d8fc8211",
+    "work": "reserve-then-commit staging: 3 list copies + 1 dict copy over mirror rows",
+    "bit_exact_removable": true,
+    "ms_b8": 0.0012
+   },
+   {
+    "sha": "ee43e56d",
+    "work": "one pending append per sequence + a second pass that never rebuilds in steady decode",
+    "bit_exact_removable": true,
+    "ms_b8": 0.0004
+   },
+   {
+    "sha": "d1ef1e5f",
+    "work": "_can_rebuild_mirror_row only when filled[row] != start (never in steady decode)",
+    "bit_exact_removable": true,
+    "ms_b8": 0.0
+   },
+   {
+    "sha": "0687a347",
+    "work": "unconditional nan_to_num over the [B,151936] logits before the greedy short-circuit",
+    "bit_exact_removable": false,
+    "ms_b8": 0.13
+   },
+   {
+    "sha": "e671481d",
+    "work": "max(dim=-1)+isneginf(best)+any() replaces argmax(dim=-1) one-for-one",
+    "bit_exact_removable": false,
+    "ms_b8": 0.0
+   },
+   {
+    "sha": "66b95d9e",
+    "work": "scale= kwarg on the existing per-layer SDPA; head_dim**-0.5 equals torch's default so fp32 numerics unchanged",
+    "bit_exact_removable": false,
+    "ms_b8": 0.0
+   }
+  ],
+  "load_context": "loadavg 30.4-40 on 32 cores during the lane; the same sampler branch timed between 4.2 and 27.1 ms median across rounds while its min stayed 462-473 us"
+ },
+ "bound": "Removable AND bit-exact per decode step across all 41 commits: <= 0.0031 ms at b8 and <= 0.0015 ms at b1 (scheduler._requeue_unaccounted 0.7 us, mirror shadow copies 1.2 us, mirror pending list 0.4 us, fairness-guard 0.13 us, _cache_view compare 0.06 us on b1). Including the one large item that is not removable bit-exact (sampler nan_to_num, 0.130 ms b8 / 0.016 ms b1) the entire census is 0.133 ms at b8 and 0.018 ms at b1 - 1.5% and 0.4% of the 8.990741 / 4.595 ms bars. At b8 the audited code adds ~0.13 ms of tensor work against a 105.95 ms step, so the 8.99 ms is ~8.5% of the whole step and must be found in the 28-layer forward, not in engine bookkeeping.",
+ "verdict": "no_admissible",
+ "note": "Read-only: no checkout/branch/commit, git status --porcelain empty before and after, the sampler imported from /tmp with PYTHONDONTWRITEBYTECODE=1, no gate, no network, scratch only under /tmp/r153501/l2/. 'removable_bit_exact=true' is claimed only where deleting the code cannot change any token in any state; the sampler scrub is marked false because it is the behaviour, not overhead.",
+ "evidence": [
+  "git rev-list --count 324e09d6..17709968 -- mini_vllm/ => 41",
+  "git show <sha> -- mini_vllm/ for all 41 commits",
+  "git show 324e09d6:mini_vllm/layers/sampler.py vs HEAD (greedy branch differs only by :204-206 and :218-225)",
+  "mini_vllm/layers/sampler.py:204-206,218-228",
+  "mini_vllm/engine/model_runner.py:463-566,853-879",
+  "mini_vllm/engine/scheduler.py:106,115-122,162-174",
+  "mini_vllm/layers/attention.py:210-211",
+  "benchmarks/bench_gate.py:143-166,222-233",
+  "/tmp/r153501/l2/micro2.py",
+  "/tmp/r153501/l2/py_overheads.py",
+  "/tmp/r153501/l2/ab_sampler.py"
+ ],
+ "schema_version": 1,
+ "cycle": "153501",
+ "agent": "agent1",
+ "read_only": true
+}

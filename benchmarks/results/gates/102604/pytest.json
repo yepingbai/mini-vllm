@@ -1,0 +1,31 @@
+{
+ "schema_version": 1,
+ "cycle": "102604",
+ "passed": 4867,
+ "failed": 0,
+ "skipped": 0,
+ "xfailed": 1,
+ "errors": 0,
+ "raw": "4867 passed, 1 xfailed, 1 warning in 1186.86s (0:19:46)",
+ "command": "env -u MINI_VLLM_PREFILL_THREADS python -m pytest -q -p no:cacheprovider > /data/home/lucasbai/dsh_output/102604/prod/pytest_full.log 2>&1; echo FULL_SUITE_EXIT=$? >> 同一份日志",
+ "head": "000cb902",
+ "run_head": "000cb902",
+ "note": "实测：`4867 passed, 1 xfailed, 1 warning in 1186.86s (0:19:46)`，`FULL_SUITE_EXIT=0`（日志末行自己写出退出码）。这一遍跑在干净的已提交树 `000cb902837331ee9a8c310bb21f3aa592f0e916`（树 `958ecd2203283e15cab3179a471d52f5b198b2c9`，`git status --porcelain` 为空）上，且跑之前 `benchmarks/results/gates/102604/` 尚不存在。`4867 = 4858 + 9` 正好是本轮在 `tests/test_check_evidence_ledger_timestamp.py` 新增的九条用例（5 条正例参数化 + 3 条反例参数化 + 1 条两语法等价性），其余节点数与 094529 逐位相同；`xfailed` 仍是那 1 条。日志：`/data/home/lucasbai/dsh_output/102604/prod/pytest_full.log`。",
+ "exit_code": 0,
+ "exit_code_source": "日志末行 `FULL_SUITE_EXIT=0`。",
+ "flake": {
+  "runs_this_cycle": 2,
+  "result": "two full runs this cycle: the first on `fed421c2` (4867 passed) exposed that the new equivalence test compared the native grammar against itself; the test was fixed in `000cb902` and the whole suite was re-run on it (this record). No test node failed and then passed with the tree unchanged in either run."
+ },
+ "doc_reading_tests": null,
+ "doc_reading_tests_note": "沿用前几轮留 null：没有 arm 读它、`scripts/` 里也没有写它的地方。本轮改的是 A306 谓词与它的测试，套件里没有读 runbook 的测试节点。",
+ "created_at": "2026-12-13T10:57:45+0800",
+ "published": {
+  "final_head": "be7819c3e7913a6f31e0ba070dea8b0f81f9a2d9",
+  "final_tree": "61743428717e6d2adbaaa7b791cb569f74fe2b18",
+  "refs_containing": [
+   "refs/heads/bench-dev-improved-102604-agent1"
+  ],
+  "contract": "run-tree-sha/1"
+ }
+}

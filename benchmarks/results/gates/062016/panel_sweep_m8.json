@@ -1,0 +1,127 @@
+{
+ "gate_up": {
+  "shape": [
+   6144,
+   1024
+  ],
+  "plain": 1.304,
+  "panel2": {
+   "ms": 0.522,
+   "equal": true
+  },
+  "panel4": {
+   "ms": 0.543,
+   "equal": true
+  },
+  "panel8": {
+   "ms": 0.507,
+   "equal": true
+  },
+  "panel16": {
+   "ms": 0.475,
+   "equal": true
+  },
+  "best": "panel16",
+  "gbps": 423.8
+ },
+ "qkv": {
+  "shape": [
+   4096,
+   1024
+  ],
+  "plain": 0.638,
+  "panel2": {
+   "ms": 0.357,
+   "equal": true
+  },
+  "panel4": {
+   "ms": 0.355,
+   "equal": true
+  },
+  "panel8": {
+   "ms": 0.34,
+   "equal": true
+  },
+  "panel16": {
+   "ms": 0.324,
+   "equal": true
+  },
+  "best": "panel16",
+  "gbps": 414.3
+ },
+ "down": {
+  "shape": [
+   1024,
+   3072
+  ],
+  "plain": 0.375,
+  "panel2": {
+   "ms": 0.27,
+   "equal": true
+  },
+  "panel4": {
+   "ms": 0.245,
+   "equal": true
+  },
+  "panel8": {
+   "ms": 0.23,
+   "equal": true
+  },
+  "panel16": {
+   "ms": 0.229,
+   "equal": true
+  },
+  "best": "panel16",
+  "gbps": 439.6
+ },
+ "o_proj": {
+  "shape": [
+   1024,
+   2048
+  ],
+  "plain": 0.257,
+  "panel2": {
+   "ms": 0.191,
+   "equal": true
+  },
+  "panel4": {
+   "ms": 0.178,
+   "equal": true
+  },
+  "panel8": {
+   "ms": 0.167,
+   "equal": true
+  },
+  "panel16": {
+   "ms": 0.166,
+   "equal": true
+  },
+  "best": "panel16",
+  "gbps": 404.3
+ },
+ "head": {
+  "shape": [
+   151936,
+   1024
+  ],
+  "plain": 47.572,
+  "panel2": {
+   "ms": 16.59,
+   "equal": true
+  },
+  "panel4": {
+   "ms": 16.728,
+   "equal": true
+  },
+  "panel8": {
+   "ms": 28.148,
+   "equal": true
+  },
+  "panel16": {
+   "ms": 26.556,
+   "equal": true
+  },
+  "best": "panel2",
+  "gbps": 300.1
+ }
+}

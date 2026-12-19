@@ -1,0 +1,48 @@
+{
+ "cycle": "152006",
+ "kind": "no_gate",
+ "decision": "rejected",
+ "branch": "bench-dev-improved-152006-agent1",
+ "base_sha": "987b388",
+ "main_touched": false,
+ "passed": false,
+ "perf_index": 1.0,
+ "failure_reasons": [],
+ "b8_tok_s": 78.76,
+ "b8_basis": "not re-measured. 78.76 is v011's decode_b8 candidate (row 033005); this cycle changed no engine file, no gate code and no golden case.",
+ "approved_proposal": "a row's stored samples must contain the draws its design describes",
+ "one_variable": "whether each row's stored sample matrix holds the draws its own design describes -- the case keys in metrics must be exactly config.cases, and every primary_tok_s_values vector must have reps x rounds x 2 entries (two passes per round); 60 rows, 420 identities compared, 0 drift; 10 tests covering a clean matrix, an undeclared case, a declared case never measured, a short vector, an extra pass, rounds deciding the expected count, reps multiplying it, rows recording only one side of the design and a legacy row without a design, no measurement",
+ "reason": "whether each row's stored sample matrix holds the draws its own design describes -- the case keys in metrics must be exactly config.cases, and every primary_tok_s_values vector must have reps x rounds x 2 entries (two passes per round); 60 rows, 420 identities compared, 0 drift; 10 tests covering a clean matrix, an undeclared case, a declared case never measured, a short vector, an extra pass, rounds deciding the expected count, reps multiplying it, rows recording only one side of the design and a legacy row without a design, no measurement. Nothing measured: no engine, gate, threshold or golden case changed; run_gate never started.",
+ "proposals": {
+  "filed": [
+   "152006-sample-matrix"
+  ],
+  "approved": "152006-sample-matrix",
+  "approved_round": "release-safety",
+  "not_filed": [
+   "Performance lanes (attn, linear, mem, sched, tok, docs, meth): not filed -- closed against the corrected decode model in 152040, every ceiling below the ~5% a draw must clear under the 77% CV refusal rate."
+  ],
+  "record": "benchmarks/results/gates/152006/proposals_decision.json"
+ },
+ "changed_files": [
+  "scripts/check_evidence.py",
+  "tests/test_check_evidence_sample_matrix.py",
+  "benchmarks/results/gates/152006/proposals_decision.json",
+  "benchmarks/results/gates/152006/pytest.json",
+  "benchmarks/results/gates/152006/no_gate.json",
+  ".orchestrator/proposals/152006/",
+  "benchmarks/ledger/152006.json"
+ ],
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/152006/pytest.json",
+  "baseline": 1823,
+  "passed": 1833,
+  "failed": 0,
+  "delta": 10,
+  "raw": "1833 passed, 1 warning",
+  "note": "full suite on branch bench-dev-improved-152006-agent1 with the sample-matrix arm in place (1833 = 1823 baseline + 10 new tests)."
+ },
+ "timed_path_untouched": true,
+ "timed_path_proof": "The construction touched only scripts/check_evidence.py and one new test file; git status --porcelain otherwise shows only this cycle's gate artifacts, the ledger row and the gitignored proposal dir.",
+ "note": "release-safety lane: all 420 sample-matrix identities match the design their rows record, 0 drift across 60 rows."
+}

@@ -1,0 +1,27 @@
+{
+ "approved": {
+  "cycle": "032002",
+  "id": "agent-is-free-text",
+  "note": "TL approved the single release-engineering variable; the other seven lanes were refuted and filed above"
+ },
+ "artifact": "benchmarks/results/gates/032002/proposals_decision.json",
+ "base_sha": "4303f786",
+ "branch": "bench-dev-improved-032002-agent1",
+ "cycle": "032002",
+ "decision": "rejected",
+ "filed": [
+  "agent-is-free-text",
+  "agent-is-free-text-w2",
+  "agent-is-free-text-w3",
+  "agent-is-free-text-w4",
+  "agent-is-free-text-w5",
+  "agent-is-free-text-w6",
+  "agent-is-free-text-w7",
+  "agent-is-free-text-w8"
+ ],
+ "kind": "no_gate",
+ "lane_count": 8,
+ "perf_index": 1.0,
+ "record": ".orchestrator/proposals/032002/proposals.json",
+ "run_id": "032002"
+}

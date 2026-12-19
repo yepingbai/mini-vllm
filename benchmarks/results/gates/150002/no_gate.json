@@ -1,0 +1,48 @@
+{
+ "cycle": "150002",
+ "kind": "no_gate",
+ "decision": "rejected",
+ "branch": "bench-dev-improved-150002-agent1",
+ "base_sha": "f5c3ac0",
+ "main_touched": false,
+ "passed": false,
+ "perf_index": 1.0,
+ "failure_reasons": [],
+ "b8_tok_s": 78.76,
+ "b8_basis": "not re-measured. 78.76 is v011's decode_b8 candidate (row 033005); this cycle changed no engine file, no gate code and no golden case.",
+ "approved_proposal": "an accuracy block's own digests must name the row's candidate",
+ "one_variable": "whether an accuracy block's own code and model digests -- accuracy.git_commit, which no arm read at all, and accuracy.model_sha256, which A68 compares only against the golden's ground truth -- name the row's own candidate.sha and model.sha256; 75 rows carry such a digest, 114 identities compared, 0 disagreements; 8 tests covering a clean row, an accuracy run of another commit, other weights, both wrong, a row without an accuracy block, a legacy block without digests, a digest with no counterpart and case/whitespace normalisation, no measurement",
+ "reason": "whether an accuracy block's own code and model digests -- accuracy.git_commit, which no arm read at all, and accuracy.model_sha256, which A68 compares only against the golden's ground truth -- name the row's own candidate.sha and model.sha256; 75 rows carry such a digest, 114 identities compared, 0 disagreements; 8 tests covering a clean row, an accuracy run of another commit, other weights, both wrong, a row without an accuracy block, a legacy block without digests, a digest with no counterpart and case/whitespace normalisation, no measurement. Nothing measured: no engine, gate, threshold or golden case changed; run_gate never started.",
+ "proposals": {
+  "filed": [
+   "150002-accuracy-provenance"
+  ],
+  "approved": "150002-accuracy-provenance",
+  "approved_round": "release-safety",
+  "not_filed": [
+   "Performance lanes (attn, linear, mem, sched, tok, docs, meth): not filed -- closed against the corrected decode model in 152040, every ceiling below the ~5% a draw must clear under the 77% CV refusal rate."
+  ],
+  "record": "benchmarks/results/gates/150002/proposals_decision.json"
+ },
+ "changed_files": [
+  "scripts/check_evidence.py",
+  "tests/test_check_evidence_accuracy_provenance.py",
+  "benchmarks/results/gates/150002/proposals_decision.json",
+  "benchmarks/results/gates/150002/pytest.json",
+  "benchmarks/results/gates/150002/no_gate.json",
+  ".orchestrator/proposals/150002/",
+  "benchmarks/ledger/150002.json"
+ ],
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/150002/pytest.json",
+  "baseline": 1806,
+  "passed": 1814,
+  "failed": 0,
+  "delta": 8,
+  "raw": "1814 passed, 1 warning",
+  "note": "full suite on branch bench-dev-improved-150002-agent1 with the accuracy-provenance arm in place (1814 = 1806 baseline + 8 new tests)."
+ },
+ "timed_path_untouched": true,
+ "timed_path_proof": "The construction touched only scripts/check_evidence.py and one new test file; git status --porcelain otherwise shows only this cycle's gate artifacts, the ledger row and the gitignored proposal dir.",
+ "note": "release-safety lane: every archived accuracy block names the commit and the model weights its row credits, 114/114 identities agreeing across 75 rows."
+}

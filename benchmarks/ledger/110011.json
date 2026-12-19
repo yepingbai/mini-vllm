@@ -1,0 +1,51 @@
+{
+ "accuracy": {
+  "exact": null,
+  "git_commit": null,
+  "golden_sha256": null,
+  "invalid_token_ids": null,
+  "mode": null,
+  "model_sha256": null,
+  "passed": null,
+  "token_agreement": null,
+  "total": null
+ },
+ "agent": "agent1",
+ "baseline": null,
+ "branch": "bench-dev-improved-110011-agent1",
+ "candidate": null,
+ "config": null,
+ "created_at": "2026-12-07T11:00:11+0800",
+ "decision": "timeout",
+ "failure_reasons": [
+  "construction_timeout"
+ ],
+ "gate_artifact": "benchmarks/results/gates/110011/no_gate.json",
+ "gate_duration_s": null,
+ "gates": {
+  "G0_scope": true,
+  "G1_tests": true,
+  "G2_accuracy": false,
+  "G3_performance": false,
+  "G4_reproducibility": null,
+  "G5_review": false,
+  "G6_merge": false
+ },
+ "kind": "no_gate",
+ "main_touched": false,
+ "metrics": null,
+ "model": {
+  "path": null,
+  "sha256": null
+ },
+ "notes": "timebox hit with no confirmed variable: eight read-only lanes were run and all eight came back clean, so nothing was edited this round. Checked and clean: (1) every `path:line` pin in docs/ that points into scripts/ was re-resolved and cross-checked against the identifiers the sentence names; the eight hits are all correct -- `run_gate.py:446` is the median test, `:451-455` is `case_ratio`, `:373-385` is the per-cell CV loop, `:434-448` covers the consistency branch. (2) every cross-doc `§` reference resolves to a heading that exists. (3) all 195 backticked code identifiers in docs still exist in the tree. (4) every `python scripts/... --flag` line in the four governing docs names a flag its script has, `--burn-in` default 1 and `--no-consistency` at :128 confirmed. (5) the gate floors in the docs match `run_gate.py:42` (0.98/0.98/0.95) and `min_perf_index` 1.03. (6) the A52 §6.1 census is still 18 rows and the warning count is still 391. (7) `CYCLE_RUNBOOK`'s `SIGNED:<proposal_id>` is the recorded convention, not a contradiction with TEAM_PROTOCOL P2. (8) last cycle's own §5 paragraph was re-read against `scripts/run_gate.py:569` and holds. No file changed, so the pytest artifact carries this round's base run on the identical tree.",
+ "perf_index": 1.0,
+ "proposal_id": null,
+ "provenance": null,
+ "reason": "construction timeout: the box closed before a variable survived re-measurement. Eight lanes were driven and every one was refuted with a concrete check, which is why the round ends with no commit rather than a bad one -- the doc pins, the cross-doc section references, the identifier census, the CLI flag census, the gate floors, the A52 census, the SIGNED verdict token and last cycle's mkdir paragraph all still describe the current tree. No proposal was approved, no file edited, no commit made; the guard branch bench-dev-improved-110011-agent1 is left in place, the lock is released, and no engine file, script, test, threshold, golden case or 评测口径 was touched. perf_index stays 1.0 because nothing was measured",
+ "rounds": null,
+ "run_id": "110011",
+ "schema_version": 1,
+ "tl_approval": "NO_LANE_SURVIVED",
+ "tl_signoff": ""
+}

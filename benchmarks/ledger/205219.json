@@ -1,0 +1,55 @@
+{
+  "schema_version": 1,
+  "run_id": "205219",
+  "created_at": "2026-12-12T21:31:47+0800",
+  "branch": "bench-dev-improved-205219-agent1",
+  "proposal_id": "205219-lane1-recorded-lease-authority",
+  "agent": "agent1",
+  "tl_approval": "APPROVED:205219-lane1-recorded-lease-authority",
+  "tl_signoff": "APPROVED:205219-lane1-recorded-lease-authority",
+  "decision": "rejected",
+  "reason": "publish-safety record（无性能变量，perf_index 占位 1.0）：锁的租约只被宣告、从未落盘。`acquire()` 判一个已持有锁是否过期时用的是**来者**的 `--ttl-min`（`scripts/cycle_guard.py:208`，改前是 `age <= ttl_min * 60`），而持有人自己声明的值只出现在 start 收据（`:426 \"lock_ttl_min\": ttl_min`），`ensure_branch` 写下的 owner 记录（`:409-418`）改前正好七个字段、没有 ttl；本轮持有的这把锁就是活证据（B1 前 `.orchestrator/cycle.lock/owner.json` 七字段、无 `lock_ttl_min`）。两条真实的谎：`start --ttl-min 90` 宣传 90 分钟而默认 30 的同伴一过 age>1800 s 就抢锁；`start --ttl-min 5` 宣传 5 分钟却被拒到第 30 分钟。`docs/CYCLE_RUNBOOK.md:59-60` 逐字承诺「收据里回显的 lock_ttl_min 就是它」，`tests/test_cycle_guard_ttl_receipt.py` 的模块 docstring 甚至写着「owner.json 没有 ttl 字段」，所以一个说谎的收据没有第二个来源可对账。改法：`_lease_ttl_min(owner, ttl_min)`（`:188-200`）优先用记录里 ≥1 的整数租约、否则回落到来者值；`acquire()` 的判据改用它（`:208`）；`ensure_branch` 的 owner 记录加一行 `lock_ttl_min`（`:417`）。mtime 时钟、rename-first 抢占、release 所有权证明、退出码、收据取值来源一字节不动。RED 实测 `3 failed, 1 passed`（长租约 1860 s 被抢、短租约 360 s 仍被拒、记录缺键；唯一通过的是对照）；GREEN 新文件 `4 passed`、8 个 guard 套件 + gate_tooling `51 passed`（既有 47 条零断言改动，只改了 ttl_receipt 的三行 docstring）；全量 `4778 passed, 1 xfailed`、`FULL_SUITE_EXIT=0`、单遍绿。本轮无性能变量：authored 3 个路径与 timed tuple 交集为空，`benchmarks/bench_gate.py` sha256 仍与冻结值相同，故不起门禁。口径更正：本轮第一次 `record_ledger` 把 reason 写成 63 字的一句话、notes 为空，第二次又因 heredoc 语法错误写成了空 reason——两次都是**未发布未提交**的行，当场删掉后用这份完整叙述重写；账本行的不可变约束保护的是已发布的行，不是还没离开工作树的草稿。",
+  "notes": "8 份提案全部在裁决前落盘（最晚 21:10:22 < 21:10:47），裁决单次写入；7 份 deferred 进入下一轮队列，队列第 1 位是 lane8 的 A20 contract 存在性维度。连续两轮没有构建性能变量，本轮队列第 2 位（head-major kv_mirror）的账面收益只有 perf_index≈1.014，低于 1.03。",
+  "kind": "no_gate",
+  "config": {
+    "device": "cpu",
+    "dtype": "float32",
+    "threads": 8,
+    "model": "/data/home/lucasbai/models/Qwen3-0.6B",
+    "note": "本轮没有跑任何计时用例，这里只记仓库与 runbook 一贯的口径。"
+  },
+  "provenance": null,
+  "rounds": 0,
+  "model": {
+    "path": "/data/home/lucasbai/models/Qwen3-0.6B",
+    "sha256": null
+  },
+  "gate_artifact": "benchmarks/results/gates/205219/no_gate.json",
+  "perf_index": 1.0,
+  "candidate": null,
+  "baseline": null,
+  "metrics": null,
+  "accuracy": {
+    "passed": null,
+    "exact": null,
+    "total": null,
+    "token_agreement": null,
+    "mode": null,
+    "git_commit": null,
+    "model_sha256": null,
+    "golden_sha256": null,
+    "invalid_token_ids": null
+  },
+  "failure_reasons": [],
+  "gates": {
+    "G0_scope": true,
+    "G1_tests": true,
+    "G2_accuracy": false,
+    "G3_performance": false,
+    "G4_reproducibility": null,
+    "G5_review": false,
+    "G6_merge": false
+  },
+  "main_touched": false,
+  "gate_duration_s": null
+}

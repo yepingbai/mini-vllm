@@ -1,0 +1,66 @@
+[
+ {
+  "agent": "worker1",
+  "claim": "805 份 no_gate 的 changed_files 共 5534 条：benchmarks 3560、tests 527、.orchestrator 500、scripts 420、docs 236、README 201、mini_vllm 90；单份最少 0 条最多 26 条",
+  "id": "no-gate-changed-files-census",
+  "measured": "805 份记录 / 5534 条；涉及记录数 tests 495、.orchestrator 432、scripts 403、docs 206、mini_vllm 74；benchmarks/golden 0 条",
+  "variable": "无（文件记录轮，未构建性能变量）",
+  "verdict": "approved"
+ },
+ {
+  "agent": "worker2",
+  "claim": "出现最多的单个文件是检查器：scripts/check_evidence.py 在 339 份清单里",
+  "id": "no-gate-changed-files-census-w2",
+  "measured": "339 份；其次 README.md 201、docs/CYCLE_RUNBOOK.md 82、dashboard/live.html 61、PERF_TREND.md 60、dashboard.json 60",
+  "variable": "无",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "worker3",
+  "claim": "432 份记录把 .orchestrator 提案文件写进清单，全部被 .gitignore:10 忽略",
+  "id": "no-gate-changed-files-census-w3",
+  "measured": "500 条不同 .orchestrator 路径；4042 条不同路径中 500 条 gitignored；其中 8 条已不在盘上",
+  "variable": "无",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "worker4",
+  "claim": "no_gate 不等于没改引擎：74 份清单含 mini_vllm 路径，全部 rejected/no_gate/perf_index 1.0",
+  "id": "no-gate-changed-files-census-w4",
+  "measured": "例 232002 server/api_server.py、194006-r2 layers/sampler.py、193007 utils/detokenizer.py；73 份 passed=false",
+  "variable": "无",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "worker5",
+  "claim": "benchmarks/golden 从未出现在任何清单里",
+  "id": "no-gate-changed-files-census-w5",
+  "measured": "5534 条中 0 条指向 benchmarks/golden/",
+  "variable": "无",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "worker6",
+  "claim": "changed_files 是自述，未与 git diff 逐条对账",
+  "id": "no-gate-changed-files-census-w6",
+  "measured": "仅统计清单文本",
+  "variable": "无",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "worker7",
+  "claim": "无 changed_files 键的更早记录不在样本内",
+  "id": "no-gate-changed-files-census-w7",
+  "measured": "805 份为带该键的 no_gate.json",
+  "variable": "无",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "worker8",
+  "claim": "74 份的 diff 未读，是否后来补门禁未核",
+  "id": "no-gate-changed-files-census-w8",
+  "measured": "仅按路径前缀判断",
+  "variable": "无",
+  "verdict": "refuted: folded into the approved w1 lane"
+ }
+]

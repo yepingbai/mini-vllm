@@ -1,0 +1,50 @@
+{
+  "run_id": "193640",
+  "round": "one run directory could hold two verdict files",
+  "proposals": [
+    {
+      "id": "one-verdict-file",
+      "kind": "construction",
+      "title": "a run has one verdict file",
+      "claim": "no_gate.json and gate.json answer one question and every reader globs both lists; nothing forbade a directory from holding both, which would give one round two verdicts. Measured: 1367 run directories, 1325 hold one and 42 hold neither, none holds both.",
+      "scope": [
+        "scripts/check_release_state.py",
+        "tests/test_check_release_state_both_verdicts.py"
+      ],
+      "owner": "agent1",
+      "status": "approved"
+    },
+    {
+      "id": "require-one-file",
+      "kind": "construction",
+      "title": "require every run directory to hold one verdict file",
+      "claim": "A run always leaves a verdict.",
+      "status": "rejected",
+      "reason": "measured 42 published directories hold neither because their artifacts were never kept; demanding one reds closed rounds for a file their writer did not save."
+    },
+    {
+      "id": "approved-not-rejected",
+      "kind": "construction",
+      "title": "forbid an id from appearing as both approved and rejected",
+      "claim": "A proposal cannot be both.",
+      "status": "rejected",
+      "reason": "measured 3 decisions (004012, 013036, 023039) list the approved id in the rejected list with the reason 'approved -- see approved.why': a slot that cross-references the approval, not a contradiction, so the rule would red a well-formed spelling."
+    },
+    {
+      "id": "kind-vocabulary",
+      "kind": "construction",
+      "title": "require the artifact's kind to be no_gate or gate",
+      "claim": "Two spellings is the whole vocabulary.",
+      "status": "rejected",
+      "reason": "the artifact's kind field is the file stem while the row's kind is gate_comparison/no_gate; the two vocabularies already disagree by design and neither is a lie."
+    },
+    {
+      "id": "perf-gate",
+      "kind": "perf",
+      "title": "re-open the perf route",
+      "claim": "An untried lever could clear 1.03.",
+      "status": "rejected",
+      "reason": "documented exhausted: best unmerged 1.02917 against a 1.03 bar and 1.0423 four-round MDE; b8-only lever needs r_b8 >= 1.0927."
+    }
+  ]
+}

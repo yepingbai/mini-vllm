@@ -1,0 +1,49 @@
+{
+  "schema_version": 1,
+  "run_id": "034003",
+  "created_at": "2026-12-05T03:40:52+0800",
+  "branch": "bench-dev-improved-034003-agent1",
+  "proposal_id": "034003-raw-sample-shape",
+  "agent": "agent1",
+  "tl_approval": "APPROVED:034003-raw-sample-shape",
+  "tl_signoff": "agent1 (TL)",
+  "decision": "rejected",
+  "reason": "one variable: a raw sample's own measurement shape is now checked. A146 requires every stored sample of a frozen case to state exactly the twelve fields, to leave null exactly the four a prefill_512 sample cannot measure (decode_tok_s, itl_p50_ms, itl_p99_ms, tpot_p50_ms), and to hold a finite number everywhere else. No threshold, no golden byte and no measurement path changed.",
+  "notes": "A146 continues the set-coverage lane: after the case set (A145) the sample's own field set is the next store that asserts a universe no arm re-read. 3120 samples over 130 raw sides, two shapes, 0 drifted.",
+  "kind": "no_gate",
+  "config": null,
+  "provenance": null,
+  "rounds": null,
+  "model": {
+    "path": null,
+    "sha256": null
+  },
+  "gate_artifact": "benchmarks/results/gates/034003/no_gate.json",
+  "perf_index": 1.0,
+  "candidate": null,
+  "baseline": null,
+  "metrics": null,
+  "accuracy": {
+    "passed": null,
+    "exact": null,
+    "total": null,
+    "token_agreement": null,
+    "mode": null,
+    "git_commit": null,
+    "model_sha256": null,
+    "golden_sha256": null,
+    "invalid_token_ids": null
+  },
+  "failure_reasons": [],
+  "gates": {
+    "G0_scope": true,
+    "G1_tests": true,
+    "G2_accuracy": false,
+    "G3_performance": false,
+    "G4_reproducibility": null,
+    "G5_review": false,
+    "G6_merge": false
+  },
+  "main_touched": false,
+  "gate_duration_s": null
+}

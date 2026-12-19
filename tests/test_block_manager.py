@@ -154,3 +154,110 @@ def test_compute_hash_is_stable_and_prefix_sensitive():
     assert a == b
     assert BlockManager.compute_hash([1, 2, 3, 5]) != a
     assert BlockManager.compute_hash([1, 2, 3, 4], prefix=a) != a
+
+
+def test_deallocate_shared_block_decrements_without_freeing():
+    """A block shared via prefix caching must survive one deallocate.
+
+    ``deallocate`` walks the whole table on every finish, so a shared block whose
+    ref_count is still positive must be dropped from the table but kept off the
+    free list; otherwise the other request keeps reading recycled memory.
+    """
+    manager = BlockManager(num_blocks=8, block_size=4, enable_prefix_caching=True)
+    first = make_seq([1, 2, 3, 4, 5, 6, 7, 8])
+    manager.allocate(first, 0)
+    first.num_scheduled_tokens = 8
+    manager.hash_blocks(first)
+
+    second = make_seq([1, 2, 3, 4, 5, 6, 7, 9])
+    assert manager.can_allocate(second) == 1
+    manager.allocate(second, 1)
+
+    shared = first.block_table[0]
+    assert second.block_table[0] == shared
+    assert manager.blocks[shared].ref_count == 2
+    assert manager.num_free_blocks == 5
+
+    manager.deallocate(first)
+    assert manager.num_free_blocks == 6
+    assert manager.blocks[shared].ref_count == 1
+    assert shared not in manager.free_block_ids
+    assert first.block_table == []
+
+    manager.deallocate(second)
+    assert manager.num_free_blocks == 8
+    assert manager.blocks[shared].ref_count == 0
+    assert shared in manager.free_block_ids
+
+
+def test_can_allocate_refuses_when_a_shared_prefix_still_does_not_fit():
+    """A full pool must refuse even when the request shares a cached prefix.
+
+    ``can_allocate`` is the only place the scheduler learns the pool is
+    exhausted.  With prefix caching on it counts a matching prefix as free only
+    while that block is still in use, so the check has to compare the free pool
+    against the *remaining* new blocks instead of ``seq.num_blocks``.  The
+    refusal must also leave the table untouched: it answers a capacity question,
+    it does not half-allocate.
+    """
+    manager = BlockManager(num_blocks=4, block_size=2, enable_prefix_caching=True)
+
+    first = make_seq([1, 2, 3, 4], block_size=2)
+    assert manager.can_allocate(first) == 0
+    manager.allocate(first, 0)
+    first.num_scheduled_tokens = first.num_tokens
+    manager.hash_blocks(first)  # registers the [1, 2] prefix
+    shared = first.block_table[0]
+
+    filler = make_seq([5, 6, 7, 8], block_size=2)
+    assert manager.can_allocate(filler) == 0
+    manager.allocate(filler, 0)
+    assert manager.num_free_blocks == 0
+
+    # Shares [1, 2] but still needs one fresh block, and there is none left.
+    third = make_seq([1, 2, 9, 10], block_size=2)
+    assert manager.can_allocate(third) == -1
+    assert third.block_table == []
+    assert manager.num_free_blocks == 0
+
+    # The refusal was about capacity, not about the prefix: once the owner
+    # finishes, the same sequence is admitted and the block is reused.
+    manager.deallocate(first)
+    assert manager.can_allocate(third) == 1
+    manager.allocate(third, 1)
+    assert third.block_table[0] == shared
+    assert manager.blocks[shared].ref_count == 1
+    assert manager.num_free_blocks == 0
+
+
+@pytest.mark.parametrize("enable_prefix_caching", [False, True])
+def test_block_size_one_allocates_one_block_per_decode_token(enable_prefix_caching):
+    """Every decode token must get its own block when ``block_size == 1``.
+
+    ``block_size=1`` is a legal configuration, but ``len(seq) % 1`` is never 1,
+    so the old "starts a new block" test never fired: the block table froze at
+    the prompt length while the sequence kept growing.  With prefix caching on
+    that indexes past ``block_table`` inside ``hash_blocks`` (IndexError); with
+    it off, every later token's slot maps into the last block it does own, so
+    the KV writes silently overwrite each other.
+    """
+    manager = BlockManager(num_blocks=64, block_size=1, enable_prefix_caching=enable_prefix_caching)
+    seq = make_seq([1, 2, 3, 4], block_size=1)
+    assert manager.can_allocate(seq) == 0
+    manager.allocate(seq, 0)
+    assert len(seq.block_table) == len(seq) == 4
+
+    for _ in range(6):
+        assert manager.can_append(seq)
+        manager.may_append(seq)
+        # The block owning the token this step writes must already exist.
+        assert len(seq.block_table) == len(seq)
+        seq.num_scheduled_tokens = 1
+        manager.hash_blocks(seq)
+        seq.num_cached_tokens += 1
+        seq.num_scheduled_tokens = 0
+        seq.append_token(7)
+
+    # The freshly appended token has no block yet: it is allocated by the
+    # next step.  Every earlier token owns exactly one.
+    assert len(seq.block_table) == len(seq) - 1 == 9

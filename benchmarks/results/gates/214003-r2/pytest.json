@@ -1,0 +1,13 @@
+{
+ "passed": 2136,
+ "failed": 0,
+ "errors": 0,
+ "skipped": 0,
+ "baseline": 2128,
+ "raw": "2136 passed, 1 warning",
+ "command": "python -m pytest -q",
+ "new_tests": [
+  "tests/test_check_evidence_doc_gate_ids.py"
+ ],
+ "note": "full suite on branch bench-dev-improved-214003-r2-agent1: 2136 = 2128 baseline (A77-A113 included) + 8 new tests for the doc-gate-ids arm."
+}

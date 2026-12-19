@@ -1,0 +1,20 @@
+{
+ "id": "010934-p2",
+ "role": "p2 attention/kv-cache",
+ "hypothesis": "The paged KV scatter is redundant whenever the head-major mirror already holds the rows for the whole batch, so one of the two writes can be elided for that step.",
+ "single_variable": "Elide the paged _store_kvcache_torch scatter when plan_kv_mirror has planned a live mirror row for every sequence in the batch, rebuilding the paged block lazily if the mirror row is evicted or published to the prefix cache.",
+ "files": [
+  "mini_vllm/layers/attention.py:61-149",
+  "mini_vllm/engine/model_runner.py:417-477"
+ ],
+ "expected_effect": "Absolute maximum 1.0182 index (deleting the whole 5.33 ms paged scatter); honest expectation 1.015-1.017, and it collapses if the deferred write has to be repaid at prefix-cache handoff.",
+ "ceiling": {
+  "perf_index_max": 1.0182,
+  "below_bar": true,
+  "basis": "5.33 ms of a 101.3 ms step removed entirely is b8 1.0556 -> index 1.0182; nothing left in the attention lane reaches the 8.619 ms the bar needs."
+ },
+ "risk": "Moves the source of truth for prefix-cache registration and preempt-resume; the mirror->paged rebuild does not exist today and must be written and pinned, or the change is a gate-configuration-only win.",
+ "test_plan": "Bit-exact k/v rows mirror-only vs paged-only over 8x128x16, token_agreement 1.0000, plus an in-engine interleaved A/B and a guard that the predicate is false for a 9th sequence or MINI_VLLM_KV_MIRROR_MB=0.",
+ "transcribed": true,
+ "transcription_note": "TL digest of the filed lane; the lane itself recommended retiring the lever on arithmetic."
+}

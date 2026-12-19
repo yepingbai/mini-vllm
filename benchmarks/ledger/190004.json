@@ -1,0 +1,49 @@
+{
+  "schema_version": 1,
+  "run_id": "190004",
+  "created_at": "2026-12-05T19:06:17+0800",
+  "branch": "bench-dev-improved-190004-agent1",
+  "proposal_id": "190004-row-gate-duration",
+  "agent": "agent1",
+  "tl_approval": "APPROVED:190004-row-gate-duration",
+  "tl_signoff": "agent1 (TL)",
+  "decision": "rejected",
+  "reason": "no ledger row may publish a gate wall its own witness does not hold. A gate freezes how long it ran as duration_s in its comparison artifact, and the row it produces copies that number into gate_duration_s; A223 binds the row's perf_index to the artifact and A12 its accuracy block, but gate_duration_s was named nowhere in check_evidence.py, so the wall the row publishes for itself was re-read by no arm. 99 rows carry a wall, 58 resolve to an artifact that froze duration_s, all 58 agree today and 41 cite an artifact that records none; a non-numeric wall, a missing artifact and an absolute citation are counted apart. No threshold, no golden byte and no measurement path changed.",
+  "notes": "release-safety arm: no timed path touched, no gate run, perf_index pinned to 1.0; v011 decode_b8 78.76 tok/s stands as the latest measured perf number",
+  "kind": "no_gate",
+  "config": null,
+  "provenance": null,
+  "rounds": null,
+  "model": {
+    "path": null,
+    "sha256": null
+  },
+  "gate_artifact": "benchmarks/results/gates/190004/no_gate.json",
+  "perf_index": 1.0,
+  "candidate": null,
+  "baseline": null,
+  "metrics": null,
+  "accuracy": {
+    "passed": null,
+    "exact": null,
+    "total": null,
+    "token_agreement": null,
+    "mode": null,
+    "git_commit": null,
+    "model_sha256": null,
+    "golden_sha256": null,
+    "invalid_token_ids": null
+  },
+  "failure_reasons": [],
+  "gates": {
+    "G0_scope": true,
+    "G1_tests": true,
+    "G2_accuracy": false,
+    "G3_performance": false,
+    "G4_reproducibility": null,
+    "G5_review": false,
+    "G6_merge": false
+  },
+  "main_touched": false,
+  "gate_duration_s": null
+}

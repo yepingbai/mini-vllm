@@ -1,0 +1,43 @@
+{
+ "run_id": "003409",
+ "cycle": "003409",
+ "branch": "bench-dev-improved-003409-agent1",
+ "base_sha": "e1d3847",
+ "lane_count": 1,
+ "filed": [
+  "003409-dashboard-reason"
+ ],
+ "filed_note": "One lane, a documented deviation from the eight-lane brief. Performance lanes were not filed -- closed against the corrected decode model in 152040, every ceiling below the ~5% a draw must clear under the 77% CV refusal rate.",
+ "not_filed": [],
+ "rejected": {},
+ "approved": {
+  "id": "003409-dashboard-reason",
+  "kind": "release-safety",
+  "single_variable": "whether the reason cell of a versions/vNNN/dashboard.html row -- the 150-character body and the whole-sentence title attribute -- is re-derived from the row's own reason, or trusted because the writer truncated it",
+  "why": "A41 binds every numeric cell of a frozen row: decision, gate index, the three per-case ranges, max CV and accuracy. The last cell, the reason, is read by nothing on this page although it is the only place the page says in words why a cycle was rejected. The writer prints it twice -- body sliced at 150 characters with an ellipsis, title holding the whole text -- so a page could show the right numbers and describe a different round, and a title that kept only the truncated body would read as the full sentence to anyone hovering it.",
+  "tl_approval": "approved as the cycle's single construction; the reason is the row's last unread cell and the only prose it owns.",
+  "landed": {
+   "files": [
+    "scripts/check_evidence.py",
+    "tests/test_check_evidence_version_dashboard.py"
+   ],
+   "commit": "PENDING",
+   "tests_added": 2,
+   "predicate": "for every <tr id=\"cycle-RUN\"> row: the reason cell's body must equal the row's own reason sliced at 150 characters with an ellipsis when longer, and its title attribute must equal the whole stripped reason -- both compared after HTML unescaping, with two counted values per row",
+   "archive": "11 bundles, 9066 values compared (7260 before this cycle: two more per row over 903 rows), 9066 matched, 0 unreadable; check_evidence RESULT: PASS, 0 errors, 21 warnings (unchanged)"
+  }
+ },
+ "carried": {
+  "bundle-freeze-mechanism": "A41 can only report: a bundle is frozen at accept time.",
+  "metrics-identity-frozen": "A43 cannot repair a bundle it reports for the same reason.",
+  "artifact-prose-unread": "A42 reads one sentence pattern; other prose in an artifact stays unread.",
+  "ci-derivation-unrerun": "A36 binds the note to the record's ci95; the bootstrap behind 1.903/2.107 is not re-run.",
+  "landed-commit-pending": "approved.landed.commit stays 'PENDING'.",
+  "rowclaim-immutable": "A42 can only WARN: ledger rows are immutable.",
+  "snapshot-vs-archive": "A39 binds a frozen snapshot to the rows the ledger holds now; a bundle and the ledger corrupted identically still passes.",
+  "unbounded-approval-rows": "339 rows cite a proposal whose decision file does not exist.",
+  "unchecked-contract-dtype": "contract.dtype is still a writer constant.",
+  "empty-reason-rows": "85 of 440 rows carry no reason at all, so for them the arm only proves the page printed nothing."
+ },
+ "tl_signoff": "agent1 (TL)"
+}

@@ -1,0 +1,9 @@
+{
+  "summary": "1348 passed, 1 warning in 53.4s",
+  "passed": 1348,
+  "failed": 0,
+  "elapsed_s": 53.4,
+  "command": "python -m pytest -q",
+  "run_id": "173001-r2",
+  "note": "Full suite on bench-dev-improved-173001-r2-agent1 with A13's cv_max re-read in place: 1343 baseline + 5 new tests."
+}

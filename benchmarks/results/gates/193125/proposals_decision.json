@@ -1,0 +1,10 @@
+{
+  "approved": {
+    "cycle": "193125",
+    "id": "llm-engine-admission-rollback-stop-string-order-ledger",
+    "note": "文档记录：>= 的长度闸门与 min(表, tokenizer) 的词表上界、成批准入全或无回滚、引擎层 stop 串裁定与 reason 优先级、按输入顺序回填、trace 带符号计数与失败清场"
+  },
+  "filed": 8,
+  "record": "no_gate",
+  "refuted": 7
+}

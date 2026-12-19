@@ -1,0 +1,26 @@
+{
+ "filed": [
+  "laneA-102604-scheduler-stats-prefilling-gauge",
+  "laneB-102604-attn-attribution-headroom",
+  "laneC-102604-exact-rows-234",
+  "laneD-102604-rope-cache-device-key",
+  "laneE-102604-greedy-threshold-doc",
+  "laneF-102604-a306-offset-grammar-interpreter",
+  "laneG-102604-linear-layout-row2-4-unpinned-and-6x-loose-atol",
+  "laneH-102604-stamp-tree-not-run-tree"
+ ],
+ "required": 8,
+ "approved": "laneF-102604-a306-offset-grammar-interpreter",
+ "lane_verdicts": {
+  "laneA-102604-scheduler-stats-prefilling-gauge": "REJECTED_QUEUED",
+  "laneB-102604-attn-attribution-headroom": "REJECTED_QUEUED",
+  "laneC-102604-exact-rows-234": "REJECTED_QUEUED",
+  "laneD-102604-rope-cache-device-key": "REJECTED_QUEUED",
+  "laneE-102604-greedy-threshold-doc": "REJECTED_QUEUED",
+  "laneF-102604-a306-offset-grammar-interpreter": "APPROVED",
+  "laneG-102604-linear-layout-row2-4-unpinned-and-6x-loose-atol": "REJECTED_QUEUED",
+  "laneH-102604-stamp-tree-not-run-tree": "AUDIT"
+ },
+ "proposal_dir": "/data/home/lucasbai/dsh_output/102604",
+ "note": "八份提案原文各自保留在 dsh_output/102604/lane{A..H}/proposal.json，filed 列的是 id；verdicts 按 id 记。laneH 那份含对上一轮 094529 的独立审计（4 PASS / 2 FAIL）。"
+}

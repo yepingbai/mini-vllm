@@ -1,0 +1,133 @@
+{
+ "cycle": "112845",
+ "run_id": "112845",
+ "kind": "no_gate",
+ "branch": "bench-dev-improved-112845-agent1",
+ "base_sha": "6234aab60d0d8103375fe1dee0c6a46e3b030ac6",
+ "approved_proposal": "112845-lane7-llmengine-kwargs-typo",
+ "decision": "rejected",
+ "passed": false,
+ "perf_index": 1.0,
+ "b8_tok_s": 78.7643590802359,
+ "b8_basis": "unchanged; the accepted v011 level = benchmarks/results/versions/v011/manifest.json cases.decode_b8.candidate (78.7643590802359 tok/s). No gate was run this round, so this is the frozen version's number, not a measurement.",
+ "one_variable": "one variable: an unknown LLMEngine keyword must reach Config unfiltered so the dataclass raises TypeError naming it at construction, instead of being dropped by the fields(Config) allow-list and silently running on defaults",
+ "reason": "Zero-tok/s release-safety round: the approved unit is a deleted argument filter, so there is no variable to measure and no gate to run. mini_vllm/engine/llm_engine.py:36-37 built {field.name for field in fields(Config)} and kept only the keys in it, so a misspelled engine keyword such as max_model_lne was dropped before it reached the dataclass and the engine ran on Config.max_model_len = None -- the model's own auto-sized limit -- without raising. Config is a @dataclass(slots=True) whose generated __init__ already rejects unknown keywords with TypeError: Config.__init__() got an unexpected keyword argument 'max_model_lne', so the filter converted a hard error into a wrong-but-green run. The fix passes **kwargs through unchanged and deletes the now-dead 'from dataclasses import fields' import; model and trace are explicit parameters, so the allow-list protected nothing. It cannot move perf_index: the change is on the constructor path (once per engine build, outside every timed loop), it removes a set comprehension and a dict comprehension that run before the first step, and it changes no arithmetic, no kernel and no configuration default. No gate ran and no benchmark tier was re-run; full suite green with the gate directory absent, evidence audit PASS.",
+ "changed_files": [
+  "benchmarks/ledger/112845.json",
+  "benchmarks/results/GATE_REGISTRY.md",
+  "benchmarks/results/PERF_TREND.md",
+  "benchmarks/results/dashboard/dashboard.json",
+  "benchmarks/results/dashboard/index.html",
+  "benchmarks/results/dashboard/ledger-index.json",
+  "benchmarks/results/dashboard/live-cycles-data.js",
+  "benchmarks/results/dashboard/live.html",
+  "benchmarks/results/figs/perf_trend.svg",
+  "benchmarks/results/gate_registry.json",
+  "benchmarks/results/gates/112845/no_gate.json",
+  "benchmarks/results/gates/112845/proposals.json",
+  "benchmarks/results/gates/112845/proposals_decision.json",
+  "benchmarks/results/gates/112845/pytest.json",
+  "benchmarks/results/gates/112845/timed_path_proof.json",
+  "docs/CYCLE_RUNBOOK.md",
+  "mini_vllm/engine/llm_engine.py",
+  "tests/test_engine_unknown_kwarg_rejected.py"
+ ],
+ "timed_path_untouched": false,
+ "timed_path_proof": "benchmarks/results/gates/112845/timed_path_proof.json",
+ "defect_provenance": {
+  "proposal_id": "112845-lane7-llmengine-kwargs-typo",
+  "source": "mini_vllm/engine/llm_engine.py:35-37 is the engine's only public construction path (benchmarks/bench_gate.py:219, benchmarks/bench_cpu.py:615, benchmarks/check_accuracy.py:124 and mini_vllm/engine/async_engine.py:283 all funnel through it), and it silently discarded arguments, so the claim is falsifiable by reading 20 lines and no measurement is needed to settle it.",
+  "defect": [
+   "llm_engine.py:36 built config_fields = {field.name for field in fields(Config)} and :37 kept only the kwargs whose name was in it, so LLMEngine(model, max_model_lne=4096) ran with Config.max_model_len = None: the typo disappeared, the limit did not apply, and nothing anywhere printed a warning.",
+   "Config (mini_vllm/config.py:27-56) is a @dataclass(slots=True), so its generated __init__ already raises TypeError: Config.__init__() got an unexpected keyword argument '<name>' at call time, before __post_init__ reads the filesystem. The filter therefore downgraded a hard error to a wrong-but-green run; the same class of silent-default bug was already treated as a defect for gpu_memory_utilization (config.py:66-68).",
+   "The allow-list protected nothing: 'model' and 'trace' are explicit parameters of LLMEngine.__init__, so every keyword that reached the filter was by definition a Config field or a mistake, and the one thing it could do was hide the mistake."
+  ],
+  "blast_radius": "every caller of the engine's public constructor; at this HEAD the census finds 8 direct LLMEngine(...) sites in the shipped trees with 0 offending keywords, so the repair is behaviour-preserving for all of them and only forward-looking for new ones.",
+  "fix": "pass **kwargs straight to Config, delete the dead 'from dataclasses import fields' import, and record in a comment why the filter must not return; a five-test model-free module pins the TypeError, its message, the absence of an allow-list, and the call-site census."
+ },
+ "correctness_evidence": [
+  "Before/after is a one-line falsifier: LLMEngine('tiny-model', max_model_lne=4096) returned an object before the fix and raises TypeError naming max_model_lne after it, and the TypeError arrives from Config's argument binding, before __post_init__ can look at the path -- the test proves that by contrast with a valid keyword on the same non-existent path, which raises ValueError: model must be a local directory instead.",
+  "No shipped caller regresses: the AST census in the new test walks mini_vllm/, benchmarks/, scripts/ and tests/ (skipping benchmarks/results/gates/** archived probe scripts, which no test or gate executes) and asserts that every keyword at all 8 direct LLMEngine(...) sites names a Config field or trace; the same census is the argument that the deleted filter was a no-op for the timed path.",
+  "No third-party allow-list is reintroduced: the test reads llm_engine.py and fails if the string config_fields returns, and it re-parses __init__ to assert Config(...) receives exactly one **kwargs star-argument.",
+  "The five new tests are model-free: they import mini_vllm.config and mini_vllm.engine.llm_engine but never construct a Config that survives __post_init__ nor load a tokenizer, so they cost under 3 s and add no weights dependency to the suite."
+ ],
+ "test_suite": {
+  "passed": 5129,
+  "failed": 0,
+  "errors": 0,
+  "skipped": 0,
+  "xfailed": 1,
+  "baseline": 5124,
+  "raw": "5129 passed, 1 xfailed, 1 warning in 1321.62s (0:22:01)",
+  "command": "python -m pytest -q",
+  "duration_s": 1321.62,
+  "new_tests": 5,
+  "note": "full suite on the round's final code bytes with benchmarks/results/gates/112845 absent from the tree (A6 order); the gate directory was created after the run and before the ledger row was written. Baseline 5124 is the 103629 reading; this round adds one five-test module (tests/test_engine_unknown_kwarg_rejected.py), so the expected total is 5129 passed plus 1 xfailed.",
+  "artifact": "benchmarks/results/gates/112845/pytest.json",
+  "gate_dir_absent": true
+ },
+ "main_touched": false,
+ "failure_reasons": [],
+ "proposals": {
+  "approved": "112845-lane7-llmengine-kwargs-typo",
+  "filed": [
+   "112845-lane1-host-tail-ceiling-erratum",
+   "112845-lane2-gather-test-pins-truncation",
+   "112845-lane3-rows-2-3-4-layout-pin",
+   "112845-lane4-kv-pool-arith-runbook",
+   "112845-lane5-sampler-unmasked-tail-id",
+   "112845-lane6-readme-conclusions-render",
+   "112845-lane7-llmengine-kwargs-typo",
+   "112845-lane8-a320-ledger-row-shape"
+  ],
+  "viable": [
+   "112845-lane6-readme-conclusions-render",
+   "112845-lane7-llmengine-kwargs-typo",
+   "112845-lane8-a320-ledger-row-shape"
+  ],
+  "abstained": [
+   "112845-lane1-host-tail-ceiling-erratum",
+   "112845-lane2-gather-test-pins-truncation",
+   "112845-lane3-rows-2-3-4-layout-pin",
+   "112845-lane4-kv-pool-arith-runbook",
+   "112845-lane5-sampler-unmasked-tail-id"
+  ]
+ },
+ "deferred_findings": [
+  {
+   "lane": "benchmark / method",
+   "finding": "README.md:359-365's seven conclusion rows and the prose at :369-371 / :372-373 / :378-379 / :380 contradict the summary.csv and RESULTS.md they cite: 16 threads is now 4.5% FASTER than 8 (51.843 vs 49.593 tok/s at B=8) and B=1 -> B=2 is 1.049x SLOWER, not faster; the block is blocked by benchmarks/make_report.py:615, which renders RESULTS.md:11 from best_itl[0] while :449-452 uses min(itls), so RESULTS.md:11 says 62.37 ms and :151 says 56 ms. Viable and fully specified, but it is three coupled files plus a regenerated artifact that A88 requires to differ from the committed file in exactly one line.",
+   "cost": "45 min, next queue head"
+  },
+  {
+   "lane": "scheduling",
+   "finding": "The host-tail ceiling is published five incompatible ways (CLOSED_DOORS.md:20 1.0081; CYCLE_RUNBOOK.md:42114 1.0020/1.0037; :42201 1.00366; :40771 1.00435) and benchmarks/results/gates/133419/no_gate.json:67-68 stores perf_index 1.004306 although its own factors give 1.008059^(1/3) = 1.002679. Correct pair: 1.004544/1.001512 for the legal argmax-kept shape, 1.008007/1.002662 for the illegal all-delete shape; the same paragraph also prints 0.504 ms as 0.64% of the b1 step when it is 0.7944%. 25 files cite CLOSED_DOORS.md:20, so the edit must be line-count preserving.",
+   "cost": "25 min docs across two files plus one gate-row erratum"
+  },
+  {
+   "lane": "memory",
+   "finding": "CYCLE_RUNBOOK.md:6192 claims 256-slot blocks / 58,720,256 B / 32,768 slots / 14 sequences / 43.8% occupancy, but both eval pools pin block_size=32 (benchmarks/bench_cpu.py:584, benchmarks/bench_gate.py:226), so the shipped block is 7,340,032 B, the bench_cpu pool is 896.0 MiB / 4,096 slots / 1 sequence / 3.1% and the gate pool is 256 blocks = 8,192 slots / 4 of 16 = 25.0%; benchmarks/results/raw/S8_B8_L512_out32_T16_r0.jsonl:1 (kv_usage_peak 1.0 at 8x512 = 4,096 tokens, one preemption) proves the small-pool arithmetic. The same paragraph mislabels the 128-block bench_cpu pool as the gate pool and cites stale line numbers.",
+   "cost": "20 min docs, two lines in one section"
+  },
+  {
+   "lane": "sampling",
+   "finding": "mini_vllm/layers/sampler.py:167 returns logits.argmax(dim=-1) over the whole padded row and nothing clips to token_id_upper_bound, so ids in [151669, 151936) can be emitted; their decode() is the empty string, which contradicts the claim at mini_vllm/server/api_server.py:105 that the sampler only draws inside [0, vocab_size). The tail rows are not zero (tie_word_embeddings, mean row norm 0.305) and a probe returned id 120 with 100 named rows. Speed bound 1.000184, so it is a correctness unit.",
+   "cost": "30 min sampler + api_server tests"
+  },
+  {
+   "lane": "attention",
+   "finding": "tests/test_attention_kv.py:24 builds its reference by calling _gather_cached itself, so the comparison is self-referential, and :48-54 feeds the illegal case [[0,1,2,-1],128], which silently yields 96 of 128 rows and therefore pins the truncation that the banked 'assert k.shape[0] == length' guard exists to forbid. Tertiary: mini_vllm/layers/attention.py:343 clamp_(min=0) mutates the caller's int64 block table in place.",
+   "cost": "25 min tests only"
+  },
+  {
+   "lane": "linear",
+   "finding": "Rows 2, 3 and 4 of the packed linear layout are asserted in no test at all, and the head tests at tests/test_linear_layout.py:105-115 and :130-158 still reuse EXACT_ROWS=(1,8), so head rows 5/6/7 are never compared even though :49 already carries TOLERANCE_ROWS=(5,6,7). mini_vllm/layers/linear.py:44 still claims bit-exactness at 1,2,3,4,8. Lane mass bound (1.0318*1.0558)^(1/3) = 1.0289-1.0291.",
+   "cost": "20 min test-only"
+  },
+  {
+   "lane": "release",
+   "finding": "benchmarks/ledger holds 1,245 rows; all carry the 11-key identity set and 1,228 carry the full 9-key measurement block, while 16 are lean by shape and exactly 1 (084149, 15 keys) states perf_index 1.0 without the other 8. A read-only A320 arm asserting identity-key presence and the measurement block all-or-none needs no name allowlist and costs 0.065 s, but its first run prints one WARN that an append-only archive cannot repair, so it needs a round that also owns the baseline decision.",
+   "cost": "35 min, tests + one audit arm + baseline decision"
+  }
+ ]
+}

@@ -1,0 +1,27 @@
+{
+ "approved": {
+  "cycle": "213007",
+  "id": "manifest-key-growth",
+  "note": "TL approved the single release-engineering variable; the other seven lanes were refuted and filed above"
+ },
+ "artifact": "benchmarks/results/gates/213007/no_gate.json",
+ "base_sha": "f021aea2",
+ "branch": "bench-dev-improved-213007-agent1",
+ "cycle": "213007",
+ "decision": "rejected",
+ "filed": [
+  "manifest-key-growth",
+  "manifest-key-growth-w2",
+  "manifest-key-growth-w3",
+  "manifest-key-growth-w4",
+  "manifest-key-growth-w5",
+  "manifest-key-growth-w6",
+  "manifest-key-growth-w7",
+  "manifest-key-growth-w8"
+ ],
+ "kind": "no_gate",
+ "lane_count": 8,
+ "perf_index": 1.0,
+ "record": ".orchestrator/proposals/213007/proposals.json",
+ "run_id": "213007"
+}

@@ -1,0 +1,11 @@
+{
+ "run_id": "115006-r2",
+ "command": "python -m pytest -q",
+ "summary": "48.75s",
+ "failed": 0,
+ "passed": 1295,
+ "collected": 1295,
+ "baseline": 1295,
+ "exit": 0,
+ "note": "只读/决策轮：无源码改动，加 ledger 行之前跑的干净结果（1295 passed）。"
+}

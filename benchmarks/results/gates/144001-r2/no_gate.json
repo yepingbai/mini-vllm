@@ -1,0 +1,48 @@
+{
+ "cycle": "144001-r2",
+ "kind": "no_gate",
+ "decision": "rejected",
+ "branch": "bench-dev-improved-144001-r2-agent1",
+ "base_sha": "0c99941",
+ "main_touched": false,
+ "passed": false,
+ "perf_index": 1.0,
+ "failure_reasons": [],
+ "b8_tok_s": 78.76,
+ "b8_basis": "not re-measured. 78.76 is v011's decode_b8 candidate (row 033005); this cycle changed no engine file, no gate code and no golden case.",
+ "approved_proposal": "the standard's sampling line must be the contract the runners make",
+ "one_variable": "whether the sampling contract docs/RELEASE_STANDARD.md states in its frozen-benchmark table (greedy, ignore_eos=True, seed=0) is the one the two runners actually make -- every SamplingParams site's temperature and ignore_eos in benchmarks/bench_gate.py and benchmarks/check_accuracy.py, each runner's torch.manual_seed, and benchmark/golden/golden.json's generation block; 2 runners, 10 values; 7 tests covering an obeying pair, a non-zero temperature, a false eos flag, a different seed, a golden temperature, a golden without ignore_eos and a document that stops stating the line, no measurement",
+ "reason": "whether the sampling contract docs/RELEASE_STANDARD.md states in its frozen-benchmark table (greedy, ignore_eos=True, seed=0) is the one the two runners actually make -- every SamplingParams site's temperature and ignore_eos in benchmarks/bench_gate.py and benchmarks/check_accuracy.py, each runner's torch.manual_seed, and benchmark/golden/golden.json's generation block; 2 runners, 10 values; 7 tests covering an obeying pair, a non-zero temperature, a false eos flag, a different seed, a golden temperature, a golden without ignore_eos and a document that stops stating the line, no measurement. Nothing measured: no engine, gate, threshold or golden case changed; run_gate never started.",
+ "proposals": {
+  "filed": [
+   "144001-r2-sampling-contract"
+  ],
+  "approved": "144001-r2-sampling-contract",
+  "approved_round": "release-safety",
+  "not_filed": [
+   "Performance lanes (attn, linear, mem, sched, tok, docs, meth): not filed -- closed against the corrected decode model in 152040, every ceiling below the ~5% a draw must clear under the 77% CV refusal rate."
+  ],
+  "record": "benchmarks/results/gates/144001-r2/proposals_decision.json"
+ },
+ "changed_files": [
+  "scripts/check_evidence.py",
+  "tests/test_check_evidence_sampling_contract.py",
+  "benchmarks/results/gates/144001-r2/proposals_decision.json",
+  "benchmarks/results/gates/144001-r2/pytest.json",
+  "benchmarks/results/gates/144001-r2/no_gate.json",
+  ".orchestrator/proposals/144001-r2/",
+  "benchmarks/ledger/144001-r2.json"
+ ],
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/144001-r2/pytest.json",
+  "baseline": 1792,
+  "passed": 1799,
+  "failed": 0,
+  "delta": 7,
+  "raw": "1799 passed, 1 warning",
+  "note": "full suite on branch bench-dev-improved-144001-r2-agent1 with the sampling-contract arm in place (1799 = 1792 baseline + 7 new tests)."
+ },
+ "timed_path_untouched": true,
+ "timed_path_proof": "The construction touched only scripts/check_evidence.py and one new test file; git status --porcelain otherwise shows only this cycle's gate artifacts, the ledger row and the gitignored proposal dir.",
+ "note": "release-safety lane: the sampling line every rate and every 12/12 rests on was read by no arm; doc, two runners and the golden now agree on 10 values, 0 drift."
+}

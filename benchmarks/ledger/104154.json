@@ -1,0 +1,49 @@
+{
+  "schema_version": 1,
+  "run_id": "104154",
+  "created_at": "2026-12-02T10:49:56+0800",
+  "branch": "bench-dev-improved-104154-agent1",
+  "proposal_id": "rel-104154-closed-doors-errata",
+  "agent": "tl",
+  "tl_approval": "Approved exactly 1 item and it is not a performance proposal: the rel-104154 docs errata (docs/CLOSED_DOORS.md rows 9 and 14 + the pre-091641 anchor entry), landed under TEAM_PROTOCOL.md:139's supplement slot with the TL declaring in this row that no main proposal exists this cycle. All 8 lanes returned no_proposal on the timed path. corr-104154's A15-writer proposal (scripts/run_gate.py + one test) was REFUSED: it edits the file gates/103024/no_gate.json's timed_path_proof named verbatim as that cycle's licence boundary, and TEAM_PROTOCOL.md:139's grammar does not comfortably cover two consecutive supplement-only cycles. The errata is docs-only, so expected perf_index is exactly 1.0000 by construction.",
+  "tl_signoff": "",
+  "decision": "rejected",
+  "reason": "No admissible performance variable; the round closed the last open structural hypothesis (prefill) instead of promoting a lever. The brief's premise - ~25% unspent prefill compute, so the bar's 1.0927 r_prefill is reachable - is false. lin falsified the denominator: at the gate's 8 threads the body runs 444.8 GF/s = 93.7% of this machine's own 8-thread sgemm peak; the 882.9 GFLOPS reference is 16 threads. sched's op census at the 876 ms anchor: GEMM 76.47%, SDPA 11.29%, non-GEMM elementwise 8.87%, KV store/views 3.37%, host path 0.85 ms (0.07%); largest single non-GEMM op is aten::mul 26.14 ms = 2.98% -> index 1.0101; chunking is exactly 0 ms; op self-CPU is 101.0% of the profiled step, so no dispatch hole exists. attn: the only legal layout arm is 8.7% of the block = index 1.0051, halving needs #12's excluded kernel. mem: 137,100 minor / 0 major faults at T=512 vs zero at T=1, so weights are resident and the faults are activation churn, bounded at index 1.0178 (weight-side floor 1.0138). samp: prefill tail 6.13 ms = index 1.0023. meth's table is void - it anchored on gate 132037's 1326.672 ms baseline, which predates accepted 091641 (the prefill-only 16-thread bump, TTFT 1335.4 -> 876.6 ms), so its absolutes are 8-thread/pre-091641 and overstate the same share ~1.51x. Survivors 1.0023 to 1.0178 (implementable 1.0051 to 1.0119) against a gate-worthiness threshold mu ~ 1.039: no gate run, no code changed, ~224 s of box time not spent on noise.",
+  "notes": "5th consecutive no-gate cycle. Deferred: the A15 writer half (scripts/run_gate.py writes in_flight.json after :389 and deletes it first in the finally; spec at dsh_output/cycle-104154/corr/check_evidence_writer.diff) still needs its own cycle and its own proof; the activation-fault bound (index 1.0178) names a mechanism nobody has a one-variable implementation for; and CLOSED_DOORS' pre-091641 anchor entry should stop the next round from rebuilding an Amdahl table on 1326 ms. Contract question for a human: every measured lever now sits in 1.0003-1.0307 against a bar needing 1.03, and the contract offers no way to land a sub-threshold measurement as progress.",
+  "kind": "no_gate",
+  "config": null,
+  "provenance": null,
+  "rounds": null,
+  "model": {
+    "path": null,
+    "sha256": null
+  },
+  "gate_artifact": "benchmarks/results/gates/104154/no_gate.json",
+  "perf_index": 1.0,
+  "candidate": null,
+  "baseline": null,
+  "metrics": null,
+  "accuracy": {
+    "passed": null,
+    "exact": null,
+    "total": null,
+    "token_agreement": null,
+    "mode": null,
+    "git_commit": null,
+    "model_sha256": null,
+    "golden_sha256": null,
+    "invalid_token_ids": null
+  },
+  "failure_reasons": [],
+  "gates": {
+    "G0_scope": true,
+    "G1_tests": true,
+    "G2_accuracy": false,
+    "G3_performance": false,
+    "G4_reproducibility": null,
+    "G5_review": false,
+    "G6_merge": false
+  },
+  "main_touched": false,
+  "gate_duration_s": null
+}

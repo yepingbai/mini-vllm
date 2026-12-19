@@ -1,0 +1,49 @@
+{
+  "schema_version": 1,
+  "run_id": "165004-r2",
+  "created_at": "2026-12-04T16:51:09+0800",
+  "branch": "bench-dev-improved-165004-r2-agent1",
+  "proposal_id": "165004-r2-ratio-arithmetic",
+  "agent": "agent1",
+  "tl_approval": "APPROVED:165004-r2-ratio-arithmetic",
+  "tl_signoff": "agent1 (TL)",
+  "decision": "rejected",
+  "reason": "release-safety: every published ratio is the quotient of the two scalars frozen beside it in the same case block -- 264 quotients across the 88 rows that carry a ratio, 0 drift at 1e-12 relative (decode ratio_tok_s = candidate/baseline primary_tok_s, prefill ratio_ttft_base_over_candidate = baseline/candidate ttft_p50_ms). No engine, gate, threshold or golden change; nothing measured.",
+  "notes": "N=487 after publish. 486 archive rows before this one; 11 accepted versions unchanged, cumulative 2.8371683108159402, ahead_of_main 1059. A85 added to scripts/check_evidence.py (WARN A85-ratio-arithmetic-drift, 88 rows with a ratio, 264 quotients, 0 drift); 10 new tests, suite 1907 -> 1917. Carried clean candidates still open: 164218-versions-index-projection (196 identities) and 164218-gate-registry-md-projection (2910 cells). Permanent advisory WARNs unchanged: A50, A42 x4, A48 x1, A51 x1, A52 x5, A53 x3, A56 x69, A57 x126, A58 x33, A59 x4, A60 x19, A61 x21; A62-A85 all x0.",
+  "kind": "no_gate",
+  "config": null,
+  "provenance": null,
+  "rounds": null,
+  "model": {
+    "path": null,
+    "sha256": null
+  },
+  "gate_artifact": "benchmarks/results/gates/165004-r2/no_gate.json",
+  "perf_index": 1.0,
+  "candidate": null,
+  "baseline": null,
+  "metrics": null,
+  "accuracy": {
+    "passed": null,
+    "exact": null,
+    "total": null,
+    "token_agreement": null,
+    "mode": null,
+    "git_commit": null,
+    "model_sha256": null,
+    "golden_sha256": null,
+    "invalid_token_ids": null
+  },
+  "failure_reasons": [],
+  "gates": {
+    "G0_scope": true,
+    "G1_tests": true,
+    "G2_accuracy": false,
+    "G3_performance": false,
+    "G4_reproducibility": null,
+    "G5_review": false,
+    "G6_merge": false
+  },
+  "main_touched": false,
+  "gate_duration_s": null
+}

@@ -1,0 +1,49 @@
+{
+  "schema_version": 1,
+  "run_id": "180007",
+  "created_at": "2026-12-05T18:04:54+0800",
+  "branch": "bench-dev-improved-180007-agent1",
+  "proposal_id": "180007-bundle-trend-points",
+  "agent": "agent1",
+  "tl_approval": "APPROVED:180007-bundle-trend-points",
+  "tl_signoff": "agent1 (TL)",
+  "decision": "rejected",
+  "reason": "release-safety arm: every plot point a version bundle publishes in versions/vNNN/trend.json must resolve to the ledger row of the run_id it names, carrying that row's perf_index and decision. A13 compares only the last point with the manifest beside it, so earlier points are re-read by no arm. A229 reads 11 bundles / 903 points: 903 resolve with matching perf_index and decision, 0 do not, 0 name a row the ledger does not hold. No timed path, threshold, golden byte or measurement was touched, so no gate was run and perf_index is pinned to 1.0; the latest measured perf number remains v011 decode_b8 78.76 tok/s (ledger row 033005).",
+  "notes": "release-safety arm: no timed path touched, no gate run, perf_index pinned to 1.0; v011 decode_b8 78.76 tok/s stands as the latest measured perf number",
+  "kind": "no_gate",
+  "config": null,
+  "provenance": null,
+  "rounds": null,
+  "model": {
+    "path": null,
+    "sha256": null
+  },
+  "gate_artifact": "benchmarks/results/gates/180007/no_gate.json",
+  "perf_index": 1.0,
+  "candidate": null,
+  "baseline": null,
+  "metrics": null,
+  "accuracy": {
+    "passed": null,
+    "exact": null,
+    "total": null,
+    "token_agreement": null,
+    "mode": null,
+    "git_commit": null,
+    "model_sha256": null,
+    "golden_sha256": null,
+    "invalid_token_ids": null
+  },
+  "failure_reasons": [],
+  "gates": {
+    "G0_scope": true,
+    "G1_tests": true,
+    "G2_accuracy": false,
+    "G3_performance": false,
+    "G4_reproducibility": null,
+    "G5_review": false,
+    "G6_merge": false
+  },
+  "main_touched": false,
+  "gate_duration_s": null
+}

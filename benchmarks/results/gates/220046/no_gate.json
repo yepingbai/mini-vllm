@@ -1,0 +1,42 @@
+{
+ "approved_proposal": "220046-bar-clearer-count",
+ "b8_basis": "not re-measured. 78.76 is v011's decode_b8 candidate (row 033005); this cycle changed no engine file, no gate code and no golden case.",
+ "b8_tok_s": 78.76,
+ "base_sha": "bb6572de",
+ "branch": "bench-dev-improved-220046-agent1",
+ "changed_files": [
+  "docs/PROPOSAL_GATE_CALIBRATION.md",
+  "docs/PROPOSAL_HOST_ADMISSION.md",
+  "benchmarks/ledger/220046.json",
+  "benchmarks/results/gates/220046/no_gate.json",
+  "benchmarks/results/gates/220046/proposals_decision.json",
+  "benchmarks/results/gates/220046/pytest.json",
+  ".orchestrator/proposals/220046/"
+ ],
+ "cycle": "220046",
+ "decision": "rejected",
+ "failure_reasons": [],
+ "kind": "no_gate",
+ "main_touched": false,
+ "note": "release-safety repair (one variable: a count quoted from a growing archive must be restated against the archive). Both proposal docs argue that what really kills gates is the auxiliary criteria, and both size that argument with the number of gates that cleared the 1.03 bar and were still rejected. PROPOSAL_GATE_CALIBRATION.md 2.9 said 'bar 已清过却仍被拒的 14 次里, 13 次都带 CV 项', and PROPOSAL_HOST_ADMISSION.md 11 repeated 14/13. Recomputed over all 759 ledger rows with kind == gate_comparison and decision == rejected and perf_index >= 1.03: 15 rows, 14 of which carry at least one *_cv=<x>>0.08 reason. The exception is 003246 (1.050712, failure_reasons exactly ['decode_b8_regressed:0.975']) and the extra row is 111224 (1.031644, 2026-12-03T11:18:04+0800, only decode_b1.baseline.ttft_cv=0.090>0.08), which is not among the 14 ids frozen in gates/103001/design_yield.json (rejected_among_them 14), so the drift is snapshot age and not a changed filter. ANALYSIS_BAR_CLEARERS.md keeps its 14 because its ids and its 1.0669 are that artifact's own numbers; both repaired sentences now say so, so the two readings no longer contradict. The CV share is 93% either way, so the conclusion stands. No file under mini_vllm/, no script, no threshold, no golden case, no 评测口径.",
+ "one_variable": "bar-clearer-count",
+ "passed": false,
+ "perf_index": 1.0,
+ "proposals": {
+  "approved": 1,
+  "filed": 8,
+  "record": ".orchestrator/proposals/220046/proposals.json"
+ },
+ "reason": "release-safety repair: doc-only. The two proposals price the auxiliary criteria's cost with the same count -- 'bar cleared but still rejected' -- and both quote 14 such gates with 13 of them carrying a CV reason. Recomputed today over the whole ledger (kind gate_comparison, decision rejected, perf_index >= 1.03) the set is 15 rows, 14 with a CV reason; the odd row is 003246, whose only failure reason is decode_b8_regressed:0.975, a case floor, and the 15th row is 111224 (2026-12-03T11:18, 1.0316, decode_b1.baseline.ttft_cv=0.090), which appeared after gates/103001/design_yield.json froze its rejected_clearer_ids at the other 14. Both sentences now state the filter, the 15/14 split and that snapshot boundary, so the quoted number and the analysis that derives from it agree instead of differing by one row. No inference path touched, perf_index 1.0",
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/220046/pytest.json",
+  "baseline": 4489,
+  "delta": 0,
+  "failed": 0,
+  "note": "doc-only repair; full suite re-run green at 4489",
+  "passed": 4489,
+  "raw": "4489 passed, 1 warning"
+ },
+ "timed_path_proof": "git diff --stat bb6572de..HEAD lists docs/PROPOSAL_GATE_CALIBRATION.md, docs/PROPOSAL_HOST_ADMISSION.md plus the ledger/gate bookkeeping and the publisher's regenerated artifacts only: no file under mini_vllm/ is modified, no script and no test changes and no golden case, threshold or 评测口径 is touched",
+ "timed_path_untouched": true
+}

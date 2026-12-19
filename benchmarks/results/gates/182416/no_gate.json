@@ -1,0 +1,124 @@
+{
+ "cycle": "182416",
+ "run_id": "182416",
+ "kind": "no_gate",
+ "branch": "bench-dev-improved-182416-agent1",
+ "base_sha": "c62b26b6b6c6e833eccc0ca1c061bf806db740a5",
+ "approved_proposal": "decode-eos-182416",
+ "tl_approval": "SIGNED:decode-eos-182416",
+ "tl_verdict": ".orchestrator/tl/182416.json (8 verdicts: 1 approved, 5 deferred, 2 rejected as honest NO-OP)",
+ "proposals_received": 8,
+ "decision": "rejected",
+ "passed": false,
+ "perf_index": 1.0,
+ "perf_index_basis": "sentinel, not a measurement: no gate was run (kind=no_gate). The change executes once, at engine construction, in LLMEngine.__init__ before ModelRunner and Scheduler exist; ModelRunner.prepare_bans and the whole decode loop are byte-identical, so a 4-round gate could only re-sample the archived A/A envelope (8 rows, mean 1.0080, sd 1.75 pp) and attribute nothing to the change. 172746, 173425, 175339 and 180643 recorded the same sentinel for the same reason.",
+ "b8_tok_s": 78.56844743754657,
+ "b8_basis": "unchanged; no timing was run this cycle. Reference is cycle 170725's decode_b8 baseline side (benchmarks/results/gates/170725/comparison.json, metrics.decode_b8.baseline.primary_tok_s = 78.56844743754657 tok/s), the same denominator every no-gate row since has quoted.",
+ "one_variable": "The domain of config.eos as observed by its two existing readers: the raw tokenizer.eos_token_id (None / list[int] / bool / out-of-vocab int) stored verbatim at the single write point, versus the same value reduced there to one int in [-1, vocab_size). No read path, no sampler, no scheduler policy, no config default and no timed region is edited; every int-eos tokenizer keeps a bit-identical config value.",
+ "timed_path_untouched": true,
+ "timed_path_proof": [
+  "`git diff --numstat c62b26b..HEAD` touches two production files: mini_vllm/config.py (+35/-0, one module-level helper plus its import) and mini_vllm/engine/llm_engine.py (+5/-2, one import and the single assignment at :44 plus a three-line comment). mini_vllm/engine/model_runner.py, mini_vllm/engine/scheduler.py, mini_vllm/layers/, the attention kernels, the sampler, benchmarks/golden/**, the gate thresholds, bench_gate.py, check_accuracy.py and run_gate.py are untouched.",
+  "The production change has no per-step effect at all: config.eos is written once in LLMEngine.__init__ (llm_engine.py:44), before ModelRunner (llm_engine.py:54) and Scheduler (:57) are constructed, so it cannot run inside a step, a decode clock or a TTFT window. Both readers of the field are unchanged -- model_runner.py:617-629 (prepare_bans) and scheduler.py:156 (_finish_reason) are byte-identical to the base commit.",
+  "For every tokenizer whose eos_token_id is an int in [0, vocab_size) the normaliser returns that int unchanged, so config.eos and therefore every ban set, every finish reason and every drawn token are bit-identical to the base commit. The Qwen3-0.6B gate model is such a tokenizer: benchmarks/results/gates/182416/accuracy.json is 12/12 exact on this branch, the same greedy sweep the gate runs.",
+  "The helper is pure: no I/O, no allocation, no global state, no import beyond `numbers` (stdlib) in config.py. It is called exactly once per engine construction."
+ ],
+ "defect_provenance": {
+  "defect": "config.eos was assigned tokenizer.eos_token_id verbatim (llm_engine.py:44) over Config's int-typed -1 default, and nothing validated it; AutoTokenizer.eos_token_id is documented as int | None and several chat templates declare list[int].",
+  "why_invisible": "The value is only consumed inside a decode step, and only when a row is inside its min_tokens window (model_runner.py:621-629). With the default min_tokens=0 the window predicate short-circuits at :622, so every ordinary request never touches eos in prepare_bans; the crash needs one request with min_tokens >= 1 plus a tokenizer without a scalar eos. Scheduler._finish_reason merely compares token_id == self.eos, which is False for None/list, so the read side degrades silently instead of raising there.",
+  "measurement": "Against the base tree at c62b26b with the existing stub from tests/test_min_tokens_pre_draw_ban.py: eos=None -> TypeError: '<=' not supported between instances of 'int' and 'NoneType'; eos=[1, 7] -> TypeError: unhashable type: 'list'; eos=1 -> tensor([1])/tensor([0]) (correct today); eos=-1 -> (None, None). And at the write point itself, a stubbed tokenizer with eos_token_id=None leaves engine.config.eos = None (red_eos_engine.py against base), where the fixed tree publishes -1.",
+  "provenance": "Discovered by the sampler specialist in cycle 180643 as deferred decode-sampling-180643 (rank 3, deferred because its patch reached into prepare_bans); re-scoped this round to the single write point so the per-step path stays untouched."
+ },
+ "correctness_evidence": {
+  "red_before": "Two commands, both recorded under /data/home/lucasbai/dsh_output/cycle-182416/. (1) red_eos.py against a `git archive c62b26b` export: prepare_bans(eos=None) -> TypeError: '<=' not supported between instances of 'int' and 'NoneType'; prepare_bans(eos=[1, 7]) -> TypeError: unhashable type: 'list'; engine.config.eos = None where -1 is required -> RED, 3 assertions failed, exit 1. (2) red_eos_engine.py, the write-point-only assertion: base reports `tokenizer.eos_token_id=None -> engine.config.eos=None (want -1)` and exits 1; the patched tree reports `-> engine.config.eos=-1` and exits 0.",
+  "after": "tests/test_config_eos_normalise.py: 44 passed in 0.22 s (21-case domain table, the same 21 declarations fed through the real ModelRunner.prepare_bans stub, and two engine-construction cases on the tiny checkpoint asserting the published value is -1 and 1). Full suite: see test_suite.",
+  "mutants": "M1 publish verbatim again (config.eos = self.tokenizer.eos_token_id) -> both engine tests fail. M2 drop the bool guard -> 3 domain cases fail (True, False, [True] would ban id 0/1). M3 drop the upper vocab bound -> 4 domain cases fail (8 and 99 would be published as eos). M4 list reduced to its first element instead of its first IN-VOCAB element -> 2 domain cases fail ([99, 3] and [None, 4]). All four restored from copies and diff-verified before the suite run; 44 passed again afterwards.",
+  "invariant": "whatever a tokenizer declares, the value the engine publishes is an int in [-1, vocab_size), i.e. a value ModelRunner.prepare_bans cannot raise on and Scheduler._finish_reason can compare; and an int eos in range is published unchanged, byte-for-byte."
+ },
+ "accuracy": {
+  "passed": true,
+  "exact": 12,
+  "total": 12,
+  "token_agreement": 1.0,
+  "mode": "exact",
+  "git_commit": "c62b26b6b6c6e833eccc0ca1c061bf806db740a5",
+  "model_sha256": "f47f71177f32bcd101b7573ec9171e6a57f4f4d31148d38e382306f42996874b",
+  "golden_sha256": "654aaf2a236d93e461ad4c350047d82c183f5da370e0ec1750d4c4368fd03f85",
+  "duration_s": 12.180197475478053,
+  "note": "12/12 exact, greedy, 8 threads, run on this branch before the commit (tree dirty only by the untracked gate artifact directory), which is the arithmetic-neutrality check for a no-gate round: every int-eos tokenizer keeps a bit-identical config.eos."
+ },
+ "test_suite": {
+  "command": "python -m pytest tests/ -q",
+  "passed": 1033,
+  "failed": 0,
+  "errors": 0,
+  "skipped": 0,
+  "base_passed": 989,
+  "new_tests": 44,
+  "summary": "1033 passed, 1 warning in 33.48s"
+ },
+ "main_touched": false,
+ "changed_files": [
+  "mini_vllm/config.py",
+  "mini_vllm/engine/llm_engine.py",
+  "tests/test_config_eos_normalise.py",
+  "benchmarks/results/gates/182416/no_gate.json",
+  "benchmarks/results/gates/182416/pytest.json",
+  "benchmarks/results/gates/182416/pytest.log",
+  "benchmarks/results/gates/182416/accuracy.json"
+ ],
+ "gate_skipped_reason": "Construction-time-only change outside every timed region, with the per-step ban path deliberately left byte-identical: a gate run could not attribute a delta to it and would only re-sample the A/A envelope. The release standard's no-gate convention (172746, 173425, 175339, 180643) requires the substitute evidence recorded above instead of a perf_index.",
+ "reason": "Correctness round, rejected under the release standard because no gate pass exists (perf_index is a declared sentinel, not a measurement). It repairs a reachable crash: config.eos was whatever tokenizer.eos_token_id returned, so a None or list[int] declaration reached ModelRunner.prepare_bans (banned.add(list) raises unhashable, `0 <= id < vocab_size` raises int <= NoneType) inside a decode step, after Scheduler.schedule had already charged the KV block, stranding the sequence and latching the engine's fatal flag instead of rejecting the request.",
+ "notes": "Every perf lane remains a measured closure this cycle (attention+KV whole lane deleted 1.0184-1.0235, linear/GEMM bounded by 1.027783+1.0005, host <= 1.0001, allocator 1.0087), so the bar 1.092727 is unreachable by any single-variable compute change. Two domains were closed as honest NO-OPs this round (attn-kv-182416, gemm-linear-182416) with measurements behind them, so future rounds should stop re-queueing them.",
+ "deferred_findings": [
+  "memory-alloc-182416",
+  "prefill-sched-182416",
+  "harness-integrity-182416",
+  "runtime-host-182416",
+  "docs-registry-182416"
+ ],
+ "proposals": [
+  {
+   "id": "decode-eos-182416",
+   "decision": "approved",
+   "kind": "correctness"
+  },
+  {
+   "id": "memory-alloc-182416",
+   "decision": "deferred",
+   "kind": "correctness"
+  },
+  {
+   "id": "prefill-sched-182416",
+   "decision": "deferred",
+   "kind": "correctness"
+  },
+  {
+   "id": "harness-integrity-182416",
+   "decision": "deferred",
+   "kind": "tooling"
+  },
+  {
+   "id": "runtime-host-182416",
+   "decision": "deferred",
+   "kind": "tooling"
+  },
+  {
+   "id": "docs-registry-182416",
+   "decision": "deferred",
+   "kind": "docs"
+  },
+  {
+   "id": "attn-kv-182416",
+   "decision": "rejected",
+   "kind": "no-op"
+  },
+  {
+   "id": "gemm-linear-182416",
+   "decision": "rejected",
+   "kind": "no-op"
+  }
+ ],
+ "recorded_at": "2026-12-01T18:34:59+08:00",
+ "head_sha": "3093c9bbfeb0d44fd17bc65266dda4ad03187f92",
+ "flake_note": "Green at the finished state (1033 passed, 33.48 s, exit 0). It is NOT green while this directory is half-written: tests/test_check_evidence*.py scan the real archive, and a gate directory that exists without no_gate.json is an A0-no-evidence ERROR, so a suite run between mkdir and the record write reports 9 failures (measured this cycle: 1024 passed, 9 failed, all of them 'cycle 182416 A0-no-evidence'). They cleared the moment no_gate.json and pytest.json existed. Recorded here so the next cycle does not mistake that for a regression."
+}

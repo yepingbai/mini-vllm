@@ -1,0 +1,72 @@
+{
+  "cycle": "030003",
+  "kind": "no_gate",
+  "decision": "rejected",
+  "branch": "bench-dev-improved-030003-agent1",
+  "base_sha": "9ed8fd0",
+  "main_touched": false,
+  "passed": false,
+  "perf_index": 1.0,
+  "failure_reasons": [],
+  "b8_tok_s": 78.76,
+  "b8_basis": "not re-measured. 78.76 is v011's decode_b8 candidate (row 033005); this cycle changed only scripts/check_evidence.py, its test file and README.md, so no engine, gate or golden file moved.",
+  "approved_proposal": "030003-version-case-coverage",
+  "proposals": {
+    "filed": [
+      "030003-version-case-coverage"
+    ],
+    "approved": "030003-version-case-coverage",
+    "record": "benchmarks/results/gates/030003/proposals_decision.json"
+  },
+  "one_variable": "one variable: every version bundle's metrics.csv must print all three cases. A143 requires at least one row for decode_b1, decode_b8 and prefill_512 (duplicates allowed). No threshold, no golden byte and no measurement path changed.",
+  "reason": "one variable: every version bundle's metrics.csv must print all three cases. A143 requires at least one row for decode_b1, decode_b8 and prefill_512 (duplicates allowed). No threshold, no golden byte and no measurement path changed.",
+  "changed_files": [
+    "benchmarks/results/gates/030003/proposals_decision.json",
+    "benchmarks/results/gates/030003/pytest.json",
+    "benchmarks/results/gates/030003/no_gate.json",
+    "scripts/check_evidence.py",
+    "tests/test_check_evidence_version_case_coverage.py",
+    "README.md",
+    ".orchestrator/proposals/030003/",
+    "benchmarks/ledger/030003.json"
+  ],
+  "test_suite": {
+    "artifact": "benchmarks/results/gates/030003/pytest.json",
+    "baseline": 2360,
+    "passed": 2368,
+    "failed": 0,
+    "delta": 8,
+    "raw": "2368 passed, 1 warning",
+    "note": "8 new tests for A143; the rest of the archive is unchanged."
+  },
+  "timed_path_untouched": true,
+  "timed_path_proof": "The cycle changed only scripts/check_evidence.py, tests/test_check_evidence_version_case_coverage.py and README.md; no file under mini_vllm/, benchmarks/golden/, benchmarks/bench_gate.py or scripts/run_gate.py was touched and run_gate was never started.",
+  "note": "Release-safety lane, no perf variable: A143 adds a bundle case-coverage check to check_evidence.py, 8 tests and the README test count. Measured over the archive: 11 bundles read, 11 case sets compared, 0 drifted, so no frozen version moves. The gap is real: A43 and A13 judge only the rows a csv prints.",
+  "run_id": "030003",
+  "lane_count": 1,
+  "filed": [
+    "030003-version-case-coverage"
+  ],
+  "filed_note": "one lane filed: the version case-coverage arm.",
+  "not_filed": "the other seven lanes repeat surfaces already bound by A13/A18/A43/A66/A128/A129/A139/A140/A142 and were not filed as proposals this cycle.",
+  "rejected": [],
+  "carried": [],
+  "approved": {
+    "id": "030003-version-case-coverage",
+    "kind": "release-safety",
+    "single_variable": true,
+    "why": "the manifest and perf_index multiply three cases while the csv arms read only the rows it prints",
+    "tl_approval": "APPROVED:030003-version-case-coverage",
+    "archive": "benchmarks/results/gates/030003",
+    "landed": {
+      "files": [
+        "scripts/check_evidence.py",
+        "tests/test_check_evidence_version_case_coverage.py",
+        "README.md"
+      ],
+      "commit": "ceaf2f479f7acc3ba34a486f45e911cce3632bf1",
+      "tests_added": 8,
+      "predicate": "{decode_b1, decode_b8, prefill_512} <= set(metrics.csv case column)"
+    }
+  }
+}

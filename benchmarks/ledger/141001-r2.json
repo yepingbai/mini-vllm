@@ -1,0 +1,49 @@
+{
+  "schema_version": 1,
+  "run_id": "141001-r2",
+  "created_at": "2026-12-05T14:11:23+0800",
+  "branch": "bench-dev-improved-141001-r2-agent1",
+  "proposal_id": "141001-r2-trend-point-rows",
+  "agent": "agent1",
+  "tl_approval": "APPROVED:141001-r2-trend-point-rows",
+  "tl_signoff": "agent1 (TL)",
+  "decision": "rejected",
+  "reason": "one variable: every point on a version snapshot's trend curve must be the ledger row it names. A206 resolves each point's run_id against benchmarks/ledger and requires the point's perf_index and decision to be the row's. A13 binds only the last point to the manifest beside it.",
+  "notes": "A206 resolves the whole published curve: 903 points read, 903 resolved to a ledger row, 0 the row does not state. Suite 3021 -> 3033 (12 new tests), 0 failed. No timed path: scripts/run_gate.py, benchmarks/bench_gate.py, benchmarks/golden/ and mini_vllm/ untouched.",
+  "kind": "no_gate",
+  "config": null,
+  "provenance": null,
+  "rounds": null,
+  "model": {
+    "path": null,
+    "sha256": null
+  },
+  "gate_artifact": "benchmarks/results/gates/141001-r2/no_gate.json",
+  "perf_index": 1.0,
+  "candidate": null,
+  "baseline": null,
+  "metrics": null,
+  "accuracy": {
+    "passed": null,
+    "exact": null,
+    "total": null,
+    "token_agreement": null,
+    "mode": null,
+    "git_commit": null,
+    "model_sha256": null,
+    "golden_sha256": null,
+    "invalid_token_ids": null
+  },
+  "failure_reasons": [],
+  "gates": {
+    "G0_scope": true,
+    "G1_tests": true,
+    "G2_accuracy": false,
+    "G3_performance": false,
+    "G4_reproducibility": null,
+    "G5_review": false,
+    "G6_merge": false
+  },
+  "main_touched": false,
+  "gate_duration_s": null
+}

@@ -1,0 +1,66 @@
+[
+ {
+  "agent": "worker1",
+  "claim": "CPU 上 KV 块数 = min(worst_case, budget // block_bytes)，budget = int(available * min(0.5, util))",
+  "id": "cpu-kv-budget-cgroup-headroom",
+  "measured": "伪造 cgroup 上限 12 个块大小时 util 0.9 与 0.5 都给 6 个块的预算，util 0.2 给 2 块，实测块数 4/4/2",
+  "variable": "docs/CYCLE_RUNBOOK.md §7.169（CPU 上的 KV 预算怎么算出来）",
+  "verdict": "approved"
+ },
+ {
+  "agent": "worker2",
+  "claim": "cgroup 头寸逐层爬到挂载根，天花板取 memory.max 否则 memory.high，最紧的一层胜出",
+  "id": "cpu-kv-budget-cgroup-headroom-w2",
+  "measured": "限制只在祖先上时返回 1500，自身 1000 用量 900 与根 2000 用量 100 并存时返回 100，只有叶子有限制时返回 200",
+  "variable": "docs/CYCLE_RUNBOOK.md §7.169（cgroup 头寸逐层取最紧）",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "worker3",
+  "claim": "memory.high 单独超限的那一层被跳过而不是报零",
+  "id": "cpu-kv-budget-cgroup-headroom-w3",
+  "measured": "自身 high 800 用量 900 且无祖先限制时返回 None；加一个 5000/1000 的祖先根之后返回 4000",
+  "variable": "docs/CYCLE_RUNBOOK.md §7.169（high 超限跳过该层）",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "worker4",
+  "claim": "读不到的 memory.current 按零头寸处理，读坏的天花板按不存在处理",
+  "id": "cpu-kv-budget-cgroup-headroom-w4",
+  "measured": "memory.current 缺失、是目录、写成 max 三种情况都返回 0；memory.max 写成 12x 时返回 None",
+  "variable": "docs/CYCLE_RUNBOOK.md §7.169（缺用量 fail closed）",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "worker5",
+  "claim": "available_memory_bytes 是 min(MemAvailable, 头寸)，钳到 0；头寸为 None 时退化成 MemAvailable",
+  "id": "cpu-kv-budget-cgroup-headroom-w5",
+  "measured": "MemAvailable 固定 10 亿字节：头寸 None 与 40 亿都返回 10 亿，头寸 1000 返回 1000，头寸 0 返回 0",
+  "variable": "docs/CYCLE_RUNBOOK.md §7.169（两个输入取较小值）",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "worker6",
+  "claim": "块数自动推导只发生一次，在 allocate_kv_cache 时刻",
+  "id": "cpu-kv-budget-cgroup-headroom-w6",
+  "measured": "64 GiB 下建出 4 块，之后把上限压到 2B，config 与 num_total_blocks 仍是 4，generate 正常出两个 token",
+  "variable": "docs/CYCLE_RUNBOOK.md §7.169（预算只算一次）",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "worker7",
+  "claim": "-1 与 0 都进自动分支，-2 与装不下的显式块数在 Config 就被拒",
+  "id": "cpu-kv-budget-cgroup-headroom-w7",
+  "measured": "-1 与 0 都得到 4 块，显式 8 得到 8；-2 报 ValueError，显式 1 但需要 2 块也报 ValueError",
+  "variable": "docs/CYCLE_RUNBOOK.md §7.169（-1/0/-2 与显式块数）",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "worker8",
+  "claim": "本机自身与 6 层祖先都没有数值内存上限，所以头寸是 None、可用量就是 MemAvailable",
+  "id": "cpu-kv-budget-cgroup-headroom-w8",
+  "measured": "六层 memory.max/high 全缺，MemAvailable 41977360 kB，_mem_available_bytes 42984816640 字节，available 同值",
+  "variable": "docs/CYCLE_RUNBOOK.md §7.169（本机读数）",
+  "verdict": "refuted: folded into the approved w1 lane"
+ }
+]

@@ -1,0 +1,27 @@
+{
+ "id": "031135-p2",
+ "lane": "attention/kv-cache",
+ "hypothesis": "No single-variable edit inside mini_vllm/ can move decode_b8 or decode_b1 by >=3%. After the shipped dense-mirror zero-copy read the b8 attention residual is 7.98 ms/step, of which SDPA is 5.11 ms (real KV bytes + matmul) and view/glue <=1.32 ms. The only repo change still articulating that glue is a head-major mirror (attention.py:353-358 hands SDPA a strided [B,H,L,D]) and it is capped at 16.1 us/layer = 0.451 ms/step = index 1.001489, 7x inside the measured decode_b8 out_tok_s cv (1.17%). GQA is only 2:1, so no head-panel/GQA-expansion lever survives; with 8x128 equal prompts the mask/prefix branches at attention.py:323-330 and :361 already take the no-mask path. Lane closed.",
+ "single_variable": "none proposed. Strongest surviving single variable: make the dense KV mirror head-major (model_runner.py:340-354 allocate (2, layers, kv_heads, rows, stride, head_dim), read K/V per head at attention.py:352-359) so SDPA gets contiguous [B,H,L,D]. Priced 0.451 ms/step on decode_b8, b1 and prefill unchanged.",
+ "files": [
+  "mini_vllm/layers/attention.py:323,352,353,354,358,361",
+  "mini_vllm/engine/model_runner.py:62,312,340"
+ ],
+ "expected_effect": "Best case 0.451 ms/step x 15 decode steps = 6.8 ms off 4653.4 ms (0.146%) -> b8 ratio 1.001459, b1 1.0, prefill 1.0 -> perf_index 1.001489. Below the 1.092727 bar by ~62x and inside the 1.17% b8 cv, so not gate-resolvable.",
+ "perf_index_max": 1.001489,
+ "below_bar": true,
+ "ceiling_basis": "Delete-everything ceiling for the lane is index 1.04507 (all attention removed in all three cases) and physically impossible, so even the unattainable bound is 1.14x short of the bar. Reachable: perfect attention at the KV byte floor = 1.0164 (decode_b8 floor 10.92 ms/step = 5.87 read + 5.05 writes); head-major mirror + store-dispatch hoist = 1.0044; this cycle's residual SDPA is 5.11 of 7.98 ms/step, so the view/glue slice any layout change can touch is at most 1.32 ms/step = 1.001489. b8 holds only 9.26% attention and 65.2% of the case is the 1024-token prefill TTFT.",
+ "measurements": [
+  "decode_b8 attention residual 7.98 ms/step; SDPA 5.11; view/glue <=1.32; per-layer 200.7 us = view 16.1 + SDPA 184.6",
+  "head-major cap 16.1 us/layer x 28 = 0.451 ms/step = 1.001489",
+  "delete-all-attention 1.04507 (impossible bound)",
+  "KV read floor at the attention access pattern 40.3 GB/s -> 236.7 MB/step = 5.87 ms/step",
+  "materialising fix already priced as a loss: .contiguous() before SDPA 0.1527 -> 2.4317 ms/layer b8",
+  "mirror geometry MIRROR_MAX_LEN_DEFAULT=160 model_runner.py:62, budget 300 MiB :63, stride clamp :312-313, allocation :324-327, views handed to attention :352-354",
+  "model geometry head_dim 128, 16 q heads / 8 kv heads (/data/home/lucasbai/models/Qwen3-0.6B/config.json:9,11,17,19) -> enable_gqa at attention.py:166"
+ ],
+ "risk": "Acting on the one candidate is a pure loss of budget: inside the cv, and it touches the mirror refill path (model_runner.py:360-384) the gate never exercises (--no-prefix-cache, fresh rows), so a silent corruption would pass the gate and surface only under prefix caching.",
+ "test_plan": "If ever tried: unit-equality of SDPA output at [8,16,1,128] x [8,8,160,128] with L=129/144 (maxabs==0); forced-race test on the rebuild path with prefix cache and mid-batch preemption; only then an ABBA gate with the threshold above the 1.17% b8 cv. Expected verdict: reject at 1.001489.",
+ "agent": "r2-031135",
+ "transcribed": true
+}

@@ -1,0 +1,21 @@
+{
+  "run_id": "192425",
+  "kind": "pytest",
+  "command": "python -m pytest -q <55 files>",
+  "passed": 741,
+  "failed": 0,
+  "errors": 0,
+  "skipped": 0,
+  "baseline": 728,
+  "new_tests_count": 13,
+  "scope_files": 55,
+  "notes": "55 scoped files; tests/test_check_evidence_ledger.py excluded (741s, not in scope).",
+  "published": {
+    "final_head": "8eb18d9dd075fbae6afc5949d902a689c2e947e6",
+    "final_tree": "75e9ab1b15565d2103aa77466a9ddc490cf36638",
+    "refs_containing": [
+      "refs/heads/bench-dev-improved-192425-agent1"
+    ],
+    "contract": "run-tree-sha/1"
+  }
+}

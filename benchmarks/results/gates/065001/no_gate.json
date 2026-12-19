@@ -1,0 +1,75 @@
+{
+ "accuracy": {
+  "exact": null,
+  "git_commit": null,
+  "golden_sha256": null,
+  "invalid_token_ids": null,
+  "mode": null,
+  "model_sha256": null,
+  "passed": null,
+  "token_agreement": null,
+  "total": null
+ },
+ "agent": "agent1",
+ "approved_proposal": "live-cases-block-ratio-direction-cv-max",
+ "b8_basis": "reused last published B8 median (no gate run this round); measured 78.76 tok/s at cycle 025001",
+ "b8_tok_s": 78.76,
+ "base_sha": "f6d8e898",
+ "baseline": null,
+ "branch": "bench-dev-improved-065001-agent1",
+ "candidate": null,
+ "changed_files": [
+  "benchmarks/results/gates/065001/no_gate.json",
+  "benchmarks/results/gates/065001/pytest.json",
+  "benchmarks/results/gates/065001/proposals_decision.json",
+  ".orchestrator/proposals/065001/proposals.json",
+  ".orchestrator/proposals/065001/agent1.json"
+ ],
+ "config": null,
+ "cycle": "065001",
+ "decision": "rejected",
+ "failure_reasons": [
+  "no_approved_perf_variable"
+ ],
+ "gate_duration_s": null,
+ "kind": "no_gate",
+ "main_touched": false,
+ "metrics": null,
+ "model": {
+  "path": null,
+  "sha256": null
+ },
+ "note": "release-safety round: the approved lane audits the live-cycles cases block that no arm fully reads, so the perf gate was not run; only this artifact triple, the proposal bundle and the runbook changed",
+ "one_variable": true,
+ "passed": false,
+ "perf_index": 1.0,
+ "proposals": {
+  "approved": "live-cases-block-ratio-direction-cv-max",
+  "filed": [
+   "live-cases-block-ratio-direction-cv-max",
+   "live-cases-block-ratio-direction-cv-max-w2",
+   "live-cases-block-ratio-direction-cv-max-w3",
+   "live-cases-block-ratio-direction-cv-max-w4",
+   "live-cases-block-ratio-direction-cv-max-w5",
+   "live-cases-block-ratio-direction-cv-max-w6",
+   "live-cases-block-ratio-direction-cv-max-w7",
+   "live-cases-block-ratio-direction-cv-max-w8"
+  ],
+  "record": "benchmarks/results/gates/065001/proposals_decision.json"
+ },
+ "reason": "release-safety record: no perf lane is open, so the sole approved variable is a documentation finding and no gate was burned",
+ "rounds": null,
+ "schema_version": 1,
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/065001/pytest.json",
+  "failed": 0,
+  "passed": 4490,
+  "suite_size": 4490
+ },
+ "timed_path_proof": "benchmarks/results/gates/065001/proposals_decision.json",
+ "timed_path_untouched": true,
+ "tl_approval": "APPROVED:live-cases-block-ratio-direction-cv-max",
+ "tl_approved": true,
+ "tl_proposal_id": "live-cases-block-ratio-direction-cv-max",
+ "tl_signoff": "SIGNED:065001"
+}

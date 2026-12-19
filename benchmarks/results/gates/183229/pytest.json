@@ -1,0 +1,24 @@
+{
+  "cycle": "183229",
+  "command": "python -m pytest -q $(cat /tmp/scope183229.txt)",
+  "passed": 688,
+  "failed": 0,
+  "errors": 0,
+  "skipped": 0,
+  "baseline": 676,
+  "raw": "688 passed",
+  "new_tests_count": 12,
+  "new_tests": [
+    "tests/test_check_release_state_decision_membership.py"
+  ],
+  "scope_note": "182001-r4's 50-file scope plus tests/test_check_release_state_decision_membership.py (51 files). tests/test_check_evidence_ledger.py stays out (~741 s).",
+  "baseline_note": "688 - 12 new cases = 676, which is 182001-r4's post-publish 676; no case was deleted or skipped.",
+  "published": {
+    "final_head": "39af69637177305946047e79411493d74fc92bf2",
+    "final_tree": "f8a1ca703083880ff72c907397b3e6870abfe0be",
+    "refs_containing": [
+      "refs/heads/bench-dev-improved-183229-agent1"
+    ],
+    "contract": "run-tree-sha/1"
+  }
+}

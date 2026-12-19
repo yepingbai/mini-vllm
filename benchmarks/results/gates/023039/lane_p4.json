@@ -1,0 +1,38 @@
+{
+ "id": "023039-r4",
+ "agent": "lane-r4",
+ "role": "memory",
+ "proposal": null,
+ "measured_ceiling": {
+  "perf_index": 1.018072,
+  "derivation": "Deleting the entire known deletable memory mass gives r_b1 = 63.4455/(63.4455-1.05) = 1.016827 (b1 pays only the 0.55 ms allocations + 0.50 ms panel permute; the 2.643 ms mirror append is structurally 0 at b1 because plan_kv_mirror bails on len(seqs)<2) and r_b8 = 101.57/(101.57-3.69) = 1.037700, so cbrt(1.016827*1.037700*1.0) = 1.018072; the best NEW memory variable I could measure is worth at most ~0.13 ms/step at b8 (1.0013 b8-only, ~1.0006 folded, ~70x below the 1.0927 one-case MDE) and one whole class of candidates measured NEGATIVE.",
+  "confidence": "derived"
+ },
+ "reason_if_null": "Everything left in this lane is either already registered closed or smaller than its own measurement noise. The three named masses (0.55 allocations, 0.50 panel permute, 2.643 b8 mirror append) were re-verified as the complete set of deletable bytes: at b8 the 28-layer SDPA reads 293 MB/step from the mirror and 262-293 MB is irreducible attention work, the only non-GEMM copies on the logits row are exactly the panel permute and the nan_to_num copy (there is no fourth copy), and per-step allocation *volume* is a proven non-variable (allocator caches; deleting 31.4 MB/step measured 0 ms and 0 faults). The one genuinely unexplored axis I found (mirror memory layout feeding SDPA) measured 0.3 ms/step WORSE than today's token-major layout, so its ceiling is <=1.0, not >1.0. Even the closed-door envelope 'delete ALL non-GEMM memory access' is only 1.0257 < 1.03, so no memory/allocation round can clear the bar.",
+ "new_findings": [
+  "Mirror layout A/B (new, real shapes, 28 layers, 8 threads, /tmp probe only): today's token-major mirror (2,L,rows,stride,H,D) costs 3.74-3.81 ms/step for the 28-layer decode SDPA, while a head-major mirror (2,L,rows,H,stride,D) that makes each (row,head) KV run 143*128 contiguous floats costs 4.07-4.09 ms/step. The hypothesis 'the strided [B,H,L,D] operand forces SDPA to re-pack k/v (263 MB/step at b8)' is FALSE: SDPA pays no contiguous() copy (per layer, view 0.0740 ms vs pre-contiguous 0.0645 ms, while an explicit .contiguous() would cost 0.0348 ms and is not paid), so the layout lever is closed at a negative number.",
+  "b8 paged-KV store is 100% dead inside the gate shapes, re-confirming (not extending) the closed duplicate-scatter door: mirrored = (batch 8 <= k_mirror.size(0)=8) and (max_len 143 <= stride 160) and mirror_rows is None, so all 28 layers read the mirror; filled[row]==start after the 128-token prefill, so _rebuild_mirror_row never runs and the paged cache is never read at b8. Mirror rows = min(max_num_seqs=16, 300 MiB // (160 * 229376 B)) = 8 exactly, i.e. the gate's b8 is precisely the mirror's capacity - a 9-sequence batch would silently fall back to the 12.83 ms gather, so the mirror's gain is a knife-edge property of max_num_seqs=16 and the 300 MiB budget, not of the kernel.",
+  "Sampler staging is fully enumerated, no fourth copy: the [B,151936] logits row is materialized 3x/step (panel bmm out, linear.py:119 transpose+reshape, sampler.py:204 nan_to_num) = 14.6 MB at b8 / 1.8 MB at b1; logits.float() is a dtype identity and max(dim=-1) allocates only [B]. Both copies are already inside the closed mass (0.50 panel permute / the 0.664 ms residual), so there is nothing new to delete here.",
+  "Slot-mapping cast is NOT a new variable, only the mirror half was: attention.py:75 (`slot_mapping.to(torch.long)`) is 28 casts/step at BOTH b1 and b8 (the mirror cast at :98 is b8-only), but the pair is already registered closed at 0.196 ms per 56 casts (<=1.00179); the separable slot half is ~0.056-0.129 ms/step, i.e. <=1.0011 folded.",
+  "Prefill leg cannot help this lane: prefill_512 (876.6 ms) is 2*512*596e6 = 610 GFLOP at ~696 GFLOP/s, i.e. ~82% of the 16-thread AVX2 fp32 peak on this EPYC 7K62 (boost 3.3 GHz), so it is compute-bound, and it does not even touch the mirror (end=512 > stride=160 makes plan_kv_mirror bail). r_pre = 1 is structural, so any decode-only memory win must clear 1.0927 by itself.",
+  "Host memory observation, deliberately NOT measured: THP is `madvise` and AnonHugePages = 2048 kB, so the 1.76 GB weight stream + 1.88 GB KV pool + 293 MB mirror all run on 4 KB pages. It is the only unrealized >1% memory hypothesis I have, but (a) step bandwidth 32.5-34.9 GB/s is pinned by the closed #3 door to M=8 sgemm efficiency rather than page size, (b) the weights are already resident so madvise(MADV_HUGEPAGE) needs a 1.76 GB startup re-fault (MADV_DONTNEED + re-read) to take effect, which is outside the timed window but inside the gate budget, and (c) it is not expressible as a single in-repo variable. I did not test it: streaming 1.7 GB of fresh memory would have stolen bandwidth from any other lane gating on this host concurrently."
+ ],
+ "closed_doors_rechecked": [
+  "3.69 ms deletable mass / folded 1.018072 envelope - recomputed from the frozen numbers with the b1 mass corrected to 1.05 ms (mirror append is 0 at b1) and reproduced the parent's 1.018072 exactly",
+  "2.643 ms b8 mirror append (separately closed at 1.0162) - verified it is the only KV re-layout write and that it disappears at b1 by construction",
+  "attention.py:98 mirror_index int32->int64 cast, 28/step at b8, 0 at b1, 0.067-0.140 ms/step <=1.00046 - not re-proposed",
+  "56 per-layer int32->int64 index casts = 0.196 ms/step <=1.00179, registered no-proposal (covers the attention.py:75 slot half, so that half is closed too)",
+  "10 _to_device tensors + [B,151936] out-of-place nan_to_num = 0.664 ms/109.604 ms residual, perf_index <=1.004274",
+  "duplicate KV scatter 3.699 ms; #1 attn-kv door closed by measurement at 1.0901 b8 -> 1.0278 folded; store 5.33 ms and SDPA 5.11 ms per step are that same door",
+  "per-step allocation churn falsified as a cost: b8 67.590 MiB/1539 allocations per step but the allocator caches them (deleting 31.4 MB/step = 0 ms, minor faults identical [896,896,448,448], mallinfo2 deltas 0.0 kB)",
+  "panel permute 0.50 ms; #5 panel-count door ceiling 1.0085-1.0147; #5-b load-time contiguous B operand closed by arithmetic",
+  "b1 zero-copy _cache_view / paged _gather_cached paths (b1 takes the zero-copy view, so no gather allocation exists at b1)",
+  "effective ceiling 'delete ALL non-GEMM memory access' = 1.0257 < 1.03, and 'delete all non-GEMM traffic incl. the 3.699 duplicate scatter' still leaves ~23.4% to find for the b8-only 1.0927 bar"
+ ],
+ "lane": "memory/allocation",
+ "verdict": "NO-PROPOSAL",
+ "transcribed": false,
+ "raw_text": "lanes/lane_r4_raw.txt",
+ "cycle": "023039",
+ "record": "benchmarks/results/gates/023039/lane_p4.json"
+}

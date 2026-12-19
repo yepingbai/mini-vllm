@@ -1,0 +1,13 @@
+{
+ "passed": 2095,
+ "failed": 0,
+ "errors": 0,
+ "skipped": 0,
+ "baseline": 2087,
+ "raw": "2095 passed, 1 warning",
+ "command": "python -m pytest -q",
+ "new_tests": [
+  "tests/test_check_evidence_specialist_roster.py"
+ ],
+ "note": "full suite on branch bench-dev-improved-204005-agent1: 2095 = 2087 baseline (A77-A108 included) + 8 new tests for the specialist-roster arm."
+}

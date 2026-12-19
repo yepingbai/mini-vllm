@@ -1,0 +1,27 @@
+{
+ "approved": {
+  "cycle": "004008",
+  "id": "perf-index-1-03-is-necessary-not-sufficient",
+  "note": "TL approved the single release-engineering variable; the other seven lanes were refuted and filed above"
+ },
+ "artifact": "benchmarks/results/gates/004008/no_gate.json",
+ "base_sha": "518fc254",
+ "branch": "bench-dev-improved-004008-agent1",
+ "cycle": "004008",
+ "decision": "rejected",
+ "filed": [
+  "perf-index-1-03-is-necessary-not-sufficient",
+  "perf-index-1-03-is-necessary-not-sufficient-w2",
+  "perf-index-1-03-is-necessary-not-sufficient-w3",
+  "perf-index-1-03-is-necessary-not-sufficient-w4",
+  "perf-index-1-03-is-necessary-not-sufficient-w5",
+  "perf-index-1-03-is-necessary-not-sufficient-w6",
+  "perf-index-1-03-is-necessary-not-sufficient-w7",
+  "perf-index-1-03-is-necessary-not-sufficient-w8"
+ ],
+ "kind": "no_gate",
+ "lane_count": 8,
+ "perf_index": 1.0,
+ "record": ".orchestrator/proposals/004008/proposals.json",
+ "run_id": "004008"
+}

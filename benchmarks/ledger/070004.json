@@ -1,0 +1,47 @@
+{
+  "schema_version": 1,
+  "run_id": "070004",
+  "created_at": "2026-11-30T07:04:58+0800",
+  "branch": "bench-dev-improved-070004-agent1",
+  "proposal_id": "none",
+  "agent": "agent1",
+  "tl_approval": "",
+  "tl_signoff": "REJECTED:no_approved_proposal",
+  "decision": "rejected",
+  "reason": "no_approved_proposal: all 8 lanes returned measured abstains; 1.03^3=1.0927 with prefill pinned ~1.00 means one case needs +9.27%, and the best measured levers are 1.011-1.025 (065006 KV view, 051009 head panels, 061009 packed panels +2.38GB) - no single variable clears the bar",
+  "notes": "8 proposals collected = 8 abstain (attn-kv, gemm-linear, runtime-threads, prefill-sched, decode-sampling, memory-capacity, verification, api-server). TL rejected all before construction to avoid burning a gate on a known sub-threshold edit (060012/061009/065006 precedent). No code commit; branch retained at base 55d362d. TL record: .orchestrator/tl/070004.json",
+  "perf_index": null,
+  "candidate": {
+    "repo": "/data/home/lucasbai/code/mini-vllm",
+    "sha": "55d362d1389950131c46dcb1fa49c2baed51ba14",
+    "branch": "bench-dev-improved-070004-agent1",
+    "dirty": false
+  },
+  "baseline": {
+    "ref": "prerelease",
+    "sha": "55d362d1389950131c46dcb1fa49c2baed51ba14",
+    "worktree": null
+  },
+  "metrics": {},
+  "accuracy": {
+    "passed": null,
+    "exact": null,
+    "total": null,
+    "token_agreement": null
+  },
+  "failure_reasons": [
+    "no_approved_proposal",
+    "gate_not_run"
+  ],
+  "gates": {
+    "G0_scope": false,
+    "G1_tests": null,
+    "G2_accuracy": false,
+    "G3_performance": false,
+    "G4_reproducibility": true,
+    "G5_review": false,
+    "G6_merge": false
+  },
+  "main_touched": false,
+  "gate_duration_s": 0
+}

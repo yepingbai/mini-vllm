@@ -1,0 +1,92 @@
+{
+ "schema_version": 2,
+ "cycle": "231008",
+ "run_id": "231008",
+ "kind": "no_gate",
+ "branch": "bench-dev-improved-231008-agent1",
+ "base_sha": "773b1825ee9b56d01b1f87e93fc66014f264bd4c",
+ "candidate_sha": null,
+ "approved_proposal": "none",
+ "tl_approval": "APPROVED:none",
+ "approval_note": "No proposal was approved, because none of the eight lane reports could be built inside the rule-7 construction window. This is a TIMEOUT round, recorded as such rather than dressed up as a design decision: T0 23:10:08, rule-7 commit deadline 23:16:08, and at 23:16:08 the branch still had zero commits and `git status --porcelain` was empty. What arrived before the deadline was four construction-ready PROPOSEs (c, d, e, f) plus two measured ABSTAINs (a, b); c and f landed at/after the deadline (c's report at ~23:17), d and e were deliverable in principle but e is unbuildable under the standing rules (see deferred_findings) and d's report also landed after the deadline, and b arrived at ~23:16. Because the merge bar is perf_index >= 1.03 on the gate and a correctness-only change cannot clear it anyway, nothing was lost by not starting construction at T+6:08 -- but the honest statement is that this round produced no candidate, not that it chose not to.",
+ "proposals_received": 8,
+ "decision": "rejected",
+ "passed": false,
+ "perf_index": 1.0,
+ "min_perf_index": 1.03,
+ "b8_tok_s": 77.2714,
+ "b8_basis": "unchanged; accepted v010 level = ledger/212458.json metrics.decode_b8.candidate.primary_tok_s 77.27144111523819. No timing is claimed for this round: the candidate tree is byte-identical to base 773b1825 (`candidate_changed_files: []`), so there was nothing to measure and the gate was deliberately not run.",
+ "one_variable": "none -- no candidate was built, so no variable was changed. The branch is the base commit and the only thing certified is the base itself.",
+ "timed_path_untouched": true,
+ "timed_path_proof": [
+  "git diff --stat 773b1825..HEAD  # empty: the cycle branch is at the base commit, no commit was made",
+  "git status --porcelain  # empty at the rule-7 deadline and again at close-out",
+  "python -m pytest -q -p no:cacheprovider  # 1291 passed, 1 warning in 45.68s -- the published prerelease suite, unchanged"
+ ],
+ "reason": "Rule 7 (docs/SCHEDULED_CYCLE_PROMPT.md): 'T+6min 还没 commit 施工结果，就停止施工，按 timeout 记录并释放锁'. At T+6:08 (23:16:08) the branch had no commit, so construction was stopped, the round is recorded as a timeout with perf_index 1.0 and an empty candidate diff, and the lock is released without a merge. The latency was in the proposal pipeline, not in construction: the eight lanes were dispatched at T0 and their reports arrived between T+5 and T+7, with the only pre-deadline PROPOSE (e) ruling itself out (it would relax a regression floor that tests/test_gate_finite_guard.py::_sentinel_wide_band pins verbatim, which is an 评测口径 change and forbidden this round). No accuracy run was performed and no accuracy artifact is written, because nothing in the model, the engine, the gate or the benchmarks changed this round -- recording 12/12 against an unmodified tree would be a measurement of the base, not of a candidate, and this artifact set does not claim it.",
+ "defect_provenance": "No defect was fixed this round. The carry queue below is the complete, un-truncated hand-off, ordered with the two regressions first because regressions of previously accepted work rank above new findings.",
+ "correctness_evidence": {
+  "red_on_base": "not applicable: no patch was proposed by the TL, so nothing was red-then-green verified this round",
+  "green_on_candidate": "the candidate IS the base; python -m pytest -q -p no:cacheprovider -- 1291 passed, 1 warning in 45.68s",
+  "sibling_suites": "n/a",
+  "probe": "lane probes under /data/home/lucasbai/dsh_output/probe-231008-{a,b,g,h}/ (read-only; none of them touched the checkout -- git status was empty after every lane)",
+  "known_follow_ups": [
+   "the eight-lane dispatch happens at T0 but reports land at T+5..T+7 because each lane runs its own measurement; to make rule 7 achievable the proposals must be asked for a verdict at T+4 (ABSTAIN or PROPOSE) with measurements as supporting material, not as a prerequisite",
+   "next round should start from c231008 (model identity) as the single variable, since it is the only item on the queue that is both a correctness REGRESSION of shipped work and construction-ready with tests already written"
+  ]
+ },
+ "rule7": {
+  "t0": "23:10:08",
+  "deadline_commit": "23:16:08",
+  "construction_commit_at": null,
+  "overrun_s": 0,
+  "note": "TIMEOUT, not an overrun: nothing was committed at all. Construction was never started because no approved variable existed at T+6:08, and rule 7 forbids starting a build after that point ('不要为了\"再试一下\"拖到下一轮'). Close-out (ledger, publish, certification) began at T+7:00 and is not part of the construction budget. The T+7min 'start the gate' guidance did not apply because there was no candidate to gate."
+ },
+ "test_suite": {
+  "passed": 1291,
+  "failed": 0,
+  "baseline": 1291,
+  "raw": "1291 passed, 1 warning in 45.68s",
+  "artifact": "benchmarks/results/gates/231008/pytest.json",
+  "note": "Equal to baseline by construction: the branch carries no changes, so the suite is the published v010 suite. Certified anyway, because a no_gate round still owes the reader proof that the tree it is publishing from is green."
+ },
+ "accuracy": {
+  "artifact": null,
+  "note": "No accuracy artifact is written for this round. No code changed, so an accuracy run would measure the base tree that v010 already certified at 12/12; writing a fresh 12/12 here would imply a candidate was evaluated. The last certified accuracy figure remains cycle 212458's accepted 12/12 (benchmarks/ledger/212458.json)."
+ },
+ "proposals": {
+  "received": 8,
+  "approved": [],
+  "abstained": [
+   "a231008",
+   "b231008",
+   "g231008",
+   "h231008"
+  ],
+  "deferred": [
+   "c231008",
+   "d231008",
+   "e231008",
+   "f231008"
+  ]
+ },
+ "deferred_findings": [
+  "c231008 (PROPOSE, construction-ready, REGRESSION of accepted work -- first in the queue): body.model is accepted, echoed and never validated at 773b1825. c supplies the full unified diff: helper _served_model_names(served_model_name, engine) at api_server.py:221 and _check_model(body_model, served_model_name, engine) at :231, get_model reusing the tuple at :351, and model_name = _check_model(...) as the first statement of create_completion (:407) and create_chat_completion (:580), replacing the old `model_name = body.model or served_model_name` at :427/:580. It also supplies ready tests/test_api_server_model_identity.py (24 tests; 4 failed / 20 passed at base, 24 passed patched). CRITICAL PRECEDENT: benchmarks/ledger/041759.json records an ACCEPTED model-name validation (api-041759) on these same handlers, so this is a live regression, not a new wish; and the sibling change api-045005 was REJECTED by gate 045005 with perf_index 0.994729 and rounds 1.006/1.004/0.967/0.989 -- a pure-noise rejection, because bench_gate.py drives the engine directly and never imports api_server, so this code is outside the timed path. Re-filing it under the perf gate will be re-rejected on noise; it has to be routed as a correctness change (or explicitly pre-declared non-timed) and cite 045005. False-positive sweep was clean: README.md:92 'Qwen3-0.6B' is the basename default, and examples/api_client.py takes the first /v1/models id, so neither path depends on the server echoing a cosmetic string. Wire-visible risk to state up front: a proxy that relies on the echo would now get 404.",
+  "d231008 (PROPOSE, construction-ready, REGRESSION class -- second in the queue): the loader accepts a checkpoint whose tensor-parallel span is neither 1 nor the world size. At 773b1825 with W=4, a C=1 checkpoint is bit-exact on all four ranks, while a C=2 checkpoint lets ranks 0-1 load a legal-but-foreign window at exit code 0 (Column relerr 1.361/1.612, Row 1.299/1.559) and ranks 2-3 die inside narrow. Root cause: ColumnParallelLinear:160 and RowParallelLinear:230 derive shard_size from the DESTINATION param, so _require_exact_shape at loader.py:108 sees src.shape == dst.shape after the narrow by construction. Fix supplied as a diff: _require_tp_span(span, world, ...) at loader.py:97 (raise at :111-119), called from the shape-equal branch at :137-149, span = world * dst_dim / ckpt_dim on the single differing dim, accepting only 1 or world. Verified: 4 red-on-base rows (the silent ranks) become green, 13-collected test file supplied, 37 existing loader tests and 31 layout/model/panel tests unchanged, real Qwen3-0.6B loads clean at tp=1 and tp=4 (qkv (4096,1024) / (1024,1024) per rank, all finite). Residual, not introduced: out-of-range ranks still get the older narrow message; both refuse, so no rank keeps a wrong window.",
+  "f231008 (PROPOSE, construction-ready): api_server.py:143 rebuilds chat messages as {\"role\": m.role, \"content\": m.text()}, silently dropping tool_calls / tool_call_id / name that protocol.py:33-38 explicitly declares (_LENIENT extra=allow) -- a tool-call transcript arrives at the template as an empty assistant turn. Repro: 2 red rows, patched 2 passed, 44 api_server tests green; fix is a 17-line helper at :143. Same routing caveat as c231008: api_server is outside the gate-timed path, so this is a correctness change and must not be sent through the perf gate.",
+  "e231008 (PROPOSE, NOT buildable under this round's rules): sentinel_cases relaxes the per-case regression floor 0.95 -> 0.90 (scripts/run_gate.py:396) with no evidence that the case is actually untouched, and because the flag is CLI-supplied it can be added on the rerun AFTER a regression is visible. Repro supplied: prefill ttft ratio 0.940 with --sentinel-cases prefill_512 -> perf_index 1.0596, passed=True, reasons []. This is a real gate hole, but closing it changes a pinned policy: tests/test_gate_finite_guard.py::_sentinel_wide_band pins the current relaxed band (decode_b8 ratio 0.92 + sentinel passes), so the test and the threshold have to move together, which is a unilateral 评测口径 change -- forbidden by the standing rules. Carry it as a design item that needs an explicit policy decision, not as a cycle candidate."
+ ],
+ "other_lane_results": [
+  "a231008 (ABSTAIN): decode is occupancy-bound at M=8, not DRAM- or dispatch-bound. GEMMs at M=8 run 21-27 GB/s against a 60 GB/s measured wall and a step effective rate of 18.5 GB/s; per-layer costs qkv 0.777 / gate_up 1.136 / o_proj 0.353 / down 0.464 ms plus lm_head 24.4 ms. The decisive datum: an M=1 GEMV on the same hot weights hits 139.8 GB/s, so the gap is occupancy, and panel sweeps are flat (qkv 8/16/32 ~ 19.8 GB/s; gate_up 16-64 panels is bit-exact but worth only 2-2.9%, inside noise). Every vocab-chunk / out= / mm-head variant is 1.8-3.0x slower and the bmm chunks are not bit-exact. Bar 1.03 needs ~1.4x the current byte rate at M=8, which no panel count delivers -- this door should be treated as closed for the b8 path.",
+  "b231008 (ABSTAIN): prefill chunking/dispatch is dead as a lever. The one big redundant materialisation -- full-vocabulary logits -- is already sliced to the last token per sequence at embed_head.py:66-69 (measured logits [1,151936] = 5.2 ms vs 362.5 ms for 512 rows, a 70x difference), so there is no bit-exact removal left. The elementwise tail is not dispatch-bound either: 1552 elementwise-like calls cost 79.8 ms while fixed per-call dispatch is ~5.0 us, so making every dispatch in the tail free buys ~7.7 ms (~0.7% of 1085 ms ttft). Chunking is slower and not bit-exact: 2x256 is +1.4% and 4x128 is +8.0% vs one 512 forward, because smaller M degrades the 112 GEMMs that are 79% of the time. A 27 ms win on 1085 ms is 3.5x the entire realistic dispatch budget, so the remaining headroom is kernel fusion (the 70-80 ms elementwise tail), which is not bit-exact under eager torch.",
+  "g231008 (ABSTAIN): engine/KV state held under adversarial load. KV-block refcount and ownership, abort double-free, requeue, prefix-cache discount balance and seed determinism all held across 80+ randomized trials (free blocks returned 64/64, 43 tests green). This lane found no defect this round.",
+  "h231008 (ABSTAIN): the decode forward structure is already tight. Real step 138.65 ms (synthetic mirror-live), aten::bmm self-CPU 105.73 ms over 113 calls (76%), all linears replaced by zeros 18.62 ms (13.4%), the bare 28-iteration nn.Module loop with every submodule stubbed 0.149 ms (0.11%), allocation-ish ops 1.23 ms (0.9%). Allocation-reuse ceiling is ~2.0 ms = 1.4%, and the 0.86 ms output relayout cannot be dropped without changing the GEMM decomposition. TRANSFER NOTES worth keeping for other lanes: (1) decode_b8 does ~9.5 GFLOP/step over 2.38 GB of weights, i.e. 68.7 GFLOPS at AI 4.0 flop/byte against a machine balance of ~3.4, so b8 sits ON the fp32 CPU ridge -- pure byte-shaving has limited headroom and any >=3% win must come from the 13.4% non-GEMM tail (mul 2.85 + copy_ 2.71 + silu 2.00 + pow 1.45 + add 1.20 + sum 0.92 + div_ 0.92 ~ 11 ms of RMSNorm/RoPE/SiLU dispatch on [8,1024..3072] tensors), which is fusion territory; (2) the panel path costs 0.86 ms/step in output relayout plus ~1.4 ms in operand expand, so a bmm with a shape-keyed persistent out= buffer is the only bit-exact allocation change available and it is capped at ~1.4%. Methodological warning for anyone re-measuring: the mirror-on vs mirror-off delta is 138.65 vs 153.83 ms, so the b8 paged gather costs ~15 ms when the mirror is disabled -- keep the mirror live or the cost will be mis-attributed to the forward structure."
+ ],
+ "main_touched": false,
+ "changed_files": [
+  "benchmarks/results/gates/231008/no_gate.json",
+  "benchmarks/results/gates/231008/pytest.json",
+  "benchmarks/ledger/231008.json"
+ ],
+ "candidate_changed_files": []
+}

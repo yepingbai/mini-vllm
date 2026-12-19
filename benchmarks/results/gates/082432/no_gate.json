@@ -1,0 +1,64 @@
+{
+  "cycle": "082432",
+  "kind": "no_gate",
+  "decision": "rejected",
+  "reason": "NO GATE SPENT, AND ONE TOOLING SUPPLEMENT. TL approved one proposal plus the one pure test/tool supplement TEAM_PROTOCOL.md:143 allows: (c7docs-class main) d7docs, append runbook section 7.529, a defect register for two client-reachable defects reproduced at this HEAD - ChatMessage.text() is not total over the parts its own schema accepts (500 server_error instead of 400 for {\"type\":\"text\",\"text\":123}; silently dropped image/audio parts answered 200), and the addressable-vocab mask applied after the greedy argmax (reproducible out-of-range id when vocab_size < lm_head rows, latent for this checkpoint); and (supplement) d4evid, make scripts/record_ledger.py print the exact MEASURED_UNSTABLE pin append plus a --dry-run, with tests/test_record_ledger_pin_hint.py. Neither is a source change to the engine: no file under mini_vllm/, benchmarks/bench_gate.py, scripts/run_gate.py or benchmarks/golden changed, so no measurement could certify either and perf_index is pinned to exactly 1.0 per A243.",
+  "cycle_note": "The defects are FILED, not fixed: a protocol.py or sampler.py change is a source change with no gate that can certify it and no written clause that authorises a no-gate source landing (PROPOSAL_NON_PERF_LANDING.md is still DRAFT). What lands is the register a human can ratify, plus a tooling fix that removes a recurring self-inflicted red (the pin was edited after the suite ran in 191509, 225740 and 075232).",
+  "perf_index": 1.0,
+  "timed_path_untouched": true,
+  "changed_files": [
+    "docs/CYCLE_RUNBOOK.md",
+    "scripts/record_ledger.py",
+    "tests/test_record_ledger_pin_hint.py",
+    "benchmarks/ledger/082432.json",
+    "benchmarks/results/GATE_REGISTRY.md",
+    "benchmarks/results/PERF_TREND.md",
+    "benchmarks/results/dashboard/dashboard.json",
+    "benchmarks/results/dashboard/index.html",
+    "benchmarks/results/dashboard/ledger-index.json",
+    "benchmarks/results/dashboard/live-cycles-data.js",
+    "benchmarks/results/dashboard/live.html",
+    "benchmarks/results/figs/perf_trend.svg",
+    "benchmarks/results/gate_registry.json",
+    "benchmarks/results/gates/082432/no_gate.json",
+    "benchmarks/results/gates/082432/proposals.json",
+    "benchmarks/results/gates/082432/proposals_decision.json",
+    "benchmarks/results/gates/082432/pytest.json"
+  ],
+  "test_suite": "python -m pytest -q -p no:cacheprovider tests/test_gate_registry.py tests/test_record_ledger_pin_hint.py tests/test_record_ledger_atomic.py tests/test_record_ledger_comparison_guard.py tests/test_ledger_g2_gate.py tests/test_check_evidence_doc_cli_flags.py -> 97 passed in 4.71s",
+  "accuracy": {
+    "gate_invoked": false,
+    "why": "no engine code changed; accuracy is a property of the model path, which this round did not touch"
+  },
+  "proposals": {
+    "dispatched": 8,
+    "submitted": 8,
+    "filed": [
+      "d1samp",
+      "d2api",
+      "d4evid",
+      "d7docs"
+    ],
+    "approved": "d7docs",
+    "supplement": "d4evid"
+  },
+  "approved_proposal": "d7docs",
+  "no_gate_why": "the main change is documentation and the supplement is tooling that cannot run inside a gate; a gate would measure noise and could certify nothing about either",
+  "spent": {
+    "gate_seconds": 0,
+    "microbench_seconds": 0,
+    "note": "d3perf ran one 2.4 s pure-torch head read under /tmp; no engine, no gate, no serve"
+  },
+  "changed_files_note": "runbook + recorder script + its new test + this round's own record (gate dir + ledger row) + the nine publisher-regenerated projections; declared before the artifacts commit exists",
+  "regenerated_artifacts_by_publish": [
+    "benchmarks/results/GATE_REGISTRY.md",
+    "benchmarks/results/PERF_TREND.md",
+    "benchmarks/results/dashboard/dashboard.json",
+    "benchmarks/results/dashboard/index.html",
+    "benchmarks/results/dashboard/ledger-index.json",
+    "benchmarks/results/dashboard/live-cycles-data.js",
+    "benchmarks/results/dashboard/live.html",
+    "benchmarks/results/figs/perf_trend.svg",
+    "benchmarks/results/gate_registry.json"
+  ]
+}

@@ -1,0 +1,44 @@
+{
+  "id": "040656-p3",
+  "lane": "Linear / GEMM / prefill fusion (mini_vllm/layers/linear.py, model forward)",
+  "agent": "r3-040656",
+  "hypothesis": "The last unclaimed bit-exact win in the panel-bmm decode path is the rows>=2 re-layout copy at linear.py:116-119: `torch.bmm(x.expand(C,-1,-1), weight_panels)` returns [C, rows, panels] and `out.transpose(0,1).reshape(rows, out_features)` materialises a fresh [rows, C*panels] fp32 tensor. The copy's logical column order is already correct (flatten index c*panels + j IS output column c*panels + j), so this is a pure physical transpose, not a permutation; no view can express it because a contiguous [C, rows, panels] buffer has no stride triple that yields [rows, C*panels]. Therefore the only remaining single-variable move is to make that copy cheaper (persistent per-module out buffer + single `out.copy_` into it, removing one 16.9 MiB allocation and one lazy-init poll per linear per step), which bounds the recoverable time by the copy's own cost.",
+  "single_variable": "Replace the allocating `out.transpose(0, 1).reshape(rows, out_features)` at mini_vllm/layers/linear.py:119 with a copy into a per-module cached (rows_max, out_features) buffer held in the existing `_linear_cache` entry, i.e. buffer reuse only; the bmm, the panel plan, the weight view and every arithmetic operation stay byte-identical.",
+  "files": [
+    "mini_vllm/layers/linear.py"
+  ],
+  "expected_effect": "Best case +2.15 ms on the ~101.55 ms b8 decode step (the full measured cost of the re-layout copy, i.e. the copy becomes free), which is 2.1% of the step. Realistically ~0.5-1.0 ms because the strided 8-row write traffic (~35.4 MB read+write per step) is unchanged; only the allocator/cache-lookup overhead disappears.",
+  "perf_index_max": 1.0216,
+  "below_bar": true,
+  "ceiling_basis": "b8 step = 8 tokens / 78.76 tok/s = 101.55 ms; bar 1.092727 needs that step to shrink by 8.619 ms (101.55 - 101.55/1.092727). The entire object of this candidate is the re-layout copy, measured at 2.15 ms/step (16.89 MiB moved). Even with the copy reduced to exactly zero the index ceiling is 101.55/(101.55-2.15) = 1.0216, i.e. 4.0x short of the 8.619 ms the bar demands and 4.3x short of the 74.4 ms prefill-side bar (prefill M>8 does not take the panel branch at all, so this copy does not even exist there). No arrangement of this copy, fused or not, can reach 1.092727.",
+  "measurements": [
+    {
+      "what": "Re-layout copy volume per b8 decode step: sum of out_features over 28 layers (qkv 4096 + o_proj 1024 + gate_up 6144 + down 3072 = 14336 each) + lm_head 151936 = 553,344 columns; 553,344 x 8 rows x 4 B = 17,707,008 B = 16.89 MiB",
+      "value": "16.89 MiB/step (17,707,008 B)",
+      "source": "arithmetic from mini_vllm/layers/linear.py:116-119 plus Qwen3-0.6B geometry (28 layers, hidden 1024, intermediate 3072, 16 q / 8 kv heads, head_dim 128, vocab 151936)"
+    },
+    {
+      "what": "Cost of the transpose+reshape itself, measured on synthetic tensors of exactly these per-layer shapes at 8 threads (no model, no benchmark harness, 20 iterations)",
+      "value": "2.257 ms/step at 582,016 equivalent columns; scaled to the true 553,344 columns = 2.15 ms/step",
+      "source": "local torch micro-probe, torch.set_num_threads(8), 2026-12-17, this lane"
+    },
+    {
+      "what": "b8 decode step time implied by the frozen baseline",
+      "value": "101.55 ms/step (8 / 78.76 tok/s)",
+      "source": "frozen B8 = 78.76 tok/s, benchmarks/results/gates/232007/no_gate.json"
+    },
+    {
+      "what": "Index ceiling if the copy were made entirely free",
+      "value": "1.0216 (101.55 / 99.40)",
+      "source": "derived from the two measurements above"
+    },
+    {
+      "what": "Is the re-layout a column permutation? No: bmm batch c holds output columns c*panels .. (c+1)*panels-1 and the reshape flattens (c, j) to flat index c*panels + j, which equals the wanted column index exactly, so the values land in the correct columns and only the physical layout (batch-major [C, rows, panels] -> row-major [rows, C, panels]) is wrong. A view is impossible because no stride triple of the contiguous bmm output describes [rows, C*panels].",
+      "value": "identity permutation, unavoidable physical transpose",
+      "source": "code reading of mini_vllm/layers/linear.py:112-120 (panels = weight.size(0)//n_panels; weight.view(n_panels, panels, in).transpose(1,2) keeps panel c = contiguous column block c*panels..)"
+    }
+  ],
+  "risk": "Low: buffer reuse changes no arithmetic, so bit-exactness is preserved by construction; the only hazards are (i) a cached buffer outliving a weight re-plan (data_ptr key already invalidates the entry, so the buffer must live in the same cache entry, and `rows` can vary within a step so the buffer must be sliced [rows_max] and then written with out[:rows].copy_), (ii) silent aliasing if the returned slice is retained across steps by a caller that stores activations (decode does not, but the risk is real for any future KV/attn buffer capture), and (iii) the gain is inside measurement noise of a 101.55 ms step, so it must not be presented as a bar-clearing change. No bf16/quant, no reassociation, no change to the panel plan.",
+  "test_plan": "1) Bit-exactness: run the existing numerics tests plus an A/B over the same seed comparing _linear output for rows in {1,2,8} against plain F.linear on real loaded weights, asserting torch.equal (not allclose) on every one of the 553,344 output columns. 2) Aliasing: assert the returned tensor is not the same storage as the cached buffer after the call and that two consecutive forward passes with different `rows` do not corrupt each other. 3) Timing: only after the gate CPU is free, one b8 decode A/B (baseline vs buffer-reuse) with >=5 repeats; expected <= +2.15 ms, and treat any result above +2.2 ms as noise or a regression in the allocator path. 4) Do NOT spend a gate slot on this alone: at perf_index_max 1.0216 it cannot clear 1.092727, so it is only worth folding into a change that already clears the bar for another reason.",
+  "transcribed": false
+}

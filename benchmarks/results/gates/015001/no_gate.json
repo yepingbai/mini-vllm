@@ -1,0 +1,47 @@
+{
+  "cycle": "015001",
+  "kind": "no_gate",
+  "decision": "rejected",
+  "branch": "bench-dev-improved-015001-agent1",
+  "base_sha": "c9d0102",
+  "main_touched": false,
+  "passed": false,
+  "perf_index": 1.0,
+  "failure_reasons": [],
+  "b8_tok_s": 78.76,
+  "b8_basis": "not re-measured. 78.76 is v011's decode_b8 candidate (row 033005), the newest accepted row the board actually measured; this cycle changed no engine file, no gate code and no golden case.",
+  "approved_proposal": "an accuracy artifact's branch must be the branch its row names",
+  "one_variable": "whether the branch an accuracy artifact records it ran on -- accuracy.json's git_branch, the branch the twelve answers were produced on -- is the branch the cycle's ledger row names, or is trusted because A67 pairs the two files on the accuracy digest (passed/exact/total/token_agreement/git_commit) and never reads the branch; eight tests covering a matching branch, another branch, a row without a branch, an artifact without one, a gate dir without an accuracy file, a gate dir without a row, an unreadable artifact and two dirs counted separately, no measurement.",
+  "reason": "A67 binds accuracy.json's pass counts, digest and git_commit to the ledger row, A68 checks the expected tokens and A131 scores the token agreement; git_branch -- where the twelve answers were produced -- was read by nothing. An accuracy run taken on another cycle's branch (a stale checkout, a reused terminal) would still certify this cycle's 12/12 while the artifact and its row quietly name different branches, and every count in both files would agree. Measured before proposing: all 122 archived accuracy.json files name the branch their row records, so the arm reports and does not rewrite. No engine, gate, threshold or golden case changed; run_gate never started.",
+  "proposals": {
+    "filed": [
+      "015001-accuracy-branch"
+    ],
+    "approved": "015001-accuracy-branch",
+    "approved_round": "release-safety",
+    "not_filed": [],
+    "record": "benchmarks/results/gates/015001/proposals_decision.json"
+  },
+  "changed_files": [
+    "scripts/check_evidence.py",
+    "tests/test_check_evidence_accuracy_branch.py",
+    "README.md",
+    "benchmarks/results/gates/015001/proposals_decision.json",
+    "benchmarks/results/gates/015001/pytest.json",
+    "benchmarks/results/gates/015001/no_gate.json",
+    ".orchestrator/proposals/015001/",
+    "benchmarks/ledger/015001.json"
+  ],
+  "test_suite": {
+    "artifact": "benchmarks/results/gates/015001/pytest.json",
+    "baseline": 2312,
+    "passed": 2320,
+    "failed": 0,
+    "delta": 8,
+    "raw": "2320 passed, 1 warning",
+    "note": "full suite on branch bench-dev-improved-015001-agent1 with the accuracy-branch arm in place (2320 = 2312 baseline + 8 new tests)."
+  },
+  "timed_path_untouched": true,
+  "timed_path_proof": "The construction touched only scripts/check_evidence.py, one new test file and README.md; git status --porcelain otherwise shows only benchmarks/results/gates/015001/ and (after publish) the regenerated derived artifacts. Nothing under mini_vllm/, benchmarks/golden/, benchmarks/bench_gate.py or scripts/run_gate.py is touched and run_gate was never started.",
+  "notes": "Release-safety arm A137: accuracy git_branch vs row branch. Advisory WARN, no threshold, no opt-in. Post-publish archive is 541 rows."
+}

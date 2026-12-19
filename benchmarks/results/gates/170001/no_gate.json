@@ -1,0 +1,111 @@
+{
+  "cycle": "170001",
+  "kind": "no_gate",
+  "branch": "bench-dev-improved-170001-agent1",
+  "base_sha": "58a6a87",
+  "approved_proposal": "t170200 (tooling / evidence lane, filed this cycle): the post-publish verifier check_release_state.py globs versions/v*/manifest.json and builds its bundle list from the directory name plus manifest['run_id'], but never binds manifest['version'] to the directory it sits in -- so a bundle that lies about its slot publishes green. The producer refuses exactly this: version_snapshot.py:185-189 raises BundleError('manifest declares version ... but the directory is ...; refusing a bundle that lies about its slot'), and update_index catalogues by manifest['version'], so index.json would name a vNNN that does not exist. Measured on base 58a6a87 with the in-tree fixture: clean fixture (0, []); v001 manifest edited to \"version\": \"v009\" -> (0, []) i.e. green.",
+  "decision": "rejected",
+  "timeout": false,
+  "passed": false,
+  "perf_index": 1.0,
+  "b8_tok_s": 80.25020714912088,
+  "b8_basis": "unchanged; accepted v010 level (run_id 091641) metrics.decode_b8.candidate.primary_tok_s. No timing and no gate were run this cycle.",
+  "one_variable": "one variable in the release verifier: whether a frozen version bundle's declared slot is bound to the directory it is stored in. Before, check_release_state.py:209 looped over bundles carrying (name, run_id, manifest) and checked only the run_id against the canonically accepted set and the cumulative chain against the row; manifest['version'] was read by no check at all. After, each bundle gets one extra check -- str(manifest.get('version') or '') == name -- appending a problem that names both values. The producer (version_snapshot.py), the index builder, the dashboard, the ledger schema and the gate are untouched.",
+  "changed_files": [
+    "scripts/check_release_state.py",
+    "tests/test_release_state.py",
+    "benchmarks/results/gates/170001/no_gate.json",
+    "benchmarks/results/gates/170001/pytest.json",
+    "benchmarks/ledger/170001.json"
+  ],
+  "timed_path_untouched": true,
+  "timed_path_proof": [
+    "the construction commit 04ac596 (cherry-picked to prerelease as 906e2fe) touches two files: scripts/check_release_state.py (six lines inside the existing bundles loop) and tests/test_release_state.py (two appended cases).",
+    "check_release_state.py is a post-publish auditor run by hand at the end of a cycle; it is not imported by the server, the engine, the scheduler, the sampler, the KV pool or the measurement harness.",
+    "the gate's 8x128 benchmark never invokes the verifier, and `git diff 58a6a87 HEAD -- benchmarks/golden/ benchmarks/bench_gate.py scripts/run_gate.py` is empty: no golden input, no gate geometry, no threshold and no measurement convention was touched.",
+    "full suite on the patched prerelease tree: 1154 passed, 1 warning in 42.89s -- the base 1152 plus the two new cases; no existing fixture needed a change, and the real repo still reports ok:true with problems []."
+  ],
+  "reason": "An evidence/tooling landing in the verification machinery, so the 1.03 bar is not in play and no gate was burned. The hole is an asymmetric contract: version_snapshot.py:185-189 refuses a bundle whose manifest declares a version other than its directory and update_index then catalogues by the declared field, so the verifier was the last gate that could catch a hand-edited or mis-generated bundle -- and it never read the field. Consequences today: (a) a v001 manifest claiming \"version\": \"v009\" yields ok:true, exit 0, an empty problem list, and a dashboard/index that would name a directory which does not exist; (b) the same file silently accepted a manifest with the field removed, so the fail-closed direction was missing too; (c) the real archive is self-consistent, so no retro-fail: the tightened verifier still reports ok:true, problems [] on the live tree. Proven red first in-repo: the two new cases fail on the unpatched scripts/check_release_state.py (git stash of that one file -> 2 failed, 19 deselected) and pass with it (21 passed). perf_index is exactly 1.0 because nothing on the timed path changed.",
+  "correctness_evidence": {
+    "bite": "the two new cases in tests/test_release_state.py pin both directions: test_manifest_lying_about_its_slot_fails edits the fixture's v001 manifest to declare v009 and requires exit 1 with a problem containing 'lie about its slot'; test_manifest_without_a_declared_version_fails_closed removes the field entirely and requires the same refusal, so the check cannot be satisfied by an absent value. Both reuse the existing make_repo/run helpers, so they assert through the real CLI entry point, not an internal helper.",
+    "red_first": "`python3 -m pytest tests/test_release_state.py -q -k \"slot or declared_version\"` with scripts/check_release_state.py reverted to 58a6a87 (git stash of that one file): 2 failed, 19 deselected in 0.63s. With the patch: 21 passed in 3.08s.",
+    "positive_control": "the eighteen pre-existing cases in the same file stay green, including the clean-fixture pass and the not-pushed / dashboard-mismatch / index-mismatch negatives, so the new check does not fire on a consistent cycle.",
+    "adjacent_regression": "`python3 scripts/check_release_state.py` on the live prerelease tree: ok:true, problems []; full suite 1154 passed."
+  },
+  "rule7_note": "T0 17:00:01, T+6 = 17:06:01. The construction commit 04ac596 was made at 17:02:58 = T+2:57, inside the box, and cherry-picked to prerelease as 906e2fe immediately after; the red run preceded the commit. No gate existed to start, so the T+7 gate-start target does not apply. The approved variable was filed by this cycle's own t-lane (t170200) and verified in-repo against 58a6a87 rather than trusted. The carried m165440 was NOT landed: the TL re-ran its reproducer and the IndexError comes from the harness calling can_append() before append_token() and may_append() after, so _needs_new_block() sees two different sequence lengths -- the scheduler (scheduler.py:109-118) evaluates both on the same length. Its claimed can_allocate/allocate double charge also does not hold: both count num_blocks - matched_in_used. The lane's finding is therefore recorded as a rejected proposal, not a fix.",
+  "proposals": [
+    {
+      "id": "t170200",
+      "lane": "tooling / evidence arms",
+      "verdict": "ACCEPTED and landed",
+      "gist": "the post-publish verifier never bound a version bundle's declared slot to its own directory, so a manifest that lied about vNNN published green while the producer refuses exactly that and the index catalogues by the declared field.",
+      "red_count": 2
+    },
+    {
+      "id": "k170145",
+      "lane": "kernel / sampler / detokenizer",
+      "verdict": "rejected this cycle, queued",
+      "gist": "detokenizer.finalize() gates the stop_token_ids trim on text.startswith(trimmed), where text is the incremental _text and trimmed a fresh decode of token_ids[:-1]; _decode_pending's None fallback can replace _text at that moment, so the prefix test compares two different decodings and the stop token's text leaks. Measured with a fake rewriting tokenizer (' .' -> '.'): update([1,2]) -> 'a ', finalize([1,2,3]) -> '.' instead of ''.",
+      "red_count": 1
+    },
+    {
+      "id": "r170410",
+      "lane": "release / ledger / publish",
+      "verdict": "rejected this cycle, queued",
+      "gist": "_index_from_ratios guards only `ratio is None`, so boolean ratios derive a clean 1.0 and a corrupt accepted row with perf_index 1.0 passes the chain check, a string ratio raises TypeError outside the LedgerIntegrityError guard, and a negative ratio yields a complex number.",
+      "red_count": 3
+    },
+    {
+      "id": "m170256",
+      "lane": "memory / KV cache / threads",
+      "verdict": "rejected this cycle, queued",
+      "gist": "allocate_kv_mirror parses MINI_VLLM_KV_MIRROR_MB and its sibling with an unguarded int(), so '300MB' raises an anonymous ValueError after the model load, unlike every sibling knob which names the variable.",
+      "red_count": 2
+    },
+    {
+      "id": "c170331",
+      "lane": "client surface",
+      "verdict": "rejected this cycle, queued",
+      "gist": "streaming /v1/completions with n>1 + include_usage bills the prompt from the index%n==0 slot only, so a failing candidate 0 drops prompt_tokens to 0 while returning 200 and [DONE]; the chat sibling already uses usages[min(usages)].",
+      "red_count": 2
+    },
+    {
+      "id": "s170300",
+      "lane": "scheduler / sequence",
+      "verdict": "null result, no defect",
+      "gist": "preempt/resume accounting, abort(), _finish_reason, admission/chunking and the 8-field transport all re-read and clean; the unreachable 'KV cache too small' branch only reproduces through a Config the loader rejects, so it was not filed.",
+      "red_count": 0
+    },
+    {
+      "id": "a170218",
+      "lane": "attention / model math",
+      "verdict": "null result, no defect",
+      "gist": "rotary, RMSNorm (both entry points), SiluAndMul, _cache_view vs _gather_cached and the hoisted-slot KV store are all bit-identical to their references on torch CPU fp32; the two unpinned seams (step memo, data_ptr panel plan) cannot cross-read by construction.",
+      "red_count": 0
+    },
+    {
+      "id": "l170226",
+      "lane": "loader / config / tokenizer",
+      "verdict": "null result, no defect",
+      "gist": "config validation, loader's six hardening seams, detokenizer floor/hold-back and the tokenizer call sites all re-read; every genuine hole is already deferred (l163002, l164001, l161020, l160003-r2).",
+      "red_count": 0
+    }
+  ],
+  "deferred_findings": [
+    "k170145 (1 red, filed this cycle): detokenizer.finalize() (detokenizer.py:229-238) compares the incrementally accumulated _text against a fresh decode of token_ids[:-1], so when _decode_pending's None fallback re-decodes at that moment the startswith() test fails and the stop token's own text stays in the completion -- asymmetric with the stop-string path, which truncates unconditionally (:246-247).",
+    "r170410 (3 red, filed this cycle): check_release_state._index_from_ratios (scripts/check_release_state.py:104-116) guards only None, so bool ratios derive 1.0 and a corrupt accepted row passes, a string ratio raises TypeError outside the integrity guard, and a negative ratio yields a complex number.",
+    "m170256 (2 red, filed this cycle): allocate_kv_mirror's env knobs (model_runner.py:293,296) parse with an unguarded int(), so a typo raises an anonymous ValueError after the model load instead of naming the variable as platform.py:56/79 do.",
+    "c170331 (2 red, filed this cycle): streaming /v1/completions with n>1 + include_usage bills the prompt only from the index%n==0 candidate (api_server.py:516-520), so a failing candidate 0 reports prompt_tokens 0 with HTTP 200 and [DONE]; the chat path already uses usages[min(usages)] (api_server.py:666).",
+    "m165440 (re-checked and REJECTED this cycle in the TL, not deferred): its IndexError reproducer calls can_append() before append_token() and may_append() after, so _needs_new_block() evaluates two different lengths; the scheduler (scheduler.py:109-118) calls them on the same length, and the claimed can_allocate/allocate double charge does not exist (both count num_blocks - matched_in_used). Its assertions about a block being both free and used were not reproduced under the scheduler's order.",
+    "carried queue unchanged, in rank order: t163002 (3 red, A13 never reads a frozen bundle's own declared file contract -- versions/vNNN/manifest.json declares six payload files but only three are bound, so trend.json/dashboard.html/README.md can be deleted or the declaration forged and check_evidence still passes), t164002 (3 red, an accepted ledger row may record an unapproved G0 scope; tl_approval is written at record_ledger.py:349/379 and read by nothing), l163002 (4 red, a checkpoint whose tokenizer declares no eos is admitted with config.eos=None; EOS silently ignored, first min_tokens>=2 step dies with TypeError in prepare_bans), l165211 (5 red, 4 on base, api_server.py:139-142 blanket except Exception around apply_chat_template serves a fabricated transcript for an injected role='user\\nassistant: pwned'), l164001 (4 red, Config accepts any non-floating torch.dtype), c163612 (5 red, a model name the server does not serve is admitted on all five POST doors and echoed back), c164257 (3 red, chat content-part text 500 + silently dropped vision parts), c165118 (3 red, ChatMessage.name admitted then dropped), r164332 (3 red, check_release_state never binds a frozen bundle's own perf_index to its row), r165318 (6 red, dashboard summary b1/b8/prefill_ms/latest_perf_index/latest_cycle/cycles unbound), r163430 (4 red, record_ledger admits an accepted row whose perf_index is not the geometric mean of its own case ratios), a163412 (3 red, attention.py:325 clamp_(min=0) on an int64 view writes 0 over the -1 sentinel of the shared block table), a165253 (3 red, RMSNorm's dtype cast is dead: layernorm.py:31-33 casts out then multiplies by the fp32 weight, so a non-fp32 input returns fp32), m164509 (3 red, the engine never sets torch's intra-op thread count, so the accepted prefill-widening lever is unreachable on the serve path and --threads does not exist), m163700 (3 red, the dense KV mirror is sized from a fixed 300 MiB budget with no relation to available memory or the paged pool), k163002 (3 red, finalize() strips a trailing U+FFFD so a length-truncated completion is not the detokenization of the token_ids returned beside it), s165423 (3 red, Sequence.__setstate__ transports KV geometry but not seq_id/status, so an unpickled worker sequence AttributeErrors in plan_kv_mirror; gated by allocate_kv_mirror's eager-only return), s164531 (3 red, unchecked scheduler queue membership drops a sampled token -- latent, no in-repo caller), s162001 (3 red, can_allocate demands the whole prompt's blocks up front while _schedule writes one chunk per step; needs a protocol ack), c161020 (5 red, --default-max-tokens accepted at 0/negative then 400s every request that omits the field), t162001 (3 red, invalid_token_ids copied at record_ledger.py:409 and read by nobody), r162001 (4 red, ledger_integrity.py:45-48 never checks run_id uniqueness), k160003-r2 (4 red, async handlers run blocking tokenizer work on the event loop), c162001 (7 red, seed domain), k162001 (3 red, streamed stop leak below min_tokens), t161020 (2 red, gate raw.json never read; A20 arm), r161020 (4 red, remote arm reads one scalar), m162001 (2 red, RLIMIT_AS/DATA unread), m160003-r2 (3 red, prefill_threads vs affinity mask), meth-160003-r2 (3 red, Z1 id/date), rel-160003-r2 (4 red, versions/index.json unverified), l161020 (2 red, quantised config admitted as fp32), l160003-r2 (2 red, loader skips known keys), s161020 (2 red, preemption counter dropped), m161020/m153001 (3 red, allocate_kv_cache layer count), a160003-r2 (2 red, -1 sentinel read semantics), a161020/a155012 (3 red, Attention.scale dead on naive path; a164147 re-confirmed it as a duplicate), s155012 (2 red, postprocess zip), rope_scaling silence (5 red), c155012 (2 red, max_model_len clamp), k155012 (2 red, stop-string length), k165430 (null), t155012 (A18), r155012 (A19), m155012 (cgroup v1), mem154122, akv-154122, k153001, s153001, m153001, a153001, meth-153001, l153001, c153001, c154122, k154122, akv-152001, sched-152001, l152001, c152001, mem-152001, samp-152001, k151114, t151114, r151114, s151114, c151114, a151114, l151114, plus the samp/sched/lin/attn/mem/corr/meth minors. Lane a is exhausted (a170218 null, a162001 null, a164147 duplicate); lane l and lane s were null again this cycle apart from the items above."
+  ],
+  "main_touched": false,
+  "test_suite": {
+    "passed": 1154,
+    "failed": 0,
+    "errors": 0,
+    "artifact": "benchmarks/results/gates/170001/pytest.json",
+    "result": "1154 passed, 1 warning in 42.89s",
+    "note": "full suite on the patched prerelease tree (906e2fe): python3 -m pytest tests -q -> 1154 passed, 0 failed. That is the base commit's 1152 plus the two new cases in tests/test_release_state.py; no existing test needed a fixture change."
+  }
+}

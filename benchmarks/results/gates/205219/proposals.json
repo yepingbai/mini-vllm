@@ -1,0 +1,195 @@
+{
+  "schema_version": 1,
+  "cycle": "205219",
+  "filed_lanes": [
+    {
+      "lane": "lane1",
+      "id": "205219-lane1-recorded-lease-authority",
+      "filed_at": "/data/home/lucasbai/dsh_output/205219/lane1/proposal.json",
+      "filed_clock": "20:58:11",
+      "single_variable": "Where acquire() gets the TTL that governs a HELD lock: today from the incoming caller's argument; after the change from the owner record's own `lock_ttl_min`, falling back to the caller's argument when the record has no usable value. Nothing else changes -- not the mtime clock (lock_age_s), not the detach/rename protocol, not the ownership proof, not the exit codes.",
+      "effort_minutes": 30,
+      "gate_required": false,
+      "verdict": "approved",
+      "verdict_reason": "Queue #1. A measured contract lie in the lock protocol (declared lease never recorded, staleness decided by the newcomer), fixed by 3 lines + a helper with a fallback control, no counter/arm/archive/timed path, and 47 existing tests take the fallback path by construction so the change cannot silently alter them."
+    },
+    {
+      "lane": "lane2",
+      "id": "lane2-205219",
+      "filed_at": "/data/home/lucasbai/dsh_output/205219/lane2/proposal.json",
+      "filed_clock": "21:00:21",
+      "single_variable": "The storage order of the dense decode mirror (and only that): kv_mirror becomes [2, layers, rows, num_kv_heads, stride, head_dim], the decode slice becomes k_mirror[:batch, :, :max_len] consumed directly as [B, H_kv, L, D], and mirror_index becomes a head-major flat index (row*H*stride + h*stride + pos) so the fill writes the same cells. No threshold, no dtype, no masking, no scheduler and no golden change.",
+      "effort_minutes": 95,
+      "gate_required": true,
+      "verdict": "defer",
+      "verdict_reason": "Honest and load-bearing self-assessment: the head-major mirror removes 4.13 of 5.62 ms/step, i.e. b8 ratio ~1.0425, but b1 and prefill_512 never plan a mirror row, so perf_index = (1.0*1.0425*1.0)^(1/3) ~= 1.014 < 1.03. Correct call to refuse the gate; it stays the largest single perf lever and returns only paired with the redundant paged-store deletion (10.95 ms/step, index ~1.0300), which is a second variable."
+    },
+    {
+      "lane": "lane3",
+      "id": "205219-lane3-linear-anchor-content-pin",
+      "filed_at": "/data/home/lucasbai/dsh_output/205219/lane3/proposal.json",
+      "filed_clock": "20:59:10",
+      "single_variable": "the anchor REPRESENTATION at the 8 editable `linear.py:NN` citation sites: numeric line numbers -> verbatim quoted code text (options (b)), plus the one enforcing test whose fixture is exactly that map. Not a second variable: the test contains no production behaviour, no fixed pass-through numbers (it derives 99/109/111/112/113/116/125-126 from the quotes at run time) and touches no timed path. Deliberately NOT in scope: benchmarks/results/gates/151003/step_attribution.py:9 (frozen archive), the historical `linear.py:NN` citations inside docs/CYCLE_RUNBOOK.md (append-only cycle log that describes the tree as it was), any numeric figure in the prose (rows 1,2,3,4,8 exact / 6.1e-5 at 5,6,7 all stay byte-identical), and any changes to scripts/check_evidence.py (A54/A116 stay exactly as shipped).",
+      "effort_minutes": 55,
+      "gate_required": false,
+      "verdict": "defer",
+      "verdict_reason": "Diagnosis is exact (9 sites / 6 files / 11 tokens, all verified byte-exact at HEAD, with the :84-85 -> :125-126 correction) and option (b) is right because A54 (:5725) and A116 (:27253) are bounds-only. But it is 5 anchor rewrites + a new 5-function test across docs and tests, i.e. wider than one round's slot, and it lands better as the sole variable next round."
+    },
+    {
+      "lane": "lane4",
+      "id": "m205219-lane4-kvcache-blocks-zero-sentinel-doc",
+      "filed_at": "/data/home/lucasbai/dsh_output/205219/lane4/proposal.json",
+      "filed_clock": "20:59:17",
+      "single_variable": "The documented meaning of the `num_kvcache_blocks=0` sentinel. One claim, stated once: 0 and -1 are the same auto-size sentinel (model_runner.py:233 `<= 0`), resolved to min(ceil(max_model_len/block_size) * max_num_seqs, budget // block_bytes). Enforced by one new test that fails when the comments in config.py and the allocation code disagree about which of the two meanings 0 has. No executable line changes: zero behavioural, numeric, or timing effect by construction.",
+      "effort_minutes": 40,
+      "gate_required": false,
+      "verdict": "defer",
+      "verdict_reason": "Real contradiction, and the correction to the carried formula (min(worst_case, budget//block_bytes) at model_runner.py:248-252) is valuable. Deferred: its enforcement needs a new test over a pytest-patched memory budget plus an append-only erratum, which is a larger artifact than this round's slot; the id also carries a stray leading 'm' that must be fixed before it is filed as a decision."
+    },
+    {
+      "lane": "lane5",
+      "id": "205219-lane5-top-ks-per-row-column-pin",
+      "filed_at": "/data/home/lucasbai/dsh_output/205219/lane5/proposal.json",
+      "filed_clock": "21:00:17",
+      "single_variable": "The per-row `top_k` column produced by `ModelRunner.prepare_sample` and consumed one-entry-per-row by `Sampler.forward`. One behavioural discriminator (two different positive k values in one batch) plus its column contract (int32, value, order, greedy-row disable). No code change, no second hypothesis: the companion `top_p` assertion is read off the *same* return tuple of the *same* call, so it cannot vary independently.",
+      "effort_minutes": 35,
+      "gate_required": false,
+      "verdict": "defer",
+      "verdict_reason": "Cheapest discriminating test on the queue (6 measured mutants, real entry point, P(miss)~1e-33) but coverage-only: with no bug on HEAD it changes no release decision, and the honest refusal to fake the 1e-5 boundary as green is right."
+    },
+    {
+      "lane": "lane6",
+      "id": "205219-lane6-a315-config-without-provenance",
+      "filed_at": "/data/home/lucasbai/dsh_output/205219/lane6/proposal.json",
+      "filed_clock": "21:02:03",
+      "single_variable": "Add exactly one new row-level arm `A315-config-without-provenance` plus its counter `cfgprov_counts`, reading benchmarks/ledger/*.json. Do NOT touch A20's condition, A20's 4-cell counter, A20's seven count assertions, or record_ledger.py. One rule: a non-empty `config` dict requires a non-empty `provenance` dict.",
+      "effort_minutes": 90,
+      "gate_required": false,
+      "verdict": "defer",
+      "verdict_reason": "Strongest re-derivation in the batch (row census [1185,60,60,0,1125] vs A20's manifest counter [11,4,4,7], 9 real historical config-only comparison.json payloads, and the finding that no test pins the arm count). Still 7-point wiring + a 5-cell counter + appended census prose: too much surface for this slot."
+    },
+    {
+      "lane": "lane7",
+      "id": "205219-lane7-runbook-ttl-anchor-pin",
+      "filed_at": "/data/home/lucasbai/dsh_output/205219/lane7/proposal.json",
+      "filed_clock": "20:59:51",
+      "single_variable": "One point-of-use, purely additive correction in docs/CYCLE_RUNBOOK.md: insert a new bullet immediately after :65 (0 deletions, existing paragraph untouched) that supersedes the four stale anchors with the verified ones (:485 default, :301 acquire call, :188-207 stale rename, :445-470 heartbeat, :468-469 touch, :473-475 status), and pin that new bullet with ONE content assertion added to tests/test_cycle_guard_ttl_receipt.py so the mapping is enforceable instead of prose-only. No check_evidence.py arm change, no gate, no code change.",
+      "effort_minutes": 20,
+      "gate_required": false,
+      "verdict": "defer",
+      "verdict_reason": "Correct and cheap, but it is the documentation half of the approved variable (it pins :485/:301 for the very bullet this fix changes shape); doing both in one round would be two variables, so it lands next round on top of the new lease semantics."
+    },
+    {
+      "lane": "lane8",
+      "id": "205219-lane8-a20-contract-presence",
+      "filed_at": "/data/home/lucasbai/dsh_output/205219/lane8/proposal.json",
+      "filed_clock": "21:10:22",
+      "single_variable": "A20 must report a version bundle that does not state one of the four documented contract facets (model, dtype, device, threads) as an ERROR under the existing `A20-contract-drift` id, a whole missing `contract` object counting as four absent facets, instead of folding that silence into the `legacy skipped` counter. Nothing else changes: the binding comparisons, their severities, A13, A63 and every existing finding text stay byte-identical; the arm stores presence in two new counter slots ([4] stated, [5] absent) and prints them in the same summary line.",
+      "effort_minutes": 60,
+      "gate_required": false,
+      "verdict": "defer",
+      "verdict_reason": "Excellent measured probe (deleting contract.dtype from versions/v003/manifest.json yields byte-identical PASS today; patched gives 1 ERROR) and zero-noise on the real tree. Deferred only because it requires inverting an existing assertion (test_a_bundle_without_a_contract_is_not_accused:120-128) and moving a 4-cell counter to 5 cells -- a counter-arity change is its own round, and it should follow this cycle's lock-contract fix rather than compete with it."
+    }
+  ],
+  "filed": 8,
+  "lane_count": 8,
+  "not_filed": [],
+  "late_filed": [],
+  "filed_after_decision": [],
+  "approved": "205219-lane1-recorded-lease-authority",
+  "approved_lane": "lane1",
+  "record": "8 个只读 worker 各写 1 份 proposal.json 到 `/data/home/lucasbai/dsh_output/205219/laneN/proposal.json`，全部在裁决之前落盘（最晚 lane8 21:10:22，裁决 21:10:47），裁决之后没有再写、也没有补写。本文件只转录 id / 单变量 / 工时 / 门禁需求 / 裁决，不改写提案正文。",
+  "note": "本轮最高价值的三份提案都带着**可复核的实测**：lane2 用 b8 100.2 ms 的步长与 252 MiB/step 的拷贝量算出head-major mirror 只能到 perf_index≈1.014（低于 1.03）并据此主动放弃门禁；lane6 用 1185 行账本重新数出真实 census 并推翻了自己被带过来的 [60,60,0,1125] 读法；lane8 在 /tmp 树上用字节级相同的副本证明删掉 `contract.dtype` 今天仍然 PASS。",
+  "proposals": [
+    {
+      "lane": "lane1",
+      "id": "205219-lane1-recorded-lease-authority",
+      "path": "/data/home/lucasbai/dsh_output/205219/lane1/proposal.json"
+    },
+    {
+      "lane": "lane2",
+      "id": "lane2-205219",
+      "path": "/data/home/lucasbai/dsh_output/205219/lane2/proposal.json"
+    },
+    {
+      "lane": "lane3",
+      "id": "205219-lane3-linear-anchor-content-pin",
+      "path": "/data/home/lucasbai/dsh_output/205219/lane3/proposal.json"
+    },
+    {
+      "lane": "lane4",
+      "id": "m205219-lane4-kvcache-blocks-zero-sentinel-doc",
+      "path": "/data/home/lucasbai/dsh_output/205219/lane4/proposal.json"
+    },
+    {
+      "lane": "lane5",
+      "id": "205219-lane5-top-ks-per-row-column-pin",
+      "path": "/data/home/lucasbai/dsh_output/205219/lane5/proposal.json"
+    },
+    {
+      "lane": "lane6",
+      "id": "205219-lane6-a315-config-without-provenance",
+      "path": "/data/home/lucasbai/dsh_output/205219/lane6/proposal.json"
+    },
+    {
+      "lane": "lane7",
+      "id": "205219-lane7-runbook-ttl-anchor-pin",
+      "path": "/data/home/lucasbai/dsh_output/205219/lane7/proposal.json"
+    },
+    {
+      "lane": "lane8",
+      "id": "205219-lane8-a20-contract-presence",
+      "path": "/data/home/lucasbai/dsh_output/205219/lane8/proposal.json"
+    }
+  ],
+  "verdicts": [
+    {
+      "lane": "lane1",
+      "id": "205219-lane1-recorded-lease-authority",
+      "verdict": "approved",
+      "reason": "Queue #1. A measured contract lie in the lock protocol (declared lease never recorded, staleness decided by the newcomer), fixed by 3 lines + a helper with a fallback control, no counter/arm/archive/timed path, and 47 existing tests take the fallback path by construction so the change cannot silently alter them."
+    },
+    {
+      "lane": "lane2",
+      "id": "lane2-205219",
+      "verdict": "defer",
+      "reason": "Honest and load-bearing self-assessment: the head-major mirror removes 4.13 of 5.62 ms/step, i.e. b8 ratio ~1.0425, but b1 and prefill_512 never plan a mirror row, so perf_index = (1.0*1.0425*1.0)^(1/3) ~= 1.014 < 1.03. Correct call to refuse the gate; it stays the largest single perf lever and returns only paired with the redundant paged-store deletion (10.95 ms/step, index ~1.0300), which is a second variable."
+    },
+    {
+      "lane": "lane3",
+      "id": "205219-lane3-linear-anchor-content-pin",
+      "verdict": "defer",
+      "reason": "Diagnosis is exact (9 sites / 6 files / 11 tokens, all verified byte-exact at HEAD, with the :84-85 -> :125-126 correction) and option (b) is right because A54 (:5725) and A116 (:27253) are bounds-only. But it is 5 anchor rewrites + a new 5-function test across docs and tests, i.e. wider than one round's slot, and it lands better as the sole variable next round."
+    },
+    {
+      "lane": "lane4",
+      "id": "m205219-lane4-kvcache-blocks-zero-sentinel-doc",
+      "verdict": "defer",
+      "reason": "Real contradiction, and the correction to the carried formula (min(worst_case, budget//block_bytes) at model_runner.py:248-252) is valuable. Deferred: its enforcement needs a new test over a pytest-patched memory budget plus an append-only erratum, which is a larger artifact than this round's slot; the id also carries a stray leading 'm' that must be fixed before it is filed as a decision."
+    },
+    {
+      "lane": "lane5",
+      "id": "205219-lane5-top-ks-per-row-column-pin",
+      "verdict": "defer",
+      "reason": "Cheapest discriminating test on the queue (6 measured mutants, real entry point, P(miss)~1e-33) but coverage-only: with no bug on HEAD it changes no release decision, and the honest refusal to fake the 1e-5 boundary as green is right."
+    },
+    {
+      "lane": "lane6",
+      "id": "205219-lane6-a315-config-without-provenance",
+      "verdict": "defer",
+      "reason": "Strongest re-derivation in the batch (row census [1185,60,60,0,1125] vs A20's manifest counter [11,4,4,7], 9 real historical config-only comparison.json payloads, and the finding that no test pins the arm count). Still 7-point wiring + a 5-cell counter + appended census prose: too much surface for this slot."
+    },
+    {
+      "lane": "lane7",
+      "id": "205219-lane7-runbook-ttl-anchor-pin",
+      "verdict": "defer",
+      "reason": "Correct and cheap, but it is the documentation half of the approved variable (it pins :485/:301 for the very bullet this fix changes shape); doing both in one round would be two variables, so it lands next round on top of the new lease semantics."
+    },
+    {
+      "lane": "lane8",
+      "id": "205219-lane8-a20-contract-presence",
+      "verdict": "defer",
+      "reason": "Excellent measured probe (deleting contract.dtype from versions/v003/manifest.json yields byte-identical PASS today; patched gives 1 ERROR) and zero-noise on the real tree. Deferred only because it requires inverting an existing assertion (test_a_bundle_without_a_contract_is_not_accused:120-128) and moving a 4-cell counter to 5 cells -- a counter-arity change is its own round, and it should follow this cycle's lock-contract fix rather than compete with it."
+    }
+  ]
+}

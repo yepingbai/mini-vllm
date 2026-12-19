@@ -1,0 +1,7 @@
+{
+ "passed": 660,
+ "failed": 0,
+ "raw": "660 passed, 1 warning in 19.90s",
+ "baseline": 658,
+ "note": "full suite on branch bench-dev-improved-003730-agent1 after making scripts/check_release_state.py refuse an accepted row whose accuracy.exact/total is not a clean exact sweep; 2 new tests in tests/test_release_state.py (19 in file, up from 17). No case count is hardcoded -- exact==total is the rule, so a different golden size still passes and the untouched 8/8 fixture stays green. Metric bar, rounds, reps, max-cv, accuracy bar, benchmarks/golden/ and docs/RELEASE_STANDARD.md:50 untouched. Negative control: the same test file run against the unpatched script gives 2 failed / 17 passed, and 19 passed against the patched one."
+}

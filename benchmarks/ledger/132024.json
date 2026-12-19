@@ -1,0 +1,49 @@
+{
+  "schema_version": 1,
+  "run_id": "132024",
+  "created_at": "2026-12-05T13:21:25+0800",
+  "branch": "bench-dev-improved-132024-agent1",
+  "proposal_id": "132024-gate-measure-symmetry",
+  "agent": "agent1",
+  "tl_approval": "APPROVED:132024-gate-measure-symmetry",
+  "tl_signoff": "agent1 (TL)",
+  "decision": "rejected",
+  "reason": "one variable: the baseline and the candidate block of one measured case must carry the same field names. A201 names the fields that exist on one side only over every gate comparison.json. No threshold, no golden byte and no measurement path changed.",
+  "notes": "207 case pairs read, 1863 field names compared, 0 one-sided; suite 2961 -> 2973.",
+  "kind": "no_gate",
+  "config": null,
+  "provenance": null,
+  "rounds": null,
+  "model": {
+    "path": null,
+    "sha256": null
+  },
+  "gate_artifact": "benchmarks/results/gates/132024/no_gate.json",
+  "perf_index": 1.0,
+  "candidate": null,
+  "baseline": null,
+  "metrics": null,
+  "accuracy": {
+    "passed": null,
+    "exact": null,
+    "total": null,
+    "token_agreement": null,
+    "mode": null,
+    "git_commit": null,
+    "model_sha256": null,
+    "golden_sha256": null,
+    "invalid_token_ids": null
+  },
+  "failure_reasons": [],
+  "gates": {
+    "G0_scope": true,
+    "G1_tests": true,
+    "G2_accuracy": false,
+    "G3_performance": false,
+    "G4_reproducibility": null,
+    "G5_review": false,
+    "G6_merge": false
+  },
+  "main_touched": false,
+  "gate_duration_s": null
+}

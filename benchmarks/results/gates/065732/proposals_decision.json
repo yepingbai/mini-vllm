@@ -1,0 +1,10 @@
+{
+  "approved": {
+    "cycle": "065732",
+    "id": "async-fatal-worker-path-and-kv-accounting",
+    "note": "文档记录：崩溃时所有等待中的请求都拿到 fatal RuntimeError（__cause__ 保留根因）；fatal 优先于 closed；_fail 不回收序列，fatal 后 active_requests=0 与 running=1/KV 仍占用并存"
+  },
+  "filed": 8,
+  "record": "no_gate",
+  "refuted": 7
+}

@@ -1,0 +1,10 @@
+{
+  "approved": {
+    "cycle": "010637",
+    "id": "two-engine-block-geometry",
+    "note": "文档记录：块几何是进程级最后构造者胜（256→4→16→4），实例捕获只保住历史序列；不一致时每步入口 fail-fast 并点名两个值；generate 回滚能把池子还满，但裸 step() 撞守卫会留 RUNNING + 泄漏一块；几何一致时两引擎完全独立"
+  },
+  "filed": 8,
+  "record": "no_gate",
+  "refuted": 7
+}

@@ -1,0 +1,10 @@
+{
+ "approved": {
+  "cycle": "125122",
+  "id": "stop-condition-accounting",
+  "note": "文档记录：stop token 先入 token_ids 再判停（故公共 API 的 token_ids 末位就是它、num_tokens 计入它）；length 优先于 stop（max_tokens=3 报 length、max_tokens=4 报 stop）；长度上限 min(max_tokens, max_model_len-prompt)（60 token prompt + max_model_len 64 → 4 token）；min_tokens 是采样前 logits 屏蔽而非事后否决（禁 17 → 改选 16 并整条改道；禁 16 → 与参照逐 token 相同），故原定 stop 可能永不出现（min_tokens=max_tokens 时 stop 结构上不可能）；无 perf 变量，不跑门禁"
+ },
+ "filed": 8,
+ "record": "no_gate",
+ "refuted": 7
+}

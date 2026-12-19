@@ -1,0 +1,27 @@
+{
+ "approved": {
+  "cycle": "202011",
+  "id": "trend-summary-latest-accepted",
+  "note": "TL approved the single release-engineering variable; the other seven lanes were refuted and filed above"
+ },
+ "artifact": "benchmarks/results/gates/202011/no_gate.json",
+ "base_sha": "9a515ad7",
+ "branch": "bench-dev-improved-202011-agent1",
+ "cycle": "202011",
+ "decision": "rejected",
+ "filed": [
+  "trend-summary-latest-accepted",
+  "trend-summary-latest-accepted-w2",
+  "trend-summary-latest-accepted-w3",
+  "trend-summary-latest-accepted-w4",
+  "trend-summary-latest-accepted-w5",
+  "trend-summary-latest-accepted-w6",
+  "trend-summary-latest-accepted-w7",
+  "trend-summary-latest-accepted-w8"
+ ],
+ "kind": "no_gate",
+ "lane_count": 8,
+ "perf_index": 1.0,
+ "record": ".orchestrator/proposals/202011/proposals.json",
+ "run_id": "202011"
+}

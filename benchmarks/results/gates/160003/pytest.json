@@ -1,0 +1,25 @@
+{
+ "schema_version": 1,
+ "run_id": "160003",
+ "created_at": "2026-11-30T16:19:05+08:00",
+ "command": "python -m pytest -q",
+ "passed": 417,
+ "failed": 0,
+ "errors": 0,
+ "skipped": 0,
+ "duration_s": 105.81,
+ "baseline_before_this_cycle": 414,
+ "baseline_state": "RED: commit 886d6e1 ships benchmarks/ledger/155137.json whose reason string ends '(NaN downstream)', and tests/test_dashboard.py::test_charts_never_produce_nan asserted 'NaN' was absent from the whole rendered document. Pristine 886d6e1 measured 1 failed / 413 passed. Independently confirmed by corr-160003, mem-160003 and meth-160003, each of which hit the same red on an untouched git-archive copy.",
+ "new_tests_this_cycle": [
+  "tests/test_detokenizer_rewrite_resync.py::test_rewritten_prefix_does_not_freeze_the_rest_of_the_completion",
+  "tests/test_detokenizer_rewrite_resync.py::test_prefix_stable_tokenizer_stream_is_unchanged",
+  "tests/test_detokenizer_rewrite_resync.py::test_rewrite_with_a_stop_string_still_truncates_at_the_stop"
+ ],
+ "bite": "Reverting only mini_vllm/utils/detokenizer.py with the new test kept gives 1 failed / 2 passed: the streamed text stops at 'hello world' and the '. again' tail never arrives. Restored -> 3 passed. The dashboard change is a scoping fix, not a new test: reverting only tests/test_dashboard.py reddens the suite again on the same ledger prose.",
+ "per_file": {
+  "tests/test_detokenizer_rewrite_resync.py": "3 new, model-free, 0.04 s: a toy tokenizer with HF-style cleanup (' .' -> '.') that is non-prefix-stable across the two steps, a prefix-stable control, and a stop-string case.",
+  "tests/test_dashboard.py": "17 passed (unchanged count). test_charts_never_produce_nan now strips quoted title= values and the per-cycle reason cells before asserting, and additionally asserts the charts are still present in the stripped markup.",
+  "rest of suite": "417 passed, 0 failed, 105.81 s under a loaded host (8 concurrent read-only lanes plus a 0.6B generation probe); the 10 s figure quoted in README is for an idle box."
+ },
+ "warning": "One StarletteDeprecationWarning from fastapi.testclient (httpx2), pre-existing."
+}

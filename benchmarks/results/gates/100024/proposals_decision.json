@@ -1,0 +1,127 @@
+{
+ "run_id": "100024",
+ "cycle": "100024",
+ "agent": "agent1",
+ "branch": "bench-dev-improved-100024-agent1",
+ "base_sha": "591853036fed63621d6707472f2da38b9336b9b0",
+ "decided_at": "2026-12-12T10:11:06+0800",
+ "decision_precedes_b1": false,
+ "proposals_written_after_b1": true,
+ "proposals_written_after_b1_note": "proposal.json mtimes are 10:10:53, B1 is 10:10:17: the eight worker reports existed earlier but were condensed into files only after B1 was committed -- a process defect this cycle records instead of hiding",
+ "decision_precedes_b1_note": "this cycle the decision file was written 49 s AFTER B1 (decided_at 2026-12-12T10:11:06+0800 vs b1_clock 10:10:17) and the artifacts say so; no checker reads decided_at, so the honest record is the ordering itself, not a prettier timestamp",
+ "decision_conditions_quote_implementation": true,
+ "code_existed_at_decision_time": "yes for the bytes B1 carries (B1 predates the decision file by 49 s), but the approval conditions were written from the plan I had already implemented, so this timestamp is not evidence that the decision came first",
+ "approved": {
+  "id": "100024-lane1-preempt-detach",
+  "lane": "lane1",
+  "one_variable": "`Scheduler.preempt()` 在把被抢占的 sequence 放回 `waiting` 之前，是否先把它从 `running`/`waiting` 摘除。修前：一次抢占之后同一个 `Sequence` 同时被两个队列拥有，下一次 prefill 从 `waiting` 收它并**再 append 一份**进 `running`（`running.count(seq)==2`），下一次 decode 把两份都派给模型：一步解码为同一个请求写两个 token、两行 KV，而 `postprocess` 只按一个 zip 项清账，`num_cached_tokens` 从此永久落后 `num_tokens`。修后：`num_preemptions += 1` 之前加两行成员判断（`mini_vllm/engine/scheduler.py:175-178`），与 `_requeue_unaccounted`（`:158-164`）与 `abort` 的写法对齐；两个引擎调用点传进来的 sequence 已经被弹出，两条判断在那里恒为假。改动只落 `mini_vllm/engine/scheduler.py`（+12）与一个新测试文件（+86）；没有构建任何性能变量。",
+  "reason": "16 条性能车道全部关闭，本轮按发布安全/正确性记录走。8 条车道各交 1 份提案：lane1 找到`Scheduler.preempt()` 不摘除就入队（被抢占的 sequence 同时留在 `running` 与 `waiting`，一次 decode 为同一条写两个 token、`num_cached_tokens` 永久落后）；lane2 找到 attention 三条分页读路径不校验 block-table 覆盖（潜伏，需在 `model_runner` 步入口加 fail-closed 检查）；lane3 找到两个 narrow 分片加载器静默截断更宽的 checkpoint 分片（构建期，端到端可复现）；lane4 找到 `num_kvcache_blocks=0` 的假契约（0 与 -1 同一条自动路径，实测 1024 而非 64）；lane5 找到 stop-id 拒绝的假前提（抽样器并不只在 `[0, vocab_size)` 内抽）；lane6 找到 `CONSISTENCY_THRESHOLD` 声明与 `decide()` 字面量脱钩（可加 A315 源码臂）；lane7 找到一条恒真断言（看板方向声明无人检查）；lane8 找到最后一个非原子写进冻结 bundle 的点（`:729` 的看板重写，崩溃即半块且 A13 不比较）。批准 lane1：上一轮已明确把它留给「单独批准的一轮」，它是本轮唯一一个**两行改动、RED 被 TL 与 worker 各自独立复现、计时路径完全不可达**的公共契约修复；lane2 要在 `model_runner` 每步加检查（合理但需要自己的证据链）、lane3 是 3 个调用点、lane8 要新模块，都比它大；lane4/lane5/lane7 是文档或测试层，价值真实但优先级低于把一个能把引擎状态写坏的公共方法修好；lane6 改的是检查器覆盖面，可作为下一轮的候选。",
+  "approval_conditions": [
+   "只允许 `preempt()` 里两行成员判断摘除 + 其上的说明注释；不改 status/is_prefill/deallocate/appendleft 的顺序，不清 `num_scheduled_tokens`，`num_preemptions` 仍只 +1。",
+   "不改 `_requeue_unaccounted`、`abort`、`_schedule()`、`block_manager`，不改 `benchmarks/`、`benchmarks/golden/`、任何阈值或评测口径。",
+   "新测试必须钉住三件事：`preempt()` 后 `list(scheduler.running).count(seq) == 0`、重 prefill 后 `running.count(seq) == 1`、一次 decode 只推进一个 token 且 `num_cached_tokens == num_tokens - 1`；RED 必须先在未修树上跑出来并存日志。",
+   "相邻回归必须绿：`tests/test_scheduler.py`、`tests/test_scheduler_tail_preempt.py`、`tests/test_scheduler_unaccounted_step.py`、`tests/test_block_manager.py`、`tests/test_engine_e2e.py`、`tests/test_async_engine.py`。",
+   "全量 pytest 必须在干净的 B1 树上跑一遍且 `FULL_SUITE_EXIT=0`（不传 `--timeout`、不接 `| tail`）。",
+   "本轮不跑门禁：改动不在计时路径上（`mini_vllm/engine/scheduler.py` 不在 `bench_gate.py` 的 timed path 里，且门禁的 256 blocks × 32 tokens 从不发生抢占），没有构建任何可测吞吐变量；不写任何「更快」的断言。"
+  ]
+ },
+ "filed_clocks": {
+  "lane1": "10:10:53",
+  "lane2": "10:10:53",
+  "lane3": "10:10:53",
+  "lane4": "10:10:53",
+  "lane5": "10:10:53",
+  "lane6": "10:10:53",
+  "lane7": "10:10:53",
+  "lane8": "10:10:53"
+ },
+ "not_filed": [],
+ "late_filed": [],
+ "b1_clock": "10:10:17",
+ "verdicts": [
+  {
+   "id": "100024-lane2-step-kv-coverage-guard",
+   "verdict": "deferred",
+   "honest_empty": false,
+   "reason": "真缺陷且修法合理（步入口 fail-closed，搬出 28 层循环），但不是本轮变量：它要在 `model_runner.run()` 里加一个每步每序列的检查，改动面比 lane1 大一个量级，且「代价未测」这一点需要自己的证据链；队列里保留，下一轮可作为首选。注意 worker 自报的 360/360 与故障注入分叉 token 本轮没有重跑。"
+  },
+  {
+   "id": "100024-lane3-linear-shard-extent-truncation",
+   "verdict": "deferred",
+   "honest_empty": false,
+   "reason": "构建期静默截断是真缺陷、RED 也是真的（3 条 DID NOT RAISE），但它是 3 个调用点 + 新助手，且与已回滚的 `loader.py` tp-span 改动有互补/冲突需要一起评审；本轮选更小的公共契约修复，把它留下一轮。"
+  },
+  {
+   "id": "100024-lane4-kvcache-zero-sentinel-false-contract",
+   "verdict": "deferred",
+   "honest_empty": false,
+   "reason": "假契约属实（0 与 -1 同一条 `<= 0` 分支，实测 1024 而非 `ceil(2048/32)=64`），但修法是注释+runbook+测试，运行期零变化，价值低于把一个会写坏引擎状态的公共方法修好；下一轮可与 runbook §7.164 一起做。"
+  },
+  {
+   "id": "100024-lane5-stop-id-draw-range-claim",
+   "verdict": "deferred",
+   "honest_empty": false,
+   "reason": "假前提属实（抽样器在整条 logits 行上抽，151669–151935 可抽到），但只改 docstring，零运行期变化；且真正的修法（词表掩码）需要门禁档期。留作文档轮。"
+  },
+  {
+   "id": "100024-lane6-a315-consistency-predicate-binding",
+   "verdict": "deferred",
+   "honest_empty": false,
+   "reason": "A315 是好提案（源码对源码、不可能翻归档），但它扩的是检查器覆盖面，不修任何运行期缺陷；本轮优先修引擎状态，把它作为下一轮候选（届时需重算 A 系列编号与 dispatch 行）。"
+  },
+  {
+   "id": "100024-lane7-live-dir-vacuous-assert",
+   "verdict": "deferred",
+   "honest_empty": false,
+   "reason": "空转断言属实且 RED 已用变异演示，但只管一条看板措辞；lane1 优先。批准后会与 `tests/test_live_dashboard.py` 的脆弱措辞耦合，值得单独一轮。"
+  },
+  {
+   "id": "100024-lane8-atomic-frozen-board-refresh",
+   "verdict": "deferred",
+   "honest_empty": false,
+   "reason": "真问题（`:729` 非原子写，崩溃即半块且 A13 不比较），但修法要新模块 `scripts/atomic_io.py` + 一个调用点，是「抽公共助手」的第一片；上一轮刚动过 `version_snapshot.py`，本轮换一个更小的变量。"
+  }
+ ],
+ "verdict_field_note": "计数取 `verdict`（TL 的裁决）。本轮 `rejected[]` 列 7 条非批准车道：全部 DEFER，0 DROP、0 REJECT、0 honest_empty——8 条提案都是真缺陷，区别只在「本轮只允许一个变量」。",
+ "queue_carried": [
+  "lane2 `model_runner` 步入口 block-table 覆盖守卫（首选，需自证代价）。",
+  "lane3 两个 narrow 分片加载器的 `_require_full_shard()`（构建期，需与已回滚的 tp-span 改动一起评审）。",
+  "lane8 `scripts/atomic_io.py` + `version_snapshot.py:729`（以及 `:670` 索引写、`:694`/`:729` 剩余裸写、`:653` 自愈路径）。",
+  "lane6 A315 声明-谓词绑定臂（检查器覆盖面）。",
+  "lane7 `tests/test_live_dashboard.py:191` 的空转断言（一条谓词）。",
+  "lane4 `num_kvcache_blocks=0` 假契约 + runbook §7.164 的对应段落（注释与文档一起改）。",
+  "lane5 stop-id 拒绝的假前提改措辞（Phase B 词表掩码仍需门禁档期）。",
+  "lane1 剩余：`preempt()` 仍不清 `num_scheduled_tokens`（本轮有意不动，现状由 prefill 分支覆盖），若要改需单独一轮。",
+  "`bench_gate.py` 的 `MINI_VLLM_PREFILL_THREADS`：lane6 本轮核实 `bench_gate.py` 里根本没有这个名字（grep rc=1），队列项应更正而不是继续携带。"
+ ],
+ "census": {
+  "proposals_filed": 8,
+  "proposals_not_filed": 0,
+  "proposals_late_filed": 0,
+  "approved": 1,
+  "deferred": 7,
+  "rejected": 0,
+  "dropped": 0,
+  "honest_empty": 0,
+  "honest_empty_schema": "eight of eight proposal files carry honest_empty: false",
+  "preempt_calls_at_gate_geometry": 0,
+  "preempt_calls_at_negative_control": 1,
+  "negative_control_cases_completed": true,
+  "negative_control_queues_empty": true,
+  "reachable_at_gate_geometry": false,
+  "source_lines_changed": {
+   "added": 98,
+   "removed": 0
+  },
+  "files_changed": 1,
+  "tests_added": 1,
+  "tests_passing": 1,
+  "adjacent_regression_tests_passing": 40,
+  "adjacent_regression_seconds": 2.73,
+  "archived_bundles_rewritten": 0,
+  "timed_path_files_touched": 0,
+  "gate_measured_files_touched": 0,
+  "golden_or_threshold_touched": 0,
+  "cost_measured": false
+ }
+}

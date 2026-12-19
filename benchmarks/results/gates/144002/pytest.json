@@ -1,0 +1,20 @@
+{
+ "passed": 1068,
+ "failed": 0,
+ "errors": 0,
+ "skipped": 0,
+ "baseline": 1061,
+ "summary": "1068 passed, 1 warning in 39.01s",
+ "raw": "1068 passed, 1 warning in 39.01s",
+ "command": "python3 -m pytest -q",
+ "new_tests": [
+  "tests/test_cycle_guard_run_id.py::test_ledger_collision_suffixes_run_id_and_receipt",
+  "tests/test_cycle_guard_run_id.py::test_gate_dir_collision_suffixes_run_id",
+  "tests/test_cycle_guard_run_id.py::test_branch_collision_alone_also_suffixes_run_id",
+  "tests/test_cycle_guard_run_id.py::test_free_identifier_keeps_exact_hhmmss",
+  "tests/test_cycle_guard_run_id.py::test_suffix_walks_upward_while_taken",
+  "tests/test_cycle_guard_run_id.py::test_suffix_search_is_bounded_and_fails_loud",
+  "tests/test_cycle_guard_run_id.py::test_release_clears_the_lock_of_a_suffixed_start"
+ ],
+ "note": "Full suite on the patched prerelease tree: 1068 passed, 0 failed, 0 errors -- the base commit's 1061 plus seven new cases in tests/test_cycle_guard_run_id.py. Red-first: on the unpatched tree the same file gives '8 failed in 0.12s' (the helpers did not exist; the collision cases failed at the archive probes), and the landed tree gives '27 passed in 0.74s' for the guard quartet (run_id + base_ref + release + heartbeat). The one warning is the pre-existing StarletteDeprecationWarning from fastapi.testclient."
+}

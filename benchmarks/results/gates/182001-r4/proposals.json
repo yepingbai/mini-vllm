@@ -1,0 +1,50 @@
+{
+  "run_id": "182001-r4",
+  "round": "the binding covered one file shape of five",
+  "proposals": [
+    {
+      "id": "record-identifier-spread",
+      "kind": "construction",
+      "title": "bind the suite and proposal records to their own run",
+      "claim": "The round before last bound the identifier in no_gate.json/gate.json only, yet a run directory holds four record shapes that stamp the same key: the suite it cites and its two proposal files. A suite copied into a neighbour's directory answers as that neighbour just as an artifact would. Measured: 249 suites, 237 proposal files and 767 decision files stamp cycle/run_id, all 1253 denote their own directory (three numerically), so the widening is free today.",
+      "scope": [
+        "scripts/check_release_state.py",
+        "tests/test_check_release_state_record_identifier.py"
+      ],
+      "owner": "agent1",
+      "status": "approved"
+    },
+    {
+      "id": "one-rule-all-files",
+      "kind": "construction",
+      "title": "fold the new shapes into the existing artifact reader",
+      "claim": "One reader over every json in the run directory is simpler than two.",
+      "status": "rejected",
+      "reason": "the two populations answer different questions and fail differently -- an artifact is the gate's record, a proposal file is the read-only lanes' output -- and folding them makes one problems-tuple entry report two kinds of finding under a name that is wrong for half of them."
+    },
+    {
+      "id": "require-identifier",
+      "kind": "construction",
+      "title": "require the identifier on every record shape",
+      "claim": "A record that does not name its run cannot be bound.",
+      "status": "rejected",
+      "reason": "1066 suites, 11 proposal files and 211 decision files predate the key; demanding presence reds 1288 published records and edits evidence to fit a parser."
+    },
+    {
+      "id": "prose-fields",
+      "kind": "construction",
+      "title": "also bind the human-readable title and command fields",
+      "claim": "The suite command line names the scope; it should name the run too.",
+      "status": "rejected",
+      "reason": "command and scope_note are prose for a reader, not identifiers; a rule over them would be a wording rule, and this project has measured that a horizon can be counted but not judged."
+    },
+    {
+      "id": "perf-gate",
+      "kind": "perf",
+      "title": "re-open the perf route",
+      "claim": "An untried lever could clear 1.03.",
+      "status": "rejected",
+      "reason": "documented exhausted: best unmerged 1.02917 against a 1.03 bar and 1.0423 four-round MDE; b8-only lever needs r_b8 >= 1.0927."
+    }
+  ]
+}

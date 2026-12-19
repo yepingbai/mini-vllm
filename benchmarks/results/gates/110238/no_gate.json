@@ -1,0 +1,42 @@
+{
+ "approved_proposal": "110238-ledger-timestamp",
+ "b8_basis": "v011 decode_b8 (ledger 033005)",
+ "b8_tok_s": 78.76,
+ "base_sha": "fe6f08e3",
+ "branch": "bench-dev-improved-110238-agent1",
+ "changed_files": [
+  "README.md",
+  "scripts/check_evidence.py",
+  "tests/test_check_evidence_ledger_timestamp.py",
+  "benchmarks/ledger/110238.json",
+  "benchmarks/results/gates/110238/no_gate.json",
+  "benchmarks/results/gates/110238/proposals_decision.json",
+  "benchmarks/results/gates/110238/pytest.json"
+ ],
+ "cycle": "110238",
+ "decision": "rejected",
+ "failure_reasons": [],
+ "kind": "no_gate",
+ "main_touched": false,
+ "note": "release-safety arm: adds A306, which reports a ledger row whose created_at does not name the offset it was written in -- every writer stamps %Y-%m-%dT%H:%M:%S%z, and a value that drops the offset parses as naive time, so the row sorts against offset-carrying rows by digits alone and nothing re-reads it after it is filed. 723 rows read, 722 carry their offset, 1 does not (084008, filed 2026-11-30T08:52:29)",
+ "one_variable": "ledger-timestamp",
+ "passed": false,
+ "perf_index": 1.0,
+ "proposals": {
+  "approved": 1,
+  "filed": 8,
+  "record": ".orchestrator/proposals/110238/proposals.json"
+ },
+ "reason": "release-safety arm: no inference path is touched, only a new evidence invariant is added; the perf lanes stay closed, so the measured baseline of 78.76 tok/s is unchanged and no gate run is warranted",
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/110238/pytest.json",
+  "baseline": 4377,
+  "delta": 14,
+  "failed": 0,
+  "note": "14 new tests for A306",
+  "passed": true,
+  "raw": "4391 passed, 1 warning"
+ },
+ "timed_path_proof": "git diff --stat fe6f08e3..HEAD lists scripts/, tests/, README.md and the ledger/gate bookkeeping only: no file under vllm/ or kernels/ is modified",
+ "timed_path_untouched": true
+}

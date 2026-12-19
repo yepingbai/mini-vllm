@@ -1,0 +1,43 @@
+{
+ "approved_proposal": "055120-open-encoding",
+ "b8_basis": "v011 decode_b8 (ledger 033005)",
+ "b8_tok_s": 78.76,
+ "base_sha": "09774a6b",
+ "branch": "bench-dev-improved-055120-agent1",
+ "changed_files": [
+  "README.md",
+  "scripts/check_evidence.py",
+  "scripts/record_ledger.py",
+  "tests/test_check_evidence_open_encoding.py",
+  "benchmarks/ledger/055120.json",
+  "benchmarks/results/gates/055120/no_gate.json",
+  "benchmarks/results/gates/055120/proposals_decision.json",
+  "benchmarks/results/gates/055120/pytest.json"
+ ],
+ "cycle": "055120",
+ "decision": "rejected",
+ "failure_reasons": [],
+ "kind": "no_gate",
+ "main_touched": false,
+ "note": "release-safety arm: adds A291, which requires every text-mode open in scripts/ to name its encoding, so a file that decodes under this locale cannot silently decode differently (or fail) under the next; the rule found one real offender (scripts/record_ledger.py wrote the ledger temp file with the locale default) and that write now names utf-8; no timed path is touched",
+ "one_variable": "open-encoding",
+ "passed": false,
+ "perf_index": 1.0,
+ "proposals": {
+  "approved": 1,
+  "filed": 8,
+  "record": ".orchestrator/proposals/055120/proposals.json"
+ },
+ "reason": "release-safety arm: no inference path is touched, only a new evidence invariant is added; the perf lanes stay closed, so the measured baseline of 78.76 tok/s is unchanged and no gate run is warranted",
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/055120/pytest.json",
+  "baseline": 4167,
+  "delta": 14,
+  "failed": 0,
+  "note": "14 new tests for A291",
+  "passed": true,
+  "raw": "4181 passed, 1 warning"
+ },
+ "timed_path_proof": "git diff --stat base..HEAD lists scripts/, tests/, README.md and the ledger/gate bookkeeping only: no file under vllm/ or kernels/ is modified",
+ "timed_path_untouched": true
+}

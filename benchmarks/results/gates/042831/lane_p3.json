@@ -1,0 +1,74 @@
+{
+ "schema_version": 1,
+ "id": "042831-l3",
+ "lane": "gemm-kernel-selection",
+ "agent": "specialist-l3",
+ "read_only": true,
+ "verdict": "NO_ADMISSIBLE",
+ "filed": false,
+ "approved": false,
+ "single_variable": null,
+ "title": "the shipped panel bmm is MKL sgemm, every bit-exact alternative is slower, and the only faster kernel (oneDNN brgemm) is not bit-exact and regresses rows=1",
+ "hypothesis": "A different library kernel, rather than a layout tweak, is materially faster at M=8 in fp32 while staying bit-exact.",
+ "measurements": {
+  "torch": "2.15.0+cpu, Intel MKL 2024.2, oneDNN v3.13.3, AVX2 only, BLAS_INFO=mkl, USE_MKLDNN=ON",
+  "dispatch": "the per-call op is torch.bmm -> MKL sgemm per panel; mkldnn does not intercept because the weight is a strided view",
+  "interleaved_AB_rows8": {
+   "gate_up_6144x1024": {
+    "panel_ms": [
+     1.331,
+     1.719
+    ],
+    "onednn_ms": [
+     1.119,
+     1.22
+    ],
+    "ratio": 0.84
+   },
+   "qkv_4096x1024": {
+    "panel_ms": [
+     0.77,
+     0.833
+    ],
+    "onednn_ms": [
+     0.636,
+     0.696
+    ],
+    "ratio": 0.827
+   }
+  },
+  "step_equivalent_cached": {
+   "rows8_panel": 48.2,
+   "rows8_onednn": 36.63,
+   "rows1_panel": 9.9,
+   "rows1_onednn": 11.68
+  },
+  "bit_exact": {
+   "mm": true,
+   "F_linear": true,
+   "onednn": false
+  },
+  "onednn_max_abs_diff_rows8": "1.53e-4 to 2.21e-4 (systematic over 3 random qkv weights)",
+  "onednn_rows1_regression": "+9-11% per matrix, +18% step-equivalent",
+  "bit_exact_alternatives_rows8": "torch.mm 1.39-3.52x slower; F.linear same; both collapse 8-way panel parallelism into one skinny sgemm",
+  "dram_streaming_GB_s_rows8": {
+   "panel": {
+    "qkv": 30.76,
+    "gate_up": 18.7
+   },
+   "onednn": {
+    "qkv": 21.62,
+    "gate_up": 22.08
+   }
+  }
+ },
+ "why": "The dispatch audit settles the mechanism: the panel bmm *is* MKL sgemm, and the panel trick wins by supplying parallelism through the bmm batch dimension because a single M=8 sgemm underfills the intra-op pool. Every bit-exact alternative is the same kernel reached through a worse parallelism strategy and is 1.4-3.5x slower at rows=8. The one genuinely different kernel, oneDNN brgemm, is ~17% faster on the two dominant matrices in the cached A/B and would move the 28-layer step from 48.20 to 36.63 ms, but it is disqualified twice: it is a different accumulation order (torch.equal False everywhere, max abs diff 1.5-2.2e-4) and it regresses rows=1 by 9-11%, and b1 is worth only 4.405 ms per case. Under DRAM-streaming conditions the apparent win inverts (panel 30.76 GB/s vs oneDNN 21.62 on qkv), which also warns that the cached A/B is a cache-resident measurement - consistent with l4's finding that the M=8 kernel is issue-bound, not byte-bound.",
+ "files": [
+  "mini_vllm/layers/linear.py (read-only)",
+  "mini_vllm/layers/embed_head.py (read-only)"
+ ],
+ "expected_effect": "oneDNN would clear the b8 bar (11.57 ms) but is not bit-exact and regresses b1; nothing filed",
+ "risk": "oneDNN changes logits by ~2e-4; gating it to rows==8 would make logits depend on batch composition",
+ "test_plan": "none",
+ "edits": 0
+}

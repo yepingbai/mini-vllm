@@ -1,0 +1,60 @@
+{
+  "schema_version": 1,
+  "run_id": "063438",
+  "created_at": "2026-12-13T07:24:21+0800",
+  "branch": "bench-dev-improved-063438-agent1",
+  "proposal_id": "laneF-063438-a316-config-threads-positive-int",
+  "agent": "agent1",
+  "tl_approval": "APPROVED:laneF-063438-a316-config-threads-positive-int",
+  "tl_signoff": "APPROVED:laneF-063438-a316-config-threads-positive-int",
+  "decision": "rejected",
+  "reason": "本轮批准的唯一变量是检查器工程，不是性能变量：在 `scripts/check_evidence.py` 里新增只读 WARN arm A316 `check_ledger_config_threads` —— 每一行 `benchmarks/ledger/*.json` 如果是 dict、`config` 是 dict、且**有** `threads` 键，那么值不是正整数就报：先判 `isinstance(t, bool)`（`bool` 是 `int` 的子类，只写 `isinstance(t, int)` 会放过 `True`/`False`），再判 `not isinstance(t, int)`（`\"8\"` 与 `8.0` 是类型漂移，不是数值判断），最后判 `t <= 0`（`0`、`-1`）。缺席的 `threads` 合法（v001–v007 的 bundle 依赖「缺席 → 回落 8」，那是 laneE 的写侧变量），`config` 不是 dict 则不是陈述、直接跳过（A315 的规则，避免同一行被两条 arm 双重指控）。它补的是 A20 的真实盲区：A20 比的是 `contract.threads` 与 `config.threads` 的**数值**，两份同样的垃圾比出来相等所以绿；A13 只在字段 present 时 `_a13_float` 强转，从不问类型与符号。`scripts/check_evidence.py` 与 `tests/` 都不在 TIMED 集合（`mini_vllm/`、`benchmarks/bench_gate.py`、`scripts/run_gate.py`）内，按口径不需要门禁，所以 `perf_index` 记 1.0、`kind` 记 `no_gate`、不新增版本快照。\n\n实测（本轮自己跑的，不是 carried）：真实归档全量扫 **1195 行读到、70 行写了 `config`、70 行写了 `threads`、70 行都是正整数、0 行触发**，所以 `ERRORS: 0 (0 baselined, 0 new); WARNINGS: 491` 与上一轮逐位相同、`RESULT: PASS`；新增的汇总行是 `config-threads: 1195 row(s) read, 70 stating threads, 70 a positive integer, 0 present but not a positive integer`。14 条新用例在 `tests/test_check_evidence_config_threads.py`（bool true/false、0、-1、`\"8\"`、`8.0`、缺席、合法 8、非 dict config、陈旧计数器、混合档案、真实档案 0 命中），既有 A198/A315 的 26 条用例保持全绿。自普查位移全部来自新增的 def/文档串/调用：`id-citation 1804→1811`、`definition-shadow 799→800`、`dead-statement 6686→6697`、`host-path 14000→14017`、`call-signature 11535→11564`（文件 493→494）、`regex-literal 271→271`；`doc-cli-flags` 在补丁后是 [579,722,12]，runbook 本节追加后变 [584,727,12]（5 条新 claim 全是本节引用的脚本，无新增发现）。\n\n本轮四条性能 lane 全部用自己的算术关到 1.03 以下，所以没有性能变量：(1) laneA scheduler —— 按门禁口径实测 b1 步 56.8–57.6 ms 里 `schedule_ms` 只有 0.0123–0.0127 ms、b8 106.5 ms 里 0.0193–0.0194 ms，**整块删掉**也只有 `index ≤ 1.000135`（连 postprocess 一起归零 1.00035），且跳过 `_requeue_unaccounted` 会重新引入 stranded-sequence 缺陷；(2) laneB mirror 元素序 —— `[rows, stride, H_kv, D]` 改成 `[rows, H_kv, stride, D]` 的同进程 1 线程 ABBA 配对实测是**负的**（contiguous 605.6 µs/层 vs strided 759.3 µs/层，+25.4%），`index ≤ 1.0145` 且方向为负；(3) laneC LM-head panel —— 622 MB 的 head 在 rows=1 用 8 panels 省 2.26–2.70 ms（`r_b1 ≤ 1.0444`）⇒ `index ≤ 1.0146`，head-only 绝对天花板 1.0260，都在 A/A 噪声带 0.97–1.03 内、低于 MDE 1.0382；(4) laneD prefill 分配 —— 每 step 2632 次分配 / 5.0 GB，每次约 2.7 µs ⇒ 7.48 ms = prefill 的 0.855%，连「一次分配都不花」也只有 `index 1.0029`，唯一可施工的 metadata hoist 是 57 µs/step ⇒ ≤1.00002，且 M=512 下复写输出缓冲比朴素 `F.linear` 慢 4.52 ms/层。laneE（写侧 `_contract` 只拒「写了但解析不出」的 threads）与 laneG（A198 的 WARN 文案改成写 span owner）成立但排队；laneH 独立复核上一轮 051401 的 19 条断言全部复现、**没有发现需要更正的字节**（2 条因缺日志不可复核，已如实列出）。",
+  "notes": "流程与实测披露（按发生顺序）。\n\n1) 八份只读提案在裁决前全部落盘（`dsh_output/063438/laneN/proposal.json`，mtime 06:39:10–06:42:24，见 `tl/decision.json` 的 `filed_clocks`；裁决 06:54:04）。裁决文件只写一次，此后没有再改任何提案。8 份全部 `gate_required: false`：4 份是性能 lane 的自我关闭（laneA/B/C/D），2 份是检查器工程（laneF 批准、laneE 排队），1 份是 A198 文案（laneG 排队），1 份是对上一轮发布证据的独立复核（laneH，无更正）。TL 只批 `laneF-063438-a316-config-threads-positive-int`，其余 7 份的去向逐条写在 `tl/decision.json` 的 `not_approved_ids`。\n\n2) 施工只新增一条 arm，不改任何既有谓词：`scripts/check_evidence.py`（+70/−2：新函数 `check_ledger_config_threads` 在 `:18527`，dispatch 在 `:29959`，`scan()` 签名 `:29326`、清零 `:29350-29351`、`main()` 初值、`scan(...)` 的 kwarg `:30597`、汇总行 `:31428-31430`）、`tests/test_check_evidence_config_threads.py`（+147/−0，14 条用例）、`docs/CYCLE_RUNBOOK.md`（+100/−0，§7.366）。施工提交 `59d598b9`（树 `00915997`，提交后 `git status --porcelain` 为空）。`benchmarks/bench_gate.py` 的 sha256 仍是 `662ccd3e0be6eb8cf3df9ec81dd51c534f110f6720eb23604953f4dabc716523`，`mini_vllm/` 一个字节未动。\n\n3) 上一轮把 laneF 排在第一顺位时留了两个必须先定的问题（severity 与 arm id），本轮两件都定了：**severity = WARN**（A315 的先例：今天 0 命中、只能由未来写入端产生），**id = A316**（`grep` 0 命中，文件里最高是 A315，A317 留作 backup）。消息里的值用 `json.dumps` 渲染而不是 `%r`，否则 `True`/`False` 会以大写形式出现在读者面前，与行里的 JSON 字节对不上——这是施工中改的一处。\n\n4) 谓词的三个次序细节都是必需的，逐条钉了测试：bool 先于 int（`True` 是 `int` 的子类）、缺席合法（v001–v007 依赖回落 8，那是 laneE 的写侧变量）、`config` 非 dict 不是陈述（A315 的规则，避免双重指控）；`8.0` 与 `\"8\"` 判「不是正整数」而不是「值错了」，因为这是类型漂移。\n\n5) **两处瞬时警告，如实记、账本行落盘后应消失**：runbook 追加 §7.366 之后，自检多出 A114（本节引用 `gates/063438/`，但该目录还没写）与 A312（施工提交 `59d598b9` 自报 cycle 063438，但账本还没有这一行），`WARNINGS 491 → 493`；这两条都是「证据还没落盘」的时序产物，不是新增缺陷。另 A183 的 `doc-cli-flags`/decimal 汇总因本节新增数字而改写文案（`12 → 13 decimal(s)`），发布后本节引用的数字已在 `no_gate.json` 里，属正常收敛。\n\n6) 本轮四条性能 lane 的数字全部是**上界或负数**，没有一条写成「实测收益」：laneA 删光 scheduler 也只有 1.000135；laneB 改法本身慢 25.4%/层；laneC 的 1.0146（天花板 1.0260）低于 1.03 且落在 A/A 噪声带内；laneD 连「分配全免费」这种不可能的变量也只有 1.0029。laneC 顺带改正两处口径：§7.365.E 的「4.90 ms → `r_b1 = 1.0272`」标签错（1.0837 是 `r_b1`、1.0272 是立方根即 `perf_index`），laneA 上一轮的 4.23 ms 就是 LM-head 传输（28 层 1.756 GB 已在纯读速率上）。\n\n7) laneH 的独立复核（上一轮 051401）：19 条可机器复核断言全部复现（`published` 块 `6a822050`/`8c0ffb39`、M2 16 文件 +762/−35、施工 4 文件 +145/−26、`rev-list` 2290/2291/2292/2293、普查 `1195/70/66/66/4` vs 上上轮 `1194/69/65/65/4`、WARNINGS 491、行 26 键）；2 条不可复核（`doc-cli-flags` 的中间态 `574/717/12` 没有留日志、WARNINGS 503 的基线日志不存在），已如实列出；**没有发现需要更正的字节**——这是连续两轮里第一次「审计无更正」。\n\n8) 门禁：本轮没有构建性能变量，`timed_path_proof.json` 里 `changed_paths` 与两个 timed tuple 的交集都为空，开了也测不到本轮任何一行；按 §7.364 之后的口径不开空门禁，`kind: no_gate`、`perf_index: 1.0`、`b8_tok_s` 明确标注 carried（仍取 015712 发布行的 78.76，本轮零计时用例）。\n\n9) 量测环境：8 个 worker 并发跑在同一台 32 核机器上（本轮 loadavg 2.8–3.8，比上一轮的 19–62 安静得多，laneC 特别说明了这一点）；微秒级计时用 1 线程、配对中位/最小值，所以**比值与占比可用、绝对 ms 仍按上界读**。全量套件 {{SUITE}}、`FULL_SUITE_EXIT={{EXIT}}`，跑在干净的 `59d598b9` 树上（跑套件时 `benchmarks/results/gates/063438/` 尚未创建）。",
+  "kind": "no_gate",
+  "config": {
+    "device": "cpu",
+    "dtype": "float32",
+    "threads": 8,
+    "model": "/data/home/lucasbai/models/Qwen3-0.6B",
+    "note": "本轮没有跑任何计时用例；实测都是 CPU 上的检查器扫描与单测，与门禁口径一致（8 线程）。四条性能 lane 的微秒级计时用 1 线程、同进程配对中位/最小值，只用于比值。"
+  },
+  "provenance": {
+    "kind": "unavailable",
+    "why": "comparison carries config but no provenance object; no gate invocation was recorded to copy argv/script digest from"
+  },
+  "rounds": 0,
+  "model": {
+    "path": "/data/home/lucasbai/models/Qwen3-0.6B",
+    "sha256": null
+  },
+  "gate_artifact": "benchmarks/results/gates/063438/no_gate.json",
+  "perf_index": 1.0,
+  "candidate": null,
+  "baseline": null,
+  "metrics": null,
+  "accuracy": {
+    "passed": null,
+    "exact": null,
+    "total": null,
+    "token_agreement": null,
+    "mode": null,
+    "git_commit": null,
+    "model_sha256": null,
+    "golden_sha256": null,
+    "invalid_token_ids": null
+  },
+  "failure_reasons": [
+    "no_perf_variable: 本轮四条性能 lane（scheduler / mirror 元素序 / LM-head panel / prefill 分配）全部用同进程实测把自己的上界算到 1.03 以下（最高 1.0146），唯一批准的是非计时文件（scripts/check_evidence.py）上的新 WARN arm；按 TIMED=('mini_vllm/','benchmarks/bench_gate.py','scripts/run_gate.py') 口径不需要门禁，perf_index 记 1.0、不新增版本。"
+  ],
+  "gates": {
+    "G0_scope": true,
+    "G1_tests": true,
+    "G2_accuracy": false,
+    "G3_performance": false,
+    "G4_reproducibility": null,
+    "G5_review": false,
+    "G6_merge": false
+  },
+  "main_touched": false,
+  "gate_duration_s": null
+}

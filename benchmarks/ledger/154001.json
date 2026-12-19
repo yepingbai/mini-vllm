@@ -1,0 +1,49 @@
+{
+  "schema_version": 1,
+  "run_id": "154001",
+  "created_at": "2026-12-03T15:45:18+0800",
+  "branch": "bench-dev-improved-154001-agent1",
+  "proposal_id": "154001-rel",
+  "agent": "agent1",
+  "tl_approval": "154001-rel",
+  "tl_signoff": "agent1",
+  "decision": "rejected",
+  "reason": "release-safety: prelease_publish skipped a gate dir whenever in_flight.json existed, with no age bound, so a runner killed between run_gate:777 and the finally left a finished record the ledger never heard of and the guard could never refuse again. gate_in_flight() now skips only a marker that parses, carries created_at and reads live via check_evidence.in_flight_state (6d7bf7e). No engine, gate, threshold or golden case changed; run_gate never started.",
+  "notes": "no_gate cycle; 3 lanes filed, performance lanes closed against the corrected decode model in 152040; archive blast radius 0 of 348 dirs (no marker exists today)",
+  "kind": "no_gate",
+  "config": null,
+  "provenance": null,
+  "rounds": null,
+  "model": {
+    "path": null,
+    "sha256": null
+  },
+  "gate_artifact": "benchmarks/results/gates/154001/no_gate.json",
+  "perf_index": 1.0,
+  "candidate": null,
+  "baseline": null,
+  "metrics": null,
+  "accuracy": {
+    "passed": null,
+    "exact": null,
+    "total": null,
+    "token_agreement": null,
+    "mode": null,
+    "git_commit": null,
+    "model_sha256": null,
+    "golden_sha256": null,
+    "invalid_token_ids": null
+  },
+  "failure_reasons": [],
+  "gates": {
+    "G0_scope": true,
+    "G1_tests": true,
+    "G2_accuracy": false,
+    "G3_performance": false,
+    "G4_reproducibility": null,
+    "G5_review": false,
+    "G6_merge": false
+  },
+  "main_touched": false,
+  "gate_duration_s": null
+}

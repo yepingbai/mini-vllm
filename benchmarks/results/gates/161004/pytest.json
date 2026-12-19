@@ -1,0 +1,9 @@
+{
+  "summary": "1314 passed, 1 warning",
+  "passed": 1314,
+  "failed": 0,
+  "elapsed_s": 50.99,
+  "command": "python -m pytest -q",
+  "run_id": "161004",
+  "note": "full suite green on branch bench-dev-improved-161004-agent1 with the preflight refusal in scripts/prelease_publish.py and four new tests in tests/test_prelease_manifest_preflight.py; 1310 baseline + 4 new tests, no engine file touched"
+}

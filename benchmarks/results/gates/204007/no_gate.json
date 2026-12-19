@@ -1,0 +1,48 @@
+{
+ "approved_proposal": "the board's directory listing is re-derived from the ledger rows it lists",
+ "b8_basis": "not re-measured. 82.34 is the decode_b8 candidate primary_tok_s of the same-code A/A run 123009; this cycle changed no engine file, no gate code and no golden case.",
+ "b8_tok_s": 82.34,
+ "base_sha": "092d466",
+ "branch": "bench-dev-improved-204007-agent1",
+ "changed_files": [
+  "scripts/check_evidence.py",
+  "tests/test_check_evidence_ledger_index.py",
+  "benchmarks/results/gates/204007/proposals_decision.json",
+  "benchmarks/results/gates/204007/pytest.json",
+  "benchmarks/results/gates/204007/no_gate.json",
+  ".orchestrator/proposals/204007/",
+  "benchmarks/ledger/204007.json"
+ ],
+ "cycle": "204007",
+ "decision": "rejected",
+ "failure_reasons": [],
+ "kind": "no_gate",
+ "main_touched": false,
+ "notes": "Not a perf round: whether the board's directory listing is a projection of the ledger. benchmarks/results/dashboard/ledger-index.json is what the live page fetches over http before it reads a single row -- its runs array decides which ledgers the page fetches at all -- and make_live_cycles.py writes count and runs from the same model that builds the page. Nothing re-read them, so an index left behind by a failed publish, or edited, silently drops rows from the page or claims cycles that are not on disk, and the page still renders. A26 binds count to the ledger row count, every runs[i] to the run_id at that position in the writer's (created_at, run_id) order (the listing is read by name, but a re-sort is not a defect the page can see and is a drift the writer cannot produce), and gate to the archived 1.03 bar. Measured after publish, on 419 rows: 1 index, 421 values re-derived, 421 matched, 0 findings. Deviation stated on purpose: one lane, not eight; the performance lanes were re-closed against the corrected decode model in 152040 and every ceiling sits below the ~5% a draw must clear under the 77% CV refusal rate. main untouched; branch kept.",
+ "one_variable": "whether ledger-index.json's count and runs listing are re-derived from the ledger, or trusted as an index the page can only read back -- six tests, no measurement.",
+ "passed": false,
+ "perf_index": 1.0,
+ "proposals": {
+  "approved": "204007-ledger-index-projection",
+  "approved_round": "release-safety",
+  "filed": [
+   "204007-ledger-index-projection"
+  ],
+  "not_filed": [
+   "performance lanes (attn, linear, mem, sched, tok, docs, meth): not filed -- closed against the corrected decode model in 152040, every ceiling below the ~5% a draw must clear under the 77% CV refusal rate."
+  ],
+  "record": "benchmarks/results/gates/204007/proposals_decision.json"
+ },
+ "reason": "The listing the live page fetches before any row decides what the page can show, and no arm had read it. A26 re-derives every run_id slot, the count and the gate bar from the ledger. No engine, gate, threshold or golden case changed; run_gate never started.",
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/204007/pytest.json",
+  "baseline": 1514,
+  "delta": 6,
+  "failed": 0,
+  "note": "full suite on branch bench-dev-improved-204007-agent1 with the ledger-index arm in place (1520 = 1514 baseline + 6 new tests).",
+  "passed": 1520,
+  "raw": "1520 passed, 1 warning"
+ },
+ "timed_path_proof": "The construction touched only scripts/check_evidence.py and one test file, committed at 7e1acc0; git status --porcelain otherwise shows only benchmarks/results/gates/204007/ and (after publish) the regenerated derived artifacts. Nothing under mini_vllm/, benchmarks/golden/, benchmarks/bench_gate.py or scripts/run_gate.py is touched and run_gate was never started.",
+ "timed_path_untouched": true
+}

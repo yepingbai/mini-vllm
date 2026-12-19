@@ -1,0 +1,11 @@
+{
+ "baseline": 4489,
+ "command": "python -m pytest -q",
+ "errors": 0,
+ "failed": 0,
+ "new_tests": 0,
+ "note": "A314's tree measured 1 failed / 4502 passed (tests/test_check_evidence_ledger.py::test_a_citation_outside_the_archive_is_advisory); the construction was reverted, leaving the 4489-test state verified at 162454",
+ "passed": 4489,
+ "raw": "4489 passed, 1 warning",
+ "skipped": 0
+}

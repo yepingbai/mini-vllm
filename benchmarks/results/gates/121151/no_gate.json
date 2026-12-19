@@ -1,0 +1,61 @@
+{
+  "schema_version": 1,
+  "kind": "no_gate",
+  "cycle": "121151",
+  "agent": "agent1",
+  "branch": "bench-dev-improved-121151-agent1",
+  "base_sha": "33376670070a011a85e1c427db82d6a722c4e1d7",
+  "decision": "rejected",
+  "passed": false,
+  "reason": "release-safety record: no perf lane is open",
+  "failure_reasons": [
+    "no_perf_variable: 本轮为 release-safety 文件记录，未构建可跑门禁的性能变量"
+  ],
+  "tl_approval": "APPROVED:sampling-params-schema-ledger",
+  "tl_signoff": "SIGNED:121151",
+  "tl_approved": true,
+  "tl_proposal_id": "sampling-params-schema-ledger",
+  "approved_proposal": "sampling-params-schema-ledger",
+  "one_variable": "文档记录：SamplingParams 的校验与归一化矩阵——bool 在 float/int 字段间的双重标准、numpy 标量的两套整数口径、空白 stop 计入名额、stop_token_ids 无词表范围检查",
+  "proposals": 8,
+  "rounds": 0,
+  "perf_index": 1.0,
+  "b8_tok_s": 78.76,
+  "b8_basis": "reused last published B8 median (no gate run this round); measured 78.76 tok/s at cycle 025001",
+  "metrics": null,
+  "baseline": null,
+  "candidate": null,
+  "config": null,
+  "accuracy": {
+    "expected": 12,
+    "passed": null
+  },
+  "model": {
+    "path": null,
+    "sha256": null
+  },
+  "gate_duration_s": null,
+  "main_touched": false,
+  "timed_path_untouched": true,
+  "timed_path_proof": "benchmarks/results/gates/121151/timed_path_proof.json",
+  "changed_files": [
+    "docs/CYCLE_RUNBOOK.md",
+    "benchmarks/results/gates/121151/no_gate.json",
+    "benchmarks/results/gates/121151/proposals.json",
+    "benchmarks/results/gates/121151/proposals_decision.json",
+    "benchmarks/results/gates/121151/timed_path_proof.json",
+    "benchmarks/results/gates/121151/pytest.json",
+    "benchmarks/ledger/121151.json"
+  ],
+  "test_suite": {
+    "artifact": "benchmarks/results/gates/121151/pytest.json",
+    "failed": 0,
+    "passed": 4490,
+    "raw": "4490 passed, 1 warning in 1037.62s (0:17:17)",
+    "suite_size": 4490
+  },
+  "runbook_section": "§7.270",
+  "runbook_heading": "`SamplingParams` 的校验矩阵实测：float 字段收 `bool` 而 int 字段拒 `bool`、numpy 标量在同一个文件里有两套口径、空白 stop 能计入名额、`stop_token_ids` 不做词表范围检查",
+  "probe_dir": "/data/home/lucasbai/dsh_output/121151/sampling",
+  "note": "release-safety record: no perf lane is open; runbook §7.270 added（SamplingParams 校验矩阵）。（1）greedy= temperature<=1e-5：0/0.0/-0.0/5e-324/1e-6/1e-5 贪心，1.0000001e-5/1e-4/1.0/2.0 不贪心。（2）float 收 bool：temperature=True 存为 bool、greedy False、float32 里 1.0、采样器掩码 False；top_p=True 收、top_p=False 拒；int 拒 bool：top_k/max_tokens/min_tokens/seed 的 True 全部 'must be an integer, got True'。（3）numpy：top_k=np.int64(5)/np.int32(5) 拒（'got 5'，与合法 int 同字面），np.bool_(True) 拒；stop_token_ids=[np.int64(7),np.int32(8)] 收→[7,8]；np.array([1,2]) 与 np.array(['a']) 都拒（got ndarray）；temperature=np.float64/float32(0.5) 收。（4）stop：''/['']/['']*5 → []；['','a','b','c','d'] 收（剩 4）；' ' → [' ']、max_stop_len=1；[' ']*4 收、[' ']*5 拒；['a','a'] 收；非 str 条目与标量都点名类型；生成器报 got generator。（5）stop_token_ids：[-5]/[10**12]/[7,7] 收；range(128) 收、range(129) 拒；1.9/True/'7'/None/inf 拒。（6）顺序：nan temp + top_p=0 报 temperature finite；min_tokens=True 报类型而非范围；top_p=0+top_k=-2 报 top_p；seed=1.5+max_tokens=0 报 seed；stop=['a','b','c','d',1] 报条目类型而非名额；stop_token_ids=[True]*129 报条目类型。（7）代码读取：scheduler.py:176 的 length_limit 与 model_runner.py:632 的 ban 窗口，min_tokens 可能永远不可满足（未起引擎）。（8）ignore_eos='false'/skip_special_tokens='no' 存 str 且 truthy；ignore_eos=0/None 也收。（9）check_seed_overflow(MAX,2) 拒、(MAX-1,2)/(MAX,1)/(MAX,0)/(MAX,-3) 过；top_k=0→-1；temperature=0+top_p=0.0 与 temperature=0+top_k=2**31 仍被拒（采样器会给 greedy 行下发 -1/1.0）；max_tokens=2**62/2**63 收；slots 拒绝未知属性（AttributeError）、未知 kwarg TypeError。探针落 /data/home/lucasbai/dsh_output/121151/sampling/{sampling_probe.py,sampling_probe2.py,sampling_probe.json}；不产生性能数字，本轮未改代码。 全量套件在冻结的树（起跑前已提交并推送、跑动期间零写入）上一次通过：4490 passed, 1 warning in 1037.62s (0:17:17), EXIT=0。第一次全量套件是在 OMP_NUM_THREADS=8 下起的，只有 test_prefill_threads.py::test_only_a_long_single_sequence_widens 失败（它用 torch.get_num_threads() 当基线，而 _run_prefill 的非 wide 目标是 min(16, physical)=16，8 < 16 就会加宽）——这是测试对环境线程数的耦合，不是树的问题；用默认线程数重跑同一棵树 4490 passed，失败那次留在 pytest.omp8.log。以后跑全量套件不要设 OMP_NUM_THREADS。"
+}

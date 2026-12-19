@@ -1,0 +1,49 @@
+{
+ "accuracy": {
+  "exact": null,
+  "git_commit": null,
+  "golden_sha256": null,
+  "invalid_token_ids": null,
+  "mode": null,
+  "model_sha256": null,
+  "passed": null,
+  "token_agreement": null,
+  "total": null
+ },
+ "agent": "agent1",
+ "baseline": null,
+ "branch": "bench-dev-improved-190612-agent1",
+ "candidate": null,
+ "config": null,
+ "created_at": "2026-12-07T19:06:12+0800",
+ "decision": "rejected",
+ "failure_reasons": [],
+ "gate_artifact": "benchmarks/results/gates/190612/no_gate.json",
+ "gate_duration_s": null,
+ "gates": {
+  "G0_scope": true,
+  "G1_tests": true,
+  "G2_accuracy": false,
+  "G3_performance": false,
+  "G4_reproducibility": null,
+  "G5_review": true,
+  "G6_merge": false
+ },
+ "kind": "no_gate",
+ "main_touched": false,
+ "metrics": null,
+ "model": {
+  "path": null,
+  "sha256": null
+ },
+ "notes": "The samples floor added to §4.1 last round described the behaviour but not the rule id it is known by. `G4-FLOOR-1` lives only in the --min-samples help string (scripts/run_gate.py:125) and two tests; no artifact ever writes it, because the string that actually enters failure_reasons is `<case>.<side>.insufficient_samples=<n><2` (:373-379) and a scan of every gates/*/comparison.json failure_reasons finds 0 entries containing G4-FLOOR. So a reader who greps an artifact for the id from --help finds nothing, while grepping the prose finds 18 files (ledger notes, generated dashboards, PERF_TREND) that mention it for unrelated reasons. §4.1 now names the id, says it is a rule name rather than a reason string, gives the string to grep instead, and contrasts it with G4-E1, which does have a registry definition (CLOSED_DOORS.md:49, printed by gate_registry.py:274). Nothing measured: release-engineering record, perf_index stays 1.0.",
+ "perf_index": 1.0,
+ "proposal_id": "floor-rule-id",
+ "provenance": null,
+ "reason": "accepted release-engineering record, no perf variable: The samples floor added to §4.1 last round described the behaviour but not the rule id it is known by. `G4-FLOOR-1` lives only in the --min-samples help string (scripts/run_gate.py:125) and two tests; no artifact ever writes it, because the string that actually enters failure_reasons is `<case>.<side>.insufficient_samples=<n><2` (:373-379) and a scan of every gates/*/comparison.json failure_reasons finds 0 entries containing G4-FLOOR. So a reader who greps an artifact for the id from --help finds nothing, while grepping the prose finds 18 files (ledger notes, generated dashboards, PERF_TREND) that mention it for unrelated reasons. §4.1 now names the id, says it is a rule name rather than a reason string, gives the string to grep instead, and contrasts it with G4-E1, which does have a registry definition (CLOSED_DOORS.md:49, printed by gate_registry.py:274). Nothing measured: release-engineering record, perf_index stays 1.0.",
+ "rounds": null,
+ "run_id": "190612",
+ "schema_version": 1,
+ "tl_approval": "APPROVED:floor-rule-id",
+ "tl_signoff": "SIGNED:floor-rule-id"
+}

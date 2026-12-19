@@ -74,18 +74,66 @@ class BlockManager:
     def kv_cache_usage(self) -> float:
         return 1.0 - len(self.free_block_ids) / len(self.blocks)
 
+    def _handoff_hash(self, block: Block) -> bool:
+        """Point the index at a live twin of ``block``; True if the entry moved.
+
+        ``hash_to_block_id`` keeps one entry per prefix hash, so when two
+        identical prompts are resident the later registration owns the entry.
+        That is fine while both live, but an owner heading for the free list
+        should leave the entry with the *live* twin: ``can_allocate`` only
+        discounts a cached block whose owner is still in ``used_block_ids``, so
+        an entry pointing at a free block charges a fresh block for a prefix
+        that is resident, and can refuse a request that would otherwise fit.
+
+        Unlike :meth:`_retract_hash` this never deletes: a freed block keeps its
+        KV on purpose (that is what makes a finished prompt's cache reusable),
+        so with no live holder the entry must stay where it is.
+        """
+        if block.hash == -1 or self.hash_to_block_id.get(block.hash) != block.block_id:
+            return False
+        for other in self.blocks:
+            if other is not block and other.hash == block.hash and other.ref_count > 0:
+                self.hash_to_block_id[block.hash] = other.block_id
+                return True
+        return False
+
+    def _retract_hash(self, block: Block) -> None:
+        """Drop ``block``'s prefix hash, unless another *live* block holds it.
+
+        Called on the recycling path, where the block's KV is about to be
+        overwritten: the index must stop describing it.  Recycling the owner
+        does not mean the prefix is gone -- a live twin may still hold the same
+        tokens under the same hash -- so hand the entry over first and drop it
+        only when the last holder is recycled.
+        """
+        if self._handoff_hash(block):
+            return
+        if block.hash != -1 and self.hash_to_block_id.get(block.hash) == block.block_id:
+            del self.hash_to_block_id[block.hash]
+
     def _allocate_block(self) -> int:
         block_id = self.free_block_ids.popleft()
         block = self.blocks[block_id]
         assert block.ref_count == 0
-        if block.hash != -1 and self.hash_to_block_id.get(block.hash) == block_id:
-            del self.hash_to_block_id[block.hash]
+        self._retract_hash(block)
         block.reset()
         self.used_block_ids.add(block_id)
         return block_id
 
     def _deallocate_block(self, block_id: int) -> None:
         assert self.blocks[block_id].ref_count == 0
+        # A finished sequence rarely has its blocks recycled by ``_allocate_block``
+        # first, so this is the path that actually retires most owners.  The block
+        # still holds its ``hash`` and its ``token_ids`` here, and if it owns the
+        # index entry the twin that shares that prefix must inherit it *now*:
+        # after the block reaches the free list ``can_allocate`` would read its id,
+        # match the token ids, count a cached block, and then charge a fresh block
+        # for the same prefix anyway (only owners in ``used_block_ids`` are
+        # discounted) -- a spurious "KV cache is too small" refusal for a request
+        # whose prefix is fully resident.  The entry is not deleted: the freed
+        # block's KV is still valid and reusable, and ``_allocate_block`` retracts
+        # it for real once the block is actually recycled.
+        self._handoff_hash(self.blocks[block_id])
         self.used_block_ids.discard(block_id)
         self.free_block_ids.append(block_id)
 
@@ -140,12 +188,30 @@ class BlockManager:
         seq.num_cached_tokens = 0
         seq.block_table.clear()
 
+    def _needs_new_block(self, seq: Sequence) -> bool:
+        # A decode step writes the token at index ``len(seq) - 1``, so a new
+        # block is needed exactly when that index opens a block.  Deriving it
+        # from the block table rather than ``len(seq) % block_size == 1`` also
+        # covers ``block_size == 1``, where the modulo is never 1 and the table
+        # would freeze at the prompt length (IndexError in hash_blocks with
+        # prefix caching on, silent KV overwrites with it off).
+        return len(seq.block_table) < (len(seq) - 1) // self.block_size + 1
+
+    def blocks_needed(self, seq: Sequence) -> int:
+        """Return how many blocks the sequence's next decode token needs (0 or 1).
+
+        Public, read-only view of ``_needs_new_block`` for callers that have to
+        budget a whole batch before scheduling it -- the scheduler's prefill
+        streak guard has to sum this over every resident sequence, because
+        ``can_append`` only answers for one sequence at a time.
+        """
+        return int(self._needs_new_block(seq))
+
     def can_append(self, seq: Sequence) -> bool:
-        # A new block is needed exactly when the sequence starts a new block.
-        return len(self.free_block_ids) >= (len(seq) % self.block_size == 1)
+        return len(self.free_block_ids) >= self._needs_new_block(seq)
 
     def may_append(self, seq: Sequence) -> None:
-        if len(seq) % self.block_size == 1:
+        if self._needs_new_block(seq):
             seq.block_table.append(self._allocate_block())
 
     def hash_blocks(self, seq: Sequence) -> None:

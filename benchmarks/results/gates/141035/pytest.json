@@ -1,0 +1,14 @@
+{
+ "passed": 1054,
+ "failed": 0,
+ "errors": 0,
+ "skipped": 0,
+ "baseline": 1053,
+ "summary": "1054 passed, 1 warning in 39.56s",
+ "raw": "1054 passed, 1 warning in 39.56s",
+ "command": "python3 -m pytest -q",
+ "new_tests": [
+  "tests/test_gate_registry.py::test_integer_one_is_not_a_true_verdict"
+ ],
+ "note": "Full suite on the patched prerelease tree: 1054 passed, 0 failed, 0 errors -- the base commit's 1053 plus the one new registry case. Red-first: that case alone against the unpatched scripts/gate_registry.py gives '1 failed, 17 passed in 0.51s' and '18 passed in 0.50s' after the one-line fix. Two earlier full-suite attempts each failed exactly one test in tests/test_platform_cgroup.py (test_absent_cgroup_v2_falls_back_to_memavailable, then test_unlimited_host_is_bit_identical_to_memavailable) on its live /proc/meminfo double read of MemAvailable; the file passes 11/11 in isolation on both trees and the untouched base commit passes 1053/1053, so the landings' only new test is unrelated to it. Recorded as a pre-existing load-sensitive flake, not a green claim."
+}

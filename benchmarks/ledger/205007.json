@@ -1,0 +1,52 @@
+{
+  "schema_version": 1,
+  "run_id": "205007",
+  "created_at": "2026-12-07T20:50:45+0800",
+  "branch": "bench-dev-improved-205007-agent1",
+  "proposal_id": "figs-axis-semantics",
+  "agent": "agent1",
+  "tl_approval": "APPROVED:figs-axis-semantics",
+  "tl_signoff": "SIGNED:figs-axis-semantics",
+  "decision": "rejected",
+  "reason": "accepted release-engineering record, no perf variable: make_trend.py draws two figures whose axes no doc explains: xs is a ledger ROW index (range(1,len(entries)+1) at :109) labelled 'cycle #' at :125, so retry rows sit as their own x (838 rows; the last accepted is x=708); perf_trend has only two series -- accepted and 'rejected / inconclusive' (:123) -- and the red one actually carries rejected 751 + timeout 17 + inconclusive 8, while 51 rows with no perf_index (rejected 50, inconclusive 1) enter neither series and leave no gap; the y axis is a same-cycle-baseline ratio, not tok/s. perf_abs's ylabel says 'output tok/s' (:146) but throughput() (:74-89) plots decode_tok_s and only falls back to out_tok_s for old records, so B8 78.76 is a decode number; also 'decode_tok_s or out_tok_s' at :89 falls back when the measurement is exactly 0.0. baseline lines are per-cycle baselines, not a fixed reference. Nothing measured: release-engineering record, perf_index 1.0.",
+  "notes": "accepted release-engineering record, no perf variable: make_trend.py draws two figures whose axes no doc explains: xs is a ledger ROW index (range(1,len(entries)+1) at :109) labelled 'cycle #' at :125, so retry rows sit as their own x (838 rows; the last accepted is x=708); perf_trend has only two series -- accepted and 'rejected / inconclusive' (:123) -- and the red one actually carries rejected 751 + timeout 17 + inconclusive 8, while 51 rows with no perf_index (rejected 50, inconclusive 1) enter neither series and leave no gap; the y axis is a same-cycle-baseline ratio, not tok/s. perf_abs's ylabel says 'output tok/s' (:146) but throughput() (:74-89) plots decode_tok_s and only falls back to out_tok_s for old records, so B8 78.76 is a decode number; also 'decode_tok_s or out_tok_s' at :89 falls back when the measurement is exactly 0.0. baseline lines are per-cycle baselines, not a fixed reference. Nothing measured: release-engineering record, perf_index 1.0.",
+  "kind": "no_gate",
+  "config": null,
+  "provenance": null,
+  "rounds": null,
+  "model": {
+    "path": {
+      "path": null,
+      "sha256": null
+    },
+    "sha256": null
+  },
+  "gate_artifact": "benchmarks/results/gates/205007/no_gate.json",
+  "perf_index": 1.0,
+  "candidate": null,
+  "baseline": null,
+  "metrics": null,
+  "accuracy": {
+    "passed": null,
+    "exact": null,
+    "total": null,
+    "token_agreement": null,
+    "mode": null,
+    "git_commit": null,
+    "model_sha256": null,
+    "golden_sha256": null,
+    "invalid_token_ids": null
+  },
+  "failure_reasons": [],
+  "gates": {
+    "G0_scope": true,
+    "G1_tests": true,
+    "G2_accuracy": false,
+    "G3_performance": false,
+    "G4_reproducibility": null,
+    "G5_review": false,
+    "G6_merge": false
+  },
+  "main_touched": false,
+  "gate_duration_s": null
+}

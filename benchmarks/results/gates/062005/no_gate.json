@@ -1,0 +1,90 @@
+{
+  "run_id": "062005",
+  "cycle": "062005",
+  "agent": "agent1",
+  "base_sha": "f5502c05f88abd774a891622e5e47f2ad706d60d",
+  "branch": "bench-dev-improved-062005-agent1",
+  "created_at": "2026-12-19T06:35:00+08:00",
+  "decision": "rejected",
+  "passed": false,
+  "kind": "no_gate",
+  "perf_index": 1.0,
+  "b8_tok_s": 82.48118729204202,
+  "b8_basis": "baseline decode_b8 of the prerelease tip f5502c05 (unchanged this round; no candidate was built)",
+  "gate_artifact": "benchmarks/results/gates/062005/no_gate.json",
+  "pytest_artifact": "benchmarks/results/gates/062005/pytest.json",
+  "proposals": {
+    "dispatched": 8,
+    "submitted": 8,
+    "filed": [
+      "062005-a2"
+    ],
+    "approved": null,
+    "record": "benchmarks/results/gates/062005/proposals_decision.json"
+  },
+  "filed": [
+    "062005-a2"
+  ],
+  "approved_proposal": "",
+  "timed_path_untouched": true,
+  "candidate_commits": [],
+  "accuracy": {
+    "passed": null,
+    "exact": null,
+    "total": null,
+    "token_agreement": null,
+    "mode": null,
+    "git_commit": null,
+    "model_sha256": null,
+    "golden_sha256": null,
+    "invalid_token_ids": null
+  },
+  "reason": "cycle timeout: the eight-lane read-only phase overran the T+6min construction timebox. Four of the eight lanes measured (spread round-robin) and their concurrent processes drove loadavg to 20-34 on a 16-core box, so the in-situ numbers arrived late and mostly inadmissible (live A/A nulls 0.675 and 0.29-0.50 against archived 1.0221+-0.0092); only the paired-ratio lanes (a2, A/A 1.0016) stayed usable. At T+6 there was no buildable candidate, so construction was stopped rather than started, no gate was run, and the round is recorded as timeout with the one positive finding filed for a later cycle.",
+  "note": "Round content: (1) the previously-filed 'last lawful un-built lever' is dead -- _gather_cached is not on the batch-1 path at this HEAD because 622c4159's zero-copy _cache_view already banked it, and forcing the gather back on moves the step by 0.01% (61.080 -> 61.084 ms, own A/A null 0.9996); (2) decode_b8 is proven closed by byte/FLOP arithmetic (needs +12-15% over the 139.2 GFLOP/s M=8 platform, 58% of the in-cache ceiling); (3) prefill is at its own shape's roofline (0.78 of 686 GFLOP/s, above the 504 GFLOP/s the shape sustains) with ~2-5% reachable, not 10%; (4) the b1 census finds nothing >=5.02 ms and a total of 4.58-4.72 ms across all known levers; (5) NEW: the lm_head is under-panelled at rows==1 (4 panels = 39-54 GB/s, 8 panels = 68.5 GB/s, 3.4 ms = 5.9% of the b1 step, bit-exact, must stay rows-conditional and collides with two layout pins) -- ceiling index 1.0202, filed not approved; (6) governance ruling: one variable is a mechanism unit, no stacking, no carry-over without a new measurement, and the bar sits at P(pass|true 1.03)=0.501 with MDE 1.0423.",
+  "next_actions": [
+    "next cycle may approve 062005-a2 (rows-aware panel count for the large weight: 8 panels at rows==1, 4 at rows>1) as a SINGLE variable -- but its measured ceiling is index 1.0202, so do not burn the one-shot gate on it alone; either run it as no_gate with the ceiling recorded, or pair the round with a human-authorised bar/admission amendment",
+    "the two layout pins at tests/test_linear_layout.py:140,157 must be updated in the same commit, and the rows==1-only condition must be proven by a rows=8 bit-exactness test, or the change regresses batch 8 by 1.394x",
+    "if a body-projection panel sweep at rows==1 is ever run, cap it: 16 and 32 panels were both slower than 8 on the head (0.792, 0.777 vs 0.782), so the 1:1 batch-to-thread mapping is already the optimum for the body",
+    "stop treating 052240-l6's 2.88-2.95 ms KV-gather item as an available lever; it is in the tree as _cache_view since 622c4159",
+    "lane discipline: at most two measurement lanes per cycle on this host -- four concurrent benchmark processes produced loadavg 20-34 and destroyed this round's absolute timings"
+  ],
+  "regenerated_artifacts_by_publish": [
+    "benchmarks/results/GATE_REGISTRY.md",
+    "benchmarks/results/PERF_TREND.md",
+    "benchmarks/results/dashboard/dashboard.json",
+    "benchmarks/results/dashboard/index.html",
+    "benchmarks/results/dashboard/ledger-index.json",
+    "benchmarks/results/dashboard/live-cycles-data.js",
+    "benchmarks/results/dashboard/live.html",
+    "benchmarks/results/figs/perf_trend.svg",
+    "benchmarks/results/gate_registry.json"
+  ],
+  "changed_files": [
+    "benchmarks/results/gates/062005/lane_a1b1census.json",
+    "benchmarks/results/gates/062005/lane_a2head.json",
+    "benchmarks/results/gates/062005/lane_a3b8.json",
+    "benchmarks/results/gates/062005/lane_a4rules.json",
+    "benchmarks/results/gates/062005/lane_a5g1.json",
+    "benchmarks/results/gates/062005/lane_a6guard.json",
+    "benchmarks/results/gates/062005/lane_m1gather.json",
+    "benchmarks/results/gates/062005/lane_m2prefill.json",
+    "benchmarks/results/gates/062005/proposals.json",
+    "benchmarks/results/gates/062005/proposals_decision.json",
+    "benchmarks/results/gates/062005/pytest.json",
+    "benchmarks/results/gates/062005/no_gate.json",
+    "benchmarks/ledger/062005.json",
+    "docs/CYCLE_RUNBOOK.md"
+  ],
+  "test_suite": {
+    "command": "python -m pytest -q -p no:cacheprovider",
+    "passed": 0,
+    "failed": 0,
+    "completed": false,
+    "g1_earned": false,
+    "collected": 5367,
+    "test_files": 530,
+    "solo_run_seconds_before_timeout": 420.1,
+    "note": "no candidate was built this round, so no suite run was owed and none is claimed. CORRECTION to the budget figure quoted in earlier sections: on this HEAD `pytest -q` collects 5367 tests in 530 files (4.0 s to collect), not 466 tests, and a solo full run did not complete inside a 420 s cap (2106 dots, zero F/E, MAXRSS 758 MB, no summary line). The '466 passed in 46.00 s' baseline that 055236 was judged against does not reproduce on this tree."
+  },
+  "decision_note": "artifact-level decision is 'rejected' because B1-verdict only parses 'passed|rejected'; the ledger row carries decision 'timeout' per the runbook timebox and the 052240 precedent (052240 ledger decision=timeout also shipped a no_gate.json with decision='rejected'). This round built nothing and spent no gate."
+}

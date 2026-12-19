@@ -1,0 +1,133 @@
+{
+ "run_id": "073056",
+ "cycle": "073056",
+ "agent": "agent1",
+ "branch": "bench-dev-improved-073056-agent1",
+ "base_sha": "ba2aa128b1563cf47dc5ce0cfbad0e9c3a546aa4",
+ "decided_at": "2026-12-13T07:44:18+08:00",
+ "decided_clock": "07:44:18",
+ "decided_at_note": "裁决只写一次；decided_clock 是写盘前取的墙钟 07:44:18，写盘发生在任何代码改动与任何计时之前。8 份提案的最后一份（laneD-073056-decode-alloc-churn-closed）07:43:20 落盘，裁决在其后。",
+ "decision_precedes_b1": true,
+ "b1_note": "本轮不跑门禁（批准物是 scripts/version_snapshot.py，不在 TIMED 集合内），所以 B1 不存在；裁决先于一切施工。",
+ "proposals_written_after_decision": [],
+ "proposals_written_after_decision_note": "8 份提案在裁决写入前全部落盘（见 filed_clocks）；裁决后没有再改任何提案。",
+ "decision_conditions_quote_implementation": true,
+ "code_existed_at_decision_time": false,
+ "decision": "rejected",
+ "kind": "no_gate",
+ "passed": false,
+ "perf_index": 1.0,
+ "b8_tok_s": 78.76,
+ "b8_basis": "carried：78.76 tok/s 仍是 015712 发布行的 b8 基线；本轮零计时门禁，不重测、不改写这个数。",
+ "one_variable": "The write-side half of the `config.threads` story: in `scripts/version_snapshot.py`, `_contract()` (lines 357-360) stops laundering a *stated* thread count. Today it runs `threads = _num(config.get(\"threads\"))` and then `int(threads)`, so a ledger row that states `threads = \"abc\"`, `\"\"`, `null`, `\"8\"`, `8.0` or `true` freezes a bundle claiming 8 (or 1) -- a count the row never stated -- and the positive-integer check further down in `_freeze_preconditions` (line 661) never sees the raw value, because the laundering happens first. After the change, if the row's `config` is a dict and *has* a `threads` key, the raw value is judged with exactly the predicate A316 applies on the read side -- refuse `isinstance(v, bool)` first, then `not isinstance(v, int)`, then `v <= 0` -- raising `BundleError` that quotes the run id and `repr(raw)`; a config that omits `threads`, or is not a dict, still keeps the literal 8 (the seven legacy rows v001-v007 have no `config` at all, and all eleven frozen bundles v001-v011 still state `contract.threads == 8`). Measured over the real archive: 71 of 1196 rows state `threads`, all 71 are the int 8, so 0 rows would be refused today and 0 of 11 bundles would freeze differently. Reader and writer now judge the same bytes the same way; nothing about the model, the gate, or any threshold moves.",
+ "main_touched": false,
+ "failure_reasons": [
+  "no_perf_variable: 本轮五条性能 lane（scheduler/batching、attention/KV、LM-head linear、decode 分配、sampling/postprocess）全部用同进程实测把自己的上界算到 1.03 以下（最高 laneC 的 1.0095，laneB 1.0038、laneE 1.0040、laneD 1.0049、laneA 1.0025）；唯一批准的是非计时文件（scripts/version_snapshot.py）上的写侧契约判定，按 TIMED=('mini_vllm/','benchmarks/bench_gate.py','scripts/run_gate.py') 口径不需要门禁，perf_index 记 1.0、不新增版本。"
+ ],
+ "approved": {
+  "id": "laneH-073056-threads-stated-unparseable-refusal",
+  "lane": "laneH",
+  "title": "Refuse to freeze a bundle whose ledger row states config.threads as anything but a non-bool positive int (absent still falls back to 8)",
+  "why": "写侧与读侧对同一份字节用同一个谓词：A316 已经在读侧报 WARN，而写侧 `_contract()` 仍会把「说了 threads 但不是正整数」洗成 8（或 true→1），再交给下游一个永远不会失败的正整数检查。改完之后坏行在冻结前被拒（BundleError，写前抛，不落 .tmp、不动 dashboard），缺席仍然回落 8。实测暴露面 71/1196 行写了 threads、71 行都是 int 8、今天 0 行会被拒、11/11 bundle 字节不变——即「不改任何合法发布，只堵住静默伪造」。不在 TIMED 内，不需要门禁。",
+  "gate_required": false,
+  "single_variable": {
+   "file": "scripts/version_snapshot.py",
+   "function": "_contract",
+   "line": "357-360 (the `config = ...` / `threads = _num(...)` / `if threads is not None: contract[\"threads\"] = int(threads)` block, immediately after the model block; _contract is defined at line 336)",
+   "change": "Replace only that block: keep `config = cycle.get(\"config\") if isinstance(...) else {}`; if \"threads\" in config, take the RAW value and raise BundleError unless it is a non-bool positive int (`isinstance(v, bool)` refused first, then `isinstance(v, int) and v > 0`), quoting run_id and repr(raw) with the phrase 'states threads=... , which is not a positive integer, although the row states the field'; if the key is absent (or config is not a dict), leave contract[\"threads\"] at the literal 8. Nothing else changes: the literal-8 default, the model copy, the downstream positive-int check at line 661, CONTRACT_KEYS, and _num() itself all stay as they are.",
+   "not_changed": "The absent-key path (7 legacy rows with no `config` at all) and the valid-int path (threads=4) are untouched; no bundle schema, no reader arm, no gate."
+  }
+ },
+ "not_approved_ids": {
+  "laneA-073056-batching-floor-closed": "它按 gate 口径在进程内给真实引擎的 step 打点（bench_gate.warm() 后 decode_b1 1x128/16 与 decode_b8 8x128/16，15 个纯 decode step 取中位）：整块 scheduler+batching（schedule 0.0112/0.0186、postprocess 0.0137/0.0271、plan_kv_mirror 0.0065/0.0205、prepare_decode 0.0845/0.1071、prepare_sample 0.0351/0.0454、seeds、bans、run() 残差合计）在 b1 只占 0.2285 ms / 70.33 ms = 0.325%，b8 0.3687 ms / 104.81 ms = 0.352%。全部归零 r_b1=1.00326、r_b8=1.00353 ⇒ index 1.00226（按 gate 自己的 56.8/106.5 ms 基线 1.00250）；连 sampler 也白送才 1.00548。两个 falsifier 也测了：attention metadata 每 step 只算一次（不是每层）、prepare_decode+block_tables 合计 0.10–0.12%；可施工的 staging 缓冲只值 21–25 µs/step（1.00020）。这条线本轮**关死**。",
+  "laneB-073056-decode-kv-read-layout": "真实 Attention.forward 28 层在 gate 形状（B=8/H_q=16/H_kv=8/D=128/L=143）上实测 attention 占 b8 7.72 ms/99.50 ms = 7.8%、b1 2.90 ms/56.50 ms = 5.1%，与插桩引擎的 8.6% 两个方法互相印证。它测的唯一可施工变量（把 SDPA 操作数变 contiguous）是**负的**：每层读侧省 151.7→122.2 µs，但买这个要 58.8 µs 的拷贝，按 28 层算 b8 净 **+0.82 ms/step 更慢**（b1 +0.34），CPU-time 上拷贝是收益的 6.16 倍。关死的依据是带宽恒等式：b8 每 step 必须读 263 MB KV，263 MB/4.25 ms = 62 GB/s，SDPA 已经在它必须读的字节的带宽水平上。零成本 attention（不可能）才 1.0455；最好的读侧改法 1.0038。这条线**关死**。",
+  "laneC-073056-head-panels-rows-aware": "它把 LM head 的账算到了底：纯读地板 622.3 MB = 9.008 ms（69.1 GB/s），b1 现在 4 panels 10.823 ms = 57.5 GB/s = 83.2% 地板，8 panels 9.048 ms = 68.8 GB/s = 99.6% 地板（逐位相同），所以 b1 的真实可回收量是 1.775 ms ⇒ r_b1 = 63.4455/(63.4455−1.775) = 1.0288 ⇒ **index 1.0095**（绝对 1.0097）。b8 那边 18.535 ms 看似只有 49% 地板，但它证明了那是陷阱：M=8 fp32 GEMM 平台只有 175.1 GFLOP/s（权重L3 驻留时 43.8 GB/s），真实地板 14.216 ms，可回收 4.318 ms，且 8 panels/pre-transposed/MKL/padding 四个旋钮全部更差。家族天花板（所有 linear 杠杆同时吃）1.0761×1.0453 = **1.0247 < 1.03**：要过线得让 b1 省 2.75 ms，比它离读墙的整个差距还大 1.5 倍。**线上没有任何 fp32 变量能到 1.03**，只有减少head 读的字节数可以，而那是量化门。这条线**关死**（1.775 ms 的 b1 收益记为 kernel 清单第一步，不单独开轮）。",
+  "laneD-073056-decode-alloc-churn-closed": "decode 的分配账（gate 形状、8 线程、fp32、eager、前缀缓存关）：b1 每 step 1533 次 / 9.53 MB / 0.54 ms = 0.95%，b8 1564 次 / 76.3 MB / 0.55 ms = 0.51%，只有 prefill 2632 次的一半，所以 decode churn 不是那条大鱼。它还实测了单次分配的边际成本（0.324/0.387/0.327 µs，1.32 µs 的 5.2 MB index_select），并把上一轮 2.7 µs 的口径改正为「从 Python 调 torch.empty 的 1.92–2.17 µs，in-op 分配根本不用付」。全部归零：r_b1 ≤1.00954、r_b8 ≤1.00517 ⇒ **index ≤1.0049**；要过 1.03 需要 4.34% 的 decode 收益（2.46/4.62 ms），是整个分配账单的 4.6–8.5 倍。唯一可施工的 RMSNorm scratch hoist ≤1.002。顺带两个给别 lane 的负结果：b8 的 KV 读在 gate 形状下已经是零拷贝（mirror rows 恒等，`_mirror_rows_arg` 10/10 step 返回 None）。这条线**关死**。",
+  "laneE-073056-greedy-argmax-max-ceiling": "它给 tail 逐相打点（sample-prep + Sampler.forward + postprocess）：b1 0.42–0.45 ms = 0.62–0.78%、b8 0.48–0.51 ms = 0.48%；第二遍在 loadavg 60/32 下绝对值膨胀 2–2.5 倍但占比仍 0.41%/0.73%，所以「tail 是 sub-1%」在 3 倍负载范围内成立。整块白送 ⇒ r_b1 1.00745、r_b8 1.00453 ⇒ **index ≈1.0040**；过 1.03 需要 2.4–2.5 ms/step，是整个 tail 的 5–6 倍。它仍然把唯一可施工的微改测了：greedy 的 `torch.max(logits,dim=-1).indices` 替代 `argmax`，151936 宽 fp32、250 对交错 A/B 且每对 torch.equal，p50 0.237→0.170（b1）/0.479→0.366（b8），**index 1.00075**，比 MDE 低一个数量级。同时证伪了「logits 拷回 CPU」「top-k/top-p 有开销」「有同步停顿」三个猜想（CPU 上不存在 sync；那个 7.4 ms 的p10 在 A/B 里不复现）。这条线**关死**。",
+  "laneF-073056-estimator-definition": "提案成立且可施工，但本轮已批了 laneH（一轮一变量）。它做的是方法学**文档**更正：`docs/ANALYSIS_ROUNDS_VS_REPEATS.md:26` 把 gate 的估计量说成「per-round perf_index 的中位数」，而 `scripts/run_gate.py` 实际用的是把 8 个样本**池化**后取中位再算三比值几何平均（它用归档 gate 逐轮重放验证：125002 复现 1.012379、114004 复现 0.992069，误差 0.0e+00）。两者不可互换：69 个归档 gate 上 |池化 π − 逐轮中位 π| 最大 3.13pp、p90 2.51pp、21/69 超过 1pp、**3/69 会翻转 1.03 的比较**（210135 1.0311 vs 0.9999）。值得单独一轮：只改一段散文 + 一张表，不碰代码、不碰阈值。",
+  "laneG-073056-a198-message-names-span-owner": "提案成立且可施工，但本轮已批了 laneH。它把 A198 的 WARN 文案改成命名 span owner（只在会失败的那个分支里把 `scripts/%s` 换成 `candidates[0]` 加一句「the parser the flag's own code span names, not scripts/<line-first>」），并把「12 条现存发现逐字节不变、predicate/severity/id/docflag_counts 全部不动」实测验证过（只 +3 host-path 字面量、+1 call-signature），测试从 18 条到 19 条。比 laneH 小，价值也小（诊断可读性 vs 写侧静默伪造），排下一轮。"
+ },
+ "verdicts": {
+  "laneA-073056-batching-floor-closed": "REJECTED_CLOSED",
+  "laneB-073056-decode-kv-read-layout": "REJECTED_CLOSED",
+  "laneC-073056-head-panels-rows-aware": "REJECTED_CLOSED",
+  "laneD-073056-decode-alloc-churn-closed": "REJECTED_CLOSED",
+  "laneE-073056-greedy-argmax-max-ceiling": "REJECTED_CLOSED",
+  "laneF-073056-estimator-definition": "REJECTED_QUEUED",
+  "laneG-073056-a198-message-names-span-owner": "REJECTED_QUEUED",
+  "laneH-073056-threads-stated-unparseable-refusal": "APPROVED"
+ },
+ "verdict_field_note": "REJECTED_CLOSED = 本轮用同进程实测/算术把自己的假设关死（或如实报告无改动）；REJECTED_QUEUED = 提案成立但本轮已批别的变量（一轮一变量）；APPROVED = 本轮唯一施工项。",
+ "queue_carried": [
+  "laneF 的估计量口径更正（docs/ANALYSIS_ROUNDS_VS_REPEATS.md:26 把 gate 说成「逐轮中位」，实际是池化样本中位；69 个归档 gate 里 3 个会翻转 1.03 结论）——下一轮第一顺位，纯文档 + 一张表。",
+  "laneG 的 A198 消息命名 span owner（scripts/check_evidence.py:17616，1 条既有测试改断言 + 1 条新测试），第二顺位。",
+  "laneC 的 b1 8-panel head（实测 1.775 ms、达 99.6% 读墙、index 1.0095）只作为 kernel 清单第一步，不单独开轮。",
+  "laneB 的 attention：b8 每 step 必须读 263 MB KV，62 GB/s 已到带宽水平；只有换 KV 数据类型/布局（不是 contiguous 拷贝）才可能再动，属量化门，不进队列。",
+  "laneD 的 RMSNorm scratch hoist（≤1.002）只作清理项；laneE 的 `torch.max` 微改（1.00075）同样只作清理项。",
+  "laneA 的 scheduler/batching 线已按上界关闭（≤1.00250），不再进队列。"
+ ],
+ "note_process": "8 个只读 worker（laneA..laneH）各写 1 份提案，全部早于裁决；TL 只批 1 个。五条性能 lane 都被自己的同进程实测/算术关死（最高 laneC 1.0095），三条工程/方法学 lane 里批了 laneH——因为它是唯一一个「修真实缺陷且不改任何合法发布」的：读侧 A316 上一轮已落地，写侧还在静默洗值。laneF（估计量口径）与 laneG（A198 文案）成立但排队。",
+ "notes": "本轮五个性能 lane 的数字全部是**实测上界**，没有一条写成「实测收益」：laneA 把整块 scheduler+batching 删光只有 1.00226（gate 基线口径 1.00250）；laneB 的 contiguous 改法是**负的**（b8 净 +0.82 ms/step），零成本 attention 这个不可能的假设才 1.0455；laneC 的 b1 1.775 ms 是真实的（8 panels 达 99.6% 读墙），但 index 只到 1.0095，家族天花板 1.0247；laneD 全部 1533/1564 次分配白送 ≤1.0049；laneE 整块 tail 白送 ≈1.0040、唯一微改 1.00075。五条线一起把「decode 的 CPU 侧还有 3% 可捞」这个假设关掉了：剩下的预算是 model forward 的 79–81% 与 lm_head 的 18–20%，而 lm_head 已在 99.6% 的地板上、body 在 69.8 GB/s 的读墙上。两个工程 lane 里批了 laneH：它补的是**写侧**——A316 上一轮只让读取方看见「说了 threads 但说的不是数」，而 `_contract()` 会在冻结前把 `\"abc\"`/`\"\"`/`null`/`\"8\"`/`8.0`/`true` 洗成 8（或 1），让下游 661 行的正整数检查永远看不到原始字节。写侧判定与读侧同谓词之后，一条坏行在冻结前就被拒，而不是被静默冻成 8。laneF 的发现值得下一轮单独做：`ANALYSIS_ROUNDS_VS_REPEATS.md` 把 gate 的估计量说错成「逐轮中位」，而真实口径是池化样本中位，69 个归档 gate 里有 3 个会因此翻转 1.03 的结论。",
+ "proposals": {
+  "filed": [
+   "laneA-073056-batching-floor-closed",
+   "laneB-073056-decode-kv-read-layout",
+   "laneC-073056-head-panels-rows-aware",
+   "laneD-073056-decode-alloc-churn-closed",
+   "laneE-073056-greedy-argmax-max-ceiling",
+   "laneF-073056-estimator-definition",
+   "laneG-073056-a198-message-names-span-owner",
+   "laneH-073056-threads-stated-unparseable-refusal"
+  ],
+  "required": 8,
+  "approved": "laneH-073056-threads-stated-unparseable-refusal",
+  "approved_lane": "laneH",
+  "record": "benchmarks/results/gates/073056/proposals_decision.json"
+ },
+ "lane_count": 8,
+ "filed": [
+  "laneA-073056-batching-floor-closed",
+  "laneB-073056-decode-kv-read-layout",
+  "laneC-073056-head-panels-rows-aware",
+  "laneD-073056-decode-alloc-churn-closed",
+  "laneE-073056-greedy-argmax-max-ceiling",
+  "laneF-073056-estimator-definition",
+  "laneG-073056-a198-message-names-span-owner",
+  "laneH-073056-threads-stated-unparseable-refusal"
+ ],
+ "filed_clocks": {
+  "laneA-073056-batching-floor-closed": {
+   "path": "dsh_output/073056/laneA/proposal.json",
+   "mtime": "07:42:00"
+  },
+  "laneB-073056-decode-kv-read-layout": {
+   "path": "dsh_output/073056/laneB/proposal.json",
+   "mtime": "07:42:58"
+  },
+  "laneC-073056-head-panels-rows-aware": {
+   "path": "dsh_output/073056/laneC/proposal.json",
+   "mtime": "07:42:34"
+  },
+  "laneD-073056-decode-alloc-churn-closed": {
+   "path": "dsh_output/073056/laneD/proposal.json",
+   "mtime": "07:43:20"
+  },
+  "laneE-073056-greedy-argmax-max-ceiling": {
+   "path": "dsh_output/073056/laneE/proposal.json",
+   "mtime": "07:39:15"
+  },
+  "laneF-073056-estimator-definition": {
+   "path": "dsh_output/073056/laneF/proposal.json",
+   "mtime": "07:42:12"
+  },
+  "laneG-073056-a198-message-names-span-owner": {
+   "path": "dsh_output/073056/laneG/proposal.json",
+   "mtime": "07:36:48"
+  },
+  "laneH-073056-threads-stated-unparseable-refusal": {
+   "path": "dsh_output/073056/laneH/proposal.json",
+   "mtime": "07:35:02"
+  }
+ },
+ "filed_note": "8 份提案文件的 mtime 全部早于裁决时间；每份的完整 JSON 在 dsh_output/073056/<lane>/proposal.json。"
+}

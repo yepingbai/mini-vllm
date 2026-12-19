@@ -1,0 +1,49 @@
+{
+  "schema_version": 1,
+  "run_id": "153501",
+  "created_at": "2026-12-18T16:41:59+0800",
+  "branch": "bench-dev-improved-153501-agent1",
+  "proposal_id": "",
+  "agent": "agent1",
+  "tl_approval": "",
+  "tl_signoff": "REJECTED",
+  "decision": "rejected",
+  "reason": "",
+  "notes": "record-only: one filing (l7, lm_head panel plan keyed on the live intra-op pool) refused on magnitude - 10.16-31.52 ms of an 876.654 ms prefill TTFT is index 1.003893-1.012281 against a bar needing 74.391 ms; seven lanes no_admissible; no source file edited, no gate run",
+  "kind": "no_gate",
+  "config": null,
+  "provenance": null,
+  "rounds": 0,
+  "model": {
+    "path": null,
+    "sha256": null
+  },
+  "gate_artifact": "benchmarks/results/gates/153501/no_gate.json",
+  "perf_index": 1.0,
+  "candidate": null,
+  "baseline": null,
+  "metrics": null,
+  "accuracy": {
+    "passed": null,
+    "exact": null,
+    "total": null,
+    "token_agreement": null,
+    "mode": null,
+    "git_commit": null,
+    "model_sha256": null,
+    "golden_sha256": null,
+    "invalid_token_ids": null
+  },
+  "failure_reasons": [],
+  "gates": {
+    "G0_scope": false,
+    "G1_tests": true,
+    "G2_accuracy": false,
+    "G3_performance": false,
+    "G4_reproducibility": null,
+    "G5_review": false,
+    "G6_merge": false
+  },
+  "main_touched": false,
+  "gate_duration_s": null
+}

@@ -1,0 +1,39 @@
+{
+  "approved": {
+    "id": "162026-freeze",
+    "kind": "release-safety",
+    "landed": {
+      "commit": "b5170d7",
+      "failure_mode": "only ValueError from build_registry is swallowed, because ledger_integrity and step 2's fail-closed build own unreadable rows and seven fixture trees carry minimal rows",
+      "files": [
+        "scripts/prelease_publish.py",
+        "tests/test_prelease_freeze_violation.py"
+      ],
+      "flags": "--check hits it and prints nothing on success; --no-registry does not bypass it (the flag skips artifacts, not the invariant)",
+      "placement": "step 0d in main(), after 0c and before step 1",
+      "predicate": "violation_before_freeze(registry): no violations -> None; else dry-run version_snapshot.snapshot(latest_only=True) and return the first created run_id the invariant lists",
+      "tests_added": 3
+    },
+    "single_variable": "does prelease_publish decide a G4 invariant violation before version_snapshot --latest freezes a bundle, and does it check the cycle the freeze actually picks rather than only the one --run-id names",
+    "tl_approval": "approved as the cycle's single construction; the lane showed registry_blocks_publish is first answered at :795 (after step 1), that version_snapshot.py:506-507 freezes pending[-1] (a cycle nobody checked), that --no-registry skips the only check, and that a frozen vNNN is never renumbered.",
+    "why": "This is the same wart 161004 closed one step earlier. 155005/160004 made the manifest readers fail loud, 161004 moved that refusal ahead of the first write, and both recorded the remaining ordering: the registry verdict -- the one refusal that is about the archive's truth rather than a file's bytes -- still arrives after the bundle is written. A version number is the one thing in this repo that cannot be given back, so the check has to run before the allocator, not after."
+  },
+  "base_sha": "9a1e9a8",
+  "branch": "bench-dev-improved-162026-agent1",
+  "carried": {
+    "full-candidate-sha": "the full candidate sha is not in the ledger at all (150001 candidate/baseline are null), so storing it needs a decision between git rev-parse at freeze time and the comparison record.",
+    "inflight-recordless-dir": "a dead gate that never wrote a record is still skipped at prelease_publish.py's step 0 and left to check_evidence A15/A0; reopening it needs a refusal whose remedy is not record_ledger.",
+    "record-ledger-blank-proposal": "scripts/record_ledger.py:321 defaults --proposal-id to \"\", the source of 46 blank rows; a hard-fail would reject legitimate no-construction cycles, so the honest fix is an explicit sentinel, which changes what A13 compares.",
+    "registry-evidence-not-parsed": "scripts/gate_registry.py:124-131 lists comparison*.json without parsing, so a truncated rejected-row artifact still counts as archived evidence in the published evidence column; A12 already reports an unreadable artifact on accepted rows, so the residual surface is rejected and no_gate dirs -- display-level only."
+  },
+  "cycle": "162026",
+  "filed": [
+    "162026-freeze"
+  ],
+  "filed_note": "One lane, a documented deviation from the eight-lane brief. The variable is the last write-before-refusal in the publish chain: the registry verdict that gates --commit is answered after version_snapshot has already handed out an immutable vNNN, and the freeze target need not be the run the check names. Performance lanes were not filed -- closed against the corrected decode model in 152040, every ceiling below the ~5% a draw must clear under the 77% CV refusal rate.",
+  "lane_count": 1,
+  "not_filed": [],
+  "rejected": {},
+  "run_id": "162026",
+  "tl_signoff": "agent1 (TL)"
+}

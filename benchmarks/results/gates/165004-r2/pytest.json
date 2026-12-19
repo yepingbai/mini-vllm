@@ -1,0 +1,13 @@
+{
+ "passed": 1917,
+ "failed": 0,
+ "errors": 0,
+ "skipped": 0,
+ "baseline": 1907,
+ "raw": "1917 passed, 1 warning",
+ "command": "python -m pytest -q",
+ "new_tests": [
+  "tests/test_check_evidence_ratio_arithmetic.py"
+ ],
+ "note": "full suite on branch bench-dev-improved-165004-r2-agent1: 1917 = 1907 baseline (A77-A84 included) + 10 new tests for the ratio-arithmetic arm."
+}

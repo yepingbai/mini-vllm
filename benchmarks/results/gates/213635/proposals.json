@@ -1,0 +1,66 @@
+[
+  {
+    "agent": "agent1",
+    "claim": "mini_vllm/server/api_server.py（735 行）契约二十五条（只读探针：TestClient + 桩引擎/桩分词器，71 个观测点，不载权重不发真端口）：（1）_normalize_prompts：裸 int 列表 [1,2,3] 归一为 [[1,2,3]]（一段已分词 prompt），[[1,2],[3]] 才是两条，int 入参抛 HTTPException 400 prompt must be a string, token list or a list of them；（2）_sse：dict → 'data: {\"a\": 1}\\n\\n'，字符串不再 json 编码（[DONE]），ensure_ascii=False 使中文原样上线；（3）鉴权：无 key 全放行；Bearer/bEaReR/带空白凭证均通过（scheme 大小写不敏感、credential trim）；错 key 与缺 scheme 拒绝；PUBLIC_PATHS = ['/health']；（4）api_key 自身校验：'' 与 '  ' → non-empty string；' k1'/'k1 ' → must not have leading or trailing whitespace（启动即失败而非永久 401）；（5）配 key 后 /docs、/openapi.json、/version、/metrics 全部 401，401 body 带 code invalid_api_key 且响应头 WWW-Authenticate: Bearer；（6）/' 返回 message/version/model/docs/endpoints 五项；/version 返回 {version,model}；（7）/health：200 {status:ok,uptime}，fatal 时 503 {status:error,uptime,detail:boom}，配 key 后仍开放；（8）/v1/models：object=list、含 served-name 与 org/model、max_model_len 64；/v1/models/{id} 对 served-name/default/model_path 200、未知 404；（9）/metrics：text/plain、18 行、6 条 # TYPE、6 个值（requests 7 / prompt_tokens 11 / generation_tokens 13 / running 2 / waiting 1 / kv_ratio 0.25）；（10）/v1/tokenize：单串回 {count:2,max_model_len:64,tokens:[15,16]}，单元素列表回嵌套 [[15,16]]（形状跟请求不跟条数），批 add_special_tokens=False 回 [[14,15],[1,21]] 且 count 跨批累加；（11）/v1/detokenize 回 {text:'ABC'}；（12）/v1/completions 单条：object=text_completion、id 前缀 cmpl、created 为 int、finish_reason=length、usage {3,2,5}、默认 max_tokens=8；（13）2 prompt × n=2：4 次引擎调用、choice_indexes [0,1,2,3]、request_id = cmpl-<32hex>-<p>-<c>、usage {6,8,14}（prompt 按 prompt 计一次）；（14）seed=100,n=3 → 候选 seed [100,101,102]；seed=2^63-1,n=2 → 400 seed + n - 1 must be <= 9223372036854775807；（15）prompt 校验：[] → must not be empty；'' → must contain at least one token；64 token 且 max_model_len=64 → prompt has 64 tokens；（16）词表校验：id 50 / id -1 → outside the model vocabulary [0, 40)；词表不可知 → 500 cannot validate prompt token ids（fail-closed）；（17）上界取 min(表行数, tokenizer 命名数)：表 40 行但只命名 20 个时 id 25 也拒（[0,20)）；（18）流式头：text/event-stream; charset=utf-8 + Cache-Control: no-cache + X-Accel-Buffering: no；（19）流式帧序：delta 帧（末帧带 finish_reason）→ [DONE]；include_usage=true 时多一个 choices=[] 且带 usage 的块；（20）2 prompt × n=2 流共 10 帧、indexes_seen [0,1,2,3]、usage {6,8,14}；（21）流内可恢复异常 → engine_error 帧后仍补 [DONE]；流中途 fatal → 只发一条 engine_error 且不发 [DONE]；（22）进 handler 即 fatal（流式）→ 500 internal server error（在 StreamingResponse 提交 200 前拦下）；fatal 下非流式仍 200；（23）/v1/chat/completions：object=chat.completion、id 前缀 chatcmpl、模板文本以 add_special_tokens=False 重编码（26 token）；（24）chat 细节：parts 列表与额外 kwargs 透传模板、seeds 全 null；无模板的 tokenizer 退回纯文本 transcript 以 'assistant: ' 结尾；messages=[] → 400 messages must not be empty；内容空串仍 200（模板骨架非空）；max_completion_tokens 优先于 max_tokens；（25）错误面：ValueError → 400 带原文；其它异常 → 500 internal server error（不透传）；未知路由 404 Not Found；lifespan：shutdown_engine=True 才调用引擎 shutdown，False 不调用。（26）本轮未改代码，纯文档记录。",
+    "measured": true,
+    "variable": "api_server.py 的 prompt 归一化与形状歧义、SSE 帧序与三种错误中断方式、鉴权与 api_key 启动校验矩阵、prompt/词表/采样参数校验边界、异常到 400/500 的映射、lifespan 关停（文档记录，无 perf 变量）",
+    "verdict": "approved",
+    "id": "api-server-normalize-sse-auth-error-contract"
+  },
+  {
+    "agent": "w2",
+    "claim": "裸 int 列表应被当成多条 prompt 的批",
+    "measured": false,
+    "variable": "prompt 归一化形状",
+    "verdict": "refuted",
+    "id": "normalize-flat-list-as-batch-b1"
+  },
+  {
+    "agent": "w3",
+    "claim": "字符串帧也应 json 编码以统一格式",
+    "measured": false,
+    "variable": "_sse 分派",
+    "verdict": "refuted",
+    "id": "json-encode-done-frame-b2"
+  },
+  {
+    "agent": "w4",
+    "claim": "带空白的 api_key 应自动 strip 而不是启动报错",
+    "measured": false,
+    "variable": "api_key 启动校验",
+    "verdict": "refuted",
+    "id": "paper-over-padded-api-key-b3"
+  },
+  {
+    "agent": "w5",
+    "claim": "配 key 后仍应开放 /docs 与 /openapi.json 方便调试",
+    "measured": false,
+    "variable": "鉴权公开路径",
+    "verdict": "refuted",
+    "id": "open-docs-when-keyed-b4"
+  },
+  {
+    "agent": "w6",
+    "claim": "单元素批的 tokenize 应回平铺列表",
+    "measured": false,
+    "variable": "tokenize 回包形状",
+    "verdict": "refuted",
+    "id": "flatten-tokenize-single-item-b5"
+  },
+  {
+    "agent": "k7",
+    "claim": "usage.prompt_tokens 应按 choice 累加",
+    "measured": false,
+    "variable": "usage 记账",
+    "verdict": "refuted",
+    "id": "usage-per-choice-prompt-b6"
+  },
+  {
+    "agent": "k8",
+    "claim": "词表大小不可知时应放过 token 校验让引擎报错",
+    "measured": false,
+    "variable": "词表校验 fail-closed",
+    "verdict": "refuted",
+    "id": "allow-unvalidated-tokens-k7"
+  }
+]

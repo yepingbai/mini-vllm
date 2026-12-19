@@ -1,0 +1,11 @@
+{
+  "lane": "l7alt",
+  "role": "analysis",
+  "admissible": false,
+  "confidence": "high",
+  "finding": "No un-tried single-file lever beats ~1.033. The KV-gather index_select lever alone is ~1.0155, in-place RMSNorm plus cached cos/sin ~1.004, head-panel ceiling 1.0085-1.0147, dispatch-merge ~1.025 de-biased, THP 1.0103 de-biased after its erratum, and every other family is a closed door or negative. Two-lever combinations (pad 12 + KV gather) are explicitly non-compliant with the one-variable rule.",
+  "proposal": "055236-l7",
+  "run_id": "055236",
+  "cycle": "055236",
+  "recorded_at": "2026-12-19T06:11:08+08:00"
+}

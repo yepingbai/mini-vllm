@@ -1,0 +1,66 @@
+[
+ {
+  "agent": "agent1",
+  "claim": "22 处 subprocess 调用点里 16 处跑 git，来自 9 份手写包装；3 份 git 包装无超时，失败语义分三种",
+  "id": "subprocess-git-wrapper-census",
+  "measured": "check_evidence 9、run_gate 4、bench_cpu 2、其余各 1；超时值 5/15/60/120/300 五种",
+  "variable": "tooling/subprocess_surface",
+  "verdict": "approved"
+ },
+ {
+  "agent": "agent2",
+  "claim": "sha256sum 是唯一非 git 非 python 的外部依赖，且无 hashlib 兜底",
+  "id": "subprocess-git-wrapper-census-w2",
+  "measured": "run_gate.py:588 直接以 sha256sum 子进程取模型权重摘要",
+  "variable": "scripts/run_gate_sha256",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "agent3",
+  "claim": "19 处带超时、7 处不带，其中 2 处是长驻推理服务 Popen",
+  "id": "subprocess-git-wrapper-census-w3",
+  "measured": "不带超时点为 check_release_state:65、cycle_guard:44、prelease_publish:123、run_gate:477/588/768、bench_cpu:1072",
+  "variable": "tooling/timeout_coverage",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "agent4",
+  "claim": "5 个模块的 git 包装吞异常返回空串",
+  "id": "subprocess-git-wrapper-census-w4",
+  "measured": "bench_gate:114、check_accuracy:62、make_dashboard:331、make_golden:58、bench_cpu:187，均 timeout=5",
+  "variable": "benchmarks/silent_git_wrappers",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "agent5",
+  "claim": "check_release_state 的 git 包装返回 rc 与 stdout 且不抛",
+  "id": "subprocess-git-wrapper-census-w5",
+  "measured": "check_release_state.py:64-66 无 timeout",
+  "variable": "scripts/check_release_state_git",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "agent6",
+  "claim": "检查器的 9 处子进程调用全部带超时（60/120/300）",
+  "id": "subprocess-git-wrapper-census-w6",
+  "measured": "check_evidence.py:7523/7536/15165/15273/17956/18094/18154/18246/27129",
+  "variable": "scripts/check_evidence_subprocess",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "agent7",
+  "claim": "门禁路径 git 15 秒抛错，而收尾路径会无限等",
+  "id": "subprocess-git-wrapper-census-w7",
+  "measured": "run_gate:142 timeout=15 对 cycle_guard:44 与 prelease_publish:123 无 timeout",
+  "variable": "tooling/hang_asymmetry",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "agent8",
+  "claim": "检查器用 sys.executable 跑一次 pytest 收集拿用例数",
+  "id": "subprocess-git-wrapper-census-w8",
+  "measured": "check_evidence.py:27129 timeout=300，正则匹配 tests collected",
+  "variable": "scripts/a119_collected_count",
+  "verdict": "refuted: folded into the approved w1 lane"
+ }
+]
