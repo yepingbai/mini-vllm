@@ -74,6 +74,38 @@ def test_truncated_row_is_refused_and_named(tmp_path):
     assert "not valid JSON" in str(caught.value)
 
 
+def test_a_non_utf8_row_is_refused_and_named(tmp_path):
+    """The encoding is part of "can it be read at all", so it must be named.
+
+    ``read_text(encoding="utf-8")`` raises ``UnicodeDecodeError`` -- a
+    ``ValueError``, not an ``OSError`` -- so it escaped the ``except OSError``
+    guard as a bare traceback with no path, instead of the one error type this
+    module promises every reader.  ``record_ledger`` writes atomically, so this
+    is the hand-edited row or the out-of-repo archive copy, not a torn write.
+    """
+    directory = tmp_path / "ledger"
+    directory.mkdir()
+    (directory / "172002.json").write_bytes(
+        b'{"run_id": "172002", "created_at": "2026-12-09T00:15:18+0800", "note": "\xff\xfe"}'
+    )
+
+    with pytest.raises(li.LedgerIntegrityError) as caught:
+        li.load_entries(directory)
+    assert type(caught.value) is li.LedgerIntegrityError
+    assert "172002.json" in str(caught.value)
+    assert "unreadable" in str(caught.value)
+
+
+def test_a_directory_named_like_a_row_is_refused_not_fatal(tmp_path):
+    """The ``OSError`` half of the same line: a half-finished unpack, not a crash."""
+    directory = tmp_path / "ledger"
+    (directory / "172002.json").mkdir(parents=True)
+
+    with pytest.raises(li.LedgerIntegrityError) as caught:
+        li.load_entries(directory)
+    assert "172002.json" in str(caught.value)
+
+
 def test_non_object_row_is_refused(tmp_path):
     directory = _corrupt(tmp_path, "[]\n")
     with pytest.raises(li.LedgerIntegrityError) as caught:

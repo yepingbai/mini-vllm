@@ -167,8 +167,10 @@ def load(src: "str | Path") -> dict:
     shape is a reported problem, not a reason to lose the report.
     """
     try:
-        data = json.loads(src.read_text() if isinstance(src, Path) else src)
-    except (json.JSONDecodeError, OSError):
+        data = json.loads(src.read_text(encoding="utf-8") if isinstance(src, Path) else src)
+    except (json.JSONDecodeError, OSError, UnicodeDecodeError):
+        # Undecodable bytes are a parse failure like any other: the verifier
+        # must report them, not die with a traceback before printing a verdict.
         return {}
     return data if isinstance(data, dict) else {}
 

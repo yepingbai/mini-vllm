@@ -70,6 +70,22 @@ def _assert_reported(proc: subprocess.CompletedProcess) -> None:
     assert "Traceback" not in proc.stderr
 
 
+def test_a_non_utf8_document_is_unusable_not_a_traceback(tmp_path: Path) -> None:
+    """Undecodable bytes are a parse failure, so ``load`` must answer ``{}``.
+
+    ``read_text()`` with no encoding raised ``UnicodeDecodeError`` straight out
+    of the ``except (json.JSONDecodeError, OSError)`` guard: the verifier -- the
+    go/no-go signal before a push -- died with a traceback and printed zero
+    bytes of its report, for a file it is supposed to *report* on.
+    """
+    root = _bare_root(tmp_path)
+    path = root / "benchmarks" / "ledger" / "999001.json"
+    path.write_bytes(b'{"run_id": "999001", "note": "\xff\xfe"}')
+
+    assert load(path) == {}
+    _assert_reported(_report(root)[1])
+
+
 def test_a_list_shaped_ledger_row_is_reported_not_fatal(tmp_path: Path) -> None:
     root = _bare_root(tmp_path)
     (root / "benchmarks" / "ledger" / "999001.json").write_text("[]\n")

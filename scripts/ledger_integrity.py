@@ -32,7 +32,11 @@ class LedgerIntegrityError(RuntimeError):
 def _check(path: Path) -> dict:
     try:
         text = path.read_text(encoding="utf-8")
-    except OSError as exc:
+    except (OSError, UnicodeDecodeError) as exc:
+        # The encoding is part of "can it be read at all".  read_text() with an
+        # explicit encoding still raises UnicodeDecodeError, which is a
+        # ValueError and not an OSError, so it escaped this guard as a bare
+        # traceback with no path -- the one thing this module exists to replace.
         raise LedgerIntegrityError(f"ledger row {path} is unreadable: {exc}") from exc
     try:
         entry = json.loads(text)
