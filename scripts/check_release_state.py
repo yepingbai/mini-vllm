@@ -1549,6 +1549,54 @@ def _runbook_section_run_unbound(root) -> list[str]:
     return bad
 
 
+
+def _verdict_agreement_unbound(root) -> list[str]:
+    """A round's artifact and its ledger row must state the same verdict.
+
+    Each round writes its verdict twice: once in the gate artifact it ships
+    (``no_gate.json`` or ``gate.json``) and once in its ledger row.  The arms that
+    read either side bind the fields within one record -- the artifact's counts
+    to each other, the row's gates to its blocks -- and never compare the two
+    records' verdicts.  An artifact can say the round was accepted while the row
+    that registers it says rejected, and both files read fine alone.
+
+    Judged only where both sides use the same two-word vocabulary: the value must
+    be exactly ``accepted`` or ``rejected`` on both sides.  A verdict written in
+    prose ("rejected (gate-inert correctness landing, no gate burned)") or in
+    another word ("timeout") is not compared, because the two records never
+    promised to share a longer sentence, and turning that into an equality would
+    judge wording rather than agreement.
+
+    Measured: 1284 pairs state a bare verdict, and all 1284 agree.
+    """
+    bad: list[str] = []
+    ledger = Path(root) / "benchmarks" / "ledger"
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    if not ledger.is_dir() or not gates.is_dir():
+        return bad
+    valid = ("accepted", "rejected")
+    for path in sorted(ledger.glob("*.json")):
+        row = load(path)
+        if not isinstance(row, dict):
+            continue
+        verdict = row.get("decision")
+        if verdict not in valid:
+            continue
+        run = path.stem
+        for name in ("no_gate.json", "gate.json"):
+            artifact_path = gates / run / name
+            if not artifact_path.is_file():
+                continue
+            artifact = load(artifact_path)
+            if not isinstance(artifact, dict):
+                continue
+            stated = artifact.get("decision")
+            if stated not in valid:
+                continue
+            if stated != verdict:
+                bad.append(f"{run}: {name} says {stated} but the row says {verdict}")
+    return bad
+
 def _accuracy_gate_claim_unbound(root) -> list[str]:
     """A row that ticks the accuracy gate must carry a full accuracy block.
 
@@ -2940,6 +2988,7 @@ def main() -> int:
     bad_citation_scope = _artifact_suite_citation_scope_unbound(root)
     bad_accuracy_claim = _accuracy_gate_claim_unbound(root)
     bad_runbook_run = _runbook_section_run_unbound(root)
+    bad_verdict = _verdict_agreement_unbound(root)
 
     summary = (load(root / "benchmarks/results/dashboard/dashboard.json").get("summary") or {})
     printed = summary.get("accepted")
@@ -3041,6 +3090,8 @@ def main() -> int:
                                  "block: " + "; ".join(bad_accuracy_claim)),
         (not bad_runbook_run, "a runbook section names a round the archive does "
                               "not record: " + "; ".join(bad_runbook_run)),
+        (not bad_verdict, "a round's artifact and its ledger row state different "
+                          "verdicts: " + "; ".join(bad_verdict)),
         (not bad_proposal_ids, "a proposal file repeats an id: "
                                + "; ".join(bad_proposal_ids)),
         (not bad_scope, "a round changed less than the scope it was approved for: "
