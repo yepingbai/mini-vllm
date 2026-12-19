@@ -1,0 +1,42 @@
+{
+ "schema_version": 1,
+ "run_id": "114242",
+ "cycle": "114242",
+ "created_at": "2026-12-19T11:52:00+0800",
+ "branch": "bench-dev-improved-114242-agent1",
+ "proposal_id": "n1spec",
+ "agent": "agent1",
+ "tl_approval": "APPROVED:n1spec",
+ "tl_signoff": "APPROVED",
+ "decision": "rejected",
+ "kind": "no_gate",
+ "reason": "tooling, zero tok/s: the shape rule 112534 established for `metrics` was one instance of one rule, and five more readers of hand-authorable ledger fields still trusted the shape and died on it. Reproduced on 76826272 by injecting one row: make_dashboard.py accuracy (:229 -> :243), candidate (:262/:266), baseline (:267/:268) each raise AttributeError out of load_cycles; make_trend.py:209 raises at :210 on the same accuracy row; gate_registry.py:174 raises on a non-dict gates, and that one is reached by prelease_publish.py:1616, where only ValueError is caught (:1614), so publish dies after the gate has been spent. These fields are not machine-owned: record_ledger.py:971-973 copies candidate/baseline/metrics verbatim from the comparison and load_comparison refuses only a non-object top level, while the no_gate comparison is written by hand. Measured on the real archive: 0 of 1370 rows carry a wrong-typed value in any of these fields (accuracy 1336 dict/1 null/33 absent, candidate/baseline 107 dict/1230 null/33 absent, gates 1337 dict/33 absent, case-level sides 279+279 dict), so no crash has fired and the honest claim is 'the reader no longer dies', never 'this crash happened'; the fix is prophylactic. Scope kept to the reader side: record_ledger's comparison validation was considered and deferred, because tightening the writer would change what a cycle is allowed to record while the readers would still be one hand-edited row away from a traceback. Byte-neutral on the real archive: load_cycles + PERF_TREND.md + registry digest = 714b0560f1699039 over 1370 rows before and after; n3risk measured the seven published artifacts, five byte-identical and dashboard.json/index.html differing only in generated_at. gates:[] stays inert by design (falsy, already reads as no gates) -- the guard does not and cannot change it, which is why the finding is recorded rather than claimed as a fix.",
+ "base_sha": "76826272b6c827a21084024832ea912e1c0f0175",
+ "perf_index": 1.0,
+ "changed_files": [
+  "benchmarks/make_dashboard.py",
+  "benchmarks/make_trend.py",
+  "scripts/gate_registry.py",
+  "tests/test_bench_report_row_shape.py",
+  "benchmarks/ledger/114242.json",
+  "benchmarks/results/gates/114242/no_gate.json",
+  "benchmarks/results/gates/114242/proposals.json",
+  "benchmarks/results/gates/114242/proposals_decision.json",
+  "benchmarks/results/gates/114242/pytest.json",
+  "docs/CYCLE_RUNBOOK.md"
+ ],
+ "timed_path_untouched": true,
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/114242/pytest.json",
+  "command": "python -m pytest -q -p no:cacheprovider tests/test_bench_report_row_shape.py tests/test_bench_trend_throughput_key.py tests/test_bench_trend_x_is_row_index.py tests/test_chain_label.py tests/test_chain_note_count.py tests/test_check_evidence_changed_files_coverage.py tests/test_check_evidence_dashboard_projection.py tests/test_check_evidence_dashboard_versions.py tests/test_check_evidence_index_heat.py tests/test_check_evidence_index_heat_cells.py tests/test_check_evidence_index_kpis.py tests/test_check_evidence_index_table.py tests/test_check_evidence_registry_contract.py tests/test_check_evidence_registry_digest.py tests/test_check_evidence_registry_evidence.py tests/test_check_evidence_registry_g4_tallies.py tests/test_check_evidence_registry_projection.py tests/test_check_evidence_registry_tallies.py tests/test_check_evidence_trend_report.py tests/test_check_release_state_stamp_containment.py tests/test_dashboard.py tests/test_dashboard_accepted_predicate.py tests/test_gate_registry.py tests/test_gate_tooling.py tests/test_ledger_g4_structural.py tests/test_ledger_integrity.py tests/test_ledger_signoff_prefix.py tests/test_live_cycles.py tests/test_live_dashboard.py tests/test_prelease_check.py tests/test_prelease_freeze_violation.py tests/test_prelease_g4_refusal_precedes_freeze.py tests/test_prelease_index_non_object.py tests/test_prelease_manifest_preflight.py tests/test_prelease_pin_preflight_precedes_freeze.py tests/test_prelease_publish_commit_scope.py tests/test_prelease_stamp_regenerated_artifacts.py tests/test_prelease_status_entries.py tests/test_prelease_trend_check.py tests/test_prelease_unrecorded_gate_dir.py tests/test_prelease_unstable_pin_preflight.py tests/test_record_ledger_pin_hint.py tests/test_release_state.py tests/test_runbook_axis_prose.py tests/test_trend_canonical_accepted.py tests/test_version_snapshot_code_identity.py tests/test_version_snapshot_provenance.py tests/test_version_snapshot_refresh_clock.py",
+  "passed": 563,
+  "failed": 0,
+  "errors": 0,
+  "skipped": 0,
+  "baseline": 510
+ },
+ "failure_reasons": [],
+ "main_touched": false,
+ "one_variable": "a ledger row field whose shape is not a mapping carries nothing: every derived-report reader type-tests the field instead of dereferencing it; no threshold, no golden file, no thread count, no benchmark load",
+ "notes": "tooling round, no gate. Red on 76826272: 31 failed / 32 passed with the committed test file; green 63 passed after 8c0c5aa0; byte-neutral on the real archive (714b0560f1699039 over 1370 rows). n4alt had not filed at close; its question was ruled on directly and recorded in proposals_decision.json."
+}

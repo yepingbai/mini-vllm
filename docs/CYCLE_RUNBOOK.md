@@ -50588,3 +50588,63 @@ sha256 全同**；两次运行之间唯一会变的字段是 `git.head_sha`、`g
 教训很具体：**pytest 范围要在起跑之前按「改动了哪些模块」定，且全档级用例永远不进一个周期的范围。**
 这不是施工本身超时（代码在 11:27 就写完并红绿验证过了），但时间盒是被我起的那个命令破的，
 记录里不留模糊。
+
+## 7.540 Cycle 114242 (tooling): the shape rule had five more readers, one of them on the publish path
+
+7.539 给 `metrics` 写了规矩，但没收口：规矩是「一个形状不对的台账字段携带不了任何东西」，而
+`metrics` 只是它碰到的第一个读者。本轮四个只读车道（一个提问「还有哪些读者」、一个提问「哪些形状真的复现」、
+一个提问「每个写手炸成什么样、有没有半成品」、第四个是备选方案对比，**闭轮时未交**，它的题由 TL 直接裁定
+并记进 `proposals_decision.json`，没有挂到报告名下），一个批准（n1spec），无门禁。
+
+**五个洞，两个类**。注入一行（把 `112534.json` 复制成 `999001.json`）在 `76826272` 上逐个复现：
+
+| 读者 | 表达式 | 真值非 dict 时 |
+|---|---|---|
+| `make_dashboard.py:229`→`:243` | `entry.get("accuracy") or {}` 后 `accuracy.get("exact")` | `AttributeError` 出 `load_cycles` |
+| `:262`/`:266` | `(entry.get("candidate") or {}).get("sha")` | 同上 |
+| `:267`/`:268` | `(entry.get("baseline") or {}).get("sha")` | 同上 |
+| `:198-199` | `block.get("baseline") or {}` 后 `base.get(...)` | 同上，**深一层** |
+| `:272` | `"gates": entry.get("gates") or {}` | 不炸，但把 str/list 原样带进 cycle 记录 |
+| `make_trend.py:209`→`:210` | `entry.get("accuracy") or {}` | 在打了 `make_dashboard` 的树上改炸在这里 |
+| `gate_registry.py:174` | `(entry.get("gates") or {}).get("G4_reproducibility")` | `AttributeError` 出 `build_registry` |
+
+最后一个才是本轮真正的分量：`prelease_publish.py:1616` 会调 `gate_registry`，而 `:1614` 只 `except ValueError`，
+**`AttributeError` 会穿过去**。也就是说 `accuracy`/`candidate`/`baseline` 是「发布时炸」，而 `gates` 这一处
+**在真实 publish 里也会炸**，不是只有 `--check`。三条注入路径都不是臆想：`record_ledger.py:971-973` 原样抄
+`candidate`/`baseline`/`metrics`，`load_comparison`（`:544-551`）只拒顶层非对象；`accuracy` 在 `:901`/`:977`
+被解引用（所以它只能靠手改行文件进来，写手会先死）；`gates` 由记录器自己拼（`:917-931`），非 dict 同样只能
+手改。
+
+**两条车道修正，都被采纳进口径，而不是被争掉**：
+
+1. **`gates: []` 不是崩溃，补丁也改不了它**。空列表是 falsy，`or {}` 早吃掉了；`isinstance(x, dict)` 对 `[]`
+   同样给 `{}`，所以「守 gates」对 `[]` 一分钱不值。n3risk 还量到 `[]` 会把一行**记了** `G4_reproducibility`
+   的 gates 静默降级（`recorded_g4: True→None`、`measured_clean→contradiction`、看板 `accepted` True→False）。
+   这是语义问题（空 gates 到底意味着什么），不是形状问题，**留下轮**。
+2. **深一层不是可选项**。`{"decode_b1": {"baseline": "x"}}` 外层 dict 合法，`base.get(...)` 照样抛，而且
+   `make_trend.load` 也走这条路。7.539 收的是 case 值这一层，本轮把 case 内的两侧也收了，测试里同时断言
+   **好的一侧必须还能读出来**（形状错了不等于整行没了）。
+
+**红→绿**（`git show 76826272:` 抽原始模块，跑完立刻还原并重跑绿）：base 上 **31 failed / 32 passed**，
+补丁后 **63 passed**。31 里既有「不崩」，也有「好形状不变」；红绿两个方向都不是空转。旁证：不装本文件时
+四个相邻文件在 pristine 与 guarded 两棵树上是 **61 passed / 61 passed**——即这些形状在别处**完全没被钉住**，
+守卫若不同提交测试就是裸奔落地。
+
+**中性性**：真实档 1370 行，`load_cycles` + `PERF_TREND.md` + 登记表三者的合并 sha256
+`714b0560f1699039` 前后一致（n3risk 另按文件量了 7 个产物：5 个字节全同，`dashboard.json`/`index.html`
+只差 `generated_at`）。结构上也是必然：这些字段在档里全是 dict 或 null。
+
+**普查（1370 行）**：`accuracy` 1336 dict / 1 null / 33 absent / **0 non-dict**；`candidate`/`baseline`
+107 dict / 1230 null / 33 absent / **0**；`gates` 1337 dict / 33 absent / **0**；case 内两侧 279+279 dict / **0**。
+**一个坏形状都没发生过**。所以本轮的写法只能是「读者不再死」，不是「这个崩溃发生过」；提交信息、
+测试 docstring、`no_gate.json` 的 `reason` 都是这个口径。
+
+**一个变量：一个。** 八个守卫是同一个论断、同一个触发源（手写可编辑的台账字段）、同一套
+`check_evidence.py` 已在用的 `isinstance(...) else {}` 写法（`metrics` 就在同一文件 `:191`，`config`/`provenance`
+在 `:265`），不改任何判定、阈值或数字。**写手侧校验（`load_comparison` 收紧字段类型）被留下轮**，理由写进
+`deferred_findings`：那是另一个变量，而且它盖不住手写的 `no_gate` 行——只有读者守卫能。
+
+**时间盒**。11:42:42 起跑，T+6 = 11:48:42；施工提交 `8c0c5aa0` 落在 11:46:17，测试改进 `3b7c2a7a` 落在
+11:48:13，都在盒内。pytest 范围这次**在起跑前**就按「哪些测试提到这三个模块」定好，并直接排除
+`tests/test_check_evidence_ledger.py`（全档级用例，7.539 的教训）：48 文件 **563 passed in 51.50s**，
+baseline 510 = 563 − 53 个新用例。N4 车道闭轮前未交，按「未提交的车道不冒充提案」处理，不虚构一份报告。

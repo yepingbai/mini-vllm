@@ -1,0 +1,36 @@
+{
+ "cycle": "114242",
+ "dispatched": 4,
+ "submitted": 3,
+ "note": "Four read-only lanes on the one question 'does the 112534 shape rule have siblings, and which reader should carry it'. The perf route is exhausted (110212), so this is a tooling round with no gate. Scratch: /tmp/n114242{spec,test,risk}/; no lane edited the repo. The fourth lane (n4alt, alternatives) had not filed when the round closed at T+6; its question was ruled on directly and is recorded in proposals_decision.json rather than attributed to a report.",
+ "lanes": [
+  {
+   "lane": "n1spec",
+   "question": "exact minimal patch per reader, the full census of the affected fields, and how a wrong-typed value gets in",
+   "filed": true,
+   "proposal_id": "n1spec",
+   "finding": "Six make_dashboard sites, one make_trend site and one gate_registry site dereference a row field without a shape test: :229 accuracy (raises at :243), :262/:266 candidate, :267/:268 baseline, :198-199 the case-level sides ({\"decode_b1\": {\"baseline\": \"x\"}} raises at :211/:216), :272 gates copied raw (no crash, but a str lands in the cycle record), make_trend:209 (raises at :210), gate_registry:174 (raises). Already safe and left alone: :145-146/:154-155 accepted_cycle, make_trend metric() (catches TypeError), gate_registry _metrics_state ('invalid'). Census over 1370 rows: 0 non-dict in every one of these fields. Injection path: record_ledger.py:971-973 verbatim copies plus the hand-written no_gate comparison; accuracy can only arrive by hand-editing because :977 would kill the writer first. Timed-path verdict: none of the three modules is in GATE_TIMED_ROOTS (check_evidence.py:24962-24963) and no gate path imports them -- only the post-gate publishers do, which is exactly why the poison lands after the gate."
+  },
+  {
+   "lane": "n2test",
+   "question": "which shapes reproduce, where the test belongs, and the verified test bodies",
+   "filed": true,
+   "proposal_id": "n2test",
+   "finding": "Red matrix over 12 shapes per site: str/list/int/bool reproduce, and the falsy ones ([], {}, 0, False, None, '') never do -- [] and {} are the trap that made last round's metrics:[] fixture a no-op. True reproduces, so the guard has to be an isinstance test and not a truthiness test. The row is never dropped: the whole build dies, because nothing wraps load_cycles or build_registry. Test belongs in tests/test_bench_report_row_shape.py, not a new file: accuracy alone has two readers in two modules, so a per-module split would either duplicate the rule or leave a half-guard, and the file's own docstring already spans two modules. 31 failed / 32 passed on 76826272, 63 passed after the guards; the 61 adjacent cases pass on both trees, i.e. these shapes are unpinned anywhere else. Also confirmed no test pins the crashing behaviour."
+  },
+  {
+   "lane": "n3risk",
+   "question": "per-writer blast radius, whether a crash leaves partial files, and byte neutrality",
+   "filed": true,
+   "proposal_id": "n3risk",
+   "finding": "Poisoned one row (999001) in a scratch tree and ran all four writers: accuracy/candidate/baseline kill dashboard, trend and prelease --check (which dies at prelease_publish.py:1334 after the gate); gate_registry is immune to those but dies on a non-dict gates, reached by --check at :1616 where only ValueError is caught. No crash left a partial artifact -- every writer builds before it creates a directory (make_dashboard:1089-1096, make_trend:98-101, gate_registry:375-390) and --check renders into a TemporaryDirectory. Real archive: 7 artifacts, 5 byte-identical, dashboard.json/index.html differing only in generated_at. Two corrections to the proposal: gates:[] is inert (already reads as no gates) and the guard cannot change it; and the dashboard coerces a bad gates silently, so only the value bug, not a crash, exists there."
+  },
+  {
+   "lane": "n4alt",
+   "question": "row-shape guards vs record_ledger.load_comparison validation: which is the right single item, and is it one variable or two",
+   "filed": false,
+   "proposal_id": null,
+   "finding": "Not filed before the round closed. Ruled on directly: the reader guards are the item, because the readers are reachable from every writer including the hand-authored no_gate path, whereas tightening load_comparison would only cover the rows that go through record_ledger. Writer-side validation is carried, not dropped -- see deferred_findings in no_gate.json."
+  }
+ ]
+}
