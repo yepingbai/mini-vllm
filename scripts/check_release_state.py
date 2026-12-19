@@ -3178,6 +3178,108 @@ def _ledger_index_run_list_unbound(root) -> list[str]:
     return bad
 
 
+def _version_ledger_snapshot_unbound(root) -> list[str]:
+    """Each version bundle freezes the ledger row it was cut from.
+
+    ``benchmarks/results/versions/vNNN/ledger.jsonl`` is the bundle's own copy of
+    the round it publishes: one JSON object, the same row the archive keeps in
+    ``benchmarks/ledger/<run_id>.json``.  The index arms bind the manifests to the
+    archive; nothing binds the frozen snapshot sitting beside them, so a bundle
+    can ship a copy of another round, an older draft of its own row, or a stale
+    one whose decision and perf_index no longer match, and every manifest still
+    reads fine.
+
+    Measured: 11 bundles, 11 snapshots, each one object agreeing with its own
+    archive row on the seven provenance fields, each under a manifest naming the
+    same run, the bundles in the archive's own created_at order.
+
+    Not judged: keys the archive gained after the bundle was cut (the snapshot is
+    frozen at cut time, so a later enrichment is not a contradiction); which
+    accepted cycles have a bundle at all (that population is the index arm's);
+    bundles whose manifest is already red.
+    """
+    fields = ("run_id", "created_at", "branch", "proposal_id", "agent",
+              "decision", "perf_index")
+    ledger = Path(root) / "benchmarks" / "ledger"
+    rows = {}
+    if ledger.is_dir():
+        for item in sorted(ledger.glob("*.json")):
+            try:
+                row = json.loads(item.read_text())
+            except (OSError, ValueError):
+                continue
+            if isinstance(row, dict):
+                rows[str(row.get("run_id") or item.stem)] = row
+    bundle_root = Path(root) / "benchmarks" / "results" / "versions"
+    if not bundle_root.is_dir():
+        return []
+    bad: list[str] = []
+    seen = set()
+    previous = None
+    for bundle in sorted(bundle_root.glob("v*")):
+        path = bundle / "ledger.jsonl"
+        if not path.is_file():
+            continue
+        name = bundle.name
+        try:
+            text = path.read_text()
+        except OSError as exc:
+            bad.append(f"versions/{name}: the snapshot is unreadable: {exc}")
+            continue
+        try:
+            snap, end = json.JSONDecoder().raw_decode(text.lstrip())
+        except ValueError as exc:
+            bad.append(f"versions/{name}: the snapshot is not one JSON object: {exc}")
+            continue
+        if not isinstance(snap, dict):
+            bad.append(f"versions/{name}: the snapshot is not an object")
+            continue
+        if text.lstrip()[end:].strip():
+            bad.append(f"versions/{name}: the snapshot holds more than one record")
+            continue
+        run_id = snap.get("run_id")
+        if not isinstance(run_id, str) or not run_id:
+            bad.append(f"versions/{name}: the snapshot names no run")
+            continue
+        if run_id in seen:
+            bad.append(f"versions/{name}: the snapshot repeats run {run_id}")
+        seen.add(run_id)
+        row = rows.get(run_id)
+        if row is None:
+            bad.append(f"versions/{name}: freezes run {run_id}, which the archive "
+                       f"does not hold")
+            continue
+        for field in fields:
+            left, right = snap.get(field), row.get(field)
+            if field == "perf_index" and all(isinstance(v, (int, float))
+                                             and not isinstance(v, bool)
+                                             for v in (left, right)):
+                if abs(float(left) - float(right)) > 1e-9:
+                    bad.append(f"versions/{name}: states {field} {left!r} over the "
+                               f"archive's {right!r}")
+                continue
+            if left != right:
+                bad.append(f"versions/{name}: states {field} {left!r} over the "
+                           f"archive's {right!r}")
+        manifest_path = bundle / "manifest.json"
+        if manifest_path.is_file():
+            try:
+                manifest = json.loads(manifest_path.read_text())
+            except (OSError, ValueError):
+                manifest = None
+            if isinstance(manifest, dict) and "run_id" in manifest \
+                    and manifest.get("run_id") != run_id:
+                bad.append(f"versions/{name}: freezes run {run_id} under a manifest "
+                           f"for {manifest.get('run_id')!r}")
+        created = snap.get("created_at")
+        if isinstance(created, str):
+            if isinstance(previous, tuple) and created < previous[1]:
+                bad.append(f"versions/{name}: freezes run {run_id} cut before "
+                           f"{previous[0]}, which the bundles place earlier")
+            previous = (run_id, created)
+    return bad
+
+
 def _accuracy_gate_claim_unbound(root) -> list[str]:
     """A row that ticks the accuracy gate must carry a full accuracy block.
 
@@ -4590,6 +4692,7 @@ def main() -> int:
     bad_gate_registry = _gate_registry_tally_unbound(root)
     bad_live_cycles = _live_cycles_entry_unbound(root)
     bad_ledger_index = _ledger_index_run_list_unbound(root)
+    bad_version_snapshot = _version_ledger_snapshot_unbound(root)
 
     summary = (load(root / "benchmarks/results/dashboard/dashboard.json").get("summary") or {})
     printed = summary.get("accepted")
@@ -4733,6 +4836,8 @@ def main() -> int:
                                + "; ".join(bad_live_cycles)),
         (not bad_ledger_index, "the run index does not list the archive's rows in its "
                                 "own order: " + "; ".join(bad_ledger_index)),
+        (not bad_version_snapshot, "a version bundle does not freeze its own row: "
+                                   + "; ".join(bad_version_snapshot)),
         (not bad_proposal_ids, "a proposal file repeats an id: "
                                + "; ".join(bad_proposal_ids)),
         (not bad_scope, "a round changed less than the scope it was approved for: "
