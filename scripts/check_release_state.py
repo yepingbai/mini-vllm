@@ -1508,6 +1508,47 @@ def _suite_quote_agreement_unbound(root) -> list[str]:
 
 
 
+
+def _runbook_section_run_unbound(root) -> list[str]:
+    """Every run the runbook narrates must exist in the archive.
+
+    ``docs/CYCLE_RUNBOOK.md`` is the narrative half of the archive: each section
+    starts by naming the round it tells the story of.  Every reader arm reads the
+    ledgers, the gate directories and the bundles; nothing ever followed a
+    section's heading back to the round it names.  A section can narrate a run id
+    that no ledger row and no gate directory records -- a story with no evidence
+    behind it -- and both the page and the archive read fine alone.
+
+    Measured: 73 sections name a round, each of those rounds has a ledger row and
+    a gate directory, and no round is narrated twice.
+
+    Not judged: a section whose heading names no run id at all (the early
+    chapters are procedures, not cycles), and a tree with no runbook.
+    """
+    bad: list[str] = []
+    runbook = Path(root) / "docs" / "CYCLE_RUNBOOK.md"
+    if not runbook.is_file():
+        return bad
+    try:
+        text = runbook.read_text(encoding="utf-8", errors="replace")
+    except OSError:
+        return bad
+    ledger = Path(root) / "benchmarks" / "ledger"
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    seen: dict[str, int] = {}
+    for match in re.finditer(r"^#+\s.*?Cycle\s+(\d{6}(?:-r\d+)?)", text, re.M):
+        run = match.group(1)
+        seen[run] = seen.get(run, 0) + 1
+        if not (ledger / f"{run}.json").is_file():
+            bad.append(f"runbook narrates {run} but benchmarks/ledger/{run}.json does not exist")
+        elif not (gates / run).is_dir():
+            bad.append(f"runbook narrates {run} but its run directory does not exist")
+    for run, count in sorted(seen.items()):
+        if count > 1:
+            bad.append(f"runbook narrates {run} {count} times")
+    return bad
+
+
 def _accuracy_gate_claim_unbound(root) -> list[str]:
     """A row that ticks the accuracy gate must carry a full accuracy block.
 
@@ -2898,6 +2939,7 @@ def main() -> int:
     bad_row_agent = _row_agent_agreement_unbound(root)
     bad_citation_scope = _artifact_suite_citation_scope_unbound(root)
     bad_accuracy_claim = _accuracy_gate_claim_unbound(root)
+    bad_runbook_run = _runbook_section_run_unbound(root)
 
     summary = (load(root / "benchmarks/results/dashboard/dashboard.json").get("summary") or {})
     printed = summary.get("accepted")
@@ -2997,6 +3039,8 @@ def main() -> int:
                                   "directory: " + "; ".join(bad_citation_scope)),
         (not bad_accuracy_claim, "a row ticks the accuracy gate without a full "
                                  "block: " + "; ".join(bad_accuracy_claim)),
+        (not bad_runbook_run, "a runbook section names a round the archive does "
+                              "not record: " + "; ".join(bad_runbook_run)),
         (not bad_proposal_ids, "a proposal file repeats an id: "
                                + "; ".join(bad_proposal_ids)),
         (not bad_scope, "a round changed less than the scope it was approved for: "
