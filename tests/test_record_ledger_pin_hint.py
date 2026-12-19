@@ -1,0 +1,252 @@
+"""A G4=false row must hand the operator the exact ``MEASURED_UNSTABLE`` append.
+
+``tests/test_gate_registry.py:265`` asserts ``unstable == list(MEASURED_UNSTABLE)``
+over the registry's chronological rows, so the unpacked pin is *order-sensitive*
+and a new member belongs at the END of the tuple.  The pin is edited after the
+suite runs: ``prelease_publish.py`` rebuilds ``gate_registry.json``, so a cycle
+that lands a ``structural_g4 is False`` row reds the *next* cycle's suite until
+a human appends the id -- 191509, 225740 and 075232 each spent a cycle on that.
+
+``scripts/record_ledger.py`` now prints the literal and its position when the
+row it just wrote derives ``structural_g4 is False``, and ``--dry-run`` shows
+the same hint without writing.  The pin stays a literal and the assert stays
+order-sensitive: the tool only *describes* the edit a human still makes, so the
+guard keeps its power.  These tests pin the description, not the pin.
+"""
+
+from __future__ import annotations
+
+import ast
+import json
+import subprocess
+import sys
+from pathlib import Path
+
+import pytest
+
+ROOT = Path(__file__).resolve().parent.parent
+RECORD = ROOT / "scripts" / "record_ledger.py"
+PIN = ROOT / "tests" / "test_gate_registry.py"
+
+from scripts import gate_registry as reg  # noqa: E402
+from scripts import record_ledger as rl  # noqa: E402
+
+#: A comparison that passes G2/G3 and the CV guards: ``reproducibility`` True.
+CLEAN = {
+    "kind": "gate_comparison",
+    "passed": True,
+    "perf_index": 1.02,
+    "config": {"min_perf_index": 1.0, "max_cv": 0.08},
+    "provenance": {"argv": ["run_gate.py"], "gate_script_sha256": "0" * 64},
+    "rounds": 4,
+    "model": "models/tiny.gguf",
+    "model_sha256": "a" * 64,
+    "candidate": {"sha": "b" * 40, "ref": "bench"},
+    "baseline": {},
+    "metrics": {
+        "decode_b8": {
+            "baseline": {"primary_tok_s_cv": 0.01, "ttft_cv": 0.02},
+            "candidate": {"primary_tok_s_cv": 0.02, "ttft_cv": 0.03},
+        }
+    },
+    "accuracy": {"passed": True, "exact": 12, "total": 12, "mode": "exact"},
+    "failure_reasons": [],
+    "duration_s": 1.5,
+}
+
+#: The live shape: 191509/225740/075232 were refused by a CV guard on a gate
+#: that did emit ``metrics``, so the row is measured and G4 is false.
+CV_REJECTED = {
+    **CLEAN,
+    "passed": False,
+    "perf_index": 0.9952,
+    "failure_reasons": [
+        "decode_b8.baseline.ttft_cv=0.089>0.080",
+        "decode_b1.candidate.ttft_cv=0.082>0.080",
+    ],
+}
+
+#: ``kind == "gate_comparison"`` with no metrics: reproducibility is False but
+#: the registry can only call this a contradiction, never measured_unstable.
+NO_METRICS = {
+    "kind": "gate_comparison",
+    "passed": False,
+    "failure_reasons": ["no metrics emitted"],
+    "candidate": None,
+    "accuracy": None,
+}
+
+NO_GATE = {
+    "kind": "no_gate",
+    "passed": False,
+    "failure_reasons": ["tooling-only change; no timed path touched"],
+    "candidate": None,
+    "accuracy": None,
+}
+
+
+def _comparison(tmp_path: Path, payload: dict) -> Path:
+    path = tmp_path / "comparison.json"
+    path.write_text(json.dumps(payload, indent=2), encoding="utf-8")
+    return path
+
+
+def _argv(tmp_path: Path, run_id: str, payload: dict, extra=()) -> list[str]:
+    return [
+        str(RECORD),
+        "--comparison", str(_comparison(tmp_path, payload)),
+        "--out-dir", str(tmp_path / "ledger"),
+        "--run-id", run_id,
+        "--branch", "bench-dev",
+        "--decision", "rejected",
+        "--reason", "synthetic",
+        *extra,
+    ]
+
+
+def _run(tmp_path: Path, run_id: str, payload: dict, extra=()) -> subprocess.CompletedProcess:
+    return subprocess.run(
+        [sys.executable, *_argv(tmp_path, run_id, payload, extra)],
+        cwd=str(ROOT), capture_output=True, text=True,
+    )
+
+
+def _pin_lines(entry: dict, pin_path: Path = PIN) -> list[str]:
+    return rl.pin_hint(entry, pin_path=pin_path)
+
+
+# --------------------------------------------------------------------------- #
+# The row that joins the pin: exact literal, exact position
+# --------------------------------------------------------------------------- #
+
+
+def test_a_cv_rejected_row_prints_the_exact_pin_literal(tmp_path):
+    proc = _run(tmp_path, "999002", CV_REJECTED)
+    assert proc.returncode == 0, proc.stderr
+    lines = proc.stdout.splitlines()
+    # The legacy line stays first, so an operator (or a parser) still sees the
+    # write before the advice.
+    assert lines[0] == f"wrote {tmp_path / 'ledger' / '999002.json'}"
+    hint = "\n".join(lines[1:])
+    assert '    "999002",' in hint          # the literal, indented as in the tuple
+    assert "END of the MEASURED_UNSTABLE tuple" in hint
+    assert "tests/test_gate_registry.py:" in hint
+
+
+def test_the_cited_position_is_the_closing_paren_of_the_pin(tmp_path):
+    entry = {
+        "run_id": "999002",
+        "kind": "gate_comparison",
+        "metrics": CV_REJECTED["metrics"],
+        "failure_reasons": CV_REJECTED["failure_reasons"],
+    }
+    hint = "\n".join(_pin_lines(entry))
+    # The location is spelled with the absolute path; the prose may also cite a
+    # bare ``tests/test_gate_registry.py:<assert>`` line, which is not this one.
+    assert str(PIN) + ":" in hint
+    cited = int(hint.split(str(PIN) + ":")[1].split(",")[0])
+    pin = PIN.read_text(encoding="utf-8").splitlines()
+    assert pin[cited - 1].strip() == ")"
+    # ...and the line above it is the current last member, which is why an
+    # append (not a sorted insert) is the right edit.
+    assert pin[cited - 2].strip() == '"075232",'
+
+
+def test_the_literal_really_appends_cleanly_at_the_cited_line(tmp_path):
+    """Prove the reported text parses once pasted where the hint says."""
+    fake_pin = tmp_path / "pin.py"
+    fake_pin.write_text(
+        'MEASURED_UNSTABLE = (\n    "010008",\n    "075232",\n)\n',
+        encoding="utf-8",
+    )
+    entry = {"run_id": "999007", "kind": "gate_comparison",
+             "metrics": CV_REJECTED["metrics"],
+             "failure_reasons": CV_REJECTED["failure_reasons"]}
+    hint = "\n".join(_pin_lines(entry, pin_path=fake_pin))
+    assert '    "999007",' in hint
+    cited = int(hint.split(str(fake_pin) + ":")[1].split(",")[0])
+    lines = fake_pin.read_text(encoding="utf-8").splitlines()
+    assert lines[cited - 1].strip() == ")"
+    lines.insert(cited - 1, '    "999007",')
+    namespace: dict = {}
+    exec(compile("\n".join(lines), str(fake_pin), "exec"), namespace)
+    assert namespace["MEASURED_UNSTABLE"] == ("010008", "075232", "999007")
+
+
+# --------------------------------------------------------------------------- #
+# Silence where the pin is not touched
+# --------------------------------------------------------------------------- #
+
+
+def test_a_clean_row_prints_no_pin_hint(tmp_path):
+    proc = _run(tmp_path, "999003", CLEAN)
+    assert proc.returncode == 0, proc.stderr
+    assert proc.stdout.strip() == f"wrote {tmp_path / 'ledger' / '999003.json'}"
+
+
+def test_a_no_gate_row_prints_no_pin_hint(tmp_path):
+    proc = _run(tmp_path, "999005", NO_GATE)
+    assert proc.returncode == 0, proc.stderr
+    assert "pin:" not in proc.stdout
+    assert "MEASURED_UNSTABLE" not in proc.stdout
+
+
+def test_a_gate_without_metrics_warns_instead_of_pointing_at_the_pin(tmp_path):
+    proc = _run(tmp_path, "999006", NO_METRICS)
+    assert proc.returncode == 0, proc.stderr
+    assert "not measured" in proc.stdout
+    assert "contradiction" in proc.stdout
+    assert '    "999006",' not in proc.stdout   # do not hand over a wrong edit
+
+
+# --------------------------------------------------------------------------- #
+# --dry-run: the hint without the row
+# --------------------------------------------------------------------------- #
+
+
+def test_dry_run_shows_the_hint_and_writes_nothing(tmp_path):
+    proc = _run(tmp_path, "999004", CV_REJECTED, extra=("--dry-run",))
+    assert proc.returncode == 0, proc.stderr
+    assert "dry-run: would write" in proc.stdout
+    assert '    "999004",' in proc.stdout
+    assert not (tmp_path / "ledger").exists()   # not even the directory
+    assert not (tmp_path / "ledger" / "999004.json").exists()
+
+
+def test_dry_run_on_a_clean_row_is_silent_about_the_pin(tmp_path):
+    proc = _run(tmp_path, "999008", CLEAN, extra=("--dry-run",))
+    assert proc.returncode == 0, proc.stderr
+    assert "dry-run: would write" in proc.stdout
+    assert "pin:" not in proc.stdout
+    assert not (tmp_path / "ledger").exists()
+
+
+# --------------------------------------------------------------------------- #
+# The hint is the registry's own derivation, not a second opinion
+# --------------------------------------------------------------------------- #
+
+
+def test_the_hint_fires_exactly_when_the_registry_says_measured_unstable(tmp_path):
+    proc = _run(tmp_path, "999002", CV_REJECTED)
+    assert proc.returncode == 0, proc.stderr
+    registry = reg.build_registry(
+        ledger_dir=tmp_path / "ledger", gates_dir=tmp_path / "gates")
+    row = next(r for r in registry["entries"] if r["run_id"] == "999002")
+    assert row["structural_g4"] is False
+    assert row["status"] == "measured_unstable"
+    assert "999002" in [r["run_id"] for r in registry["entries"]
+                        if r["structural_g4"] is False]
+    # ...and every such row is exactly what the writer hints about.
+    written = json.loads((tmp_path / "ledger" / "999002.json").read_text())
+    assert _pin_lines(written) != []
+
+
+def test_the_hint_is_silent_for_a_row_the_registry_calls_measured_clean(tmp_path):
+    proc = _run(tmp_path, "999003", CLEAN)
+    assert proc.returncode == 0, proc.stderr
+    registry = reg.build_registry(
+        ledger_dir=tmp_path / "ledger", gates_dir=tmp_path / "gates")
+    row = next(r for r in registry["entries"] if r["run_id"] == "999003")
+    assert row["status"] == "measured_clean"
+    written = json.loads((tmp_path / "ledger" / "999003.json").read_text())
+    assert _pin_lines(written) == []
