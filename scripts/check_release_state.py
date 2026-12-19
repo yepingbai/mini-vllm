@@ -1077,6 +1077,34 @@ def _proposal_ids_unique_unbound(root) -> list[str]:
     return bad
 
 
+def _main_touched_unbound(root) -> list[str]:
+    """Nothing in the archive may record that ``main`` was touched.
+
+    The one prohibition that outranks every other rule in the protocol is that a
+    cycle never touches ``main``.  Both files carry the field that answers it --
+    the artifact's ``main_touched`` and the row's -- and nothing read it: the
+    verifier checked which *ref* the branch sits on, never what the round said
+    about ``main`` itself.
+
+    Measured: 1155 artifacts and 1388 rows state ``false``; 173 artifacts and 17
+    rows state nothing at all (they predate the field); none states ``true``.
+    So the archive agrees with the rule today.  A missing or null field is not
+    judged -- absence is the schema before the field, not a claim.
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    artifacts = sorted(list(gates.glob("*/no_gate.json")) + list(gates.glob("*/gate.json")))
+    for artifact in artifacts:
+        record = load(artifact)
+        if isinstance(record, dict) and record.get("main_touched") is True:
+            bad.append(f"{artifact.parent.name}: {artifact.name} records main_touched=true")
+    for path in sorted((Path(root) / "benchmarks" / "ledger").glob("*.json")):
+        row = load(path)
+        if isinstance(row, dict) and row.get("main_touched") is True:
+            bad.append(f"{path.stem}: the ledger row records main_touched=true")
+    return bad
+
+
 GATE_PERF_BAR = 1.03
 
 
@@ -1766,6 +1794,7 @@ def main() -> int:
     bad_both_verdicts = _gate_artifacts_both_unbound(root)
     bad_scope = _approved_scope_unbound(root)
     bad_proposal_ids = _proposal_ids_unique_unbound(root)
+    bad_main_touched = _main_touched_unbound(root)
 
     summary = (load(root / "benchmarks/results/dashboard/dashboard.json").get("summary") or {})
     printed = summary.get("accepted")
@@ -1820,6 +1849,8 @@ def main() -> int:
                             "not its own directory: " + "; ".join(bad_record_id)),
         (not bad_membership, "a decision names a proposal its own proposals file "
                              "never lists: " + "; ".join(bad_membership)),
+        (not bad_main_touched, "a record claims main was touched: "
+                               + "; ".join(bad_main_touched)),
         (not bad_proposal_ids, "a proposal file repeats an id: "
                                + "; ".join(bad_proposal_ids)),
         (not bad_scope, "a round changed less than the scope it was approved for: "
