@@ -12,5 +12,13 @@
     "tests/test_check_release_state_suite_counts.py"
   ],
   "scope_note": "180532's 48-file scope plus tests/test_check_release_state_suite_counts.py (49 files). tests/test_check_evidence_ledger.py stays out (~741 s).",
-  "baseline_note": "664 - 14 new cases = 650, which is 180532's post-publish 650; no case was deleted or skipped."
+  "baseline_note": "664 - 14 new cases = 650, which is 180532's post-publish 650; no case was deleted or skipped.",
+  "published": {
+    "final_head": "446804cae3ce398e3802b0b42fe3953dca41ee41",
+    "final_tree": "da20ad1242317594468b586687ef5b894e7b90ce",
+    "refs_containing": [
+      "refs/heads/bench-dev-improved-181245-r2-agent1"
+    ],
+    "contract": "run-tree-sha/1"
+  }
 }
