@@ -1,0 +1,59 @@
+{
+ "cycle": "084632",
+ "kind": "no_gate",
+ "decision": "rejected",
+ "reason": "NO GATE SPENT. TL approved exactly one proposal, e6docs (docs-only append of runbook section 7.530). The round's one live perf entry - conditioning CLOSED_DOORS #17's panel-stride pad on rows>=8 so b1 and prefill keep HEAD's exact code path - was proved buildable and refused on expected value, not legality: the archived ratio gives index 1.03194, 0.0019 above the 1.03 bar and 0.23 of one index sd, so P(pass) is about 0.22-0.27 and an accept costs about 4.5 gates with a 78% chance of permanently killing a real 3.2% win under P4's judge-once rule. No file under mini_vllm/, benchmarks/bench_gate.py, scripts/run_gate.py or benchmarks/golden changed, so perf_index is pinned to exactly 1.0 per A243.",
+ "cycle_note": "The two filed source defects (ChatMessage.text() non-total in mini_vllm/server/protocol.py; greedy path bypassing the addressable-vocab mask in mini_vllm/layers/sampler.py) were re-reproduced with measured patches this round and NOT landed: mini_vllm/server/ is outside timed_path_files while docs/PROPOSAL_NON_PERF_LANDING.md is still DRAFT, record_ledger has no kind:fix, and TEAM_PROTOCOL.md:143 covers pure test/tool additions only. What lands is the errata section that prices them and records the refusal, plus this no_gate row.",
+ "perf_index": 1.0,
+ "timed_path_untouched": true,
+ "changed_files": [
+  "docs/CYCLE_RUNBOOK.md",
+  "benchmarks/ledger/084632.json",
+  "benchmarks/results/gates/084632/no_gate.json",
+  "benchmarks/results/gates/084632/proposals.json",
+  "benchmarks/results/gates/084632/proposals_decision.json",
+  "benchmarks/results/gates/084632/pytest.json",
+  "benchmarks/results/GATE_REGISTRY.md",
+  "benchmarks/results/PERF_TREND.md",
+  "benchmarks/results/dashboard/dashboard.json",
+  "benchmarks/results/dashboard/index.html",
+  "benchmarks/results/dashboard/ledger-index.json",
+  "benchmarks/results/dashboard/live-cycles-data.js",
+  "benchmarks/results/dashboard/live.html",
+  "benchmarks/results/figs/perf_trend.svg",
+  "benchmarks/results/gate_registry.json"
+ ],
+ "test_suite": "python -m pytest -q -p no:cacheprovider tests/test_check_evidence_doc_links.py tests/test_check_evidence_document_references.py tests/test_check_evidence_docs_commands.py tests/test_check_evidence_changed_files_coverage.py tests/test_gate_registry.py tests/test_record_ledger_pin_hint.py tests/test_ledger_g2_gate.py -> 102 passed in 5.02s",
+ "accuracy": {
+  "gate_invoked": false,
+  "why": "no engine code changed; accuracy is a property of the model path, which this round did not touch"
+ },
+ "proposals": {
+  "dispatched": 8,
+  "submitted": 8,
+  "filed": [
+   "e6docs",
+   "e4api"
+  ],
+  "approved": "e6docs"
+ },
+ "approved_proposal": "e6docs",
+ "no_gate_why": "the only approved change is documentation; the one candidate that would have needed a gate was refused before building it, because its expected pass probability cannot pay for the gate",
+ "spent": {
+  "gate_seconds": 0,
+  "microbench_seconds": 0,
+  "note": "e1pad and e2perf ran pure-torch probes under /tmp (min-of-5, 8 threads, no engine, no gate, no serve); e3samp ran one 0.3 s sampler bench under /tmp"
+ },
+ "changed_files_note": "runbook append + this round's own record (gate dir + ledger row) + the nine publisher-regenerated projections; declared before the artifacts commit exists",
+ "regenerated_artifacts_by_publish": [
+  "benchmarks/results/GATE_REGISTRY.md",
+  "benchmarks/results/PERF_TREND.md",
+  "benchmarks/results/dashboard/dashboard.json",
+  "benchmarks/results/dashboard/index.html",
+  "benchmarks/results/dashboard/ledger-index.json",
+  "benchmarks/results/dashboard/live-cycles-data.js",
+  "benchmarks/results/dashboard/live.html",
+  "benchmarks/results/figs/perf_trend.svg",
+  "benchmarks/results/gate_registry.json"
+ ]
+}
