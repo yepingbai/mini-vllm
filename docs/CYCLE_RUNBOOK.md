@@ -50853,3 +50853,57 @@ r3alt 两轮都主张先做 `gates: []` 的归一，但它本轮自己承认了�
 **发布后复跑（`pytest.json` 的 `timing_note` 承诺的那一次）**：在 `5e326f13`（`prerelease`，本轮行与派生产物都已进树）
 上跑同一条 30 文件命令：**410 passed in 231.12s**，与施工树上的 230.31s 同量级、无新增红。发布提交**之前**的中间态
 会红——那是面向存档的用例在等自己的记录落地，不是本轮改动的问题；所以 `timing_note` 只把这次算数。
+
+## 7.544 Cycle 130444 (tooling): G5 是唯一没有读者的一道门
+
+七轮下来，`check_release_state.py` 已经把行里能被重推的东西都重推了一遍：`G1_tests` 去读那一轮的
+`pytest.json`，`G2_accuracy` / `G3_performance` / `perf_index` 用行自己的数字重算，理由是那句老话——
+**行自己的断言不是证据**。只有 `G5_review` 例外：它在 `scripts/` 里出现三次，全在写手
+（`record_ledger.py:279-311` 的格式化、`:964` 的赋值、`:1008` 的拷贝），没人读。落进行里再被压成一个
+布尔 `G5_review=true`，于是**复核这件事在发布路径上没有任何读者**。
+
+**实测（`/tmp` 里的存档副本，A/B 同一行）**：把一条 accepted 行的 `tl_signoff` 从
+`SIGNED:P-0002` 改成 `"yes"`，`check_release_state.py --root <copy> --ref HEAD` 报出的**问题数完全相同、
+`ok=False` 完全相同**（都是 1 条，且是同一条：那行 `pytest.json` 缺席——预先存在的问题，跟签名无关）。
+负控证明工具确实在看这行：同一行再加 `gates.G2_accuracy=false`，问题数 **1 → 16**，并且点名
+`G2_accuracy=False`。所以盲的是**签名**，不是这行、不是这个工具。结论：存档里被截断、被替换、或被换成
+兄弟行收据的 `tl_signoff`，会作为复核证据被认证。**不是**在指控历史上某次发布被伪造——这是预防性的。
+
+**补丁**（`f0150cf7`）：一个读者 `_accepted_signoff_unbound()`，对每条**canonical accepted** 行，拿它
+自己的两个字符串（`tl_signoff`、`proposal_id`）去重放**写手自己的** `record_ledger.signoff_format_error`
+——一份契约的定义，而不是两份会漂移的定义；结果接到已有的 `problems` 列表里。非字符串收据既不崩也不放过
+（先判类型再重放，所以数字收据是被**报告**而不是让 `.strip()` 抛 `AttributeError`）；写手 docstring 自己
+点名的四条前置契约行（`033005` / `082254` / `091641` / `172002`）按 `run_id` 祖父化。普查：**11 条 accepted，
+7 条带 `SIGNED:<自己的 proposal_id>`，4 条是老式散文**，所以活树仍然绿（`problems: []`）。
+
+**红→绿**。新文件 `tests/test_check_release_state_signoff_binding.py` 先红在第七个用例：非字符串收据
+在 `signoff_format_error` 里撞上 `.strip()`，诊断被异常打断，而不是把那条畸形收据报出来。补丁后
+**7 passed**（自己的 proposal / `"yes"` / 兄弟行 `SIGNED:P-9999` / 缺席 / 数字 `12` 不崩 / 四条祖父行 /
+rejected 行从不被审判），并断言 `SIGNOFF_GRANDFATHERED` 与写手 docstring 里那四个 `run_id` 相等。
+
+**一个批准范围之外的文件（如实记）**。批准的是两个文件，但全口径一跑，`tests/test_release_state.py`
+的两条用例红了——它的 `ACCEPTED` 夹具是整套测试里**唯一**一条形状为「有 `proposal_id`、没有
+`tl_signoff`」的行，而写手（`:976` 赋值、`:1008` 拷贝）写不出这样的行。给它补上 `"SIGNED:P-0810"`
+（它自己的 proposal id）后该模块 **32 passed**，前后条数不变、断言一条没改。这不是放宽规则：规则对
+**缺席**仍然 fail closed，这正是那条夹具必须停止存在的原因。已记在 `proposals_decision.json` 的
+`scope_extension` 里。
+
+**门禁：没有，且不该有**。零 tok/s。两个落地文件都在 `GATE_TIMED_ROOTS`
+（`check_evidence.py:24962-24963`）之外，`timed_path_untouched: true`，`gate: null`。
+
+**时间盒**。13:04:42 起跑，T+6 = 13:10:42；四车道 13:05–13:07 交卷，施工提交 `f0150cf7` 落在
+**13:07:35**，在盒内。夹具修复是 `0248f265`（记录提交之前，因此 `pytest.json` 的 baseline 不受影响）。
+
+**发布后复跑**：在 `b33e3041`（`prerelease`，本轮行与 9 个派生产物都已进树）上跑同一条 35 文件命令：
+**463 passed in 238.05s (0:03:58)**，与施工树上的 132.20s 同一结论、无新增红。发布**之前**的那次复跑（`e670acc7`，投影还停在 1374 行）红了一条面向存档的用例
+（`A22-dashboard-drift`：板子印 1374 而账本推出 1375）——那是 `prelease_publish` 正在重建派生产物的
+中间态，不是本轮改动的问题；所以 `timing_note` 只把发布后这次算数。
+
+**故意留下的（不是漏掉的）**。三条被拒/延后的提案都带着数字进档：p3meas 的口径问题（头条统计量是
+**合并中位数**、一致性统计量是**四轮各自指数的中位数**，14 次同码 A/A 里 **6/14 符号相反**、最大差
+1.90pp；合并中位数朝 candidate 偏 **+0.65pp**，per-round 偏 **+0.13pp**，切换只把 4 轮 MDE
+1.0423 → 1.0390）——那是**治理改动**，会让所有历史 `perf_index` 失去可比性，必须先重推漂移地板、
+MDE 与 `P(pass|1.030)`；p2hot 的 b8 K/V 布局残留（~4-5 ms / 101.3 ms 步，约 1.014-1.018，对 1.0423 的
+MDE 不够）；p1mine 直接证伪了 linear 那条归因（622 MB head：transposed view 34.9 GB/s、预打包
+contiguous 39.8 GB/s = 1.14x、K-major + `torch.mm(transB)` 11.3 GB/s），并自己填
+`worth_a_gate=false`。**`tl_approval`（G0）仍然没有读者，留到单独一轮。**
