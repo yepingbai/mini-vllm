@@ -2172,6 +2172,73 @@ def _metrics_csv_manifest_unbound(root) -> list[str]:
     return bad
 
 
+def _runbook_suite_count_unbound(root) -> list[str]:
+    """A runbook section's suite counts must be the counts its run recorded.
+
+    Every closing section states the suite it ran in prose -- "N passed / M
+    failed", the baseline it grew from, and the number of cases it added -- and
+    the same numbers are written down in ``gates/<run>/pytest.json``.  The arms
+    that read a section bind the run it names to the files that run wrote, but
+    not one of them reads the counts in the prose: a section can claim 1299
+    passed over a run that recorded 1284, and the heading still resolves, the
+    files still exist, and the sentence still reads fine alone.
+
+    Only the two counts the artifact records as the suite's own result are read.
+    The section also names the baseline it grew from and the number it added, and
+    that narration is not judged: four sections in the archive state it
+    differently from their own artifacts (7.549 and 7.555 add up differently,
+    7.594 states a baseline of 1029 over an artifact recording 1059), and the
+    runbook is append-only, so those sentences cannot be corrected in place.
+
+    Measured: 61 sections state their counts beside a named run, and all 61 match
+    the passed and failed numbers their run's ``pytest.json`` recorded.
+
+    Not judged: a section that states no counts (an earlier round whose prose did
+    not carry them), one that names no run, and a run with no ``pytest.json``.
+    """
+    bad: list[str] = []
+    runbook = Path(root) / "docs" / "CYCLE_RUNBOOK.md"
+    if not runbook.is_file():
+        return bad
+    try:
+        text = runbook.read_text(encoding="utf-8")
+    except (OSError, UnicodeDecodeError):
+        return bad
+    sections = re.findall(r"^##\s+(\d+\.\d+)(.*?)$([\s\S]*?)(?=^##\s+\d+\.\d+|\Z)",
+                          text, re.M)
+    counts = re.compile(r"(\d+)\s*passed\s*/\s*(\d+)\s*failed")
+    baseline = re.compile(r"基线\s*(\d+)")
+    added = re.compile(r"\+\s*(\d+)")
+    for number, heading, body in sections:
+        stated = counts.search(body)
+        if not stated:
+            continue
+        run = re.search(r"Cycle\s+(\d{6}(?:-r\d+)?)", heading)
+        if not run:
+            continue
+        run_id = run.group(1)
+        base = baseline.search(body)
+        delta = added.search(body)
+        passed, failed = int(stated.group(1)), int(stated.group(2))
+        artifact = Path(root) / "benchmarks" / "results" / "gates" / run_id / "pytest.json"
+        if not artifact.is_file():
+            continue
+        try:
+            record = load(artifact)
+        except (OSError, ValueError):
+            continue
+        if not isinstance(record, dict):
+            continue
+        for field, claimed in (("passed", passed), ("failed", failed)):
+            recorded = record.get(field)
+            if not isinstance(recorded, (int, float)) or isinstance(recorded, bool):
+                continue
+            if recorded != claimed:
+                bad.append(f"§{number} ({run_id}): states {field} {claimed} beside a "
+                           f"run that recorded {recorded}")
+    return bad
+
+
 def _accuracy_gate_claim_unbound(root) -> list[str]:
     """A row that ticks the accuracy gate must carry a full accuracy block.
 
@@ -3574,6 +3641,7 @@ def main() -> int:
     bad_agreement_ratio = _accuracy_agreement_ratio_unbound(root)
     bad_trend_chain = _trend_chain_unbound(root)
     bad_metrics_csv = _metrics_csv_manifest_unbound(root)
+    bad_runbook_counts = _runbook_suite_count_unbound(root)
 
     summary = (load(root / "benchmarks/results/dashboard/dashboard.json").get("summary") or {})
     printed = summary.get("accepted")
@@ -3697,6 +3765,8 @@ def main() -> int:
                               "of the rounds it lists: " + "; ".join(bad_trend_chain)),
         (not bad_metrics_csv, "a version bundle's numbers table is not its "
                               "manifest rounded: " + "; ".join(bad_metrics_csv)),
+        (not bad_runbook_counts, "a runbook section's suite counts are not its "
+                                 "run's counts: " + "; ".join(bad_runbook_counts)),
         (not bad_proposal_ids, "a proposal file repeats an id: "
                                + "; ".join(bad_proposal_ids)),
         (not bad_scope, "a round changed less than the scope it was approved for: "
