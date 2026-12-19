@@ -1,0 +1,16 @@
+{
+  "kind": "pytest",
+  "cycle": "075232",
+  "branch": "bench-dev-improved-075232-agent1",
+  "command": "python -m pytest -q -p no:cacheprovider tests/test_cache_view_scope.py tests/test_linear_layout.py tests/test_sampler_greedy_nonfinite_logits.py",
+  "passed": 21,
+  "failed": 0,
+  "errors": 0,
+  "skipped": 0,
+  "collected": 21,
+  "test_files": 525,
+  "duration_s": 2.1,
+  "result": "21 passed in 2.10s",
+  "g1_earned": false,
+  "note": "A/A calibration round: no candidate was built, so no suite run was owed and none is claimed. Spot check of three path-relevant test files ran green on the unpatched tree (HEAD aac9439417f5) and is NOT claimed as G1. The full suite is 5367 tests in 525 files and needs ~1599 s, above the 1250 s G1 ceiling."
+}

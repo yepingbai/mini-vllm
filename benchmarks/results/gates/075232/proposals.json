@@ -1,0 +1,51 @@
+{
+  "cycle": "075232",
+  "kind": "aa_calibration_round",
+  "dispatched": 8,
+  "submitted": 8,
+  "lanes": [
+    {
+      "lane": "a1aa",
+      "question": "can run_gate do A/A",
+      "filed": false
+    },
+    {
+      "lane": "a2win",
+      "question": "load witness during gate window",
+      "filed": false
+    },
+    {
+      "lane": "a3expect",
+      "question": "pre-registered CV prediction",
+      "filed": false
+    },
+    {
+      "lane": "a4run",
+      "question": "audit gate command for calibration",
+      "filed": false
+    },
+    {
+      "lane": "a5book",
+      "question": "calibration bookkeeping schema",
+      "filed": false
+    },
+    {
+      "lane": "a6docs",
+      "question": "fact-check runbook 7.526",
+      "filed": false
+    },
+    {
+      "lane": "a7pred",
+      "question": "recompute load-CV correlation",
+      "filed": false
+    },
+    {
+      "lane": "a8rev",
+      "question": "red-team the calibration plan",
+      "filed": false
+    }
+  ],
+  "filed": [],
+  "approved_proposal": null,
+  "note": "All eight lanes were read-only audits of the calibration plan and of the gate's own statistics. No lane proposed a code change, so nothing was filed for approval and nothing was built. The round's purpose was one A/A draw of the acceptance function on a box whose loadavg(1m) was 0.68 at gate start."
+}
