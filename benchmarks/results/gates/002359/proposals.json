@@ -1,0 +1,53 @@
+{
+ "cycle": "002359",
+ "run_id": "002359",
+ "branch": "bench-dev-improved-002359-agent1",
+ "base_sha": "e68c9e43",
+ "agent": "agent1",
+ "proposals": [
+  {
+   "id": "decision-branch-agreement",
+   "title": "one round's records must name one branch",
+   "lane": "read-only",
+   "status": "approved",
+   "tl_approval": "APPROVED:decision-branch-agreement",
+   "measured": "691 run directories hold two or more of proposals/decision/artifact stating a branch; 0 name two",
+   "scope": [
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_branch_agreement.py"
+   ]
+  },
+  {
+   "id": "pytest-branch-in-scope",
+   "title": "fold pytest.json's branch into the same rule",
+   "lane": "read-only",
+   "status": "rejected",
+   "measured": "31 pytest records state a branch; 3 of them say prerelease (113627, 181440, 182245), the branch the suite finally ran on after the cherry-pick",
+   "rejected_because": "that field answers a different question; folding it in judges one name against another name's meaning"
+  },
+  {
+   "id": "proof-untouched-pair",
+   "title": "compare timed_path_untouched between the proof and the artifact",
+   "lane": "read-only",
+   "status": "rejected",
+   "measured": "84 pairs state it in both files and all 84 agree -- the population is the 84 release-safety rounds, and the artifact's own copy is already read against changed_files",
+   "rejected_because": "no disagreement found in a population exactly where the field is written twice"
+  },
+  {
+   "id": "proof-basis-wording",
+   "title": "require the proof's b8_basis to match the artifact's",
+   "lane": "read-only",
+   "status": "rejected",
+   "measured": "38 pairs, 2 differ only by '(' vs '= ' inside otherwise identical sentences",
+   "rejected_because": "a wording rule; it decides nothing about the engine"
+  },
+  {
+   "id": "perf-gate",
+   "title": "clear the 1.03 perf bar",
+   "lane": "perf",
+   "status": "rejected",
+   "measured": "documented exhausted: best unmerged 1.02917 against a 1.03 bar and 1.0423 four-round MDE; b8-only lever needs r_b8 >= 1.0927",
+   "rejected_because": "no configured change clears the bar"
+  }
+ ]
+}

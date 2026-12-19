@@ -1,0 +1,14 @@
+{
+ "cycle": "002359",
+ "run_id": "002359",
+ "branch": "bench-dev-improved-002359-agent1",
+ "command": "python -m pytest -q <77 files>",
+ "passed": 1059,
+ "failed": 0,
+ "errors": 0,
+ "skipped": 0,
+ "baseline": 1044,
+ "duration_s": 170.0,
+ "scope_artifact": "/tmp/scope002359.txt",
+ "agent": "agent1"
+}

@@ -52117,3 +52117,24 @@ artifact 写 `rejected`、行写 `timeout` 或 `inconclusive`——行记的是�
 
 **计数。** 1044 passed / 0 failed（基线 1029，+15），`check_evidence` ERRORS: 0，
 `check_release_state --ref HEAD` problems: []。施工 `cf77549e` 于 00:05:16（起 00:04:24，T+6 00:10:24，盒内）。
+
+## 7.593 Cycle 002359 (tooling): 一轮的记录，只能指一条分支
+
+一个 run 目录里有三份记录各自写着这一轮跑在哪条分支上：`proposals.json`、`proposals_decision.json`
+和门禁 artifact。分支名是后来的人**唯一**能顺着找回提交的把手，ledger 行也重复它。
+既有的标识符臂把 `cycle` 与 `run_id` 绑到目录名，**`branch` 从没有人读过**：
+一份决议说这条分支、artifact 说那条，就是在描述两条不同线上的一轮工作，而两个文件各自都读得通。
+
+**判一条。** 691 个 run 目录里有两份以上的记录写着分支，
+**691 个目录全部只写一条**。
+
+不判：值不是非空字符串的、目录里只有一份记录写分支的，以及 `pytest.json`——它的 `branch` 是另一个问题
+（31 份里 3 份写 `prerelease`，即 cherry-pick 之后套件最终跑的那条分支），把它折进来是拿一个名字的语义去判另一个名字。
+
+**反例记录。** 否掉三个同样测过的变体：把 `pytest.json` 的分支并进同一条规则
+（31 份里 3 份与轮次分支不同，见上）、要求 proof 与 artifact 的 `timed_path_untouched` 相等
+（84 对、0 分歧，而这 84 对恰好就是会把这个字段写两遍的发布安全轮，artifact 自己那份已被绑到 `changed_files`）、
+要求 proof 的 `b8_basis` 等于 artifact 的（38 对里 2 对只差句中的 `(` 与 `= `）。
+
+**计数。** 1059 passed / 0 failed（基线 1044，+15），`check_evidence` ERRORS: 0，
+`check_release_state --ref HEAD` problems: []。施工 `619a48b0` 于 00:25:04（起 00:23:59，T+6 00:29:59，盒内）。
