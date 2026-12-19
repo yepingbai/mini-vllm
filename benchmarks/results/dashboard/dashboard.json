@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-20T00:54:10+0800",
+ "generated_at": "2026-12-20T01:07:20+0800",
  "git": {
-  "branch": "bench-dev-improved-005035-agent1",
-  "head_sha": "50f76a57",
-  "head_subject": "bench(005035): record the rejected row-agent tooling round"
+  "branch": "bench-dev-improved-010325-agent1",
+  "head_sha": "3834bb4b",
+  "head_subject": "bench(010325): record the rejected citation-scope tooling round"
  },
  "summary": {
-  "cycles": 1426,
+  "cycles": 1427,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 1.0995477010754384,
@@ -17123,6 +17123,18 @@
    "n": 1426,
    "run_id": "005035",
    "created_at": "2026-12-20T00:54:06+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 1427,
+   "run_id": "010325",
+   "created_at": "2026-12-20T01:07:16+0800",
    "decision": "rejected",
    "perf_index": 1.0,
    "cumulative": 2.8371683108159402,
