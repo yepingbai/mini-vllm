@@ -1,0 +1,41 @@
+{
+ "cycle": "122547",
+ "tl_approval": "APPROVED:q1spec",
+ "approved": {
+  "id": "q1spec",
+  "what": "an unreadable failure_reasons cannot certify a gate: one helper, the two gate readers fail closed, absent still reads as no reasons",
+  "files": [
+   "scripts/record_ledger.py",
+   "tests/test_record_ledger_comparison_guard.py"
+  ]
+ },
+ "approval": "APPROVED:q1spec -- one proposal, one variable: a field whose shape is not the shape it is written in carries nothing, and for the gate's only failure witness 'nothing' means 'cannot certify'",
+ "approved_scope": [
+  "scripts/record_ledger.py",
+  "tests/test_record_ledger_comparison_guard.py"
+ ],
+ "approval_reason": "q3risk priced the defect and it is the first fail-OPEN finding of this series: every earlier round guarded against a crash or a lost report, this one opens a gate -- a payload the one-element list correctly fails goes green when the same reason is typed without brackets, on G2 and on G4. q1spec and q4alt independently reached the same reading (the readers fail closed; a bare string is not one reason and must not be wrapped), and q2test's matrix shows the flip on both gates through the real CLI. The half the round did NOT take is recorded rather than half-done: the writer's :900 rewrite, which turns a bare string into fifteen one-letter reasons in an append-only row, fires only when accuracy_identity_mismatches is non-empty (0 of 74 archived comparisons) and cannot open G2 -- its own round.",
+ "rejected": [
+  {
+   "id": "q3risk-coercion",
+   "why": "coercing \"accuracy_failed\" to [\"accuracy_failed\"] guesses what the operator meant and makes a malformed value shape-valid for all five downstream readers; the house rule is the opposite (a wrong shape carries nothing), and the direction this field forces is fail-closed, not fail-empty"
+  },
+  {
+   "id": "q4alt-defer-whole-item",
+   "why": "its ranking (a load_comparison contract first) is right about the eventual shape of the rule, but it would be a governance change to what a cycle may record, and the measured fail-open is live today at two readers that the contract would not touch until it lands. Its two corrections were accepted into the record instead: the :900 rewrite cannot open G2, and structural G4 neutrality had to be measured through gate_registry"
+  },
+  {
+   "id": "writer-900-refusal-this-round",
+   "why": "a second variable on a second site, reachable only through a path no archived comparison takes; carrying it half-done would be worse than carrying it explicitly"
+  }
+ ],
+ "one_variable": "an unreadable failure_reasons cannot certify a gate: a field whose shape is not the shape it is written in carries nothing, and because this field is a gate's only failure witness, 'nothing' means 'cannot certify' at the two readers; no threshold, no golden file, no thread count, no benchmark load",
+ "gate": null,
+ "gate_reason": "no perf claim: no engine file, no gate file, no golden case, no benchmark load; both shipped files are outside GATE_TIMED_ROOTS. Running the gate here would measure noise and spend a judgement the round cannot use.",
+ "self_test": {
+  "red": "7 failed / 25 passed on b3381e57 with the committed test file (both fail-open pairs, the four unreadable shapes, the end-to-end case)",
+  "green": "32 passed after 05451d98",
+  "fail_open_table": "one field changed on b3381e57: ['accuracy_failed'] G2=False / 'accuracy_failed' G2=True; ['rounds_incomplete: 2/4'] G4=False / 'rounds_incomplete: 2/4' G4=True; G3 immune",
+  "byte_neutral": "structural G4 re-derived for all 1372 ledger rows: 0 differences before vs after"
+ }
+}

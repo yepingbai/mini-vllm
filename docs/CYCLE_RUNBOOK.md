@@ -50731,3 +50731,67 @@ p3risk 量到：正确的列表 `["accuracy_failed"]` 让 G2 保持 false，而�
 沿用 114242 定好的口径（`tests/` 下所有提到 `record_ledger` 的模块，**排除**
 `tests/test_check_evidence_ledger.py` 这个全档级用例）：**30 文件 390 passed in 228.78s**，
 baseline 384 = 390 − 6 个新用例。四车道全部交卷（本轮与 114242 不同），反对意见也进了档。
+
+## 7.542 Cycle 122547 (tooling): 一个读不懂的 `failure_reasons` 不能给门禁签证
+
+7.539–7.541 三轮收的是**读者不为形状送命**，也都是「响」的失败：崩掉、报表交不出来。本轮这个是**反向**的，
+也是这一系列第一个 **fail-open**：形状错了不是崩，是**放行**。
+
+**缺陷**。`failure_reasons` 是 `list[str]`，只有一个生产者 `run_gate.decide`（`run_gate.py:667` 初始化 `[]`，
+之后只有 `append`/`extend`，辅助函数签名就是 `-> list[str]`）。手改 comparison 时括号掉了——
+`"accuracy_failed"` 写成 `["accuracy_failed"]` 的反面——两个读者把它当**字符序列**迭代：`reproducibility`
+（`:136`）拿每个**字母**去对 `CV_FAILURE`/`UNUSABLE_SAMPLE`/`ROUNDS_INCOMPLETE`，`accuracy_gate`（`:344`）拿每个
+字母去对 `accuracy_` 前缀，于是两边都是「一条理由也没有」，**本该失败的 payload 变绿**。
+
+**实测（`b3381e57`，只改这一个字段）**：
+
+| `failure_reasons` | G2 | G4 |
+|---|---|---|
+| `["accuracy_failed"]` | **False** | True |
+| `"accuracy_failed"` | **True** ← 放行 | True |
+| `["rounds_incomplete: 2/4"]` | True | **False** |
+| `"rounds_incomplete: 2/4"` | True | **True** ← 放行 |
+
+G3 免疫（它只认 `passed is True`）。CV 哨兵那条同理，q3risk 另量了一次。
+
+**补丁**（`05451d98`）：一个 `failure_reason_list(comparison)` —— 是 list 就原样返回，缺席/`None` 返回 `[]`，
+**任何别的形状返回 `None`**；两个读者对 `None` **fail closed**（返回 `False`）。缺席仍然是通过：档里有 17 行根本
+没有这个字段，只追加的档不能被追溯判负。list 内部原有的逐元素 `isinstance(str)` 跳过**不动**。
+
+**为什么是 fail-closed 而不是「包成一条」**。这个文件从不拆标量：`accuracy_gate`（`:337`）把非映射的 `accuracy`
+读成「什么都没有」，`accuracy_identity_mismatches`（`:226`）、`_ledger_provenance`（`:584`，宁可留着畸形值也不
+修补）、`make_dashboard.py:181` 与 `check_evidence.py:12768` 全都是 `isinstance(reasons, list)`。把
+`"accuracy_failed"` 包成 `["accuracy_failed"]` 是在**猜操作者的意图**，并把一个形状合法的猜测交给下游五个读者。
+**q3risk 提的正是这个 coercion，被否**；q1spec 和 q4alt 各自独立得出「拒」。三车道同向，一车道被否——记在
+`proposals_decision.json`。
+
+**爆炸半径是静默的，不是崩溃**（q3risk 量）：`make_dashboard.py:179-181` 把非 list 归一成 `[]`，于是
+`accepted_cycle`（`:157`，`if cycle.get("failure_reasons")`）**永远不会触发**——看板可以丢掉理由甚至翻成 accepted；
+`make_trend` 继承同一条链；`gate_registry.py:177-186` 从**行**重新推导 structural G4（拿真行 `001005` 变造：
+list → unstable、字符串 → contradiction，`moves` 0→1）。这就是为什么本轮**必须**重跑登记表路径而不是假设它没事。
+
+**中性性（本轮的关键测量）**：对全部 **1372 行**重新推导 `reproducibility`，守卫前后**0 处不同**。
+`081148.json` 真的带着一个 dict（形状确实会发生），但它先被 `kind`/`metrics` 短路，推导结果不变。
+`accuracy_gate` 没被 `gate_registry` 导入。所以**没有任何已记录的判定改变**，能写的只有「错形状不再能签证」，
+**不是**「这个门禁被打开过」——修是预防性的。
+
+**普查**：1372 行里 1355 行带该字段，1354 list / 1 dict / **0 个裸字符串**；74/74 个 comparison 都是 list。
+全档没有一行带单字符理由，所以重录不会改任何一行。
+
+**红→绿**：`b3381e57` + 同一份测试文件 **7 failed / 25 passed**（两个 fail-open 对、四个读不懂的形状、一条端到端），
+补丁后 **32 passed**。14 个新用例：两对 fail-open 双向、四个读不懂的形状（`{}` / `{reason: 1}` / `12` / `True`，
+dict 那个是 `081148` 的真实形状）、三个「没有理由」的形状必须继续通过、list 内的非字符串跳过、一条走真 CLI 的
+端到端（写出行、G2 false、无 traceback）。
+
+**故意留下的（不是漏掉的）**：写手的 `:900`（`list(comparison.get('failure_reasons') or []) + unbound`）仍会把裸字符串
+**变成十五个单字母理由**写进只追加的行（`:996` 原样抄），而那些碎片能通过下游每一个 `isinstance(list)` 检查。
+**两条车道同时纠正了本轮的简报**：它只在 `accuracy_identity_mismatches` 非空时触发（74 个存档 comparison 里
+**0 个**产生），而 `accuracy_gate` 在 `:344` 之前就在身份检查上返回 `False`——**所以它打不开 G2**。它是记录
+污染站点，不是门禁开关，单独一轮收。q4alt 给出的下一轮排序原样进 `deferred_findings`：
+(a) `load_comparison` 字段形状契约，(b) `gates: []` 的强制归一（能翻 `accepted`），(c) 本字段的写手。
+
+**一个变量：一个。** 一个 helper、两个读者站点、同一套房子写法，不改任何判定、阈值、金标准用例、线程数或基准
+负载；两个落地文件都在 `GATE_TIMED_ROOTS`（`check_evidence.py:24962-24963`）之外。
+
+**时间盒**。12:25:47 起跑，T+6 = 12:31:47；四车道在 12:26–12:27 全部交卷，施工提交 `05451d98` 落在
+**12:29:06**，在盒内。pytest 沿用 120302 定好的 30 文件口径：**404 passed in 230.13s**，baseline 390 = 404 − 14。
