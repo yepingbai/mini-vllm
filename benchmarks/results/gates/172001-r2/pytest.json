@@ -12,5 +12,13 @@
   "tests/test_check_release_state_gate_artifact.py"
  ],
  "scope_note": "171001-r5's 43-file scope plus tests/test_check_release_state_gate_artifact.py (44 files). tests/test_check_evidence_ledger.py stays out (~741 s).",
- "baseline_note": "596 - 12 new cases = 584, which is 171001-r5's post-publish 584; no case was deleted or skipped."
+ "baseline_note": "596 - 12 new cases = 584, which is 171001-r5's post-publish 584; no case was deleted or skipped.",
+ "published": {
+  "final_head": "c9bb8bedbcc1cc11d9c75c04bf8bfd49a5611b02",
+  "final_tree": "f8f6e125278b8f968e69a0caca471966e95abdc4",
+  "refs_containing": [
+   "refs/heads/bench-dev-improved-172001-r2-agent1"
+  ],
+  "contract": "run-tree-sha/1"
+ }
 }

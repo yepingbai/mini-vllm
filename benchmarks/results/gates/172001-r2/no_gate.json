@@ -1,39 +1,50 @@
 {
- "cycle": "172001-r2",
- "run_id": "172001-r2",
- "kind": "no_gate",
- "branch": "bench-dev-improved-172001-r2-agent1",
- "base_sha": "142ae919",
- "approved_proposal": "gate-artifact-resolution",
- "tl_approval": "APPROVED:gate-artifact-resolution",
- "tl_signoff": "SIGNED:172001-r2",
- "decision": "rejected",
- "passed": false,
- "perf_index": 1.0,
- "changed_files": [
-  "scripts/check_release_state.py",
-  "tests/test_check_release_state_gate_artifact.py",
-  "benchmarks/ledger/172001-r2.json",
-  "benchmarks/results/gates/172001-r2/proposals.json",
-  "benchmarks/results/gates/172001-r2/proposals_decision.json",
-  "benchmarks/results/gates/172001-r2/no_gate.json",
-  "benchmarks/results/gates/172001-r2/pytest.json",
-  "docs/CYCLE_RUNBOOK.md"
- ],
- "timed_path_untouched": true,
- "test_suite": {
-  "artifact": "benchmarks/results/gates/172001-r2/pytest.json",
-  "command": "python -m pytest -q <44 files>",
-  "passed": 596,
-  "failed": 0,
-  "errors": 0,
-  "skipped": 0,
-  "baseline": 584
- },
- "b8_basis": "not measured this cycle. One checker function and one test module; no engine file, no gate file, no golden case, so there is nothing to time.",
- "one_variable": "every ledger row's gate_artifact is resolved instead of only accepted rows': 1295 citations checked for existence and containment, 95 fieldless rows untouched, two /tmp-era rows grandfathered by run id",
- "reason": "tooling, zero tok/s. The ledger reads itself back by following each row's gate_artifact pointer, and that pointer was only followed on accepted rows: two rejected rows cite /tmp files that no longer exist, which is what a dangling evidence pointer looks like.",
- "failure_reasons": [
-  "no_perf_claim_tooling_round"
- ]
+  "cycle": "172001-r2",
+  "run_id": "172001-r2",
+  "kind": "no_gate",
+  "branch": "bench-dev-improved-172001-r2-agent1",
+  "base_sha": "142ae919",
+  "approved_proposal": "gate-artifact-resolution",
+  "tl_approval": "APPROVED:gate-artifact-resolution",
+  "tl_signoff": "SIGNED:172001-r2",
+  "decision": "rejected",
+  "passed": false,
+  "perf_index": 1.0,
+  "changed_files": [
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_gate_artifact.py",
+    "benchmarks/ledger/172001-r2.json",
+    "benchmarks/results/gates/172001-r2/proposals.json",
+    "benchmarks/results/gates/172001-r2/proposals_decision.json",
+    "benchmarks/results/gates/172001-r2/no_gate.json",
+    "benchmarks/results/gates/172001-r2/pytest.json",
+    "docs/CYCLE_RUNBOOK.md"
+  ],
+  "timed_path_untouched": true,
+  "test_suite": {
+    "artifact": "benchmarks/results/gates/172001-r2/pytest.json",
+    "command": "python -m pytest -q <44 files>",
+    "passed": 596,
+    "failed": 0,
+    "errors": 0,
+    "skipped": 0,
+    "baseline": 584
+  },
+  "b8_basis": "not measured this cycle. One checker function and one test module; no engine file, no gate file, no golden case, so there is nothing to time.",
+  "one_variable": "every ledger row's gate_artifact is resolved instead of only accepted rows': 1295 citations checked for existence and containment, 95 fieldless rows untouched, two /tmp-era rows grandfathered by run id",
+  "reason": "tooling, zero tok/s. The ledger reads itself back by following each row's gate_artifact pointer, and that pointer was only followed on accepted rows: two rejected rows cite /tmp files that no longer exist, which is what a dangling evidence pointer looks like.",
+  "failure_reasons": [
+    "no_perf_claim_tooling_round"
+  ],
+  "regenerated_artifacts_by_publish": [
+    "benchmarks/results/GATE_REGISTRY.md",
+    "benchmarks/results/PERF_TREND.md",
+    "benchmarks/results/dashboard/dashboard.json",
+    "benchmarks/results/dashboard/index.html",
+    "benchmarks/results/dashboard/ledger-index.json",
+    "benchmarks/results/dashboard/live-cycles-data.js",
+    "benchmarks/results/dashboard/live.html",
+    "benchmarks/results/figs/perf_trend.svg",
+    "benchmarks/results/gate_registry.json"
+  ]
 }
