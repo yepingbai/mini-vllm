@@ -7,7 +7,7 @@
 
 - 最近 accepted：`033005`，perf_index **1.100**
 - 累计 accepted 倍数（几何链乘，非端到端）：**2.837×**——11 版逐轮同轮 ABBA 比值连乘，非端到端 A/B；端点实测 2.01×（95% CI 1.90–2.11，gates/204001）
-- accepted / 总轮次：**11 / 1418**
+- accepted / 总轮次：**11 / 1419**
 - 最新 B1：**15.94 tok/s**；B8：**78.76 tok/s**；prefill512 TTFT：**902 ms**（最后一条 accepted：`033005` · 2026-12-03）
 
 ## perf_index 曲线
@@ -1515,6 +1515,7 @@ TL 批的是 `lane7-030321-row-dependent-decode-panel-count`：把 `mini_vllm/la
 | 1416 | `222859` | 2026-12-19T22:32:28 | rejected | 1.000 | — → — | — → — | — → — | None/None | tooling, zero tok/s. perf_index is the number the merge decision rests on, and it is written twice -- by the artifact and copied into the row -- so a transcription that drifts leaves the dashboard and the gate reader looking at two numbers for one round. |
 | 1417 | `224138` | 2026-12-19T22:45:23 | rejected | 1.000 | — → — | — → — | — → — | None/None | tooling, zero tok/s. The ledger row is what the dashboard and the report read and the artifact is what the gate reader reads; a row filing a gated round as no_gate misstates the round in every row-based view while the artifact still reads as a gate. |
 | 1418 | `225430` | 2026-12-19T22:58:47 | rejected | 1.000 | — → — | — → — | — → — | None/None | tooling, zero tok/s: a ledger row's run_id must name the file it lives in |
+| 1419 | `231004` | 2026-12-19T23:13:43 | rejected | 1.000 | — → — | — → — | — → — | None/None | tooling, zero tok/s: a passing accuracy block must report unanimous token agreement |
 
 ## 读图规则
 
