@@ -1,0 +1,18 @@
+{
+ "cycle": "093152",
+ "command": "python -m pytest -q -p no:cacheprovider tests/test_record_ledger_pin_hint.py tests/test_record_ledger_approval_receipt.py tests/test_record_ledger_atomic.py tests/test_record_ledger_changed_files.py tests/test_record_ledger_comparison_guard.py tests/test_record_ledger_proposal_binding.py tests/test_record_ledger_provenance_marker.py tests/test_prelease_unstable_pin_preflight.py tests/test_prelease_pin_preflight_precedes_freeze.py tests/test_prelease_manifest_preflight.py tests/test_version_snapshot_preflight.py tests/test_gate_registry.py tests/test_ledger_g2_gate.py tests/test_check_evidence_doc_links.py tests/test_check_evidence_document_references.py tests/test_check_evidence_docs_commands.py tests/test_check_evidence_changed_files_coverage.py",
+ "passed": 188,
+ "failed": 0,
+ "raw": "188 passed in 7.18s",
+ "note": "scoped to the tool's blast radius (every record_ledger/pin/preflight/gate_registry test file) plus the doc-consistency files that police the runbook append. 187 passed before this cycle's new fixture, 188 after.",
+ "published": {
+  "final_head": "8d78a76b1f2e8ed9942325273a45937e5683e95d",
+  "final_tree": "1007117e194a356def2fb65f78002ba5962976da",
+  "refs_containing": [
+   "refs/heads/bench-dev-improved-093152-agent1",
+   "refs/heads/prerelease",
+   "refs/remotes/origin/prerelease"
+  ],
+  "contract": "run-tree-sha/1"
+ }
+}

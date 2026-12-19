@@ -7,7 +7,7 @@
 
 - 最近 accepted：`033005`，perf_index **1.100**
 - 累计 accepted 倍数（几何链乘，非端到端）：**2.837×**——11 版逐轮同轮 ABBA 比值连乘，非端到端 A/B；端点实测 2.01×（95% CI 1.90–2.11，gates/204001）
-- accepted / 总轮次：**11 / 1363**
+- accepted / 总轮次：**11 / 1364**
 - 最新 B1：**15.94 tok/s**；B8：**78.76 tok/s**；prefill512 TTFT：**902 ms**
 
 ## perf_index 曲线
@@ -1460,6 +1460,7 @@ TL 批的是 `lane7-030321-row-dependent-decode-panel-count`：把 `mini_vllm/la
 | 1361 | `084632` | 2026-12-19T09:07:05 | rejected | 1.000 | — → — | — → — | — → — | None/None | docs-only errata append; no gate spent; perf_index pinned to 1.0 per A243 (timed path untouched) |
 | 1362 | `091052` | 2026-12-19T09:15:24 | rejected | 1.000 | — → — | — → — | — → — | None/None | no gate spent: conditional pad's optimistic index 1.031942 is below the instrument's drift floor 1.0321 and its true index 1.029152 below the bar, for +2.23 GiB resident; construction timed out at T+6min |
 | 1363 | `092238` | 2026-12-19T09:26:09 | rejected | 1.000 | — → — | — → — | — → — | None/None | tool supplement: pin_hint now computes the insertion position from the literal's 32 members' created_at instead of always saying END |
+| 1364 | `093152` | 2026-12-19T09:37:31 | rejected | 1.000 | — → — | — → — | — → — | None/None | tool supplement: pin_close_line counts bracket depth (skipping comments/quotes) and pin_members refuses a grouped member, so a hint can no longer cite an inner closer and corrupt an id |
 
 ## 读图规则
 

@@ -50106,3 +50106,104 @@ $\Phi(0.1368)=0.5544$, 1.69 and 1.80 gates, 41% and 45%). Four claims do not:
 The lesson worth keeping is about 7.531.2 specifically: a conclusion of the form "this axis does not
 exist" was drawn from six rows that were themselves chosen for another purpose, and it was wrong by a
 factor of three in coverage. An absence claim needs the whole population, not a sample.
+
+## 7.533 Cycle 093152 (tool supplement): the pin hint's closer is found by bracket depth
+
+### 7.533.1 What was wrong, and what was *not* wrong
+
+`pin_close_line` (`scripts/record_ledger.py:603`) returned the first line whose
+`strip() == ")"` at or after `MEASURED_UNSTABLE = (`.  The honest statement of
+the defect is narrower than "nested tuples break it", and the narrow version is
+the dangerous one:
+
+- A one-line group such as `    ("010008", "075232"),` does **not** move the
+  closer -- it strips to `),`, not `)`.  HEAD was immune.
+- Comment prose containing `(x)` or a stray `"` does **not** move it either,
+  because those lines never strip to a bare `)`.
+- What breaks HEAD is a nested closer written **bare on its own line**, which
+  is valid Python exactly when the group is the tuple's last element and the
+  trailing comma is omitted:
+
+  ```
+      (
+          "075232",
+      )
+  )
+  ```
+
+  HEAD cites the **inner** closer (164, not 165).  Pasting the new id there
+  puts it inside the group next to `"075232"`, and adjacent string literals
+  concatenate: `('010008', '075232999002')`.  The id is corrupted, the row is
+  never pinned, and the ordered `==` at `tests/test_gate_registry.py:265` reds
+  the **next** cycle -- the shape 191509, 225740 and 075232 each already
+  demonstrated.
+- Separately, `pin_members` counted a grouped member's ids as its own members
+  (32 -> 34, with duplicates), so a position could name a line that is not a
+  member at all.
+
+### 7.533.2 The fix
+
+`pin_close_line` counts bracket depth from the opener: text after `#` is prose,
+bracket characters inside quotes are prose, depth 0 is the closer, a missing
+opener or closer is `None`.  Comment-parenthesis balance is **mandatory** to
+handle, not cosmetic: the literal's 56 interleaved comment lines carry 11 `(`
+and 11 `)`, i.e. balanced only in aggregate -- eight of those lines are
+individually unbalanced, four opening and four closing a parenthesis that
+straddles a line break (`:119`/`:122`, `:141`/`:142`, `:150`/`:151`,
+`:155`/`:156`).
+A naive depth counter that reads comments returns `None` on `# see (x)` and
+161 instead of 162 on `# see x)`.
+
+`pin_members` now also refuses (`[]`) when the region contains a bracket,
+matching its existing refuse-on-ambiguity policy, so a grouped member degrades
+to the unproved append wording instead of a confident wrong position.
+
+### 7.533.3 The test
+
+`test_a_nested_bracket_does_not_move_the_cited_closing_line` builds a fixture
+with all three hazards at once: a grouped member with a bare `)` on its own
+line, an unbalanced `(` inside a comment, a `)` inside a comment, and a lone
+`"` inside a comment.  It asserts the cited line is the **outer** closer (9, not
+8) and that `pin_members` refuses.  HEAD fails it (8 != 9); a naive depth
+counter fails it differently (`None`, because it reads the comment parens).
+
+### 7.533.4 This change is invisible on the real artifact
+
+Worth stating plainly, because it is the reason the change needed a fixture
+rather than a reproduction: **on today's `tests/test_gate_registry.py` the
+naive depth counter and the depth counter both answer 161.**  The only way to
+see the difference is an input the archive does not contain.  A change that
+cannot be validated against the real file must be validated against every
+hazard the real file is one edit away from -- which is what 7.533.3 does.
+
+### 7.533.5 Filed, not landed
+
+- `--out-dir`: a row written with `--out-dir /tmp/x` still receives the
+  "the registry will list it as MEASURED_UNSTABLE" hint, though
+  `benchmarks/gate_registry.py:45` reads only `benchmarks/ledger`.  The row is
+  valid, only the sentence is false; the fix is a wording choice (warn vs
+  suppress) that a supplement should not make unilaterally.
+- The literal's member lines are read with `partition("#")`, so a `#` inside a
+  quoted id would truncate the line.  Ids are six digits, so this cannot bite
+  today, but the parser is not quoted-string aware the way the closer now is.
+
+### 7.533.6 Timebox
+
+Opened 09:31:52 (T+6 = 09:37:52).  Construction was green at 09:36:55 -- two
+edits plus one fixture, with eight read-only lanes running concurrently -- but
+the round's artifacts commit landed at 09:39:21, so the ledger/publish stage
+ran about 1.5 minutes past the box.  The box is written about *construction*;
+the honest reading is that the survey and the artifact stage cannot both fit
+in six minutes, and that the fix was small enough for the survey to pay off.
+
+### 7.533.7 No perf variable attempted
+
+`s3perf` re-censused the b8 step at HEAD: GEMM is 70.26 of 99.46 ms and runs at
+141.1 GFLOP/s against a filed M=8 ceiling of 139.2 -- the pool is at 101% of its
+own roof, and no non-GEMM block is within 8.3 ms.  The only mechanism in the
+archive that ever deleted >=8.6 ms at b8 is the pad, which misses the bar by
+0.00083 and costs 2.0043x resident memory.  `s8red`'s counterweight is recorded
+in this row's gate dir rather than here: five consecutive no_gate rounds, the
+last accept 16.2 days back (`033005`, perf_index 1.100), and an absolute anchor
+in `PERF_TREND.md:8` that has drifted ~5% from the same site's current
+baselines.

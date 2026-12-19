@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-19T09:26:20+0800",
+ "generated_at": "2026-12-19T09:37:34+0800",
  "git": {
-  "branch": "bench-dev-improved-092238-agent1",
-  "head_sha": "7072018d",
-  "head_subject": "bench(091052): no_gate - the conditional pad is a full weight copy (+2.23 GiB) below the instrument's drift floor, and 7.530's expected-value arithmetic corrected 2.5x"
+  "branch": "bench-dev-improved-093152-agent1",
+  "head_sha": "8d78a76b",
+  "head_subject": "bench(092238): pin_hint computes the insertion position instead of always saying END"
  },
  "summary": {
-  "cycles": 1363,
+  "cycles": 1364,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 1.0995477010754384,
@@ -16367,6 +16367,18 @@
    "n": 1363,
    "run_id": "092238",
    "created_at": "2026-12-19T09:26:09+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 1364,
+   "run_id": "093152",
+   "created_at": "2026-12-19T09:37:31+0800",
    "decision": "rejected",
    "perf_index": 1.0,
    "cumulative": 2.8371683108159402,
