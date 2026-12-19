@@ -31,5 +31,16 @@
     "skipped": 0,
     "baseline": 529
   },
-  "notes": "documentation round: docstring plus two pins, no behavior change other than none. Construction dffca69b at 15:39:19 (start 15:37:02, T+6 15:43:02, inside the box). 531 passed / 0 failed. Deferred by name: 200739 stores SIGNED:<proposal> in gate.json's tl_approval and is still unread, because a signoff is not an approval id."
+  "notes": "documentation round: docstring plus two pins, no behavior change other than none. Construction dffca69b at 15:39:19 (start 15:37:02, T+6 15:43:02, inside the box). 531 passed / 0 failed. Deferred by name: 200739 stores SIGNED:<proposal> in gate.json's tl_approval and is still unread, because a signoff is not an approval id.",
+  "regenerated_artifacts_by_publish": [
+    "benchmarks/results/GATE_REGISTRY.md",
+    "benchmarks/results/PERF_TREND.md",
+    "benchmarks/results/dashboard/dashboard.json",
+    "benchmarks/results/dashboard/index.html",
+    "benchmarks/results/dashboard/ledger-index.json",
+    "benchmarks/results/dashboard/live-cycles-data.js",
+    "benchmarks/results/dashboard/live.html",
+    "benchmarks/results/figs/perf_trend.svg",
+    "benchmarks/results/gate_registry.json"
+  ]
 }

@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-19T15:22:37+0800",
+ "generated_at": "2026-12-19T15:43:55+0800",
  "git": {
-  "branch": "bench-dev-improved-151303-agent1",
-  "head_sha": "5f97af60",
-  "head_subject": "bench(151303): record the accepted-sibling receipt binding"
+  "branch": "bench-dev-improved-153702-agent1",
+  "head_sha": "aa53f75a",
+  "head_subject": "bench(153702): record the receipt-less census"
  },
  "summary": {
-  "cycles": 1382,
+  "cycles": 1383,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 1.0995477010754384,
@@ -16595,6 +16595,18 @@
    "n": 1382,
    "run_id": "151303",
    "created_at": "2026-12-19T15:22:33+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 1383,
+   "run_id": "153702",
+   "created_at": "2026-12-19T15:43:50+0800",
    "decision": "rejected",
    "perf_index": 1.0,
    "cumulative": 2.8371683108159402,

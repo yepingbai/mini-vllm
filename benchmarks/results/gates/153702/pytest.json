@@ -13,5 +13,13 @@
  ],
  "scope_note": "151303's 39-file scope, unchanged; two cases added to an existing module. tests/test_check_evidence_ledger.py stays out (~741 s).",
  "baseline_note": "531 - 2 new cases = 529, which is 151303's post-publish 529; no case was deleted or skipped.",
- "timing_note": "The published/ block below is written by prelease_publish and must not be amended."
+ "timing_note": "The published/ block below is written by prelease_publish and must not be amended.",
+ "published": {
+  "final_head": "aa53f75a912186f1d76b501f2be63dfc5f024dd4",
+  "final_tree": "853dab432623860362b57e47e9899a8e27a1142b",
+  "refs_containing": [
+   "refs/heads/bench-dev-improved-153702-agent1"
+  ],
+  "contract": "run-tree-sha/1"
+ }
 }
