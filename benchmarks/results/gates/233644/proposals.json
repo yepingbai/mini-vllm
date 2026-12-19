@@ -1,0 +1,42 @@
+{
+ "run_id": "233644",
+ "cycle": "233644",
+ "branch": "bench-dev-improved-233644-agent1",
+ "base_sha": "f6fe80b0",
+ "proposals": [
+  {
+   "id": "cases-add-up-to-the-sweep",
+   "title": "the cases an accuracy block enumerates must be the sweep it reports",
+   "status": "approved",
+   "variable": "the enumerated per-case results against the tally and verdict that summarise them",
+   "census": "86 documents enumerate cases; every list has exactly total entries (1032 case results); 0 listed cases contradict the pass",
+   "rule": "where an accuracy block enumerates cases as a list, the list length must equal total, and a block that passes may list no case whose exact is false",
+   "risk": "none measurable: the population is unanimous at construction time",
+   "why": "the list is the evidence for the verdict: a block reporting twelve cases while showing three reports a sweep it does not show, and a pass beside its own listed mismatch contradicts itself inside one document while the verdict, the tally and the list each read fine."
+  },
+  {
+   "id": "per-case-ids-unique",
+   "title": "case ids must be unique within a block",
+   "status": "rejected",
+   "measured": true,
+   "census": "86 blocks, 1032 case ids, no duplicates",
+   "why_rejected": "clean but a duplicate id changes nothing a reader consumes: the list is judged as a multiset of results by the arm above, and the id is a label. A rule over labels nobody joins on adds no coverage."
+  },
+  {
+   "id": "version-manifest-perf-vs-index",
+   "title": "a version manifest's perf_index must equal its index entry",
+   "status": "rejected",
+   "measured": true,
+   "census": "11 manifests state the metric, 0 disagree",
+   "why_rejected": "population 11: a relation cannot be wrong twice in eleven documents, so a rule there is a rule the archive cannot test."
+  },
+  {
+   "id": "perf-gate",
+   "title": "raise the pooled perf index above the 1.03 bar",
+   "status": "rejected",
+   "measured": true,
+   "census": "documented exhausted: best unmerged 1.02917 against a 1.03 bar and 1.0423 four-round MDE; b8-only lever needs r_b8 >= 1.0927",
+   "why_rejected": "the perf route is measured closed for this model on this host; no lever remains that moves the index without a gate-clause change, which the protocol forbids."
+  }
+ ]
+}
