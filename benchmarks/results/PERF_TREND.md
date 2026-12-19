@@ -7,7 +7,7 @@
 
 - 最近 accepted：`033005`，perf_index **1.100**
 - 累计 accepted 倍数（几何链乘，非端到端）：**2.837×**——11 版逐轮同轮 ABBA 比值连乘，非端到端 A/B；端点实测 2.01×（95% CI 1.90–2.11，gates/204001）
-- accepted / 总轮次：**11 / 1407**
+- accepted / 总轮次：**11 / 1408**
 - 最新 B1：**15.94 tok/s**；B8：**78.76 tok/s**；prefill512 TTFT：**902 ms**（最后一条 accepted：`033005` · 2026-12-03）
 
 ## perf_index 曲线
@@ -1504,6 +1504,7 @@ TL 批的是 `lane7-030321-row-dependent-decode-panel-count`：把 `mini_vllm/la
 | 1405 | `200030` | 2026-12-19T20:03:32 | rejected | 1.000 | — → — | — → — | — → — | None/None | tooling, zero tok/s: proposal ids are distinct within a file; 297 files state ids and none repeats |
 | 1406 | `201228` | 2026-12-19T20:15:34 | rejected | 1.000 | — → — | — → — | — → — | None/None | tooling, zero tok/s: no record may claim main was touched; 1155 artifacts and 1388 rows state false, none states true |
 | 1407 | `202843` | 2026-12-19T20:29:53 | rejected | 1.000 | — → — | — → — | — → — | None/None | tooling, zero tok/s. The release bar is judged on perf_index; the row states the index and the three token-rate pairs behind it, and nothing re-derived it. All 93 rows agree with their own geometric mean to 2.2e-4; tolerance 1e-3. |
+| 1408 | `204133` | 2026-12-19T20:42:21 | rejected | 1.000 | — → — | — → — | — → — | None/None | tooling, zero tok/s. gates.G3_performance is the row's assertion that the timed comparison beat 1.03; perf_index beside it is the number. 1303 rows state both, 11 claim it, all 11 clear the bar. |
 
 ## 读图规则
 
