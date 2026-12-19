@@ -1,0 +1,14 @@
+{
+  "run_id": "021810",
+  "branch": "bench-dev-improved-021810-agent1",
+  "agent": "agent1",
+  "gate": "not_run",
+  "artifact": "/tmp/scope021810.txt",
+  "command": "python -m pytest -q @/tmp/scope021810.txt",
+  "passed": 1179,
+  "failed": 0,
+  "errors": 0,
+  "skipped": 0,
+  "baseline": 1164,
+  "note": "Suite 1179 = 1164 + 15 new cases; the pre-publish run reds only the registry tests until publish regenerates them."
+}

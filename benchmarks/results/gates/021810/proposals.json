@@ -1,0 +1,83 @@
+{
+  "run_id": "021810",
+  "base_sha": "b847d239",
+  "branch": "bench-dev-improved-021810-agent1",
+  "agent": "agent1",
+  "one_variable": "a tenth reader arm: every record file inside a gate run directory that states a run_id must state its own directory's id. No timed file is read or written.",
+  "proposals": [
+    {
+      "id": "proposal-record-name",
+      "claim": "a round's record names the round it lives in",
+      "scope": {
+        "files": [
+          "scripts/check_release_state.py",
+          "tests/test_check_release_state_record_name.py",
+          "benchmarks/results/gates/021810/proposals.json",
+          "benchmarks/results/gates/021810/proposals_decision.json",
+          "benchmarks/results/gates/021810/no_gate.json",
+          "benchmarks/results/gates/021810/pytest.json",
+          "benchmarks/ledger/021810.json",
+          "docs/CYCLE_RUNBOOK.md"
+        ]
+      },
+      "measurement": {
+        "records_stating_a_run": 929,
+        "disagreeing": 0
+      },
+      "decision": "approved",
+      "landed": {
+        "commit": "3215aa26",
+        "files": [
+          "scripts/check_release_state.py",
+          "tests/test_check_release_state_record_name.py",
+          "benchmarks/results/gates/021810/proposals.json",
+          "benchmarks/results/gates/021810/proposals_decision.json",
+          "benchmarks/results/gates/021810/no_gate.json",
+          "benchmarks/results/gates/021810/pytest.json",
+          "benchmarks/ledger/021810.json",
+          "docs/CYCLE_RUNBOOK.md"
+        ]
+      },
+      "why": "readers took the directory name as the run and never compared the stamp inside"
+    },
+    {
+      "id": "v1",
+      "claim": "judge the artifact run stamps against comparison.json's key",
+      "outcome": "rejected",
+      "measured": {
+        "artifacts": 1134,
+        "disagree": 50,
+        "why": "comparison.json records the gate harness's own run key (20261203-041343), a different namespace, not a disagreement"
+      }
+    },
+    {
+      "id": "v2",
+      "claim": "judge the version manifests against the accepted rows",
+      "outcome": "rejected",
+      "measured": {
+        "versions": 11,
+        "accepted": 11,
+        "bijection": true,
+        "why": "already bound by the manifest arm and the bundle count; a second arm would only restate it"
+      }
+    },
+    {
+      "id": "v3",
+      "claim": "judge the row changed_files against the artifact changed_files",
+      "outcome": "rejected",
+      "measured": {
+        "pairs": 93,
+        "disagree": 4,
+        "why": "the row is enriched after the artifact is written; the same-round difference is the enrichment"
+      }
+    },
+    {
+      "id": "perf-gate",
+      "claim": "raise B8 decode throughput",
+      "outcome": "rejected",
+      "measured": {
+        "note": "documented exhausted: best unmerged 1.02917 against a 1.03 bar and 1.0423 four-round MDE; b8-only lever needs r_b8 >= 1.0927"
+      }
+    }
+  ]
+}
