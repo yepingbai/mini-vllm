@@ -52590,3 +52590,15 @@ runbook 是只能追加的，那些句子改不了；判它们只会永久报同
 **反例记录。** 序号 n 这一条先在 1444 格上量过：ledger 侧 0 行有 cycle，直接否掉，没有复活。上一轮否掉的两条提案 id 关系这一轮仍否着，没有因为「顺手」再试。
 
 **计数。** 1444 格全部解析到 ledger 行，created_at / decision / perf_index / cumulative 四项 1444 格全对；148 个 case 读数全对；`check_evidence` ERRORS: 0，`check_release_state --ref HEAD` problems: []，套件 1374 passed / 0 failed（基线 1359，+15）；施工 f11ec3b6 于 05:52:47（起 05:52:02，T+6 05:58:02，盒内）。
+
+## 7.615 Cycle 060810 (tooling): 趋势页的摘要要是档案里的那几个数
+
+`## 摘要` 下面那四条是读者带走的一句话——最近 accepted 的轮次与它的 perf_index、累计倍数、accepted 除以总轮次、以及最后一条 accepted 的 B1/B8/prefill TTFT。没有臂读它们：页面可以一直写着 11 / 1445 而 ledger 已经长到 1446 行，可以为一份 70.00 的产物印出 78.76，而它下面表里每一行、每个产物、以及别的臂在读的摘要字段全绿。
+
+**判一条。** 分两步。四条先与 `dashboard.json` 的 summary 比，按每条打印的位数（index 与链三位、计数整数、两个吞吐两位、TTFT 整数）；再把 summary 自己的 latest 字段落回档案：最新一轮是 created_at 最晚的那条 accepted 账，index 是那条账的 perf_index，run 留下 comparison.json 时，B1/B8/prefill 是这份产物里 candidate 的 primary_tok_s 与 prefill 的 ttft_p50。量到 033005 这一轮三项全部落在同一份产物上。
+
+**不判：** 链那句里引的端点 A/B（gates/204001 与 95% CI）——那是这棵树里没有的外部实测，没有可比的数；summary 里对第 1 轮的那几个 delta。
+
+**反例记录。** 端点引用这一条先量过：句子给的是一份外部端点实测的置信区间，本树不持有该测量，判它就是拿不存在的产物去对一句话，直接否掉。
+
+**计数。** 四条摘要与 summary 的 7 个打印位全对；summary 的 latest 字段落回 033005 这一轮的账与产物，B1/B8/ttft_p50 三项相等；`check_evidence` ERRORS: 0，`check_release_state --ref HEAD` problems: []，套件 1389 passed / 0 failed（基线 1374，+15）；施工 924cb173 于 06:09:15（起 06:08:10，T+6 06:14:10，盒内）。
