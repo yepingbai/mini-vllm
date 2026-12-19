@@ -95,6 +95,24 @@ ARTIFACT_APPROVAL_GRANDFATHERED = {
     "233311": "scheduler-stats-counters",
     "234002-r2": "scheduler-stats-counters",
 }
+# The signoff half of those same six no_gate records, which is the field's real
+# population and not a proposal receipt at all.  ``tl_signoff`` carries
+# ``SIGNED:<x>`` on 350 artifacts, and x names the cycle's own run id 299 times
+# and its decision's approved proposal 45 times -- two conventions, one field.
+# Six name neither: 171700/175249/181154 write ``SIGNED:165452`` and
+# 232002-r4/233311/234002-r2 write ``SIGNED:231003``, i.e. the run id of the
+# neighbouring cycle whose *approval* receipt the same record copied.  That is
+# an independent witness for the six above rather than a new defect, and the
+# archive is append-only, so they are grandfathered by value here too: the
+# exemption is "this run once signed this exact foreign run", not the run.
+ARTIFACT_SIGNOFF_GRANDFATHERED = {
+    "171700": "165452",
+    "175249": "165452",
+    "181154": "165452",
+    "232002-r4": "231003",
+    "233311": "231003",
+    "234002-r2": "231003",
+}
 # The boundary is an instant, not a string prefix.  Compared as text, a row
 # with no ``created_at`` at all collapses to ``""`` and sorts before every
 # boundary; so does a genuine UTC spelling of an instant *after* it
@@ -426,6 +444,19 @@ def _artifact_tl_proposal_unbound(root) -> list[str]:
     slot, so a "must carry one" rule would red 197 well-formed rows; the honest
     rule is the one written here, which binds a receipt where one exists.
 
+    The signoff is a third receipt and it is not a proposal receipt at all:
+    ``tl_signoff`` carries ``SIGNED:<x>`` on 350 artifacts, where x is the run's
+    own id 299 times and its decision's approved proposal 45 times.  One field,
+    two conventions, so it gets two anchors rather than the approval anchor: a
+    signoff may name its cycle or the thing it approved, and anything else is a
+    receipt copied from a neighbouring cycle.  Six name neither --
+    ``SIGNED:165452`` on 171700/175249/181154 and ``SIGNED:231003`` on
+    232002-r4/233311/234002-r2 -- and those handful are the *same six* rows
+    whose approval receipt was copied, which makes the signoff a second
+    witness to one defect instead of six new ones.  They stay grandfathered by
+    value.  Reading it costs nothing: with the exemption in place the reader
+    binds 350 signoffs and reds 0.
+
     An artifact with no decision file, or a decision file that names no
     approved proposal at all, is skipped: the archive has 340 of those and none
     states what would be violated.  A decision file whose ``approved`` is
@@ -465,7 +496,13 @@ def _artifact_tl_proposal_unbound(root) -> list[str]:
                                f"no proposal name")
                 elif named is not None:
                     receipts.append(("tl_approval", named))
-        if not receipts:
+        signoffs: list[str] = []
+        signoff = record.get("tl_signoff")
+        if isinstance(signoff, str) and signoff.strip().upper().startswith("SIGNED"):
+            named = signoff.split(":", 1)[1].strip() if ":" in signoff else ""
+            if named:
+                signoffs.append(named)
+        if not receipts and not signoffs:
             continue
         try:
             decision = load(artifact.parent / "proposals_decision.json")
@@ -481,6 +518,18 @@ def _artifact_tl_proposal_unbound(root) -> list[str]:
             if isinstance(prose, str) and prose.strip() and not any(
                     c.isspace() for c in prose.strip()):
                 state, approved = "named", prose.strip()
+        foreign = ARTIFACT_SIGNOFF_GRANDFATHERED.get(run)
+        for named in signoffs:
+            # Two conventions in one field, so two anchors: the cycle's own run
+            # id (299 artifacts) or the proposal its decision approved (45).
+            # Anything else is a receipt copied from a neighbouring run.
+            if named == run or (state == "named" and named == approved):
+                continue
+            if foreign is not None and named == foreign:
+                continue
+            bad.append(f"{run}: {kind} tl_signoff names {named!r}, which is "
+                       f"neither this run nor the proposal its decision "
+                       f"approved ({approved!r})")
         if state == "malformed":
             bad.append(f"{run}: proposals_decision.json approved names no proposal, "
                        f"so its receipt cannot be bound")

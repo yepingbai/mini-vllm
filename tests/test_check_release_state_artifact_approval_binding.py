@@ -27,7 +27,7 @@ from scripts import check_release_state as crs  # noqa: E402
 
 
 def _artifact(root, run, receipt, approved, *, decision=True, field="tl_proposal_id",
-              approved_id=None, approval=None):
+              approved_id=None, approval=None, signoff=None):
     gate = Path(root) / "benchmarks" / "results" / "gates" / run
     gate.mkdir(parents=True, exist_ok=True)
     record = {"approved_proposal": approved, "decision": "rejected"}
@@ -35,6 +35,8 @@ def _artifact(root, run, receipt, approved, *, decision=True, field="tl_proposal
         record[field] = receipt
     if approval is not None:
         record["tl_approval"] = approval
+    if signoff is not None:
+        record["tl_signoff"] = signoff
     (gate / "no_gate.json").write_text(json.dumps(record))
     if decision is not None:
         named = approved if approved_id is None else approved_id
@@ -334,3 +336,62 @@ def test_the_receiptless_population_is_still_197():
                 continue  # recorded after the census, so not part of it
         count += 1
     assert count == 197
+
+
+def test_a_signoff_naming_its_own_run_is_green(tmp_path):
+    _artifact(tmp_path, "101010", "cpu-kv-budget", "cpu-kv-budget",
+              signoff="SIGNED:101010")
+    assert crs._artifact_tl_proposal_unbound(tmp_path) == []
+
+
+def test_a_signoff_naming_its_decisions_proposal_is_green(tmp_path):
+    _artifact(tmp_path, "101010", "cpu-kv-budget", "cpu-kv-budget",
+              signoff="SIGNED:cpu-kv-budget")
+    assert crs._artifact_tl_proposal_unbound(tmp_path) == []
+
+
+def test_a_signoff_copied_from_another_run_is_reported(tmp_path):
+    _artifact(tmp_path, "235959", "cpu-kv-budget", "cpu-kv-budget",
+              signoff="SIGNED:165452")
+    problems = crs._artifact_tl_proposal_unbound(tmp_path)
+    assert len(problems) == 1
+    assert "tl_signoff names '165452'" in problems[0]
+
+
+def test_a_signoff_is_read_on_a_record_with_no_approval_receipt(tmp_path):
+    # The receipt-less schema skips *approval* binding, but the signoff names a
+    # run id and needs no decision file to be judged.
+    _artifact(tmp_path, "235959", None, "a prose sentence describing the change",
+              field=None, decision=None, signoff="SIGNED:165452")
+    problems = crs._artifact_tl_proposal_unbound(tmp_path)
+    assert len(problems) == 1
+    assert "tl_signoff" in problems[0]
+
+
+def test_a_bare_signed_prefix_is_not_a_receipt(tmp_path):
+    _artifact(tmp_path, "101010", "cpu-kv-budget", "cpu-kv-budget",
+              signoff="SIGNED")
+    assert crs._artifact_tl_proposal_unbound(tmp_path) == []
+
+
+def test_a_non_signed_signoff_is_left_alone(tmp_path):
+    _artifact(tmp_path, "101010", "cpu-kv-budget", "cpu-kv-budget",
+              signoff="REJECTED:something-else")
+    assert crs._artifact_tl_proposal_unbound(tmp_path) == []
+
+
+def test_the_six_foreign_signoffs_are_grandfathered_by_value(tmp_path):
+    _artifact(tmp_path, "171700", "preempt-self-vs-tail", "stop-holdback-emit-vs-detect",
+              approval="APPROVED:preempt-self-vs-tail", signoff="SIGNED:165452")
+    assert crs._artifact_tl_proposal_unbound(tmp_path) == []
+    # The exemption is the value, not the run: a different foreign run id in
+    # the same record is still read.
+    _artifact(tmp_path, "171700", "preempt-self-vs-tail", "stop-holdback-emit-vs-detect",
+              approval="APPROVED:preempt-self-vs-tail", signoff="SIGNED:231003")
+    problems = crs._artifact_tl_proposal_unbound(tmp_path)
+    assert len(problems) == 1 and "tl_signoff" in problems[0]
+    # ... and the value is pinned to its run.
+    _artifact(tmp_path, "236001", "cpu-kv-budget", "cpu-kv-budget",
+              signoff="SIGNED:165452")
+    problems = crs._artifact_tl_proposal_unbound(tmp_path)
+    assert len(problems) == 2
