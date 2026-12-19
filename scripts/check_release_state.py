@@ -410,6 +410,13 @@ def _artifact_tl_proposal_unbound(root) -> list[str]:
     both are present (0 of 428 disagree), which is why binding the second one
     costs nothing and there is nothing to arbitrate when they do disagree.
 
+    The accepted sibling ``gates/<run>/gate.json`` carries the same receipt and
+    no arm read it at all: 15 accepted artifacts (the cycles that actually
+    merged) name a proposal there, 14 of them with no decision file beside them,
+    so their anchor is their own ``approved_proposal``.  On the no_gate side that
+    field is a lane label seven times and must never be an anchor; here it is the
+    proposal id, and the decision file still wins when there is one.
+
     An artifact with no decision file, or a decision file that names no
     approved proposal at all, is skipped: the archive has 340 of those and none
     states what would be violated.  A decision file whose ``approved`` is
@@ -418,8 +425,9 @@ def _artifact_tl_proposal_unbound(root) -> list[str]:
     """
     bad: list[str] = []
     gates = Path(root) / "benchmarks" / "results" / "gates"
-    for artifact in sorted(gates.glob("*/no_gate.json")):
+    for artifact in sorted(list(gates.glob("*/no_gate.json")) + list(gates.glob("*/gate.json"))):
         run = artifact.parent.name
+        kind = artifact.name
         try:
             record = load(artifact)
         except (OSError, ValueError):
@@ -430,21 +438,21 @@ def _artifact_tl_proposal_unbound(root) -> list[str]:
         recorded = record.get("tl_proposal_id")
         if recorded is not None:
             if not isinstance(recorded, str):
-                bad.append(f"{run}: no_gate.json tl_proposal_id is not a proposal "
+                bad.append(f"{run}: {kind} tl_proposal_id is not a proposal "
                            f"name ({type(recorded).__name__}: {recorded!r})")
             elif not recorded.strip():
-                bad.append(f"{run}: no_gate.json tl_proposal_id is blank")
+                bad.append(f"{run}: {kind} tl_proposal_id is blank")
             else:
                 receipts.append(("tl_proposal_id", recorded.strip()))
         approval = record.get("tl_approval")
         if approval is not None:
             if not isinstance(approval, str):
-                bad.append(f"{run}: no_gate.json tl_approval is not a receipt "
+                bad.append(f"{run}: {kind} tl_approval is not a receipt "
                            f"({type(approval).__name__}: {approval!r})")
             else:
                 named = _approval_id_of(approval)
                 if named == "":
-                    bad.append(f"{run}: no_gate.json tl_approval is APPROVED: with "
+                    bad.append(f"{run}: {kind} tl_approval is APPROVED: with "
                                f"no proposal name")
                 elif named is not None:
                     receipts.append(("tl_approval", named))
@@ -453,8 +461,17 @@ def _artifact_tl_proposal_unbound(root) -> list[str]:
         try:
             decision = load(artifact.parent / "proposals_decision.json")
         except (OSError, ValueError):
-            continue
+            decision = None
         state, approved = _decision_approval(decision)
+        if state == "absent" and kind == "gate.json":
+            prose = record.get("approved_proposal")
+            # Only an id-shaped token can be an anchor.  The no_gate side shows
+            # what happens without this guard: seven artifacts write a lane
+            # label in the prose field, and a prose anchor there manufactures
+            # violations out of a formatting convention.
+            if isinstance(prose, str) and prose.strip() and not any(
+                    c.isspace() for c in prose.strip()):
+                state, approved = "named", prose.strip()
         if state == "malformed":
             bad.append(f"{run}: proposals_decision.json approved names no proposal, "
                        f"so its receipt cannot be bound")
@@ -466,7 +483,7 @@ def _artifact_tl_proposal_unbound(root) -> list[str]:
             if grandfathered is not None and named == grandfathered:
                 continue
             if named != approved:
-                bad.append(f"{run}: no_gate.json {field} names {named!r} but its own "
+                bad.append(f"{run}: {kind} {field} names {named!r} but its own "
                            f"decision approved {approved!r}")
     return bad
 

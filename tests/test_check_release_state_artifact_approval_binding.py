@@ -230,3 +230,54 @@ def test_the_six_real_breaks_are_still_the_six_after_the_extension():
     """The approval half adds no red: 484 artifacts name an id there and the
     same six, already grandfathered, are the ones that name a foreign one."""
     assert crs._artifact_tl_proposal_unbound(ROOT) == []
+
+
+def _accepted(root, run, receipt, prose, *, decision=None):
+    """The accepted sibling: gate.json, and usually no decision file."""
+    gate = Path(root) / "benchmarks" / "results" / "gates" / run
+    gate.mkdir(parents=True, exist_ok=True)
+    (gate / "gate.json").write_text(json.dumps(
+        {"approved_proposal": prose, "tl_approval": "APPROVED:" + receipt}))
+    if decision is not None:
+        (gate / "proposals_decision.json").write_text(json.dumps(decision))
+    return gate
+
+
+def test_the_accepted_sibling_receipt_is_bound_too(tmp_path):
+    _accepted(tmp_path, "131313", "gem-131313", "gem-131313")
+    assert crs._artifact_tl_proposal_unbound(tmp_path) == []
+
+
+def test_a_foreign_receipt_on_the_accepted_sibling_is_reported(tmp_path):
+    """15 accepted artifacts carry a receipt and no arm read gate.json at all."""
+    _accepted(tmp_path, "131314", "a205315", "gem-131314")
+    problems = crs._artifact_tl_proposal_unbound(tmp_path)
+    assert len(problems) == 1
+    assert "gate.json" in problems[0] and "a205315" in problems[0]
+
+
+def test_the_accepted_sibling_prefers_its_decision_over_its_prose(tmp_path):
+    """A decision file is the record; the prose is a summary of it."""
+    _accepted(tmp_path, "131315", "gem-131315", "some-lane-label",
+              decision={"approved": {"id": "gem-131315"}})
+    assert crs._artifact_tl_proposal_unbound(tmp_path) == []
+
+
+def test_a_missing_decision_file_does_not_excuse_the_accepted_sibling(tmp_path):
+    """The 14 accepted artifacts with no decision file were unreadable before:
+    the loader's continue skipped them before any anchor was chosen."""
+    _accepted(tmp_path, "131316", "a205315", "gem-131316")
+    assert crs._artifact_tl_proposal_unbound(tmp_path) != []
+
+
+def test_the_prose_anchor_stays_out_of_the_no_gate_reader(tmp_path):
+    """lane8 in a no_gate prose field is still not an anchor."""
+    _artifact(tmp_path, "131317", "gem-131317", "lane8", approved_id="gem-131317")
+    assert crs._artifact_tl_proposal_unbound(tmp_path) == []
+
+
+def test_a_prose_anchor_must_be_id_shaped(tmp_path):
+    """A sentence in the prose field is not a proposal id; skipping beats
+    inventing a violation, which is exactly what the no_gate lane labels did."""
+    _accepted(tmp_path, "131318", "gem-131318", "approved the gem lane 131318")
+    assert crs._artifact_tl_proposal_unbound(tmp_path) == []
