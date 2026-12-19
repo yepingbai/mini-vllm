@@ -1036,6 +1036,47 @@ def _approved_scope_unbound(root) -> list[str]:
     return bad
 
 
+def _proposal_ids_unique_unbound(root) -> list[str]:
+    """Two proposals in one file cannot share an id.
+
+    Every later reader keys on ``id``: the decision names the ids it approved
+    and rejected, and the membership arm holds those names to the set the
+    proposal file lists.  A repeated id collapses the set -- one decision would
+    read as naming both entries, and a rejection would silently cover the other
+    proposal too -- so the file's own keys have to be distinct before any of
+    that reading means anything.
+
+    Measured: 297 proposal files state string ids and none repeats one, so the
+    archive agrees with the rule and it costs no budget.  Files whose entries
+    carry no id (the prose schema) are not judged: there is nothing to collide.
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    for path in sorted(gates.glob("*/proposals.json")):
+        run = path.parent.name
+        try:
+            payload = load(path)
+        except (OSError, ValueError):
+            continue
+        entries = payload if isinstance(payload, list) else (
+            payload.get("proposals") if isinstance(payload, dict) else None)
+        if not isinstance(entries, list):
+            continue
+        seen: dict[str, int] = {}
+        for entry in entries:
+            if not isinstance(entry, dict):
+                continue
+            ident = entry.get("id")
+            if not isinstance(ident, str):
+                continue
+            seen[ident] = seen.get(ident, 0) + 1
+        repeated = sorted(name for name, count in seen.items() if count > 1)
+        if repeated:
+            bad.append(f"{run}: proposals.json repeats the id(s) "
+                       f"{', '.join(repeated[:4])}; a decision names an id once")
+    return bad
+
+
 GATE_PERF_BAR = 1.03
 
 
@@ -1724,6 +1765,7 @@ def main() -> int:
     bad_single_approval = _proposals_single_approval_unbound(root)
     bad_both_verdicts = _gate_artifacts_both_unbound(root)
     bad_scope = _approved_scope_unbound(root)
+    bad_proposal_ids = _proposal_ids_unique_unbound(root)
 
     summary = (load(root / "benchmarks/results/dashboard/dashboard.json").get("summary") or {})
     printed = summary.get("accepted")
@@ -1778,6 +1820,8 @@ def main() -> int:
                             "not its own directory: " + "; ".join(bad_record_id)),
         (not bad_membership, "a decision names a proposal its own proposals file "
                              "never lists: " + "; ".join(bad_membership)),
+        (not bad_proposal_ids, "a proposal file repeats an id: "
+                               + "; ".join(bad_proposal_ids)),
         (not bad_scope, "a round changed less than the scope it was approved for: "
                         + "; ".join(bad_scope)),
         (not bad_both_verdicts, "a run directory holds both gate artifacts: "
