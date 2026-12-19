@@ -1105,6 +1105,56 @@ def _main_touched_unbound(root) -> list[str]:
     return bad
 
 
+def _accuracy_verdict_arithmetic_unbound(root) -> list[str]:
+    """A failed accuracy verdict may not report a full sweep.
+
+    ``_artifact_pass_accuracy_unbound`` reads one direction: a declared pass must
+    have ``exact == total``.  The other direction was never read.  A round whose
+    accuracy block says ``passed: false`` beside ``exact: 12, total: 12`` reports
+    a sweep and a failure at once, and both numbers are in the block, so the
+    contradiction is arithmetic rather than a matter of reading.
+
+    Measured: 56 artifacts and 130 ledger rows state a boolean verdict beside both
+    counts; every one of them agrees -- no failed block reports a full sweep.
+
+    Not judged: a block without a boolean verdict, and a block whose counts are
+    absent or not numbers (a boolean is not a count).  Missing is not a number.
+    """
+    bad: list[str] = []
+
+    def judge(block, label: str) -> None:
+        if not isinstance(block, dict):
+            return
+        passed = block.get("passed")
+        exact = block.get("exact")
+        total = block.get("total")
+        if not isinstance(passed, bool):
+            return
+        for value in (exact, total):
+            if isinstance(value, bool) or not isinstance(value, (int, float)):
+                return
+        if passed is False and float(exact) == float(total):
+            bad.append(f"{label}: accuracy says passed=false beside exact={exact:g} "
+                       f"of total={total:g}, which is a full sweep")
+
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    for artifact in sorted(list(gates.glob("*/no_gate.json")) + list(gates.glob("*/gate.json"))):
+        try:
+            record = load(artifact)
+        except (OSError, ValueError):
+            continue
+        if isinstance(record, dict):
+            judge(record.get("accuracy"), f"{artifact.parent.name}/{artifact.name}")
+    for path in sorted((Path(root) / "benchmarks" / "ledger").glob("*.json")):
+        try:
+            row = load(path)
+        except (OSError, ValueError):
+            continue
+        if isinstance(row, dict):
+            judge(row.get("accuracy"), f"{path.stem} ledger row")
+    return bad
+
+
 def _approval_agreement_unbound(root) -> list[str]:
     """A verdict and the decision it executes must record the same approval.
 
@@ -2215,6 +2265,7 @@ def main() -> int:
     bad_accuracy_cases = _accuracy_case_count_unbound(root)
     bad_artifact_kind = _artifact_kind_unbound(root)
     bad_approval_agreement = _approval_agreement_unbound(root)
+    bad_accuracy_verdict = _accuracy_verdict_arithmetic_unbound(root)
 
     summary = (load(root / "benchmarks/results/dashboard/dashboard.json").get("summary") or {})
     printed = summary.get("accepted")
@@ -2287,6 +2338,8 @@ def main() -> int:
                                  "name means: " + "; ".join(bad_artifact_kind)),
         (not bad_approval_agreement, "a verdict names a different approval than "
                                       "its own decision: " + "; ".join(bad_approval_agreement)),
+        (not bad_accuracy_verdict, "an accuracy block fails beside a full sweep: "
+                                    + "; ".join(bad_accuracy_verdict)),
         (not bad_proposal_ids, "a proposal file repeats an id: "
                                + "; ".join(bad_proposal_ids)),
         (not bad_scope, "a round changed less than the scope it was approved for: "
