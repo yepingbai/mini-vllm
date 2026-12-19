@@ -8,5 +8,13 @@
  "baseline": 36,
  "raw": "36 passed in 1.84s",
  "new_tests": [],
- "note": "Scoped to the six files that import or render through benchmarks/make_trend.py -- the surface the filed (not landed) patch would touch, all green at base_sha so the deferred spec is not blocked by a pre-existing red. No source changed this cycle, so no suite can regress; the full suite is ~780-800 s and does not fit the cycle."
+ "note": "Scoped to the six files that import or render through benchmarks/make_trend.py -- the surface the filed (not landed) patch would touch, all green at base_sha so the deferred spec is not blocked by a pre-existing red. No source changed this cycle, so no suite can regress; the full suite is ~780-800 s and does not fit the cycle.",
+ "published": {
+  "final_head": "01e9d924fa3049b15f011100a30ddde271b9da01",
+  "final_tree": "632a5e1b9387f875819be7372fa3380933d86812",
+  "refs_containing": [
+   "refs/heads/bench-dev-improved-101450-agent1"
+  ],
+  "contract": "run-tree-sha/1"
+ }
 }

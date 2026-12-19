@@ -7,7 +7,7 @@
 
 - 最近 accepted：`033005`，perf_index **1.100**
 - 累计 accepted 倍数（几何链乘，非端到端）：**2.837×**——11 版逐轮同轮 ABBA 比值连乘，非端到端 A/B；端点实测 2.01×（95% CI 1.90–2.11，gates/204001）
-- accepted / 总轮次：**11 / 1366**
+- accepted / 总轮次：**11 / 1367**
 - 最新 B1：**15.94 tok/s**；B8：**78.76 tok/s**；prefill512 TTFT：**902 ms**（最后一条 accepted：`033005` · 2026-12-03）
 
 ## perf_index 曲线
@@ -1463,6 +1463,7 @@ TL 批的是 `lane7-030321-row-dependent-decode-panel-count`：把 `mini_vllm/la
 | 1364 | `093152` | 2026-12-19T09:37:31 | rejected | 1.000 | — → — | — → — | — → — | None/None | tool supplement: pin_close_line counts bracket depth (skipping comments/quotes) and pin_members refuses a grouped member, so a hint can no longer cite an inner closer and corrupt an id |
 | 1365 | `094311` | 2026-12-19T09:48:01 | rejected | 1.000 | — → — | — → — | — → — | None/None | tool supplement: the PERF_TREND anchor now names the accepted row and date it came from; no number moved |
 | 1366 | `095547` | 2026-12-19T10:03:36 | rejected | 1.000 | — → — | — → — | — → — | None/None | tool supplement: the pin hint reads the cited assertion line instead of printing a frozen :265 |
+| 1367 | `101450` | 2026-12-19T10:20:31 | timeout | 1.000 | — → — | — → — | — → — | None/None | timebox: all eight read-only lanes filed; the best item (ledger_integrity.py:37 lets a non-UTF-8 row escape as a bare UnicodeDecodeError) arrived after the construction box closed, the make_trend.py:219 null created_at was refuted as an unproducible premise by the red lane, and no admissible perf build clears 1.03; no APPROVED issued, no variable moved, no gate burned |
 
 ## 读图规则
 
