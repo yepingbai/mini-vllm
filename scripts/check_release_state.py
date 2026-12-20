@@ -4317,6 +4317,56 @@ def _gate_round_index_arithmetic_unbound(root) -> list[str]:
     return bad
 
 
+def _gate_verdict_reason_unbound(root) -> list[str]:
+    """A gate's verdict must agree with the failure reasons recorded beside it.
+
+    ``comparison.json`` carries two statements about the same run: a boolean
+    ``passed`` and a ``failure_reasons`` list.  Read alone, either one is
+    plausible -- the historic defect that produced a NaN ``perf_index`` shipped a
+    file that said ``passed: true`` with an empty reason list, and a file that
+    says ``passed: false`` while listing nothing hands the next reader a red gate
+    with no cause.  The arms that read this file bind the numbers to each other
+    and the config to the engine; none of them compares the verdict to its own
+    explanation.
+
+    Measured: 74 archived gates state a boolean verdict -- 4 passed, 70 did not --
+    and the two fields never contradict: no passing gate lists a reason, and no
+    failing gate leaves the list empty.
+
+    Not judged: a file without a boolean ``passed``, and a file whose
+    ``failure_reasons`` is present but not a list (an absent list counts as
+    empty, so a failing gate that omits the key is still reported).
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    if not gates.is_dir():
+        return bad
+    for path in sorted(gates.glob("*/comparison.json")):
+        doc = load(path)
+        if not isinstance(doc, dict):
+            continue
+        passed = doc.get("passed")
+        if not isinstance(passed, bool):
+            continue
+        reasons = doc.get("failure_reasons")
+        if reasons is None:
+            reasons = []
+        if not isinstance(reasons, list):
+            continue
+        name = f"gates/{path.parent.name}/comparison.json"
+        if passed and reasons:
+            bad.append(
+                f"{name} states passed, but also records {len(reasons)} failure "
+                f"reason(s), starting with {reasons[0]!r}"
+            )
+        elif not passed and not reasons:
+            bad.append(
+                f"{name} records a failed verdict without naming a single "
+                f"failure reason"
+            )
+    return bad
+
+
 def _accuracy_gate_claim_unbound(root) -> list[str]:
     """A row that ticks the accuracy gate must carry a full accuracy block.
 
@@ -5746,6 +5796,7 @@ def main() -> int:
     bad_gate_config_bar = _gate_config_bar_unbound(root)
     bad_gate_round_records = _gate_round_records_unbound(root)
     bad_gate_round_index = _gate_round_index_arithmetic_unbound(root)
+    bad_gate_verdict_reason = _gate_verdict_reason_unbound(root)
     bad_proposal_outcome = _proposal_outcome_word_unbound(root)
 
     summary = (load(root / "benchmarks/results/dashboard/dashboard.json").get("summary") or {})
@@ -5929,6 +5980,9 @@ def main() -> int:
         (not bad_gate_round_index,
          "a gate round states an index its own ratios do not produce: "
          + "; ".join(bad_gate_round_index)),
+        (not bad_gate_verdict_reason,
+         "a gate directory's verdict disagrees with its own failure reasons: "
+         + "; ".join(bad_gate_verdict_reason)),
         (not bad_proposal_ids, "a proposal file repeats an id: "
                                + "; ".join(bad_proposal_ids)),
         (not bad_scope, "a round changed less than the scope it was approved for: "
