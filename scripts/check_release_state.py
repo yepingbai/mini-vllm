@@ -4497,6 +4497,62 @@ def _gate_warmup_fields_unbound(root) -> list[str]:
     return bad
 
 
+def _landed_files_are_declared_by_the_round_unbound(root) -> list[str]:
+    """A decision's landed files must be the ones the round declares it shipped.
+
+    ``proposals_decision.json`` records what the approval landed: ``approved.landed.files``.
+    The round's own artifact record -- ``no_gate.json`` or ``gate.json`` -- carries
+    ``changed_files``, the list the cycle contract reads to prove what the round changed.
+    No arm read ``landed.files`` at all, so a decision could land a file the round never
+    declares, and the record would contain a change no reader of the round can see.
+    Measured: 238 rounds state both sides and in all 238 every landed path is declared.
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    if not gates.is_dir():
+        return bad
+    for path in sorted(gates.glob("*/proposals_decision.json")):
+        run_id = path.parent.name
+        try:
+            decision = load(path)
+        except (OSError, ValueError):
+            continue
+        if not isinstance(decision, dict):
+            continue
+        approved = decision.get("approved")
+        if not isinstance(approved, dict):
+            continue
+        landed = approved.get("landed")
+        if not isinstance(landed, dict):
+            continue
+        files = landed.get("files")
+        if not isinstance(files, list):
+            continue
+        declared = None
+        for name in ("no_gate.json", "gate.json"):
+            other = path.parent / name
+            if not other.is_file():
+                continue
+            try:
+                doc = load(other)
+            except (OSError, ValueError):
+                continue
+            if isinstance(doc, dict) and isinstance(doc.get("changed_files"), list):
+                declared = doc["changed_files"]
+                break
+        if declared is None:
+            continue
+        for name in files:
+            if not isinstance(name, str) or not name:
+                continue
+            if name not in declared:
+                bad.append(
+                    f"gates/{run_id}/proposals_decision.json lands {name!r}, a path the "
+                    f"round's own changed_files does not declare"
+                )
+    return bad
+
+
 def _version_index_is_stamped_after_its_entries_unbound(root) -> list[str]:
     """The version index must be stamped no earlier than the entries it lists.
 
@@ -8355,6 +8411,7 @@ def main() -> int:
     bad_regenerated_boards_are_stamped_after_the_rows_they_summarize = _regenerated_boards_are_stamped_after_the_rows_they_summarize_unbound(root)
     bad_publish_stamps_declare_their_contract_and_refs = _publish_stamps_declare_their_contract_and_refs_unbound(root)
     bad_runbook_headings_are_distinct_and_in_order = _runbook_headings_are_distinct_and_in_order_unbound(root)
+    bad_landed_files_are_declared_by_the_round = _landed_files_are_declared_by_the_round_unbound(root)
     bad_version_index_is_stamped_after_its_entries = _version_index_is_stamped_after_its_entries_unbound(root)
     bad_version_index_chain_is_dated_in_rank_order = _version_index_chain_is_dated_in_rank_order_unbound(root)
     bad_version_index_label_is_its_rank = _version_index_label_is_its_rank_unbound(root)
@@ -8663,6 +8720,9 @@ def main() -> int:
         (not bad_runbook_headings_are_distinct_and_in_order,
          "the runbook numbers a section twice or out of order: "
          + "; ".join(bad_runbook_headings_are_distinct_and_in_order)),
+        (not bad_landed_files_are_declared_by_the_round,
+         "a decision lands a file the round's changed_files does not declare: "
+         + "; ".join(bad_landed_files_are_declared_by_the_round)),
         (not bad_version_index_is_stamped_after_its_entries,
          "the version index is stamped before the newest release it lists: "
          + "; ".join(bad_version_index_is_stamped_after_its_entries)),

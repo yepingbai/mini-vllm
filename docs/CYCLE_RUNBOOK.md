@@ -53656,3 +53656,9 @@ runbook 是只能追加的，那些句子改不了；判它们只会永久报同
 发布后同一切片（`/tmp/scope052103.txt`，172 个文件）**2515 passed / 0 failed**，用时 327.00 秒（日志落盘 05:40:40），与 `pytest.json` 记的 2515 一致；预发布那一片也全绿，且与预测的 2515 完全吻合。
 
 `prerelease` 推进到 `e9f617d8`（`324a0294..e9f617d8`，施工 `22652f01` + 决议补记 `78a77a9e` + 产物 `feafe7ea`）。本轮起把四件产物、ledger 行与 runbook 小节都在切片启动**之前**写完并发布，第 044443 轮那种「臂读到写了一半的轮次」的失败模式因此不再出现；代价是 T+6 晚了 163 秒（172 个文件的切片本身就要 ~327 秒，锁后准备步骤另需 ~108 秒）。`check_evidence.py` PASS，`check_release_state.py --ref HEAD` 报 `problems: []`。
+
+## 7.750 第 054802 轮：决议里落地的文件必须是本轮自己申报过的（新增只读臂，无性能主张）
+
+`scripts/check_release_state.py` 新增 `_landed_files_are_declared_by_the_round_unbound`——`proposals_decision.json` 记下了批准落地的是什么：`approved.landed.files`；而本轮自己的产物记录（`no_gate.json` 或 `gate.json`）里写着 `changed_files`，那是周期契约用来证明「这一轮改了什么」的清单。此前**没有任何臂读过 `landed.files`**，于是一份决议可以落地一个本轮从未申报的文件，记录里就多出一处读这轮记录的人看不见的改动。实测 **238 轮两侧都有记录，238 轮里每一个落地路径都在 `changed_files` 中**。
+
+新增 `tests/test_check_release_state_landed_files_are_declared_by_the_round.py`（18 个用例）。切片 173 个文件，基线 2515 → 2533（+18）。

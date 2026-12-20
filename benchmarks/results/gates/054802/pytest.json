@@ -1,0 +1,27 @@
+{
+  "run_id": "054802",
+  "scope_file": "/tmp/scope054802.txt",
+  "files": 173,
+  "command": "python -m pytest $(cat /tmp/scope054802.txt) -q",
+  "baseline": {
+    "passed": 2515
+  },
+  "predicted": {
+    "passed": 2533
+  },
+  "passed": 2533,
+  "failed": 0,
+  "errors": 0,
+  "skipped": 0,
+  "note": "pre-publish: 2533 passed / 0 failed in 329.34s (log 05:54:11); previous slice (172 files, 2515) plus the new module (+18), matching the prediction exactly. Artifacts, ledger row and runbook section were published before the slice started. Slice landed 9s past T+6 05:54:02: the 173-file slice alone needs ~329s.",
+  "published": {
+    "final_head": "e89739f3ddf5a4fd6b33aebfc067fc8d5806d747",
+    "final_tree": "ab4f42b22c29689b646f3c59007b2cd5cd6d3b53",
+    "refs_containing": [
+      "refs/heads/bench-dev-improved-054802-agent1",
+      "refs/heads/prerelease",
+      "refs/remotes/origin/prerelease"
+    ],
+    "contract": "run-tree-sha/1"
+  }
+}
