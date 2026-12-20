@@ -4,7 +4,7 @@
  "approved": {
   "id": "215202-reader-version-bundle-identity",
   "landed": {
-   "commit": "PENDING",
+   "commit": "9650702f6e9ffbeea267ebdc33652b20122a7aff",
    "files": [
     "scripts/check_release_state.py",
     "tests/test_check_release_state_version_bundle_names_itself.py"
