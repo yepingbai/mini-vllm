@@ -155,5 +155,13 @@
  "failed": 0,
  "errors": 0,
  "skipped": 0,
- "note": "pre-publish the receiptless census reds (198 against 197, no row yet) and A6 cannot resolve this record's own changed_files citation to benchmarks/ledger/190752.json until record_ledger writes it; the post-publish run is expected green at 1980 (1964 + the 16 tests in this round's module)"
+ "note": "pre-publish the receiptless census reds (198 against 197, no row yet) and A6 cannot resolve this record's own changed_files citation to benchmarks/ledger/190752.json until record_ledger writes it; the post-publish run is expected green at 1980 (1964 + the 16 tests in this round's module)",
+ "published": {
+  "final_head": "a7525aa69d3738b67e74cb330a3966637f07d09c",
+  "final_tree": "8fb07feed8765a219ec4cc63033c0e285230ab5d",
+  "refs_containing": [
+   "refs/heads/bench-dev-improved-190752-agent1"
+  ],
+  "contract": "run-tree-sha/1"
+ }
 }
