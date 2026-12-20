@@ -3539,6 +3539,50 @@ def _version_ledger_snapshot_unbound(root) -> list[str]:
     return bad
 
 
+def _proposals_header_unbound(root) -> list[str]:
+    """A gate proposal file's own header must agree with the archive's row.
+
+    ``benchmarks/results/gates/<run>/proposals.json`` opens with the round's
+    identity: which run it was written for, which commit it was written on, and
+    which agent wrote it.  The archive already holds the same three facts in
+    ``benchmarks/ledger/<run>.json``.  This arm reads the header back and
+    measures it against the row, so a file that restates the round under another
+    run, another base, or another agent contradicts the archive.
+
+    Nearly half the population wrote a bare list of proposals with no header at
+    all, and the older rows that do carry a header leave ``base_sha`` or
+    ``agent`` out.  Absence states no number: a field is compared only where
+    both sides state it, and a list-shaped file states nothing.
+    """
+    gates = root / "benchmarks/results/gates"
+    if not gates.is_dir():
+        return []
+    bad = []
+    for path in sorted(gates.glob("*/proposals.json")):
+        prop = load(path)
+        if not isinstance(prop, dict):
+            continue
+        run_id = path.parent.name
+        row = load(root / "benchmarks/ledger" / f"{run_id}.json")
+        if not isinstance(row, dict):
+            continue
+        stated = prop.get("run_id")
+        if isinstance(stated, str) and stated and stated != run_id:
+            bad.append(f"gates/{run_id}/proposals.json: states run {stated!r} in a "
+                       f"directory for {run_id}")
+        for field in ("base_sha", "agent"):
+            left = prop.get(field)
+            right = row.get(field)
+            if not isinstance(left, str) or not left:
+                continue
+            if not isinstance(right, str) or not right:
+                continue
+            if left != right:
+                bad.append(f"gates/{run_id}/proposals.json: states {field} {left!r} "
+                           f"where the row states {right!r}")
+    return bad
+
+
 def _accuracy_gate_claim_unbound(root) -> list[str]:
     """A row that ticks the accuracy gate must carry a full accuracy block.
 
@@ -4955,6 +4999,7 @@ def main() -> int:
     bad_page_census = _dashboard_page_census_unbound(root)
     bad_board_versions = _dashboard_version_list_unbound(root)
     bad_g4_invariant = _registry_g4_invariant_unbound(root)
+    bad_proposals_header = _proposals_header_unbound(root)
 
     summary = (load(root / "benchmarks/results/dashboard/dashboard.json").get("summary") or {})
     printed = summary.get("accepted")
@@ -5106,6 +5151,8 @@ def main() -> int:
                                  "manifests: " + "; ".join(bad_board_versions)),
         (not bad_g4_invariant, "the registry's G4 invariant does not hold on the archive "
                                "it claims: " + "; ".join(bad_g4_invariant)),
+        (not bad_proposals_header, "a gate proposal header is not the archive's "
+                                   "row: " + "; ".join(bad_proposals_header)),
         (not bad_proposal_ids, "a proposal file repeats an id: "
                                + "; ".join(bad_proposal_ids)),
         (not bad_scope, "a round changed less than the scope it was approved for: "
