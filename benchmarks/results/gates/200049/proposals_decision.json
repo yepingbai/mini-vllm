@@ -4,7 +4,7 @@
  "approved": {
   "id": "pytest-run-id-identity-200049",
   "landed": {
-   "commit": "81a484b802799f65577ace2bb3549fe5462925dd",
+   "commit": "f382a01ef1eddd84e86515de927ab3bc673d5b1a",
    "files": [
     "scripts/check_release_state.py",
     "tests/test_check_release_state_pytest_run_id_identity.py"
