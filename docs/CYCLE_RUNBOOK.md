@@ -53440,3 +53440,9 @@ runbook 是只能追加的，那些句子改不了；判它们只会永久报同
 发布后同一切片（`/tmp/scope231316.txt`，154 个文件）**2221 passed / 0 failed**，用时 309.02 秒（日志落盘 23:29:19），与 `pytest.json` 记的 2221 一致；预发布那一片也全绿。
 
 `prerelease` 推进到 `c1bd9aa2`（`fd51d9f0..c1bd9aa2`，施工 `85fb6268` + 产物 `451ab33a` + 派生）。`check_evidence.py` PASS，`check_release_state.py --ref HEAD` 报 `problems: []`。
+
+## 7.714 第 232932 轮：版本索引的 latest 必须是它列出的最新版本（新增只读臂，无性能主张）
+
+`scripts/check_release_state.py` 新增 `_version_index_latest_is_the_newest_unbound`——`index.json` 的 `versions` 列表必须按版本号升序，`latest` 必须等于列表最后一个。看板头条、趋势页「当前」那行和发布说明都把 `latest` 当作最新发布印出来，此前没人把它跟列表比过，于是索引可以在切了 v011 之后还广告 v010，或者把新版本排在旧版本下面——每一行都对，唯独「哪个是当前版本」是错的。实测 11 条升序，`latest` 正是最后一个。
+
+新增 `tests/test_check_release_state_version_index_latest_is_the_newest.py`（16 个用例）。预发布切片 155 个文件 **2237 passed / 0 failed**，用时 309.79 秒（`/tmp/pytest232932_pre.log`，落盘 23:35:18）；基线 2221 → 2237（+16）。

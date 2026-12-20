@@ -4497,6 +4497,57 @@ def _gate_warmup_fields_unbound(root) -> list[str]:
     return bad
 
 
+def _version_index_latest_is_the_newest_unbound(root) -> list[str]:
+    """The version index's ``latest`` must be the newest version it lists.
+
+    ``index.json`` states ``latest`` beside the ordered ``versions`` list, and the
+    dashboard's headline, the trend page's "current" row and the release notes all
+    print ``latest`` as the newest release.  Nothing compared it with the list, so
+    an index could keep advertising ``v010`` after ``v011`` was cut -- or order the
+    rows so the newest version sits below an older one -- and the page would be
+    right about every row and wrong about which one is current.  Measured: 11
+    versions are listed in ascending order and ``latest`` names the last of them.
+
+    Not judged: what the version numbers mean beyond their order -- the factor and
+    run-id arms read the numbers themselves -- and an index without a list, a
+    ``latest`` or fewer than two rows, where "newest" has nothing to compare with.
+    """
+    bad: list[str] = []
+    versions = Path(root) / "benchmarks" / "results" / "versions"
+    index = versions / "index.json"
+    if not index.is_file():
+        return bad
+    try:
+        doc = load(index)
+    except (OSError, ValueError):
+        return bad
+    if not isinstance(doc, dict):
+        return bad
+    entries = doc.get("versions")
+    if not isinstance(entries, list):
+        return bad
+    listed: list[str] = []
+    for entry in entries:
+        if not isinstance(entry, dict):
+            continue
+        version = entry.get("version")
+        if isinstance(version, str) and version.strip():
+            listed.append(version.strip())
+    if len(listed) < 2:
+        return bad
+    if listed != sorted(listed):
+        bad.append(
+            "versions/index.json lists its versions out of order: " + ", ".join(listed)
+        )
+    latest = doc.get("latest")
+    if isinstance(latest, str) and latest.strip() and latest.strip() != listed[-1]:
+        bad.append(
+            f"versions/index.json names latest {latest.strip()!r}, but the newest version "
+            f"it lists is {listed[-1]!r}"
+        )
+    return bad
+
+
 def _version_index_echoes_manifest_factor_unbound(root) -> list[str]:
     """The version index must quote the factor its bundle's manifest measured.
 
@@ -7352,6 +7403,7 @@ def main() -> int:
     bad_version_index_echoes_manifest_run = _version_index_echoes_manifest_run_unbound(root)
     bad_version_bundle_is_an_accepted_round = _version_bundle_is_an_accepted_round_unbound(root)
     bad_version_index_echoes_manifest_factor = _version_index_echoes_manifest_factor_unbound(root)
+    bad_version_index_latest_is_the_newest = _version_index_latest_is_the_newest_unbound(root)
     bad_published_stamp_ids_full = _published_stamp_ids_full_unbound(root)
     bad_proposals_ids_unique = _proposals_ids_unique_unbound(root)
     bad_gate_cycle_field_identity = _gate_cycle_field_identity_unbound(root)
@@ -7612,6 +7664,9 @@ def main() -> int:
         (not bad_version_index_echoes_manifest_factor,
          "the version index quotes a factor its bundle did not measure: "
          + "; ".join(bad_version_index_echoes_manifest_factor)),
+        (not bad_version_index_latest_is_the_newest,
+         "the version index's latest is not the newest version it lists: "
+         + "; ".join(bad_version_index_latest_is_the_newest)),
         (not bad_published_stamp_ids_full,
          "a publish stamp names an id that is not a full object name: "
          + "; ".join(bad_published_stamp_ids_full)),
