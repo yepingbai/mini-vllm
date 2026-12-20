@@ -4367,6 +4367,58 @@ def _gate_verdict_reason_unbound(root) -> list[str]:
     return bad
 
 
+def _pytest_command_scope_unbound(root) -> list[str]:
+    """A pytest artifact must be commanded against the scope file it names.
+
+    The artifact carries two statements about the same run: ``scope_file``, the
+    list of modules the round decided to run, and ``command``, the line that was
+    actually executed.  Every other arm reads the counts these two produced; none
+    of them notices when the command reads a different file, which is the shape
+    of a run that measured something other than the scope it published -- and of
+    a scope file silently reused from an earlier round.
+
+    The file name is part of the statement: the convention is
+    ``/tmp/scope<run>.txt``, so a command reading ``/tmp/scope103158.txt``
+    inside the ``105130`` artifact is not a run of ``105130``'s scope, whatever
+    its counts say.
+
+    Measured: 22 archived pytest artifacts record a command and a scope file, and
+    all 22 read exactly the file they name, whose stem carries their own run id.
+
+    Not judged: artifacts with no ``scope_file`` (older shapes), and the two
+    rounds that record ``not run: ...`` instead of a command -- nothing ran there,
+    and both inherit another round's scope path on purpose.
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    if not gates.is_dir():
+        return bad
+    for path in sorted(gates.glob("*/pytest.json")):
+        doc = load(path)
+        if not isinstance(doc, dict):
+            continue
+        scope = doc.get("scope_file")
+        command = doc.get("command")
+        if not isinstance(scope, str) or not isinstance(command, str):
+            continue
+        if "pytest" not in command:
+            continue
+        name = f"gates/{path.parent.name}/pytest.json"
+        if scope not in command:
+            bad.append(
+                f"{name} names {scope} as its scope, but its command reads "
+                f"something else: {command!r}"
+            )
+            continue
+        run_id = doc.get("run_id") or path.parent.name
+        if Path(scope).stem != f"scope{run_id}":
+            bad.append(
+                f"{name} is commanded against {scope}, whose name does not "
+                f"carry run id {run_id}"
+            )
+    return bad
+
+
 def _accuracy_gate_claim_unbound(root) -> list[str]:
     """A row that ticks the accuracy gate must carry a full accuracy block.
 
@@ -5797,6 +5849,7 @@ def main() -> int:
     bad_gate_round_records = _gate_round_records_unbound(root)
     bad_gate_round_index = _gate_round_index_arithmetic_unbound(root)
     bad_gate_verdict_reason = _gate_verdict_reason_unbound(root)
+    bad_pytest_command_scope = _pytest_command_scope_unbound(root)
     bad_proposal_outcome = _proposal_outcome_word_unbound(root)
 
     summary = (load(root / "benchmarks/results/dashboard/dashboard.json").get("summary") or {})
@@ -5983,6 +6036,9 @@ def main() -> int:
         (not bad_gate_verdict_reason,
          "a gate directory's verdict disagrees with its own failure reasons: "
          + "; ".join(bad_gate_verdict_reason)),
+        (not bad_pytest_command_scope,
+         "a pytest artifact is not commanded against the scope it names: "
+         + "; ".join(bad_pytest_command_scope)),
         (not bad_proposal_ids, "a proposal file repeats an id: "
                                + "; ".join(bad_proposal_ids)),
         (not bad_scope, "a round changed less than the scope it was approved for: "
