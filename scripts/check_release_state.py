@@ -4497,6 +4497,58 @@ def _gate_warmup_fields_unbound(root) -> list[str]:
     return bad
 
 
+def _dashboard_cycles_echo_the_ledger_unbound(root) -> list[str]:
+    """Every point on the dashboard's trend series must match the ledger row it names.
+
+    ``dashboard.json``'s ``cycles`` array is the series behind the trend page: one
+    point per ledger row, carrying that row's run id, its timestamp and its decision.
+    Nothing compared a point with the row it points at, so the published curve could
+    attribute a timestamp or a verdict to a round that its own record does not state --
+    and a reader tracing a jump back to the cycle would land on a row that disagrees.
+    Measured: 1509 points, every named row exists and states the same ``created_at``
+    and ``decision``.
+    """
+    bad: list[str] = []
+    dash = Path(root) / "benchmarks" / "results" / "dashboard" / "dashboard.json"
+    ledger = Path(root) / "benchmarks" / "ledger"
+    if not dash.is_file() or not ledger.is_dir():
+        return bad
+    try:
+        page = load(dash)
+    except (OSError, ValueError):
+        return bad
+    if not isinstance(page, dict):
+        return bad
+    series = page.get("cycles")
+    if not isinstance(series, list):
+        return bad
+    for point in series:
+        if not isinstance(point, dict):
+            continue
+        name = point.get("run_id")
+        if not isinstance(name, str):
+            continue
+        row_path = ledger / f"{name}.json"
+        if not row_path.is_file():
+            bad.append(f"dashboard.json plots cycle {name!r}, but the ledger holds no such row")
+            continue
+        try:
+            row = load(row_path)
+        except (OSError, ValueError):
+            continue
+        if not isinstance(row, dict):
+            continue
+        for key in ("created_at", "decision"):
+            stated = point.get(key)
+            held = row.get(key)
+            if isinstance(stated, str) and isinstance(held, str) and stated != held:
+                bad.append(
+                    f"dashboard.json states {key} {stated!r} for cycle {name}, but its ledger "
+                    f"row states {held!r}"
+                )
+    return bad
+
+
 def _ledger_index_covers_the_ledger_unbound(root) -> list[str]:
     """The dashboard's cycle index must list exactly the ledger rows on disk.
 
@@ -7665,6 +7717,7 @@ def main() -> int:
     bad_dashboard_summary_names_the_latest_release = _dashboard_summary_names_the_latest_release_unbound(root)
     bad_gate_registry_totals_its_entries = _gate_registry_totals_its_entries_unbound(root)
     bad_ledger_index_covers_the_ledger = _ledger_index_covers_the_ledger_unbound(root)
+    bad_dashboard_cycles_echo_the_ledger = _dashboard_cycles_echo_the_ledger_unbound(root)
     bad_published_stamp_ids_full = _published_stamp_ids_full_unbound(root)
     bad_proposals_ids_unique = _proposals_ids_unique_unbound(root)
     bad_gate_cycle_field_identity = _gate_cycle_field_identity_unbound(root)
@@ -7943,6 +7996,9 @@ def main() -> int:
         (not bad_ledger_index_covers_the_ledger,
          "the dashboard's cycle index and the ledger disagree about which cycles exist: "
          + "; ".join(bad_ledger_index_covers_the_ledger)),
+        (not bad_dashboard_cycles_echo_the_ledger,
+         "a point on the dashboard's trend series disagrees with the ledger row it names: "
+         + "; ".join(bad_dashboard_cycles_echo_the_ledger)),
         (not bad_published_stamp_ids_full,
          "a publish stamp names an id that is not a full object name: "
          + "; ".join(bad_published_stamp_ids_full)),

@@ -53512,3 +53512,9 @@ runbook 是只能追加的，那些句子改不了；判它们只会永久报同
 发布后同一切片（`/tmp/scope010501.txt`，160 个文件）**2317 passed / 0 failed**，用时 317.28 秒（日志落盘 01:21:28），与 `pytest.json` 记的 2317 一致；预发布那一片也全绿。
 
 `prerelease` 推进到 `dc139e77`（`e3ab2730..dc139e77`，施工 `adb33d61` + 产物 `0a05ebb6` + 派生 `892bfb61` 的重放）。`check_evidence.py` PASS，`check_release_state.py --ref HEAD` 报 `problems: []`。
+
+## 7.726 第 012409 轮：趋势曲线上的每个点必须与它指名的 ledger 行一致（新增只读臂，无性能主张）
+
+`scripts/check_release_state.py` 新增 `_dashboard_cycles_echo_the_ledger_unbound`——`dashboard.json` 的 `cycles` 数组就是趋势页背后的序列：每行 ledger 一个点，带着该行的 run id、时间戳与裁决。此前没有任何一处把一个点与它指向的那行对过，于是发布出去的曲线可以把时间戳或裁决安到一轮身上，而那一轮自己的记录并不这么说——读者顺着一个跳变回溯，会落到一行与之矛盾的记录上。实测 **1509 个点，每个指名的行都存在，且 `created_at` 与 `decision` 完全一致**。
+
+新增 `tests/test_check_release_state_dashboard_cycles_echo_the_ledger.py`（16 个用例）。预发布切片 161 个文件 **2333 passed / 0 failed**，用时 316.56 秒（`/tmp/pytest012409_pre.log`，落盘 01:30:08）；基线 2317 → 2333（+16）。切片落盘比 T+6（01:30:09）早 1 秒。
