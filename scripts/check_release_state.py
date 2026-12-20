@@ -4539,6 +4539,45 @@ def _trend_page_figures_resolve_unbound(root) -> list[str]:
     return bad
 
 
+def _runbook_sections_name_a_filed_cycle_unbound(root) -> list[str]:
+    """A runbook section that names its cycle must have that cycle's ledger row.
+
+    ``docs/CYCLE_RUNBOOK.md`` opens each section with ``## 7.NNN 第 <id> 轮：...``.
+    The arms that read this document read the heading numbers and their order;
+    none reads the cycle id in the prose, so a section could be written for a
+    round that never filed a row -- and a reader who follows the section back to
+    the ledger finds nothing to open.  Measured: 172 sections name an id, and
+    every one of them has ``benchmarks/ledger/<id>.json``.
+    """
+    bad: list[str] = []
+    doc = Path(root) / "docs" / "CYCLE_RUNBOOK.md"
+    ledger = Path(root) / "benchmarks" / "ledger"
+    if not doc.is_file() or not ledger.is_dir():
+        return bad
+    try:
+        lines = doc.read_text(encoding="utf-8", errors="replace").splitlines()
+    except OSError:
+        return bad
+    seen: list[str] = []
+    for line in lines:
+        if not line.startswith("## "):
+            continue
+        heading = line[3:].strip()
+        match = re.search(r"第\s*(\d{6})\s*轮", heading)
+        if not match:
+            continue
+        run_id = match.group(1)
+        if run_id in seen:
+            continue
+        seen.append(run_id)
+        if not (ledger / f"{run_id}.json").is_file():
+            bad.append(
+                f"docs/CYCLE_RUNBOOK.md files a section for cycle {run_id} but "
+                f"benchmarks/ledger/{run_id}.json is not in the archive"
+            )
+    return bad
+
+
 def _version_bundle_lists_only_files_it_holds_unbound(root) -> list[str]:
     """A bundle's manifest must list files the bundle actually holds.
 
@@ -8583,6 +8622,7 @@ def main() -> int:
     bad_publish_stamps_declare_their_contract_and_refs = _publish_stamps_declare_their_contract_and_refs_unbound(root)
     bad_runbook_headings_are_distinct_and_in_order = _runbook_headings_are_distinct_and_in_order_unbound(root)
     bad_trend_page_figures_resolve = _trend_page_figures_resolve_unbound(root)
+    bad_runbook_sections_name_a_filed_cycle = _runbook_sections_name_a_filed_cycle_unbound(root)
     bad_version_bundle_lists_only_files_it_holds = _version_bundle_lists_only_files_it_holds_unbound(root)
     bad_version_baseline_ref_is_the_prerelease = _version_baseline_ref_is_the_prerelease_unbound(root)
     bad_version_snapshot_follows_the_release_it_records = _version_snapshot_follows_the_release_it_records_unbound(root)
@@ -8898,6 +8938,9 @@ def main() -> int:
         (not bad_trend_page_figures_resolve,
          "the trend page links a figure that is not on disk: "
          + "; ".join(bad_trend_page_figures_resolve)),
+        (not bad_runbook_sections_name_a_filed_cycle,
+         "a runbook section names a cycle with no ledger row: "
+         + "; ".join(bad_runbook_sections_name_a_filed_cycle)),
         (not bad_version_bundle_lists_only_files_it_holds,
          "a version bundle lists a file it does not hold: "
          + "; ".join(bad_version_bundle_lists_only_files_it_holds)),

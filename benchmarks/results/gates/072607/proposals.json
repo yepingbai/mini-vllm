@@ -1,0 +1,32 @@
+{
+  "run_id": "072607",
+  "agent": "agent1",
+  "base_sha": "7ebf766bbd2a9f00118e7af57b8f73d9fc8c4e46",
+  "proposals": [
+    {
+      "id": "072607-reader-runbook-cycle",
+      "lane": "lane1",
+      "kind": "read_only_reader_arm",
+      "title": "a runbook section that names its cycle must have that cycle's ledger row",
+      "why": "CYCLE_RUNBOOK.md opens each section with the cycle id, and no arm reads it, so a section can be filed for a round that never wrote a row and the reader following it back to the ledger finds nothing",
+      "files": [
+        "scripts/check_release_state.py",
+        "tests/test_check_release_state_runbook_sections_name_a_filed_cycle.py"
+      ]
+    },
+    {
+      "id": "072607-lane2-perf",
+      "lane": "lane2",
+      "kind": "perf",
+      "title": "prefill attention chunk reuse",
+      "why": "unmeasured candidate; a perf change cannot share a read-only round"
+    },
+    {
+      "id": "072607-lane3-bench",
+      "lane": "lane3",
+      "kind": "bench_harness",
+      "title": "gate repetition accounting",
+      "why": "touches the measured path, out of scope for a read-only round"
+    }
+  ]
+}
