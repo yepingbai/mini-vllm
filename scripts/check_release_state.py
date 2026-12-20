@@ -4539,6 +4539,56 @@ def _trend_page_figures_resolve_unbound(root) -> list[str]:
     return bad
 
 
+def _round_restates_the_suite_its_artifact_records_unbound(root) -> list[str]:
+    """A round must restate the suite counts its own artifact records.
+
+    Every ledger row carries ``test_suite`` with ``artifact``: the pytest report
+    the round filed.  The arms that read a row read its arithmetic (the counts it
+    adds up) and that the artifact exists; none compares the row's numbers with
+    the numbers inside the artifact, so a row could state 2582 passed while the
+    report beside it says 2493 -- and the suite totals the next reader sums would
+    be built on a figure no run produced.  Measured: 147 rows name a readable
+    report, all four counts agree in every one.
+    """
+    bad: list[str] = []
+    ledger = Path(root) / "benchmarks" / "ledger"
+    if not ledger.is_dir():
+        return bad
+    for path in sorted(ledger.glob("*.json")):
+        try:
+            row = load(path)
+        except (OSError, ValueError):
+            continue
+        if not isinstance(row, dict):
+            continue
+        suite = row.get("test_suite")
+        if not isinstance(suite, dict):
+            continue
+        artifact = suite.get("artifact")
+        if not isinstance(artifact, str) or not artifact:
+            continue
+        report_path = Path(root) / artifact
+        if not report_path.is_file():
+            continue
+        try:
+            report = load(report_path)
+        except (OSError, ValueError):
+            continue
+        if not isinstance(report, dict) or not isinstance(report.get("passed"), int):
+            continue
+        for field in ("passed", "failed", "errors", "skipped"):
+            stated = suite.get(field)
+            recorded = report.get(field)
+            if not isinstance(stated, int) or not isinstance(recorded, int):
+                continue
+            if stated != recorded:
+                bad.append(
+                    f"benchmarks/ledger/{path.stem}.json states {field}={stated} but "
+                    f"{artifact} records {field}={recorded}"
+                )
+    return bad
+
+
 def _runbook_sections_name_a_filed_cycle_unbound(root) -> list[str]:
     """A runbook section that names its cycle must have that cycle's ledger row.
 
@@ -8623,6 +8673,7 @@ def main() -> int:
     bad_runbook_headings_are_distinct_and_in_order = _runbook_headings_are_distinct_and_in_order_unbound(root)
     bad_trend_page_figures_resolve = _trend_page_figures_resolve_unbound(root)
     bad_runbook_sections_name_a_filed_cycle = _runbook_sections_name_a_filed_cycle_unbound(root)
+    bad_round_restates_the_suite_its_artifact_records = _round_restates_the_suite_its_artifact_records_unbound(root)
     bad_version_bundle_lists_only_files_it_holds = _version_bundle_lists_only_files_it_holds_unbound(root)
     bad_version_baseline_ref_is_the_prerelease = _version_baseline_ref_is_the_prerelease_unbound(root)
     bad_version_snapshot_follows_the_release_it_records = _version_snapshot_follows_the_release_it_records_unbound(root)
@@ -8941,6 +8992,9 @@ def main() -> int:
         (not bad_runbook_sections_name_a_filed_cycle,
          "a runbook section names a cycle with no ledger row: "
          + "; ".join(bad_runbook_sections_name_a_filed_cycle)),
+        (not bad_round_restates_the_suite_its_artifact_records,
+         "a round states suite counts its own report does not record: "
+         + "; ".join(bad_round_restates_the_suite_its_artifact_records)),
         (not bad_version_bundle_lists_only_files_it_holds,
          "a version bundle lists a file it does not hold: "
          + "; ".join(bad_version_bundle_lists_only_files_it_holds)),
