@@ -13,5 +13,13 @@
   "failed": 0,
   "errors": 0,
   "skipped": 0,
-  "note": "pre-publish: 2479 passed / 0 failed in 324.95s; previous slice (169 files, 2461) plus the new module (+18). No red pre-publish. Slice landed 04:31:00, 52s past T+6 04:30:08; the 170-file slice needs ~325s, so a round that spends ~55s authoring the arm before launching cannot fit the 360s box."
+  "note": "pre-publish: 2479 passed / 0 failed in 324.95s; previous slice (169 files, 2461) plus the new module (+18). No red pre-publish. Slice landed 04:31:00, 52s past T+6 04:30:08; the 170-file slice needs ~325s, so a round that spends ~55s authoring the arm before launching cannot fit the 360s box.",
+  "published": {
+    "final_head": "6453ea7c24c78659d11d2e57f1ac521c20bc59f2",
+    "final_tree": "9ae555779b5b5fd69c2005331d872086b3d7e946",
+    "refs_containing": [
+      "refs/heads/bench-dev-improved-042408-agent1"
+    ],
+    "contract": "run-tree-sha/1"
+  }
 }
