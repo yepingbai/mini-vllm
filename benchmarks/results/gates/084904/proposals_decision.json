@@ -1,0 +1,32 @@
+{
+ "run_id": "084904",
+ "tl": "lead",
+ "approved": {
+  "id": "proposals-header-084904",
+  "landed": {
+   "commit": "a1bca642",
+   "files": [
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_proposals_header.py"
+   ]
+  }
+ },
+ "rejected": [
+  {
+   "id": "proposals-header-empty-as-contradiction",
+   "why": "223 of 529 files are a bare proposal list with no header at all, and 61 of the 101 rows that state a base leave the file silent; treating absence as a wrong value would condemn the archive's own convention rather than measure it"
+  },
+  {
+   "id": "proposals-header-site-values",
+   "why": "the remaining keys are the proposals themselves; their ids, claims and outcomes are already bound by the duplicate-id and single-approval arms, and the header keys measured here are the only identity fields the file restates"
+  },
+  {
+   "id": "proposals-header-count-vs-decision",
+   "why": "the decision file is written after review and the proposal file before it, and the two disagree by design on rounds where the TL records a rejection the proposer never listed; this would bind a review act to a draft"
+  },
+  {
+   "id": "perf-gate",
+   "why": "documented exhausted: best unmerged 1.02917 against a 1.03 bar and a 1.0423 four-round MDE; b8-only lever needs r_b8 >= 1.0927"
+  }
+ ]
+}

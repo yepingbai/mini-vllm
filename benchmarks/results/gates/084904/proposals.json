@@ -1,0 +1,66 @@
+{
+ "run_id": "084904",
+ "agent": "agent1",
+ "base_sha": "f80256f578d8c17d63fb9ce80fb4b166554d4925",
+ "proposals": [
+  {
+   "id": "proposals-header-084904",
+   "lane": "read-only-checker",
+   "claim": "a gate proposal file's own header agrees with the archive's row: the run it names is its own directory, its base_sha is the row's base_sha, and its agent is the row's agent, each field compared only where both sides state it",
+   "measured": {
+    "rounds_with_proposals": 529,
+    "mapping_headers": 306,
+    "list_headers": 223,
+    "run_id_stated": 143,
+    "run_id_mismatches": 0,
+    "base_stated_beside_a_row_that_states_one": 40,
+    "base_mismatches": 0,
+    "agent_stated_beside_a_row_that_states_one": 95,
+    "agent_mismatches": 0,
+    "rows_stating_an_empty_agent": 4,
+    "contradictions": 0
+   },
+   "outcome": "approved",
+   "files": [
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_proposals_header.py"
+   ],
+   "note": "no timed file is read or written; the arm reads benchmarks/results/gates/*/proposals.json and benchmarks/ledger/*.json only"
+  },
+  {
+   "id": "proposals-header-empty-as-contradiction",
+   "lane": "read-only-checker",
+   "claim": "a header field that is absent or empty is itself a contradiction",
+   "outcome": "rejected",
+   "measured": {
+    "note": "223 of 529 files are a bare proposal list with no header at all, and 61 of the 101 rows that state a base leave the file silent; treating absence as a wrong value would condemn the archive's own convention rather than measure it"
+   }
+  },
+  {
+   "id": "proposals-header-site-values",
+   "lane": "read-only-checker",
+   "claim": "the header's other keys agree with the round",
+   "outcome": "rejected",
+   "measured": {
+    "note": "the remaining keys are the proposals themselves; their ids, claims and outcomes are already bound by the duplicate-id and single-approval arms, and the header keys measured here are the only identity fields the file restates"
+   }
+  },
+  {
+   "id": "proposals-header-count-vs-decision",
+   "lane": "read-only-checker",
+   "claim": "the number of listed proposals equals the decision file's rejected-plus-approved count",
+   "outcome": "rejected",
+   "measured": {
+    "note": "the decision file is written after review and the proposal file before it, and the two disagree by design on rounds where the TL records a rejection the proposer never listed; this would bind a review act to a draft"
+   }
+  },
+  {
+   "id": "perf-gate",
+   "claim": "raise B8 decode throughput",
+   "outcome": "rejected",
+   "measured": {
+    "note": "documented exhausted: best unmerged 1.02917 against a 1.03 bar and a 1.0423 four-round MDE; b8-only lever needs r_b8 >= 1.0927"
+   }
+  }
+ ]
+}
