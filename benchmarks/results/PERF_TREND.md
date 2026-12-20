@@ -7,7 +7,7 @@
 
 - 最近 accepted：`033005`，perf_index **1.100**
 - 累计 accepted 倍数（几何链乘，非端到端）：**2.837×**——11 版逐轮同轮 ABBA 比值连乘，非端到端 A/B；端点实测 2.01×（95% CI 1.90–2.11，gates/204001）
-- accepted / 总轮次：**11 / 1498**
+- accepted / 总轮次：**11 / 1499**
 - 最新 B1：**15.94 tok/s**；B8：**78.76 tok/s**；prefill512 TTFT：**902 ms**（最后一条 accepted：`033005` · 2026-12-03）
 
 ## perf_index 曲线
@@ -1595,6 +1595,7 @@ TL 批的是 `lane7-030321-row-dependent-decode-panel-count`：把 `mini_vllm/la
 | 1496 | `211907` | 2026-12-20T21:25:55 | rejected | — | — → — | — → — | — → — | None/None | no perf claim: one read-only reader arm (a no_gate.json must not sit beside an accepted ledger row), timed path untouched |
 | 1497 | `213605` | 2026-12-20T21:41:49 | rejected | — | — → — | — → — | — → — | None/None | no perf claim: one read-only reader arm (a round directory holds one verdict), timed path untouched |
 | 1498 | `215202` | 2026-12-20T21:57:51 | rejected | — | — → — | — → — | — → — | None/None | no perf claim: one read-only reader arm (a version bundle's manifest names its own version), timed path untouched |
+| 1499 | `220806` | 2026-12-20T22:13:54 | rejected | — | — → — | — → — | — → — | None/None | no perf claim: one read-only reader arm (every round directory holds a record), timed path untouched |
 
 ## 读图规则
 
