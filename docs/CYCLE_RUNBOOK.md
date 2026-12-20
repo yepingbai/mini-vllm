@@ -53584,3 +53584,9 @@ runbook 是只能追加的，那些句子改不了；判它们只会永久报同
 发布后同一切片（`/tmp/scope030308.txt`，166 个文件）**2413 passed / 0 failed**，用时 321.54 秒（日志落盘 03:20:10），与 `pytest.json` 记的 2413 一致；预发布那一片也全绿。
 
 `prerelease` 推进到 `cd0c1dda`（`ae17b639..cd0c1dda`，施工 `f2483185` + 决议补记 `2c84fc96` + 产物 `84f2b20b` + 派生 `33b0dbff`）。`check_evidence.py` PASS，`check_release_state.py --ref HEAD` 报 `problems: []`。
+
+## 7.738 第 032253 轮：发布时重建的看板，时间戳必须晚于它汇总的那行记录（新增只读臂，无性能主张）
+
+`scripts/check_release_state.py` 新增 `_regenerated_boards_are_stamped_after_the_rows_they_summarize_unbound`——`dashboard.json`、`ledger-index.json` 和 `gate_registry.json` 各自带着 `generated_at`：发布那一步把它们从 ledger 重建出来的时刻。这个印章是读者判断「这块看板是否知道最新一轮」的唯一线索，而此前没有一处拿它跟它汇总的那批行比过：看板可以被盖上一个早于它所画那轮的印章，于是板上的数字描述的是一个还没收到旁边这行的档案。实测 **三块重建产物都晚于最新一行**（行 `03:09:29`，板 `03:09:36`）。
+
+新增 `tests/test_check_release_state_regenerated_boards_are_stamped_after_their_rows.py`（16 个用例）。预发布切片 167 个文件 **2429 passed / 0 failed**，用时 325.85 秒（`/tmp/pytest032253_pre.log`，落盘 03:29:08）；基线 2413 → 2429（+16）。切片落盘比 T+6（03:28:53）晚 15 秒；照实记录，不藏。

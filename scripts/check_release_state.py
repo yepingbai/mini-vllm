@@ -4497,6 +4497,81 @@ def _gate_warmup_fields_unbound(root) -> list[str]:
     return bad
 
 
+def _regenerated_boards_are_stamped_after_the_rows_they_summarize_unbound(root) -> list[str]:
+    """A board rebuilt at publish must be stamped after the row it summarizes.
+
+    Every published dashboard carries ``generated_at``: the moment the publish step
+    rebuilt it from the ledger.  That stamp is the only way a reader can tell whether a
+    board knows about the newest cycle, and nothing compared it with the rows it
+    summarizes -- a board could be stamped before the cycle it plots existed, so its
+    numbers would describe an archive that had not yet received the row beside it.
+    Measured: the three regenerated boards are all stamped after the newest row.
+    """
+    bad: list[str] = []
+
+    def instant(text):
+        if not isinstance(text, str) or not text.strip():
+            return None
+        value = text.strip()
+        if len(value) > 5 and value[-5] in "+-" and value[-4:].isdigit():
+            value = f"{value[:-2]}:{value[-2:]}"
+        try:
+            return datetime.fromisoformat(value)
+        except (TypeError, ValueError):
+            return None
+
+    def placed(text):
+        value = instant(text)
+        if value is None or value.tzinfo is None:
+            return None  # no offset => cannot be ordered against an offset-bearing stamp
+        return value
+
+    ledger = Path(root) / "benchmarks" / "ledger"
+    if not ledger.is_dir():
+        return bad
+    newest = None
+    for row_path in sorted(ledger.glob("*.json")):
+        try:
+            row = load(row_path)
+        except (OSError, ValueError):
+            continue
+        stamp = row.get("created_at") if isinstance(row, dict) else None
+        if not isinstance(stamp, str):
+            continue
+        parsed = placed(stamp)
+        if parsed is None:
+            continue
+        if newest is None or parsed > newest[0]:
+            newest = (parsed, stamp)
+    if newest is None:
+        return bad
+    boards = (
+        "benchmarks/results/dashboard/dashboard.json",
+        "benchmarks/results/dashboard/ledger-index.json",
+        "benchmarks/results/gate_registry.json",
+    )
+    for name in boards:
+        path = Path(root) / name
+        if not path.is_file():
+            continue
+        try:
+            doc = load(path)
+        except (OSError, ValueError):
+            continue
+        stamp = doc.get("generated_at") if isinstance(doc, dict) else None
+        if not isinstance(stamp, str):
+            continue
+        parsed = placed(stamp)
+        if parsed is None:
+            continue
+        if parsed < newest[0]:
+            bad.append(
+                f"{name} is stamped {stamp!r}, before the newest ledger row it "
+                f"summarizes ({newest[1]!r})"
+            )
+    return bad
+
+
 def _dashboard_point_sequence_is_numbered_and_unique_unbound(root) -> list[str]:
     """The trend board's points must be one numbered pass over distinct cycles.
 
@@ -8019,6 +8094,7 @@ def main() -> int:
     bad_version_candidate_sha_is_the_measured_commit = _version_candidate_sha_is_the_measured_commit_unbound(root)
     bad_dashboard_cumulative_is_the_product_of_its_chain = _dashboard_cumulative_is_the_product_of_its_chain_unbound(root)
     bad_dashboard_point_sequence_is_numbered_and_unique = _dashboard_point_sequence_is_numbered_and_unique_unbound(root)
+    bad_regenerated_boards_are_stamped_after_the_rows_they_summarize = _regenerated_boards_are_stamped_after_the_rows_they_summarize_unbound(root)
     bad_published_stamp_ids_full = _published_stamp_ids_full_unbound(root)
     bad_proposals_ids_unique = _proposals_ids_unique_unbound(root)
     bad_gate_cycle_field_identity = _gate_cycle_field_identity_unbound(root)
@@ -8315,6 +8391,9 @@ def main() -> int:
         (not bad_dashboard_point_sequence_is_numbered_and_unique,
          "the trend board's points are not one numbered pass over distinct cycles: "
          + "; ".join(bad_dashboard_point_sequence_is_numbered_and_unique)),
+        (not bad_regenerated_boards_are_stamped_after_the_rows_they_summarize,
+         "a regenerated board is stamped before the ledger row it summarizes: "
+         + "; ".join(bad_regenerated_boards_are_stamped_after_the_rows_they_summarize)),
         (not bad_published_stamp_ids_full,
          "a publish stamp names an id that is not a full object name: "
          + "; ".join(bad_published_stamp_ids_full)),
