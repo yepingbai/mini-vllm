@@ -3583,6 +3583,63 @@ def _proposals_header_unbound(root) -> list[str]:
     return bad
 
 
+def _gate_dir_run_identity_unbound(root) -> list[str]:
+    """Every artifact in a gate directory must name that directory's run.
+
+    A round's directory is the only place its artifacts live together:
+    ``proposals.json``, ``proposals_decision.json``, ``no_gate.json``,
+    ``pytest.json`` and ``gate.json``.  Each of them may carry a ``run_id``, and
+    the archive's own identity for the round is the directory name.  This arm
+    reads that field back out of all five names, so an artifact copied in from
+    another round -- or the same round rewritten under a different id -- cannot
+    sit beside the rest while the directory still reads as one run.
+
+    Run ids were written both as strings and as integers, and one early round
+    zero-pads its directory, so a value is compared by its decimal spelling
+    rather than by its type.  A file that states no ``run_id`` states nothing.
+    """
+    gates = root / "benchmarks/results/gates"
+    if not gates.is_dir():
+        return []
+    names = ("proposals.json", "proposals_decision.json", "no_gate.json",
+             "pytest.json", "gate.json")
+
+    def spelling(value):
+        if isinstance(value, bool):
+            return None
+        if isinstance(value, int):
+            return str(value)
+        if isinstance(value, str):
+            text = value.strip()
+            if text.isdigit():
+                return str(int(text))
+            return text or None
+        return None
+
+    bad = []
+    for gate in sorted(p for p in gates.iterdir() if p.is_dir()):
+        run = spelling(gate.name)
+        stated = {}
+        for name in names:
+            path = gate / name
+            if not path.is_file():
+                continue
+            body = load(path)
+            if not isinstance(body, dict) or "run_id" not in body:
+                continue
+            value = spelling(body.get("run_id"))
+            if value is None:
+                continue
+            stated[name] = value
+            if value != run:
+                bad.append(f"gates/{gate.name}/{name}: states run "
+                           f"{body.get('run_id')!r} in a directory for {gate.name}")
+        if len(set(stated.values())) > 1:
+            bad.append(f"gates/{gate.name}: its own artifacts name {len(set(stated.values()))} "
+                       f"different runs ({', '.join(f'{n}={v}' for n, v in sorted(stated.items()))})")
+    return bad
+
+
 def _accuracy_gate_claim_unbound(root) -> list[str]:
     """A row that ticks the accuracy gate must carry a full accuracy block.
 
@@ -5000,6 +5057,7 @@ def main() -> int:
     bad_board_versions = _dashboard_version_list_unbound(root)
     bad_g4_invariant = _registry_g4_invariant_unbound(root)
     bad_proposals_header = _proposals_header_unbound(root)
+    bad_gate_dir_identity = _gate_dir_run_identity_unbound(root)
 
     summary = (load(root / "benchmarks/results/dashboard/dashboard.json").get("summary") or {})
     printed = summary.get("accepted")
@@ -5153,6 +5211,8 @@ def main() -> int:
                                "it claims: " + "; ".join(bad_g4_invariant)),
         (not bad_proposals_header, "a gate proposal header is not the archive's "
                                    "row: " + "; ".join(bad_proposals_header)),
+        (not bad_gate_dir_identity, "a gate round's artifacts do not name its own "
+                                    "run: " + "; ".join(bad_gate_dir_identity)),
         (not bad_proposal_ids, "a proposal file repeats an id: "
                                + "; ".join(bad_proposal_ids)),
         (not bad_scope, "a round changed less than the scope it was approved for: "
