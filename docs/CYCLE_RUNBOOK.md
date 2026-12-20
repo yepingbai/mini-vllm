@@ -53380,3 +53380,9 @@ runbook 是只能追加的，那些句子改不了；判它们只会永久报同
 发布后同一切片（`/tmp/scope215202.txt`，149 个文件）**2141 passed / 0 failed**，用时 303.46 秒（日志落盘 22:07:48），与 `pytest.json` 记的 2141 一致；预发布那一片也全绿。
 
 `prerelease` 推进到 `9b33c02d`（`0ce40ce3..9b33c02d`，施工 `9650702f` + 产物 `1a8aed5b` + 派生）。`check_evidence.py` PASS，`check_release_state.py --ref HEAD` 报 `problems: []`。
+
+## 7.704 第 220806 轮：档案点名的轮次目录里必须有记录（新增只读臂，无性能主张）
+
+`scripts/check_release_state.py` 新增 `_no_empty_round_directory_unbound`——`benchmarks/results/gates/` 下每个目录都被当作一个轮次来读（台账 `gate_artifact`、看板链接、runbook 都指向 `gates/<run>/`），空目录照样会被目录枚举列成一个轮次，却对「那一轮发生了什么」一个字都没有。实测 **1462/1462** 目录都至少有一个文件。
+
+新增 `tests/test_check_release_state_no_empty_round_directory.py`（16 个用例）。预发布切片 150 个文件 **2157 passed / 0 failed**，用时 305.14 秒（`/tmp/pytest220806_pre.log`，落盘 22:13:47）；基线 2141 → 2157（+16）。

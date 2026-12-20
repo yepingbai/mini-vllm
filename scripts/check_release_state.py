@@ -4497,6 +4497,39 @@ def _gate_warmup_fields_unbound(root) -> list[str]:
     return bad
 
 
+def _no_empty_round_directory_unbound(root) -> list[str]:
+    """A directory the archive names as a round must hold something.
+
+    ``benchmarks/results/gates/`` is addressed by directory name: the ledger's
+    ``gate_artifact``, the dashboard links and the runbook all point at
+    ``gates/<run>/``.  A directory that holds no file still enumerates as a round
+    -- the dashboards walk the directory listing -- but says nothing about what
+    happened in it, so a cycle can appear in the archive with no record at all and
+    no arm that reads records ever sees it.  Measured: 1462 round directories
+    exist and every one holds at least one file.
+
+    Not judged: what the files are -- the verdict, kind and stamp arms read their
+    contents, and this arm asks only whether the round left anything behind.
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    if not gates.is_dir():
+        return bad
+    for path in sorted(gates.iterdir()):
+        if not path.is_dir():
+            continue
+        try:
+            names = list(path.iterdir())
+        except OSError:
+            continue
+        if not names:
+            bad.append(
+                f"gates/{path.name}: the archive names this round but the directory "
+                f"holds no record at all"
+            )
+    return bad
+
+
 def _version_bundle_names_itself_unbound(root) -> list[str]:
     """A version bundle's manifest must name the version it is filed under.
 
@@ -7072,6 +7105,7 @@ def main() -> int:
     bad_no_gate_verdict_excludes_acceptance = _no_gate_verdict_excludes_acceptance_unbound(root)
     bad_one_verdict_per_run = _one_verdict_per_run_unbound(root)
     bad_version_bundle_names_itself = _version_bundle_names_itself_unbound(root)
+    bad_no_empty_round_directory = _no_empty_round_directory_unbound(root)
     bad_published_stamp_ids_full = _published_stamp_ids_full_unbound(root)
     bad_proposals_ids_unique = _proposals_ids_unique_unbound(root)
     bad_gate_cycle_field_identity = _gate_cycle_field_identity_unbound(root)
@@ -7317,6 +7351,9 @@ def main() -> int:
         (not bad_version_bundle_names_itself,
          "a version snapshot states a version other than its own: "
          + "; ".join(bad_version_bundle_names_itself)),
+        (not bad_no_empty_round_directory,
+         "a round directory the archive names holds no record: "
+         + "; ".join(bad_no_empty_round_directory)),
         (not bad_published_stamp_ids_full,
          "a publish stamp names an id that is not a full object name: "
          + "; ".join(bad_published_stamp_ids_full)),
