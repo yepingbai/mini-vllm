@@ -29,7 +29,7 @@ silently multiplying the chain.
 
 from __future__ import annotations
 
-import argparse, csv, hashlib, json, math, re, subprocess, sys
+import argparse, csv, hashlib, json, math, os, re, subprocess, sys
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
@@ -4497,6 +4497,54 @@ def _gate_warmup_fields_unbound(root) -> list[str]:
     return bad
 
 
+def _pytest_scope_files_unbound(root) -> list[str]:
+    """A cited test scope must name files the tree still has, once each.
+
+    ``pytest.json`` is the artifact E0-E3 count, and the newer records list the
+    scope they ran under ``files``.  The arms that read it read the command, the
+    predicted/baseline pair and the published stamp -- nothing resolved the list,
+    so a record could cite a file that was later deleted or renamed, or cite one
+    twice, and the count would still be read as evidence for a suite nobody can
+    reproduce.  Measured: 22 artifacts carry a non-empty ``files`` list, 2761
+    entries in all, and every entry resolves to a file in the tree and appears
+    once.
+
+    Not judged: the 1382 ``pytest.json`` files that carry no ``files`` list (the
+    field is new, and an absence is not a citation), and an entry that is not a
+    string -- reported as not-a-path rather than skipped, since the record is
+    still claiming a scope.
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    if not gates.is_dir():
+        return bad
+    base = Path(root)
+    for path in sorted(gates.glob("*/pytest.json")):
+        doc = load(path)
+        if not isinstance(doc, dict):
+            continue
+        files = doc.get("files")
+        if not isinstance(files, list) or not files:
+            continue
+        label = f"gates/{path.parent.name}/pytest.json"
+        seen: set[str] = set()
+        for entry in files:
+            if not isinstance(entry, str) or not entry.strip():
+                bad.append(f"{label} cites a scope entry that is not a path: {_text(entry)}")
+                continue
+            norm = os.path.normpath(entry.strip()).replace(os.sep, "/")
+            if norm.startswith("../") or os.path.isabs(entry.strip()):
+                bad.append(f"{label} cites a scope path outside the tree: {entry!r}")
+                continue
+            if norm in seen:
+                bad.append(f"{label} cites {norm!r} twice, so one file is counted as two runs")
+                continue
+            seen.add(norm)
+            if not (base / norm).is_file():
+                bad.append(f"{label} cites {norm!r}, which is not a file in the tree")
+    return bad
+
+
 def _gate_round_design_unbound(root) -> list[str]:
     """A four-round gate must balance both orders against both start orders.
 
@@ -6515,6 +6563,7 @@ def main() -> int:
     bad_pytest_command_scope = _pytest_command_scope_unbound(root)
     bad_gate_config_rounds = _gate_config_rounds_unbound(root)
     bad_gate_warmup_fields = _gate_warmup_fields_unbound(root)
+    bad_pytest_scope_files = _pytest_scope_files_unbound(root)
     bad_gate_round_design = _gate_round_design_unbound(root)
     bad_row_after_gate_completion = _row_after_gate_completion_unbound(root)
     bad_gate_accuracy_duration = _gate_accuracy_duration_unbound(root)
@@ -6739,6 +6788,9 @@ def main() -> int:
         (not bad_ledger_gate_model_echo,
          "a ledger row names a different model than its gate measured: "
          + "; ".join(bad_ledger_gate_model_echo)),
+        (not bad_pytest_scope_files,
+         "a cited pytest scope names files the tree does not have: "
+         + "; ".join(bad_pytest_scope_files)),
         (not bad_gate_round_design,
          "a four-round gate does not balance both orders against both start orders: "
          + "; ".join(bad_gate_round_design)),
