@@ -4497,6 +4497,71 @@ def _gate_warmup_fields_unbound(root) -> list[str]:
     return bad
 
 
+def _version_bundle_is_an_accepted_round_unbound(root) -> list[str]:
+    """A version snapshot exists only for a round the ledger accepted.
+
+    ``benchmarks/results/versions/vNNN/`` is cut from an accepted cycle: the
+    version number in ``PERF_TREND.md``, the cumulative factor and the dashboard's
+    release list all rest on that.  The bundle's manifest states ``decision`` and
+    the ledger row it names states the same field, and nothing compared either of
+    them with ``accepted`` -- so a snapshot could be cut from a round that was
+    rejected (or from a round whose row was later found to be), and the release
+    history would carry a version no gate ever blessed.  Measured: 11 bundles
+    exist, all 11 manifests state ``accepted``, and all 11 ledger rows they name
+    are accepted.
+
+    Not judged: a bundle without a manifest, a manifest without a ``decision`` or
+    without a ``run_id``, and a bundle whose row is missing -- the bundle-shape
+    arms report the first, and a row the archive does not have is not a decision
+    this arm can read.
+    """
+    bad: list[str] = []
+    versions = Path(root) / "benchmarks" / "results" / "versions"
+    if not versions.is_dir():
+        return bad
+    ledger = Path(root) / "benchmarks" / "ledger"
+    for path in sorted(versions.glob("v*")):
+        if not path.is_dir():
+            continue
+        manifest = path / "manifest.json"
+        if not manifest.is_file():
+            continue
+        try:
+            bundle = load(manifest)
+        except (OSError, ValueError):
+            continue
+        if not isinstance(bundle, dict):
+            continue
+        stated = bundle.get("decision")
+        if isinstance(stated, str) and stated.strip() and stated.strip() != "accepted":
+            bad.append(
+                f"versions/{path.name}/manifest.json records decision {stated.strip()!r}: "
+                f"a version snapshot is cut from an accepted round"
+            )
+        run = bundle.get("run_id")
+        if not isinstance(run, str) or not run.strip():
+            continue
+        row_path = ledger / f"{run.strip()}.json"
+        if not row_path.is_file():
+            continue
+        try:
+            row = load(row_path)
+        except (OSError, ValueError):
+            continue
+        if not isinstance(row, dict):
+            continue
+        decision = row.get("decision")
+        if decision == "accepted":
+            continue
+        if decision is None:
+            continue
+        bad.append(
+            f"versions/{path.name} is cut from {run.strip()}, but the ledger row for "
+            f"that round records decision {decision!r}, not 'accepted'"
+        )
+    return bad
+
+
 def _version_index_echoes_manifest_run_unbound(root) -> list[str]:
     """The version index must name the same round its bundle's manifest names.
 
@@ -7225,6 +7290,7 @@ def main() -> int:
     bad_no_empty_round_directory = _no_empty_round_directory_unbound(root)
     bad_version_index_names_live_bundles = _version_index_names_live_bundles_unbound(root)
     bad_version_index_echoes_manifest_run = _version_index_echoes_manifest_run_unbound(root)
+    bad_version_bundle_is_an_accepted_round = _version_bundle_is_an_accepted_round_unbound(root)
     bad_published_stamp_ids_full = _published_stamp_ids_full_unbound(root)
     bad_proposals_ids_unique = _proposals_ids_unique_unbound(root)
     bad_gate_cycle_field_identity = _gate_cycle_field_identity_unbound(root)
@@ -7479,6 +7545,9 @@ def main() -> int:
         (not bad_version_index_echoes_manifest_run,
          "a version is credited to a different round than its bundle names: "
          + "; ".join(bad_version_index_echoes_manifest_run)),
+        (not bad_version_bundle_is_an_accepted_round,
+         "a version snapshot is cut from a round that is not accepted: "
+         + "; ".join(bad_version_bundle_is_an_accepted_round)),
         (not bad_published_stamp_ids_full,
          "a publish stamp names an id that is not a full object name: "
          + "; ".join(bad_published_stamp_ids_full)),
