@@ -53554,3 +53554,9 @@ runbook 是只能追加的，那些句子改不了；判它们只会永久报同
 `scripts/check_release_state.py` 新增 `_version_candidate_sha_is_the_measured_commit_unbound`——索引条目写一个短 `candidate_sha`，快照 `manifest.json` 重复它，ledger 行则记着 gate 真正量过的完整 `candidate.sha`。这三者是把「v011 存在」和「这段代码被量过」连起来的唯一链条，此前没人串过：bundle 可以被发布到一个那轮从未构建的提交上，索引与 manifest 也可以为同一个版本给出两个不同的提交。实测 **11 个版本，索引与 manifest 相等，manifest 的短 sha 是 ledger 完整 sha 的前缀**。
 
 新增 `tests/test_check_release_state_version_candidate_sha_is_the_measured_commit.py`（16 个用例）。预发布切片 164 个文件 **2381 passed / 0 failed**，用时 320.48 秒（`/tmp/pytest022253_pre.log`，落盘 02:28:51）；基线 2365 → 2381（+16）。切片落盘比 T+6（02:28:53）早 2 秒，施工提交落在 02:28:57，晚 4 秒。
+
+## 7.733 发布后实测（2026-12-21 02:40）：同一片 164 个文件，2381 passed / 0 failed
+
+发布后同一切片（`/tmp/scope022253.txt`，164 个文件）**2381 passed / 0 failed**，用时 320.59 秒（日志落盘 02:39:35），与 `pytest.json` 记的 2381 一致；预发布那一片也全绿。
+
+`prerelease` 推进到 `19291477`（`cc2dd7f0..19291477`，施工 `ee861a2b` + 产物 `5c174b36` + 派生 `cd963432`）。`check_evidence.py` PASS，`check_release_state.py --ref HEAD` 报 `problems: []`。
