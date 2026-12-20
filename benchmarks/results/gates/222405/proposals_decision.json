@@ -4,7 +4,7 @@
  "approved": {
   "id": "222405-reader-version-index",
   "landed": {
-   "commit": "PENDING",
+   "commit": "21f242da2316f11675682c3f5cb08586eab9dfd5",
    "files": [
     "scripts/check_release_state.py",
     "tests/test_check_release_state_version_index_names_live_bundles.py"
