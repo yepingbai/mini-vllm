@@ -53422,3 +53422,9 @@ runbook 是只能追加的，那些句子改不了；判它们只会永久报同
 `scripts/check_release_state.py` 新增 `_version_bundle_is_an_accepted_round_unbound`——`versions/vNNN/manifest.json` 里的 `decision` 必须是 `accepted`，且它指名的那个台账行的 `decision` 也必须是 `accepted`。版本号、累计倍率和看板的发布列表都建立在这个前提上，此前两处 `decision` 都没跟 `accepted` 比过，于是一个快照可以从被拒的一轮（或后来被判定不成立的一轮）切出来，发布史里就多了一个没被门禁祝福的版本。实测 **11/11**：manifest 全是 accepted，对应台账行也全是 accepted。
 
 新增 `tests/test_check_release_state_version_bundle_is_an_accepted_round.py`（16 个用例）。预发布切片 153 个文件 **2205 passed / 0 failed**，用时 306.55 秒（`/tmp/pytest225641_pre.log`，落盘 23:02:24）；基线 2189 → 2205（+16）。
+
+## 7.711 发布后实测（2026-12-20 23:12）：同一片 153 个文件，2205 passed / 0 failed
+
+发布后同一切片（`/tmp/scope225641.txt`，153 个文件）**2205 passed / 0 failed**，用时 309.00 秒（日志落盘 23:12:40），与 `pytest.json` 记的 2205 一致；预发布那一片也全绿。
+
+`prerelease` 推进到 `2b873e31`（`da231802..2b873e31`，施工 `cc16b808` + 产物 `4f695a81` + 派生）。`check_evidence.py` PASS，`check_release_state.py --ref HEAD` 报 `problems: []`。
