@@ -4,7 +4,7 @@
   "approved": {
     "id": "030308-reader-dashboard-point-sequence",
     "landed": {
-      "commit": null,
+      "commit": "f24831854cc76fa91319a235d283bc8240a6f54d",
       "files": [
         "scripts/check_release_state.py",
         "tests/test_check_release_state_dashboard_point_sequence_is_numbered_and_unique.py"
