@@ -4,7 +4,7 @@
   "approved": {
     "id": "024246-reader-dashboard-cumulative-chain",
     "landed": {
-      "commit": null,
+      "commit": "a5f0dad3fb0315a271deca79d09ef400c9d0b31b",
       "files": [
         "scripts/check_release_state.py",
         "tests/test_check_release_state_dashboard_cumulative_is_the_product_of_its_chain.py"
