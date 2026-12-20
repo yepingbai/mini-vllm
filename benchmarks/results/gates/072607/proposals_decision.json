@@ -4,7 +4,7 @@
   "approved": {
     "id": "072607-reader-runbook-cycle",
     "landed": {
-      "commit": "PLACEHOLDER",
+      "commit": "92baa85d",
       "files": [
         "scripts/check_release_state.py",
         "tests/test_check_release_state_runbook_sections_name_a_filed_cycle.py"
