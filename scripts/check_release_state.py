@@ -4419,6 +4419,45 @@ def _pytest_command_scope_unbound(root) -> list[str]:
     return bad
 
 
+def _gate_config_rounds_unbound(root) -> list[str]:
+    """A gate must declare the four rounds its bar is sized for.
+
+    ``config.rounds`` is the one field of the gate contract nothing compares to
+    the contract itself.  ``_gate_round_records_unbound`` checks that the file
+    records as many rounds as it configured, which is a consistency check between
+    two fields of the same file: a gate that configures two rounds and records
+    two passes it.  But the 1.03 bar is not sized for two rounds -- the power
+    table in ``docs/RELEASE_STANDARD.md`` only closes with the four-round cell
+    (MDE 1.0423), so a two-round archive claiming the bar claims a resolution its
+    own design never had.
+
+    Measured: 74 archived gates carry a config, and every one declares four
+    rounds.
+
+    Not judged: a comparison file with no config (older schema) and a ``rounds``
+    that is absent or not an integer -- a missing declaration is not a shorter
+    gate.
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    if not gates.is_dir():
+        return bad
+    for path in sorted(gates.glob("*/comparison.json")):
+        doc = load(path)
+        config = doc.get("config") if isinstance(doc, dict) else None
+        if not isinstance(config, dict):
+            continue
+        rounds = config.get("rounds")
+        if isinstance(rounds, bool) or not isinstance(rounds, int):
+            continue
+        if rounds != 4:
+            bad.append(
+                f"gates/{path.parent.name}/comparison.json configures {rounds} "
+                f"round(s); the 1.03 bar is sized for 4"
+            )
+    return bad
+
+
 def _accuracy_gate_claim_unbound(root) -> list[str]:
     """A row that ticks the accuracy gate must carry a full accuracy block.
 
@@ -5850,6 +5889,7 @@ def main() -> int:
     bad_gate_round_index = _gate_round_index_arithmetic_unbound(root)
     bad_gate_verdict_reason = _gate_verdict_reason_unbound(root)
     bad_pytest_command_scope = _pytest_command_scope_unbound(root)
+    bad_gate_config_rounds = _gate_config_rounds_unbound(root)
     bad_proposal_outcome = _proposal_outcome_word_unbound(root)
 
     summary = (load(root / "benchmarks/results/dashboard/dashboard.json").get("summary") or {})
@@ -6039,6 +6079,9 @@ def main() -> int:
         (not bad_pytest_command_scope,
          "a pytest artifact is not commanded against the scope it names: "
          + "; ".join(bad_pytest_command_scope)),
+        (not bad_gate_config_rounds,
+         "a gate declares rounds other than the four its bar is sized for: "
+         + "; ".join(bad_gate_config_rounds)),
         (not bad_proposal_ids, "a proposal file repeats an id: "
                                + "; ".join(bad_proposal_ids)),
         (not bad_scope, "a round changed less than the scope it was approved for: "
