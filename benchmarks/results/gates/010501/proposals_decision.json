@@ -4,7 +4,7 @@
  "approved": {
   "id": "010501-reader-ledger-index-coverage",
   "landed": {
-   "commit": "PLACEHOLDER",
+   "commit": "7acb3809555d39528d2c7d480d30a9112da9ed08",
    "files": [
     "scripts/check_release_state.py",
     "tests/test_check_release_state_ledger_index_covers_the_ledger.py"
