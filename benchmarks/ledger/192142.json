@@ -61,7 +61,7 @@
  ],
  "timed_path_untouched": true,
  "test_suite": {
-  "artifact": "pytest.json",
+  "artifact": "benchmarks/results/gates/192142/pytest.json",
   "command": "python -m pytest -q $(cat /tmp/scope192142.txt)",
   "passed": 1996,
   "failed": 0,
