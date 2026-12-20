@@ -4,7 +4,7 @@
   "approved": {
     "id": "040427-reader-runbook-headings",
     "landed": {
-      "commit": null,
+      "commit": "3c9eba483f8374710816679be22f86e5ad1245dc",
       "files": [
         "scripts/check_release_state.py",
         "tests/test_check_release_state_runbook_headings_are_distinct_and_in_order.py"
