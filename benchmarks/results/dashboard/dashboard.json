@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-21T01:50:29+0800",
+ "generated_at": "2026-12-21T02:09:46+0800",
  "git": {
-  "branch": "bench-dev-improved-014320-agent1",
-  "head_sha": "093e3a6f",
-  "head_subject": "bench: record cycle 014320 (rejected, no perf claim; 2349 passed)"
+  "branch": "bench-dev-improved-020333-agent1",
+  "head_sha": "88dbcfa5",
+  "head_subject": "bench: record cycle 020333 (rejected, no perf claim; 2365 passed)"
  },
  "summary": {
-  "cycles": 1511,
+  "cycles": 1512,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 1.0995477010754384,
@@ -18143,6 +18143,18 @@
    "n": 1511,
    "run_id": "014320",
    "created_at": "2026-12-21T01:50:25+0800",
+   "decision": "rejected",
+   "perf_index": null,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 1512,
+   "run_id": "020333",
+   "created_at": "2026-12-21T02:09:41+0800",
    "decision": "rejected",
    "perf_index": null,
    "cumulative": 2.8371683108159402,
