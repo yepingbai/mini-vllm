@@ -1,0 +1,28 @@
+{
+ "run_id": "010501",
+ "agent": "agent1",
+ "base_sha": "e3ab27301002d46f6b7eea7ea3b66a18211d7292",
+ "proposals": [
+  {
+   "id": "010501-reader-ledger-index-coverage",
+   "lane": "lane1",
+   "kind": "read_only_reader_arm",
+   "title": "the dashboard's cycle index must cover exactly the ledger rows on disk",
+   "why": "the page's cycle table offers rounds to open; nothing checked it against the record",
+   "files": [
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_ledger_index_covers_the_ledger.py"
+   ]
+  },
+  {
+   "id": "010501-lane2-perf",
+   "lane": "lane2",
+   "kind": "perf",
+   "title": "rope cache blocking",
+   "why": "proposed, not approved",
+   "files": [
+    "mini_vllm/"
+   ]
+  }
+ ]
+}

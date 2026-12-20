@@ -4497,6 +4497,39 @@ def _gate_warmup_fields_unbound(root) -> list[str]:
     return bad
 
 
+def _ledger_index_covers_the_ledger_unbound(root) -> list[str]:
+    """The dashboard's cycle index must list exactly the ledger rows on disk.
+
+    ``dashboard/ledger-index.json`` is the list behind the dashboard's "every cycle"
+    table and its filters: each name is a round the page offers to open.  The ledger
+    directory is the record.  Nothing compared the two, so the page could offer a round
+    whose row was never written, or quietly omit a round that exists -- the table would
+    look complete while its own record said otherwise.  Measured: 1508 names, 1508
+    ledger rows, no name without a row and no row left unlisted.
+    """
+    bad: list[str] = []
+    path = Path(root) / "benchmarks" / "results" / "dashboard" / "ledger-index.json"
+    ledger = Path(root) / "benchmarks" / "ledger"
+    if not path.is_file() or not ledger.is_dir():
+        return bad
+    try:
+        doc = load(path)
+    except (OSError, ValueError):
+        return bad
+    if not isinstance(doc, dict):
+        return bad
+    runs = doc.get("runs")
+    if not isinstance(runs, list):
+        return bad
+    listed = {name for name in runs if isinstance(name, str)}
+    held = {item.stem for item in ledger.glob("*.json") if item.is_file()}
+    for name in sorted(listed - held):
+        bad.append(f"ledger-index.json lists cycle {name!r}, but the ledger holds no such row")
+    for name in sorted(held - listed):
+        bad.append(f"the ledger holds cycle {name!r}, but ledger-index.json does not list it")
+    return bad
+
+
 def _gate_registry_totals_its_entries_unbound(root) -> list[str]:
     """The gate registry's cross-tab must total the entries it lists.
 
@@ -7631,6 +7664,7 @@ def main() -> int:
     bad_dashboard_versions_echo_the_index = _dashboard_versions_echo_the_index_unbound(root)
     bad_dashboard_summary_names_the_latest_release = _dashboard_summary_names_the_latest_release_unbound(root)
     bad_gate_registry_totals_its_entries = _gate_registry_totals_its_entries_unbound(root)
+    bad_ledger_index_covers_the_ledger = _ledger_index_covers_the_ledger_unbound(root)
     bad_published_stamp_ids_full = _published_stamp_ids_full_unbound(root)
     bad_proposals_ids_unique = _proposals_ids_unique_unbound(root)
     bad_gate_cycle_field_identity = _gate_cycle_field_identity_unbound(root)
@@ -7906,6 +7940,9 @@ def main() -> int:
         (not bad_gate_registry_totals_its_entries,
          "the gate registry's totals do not equal the entries it lists: "
          + "; ".join(bad_gate_registry_totals_its_entries)),
+        (not bad_ledger_index_covers_the_ledger,
+         "the dashboard's cycle index and the ledger disagree about which cycles exist: "
+         + "; ".join(bad_ledger_index_covers_the_ledger)),
         (not bad_published_stamp_ids_full,
          "a publish stamp names an id that is not a full object name: "
          + "; ".join(bad_published_stamp_ids_full)),

@@ -53500,3 +53500,9 @@ runbook 是只能追加的，那些句子改不了；判它们只会永久报同
 发布后同一切片（`/tmp/scope004548-r2.txt`，159 个文件）**2301 passed / 0 failed**，用时 317.29 秒（日志落盘 01:02:20），与 `pytest.json` 记的 2301 一致；预发布那一片也全绿。
 
 `prerelease` 推进到 `cb34de7f`（`c7145696..cb34de7f`，施工 `7a0ea8cc` + 产物 `6b6d414f` + 派生 `cb34de7f`）。`check_evidence.py` PASS，`check_release_state.py --ref HEAD` 报 `problems: []`。
+
+## 7.724 第 010501 轮：看板的轮次索引必须正好覆盖磁盘上的 ledger 行（新增只读臂，无性能主张）
+
+`scripts/check_release_state.py` 新增 `_ledger_index_covers_the_ledger_unbound`——`dashboard/ledger-index.json` 的 `runs` 就是看板「所有轮次」表和筛选项背后的清单，每个名字都是页面提供打开的一轮；`benchmarks/ledger/` 才是记录本身。此前没人把两者对过，于是页面可以提供一轮从未写过 ledger 的编号，或者悄悄漏掉一行真实存在的记录——表格看起来完整，而它自己的记录并不这么认为。实测 **1508 个名字、1508 行 ledger，无「有名字无行」，也无「有行未列出」**。
+
+新增 `tests/test_check_release_state_ledger_index_covers_the_ledger.py`（16 个用例）。预发布切片 160 个文件 **2317 passed / 0 failed**，用时 315.31 秒（`/tmp/pytest010501_pre.log`，落盘 01:10:53）；基线 2301 → 2317（+16）。切片落盘在 T+6 之内。
