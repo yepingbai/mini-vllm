@@ -4,7 +4,7 @@
  "approved": {
   "id": "213605-reader-one-verdict",
   "landed": {
-   "commit": "PENDING",
+   "commit": "fa60780220e122d8c3184a3ee750fad744fc195c",
    "files": [
     "scripts/check_release_state.py",
     "tests/test_check_release_state_one_verdict_per_run.py"
