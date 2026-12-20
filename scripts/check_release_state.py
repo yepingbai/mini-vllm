@@ -4497,6 +4497,103 @@ def _gate_warmup_fields_unbound(root) -> list[str]:
     return bad
 
 
+def _gate_argv_config_unbound(root) -> list[str]:
+    """The command line a gate records must produce the config it records.
+
+    ``provenance.argv`` is the one field in ``comparison.json`` that says how the
+    measurement was *invoked*; ``config`` says what it *was*.  Nothing compared
+    them until this arm.  Every other field of the config is judged against the
+    engine's contract -- four rounds, eight threads, prefix cache off -- but a
+    file whose command asked for two rounds and whose config records four passes
+    both checks while the two statements disagree about the same run.
+
+    Measured: 65 archived gates record an argv, and all 65 agree with their own
+    config on all four points -- ``--rounds``, ``--accuracy`` against
+    ``config.accuracy``, ``--no-consistency`` against an absent
+    ``config.consistency``, and ``--sentinel-cases`` against
+    ``config.sentinel_cases``.
+
+    Not judged: a gate with no argv (older schema), an argv that is neither a
+    string nor a list, a config that is not a mapping, and any point where only
+    one side states a value -- a missing flag or a missing field is silence, not
+    a contradiction.
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    if not gates.is_dir():
+        return bad
+    for path in sorted(gates.glob("*/comparison.json")):
+        doc = load(path)
+        provenance = doc.get("provenance") if isinstance(doc, dict) else None
+        if not isinstance(provenance, dict):
+            continue
+        argv = provenance.get("argv")
+        if isinstance(argv, str):
+            argv = argv.split()
+        if not isinstance(argv, list) or not argv:
+            continue
+        config = doc.get("config")
+        if not isinstance(config, dict):
+            continue
+        args = [str(item) for item in argv]
+        name = f"gates/{path.parent.name}/comparison.json"
+
+        def value(flag):
+            if flag in args:
+                position = args.index(flag)
+                if position + 1 < len(args):
+                    return args[position + 1]
+            return None
+
+        rounds = value("--rounds")
+        configured_rounds = config.get("rounds")
+        if (rounds is not None and isinstance(configured_rounds, int)
+                and not isinstance(configured_rounds, bool)
+                and rounds != str(configured_rounds)):
+            bad.append(
+                f"{name}: its command asks for --rounds {rounds}, but it records "
+                f"config.rounds {configured_rounds}"
+            )
+
+        reps = value("--reps")
+        configured_reps = config.get("reps")
+        if (reps is not None and isinstance(configured_reps, int)
+                and not isinstance(configured_reps, bool)
+                and reps != str(configured_reps)):
+            bad.append(
+                f"{name}: its command asks for --reps {reps}, but it records "
+                f"config.reps {configured_reps}"
+            )
+
+        asked_accuracy = "--accuracy" in args
+        recorded_accuracy = config.get("accuracy")
+        if isinstance(recorded_accuracy, bool) and asked_accuracy != recorded_accuracy:
+            bad.append(
+                f"{name}: its command "
+                f"{'asks for' if asked_accuracy else 'does not ask for'} "
+                f"--accuracy, but it records config.accuracy {recorded_accuracy}"
+            )
+
+        disabled_consistency = "--no-consistency" in args
+        recorded_consistency = config.get("consistency")
+        if disabled_consistency and isinstance(recorded_consistency, dict):
+            bad.append(
+                f"{name}: its command asks for --no-consistency, but it records "
+                f"a consistency rule"
+            )
+
+        asked_sentinel = "--sentinel-cases" in args
+        recorded_sentinel = config.get("sentinel_cases")
+        if isinstance(recorded_sentinel, list) and asked_sentinel != bool(recorded_sentinel):
+            bad.append(
+                f"{name}: its command "
+                f"{'asks for' if asked_sentinel else 'does not ask for'} "
+                f"--sentinel-cases, but it records "
+                f"{len(recorded_sentinel)} sentinel case(s)"
+            )
+    return bad
+
+
 def _accuracy_gate_claim_unbound(root) -> list[str]:
     """A row that ticks the accuracy gate must carry a full accuracy block.
 
@@ -5930,6 +6027,7 @@ def main() -> int:
     bad_pytest_command_scope = _pytest_command_scope_unbound(root)
     bad_gate_config_rounds = _gate_config_rounds_unbound(root)
     bad_gate_warmup_fields = _gate_warmup_fields_unbound(root)
+    bad_gate_argv_config = _gate_argv_config_unbound(root)
     bad_proposal_outcome = _proposal_outcome_word_unbound(root)
 
     summary = (load(root / "benchmarks/results/dashboard/dashboard.json").get("summary") or {})
@@ -6125,6 +6223,9 @@ def main() -> int:
         (not bad_gate_warmup_fields,
          "a gate declares only part of its warm-up contract: "
          + "; ".join(bad_gate_warmup_fields)),
+        (not bad_gate_argv_config,
+         "a gate's recorded command line contradicts its own config: "
+         + "; ".join(bad_gate_argv_config)),
         (not bad_proposal_ids, "a proposal file repeats an id: "
                                + "; ".join(bad_proposal_ids)),
         (not bad_scope, "a round changed less than the scope it was approved for: "
