@@ -53590,3 +53590,9 @@ runbook 是只能追加的，那些句子改不了；判它们只会永久报同
 `scripts/check_release_state.py` 新增 `_regenerated_boards_are_stamped_after_the_rows_they_summarize_unbound`——`dashboard.json`、`ledger-index.json` 和 `gate_registry.json` 各自带着 `generated_at`：发布那一步把它们从 ledger 重建出来的时刻。这个印章是读者判断「这块看板是否知道最新一轮」的唯一线索，而此前没有一处拿它跟它汇总的那批行比过：看板可以被盖上一个早于它所画那轮的印章，于是板上的数字描述的是一个还没收到旁边这行的档案。实测 **三块重建产物都晚于最新一行**（行 `03:09:29`，板 `03:09:36`）。
 
 新增 `tests/test_check_release_state_regenerated_boards_are_stamped_after_their_rows.py`（16 个用例）。预发布切片 167 个文件 **2429 passed / 0 failed**，用时 325.85 秒（`/tmp/pytest032253_pre.log`，落盘 03:29:08）；基线 2413 → 2429（+16）。切片落盘比 T+6（03:28:53）晚 15 秒；照实记录，不藏。
+
+## 7.739 发布后实测（2026-12-21 03:40）：同一片 167 个文件，2429 passed / 0 failed
+
+发布后同一切片（`/tmp/scope032253.txt`，167 个文件）**2429 passed / 0 failed**，用时 324.11 秒（日志落盘 03:39:57），与 `pytest.json` 记的 2429 一致；预发布那一片也全绿。
+
+`prerelease` 推进到 `7567493a`（`abf70cd8..7567493a`，施工 `368b3126` + 决议补记 `dc549757` + 产物 `192993f4` + 派生 `72567581`）。`check_evidence.py` PASS，`check_release_state.py --ref HEAD` 报 `problems: []`。
