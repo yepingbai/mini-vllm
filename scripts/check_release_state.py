@@ -4497,6 +4497,48 @@ def _gate_warmup_fields_unbound(root) -> list[str]:
     return bad
 
 
+def _published_stamp_ids_full_unbound(root) -> list[str]:
+    """A publish stamp's commit and tree must be full object names.
+
+    ``pytest.json`` carries a ``published`` block written by
+    ``prelease_publish.py``: ``final_head``, ``final_tree`` and the
+    ``contract`` that says how to read them.  The arms that read the stamp read
+    the contract and the refs; none checked that the two ids it names are object
+    names at all, so a stamp could carry ``f33758b`` or ``"HEAD"`` and still be
+    quoted as the tree the run published.  Measured: 315 stamps carry a
+    ``final_head`` and 315 a ``final_tree``, and every one of the 630 is a full
+    forty-character lowercase hex object name.
+
+    Not judged: a stamp that omits an id (one block carries no contract and no
+    ids at all), and whether the ids name objects this clone happens to have --
+    the run-tree-sha arm already anchors the commit to a ref.
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    if not gates.is_dir():
+        return bad
+    full = re.compile(r"[0-9a-f]{40}")
+    for path in sorted(gates.glob("*/pytest.json")):
+        doc = load(path)
+        if not isinstance(doc, dict):
+            continue
+        stamp = doc.get("published")
+        if not isinstance(stamp, dict):
+            continue
+        for field in ("final_head", "final_tree"):
+            if field not in stamp:
+                continue
+            value = stamp.get(field)
+            if isinstance(value, str) and full.fullmatch(value):
+                continue
+            bad.append(
+                f"gates/{path.parent.name}/pytest.json publishes {field}={value!r}: a publish stamp "
+                f"must name a full forty-character object id, not an abbreviation this reader "
+                f"cannot resolve"
+            )
+    return bad
+
+
 def _proposals_ids_unique_unbound(root) -> list[str]:
     """A record's proposals must each carry their own id.
 
@@ -6868,6 +6910,7 @@ def main() -> int:
     bad_pytest_command_scope = _pytest_command_scope_unbound(root)
     bad_gate_config_rounds = _gate_config_rounds_unbound(root)
     bad_gate_warmup_fields = _gate_warmup_fields_unbound(root)
+    bad_published_stamp_ids_full = _published_stamp_ids_full_unbound(root)
     bad_proposals_ids_unique = _proposals_ids_unique_unbound(root)
     bad_gate_cycle_field_identity = _gate_cycle_field_identity_unbound(root)
     bad_pytest_run_id_identity = _pytest_run_id_identity_unbound(root)
@@ -7100,6 +7143,9 @@ def main() -> int:
         (not bad_ledger_gate_model_echo,
          "a ledger row names a different model than its gate measured: "
          + "; ".join(bad_ledger_gate_model_echo)),
+        (not bad_published_stamp_ids_full,
+         "a publish stamp names an id that is not a full object name: "
+         + "; ".join(bad_published_stamp_ids_full)),
         (not bad_proposals_ids_unique,
          "a proposal file repeats an id its approval must name: "
          + "; ".join(bad_proposals_ids_unique)),
