@@ -4,7 +4,7 @@
  "approved": {
   "id": "gate-cycle-field-identity-201433",
   "landed": {
-   "commit": "04fa15031e0c069641f5c89716eb2128f7d13f7a",
+   "commit": "5baa83b8c8587aacae324af20c751fb252ee8e19",
    "files": [
     "scripts/check_release_state.py",
     "tests/test_check_release_state_gate_cycle_field_identity.py"
