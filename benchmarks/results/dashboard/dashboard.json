@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-20T15:05:25+0800",
+ "generated_at": "2026-12-20T15:20:31+0800",
  "git": {
-  "branch": "bench-dev-improved-145929-agent1",
-  "head_sha": "7294e7db",
-  "head_subject": "bench(145929): tooling round - a gate declares its warm-up contract as a unit"
+  "branch": "bench-dev-improved-151449-agent1",
+  "head_sha": "923585b5",
+  "head_subject": "bench(151449): tooling round - a gate's recorded command must produce its config"
  },
  "summary": {
-  "cycles": 1474,
+  "cycles": 1475,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 1.0995477010754384,
@@ -17699,6 +17699,18 @@
    "n": 1474,
    "run_id": "145929",
    "created_at": "2026-12-20T15:05:16+0800",
+   "decision": "rejected",
+   "perf_index": null,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 1475,
+   "run_id": "151449",
+   "created_at": "2026-12-20T15:20:21+0800",
    "decision": "rejected",
    "perf_index": null,
    "cumulative": 2.8371683108159402,

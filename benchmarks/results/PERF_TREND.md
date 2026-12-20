@@ -7,7 +7,7 @@
 
 - 最近 accepted：`033005`，perf_index **1.100**
 - 累计 accepted 倍数（几何链乘，非端到端）：**2.837×**——11 版逐轮同轮 ABBA 比值连乘，非端到端 A/B；端点实测 2.01×（95% CI 1.90–2.11，gates/204001）
-- accepted / 总轮次：**11 / 1474**
+- accepted / 总轮次：**11 / 1475**
 - 最新 B1：**15.94 tok/s**；B8：**78.76 tok/s**；prefill512 TTFT：**902 ms**（最后一条 accepted：`033005` · 2026-12-03）
 
 ## perf_index 曲线
@@ -1571,6 +1571,7 @@ TL 批的是 `lane7-030321-row-dependent-decode-panel-count`：把 `mini_vllm/la
 | 1472 | `142922` | 2026-12-20T14:35:02 | rejected | — | — → — | — → — | — → — | None/None | tooling round: a read-only checker arm plus its test module; no timed file is touched and no perf claim is made |
 | 1473 | `144430` | 2026-12-20T14:49:55 | rejected | — | — → — | — → — | — → — | None/None | tooling round: a read-only checker arm plus its test module; no timed file is touched and no perf claim is made |
 | 1474 | `145929` | 2026-12-20T15:05:16 | rejected | — | — → — | — → — | — → — | None/None | tooling round: a read-only checker arm plus its test module; no timed file is touched and no perf claim is made |
+| 1475 | `151449` | 2026-12-20T15:20:21 | rejected | — | — → — | — → — | — → — | None/None | tooling round: a read-only checker arm plus its test module; no timed file is touched and no perf claim is made |
 
 ## 读图规则
 
