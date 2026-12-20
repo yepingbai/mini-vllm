@@ -53602,3 +53602,9 @@ runbook 是只能追加的，那些句子改不了；判它们只会永久报同
 `scripts/check_release_state.py` 新增 `_publish_stamps_declare_their_contract_and_refs_unbound`——`pytest.json` 在推上去之后会长出一个 `published` 块，其中两个字段从来没有被任何臂读过：`contract`（那条说「`final_tree` 标识这次运行」的规则的名字）与 `refs_containing`（这次推送把这个树留在哪些 ref 上）。印章可以声明一个没人实现的契约，也可以写一条不是完整 ref 名的指针，而其余每个检查都照样绿——它发布出去的那个指针谁也读不了。实测 **338 个印章声明了契约、全是 `run-tree-sha/1`，每个都至少给出一个 `refs/...` 条目**。
 
 新增 `tests/test_check_release_state_publish_stamps_declare_their_contract_and_refs.py`（16 个用例）。预发布切片 168 个文件 **2445 passed / 0 failed**，用时 324.01 秒（`/tmp/pytest034444_pre.log`，落盘 03:50:48）；基线 2429 → 2445（+16）。切片落盘比 T+6（03:50:44）晚 4 秒；照实记录，不藏。
+
+## 7.741 发布后实测（2026-12-21 04:02）：同一片 168 个文件，2445 passed / 0 failed
+
+发布后同一切片（`/tmp/scope034444.txt`，168 个文件）**2445 passed / 0 failed**，用时 324.94 秒（日志落盘 04:01:43），与 `pytest.json` 记的 2445 一致；预发布那一片也全绿。
+
+`prerelease` 推进到 `fedafe5b`（`75b1af77..fedafe5b`，施工 `39632b93` + 决议补记 `008d01d5` + 产物 `f626a0e8` + 派生 `f6da5511`）。`check_evidence.py` PASS，`check_release_state.py --ref HEAD` 报 `problems: []`。
