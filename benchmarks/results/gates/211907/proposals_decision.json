@@ -4,7 +4,7 @@
  "approved": {
   "id": "211907-reader-no-gate-acceptance",
   "landed": {
-   "commit": "PENDING",
+   "commit": "1f8a1442a74b8cf2f95ef166cdc73304078737cb",
    "files": [
     "scripts/check_release_state.py",
     "tests/test_check_release_state_no_gate_verdict_excludes_acceptance.py"

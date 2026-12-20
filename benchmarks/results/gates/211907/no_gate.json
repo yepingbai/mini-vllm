@@ -7,7 +7,13 @@
  "perf_index": null,
  "changed_files": [
   "scripts/check_release_state.py",
-  "tests/test_check_release_state_no_gate_verdict_excludes_acceptance.py"
+  "tests/test_check_release_state_no_gate_verdict_excludes_acceptance.py",
+  "benchmarks/results/gates/211907/proposals.json",
+  "benchmarks/results/gates/211907/proposals_decision.json",
+  "benchmarks/results/gates/211907/no_gate.json",
+  "benchmarks/results/gates/211907/pytest.json",
+  "benchmarks/ledger/211907.json",
+  "docs/CYCLE_RUNBOOK.md"
  ],
  "timed_path_untouched": true,
  "test_suite": {
