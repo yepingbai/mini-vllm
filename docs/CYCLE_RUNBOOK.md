@@ -53280,3 +53280,11 @@ runbook 是只能追加的，那些句子改不了；判它们只会永久报同
 **量过但没做成臂的两条。** ① "声明 `timed_path_untouched` 的记录不得在 `changed_files` 里列 `mini_vllm/` 路径"——1642 份里有 **112 份**同时做到了两件相反的事（列了 `engine/model_runner.py`、`utils/detokenizer.py`），钉住等于给历史染红 112 行；② "现代轮次目录必须同时有 `proposals.json` 与 `proposals_decision.json`"——383 个现代目录里只有 129 个两样都有，档案从来没有这条约定。
 
 **计数。** 预发布切片 143 个文件（上一轮 142 + 本轮新模块）跑出 **2043 绿、1 红**（耗时 173.16 秒，日志落盘 20:17:57）：产物人口（本轮目录已存在）。落行并发布后应回绿为 2044。起手 20:14:33，施工见 7.691。
+
+## 7.691 发布后实测（2026-12-20 20:36）：同一片 143 个文件，2044 passed / 0 failed
+
+发布后同一切片（`/tmp/scope201433.txt`，143 个文件）实测 **2044 passed / 0 failed**，用时 297.28 秒（日志落盘 20:36:42），与 `pytest.json` 记的 2044 一致。7.690 里预发布那 1 红（产物人口 202 对 198）在落行后回绿。
+
+**一轮里踩到的两个坑，写下来免得再踩。** ① 我在跑完切片前就把"日志落盘时间"写进了 runbook，写的是 20:18:37，实际是 20:17:57——落盘时间必须 `stat -c '%y'` 取，不能估。② 为了改这一个字符 `git commit --amend`，结果施工 sha 从 `04fa1503` 变成 `5baa83b8`，而 `proposals_decision.json` 的 `landed.commit` 里刚填的是 amend 前的 sha；正确做法是**先定施工 sha、再写 `landed.commit`、再单独提交产物**，不要在写完之后 amend（会自指循环）。本轮最终以 `5baa83b8` 为施工、`88c42f10` 为产物、chore 收尾。
+
+`prerelease` 推进到 `acf1cebf`（`45635112..acf1cebf`）。`check_evidence.py` PASS，`check_release_state.py --ref HEAD` 报 `problems: []`（台账 1492 轮、11 接受、累计 2.837×、套件 2044）。
