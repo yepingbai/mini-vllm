@@ -152,5 +152,13 @@
  "failed": 0,
  "errors": 0,
  "skipped": 0,
- "note": "the ledger row is written before this slice runs (so A6 resolves its changed_files citation and the receiptless census excludes it), which leaves the derived artifacts stale: the slice reds the dashboard drift in test_check_evidence_scan_scope (14 A22 items, summary.cycles 1484 against the ledger's 1485) plus the three registry byte-identity cases. prelease_publish regenerates dashboard/ and gate_registry.json and the chore commit lands them, so the post-publish run is expected green at 1933 (1918 + the 15 tests in this round's module)"
+ "note": "the ledger row is written before this slice runs (so A6 resolves its changed_files citation and the receiptless census excludes it), which leaves the derived artifacts stale: the slice reds the dashboard drift in test_check_evidence_scan_scope (14 A22 items, summary.cycles 1484 against the ledger's 1485) plus the three registry byte-identity cases. prelease_publish regenerates dashboard/ and gate_registry.json and the chore commit lands them, so the post-publish run is expected green at 1933 (1918 + the 15 tests in this round's module)",
+ "published": {
+  "final_head": "39c8b50454d5db440cefd47a9e65e209812624f3",
+  "final_tree": "9d3e6554a0ed96c0027135f08cace8715b109e52",
+  "refs_containing": [
+   "refs/heads/bench-dev-improved-181234-agent1"
+  ],
+  "contract": "run-tree-sha/1"
+ }
 }

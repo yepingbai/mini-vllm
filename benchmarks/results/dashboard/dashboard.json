@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-20T18:03:02+0800",
+ "generated_at": "2026-12-20T18:28:23+0800",
  "git": {
-  "branch": "bench-dev-improved-175646-agent1",
-  "head_sha": "a3950ab4",
-  "head_subject": "bench: record cycle 175646 -- a row is dated after the gate it records finishes"
+  "branch": "bench-dev-improved-181234-agent1",
+  "head_sha": "39c8b504",
+  "head_subject": "Record cycle 181234 rejected: no gate burned, evidence shipped"
  },
  "summary": {
-  "cycles": 1484,
+  "cycles": 1485,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 1.0995477010754384,
@@ -17819,6 +17819,18 @@
    "n": 1484,
    "run_id": "175646",
    "created_at": "2026-12-20T18:02:51+0800",
+   "decision": "rejected",
+   "perf_index": null,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 1485,
+   "run_id": "181234",
+   "created_at": "2026-12-20T18:23:45+0800",
    "decision": "rejected",
    "perf_index": null,
    "cumulative": 2.8371683108159402,
