@@ -4,7 +4,7 @@
   "approved": {
     "id": "074340-reader-suite-restated",
     "landed": {
-      "commit": "PLACEHOLDER",
+      "commit": "2eb148b8",
       "files": [
         "scripts/check_release_state.py",
         "tests/test_check_release_state_round_restates_the_suite_its_artifact_records.py"
