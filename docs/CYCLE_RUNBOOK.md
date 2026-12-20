@@ -53410,3 +53410,9 @@ runbook 是只能追加的，那些句子改不了；判它们只会永久报同
 `scripts/check_release_state.py` 新增 `_version_index_echoes_manifest_run_unbound`——`index.json` 给每个 `vNNN` 记的 `run_id`，必须等于该快照 `manifest.json` 里的 `run_id`。索引是趋势页和看板把版本放上时间线的依据，manifest 是打开快照的人读到的自述；此前没人把两边比过，于是一个版本可以在时间线上记在一个轮次、快照里却描述另一个轮次，而两份文件各自都读得通。实测 **11/11** 一致。
 
 新增 `tests/test_check_release_state_version_index_echoes_manifest_run.py`（16 个用例）。预发布切片 152 个文件 **2189 passed / 0 failed**，用时 306.16 秒（`/tmp/pytest224030_pre.log`，落盘 22:46:13）；基线 2173 → 2189（+16）。
+
+## 7.709 发布后实测（2026-12-20 22:56）：同一片 152 个文件，2189 passed / 0 failed
+
+发布后同一切片（`/tmp/scope224030.txt`，152 个文件）**2189 passed / 0 failed**，用时 307.03 秒（日志落盘 22:56:29），与 `pytest.json` 记的 2189 一致；预发布那一片也全绿。
+
+`prerelease` 推进到 `f89d4e21`（`3f40b73b..f89d4e21`，施工 `94f973ac` + 产物 `487d1449` + 派生）。`check_evidence.py` PASS，`check_release_state.py --ref HEAD` 报 `problems: []`。
