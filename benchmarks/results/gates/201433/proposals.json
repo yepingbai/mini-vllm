@@ -1,0 +1,46 @@
+{
+ "run_id": "201433",
+ "agent": "agent1",
+ "base_sha": "456351122bbbb1cf62adcdda38362323de62dbc7",
+ "proposals": [
+  {
+   "id": "gate-cycle-field-identity-201433",
+   "lane": "read-only-checker",
+   "claim": "a gate document's cycle field equals the directory that holds it",
+   "measured": {
+    "documents_with_a_cycle": 2548,
+    "agreeing_with_directory": 2548
+   },
+   "outcome": "approved",
+   "files": [
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_gate_cycle_field_identity.py"
+   ],
+   "note": "no timed file is written; the arm compares a document's own field with its path"
+  },
+  {
+   "id": "timed-path-untouched-rows-cite-no-timed-file-201433",
+   "lane": "read-only-checker",
+   "claim": "a record claiming timed_path_untouched lists no mini_vllm/ path among changed_files",
+   "measured": {
+    "records_claiming_untouched": 1642,
+    "citing_a_timed_path": 112
+   },
+   "outcome": "rejected",
+   "why": "112 of 1642 declared no timed-path change while listing mini_vllm/ files (engine/model_runner.py, utils/detokenizer.py); the archive disagrees with itself there, so the arm would red 112 historical rows",
+   "files": []
+  },
+  {
+   "id": "proposals-pair-required-201433",
+   "lane": "read-only-checker",
+   "claim": "every modern gate directory holds both proposals.json and proposals_decision.json",
+   "measured": {
+    "modern_directories": 383,
+    "holding_both": 129
+   },
+   "outcome": "rejected",
+   "why": "254 of 383 modern directories hold no proposal pair; the archive has no such convention and the arm would red almost every round",
+   "files": []
+  }
+ ]
+}

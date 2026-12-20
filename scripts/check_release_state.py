@@ -4497,6 +4497,42 @@ def _gate_warmup_fields_unbound(root) -> list[str]:
     return bad
 
 
+def _gate_cycle_field_identity_unbound(root) -> list[str]:
+    """A gate document must state the cycle whose directory holds it.
+
+    Every record in ``gates/`` carries a ``cycle`` field, and the archive files it
+    under ``gates/<cycle>/``; every reader that walks the gate directories takes
+    the directory name as the cycle and the row's own ``cycle`` as the same run.
+    Nothing compared the two, so a document copied into another cycle's folder --
+    or a folder renamed -- leaves the record stating one cycle and living in
+    another, and both the directory walk and the row lookup still resolve.
+    Measured: 2548 documents in the gate directories state a ``cycle`` string and
+    in all 2548 it equals the directory name.
+
+    Not judged: a document with no ``cycle`` string, and the directory name
+    itself (an empty or odd directory is a different arm's concern).
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    if not gates.is_dir():
+        return bad
+    for path in sorted(gates.glob("*/*.json")):
+        doc = load(path)
+        if not isinstance(doc, dict):
+            continue
+        cycle = doc.get("cycle")
+        if not isinstance(cycle, str) or not cycle.strip():
+            continue
+        directory = path.parent.name
+        if cycle.strip() == directory:
+            continue
+        bad.append(
+            f"gates/{directory}/{path.name} states cycle {cycle.strip()!r}: the document is filed "
+            f"under {directory!r}, so the cycle it names is not the one that holds it"
+        )
+    return bad
+
+
 def _pytest_run_id_identity_unbound(root) -> list[str]:
     """A pytest record must name the run whose directory holds it.
 
@@ -6785,6 +6821,7 @@ def main() -> int:
     bad_pytest_command_scope = _pytest_command_scope_unbound(root)
     bad_gate_config_rounds = _gate_config_rounds_unbound(root)
     bad_gate_warmup_fields = _gate_warmup_fields_unbound(root)
+    bad_gate_cycle_field_identity = _gate_cycle_field_identity_unbound(root)
     bad_pytest_run_id_identity = _pytest_run_id_identity_unbound(root)
     bad_pytest_command_scope_agreement = _pytest_command_scope_agreement_unbound(root)
     bad_pytest_suite_shrink = _pytest_suite_shrink_unbound(root)
@@ -7015,6 +7052,9 @@ def main() -> int:
         (not bad_ledger_gate_model_echo,
          "a ledger row names a different model than its gate measured: "
          + "; ".join(bad_ledger_gate_model_echo)),
+        (not bad_gate_cycle_field_identity,
+         "a gate document states a cycle other than the directory that holds it: "
+         + "; ".join(bad_gate_cycle_field_identity)),
         (not bad_pytest_run_id_identity,
          "a pytest record is filed under a run id it does not name: "
          + "; ".join(bad_pytest_run_id_identity)),

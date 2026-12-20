@@ -1,0 +1,24 @@
+{
+ "run_id": "201433",
+ "tl": "lead",
+ "approved": {
+  "id": "gate-cycle-field-identity-201433",
+  "landed": {
+   "commit": "04fa15031e0c069641f5c89716eb2128f7d13f7a",
+   "files": [
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_gate_cycle_field_identity.py"
+   ]
+  }
+ },
+ "rejected": [
+  {
+   "id": "timed-path-untouched-rows-cite-no-timed-file-201433",
+   "why": "112 of 1642 declared no timed-path change while listing mini_vllm/ files (engine/model_runner.py, utils/detokenizer.py); the archive disagrees with itself there, so the arm would red 112 historical rows"
+  },
+  {
+   "id": "proposals-pair-required-201433",
+   "why": "254 of 383 modern directories hold no proposal pair; the archive has no such convention and the arm would red almost every round"
+  }
+ ]
+}

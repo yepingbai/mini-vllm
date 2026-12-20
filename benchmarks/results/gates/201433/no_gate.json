@@ -1,0 +1,51 @@
+{
+ "kind": "no_gate",
+ "cycle": "201433",
+ "run_id": "201433",
+ "branch": "bench-dev-improved-201433-agent1",
+ "base_sha": "456351122bbbb1cf62adcdda38362323de62dbc7",
+ "approved_proposal": "gate-cycle-field-identity-201433",
+ "decision": "rejected",
+ "passed": false,
+ "main_touched": false,
+ "perf_index": null,
+ "reason": "tooling round: a read-only checker arm plus its test module; no timed file is touched and no perf claim is made",
+ "one_variable": "a sixty-eighth reader arm: a gate document's cycle field must equal the directory that holds it. No timed file is read or written.",
+ "timed_path_untouched": true,
+ "changed_files": [
+  "scripts/check_release_state.py",
+  "tests/test_check_release_state_gate_cycle_field_identity.py",
+  "benchmarks/results/gates/201433/proposals.json",
+  "benchmarks/results/gates/201433/proposals_decision.json",
+  "benchmarks/results/gates/201433/no_gate.json",
+  "benchmarks/results/gates/201433/pytest.json",
+  "benchmarks/ledger/201433.json",
+  "docs/CYCLE_RUNBOOK.md"
+ ],
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/201433/pytest.json",
+  "command": "python -m pytest -q $(cat /tmp/scope201433.txt)",
+  "result": "2044 passed",
+  "passed": 2044,
+  "failed": 0,
+  "errors": 0,
+  "skipped": 0,
+  "baseline": 2028,
+  "delta": 16
+ },
+ "cases": {},
+ "regenerated_artifacts_by_publish": [
+  "benchmarks/results/GATE_REGISTRY.md",
+  "benchmarks/results/PERF_TREND.md",
+  "benchmarks/results/dashboard/dashboard.json",
+  "benchmarks/results/dashboard/index.html",
+  "benchmarks/results/dashboard/ledger-index.json",
+  "benchmarks/results/dashboard/live-cycles-data.js",
+  "benchmarks/results/dashboard/live.html",
+  "benchmarks/results/gate_registry.json"
+ ],
+ "candidates_measured_and_refused": [
+  "timed_path_untouched rows citing mini_vllm/ files (112 of 1642 rows do)",
+  "proposal pairs required in every modern gate directory (254 of 383 hold none)"
+ ]
+}
