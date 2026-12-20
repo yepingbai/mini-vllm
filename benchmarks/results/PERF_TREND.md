@@ -7,7 +7,7 @@
 
 - 最近 accepted：`033005`，perf_index **1.100**
 - 累计 accepted 倍数（几何链乘，非端到端）：**2.837×**——11 版逐轮同轮 ABBA 比值连乘，非端到端 A/B；端点实测 2.01×（95% CI 1.90–2.11，gates/204001）
-- accepted / 总轮次：**11 / 1463**
+- accepted / 总轮次：**11 / 1464**
 - 最新 B1：**15.94 tok/s**；B8：**78.76 tok/s**；prefill512 TTFT：**902 ms**（最后一条 accepted：`033005` · 2026-12-03）
 
 ## perf_index 曲线
@@ -1560,6 +1560,7 @@ TL 批的是 `lane7-030321-row-dependent-decode-panel-count`：把 `mini_vllm/la
 | 1461 | `103158` | 2026-12-20T10:32:53 | rejected | — | — → — | — → — | — → — | None/None | tooling round: a read-only checker arm plus its test module; no timed file is touched and no perf claim is made |
 | 1462 | `105130` | 2026-12-20T10:57:45 | rejected | — | — → — | — → — | — → — | None/None | no viable variable: all seven candidates measured either already bound elsewhere or contradicted by the shipped archive |
 | 1463 | `110539` | 2026-12-20T11:07:49 | rejected | — | — → — | — → — | — → — | None/None | tooling round: a read-only checker arm plus its test module; no timed file is touched and no perf claim is made |
+| 1464 | `112445` | 2026-12-20T11:25:11 | rejected | — | — → — | — → — | — → — | None/None | record-fix round: the previous round's archived suite count is corrected through the ledger's errata channel; no code, test or timed file changes and no perf claim is made |
 
 ## 读图规则
 
