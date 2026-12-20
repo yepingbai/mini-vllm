@@ -1,0 +1,59 @@
+{
+ "run_id": "161037",
+ "agent": "agent1",
+ "base_sha": "0d9ddd6360e78a64ccffb993b427445db822b6dd",
+ "proposals": [
+  {
+   "id": "pytest-predicted-baseline-161037",
+   "lane": "read-only-checker",
+   "claim": "a round's predicted suite is never smaller than the baseline it quotes",
+   "measured": {
+    "artifacts_with_both_counts": 30,
+    "predicting_more_than_the_baseline": 28,
+    "predicting_exactly_it": 2,
+    "predicting_less": 0
+   },
+   "outcome": "approved",
+   "files": [
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_pytest_predicted_baseline.py"
+   ],
+   "note": "no timed file is read or written; the arm reads benchmarks/results/gates/*/pytest.json baseline.passed against predicted.passed"
+  },
+  {
+   "id": "proposals-base-sha-shape-161037",
+   "lane": "read-only-checker",
+   "claim": "a proposal file records a base sha in canonical form",
+   "measured": {
+    "proposals_files_with_a_base_sha": 128,
+    "canonical_40_lower_hex": 96,
+    "truncated_or_other": 32
+   },
+   "outcome": "rejected",
+   "note": "32 of 128 record an 8-character prefix (24b42a2c, e68c9e43, ...) instead of the full sha, so a shape rule would red on a quarter of the archive"
+  },
+  {
+   "id": "decision-rejection-count-161037",
+   "lane": "read-only-checker",
+   "claim": "a decision rejects every proposal it did not approve",
+   "measured": {
+    "decisions_with_both_lists": 98,
+    "count_matches_proposals_minus_one": 62
+   },
+   "outcome": "rejected",
+   "note": "36 of 98 decisions list fewer rejections than their proposal file holds (4 proposals, 1 rejection), so the two lists are not a partition on the archive"
+  },
+  {
+   "id": "artifact-run-id-161037",
+   "lane": "read-only-checker",
+   "claim": "every gate artifact names the run it is filed under",
+   "measured": {
+    "gate_artifacts": 4367,
+    "naming_their_directory": 1084,
+    "without_a_run_id": 3277
+   },
+   "outcome": "rejected",
+   "note": "3277 gate artifacts record no run_id at all and 6 record an integer, so the field arrived late"
+  }
+ ]
+}
