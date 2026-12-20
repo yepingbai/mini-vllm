@@ -4,7 +4,7 @@
   "approved": {
     "id": "032253-reader-board-stamps",
     "landed": {
-      "commit": null,
+      "commit": "368b31269d00e516bf58b11aab31269c568bfdc6",
       "files": [
         "scripts/check_release_state.py",
         "tests/test_check_release_state_regenerated_boards_are_stamped_after_their_rows.py"
