@@ -4,7 +4,7 @@
  "approved": {
   "id": "000708-reader-dashboard-echo",
   "landed": {
-   "commit": "PLACEHOLDER",
+   "commit": "e5d2806bbeaf23a5597daeb5a268bff563b85c47",
    "files": [
     "scripts/check_release_state.py",
     "tests/test_check_release_state_dashboard_versions_echo_the_index.py"
