@@ -4497,6 +4497,51 @@ def _gate_warmup_fields_unbound(root) -> list[str]:
     return bad
 
 
+def _publish_stamps_declare_their_contract_and_refs_unbound(root) -> list[str]:
+    """A publish stamp must say which contract it is and where it landed.
+
+    ``pytest.json`` grows a ``published`` block once the round is pushed.  Two of its
+    fields are never read by any arm: ``contract`` -- the name of the rule that says
+    ``final_tree`` identifies the run -- and ``refs_containing``, the refs the push
+    left that tree on.  A stamp could carry a contract nobody implements, or a ref
+    that is not a full ref name, and every other check would stay green while the
+    pointer it publishes is unreadable.  Measured: 338 stamps declare the contract,
+    all say ``run-tree-sha/1``, and each names at least one ``refs/...`` entry.
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    if not gates.is_dir():
+        return bad
+    for path in sorted(gates.glob("*/pytest.json")):
+        try:
+            doc = load(path)
+        except (OSError, ValueError):
+            continue
+        if not isinstance(doc, dict):
+            continue
+        stamp = doc.get("published")
+        if not isinstance(stamp, dict):
+            continue
+        where = f"gates/{path.parent.name}/pytest.json"
+        contract = stamp.get("contract")
+        if isinstance(contract, str) and contract != "run-tree-sha/1":
+            bad.append(
+                f"{where} publishes under contract {contract!r}, which no reader implements"
+            )
+        refs = stamp.get("refs_containing")
+        if refs is not None:
+            if not isinstance(refs, list) or not refs:
+                bad.append(f"{where} publishes no ref its tree was left on")
+            else:
+                for ref in refs:
+                    if not isinstance(ref, str) or not ref.startswith("refs/"):
+                        bad.append(
+                            f"{where} names {ref!r} as a ref containing its tree, but a "
+                            f"ref must be a full refs/... name"
+                        )
+    return bad
+
+
 def _regenerated_boards_are_stamped_after_the_rows_they_summarize_unbound(root) -> list[str]:
     """A board rebuilt at publish must be stamped after the row it summarizes.
 
@@ -8095,6 +8140,7 @@ def main() -> int:
     bad_dashboard_cumulative_is_the_product_of_its_chain = _dashboard_cumulative_is_the_product_of_its_chain_unbound(root)
     bad_dashboard_point_sequence_is_numbered_and_unique = _dashboard_point_sequence_is_numbered_and_unique_unbound(root)
     bad_regenerated_boards_are_stamped_after_the_rows_they_summarize = _regenerated_boards_are_stamped_after_the_rows_they_summarize_unbound(root)
+    bad_publish_stamps_declare_their_contract_and_refs = _publish_stamps_declare_their_contract_and_refs_unbound(root)
     bad_published_stamp_ids_full = _published_stamp_ids_full_unbound(root)
     bad_proposals_ids_unique = _proposals_ids_unique_unbound(root)
     bad_gate_cycle_field_identity = _gate_cycle_field_identity_unbound(root)
@@ -8394,6 +8440,9 @@ def main() -> int:
         (not bad_regenerated_boards_are_stamped_after_the_rows_they_summarize,
          "a regenerated board is stamped before the ledger row it summarizes: "
          + "; ".join(bad_regenerated_boards_are_stamped_after_the_rows_they_summarize)),
+        (not bad_publish_stamps_declare_their_contract_and_refs,
+         "a publish stamp does not declare a contract a reader implements or a full ref: "
+         + "; ".join(bad_publish_stamps_declare_their_contract_and_refs)),
         (not bad_published_stamp_ids_full,
          "a publish stamp names an id that is not a full object name: "
          + "; ".join(bad_published_stamp_ids_full)),

@@ -1,0 +1,17 @@
+{
+  "run_id": "034444",
+  "scope_file": "/tmp/scope034444.txt",
+  "files": 168,
+  "command": "python -m pytest $(cat /tmp/scope034444.txt) -q",
+  "baseline": {
+    "passed": 2429
+  },
+  "predicted": {
+    "passed": 2445
+  },
+  "passed": 2445,
+  "failed": 0,
+  "errors": 0,
+  "skipped": 0,
+  "note": "pre-publish: 2445 passed / 0 failed in 324.01s; previous slice (167 files, 2429) plus the new module (+16). No red pre-publish. Slice landed 03:50:48, 4s past T+6 03:50:44; the 168-file slice alone needs ~324s, so the box cannot be met by construction and the overrun is recorded here and in the runbook."
+}
