@@ -4497,6 +4497,73 @@ def _gate_warmup_fields_unbound(root) -> list[str]:
     return bad
 
 
+def _version_candidate_sha_is_the_measured_commit_unbound(root) -> list[str]:
+    """A version's published commit must be the commit its round actually measured.
+
+    Each index entry names a short ``candidate_sha``; the snapshot's ``manifest.json``
+    repeats it; the ledger row records the full ``candidate.sha`` that the gate ran
+    against.  Those three are the only link between "v011 exists" and "this code was
+    measured", and nothing chained them: a bundle could be published for a commit the
+    round never built, or the index and the manifest could name two different commits
+    of the same version.  Measured: 11 versions, the index equals the manifest and the
+    manifest's short sha is a prefix of the ledger's full sha.
+    """
+    bad: list[str] = []
+    versions = Path(root) / "benchmarks" / "results" / "versions"
+    ledger = Path(root) / "benchmarks" / "ledger"
+    index = versions / "index.json"
+    if not index.is_file() or not ledger.is_dir():
+        return bad
+    try:
+        doc = load(index)
+    except (OSError, ValueError):
+        return bad
+    if not isinstance(doc, dict):
+        return bad
+    entries = doc.get("versions")
+    if not isinstance(entries, list):
+        return bad
+    for entry in entries:
+        if not isinstance(entry, dict):
+            continue
+        name = entry.get("version")
+        run = entry.get("run_id")
+        short = entry.get("candidate_sha")
+        if not isinstance(short, str) or not short:
+            continue
+        if isinstance(name, str):
+            manifest_path = versions / name / "manifest.json"
+            if manifest_path.is_file():
+                try:
+                    manifest = load(manifest_path)
+                except (OSError, ValueError):
+                    manifest = None
+                if isinstance(manifest, dict):
+                    stated = manifest.get("candidate_sha")
+                    if isinstance(stated, str) and stated != short:
+                        bad.append(
+                            f"versions/index.json names commit {short!r} for {name!r}, but "
+                            f"{name}/manifest.json names {stated!r}"
+                        )
+        if not isinstance(run, str):
+            continue
+        row_path = ledger / f"{run}.json"
+        if not row_path.is_file():
+            continue
+        try:
+            row = load(row_path)
+        except (OSError, ValueError):
+            continue
+        candidate = row.get("candidate") if isinstance(row, dict) else None
+        full = candidate.get("sha") if isinstance(candidate, dict) else None
+        if isinstance(full, str) and full and not full.startswith(short):
+            bad.append(
+                f"versions/index.json names commit {short!r} for {name!r}, but its ledger row "
+                f"measured {full!r}"
+            )
+    return bad
+
+
 def _version_index_echoes_the_row_timestamp_unbound(root) -> list[str]:
     """A snapshot's timestamp in the index must be the ledger row's own timestamp.
 
@@ -7832,6 +7899,7 @@ def main() -> int:
     bad_dashboard_cycles_echo_the_ledger = _dashboard_cycles_echo_the_ledger_unbound(root)
     bad_gate_registry_summary_matches_its_status_table = _gate_registry_summary_matches_its_status_table_unbound(root)
     bad_version_index_echoes_the_row_timestamp = _version_index_echoes_the_row_timestamp_unbound(root)
+    bad_version_candidate_sha_is_the_measured_commit = _version_candidate_sha_is_the_measured_commit_unbound(root)
     bad_published_stamp_ids_full = _published_stamp_ids_full_unbound(root)
     bad_proposals_ids_unique = _proposals_ids_unique_unbound(root)
     bad_gate_cycle_field_identity = _gate_cycle_field_identity_unbound(root)
@@ -8119,6 +8187,9 @@ def main() -> int:
         (not bad_version_index_echoes_the_row_timestamp,
          "a version is dated differently in the index than in its ledger row: "
          + "; ".join(bad_version_index_echoes_the_row_timestamp)),
+        (not bad_version_candidate_sha_is_the_measured_commit,
+         "a version's published commit is not the commit its round measured: "
+         + "; ".join(bad_version_candidate_sha_is_the_measured_commit)),
         (not bad_published_stamp_ids_full,
          "a publish stamp names an id that is not a full object name: "
          + "; ".join(bad_published_stamp_ids_full)),
