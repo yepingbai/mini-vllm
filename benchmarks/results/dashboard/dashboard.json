@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-20T09:10:39+0800",
+ "generated_at": "2026-12-20T09:28:22+0800",
  "git": {
-  "branch": "bench-dev-improved-090624-agent1",
-  "head_sha": "fd697b51",
-  "head_subject": "bench(090624): record the thirty-fourth reader round (gate artifact run identity)"
+  "branch": "bench-dev-improved-092326-agent1",
+  "head_sha": "6592ed74",
+  "head_subject": "bench(092326): record the thirty-fifth reader round (trend figure vs ledger rows)"
  },
  "summary": {
-  "cycles": 1456,
+  "cycles": 1457,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 1.0995477010754384,
@@ -17483,6 +17483,18 @@
    "n": 1456,
    "run_id": "090624",
    "created_at": "2026-12-20T09:07:23+0800",
+   "decision": "rejected",
+   "perf_index": null,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 1457,
+   "run_id": "092326",
+   "created_at": "2026-12-20T09:25:04+0800",
    "decision": "rejected",
    "perf_index": null,
    "cumulative": 2.8371683108159402,
