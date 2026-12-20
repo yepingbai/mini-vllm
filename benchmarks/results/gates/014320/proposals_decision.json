@@ -4,7 +4,7 @@
  "approved": {
   "id": "014320-reader-registry-summary-status",
   "landed": {
-   "commit": "PLACEHOLDER",
+   "commit": "672250089040779f433312d1de67888ae8427f52",
    "files": [
     "scripts/check_release_state.py",
     "tests/test_check_release_state_gate_registry_summary_matches_its_status_table.py"
