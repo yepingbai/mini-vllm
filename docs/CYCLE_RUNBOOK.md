@@ -53632,3 +53632,9 @@ runbook 是只能追加的，那些句子改不了；判它们只会永久报同
 发布后同一切片（`/tmp/scope042408.txt`，170 个文件）**2479 passed / 0 failed**，用时 324.73 秒（日志落盘 04:42:02），与 `pytest.json` 记的 2479 一致；预发布那一片也全绿。
 
 `prerelease` 推进到 `2c1d6fd5`（`a37498ae..2c1d6fd5`，施工 `cacd6c2c` + 决议补记 `e96c4845` + 产物 `6453ea7c` + 派生 `087c0627`）。`check_evidence.py` PASS，`check_release_state.py --ref HEAD` 报 `problems: []`。
+
+## 7.746 第 044443 轮：发布链的日期必须随名次上升（新增只读臂，无性能主张）
+
+`scripts/check_release_state.py` 新增 `_version_index_chain_is_dated_in_rank_order_unbound`——`benchmarks/results/versions/index.json` 是一条链：第 N 项建在第 N-1 项之上。标签臂读的是每一项落在哪个位置，行日期臂读的是每一项的日期与它自己那行 ledger 的关系，但没有任何臂把各条日期互相读一遍——一个被插到更早版本号下的条目、或一条用重新取过时间戳的快照重建出来的链，可以让某一项的日期早于它所承接的那次发布，而所有逐条读的臂仍然全绿。实测 **11 个条目，每一条时间戳都不早于它前面那条**。
+
+新增 `tests/test_check_release_state_version_index_chain_is_dated_in_rank_order.py`（17 个用例）。本轮**超时**：T+6 为 04:50:43。171 个文件的切片在 04:48:29 落盘，却是 **2493 passed / 3 failed**（`/tmp/pytest044443_pre.log`），三条红全部出自读到「写了一半的轮次」：`A6-changed-file-missing` 指向 `gates/044443/pytest.json`（该产物在切片启动之后才写盘）、无回执人口普查数到了还没有 ledger 行的 gate 目录、suite 引用臂读到 `no_gate.json` 引用了当时不在盘上的 `pytest.json`。产物补齐后这三条复跑转绿，但整片预发布仍按红记录，施工不落地，按 timeout 记账。照实记录，不藏。

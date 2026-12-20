@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-21T04:31:21+0800",
+ "generated_at": "2026-12-21T04:55:45+0800",
  "git": {
-  "branch": "bench-dev-improved-042408-agent1",
-  "head_sha": "6453ea7c",
-  "head_subject": "bench: cycle 042408 ledger row (no_gate, 2479 passed)"
+  "branch": "bench-dev-improved-044443-agent1",
+  "head_sha": "9b5c0fc4",
+  "head_subject": "docs: post-publish slice for cycle 042408 (2479 passed)"
  },
  "summary": {
-  "cycles": 1519,
+  "cycles": 1520,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 1.0995477010754384,
@@ -18240,6 +18240,18 @@
    "run_id": "042408",
    "created_at": "2026-12-21T04:31:05+0800",
    "decision": "rejected",
+   "perf_index": null,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 1520,
+   "run_id": "044443",
+   "created_at": "2026-12-21T04:48:40+0800",
+   "decision": "timeout",
    "perf_index": null,
    "cumulative": 2.8371683108159402,
    "b1": null,

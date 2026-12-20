@@ -7,7 +7,7 @@
 
 - 最近 accepted：`033005`，perf_index **1.100**
 - 累计 accepted 倍数（几何链乘，非端到端）：**2.837×**——11 版逐轮同轮 ABBA 比值连乘，非端到端 A/B；端点实测 2.01×（95% CI 1.90–2.11，gates/204001）
-- accepted / 总轮次：**11 / 1519**
+- accepted / 总轮次：**11 / 1520**
 - 最新 B1：**15.94 tok/s**；B8：**78.76 tok/s**；prefill512 TTFT：**902 ms**（最后一条 accepted：`033005` · 2026-12-03）
 
 ## perf_index 曲线
@@ -1616,6 +1616,7 @@ TL 批的是 `lane7-030321-row-dependent-decode-panel-count`：把 `mini_vllm/la
 | 1517 | `034444` | 2026-12-21T03:50:56 | rejected | — | — → — | — → — | — → — | None/None | no perf claim: one read-only reader arm (a publish stamp must declare a contract a reader implements and a full ref), timed path untouched |
 | 1518 | `040427` | 2026-12-21T04:10:33 | rejected | — | — → — | — → — | — → — | None/None | no perf claim: one read-only reader arm (the runbook's numbered sections must each appear once, in rising order), timed path untouched |
 | 1519 | `042408` | 2026-12-21T04:31:05 | rejected | — | — → — | — → — | — → — | None/None | no perf claim: one read-only reader arm (a version's label must be its rank in the release chain), timed path untouched |
+| 1520 | `044443` | 2026-12-21T04:48:40 | timeout | — | — → — | — → — | — → — | None/None | timed out: the reader arm was written and the 171-file slice ran, but the pre-publish slice reported 3 self-inflicted reds (arms reading the half-written round) and T+6 04:50:43 passed before a green slice could be committed |
 
 ## 读图规则
 

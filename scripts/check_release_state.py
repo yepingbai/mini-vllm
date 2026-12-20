@@ -4497,6 +4497,67 @@ def _gate_warmup_fields_unbound(root) -> list[str]:
     return bad
 
 
+def _version_index_chain_is_dated_in_rank_order_unbound(root) -> list[str]:
+    """The chain's dates must rise with its ranks.
+
+    ``versions/index.json`` is the release chain: entry N is release N, built on
+    entry N-1.  The label arm reads where each entry sits and the row arm reads
+    each entry's date against its ledger row, but nothing reads the dates against
+    each other -- an entry inserted under an older version, or a chain rebuilt
+    from bundles whose stamps were re-taken, could carry a date earlier than the
+    release it lands after and still satisfy every per-entry reader.  Measured:
+    11 entries, each stamp at or after the one before it.
+    """
+    bad: list[str] = []
+    path = Path(root) / "benchmarks" / "results" / "versions" / "index.json"
+    if not path.is_file():
+        return bad
+    try:
+        doc = load(path)
+    except (OSError, ValueError):
+        return bad
+    entries = doc.get("versions") if isinstance(doc, dict) else None
+    if not isinstance(entries, list):
+        return bad
+
+    def instant(value):
+        if not isinstance(value, str):
+            return None
+        text = value.strip()
+        if not text:
+            return None
+        try:
+            stamp = datetime.fromisoformat(text.replace("Z", "+00:00"))
+        except ValueError:
+            return None
+        return stamp
+
+    def placed(stamp):
+        if stamp is None or stamp.tzinfo is None:
+            return None
+        return stamp
+
+    previous = None
+    previous_label = None
+    for rank, entry in enumerate(entries, 1):
+        if not isinstance(entry, dict):
+            continue
+        stamp = placed(instant(entry.get("created_at")))
+        if stamp is None:
+            continue
+        label = entry.get("version")
+        if not isinstance(label, str):
+            label = f"entry {rank}"
+        if previous is not None and stamp < previous:
+            bad.append(
+                f"benchmarks/results/versions/index.json {label} is dated "
+                f"{entry.get('created_at')} before the {previous_label} it lands after"
+            )
+        previous = stamp
+        previous_label = label
+    return bad
+
+
 def _version_index_label_is_its_rank_unbound(root) -> list[str]:
     """A version's label must be its rank in the release chain.
 
@@ -8228,6 +8289,7 @@ def main() -> int:
     bad_regenerated_boards_are_stamped_after_the_rows_they_summarize = _regenerated_boards_are_stamped_after_the_rows_they_summarize_unbound(root)
     bad_publish_stamps_declare_their_contract_and_refs = _publish_stamps_declare_their_contract_and_refs_unbound(root)
     bad_runbook_headings_are_distinct_and_in_order = _runbook_headings_are_distinct_and_in_order_unbound(root)
+    bad_version_index_chain_is_dated_in_rank_order = _version_index_chain_is_dated_in_rank_order_unbound(root)
     bad_version_index_label_is_its_rank = _version_index_label_is_its_rank_unbound(root)
     bad_published_stamp_ids_full = _published_stamp_ids_full_unbound(root)
     bad_proposals_ids_unique = _proposals_ids_unique_unbound(root)
@@ -8534,6 +8596,9 @@ def main() -> int:
         (not bad_runbook_headings_are_distinct_and_in_order,
          "the runbook numbers a section twice or out of order: "
          + "; ".join(bad_runbook_headings_are_distinct_and_in_order)),
+        (not bad_version_index_chain_is_dated_in_rank_order,
+         "a version index entry is dated before the release it lands after: "
+         + "; ".join(bad_version_index_chain_is_dated_in_rank_order)),
         (not bad_version_index_label_is_its_rank,
          "a version index entry is not labelled with its rank in the chain: "
          + "; ".join(bad_version_index_label_is_its_rank)),
