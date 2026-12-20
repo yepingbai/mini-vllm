@@ -53494,3 +53494,9 @@ runbook 是只能追加的，那些句子改不了；判它们只会永久报同
 `scripts/check_release_state.py` 新增 `_gate_registry_totals_its_entries_unbound`——`gate_registry.json` 一边列 `entries`（每条 ledger 记录一行），一边给出 `by_decision` 的决策×状态交叉表（看板用它展示「历史里到底有多少轮真被量过」），还有 `summary.entries`。此前没有任何一处把这些合计与它们合计的那些行对过，于是登记表可以在表里数一次、在合计里数两次，而每一行单看都是真的。实测 **1507 条条目，4 个决策合计与全部 24 个格子都与行一致，`summary.entries` 正是列表长度**。
 
 新增 `tests/test_check_release_state_gate_registry_totals_its_entries.py`（16 个用例）。预发布切片 159 个文件 **2301 passed / 0 failed**，用时 315.31 秒（`/tmp/pytest004548-r2_pre.log`，落盘 00:51:44）；基线 2285 → 2301（+16）。切片落盘 00:51:44 在 T+6 之内，施工提交落在 00:51:51，比 T+6（00:51:48）晚 3 秒；照实记录。
+
+## 7.723 发布后实测（2026-12-21 01:02）：同一片 159 个文件，2301 passed / 0 failed
+
+发布后同一切片（`/tmp/scope004548-r2.txt`，159 个文件）**2301 passed / 0 failed**，用时 317.29 秒（日志落盘 01:02:20），与 `pytest.json` 记的 2301 一致；预发布那一片也全绿。
+
+`prerelease` 推进到 `cb34de7f`（`c7145696..cb34de7f`，施工 `7a0ea8cc` + 产物 `6b6d414f` + 派生 `cb34de7f`）。`check_evidence.py` PASS，`check_release_state.py --ref HEAD` 报 `problems: []`。
