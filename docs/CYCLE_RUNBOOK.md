@@ -53470,3 +53470,9 @@ runbook 是只能追加的，那些句子改不了；判它们只会永久报同
 `scripts/check_release_state.py` 新增 `_dashboard_versions_echo_the_index_unbound`——`dashboard.json` 的 `versions` 数组就是发布出去那张页面上的版本表，每个版本给出它的 run、倍率与累计倍率；`index.json` 才是权威清单。两份文件由同一次 publish 重建，却从来没有谁把它们比过，于是读者点开的那张表可以对某个版本印出与索引（以及发布说明）不同的倍率或累计倍率，而两个文件各自看都合法。实测 **11 个版本，`version`/`run_id`/`perf_index`/`cumulative` 四个字段两边完全一致**。
 
 新增 `tests/test_check_release_state_dashboard_versions_echo_the_index.py`（16 个用例）。预发布切片 157 个文件 **2269 passed / 0 failed**，用时 311.72 秒（`/tmp/pytest000708_pre.log`，落盘 00:13:00）；基线 2253 → 2269（+16）。
+
+## 7.719 发布后实测（2026-12-21 00:23）：同一片 157 个文件，2269 passed / 0 failed
+
+发布后同一切片（`/tmp/scope000708.txt`，157 个文件）**2269 passed / 0 failed**，用时 311.19 秒（日志落盘 00:23:39），与 `pytest.json` 记的 2269 一致；预发布那一片也全绿。
+
+`prerelease` 推进到 `01d0f9b8`（`e709d47b..01d0f9b8`，施工 `85e61f9a` + 产物 `2c802539` + 派生 `01d0f9b8`）。施工提交落在 00:13:07，比 T+6（00:13:08）早 1 秒。第一次往 `prerelease` cherry-pick 时把已合入的派生提交 `e709d47b` 又挑了一遍（`$(git rev-parse --short HEAD)` 在切到 `prerelease` 之后才展开，取到的是旧 tip），在 runbook 上撞出冲突；`--abort` 后按 `e5d2806b 3f7d061d 2cd4b077` 顺序重挑三个提交才干净落地——这是本轮唯一一次需要返工的动作。`check_evidence.py` PASS，`check_release_state.py --ref HEAD` 报 `problems: []`。
