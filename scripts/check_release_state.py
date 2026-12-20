@@ -4497,6 +4497,44 @@ def _gate_warmup_fields_unbound(root) -> list[str]:
     return bad
 
 
+def _pytest_run_id_identity_unbound(root) -> list[str]:
+    """A pytest record must name the run whose directory holds it.
+
+    ``pytest.json`` carries a ``run_id`` and is filed under ``gates/<run>/``; the
+    archive resolves a record by its directory, and the ledger resolves it by the
+    id inside.  The arms that read the record read its counts, its files and its
+    published stamp -- none compared the id it states with the directory it sits
+    in, so a record could be copied into another run's directory (or keep the id
+    of the run it was cloned from) and both citations would still resolve.
+    Measured: 208 records state a run id and in all 208 it equals the directory
+    name; older sibling documents in the same directories do use other ids
+    (``comparison.json`` files carry ``20261203-005207``-style stamps), which is
+    why the arm reads only ``pytest.json``.
+
+    Not judged: a record with no ``run_id`` string (the older shapes), and every
+    other document in the gate directories.
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    if not gates.is_dir():
+        return bad
+    for path in sorted(gates.glob("*/pytest.json")):
+        doc = load(path)
+        if not isinstance(doc, dict):
+            continue
+        run_id = doc.get("run_id")
+        if not isinstance(run_id, str) or not run_id.strip():
+            continue
+        directory = path.parent.name
+        if run_id.strip() == directory:
+            continue
+        bad.append(
+            f"gates/{directory}/pytest.json states run_id {run_id.strip()!r}: the record is filed "
+            f"under {directory!r}, so the id it names is not the run it belongs to"
+        )
+    return bad
+
+
 def _pytest_command_scope_agreement_unbound(root) -> list[str]:
     """A record's command must expand the scope file the record cites.
 
@@ -6747,6 +6785,7 @@ def main() -> int:
     bad_pytest_command_scope = _pytest_command_scope_unbound(root)
     bad_gate_config_rounds = _gate_config_rounds_unbound(root)
     bad_gate_warmup_fields = _gate_warmup_fields_unbound(root)
+    bad_pytest_run_id_identity = _pytest_run_id_identity_unbound(root)
     bad_pytest_command_scope_agreement = _pytest_command_scope_agreement_unbound(root)
     bad_pytest_suite_shrink = _pytest_suite_shrink_unbound(root)
     bad_pytest_scope_file_agreement = _pytest_scope_file_agreement_unbound(root)
@@ -6976,6 +7015,9 @@ def main() -> int:
         (not bad_ledger_gate_model_echo,
          "a ledger row names a different model than its gate measured: "
          + "; ".join(bad_ledger_gate_model_echo)),
+        (not bad_pytest_run_id_identity,
+         "a pytest record is filed under a run id it does not name: "
+         + "; ".join(bad_pytest_run_id_identity)),
         (not bad_pytest_command_scope_agreement,
          "a pytest record commands a different scope file than it cites: "
          + "; ".join(bad_pytest_command_scope_agreement)),

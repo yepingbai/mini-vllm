@@ -1,0 +1,28 @@
+{
+ "run_id": "200049",
+ "tl": "lead",
+ "approved": {
+  "id": "pytest-run-id-identity-200049",
+  "landed": {
+   "commit": "81a484b802799f65577ace2bb3549fe5462925dd",
+   "files": [
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_pytest_run_id_identity.py"
+   ]
+  }
+ },
+ "rejected": [
+  {
+   "id": "run-id-identity-all-documents-200049",
+   "why": "50 documents disagree by design: comparison.json files carry timestamp stamps like 20261203-005207, so the arm reads only pytest.json"
+  },
+  {
+   "id": "published-refs-name-prerelease-200049",
+   "why": "227 of 320 stamps do not name prerelease; most predate the field's current meaning, and the run-tree-sha arm already anchors the commit itself"
+  },
+  {
+   "id": "pytest-files-are-python-200049",
+   "why": "3456 of 3456 already end in .py, so the arm is a no-op today; the existence arm already forces every entry to resolve to a file"
+  }
+ ]
+}
