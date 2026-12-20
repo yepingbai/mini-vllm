@@ -1,0 +1,28 @@
+{
+ "run_id": "185332",
+ "tl": "lead",
+ "approved": {
+  "id": "regenerated-artifacts-exist-185332",
+  "landed": {
+   "commit": "bb2bce2353d78a3424e4c9fe5f9c9c2e8777c4da",
+   "files": [
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_regenerated_artifacts.py"
+   ]
+  }
+ },
+ "rejected": [
+  {
+   "id": "regenerated-list-requires-all-185332",
+   "why": "1159 of 1409 records predate the field, so demanding one would red history for a convention it never had"
+  },
+  {
+   "id": "regenerated-list-equals-publish-output-185332",
+   "why": "56 distinct lists exist because the publish step grew over time (dashboard and trend pages were added), so binding every record to today's output set would red most of the archive for being older"
+  },
+  {
+   "id": "regenerated-list-sorted-185332",
+   "why": "the list is written in the writer's own order, and that order counts nothing -- the arm that matters is whether the named file exists, which this round adds"
+  }
+ ]
+}
