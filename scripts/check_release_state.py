@@ -4497,6 +4497,61 @@ def _gate_warmup_fields_unbound(root) -> list[str]:
     return bad
 
 
+def _ledger_gate_model_echo_unbound(root) -> list[str]:
+    """The ledger row must echo the engine its gate measured.
+
+    A gate's ``comparison.json`` names the checkpoint twice, and the
+    ``_gate_model_identity_unbound`` arm keeps those two halves honest.  The
+    ledger row states the same pair again -- ``model.path`` and
+    ``model.sha256`` -- as the cycle's own summary of what it measured, and no
+    arm read the row's copy.  A row can therefore publish the digest of a
+    different checkpoint than the gate beside it certifies while both files
+    stay internally consistent, and the published record then names weights the
+    run never loaded.
+
+    Measured: 63 archived cycles state a model path and a sha256 in both the row
+    and the gate's accuracy block, and all 63 pairs agree on both.
+
+    Not judged: a row with no ``model`` block or no gate beside it, and either
+    side where the value is absent or not a string -- silence is not
+    disagreement.
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    if not gates.is_dir():
+        return bad
+    for path in sorted(gates.glob("*/comparison.json")):
+        run = path.parent.name
+        row_path = Path(root) / "benchmarks" / "ledger" / f"{run}.json"
+        if not row_path.is_file():
+            continue
+        doc = load(path)
+        row = load(row_path)
+        if not isinstance(doc, dict) or not isinstance(row, dict):
+            continue
+        accuracy = doc.get("accuracy")
+        model = row.get("model")
+        if not isinstance(accuracy, dict) or not isinstance(model, dict):
+            continue
+        echoed_path = model.get("path")
+        timed = doc.get("model")
+        if (isinstance(echoed_path, str) and isinstance(timed, str)
+                and echoed_path != timed):
+            bad.append(
+                f"gates/{run}/comparison.json times {timed}, but its ledger row "
+                f"records {echoed_path}"
+            )
+        echoed_sha = model.get("sha256")
+        certified = accuracy.get("model_sha256")
+        if (isinstance(echoed_sha, str) and isinstance(certified, str)
+                and echoed_sha != certified):
+            bad.append(
+                f"gates/{run}/comparison.json certifies weights {certified}, but "
+                f"its ledger row records {echoed_sha}"
+            )
+    return bad
+
+
 def _gate_golden_set_unbound(root) -> list[str]:
     """A gate must certify the golden set the tree actually holds.
 
@@ -6246,6 +6301,7 @@ def main() -> int:
     bad_pytest_command_scope = _pytest_command_scope_unbound(root)
     bad_gate_config_rounds = _gate_config_rounds_unbound(root)
     bad_gate_warmup_fields = _gate_warmup_fields_unbound(root)
+    bad_ledger_gate_model_echo = _ledger_gate_model_echo_unbound(root)
     bad_gate_golden_set = _gate_golden_set_unbound(root)
     bad_gate_commit_identity = _gate_commit_identity_unbound(root)
     bad_pytest_predicted_baseline = _pytest_predicted_baseline_unbound(root)
@@ -6462,6 +6518,9 @@ def main() -> int:
         (not bad_gate_model_identity,
          "a gate measured two different models in one run: "
          + "; ".join(bad_gate_model_identity)),
+        (not bad_ledger_gate_model_echo,
+         "a ledger row names a different model than its gate measured: "
+         + "; ".join(bad_ledger_gate_model_echo)),
         (not bad_gate_argv_config,
          "a gate's recorded command line contradicts its own config: "
          + "; ".join(bad_gate_argv_config)),
