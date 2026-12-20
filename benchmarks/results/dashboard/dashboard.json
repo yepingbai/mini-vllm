@@ -1,9 +1,9 @@
 {
- "generated_at": "2026-12-21T06:48:21+0800",
+ "generated_at": "2026-12-21T06:54:29+0800",
  "git": {
   "branch": "bench-dev-improved-064755-agent1",
-  "head_sha": "f0dc9500",
-  "head_subject": "docs: post-publish slice for cycle 062757 (2565 passed)"
+  "head_sha": "be1b1027",
+  "head_subject": "bench: file cycle 064755 decision record"
  },
  "summary": {
   "cycles": 1525,
