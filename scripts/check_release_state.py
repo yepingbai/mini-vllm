@@ -4458,6 +4458,45 @@ def _gate_config_rounds_unbound(root) -> list[str]:
     return bad
 
 
+def _gate_warmup_fields_unbound(root) -> list[str]:
+    """A gate must declare its warm-up contract as a unit.
+
+    ``config`` carries three fields about the warm-up between samples:
+    ``burn_in`` (how many samples are dropped), ``cooldown`` (the pause between
+    rounds) and ``min_samples`` (how many samples the ratio is taken over).  A
+    config that declares one or two of them and drops the rest reads as if it
+    stated the warm-up while leaving the reader unable to reproduce it: a burn-in
+    without ``min_samples`` does not say what the median was taken over, and a
+    cooldown without ``burn_in`` does not say what was cooled.
+
+    Measured: 74 archived configs -- 65 declare all three, 9 declare none (the
+    same nine that predate ``min_perf_index``, i.e. the older schema), and none
+    declares a proper subset.
+
+    Not judged: a comparison file with no config at all; an explicit ``null``
+    counts as absent, so the older schema is a clean absence rather than a
+    finding.
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    if not gates.is_dir():
+        return bad
+    fields = ("burn_in", "cooldown", "min_samples")
+    for path in sorted(gates.glob("*/comparison.json")):
+        doc = load(path)
+        config = doc.get("config") if isinstance(doc, dict) else None
+        if not isinstance(config, dict):
+            continue
+        declared = [name for name in fields if config.get(name) is not None]
+        missing = [name for name in fields if config.get(name) is None]
+        if declared and missing:
+            bad.append(
+                f"gates/{path.parent.name}/comparison.json declares "
+                f"{', '.join(declared)} but not {', '.join(missing)}"
+            )
+    return bad
+
+
 def _accuracy_gate_claim_unbound(root) -> list[str]:
     """A row that ticks the accuracy gate must carry a full accuracy block.
 
@@ -5890,6 +5929,7 @@ def main() -> int:
     bad_gate_verdict_reason = _gate_verdict_reason_unbound(root)
     bad_pytest_command_scope = _pytest_command_scope_unbound(root)
     bad_gate_config_rounds = _gate_config_rounds_unbound(root)
+    bad_gate_warmup_fields = _gate_warmup_fields_unbound(root)
     bad_proposal_outcome = _proposal_outcome_word_unbound(root)
 
     summary = (load(root / "benchmarks/results/dashboard/dashboard.json").get("summary") or {})
@@ -6082,6 +6122,9 @@ def main() -> int:
         (not bad_gate_config_rounds,
          "a gate declares rounds other than the four its bar is sized for: "
          + "; ".join(bad_gate_config_rounds)),
+        (not bad_gate_warmup_fields,
+         "a gate declares only part of its warm-up contract: "
+         + "; ".join(bad_gate_warmup_fields)),
         (not bad_proposal_ids, "a proposal file repeats an id: "
                                + "; ".join(bad_proposal_ids)),
         (not bad_scope, "a round changed less than the scope it was approved for: "
