@@ -1,0 +1,52 @@
+{
+  "run_id": "110539",
+  "agent": "agent1",
+  "base_sha": "19d62a738beb552337f6835fd3d5561bfada5160",
+  "proposals": [
+    {
+      "id": "proposal-outcome-word-110539",
+      "lane": "read-only-checker",
+      "claim": "a proposal that states its own outcome must be the one the decision file records: the id that says approved is the approved id, and every id that says rejected is on the rejected list",
+      "measured": {
+        "gate_dirs_with_both_files": null,
+        "proposals_stating_approved": 14,
+        "proposals_stating_rejected": 120,
+        "proposals_stating_no_outcome": 2434,
+        "outcome_words_the_decision_contradicts": 0
+      },
+      "outcome": "approved",
+      "files": [
+        "scripts/check_release_state.py",
+        "tests/test_check_release_state_proposal_outcome.py"
+      ],
+      "note": "no timed file is read or written; the arm reads only benchmarks/results/gates/*/proposals.json and proposals_decision.json"
+    },
+    {
+      "id": "proposal-outcome-empty-claim",
+      "lane": "read-only-checker",
+      "claim": "a proposal file with no proposals at all is a contradiction",
+      "measured": {},
+      "outcome": "rejected",
+      "note": "an empty proposal list is a legitimate shape for a round that measured nothing, and no real gate dir has one; the rule would judge intent, not a claim"
+    },
+    {
+      "id": "proposal-outcome-coverage",
+      "lane": "read-only-checker",
+      "claim": "every proposal must be decided, one way or the other",
+      "measured": {
+        "gate_dirs_undecided_proposals": 42,
+        "gate_dirs_total": 84
+      },
+      "outcome": "rejected",
+      "note": "42 of 84 gate dirs leave some proposal undecided, so this is the archive's normal shape; enforcing it would red half the history"
+    },
+    {
+      "id": "proposal-outcome-notes",
+      "lane": "read-only-checker",
+      "claim": "each rejected proposal's why must name a measurement",
+      "measured": {},
+      "outcome": "rejected",
+      "note": "deciding whether prose cites a number is a judgement, not a parse; the arm would have to guess at wording"
+    }
+  ]
+}
