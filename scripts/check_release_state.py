@@ -4497,6 +4497,51 @@ def _gate_warmup_fields_unbound(root) -> list[str]:
     return bad
 
 
+def _gate_model_identity_unbound(root) -> list[str]:
+    """A gate's two halves must have measured the same engine.
+
+    ``comparison.json`` carries the model twice: once for the timed path and
+    once inside the accuracy block that certifies the output.  Nothing compared
+    them until this arm, so a file could time one checkpoint and certify another
+    and still pass every shape check -- the sha256 of the weights it names is the
+    whole identity of what was measured.
+
+    Measured: 72 archived gates record both a model path and a model sha256 in
+    each half, and all 72 pairs agree on both -- a single engine per run.
+
+    Not judged: a gate missing either half (older schema), and any side where
+    the value is absent or not a string -- silence is not disagreement.
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    if not gates.is_dir():
+        return bad
+    for path in sorted(gates.glob("*/comparison.json")):
+        doc = load(path)
+        if not isinstance(doc, dict):
+            continue
+        accuracy = doc.get("accuracy")
+        if not isinstance(accuracy, dict):
+            continue
+        name = f"gates/{path.parent.name}/comparison.json"
+        measured = doc.get("model")
+        certified = accuracy.get("model")
+        if isinstance(measured, str) and isinstance(certified, str) and measured != certified:
+            bad.append(
+                f"{name}: it times {measured}, but its accuracy block certifies "
+                f"{certified}"
+            )
+        measured_sha = doc.get("model_sha256")
+        certified_sha = accuracy.get("model_sha256")
+        if (isinstance(measured_sha, str) and isinstance(certified_sha, str)
+                and measured_sha != certified_sha):
+            bad.append(
+                f"{name}: its timed weights hash to {measured_sha}, but its "
+                f"accuracy block certifies {certified_sha}"
+            )
+    return bad
+
+
 def _gate_argv_config_unbound(root) -> list[str]:
     """The command line a gate records must produce the config it records.
 
@@ -6027,6 +6072,7 @@ def main() -> int:
     bad_pytest_command_scope = _pytest_command_scope_unbound(root)
     bad_gate_config_rounds = _gate_config_rounds_unbound(root)
     bad_gate_warmup_fields = _gate_warmup_fields_unbound(root)
+    bad_gate_model_identity = _gate_model_identity_unbound(root)
     bad_gate_argv_config = _gate_argv_config_unbound(root)
     bad_proposal_outcome = _proposal_outcome_word_unbound(root)
 
@@ -6223,6 +6269,9 @@ def main() -> int:
         (not bad_gate_warmup_fields,
          "a gate declares only part of its warm-up contract: "
          + "; ".join(bad_gate_warmup_fields)),
+        (not bad_gate_model_identity,
+         "a gate measured two different models in one run: "
+         + "; ".join(bad_gate_model_identity)),
         (not bad_gate_argv_config,
          "a gate's recorded command line contradicts its own config: "
          + "; ".join(bad_gate_argv_config)),
