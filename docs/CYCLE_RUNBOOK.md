@@ -52746,3 +52746,15 @@ runbook 是只能追加的，那些句子改不了；判它们只会永久报同
 **反例记录。** 一开始想把「条目记了 G4 而那一行没有 tick」也判成矛盾，量到 0 例的同时发现合成夹具里注册表条目常常有 `recorded_g4: true` 而行里没有 `gates` 块，这条会把 `tests/test_release_state.py` 里的既有用例红掉——按「一侧没写就不判」收窄，只判两边都是布尔的情形。
 
 **计数。** 1457 条条目对 1457 行：`measured` 93、`empty` 11、`null` 1353，形状不符 0；`recorded_g4` 不符 0；`check_evidence` ERRORS: 0，`check_release_state --ref HEAD` problems: []，套件 1563 passed / 0 failed（基线 1549，+14）；施工 1e144bec 于 09:42:23（起 09:41:14，T+6 09:47:14，盒内）。
+
+## 7.628 Cycle 095842 (tooling): 注册表页面上的那张全表要是注册表的条目
+
+`benchmarks/results/GATE_REGISTRY.md` 是读者真正打开的那一页，它的「全表」一行一个条目，印着这轮的 decision、recorded G4、structural G4 与 metrics 词；`gate_registry.json` 是同一份普查的机器形态，而所有读账集的检查读的都是 JSON。这一页只有「重新生成后逐字节比对」那一条测试守着，手改出来的表可以给每一轮讲另一个故事，而旁边的 JSON 仍然正确。
+
+**判一条。** 全在页面与 JSON 之间：全表行数等于条目数、run id 的次序等于条目次序、不得有一轮出现两次、不得有 JSON 里没有的 run；每行的 decision / recorded G4 / structural G4 / metrics 四格等于该条目同名字段（页面加粗与 ⚠ 去掉，`—` 表示未测、不算值）。
+
+**不判：** 状态列的中文标签——那是生成器对机器状态的中文渲染，判它要把那套词表再写一遍，而 by_status 交叉已经在数 JSON 自己的机器词；证据列——那是一个渲染出来的字符串（多数是破折号），产物存在性已由 record 那支臂读过；汇总面板——它和 JSON 的 summary 来自同一趟 dump，字节重生成测试已经覆盖，手改会命中的是全表。
+
+**反例记录。** 第一版把「行数不符」直接 return，结果「多出一行 JSON 没有的 run」与「同一轮列两次」两种反例都被行数那条盖住，测试里两条用例红；改成先判表是否存在（没有全表就沉默）、行数只作为一条问题而不提前返回，两个反例才各自说话。
+
+**计数。** 全表 1458 行对 1458 条条目，次序一致，四格不符 0，未知 run 0，重复 0；`check_evidence` ERRORS: 0，`check_release_state --ref HEAD` problems: []，套件 1577 passed / 0 failed（基线 1563，+14）；施工 9d81febd 于 09:59:46（起 09:58:42，T+6 10:04:42，盒内）。

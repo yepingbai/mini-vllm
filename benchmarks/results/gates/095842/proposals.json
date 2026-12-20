@@ -1,0 +1,62 @@
+{
+ "run_id": "095842",
+ "agent": "agent1",
+ "base_sha": "7a6d79d43ea71fa4720a2ebd9724026bde5acaa5",
+ "proposals": [
+  {
+   "id": "registry-table-095842",
+   "lane": "read-only-checker",
+   "claim": "the registry page's full table lists the registry's own entries in its own order: one row per entry with that entry's decision, recorded G4, structural G4 and metrics word",
+   "measured": {
+    "table_rows": 1458,
+    "entries": 1458,
+    "row_order_equals_entry_order": true,
+    "field_mismatches": 0,
+    "unknown_run_rows": 0,
+    "duplicate_rows": 0,
+    "contradictions": 0
+   },
+   "outcome": "approved",
+   "files": [
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_registry_table.py"
+   ],
+   "note": "no timed file is read or written; the arm reads benchmarks/results/GATE_REGISTRY.md and gate_registry.json only"
+  },
+  {
+   "id": "registry-table-status-label",
+   "lane": "read-only-checker",
+   "claim": "each table row's status label is its entry's status",
+   "outcome": "rejected",
+   "measured": {
+    "note": "the label is the generator's Chinese rendering of a machine status; binding it needs that vocabulary a second time, and the by_status cross already counts the machine words the JSON uses"
+   }
+  },
+  {
+   "id": "registry-table-evidence-cell",
+   "lane": "read-only-checker",
+   "claim": "each table row's evidence cell names an artifact that exists",
+   "outcome": "rejected",
+   "measured": {
+    "note": "the cell is one rendered string (an em dash for most rows), and artifact existence is already read by the record arm; a display join adds no second truth"
+   }
+  },
+  {
+   "id": "registry-table-summary-panel",
+   "lane": "read-only-checker",
+   "claim": "the page's summary panel equals the JSON summary block",
+   "outcome": "rejected",
+   "measured": {
+    "note": "the summary panel is written from the same dict the JSON summary is dumped from in one pass, so the byte regeneration test already covers it; the table is the part a hand edit would hit"
+   }
+  },
+  {
+   "id": "perf-gate",
+   "claim": "raise B8 decode throughput",
+   "outcome": "rejected",
+   "measured": {
+    "note": "documented exhausted: best unmerged 1.02917 against a 1.03 bar and a 1.0423 four-round MDE; b8-only lever needs r_b8 >= 1.0927"
+   }
+  }
+ ]
+}
