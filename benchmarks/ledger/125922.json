@@ -1,0 +1,76 @@
+{
+ "schema_version": 1,
+ "run_id": "125922",
+ "created_at": "2026-12-20T13:10:06+0800",
+ "branch": "bench-dev-improved-125922-agent1",
+ "proposal_id": "gate-config-bar-125922",
+ "agent": "agent1",
+ "tl_approval": "APPROVED:gate-config-bar-125922",
+ "tl_signoff": "APPROVED",
+ "decision": "rejected",
+ "reason": "tooling round: a read-only checker arm plus its test module; no timed file is touched and no perf claim is made",
+ "notes": "forty-fourth reader arm reads each archived gate's own config and checks the case list, thread count, prefix cache setting and any recorded bar match the engine: 74 comparison files judged, 65 record a bar, 9 predate the fields, 0 violations. Suite 1679 tests (+15). Three sibling relations were measured and refused: every reader arm being named by a test module (84 of 84, but the modules import the arm so a missing one fails at import), every docs line citation falling inside the cited file (1590 citations, 0 out of range, but the cited file grows every cycle), and a gate scope size matching its files list (the scope file lives in /tmp).",
+ "kind": "no_gate",
+ "config": null,
+ "provenance": null,
+ "rounds": null,
+ "model": {
+  "path": null,
+  "sha256": null
+ },
+ "gate_artifact": "benchmarks/results/gates/125922/no_gate.json",
+ "perf_index": null,
+ "candidate": null,
+ "baseline": null,
+ "metrics": null,
+ "accuracy": {
+  "passed": null,
+  "exact": null,
+  "total": null,
+  "token_agreement": null,
+  "mode": null,
+  "git_commit": null,
+  "model_sha256": null,
+  "golden_sha256": null,
+  "invalid_token_ids": null
+ },
+ "failure_reasons": [
+  "no_unread_variable"
+ ],
+ "gates": {
+  "G0_scope": true,
+  "G1_tests": true,
+  "G2_accuracy": false,
+  "G3_performance": false,
+  "G4_reproducibility": null,
+  "G5_review": false,
+  "G6_merge": false
+ },
+ "main_touched": false,
+ "gate_duration_s": null,
+ "base_sha": "fe6e7e735a697878a8aba8d4c660b99ff1123249",
+ "changed_files": [
+  "scripts/check_release_state.py",
+  "tests/test_check_release_state_gate_config_bar.py",
+  "benchmarks/results/gates/125922/proposals.json",
+  "benchmarks/results/gates/125922/proposals_decision.json",
+  "benchmarks/results/gates/125922/no_gate.json",
+  "benchmarks/results/gates/125922/pytest.json",
+  "benchmarks/ledger/125922.json",
+  "docs/CYCLE_RUNBOOK.md"
+ ],
+ "timed_path_untouched": true,
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/125922/pytest.json",
+  "command": "python -m pytest -q $(cat /tmp/scope125922.txt)",
+  "passed": 1679,
+  "failed": 0,
+  "errors": 0,
+  "skipped": 0,
+  "baseline": {
+   "passed": 1664,
+   "failed": 0
+  }
+ },
+ "one_variable": "a forty-fourth reader arm: an archived gate config must record the case list, thread count, prefix cache setting and bar the engine runs. No timed file is read or written."
+}
