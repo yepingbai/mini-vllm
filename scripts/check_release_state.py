@@ -4128,6 +4128,72 @@ def _row_changed_files_gate_dir_unbound(root) -> list[str]:
     return bad
 
 
+def _gate_config_bar_unbound(root) -> list[str]:
+    """An archived gate's own config must describe the shape the engine runs.
+
+    Every ``gates/<run>/comparison.json`` records the configuration it was
+    measured under and, from schema version 2 on, the bar that judged it.  A file
+    that records a different case list, a different thread count, prefix caching
+    switched on, or a bar looser than the one the engine enforces is not a gate
+    any more: a round pointing at it would be claiming evidence produced under a
+    different measurement.  The case list read here is the same constant the
+    dashboard groups rounds by, so the two cannot drift apart silently.
+
+    Measured: 74 archived comparison files, every one with the same three cases,
+    8 threads and prefix cache off; the 65 that record a bar all record
+    ``min_perf_index`` 1.03, ``max_cv`` 0.08 and the same three floors.  Nine
+    older files (054005, 063006, 104009, 105009, 111014, 112001, 120804, 122800,
+    123839) predate the bar fields and record none of them -- a missing field is
+    not a looser field, so those are skipped rather than judged.
+
+    Not judged: a comparison file whose config is absent or not a mapping, a
+    config that omits a field (older schema), and any threshold key a later
+    schema may add.
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    if not gates.is_dir():
+        return bad
+    cases = sorted(CASES)
+    floors = {"decode_b1": 0.98, "decode_b8": 0.98, "prefill_512": 0.95}
+    for path in sorted(gates.glob("*/comparison.json")):
+        doc = load(path)
+        config = doc.get("config") if isinstance(doc, dict) else None
+        if not isinstance(config, dict):
+            continue
+        problems: list[str] = []
+        recorded_cases = config.get("cases")
+        if isinstance(recorded_cases, list) and sorted(
+            str(name) for name in recorded_cases
+        ) != cases:
+            problems.append(
+                "cases " + ",".join(str(name) for name in recorded_cases)
+            )
+        threads = config.get("threads")
+        if threads is not None and threads != 8:
+            problems.append(f"threads {threads}")
+        prefix_cache = config.get("prefix_cache")
+        if prefix_cache is not None and prefix_cache is not False:
+            problems.append(f"prefix_cache {prefix_cache}")
+        recorded_floors = config.get("floors")
+        if isinstance(recorded_floors, dict) and recorded_floors != floors:
+            problems.append(
+                "floors " + json.dumps(recorded_floors, sort_keys=True)
+            )
+        bar = config.get("min_perf_index")
+        if bar is not None and bar != 1.03:
+            problems.append(f"min_perf_index {bar}")
+        max_cv = config.get("max_cv")
+        if max_cv is not None and max_cv != 0.08:
+            problems.append(f"max_cv {max_cv}")
+        if problems:
+            bad.append(
+                f"gates/{path.parent.name}/comparison.json records a gate the "
+                "engine does not run: " + ", ".join(problems)
+            )
+    return bad
+
+
 def _accuracy_gate_claim_unbound(root) -> list[str]:
     """A row that ticks the accuracy gate must carry a full accuracy block.
 
@@ -5554,6 +5620,7 @@ def main() -> int:
     bad_runbook_start_clock = _runbook_start_clock_unbound(root)
     bad_gate_scope_files_exist = _gate_scope_files_exist_unbound(root)
     bad_row_changed_files_gate_dir = _row_changed_files_gate_dir_unbound(root)
+    bad_gate_config_bar = _gate_config_bar_unbound(root)
     bad_proposal_outcome = _proposal_outcome_word_unbound(root)
 
     summary = (load(root / "benchmarks/results/dashboard/dashboard.json").get("summary") or {})
@@ -5728,6 +5795,9 @@ def main() -> int:
         (not bad_row_changed_files_gate_dir,
          "a ledger row names a gate directory of another run in changed_files: "
          + "; ".join(bad_row_changed_files_gate_dir)),
+        (not bad_gate_config_bar,
+         "a gate directory records a configuration the engine does not run: "
+         + "; ".join(bad_gate_config_bar)),
         (not bad_proposal_ids, "a proposal file repeats an id: "
                                + "; ".join(bad_proposal_ids)),
         (not bad_scope, "a round changed less than the scope it was approved for: "
