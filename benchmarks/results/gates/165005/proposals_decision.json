@@ -1,0 +1,28 @@
+{
+ "run_id": "165005",
+ "tl": "lead",
+ "approved": {
+  "id": "gate-golden-set-165005",
+  "landed": {
+   "commit": "26ed62636a9a8b3561189a0f2585d8484a94ba88",
+   "files": [
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_gate_golden_set.py"
+   ]
+  }
+ },
+ "rejected": [
+  {
+   "id": "scope-file-naming-165005",
+   "why": "2 of 32 artifacts name another round's scope file"
+  },
+  {
+   "id": "no-gate-refusals-listed-165005",
+   "why": "1350 of 1368 no_gate files record no refusal list"
+  },
+  {
+   "id": "published-suite-green-165005",
+   "why": "160143 is published with a failing slice (failed 1)"
+  }
+ ]
+}
