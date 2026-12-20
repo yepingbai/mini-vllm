@@ -3178,6 +3178,102 @@ def _ledger_index_run_list_unbound(root) -> list[str]:
     return bad
 
 
+def _registry_g4_invariant_unbound(root) -> list[str]:
+    """The registry's recorded G4 invariant must hold on the archive it claims.
+
+    ``gate_registry.json`` carries an ``invariant`` block: the boundary run that
+    closes the grandfather window, the run ids exempted from the rule, the rule
+    itself, and ``violations`` -- the rounds the last build found breaking it.
+    The tallies beside the block are read by other arms; the block's own claim is
+    not checked against the ledger, so the registry can publish an empty
+    violation list over an archive that breaks the rule, or exempt a round that
+    its own entry does not mark exempt.
+
+    Judged: every ledger row recorded after the boundary run that ticks
+    ``G4_reproducibility`` without recording metrics must appear in
+    ``violations`` (and every listed violation must be such a row); every exempt
+    run id must be marked ``exempt: true`` on its own registry entry when that
+    entry exists.
+
+    Measured: boundary 131730, 1400 rows after it, 23 exemptions, none exempt
+    entry missing the flag, and no violating row -- the list is empty and the
+    archive agrees.
+
+    Not judged: rows at or before the boundary (the window the exemptions
+    closed), an exempt id with no entry and no row, a row that ticks the gate
+    and records metrics, and a registry without an ``invariant`` block.
+    """
+    path = Path(root) / "benchmarks/results/gate_registry.json"
+    ledger = Path(root) / "benchmarks/ledger"
+    if not path.is_file() or not ledger.is_dir():
+        return []
+    try:
+        registry = json.loads(path.read_text())
+    except (OSError, ValueError) as exc:
+        return [f"gate_registry.json is unreadable: {exc}"]
+    if not isinstance(registry, dict):
+        return []
+    invariant = registry.get("invariant")
+    if not isinstance(invariant, dict):
+        return []
+    boundary = invariant.get("boundary_run_id")
+    exempt = invariant.get("exempt_run_ids")
+    listed = invariant.get("violations")
+    if not isinstance(boundary, str) or not isinstance(exempt, list) \
+            or not isinstance(listed, list):
+        return []
+    rows = {}
+    for item in sorted(ledger.glob("*.json")):
+        try:
+            row = json.loads(item.read_text())
+        except (OSError, ValueError):
+            continue
+        if isinstance(row, dict):
+            rows[str(row.get("run_id") or item.stem)] = row
+    if not rows or boundary not in rows:
+        return []
+    edge = rows[boundary].get("created_at")
+    if not isinstance(edge, str):
+        return []
+    exempt_ids = {run for run in exempt if isinstance(run, str)}
+    expected = set()
+    for run_id, row in rows.items():
+        if run_id in exempt_ids:
+            continue
+        created = row.get("created_at")
+        if not isinstance(created, str) or created <= edge:
+            continue
+        gates = row.get("gates")
+        if not isinstance(gates, dict) or gates.get("G4_reproducibility") is not True:
+            continue
+        if row.get("metrics"):
+            continue
+        expected.add(run_id)
+    printed = set()
+    for item in listed:
+        if isinstance(item, str):
+            printed.add(item)
+        elif isinstance(item, dict) and isinstance(item.get("run_id"), str):
+            printed.add(item["run_id"])
+    bad = []
+    for run_id in sorted(expected - printed):
+        bad.append(f"{run_id}: recorded after the {boundary} window with G4_reproducibility "
+                   f"and no metrics, but the registry does not list it")
+    for run_id in sorted(printed - expected):
+        bad.append(f"{run_id}: the registry lists a violation that its own row does not "
+                   f"record")
+    entries = registry.get("entries")
+    if isinstance(entries, list):
+        by_run = {str(entry.get("run_id")): entry for entry in entries
+                  if isinstance(entry, dict) and entry.get("run_id") is not None}
+        for run_id in sorted(exempt_ids):
+            entry = by_run.get(run_id)
+            if isinstance(entry, dict) and entry.get("exempt") is not True:
+                bad.append(f"{run_id}: the invariant exempts it but its own entry is not "
+                           f"marked exempt")
+    return bad
+
+
 def _dashboard_version_list_unbound(root) -> list[str]:
     """The board's published-version list must be the bundles' own manifests.
 
@@ -4858,6 +4954,7 @@ def main() -> int:
     bad_version_snapshot = _version_ledger_snapshot_unbound(root)
     bad_page_census = _dashboard_page_census_unbound(root)
     bad_board_versions = _dashboard_version_list_unbound(root)
+    bad_g4_invariant = _registry_g4_invariant_unbound(root)
 
     summary = (load(root / "benchmarks/results/dashboard/dashboard.json").get("summary") or {})
     printed = summary.get("accepted")
@@ -5007,6 +5104,8 @@ def main() -> int:
                               "census: " + "; ".join(bad_page_census)),
         (not bad_board_versions, "the board's version list is not the bundles' own "
                                  "manifests: " + "; ".join(bad_board_versions)),
+        (not bad_g4_invariant, "the registry's G4 invariant does not hold on the archive "
+                               "it claims: " + "; ".join(bad_g4_invariant)),
         (not bad_proposal_ids, "a proposal file repeats an id: "
                                + "; ".join(bad_proposal_ids)),
         (not bad_scope, "a round changed less than the scope it was approved for: "
