@@ -52686,3 +52686,15 @@ runbook 是只能追加的，那些句子改不了；判它们只会永久报同
 **反例记录。** 第一版把「条目缺字段」也当不符，`tests/test_release_state.py` 的两条既有用例立刻被自己的规则红掉（合成看板只写了 `version` 一个键），当场改成「一侧没写就不判」；测试夹具里第一版把 `cumulative` 直接等于 `perf_index`，v002 的累计链乘应该是 1.24 而不是 1.13，改夹具而不是改规则。
 
 **计数。** 11 条对 11 个 manifest：字段不符 0、重复版本 0、次序回退 0；`check_evidence` ERRORS: 0，`check_release_state --ref HEAD` problems: []，套件 1493 passed / 0 failed（基线 1479，+14）；施工 1408d44a 于 08:20:50（起 08:18:29，T+6 08:24:29，盒内）。
+
+## 7.623 Cycle 083427 (tooling): 注册表记下的 G4 不变式要在账集上真的成立
+
+`gate_registry.json` 里有一个 `invariant` 块：关窗那一轮 `boundary_run_id`、从规则里豁免的 `exempt_run_ids`、规则原文、以及上次构建查出的 `violations`。旁边的 `entries` 与 tally 早被读过，这个块自己的说法没人验：注册表可以在一个真的破规则的账集上印一张空的违规表，也可以把一个自己条目标着「不豁免」的轮次写进豁免名单。
+
+**判一条。** 全在这个块与账集之间：所有 `created_at` 晚于 boundary 那一轮、`gates.G4_reproducibility` 为 true、且没有记 metrics 的 ledger 行，必须出现在 `violations` 里；反过来，印在 `violations` 里的每一轮也必须是这样的行（`violations` 的元素写成字符串或带 `run_id` 的映射都读）；被豁免的每个 `run_id`，若它在 `entries` 里有自己的条目，该条目必须标 `exempt: true`。
+
+**不判：** 豁免名单本身的正当性——那是注册表上一轮构建记下的关窗名单，重新推导谁「该」豁免等于在第一条规则上再造一条规则；`violations` 目前的元素形状——今天这张表是空的，形状等于没量，所以两种形状都读而不是假定一种；`summary` 里的 `measured_entries_that_move`/`true_to_false`——要从行重算得先有构建器的 move 追踪那一趟，重算它等于把 tally 那支臂再说一遍。
+
+**反例记录。** 先想判「豁免轮次必须真的没有 G4」，量了一下 23 个豁免轮里多数是 `G4_reproducibility` 为 true 却早于边界的形态，规则本身会把它判成违规——那就是把「关窗」当「证据」，当场放弃，只判「条目标着豁免」这条无歧义的关系。
+
+**计数。** boundary 131730，其后 1400 行；豁免 23 条、条目标记缺失 0；按规则应违规 0 条、注册表记录 0 条、少列 0、多列 0；`check_evidence` ERRORS: 0，`check_release_state --ref HEAD` problems: []，套件 1507 passed / 0 failed（基线 1493，+14）；施工 e2fd5f28 于 08:35:37（起 08:34:27，T+6 08:40:27，盒内）。
