@@ -4,7 +4,7 @@
  "approved": {
   "id": "gate-run-id-matches-cycle-210438",
   "landed": {
-   "commit": "e16f28d612ebddfe71a17ed4675e03fd648fdee4",
+   "commit": "a12ef7e56a9cb575b29e41d027710f42abce56b1",
    "files": [
     "scripts/check_release_state.py",
     "tests/test_check_release_state_gate_run_id_matches_cycle.py"
