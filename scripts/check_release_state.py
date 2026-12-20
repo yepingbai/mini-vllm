@@ -4497,6 +4497,55 @@ def _gate_warmup_fields_unbound(root) -> list[str]:
     return bad
 
 
+def _version_index_cumulative_is_the_product_unbound(root) -> list[str]:
+    """Each version's cumulative factor must be the running product of its own.
+
+    ``index.json`` states, per version, a ``perf_index`` (what that round gained)
+    and a ``cumulative`` (what the project has gained by then).  The cumulative
+    number is the headline of every release note -- "2.837x" -- and nothing
+    recomputed it from the factors beside it, so a release could be advertised at a
+    product its own rows do not multiply to, and the trend page's curve and the
+    note's sentence would disagree while every row stayed internally fine.
+    Measured: 11 versions, and every ``cumulative`` equals the product of the
+    ``perf_index`` values up to and including that row, to within 1e-9.
+
+    Not judged: a row missing either number, or one that states a value that is not
+    a number -- the schema arms report the shape, and a product needs the factors.
+    """
+    bad: list[str] = []
+    versions = Path(root) / "benchmarks" / "results" / "versions"
+    index = versions / "index.json"
+    if not index.is_file():
+        return bad
+    try:
+        doc = load(index)
+    except (OSError, ValueError):
+        return bad
+    if not isinstance(doc, dict):
+        return bad
+    entries = doc.get("versions")
+    if not isinstance(entries, list):
+        return bad
+    product = 1.0
+    for entry in entries:
+        if not isinstance(entry, dict):
+            continue
+        factor = entry.get("perf_index")
+        if isinstance(factor, bool) or not isinstance(factor, (int, float)):
+            continue
+        product *= float(factor)
+        cumulative = entry.get("cumulative")
+        if isinstance(cumulative, bool) or not isinstance(cumulative, (int, float)):
+            continue
+        if abs(product - float(cumulative)) > 1e-9:
+            name = entry.get("version")
+            bad.append(
+                f"versions/index.json states cumulative {cumulative} for {name!r}, but the "
+                f"perf_index values up to that row multiply to {product!r}"
+            )
+    return bad
+
+
 def _version_index_latest_is_the_newest_unbound(root) -> list[str]:
     """The version index's ``latest`` must be the newest version it lists.
 
@@ -7404,6 +7453,7 @@ def main() -> int:
     bad_version_bundle_is_an_accepted_round = _version_bundle_is_an_accepted_round_unbound(root)
     bad_version_index_echoes_manifest_factor = _version_index_echoes_manifest_factor_unbound(root)
     bad_version_index_latest_is_the_newest = _version_index_latest_is_the_newest_unbound(root)
+    bad_version_index_cumulative_is_the_product = _version_index_cumulative_is_the_product_unbound(root)
     bad_published_stamp_ids_full = _published_stamp_ids_full_unbound(root)
     bad_proposals_ids_unique = _proposals_ids_unique_unbound(root)
     bad_gate_cycle_field_identity = _gate_cycle_field_identity_unbound(root)
@@ -7667,6 +7717,9 @@ def main() -> int:
         (not bad_version_index_latest_is_the_newest,
          "the version index's latest is not the newest version it lists: "
          + "; ".join(bad_version_index_latest_is_the_newest)),
+        (not bad_version_index_cumulative_is_the_product,
+         "a version's cumulative factor is not the product of the factors before it: "
+         + "; ".join(bad_version_index_cumulative_is_the_product)),
         (not bad_published_stamp_ids_full,
          "a publish stamp names an id that is not a full object name: "
          + "; ".join(bad_published_stamp_ids_full)),
