@@ -4,7 +4,7 @@
  "approved": {
   "id": "published-stamp-ids-full-205053",
   "landed": {
-   "commit": "390ac06851758fb26221f380733b0ef62eb93f3d",
+   "commit": "9be27fee89ff8f8588ce33933c6e1824abfd5a6a",
    "files": [
     "scripts/check_release_state.py",
     "tests/test_check_release_state_published_stamp_ids_full.py"
