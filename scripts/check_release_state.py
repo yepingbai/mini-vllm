@@ -4497,6 +4497,50 @@ def _gate_warmup_fields_unbound(root) -> list[str]:
     return bad
 
 
+def _gate_accuracy_duration_unbound(root) -> list[str]:
+    """A gate's accuracy pass must fit inside the duration it reports.
+
+    ``comparison.json`` records one ``duration_s`` for the whole gate and the
+    accuracy block records its own.  No arm read either number, so a file could
+    report a gate that took ten seconds beside an accuracy pass that took four
+    minutes -- the headline duration then describes a run that never happened,
+    and the 12/12 sits outside the time it claims.
+
+    Measured: 72 archived gates record both numbers and all 72 fit -- the
+    accuracy pass is at most 6.2% of the total (the tightest is 061001 at
+    10.47 s of 193.07 s), so the relation holds with a wide margin rather than
+    by a hair.
+
+    Not judged: a gate whose accuracy block is missing or is not an object, and
+    either side where the number is absent or is not a real number -- silence
+    is not a violation.
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    if not gates.is_dir():
+        return bad
+    for path in sorted(gates.glob("*/comparison.json")):
+        doc = load(path)
+        if not isinstance(doc, dict):
+            continue
+        accuracy = doc.get("accuracy")
+        if not isinstance(accuracy, dict):
+            continue
+        total = doc.get("duration_s")
+        certified = accuracy.get("duration_s")
+        if isinstance(total, bool) or isinstance(certified, bool):
+            continue
+        if not isinstance(total, (int, float)) or not isinstance(certified, (int, float)):
+            continue
+        if certified <= float(total):
+            continue
+        bad.append(
+            f"gates/{path.parent.name}/comparison.json reports the gate taking "
+            f"{float(total)}s, but its accuracy pass alone took {float(certified)}s"
+        )
+    return bad
+
+
 def _gate_argv_model_unbound(root) -> list[str]:
     """The checkpoint a gate's command names must be the one it timed.
 
@@ -6354,6 +6398,7 @@ def main() -> int:
     bad_pytest_command_scope = _pytest_command_scope_unbound(root)
     bad_gate_config_rounds = _gate_config_rounds_unbound(root)
     bad_gate_warmup_fields = _gate_warmup_fields_unbound(root)
+    bad_gate_accuracy_duration = _gate_accuracy_duration_unbound(root)
     bad_gate_argv_model = _gate_argv_model_unbound(root)
     bad_ledger_gate_model_echo = _ledger_gate_model_echo_unbound(root)
     bad_gate_golden_set = _gate_golden_set_unbound(root)
@@ -6575,6 +6620,9 @@ def main() -> int:
         (not bad_ledger_gate_model_echo,
          "a ledger row names a different model than its gate measured: "
          + "; ".join(bad_ledger_gate_model_echo)),
+        (not bad_gate_accuracy_duration,
+         "a gate's accuracy pass ran longer than the whole gate: "
+         + "; ".join(bad_gate_accuracy_duration)),
         (not bad_gate_argv_model,
          "a gate's recorded command names a different checkpoint than it timed: "
          + "; ".join(bad_gate_argv_model)),
