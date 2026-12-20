@@ -13,5 +13,13 @@
  "failed": 0,
  "errors": 0,
  "skipped": 0,
- "note": "pre-publish: 2253 passed / 0 failed in 312.39s; previous slice (155 files, 2237) plus the new module (+16). No red pre-publish. Slice landed 23:53:59, 1s past T+6 23:53:58 \u2014 recorded, not hidden."
+ "note": "pre-publish: 2253 passed / 0 failed in 312.39s; previous slice (155 files, 2237) plus the new module (+16). No red pre-publish. Slice landed 23:53:59, 1s past T+6 23:53:58 \u2014 recorded, not hidden.",
+ "published": {
+  "final_head": "fce2f131476f9dbdc8a0e9991221493a0aff5bc6",
+  "final_tree": "f386742e8f5234a820f7d8c4d841d666231b7e23",
+  "refs_containing": [
+   "refs/heads/bench-dev-improved-234758-agent1"
+  ],
+  "contract": "run-tree-sha/1"
+ }
 }
