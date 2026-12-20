@@ -53578,3 +53578,9 @@ runbook 是只能追加的，那些句子改不了；判它们只会永久报同
 `scripts/check_release_state.py` 新增 `_dashboard_point_sequence_is_numbered_and_unique_unbound`——`dashboard.json` 按顺序画点并给每点盖上 `n`，摘要再复述这条序列里有几轮、几轮被接受。看板可以把同一轮列两遍（曲线于是显出一次没发生过的运行，合计也把它算进去），也可以丢掉某个点的编号，让两个点争夺同一个位置；此前没有任何一处拿这条序列核对它自己。实测 **1514 个点，`n` 依次 1..1514，每个 `run_id` 唯一，摘要的轮次数与接受数正是这些点给出来的**。
 
 新增 `tests/test_check_release_state_dashboard_point_sequence_is_numbered_and_unique.py`（16 个用例）。预发布切片 166 个文件 **2413 passed / 0 failed**，用时 322.76 秒（`/tmp/pytest030308_pre.log`，落盘 03:09:20）；基线 2397 → 2413（+16）。切片落盘比 T+6（03:09:08）晚 12 秒；照实记录，不藏。
+
+## 7.737 发布后实测（2026-12-21 03:20）：同一片 166 个文件，2413 passed / 0 failed
+
+发布后同一切片（`/tmp/scope030308.txt`，166 个文件）**2413 passed / 0 failed**，用时 321.54 秒（日志落盘 03:20:10），与 `pytest.json` 记的 2413 一致；预发布那一片也全绿。
+
+`prerelease` 推进到 `cd0c1dda`（`ae17b639..cd0c1dda`，施工 `f2483185` + 决议补记 `2c84fc96` + 产物 `84f2b20b` + 派生 `33b0dbff`）。`check_evidence.py` PASS，`check_release_state.py --ref HEAD` 报 `problems: []`。
