@@ -53650,3 +53650,9 @@ runbook 是只能追加的，那些句子改不了；判它们只会永久报同
 `scripts/check_release_state.py` 新增 `_version_index_is_stamped_after_its_entries_unbound`——`benchmarks/results/versions/index.json` 在它所索引的链条旁边写着 `updated_at`：这文件在新增一次发布时被重写，所以这个戳就是最新一项加入链条的那一刻。标签臂读每一项落在哪个位置，日期臂读各项之间的先后，看板臂读三块重建的板——但没有任何臂读过这个戳，于是一份 `updated_at` 早于它自己最新一项的索引会声称它被写下的时刻还没有列出那次发布，这正是手合并或还原过的索引的样子。实测 `updated_at` 为 2026-12-03T03:37:08+0800，最新一项为 2026-12-03T03:37:06+0800。
 
 新增 `tests/test_check_release_state_version_index_is_stamped_after_its_entries.py`（19 个用例）。
+
+## 7.749 发布后实测（2026-12-21 05:40）：同一片 172 个文件，2515 passed / 0 failed
+
+发布后同一切片（`/tmp/scope052103.txt`，172 个文件）**2515 passed / 0 failed**，用时 327.00 秒（日志落盘 05:40:40），与 `pytest.json` 记的 2515 一致；预发布那一片也全绿，且与预测的 2515 完全吻合。
+
+`prerelease` 推进到 `e9f617d8`（`324a0294..e9f617d8`，施工 `22652f01` + 决议补记 `78a77a9e` + 产物 `feafe7ea`）。本轮起把四件产物、ledger 行与 runbook 小节都在切片启动**之前**写完并发布，第 044443 轮那种「臂读到写了一半的轮次」的失败模式因此不再出现；代价是 T+6 晚了 163 秒（172 个文件的切片本身就要 ~327 秒，锁后准备步骤另需 ~108 秒）。`check_evidence.py` PASS，`check_release_state.py --ref HEAD` 报 `problems: []`。
