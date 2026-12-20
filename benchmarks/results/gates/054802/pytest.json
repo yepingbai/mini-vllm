@@ -15,12 +15,10 @@
   "skipped": 0,
   "note": "pre-publish: 2533 passed / 0 failed in 329.34s (log 05:54:11); previous slice (172 files, 2515) plus the new module (+18), matching the prediction exactly. Artifacts, ledger row and runbook section were published before the slice started. Slice landed 9s past T+6 05:54:02: the 173-file slice alone needs ~329s.",
   "published": {
-    "final_head": "e89739f3ddf5a4fd6b33aebfc067fc8d5806d747",
-    "final_tree": "ab4f42b22c29689b646f3c59007b2cd5cd6d3b53",
+    "final_head": "8e1861b092c0956b44ab940ca82fa26e3a4d6490",
+    "final_tree": "3606bc99e4162782aafb6410cde338fed62dabc7",
     "refs_containing": [
-      "refs/heads/bench-dev-improved-054802-agent1",
-      "refs/heads/prerelease",
-      "refs/remotes/origin/prerelease"
+      "refs/heads/bench-dev-improved-054802-agent1"
     ],
     "contract": "run-tree-sha/1"
   }
