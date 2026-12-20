@@ -4,7 +4,7 @@
   "approved": {
     "id": "034444-reader-stamp-contract",
     "landed": {
-      "commit": null,
+      "commit": "39632b93cf6a8bfb8928e277a4524b1e2436b9d3",
       "files": [
         "scripts/check_release_state.py",
         "tests/test_check_release_state_publish_stamps_declare_their_contract_and_refs.py"
