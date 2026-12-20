@@ -4,49 +4,48 @@
   "base_sha": "1bb7b5d25ed706df295723b48e979aee87942dc8",
   "proposals": [
     {
-      "id": "runbook-suite-103158",
+      "id": "scripts-define-once-103158",
       "lane": "read-only-checker",
-      "claim": "a runbook section's stated suite size is the count its own ledger row records",
+      "claim": "a script defines each top-level function once, so no definition is silently replaced by a later one",
       "measured": {
-        "runbook_sections": 199,
-        "sections_naming_a_run": 107,
-        "sections_stating_a_suite_count": 20,
-        "sections_stating_none": 87,
-        "compared_with_a_ledger_count": 19,
-        "count_mismatches": 0
+        "script_modules": 11,
+        "top_level_def_names": 91,
+        "duplicate_definitions": 0,
+        "definition_shadowed_by_the_first_draft_of_this_round": 1
       },
       "outcome": "approved",
       "files": [
         "scripts/check_release_state.py",
-        "tests/test_check_release_state_runbook_suite.py"
+        "tests/test_check_release_state_scripts_define_once.py"
       ],
-      "note": "no timed file is read or written; the arm reads docs/CYCLE_RUNBOOK.md and benchmarks/ledger/*.json only"
+      "note": "no timed file is read or written; the arm reads scripts/*.py except run_gate.py"
     },
     {
-      "id": "runbook-suite-absent-as-number",
+      "id": "scripts-define-once-tests-too",
       "lane": "read-only-checker",
-      "claim": "a section that states no suite size must be treated as stating zero",
+      "claim": "the same rule over tests/*.py as well",
       "measured": {
-        "sections_stating_none": 87
+        "test_modules": 608,
+        "modules_redefining_a_fixture_name": 18
       },
       "outcome": "rejected",
-      "note": "87 of 107 sections are older prose that never mentioned a count; reading absence as a number would call two thirds of the archive wrong"
+      "note": "18 test modules redefine fixture names on purpose to build per-case fakes; extending the rule there would red them for a style the suite relies on"
     },
     {
-      "id": "runbook-suite-accuracy",
+      "id": "scripts-define-once-run-gate",
       "lane": "read-only-checker",
-      "claim": "a section's stated 12/12 is the ledger row's accuracy total",
+      "claim": "include scripts/run_gate.py in the population",
       "measured": {},
       "outcome": "rejected",
-      "note": "the ledger accuracy block has separate fields for passed/exact/total, so a section's 12/12 has three candidate readings; the suite count has exactly one"
+      "note": "run_gate.py is a timed-path root; reading it would make the round's timed_path_untouched claim false, and the gate runner is already covered by the gate clauses"
     },
     {
-      "id": "runbook-suite-gate-numbers",
+      "id": "scripts-define-once-classes",
       "lane": "read-only-checker",
-      "claim": "a section's quoted perf_index is its ledger row perf_index",
+      "claim": "a module also defines each top-level class and constant once",
       "measured": {},
       "outcome": "rejected",
-      "note": "sections quote the metric to varying precision and sometimes quote a round median instead; the manifest/metrics.csv arm already binds the machine side"
+      "note": "classes and constants are rebound by design in a few config modules; the function form is the one whose second definition silently discards the first body"
     }
   ]
 }

@@ -2,27 +2,27 @@
   "run_id": "103158",
   "tl": "lead",
   "approved": {
-    "id": "runbook-suite-103158",
+    "id": "scripts-define-once-103158",
     "landed": {
-      "commit": "033731d5",
+      "commit": "414e27a4",
       "files": [
         "scripts/check_release_state.py",
-        "tests/test_check_release_state_runbook_suite.py"
+        "tests/test_check_release_state_scripts_define_once.py"
       ]
     }
   },
   "rejected": [
     {
-      "id": "runbook-suite-absent-as-number",
-      "why": "measured 87 of 107 sections state no count at all; those are older prose and absence is not a number, so the rule only compares where the section states one"
+      "id": "scripts-define-once-tests-too",
+      "why": "measured 18 of 608 test modules redefine a fixture name deliberately; a hard rule there would call a pattern the suite depends on a contradiction"
     },
     {
-      "id": "runbook-suite-accuracy",
-      "why": "12/12 in prose has three candidate machine readings (passed, exact, total), so the comparison would need a convention rather than a fact"
+      "id": "scripts-define-once-run-gate",
+      "why": "run_gate.py sits under a timed root and reading it would break the round's timed_path_untouched claim"
     },
     {
-      "id": "runbook-suite-gate-numbers",
-      "why": "sections quote perf_index at varying precision and sometimes quote a round median; the machine side is already bound by the manifest and metrics.csv arm"
+      "id": "scripts-define-once-classes",
+      "why": "a few config modules rebind classes and constants on purpose, so the rule would need a convention; the function form is the one that silently discards a body"
     }
   ]
 }
