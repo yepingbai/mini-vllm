@@ -53428,3 +53428,9 @@ runbook 是只能追加的，那些句子改不了；判它们只会永久报同
 发布后同一切片（`/tmp/scope225641.txt`，153 个文件）**2205 passed / 0 failed**，用时 309.00 秒（日志落盘 23:12:40），与 `pytest.json` 记的 2205 一致；预发布那一片也全绿。
 
 `prerelease` 推进到 `2b873e31`（`da231802..2b873e31`，施工 `cc16b808` + 产物 `4f695a81` + 派生）。`check_evidence.py` PASS，`check_release_state.py --ref HEAD` 报 `problems: []`。
+
+## 7.712 第 231316 轮：版本索引与快照 manifest 必须报同一个倍率（新增只读臂，无性能主张）
+
+`scripts/check_release_state.py` 新增 `_version_index_echoes_manifest_factor_unbound`——`index.json` 给每个 `vNNN` 记的 `perf_index`，必须等于该快照 `manifest.json` 里的 `perf_index`。趋势页把索引里的倍率相乘得到累计曲线，`PERF_TREND.md` 和版本 README 却引用 manifest；此前没人比过两边，于是一个版本可以在曲线上按 A 倍率画、在发布说明里按 B 倍率写，而累计乘积——每份发布说明都带的那一行——会是快照从没测出来的数字拼出来的。实测 **11/11** 一致。
+
+新增 `tests/test_check_release_state_version_index_echoes_manifest_factor.py`（16 个用例）。预发布切片 154 个文件 **2221 passed / 0 failed**，用时 309.41 秒（`/tmp/pytest231316_pre.log`，落盘 23:19:04）；基线 2205 → 2221（+16）。

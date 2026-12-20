@@ -4497,6 +4497,66 @@ def _gate_warmup_fields_unbound(root) -> list[str]:
     return bad
 
 
+def _version_index_echoes_manifest_factor_unbound(root) -> list[str]:
+    """The version index must quote the factor its bundle's manifest measured.
+
+    ``index.json`` states each ``vNNN``'s ``perf_index`` and the bundle's own
+    ``manifest.json`` states it again; the trend page multiplies the indexed
+    factors into the cumulative curve while ``PERF_TREND.md`` and the version
+    README quote the manifest.  Nothing compared the two, so a release could be
+    drawn at one factor and described at another, and the cumulative product --
+    the number every release note carries -- would be assembled from numbers the
+    snapshot never measured.  Measured: 11 versions are indexed and in all 11 the
+    factor the index states is the factor the bundle's manifest states.
+
+    Not judged: a factor that is missing or not a number on either side, and
+    whether the factor itself follows from the gate -- the ledger row arms read
+    the published index against the artifact metrics, and this arm reads only the
+    two statements of the release's own number.
+    """
+    bad: list[str] = []
+    versions = Path(root) / "benchmarks" / "results" / "versions"
+    index = versions / "index.json"
+    if not index.is_file():
+        return bad
+    try:
+        doc = load(index)
+    except (OSError, ValueError):
+        return bad
+    if not isinstance(doc, dict):
+        return bad
+    entries = doc.get("versions")
+    if not isinstance(entries, list):
+        return bad
+    for entry in entries:
+        if not isinstance(entry, dict):
+            continue
+        version = entry.get("version")
+        if not isinstance(version, str) or not version.strip():
+            continue
+        manifest = versions / version.strip() / "manifest.json"
+        if not manifest.is_file():
+            continue
+        try:
+            bundle = load(manifest)
+        except (OSError, ValueError):
+            continue
+        if not isinstance(bundle, dict):
+            continue
+        indexed = entry.get("perf_index")
+        stated = bundle.get("perf_index")
+        if isinstance(indexed, bool) or isinstance(stated, bool):
+            continue
+        if not isinstance(indexed, (int, float)) or not isinstance(stated, (int, float)):
+            continue
+        if abs(float(indexed) - float(stated)) > 1e-12:
+            bad.append(
+                f"versions/index.json quotes {version.strip()} at perf_index "
+                f"{indexed}, but its manifest states {stated}"
+            )
+    return bad
+
+
 def _version_bundle_is_an_accepted_round_unbound(root) -> list[str]:
     """A version snapshot exists only for a round the ledger accepted.
 
@@ -7291,6 +7351,7 @@ def main() -> int:
     bad_version_index_names_live_bundles = _version_index_names_live_bundles_unbound(root)
     bad_version_index_echoes_manifest_run = _version_index_echoes_manifest_run_unbound(root)
     bad_version_bundle_is_an_accepted_round = _version_bundle_is_an_accepted_round_unbound(root)
+    bad_version_index_echoes_manifest_factor = _version_index_echoes_manifest_factor_unbound(root)
     bad_published_stamp_ids_full = _published_stamp_ids_full_unbound(root)
     bad_proposals_ids_unique = _proposals_ids_unique_unbound(root)
     bad_gate_cycle_field_identity = _gate_cycle_field_identity_unbound(root)
@@ -7548,6 +7609,9 @@ def main() -> int:
         (not bad_version_bundle_is_an_accepted_round,
          "a version snapshot is cut from a round that is not accepted: "
          + "; ".join(bad_version_bundle_is_an_accepted_round)),
+        (not bad_version_index_echoes_manifest_factor,
+         "the version index quotes a factor its bundle did not measure: "
+         + "; ".join(bad_version_index_echoes_manifest_factor)),
         (not bad_published_stamp_ids_full,
          "a publish stamp names an id that is not a full object name: "
          + "; ".join(bad_published_stamp_ids_full)),
