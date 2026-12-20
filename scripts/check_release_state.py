@@ -4497,6 +4497,42 @@ def _gate_warmup_fields_unbound(root) -> list[str]:
     return bad
 
 
+def _version_index_label_is_its_rank_unbound(root) -> list[str]:
+    """A version's label must be its rank in the release chain.
+
+    ``versions/index.json`` is read two ways: by label (``versions/v011``) and by
+    position (the eleventh release).  The chain digest is the accepted releases in
+    order, so an entry whose label disagrees with where it sits makes the two readings
+    name different releases -- a hand-edited or back-dated index keeps every other arm
+    green while ``v010`` points at the tenth directory label and the eleventh release.
+    Measured: 11 entries, each ``vNNN`` equal to its 1-based rank, ``latest`` = last.
+    """
+    bad: list[str] = []
+    path = Path(root) / "benchmarks" / "results" / "versions" / "index.json"
+    if not path.is_file():
+        return bad
+    try:
+        doc = load(path)
+    except (OSError, ValueError):
+        return bad
+    entries = doc.get("versions") if isinstance(doc, dict) else None
+    if not isinstance(entries, list):
+        return bad
+    for rank, entry in enumerate(entries, 1):
+        if not isinstance(entry, dict):
+            continue
+        label = entry.get("version")
+        if not isinstance(label, str):
+            continue
+        expected = f"v{rank:03d}"
+        if label != expected:
+            bad.append(
+                f"benchmarks/results/versions/index.json entry {rank} is labelled "
+                f"{label}, not {expected} for its rank in the chain"
+            )
+    return bad
+
+
 def _runbook_headings_are_distinct_and_in_order_unbound(root) -> list[str]:
     """The runbook's numbered sections must each appear once, in rising order.
 
@@ -8192,6 +8228,7 @@ def main() -> int:
     bad_regenerated_boards_are_stamped_after_the_rows_they_summarize = _regenerated_boards_are_stamped_after_the_rows_they_summarize_unbound(root)
     bad_publish_stamps_declare_their_contract_and_refs = _publish_stamps_declare_their_contract_and_refs_unbound(root)
     bad_runbook_headings_are_distinct_and_in_order = _runbook_headings_are_distinct_and_in_order_unbound(root)
+    bad_version_index_label_is_its_rank = _version_index_label_is_its_rank_unbound(root)
     bad_published_stamp_ids_full = _published_stamp_ids_full_unbound(root)
     bad_proposals_ids_unique = _proposals_ids_unique_unbound(root)
     bad_gate_cycle_field_identity = _gate_cycle_field_identity_unbound(root)
@@ -8497,6 +8534,9 @@ def main() -> int:
         (not bad_runbook_headings_are_distinct_and_in_order,
          "the runbook numbers a section twice or out of order: "
          + "; ".join(bad_runbook_headings_are_distinct_and_in_order)),
+        (not bad_version_index_label_is_its_rank,
+         "a version index entry is not labelled with its rank in the chain: "
+         + "; ".join(bad_version_index_label_is_its_rank)),
         (not bad_published_stamp_ids_full,
          "a publish stamp names an id that is not a full object name: "
          + "; ".join(bad_published_stamp_ids_full)),

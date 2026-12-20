@@ -1,0 +1,17 @@
+{
+  "run_id": "042408",
+  "scope_file": "/tmp/scope042408.txt",
+  "files": 170,
+  "command": "python -m pytest $(cat /tmp/scope042408.txt) -q",
+  "baseline": {
+    "passed": 2461
+  },
+  "predicted": {
+    "passed": 2479
+  },
+  "passed": 2479,
+  "failed": 0,
+  "errors": 0,
+  "skipped": 0,
+  "note": "pre-publish: 2479 passed / 0 failed in 324.95s; previous slice (169 files, 2461) plus the new module (+18). No red pre-publish. Slice landed 04:31:00, 52s past T+6 04:30:08; the 170-file slice needs ~325s, so a round that spends ~55s authoring the arm before launching cannot fit the 360s box."
+}

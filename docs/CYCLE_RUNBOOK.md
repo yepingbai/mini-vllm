@@ -53620,3 +53620,9 @@ runbook 是只能追加的，那些句子改不了；判它们只会永久报同
 发布后同一切片（`/tmp/scope040427.txt`，169 个文件）**2461 passed / 0 failed**，用时 326.45 秒（日志落盘 04:21:23），与 `pytest.json` 记的 2461 一致；预发布那一片也全绿。
 
 `prerelease` 推进到 `2e3f76fc`（`ed22f941..2e3f76fc`，施工 `3c9eba48` + 决议补记 `78275340` + 产物 `f3caa855` + 派生 `2cca8906`）。`check_evidence.py` PASS，`check_release_state.py --ref HEAD` 报 `problems: []`。
+
+## 7.744 第 042408 轮：版本索引里的标签必须就是它在发布链上的名次（新增只读臂，无性能主张）
+
+`scripts/check_release_state.py` 新增 `_version_index_label_is_its_rank_unbound`——`benchmarks/results/versions/index.json` 会以两种方式被读：按标签（`versions/v011`）与按位置（第 11 个发布）。发布链的摘要就是按顺序排好的已接受轮次，所以当某一项的标签和它所在的位置不一致时，这两种读法指的就成了不同的发布——一份手改过或补录时插错的索引能让其余所有臂保持绿色，而 `v010` 同时指向第十个目录标签和第十一次发布。实测 **11 个条目，每个 `vNNN` 都等于它的 1 起始名次，`latest` 为末项**。
+
+新增 `tests/test_check_release_state_version_index_label_is_its_rank.py`（18 个用例）。预发布切片 170 个文件 **2479 passed / 0 failed**，用时 324.95 秒（`/tmp/pytest042408_pre.log`，落盘 04:31:00）；基线 2461 → 2479（+18）。切片落盘比 T+6（04:30:08）晚 52 秒；照实记录，不藏。
