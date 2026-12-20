@@ -53638,3 +53638,9 @@ runbook 是只能追加的，那些句子改不了；判它们只会永久报同
 `scripts/check_release_state.py` 新增 `_version_index_chain_is_dated_in_rank_order_unbound`——`benchmarks/results/versions/index.json` 是一条链：第 N 项建在第 N-1 项之上。标签臂读的是每一项落在哪个位置，行日期臂读的是每一项的日期与它自己那行 ledger 的关系，但没有任何臂把各条日期互相读一遍——一个被插到更早版本号下的条目、或一条用重新取过时间戳的快照重建出来的链，可以让某一项的日期早于它所承接的那次发布，而所有逐条读的臂仍然全绿。实测 **11 个条目，每一条时间戳都不早于它前面那条**。
 
 新增 `tests/test_check_release_state_version_index_chain_is_dated_in_rank_order.py`（17 个用例）。本轮**超时**：T+6 为 04:50:43。171 个文件的切片在 04:48:29 落盘，却是 **2493 passed / 3 failed**（`/tmp/pytest044443_pre.log`），三条红全部出自读到「写了一半的轮次」：`A6-changed-file-missing` 指向 `gates/044443/pytest.json`（该产物在切片启动之后才写盘）、无回执人口普查数到了还没有 ledger 行的 gate 目录、suite 引用臂读到 `no_gate.json` 引用了当时不在盘上的 `pytest.json`。产物补齐后这三条复跑转绿，但整片预发布仍按红记录，施工不落地，按 timeout 记账。照实记录，不藏。
+
+## 7.747 发布后实测（2026-12-21 05:18）：同一片 171 个文件，2496 passed / 0 failed
+
+发布后同一切片（`/tmp/scope044443.txt`，171 个文件）**2496 passed / 0 failed**，用时 327.46 秒（日志落盘 05:18:21）。这证实预发布那三条红的确只来自「读到了写了一半的轮次」：产物与 ledger 行补齐、看板重建之后，同一条命令整片全绿。预发布记录仍按红保留在 `pytest.json`（2493 passed / 3 failed），本轮按 **timeout** 记账。
+
+`prerelease` 推进到 `8bc967b5`（`9b5c0fc4..8bc967b5`，施工 `c272acef`，无新版本快照——只有 accepted 才新增版本号）。`check_evidence.py` PASS，`check_release_state.py --ref HEAD` 报 `problems: []`。
