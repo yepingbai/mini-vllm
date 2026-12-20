@@ -1,0 +1,58 @@
+{
+  "run_id": "123553",
+  "agent": "agent1",
+  "base_sha": "2c593cd5fbcb8f61d1c4a6445f3c33bf29b7d6cf",
+  "proposals": [
+    {
+      "id": "row-gate-dir-123553",
+      "lane": "read-only-checker",
+      "claim": "a row's changed_files names its own gate directory and never another round's, so the evidence it claims is the evidence it produced",
+      "measured": {
+        "rows_with_changed_files": 130,
+        "rows_naming_another_run_gate_dir": 0,
+        "shared_calibration_dir_allowed": 1
+      },
+      "outcome": "approved",
+      "files": [
+        "scripts/check_release_state.py",
+        "tests/test_check_release_state_row_gate_dir.py"
+      ],
+      "note": "no timed file is read or written; the arm reads benchmarks/ledger/*.json"
+    },
+    {
+      "id": "tl-approval-names-proposal",
+      "lane": "read-only-checker",
+      "claim": "a row's tl_approval string ends with its own proposal_id",
+      "measured": {
+        "rows_with_both": 1460,
+        "mismatches": 280
+      },
+      "outcome": "rejected",
+      "note": "280 published rows carry an approval line that names a lane or a bucket instead of the proposal id (APPROVED:214238-bucket-completeness, APPROVED:revive_215701); the field described the approved work, not a foreign key"
+    },
+    {
+      "id": "accepted-total-is-twelve",
+      "lane": "read-only-checker",
+      "claim": "an accepted row's accuracy.total is 12",
+      "measured": {
+        "accepted_rows": 11,
+        "totals": 12,
+        "token_agreement": 1.0
+      },
+      "outcome": "rejected",
+      "note": "holds in all 11 accepted rows, but 12 is a property of the golden set the gate ran, and the arms that read accuracy already bind passed to token_agreement and to the golden case count; a second constant would have to be kept in step by hand"
+    },
+    {
+      "id": "runbook-section-citations",
+      "lane": "read-only-checker",
+      "claim": "every §N.N cited in the runbook names a section that exists",
+      "measured": {
+        "citations": 2043,
+        "headings": 556,
+        "unresolved": 91
+      },
+      "outcome": "rejected",
+      "note": "the 91 unresolved citations are chapter numbers from other documents (1.3, 2.3, 10.1) quoted in the narrative, not runbook section numbers; the rule cannot tell the two apart from the text"
+    }
+  ]
+}
