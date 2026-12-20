@@ -4,7 +4,7 @@
   "approved": {
     "id": "052103-reader-index-stamp",
     "landed": {
-      "commit": "PLACEHOLDER",
+      "commit": "22652f0123c2d5b36caffda532d1ffc3011f7ea6",
       "files": [
         "scripts/check_release_state.py",
         "tests/test_check_release_state_version_index_is_stamped_after_its_entries.py"
