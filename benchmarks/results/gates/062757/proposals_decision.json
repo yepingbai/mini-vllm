@@ -4,7 +4,7 @@
   "approved": {
     "id": "062757-reader-baseline-ref",
     "landed": {
-      "commit": "PLACEHOLDER",
+      "commit": "10659afe0fb0d39cbd8149e850155142d79ccd1b",
       "files": [
         "scripts/check_release_state.py",
         "tests/test_check_release_state_version_baseline_ref_is_the_prerelease.py"
