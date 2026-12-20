@@ -53566,3 +53566,9 @@ runbook 是只能追加的，那些句子改不了；判它们只会永久报同
 `scripts/check_release_state.py` 新增 `_dashboard_cumulative_is_the_product_of_its_chain_unbound`——`dashboard.json` 在全部 1513 个点上各印一个 `cumulative`，摘要再复述一次；每个点自己又带着 `perf_index` 与 `decision`，所以这条链完全可以只看这块看板就验。此前没有任何一处拿「接受的那些比值」去乘它：曲线可以在最后一点声称一个它自己的点乘不出来的倍数，摘要照着复述，而读者看到的增长故事没有任何一处能推翻。实测 **1513 个点，每点的 `cumulative` 都是它之前所有 accepted `perf_index` 的连乘；摘要的 2.837168 正是最后一点**。
 
 新增 `tests/test_check_release_state_dashboard_cumulative_is_the_product_of_its_chain.py`（16 个用例）。预发布切片 165 个文件 **2397 passed / 0 failed**，用时 321.04 秒（`/tmp/pytest024246_pre.log`，落盘 02:49:18）；基线 2381 → 2397（+16）。切片本身已需 321 秒，落盘比 T+6（02:48:46）晚 32 秒；照实记录，不藏。
+
+## 7.735 发布后实测（2026-12-21 03:00）：同一片 165 个文件，2397 passed / 0 failed
+
+发布后同一切片（`/tmp/scope024246.txt`，165 个文件）**2397 passed / 0 failed**，用时 320.77 秒（日志落盘 03:00:27），与 `pytest.json` 记的 2397 一致；预发布那一片也全绿。
+
+`prerelease` 推进到 `064b2525`（`48c7f05c..064b2525`，施工 `a5f0dad3` + 产物 `8b4a4e70` + 派生 `ab74647b`）。`check_evidence.py` PASS，`check_release_state.py --ref HEAD` 报 `problems: []`。
