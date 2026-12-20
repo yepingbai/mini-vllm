@@ -4497,6 +4497,49 @@ def _gate_warmup_fields_unbound(root) -> list[str]:
     return bad
 
 
+def _pytest_command_scope_agreement_unbound(root) -> list[str]:
+    """A record's command must expand the scope file the record cites.
+
+    ``pytest.json`` states what it ran twice: ``command`` is the shell line that
+    produced the counts and ``scope_file`` is the list the record says it
+    covered.  The arms that read the command only check that it expands *a* list
+    -- ``$(cat ...)`` -- and the arms that read ``scope_file`` only compare it to
+    ``files``; nothing tied the command's list to the cited one, so a record
+    could cite one scope and report counts from another.  Measured: 40 records
+    carry both a ``scope_file`` and a command that expands a list, and in all 40
+    the two name the same path.
+
+    Not judged: a record with no ``scope_file``, with no ``command``, or whose
+    command does not expand a list at all (the older shapes), and any spelling
+    difference a normalisation erases (``./x`` vs ``x``).
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    if not gates.is_dir():
+        return bad
+    pattern = re.compile(r"cat\s+(\S+?)\)")
+    for path in sorted(gates.glob("*/pytest.json")):
+        doc = load(path)
+        if not isinstance(doc, dict):
+            continue
+        command = doc.get("command")
+        scope = doc.get("scope_file")
+        if not isinstance(command, str) or not isinstance(scope, str) or not scope.strip():
+            continue
+        match = pattern.search(command)
+        if match is None:
+            continue
+        expanded = os.path.normpath(match.group(1)).replace(os.sep, "/")
+        cited = os.path.normpath(scope.strip()).replace(os.sep, "/")
+        if expanded == cited:
+            continue
+        bad.append(
+            f"gates/{path.parent.name}/pytest.json ran over {match.group(1)!r} but cites "
+            f"scope_file {scope.strip()!r}: the counts came from a list the record does not name"
+        )
+    return bad
+
+
 def _pytest_suite_shrink_unbound(root) -> list[str]:
     """A record whose suite shrank cannot certify the run it claims.
 
@@ -6704,6 +6747,7 @@ def main() -> int:
     bad_pytest_command_scope = _pytest_command_scope_unbound(root)
     bad_gate_config_rounds = _gate_config_rounds_unbound(root)
     bad_gate_warmup_fields = _gate_warmup_fields_unbound(root)
+    bad_pytest_command_scope_agreement = _pytest_command_scope_agreement_unbound(root)
     bad_pytest_suite_shrink = _pytest_suite_shrink_unbound(root)
     bad_pytest_scope_file_agreement = _pytest_scope_file_agreement_unbound(root)
     bad_regenerated_artifacts = _regenerated_artifacts_unbound(root)
@@ -6932,6 +6976,9 @@ def main() -> int:
         (not bad_ledger_gate_model_echo,
          "a ledger row names a different model than its gate measured: "
          + "; ".join(bad_ledger_gate_model_echo)),
+        (not bad_pytest_command_scope_agreement,
+         "a pytest record commands a different scope file than it cites: "
+         + "; ".join(bad_pytest_command_scope_agreement)),
         (not bad_pytest_suite_shrink,
          "a pytest record publishes a suite smaller than its baseline: "
          + "; ".join(bad_pytest_suite_shrink)),

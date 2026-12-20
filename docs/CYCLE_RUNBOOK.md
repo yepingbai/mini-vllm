@@ -53232,3 +53232,15 @@ runbook 是只能追加的，那些句子改不了；判它们只会永久报同
 **本轮有两处施工顺序的钉子要记下来。** ① `proposals.json` 必须是 `run_id/agent/base_sha/proposals[]` 的形状、`proposals_decision.json` 必须带 `approved.landed{commit,files}`，第一版写成简表被 `prelease_publish.py` 直接拒收（"is not a decision record"），补齐后放行——这是发布脚本的契约，不是本轮新发现，但第一次踩。② 台账行的 `test_suite.artifact` 必须写**完整路径** `benchmarks/results/gates/<run>/pytest.json`，写成裸 `pytest.json` 会让 `check_release_state.py` 报 "which is not in the archive"；改完台账行后 `gate_registry.json` 落后一行，`check_evidence.py` 立刻报 `A44-registry-digest-drift`，只能再跑一次 `prelease_publish.py` 让注册表追上（这次是发布态重跑，不违反"发布后不改写"——改的是我自己的行，重生成的是派生件）。
 
 `prerelease` 推进到 `6694d6ca`（`f33758b8..6694d6ca`，三颗 pick：施工 `d401c9dd`、产物 `6297ab6b`、路径修正 `833b9c50`，加派生件 chore；确认 `d401c9dd` 于 **19:25:43** 落地，T+6 是 19:27:42，盒内）。`check_evidence.py` PASS，`check_release_state.py --ref HEAD` 报 `problems: []`（台账 1489 轮、11 接受、累计 2.837×、套件 1996）。
+
+## 7.686 Cycle 194703（2026-12-20 19:47）：命令与切片必须是同一张单
+
+`pytest.json` 把「跑了什么」说了两遍：`command` 是产出那些计数的 shell 行，`scope_file` 是记录声称覆盖的清单。读命令的臂只检查它展开**某张**清单（`$(cat ...)`），读 `scope_file` 的臂只把它和 `files` 比；**没有一条把命令展开的那张和记录引用的那张对上**。于是一条记录可以引用一张单子、却报告另一张单子跑出来的计数。
+
+**判一条。** 命令里 `$(cat <path>)` 的 `<path>` 与 `scope_file` 规范化后必须相同。40 份记录两样都带，**40/40 相同**。
+
+**跳过不判。** 没有 `scope_file`、没有 `command`、或命令根本不展开清单的老形状；以及规范化能抹掉的写法差异（`./x` 与 `x`）。
+
+**量过但没做成臂的三条。** ① 记录 `test_suite.passed` 与 `pytest.json.passed` 跨产物一致——1184 对里 106 对不同，多是远古行写布尔或 0（`000002-r2` 是 `true` 对 3789，`001511` 是 `0` 对 992）；② 台账 `test_suite.artifact` 与产物 `test_suite.artifact` 同拼法——69 对里 5 对不同（上一轮我自己的行就是短写法，已手工改）；③ `predicted ≥ passed`——只有 1 份带这两个数、且方向相反（1995 对 1996），字段太新、方向都没立住。
+
+**计数。** 预发布切片 141 个文件（上一轮 140 + 本轮新模块）跑出 **2011 绿、1 红**（耗时 171.92 秒，日志落盘 19:50:23）：产物人口（本轮 `gates/194703/` 目录已存在，人口数对不上测试写死的 198）。落行并发布后应回绿为 2012。起手 19:47:03，施工见 7.687。
