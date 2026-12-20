@@ -53686,3 +53686,9 @@ runbook 是只能追加的，那些句子改不了；判它们只会永久报同
 `scripts/check_release_state.py` 新增 `_version_baseline_ref_is_the_prerelease_unbound`——`versions/vNNN/manifest.json` 记着 `baseline_ref`：这一轮被接受时，门禁拿它的候选与哪个 ref 相比。档案的规矩是候选永远对着 `prerelease` 量，绝不碰 `main`。此前**没有任何臂读过 `baseline_ref`**，于是一份把基线声明在别的 ref 上的快照，读这份快照的人看到的仍然是一次干净的已接受发布。实测 **11 份快照，全部声明 `prerelease`**。
 
 新增 `tests/test_check_release_state_version_baseline_ref_is_the_prerelease.py`（15 个用例）。切片 175 个文件，基线 2550 → 2565（+15）。
+
+## 7.755 发布后实测（2026-12-21 06:45）：同一片 175 个文件，2565 passed / 0 failed
+
+发布后同一切片（`/tmp/scope062757.txt`，175 个文件）**2565 passed / 0 failed**，用时 328.24 秒（日志落盘 06:45:12），与 `pytest.json` 记的 2565 一致；预发布那一片也全绿，且与预测完全吻合。
+
+`prerelease` 推进到 `067f09dc`（`d1121304..067f09dc`，施工 `10659afe` + 决议补记 `beccb86c` + 产物 `fdddecc7`）。切片落盘比 T+6（06:34:11）早 12 秒。`check_evidence.py` PASS，`check_release_state.py --ref HEAD` 报 `problems: []`。
