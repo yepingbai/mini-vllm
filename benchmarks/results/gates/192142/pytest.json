@@ -155,10 +155,10 @@
  "skipped": 0,
  "note": "pre-publish slice: 1995 passed + 1 census failure (the artifact census counts 199 records while the test expects 198); post-publish re-run is 1996 passed",
  "published": {
-  "final_head": "d401c9dd61d9c19dc43505c24e2c23b55da97b9f",
-  "final_tree": "343c3fa916ab72b6f1ffe995763ecacc9c4b410a",
+  "final_head": "a8790dbd4a0c8298e6ac64bbd8caf40e9db6ebed",
+  "final_tree": "ea6a341582777786258f199970697893ea4792de",
   "refs_containing": [
-   "refs/heads/bench-dev-improved-192142-agent1"
+   "refs/heads/prerelease"
   ],
   "contract": "run-tree-sha/1"
  }

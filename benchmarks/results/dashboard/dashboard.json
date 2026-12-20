@@ -1,9 +1,9 @@
 {
- "generated_at": "2026-12-20T19:25:57+0800",
+ "generated_at": "2026-12-20T19:36:51+0800",
  "git": {
-  "branch": "bench-dev-improved-192142-agent1",
-  "head_sha": "d401c9dd",
-  "head_subject": "tooling: bind a published pytest suite count to its baseline (cycle 192142)"
+  "branch": "prerelease",
+  "head_sha": "a8790dbd",
+  "head_subject": "bench: cite the gate pytest.json by path in cycle 192142"
  },
  "summary": {
   "cycles": 1489,

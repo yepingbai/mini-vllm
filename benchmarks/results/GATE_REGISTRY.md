@@ -1540,4 +1540,4 @@
 | 190752 | rejected | — | — | null | 未评估 | no_gate.json |
 | 192142 | rejected | — | — | null | 未评估 | no_gate.json |
 
-ledger digest: `sha256:620c93880eeb4eddc8777dd684fd9d6cec9cabb3703235f1d2954398a22153ed`
+ledger digest: `sha256:986427c1fc2081fa70d741baa2209b48374615ae407b1c375277d3fc13a2dbcb`
