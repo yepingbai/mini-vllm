@@ -153,5 +153,13 @@
  "failed": 0,
  "errors": 0,
  "skipped": 0,
- "note": "pre-publish the receiptless census reds (198 against 197, this run has no ledger row yet) and so does the test_check_evidence_scan_scope archive check: this record's own changed_files cites benchmarks/ledger/183819.json, which A6 cannot resolve until the row is written. record_ledger writes it, and the post-publish run is expected green at 1948 (1933 + the 15 tests in this round's module)"
+ "note": "pre-publish the receiptless census reds (198 against 197, this run has no ledger row yet) and so does the test_check_evidence_scan_scope archive check: this record's own changed_files cites benchmarks/ledger/183819.json, which A6 cannot resolve until the row is written. record_ledger writes it, and the post-publish run is expected green at 1948 (1933 + the 15 tests in this round's module)",
+ "published": {
+  "final_head": "e1ade72c21a46f82e9885ae01de01946c27f769a",
+  "final_tree": "e5369c4ee5a1591a6beb55716d4813755992336e",
+  "refs_containing": [
+   "refs/heads/bench-dev-improved-183819-agent1"
+  ],
+  "contract": "run-tree-sha/1"
+ }
 }
