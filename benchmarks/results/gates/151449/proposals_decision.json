@@ -1,0 +1,28 @@
+{
+ "run_id": "151449",
+ "tl": "lead",
+ "approved": {
+  "id": "gate-argv-config-151449",
+  "landed": {
+   "commit": "c7abffe7",
+   "files": [
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_gate_argv_config.py"
+   ]
+  }
+ },
+ "rejected": [
+  {
+   "id": "gate-provenance-dirty-clean-151449",
+   "why": "provenance never records git_dirty, while 35 accuracy blocks record a dirty tree"
+  },
+  {
+   "id": "gate-load-under-threads-151449",
+   "why": "41 of 74 archives show first-minute load at or above 8 threads"
+  },
+  {
+   "id": "gate-argv-names-its-run-id-151449",
+   "why": "32 of 65 commands never pass --run-id"
+  }
+ ]
+}
