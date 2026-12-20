@@ -4,7 +4,7 @@
  "approved": {
   "id": "004548-r2-reader-registry-totals",
   "landed": {
-   "commit": "PLACEHOLDER",
+   "commit": "2171aa13d46705851e102cad58ee627cd8678ce2",
    "files": [
     "scripts/check_release_state.py",
     "tests/test_check_release_state_gate_registry_totals_its_entries.py"
