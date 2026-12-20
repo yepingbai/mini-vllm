@@ -1,0 +1,28 @@
+{
+ "run_id": "081830",
+ "tl": "lead",
+ "approved": {
+  "id": "board-version-list-081830",
+  "landed": {
+   "commit": "1408d44a",
+   "files": [
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_board_versions.py"
+   ]
+  }
+ },
+ "rejected": [
+  {
+   "id": "board-version-vs-index",
+   "why": "the board's version strip is rebuilt from index.json, and the index entries are already bound to the manifests entry by entry, so comparing the strip to the index would judge the same seven fields twice through a second file"
+  },
+  {
+   "id": "board-git-block",
+   "why": "no arm reads the board's ``git`` block today, but binding it needs a git checkout, so its head_sha/head_subject pair cannot be verified from a synthetic tree in the unit tests; deferred rather than written half-checked"
+  },
+  {
+   "id": "perf-gate",
+   "why": "documented exhausted: best unmerged 1.02917 against a 1.03 bar and a 1.0423 four-round MDE; b8-only lever needs r_b8 >= 1.0927"
+  }
+ ]
+}

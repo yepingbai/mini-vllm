@@ -52674,3 +52674,15 @@ runbook 是只能追加的，那些句子改不了；判它们只会永久报同
 **反例记录。** 先想做「每个 vcard 里的版本号与 index.json 的顺序一一对应」，读了一段 HTML 后发现卡片是模板拼出来的整块，取版本号要依赖内部标签层级，属于版式规则不是数值关系，没量。另一条「页面 KPI 值等于最后一轮 accepted 的 case 值」在没写代码前就被「vs #1」的语义否掉，记进否决提案。
 
 **计数。** 11 / 1451 对账集 11 accepted / 1451 行；链乘 2.8371683 印成 2.837×「11 版」；曲线 1451 个周期；11 张卡片对 11 个包；不符 0。`check_evidence` ERRORS: 0，`check_release_state --ref HEAD` problems: []，套件 1479 passed / 0 failed（基线 1466，+13）；施工 698a5dcb 于 08:02:27（起 08:01:13，T+6 08:07:13，盒内）。
+
+## 7.622 Cycle 081830 (tooling): 看板的版本条要是各版本包自己的 manifest
+
+`dashboard.json` 在逐轮曲线旁边还有一份 `versions` 数组，是页面上那条版本条的来源：每个已发布版本的名字、run id、时刻、perf_index、累计链乘与 candidate sha。前几轮读的是这份看板的 `summary` 与 `cycles`，版本条没人读：版本条可以拿另一轮的 perf_index 挂在这个版本名下、把累计链乘配到别的 candidate 上、或者把版本按倒序排，而旁边的曲线仍然自洽。
+
+**判一条。** 全在这条数组与各版本包之间：每个条目的 `run_id`、`created_at`、`candidate_sha` 等于它自称的那个版本的 `manifest.json` 同名字段；`perf_index`、`cumulative` 按 1e-9 相对容差相等；同一版本不得出现两次；有 manifest 的条目按 od 顺序递增（用 manifest 的 `created_at` 逐对比较）。
+
+**不判：** 与 `versions/index.json` 逐条比——索引条目上一轮已经和 manifest 逐条绑死，再比一遍等于把同一批字段从第二个文件判第二次；看板的 `git` 块——要判它的 `head_sha`/`head_subject` 得有真实 git 仓库，合成树里验不了，宁可先不写也不写半条；条目里一侧没写的字段（缺席不算数）。
+
+**反例记录。** 第一版把「条目缺字段」也当不符，`tests/test_release_state.py` 的两条既有用例立刻被自己的规则红掉（合成看板只写了 `version` 一个键），当场改成「一侧没写就不判」；测试夹具里第一版把 `cumulative` 直接等于 `perf_index`，v002 的累计链乘应该是 1.24 而不是 1.13，改夹具而不是改规则。
+
+**计数。** 11 条对 11 个 manifest：字段不符 0、重复版本 0、次序回退 0；`check_evidence` ERRORS: 0，`check_release_state --ref HEAD` problems: []，套件 1493 passed / 0 failed（基线 1479，+14）；施工 1408d44a 于 08:20:50（起 08:18:29，T+6 08:24:29，盒内）。

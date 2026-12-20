@@ -1,0 +1,51 @@
+{
+ "run_id": "081830",
+ "agent": "agent1",
+ "base_sha": "ac0fa45efe12b60ac1e36d07057db0c66a245e0f",
+ "proposals": [
+  {
+   "id": "board-version-list-081830",
+   "lane": "read-only-checker",
+   "claim": "the board's published-version list is the bundles' own manifests: for each entry the run id, created_at, candidate sha, perf_index and cumulative product equal the manifest of the version it names, no version is listed twice, and the entries are dated in the bundles' own order",
+   "measured": {
+    "entries": 11,
+    "field_mismatches": 0,
+    "duplicate_versions": 0,
+    "order_mismatches": 0,
+    "bundles": 11
+   },
+   "outcome": "approved",
+   "files": [
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_board_versions.py"
+   ],
+   "note": "no timed file is read or written; the arm only reads benchmarks/results/dashboard/dashboard.json and benchmarks/results/versions/v*/manifest.json"
+  },
+  {
+   "id": "board-version-vs-index",
+   "lane": "read-only-checker",
+   "claim": "the board's version strip equals versions/index.json entry by entry",
+   "outcome": "rejected",
+   "measured": {
+    "note": "the board's version strip is rebuilt from index.json, and the index entries are already bound to the manifests entry by entry, so comparing the strip to the index would judge the same seven fields twice through a second file"
+   }
+  },
+  {
+   "id": "board-git-block",
+   "lane": "read-only-checker",
+   "claim": "the board's git block names the round's own commit",
+   "outcome": "rejected",
+   "measured": {
+    "note": "no arm reads the board's ``git`` block today, but binding it needs a git checkout, so its head_sha/head_subject pair cannot be verified from a synthetic tree in the unit tests; deferred rather than written half-checked"
+   }
+  },
+  {
+   "id": "perf-gate",
+   "claim": "raise B8 decode throughput",
+   "outcome": "rejected",
+   "measured": {
+    "note": "documented exhausted: best unmerged 1.02917 against a 1.03 bar and a 1.0423 four-round MDE; b8-only lever needs r_b8 >= 1.0927"
+   }
+  }
+ ]
+}
