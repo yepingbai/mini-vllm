@@ -53517,4 +53517,4 @@ runbook 是只能追加的，那些句子改不了；判它们只会永久报同
 
 `scripts/check_release_state.py` 新增 `_dashboard_cycles_echo_the_ledger_unbound`——`dashboard.json` 的 `cycles` 数组就是趋势页背后的序列：每行 ledger 一个点，带着该行的 run id、时间戳与裁决。此前没有任何一处把一个点与它指向的那行对过，于是发布出去的曲线可以把时间戳或裁决安到一轮身上，而那一轮自己的记录并不这么说——读者顺着一个跳变回溯，会落到一行与之矛盾的记录上。实测 **1509 个点，每个指名的行都存在，且 `created_at` 与 `decision` 完全一致**。
 
-新增 `tests/test_check_release_state_dashboard_cycles_echo_the_ledger.py`（16 个用例）。预发布切片 161 个文件 **2333 passed / 0 failed**，用时 316.56 秒（`/tmp/pytest012409_pre.log`，落盘 01:30:08）；基线 2317 → 2333（+16）。切片落盘比 T+6（01:30:09）早 1 秒。
+新增 `tests/test_check_release_state_dashboard_cycles_echo_the_ledger.py`（16 个用例）。预发布切片 161 个文件 **2333 passed / 0 failed**，用时 316.56 秒（`/tmp/pytest012409_pre.log`，落盘 01:30:08）；基线 2317 → 2333（+16）。切片落盘比 T+6（01:30:09）早 1 秒；施工提交落在 01:30:14，比 T+6 晚 5 秒。

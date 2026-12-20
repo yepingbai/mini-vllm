@@ -4,7 +4,7 @@
  "approved": {
   "id": "012409-reader-trend-series-echo",
   "landed": {
-   "commit": "PLACEHOLDER",
+   "commit": "9e749e43bfbde5f81fdd6a463fcd4a9092a981ec",
    "files": [
     "scripts/check_release_state.py",
     "tests/test_check_release_state_dashboard_cycles_echo_the_ledger.py"
