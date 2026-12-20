@@ -1,0 +1,52 @@
+{
+  "run_id": "103158",
+  "agent": "agent1",
+  "base_sha": "1bb7b5d25ed706df295723b48e979aee87942dc8",
+  "proposals": [
+    {
+      "id": "runbook-suite-103158",
+      "lane": "read-only-checker",
+      "claim": "a runbook section's stated suite size is the count its own ledger row records",
+      "measured": {
+        "runbook_sections": 199,
+        "sections_naming_a_run": 107,
+        "sections_stating_a_suite_count": 20,
+        "sections_stating_none": 87,
+        "compared_with_a_ledger_count": 19,
+        "count_mismatches": 0
+      },
+      "outcome": "approved",
+      "files": [
+        "scripts/check_release_state.py",
+        "tests/test_check_release_state_runbook_suite.py"
+      ],
+      "note": "no timed file is read or written; the arm reads docs/CYCLE_RUNBOOK.md and benchmarks/ledger/*.json only"
+    },
+    {
+      "id": "runbook-suite-absent-as-number",
+      "lane": "read-only-checker",
+      "claim": "a section that states no suite size must be treated as stating zero",
+      "measured": {
+        "sections_stating_none": 87
+      },
+      "outcome": "rejected",
+      "note": "87 of 107 sections are older prose that never mentioned a count; reading absence as a number would call two thirds of the archive wrong"
+    },
+    {
+      "id": "runbook-suite-accuracy",
+      "lane": "read-only-checker",
+      "claim": "a section's stated 12/12 is the ledger row's accuracy total",
+      "measured": {},
+      "outcome": "rejected",
+      "note": "the ledger accuracy block has separate fields for passed/exact/total, so a section's 12/12 has three candidate readings; the suite count has exactly one"
+    },
+    {
+      "id": "runbook-suite-gate-numbers",
+      "lane": "read-only-checker",
+      "claim": "a section's quoted perf_index is its ledger row perf_index",
+      "measured": {},
+      "outcome": "rejected",
+      "note": "sections quote the metric to varying precision and sometimes quote a round median instead; the manifest/metrics.csv arm already binds the machine side"
+    }
+  ]
+}

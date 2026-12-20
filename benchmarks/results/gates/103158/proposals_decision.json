@@ -1,0 +1,28 @@
+{
+  "run_id": "103158",
+  "tl": "lead",
+  "approved": {
+    "id": "runbook-suite-103158",
+    "landed": {
+      "commit": "033731d5",
+      "files": [
+        "scripts/check_release_state.py",
+        "tests/test_check_release_state_runbook_suite.py"
+      ]
+    }
+  },
+  "rejected": [
+    {
+      "id": "runbook-suite-absent-as-number",
+      "why": "measured 87 of 107 sections state no count at all; those are older prose and absence is not a number, so the rule only compares where the section states one"
+    },
+    {
+      "id": "runbook-suite-accuracy",
+      "why": "12/12 in prose has three candidate machine readings (passed, exact, total), so the comparison would need a convention rather than a fact"
+    },
+    {
+      "id": "runbook-suite-gate-numbers",
+      "why": "sections quote perf_index at varying precision and sometimes quote a round median; the machine side is already bound by the manifest and metrics.csv arm"
+    }
+  ]
+}

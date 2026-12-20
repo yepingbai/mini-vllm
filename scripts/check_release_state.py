@@ -3892,6 +3892,32 @@ def _runbook_heading_sequence_unbound(root) -> list[str]:
     return bad
 
 
+def _scripts_define_once_unbound(root) -> list[str]:
+    """A script defines each top-level function once.  A second ``def`` of the same
+    name silently replaces the first, so the reading the file appears to make is
+    not the one that runs."""
+    import re
+
+    scripts = root / "scripts"
+    if not scripts.is_dir():
+        return []
+    bad: list[str] = []
+    for path in sorted(scripts.glob("*.py")):
+        if path.name == "run_gate.py":
+            # the gate runner is a timed path; this arm reads no timed file
+            continue
+        text = path.read_text(encoding="utf-8", errors="replace")
+        seen: dict[str, int] = {}
+        for line in text.splitlines():
+            found = re.match(r"^def\s+([A-Za-z_][A-Za-z0-9_]*)\s*\(", line)
+            if found:
+                seen[found.group(1)] = seen.get(found.group(1), 0) + 1
+        for name, count in seen.items():
+            if count > 1:
+                bad.append(f"scripts/{path.name} defines {name} {count} times")
+    return bad
+
+
 def _accuracy_gate_claim_unbound(root) -> list[str]:
     """A row that ticks the accuracy gate must carry a full accuracy block.
 
@@ -5314,6 +5340,7 @@ def main() -> int:
     bad_registry_reading = _registry_entry_reading_unbound(root)
     bad_registry_table = _gate_registry_md_table_unbound(root)
     bad_runbook_sequence = _runbook_heading_sequence_unbound(root)
+    bad_scripts_define_once = _scripts_define_once_unbound(root)
 
     summary = (load(root / "benchmarks/results/dashboard/dashboard.json").get("summary") or {})
     printed = summary.get("accepted")
@@ -5476,6 +5503,7 @@ def main() -> int:
         (not bad_registry_table, "the registry page's table is not the registry's "
                                  "entries: " + "; ".join(bad_registry_table)),
         (not bad_runbook_sequence, "the runbook numbers its sections in a different order than it lists them: " + "; ".join(bad_runbook_sequence)),
+        (not bad_scripts_define_once, "a script defines the same function more than once, so the earlier definition never runs: " + "; ".join(bad_scripts_define_once)),
         (not bad_proposal_ids, "a proposal file repeats an id: "
                                + "; ".join(bad_proposal_ids)),
         (not bad_scope, "a round changed less than the scope it was approved for: "
