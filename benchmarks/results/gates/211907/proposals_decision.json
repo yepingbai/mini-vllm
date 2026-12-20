@@ -1,0 +1,20 @@
+{
+ "run_id": "211907",
+ "tl": "agent1",
+ "approved": {
+  "id": "211907-reader-no-gate-acceptance",
+  "landed": {
+   "commit": "PENDING",
+   "files": [
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_no_gate_verdict_excludes_acceptance.py"
+   ]
+  }
+ },
+ "rejected": [
+  {
+   "id": "211907-lane2-perf",
+   "why": "one variable per round: the reader arm is this round's only change; an unmeasured decode tweak cannot share the cycle"
+  }
+ ]
+}

@@ -4497,6 +4497,46 @@ def _gate_warmup_fields_unbound(root) -> list[str]:
     return bad
 
 
+def _no_gate_verdict_excludes_acceptance_unbound(root) -> list[str]:
+    """A round that skipped the gate cannot be a round the ledger accepted.
+
+    ``no_gate.json`` is the artifact a tooling round writes in place of a gate
+    verdict, and ``decision: rejected`` in ``benchmarks/ledger/<run>.json`` is the
+    only place the round's outcome is recorded.  The arms that read the ledger
+    decision never compared it with the verdict artifact beside it, so a run that
+    wrote "no gate was run" could still be filed as an accepted performance win in
+    every view built on rows -- the dashboard would count it, the trend line would
+    draw it, and the artifact itself would say the measurement never happened.
+    Measured: 1384 rounds carry a ``no_gate.json`` and a ledger row, and all 1384
+    rows record a decision other than ``accepted``.
+
+    Not judged: a ``no_gate.json`` with no ledger row (the ledger arms report the
+    row side), a row without a ``decision``, and the 34 older artifact-round rows
+    that state no ``kind`` -- this arm reads the decision, not the vocabulary.
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    if not gates.is_dir():
+        return bad
+    ledger = Path(root) / "benchmarks" / "ledger"
+    for path in sorted(gates.glob("*/no_gate.json")):
+        run = path.parent.name
+        row_path = ledger / f"{run}.json"
+        if not row_path.is_file():
+            continue
+        row = load(row_path)
+        if not isinstance(row, dict):
+            continue
+        if row.get("decision") != "accepted":
+            continue
+        bad.append(
+            f"gates/{run}/no_gate.json records that no gate was run, but the ledger "
+            f"row for {run} records decision 'accepted': a skipped measurement is "
+            f"filed as an accepted win"
+        )
+    return bad
+
+
 def _gate_run_id_matches_cycle_unbound(root) -> list[str]:
     """A record that states both a cycle and a run id must state one round.
 
@@ -6955,6 +6995,7 @@ def main() -> int:
     bad_gate_config_rounds = _gate_config_rounds_unbound(root)
     bad_gate_warmup_fields = _gate_warmup_fields_unbound(root)
     bad_gate_run_id_matches_cycle = _gate_run_id_matches_cycle_unbound(root)
+    bad_no_gate_verdict_excludes_acceptance = _no_gate_verdict_excludes_acceptance_unbound(root)
     bad_published_stamp_ids_full = _published_stamp_ids_full_unbound(root)
     bad_proposals_ids_unique = _proposals_ids_unique_unbound(root)
     bad_gate_cycle_field_identity = _gate_cycle_field_identity_unbound(root)
@@ -7191,6 +7232,9 @@ def main() -> int:
         (not bad_gate_run_id_matches_cycle,
          "a gate record states two different rounds for one run: "
          + "; ".join(bad_gate_run_id_matches_cycle)),
+        (not bad_no_gate_verdict_excludes_acceptance,
+         "a round that recorded no gate is filed as accepted: "
+         + "; ".join(bad_no_gate_verdict_excludes_acceptance)),
         (not bad_published_stamp_ids_full,
          "a publish stamp names an id that is not a full object name: "
          + "; ".join(bad_published_stamp_ids_full)),

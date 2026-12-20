@@ -1,0 +1,17 @@
+{
+ "run_id": "211907",
+ "scope_file": "/tmp/scope211907.txt",
+ "files": 147,
+ "command": "python -m pytest $(cat /tmp/scope211907.txt) -q",
+ "baseline": {
+  "passed": 2093
+ },
+ "predicted": {
+  "passed": 2109
+ },
+ "passed": 2109,
+ "failed": 0,
+ "errors": 0,
+ "skipped": 0,
+ "note": "pre-publish: 2109 passed in 298.99s; the previous slice (146 files, 2093 passed) plus the new arm module (+16). No red pre-publish this round: the artifact-census test in test_check_evidence_scan_scope.py stayed green because the gate directory already existed before it ran."
+}

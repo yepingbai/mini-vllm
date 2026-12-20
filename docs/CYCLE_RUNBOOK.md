@@ -53342,3 +53342,11 @@ runbook 是只能追加的，那些句子改不了；判它们只会永久报同
 发布后同一切片（`/tmp/scope210438.txt`，146 个文件）实测 **2093 passed / 0 failed**，用时 298.62 秒（日志落盘 21:18:26），与 `pytest.json` 记的 2093 一致。7.696 里预发布那 1 红（产物人口 205 对 198）在落行后回绿。
 
 本轮施工 `a12ef7e5` 于 **21:08:34** 落地（T+6 是 21:10:38，盒内）。`prerelease` 推进到 `e28832d8`（`e16f28d6..e28832d8`）。`check_evidence.py` PASS，`check_release_state.py --ref HEAD` 报 `problems: []`（台账 1495 轮、11 接受、累计 2.837×、套件 2093）。
+
+## 7.698 第 211907 轮：no_gate 产物与「已接受」台账行（新增只读臂，无性能主张）
+
+本轮只读变体：`scripts/check_release_state.py` 新增 `_no_gate_verdict_excludes_acceptance_unbound`——某轮写了 `gates/<run>/no_gate.json`（本轮没跑门禁），它对应的 `benchmarks/ledger/<run>.json` 就不允许记 `decision: accepted`。此前读台账决定的臂与读产物形状的臂互不相干，于是「本轮没测」的产物可以和「本轮是被接受的性能胜利」的行并排存在，看板与趋势线照着行画。实测 **1384/1384** 满足（1384 轮同时有产物和行，全部不是 accepted）。
+
+新增 `tests/test_check_release_state_no_gate_verdict_excludes_acceptance.py`（16 个用例）。预发布切片 147 个文件 **2109 passed / 0 failed**，用时 298.99 秒（`/tmp/pytest211907_pre.log`，落盘 21:25:34）；基线 2093 → 2109（+16）。本轮预发布没有红——`test_check_evidence_scan_scope.py` 的人口普查用例保持绿。
+
+时间盒备注：施工提交在 T+6（21:25:07）之后约一分半落地，原因是本切片从 173 秒量级涨到 299 秒；照实记录，不修改盒内结论。

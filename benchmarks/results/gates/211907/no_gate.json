@@ -1,0 +1,18 @@
+{
+ "cycle": "211907",
+ "run_id": "211907",
+ "kind": "no_gate",
+ "reason": "no perf claim: the round adds one read-only reader arm (no_gate.json beside an accepted ledger row) and measures nothing on the timed path",
+ "decision": "rejected",
+ "perf_index": null,
+ "changed_files": [
+  "scripts/check_release_state.py",
+  "tests/test_check_release_state_no_gate_verdict_excludes_acceptance.py"
+ ],
+ "timed_path_untouched": true,
+ "test_suite": {
+  "passed": 2109,
+  "failed": 0,
+  "artifact": "benchmarks/results/gates/211907/pytest.json"
+ }
+}
