@@ -4497,6 +4497,64 @@ def _gate_warmup_fields_unbound(root) -> list[str]:
     return bad
 
 
+def _version_index_names_live_bundles_unbound(root) -> list[str]:
+    """Every version the index lists must name a bundle that is there.
+
+    ``benchmarks/results/versions/index.json`` is the release ledger's own table of
+    contents: it lists each ``vNNN`` with its run id, its cumulative factor and the
+    count of bundles, and the trend page, the dashboard and the compare tool build
+    their version list from it.  Nothing compared the table with the directory it
+    describes, so an index could list a bundle that was never written, or carry a
+    ``latest`` naming a version it does not list, and every reader would advertise
+    a release the archive cannot show.  Measured: 11 versions are listed, all 11
+    name an existing bundle, the count matches the list and ``latest`` names a
+    listed version.
+
+    Not judged: the numbers each entry states -- the version row arms read the run
+    id and the cumulative factor against the ledger, and this arm reads only
+    whether the bundle the index points at exists.
+    """
+    bad: list[str] = []
+    versions = Path(root) / "benchmarks" / "results" / "versions"
+    index = versions / "index.json"
+    if not index.is_file():
+        return bad
+    try:
+        doc = load(index)
+    except (OSError, ValueError):
+        return bad
+    if not isinstance(doc, dict):
+        return bad
+    entries = doc.get("versions")
+    if not isinstance(entries, list):
+        return bad
+    listed: list[str] = []
+    for entry in entries:
+        if not isinstance(entry, dict):
+            continue
+        version = entry.get("version")
+        if not isinstance(version, str) or not version.strip():
+            continue
+        named = version.strip()
+        listed.append(named)
+        if not (versions / named).is_dir():
+            bad.append(
+                f"versions/index.json lists {named}, but versions/{named}/ is not there"
+            )
+    latest = doc.get("latest")
+    if isinstance(latest, str) and latest.strip() and listed and latest.strip() not in listed:
+        bad.append(
+            f"versions/index.json names latest {latest.strip()!r}, which is not one of "
+            f"the versions it lists"
+        )
+    count = doc.get("count")
+    if isinstance(count, int) and listed and count != len(listed):
+        bad.append(
+            f"versions/index.json states count {count} but lists {len(listed)} versions"
+        )
+    return bad
+
+
 def _no_empty_round_directory_unbound(root) -> list[str]:
     """A directory the archive names as a round must hold something.
 
@@ -7106,6 +7164,7 @@ def main() -> int:
     bad_one_verdict_per_run = _one_verdict_per_run_unbound(root)
     bad_version_bundle_names_itself = _version_bundle_names_itself_unbound(root)
     bad_no_empty_round_directory = _no_empty_round_directory_unbound(root)
+    bad_version_index_names_live_bundles = _version_index_names_live_bundles_unbound(root)
     bad_published_stamp_ids_full = _published_stamp_ids_full_unbound(root)
     bad_proposals_ids_unique = _proposals_ids_unique_unbound(root)
     bad_gate_cycle_field_identity = _gate_cycle_field_identity_unbound(root)
@@ -7354,6 +7413,9 @@ def main() -> int:
         (not bad_no_empty_round_directory,
          "a round directory the archive names holds no record: "
          + "; ".join(bad_no_empty_round_directory)),
+        (not bad_version_index_names_live_bundles,
+         "the version index names a bundle the archive does not have: "
+         + "; ".join(bad_version_index_names_live_bundles)),
         (not bad_published_stamp_ids_full,
          "a publish stamp names an id that is not a full object name: "
          + "; ".join(bad_published_stamp_ids_full)),

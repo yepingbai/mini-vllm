@@ -53392,3 +53392,9 @@ runbook 是只能追加的，那些句子改不了；判它们只会永久报同
 发布后同一切片（`/tmp/scope220806.txt`，150 个文件）**2157 passed / 0 failed**，用时 305.01 秒（日志落盘 22:23:53），与 `pytest.json` 记的 2157 一致；预发布那一片也全绿。
 
 `prerelease` 推进到 `3dcd97f7`（`a1f87f64..3dcd97f7`，施工 `2061c2b0` + 产物 `23d6d0f7` + 派生）。`check_evidence.py` PASS，`check_release_state.py --ref HEAD` 报 `problems: []`。
+
+## 7.706 第 222405 轮：版本索引必须指向真实存在的快照（新增只读臂，无性能主张）
+
+`scripts/check_release_state.py` 新增 `_version_index_names_live_bundles_unbound`——`benchmarks/results/versions/index.json` 列出的每个 `vNNN` 必须有对应目录，`latest` 必须是列表里的一个，`count` 必须等于列表长度。趋势页、看板和比较工具都照着这张表列版本，此前没人把它和它描述的目录比过，于是索引可以列一个从没写出来的快照、或者把 `latest` 指向自己没列的版本。实测 **11** 条全对：11 个都存在，`count` 一致，`latest` 在列。
+
+新增 `tests/test_check_release_state_version_index_names_live_bundles.py`（16 个用例）。预发布切片 151 个文件 **2173 passed / 0 failed**，用时 305.38 秒（`/tmp/pytest222405_pre.log`，落盘 22:30:10）；基线 2157 → 2173（+16）。
