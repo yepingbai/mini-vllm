@@ -29,7 +29,7 @@ silently multiplying the chain.
 
 from __future__ import annotations
 
-import argparse, csv, json, math, re, subprocess, sys
+import argparse, csv, hashlib, json, math, re, subprocess, sys
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
@@ -4497,6 +4497,47 @@ def _gate_warmup_fields_unbound(root) -> list[str]:
     return bad
 
 
+def _gate_golden_set_unbound(root) -> list[str]:
+    """A gate must certify the golden set the tree actually holds.
+
+    ``comparison.json``'s accuracy block records ``golden_sha256`` -- the digest
+    of the expected outputs the run was scored against.  Every arm that reads the
+    block reads its counts, its model and its commit; nothing compared the digest
+    with ``benchmarks/golden/golden.json`` itself, so the golden file can be
+    edited after a gate ran and the gate still certifies a set that no longer
+    exists -- its 12/12 then describes answers nothing scored.
+
+    Measured: 72 archived gates record a digest, the tree holds one golden file,
+    and all 72 digests are that file's bytes (654aaf2a...).
+
+    Not judged: a gate whose accuracy block records no ``golden_sha256`` or
+    records something that is not a string -- silence, not disagreement.
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    if not gates.is_dir():
+        return bad
+    golden = Path(root) / "benchmarks" / "golden" / "golden.json"
+    if not golden.is_file():
+        return bad
+    digest = hashlib.sha256(golden.read_bytes()).hexdigest()
+    for path in sorted(gates.glob("*/comparison.json")):
+        doc = load(path)
+        if not isinstance(doc, dict):
+            continue
+        accuracy = doc.get("accuracy")
+        if not isinstance(accuracy, dict):
+            continue
+        certified = accuracy.get("golden_sha256")
+        if not isinstance(certified, str) or certified == digest:
+            continue
+        bad.append(
+            f"gates/{path.parent.name}/comparison.json certifies golden set "
+            f"{certified}, but benchmarks/golden/golden.json is {digest}"
+        )
+    return bad
+
+
 def _gate_commit_identity_unbound(root) -> list[str]:
     """A gate's accuracy block must certify the commit its perf block timed.
 
@@ -6205,6 +6246,7 @@ def main() -> int:
     bad_pytest_command_scope = _pytest_command_scope_unbound(root)
     bad_gate_config_rounds = _gate_config_rounds_unbound(root)
     bad_gate_warmup_fields = _gate_warmup_fields_unbound(root)
+    bad_gate_golden_set = _gate_golden_set_unbound(root)
     bad_gate_commit_identity = _gate_commit_identity_unbound(root)
     bad_pytest_predicted_baseline = _pytest_predicted_baseline_unbound(root)
     bad_gate_argv_script = _gate_argv_script_unbound(root)
@@ -6405,6 +6447,9 @@ def main() -> int:
         (not bad_gate_warmup_fields,
          "a gate declares only part of its warm-up contract: "
          + "; ".join(bad_gate_warmup_fields)),
+        (not bad_gate_golden_set,
+         "a gate certifies a golden set the tree does not hold: "
+         + "; ".join(bad_gate_golden_set)),
         (not bad_gate_commit_identity,
          "a gate certifies a different commit than it timed: "
          + "; ".join(bad_gate_commit_identity)),
