@@ -3767,6 +3767,99 @@ def _registry_entry_reading_unbound(root) -> list[str]:
     return bad
 
 
+def _gate_registry_md_table_unbound(root) -> list[str]:
+    """The registry page's full table must list the registry's own entries.
+
+    ``benchmarks/results/GATE_REGISTRY.md`` is the page a reader opens: its
+    "全表" lists one row per ledger entry with that entry's decision, recorded
+    and structural G4 readings, and metrics word.  ``gate_registry.json`` is the
+    same census in machine form, and the checks that read the archive read the
+    JSON.  The page is only protected by the byte comparison that regenerates it,
+    so a hand-edited table can tell a different story about every round while the
+    JSON beside it stays right.
+
+    A cell is read as the page wrote it: bold and warning marks are dropped, and
+    the em dash the page prints for an unmeasured gate states no value.
+    """
+    page = root / "benchmarks/results/GATE_REGISTRY.md"
+    registry_path = root / "benchmarks/results/gate_registry.json"
+    if not page.is_file() or not registry_path.is_file():
+        return []
+    try:
+        text = page.read_text(errors="replace")
+    except OSError:
+        return []
+    registry = load(registry_path)
+    entries = registry.get("entries") if isinstance(registry, dict) else None
+    if not isinstance(entries, list):
+        return []
+    order = [str(entry.get("run_id") or "") for entry in entries
+             if isinstance(entry, dict)]
+    entries = {str(entry.get("run_id") or ""): entry for entry in entries
+               if isinstance(entry, dict)}
+
+    def cell(value):
+        if value is None:
+            return None
+        if isinstance(value, bool):
+            return "true" if value else "false"
+        return str(value)
+
+    def printed(value):
+        value = value.replace("**", "").replace("⚠", "").strip()
+        if value in ("true", "false"):
+            return value
+        if value in ("—", "-", ""):
+            return None
+        return value
+
+    listed = []
+    started = False
+    for line in text.splitlines():
+        if line.startswith("| run_id | decision |"):
+            started = True
+            continue
+        if not started:
+            continue
+        if not line.startswith("| "):
+            if listed:
+                break
+            continue
+        cells = [part.strip() for part in line.strip().strip("|").split("|")]
+        if len(cells) != 7 or set(cells[0]) <= set("-: "):
+            continue
+        listed.append(cells)
+
+    if not started:
+        return []
+    bad = []
+    if len(listed) != len(entries):
+        bad.append(f"GATE_REGISTRY.md: the table lists {len(listed)} rows over the "
+                   f"registry's {len(entries)} entries")
+    seen = set()
+    for cells in listed:
+        run_id = cells[0]
+        if run_id in seen:
+            bad.append(f"GATE_REGISTRY.md: the table lists {run_id} twice")
+        seen.add(run_id)
+        entry = entries.get(run_id)
+        if entry is None:
+            bad.append(f"GATE_REGISTRY.md: the table lists a run the registry does "
+                       f"not hold ({run_id})")
+            continue
+        for index, key in ((1, "decision"), (2, "recorded_g4"),
+                           (3, "structural_g4"), (4, "metrics")):
+            left, right = printed(cells[index]), cell(entry.get(key))
+            if left != right:
+                bad.append(f"GATE_REGISTRY.md: {run_id} prints {key} {left!r} over "
+                           f"the registry's {right!r}")
+        if entry.get("run_id") != run_id:
+            bad.append(f"GATE_REGISTRY.md: the table renames an entry to {run_id}")
+    if not bad and [cells[0] for cells in listed] != order:
+        bad.append("GATE_REGISTRY.md: the table is not the registry's own entry order")
+    return bad
+
+
 def _accuracy_gate_claim_unbound(root) -> list[str]:
     """A row that ticks the accuracy gate must carry a full accuracy block.
 
@@ -5187,6 +5280,7 @@ def main() -> int:
     bad_gate_dir_identity = _gate_dir_run_identity_unbound(root)
     bad_trend_figure = _perf_trend_figure_unbound(root)
     bad_registry_reading = _registry_entry_reading_unbound(root)
+    bad_registry_table = _gate_registry_md_table_unbound(root)
 
     summary = (load(root / "benchmarks/results/dashboard/dashboard.json").get("summary") or {})
     printed = summary.get("accepted")
@@ -5346,6 +5440,8 @@ def main() -> int:
                                 + "; ".join(bad_trend_figure)),
         (not bad_registry_reading, "a registry entry's own reading is not its row's: "
                                     + "; ".join(bad_registry_reading)),
+        (not bad_registry_table, "the registry page's table is not the registry's "
+                                 "entries: " + "; ".join(bad_registry_table)),
         (not bad_proposal_ids, "a proposal file repeats an id: "
                                + "; ".join(bad_proposal_ids)),
         (not bad_scope, "a round changed less than the scope it was approved for: "
