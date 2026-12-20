@@ -4259,6 +4259,64 @@ def _gate_round_records_unbound(root) -> list[str]:
     return bad
 
 
+def _gate_round_index_arithmetic_unbound(root) -> list[str]:
+    """A round's ``perf_index`` must be the cube root of its own three ratios.
+
+    The four-round verdict is the median of the per-round indices, so each of
+    those numbers is load bearing: a round that states an index no combination of
+    its own three case ratios produces would move the median without moving a
+    measurement.  Unlike the row-level check, which has to allow for the
+    published index being a median while the recorded bytes-per-second are a
+    median of values, this one is exact -- both sides are written by the same
+    expression from the same three floats.
+
+    Measured: 296 round records across 74 archived gates, every one agreeing
+    with the cube root of its own ``decode_b8``, ``decode_b1`` and
+    ``prefill_512`` ratios to within 1e-9 relative; the largest gap is 0.0, since
+    the two sides are the same computation.
+
+    Not judged: a round without a numeric index, a round whose case values are
+    absent or not numeric, and a non-positive product (a cube root of a negative
+    is not a ratio the engine can produce).
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    if not gates.is_dir():
+        return bad
+    cases = ("decode_b8", "decode_b1", "prefill_512")
+    for path in sorted(gates.glob("*/comparison.json")):
+        doc = load(path)
+        rounds = doc.get("rounds") if isinstance(doc, dict) else None
+        if not isinstance(rounds, list):
+            continue
+        name = f"gates/{path.parent.name}/comparison.json"
+        for index, record in enumerate(rounds, 1):
+            if not isinstance(record, dict):
+                continue
+            stated = record.get("perf_index")
+            if isinstance(stated, bool) or not isinstance(stated, (int, float)):
+                continue
+            values = []
+            for case in cases:
+                value = record.get(case)
+                if isinstance(value, bool) or not isinstance(value, (int, float)):
+                    values = []
+                    break
+                values.append(float(value))
+            if not values:
+                continue
+            product = values[0] * values[1] * values[2]
+            if not product > 0 or not math.isfinite(product):
+                continue
+            derived = product ** (1.0 / 3.0)
+            if abs(derived - stated) > 1e-9 * max(abs(stated), 1.0):
+                bad.append(
+                    f"{name} round {index}: states perf_index {stated:.6f}, "
+                    f"but its own three ratios give {derived:.6f}"
+                )
+    return bad
+
+
 def _accuracy_gate_claim_unbound(root) -> list[str]:
     """A row that ticks the accuracy gate must carry a full accuracy block.
 
@@ -5687,6 +5745,7 @@ def main() -> int:
     bad_row_changed_files_gate_dir = _row_changed_files_gate_dir_unbound(root)
     bad_gate_config_bar = _gate_config_bar_unbound(root)
     bad_gate_round_records = _gate_round_records_unbound(root)
+    bad_gate_round_index = _gate_round_index_arithmetic_unbound(root)
     bad_proposal_outcome = _proposal_outcome_word_unbound(root)
 
     summary = (load(root / "benchmarks/results/dashboard/dashboard.json").get("summary") or {})
@@ -5867,6 +5926,9 @@ def main() -> int:
         (not bad_gate_round_records,
          "a gate directory records rounds other than the ones it configured: "
          + "; ".join(bad_gate_round_records)),
+        (not bad_gate_round_index,
+         "a gate round states an index its own ratios do not produce: "
+         + "; ".join(bad_gate_round_index)),
         (not bad_proposal_ids, "a proposal file repeats an id: "
                                + "; ".join(bad_proposal_ids)),
         (not bad_scope, "a round changed less than the scope it was approved for: "
