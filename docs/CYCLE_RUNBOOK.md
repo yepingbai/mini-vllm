@@ -53458,3 +53458,9 @@ runbook 是只能追加的，那些句子改不了；判它们只会永久报同
 `scripts/check_release_state.py` 新增 `_version_index_cumulative_is_the_product_unbound`——`index.json` 每行既有 `perf_index`（本轮涨了多少），也有 `cumulative`（到此为止累计涨了多少）。后者是每份发布说明的头条数字（「累计 2.837×」），但此前没有任何一处把它按旁边的行乘回去过，于是发布稿可以印出一个它自己各行乘不出来的累计倍率，趋势页的曲线和说明里那句话互相矛盾，而每一行单看都没问题。实测 **11 行，每行 `cumulative` 都等于其前（含自身）`perf_index` 的连乘**，误差 1e-9 以内。
 
 新增 `tests/test_check_release_state_version_index_cumulative_is_the_product.py`（16 个用例）。预发布切片 156 个文件 **2253 passed / 0 failed**，用时 312.39 秒（`/tmp/pytest234758_pre.log`，落盘 23:53:59）；基线 2237 → 2253（+16）。切片本身耗时已经超过 T+6 时间盒，本轮施工提交落在 23:53:59 之后，比 T+6（23:53:58）晚约 1 秒；照实记录，不藏。
+
+## 7.717 发布后实测（2026-12-21 00:04）：同一片 156 个文件，2253 passed / 0 failed
+
+发布后同一切片（`/tmp/scope234758.txt`，156 个文件）**2253 passed / 0 failed**，用时 313.65 秒（日志落盘 00:04:41），与 `pytest.json` 记的 2253 一致；预发布那一片也全绿。
+
+`prerelease` 推进到 `b7f9cc6e`（`5f274515..b7f9cc6e`，施工 `01e69b32` + 产物 `fce2f131` + 派生 `ee5f9693`）。`check_evidence.py` PASS（带一条 v011 README 链长的 advisory WARN，属快照不可变的历史文案，非本轮引入）；`check_release_state.py --ref HEAD` 报 `problems: []`。
