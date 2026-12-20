@@ -4497,6 +4497,37 @@ def _gate_warmup_fields_unbound(root) -> list[str]:
     return bad
 
 
+def _one_verdict_per_run_unbound(root) -> list[str]:
+    """A round records one verdict, not two.
+
+    A gate round writes ``gate.json``; a tooling round writes ``no_gate.json`` in
+    the same place.  Every arm that reads a verdict reads one of the two and
+    nothing compared the two files' existence, so a directory could hold both --
+    a round that ran the gate and a round that says no gate was run, side by side,
+    each internally well formed and each cited by a different reader.  Measured:
+    1460 round directories exist and none of them holds both files.
+
+    Not judged: the 42 directories that hold neither file -- they are record sets
+    that predate the two files (comparison and attempt records), and absence is
+    the schema before the vocabulary, not a contradiction.
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    if not gates.is_dir():
+        return bad
+    for path in sorted(gates.iterdir()):
+        if not path.is_dir():
+            continue
+        gated = (path / "gate.json").is_file()
+        skipped = (path / "no_gate.json").is_file()
+        if gated and skipped:
+            bad.append(
+                f"gates/{path.name}: holds both gate.json and no_gate.json -- one "
+                f"round cannot have run the gate and recorded that it ran none"
+            )
+    return bad
+
+
 def _no_gate_verdict_excludes_acceptance_unbound(root) -> list[str]:
     """A round that skipped the gate cannot be a round the ledger accepted.
 
@@ -6996,6 +7027,7 @@ def main() -> int:
     bad_gate_warmup_fields = _gate_warmup_fields_unbound(root)
     bad_gate_run_id_matches_cycle = _gate_run_id_matches_cycle_unbound(root)
     bad_no_gate_verdict_excludes_acceptance = _no_gate_verdict_excludes_acceptance_unbound(root)
+    bad_one_verdict_per_run = _one_verdict_per_run_unbound(root)
     bad_published_stamp_ids_full = _published_stamp_ids_full_unbound(root)
     bad_proposals_ids_unique = _proposals_ids_unique_unbound(root)
     bad_gate_cycle_field_identity = _gate_cycle_field_identity_unbound(root)
@@ -7235,6 +7267,9 @@ def main() -> int:
         (not bad_no_gate_verdict_excludes_acceptance,
          "a round that recorded no gate is filed as accepted: "
          + "; ".join(bad_no_gate_verdict_excludes_acceptance)),
+        (not bad_one_verdict_per_run,
+         "a round directory holds two contradictory verdicts: "
+         + "; ".join(bad_one_verdict_per_run)),
         (not bad_published_stamp_ids_full,
          "a publish stamp names an id that is not a full object name: "
          + "; ".join(bad_published_stamp_ids_full)),

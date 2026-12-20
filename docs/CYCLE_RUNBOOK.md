@@ -53356,3 +53356,9 @@ runbook 是只能追加的，那些句子改不了；判它们只会永久报同
 发布后同一切片（`/tmp/scope211907.txt`，147 个文件）**2109 passed / 0 failed**，用时 300.04 秒（日志落盘 21:35:55），与 `pytest.json` 记的 2109 一致；预发布那一片 2109 也全绿，本轮两侧都没有红。
 
 `prerelease` 推进到 `68943e96`（`433be763..68943e96`，施工 `1f8a1442` + 产物 `619f6c59` + 派生 `68943e96`）。`check_evidence.py` PASS（`versions WARN A321` 是 v011 快照 README 的既有 advisory，非本轮）。`check_release_state.py --ref HEAD` 报 `problems: []`。
+
+## 7.700 第 213605 轮：一个轮次目录只许有一种判决（新增只读臂，无性能主张）
+
+`scripts/check_release_state.py` 新增 `_one_verdict_per_run_unbound`——`gates/<run>/` 里 `gate.json`（跑了门禁）与 `no_gate.json`（没跑门禁）不能并存。此前每条读判决的臂只读其中一个文件，两个文件各自都能自洽，于是「跑过门禁」和「没跑门禁」可以并排躺在同一个目录里，谁引用哪个文件完全看读的人。实测 **1460** 个轮次目录，**0** 个同时持有两份判决。
+
+新增 `tests/test_check_release_state_one_verdict_per_run.py`（16 个用例）。预发布切片 148 个文件 **2125 passed / 0 failed**，用时 299.53 秒（`/tmp/pytest213605_pre.log`，落盘 21:41:42）；基线 2109 → 2125（+16）。本轮预发布没有红。
