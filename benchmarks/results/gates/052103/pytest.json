@@ -15,12 +15,10 @@
   "skipped": 0,
   "note": "pre-publish: 2515 passed / 0 failed in 327.41s (log 05:29:46); previous slice (171 files, 2496) plus the new module (+19), and the run matched the prediction exactly. All four artifacts and the ledger row were written and published before the slice started, so no arm read a half-written round (the failure mode of cycle 044443). Slice landed 163s past T+6 05:27:03: the 172-file slice alone needs ~327s, and the pre-slice steps (arm + module + artifacts + publish + checks) cost ~108s after the lock.",
   "published": {
-    "final_head": "323a0294260ff878a357f4bf68d1b8c210e99598",
-    "final_tree": "90ff6e9b7f92274e6d01d8ed1a9307ae2841cfeb",
+    "final_head": "78a77a9e29e324fc9f62fd4864e0965a8a2c2155",
+    "final_tree": "9c1b730f73b32d41484076f1907b179efe78c370",
     "refs_containing": [
-      "refs/heads/bench-dev-improved-052103-agent1",
-      "refs/heads/prerelease",
-      "refs/remotes/origin/prerelease"
+      "refs/heads/bench-dev-improved-052103-agent1"
     ],
     "contract": "run-tree-sha/1"
   }
