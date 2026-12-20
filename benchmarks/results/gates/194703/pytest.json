@@ -154,5 +154,13 @@
  "failed": 0,
  "errors": 0,
  "skipped": 0,
- "note": "pre-publish slice: 2011 passed + 1 artifact-census failure (198 expected vs 200 present with this round's directory); post-publish re-run is 2012 passed"
+ "note": "pre-publish slice: 2011 passed + 1 artifact-census failure (198 expected vs 200 present with this round's directory); post-publish re-run is 2012 passed",
+ "published": {
+  "final_head": "24feb0e0cbbab2a175b73c0bd0200413f3fa5ee5",
+  "final_tree": "9d05a36b4edbb3e020874e770963b14053155c34",
+  "refs_containing": [
+   "refs/heads/bench-dev-improved-194703-agent1"
+  ],
+  "contract": "run-tree-sha/1"
+ }
 }
