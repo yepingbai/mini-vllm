@@ -53674,3 +53674,9 @@ runbook 是只能追加的，那些句子改不了；判它们只会永久报同
 `scripts/check_release_state.py` 新增 `_version_snapshot_follows_the_release_it_records_unbound`——每份 `versions/vNNN/manifest.json` 带两个时间戳：`created_at` 是这次发布自己的时刻，`snapshot_at` 是这份快照被写下的时刻。读快照的臂读了它的名字、数字与 ledger 回声，**却没有一条读过 `snapshot_at`**，于是一份 `snapshot_at` 早于它记录的那次发布的快照会声称它在该发布存在之前就被切了出来——这正是从还原过的目录或手写目录拼出来的快照的样子。实测 **11 份快照，每一份的 `snapshot_at` 都不早于自己的 `created_at`**。
 
 新增 `tests/test_check_release_state_version_snapshot_follows_the_release_it_records.py`（17 个用例）。切片 174 个文件，基线 2533 → 2550（+17）。
+
+## 7.753 发布后实测（2026-12-21 06:25）：同一片 174 个文件，2550 passed / 0 failed
+
+发布后同一切片（`/tmp/scope060758.txt`，174 个文件）**2550 passed / 0 failed**，用时 329.79 秒（日志落盘 06:25:14），与 `pytest.json` 记的 2550 一致；预发布那一片也全绿，且与预测完全吻合。
+
+`prerelease` 推进到 `390ecc76`（`5372aab9..390ecc76`，施工 `92d96d0b` + 决议补记 `28dbeff0` + 产物 `887f740b`）。切片落盘比 T+6（06:14:11）早 4 秒。`check_evidence.py` PASS，`check_release_state.py --ref HEAD` 报 `problems: []`。
