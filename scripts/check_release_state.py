@@ -4497,6 +4497,59 @@ def _gate_warmup_fields_unbound(root) -> list[str]:
     return bad
 
 
+def _gate_argv_model_unbound(root) -> list[str]:
+    """The checkpoint a gate's command names must be the one it timed.
+
+    ``provenance.argv`` is the recorded invocation and ``model`` is the
+    checkpoint the timed path loaded.  The argv arm reads the flags that shape
+    the run -- rounds, reps, accuracy, consistency, sentinel cases -- and the
+    identity arms read ``model`` against the accuracy half, but nothing read
+    ``--model`` itself, so a gate can record the command that loaded one
+    checkpoint while timing and publishing another.
+
+    Measured: 63 archived gates name ``--model`` on the command line and all 63
+    agree with their ``model`` field.
+
+    Not judged: a gate with no argv, a command that does not pass ``--model``
+    (the flag has a default, so silence is not disagreement), and any side
+    where the value is absent or not a string.
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    if not gates.is_dir():
+        return bad
+    for path in sorted(gates.glob("*/comparison.json")):
+        doc = load(path)
+        if not isinstance(doc, dict):
+            continue
+        provenance = doc.get("provenance")
+        if not isinstance(provenance, dict):
+            continue
+        argv = provenance.get("argv")
+        if isinstance(argv, str):
+            argv = argv.split()
+        if not isinstance(argv, list) or not argv:
+            continue
+        timed = doc.get("model")
+        if not isinstance(timed, str):
+            continue
+        named = None
+        for index, token in enumerate(argv):
+            if not isinstance(token, str):
+                continue
+            if token == "--model" and index + 1 < len(argv):
+                named = argv[index + 1]
+            elif token.startswith("--model="):
+                named = token.split("=", 1)[1]
+        if not isinstance(named, str) or named == timed:
+            continue
+        bad.append(
+            f"gates/{path.parent.name}/comparison.json records a command that "
+            f"loads {named}, but it timed {timed}"
+        )
+    return bad
+
+
 def _ledger_gate_model_echo_unbound(root) -> list[str]:
     """The ledger row must echo the engine its gate measured.
 
@@ -6301,6 +6354,7 @@ def main() -> int:
     bad_pytest_command_scope = _pytest_command_scope_unbound(root)
     bad_gate_config_rounds = _gate_config_rounds_unbound(root)
     bad_gate_warmup_fields = _gate_warmup_fields_unbound(root)
+    bad_gate_argv_model = _gate_argv_model_unbound(root)
     bad_ledger_gate_model_echo = _ledger_gate_model_echo_unbound(root)
     bad_gate_golden_set = _gate_golden_set_unbound(root)
     bad_gate_commit_identity = _gate_commit_identity_unbound(root)
@@ -6521,6 +6575,9 @@ def main() -> int:
         (not bad_ledger_gate_model_echo,
          "a ledger row names a different model than its gate measured: "
          + "; ".join(bad_ledger_gate_model_echo)),
+        (not bad_gate_argv_model,
+         "a gate's recorded command names a different checkpoint than it timed: "
+         + "; ".join(bad_gate_argv_model)),
         (not bad_gate_argv_config,
          "a gate's recorded command line contradicts its own config: "
          + "; ".join(bad_gate_argv_config)),
