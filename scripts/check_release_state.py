@@ -3640,6 +3640,79 @@ def _gate_dir_run_identity_unbound(root) -> list[str]:
     return bad
 
 
+def _perf_trend_figure_unbound(root) -> list[str]:
+    """The committed trend figure must plot the archive's own rows.
+
+    ``benchmarks/results/figs/perf_trend.svg`` is the picture beside
+    ``PERF_TREND.md``: its first series is the accepted versions drawn on their
+    own scale, its second is every other row that recorded a ``perf_index``, and
+    the y axis is the metric itself.  The figure is regenerated with the rest of
+    the artifacts but nothing read it back, so a picture can plot another set of
+    numbers while the table beside it stays correct.
+
+    The pixels are read the way the drawing wrote them: the y-axis tick labels
+    give the scale, the circles give one point per row, and the second series
+    begins where the x coordinate falls back.  A point is the row's metric when
+    it decodes to it within the half-pixel the drawing rounds to.
+    """
+    path = root / "benchmarks/results/figs/perf_trend.svg"
+    if not path.is_file():
+        return []
+    try:
+        text = path.read_text(errors="replace")
+    except OSError:
+        return []
+    points = [(float(x), float(y)) for x, y in
+              re.findall(r'<circle cx="([-\d.]+)" cy="([-\d.]+)"', text)]
+    ticks = sorted(((float(v), float(y)) for y, v in
+                    re.findall(r'<text x="54" y="([-\d.]+)"[^>]*>([-\d.]+)</text>', text)))
+    grids = sorted({float(y) for y in
+                    re.findall(r'<line x1="62" y1="([-\d.]+)" x2="604"', text)},
+                   reverse=True)
+    if len(points) < 2 or len(ticks) < 2 or len(grids) < len(ticks):
+        return []
+    (v0, _), (v1, _) = ticks[0], ticks[-1]
+    y0, y1 = grids[0], grids[len(ticks) - 1]
+    if y0 == y1 or v1 == v0:
+        return []
+    scale = (y0 - y1) / (v1 - v0)
+
+    def metric(cy):
+        return v0 + (y0 - cy) / scale
+
+    split = len(points)
+    for index in range(1, len(points)):
+        if points[index][0] < points[index - 1][0]:
+            split = index
+            break
+
+    rows = []
+    for row_path in sorted((root / "benchmarks/ledger").glob("*.json")):
+        row = load(row_path)
+        if isinstance(row, dict) and isinstance(row.get("perf_index"), (int, float)) \
+                and not isinstance(row.get("perf_index"), bool):
+            rows.append(row)
+    rows.sort(key=lambda row: (str(row.get("created_at") or ""), str(row.get("run_id") or "")))
+    accepted = [row for row in rows if row.get("decision") == "accepted"]
+    rest = [row for row in rows if row.get("decision") != "accepted"]
+
+    bad = []
+    for name, drawn, wanted, start in (("accepted", points[:split], accepted, 0),
+                                       ("other", points[split:], rest, split)):
+        if len(drawn) != len(wanted):
+            bad.append(f"figs/perf_trend.svg: draws {len(drawn)} {name} points over "
+                       f"{len(wanted)} rows that recorded a metric")
+            continue
+        for offset, (row, (_, cy)) in enumerate(zip(wanted, drawn)):
+            value = metric(cy)
+            if abs(value - row.get("perf_index")) > 5e-4:
+                bad.append(f"figs/perf_trend.svg: {name} point {start + offset} plots "
+                           f"{value:.4f} over {row.get('run_id')}'s "
+                           f"{row.get('perf_index')!r}")
+                break
+    return bad
+
+
 def _accuracy_gate_claim_unbound(root) -> list[str]:
     """A row that ticks the accuracy gate must carry a full accuracy block.
 
@@ -5058,6 +5131,7 @@ def main() -> int:
     bad_g4_invariant = _registry_g4_invariant_unbound(root)
     bad_proposals_header = _proposals_header_unbound(root)
     bad_gate_dir_identity = _gate_dir_run_identity_unbound(root)
+    bad_trend_figure = _perf_trend_figure_unbound(root)
 
     summary = (load(root / "benchmarks/results/dashboard/dashboard.json").get("summary") or {})
     printed = summary.get("accepted")
@@ -5213,6 +5287,8 @@ def main() -> int:
                                    "row: " + "; ".join(bad_proposals_header)),
         (not bad_gate_dir_identity, "a gate round's artifacts do not name its own "
                                     "run: " + "; ".join(bad_gate_dir_identity)),
+        (not bad_trend_figure, "the committed trend figure is not the archive's rows: "
+                                + "; ".join(bad_trend_figure)),
         (not bad_proposal_ids, "a proposal file repeats an id: "
                                + "; ".join(bad_proposal_ids)),
         (not bad_scope, "a round changed less than the scope it was approved for: "
