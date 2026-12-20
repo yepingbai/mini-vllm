@@ -53368,3 +53368,9 @@ runbook 是只能追加的，那些句子改不了；判它们只会永久报同
 发布后同一切片（`/tmp/scope213605.txt`，148 个文件）**2125 passed / 0 failed**，用时 302.70 秒（日志落盘 21:51:49），与 `pytest.json` 记的 2125 一致；预发布那一片也全绿，两侧都没有红。
 
 `prerelease` 推进到 `304f1d3e`（`9fad2d82..304f1d3e`，施工 `fa607802` + 产物 `dad00e00` + 派生 `9eafec85`）。`check_evidence.py` PASS，`check_release_state.py --ref HEAD` 报 `problems: []`。
+
+## 7.702 第 215202 轮：版本快照的 manifest 必须写自己的版本号（新增只读臂，无性能主张）
+
+`scripts/check_release_state.py` 新增 `_version_bundle_names_itself_unbound`——`benchmarks/results/versions/vNNN/manifest.json` 里的 `version` 必须等于它所在的目录名。所有按目录名找快照的读者（趋势页、看板、比较工具）都不看 manifest，于是「目录叫 v012、内容写 v011」可以让半页广告一个版本、manifest 描述上一个版本，而两边各自都读得通。实测 **11/11** 全部一致。
+
+新增 `tests/test_check_release_state_version_bundle_names_itself.py`（16 个用例）。预发布切片 149 个文件 **2141 passed / 0 failed**，用时 302.31 秒（`/tmp/pytest215202_pre.log`，落盘 21:57:43）；基线 2125 → 2141（+16）。

@@ -4497,6 +4497,49 @@ def _gate_warmup_fields_unbound(root) -> list[str]:
     return bad
 
 
+def _version_bundle_names_itself_unbound(root) -> list[str]:
+    """A version bundle's manifest must name the version it is filed under.
+
+    ``benchmarks/results/versions/vNNN/`` is the snapshot a release is cut from:
+    ``manifest.json`` inside it states ``version``, and every reader that opens a
+    bundle -- the trend page, the dashboard, the compare tool -- finds it by the
+    directory name.  Nothing compared the two, so a snapshot could be filed as
+    ``v012`` and state ``v011`` inside, and each half would still read correctly:
+    the directory would advertise a version whose manifest describes the previous
+    one.  Measured: 11 bundles exist and all 11 manifests name their own
+    directory.
+
+    Not judged: a bundle without a ``manifest.json`` or with one that will not
+    parse -- the snapshot arms report the bundle's shape, and a missing manifest
+    is not a wrong name.
+    """
+    bad: list[str] = []
+    versions = Path(root) / "benchmarks" / "results" / "versions"
+    if not versions.is_dir():
+        return bad
+    for path in sorted(versions.glob("v*")):
+        if not path.is_dir():
+            continue
+        manifest = path / "manifest.json"
+        if not manifest.is_file():
+            continue
+        try:
+            doc = load(manifest)
+        except (OSError, ValueError):
+            continue
+        if not isinstance(doc, dict):
+            continue
+        stated = doc.get("version")
+        if not isinstance(stated, str):
+            continue
+        if stated.strip() != path.name:
+            bad.append(
+                f"versions/{path.name}/manifest.json states version {stated.strip()!r}, "
+                f"which is not the bundle it sits in"
+            )
+    return bad
+
+
 def _one_verdict_per_run_unbound(root) -> list[str]:
     """A round records one verdict, not two.
 
@@ -7028,6 +7071,7 @@ def main() -> int:
     bad_gate_run_id_matches_cycle = _gate_run_id_matches_cycle_unbound(root)
     bad_no_gate_verdict_excludes_acceptance = _no_gate_verdict_excludes_acceptance_unbound(root)
     bad_one_verdict_per_run = _one_verdict_per_run_unbound(root)
+    bad_version_bundle_names_itself = _version_bundle_names_itself_unbound(root)
     bad_published_stamp_ids_full = _published_stamp_ids_full_unbound(root)
     bad_proposals_ids_unique = _proposals_ids_unique_unbound(root)
     bad_gate_cycle_field_identity = _gate_cycle_field_identity_unbound(root)
@@ -7270,6 +7314,9 @@ def main() -> int:
         (not bad_one_verdict_per_run,
          "a round directory holds two contradictory verdicts: "
          + "; ".join(bad_one_verdict_per_run)),
+        (not bad_version_bundle_names_itself,
+         "a version snapshot states a version other than its own: "
+         + "; ".join(bad_version_bundle_names_itself)),
         (not bad_published_stamp_ids_full,
          "a publish stamp names an id that is not a full object name: "
          + "; ".join(bad_published_stamp_ids_full)),

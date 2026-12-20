@@ -1,0 +1,28 @@
+{
+ "run_id": "215202",
+ "agent": "agent1",
+ "base_sha": "0ce40ce30f1be74d84992cd25bae17c9a5ac8c19",
+ "proposals": [
+  {
+   "id": "215202-reader-version-bundle-identity",
+   "lane": "lane1",
+   "kind": "read_only_reader_arm",
+   "title": "a version bundle's manifest names its own version",
+   "why": "a snapshot filed under one vNNN while stating another mislabels a release in every reader that finds it by directory name",
+   "files": [
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_version_bundle_names_itself.py"
+   ]
+  },
+  {
+   "id": "215202-lane2-perf",
+   "lane": "lane2",
+   "kind": "perf",
+   "title": "decode kv-copy elimination",
+   "why": "proposed, not approved",
+   "files": [
+    "mini_vllm/"
+   ]
+  }
+ ]
+}
