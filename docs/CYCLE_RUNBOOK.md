@@ -53482,3 +53482,9 @@ runbook 是只能追加的，那些句子改不了；判它们只会永久报同
 `scripts/check_release_state.py` 新增 `_dashboard_summary_names_the_latest_release_unbound`——`dashboard.json` 的 `summary` 是发布页面顶部：已接受轮数、累计倍率、以及「当前版本」的轮次号。哪一个版本是当前版本，由 `versions/index.json` 决定。两份文件同一次 publish 重建，却没有任何一处把头条和最新快照绑起来，于是页面可以把一个最新 bundle 从未写过的累计倍率放在最显眼处——每个读者都会引用的那个数字——而整页看起来仍然自洽。实测 **11 个已接受版本，`accepted`/`cumulative`/`latest_cycle` 三项都指向最新那个版本**。
 
 新增 `tests/test_check_release_state_dashboard_summary_names_the_latest_release.py`（16 个用例）。预发布切片 158 个文件 **2285 passed / 0 failed**，用时 312.23 秒（`/tmp/pytest002621_pre.log`，落盘 00:32:33）；基线 2269 → 2285（+16）。切片本身已超过 T+6 时间盒，本轮施工提交比 T+6（00:32:21）晚约十几秒；照实记录。
+
+## 7.721 发布后实测（2026-12-21 00:43）：同一片 158 个文件，2285 passed / 0 failed
+
+发布后同一切片（`/tmp/scope002621.txt`，158 个文件）**2285 passed / 0 failed**，用时 315.66 秒（日志落盘 00:43:09），与 `pytest.json` 记的 2285 一致；预发布那一片也全绿。
+
+`prerelease` 推进到 `f7b6ec2e`（`9e9098ed..f7b6ec2e`，施工 `1d56277d` + 产物 `39dc2aa0` + 派生 `f7b6ec2e`）。施工提交落在 00:32:39，比 T+6（00:32:21）晚 18 秒，原因是 158 文件切片本身就要 312 秒。本轮 cherry-pick 三个提交一次通过（上一轮教训：提交 sha 在切分支前先取好）。`check_evidence.py` PASS，`check_release_state.py --ref HEAD` 报 `problems: []`。
