@@ -53362,3 +53362,9 @@ runbook 是只能追加的，那些句子改不了；判它们只会永久报同
 `scripts/check_release_state.py` 新增 `_one_verdict_per_run_unbound`——`gates/<run>/` 里 `gate.json`（跑了门禁）与 `no_gate.json`（没跑门禁）不能并存。此前每条读判决的臂只读其中一个文件，两个文件各自都能自洽，于是「跑过门禁」和「没跑门禁」可以并排躺在同一个目录里，谁引用哪个文件完全看读的人。实测 **1460** 个轮次目录，**0** 个同时持有两份判决。
 
 新增 `tests/test_check_release_state_one_verdict_per_run.py`（16 个用例）。预发布切片 148 个文件 **2125 passed / 0 failed**，用时 299.53 秒（`/tmp/pytest213605_pre.log`，落盘 21:41:42）；基线 2109 → 2125（+16）。本轮预发布没有红。
+
+## 7.701 发布后实测（2026-12-20 21:51）：同一片 148 个文件，2125 passed / 0 failed
+
+发布后同一切片（`/tmp/scope213605.txt`，148 个文件）**2125 passed / 0 failed**，用时 302.70 秒（日志落盘 21:51:49），与 `pytest.json` 记的 2125 一致；预发布那一片也全绿，两侧都没有红。
+
+`prerelease` 推进到 `304f1d3e`（`9fad2d82..304f1d3e`，施工 `fa607802` + 产物 `dad00e00` + 派生 `9eafec85`）。`check_evidence.py` PASS，`check_release_state.py --ref HEAD` 报 `problems: []`。
