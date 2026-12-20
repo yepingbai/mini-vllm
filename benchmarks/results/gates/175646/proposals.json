@@ -1,0 +1,62 @@
+{
+ "run_id": "175646",
+ "agent": "agent1",
+ "base_sha": "22a118119f0219262a70680b9a38a0c75a121db8",
+ "proposals": [
+  {
+   "id": "row-after-gate-completion-175646",
+   "lane": "read-only-checker",
+   "claim": "a ledger row is dated after the gate it records has finished",
+   "measured": {
+    "rows_compared": 74,
+    "rows_dated_after_the_gate_end": 74,
+    "violations": 0,
+    "closest_margin_s": 9.69,
+    "closest_run": "054005"
+   },
+   "outcome": "approved",
+   "files": [
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_row_after_gate_completion.py"
+   ],
+   "note": "no timed file is written; the arm reads comparison.json created_at + duration_s against the row's created_at"
+  },
+  {
+   "id": "accuracy-dirty-agrees-with-candidate-175646",
+   "lane": "read-only-checker",
+   "claim": "a gate's accuracy half and its timed half agree on whether the tree was dirty",
+   "measured": {
+    "pairs": 72,
+    "agree": 40,
+    "disagree": 32
+   },
+   "outcome": "rejected",
+   "why": "the two halves are sampled at different moments and 32 of 72 disagree on real history, so the flags describe two points in time rather than one tree",
+   "files": []
+  },
+  {
+   "id": "accuracy-repo-equals-candidate-repo-175646",
+   "lane": "read-only-checker",
+   "claim": "a gate's accuracy half and its timed half name the same repository",
+   "measured": {
+    "pairs": 72,
+    "mismatches": 0
+   },
+   "outcome": "rejected",
+   "why": "both halves are written by one process in one run, so the pair restates one value instead of comparing two records",
+   "files": []
+  },
+  {
+   "id": "accuracy-tree-must-be-clean-175646",
+   "lane": "read-only-checker",
+   "claim": "a gate certifies output measured on a clean tree",
+   "measured": {
+    "gates": 72,
+    "accuracy_git_dirty_true": 35
+   },
+   "outcome": "rejected",
+   "why": "35 of 72 archived gates record git_dirty true in the accuracy half, so the archive itself says a dirty tree is allowed and the rule would red on real history",
+   "files": []
+  }
+ ]
+}
