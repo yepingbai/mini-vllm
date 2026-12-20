@@ -4073,6 +4073,61 @@ def _gate_scope_files_exist_unbound(root) -> list[str]:
     return bad
 
 
+def _row_changed_files_gate_dir_unbound(root) -> list[str]:
+    """A row's changed_files must not claim another round's gate directory.
+
+    ``changed_files`` is the row's own account of what the cycle wrote, so every
+    ``benchmarks/results/gates/<dir>/...`` entry in it belongs to that round's
+    directory.  Copying the previous round's list and editing a few paths is the
+    shape that produces an off-by-one round: the row then names evidence another
+    cycle produced, and each artifact it names still exists, so nothing reds --
+    only the ownership is wrong.
+
+    Measured: 130 rows carry a changed_files list, 0 of them name another
+    round's gate directory.  One row (122003) names
+    ``gates/aa_calibration/summary.json``, a shared calibration directory that is
+    not a round at all.
+
+    Not judged: a row without changed_files, a gate directory that is not a run
+    id and has no ledger row (the calibration and scenario fixtures), and a path
+    that only mentions a gate-like directory in prose.
+    """
+    bad: list[str] = []
+    ledger = Path(root) / "benchmarks" / "ledger"
+    if not ledger.is_dir():
+        return bad
+    pattern = re.compile(r"^benchmarks/results/gates/([^/]+)/")
+    run_pattern = re.compile(r"^\d{6}(?:-r\d+)?$")
+    for path in sorted(ledger.glob("*.json")):
+        row = load(path)
+        if not isinstance(row, dict):
+            continue
+        listed = row.get("changed_files")
+        if not isinstance(listed, list):
+            continue
+        run = row.get("run_id") if isinstance(row.get("run_id"), str) else path.stem
+        foreign = []
+        for entry in listed:
+            if not isinstance(entry, str):
+                continue
+            match = pattern.match(entry)
+            if not match or match.group(1) == run:
+                continue
+            other = match.group(1)
+            looks_like_a_round = (
+                bool(run_pattern.match(other))
+                or (ledger / f"{other}.json").is_file()
+            )
+            if looks_like_a_round:
+                foreign.append(f"gates/{other}/...")
+        if foreign:
+            bad.append(
+                f"{path.stem}: changed_files names a gate directory of another run: "
+                + ", ".join(sorted(set(foreign))[:3])
+            )
+    return bad
+
+
 def _accuracy_gate_claim_unbound(root) -> list[str]:
     """A row that ticks the accuracy gate must carry a full accuracy block.
 
@@ -5498,6 +5553,7 @@ def main() -> int:
     bad_scripts_define_once = _scripts_define_once_unbound(root)
     bad_runbook_start_clock = _runbook_start_clock_unbound(root)
     bad_gate_scope_files_exist = _gate_scope_files_exist_unbound(root)
+    bad_row_changed_files_gate_dir = _row_changed_files_gate_dir_unbound(root)
     bad_proposal_outcome = _proposal_outcome_word_unbound(root)
 
     summary = (load(root / "benchmarks/results/dashboard/dashboard.json").get("summary") or {})
@@ -5669,6 +5725,9 @@ def main() -> int:
         (not bad_gate_scope_files_exist,
          "a gate directory recorded a scope that names a file not on the tree: "
          + "; ".join(bad_gate_scope_files_exist)),
+        (not bad_row_changed_files_gate_dir,
+         "a ledger row names a gate directory of another run in changed_files: "
+         + "; ".join(bad_row_changed_files_gate_dir)),
         (not bad_proposal_ids, "a proposal file repeats an id: "
                                + "; ".join(bad_proposal_ids)),
         (not bad_scope, "a round changed less than the scope it was approved for: "
