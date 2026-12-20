@@ -1,0 +1,47 @@
+{
+ "run_id": "210438",
+ "agent": "agent1",
+ "base_sha": "e16f28d612ebddfe71a17ed4675e03fd648fdee4",
+ "proposals": [
+  {
+   "id": "gate-run-id-matches-cycle-210438",
+   "lane": "read-only-checker",
+   "claim": "a record that states both a cycle and a run_id states the same round in both",
+   "measured": {
+    "record_documents_in_scope": 623,
+    "agreeing": 623
+   },
+   "outcome": "approved",
+   "files": [
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_gate_run_id_matches_cycle.py"
+   ],
+   "note": "no timed file is written; the arm compares two fields of one record"
+  },
+  {
+   "id": "run-id-identity-all-documents-210438",
+   "lane": "read-only-checker",
+   "claim": "run_id equals the gate directory for every document that carries one",
+   "measured": {
+    "documents_with_a_run_id": 3277,
+    "agreeing": 3227,
+    "differing": 50
+   },
+   "outcome": "rejected",
+   "why": "50 comparison.json attempt records stamp run_id with a wall-clock time (20261203-005207 in 004224, 20261130-011025 in 010008); the approved arm therefore reads only the five record kinds",
+   "files": []
+  },
+  {
+   "id": "refs-containing-hygiene-210438",
+   "lane": "read-only-checker",
+   "claim": "a publish stamp's refs_containing is a non-empty list of distinct strings",
+   "measured": {
+    "stamps_with_a_refs_list": 323,
+    "clean": 323
+   },
+   "outcome": "rejected",
+   "why": "323 of 323 are already clean non-empty distinct string lists, so the arm is a no-op today",
+   "files": []
+  }
+ ]
+}

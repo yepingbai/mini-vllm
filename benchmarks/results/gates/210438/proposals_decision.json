@@ -1,0 +1,24 @@
+{
+ "run_id": "210438",
+ "tl": "lead",
+ "approved": {
+  "id": "gate-run-id-matches-cycle-210438",
+  "landed": {
+   "commit": "e16f28d612ebddfe71a17ed4675e03fd648fdee4",
+   "files": [
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_gate_run_id_matches_cycle.py"
+   ]
+  }
+ },
+ "rejected": [
+  {
+   "id": "run-id-identity-all-documents-210438",
+   "why": "50 comparison.json attempt records stamp run_id with a wall-clock time (20261203-005207 in 004224, 20261130-011025 in 010008); the approved arm therefore reads only the five record kinds"
+  },
+  {
+   "id": "refs-containing-hygiene-210438",
+   "why": "323 of 323 are already clean non-empty distinct string lists, so the arm is a no-op today"
+  }
+ ]
+}

@@ -4497,6 +4497,50 @@ def _gate_warmup_fields_unbound(root) -> list[str]:
     return bad
 
 
+def _gate_run_id_matches_cycle_unbound(root) -> list[str]:
+    """A record that states both a cycle and a run id must state one round.
+
+    Gate documents name their round twice: ``cycle`` and ``run_id``.  The arms
+    that read the record read the cycle against the directory and read the
+    ``pytest.json`` run id against its own directory -- nothing compared the two
+    fields *inside* one document, so a record could state cycle ``210438`` and
+    run id ``205053`` and every reader would follow whichever field it happened
+    to read.  Measured: 623 record documents whose ``cycle`` names their directory also
+    carry a ``run_id``, and in all 622 the two agree.
+
+    Not judged: a document missing either field, documents whose ``cycle`` does
+    not name their directory (the cycle-field arm reports those), and the
+    ``comparison.json`` attempt records, which stamp ``run_id`` with the wall-clock
+    time of the attempt (``20261219-050904`` in ``050019``) by design -- reading
+    them would report a schema the archive never had.
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    if not gates.is_dir():
+        return bad
+    kinds = {"no_gate.json", "gate.json", "pytest.json", "proposals.json", "proposals_decision.json"}
+    for path in sorted(gates.glob("*/*.json")):
+        if path.name not in kinds:
+            continue
+        doc = load(path)
+        if not isinstance(doc, dict):
+            continue
+        cycle = doc.get("cycle")
+        run_id = doc.get("run_id")
+        if not isinstance(cycle, str) or not isinstance(run_id, str):
+            continue
+        directory = path.parent.name
+        if cycle.strip() != directory or not run_id.strip():
+            continue
+        if run_id.strip() == cycle.strip():
+            continue
+        bad.append(
+            f"gates/{directory}/{path.name} states cycle {cycle.strip()!r} but run_id "
+            f"{run_id.strip()!r}: the two names of the round disagree inside one record"
+        )
+    return bad
+
+
 def _published_stamp_ids_full_unbound(root) -> list[str]:
     """A publish stamp's commit and tree must be full object names.
 
@@ -6910,6 +6954,7 @@ def main() -> int:
     bad_pytest_command_scope = _pytest_command_scope_unbound(root)
     bad_gate_config_rounds = _gate_config_rounds_unbound(root)
     bad_gate_warmup_fields = _gate_warmup_fields_unbound(root)
+    bad_gate_run_id_matches_cycle = _gate_run_id_matches_cycle_unbound(root)
     bad_published_stamp_ids_full = _published_stamp_ids_full_unbound(root)
     bad_proposals_ids_unique = _proposals_ids_unique_unbound(root)
     bad_gate_cycle_field_identity = _gate_cycle_field_identity_unbound(root)
@@ -7143,6 +7188,9 @@ def main() -> int:
         (not bad_ledger_gate_model_echo,
          "a ledger row names a different model than its gate measured: "
          + "; ".join(bad_ledger_gate_model_echo)),
+        (not bad_gate_run_id_matches_cycle,
+         "a gate record states two different rounds for one run: "
+         + "; ".join(bad_gate_run_id_matches_cycle)),
         (not bad_published_stamp_ids_full,
          "a publish stamp names an id that is not a full object name: "
          + "; ".join(bad_published_stamp_ids_full)),
