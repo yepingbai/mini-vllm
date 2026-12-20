@@ -4497,6 +4497,55 @@ def _gate_warmup_fields_unbound(root) -> list[str]:
     return bad
 
 
+def _version_index_echoes_the_row_timestamp_unbound(root) -> list[str]:
+    """A snapshot's timestamp in the index must be the ledger row's own timestamp.
+
+    ``versions/index.json`` publishes, per version, the moment its bundle was cut; that
+    date is what the release notes and the trend page print as "released on", and it is
+    the only clock a reader can tie a version to.  The ledger row states when the round
+    was recorded.  Nothing compared the two, so a snapshot could be dated to a day the
+    round never existed -- sorting the release history by a time its own record denies.
+    Measured: 11 versions, each ``created_at`` equals the row's to the second.
+    """
+    bad: list[str] = []
+    index = Path(root) / "benchmarks" / "results" / "versions" / "index.json"
+    ledger = Path(root) / "benchmarks" / "ledger"
+    if not index.is_file() or not ledger.is_dir():
+        return bad
+    try:
+        doc = load(index)
+    except (OSError, ValueError):
+        return bad
+    if not isinstance(doc, dict):
+        return bad
+    entries = doc.get("versions")
+    if not isinstance(entries, list):
+        return bad
+    for entry in entries:
+        if not isinstance(entry, dict):
+            continue
+        run = entry.get("run_id")
+        stamped = entry.get("created_at")
+        if not isinstance(run, str) or not isinstance(stamped, str):
+            continue
+        row_path = ledger / f"{run}.json"
+        if not row_path.is_file():
+            continue
+        try:
+            row = load(row_path)
+        except (OSError, ValueError):
+            continue
+        if not isinstance(row, dict):
+            continue
+        held = row.get("created_at")
+        if isinstance(held, str) and held != stamped:
+            bad.append(
+                f"versions/index.json dates {entry.get('version')!r} at {stamped!r}, but its "
+                f"ledger row {run} was recorded at {held!r}"
+            )
+    return bad
+
+
 def _gate_registry_summary_matches_its_status_table_unbound(root) -> list[str]:
     """The registry's summary must repeat its own status table, and add up to its rows.
 
@@ -7782,6 +7831,7 @@ def main() -> int:
     bad_ledger_index_covers_the_ledger = _ledger_index_covers_the_ledger_unbound(root)
     bad_dashboard_cycles_echo_the_ledger = _dashboard_cycles_echo_the_ledger_unbound(root)
     bad_gate_registry_summary_matches_its_status_table = _gate_registry_summary_matches_its_status_table_unbound(root)
+    bad_version_index_echoes_the_row_timestamp = _version_index_echoes_the_row_timestamp_unbound(root)
     bad_published_stamp_ids_full = _published_stamp_ids_full_unbound(root)
     bad_proposals_ids_unique = _proposals_ids_unique_unbound(root)
     bad_gate_cycle_field_identity = _gate_cycle_field_identity_unbound(root)
@@ -8066,6 +8116,9 @@ def main() -> int:
         (not bad_gate_registry_summary_matches_its_status_table,
          "the gate registry's summary and its status table state different counts: "
          + "; ".join(bad_gate_registry_summary_matches_its_status_table)),
+        (not bad_version_index_echoes_the_row_timestamp,
+         "a version is dated differently in the index than in its ledger row: "
+         + "; ".join(bad_version_index_echoes_the_row_timestamp)),
         (not bad_published_stamp_ids_full,
          "a publish stamp names an id that is not a full object name: "
          + "; ".join(bad_published_stamp_ids_full)),

@@ -53536,3 +53536,9 @@ runbook 是只能追加的，那些句子改不了；判它们只会永久报同
 发布后同一切片（`/tmp/scope014320.txt`，162 个文件）**2349 passed / 0 failed**，用时 316.90 秒（日志落盘 02:00:52），与 `pytest.json` 记的 2349 一致；预发布那一片也全绿。
 
 `prerelease` 推进到 `a9d6ae53`（`5a9169e2..a9d6ae53`，施工 `67225008` + 产物 `093e3a6f` + 派生 `2832c621`）。`check_evidence.py` PASS，`check_release_state.py --ref HEAD` 报 `problems: []`。
+
+## 7.730 第 020333 轮：版本索引给每个快照写的时间必须是它 ledger 行的记录时间（新增只读臂，无性能主张）
+
+`scripts/check_release_state.py` 新增 `_version_index_echoes_the_row_timestamp_unbound`——`versions/index.json` 给每个版本记下它的 bundle 被打出的时刻；发布说明和趋势页把这个日期当作「发布于」印出来，也是读者唯一能把版本与时间对上的线索。这个时刻的真正来源是那轮 ledger 行的 `created_at`。此前没人比过两者，于是快照可以被标到一个这一轮并不存在的时间——整个发布历史按一个它自己的记录否认的时刻排序。实测 **11 个版本，`created_at` 与对应行逐秒一致**。
+
+新增 `tests/test_check_release_state_version_index_echoes_the_row_timestamp.py`（16 个用例）。预发布切片 163 个文件 **2365 passed / 0 failed**，用时 320.21 秒（`/tmp/pytest020333_pre.log`，落盘 02:09:32）；基线 2349 → 2365（+16）。切片落盘比 T+6（02:09:33）早 1 秒。
