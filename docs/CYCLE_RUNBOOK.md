@@ -52816,3 +52816,13 @@ runbook 是只能追加的，那些句子改不了；判它们只会永久报同
 **量过但没做成臂的三条（记下来）。** ① `pytest.json.baseline.passed` 等于上一个 gate 目录的 `passed`——1381 次可比里有 16 处真不符（4490、5372、84 这类数），因为「passed」这一列在不同年代分别指全量套件和切片套件，硬判会把 16 个已发布轮次按「口径不同」判成矛盾；② 台账行的 `changed_files` 里包含这一行自己的 `benchmarks/ledger/<run>.json`——127 行里 20 行没有，那是约定中途才有的，不是每一行都主张过；③ 写了 `timed_path_untouched` 的行不得列出计时根下的文件——127 行里有 2 行真矛盾（155631 列了 `mini_vllm/server/api_server.py`，233002 列了 `mini_vllm/utils/loader.py`），要判就得为这两行单开豁免集，而那正是这份文件反复要收回去的形状。
 
 **计数。** 本轮改动的代码/测试文件 0 个；套件维持 1621 passed / 0 failed（未重跑：没有代码或测试文件变化）；`check_evidence` ERRORS: 0，`check_release_state --ref HEAD` problems: []（发布后）；记录修正 1 条（errata），量过并拒绝的候选 3 条；起 11:24:45，T+6 11:30:45，盒内。
+
+## 7.634 发布后校正（2026-12-20 11:41）：写死「errata 一共四条」的用例，挡住了归档改口自己
+
+7.633 记完之后跑了发布后的切片套件（115 个文件，324.13 秒），结果是 1620 passed / 1 failed：红的是 `tests/test_check_release_state_errata.py::test_the_reader_sees_all_four_archived_entries`。那个用例把归档里的 errata 条数写成等号（`len(entries) == 4`），而本轮刚通过 errata 通道加了第五条——也就是说，**「数一数归档里有几条改口」这个守卫，正好挡住了归档改口自己**。7.633 里写的「套件维持 1621 passed / 0 failed（未重跑）」是发布前按「没有代码变化」推的，不是跑出来；真跑是 1620/1，修完才是 1621/0。这句按原样保留，本节就是它的事实修正。
+
+**改法。** 不动被读的代码，只动这个用例：`== 4` 改成 `>= 4`（errata 只增不减，所以下界是守恒的），并把具体条目保留为断言——既有 122003 那条 target，也要有本轮 110539 那条；再补一个 `test_the_census_counts_the_rounds_that_carry_errata`，让「一条都没读」仍然红。守卫的意义没变：读器若什么都没读，这两条都过不去。
+
+**教训。** 归档里任何写死「一共有 N 条」的断言，都会和「只追加」的通道打架。上一轮我给自己加了改口，代价是一个既有用例；这种用例不是可选的死板，而是把一次性事实固化了。
+
+**计数。** 发布后切片套件第一跑 1620 passed / 1 failed（324.13 秒），修完 14 passed（该模块），全量 1621 passed / 0 failed（同一切片，修前修后只动这一个测试模块）；`check_evidence` ERRORS: 0，`check_release_state --ref HEAD` problems: []；修复提交在 prerelease 上（本轮之内，未 amend 已发布内容）。

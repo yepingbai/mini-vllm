@@ -144,12 +144,32 @@ def test_the_real_archive_passes_the_reader():
     assert crs._errata_unbound(ROOT) == []
 
 
-def test_the_reader_sees_all_four_archived_entries():
-    """A reader that returns [] because it read nothing would pass the test above."""
+def test_the_reader_sees_every_archived_entry():
+    """A reader that returns [] because it read nothing would pass the test above.
+
+    The census is a floor, not an equality: ``errata`` is the archive's
+    amendment channel, so a pinned total reds the very next round that corrects
+    itself -- which is what happened to this test when 112445 recorded that
+    110539's suite count was one short.  The floor plus the named entries keep
+    the guard meaningful: a reader that inspected nothing cannot satisfy them,
+    and an archived entry is never removed.
+    """
     import glob
     entries = []
     for path in sorted(glob.glob(str(ROOT / "benchmarks/ledger/*.json"))):
         row = json.loads(Path(path).read_text())
         entries.extend(row.get("errata") or [])
-    assert len(entries) == 4
-    assert {e["target"] for e in entries} >= {"commit e88e3a92e0b61c5c9909fa8eae52fc95705e306a"}
+    assert len(entries) >= 4
+    targets = {e["target"] for e in entries}
+    assert targets >= {"commit e88e3a92e0b61c5c9909fa8eae52fc95705e306a"}
+    assert any("110539" in target for target in targets)
+
+
+def test_the_census_counts_the_rounds_that_carry_errata():
+    """Every row carrying errata is one the reader opened, and the floor holds."""
+    import glob
+    rows = [json.loads(Path(path).read_text())
+            for path in sorted(glob.glob(str(ROOT / "benchmarks/ledger/*.json")))]
+    carriers = [row for row in rows if row.get("errata")]
+    assert len(carriers) >= 4
+    assert all(isinstance(row["errata"], list) and row["errata"] for row in carriers)
