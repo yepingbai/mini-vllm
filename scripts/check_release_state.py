@@ -3178,6 +3178,83 @@ def _ledger_index_run_list_unbound(root) -> list[str]:
     return bad
 
 
+def _dashboard_page_census_unbound(root) -> list[str]:
+    """The static dashboard's headline numbers must be the archive's own census.
+
+    ``benchmarks/results/dashboard/index.html`` is the page a reader opens: it
+    prints "合入 / 总轮次" as a pair, the chained ratio with the number of versions
+    it multiplies, the cycle count above the curve, and one card per published
+    version.  The arms that read the page's data files bind those files; nothing
+    reads the page itself, so the rendered page can carry a stale census -- a
+    pair from before the last round, a chain over one version fewer, a curve
+    count that dropped the round it plots -- while every JSON beside it agrees.
+
+    Measured: 1451 ledger rows and 11 accepted ones printed as 11 / 1451, the
+    chain 2.8370 printed as 2.837 over 11 版, 1451 个周期 above the curve, and 11
+    version cards for 11 bundles.
+
+    Not judged: a page missing any of these marks (the markup may change and an
+    absent mark states no number); a tree without ledger rows or without a
+    ``dashboard/index.html`` at all.
+    """
+    page = Path(root) / "benchmarks" / "results" / "dashboard" / "index.html"
+    ledger = Path(root) / "benchmarks" / "ledger"
+    if not page.is_file() or not ledger.is_dir():
+        return []
+    try:
+        text = page.read_text()
+    except OSError as exc:
+        return [f"dashboard/index.html is unreadable: {exc}"]
+    rows = []
+    for item in sorted(ledger.glob("*.json")):
+        try:
+            row = json.loads(item.read_text())
+        except (OSError, ValueError):
+            continue
+        if isinstance(row, dict):
+            rows.append(row)
+    if not rows:
+        return []
+    accepted = [row for row in rows if row.get("decision") == "accepted"]
+    chain = 1.0
+    for row in accepted:
+        value = row.get("perf_index")
+        if isinstance(value, (int, float)) and not isinstance(value, bool):
+            chain *= float(value)
+    bad = []
+    pair = re.search(r"合入\s*/\s*总轮次</div><div class=\"kpi-value\">"
+                     r"(\d+)\s*/\s*(\d+)<", text)
+    if pair:
+        merged, total = int(pair.group(1)), int(pair.group(2))
+        if merged != len(accepted):
+            bad.append(f"the page headlines {merged} merged rounds over the archive's "
+                       f"{len(accepted)} accepted rows")
+        if total != len(rows):
+            bad.append(f"the page headlines {total} rounds over the archive's {len(rows)}")
+    cum = re.search(r"<div class=\"kpi-value\">([0-9.]+)×</div>"
+                    r"<div class=\"kpi-note\">(\d+)\s*版同轮比值连乘", text)
+    if cum:
+        printed, versions = float(cum.group(1)), int(cum.group(2))
+        if abs(printed - round(chain, 3)) > 1e-9:
+            bad.append(f"the page prints the chain {printed!r} over the {round(chain, 3)!r} "
+                       f"its accepted rows multiply to")
+        if versions != len(accepted):
+            bad.append(f"the page multiplies {versions} versions over the archive's "
+                       f"{len(accepted)} accepted rows")
+    hint = re.search(r"<span class=\"hint\">(\d+)\s*个周期", text)
+    if hint and int(hint.group(1)) != len(rows):
+        bad.append(f"the curve announces {int(hint.group(1))} cycles over the archive's "
+                   f"{len(rows)} rows")
+    versions_dir = Path(root) / "benchmarks" / "results" / "versions"
+    if versions_dir.is_dir():
+        bundles = [p for p in versions_dir.glob("v*") if p.is_dir()]
+        cards = text.count('class="vcard"')
+        if cards != len(bundles):
+            bad.append(f"the page draws {cards} version cards over the {len(bundles)} "
+                       f"bundles on disk")
+    return bad
+
+
 def _version_ledger_snapshot_unbound(root) -> list[str]:
     """Each version bundle freezes the ledger row it was cut from.
 
@@ -4693,6 +4770,7 @@ def main() -> int:
     bad_live_cycles = _live_cycles_entry_unbound(root)
     bad_ledger_index = _ledger_index_run_list_unbound(root)
     bad_version_snapshot = _version_ledger_snapshot_unbound(root)
+    bad_page_census = _dashboard_page_census_unbound(root)
 
     summary = (load(root / "benchmarks/results/dashboard/dashboard.json").get("summary") or {})
     printed = summary.get("accepted")
@@ -4838,6 +4916,8 @@ def main() -> int:
                                 "own order: " + "; ".join(bad_ledger_index)),
         (not bad_version_snapshot, "a version bundle does not freeze its own row: "
                                    + "; ".join(bad_version_snapshot)),
+        (not bad_page_census, "the static dashboard does not headline the archive's "
+                              "census: " + "; ".join(bad_page_census)),
         (not bad_proposal_ids, "a proposal file repeats an id: "
                                + "; ".join(bad_proposal_ids)),
         (not bad_scope, "a round changed less than the scope it was approved for: "
