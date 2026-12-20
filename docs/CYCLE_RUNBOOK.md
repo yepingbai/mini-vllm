@@ -53530,3 +53530,9 @@ runbook 是只能追加的，那些句子改不了；判它们只会永久报同
 `scripts/check_release_state.py` 新增 `_gate_registry_summary_matches_its_status_table_unbound`——`gate_registry.json` 把同一批轮次说了两遍：`by_status` 按裁决计数，`summary` 又用看板与 runbook 引用的名字复述同样的数（`gates_assessed_clean`、`measured_unstable`、`not_assessed`、`recorded_true_unmeasured`）。同一个数两种写法会悄悄分叉——表里说 32 轮不稳定，旁边那句说 30——而按决策分的交叉表照样能合计正确。实测 **四个共用数字全部一致，状态表 1510 之和正是 `summary.entries`**。
 
 新增 `tests/test_check_release_state_gate_registry_summary_matches_its_status_table.py`（16 个用例）。预发布切片 162 个文件 **2349 passed / 0 failed**，用时 318.59 秒（`/tmp/pytest014320_pre.log`，落盘 01:50:16）；基线 2333 → 2349（+16）。切片本身已需 318 秒，落盘比 T+6（01:49:20）晚 56 秒，施工提交落在 01:50:22，晚约 62 秒；照实记录，不藏。
+
+## 7.729 发布后实测（2026-12-21 02:00）：同一片 162 个文件，2349 passed / 0 failed
+
+发布后同一切片（`/tmp/scope014320.txt`，162 个文件）**2349 passed / 0 failed**，用时 316.90 秒（日志落盘 02:00:52），与 `pytest.json` 记的 2349 一致；预发布那一片也全绿。
+
+`prerelease` 推进到 `a9d6ae53`（`5a9169e2..a9d6ae53`，施工 `67225008` + 产物 `093e3a6f` + 派生 `2832c621`）。`check_evidence.py` PASS，`check_release_state.py --ref HEAD` 报 `problems: []`。
