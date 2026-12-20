@@ -53572,3 +53572,9 @@ runbook 是只能追加的，那些句子改不了；判它们只会永久报同
 发布后同一切片（`/tmp/scope024246.txt`，165 个文件）**2397 passed / 0 failed**，用时 320.77 秒（日志落盘 03:00:27），与 `pytest.json` 记的 2397 一致；预发布那一片也全绿。
 
 `prerelease` 推进到 `064b2525`（`48c7f05c..064b2525`，施工 `a5f0dad3` + 产物 `8b4a4e70` + 派生 `ab74647b`）。`check_evidence.py` PASS，`check_release_state.py --ref HEAD` 报 `problems: []`。
+
+## 7.736 第 030308 轮：趋势看板的点必须是一次带编号、不重不漏的历程（新增只读臂，无性能主张）
+
+`scripts/check_release_state.py` 新增 `_dashboard_point_sequence_is_numbered_and_unique_unbound`——`dashboard.json` 按顺序画点并给每点盖上 `n`，摘要再复述这条序列里有几轮、几轮被接受。看板可以把同一轮列两遍（曲线于是显出一次没发生过的运行，合计也把它算进去），也可以丢掉某个点的编号，让两个点争夺同一个位置；此前没有任何一处拿这条序列核对它自己。实测 **1514 个点，`n` 依次 1..1514，每个 `run_id` 唯一，摘要的轮次数与接受数正是这些点给出来的**。
+
+新增 `tests/test_check_release_state_dashboard_point_sequence_is_numbered_and_unique.py`（16 个用例）。预发布切片 166 个文件 **2413 passed / 0 failed**，用时 322.76 秒（`/tmp/pytest030308_pre.log`，落盘 03:09:20）；基线 2397 → 2413（+16）。切片落盘比 T+6（03:09:08）晚 12 秒；照实记录，不藏。

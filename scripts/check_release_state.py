@@ -4497,6 +4497,68 @@ def _gate_warmup_fields_unbound(root) -> list[str]:
     return bad
 
 
+def _dashboard_point_sequence_is_numbered_and_unique_unbound(root) -> list[str]:
+    """The trend board's points must be one numbered pass over distinct cycles.
+
+    ``dashboard.json`` plots its points in order and stamps each with ``n``, and the
+    summary repeats how many cycles and how many acceptances that sequence holds.  A
+    board could list one cycle twice -- the curve then shows a run that never happened,
+    and its tallies count it -- or lose a point's number so two points claim the same
+    place.  Nothing checked the sequence against itself.  Measured: 1514 points, ``n``
+    runs 1..1514 in order, every ``run_id`` distinct, and the summary's cycle and
+    acceptance tallies are the ones those points give.
+    """
+    bad: list[str] = []
+    path = Path(root) / "benchmarks" / "results" / "dashboard" / "dashboard.json"
+    if not path.is_file():
+        return bad
+    try:
+        doc = load(path)
+    except (OSError, ValueError):
+        return bad
+    if not isinstance(doc, dict):
+        return bad
+    points = doc.get("cycles")
+    if not isinstance(points, list):
+        return bad
+    seen: dict[str, int] = {}
+    accepted = 0
+    for index, point in enumerate(points, 1):
+        if not isinstance(point, dict):
+            continue
+        run = point.get("run_id")
+        if isinstance(run, str) and run:
+            if run in seen:
+                bad.append(
+                    f"dashboard.json lists cycle {run!r} twice, at points "
+                    f"{seen[run]} and {index}"
+                )
+            else:
+                seen[run] = index
+        ordinal = point.get("n")
+        if ordinal != index:
+            bad.append(
+                f"dashboard.json point {index} carries n={ordinal!r}"
+            )
+        if point.get("decision") == "accepted":
+            accepted += 1
+    summary = doc.get("summary")
+    if isinstance(summary, dict):
+        stated = summary.get("cycles")
+        if isinstance(stated, int) and stated != len(points):
+            bad.append(
+                f"dashboard.json summary counts {stated} cycles, but the board plots "
+                f"{len(points)} points"
+            )
+        stated = summary.get("accepted")
+        if isinstance(stated, int) and stated != accepted:
+            bad.append(
+                f"dashboard.json summary counts {stated} accepted rounds, but "
+                f"{accepted} of its points are accepted"
+            )
+    return bad
+
+
 def _dashboard_cumulative_is_the_product_of_its_chain_unbound(root) -> list[str]:
     """The trend board's running product must be the product of its own points.
 
@@ -7956,6 +8018,7 @@ def main() -> int:
     bad_version_index_echoes_the_row_timestamp = _version_index_echoes_the_row_timestamp_unbound(root)
     bad_version_candidate_sha_is_the_measured_commit = _version_candidate_sha_is_the_measured_commit_unbound(root)
     bad_dashboard_cumulative_is_the_product_of_its_chain = _dashboard_cumulative_is_the_product_of_its_chain_unbound(root)
+    bad_dashboard_point_sequence_is_numbered_and_unique = _dashboard_point_sequence_is_numbered_and_unique_unbound(root)
     bad_published_stamp_ids_full = _published_stamp_ids_full_unbound(root)
     bad_proposals_ids_unique = _proposals_ids_unique_unbound(root)
     bad_gate_cycle_field_identity = _gate_cycle_field_identity_unbound(root)
@@ -8249,6 +8312,9 @@ def main() -> int:
         (not bad_dashboard_cumulative_is_the_product_of_its_chain,
          "the trend board's running product is not the product of its own points: "
          + "; ".join(bad_dashboard_cumulative_is_the_product_of_its_chain)),
+        (not bad_dashboard_point_sequence_is_numbered_and_unique,
+         "the trend board's points are not one numbered pass over distinct cycles: "
+         + "; ".join(bad_dashboard_point_sequence_is_numbered_and_unique)),
         (not bad_published_stamp_ids_full,
          "a publish stamp names an id that is not a full object name: "
          + "; ".join(bad_published_stamp_ids_full)),
