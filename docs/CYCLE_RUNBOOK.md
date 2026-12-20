@@ -53464,3 +53464,9 @@ runbook 是只能追加的，那些句子改不了；判它们只会永久报同
 发布后同一切片（`/tmp/scope234758.txt`，156 个文件）**2253 passed / 0 failed**，用时 313.65 秒（日志落盘 00:04:41），与 `pytest.json` 记的 2253 一致；预发布那一片也全绿。
 
 `prerelease` 推进到 `b7f9cc6e`（`5f274515..b7f9cc6e`，施工 `01e69b32` + 产物 `fce2f131` + 派生 `ee5f9693`）。`check_evidence.py` PASS（带一条 v011 README 链长的 advisory WARN，属快照不可变的历史文案，非本轮引入）；`check_release_state.py --ref HEAD` 报 `problems: []`。
+
+## 7.718 第 000708 轮：看板的版本表必须与版本索引逐行一致（新增只读臂，无性能主张）
+
+`scripts/check_release_state.py` 新增 `_dashboard_versions_echo_the_index_unbound`——`dashboard.json` 的 `versions` 数组就是发布出去那张页面上的版本表，每个版本给出它的 run、倍率与累计倍率；`index.json` 才是权威清单。两份文件由同一次 publish 重建，却从来没有谁把它们比过，于是读者点开的那张表可以对某个版本印出与索引（以及发布说明）不同的倍率或累计倍率，而两个文件各自看都合法。实测 **11 个版本，`version`/`run_id`/`perf_index`/`cumulative` 四个字段两边完全一致**。
+
+新增 `tests/test_check_release_state_dashboard_versions_echo_the_index.py`（16 个用例）。预发布切片 157 个文件 **2269 passed / 0 failed**，用时 311.72 秒（`/tmp/pytest000708_pre.log`，落盘 00:13:00）；基线 2253 → 2269（+16）。

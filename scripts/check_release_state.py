@@ -4497,6 +4497,60 @@ def _gate_warmup_fields_unbound(root) -> list[str]:
     return bad
 
 
+def _dashboard_versions_echo_the_index_unbound(root) -> list[str]:
+    """The dashboard's version table must say what the version index says.
+
+    ``dashboard.json`` carries a ``versions`` array that the published page renders
+    as the release table: per version its run, its factor and its cumulative
+    multiple.  ``index.json`` is the authoritative list.  Both files are rebuilt by
+    the same publish, but nothing compared them, so the page a reader lands on could
+    print a different factor or cumulative multiple for a version than the index --
+    and than the release note -- while each file stayed valid on its own.  Measured:
+    11 versions, the two arrays agree on version, run_id, perf_index and cumulative.
+    """
+    bad: list[str] = []
+    dash = Path(root) / "benchmarks" / "results" / "dashboard" / "dashboard.json"
+    index = Path(root) / "benchmarks" / "results" / "versions" / "index.json"
+    if not dash.is_file() or not index.is_file():
+        return bad
+    try:
+        rows = load(dash)
+        doc = load(index)
+    except (OSError, ValueError):
+        return bad
+    if not isinstance(rows, dict) or not isinstance(doc, dict):
+        return bad
+    shard = rows.get("versions")
+    listed = doc.get("versions")
+    if not isinstance(shard, list) or not isinstance(listed, list):
+        return bad
+    truth = {e["version"]: e for e in listed if isinstance(e, dict) and isinstance(e.get("version"), str)}
+    for row in shard:
+        if not isinstance(row, dict):
+            continue
+        name = row.get("version")
+        if not isinstance(name, str) or name not in truth:
+            continue
+        other = truth[name]
+        for key in ("run_id", "perf_index", "cumulative"):
+            mine, theirs = row.get(key), other.get(key)
+            if isinstance(mine, bool) or isinstance(theirs, bool):
+                continue
+            if isinstance(mine, (int, float)) and isinstance(theirs, (int, float)):
+                if abs(float(mine) - float(theirs)) > 1e-12:
+                    bad.append(
+                        f"dashboard.json states {key} {mine} for {name}, but "
+                        f"versions/index.json states {theirs}"
+                    )
+            elif isinstance(mine, str) and isinstance(theirs, str):
+                if mine != theirs:
+                    bad.append(
+                        f"dashboard.json states {key} {mine!r} for {name}, but "
+                        f"versions/index.json states {theirs!r}"
+                    )
+    return bad
+
+
 def _version_index_cumulative_is_the_product_unbound(root) -> list[str]:
     """Each version's cumulative factor must be the running product of its own.
 
@@ -7454,6 +7508,7 @@ def main() -> int:
     bad_version_index_echoes_manifest_factor = _version_index_echoes_manifest_factor_unbound(root)
     bad_version_index_latest_is_the_newest = _version_index_latest_is_the_newest_unbound(root)
     bad_version_index_cumulative_is_the_product = _version_index_cumulative_is_the_product_unbound(root)
+    bad_dashboard_versions_echo_the_index = _dashboard_versions_echo_the_index_unbound(root)
     bad_published_stamp_ids_full = _published_stamp_ids_full_unbound(root)
     bad_proposals_ids_unique = _proposals_ids_unique_unbound(root)
     bad_gate_cycle_field_identity = _gate_cycle_field_identity_unbound(root)
@@ -7720,6 +7775,9 @@ def main() -> int:
         (not bad_version_index_cumulative_is_the_product,
          "a version's cumulative factor is not the product of the factors before it: "
          + "; ".join(bad_version_index_cumulative_is_the_product)),
+        (not bad_dashboard_versions_echo_the_index,
+         "the dashboard's version table does not echo the version index: "
+         + "; ".join(bad_dashboard_versions_echo_the_index)),
         (not bad_published_stamp_ids_full,
          "a publish stamp names an id that is not a full object name: "
          + "; ".join(bad_published_stamp_ids_full)),

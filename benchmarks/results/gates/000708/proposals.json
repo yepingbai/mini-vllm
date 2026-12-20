@@ -1,0 +1,28 @@
+{
+ "run_id": "000708",
+ "agent": "agent1",
+ "base_sha": "e709d47bf3f1cfe59da552d7ba32fd22ee28ad22",
+ "proposals": [
+  {
+   "id": "000708-reader-dashboard-echo",
+   "lane": "lane1",
+   "kind": "read_only_reader_arm",
+   "title": "the dashboard's version table must echo the version index",
+   "why": "the published page prints each version's run, factor and cumulative multiple; nothing compared it to the index",
+   "files": [
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_dashboard_versions_echo_the_index.py"
+   ]
+  },
+  {
+   "id": "000708-lane2-perf",
+   "lane": "lane2",
+   "kind": "perf",
+   "title": "sampler greedy fast path",
+   "why": "proposed, not approved",
+   "files": [
+    "mini_vllm/"
+   ]
+  }
+ ]
+}

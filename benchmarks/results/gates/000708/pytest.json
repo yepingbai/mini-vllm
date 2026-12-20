@@ -1,0 +1,17 @@
+{
+ "run_id": "000708",
+ "scope_file": "/tmp/scope000708.txt",
+ "files": 157,
+ "command": "python -m pytest $(cat /tmp/scope000708.txt) -q",
+ "baseline": {
+  "passed": 2253
+ },
+ "predicted": {
+  "passed": 2269
+ },
+ "passed": 2269,
+ "failed": 0,
+ "errors": 0,
+ "skipped": 0,
+ "note": "pre-publish: 2269 passed / 0 failed in 311.72s; previous slice (156 files, 2253) plus the new module (+16). No red pre-publish. Slice landed 00:13:00, inside T+6 00:13:08 by 8s."
+}
