@@ -4,7 +4,7 @@
  "approved": {
   "id": "proposals-ids-unique-203711",
   "landed": {
-   "commit": "67e8099d20692378b50b59f4a983f3a684bad2f9",
+   "commit": "974fdbc45ce49e861179280f05dc510530dac3e7",
    "files": [
     "scripts/check_release_state.py",
     "tests/test_check_release_state_proposals_ids_unique.py"
