@@ -4,7 +4,7 @@
  "approved": {
   "id": "022253-reader-version-commit-chain",
   "landed": {
-   "commit": "PLACEHOLDER",
+   "commit": "ee861a2b0c8d8abac32327c69a381994ddb758b3",
    "files": [
     "scripts/check_release_state.py",
     "tests/test_check_release_state_version_candidate_sha_is_the_measured_commit.py"
