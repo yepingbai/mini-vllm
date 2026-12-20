@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-20T14:35:13+0800",
+ "generated_at": "2026-12-20T14:50:05+0800",
  "git": {
-  "branch": "bench-dev-improved-142922-agent1",
-  "head_sha": "52b98a1d",
-  "head_subject": "bench(142922): tooling round - a pytest command must read the scope it names"
+  "branch": "bench-dev-improved-144430-agent1",
+  "head_sha": "53cb57a5",
+  "head_subject": "bench(144430): tooling round - a gate must declare the four rounds its bar needs"
  },
  "summary": {
-  "cycles": 1472,
+  "cycles": 1473,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 1.0995477010754384,
@@ -17675,6 +17675,18 @@
    "n": 1472,
    "run_id": "142922",
    "created_at": "2026-12-20T14:35:02+0800",
+   "decision": "rejected",
+   "perf_index": null,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 1473,
+   "run_id": "144430",
+   "created_at": "2026-12-20T14:49:55+0800",
    "decision": "rejected",
    "perf_index": null,
    "cumulative": 2.8371683108159402,
