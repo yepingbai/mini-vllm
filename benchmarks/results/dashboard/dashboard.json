@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-20T16:58:10+0800",
+ "generated_at": "2026-12-20T17:16:13+0800",
  "git": {
-  "branch": "bench-dev-improved-165005-agent1",
-  "head_sha": "187154ba",
-  "head_subject": "bench: cycle 165005 rejected (no gate) -- gate golden-set arm"
+  "branch": "bench-dev-improved-170942-agent1",
+  "head_sha": "2e44be5d",
+  "head_subject": "bench: record cycle 170942 -- the ledger row now echoes the model its gate timed"
  },
  "summary": {
-  "cycles": 1480,
+  "cycles": 1481,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 1.0995477010754384,
@@ -17771,6 +17771,18 @@
    "n": 1480,
    "run_id": "165005",
    "created_at": "2026-12-20T16:55:51+0800",
+   "decision": "rejected",
+   "perf_index": null,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 1481,
+   "run_id": "170942",
+   "created_at": "2026-12-20T17:15:59+0800",
    "decision": "rejected",
    "perf_index": null,
    "cumulative": 2.8371683108159402,
