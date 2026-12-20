@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-20T13:17:25+0800",
+ "generated_at": "2026-12-20T13:39:40+0800",
  "git": {
-  "branch": "bench-dev-improved-125922-agent1",
-  "head_sha": "965bcb4a",
-  "head_subject": "bench(125922): ledger + gate artifacts for the gate-config arm"
+  "branch": "bench-dev-improved-133248-agent1",
+  "head_sha": "27bd1123",
+  "head_subject": "bench(133248): ledger + gate artifacts for the gate-round-records arm"
  },
  "summary": {
-  "cycles": 1468,
+  "cycles": 1469,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 1.0995477010754384,
@@ -17627,6 +17627,18 @@
    "n": 1468,
    "run_id": "125922",
    "created_at": "2026-12-20T13:10:06+0800",
+   "decision": "rejected",
+   "perf_index": null,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 1469,
+   "run_id": "133248",
+   "created_at": "2026-12-20T13:39:31+0800",
    "decision": "rejected",
    "perf_index": null,
    "cumulative": 2.8371683108159402,
