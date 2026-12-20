@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-20T22:13:57+0800",
+ "generated_at": "2026-12-20T22:30:20+0800",
  "git": {
-  "branch": "bench-dev-improved-220806-agent1",
-  "head_sha": "23d6d0f7",
-  "head_subject": "bench: cycle 220806 no-gate records, ledger row and runbook section"
+  "branch": "bench-dev-improved-222405-agent1",
+  "head_sha": "9f81ee0a",
+  "head_subject": "bench: cycle 222405 no-gate records, ledger row and runbook section"
  },
  "summary": {
-  "cycles": 1499,
+  "cycles": 1500,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 1.0995477010754384,
@@ -17999,6 +17999,18 @@
    "n": 1499,
    "run_id": "220806",
    "created_at": "2026-12-20T22:13:54+0800",
+   "decision": "rejected",
+   "perf_index": null,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 1500,
+   "run_id": "222405",
+   "created_at": "2026-12-20T22:30:17+0800",
    "decision": "rejected",
    "perf_index": null,
    "cumulative": 2.8371683108159402,
