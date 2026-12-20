@@ -3860,6 +3860,38 @@ def _gate_registry_md_table_unbound(root) -> list[str]:
     return bad
 
 
+def _runbook_heading_sequence_unbound(root) -> list[str]:
+    """The runbook numbers its own sections.  A number that heads two sections,
+    or that goes backwards, tells a reader an order the file does not have."""
+    import re
+
+    runbook = root / "docs" / "CYCLE_RUNBOOK.md"
+    if not runbook.is_file():
+        return []
+    text = runbook.read_text(encoding="utf-8", errors="replace")
+    numbers = []
+    for line in text.splitlines():
+        found = re.match(r"^##\s+7\.(\d{3})\b", line)
+        if found:
+            numbers.append(int(found.group(1)))
+    if not numbers:
+        return []
+    bad: list[str] = []
+    seen = set()
+    prev = None
+    for number in numbers:
+        if number in seen:
+            bad.append(f"7.{number:03d} heads more than one section")
+        seen.add(number)
+        if prev is not None and number <= prev:
+            bad.append(
+                f"7.{number:03d} comes after 7.{prev:03d}, so the numbering "
+                "goes backwards"
+            )
+        prev = number
+    return bad
+
+
 def _accuracy_gate_claim_unbound(root) -> list[str]:
     """A row that ticks the accuracy gate must carry a full accuracy block.
 
@@ -5281,6 +5313,7 @@ def main() -> int:
     bad_trend_figure = _perf_trend_figure_unbound(root)
     bad_registry_reading = _registry_entry_reading_unbound(root)
     bad_registry_table = _gate_registry_md_table_unbound(root)
+    bad_runbook_sequence = _runbook_heading_sequence_unbound(root)
 
     summary = (load(root / "benchmarks/results/dashboard/dashboard.json").get("summary") or {})
     printed = summary.get("accepted")
@@ -5442,6 +5475,7 @@ def main() -> int:
                                     + "; ".join(bad_registry_reading)),
         (not bad_registry_table, "the registry page's table is not the registry's "
                                  "entries: " + "; ".join(bad_registry_table)),
+        (not bad_runbook_sequence, "the runbook numbers its sections in a different order than it lists them: " + "; ".join(bad_runbook_sequence)),
         (not bad_proposal_ids, "a proposal file repeats an id: "
                                + "; ".join(bad_proposal_ids)),
         (not bad_scope, "a round changed less than the scope it was approved for: "
