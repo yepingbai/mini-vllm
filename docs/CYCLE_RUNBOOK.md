@@ -52782,3 +52782,13 @@ runbook 是只能追加的，那些句子改不了；判它们只会永久报同
 **反例记录。** 第一稿被判红后先量「跑本节的套件数」这条，量出 20 节写了数、19 节可比、0 处不符——但 `tests/test_check_release_state_runbook_counts.py` 早就在测同名函数，说明那支臂已经存在，于是整轮换变量：改成读「脚本里有没有同名定义」，并且把「本轮自己踩到的影子」写进这条臂的计数里。换变量后先跑 `tests/test_check_release_state_runbook_counts.py`（15 passed）确认旧臂复活，再跑新模块（14 passed）。
 
 **计数。** `scripts/` 11 个模块、91 个顶层函数名、同名二次定义 0；第一稿影子 1 处（已撤）；`check_evidence` ERRORS: 0，`check_release_state --ref HEAD` problems: []（发布后），套件 1606 passed / 0 failed（基线 1592，+14）；施工 414e27a4 于 10:37:02（起 10:31:58，T+6 10:37:58，盒内）。
+
+## 7.631 Cycle 105130 (rejected): 这一轮没有找到还没被读过、且归档成立的变量
+
+这一轮没有施工：七个候选量完，没有一个同时满足「还没被读过」和「在已发布归档上成立」，于是没有开工。台账行写 `rejected`，`no_gate.json` 同样写 `rejected`，`failure_reasons` 写 `no_unread_variable`，代码与测试一个字都没改。
+
+**量到的死路（记下来，下一轮别再走）。** `versions/vNNN/trend.json` 与归档前缀——已被 `check_release_state` 的版本趋势臂与 `check_evidence` 的 A39 一起绑住；`versions/vNNN/manifest.json` 的 `files` 清单——`check_evidence` 已把它当本包清单读（缺项/多项）；`versions/vNNN/dashboard.html` 的徽章与 vcard——`check_evidence` 已读；跑本节次序 vs 账集 `created_at` 次序——量到 108 个点名小节里有 3 处真的倒退（171001、181245、182001 是补记的行），硬判会红已发布的归档，而给它们开豁免等于撒谎；「每个提案都被 `proposals_decision.json` 判过一次」——量到 84 对可比里 42 对没判（早期轮次只记批准的那一条），归档根本没做这个主张；提案里的 `files` 路径现在存在——提案当时说的是「将要改」，用「现在存在」去判它是偷换命题；跑本节写的套件大小——那支臂已经存在（`_runbook_suite_count_unbound`，15 个用例），再写一份只会把原来那份影子掉。
+
+**反例记录。** 选变量阶段把「已被读过」当成了「还没读」：`_runbook_suite_count_unbound` 上一轮就是这么漏掉的，直到预发布扫描把 5 个既有用例打红才暴露。这轮因此改成先量候选再写代码；结果七个候选全部死在测量阶段，本轮交付的是一条死路清单，而不是一支新臂。
+
+**计数。** 候选 7 条全部拒绝（6 条已在别处绑住或与归档矛盾，1 条是既有臂的同名重复）；本轮改动 0 个代码/测试文件，套件维持 1606 passed / 0 failed（未重跑：没有文件变化）；`check_evidence` ERRORS: 0，`check_release_state --ref HEAD` problems: []（发布后）；施工 无（起 10:51:30，选变量到 10:56:00 收手，T+6 10:57:30，盒内）。

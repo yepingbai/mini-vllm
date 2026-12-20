@@ -1,0 +1,53 @@
+{
+  "kind": "no_gate",
+  "run_id": "105130",
+  "decision": "rejected",
+  "perf_index": null,
+  "reason": "no viable variable: all seven candidates measured either already bound elsewhere or contradicted by the shipped archive, so construction never started and nothing was edited",
+  "one_variable": "none: no variable passed the measurement stage, so this round changes no engine file, no checker and no test",
+  "timed_path_untouched": true,
+  "cases": {},
+  "failure_reasons": [
+    "no_unread_variable"
+  ],
+  "regenerated_artifacts_by_publish": [
+    "benchmarks/results/GATE_REGISTRY.md",
+    "benchmarks/results/PERF_TREND.md",
+    "benchmarks/results/dashboard/dashboard.json",
+    "benchmarks/results/dashboard/index.html",
+    "benchmarks/results/dashboard/ledger-index.json",
+    "benchmarks/results/dashboard/live-cycles-data.js",
+    "benchmarks/results/dashboard/live.html",
+    "benchmarks/results/gate_registry.json"
+  ],
+  "candidates_measured_and_refused": [
+    {
+      "candidate": "versions/vNNN/trend.json is the archive prefix it froze",
+      "why": "already bound: check_release_state reads each bundle's trend history and check_evidence A39 pins it to the prefix"
+    },
+    {
+      "candidate": "versions/vNNN/manifest.json files inventory",
+      "why": "already bound: check_evidence reads manifest['files'] as the bundle inventory (missing/unlisted)"
+    },
+    {
+      "candidate": "versions/vNNN/dashboard.html badge and vcard",
+      "why": "already bound: check_evidence reads the badge and the vcard the page renders for its own version"
+    },
+    {
+      "candidate": "runbook section order equals ledger created_at order",
+      "why": "measured 108 named sections and 3 really go backwards (171001, 181245, 182001 are backfilled rows), so a hard rule would red the shipped archive and grandfathering it would be a lie"
+    },
+    {
+      "candidate": "every proposal is decided exactly once by proposals_decision.json",
+      "why": "measured 84 comparable pairs and 42 leave proposals undecided; older rounds recorded only the approved one, so the archive does not make that claim"
+    },
+    {
+      "candidate": "proposal files lists name existing paths",
+      "why": "a proposal names files it is about to create, so existence now is not the claim it made; the ledger row's changed_files is the machine side and is already bound"
+    },
+    {
+      "candidate": "runbook section's stated suite size equals its ledger row",
+      "why": "the arm already exists as _runbook_suite_count_unbound (tests/test_check_release_state_runbook_counts.py, 15 tests); re-adding it would shadow the existing definition"
+    }
+  ]
+}

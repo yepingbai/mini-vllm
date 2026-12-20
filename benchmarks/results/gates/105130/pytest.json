@@ -1,0 +1,19 @@
+{
+  "run_id": "105130",
+  "scope_file": "/tmp/scope103158.txt",
+  "files": 114,
+  "command": "not run: no file changed this cycle",
+  "baseline": {
+    "passed": 1606,
+    "failed": 0
+  },
+  "predicted": {
+    "passed": 1606,
+    "failed": 0
+  },
+  "passed": 1606,
+  "failed": 0,
+  "errors": 0,
+  "skipped": 0,
+  "note": "no file changed this cycle, so no scope run was made; 1606 is the fully green post-publish count round 103158 left on base 4c7d9e49"
+}
