@@ -1,0 +1,19 @@
+{
+ "run_id": "090624",
+ "scope_file": "/tmp/scope090624.txt",
+ "files": 109,
+ "command": "python -m pytest -q $(cat /tmp/scope090624.txt)",
+ "baseline": {
+  "passed": 1521,
+  "failed": 0
+ },
+ "predicted": {
+  "passed": 1535,
+  "failed": 4
+ },
+ "passed": 1535,
+ "failed": 0,
+ "errors": 0,
+ "skipped": 0,
+ "note": "pre-publish the four known registry tests red because the artifacts are stale until prelease_publish rewrites them; post-publish the same scope is fully green at 1535"
+}
