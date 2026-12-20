@@ -4497,6 +4497,60 @@ def _gate_warmup_fields_unbound(root) -> list[str]:
     return bad
 
 
+def _gate_round_design_unbound(root) -> list[str]:
+    """A four-round gate must balance both orders against both start orders.
+
+    Each round record names the case order (``ABBA`` or ``BAAB``) and which arm
+    went first (``baseline-first`` or ``candidate-first``), which is the design
+    that cancels a systematic bias between the arms.  The arms that read round
+    records read their case ratios, their number and their index; nothing read
+    the design itself, so a gate whose four rounds all ran the same schedule
+    would still pass every other check while its median is one-sided.
+
+    Measured: 74 archived gates record four rounds with both fields, and all 74
+    cover the 2x2 exactly once -- 74 rounds for each of the four combinations,
+    so every gate balances the schedule rather than repeating one corner.
+
+    Not judged: a gate without exactly four round records, a round whose fields
+    are absent or are not strings, and a gate with no rounds at all.
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    if not gates.is_dir():
+        return bad
+    orders = ("ABBA", "BAAB")
+    starts = ("baseline-first", "candidate-first")
+    wanted = {(order, start) for order in orders for start in starts}
+    for path in sorted(gates.glob("*/comparison.json")):
+        doc = load(path)
+        if not isinstance(doc, dict):
+            continue
+        rounds = doc.get("rounds")
+        if not isinstance(rounds, list) or len(rounds) != 4:
+            continue
+        if not all(isinstance(round_, dict) for round_ in rounds):
+            continue
+        pairs = []
+        complete = True
+        for round_ in rounds:
+            order = round_.get("order")
+            start = round_.get("start_order")
+            if not isinstance(order, str) or not isinstance(start, str):
+                complete = False
+                break
+            pairs.append((order, start))
+        if not complete:
+            continue
+        seen = set(pairs)
+        if seen == wanted:
+            continue
+        bad.append(
+            f"gates/{path.parent.name}/comparison.json records four rounds whose "
+            f"order/start pairs are {sorted(seen)}, not the 2x2 design once each"
+        )
+    return bad
+
+
 def _row_after_gate_completion_unbound(root) -> list[str]:
     """A ledger row must be written after the gate it records has finished.
 
@@ -6461,6 +6515,7 @@ def main() -> int:
     bad_pytest_command_scope = _pytest_command_scope_unbound(root)
     bad_gate_config_rounds = _gate_config_rounds_unbound(root)
     bad_gate_warmup_fields = _gate_warmup_fields_unbound(root)
+    bad_gate_round_design = _gate_round_design_unbound(root)
     bad_row_after_gate_completion = _row_after_gate_completion_unbound(root)
     bad_gate_accuracy_duration = _gate_accuracy_duration_unbound(root)
     bad_gate_argv_model = _gate_argv_model_unbound(root)
@@ -6684,6 +6739,9 @@ def main() -> int:
         (not bad_ledger_gate_model_echo,
          "a ledger row names a different model than its gate measured: "
          + "; ".join(bad_ledger_gate_model_echo)),
+        (not bad_gate_round_design,
+         "a four-round gate does not balance both orders against both start orders: "
+         + "; ".join(bad_gate_round_design)),
         (not bad_row_after_gate_completion,
          "a ledger row is dated before the gate it records had finished: "
          + "; ".join(bad_row_after_gate_completion)),
