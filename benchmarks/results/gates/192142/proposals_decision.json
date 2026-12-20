@@ -1,12 +1,24 @@
 {
-  "cycle": "192142",
-  "run_id": "192142",
-  "approved": [
-    "P1"
-  ],
-  "rejected": [],
-  "decision": "approved",
-  "n_approved": 1,
-  "n_rejected": 0,
-  "one_variable": "pytest.json.passed vs pytest.json.baseline.passed"
+ "run_id": "192142",
+ "tl": "lead",
+ "approved": {
+  "id": "pytest-suite-shrink-192142",
+  "landed": {
+   "commit": "d401c9dd61d9c19dc43505c24e2c23b55da97b9f",
+   "files": [
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_pytest_suite_shrink.py"
+   ]
+  }
+ },
+ "rejected": [
+  {
+   "id": "baseline-green-192142",
+   "why": "41 of 41 claim zero, but the field is a constant and only 41 of 1407 records carry it; pinning it certifies those 41 and says nothing about the rest"
+  },
+  {
+   "id": "no-gate-number-carries-a-claim-192142",
+   "why": "1256 no_gate records already carry a number (000001, 000002-r2, ...), so the arm would red history for a field that has always been allowed"
+  }
+ ]
 }
