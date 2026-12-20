@@ -53160,3 +53160,7 @@ runbook 是只能追加的，那些句子改不了；判它们只会永久报同
 **这一轮跨过了一道 schema 边界。** `check_evidence.py` 的 `GEN2 = "180002"` 让 `181234` 成为第一个被 schema 时代规则覆盖的轮次，旧的 `no_gate.json`（只有 `run_id`，没有 `cycle`/`changed_files`/`test_suite`）当场被报 `A3-required`、`A5-changed_files`、`A7-pytest-json-missing`——首次预发布切片因此是 **1931 绿、2 红**（另一红还是无回执人口 198 对 197）。补成 schema 形状（加 `cycle`/`changed_files`/`test_suite`/`passed`，写 `gates/181234/pytest.json`）后，`changed_files` 里那条台账行又让 `A6-changed-file-missing` 接管；于是把台账行先落、再跑切片：A6 能解析了，无回执人口也因行里的 `created_at` 超出普查边界而自动回绿，但派生件随即变旧——切片转成 **1929 绿、4 红**（耗时 166.52 秒，日志落盘 18:26:48）：`test_check_evidence_scan_scope` 的 14 条 `A22-dashboard-drift`（面板 `summary.cycles` 报 1484，台账已是 1485）加上 `test_gate_registry` 的两条与 `test_ledger_integrity` 的一条字节一致断言。发布时 `prelease_publish` 重生成 `dashboard/` 与 `gate_registry.json`，chore 提交把它们落盘，发布后应为 1933。
 
 **计数。** 预发布切片 136 个文件（上一轮 135 + 本轮新模块）跑出上述 1929 绿、4 红；本轮新模块 15 条，套件从 1918 到 1933。起手 18:12:34，施工 `6205888c` 于 **18:13:25**（T+6 是 18:18:34，盒内）。
+
+## 7.677 发布后实测（2026-12-20 18:38）：同一片 136 个文件，1933 passed / 0 failed
+
+发布后同一切片（`/tmp/scope181234.txt`，136 个文件）实测 **1933 passed / 0 failed**，用时 286.26 秒（日志落盘 18:37:53），与 `pytest.json` 记的 1933 一致。7.676 里预发布那 4 红（`A22-dashboard-drift` 的 14 条加上三条 registry 字节一致断言）在 `prelease_publish` 重生成 `dashboard/`、`gate_registry.json`、`GATE_REGISTRY.md`、`PERF_TREND.md` 并随 chore 提交落盘后全部回绿；无回执人口那条因台账行的 `created_at` 超出普查边界，落行即绿。`prerelease` 推进到 `95bfeeb1`（`53378bff..95bfeeb1`），`check_evidence.py` PASS，`check_release_state.py --ref HEAD` 报 `problems: []`（台账 1485 轮、11 接受、累计 2.837×）。
