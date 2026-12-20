@@ -1,0 +1,57 @@
+{
+ "run_id": "144430",
+ "agent": "agent1",
+ "base_sha": "ca228421ef73123da31e47eddb88cf2f447ffa12",
+ "proposals": [
+  {
+   "id": "gate-config-rounds-144430",
+   "lane": "read-only-checker",
+   "claim": "a gate declares the four rounds the 1.03 bar is sized for",
+   "measured": {
+    "archived_configs": 74,
+    "declaring_four": 74,
+    "declaring_other": 0
+   },
+   "outcome": "approved",
+   "files": [
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_gate_config_rounds.py"
+   ],
+   "note": "no timed file is read or written; the arm reads benchmarks/results/gates/*/comparison.json config.rounds"
+  },
+  {
+   "id": "no-gate-perf-index-null-144430",
+   "lane": "read-only-checker",
+   "claim": "a no_gate artifact states a null perf_index",
+   "measured": {
+    "no_gate_artifacts": 1361,
+    "null": 105,
+    "stating_a_number": 1256
+   },
+   "outcome": "rejected",
+   "note": "1256 early no_gate artifacts state 1.0 -- the neutral value of a baseline -- so null was never the shape; an arm would red on 92% of the archive"
+  },
+  {
+   "id": "passed-never-below-baseline-144430",
+   "lane": "read-only-checker",
+   "claim": "a pytest artifact reports at least the suite size of the baseline it cites",
+   "measured": {
+    "artifacts_with_both_counts": 22,
+    "violations": 0
+   },
+   "outcome": "rejected",
+   "note": "clean, but it compares two author-quoted counts rather than the artifact's own run, and a shrinking suite is what the row's suite counts already report"
+  },
+  {
+   "id": "recorded-rounds-equal-configured-144430",
+   "lane": "read-only-checker",
+   "claim": "the file records as many rounds as its config declares",
+   "measured": {
+    "gates": 74,
+    "violations": 0
+   },
+   "outcome": "rejected",
+   "note": "already bound by the round-records arm landed at 133248; re-adding it would test the same pair twice"
+  }
+ ]
+}
