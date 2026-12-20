@@ -4,7 +4,7 @@
  "approved": {
   "id": "002621-reader-dashboard-headline",
   "landed": {
-   "commit": "PLACEHOLDER",
+   "commit": "c255e705ac61ac871d3349f4919d7709f7ec9873",
    "files": [
     "scripts/check_release_state.py",
     "tests/test_check_release_state_dashboard_summary_names_the_latest_release.py"
