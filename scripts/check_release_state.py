@@ -3178,6 +3178,92 @@ def _ledger_index_run_list_unbound(root) -> list[str]:
     return bad
 
 
+def _dashboard_version_list_unbound(root) -> list[str]:
+    """The board's published-version list must be the bundles' own manifests.
+
+    ``dashboard.json`` carries a ``versions`` array beside its per-cycle series:
+    the label, run id, created_at, perf_index, cumulative product and candidate
+    sha of every published version, which is what the page's version strip is
+    built from.  The arms that read the board read its ``summary`` and its
+    ``cycles``; none reads this array, so the strip can label a version with
+    another round's perf_index, pair a cumulative with the wrong candidate, or
+    date a version before the one above it, and the series beside it stays green.
+
+    Measured: 11 entries, each one agreeing with its own manifest on the six
+    fields, in the bundles' own order.
+
+    Not judged: an entry whose ``version`` names no bundle on disk (the board may
+    outlive a directory this checkout does not carry); a field one side leaves
+    out (absence states no number); a tree with no ``dashboard.json``, no
+    ``versions`` list, or no bundles at all.
+    """
+    board_path = Path(root) / "benchmarks" / "results" / "dashboard" / "dashboard.json"
+    versions_dir = Path(root) / "benchmarks" / "results" / "versions"
+    if not board_path.is_file() or not versions_dir.is_dir():
+        return []
+    if not any(path.is_dir() for path in versions_dir.glob("v*")):
+        return []
+    try:
+        board = json.loads(board_path.read_text())
+    except (OSError, ValueError) as exc:
+        return [f"dashboard.json is unreadable: {exc}"]
+    if not isinstance(board, dict):
+        return []
+    entries = board.get("versions")
+    if not isinstance(entries, list):
+        return []
+
+    def same(left, right) -> bool:
+        if not isinstance(left, (int, float)) or not isinstance(right, (int, float)):
+            return False
+        if isinstance(left, bool) or isinstance(right, bool):
+            return False
+        return abs(left - right) <= 1e-9 * max(1.0, abs(right))
+
+    bad = []
+    seen = set()
+    previous = None
+    for entry in entries:
+        if not isinstance(entry, dict):
+            continue
+        name = entry.get("version")
+        if not isinstance(name, str) or not name:
+            continue
+        if name in seen:
+            bad.append(f"the board lists {name} twice")
+        seen.add(name)
+        manifest_path = versions_dir / name / "manifest.json"
+        if not manifest_path.is_file():
+            continue
+        try:
+            manifest = json.loads(manifest_path.read_text())
+        except (OSError, ValueError):
+            continue
+        if not isinstance(manifest, dict):
+            continue
+        for field in ("run_id", "created_at", "candidate_sha"):
+            if entry.get(field) is None:
+                continue
+            if entry.get(field) != manifest.get(field):
+                bad.append(f"{name}: the board states {field} {entry.get(field)!r} over the "
+                           f"manifest's {manifest.get(field)!r}")
+        for field in ("perf_index", "cumulative"):
+            left, right = entry.get(field), manifest.get(field)
+            if left is None:
+                continue
+            if same(left, right):
+                continue
+            bad.append(f"{name}: the board states {field} {left!r} over the manifest's "
+                       f"{right!r}")
+        created = manifest.get("created_at")
+        if isinstance(created, str):
+            if isinstance(previous, tuple) and created < previous[1]:
+                bad.append(f"{name}: the board lists it before {previous[0]}, which the "
+                           f"bundles date earlier")
+            previous = (name, created)
+    return bad
+
+
 def _dashboard_page_census_unbound(root) -> list[str]:
     """The static dashboard's headline numbers must be the archive's own census.
 
@@ -4771,6 +4857,7 @@ def main() -> int:
     bad_ledger_index = _ledger_index_run_list_unbound(root)
     bad_version_snapshot = _version_ledger_snapshot_unbound(root)
     bad_page_census = _dashboard_page_census_unbound(root)
+    bad_board_versions = _dashboard_version_list_unbound(root)
 
     summary = (load(root / "benchmarks/results/dashboard/dashboard.json").get("summary") or {})
     printed = summary.get("accepted")
@@ -4918,6 +5005,8 @@ def main() -> int:
                                    + "; ".join(bad_version_snapshot)),
         (not bad_page_census, "the static dashboard does not headline the archive's "
                               "census: " + "; ".join(bad_page_census)),
+        (not bad_board_versions, "the board's version list is not the bundles' own "
+                                 "manifests: " + "; ".join(bad_board_versions)),
         (not bad_proposal_ids, "a proposal file repeats an id: "
                                + "; ".join(bad_proposal_ids)),
         (not bad_scope, "a round changed less than the scope it was approved for: "
