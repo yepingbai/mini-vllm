@@ -1,0 +1,77 @@
+{
+ "schema_version": 1,
+ "run_id": "080113",
+ "created_at": "2026-12-20T08:02:37+0800",
+ "branch": "bench-dev-improved-080113-agent1",
+ "proposal_id": "dashboard-page-census-080113",
+ "agent": "agent1",
+ "tl_approval": "APPROVED:dashboard-page-census-080113",
+ "tl_signoff": "APPROVED",
+ "decision": "rejected",
+ "reason": "tooling round: a read-only checker arm plus its test module; no timed path is touched, so no gate is due",
+ "notes": "thirtieth reader arm binds the static dashboard's headline census to the archive: 11 / 1451 pair, chain 2.837 over 11 versions, 1451 cycles above the curve, 11 cards for 11 bundles; 0 contradictions. Suite 1479 tests (+13).",
+ "kind": "no_gate",
+ "config": null,
+ "provenance": null,
+ "rounds": null,
+ "model": {
+  "path": null,
+  "sha256": null
+ },
+ "gate_artifact": "benchmarks/results/gates/080113/no_gate.json",
+ "perf_index": null,
+ "candidate": null,
+ "baseline": null,
+ "metrics": null,
+ "accuracy": {
+  "passed": null,
+  "exact": null,
+  "total": null,
+  "token_agreement": null,
+  "mode": null,
+  "git_commit": null,
+  "model_sha256": null,
+  "golden_sha256": null,
+  "invalid_token_ids": null
+ },
+ "failure_reasons": [
+  "perf route exhausted: best unmerged 1.02917 against a 1.03 bar and a 1.0423 four-round MDE; b8-only lever needs r_b8 >= 1.0927",
+  "reader arm only: no timed path is read or written, so no gate is due"
+ ],
+ "gates": {
+  "G0_scope": true,
+  "G1_tests": true,
+  "G2_accuracy": false,
+  "G3_performance": false,
+  "G4_reproducibility": null,
+  "G5_review": false,
+  "G6_merge": false
+ },
+ "main_touched": false,
+ "gate_duration_s": null,
+ "base_sha": "d8867e7e88b6f9dc654410e605ed63e937a4edda",
+ "changed_files": [
+  "scripts/check_release_state.py",
+  "tests/test_check_release_state_page_census.py",
+  "benchmarks/results/gates/080113/proposals.json",
+  "benchmarks/results/gates/080113/proposals_decision.json",
+  "benchmarks/results/gates/080113/no_gate.json",
+  "benchmarks/results/gates/080113/pytest.json",
+  "benchmarks/ledger/080113.json",
+  "docs/CYCLE_RUNBOOK.md"
+ ],
+ "timed_path_untouched": true,
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/080113/pytest.json",
+  "command": "python -m pytest -q $(cat /tmp/scope080113.txt)",
+  "passed": 1479,
+  "failed": 0,
+  "errors": 0,
+  "skipped": 0,
+  "baseline": {
+   "passed": 1466,
+   "failed": 0
+  }
+ },
+ "one_variable": "a thirtieth reader arm: the static dashboard's headline census must be the archive's. No timed file is read or written."
+}

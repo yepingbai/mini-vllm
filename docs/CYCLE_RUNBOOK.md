@@ -52662,3 +52662,15 @@ runbook 是只能追加的，那些句子改不了；判它们只会永久报同
 **反例记录。** 第一版带了两条人口规则：「每个 accepted 轮都要有快照」「快照不得来自 rejected 轮」，在完好树上 11/11 绿，但跑 scoped 套件时 `tests/test_release_state.py` 的两条既有用例被自己的规则判红（合成仓库里 accepted 行没有版本包），当场删掉这两条、连测试一起删，保留纯粹的包内关系。另外 `ledger.jsonl` 不是一行一记录，是按 indent=2 摊开的多行对象，第一遍按行 `json.loads` 直接抛 JSONDecodeError，改成对全文 `raw_decode` 再检查尾巴。
 
 **计数。** 11 个版本包 / 11 份快照：多记录 0、字段不符 0、manifest 轮号不符 0、重冻结 0、次序回退 0；`check_evidence` ERRORS: 0，`check_release_state --ref HEAD` problems: []，套件 1466 passed / 0 failed（基线 1452，+14）；施工 084f4287 于 07:34:33（起 07:32:34，T+6 07:38:34，盒内）。
+
+## 7.621 Cycle 080113 (tooling): 静态看板抬头那几组数要是账集自己的人口
+
+`benchmarks/results/dashboard/index.html` 是读者真正打开的那一页：抬头印着「合入 / 总轮次」一对数、累计链乘及其乘了几个版、曲线上的周期数，下面每个已发布版本一张卡片。前几轮读的是这页背后的数据文件，页本身没人读：抬头可以停在上一轮之前、链乘可以少乘一个版、曲线可以少算一轮，而旁边的 JSON 全都自洽。
+
+**判一条。** 全在这一页与账集之间：`合入` 等于 decision 为 accepted 的行数、`总轮次` 等于 ledger 行数；印出来的链乘等于 accepted 行 perf_index 连乘后三位小数（1e-9 容差），其后的「N 版」等于 accepted 行数；曲线上的「N 个周期」等于行数；`class="vcard"` 的卡片数等于 `versions/` 下的包数。
+
+**不判：** B1/B8/prefill 三个 KPI 值——页上的「vs #1」是拿第一轮 accepted 的 case 去比的，而最后一轮未必在每个 case 上都最好，要判得先有「每个 KPI 取哪一轮」的规则，没量所以没写；「生成于」与 `dashboard.json` 的 `generated_at` 比——页上印 07:46:25、`dashboard.json` 是第二趟 publish 的时刻，上一轮已经量过这属于两次写盘的时钟读数，不是产物记下的关系。
+
+**反例记录。** 先想做「每个 vcard 里的版本号与 index.json 的顺序一一对应」，读了一段 HTML 后发现卡片是模板拼出来的整块，取版本号要依赖内部标签层级，属于版式规则不是数值关系，没量。另一条「页面 KPI 值等于最后一轮 accepted 的 case 值」在没写代码前就被「vs #1」的语义否掉，记进否决提案。
+
+**计数。** 11 / 1451 对账集 11 accepted / 1451 行；链乘 2.8371683 印成 2.837×「11 版」；曲线 1451 个周期；11 张卡片对 11 个包；不符 0。`check_evidence` ERRORS: 0，`check_release_state --ref HEAD` problems: []，套件 1479 passed / 0 failed（基线 1466，+13）；施工 698a5dcb 于 08:02:27（起 08:01:13，T+6 08:07:13，盒内）。
