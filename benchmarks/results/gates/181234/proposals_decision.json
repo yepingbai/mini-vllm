@@ -1,0 +1,28 @@
+{
+ "run_id": "181234",
+ "tl": "lead",
+ "approved": {
+  "id": "gate-round-design-181234",
+  "landed": {
+   "commit": "6205888cdc1079e9e31da388a5ccebf9323c6cfc",
+   "files": [
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_gate_round_design.py"
+   ]
+  }
+ },
+ "rejected": [
+  {
+   "id": "threads-within-cpu-count-181234",
+   "why": "65 of 65 record 32 cores and 8 threads; the relation holds by uniformity, not by being tested"
+  },
+  {
+   "id": "order-equals-start-order-mapping-181234",
+   "why": "all four combinations occur 74 times each, so the fields are independent"
+  },
+  {
+   "id": "round-accuracy-noise-181234",
+   "why": "round-to-round spread is the noise the median absorbs, not a defect"
+  }
+ ]
+}

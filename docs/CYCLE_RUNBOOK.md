@@ -53146,3 +53146,17 @@ runbook 是只能追加的，那些句子改不了；判它们只会永久报同
 ## 7.675 发布后实测（2026-12-20 18:12）：同一片 135 个文件，1918 passed / 0 failed
 
 发布后同一切片（`/tmp/scope175646.txt`，135 个文件）实测 **1918 passed / 0 failed**，用时 284.57 秒（日志落盘 18:12:23），与 `pytest.json` 记的 1918 一致；7.674 里那个唯一的红（无回执人口 198 对 197）在台账行落盘后自动回绿。`prerelease` 推进到 `9ede76a9`（`22a11811..9ede76a9`），`check_evidence.py` PASS，`check_release_state.py --ref HEAD` 报 `problems: []`。
+
+## 7.676 Cycle 181234 (rejected): 四轮门禁的四个格子，得各站一次
+
+四轮门禁的每条 round 记两个字段：`order`（`ABBA`/`BAAB`）与 `start_order`（`baseline-first`/`candidate-first`）。**门禁的意义就在这两个字段交叉**——先跑基线再跑候选、再反过来，顺序与起点各轮一次，门禁才是在比较同一件事；**没有一条臂看过这个设计**，于是一道四轮门禁可以四轮都从基线起跑、或四轮都用 ABBA，仍然在归档里与别的门禁没有区别，而它报出的中位数只测了一个方向。
+
+**判一条。** 对恰好四轮、且两字段都是字符串的门禁，要求 `{(order, start_order)}` 恰好是 `{ABBA, BAAB} × {baseline-first, candidate-first}` 这四个组合各一次。74 道四轮门禁全部满足，四个组合各出现在 74 条 round 上——不是靠多数蒙过去的。
+
+**跳过不判。** 不是四轮的门禁；round 缺任一字段、或字段不是字符串——沉默不是违例。
+
+**量过但没做成臂的三条。** ① 「`ABBA` 必然配 `baseline-first`」——296 对 round 里 **148 对**不成立，四个组合各 74 次，两个字段本来就是独立的，第一版就是照这个错判写的，实测后改成了 2×2 覆盖；② 线程数对着记录的 `cpu_count`——65/65 都是 32 核 8 线程，关系靠的是一致，不是被测过；③ 给四个 round 的指标加一条带——那点散布正是中位数要吸收的噪声。
+
+**这一轮跨过了一道 schema 边界。** `check_evidence.py` 的 `GEN2 = "180002"` 让 `181234` 成为第一个被 schema 时代规则覆盖的轮次，旧的 `no_gate.json`（只有 `run_id`，没有 `cycle`/`changed_files`/`test_suite`）当场被报 `A3-required`、`A5-changed_files`、`A7-pytest-json-missing`——首次预发布切片因此是 **1931 绿、2 红**（另一红还是无回执人口 198 对 197）。补成 schema 形状（加 `cycle`/`changed_files`/`test_suite`/`passed`，写 `gates/181234/pytest.json`）后，`changed_files` 里那条台账行又让 `A6-changed-file-missing` 接管；于是把台账行先落、再跑切片：A6 能解析了，无回执人口也因行里的 `created_at` 超出普查边界而自动回绿，但派生件随即变旧——切片转成 **1929 绿、4 红**（耗时 166.52 秒，日志落盘 18:26:48）：`test_check_evidence_scan_scope` 的 14 条 `A22-dashboard-drift`（面板 `summary.cycles` 报 1484，台账已是 1485）加上 `test_gate_registry` 的两条与 `test_ledger_integrity` 的一条字节一致断言。发布时 `prelease_publish` 重生成 `dashboard/` 与 `gate_registry.json`，chore 提交把它们落盘，发布后应为 1933。
+
+**计数。** 预发布切片 136 个文件（上一轮 135 + 本轮新模块）跑出上述 1929 绿、4 红；本轮新模块 15 条，套件从 1918 到 1933。起手 18:12:34，施工 `6205888c` 于 **18:13:25**（T+6 是 18:18:34，盒内）。
