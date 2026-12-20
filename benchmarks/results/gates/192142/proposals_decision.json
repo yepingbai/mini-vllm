@@ -1,0 +1,12 @@
+{
+  "cycle": "192142",
+  "run_id": "192142",
+  "approved": [
+    "P1"
+  ],
+  "rejected": [],
+  "decision": "approved",
+  "n_approved": 1,
+  "n_rejected": 0,
+  "one_variable": "pytest.json.passed vs pytest.json.baseline.passed"
+}

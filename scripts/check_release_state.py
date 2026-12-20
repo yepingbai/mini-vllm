@@ -4497,6 +4497,47 @@ def _gate_warmup_fields_unbound(root) -> list[str]:
     return bad
 
 
+def _pytest_suite_shrink_unbound(root) -> list[str]:
+    """A record whose suite shrank cannot certify the run it claims.
+
+    Every ``pytest.json`` states the suite it ran twice: ``baseline.passed`` is
+    the count the previous slice measured and ``passed`` is the count this round
+    published.  The arms that read these counts read each one against a floor or
+    a prediction, never against the other, so a round could delete test modules
+    and still report a green slice -- the record would say the suite has fewer
+    tests than the baseline it was compared to and nothing would object.
+    Measured: 38 records carry both counts, 36 grew and 2 held the same count;
+    none of them shrank.
+
+    Not judged: a count that is absent or not a number, and equality -- a slice
+    may re-measure the same suite without adding a module.
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    if not gates.is_dir():
+        return bad
+    for path in sorted(gates.glob("*/pytest.json")):
+        doc = load(path)
+        if not isinstance(doc, dict):
+            continue
+        baseline = doc.get("baseline")
+        if not isinstance(baseline, dict):
+            continue
+        was = baseline.get("passed")
+        now = doc.get("passed")
+        if isinstance(was, bool) or isinstance(now, bool):
+            continue
+        if not isinstance(was, int) or not isinstance(now, int):
+            continue
+        if now >= was:
+            continue
+        bad.append(
+            f"gates/{path.parent.name}/pytest.json reports {now} passed but its baseline was "
+            f"{was}: the suite shrank by {was - now}"
+        )
+    return bad
+
+
 def _pytest_scope_file_agreement_unbound(root) -> list[str]:
     """A pytest scope list must cover exactly the scope file the record cites.
 
@@ -6663,6 +6704,7 @@ def main() -> int:
     bad_pytest_command_scope = _pytest_command_scope_unbound(root)
     bad_gate_config_rounds = _gate_config_rounds_unbound(root)
     bad_gate_warmup_fields = _gate_warmup_fields_unbound(root)
+    bad_pytest_suite_shrink = _pytest_suite_shrink_unbound(root)
     bad_pytest_scope_file_agreement = _pytest_scope_file_agreement_unbound(root)
     bad_regenerated_artifacts = _regenerated_artifacts_unbound(root)
     bad_pytest_scope_files = _pytest_scope_files_unbound(root)
@@ -6890,6 +6932,9 @@ def main() -> int:
         (not bad_ledger_gate_model_echo,
          "a ledger row names a different model than its gate measured: "
          + "; ".join(bad_ledger_gate_model_echo)),
+        (not bad_pytest_suite_shrink,
+         "a pytest record publishes a suite smaller than its baseline: "
+         + "; ".join(bad_pytest_suite_shrink)),
         (not bad_pytest_scope_file_agreement,
          "a pytest record disagrees with the scope file it cites: "
          + "; ".join(bad_pytest_scope_file_agreement)),

@@ -1,0 +1,25 @@
+{
+  "cycle": "192142",
+  "run_id": "192142",
+  "kind": "no_gate",
+  "branch": "bench-dev-improved-192142-agent1",
+  "base_sha": "f33758b891f05739d658d9a32737e4f1284670c0",
+  "proposals": [
+    {
+      "id": "P1",
+      "lane": "readonly",
+      "title": "bind a published pytest suite count to the baseline it compared against",
+      "files": [
+        "scripts/check_release_state.py",
+        "tests/test_check_release_state_pytest_suite_shrink.py"
+      ],
+      "why": "pytest.json states baseline.passed and passed; no arm compares them, so a round could drop test modules and still publish a green slice",
+      "measured": {
+        "records_with_both": 38,
+        "grew": 36,
+        "equal": 2,
+        "shrank": 0
+      }
+    }
+  ]
+}
