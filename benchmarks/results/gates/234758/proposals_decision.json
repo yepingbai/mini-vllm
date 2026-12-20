@@ -4,7 +4,7 @@
  "approved": {
   "id": "234758-reader-version-cumulative-product",
   "landed": {
-   "commit": "PLACEHOLDER",
+   "commit": "01e69b32de2544c7d7609a8693e7ac699be8ddfc",
    "files": [
     "scripts/check_release_state.py",
     "tests/test_check_release_state_version_index_cumulative_is_the_product.py"
