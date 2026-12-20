@@ -4497,6 +4497,65 @@ def _gate_warmup_fields_unbound(root) -> list[str]:
     return bad
 
 
+def _version_index_echoes_manifest_run_unbound(root) -> list[str]:
+    """The version index must name the same round its bundle's manifest names.
+
+    ``index.json`` states each ``vNNN``'s ``run_id``; the bundle's own
+    ``manifest.json`` states it again.  The index is what the trend page and the
+    dashboard read to place a release on the timeline, and the manifest is what a
+    reader who opens the snapshot reads -- nothing compared the two, so an entry
+    could credit a version to one cycle while the bundle beside it describes
+    another, and the timeline would place the release on the wrong round while
+    both files read as well formed.  Measured: 11 versions are indexed, and in all
+    11 the run id the index states is the run id the bundle's manifest states.
+
+    Not judged: the numbers each side states about the measurement -- the version
+    row arms read the perf index and the cumulative factor against the ledger --
+    and an entry or manifest without a ``run_id``.
+    """
+    bad: list[str] = []
+    versions = Path(root) / "benchmarks" / "results" / "versions"
+    index = versions / "index.json"
+    if not index.is_file():
+        return bad
+    try:
+        doc = load(index)
+    except (OSError, ValueError):
+        return bad
+    if not isinstance(doc, dict):
+        return bad
+    entries = doc.get("versions")
+    if not isinstance(entries, list):
+        return bad
+    for entry in entries:
+        if not isinstance(entry, dict):
+            continue
+        version = entry.get("version")
+        if not isinstance(version, str) or not version.strip():
+            continue
+        manifest = versions / version.strip() / "manifest.json"
+        if not manifest.is_file():
+            continue
+        try:
+            bundle = load(manifest)
+        except (OSError, ValueError):
+            continue
+        if not isinstance(bundle, dict):
+            continue
+        indexed = entry.get("run_id")
+        stated = bundle.get("run_id")
+        if not isinstance(indexed, str) or not isinstance(stated, str):
+            continue
+        if not indexed.strip() or not stated.strip():
+            continue
+        if indexed.strip() != stated.strip():
+            bad.append(
+                f"versions/index.json credits {version.strip()} to run "
+                f"{indexed.strip()!r}, but its manifest states run {stated.strip()!r}"
+            )
+    return bad
+
+
 def _version_index_names_live_bundles_unbound(root) -> list[str]:
     """Every version the index lists must name a bundle that is there.
 
@@ -7165,6 +7224,7 @@ def main() -> int:
     bad_version_bundle_names_itself = _version_bundle_names_itself_unbound(root)
     bad_no_empty_round_directory = _no_empty_round_directory_unbound(root)
     bad_version_index_names_live_bundles = _version_index_names_live_bundles_unbound(root)
+    bad_version_index_echoes_manifest_run = _version_index_echoes_manifest_run_unbound(root)
     bad_published_stamp_ids_full = _published_stamp_ids_full_unbound(root)
     bad_proposals_ids_unique = _proposals_ids_unique_unbound(root)
     bad_gate_cycle_field_identity = _gate_cycle_field_identity_unbound(root)
@@ -7416,6 +7476,9 @@ def main() -> int:
         (not bad_version_index_names_live_bundles,
          "the version index names a bundle the archive does not have: "
          + "; ".join(bad_version_index_names_live_bundles)),
+        (not bad_version_index_echoes_manifest_run,
+         "a version is credited to a different round than its bundle names: "
+         + "; ".join(bad_version_index_echoes_manifest_run)),
         (not bad_published_stamp_ids_full,
          "a publish stamp names an id that is not a full object name: "
          + "; ".join(bad_published_stamp_ids_full)),
