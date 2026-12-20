@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-20T07:46:25+0800",
+ "generated_at": "2026-12-20T08:05:52+0800",
  "git": {
-  "branch": "bench-dev-improved-073234-agent1",
-  "head_sha": "442e50b3",
-  "head_subject": "bench(073234): record the version-snapshot reader round"
+  "branch": "bench-dev-improved-080113-agent1",
+  "head_sha": "c6c5faad",
+  "head_subject": "bench(080113): record the dashboard-page census reader round"
  },
  "summary": {
-  "cycles": 1451,
+  "cycles": 1452,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 1.0995477010754384,
@@ -17423,6 +17423,18 @@
    "n": 1451,
    "run_id": "073234",
    "created_at": "2026-12-20T07:40:29+0800",
+   "decision": "rejected",
+   "perf_index": null,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 1452,
+   "run_id": "080113",
+   "created_at": "2026-12-20T08:02:37+0800",
    "decision": "rejected",
    "perf_index": null,
    "cumulative": 2.8371683108159402,
