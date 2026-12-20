@@ -4497,6 +4497,61 @@ def _gate_warmup_fields_unbound(root) -> list[str]:
     return bad
 
 
+def _dashboard_cumulative_is_the_product_of_its_chain_unbound(root) -> list[str]:
+    """The trend board's running product must be the product of its own points.
+
+    ``dashboard.json`` prints ``cumulative`` beside every one of its points: the
+    multiplier the trend page plots and the headline the summary repeats.  Each point
+    also carries its own ``perf_index`` and ``decision``, so the chain is checkable
+    from the board alone -- nothing compared the printed product against the accepted
+    ratios that precede it, so a board could plot a curve whose last point claims a
+    multiplier its own points do not multiply to, and the summary would repeat it.
+    Measured: 1513 points, every point's ``cumulative`` is the running product of the
+    accepted ``perf_index`` values up to it, and the summary's figure is the last one.
+    """
+    bad: list[str] = []
+    path = Path(root) / "benchmarks" / "results" / "dashboard" / "dashboard.json"
+    if not path.is_file():
+        return bad
+    try:
+        doc = load(path)
+    except (OSError, ValueError):
+        return bad
+    if not isinstance(doc, dict):
+        return bad
+    points = doc.get("cycles")
+    if not isinstance(points, list):
+        return bad
+    running = 1.0
+    for point in points:
+        if not isinstance(point, dict):
+            continue
+        if point.get("decision") == "accepted":
+            ratio = point.get("perf_index")
+            if isinstance(ratio, (int, float)):
+                running *= float(ratio)
+        stated = point.get("cumulative")
+        if not isinstance(stated, (int, float)):
+            bad.append(
+                f"dashboard.json point {point.get('run_id')!r} carries no numeric cumulative"
+            )
+            continue
+        if abs(float(stated) - running) > 1e-9:
+            bad.append(
+                f"dashboard.json point {point.get('run_id')!r} plots cumulative "
+                f"{float(stated)!r}, but the accepted ratios up to it multiply to {running!r}"
+            )
+    summary = doc.get("summary")
+    if isinstance(summary, dict):
+        stated = summary.get("cumulative")
+        if isinstance(stated, (int, float)) and abs(float(stated) - running) > 1e-9:
+            bad.append(
+                f"dashboard.json summary states cumulative {float(stated)!r}, but the "
+                f"board's own points multiply to {running!r}"
+            )
+    return bad
+
+
 def _version_candidate_sha_is_the_measured_commit_unbound(root) -> list[str]:
     """A version's published commit must be the commit its round actually measured.
 
@@ -7900,6 +7955,7 @@ def main() -> int:
     bad_gate_registry_summary_matches_its_status_table = _gate_registry_summary_matches_its_status_table_unbound(root)
     bad_version_index_echoes_the_row_timestamp = _version_index_echoes_the_row_timestamp_unbound(root)
     bad_version_candidate_sha_is_the_measured_commit = _version_candidate_sha_is_the_measured_commit_unbound(root)
+    bad_dashboard_cumulative_is_the_product_of_its_chain = _dashboard_cumulative_is_the_product_of_its_chain_unbound(root)
     bad_published_stamp_ids_full = _published_stamp_ids_full_unbound(root)
     bad_proposals_ids_unique = _proposals_ids_unique_unbound(root)
     bad_gate_cycle_field_identity = _gate_cycle_field_identity_unbound(root)
@@ -8190,6 +8246,9 @@ def main() -> int:
         (not bad_version_candidate_sha_is_the_measured_commit,
          "a version's published commit is not the commit its round measured: "
          + "; ".join(bad_version_candidate_sha_is_the_measured_commit)),
+        (not bad_dashboard_cumulative_is_the_product_of_its_chain,
+         "the trend board's running product is not the product of its own points: "
+         + "; ".join(bad_dashboard_cumulative_is_the_product_of_its_chain)),
         (not bad_published_stamp_ids_full,
          "a publish stamp names an id that is not a full object name: "
          + "; ".join(bad_published_stamp_ids_full)),

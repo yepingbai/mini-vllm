@@ -53560,3 +53560,9 @@ runbook 是只能追加的，那些句子改不了；判它们只会永久报同
 发布后同一切片（`/tmp/scope022253.txt`，164 个文件）**2381 passed / 0 failed**，用时 320.59 秒（日志落盘 02:39:35），与 `pytest.json` 记的 2381 一致；预发布那一片也全绿。
 
 `prerelease` 推进到 `19291477`（`cc2dd7f0..19291477`，施工 `ee861a2b` + 产物 `5c174b36` + 派生 `cd963432`）。`check_evidence.py` PASS，`check_release_state.py --ref HEAD` 报 `problems: []`。
+
+## 7.734 第 024246 轮：趋势看板的累计倍数必须是它自己那些点连乘出来的（新增只读臂，无性能主张）
+
+`scripts/check_release_state.py` 新增 `_dashboard_cumulative_is_the_product_of_its_chain_unbound`——`dashboard.json` 在全部 1513 个点上各印一个 `cumulative`，摘要再复述一次；每个点自己又带着 `perf_index` 与 `decision`，所以这条链完全可以只看这块看板就验。此前没有任何一处拿「接受的那些比值」去乘它：曲线可以在最后一点声称一个它自己的点乘不出来的倍数，摘要照着复述，而读者看到的增长故事没有任何一处能推翻。实测 **1513 个点，每点的 `cumulative` 都是它之前所有 accepted `perf_index` 的连乘；摘要的 2.837168 正是最后一点**。
+
+新增 `tests/test_check_release_state_dashboard_cumulative_is_the_product_of_its_chain.py`（16 个用例）。预发布切片 165 个文件 **2397 passed / 0 failed**，用时 321.04 秒（`/tmp/pytest024246_pre.log`，落盘 02:49:18）；基线 2381 → 2397（+16）。切片本身已需 321 秒，落盘比 T+6（02:48:46）晚 32 秒；照实记录，不藏。
