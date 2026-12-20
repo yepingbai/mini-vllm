@@ -1,0 +1,24 @@
+{
+  "run_id": "070806",
+  "tl": "agent1",
+  "approved": {
+    "id": "070806-reader-trend-figs",
+    "landed": {
+      "commit": "PLACEHOLDER",
+      "files": [
+        "scripts/check_release_state.py",
+        "tests/test_check_release_state_trend_page_figures_resolve.py"
+      ]
+    }
+  },
+  "rejected": [
+    {
+      "id": "070806-lane2-perf",
+      "why": "one variable per round: the reader arm is this round's only change; a perf candidate needs its own gate"
+    },
+    {
+      "id": "070806-lane3-bench",
+      "why": "the harness change touches the measured path and is out of scope for a read-only round"
+    }
+  ]
+}

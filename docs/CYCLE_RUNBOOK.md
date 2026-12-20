@@ -53704,3 +53704,9 @@ runbook 是只能追加的，那些句子改不了；判它们只会永久报同
 发布后同一切片（`/tmp/scope064755.txt`，176 个文件）**2582 passed / 0 failed**，用时 332.28 秒（日志落盘 07:05:22），与 `pytest.json` 记的 2582 一致；预发布那一片也全绿，且与预测完全吻合。
 
 `prerelease` 推进到 `0ec2ea18`（`f0dc9500..0ec2ea18`，施工 `04d1e1a1` + 决议补记 `be1b1027` + 产物 `41f88831`）。切片落盘比 T+6（06:54:11）早 10 秒。`check_evidence.py` PASS，`check_release_state.py --ref HEAD` 报 `problems: []`。
+
+## 7.758 第 070806 轮：趋势页画的每一张图都必须真的在盘上（新增只读臂，无性能主张）
+
+`scripts/check_release_state.py` 新增 `_trend_page_figures_resolve_unbound`——`benchmarks/results/PERF_TREND.md` 用相对路径把图表嵌进页面（`figs/perf_trend.svg`）。读这一页的臂读了表格、行与版本号，**没有一条去解析这些链接**，于是一份重新生成的页面可以指向一张从未写出的图——读者滚动到本该是趋势图的位置，只会看到坏图。实测 **2 条不同链接，都就在页面旁边**。
+
+新增 `tests/test_check_release_state_trend_page_figures_resolve.py`（13 个用例）。切片 177 个文件，基线 2582 → 2595（+13）。

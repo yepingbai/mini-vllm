@@ -4497,6 +4497,48 @@ def _gate_warmup_fields_unbound(root) -> list[str]:
     return bad
 
 
+def _trend_page_figures_resolve_unbound(root) -> list[str]:
+    """Every figure the trend page draws must exist beside it.
+
+    ``benchmarks/results/PERF_TREND.md`` embeds its charts as relative image links
+    (``figs/perf_trend.svg``).  The arms that read this page read the table, the
+    rows and the version numbers; none resolves the links, so a regenerated page
+    could point at a figure that was never written -- and a reader scrolling the
+    page gets a broken image where the trend should be.  Measured: 2 distinct
+    links, both present beside the page.
+    """
+    bad: list[str] = []
+    page = Path(root) / "benchmarks" / "results" / "PERF_TREND.md"
+    if not page.is_file():
+        return bad
+    try:
+        text = page.read_text(encoding="utf-8", errors="replace")
+    except OSError:
+        return bad
+    seen: list[str] = []
+    for match in re.finditer(r"!?\[[^\]]*\]\(([^)\s]+)\)", text):
+        target = match.group(1).strip()
+        if not target or target in seen:
+            continue
+        seen.append(target)
+        if "://" in target or target.startswith("#"):
+            continue
+        resolved = (page.parent / target).resolve()
+        try:
+            resolved.relative_to(page.parent.resolve())
+        except ValueError:
+            bad.append(
+                f"benchmarks/results/PERF_TREND.md links {target!r}, which is outside "
+                f"the results directory"
+            )
+            continue
+        if not resolved.exists():
+            bad.append(
+                f"benchmarks/results/PERF_TREND.md links {target!r}, which is not on disk"
+            )
+    return bad
+
+
 def _version_bundle_lists_only_files_it_holds_unbound(root) -> list[str]:
     """A bundle's manifest must list files the bundle actually holds.
 
@@ -8540,6 +8582,7 @@ def main() -> int:
     bad_regenerated_boards_are_stamped_after_the_rows_they_summarize = _regenerated_boards_are_stamped_after_the_rows_they_summarize_unbound(root)
     bad_publish_stamps_declare_their_contract_and_refs = _publish_stamps_declare_their_contract_and_refs_unbound(root)
     bad_runbook_headings_are_distinct_and_in_order = _runbook_headings_are_distinct_and_in_order_unbound(root)
+    bad_trend_page_figures_resolve = _trend_page_figures_resolve_unbound(root)
     bad_version_bundle_lists_only_files_it_holds = _version_bundle_lists_only_files_it_holds_unbound(root)
     bad_version_baseline_ref_is_the_prerelease = _version_baseline_ref_is_the_prerelease_unbound(root)
     bad_version_snapshot_follows_the_release_it_records = _version_snapshot_follows_the_release_it_records_unbound(root)
@@ -8852,6 +8895,9 @@ def main() -> int:
         (not bad_runbook_headings_are_distinct_and_in_order,
          "the runbook numbers a section twice or out of order: "
          + "; ".join(bad_runbook_headings_are_distinct_and_in_order)),
+        (not bad_trend_page_figures_resolve,
+         "the trend page links a figure that is not on disk: "
+         + "; ".join(bad_trend_page_figures_resolve)),
         (not bad_version_bundle_lists_only_files_it_holds,
          "a version bundle lists a file it does not hold: "
          + "; ".join(bad_version_bundle_lists_only_files_it_holds)),
