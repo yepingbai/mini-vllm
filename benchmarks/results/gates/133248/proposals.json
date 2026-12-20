@@ -1,0 +1,61 @@
+{
+ "run_id": "133248",
+ "agent": "agent1",
+ "base_sha": "270ac59453c04d4a01ea7783097db10979100583",
+ "proposals": [
+  {
+   "id": "gate-round-records-133248",
+   "lane": "read-only-checker",
+   "claim": "a gate's recorded rounds are the rounds it configured, numbered in order and each naming the three cases the verdict is taken over",
+   "measured": {
+    "archived_comparison_files": 74,
+    "round_records": 296,
+    "files_whose_count_differs_from_config_rounds": 0,
+    "files_with_misnumbered_rounds": 0,
+    "rounds_missing_a_case": 0
+   },
+   "outcome": "approved",
+   "files": [
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_gate_round_records.py"
+   ],
+   "note": "no timed file is read or written; the arm reads benchmarks/results/gates/*/comparison.json"
+  },
+  {
+   "id": "collected-total-matches-predicted",
+   "lane": "read-only-checker",
+   "claim": "a gate's post-publish collected total equals the total its predicted block names",
+   "measured": {
+    "pytest_json_dirs": 1387,
+    "dirs_with_a_predicted_block": 21,
+    "mismatches": 15
+   },
+   "outcome": "rejected",
+   "note": "15 consecutive dirs (073234..101637) collect four fewer tests than predicted, so the relation is red on the archive and cannot become an arm"
+  },
+  {
+   "id": "proposals-base-sha-matches-row",
+   "lane": "read-only-checker",
+   "claim": "a proposals file states the sha the ledger row says the round started from",
+   "measured": {
+    "pairs": 53,
+    "mismatches": 0,
+    "rounds_without_either": 266
+   },
+   "outcome": "rejected",
+   "note": "clean but circular: both values are copied from the same cycle_guard payload, so the arm would compare one input with itself on 53 of 319 rounds"
+  },
+  {
+   "id": "gate-scope-has-no-duplicates",
+   "lane": "read-only-checker",
+   "claim": "a gate's scope file list names no file twice",
+   "measured": {
+    "pytest_json_dirs": 1387,
+    "dirs_carrying_a_files_list": 5,
+    "duplicates": 0
+   },
+   "outcome": "rejected",
+   "note": "clean on 5 dirs only, and a repeated entry would not move any count the file records"
+  }
+ ]
+}
