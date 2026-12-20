@@ -53626,3 +53626,9 @@ runbook 是只能追加的，那些句子改不了；判它们只会永久报同
 `scripts/check_release_state.py` 新增 `_version_index_label_is_its_rank_unbound`——`benchmarks/results/versions/index.json` 会以两种方式被读：按标签（`versions/v011`）与按位置（第 11 个发布）。发布链的摘要就是按顺序排好的已接受轮次，所以当某一项的标签和它所在的位置不一致时，这两种读法指的就成了不同的发布——一份手改过或补录时插错的索引能让其余所有臂保持绿色，而 `v010` 同时指向第十个目录标签和第十一次发布。实测 **11 个条目，每个 `vNNN` 都等于它的 1 起始名次，`latest` 为末项**。
 
 新增 `tests/test_check_release_state_version_index_label_is_its_rank.py`（18 个用例）。预发布切片 170 个文件 **2479 passed / 0 failed**，用时 324.95 秒（`/tmp/pytest042408_pre.log`，落盘 04:31:00）；基线 2461 → 2479（+18）。切片落盘比 T+6（04:30:08）晚 52 秒；照实记录，不藏。
+
+## 7.745 发布后实测（2026-12-21 04:42）：同一片 170 个文件，2479 passed / 0 failed
+
+发布后同一切片（`/tmp/scope042408.txt`，170 个文件）**2479 passed / 0 failed**，用时 324.73 秒（日志落盘 04:42:02），与 `pytest.json` 记的 2479 一致；预发布那一片也全绿。
+
+`prerelease` 推进到 `2c1d6fd5`（`a37498ae..2c1d6fd5`，施工 `cacd6c2c` + 决议补记 `e96c4845` + 产物 `6453ea7c` + 派生 `087c0627`）。`check_evidence.py` PASS，`check_release_state.py --ref HEAD` 报 `problems: []`。
