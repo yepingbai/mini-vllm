@@ -53224,3 +53224,11 @@ runbook 是只能追加的，那些句子改不了；判它们只会永久报同
 **量过但没做成臂的两条。** ① 要求 `baseline.failed == 0`——41 份里 41 份都这么写，可这是个恒定零字段、且只有 41 份带它，钉住等于只给这 41 份发证书；② 把 `no_gate` 记录里的数字 `perf_index` 当作性能声明——**1256 份**早已带数字，这条臂会把历史整片染红。
 
 **计数。** 预发布切片 140 个文件（上一轮 139 + 本轮新模块）跑出 **1995 绿、1 红**（耗时 170.38 秒，日志落盘 19:25:23）：产物人口（本轮 `gates/192142/` 目录已存在，人口数对不上测试写死的 198）。落行并发布后应回绿为 1996。起手 19:21:42，施工于 **T+6（19:27:42）前**（见 7.685）。
+
+## 7.685 发布后实测（2026-12-20 19:46）：同一片 140 个文件，1996 passed / 0 failed
+
+发布后同一切片（`/tmp/scope192142.txt`，140 个文件）实测 **1996 passed / 0 failed**，用时 293.31 秒（日志落盘 19:46:35），与 `pytest.json` 记的 1996 一致。7.684 里预发布那 1 红（产物人口 199 对 198）在落行后回绿。
+
+**本轮有两处施工顺序的钉子要记下来。** ① `proposals.json` 必须是 `run_id/agent/base_sha/proposals[]` 的形状、`proposals_decision.json` 必须带 `approved.landed{commit,files}`，第一版写成简表被 `prelease_publish.py` 直接拒收（"is not a decision record"），补齐后放行——这是发布脚本的契约，不是本轮新发现，但第一次踩。② 台账行的 `test_suite.artifact` 必须写**完整路径** `benchmarks/results/gates/<run>/pytest.json`，写成裸 `pytest.json` 会让 `check_release_state.py` 报 "which is not in the archive"；改完台账行后 `gate_registry.json` 落后一行，`check_evidence.py` 立刻报 `A44-registry-digest-drift`，只能再跑一次 `prelease_publish.py` 让注册表追上（这次是发布态重跑，不违反"发布后不改写"——改的是我自己的行，重生成的是派生件）。
+
+`prerelease` 推进到 `6694d6ca`（`f33758b8..6694d6ca`，三颗 pick：施工 `d401c9dd`、产物 `6297ab6b`、路径修正 `833b9c50`，加派生件 chore；确认 `d401c9dd` 于 **19:25:43** 落地，T+6 是 19:27:42，盒内）。`check_evidence.py` PASS，`check_release_state.py --ref HEAD` 报 `problems: []`（台账 1489 轮、11 接受、累计 2.837×、套件 1996）。
