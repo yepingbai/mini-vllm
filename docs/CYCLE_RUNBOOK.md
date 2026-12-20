@@ -53350,3 +53350,9 @@ runbook 是只能追加的，那些句子改不了；判它们只会永久报同
 新增 `tests/test_check_release_state_no_gate_verdict_excludes_acceptance.py`（16 个用例）。预发布切片 147 个文件 **2109 passed / 0 failed**，用时 298.99 秒（`/tmp/pytest211907_pre.log`，落盘 21:25:34）；基线 2093 → 2109（+16）。本轮预发布没有红——`test_check_evidence_scan_scope.py` 的人口普查用例保持绿。
 
 时间盒备注：施工提交在 T+6（21:25:07）之后约一分半落地，原因是本切片从 173 秒量级涨到 299 秒；照实记录，不修改盒内结论。
+
+## 7.699 发布后实测（2026-12-21 21:35）：同一片 147 个文件，2109 passed / 0 failed
+
+发布后同一切片（`/tmp/scope211907.txt`，147 个文件）**2109 passed / 0 failed**，用时 300.04 秒（日志落盘 21:35:55），与 `pytest.json` 记的 2109 一致；预发布那一片 2109 也全绿，本轮两侧都没有红。
+
+`prerelease` 推进到 `68943e96`（`433be763..68943e96`，施工 `1f8a1442` + 产物 `619f6c59` + 派生 `68943e96`）。`check_evidence.py` PASS（`versions WARN A321` 是 v011 快照 README 的既有 advisory，非本轮）。`check_release_state.py --ref HEAD` 报 `problems: []`。
