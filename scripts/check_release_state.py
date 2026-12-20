@@ -3967,6 +3967,62 @@ def _proposal_outcome_word_unbound(root) -> list[str]:
     return list(dict.fromkeys(bad))
 
 
+def _runbook_start_clock_unbound(root) -> list[str]:
+    """A runbook section's stated 起 must be the clock its run id names.
+
+    A closing section opens its timing sentence with the minute the cycle was
+    taken -- "起 HH:MM:SS" -- and that reading is not free prose: the guard names
+    the round ``HHMMSS`` from the same clock, so the two are the same instant
+    written twice.  ``_runbook_clock_claim_unbound`` reads the sentence's three
+    readings against each other (T+6 is start + 6 min, the commit is inside the
+    box) but takes 起 as given, so a section can carry a start copied from the
+    previous round -- the shape that appears when a closing sentence is written
+    from memory instead of from ``date`` -- and the deadline, the verdict and the
+    commit time all stay consistent with the wrong minute.
+
+    The tolerance is two seconds: the run id is cut to the second by the guard,
+    and the prose reading is taken a moment later by hand, so four published
+    sections differ by exactly one second (7.567, 7.588, 7.605, 7.622 -- three
+    trail, one leads).  Anything past that is a different instant, not a rounding.
+
+    Measured: 85 sections state a start beside a run id, all 85 land within the
+    two-second tolerance, and none is off by more.
+
+    Not judged: a section that states no 起, one whose heading names no run, and
+    a start written without seconds.
+    """
+    bad: list[str] = []
+    runbook = Path(root) / "docs" / "CYCLE_RUNBOOK.md"
+    if not runbook.is_file():
+        return bad
+    try:
+        text = runbook.read_text(encoding="utf-8")
+    except (OSError, UnicodeDecodeError):
+        return bad
+    sections = re.findall(r"^##\s+(\d+\.\d+)(.*?)$([\s\S]*?)(?=^##\s+\d+\.\d+|\Z)",
+                          text, re.M)
+    start = re.compile(r"起\s*(\d{1,2}):(\d{2}):(\d{2})")
+    for number, heading, body in sections:
+        run = re.search(r"Cycle\s+(\d{6})", heading)
+        if not run:
+            continue
+        stated = start.search(body)
+        if not stated:
+            continue
+        clock = int(stated.group(1)) * 3600 + int(stated.group(2)) * 60 + int(stated.group(3))
+        named = run.group(1)
+        guard = int(named[:2]) * 3600 + int(named[2:4]) * 60 + int(named[4:])
+        delta = (clock - guard) % 86400
+        if delta > 43200:
+            delta -= 86400
+        if abs(delta) > 2:
+            bad.append(
+                f"§{number} ({named}): states 起 {stated.group(1).zfill(2)}:{stated.group(2)}:"
+                f"{stated.group(3)}, which is {abs(delta)}s from the clock the run id names"
+            )
+    return bad
+
+
 def _accuracy_gate_claim_unbound(root) -> list[str]:
     """A row that ticks the accuracy gate must carry a full accuracy block.
 
@@ -5390,6 +5446,7 @@ def main() -> int:
     bad_registry_table = _gate_registry_md_table_unbound(root)
     bad_runbook_sequence = _runbook_heading_sequence_unbound(root)
     bad_scripts_define_once = _scripts_define_once_unbound(root)
+    bad_runbook_start_clock = _runbook_start_clock_unbound(root)
     bad_proposal_outcome = _proposal_outcome_word_unbound(root)
 
     summary = (load(root / "benchmarks/results/dashboard/dashboard.json").get("summary") or {})
@@ -5555,6 +5612,9 @@ def main() -> int:
         (not bad_runbook_sequence, "the runbook numbers its sections in a different order than it lists them: " + "; ".join(bad_runbook_sequence)),
         (not bad_scripts_define_once, "a script defines the same function more than once, so the earlier definition never runs: " + "; ".join(bad_scripts_define_once)),
         (not bad_proposal_outcome, "a proposal states an outcome the decision file does not record: " + "; ".join(bad_proposal_outcome)),
+        (not bad_runbook_start_clock,
+         "a runbook section's stated start is not the clock its run id names: "
+         + "; ".join(bad_runbook_start_clock)),
         (not bad_proposal_ids, "a proposal file repeats an id: "
                                + "; ".join(bad_proposal_ids)),
         (not bad_scope, "a round changed less than the scope it was approved for: "
