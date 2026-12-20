@@ -13,5 +13,13 @@
   "failed": 0,
   "errors": 0,
   "skipped": 0,
-  "note": "pre-publish: 2413 passed / 0 failed in 322.76s; previous slice (165 files, 2397) plus the new module (+16). No red pre-publish. Slice landed 03:09:20, 12s past T+6 03:09:08; the 166-file slice alone needs ~323s, so the box cannot be met by construction and the overrun is recorded here and in the runbook."
+  "note": "pre-publish: 2413 passed / 0 failed in 322.76s; previous slice (165 files, 2397) plus the new module (+16). No red pre-publish. Slice landed 03:09:20, 12s past T+6 03:09:08; the 166-file slice alone needs ~323s, so the box cannot be met by construction and the overrun is recorded here and in the runbook.",
+  "published": {
+    "final_head": "84f2b20bd172eee8b3ecfad70e4330dd0beee17b",
+    "final_tree": "2fd7bd60b6afbb16ddf26133e08b3a8cb47e7c85",
+    "refs_containing": [
+      "refs/heads/bench-dev-improved-030308-agent1"
+    ],
+    "contract": "run-tree-sha/1"
+  }
 }
