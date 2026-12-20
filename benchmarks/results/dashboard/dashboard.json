@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-20T14:20:03+0800",
+ "generated_at": "2026-12-20T14:35:13+0800",
  "git": {
-  "branch": "bench-dev-improved-141346-agent1",
-  "head_sha": "139a8508",
-  "head_subject": "bench(141346): tooling round - a gate verdict must match its own failure reasons"
+  "branch": "bench-dev-improved-142922-agent1",
+  "head_sha": "52b98a1d",
+  "head_subject": "bench(142922): tooling round - a pytest command must read the scope it names"
  },
  "summary": {
-  "cycles": 1471,
+  "cycles": 1472,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 1.0995477010754384,
@@ -17663,6 +17663,18 @@
    "n": 1471,
    "run_id": "141346",
    "created_at": "2026-12-20T14:19:48+0800",
+   "decision": "rejected",
+   "perf_index": null,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 1472,
+   "run_id": "142922",
+   "created_at": "2026-12-20T14:35:02+0800",
    "decision": "rejected",
    "perf_index": null,
    "cumulative": 2.8371683108159402,

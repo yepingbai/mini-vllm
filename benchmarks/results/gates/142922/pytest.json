@@ -139,5 +139,13 @@
   "failed": 0,
   "errors": 0,
   "skipped": 0,
-  "note": "pre-publish the receiptless-census case reds because this run has no ledger row yet, so its own no_gate.json is counted (198 against 197); record_ledger writes the row and the post-publish run is expected green at 1739"
+  "note": "pre-publish the receiptless-census case reds because this run has no ledger row yet, so its own no_gate.json is counted (198 against 197); record_ledger writes the row and the post-publish run is expected green at 1739",
+  "published": {
+    "final_head": "52b98a1dd1c8ae59e500e6c1009470e98c029ff5",
+    "final_tree": "ed5399ed6d7acfaaa12e2eb32fbfe019c675f115",
+    "refs_containing": [
+      "refs/heads/bench-dev-improved-142922-agent1"
+    ],
+    "contract": "run-tree-sha/1"
+  }
 }
