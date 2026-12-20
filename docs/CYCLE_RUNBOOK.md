@@ -52734,3 +52734,15 @@ runbook 是只能追加的，那些句子改不了；判它们只会永久报同
 **反例记录。** 第一版把刻度文字直接当刻度线用，量出 `accepted point 0 plots -1.1164`：刻度文字比网格线低 4 px（文字基线），比例尺虽然不变、截距差了 2.3%。改成从网格线取截距、从刻度文字取比例尺后归零；测试里自造的图也按同样的 4 px 偏移写。
 
 **计数。** accepted 点 11 对 11 行、其余点 1317 对 1317 行，画错值的点 0；`check_evidence` ERRORS: 0，`check_release_state --ref HEAD` problems: []，套件 1549 passed / 0 failed（基线 1535，+14）；施工 81b8f679 于 09:24:58（起 09:23:26，T+6 09:29:26，盒内）。
+
+## 7.627 Cycle 094114 (tooling): 注册表条目自己的读数要是那一行的读数
+
+`gate_registry.json` 每条条目除了 decision/created_at（tally 那支臂已读）之外，还自己记着两件事：这轮到底量没量到东西（`metrics` 写成 `measured`/`empty`/`null`），以及复现门有没有被记下（`recorded_g4`）。这两件事账集里只有 ledger 行有另一边，而没人对过：条目可以把一个没有 metrics 的轮次叫成 measured，也可以记下一个它那一行从没打勾的复现门，而同一份文件里的 by_decision/by_status 与 summary 仍然全部加得起来。
+
+**判一条。** 全在条目与它自己那一行之间：`metrics` 的三种写法必须等于行里 metrics 块的形状（无 = `null`、空映射 = `empty`、非空 = `measured`）；行的 `gates.G4_reproducibility` 是布尔时，`recorded_g4` 必须等于它。
+
+**不判：** `status` 词——那是构建器自己那一趟分类出来的名字，重新推导谁「该」叫什么等于在第一条规则上再造一条，而 by_status 交叉已经在数文件自己用的词；`evidence` 单元格——那是渲染给人看的字符串（多数是破折号、少数是相对链接），形状是排版选择；`structural_g4`——那是构建器对门条款做的结构探针，账集行里不存这个字段，它的结论已由 invariant 那一支臂绑住；行里没有布尔 tick 的轮次——缺席不算数。
+
+**反例记录。** 一开始想把「条目记了 G4 而那一行没有 tick」也判成矛盾，量到 0 例的同时发现合成夹具里注册表条目常常有 `recorded_g4: true` 而行里没有 `gates` 块，这条会把 `tests/test_release_state.py` 里的既有用例红掉——按「一侧没写就不判」收窄，只判两边都是布尔的情形。
+
+**计数。** 1457 条条目对 1457 行：`measured` 93、`empty` 11、`null` 1353，形状不符 0；`recorded_g4` 不符 0；`check_evidence` ERRORS: 0，`check_release_state --ref HEAD` problems: []，套件 1563 passed / 0 failed（基线 1549，+14）；施工 1e144bec 于 09:42:23（起 09:41:14，T+6 09:47:14，盒内）。
