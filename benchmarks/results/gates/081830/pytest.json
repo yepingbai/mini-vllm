@@ -15,5 +15,13 @@
  "failed": 0,
  "errors": 0,
  "skipped": 0,
- "note": "pre-publish the four known registry tests red because the artifacts are stale until prelease_publish rewrites them; post-publish the same scope is fully green at 1493"
+ "note": "pre-publish the four known registry tests red because the artifacts are stale until prelease_publish rewrites them; post-publish the same scope is fully green at 1493",
+ "published": {
+  "final_head": "d0cf2913c52e4b011e444ca5bbffc595478a73e6",
+  "final_tree": "b1aa87c91fd6c9091ba261d40f9a14af267033e6",
+  "refs_containing": [
+   "refs/heads/bench-dev-improved-081830-agent1"
+  ],
+  "contract": "run-tree-sha/1"
+ }
 }
