@@ -4497,6 +4497,60 @@ def _gate_warmup_fields_unbound(root) -> list[str]:
     return bad
 
 
+def _version_snapshot_follows_the_release_it_records_unbound(root) -> list[str]:
+    """A bundle's snapshot stamp must not precede the release it records.
+
+    Each ``versions/vNNN/manifest.json`` carries two stamps: ``created_at``, the
+    release's own time, and ``snapshot_at``, the moment the bundle was written.
+    The arms that read a bundle read its name, its numbers and its ledger echo;
+    nothing read ``snapshot_at`` at all, so a bundle whose snapshot stamp is older
+    than the release it records claims it was cut before that release existed --
+    which is what a snapshot assembled from a restored or hand-written directory
+    looks like.  Measured: 11 bundles, every ``snapshot_at`` at or after its
+    ``created_at``.
+    """
+    bad: list[str] = []
+    versions = Path(root) / "benchmarks" / "results" / "versions"
+    if not versions.is_dir():
+        return bad
+    for path in sorted(versions.glob("v*/manifest.json")):
+        try:
+            manifest = load(path)
+        except (OSError, ValueError):
+            continue
+        if not isinstance(manifest, dict):
+            continue
+
+        def instant(value):
+            if not isinstance(value, str):
+                return None
+            text = value.strip()
+            if not text:
+                return None
+            try:
+                stamp = datetime.fromisoformat(text.replace("Z", "+00:00"))
+            except ValueError:
+                return None
+            if stamp.tzinfo is None:
+                return None
+            return stamp
+
+        created = instant(manifest.get("created_at"))
+        snapshot = instant(manifest.get("snapshot_at"))
+        if created is None or snapshot is None:
+            continue
+        if snapshot < created:
+            name = manifest.get("version")
+            if not isinstance(name, str) or not name:
+                name = path.parent.name
+            bad.append(
+                f"versions/{name}/manifest.json is snapshotted at "
+                f"{manifest.get('snapshot_at')}, before the release it records "
+                f"({manifest.get('created_at')})"
+            )
+    return bad
+
+
 def _landed_files_are_declared_by_the_round_unbound(root) -> list[str]:
     """A decision's landed files must be the ones the round declares it shipped.
 
@@ -8411,6 +8465,7 @@ def main() -> int:
     bad_regenerated_boards_are_stamped_after_the_rows_they_summarize = _regenerated_boards_are_stamped_after_the_rows_they_summarize_unbound(root)
     bad_publish_stamps_declare_their_contract_and_refs = _publish_stamps_declare_their_contract_and_refs_unbound(root)
     bad_runbook_headings_are_distinct_and_in_order = _runbook_headings_are_distinct_and_in_order_unbound(root)
+    bad_version_snapshot_follows_the_release_it_records = _version_snapshot_follows_the_release_it_records_unbound(root)
     bad_landed_files_are_declared_by_the_round = _landed_files_are_declared_by_the_round_unbound(root)
     bad_version_index_is_stamped_after_its_entries = _version_index_is_stamped_after_its_entries_unbound(root)
     bad_version_index_chain_is_dated_in_rank_order = _version_index_chain_is_dated_in_rank_order_unbound(root)
@@ -8720,6 +8775,9 @@ def main() -> int:
         (not bad_runbook_headings_are_distinct_and_in_order,
          "the runbook numbers a section twice or out of order: "
          + "; ".join(bad_runbook_headings_are_distinct_and_in_order)),
+        (not bad_version_snapshot_follows_the_release_it_records,
+         "a version bundle is snapshotted before the release it records: "
+         + "; ".join(bad_version_snapshot_follows_the_release_it_records)),
         (not bad_landed_files_are_declared_by_the_round,
          "a decision lands a file the round's changed_files does not declare: "
          + "; ".join(bad_landed_files_are_declared_by_the_round)),

@@ -1,0 +1,32 @@
+{
+  "run_id": "060758",
+  "agent": "agent1",
+  "base_sha": "5372aab9571e6e365b2c0a218a186413bb475613",
+  "proposals": [
+    {
+      "id": "060758-reader-snapshot-stamp",
+      "lane": "lane1",
+      "kind": "read_only_reader_arm",
+      "title": "a bundle's snapshot stamp must not precede the release it records",
+      "why": "manifest.json carries snapshot_at beside created_at and no arm read snapshot_at at all; a bundle snapshotted before the release it records claims it was cut before that release existed",
+      "files": [
+        "scripts/check_release_state.py",
+        "tests/test_check_release_state_version_snapshot_follows_the_release_it_records.py"
+      ]
+    },
+    {
+      "id": "060758-lane2-perf",
+      "lane": "lane2",
+      "kind": "perf",
+      "title": "prefill attention chunk reuse",
+      "why": "unmeasured candidate; a perf change cannot share a read-only round"
+    },
+    {
+      "id": "060758-lane3-bench",
+      "lane": "lane3",
+      "kind": "bench_harness",
+      "title": "gate repetition accounting",
+      "why": "touches the measured path, out of scope for a read-only round"
+    }
+  ]
+}
