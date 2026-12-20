@@ -53608,3 +53608,9 @@ runbook 是只能追加的，那些句子改不了；判它们只会永久报同
 发布后同一切片（`/tmp/scope034444.txt`，168 个文件）**2445 passed / 0 failed**，用时 324.94 秒（日志落盘 04:01:43），与 `pytest.json` 记的 2445 一致；预发布那一片也全绿。
 
 `prerelease` 推进到 `fedafe5b`（`75b1af77..fedafe5b`，施工 `39632b93` + 决议补记 `008d01d5` + 产物 `f626a0e8` + 派生 `f6da5511`）。`check_evidence.py` PASS，`check_release_state.py --ref HEAD` 报 `problems: []`。
+
+## 7.742 第 040427 轮：runbook 的编号小节必须各出现一次、且一路递增（新增只读臂，无性能主张）
+
+`scripts/check_release_state.py` 新增 `_runbook_headings_are_distinct_and_in_order_unbound`——`docs/CYCLE_RUNBOOK.md` 只许追加，而它的 `## 7.N` 编号是这份文件唯一的地图：每一轮引用自己的号，读者顺着号就能落到那一节。两节同号会让这个落点含混，编号低于上一节则让文件自身的顺序同时声称两件事——这正是 cherry-pick 撞上编号时会发生的样子（第 000708 轮就真的在本文件里留下过一次重号）。实测 **218 个小节，编号两两不同、严格递增**。
+
+新增 `tests/test_check_release_state_runbook_headings_are_distinct_and_in_order.py`（16 个用例）。预发布切片 169 个文件 **2461 passed / 0 failed**，用时 326.03 秒（`/tmp/pytest040427_pre.log`，落盘 04:10:25）；基线 2445 → 2461（+16）。切片落盘比 T+6（04:10:27）早 2 秒，施工提交紧随其后。

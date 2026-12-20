@@ -4497,6 +4497,56 @@ def _gate_warmup_fields_unbound(root) -> list[str]:
     return bad
 
 
+def _runbook_headings_are_distinct_and_in_order_unbound(root) -> list[str]:
+    """The runbook's numbered sections must each appear once, in rising order.
+
+    ``docs/CYCLE_RUNBOOK.md`` is append-only and its ``## 7.N`` headings are the only
+    map of it: every cycle cites its own number and the reader who follows one lands on
+    the section by that number.  Two sections with the same number make that landing
+    ambiguous, and a section whose number is lower than the one above it makes the
+    file's own order claim two things at once -- exactly what a cherry-picked heading
+    collision produces.  Measured: 218 headings, all distinct, strictly rising.
+    """
+    bad: list[str] = []
+    path = Path(root) / "docs" / "CYCLE_RUNBOOK.md"
+    if not path.is_file():
+        return bad
+    try:
+        text = path.read_text(encoding="utf-8", errors="replace")
+    except OSError:
+        return bad
+    seen: dict[int, int] = {}
+    previous = None
+    line_no = 0
+    for line_no, line in enumerate(text.splitlines(), 1):
+        stripped = line.lstrip()
+        if not stripped.startswith("## 7."):
+            continue
+        rest = stripped[5:]
+        digits = ""
+        for char in rest:
+            if not char.isdigit():
+                break
+            digits += char
+        if not digits:
+            continue
+        number = int(digits)
+        if number in seen:
+            bad.append(
+                f"docs/CYCLE_RUNBOOK.md numbers two sections 7.{number} "
+                f"(lines {seen[number]} and {line_no})"
+            )
+        else:
+            seen[number] = line_no
+        if previous is not None and number <= previous:
+            bad.append(
+                f"docs/CYCLE_RUNBOOK.md section 7.{number} at line {line_no} does not "
+                f"rise above the 7.{previous} above it"
+            )
+        previous = number
+    return bad
+
+
 def _publish_stamps_declare_their_contract_and_refs_unbound(root) -> list[str]:
     """A publish stamp must say which contract it is and where it landed.
 
@@ -8141,6 +8191,7 @@ def main() -> int:
     bad_dashboard_point_sequence_is_numbered_and_unique = _dashboard_point_sequence_is_numbered_and_unique_unbound(root)
     bad_regenerated_boards_are_stamped_after_the_rows_they_summarize = _regenerated_boards_are_stamped_after_the_rows_they_summarize_unbound(root)
     bad_publish_stamps_declare_their_contract_and_refs = _publish_stamps_declare_their_contract_and_refs_unbound(root)
+    bad_runbook_headings_are_distinct_and_in_order = _runbook_headings_are_distinct_and_in_order_unbound(root)
     bad_published_stamp_ids_full = _published_stamp_ids_full_unbound(root)
     bad_proposals_ids_unique = _proposals_ids_unique_unbound(root)
     bad_gate_cycle_field_identity = _gate_cycle_field_identity_unbound(root)
@@ -8443,6 +8494,9 @@ def main() -> int:
         (not bad_publish_stamps_declare_their_contract_and_refs,
          "a publish stamp does not declare a contract a reader implements or a full ref: "
          + "; ".join(bad_publish_stamps_declare_their_contract_and_refs)),
+        (not bad_runbook_headings_are_distinct_and_in_order,
+         "the runbook numbers a section twice or out of order: "
+         + "; ".join(bad_runbook_headings_are_distinct_and_in_order)),
         (not bad_published_stamp_ids_full,
          "a publish stamp names an id that is not a full object name: "
          + "; ".join(bad_published_stamp_ids_full)),

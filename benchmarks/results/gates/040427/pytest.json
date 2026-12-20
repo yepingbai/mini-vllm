@@ -1,0 +1,17 @@
+{
+  "run_id": "040427",
+  "scope_file": "/tmp/scope040427.txt",
+  "files": 169,
+  "command": "python -m pytest $(cat /tmp/scope040427.txt) -q",
+  "baseline": {
+    "passed": 2445
+  },
+  "predicted": {
+    "passed": 2461
+  },
+  "passed": 2461,
+  "failed": 0,
+  "errors": 0,
+  "skipped": 0,
+  "note": "pre-publish: 2461 passed / 0 failed in 326.03s; previous slice (168 files, 2445) plus the new module (+16). No red pre-publish. Slice landed 04:10:25, 2s inside T+6 04:10:27; the 169-file slice needs ~326s, so the margin is thin by construction."
+}
