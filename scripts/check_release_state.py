@@ -3918,6 +3918,55 @@ def _scripts_define_once_unbound(root) -> list[str]:
     return bad
 
 
+def _proposal_outcome_word_unbound(root) -> list[str]:
+    """A proposal that states its own outcome must be decided that way: the one
+    the decision file approves is the one that says approved, and every proposal
+    that says rejected is on the rejected list."""
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    if not gates.is_dir():
+        return []
+    bad: list[str] = []
+    for directory in sorted(p for p in gates.iterdir() if p.is_dir()):
+        props_path = directory / "proposals.json"
+        decision_path = directory / "proposals_decision.json"
+        if not (props_path.is_file() and decision_path.is_file()):
+            continue
+        props = load(props_path)
+        decision = load(decision_path)
+        if props is None or decision is None:
+            continue
+        items = props.get("proposals") if isinstance(props, dict) else props
+        if not isinstance(items, list) or not isinstance(decision, dict):
+            continue
+        approved = decision.get("approved") or {}
+        approved_id = approved.get("id") if isinstance(approved, dict) else None
+        rejected = decision.get("rejected")
+        rejected_ids = set()
+        if isinstance(rejected, list):
+            for item in rejected:
+                if isinstance(item, dict) and isinstance(item.get("id"), str):
+                    rejected_ids.add(item["id"])
+        for item in items:
+            if not isinstance(item, dict):
+                continue
+            word = item.get("outcome")
+            pid = item.get("id")
+            if not isinstance(word, str) or not isinstance(pid, str):
+                continue
+            if word == "approved":
+                if approved_id != pid:
+                    bad.append(
+                        f"gates/{directory.name}/proposals.json calls {pid} approved, "
+                        f"but proposals_decision.json approves {approved_id!r}"
+                    )
+            elif word == "rejected" and pid not in rejected_ids:
+                bad.append(
+                    f"gates/{directory.name}/proposals.json calls {pid} rejected, "
+                    "but proposals_decision.json does not list it as rejected"
+                )
+    return list(dict.fromkeys(bad))
+
+
 def _accuracy_gate_claim_unbound(root) -> list[str]:
     """A row that ticks the accuracy gate must carry a full accuracy block.
 
@@ -5341,6 +5390,7 @@ def main() -> int:
     bad_registry_table = _gate_registry_md_table_unbound(root)
     bad_runbook_sequence = _runbook_heading_sequence_unbound(root)
     bad_scripts_define_once = _scripts_define_once_unbound(root)
+    bad_proposal_outcome = _proposal_outcome_word_unbound(root)
 
     summary = (load(root / "benchmarks/results/dashboard/dashboard.json").get("summary") or {})
     printed = summary.get("accepted")
@@ -5504,6 +5554,7 @@ def main() -> int:
                                  "entries: " + "; ".join(bad_registry_table)),
         (not bad_runbook_sequence, "the runbook numbers its sections in a different order than it lists them: " + "; ".join(bad_runbook_sequence)),
         (not bad_scripts_define_once, "a script defines the same function more than once, so the earlier definition never runs: " + "; ".join(bad_scripts_define_once)),
+        (not bad_proposal_outcome, "a proposal states an outcome the decision file does not record: " + "; ".join(bad_proposal_outcome)),
         (not bad_proposal_ids, "a proposal file repeats an id: "
                                + "; ".join(bad_proposal_ids)),
         (not bad_scope, "a round changed less than the scope it was approved for: "
