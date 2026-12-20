@@ -4497,6 +4497,54 @@ def _gate_warmup_fields_unbound(root) -> list[str]:
     return bad
 
 
+def _regenerated_artifacts_unbound(root) -> list[str]:
+    """A record that says publish regenerates files must name files the tree has.
+
+    ``regenerated_artifacts_by_publish`` is the record's own statement of what
+    its publish step rewrites: the registry, the trend page and the dashboard
+    bundle.  Nothing read the list, so a record could name a file that was later
+    renamed or deleted -- or name the same file twice -- and the claim that the
+    run left those artifacts fresh would stand on a path nobody can open.
+    Measured: 250 records cite a non-empty list, 2346 entries in all, and every
+    entry is a string, resolves to a path in the tree, and appears once.
+
+    Not judged: the 1159 records that carry no list (the field is not universal),
+    and an entry that is absolute or escapes the tree -- reported as outside the
+    tree rather than skipped, since the record is still naming a file.
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    if not gates.is_dir():
+        return bad
+    base = Path(root)
+    records = sorted(list(gates.glob("*/no_gate.json")) + list(gates.glob("*/gate.json")))
+    for path in records:
+        doc = load(path)
+        if not isinstance(doc, dict):
+            continue
+        named = doc.get("regenerated_artifacts_by_publish")
+        if not isinstance(named, list) or not named:
+            continue
+        label = f"gates/{path.parent.name}/{path.name}"
+        seen: set[str] = set()
+        for entry in named:
+            if not isinstance(entry, str) or not entry.strip():
+                bad.append(f"{label} names a regenerated artifact that is not a path: {_text(entry)}")
+                continue
+            raw = entry.strip()
+            norm = os.path.normpath(raw).replace(os.sep, "/")
+            if os.path.isabs(raw) or norm.startswith("../"):
+                bad.append(f"{label} names a regenerated artifact outside the tree: {raw!r}")
+                continue
+            if norm in seen:
+                bad.append(f"{label} names {norm!r} twice, so one rewrite is counted as two artifacts")
+                continue
+            seen.add(norm)
+            if not (base / norm).is_file():
+                bad.append(f"{label} names the regenerated artifact {norm!r}, which is not a file in the tree")
+    return bad
+
+
 def _pytest_scope_files_unbound(root) -> list[str]:
     """A cited test scope must name files the tree still has, once each.
 
@@ -6563,6 +6611,7 @@ def main() -> int:
     bad_pytest_command_scope = _pytest_command_scope_unbound(root)
     bad_gate_config_rounds = _gate_config_rounds_unbound(root)
     bad_gate_warmup_fields = _gate_warmup_fields_unbound(root)
+    bad_regenerated_artifacts = _regenerated_artifacts_unbound(root)
     bad_pytest_scope_files = _pytest_scope_files_unbound(root)
     bad_gate_round_design = _gate_round_design_unbound(root)
     bad_row_after_gate_completion = _row_after_gate_completion_unbound(root)
@@ -6788,6 +6837,9 @@ def main() -> int:
         (not bad_ledger_gate_model_echo,
          "a ledger row names a different model than its gate measured: "
          + "; ".join(bad_ledger_gate_model_echo)),
+        (not bad_regenerated_artifacts,
+         "a record names a publish-regenerated artifact the tree does not have: "
+         + "; ".join(bad_regenerated_artifacts)),
         (not bad_pytest_scope_files,
          "a cited pytest scope names files the tree does not have: "
          + "; ".join(bad_pytest_scope_files)),
