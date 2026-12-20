@@ -13,5 +13,13 @@
  "failed": 0,
  "errors": 0,
  "skipped": 0,
- "note": "pre-publish: 2109 passed in 298.99s; the previous slice (146 files, 2093 passed) plus the new arm module (+16). No red pre-publish this round: the artifact-census test in test_check_evidence_scan_scope.py stayed green because the gate directory already existed before it ran."
+ "note": "pre-publish: 2109 passed in 298.99s; the previous slice (146 files, 2093 passed) plus the new arm module (+16). No red pre-publish this round: the artifact-census test in test_check_evidence_scan_scope.py stayed green because the gate directory already existed before it ran.",
+ "published": {
+  "final_head": "619f6c59598f9824b6bf4b34a3788f83e0ea96a0",
+  "final_tree": "4353769f4c2bfe4069fb1916bc3d4f9befae34ce",
+  "refs_containing": [
+   "refs/heads/bench-dev-improved-211907-agent1"
+  ],
+  "contract": "run-tree-sha/1"
+ }
 }
