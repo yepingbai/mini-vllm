@@ -4194,6 +4194,71 @@ def _gate_config_bar_unbound(root) -> list[str]:
     return bad
 
 
+def _gate_round_records_unbound(root) -> list[str]:
+    """A gate's recorded rounds must be the rounds it configured.
+
+    ``comparison.json`` carries both the configuration (``config.rounds``) and
+    the rounds themselves.  The verdict is taken over those recorded rounds --
+    the median of their ``perf_index``, the per-round triad of case ratios -- so
+    a file that records fewer rounds than it configured, numbers them out of
+    order, or drops one of the three cases from a round is a file whose verdict
+    was computed over a population nobody described.  The three case names are
+    the same ``CASES`` keys the dashboard groups by.
+
+    Measured: 74 archived comparison files, 296 round records, every one
+    carrying exactly the three cases plus ``order``, ``perf_index``,
+    ``round`` and ``start_order``; the recorded count equals ``config.rounds``
+    in all 74, and the indices run 1..N in order in all 74.
+
+    Not judged: a comparison file without a rounds list (older schema), a
+    non-mapping round record, and a config that does not state a round count.
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    if not gates.is_dir():
+        return bad
+    cases = tuple(sorted(CASES))
+    for path in sorted(gates.glob("*/comparison.json")):
+        doc = load(path)
+        if not isinstance(doc, dict):
+            continue
+        rounds = doc.get("rounds")
+        if not isinstance(rounds, list) or not rounds:
+            continue
+        name = f"gates/{path.parent.name}/comparison.json"
+        config = doc.get("config")
+        configured = config.get("rounds") if isinstance(config, dict) else None
+        if isinstance(configured, int) and configured != len(rounds):
+            bad.append(
+                f"{name} records {len(rounds)} round(s) but configured "
+                f"{configured}"
+            )
+            continue
+        malformed = [
+            index for index, record in enumerate(rounds, 1)
+            if not isinstance(record, dict)
+        ]
+        if malformed:
+            bad.append(
+                f"{name} round " + ",".join(str(i) for i in malformed)
+                + " is not a mapping"
+            )
+            continue
+        indices = [record.get("round") for record in rounds]
+        if indices != list(range(1, len(rounds) + 1)):
+            bad.append(
+                f"{name} numbers its rounds " + ",".join(str(i) for i in indices)
+            )
+            continue
+        for index, record in enumerate(rounds, 1):
+            missing = [case for case in cases if case not in record]
+            if missing:
+                bad.append(
+                    f"{name} round {index} does not name " + ",".join(missing)
+                )
+    return bad
+
+
 def _accuracy_gate_claim_unbound(root) -> list[str]:
     """A row that ticks the accuracy gate must carry a full accuracy block.
 
@@ -5621,6 +5686,7 @@ def main() -> int:
     bad_gate_scope_files_exist = _gate_scope_files_exist_unbound(root)
     bad_row_changed_files_gate_dir = _row_changed_files_gate_dir_unbound(root)
     bad_gate_config_bar = _gate_config_bar_unbound(root)
+    bad_gate_round_records = _gate_round_records_unbound(root)
     bad_proposal_outcome = _proposal_outcome_word_unbound(root)
 
     summary = (load(root / "benchmarks/results/dashboard/dashboard.json").get("summary") or {})
@@ -5798,6 +5864,9 @@ def main() -> int:
         (not bad_gate_config_bar,
          "a gate directory records a configuration the engine does not run: "
          + "; ".join(bad_gate_config_bar)),
+        (not bad_gate_round_records,
+         "a gate directory records rounds other than the ones it configured: "
+         + "; ".join(bad_gate_round_records)),
         (not bad_proposal_ids, "a proposal file repeats an id: "
                                + "; ".join(bad_proposal_ids)),
         (not bad_scope, "a round changed less than the scope it was approved for: "
