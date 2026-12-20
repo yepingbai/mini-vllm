@@ -4,7 +4,7 @@
  "approved": {
   "id": "225641-reader-version-accepted-round",
   "landed": {
-   "commit": "PENDING",
+   "commit": "cc16b808d32b6a672c3fc75c38ed35f4cf0afbff",
    "files": [
     "scripts/check_release_state.py",
     "tests/test_check_release_state_version_bundle_is_an_accepted_round.py"
