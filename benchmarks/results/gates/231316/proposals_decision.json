@@ -4,7 +4,7 @@
  "approved": {
   "id": "231316-reader-version-factor-echo",
   "landed": {
-   "commit": "PENDING",
+   "commit": "85fb6268ffcf53290ba2bd09eaae7f902852384c",
    "files": [
     "scripts/check_release_state.py",
     "tests/test_check_release_state_version_index_echoes_manifest_factor.py"
