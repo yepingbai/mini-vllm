@@ -4,7 +4,7 @@
  "approved": {
   "id": "pytest-command-scope-agreement-194703",
   "landed": {
-   "commit": "bad65f4bd285ffff7e3552efecfa743322d947b7",
+   "commit": "b3796741b93aac0699e50e63f58319079d396012",
    "files": [
     "scripts/check_release_state.py",
     "tests/test_check_release_state_pytest_command_scope_agreement.py"
