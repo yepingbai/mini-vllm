@@ -4,7 +4,7 @@
  "approved": {
   "id": "232932-reader-version-latest-newest",
   "landed": {
-   "commit": "PENDING",
+   "commit": "fab6638853bc2ec1504707d0543a0c70fb677430",
    "files": [
     "scripts/check_release_state.py",
     "tests/test_check_release_state_version_index_latest_is_the_newest.py"
