@@ -4023,6 +4023,56 @@ def _runbook_start_clock_unbound(root) -> list[str]:
     return bad
 
 
+def _gate_scope_files_exist_unbound(root) -> list[str]:
+    """Every file a gate directory says it ran must still be on the tree.
+
+    ``gates/<run>/pytest.json`` records the scope a round actually passed to
+    pytest, file by file, so a reviewer can take that list and re-run the round.
+    Nothing read the list itself: the arms that open pytest.json read its counts,
+    its run id and the timed-path claim, so a scope naming a module that was
+    later renamed or dropped leaves an artifact whose rerun command cannot run --
+    the count still matches, the row still agrees, and only the list is stale.
+
+    Measured: 1430 gate directories, 0 missing paths -- every relative path any
+    recorded scope names is still on the tree.
+
+    Not judged: a directory with no pytest.json, a scope recorded as a bare
+    integer (the older rounds counted files instead of listing them), an
+    absolute path (the scope file lives under /tmp and is not part of the tree),
+    and a path that escapes the repository root.
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    if not gates.is_dir():
+        return bad
+    base = Path(root)
+    for directory in sorted(p for p in gates.iterdir() if p.is_dir()):
+        artifact = directory / "pytest.json"
+        if not artifact.is_file():
+            continue
+        payload = load(artifact)
+        if not isinstance(payload, dict):
+            continue
+        listed = payload.get("files")
+        if not isinstance(listed, list):
+            continue
+        missing = []
+        for entry in listed:
+            if not isinstance(entry, str) or not entry.strip():
+                continue
+            if entry.startswith("/") or ".." in Path(entry).parts:
+                continue
+            if not (base / entry).is_file():
+                missing.append(entry)
+        if missing:
+            bad.append(
+                f"gates/{directory.name}/pytest.json lists {len(missing)} file(s) that are "
+                f"not on the tree: " + ", ".join(sorted(missing)[:4])
+                + (" ..." if len(missing) > 4 else "")
+            )
+    return bad
+
+
 def _accuracy_gate_claim_unbound(root) -> list[str]:
     """A row that ticks the accuracy gate must carry a full accuracy block.
 
@@ -5447,6 +5497,7 @@ def main() -> int:
     bad_runbook_sequence = _runbook_heading_sequence_unbound(root)
     bad_scripts_define_once = _scripts_define_once_unbound(root)
     bad_runbook_start_clock = _runbook_start_clock_unbound(root)
+    bad_gate_scope_files_exist = _gate_scope_files_exist_unbound(root)
     bad_proposal_outcome = _proposal_outcome_word_unbound(root)
 
     summary = (load(root / "benchmarks/results/dashboard/dashboard.json").get("summary") or {})
@@ -5615,6 +5666,9 @@ def main() -> int:
         (not bad_runbook_start_clock,
          "a runbook section's stated start is not the clock its run id names: "
          + "; ".join(bad_runbook_start_clock)),
+        (not bad_gate_scope_files_exist,
+         "a gate directory recorded a scope that names a file not on the tree: "
+         + "; ".join(bad_gate_scope_files_exist)),
         (not bad_proposal_ids, "a proposal file repeats an id: "
                                + "; ".join(bad_proposal_ids)),
         (not bad_scope, "a round changed less than the scope it was approved for: "
