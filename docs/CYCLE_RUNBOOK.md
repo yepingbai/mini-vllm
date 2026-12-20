@@ -53524,3 +53524,9 @@ runbook 是只能追加的，那些句子改不了；判它们只会永久报同
 发布后同一切片（`/tmp/scope012409.txt`，161 个文件）**2333 passed / 0 failed**，用时 316.07 秒（日志落盘 01:40:42），与 `pytest.json` 记的 2333 一致；预发布那一片也全绿。
 
 `prerelease` 推进到 `784e6e6b`（`7d0e19e3..784e6e6b`，施工 `9e749e43` + 产物 `27895647` + 派生 `99be51a7`）。`check_evidence.py` PASS，`check_release_state.py --ref HEAD` 报 `problems: []`。
+
+## 7.728 第 014320 轮：门禁登记表的 summary 必须复述它自己的状态表（新增只读臂，无性能主张）
+
+`scripts/check_release_state.py` 新增 `_gate_registry_summary_matches_its_status_table_unbound`——`gate_registry.json` 把同一批轮次说了两遍：`by_status` 按裁决计数，`summary` 又用看板与 runbook 引用的名字复述同样的数（`gates_assessed_clean`、`measured_unstable`、`not_assessed`、`recorded_true_unmeasured`）。同一个数两种写法会悄悄分叉——表里说 32 轮不稳定，旁边那句说 30——而按决策分的交叉表照样能合计正确。实测 **四个共用数字全部一致，状态表 1510 之和正是 `summary.entries`**。
+
+新增 `tests/test_check_release_state_gate_registry_summary_matches_its_status_table.py`（16 个用例）。预发布切片 162 个文件 **2349 passed / 0 failed**，用时 318.59 秒（`/tmp/pytest014320_pre.log`，落盘 01:50:16）；基线 2333 → 2349（+16）。切片本身已需 318 秒，落盘比 T+6（01:49:20）晚 56 秒；照实记录，不藏。

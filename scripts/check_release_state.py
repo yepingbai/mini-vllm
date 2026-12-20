@@ -4497,6 +4497,69 @@ def _gate_warmup_fields_unbound(root) -> list[str]:
     return bad
 
 
+def _gate_registry_summary_matches_its_status_table_unbound(root) -> list[str]:
+    """The registry's summary must repeat its own status table, and add up to its rows.
+
+    ``gate_registry.json`` states the archive twice: ``by_status`` counts the rounds by
+    verdict, and ``summary`` restates the same verdicts under the names the dashboard and
+    the runbook quote (``gates_assessed_clean``, ``measured_unstable``, ``not_assessed``,
+    ``recorded_true_unmeasured``).  Two spellings of one count drift apart silently --
+    the table would say 32 unstable rounds while the sentence beside it said 30 -- and
+    the per-decision cross-tab could still total correctly.  Measured: the four shared
+    figures agree, and the status table sums to ``summary.entries``.
+    """
+    bad: list[str] = []
+    path = Path(root) / "benchmarks" / "results" / "gate_registry.json"
+    if not path.is_file():
+        return bad
+    try:
+        doc = load(path)
+    except (OSError, ValueError):
+        return bad
+    if not isinstance(doc, dict):
+        return bad
+    by_status = doc.get("by_status")
+    summary = doc.get("summary")
+    if not isinstance(by_status, dict) or not isinstance(summary, dict):
+        return bad
+
+    def number(value):
+        if isinstance(value, bool) or not isinstance(value, (int, float)):
+            return None
+        return float(value)
+
+    pairs = (
+        ("measured_clean", "gates_assessed_clean"),
+        ("measured_unstable", "measured_unstable"),
+        ("not_assessed", "not_assessed"),
+        ("recorded_true_unmeasured", "recorded_true_unmeasured"),
+    )
+    for status, key in pairs:
+        counted, stated = number(by_status.get(status)), number(summary.get(key))
+        if counted is None or stated is None:
+            continue
+        if counted != stated:
+            bad.append(
+                f"gate_registry.json summarises {key} as {int(stated)}, but its status table "
+                f"counts {int(counted)} {status} rounds"
+            )
+    total = 0.0
+    complete = True
+    for value in by_status.values():
+        counted = number(value)
+        if counted is None:
+            complete = False
+            break
+        total += counted
+    entries = number(summary.get("entries"))
+    if complete and entries is not None and total != entries:
+        bad.append(
+            f"gate_registry.json summarises {int(entries)} entries, but its status table "
+            f"sums to {int(total)}"
+        )
+    return bad
+
+
 def _dashboard_cycles_echo_the_ledger_unbound(root) -> list[str]:
     """Every point on the dashboard's trend series must match the ledger row it names.
 
@@ -7718,6 +7781,7 @@ def main() -> int:
     bad_gate_registry_totals_its_entries = _gate_registry_totals_its_entries_unbound(root)
     bad_ledger_index_covers_the_ledger = _ledger_index_covers_the_ledger_unbound(root)
     bad_dashboard_cycles_echo_the_ledger = _dashboard_cycles_echo_the_ledger_unbound(root)
+    bad_gate_registry_summary_matches_its_status_table = _gate_registry_summary_matches_its_status_table_unbound(root)
     bad_published_stamp_ids_full = _published_stamp_ids_full_unbound(root)
     bad_proposals_ids_unique = _proposals_ids_unique_unbound(root)
     bad_gate_cycle_field_identity = _gate_cycle_field_identity_unbound(root)
@@ -7999,6 +8063,9 @@ def main() -> int:
         (not bad_dashboard_cycles_echo_the_ledger,
          "a point on the dashboard's trend series disagrees with the ledger row it names: "
          + "; ".join(bad_dashboard_cycles_echo_the_ledger)),
+        (not bad_gate_registry_summary_matches_its_status_table,
+         "the gate registry's summary and its status table state different counts: "
+         + "; ".join(bad_gate_registry_summary_matches_its_status_table)),
         (not bad_published_stamp_ids_full,
          "a publish stamp names an id that is not a full object name: "
          + "; ".join(bad_published_stamp_ids_full)),

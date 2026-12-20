@@ -1,0 +1,34 @@
+{
+ "cycle": "014320",
+ "run_id": "014320",
+ "kind": "no_gate",
+ "reason": "no perf claim: one read-only reader arm (the gate registry's summary must repeat its own status table), timed path untouched",
+ "decision": "rejected",
+ "perf_index": null,
+ "changed_files": [
+  "scripts/check_release_state.py",
+  "tests/test_check_release_state_gate_registry_summary_matches_its_status_table.py",
+  "benchmarks/results/gates/014320/proposals.json",
+  "benchmarks/results/gates/014320/proposals_decision.json",
+  "benchmarks/results/gates/014320/no_gate.json",
+  "benchmarks/results/gates/014320/pytest.json",
+  "benchmarks/ledger/014320.json",
+  "docs/CYCLE_RUNBOOK.md"
+ ],
+ "timed_path_untouched": true,
+ "test_suite": {
+  "passed": 2349,
+  "failed": 0,
+  "artifact": "benchmarks/results/gates/014320/pytest.json"
+ },
+ "regenerated_artifacts_by_publish": [
+  "benchmarks/results/GATE_REGISTRY.md",
+  "benchmarks/results/PERF_TREND.md",
+  "benchmarks/results/dashboard/dashboard.json",
+  "benchmarks/results/dashboard/index.html",
+  "benchmarks/results/dashboard/ledger-index.json",
+  "benchmarks/results/dashboard/live-cycles-data.js",
+  "benchmarks/results/dashboard/live.html",
+  "benchmarks/results/gate_registry.json"
+ ]
+}
