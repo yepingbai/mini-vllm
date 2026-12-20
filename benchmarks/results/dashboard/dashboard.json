@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-20T20:54:32+0800",
+ "generated_at": "2026-12-20T21:08:40+0800",
  "git": {
-  "branch": "bench-dev-improved-205053-agent1",
-  "head_sha": "8dd1d5bf",
-  "head_subject": "bench: publish cycle 205053 artifacts"
+  "branch": "bench-dev-improved-210438-agent1",
+  "head_sha": "622df839",
+  "head_subject": "bench: publish cycle 210438 artifacts"
  },
  "summary": {
-  "cycles": 1494,
+  "cycles": 1495,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 1.0995477010754384,
@@ -17939,6 +17939,18 @@
    "n": 1494,
    "run_id": "205053",
    "created_at": "2026-12-20T20:54:26+0800",
+   "decision": "rejected",
+   "perf_index": null,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 1495,
+   "run_id": "210438",
+   "created_at": "2026-12-20T21:08:36+0800",
    "decision": "rejected",
    "perf_index": null,
    "cumulative": 2.8371683108159402,
