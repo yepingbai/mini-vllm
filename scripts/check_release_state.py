@@ -4497,6 +4497,48 @@ def _gate_warmup_fields_unbound(root) -> list[str]:
     return bad
 
 
+def _pytest_predicted_baseline_unbound(root) -> list[str]:
+    """A round cannot predict a smaller suite than the baseline it quotes.
+
+    ``pytest.json`` records two suite sizes: the ``baseline`` the round started
+    from and the ``predicted`` count it expects once its own tests land.  The
+    arms that open these fields read the post-publish counts and the timed-path
+    claim; nothing compared the prediction with the baseline it grew from, so an
+    artifact can quote a baseline of 1800 and a prediction of 1790 and every
+    other check still passes -- a round that shrinks the suite it inherits.
+
+    Measured: 30 archived artifacts record both counts, and all 30 predict at
+    least the baseline (28 grow, 2 predict exactly the baseline because they
+    added no test).
+
+    Not judged: an artifact missing either block, a block that is not a mapping,
+    and a count that is absent or not an integer -- a round older than the
+    prediction field has nothing to compare.
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    if not gates.is_dir():
+        return bad
+    for path in sorted(gates.glob("*/pytest.json")):
+        doc = load(path)
+        if not isinstance(doc, dict):
+            continue
+        baseline = doc.get("baseline")
+        predicted = doc.get("predicted")
+        if not isinstance(baseline, dict) or not isinstance(predicted, dict):
+            continue
+        started = baseline.get("passed")
+        expected = predicted.get("passed")
+        if (isinstance(started, int) and not isinstance(started, bool)
+                and isinstance(expected, int) and not isinstance(expected, bool)
+                and expected < started):
+            bad.append(
+                f"gates/{path.parent.name}/pytest.json predicts {expected} passing "
+                f"tests from a baseline of {started}"
+            )
+    return bad
+
+
 def _gate_argv_script_unbound(root) -> list[str]:
     """The script a gate says it ran must still be on the tree.
 
@@ -6116,6 +6158,7 @@ def main() -> int:
     bad_pytest_command_scope = _pytest_command_scope_unbound(root)
     bad_gate_config_rounds = _gate_config_rounds_unbound(root)
     bad_gate_warmup_fields = _gate_warmup_fields_unbound(root)
+    bad_pytest_predicted_baseline = _pytest_predicted_baseline_unbound(root)
     bad_gate_argv_script = _gate_argv_script_unbound(root)
     bad_gate_model_identity = _gate_model_identity_unbound(root)
     bad_gate_argv_config = _gate_argv_config_unbound(root)
@@ -6314,6 +6357,9 @@ def main() -> int:
         (not bad_gate_warmup_fields,
          "a gate declares only part of its warm-up contract: "
          + "; ".join(bad_gate_warmup_fields)),
+        (not bad_pytest_predicted_baseline,
+         "a pytest artifact predicts fewer passing tests than the baseline it quotes: "
+         + "; ".join(bad_pytest_predicted_baseline)),
         (not bad_gate_argv_script,
          "a gate's recorded command names a script the repository no longer has: "
          + "; ".join(bad_gate_argv_script)),
