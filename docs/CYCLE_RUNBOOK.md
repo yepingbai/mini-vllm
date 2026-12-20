@@ -53662,3 +53662,9 @@ runbook 是只能追加的，那些句子改不了；判它们只会永久报同
 `scripts/check_release_state.py` 新增 `_landed_files_are_declared_by_the_round_unbound`——`proposals_decision.json` 记下了批准落地的是什么：`approved.landed.files`；而本轮自己的产物记录（`no_gate.json` 或 `gate.json`）里写着 `changed_files`，那是周期契约用来证明「这一轮改了什么」的清单。此前**没有任何臂读过 `landed.files`**，于是一份决议可以落地一个本轮从未申报的文件，记录里就多出一处读这轮记录的人看不见的改动。实测 **238 轮两侧都有记录，238 轮里每一个落地路径都在 `changed_files` 中**。
 
 新增 `tests/test_check_release_state_landed_files_are_declared_by_the_round.py`（18 个用例）。切片 173 个文件，基线 2515 → 2533（+18）。
+
+## 7.751 发布后实测（2026-12-21 06:05）：同一片 173 个文件，2533 passed / 0 failed
+
+发布后同一切片（`/tmp/scope054802.txt`，173 个文件）**2533 passed / 0 failed**，用时 329.21 秒（日志落盘 06:05:16），与 `pytest.json` 记的 2533 一致；预发布那一片也全绿，且与预测完全吻合。
+
+`prerelease` 推进到 `be8d2e49`（`e89739f3..be8d2e49`，施工 `854b3792` + 决议补记 `8e1861b0` + 产物 `ac2e8a44`）。切片落盘比 T+6（05:54:02）晚 9 秒——173 个文件本身就要 ~329 秒，锁后到启动只用了 35 秒。`check_evidence.py` PASS，`check_release_state.py --ref HEAD` 报 `problems: []`。
