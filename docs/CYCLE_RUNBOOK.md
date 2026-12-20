@@ -53614,3 +53614,9 @@ runbook 是只能追加的，那些句子改不了；判它们只会永久报同
 `scripts/check_release_state.py` 新增 `_runbook_headings_are_distinct_and_in_order_unbound`——`docs/CYCLE_RUNBOOK.md` 只许追加，而它的 `## 7.N` 编号是这份文件唯一的地图：每一轮引用自己的号，读者顺着号就能落到那一节。两节同号会让这个落点含混，编号低于上一节则让文件自身的顺序同时声称两件事——这正是 cherry-pick 撞上编号时会发生的样子（第 000708 轮就真的在本文件里留下过一次重号）。实测 **218 个小节，编号两两不同、严格递增**。
 
 新增 `tests/test_check_release_state_runbook_headings_are_distinct_and_in_order.py`（16 个用例）。预发布切片 169 个文件 **2461 passed / 0 failed**，用时 326.03 秒（`/tmp/pytest040427_pre.log`，落盘 04:10:25）；基线 2445 → 2461（+16）。切片落盘比 T+6（04:10:27）早 2 秒，施工提交紧随其后。
+
+## 7.743 发布后实测（2026-12-21 04:21）：同一片 169 个文件，2461 passed / 0 failed
+
+发布后同一切片（`/tmp/scope040427.txt`，169 个文件）**2461 passed / 0 failed**，用时 326.45 秒（日志落盘 04:21:23），与 `pytest.json` 记的 2461 一致；预发布那一片也全绿。
+
+`prerelease` 推进到 `2e3f76fc`（`ed22f941..2e3f76fc`，施工 `3c9eba48` + 决议补记 `78275340` + 产物 `f3caa855` + 派生 `2cca8906`）。`check_evidence.py` PASS，`check_release_state.py --ref HEAD` 报 `problems: []`。
