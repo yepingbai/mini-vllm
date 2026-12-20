@@ -53446,3 +53446,9 @@ runbook 是只能追加的，那些句子改不了；判它们只会永久报同
 `scripts/check_release_state.py` 新增 `_version_index_latest_is_the_newest_unbound`——`index.json` 的 `versions` 列表必须按版本号升序，`latest` 必须等于列表最后一个。看板头条、趋势页「当前」那行和发布说明都把 `latest` 当作最新发布印出来，此前没人把它跟列表比过，于是索引可以在切了 v011 之后还广告 v010，或者把新版本排在旧版本下面——每一行都对，唯独「哪个是当前版本」是错的。实测 11 条升序，`latest` 正是最后一个。
 
 新增 `tests/test_check_release_state_version_index_latest_is_the_newest.py`（16 个用例）。预发布切片 155 个文件 **2237 passed / 0 failed**，用时 309.79 秒（`/tmp/pytest232932_pre.log`，落盘 23:35:18）；基线 2221 → 2237（+16）。
+
+## 7.715 发布后实测（2026-12-20 23:47）：同一片 155 个文件，2237 passed / 0 failed
+
+发布后同一切片（`/tmp/scope232932.txt`，155 个文件）**2237 passed / 0 failed**，用时 311.71 秒（日志落盘 23:47:44），与 `pytest.json` 记的 2237 一致；预发布那一片也全绿。
+
+`prerelease` 推进到 `5b7388c8`（`2ae01313..5b7388c8`，施工 `fab66388` + 产物 `daeb986c` + 派生）。第一次 push 没有到达远端（`ls-remote` 仍是 `2ae01313`），重推后才见到 `5b7388c8`；这是本轮唯一一次需要重试的动作。`check_evidence.py` PASS，`check_release_state.py --ref HEAD` 报 `problems: []`。
