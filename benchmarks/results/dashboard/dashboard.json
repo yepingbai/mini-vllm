@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-20T16:38:32+0800",
+ "generated_at": "2026-12-20T16:58:10+0800",
  "git": {
-  "branch": "bench-dev-improved-163009-agent1",
-  "head_sha": "1bb673d7",
-  "head_subject": "bench: cycle 163009 rejected (no gate) -- gate commit identity arm"
+  "branch": "bench-dev-improved-165005-agent1",
+  "head_sha": "187154ba",
+  "head_subject": "bench: cycle 165005 rejected (no gate) -- gate golden-set arm"
  },
  "summary": {
-  "cycles": 1479,
+  "cycles": 1480,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 1.0995477010754384,
@@ -17759,6 +17759,18 @@
    "n": 1479,
    "run_id": "163009",
    "created_at": "2026-12-20T16:36:15+0800",
+   "decision": "rejected",
+   "perf_index": null,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 1480,
+   "run_id": "165005",
+   "created_at": "2026-12-20T16:55:51+0800",
    "decision": "rejected",
    "perf_index": null,
    "cumulative": 2.8371683108159402,
