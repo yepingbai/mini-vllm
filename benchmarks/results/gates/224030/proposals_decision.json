@@ -4,7 +4,7 @@
  "approved": {
   "id": "224030-reader-version-index-echo",
   "landed": {
-   "commit": "PENDING",
+   "commit": "94f973acc15d38ecf306ccb1fe79066e817e1e91",
    "files": [
     "scripts/check_release_state.py",
     "tests/test_check_release_state_version_index_echoes_manifest_run.py"
