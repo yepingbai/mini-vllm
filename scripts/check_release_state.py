@@ -4497,6 +4497,46 @@ def _gate_warmup_fields_unbound(root) -> list[str]:
     return bad
 
 
+def _version_bundle_lists_only_files_it_holds_unbound(root) -> list[str]:
+    """A bundle's manifest must list files the bundle actually holds.
+
+    ``versions/vNNN/manifest.json`` states ``files``: what the snapshot contains.
+    Each entry is relative to the bundle directory.  The arms that read a bundle
+    read its name, numbers, dates and ledger echo; none read this list, so a
+    manifest could promise a ``metrics.csv`` or ``trend.json`` the directory never
+    got -- and a reader who trusts the manifest would open a file that is not there.
+    Measured: 11 bundles, 66 listed paths, all present in their directory.
+    """
+    bad: list[str] = []
+    versions = Path(root) / "benchmarks" / "results" / "versions"
+    if not versions.is_dir():
+        return bad
+    for path in sorted(versions.glob("v*/manifest.json")):
+        try:
+            manifest = load(path)
+        except (OSError, ValueError):
+            continue
+        if not isinstance(manifest, dict):
+            continue
+        listed = manifest.get("files")
+        if not isinstance(listed, list):
+            continue
+        bundle = path.parent
+        name = manifest.get("version")
+        if not isinstance(name, str) or not name:
+            name = bundle.name
+        for entry in listed:
+            if not isinstance(entry, str) or not entry.strip():
+                continue
+            target = bundle / entry
+            if not target.exists():
+                bad.append(
+                    f"versions/{name}/manifest.json lists {entry!r}, which the bundle "
+                    f"does not hold"
+                )
+    return bad
+
+
 def _version_baseline_ref_is_the_prerelease_unbound(root) -> list[str]:
     """Every accepted bundle must have been measured against ``prerelease``.
 
@@ -8500,6 +8540,7 @@ def main() -> int:
     bad_regenerated_boards_are_stamped_after_the_rows_they_summarize = _regenerated_boards_are_stamped_after_the_rows_they_summarize_unbound(root)
     bad_publish_stamps_declare_their_contract_and_refs = _publish_stamps_declare_their_contract_and_refs_unbound(root)
     bad_runbook_headings_are_distinct_and_in_order = _runbook_headings_are_distinct_and_in_order_unbound(root)
+    bad_version_bundle_lists_only_files_it_holds = _version_bundle_lists_only_files_it_holds_unbound(root)
     bad_version_baseline_ref_is_the_prerelease = _version_baseline_ref_is_the_prerelease_unbound(root)
     bad_version_snapshot_follows_the_release_it_records = _version_snapshot_follows_the_release_it_records_unbound(root)
     bad_landed_files_are_declared_by_the_round = _landed_files_are_declared_by_the_round_unbound(root)
@@ -8811,6 +8852,9 @@ def main() -> int:
         (not bad_runbook_headings_are_distinct_and_in_order,
          "the runbook numbers a section twice or out of order: "
          + "; ".join(bad_runbook_headings_are_distinct_and_in_order)),
+        (not bad_version_bundle_lists_only_files_it_holds,
+         "a version bundle lists a file it does not hold: "
+         + "; ".join(bad_version_bundle_lists_only_files_it_holds)),
         (not bad_version_baseline_ref_is_the_prerelease,
          "a version bundle declares a baseline on another ref: "
          + "; ".join(bad_version_baseline_ref_is_the_prerelease)),

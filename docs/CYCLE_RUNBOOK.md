@@ -53692,3 +53692,9 @@ runbook 是只能追加的，那些句子改不了；判它们只会永久报同
 发布后同一切片（`/tmp/scope062757.txt`，175 个文件）**2565 passed / 0 failed**，用时 328.24 秒（日志落盘 06:45:12），与 `pytest.json` 记的 2565 一致；预发布那一片也全绿，且与预测完全吻合。
 
 `prerelease` 推进到 `067f09dc`（`d1121304..067f09dc`，施工 `10659afe` + 决议补记 `beccb86c` + 产物 `fdddecc7`）。切片落盘比 T+6（06:34:11）早 12 秒。`check_evidence.py` PASS，`check_release_state.py --ref HEAD` 报 `problems: []`。
+
+## 7.756 第 064755 轮：快照清单只能列它自己真正持有的文件（新增只读臂，无性能主张）
+
+`scripts/check_release_state.py` 新增 `_version_bundle_lists_only_files_it_holds_unbound`——`versions/vNNN/manifest.json` 里的 `files` 声明这份快照包含什么，每条都相对快照目录。读快照的臂读了它的名字、数字、时间戳与 ledger 回声，**没有一条读过这个清单**，于是一份 manifest 可以许诺一个目录里从未生成的 `metrics.csv` 或 `trend.json`，而相信 manifest 的读者会去打开一个不存在的文件。实测 **11 份快照、66 条路径，全部在自己的目录里存在**。
+
+新增 `tests/test_check_release_state_version_bundle_lists_only_files_it_holds.py`（17 个用例）。切片 176 个文件，基线 2565 → 2582（+17）。
