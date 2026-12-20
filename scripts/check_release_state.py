@@ -4497,6 +4497,50 @@ def _gate_warmup_fields_unbound(root) -> list[str]:
     return bad
 
 
+def _gate_argv_script_unbound(root) -> list[str]:
+    """The script a gate says it ran must still be on the tree.
+
+    ``provenance.argv`` opens with the entry point that produced the gate, so a
+    reviewer can re-run the round from the recorded command.  The other argv arm
+    reads the flags against the config; nothing read the program itself, so a
+    scope that names a script later renamed or dropped leaves an artifact whose
+    command cannot start -- every flag still agrees with every field.
+
+    Measured: 65 archived gates record a repo-relative ``.py`` entry point, and
+    all 65 are still on the tree.
+
+    Not judged: a gate with no argv or an empty one, an entry point that is an
+    absolute path or has no ``.py`` suffix (``python`` itself, a shell builtin),
+    and a value that is not a string.
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    if not gates.is_dir():
+        return bad
+    base = Path(root)
+    for path in sorted(gates.glob("*/comparison.json")):
+        doc = load(path)
+        provenance = doc.get("provenance") if isinstance(doc, dict) else None
+        if not isinstance(provenance, dict):
+            continue
+        argv = provenance.get("argv")
+        if isinstance(argv, str):
+            argv = argv.split()
+        if not isinstance(argv, list) or not argv:
+            continue
+        entry = argv[0]
+        if not isinstance(entry, str) or not entry.endswith(".py") or entry.startswith("/"):
+            continue
+        if ".." in Path(entry).parts:
+            continue
+        if not (base / entry).is_file():
+            bad.append(
+                f"gates/{path.parent.name}/comparison.json records a command that "
+                f"starts {entry}, which is not on the tree"
+            )
+    return bad
+
+
 def _gate_model_identity_unbound(root) -> list[str]:
     """A gate's two halves must have measured the same engine.
 
@@ -6072,6 +6116,7 @@ def main() -> int:
     bad_pytest_command_scope = _pytest_command_scope_unbound(root)
     bad_gate_config_rounds = _gate_config_rounds_unbound(root)
     bad_gate_warmup_fields = _gate_warmup_fields_unbound(root)
+    bad_gate_argv_script = _gate_argv_script_unbound(root)
     bad_gate_model_identity = _gate_model_identity_unbound(root)
     bad_gate_argv_config = _gate_argv_config_unbound(root)
     bad_proposal_outcome = _proposal_outcome_word_unbound(root)
@@ -6269,6 +6314,9 @@ def main() -> int:
         (not bad_gate_warmup_fields,
          "a gate declares only part of its warm-up contract: "
          + "; ".join(bad_gate_warmup_fields)),
+        (not bad_gate_argv_script,
+         "a gate's recorded command names a script the repository no longer has: "
+         + "; ".join(bad_gate_argv_script)),
         (not bad_gate_model_identity,
          "a gate measured two different models in one run: "
          + "; ".join(bad_gate_model_identity)),
