@@ -3713,6 +3713,60 @@ def _perf_trend_figure_unbound(root) -> list[str]:
     return bad
 
 
+def _registry_entry_reading_unbound(root) -> list[str]:
+    """A registry entry's own reading of its row must be that row's reading.
+
+    Each entry in ``benchmarks/results/gate_registry.json`` states two facts
+    about the round that no tally can see: whether it *measured* anything
+    (``metrics``: ``measured``, ``empty`` or ``null``) and whether the
+    reproducibility gate was *recorded* (``recorded_g4``).  The ledger row is
+    the only other place those two readings live, so an entry can call a
+    metricless round measured, or record a gate whose tick its row never set,
+    while every count and cross in the same file still adds up.
+
+    The entry's decision and date are already read by the tallies arm and are
+    not read again here.
+    """
+    path = root / "benchmarks/results/gate_registry.json"
+    if not path.is_file():
+        return []
+    registry = load(path)
+    entries = registry.get("entries") if isinstance(registry, dict) else None
+    if not isinstance(entries, list):
+        return []
+    rows = {}
+    for item in sorted((root / "benchmarks/ledger").glob("*.json")):
+        row = load(item)
+        if isinstance(row, dict):
+            rows[str(row.get("run_id") or item.stem)] = row
+    bad = []
+    for entry in entries:
+        if not isinstance(entry, dict):
+            continue
+        run_id = str(entry.get("run_id") or "")
+        row = rows.get(run_id)
+        if row is None:
+            continue
+        metrics = row.get("metrics")
+        if metrics is None:
+            shape = "null"
+        elif isinstance(metrics, dict) and not metrics:
+            shape = "empty"
+        else:
+            shape = "measured"
+        stated = entry.get("metrics")
+        if isinstance(stated, str) and stated in ("measured", "empty", "null") \
+                and stated != shape:
+            bad.append(f"{run_id}: the registry calls the round's metrics "
+                       f"{stated!r} over the ledger's {shape!r}")
+        tick = (row.get("gates") or {}).get("G4_reproducibility")
+        recorded = entry.get("recorded_g4")
+        if isinstance(tick, bool) and isinstance(recorded, bool) and recorded is not tick:
+            bad.append(f"{run_id}: the registry records G4 as {recorded} over the "
+                       f"ledger's {tick}")
+    return bad
+
+
 def _accuracy_gate_claim_unbound(root) -> list[str]:
     """A row that ticks the accuracy gate must carry a full accuracy block.
 
@@ -5132,6 +5186,7 @@ def main() -> int:
     bad_proposals_header = _proposals_header_unbound(root)
     bad_gate_dir_identity = _gate_dir_run_identity_unbound(root)
     bad_trend_figure = _perf_trend_figure_unbound(root)
+    bad_registry_reading = _registry_entry_reading_unbound(root)
 
     summary = (load(root / "benchmarks/results/dashboard/dashboard.json").get("summary") or {})
     printed = summary.get("accepted")
@@ -5289,6 +5344,8 @@ def main() -> int:
                                     "run: " + "; ".join(bad_gate_dir_identity)),
         (not bad_trend_figure, "the committed trend figure is not the archive's rows: "
                                 + "; ".join(bad_trend_figure)),
+        (not bad_registry_reading, "a registry entry's own reading is not its row's: "
+                                    + "; ".join(bad_registry_reading)),
         (not bad_proposal_ids, "a proposal file repeats an id: "
                                + "; ".join(bad_proposal_ids)),
         (not bad_scope, "a round changed less than the scope it was approved for: "
