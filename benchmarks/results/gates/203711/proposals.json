@@ -1,0 +1,61 @@
+{
+ "run_id": "203711",
+ "agent": "agent1",
+ "base_sha": "67e8099d20692378b50b59f4a983f3a684bad2f9",
+ "proposals": [
+  {
+   "id": "proposals-ids-unique-203711",
+   "lane": "read-only-checker",
+   "claim": "within one proposal file every string id is distinct",
+   "measured": {
+    "records_with_a_string_id": 161,
+    "records_with_distinct_ids": 161
+   },
+   "outcome": "approved",
+   "files": [
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_proposals_ids_unique.py"
+   ],
+   "note": "no timed file is written; the arm reads one record's own ids"
+  },
+  {
+   "id": "approved-proposal-echo-203711",
+   "lane": "read-only-checker",
+   "claim": "a record's approved_proposal equals the id its decision approved",
+   "measured": {
+    "pairs": 638,
+    "agreeing": 520,
+    "differing": 118
+   },
+   "outcome": "rejected",
+   "why": "118 of 638 pairs differ: older records put the proposal's whole claim sentence in approved_proposal and the decision uses a slug (000053, 001003), so the arm would red history for a spelling the archive never unified",
+   "files": []
+  },
+  {
+   "id": "approved-id-listed-in-proposals-203711",
+   "lane": "read-only-checker",
+   "claim": "the approved id appears among the proposals the file lists",
+   "measured": {
+    "records_with_both": 166,
+    "listed": 158,
+    "missing": 8
+   },
+   "outcome": "rejected",
+   "why": "8 of 166 records approve an id their proposal file does not list (084149, 094245, 103629 and five more); the decision is a separate document and the archive lets it name an id the lane file omitted",
+   "files": []
+  },
+  {
+   "id": "changed-files-lists-own-record-203711",
+   "lane": "read-only-checker",
+   "claim": "a record's changed_files includes the record itself",
+   "measured": {
+    "records_with_changed_files": 1340,
+    "listing_their_own_file": 1241,
+    "omitting_it": 99
+   },
+   "outcome": "rejected",
+   "why": "99 of 1340 records omit themselves (000002, 001245, 002002-r2 and the rest); the convention only became common later, so the arm would red the early archive",
+   "files": []
+  }
+ ]
+}

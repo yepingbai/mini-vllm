@@ -1,0 +1,28 @@
+{
+ "run_id": "203711",
+ "tl": "lead",
+ "approved": {
+  "id": "proposals-ids-unique-203711",
+  "landed": {
+   "commit": "67e8099d20692378b50b59f4a983f3a684bad2f9",
+   "files": [
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_proposals_ids_unique.py"
+   ]
+  }
+ },
+ "rejected": [
+  {
+   "id": "approved-proposal-echo-203711",
+   "why": "118 of 638 pairs differ: older records put the proposal's whole claim sentence in approved_proposal and the decision uses a slug (000053, 001003), so the arm would red history for a spelling the archive never unified"
+  },
+  {
+   "id": "approved-id-listed-in-proposals-203711",
+   "why": "8 of 166 records approve an id their proposal file does not list (084149, 094245, 103629 and five more); the decision is a separate document and the archive lets it name an id the lane file omitted"
+  },
+  {
+   "id": "changed-files-lists-own-record-203711",
+   "why": "99 of 1340 records omit themselves (000002, 001245, 002002-r2 and the rest); the convention only became common later, so the arm would red the early archive"
+  }
+ ]
+}

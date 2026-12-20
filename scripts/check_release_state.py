@@ -4497,6 +4497,53 @@ def _gate_warmup_fields_unbound(root) -> list[str]:
     return bad
 
 
+def _proposals_ids_unique_unbound(root) -> list[str]:
+    """A record's proposals must each carry their own id.
+
+    ``proposals.json`` is the lane record: every entry states an ``id`` and the
+    decision that follows approves one of them by that id.  The arms that read
+    the proposal file read the approval and the landed files; none checked that
+    the ids it approves can be told apart, so a lane could file two proposals
+    under one id and the decision's approval would name both -- the record would
+    say which id it took but not which proposal.
+    Measured: 161 records list at least one string id and in all 161 the ids
+    within a record are distinct.
+
+    Not judged: an entry without a string id (older lanes wrote bare claim
+    objects), an empty proposal list, and the ids of one record against another
+    (proposal ids are only unique within their own round).
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    if not gates.is_dir():
+        return bad
+    for path in sorted(gates.glob("*/proposals.json")):
+        doc = load(path)
+        if not isinstance(doc, dict):
+            continue
+        proposals = doc.get("proposals")
+        if not isinstance(proposals, list):
+            continue
+        ids = [
+            entry["id"].strip()
+            for entry in proposals
+            if isinstance(entry, dict) and isinstance(entry.get("id"), str) and entry["id"].strip()
+        ]
+        seen: set[str] = set()
+        repeated: list[str] = []
+        for name in ids:
+            if name in seen and name not in repeated:
+                repeated.append(name)
+            seen.add(name)
+        if not repeated:
+            continue
+        bad.append(
+            f"gates/{path.parent.name}/proposals.json files {len(ids)} id(s) but repeats "
+            f"{', '.join(repeated[:3])}: the approval cannot name one proposal"
+        )
+    return bad
+
+
 def _gate_cycle_field_identity_unbound(root) -> list[str]:
     """A gate document must state the cycle whose directory holds it.
 
@@ -6821,6 +6868,7 @@ def main() -> int:
     bad_pytest_command_scope = _pytest_command_scope_unbound(root)
     bad_gate_config_rounds = _gate_config_rounds_unbound(root)
     bad_gate_warmup_fields = _gate_warmup_fields_unbound(root)
+    bad_proposals_ids_unique = _proposals_ids_unique_unbound(root)
     bad_gate_cycle_field_identity = _gate_cycle_field_identity_unbound(root)
     bad_pytest_run_id_identity = _pytest_run_id_identity_unbound(root)
     bad_pytest_command_scope_agreement = _pytest_command_scope_agreement_unbound(root)
@@ -7052,6 +7100,9 @@ def main() -> int:
         (not bad_ledger_gate_model_echo,
          "a ledger row names a different model than its gate measured: "
          + "; ".join(bad_ledger_gate_model_echo)),
+        (not bad_proposals_ids_unique,
+         "a proposal file repeats an id its approval must name: "
+         + "; ".join(bad_proposals_ids_unique)),
         (not bad_gate_cycle_field_identity,
          "a gate document states a cycle other than the directory that holds it: "
          + "; ".join(bad_gate_cycle_field_identity)),
