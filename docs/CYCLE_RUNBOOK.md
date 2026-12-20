@@ -53398,3 +53398,9 @@ runbook 是只能追加的，那些句子改不了；判它们只会永久报同
 `scripts/check_release_state.py` 新增 `_version_index_names_live_bundles_unbound`——`benchmarks/results/versions/index.json` 列出的每个 `vNNN` 必须有对应目录，`latest` 必须是列表里的一个，`count` 必须等于列表长度。趋势页、看板和比较工具都照着这张表列版本，此前没人把它和它描述的目录比过，于是索引可以列一个从没写出来的快照、或者把 `latest` 指向自己没列的版本。实测 **11** 条全对：11 个都存在，`count` 一致，`latest` 在列。
 
 新增 `tests/test_check_release_state_version_index_names_live_bundles.py`（16 个用例）。预发布切片 151 个文件 **2173 passed / 0 failed**，用时 305.38 秒（`/tmp/pytest222405_pre.log`，落盘 22:30:10）；基线 2157 → 2173（+16）。
+
+## 7.707 发布后实测（2026-12-20 22:40）：同一片 151 个文件，2173 passed / 0 failed
+
+发布后同一切片（`/tmp/scope222405.txt`，151 个文件）**2173 passed / 0 failed**，用时 305.11 秒（日志落盘 22:40:18），与 `pytest.json` 记的 2173 一致；预发布那一片也全绿。
+
+`prerelease` 推进到 `2adb8a9b`（`457b384b..2adb8a9b`，施工 `21f242da` + 产物 `9f81ee0a` + 派生）。`check_evidence.py` PASS，`check_release_state.py --ref HEAD` 报 `problems: []`。
