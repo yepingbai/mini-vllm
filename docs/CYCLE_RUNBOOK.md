@@ -53644,3 +53644,9 @@ runbook 是只能追加的，那些句子改不了；判它们只会永久报同
 发布后同一切片（`/tmp/scope044443.txt`，171 个文件）**2496 passed / 0 failed**，用时 327.46 秒（日志落盘 05:18:21）。这证实预发布那三条红的确只来自「读到了写了一半的轮次」：产物与 ledger 行补齐、看板重建之后，同一条命令整片全绿。预发布记录仍按红保留在 `pytest.json`（2493 passed / 3 failed），本轮按 **timeout** 记账。
 
 `prerelease` 推进到 `8bc967b5`（`9b5c0fc4..8bc967b5`，施工 `c272acef`，无新版本快照——只有 accepted 才新增版本号）。`check_evidence.py` PASS，`check_release_state.py --ref HEAD` 报 `problems: []`。
+
+## 7.748 第 052103 轮：版本索引的时间戳不得早于它所列的最新一项（新增只读臂，无性能主张）
+
+`scripts/check_release_state.py` 新增 `_version_index_is_stamped_after_its_entries_unbound`——`benchmarks/results/versions/index.json` 在它所索引的链条旁边写着 `updated_at`：这文件在新增一次发布时被重写，所以这个戳就是最新一项加入链条的那一刻。标签臂读每一项落在哪个位置，日期臂读各项之间的先后，看板臂读三块重建的板——但没有任何臂读过这个戳，于是一份 `updated_at` 早于它自己最新一项的索引会声称它被写下的时刻还没有列出那次发布，这正是手合并或还原过的索引的样子。实测 `updated_at` 为 2026-12-03T03:37:08+0800，最新一项为 2026-12-03T03:37:06+0800。
+
+新增 `tests/test_check_release_state_version_index_is_stamped_after_its_entries.py`（19 个用例）。

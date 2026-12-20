@@ -4497,6 +4497,72 @@ def _gate_warmup_fields_unbound(root) -> list[str]:
     return bad
 
 
+def _version_index_is_stamped_after_its_entries_unbound(root) -> list[str]:
+    """The version index must be stamped no earlier than the entries it lists.
+
+    ``versions/index.json`` carries ``updated_at`` beside the chain it indexes: the
+    file is rewritten when a release is added, so its stamp is the moment the newest
+    entry became part of the chain.  The label arm reads where each entry sits, the
+    date arm reads the entries against each other, and the board arm reads the three
+    regenerated boards -- none of them reads this stamp, so an index whose
+    ``updated_at`` predates its own newest entry claims it was written before it
+    already listed a release, which is what a hand-merged or restored index looks
+    like.  Measured: ``updated_at`` 2026-12-03T03:37:08+0800, newest entry
+    2026-12-03T03:37:06+0800.
+    """
+    bad: list[str] = []
+    path = Path(root) / "benchmarks" / "results" / "versions" / "index.json"
+    if not path.is_file():
+        return bad
+    try:
+        doc = load(path)
+    except (OSError, ValueError):
+        return bad
+    if not isinstance(doc, dict):
+        return bad
+
+    def instant(value):
+        if not isinstance(value, str):
+            return None
+        text = value.strip()
+        if not text:
+            return None
+        try:
+            stamp = datetime.fromisoformat(text.replace("Z", "+00:00"))
+        except ValueError:
+            return None
+        if stamp.tzinfo is None:
+            return None
+        return stamp
+
+    stamp = instant(doc.get("updated_at"))
+    if stamp is None:
+        return bad
+    entries = doc.get("versions")
+    if not isinstance(entries, list):
+        return bad
+    newest = None
+    newest_label = None
+    for rank, entry in enumerate(entries, 1):
+        if not isinstance(entry, dict):
+            continue
+        entry_stamp = instant(entry.get("created_at"))
+        if entry_stamp is None:
+            continue
+        if newest is None or entry_stamp > newest:
+            newest = entry_stamp
+            label = entry.get("version")
+            newest_label = label if isinstance(label, str) else f"entry {rank}"
+    if newest is None:
+        return bad
+    if stamp < newest:
+        bad.append(
+            f"benchmarks/results/versions/index.json is stamped {doc.get('updated_at')} "
+            f"but lists {newest_label}, a release created later"
+        )
+    return bad
+
+
 def _version_index_chain_is_dated_in_rank_order_unbound(root) -> list[str]:
     """The chain's dates must rise with its ranks.
 
@@ -8289,6 +8355,7 @@ def main() -> int:
     bad_regenerated_boards_are_stamped_after_the_rows_they_summarize = _regenerated_boards_are_stamped_after_the_rows_they_summarize_unbound(root)
     bad_publish_stamps_declare_their_contract_and_refs = _publish_stamps_declare_their_contract_and_refs_unbound(root)
     bad_runbook_headings_are_distinct_and_in_order = _runbook_headings_are_distinct_and_in_order_unbound(root)
+    bad_version_index_is_stamped_after_its_entries = _version_index_is_stamped_after_its_entries_unbound(root)
     bad_version_index_chain_is_dated_in_rank_order = _version_index_chain_is_dated_in_rank_order_unbound(root)
     bad_version_index_label_is_its_rank = _version_index_label_is_its_rank_unbound(root)
     bad_published_stamp_ids_full = _published_stamp_ids_full_unbound(root)
@@ -8596,6 +8663,9 @@ def main() -> int:
         (not bad_runbook_headings_are_distinct_and_in_order,
          "the runbook numbers a section twice or out of order: "
          + "; ".join(bad_runbook_headings_are_distinct_and_in_order)),
+        (not bad_version_index_is_stamped_after_its_entries,
+         "the version index is stamped before the newest release it lists: "
+         + "; ".join(bad_version_index_is_stamped_after_its_entries)),
         (not bad_version_index_chain_is_dated_in_rank_order,
          "a version index entry is dated before the release it lands after: "
          + "; ".join(bad_version_index_chain_is_dated_in_rank_order)),

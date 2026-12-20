@@ -1,0 +1,32 @@
+{
+  "run_id": "052103",
+  "agent": "agent1",
+  "base_sha": "323a0294260ff878a357f4bf68d1b8c210e99598",
+  "proposals": [
+    {
+      "id": "052103-reader-index-stamp",
+      "lane": "lane1",
+      "kind": "read_only_reader_arm",
+      "title": "the version index must be stamped no earlier than the entries it lists",
+      "why": "index.json carries updated_at beside the chain it indexes and no arm reads it anywhere; an index whose stamp predates its own newest entry claims it was written before it already listed that release, which is what a hand-merged or restored index looks like",
+      "files": [
+        "scripts/check_release_state.py",
+        "tests/test_check_release_state_version_index_is_stamped_after_its_entries.py"
+      ]
+    },
+    {
+      "id": "052103-lane2-perf",
+      "lane": "lane2",
+      "kind": "perf",
+      "title": "prefill attention chunk reuse",
+      "why": "unmeasured candidate; a perf change cannot share a read-only round"
+    },
+    {
+      "id": "052103-lane3-bench",
+      "lane": "lane3",
+      "kind": "bench_harness",
+      "title": "gate repetition accounting",
+      "why": "touches the measured path, out of scope for a read-only round"
+    }
+  ]
+}
