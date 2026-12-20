@@ -1,0 +1,61 @@
+{
+ "run_id": "145929",
+ "agent": "agent1",
+ "base_sha": "2b3950e2dc33acdd7d186daae8053e242525e957",
+ "proposals": [
+  {
+   "id": "gate-warmup-unit-145929",
+   "lane": "read-only-checker",
+   "claim": "a gate declares burn_in, cooldown and min_samples as one contract",
+   "measured": {
+    "archived_configs": 74,
+    "declaring_all_three": 65,
+    "declaring_none": 9,
+    "declaring_a_subset": 0
+   },
+   "outcome": "approved",
+   "files": [
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_gate_warmup_fields.py"
+   ],
+   "note": "no timed file is read or written; the arm reads benchmarks/results/gates/*/comparison.json config"
+  },
+  {
+   "id": "gate-passes-only-with-accuracy-145929",
+   "lane": "read-only-checker",
+   "claim": "a gate marked passed also cleared its accuracy block",
+   "measured": {
+    "gates_with_an_accuracy_block": 72,
+    "passing_gates": 4,
+    "violations": 0
+   },
+   "outcome": "rejected",
+   "note": "clean but the implication is judged on the four passing gates only; the other 68 say nothing about it"
+  },
+  {
+   "id": "gate-accuracy-ratio-145929",
+   "lane": "read-only-checker",
+   "claim": "the gate's token_agreement equals exact over total",
+   "measured": {
+    "blocks": 72,
+    "mismatches": 0,
+    "distinct_exact_values": [
+     12
+    ]
+   },
+   "outcome": "rejected",
+   "note": "all 72 blocks record exact 12 of 12, so the ratio is 1.0 everywhere and the arm would carry no information until a gate failed a case"
+  },
+  {
+   "id": "gate-runs-no-sentinel-cases-145929",
+   "lane": "read-only-checker",
+   "claim": "a gate runs none of the sentinel cases",
+   "measured": {
+    "configs": 74,
+    "non_empty": 0
+   },
+   "outcome": "rejected",
+   "note": "clean, but a gate that adds sentinel cases is a stricter gate, not a broken one, so an arm demanding emptiness would red on a legitimate choice"
+  }
+ ]
+}
