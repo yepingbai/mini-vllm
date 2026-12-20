@@ -4497,6 +4497,64 @@ def _gate_warmup_fields_unbound(root) -> list[str]:
     return bad
 
 
+def _gate_registry_totals_its_entries_unbound(root) -> list[str]:
+    """The gate registry's cross-tab must total the entries it lists.
+
+    ``gate_registry.json`` publishes ``entries`` (one row per ledger record) and, beside
+    them, a ``by_decision`` cross-tab of decision x status that the dashboard prints as
+    the project's shape, plus ``summary.entries``.  Nothing related the aggregates to the
+    rows they aggregate, so a registry could count a round once in the table and twice in
+    the totals -- the numbers readers use to judge how much of the history was actually
+    measured -- while every entry stayed individually true.  Measured: 1507 entries, the
+    four decision totals and all 24 cells agree with the rows, and the summary count is
+    the length of the list.
+    """
+    bad: list[str] = []
+    path = Path(root) / "benchmarks" / "results" / "gate_registry.json"
+    if not path.is_file():
+        return bad
+    try:
+        doc = load(path)
+    except (OSError, ValueError):
+        return bad
+    if not isinstance(doc, dict):
+        return bad
+    entries = doc.get("entries")
+    if not isinstance(entries, list):
+        return bad
+    cells: dict[tuple[str, str], int] = {}
+    for row in entries:
+        if not isinstance(row, dict):
+            continue
+        decision, status = row.get("decision"), row.get("status")
+        if not isinstance(decision, str) or not isinstance(status, str):
+            continue
+        cells[(decision, status)] = cells.get((decision, status), 0) + 1
+    table = doc.get("by_decision")
+    if isinstance(table, dict):
+        for decision, row in table.items():
+            if not isinstance(decision, str) or not isinstance(row, dict):
+                continue
+            for status, stated in row.items():
+                if isinstance(stated, bool) or not isinstance(stated, (int, float)):
+                    continue
+                counted = cells.get((decision, str(status)), 0)
+                if float(stated) != float(counted):
+                    bad.append(
+                        f"gate_registry.json counts {stated} entries for {decision}/{status}, "
+                        f"but its own entries list holds {counted}"
+                    )
+    summary = doc.get("summary")
+    if isinstance(summary, dict):
+        stated = summary.get("entries")
+        if isinstance(stated, (int, float)) and not isinstance(stated, bool):
+            if float(stated) != float(len(entries)):
+                bad.append(
+                    f"gate_registry.json summarises {stated} entries, but lists {len(entries)}"
+                )
+    return bad
+
+
 def _dashboard_summary_names_the_latest_release_unbound(root) -> list[str]:
     """The dashboard headline must describe the newest release the index lists.
 
@@ -7572,6 +7630,7 @@ def main() -> int:
     bad_version_index_cumulative_is_the_product = _version_index_cumulative_is_the_product_unbound(root)
     bad_dashboard_versions_echo_the_index = _dashboard_versions_echo_the_index_unbound(root)
     bad_dashboard_summary_names_the_latest_release = _dashboard_summary_names_the_latest_release_unbound(root)
+    bad_gate_registry_totals_its_entries = _gate_registry_totals_its_entries_unbound(root)
     bad_published_stamp_ids_full = _published_stamp_ids_full_unbound(root)
     bad_proposals_ids_unique = _proposals_ids_unique_unbound(root)
     bad_gate_cycle_field_identity = _gate_cycle_field_identity_unbound(root)
@@ -7844,6 +7903,9 @@ def main() -> int:
         (not bad_dashboard_summary_names_the_latest_release,
          "the dashboard headline does not name the newest release in the index: "
          + "; ".join(bad_dashboard_summary_names_the_latest_release)),
+        (not bad_gate_registry_totals_its_entries,
+         "the gate registry's totals do not equal the entries it lists: "
+         + "; ".join(bad_gate_registry_totals_its_entries)),
         (not bad_published_stamp_ids_full,
          "a publish stamp names an id that is not a full object name: "
          + "; ".join(bad_published_stamp_ids_full)),

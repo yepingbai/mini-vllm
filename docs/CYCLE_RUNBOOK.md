@@ -53488,3 +53488,9 @@ runbook 是只能追加的，那些句子改不了；判它们只会永久报同
 发布后同一切片（`/tmp/scope002621.txt`，158 个文件）**2285 passed / 0 failed**，用时 315.66 秒（日志落盘 00:43:09），与 `pytest.json` 记的 2285 一致；预发布那一片也全绿。
 
 `prerelease` 推进到 `f7b6ec2e`（`9e9098ed..f7b6ec2e`，施工 `1d56277d` + 产物 `39dc2aa0` + 派生 `f7b6ec2e`）。施工提交落在 00:32:39，比 T+6（00:32:21）晚 18 秒，原因是 158 文件切片本身就要 312 秒。本轮 cherry-pick 三个提交一次通过（上一轮教训：提交 sha 在切分支前先取好）。`check_evidence.py` PASS，`check_release_state.py --ref HEAD` 报 `problems: []`。
+
+## 7.722 第 004548-r2 轮：门禁登记表的决策×状态合计必须等于它自己列出的条目（新增只读臂，无性能主张）
+
+`scripts/check_release_state.py` 新增 `_gate_registry_totals_its_entries_unbound`——`gate_registry.json` 一边列 `entries`（每条 ledger 记录一行），一边给出 `by_decision` 的决策×状态交叉表（看板用它展示「历史里到底有多少轮真被量过」），还有 `summary.entries`。此前没有任何一处把这些合计与它们合计的那些行对过，于是登记表可以在表里数一次、在合计里数两次，而每一行单看都是真的。实测 **1507 条条目，4 个决策合计与全部 24 个格子都与行一致，`summary.entries` 正是列表长度**。
+
+新增 `tests/test_check_release_state_gate_registry_totals_its_entries.py`（16 个用例）。预发布切片 159 个文件 **2301 passed / 0 failed**，用时 315.31 秒（`/tmp/pytest004548-r2_pre.log`，落盘 00:51:44）；基线 2285 → 2301（+16）。施工提交比 T+6（00:51:48）早 4 秒落地。
