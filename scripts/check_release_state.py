@@ -4497,6 +4497,58 @@ def _gate_warmup_fields_unbound(root) -> list[str]:
     return bad
 
 
+def _pytest_scope_file_agreement_unbound(root) -> list[str]:
+    """A pytest scope list must cover exactly the scope file the record cites.
+
+    A newer ``pytest.json`` names the scope it ran twice: once as ``scope_file``
+    (the list the command expanded) and once as ``files`` (the paths it says it
+    covered).  The arms that read the record read its counts and, since this
+    session, that ``files`` resolves -- none compared the two statements, so a
+    record could cite a scope file and list a different (or truncated) set and
+    still count as evidence for the suite it claims.  Measured: 24 records carry
+    both and in all 24 the two name the same set of files; five of them list the
+    paths in a different order, which is a spelling, not a disagreement.
+
+    Not judged: a record without a ``files`` list or without a ``scope_file``
+    string, a scope file that is not readable on this machine (the paths point
+    into /tmp, so absence is expected and is not a violation), and the order of
+    either side.
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    if not gates.is_dir():
+        return bad
+    for path in sorted(gates.glob("*/pytest.json")):
+        doc = load(path)
+        if not isinstance(doc, dict):
+            continue
+        files = doc.get("files")
+        scope = doc.get("scope_file")
+        if not isinstance(files, list) or not files or not isinstance(scope, str) or not scope.strip():
+            continue
+        scope_path = Path(scope.strip())
+        if not scope_path.is_absolute():
+            scope_path = Path(root) / scope_path
+        try:
+            if not scope_path.is_file():
+                continue
+            lines = [line.strip() for line in scope_path.read_text(encoding="utf-8").splitlines() if line.strip()]
+        except OSError:
+            continue
+        listed = {os.path.normpath(str(entry)).replace(os.sep, "/") for entry in files if isinstance(entry, str)}
+        recorded = {os.path.normpath(line).replace(os.sep, "/") for line in lines}
+        if listed == recorded:
+            continue
+        only_list = sorted(listed - recorded)
+        only_file = sorted(recorded - listed)
+        bad.append(
+            f"gates/{path.parent.name}/pytest.json lists {len(listed)} files but the scope file "
+            f"{scope.strip()!r} names {len(recorded)}; only in files={only_list[:3]}, only in the "
+            f"scope file={only_file[:3]}"
+        )
+    return bad
+
+
 def _regenerated_artifacts_unbound(root) -> list[str]:
     """A record that says publish regenerates files must name files the tree has.
 
@@ -6611,6 +6663,7 @@ def main() -> int:
     bad_pytest_command_scope = _pytest_command_scope_unbound(root)
     bad_gate_config_rounds = _gate_config_rounds_unbound(root)
     bad_gate_warmup_fields = _gate_warmup_fields_unbound(root)
+    bad_pytest_scope_file_agreement = _pytest_scope_file_agreement_unbound(root)
     bad_regenerated_artifacts = _regenerated_artifacts_unbound(root)
     bad_pytest_scope_files = _pytest_scope_files_unbound(root)
     bad_gate_round_design = _gate_round_design_unbound(root)
@@ -6837,6 +6890,9 @@ def main() -> int:
         (not bad_ledger_gate_model_echo,
          "a ledger row names a different model than its gate measured: "
          + "; ".join(bad_ledger_gate_model_echo)),
+        (not bad_pytest_scope_file_agreement,
+         "a pytest record disagrees with the scope file it cites: "
+         + "; ".join(bad_pytest_scope_file_agreement)),
         (not bad_regenerated_artifacts,
          "a record names a publish-regenerated artifact the tree does not have: "
          + "; ".join(bad_regenerated_artifacts)),
