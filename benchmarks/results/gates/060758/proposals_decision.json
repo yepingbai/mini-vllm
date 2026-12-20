@@ -4,7 +4,7 @@
   "approved": {
     "id": "060758-reader-snapshot-stamp",
     "landed": {
-      "commit": "PLACEHOLDER",
+      "commit": "92d96d0b63e17dfb040317299a34d25b00e0abc0",
       "files": [
         "scripts/check_release_state.py",
         "tests/test_check_release_state_version_snapshot_follows_the_release_it_records.py"
