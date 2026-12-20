@@ -4497,6 +4497,69 @@ def _gate_warmup_fields_unbound(root) -> list[str]:
     return bad
 
 
+def _row_after_gate_completion_unbound(root) -> list[str]:
+    """A ledger row must be written after the gate it records has finished.
+
+    ``comparison.json`` dates itself at the start of the gate and states how long
+    the gate took, so its end is ``created_at + duration_s``; the ledger row is
+    dated separately when the cycle is recorded.  No arm read the two together,
+    so a row could be dated before the gate it summarises had finished -- a
+    record written from a result that did not exist yet, and the archive would
+    present it as an ordinary entry.
+
+    Measured: 74 archived rows are dated after their gate's end, with the
+    closest at 054005 finishing 248.31 s after its start and the row landing
+    9.69 s later -- no pair leans on the rounding.
+
+    Not judged: a gate with no row, a gate without both timestamps or without a
+    numeric ``duration_s``, a timestamp that does not parse or carries no
+    offset, and a pair whose zones disagree -- silence is not a violation.
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    if not gates.is_dir():
+        return bad
+
+    def instant(text):
+        if not isinstance(text, str) or not text.strip():
+            return None
+        value = text.strip()
+        if len(value) > 5 and value[-5] in "+-" and value[-4:].isdigit():
+            value = f"{value[:-2]}:{value[-2:]}"
+        try:
+            return datetime.fromisoformat(value)
+        except (TypeError, ValueError):
+            return None
+
+    for path in sorted(gates.glob("*/comparison.json")):
+        run = path.parent.name
+        row_path = Path(root) / "benchmarks" / "ledger" / f"{run}.json"
+        if not row_path.is_file():
+            continue
+        doc = load(path)
+        row = load(row_path)
+        if not isinstance(doc, dict) or not isinstance(row, dict):
+            continue
+        started = instant(doc.get("created_at"))
+        recorded = instant(row.get("created_at"))
+        duration = doc.get("duration_s")
+        if started is None or recorded is None:
+            continue
+        if isinstance(duration, bool) or not isinstance(duration, (int, float)):
+            continue
+        finished = started + timedelta(seconds=float(duration))
+        if (finished.tzinfo is None) != (recorded.tzinfo is None):
+            continue
+        if recorded >= finished:
+            continue
+        bad.append(
+            f"gates/{run}: the gate started at {doc.get('created_at')} and took "
+            f"{float(duration)}s, but its ledger row is dated "
+            f"{row.get('created_at')} -- before the gate finished"
+        )
+    return bad
+
+
 def _gate_accuracy_duration_unbound(root) -> list[str]:
     """A gate's accuracy pass must fit inside the duration it reports.
 
@@ -6398,6 +6461,7 @@ def main() -> int:
     bad_pytest_command_scope = _pytest_command_scope_unbound(root)
     bad_gate_config_rounds = _gate_config_rounds_unbound(root)
     bad_gate_warmup_fields = _gate_warmup_fields_unbound(root)
+    bad_row_after_gate_completion = _row_after_gate_completion_unbound(root)
     bad_gate_accuracy_duration = _gate_accuracy_duration_unbound(root)
     bad_gate_argv_model = _gate_argv_model_unbound(root)
     bad_ledger_gate_model_echo = _ledger_gate_model_echo_unbound(root)
@@ -6620,6 +6684,9 @@ def main() -> int:
         (not bad_ledger_gate_model_echo,
          "a ledger row names a different model than its gate measured: "
          + "; ".join(bad_ledger_gate_model_echo)),
+        (not bad_row_after_gate_completion,
+         "a ledger row is dated before the gate it records had finished: "
+         + "; ".join(bad_row_after_gate_completion)),
         (not bad_gate_accuracy_duration,
          "a gate's accuracy pass ran longer than the whole gate: "
          + "; ".join(bad_gate_accuracy_duration)),
