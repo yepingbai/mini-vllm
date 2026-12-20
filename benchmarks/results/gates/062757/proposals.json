@@ -1,0 +1,32 @@
+{
+  "run_id": "062757",
+  "agent": "agent1",
+  "base_sha": "d11213047581c5bb7c05bc41d0744631e89fe6ee",
+  "proposals": [
+    {
+      "id": "062757-reader-baseline-ref",
+      "lane": "lane1",
+      "kind": "read_only_reader_arm",
+      "title": "every accepted bundle must have been measured against prerelease",
+      "why": "manifest.json records baseline_ref and no arm read it at all; a bundle could declare a baseline on main or another ref while every reader of that bundle still sees a clean accepted release",
+      "files": [
+        "scripts/check_release_state.py",
+        "tests/test_check_release_state_version_baseline_ref_is_the_prerelease.py"
+      ]
+    },
+    {
+      "id": "062757-lane2-perf",
+      "lane": "lane2",
+      "kind": "perf",
+      "title": "prefill attention chunk reuse",
+      "why": "unmeasured candidate; a perf change cannot share a read-only round"
+    },
+    {
+      "id": "062757-lane3-bench",
+      "lane": "lane3",
+      "kind": "bench_harness",
+      "title": "gate repetition accounting",
+      "why": "touches the measured path, out of scope for a read-only round"
+    }
+  ]
+}

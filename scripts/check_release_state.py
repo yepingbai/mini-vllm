@@ -4497,6 +4497,41 @@ def _gate_warmup_fields_unbound(root) -> list[str]:
     return bad
 
 
+def _version_baseline_ref_is_the_prerelease_unbound(root) -> list[str]:
+    """Every accepted bundle must have been measured against ``prerelease``.
+
+    ``versions/vNNN/manifest.json`` records ``baseline_ref``: the ref the accepted
+    round's gate compared against.  The archive's rule is that a round measures the
+    candidate against ``prerelease`` and never against ``main`` -- ``main`` is not
+    touched by any cycle.  No arm read ``baseline_ref`` at all, so a bundle could
+    declare a baseline on another ref and every reader of that bundle would still
+    see a clean accepted release.  Measured: 11 bundles, all state ``prerelease``.
+    """
+    bad: list[str] = []
+    versions = Path(root) / "benchmarks" / "results" / "versions"
+    if not versions.is_dir():
+        return bad
+    for path in sorted(versions.glob("v*/manifest.json")):
+        try:
+            manifest = load(path)
+        except (OSError, ValueError):
+            continue
+        if not isinstance(manifest, dict):
+            continue
+        stated = manifest.get("baseline_ref")
+        if not isinstance(stated, str) or not stated.strip():
+            continue
+        if stated.strip() != "prerelease":
+            name = manifest.get("version")
+            if not isinstance(name, str) or not name:
+                name = path.parent.name
+            bad.append(
+                f"versions/{name}/manifest.json states baseline_ref {stated!r}: every "
+                f"accepted round is measured against prerelease"
+            )
+    return bad
+
+
 def _version_snapshot_follows_the_release_it_records_unbound(root) -> list[str]:
     """A bundle's snapshot stamp must not precede the release it records.
 
@@ -8465,6 +8500,7 @@ def main() -> int:
     bad_regenerated_boards_are_stamped_after_the_rows_they_summarize = _regenerated_boards_are_stamped_after_the_rows_they_summarize_unbound(root)
     bad_publish_stamps_declare_their_contract_and_refs = _publish_stamps_declare_their_contract_and_refs_unbound(root)
     bad_runbook_headings_are_distinct_and_in_order = _runbook_headings_are_distinct_and_in_order_unbound(root)
+    bad_version_baseline_ref_is_the_prerelease = _version_baseline_ref_is_the_prerelease_unbound(root)
     bad_version_snapshot_follows_the_release_it_records = _version_snapshot_follows_the_release_it_records_unbound(root)
     bad_landed_files_are_declared_by_the_round = _landed_files_are_declared_by_the_round_unbound(root)
     bad_version_index_is_stamped_after_its_entries = _version_index_is_stamped_after_its_entries_unbound(root)
@@ -8775,6 +8811,9 @@ def main() -> int:
         (not bad_runbook_headings_are_distinct_and_in_order,
          "the runbook numbers a section twice or out of order: "
          + "; ".join(bad_runbook_headings_are_distinct_and_in_order)),
+        (not bad_version_baseline_ref_is_the_prerelease,
+         "a version bundle declares a baseline on another ref: "
+         + "; ".join(bad_version_baseline_ref_is_the_prerelease)),
         (not bad_version_snapshot_follows_the_release_it_records,
          "a version bundle is snapshotted before the release it records: "
          + "; ".join(bad_version_snapshot_follows_the_release_it_records)),

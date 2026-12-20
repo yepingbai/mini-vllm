@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-21T06:14:27+0800",
+ "generated_at": "2026-12-21T06:28:23+0800",
  "git": {
-  "branch": "bench-dev-improved-060758-agent1",
-  "head_sha": "28dbeff0",
-  "head_subject": "bench: file cycle 060758 decision record"
+  "branch": "bench-dev-improved-062757-agent1",
+  "head_sha": "d1121304",
+  "head_subject": "docs: post-publish slice for cycle 060758 (2550 passed)"
  },
  "summary": {
-  "cycles": 1523,
+  "cycles": 1524,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 1.0995477010754384,
@@ -18287,6 +18287,18 @@
    "n": 1523,
    "run_id": "060758",
    "created_at": "2026-12-21T06:08:25+0800",
+   "decision": "rejected",
+   "perf_index": null,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 1524,
+   "run_id": "062757",
+   "created_at": "2026-12-21T06:28:20+0800",
    "decision": "rejected",
    "perf_index": null,
    "cumulative": 2.8371683108159402,
