@@ -1,0 +1,28 @@
+{
+ "run_id": "152953",
+ "tl": "lead",
+ "approved": {
+  "id": "gate-model-identity-152953",
+  "landed": {
+   "commit": "3af48f4fd5a6e459dff6a3ec3388c9e1bceb1bc5",
+   "files": [
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_gate_model_identity.py"
+   ]
+  }
+ },
+ "rejected": [
+  {
+   "id": "gate-script-hash-152953",
+   "why": "only 3 of 65 recorded script hashes equal the current run_gate.py"
+  },
+  {
+   "id": "gate-env-snapshot-152953",
+   "why": "no archived gate records an env_start or env_end mapping"
+  },
+  {
+   "id": "gate-accuracy-threads-152953",
+   "why": "neither half records an accuracy thread count"
+  }
+ ]
+}
