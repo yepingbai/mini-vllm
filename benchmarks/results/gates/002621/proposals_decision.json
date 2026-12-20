@@ -1,0 +1,20 @@
+{
+ "run_id": "002621",
+ "tl": "agent1",
+ "approved": {
+  "id": "002621-reader-dashboard-headline",
+  "landed": {
+   "commit": "PLACEHOLDER",
+   "files": [
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_dashboard_summary_names_the_latest_release.py"
+   ]
+  }
+ },
+ "rejected": [
+  {
+   "id": "002621-lane2-perf",
+   "why": "one variable per round: the reader arm is this round's only change; an unmeasured attention change cannot share the cycle"
+  }
+ ]
+}

@@ -53476,3 +53476,9 @@ runbook 是只能追加的，那些句子改不了；判它们只会永久报同
 发布后同一切片（`/tmp/scope000708.txt`，157 个文件）**2269 passed / 0 failed**，用时 311.19 秒（日志落盘 00:23:39），与 `pytest.json` 记的 2269 一致；预发布那一片也全绿。
 
 `prerelease` 推进到 `01d0f9b8`（`e709d47b..01d0f9b8`，施工 `85e61f9a` + 产物 `2c802539` + 派生 `01d0f9b8`）。施工提交落在 00:13:07，比 T+6（00:13:08）早 1 秒。第一次往 `prerelease` cherry-pick 时把已合入的派生提交 `e709d47b` 又挑了一遍（`$(git rev-parse --short HEAD)` 在切到 `prerelease` 之后才展开，取到的是旧 tip），在 runbook 上撞出冲突；`--abort` 后按 `e5d2806b 3f7d061d 2cd4b077` 顺序重挑三个提交才干净落地——这是本轮唯一一次需要返工的动作。`check_evidence.py` PASS，`check_release_state.py --ref HEAD` 报 `problems: []`。
+
+## 7.720 第 002621 轮：看板头条必须指向索引里最新的那个版本（新增只读臂，无性能主张）
+
+`scripts/check_release_state.py` 新增 `_dashboard_summary_names_the_latest_release_unbound`——`dashboard.json` 的 `summary` 是发布页面顶部：已接受轮数、累计倍率、以及「当前版本」的轮次号。哪一个版本是当前版本，由 `versions/index.json` 决定。两份文件同一次 publish 重建，却没有任何一处把头条和最新快照绑起来，于是页面可以把一个最新 bundle 从未写过的累计倍率放在最显眼处——每个读者都会引用的那个数字——而整页看起来仍然自洽。实测 **11 个已接受版本，`accepted`/`cumulative`/`latest_cycle` 三项都指向最新那个版本**。
+
+新增 `tests/test_check_release_state_dashboard_summary_names_the_latest_release.py`（16 个用例）。预发布切片 158 个文件 **2285 passed / 0 failed**，用时 312.23 秒（`/tmp/pytest002621_pre.log`，落盘 00:32:33）；基线 2269 → 2285（+16）。切片本身已超过 T+6 时间盒，本轮施工提交比 T+6（00:32:21）晚约十几秒；照实记录。
