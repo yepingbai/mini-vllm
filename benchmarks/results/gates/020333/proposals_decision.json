@@ -4,7 +4,7 @@
  "approved": {
   "id": "020333-reader-version-date-echo",
   "landed": {
-   "commit": "PLACEHOLDER",
+   "commit": "87dd6f4d5d4fb215d8b82478f24a5dec57ad66b9",
    "files": [
     "scripts/check_release_state.py",
     "tests/test_check_release_state_version_index_echoes_the_row_timestamp.py"
