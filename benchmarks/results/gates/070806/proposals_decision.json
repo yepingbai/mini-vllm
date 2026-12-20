@@ -4,7 +4,7 @@
   "approved": {
     "id": "070806-reader-trend-figs",
     "landed": {
-      "commit": "PLACEHOLDER",
+      "commit": "49a7fecf",
       "files": [
         "scripts/check_release_state.py",
         "tests/test_check_release_state_trend_page_figures_resolve.py"
