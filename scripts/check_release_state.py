@@ -4497,6 +4497,53 @@ def _gate_warmup_fields_unbound(root) -> list[str]:
     return bad
 
 
+def _gate_commit_identity_unbound(root) -> list[str]:
+    """A gate's accuracy block must certify the commit its perf block timed.
+
+    ``comparison.json`` names the candidate twice: ``candidate`` for the timed
+    path and the accuracy block's ``git_commit`` / ``git_branch`` for the run
+    that certified the output.  The weights arm reads the model sha256; nothing
+    read the tree those weights were loaded from, so a file can time commit A and
+    certify commit B with the same checkpoint and every other arm stays green --
+    the ratios then describe a tree the certified output never came from.
+
+    Measured: 72 archived gates record both sides, and all 72 agree on the commit
+    sha and on the branch.
+
+    Not judged: a gate missing either half, and any side where the value is
+    absent or not a string -- silence is not disagreement.
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    if not gates.is_dir():
+        return bad
+    for path in sorted(gates.glob("*/comparison.json")):
+        doc = load(path)
+        if not isinstance(doc, dict):
+            continue
+        candidate = doc.get("candidate")
+        accuracy = doc.get("accuracy")
+        if not isinstance(candidate, dict) or not isinstance(accuracy, dict):
+            continue
+        name = f"gates/{path.parent.name}/comparison.json"
+        timed = candidate.get("sha")
+        certified = accuracy.get("git_commit")
+        if isinstance(timed, str) and isinstance(certified, str) and timed != certified:
+            bad.append(
+                f"{name}: it times commit {timed}, but its accuracy block "
+                f"certifies {certified}"
+            )
+        timed_branch = candidate.get("branch")
+        certified_branch = accuracy.get("git_branch")
+        if (isinstance(timed_branch, str) and isinstance(certified_branch, str)
+                and timed_branch != certified_branch):
+            bad.append(
+                f"{name}: it times branch {timed_branch}, but its accuracy block "
+                f"certifies {certified_branch}"
+            )
+    return bad
+
+
 def _pytest_predicted_baseline_unbound(root) -> list[str]:
     """A round cannot predict a smaller suite than the baseline it quotes.
 
@@ -6158,6 +6205,7 @@ def main() -> int:
     bad_pytest_command_scope = _pytest_command_scope_unbound(root)
     bad_gate_config_rounds = _gate_config_rounds_unbound(root)
     bad_gate_warmup_fields = _gate_warmup_fields_unbound(root)
+    bad_gate_commit_identity = _gate_commit_identity_unbound(root)
     bad_pytest_predicted_baseline = _pytest_predicted_baseline_unbound(root)
     bad_gate_argv_script = _gate_argv_script_unbound(root)
     bad_gate_model_identity = _gate_model_identity_unbound(root)
@@ -6357,6 +6405,9 @@ def main() -> int:
         (not bad_gate_warmup_fields,
          "a gate declares only part of its warm-up contract: "
          + "; ".join(bad_gate_warmup_fields)),
+        (not bad_gate_commit_identity,
+         "a gate certifies a different commit than it timed: "
+         + "; ".join(bad_gate_commit_identity)),
         (not bad_pytest_predicted_baseline,
          "a pytest artifact predicts fewer passing tests than the baseline it quotes: "
          + "; ".join(bad_pytest_predicted_baseline)),
