@@ -3,7 +3,7 @@
  "approved": {
   "id": "015214-reader-no-invalid-tokens",
   "landed": {
-   "commit": "PENDING",
+   "commit": "a375e55b",
    "files": [
     "scripts/check_release_state.py",
     "tests/test_check_release_state_gate_accuracy_reports_no_invalid_tokens.py"

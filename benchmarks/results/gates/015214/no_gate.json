@@ -1,45 +1,48 @@
 {
- "run_id": "015214",
- "cycle": "015214",
- "branch": "bench-dev-improved-015214-agent1",
- "kind": "no_gate",
- "decision": "rejected",
- "perf_index": null,
- "base_sha": "078691412efcea786ff7619118dd9968b3621559",
- "changed_files": [
-  "scripts/check_release_state.py",
-  "tests/test_check_release_state_gate_accuracy_reports_no_invalid_tokens.py",
-  "benchmarks/results/gates/015214/proposals.json",
-  "benchmarks/results/gates/015214/proposals_decision.json",
-  "benchmarks/results/gates/015214/no_gate.json",
-  "benchmarks/results/gates/015214/pytest.json",
-  "benchmarks/ledger/015214.json",
-  "docs/CYCLE_RUNBOOK.md"
- ],
- "timed_path_untouched": true,
- "one_variable": "one reader variable: a hundred-and-seventy-fourth read-only reader arm. No timed file is read or written.",
- "test_suite": {
-  "files": 245,
-  "passed": 3845,
-  "failed": 0
- },
- "failure_reasons": [
-  "no_perf_claim"
- ],
- "reason": "no perf claim: one read-only reader arm (an accuracy block must list no invalid token ids), timed path untouched",
- "proposals": {
-  "approved": 1,
-  "filed": 3,
-  "record": "benchmarks/results/gates/015214/proposals.json"
- },
- "main_touched": false,
- "passed": false,
- "schema_version": 1,
- "regenerated_artifacts_by_publish": [
-  "benchmarks/results/gates/015214/proposals.json",
-  "benchmarks/results/gates/015214/proposals_decision.json",
-  "benchmarks/results/gates/015214/no_gate.json",
-  "benchmarks/results/gates/015214/pytest.json",
-  "benchmarks/ledger/015214.json"
- ]
+  "run_id": "015214",
+  "cycle": "015214",
+  "branch": "bench-dev-improved-015214-agent1",
+  "kind": "no_gate",
+  "decision": "rejected",
+  "perf_index": null,
+  "base_sha": "078691412efcea786ff7619118dd9968b3621559",
+  "changed_files": [
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_gate_accuracy_reports_no_invalid_tokens.py",
+    "benchmarks/results/gates/015214/proposals.json",
+    "benchmarks/results/gates/015214/proposals_decision.json",
+    "benchmarks/results/gates/015214/no_gate.json",
+    "benchmarks/results/gates/015214/pytest.json",
+    "benchmarks/ledger/015214.json",
+    "docs/CYCLE_RUNBOOK.md"
+  ],
+  "timed_path_untouched": true,
+  "one_variable": "one reader variable: a hundred-and-seventy-fourth read-only reader arm. No timed file is read or written.",
+  "test_suite": {
+    "files": 245,
+    "passed": 3845,
+    "failed": 0
+  },
+  "failure_reasons": [
+    "no_perf_claim"
+  ],
+  "reason": "no perf claim: one read-only reader arm (an accuracy block must list no invalid token ids), timed path untouched",
+  "proposals": {
+    "approved": 1,
+    "filed": 3,
+    "record": "benchmarks/results/gates/015214/proposals.json"
+  },
+  "main_touched": false,
+  "passed": false,
+  "schema_version": 1,
+  "regenerated_artifacts_by_publish": [
+    "benchmarks/results/GATE_REGISTRY.md",
+    "benchmarks/results/PERF_TREND.md",
+    "benchmarks/results/dashboard/dashboard.json",
+    "benchmarks/results/dashboard/index.html",
+    "benchmarks/results/dashboard/ledger-index.json",
+    "benchmarks/results/dashboard/live-cycles-data.js",
+    "benchmarks/results/dashboard/live.html",
+    "benchmarks/results/gate_registry.json"
+  ]
 }
