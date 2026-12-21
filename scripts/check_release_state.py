@@ -11038,6 +11038,52 @@ def _gate_round_files_the_measurement_it_judged_unbound(root) -> list[str]:
     return bad
 
 
+def _retries_are_numbered_from_two_without_gaps_unbound(root) -> list[str]:
+    """A run's retries are numbered from two, without gaps.
+
+    A round that is abandoned and run again files its second attempt as
+    ``gates/<run>-r2/``, its third as ``-r3``.  The number is what tells a
+    reader how many times the round was tried and whether an attempt in the
+    middle is missing; nothing read the sequence, so a directory could be filed
+    ``-r1`` (a first attempt dressed as a rerun, counted twice) or a run could
+    jump from ``-r2`` to ``-r4`` (an attempt nobody filed).  Measured: 203 retry
+    directories exist, none carries attempt number one, and every run's attempts
+    run 2, 3, ... with no gap.
+
+    Not judged: the plain ``<run>/`` directory a retry retries -- two runs in the
+    archive have no plain record at all, and whether every round must file its
+    first attempt is a question about a round that never filed one, not about
+    how the retries that were filed are numbered.
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    if not gates.is_dir():
+        return bad
+    attempts: dict[str, set] = {}
+    retried_attempt = re.compile(r"(\d{6})-r(\d+)")
+    for folder in sorted(p for p in gates.iterdir() if p.is_dir()):
+        found = retried_attempt.fullmatch(folder.name)
+        if not found:
+            continue
+        run, attempt = found.group(1), int(found.group(2))
+        attempts.setdefault(run, set()).add(attempt)
+        if attempt < 2:
+            bad.append(
+                f"gates/{folder.name}/ is filed as attempt {attempt}: a first attempt is "
+                f"the plain <run>/ directory, so numbering it as a retry makes a reader "
+                f"count one round twice"
+            )
+    for run, seen in sorted(attempts.items()):
+        wanted = set(range(2, max(seen) + 1))
+        for missing in sorted(wanted - seen):
+            bad.append(
+                f"gates/{run}-r{missing}/ is missing: the run's retries are filed "
+                f"{sorted(seen)} and a gap is an attempt nobody filed, which a reader "
+                f"counting attempts reads as a lower number of tries than were made"
+            )
+    return bad
+
+
 def _version_bundle_names_itself_unbound(root) -> list[str]:
     """A version bundle's manifest must name the version it is filed under.
 
@@ -13715,6 +13761,7 @@ def main() -> int:
     bad_round_files_one_verdict_not_two = _round_files_one_verdict_not_two_unbound(root)
     bad_no_gate_round_files_no_measurement = _no_gate_round_files_no_measurement_unbound(root)
     bad_gate_round_files_the_measurement_it_judged = _gate_round_files_the_measurement_it_judged_unbound(root)
+    bad_retries_are_numbered_from_two_without_gaps = _retries_are_numbered_from_two_without_gaps_unbound(root)
     bad_version_bundle_lists_only_files_it_holds = _version_bundle_lists_only_files_it_holds_unbound(root)
     bad_version_baseline_ref_is_the_prerelease = _version_baseline_ref_is_the_prerelease_unbound(root)
     bad_version_snapshot_follows_the_release_it_records = _version_snapshot_follows_the_release_it_records_unbound(root)
@@ -14274,6 +14321,9 @@ def main() -> int:
         (not bad_gate_round_files_the_measurement_it_judged,
          "a gate round files no measurement: "
          + "; ".join(bad_gate_round_files_the_measurement_it_judged)),
+        (not bad_retries_are_numbered_from_two_without_gaps,
+         "a run's retries are not numbered from two without gaps: "
+         + "; ".join(bad_retries_are_numbered_from_two_without_gaps)),
         (not bad_version_bundle_lists_only_files_it_holds,
          "a version bundle lists a file it does not hold: "
          + "; ".join(bad_version_bundle_lists_only_files_it_holds)),
