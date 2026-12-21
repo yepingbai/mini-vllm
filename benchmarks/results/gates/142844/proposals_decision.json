@@ -4,7 +4,7 @@
  "approved": {
   "id": "142844-reader-embedded-cases",
   "landed": {
-   "commit": null,
+   "commit": "76dafb61",
    "files": [
     "scripts/check_release_state.py",
     "tests/test_check_release_state_embedded_accuracy_cases_are_the_archived_ones.py"
