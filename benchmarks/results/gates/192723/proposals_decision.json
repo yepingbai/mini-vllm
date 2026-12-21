@@ -4,7 +4,7 @@
  "approved": {
   "id": "192723-reader-gate-row-duration",
   "landed": {
-   "commit": "PENDING",
+   "commit": "d3fd2b5c",
    "files": [
     "scripts/check_release_state.py",
     "tests/test_check_release_state_gate_duration_is_the_rows_duration.py"

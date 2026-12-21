@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-21T19:13:07+0800",
+ "generated_at": "2026-12-21T19:28:11+0800",
  "git": {
-  "branch": "bench-dev-improved-191227-agent1",
-  "head_sha": "07d8b463",
-  "head_subject": "bench: read a gate's throughput against the rate its ledger row files"
+  "branch": "bench-dev-improved-192723-agent1",
+  "head_sha": "d3fd2b5c",
+  "head_subject": "bench: read a gate's duration against the duration its ledger row files"
  },
  "summary": {
-  "cycles": 1576,
+  "cycles": 1577,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 1.0995477010754384,
@@ -18923,6 +18923,18 @@
    "n": 1576,
    "run_id": "191227",
    "created_at": "2026-12-21T19:12:52+0800",
+   "decision": "rejected",
+   "perf_index": null,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 1577,
+   "run_id": "192723",
+   "created_at": "2026-12-21T19:27:56+0800",
    "decision": "rejected",
    "perf_index": null,
    "cumulative": 2.8371683108159402,
