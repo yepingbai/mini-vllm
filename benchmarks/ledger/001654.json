@@ -8,7 +8,7 @@
  "tl_approval": "APPROVED:001654-reader-gate-candidate-branch-denotes-its-run",
  "tl_signoff": "REJECTED",
  "decision": "rejected",
- "reason": "a read-only reader round: no gate was run because no timed file was changed, so there is no perf claim to gate.",
+ "reason": "no perf claim: one read-only reader arm (a gate's candidate branch must denote its own round), timed path untouched",
  "notes": "",
  "kind": "no_gate",
  "config": null,
@@ -18,7 +18,7 @@
   "path": null,
   "sha256": null
  },
- "gate_artifact": "benchmarks/results/gates/001654",
+ "gate_artifact": "benchmarks/results/gates/001654/no_gate.json",
  "perf_index": null,
  "candidate": null,
  "baseline": null,
