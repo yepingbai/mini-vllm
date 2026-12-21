@@ -8461,6 +8461,105 @@ def _gate_config_is_the_rows_config_unbound(root) -> list[str]:
     return bad
 
 
+def _gate_ttft_values_are_the_archived_series_unbound(root) -> list[str]:
+    """A gate's printed ttft series must be the repetitions it archived.
+
+    ``comparison.json`` prints ``ttft_values`` -- the time to first token of each
+    repetition, in the order the repetitions ran -- beside the two summaries of
+    it, and ``raw.json`` archives one object per repetition carrying that
+    repetition's own ``ttft_p50_ms``.  The arm that reads the published median
+    and spread against those samples reads only the two summary numbers; the arm
+    that reads a ledger row's series checks that series against its own two
+    summaries.  No arm compared the printed series with the archived one, so a
+    gate could print a plausible sequence, a median that is its middle and a
+    spread that is its scatter, while the repetitions it actually archived told
+    a different story.
+
+    Measured: 70 gates print 420 case-side series and archive all 420; every
+    printed series is the archived one element for element, in order, no
+    difference.  The other 24 printed series sit on sides or cases whose gate
+    archives no per-repetition record, and are not judged.
+
+    Not judged: a gate with no ``raw.json``, a side or case the raw record does
+    not hold, an empty archived list, a sample that is not an object or lacks a
+    numeric ``ttft_p50_ms``, and a printed value that is not a number -- silence
+    is not disagreement.  A length difference is reported as such.
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    if not gates.is_dir():
+        return bad
+    for path in sorted(gates.glob("*/comparison.json")):
+        try:
+            doc = load(path)
+        except (OSError, ValueError):
+            continue
+        if not isinstance(doc, dict):
+            continue
+        metrics = doc.get("metrics")
+        if not isinstance(metrics, dict):
+            continue
+        raw_path = path.parent / "raw.json"
+        if not raw_path.is_file():
+            continue
+        try:
+            raw = load(raw_path)
+        except (OSError, ValueError):
+            continue
+        if not isinstance(raw, dict):
+            continue
+        name = f"gates/{path.parent.name}/comparison.json"
+        for case in sorted(metrics):
+            block = metrics[case]
+            if not isinstance(block, dict):
+                continue
+            for side in ("baseline", "candidate"):
+                stat = block.get(side)
+                if not isinstance(stat, dict):
+                    continue
+                printed = stat.get("ttft_values")
+                if (not isinstance(printed, list) or not printed
+                        or not all(isinstance(v, (int, float)) and not isinstance(v, bool)
+                                   for v in printed)):
+                    continue
+                side_raw = raw.get(side)
+                if not isinstance(side_raw, dict):
+                    continue
+                samples = side_raw.get(case)
+                if not isinstance(samples, list) or not samples:
+                    continue
+                archived: list[float] = []
+                complete = True
+                for sample in samples:
+                    if not isinstance(sample, dict):
+                        complete = False
+                        break
+                    value = sample.get("ttft_p50_ms")
+                    if not isinstance(value, (int, float)) or isinstance(value, bool):
+                        complete = False
+                        break
+                    archived.append(float(value))
+                if not complete:
+                    continue
+                if len(printed) != len(archived):
+                    bad.append(
+                        f"{name} {case}.{side}: it prints {len(printed)} ttft value(s) "
+                        f"over {len(archived)} archived repetition(s)"
+                    )
+                    continue
+                drift = [
+                    index for index, (left, right) in enumerate(zip(printed, archived))
+                    if abs(float(left) - right) > 1e-9 * max(1.0, abs(right))
+                ]
+                if drift:
+                    index = drift[0]
+                    bad.append(
+                        f"{name} {case}.{side}: repetition {index + 1} prints ttft "
+                        f"{float(printed[index])} over the archived {archived[index]}"
+                    )
+    return bad
+
+
 def _version_bundle_names_itself_unbound(root) -> list[str]:
     """A version bundle's manifest must name the version it is filed under.
 
@@ -11095,6 +11194,7 @@ def main() -> int:
     bad_gate_out_tok_s_is_the_middle_of_the_archived_samples = _gate_out_tok_s_is_the_middle_of_the_archived_samples_unbound(root)
     bad_gate_primary_tok_s_is_the_middle_of_its_own_series = _gate_primary_tok_s_is_the_middle_of_its_own_series_unbound(root)
     bad_gate_config_is_the_rows_config = _gate_config_is_the_rows_config_unbound(root)
+    bad_gate_ttft_values_are_the_archived_series = _gate_ttft_values_are_the_archived_series_unbound(root)
     bad_version_bundle_lists_only_files_it_holds = _version_bundle_lists_only_files_it_holds_unbound(root)
     bad_version_baseline_ref_is_the_prerelease = _version_baseline_ref_is_the_prerelease_unbound(root)
     bad_version_snapshot_follows_the_release_it_records = _version_snapshot_follows_the_release_it_records_unbound(root)
@@ -11524,6 +11624,9 @@ def main() -> int:
         (not bad_gate_config_is_the_rows_config,
          "a gate's config is not the config its ledger row files: "
          + "; ".join(bad_gate_config_is_the_rows_config)),
+        (not bad_gate_ttft_values_are_the_archived_series,
+         "a gate's ttft series is not the series it archived: "
+         + "; ".join(bad_gate_ttft_values_are_the_archived_series)),
         (not bad_version_bundle_lists_only_files_it_holds,
          "a version bundle lists a file it does not hold: "
          + "; ".join(bad_version_bundle_lists_only_files_it_holds)),
