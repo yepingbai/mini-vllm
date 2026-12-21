@@ -4,7 +4,7 @@
  "approved": {
   "id": "153703-reader-raw-sample",
   "landed": {
-   "commit": null,
+   "commit": "53944c34",
    "files": [
     "scripts/check_release_state.py",
     "tests/test_check_release_state_raw_sample_throughput_is_its_own_tokens.py"
