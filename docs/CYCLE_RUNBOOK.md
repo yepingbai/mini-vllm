@@ -54609,3 +54609,13 @@ lane1 提的第一百四十一号只读臂是「门禁内嵌的 `accuracy` 块�
 判一条空性：`invalid_token_ids` 是列表且非空就报，内嵌副本和 `accuracy.json` 各读一次，每个门禁目录都看（只有 sidecar 没有 comparison 的也看）。实测 **204 个精度块（72 内嵌 + 132 sidecar）都带这个字段，全是列表，全部为空**。没写字段的、不是列表的、以及块不是映射的，都不判。
 
 新增 `tests/test_check_release_state_gate_accuracy_reports_no_invalid_tokens.py`（14 个用例）。第一版只遍历 `comparison.json`，`test_a_sidecar_is_read` 立刻红了——改成按目录遍历才把只有 sidecar 的门禁也收进来。切片 245 个文件，基线 3831 → 3845（+14）。
+
+## 7.901 第 015214 轮：收敛结果与发布
+
+裁决 rejected（新增只读臂，无性能主张），`perf_index` 记为 `-`，定时路径一字未动。
+
+施工 `a375e55b`、裁决 `23842589`，以 `-x` 摘到 `prerelease`。这一轮两道检查第一次就全绿，没有返工：产物按前两轮学到的形状写（`no_gate.json` 带 `cycle`/`test_suite`、不写裸 `tl_signoff`）。
+
+`check_release_state.py --ref HEAD` 报 `problems: []`，`check_evidence.py` 为 `RESULT: PASS`（仅剩既有 WARN）。
+
+全量切片 245 个文件，实测 **3845 passed / 0 failed**，与 `pytest.json` 的预测一致（3831 + 14）。施工在 T+6 前（01:53:14 vs 01:58:14）已提交，整轮约 13 分钟。
