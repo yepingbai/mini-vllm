@@ -3,7 +3,7 @@
  "approved": {
   "id": "041244-reader-stamp-ref-pointer",
   "landed": {
-   "commit": null,
+   "commit": "61ebad4f",
    "files": [
     "scripts/check_release_state.py",
     "tests/test_check_release_state_publish_stamp_refs_contain_the_commit_they_publish.py"
