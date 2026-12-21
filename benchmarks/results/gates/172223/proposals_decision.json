@@ -1,0 +1,24 @@
+{
+ "run_id": "172223",
+ "tl": "agent1",
+ "approved": {
+  "id": "172223-reader-decode-rate",
+  "landed": {
+   "commit": "PENDING",
+   "files": [
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_raw_sample_decode_rate_clears_its_end_to_end_rate.py"
+   ]
+  }
+ },
+ "rejected": [
+  {
+   "id": "172223-lane2-perf",
+   "why": "one variable per round: the reader arm is this round's only change; a perf candidate needs its own gate"
+  },
+  {
+   "id": "172223-lane3-bench",
+   "why": "the harness change touches the measured path and is out of scope for a read-only round"
+  }
+ ]
+}

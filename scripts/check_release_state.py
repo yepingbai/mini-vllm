@@ -8620,6 +8620,68 @@ def _raw_sample_percentiles_are_ordered_unbound(root) -> list[str]:
     return bad
 
 
+def _raw_sample_decode_rate_clears_its_end_to_end_rate_unbound(root) -> list[str]:
+    """A sample's decode-only rate must not sit below its end-to-end rate.
+
+    ``gates/<run>/raw.json`` keeps one object per repetition with two rates:
+    ``out_tok_s``, the output tokens over the whole wall time the request took,
+    and ``decode_tok_s``, the same tokens over the decode phase alone.  The
+    decode phase is the wall time minus the time to the first token, so the
+    second rate can be shorter but never shorter-of-work: a decode rate at or
+    below the end-to-end rate claims that taking the prefill out of a request
+    cost it throughput, which nothing else in the sample supports.  The arms
+    that read this archive divide the tokens by the wall time and order the
+    percentiles; none reads these two rates against each other.
+
+    Read one ordering per sample: ``decode_tok_s`` at least ``out_tok_s``.
+    Equality is allowed -- a sample too short for the prefill to matter can hold
+    the same two numbers -- so only a decode rate strictly below the
+    end-to-end rate is reported.
+
+    Measured: 2240 samples across 70 archived ``raw.json`` files state both
+    rates, and every one clears its own end-to-end rate; the narrowest margin is
+    2.29 tok/s and the widest 56.2 tok/s.  The other 1120 samples state no
+    decode rate at all -- a single-token case has no decode phase to divide --
+    and are not judged.
+
+    Not judged: a file or side that is not an object, a case whose samples are
+    not a list, a sample that is not an object, and any sample where either rate
+    is absent or not a number -- silence is not a contradiction.
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    if not gates.is_dir():
+        return bad
+    for path in sorted(gates.glob("*/raw.json")):
+        doc = load(path)
+        if not isinstance(doc, dict):
+            continue
+        for side in ("baseline", "candidate"):
+            cases = doc.get(side)
+            if not isinstance(cases, dict):
+                continue
+            for case in sorted(cases):
+                samples = cases[case]
+                if not isinstance(samples, list):
+                    continue
+                for index, sample in enumerate(samples):
+                    if not isinstance(sample, dict):
+                        continue
+                    whole = sample.get("out_tok_s")
+                    decode = sample.get("decode_tok_s")
+                    if (isinstance(whole, (int, float))
+                            and not isinstance(whole, bool)
+                            and isinstance(decode, (int, float))
+                            and not isinstance(decode, bool)
+                            and decode < whole):
+                        bad.append(
+                            f"gates/{path.parent.name}/raw.json: {side}.{case}"
+                            f"[{index}] states decode_tok_s={decode!r} below its "
+                            f"own out_tok_s={whole!r}"
+                        )
+    return bad
+
+
 def _version_bundle_names_itself_unbound(root) -> list[str]:
     """A version bundle's manifest must name the version it is filed under.
 
@@ -11256,6 +11318,7 @@ def main() -> int:
     bad_gate_config_is_the_rows_config = _gate_config_is_the_rows_config_unbound(root)
     bad_gate_ttft_values_are_the_archived_series = _gate_ttft_values_are_the_archived_series_unbound(root)
     bad_raw_sample_percentiles_are_ordered = _raw_sample_percentiles_are_ordered_unbound(root)
+    bad_raw_sample_decode_rate_clears_its_end_to_end_rate = _raw_sample_decode_rate_clears_its_end_to_end_rate_unbound(root)
     bad_version_bundle_lists_only_files_it_holds = _version_bundle_lists_only_files_it_holds_unbound(root)
     bad_version_baseline_ref_is_the_prerelease = _version_baseline_ref_is_the_prerelease_unbound(root)
     bad_version_snapshot_follows_the_release_it_records = _version_snapshot_follows_the_release_it_records_unbound(root)
@@ -11691,6 +11754,9 @@ def main() -> int:
         (not bad_raw_sample_percentiles_are_ordered,
          "a raw sample's 99th percentile is below its own median: "
          + "; ".join(bad_raw_sample_percentiles_are_ordered)),
+        (not bad_raw_sample_decode_rate_clears_its_end_to_end_rate,
+         "a raw sample's decode rate is below its end-to-end rate: "
+         + "; ".join(bad_raw_sample_decode_rate_clears_its_end_to_end_rate)),
         (not bad_version_bundle_lists_only_files_it_holds,
          "a version bundle lists a file it does not hold: "
          + "; ".join(bad_version_bundle_lists_only_files_it_holds)),

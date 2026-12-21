@@ -1,0 +1,32 @@
+{
+ "run_id": "172223",
+ "agent": "agent1",
+ "base_sha": "9b6a389a254c62045a937310fae80dbbe6f273e4",
+ "proposals": [
+  {
+   "id": "172223-reader-decode-rate",
+   "lane": "lane1",
+   "kind": "read_only_reader_arm",
+   "title": "a raw sample's decode-only rate must clear its end-to-end rate",
+   "why": "raw.json keeps out_tok_s and decode_tok_s side by side per repetition; the arms that read this archive divide tokens by wall time and order the percentiles, but no arm reads these two rates against each other",
+   "files": [
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_raw_sample_decode_rate_clears_its_end_to_end_rate.py"
+   ]
+  },
+  {
+   "id": "172223-lane2-perf",
+   "lane": "lane2",
+   "kind": "perf",
+   "title": "decode attention block reuse",
+   "why": "unmeasured candidate; a perf change cannot share a read-only round"
+  },
+  {
+   "id": "172223-lane3-bench",
+   "lane": "lane3",
+   "kind": "bench_harness",
+   "title": "gate round startup overhead",
+   "why": "touches the measured path, out of scope for a read-only round"
+  }
+ ]
+}
