@@ -10804,6 +10804,72 @@ def _published_stamp_tree_is_the_tree_its_commit_carries_unbound(root) -> list[s
     return bad
 
 
+def _refs_containing_commit(root, sha: str):
+    """The refs this clone says contain a commit, or None when it cannot answer."""
+    try:
+        done = subprocess.run(
+            ["git", "-C", str(root), "for-each-ref", "--contains", sha,
+             "--format=%(refname)"],
+            capture_output=True,
+            text=True,
+        )
+    except (OSError, subprocess.SubprocessError):
+        return None
+    if done.returncode != 0:
+        return None
+    return {line.strip() for line in done.stdout.splitlines() if line.strip()}
+
+
+def _publish_stamp_refs_contain_the_commit_they_publish_unbound(root) -> list[str]:
+    """The refs a publish stamp names must be refs that actually contain its head.
+
+    A ``published`` block says where the push left the round: ``final_head``, the
+    commit it pushed, and ``refs_containing``, the refs that commit was left on.
+    One arm reads that each entry is a full ``refs/...`` name; nothing checked
+    that any such ref exists or that it holds the commit -- a stamp could name a
+    branch nobody has, or a branch that had since moved past the run, and the
+    receipt would still read as a pointer into the archive.  Measured: 425
+    stamps name 624 refs between them and every named ref contains the head it
+    is filed under.
+
+    Not judged: a stamp without a head or without refs (the shape arm reports
+    those), and a head this clone cannot resolve -- the absence of an object is
+    what A309 reports, not a disagreement about refs.
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    if not gates.is_dir():
+        return bad
+    full = re.compile(r"[0-9a-f]{40}")
+    for path in sorted(gates.glob("*/pytest.json")):
+        doc = load(path)
+        if not isinstance(doc, dict):
+            continue
+        stamp = doc.get("published")
+        if not isinstance(stamp, dict):
+            continue
+        head, refs = stamp.get("final_head"), stamp.get("refs_containing")
+        if not isinstance(head, str) or not full.fullmatch(head):
+            continue
+        if not isinstance(refs, list) or not refs:
+            continue
+        named = [r for r in refs if isinstance(r, str) and r.startswith("refs/")]
+        if not named:
+            continue
+        holding = _refs_containing_commit(root, head)
+        if holding is None:
+            continue
+        for ref in named:
+            if ref in holding:
+                continue
+            bad.append(
+                f"gates/{path.parent.name}/pytest.json publishes final_head={head!r} on "
+                f"{ref!r}, but that ref does not contain it: a receipt that names a ref "
+                f"the run is not on points the archive at a tree the ref never held"
+            )
+    return bad
+
+
 def _version_bundle_names_itself_unbound(root) -> list[str]:
     """A version bundle's manifest must name the version it is filed under.
 
@@ -13476,6 +13542,7 @@ def main() -> int:
     bad_gate_rounds_balance_the_position_they_run_in = _gate_rounds_balance_the_position_they_run_in_unbound(root)
     bad_verdict_proposals_record_is_the_file_beside_it = _verdict_proposals_record_is_the_file_beside_it_unbound(root)
     bad_published_stamp_tree_is_the_tree_its_commit_carries = _published_stamp_tree_is_the_tree_its_commit_carries_unbound(root)
+    bad_publish_stamp_refs_contain_the_commit_they_publish = _publish_stamp_refs_contain_the_commit_they_publish_unbound(root)
     bad_version_bundle_lists_only_files_it_holds = _version_bundle_lists_only_files_it_holds_unbound(root)
     bad_version_baseline_ref_is_the_prerelease = _version_baseline_ref_is_the_prerelease_unbound(root)
     bad_version_snapshot_follows_the_release_it_records = _version_snapshot_follows_the_release_it_records_unbound(root)
@@ -14020,6 +14087,9 @@ def main() -> int:
         (not bad_published_stamp_tree_is_the_tree_its_commit_carries,
          "a publish stamp's tree is not the tree its commit carries: "
          + "; ".join(bad_published_stamp_tree_is_the_tree_its_commit_carries)),
+        (not bad_publish_stamp_refs_contain_the_commit_they_publish,
+         "a publish stamp names a ref that does not contain its commit: "
+         + "; ".join(bad_publish_stamp_refs_contain_the_commit_they_publish)),
         (not bad_version_bundle_lists_only_files_it_holds,
          "a version bundle lists a file it does not hold: "
          + "; ".join(bad_version_bundle_lists_only_files_it_holds)),

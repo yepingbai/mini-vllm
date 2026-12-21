@@ -54783,3 +54783,13 @@ lane1 提的第一百四十一号只读臂是「门禁内嵌的 `accuracy` 块�
 `check_release_state.py --ref HEAD` 报 `problems: []`，`check_evidence.py` 为 `RESULT: PASS`（仅剩既有 WARN）。
 
 全量切片 253 个文件，实测 **3987 passed / 0 failed**，与 `pytest.json` 的预测一致（3969 + 18）。施工在 T+6 前（03:58:35 vs 04:03:12）已提交，整轮约 12 分钟。
+
+## 7.918 第 041244 轮：发布戳指认的 ref 必须真的含有它那个提交（新增只读臂，无性能主张）
+
+`published` 块说这次推到了哪里：`final_head`，推上去的提交；`refs_containing`，这个提交被留在了哪些 ref 上。有一条臂读每一项是不是完整的 `refs/...` 名字，**没有一条臂查过这样的 ref 存在不存在、上面有没有这个提交**。于是戳可以指一个谁也没有的分支，或者一个早已走过这一轮的分支，而回执照样读起来像指向档案里的某处。
+
+判一条：`refs_containing` 里每一条完整 ref 名，都要在本克隆的 `git for-each-ref --contains <final_head>` 里出现。缺 head 或缺 refs 的（形状臂在管）、head 不是完整对象名、以及本克隆查不到的对象的，都不判。
+
+实测 **425 个戳共指认 624 条 ref，624 条全都含有它自己那个 head**。这条臂要逐戳跑一次 git，整份检查多约 3 秒。
+
+新增 `tests/test_check_release_state_publish_stamp_refs_contain_the_commit_they_publish.py`（19 个用例，含一个真 `git init` 仓库的端到端用例）。切片 254 个文件，基线 3987 → 4006（+19）。
