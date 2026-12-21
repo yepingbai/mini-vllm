@@ -54010,3 +54010,7 @@ runbook 是只能追加的，那些句子改不了；判它们只会永久报同
 每个门禁都写两份文件：`comparison.json` 的 `candidate` 块点名被计时的那棵树，同目录的 `accuracy.json` 是那次给输出作证的精度运行自己留下的台账（repo、分支、commit、脏树标记、checkpoint 与权重摘要）。把两份连起来的臂只读 `comparison.json` **内嵌副本**里的 `git_commit` / `git_branch`；**独立那份文件——精度归档据以重建的那一份——从没和门禁对过**，于是它可以写着另一个 repo、另一条分支、另一个 checkpoint，而门禁的 12/12 依然无保留地立着。实测 **72 个归档门禁同时带着两份文件，repo、分支、checkpoint、权重摘要四对全部一致；其中 37 个自称干净树，commit 也等于 `candidate.sha`**。脏树运行的 HEAD 不是被量的那棵树，35 份台账诚实地记着这个状态，因此只在 `git_dirty is False` 时读 commit；门禁没有独立产物、产物不是对象、任一侧取值缺失或不是字符串，都不构成可核主张。
 
 新增 `tests/test_check_release_state_accuracy_sidecar_is_the_gates_candidate.py`（18 个用例）。切片 207 个文件，基线 3130 → 3148（+18）。
+
+## 7.819 第 145019 轮：发布后的同一切片
+
+`prerelease` 已到 `02a21da7`。同一切片 207 个文件在发布分支上重跑：**3148 passed in 380.69s**（EXIT=0），与 `pytest.json` 记账一致。本轮唯一变量是那条只读臂，计时路径未被读写。
