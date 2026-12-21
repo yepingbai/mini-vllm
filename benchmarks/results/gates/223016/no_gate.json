@@ -17,7 +17,7 @@
  ],
  "timed_path_untouched": true,
  "test_suite": {
-  "passed": 3710,
+  "passed": 3712,
   "failed": 0,
   "artifact": "benchmarks/results/gates/223016/pytest.json"
  },

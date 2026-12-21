@@ -64,7 +64,7 @@
  "test_suite": {
   "artifact": "benchmarks/results/gates/223016/pytest.json",
   "command": "python -m pytest -q $(cat /tmp/scope223016.txt)",
-  "passed": 3710,
+  "passed": 3712,
   "failed": 0,
   "errors": 0,
   "skipped": 0,

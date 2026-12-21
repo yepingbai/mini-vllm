@@ -54446,3 +54446,9 @@ lane1 提的第一百四十一号只读臂是「门禁内嵌的 `accuracy` 块�
 判据是引用解析出来的目录名：必须是这一行自己的 run id。实测 **1490 条引用能解析到文件的行里，1487 行指向自己那一轮的目录，3 行（`160133`、`162206`、`163340`）指向 `gates/153703`**——那是把这个数字第一次量出来的那一轮，作为实测漂移祖父豁免，不改写行文。字段缺失、引用不可解析（`_gate_artifact_unbound` 管那段）、以及证据不在 `benchmarks/results/gates` 下的都不判。
 
 新增 `tests/test_check_release_state_gate_artifact_names_the_rows_own_round.py`（16 个用例）。切片 237 个文件，基线 3694 → 3710（+16）。
+
+## 7.882 第 223016 轮补充：把判据收窄到“名字像一轮的目录”
+
+第一版臂把判据写成“父目录名必须等于 run id”，全量切片在 `tests/test_release_state.py::test_stamp_beside_the_cited_artifact_wins_over_the_convention` 上翻红：那份既有用例故意让行引用 `gates/bundle/row.json`，用来证明**引用本身**决定重放哪一份戳，即使目录不是按 run 命名。也就是说，一条只看目录名的规则不能越过那条被断言的语义。
+
+因此判据收窄为：只有当父目录名形如 `HHMMSS`（可带 `-rN` 重试后缀）时才判；`bundle` 这类按主题命名的目录不判。收窄后归档仍是 0 问题，新增两条用例（非 run 形目录不判、`232002-r4` 这类重试后缀仍必须指向自己那一轮），模块 18 个用例、切片 3712。

@@ -114,6 +114,20 @@ def test_a_row_that_is_not_an_object_is_silent(tmp_path: Path) -> None:
     assert arm(tmp_path) == []
 
 
+def test_a_folder_not_named_like_a_round_is_not_judged(tmp_path: Path) -> None:
+    folder = tmp_path / "benchmarks" / "results" / "gates" / "bundle"
+    folder.mkdir(parents=True)
+    (folder / "row.json").write_text(json.dumps({"run_id": "220059"}), encoding="utf-8")
+    _row(tmp_path, "220059", "benchmarks/results/gates/bundle/row.json")
+    assert arm(tmp_path) == []
+
+
+def test_a_retry_suffix_still_names_its_own_round(tmp_path: Path) -> None:
+    _gate(tmp_path, "232002-r4")
+    _row(tmp_path, "232002-r4", "benchmarks/results/gates/232002-r4/no_gate.json")
+    assert arm(tmp_path) == []
+
+
 def test_the_reader_is_wired_and_the_archive_is_green() -> None:
     root = Path(__file__).resolve().parents[1]
     text = (root / "scripts" / "check_release_state.py").read_text(encoding="utf-8")

@@ -9894,6 +9894,13 @@ def _gate_artifact_names_the_rows_own_round_unbound(root) -> list[str]:
     against the artifact that first measured the number, grandfathered as
     measured drift rather than rewritten.
 
+    The directory only speaks for itself when it is named like a round: the arm
+    judges a parent whose name fits ``HHMMSS`` (optionally with a ``-rN`` retry
+    suffix) and says nothing about a folder named after a subject instead.  The
+    suite's own fixture cites ``gates/bundle/row.json`` to prove that the
+    citation decides which stamp is replayed even when the folder is not named
+    after the run, so a directory-shaped rule must not overrule that.
+
     Not judged: rows older than the field, a citation that does not resolve
     (``_gate_artifact_unbound`` owns that), and citations outside
     ``benchmarks/results/gates`` -- a handful of rounds filed their evidence
@@ -9927,6 +9934,8 @@ def _gate_artifact_names_the_rows_own_round_unbound(root) -> list[str]:
         try:
             parent.relative_to(gates)
         except ValueError:
+            continue
+        if not re.match(r"^\d{6}(?:-r\d+)?$", parent.name):
             continue
         if parent.name != run:
             bad.append(
