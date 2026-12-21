@@ -4,7 +4,7 @@
  "approved": {
   "id": "165822-reader-ttft-series",
   "landed": {
-   "commit": "PENDING",
+   "commit": "8a7ed76a",
    "files": [
     "scripts/check_release_state.py",
     "tests/test_check_release_state_ttft_values_are_the_archived_series.py"
