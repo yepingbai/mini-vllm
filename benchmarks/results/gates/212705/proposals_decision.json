@@ -4,7 +4,7 @@
  "approved": {
   "id": "212705-reader-gate-load-average",
   "landed": {
-   "commit": "PENDING",
+   "commit": "077e142f",
    "files": [
     "scripts/check_release_state.py",
     "tests/test_check_release_state_gate_load_average_is_a_reading_the_machine_can_have.py"
