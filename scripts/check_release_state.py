@@ -4539,6 +4539,65 @@ def _trend_page_figures_resolve_unbound(root) -> list[str]:
     return bad
 
 
+def _version_trend_points_are_rounds_the_ledger_agrees_with_unbound(root) -> list[str]:
+    """Every point a bundle plots must be the round it says it took.
+
+    ``versions/vNNN/trend.json`` stores the chain as ``points``; each names the
+    ``run_id`` it came from and the index and decision it recorded.  The arms
+    that read this list read its numbering and its last point; none follows a
+    point back to the round, so the page could plot an index or a verdict that
+    its own ledger row never held.  Measured: 903 points name a plain run id, and
+    every one of them agrees with its row on the decision and the index.
+    """
+    bad: list[str] = []
+    versions = Path(root) / "benchmarks" / "results" / "versions"
+    ledger = Path(root) / "benchmarks" / "ledger"
+    if not versions.is_dir() or not ledger.is_dir():
+        return bad
+    for path in sorted(versions.glob("v*/trend.json")):
+        try:
+            trend = load(path)
+        except (OSError, ValueError):
+            continue
+        if not isinstance(trend, dict):
+            continue
+        points = trend.get("points")
+        if not isinstance(points, list):
+            continue
+        bundle = path.parent.name
+        for point in points:
+            if not isinstance(point, dict):
+                continue
+            run_id = point.get("run_id")
+            if not isinstance(run_id, str) or not run_id.isdigit() or len(run_id) != 6:
+                continue
+            row_path = ledger / f"{run_id}.json"
+            if not row_path.is_file():
+                bad.append(
+                    f"versions/{bundle}/trend.json plots a point from cycle {run_id}, "
+                    f"which has no ledger row"
+                )
+                continue
+            try:
+                row = load(row_path)
+            except (OSError, ValueError):
+                continue
+            if not isinstance(row, dict):
+                continue
+            if row.get("decision") != point.get("decision"):
+                bad.append(
+                    f"versions/{bundle}/trend.json plots cycle {run_id} as "
+                    f"{point.get('decision')!r} but its row decided {row.get('decision')!r}"
+                )
+            if row.get("perf_index") != point.get("perf_index"):
+                bad.append(
+                    f"versions/{bundle}/trend.json plots cycle {run_id} at index "
+                    f"{point.get('perf_index')!r} but its row recorded "
+                    f"{row.get('perf_index')!r}"
+                )
+    return bad
+
+
 def _version_bundle_page_names_the_release_it_draws_unbound(root) -> list[str]:
     """A bundle's own page must name the release it was drawn for.
 
@@ -8829,6 +8888,7 @@ def main() -> int:
     bad_version_trend_page_ends_at_the_release_it_records = _version_trend_page_ends_at_the_release_it_records_unbound(root)
     bad_version_bundle_metrics_table_names_its_cases = _version_bundle_metrics_table_names_its_cases_unbound(root)
     bad_version_bundle_page_names_the_release_it_draws = _version_bundle_page_names_the_release_it_draws_unbound(root)
+    bad_version_trend_points_are_rounds_the_ledger_agrees_with = _version_trend_points_are_rounds_the_ledger_agrees_with_unbound(root)
     bad_version_bundle_lists_only_files_it_holds = _version_bundle_lists_only_files_it_holds_unbound(root)
     bad_version_baseline_ref_is_the_prerelease = _version_baseline_ref_is_the_prerelease_unbound(root)
     bad_version_snapshot_follows_the_release_it_records = _version_snapshot_follows_the_release_it_records_unbound(root)
@@ -9159,6 +9219,9 @@ def main() -> int:
         (not bad_version_bundle_page_names_the_release_it_draws,
          "a bundle's page does not name the release it was drawn for: "
          + "; ".join(bad_version_bundle_page_names_the_release_it_draws)),
+        (not bad_version_trend_points_are_rounds_the_ledger_agrees_with,
+         "a bundle plots a point its ledger row does not agree with: "
+         + "; ".join(bad_version_trend_points_are_rounds_the_ledger_agrees_with)),
         (not bad_version_bundle_lists_only_files_it_holds,
          "a version bundle lists a file it does not hold: "
          + "; ".join(bad_version_bundle_lists_only_files_it_holds)),
