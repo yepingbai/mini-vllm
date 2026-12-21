@@ -53990,3 +53990,7 @@ runbook 是只能追加的，那些句子改不了；判它们只会永久报同
 `comparison.json` 内嵌了它据以判定的整个精度块——每个 case 的 prompt 和两个 token 列表——而同一次运行把这些原样写进同目录的 `accuracy.json`。把这两份文件连起来的那条臂只比八个标量判定字段（mode、两个计数、agreement、passed、model 与 golden 摘要），**从不读用例清单本身**，于是内嵌块可以带着归档运行并不持有的 prompt 或 token 列表，而八个标量全都一致：发布引的是内嵌副本，副本却不是被量过的那份。实测 **72 个归档门禁既内嵌了用例清单、又归档了同一次运行的 `accuracy.json`，两份清单逐 case 完全相等**（两个没有独立产物的门禁按越界跳过）。内嵌块不是对象、没有内嵌用例、运行没有 `accuracy.json`、归档没有用例、或产物不是映射，都不构成可核主张。
 
 新增 `tests/test_check_release_state_embedded_accuracy_cases_are_the_archived_ones.py`（17 个用例）。切片 205 个文件，基线 3092 → 3109（+17）。
+
+## 7.815 第 142844 轮：发布后的同一切片
+
+`prerelease` 已到 `4b9d523c`。同一切片 205 个文件在发布分支上重跑：**3109 passed in 379.39s**（EXIT=0），与 `pytest.json` 记账一致。本轮唯一变量是那条只读臂，计时路径未被读写。
