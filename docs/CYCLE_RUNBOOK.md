@@ -53864,3 +53864,9 @@ runbook 是只能追加的，那些句子改不了；判它们只会永久报同
 ## 7.789 第 120541 轮：发布后的同一切片
 
 `prerelease` 已到 `47736ae8`。同一切片 192 个文件在发布分支上重跑：**2855 passed in 361.49s**（EXIT=0），与 `pytest.json` 记账一致。本轮唯一变量是那条只读臂，计时路径未被读写。
+
+## 7.790 第 121623 轮：版本包只能报它自己那一轮真正量过的 case（新增只读臂，无性能主张）
+
+`versions/vNNN/manifest.json` 逐 case 记着 baseline、candidate 和比值，而这一轮的 `gates/<run>/comparison.json` 记着 harness 真正跑了哪些 case：`config.cases` 加上每 case 一块 `metrics`。读版本包的臂读了它的数字、它的表和它的标尺，**没有一条读这些数字是关于哪几个 case 的**，于是一个快照可以多带一个来自别轮的 case——或者悄悄把它量过的一个 case 删掉——而这次发布的因子会由一个这一轮从未量过的测量来辩护。harness 列 case 的顺序不是主张，所以只比集合；没有归档对比产物的轮回按越界跳过。实测 **4 个包带着对比产物，每一个列的都恰好是它那一轮量过的那三个 case**。
+
+新增 `tests/test_check_release_state_version_bundle_cases_are_the_cases_its_round_measured.py`（20 个用例）。切片 193 个文件，基线 2855 → 2875（+20）。

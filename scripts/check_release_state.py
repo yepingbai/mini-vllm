@@ -5004,6 +5004,69 @@ def _version_bundle_proposal_is_the_one_its_round_filed_unbound(root) -> list[st
     return bad
 
 
+def _version_bundle_cases_are_the_cases_its_round_measured_unbound(root) -> list[str]:
+    """A bundle must report only the cases its own round's gate measured.
+
+    ``versions/vNNN/manifest.json`` states a baseline, a candidate and a ratio
+    for each case it lists, and the run's ``gates/<run>/comparison.json`` records
+    which cases the harness actually ran: ``config.cases`` and one ``metrics``
+    block per case.  The arms that read a bundle read its numbers, its table and
+    its bar, never the set of cases those numbers are about, so a snapshot could
+    carry a fourth case from another round -- or quietly drop one it measured --
+    and the release's factor would be defended by a measurement the round never
+    took.  The order the harness lists cases in is not a claim, so only the sets
+    are compared; a round whose comparison artifact is not archived is out of
+    scope.  Measured: 4 bundles carry a comparison, and each one lists exactly the
+    three cases its gate measured.
+    """
+    bad: list[str] = []
+    versions = Path(root) / "benchmarks" / "results" / "versions"
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    if not versions.is_dir() or not gates.is_dir():
+        return bad
+    for path in sorted(versions.glob("v*/manifest.json")):
+        try:
+            manifest = load(path)
+        except (OSError, ValueError):
+            continue
+        if not isinstance(manifest, dict) or not manifest:
+            continue
+        bundle = path.parent.name
+        cases = manifest.get("cases")
+        run = manifest.get("run_id")
+        if not isinstance(cases, dict) or not cases:
+            continue
+        if not isinstance(run, str) or not run:
+            continue
+        comparison = gates / run / "comparison.json"
+        if not comparison.is_file():
+            continue
+        try:
+            record = load(comparison)
+        except (OSError, ValueError):
+            continue
+        if not isinstance(record, dict) or not record:
+            continue
+        measured = record.get("metrics")
+        if not isinstance(measured, dict) or not measured:
+            continue
+        claimed = set(cases)
+        real = set(measured)
+        extra = sorted(claimed - real)
+        missing = sorted(real - claimed)
+        if extra:
+            bad.append(
+                f"versions/{bundle}/manifest.json reports {', '.join(extra)}, which its "
+                f"round's gate never measured"
+            )
+        if missing:
+            bad.append(
+                f"versions/{bundle}/manifest.json drops {', '.join(missing)}, which its "
+                f"round's gate did measure"
+            )
+    return bad
+
+
 def _version_baseline_is_a_commit_its_candidate_builds_on_unbound(root) -> list[str]:
     """A release's baseline must be a commit its own candidate builds on.
 
@@ -9469,6 +9532,7 @@ def main() -> int:
     bad_dashboard_summary_reads_the_bundle_it_names = _dashboard_summary_reads_the_bundle_it_names_unbound(root)
     bad_version_bundle_proposal_is_the_one_its_round_filed = _version_bundle_proposal_is_the_one_its_round_filed_unbound(root)
     bad_version_baseline_is_a_commit_its_candidate_builds_on = _version_baseline_is_a_commit_its_candidate_builds_on_unbound(root)
+    bad_version_bundle_cases_are_the_cases_its_round_measured = _version_bundle_cases_are_the_cases_its_round_measured_unbound(root)
     bad_version_bundle_lists_only_files_it_holds = _version_bundle_lists_only_files_it_holds_unbound(root)
     bad_version_baseline_ref_is_the_prerelease = _version_baseline_ref_is_the_prerelease_unbound(root)
     bad_version_snapshot_follows_the_release_it_records = _version_snapshot_follows_the_release_it_records_unbound(root)
@@ -9829,6 +9893,9 @@ def main() -> int:
         (not bad_version_baseline_is_a_commit_its_candidate_builds_on,
          "a bundle divides a candidate by a baseline it does not build on: "
          + "; ".join(bad_version_baseline_is_a_commit_its_candidate_builds_on)),
+        (not bad_version_bundle_cases_are_the_cases_its_round_measured,
+         "a bundle reports cases its own round did not measure: "
+         + "; ".join(bad_version_bundle_cases_are_the_cases_its_round_measured)),
         (not bad_version_bundle_lists_only_files_it_holds,
          "a version bundle lists a file it does not hold: "
          + "; ".join(bad_version_bundle_lists_only_files_it_holds)),
