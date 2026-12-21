@@ -55005,3 +55005,13 @@ lane1 提的第一百四十一号只读臂是「门禁内嵌的 `accuracy` 块�
 `check_release_state.py --ref HEAD` 报 `problems: []`，`check_evidence.py` 为 `RESULT: PASS`（仅剩既有 WARN）。
 
 全量切片 264 个文件，实测 **4162 passed / 0 failed**，与 `pytest.json` 的预测一致（4145 + 17）。施工在 T+6 前（07:20:27 vs 07:24:59）已提交，新臂先与 `tests/test_release_state.py` 一起跑过再提交，整轮约 15 分钟。
+
+## 7.940 第 073615 轮：门禁轮必须测的正是它起跑的那个提交，而且那两个提交要打得开（新增只读臂，无性能主张）
+
+`gates/<run>/gate.json` 盖着 `base_sha`——这一轮从 `prerelease` 的哪个尖端切出分支；旁边的 `comparison.json` 记着它“改前”测的 `baseline.sha` 和“改后”测的 `candidate.sha`。读测量的臂读它的算术、它的配置、它两侧的身份字符串；**没有一条臂把判词的 base 和它测的 baseline 并排放过，也没有一条臂打开过这两个提交**。于是轮次可以拿一个并不是自己起跑状态的 baseline 去算比值，或者对着一个本克隆已不持有的提交算，而所有臂全绿。
+
+判两条：`gate.json.base_sha` 与 `comparison.json.baseline.sha` 必须指同一个提交（短 sha 互为前缀即可）；两侧 `sha`/`commit`/`rev` 里十六进制的提交必须能在本仓库 `cat-file -e` 打开。没有测量、没有 `base_sha`、baseline 没写 sha、引用不是十六进制对象名、以及不在 git 检出里的根都不判；同一次引用缺对象按引用各报一条。
+
+实测 **34 个门禁轮都盖了 `base_sha`，34 个都恰好写着它测量的那个 baseline；这些测量两侧一共引用了 132 个不同提交，全部能在本克隆里打开**。
+
+新增 `tests/test_check_release_state_gate_round_measures_the_base_it_branched_from.py`（17 个用例）。首版里“base 与 baseline 矛盾”那个用例只期望 1 条，实测同时报 2 条（矛盾那条 + 那个不存在的提交本身没有读者能打开），改成期望 2 条后归零。切片 265 个文件，基线 4162 → 4179（+17）。

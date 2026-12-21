@@ -11354,6 +11354,85 @@ def _gate_round_accuracy_is_the_measurement_beside_it_unbound(root) -> list[str]
     return bad
 
 
+def _gate_round_measures_the_base_it_branched_from_unbound(root) -> list[str]:
+    """A gate round must measure from the commit it branched from, in this clone.
+
+    ``gates/<run>/gate.json`` stamps ``base_sha`` -- the ``prerelease`` tip the
+    round cut its branch from -- and the ``comparison.json`` beside it names the
+    ``baseline.sha`` it measured "before" plus the ``candidate.sha`` it measured
+    "after".  The arms that read a comparison read its arithmetic, its
+    configuration and the identity strings of its two sides; none put the
+    verdict's base next to the baseline it measured, and none opened those two
+    commits, so a round could report a ratio against a baseline that is not the
+    state it started from -- or against a commit this clone no longer holds --
+    while every arm stayed green.  Measured: 34 gate rounds stamp a base_sha and
+    all 34 name exactly the baseline their comparison measured; 132 distinct
+    commits are cited across those comparisons' two sides and every one opens
+    here.
+
+    Not judged: a gate round without a comparison or without a base_sha, a
+    baseline whose ``sha`` is absent, a citation that is not a hexadecimal
+    object name (the identity arms read those), rows outside a git checkout, and
+    a commit this clone does not hold when the base is the only citation --
+    the object's absence is reported once, against the citation that names it.
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    if not gates.is_dir():
+        return bad
+    hexish = re.compile(r"[0-9a-f]{7,40}")
+    try:
+        probe = subprocess.run(
+            ["git", "-C", str(root), "rev-parse", "--git-dir"],
+            capture_output=True,
+            text=True,
+        )
+    except (OSError, subprocess.SubprocessError):
+        return bad
+    in_repo = probe.returncode == 0
+    seen: dict[str, bool] = {}
+    for path in sorted(gates.glob("*/gate.json")):
+        verdict = load(path)
+        if not isinstance(verdict, dict):
+            continue
+        measured = load(path.parent / "comparison.json")
+        if not isinstance(measured, dict):
+            continue
+        name = f"gates/{path.parent.name}/gate.json"
+        base = verdict.get("base_sha")
+        baseline = measured.get("baseline")
+        if isinstance(base, str) and isinstance(baseline, dict):
+            stated = baseline.get("sha")
+            if isinstance(stated, str) and hexish.fullmatch(base.strip()) and hexish.fullmatch(stated.strip()):
+                base, stated = base.strip(), stated.strip()
+                if not (stated == base or stated.startswith(base) or base.startswith(stated)):
+                    bad.append(
+                        f"{name} branched from base_sha={base!r}, but its comparison "
+                        f"measured the baseline {stated!r}: the ratio is against a state "
+                        "the round did not start from"
+                    )
+        if not in_repo:
+            continue
+        for side in ("baseline", "candidate"):
+            block = measured.get(side)
+            if not isinstance(block, dict):
+                continue
+            for key in ("sha", "commit", "rev"):
+                cited = block.get(key)
+                if not (isinstance(cited, str) and hexish.fullmatch(cited.strip())):
+                    continue
+                cited = cited.strip()
+                if cited not in seen:
+                    seen[cited] = _commit_object_exists_here(root, cited)
+                if not seen[cited]:
+                    bad.append(
+                        f"{name} measures the {side} at {cited!r}, which is not a commit "
+                        "this clone holds: the number was taken against a state no reader "
+                        "can open"
+                    )
+    return bad
+
+
 def _version_bundle_names_itself_unbound(root) -> list[str]:
     """A version bundle's manifest must name the version it is filed under.
 
@@ -14036,6 +14115,7 @@ def main() -> int:
     bad_gate_flags_name_the_standard_checks = _gate_flags_name_the_standard_checks_unbound(root)
     bad_gate_round_verdict_is_the_measurement_beside_it = _gate_round_verdict_is_the_measurement_beside_it_unbound(root)
     bad_gate_round_accuracy_is_the_measurement_beside_it = _gate_round_accuracy_is_the_measurement_beside_it_unbound(root)
+    bad_gate_round_measures_the_base_it_branched_from = _gate_round_measures_the_base_it_branched_from_unbound(root)
     bad_base_sha_is_a_commit_the_archive_holds = _base_sha_is_a_commit_the_archive_holds_unbound(root)
     bad_version_bundle_lists_only_files_it_holds = _version_bundle_lists_only_files_it_holds_unbound(root)
     bad_version_baseline_ref_is_the_prerelease = _version_baseline_ref_is_the_prerelease_unbound(root)
@@ -14611,6 +14691,9 @@ def main() -> int:
         (not bad_gate_round_accuracy_is_the_measurement_beside_it,
          "a gate round's accuracy is not the measurement beside it: "
          + "; ".join(bad_gate_round_accuracy_is_the_measurement_beside_it)),
+        (not bad_gate_round_measures_the_base_it_branched_from,
+         "a gate round does not measure the base it branched from: "
+         + "; ".join(bad_gate_round_measures_the_base_it_branched_from)),
         (not bad_base_sha_is_a_commit_the_archive_holds,
          "a round's base_sha is not a commit the archive holds: "
          + "; ".join(bad_base_sha_is_a_commit_the_archive_holds)),
