@@ -6,7 +6,7 @@
   "lane": "readonly-verifier",
   "title": "a row's changed_files must be repo-relative paths",
   "landed": {
-   "commit": null,
+   "commit": "5f55ee33",
    "files": [
     "scripts/check_release_state.py",
     "tests/test_check_release_state_changed_files_are_repo_relative_paths.py"
