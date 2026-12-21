@@ -7990,6 +7990,62 @@ def _timing_proof_is_filed_under_the_round_it_names_unbound(root) -> list[str]:
     return bad
 
 
+def _verdict_pytest_pointer_is_the_record_beside_it_unbound(root) -> list[str]:
+    """The pytest evidence a verdict points at must be the record beside it.
+
+    ``no_gate.json`` and ``gate.json`` both carry a ``test_suite`` block whose
+    ``artifact`` field is the pointer a reader follows to the pytest evidence --
+    the counts, the slice and the publish stamp all live behind it.  Nothing
+    resolved that pointer: the arms that read the suite read the sibling
+    ``pytest.json`` because it happens to sit there, so a verdict could point at
+    another round's record (or at a file it does not hold) and still be judged
+    against the right one.
+
+    Resolve the named path against the repo root, accepting the three forms the
+    archive actually writes (the full repo-relative path, ``gates/<run>/pytest.json``,
+    and the bare ``pytest.json`` beside the verdict) and requiring the file to
+    exist.  Measured: 1191 verdicts state a pointer, every one resolves to its own
+    directory's ``pytest.json``, and every one of those files is held.
+
+    Not judged: a verdict with no ``test_suite`` block, no ``artifact`` string, an
+    empty pointer, or a document that is not an object.
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    if not gates.is_dir():
+        return bad
+    for path in sorted(list(gates.glob("*/no_gate.json"))
+                       + list(gates.glob("*/gate.json"))):
+        doc = load(path)
+        if not isinstance(doc, dict):
+            continue
+        suite = doc.get("test_suite")
+        if not isinstance(suite, dict):
+            continue
+        stated = suite.get("artifact")
+        if not isinstance(stated, str) or not stated.strip():
+            continue
+        filed_as = path.parent.name
+        want = f"benchmarks/results/gates/{filed_as}/pytest.json"
+        parts = [part for part in stated.strip().replace("\\", "/").split("/")
+                 if part not in ("", ".")]
+        resolved = "/".join(parts)
+        accepted = (resolved == want
+                    or resolved == f"gates/{filed_as}/pytest.json"
+                    or resolved == "pytest.json")
+        if not accepted:
+            bad.append(
+                f"gates/{filed_as}/{path.name}: its test_suite points at "
+                f"{stated.strip()}, which is not the record beside it"
+            )
+        elif not (path.parent / "pytest.json").is_file():
+            bad.append(
+                f"gates/{filed_as}/{path.name}: it points at its pytest record, "
+                f"which the archive does not hold"
+            )
+    return bad
+
+
 def _version_bundle_names_itself_unbound(root) -> list[str]:
     """A version bundle's manifest must name the version it is filed under.
 
@@ -10618,6 +10674,7 @@ def main() -> int:
     bad_gate_accuracy_sidecar_names_its_own_candidate = _gate_accuracy_sidecar_names_its_own_candidate_unbound(root)
     bad_pytest_raw_summary_is_the_counts_it_records = _pytest_raw_summary_is_the_counts_it_records_unbound(root)
     bad_timing_proof_is_filed_under_the_round_it_names = _timing_proof_is_filed_under_the_round_it_names_unbound(root)
+    bad_verdict_pytest_pointer_is_the_record_beside_it = _verdict_pytest_pointer_is_the_record_beside_it_unbound(root)
     bad_version_bundle_lists_only_files_it_holds = _version_bundle_lists_only_files_it_holds_unbound(root)
     bad_version_baseline_ref_is_the_prerelease = _version_baseline_ref_is_the_prerelease_unbound(root)
     bad_version_snapshot_follows_the_release_it_records = _version_snapshot_follows_the_release_it_records_unbound(root)
@@ -11029,6 +11086,9 @@ def main() -> int:
         (not bad_timing_proof_is_filed_under_the_round_it_names,
          "a timing proof names a round other than the one it is filed under: "
          + "; ".join(bad_timing_proof_is_filed_under_the_round_it_names)),
+        (not bad_verdict_pytest_pointer_is_the_record_beside_it,
+         "a verdict points at pytest evidence that is not the record beside it: "
+         + "; ".join(bad_verdict_pytest_pointer_is_the_record_beside_it)),
         (not bad_version_bundle_lists_only_files_it_holds,
          "a version bundle lists a file it does not hold: "
          + "; ".join(bad_version_bundle_lists_only_files_it_holds)),

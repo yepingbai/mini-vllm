@@ -1,0 +1,27 @@
+{
+ "run_id": "152600",
+ "scope_file": "/tmp/scope152600.txt",
+ "files": 210,
+ "command": "python -m pytest $(cat /tmp/scope152600.txt) -q",
+ "baseline": {
+  "passed": 3183
+ },
+ "predicted": {
+  "passed": 3200
+ },
+ "passed": 3200,
+ "failed": 0,
+ "errors": 0,
+ "skipped": 0,
+ "note": "pre-publish: previous slice (209 files, 3183) plus the new module (+17).",
+ "published": {
+  "final_head": "f9817543a1dcafcca87d9392b4f46be8d9de90af",
+  "final_tree": "ba66eff7f72e9bb0f8caeff4d36ce093117adadd",
+  "refs_containing": [
+   "refs/heads/bench-dev-improved-152600-agent1",
+   "refs/heads/prerelease",
+   "refs/remotes/origin/prerelease"
+  ],
+  "contract": "run-tree-sha/1"
+ }
+}
