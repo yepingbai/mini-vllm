@@ -4,7 +4,7 @@
   "approved": {
     "id": "095412-reader-bundle-bar",
     "landed": {
-      "commit": null,
+      "commit": "94f7cb70",
       "files": [
         "scripts/check_release_state.py",
         "tests/test_check_release_state_version_bundle_states_the_bar_its_trend_page_plots.py"
