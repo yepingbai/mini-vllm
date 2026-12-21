@@ -5089,6 +5089,57 @@ def _version_bundle_ratios_are_the_gates_own_unbound(root) -> list[str]:
     return bad
 
 
+def _version_bundle_factor_is_the_gates_own_unbound(root) -> list[str]:
+    """A bundle's factor must be the one its own gate computed.
+
+    ``versions/vNNN/manifest.json`` states the ``perf_index`` the release was
+    accepted on, and the round's ``gates/<run>/comparison.json`` holds the factor
+    its four rounds of samples produced.  The arms that read a bundle read its
+    readings, its ratios, its bar and the table it prints; the factor itself is
+    only ever recomputed from the bundle's own ratios, so a snapshot could state
+    a factor no gate ever computed and every internal check would still agree
+    with it.  A round whose comparison artifact is not archived states no factor
+    this archive can check, so it is out of scope.  Measured: 4 bundles, every
+    factor the artifact's own number to the last bit.
+    """
+    bad: list[str] = []
+    versions = Path(root) / "benchmarks" / "results" / "versions"
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    if not versions.is_dir() or not gates.is_dir():
+        return bad
+    for path in sorted(versions.glob("v*/manifest.json")):
+        try:
+            manifest = load(path)
+        except (OSError, ValueError):
+            continue
+        if not isinstance(manifest, dict) or not manifest:
+            continue
+        bundle = path.parent.name
+        run = manifest.get("run_id")
+        if not isinstance(run, str) or not run:
+            continue
+        comparison = gates / run / "comparison.json"
+        if not comparison.is_file():
+            continue
+        try:
+            record = load(comparison)
+        except (OSError, ValueError):
+            continue
+        measured = record.get("perf_index") if isinstance(record, dict) else None
+        if not isinstance(measured, (int, float)) or isinstance(measured, bool):
+            continue
+        stated = manifest.get("perf_index")
+        if not isinstance(stated, (int, float)) or isinstance(stated, bool):
+            continue
+        if not math.isclose(float(stated), float(measured),
+                            rel_tol=1e-12, abs_tol=1e-12):
+            bad.append(
+                f"versions/{bundle}/manifest.json states perf_index {stated!r} "
+                f"but its gate computed {measured!r}"
+            )
+    return bad
+
+
 def _version_bundle_case_readings_are_the_gates_own_unbound(root) -> list[str]:
     """A bundle's per-case numbers must be the ones its own gate recorded.
 
@@ -9690,6 +9741,7 @@ def main() -> int:
     bad_version_bundle_cases_are_the_cases_its_round_measured = _version_bundle_cases_are_the_cases_its_round_measured_unbound(root)
     bad_version_bundle_case_readings_are_the_gates_own = _version_bundle_case_readings_are_the_gates_own_unbound(root)
     bad_version_bundle_ratios_are_the_gates_own = _version_bundle_ratios_are_the_gates_own_unbound(root)
+    bad_version_bundle_factor_is_the_gates_own = _version_bundle_factor_is_the_gates_own_unbound(root)
     bad_version_bundle_lists_only_files_it_holds = _version_bundle_lists_only_files_it_holds_unbound(root)
     bad_version_baseline_ref_is_the_prerelease = _version_baseline_ref_is_the_prerelease_unbound(root)
     bad_version_snapshot_follows_the_release_it_records = _version_snapshot_follows_the_release_it_records_unbound(root)
@@ -10059,6 +10111,9 @@ def main() -> int:
         (not bad_version_bundle_ratios_are_the_gates_own,
          "a bundle states a case ratio its own gate did not record: "
          + "; ".join(bad_version_bundle_ratios_are_the_gates_own)),
+        (not bad_version_bundle_factor_is_the_gates_own,
+         "a bundle states a factor its own gate did not compute: "
+         + "; ".join(bad_version_bundle_factor_is_the_gates_own)),
         (not bad_version_bundle_lists_only_files_it_holds,
          "a version bundle lists a file it does not hold: "
          + "; ".join(bad_version_bundle_lists_only_files_it_holds)),
