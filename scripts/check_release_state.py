@@ -4814,6 +4814,68 @@ def _version_bundle_page_names_the_release_it_draws_unbound(root) -> list[str]:
     return bad
 
 
+def _version_bundle_metrics_table_repeats_its_manifest_numbers_unbound(root) -> list[str]:
+    """A bundle's table must print the numbers its own manifest holds.
+
+    ``versions/vNNN/metrics.csv`` is the table a reader opens to see what the
+    release measured, and ``manifest.json`` holds the same three figures per
+    case at full precision.  The arm that reads this table checks which cases it
+    names and which columns it carries, never whether the numbers agree, so a
+    snapshot could print a table whose baseline belongs to another round while
+    the manifest beside it kept the real one.  Measured: 11 bundles, 33 rows, and
+    every figure is its manifest's own number rounded to the four decimals the
+    table prints.
+    """
+    bad: list[str] = []
+    versions = Path(root) / "benchmarks" / "results" / "versions"
+    if not versions.is_dir():
+        return bad
+    pairs = (("baseline", "baseline"), ("candidate", "candidate"),
+             ("ratio_vs_baseline", "ratio"))
+    for path in sorted(versions.glob("v*/metrics.csv")):
+        try:
+            manifest = load(path.parent / "manifest.json")
+        except (OSError, ValueError):
+            continue
+        if not isinstance(manifest, dict) or not manifest:
+            continue
+        declared = manifest.get("cases")
+        if not isinstance(declared, dict):
+            continue
+        bundle = path.parent.name
+        try:
+            with path.open(encoding="utf-8", newline="") as handle:
+                rows = list(csv.DictReader(handle))
+        except (OSError, csv.Error):
+            continue
+        for row in rows:
+            case = row.get("case")
+            if not isinstance(case, str) or case not in declared:
+                continue
+            held = declared.get(case)
+            if not isinstance(held, dict):
+                continue
+            for column, key in pairs:
+                printed = row.get(column)
+                if printed is None:
+                    continue
+                try:
+                    shown = float(str(printed).strip())
+                except (TypeError, ValueError):
+                    continue
+                real = held.get(key)
+                if not isinstance(real, (int, float)) or isinstance(real, bool):
+                    continue
+                expected = round(float(real), 4)
+                if not math.isclose(shown, expected, rel_tol=1e-12, abs_tol=1e-12):
+                    bad.append(
+                        f"versions/{bundle}/metrics.csv prints {case} {column}="
+                        f"{printed!r} but its manifest holds {real!r}, which rounds "
+                        f"to {expected!r}"
+                    )
+    return bad
+
+
 def _version_bundle_metrics_table_names_its_cases_unbound(root) -> list[str]:
     """A bundle's metrics table must hold a row for each case its manifest names.
 
@@ -9068,6 +9130,7 @@ def main() -> int:
     bad_version_trend_cumulative_is_the_product_of_its_accepted_points = _version_trend_cumulative_is_the_product_of_its_accepted_points_unbound(root)
     bad_version_bundle_states_the_bar_its_trend_page_plots = _version_bundle_states_the_bar_its_trend_page_plots_unbound(root)
     bad_version_bundle_states_the_accuracy_its_round_recorded = _version_bundle_states_the_accuracy_its_round_recorded_unbound(root)
+    bad_version_bundle_metrics_table_repeats_its_manifest_numbers = _version_bundle_metrics_table_repeats_its_manifest_numbers_unbound(root)
     bad_version_bundle_lists_only_files_it_holds = _version_bundle_lists_only_files_it_holds_unbound(root)
     bad_version_baseline_ref_is_the_prerelease = _version_baseline_ref_is_the_prerelease_unbound(root)
     bad_version_snapshot_follows_the_release_it_records = _version_snapshot_follows_the_release_it_records_unbound(root)
@@ -9410,6 +9473,9 @@ def main() -> int:
         (not bad_version_bundle_states_the_accuracy_its_round_recorded,
          "a bundle advertises an accuracy its own row did not count: "
          + "; ".join(bad_version_bundle_states_the_accuracy_its_round_recorded)),
+        (not bad_version_bundle_metrics_table_repeats_its_manifest_numbers,
+         "a bundle's metrics table prints a number its manifest does not hold: "
+         + "; ".join(bad_version_bundle_metrics_table_repeats_its_manifest_numbers)),
         (not bad_version_bundle_lists_only_files_it_holds,
          "a version bundle lists a file it does not hold: "
          + "; ".join(bad_version_bundle_lists_only_files_it_holds)),
