@@ -4,7 +4,7 @@
   "approved": {
     "id": "122756-reader-case-readings",
     "landed": {
-      "commit": null,
+      "commit": "b6f69dea",
       "files": [
         "scripts/check_release_state.py",
         "tests/test_check_release_state_version_bundle_case_readings_are_the_gates_own.py"
