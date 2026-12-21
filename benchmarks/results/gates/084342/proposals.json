@@ -1,0 +1,32 @@
+{
+  "run_id": "084342",
+  "agent": "agent1",
+  "base_sha": "8c32540a64bdeef5036fdec5d2bf0ad9caf7749c",
+  "proposals": [
+    {
+      "id": "084342-reader-bundle-page",
+      "lane": "lane1",
+      "kind": "read_only_reader_arm",
+      "title": "a bundle's own page must name the release it was drawn for",
+      "why": "versions/vNNN/dashboard.html is opened standalone with the results directory out of reach, and no arm reads it, so a copy taken from another release would be studied under the wrong version label",
+      "files": [
+        "scripts/check_release_state.py",
+        "tests/test_check_release_state_version_bundle_page_names_the_release_it_draws.py"
+      ]
+    },
+    {
+      "id": "084342-lane2-perf",
+      "lane": "lane2",
+      "kind": "perf",
+      "title": "prefill attention chunk reuse",
+      "why": "unmeasured candidate; a perf change cannot share a read-only round"
+    },
+    {
+      "id": "084342-lane3-bench",
+      "lane": "lane3",
+      "kind": "bench_harness",
+      "title": "gate repetition accounting",
+      "why": "touches the measured path, out of scope for a read-only round"
+    }
+  ]
+}

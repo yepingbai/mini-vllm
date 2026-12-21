@@ -4539,6 +4539,46 @@ def _trend_page_figures_resolve_unbound(root) -> list[str]:
     return bad
 
 
+def _version_bundle_page_names_the_release_it_draws_unbound(root) -> list[str]:
+    """A bundle's own page must name the release it was drawn for.
+
+    ``versions/vNNN/dashboard.html`` is the page a reader opens standalone, with
+    the results directory out of reach.  The arms that read a bundle read its
+    manifest, its ledger echo, its metrics table and its trend page; none reads
+    this page, so a copy could be taken from another release and the reader would
+    study a chain labelled with the wrong version.  Measured: 11 bundles, every
+    page naming its own version, its run and the commit it measured.
+    """
+    bad: list[str] = []
+    versions = Path(root) / "benchmarks" / "results" / "versions"
+    if not versions.is_dir():
+        return bad
+    for path in sorted(versions.glob("v*/dashboard.html")):
+        try:
+            manifest = load(path.parent / "manifest.json")
+            text = path.read_text(encoding="utf-8", errors="replace")
+        except (OSError, ValueError):
+            continue
+        if not isinstance(manifest, dict) or not manifest:
+            continue
+        bundle = path.parent.name
+        if bundle not in text:
+            bad.append(
+                f"versions/{bundle}/dashboard.html never names {bundle}, the bundle it sits in"
+            )
+        run_id = manifest.get("run_id")
+        if isinstance(run_id, str) and run_id and run_id not in text:
+            bad.append(
+                f"versions/{bundle}/dashboard.html never names the run {run_id} its manifest records"
+            )
+        sha = manifest.get("candidate_sha")
+        if isinstance(sha, str) and sha and sha not in text:
+            bad.append(
+                f"versions/{bundle}/dashboard.html never names the commit {sha} its manifest measured"
+            )
+    return bad
+
+
 def _version_bundle_metrics_table_names_its_cases_unbound(root) -> list[str]:
     """A bundle's metrics table must hold a row for each case its manifest names.
 
@@ -8788,6 +8828,7 @@ def main() -> int:
     bad_round_restates_the_suite_its_artifact_records = _round_restates_the_suite_its_artifact_records_unbound(root)
     bad_version_trend_page_ends_at_the_release_it_records = _version_trend_page_ends_at_the_release_it_records_unbound(root)
     bad_version_bundle_metrics_table_names_its_cases = _version_bundle_metrics_table_names_its_cases_unbound(root)
+    bad_version_bundle_page_names_the_release_it_draws = _version_bundle_page_names_the_release_it_draws_unbound(root)
     bad_version_bundle_lists_only_files_it_holds = _version_bundle_lists_only_files_it_holds_unbound(root)
     bad_version_baseline_ref_is_the_prerelease = _version_baseline_ref_is_the_prerelease_unbound(root)
     bad_version_snapshot_follows_the_release_it_records = _version_snapshot_follows_the_release_it_records_unbound(root)
@@ -9115,6 +9156,9 @@ def main() -> int:
         (not bad_version_bundle_metrics_table_names_its_cases,
          "a bundle's metrics table does not carry the cases its manifest names: "
          + "; ".join(bad_version_bundle_metrics_table_names_its_cases)),
+        (not bad_version_bundle_page_names_the_release_it_draws,
+         "a bundle's page does not name the release it was drawn for: "
+         + "; ".join(bad_version_bundle_page_names_the_release_it_draws)),
         (not bad_version_bundle_lists_only_files_it_holds,
          "a version bundle lists a file it does not hold: "
          + "; ".join(bad_version_bundle_lists_only_files_it_holds)),

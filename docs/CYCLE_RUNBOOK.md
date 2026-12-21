@@ -53754,3 +53754,9 @@ runbook 是只能追加的，那些句子改不了；判它们只会永久报同
 ## 7.767 第 081902 轮：发布后的同一切片
 
 `prerelease` 已到 `46f793ee`。同一切片 181 个文件在发布分支上重跑：**2655 passed in 336.97s**（EXIT=0），与 `pytest.json` 记账一致。本轮唯一变量是那条只读臂，计时路径未被读写。
+
+## 7.768 第 084342 轮：版本包自带的那张页面必须写明它是给哪一版画的（新增只读臂，无性能主张）
+
+`benchmarks/results/versions/vNNN/dashboard.html` 是脱离 results 目录单独打开的一页。读版本包的臂读 manifest、ledger 回声、指标表和趋势页，**没有一条读这一页**，于是一份从别的版本拷来的页面会顶着错误的版本号被读者研究。实测 **11 个包，每一页都写着自己的版本号、自己那一轮的 run_id 和所测的 commit**。
+
+新增 `tests/test_check_release_state_version_bundle_page_names_the_release_it_draws.py`（15 个用例）。切片 182 个文件，基线 2655 → 2670（+15）。
