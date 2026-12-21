@@ -4,7 +4,7 @@
   "approved": {
     "id": "113419-reader-board-bundle",
     "landed": {
-      "commit": null,
+      "commit": "a25fe968",
       "files": [
         "scripts/check_release_state.py",
         "tests/test_check_release_state_dashboard_summary_reads_the_bundle_it_names.py"
