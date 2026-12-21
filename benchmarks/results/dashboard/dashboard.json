@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-22T00:03:15+0800",
+ "generated_at": "2026-12-22T00:18:05+0800",
  "git": {
-  "branch": "bench-dev-improved-000230-agent1",
-  "head_sha": "c71ec045",
-  "head_subject": "bench: arm a gate's candidate repo against the archive it is filed in"
+  "branch": "bench-dev-improved-001654-agent1",
+  "head_sha": "b4d5419b",
+  "head_subject": "bench: arm the reader that a gate's candidate branch denotes its own round"
  },
  "summary": {
-  "cycles": 1593,
+  "cycles": 1594,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 1.0995477010754384,
@@ -19127,6 +19127,18 @@
    "n": 1593,
    "run_id": "000230",
    "created_at": "2026-12-22T00:03:04+0800",
+   "decision": "rejected",
+   "perf_index": null,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 1594,
+   "run_id": "001654",
+   "created_at": "2026-12-22T00:17:48+0800",
    "decision": "rejected",
    "perf_index": null,
    "cumulative": 2.8371683108159402,
