@@ -7,7 +7,7 @@
 
 - 最近 accepted：`033005`，perf_index **1.100**
 - 累计 accepted 倍数（几何链乘，非端到端）：**2.837×**——11 版逐轮同轮 ABBA 比值连乘，非端到端 A/B；端点实测 2.01×（95% CI 1.90–2.11，gates/204001）
-- accepted / 总轮次：**11 / 1598**
+- accepted / 总轮次：**11 / 1599**
 - 最新 B1：**15.94 tok/s**；B8：**78.76 tok/s**；prefill512 TTFT：**902 ms**（最后一条 accepted：`033005` · 2026-12-03）
 
 ## perf_index 曲线
@@ -1695,6 +1695,7 @@ TL 批的是 `lane7-030321-row-dependent-decode-panel-count`：把 `mini_vllm/la
 | 1596 | `011019` | 2026-12-22T01:10:33 | timeout | — | — → — | — → — | — → — | None/None | construction timeout: the six-minute box closed while the two candidate arms were still being measured, and both measurements refused them. First, a per-round perf_index is already armed -- all 296 rounds in 74 gates are exactly the cube root of their own three ratios, worst deviation 0. Second, making the embedded accuracy run's dirty flag agree with the perf block's: 32 of 72 gates disagree, because a gate may legitimately time a clean tree and then certify output on a dirty one, so the rule would have needed a grandfather set covering half the archive. Nothing was built. |
 | 1597 | `012003-r2` | 2026-12-22T01:20:46 | rejected | — | — → — | — → — | — → — | None/None | no perf claim: one read-only reader arm (a gate cannot archive fewer samples than its config's floor), timed path untouched |
 | 1598 | `015214` | 2026-12-22T01:53:03 | rejected | — | — → — | — → — | — → — | None/None | no perf claim: one read-only reader arm (an accuracy block must list no invalid token ids), timed path untouched |
+| 1599 | `020720` | 2026-12-22T02:08:33 | rejected | — | — → — | — → — | — → — | None/None | no perf claim: one read-only reader arm (a gate's consistency block must state the rule and floor its own bar measures by), timed path untouched |
 
 ## 读图规则
 

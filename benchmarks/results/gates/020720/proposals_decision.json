@@ -3,7 +3,7 @@
  "approved": {
   "id": "020720-reader-consistency-rule",
   "landed": {
-   "commit": null,
+   "commit": "7ab31418",
    "files": [
     "scripts/check_release_state.py",
     "tests/test_check_release_state_gate_consistency_rule_is_the_one_its_bar_enforces.py"

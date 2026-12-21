@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-22T01:53:19+0800",
+ "generated_at": "2026-12-22T02:08:49+0800",
  "git": {
-  "branch": "bench-dev-improved-015214-agent1",
-  "head_sha": "a375e55b",
-  "head_subject": "bench: arm the reader that an accuracy block lists no invalid token ids"
+  "branch": "bench-dev-improved-020720-agent1",
+  "head_sha": "7ab31418",
+  "head_subject": "bench: arm the consistency block against the bar it states (020720)"
  },
  "summary": {
-  "cycles": 1598,
+  "cycles": 1599,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 1.0995477010754384,
@@ -19187,6 +19187,18 @@
    "n": 1598,
    "run_id": "015214",
    "created_at": "2026-12-22T01:53:03+0800",
+   "decision": "rejected",
+   "perf_index": null,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 1599,
+   "run_id": "020720",
+   "created_at": "2026-12-22T02:08:33+0800",
    "decision": "rejected",
    "perf_index": null,
    "cumulative": 2.8371683108159402,
