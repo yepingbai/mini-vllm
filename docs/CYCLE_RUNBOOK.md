@@ -54452,3 +54452,11 @@ lane1 提的第一百四十一号只读臂是「门禁内嵌的 `accuracy` 块�
 第一版臂把判据写成“父目录名必须等于 run id”，全量切片在 `tests/test_release_state.py::test_stamp_beside_the_cited_artifact_wins_over_the_convention` 上翻红：那份既有用例故意让行引用 `gates/bundle/row.json`，用来证明**引用本身**决定重放哪一份戳，即使目录不是按 run 命名。也就是说，一条只看目录名的规则不能越过那条被断言的语义。
 
 因此判据收窄为：只有当父目录名形如 `HHMMSS`（可带 `-rN` 重试后缀）时才判；`bundle` 这类按主题命名的目录不判。收窄后归档仍是 0 问题，新增两条用例（非 run 形目录不判、`232002-r4` 这类重试后缀仍必须指向自己那一轮），模块 18 个用例、切片 3712。
+
+## 7.883 第 223016 轮：收敛结果与发布
+
+裁决 rejected（新增只读臂，无性能主张），`perf_index` 记为 `-`，定时路径一字未动。
+
+施工 `5cb52867`（收窄前）、`c9c75407`（收窄后）、裁决 `a1afc0a5`、修订计数 `a3013513`；按顺序摘到 `prerelease` 后最新为 `708aaa51`。`check_release_state.py --ref HEAD` 报 `problems: []`，`check_evidence.py` 为 `RESULT: PASS`（仅剩既有 WARN）。
+
+全量切片 237 个文件，实测 **3712 passed / 0 failed**，与 `pytest.json` 的 3712 一致。第一次全量跑在既有的 `test_stamp_beside_the_cited_artifact_wins_over_the_convention` 上翻红，按上文 7.882 收窄判据后复跑全绿——这一轮也因此比常规长得多，记录在案。
