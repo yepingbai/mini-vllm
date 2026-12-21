@@ -4814,6 +4814,96 @@ def _version_bundle_page_names_the_release_it_draws_unbound(root) -> list[str]:
     return bad
 
 
+def _version_bundle_contract_is_the_one_its_round_ran_unbound(root) -> list[str]:
+    """A snapshot must measure under the contract its own round recorded.
+
+    ``versions/vNNN/manifest.json`` carries the ``contract`` a release was
+    measured under -- model, dtype, device, threads -- and the ledger row of that
+    round carries a ``config`` naming the threads it ran and the bar it had to
+    clear.  The arms that read a bundle read its factor, its bar, its accuracy
+    and its table; none reads the contract, so a snapshot could claim a
+    measurement made on another model or another thread count than the round it
+    files, and the chain could drift from one contract to another between
+    bundles.  Measured: 11 bundles under one identical contract, and the 4 rows
+    that still carry a config agree on both threads and bar.
+
+    Not judged: a manifest that states no contract at all -- the field is newer
+    than the oldest snapshot, and absence is not a claim.
+    """
+    bad: list[str] = []
+    versions = Path(root) / "benchmarks" / "results" / "versions"
+    if not versions.is_dir():
+        return bad
+    fields = ("model", "dtype", "device", "threads")
+    seen: tuple | None = None
+    seen_bundle = ""
+    for path in sorted(versions.glob("v*/manifest.json")):
+        try:
+            manifest = load(path)
+        except (OSError, ValueError):
+            continue
+        if not isinstance(manifest, dict) or not manifest:
+            continue
+        bundle = path.parent.name
+        contract = manifest.get("contract")
+        if contract is None:
+            continue
+        if not isinstance(contract, dict) or not contract:
+            bad.append(
+                f"versions/{bundle}/manifest.json states a measurement contract that "
+                f"is not a mapping ({contract!r})"
+            )
+            continue
+        missing = [name for name in fields if name not in contract or contract[name] in (None, "")]
+        if missing:
+            bad.append(
+                f"versions/{bundle}/manifest.json's contract omits {', '.join(missing)}"
+            )
+            continue
+        shape = tuple((name, repr(contract[name])) for name in fields)
+        if seen is None:
+            seen, seen_bundle = shape, bundle
+        elif shape != seen:
+            bad.append(
+                f"versions/{bundle}/manifest.json measures under {shape!r} but "
+                f"{seen_bundle} measured under {seen!r}"
+            )
+            continue
+        cited = manifest.get("ledger_entry")
+        if not isinstance(cited, str) or not cited:
+            continue
+        row_path = Path(root) / cited
+        if not row_path.is_file():
+            continue
+        try:
+            row = load(row_path)
+        except (OSError, ValueError):
+            continue
+        if not isinstance(row, dict) or not row:
+            continue
+        config = row.get("config")
+        if not isinstance(config, dict):
+            continue
+        threads = config.get("threads")
+        if isinstance(threads, int) and not isinstance(threads, bool):
+            claimed = contract.get("threads")
+            if isinstance(claimed, int) and not isinstance(claimed, bool) and claimed != threads:
+                bad.append(
+                    f"versions/{bundle}/manifest.json claims {claimed} threads but its "
+                    f"round ran {threads}"
+                )
+        bar = config.get("min_perf_index")
+        gate = manifest.get("gate")
+        if isinstance(bar, (int, float)) and not isinstance(bar, bool):
+            if isinstance(gate, (int, float)) and not isinstance(gate, bool):
+                if not math.isclose(float(gate), float(bar), rel_tol=1e-12, abs_tol=1e-12):
+                    bad.append(
+                        f"versions/{bundle}/manifest.json states the bar at {gate!r} but "
+                        f"its round was run against {bar!r}"
+                    )
+    return bad
+
+
 def _version_bundle_metrics_table_repeats_its_manifest_numbers_unbound(root) -> list[str]:
     """A bundle's table must print the numbers its own manifest holds.
 
@@ -9131,6 +9221,7 @@ def main() -> int:
     bad_version_bundle_states_the_bar_its_trend_page_plots = _version_bundle_states_the_bar_its_trend_page_plots_unbound(root)
     bad_version_bundle_states_the_accuracy_its_round_recorded = _version_bundle_states_the_accuracy_its_round_recorded_unbound(root)
     bad_version_bundle_metrics_table_repeats_its_manifest_numbers = _version_bundle_metrics_table_repeats_its_manifest_numbers_unbound(root)
+    bad_version_bundle_contract_is_the_one_its_round_ran = _version_bundle_contract_is_the_one_its_round_ran_unbound(root)
     bad_version_bundle_lists_only_files_it_holds = _version_bundle_lists_only_files_it_holds_unbound(root)
     bad_version_baseline_ref_is_the_prerelease = _version_baseline_ref_is_the_prerelease_unbound(root)
     bad_version_snapshot_follows_the_release_it_records = _version_snapshot_follows_the_release_it_records_unbound(root)
@@ -9476,6 +9567,9 @@ def main() -> int:
         (not bad_version_bundle_metrics_table_repeats_its_manifest_numbers,
          "a bundle's metrics table prints a number its manifest does not hold: "
          + "; ".join(bad_version_bundle_metrics_table_repeats_its_manifest_numbers)),
+        (not bad_version_bundle_contract_is_the_one_its_round_ran,
+         "a bundle measures under a contract its own round did not run: "
+         + "; ".join(bad_version_bundle_contract_is_the_one_its_round_ran)),
         (not bad_version_bundle_lists_only_files_it_holds,
          "a version bundle lists a file it does not hold: "
          + "; ".join(bad_version_bundle_lists_only_files_it_holds)),

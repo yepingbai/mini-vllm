@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-21T10:38:46+0800",
+ "generated_at": "2026-12-21T10:54:58+0800",
  "git": {
-  "branch": "bench-dev-improved-103811-agent1",
-  "head_sha": "3343cf25",
-  "head_subject": "docs: post-publish slice for cycle 101922 (2740 passed)"
+  "branch": "bench-dev-improved-105424-agent1",
+  "head_sha": "bd6590d2",
+  "head_subject": "docs: post-publish slice for cycle 103811 (2760 passed)"
  },
  "summary": {
-  "cycles": 1536,
+  "cycles": 1537,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 1.0995477010754384,
@@ -18443,6 +18443,18 @@
    "n": 1536,
    "run_id": "103811",
    "created_at": "2026-12-21T10:38:41+0800",
+   "decision": "rejected",
+   "perf_index": null,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 1537,
+   "run_id": "105424",
+   "created_at": "2026-12-21T10:54:53+0800",
    "decision": "rejected",
    "perf_index": null,
    "cumulative": 2.8371683108159402,
