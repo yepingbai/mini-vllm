@@ -3,7 +3,7 @@
  "approved": {
   "id": "050503-reader-no-claim-no-measurement",
   "landed": {
-   "commit": null,
+   "commit": "5c35e123",
    "files": [
     "scripts/check_release_state.py",
     "tests/test_check_release_state_no_gate_round_files_no_measurement.py"
