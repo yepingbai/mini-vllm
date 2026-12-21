@@ -4,7 +4,7 @@
  "approved": {
   "id": "174613-reader-resource-domain",
   "landed": {
-   "commit": "PENDING",
+   "commit": "8fc1da5f",
    "files": [
     "scripts/check_release_state.py",
     "tests/test_check_release_state_raw_sample_resource_readings_are_in_their_domain.py"
