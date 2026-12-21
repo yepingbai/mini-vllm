@@ -1,0 +1,32 @@
+{
+ "run_id": "143930",
+ "agent": "agent1",
+ "base_sha": "4ea7f972b9ebce9d9c360e05e4f348ac7ebf7fd7",
+ "proposals": [
+  {
+   "id": "143930-reader-case-ratio",
+   "lane": "lane1",
+   "kind": "read_only_reader_arm",
+   "title": "a case ratio must be the quotient beside it",
+   "why": "the ratios feed the round factors and the headline index, but nothing divided the baseline and candidate readings sitting next to each ratio, so one inflated case ratio lifts the whole release while the readings that should defend it go unread",
+   "files": [
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_case_ratio_is_the_quotient_beside_it.py"
+   ]
+  },
+  {
+   "id": "143930-lane2-perf",
+   "lane": "lane2",
+   "kind": "perf",
+   "title": "decode attention block reuse",
+   "why": "unmeasured candidate; a perf change cannot share a read-only round"
+  },
+  {
+   "id": "143930-lane3-bench",
+   "lane": "lane3",
+   "kind": "bench_harness",
+   "title": "gate round startup overhead",
+   "why": "touches the measured path, out of scope for a read-only round"
+  }
+ ]
+}

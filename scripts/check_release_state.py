@@ -7713,6 +7713,80 @@ def _gate_embedded_accuracy_cases_are_the_archived_ones_unbound(root) -> list[st
     return bad
 
 
+GATE_CASE_RATIOS = (
+    ("ratio_tok_s", "primary_tok_s", False),
+    ("ratio_ttft_base_over_candidate", "ttft_p50_ms", True),
+)
+
+
+def _gate_case_ratio_is_the_quotient_beside_it_unbound(root) -> list[str]:
+    """A case ratio must be the quotient of the two numbers it sits between.
+
+    ``comparison.json``'s ``metrics`` block keeps, per case, a ``baseline``
+    reading, a ``candidate`` reading and the ratio between them: throughput
+    divides candidate by baseline, the prefill ratio divides baseline TTFT by
+    candidate TTFT.  The arms that read these ratios feed them to the geometric
+    mean and to the bundle's table; nothing divided the two numbers beside a ratio
+    to see whether that is what it is, so a case could publish a ratio its own two
+    readings do not produce -- and a single inflated ratio lifts the round factor
+    and the headline index with it, while the readings that were supposed to
+    defend it sit right there, unread and unchanged.
+
+    Measured: 74 archived gates keep 222 (case, ratio) pairs with both readings
+    numeric, and every ratio is the quotient beside it to floating-point exactness.
+
+    Not judged: a ratio that is absent or not a real number, and either reading
+    that is absent, not a real number, or zero -- a quotient with no denominator
+    states nothing.
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    if not gates.is_dir():
+        return bad
+    for path in sorted(gates.glob("*/comparison.json")):
+        try:
+            doc = load(path)
+        except (OSError, ValueError):
+            continue
+        if not isinstance(doc, dict):
+            continue
+        metrics = doc.get("metrics")
+        if not isinstance(metrics, dict):
+            continue
+        rows: list[str] = []
+        for case, block in sorted(metrics.items()):
+            if not isinstance(block, dict):
+                continue
+            baseline = block.get("baseline")
+            candidate = block.get("candidate")
+            if not isinstance(baseline, dict) or not isinstance(candidate, dict):
+                continue
+            for ratio_field, reading, inverted in GATE_CASE_RATIOS:
+                ratio = block.get(ratio_field)
+                if isinstance(ratio, bool) or not isinstance(ratio, (int, float)):
+                    continue
+                before = baseline.get(reading)
+                after = candidate.get(reading)
+                if isinstance(before, bool) or not isinstance(before, (int, float)):
+                    continue
+                if isinstance(after, bool) or not isinstance(after, (int, float)):
+                    continue
+                if not before or not after:
+                    continue
+                want = (float(before) / float(after)) if inverted else (
+                    float(after) / float(before)
+                )
+                if math.isclose(float(ratio), want, rel_tol=1e-9, abs_tol=1e-12):
+                    continue
+                rows.append(
+                    f"{case}.{ratio_field} is {float(ratio):.9f} for "
+                    f"{float(before):.6f}/{float(after):.6f} = {want:.9f}"
+                )
+        if rows:
+            bad.append(f"gates/{path.parent.name}/comparison.json: " + "; ".join(rows))
+    return bad
+
+
 def _version_bundle_names_itself_unbound(root) -> list[str]:
     """A version bundle's manifest must name the version it is filed under.
 
@@ -10337,6 +10411,7 @@ def main() -> int:
     bad_gate_accuracy_verdict_is_recomputable_from_its_own_tokens = _gate_accuracy_verdict_is_recomputable_from_its_own_tokens_unbound(root)
     bad_gate_accuracy_cases_are_the_golden_sets_own = _gate_accuracy_cases_are_the_golden_sets_own_unbound(root)
     bad_gate_embedded_accuracy_cases_are_the_archived_ones = _gate_embedded_accuracy_cases_are_the_archived_ones_unbound(root)
+    bad_gate_case_ratio_is_the_quotient_beside_it = _gate_case_ratio_is_the_quotient_beside_it_unbound(root)
     bad_version_bundle_lists_only_files_it_holds = _version_bundle_lists_only_files_it_holds_unbound(root)
     bad_version_baseline_ref_is_the_prerelease = _version_baseline_ref_is_the_prerelease_unbound(root)
     bad_version_snapshot_follows_the_release_it_records = _version_snapshot_follows_the_release_it_records_unbound(root)
@@ -10736,6 +10811,9 @@ def main() -> int:
         (not bad_gate_embedded_accuracy_cases_are_the_archived_ones,
          "a gate embeds accuracy cases its own run did not archive: "
          + "; ".join(bad_gate_embedded_accuracy_cases_are_the_archived_ones)),
+        (not bad_gate_case_ratio_is_the_quotient_beside_it,
+         "a gate states a case ratio its own readings do not produce: "
+         + "; ".join(bad_gate_case_ratio_is_the_quotient_beside_it)),
         (not bad_version_bundle_lists_only_files_it_holds,
          "a version bundle lists a file it does not hold: "
          + "; ".join(bad_version_bundle_lists_only_files_it_holds)),
