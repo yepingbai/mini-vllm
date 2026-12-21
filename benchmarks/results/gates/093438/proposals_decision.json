@@ -4,7 +4,7 @@
   "approved": {
     "id": "093438-reader-trend-cumulative",
     "landed": {
-      "commit": "PLACEHOLDER",
+      "commit": "1df530c2",
       "files": [
         "scripts/check_release_state.py",
         "tests/test_check_release_state_version_trend_cumulative_is_the_product_of_its_accepted_points.py"
