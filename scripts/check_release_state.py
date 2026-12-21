@@ -7354,6 +7354,61 @@ def _no_empty_round_directory_unbound(root) -> list[str]:
     return bad
 
 
+def _version_baseline_is_the_sha_its_gate_measured_unbound(root) -> list[str]:
+    """A bundle's baseline must be the commit the round's gate measured against.
+
+    ``versions/vNNN/manifest.json`` states ``baseline_sha`` -- the tree every
+    "before" reading in the bundle was taken on -- and the round's
+    ``gates/<run>/comparison.json`` names the baseline worktree it actually
+    measured.  The arms that read the bundle's baseline check that git can reach
+    it from the candidate and that the index quotes it; the arm that reads the
+    gate's baseline checks the candidate contains it.  None ties the two records
+    together, so a snapshot could state a baseline commit other than the one its
+    own gate divided by, and the bundle's quotients would describe a pair of
+    trees the round never compared.  A round whose comparison artifact is not
+    archived states no measured baseline this archive can read, so it is out of
+    scope.  Measured: 4 bundles whose round archived a comparison, every
+    baseline the sha its gate names.
+    """
+    bad: list[str] = []
+    versions = Path(root) / "benchmarks" / "results" / "versions"
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    if not versions.is_dir() or not gates.is_dir():
+        return bad
+    for path in sorted(versions.glob("v*/manifest.json")):
+        try:
+            manifest = load(path)
+        except (OSError, ValueError):
+            continue
+        if not isinstance(manifest, dict) or not manifest:
+            continue
+        bundle = path.parent.name
+        run = manifest.get("run_id")
+        stated = manifest.get("baseline_sha")
+        if not isinstance(run, str) or not run:
+            continue
+        if not isinstance(stated, str) or not stated:
+            continue
+        comparison = gates / run / "comparison.json"
+        if not comparison.is_file():
+            continue
+        try:
+            record = load(comparison)
+        except (OSError, ValueError):
+            continue
+        baseline = record.get("baseline") if isinstance(record, dict) else None
+        measured = baseline.get("sha") if isinstance(baseline, dict) else None
+        if not isinstance(measured, str) or not measured:
+            continue
+        if measured.startswith(stated) or stated.startswith(measured):
+            continue
+        bad.append(
+            f"versions/{bundle}/manifest.json divides by baseline {stated!r}, but "
+            f"its gate measured against {measured!r}"
+        )
+    return bad
+
+
 def _version_bundle_names_itself_unbound(root) -> list[str]:
     """A version bundle's manifest must name the version it is filed under.
 
@@ -9973,6 +10028,7 @@ def main() -> int:
     bad_version_bundle_case_readings_are_the_gates_own = _version_bundle_case_readings_are_the_gates_own_unbound(root)
     bad_version_bundle_ratios_are_the_gates_own = _version_bundle_ratios_are_the_gates_own_unbound(root)
     bad_version_bundle_factor_is_the_gates_own = _version_bundle_factor_is_the_gates_own_unbound(root)
+    bad_version_baseline_is_the_sha_its_gate_measured = _version_baseline_is_the_sha_its_gate_measured_unbound(root)
     bad_version_bundle_lists_only_files_it_holds = _version_bundle_lists_only_files_it_holds_unbound(root)
     bad_version_baseline_ref_is_the_prerelease = _version_baseline_ref_is_the_prerelease_unbound(root)
     bad_version_snapshot_follows_the_release_it_records = _version_snapshot_follows_the_release_it_records_unbound(root)
@@ -10357,6 +10413,9 @@ def main() -> int:
         (not bad_version_bundle_factor_is_the_gates_own,
          "a bundle states a factor its own gate did not compute: "
          + "; ".join(bad_version_bundle_factor_is_the_gates_own)),
+        (not bad_version_baseline_is_the_sha_its_gate_measured,
+         "a bundle states a baseline its own gate did not measure against: "
+         + "; ".join(bad_version_baseline_is_the_sha_its_gate_measured)),
         (not bad_version_bundle_lists_only_files_it_holds,
          "a version bundle lists a file it does not hold: "
          + "; ".join(bad_version_bundle_lists_only_files_it_holds)),
