@@ -3,7 +3,7 @@
  "approved": {
   "id": "022249-reader-sentinel-bounds",
   "landed": {
-   "commit": null,
+   "commit": "11b93963",
    "files": [
     "scripts/check_release_state.py",
     "tests/test_check_release_state_gate_sentinel_bounds_can_still_catch_something.py"
