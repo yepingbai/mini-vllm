@@ -4,7 +4,7 @@
   "approved": {
     "id": "121623-reader-bundle-cases",
     "landed": {
-      "commit": null,
+      "commit": "e86a9a24",
       "files": [
         "scripts/check_release_state.py",
         "tests/test_check_release_state_version_bundle_cases_are_the_cases_its_round_measured.py"
