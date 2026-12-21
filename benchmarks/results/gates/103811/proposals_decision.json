@@ -4,7 +4,7 @@
   "approved": {
     "id": "103811-reader-metrics-values",
     "landed": {
-      "commit": null,
+      "commit": "64cac415",
       "files": [
         "scripts/check_release_state.py",
         "tests/test_check_release_state_version_bundle_metrics_table_repeats_its_manifest_numbers.py"
