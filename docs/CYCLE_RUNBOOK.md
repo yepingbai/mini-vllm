@@ -53920,3 +53920,7 @@ runbook 是只能追加的，那些句子改不了；判它们只会永久报同
 `gates/<run>/comparison.json` 内嵌了它据以判定的精度结果，同一轮又把这份结果另存为同目录的 `accuracy.json`。读精度的臂读的是 ledger 行的副本、看板的副本、版本包的字符串；**没有一条比较门禁自己目录里的这两份**，于是一个内嵌块可以报告和真正写下 `accuracy.json` 的那次运行不同的 mode、不同的 exact 数、不同的 golden 文件，而之后每一份副本都会照样抄下去。只读构成判定的八个字段（`mode`/`exact`/`total`/`token_agreement`/`passed`/`model_sha256`/`golden_sha256`/`invalid_token_ids`）：比较文件可能内嵌同一套 prompt 早前一次尝试的副本（231304 就是，相差八秒、十二个 token 相同），而一次精度跑在几点发生是时钟事实，不是关于判定的主张。实测 **72 个归档门禁两份副本都在、八个字段全一致；两个轮次（113627、122003）没有归档独立产物，不构成可读的第二份，按越界跳过**。
 
 新增 `tests/test_check_release_state_gate_accuracy_is_the_artifact_it_carries.py`（20 个用例）。切片 198 个文件，基线 2957 → 2977（+20）。
+
+## 7.801 第 131159 轮：发布后的同一切片
+
+`prerelease` 已到 `f1e5e624`。同一切片 198 个文件在发布分支上重跑：**2977 passed in 363.71s**（EXIT=0），与 `pytest.json` 记账一致。本轮唯一变量是那条只读臂，计时路径未被读写。
