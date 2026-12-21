@@ -53800,3 +53800,7 @@ runbook 是只能追加的，那些句子改不了；判它们只会永久报同
 `versions/vNNN/manifest.json` 在它所引自的那一行旁边印着一行精度字符串。读这个目录的臂读的是因子、链和行对轮次的回声，**没有一条把快照宣传的满贯跟那一行数出来的 exact 与 total 对一遍**，于是一个包可以卖一个它那一轮从未跑出过的干净 12/12。实测 **11 个包，每一个都印着 12/12，每一个的行都数到 12 满 12 并标记 passed**。
 
 新增 `tests/test_check_release_state_version_bundle_states_the_accuracy_its_round_recorded.py`（20 个用例）。切片 186 个文件，基线 2720 → 2740（+20）。
+
+## 7.777 第 101922 轮：发布后的同一切片
+
+`prerelease` 已到 `3f2cbe73`。同一切片 186 个文件在发布分支上重跑：**2740 passed in 350.35s**（EXIT=0），与 `pytest.json` 记账一致。本轮唯一变量是那条只读臂，计时路径未被读写。
