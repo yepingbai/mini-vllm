@@ -1,9 +1,9 @@
 {
- "generated_at": "2026-12-22T00:51:13+0800",
+ "generated_at": "2026-12-22T00:57:25+0800",
  "git": {
   "branch": "prerelease",
-  "head_sha": "479e8295",
-  "head_subject": "bench: record cycle 005034 construction timeout"
+  "head_sha": "fb29d638",
+  "head_subject": "bench: drop the unrun suite count from cycle 005034's timeout record"
  },
  "summary": {
   "cycles": 1595,
