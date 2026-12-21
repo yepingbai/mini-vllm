@@ -7573,6 +7573,74 @@ def _gate_accuracy_verdict_is_recomputable_from_its_own_tokens_unbound(root) -> 
     return bad
 
 
+def _gate_accuracy_cases_are_the_golden_sets_own_unbound(root) -> list[str]:
+    """An accuracy run must score the questions the golden set holds.
+
+    ``accuracy.json`` carries, per case, the prompt and the ``expected_token_ids``
+    it was scored against.  Now that the verdict is recomputed from those token
+    lists, the token lists themselves are the ground truth -- and nothing ties
+    them to ``benchmarks/golden/golden.json``, the archived set every release is
+    supposed to measure.  An artifact could rewrite a case's expected tokens to
+    the ones its engine actually produced, and every recompute would still pass:
+    twelve of twelve, over answers it wrote itself.
+
+    Measured: 132 archived accuracy artifacts carry twelve cases each, in the
+    golden file's order, and every id, prompt and expected token list is the
+    golden set's own.  The ``prompt_token_ids`` the runs carry are not compared:
+    every one of the 132 differs from the file's, so that list is something the
+    run derives, not something the golden set states.
+
+    Not judged: an artifact that is not a mapping, has no cases, a case that is
+    not a mapping, or a case naming an id the golden set does not hold.
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    golden = Path(root) / "benchmarks" / "golden" / "golden.json"
+    if not gates.is_dir() or not golden.is_file():
+        return bad
+    try:
+        archive = load(golden)
+    except (OSError, ValueError):
+        return bad
+    wanted = archive.get("accuracy_cases") if isinstance(archive, dict) else None
+    if not isinstance(wanted, list) or not wanted:
+        return bad
+    by_id = {}
+    for entry in wanted:
+        if isinstance(entry, dict) and isinstance(entry.get("id"), str):
+            by_id[entry["id"]] = entry
+    if not by_id:
+        return bad
+    for path in sorted(gates.glob("*/accuracy.json")):
+        try:
+            doc = load(path)
+        except (OSError, ValueError):
+            continue
+        if not isinstance(doc, dict):
+            continue
+        cases = doc.get("cases")
+        if not isinstance(cases, list) or not cases:
+            continue
+        rows: list[str] = []
+        for case in cases:
+            if not isinstance(case, dict):
+                rows = []
+                break
+            cid = case.get("id")
+            entry = by_id.get(cid) if isinstance(cid, str) else None
+            if not isinstance(entry, dict):
+                rows = []
+                break
+            for field in ("prompt", "expected_token_ids"):
+                if field not in entry:
+                    continue
+                if case.get(field) != entry[field]:
+                    rows.append(f"case {cid!r} carries a {field} the golden set does not hold")
+        if rows:
+            bad.append(f"gates/{path.parent.name}/accuracy.json: " + "; ".join(rows))
+    return bad
+
+
 def _version_bundle_names_itself_unbound(root) -> list[str]:
     """A version bundle's manifest must name the version it is filed under.
 
@@ -10195,6 +10263,7 @@ def main() -> int:
     bad_version_baseline_is_the_sha_its_gate_measured = _version_baseline_is_the_sha_its_gate_measured_unbound(root)
     bad_gate_round_count_is_its_own_round_records = _gate_round_count_is_its_own_round_records_unbound(root)
     bad_gate_accuracy_verdict_is_recomputable_from_its_own_tokens = _gate_accuracy_verdict_is_recomputable_from_its_own_tokens_unbound(root)
+    bad_gate_accuracy_cases_are_the_golden_sets_own = _gate_accuracy_cases_are_the_golden_sets_own_unbound(root)
     bad_version_bundle_lists_only_files_it_holds = _version_bundle_lists_only_files_it_holds_unbound(root)
     bad_version_baseline_ref_is_the_prerelease = _version_baseline_ref_is_the_prerelease_unbound(root)
     bad_version_snapshot_follows_the_release_it_records = _version_snapshot_follows_the_release_it_records_unbound(root)
@@ -10588,6 +10657,9 @@ def main() -> int:
         (not bad_gate_accuracy_verdict_is_recomputable_from_its_own_tokens,
          "an accuracy artifact's verdict is not what its own tokens produce: "
          + "; ".join(bad_gate_accuracy_verdict_is_recomputable_from_its_own_tokens)),
+        (not bad_gate_accuracy_cases_are_the_golden_sets_own,
+         "an accuracy artifact scores cases the golden set does not hold: "
+         + "; ".join(bad_gate_accuracy_cases_are_the_golden_sets_own)),
         (not bad_version_bundle_lists_only_files_it_holds,
          "a version bundle lists a file it does not hold: "
          + "; ".join(bad_version_bundle_lists_only_files_it_holds)),
