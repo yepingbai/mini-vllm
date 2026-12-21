@@ -7409,6 +7409,63 @@ def _version_baseline_is_the_sha_its_gate_measured_unbound(root) -> list[str]:
     return bad
 
 
+def _gate_round_count_is_its_own_round_records_unbound(root) -> list[str]:
+    """A gate that says it ran four rounds must archive four numbered rounds.
+
+    ``comparison.json`` states the schedule it planned in ``config.rounds`` and
+    separately archives one record per round actually run in ``rounds``.  The
+    arms that read round records read the count they find, their case ratios and
+    their design; nothing compared that count with the number the run declared,
+    so a gate could plan four rounds, archive two, and still be summarized as a
+    four-round sample -- the median would then stand on half the evidence the
+    artifact claims, and the four-round MDE it is quoted against would not hold.
+    The round numbers are read the same way: records numbered 1, 2, 4 name a
+    missing round rather than a shorter run.
+
+    Measured: 74 archived gates declare a numeric ``config.rounds`` and archive
+    the same number of records, numbered 1..n without a gap.
+
+    Not judged: a gate without a numeric declared count, without round records,
+    with a non-integer round number, or with a record that is not a mapping.
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    if not gates.is_dir():
+        return bad
+    for path in sorted(gates.glob("*/comparison.json")):
+        try:
+            doc = load(path)
+        except (OSError, ValueError):
+            continue
+        if not isinstance(doc, dict):
+            continue
+        config = doc.get("config")
+        declared = config.get("rounds") if isinstance(config, dict) else None
+        if isinstance(declared, bool) or not isinstance(declared, int):
+            continue
+        rounds = doc.get("rounds")
+        if not isinstance(rounds, list) or not rounds:
+            continue
+        if not all(isinstance(round_, dict) for round_ in rounds):
+            continue
+        numbers = [round_.get("round") for round_ in rounds]
+        if not all(isinstance(n, int) and not isinstance(n, bool) for n in numbers):
+            continue
+        name = path.parent.name
+        if len(rounds) != declared:
+            bad.append(
+                f"gates/{name}/comparison.json declares {declared} rounds but "
+                f"archives {len(rounds)} round records"
+            )
+            continue
+        if numbers != list(range(1, len(numbers) + 1)):
+            bad.append(
+                f"gates/{name}/comparison.json archives rounds numbered "
+                f"{numbers}, not 1..{len(numbers)}"
+            )
+    return bad
+
+
 def _version_bundle_names_itself_unbound(root) -> list[str]:
     """A version bundle's manifest must name the version it is filed under.
 
@@ -10029,6 +10086,7 @@ def main() -> int:
     bad_version_bundle_ratios_are_the_gates_own = _version_bundle_ratios_are_the_gates_own_unbound(root)
     bad_version_bundle_factor_is_the_gates_own = _version_bundle_factor_is_the_gates_own_unbound(root)
     bad_version_baseline_is_the_sha_its_gate_measured = _version_baseline_is_the_sha_its_gate_measured_unbound(root)
+    bad_gate_round_count_is_its_own_round_records = _gate_round_count_is_its_own_round_records_unbound(root)
     bad_version_bundle_lists_only_files_it_holds = _version_bundle_lists_only_files_it_holds_unbound(root)
     bad_version_baseline_ref_is_the_prerelease = _version_baseline_ref_is_the_prerelease_unbound(root)
     bad_version_snapshot_follows_the_release_it_records = _version_snapshot_follows_the_release_it_records_unbound(root)
@@ -10416,6 +10474,9 @@ def main() -> int:
         (not bad_version_baseline_is_the_sha_its_gate_measured,
          "a bundle states a baseline its own gate did not measure against: "
          + "; ".join(bad_version_baseline_is_the_sha_its_gate_measured)),
+        (not bad_gate_round_count_is_its_own_round_records,
+         "a gate archives a different number of rounds than it declares: "
+         + "; ".join(bad_gate_round_count_is_its_own_round_records)),
         (not bad_version_bundle_lists_only_files_it_holds,
          "a version bundle lists a file it does not hold: "
          + "; ".join(bad_version_bundle_lists_only_files_it_holds)),
