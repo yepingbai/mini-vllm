@@ -54709,3 +54709,13 @@ lane1 提的第一百四十一号只读臂是「门禁内嵌的 `accuracy` 块�
 实测 **72 个门禁同时给出两个读数，全部是“记完之后才开始打分”**，最短间隔 3 分 29 秒。
 
 新增 `tests/test_check_release_state_gate_accuracy_pass_begins_after_the_timing.py`（18 个用例）。第一版写了 `datetime.datetime.fromisoformat`，模块是 `from datetime import datetime`，直接 `AttributeError`；改成 `datetime.fromisoformat`/`timedelta` 后归零。切片 250 个文件，基线 3918 → 3936（+18）。
+
+## 7.911 第 030731 轮：收敛结果与发布
+
+裁决 rejected（新增只读臂，无性能主张），`perf_index` 记为 `-`，定时路径一字未动。
+
+施工 `ade4a7d0`、裁决 `623ad626`，以 `-x` 摘到 `prerelease`。产物沿用既有形状（`no_gate.json` 带 `cycle`/`test_suite`、不写裸 `tl_signoff`），两道检查一次全绿。
+
+`check_release_state.py --ref HEAD` 报 `problems: []`，`check_evidence.py` 为 `RESULT: PASS`（仅剩既有 WARN）。
+
+全量切片 250 个文件，实测 **3936 passed / 0 failed**，与 `pytest.json` 的预测一致（3918 + 18）。施工在 T+6 前（03:08:30 vs 03:13:31）已提交，整轮约 11 分钟。
