@@ -9071,6 +9071,67 @@ def _gate_case_measures_both_sides_the_same_number_of_times_unbound(root) -> lis
     return bad
 
 
+def _gate_measures_every_case_the_same_number_of_times_unbound(root) -> list[str]:
+    """A gate must summarize each of its cases over the same repetitions.
+
+    ``gates/<run>/comparison.json`` states, per case and side, how many
+    repetitions the round summarized in ``samples``; the arm that reads the two
+    sides of a case puts those counts against each other, and every other arm
+    starts from one case at a time.  Nothing compares the cases with each other,
+    so a round that measured ``prefill_512`` once and the two decode cases eight
+    times still reads clean -- and its ``perf_index`` is the geometric mean of
+    three ratios of different precision, where one noisy case carries the same
+    weight as eight quiet ones.
+
+    Read one identity per gate: the number of repetitions is the same for every
+    case and both sides.  A gate that disagrees with itself reports the
+    population it used for each case.
+
+    Measured: 74 archived gates file three cases on two sides each and every one
+    of the 444 counts is 8 -- no gate summarizes its cases over different
+    populations.
+
+    Not judged: a gate with no ``metrics`` mapping, a case missing a side, a
+    side that is not a mapping, and a ``samples`` that is absent or not an
+    integer -- silence is not disagreement.
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    if not gates.is_dir():
+        return bad
+    for path in sorted(gates.glob("*/comparison.json")):
+        try:
+            doc = load(path)
+        except (OSError, ValueError):
+            continue
+        if not isinstance(doc, dict):
+            continue
+        filed = doc.get("metrics")
+        if not isinstance(filed, dict):
+            continue
+        name = f"gates/{path.parent.name}/comparison.json"
+        counts: dict[str, int] = {}
+        for case in sorted(filed):
+            block = filed[case]
+            if not isinstance(block, dict):
+                continue
+            for side in ("baseline", "candidate"):
+                stat = block.get(side)
+                value = stat.get("samples") if isinstance(stat, dict) else None
+                if not isinstance(value, int) or isinstance(value, bool):
+                    continue
+                counts[f"{case}.{side}"] = value
+        if len(counts) < 2:
+            continue
+        populations = set(counts.values())
+        if len(populations) > 1:
+            bad.append(
+                f"{name} summarizes its cases over unequal populations: "
+                + ", ".join(f"{where}={count}" for where, count in counts.items())
+            )
+    return bad
+
+
 def _version_bundle_names_itself_unbound(root) -> list[str]:
     """A version bundle's manifest must name the version it is filed under.
 
@@ -11714,6 +11775,7 @@ def main() -> int:
     bad_raw_sample_end_to_end_clears_its_first_token = _raw_sample_end_to_end_clears_its_first_token_unbound(root)
     bad_raw_sample_interval_is_recorded_exactly_when_it_has_one = _raw_sample_interval_is_recorded_exactly_when_it_has_one_unbound(root)
     bad_gate_case_measures_both_sides_the_same_number_of_times = _gate_case_measures_both_sides_the_same_number_of_times_unbound(root)
+    bad_gate_measures_every_case_the_same_number_of_times = _gate_measures_every_case_the_same_number_of_times_unbound(root)
     bad_version_bundle_lists_only_files_it_holds = _version_bundle_lists_only_files_it_holds_unbound(root)
     bad_version_baseline_ref_is_the_prerelease = _version_baseline_ref_is_the_prerelease_unbound(root)
     bad_version_snapshot_follows_the_release_it_records = _version_snapshot_follows_the_release_it_records_unbound(root)
@@ -12170,6 +12232,9 @@ def main() -> int:
         (not bad_gate_case_measures_both_sides_the_same_number_of_times,
          "a gate summarizes its two sides over different populations: "
          + "; ".join(bad_gate_case_measures_both_sides_the_same_number_of_times)),
+        (not bad_gate_measures_every_case_the_same_number_of_times,
+         "a gate summarizes its cases over unequal populations: "
+         + "; ".join(bad_gate_measures_every_case_the_same_number_of_times)),
         (not bad_version_bundle_lists_only_files_it_holds,
          "a version bundle lists a file it does not hold: "
          + "; ".join(bad_version_bundle_lists_only_files_it_holds)),
