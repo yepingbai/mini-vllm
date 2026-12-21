@@ -4,7 +4,7 @@
  "approved": {
   "id": "162206-reader-out-tok-s-middle",
   "landed": {
-   "commit": "PENDING",
+   "commit": "c9d25b2a",
    "files": [
     "scripts/check_release_state.py",
     "tests/test_check_release_state_out_tok_s_is_the_middle_of_the_archived_samples.py"
