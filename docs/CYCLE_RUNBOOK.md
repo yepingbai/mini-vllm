@@ -54813,3 +54813,13 @@ lane1 提的第一百四十一号只读臂是「门禁内嵌的 `accuracy` 块�
 实测 **301 份裁决记了十六进制落地提交，301 个在本克隆里全都打得开**。
 
 新增 `tests/test_check_release_state_decision_landed_commit_is_a_commit_the_archive_holds.py`（17 个用例）。第一版让辅助函数在“不是仓库”时返回 `True`，真有仓库的用例又建在 `tmp_path` 上、于是整条臂在仓库外静默掉——三个用例红；改成“先在臂里探一次 `rev-parse --git-dir`，不是仓库就整条不判”，并把要判红的用例搬进真 `git init` 的目录后归零。切片 255 个文件，基线 4006 → 4023（+17）。
+
+## 7.921 第 042951 轮：收敛结果与发布
+
+裁决 rejected（新增只读臂，无性能主张），`perf_index` 记为 `-`，定时路径一字未动。
+
+施工 `04ceb28d`、裁决 `4dd44403`，以 `-x` 摘到 `prerelease`。产物沿用既有形状（`no_gate.json` 带 `cycle`/`test_suite`、不写裸 `tl_signoff`），两道检查一次全绿。
+
+`check_release_state.py --ref HEAD` 报 `problems: []`，`check_evidence.py` 为 `RESULT: PASS`（仅剩既有 WARN）。
+
+全量切片 255 个文件，实测 **4023 passed / 0 failed**，与 `pytest.json` 的预测一致（4006 + 17）。施工在 T+6 前（04:32:46 vs 04:35:51）已提交，整轮约 14 分钟。
