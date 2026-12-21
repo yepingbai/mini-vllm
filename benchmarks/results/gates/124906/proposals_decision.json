@@ -4,7 +4,7 @@
  "approved": {
   "id": "124906-reader-bundle-factor",
   "landed": {
-   "commit": "PENDING",
+   "commit": "5ab92242",
    "files": [
     "scripts/check_release_state.py",
     "tests/test_check_release_state_version_bundle_factor_is_the_gates_own.py"
