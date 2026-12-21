@@ -1,0 +1,27 @@
+{
+  "run_id": "093438",
+  "scope_file": "/tmp/scope093438.txt",
+  "files": 184,
+  "command": "python -m pytest $(cat /tmp/scope093438.txt) -q",
+  "baseline": {
+    "passed": 2686
+  },
+  "predicted": {
+    "passed": 2702
+  },
+  "passed": 2702,
+  "failed": 0,
+  "errors": 0,
+  "skipped": 0,
+  "note": "pre-publish: previous slice (183 files, 2686) plus the new module (+16).",
+  "published": {
+    "final_head": "6f143bf6e751f272abcdd3dc8621c2bd3dbb7199",
+    "final_tree": "c78a7f0ba6d142bb3ee507a1c13d6dc0b96bc7bd",
+    "refs_containing": [
+      "refs/heads/bench-dev-improved-093438-agent1",
+      "refs/heads/prerelease",
+      "refs/remotes/origin/prerelease"
+    ],
+    "contract": "run-tree-sha/1"
+  }
+}

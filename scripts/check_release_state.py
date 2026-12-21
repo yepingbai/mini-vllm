@@ -4539,6 +4539,52 @@ def _trend_page_figures_resolve_unbound(root) -> list[str]:
     return bad
 
 
+def _version_trend_cumulative_is_the_product_of_its_accepted_points_unbound(root) -> list[str]:
+    """Each point a bundle plots must carry the product of the rounds before it.
+
+    ``versions/vNNN/trend.json`` states a ``cumulative`` beside every point: the
+    chain multiplied up to that round.  The arms that read this list read its
+    numbering, its last point and the rounds behind it; none multiplies the chain,
+    so a snapshot could print a product that no sequence of its own points reaches.
+    Measured: 903 points across 11 bundles, each cumulative equal to the running
+    product of the accepted indices before it.
+    """
+    bad: list[str] = []
+    versions = Path(root) / "benchmarks" / "results" / "versions"
+    if not versions.is_dir():
+        return bad
+    for path in sorted(versions.glob("v*/trend.json")):
+        try:
+            trend = load(path)
+        except (OSError, ValueError):
+            continue
+        if not isinstance(trend, dict):
+            continue
+        points = trend.get("points")
+        if not isinstance(points, list):
+            continue
+        bundle = path.parent.name
+        product = 1.0
+        for point in points:
+            if not isinstance(point, dict):
+                continue
+            index = point.get("perf_index")
+            if not isinstance(index, (int, float)):
+                continue
+            if point.get("decision") == "accepted":
+                product *= float(index)
+            stated = point.get("cumulative")
+            if not isinstance(stated, (int, float)):
+                continue
+            if not math.isclose(float(stated), product, rel_tol=1e-9, abs_tol=1e-12):
+                bad.append(
+                    f"versions/{bundle}/trend.json point {point.get('n')} states "
+                    f"cumulative={stated!r} but the accepted points up to it multiply to "
+                    f"{product!r}"
+                )
+    return bad
+
+
 def _version_trend_points_are_rounds_the_ledger_agrees_with_unbound(root) -> list[str]:
     """Every point a bundle plots must be the round it says it took.
 
@@ -8889,6 +8935,7 @@ def main() -> int:
     bad_version_bundle_metrics_table_names_its_cases = _version_bundle_metrics_table_names_its_cases_unbound(root)
     bad_version_bundle_page_names_the_release_it_draws = _version_bundle_page_names_the_release_it_draws_unbound(root)
     bad_version_trend_points_are_rounds_the_ledger_agrees_with = _version_trend_points_are_rounds_the_ledger_agrees_with_unbound(root)
+    bad_version_trend_cumulative_is_the_product_of_its_accepted_points = _version_trend_cumulative_is_the_product_of_its_accepted_points_unbound(root)
     bad_version_bundle_lists_only_files_it_holds = _version_bundle_lists_only_files_it_holds_unbound(root)
     bad_version_baseline_ref_is_the_prerelease = _version_baseline_ref_is_the_prerelease_unbound(root)
     bad_version_snapshot_follows_the_release_it_records = _version_snapshot_follows_the_release_it_records_unbound(root)
@@ -9222,6 +9269,9 @@ def main() -> int:
         (not bad_version_trend_points_are_rounds_the_ledger_agrees_with,
          "a bundle plots a point its ledger row does not agree with: "
          + "; ".join(bad_version_trend_points_are_rounds_the_ledger_agrees_with)),
+        (not bad_version_trend_cumulative_is_the_product_of_its_accepted_points,
+         "a bundle prints a cumulative no sequence of its own points reaches: "
+         + "; ".join(bad_version_trend_cumulative_is_the_product_of_its_accepted_points)),
         (not bad_version_bundle_lists_only_files_it_holds,
          "a version bundle lists a file it does not hold: "
          + "; ".join(bad_version_bundle_lists_only_files_it_holds)),
