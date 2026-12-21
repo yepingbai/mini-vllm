@@ -4814,6 +4814,69 @@ def _version_bundle_page_names_the_release_it_draws_unbound(root) -> list[str]:
     return bad
 
 
+def _version_bundle_reason_is_the_reason_its_row_filed_unbound(root) -> list[str]:
+    """A snapshot's reason line must be the reason its own ledger row filed.
+
+    ``versions/vNNN/manifest.json`` prints a ``reason`` beside the row it was cut
+    from, and the row keeps the prose its cycle actually wrote.  The arms that
+    read a bundle read its factor, its bar, its accuracy, its table and its
+    contract; none reads this prose, so a snapshot could argue for a release on a
+    sentence its round never filed -- the reader quoting the bundle and the
+    reader quoting the row would explain the same cycle two ways.  The snapshot
+    may shorten the sentence, so a prefix counts; it may not invent one or drop
+    one.  Measured: 11 bundles, 10 quoting the row's reason word for word and
+    v010 quoting its first 600 characters of 634.
+    """
+    bad: list[str] = []
+    versions = Path(root) / "benchmarks" / "results" / "versions"
+    if not versions.is_dir():
+        return bad
+    for path in sorted(versions.glob("v*/manifest.json")):
+        try:
+            manifest = load(path)
+        except (OSError, ValueError):
+            continue
+        if not isinstance(manifest, dict) or not manifest:
+            continue
+        bundle = path.parent.name
+        cited = manifest.get("ledger_entry")
+        if not isinstance(cited, str) or not cited:
+            continue
+        row_path = Path(root) / cited
+        if not row_path.is_file():
+            continue
+        try:
+            row = load(row_path)
+        except (OSError, ValueError):
+            continue
+        if not isinstance(row, dict) or not row:
+            continue
+        stated = manifest.get("reason")
+        recorded = row.get("reason")
+        if not isinstance(stated, str) or not isinstance(recorded, str):
+            continue
+        if stated == recorded:
+            continue
+        if not recorded:
+            bad.append(
+                f"versions/{bundle}/manifest.json states the reason {stated!r} but "
+                f"its row filed none"
+            )
+            continue
+        if not stated:
+            bad.append(
+                f"versions/{bundle}/manifest.json states no reason but its row filed "
+                f"{len(recorded)} characters"
+            )
+            continue
+        if not recorded.startswith(stated):
+            bad.append(
+                f"versions/{bundle}/manifest.json states a reason its row never filed: "
+                f"{stated!r} is not how {cited} begins"
+            )
+    return bad
+
+
 def _version_bundle_contract_is_the_one_its_round_ran_unbound(root) -> list[str]:
     """A snapshot must measure under the contract its own round recorded.
 
@@ -9222,6 +9285,7 @@ def main() -> int:
     bad_version_bundle_states_the_accuracy_its_round_recorded = _version_bundle_states_the_accuracy_its_round_recorded_unbound(root)
     bad_version_bundle_metrics_table_repeats_its_manifest_numbers = _version_bundle_metrics_table_repeats_its_manifest_numbers_unbound(root)
     bad_version_bundle_contract_is_the_one_its_round_ran = _version_bundle_contract_is_the_one_its_round_ran_unbound(root)
+    bad_version_bundle_reason_is_the_reason_its_row_filed = _version_bundle_reason_is_the_reason_its_row_filed_unbound(root)
     bad_version_bundle_lists_only_files_it_holds = _version_bundle_lists_only_files_it_holds_unbound(root)
     bad_version_baseline_ref_is_the_prerelease = _version_baseline_ref_is_the_prerelease_unbound(root)
     bad_version_snapshot_follows_the_release_it_records = _version_snapshot_follows_the_release_it_records_unbound(root)
@@ -9570,6 +9634,9 @@ def main() -> int:
         (not bad_version_bundle_contract_is_the_one_its_round_ran,
          "a bundle measures under a contract its own round did not run: "
          + "; ".join(bad_version_bundle_contract_is_the_one_its_round_ran)),
+        (not bad_version_bundle_reason_is_the_reason_its_row_filed,
+         "a bundle states a reason its own row never filed: "
+         + "; ".join(bad_version_bundle_reason_is_the_reason_its_row_filed)),
         (not bad_version_bundle_lists_only_files_it_holds,
          "a version bundle lists a file it does not hold: "
          + "; ".join(bad_version_bundle_lists_only_files_it_holds)),
