@@ -1,9 +1,9 @@
 {
- "generated_at": "2026-12-22T01:21:02+0800",
+ "generated_at": "2026-12-22T01:27:21+0800",
  "git": {
-  "branch": "bench-dev-improved-012003-r2-agent1",
-  "head_sha": "174daccf",
-  "head_subject": "bench: arm the reader that a gate archives the samples its config floors"
+  "branch": "prerelease",
+  "head_sha": "1a47b86b",
+  "head_subject": "bench: state cycle 012003-r2's own id in its record"
  },
  "summary": {
   "cycles": 1597,

@@ -17640,7 +17640,7 @@
     "rule": "no ledger entry recorded after 131730 may have G4_reproducibility=true with empty metrics",
     "violations": []
   },
-  "ledger_digest": "sha256:8d7d4b08660209fd3f602267d18aeb0fe2c44bfde5dae0c972c5e924cf3c9f96",
+  "ledger_digest": "sha256:7ebe9c057785523291a45501abfd3bd30470d6ac3b94429805d32b8887ea4a20",
   "rule": "scripts.record_ledger.reproducibility",
   "schema_version": 1,
   "source": "benchmarks/ledger/*.json",
