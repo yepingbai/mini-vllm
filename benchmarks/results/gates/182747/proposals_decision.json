@@ -4,7 +4,7 @@
  "approved": {
   "id": "182747-reader-interval-presence",
   "landed": {
-   "commit": "PENDING",
+   "commit": "30d06ba7",
    "files": [
     "scripts/check_release_state.py",
     "tests/test_check_release_state_raw_sample_interval_is_recorded_exactly_when_it_has_one.py"
