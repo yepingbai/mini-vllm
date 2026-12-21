@@ -9999,6 +9999,70 @@ def _gate_series_is_one_value_per_repetition_unbound(root) -> list[str]:
     return bad
 
 
+def _gate_provenance_is_a_reading_the_machine_can_have_unbound(root) -> list[str]:
+    """A gate's provenance block must hold readings, not placeholders.
+
+    ``comparison.json`` carries ``provenance`` -- the script hash, the python and
+    torch versions, the platform string and the core count of the machine the
+    numbers came from.  ``provenance.argv`` has two readers; the other five
+    fields have none, so a gate can stamp ``"cpu_count": 0`` or a blank platform
+    and every reader stays green.  Nothing here is compared with the machine of
+    today -- these are historical readings, and the rule is that each one is a
+    reading at all.
+
+    Read five shapes: ``gate_script_sha256`` is 64 lowercase hex characters,
+    ``python_version`` and ``torch_version`` open with ``major.minor``,
+    ``platform`` is a non-blank string, and ``cpu_count`` is a positive integer
+    no larger than 4096 (a count, not a flag and not a battery figure).
+
+    Measured: 65 archived gates carry all five fields and every one satisfies its
+    shape -- the script hashes are 65 distinct lowercase digests, the versions are
+    3.11.x and 2.15.x, every platform names Linux, and every core count is 32.
+
+    Not judged: a gate that carries no ``provenance`` mapping at all (the field is
+    newer than the oldest gates) and a field it does not state -- absence is not a
+    malformed reading.
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    if not gates.is_dir():
+        return bad
+    for path in sorted(gates.glob("*/comparison.json")):
+        try:
+            doc = load(path)
+        except (OSError, ValueError):
+            continue
+        if not isinstance(doc, dict):
+            continue
+        provenance = doc.get("provenance")
+        if not isinstance(provenance, dict):
+            continue
+        name = f"gates/{path.parent.name}/comparison.json"
+        digest = provenance.get("gate_script_sha256")
+        if digest is not None:
+            if not isinstance(digest, str) or not re.fullmatch(r"[0-9a-f]{64}", digest):
+                bad.append(f"{name} files a gate_script_sha256 that is not a "
+                           f"sha256 digest ({_text(digest)})")
+        for field in ("python_version", "torch_version"):
+            version = provenance.get(field)
+            if version is None:
+                continue
+            if not isinstance(version, str) or not re.match(r"^\d+\.\d+", version):
+                bad.append(f"{name} files {field} {_text(version)}, which is not "
+                           f"a version")
+        platform = provenance.get("platform")
+        if platform is not None and (not isinstance(platform, str) or not platform.strip()):
+            bad.append(f"{name} files a platform that is not a reading "
+                       f"({_text(platform)})")
+        count = provenance.get("cpu_count")
+        if count is not None:
+            if (isinstance(count, bool) or not isinstance(count, int)
+                    or count <= 0 or count > 4096):
+                bad.append(f"{name} files cpu_count {_text(count)}, which is not "
+                           f"a core count a machine can have")
+    return bad
+
+
 def _version_bundle_names_itself_unbound(root) -> list[str]:
     """A version bundle's manifest must name the version it is filed under.
 
@@ -12656,6 +12720,7 @@ def main() -> int:
     bad_gate_cannot_finish_before_the_round_its_name_names = _gate_cannot_finish_before_the_round_its_name_names_unbound(root)
     bad_gate_artifact_names_the_rows_own_round = _gate_artifact_names_the_rows_own_round_unbound(root)
     bad_gate_series_is_one_value_per_repetition = _gate_series_is_one_value_per_repetition_unbound(root)
+    bad_gate_provenance_is_a_reading_the_machine_can_have = _gate_provenance_is_a_reading_the_machine_can_have_unbound(root)
     bad_version_bundle_lists_only_files_it_holds = _version_bundle_lists_only_files_it_holds_unbound(root)
     bad_version_baseline_ref_is_the_prerelease = _version_baseline_ref_is_the_prerelease_unbound(root)
     bad_version_snapshot_follows_the_release_it_records = _version_snapshot_follows_the_release_it_records_unbound(root)
@@ -13155,6 +13220,9 @@ def main() -> int:
          "a gate prints a first-token series of a different length than the "
          "repetitions it states: "
          + "; ".join(bad_gate_series_is_one_value_per_repetition)),
+        (not bad_gate_provenance_is_a_reading_the_machine_can_have,
+         "a gate files a provenance reading a machine cannot have: "
+         + "; ".join(bad_gate_provenance_is_a_reading_the_machine_can_have)),
         (not bad_version_bundle_lists_only_files_it_holds,
          "a version bundle lists a file it does not hold: "
          + "; ".join(bad_version_bundle_lists_only_files_it_holds)),

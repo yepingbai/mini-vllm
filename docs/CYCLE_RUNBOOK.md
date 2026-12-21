@@ -54476,3 +54476,11 @@ lane1 提的第一百四十一号只读臂是「门禁内嵌的 `accuracy` 块�
 施工 `8b9493de`、裁决 `861fccbc`，以 `-x` 摘到 `prerelease` 后为 `861fccbc` 之上。`check_release_state.py --ref HEAD` 报 `problems: []`，`check_evidence.py` 为 `RESULT: PASS`（仅剩既有 WARN）。
 
 全量切片 238 个文件，实测 **3729 passed / 0 failed**，与 `pytest.json` 的预测一致（3712 + 17），这一次首跑即绿。
+
+## 7.886 第 231859 轮：门禁的来源字段必须是机器真能给出的读数（新增只读臂，无性能主张）
+
+`comparison.json` 的 `provenance` 记着这一轮的出身：脚本哈希、Python 与 torch 版本、平台串、核数。`provenance.argv` 有两条臂在读，**其余五个字段一条都没有**，于是门禁可以盖上 `cpu_count: 0`、空白平台串，而所有读臂照旧全绿。这里不跟今天的机器比——那是历史读数；判据只是“它得是一个读数”。
+
+五个形状：`gate_script_sha256` 是 64 位小写十六进制摘要；`python_version`、`torch_version` 以 `主.次` 开头；`platform` 是非空字符串；`cpu_count` 是不大于 4096 的正整数。实测 **65 份带全部五字段的门禁全部满足**——65 个互不相同的摘要、3.11.x 与 2.15.x、平台都写 Linux、核数都是 32。没有 `provenance` 的、或没写某个字段的，都不判。
+
+新增 `tests/test_check_release_state_gate_provenance_is_a_reading_the_machine_can_have.py`（20 个用例）。切片 239 个文件，基线 3729 → 3749（+20）。
