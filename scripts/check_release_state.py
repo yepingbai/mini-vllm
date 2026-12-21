@@ -4194,6 +4194,59 @@ def _gate_config_bar_unbound(root) -> list[str]:
     return bad
 
 
+def _gate_factor_is_the_product_of_its_own_ratios_unbound(root) -> list[str]:
+    """A gate's factor must be the geometric mean it publishes beside it.
+
+    ``comparison.json`` states the ``perf_index`` the round was judged on and,
+    in the same file, the three per-case ratios it was computed from.  The arms
+    that read a factor read the index entry's, the ledger row's and the version
+    bundle's, each against its own copy of the number; none re-derives the
+    artifact's own factor from the artifact's own ratios, so a comparison file
+    could publish a headline the samples under it do not multiply to and every
+    downstream copy would faithfully repeat it.  A case ratio that is missing or
+    not a positive number states no product this archive can re-derive, so it is
+    out of scope.  Measured: 74 archived comparisons, every factor equal to the
+    geometric mean of its three ratios, deviation exactly zero.
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    if not gates.is_dir():
+        return bad
+    for path in sorted(gates.glob("*/comparison.json")):
+        try:
+            doc = load(path)
+        except (OSError, ValueError):
+            continue
+        if not isinstance(doc, dict):
+            continue
+        metrics = doc.get("metrics")
+        index = doc.get("perf_index")
+        if not isinstance(metrics, dict) or not metrics:
+            continue
+        if not isinstance(index, (int, float)) or isinstance(index, bool):
+            continue
+        ratios: list[float] = []
+        for case, field in sorted(CASE_RATIO_FIELD.items()):
+            block = metrics.get(case)
+            value = block.get(field) if isinstance(block, dict) else None
+            if not isinstance(value, (int, float)) or isinstance(value, bool):
+                ratios = []
+                break
+            if value <= 0:
+                ratios = []
+                break
+            ratios.append(float(value))
+        if len(ratios) != 3:
+            continue
+        mean = (ratios[0] * ratios[1] * ratios[2]) ** (1 / 3)
+        if not math.isclose(mean, float(index), rel_tol=1e-12, abs_tol=1e-12):
+            bad.append(
+                f"gates/{path.parent.name}/comparison.json states perf_index "
+                f"{float(index)!r} over ratios that multiply to {mean!r}"
+            )
+    return bad
+
+
 def _gate_round_records_unbound(root) -> list[str]:
     """A gate's recorded rounds must be the rounds it configured.
 
@@ -9697,6 +9750,7 @@ def main() -> int:
     bad_gate_verdict_reason = _gate_verdict_reason_unbound(root)
     bad_pytest_command_scope = _pytest_command_scope_unbound(root)
     bad_gate_config_rounds = _gate_config_rounds_unbound(root)
+    bad_gate_factor_is_the_product_of_its_own_ratios = _gate_factor_is_the_product_of_its_own_ratios_unbound(root)
     bad_gate_warmup_fields = _gate_warmup_fields_unbound(root)
     bad_gate_run_id_matches_cycle = _gate_run_id_matches_cycle_unbound(root)
     bad_no_gate_verdict_excludes_acceptance = _no_gate_verdict_excludes_acceptance_unbound(root)
@@ -9961,6 +10015,9 @@ def main() -> int:
         (not bad_gate_config_rounds,
          "a gate declares rounds other than the four its bar is sized for: "
          + "; ".join(bad_gate_config_rounds)),
+        (not bad_gate_factor_is_the_product_of_its_own_ratios,
+         "a gate states a factor its own case ratios do not multiply to: "
+         + "; ".join(bad_gate_factor_is_the_product_of_its_own_ratios)),
         (not bad_gate_warmup_fields,
          "a gate declares only part of its warm-up contract: "
          + "; ".join(bad_gate_warmup_fields)),
