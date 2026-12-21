@@ -54438,3 +54438,11 @@ lane1 提的第一百四十一号只读臂是「门禁内嵌的 `accuracy` 块�
 施工 `9bd66460`、裁决 `c406ad85`，以 `-x` 摘到 `prerelease` 后为 `ce49001a`。`check_release_state.py --ref HEAD` 报 `problems: []`，`check_evidence.py` 为 `RESULT: PASS`（仅剩既有 WARN）。
 
 切片 236 个文件，实测 3694 passed / 0 failed，与 `pytest.json` 的预测一致。`prerelease` 前进至 `ce49001a`。
+
+## 7.881 第 223016 轮：行引用的门禁证据必须落在它自己那一轮目录里（新增只读臂，无性能主张）
+
+`gate_artifact` 有人读——指针必须存在、必须落在归档内；但**没有一条臂问过它落在哪一轮的目录里**。于是 ledger 行可以把指针指向隔壁那一轮真实存在的 artifact，证据是真的，只是属于别人的运行，而所有现有读臂都保持绿色。
+
+判据是引用解析出来的目录名：必须是这一行自己的 run id。实测 **1490 条引用能解析到文件的行里，1487 行指向自己那一轮的目录，3 行（`160133`、`162206`、`163340`）指向 `gates/153703`**——那是把这个数字第一次量出来的那一轮，作为实测漂移祖父豁免，不改写行文。字段缺失、引用不可解析（`_gate_artifact_unbound` 管那段）、以及证据不在 `benchmarks/results/gates` 下的都不判。
+
+新增 `tests/test_check_release_state_gate_artifact_names_the_rows_own_round.py`（16 个用例）。切片 237 个文件，基线 3694 → 3710（+16）。

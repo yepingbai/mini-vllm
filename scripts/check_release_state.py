@@ -9875,6 +9875,67 @@ def _gate_cannot_finish_before_the_round_its_name_names_unbound(root) -> list[st
     return bad
 
 
+GATE_ARTIFACT_RUN_GRANDFATHERED = frozenset({"160133", "162206", "163340"})
+
+
+def _gate_artifact_names_the_rows_own_round_unbound(root) -> list[str]:
+    """A row must cite evidence from its own round's directory.
+
+    ``gate_artifact`` resolution is read -- the pointer must exist inside the
+    archive -- but nothing compared the *round* the citation lands in with the
+    round the row is filed under.  A row can therefore point at a neighbouring
+    round's artifact and every reader stays green: the evidence is real, it just
+    belongs to somebody else's run.
+
+    The rule is the directory the citation resolves into: the parent directory's
+    name must be the row's own run id.  Measured over the 1490 rows whose
+    citation resolves to a file: 1487 name their own round, and three
+    (``160133``, ``162206``, ``163340``) cite ``gates/153703`` -- rows re-filed
+    against the artifact that first measured the number, grandfathered as
+    measured drift rather than rewritten.
+
+    Not judged: rows older than the field, a citation that does not resolve
+    (``_gate_artifact_unbound`` owns that), and citations outside
+    ``benchmarks/results/gates`` -- a handful of rounds filed their evidence
+    elsewhere and the directory scheme does not describe them.
+    """
+    bad: list[str] = []
+    base = Path(root).resolve()
+    gates = base / "benchmarks" / "results" / "gates"
+    for path in sorted((base / "benchmarks" / "ledger").glob("*.json")):
+        run = path.stem
+        if run in GATE_ARTIFACT_RUN_GRANDFATHERED:
+            continue
+        try:
+            row = load(path)
+        except (OSError, ValueError):
+            continue
+        if not isinstance(row, dict):
+            continue
+        cited = row.get("gate_artifact")
+        if not isinstance(cited, str) or not cited.strip():
+            continue
+        target = Path(cited)
+        target = (target if target.is_absolute() else base / target)
+        try:
+            resolved = target.resolve()
+        except (OSError, RuntimeError, ValueError):
+            continue
+        if not resolved.is_file():
+            continue
+        parent = resolved.parent
+        try:
+            parent.relative_to(gates)
+        except ValueError:
+            continue
+        if parent.name != run:
+            bad.append(
+                f"{run}: gate_artifact {cited!r} is filed under round "
+                f"{parent.name}, not this row's round"
+            )
+    return bad
+
+
 def _version_bundle_names_itself_unbound(root) -> list[str]:
     """A version bundle's manifest must name the version it is filed under.
 
@@ -12530,6 +12591,7 @@ def main() -> int:
     bad_gate_load_average_is_a_reading_the_machine_can_have = _gate_load_average_is_a_reading_the_machine_can_have_unbound(root)
     bad_row_cannot_predate_the_gate_it_files = _row_cannot_predate_the_gate_it_files_unbound(root)
     bad_gate_cannot_finish_before_the_round_its_name_names = _gate_cannot_finish_before_the_round_its_name_names_unbound(root)
+    bad_gate_artifact_names_the_rows_own_round = _gate_artifact_names_the_rows_own_round_unbound(root)
     bad_version_bundle_lists_only_files_it_holds = _version_bundle_lists_only_files_it_holds_unbound(root)
     bad_version_baseline_ref_is_the_prerelease = _version_baseline_ref_is_the_prerelease_unbound(root)
     bad_version_snapshot_follows_the_release_it_records = _version_snapshot_follows_the_release_it_records_unbound(root)
@@ -13022,6 +13084,9 @@ def main() -> int:
         (not bad_gate_cannot_finish_before_the_round_its_name_names,
          "a gate finished before the round its directory names started: "
          + "; ".join(bad_gate_cannot_finish_before_the_round_its_name_names)),
+        (not bad_gate_artifact_names_the_rows_own_round,
+         "a ledger row cites evidence filed under another round: "
+         + "; ".join(bad_gate_artifact_names_the_rows_own_round)),
         (not bad_version_bundle_lists_only_files_it_holds,
          "a version bundle lists a file it does not hold: "
          + "; ".join(bad_version_bundle_lists_only_files_it_holds)),
