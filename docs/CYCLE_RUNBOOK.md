@@ -54803,3 +54803,13 @@ lane1 提的第一百四十一号只读臂是「门禁内嵌的 `accuracy` 块�
 `check_release_state.py --ref HEAD` 报 `problems: []`，`check_evidence.py` 为 `RESULT: PASS`（仅剩既有 WARN）。
 
 全量切片 254 个文件，实测 **4006 passed / 0 failed**，与 `pytest.json` 的预测一致（3987 + 19）。施工在 T+6 前（04:14:31 vs 04:18:44）已提交，整轮约 13 分钟。
+
+## 7.920 第 042951 轮：裁决记下的落地提交必须是档案里能打开的那个（新增只读臂，无性能主张）
+
+`proposals_decision.json` 在 `approved.landed.commit` 里记下这一轮真正做出来的施工提交。读裁决的臂读了它的批准号、它声明的文件清单、它的一变量声明，**没有一条臂去打开这个提交本身**。于是裁决可以记一个敲错的 sha，或者一个既没有 ref 也没有 pack 还留着的对象，而它的审计线索所系的指针指向空处，其他读者照样全绿。
+
+判一条：`landed.commit` 若是七到四十位的十六进制串，必须能在本克隆里 `git cat-file -e <sha>^{commit}` 打得开。没有 `landed` 块、值为空、以及老轮次用字面标记（`PENDING`、`PLACEHOLDER`）代替 sha 的，都不判——标记不指向任何对象可查。不在 git 仓库里的档案整体不判。
+
+实测 **301 份裁决记了十六进制落地提交，301 个在本克隆里全都打得开**。
+
+新增 `tests/test_check_release_state_decision_landed_commit_is_a_commit_the_archive_holds.py`（17 个用例）。第一版让辅助函数在“不是仓库”时返回 `True`，真有仓库的用例又建在 `tmp_path` 上、于是整条臂在仓库外静默掉——三个用例红；改成“先在臂里探一次 `rev-parse --git-dir`，不是仓库就整条不判”，并把要判红的用例搬进真 `git init` 的目录后归零。切片 255 个文件，基线 4006 → 4023（+17）。

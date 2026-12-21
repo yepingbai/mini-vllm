@@ -1,0 +1,37 @@
+{
+ "run_id": "042951",
+ "branch": "bench-dev-improved-042951-agent1",
+ "proposals": [
+  {
+   "id": "042951-reader-landed-commit-pointer",
+   "lane": "lane1-readonly-reader",
+   "title": "the commit a decision says landed must be one the archive holds",
+   "why": "proposals_decision.json records, under approved.landed.commit, the construction commit the round made. The arms that read a decision read its approved id, its declared files and its one-variable statement -- none opened that commit. A decision can name a typo'd sha, or one no ref and no pack still carries, and the pointer its audit trail hangs on leads nowhere while every other reader stays green. Measured: 301 decisions record a hexadecimal landed commit and all 301 open in this clone.",
+   "files": [
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_decision_landed_commit_is_a_commit_the_archive_holds.py"
+   ],
+   "timed_path_touched": false
+  },
+  {
+   "id": "042951-perf-attention-tile",
+   "lane": "lane2-perf",
+   "title": "widen the fused attention tile to the full decode batch",
+   "why": "decode_b8 is the largest term of the index; the tile is the one timed change left.",
+   "files": [
+    "mini_vllm/attention.py"
+   ],
+   "timed_path_touched": true
+  },
+  {
+   "id": "042951-bench-ttft-series",
+   "lane": "lane3-bench",
+   "title": "carry the per-repetition first-token series into the gate artifact",
+   "why": "ttft_values is already archived; collapsing it into a p50 discards what the gate paid for.",
+   "files": [
+    "scripts/run_gate.py"
+   ],
+   "timed_path_touched": true
+  }
+ ]
+}

@@ -10870,6 +10870,77 @@ def _publish_stamp_refs_contain_the_commit_they_publish_unbound(root) -> list[st
     return bad
 
 
+def _commit_object_exists_here(root, sha: str) -> bool:
+    """Whether this clone holds a commit object by that name."""
+    try:
+        done = subprocess.run(
+            ["git", "-C", str(root), "cat-file", "-e", sha + "^{commit}"],
+            capture_output=True,
+            text=True,
+        )
+    except (OSError, subprocess.SubprocessError):
+        return True
+    return done.returncode == 0
+
+
+def _decision_landed_commit_is_a_commit_the_archive_holds_unbound(root) -> list[str]:
+    """The commit a decision says landed must be one this clone can open.
+
+    ``proposals_decision.json`` records, under ``approved.landed.commit``, the
+    construction commit the round actually made.  The arms that read a decision
+    read its approved id, its declared files and its one-variable statement;
+    none opened that commit, so a decision could name a typo'd sha, or one that
+    no ref and no pack still carries, and the pointer its audit trail hangs on
+    would lead nowhere while every other reader stayed green.  Measured: 301
+    decisions record a hexadecimal landed commit and all 301 open in this clone.
+
+    Not judged: a decision with no ``landed`` block, a missing value, and the
+    word markers older rounds wrote instead of a sha (``PENDING``,
+    ``PLACEHOLDER``) -- those name no object to look for, and what a marker
+    should have said is a question for the round that wrote it.
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    if not gates.is_dir():
+        return bad
+    try:
+        probe = subprocess.run(
+            ["git", "-C", str(root), "rev-parse", "--git-dir"],
+            capture_output=True,
+            text=True,
+        )
+    except (OSError, subprocess.SubprocessError):
+        return bad
+    if probe.returncode != 0:
+        return bad
+    hexish = re.compile(r"[0-9a-f]{7,40}")
+    for path in sorted(gates.glob("*/proposals_decision.json")):
+        try:
+            doc = load(path)
+        except (OSError, ValueError):
+            continue
+        if not isinstance(doc, dict):
+            continue
+        approved = doc.get("approved")
+        if not isinstance(approved, dict):
+            continue
+        landed = approved.get("landed")
+        if not isinstance(landed, dict):
+            continue
+        commit = landed.get("commit")
+        if not isinstance(commit, str) or not hexish.fullmatch(commit.strip()):
+            continue
+        commit = commit.strip()
+        if _commit_object_exists_here(root, commit):
+            continue
+        bad.append(
+            f"gates/{path.parent.name}/proposals_decision.json records landed commit "
+            f"{commit!r}, which this clone cannot open: the construction the round says "
+            f"it made is not in the archive the record is filed in"
+        )
+    return bad
+
+
 def _version_bundle_names_itself_unbound(root) -> list[str]:
     """A version bundle's manifest must name the version it is filed under.
 
@@ -13543,6 +13614,7 @@ def main() -> int:
     bad_verdict_proposals_record_is_the_file_beside_it = _verdict_proposals_record_is_the_file_beside_it_unbound(root)
     bad_published_stamp_tree_is_the_tree_its_commit_carries = _published_stamp_tree_is_the_tree_its_commit_carries_unbound(root)
     bad_publish_stamp_refs_contain_the_commit_they_publish = _publish_stamp_refs_contain_the_commit_they_publish_unbound(root)
+    bad_decision_landed_commit_is_a_commit_the_archive_holds = _decision_landed_commit_is_a_commit_the_archive_holds_unbound(root)
     bad_version_bundle_lists_only_files_it_holds = _version_bundle_lists_only_files_it_holds_unbound(root)
     bad_version_baseline_ref_is_the_prerelease = _version_baseline_ref_is_the_prerelease_unbound(root)
     bad_version_snapshot_follows_the_release_it_records = _version_snapshot_follows_the_release_it_records_unbound(root)
@@ -14090,6 +14162,9 @@ def main() -> int:
         (not bad_publish_stamp_refs_contain_the_commit_they_publish,
          "a publish stamp names a ref that does not contain its commit: "
          + "; ".join(bad_publish_stamp_refs_contain_the_commit_they_publish)),
+        (not bad_decision_landed_commit_is_a_commit_the_archive_holds,
+         "a decision's landed commit is not a commit the archive holds: "
+         + "; ".join(bad_decision_landed_commit_is_a_commit_the_archive_holds)),
         (not bad_version_bundle_lists_only_files_it_holds,
          "a version bundle lists a file it does not hold: "
          + "; ".join(bad_version_bundle_lists_only_files_it_holds)),
