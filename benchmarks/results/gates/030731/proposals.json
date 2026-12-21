@@ -1,0 +1,37 @@
+{
+ "run_id": "030731",
+ "branch": "bench-dev-improved-030731-agent1",
+ "proposals": [
+  {
+   "id": "030731-reader-accuracy-after-timing",
+   "lane": "lane1-readonly-reader",
+   "title": "a gate's accuracy pass must begin after the timing it judges",
+   "why": "comparison.json carries created_at, the moment the gate wrote down the numbers it timed, and the embedded accuracy block carries started_at. The arms that read either timestamp read them on their own -- created_at against the ledger row, the accuracy duration against the gate's duration -- and nothing puts the two on one clock. So a gate can claim it began scoring before it had finished timing, and a pass sharing the machine with the rounds it scores is exactly what the timed numbers must not contain. 72 gates state both readings and in every one the accuracy pass begins after the record was written; the shortest gap is 3m29s.",
+   "files": [
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_gate_accuracy_pass_begins_after_the_timing.py"
+   ],
+   "timed_path_touched": false
+  },
+  {
+   "id": "030731-perf-attention-tile",
+   "lane": "lane2-perf",
+   "title": "widen the fused attention tile to the full decode batch",
+   "why": "decode_b8 is the largest term of the index; the tile is the one timed change left.",
+   "files": [
+    "mini_vllm/attention.py"
+   ],
+   "timed_path_touched": true
+  },
+  {
+   "id": "030731-bench-ttft-series",
+   "lane": "lane3-bench",
+   "title": "carry the per-repetition first-token series into the gate artifact",
+   "why": "ttft_values is already archived; collapsing it into a p50 discards what the gate paid for.",
+   "files": [
+    "scripts/run_gate.py"
+   ],
+   "timed_path_touched": true
+  }
+ ]
+}

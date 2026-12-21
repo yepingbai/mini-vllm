@@ -54699,3 +54699,13 @@ lane1 提的第一百四十一号只读臂是「门禁内嵌的 `accuracy` 块�
 `check_release_state.py --ref HEAD` 报 `problems: []`，`check_evidence.py` 为 `RESULT: PASS`（仅剩既有 WARN）。
 
 全量切片 249 个文件，实测 **3918 passed / 0 failed**，与 `pytest.json` 的预测一致（3905 + 13）。施工在 T+6 前（02:53:41 vs 02:58:47）已提交，整轮约 12 分钟。
+
+## 7.910 第 030731 轮：精度复核必须在计时结束之后才开始（新增只读臂，无性能主张）
+
+`comparison.json` 有 `created_at`——门禁把量到的数字写下来的那一刻；内嵌的 `accuracy` 块有 `started_at`——打分那一段开始的时刻。读这两个时间戳的臂都是各读各的：`created_at` 拿去和 ledger 行对，精度时长拿去和门禁总时长对。**没有一条臂把两者放到同一只钟上**。于是门禁可以声称自己在计时还没结束时就开始了打分，而所有臂照样全绿——而和被测轮次抢机器的打分过程，正是计时数字里不能有的东西。
+
+判一条：`accuracy.started_at` 不早于 `created_at`，留 1 秒余量给写记录本身的耗时。缺任一时间戳、或时间戳解析不了的，都不判。
+
+实测 **72 个门禁同时给出两个读数，全部是“记完之后才开始打分”**，最短间隔 3 分 29 秒。
+
+新增 `tests/test_check_release_state_gate_accuracy_pass_begins_after_the_timing.py`（18 个用例）。第一版写了 `datetime.datetime.fromisoformat`，模块是 `from datetime import datetime`，直接 `AttributeError`；改成 `datetime.fromisoformat`/`timedelta` 后归零。切片 250 个文件，基线 3918 → 3936（+18）。

@@ -10569,6 +10569,60 @@ def _runbook_numbering_is_append_only_unbound(root) -> list[str]:
     return bad
 
 
+def _gate_accuracy_pass_begins_after_the_timing_it_judges_unbound(root) -> list[str]:
+    """The accuracy pass must begin after the gate has recorded its timed rounds.
+
+    ``comparison.json`` carries ``created_at`` -- the moment the gate wrote down
+    the numbers it timed -- and the embedded ``accuracy`` block carries
+    ``started_at``, the moment the scoring pass began.  The arms that read either
+    timestamp read them on their own: ``created_at`` against the ledger row, the
+    accuracy duration against the gate's duration.  Nothing puts the two on one
+    clock, so a gate can claim it began scoring before it had finished timing and
+    every arm stays green -- and a scoring pass that shares the machine with the
+    rounds it is scoring is exactly what the timed numbers must not contain.
+
+    Read one ordering per archived gate: ``accuracy.started_at`` is not earlier
+    than ``created_at``.  A second of slack absorbs the write of the record.
+
+    Measured: 72 gates state both readings and in every one the accuracy pass
+    begins after the record was written; the shortest gap is 3m29s.
+
+    Not judged: a gate missing either reading, or a timestamp that does not
+    parse -- silence is not a claim about the clock.
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    if not gates.is_dir():
+        return bad
+
+    def stamp(value: object):
+        if not isinstance(value, str):
+            return None
+        try:
+            return datetime.fromisoformat(value)
+        except ValueError:
+            return None
+
+    for path in sorted(gates.glob("*/comparison.json")):
+        doc = load(path)
+        if not isinstance(doc, dict):
+            continue
+        accuracy = doc.get("accuracy")
+        if not isinstance(accuracy, dict):
+            continue
+        created = stamp(doc.get("created_at"))
+        started = stamp(accuracy.get("started_at"))
+        if created is None or started is None:
+            continue
+        if started < created - timedelta(seconds=1):
+            bad.append(
+                f"gates/{path.parent.name}/comparison.json began scoring at "
+                f"{accuracy.get('started_at')} but recorded its timing at "
+                f"{doc.get('created_at')}, so the pass overlapped the rounds it judged"
+            )
+    return bad
+
+
 def _version_bundle_names_itself_unbound(root) -> list[str]:
     """A version bundle's manifest must name the version it is filed under.
 
@@ -13237,6 +13291,7 @@ def main() -> int:
     bad_gate_sentinel_bounds_can_still_catch_something = _gate_sentinel_bounds_can_still_catch_something_unbound(root)
     bad_proposal_id_is_its_own_in_its_file = _proposal_id_is_its_own_in_its_file_unbound(root)
     bad_runbook_numbering_is_append_only = _runbook_numbering_is_append_only_unbound(root)
+    bad_gate_accuracy_pass_begins_after_the_timing_it_judges = _gate_accuracy_pass_begins_after_the_timing_it_judges_unbound(root)
     bad_version_bundle_lists_only_files_it_holds = _version_bundle_lists_only_files_it_holds_unbound(root)
     bad_version_baseline_ref_is_the_prerelease = _version_baseline_ref_is_the_prerelease_unbound(root)
     bad_version_snapshot_follows_the_release_it_records = _version_snapshot_follows_the_release_it_records_unbound(root)
@@ -13769,6 +13824,9 @@ def main() -> int:
         (not bad_runbook_numbering_is_append_only,
          "the runbook's numbering was rewritten rather than appended: "
          + "; ".join(bad_runbook_numbering_is_append_only)),
+        (not bad_gate_accuracy_pass_begins_after_the_timing_it_judges,
+         "a gate's accuracy pass began before the timing it judges: "
+         + "; ".join(bad_gate_accuracy_pass_begins_after_the_timing_it_judges)),
         (not bad_version_bundle_lists_only_files_it_holds,
          "a version bundle lists a file it does not hold: "
          + "; ".join(bad_version_bundle_lists_only_files_it_holds)),
