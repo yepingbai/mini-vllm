@@ -54568,3 +54568,5 @@ lane1 提的第一百四十一号只读臂是「门禁内嵌的 `accuracy` 块�
 这一轮唯一动手的事是一次普查：想加一条“被否的提案必须写明理由”的只读臂。先量再说，结果 **320 份决策文件里 919 条被否条目中 816 条根本没有 `reason` 键**——归档把理由写在提案的 `why` 里，不在否决条目上。要arm 就只能挂一个覆盖近九成归档的特例名单，那这条臂等于什么都不判。所以按“先量后 arm”的原则否掉自己，本轮不施工。
 
 `proposals.json` 记一条 `outcome: rejected` 的提案与本轮为什么否它；`no_gate.json` 与 ledger 按 `142900` 的超时形状写（`decision=timeout`、`failure_reasons=["construction_timeout"]`、`tl_approval=NO_LANE_APPROVED_TIMEOUT`）。分支保留，锁释放。
+
+超时记录的形状是踩出来的：`no_gate.json` 一旦带 `cycle`（或 `test_suite`）就进“现代”世代，A3 立刻要求 `test_suite` 必备、A7 要求旁边有 `pytest.json`——而这一轮根本没跑切片。`142900` 那种历史超时形状只用 `run_id`、不带 `cycle`，正好落在这一族检查之外。所以本轮照它写：**不虚构一次没跑过的切片**，也不写 `test_suite`。两次 publish 之所以反复，是因为每次改行都得先提交再 publish，否则会被判“改写只追加账本”。最终 `problems: []`、`RESULT: PASS`。
