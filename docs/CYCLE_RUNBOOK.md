@@ -54619,3 +54619,13 @@ lane1 提的第一百四十一号只读臂是「门禁内嵌的 `accuracy` 块�
 `check_release_state.py --ref HEAD` 报 `problems: []`，`check_evidence.py` 为 `RESULT: PASS`（仅剩既有 WARN）。
 
 全量切片 245 个文件，实测 **3845 passed / 0 failed**，与 `pytest.json` 的预测一致（3831 + 14）。施工在 T+6 前（01:53:14 vs 01:58:14）已提交，整轮约 13 分钟。
+
+## 7.902 第 020720 轮：门禁的一致性块必须说清自己按什么规则、什么下限量（新增只读臂，无性能主张）
+
+`config.consistency` 里躺着 `{enforced, enabled, rule, threshold}`。读它的臂只有一个问题：没传 `--no-consistency` 时这个块在不在。**没有一条臂读它说了什么**。于是门禁可以一边把比率叫作中位数、一边声明另一套规则；可以声明一个低于 1.0 的一致性下限（那等于接受比自己的哨兵还慢的候选）；也可以在同一块里说“已强制执行”、又说“未启用”，而所有臂照样全绿。
+
+判三条：`rule` 写了却不是 `"median"` 就报；`threshold` 写了却不是数字、或是布尔、或低于 1.0 就报；`enforced` 为真而 `enabled` 为假就报。没写块的老 schema/`--no-consistency` 轮次、字段缺失或为 null 的，都不判——沉默不是自相矛盾。
+
+实测 **65 个归档 config 声明了这个块**：`rule` 全部是 `"median"`，`threshold` 全部是 `1.0`，`(enforced, enabled)` 为 `(True, True)` 的 64 个、`(True, None)` 的 1 个，**0 条自相矛盾**。
+
+新增 `tests/test_check_release_state_gate_consistency_rule_is_the_one_its_bar_enforces.py`（25 个用例）。切片 246 个文件，基线 3845 → 3870（+25）。

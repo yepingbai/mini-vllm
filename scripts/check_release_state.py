@@ -10364,6 +10364,62 @@ def _gate_accuracy_reports_no_invalid_tokens_unbound(root) -> list[str]:
     return bad
 
 
+def _gate_consistency_rule_is_the_one_its_bar_enforces_unbound(root) -> list[str]:
+    """A gate's consistency block must state the rule and floor the archive measures by.
+
+    ``config.consistency`` carries ``{enforced, enabled, rule, threshold}``.  The
+    arms that read it ask only whether it is present when the command does not ask
+    for ``--no-consistency``; nothing reads what it says.  So a gate can call its
+    ratio a median while declaring another rule, declare a consistency floor below
+    1.0 (which accepts a candidate slower than the sentinel it is checked against),
+    or say it was enforced while saying it was not enabled, and every arm stays
+    green.
+
+    Measured: 65 archived configs declare the block.  All 65 name the rule
+    ``median``, all 65 declare ``threshold`` 1.0, 64 declare ``enforced`` true and
+    one declares it absent; none contradicts itself.
+
+    Not judged: a config with no consistency block (the older schema or a round
+    that ran ``--no-consistency``), and a field that is absent or null -- silence
+    is not disagreement.
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    if not gates.is_dir():
+        return bad
+    for path in sorted(gates.glob("*/comparison.json")):
+        doc = load(path)
+        if not isinstance(doc, dict):
+            continue
+        config = doc.get("config")
+        if not isinstance(config, dict):
+            continue
+        rule = config.get("consistency")
+        if not isinstance(rule, dict):
+            continue
+        name = f"gates/{path.parent.name}/comparison.json"
+        stated = rule.get("rule")
+        if stated is not None and stated != "median":
+            bad.append(
+                f"{name}: it states its consistency rule as {stated!r}, but the "
+                f"archive's ratio is the median of the samples it archives"
+            )
+        floor = rule.get("threshold")
+        if isinstance(floor, bool) or (floor is not None
+                                       and (not isinstance(floor, (int, float))
+                                            or floor < 1.0)):
+            bad.append(
+                f"{name}: it declares a consistency floor of {floor!r}, which "
+                f"accepts a candidate slower than its own sentinel"
+            )
+        if rule.get("enforced") is True and rule.get("enabled") is False:
+            bad.append(
+                f"{name}: it says consistency was enforced, and in the same block "
+                f"that it was not enabled"
+            )
+    return bad
+
+
 def _version_bundle_names_itself_unbound(root) -> list[str]:
     """A version bundle's manifest must name the version it is filed under.
 
@@ -13028,6 +13084,7 @@ def main() -> int:
     bad_gate_candidate_branch_denotes_its_run = _gate_candidate_branch_denotes_its_run_unbound(root)
     bad_gate_samples_meet_the_floor_config_declares = _gate_samples_meet_the_floor_config_declares_unbound(root)
     bad_gate_accuracy_reports_no_invalid_tokens = _gate_accuracy_reports_no_invalid_tokens_unbound(root)
+    bad_gate_consistency_rule_is_the_one_its_bar_enforces = _gate_consistency_rule_is_the_one_its_bar_enforces_unbound(root)
     bad_version_bundle_lists_only_files_it_holds = _version_bundle_lists_only_files_it_holds_unbound(root)
     bad_version_baseline_ref_is_the_prerelease = _version_baseline_ref_is_the_prerelease_unbound(root)
     bad_version_snapshot_follows_the_release_it_records = _version_snapshot_follows_the_release_it_records_unbound(root)
@@ -13548,6 +13605,9 @@ def main() -> int:
         (not bad_gate_accuracy_reports_no_invalid_tokens,
          "an accuracy block lists token ids outside the vocabulary it certifies: "
          + "; ".join(bad_gate_accuracy_reports_no_invalid_tokens)),
+        (not bad_gate_consistency_rule_is_the_one_its_bar_enforces,
+         "a gate declares a consistency rule its own bar does not hold: "
+         + "; ".join(bad_gate_consistency_rule_is_the_one_its_bar_enforces)),
         (not bad_version_bundle_lists_only_files_it_holds,
          "a version bundle lists a file it does not hold: "
          + "; ".join(bad_version_bundle_lists_only_files_it_holds)),
