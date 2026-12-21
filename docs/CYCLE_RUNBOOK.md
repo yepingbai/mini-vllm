@@ -53770,3 +53770,7 @@ runbook 是只能追加的，那些句子改不了；判它们只会永久报同
 `versions/vNNN/trend.json` 的 `points` 里每个点都写着 `run_id`、当时的 `decision` 和 `perf_index`。读这张表的臂读的是序号和末点，**没有一条把某个点追回它的 ledger 行**，于是页面可以画出一个它那一行从未有过的结论或指数。实测 **903 个点报了普通六位轮次号，每一个都与自己那一行在 decision 与 perf_index 上相符**（形如 `20261130-004831` 的带日期轮次号不在本例范围内）。
 
 新增 `tests/test_check_release_state_version_trend_points_are_rounds_the_ledger_agrees_with.py`（16 个用例）。切片 183 个文件，基线 2670 → 2686（+16）。
+
+## 7.771 第 090327 轮：发布后的同一切片
+
+`prerelease` 已到 `ec64202d`。同一切片 183 个文件在发布分支上重跑：**2686 passed in 344.55s**（EXIT=0），与 `pytest.json` 记账一致。本轮唯一变量是那条只读臂，计时路径未被读写。
