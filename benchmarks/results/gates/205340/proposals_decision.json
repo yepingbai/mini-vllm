@@ -4,7 +4,7 @@
  "approved": {
   "id": "205340-reader-gate-decode-rate",
   "landed": {
-   "commit": "PENDING",
+   "commit": "d54badc4",
    "files": [
     "scripts/check_release_state.py",
     "tests/test_check_release_state_gate_decode_rate_is_the_rows_decode_rate.py"
