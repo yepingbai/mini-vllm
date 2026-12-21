@@ -53950,3 +53950,7 @@ runbook 是只能追加的，那些句子改不了；判它们只会永久报同
 版本包的 `manifest.json` 把这一轮的因子、三个 case 比值和 `baseline_sha` 抄在一起，而"基线是哪个提交"这件事的原始记录就在同一份 manifest 点名的那个 `gates/<run_id>/comparison.json` 里的 `baseline.sha`。读版本包的臂读的是因子是否等于门禁自己的因子、比值是否等于门禁自己的比值；**没有一条把包自己声明的基线和它点名那一轮门禁里记下的基线对一遍**，于是一个版本包可以把它量过的那个基线写成别的提交——通常是它自己的候选 sha——而包里每一个比值看起来仍然来自那一轮。实测 **四个归档版本包，声明的 baseline_sha 全部是它自己那一轮门禁里 baseline.sha 的前缀**（门禁记全长 sha，包记前八位）。没有 `run_id`、没有 `baseline_sha`、或那一轮没有归档 `comparison.json` 的包不构成可核的第二份记录，按越界跳过；两边都不是字符串也不构成主张。
 
 新增 `tests/test_check_release_state_version_baseline_is_the_sha_its_gate_measured.py`（19 个用例）。切片 201 个文件，基线 3014 → 3033（+19）。
+
+## 7.807 第 134406 轮：发布后的同一切片
+
+`prerelease` 已到 `061d0fb4`。同一切片 201 个文件在发布分支上重跑：**3033 passed in 371.88s**（EXIT=0），与 `pytest.json` 记账一致。本轮唯一变量是那条只读臂，计时路径未被读写。
