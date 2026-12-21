@@ -4,7 +4,7 @@
  "approved": {
   "id": "132226-reader-round-factor",
   "landed": {
-   "commit": "PENDING",
+   "commit": "d8efa6f2",
    "files": [
     "scripts/check_release_state.py",
     "tests/test_check_release_state_gate_round_factor_is_the_product_of_its_case_ratios.py"
