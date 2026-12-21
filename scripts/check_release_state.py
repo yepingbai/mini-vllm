@@ -7641,6 +7641,78 @@ def _gate_accuracy_cases_are_the_golden_sets_own_unbound(root) -> list[str]:
     return bad
 
 
+def _gate_embedded_accuracy_cases_are_the_archived_ones_unbound(root) -> list[str]:
+    """The case list a gate embeds must be the one the run archived.
+
+    ``comparison.json`` embeds the accuracy block it judged from, including the
+    per-case prompts and token lists, and the same run writes the full artifact to
+    ``accuracy.json`` beside it.  The arm that ties those two files compares the
+    eight scalar verdict fields -- mode, counts, agreement, pass, model and golden
+    digests -- and never reads the case list, so the block can carry a case list
+    the archived run does not hold while every scalar still agrees: the release
+    quotes the embedded copy, and the copy is not what was measured.
+
+    Measured: 72 archived gates embed a case list and archive the same run's
+    ``accuracy.json``, and the two lists are equal case for case (the two gates
+    with no standalone artifact are out of scope).
+
+    Not judged: a gate whose accuracy block is not an object or embeds no cases,
+    a run with no ``accuracy.json``, no archived cases, or an artifact that is not
+    a mapping.
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    if not gates.is_dir():
+        return bad
+    for path in sorted(gates.glob("*/comparison.json")):
+        try:
+            doc = load(path)
+        except (OSError, ValueError):
+            continue
+        if not isinstance(doc, dict):
+            continue
+        block = doc.get("accuracy")
+        embedded = block.get("cases") if isinstance(block, dict) else None
+        if not isinstance(embedded, list) or not embedded:
+            continue
+        sibling = path.parent / "accuracy.json"
+        if not sibling.is_file():
+            continue
+        try:
+            archived = load(sibling)
+        except (OSError, ValueError):
+            continue
+        cases = archived.get("cases") if isinstance(archived, dict) else None
+        if not isinstance(cases, list) or not cases:
+            continue
+        if embedded == cases:
+            continue
+        name = path.parent.name
+        if len(embedded) != len(cases):
+            bad.append(
+                f"gates/{name}/comparison.json embeds {len(embedded)} accuracy "
+                f"cases, but accuracy.json archives {len(cases)}"
+            )
+            continue
+        differing = []
+        for left, right in zip(embedded, cases):
+            if not isinstance(left, dict) or not isinstance(right, dict):
+                continue
+            fields = sorted(
+                key
+                for key in set(left) | set(right)
+                if left.get(key) != right.get(key)
+            )
+            if fields:
+                differing.append(f"{left.get('id')!r} ({', '.join(fields)})")
+        if differing:
+            bad.append(
+                f"gates/{name}/comparison.json embeds accuracy cases that differ "
+                f"from accuracy.json: " + "; ".join(differing)
+            )
+    return bad
+
+
 def _version_bundle_names_itself_unbound(root) -> list[str]:
     """A version bundle's manifest must name the version it is filed under.
 
@@ -10264,6 +10336,7 @@ def main() -> int:
     bad_gate_round_count_is_its_own_round_records = _gate_round_count_is_its_own_round_records_unbound(root)
     bad_gate_accuracy_verdict_is_recomputable_from_its_own_tokens = _gate_accuracy_verdict_is_recomputable_from_its_own_tokens_unbound(root)
     bad_gate_accuracy_cases_are_the_golden_sets_own = _gate_accuracy_cases_are_the_golden_sets_own_unbound(root)
+    bad_gate_embedded_accuracy_cases_are_the_archived_ones = _gate_embedded_accuracy_cases_are_the_archived_ones_unbound(root)
     bad_version_bundle_lists_only_files_it_holds = _version_bundle_lists_only_files_it_holds_unbound(root)
     bad_version_baseline_ref_is_the_prerelease = _version_baseline_ref_is_the_prerelease_unbound(root)
     bad_version_snapshot_follows_the_release_it_records = _version_snapshot_follows_the_release_it_records_unbound(root)
@@ -10660,6 +10733,9 @@ def main() -> int:
         (not bad_gate_accuracy_cases_are_the_golden_sets_own,
          "an accuracy artifact scores cases the golden set does not hold: "
          + "; ".join(bad_gate_accuracy_cases_are_the_golden_sets_own)),
+        (not bad_gate_embedded_accuracy_cases_are_the_archived_ones,
+         "a gate embeds accuracy cases its own run did not archive: "
+         + "; ".join(bad_gate_embedded_accuracy_cases_are_the_archived_ones)),
         (not bad_version_bundle_lists_only_files_it_holds,
          "a version bundle lists a file it does not hold: "
          + "; ".join(bad_version_bundle_lists_only_files_it_holds)),
