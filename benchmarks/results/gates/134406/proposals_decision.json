@@ -4,7 +4,7 @@
  "approved": {
   "id": "134406-reader-bundle-baseline",
   "landed": {
-   "commit": null,
+   "commit": "b79c2339",
    "files": [
     "scripts/check_release_state.py",
     "tests/test_check_release_state_version_baseline_is_the_sha_its_gate_measured.py"
