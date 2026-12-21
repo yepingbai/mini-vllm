@@ -9945,6 +9945,60 @@ def _gate_artifact_names_the_rows_own_round_unbound(root) -> list[str]:
     return bad
 
 
+def _gate_series_is_one_value_per_repetition_unbound(root) -> list[str]:
+    """A printed first-token series must hold one value per repetition it summarizes.
+
+    ``comparison.json`` states ``samples`` -- how many repetitions the side ran --
+    and prints ``ttft_values``, the series those repetitions produced.  The arm
+    that reads the series against ``raw.json`` notices a short or long series only
+    on the gates that archive a per-repetition record (420 of 444 sides), and it
+    reports the difference as a disagreement about values, which is not what a
+    padded series is.  On the 24 sides with no archive at all the length is
+    unread, and a series of three numbers can sit beside ``samples: 5``.
+
+    Read one identity per case and side: when the side states a positive integer
+    ``samples`` and prints a ``ttft_values`` list, the list holds exactly that
+    many values.  Measured: 444 sides state both and every one matches.
+
+    Not judged: a side that states no repetition count, a count that is not a
+    positive integer, and a series that is absent or not a list -- silence is not
+    a length.
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    if not gates.is_dir():
+        return bad
+    for path in sorted(gates.glob("*/comparison.json")):
+        try:
+            doc = load(path)
+        except (OSError, ValueError):
+            continue
+        if not isinstance(doc, dict):
+            continue
+        metrics = doc.get("metrics")
+        if not isinstance(metrics, dict):
+            continue
+        name = f"gates/{path.parent.name}/comparison.json"
+        for case, block in metrics.items():
+            if not isinstance(block, dict):
+                continue
+            for side, stat in block.items():
+                if not isinstance(stat, dict):
+                    continue
+                samples = stat.get("samples")
+                series = stat.get("ttft_values")
+                if isinstance(samples, bool) or not isinstance(samples, int) or samples <= 0:
+                    continue
+                if not isinstance(series, list):
+                    continue
+                if len(series) != samples:
+                    bad.append(
+                        f"{name} prints {case}.{side} one first-token value per "
+                        f"{samples} repetitions but lists {len(series)}"
+                    )
+    return bad
+
+
 def _version_bundle_names_itself_unbound(root) -> list[str]:
     """A version bundle's manifest must name the version it is filed under.
 
@@ -12601,6 +12655,7 @@ def main() -> int:
     bad_row_cannot_predate_the_gate_it_files = _row_cannot_predate_the_gate_it_files_unbound(root)
     bad_gate_cannot_finish_before_the_round_its_name_names = _gate_cannot_finish_before_the_round_its_name_names_unbound(root)
     bad_gate_artifact_names_the_rows_own_round = _gate_artifact_names_the_rows_own_round_unbound(root)
+    bad_gate_series_is_one_value_per_repetition = _gate_series_is_one_value_per_repetition_unbound(root)
     bad_version_bundle_lists_only_files_it_holds = _version_bundle_lists_only_files_it_holds_unbound(root)
     bad_version_baseline_ref_is_the_prerelease = _version_baseline_ref_is_the_prerelease_unbound(root)
     bad_version_snapshot_follows_the_release_it_records = _version_snapshot_follows_the_release_it_records_unbound(root)
@@ -13096,6 +13151,10 @@ def main() -> int:
         (not bad_gate_artifact_names_the_rows_own_round,
          "a ledger row cites evidence filed under another round: "
          + "; ".join(bad_gate_artifact_names_the_rows_own_round)),
+        (not bad_gate_series_is_one_value_per_repetition,
+         "a gate prints a first-token series of a different length than the "
+         "repetitions it states: "
+         + "; ".join(bad_gate_series_is_one_value_per_repetition)),
         (not bad_version_bundle_lists_only_files_it_holds,
          "a version bundle lists a file it does not hold: "
          + "; ".join(bad_version_bundle_lists_only_files_it_holds)),

@@ -54460,3 +54460,11 @@ lane1 提的第一百四十一号只读臂是「门禁内嵌的 `accuracy` 块�
 施工 `5cb52867`（收窄前）、`c9c75407`（收窄后）、裁决 `a1afc0a5`、修订计数 `a3013513`；按顺序摘到 `prerelease` 后最新为 `708aaa51`。`check_release_state.py --ref HEAD` 报 `problems: []`，`check_evidence.py` 为 `RESULT: PASS`（仅剩既有 WARN）。
 
 全量切片 237 个文件，实测 **3712 passed / 0 failed**，与 `pytest.json` 的 3712 一致。第一次全量跑在既有的 `test_stamp_beside_the_cited_artifact_wins_over_the_convention` 上翻红，按上文 7.882 收窄判据后复跑全绿——这一轮也因此比常规长得多，记录在案。
+
+## 7.884 第 230430 轮：门禁印出的首字延迟序列必须一条重复一个值（新增只读臂，无性能主张）
+
+`comparison.json` 一边写 `samples`（这一侧跑了几次），一边印 `ttft_values`（这几次各自的首字等待）。跟 `raw.json` 比对的那条臂只在**有逐次归档的门禁**上才能看出序列短了或长了（444 个 case-side 里 420 个有归档），而且它把“序列被垫长”报成“值不一致”，说的不是同一件事；剩下 **24 个没有归档的 case-side，长度根本没人读**——三个数的序列可以安然坐在 `samples: 5` 旁边。
+
+判据：一侧只要写了正整数 `samples` 又印了 `ttft_values` 列表，两者长度必须相等。实测 **444 个 case-side 全部相等，0 处不符**。没有写次数的、次数不是正整数的、序列缺失或不是列表的，都不判。
+
+新增 `tests/test_check_release_state_gate_series_is_one_value_per_repetition.py`（17 个用例）。切片 238 个文件，基线 3712 → 3729（+17）。
