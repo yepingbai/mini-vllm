@@ -4,7 +4,7 @@
   "approved": {
     "id": "084342-reader-bundle-page",
     "landed": {
-      "commit": "PLACEHOLDER",
+      "commit": "8284a1a2",
       "files": [
         "scripts/check_release_state.py",
         "tests/test_check_release_state_version_bundle_page_names_the_release_it_draws.py"
