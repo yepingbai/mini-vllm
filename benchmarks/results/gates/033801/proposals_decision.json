@@ -3,7 +3,7 @@
  "approved": {
   "id": "033801-reader-verdict-record-pointer",
   "landed": {
-   "commit": null,
+   "commit": "7af80201",
    "files": [
     "scripts/check_release_state.py",
     "tests/test_check_release_state_verdict_proposals_record_is_the_file_beside_it.py"
