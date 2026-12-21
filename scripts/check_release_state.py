@@ -11003,6 +11003,41 @@ def _no_gate_round_files_no_measurement_unbound(root) -> list[str]:
     return bad
 
 
+def _gate_round_files_the_measurement_it_judged_unbound(root) -> list[str]:
+    """A round that burned a gate files the measurement that gate produced.
+
+    ``gates/<run>/gate.json`` is a round reporting on a performance claim: it
+    names the index the gate reached and whether it cleared the bar.
+    ``comparison.json`` is the measurement behind that number -- the per-case
+    ratios, the accuracy pass and the rounds the index is recomputed from.  The
+    arms that read a verdict read its receipt fields; none asked whether the
+    measurement its verdict rests on is filed beside it, so a round could report
+    that a gate passed while carrying nothing a reader could recompute the
+    number from.  Measured: 34 rounds file a ``gate.json`` and all 34 file the
+    ``comparison.json`` their verdict was read off.
+
+    Not judged: the 40 directories that hold a ``comparison.json`` and no verdict
+    at all -- a measurement without a receipt is the question the missing-verdict
+    arms ask, and a ``no_gate`` round carrying no measurement is what the
+    no-claim arm judges.
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    if not gates.is_dir():
+        return bad
+    for folder in sorted(p for p in gates.iterdir() if p.is_dir()):
+        if not (folder / "gate.json").is_file():
+            continue
+        if (folder / "comparison.json").is_file():
+            continue
+        bad.append(
+            f"gates/{folder.name}/ files a gate.json and no comparison.json: the round "
+            f"reports the index a gate reached and carries no measurement a reader could "
+            f"recompute that number from"
+        )
+    return bad
+
+
 def _version_bundle_names_itself_unbound(root) -> list[str]:
     """A version bundle's manifest must name the version it is filed under.
 
@@ -13679,6 +13714,7 @@ def main() -> int:
     bad_decision_landed_commit_is_a_commit_the_archive_holds = _decision_landed_commit_is_a_commit_the_archive_holds_unbound(root)
     bad_round_files_one_verdict_not_two = _round_files_one_verdict_not_two_unbound(root)
     bad_no_gate_round_files_no_measurement = _no_gate_round_files_no_measurement_unbound(root)
+    bad_gate_round_files_the_measurement_it_judged = _gate_round_files_the_measurement_it_judged_unbound(root)
     bad_version_bundle_lists_only_files_it_holds = _version_bundle_lists_only_files_it_holds_unbound(root)
     bad_version_baseline_ref_is_the_prerelease = _version_baseline_ref_is_the_prerelease_unbound(root)
     bad_version_snapshot_follows_the_release_it_records = _version_snapshot_follows_the_release_it_records_unbound(root)
@@ -14235,6 +14271,9 @@ def main() -> int:
         (not bad_no_gate_round_files_no_measurement,
          "a round that claims no gate carries a measurement: "
          + "; ".join(bad_no_gate_round_files_no_measurement)),
+        (not bad_gate_round_files_the_measurement_it_judged,
+         "a gate round files no measurement: "
+         + "; ".join(bad_gate_round_files_the_measurement_it_judged)),
         (not bad_version_bundle_lists_only_files_it_holds,
          "a version bundle lists a file it does not hold: "
          + "; ".join(bad_version_bundle_lists_only_files_it_holds)),

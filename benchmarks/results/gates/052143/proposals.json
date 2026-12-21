@@ -1,0 +1,37 @@
+{
+ "run_id": "052143",
+ "branch": "bench-dev-improved-052143-agent1",
+ "proposals": [
+  {
+   "id": "052143-reader-gate-round-measurement",
+   "lane": "lane1-readonly-reader",
+   "title": "a gate round must file the measurement its verdict rests on",
+   "why": "gates/<run>/gate.json is a round reporting on a performance claim: the index the gate reached and whether it cleared the bar. comparison.json is the measurement behind that number -- the per-case ratios, the accuracy pass, the rounds the index is recomputed from. The arms that read a verdict read its receipt fields; none asked whether the measurement is filed beside it, so a round could report that a gate passed while carrying nothing a reader could recompute the number from. Measured: 34 rounds file a gate.json and all 34 file the comparison.json their verdict was read off.",
+   "files": [
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_gate_round_files_the_measurement_it_judged.py"
+   ],
+   "timed_path_touched": false
+  },
+  {
+   "id": "052143-perf-attention-tile",
+   "lane": "lane2-perf",
+   "title": "widen the fused attention tile to the full decode batch",
+   "why": "decode_b8 is the largest term of the index; the tile is the one timed change left.",
+   "files": [
+    "mini_vllm/attention.py"
+   ],
+   "timed_path_touched": true
+  },
+  {
+   "id": "052143-bench-ttft-series",
+   "lane": "lane3-bench",
+   "title": "carry the per-repetition first-token series into the gate artifact",
+   "why": "ttft_values is already archived; collapsing it into a p50 discards what the gate paid for.",
+   "files": [
+    "scripts/run_gate.py"
+   ],
+   "timed_path_touched": true
+  }
+ ]
+}

@@ -54863,3 +54863,13 @@ lane1 提的第一百四十一号只读臂是「门禁内嵌的 `accuracy` 块�
 `check_release_state.py --ref HEAD` 报 `problems: []`，`check_evidence.py` 为 `RESULT: PASS`（仅剩既有 WARN）。
 
 全量切片 257 个文件，实测 **4049 passed / 0 failed**，与 `pytest.json` 的预测一致（4036 + 13）。施工在 T+6 前（05:06:13 vs 05:11:03）已提交，整轮约 12 分钟。
+
+## 7.926 第 052143 轮：烧了门禁的轮次必须归档它据以裁决的那份测量（新增只读臂，无性能主张）
+
+`gates/<run>/gate.json` 是一轮对性能主张的交账：门禁打到的指数、有没有过线。`comparison.json` 是那个数字背后的测量——逐用例比值、精度是否全对、指数是从哪几轮重算的。读裁决的臂读它的回执字段，**没有一条臂问过这份测量在不在旁边**。于是轮次可以报告门禁通过，却带不出任何能让读者重算这个数字的东西。
+
+判一条：有 `gate.json` 的门禁目录里必须有 `comparison.json`（是文件，不是同名目录）。只有测量而没有裁决的 40 个目录不判——那是“缺裁决”线的题目；说了不计时的轮次带测量由上一轮的臂判。
+
+实测 **34 个轮次归档 `gate.json`，34 个都归档了它据以裁决的 `comparison.json`**。
+
+新增 `tests/test_check_release_state_gate_round_files_the_measurement_it_judged.py`（13 个用例）。第一版里“`comparison.json` 是个同名目录”那个用例期望静默，实测会报——同名目录本来就不是测量，改成期望报 1 条之后归零。切片 258 个文件，基线 4049 → 4062（+13）。

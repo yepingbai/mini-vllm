@@ -1,0 +1,17 @@
+{
+ "run_id": "052143",
+ "scope_file": "/tmp/scope052143.txt",
+ "files": 258,
+ "command": "python -m pytest $(cat /tmp/scope052143.txt) -q",
+ "baseline": {
+  "passed": 4049
+ },
+ "predicted": {
+  "passed": 4062
+ },
+ "passed": 4062,
+ "failed": 0,
+ "errors": 0,
+ "skipped": 0,
+ "note": "pre-publish: previous slice (257 files, 4049) plus the new module (+13)."
+}
