@@ -4,7 +4,7 @@
  "approved": {
   "id": "191227-reader-gate-row-throughput",
   "landed": {
-   "commit": "PENDING",
+   "commit": "07d8b463",
    "files": [
     "scripts/check_release_state.py",
     "tests/test_check_release_state_gate_throughput_is_the_rows_throughput.py"
