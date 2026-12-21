@@ -11298,6 +11298,62 @@ def _gate_round_verdict_is_the_measurement_beside_it_unbound(root) -> list[str]:
     return bad
 
 
+def _gate_round_accuracy_is_the_measurement_beside_it_unbound(root) -> list[str]:
+    """A gate round's accuracy square must be the accuracy its measurement used.
+
+    ``gates/<run>/gate.json`` repeats the accuracy the round was judged with --
+    ``passed``, ``exact``, ``total`` -- beside ``comparison.json``, which is the
+    measurement those counts came out of.  The accuracy arms read the comparison's
+    own embedded block, its artifact, the ledger's copy and the dashboard's copy;
+    none reads the verdict's copy, so a gate round could carry a green accuracy
+    square over a measurement that recorded a wrong token, and the two files a
+    reader compares for the number would disagree while every arm stayed green.
+    Measured: 34 gate rounds carry both blocks, and all 34 agree on ``passed``,
+    ``exact`` and ``total``.
+
+    Not judged: a gate round without a comparison, a missing accuracy block on
+    either side, and a field the verdict's copy does not state -- there is no
+    square there to compare.
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    if not gates.is_dir():
+        return bad
+    for path in sorted(gates.glob("*/gate.json")):
+        verdict = load(path)
+        if not isinstance(verdict, dict):
+            continue
+        measured = load(path.parent / "comparison.json")
+        if not isinstance(measured, dict):
+            continue
+        stated = verdict.get("accuracy")
+        computed = measured.get("accuracy")
+        if not (isinstance(stated, dict) and isinstance(computed, dict)):
+            continue
+        name = f"gates/{path.parent.name}/gate.json"
+        for field in ("passed", "exact", "total"):
+            here = stated.get(field)
+            there = computed.get(field)
+            if here is None or there is None:
+                continue
+            if isinstance(here, bool) or isinstance(there, bool):
+                if here is not there:
+                    bad.append(
+                        f"{name} states accuracy.{field}={here!r}, but the comparison "
+                        f"beside it recorded {there!r}: the accuracy square is not the "
+                        "one the measurement produced"
+                    )
+                continue
+            if isinstance(here, (int, float)) and isinstance(there, (int, float)):
+                if here != there:
+                    bad.append(
+                        f"{name} states accuracy.{field}={here!r}, but the comparison "
+                        f"beside it recorded {there!r}: the accuracy square is not the "
+                        "one the measurement produced"
+                    )
+    return bad
+
+
 def _version_bundle_names_itself_unbound(root) -> list[str]:
     """A version bundle's manifest must name the version it is filed under.
 
@@ -13979,6 +14035,7 @@ def main() -> int:
     bad_changed_files_are_repo_relative_paths = _changed_files_are_repo_relative_paths_unbound(root)
     bad_gate_flags_name_the_standard_checks = _gate_flags_name_the_standard_checks_unbound(root)
     bad_gate_round_verdict_is_the_measurement_beside_it = _gate_round_verdict_is_the_measurement_beside_it_unbound(root)
+    bad_gate_round_accuracy_is_the_measurement_beside_it = _gate_round_accuracy_is_the_measurement_beside_it_unbound(root)
     bad_base_sha_is_a_commit_the_archive_holds = _base_sha_is_a_commit_the_archive_holds_unbound(root)
     bad_version_bundle_lists_only_files_it_holds = _version_bundle_lists_only_files_it_holds_unbound(root)
     bad_version_baseline_ref_is_the_prerelease = _version_baseline_ref_is_the_prerelease_unbound(root)
@@ -14551,6 +14608,9 @@ def main() -> int:
         (not bad_gate_round_verdict_is_the_measurement_beside_it,
          "a gate round's verdict is not the measurement beside it: "
          + "; ".join(bad_gate_round_verdict_is_the_measurement_beside_it)),
+        (not bad_gate_round_accuracy_is_the_measurement_beside_it,
+         "a gate round's accuracy is not the measurement beside it: "
+         + "; ".join(bad_gate_round_accuracy_is_the_measurement_beside_it)),
         (not bad_base_sha_is_a_commit_the_archive_holds,
          "a round's base_sha is not a commit the archive holds: "
          + "; ".join(bad_base_sha_is_a_commit_the_archive_holds)),

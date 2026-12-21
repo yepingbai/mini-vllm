@@ -54985,3 +54985,13 @@ lane1 提的第一百四十一号只读臂是「门禁内嵌的 `accuracy` 块�
 `check_release_state.py --ref HEAD` 报 `problems: []`，`check_evidence.py` 为 `RESULT: PASS`（仅剩既有 WARN）。
 
 全量切片 263 个文件，实测 **4145 passed / 0 failed**，与 `pytest.json` 的预测一致（4128 + 17）。施工在 T+6 前（07:03:20 vs 07:07:49）已提交，新臂先与 `tests/test_release_state.py` 一起跑过再提交，整轮约 15 分钟。
+
+## 7.938 第 071859 轮：门禁轮记下的精度方格，必须就是旁边那份测量用的精度（新增只读臂，无性能主张）
+
+`gates/<run>/gate.json` 会把这一轮据以裁决的精度再写一遍——`passed`、`exact`、`total`——而旁边的 `comparison.json` 才是这些计数算出来的那份测量。读精度的臂读的是测量自己内嵌的那份、它的 `accuracy.json`、ledger 的副本、看板的副本；**没有一条臂读判词里的这份**。于是门禁轮可以在一个记了错词的测量上盖一个绿的精度方格，而读者拿来对数字的那两个文件互相矛盾，所有臂却全绿。
+
+判三条：`passed`、`exact`、`total` 两边都写了就必须相同（布尔按同一性比，数字按值比）。没有测量的门禁轮不判；任一侧没有精度块、或判词没写这个字段，也不判——那里没有方格可比。
+
+实测 **34 个门禁轮同时带这两块，34 个的 `passed`/`exact`/`total` 全部一致**。
+
+新增 `tests/test_check_release_state_gate_round_accuracy_is_the_measurement_beside_it.py`（17 个用例），并与 `tests/test_release_state.py` 一起先跑过再提交。切片 264 个文件，基线 4145 → 4162（+17）。

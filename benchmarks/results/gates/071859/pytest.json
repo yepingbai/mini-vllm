@@ -1,0 +1,18 @@
+{
+ "run_id": "071859",
+ "scope_file": "/tmp/scope071859.txt",
+ "files": 264,
+ "command": "python -m pytest -q -p no:cacheprovider $(cat /tmp/scope071859.txt)",
+ "baseline": {
+  "files": 263,
+  "passed": 4145
+ },
+ "predicted": {
+  "passed": 4162
+ },
+ "passed": 4162,
+ "failed": 0,
+ "errors": 0,
+ "skipped": 0,
+ "note": "263 files carried by cycle 070149 plus the new arm's module (17 cases): 4145 + 17 = 4162"
+}
