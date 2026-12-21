@@ -4,7 +4,7 @@
   "approved": {
     "id": "101922-reader-bundle-accuracy",
     "landed": {
-      "commit": null,
+      "commit": "b6a8a919",
       "files": [
         "scripts/check_release_state.py",
         "tests/test_check_release_state_version_bundle_states_the_accuracy_its_round_recorded.py"
