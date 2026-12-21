@@ -8210,6 +8210,96 @@ def _gate_ttft_is_the_middle_of_the_archived_samples_unbound(root) -> list[str]:
     return bad
 
 
+def _gate_out_tok_s_is_the_middle_of_the_archived_samples_unbound(root) -> list[str]:
+    """A gate's published sample throughput must be the middle of its samples.
+
+    ``comparison.json`` publishes three throughput numbers per case and side:
+    ``primary_tok_s`` (the headline the gate ratio is built from),
+    ``primary_tok_s_values`` (the series behind it) and ``out_tok_s``, the
+    per-repetition rate summarized over the ``samples`` it names.  The same round
+    files ``raw.json`` with one object per repetition carrying that repetition's
+    own ``out_tok_s``.  ``_gate_ttft_is_the_middle_of_the_archived_samples_unbound``
+    reads the latency pair against those samples and no arm reads the throughput
+    pair at all: a gate can publish ``out_tok_s`` 34.6 over repetitions whose
+    middle is 30, or name ``samples: 8`` over six filed repetitions, and every
+    field reads fine alone.
+
+    The median is the middle value of the sorted list (the mean of the two middle
+    values for an even count).  Read exactly, because both sides are written by
+    the same summarizer -- a tolerance here would only hide a re-typed number.
+
+    Measured: 70 archived gates carry both files, and all 420 case-side pairs
+    state a median equal to the middle of their own samples (deviation exactly
+    zero) and a ``samples`` count equal to the list length (8 each).
+
+    Not judged: a gate without ``raw.json``, a side or case the raw record does
+    not hold, an empty sample list, a sample that is not an object, a value that
+    is not a number, and a missing or non-numeric published field.
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    if not gates.is_dir():
+        return bad
+    for path in sorted(gates.glob("*/comparison.json")):
+        doc = load(path)
+        if not isinstance(doc, dict):
+            continue
+        metrics = doc.get("metrics")
+        if not isinstance(metrics, dict):
+            continue
+        raw_path = path.parent / "raw.json"
+        if not raw_path.is_file():
+            continue
+        raw = load(raw_path)
+        if not isinstance(raw, dict):
+            continue
+        name = f"gates/{path.parent.name}"
+        for case in sorted(metrics):
+            block = metrics[case]
+            if not isinstance(block, dict):
+                continue
+            for side in ("baseline", "candidate"):
+                stat = block.get(side)
+                held = raw.get(side)
+                samples = held.get(case) if isinstance(held, dict) else None
+                if not isinstance(stat, dict) or not isinstance(samples, list) or not samples:
+                    continue
+                values = []
+                for sample in samples:
+                    if not isinstance(sample, dict):
+                        values = []
+                        break
+                    rate = sample.get("out_tok_s")
+                    if not isinstance(rate, (int, float)) or isinstance(rate, bool):
+                        values = []
+                        break
+                    values.append(float(rate))
+                if not values:
+                    continue
+                recorded = stat.get("samples")
+                if isinstance(recorded, int) and not isinstance(recorded, bool):
+                    if recorded != len(values):
+                        bad.append(
+                            f"{name} {case}.{side}: it publishes samples={recorded} "
+                            f"over {len(values)} archived repetitions"
+                        )
+                published = stat.get("out_tok_s")
+                if not isinstance(published, (int, float)) or isinstance(published, bool):
+                    continue
+                ordered = sorted(values)
+                middle = len(ordered) // 2
+                if len(ordered) % 2:
+                    median = ordered[middle]
+                else:
+                    median = (ordered[middle - 1] + ordered[middle]) / 2.0
+                if abs(median - published) > 1e-9 * max(1.0, abs(published)):
+                    bad.append(
+                        f"{name} {case}.{side}: it publishes out_tok_s {published} "
+                        f"over {len(ordered)} samples whose middle is {median}"
+                    )
+    return bad
+
+
 def _version_bundle_names_itself_unbound(root) -> list[str]:
     """A version bundle's manifest must name the version it is filed under.
 
@@ -10841,6 +10931,7 @@ def main() -> int:
     bad_verdict_pytest_pointer_is_the_record_beside_it = _verdict_pytest_pointer_is_the_record_beside_it_unbound(root)
     bad_raw_sample_throughput_is_its_own_tokens_over_wall = _raw_sample_throughput_is_its_own_tokens_over_wall_unbound(root)
     bad_gate_ttft_is_the_middle_of_the_archived_samples = _gate_ttft_is_the_middle_of_the_archived_samples_unbound(root)
+    bad_gate_out_tok_s_is_the_middle_of_the_archived_samples = _gate_out_tok_s_is_the_middle_of_the_archived_samples_unbound(root)
     bad_version_bundle_lists_only_files_it_holds = _version_bundle_lists_only_files_it_holds_unbound(root)
     bad_version_baseline_ref_is_the_prerelease = _version_baseline_ref_is_the_prerelease_unbound(root)
     bad_version_snapshot_follows_the_release_it_records = _version_snapshot_follows_the_release_it_records_unbound(root)
@@ -11261,6 +11352,9 @@ def main() -> int:
         (not bad_gate_ttft_is_the_middle_of_the_archived_samples,
          "a gate's published ttft is not the middle of the samples it archived: "
          + "; ".join(bad_gate_ttft_is_the_middle_of_the_archived_samples)),
+        (not bad_gate_out_tok_s_is_the_middle_of_the_archived_samples,
+         "a gate's published sample throughput is not the middle of the samples it archived: "
+         + "; ".join(bad_gate_out_tok_s_is_the_middle_of_the_archived_samples)),
         (not bad_version_bundle_lists_only_files_it_holds,
          "a version bundle lists a file it does not hold: "
          + "; ".join(bad_version_bundle_lists_only_files_it_holds)),

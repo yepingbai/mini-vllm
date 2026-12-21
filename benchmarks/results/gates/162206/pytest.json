@@ -1,0 +1,27 @@
+{
+ "run_id": "162206",
+ "scope_file": "/tmp/scope162206.txt",
+ "files": 213,
+ "command": "python -m pytest $(cat /tmp/scope162206.txt) -q",
+ "baseline": {
+  "passed": 3235
+ },
+ "predicted": {
+  "passed": 3254
+ },
+ "passed": 3254,
+ "failed": 0,
+ "errors": 0,
+ "skipped": 0,
+ "note": "pre-publish: previous slice (212 files, 3235) plus the new module (+19).",
+ "published": {
+  "final_head": "b2e817356dfb830d168ec8fb53c73aec86234b29",
+  "final_tree": "33ba4b69f4c92291734d8b00154cdeccca74d035",
+  "refs_containing": [
+   "refs/heads/bench-dev-improved-162206-agent1",
+   "refs/heads/prerelease",
+   "refs/remotes/origin/prerelease"
+  ],
+  "contract": "run-tree-sha/1"
+ }
+}

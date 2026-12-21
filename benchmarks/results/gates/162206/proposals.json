@@ -1,0 +1,32 @@
+{
+ "run_id": "162206",
+ "agent": "agent1",
+ "base_sha": "b2e817356dfb830d168ec8fb53c73aec86234b29",
+ "proposals": [
+  {
+   "id": "162206-reader-out-tok-s-middle",
+   "lane": "lane1",
+   "kind": "read_only_reader_arm",
+   "title": "a gate's published sample throughput must be the middle of the samples it archived",
+   "why": "comparison.json publishes out_tok_s and the samples count per case and side while raw.json archives each repetition's own out_tok_s; no arm read the throughput pair against those samples",
+   "files": [
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_out_tok_s_is_the_middle_of_the_archived_samples.py"
+   ]
+  },
+  {
+   "id": "162206-lane2-perf",
+   "lane": "lane2",
+   "kind": "perf",
+   "title": "decode attention block reuse",
+   "why": "unmeasured candidate; a perf change cannot share a read-only round"
+  },
+  {
+   "id": "162206-lane3-bench",
+   "lane": "lane3",
+   "kind": "bench_harness",
+   "title": "gate round startup overhead",
+   "why": "touches the measured path, out of scope for a read-only round"
+  }
+ ]
+}
