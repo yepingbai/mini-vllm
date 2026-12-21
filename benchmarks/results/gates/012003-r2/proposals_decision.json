@@ -3,7 +3,7 @@
  "approved": {
   "id": "012003-r2-reader-samples-meet-the-floor",
   "landed": {
-   "commit": "PENDING",
+   "commit": "174daccf",
    "files": [
     "scripts/check_release_state.py",
     "tests/test_check_release_state_gate_samples_meet_the_floor_config_declares.py"
