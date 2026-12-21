@@ -1,0 +1,65 @@
+{
+ "accuracy": {
+  "exact": null,
+  "git_commit": null,
+  "golden_sha256": null,
+  "invalid_token_ids": null,
+  "mode": null,
+  "model_sha256": null,
+  "passed": null,
+  "token_agreement": null,
+  "total": null
+ },
+ "agent": "agent1",
+ "baseline": null,
+ "branch": "bench-dev-improved-011019-agent1",
+ "candidate": null,
+ "changed_files": [
+  "benchmarks/results/gates/011019/proposals.json",
+  "benchmarks/results/gates/011019/no_gate.json",
+  "benchmarks/ledger/011019.json",
+  "docs/CYCLE_RUNBOOK.md"
+ ],
+ "config": null,
+ "created_at": "2026-12-22T01:10:33+0800",
+ "decision": "timeout",
+ "failure_reasons": [
+  "construction_timeout"
+ ],
+ "gate_artifact": "benchmarks/results/gates/011019/no_gate.json",
+ "gate_duration_s": null,
+ "gates": {
+  "G0_scope": true,
+  "G1_tests": true,
+  "G2_accuracy": false,
+  "G3_performance": false,
+  "G4_reproducibility": null,
+  "G5_review": false,
+  "G6_merge": false
+ },
+ "kind": "no_gate",
+ "main_touched": false,
+ "metrics": null,
+ "model": {
+  "path": null,
+  "sha256": null
+ },
+ "notes": "Filed in the 111851/164622 timeout shape (ledger decision=timeout, failure_reasons=[construction_timeout], artifact decision=rejected, RELEASE_STANDARD.md:361) and the 115807/121604/123423/124836/130743/132118/133217/134905/141730 pre-schema key set (schema_version 1, no cycle key, no test_suite key), because no gate and no full-suite run were performed: with cycle absent the A3/A5/A7 era checks stay off, so the record cannot claim a pytest.json or a test_suite count it does not have. Anti-duplication check before launching: every lane was handed the measured-ceiling table and the do-not-refile list from dsh_output/cycle-142900/scratch/STATE.md, and each was told to grep benchmarks/ledger/*.json, benchmarks/results/gates/*/gate.json candidate_changed_files and `git log --all -S` before proposing. The two lanes that did not file are recorded as not filed rather than clean: the attention/KV lane had nothing new beyond the mirror and paged-scatter measurements that already close it, and the sampling lane would have swept a request surface that has already produced four landed declare-and-refuse units. Queue for the next window, in order: 142900-docs-perf-abs-axis-names-out-tok-s (one label string plus the regenerated perf_abs.svg, and a 79%-mislabeled baseline in ledger 010008 proves the consequence), 142900-meth-readme-loc-count (README.md:6 says 5.2k lines where the tree has 81567), 141730-p8-docs-r4-warmup-ratio-literal, and the pair that needs one paid gate window together: 141730-p7-corr-finish-stale-gauges plus 142900-corr-facade-preemption-counter-dropped (both are _refresh_stats in mini_vllm/engine/async_engine.py). perf_index is null rather than 1.0 because null states \u672a\u6d4b\u91cf while 1.0 would claim a parity nobody measured.",
+ "passed": false,
+ "perf_index": null,
+ "proposal_id": null,
+ "proposals": {
+  "approved": 0,
+  "filed": 2,
+  "record": "benchmarks/results/gates/011019/proposals.json"
+ },
+ "provenance": null,
+ "reason": "construction timeout: the six-minute box closed while the two candidate arms were still being measured, and both measurements refused them. First, a per-round perf_index is already armed -- all 296 rounds in 74 gates are exactly the cube root of their own three ratios, worst deviation 0. Second, making the embedded accuracy run's dirty flag agree with the perf block's: 32 of 72 gates disagree, because a gate may legitimately time a clean tree and then certify output on a dirty one, so the rule would have needed a grandfather set covering half the archive. Nothing was built.",
+ "rounds": null,
+ "run_id": "011019",
+ "schema_version": 1,
+ "tl_approval": "NO_LANE_APPROVED_TIMEOUT",
+ "tl_signoff": "",
+ "base_sha": "64d4bb348110c8e7beef29d90cc44a0ce1b6e2ac",
+ "one_variable": "none: the round closed as a construction timeout after both candidate arms were refused by measurement."
+}

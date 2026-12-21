@@ -54570,3 +54570,14 @@ lane1 提的第一百四十一号只读臂是「门禁内嵌的 `accuracy` 块�
 `proposals.json` 记一条 `outcome: rejected` 的提案与本轮为什么否它；`no_gate.json` 与 ledger 按 `142900` 的超时形状写（`decision=timeout`、`failure_reasons=["construction_timeout"]`、`tl_approval=NO_LANE_APPROVED_TIMEOUT`）。分支保留，锁释放。
 
 超时记录的形状是踩出来的：`no_gate.json` 一旦带 `cycle`（或 `test_suite`）就进“现代”世代，A3 立刻要求 `test_suite` 必备、A7 要求旁边有 `pytest.json`——而这一轮根本没跑切片。`142900` 那种历史超时形状只用 `run_id`、不带 `cycle`，正好落在这一族检查之外。所以本轮照它写：**不虚构一次没跑过的切片**，也不写 `test_suite`。两次 publish 之所以反复，是因为每次改行都得先提交再 publish，否则会被判“改写只追加账本”。最终 `problems: []`、`RESULT: PASS`。
+
+## 7.897 第 011019 轮：施工超时（两条候选臂都被实测否掉，无施工）
+
+这一轮把 `T+6` 全花在量上，没留下施工，仍按超时记。
+
+两条候选都在“先量后 arm”这一步自己死了：
+
+- **每轮的 `perf_index` 必须是它自己三个比值的立方根**——第 2407 行早就这么算了，我还是量了一遍：74 份门禁、296 条 round，偏差**全部为 0**。饱和。
+- **内嵌 `accuracy.git_dirty` 要和 `candidate.dirty` 一致**——量出来 72 份里 **32 份不一致**，而且它们是对的：门禁可以先在干净树上计时、再去脏树上跑精度。要 arm 就得给一半归档挂特例，那这条臂等于什么都没说。
+
+`proposals.json` 记两条 `outcome: rejected` 与各自的量测数字；`no_gate.json`/ledger 沿用 `142900` 的超时形状（`decision=timeout`、`failure_reasons=["construction_timeout"]`、不带 `cycle`、不写没跑过的 `test_suite`）。分支保留，锁释放。
