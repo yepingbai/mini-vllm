@@ -53734,3 +53734,9 @@ runbook 是只能追加的，那些句子改不了；判它们只会永久报同
 ## 7.763 第 074340 轮：发布后的同一切片
 
 `prerelease` 已到 `936fd841`。同一切片 179 个文件在发布分支上重跑：**2624 passed in 337.80s**，与 `pytest.json` 记账一致。本轮唯一变量是那条只读臂，计时路径未被读写。
+
+## 7.764 第 080117 轮：版本包的趋势页必须停在它自己记录的那一版（新增只读臂，无性能主张）
+
+`benchmarks/results/versions/vNNN/trend.json` 把乘法链存成 `points`，每个点带序号 `n` 和它取自哪一轮。读版本包的臂读的是 manifest、ledger 回声和顶层页面画的图，**没有一条读这张点表**，于是一个快照可以把链少存一版——读者打开这一版，页面上的趋势却始终走不到它眼前这个版本。实测 **11 个包，序号都是 1..k，末点的 run_id / created_at / perf_index / cumulative 与各自 manifest 逐项相符**。
+
+新增 `tests/test_check_release_state_version_trend_page_ends_at_the_release_it_records.py`（16 个用例）。切片 180 个文件，基线 2624 → 2640（+16）。

@@ -4539,6 +4539,60 @@ def _trend_page_figures_resolve_unbound(root) -> list[str]:
     return bad
 
 
+def _version_trend_page_ends_at_the_release_it_records_unbound(root) -> list[str]:
+    """A bundle's trend page must end at the release the bundle records.
+
+    ``versions/vNNN/trend.json`` carries the chain as ``points``, each with a
+    number ``n`` and the run it was taken from.  The arms that read a bundle read
+    its manifest, its ledger echo and the figures the top-level page draws; none
+    reads this list, so a snapshot could embed a chain that stops one release
+    short -- and the page would show a trend that never reaches the version the
+    reader just opened.  Measured: 11 bundles, every one numbered 1..k and ending
+    at the run, time, index and product its manifest records.
+    """
+    bad: list[str] = []
+    versions = Path(root) / "benchmarks" / "results" / "versions"
+    if not versions.is_dir():
+        return bad
+    for path in sorted(versions.glob("v*/trend.json")):
+        try:
+            trend = load(path)
+            manifest = load(path.parent / "manifest.json")
+        except (OSError, ValueError):
+            continue
+        if not isinstance(trend, dict) or not isinstance(manifest, dict):
+            continue
+        points = trend.get("points")
+        if not isinstance(points, list) or not points:
+            continue
+        bundle = path.parent.name
+        numbers = [point.get("n") for point in points if isinstance(point, dict)]
+        if numbers != list(range(1, len(points) + 1)):
+            bad.append(
+                f"versions/{bundle}/trend.json numbers its points {numbers[:4]}..."
+                f" but holds {len(points)} of them"
+            )
+        last = points[-1]
+        if not isinstance(last, dict):
+            continue
+        for field in ("run_id", "created_at", "perf_index", "cumulative"):
+            if field not in last or field not in manifest:
+                continue
+            if last[field] != manifest[field]:
+                bad.append(
+                    f"versions/{bundle}/trend.json ends at {field}={last[field]!r} but "
+                    f"its manifest records {manifest[field]!r}"
+                )
+        if "this_version_perf_index" in trend and "perf_index" in manifest:
+            if trend["this_version_perf_index"] != manifest["perf_index"]:
+                bad.append(
+                    f"versions/{bundle}/trend.json states this_version_perf_index="
+                    f"{trend['this_version_perf_index']!r} but its manifest records "
+                    f"perf_index={manifest['perf_index']!r}"
+                )
+    return bad
+
+
 def _round_restates_the_suite_its_artifact_records_unbound(root) -> list[str]:
     """A round must restate the suite counts its own artifact records.
 
@@ -8674,6 +8728,7 @@ def main() -> int:
     bad_trend_page_figures_resolve = _trend_page_figures_resolve_unbound(root)
     bad_runbook_sections_name_a_filed_cycle = _runbook_sections_name_a_filed_cycle_unbound(root)
     bad_round_restates_the_suite_its_artifact_records = _round_restates_the_suite_its_artifact_records_unbound(root)
+    bad_version_trend_page_ends_at_the_release_it_records = _version_trend_page_ends_at_the_release_it_records_unbound(root)
     bad_version_bundle_lists_only_files_it_holds = _version_bundle_lists_only_files_it_holds_unbound(root)
     bad_version_baseline_ref_is_the_prerelease = _version_baseline_ref_is_the_prerelease_unbound(root)
     bad_version_snapshot_follows_the_release_it_records = _version_snapshot_follows_the_release_it_records_unbound(root)
@@ -8995,6 +9050,9 @@ def main() -> int:
         (not bad_round_restates_the_suite_its_artifact_records,
          "a round states suite counts its own report does not record: "
          + "; ".join(bad_round_restates_the_suite_its_artifact_records)),
+        (not bad_version_trend_page_ends_at_the_release_it_records,
+         "a bundle's trend page does not end at the release it records: "
+         + "; ".join(bad_version_trend_page_ends_at_the_release_it_records)),
         (not bad_version_bundle_lists_only_files_it_holds,
          "a version bundle lists a file it does not hold: "
          + "; ".join(bad_version_bundle_lists_only_files_it_holds)),
