@@ -7951,6 +7951,45 @@ def _pytest_raw_summary_is_the_counts_it_records_unbound(root) -> list[str]:
     return bad
 
 
+def _timing_proof_is_filed_under_the_round_it_names_unbound(root) -> list[str]:
+    """A timing proof must name the round whose directory holds it.
+
+    ``timed_path_proof.json`` is the document a reader opens to learn whether a
+    round moved the timed path, and it stamps the round it speaks for as
+    ``run_id`` or ``cycle``.  The only arm that reads the file looks at its
+    ``b8_tok_s``; nothing compared the stamp with the directory the file sits in,
+    so a proof can be filed under one round while its note, its claims and its B8
+    provenance describe another -- and the gate archive is the only place that
+    provenance lives.
+
+    Read one fact: whichever of the two spellings the proof states must be the
+    directory name.  Measured: 95 archived proofs state one of them and all 95
+    name their own directory (no proof states both).
+
+    Not judged: a proof that states neither spelling, a stamp that is empty or
+    not a string, and a file that is not an object -- silence is not a claim.
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    if not gates.is_dir():
+        return bad
+    for path in sorted(gates.glob("*/timed_path_proof.json")):
+        proof = load(path)
+        if not isinstance(proof, dict):
+            continue
+        filed_as = path.parent.name
+        for field in ("run_id", "cycle"):
+            stated = proof.get(field)
+            if not isinstance(stated, str) or not stated.strip():
+                continue
+            if stated.strip() != filed_as:
+                bad.append(
+                    f"gates/{filed_as}/timed_path_proof.json: it states "
+                    f"{field}={stated.strip()}, but it is filed under {filed_as}"
+                )
+    return bad
+
+
 def _version_bundle_names_itself_unbound(root) -> list[str]:
     """A version bundle's manifest must name the version it is filed under.
 
@@ -10578,6 +10617,7 @@ def main() -> int:
     bad_gate_case_ratio_is_the_quotient_beside_it = _gate_case_ratio_is_the_quotient_beside_it_unbound(root)
     bad_gate_accuracy_sidecar_names_its_own_candidate = _gate_accuracy_sidecar_names_its_own_candidate_unbound(root)
     bad_pytest_raw_summary_is_the_counts_it_records = _pytest_raw_summary_is_the_counts_it_records_unbound(root)
+    bad_timing_proof_is_filed_under_the_round_it_names = _timing_proof_is_filed_under_the_round_it_names_unbound(root)
     bad_version_bundle_lists_only_files_it_holds = _version_bundle_lists_only_files_it_holds_unbound(root)
     bad_version_baseline_ref_is_the_prerelease = _version_baseline_ref_is_the_prerelease_unbound(root)
     bad_version_snapshot_follows_the_release_it_records = _version_snapshot_follows_the_release_it_records_unbound(root)
@@ -10986,6 +11026,9 @@ def main() -> int:
         (not bad_pytest_raw_summary_is_the_counts_it_records,
          "a pytest record quotes a summary its own counts do not produce: "
          + "; ".join(bad_pytest_raw_summary_is_the_counts_it_records)),
+        (not bad_timing_proof_is_filed_under_the_round_it_names,
+         "a timing proof names a round other than the one it is filed under: "
+         + "; ".join(bad_timing_proof_is_filed_under_the_round_it_names)),
         (not bad_version_bundle_lists_only_files_it_holds,
          "a version bundle lists a file it does not hold: "
          + "; ".join(bad_version_bundle_lists_only_files_it_holds)),
