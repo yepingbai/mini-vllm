@@ -54191,3 +54191,13 @@ lane1 提的第一百四十一号只读臂是「门禁内嵌的 `accuracy` 块�
 ## 7.846 第 174613 轮：发布后的同一切片
 
 `prerelease` 已到 `1a5d299a`。同一切片 220 个文件在发布分支上重跑：**3389 passed in 398.08s**（EXIT=0），与 `pytest.json` 记账一致。本轮唯一变量是那条只读臂，计时路径未被读写。
+
+## 7.847 第 175838 轮：门禁测过的 case，必须是它配置里要跑的 case（新增只读臂，无性能主张）
+
+`gates/<run>/comparison.json` 上半段 `config` 记着这轮要 harness 跑哪几个 case（`config.cases`），下半段 `metrics` 按测过的 case 各存一块。读 `config` 的臂把它跟引擎自己的三个 case 对表，读 `metrics` 的臂从"已经在那儿的块"出发——**没有任何一条臂把这两半接起来**。于是一轮可以测一个它没配置的 case、或者配置了三个却只留下两块的数字，两个半边各自读起来都干净，而它发布的那一个因子是由"碰巧留下来的块"在辩护。
+
+每轮门禁读一条恒等式：`metrics` 下的 case 集合 == `config.cases` 的集合，两个方向都报（缺的、多的分别列名）。
+
+实测 **74 份归档门禁都配置三个 case、且恰好只留这三块——没有一轮测了没配置的 case，也没有一轮丢掉配置过的 case**。没有 `metrics`/没有 `config`、`config.cases` 不是非空字符串列表、`metrics` 不是对象的，都不判。
+
+新增 `tests/test_check_release_state_gate_metrics_cover_the_cases_it_was_configured_for.py`（20 个用例）。切片 221 个文件，基线 3389 → 3409（+20）。

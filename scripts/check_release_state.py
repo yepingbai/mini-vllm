@@ -8825,6 +8825,65 @@ def _raw_sample_resource_readings_are_in_their_domain_unbound(root) -> list[str]
     return bad
 
 
+def _gate_metrics_cover_the_cases_it_was_configured_for_unbound(root) -> list[str]:
+    """A gate must measure exactly the cases it says it was configured to run.
+
+    ``gates/<run>/comparison.json`` records the gate it ran in ``config`` --
+    including the ``cases`` it asked the harness for -- and then files one block
+    per measured case in ``metrics``.  The arm that reads ``config`` checks the
+    case list against the engine's own three cases and the arms that read
+    ``metrics`` start from the blocks that are there, so nothing ties the two
+    halves together: a gate that measured a case outside its configuration, or
+    that configured a case and published no numbers for it, still reads clean,
+    and the factor it publishes would be defended by whatever blocks it happened
+    to leave behind.
+
+    Read one identity per gate: the set of cases under ``metrics`` is the set of
+    cases in ``config.cases``.  Both directions are reported, with the missing
+    and the extra names.
+
+    Measured: 74 archived gates configure three cases and file exactly those
+    three blocks -- no gate measures a case it did not configure and none drops
+    one it did.
+
+    Not judged: a gate with no ``metrics`` mapping or no ``config``, a
+    ``config.cases`` that is not a non-empty list, and a ``metrics`` key that is
+    not a case name -- silence is not disagreement.
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    if not gates.is_dir():
+        return bad
+    for path in sorted(gates.glob("*/comparison.json")):
+        try:
+            doc = load(path)
+        except (OSError, ValueError):
+            continue
+        if not isinstance(doc, dict):
+            continue
+        config = doc.get("config")
+        filed = doc.get("metrics")
+        if not isinstance(config, dict) or not isinstance(filed, dict):
+            continue
+        configured = config.get("cases")
+        if (not isinstance(configured, list) or not configured
+                or not all(isinstance(name, str) and name for name in configured)):
+            continue
+        name = f"gates/{path.parent.name}/comparison.json"
+        wanted = set(configured)
+        measured = set(str(case) for case in filed)
+        missing = sorted(wanted - measured)
+        extra = sorted(measured - wanted)
+        if missing or extra:
+            bad.append(
+                f"{name} measured {len(measured)} case(s) but configured "
+                f"{len(wanted)}"
+                + (f"; no numbers for {','.join(missing)}" if missing else "")
+                + (f"; numbers for {','.join(extra)}" if extra else "")
+            )
+    return bad
+
+
 def _version_bundle_names_itself_unbound(root) -> list[str]:
     """A version bundle's manifest must name the version it is filed under.
 
@@ -11464,6 +11523,7 @@ def main() -> int:
     bad_raw_sample_decode_rate_clears_its_end_to_end_rate = _raw_sample_decode_rate_clears_its_end_to_end_rate_unbound(root)
     bad_gate_ttft_values_are_the_rows_series = _gate_ttft_values_are_the_rows_series_unbound(root)
     bad_raw_sample_resource_readings_are_in_their_domain = _raw_sample_resource_readings_are_in_their_domain_unbound(root)
+    bad_gate_metrics_cover_the_cases_it_was_configured_for = _gate_metrics_cover_the_cases_it_was_configured_for_unbound(root)
     bad_version_bundle_lists_only_files_it_holds = _version_bundle_lists_only_files_it_holds_unbound(root)
     bad_version_baseline_ref_is_the_prerelease = _version_baseline_ref_is_the_prerelease_unbound(root)
     bad_version_snapshot_follows_the_release_it_records = _version_snapshot_follows_the_release_it_records_unbound(root)
@@ -11908,6 +11968,9 @@ def main() -> int:
         (not bad_raw_sample_resource_readings_are_in_their_domain,
          "a raw sample's resource reading is outside its own domain: "
          + "; ".join(bad_raw_sample_resource_readings_are_in_their_domain)),
+        (not bad_gate_metrics_cover_the_cases_it_was_configured_for,
+         "a gate's measured cases are not the cases it configured: "
+         + "; ".join(bad_gate_metrics_cover_the_cases_it_was_configured_for)),
         (not bad_version_bundle_lists_only_files_it_holds,
          "a version bundle lists a file it does not hold: "
          + "; ".join(bad_version_bundle_lists_only_files_it_holds)),
