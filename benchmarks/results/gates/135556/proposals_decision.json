@@ -4,7 +4,7 @@
  "approved": {
   "id": "135556-reader-round-count",
   "landed": {
-   "commit": null,
+   "commit": "b4a88bde",
    "files": [
     "scripts/check_release_state.py",
     "tests/test_check_release_state_gate_round_count_is_its_own_round_records.py"
