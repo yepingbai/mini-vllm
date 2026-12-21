@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-21T18:28:24+0800",
+ "generated_at": "2026-12-21T18:43:27+0800",
  "git": {
-  "branch": "bench-dev-improved-182747-agent1",
-  "head_sha": "30d06ba7",
-  "head_subject": "bench: read a raw sample's per-token interval against its token count"
+  "branch": "bench-dev-improved-184226-agent1",
+  "head_sha": "f4c7016f",
+  "head_subject": "bench: read both sides of a gate case against the same population"
  },
  "summary": {
-  "cycles": 1573,
+  "cycles": 1574,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 1.0995477010754384,
@@ -18887,6 +18887,18 @@
    "n": 1573,
    "run_id": "182747",
    "created_at": "2026-12-21T18:28:08+0800",
+   "decision": "rejected",
+   "perf_index": null,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 1574,
+   "run_id": "184226",
+   "created_at": "2026-12-21T18:43:11+0800",
    "decision": "rejected",
    "perf_index": null,
    "cumulative": 2.8371683108159402,
