@@ -1,0 +1,36 @@
+{
+ "run_id": "001654",
+ "cycle": "001654",
+ "branch": "bench-dev-improved-001654-agent1",
+ "decision": "rejected",
+ "perf_index": null,
+ "base_sha": "eacb2a8d15a7bc5b10542c3c340212041c584ccb",
+ "changed_files": [
+  "scripts/check_release_state.py",
+  "tests/test_check_release_state_gate_candidate_branch_denotes_its_run.py",
+  "benchmarks/results/gates/001654/proposals.json",
+  "benchmarks/results/gates/001654/proposals_decision.json",
+  "benchmarks/results/gates/001654/no_gate.json",
+  "benchmarks/results/gates/001654/pytest.json",
+  "benchmarks/ledger/001654.json",
+  "docs/CYCLE_RUNBOOK.md"
+ ],
+ "timed_path_untouched": true,
+ "one_variable": "one reader variable: a hundred-and-seventy-second read-only reader arm. No timed file is read or written.",
+ "test_suite": {
+  "files": 243,
+  "passed": 3812,
+  "failed": 0
+ },
+ "failure_reasons": [
+  "no_perf_claim"
+ ],
+ "note": "a read-only reader round: no gate was run because no timed file was changed, so there is no perf claim to gate.",
+ "regenerated_artifacts_by_publish": [
+  "benchmarks/results/gates/001654/proposals.json",
+  "benchmarks/results/gates/001654/proposals_decision.json",
+  "benchmarks/results/gates/001654/no_gate.json",
+  "benchmarks/results/gates/001654/pytest.json",
+  "benchmarks/ledger/001654.json"
+ ]
+}

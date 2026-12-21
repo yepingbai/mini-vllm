@@ -54540,3 +54540,11 @@ lane1 提的第一百四十一号只读臂是「门禁内嵌的 `accuracy` 块�
 施工 `c71ec045`、裁决 `56b7f5ee`，以 `-x` 摘到 `prerelease`。`check_release_state.py --ref HEAD` 报 `problems: []`，`check_evidence.py` 为 `RESULT: PASS`（仅剩既有 WARN）。
 
 全量切片 242 个文件，实测 **3797 passed / 0 failed**，与 `pytest.json` 的预测一致（3783 + 14）。本轮跨过零点，`000230` 这一轮的所有时间戳都落在 12 月 22 日。
+
+## 7.894 第 001654 轮：门禁的候选分支必须指的是它自己那一轮（新增只读臂，无性能主张）
+
+`comparison.json` 把候选记成 `branch`，那是产出“之后”那几次重复的分支名。读分支的臂只问过产物清单里的分支名是否属于本轮，**没有一条读过门禁自己的 `candidate.branch`**，于是一份门禁可以在别人的分支上量，或者干脆在 `prerelease` 上量，而归档照样全绿——它认证的比值来自一棵不是它命名的树。
+
+判一条同名关系：把 `candidate.branch` 拿去和归档目录名的 `HHMMSS` 比，本轮分支写成 `bench-dev-improved-<HHMMSS>-agentN`，允许 `-rN` 重试后缀。实测 **74 份门禁都写了候选分支，73 份指的是自己那一轮，1 份（`113627`）写的是 `prerelease`**，作为历史遗留登记在 `GATE_CANDIDATE_BRANCH_GRANDFATHERED` 里，不再扩大。没写分支的、空白的、不是字符串（判“不是分支名”）的，以及 `candidate` 缺失或不是映射、记录读不出来或是数组的，都不判。
+
+新增 `tests/test_check_release_state_gate_candidate_branch_denotes_its_run.py`（15 个用例）。切片 243 个文件，基线 3797 → 3812（+15）。

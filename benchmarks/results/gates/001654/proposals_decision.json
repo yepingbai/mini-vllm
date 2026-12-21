@@ -1,0 +1,25 @@
+{
+ "run_id": "001654",
+ "cycle": "001654",
+ "approved": {
+  "id": "001654-reader-gate-candidate-branch-denotes-its-run",
+  "landed": {
+   "commit": "PENDING",
+   "files": [
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_gate_candidate_branch_denotes_its_run.py"
+   ]
+  }
+ },
+ "rejected": [
+  {
+   "id": "001654-perf-decode-b8",
+   "reason": "the perf route is measured exhausted: every arm of this kind for eleven rounds has landed under the 1.03 bar, and a timed change cannot be shipped by a round that has no gate budget left."
+  },
+  {
+   "id": "001654-bench-ttft-series",
+   "reason": "run_gate.py is the instrument the index is measured with; a round that changes the instrument cannot also claim the reading is comparable to the archive."
+  }
+ ],
+ "one_variable": "one reader variable: a hundred-and-seventy-second read-only reader arm. No timed file is read or written."
+}

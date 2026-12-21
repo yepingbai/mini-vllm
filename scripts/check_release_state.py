@@ -10209,6 +10209,59 @@ def _gate_candidate_repo_is_the_archive_it_is_filed_in_unbound(root) -> list[str
     return bad
 
 
+GATE_CANDIDATE_BRANCH_GRANDFATHERED = frozenset({"113627"})
+
+
+def _gate_candidate_branch_denotes_its_run_unbound(root) -> list[str]:
+    """The branch a gate measured must denote the round the gate is filed under.
+
+    ``comparison.json`` records the candidate as ``repo``/``sha``/``branch``/
+    ``dirty``.  ``_artifact_branch_unbound`` applies "the branch names its own
+    run" to ``no_gate.json``/``gate.json``; the comparison file states the same
+    fact about the same round and no arm read it, so a gate can name a branch
+    that belongs to no round at all and every reader stays green.
+
+    Read one identity per gate, through the same helper the artifact arm uses
+    (which knows the ``-rN`` retry spelling): the recorded branch denotes the
+    directory's run id.  Measured: 74 archived gates state a branch, 73 name
+    their own round, and one (``113627``) names ``prerelease`` -- the destination
+    rather than the working branch -- grandfathered as measured drift.
+
+    Not judged: a gate that states no branch, a value that is not a string, and a
+    blank string -- absence is not a claim about which round this was.
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    if not gates.is_dir():
+        return bad
+    for path in sorted(gates.glob("*/comparison.json")):
+        run = path.parent.name
+        if run in GATE_CANDIDATE_BRANCH_GRANDFATHERED:
+            continue
+        try:
+            doc = load(path)
+        except (OSError, ValueError):
+            continue
+        if not isinstance(doc, dict):
+            continue
+        candidate = doc.get("candidate")
+        if not isinstance(candidate, dict):
+            continue
+        branch = candidate.get("branch")
+        if branch is None:
+            continue
+        if not isinstance(branch, str):
+            bad.append(f"gates/{run}/comparison.json states a candidate branch "
+                       f"that is not a branch name ({_text(branch)})")
+            continue
+        if not branch.strip():
+            continue
+        if not _branch_names_own_run(run, branch):
+            bad.append(f"gates/{run}/comparison.json measured branch {branch!r}, "
+                       f"which does not denote this run")
+    return bad
+
+
 def _version_bundle_names_itself_unbound(root) -> list[str]:
     """A version bundle's manifest must name the version it is filed under.
 
@@ -12870,6 +12923,7 @@ def main() -> int:
     bad_gate_pass_cannot_be_measured_on_a_dirty_tree = _gate_pass_cannot_be_measured_on_a_dirty_tree_unbound(root)
     bad_gate_baseline_worktree_is_not_the_candidate_tree = _gate_baseline_worktree_is_not_the_candidate_tree_unbound(root)
     bad_gate_candidate_repo_is_the_archive_it_is_filed_in = _gate_candidate_repo_is_the_archive_it_is_filed_in_unbound(root)
+    bad_gate_candidate_branch_denotes_its_run = _gate_candidate_branch_denotes_its_run_unbound(root)
     bad_version_bundle_lists_only_files_it_holds = _version_bundle_lists_only_files_it_holds_unbound(root)
     bad_version_baseline_ref_is_the_prerelease = _version_baseline_ref_is_the_prerelease_unbound(root)
     bad_version_snapshot_follows_the_release_it_records = _version_snapshot_follows_the_release_it_records_unbound(root)
@@ -13381,6 +13435,9 @@ def main() -> int:
         (not bad_gate_candidate_repo_is_the_archive_it_is_filed_in,
          "a gate names a candidate repo that is not this archive: "
          + "; ".join(bad_gate_candidate_repo_is_the_archive_it_is_filed_in)),
+        (not bad_gate_candidate_branch_denotes_its_run,
+         "a gate measured a branch that does not denote its own round: "
+         + "; ".join(bad_gate_candidate_branch_denotes_its_run)),
         (not bad_version_bundle_lists_only_files_it_holds,
          "a version bundle lists a file it does not hold: "
          + "; ".join(bad_version_bundle_lists_only_files_it_holds)),
