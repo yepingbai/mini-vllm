@@ -1690,7 +1690,7 @@ TL 批的是 `lane7-030321-row-dependent-decode-panel-count`：把 `mini_vllm/la
 | 1591 | `233326` | 2026-12-21T23:34:10 | rejected | — | — → — | — → — | — → — | None/None | no perf claim: one read-only reader arm (a gate cannot certify a pass over a dirty candidate worktree), timed path untouched |
 | 1592 | `234759` | 2026-12-21T23:48:38 | rejected | — | — → — | — → — | — → — | None/None | no perf claim: one read-only reader arm (a gate's baseline worktree cannot sit inside the candidate tree), timed path untouched |
 | 1593 | `000230` | 2026-12-22T00:03:04 | rejected | — | — → — | — → — | — → — | None/None | no perf claim: one read-only reader arm (a gate's candidate repo must be the archive it is filed in), timed path untouched |
-| 1594 | `001654` | 2026-12-22T00:17:48 | rejected | — | — → — | — → — | — → — | None/None | a read-only reader round: no gate was run because no timed file was changed, so there is no perf claim to gate. |
+| 1594 | `001654` | 2026-12-22T00:17:48 | rejected | — | — → — | — → — | — → — | None/None | no perf claim: one read-only reader arm (a gate's candidate branch must denote its own round), timed path untouched |
 
 ## 读图规则
 

@@ -1,9 +1,9 @@
 {
- "generated_at": "2026-12-22T00:18:05+0800",
+ "generated_at": "2026-12-22T00:36:30+0800",
  "git": {
-  "branch": "bench-dev-improved-001654-agent1",
-  "head_sha": "b4d5419b",
-  "head_subject": "bench: arm the reader that a gate's candidate branch denotes its own round"
+  "branch": "prerelease",
+  "head_sha": "62aeba38",
+  "head_subject": "bench: point cycle 001654 row at its gate artifact and state its kind and reason"
  },
  "summary": {
   "cycles": 1594,
