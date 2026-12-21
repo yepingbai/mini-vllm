@@ -54383,3 +54383,7 @@ lane1 提的第一百四十一号只读臂是「门禁内嵌的 `accuracy` 块�
 实测 **74 份归档门禁都记了三窗口负载，74 份都是三个非负数字——没有任何一轮声称了它不可能看到的机器状态**。没有 `loadavg`、或者它根本不是列表的，都不判。
 
 新增 `tests/test_check_release_state_gate_load_average_is_a_reading_the_machine_can_have.py`（16 个用例）。切片 234 个文件，基线 3644 → 3660（+16）。
+
+## 7.874 第 212705 轮：发布后的同一切片
+
+`prerelease` 已到 `c897ca56` 的两个 cherry-pick（施工 `077e142f`、裁决 `a32d89c8`）。同一切片 234 个文件在发布分支上重跑：**3660 passed in 412.88s**（EXIT=0），与 `pytest.json` 记账一致。本轮唯一变量是那条只读臂，计时路径未被读写。
