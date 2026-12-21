@@ -14,5 +14,13 @@
  "failed": 0,
  "errors": 0,
  "skipped": 0,
- "note": "264 files carried by cycle 071859 plus the new arm's module (17 cases): 4162 + 17 = 4179"
+ "note": "264 files carried by cycle 071859 plus the new arm's module (17 cases): 4162 + 17 = 4179",
+ "published": {
+  "final_head": "b7f230a2d55af8c86b7ae5903ea44f464245b7c1",
+  "final_tree": "e769233e48273f0f5dbb842d214b83c092c11fec",
+  "refs_containing": [
+   "refs/heads/bench-dev-improved-073615-agent1"
+  ],
+  "contract": "run-tree-sha/1"
+ }
 }
