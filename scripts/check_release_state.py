@@ -5004,6 +5004,59 @@ def _version_bundle_proposal_is_the_one_its_round_filed_unbound(root) -> list[st
     return bad
 
 
+def _version_baseline_is_a_commit_its_candidate_builds_on_unbound(root) -> list[str]:
+    """A release's baseline must be a commit its own candidate builds on.
+
+    ``versions/vNNN/manifest.json`` names the ``baseline_sha`` the round measured
+    "before" and the ``candidate_sha`` it measured "after", and the whole ratio --
+    case by case, factor, chain -- is the quotient of those two trees.  The arms
+    that read these commits read them as text: the index must quote the manifest,
+    and the manifest's short sha must be a prefix of the row's full sha.  None asks
+    git whether one is reachable from the other, so a release could divide a
+    candidate by a baseline from a branch it never contained, and the "before"
+    side of every case would be a tree the release did not replace.  A sha git
+    cannot resolve makes no claim this archive can check, so it is out of scope.
+    Measured: 11 bundles, every baseline_sha an ancestor of its candidate_sha.
+    """
+    bad: list[str] = []
+    versions = Path(root) / "benchmarks" / "results" / "versions"
+    if not versions.is_dir():
+        return bad
+    for path in sorted(versions.glob("v*/manifest.json")):
+        try:
+            manifest = load(path)
+        except (OSError, ValueError):
+            continue
+        if not isinstance(manifest, dict) or not manifest:
+            continue
+        bundle = path.parent.name
+        base = manifest.get("baseline_sha")
+        cand = manifest.get("candidate_sha")
+        if not isinstance(base, str) or not base:
+            continue
+        if not isinstance(cand, str) or not cand:
+            continue
+        resolved: dict[str, str] = {}
+        for label, sha in (("baseline", base), ("candidate", cand)):
+            code, out = git(Path(root), "rev-parse", "--verify", "--quiet", f"{sha}^{{commit}}")
+            if code != 0 or not out:
+                break
+            resolved[label] = out.strip()
+        if len(resolved) != 2:
+            continue
+        code, _ = git(Path(root), "merge-base", "--is-ancestor",
+                      resolved["baseline"], resolved["candidate"])
+        if code == 0:
+            continue
+        if code != 1:
+            continue
+        bad.append(
+            f"versions/{bundle}/manifest.json divides a candidate by a baseline it "
+            f"does not build on: {base!r} is not an ancestor of {cand!r}"
+        )
+    return bad
+
+
 def _version_bundle_contract_is_the_one_its_round_ran_unbound(root) -> list[str]:
     """A snapshot must measure under the contract its own round recorded.
 
@@ -9415,6 +9468,7 @@ def main() -> int:
     bad_version_bundle_reason_is_the_reason_its_row_filed = _version_bundle_reason_is_the_reason_its_row_filed_unbound(root)
     bad_dashboard_summary_reads_the_bundle_it_names = _dashboard_summary_reads_the_bundle_it_names_unbound(root)
     bad_version_bundle_proposal_is_the_one_its_round_filed = _version_bundle_proposal_is_the_one_its_round_filed_unbound(root)
+    bad_version_baseline_is_a_commit_its_candidate_builds_on = _version_baseline_is_a_commit_its_candidate_builds_on_unbound(root)
     bad_version_bundle_lists_only_files_it_holds = _version_bundle_lists_only_files_it_holds_unbound(root)
     bad_version_baseline_ref_is_the_prerelease = _version_baseline_ref_is_the_prerelease_unbound(root)
     bad_version_snapshot_follows_the_release_it_records = _version_snapshot_follows_the_release_it_records_unbound(root)
@@ -9772,6 +9826,9 @@ def main() -> int:
         (not bad_version_bundle_proposal_is_the_one_its_round_filed,
          "a bundle names a proposal its own row never filed: "
          + "; ".join(bad_version_bundle_proposal_is_the_one_its_round_filed)),
+        (not bad_version_baseline_is_a_commit_its_candidate_builds_on,
+         "a bundle divides a candidate by a baseline it does not build on: "
+         + "; ".join(bad_version_baseline_is_a_commit_its_candidate_builds_on)),
         (not bad_version_bundle_lists_only_files_it_holds,
          "a version bundle lists a file it does not hold: "
          + "; ".join(bad_version_bundle_lists_only_files_it_holds)),
