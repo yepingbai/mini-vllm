@@ -54313,3 +54313,7 @@ lane1 提的第一百四十一号只读臂是「门禁内嵌的 `accuracy` 块�
 实测 **74 份归档门禁共 444 个 case-side 中位数，每一行记的都是门禁印的同一个数——没有任何一行概括出门禁没印的等待**。没有 `metrics` 的门禁或行、某一侧缺这个 case、某一侧不是对象、中位数缺失或不是数值的，都不判。
 
 新增 `tests/test_check_release_state_gate_ttft_median_is_the_rows_median.py`（20 个用例）。切片 229 个文件，基线 3543 → 3563（+20）。
+
+## 7.864 第 195959 轮：发布后的同一切片
+
+`prerelease` 已到 `2aa81dfd` 的两个 cherry-pick（施工 `06794dba`、裁决 `a2bc5bf6`）。同一切片 229 个文件在发布分支上重跑：**3563 passed in 408.32s**（EXIT=0），与 `pytest.json` 记账一致。本轮唯一变量是那条只读臂，计时路径未被读写。
