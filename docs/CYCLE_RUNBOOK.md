@@ -54484,3 +54484,11 @@ lane1 提的第一百四十一号只读臂是「门禁内嵌的 `accuracy` 块�
 五个形状：`gate_script_sha256` 是 64 位小写十六进制摘要；`python_version`、`torch_version` 以 `主.次` 开头；`platform` 是非空字符串；`cpu_count` 是不大于 4096 的正整数。实测 **65 份带全部五字段的门禁全部满足**——65 个互不相同的摘要、3.11.x 与 2.15.x、平台都写 Linux、核数都是 32。没有 `provenance` 的、或没写某个字段的，都不判。
 
 新增 `tests/test_check_release_state_gate_provenance_is_a_reading_the_machine_can_have.py`（20 个用例）。切片 239 个文件，基线 3729 → 3749（+20）。
+
+## 7.887 第 231859 轮：收敛结果与发布
+
+裁决 rejected（新增只读臂，无性能主张），`perf_index` 记为 `-`，定时路径一字未动。
+
+施工 `e49c8511`、裁决 `4d32886b`，以 `-x` 摘到 `prerelease`。`check_release_state.py --ref HEAD` 报 `problems: []`，`check_evidence.py` 为 `RESULT: PASS`（仅剩既有 WARN）。
+
+全量切片 239 个文件，实测 **3749 passed / 0 failed**，与 `pytest.json` 的预测一致（3729 + 20）。
