@@ -54117,3 +54117,7 @@ lane1 提的第一百四十一号只读臂是「门禁内嵌的 `accuracy` 块�
 实测 **74 份归档门禁带 `config`，每一份都有同名账本行；其中 65 行也带 `config`（不带的那 9 行是旧 schema，正是同样那 9 份早于 `min_perf_index` 的文件），65 对全部逐键逐值相同，零处差异**。`config` 缺失或不是映射、账本行缺失或不可读、行内 `config` 缺失或不是映射的，都不判。
 
 新增 `tests/test_check_release_state_gate_config_is_the_rows_config.py`（18 个用例）。切片 215 个文件，基线 3273 → 3291（+18）。
+
+## 7.836 第 164525 轮：发布后的同一切片
+
+`prerelease` 已到 `5a8013d4`。同一切片 215 个文件在发布分支上重跑：**3291 passed in 394.32s**（EXIT=0），与 `pytest.json` 记账一致。本轮唯一变量是那条只读臂，计时路径未被读写。
