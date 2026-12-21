@@ -5014,6 +5014,81 @@ CASE_READING_FIELD = {
 }
 
 
+#: Which ratio of a gate's comparison block a bundle's case quotient is drawn from.
+#: The decode cases publish ``candidate/baseline`` throughput; ``prefill_512``
+#: publishes ``baseline/candidate`` TTFT, which reads higher when prefill is faster.
+CASE_RATIO_FIELD = {
+    "decode_b1": "ratio_tok_s",
+    "decode_b8": "ratio_tok_s",
+    "prefill_512": "ratio_ttft_base_over_candidate",
+}
+
+
+def _version_bundle_ratios_are_the_gates_own_unbound(root) -> list[str]:
+    """A bundle's per-case ratio must be the quotient its own gate recorded.
+
+    ``versions/vNNN/manifest.json`` states a ``ratio`` per case, and the release's
+    ``perf_index`` is the geometric mean of exactly those three numbers; the run's
+    ``gates/<run>/comparison.json`` holds the quotients it derived from the raw
+    samples.  The arms that read a bundle read its readings, its factor, its bar
+    and the table it prints; none compares a case ratio with the artifact's, so a
+    snapshot could carry a quotient no gate computed -- and because the factor is
+    recomputed from the bundle's own ratios, the whole chain would still agree
+    with itself.  A round whose comparison artifact is not archived states no
+    quotient this archive can check, so it is out of scope.  Measured: 4 bundles,
+    12 ratios, every one the artifact's own number to the last bit.
+    """
+    bad: list[str] = []
+    versions = Path(root) / "benchmarks" / "results" / "versions"
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    if not versions.is_dir() or not gates.is_dir():
+        return bad
+    for path in sorted(versions.glob("v*/manifest.json")):
+        try:
+            manifest = load(path)
+        except (OSError, ValueError):
+            continue
+        if not isinstance(manifest, dict) or not manifest:
+            continue
+        bundle = path.parent.name
+        cases = manifest.get("cases")
+        run = manifest.get("run_id")
+        if not isinstance(cases, dict) or not cases:
+            continue
+        if not isinstance(run, str) or not run:
+            continue
+        comparison = gates / run / "comparison.json"
+        if not comparison.is_file():
+            continue
+        try:
+            record = load(comparison)
+        except (OSError, ValueError):
+            continue
+        measured = record.get("metrics") if isinstance(record, dict) else None
+        if not isinstance(measured, dict) or not measured:
+            continue
+        for case, held in cases.items():
+            field = CASE_RATIO_FIELD.get(case)
+            if field is None or not isinstance(held, dict):
+                continue
+            block = measured.get(case)
+            if not isinstance(block, dict):
+                continue
+            value = block.get(field)
+            stated = held.get("ratio")
+            if not isinstance(value, (int, float)) or isinstance(value, bool):
+                continue
+            if not isinstance(stated, (int, float)) or isinstance(stated, bool):
+                continue
+            if not math.isclose(float(stated), float(value),
+                                rel_tol=1e-12, abs_tol=1e-12):
+                bad.append(
+                    f"versions/{bundle}/manifest.json states {case} ratio {stated!r} "
+                    f"but its gate recorded {value!r} for {field}"
+                )
+    return bad
+
+
 def _version_bundle_case_readings_are_the_gates_own_unbound(root) -> list[str]:
     """A bundle's per-case numbers must be the ones its own gate recorded.
 
@@ -9614,6 +9689,7 @@ def main() -> int:
     bad_version_baseline_is_a_commit_its_candidate_builds_on = _version_baseline_is_a_commit_its_candidate_builds_on_unbound(root)
     bad_version_bundle_cases_are_the_cases_its_round_measured = _version_bundle_cases_are_the_cases_its_round_measured_unbound(root)
     bad_version_bundle_case_readings_are_the_gates_own = _version_bundle_case_readings_are_the_gates_own_unbound(root)
+    bad_version_bundle_ratios_are_the_gates_own = _version_bundle_ratios_are_the_gates_own_unbound(root)
     bad_version_bundle_lists_only_files_it_holds = _version_bundle_lists_only_files_it_holds_unbound(root)
     bad_version_baseline_ref_is_the_prerelease = _version_baseline_ref_is_the_prerelease_unbound(root)
     bad_version_snapshot_follows_the_release_it_records = _version_snapshot_follows_the_release_it_records_unbound(root)
@@ -9980,6 +10056,9 @@ def main() -> int:
         (not bad_version_bundle_case_readings_are_the_gates_own,
          "a bundle states a case reading its own gate did not record: "
          + "; ".join(bad_version_bundle_case_readings_are_the_gates_own)),
+        (not bad_version_bundle_ratios_are_the_gates_own,
+         "a bundle states a case ratio its own gate did not record: "
+         + "; ".join(bad_version_bundle_ratios_are_the_gates_own)),
         (not bad_version_bundle_lists_only_files_it_holds,
          "a version bundle lists a file it does not hold: "
          + "; ".join(bad_version_bundle_lists_only_files_it_holds)),
