@@ -10317,6 +10317,53 @@ def _gate_samples_meet_the_floor_config_declares_unbound(root) -> list[str]:
     return bad
 
 
+def _gate_accuracy_reports_no_invalid_tokens_unbound(root) -> list[str]:
+    """An accuracy run that archives invalid token ids has not scored the model.
+
+    ``accuracy.invalid_token_ids`` is listed among the fields that state the
+    verdict (``GATE_ACCURACY_VERDICT_FIELDS``), and no arm reads it: the field is
+    compared between an embedded copy and its sidecar, but never against what it
+    means.  A non-empty list says the model emitted ids outside the vocabulary the
+    checkpoint describes -- the sampler read past the end of the embedding table,
+    so the text scored is not the text the model produces.  A gate can carry such
+    a list and still print 12/12, and every arm stays green.
+
+    Measured: 204 archived accuracy blocks (72 embedded, 132 sidecars) carry the
+    field, every one is a list, and every one is empty.
+
+    Not judged: a block without the field, and a field that is not a list --
+    silence, not a clean reading.
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    if not gates.is_dir():
+        return bad
+    for directory in sorted(p for p in gates.iterdir() if p.is_dir()):
+        blocks = []
+        embedded = directory / "comparison.json"
+        if embedded.is_file():
+            doc = load(embedded)
+            if isinstance(doc, dict):
+                blocks.append((f"gates/{directory.name}/comparison.json",
+                               doc.get("accuracy")))
+        sidecar = directory / "accuracy.json"
+        if sidecar.is_file():
+            blocks.append((f"gates/{directory.name}/accuracy.json", load(sidecar)))
+        for name, block in blocks:
+            if not isinstance(block, dict):
+                continue
+            listed = block.get("invalid_token_ids")
+            if not isinstance(listed, list) or not listed:
+                continue
+            bad.append(
+                f"{name}: it lists {len(listed)} invalid token id(s) "
+                f"({', '.join(str(v) for v in listed[:3])}"
+                f"{', ...' if len(listed) > 3 else ''}), so the sweep it certifies "
+                f"is not the model's own output"
+            )
+    return bad
+
+
 def _version_bundle_names_itself_unbound(root) -> list[str]:
     """A version bundle's manifest must name the version it is filed under.
 
@@ -12980,6 +13027,7 @@ def main() -> int:
     bad_gate_candidate_repo_is_the_archive_it_is_filed_in = _gate_candidate_repo_is_the_archive_it_is_filed_in_unbound(root)
     bad_gate_candidate_branch_denotes_its_run = _gate_candidate_branch_denotes_its_run_unbound(root)
     bad_gate_samples_meet_the_floor_config_declares = _gate_samples_meet_the_floor_config_declares_unbound(root)
+    bad_gate_accuracy_reports_no_invalid_tokens = _gate_accuracy_reports_no_invalid_tokens_unbound(root)
     bad_version_bundle_lists_only_files_it_holds = _version_bundle_lists_only_files_it_holds_unbound(root)
     bad_version_baseline_ref_is_the_prerelease = _version_baseline_ref_is_the_prerelease_unbound(root)
     bad_version_snapshot_follows_the_release_it_records = _version_snapshot_follows_the_release_it_records_unbound(root)
@@ -13497,6 +13545,9 @@ def main() -> int:
         (not bad_gate_samples_meet_the_floor_config_declares,
          "a gate archives fewer samples than the floor its own config declares: "
          + "; ".join(bad_gate_samples_meet_the_floor_config_declares)),
+        (not bad_gate_accuracy_reports_no_invalid_tokens,
+         "an accuracy block lists token ids outside the vocabulary it certifies: "
+         + "; ".join(bad_gate_accuracy_reports_no_invalid_tokens)),
         (not bad_version_bundle_lists_only_files_it_holds,
          "a version bundle lists a file it does not hold: "
          + "; ".join(bad_version_bundle_lists_only_files_it_holds)),

@@ -54601,3 +54601,11 @@ lane1 提的第一百四十一号只读臂是「门禁内嵌的 `accuracy` 块�
 `check_release_state.py --ref HEAD` 报 `problems: []`，`check_evidence.py` 为 `RESULT: PASS`（仅剩既有 WARN）。
 
 全量切片 244 个文件，实测 **3831 passed / 0 failed**，与 `pytest.json` 的预测一致（3812 + 19）。本轮因两次产物返工耗时约 28 分钟；施工在 T+6 前（01:20:57 vs 01:26:03）已提交，窗口本身没破。
+
+## 7.900 第 015214 轮：精度块不能归档越界 token id（新增只读臂，无性能主张）
+
+`accuracy.invalid_token_ids` 一直躺在 `GATE_ACCURACY_VERDICT_FIELDS` 里，当成“判决字段”被内嵌副本和 sidecar 互相比对——**没有一条臂问过这个字段本身是什么意思**。非空列表意味着采样器吐出了词表外的 id：模型读过了 embedding 表尾，被打分的那段文本不是它自己产出的。这种门禁照样能印 12/12，而所有臂全绿。
+
+判一条空性：`invalid_token_ids` 是列表且非空就报，内嵌副本和 `accuracy.json` 各读一次，每个门禁目录都看（只有 sidecar 没有 comparison 的也看）。实测 **204 个精度块（72 内嵌 + 132 sidecar）都带这个字段，全是列表，全部为空**。没写字段的、不是列表的、以及块不是映射的，都不判。
+
+新增 `tests/test_check_release_state_gate_accuracy_reports_no_invalid_tokens.py`（14 个用例）。第一版只遍历 `comparison.json`，`test_a_sidecar_is_read` 立刻红了——改成按目录遍历才把只有 sidecar 的门禁也收进来。切片 245 个文件，基线 3831 → 3845（+14）。
