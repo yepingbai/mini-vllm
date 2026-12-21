@@ -3,7 +3,7 @@
  "approved": {
   "id": "025247-reader-runbook-numbering",
   "landed": {
-   "commit": null,
+   "commit": "57a6445b",
    "files": [
     "scripts/check_release_state.py",
     "tests/test_check_release_state_runbook_numbering_is_append_only.py"
