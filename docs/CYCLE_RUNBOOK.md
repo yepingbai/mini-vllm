@@ -53810,3 +53810,7 @@ runbook 是只能追加的，那些句子改不了；判它们只会永久报同
 `versions/vNNN/metrics.csv` 是读者打开来看这一版量了什么的那张表，`manifest.json` 里存着同样三个数、而且是全精度。读这张表的臂只查了它列出哪几个 case、六列齐不齐，**没有一条对过数值**，于是一个快照可以印一张基线属于别的轮次的表，而旁边的 manifest 仍然留着真的那个数。实测 **11 个包 33 行，每个数字都等于它 manifest 里那个数按表上四位小数四舍五入的结果**。
 
 新增 `tests/test_check_release_state_version_bundle_metrics_table_repeats_its_manifest_numbers.py`（20 个用例）。切片 187 个文件，基线 2740 → 2760（+20）。
+
+## 7.779 第 103811 轮：发布后的同一切片
+
+`prerelease` 已到 `e97cba53`。同一切片 187 个文件在发布分支上重跑：**2760 passed in 349.93s**（EXIT=0），与 `pytest.json` 记账一致。本轮唯一变量是那条只读臂，计时路径未被读写。
