@@ -1,0 +1,37 @@
+{
+ "run_id": "025247",
+ "branch": "bench-dev-improved-025247-agent1",
+ "proposals": [
+  {
+   "id": "025247-reader-runbook-numbering",
+   "lane": "lane1-readonly-reader",
+   "title": "the runbook's numbered sections may only be appended to",
+   "why": "docs/CYCLE_RUNBOOK.md is append-only: each round appends its own ## 7.<n> section, so the numbers read as a strictly increasing sequence with no repeats. The arms that read the runbook tie its sections to runs, commits and suite counts, but none reads the numbers themselves -- a section can be renumbered, folded into an earlier number, or inserted above the last one, and every arm stays green while the narrative loses or duplicates a chapter. 384 numbered sections run from 7.522 to 7.907, none repeats and none steps backwards; the single skip (7.524 to 7.527) is a gap, and a gap is not a rewrite.",
+   "files": [
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_runbook_numbering_is_append_only.py"
+   ],
+   "timed_path_touched": false
+  },
+  {
+   "id": "025247-perf-attention-tile",
+   "lane": "lane2-perf",
+   "title": "widen the fused attention tile to the full decode batch",
+   "why": "decode_b8 is the largest term of the index; the tile is the one timed change left.",
+   "files": [
+    "mini_vllm/attention.py"
+   ],
+   "timed_path_touched": true
+  },
+  {
+   "id": "025247-bench-ttft-series",
+   "lane": "lane3-bench",
+   "title": "carry the per-repetition first-token series into the gate artifact",
+   "why": "ttft_values is already archived; collapsing it into a p50 discards what the gate paid for.",
+   "files": [
+    "scripts/run_gate.py"
+   ],
+   "timed_path_touched": true
+  }
+ ]
+}

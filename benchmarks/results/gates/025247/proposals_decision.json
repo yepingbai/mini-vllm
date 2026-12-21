@@ -1,0 +1,24 @@
+{
+ "run_id": "025247",
+ "approved": {
+  "id": "025247-reader-runbook-numbering",
+  "landed": {
+   "commit": null,
+   "files": [
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_runbook_numbering_is_append_only.py"
+   ]
+  }
+ },
+ "rejected": [
+  {
+   "id": "025247-perf-attention-tile",
+   "reason": "the perf route is measured exhausted: thirteen rounds of this kind have landed under the 1.03 bar."
+  },
+  {
+   "id": "025247-bench-ttft-series",
+   "reason": "run_gate.py is the instrument the index is measured with; a round cannot change it and still claim comparability."
+  }
+ ],
+ "one_variable": "one reader variable: a hundred-and-seventy-eighth read-only reader arm. No timed file is read or written."
+}

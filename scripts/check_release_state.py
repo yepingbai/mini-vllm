@@ -10515,6 +10515,60 @@ def _proposal_id_is_its_own_in_its_file_unbound(root) -> list[str]:
     return bad
 
 
+def _runbook_numbering_is_append_only_unbound(root) -> list[str]:
+    """The runbook's numbered sections must only ever grow at the end.
+
+    ``docs/CYCLE_RUNBOOK.md`` is append-only: each round appends its own
+    ``## 7.<n>`` section, so the numbers under one chapter read as a strictly
+    increasing sequence with no repeats.  The arms that read the runbook tie its
+    sections to runs, commits and suite counts, but none reads the numbers
+    themselves -- a section can be renumbered, folded into an earlier number, or
+    inserted above the last one, and every arm stays green while the narrative
+    silently loses or duplicates a chapter.
+
+    Read both relations over the ``7.<n>`` headings in file order: every number is
+    greater than the one before it (the file was only appended to), and no number
+    appears twice (one heading per number).
+
+    Measured: 384 numbered sections run from 7.522 to 7.907, none repeats and
+    none steps backwards; the single skip (7.524 to 7.527) is a gap the archive
+    carries, and a gap is not a rewrite.
+
+    Not judged: a tree with no runbook, a runbook with no numbered section, and
+    the chapter headings above them, which carry no number.
+    """
+    bad: list[str] = []
+    runbook = Path(root) / "docs" / "CYCLE_RUNBOOK.md"
+    if not runbook.is_file():
+        return bad
+    try:
+        text = runbook.read_text(encoding="utf-8", errors="replace")
+    except OSError:
+        return bad
+    numbers: list[tuple[str, float]] = []
+    for match in re.finditer(r"^##\s+(7\.\d+)\b.*$", text, re.MULTILINE):
+        try:
+            numbers.append((match.group(1), float(match.group(1))))
+        except ValueError:
+            continue
+    seen: dict[str, int] = {}
+    for label, _ in numbers:
+        seen[label] = seen.get(label, 0) + 1
+    for label, times in seen.items():
+        if times > 1:
+            bad.append(
+                f"docs/CYCLE_RUNBOOK.md numbers {times} sections {label}, so the "
+                f"chapter has {times} sections where the archive expects one"
+            )
+    for (before, a), (after, b) in zip(numbers, numbers[1:]):
+        if b <= a:
+            bad.append(
+                f"docs/CYCLE_RUNBOOK.md runs {after} after {before}, so the file "
+                f"was not only appended to"
+            )
+    return bad
+
+
 def _version_bundle_names_itself_unbound(root) -> list[str]:
     """A version bundle's manifest must name the version it is filed under.
 
@@ -13182,6 +13236,7 @@ def main() -> int:
     bad_gate_consistency_rule_is_the_one_its_bar_enforces = _gate_consistency_rule_is_the_one_its_bar_enforces_unbound(root)
     bad_gate_sentinel_bounds_can_still_catch_something = _gate_sentinel_bounds_can_still_catch_something_unbound(root)
     bad_proposal_id_is_its_own_in_its_file = _proposal_id_is_its_own_in_its_file_unbound(root)
+    bad_runbook_numbering_is_append_only = _runbook_numbering_is_append_only_unbound(root)
     bad_version_bundle_lists_only_files_it_holds = _version_bundle_lists_only_files_it_holds_unbound(root)
     bad_version_baseline_ref_is_the_prerelease = _version_baseline_ref_is_the_prerelease_unbound(root)
     bad_version_snapshot_follows_the_release_it_records = _version_snapshot_follows_the_release_it_records_unbound(root)
@@ -13711,6 +13766,9 @@ def main() -> int:
         (not bad_proposal_id_is_its_own_in_its_file,
          "two proposals in one record answer to the same id: "
          + "; ".join(bad_proposal_id_is_its_own_in_its_file)),
+        (not bad_runbook_numbering_is_append_only,
+         "the runbook's numbering was rewritten rather than appended: "
+         + "; ".join(bad_runbook_numbering_is_append_only)),
         (not bad_version_bundle_lists_only_files_it_holds,
          "a version bundle lists a file it does not hold: "
          + "; ".join(bad_version_bundle_lists_only_files_it_holds)),
