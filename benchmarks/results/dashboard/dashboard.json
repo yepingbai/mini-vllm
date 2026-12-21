@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-21T18:00:03+0800",
+ "generated_at": "2026-12-21T18:13:44+0800",
  "git": {
-  "branch": "bench-dev-improved-175838-agent1",
-  "head_sha": "4a3dee10",
-  "head_subject": "bench: read a gate's measured cases against the cases it configured"
+  "branch": "bench-dev-improved-181310-agent1",
+  "head_sha": "4b025dad",
+  "head_subject": "bench: read a raw sample's end-to-end time against its first token"
  },
  "summary": {
-  "cycles": 1571,
+  "cycles": 1572,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 1.0995477010754384,
@@ -18863,6 +18863,18 @@
    "n": 1571,
    "run_id": "175838",
    "created_at": "2026-12-21T17:59:47+0800",
+   "decision": "rejected",
+   "perf_index": null,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 1572,
+   "run_id": "181310",
+   "created_at": "2026-12-21T18:13:28+0800",
    "decision": "rejected",
    "perf_index": null,
    "cumulative": 2.8371683108159402,

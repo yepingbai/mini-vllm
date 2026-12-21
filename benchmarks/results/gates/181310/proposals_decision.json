@@ -4,7 +4,7 @@
  "approved": {
   "id": "181310-reader-e2e-clears-first-token",
   "landed": {
-   "commit": "PENDING",
+   "commit": "4b025dad",
    "files": [
     "scripts/check_release_state.py",
     "tests/test_check_release_state_raw_sample_end_to_end_clears_its_first_token.py"
