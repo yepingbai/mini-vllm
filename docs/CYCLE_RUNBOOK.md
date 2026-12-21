@@ -53820,3 +53820,7 @@ runbook 是只能追加的，那些句子改不了；判它们只会永久报同
 `versions/vNNN/manifest.json` 带着这一版测量所用的 `contract`——模型、dtype、device、线程数——而那一轮的 ledger 行带着它真正跑过的 `config`：线程数与它必须越过的标尺。读版本包的臂读了因子、标尺、精度和指标表，**没有一条读这份契约**，于是一个快照可以声称一次发生在别的模型或别的线程数上的测量，链与链之间也能悄悄换契约。实测 **11 个包同处一份完全相同的契约，其中 4 个仍然带 config 的行在线程数与标尺上都相符**。
 
 新增 `tests/test_check_release_state_version_bundle_contract_is_the_one_its_round_ran.py`（21 个用例）。切片 188 个文件，基线 2760 → 2781（+21）。
+
+## 7.781 第 105424 轮：发布后的同一切片
+
+`prerelease` 已到 `9da96813`。同一切片 188 个文件在发布分支上重跑：**2781 passed in 350.13s**（EXIT=0），与 `pytest.json` 记账一致。本轮唯一变量是那条只读臂，计时路径未被读写。
