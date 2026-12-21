@@ -4247,6 +4247,72 @@ def _gate_factor_is_the_product_of_its_own_ratios_unbound(root) -> list[str]:
     return bad
 
 
+GATE_ACCURACY_VERDICT_FIELDS = (
+    "mode",
+    "exact",
+    "total",
+    "token_agreement",
+    "passed",
+    "model_sha256",
+    "golden_sha256",
+    "invalid_token_ids",
+)
+
+
+def _gate_accuracy_is_the_artifact_it_carries_unbound(root) -> list[str]:
+    """The accuracy a gate carries must be the one its own artifact recorded.
+
+    ``gates/<run>/comparison.json`` embeds the accuracy result it judged with,
+    and the same round archives that result beside it as ``accuracy.json``.  The
+    arms that read accuracy read the ledger row's copy, the dashboard's copy and
+    the version bundle's string; none compares the two copies inside the gate's
+    own directory, so an embedded block could report a different mode, a
+    different exact count or a different golden file from the one the accuracy
+    run actually wrote, and every later copy would repeat it.
+
+    Only the fields that state the verdict are read: a comparison may embed a
+    copy of an earlier attempt at the same prompt set (231304 does, dated eight
+    seconds apart, with the same twelve tokens), and when an accuracy run
+    happened is a clock fact, not a claim about the verdict.
+
+    Measured: 72 archived gates carry both copies and agree on all eight fields;
+    two rounds (113627, 122003) archive no standalone artifact, which states no
+    second copy this archive can read, so they are out of scope.
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    if not gates.is_dir():
+        return bad
+    for path in sorted(gates.glob("*/comparison.json")):
+        try:
+            doc = load(path)
+        except (OSError, ValueError):
+            continue
+        carried = doc.get("accuracy") if isinstance(doc, dict) else None
+        if not isinstance(carried, dict) or not carried:
+            continue
+        artifact = path.parent / "accuracy.json"
+        if not artifact.is_file():
+            continue
+        try:
+            recorded = load(artifact)
+        except (OSError, ValueError):
+            continue
+        if not isinstance(recorded, dict) or not recorded:
+            continue
+        differing = [
+            field for field in GATE_ACCURACY_VERDICT_FIELDS
+            if carried.get(field) != recorded.get(field)
+        ]
+        if differing:
+            name = f"gates/{path.parent.name}"
+            bad.append(
+                f"{name}/comparison.json carries an accuracy block that is not "
+                f"{name}/accuracy.json's: " + ", ".join(differing)
+            )
+    return bad
+
+
 def _gate_round_records_unbound(root) -> list[str]:
     """A gate's recorded rounds must be the rounds it configured.
 
@@ -9751,6 +9817,7 @@ def main() -> int:
     bad_pytest_command_scope = _pytest_command_scope_unbound(root)
     bad_gate_config_rounds = _gate_config_rounds_unbound(root)
     bad_gate_factor_is_the_product_of_its_own_ratios = _gate_factor_is_the_product_of_its_own_ratios_unbound(root)
+    bad_gate_accuracy_is_the_artifact_it_carries = _gate_accuracy_is_the_artifact_it_carries_unbound(root)
     bad_gate_warmup_fields = _gate_warmup_fields_unbound(root)
     bad_gate_run_id_matches_cycle = _gate_run_id_matches_cycle_unbound(root)
     bad_no_gate_verdict_excludes_acceptance = _no_gate_verdict_excludes_acceptance_unbound(root)
@@ -10018,6 +10085,9 @@ def main() -> int:
         (not bad_gate_factor_is_the_product_of_its_own_ratios,
          "a gate states a factor its own case ratios do not multiply to: "
          + "; ".join(bad_gate_factor_is_the_product_of_its_own_ratios)),
+        (not bad_gate_accuracy_is_the_artifact_it_carries,
+         "a gate carries an accuracy block its own artifact does not record: "
+         + "; ".join(bad_gate_accuracy_is_the_artifact_it_carries)),
         (not bad_gate_warmup_fields,
          "a gate declares only part of its warm-up contract: "
          + "; ".join(bad_gate_warmup_fields)),
