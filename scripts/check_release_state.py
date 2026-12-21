@@ -11248,6 +11248,56 @@ def _gate_flags_name_the_standard_checks_unbound(root) -> list[str]:
     return bad
 
 
+def _gate_round_verdict_is_the_measurement_beside_it_unbound(root) -> list[str]:
+    """A gate round's verdict must be the verdict its own measurement produces.
+
+    ``gates/<run>/gate.json`` is the round's word on itself: the ``perf_index``
+    it was judged on and whether it ``passed``.  ``comparison.json`` beside it is
+    the measurement those two numbers came out of.  The arm that requires the
+    measurement to be there checks only that it exists; the arms that read a
+    comparison read its own arithmetic.  Nothing put the verdict and the
+    measurement side by side, so a round could archive a green square over a
+    measurement that says otherwise, and the two files a reader would compare
+    would disagree while every arm stayed green.  Measured: 34 gate rounds carry
+    both files and both numbers, all 34 agree on ``perf_index`` to six decimals
+    and on ``passed``.
+
+    Not judged: a gate round without a comparison (the arm that requires one
+    reports it), a comparison whose ``perf_index`` or ``passed`` is absent, and
+    a verdict with no numeric ``perf_index`` -- there is no number to compare.
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    if not gates.is_dir():
+        return bad
+    for path in sorted(gates.glob("*/gate.json")):
+        verdict = load(path)
+        if not isinstance(verdict, dict):
+            continue
+        measured = load(path.parent / "comparison.json")
+        if not isinstance(measured, dict):
+            continue
+        name = f"gates/{path.parent.name}/gate.json"
+        stated = verdict.get("perf_index")
+        computed = measured.get("perf_index")
+        if isinstance(stated, (int, float)) and isinstance(computed, (int, float)):
+            if abs(float(stated) - float(computed)) > 1e-6:
+                bad.append(
+                    f"{name} states perf_index={stated!r}, but the comparison beside it "
+                    f"measured {computed!r}: the round judged a number it did not measure"
+                )
+        passed_here = verdict.get("passed")
+        passed_there = measured.get("passed")
+        if isinstance(passed_here, bool) and isinstance(passed_there, bool):
+            if passed_here != passed_there:
+                bad.append(
+                    f"{name} states passed={passed_here!r}, but the comparison beside it "
+                    f"says passed={passed_there!r}: the verdict is not the one the "
+                    "measurement produced"
+                )
+    return bad
+
+
 def _version_bundle_names_itself_unbound(root) -> list[str]:
     """A version bundle's manifest must name the version it is filed under.
 
@@ -13928,6 +13978,7 @@ def main() -> int:
     bad_retries_are_numbered_from_two_without_gaps = _retries_are_numbered_from_two_without_gaps_unbound(root)
     bad_changed_files_are_repo_relative_paths = _changed_files_are_repo_relative_paths_unbound(root)
     bad_gate_flags_name_the_standard_checks = _gate_flags_name_the_standard_checks_unbound(root)
+    bad_gate_round_verdict_is_the_measurement_beside_it = _gate_round_verdict_is_the_measurement_beside_it_unbound(root)
     bad_base_sha_is_a_commit_the_archive_holds = _base_sha_is_a_commit_the_archive_holds_unbound(root)
     bad_version_bundle_lists_only_files_it_holds = _version_bundle_lists_only_files_it_holds_unbound(root)
     bad_version_baseline_ref_is_the_prerelease = _version_baseline_ref_is_the_prerelease_unbound(root)
@@ -14497,6 +14548,9 @@ def main() -> int:
         (not bad_gate_flags_name_the_standard_checks,
          "a row's gates is not the standard seven checks: "
          + "; ".join(bad_gate_flags_name_the_standard_checks)),
+        (not bad_gate_round_verdict_is_the_measurement_beside_it,
+         "a gate round's verdict is not the measurement beside it: "
+         + "; ".join(bad_gate_round_verdict_is_the_measurement_beside_it)),
         (not bad_base_sha_is_a_commit_the_archive_holds,
          "a round's base_sha is not a commit the archive holds: "
          + "; ".join(bad_base_sha_is_a_commit_the_archive_holds)),

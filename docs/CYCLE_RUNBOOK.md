@@ -54965,3 +54965,13 @@ lane1 提的第一百四十一号只读臂是「门禁内嵌的 `accuracy` 块�
 `check_release_state.py --ref HEAD` 报 `problems: []`，`check_evidence.py` 为 `RESULT: PASS`（仅剩既有 WARN）。
 
 全量切片 262 个文件，勘误后实测 **4128 passed / 0 failed**，与 `pytest.json` 的预测一致（4111 + 17）。施工在 T+6 前（06:33:17 vs 06:37:34）已提交；整轮因重跑切片约 26 分钟，属超时收尾，产物与检查均已绿。
+
+## 7.936 第 070149 轮：烧了门禁的那一轮，它的判决必须就是旁边那份测量给出的判决（新增只读臂，无性能主张）
+
+`gates/<run>/gate.json` 是一轮对自己下的判词：它被据以裁决的 `perf_index`，以及 `passed`。旁边的 `comparison.json` 才是这两个数算出来的那份测量。“测量必须在”那条臂只问存在；读测量的臂各自算自己的除法。**没有一条臂把判词和测量并排放过**——于是轮次可以在说相反的测量上盖一个绿方格，读者会并排比较的那两个文件可以互相矛盾，而所有臂照样全绿。
+
+判两条：`gate.json` 的 `perf_index` 必须与旁边测量的 `perf_index` 一致（六位小数以内，收掉 `0.994729` 与 `0.9947289307976362` 这种写盘取整）；两边都写了 `passed` 时必须相同。没有测量的门禁轮不判（“必须有测量”那条臂报它）；测量缺 `perf_index`/`passed`、或判词里的 `perf_index` 不是数字也不判——那里没有数可对。
+
+实测 **34 个门禁轮同时带这两个文件与这两个数，34 个的 `perf_index` 都在六位小数内一致，`passed` 也全部一致**。
+
+新增 `tests/test_check_release_state_gate_round_verdict_is_the_measurement_beside_it.py`（17 个用例），并与 `tests/test_release_state.py` 一起先跑过再提交（上一轮的反省：新臂会撞上构造用的最小 fixture）。切片 263 个文件，基线 4128 → 4145（+17）。
