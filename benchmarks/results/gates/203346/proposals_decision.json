@@ -1,0 +1,24 @@
+{
+ "run_id": "203346",
+ "tl": "agent1",
+ "approved": {
+  "id": "203346-reader-gate-repetition-count",
+  "landed": {
+   "commit": "PENDING",
+   "files": [
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_gate_repetition_count_is_the_rows_repetition_count.py"
+   ]
+  }
+ },
+ "rejected": [
+  {
+   "id": "203346-lane2-perf",
+   "why": "one variable per round: the reader arm is this round's only change; a perf candidate needs its own gate"
+  },
+  {
+   "id": "203346-lane3-bench",
+   "why": "the harness change touches the measured path and is out of scope for a read-only round"
+  }
+ ]
+}

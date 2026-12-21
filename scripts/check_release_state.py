@@ -9467,6 +9467,81 @@ def _gate_primary_rate_is_the_rows_primary_rate_unbound(root) -> list[str]:
     return bad
 
 
+def _gate_repetition_count_is_the_rows_repetition_count_unbound(root) -> list[str]:
+    """The repetitions a ledger row files must be the count its gate measured.
+
+    ``samples`` states how many repetitions stand behind a case and side.  The
+    arm that reads the gate's count checks it against the repetitions the gate
+    archived, and the arm that reads a row's series checks the row's list against
+    its own summaries; neither compares the two published counts with each other.
+    So a row can file a rate it says it averaged over eight repetitions while its
+    own gate archived four -- the row's series still matches its own summaries,
+    the gate's count still matches the archive, and the headline is recomputed
+    from a rate that claims more evidence than the round collected.
+
+    Read one identity per case and side: the row's ``samples`` is the gate's.
+
+    Measured: 74 archived gates file 444 case-side counts and every row files the
+    count the gate measured -- no difference.
+
+    Not judged: a gate or row with no ``metrics`` mapping, a case one side does
+    not hold, a side that is not a mapping, and a count that is absent or not an
+    integer -- silence is not disagreement.
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    ledger = Path(root) / "benchmarks" / "ledger"
+    if not gates.is_dir():
+        return bad
+    for path in sorted(gates.glob("*/comparison.json")):
+        try:
+            doc = load(path)
+        except (OSError, ValueError):
+            continue
+        if not isinstance(doc, dict):
+            continue
+        published = doc.get("metrics")
+        if not isinstance(published, dict):
+            continue
+        row_path = ledger / f"{path.parent.name}.json"
+        if not row_path.is_file():
+            continue
+        try:
+            row = load(row_path)
+        except (OSError, ValueError):
+            continue
+        if not isinstance(row, dict):
+            continue
+        filed = row.get("metrics")
+        if not isinstance(filed, dict):
+            continue
+        for case, sides in published.items():
+            if not isinstance(sides, dict):
+                continue
+            row_sides = filed.get(case)
+            if not isinstance(row_sides, dict):
+                continue
+            for side, stat in sides.items():
+                if not isinstance(stat, dict):
+                    continue
+                row_stat = row_sides.get(side)
+                if not isinstance(row_stat, dict):
+                    continue
+                measured = stat.get("samples")
+                recorded = row_stat.get("samples")
+                if not isinstance(measured, int) or isinstance(measured, bool):
+                    continue
+                if not isinstance(recorded, int) or isinstance(recorded, bool):
+                    continue
+                if measured != recorded:
+                    bad.append(
+                        f"gates/{path.parent.name}/comparison.json measures "
+                        f"{case}.{side} {measured} repetition(s) but its ledger "
+                        f"row files {recorded}"
+                    )
+    return bad
+
+
 def _version_bundle_names_itself_unbound(root) -> list[str]:
     """A version bundle's manifest must name the version it is filed under.
 
@@ -12116,6 +12191,7 @@ def main() -> int:
     bad_gate_accuracy_files_one_case_record_per_case_it_counts = _gate_accuracy_files_one_case_record_per_case_it_counts_unbound(root)
     bad_gate_ttft_median_is_the_rows_median = _gate_ttft_median_is_the_rows_median_unbound(root)
     bad_gate_primary_rate_is_the_rows_primary_rate = _gate_primary_rate_is_the_rows_primary_rate_unbound(root)
+    bad_gate_repetition_count_is_the_rows_repetition_count = _gate_repetition_count_is_the_rows_repetition_count_unbound(root)
     bad_version_bundle_lists_only_files_it_holds = _version_bundle_lists_only_files_it_holds_unbound(root)
     bad_version_baseline_ref_is_the_prerelease = _version_baseline_ref_is_the_prerelease_unbound(root)
     bad_version_snapshot_follows_the_release_it_records = _version_snapshot_follows_the_release_it_records_unbound(root)
@@ -12590,6 +12666,9 @@ def main() -> int:
         (not bad_gate_primary_rate_is_the_rows_primary_rate,
          "a gate's primary throughput is not the throughput its ledger row files: "
          + "; ".join(bad_gate_primary_rate_is_the_rows_primary_rate)),
+        (not bad_gate_repetition_count_is_the_rows_repetition_count,
+         "a gate's repetition count is not the count its ledger row files: "
+         + "; ".join(bad_gate_repetition_count_is_the_rows_repetition_count)),
         (not bad_version_bundle_lists_only_files_it_holds,
          "a version bundle lists a file it does not hold: "
          + "; ".join(bad_version_bundle_lists_only_files_it_holds)),
