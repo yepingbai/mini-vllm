@@ -13,5 +13,13 @@
  "failed": 0,
  "errors": 0,
  "skipped": 0,
- "note": "timeout round: no new test module, so the slice is unchanged from the previous round's 236 files."
+ "note": "timeout round: no new test module, so the slice is unchanged from the previous round's 236 files.",
+ "published": {
+  "final_head": "9bd66460a5ef205a41fbf3c359856ff6e02030bf",
+  "final_tree": "92349c3e865d4e44bbb9c307b71fed1dbfbcab51",
+  "refs_containing": [
+   "refs/heads/bench-dev-improved-221544-agent1"
+  ],
+  "contract": "run-tree-sha/1"
+ }
 }

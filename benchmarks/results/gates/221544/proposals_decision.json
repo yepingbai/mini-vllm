@@ -15,5 +15,10 @@
    "id": "221544-lane3-bench",
    "why": "the harness change touches the measured path and is out of scope for a read-only round"
   }
- ]
+ ],
+ "landed": {
+  "commit": null,
+  "files": [],
+  "note": "nothing landed: the lane found no unread variable to arm"
+ }
 }
