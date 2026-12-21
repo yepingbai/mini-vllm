@@ -3,7 +3,7 @@
  "approved": {
   "id": "042951-reader-landed-commit-pointer",
   "landed": {
-   "commit": null,
+   "commit": "04ceb28d",
    "files": [
     "scripts/check_release_state.py",
     "tests/test_check_release_state_decision_landed_commit_is_a_commit_the_archive_holds.py"
