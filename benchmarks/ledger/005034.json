@@ -57,7 +57,6 @@
  ],
  "timed_path_untouched": true,
  "one_variable": "none: the round closed as a construction timeout before anything was built.",
- "cycle": "005034",
  "passed": false,
  "proposals": {
   "approved": 0,

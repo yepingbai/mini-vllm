@@ -1,30 +1,29 @@
 {
-  "run_id": "005034",
-  "cycle": "005034",
-  "branch": "bench-dev-improved-005034-agent1",
-  "kind": "no_gate",
-  "decision": "rejected",
-  "perf_index": null,
-  "base_sha": "5e7b9efc04118a1133241fa6e8ea398d69ddac80",
-  "changed_files": [
-    "benchmarks/results/gates/005034/proposals.json",
-    "benchmarks/results/gates/005034/no_gate.json",
-    "benchmarks/ledger/005034.json",
-    "docs/CYCLE_RUNBOOK.md"
-  ],
-  "timed_path_untouched": true,
-  "one_variable": "none: the round closed as a construction timeout before anything was built.",
-  "failure_reasons": [
-    "construction_timeout"
-  ],
-  "reason": "construction timeout: the six-minute box closed before any reader arm could be built. The one lane that filed spent the box on a census of decision files' rejection reasons and found 816 of 919 rejected entries carry no 'reason' key at all, so the proposed arm would have had to grandfather most of the archive -- refused, and nothing was built.",
-  "regenerated_artifacts_by_publish": [
-    "benchmarks/results/GATE_REGISTRY.md",
-    "benchmarks/results/dashboard/dashboard.json",
-    "benchmarks/results/dashboard/index.html",
-    "benchmarks/results/dashboard/ledger-index.json",
-    "benchmarks/results/dashboard/live-cycles-data.js",
-    "benchmarks/results/dashboard/live.html",
-    "benchmarks/results/gate_registry.json"
-  ]
+ "run_id": "005034",
+ "branch": "bench-dev-improved-005034-agent1",
+ "kind": "no_gate",
+ "decision": "rejected",
+ "perf_index": null,
+ "base_sha": "5e7b9efc04118a1133241fa6e8ea398d69ddac80",
+ "changed_files": [
+  "benchmarks/results/gates/005034/proposals.json",
+  "benchmarks/results/gates/005034/no_gate.json",
+  "benchmarks/ledger/005034.json",
+  "docs/CYCLE_RUNBOOK.md"
+ ],
+ "timed_path_untouched": true,
+ "one_variable": "none: the round closed as a construction timeout before anything was built.",
+ "failure_reasons": [
+  "construction_timeout"
+ ],
+ "reason": "construction timeout: the six-minute box closed before any reader arm could be built. The one lane that filed spent the box on a census of decision files' rejection reasons and found 816 of 919 rejected entries carry no 'reason' key at all, so the proposed arm would have had to grandfather most of the archive -- refused, and nothing was built.",
+ "regenerated_artifacts_by_publish": [
+  "benchmarks/results/GATE_REGISTRY.md",
+  "benchmarks/results/dashboard/dashboard.json",
+  "benchmarks/results/dashboard/index.html",
+  "benchmarks/results/dashboard/ledger-index.json",
+  "benchmarks/results/dashboard/live-cycles-data.js",
+  "benchmarks/results/dashboard/live.html",
+  "benchmarks/results/gate_registry.json"
+ ]
 }
