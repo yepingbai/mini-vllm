@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-22T02:53:40+0800",
+ "generated_at": "2026-12-22T03:08:29+0800",
  "git": {
-  "branch": "bench-dev-improved-025247-agent1",
-  "head_sha": "57a6445b",
-  "head_subject": "bench: arm the runbook numbering against a rewrite (025247)"
+  "branch": "bench-dev-improved-030731-agent1",
+  "head_sha": "ade4a7d0",
+  "head_subject": "bench: arm the accuracy pass against the timing it judges (030731)"
  },
  "summary": {
-  "cycles": 1602,
+  "cycles": 1603,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 1.0995477010754384,
@@ -19235,6 +19235,18 @@
    "n": 1602,
    "run_id": "025247",
    "created_at": "2026-12-22T02:53:26+0800",
+   "decision": "rejected",
+   "perf_index": null,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 1603,
+   "run_id": "030731",
+   "created_at": "2026-12-22T03:08:15+0800",
    "decision": "rejected",
    "perf_index": null,
    "cumulative": 2.8371683108159402,

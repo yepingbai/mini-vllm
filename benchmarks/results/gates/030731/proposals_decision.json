@@ -3,7 +3,7 @@
  "approved": {
   "id": "030731-reader-accuracy-after-timing",
   "landed": {
-   "commit": null,
+   "commit": "ade4a7d0",
    "files": [
     "scripts/check_release_state.py",
     "tests/test_check_release_state_gate_accuracy_pass_begins_after_the_timing.py"
