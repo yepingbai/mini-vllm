@@ -4651,6 +4651,70 @@ def _version_bundle_states_the_bar_its_trend_page_plots_unbound(root) -> list[st
     return bad
 
 
+def _version_bundle_states_the_accuracy_its_round_recorded_unbound(root) -> list[str]:
+    """A snapshot's accuracy line must be the sweep its own ledger row recorded.
+
+    ``versions/vNNN/manifest.json`` prints the accuracy as one string beside the
+    row it was cut from.  The arms that read this directory read the factor, the
+    chain and the row's echo of the run; none checks the sweep the snapshot
+    advertises against the exact and total the row counted, so a bundle could
+    sell a clean 12/12 while its round recorded a miss.  Measured: 11 bundles,
+    every one prints 12/12 and every one's row counted 12 of 12 as passed.
+    """
+    bad: list[str] = []
+    versions = Path(root) / "benchmarks" / "results" / "versions"
+    if not versions.is_dir():
+        return bad
+    for path in sorted(versions.glob("v*/manifest.json")):
+        try:
+            manifest = load(path)
+        except (OSError, ValueError):
+            continue
+        if not isinstance(manifest, dict) or not manifest:
+            continue
+        bundle = path.parent.name
+        cited = manifest.get("ledger_entry")
+        if not isinstance(cited, str) or not cited:
+            continue
+        row_path = Path(root) / cited
+        if not row_path.is_file():
+            continue
+        try:
+            row = load(row_path)
+        except (OSError, ValueError):
+            continue
+        if not isinstance(row, dict) or not row:
+            continue
+        stated = manifest.get("accuracy")
+        if not isinstance(stated, str) or not stated:
+            bad.append(
+                f"versions/{bundle}/manifest.json states no accuracy line "
+                f"({stated!r})"
+            )
+            continue
+        recorded = row.get("accuracy")
+        if not isinstance(recorded, dict):
+            continue
+        exact, total = recorded.get("exact"), recorded.get("total")
+        if isinstance(exact, bool) or isinstance(total, bool):
+            continue
+        if not isinstance(exact, int) or not isinstance(total, int):
+            continue
+        expected = f"{exact}/{total}"
+        if stated != expected:
+            bad.append(
+                f"versions/{bundle}/manifest.json advertises accuracy {stated!r} but "
+                f"its row counted {expected}"
+            )
+            continue
+        if recorded.get("passed") is False:
+            bad.append(
+                f"versions/{bundle}/manifest.json advertises accuracy {stated!r} but "
+                f"its row marks the sweep failed"
+            )
+    return bad
+
+
 def _version_trend_points_are_rounds_the_ledger_agrees_with_unbound(root) -> list[str]:
     """Every point a bundle plots must be the round it says it took.
 
@@ -9003,6 +9067,7 @@ def main() -> int:
     bad_version_trend_points_are_rounds_the_ledger_agrees_with = _version_trend_points_are_rounds_the_ledger_agrees_with_unbound(root)
     bad_version_trend_cumulative_is_the_product_of_its_accepted_points = _version_trend_cumulative_is_the_product_of_its_accepted_points_unbound(root)
     bad_version_bundle_states_the_bar_its_trend_page_plots = _version_bundle_states_the_bar_its_trend_page_plots_unbound(root)
+    bad_version_bundle_states_the_accuracy_its_round_recorded = _version_bundle_states_the_accuracy_its_round_recorded_unbound(root)
     bad_version_bundle_lists_only_files_it_holds = _version_bundle_lists_only_files_it_holds_unbound(root)
     bad_version_baseline_ref_is_the_prerelease = _version_baseline_ref_is_the_prerelease_unbound(root)
     bad_version_snapshot_follows_the_release_it_records = _version_snapshot_follows_the_release_it_records_unbound(root)
@@ -9342,6 +9407,9 @@ def main() -> int:
         (not bad_version_bundle_states_the_bar_its_trend_page_plots,
          "a bundle does not state the bar its own page draws: "
          + "; ".join(bad_version_bundle_states_the_bar_its_trend_page_plots)),
+        (not bad_version_bundle_states_the_accuracy_its_round_recorded,
+         "a bundle advertises an accuracy its own row did not count: "
+         + "; ".join(bad_version_bundle_states_the_accuracy_its_round_recorded)),
         (not bad_version_bundle_lists_only_files_it_holds,
          "a version bundle lists a file it does not hold: "
          + "; ".join(bad_version_bundle_lists_only_files_it_holds)),

@@ -1,0 +1,24 @@
+{
+  "run_id": "101922",
+  "tl": "agent1",
+  "approved": {
+    "id": "101922-reader-bundle-accuracy",
+    "landed": {
+      "commit": null,
+      "files": [
+        "scripts/check_release_state.py",
+        "tests/test_check_release_state_version_bundle_states_the_accuracy_its_round_recorded.py"
+      ]
+    }
+  },
+  "rejected": [
+    {
+      "id": "101922-lane2-perf",
+      "why": "one variable per round: the reader arm is this round's only change; a perf candidate needs its own gate"
+    },
+    {
+      "id": "101922-lane3-bench",
+      "why": "the harness change touches the measured path and is out of scope for a read-only round"
+    }
+  ]
+}

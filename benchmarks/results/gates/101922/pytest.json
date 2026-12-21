@@ -1,0 +1,27 @@
+{
+  "run_id": "101922",
+  "scope_file": "/tmp/scope101922.txt",
+  "files": 186,
+  "command": "python -m pytest $(cat /tmp/scope101922.txt) -q",
+  "baseline": {
+    "passed": 2720
+  },
+  "predicted": {
+    "passed": 2740
+  },
+  "passed": 2740,
+  "failed": 0,
+  "errors": 0,
+  "skipped": 0,
+  "note": "pre-publish: previous slice (185 files, 2720) plus the new module (+20).",
+  "published": {
+    "final_head": "44ecac49eecdd3bffe6b0445d61f8a0a1103d780",
+    "final_tree": "e1eab59b2a284a6003957651f7e5dcd9fa41ed6b",
+    "refs_containing": [
+      "refs/heads/bench-dev-improved-101922-agent1",
+      "refs/heads/prerelease",
+      "refs/remotes/origin/prerelease"
+    ],
+    "contract": "run-tree-sha/1"
+  }
+}
