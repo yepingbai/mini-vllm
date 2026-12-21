@@ -54054,3 +54054,16 @@ runbook 是只能追加的，那些句子改不了；判它们只会永久报同
 ## 7.827 第 153703 轮：发布后的同一切片
 
 `prerelease` 已到 `2d5c0fad`。同一切片 211 个文件在发布分支上重跑：**3217 passed in 387.97s**（EXIT=0），与 `pytest.json` 记账一致。本轮唯一变量是那条只读臂，计时路径未被读写。
+
+## 7.828 第 154818 轮：撤回的建筑 —— 想读的那一对，两条既有臂已经在读（timeout，无性能主张）
+
+lane1 提的第一百四十一号只读臂是「门禁内嵌的 `accuracy` 块必须是它旁边那份 `accuracy.json`」。臂写好了、19 个用例绿了、四件产物落了、发布跑了、树在 T+6 之前就 commit 了 —— 然后发布链上的重复检查把它拦了下来：
+
+- `_gate_accuracy_is_the_artifact_it_carries_unbound` 读的正是这两个文件，字段是 `mode`、`exact`、`total`、`token_agreement`、`passed`、`model_sha256`、`golden_sha256`、`invalid_token_ids` 八个；
+- `_gate_embedded_accuracy_cases_are_the_archived_ones_unbound` 读的正是同一对文件里的 `cases`，唯一差别只是它要求非空列表、整表相等。
+
+新臂读的四个标量加 `passed`、加逐案的 id/裁决/生成 token，是这两条臂的严格子集。落地它等于在归档里多一条「这段没人读过」的假陈述，而这段有两条臂在读。撤回发生在任何东西被推出去之前：`bench-dev-improved-154818-agent1` 回到本轮起点 `3ffdbdbf`，两个 commit 丢掉，代码树、测试树、门禁计量路径都没有变化。
+
+本轮按 timeout 记录（`benchmarks/ledger/154818.json`：`decision=timeout`、`failure_reasons=["construction_timeout"]`、`proposal_id=null`、无 `test_suite`），`gates/154818/no_gate.json` 用 `failure_reasons=["construction_timeout"]`，`perf_index` 留 null 而不是 1.0。**没有跑门禁，没有跑切片**，所以这一轮不增加套件计数，`v011` 仍是最后一份快照。
+
+教训（写给下一轮）：选臂之前先拿「臂名里的那对文件」去 `grep` 一遍既有臂的 docstring，而不是只 grep 字段名；`_gate_accuracy_is_the_artifact_it_carries_unbound` 的 docstring 已经把「the arm that ties those two files」写在正文里，值得先读它再动手。

@@ -1,0 +1,32 @@
+{
+ "run_id": "154818",
+ "agent": "agent1",
+ "base_sha": "3ffdbdbf37ffd1e71c9cb14b4d8bf8462109110e",
+ "proposals": [
+  {
+   "id": "154818-reader-accuracy-block",
+   "lane": "lane1",
+   "kind": "read_only_reader_arm",
+   "title": "a gate's embedded accuracy block must be the accuracy run filed beside it",
+   "why": "the embedded block in comparison.json is what the verdict reads, and accuracy.json holds the same run standalone; this pair looked unread",
+   "files": [
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_accuracy_block_is_its_sidecar.py"
+   ]
+  },
+  {
+   "id": "154818-lane2-perf",
+   "lane": "lane2",
+   "kind": "perf",
+   "title": "decode attention block reuse",
+   "why": "unmeasured candidate; a perf change cannot share a read-only round"
+  },
+  {
+   "id": "154818-lane3-bench",
+   "lane": "lane3",
+   "kind": "bench_harness",
+   "title": "gate round startup overhead",
+   "why": "touches the measured path, out of scope for a read-only round"
+  }
+ ]
+}

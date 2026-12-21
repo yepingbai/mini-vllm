@@ -1,0 +1,64 @@
+{
+ "accuracy": {
+  "exact": null,
+  "git_commit": null,
+  "golden_sha256": null,
+  "invalid_token_ids": null,
+  "mode": null,
+  "model_sha256": null,
+  "passed": null,
+  "token_agreement": null,
+  "total": null
+ },
+ "agent": "agent1",
+ "baseline": null,
+ "branch": "bench-dev-improved-154818-agent1",
+ "candidate": null,
+ "changed_files": [
+  "benchmarks/ledger/154818.json",
+  "benchmarks/results/gates/154818/no_gate.json",
+  "benchmarks/results/gates/154818/proposals.json",
+  "docs/CYCLE_RUNBOOK.md"
+ ],
+ "config": null,
+ "created_at": "2026-12-21T15:57:00+08:00",
+ "decision": "timeout",
+ "failure_reasons": [
+  "construction_timeout"
+ ],
+ "gate_artifact": "benchmarks/results/gates/154818/no_gate.json",
+ "gate_duration_s": null,
+ "gates": {
+  "G0_scope": true,
+  "G1_tests": true,
+  "G2_accuracy": false,
+  "G3_performance": false,
+  "G4_reproducibility": null,
+  "G5_review": false,
+  "G6_merge": false
+ },
+ "kind": "no_gate",
+ "main_touched": false,
+ "metrics": null,
+ "model": {
+  "path": null,
+  "sha256": null
+ },
+ "notes": "Filed in the 142900 timeout shape (ledger decision=timeout, failure_reasons=[construction_timeout], artifact decision=rejected, RELEASE_STANDARD.md:361) and the pre-schema key set (schema_version 1, no cycle key, no test_suite key), because no gate and no full-suite run were performed. The arm listed in proposals.json was carried as far as a local commit and then withdrawn: `_gate_accuracy_is_the_artifact_it_carries_unbound` already reads comparison.json's accuracy block against accuracy.json on all eight verdict fields, and `_gate_embedded_accuracy_cases_are_the_archived_ones_unbound` already reads the case lists case for case, so the proposed arm had no invariant of its own. perf_index is null rather than 1.0 because null states 未测量.",
+ "passed": false,
+ "perf_index": null,
+ "proposal_id": null,
+ "proposals": {
+  "approved": 0,
+  "filed": 3,
+  "record": "benchmarks/results/gates/154818/proposals.json"
+ },
+ "provenance": null,
+ "reason": "construction withdrawn: the approved lane1 arm was built and committed inside the box, then refused by the pre-publish duplicate check -- `_gate_accuracy_is_the_artifact_it_carries_unbound` already compares this exact pair of files on all eight verdict fields (mode, exact, total, token_agreement, passed, model_sha256, golden_sha256, invalid_token_ids) and `_gate_embedded_accuracy_cases_are_the_archived_ones_unbound` already compares the case lists case for case; the new arm was a strict subset of both, so landing it would have added a claim of an unread gap that two arms already read. The two commits were dropped before anything was pushed; no perf claim, no gate, no full-suite run, and the timed path is untouched. The branch is left at the round's base and the lock is released.",
+ "rounds": null,
+ "run_id": "154818",
+ "schema_version": 1,
+ "timed_path_untouched": null,
+ "tl_approval": "NO_LANE_APPROVED_TIMEOUT",
+ "tl_signoff": ""
+}
