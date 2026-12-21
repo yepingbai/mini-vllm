@@ -3,7 +3,7 @@
  "approved": {
   "id": "053833-reader-retry-numbering",
   "landed": {
-   "commit": null,
+   "commit": "75d83559",
    "files": [
     "scripts/check_release_state.py",
     "tests/test_check_release_state_retries_are_numbered_from_two_without_gaps.py"
