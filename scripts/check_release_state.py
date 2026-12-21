@@ -9390,6 +9390,83 @@ def _gate_ttft_median_is_the_rows_median_unbound(root) -> list[str]:
     return bad
 
 
+def _gate_primary_rate_is_the_rows_primary_rate_unbound(root) -> list[str]:
+    """The primary throughput a ledger row files must be the gate's own.
+
+    ``primary_tok_s`` is the number each case's ratio is built from: the arm that
+    recomputes the headline ``perf_index`` takes the baseline and candidate rates
+    out of the row's ``metrics``, and the arm that reads the gate's rate checks it
+    is the middle of the series the gate archived.  Neither compares the two
+    published copies with each other, so a row can file a rate its own gate never
+    printed -- the series still matches, the headline still follows from the row's
+    own numbers, and the round is certified on a figure the artifact does not
+    contain.
+
+    Read one identity per case and side: the row's ``primary_tok_s`` is the
+    gate's, compared with a 1e-9 relative tolerance.
+
+    Measured: 74 archived gates file 444 case-side rates and every row files the
+    same number the gate printed -- no difference.
+
+    Not judged: a gate or row with no ``metrics`` mapping, a case one side does
+    not hold, a side that is not a mapping, and a rate that is absent or not a
+    number -- silence is not disagreement.
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    ledger = Path(root) / "benchmarks" / "ledger"
+    if not gates.is_dir():
+        return bad
+    for path in sorted(gates.glob("*/comparison.json")):
+        try:
+            doc = load(path)
+        except (OSError, ValueError):
+            continue
+        if not isinstance(doc, dict):
+            continue
+        published = doc.get("metrics")
+        if not isinstance(published, dict):
+            continue
+        row_path = ledger / f"{path.parent.name}.json"
+        if not row_path.is_file():
+            continue
+        try:
+            row = load(row_path)
+        except (OSError, ValueError):
+            continue
+        if not isinstance(row, dict):
+            continue
+        filed = row.get("metrics")
+        if not isinstance(filed, dict):
+            continue
+        for case, sides in published.items():
+            if not isinstance(sides, dict):
+                continue
+            row_sides = filed.get(case)
+            if not isinstance(row_sides, dict):
+                continue
+            for side, stat in sides.items():
+                if not isinstance(stat, dict):
+                    continue
+                row_stat = row_sides.get(side)
+                if not isinstance(row_stat, dict):
+                    continue
+                printed = stat.get("primary_tok_s")
+                recorded = row_stat.get("primary_tok_s")
+                if not isinstance(printed, (int, float)) or isinstance(printed, bool):
+                    continue
+                if not isinstance(recorded, (int, float)) or isinstance(recorded, bool):
+                    continue
+                tolerance = 1e-9 * max(1.0, abs(printed))
+                if abs(printed - recorded) > tolerance:
+                    bad.append(
+                        f"gates/{path.parent.name}/comparison.json prints "
+                        f"{case}.{side} primary_tok_s {printed} but its ledger row "
+                        f"files {recorded}"
+                    )
+    return bad
+
+
 def _version_bundle_names_itself_unbound(root) -> list[str]:
     """A version bundle's manifest must name the version it is filed under.
 
@@ -12038,6 +12115,7 @@ def main() -> int:
     bad_gate_duration_is_the_rows_duration = _gate_duration_is_the_rows_duration_unbound(root)
     bad_gate_accuracy_files_one_case_record_per_case_it_counts = _gate_accuracy_files_one_case_record_per_case_it_counts_unbound(root)
     bad_gate_ttft_median_is_the_rows_median = _gate_ttft_median_is_the_rows_median_unbound(root)
+    bad_gate_primary_rate_is_the_rows_primary_rate = _gate_primary_rate_is_the_rows_primary_rate_unbound(root)
     bad_version_bundle_lists_only_files_it_holds = _version_bundle_lists_only_files_it_holds_unbound(root)
     bad_version_baseline_ref_is_the_prerelease = _version_baseline_ref_is_the_prerelease_unbound(root)
     bad_version_snapshot_follows_the_release_it_records = _version_snapshot_follows_the_release_it_records_unbound(root)
@@ -12509,6 +12587,9 @@ def main() -> int:
         (not bad_gate_ttft_median_is_the_rows_median,
          "a gate's median first-token wait is not the median its ledger row files: "
          + "; ".join(bad_gate_ttft_median_is_the_rows_median)),
+        (not bad_gate_primary_rate_is_the_rows_primary_rate,
+         "a gate's primary throughput is not the throughput its ledger row files: "
+         + "; ".join(bad_gate_primary_rate_is_the_rows_primary_rate)),
         (not bad_version_bundle_lists_only_files_it_holds,
          "a version bundle lists a file it does not hold: "
          + "; ".join(bad_version_bundle_lists_only_files_it_holds)),
