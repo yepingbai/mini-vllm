@@ -53840,3 +53840,7 @@ runbook 是只能追加的，那些句子改不了；判它们只会永久报同
 `dashboard.json` 印着最新指数和最新的 B1、B8、prefill TTFT，而 `versions/index.json` 点名这些读数出自哪个版本包。读看板的臂把它和上面那张页面、和那一轮的对比产物比过，**没有一条拿头条去和看板自己点名为最新的那份快照比**，于是一块看板可以把一版的指数架在另一版的吞吐上。实测 **看板点名 v011，四个头条数字都精确等于那个包自己的指数与 case candidate（最后一位都不差）**。
 
 新增 `tests/test_check_release_state_dashboard_summary_reads_the_bundle_it_names.py`（19 个用例）。切片 190 个文件，基线 2799 → 2818（+19）。
+
+## 7.785 第 113419 轮：发布后的同一切片
+
+`prerelease` 已到 `5fb01c22`。同一切片 190 个文件在发布分支上重跑：**2818 passed in 360.57s**（EXIT=0），与 `pytest.json` 记账一致。本轮唯一变量是那条只读臂，计时路径未被读写。
