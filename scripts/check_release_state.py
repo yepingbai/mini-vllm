@@ -8884,6 +8884,65 @@ def _gate_metrics_cover_the_cases_it_was_configured_for_unbound(root) -> list[st
     return bad
 
 
+def _raw_sample_end_to_end_clears_its_first_token_unbound(root) -> list[str]:
+    """A request cannot finish before it has produced its first token.
+
+    ``gates/<run>/raw.json`` archives one record per repetition, and two of its
+    timings are on the same clock: ``ttft_p50_ms``, the wait until the first
+    token, and ``e2e_p50_ms``, the wait until the last.  The arm that reads
+    ``e2e_p50_ms`` checks it against ``wall_s`` and the arm that reads
+    ``ttft_p50_ms`` checks the sample's own percentiles are ordered, but nothing
+    puts the two clocks against each other: a sample can claim it finished
+    before it started answering and every reader of either field still passes.
+
+    Read one relation per sample: the end-to-end time is at least the time to
+    first token.  A shortfall is reported with both readings -- a negative gap
+    is a sample whose last token arrived before its first.
+
+    Measured: 70 archived ``raw.json`` files hold 3360 samples, and no sample
+    finishes before its first token; the smallest gap is 0.0 ms, on the
+    single-token repetitions where the two timings are the same request.
+
+    Not judged: a sample whose two timings are absent, not numbers, or booleans
+    -- silence is not disagreement.
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    if not gates.is_dir():
+        return bad
+    for path in sorted(gates.glob("*/raw.json")):
+        try:
+            doc = load(path)
+        except (OSError, ValueError):
+            continue
+        if not isinstance(doc, dict):
+            continue
+        name = f"gates/{path.parent.name}/raw.json"
+        for side in sorted(doc):
+            block = doc[side]
+            if not isinstance(block, dict):
+                continue
+            for case in sorted(block):
+                samples = block[case]
+                if not isinstance(samples, list):
+                    continue
+                for index, sample in enumerate(samples):
+                    if not isinstance(sample, dict):
+                        continue
+                    first = sample.get("ttft_p50_ms")
+                    whole = sample.get("e2e_p50_ms")
+                    if (not isinstance(first, (int, float)) or isinstance(first, bool)
+                            or not isinstance(whole, (int, float)) or isinstance(whole, bool)):
+                        continue
+                    if float(whole) + 1e-9 < float(first):
+                        bad.append(
+                            f"{name} {side}.{case}[{index}]: it finishes in "
+                            f"{float(whole)} ms but its first token takes "
+                            f"{float(first)} ms"
+                        )
+    return bad
+
+
 def _version_bundle_names_itself_unbound(root) -> list[str]:
     """A version bundle's manifest must name the version it is filed under.
 
@@ -11524,6 +11583,7 @@ def main() -> int:
     bad_gate_ttft_values_are_the_rows_series = _gate_ttft_values_are_the_rows_series_unbound(root)
     bad_raw_sample_resource_readings_are_in_their_domain = _raw_sample_resource_readings_are_in_their_domain_unbound(root)
     bad_gate_metrics_cover_the_cases_it_was_configured_for = _gate_metrics_cover_the_cases_it_was_configured_for_unbound(root)
+    bad_raw_sample_end_to_end_clears_its_first_token = _raw_sample_end_to_end_clears_its_first_token_unbound(root)
     bad_version_bundle_lists_only_files_it_holds = _version_bundle_lists_only_files_it_holds_unbound(root)
     bad_version_baseline_ref_is_the_prerelease = _version_baseline_ref_is_the_prerelease_unbound(root)
     bad_version_snapshot_follows_the_release_it_records = _version_snapshot_follows_the_release_it_records_unbound(root)
@@ -11971,6 +12031,9 @@ def main() -> int:
         (not bad_gate_metrics_cover_the_cases_it_was_configured_for,
          "a gate's measured cases are not the cases it configured: "
          + "; ".join(bad_gate_metrics_cover_the_cases_it_was_configured_for)),
+        (not bad_raw_sample_end_to_end_clears_its_first_token,
+         "a raw sample finishes before its own first token: "
+         + "; ".join(bad_raw_sample_end_to_end_clears_its_first_token)),
         (not bad_version_bundle_lists_only_files_it_holds,
          "a version bundle lists a file it does not hold: "
          + "; ".join(bad_version_bundle_lists_only_files_it_holds)),
