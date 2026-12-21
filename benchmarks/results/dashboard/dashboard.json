@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-21T23:34:21+0800",
+ "generated_at": "2026-12-21T23:48:49+0800",
  "git": {
-  "branch": "bench-dev-improved-233326-agent1",
-  "head_sha": "db7b621b",
-  "head_subject": "bench: arm a green gate against the dirty flag of the tree it measured"
+  "branch": "bench-dev-improved-234759-agent1",
+  "head_sha": "02b36691",
+  "head_subject": "bench: arm a gate's baseline worktree against the candidate tree"
  },
  "summary": {
-  "cycles": 1591,
+  "cycles": 1592,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 1.0995477010754384,
@@ -19103,6 +19103,18 @@
    "n": 1591,
    "run_id": "233326",
    "created_at": "2026-12-21T23:34:10+0800",
+   "decision": "rejected",
+   "perf_index": null,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 1592,
+   "run_id": "234759",
+   "created_at": "2026-12-21T23:48:38+0800",
    "decision": "rejected",
    "perf_index": null,
    "cumulative": 2.8371683108159402,

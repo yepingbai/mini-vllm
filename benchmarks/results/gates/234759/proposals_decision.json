@@ -4,7 +4,7 @@
  "approved": {
   "id": "234759-reader-baseline-worktree",
   "landed": {
-   "commit": "PENDING",
+   "commit": "02b36691",
    "files": [
     "scripts/check_release_state.py",
     "tests/test_check_release_state_gate_baseline_worktree_is_not_the_candidate_tree.py"

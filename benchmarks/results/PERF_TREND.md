@@ -7,7 +7,7 @@
 
 - 最近 accepted：`033005`，perf_index **1.100**
 - 累计 accepted 倍数（几何链乘，非端到端）：**2.837×**——11 版逐轮同轮 ABBA 比值连乘，非端到端 A/B；端点实测 2.01×（95% CI 1.90–2.11，gates/204001）
-- accepted / 总轮次：**11 / 1591**
+- accepted / 总轮次：**11 / 1592**
 - 最新 B1：**15.94 tok/s**；B8：**78.76 tok/s**；prefill512 TTFT：**902 ms**（最后一条 accepted：`033005` · 2026-12-03）
 
 ## perf_index 曲线
@@ -1688,6 +1688,7 @@ TL 批的是 `lane7-030321-row-dependent-decode-panel-count`：把 `mini_vllm/la
 | 1589 | `230430` | 2026-12-21T23:05:17 | rejected | — | — → — | — → — | — → — | None/None | no perf claim: one read-only reader arm (a gate's first-token series must hold one value per repetition it states), timed path untouched |
 | 1590 | `231859` | 2026-12-21T23:19:42 | rejected | — | — → — | — → — | — → — | None/None | no perf claim: one read-only reader arm (a gate's provenance block must hold readings a machine can have), timed path untouched |
 | 1591 | `233326` | 2026-12-21T23:34:10 | rejected | — | — → — | — → — | — → — | None/None | no perf claim: one read-only reader arm (a gate cannot certify a pass over a dirty candidate worktree), timed path untouched |
+| 1592 | `234759` | 2026-12-21T23:48:38 | rejected | — | — → — | — → — | — → — | None/None | no perf claim: one read-only reader arm (a gate's baseline worktree cannot sit inside the candidate tree), timed path untouched |
 
 ## 读图规则
 
