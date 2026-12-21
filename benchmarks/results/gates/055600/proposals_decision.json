@@ -6,7 +6,7 @@
   "lane": "readonly-verifier",
   "title": "the base a round branched from must be a commit the archive holds",
   "landed": {
-   "commit": null,
+   "commit": "2bc0cbb1",
    "files": [
     "scripts/check_release_state.py",
     "tests/test_check_release_state_base_sha_is_a_commit_the_archive_holds.py"

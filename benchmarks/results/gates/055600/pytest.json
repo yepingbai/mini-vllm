@@ -14,5 +14,13 @@
  "failed": 0,
  "errors": 0,
  "skipped": 0,
- "note": "259 files carried by cycle 053833 plus the new arm's module (17 cases): 4077 + 17 = 4094"
+ "note": "259 files carried by cycle 053833 plus the new arm's module (17 cases): 4077 + 17 = 4094",
+ "published": {
+  "final_head": "2bc0cbb1516bacd86dabf6b6b2b190bfb3f810e1",
+  "final_tree": "34b5403a76eeb15520e078665907427ccc0a0e34",
+  "refs_containing": [
+   "refs/heads/bench-dev-improved-055600-agent1"
+  ],
+  "contract": "run-tree-sha/1"
+ }
 }
