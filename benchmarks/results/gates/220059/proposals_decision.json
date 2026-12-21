@@ -4,7 +4,7 @@
  "approved": {
   "id": "220059-reader-run-name-clock",
   "landed": {
-   "commit": "PENDING",
+   "commit": "90003b12",
    "files": [
     "scripts/check_release_state.py",
     "tests/test_check_release_state_gate_cannot_finish_before_the_round_its_name_names.py"

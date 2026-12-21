@@ -7,7 +7,7 @@
 
 - 最近 accepted：`033005`，perf_index **1.100**
 - 累计 accepted 倍数（几何链乘，非端到端）：**2.837×**——11 版逐轮同轮 ABBA 比值连乘，非端到端 A/B；端点实测 2.01×（95% CI 1.90–2.11，gates/204001）
-- accepted / 总轮次：**11 / 1585**
+- accepted / 总轮次：**11 / 1586**
 - 最新 B1：**15.94 tok/s**；B8：**78.76 tok/s**；prefill512 TTFT：**902 ms**（最后一条 accepted：`033005` · 2026-12-03）
 
 ## perf_index 曲线
@@ -1682,6 +1682,7 @@ TL 批的是 `lane7-030321-row-dependent-decode-panel-count`：把 `mini_vllm/la
 | 1583 | `211019` | 2026-12-21T21:10:42 | rejected | — | — → — | — → — | — → — | None/None | no perf claim: one read-only reader arm (the first-token spread a gate prints must be the one its ledger row files), timed path untouched |
 | 1584 | `212705` | 2026-12-21T21:27:31 | rejected | — | — → — | — → — | — → — | None/None | no perf claim: one read-only reader arm (the load average a gate files must be a reading the machine can produce), timed path untouched |
 | 1585 | `214358` | 2026-12-21T21:44:28 | rejected | — | — → — | — → — | — → — | None/None | no perf claim: one read-only reader arm (a ledger row must be stamped after the gate it accounts for), timed path untouched |
+| 1586 | `220059` | 2026-12-21T22:01:36 | rejected | — | — → — | — → — | — → — | None/None | no perf claim: one read-only reader arm (a gate must have finished after the round its directory is named for), timed path untouched |
 
 ## 读图规则
 

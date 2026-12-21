@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-21T21:44:39+0800",
+ "generated_at": "2026-12-21T22:01:47+0800",
  "git": {
-  "branch": "bench-dev-improved-214358-agent1",
-  "head_sha": "584b632e",
-  "head_subject": "bench: arm the ledger row's timestamp against the gate it files"
+  "branch": "bench-dev-improved-220059-agent1",
+  "head_sha": "90003b12",
+  "head_subject": "bench: arm a gate's finish stamp against the clock its directory names"
  },
  "summary": {
-  "cycles": 1585,
+  "cycles": 1586,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 1.0995477010754384,
@@ -19031,6 +19031,18 @@
    "n": 1585,
    "run_id": "214358",
    "created_at": "2026-12-21T21:44:28+0800",
+   "decision": "rejected",
+   "perf_index": null,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 1586,
+   "run_id": "220059",
+   "created_at": "2026-12-21T22:01:36+0800",
    "decision": "rejected",
    "perf_index": null,
    "cumulative": 2.8371683108159402,
