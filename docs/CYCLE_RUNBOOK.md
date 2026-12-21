@@ -54649,3 +54649,13 @@ lane1 提的第一百四十一号只读臂是「门禁内嵌的 `accuracy` 块�
 实测 **65 个归档 config 声明了这两条界线，全部是 0.9 和 0.2**，所以归档里没有一条门禁声明了拒不掉东西的界线。
 
 新增 `tests/test_check_release_state_gate_sentinel_bounds_can_still_catch_something.py`（21 个用例）。切片 247 个文件，基线 3870 → 3891（+21）。
+
+## 7.905 第 022249 轮：收敛结果与发布
+
+裁决 rejected（新增只读臂，无性能主张），`perf_index` 记为 `-`，定时路径一字未动。
+
+施工 `11b93963`、裁决 `6e3f0620`，以 `-x` 摘到 `prerelease`。产物沿用既有形状（`no_gate.json` 带 `cycle`/`test_suite`、不写裸 `tl_signoff`），两道检查一次全绿。
+
+`check_release_state.py --ref HEAD` 报 `problems: []`，`check_evidence.py` 为 `RESULT: PASS`（仅剩既有 WARN）。
+
+全量切片 247 个文件，实测 **3891 passed / 0 failed**，与 `pytest.json` 的预测一致（3870 + 21）。施工在 T+6 前（02:23:45 vs 02:28:49）已提交，整轮约 13 分钟。
