@@ -4,7 +4,7 @@
  "approved": {
   "id": "185739-reader-every-case-same-population",
   "landed": {
-   "commit": "PENDING",
+   "commit": "48071c1c",
    "files": [
     "scripts/check_release_state.py",
     "tests/test_check_release_state_gate_measures_every_case_the_same_number_of_times.py"
