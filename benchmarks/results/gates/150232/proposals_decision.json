@@ -4,7 +4,7 @@
  "approved": {
   "id": "150232-reader-pytest-raw",
   "landed": {
-   "commit": null,
+   "commit": "88ddd00f",
    "files": [
     "scripts/check_release_state.py",
     "tests/test_check_release_state_pytest_raw_summary_is_the_counts_it_records.py"
