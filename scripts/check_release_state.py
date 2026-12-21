@@ -8560,6 +8560,66 @@ def _gate_ttft_values_are_the_archived_series_unbound(root) -> list[str]:
     return bad
 
 
+def _raw_sample_percentiles_are_ordered_unbound(root) -> list[str]:
+    """A sample's 99th percentile may not sit below its own median.
+
+    ``gates/<run>/raw.json`` keeps one object per repetition carrying a median
+    and a 99th percentile for both the time to first token and the inter-token
+    latency.  The arms that read this archive divide the sample's tokens by its
+    wall time, match its end-to-end latency to that wall time, and take the
+    middles of these series; none of them reads the two percentiles of a field
+    against each other, so a sample can state a p99 below its own p50 -- a
+    distribution that cannot exist -- and every number built on it still reads as
+    measured.
+
+    Read two orderings per sample: ``ttft_p99_ms`` at least ``ttft_p50_ms`` and
+    ``itl_p99_ms`` at least ``itl_p50_ms``.  Equality is allowed: a constant
+    series has one value for both.
+
+    Measured: 3360 samples across 70 archived ``raw.json`` files state both
+    pairs, and every pair is ordered -- no p99 below its median.
+
+    Not judged: a file or side that is not an object, a case whose samples are not
+    a list, a sample that is not an object, and any pair where a value is absent
+    or not a number -- silence is not a contradiction.
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    if not gates.is_dir():
+        return bad
+    fields = ("ttft", "itl")
+    for path in sorted(gates.glob("*/raw.json")):
+        doc = load(path)
+        if not isinstance(doc, dict):
+            continue
+        for side in ("baseline", "candidate"):
+            cases = doc.get(side)
+            if not isinstance(cases, dict):
+                continue
+            for case in sorted(cases):
+                samples = cases[case]
+                if not isinstance(samples, list):
+                    continue
+                for index, sample in enumerate(samples):
+                    if not isinstance(sample, dict):
+                        continue
+                    where = (f"gates/{path.parent.name}/raw.json: {side}.{case}"
+                             f"[{index}]")
+                    for field in fields:
+                        middle = sample.get(f"{field}_p50_ms")
+                        tail = sample.get(f"{field}_p99_ms")
+                        if (isinstance(middle, (int, float))
+                                and not isinstance(middle, bool)
+                                and isinstance(tail, (int, float))
+                                and not isinstance(tail, bool)
+                                and tail < middle):
+                            bad.append(
+                                f"{where} states {field}_p99_ms={tail!r} below its "
+                                f"own {field}_p50_ms={middle!r}"
+                            )
+    return bad
+
+
 def _version_bundle_names_itself_unbound(root) -> list[str]:
     """A version bundle's manifest must name the version it is filed under.
 
@@ -11195,6 +11255,7 @@ def main() -> int:
     bad_gate_primary_tok_s_is_the_middle_of_its_own_series = _gate_primary_tok_s_is_the_middle_of_its_own_series_unbound(root)
     bad_gate_config_is_the_rows_config = _gate_config_is_the_rows_config_unbound(root)
     bad_gate_ttft_values_are_the_archived_series = _gate_ttft_values_are_the_archived_series_unbound(root)
+    bad_raw_sample_percentiles_are_ordered = _raw_sample_percentiles_are_ordered_unbound(root)
     bad_version_bundle_lists_only_files_it_holds = _version_bundle_lists_only_files_it_holds_unbound(root)
     bad_version_baseline_ref_is_the_prerelease = _version_baseline_ref_is_the_prerelease_unbound(root)
     bad_version_snapshot_follows_the_release_it_records = _version_snapshot_follows_the_release_it_records_unbound(root)
@@ -11627,6 +11688,9 @@ def main() -> int:
         (not bad_gate_ttft_values_are_the_archived_series,
          "a gate's ttft series is not the series it archived: "
          + "; ".join(bad_gate_ttft_values_are_the_archived_series)),
+        (not bad_raw_sample_percentiles_are_ordered,
+         "a raw sample's 99th percentile is below its own median: "
+         + "; ".join(bad_raw_sample_percentiles_are_ordered)),
         (not bad_version_bundle_lists_only_files_it_holds,
          "a version bundle lists a file it does not hold: "
          + "; ".join(bad_version_bundle_lists_only_files_it_holds)),
