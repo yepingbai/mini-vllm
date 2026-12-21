@@ -11139,6 +11139,62 @@ def _base_sha_is_a_commit_the_archive_holds_unbound(root) -> list[str]:
     return bad
 
 
+def _changed_files_are_repo_relative_paths_unbound(root) -> list[str]:
+    """A row's ``changed_files`` entries must be paths a reader can resolve in the tree.
+
+    ``changed_files`` is the row's own account of what the cycle wrote; the arms
+    that read it compare it with the timed path, the gate directory and the
+    decision's landed files.  None of them read the entries as *paths*, so a row
+    could file ``/data/home/lucasbai/code/mini-vllm/scripts/x.py``, ``./scripts/x.py``,
+    ``scripts/../scripts/x.py`` or ``scripts\\x.py`` and every list-to-list
+    comparison would still line up while the pointer stopped naming anything a
+    reader of the archive can open.  Measured: 276 rows file a non-empty
+    ``changed_files``, 2052 entries, all of them repo-relative paths.
+
+    Not judged: a row without ``changed_files``, a blank list, and an entry that
+    is not a string -- there is no path there to resolve.
+    """
+    bad: list[str] = []
+    ledger = Path(root) / "benchmarks" / "ledger"
+    if not ledger.is_dir():
+        return bad
+    for path in sorted(ledger.glob("*.json")):
+        doc = load(path)
+        if not isinstance(doc, dict):
+            continue
+        listed = doc.get("changed_files")
+        if not isinstance(listed, list):
+            continue
+        for entry in listed:
+            if not isinstance(entry, str):
+                continue
+            if not entry.strip():
+                bad.append(
+                    f"{path.stem}: changed_files carries a blank entry, which names no file"
+                )
+            elif entry.startswith("/"):
+                bad.append(
+                    f"{path.stem}: changed_files entry {entry!r} is an absolute path, "
+                    "which resolves to nothing inside the archive"
+                )
+            elif ".." in entry.split("/"):
+                bad.append(
+                    f"{path.stem}: changed_files entry {entry!r} walks out of the tree "
+                    "with a '..' segment"
+                )
+            elif entry.startswith("./"):
+                bad.append(
+                    f"{path.stem}: changed_files entry {entry!r} is written relative to "
+                    "the current directory, not to the repository root"
+                )
+            elif "\\" in entry:
+                bad.append(
+                    f"{path.stem}: changed_files entry {entry!r} uses backslashes, so it "
+                    "names no path on this tree"
+                )
+    return bad
+
+
 def _version_bundle_names_itself_unbound(root) -> list[str]:
     """A version bundle's manifest must name the version it is filed under.
 
@@ -13817,6 +13873,7 @@ def main() -> int:
     bad_no_gate_round_files_no_measurement = _no_gate_round_files_no_measurement_unbound(root)
     bad_gate_round_files_the_measurement_it_judged = _gate_round_files_the_measurement_it_judged_unbound(root)
     bad_retries_are_numbered_from_two_without_gaps = _retries_are_numbered_from_two_without_gaps_unbound(root)
+    bad_changed_files_are_repo_relative_paths = _changed_files_are_repo_relative_paths_unbound(root)
     bad_base_sha_is_a_commit_the_archive_holds = _base_sha_is_a_commit_the_archive_holds_unbound(root)
     bad_version_bundle_lists_only_files_it_holds = _version_bundle_lists_only_files_it_holds_unbound(root)
     bad_version_baseline_ref_is_the_prerelease = _version_baseline_ref_is_the_prerelease_unbound(root)
@@ -14380,6 +14437,9 @@ def main() -> int:
         (not bad_retries_are_numbered_from_two_without_gaps,
          "a run's retries are not numbered from two without gaps: "
          + "; ".join(bad_retries_are_numbered_from_two_without_gaps)),
+        (not bad_changed_files_are_repo_relative_paths,
+         "a row's changed_files is not a set of repo-relative paths: "
+         + "; ".join(bad_changed_files_are_repo_relative_paths)),
         (not bad_base_sha_is_a_commit_the_archive_holds,
          "a round's base_sha is not a commit the archive holds: "
          + "; ".join(bad_base_sha_is_a_commit_the_archive_holds)),

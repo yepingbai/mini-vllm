@@ -54923,3 +54923,13 @@ lane1 提的第一百四十一号只读臂是「门禁内嵌的 `accuracy` 块�
 `check_release_state.py --ref HEAD` 报 `problems: []`，`check_evidence.py` 为 `RESULT: PASS`（仅剩既有 WARN）。
 
 全量切片 260 个文件，实测 **4094 passed / 0 failed**，与 `pytest.json` 的预测一致（4077 + 17）。施工在 T+6 前（05:58:41 vs 06:02:00）已提交，整轮约 15 分钟。
+
+## 7.932 第 061428 轮：行里写的改动清单，必须是树里读得开的相对路径（新增只读臂，无性能主张）
+
+`changed_files` 是一轮自己记的“我改了什么”。读它的臂把这份清单跟定时路径、本轮的 gate 目录、裁决里落地的文件逐一对照——**但没有一条臂把这些条目当路径读**。于是它可以写成 `/data/home/lucasbai/code/mini-vllm/scripts/x.py`、`./scripts/x.py`、`scripts/../scripts/x.py` 或 `scripts\x.py`，清单对清单的比对照样一一对齐，而读者顺着这个指针在归档里打不开任何东西。
+
+判四条：条目不许是空串；不许以 `/` 开头；不许含 `..` 段；不许以 `./` 开头；不许带反斜杠。没有 `changed_files` 的行、空清单、以及非字符串条目不判——那里没有路径可读。
+
+实测 **276 行带非空 `changed_files`，共 2052 个条目，全部是仓库相对路径**。
+
+新增 `tests/test_check_release_state_changed_files_are_repo_relative_paths.py`（17 个用例）。切片 261 个文件，基线 4094 → 4111（+17）。

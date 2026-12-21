@@ -1,0 +1,27 @@
+{
+ "run_id": "061428",
+ "cycle": "061428",
+ "approved": {
+  "id": "061428-p1",
+  "lane": "readonly-verifier",
+  "title": "a row's changed_files must be repo-relative paths",
+  "landed": {
+   "commit": null,
+   "files": [
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_changed_files_are_repo_relative_paths.py"
+   ]
+  }
+ },
+ "rejected": [
+  {
+   "id": "061428-p2",
+   "reason": "one variable per round: the approved read-only arm already takes this round, and a perf change cannot be judged without a gate run (perf route measured exhausted)"
+  },
+  {
+   "id": "061428-p3",
+   "reason": "bench-instrumentation change would touch the timed path's inputs and cannot be judged in a no_gate round"
+  }
+ ],
+ "one_variable": "one read-only arm in scripts/check_release_state.py plus its test module; no timed path touched"
+}
