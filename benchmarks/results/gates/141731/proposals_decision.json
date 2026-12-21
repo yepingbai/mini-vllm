@@ -4,7 +4,7 @@
  "approved": {
   "id": "141731-reader-accuracy-golden",
   "landed": {
-   "commit": null,
+   "commit": "5a519e35",
    "files": [
     "scripts/check_release_state.py",
     "tests/test_check_release_state_accuracy_cases_are_the_golden_sets_own.py"
