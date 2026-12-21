@@ -8943,6 +8943,75 @@ def _raw_sample_end_to_end_clears_its_first_token_unbound(root) -> list[str]:
     return bad
 
 
+def _raw_sample_interval_is_recorded_exactly_when_it_has_one_unbound(root) -> list[str]:
+    """A per-token interval belongs to the samples that produced more than one token.
+
+    ``gates/<run>/raw.json`` archives, per repetition, how many tokens the
+    request produced (``out_tokens``) and the interval between consecutive
+    tokens it measured (``itl_p50_ms``).  The arms that read the interval check
+    that its percentiles are ordered and that it is not slower than the sample's
+    own decode rate, but both start from samples that already carry it: nothing
+    says when the field should be there at all.  So a request that emitted forty
+    tokens can file no interval (and drop out of every arm that would have read
+    it), and a single-token request can file an interval between tokens that do
+    not exist, with every reader still green.
+
+    Read one presence identity per sample: ``itl_p50_ms`` is a number exactly
+    when ``out_tokens`` is greater than one.  Both directions are reported --
+    a sample with more than one token and no interval, and a sample with an
+    interval and at most one token.
+
+    Measured: 70 archived ``raw.json`` files hold 3360 samples -- 2240 that
+    produced more than one token, every one of them filing an interval, and
+    1120 that produced one, not one of them filing one.
+
+    Not judged: a sample whose ``out_tokens`` is absent or not an integer, or
+    whose ``itl_p50_ms`` is neither a number nor absent -- silence is not
+    disagreement.
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    if not gates.is_dir():
+        return bad
+    for path in sorted(gates.glob("*/raw.json")):
+        try:
+            doc = load(path)
+        except (OSError, ValueError):
+            continue
+        if not isinstance(doc, dict):
+            continue
+        name = f"gates/{path.parent.name}/raw.json"
+        for side in sorted(doc):
+            block = doc[side]
+            if not isinstance(block, dict):
+                continue
+            for case in sorted(block):
+                samples = block[case]
+                if not isinstance(samples, list):
+                    continue
+                for index, sample in enumerate(samples):
+                    if not isinstance(sample, dict):
+                        continue
+                    produced = sample.get("out_tokens")
+                    if not isinstance(produced, int) or isinstance(produced, bool):
+                        continue
+                    interval = sample.get("itl_p50_ms")
+                    filed = (isinstance(interval, (int, float))
+                             and not isinstance(interval, bool))
+                    if produced > 1 and not filed:
+                        bad.append(
+                            f"{name} {side}.{case}[{index}]: it produced "
+                            f"{produced} tokens but files no itl_p50_ms"
+                        )
+                    elif produced <= 1 and "itl_p50_ms" in sample and filed:
+                        bad.append(
+                            f"{name} {side}.{case}[{index}]: it produced "
+                            f"{produced} token(s) but files itl_p50_ms="
+                            f"{interval!r}"
+                        )
+    return bad
+
+
 def _version_bundle_names_itself_unbound(root) -> list[str]:
     """A version bundle's manifest must name the version it is filed under.
 
@@ -11584,6 +11653,7 @@ def main() -> int:
     bad_raw_sample_resource_readings_are_in_their_domain = _raw_sample_resource_readings_are_in_their_domain_unbound(root)
     bad_gate_metrics_cover_the_cases_it_was_configured_for = _gate_metrics_cover_the_cases_it_was_configured_for_unbound(root)
     bad_raw_sample_end_to_end_clears_its_first_token = _raw_sample_end_to_end_clears_its_first_token_unbound(root)
+    bad_raw_sample_interval_is_recorded_exactly_when_it_has_one = _raw_sample_interval_is_recorded_exactly_when_it_has_one_unbound(root)
     bad_version_bundle_lists_only_files_it_holds = _version_bundle_lists_only_files_it_holds_unbound(root)
     bad_version_baseline_ref_is_the_prerelease = _version_baseline_ref_is_the_prerelease_unbound(root)
     bad_version_snapshot_follows_the_release_it_records = _version_snapshot_follows_the_release_it_records_unbound(root)
@@ -12034,6 +12104,9 @@ def main() -> int:
         (not bad_raw_sample_end_to_end_clears_its_first_token,
          "a raw sample finishes before its own first token: "
          + "; ".join(bad_raw_sample_end_to_end_clears_its_first_token)),
+        (not bad_raw_sample_interval_is_recorded_exactly_when_it_has_one,
+         "a raw sample files a per-token interval it cannot have measured: "
+         + "; ".join(bad_raw_sample_interval_is_recorded_exactly_when_it_has_one)),
         (not bad_version_bundle_lists_only_files_it_holds,
          "a version bundle lists a file it does not hold: "
          + "; ".join(bad_version_bundle_lists_only_files_it_holds)),

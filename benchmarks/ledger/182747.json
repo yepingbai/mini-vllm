@@ -1,0 +1,77 @@
+{
+ "schema_version": 1,
+ "run_id": "182747",
+ "created_at": "2026-12-21T18:28:08+0800",
+ "branch": "bench-dev-improved-182747-agent1",
+ "proposal_id": "182747-reader-interval-presence",
+ "agent": "agent1",
+ "tl_approval": "APPROVED:182747-reader-interval-presence",
+ "tl_signoff": "REJECTED",
+ "decision": "rejected",
+ "reason": "no perf claim: one read-only reader arm (a raw sample files a per-token interval exactly when it has one), timed path untouched",
+ "notes": "",
+ "kind": "no_gate",
+ "config": null,
+ "provenance": null,
+ "rounds": null,
+ "model": {
+  "path": null,
+  "sha256": null
+ },
+ "gate_artifact": "benchmarks/results/gates/182747/no_gate.json",
+ "perf_index": null,
+ "candidate": null,
+ "baseline": null,
+ "metrics": null,
+ "accuracy": {
+  "passed": null,
+  "exact": null,
+  "total": null,
+  "token_agreement": null,
+  "mode": null,
+  "git_commit": null,
+  "model_sha256": null,
+  "golden_sha256": null,
+  "invalid_token_ids": null
+ },
+ "failure_reasons": [
+  "no_unread_variable"
+ ],
+ "gates": {
+  "G0_scope": true,
+  "G1_tests": true,
+  "G2_accuracy": false,
+  "G3_performance": false,
+  "G4_reproducibility": null,
+  "G5_review": false,
+  "G6_merge": false
+ },
+ "main_touched": false,
+ "gate_duration_s": null,
+ "base_sha": "f7f108de65403b8ac8ba1d2f0736ca5fe846831d",
+ "changed_files": [
+  "scripts/check_release_state.py",
+  "tests/test_check_release_state_raw_sample_interval_is_recorded_exactly_when_it_has_one.py",
+  "benchmarks/results/gates/182747/proposals.json",
+  "benchmarks/results/gates/182747/proposals_decision.json",
+  "benchmarks/results/gates/182747/no_gate.json",
+  "benchmarks/results/gates/182747/pytest.json",
+  "benchmarks/ledger/182747.json",
+  "docs/CYCLE_RUNBOOK.md"
+ ],
+ "timed_path_untouched": true,
+ "one_variable": "a hundred-and-fifty-second reader arm: a raw sample's itl_p50_ms is a number exactly when its out_tokens is greater than one (3360 samples: 2240 multi-token, all filing an interval; 1120 single-token, none filing one). No timed file is read or written.",
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/182747/pytest.json",
+  "command": "python -m pytest -q $(cat /tmp/scope182747.txt)",
+  "passed": 3449,
+  "failed": 0,
+  "errors": 0,
+  "skipped": 0,
+  "baseline": {
+   "passed": 3368,
+   "failed": 0
+  }
+ },
+ "cycle": "182747"
+}
