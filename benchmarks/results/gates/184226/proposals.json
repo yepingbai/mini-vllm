@@ -1,0 +1,32 @@
+{
+ "run_id": "184226",
+ "agent": "agent1",
+ "base_sha": "c38ce0f3b1163639e5c0e062ca23a35160eed354",
+ "proposals": [
+  {
+   "id": "184226-reader-both-sides-same-population",
+   "lane": "lane1",
+   "kind": "read_only_reader_arm",
+   "title": "both sides of a gate case must be summarized over the same repetitions",
+   "why": "every arm reads one side at a time, so a candidate summarized over fewer repetitions than its baseline is compared as if the two ratios described the same measurement",
+   "files": [
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_gate_case_measures_both_sides_the_same_number_of_times.py"
+   ]
+  },
+  {
+   "id": "184226-lane2-perf",
+   "lane": "lane2",
+   "kind": "perf",
+   "title": "decode attention block reuse",
+   "why": "unmeasured candidate; a perf change cannot share a read-only round"
+  },
+  {
+   "id": "184226-lane3-bench",
+   "lane": "lane3",
+   "kind": "bench_harness",
+   "title": "gate round startup overhead",
+   "why": "touches the measured path, out of scope for a read-only round"
+  }
+ ]
+}

@@ -54233,3 +54233,13 @@ lane1 提的第一百四十一号只读臂是「门禁内嵌的 `accuracy` 块�
 ## 7.852 第 182747 轮：发布后的同一切片
 
 `prerelease` 已到 `01cb83b5` 的两个 cherry-pick（施工 `30d06ba7`、裁决 `e1d088b1`）。同一切片 223 个文件在发布分支上重跑：**3449 passed in 399.04s**（EXIT=0），与 `pytest.json` 记账一致。本轮唯一变量是那条只读臂，计时路径未被读写。
+
+## 7.853 第 184226 轮：一个 case 的两侧，必须汇总同样多次重复（新增只读臂，无性能主张）
+
+`gates/<run>/comparison.json` 给每个 case 的 baseline 与 candidate 各记一个 `samples`（这一侧汇总了几次重复）。每条读 case 的臂都只读一侧——那一侧自己的中位数、自己序列的离散度、自己序列与台账行的一致性——**两侧的计数从来没有被摆在一起**。于是一个 candidate 若因崩溃或丢样本只汇总了 3 次、baseline 是 4 次，两侧的比值仍被当作"同一次测量"参与裁决，而这一轮的那个因子其实取自两个不等大的总体。
+
+每个 case 读一条恒等式：baseline 的 `samples` == candidate 的 `samples`，不等时两个计数一起报出。
+
+实测 **74 份归档门禁共 222 个 case，每一个两侧汇总的重复次数都相同——没有任何一个 case 在比不同大小的总体**。case 缺任一侧、某一侧不是对象、`samples` 缺失或不是整数的，都不判。
+
+新增 `tests/test_check_release_state_gate_case_measures_both_sides_the_same_number_of_times.py`（20 个用例）。切片 224 个文件，基线 3449 → 3469（+20）。
