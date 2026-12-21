@@ -1,39 +1,48 @@
 {
- "run_id": "070149",
- "cycle": "070149",
- "branch": "bench-dev-improved-070149-agent1",
- "kind": "no_gate",
- "decision": "rejected",
- "perf_index": null,
- "base_sha": "dfdc2edca5b4504a52bc5e32838adbe4e37cfe9b",
- "changed_files": [
-  "scripts/check_release_state.py",
-  "tests/test_check_release_state_gate_round_verdict_is_the_measurement_beside_it.py",
-  "benchmarks/results/gates/070149/proposals.json",
-  "benchmarks/results/gates/070149/proposals_decision.json",
-  "benchmarks/results/gates/070149/no_gate.json",
-  "benchmarks/results/gates/070149/pytest.json",
-  "benchmarks/ledger/070149.json",
-  "docs/CYCLE_RUNBOOK.md"
- ],
- "timed_path_untouched": true,
- "one_variable": "one read-only arm in scripts/check_release_state.py plus its test module; no timed path touched",
- "test_suite": {
-  "files": 263,
-  "passed": 4145,
-  "failed": 0
- },
- "failure_reasons": [
-  "no_perf_claim"
- ],
- "reason": "perf route measured exhausted: this round files one read-only verifier arm (a gate round's verdict must be the measurement beside it) and makes no performance claim",
- "proposals": {
-  "approved": 1,
-  "filed": 3,
-  "record": "benchmarks/results/gates/070149/proposals.json"
- },
- "main_touched": false,
- "passed": false,
- "schema_version": 1,
- "regenerated_artifacts_by_publish": true
+  "run_id": "070149",
+  "cycle": "070149",
+  "branch": "bench-dev-improved-070149-agent1",
+  "kind": "no_gate",
+  "decision": "rejected",
+  "perf_index": null,
+  "base_sha": "dfdc2edca5b4504a52bc5e32838adbe4e37cfe9b",
+  "changed_files": [
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_gate_round_verdict_is_the_measurement_beside_it.py",
+    "benchmarks/results/gates/070149/proposals.json",
+    "benchmarks/results/gates/070149/proposals_decision.json",
+    "benchmarks/results/gates/070149/no_gate.json",
+    "benchmarks/results/gates/070149/pytest.json",
+    "benchmarks/ledger/070149.json",
+    "docs/CYCLE_RUNBOOK.md"
+  ],
+  "timed_path_untouched": true,
+  "one_variable": "one read-only arm in scripts/check_release_state.py plus its test module; no timed path touched",
+  "test_suite": {
+    "files": 263,
+    "passed": 4145,
+    "failed": 0
+  },
+  "failure_reasons": [
+    "no_perf_claim"
+  ],
+  "reason": "perf route measured exhausted: this round files one read-only verifier arm (a gate round's verdict must be the measurement beside it) and makes no performance claim",
+  "proposals": {
+    "approved": 1,
+    "filed": 3,
+    "record": "benchmarks/results/gates/070149/proposals.json"
+  },
+  "main_touched": false,
+  "passed": false,
+  "schema_version": 1,
+  "regenerated_artifacts_by_publish": [
+    "benchmarks/results/GATE_REGISTRY.md",
+    "benchmarks/results/PERF_TREND.md",
+    "benchmarks/results/dashboard/dashboard.json",
+    "benchmarks/results/dashboard/index.html",
+    "benchmarks/results/dashboard/ledger-index.json",
+    "benchmarks/results/dashboard/live-cycles-data.js",
+    "benchmarks/results/dashboard/live.html",
+    "benchmarks/results/gate_registry.json"
+  ]
 }
