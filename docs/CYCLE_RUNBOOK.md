@@ -54516,3 +54516,11 @@ lane1 提的第一百四十一号只读臂是「门禁内嵌的 `accuracy` 块�
 判一条包含关系：把工作区路径规范化后，它既不是候选仓库本身，也不在它里面（前缀 + 分隔符，防止 `mini-vllm-baseline` 这种同前缀的兄弟目录误判）。实测 **74 份门禁都写了工作区，全部是 `/tmp` 下的临时检出，一份都不在仓库里**。没写工作区或没写候选仓库的、以及任一侧不是字符串的，都不判。
 
 新增 `tests/test_check_release_state_gate_baseline_worktree_is_not_the_candidate_tree.py`（17 个用例）。切片 241 个文件，基线 3766 → 3783（+17）。
+
+## 7.891 第 234759 轮：收敛结果与发布
+
+裁决 rejected（新增只读臂，无性能主张），`perf_index` 记为 `-`，定时路径一字未动。
+
+施工 `02b36691`、裁决 `82a63238`，以 `-x` 摘到 `prerelease`。`check_release_state.py --ref HEAD` 报 `problems: []`，`check_evidence.py` 为 `RESULT: PASS`（仅剩既有 WARN）。
+
+全量切片 241 个文件，实测 **3783 passed / 0 failed**，与 `pytest.json` 的预测一致（3766 + 17）。
