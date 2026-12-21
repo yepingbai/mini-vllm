@@ -54532,3 +54532,11 @@ lane1 提的第一百四十一号只读臂是「门禁内嵌的 `accuracy` 块�
 判一条同一性：把 `candidate.repo` 解析后，必须等于它所在归档的根。这里刻意先解析——本机上 `/home/lucasbai` 是 `/data/home/lucasbai` 的别名，通过别名记下的同棵树不能被判成异类。实测 **74 份门禁都写了候选仓库，全部解析到本检出**。没写候选仓库的、不是字符串的、以及解析不出来的（树已经不在了并不等于说谎），都不判。
 
 新增 `tests/test_check_release_state_gate_candidate_repo_is_the_archive_it_is_filed_in.py`（14 个用例）。切片 242 个文件，基线 3783 → 3797（+14）。
+
+## 7.893 第 000230 轮：收敛结果与发布
+
+裁决 rejected（新增只读臂，无性能主张），`perf_index` 记为 `-`，定时路径一字未动。
+
+施工 `c71ec045`、裁决 `56b7f5ee`，以 `-x` 摘到 `prerelease`。`check_release_state.py --ref HEAD` 报 `problems: []`，`check_evidence.py` 为 `RESULT: PASS`（仅剩既有 WARN）。
+
+全量切片 242 个文件，实测 **3797 passed / 0 failed**，与 `pytest.json` 的预测一致（3783 + 14）。本轮跨过零点，`000230` 这一轮的所有时间戳都落在 12 月 22 日。
