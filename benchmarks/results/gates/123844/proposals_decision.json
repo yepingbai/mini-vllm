@@ -4,7 +4,7 @@
   "approved": {
     "id": "123844-reader-case-ratios",
     "landed": {
-      "commit": null,
+      "commit": "f568f608",
       "files": [
         "scripts/check_release_state.py",
         "tests/test_check_release_state_version_bundle_ratios_are_the_gates_own.py"
