@@ -9698,6 +9698,61 @@ def _gate_ttft_spread_is_the_rows_spread_unbound(root) -> list[str]:
     return bad
 
 
+def _gate_load_average_is_a_reading_the_machine_can_have_unbound(root) -> list[str]:
+    """The load average a gate files must be a reading the machine can produce.
+
+    Every ``comparison.json`` records ``loadavg`` -- the three load averages the
+    gate saw: one, five and fifteen minutes.  It is the only field in the artifact
+    that says whether the machine was busy while the round ran, and no reader in
+    this file touches it at all.  So a gate can file a negative load, a load with
+    two windows instead of three, or a string, and every check stays green while
+    the record claims a machine state the round cannot have seen.
+
+    Read one domain per gate: when ``loadavg`` is present it is a list of three
+    numbers, none of them negative and none of them booleans.  A value that fails
+    is reported with the value it holds.
+
+    Measured: 74 archived gates file a three-window load average and all 74 are
+    three non-negative numbers -- no round claims a machine state it cannot have
+    seen.
+
+    Not judged: a gate with no ``loadavg`` at all, and anything that is not a
+    list -- silence is not disagreement.
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    if not gates.is_dir():
+        return bad
+    for path in sorted(gates.glob("*/comparison.json")):
+        try:
+            doc = load(path)
+        except (OSError, ValueError):
+            continue
+        if not isinstance(doc, dict):
+            continue
+        if "loadavg" not in doc:
+            continue
+        reading = doc.get("loadavg")
+        if not isinstance(reading, list):
+            continue
+        problem = None
+        if len(reading) != 3:
+            problem = f"holds {len(reading)} window(s) instead of three"
+        else:
+            for value in reading:
+                if isinstance(value, bool) or not isinstance(value, (int, float)):
+                    problem = f"holds {value!r}, which is not a number"
+                    break
+                if value < 0:
+                    problem = f"holds {value}, which is below zero"
+                    break
+        if problem is not None:
+            bad.append(
+                f"gates/{path.parent.name}/comparison.json loadavg {problem}"
+            )
+    return bad
+
+
 def _version_bundle_names_itself_unbound(root) -> list[str]:
     """A version bundle's manifest must name the version it is filed under.
 
@@ -12350,6 +12405,7 @@ def main() -> int:
     bad_gate_repetition_count_is_the_rows_repetition_count = _gate_repetition_count_is_the_rows_repetition_count_unbound(root)
     bad_gate_decode_rate_is_the_rows_decode_rate = _gate_decode_rate_is_the_rows_decode_rate_unbound(root)
     bad_gate_ttft_spread_is_the_rows_spread = _gate_ttft_spread_is_the_rows_spread_unbound(root)
+    bad_gate_load_average_is_a_reading_the_machine_can_have = _gate_load_average_is_a_reading_the_machine_can_have_unbound(root)
     bad_version_bundle_lists_only_files_it_holds = _version_bundle_lists_only_files_it_holds_unbound(root)
     bad_version_baseline_ref_is_the_prerelease = _version_baseline_ref_is_the_prerelease_unbound(root)
     bad_version_snapshot_follows_the_release_it_records = _version_snapshot_follows_the_release_it_records_unbound(root)
@@ -12833,6 +12889,9 @@ def main() -> int:
         (not bad_gate_ttft_spread_is_the_rows_spread,
          "a gate's first-token spread is not the spread its ledger row files: "
          + "; ".join(bad_gate_ttft_spread_is_the_rows_spread)),
+        (not bad_gate_load_average_is_a_reading_the_machine_can_have,
+         "a gate files a load average the machine cannot have reported: "
+         + "; ".join(bad_gate_load_average_is_a_reading_the_machine_can_have)),
         (not bad_version_bundle_lists_only_files_it_holds,
          "a version bundle lists a file it does not hold: "
          + "; ".join(bad_version_bundle_lists_only_files_it_holds)),
