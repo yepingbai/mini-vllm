@@ -4,7 +4,7 @@
  "approved": {
   "id": "201705-reader-gate-primary-rate",
   "landed": {
-   "commit": "PENDING",
+   "commit": "5b00095c",
    "files": [
     "scripts/check_release_state.py",
     "tests/test_check_release_state_gate_primary_rate_is_the_rows_primary_rate.py"
