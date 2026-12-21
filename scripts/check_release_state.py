@@ -10157,6 +10157,58 @@ def _gate_baseline_worktree_is_not_the_candidate_tree_unbound(root) -> list[str]
     return bad
 
 
+def _gate_candidate_repo_is_the_archive_it_is_filed_in_unbound(root) -> list[str]:
+    """A gate measured the repository it is archived in, not a copy of it.
+
+    ``comparison.json`` states ``candidate.repo`` -- the tree whose repetitions
+    produced the "after" numbers, and whose ``branch``/``sha`` the gate names.
+    The arms that read the candidate check the branch and the dirty flag; nothing
+    checked that the repo is *this* archive, so a gate can name a scratch clone,
+    or another agent's checkout, and the sha it certifies need never have been
+    this repository's commit.
+
+    Read one identity per gate: the recorded repo, resolved, is the archive root
+    it is filed in.  Resolution is deliberate -- ``/home/lucasbai`` is an alias of
+    ``/data/home/lucasbai`` on this machine, and a row recorded through the alias
+    names the same tree.
+
+    Measured: 74 archived gates name a candidate repo and all 74 resolve to this
+    checkout.
+
+    Not judged: a gate that states no candidate repo, a value that is not a
+    string, and a path that cannot be resolved (a checkout that no longer exists
+    is not a lie about which tree this is).
+    """
+    bad: list[str] = []
+    base = Path(root).resolve()
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    if not gates.is_dir():
+        return bad
+    for path in sorted(gates.glob("*/comparison.json")):
+        try:
+            doc = load(path)
+        except (OSError, ValueError):
+            continue
+        if not isinstance(doc, dict):
+            continue
+        candidate = doc.get("candidate")
+        if not isinstance(candidate, dict):
+            continue
+        repo = candidate.get("repo")
+        if not isinstance(repo, str) or not repo.strip():
+            continue
+        try:
+            resolved = Path(repo.strip()).resolve()
+        except (OSError, RuntimeError, ValueError):
+            continue
+        if resolved != base:
+            bad.append(
+                f"gates/{path.parent.name}/comparison.json names candidate repo "
+                f"{repo!r}, which is not this archive"
+            )
+    return bad
+
+
 def _version_bundle_names_itself_unbound(root) -> list[str]:
     """A version bundle's manifest must name the version it is filed under.
 
@@ -12817,6 +12869,7 @@ def main() -> int:
     bad_gate_provenance_is_a_reading_the_machine_can_have = _gate_provenance_is_a_reading_the_machine_can_have_unbound(root)
     bad_gate_pass_cannot_be_measured_on_a_dirty_tree = _gate_pass_cannot_be_measured_on_a_dirty_tree_unbound(root)
     bad_gate_baseline_worktree_is_not_the_candidate_tree = _gate_baseline_worktree_is_not_the_candidate_tree_unbound(root)
+    bad_gate_candidate_repo_is_the_archive_it_is_filed_in = _gate_candidate_repo_is_the_archive_it_is_filed_in_unbound(root)
     bad_version_bundle_lists_only_files_it_holds = _version_bundle_lists_only_files_it_holds_unbound(root)
     bad_version_baseline_ref_is_the_prerelease = _version_baseline_ref_is_the_prerelease_unbound(root)
     bad_version_snapshot_follows_the_release_it_records = _version_snapshot_follows_the_release_it_records_unbound(root)
@@ -13325,6 +13378,9 @@ def main() -> int:
         (not bad_gate_baseline_worktree_is_not_the_candidate_tree,
          "a gate runs its baseline inside the candidate tree: "
          + "; ".join(bad_gate_baseline_worktree_is_not_the_candidate_tree)),
+        (not bad_gate_candidate_repo_is_the_archive_it_is_filed_in,
+         "a gate names a candidate repo that is not this archive: "
+         + "; ".join(bad_gate_candidate_repo_is_the_archive_it_is_filed_in)),
         (not bad_version_bundle_lists_only_files_it_holds,
          "a version bundle lists a file it does not hold: "
          + "; ".join(bad_version_bundle_lists_only_files_it_holds)),

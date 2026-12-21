@@ -54524,3 +54524,11 @@ lane1 提的第一百四十一号只读臂是「门禁内嵌的 `accuracy` 块�
 施工 `02b36691`、裁决 `82a63238`，以 `-x` 摘到 `prerelease`。`check_release_state.py --ref HEAD` 报 `problems: []`，`check_evidence.py` 为 `RESULT: PASS`（仅剩既有 WARN）。
 
 全量切片 241 个文件，实测 **3783 passed / 0 failed**，与 `pytest.json` 的预测一致（3766 + 17）。
+
+## 7.892 第 000230 轮：门禁的候选仓库必须是它被归档进去的这一份（新增只读臂，无性能主张）
+
+`comparison.json` 的 `candidate.repo` 写的是产出“之后”那几次重复的树，`branch`/`sha` 也是这棵树的。读候选的臂只读分支和脏标记，**没有一条问过这棵树是不是本归档**，于是门禁可以指一个临时克隆、或别人的检出，而它认证的 sha 从来不是这个仓库的提交。
+
+判一条同一性：把 `candidate.repo` 解析后，必须等于它所在归档的根。这里刻意先解析——本机上 `/home/lucasbai` 是 `/data/home/lucasbai` 的别名，通过别名记下的同棵树不能被判成异类。实测 **74 份门禁都写了候选仓库，全部解析到本检出**。没写候选仓库的、不是字符串的、以及解析不出来的（树已经不在了并不等于说谎），都不判。
+
+新增 `tests/test_check_release_state_gate_candidate_repo_is_the_archive_it_is_filed_in.py`（14 个用例）。切片 242 个文件，基线 3783 → 3797（+14）。

@@ -1,0 +1,32 @@
+{
+ "run_id": "000230",
+ "agent": "agent1",
+ "base_sha": "481464a92655b5e72534e7fee70432e526cc8078",
+ "proposals": [
+  {
+   "id": "000230-reader-candidate-repo",
+   "lane": "lane1",
+   "kind": "read_only_reader_arm",
+   "title": "a gate's candidate repo must be the archive it is filed in",
+   "why": "candidate.repo is recorded by all 74 gates and read by no arm, so a gate can name a scratch clone or another checkout and certify a sha this repository never had",
+   "files": [
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_gate_candidate_repo_is_the_archive_it_is_filed_in.py"
+   ]
+  },
+  {
+   "id": "000230-lane2-perf",
+   "lane": "lane2",
+   "kind": "perf",
+   "title": "decode attention block reuse",
+   "why": "unmeasured candidate; a perf change cannot share a read-only round"
+  },
+  {
+   "id": "000230-lane3-bench",
+   "lane": "lane3",
+   "kind": "bench_harness",
+   "title": "gate round startup overhead",
+   "why": "touches the measured path, out of scope for a read-only round"
+  }
+ ]
+}
