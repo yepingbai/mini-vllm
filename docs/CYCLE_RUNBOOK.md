@@ -53790,3 +53790,7 @@ runbook 是只能追加的，那些句子改不了；判它们只会永久报同
 `versions/vNNN/manifest.json` 记着这一版快照是在哪根 `gate` 标尺下切的，`trend.json` 又自带一根标尺来画它的点。读这个目录的臂读索引、链和快照本身，**没有一条把两根标尺对一遍**，于是一页可以拿这个版本从未持有过的阈值去画它的点，而链与链之间也能悄悄换标尺。实测 **11 个包，两根标尺在每一个包里都是 1.03**。
 
 新增 `tests/test_check_release_state_version_bundle_states_the_bar_its_trend_page_plots.py`（18 个用例）。切片 185 个文件，基线 2702 → 2720（+18）。
+
+## 7.775 第 095412 轮：发布后的同一切片
+
+`prerelease` 已到 `6fe7975a`。同一切片 185 个文件在发布分支上重跑：**2720 passed in 348.36s**（EXIT=0），与 `pytest.json` 记账一致。本轮唯一变量是那条只读臂，计时路径未被读写。
