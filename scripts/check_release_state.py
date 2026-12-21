@@ -4368,6 +4368,59 @@ def _gate_round_factor_is_the_product_of_its_case_ratios_unbound(root) -> list[s
     return bad
 
 
+def _gate_baseline_is_a_commit_its_candidate_builds_on_unbound(root) -> list[str]:
+    """A gate must divide a candidate by a baseline that candidate contains.
+
+    ``comparison.json`` names the ``baseline.sha`` the round measured "before"
+    and the ``candidate.sha`` it measured "after"; every ratio in the file is
+    the quotient of those two trees.  The version bundles that copy these
+    commits are checked for reachability, but the gate artifacts themselves are
+    only read as text, so a round could measure a candidate against a baseline
+    from a branch the candidate never contained -- the "before" side of every
+    ratio would be a tree this round did not replace -- and all four round
+    records would still add up.  A sha git cannot resolve makes no claim this
+    archive can check, so it is out of scope.  Measured: 74 archived gates,
+    every baseline sha an ancestor of its candidate sha.
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    if not gates.is_dir():
+        return bad
+    for path in sorted(gates.glob("*/comparison.json")):
+        try:
+            doc = load(path)
+        except (OSError, ValueError):
+            continue
+        if not isinstance(doc, dict):
+            continue
+        baseline = doc.get("baseline")
+        candidate = doc.get("candidate")
+        base = baseline.get("sha") if isinstance(baseline, dict) else None
+        cand = candidate.get("sha") if isinstance(candidate, dict) else None
+        if not isinstance(base, str) or not base:
+            continue
+        if not isinstance(cand, str) or not cand:
+            continue
+        resolved: dict[str, str] = {}
+        for label, sha in (("baseline", base), ("candidate", cand)):
+            code, out = git(Path(root), "rev-parse", "--verify", "--quiet",
+                            f"{sha}^{{commit}}")
+            if code != 0 or not out:
+                break
+            resolved[label] = out.strip()
+        if len(resolved) != 2:
+            continue
+        code, _ = git(Path(root), "merge-base", "--is-ancestor",
+                      resolved["baseline"], resolved["candidate"])
+        if code != 1:
+            continue
+        bad.append(
+            f"gates/{path.parent.name}/comparison.json divides a candidate by a "
+            f"baseline it does not build on: {base!r} is not an ancestor of {cand!r}"
+        )
+    return bad
+
+
 def _gate_round_records_unbound(root) -> list[str]:
     """A gate's recorded rounds must be the rounds it configured.
 
@@ -9874,6 +9927,7 @@ def main() -> int:
     bad_gate_factor_is_the_product_of_its_own_ratios = _gate_factor_is_the_product_of_its_own_ratios_unbound(root)
     bad_gate_accuracy_is_the_artifact_it_carries = _gate_accuracy_is_the_artifact_it_carries_unbound(root)
     bad_gate_round_factor_is_the_product_of_its_case_ratios = _gate_round_factor_is_the_product_of_its_case_ratios_unbound(root)
+    bad_gate_baseline_is_a_commit_its_candidate_builds_on = _gate_baseline_is_a_commit_its_candidate_builds_on_unbound(root)
     bad_gate_warmup_fields = _gate_warmup_fields_unbound(root)
     bad_gate_run_id_matches_cycle = _gate_run_id_matches_cycle_unbound(root)
     bad_no_gate_verdict_excludes_acceptance = _no_gate_verdict_excludes_acceptance_unbound(root)
@@ -10147,6 +10201,9 @@ def main() -> int:
         (not bad_gate_round_factor_is_the_product_of_its_case_ratios,
          "a gate round states a factor its own case ratios do not multiply to: "
          + "; ".join(bad_gate_round_factor_is_the_product_of_its_case_ratios)),
+        (not bad_gate_baseline_is_a_commit_its_candidate_builds_on,
+         "a gate divides a candidate by a baseline it does not build on: "
+         + "; ".join(bad_gate_baseline_is_a_commit_its_candidate_builds_on)),
         (not bad_gate_warmup_fields,
          "a gate declares only part of its warm-up contract: "
          + "; ".join(bad_gate_warmup_fields)),
