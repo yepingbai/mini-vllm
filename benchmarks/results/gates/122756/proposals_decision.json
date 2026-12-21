@@ -1,0 +1,24 @@
+{
+  "run_id": "122756",
+  "tl": "agent1",
+  "approved": {
+    "id": "122756-reader-case-readings",
+    "landed": {
+      "commit": null,
+      "files": [
+        "scripts/check_release_state.py",
+        "tests/test_check_release_state_version_bundle_case_readings_are_the_gates_own.py"
+      ]
+    }
+  },
+  "rejected": [
+    {
+      "id": "122756-lane2-perf",
+      "why": "one variable per round: the reader arm is this round's only change; a perf candidate needs its own gate"
+    },
+    {
+      "id": "122756-lane3-bench",
+      "why": "the harness change touches the measured path and is out of scope for a read-only round"
+    }
+  ]
+}

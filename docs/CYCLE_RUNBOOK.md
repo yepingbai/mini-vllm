@@ -53874,3 +53874,9 @@ runbook 是只能追加的，那些句子改不了；判它们只会永久报同
 ## 7.791 第 121623 轮：发布后的同一切片
 
 `prerelease` 已到 `6907ebf4`。同一切片 193 个文件在发布分支上重跑：**2875 passed in 365.74s**（EXIT=0），与 `pytest.json` 记账一致。本轮唯一变量是那条只读臂，计时路径未被读写。
+
+## 7.792 第 122756 轮：版本包逐 case 的读数，必须是它自己那一轮门禁记下的数（新增只读臂，无性能主张）
+
+`versions/vNNN/manifest.json` 每个 case 记着 baseline 和 candidate 两个读数，比值就是从它们来的；而这一轮的 `gates/<run>/comparison.json` 以全精度存着同一批读数。读版本包的臂读了因子、标尺、精度、指标表和它列出的 case，**没有一条把这些 case 数字和它们声称出自的那份产物比一比**，于是一个快照可以带着别轮的吞吐数字——甚至把两侧对调——而从它导出的每一个商都仍然自洽。decode 两例出的是吞吐，取 `primary_tok_s`；`prefill_512` 出的是 prefill TTFT 毫秒，取 `ttft_p50_ms`。没有归档对比产物的轮回不构成可核主张，按越界跳过。实测 **4 个包、24 个读数，每一个都是产物自己的数，最后一位都不差**。
+
+新增 `tests/test_check_release_state_version_bundle_case_readings_are_the_gates_own.py`（20 个用例）。切片 194 个文件，基线 2875 → 2895（+20）。
