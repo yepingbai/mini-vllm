@@ -54639,3 +54639,13 @@ lane1 提的第一百四十一号只读臂是「门禁内嵌的 `accuracy` 块�
 `check_release_state.py --ref HEAD` 报 `problems: []`，`check_evidence.py` 为 `RESULT: PASS`（仅剩既有 WARN）。
 
 全量切片 246 个文件，实测 **3870 passed / 0 failed**，与 `pytest.json` 的预测一致（3845 + 25）。施工在 T+6 前（02:08:44 vs 02:13:20）已提交，整轮约 12 分钟。
+
+## 7.904 第 022249 轮：门禁的哨兵上下限还得能拒得掉候选（新增只读臂，无性能主张）
+
+`config` 里记着 `sentinel_min_ratio` 和 `sentinel_max_cv`——哨兵序列被判定时的两条界线。哨兵是门禁为了抓“快得没道理”的候选才重测的那条序列，所以这两条界线是它唯一的牙齿。**没有一条臂读过它们的值**：只有 `sentinel_cases` 拿去和 `--sentinel-cases` 比过。于是门禁可以声明比率为 0（哨兵怎么测都过）、比率大于 1（怎么测都不过）、比率小于等于 0（比较方向反了），或者声明离散度为 0 或负（没有样本能满足），而所有臂照样全绿。
+
+判两条：`sentinel_min_ratio` 是数字时必须在 `(0, 1]` 内；`sentinel_max_cv` 是数字时必须大于 0。没写字段的老 schema、null、以及类型不对的，都不判——沉默或类型错是另一种发现。
+
+实测 **65 个归档 config 声明了这两条界线，全部是 0.9 和 0.2**，所以归档里没有一条门禁声明了拒不掉东西的界线。
+
+新增 `tests/test_check_release_state_gate_sentinel_bounds_can_still_catch_something.py`（21 个用例）。切片 247 个文件，基线 3870 → 3891（+21）。

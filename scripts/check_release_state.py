@@ -10420,6 +10420,56 @@ def _gate_consistency_rule_is_the_one_its_bar_enforces_unbound(root) -> list[str
     return bad
 
 
+def _gate_sentinel_bounds_can_still_catch_something_unbound(root) -> list[str]:
+    """A gate's sentinel bounds must be able to reject a candidate.
+
+    The sentinel is the series the gate re-times only to catch a candidate that
+    is fast for the wrong reason.  ``config`` records the two bounds it is judged
+    by -- ``sentinel_min_ratio`` (the slowest the sentinel may get) and
+    ``sentinel_max_cv`` (the spread it may show) -- and no arm reads either
+    value: only ``sentinel_cases`` is compared with ``--sentinel-cases``.  So a
+    gate can declare a ratio of 0 (every sentinel result passes), a ratio above
+    1 (no sentinel result can pass), a ratio at or below 0 (the comparison is
+    inverted), or a spread of 0 or less (no sample can satisfy it), and every arm
+    stays green.
+
+    Measured: 65 archived configs declare both bounds; every one declares 0.9 and
+    0.2, so no gate in the archive states a bound that cannot catch anything.
+
+    Not judged: a config that omits either field (older schema), a null value, and
+    a bound that is not a number -- silence or a bad type is a different finding.
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    if not gates.is_dir():
+        return bad
+
+    def numeric(value: object) -> bool:
+        return isinstance(value, (int, float)) and not isinstance(value, bool)
+
+    for path in sorted(gates.glob("*/comparison.json")):
+        doc = load(path)
+        if not isinstance(doc, dict):
+            continue
+        config = doc.get("config")
+        if not isinstance(config, dict):
+            continue
+        name = f"gates/{path.parent.name}/comparison.json"
+        ratio = config.get("sentinel_min_ratio")
+        if numeric(ratio) and not 0.0 < ratio <= 1.0:
+            bad.append(
+                f"{name}: it lets the sentinel fall to {ratio!r} of its baseline, "
+                f"which is not a bound between 0 (exclusive) and 1 (inclusive)"
+            )
+        spread = config.get("sentinel_max_cv")
+        if numeric(spread) and spread <= 0.0:
+            bad.append(
+                f"{name}: it allows the sentinel a coefficient of variation of "
+                f"{spread!r}, which no measured series can stay inside"
+            )
+    return bad
+
+
 def _version_bundle_names_itself_unbound(root) -> list[str]:
     """A version bundle's manifest must name the version it is filed under.
 
@@ -13085,6 +13135,7 @@ def main() -> int:
     bad_gate_samples_meet_the_floor_config_declares = _gate_samples_meet_the_floor_config_declares_unbound(root)
     bad_gate_accuracy_reports_no_invalid_tokens = _gate_accuracy_reports_no_invalid_tokens_unbound(root)
     bad_gate_consistency_rule_is_the_one_its_bar_enforces = _gate_consistency_rule_is_the_one_its_bar_enforces_unbound(root)
+    bad_gate_sentinel_bounds_can_still_catch_something = _gate_sentinel_bounds_can_still_catch_something_unbound(root)
     bad_version_bundle_lists_only_files_it_holds = _version_bundle_lists_only_files_it_holds_unbound(root)
     bad_version_baseline_ref_is_the_prerelease = _version_baseline_ref_is_the_prerelease_unbound(root)
     bad_version_snapshot_follows_the_release_it_records = _version_snapshot_follows_the_release_it_records_unbound(root)
@@ -13608,6 +13659,9 @@ def main() -> int:
         (not bad_gate_consistency_rule_is_the_one_its_bar_enforces,
          "a gate declares a consistency rule its own bar does not hold: "
          + "; ".join(bad_gate_consistency_rule_is_the_one_its_bar_enforces)),
+        (not bad_gate_sentinel_bounds_can_still_catch_something,
+         "a gate declares sentinel bounds that cannot catch anything: "
+         + "; ".join(bad_gate_sentinel_bounds_can_still_catch_something)),
         (not bad_version_bundle_lists_only_files_it_holds,
          "a version bundle lists a file it does not hold: "
          + "; ".join(bad_version_bundle_lists_only_files_it_holds)),
