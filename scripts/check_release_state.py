@@ -10109,6 +10109,54 @@ def _gate_pass_cannot_be_measured_on_a_dirty_tree_unbound(root) -> list[str]:
     return bad
 
 
+def _gate_baseline_worktree_is_not_the_candidate_tree_unbound(root) -> list[str]:
+    """A gate's "before" numbers cannot come from the tree it calls "after".
+
+    ``comparison.json`` names the baseline as ``ref``/``sha``/``worktree`` and the
+    candidate as ``repo``/``sha``.  The baseline worktree is the throwaway
+    checkout the "before" repetitions ran in; if it sits inside the candidate
+    repo, the two sides measured the same files and every ratio is 1.0 dressed as
+    a measurement.  No arm reads ``baseline.worktree`` at all, so a gate can say
+    the baseline is ``<candidate>/benchmarks/tmp`` and stay green.
+
+    Read one containment: the worktree path, normalised, is neither the candidate
+    repo nor a path inside it.  Measured: 74 archived gates name a worktree and
+    every one is a throwaway checkout under ``/tmp`` -- not one sits in the repo.
+
+    Not judged: a gate that states no worktree or no candidate repo, and a
+    non-string on either side -- absence is not containment.
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    if not gates.is_dir():
+        return bad
+    for path in sorted(gates.glob("*/comparison.json")):
+        try:
+            doc = load(path)
+        except (OSError, ValueError):
+            continue
+        if not isinstance(doc, dict):
+            continue
+        baseline = doc.get("baseline")
+        candidate = doc.get("candidate")
+        if not isinstance(baseline, dict) or not isinstance(candidate, dict):
+            continue
+        worktree = baseline.get("worktree")
+        repo = candidate.get("repo")
+        if not isinstance(worktree, str) or not worktree.strip():
+            continue
+        if not isinstance(repo, str) or not repo.strip():
+            continue
+        tree = os.path.normpath(worktree.strip())
+        root_path = os.path.normpath(repo.strip())
+        if tree == root_path or tree.startswith(root_path.rstrip("/") + os.sep):
+            bad.append(
+                f"gates/{path.parent.name}/comparison.json runs the baseline in "
+                f"{worktree!r}, which is inside the candidate tree {repo!r}"
+            )
+    return bad
+
+
 def _version_bundle_names_itself_unbound(root) -> list[str]:
     """A version bundle's manifest must name the version it is filed under.
 
@@ -12768,6 +12816,7 @@ def main() -> int:
     bad_gate_series_is_one_value_per_repetition = _gate_series_is_one_value_per_repetition_unbound(root)
     bad_gate_provenance_is_a_reading_the_machine_can_have = _gate_provenance_is_a_reading_the_machine_can_have_unbound(root)
     bad_gate_pass_cannot_be_measured_on_a_dirty_tree = _gate_pass_cannot_be_measured_on_a_dirty_tree_unbound(root)
+    bad_gate_baseline_worktree_is_not_the_candidate_tree = _gate_baseline_worktree_is_not_the_candidate_tree_unbound(root)
     bad_version_bundle_lists_only_files_it_holds = _version_bundle_lists_only_files_it_holds_unbound(root)
     bad_version_baseline_ref_is_the_prerelease = _version_baseline_ref_is_the_prerelease_unbound(root)
     bad_version_snapshot_follows_the_release_it_records = _version_snapshot_follows_the_release_it_records_unbound(root)
@@ -13273,6 +13322,9 @@ def main() -> int:
         (not bad_gate_pass_cannot_be_measured_on_a_dirty_tree,
          "a gate certifies a pass over a dirty candidate worktree: "
          + "; ".join(bad_gate_pass_cannot_be_measured_on_a_dirty_tree)),
+        (not bad_gate_baseline_worktree_is_not_the_candidate_tree,
+         "a gate runs its baseline inside the candidate tree: "
+         + "; ".join(bad_gate_baseline_worktree_is_not_the_candidate_tree)),
         (not bad_version_bundle_lists_only_files_it_holds,
          "a version bundle lists a file it does not hold: "
          + "; ".join(bad_version_bundle_lists_only_files_it_holds)),

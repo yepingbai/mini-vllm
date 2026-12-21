@@ -54508,3 +54508,11 @@ lane1 提的第一百四十一号只读臂是「门禁内嵌的 `accuracy` 块�
 施工 `db7b621b`、裁决 `3b4395f4`，以 `-x` 摘到 `prerelease`。`check_release_state.py --ref HEAD` 报 `problems: []`，`check_evidence.py` 为 `RESULT: PASS`（仅剩既有 WARN）。
 
 全量切片 240 个文件，实测 **3766 passed / 0 failed**，与 `pytest.json` 的预测一致（3749 + 17）。
+
+## 7.890 第 234759 轮：基线工作区不能就是候选树（新增只读臂，无性能主张）
+
+`comparison.json` 把基线记成 `ref`/`sha`/`worktree`，候选记成 `repo`/`sha`。`worktree` 是跑“之前”那几次的临时检出；**如果它落在候选仓库里面，两边量的就是同一批文件**，所有比值都是 1.0 装扮成的测量。这个字段一条臂都没读过，于是一份门禁可以把基线写成 `<候选>/benchmarks/tmp` 并保持全绿。
+
+判一条包含关系：把工作区路径规范化后，它既不是候选仓库本身，也不在它里面（前缀 + 分隔符，防止 `mini-vllm-baseline` 这种同前缀的兄弟目录误判）。实测 **74 份门禁都写了工作区，全部是 `/tmp` 下的临时检出，一份都不在仓库里**。没写工作区或没写候选仓库的、以及任一侧不是字符串的，都不判。
+
+新增 `tests/test_check_release_state_gate_baseline_worktree_is_not_the_candidate_tree.py`（17 个用例）。切片 241 个文件，基线 3766 → 3783（+17）。
