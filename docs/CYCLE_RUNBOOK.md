@@ -54659,3 +54659,13 @@ lane1 提的第一百四十一号只读臂是「门禁内嵌的 `accuracy` 块�
 `check_release_state.py --ref HEAD` 报 `problems: []`，`check_evidence.py` 为 `RESULT: PASS`（仅剩既有 WARN）。
 
 全量切片 247 个文件，实测 **3891 passed / 0 failed**，与 `pytest.json` 的预测一致（3870 + 21）。施工在 T+6 前（02:23:45 vs 02:28:49）已提交，整轮约 13 分钟。
+
+## 7.906 第 023730 轮：一份提案记录里不能有两条同 id 的提案（新增只读臂，无性能主张）
+
+`gates/<run>/proposals.json` 记的是只读车道交了哪些提案，`proposals_decision.json` 按 **id** 批准其中一条。已有几条臂把被批准的 id 和提案文件、轮次名、ledger 行绑在一起——**没有一条臂读这些 id 彼此之间的关系**。于是一份文件可以列出两条同 id 的提案，而“批准这个 id”就同时指了两件不同的工作，所有臂照样全绿。
+
+判一条：同一份 `proposals.json` 里带 id 的提案，id 必须互不相同；重复的按出现次数报。没有 id 的老记录（十份，每份 8 条）、空字符串 id、以及 `proposals` 不是列表的，都不判——沉默不是重复。
+
+实测 **280 份归档提案文件共 1506 条带 id 的提案，没有一份重复**；十份更老的文件根本没写 id。
+
+新增 `tests/test_check_release_state_proposal_id_is_its_own_in_its_file.py`（14 个用例）。切片 248 个文件，基线 3891 → 3905（+14）。

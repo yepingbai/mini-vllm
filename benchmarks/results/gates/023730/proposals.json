@@ -1,0 +1,37 @@
+{
+ "run_id": "023730",
+ "branch": "bench-dev-improved-023730-agent1",
+ "proposals": [
+  {
+   "id": "023730-reader-proposal-id-unique",
+   "lane": "lane1-readonly-reader",
+   "title": "no two proposals in one record may answer to the same id",
+   "why": "proposals.json lists what the lanes filed and proposals_decision.json approves one by id. The arms bind the approved id to the proposals file, to the round name and to the ledger row, but none reads the ids against each other: a file may list two proposals under one id, and an approval of that id then names two different pieces of work while every arm stays green. 280 archived proposal files list 1506 proposals with an id, and no file repeats one; ten older files list their proposals without ids and are not judged.",
+   "files": [
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_proposal_id_is_its_own_in_its_file.py"
+   ],
+   "timed_path_touched": false
+  },
+  {
+   "id": "023730-perf-attention-tile",
+   "lane": "lane2-perf",
+   "title": "widen the fused attention tile to the full decode batch",
+   "why": "decode_b8 is the largest term of the index; the tile is the one timed change left.",
+   "files": [
+    "mini_vllm/attention.py"
+   ],
+   "timed_path_touched": true
+  },
+  {
+   "id": "023730-bench-ttft-series",
+   "lane": "lane3-bench",
+   "title": "carry the per-repetition first-token series into the gate artifact",
+   "why": "ttft_values is already archived; collapsing it into a p50 discards what the gate paid for.",
+   "files": [
+    "scripts/run_gate.py"
+   ],
+   "timed_path_touched": true
+  }
+ ]
+}

@@ -10470,6 +10470,51 @@ def _gate_sentinel_bounds_can_still_catch_something_unbound(root) -> list[str]:
     return bad
 
 
+def _proposal_id_is_its_own_in_its_file_unbound(root) -> list[str]:
+    """No two proposals filed in one record may answer to the same id.
+
+    ``gates/<run>/proposals.json`` lists what the read-only lanes filed, and
+    ``proposals_decision.json`` approves one of them *by id*.  The arms that read
+    those files bind the approved id to the proposals file, to the round's name
+    and to the ledger row, but none reads the ids against each other: a file may
+    list two proposals under one id, and an approval of that id then names two
+    different pieces of work while every arm stays green.
+
+    Read one relation per file: the ids it lists are distinct.  A repeated id is
+    reported with the number of times it appears.
+
+    Measured: 280 archived proposal files list 1506 proposals with an id, and no
+    file repeats one; ten older files list their proposals without ids at all and
+    are not judged, since silence is not a duplicate.
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    if not gates.is_dir():
+        return bad
+    for path in sorted(gates.glob("*/proposals.json")):
+        doc = load(path)
+        if not isinstance(doc, dict):
+            continue
+        proposals = doc.get("proposals")
+        if not isinstance(proposals, list):
+            continue
+        counts: dict[str, int] = {}
+        for entry in proposals:
+            if not isinstance(entry, dict):
+                continue
+            name = entry.get("id")
+            if not isinstance(name, str) or not name:
+                continue
+            counts[name] = counts.get(name, 0) + 1
+        for name, times in counts.items():
+            if times > 1:
+                bad.append(
+                    f"gates/{path.parent.name}/proposals.json lists {name!r} "
+                    f"{times} times, so an approval of it names {times} proposals"
+                )
+    return bad
+
+
 def _version_bundle_names_itself_unbound(root) -> list[str]:
     """A version bundle's manifest must name the version it is filed under.
 
@@ -13136,6 +13181,7 @@ def main() -> int:
     bad_gate_accuracy_reports_no_invalid_tokens = _gate_accuracy_reports_no_invalid_tokens_unbound(root)
     bad_gate_consistency_rule_is_the_one_its_bar_enforces = _gate_consistency_rule_is_the_one_its_bar_enforces_unbound(root)
     bad_gate_sentinel_bounds_can_still_catch_something = _gate_sentinel_bounds_can_still_catch_something_unbound(root)
+    bad_proposal_id_is_its_own_in_its_file = _proposal_id_is_its_own_in_its_file_unbound(root)
     bad_version_bundle_lists_only_files_it_holds = _version_bundle_lists_only_files_it_holds_unbound(root)
     bad_version_baseline_ref_is_the_prerelease = _version_baseline_ref_is_the_prerelease_unbound(root)
     bad_version_snapshot_follows_the_release_it_records = _version_snapshot_follows_the_release_it_records_unbound(root)
@@ -13662,6 +13708,9 @@ def main() -> int:
         (not bad_gate_sentinel_bounds_can_still_catch_something,
          "a gate declares sentinel bounds that cannot catch anything: "
          + "; ".join(bad_gate_sentinel_bounds_can_still_catch_something)),
+        (not bad_proposal_id_is_its_own_in_its_file,
+         "two proposals in one record answer to the same id: "
+         + "; ".join(bad_proposal_id_is_its_own_in_its_file)),
         (not bad_version_bundle_lists_only_files_it_holds,
          "a version bundle lists a file it does not hold: "
          + "; ".join(bad_version_bundle_lists_only_files_it_holds)),
