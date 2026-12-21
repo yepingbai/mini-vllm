@@ -4,7 +4,7 @@
  "approved": {
   "id": "211019-reader-gate-ttft-spread",
   "landed": {
-   "commit": "PENDING",
+   "commit": "13af447e",
    "files": [
     "scripts/check_release_state.py",
     "tests/test_check_release_state_gate_ttft_spread_is_the_rows_spread.py"
