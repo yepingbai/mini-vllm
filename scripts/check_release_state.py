@@ -8771,6 +8771,60 @@ def _gate_ttft_values_are_the_rows_series_unbound(root) -> list[str]:
     return bad
 
 
+def _raw_sample_resource_readings_are_in_their_domain_unbound(root) -> list[str]:
+    """A sample's resource readings must lie in the range they are measured in.
+
+    ``gates/<run>/raw.json`` records two resource figures beside the timings:
+    ``peak_rss_mb``, the resident memory the request peaked at in megabytes, and
+    ``cpu_util``, the share of the machine's processor time the request used.
+    No arm reads either of them.  Memory is a quantity the harness samples
+    itself, so it is never zero for a process that has loaded a checkpoint; and
+    utilization is a share of one machine, so it lies inside ``(0, 1]`` -- a
+    sample claiming no resident memory, or a share above the whole machine,
+    states a reading its own units cannot produce while every timing beside it
+    still reads as measured.
+
+    Measured: 3360 samples across 70 archived ``raw.json`` files state both
+    figures; every peak is positive (the smallest is 4250.4 MB) and every share
+    lies inside ``(0, 1]`` (the observed range is 0.246 to 0.751).
+
+    Not judged: a file or side that is not an object, a case whose samples are
+    not a list, a sample that is not an object, and any figure that is absent or
+    not a number -- silence is not a reading.
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    if not gates.is_dir():
+        return bad
+    for path in sorted(gates.glob("*/raw.json")):
+        doc = load(path)
+        if not isinstance(doc, dict):
+            continue
+        for side in ("baseline", "candidate"):
+            cases = doc.get(side)
+            if not isinstance(cases, dict):
+                continue
+            for case in sorted(cases):
+                samples = cases[case]
+                if not isinstance(samples, list):
+                    continue
+                for index, sample in enumerate(samples):
+                    if not isinstance(sample, dict):
+                        continue
+                    where = (f"gates/{path.parent.name}/raw.json: {side}.{case}"
+                             f"[{index}]")
+                    memory = sample.get("peak_rss_mb")
+                    if (isinstance(memory, (int, float))
+                            and not isinstance(memory, bool) and memory <= 0):
+                        bad.append(f"{where} states peak_rss_mb={memory!r}")
+                    share = sample.get("cpu_util")
+                    if (isinstance(share, (int, float))
+                            and not isinstance(share, bool)
+                            and not 0.0 < share <= 1.0):
+                        bad.append(f"{where} states cpu_util={share!r} outside (0, 1]")
+    return bad
+
+
 def _version_bundle_names_itself_unbound(root) -> list[str]:
     """A version bundle's manifest must name the version it is filed under.
 
@@ -11409,6 +11463,7 @@ def main() -> int:
     bad_raw_sample_percentiles_are_ordered = _raw_sample_percentiles_are_ordered_unbound(root)
     bad_raw_sample_decode_rate_clears_its_end_to_end_rate = _raw_sample_decode_rate_clears_its_end_to_end_rate_unbound(root)
     bad_gate_ttft_values_are_the_rows_series = _gate_ttft_values_are_the_rows_series_unbound(root)
+    bad_raw_sample_resource_readings_are_in_their_domain = _raw_sample_resource_readings_are_in_their_domain_unbound(root)
     bad_version_bundle_lists_only_files_it_holds = _version_bundle_lists_only_files_it_holds_unbound(root)
     bad_version_baseline_ref_is_the_prerelease = _version_baseline_ref_is_the_prerelease_unbound(root)
     bad_version_snapshot_follows_the_release_it_records = _version_snapshot_follows_the_release_it_records_unbound(root)
@@ -11850,6 +11905,9 @@ def main() -> int:
         (not bad_gate_ttft_values_are_the_rows_series,
          "a gate's ttft series is not the series its ledger row files: "
          + "; ".join(bad_gate_ttft_values_are_the_rows_series)),
+        (not bad_raw_sample_resource_readings_are_in_their_domain,
+         "a raw sample's resource reading is outside its own domain: "
+         + "; ".join(bad_raw_sample_resource_readings_are_in_their_domain)),
         (not bad_version_bundle_lists_only_files_it_holds,
          "a version bundle lists a file it does not hold: "
          + "; ".join(bad_version_bundle_lists_only_files_it_holds)),

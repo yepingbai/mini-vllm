@@ -1,0 +1,32 @@
+{
+ "run_id": "174613",
+ "agent": "agent1",
+ "base_sha": "5d5ea3155fa926f647bf658a90dc687ebaae1699",
+ "proposals": [
+  {
+   "id": "174613-reader-resource-domain",
+   "lane": "lane1",
+   "kind": "read_only_reader_arm",
+   "title": "a raw sample's resource readings must lie in their own domain",
+   "why": "raw.json records peak_rss_mb and cpu_util per repetition and no arm reads either; a sample claiming no resident memory or a share above the whole machine states a reading its units cannot produce",
+   "files": [
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_raw_sample_resource_readings_are_in_their_domain.py"
+   ]
+  },
+  {
+   "id": "174613-lane2-perf",
+   "lane": "lane2",
+   "kind": "perf",
+   "title": "decode attention block reuse",
+   "why": "unmeasured candidate; a perf change cannot share a read-only round"
+  },
+  {
+   "id": "174613-lane3-bench",
+   "lane": "lane3",
+   "kind": "bench_harness",
+   "title": "gate round startup overhead",
+   "why": "touches the measured path, out of scope for a read-only round"
+  }
+ ]
+}

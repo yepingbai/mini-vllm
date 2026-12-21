@@ -1,0 +1,24 @@
+{
+ "run_id": "174613",
+ "tl": "agent1",
+ "approved": {
+  "id": "174613-reader-resource-domain",
+  "landed": {
+   "commit": "PENDING",
+   "files": [
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_raw_sample_resource_readings_are_in_their_domain.py"
+   ]
+  }
+ },
+ "rejected": [
+  {
+   "id": "174613-lane2-perf",
+   "why": "one variable per round: the reader arm is this round's only change; a perf candidate needs its own gate"
+  },
+  {
+   "id": "174613-lane3-bench",
+   "why": "the harness change touches the measured path and is out of scope for a read-only round"
+  }
+ ]
+}
