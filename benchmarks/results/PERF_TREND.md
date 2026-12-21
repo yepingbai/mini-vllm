@@ -7,7 +7,7 @@
 
 - 最近 accepted：`033005`，perf_index **1.100**
 - 累计 accepted 倍数（几何链乘，非端到端）：**2.837×**——11 版逐轮同轮 ABBA 比值连乘，非端到端 A/B；端点实测 2.01×（95% CI 1.90–2.11，gates/204001）
-- accepted / 总轮次：**11 / 1539**
+- accepted / 总轮次：**11 / 1540**
 - 最新 B1：**15.94 tok/s**；B8：**78.76 tok/s**；prefill512 TTFT：**902 ms**（最后一条 accepted：`033005` · 2026-12-03）
 
 ## perf_index 曲线
@@ -1636,6 +1636,7 @@ TL 批的是 `lane7-030321-row-dependent-decode-panel-count`：把 `mini_vllm/la
 | 1537 | `105424` | 2026-12-21T10:54:53 | rejected | — | — → — | — → — | — → — | None/None | no perf claim: one read-only reader arm (a snapshot must measure under the contract its own round recorded), timed path untouched |
 | 1538 | `111720` | 2026-12-21T11:17:57 | rejected | — | — → — | — → — | — → — | None/None | no perf claim: one read-only reader arm (a snapshot's reason line must be the reason its own row filed), timed path untouched |
 | 1539 | `113419` | 2026-12-21T11:35:31 | rejected | — | — → — | — → — | — → — | None/None | no perf claim: one read-only reader arm (the board's headline must be the readings of the bundle it calls latest), timed path untouched |
+| 1540 | `115231` | 2026-12-21T11:54:00 | rejected | — | — → — | — → — | — → — | None/None | no perf claim: one read-only reader arm (a bundle must name the proposal its own ledger row filed), timed path untouched |
 
 ## 读图规则
 

@@ -4948,6 +4948,62 @@ def _version_bundle_reason_is_the_reason_its_row_filed_unbound(root) -> list[str
     return bad
 
 
+def _version_bundle_proposal_is_the_one_its_round_filed_unbound(root) -> list[str]:
+    """A snapshot must name the proposal its own round filed.
+
+    ``versions/vNNN/manifest.json`` names the ``proposal_id`` a release was built
+    from, and the ledger row the bundle cites records the proposal its cycle
+    actually filed.  The arms that read a bundle read its factor, its bar, its
+    accuracy, its table, its contract and its reason; none reads this id, so a
+    snapshot could credit a release to a proposal no round ever filed -- the
+    bundle and the row would attribute the same change to two different arms, and
+    the approval trail behind the release would stop at a name that never existed.
+    A row that filed no proposal makes no claim to check against, so it is out of
+    scope; a row that filed one must be echoed exactly, not shortened or reworded.
+    Measured: 11 bundles, every one naming the same proposal id its row filed.
+    """
+    bad: list[str] = []
+    versions = Path(root) / "benchmarks" / "results" / "versions"
+    if not versions.is_dir():
+        return bad
+    for path in sorted(versions.glob("v*/manifest.json")):
+        try:
+            manifest = load(path)
+        except (OSError, ValueError):
+            continue
+        if not isinstance(manifest, dict) or not manifest:
+            continue
+        bundle = path.parent.name
+        cited = manifest.get("ledger_entry")
+        if not isinstance(cited, str) or not cited:
+            continue
+        row_path = Path(root) / cited
+        if not row_path.is_file():
+            continue
+        try:
+            row = load(row_path)
+        except (OSError, ValueError):
+            continue
+        if not isinstance(row, dict) or not row:
+            continue
+        recorded = row.get("proposal_id")
+        if not isinstance(recorded, str) or not recorded:
+            continue
+        stated = manifest.get("proposal_id")
+        if not isinstance(stated, str) or not stated:
+            bad.append(
+                f"versions/{bundle}/manifest.json names no proposal but its row filed "
+                f"{recorded!r}"
+            )
+            continue
+        if stated != recorded:
+            bad.append(
+                f"versions/{bundle}/manifest.json names the proposal {stated!r} but "
+                f"{cited} filed {recorded!r}"
+            )
+    return bad
+
+
 def _version_bundle_contract_is_the_one_its_round_ran_unbound(root) -> list[str]:
     """A snapshot must measure under the contract its own round recorded.
 
@@ -9358,6 +9414,7 @@ def main() -> int:
     bad_version_bundle_contract_is_the_one_its_round_ran = _version_bundle_contract_is_the_one_its_round_ran_unbound(root)
     bad_version_bundle_reason_is_the_reason_its_row_filed = _version_bundle_reason_is_the_reason_its_row_filed_unbound(root)
     bad_dashboard_summary_reads_the_bundle_it_names = _dashboard_summary_reads_the_bundle_it_names_unbound(root)
+    bad_version_bundle_proposal_is_the_one_its_round_filed = _version_bundle_proposal_is_the_one_its_round_filed_unbound(root)
     bad_version_bundle_lists_only_files_it_holds = _version_bundle_lists_only_files_it_holds_unbound(root)
     bad_version_baseline_ref_is_the_prerelease = _version_baseline_ref_is_the_prerelease_unbound(root)
     bad_version_snapshot_follows_the_release_it_records = _version_snapshot_follows_the_release_it_records_unbound(root)
@@ -9712,6 +9769,9 @@ def main() -> int:
         (not bad_dashboard_summary_reads_the_bundle_it_names,
          "the board prints a headline its own latest bundle does not hold: "
          + "; ".join(bad_dashboard_summary_reads_the_bundle_it_names)),
+        (not bad_version_bundle_proposal_is_the_one_its_round_filed,
+         "a bundle names a proposal its own row never filed: "
+         + "; ".join(bad_version_bundle_proposal_is_the_one_its_round_filed)),
         (not bad_version_bundle_lists_only_files_it_holds,
          "a version bundle lists a file it does not hold: "
          + "; ".join(bad_version_bundle_lists_only_files_it_holds)),
