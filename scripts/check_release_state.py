@@ -10262,6 +10262,61 @@ def _gate_candidate_branch_denotes_its_run_unbound(root) -> list[str]:
     return bad
 
 
+def _gate_samples_meet_the_floor_config_declares_unbound(root) -> list[str]:
+    """A gate cannot archive fewer samples than its own config declares a floor for.
+
+    ``config.min_samples`` is read only by ``_gate_warmup_fields_unbound``, which
+    asks whether it was declared beside ``burn_in`` and ``cooldown`` -- never
+    whether the run honoured it.  The arms that read ``samples`` compare it with
+    the series length, with the other side, and with the ledger row; none compares
+    it with the floor the config itself names, so a gate can declare that its
+    ratios are medians of at least two samples and then archive a single one, and
+    every arm stays green while the number it publishes is a single reading
+    dressed as a median.
+
+    Measured: 65 archived configs declare ``min_samples``, every one declares 2,
+    and not one case-side archives fewer than that.
+
+    Not judged: a comparison file with no config, a config that declares no
+    ``min_samples`` (the older schema), a floor that is not a positive integer,
+    and a case-side that archives no ``samples`` at all -- silence, not
+    disagreement.
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    if not gates.is_dir():
+        return bad
+    for path in sorted(gates.glob("*/comparison.json")):
+        doc = load(path)
+        if not isinstance(doc, dict):
+            continue
+        config = doc.get("config")
+        if not isinstance(config, dict):
+            continue
+        floor = config.get("min_samples")
+        if isinstance(floor, bool) or not isinstance(floor, int) or floor < 1:
+            continue
+        metrics = doc.get("metrics")
+        if not isinstance(metrics, dict):
+            continue
+        for case, sides in sorted(metrics.items()):
+            if not isinstance(sides, dict):
+                continue
+            for side, block in sorted(sides.items()):
+                if not isinstance(block, dict):
+                    continue
+                samples = block.get("samples")
+                if isinstance(samples, bool) or not isinstance(samples, int):
+                    continue
+                if samples < floor:
+                    bad.append(
+                        f"gates/{path.parent.name}/comparison.json case {case!r} "
+                        f"side {side!r} archives {samples} sample(s), but its own "
+                        f"config declares min_samples={floor}"
+                    )
+    return bad
+
+
 def _version_bundle_names_itself_unbound(root) -> list[str]:
     """A version bundle's manifest must name the version it is filed under.
 
@@ -12924,6 +12979,7 @@ def main() -> int:
     bad_gate_baseline_worktree_is_not_the_candidate_tree = _gate_baseline_worktree_is_not_the_candidate_tree_unbound(root)
     bad_gate_candidate_repo_is_the_archive_it_is_filed_in = _gate_candidate_repo_is_the_archive_it_is_filed_in_unbound(root)
     bad_gate_candidate_branch_denotes_its_run = _gate_candidate_branch_denotes_its_run_unbound(root)
+    bad_gate_samples_meet_the_floor_config_declares = _gate_samples_meet_the_floor_config_declares_unbound(root)
     bad_version_bundle_lists_only_files_it_holds = _version_bundle_lists_only_files_it_holds_unbound(root)
     bad_version_baseline_ref_is_the_prerelease = _version_baseline_ref_is_the_prerelease_unbound(root)
     bad_version_snapshot_follows_the_release_it_records = _version_snapshot_follows_the_release_it_records_unbound(root)
@@ -13438,6 +13494,9 @@ def main() -> int:
         (not bad_gate_candidate_branch_denotes_its_run,
          "a gate measured a branch that does not denote its own round: "
          + "; ".join(bad_gate_candidate_branch_denotes_its_run)),
+        (not bad_gate_samples_meet_the_floor_config_declares,
+         "a gate archives fewer samples than the floor its own config declares: "
+         + "; ".join(bad_gate_samples_meet_the_floor_config_declares)),
         (not bad_version_bundle_lists_only_files_it_holds,
          "a version bundle lists a file it does not hold: "
          + "; ".join(bad_version_bundle_lists_only_files_it_holds)),

@@ -54581,3 +54581,11 @@ lane1 提的第一百四十一号只读臂是「门禁内嵌的 `accuracy` 块�
 - **内嵌 `accuracy.git_dirty` 要和 `candidate.dirty` 一致**——量出来 72 份里 **32 份不一致**，而且它们是对的：门禁可以先在干净树上计时、再去脏树上跑精度。要 arm 就得给一半归档挂特例，那这条臂等于什么都没说。
 
 `proposals.json` 记两条 `outcome: rejected` 与各自的量测数字；`no_gate.json`/ledger 沿用 `142900` 的超时形状（`decision=timeout`、`failure_reasons=["construction_timeout"]`、不带 `cycle`、不写没跑过的 `test_suite`）。分支保留，锁释放。
+
+## 7.898 第 012003-r2 轮：门禁归档的样本数不能低于它自己声明的下限（新增只读臂，无性能主张）
+
+`config.min_samples` 只被 `_gate_warmup_fields_unbound` 读过，而那条只问“有没有和 `burn_in`/`cooldown` 一起声明”，**从不问这一跑有没有守住它**。读 `samples` 的臂有三条：对系列长度、对另一侧、对 ledger 行——没有一条把它和 config 自己写的下限比。于是门禁可以声明“比值是至少两次读数的中位数”，然后归档一次读数，而所有臂全绿，把一个单次读数当中位数发出去。
+
+判一条下界：`config.min_samples` 是正整数时，每一个 case/每一侧的 `samples` 都不得小于它。实测 **65 份 config 声明了下限（全是 2），没有一处违约**。没写 config 的、没写下限的（更老的 schema）、下限不是正整数/是布尔的、以及没写 `samples` 的，都不判。
+
+新增 `tests/test_check_release_state_gate_samples_meet_the_floor_config_declares.py`（19 个用例）。切片 244 个文件，基线 3812 → 3831（+19）。

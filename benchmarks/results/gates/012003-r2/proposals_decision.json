@@ -1,0 +1,24 @@
+{
+ "run_id": "012003-r2",
+ "approved": {
+  "id": "012003-r2-reader-samples-meet-the-floor",
+  "landed": {
+   "commit": "PENDING",
+   "files": [
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_gate_samples_meet_the_floor_config_declares.py"
+   ]
+  }
+ },
+ "rejected": [
+  {
+   "id": "012003-r2-perf-attention-tile",
+   "reason": "the perf route is measured exhausted: eleven rounds of this kind have landed under the 1.03 bar."
+  },
+  {
+   "id": "012003-r2-bench-ttft-series",
+   "reason": "run_gate.py is the instrument the index is measured with; a round cannot change it and still claim comparability."
+  }
+ ],
+ "one_variable": "one reader variable: a hundred-and-seventy-third read-only reader arm. No timed file is read or written."
+}
