@@ -4,7 +4,7 @@
  "approved": {
   "id": "173411-reader-gate-row-series",
   "landed": {
-   "commit": "PENDING",
+   "commit": "05b62d26",
    "files": [
     "scripts/check_release_state.py",
     "tests/test_check_release_state_gate_ttft_values_are_the_rows_series.py"
