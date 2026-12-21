@@ -54903,3 +54903,13 @@ lane1 提的第一百四十一号只读臂是「门禁内嵌的 `accuracy` 块�
 `check_release_state.py --ref HEAD` 报 `problems: []`，`check_evidence.py` 为 `RESULT: PASS`（仅剩既有 WARN）。
 
 全量切片 259 个文件，实测 **4077 passed / 0 failed**，与 `pytest.json` 的预测一致（4062 + 15）。施工在 T+6 前（05:40:06 vs 05:44:33）已提交，整轮约 15 分钟。
+
+## 7.930 第 055600 轮：一轮从哪个提交起跑，那个提交必须在这座仓库里打得开（新增只读臂，无性能主张）
+
+每条 ledger 行都盖着 `base_sha`：这一轮从 `prerelease` 的哪个尖端切出分支。这是整轮比较的参照点——`comparison.json` 里的比值是相对它算的。裁决里落地的那个提交有自己的臂去打开，发布戳也有自己的臂，**唯独行上这个参照点没有任何臂去解析过**。于是行可以声称自己从一个仓库里并不存在的提交起跑（打错一位，或来自别的克隆），而它报的比较就彻底没有参照，其余读者却全绿。
+
+判一条：ledger 行里十六进制的 `base_sha`，必须能在本仓库里 `cat-file -e <sha>^{commit}` 打开。没有该字段、空值、以及早年行写的词标记（`PENDING`）不判——那是缺指针，不是坏指针；整份 ledger 文件形状不是对象也不判，那是 `ledger_integrity` 的题目。
+
+实测 **258 行带十六进制 `base_sha`，258 个都能在本次克隆里打开**。
+
+新增 `tests/test_check_release_state_base_sha_is_a_commit_the_archive_holds.py`（17 个用例）。第一版把 ledger 文件按 list 逐行读，实测那个分支永远不进——`load()` 对非对象一律返回 `{}`（list 形状由 `ledger_integrity` 拒绝），改成“形状不是对象就跳过”并把用例期望改成静默后归零。切片 260 个文件，基线 4077 → 4094（+17）。

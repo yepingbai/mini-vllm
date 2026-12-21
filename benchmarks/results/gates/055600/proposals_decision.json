@@ -1,0 +1,27 @@
+{
+ "run_id": "055600",
+ "cycle": "055600",
+ "approved": {
+  "id": "055600-p1",
+  "lane": "readonly-verifier",
+  "title": "the base a round branched from must be a commit the archive holds",
+  "landed": {
+   "commit": null,
+   "files": [
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_base_sha_is_a_commit_the_archive_holds.py"
+   ]
+  }
+ },
+ "rejected": [
+  {
+   "id": "055600-p2",
+   "reason": "one variable per round: the approved read-only arm already takes this round, and a perf change cannot be judged without a gate run (perf route measured exhausted)"
+  },
+  {
+   "id": "055600-p3",
+   "reason": "bench-instrumentation change would touch the timed path's inputs and cannot be judged in a no_gate round"
+  }
+ ],
+ "one_variable": "one read-only arm in scripts/check_release_state.py plus its test module; no timed path touched"
+}

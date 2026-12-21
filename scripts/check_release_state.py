@@ -11084,6 +11084,61 @@ def _retries_are_numbered_from_two_without_gaps_unbound(root) -> list[str]:
     return bad
 
 
+def _base_sha_is_a_commit_the_archive_holds_unbound(root) -> list[str]:
+    """The base a round branched from must be a commit this clone can open.
+
+    Every ledger row stamps ``base_sha``: the ``prerelease`` tip the round cut its
+    branch from.  The landed commit a decision names is opened by its own arm, and
+    the publish stamps are opened by theirs -- ``base_sha`` was the one object name
+    on a row that no arm ever resolved, so a row could claim it started from a sha
+    the archive does not hold (a typo, or a commit from another clone) and the
+    comparison it reports would have no reference point at all while every reader
+    stayed green.  Measured: 258 rows carry a hexadecimal ``base_sha``, all 258
+    open in this clone.
+
+    Not judged: a row with no ``base_sha``, a blank value, the word markers older
+    rounds wrote instead of a sha (``PENDING``) -- a missing pointer rather than a
+    broken one -- and a ledger file whose shape is not an object at all, which is
+    ``ledger_integrity``'s finding.
+    """
+    bad: list[str] = []
+    try:
+        probe = subprocess.run(
+            ["git", "-C", str(root), "rev-parse", "--git-dir"],
+            capture_output=True,
+            text=True,
+        )
+    except (OSError, subprocess.SubprocessError):
+        return bad
+    if probe.returncode != 0:
+        return bad
+    hexish = re.compile(r"[0-9a-f]{7,40}")
+    ledger = Path(root) / "benchmarks" / "ledger"
+    if not ledger.is_dir():
+        return bad
+    seen: dict[str, bool] = {}
+    for path in sorted(ledger.glob("*.json")):
+        doc = load(path)
+        if not isinstance(doc, dict):
+            # A list-shaped ledger file is refused as a row by ledger_integrity;
+            # here it is not a row at all, so there is no base_sha to open.
+            continue
+        for row in (doc,):
+            base = row.get("base_sha")
+            if not (isinstance(base, str) and hexish.fullmatch(base.strip())):
+                continue
+            base = base.strip()
+            if base not in seen:
+                seen[base] = _commit_object_exists_here(root, base)
+            if not seen[base]:
+                run = row.get("run_id") or path.stem
+                bad.append(
+                    f"{run}: ledger base_sha {base!r} is not a commit this clone holds, "
+                    "so the round's comparison has no reference point the archive can open"
+                )
+    return bad
+
+
 def _version_bundle_names_itself_unbound(root) -> list[str]:
     """A version bundle's manifest must name the version it is filed under.
 
@@ -13762,6 +13817,7 @@ def main() -> int:
     bad_no_gate_round_files_no_measurement = _no_gate_round_files_no_measurement_unbound(root)
     bad_gate_round_files_the_measurement_it_judged = _gate_round_files_the_measurement_it_judged_unbound(root)
     bad_retries_are_numbered_from_two_without_gaps = _retries_are_numbered_from_two_without_gaps_unbound(root)
+    bad_base_sha_is_a_commit_the_archive_holds = _base_sha_is_a_commit_the_archive_holds_unbound(root)
     bad_version_bundle_lists_only_files_it_holds = _version_bundle_lists_only_files_it_holds_unbound(root)
     bad_version_baseline_ref_is_the_prerelease = _version_baseline_ref_is_the_prerelease_unbound(root)
     bad_version_snapshot_follows_the_release_it_records = _version_snapshot_follows_the_release_it_records_unbound(root)
@@ -14324,6 +14380,9 @@ def main() -> int:
         (not bad_retries_are_numbered_from_two_without_gaps,
          "a run's retries are not numbered from two without gaps: "
          + "; ".join(bad_retries_are_numbered_from_two_without_gaps)),
+        (not bad_base_sha_is_a_commit_the_archive_holds,
+         "a round's base_sha is not a commit the archive holds: "
+         + "; ".join(bad_base_sha_is_a_commit_the_archive_holds)),
         (not bad_version_bundle_lists_only_files_it_holds,
          "a version bundle lists a file it does not hold: "
          + "; ".join(bad_version_bundle_lists_only_files_it_holds)),
