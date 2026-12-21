@@ -4814,6 +4814,77 @@ def _version_bundle_page_names_the_release_it_draws_unbound(root) -> list[str]:
     return bad
 
 
+def _dashboard_summary_reads_the_bundle_it_names_unbound(root) -> list[str]:
+    """The board's headline must be the readings of the bundle it calls latest.
+
+    ``dashboard.json`` prints the latest index and the latest B1, B8 and prefill
+    TTFT, and ``versions/index.json`` names the bundle those readings come from.
+    The arms that read the board compare it with the page above it and with the
+    round's comparison artifact; none compares the headline with the snapshot the
+    board itself names as latest, so a board could carry one release's index over
+    another release's throughputs.  Measured: the board names v011, and all four of
+    its headline numbers are that bundle's own index and case candidates, equal to
+    the last bit.
+    """
+    bad: list[str] = []
+    versions = Path(root) / "benchmarks" / "results" / "versions"
+    board = Path(root) / "benchmarks" / "results" / "dashboard" / "dashboard.json"
+    if not versions.is_dir() or not board.is_file():
+        return bad
+    try:
+        summary = (load(board) or {}).get("summary") or {}
+    except (OSError, ValueError):
+        return bad
+    if not isinstance(summary, dict) or not summary:
+        return bad
+    try:
+        index = load(versions / "index.json")
+    except (OSError, ValueError):
+        return bad
+    if not isinstance(index, dict) or not index:
+        return bad
+    label = index.get("latest")
+    if not isinstance(label, str) or not label:
+        return bad
+    try:
+        manifest = load(versions / label / "manifest.json")
+    except (OSError, ValueError):
+        return bad
+    if not isinstance(manifest, dict) or not manifest:
+        return bad
+    cases = manifest.get("cases")
+    if not isinstance(cases, dict) or not cases:
+        return bad
+
+    def number(value):
+        return value if isinstance(value, (int, float)) and not isinstance(value, bool) else None
+
+    pairs = (("b1", "decode_b1"), ("b8", "decode_b8"), ("prefill_ms", "prefill_512"))
+    for field, case in pairs:
+        printed = number(summary.get(field))
+        held = cases.get(case)
+        if printed is None or not isinstance(held, dict):
+            continue
+        real = number(held.get("candidate"))
+        if real is None:
+            continue
+        if not math.isclose(float(printed), float(real), rel_tol=1e-12, abs_tol=1e-12):
+            bad.append(
+                f"dashboard.json prints {field}={printed!r} but versions/{label}, the "
+                f"bundle it names latest, measured {real!r} for {case}"
+            )
+    printed_index = number(summary.get("latest_perf_index"))
+    held_index = number(manifest.get("perf_index"))
+    if printed_index is not None and held_index is not None:
+        if not math.isclose(float(printed_index), float(held_index),
+                            rel_tol=1e-12, abs_tol=1e-12):
+            bad.append(
+                f"dashboard.json prints latest_perf_index={printed_index!r} but "
+                f"versions/{label} records {held_index!r}"
+            )
+    return bad
+
+
 def _version_bundle_reason_is_the_reason_its_row_filed_unbound(root) -> list[str]:
     """A snapshot's reason line must be the reason its own ledger row filed.
 
@@ -9286,6 +9357,7 @@ def main() -> int:
     bad_version_bundle_metrics_table_repeats_its_manifest_numbers = _version_bundle_metrics_table_repeats_its_manifest_numbers_unbound(root)
     bad_version_bundle_contract_is_the_one_its_round_ran = _version_bundle_contract_is_the_one_its_round_ran_unbound(root)
     bad_version_bundle_reason_is_the_reason_its_row_filed = _version_bundle_reason_is_the_reason_its_row_filed_unbound(root)
+    bad_dashboard_summary_reads_the_bundle_it_names = _dashboard_summary_reads_the_bundle_it_names_unbound(root)
     bad_version_bundle_lists_only_files_it_holds = _version_bundle_lists_only_files_it_holds_unbound(root)
     bad_version_baseline_ref_is_the_prerelease = _version_baseline_ref_is_the_prerelease_unbound(root)
     bad_version_snapshot_follows_the_release_it_records = _version_snapshot_follows_the_release_it_records_unbound(root)
@@ -9637,6 +9709,9 @@ def main() -> int:
         (not bad_version_bundle_reason_is_the_reason_its_row_filed,
          "a bundle states a reason its own row never filed: "
          + "; ".join(bad_version_bundle_reason_is_the_reason_its_row_filed)),
+        (not bad_dashboard_summary_reads_the_bundle_it_names,
+         "the board prints a headline its own latest bundle does not hold: "
+         + "; ".join(bad_dashboard_summary_reads_the_bundle_it_names)),
         (not bad_version_bundle_lists_only_files_it_holds,
          "a version bundle lists a file it does not hold: "
          + "; ".join(bad_version_bundle_lists_only_files_it_holds)),
