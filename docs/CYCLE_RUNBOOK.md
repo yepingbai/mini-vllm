@@ -54271,3 +54271,7 @@ lane1 提的第一百四十一号只读臂是「门禁内嵌的 `accuracy` 块�
 实测 **74 份归档门禁共 444 个 case-side 速率，每一行记的都是门禁发布的同一个数——没有任何一行发布了门禁没带的速率**。没有 `metrics` 的门禁或行、某一侧缺这个 case、某一侧不是对象、速率缺失或不是数值的，都不判。
 
 新增 `tests/test_check_release_state_gate_throughput_is_the_rows_throughput.py`（20 个用例）。切片 226 个文件，基线 3487 → 3507（+20）。
+
+## 7.858 第 191227 轮：发布后的同一切片
+
+`prerelease` 已到 `971ec31a` 的两个 cherry-pick（施工 `07d8b463`、裁决 `abf0b392`）。同一切片 226 个文件在发布分支上重跑：**3507 passed in 408.07s**（EXIT=0），与 `pytest.json` 记账一致。本轮唯一变量是那条只读臂，计时路径未被读写。
