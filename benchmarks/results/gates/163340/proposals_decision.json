@@ -4,7 +4,7 @@
  "approved": {
   "id": "163340-reader-primary-middle",
   "landed": {
-   "commit": "PENDING",
+   "commit": "83eef93d",
    "files": [
     "scripts/check_release_state.py",
     "tests/test_check_release_state_primary_tok_s_is_the_middle_of_its_series.py"
