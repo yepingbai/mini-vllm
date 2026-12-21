@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-21T23:19:53+0800",
+ "generated_at": "2026-12-21T23:34:21+0800",
  "git": {
-  "branch": "bench-dev-improved-231859-agent1",
-  "head_sha": "e49c8511",
-  "head_subject": "bench: arm a gate's provenance fields as readings rather than placeholders"
+  "branch": "bench-dev-improved-233326-agent1",
+  "head_sha": "db7b621b",
+  "head_subject": "bench: arm a green gate against the dirty flag of the tree it measured"
  },
  "summary": {
-  "cycles": 1590,
+  "cycles": 1591,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 1.0995477010754384,
@@ -19091,6 +19091,18 @@
    "n": 1590,
    "run_id": "231859",
    "created_at": "2026-12-21T23:19:42+0800",
+   "decision": "rejected",
+   "perf_index": null,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 1591,
+   "run_id": "233326",
+   "created_at": "2026-12-21T23:34:10+0800",
    "decision": "rejected",
    "perf_index": null,
    "cumulative": 2.8371683108159402,

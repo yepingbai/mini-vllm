@@ -4,7 +4,7 @@
  "approved": {
   "id": "233326-reader-dirty-pass",
   "landed": {
-   "commit": "PENDING",
+   "commit": "db7b621b",
    "files": [
     "scripts/check_release_state.py",
     "tests/test_check_release_state_gate_pass_cannot_be_measured_on_a_dirty_tree.py"
