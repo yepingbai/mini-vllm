@@ -4,7 +4,7 @@
  "approved": {
   "id": "130051-reader-gate-factor",
   "landed": {
-   "commit": "PENDING",
+   "commit": "269049ae",
    "files": [
     "scripts/check_release_state.py",
     "tests/test_check_release_state_gate_factor_is_the_product_of_its_own_ratios.py"
