@@ -4,7 +4,7 @@
   "approved": {
     "id": "081902-reader-metrics-table",
     "landed": {
-      "commit": "PLACEHOLDER",
+      "commit": "9c50f666",
       "files": [
         "scripts/check_release_state.py",
         "tests/test_check_release_state_version_bundle_metrics_table_names_its_cases.py"
