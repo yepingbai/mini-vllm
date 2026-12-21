@@ -4,7 +4,7 @@
  "approved": {
   "id": "131159-reader-gate-accuracy",
   "landed": {
-   "commit": "PENDING",
+   "commit": "7911d467",
    "files": [
     "scripts/check_release_state.py",
     "tests/test_check_release_state_gate_accuracy_is_the_artifact_it_carries.py"
