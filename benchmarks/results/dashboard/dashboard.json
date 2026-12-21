@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-21T16:34:43+0800",
+ "generated_at": "2026-12-21T16:47:58+0800",
  "git": {
-  "branch": "bench-dev-improved-163340-agent1",
-  "head_sha": "506032ba",
-  "head_subject": "docs: post-publish slice for cycle 162206 (3254 passed)"
+  "branch": "bench-dev-improved-164525-agent1",
+  "head_sha": "f1ef0eac",
+  "head_subject": "bench: read a gate's config against its ledger row's copy"
  },
  "summary": {
-  "cycles": 1564,
+  "cycles": 1565,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 1.0995477010754384,
@@ -18780,6 +18780,18 @@
    "run_id": "154818",
    "created_at": "2026-12-21T15:57:00+08:00",
    "decision": "timeout",
+   "perf_index": null,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 1565,
+   "run_id": "164525",
+   "created_at": "2026-12-21T16:47:23+0800",
+   "decision": "rejected",
    "perf_index": null,
    "cumulative": 2.8371683108159402,
    "b1": null,

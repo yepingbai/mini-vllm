@@ -4,7 +4,7 @@
  "approved": {
   "id": "164525-reader-config-row",
   "landed": {
-   "commit": "PENDING",
+   "commit": "f1ef0eac",
    "files": [
     "scripts/check_release_state.py",
     "tests/test_check_release_state_gate_config_is_the_rows_config.py"
