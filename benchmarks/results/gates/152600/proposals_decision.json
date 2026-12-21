@@ -4,7 +4,7 @@
  "approved": {
   "id": "152600-reader-pytest-pointer",
   "landed": {
-   "commit": null,
+   "commit": "7a9c66ae",
    "files": [
     "scripts/check_release_state.py",
     "tests/test_check_release_state_verdict_points_at_its_own_pytest_record.py"
