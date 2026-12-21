@@ -54873,3 +54873,13 @@ lane1 提的第一百四十一号只读臂是「门禁内嵌的 `accuracy` 块�
 实测 **34 个轮次归档 `gate.json`，34 个都归档了它据以裁决的 `comparison.json`**。
 
 新增 `tests/test_check_release_state_gate_round_files_the_measurement_it_judged.py`（13 个用例）。第一版里“`comparison.json` 是个同名目录”那个用例期望静默，实测会报——同名目录本来就不是测量，改成期望报 1 条之后归零。切片 258 个文件，基线 4049 → 4062（+13）。
+
+## 7.927 第 052143 轮：收敛结果与发布
+
+裁决 rejected（新增只读臂，无性能主张），`perf_index` 记为 `-`，定时路径一字未动。
+
+施工 `8eef5755`、裁决 `15fe2742`，以 `-x` 摘到 `prerelease`。产物沿用既有形状（`no_gate.json` 带 `cycle`/`test_suite`、不写裸 `tl_signoff`），两道检查一次全绿。
+
+`check_release_state.py --ref HEAD` 报 `problems: []`，`check_evidence.py` 为 `RESULT: PASS`（仅剩既有 WARN）。
+
+全量切片 258 个文件，实测 **4062 passed / 0 failed**，与 `pytest.json` 的预测一致（4049 + 13）。施工在 T+6 前（05:23:00 vs 05:27:43）已提交，整轮约 13 分钟。
