@@ -54419,3 +54419,14 @@ lane1 提的第一百四十一号只读臂是「门禁内嵌的 `accuracy` 块�
 施工 `90003b12`、裁决 `ada97da1`，以 `-x` 摘到 `prerelease` 后为 `c479e6b3`、`462d612d`。`check_release_state.py --ref HEAD` 报 `problems: []`，`check_evidence.py` 为 `RESULT: PASS`（仅剩既有的 v009/v010/v011 README 链长告警与 084008 时间戳告警）。
 
 切片 236 个文件，实测 3694 passed / 0 failed，与 `pytest.json` 的预测一致（3677 + 17）。`prerelease` 前进至 `462d612d`。
+
+## 7.879 第 221544 轮：读臂普查——这一轮没有找到还没人读的变量（无施工，无性能主张）
+
+读臂车道先做了普查再动手，结果两个候选都被已有的臂读着：
+
+- 门禁 artifact 的 `test_suite` 计数（含 `passed`）已经由 `_artifact_suite_counts_unbound` 读；实测 1067 对里只有 `001511`、`010139`、`214206` 三行与所引 `pytest.json` 不一致，而这正是既有的祖父集合要豁免的那三行。
+- ledger 行的 `branch` 已经由 `_branch_names_own_run`（经 `_artifact_branch_unbound`）读；把同一条判据套到 ledger 行上，1586 行里有 17 行写的是目的地 `prerelease` 而不是工作分支——那不是可判的漂移，而是要另立豁免的语义分歧，所以没有成臂。
+
+按“一轮只改一个变量”的规矩，宁可这一轮不动手，也不去凑一个已经被读过一遍的变量。定时路径一字未动，按 `no_gate` 记录，裁决 rejected，`failure_reasons` 为 `["no_unread_variable"]`。
+
+切片沿用上一轮的 236 个文件（本轮没有新增模块），预期 3694 与实测一致。

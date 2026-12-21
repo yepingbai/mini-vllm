@@ -1,0 +1,17 @@
+{
+ "run_id": "221544",
+ "scope_file": "/tmp/scope221544.txt",
+ "files": 236,
+ "command": "python -m pytest $(cat /tmp/scope221544.txt) -q",
+ "baseline": {
+  "passed": 3694
+ },
+ "predicted": {
+  "passed": 3694
+ },
+ "passed": 3694,
+ "failed": 0,
+ "errors": 0,
+ "skipped": 0,
+ "note": "timeout round: no new test module, so the slice is unchanged from the previous round's 236 files."
+}
