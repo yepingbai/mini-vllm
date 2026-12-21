@@ -54773,3 +54773,13 @@ lane1 提的第一百四十一号只读臂是「门禁内嵌的 `accuracy` 块�
 实测 **424 个戳同时给出两个 id，424 个对象在本克隆里全都解析得到，且 424 个都恰好是自己那个提交携带的树**。这条臂要跑一遍 git，整份检查多约 3.4 秒。
 
 新增 `tests/test_check_release_state_published_stamp_tree_is_the_tree_its_commit_carries.py`（18 个用例，含一个真 `git init` 仓库的端到端用例）。切片 253 个文件，基线 3969 → 3987（+18）。
+
+## 7.917 第 035712 轮：收敛结果与发布
+
+裁决 rejected（新增只读臂，无性能主张），`perf_index` 记为 `-`，定时路径一字未动。
+
+施工 `fd97c084`、裁决 `7f401447`，以 `-x` 摘到 `prerelease`。产物沿用既有形状（`no_gate.json` 带 `cycle`/`test_suite`、不写裸 `tl_signoff`），两道检查一次全绿。
+
+`check_release_state.py --ref HEAD` 报 `problems: []`，`check_evidence.py` 为 `RESULT: PASS`（仅剩既有 WARN）。
+
+全量切片 253 个文件，实测 **3987 passed / 0 failed**，与 `pytest.json` 的预测一致（3969 + 18）。施工在 T+6 前（03:58:35 vs 04:03:12）已提交，整轮约 12 分钟。
