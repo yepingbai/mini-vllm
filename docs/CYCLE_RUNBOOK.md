@@ -54468,3 +54468,11 @@ lane1 提的第一百四十一号只读臂是「门禁内嵌的 `accuracy` 块�
 判据：一侧只要写了正整数 `samples` 又印了 `ttft_values` 列表，两者长度必须相等。实测 **444 个 case-side 全部相等，0 处不符**。没有写次数的、次数不是正整数的、序列缺失或不是列表的，都不判。
 
 新增 `tests/test_check_release_state_gate_series_is_one_value_per_repetition.py`（17 个用例）。切片 238 个文件，基线 3712 → 3729（+17）。
+
+## 7.885 第 230430 轮：收敛结果与发布
+
+裁决 rejected（新增只读臂，无性能主张），`perf_index` 记为 `-`，定时路径一字未动。
+
+施工 `8b9493de`、裁决 `861fccbc`，以 `-x` 摘到 `prerelease` 后为 `861fccbc` 之上。`check_release_state.py --ref HEAD` 报 `problems: []`，`check_evidence.py` 为 `RESULT: PASS`（仅剩既有 WARN）。
+
+全量切片 238 个文件，实测 **3729 passed / 0 failed**，与 `pytest.json` 的预测一致（3712 + 17），这一次首跑即绿。
