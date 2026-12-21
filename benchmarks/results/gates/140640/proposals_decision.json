@@ -4,7 +4,7 @@
  "approved": {
   "id": "140640-reader-accuracy-recompute",
   "landed": {
-   "commit": null,
+   "commit": "901bd6a4",
    "files": [
     "scripts/check_release_state.py",
     "tests/test_check_release_state_accuracy_verdict_is_recomputable.py"
