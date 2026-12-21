@@ -9264,6 +9264,54 @@ def _gate_duration_is_the_rows_duration_unbound(root) -> list[str]:
     return bad
 
 
+def _gate_accuracy_files_one_case_record_per_case_it_counts_unbound(root) -> list[str]:
+    """The cases an accuracy block counts must be the case records it files.
+
+    ``comparison.json``'s ``accuracy`` block states ``total`` -- how many cases
+    the round checked -- and then files one record per case under ``cases``, each
+    with the tokens it produced and the tokens the golden set expects.  The arm
+    that reads the verdict reads ``exact``/``total`` and the arm that reads the
+    embedded cases compares them with the archived ones; neither counts the
+    records.  So a block can certify "12 of 12 exact" while filing eleven case
+    records -- the missing case is simply absent from the evidence, and every
+    reader of the summary stays green.
+
+    Read one identity per gate: ``total`` is the number of records under
+    ``cases``.  The shortfall or excess is reported with both numbers.
+
+    Measured: 72 archived gates file an accuracy block, 12 case records each,
+    and every block counts 12 -- no block certifies a case it does not file.
+
+    Not judged: a gate with no ``accuracy`` block, a block whose ``cases`` is
+    not a list, and a ``total`` that is absent or not an integer -- silence is
+    not disagreement.
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    if not gates.is_dir():
+        return bad
+    for path in sorted(gates.glob("*/comparison.json")):
+        try:
+            doc = load(path)
+        except (OSError, ValueError):
+            continue
+        if not isinstance(doc, dict):
+            continue
+        accuracy = doc.get("accuracy")
+        if not isinstance(accuracy, dict):
+            continue
+        cases = accuracy.get("cases")
+        total = accuracy.get("total")
+        if not isinstance(cases, list) or not isinstance(total, int) or isinstance(total, bool):
+            continue
+        if len(cases) != total:
+            bad.append(
+                f"gates/{path.parent.name}/comparison.json counts {total} "
+                f"accuracy case(s) but files {len(cases)} record(s)"
+            )
+    return bad
+
+
 def _version_bundle_names_itself_unbound(root) -> list[str]:
     """A version bundle's manifest must name the version it is filed under.
 
@@ -11910,6 +11958,7 @@ def main() -> int:
     bad_gate_measures_every_case_the_same_number_of_times = _gate_measures_every_case_the_same_number_of_times_unbound(root)
     bad_gate_throughput_is_the_rows_throughput = _gate_throughput_is_the_rows_throughput_unbound(root)
     bad_gate_duration_is_the_rows_duration = _gate_duration_is_the_rows_duration_unbound(root)
+    bad_gate_accuracy_files_one_case_record_per_case_it_counts = _gate_accuracy_files_one_case_record_per_case_it_counts_unbound(root)
     bad_version_bundle_lists_only_files_it_holds = _version_bundle_lists_only_files_it_holds_unbound(root)
     bad_version_baseline_ref_is_the_prerelease = _version_baseline_ref_is_the_prerelease_unbound(root)
     bad_version_snapshot_follows_the_release_it_records = _version_snapshot_follows_the_release_it_records_unbound(root)
@@ -12375,6 +12424,9 @@ def main() -> int:
         (not bad_gate_duration_is_the_rows_duration,
          "a gate's duration is not the duration its ledger row files: "
          + "; ".join(bad_gate_duration_is_the_rows_duration)),
+        (not bad_gate_accuracy_files_one_case_record_per_case_it_counts,
+         "a gate counts an accuracy case it files no record for: "
+         + "; ".join(bad_gate_accuracy_files_one_case_record_per_case_it_counts)),
         (not bad_version_bundle_lists_only_files_it_holds,
          "a version bundle lists a file it does not hold: "
          + "; ".join(bad_version_bundle_lists_only_files_it_holds)),

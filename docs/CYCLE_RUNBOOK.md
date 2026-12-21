@@ -54289,3 +54289,13 @@ lane1 提的第一百四十一号只读臂是「门禁内嵌的 `accuracy` 块�
 ## 7.860 第 192723 轮：发布后的同一切片
 
 `prerelease` 已到 `65697aa6` 的两个 cherry-pick（施工 `d3fd2b5c`、裁决 `87d61842`）。同一切片 227 个文件在发布分支上重跑：**3524 passed in 408.15s**（EXIT=0），与 `pytest.json` 记账一致。本轮唯一变量是那条只读臂，计时路径未被读写。
+
+## 7.861 第 194229 轮：一个门禁数了几个 case，就必须归档几条 case 记录（新增只读臂，无性能主张）
+
+`gates/<run>/comparison.json` 的 `accuracy` 块先声明这一轮查了几个 case（`total`），再在 `cases` 下为每个 case 归档一条记录（模型实际吐的 token 与金标期望的 token）。读裁决的臂读 `exact`/`total`，读内嵌 case 的臂把记录跟归档的那份对表——**没有一条臂去数记录本身**。于是一个块可以声称"12 个 case 全对"却只归档 11 条记录：缺的那个 case 根本不在证据里，而所有读摘要的读者照旧全绿。
+
+每份门禁读一条恒等式：`total` 就是 `cases` 下的记录条数，不等时两个数一起报出。
+
+实测 **72 份归档门禁都带精度块，每份归档 12 条 case 记录、也都数 12——没有任何一个块声称了一个它没归档的 case**。没有 `accuracy` 块、`cases` 不是列表、`total` 缺失或不是整数的，都不判。
+
+新增 `tests/test_check_release_state_gate_accuracy_files_one_case_record_per_case_it_counts.py`（19 个用例）。切片 228 个文件，基线 3524 → 3543（+19）。
