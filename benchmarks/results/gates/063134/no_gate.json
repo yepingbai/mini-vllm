@@ -1,39 +1,48 @@
 {
- "run_id": "063134",
- "cycle": "063134",
- "branch": "bench-dev-improved-063134-agent1",
- "kind": "no_gate",
- "decision": "rejected",
- "perf_index": null,
- "base_sha": "25723cf3a10ff50c683addc70e38062020caebcb",
- "changed_files": [
-  "scripts/check_release_state.py",
-  "tests/test_check_release_state_gate_flags_name_the_standard_checks.py",
-  "benchmarks/results/gates/063134/proposals.json",
-  "benchmarks/results/gates/063134/proposals_decision.json",
-  "benchmarks/results/gates/063134/no_gate.json",
-  "benchmarks/results/gates/063134/pytest.json",
-  "benchmarks/ledger/063134.json",
-  "docs/CYCLE_RUNBOOK.md"
- ],
- "timed_path_untouched": true,
- "one_variable": "one read-only arm in scripts/check_release_state.py plus its test module; no timed path touched",
- "test_suite": {
-  "files": 262,
-  "passed": 4128,
-  "failed": 0
- },
- "failure_reasons": [
-  "no_perf_claim"
- ],
- "reason": "perf route measured exhausted: this round files one read-only verifier arm (ledger gates must be the standard seven checks) and makes no performance claim",
- "proposals": {
-  "approved": 1,
-  "filed": 3,
-  "record": "benchmarks/results/gates/063134/proposals.json"
- },
- "main_touched": false,
- "passed": false,
- "schema_version": 1,
- "regenerated_artifacts_by_publish": true
+  "run_id": "063134",
+  "cycle": "063134",
+  "branch": "bench-dev-improved-063134-agent1",
+  "kind": "no_gate",
+  "decision": "rejected",
+  "perf_index": null,
+  "base_sha": "25723cf3a10ff50c683addc70e38062020caebcb",
+  "changed_files": [
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_gate_flags_name_the_standard_checks.py",
+    "benchmarks/results/gates/063134/proposals.json",
+    "benchmarks/results/gates/063134/proposals_decision.json",
+    "benchmarks/results/gates/063134/no_gate.json",
+    "benchmarks/results/gates/063134/pytest.json",
+    "benchmarks/ledger/063134.json",
+    "docs/CYCLE_RUNBOOK.md"
+  ],
+  "timed_path_untouched": true,
+  "one_variable": "one read-only arm in scripts/check_release_state.py plus its test module; no timed path touched",
+  "test_suite": {
+    "files": 262,
+    "passed": 4128,
+    "failed": 0
+  },
+  "failure_reasons": [
+    "no_perf_claim"
+  ],
+  "reason": "perf route measured exhausted: this round files one read-only verifier arm (ledger gates must be the standard seven checks) and makes no performance claim",
+  "proposals": {
+    "approved": 1,
+    "filed": 3,
+    "record": "benchmarks/results/gates/063134/proposals.json"
+  },
+  "main_touched": false,
+  "passed": false,
+  "schema_version": 1,
+  "regenerated_artifacts_by_publish": [
+    "benchmarks/results/GATE_REGISTRY.md",
+    "benchmarks/results/PERF_TREND.md",
+    "benchmarks/results/dashboard/dashboard.json",
+    "benchmarks/results/dashboard/index.html",
+    "benchmarks/results/dashboard/ledger-index.json",
+    "benchmarks/results/dashboard/live-cycles-data.js",
+    "benchmarks/results/dashboard/live.html",
+    "benchmarks/results/gate_registry.json"
+  ]
 }

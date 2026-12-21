@@ -6,7 +6,7 @@
   "lane": "readonly-verifier",
   "title": "a row's gates must be the standard seven checks",
   "landed": {
-   "commit": null,
+   "commit": "b49e7157",
    "files": [
     "scripts/check_release_state.py",
     "tests/test_check_release_state_gate_flags_name_the_standard_checks.py"
