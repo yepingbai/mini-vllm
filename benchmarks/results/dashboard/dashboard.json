@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-21T19:43:47+0800",
+ "generated_at": "2026-12-21T20:00:54+0800",
  "git": {
-  "branch": "bench-dev-improved-194229-agent1",
-  "head_sha": "f978cf70",
-  "head_subject": "bench: arm the accuracy case count against the records a gate files"
+  "branch": "bench-dev-improved-195959-agent1",
+  "head_sha": "06794dba",
+  "head_subject": "bench: arm the gate's ttft median against the row's copy"
  },
  "summary": {
-  "cycles": 1578,
+  "cycles": 1579,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 1.0995477010754384,
@@ -18947,6 +18947,18 @@
    "n": 1578,
    "run_id": "194229",
    "created_at": "2026-12-21T19:43:25+0800",
+   "decision": "rejected",
+   "perf_index": null,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 1579,
+   "run_id": "195959",
+   "created_at": "2026-12-21T20:00:39+0800",
    "decision": "rejected",
    "perf_index": null,
    "cumulative": 2.8371683108159402,
