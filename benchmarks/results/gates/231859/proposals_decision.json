@@ -4,7 +4,7 @@
  "approved": {
   "id": "231859-reader-provenance-readings",
   "landed": {
-   "commit": "PENDING",
+   "commit": "e49c8511",
    "files": [
     "scripts/check_release_state.py",
     "tests/test_check_release_state_gate_provenance_is_a_reading_the_machine_can_have.py"

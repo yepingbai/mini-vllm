@@ -7,7 +7,7 @@
 
 - 最近 accepted：`033005`，perf_index **1.100**
 - 累计 accepted 倍数（几何链乘，非端到端）：**2.837×**——11 版逐轮同轮 ABBA 比值连乘，非端到端 A/B；端点实测 2.01×（95% CI 1.90–2.11，gates/204001）
-- accepted / 总轮次：**11 / 1589**
+- accepted / 总轮次：**11 / 1590**
 - 最新 B1：**15.94 tok/s**；B8：**78.76 tok/s**；prefill512 TTFT：**902 ms**（最后一条 accepted：`033005` · 2026-12-03）
 
 ## perf_index 曲线
@@ -1686,6 +1686,7 @@ TL 批的是 `lane7-030321-row-dependent-decode-panel-count`：把 `mini_vllm/la
 | 1587 | `221544` | 2026-12-21T22:16:09 | rejected | — | — → — | — → — | — → — | None/None | rejected: no unread variable survived the lane's census -- the gate artifact's test_suite counts are already read by _artifact_suite_counts_unbound and the ledger row's branch by _branch_names_own_run, so no code change landed and the timed path is untouched |
 | 1588 | `223016` | 2026-12-21T22:31:57 | rejected | — | — → — | — → — | — → — | None/None | no perf claim: one read-only reader arm (a ledger row must cite a gate artifact filed under its own round), timed path untouched |
 | 1589 | `230430` | 2026-12-21T23:05:17 | rejected | — | — → — | — → — | — → — | None/None | no perf claim: one read-only reader arm (a gate's first-token series must hold one value per repetition it states), timed path untouched |
+| 1590 | `231859` | 2026-12-21T23:19:42 | rejected | — | — → — | — → — | — → — | None/None | no perf claim: one read-only reader arm (a gate's provenance block must hold readings a machine can have), timed path untouched |
 
 ## 读图规则
 
