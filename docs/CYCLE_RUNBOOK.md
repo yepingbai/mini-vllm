@@ -54411,3 +54411,11 @@ lane1 提的第一百四十一号只读臂是「门禁内嵌的 `accuracy` 块�
 实测 **74 份归档门禁目录都能解析成 `HHMMSS`，每一份的完成戳都落在自己开始时刻之后 6 秒到 3290 秒之间——没有任何一份在开跑之前就结束**。目录名不是六位数字、时间戳缺失或不符合 `%Y-%m-%dT%H:%M:%S%z`、以及超过十二小时的，都不判。
 
 新增 `tests/test_check_release_state_gate_cannot_finish_before_the_round_its_name_names.py`（17 个用例）。切片 236 个文件，基线 3677 → 3694（+17）。
+
+## 7.878 第 220059 轮：收敛结果与发布
+
+本轮拒绝了唯一一条性能候选（lane2 未测、lane3 触碰测量路径），只接受一条只读读臂；定时路径一字未动，因此按 `no_gate` 记录，`perf_index` 记为 `-`。裁决为 rejected。
+
+施工 `90003b12`、裁决 `ada97da1`，以 `-x` 摘到 `prerelease` 后为 `c479e6b3`、`462d612d`。`check_release_state.py --ref HEAD` 报 `problems: []`，`check_evidence.py` 为 `RESULT: PASS`（仅剩既有的 v009/v010/v011 README 链长告警与 084008 时间戳告警）。
+
+切片 236 个文件，实测 3694 passed / 0 failed，与 `pytest.json` 的预测一致（3677 + 17）。`prerelease` 前进至 `462d612d`。
