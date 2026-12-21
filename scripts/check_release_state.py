@@ -8397,6 +8397,70 @@ def _gate_primary_tok_s_is_the_middle_of_its_own_series_unbound(root) -> list[st
     return bad
 
 
+def _gate_config_is_the_rows_config_unbound(root) -> list[str]:
+    """A gate's config must be the config its ledger row files.
+
+    ``benchmarks/results/gates/<run>/comparison.json`` states the contract it
+    measured under in ``config``, and ``benchmarks/ledger/<run>.json`` states the
+    same contract for the same round.  Every arm that reads either copy judges it
+    against the engine's own constants -- four rounds, eight threads, prefix
+    cache off, the 1.03 bar, the 0.08 spread, the three floors -- and one arm
+    reads the gate's config against the command line that produced it.  None
+    compared the two copies with each other, so a round could be filed in the
+    ledger under a contract its own gate artifact never ran, and both copies
+    would pass every constant check.
+
+    Measured: 74 archived gates carry a config and every one has its ledger row;
+    65 of those rows carry a config too (the nine that do not are the older
+    schema, the same nine that predate ``min_perf_index``), and all 65 pairs are
+    the same mapping -- key for key and value for value, no difference.
+
+    Not judged: a comparison file whose config is absent or not a mapping, a
+    missing or unreadable ledger row, and a row whose config is absent or not a
+    mapping -- a missing copy is silence, not a disagreement.
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    ledger = Path(root) / "benchmarks" / "ledger"
+    if not gates.is_dir():
+        return bad
+    for path in sorted(gates.glob("*/comparison.json")):
+        try:
+            doc = load(path)
+        except (OSError, ValueError):
+            continue
+        if not isinstance(doc, dict):
+            continue
+        config = doc.get("config")
+        if not isinstance(config, dict):
+            continue
+        row_path = ledger / f"{path.parent.name}.json"
+        if not row_path.is_file():
+            continue
+        try:
+            row = load(row_path)
+        except (OSError, ValueError):
+            continue
+        if not isinstance(row, dict):
+            continue
+        filed = row.get("config")
+        if not isinstance(filed, dict):
+            continue
+        keys = sorted(set(config) | set(filed))
+        drift = [key for key in keys if config.get(key) != filed.get(key)]
+        if drift:
+            detail = "; ".join(
+                f"{key}: gate {json.dumps(config.get(key), sort_keys=True)} "
+                f"over row {json.dumps(filed.get(key), sort_keys=True)}"
+                for key in drift
+            )
+            bad.append(
+                f"gates/{path.parent.name}/comparison.json records a config its "
+                f"ledger row does not ({detail})"
+            )
+    return bad
+
+
 def _version_bundle_names_itself_unbound(root) -> list[str]:
     """A version bundle's manifest must name the version it is filed under.
 
@@ -11030,6 +11094,7 @@ def main() -> int:
     bad_gate_ttft_is_the_middle_of_the_archived_samples = _gate_ttft_is_the_middle_of_the_archived_samples_unbound(root)
     bad_gate_out_tok_s_is_the_middle_of_the_archived_samples = _gate_out_tok_s_is_the_middle_of_the_archived_samples_unbound(root)
     bad_gate_primary_tok_s_is_the_middle_of_its_own_series = _gate_primary_tok_s_is_the_middle_of_its_own_series_unbound(root)
+    bad_gate_config_is_the_rows_config = _gate_config_is_the_rows_config_unbound(root)
     bad_version_bundle_lists_only_files_it_holds = _version_bundle_lists_only_files_it_holds_unbound(root)
     bad_version_baseline_ref_is_the_prerelease = _version_baseline_ref_is_the_prerelease_unbound(root)
     bad_version_snapshot_follows_the_release_it_records = _version_snapshot_follows_the_release_it_records_unbound(root)
@@ -11456,6 +11521,9 @@ def main() -> int:
         (not bad_gate_primary_tok_s_is_the_middle_of_its_own_series,
          "a gate's headline throughput is not the middle of the series it prints: "
          + "; ".join(bad_gate_primary_tok_s_is_the_middle_of_its_own_series)),
+        (not bad_gate_config_is_the_rows_config,
+         "a gate's config is not the config its ledger row files: "
+         + "; ".join(bad_gate_config_is_the_rows_config)),
         (not bad_version_bundle_lists_only_files_it_holds,
          "a version bundle lists a file it does not hold: "
          + "; ".join(bad_version_bundle_lists_only_files_it_holds)),
