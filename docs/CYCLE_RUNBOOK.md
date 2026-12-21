@@ -54201,3 +54201,7 @@ lane1 提的第一百四十一号只读臂是「门禁内嵌的 `accuracy` 块�
 实测 **74 份归档门禁都配置三个 case、且恰好只留这三块——没有一轮测了没配置的 case，也没有一轮丢掉配置过的 case**。没有 `metrics`/没有 `config`、`config.cases` 不是非空字符串列表、`metrics` 不是对象的，都不判。
 
 新增 `tests/test_check_release_state_gate_metrics_cover_the_cases_it_was_configured_for.py`（20 个用例）。切片 221 个文件，基线 3389 → 3409（+20）。
+
+## 7.848 第 175838 轮：发布后的同一切片
+
+`prerelease` 已到 `5c36b45d` 的两个 cherry-pick（施工 `4a3dee10`、裁决 `5c36b45d`）。同一切片 221 个文件在发布分支上重跑：**3409 passed in 396.54s**（EXIT=0），与 `pytest.json` 记账一致。本轮唯一变量是那条只读臂，计时路径未被读写。
