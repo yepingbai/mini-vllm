@@ -4,7 +4,7 @@
  "approved": {
   "id": "230430-reader-series-length",
   "landed": {
-   "commit": "PENDING",
+   "commit": "8b9493de",
    "files": [
     "scripts/check_release_state.py",
     "tests/test_check_release_state_gate_series_is_one_value_per_repetition.py"

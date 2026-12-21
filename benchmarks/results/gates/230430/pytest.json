@@ -13,5 +13,13 @@
  "failed": 0,
  "errors": 0,
  "skipped": 0,
- "note": "pre-publish: previous slice (237 files, 3712) plus the new module (+17)."
+ "note": "pre-publish: previous slice (237 files, 3712) plus the new module (+17).",
+ "published": {
+  "final_head": "8b9493de3429bc7ebf1c937f16b7e05b7cab23bc",
+  "final_tree": "e59ae95de0e365a33bc5f601627e9ca1fa710f79",
+  "refs_containing": [
+   "refs/heads/bench-dev-improved-230430-agent1"
+  ],
+  "contract": "run-tree-sha/1"
+ }
 }
