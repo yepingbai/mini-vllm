@@ -54560,3 +54560,11 @@ lane1 提的第一百四十一号只读臂是「门禁内嵌的 `accuracy` 块�
 `check_release_state.py --ref HEAD` 报 `problems: []`，`check_evidence.py` 为 `RESULT: PASS`（仅剩既有 WARN）。
 
 全量切片 243 个文件，实测 **3812 passed / 0 failed**，与 `pytest.json` 的预测一致（3797 + 15）。本轮因产物返工耗时约 30 分钟，超过 T+6 的施工窗口，但施工在 T+6 前（00:18:01）已提交，窗口本身没破。
+
+## 7.896 第 005034 轮：施工超时（无施工，无性能主张）
+
+`T+6` 之前没有 commit 出施工结果，按规矩停手，不硬凑一条臂。
+
+这一轮唯一动手的事是一次普查：想加一条“被否的提案必须写明理由”的只读臂。先量再说，结果 **320 份决策文件里 919 条被否条目中 816 条根本没有 `reason` 键**——归档把理由写在提案的 `why` 里，不在否决条目上。要arm 就只能挂一个覆盖近九成归档的特例名单，那这条臂等于什么都不判。所以按“先量后 arm”的原则否掉自己，本轮不施工。
+
+`proposals.json` 记一条 `outcome: rejected` 的提案与本轮为什么否它；`no_gate.json` 与 ledger 按 `142900` 的超时形状写（`decision=timeout`、`failure_reasons=["construction_timeout"]`、`tl_approval=NO_LANE_APPROVED_TIMEOUT`）。分支保留，锁释放。
