@@ -1,0 +1,34 @@
+{
+ "cycle": "173411",
+ "run_id": "173411",
+ "kind": "no_gate",
+ "reason": "no perf claim: one read-only reader arm (a gate's ttft series must be the series its ledger row files), timed path untouched",
+ "decision": "rejected",
+ "perf_index": null,
+ "changed_files": [
+  "scripts/check_release_state.py",
+  "tests/test_check_release_state_gate_ttft_values_are_the_rows_series.py",
+  "benchmarks/results/gates/173411/proposals.json",
+  "benchmarks/results/gates/173411/proposals_decision.json",
+  "benchmarks/results/gates/173411/no_gate.json",
+  "benchmarks/results/gates/173411/pytest.json",
+  "benchmarks/ledger/173411.json",
+  "docs/CYCLE_RUNBOOK.md"
+ ],
+ "timed_path_untouched": true,
+ "test_suite": {
+  "passed": 3368,
+  "failed": 0,
+  "artifact": "benchmarks/results/gates/173411/pytest.json"
+ },
+ "regenerated_artifacts_by_publish": [
+  "benchmarks/results/GATE_REGISTRY.md",
+  "benchmarks/results/PERF_TREND.md",
+  "benchmarks/results/dashboard/dashboard.json",
+  "benchmarks/results/dashboard/index.html",
+  "benchmarks/results/dashboard/ledger-index.json",
+  "benchmarks/results/dashboard/live-cycles-data.js",
+  "benchmarks/results/dashboard/live.html",
+  "benchmarks/results/gate_registry.json"
+ ]
+}

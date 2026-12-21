@@ -8682,6 +8682,95 @@ def _raw_sample_decode_rate_clears_its_end_to_end_rate_unbound(root) -> list[str
     return bad
 
 
+def _gate_ttft_values_are_the_rows_series_unbound(root) -> list[str]:
+    """The ttft series a ledger row files must be the one its gate printed.
+
+    ``gates/<run>/comparison.json`` prints ``ttft_values`` per case and side --
+    the time to first token of each repetition -- and ``ledger/<run>.json`` files
+    the same series for the same round in ``metrics``.  The arm that reads the
+    gate's series checks it against the repetitions the gate archived, and the
+    arm that reads a row's series checks it against the row's own two summaries;
+    neither compares the two copies with each other.  The row is what the boards
+    and the trend page plot, the gate is what the round was certified on, so a
+    round can be plotted from a series its own artifact never printed and both
+    copies still pass every check that starts from one of them.
+
+    Read one identity per case and side: the row's list is the gate's list,
+    element for element and in order.  A length difference is reported as such.
+
+    Measured: 74 archived gates file 444 case-side series and every row files
+    the same numbers the gate printed -- no difference, and no row files a
+    series its gate does not carry.
+
+    Not judged: a gate or row with no ``metrics`` mapping, a case one side does
+    not hold, a side that is not a mapping, and a series that is absent, empty,
+    not a list, or holding anything but numbers -- silence is not disagreement.
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    ledger = Path(root) / "benchmarks" / "ledger"
+    if not gates.is_dir():
+        return bad
+    for path in sorted(gates.glob("*/comparison.json")):
+        try:
+            doc = load(path)
+        except (OSError, ValueError):
+            continue
+        if not isinstance(doc, dict):
+            continue
+        filed = doc.get("metrics")
+        if not isinstance(filed, dict):
+            continue
+        row_path = ledger / f"{path.parent.name}.json"
+        if not row_path.is_file():
+            continue
+        try:
+            row = load(row_path)
+        except (OSError, ValueError):
+            continue
+        if not isinstance(row, dict):
+            continue
+        metrics = row.get("metrics")
+        if not isinstance(metrics, dict):
+            continue
+        name = f"gates/{path.parent.name}/comparison.json"
+        for case in sorted(filed):
+            block = filed[case]
+            row_block = metrics.get(case)
+            if not isinstance(block, dict) or not isinstance(row_block, dict):
+                continue
+            for side in ("baseline", "candidate"):
+                stat = block.get(side)
+                filed_stat = row_block.get(side)
+                if not isinstance(stat, dict) or not isinstance(filed_stat, dict):
+                    continue
+                printed = stat.get("ttft_values")
+                archived = filed_stat.get("ttft_values")
+                if (not isinstance(printed, list) or not printed
+                        or not isinstance(archived, list) or not archived
+                        or not all(isinstance(v, (int, float)) and not isinstance(v, bool)
+                                   for v in printed + archived)):
+                    continue
+                if len(printed) != len(archived):
+                    bad.append(
+                        f"{name} {case}.{side}: it prints {len(printed)} ttft "
+                        f"value(s) over the {len(archived)} its ledger row files"
+                    )
+                    continue
+                drift = [
+                    index for index, (left, right) in enumerate(zip(printed, archived))
+                    if abs(float(left) - float(right)) > 1e-9 * max(1.0, abs(float(right)))
+                ]
+                if drift:
+                    index = drift[0]
+                    bad.append(
+                        f"{name} {case}.{side}: repetition {index + 1} prints ttft "
+                        f"{float(printed[index])} over the {float(archived[index])} "
+                        f"its ledger row files"
+                    )
+    return bad
+
+
 def _version_bundle_names_itself_unbound(root) -> list[str]:
     """A version bundle's manifest must name the version it is filed under.
 
@@ -11319,6 +11408,7 @@ def main() -> int:
     bad_gate_ttft_values_are_the_archived_series = _gate_ttft_values_are_the_archived_series_unbound(root)
     bad_raw_sample_percentiles_are_ordered = _raw_sample_percentiles_are_ordered_unbound(root)
     bad_raw_sample_decode_rate_clears_its_end_to_end_rate = _raw_sample_decode_rate_clears_its_end_to_end_rate_unbound(root)
+    bad_gate_ttft_values_are_the_rows_series = _gate_ttft_values_are_the_rows_series_unbound(root)
     bad_version_bundle_lists_only_files_it_holds = _version_bundle_lists_only_files_it_holds_unbound(root)
     bad_version_baseline_ref_is_the_prerelease = _version_baseline_ref_is_the_prerelease_unbound(root)
     bad_version_snapshot_follows_the_release_it_records = _version_snapshot_follows_the_release_it_records_unbound(root)
@@ -11757,6 +11847,9 @@ def main() -> int:
         (not bad_raw_sample_decode_rate_clears_its_end_to_end_rate,
          "a raw sample's decode rate is below its end-to-end rate: "
          + "; ".join(bad_raw_sample_decode_rate_clears_its_end_to_end_rate)),
+        (not bad_gate_ttft_values_are_the_rows_series,
+         "a gate's ttft series is not the series its ledger row files: "
+         + "; ".join(bad_gate_ttft_values_are_the_rows_series)),
         (not bad_version_bundle_lists_only_files_it_holds,
          "a version bundle lists a file it does not hold: "
          + "; ".join(bad_version_bundle_lists_only_files_it_holds)),

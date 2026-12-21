@@ -1,0 +1,24 @@
+{
+ "run_id": "173411",
+ "tl": "agent1",
+ "approved": {
+  "id": "173411-reader-gate-row-series",
+  "landed": {
+   "commit": "PENDING",
+   "files": [
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_gate_ttft_values_are_the_rows_series.py"
+   ]
+  }
+ },
+ "rejected": [
+  {
+   "id": "173411-lane2-perf",
+   "why": "one variable per round: the reader arm is this round's only change; a perf candidate needs its own gate"
+  },
+  {
+   "id": "173411-lane3-bench",
+   "why": "the harness change touches the measured path and is out of scope for a read-only round"
+  }
+ ]
+}
