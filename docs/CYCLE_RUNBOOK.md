@@ -54913,3 +54913,13 @@ lane1 提的第一百四十一号只读臂是「门禁内嵌的 `accuracy` 块�
 实测 **258 行带十六进制 `base_sha`，258 个都能在本次克隆里打开**。
 
 新增 `tests/test_check_release_state_base_sha_is_a_commit_the_archive_holds.py`（17 个用例）。第一版把 ledger 文件按 list 逐行读，实测那个分支永远不进——`load()` 对非对象一律返回 `{}`（list 形状由 `ledger_integrity` 拒绝），改成“形状不是对象就跳过”并把用例期望改成静默后归零。切片 260 个文件，基线 4077 → 4094（+17）。
+
+## 7.931 第 055600 轮：收敛结果与发布
+
+裁决 rejected（新增只读臂，无性能主张），`perf_index` 记为 `-`，定时路径一字未动。
+
+施工 `2bc0cbb1`、裁决 `b0126773`，以 `-x` 摘到 `prerelease`。产物沿用既有形状（`no_gate.json` 带 `cycle`/`test_suite`、不写裸 `tl_signoff`），两道检查一次全绿。
+
+`check_release_state.py --ref HEAD` 报 `problems: []`，`check_evidence.py` 为 `RESULT: PASS`（仅剩既有 WARN）。
+
+全量切片 260 个文件，实测 **4094 passed / 0 failed**，与 `pytest.json` 的预测一致（4077 + 17）。施工在 T+6 前（05:58:41 vs 06:02:00）已提交，整轮约 15 分钟。
