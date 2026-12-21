@@ -11195,6 +11195,55 @@ def _changed_files_are_repo_relative_paths_unbound(root) -> list[str]:
     return bad
 
 
+def _gate_flags_name_the_standard_checks_unbound(root) -> list[str]:
+    """Every row's ``gates`` must be the standard seven checks, boolean or null.
+
+    ``gates`` is the row's per-check square: G0_scope through G6_merge, each true,
+    false or null.  The verifier reads the square of *the row it is asked to
+    judge* -- it refuses a missing check name and refuses a true square on an
+    accepted row -- but nothing reads the flags of the whole archive, so an
+    archived row can carry a renaming (``G2_acc``), a dropped check, or a value
+    written as a string and every archive-wide walk stays green while the row's
+    own account of which checks ran is not the vocabulary the rest of the file
+    is written in.  Measured: 1578 rows carry ``gates``, all 1578 carry exactly
+    the seven names, and every value is true, false or null.
+
+    Not judged: a row without a ``gates`` block, and a block that is not a
+    mapping -- there are no flags there to read.
+    """
+    bad: list[str] = []
+    ledger = Path(root) / "benchmarks" / "ledger"
+    if not ledger.is_dir():
+        return bad
+    for path in sorted(ledger.glob("*.json")):
+        doc = load(path)
+        if not isinstance(doc, dict):
+            continue
+        flags = doc.get("gates")
+        if not isinstance(flags, dict):
+            continue
+        run = doc.get("run_id") or path.stem
+        extra = sorted(set(flags) - GATES)
+        missing = sorted(GATES - set(flags))
+        if extra:
+            bad.append(
+                f"{run}: gates carries {extra} beside the standard seven checks, so "
+                "the row names a check no other row names"
+            )
+        if missing:
+            bad.append(
+                f"{run}: gates is missing {missing}, so the row does not record "
+                "whether those checks ran"
+            )
+        for name, value in flags.items():
+            if value is not None and not isinstance(value, bool):
+                bad.append(
+                    f"{run}: gates[{name!r}] is {value!r}, which is neither a verdict "
+                    "nor an unfilled square"
+                )
+    return bad
+
+
 def _version_bundle_names_itself_unbound(root) -> list[str]:
     """A version bundle's manifest must name the version it is filed under.
 
@@ -13874,6 +13923,7 @@ def main() -> int:
     bad_gate_round_files_the_measurement_it_judged = _gate_round_files_the_measurement_it_judged_unbound(root)
     bad_retries_are_numbered_from_two_without_gaps = _retries_are_numbered_from_two_without_gaps_unbound(root)
     bad_changed_files_are_repo_relative_paths = _changed_files_are_repo_relative_paths_unbound(root)
+    bad_gate_flags_name_the_standard_checks = _gate_flags_name_the_standard_checks_unbound(root)
     bad_base_sha_is_a_commit_the_archive_holds = _base_sha_is_a_commit_the_archive_holds_unbound(root)
     bad_version_bundle_lists_only_files_it_holds = _version_bundle_lists_only_files_it_holds_unbound(root)
     bad_version_baseline_ref_is_the_prerelease = _version_baseline_ref_is_the_prerelease_unbound(root)
@@ -14440,6 +14490,9 @@ def main() -> int:
         (not bad_changed_files_are_repo_relative_paths,
          "a row's changed_files is not a set of repo-relative paths: "
          + "; ".join(bad_changed_files_are_repo_relative_paths)),
+        (not bad_gate_flags_name_the_standard_checks,
+         "a row's gates is not the standard seven checks: "
+         + "; ".join(bad_gate_flags_name_the_standard_checks)),
         (not bad_base_sha_is_a_commit_the_archive_holds,
          "a round's base_sha is not a commit the archive holds: "
          + "; ".join(bad_base_sha_is_a_commit_the_archive_holds)),

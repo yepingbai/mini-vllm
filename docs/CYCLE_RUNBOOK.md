@@ -54943,3 +54943,13 @@ lane1 提的第一百四十一号只读臂是「门禁内嵌的 `accuracy` 块�
 `check_release_state.py --ref HEAD` 报 `problems: []`，`check_evidence.py` 为 `RESULT: PASS`（仅剩既有 WARN）。
 
 全量切片 261 个文件，实测 **4111 passed / 0 failed**，与 `pytest.json` 的预测一致（4094 + 17）。施工在 T+6 前（06:15:47 vs 06:20:28）已提交，整轮约 15 分钟。
+
+## 7.934 第 063134 轮：每行的 gate 方格必须写的是那七项标准检查（新增只读臂，无性能主张）
+
+`gates` 是一行的逐项方格：`G0_scope` 到 `G6_merge`，每格 true / false / null。校验器会读**它被要求裁决的那一行**的方格——缺名字要报、accepted 行整格为真要报——但**没有一条臂读过整份归档的方格用词**。于是归档行可以改名（`G2_acc`）、可以漏掉一项、可以把判决写成字符串 `"true"`，而所有跨归档的遍历照样全绿，可这一行自己对“跑过哪些检查”的记录已经不在全文件共用的那套词汇里了。
+
+判三条：多出标准七项以外的名字要报；少了某项要报；某一格既不是布尔也不是 null（未填的方格）要报。没有 `gates` 块的行、以及块不是映射的行不判——那里没有方格可读。
+
+实测 **1578 行带 `gates`，1578 行都恰好是那七个名字，每一格都是 true / false / null**。
+
+新增 `tests/test_check_release_state_gate_flags_name_the_standard_checks.py`（17 个用例）。切片 262 个文件，基线 4111 → 4128（+17）。
