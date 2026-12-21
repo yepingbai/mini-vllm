@@ -3,7 +3,7 @@
  "approved": {
   "id": "032221-reader-round-position-balance",
   "landed": {
-   "commit": null,
+   "commit": "48508e94",
    "files": [
     "scripts/check_release_state.py",
     "tests/test_check_release_state_gate_rounds_balance_the_position.py"
