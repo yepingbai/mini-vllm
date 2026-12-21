@@ -4,7 +4,7 @@
  "approved": {
   "id": "175838-reader-gate-metrics-cases",
   "landed": {
-   "commit": "PENDING",
+   "commit": "4a3dee10",
    "files": [
     "scripts/check_release_state.py",
     "tests/test_check_release_state_gate_metrics_cover_the_cases_it_was_configured_for.py"
