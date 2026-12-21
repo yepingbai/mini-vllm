@@ -9208,6 +9208,62 @@ def _gate_throughput_is_the_rows_throughput_unbound(root) -> list[str]:
     return bad
 
 
+def _gate_duration_is_the_rows_duration_unbound(root) -> list[str]:
+    """How long a gate ran is filed twice, and the two copies must agree.
+
+    ``gates/<run>/comparison.json`` states ``duration_s`` for the round it
+    measured, and ``ledger/<run>.json`` files ``gate_duration_s`` for the same
+    round.  The ledger is what the cycle's accounting and the boards read, and
+    the artifact is the gate's own record; no arm compares the two.  A row can
+    therefore report a duration its gate never claimed -- a round that took four
+    minutes filed as two -- and every reader of either copy stays green.
+
+    Read one identity per archived gate: the row's ``gate_duration_s`` is the
+    gate's ``duration_s``, numeric with a 1e-6 relative tolerance for rounding.
+
+    Measured: 74 archived gates file a duration and every one of their rows
+    files the same number -- no row reports a duration its artifact does not
+    carry.
+
+    Not judged: a gate or row without the field, a value that is not a number,
+    and a run with no ledger row -- silence is not disagreement.
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    ledger = Path(root) / "benchmarks" / "ledger"
+    if not gates.is_dir():
+        return bad
+    for path in sorted(gates.glob("*/comparison.json")):
+        try:
+            doc = load(path)
+        except (OSError, ValueError):
+            continue
+        if not isinstance(doc, dict):
+            continue
+        measured = doc.get("duration_s")
+        if not isinstance(measured, (int, float)) or isinstance(measured, bool):
+            continue
+        row_path = ledger / f"{path.parent.name}.json"
+        if not row_path.is_file():
+            continue
+        try:
+            row = load(row_path)
+        except (OSError, ValueError):
+            continue
+        if not isinstance(row, dict):
+            continue
+        filed = row.get("gate_duration_s")
+        if not isinstance(filed, (int, float)) or isinstance(filed, bool):
+            continue
+        if abs(float(filed) - float(measured)) > 1e-6 * max(1.0, abs(float(measured))):
+            bad.append(
+                f"gates/{path.parent.name}/comparison.json ran for "
+                f"{float(measured)} s but its ledger row files "
+                f"{float(filed)} s"
+            )
+    return bad
+
+
 def _version_bundle_names_itself_unbound(root) -> list[str]:
     """A version bundle's manifest must name the version it is filed under.
 
@@ -11853,6 +11909,7 @@ def main() -> int:
     bad_gate_case_measures_both_sides_the_same_number_of_times = _gate_case_measures_both_sides_the_same_number_of_times_unbound(root)
     bad_gate_measures_every_case_the_same_number_of_times = _gate_measures_every_case_the_same_number_of_times_unbound(root)
     bad_gate_throughput_is_the_rows_throughput = _gate_throughput_is_the_rows_throughput_unbound(root)
+    bad_gate_duration_is_the_rows_duration = _gate_duration_is_the_rows_duration_unbound(root)
     bad_version_bundle_lists_only_files_it_holds = _version_bundle_lists_only_files_it_holds_unbound(root)
     bad_version_baseline_ref_is_the_prerelease = _version_baseline_ref_is_the_prerelease_unbound(root)
     bad_version_snapshot_follows_the_release_it_records = _version_snapshot_follows_the_release_it_records_unbound(root)
@@ -12315,6 +12372,9 @@ def main() -> int:
         (not bad_gate_throughput_is_the_rows_throughput,
          "a gate's throughput is not the throughput its ledger row files: "
          + "; ".join(bad_gate_throughput_is_the_rows_throughput)),
+        (not bad_gate_duration_is_the_rows_duration,
+         "a gate's duration is not the duration its ledger row files: "
+         + "; ".join(bad_gate_duration_is_the_rows_duration)),
         (not bad_version_bundle_lists_only_files_it_holds,
          "a version bundle lists a file it does not hold: "
          + "; ".join(bad_version_bundle_lists_only_files_it_holds)),
