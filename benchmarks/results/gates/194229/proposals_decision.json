@@ -4,7 +4,7 @@
  "approved": {
   "id": "194229-reader-gate-accuracy-case-count",
   "landed": {
-   "commit": "PENDING",
+   "commit": "f978cf70",
    "files": [
     "scripts/check_release_state.py",
     "tests/test_check_release_state_gate_accuracy_files_one_case_record_per_case_it_counts.py"

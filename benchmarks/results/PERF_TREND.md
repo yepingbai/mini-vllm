@@ -7,7 +7,7 @@
 
 - 最近 accepted：`033005`，perf_index **1.100**
 - 累计 accepted 倍数（几何链乘，非端到端）：**2.837×**——11 版逐轮同轮 ABBA 比值连乘，非端到端 A/B；端点实测 2.01×（95% CI 1.90–2.11，gates/204001）
-- accepted / 总轮次：**11 / 1577**
+- accepted / 总轮次：**11 / 1578**
 - 最新 B1：**15.94 tok/s**；B8：**78.76 tok/s**；prefill512 TTFT：**902 ms**（最后一条 accepted：`033005` · 2026-12-03）
 
 ## perf_index 曲线
@@ -1674,6 +1674,7 @@ TL 批的是 `lane7-030321-row-dependent-decode-panel-count`：把 `mini_vllm/la
 | 1575 | `185739` | 2026-12-21T18:58:00 | rejected | — | — → — | — → — | — → — | None/None | no perf claim: one read-only reader arm (a gate must summarize each of its cases over the same repetitions), timed path untouched |
 | 1576 | `191227` | 2026-12-21T19:12:52 | rejected | — | — → — | — → — | — → — | None/None | no perf claim: one read-only reader arm (the throughput a ledger row files must be the one its gate measured), timed path untouched |
 | 1577 | `192723` | 2026-12-21T19:27:56 | rejected | — | — → — | — → — | — → — | None/None | no perf claim: one read-only reader arm (the duration a ledger row files must be the duration its gate recorded), timed path untouched |
+| 1578 | `194229` | 2026-12-21T19:43:25 | rejected | — | — → — | — → — | — → — | None/None | no perf claim: one read-only reader arm (the accuracy cases a gate counts must be the case records it files), timed path untouched |
 
 ## 读图规则
 
