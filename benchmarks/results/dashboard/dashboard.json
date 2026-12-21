@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-21T16:59:33+0800",
+ "generated_at": "2026-12-21T17:11:32+0800",
  "git": {
-  "branch": "bench-dev-improved-165822-agent1",
-  "head_sha": "8a7ed76a",
-  "head_subject": "bench: read a gate's ttft series against its archived repetitions"
+  "branch": "bench-dev-improved-171012-agent1",
+  "head_sha": "ebfa04c8",
+  "head_subject": "bench: read a raw sample's percentiles against each other"
  },
  "summary": {
-  "cycles": 1566,
+  "cycles": 1567,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 1.0995477010754384,
@@ -18803,6 +18803,18 @@
    "n": 1566,
    "run_id": "165822",
    "created_at": "2026-12-21T16:59:00+0800",
+   "decision": "rejected",
+   "perf_index": null,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 1567,
+   "run_id": "171012",
+   "created_at": "2026-12-21T17:10:58+0800",
    "decision": "rejected",
    "perf_index": null,
    "cumulative": 2.8371683108159402,

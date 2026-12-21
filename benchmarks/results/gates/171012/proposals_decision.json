@@ -4,7 +4,7 @@
  "approved": {
   "id": "171012-reader-percentile-order",
   "landed": {
-   "commit": "PENDING",
+   "commit": "ebfa04c8",
    "files": [
     "scripts/check_release_state.py",
     "tests/test_check_release_state_raw_sample_percentiles_are_ordered.py"
