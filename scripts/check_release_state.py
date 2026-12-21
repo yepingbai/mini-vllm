@@ -10063,6 +10063,52 @@ def _gate_provenance_is_a_reading_the_machine_can_have_unbound(root) -> list[str
     return bad
 
 
+def _gate_pass_cannot_be_measured_on_a_dirty_tree_unbound(root) -> list[str]:
+    """A gate that certifies a pass cannot have measured an uncommitted tree.
+
+    ``comparison.json`` records the candidate it measured as ``repo``/``sha``/
+    ``branch``/``dirty``; the sha is what a later reader reproduces, and a dirty
+    worktree means the numbers came from edits that sha does not contain.  No arm
+    reads ``dirty`` at all, so a gate can certify a pass over a tree nobody can
+    reconstruct from the commit it names.
+
+    Read two things: ``dirty`` is a boolean when stated (a ``"false"`` string is
+    truthy, not a reading), and a gate that declares ``passed: true`` did not
+    record ``dirty: true``.  Measured: 74 archived gates state ``dirty`` -- 71
+    clean, 3 measured on a dirty tree (``114004``, ``200739``, ``231304``), and all
+    three are rejected rounds, so no pass in the archive rests on uncommitted code.
+
+    Not judged: a gate that states no ``dirty`` field, and a gate whose verdict is
+    not a boolean -- the verdict arms own those.
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    if not gates.is_dir():
+        return bad
+    for path in sorted(gates.glob("*/comparison.json")):
+        try:
+            doc = load(path)
+        except (OSError, ValueError):
+            continue
+        if not isinstance(doc, dict):
+            continue
+        candidate = doc.get("candidate")
+        if not isinstance(candidate, dict):
+            continue
+        dirty = candidate.get("dirty")
+        if dirty is None:
+            continue
+        name = f"gates/{path.parent.name}/comparison.json"
+        if not isinstance(dirty, bool):
+            bad.append(f"{name} files a candidate.dirty that is not a yes or no "
+                       f"({_text(dirty)})")
+            continue
+        if dirty and doc.get("passed") is True:
+            bad.append(f"{name} declares passed=true over a candidate worktree "
+                       f"it records as dirty, so no commit reproduces the numbers")
+    return bad
+
+
 def _version_bundle_names_itself_unbound(root) -> list[str]:
     """A version bundle's manifest must name the version it is filed under.
 
@@ -12721,6 +12767,7 @@ def main() -> int:
     bad_gate_artifact_names_the_rows_own_round = _gate_artifact_names_the_rows_own_round_unbound(root)
     bad_gate_series_is_one_value_per_repetition = _gate_series_is_one_value_per_repetition_unbound(root)
     bad_gate_provenance_is_a_reading_the_machine_can_have = _gate_provenance_is_a_reading_the_machine_can_have_unbound(root)
+    bad_gate_pass_cannot_be_measured_on_a_dirty_tree = _gate_pass_cannot_be_measured_on_a_dirty_tree_unbound(root)
     bad_version_bundle_lists_only_files_it_holds = _version_bundle_lists_only_files_it_holds_unbound(root)
     bad_version_baseline_ref_is_the_prerelease = _version_baseline_ref_is_the_prerelease_unbound(root)
     bad_version_snapshot_follows_the_release_it_records = _version_snapshot_follows_the_release_it_records_unbound(root)
@@ -13223,6 +13270,9 @@ def main() -> int:
         (not bad_gate_provenance_is_a_reading_the_machine_can_have,
          "a gate files a provenance reading a machine cannot have: "
          + "; ".join(bad_gate_provenance_is_a_reading_the_machine_can_have)),
+        (not bad_gate_pass_cannot_be_measured_on_a_dirty_tree,
+         "a gate certifies a pass over a dirty candidate worktree: "
+         + "; ".join(bad_gate_pass_cannot_be_measured_on_a_dirty_tree)),
         (not bad_version_bundle_lists_only_files_it_holds,
          "a version bundle lists a file it does not hold: "
          + "; ".join(bad_version_bundle_lists_only_files_it_holds)),

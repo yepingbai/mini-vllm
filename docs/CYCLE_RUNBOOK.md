@@ -54492,3 +54492,11 @@ lane1 提的第一百四十一号只读臂是「门禁内嵌的 `accuracy` 块�
 施工 `e49c8511`、裁决 `4d32886b`，以 `-x` 摘到 `prerelease`。`check_release_state.py --ref HEAD` 报 `problems: []`，`check_evidence.py` 为 `RESULT: PASS`（仅剩既有 WARN）。
 
 全量切片 239 个文件，实测 **3749 passed / 0 failed**，与 `pytest.json` 的预测一致（3729 + 20）。
+
+## 7.888 第 233326 轮：绿灯门禁不可能是在脏工作区上量出来的（新增只读臂，无性能主张）
+
+`comparison.json` 把被测的候选记成 `repo`/`sha`/`branch`/`dirty`。`sha` 是后来的人复现这一次测量所依靠的东西，而 `dirty: true` 意味着数字来自那个 sha 里没有的改动。**`dirty` 这个字段一条臂都没读过**，于是一份门禁可以在谁也复现不出来的树上宣布 `passed: true`。
+
+判两条：`dirty` 写了就得是布尔（`"false"` 这种字符串是“真”，不是读数）；宣布 `passed: true` 的门禁不能同时记着 `dirty: true`。实测 **74 份门禁写了 `dirty`——71 份干净，3 份在脏树上量（`114004`、`200739`、`231304`），而这 3 份都是被拒的轮次**，所以归档里没有一次绿灯建立在未提交的代码上。没写 `dirty` 的、以及裁决不是布尔的，都不判。
+
+新增 `tests/test_check_release_state_gate_pass_cannot_be_measured_on_a_dirty_tree.py`（17 个用例）。切片 240 个文件，基线 3749 → 3766（+17）。
