@@ -4,7 +4,7 @@
  "approved": {
   "id": "133319-reader-gate-baseline",
   "landed": {
-   "commit": "PENDING",
+   "commit": "f09ef366",
    "files": [
     "scripts/check_release_state.py",
     "tests/test_check_release_state_gate_baseline_is_a_commit_its_candidate_builds_on.py"
