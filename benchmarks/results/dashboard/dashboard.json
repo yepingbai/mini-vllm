@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-21T20:17:38+0800",
+ "generated_at": "2026-12-21T20:34:17+0800",
  "git": {
-  "branch": "bench-dev-improved-201705-agent1",
-  "head_sha": "5b00095c",
-  "head_subject": "bench: arm the gate's primary rate against the row's copy"
+  "branch": "bench-dev-improved-203346-agent1",
+  "head_sha": "fe15d4b7",
+  "head_subject": "bench: arm the gate's repetition count against the row's copy"
  },
  "summary": {
-  "cycles": 1580,
+  "cycles": 1581,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 1.0995477010754384,
@@ -18971,6 +18971,18 @@
    "n": 1580,
    "run_id": "201705",
    "created_at": "2026-12-21T20:17:25+0800",
+   "decision": "rejected",
+   "perf_index": null,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 1581,
+   "run_id": "203346",
+   "created_at": "2026-12-21T20:34:04+0800",
    "decision": "rejected",
    "perf_index": null,
    "cumulative": 2.8371683108159402,

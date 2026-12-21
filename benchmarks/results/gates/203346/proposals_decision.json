@@ -4,7 +4,7 @@
  "approved": {
   "id": "203346-reader-gate-repetition-count",
   "landed": {
-   "commit": "PENDING",
+   "commit": "fe15d4b7",
    "files": [
     "scripts/check_release_state.py",
     "tests/test_check_release_state_gate_repetition_count_is_the_rows_repetition_count.py"
