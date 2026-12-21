@@ -54823,3 +54823,13 @@ lane1 提的第一百四十一号只读臂是「门禁内嵌的 `accuracy` 块�
 `check_release_state.py --ref HEAD` 报 `problems: []`，`check_evidence.py` 为 `RESULT: PASS`（仅剩既有 WARN）。
 
 全量切片 255 个文件，实测 **4023 passed / 0 failed**，与 `pytest.json` 的预测一致（4006 + 17）。施工在 T+6 前（04:32:46 vs 04:35:51）已提交，整轮约 14 分钟。
+
+## 7.922 第 044807 轮：一轮只归档一个裁决，不能两个（新增只读臂，无性能主张）
+
+`gates/<run>/` 装的是这一轮的回执：没做性能主张时是 `no_gate.json`，做了是 `gate.json`。读裁决的臂各开自己找到的那份文件，**没有一条臂问过一轮会不会两份都交了**。于是同一个 run 的目录里可以同时躺着一次拒绝和一次通过，每个读者取它打开的那一半，而档案对同一轮说了两句相反的话。
+
+判一条：一个门禁目录里不能同时存在 `no_gate.json` 和 `gate.json`。两份都没有的目录（40 个只有 `comparison.json`、2 个空）不判——缺裁决由要求裁决存在的臂去报，不是两个裁决互相矛盾。
+
+实测 **1531 个门禁目录：1497 个有 `no_gate.json`、34 个有 `gate.json`、没有一个同时有两份**。
+
+新增 `tests/test_check_release_state_round_files_one_verdict_not_two.py`（13 个用例）。切片 256 个文件，基线 4023 → 4036（+13）。

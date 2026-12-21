@@ -10941,6 +10941,36 @@ def _decision_landed_commit_is_a_commit_the_archive_holds_unbound(root) -> list[
     return bad
 
 
+def _round_files_one_verdict_not_two_unbound(root) -> list[str]:
+    """A round files one verdict, not two.
+
+    ``gates/<run>/`` holds the round's receipt: ``no_gate.json`` when the round
+    made no performance claim, ``gate.json`` when it made one.  Every arm that
+    reads a verdict opens whichever file it finds; none asked whether a round
+    filed both, so a directory could carry a rejection and an acceptance of the
+    same run, and each reader would take the half it opened while the archive
+    said two opposite things about one round.  Measured: 1531 gate directories
+    exist, 1497 hold a ``no_gate.json``, 34 hold a ``gate.json``, and none holds
+    both.
+
+    Not judged: the 42 directories with neither file (40 hold only a
+    ``comparison.json`` and 2 are empty) -- a missing verdict is what the arms
+    that require one report, not two verdicts contradicting each other.
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    if not gates.is_dir():
+        return bad
+    for folder in sorted(p for p in gates.iterdir() if p.is_dir()):
+        if (folder / "no_gate.json").is_file() and (folder / "gate.json").is_file():
+            bad.append(
+                f"gates/{folder.name}/ files both no_gate.json and gate.json: a round "
+                f"that made no performance claim and one that made it cannot be the same "
+                f"round, and a reader that opens one half cannot see the other"
+            )
+    return bad
+
+
 def _version_bundle_names_itself_unbound(root) -> list[str]:
     """A version bundle's manifest must name the version it is filed under.
 
@@ -13615,6 +13645,7 @@ def main() -> int:
     bad_published_stamp_tree_is_the_tree_its_commit_carries = _published_stamp_tree_is_the_tree_its_commit_carries_unbound(root)
     bad_publish_stamp_refs_contain_the_commit_they_publish = _publish_stamp_refs_contain_the_commit_they_publish_unbound(root)
     bad_decision_landed_commit_is_a_commit_the_archive_holds = _decision_landed_commit_is_a_commit_the_archive_holds_unbound(root)
+    bad_round_files_one_verdict_not_two = _round_files_one_verdict_not_two_unbound(root)
     bad_version_bundle_lists_only_files_it_holds = _version_bundle_lists_only_files_it_holds_unbound(root)
     bad_version_baseline_ref_is_the_prerelease = _version_baseline_ref_is_the_prerelease_unbound(root)
     bad_version_snapshot_follows_the_release_it_records = _version_snapshot_follows_the_release_it_records_unbound(root)
@@ -14165,6 +14196,9 @@ def main() -> int:
         (not bad_decision_landed_commit_is_a_commit_the_archive_holds,
          "a decision's landed commit is not a commit the archive holds: "
          + "; ".join(bad_decision_landed_commit_is_a_commit_the_archive_holds)),
+        (not bad_round_files_one_verdict_not_two,
+         "a round files two verdicts: "
+         + "; ".join(bad_round_files_one_verdict_not_two)),
         (not bad_version_bundle_lists_only_files_it_holds,
          "a version bundle lists a file it does not hold: "
          + "; ".join(bad_version_bundle_lists_only_files_it_holds)),
