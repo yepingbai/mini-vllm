@@ -7466,6 +7466,113 @@ def _gate_round_count_is_its_own_round_records_unbound(root) -> list[str]:
     return bad
 
 
+def _gate_accuracy_verdict_is_recomputable_from_its_own_tokens_unbound(root) -> list[str]:
+    """An accuracy artifact's verdict must be what its own token lists produce.
+
+    ``accuracy.json`` publishes a verdict -- per-case ``exact`` and
+    ``first_mismatch``, then the aggregate ``total``/``exact``/
+    ``token_agreement``/``passed`` -- beside the two token lists each case was
+    decided from.  Every arm that reads accuracy reads the published numbers: the
+    ledger copy, the bundle's ``"12/12"`` string, the gate's embedded block.  None
+    recomputes them from the tokens in the same file, so an artifact could report
+    twelve matching cases while carrying a mismatch, or a ``token_agreement`` of
+    1.0 over lists that differ, and all twelve downstream copies would agree with
+    each other and with nothing measured.
+
+    Measured: 132 archived accuracy artifacts (all ``mode: exact``) and their
+    cases all recompute -- ``total`` is the case count, ``exact`` the number of
+    matching cases, each case's flag is list equality, each ``first_mismatch``
+    the first differing index, ``token_agreement`` the same-position matches over
+    the expected token total, and ``passed`` is full agreement.
+
+    Not judged: an artifact that is not a mapping, has no cases, a non-exact
+    mode, a case that is not a mapping, token lists that are not lists of
+    integers, or aggregate fields that are absent or not numeric.
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    if not gates.is_dir():
+        return bad
+    for path in sorted(gates.glob("*/accuracy.json")):
+        try:
+            doc = load(path)
+        except (OSError, ValueError):
+            continue
+        if not isinstance(doc, dict):
+            continue
+        if doc.get("mode") != "exact":
+            continue
+        cases = doc.get("cases")
+        if not isinstance(cases, list) or not cases:
+            continue
+        name = f"gates/{path.parent.name}/accuracy.json"
+        scoped = True
+        matches = 0
+        expected_total = 0
+        agreed = 0
+        rows: list[str] = []
+        for case in cases:
+            if not isinstance(case, dict):
+                scoped = False
+                break
+            expected = case.get("expected_token_ids")
+            actual = case.get("actual_token_ids")
+            if not isinstance(expected, list) or not isinstance(actual, list):
+                scoped = False
+                break
+            if not all(isinstance(t, int) and not isinstance(t, bool) for t in expected + actual):
+                scoped = False
+                break
+            equal = expected == actual
+            if equal:
+                matches += 1
+            expected_total += len(expected)
+            agreed += sum(1 for a, b in zip(expected, actual) if a == b)
+            first: int | None = None
+            for index in range(min(len(expected), len(actual))):
+                if expected[index] != actual[index]:
+                    first = index
+                    break
+            if first is None and len(expected) != len(actual):
+                first = min(len(expected), len(actual))
+            if case.get("exact") is not equal:
+                rows.append(
+                    f"case {case.get('id')!r} is marked exact={case.get('exact')!r} "
+                    f"but its token lists {'agree' if equal else 'differ'}"
+                )
+            if case.get("first_mismatch") != first:
+                rows.append(
+                    f"case {case.get('id')!r} states first_mismatch="
+                    f"{case.get('first_mismatch')!r} but its tokens first differ at {first!r}"
+                )
+        if not scoped:
+            continue
+        total = doc.get("total")
+        exact = doc.get("exact")
+        agreement = doc.get("token_agreement")
+        passed = doc.get("passed")
+        if isinstance(total, int) and not isinstance(total, bool) and total != len(cases):
+            rows.append(f"total is {total} for {len(cases)} cases")
+        if isinstance(exact, int) and not isinstance(exact, bool) and exact != matches:
+            rows.append(f"exact is {exact} for {matches} matching cases")
+        if isinstance(agreement, (int, float)) and not isinstance(agreement, bool):
+            computed = agreed / expected_total if expected_total else None
+            if computed is None or abs(float(agreement) - computed) > 1e-9:
+                rows.append(
+                    f"token_agreement is {float(agreement):.6f} for {agreed}/"
+                    f"{expected_total} agreeing tokens"
+                )
+        if isinstance(passed, bool):
+            full = matches == len(cases)
+            if passed is not full:
+                rows.append(
+                    f"passed is {passed} for {matches} of {len(cases)} matching cases"
+                )
+        if rows:
+            bad.append(f"{name}: " + "; ".join(rows))
+    return bad
+
+
 def _version_bundle_names_itself_unbound(root) -> list[str]:
     """A version bundle's manifest must name the version it is filed under.
 
@@ -10087,6 +10194,7 @@ def main() -> int:
     bad_version_bundle_factor_is_the_gates_own = _version_bundle_factor_is_the_gates_own_unbound(root)
     bad_version_baseline_is_the_sha_its_gate_measured = _version_baseline_is_the_sha_its_gate_measured_unbound(root)
     bad_gate_round_count_is_its_own_round_records = _gate_round_count_is_its_own_round_records_unbound(root)
+    bad_gate_accuracy_verdict_is_recomputable_from_its_own_tokens = _gate_accuracy_verdict_is_recomputable_from_its_own_tokens_unbound(root)
     bad_version_bundle_lists_only_files_it_holds = _version_bundle_lists_only_files_it_holds_unbound(root)
     bad_version_baseline_ref_is_the_prerelease = _version_baseline_ref_is_the_prerelease_unbound(root)
     bad_version_snapshot_follows_the_release_it_records = _version_snapshot_follows_the_release_it_records_unbound(root)
@@ -10477,6 +10585,9 @@ def main() -> int:
         (not bad_gate_round_count_is_its_own_round_records,
          "a gate archives a different number of rounds than it declares: "
          + "; ".join(bad_gate_round_count_is_its_own_round_records)),
+        (not bad_gate_accuracy_verdict_is_recomputable_from_its_own_tokens,
+         "an accuracy artifact's verdict is not what its own tokens produce: "
+         + "; ".join(bad_gate_accuracy_verdict_is_recomputable_from_its_own_tokens)),
         (not bad_version_bundle_lists_only_files_it_holds,
          "a version bundle lists a file it does not hold: "
          + "; ".join(bad_version_bundle_lists_only_files_it_holds)),

@@ -53964,3 +53964,9 @@ runbook 是只能追加的，那些句子改不了；判它们只会永久报同
 ## 7.809 第 135556 轮：发布后的同一切片
 
 `prerelease` 已到 `f46a1337`。同一切片 202 个文件在发布分支上重跑：**3054 passed in 374.01s**（EXIT=0），与 `pytest.json` 记账一致。本轮唯一变量是那条只读臂，计时路径未被读写。
+
+## 7.810 第 140640 轮：精度产物的判定，必须能从它自己带的 token 列表重算出来（新增只读臂，无性能主张）
+
+`accuracy.json` 除了发布判定——每个 case 的 `exact` 和 `first_mismatch`，以及总体的 `total`/`exact`/`token_agreement`/`passed`——旁边就放着它据以判定的两个 token 列表。读精度的臂读的全是发布出来的数字：ledger 的副本、版本包里的 `"12/12"` 字符串、门禁内嵌的那一块。**没有一条用同一份文件里的 token 把那些数字重算一遍**，于是一份产物可以在带着一处不一致的情况下报告十二个 case 全对，或者让两份不同的列表配上 1.0 的 `token_agreement`，而下游十二份副本会彼此一致、并与任何真实测量都不一致。实测 **132 份归档精度产物（全部 `mode: exact`）及其全部 case 都能重算：`total` 等于 case 数，`exact` 等于逐字相同的 case 数，每个 case 的标记就是列表相等，每个 `first_mismatch` 就是首个不同下标（长度不同则取较短长度），`token_agreement` 等于同位置相同的 token 数除以期望 token 总数，`passed` 就是全对**。不是映射、没有 case、模式不是 exact、case 不是映射、token 列表不是整数列表、或聚合字段缺失/非数值，都不构成可核主张，按越界跳过。
+
+新增 `tests/test_check_release_state_accuracy_verdict_is_recomputable.py`（21 个用例）。切片 203 个文件，基线 3054 → 3075（+21）。
