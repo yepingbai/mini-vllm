@@ -9753,6 +9753,69 @@ def _gate_load_average_is_a_reading_the_machine_can_have_unbound(root) -> list[s
     return bad
 
 
+def _row_cannot_predate_the_gate_it_files_unbound(root) -> list[str]:
+    """A ledger row must have been written after the gate it accounts for.
+
+    ``gates/<run>/comparison.json`` stamps ``created_at`` when the round finished
+    and ``ledger/<run>.json`` stamps its own ``created_at`` when the accounting
+    row was written.  The arms that read these files bind run ids, evidence and
+    numbers; the only arm that looks at a timestamp rejects one without an offset.
+    Nothing reads the order of the two stamps, so a row can be filed before the
+    gate it describes existed -- the accounting then records a round it could not
+    have read, and every field still agrees with itself.
+
+    Read one ordering per gate with a ledger row: the row's stamp is not earlier
+    than the gate's.  Both are parsed with the offset they carry, so rows written
+    in different zones compare on the same clock.
+
+    Measured: 74 archived gates have a row, and in all 74 the row is stamped at or
+    after its gate -- no row was filed before the artifact it accounts for.
+
+    Not judged: a gate without a ledger row, and a stamp that is absent or does
+    not parse as ``%Y-%m-%dT%H:%M:%S%z`` -- silence is not disagreement.
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    ledger = Path(root) / "benchmarks" / "ledger"
+    if not gates.is_dir() or not ledger.is_dir():
+        return bad
+
+    def stamp(value: object):
+        if not isinstance(value, str):
+            return None
+        try:
+            return datetime.strptime(value, "%Y-%m-%dT%H:%M:%S%z")
+        except ValueError:
+            return None
+
+    for path in sorted(gates.glob("*/comparison.json")):
+        try:
+            doc = load(path)
+        except (OSError, ValueError):
+            continue
+        if not isinstance(doc, dict):
+            continue
+        row_path = ledger / f"{path.parent.name}.json"
+        if not row_path.is_file():
+            continue
+        try:
+            row = load(row_path)
+        except (OSError, ValueError):
+            continue
+        if not isinstance(row, dict):
+            continue
+        ran = stamp(doc.get("created_at"))
+        filed = stamp(row.get("created_at"))
+        if ran is None or filed is None:
+            continue
+        if filed < ran:
+            bad.append(
+                f"ledger/{path.parent.name}.json was stamped {row.get('created_at')}, "
+                f"before the gate it files finished at {doc.get('created_at')}"
+            )
+    return bad
+
+
 def _version_bundle_names_itself_unbound(root) -> list[str]:
     """A version bundle's manifest must name the version it is filed under.
 
@@ -12406,6 +12469,7 @@ def main() -> int:
     bad_gate_decode_rate_is_the_rows_decode_rate = _gate_decode_rate_is_the_rows_decode_rate_unbound(root)
     bad_gate_ttft_spread_is_the_rows_spread = _gate_ttft_spread_is_the_rows_spread_unbound(root)
     bad_gate_load_average_is_a_reading_the_machine_can_have = _gate_load_average_is_a_reading_the_machine_can_have_unbound(root)
+    bad_row_cannot_predate_the_gate_it_files = _row_cannot_predate_the_gate_it_files_unbound(root)
     bad_version_bundle_lists_only_files_it_holds = _version_bundle_lists_only_files_it_holds_unbound(root)
     bad_version_baseline_ref_is_the_prerelease = _version_baseline_ref_is_the_prerelease_unbound(root)
     bad_version_snapshot_follows_the_release_it_records = _version_snapshot_follows_the_release_it_records_unbound(root)
@@ -12892,6 +12956,9 @@ def main() -> int:
         (not bad_gate_load_average_is_a_reading_the_machine_can_have,
          "a gate files a load average the machine cannot have reported: "
          + "; ".join(bad_gate_load_average_is_a_reading_the_machine_can_have)),
+        (not bad_row_cannot_predate_the_gate_it_files,
+         "a ledger row is stamped before the gate it files: "
+         + "; ".join(bad_row_cannot_predate_the_gate_it_files)),
         (not bad_version_bundle_lists_only_files_it_holds,
          "a version bundle lists a file it does not hold: "
          + "; ".join(bad_version_bundle_lists_only_files_it_holds)),
