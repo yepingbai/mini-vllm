@@ -54548,3 +54548,15 @@ lane1 提的第一百四十一号只读臂是「门禁内嵌的 `accuracy` 块�
 判一条同名关系：把 `candidate.branch` 拿去和归档目录名的 `HHMMSS` 比，本轮分支写成 `bench-dev-improved-<HHMMSS>-agentN`，允许 `-rN` 重试后缀。实测 **74 份门禁都写了候选分支，73 份指的是自己那一轮，1 份（`113627`）写的是 `prerelease`**，作为历史遗留登记在 `GATE_CANDIDATE_BRANCH_GRANDFATHERED` 里，不再扩大。没写分支的、空白的、不是字符串（判“不是分支名”）的，以及 `candidate` 缺失或不是映射、记录读不出来或是数组的，都不判。
 
 新增 `tests/test_check_release_state_gate_candidate_branch_denotes_its_run.py`（15 个用例）。切片 243 个文件，基线 3797 → 3812（+15）。
+
+## 7.895 第 001654 轮：收敛结果与发布
+
+裁决 rejected（新增只读臂，无性能主张），`perf_index` 记为 `-`，定时路径一字未动。
+
+施工 `b4d5419b`、裁决 `2b51a291`，以 `-x` 摘到 `prerelease`。摘过来之后两道检查都先红了，两处都是本轮自己写的产物写得不对，不是臂判错了新东西：`gate_artifact` 写成了 `benchmarks/results/gates/001654`（目录），而这道约束要求它解析到一个**文件**；`no_gate.json` 少了 `kind` 与 `reason` 两个必备字段（只写了 `note`）。修正在 `62aeba38`，实测没有放宽任何一条判据。
+
+改完 `gate_artifact` 之后又撞上一次：`index.html` 与 `gate_registry.json` 是 publish 按旧行生成的，行改了它们就漂。这里学到一条做法——**publish 比对的是工作区与 HEAD**，未提交的行改写会被判成“改写只追加账本”而拒绝发布；所以修必须先进提交，再 publish 重算派生表（`402376b7`）。
+
+`check_release_state.py --ref HEAD` 报 `problems: []`，`check_evidence.py` 为 `RESULT: PASS`（仅剩既有 WARN）。
+
+全量切片 243 个文件，实测 **3812 passed / 0 failed**，与 `pytest.json` 的预测一致（3797 + 15）。本轮因产物返工耗时约 30 分钟，超过 T+6 的施工窗口，但施工在 T+6 前（00:18:01）已提交，窗口本身没破。
