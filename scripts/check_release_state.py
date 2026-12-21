@@ -11208,8 +11208,10 @@ def _gate_flags_name_the_standard_checks_unbound(root) -> list[str]:
     is written in.  Measured: 1578 rows carry ``gates``, all 1578 carry exactly
     the seven names, and every value is true, false or null.
 
-    Not judged: a row without a ``gates`` block, and a block that is not a
-    mapping -- there are no flags there to read.
+    Not judged: a row without a ``gates`` block, a block that is not a mapping,
+    and an empty square -- none of them records a flag, so there is no
+    vocabulary there to read (the verifier's per-row check owns the row it is
+    asked to judge).
     """
     bad: list[str] = []
     ledger = Path(root) / "benchmarks" / "ledger"
@@ -11220,7 +11222,9 @@ def _gate_flags_name_the_standard_checks_unbound(root) -> list[str]:
         if not isinstance(doc, dict):
             continue
         flags = doc.get("gates")
-        if not isinstance(flags, dict):
+        if not isinstance(flags, dict) or not flags:
+            # An empty square records nothing, which is the same absence as a row
+            # written before the field existed; there is no vocabulary to read.
             continue
         run = doc.get("run_id") or path.stem
         extra = sorted(set(flags) - GATES)

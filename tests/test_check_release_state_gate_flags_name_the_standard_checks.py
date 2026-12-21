@@ -37,8 +37,9 @@ def test_a_row_without_gates_is_silent(tmp_path: Path) -> None:
     assert arm(tmp_path) == []
 
 
-def test_a_gates_block_that_is_not_a_mapping_is_silent(tmp_path: Path) -> None:
-    _ledger(tmp_path, "063134", {"run_id": "063134", "gates": ["G0_scope"]})
+def test_a_square_that_records_nothing_is_silent(tmp_path: Path) -> None:
+    _ledger(tmp_path, "063134", {"run_id": "063134", "gates": {}})
+    _ledger(tmp_path, "063135", {"run_id": "063135", "gates": ["G0_scope"]})
     assert arm(tmp_path) == []
 
 
