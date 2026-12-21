@@ -4585,6 +4585,72 @@ def _version_trend_cumulative_is_the_product_of_its_accepted_points_unbound(root
     return bad
 
 
+def _version_bundle_states_the_bar_its_trend_page_plots_unbound(root) -> list[str]:
+    """A bundle must name the bar its own page draws, and name the same one as the chain.
+
+    ``versions/vNNN/manifest.json`` records the ``gate`` bar the snapshot was cut
+    under and ``trend.json`` draws its chart against a bar of its own.  The arms
+    that read this directory read the index, the chain and the snapshot; none
+    compares the two bars, so a page could plot its points against a threshold
+    that the release it belongs to never held, and the chain could quietly drift
+    from one bar to another between bundles.  Measured: 11 bundles, both bars
+    1.03 in every one.
+    """
+    bad: list[str] = []
+    versions = Path(root) / "benchmarks" / "results" / "versions"
+    if not versions.is_dir():
+        return bad
+    bar: float | None = None
+    bar_bundle = ""
+    for bundle_dir in sorted(versions.glob("v*")):
+        if not bundle_dir.is_dir():
+            continue
+        try:
+            manifest = load(bundle_dir / "manifest.json")
+            trend = load(bundle_dir / "trend.json")
+        except (OSError, ValueError):
+            continue
+        if not isinstance(manifest, dict) or not manifest:
+            continue
+        if not isinstance(trend, dict) or not trend:
+            continue
+        bundle = bundle_dir.name
+        stated = manifest.get("gate")
+        plotted = trend.get("gate")
+        if not isinstance(stated, (int, float)) or isinstance(stated, bool):
+            bad.append(
+                f"versions/{bundle}/manifest.json states no numeric gate bar "
+                f"({stated!r})"
+            )
+            continue
+        if not isinstance(plotted, (int, float)) or isinstance(plotted, bool):
+            bad.append(
+                f"versions/{bundle}/trend.json plots against no numeric gate bar "
+                f"({plotted!r})"
+            )
+            continue
+        if not math.isclose(float(stated), float(plotted), rel_tol=1e-12, abs_tol=1e-12):
+            bad.append(
+                f"versions/{bundle}/manifest.json states the bar at {stated!r} but "
+                f"its trend.json plots {plotted!r}"
+            )
+            continue
+        if float(stated) <= 1.0:
+            bad.append(
+                f"versions/{bundle}/manifest.json states the bar at {stated!r}, "
+                f"which is not above parity"
+            )
+            continue
+        if bar is None:
+            bar, bar_bundle = float(stated), bundle
+        elif not math.isclose(float(stated), bar, rel_tol=1e-12, abs_tol=1e-12):
+            bad.append(
+                f"versions/{bundle}/manifest.json states the bar at {stated!r} but "
+                f"{bar_bundle} stated {bar!r}"
+            )
+    return bad
+
+
 def _version_trend_points_are_rounds_the_ledger_agrees_with_unbound(root) -> list[str]:
     """Every point a bundle plots must be the round it says it took.
 
@@ -8936,6 +9002,7 @@ def main() -> int:
     bad_version_bundle_page_names_the_release_it_draws = _version_bundle_page_names_the_release_it_draws_unbound(root)
     bad_version_trend_points_are_rounds_the_ledger_agrees_with = _version_trend_points_are_rounds_the_ledger_agrees_with_unbound(root)
     bad_version_trend_cumulative_is_the_product_of_its_accepted_points = _version_trend_cumulative_is_the_product_of_its_accepted_points_unbound(root)
+    bad_version_bundle_states_the_bar_its_trend_page_plots = _version_bundle_states_the_bar_its_trend_page_plots_unbound(root)
     bad_version_bundle_lists_only_files_it_holds = _version_bundle_lists_only_files_it_holds_unbound(root)
     bad_version_baseline_ref_is_the_prerelease = _version_baseline_ref_is_the_prerelease_unbound(root)
     bad_version_snapshot_follows_the_release_it_records = _version_snapshot_follows_the_release_it_records_unbound(root)
@@ -9272,6 +9339,9 @@ def main() -> int:
         (not bad_version_trend_cumulative_is_the_product_of_its_accepted_points,
          "a bundle prints a cumulative no sequence of its own points reaches: "
          + "; ".join(bad_version_trend_cumulative_is_the_product_of_its_accepted_points)),
+        (not bad_version_bundle_states_the_bar_its_trend_page_plots,
+         "a bundle does not state the bar its own page draws: "
+         + "; ".join(bad_version_bundle_states_the_bar_its_trend_page_plots)),
         (not bad_version_bundle_lists_only_files_it_holds,
          "a version bundle lists a file it does not hold: "
          + "; ".join(bad_version_bundle_lists_only_files_it_holds)),
