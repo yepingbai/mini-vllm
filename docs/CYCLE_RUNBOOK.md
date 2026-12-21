@@ -54215,3 +54215,7 @@ lane1 提的第一百四十一号只读臂是「门禁内嵌的 `accuracy` 块�
 实测 **70 份归档 `raw.json` 共 3360 个样本，没有一个在首字之前结束；最小间隔 0.0 ms，出现在单 token 重复上（两条计时本来就是同一次请求）**。样本不是对象、某个 case 的样本不是列表、某一侧不是对象、两条计时缺失/不是数值/是布尔的，都不判。
 
 新增 `tests/test_check_release_state_raw_sample_end_to_end_clears_its_first_token.py`（19 个用例）。切片 222 个文件，基线 3409 → 3428（+19）。
+
+## 7.850 第 181310 轮：发布后的同一切片
+
+`prerelease` 已到 `bec2f9d8` 的两个 cherry-pick（施工 `4b025dad`、裁决 `c8b6eaea`）。同一切片 222 个文件在发布分支上重跑：**3428 passed in 399.42s**（EXIT=0），与 `pytest.json` 记账一致。本轮唯一变量是那条只读臂，计时路径未被读写。
