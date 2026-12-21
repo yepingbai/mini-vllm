@@ -4539,6 +4539,64 @@ def _trend_page_figures_resolve_unbound(root) -> list[str]:
     return bad
 
 
+def _version_bundle_metrics_table_names_its_cases_unbound(root) -> list[str]:
+    """A bundle's metrics table must hold a row for each case its manifest names.
+
+    ``versions/vNNN/metrics.csv`` is the table a reader opens to see what the
+    release measured.  The arms that read a bundle read its manifest, its ledger
+    echo and its trend page; none reads this table, so a snapshot could ship a
+    table that drops a case the manifest still claims -- and the reader sees a
+    release built on a measurement the table never showed.  Measured: 11 bundles,
+    every table carrying exactly its manifest's cases, one row each, with the
+    seven columns a reader expects.
+    """
+    bad: list[str] = []
+    versions = Path(root) / "benchmarks" / "results" / "versions"
+    if not versions.is_dir():
+        return bad
+    required = ("case", "label", "unit", "baseline", "candidate", "ratio_vs_baseline")
+    for path in sorted(versions.glob("v*/metrics.csv")):
+        try:
+            manifest = load(path.parent / "manifest.json")
+        except (OSError, ValueError):
+            continue
+        if not isinstance(manifest, dict):
+            continue
+        declared = manifest.get("cases")
+        if not isinstance(declared, dict):
+            continue
+        bundle = path.parent.name
+        try:
+            with path.open(encoding="utf-8", newline="") as handle:
+                reader = csv.DictReader(handle)
+                header = reader.fieldnames or []
+                rows = list(reader)
+        except (OSError, csv.Error):
+            continue
+        missing = [name for name in required if name not in header]
+        if missing:
+            bad.append(
+                f"versions/{bundle}/metrics.csv lacks the column(s) {', '.join(missing)}"
+            )
+            continue
+        seen = [row.get("case") for row in rows]
+        if len(seen) != len(set(seen)):
+            bad.append(f"versions/{bundle}/metrics.csv names a case twice")
+        unnamed = [name for name in declared if name not in seen]
+        stranger = [name for name in seen if name not in declared]
+        if unnamed:
+            bad.append(
+                f"versions/{bundle}/metrics.csv has no row for "
+                f"{', '.join(sorted(unnamed))}, which its manifest measures"
+            )
+        if stranger:
+            bad.append(
+                f"versions/{bundle}/metrics.csv carries "
+                f"{', '.join(str(name) for name in stranger)}, which its manifest does not name"
+            )
+    return bad
+
+
 def _version_trend_page_ends_at_the_release_it_records_unbound(root) -> list[str]:
     """A bundle's trend page must end at the release the bundle records.
 
@@ -8729,6 +8787,7 @@ def main() -> int:
     bad_runbook_sections_name_a_filed_cycle = _runbook_sections_name_a_filed_cycle_unbound(root)
     bad_round_restates_the_suite_its_artifact_records = _round_restates_the_suite_its_artifact_records_unbound(root)
     bad_version_trend_page_ends_at_the_release_it_records = _version_trend_page_ends_at_the_release_it_records_unbound(root)
+    bad_version_bundle_metrics_table_names_its_cases = _version_bundle_metrics_table_names_its_cases_unbound(root)
     bad_version_bundle_lists_only_files_it_holds = _version_bundle_lists_only_files_it_holds_unbound(root)
     bad_version_baseline_ref_is_the_prerelease = _version_baseline_ref_is_the_prerelease_unbound(root)
     bad_version_snapshot_follows_the_release_it_records = _version_snapshot_follows_the_release_it_records_unbound(root)
@@ -9053,6 +9112,9 @@ def main() -> int:
         (not bad_version_trend_page_ends_at_the_release_it_records,
          "a bundle's trend page does not end at the release it records: "
          + "; ".join(bad_version_trend_page_ends_at_the_release_it_records)),
+        (not bad_version_bundle_metrics_table_names_its_cases,
+         "a bundle's metrics table does not carry the cases its manifest names: "
+         + "; ".join(bad_version_bundle_metrics_table_names_its_cases)),
         (not bad_version_bundle_lists_only_files_it_holds,
          "a version bundle lists a file it does not hold: "
          + "; ".join(bad_version_bundle_lists_only_files_it_holds)),

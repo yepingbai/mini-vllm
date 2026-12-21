@@ -53744,3 +53744,9 @@ runbook 是只能追加的，那些句子改不了；判它们只会永久报同
 ## 7.765 第 080117 轮：发布后的同一切片
 
 `prerelease` 已到 `936e8faa`。同一切片 180 个文件在发布分支上重跑：**2640 passed in 338.39s**（EXIT=0），与 `pytest.json` 记账一致。本轮唯一变量是那条只读臂，计时路径未被读写。
+
+## 7.766 第 081902 轮：版本包的指标表必须把 manifest 点名的那几个 case 都列出来（新增只读臂，无性能主张）
+
+`benchmarks/results/versions/vNNN/metrics.csv` 是读者打开来看这一版量了什么的那张表。读版本包的臂读 manifest、ledger 回声和趋势页，**没有一条读这张表**，于是一个快照可以丢掉 manifest 仍声称量过的 case——表上看得到的，比版本声称的少一行。实测 **11 个包，每张表恰好列出自己 manifest 的那几个 case，一行一个，六列齐全，无重复行**。
+
+新增 `tests/test_check_release_state_version_bundle_metrics_table_names_its_cases.py`（15 个用例）。切片 181 个文件，基线 2640 → 2655（+15）。
