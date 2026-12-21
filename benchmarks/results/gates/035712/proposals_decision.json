@@ -3,7 +3,7 @@
  "approved": {
   "id": "035712-reader-stamp-tree-pointer",
   "landed": {
-   "commit": null,
+   "commit": "fd97c084",
    "files": [
     "scripts/check_release_state.py",
     "tests/test_check_release_state_published_stamp_tree_is_the_tree_its_commit_carries.py"
