@@ -4,7 +4,7 @@
  "approved": {
   "id": "000230-reader-candidate-repo",
   "landed": {
-   "commit": "PENDING",
+   "commit": "c71ec045",
    "files": [
     "scripts/check_release_state.py",
     "tests/test_check_release_state_gate_candidate_repo_is_the_archive_it_is_filed_in.py"
