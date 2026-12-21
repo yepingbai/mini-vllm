@@ -8046,6 +8046,75 @@ def _verdict_pytest_pointer_is_the_record_beside_it_unbound(root) -> list[str]:
     return bad
 
 
+def _raw_sample_throughput_is_its_own_tokens_over_wall_unbound(root) -> list[str]:
+    """A raw sample's throughput must be its own tokens over its own wall time.
+
+    ``gates/<run>/raw.json`` is the per-sample record the gate writes before any
+    median: for each side and case it keeps one object per repetition, carrying
+    ``out_tokens``, ``wall_s``, ``out_tok_s`` and the end-to-end latency.  The
+    arms that read this archive start from the medians in ``comparison.json``; no
+    arm divided a sample's own tokens by its own wall time, so a sample can state
+    a throughput its two other fields do not produce and every median built on it
+    still reads as measured.
+
+    Read two identities per sample: ``out_tok_s`` is exactly
+    ``out_tokens / wall_s``, and ``e2e_p50_ms`` is ``wall_s * 1000`` to within one
+    part in a thousand (the observed spread is 2.9e-5, the latency fields being
+    carried through a millisecond rounding).
+
+    Measured: 3360 samples across 70 archived ``raw.json`` files state all four
+    fields; every throughput divides exactly and every latency matches.
+
+    Not judged: a file or side that is not an object, a case whose samples are not
+    a list, a sample that is not an object, and a sample missing any of the fields
+    or stating one as a non-number -- silence is not arithmetic.  A zero wall time
+    is not judged either: it has no quotient.
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    if not gates.is_dir():
+        return bad
+    for path in sorted(gates.glob("*/raw.json")):
+        doc = load(path)
+        if not isinstance(doc, dict):
+            continue
+        for side in ("baseline", "candidate"):
+            cases = doc.get(side)
+            if not isinstance(cases, dict):
+                continue
+            for case in sorted(cases):
+                samples = cases[case]
+                if not isinstance(samples, list):
+                    continue
+                for index, sample in enumerate(samples):
+                    if not isinstance(sample, dict):
+                        continue
+                    tokens = sample.get("out_tokens")
+                    wall = sample.get("wall_s")
+                    rate = sample.get("out_tok_s")
+                    e2e = sample.get("e2e_p50_ms")
+                    where = (f"gates/{path.parent.name}/raw.json: {side}.{case}"
+                             f"[{index}]")
+                    if (isinstance(tokens, (int, float))
+                            and not isinstance(tokens, bool)
+                            and isinstance(wall, (int, float))
+                            and not isinstance(wall, bool) and wall > 0
+                            and isinstance(rate, (int, float))
+                            and not isinstance(rate, bool)):
+                        want = tokens / wall
+                        if not math.isclose(rate, want, rel_tol=1e-9, abs_tol=0.0):
+                            bad.append(f"{where} states out_tok_s={rate!r} for "
+                                       f"{tokens}/{wall} = {want!r}")
+                    if (isinstance(wall, (int, float)) and not isinstance(wall, bool)
+                            and wall > 0 and isinstance(e2e, (int, float))
+                            and not isinstance(e2e, bool) and e2e > 0):
+                        want = wall * 1000.0
+                        if not math.isclose(e2e, want, rel_tol=1e-3, abs_tol=0.0):
+                            bad.append(f"{where} states e2e_p50_ms={e2e!r} for a "
+                                       f"wall time of {wall!r}s = {want!r}")
+    return bad
+
+
 def _version_bundle_names_itself_unbound(root) -> list[str]:
     """A version bundle's manifest must name the version it is filed under.
 
@@ -10675,6 +10744,7 @@ def main() -> int:
     bad_pytest_raw_summary_is_the_counts_it_records = _pytest_raw_summary_is_the_counts_it_records_unbound(root)
     bad_timing_proof_is_filed_under_the_round_it_names = _timing_proof_is_filed_under_the_round_it_names_unbound(root)
     bad_verdict_pytest_pointer_is_the_record_beside_it = _verdict_pytest_pointer_is_the_record_beside_it_unbound(root)
+    bad_raw_sample_throughput_is_its_own_tokens_over_wall = _raw_sample_throughput_is_its_own_tokens_over_wall_unbound(root)
     bad_version_bundle_lists_only_files_it_holds = _version_bundle_lists_only_files_it_holds_unbound(root)
     bad_version_baseline_ref_is_the_prerelease = _version_baseline_ref_is_the_prerelease_unbound(root)
     bad_version_snapshot_follows_the_release_it_records = _version_snapshot_follows_the_release_it_records_unbound(root)
@@ -11089,6 +11159,9 @@ def main() -> int:
         (not bad_verdict_pytest_pointer_is_the_record_beside_it,
          "a verdict points at pytest evidence that is not the record beside it: "
          + "; ".join(bad_verdict_pytest_pointer_is_the_record_beside_it)),
+        (not bad_raw_sample_throughput_is_its_own_tokens_over_wall,
+         "a raw sample states a throughput or latency its own fields do not produce: "
+         + "; ".join(bad_raw_sample_throughput_is_its_own_tokens_over_wall)),
         (not bad_version_bundle_lists_only_files_it_holds,
          "a version bundle lists a file it does not hold: "
          + "; ".join(bad_version_bundle_lists_only_files_it_holds)),
