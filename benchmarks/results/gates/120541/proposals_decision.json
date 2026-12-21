@@ -4,7 +4,7 @@
   "approved": {
     "id": "120541-reader-baseline-ancestor",
     "landed": {
-      "commit": null,
+      "commit": "8c87cad6",
       "files": [
         "scripts/check_release_state.py",
         "tests/test_check_release_state_version_baseline_is_a_commit_its_candidate_builds_on.py"
