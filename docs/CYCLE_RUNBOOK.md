@@ -54299,3 +54299,7 @@ lane1 提的第一百四十一号只读臂是「门禁内嵌的 `accuracy` 块�
 实测 **72 份归档门禁都带精度块，每份归档 12 条 case 记录、也都数 12——没有任何一个块声称了一个它没归档的 case**。没有 `accuracy` 块、`cases` 不是列表、`total` 缺失或不是整数的，都不判。
 
 新增 `tests/test_check_release_state_gate_accuracy_files_one_case_record_per_case_it_counts.py`（19 个用例）。切片 228 个文件，基线 3524 → 3543（+19）。
+
+## 7.862 第 194229 轮：发布后的同一切片
+
+`prerelease` 已到 `d339d119` 的两个 cherry-pick（施工 `f978cf70`、裁决 `1e810257`）。同一切片 228 个文件在发布分支上重跑：**3543 passed in 408.34s**（EXIT=0），与 `pytest.json` 记账一致。本轮唯一变量是那条只读臂，计时路径未被读写。
