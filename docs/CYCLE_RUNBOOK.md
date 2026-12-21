@@ -54843,3 +54843,13 @@ lane1 提的第一百四十一号只读臂是「门禁内嵌的 `accuracy` 块�
 `check_release_state.py --ref HEAD` 报 `problems: []`，`check_evidence.py` 为 `RESULT: PASS`（仅剩既有 WARN）。
 
 全量切片 256 个文件，实测 **4036 passed / 0 failed**，与 `pytest.json` 的预测一致（4023 + 13）。施工在 T+6 前（04:49:33 vs 04:54:08）已提交，整轮约 13 分钟。
+
+## 7.924 第 050503 轮：说了不计时的轮次不能带一份测量（新增只读臂，无性能主张）
+
+`gates/<run>/no_gate.json` 是一轮自己写下的“没烧门禁”：什么都没计时，也就没有 `perf_index` 可读。`comparison.json` 是另一回事——那是趋势页和看板会取一个点去画的测量产物。上一轮加的臂只判“一轮只能有一个裁决”，**没有一条臂问过：说自己不计时的轮次，会不会同时带着它声称没做的那份测量**。于是曲线可以在一张否认它的回执下面多出一个点。
+
+判一条：有 `no_gate.json` 的门禁目录里不能有 `comparison.json`。只有 `comparison.json` 而没有裁决的 40 个目录不判——有测量没回执是“缺裁决”那条线的问题，不是自称没测量的轮次。
+
+实测 **1498 个轮次带 `no_gate.json`，没有一个带 `comparison.json`**。
+
+新增 `tests/test_check_release_state_no_gate_round_files_no_measurement.py`（13 个用例）。切片 257 个文件，基线 4036 → 4049（+13）。

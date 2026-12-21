@@ -10971,6 +10971,38 @@ def _round_files_one_verdict_not_two_unbound(root) -> list[str]:
     return bad
 
 
+def _no_gate_round_files_no_measurement_unbound(root) -> list[str]:
+    """A round that made no performance claim files no measurement.
+
+    ``gates/<run>/no_gate.json`` is a round's own statement that it burned no
+    gate: nothing was timed, so there is no ``perf_index`` to read.
+    ``comparison.json`` is the other thing entirely -- the measured artifact the
+    trend page and the dashboard plot a point from.  One arm reads that a round
+    files only one verdict; none asked whether a round that declared no claim
+    also filed the measurement it says it never took, so a point could enter the
+    curve under a receipt that denies it.  Measured: 1498 rounds carry a
+    ``no_gate.json`` and none of them carries a ``comparison.json``.
+
+    Not judged: the 40 directories that hold a ``comparison.json`` and no
+    verdict at all -- a measurement without its receipt is the missing-verdict
+    question those arms ask, not a round claiming it measured nothing.
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    if not gates.is_dir():
+        return bad
+    for folder in sorted(p for p in gates.iterdir() if p.is_dir()):
+        if not (folder / "no_gate.json").is_file():
+            continue
+        if (folder / "comparison.json").is_file():
+            bad.append(
+                f"gates/{folder.name}/ files a no_gate.json and a comparison.json: the "
+                f"round says it burned no gate and still carries the measurement a gate "
+                f"produces, so a point can enter the curve under a receipt that denies it"
+            )
+    return bad
+
+
 def _version_bundle_names_itself_unbound(root) -> list[str]:
     """A version bundle's manifest must name the version it is filed under.
 
@@ -13646,6 +13678,7 @@ def main() -> int:
     bad_publish_stamp_refs_contain_the_commit_they_publish = _publish_stamp_refs_contain_the_commit_they_publish_unbound(root)
     bad_decision_landed_commit_is_a_commit_the_archive_holds = _decision_landed_commit_is_a_commit_the_archive_holds_unbound(root)
     bad_round_files_one_verdict_not_two = _round_files_one_verdict_not_two_unbound(root)
+    bad_no_gate_round_files_no_measurement = _no_gate_round_files_no_measurement_unbound(root)
     bad_version_bundle_lists_only_files_it_holds = _version_bundle_lists_only_files_it_holds_unbound(root)
     bad_version_baseline_ref_is_the_prerelease = _version_baseline_ref_is_the_prerelease_unbound(root)
     bad_version_snapshot_follows_the_release_it_records = _version_snapshot_follows_the_release_it_records_unbound(root)
@@ -14199,6 +14232,9 @@ def main() -> int:
         (not bad_round_files_one_verdict_not_two,
          "a round files two verdicts: "
          + "; ".join(bad_round_files_one_verdict_not_two)),
+        (not bad_no_gate_round_files_no_measurement,
+         "a round that claims no gate carries a measurement: "
+         + "; ".join(bad_no_gate_round_files_no_measurement)),
         (not bad_version_bundle_lists_only_files_it_holds,
          "a version bundle lists a file it does not hold: "
          + "; ".join(bad_version_bundle_lists_only_files_it_holds)),
