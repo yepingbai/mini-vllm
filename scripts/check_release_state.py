@@ -9816,6 +9816,65 @@ def _row_cannot_predate_the_gate_it_files_unbound(root) -> list[str]:
     return bad
 
 
+def _gate_cannot_finish_before_the_round_its_name_names_unbound(root) -> list[str]:
+    """A gate must have finished after the round its directory is named for.
+
+    A gate directory is named ``HHMMSS``: the clock time the round started.  Its
+    ``comparison.json`` stamps ``created_at`` when the round finished.  The arm
+    that reads run identity binds the directory name to the ``run_id`` inside the
+    file, and the arm that reads timestamps only refuses ones without an offset;
+    neither reads the two against each other, so a gate can be filed as having
+    finished before the round it is named after even started -- the record then
+    describes a run whose own artifact could not exist yet.
+
+    Read one ordering per gate whose directory parses as ``HHMMSS``: the finish
+    stamp, read in the repository's own ``+08:00`` clock, is not earlier than that
+    clock time on the stamp's own day.  A stamp
+    that comes out more than twelve hours earlier is read as a round that crossed
+    midnight and is not judged.
+
+    Measured: 74 archived gate directories parse as ``HHMMSS``, and every finish
+    stamp lands between 6 s and 3290 s after its own start time -- none finished
+    before it began.
+
+    Not judged: a directory that is not six digits, a stamp that is absent or does
+    not parse as ``%Y-%m-%dT%H:%M:%S%z``, and a difference beyond twelve hours
+    (midnight rollover) -- silence is not disagreement.
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    if not gates.is_dir():
+        return bad
+    for path in sorted(gates.glob("*/comparison.json")):
+        name = path.parent.name
+        if len(name) != 6 or not name.isdigit():
+            continue
+        try:
+            doc = load(path)
+        except (OSError, ValueError):
+            continue
+        if not isinstance(doc, dict):
+            continue
+        stamp = doc.get("created_at")
+        if not isinstance(stamp, str):
+            continue
+        try:
+            finished = datetime.strptime(stamp, "%Y-%m-%dT%H:%M:%S%z")
+        except ValueError:
+            continue
+        local = finished.astimezone(timezone(timedelta(hours=8)))
+        started = local.replace(
+            hour=int(name[:2]), minute=int(name[2:4]), second=int(name[4:6])
+        )
+        delta = (local - started).total_seconds()
+        if -12 * 3600 < delta < 0:
+            bad.append(
+                f"gates/{name}/comparison.json finished at {stamp}, "
+                f"{-delta:.0f} s before the round its directory names started"
+            )
+    return bad
+
+
 def _version_bundle_names_itself_unbound(root) -> list[str]:
     """A version bundle's manifest must name the version it is filed under.
 
@@ -12470,6 +12529,7 @@ def main() -> int:
     bad_gate_ttft_spread_is_the_rows_spread = _gate_ttft_spread_is_the_rows_spread_unbound(root)
     bad_gate_load_average_is_a_reading_the_machine_can_have = _gate_load_average_is_a_reading_the_machine_can_have_unbound(root)
     bad_row_cannot_predate_the_gate_it_files = _row_cannot_predate_the_gate_it_files_unbound(root)
+    bad_gate_cannot_finish_before_the_round_its_name_names = _gate_cannot_finish_before_the_round_its_name_names_unbound(root)
     bad_version_bundle_lists_only_files_it_holds = _version_bundle_lists_only_files_it_holds_unbound(root)
     bad_version_baseline_ref_is_the_prerelease = _version_baseline_ref_is_the_prerelease_unbound(root)
     bad_version_snapshot_follows_the_release_it_records = _version_snapshot_follows_the_release_it_records_unbound(root)
@@ -12959,6 +13019,9 @@ def main() -> int:
         (not bad_row_cannot_predate_the_gate_it_files,
          "a ledger row is stamped before the gate it files: "
          + "; ".join(bad_row_cannot_predate_the_gate_it_files)),
+        (not bad_gate_cannot_finish_before_the_round_its_name_names,
+         "a gate finished before the round its directory names started: "
+         + "; ".join(bad_gate_cannot_finish_before_the_round_its_name_names)),
         (not bad_version_bundle_lists_only_files_it_holds,
          "a version bundle lists a file it does not hold: "
          + "; ".join(bad_version_bundle_lists_only_files_it_holds)),

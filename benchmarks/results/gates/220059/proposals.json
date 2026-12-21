@@ -1,0 +1,32 @@
+{
+ "run_id": "220059",
+ "agent": "agent1",
+ "base_sha": "66d8b4c1e135f2a3c1cf2bf0948b1015c2854232",
+ "proposals": [
+  {
+   "id": "220059-reader-run-name-clock",
+   "lane": "lane1",
+   "kind": "read_only_reader_arm",
+   "title": "a gate must have finished after the round its directory is named for",
+   "why": "each gate directory is named for its start time and comparison.json stamps created_at at the finish, and no arm reads the two against each other, so a gate can be filed as finishing before its own round began",
+   "files": [
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_gate_cannot_finish_before_the_round_its_name_names.py"
+   ]
+  },
+  {
+   "id": "220059-lane2-perf",
+   "lane": "lane2",
+   "kind": "perf",
+   "title": "decode attention block reuse",
+   "why": "unmeasured candidate; a perf change cannot share a read-only round"
+  },
+  {
+   "id": "220059-lane3-bench",
+   "lane": "lane3",
+   "kind": "bench_harness",
+   "title": "gate round startup overhead",
+   "why": "touches the measured path, out of scope for a read-only round"
+  }
+ ]
+}
