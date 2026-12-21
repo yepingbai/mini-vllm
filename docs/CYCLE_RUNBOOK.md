@@ -53780,3 +53780,7 @@ runbook 是只能追加的，那些句子改不了；判它们只会永久报同
 `versions/vNNN/trend.json` 的每个点旁边都写着一个 `cumulative`——到这一轮为止乘出来的链。读这张表的臂读的是序号、末点、以及每个点背后的轮次，**没有一条自己把链乘一遍**，于是一个快照可以印出一个它自己的点序列无论如何都乘不出来的积。实测 **11 个包 903 个点，每个点的 cumulative 都等于它之前被接受轮次的连乘**（容差 1e-9）。
 
 新增 `tests/test_check_release_state_version_trend_cumulative_is_the_product_of_its_accepted_points.py`（16 个用例）。切片 184 个文件，基线 2686 → 2702（+16）。
+
+## 7.773 第 093438 轮：发布后的同一切片
+
+`prerelease` 已到 `19a5bc36`。同一切片 184 个文件在发布分支上重跑：**2702 passed in 345.57s**（EXIT=0），与 `pytest.json` 记账一致。本轮唯一变量是那条只读臂，计时路径未被读写。
