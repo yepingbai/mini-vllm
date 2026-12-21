@@ -54067,3 +54067,13 @@ lane1 提的第一百四十一号只读臂是「门禁内嵌的 `accuracy` 块�
 本轮按 timeout 记录（`benchmarks/ledger/154818.json`：`decision=timeout`、`failure_reasons=["construction_timeout"]`、`proposal_id=null`、无 `test_suite`），`gates/154818/no_gate.json` 用 `failure_reasons=["construction_timeout"]`，`perf_index` 留 null 而不是 1.0。**没有跑门禁，没有跑切片**，所以这一轮不增加套件计数，`v011` 仍是最后一份快照。
 
 教训（写给下一轮）：选臂之前先拿「臂名里的那对文件」去 `grep` 一遍既有臂的 docstring，而不是只 grep 字段名；`_gate_accuracy_is_the_artifact_it_carries_unbound` 的 docstring 已经把「the arm that ties those two files」写在正文里，值得先读它再动手。
+
+## 7.829 第 160133 轮：门禁公布的首 token 时延，必须是它归档的那批样本的中位数（新增只读臂，无性能主张）
+
+`comparison.json` 对每个 case、每一侧公布一个 `ttft_p50_ms` 和一个 `ttft_cv`；同一轮把逐重复的原始记录写成旁边的 `raw.json`，每个重复一个对象，带着那个重复自己的 `ttft_p50_ms`。`_ttft_summary_unbound` 只从**账本行**自带的时延列表重算这一对，**没有一条臂把门禁公布的那一对对着门禁自己归档的样本读**，于是一个门禁可以公布「12ms 的中位数」而它自己那批重复的中间值是 30ms，或者公布「散布 0.01」而那批值实际散布 10%，两个字段各自读起来都正常。
+
+中位数取排序后中间那个（偶数取中间两个的均值），CV 取总体标准差除以均值——都是对着门禁自己已经印出来的数字读，不是这里另选的定义。
+
+实测 **70 份归档门禁同时带两份文件，420 个 case-侧配对（3360 个重复、3 个 case）全部中位数等于自己样本的中间值、CV 等于自己的散布，偏差恰好为零**。没有 `raw.json`、某一侧或某个 case 原始记录里没有、样本列表为空、样本不是对象、值不是数值、缺公布值、均值为零（没有 CV）的，都不构成可核主张，不判。
+
+新增 `tests/test_check_release_state_ttft_is_the_middle_of_the_archived_samples.py`（18 个用例）。切片 212 个文件，基线 3217 → 3235（+18）。

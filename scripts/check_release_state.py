@@ -8115,6 +8115,101 @@ def _raw_sample_throughput_is_its_own_tokens_over_wall_unbound(root) -> list[str
     return bad
 
 
+def _gate_ttft_is_the_middle_of_the_archived_samples_unbound(root) -> list[str]:
+    """A gate's published ttft must be the middle of the samples it archived.
+
+    ``comparison.json`` publishes one ``ttft_p50_ms`` and one ``ttft_cv`` per
+    case and side, and the same round archives the per-repetition record beside
+    it as ``raw.json``, one object per repetition carrying that repetition's own
+    ``ttft_p50_ms``.  ``_ttft_summary_unbound`` re-derives the pair from the value
+    list a *ledger* row carries, and no arm puts the gate's published pair
+    against the samples the gate itself filed: the archive can name a median of
+    12 ms over repetitions whose middle is 30 ms, or a spread of 0.01 over a
+    list that scatters by 10%, and every field reads fine alone.
+
+    The median is the middle value of the sorted list (the mean of the two
+    middle values for an even count) and the CV is the population standard
+    deviation over the mean, which is how the harness defines it -- both read
+    against the numbers the gate already printed, not against a definition
+    chosen here.
+
+    Measured: 70 archived gates carry both files, and all 420 case-side pairs
+    (3360 repetitions, 3 cases) state a median equal to the middle of their own
+    samples and a CV equal to their own spread, deviation exactly zero.
+
+    Not judged: a gate without ``raw.json``, a side or case the raw record does
+    not hold, an empty sample list, a sample that is not an object, a value that
+    is not a number, a missing published summary, and a mean of zero (no CV).
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    if not gates.is_dir():
+        return bad
+    for path in sorted(gates.glob("*/comparison.json")):
+        doc = load(path)
+        if not isinstance(doc, dict):
+            continue
+        metrics = doc.get("metrics")
+        if not isinstance(metrics, dict):
+            continue
+        raw_path = path.parent / "raw.json"
+        if not raw_path.is_file():
+            continue
+        raw = load(raw_path)
+        if not isinstance(raw, dict):
+            continue
+        name = f"gates/{path.parent.name}"
+        for case in sorted(metrics):
+            block = metrics[case]
+            if not isinstance(block, dict):
+                continue
+            for side in ("baseline", "candidate"):
+                stat = block.get(side)
+                samples = raw.get(side)
+                samples = samples.get(case) if isinstance(samples, dict) else None
+                if not isinstance(stat, dict) or not isinstance(samples, list) or not samples:
+                    continue
+                values = [
+                    sample.get("ttft_p50_ms")
+                    for sample in samples
+                    if isinstance(sample, dict)
+                ]
+                if len(values) != len(samples) or not all(
+                    isinstance(value, (int, float)) and not isinstance(value, bool)
+                    for value in values
+                ):
+                    continue
+                ordered = sorted(float(value) for value in values)
+                middle = len(ordered) // 2
+                if len(ordered) % 2:
+                    median = ordered[middle]
+                else:
+                    median = (ordered[middle - 1] + ordered[middle]) / 2.0
+                p50 = stat.get("ttft_p50_ms")
+                if isinstance(p50, (int, float)) and not isinstance(p50, bool):
+                    if abs(median - p50) > 1e-9 * max(1.0, abs(p50)):
+                        bad.append(
+                            f"{name} {case}.{side}: it publishes ttft_p50_ms {p50} "
+                            f"over {len(ordered)} samples whose middle is {median}"
+                        )
+                cv = stat.get("ttft_cv")
+                if not isinstance(cv, (int, float)) or isinstance(cv, bool):
+                    continue
+                mean = sum(ordered) / len(ordered)
+                if mean == 0:
+                    continue
+                spread = math.sqrt(
+                    sum((value - mean) ** 2 for value in ordered) / len(ordered)
+                )
+                recomputed = spread / mean
+                if abs(recomputed - cv) > 1e-9 * max(1.0, abs(cv)):
+                    bad.append(
+                        f"{name} {case}.{side}: it publishes ttft_cv {cv} over "
+                        f"{len(ordered)} samples that spread {recomputed}"
+                    )
+    return bad
+
+
 def _version_bundle_names_itself_unbound(root) -> list[str]:
     """A version bundle's manifest must name the version it is filed under.
 
@@ -10745,6 +10840,7 @@ def main() -> int:
     bad_timing_proof_is_filed_under_the_round_it_names = _timing_proof_is_filed_under_the_round_it_names_unbound(root)
     bad_verdict_pytest_pointer_is_the_record_beside_it = _verdict_pytest_pointer_is_the_record_beside_it_unbound(root)
     bad_raw_sample_throughput_is_its_own_tokens_over_wall = _raw_sample_throughput_is_its_own_tokens_over_wall_unbound(root)
+    bad_gate_ttft_is_the_middle_of_the_archived_samples = _gate_ttft_is_the_middle_of_the_archived_samples_unbound(root)
     bad_version_bundle_lists_only_files_it_holds = _version_bundle_lists_only_files_it_holds_unbound(root)
     bad_version_baseline_ref_is_the_prerelease = _version_baseline_ref_is_the_prerelease_unbound(root)
     bad_version_snapshot_follows_the_release_it_records = _version_snapshot_follows_the_release_it_records_unbound(root)
@@ -11162,6 +11258,9 @@ def main() -> int:
         (not bad_raw_sample_throughput_is_its_own_tokens_over_wall,
          "a raw sample states a throughput or latency its own fields do not produce: "
          + "; ".join(bad_raw_sample_throughput_is_its_own_tokens_over_wall)),
+        (not bad_gate_ttft_is_the_middle_of_the_archived_samples,
+         "a gate's published ttft is not the middle of the samples it archived: "
+         + "; ".join(bad_gate_ttft_is_the_middle_of_the_archived_samples)),
         (not bad_version_bundle_lists_only_files_it_holds,
          "a version bundle lists a file it does not hold: "
          + "; ".join(bad_version_bundle_lists_only_files_it_holds)),
