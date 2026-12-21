@@ -6,7 +6,7 @@
   "lane": "readonly-verifier",
   "title": "a gate round's accuracy square must be the measurement beside it",
   "landed": {
-   "commit": null,
+   "commit": "5965b1bb",
    "files": [
     "scripts/check_release_state.py",
     "tests/test_check_release_state_gate_round_accuracy_is_the_measurement_beside_it.py"
