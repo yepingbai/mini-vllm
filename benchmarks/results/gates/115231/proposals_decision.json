@@ -4,7 +4,7 @@
   "approved": {
     "id": "115231-reader-bundle-proposal",
     "landed": {
-      "commit": null,
+      "commit": "733faefb",
       "files": [
         "scripts/check_release_state.py",
         "tests/test_check_release_state_version_bundle_proposal_is_the_one_its_round_filed.py"
