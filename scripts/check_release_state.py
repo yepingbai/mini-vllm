@@ -7862,6 +7862,95 @@ def _gate_accuracy_sidecar_names_its_own_candidate_unbound(root) -> list[str]:
     return bad
 
 
+#: The outcome words pytest prints on its summary line, folded to the field name
+#: the records use.  ``error``/``errors`` are one outcome; pytest prints
+#: ``N errors`` for a collection failure and nothing for zero.
+PYTEST_RAW_OUTCOMES = {
+    "passed": "passed",
+    "failed": "failed",
+    "error": "errors",
+    "errors": "errors",
+    "skipped": "skipped",
+    "xfailed": "xfailed",
+    "xpassed": "xpassed",
+    "deselected": "deselected",
+}
+
+
+def _pytest_raw_summary_is_the_counts_it_records_unbound(root) -> list[str]:
+    """A pytest record's quoted summary must be the counts it files beside it.
+
+    Nearly every gate archive keeps its pytest evidence as a ``pytest.json`` that
+    states the counts twice: once as the trailing line pytest printed (``raw``,
+    ``"4489 passed, 2 failed, 1 warning in 380.69s"``) and once as the ``passed`` /
+    ``failed`` / ``errors`` / ``skipped`` fields the gate clauses read.  The arms
+    that judge those fields read only the numbers; nothing read the sentence the
+    numbers are supposed to summarize, so a record can quote a green run above a
+    ``failed: 0`` field and both halves keep passing every arm -- the quote is what
+    a reader checks first.
+
+    Read both directions over the outcomes pytest names: an outcome the record
+    states must appear in the quote at the same count (absent from the quote means
+    zero), and a quote that reports failures or errors must be stated by the
+    record, so a run cannot hide one behind a silent field.
+
+    Measured: 1049 archived records quote a run summary; every stated outcome
+    agrees with its quote (1049 passed, 1027 failed, 529 errors, 577 skipped, 74
+    xfailed, 1 xpassed), and no quote reports a failure the record does not state.
+
+    Not judged: a record with no ``raw``, a quote with no outcome words at all (the
+    collection-only line ``"4489 tests collected"`` is not a run), an outcome the
+    record leaves non-numeric, and the warning tail, which no field records.
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    if not gates.is_dir():
+        return bad
+    #: A quote that names a failure must be filed, not absorbed.  Everything else
+    #: is judged only when the record states it.
+    must_state = ("failed", "errors")
+    for path in sorted(gates.glob("*/pytest.json")):
+        record = load(path)
+        if not isinstance(record, dict):
+            continue
+        raw = record.get("raw")
+        if not isinstance(raw, str):
+            continue
+        quoted: dict[str, int] = {}
+        for count, word in re.findall(
+                r"(\d+)\s+(passed|failed|errors?|skipped|xfailed|xpassed|deselected)\b",
+                raw):
+            field = PYTEST_RAW_OUTCOMES.get(word)
+            if field is None:
+                continue
+            quoted[field] = max(quoted.get(field, 0), int(count))
+        if not quoted:
+            continue
+        name = f"gates/{path.parent.name}/pytest.json"
+        for field in sorted(set(quoted) | set(PYTEST_RAW_OUTCOMES.values())):
+            stated = record.get(field)
+            if isinstance(stated, bool) or not isinstance(stated, (int, float)):
+                stated = None
+            counted = quoted.get(field)
+            if stated is not None:
+                if counted is None and int(stated) != 0:
+                    bad.append(
+                        f"{name}: it files {field}={int(stated)} but the summary it "
+                        f"quotes never names one"
+                    )
+                elif counted is not None and int(stated) != counted:
+                    bad.append(
+                        f"{name}: it files {field}={int(stated)} but the summary it "
+                        f"quotes says {counted}"
+                    )
+            elif field in must_state and counted:
+                bad.append(
+                    f"{name}: the summary it quotes reports {counted} {field}, "
+                    f"which the record does not state"
+                )
+    return bad
+
+
 def _version_bundle_names_itself_unbound(root) -> list[str]:
     """A version bundle's manifest must name the version it is filed under.
 
@@ -10488,6 +10577,7 @@ def main() -> int:
     bad_gate_embedded_accuracy_cases_are_the_archived_ones = _gate_embedded_accuracy_cases_are_the_archived_ones_unbound(root)
     bad_gate_case_ratio_is_the_quotient_beside_it = _gate_case_ratio_is_the_quotient_beside_it_unbound(root)
     bad_gate_accuracy_sidecar_names_its_own_candidate = _gate_accuracy_sidecar_names_its_own_candidate_unbound(root)
+    bad_pytest_raw_summary_is_the_counts_it_records = _pytest_raw_summary_is_the_counts_it_records_unbound(root)
     bad_version_bundle_lists_only_files_it_holds = _version_bundle_lists_only_files_it_holds_unbound(root)
     bad_version_baseline_ref_is_the_prerelease = _version_baseline_ref_is_the_prerelease_unbound(root)
     bad_version_snapshot_follows_the_release_it_records = _version_snapshot_follows_the_release_it_records_unbound(root)
@@ -10893,6 +10983,9 @@ def main() -> int:
         (not bad_gate_accuracy_sidecar_names_its_own_candidate,
          "a gate's archived accuracy run names a different tree than the gate timed: "
          + "; ".join(bad_gate_accuracy_sidecar_names_its_own_candidate)),
+        (not bad_pytest_raw_summary_is_the_counts_it_records,
+         "a pytest record quotes a summary its own counts do not produce: "
+         + "; ".join(bad_pytest_raw_summary_is_the_counts_it_records)),
         (not bad_version_bundle_lists_only_files_it_holds,
          "a version bundle lists a file it does not hold: "
          + "; ".join(bad_version_bundle_lists_only_files_it_holds)),
