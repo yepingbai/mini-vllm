@@ -53980,3 +53980,7 @@ runbook 是只能追加的，那些句子改不了；判它们只会永久报同
 `accuracy.json` 为每个 case 带着它据以打分的 prompt 和 `expected_token_ids`。上一轮把判定改成从这些 token 列表重算之后，**这些列表本身成了基准事实**——而没有任何一条把它们和 `benchmarks/golden/golden.json` 连起来。于是一份产物可以把某个 case 的期望 token 改成引擎实际吐出的那串，重算依然全对：十二个 case 全中，中的是它自己写的答案。只读 case 的 `prompt` 和 `expected_token_ids`（以及它属于金标准集的哪个 id）：实测 **132 份归档精度产物各带十二个 case，id 顺序与金标准集一致，每一个 prompt 与 expected token 列表都是金标准集自己那份**。`prompt_token_ids` 不参与比对——132 份全部与文件里的不同，那一列是运行时算出来的，不是金标准集声称的东西。不是映射、没有 case、case 不是映射、或 case 指向金标准集里没有的 id，都不构成可核主张，按越界跳过。
 
 新增 `tests/test_check_release_state_accuracy_cases_are_the_golden_sets_own.py`（17 个用例）。切片 204 个文件，基线 3075 → 3092（+17）。
+
+## 7.813 第 141731 轮：发布后的同一切片
+
+`prerelease` 已到 `131c65fc`。同一切片 204 个文件在发布分支上重跑：**3092 passed in 378.64s**（EXIT=0），与 `pytest.json` 记账一致。本轮唯一变量是那条只读臂，计时路径未被读写。
