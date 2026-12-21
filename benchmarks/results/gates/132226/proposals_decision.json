@@ -1,0 +1,24 @@
+{
+ "run_id": "132226",
+ "tl": "agent1",
+ "approved": {
+  "id": "132226-reader-round-factor",
+  "landed": {
+   "commit": "PENDING",
+   "files": [
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_gate_round_factor_is_the_product_of_its_case_ratios.py"
+   ]
+  }
+ },
+ "rejected": [
+  {
+   "id": "132226-lane2-perf",
+   "why": "one variable per round: the reader arm is this round's only change; a perf candidate needs its own gate"
+  },
+  {
+   "id": "132226-lane3-bench",
+   "why": "the harness change touches the measured path and is out of scope for a read-only round"
+  }
+ ]
+}

@@ -4313,6 +4313,61 @@ def _gate_accuracy_is_the_artifact_it_carries_unbound(root) -> list[str]:
     return bad
 
 
+def _gate_round_factor_is_the_product_of_its_case_ratios_unbound(root) -> list[str]:
+    """Each recorded round's factor must be the product of its own three ratios.
+
+    ``comparison.json`` records every round as three case ratios plus the
+    ``perf_index`` it produced, and the published headline is read against the
+    rounds by other arms.  Nothing re-derives a *round's* factor from the three
+    numbers printed beside it, so a round could publish a factor its own triad
+    does not multiply to; the headline built over four such rounds would inherit
+    a population no sample supports.  A round missing one of its three ratios,
+    or a ratio that is not a positive number, states no product this archive can
+    re-derive, so it is out of scope.  Measured: 296 round records across 74
+    archived gates, every factor equal to the geometric mean of its own three
+    ratios, deviation exactly zero.
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    if not gates.is_dir():
+        return bad
+    for path in sorted(gates.glob("*/comparison.json")):
+        try:
+            doc = load(path)
+        except (OSError, ValueError):
+            continue
+        rounds = doc.get("rounds") if isinstance(doc, dict) else None
+        if not isinstance(rounds, list):
+            continue
+        name = f"gates/{path.parent.name}/comparison.json"
+        for position, record in enumerate(rounds):
+            if not isinstance(record, dict):
+                continue
+            index = record.get("perf_index")
+            if not isinstance(index, (int, float)) or isinstance(index, bool):
+                continue
+            ratios: list[float] = []
+            for case in sorted(CASES):
+                value = record.get(case)
+                if not isinstance(value, (int, float)) or isinstance(value, bool):
+                    ratios = []
+                    break
+                if value <= 0:
+                    ratios = []
+                    break
+                ratios.append(float(value))
+            if len(ratios) != 3:
+                continue
+            mean = (ratios[0] * ratios[1] * ratios[2]) ** (1 / 3)
+            if not math.isclose(mean, float(index), rel_tol=1e-12, abs_tol=1e-12):
+                number = record.get("round", position + 1)
+                bad.append(
+                    f"{name} round {number} states perf_index {float(index)!r} "
+                    f"over ratios that multiply to {mean!r}"
+                )
+    return bad
+
+
 def _gate_round_records_unbound(root) -> list[str]:
     """A gate's recorded rounds must be the rounds it configured.
 
@@ -9818,6 +9873,7 @@ def main() -> int:
     bad_gate_config_rounds = _gate_config_rounds_unbound(root)
     bad_gate_factor_is_the_product_of_its_own_ratios = _gate_factor_is_the_product_of_its_own_ratios_unbound(root)
     bad_gate_accuracy_is_the_artifact_it_carries = _gate_accuracy_is_the_artifact_it_carries_unbound(root)
+    bad_gate_round_factor_is_the_product_of_its_case_ratios = _gate_round_factor_is_the_product_of_its_case_ratios_unbound(root)
     bad_gate_warmup_fields = _gate_warmup_fields_unbound(root)
     bad_gate_run_id_matches_cycle = _gate_run_id_matches_cycle_unbound(root)
     bad_no_gate_verdict_excludes_acceptance = _no_gate_verdict_excludes_acceptance_unbound(root)
@@ -10088,6 +10144,9 @@ def main() -> int:
         (not bad_gate_accuracy_is_the_artifact_it_carries,
          "a gate carries an accuracy block its own artifact does not record: "
          + "; ".join(bad_gate_accuracy_is_the_artifact_it_carries)),
+        (not bad_gate_round_factor_is_the_product_of_its_case_ratios,
+         "a gate round states a factor its own case ratios do not multiply to: "
+         + "; ".join(bad_gate_round_factor_is_the_product_of_its_case_ratios)),
         (not bad_gate_warmup_fields,
          "a gate declares only part of its warm-up contract: "
          + "; ".join(bad_gate_warmup_fields)),

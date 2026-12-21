@@ -7,7 +7,7 @@
 
 - 最近 accepted：`033005`，perf_index **1.100**
 - 累计 accepted 倍数（几何链乘，非端到端）：**2.837×**——11 版逐轮同轮 ABBA 比值连乘，非端到端 A/B；端点实测 2.01×（95% CI 1.90–2.11，gates/204001）
-- accepted / 总轮次：**11 / 1547**
+- accepted / 总轮次：**11 / 1548**
 - 最新 B1：**15.94 tok/s**；B8：**78.76 tok/s**；prefill512 TTFT：**902 ms**（最后一条 accepted：`033005` · 2026-12-03）
 
 ## perf_index 曲线
@@ -1644,6 +1644,7 @@ TL 批的是 `lane7-030321-row-dependent-decode-panel-count`：把 `mini_vllm/la
 | 1545 | `124906` | 2026-12-21T12:50:18 | rejected | — | — → — | — → — | — → — | None/None | no perf claim: one read-only reader arm (a bundle's factor must be its own gate's), timed path untouched |
 | 1546 | `130051` | 2026-12-21T13:02:08 | rejected | — | — → — | — → — | — → — | None/None | no perf claim: one read-only reader arm (a gate's factor must be its own ratios' product), timed path untouched |
 | 1547 | `131159` | 2026-12-21T13:12:44 | rejected | — | — → — | — → — | — → — | None/None | no perf claim: one read-only reader arm (a gate's embedded accuracy must be its own artifact's), timed path untouched |
+| 1548 | `132226` | 2026-12-21T13:23:17 | rejected | — | — → — | — → — | — → — | None/None | no perf claim: one read-only reader arm (a gate round's factor must be its own ratios' product), timed path untouched |
 
 ## 读图规则
 
