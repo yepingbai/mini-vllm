@@ -54500,3 +54500,11 @@ lane1 提的第一百四十一号只读臂是「门禁内嵌的 `accuracy` 块�
 判两条：`dirty` 写了就得是布尔（`"false"` 这种字符串是“真”，不是读数）；宣布 `passed: true` 的门禁不能同时记着 `dirty: true`。实测 **74 份门禁写了 `dirty`——71 份干净，3 份在脏树上量（`114004`、`200739`、`231304`），而这 3 份都是被拒的轮次**，所以归档里没有一次绿灯建立在未提交的代码上。没写 `dirty` 的、以及裁决不是布尔的，都不判。
 
 新增 `tests/test_check_release_state_gate_pass_cannot_be_measured_on_a_dirty_tree.py`（17 个用例）。切片 240 个文件，基线 3749 → 3766（+17）。
+
+## 7.889 第 233326 轮：收敛结果与发布
+
+裁决 rejected（新增只读臂，无性能主张），`perf_index` 记为 `-`，定时路径一字未动。
+
+施工 `db7b621b`、裁决 `3b4395f4`，以 `-x` 摘到 `prerelease`。`check_release_state.py --ref HEAD` 报 `problems: []`，`check_evidence.py` 为 `RESULT: PASS`（仅剩既有 WARN）。
+
+全量切片 240 个文件，实测 **3766 passed / 0 failed**，与 `pytest.json` 的预测一致（3749 + 17）。
