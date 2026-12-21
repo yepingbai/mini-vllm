@@ -54729,3 +54729,13 @@ lane1 提的第一百四十一号只读臂是「门禁内嵌的 `accuracy` 块�
 实测 **74 个门禁各归档四轮，每一个都恰好把四个组合各用一次**：ABBA 与 BAAB，各以基线先行一次、候选先行一次。
 
 新增 `tests/test_check_release_state_gate_rounds_balance_the_position.py`（16 个用例）。第一版按 `order` 分组判平衡，单起点时静默、八轮重复设计却被判成“合法”，四个用例红；改成“整体两侧起跑次数相等 + 组合不得重复”并把两个用例的期望改对之后归零。切片 251 个文件，基线 3936 → 3952（+16）。
+
+## 7.913 第 032221 轮：收敛结果与发布
+
+裁决 rejected（新增只读臂，无性能主张），`perf_index` 记为 `-`，定时路径一字未动。
+
+施工 `48508e94`、裁决 `89aef09c`，以 `-x` 摘到 `prerelease`。产物沿用既有形状（`no_gate.json` 带 `cycle`/`test_suite`、不写裸 `tl_signoff`），两道检查一次全绿。
+
+`check_release_state.py --ref HEAD` 报 `problems: []`，`check_evidence.py` 为 `RESULT: PASS`（仅剩既有 WARN）。
+
+全量切片 251 个文件，实测 **3952 passed / 0 failed**，与 `pytest.json` 的预测一致（3936 + 16）。施工在 T+6 前（03:24:05 vs 03:28:21）已提交，整轮约 12 分钟。
