@@ -54953,3 +54953,15 @@ lane1 提的第一百四十一号只读臂是「门禁内嵌的 `accuracy` 块�
 实测 **1578 行带 `gates`，1578 行都恰好是那七个名字，每一格都是 true / false / null**。
 
 新增 `tests/test_check_release_state_gate_flags_name_the_standard_checks.py`（17 个用例）。切片 262 个文件，基线 4111 → 4128（+17）。
+
+## 7.935 第 063134 轮：收敛结果与发布
+
+裁决 rejected（新增只读臂，无性能主张），`perf_index` 记为 `-`，定时路径一字未动。
+
+施工 `b49e7157`、裁决 `0fb2e103`、勘误 `c4cdde2b`，均以 `-x` 摘到 `prerelease`。产物沿用既有形状（`no_gate.json` 带 `cycle`/`test_suite`、不写裸 `tl_signoff`）。
+
+勘误：首轮全量切片 4126 passed / **2 failed**——`tests/test_release_state.py` 的两个用例构造的 rejected 行写的是 `gates={}`（没有方格），新臂把它读成“七项全缺”。空方格与“没有这个字段”是同一件事：什么都没记，没有词汇可读，所以臂改为跳过空映射（非空映射里改名或缺项仍照报），用例翻绿。臂的实测口径不变（1578 行带非空方格）。
+
+`check_release_state.py --ref HEAD` 报 `problems: []`，`check_evidence.py` 为 `RESULT: PASS`（仅剩既有 WARN）。
+
+全量切片 262 个文件，勘误后实测 **4128 passed / 0 failed**，与 `pytest.json` 的预测一致（4111 + 17）。施工在 T+6 前（06:33:17 vs 06:37:34）已提交；整轮因重跑切片约 26 分钟，属超时收尾，产物与检查均已绿。
