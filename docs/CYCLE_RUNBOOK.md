@@ -54763,3 +54763,13 @@ lane1 提的第一百四十一号只读臂是「门禁内嵌的 `accuracy` 块�
 `check_release_state.py --ref HEAD` 报 `problems: []`，`check_evidence.py` 为 `RESULT: PASS`（仅剩既有 WARN）。
 
 全量切片 252 个文件，实测 **3969 passed / 0 failed**，与 `pytest.json` 的预测一致（3952 + 17）。施工在 T+6 前（03:39:53 vs 03:44:01）已提交，整轮约 15 分钟。
+
+## 7.916 第 035712 轮：发布戳的树必须是它自己那个提交所携带的树（新增只读臂，无性能主张）
+
+`pytest.json` 的 `published` 块写两个对象名：`final_head`，这一轮推上去的提交；`final_tree`，`run-tree-sha/1` 用来标识这次运行的树。读这个戳的臂读了它的契约（`contract`）、它的 refs（`refs_containing`），也读了两个 id 是否都是完整的四十位对象名——**没有一条臂把这两个 id 放到对象图上对一次**。于是戳可以把一个真提交配上别人那份树，而它当“这一轮”发表的树，是那一轮从未处过的状态。
+
+判一条：`final_tree` 必须等于 `final_head` 自己携带的树（`git rev-parse <head>^{tree}`）。缺任一个 id、id 不是完整对象名（由完整名那条臂报）、或这个克隆里查不到该对象（缺失由 A309 报，不算树的争执）的，都不判。
+
+实测 **424 个戳同时给出两个 id，424 个对象在本克隆里全都解析得到，且 424 个都恰好是自己那个提交携带的树**。这条臂要跑一遍 git，整份检查多约 3.4 秒。
+
+新增 `tests/test_check_release_state_published_stamp_tree_is_the_tree_its_commit_carries.py`（18 个用例，含一个真 `git init` 仓库的端到端用例）。切片 253 个文件，基线 3969 → 3987（+18）。

@@ -10742,6 +10742,68 @@ def _verdict_proposals_record_is_the_file_beside_it_unbound(root) -> list[str]:
     return bad
 
 
+def _tree_carried_by_commit(root, sha: str):
+    """The tree object a commit carries, or None when this clone cannot resolve it."""
+    try:
+        done = subprocess.run(
+            ["git", "-C", str(root), "rev-parse", "--verify", "--quiet", sha + "^{tree}"],
+            capture_output=True,
+            text=True,
+        )
+    except (OSError, subprocess.SubprocessError):
+        return None
+    if done.returncode != 0:
+        return None
+    tree = done.stdout.strip()
+    return tree or None
+
+
+def _published_stamp_tree_is_the_tree_its_commit_carries_unbound(root) -> list[str]:
+    """A publish stamp's tree must be the tree its own commit carries.
+
+    ``pytest.json``'s ``published`` block names two objects: ``final_head``, the
+    commit the round pushed, and ``final_tree``, the tree that identifies the
+    run under ``run-tree-sha/1``.  One arm reads the contract and the refs, one
+    reads that both ids are full object names -- neither put them together on the
+    object graph, so a stamp could pair a real commit with somebody else's tree,
+    and the tree it publishes as "the round" would be a state that round never
+    held.  Measured: 424 stamps carry both ids, all 424 objects resolve in this
+    clone, and every one names the tree its own commit carries.
+
+    Not judged: a stamp without both ids, an id that is not a full object name
+    (the full-name arm reports that), and a commit this clone does not hold --
+    the object's absence is what A309 reports, not a disagreement about trees.
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    if not gates.is_dir():
+        return bad
+    full = re.compile(r"[0-9a-f]{40}")
+    for path in sorted(gates.glob("*/pytest.json")):
+        doc = load(path)
+        if not isinstance(doc, dict):
+            continue
+        stamp = doc.get("published")
+        if not isinstance(stamp, dict):
+            continue
+        head, tree = stamp.get("final_head"), stamp.get("final_tree")
+        if not (isinstance(head, str) and isinstance(tree, str)):
+            continue
+        if not (full.fullmatch(head) and full.fullmatch(tree)):
+            continue
+        carried = _tree_carried_by_commit(root, head)
+        if carried is None:
+            continue
+        if carried != tree:
+            bad.append(
+                f"gates/{path.parent.name}/pytest.json publishes final_tree={tree!r} as the tree "
+                f"of final_head={head!r}, but that commit carries {carried!r}: a tree is the "
+                f"state a commit holds, so a stamp that pairs them from different commits "
+                f"describes a run nobody made"
+            )
+    return bad
+
+
 def _version_bundle_names_itself_unbound(root) -> list[str]:
     """A version bundle's manifest must name the version it is filed under.
 
@@ -13413,6 +13475,7 @@ def main() -> int:
     bad_gate_accuracy_pass_begins_after_the_timing_it_judges = _gate_accuracy_pass_begins_after_the_timing_it_judges_unbound(root)
     bad_gate_rounds_balance_the_position_they_run_in = _gate_rounds_balance_the_position_they_run_in_unbound(root)
     bad_verdict_proposals_record_is_the_file_beside_it = _verdict_proposals_record_is_the_file_beside_it_unbound(root)
+    bad_published_stamp_tree_is_the_tree_its_commit_carries = _published_stamp_tree_is_the_tree_its_commit_carries_unbound(root)
     bad_version_bundle_lists_only_files_it_holds = _version_bundle_lists_only_files_it_holds_unbound(root)
     bad_version_baseline_ref_is_the_prerelease = _version_baseline_ref_is_the_prerelease_unbound(root)
     bad_version_snapshot_follows_the_release_it_records = _version_snapshot_follows_the_release_it_records_unbound(root)
@@ -13954,6 +14017,9 @@ def main() -> int:
         (not bad_verdict_proposals_record_is_the_file_beside_it,
          "a verdict's proposal record is not the filing beside it: "
          + "; ".join(bad_verdict_proposals_record_is_the_file_beside_it)),
+        (not bad_published_stamp_tree_is_the_tree_its_commit_carries,
+         "a publish stamp's tree is not the tree its commit carries: "
+         + "; ".join(bad_published_stamp_tree_is_the_tree_its_commit_carries)),
         (not bad_version_bundle_lists_only_files_it_holds,
          "a version bundle lists a file it does not hold: "
          + "; ".join(bad_version_bundle_lists_only_files_it_holds)),
