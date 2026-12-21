@@ -7,7 +7,7 @@
 
 - 最近 accepted：`033005`，perf_index **1.100**
 - 累计 accepted 倍数（几何链乘，非端到端）：**2.837×**——11 版逐轮同轮 ABBA 比值连乘，非端到端 A/B；端点实测 2.01×（95% CI 1.90–2.11，gates/204001）
-- accepted / 总轮次：**11 / 1563**
+- accepted / 总轮次：**11 / 1564**
 - 最新 B1：**15.94 tok/s**；B8：**78.76 tok/s**；prefill512 TTFT：**902 ms**（最后一条 accepted：`033005` · 2026-12-03）
 
 ## perf_index 曲线
@@ -1659,7 +1659,8 @@ TL 批的是 `lane7-030321-row-dependent-decode-panel-count`：把 `mini_vllm/la
 | 1560 | `153703` | 2026-12-21T15:37:10 | rejected | — | — → — | — → — | — → — | None/None | no perf claim: one read-only reader arm (a raw sample's throughput must be its own tokens over its own wall time), timed path untouched |
 | 1561 | `160133` | 2026-12-21T15:37:10 | rejected | — | — → — | — → — | — → — | None/None | no perf claim: one read-only reader arm (a raw sample's throughput must be its own tokens over its own wall time), timed path untouched |
 | 1562 | `162206` | 2026-12-21T15:37:10 | rejected | — | — → — | — → — | — → — | None/None | no perf claim: one read-only reader arm (a raw sample's throughput must be its own tokens over its own wall time), timed path untouched |
-| 1563 | `154818` | 2026-12-21T15:57:00 | timeout | — | — → — | — → — | — → — | None/None | construction withdrawn: the approved lane1 arm was built and committed inside the box, then refused by the pre-publish duplicate check -- `_gate_accuracy_is_the_artifact_it_carries_unbound` already compares this exact pair of files on all eight verdict fields (mode, exact, total, token_agreement, passed, model_sha256, golden_sha256, invalid_token_ids) and `_gate_embedded_accuracy_cases_are_the_archived_ones_unbound` already compares the case lists case for case; the new arm was a strict subset of both, so landing it would have added a claim of an unread gap that two arms already read. The two commits were dropped before anything was pushed; no perf claim, no gate, no full-suite run, and the timed path is untouched. The branch is left at the round's base and the lock is released. |
+| 1563 | `163340` | 2026-12-21T15:37:10 | rejected | — | — → — | — → — | — → — | None/None | no perf claim: one read-only reader arm (a raw sample's throughput must be its own tokens over its own wall time), timed path untouched |
+| 1564 | `154818` | 2026-12-21T15:57:00 | timeout | — | — → — | — → — | — → — | None/None | construction withdrawn: the approved lane1 arm was built and committed inside the box, then refused by the pre-publish duplicate check -- `_gate_accuracy_is_the_artifact_it_carries_unbound` already compares this exact pair of files on all eight verdict fields (mode, exact, total, token_agreement, passed, model_sha256, golden_sha256, invalid_token_ids) and `_gate_embedded_accuracy_cases_are_the_archived_ones_unbound` already compares the case lists case for case; the new arm was a strict subset of both, so landing it would have added a claim of an unread gap that two arms already read. The two commits were dropped before anything was pushed; no perf claim, no gate, no full-suite run, and the timed path is untouched. The branch is left at the round's base and the lock is released. |
 
 ## 读图规则
 

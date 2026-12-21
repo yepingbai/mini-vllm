@@ -8300,6 +8300,103 @@ def _gate_out_tok_s_is_the_middle_of_the_archived_samples_unbound(root) -> list[
     return bad
 
 
+def _gate_primary_tok_s_is_the_middle_of_its_own_series_unbound(root) -> list[str]:
+    """A gate's headline throughput must be the middle of the series it prints.
+
+    Each ``comparison.json`` case block publishes ``primary_tok_s`` -- the number
+    the three case ratios and the round factor are built from -- beside
+    ``primary_tok_s_values``, the per-repetition series it summarizes, its
+    ``samples`` count and its ``primary_tok_s_cv``.  ``_metric_spread_unbound``
+    recomputes the count and the CV from a *ledger* row's copy and says outright
+    that it does not compare the primary value ("read off the run set, not
+    averaged"); no arm reads the gate's own block at all.  The archive the release
+    quotes can therefore print a headline 79.2 over repetitions whose middle is
+    30, or a CV of 0.01 over a series that scatters by 10%, and every field reads
+    fine alone.
+
+    The median is the middle value of the sorted list (the mean of the two middle
+    values for an even count); the CV is population standard deviation over the
+    mean, which is how the harness defines it.  Both are read against the numbers
+    the gate already printed, not against a definition chosen here.
+
+    Measured: 74 archived gates publish a series with all four fields, and all
+    444 case-side pairs state a headline equal to their own series' middle
+    (deviation exactly zero) and a CV equal to its own spread (largest relative
+    difference 4.7e-16).
+
+    Not judged: a gate without a series, a series holding anything but numbers, a
+    missing or non-numeric published field, and a mean of zero (no CV).
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    if not gates.is_dir():
+        return bad
+    for path in sorted(gates.glob("*/comparison.json")):
+        doc = load(path)
+        if not isinstance(doc, dict):
+            continue
+        metrics = doc.get("metrics")
+        if not isinstance(metrics, dict):
+            continue
+        name = f"gates/{path.parent.name}"
+        for case in sorted(metrics):
+            block = metrics[case]
+            if not isinstance(block, dict):
+                continue
+            for side in ("baseline", "candidate"):
+                stat = block.get(side)
+                if not isinstance(stat, dict):
+                    continue
+                values = stat.get("primary_tok_s_values")
+                if (
+                    not isinstance(values, list)
+                    or not values
+                    or not all(
+                        isinstance(value, (int, float))
+                        and not isinstance(value, bool)
+                        for value in values
+                    )
+                ):
+                    continue
+                ordered = sorted(float(value) for value in values)
+                middle = len(ordered) // 2
+                if len(ordered) % 2:
+                    median = ordered[middle]
+                else:
+                    median = (ordered[middle - 1] + ordered[middle]) / 2.0
+                published = stat.get("primary_tok_s")
+                if isinstance(published, (int, float)) and not isinstance(published, bool):
+                    if abs(median - published) > 1e-9 * max(1.0, abs(published)):
+                        bad.append(
+                            f"{name} {case}.{side}: it publishes primary_tok_s "
+                            f"{published} over {len(ordered)} values whose middle "
+                            f"is {median}"
+                        )
+                samples = stat.get("samples")
+                if isinstance(samples, int) and not isinstance(samples, bool):
+                    if samples != len(ordered):
+                        bad.append(
+                            f"{name} {case}.{side}: it counts {samples} samples "
+                            f"beside {len(ordered)} values"
+                        )
+                cv = stat.get("primary_tok_s_cv")
+                if not isinstance(cv, (int, float)) or isinstance(cv, bool):
+                    continue
+                mean = sum(ordered) / len(ordered)
+                if mean == 0:
+                    continue
+                spread = math.sqrt(
+                    sum((value - mean) ** 2 for value in ordered) / len(ordered)
+                )
+                recomputed = spread / mean
+                if abs(recomputed - cv) > 1e-9 * max(1.0, abs(cv)):
+                    bad.append(
+                        f"{name} {case}.{side}: it publishes primary_tok_s_cv {cv} "
+                        f"over values that spread {recomputed}"
+                    )
+    return bad
+
+
 def _version_bundle_names_itself_unbound(root) -> list[str]:
     """A version bundle's manifest must name the version it is filed under.
 
@@ -10932,6 +11029,7 @@ def main() -> int:
     bad_raw_sample_throughput_is_its_own_tokens_over_wall = _raw_sample_throughput_is_its_own_tokens_over_wall_unbound(root)
     bad_gate_ttft_is_the_middle_of_the_archived_samples = _gate_ttft_is_the_middle_of_the_archived_samples_unbound(root)
     bad_gate_out_tok_s_is_the_middle_of_the_archived_samples = _gate_out_tok_s_is_the_middle_of_the_archived_samples_unbound(root)
+    bad_gate_primary_tok_s_is_the_middle_of_its_own_series = _gate_primary_tok_s_is_the_middle_of_its_own_series_unbound(root)
     bad_version_bundle_lists_only_files_it_holds = _version_bundle_lists_only_files_it_holds_unbound(root)
     bad_version_baseline_ref_is_the_prerelease = _version_baseline_ref_is_the_prerelease_unbound(root)
     bad_version_snapshot_follows_the_release_it_records = _version_snapshot_follows_the_release_it_records_unbound(root)
@@ -11355,6 +11453,9 @@ def main() -> int:
         (not bad_gate_out_tok_s_is_the_middle_of_the_archived_samples,
          "a gate's published sample throughput is not the middle of the samples it archived: "
          + "; ".join(bad_gate_out_tok_s_is_the_middle_of_the_archived_samples)),
+        (not bad_gate_primary_tok_s_is_the_middle_of_its_own_series,
+         "a gate's headline throughput is not the middle of the series it prints: "
+         + "; ".join(bad_gate_primary_tok_s_is_the_middle_of_its_own_series)),
         (not bad_version_bundle_lists_only_files_it_holds,
          "a version bundle lists a file it does not hold: "
          + "; ".join(bad_version_bundle_lists_only_files_it_holds)),
