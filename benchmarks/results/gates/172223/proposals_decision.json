@@ -4,7 +4,7 @@
  "approved": {
   "id": "172223-reader-decode-rate",
   "landed": {
-   "commit": "PENDING",
+   "commit": "c5532328",
    "files": [
     "scripts/check_release_state.py",
     "tests/test_check_release_state_raw_sample_decode_rate_clears_its_end_to_end_rate.py"
