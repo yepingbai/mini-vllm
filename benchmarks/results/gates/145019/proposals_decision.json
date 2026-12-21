@@ -4,7 +4,7 @@
  "approved": {
   "id": "145019-reader-accuracy-sidecar",
   "landed": {
-   "commit": null,
+   "commit": "ad9b979e",
    "files": [
     "scripts/check_release_state.py",
     "tests/test_check_release_state_accuracy_sidecar_is_the_gates_candidate.py"
