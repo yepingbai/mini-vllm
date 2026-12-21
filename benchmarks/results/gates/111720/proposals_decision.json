@@ -4,7 +4,7 @@
   "approved": {
     "id": "111720-reader-reason",
     "landed": {
-      "commit": null,
+      "commit": "ff034574",
       "files": [
         "scripts/check_release_state.py",
         "tests/test_check_release_state_version_bundle_reason_is_the_reason_its_row_filed.py"
