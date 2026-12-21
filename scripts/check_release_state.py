@@ -7787,6 +7787,81 @@ def _gate_case_ratio_is_the_quotient_beside_it_unbound(root) -> list[str]:
     return bad
 
 
+def _gate_accuracy_sidecar_names_its_own_candidate_unbound(root) -> list[str]:
+    """The archived accuracy run must be the one the gate's perf block timed.
+
+    Every gate writes two files: ``comparison.json``, whose ``candidate`` block
+    names the tree that was timed, and a standalone ``accuracy.json`` recording
+    the run that certified the output.  ``_gate_commit_identity_unbound`` compares
+    the copy embedded in ``comparison.json``; the standalone file -- the one the
+    accuracy archive is rebuilt from -- was never read against the gate, so it can
+    name a different repo, branch, or checkpoint and every arm stays green while
+    the gate's 12/12 describes another tree's output.
+
+    Read four pairs: ``repo``, ``git_branch``, the checkpoint ``model`` and its
+    ``model_sha256``.  The commit is read only when the sidecar claims a clean
+    tree (``git_dirty is False``); a dirty run's HEAD is not the tree that was
+    measured, and 35 archived sidecars honestly record that state.
+
+    Measured: 72 gates carry both files, all 72 agree on the four pairs, and 37
+    of them claim a clean tree with a commit equal to ``candidate.sha``.
+
+    Not judged: a gate without a sidecar, a sidecar that is not an object, a
+    missing or non-string value on either side, and a dirty sidecar's commit --
+    silence is not disagreement.
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    if not gates.is_dir():
+        return bad
+    pairs = (
+        ("repo", "repo", "the repo it ran in"),
+        ("git_branch", "branch", "the branch it ran on"),
+    )
+    for path in sorted(gates.glob("*/comparison.json")):
+        doc = load(path)
+        if not isinstance(doc, dict):
+            continue
+        candidate = doc.get("candidate")
+        if not isinstance(candidate, dict):
+            continue
+        sidecar = path.parent / "accuracy.json"
+        if not sidecar.is_file():
+            continue
+        accuracy = load(sidecar)
+        if not isinstance(accuracy, dict):
+            continue
+        name = f"gates/{path.parent.name}/accuracy.json"
+        for field, cand_field, label in pairs:
+            mine = accuracy.get(field)
+            theirs = candidate.get(cand_field)
+            if isinstance(mine, str) and isinstance(theirs, str) and mine != theirs:
+                bad.append(
+                    f"{name}: it names {label} as {mine}, but the gate timed "
+                    f"{theirs}"
+                )
+        if accuracy.get("git_dirty") is False:
+            mine = accuracy.get("git_commit")
+            theirs = candidate.get("sha")
+            if isinstance(mine, str) and isinstance(theirs, str) and mine != theirs:
+                bad.append(
+                    f"{name}: it claims a clean tree at commit {mine}, but the "
+                    f"gate timed commit {theirs}"
+                )
+        for field, gate_field, label in (
+            ("model", "model", "the checkpoint"),
+            ("model_sha256", "model_sha256", "the checkpoint digest"),
+        ):
+            mine = accuracy.get(field)
+            theirs = doc.get(gate_field)
+            if isinstance(mine, str) and isinstance(theirs, str) and mine != theirs:
+                bad.append(
+                    f"{name}: it names {label} as {mine}, but the gate records "
+                    f"{theirs}"
+                )
+    return bad
+
+
 def _version_bundle_names_itself_unbound(root) -> list[str]:
     """A version bundle's manifest must name the version it is filed under.
 
@@ -10412,6 +10487,7 @@ def main() -> int:
     bad_gate_accuracy_cases_are_the_golden_sets_own = _gate_accuracy_cases_are_the_golden_sets_own_unbound(root)
     bad_gate_embedded_accuracy_cases_are_the_archived_ones = _gate_embedded_accuracy_cases_are_the_archived_ones_unbound(root)
     bad_gate_case_ratio_is_the_quotient_beside_it = _gate_case_ratio_is_the_quotient_beside_it_unbound(root)
+    bad_gate_accuracy_sidecar_names_its_own_candidate = _gate_accuracy_sidecar_names_its_own_candidate_unbound(root)
     bad_version_bundle_lists_only_files_it_holds = _version_bundle_lists_only_files_it_holds_unbound(root)
     bad_version_baseline_ref_is_the_prerelease = _version_baseline_ref_is_the_prerelease_unbound(root)
     bad_version_snapshot_follows_the_release_it_records = _version_snapshot_follows_the_release_it_records_unbound(root)
@@ -10814,6 +10890,9 @@ def main() -> int:
         (not bad_gate_case_ratio_is_the_quotient_beside_it,
          "a gate states a case ratio its own readings do not produce: "
          + "; ".join(bad_gate_case_ratio_is_the_quotient_beside_it)),
+        (not bad_gate_accuracy_sidecar_names_its_own_candidate,
+         "a gate's archived accuracy run names a different tree than the gate timed: "
+         + "; ".join(bad_gate_accuracy_sidecar_names_its_own_candidate)),
         (not bad_version_bundle_lists_only_files_it_holds,
          "a version bundle lists a file it does not hold: "
          + "; ".join(bad_version_bundle_lists_only_files_it_holds)),

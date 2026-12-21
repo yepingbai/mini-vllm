@@ -1,0 +1,24 @@
+{
+ "run_id": "145019",
+ "tl": "agent1",
+ "approved": {
+  "id": "145019-reader-accuracy-sidecar",
+  "landed": {
+   "commit": null,
+   "files": [
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_accuracy_sidecar_is_the_gates_candidate.py"
+   ]
+  }
+ },
+ "rejected": [
+  {
+   "id": "145019-lane2-perf",
+   "why": "one variable per round: the reader arm is this round's only change; a perf candidate needs its own gate"
+  },
+  {
+   "id": "145019-lane3-bench",
+   "why": "the harness change touches the measured path and is out of scope for a read-only round"
+  }
+ ]
+}
