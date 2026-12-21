@@ -54589,3 +54589,15 @@ lane1 提的第一百四十一号只读臂是「门禁内嵌的 `accuracy` 块�
 判一条下界：`config.min_samples` 是正整数时，每一个 case/每一侧的 `samples` 都不得小于它。实测 **65 份 config 声明了下限（全是 2），没有一处违约**。没写 config 的、没写下限的（更老的 schema）、下限不是正整数/是布尔的、以及没写 `samples` 的，都不判。
 
 新增 `tests/test_check_release_state_gate_samples_meet_the_floor_config_declares.py`（19 个用例）。切片 244 个文件，基线 3812 → 3831（+19）。
+
+## 7.899 第 012003-r2 轮：收敛结果与发布
+
+裁决 rejected（新增只读臂，无性能主张），`perf_index` 记为 `-`，定时路径一字未动。
+
+施工 `174daccf`、裁决 `467d079f`，以 `-x` 摘到 `prerelease`。摘过来后 `check_evidence.py` 报 A3 缺 `cycle`——`no_gate.json` 与 ledger 行都得写出本轮自己的 id，补上后重发。
+
+第一次全量切片又红了一个：`tests/test_check_release_state_artifact_approval_binding.py::test_the_bare_signoff_verdict_is_one_epoch_not_a_convention`——那条测试数的是归档里 `no_gate.json` 的**裸** `tl_signoff` 判决（101 条），我在本轮 `no_gate.json` 里多写了一个 `tl_signoff: REJECTED`，把普查数顶到 102。近几轮的只读臂根本不在 `no_gate.json` 里写 `tl_signoff`/`tl_approval`（这两个字段留在 ledger 行上），照它们的形状删掉后该文件 50 个用例全绿。**教训：判决字段的归属是普查的一部分，多写一个字段就是改了普查的总体。**
+
+`check_release_state.py --ref HEAD` 报 `problems: []`，`check_evidence.py` 为 `RESULT: PASS`（仅剩既有 WARN）。
+
+全量切片 244 个文件，实测 **3831 passed / 0 failed**，与 `pytest.json` 的预测一致（3812 + 19）。本轮因两次产物返工耗时约 28 分钟；施工在 T+6 前（01:20:57 vs 01:26:03）已提交，窗口本身没破。
