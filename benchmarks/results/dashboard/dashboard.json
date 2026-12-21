@@ -1,9 +1,9 @@
 {
- "generated_at": "2026-12-22T01:27:21+0800",
+ "generated_at": "2026-12-22T01:38:08+0800",
  "git": {
   "branch": "prerelease",
-  "head_sha": "1a47b86b",
-  "head_subject": "bench: state cycle 012003-r2's own id in its record"
+  "head_sha": "e00ccdb4",
+  "head_subject": "bench: file cycle 012003-r2's verdict where the recent rounds file it"
  },
  "summary": {
   "cycles": 1597,

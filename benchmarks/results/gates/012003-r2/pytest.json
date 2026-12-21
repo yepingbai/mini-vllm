@@ -15,8 +15,8 @@
  "skipped": 0,
  "note": "pre-publish: previous slice (243 files, 3812) plus the new module (+19).",
  "published": {
-  "final_head": "1a47b86b3d5c3aec6aded6296bd4a3ec086de150",
-  "final_tree": "05fc3c363121f8abd4a4c2c2ccb0156db31d7662",
+  "final_head": "e00ccdb4b8e93c8fa766f4e63fba64973a64b7f5",
+  "final_tree": "7a4f62d75b710e38f251250a7b38f09a26b3c7b8",
   "refs_containing": [
    "refs/heads/prerelease"
   ],
