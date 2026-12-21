@@ -9132,6 +9132,82 @@ def _gate_measures_every_case_the_same_number_of_times_unbound(root) -> list[str
     return bad
 
 
+def _gate_throughput_is_the_rows_throughput_unbound(root) -> list[str]:
+    """The throughput a ledger row files must be the one its gate measured.
+
+    ``gates/<run>/comparison.json`` publishes ``out_tok_s`` per case and side --
+    tokens per second, the number the round is about -- and ``ledger/<run>.json``
+    files the same statistic for the same round in ``metrics``.  The arm that
+    reads a gate's rate checks it against the repetitions the gate archived, and
+    the row's own series arm reads the row's summaries; nothing compares the two
+    copies.  The row is what the boards and the trend page plot, so a row can
+    publish a rate its own artifact never measured and the cycle's record still
+    reads clean.
+
+    Read one identity per case and side: the row's ``out_tok_s`` is the gate's,
+    compared numerically with a 1e-9 relative tolerance.
+
+    Measured: 74 archived gates file 444 case-side rates and every row files the
+    same number its gate published -- no row publishes a rate its gate does not
+    carry.
+
+    Not judged: a gate without a ``metrics`` mapping, a row without one, a case
+    one side does not hold, a side that is not a mapping, and a rate that is
+    absent or not a number -- silence is not disagreement.
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    ledger = Path(root) / "benchmarks" / "ledger"
+    if not gates.is_dir():
+        return bad
+    for path in sorted(gates.glob("*/comparison.json")):
+        try:
+            doc = load(path)
+        except (OSError, ValueError):
+            continue
+        if not isinstance(doc, dict):
+            continue
+        filed = doc.get("metrics")
+        if not isinstance(filed, dict):
+            continue
+        row_path = ledger / f"{path.parent.name}.json"
+        if not row_path.is_file():
+            continue
+        try:
+            row = load(row_path)
+        except (OSError, ValueError):
+            continue
+        if not isinstance(row, dict):
+            continue
+        metrics = row.get("metrics")
+        if not isinstance(metrics, dict):
+            continue
+        name = f"gates/{path.parent.name}/comparison.json"
+        for case in sorted(filed):
+            block = filed[case]
+            row_block = metrics.get(case)
+            if not isinstance(block, dict) or not isinstance(row_block, dict):
+                continue
+            for side in ("baseline", "candidate"):
+                stat = block.get(side)
+                filed_stat = row_block.get(side)
+                if not isinstance(stat, dict) or not isinstance(filed_stat, dict):
+                    continue
+                measured = stat.get("out_tok_s")
+                published = filed_stat.get("out_tok_s")
+                if (not isinstance(measured, (int, float)) or isinstance(measured, bool)
+                        or not isinstance(published, (int, float))
+                        or isinstance(published, bool)):
+                    continue
+                if abs(float(measured) - float(published)) > 1e-9 * max(1.0, abs(float(measured))):
+                    bad.append(
+                        f"{name} {case}.{side}: it measured out_tok_s "
+                        f"{float(measured)} but its ledger row publishes "
+                        f"{float(published)}"
+                    )
+    return bad
+
+
 def _version_bundle_names_itself_unbound(root) -> list[str]:
     """A version bundle's manifest must name the version it is filed under.
 
@@ -11776,6 +11852,7 @@ def main() -> int:
     bad_raw_sample_interval_is_recorded_exactly_when_it_has_one = _raw_sample_interval_is_recorded_exactly_when_it_has_one_unbound(root)
     bad_gate_case_measures_both_sides_the_same_number_of_times = _gate_case_measures_both_sides_the_same_number_of_times_unbound(root)
     bad_gate_measures_every_case_the_same_number_of_times = _gate_measures_every_case_the_same_number_of_times_unbound(root)
+    bad_gate_throughput_is_the_rows_throughput = _gate_throughput_is_the_rows_throughput_unbound(root)
     bad_version_bundle_lists_only_files_it_holds = _version_bundle_lists_only_files_it_holds_unbound(root)
     bad_version_baseline_ref_is_the_prerelease = _version_baseline_ref_is_the_prerelease_unbound(root)
     bad_version_snapshot_follows_the_release_it_records = _version_snapshot_follows_the_release_it_records_unbound(root)
@@ -12235,6 +12312,9 @@ def main() -> int:
         (not bad_gate_measures_every_case_the_same_number_of_times,
          "a gate summarizes its cases over unequal populations: "
          + "; ".join(bad_gate_measures_every_case_the_same_number_of_times)),
+        (not bad_gate_throughput_is_the_rows_throughput,
+         "a gate's throughput is not the throughput its ledger row files: "
+         + "; ".join(bad_gate_throughput_is_the_rows_throughput)),
         (not bad_version_bundle_lists_only_files_it_holds,
          "a version bundle lists a file it does not hold: "
          + "; ".join(bad_version_bundle_lists_only_files_it_holds)),
