@@ -3,7 +3,7 @@
  "approved": {
   "id": "023730-reader-proposal-id-unique",
   "landed": {
-   "commit": null,
+   "commit": "32215171",
    "files": [
     "scripts/check_release_state.py",
     "tests/test_check_release_state_proposal_id_is_its_own_in_its_file.py"
