@@ -4,7 +4,7 @@
  "approved": {
   "id": "143930-reader-case-ratio",
   "landed": {
-   "commit": null,
+   "commit": "f5819b94",
    "files": [
     "scripts/check_release_state.py",
     "tests/test_check_release_state_case_ratio_is_the_quotient_beside_it.py"
