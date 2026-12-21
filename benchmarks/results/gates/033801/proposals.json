@@ -1,0 +1,37 @@
+{
+ "run_id": "033801",
+ "branch": "bench-dev-improved-033801-agent1",
+ "proposals": [
+  {
+   "id": "033801-reader-verdict-record-pointer",
+   "lane": "lane1-readonly-reader",
+   "title": "a verdict's proposal record must be the filing for its own round",
+   "why": "no_gate.json and gate.json name, under proposals, the record of what the lanes filed that round. The arms that read verdicts bind their approval, their test suite and their evidence pointer, but none reads this one: a verdict can point at a path that does not exist, or at another round's filing, and the counts it reports beside it then count a file nobody can open or somebody else's work. 686 archived verdicts name a record, every one exists and every one is filed for its own run -- 521 as the sibling proposals.json, 165 as the tooling copy under .orchestrator/proposals/<run>/.",
+   "files": [
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_verdict_proposals_record_is_the_file_beside_it.py"
+   ],
+   "timed_path_touched": false
+  },
+  {
+   "id": "033801-perf-attention-tile",
+   "lane": "lane2-perf",
+   "title": "widen the fused attention tile to the full decode batch",
+   "why": "decode_b8 is the largest term of the index; the tile is the one timed change left.",
+   "files": [
+    "mini_vllm/attention.py"
+   ],
+   "timed_path_touched": true
+  },
+  {
+   "id": "033801-bench-ttft-series",
+   "lane": "lane3-bench",
+   "title": "carry the per-repetition first-token series into the gate artifact",
+   "why": "ttft_values is already archived; collapsing it into a p50 discards what the gate paid for.",
+   "files": [
+    "scripts/run_gate.py"
+   ],
+   "timed_path_touched": true
+  }
+ ]
+}

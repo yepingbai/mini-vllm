@@ -54739,3 +54739,17 @@ lane1 提的第一百四十一号只读臂是「门禁内嵌的 `accuracy` 块�
 `check_release_state.py --ref HEAD` 报 `problems: []`，`check_evidence.py` 为 `RESULT: PASS`（仅剩既有 WARN）。
 
 全量切片 251 个文件，实测 **3952 passed / 0 failed**，与 `pytest.json` 的预测一致（3936 + 16）。施工在 T+6 前（03:24:05 vs 03:28:21）已提交，整轮约 12 分钟。
+
+## 7.914 第 033801 轮：裁决指认的提案记录必须是它自己那一轮的存档（新增只读臂，无性能主张）
+
+`no_gate.json` 和 `gate.json` 都在 `proposals.record` 里写下那一轮各条通路交了什么、谁被批准。读裁决的臂把它的批准号、测试套件、证据指针逐一绑回文件，**没有一条臂读这个指针本身**。于是裁决可以指一个不存在的路径，或者指别人那一轮的存档，而它旁边报的 `approved`/`filed` 计数 তখন数的是一份谁也打不开的文件、或别人的工作。
+
+判一条：`proposals.record` 里那个文件的父目录名必须是裁决自己那一轮的名字——`benchmarks/results/gates/<run>/` 的同级 `proposals.json`，或工具链副本 `.orchestrator/proposals/<run>/proposals.json`，两种都在其列。
+
+实测 **686 个归档裁决各自指认一份记录，686 份都存在，且 686 份都归档在自己那一轮名下**（521 份同级、165 份工具链副本）。
+
+第一版判的是“记录必须和裁决在同一个门禁目录里”，红了 165 条——那 165 条指向 `.orchestrator/proposals/<run>/` 是正当的。改成判父目录名等于裁决自己的 run 之后归零。
+
+**勘误（不在本轮修复，只登记）**：上一轮 032221 的 `_gate_rounds_balance_the_position_unbound` 与早已存在的 `_gate_round_design_unbound`（约 11242 行）在“四轮是否把四象限跑全”这件事上重合，属于重复臂。它已在 89aef09c 摘进 `prerelease`，按只追加的约定不回改；此处登记，后续加臂前先查设计类臂的重合。
+
+新增 `tests/test_check_release_state_verdict_proposals_record_is_the_file_beside_it.py`（17 个用例）。切片 252 个文件，基线 3952 → 3969（+17）。

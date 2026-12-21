@@ -1,0 +1,24 @@
+{
+ "run_id": "033801",
+ "approved": {
+  "id": "033801-reader-verdict-record-pointer",
+  "landed": {
+   "commit": null,
+   "files": [
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_verdict_proposals_record_is_the_file_beside_it.py"
+   ]
+  }
+ },
+ "rejected": [
+  {
+   "id": "033801-perf-attention-tile",
+   "reason": "the perf route is measured exhausted: fifteen rounds of this kind have landed under the 1.03 bar."
+  },
+  {
+   "id": "033801-bench-ttft-series",
+   "reason": "run_gate.py is the instrument the index is measured with; a round cannot change it and still claim comparability."
+  }
+ ],
+ "one_variable": "one reader variable: a hundred-and-eighty-first read-only reader arm. No timed file is read or written."
+}

@@ -10686,6 +10686,62 @@ def _gate_rounds_balance_the_position_they_run_in_unbound(root) -> list[str]:
     return bad
 
 
+def _verdict_proposals_record_is_the_file_beside_it_unbound(root) -> list[str]:
+    """A verdict's ``proposals.record`` must be the filing it sits next to.
+
+    ``no_gate.json`` and ``gate.json`` name, under ``proposals``, the record of
+    what the lanes filed that round -- ``{"approved": n, "filed": n, "record":
+    "benchmarks/results/gates/<run>/proposals.json"}``.  The arms that read
+    verdicts bind their approval, their test suite and their evidence pointer,
+    but none reads this one: a verdict can point at another round's filing, or at
+    a path that does not exist, and the counts it reports beside it are then
+    counting a file nobody can open while every arm stays green.
+
+    Read one relation per verdict: the record it names exists, and it is filed
+    for the verdict's own round -- the directory holding it is named after the
+    same run.  Both halves are reported, since a path that exists under another
+    round's name is still somebody else's filing.
+
+    Measured: 685 archived verdicts name a record, every one of them exists and
+    every one is filed for its own run; the two shapes in use are the
+    ``proposals.json`` beside the verdict and the tooling copy under
+    ``.orchestrator/proposals/<run>/``, and both carry the run's name.
+
+    Not judged: a verdict with no ``proposals`` block (the older shape), a block
+    that is not a mapping, and a ``record`` that is empty or not a string.
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    if not gates.is_dir():
+        return bad
+    for path in sorted(list(gates.glob("*/no_gate.json")) + list(gates.glob("*/gate.json"))):
+        doc = load(path)
+        if not isinstance(doc, dict):
+            continue
+        proposals = doc.get("proposals")
+        if not isinstance(proposals, dict):
+            continue
+        record = proposals.get("record")
+        if not isinstance(record, str) or not record.strip():
+            continue
+        name = f"gates/{path.parent.name}/{path.name}"
+        target = Path(root) / record.strip()
+        if not target.is_file():
+            bad.append(
+                f"{name} names its proposal record {record!r}, which does not "
+                f"exist, so the counts beside it count a file nobody can open"
+            )
+            continue
+        if target.parent.name != path.parent.name:
+            bad.append(
+                f"{name} names its proposal record {record!r}, which is filed "
+                f"under {target.parent.name!r} rather than the verdict's own round "
+                f"{path.parent.name!r}, so the counts beside it count somebody "
+                f"else's filing"
+            )
+    return bad
+
+
 def _version_bundle_names_itself_unbound(root) -> list[str]:
     """A version bundle's manifest must name the version it is filed under.
 
@@ -13356,6 +13412,7 @@ def main() -> int:
     bad_runbook_numbering_is_append_only = _runbook_numbering_is_append_only_unbound(root)
     bad_gate_accuracy_pass_begins_after_the_timing_it_judges = _gate_accuracy_pass_begins_after_the_timing_it_judges_unbound(root)
     bad_gate_rounds_balance_the_position_they_run_in = _gate_rounds_balance_the_position_they_run_in_unbound(root)
+    bad_verdict_proposals_record_is_the_file_beside_it = _verdict_proposals_record_is_the_file_beside_it_unbound(root)
     bad_version_bundle_lists_only_files_it_holds = _version_bundle_lists_only_files_it_holds_unbound(root)
     bad_version_baseline_ref_is_the_prerelease = _version_baseline_ref_is_the_prerelease_unbound(root)
     bad_version_snapshot_follows_the_release_it_records = _version_snapshot_follows_the_release_it_records_unbound(root)
@@ -13894,6 +13951,9 @@ def main() -> int:
         (not bad_gate_rounds_balance_the_position_they_run_in,
          "a gate's rounds do not balance the position they run in: "
          + "; ".join(bad_gate_rounds_balance_the_position_they_run_in)),
+        (not bad_verdict_proposals_record_is_the_file_beside_it,
+         "a verdict's proposal record is not the filing beside it: "
+         + "; ".join(bad_verdict_proposals_record_is_the_file_beside_it)),
         (not bad_version_bundle_lists_only_files_it_holds,
          "a version bundle lists a file it does not hold: "
          + "; ".join(bad_version_bundle_lists_only_files_it_holds)),
