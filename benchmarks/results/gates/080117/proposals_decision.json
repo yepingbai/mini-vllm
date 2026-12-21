@@ -4,7 +4,7 @@
   "approved": {
     "id": "080117-reader-trend-ends-at-release",
     "landed": {
-      "commit": "PLACEHOLDER",
+      "commit": "3bd604d9",
       "files": [
         "scripts/check_release_state.py",
         "tests/test_check_release_state_version_trend_page_ends_at_the_release_it_records.py"
