@@ -1,0 +1,48 @@
+{
+ "run_id": "032221",
+ "cycle": "032221",
+ "branch": "bench-dev-improved-032221-agent1",
+ "kind": "no_gate",
+ "decision": "rejected",
+ "perf_index": null,
+ "base_sha": "a739189684b3b4c40a78056ca880018d02aa9a21",
+ "changed_files": [
+  "scripts/check_release_state.py",
+  "tests/test_check_release_state_gate_rounds_balance_the_position.py",
+  "benchmarks/results/gates/032221/proposals.json",
+  "benchmarks/results/gates/032221/proposals_decision.json",
+  "benchmarks/results/gates/032221/no_gate.json",
+  "benchmarks/results/gates/032221/pytest.json",
+  "benchmarks/ledger/032221.json",
+  "docs/CYCLE_RUNBOOK.md"
+ ],
+ "timed_path_untouched": true,
+ "one_variable": "one reader variable: a hundred-and-eightieth read-only reader arm. No timed file is read or written.",
+ "test_suite": {
+  "files": 251,
+  "passed": 3952,
+  "failed": 0
+ },
+ "failure_reasons": [
+  "no_perf_claim"
+ ],
+ "reason": "no perf claim: one read-only reader arm (a gate's rounds must balance the position they run in), timed path untouched",
+ "proposals": {
+  "approved": 1,
+  "filed": 3,
+  "record": "benchmarks/results/gates/032221/proposals.json"
+ },
+ "main_touched": false,
+ "passed": false,
+ "schema_version": 1,
+ "regenerated_artifacts_by_publish": [
+  "benchmarks/results/GATE_REGISTRY.md",
+  "benchmarks/results/PERF_TREND.md",
+  "benchmarks/results/dashboard/dashboard.json",
+  "benchmarks/results/dashboard/index.html",
+  "benchmarks/results/dashboard/ledger-index.json",
+  "benchmarks/results/dashboard/live-cycles-data.js",
+  "benchmarks/results/dashboard/live.html",
+  "benchmarks/results/gate_registry.json"
+ ]
+}

@@ -10623,6 +10623,69 @@ def _gate_accuracy_pass_begins_after_the_timing_it_judges_unbound(root) -> list[
     return bad
 
 
+def _gate_rounds_balance_the_position_they_run_in_unbound(root) -> list[str]:
+    """A gate's rounds must not let position decide which side wins.
+
+    Each round records the order it interleaved the two sides in (``order``) and
+    the side it started with (``start_order``).  The design balances the two so
+    that neither the alternating pattern nor the first slot can favour one side.
+    The arms that read ``rounds`` check the round count, the per-round ratio and
+    the per-round index, but none reads the position fields against each other:
+    a gate can run every round baseline-first, or repeat one (order, start) pair
+    four times, and the series it publishes is then a reading of the machine's
+    warm-up rather than of the candidate.
+
+    Read two relations per archived gate: no (order, start_order) pair is used
+    twice, and -- when both sides start at least one round -- the two sides start
+    the same number of rounds.
+
+    Measured: 74 gates archive four rounds each and every one uses exactly the
+    four pairs once -- ABBA and BAAB, each started baseline-first once and
+    candidate-first once.
+
+    Not judged: a gate with no rounds, and a round missing either field -- the
+    older schema that predates the design, which states nothing about position.
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    if not gates.is_dir():
+        return bad
+    for path in sorted(gates.glob("*/comparison.json")):
+        doc = load(path)
+        if not isinstance(doc, dict):
+            continue
+        rounds = doc.get("rounds")
+        if not isinstance(rounds, list):
+            continue
+        pairs: dict[tuple[str, str], int] = {}
+        starts: dict[str, int] = {}
+        for entry in rounds:
+            if not isinstance(entry, dict):
+                continue
+            order = entry.get("order")
+            start = entry.get("start_order")
+            if not isinstance(order, str) or not isinstance(start, str):
+                continue
+            key = (order, start)
+            pairs[key] = pairs.get(key, 0) + 1
+            starts[start] = starts.get(start, 0) + 1
+        name = f"gates/{path.parent.name}/comparison.json"
+        for (order, start), times in pairs.items():
+            if times > 1:
+                bad.append(
+                    f"{name} runs the {order} order starting {start} {times} "
+                    f"times, so that slot is measured {times} times and its "
+                    f"neighbour not at all"
+                )
+        if len(starts) > 1 and len(set(starts.values())) > 1:
+            bad.append(
+                f"{name} starts "
+                + ", ".join(f"{start} {times}" for start, times in sorted(starts.items()))
+                + ", so the first slot favours one side"
+            )
+    return bad
+
+
 def _version_bundle_names_itself_unbound(root) -> list[str]:
     """A version bundle's manifest must name the version it is filed under.
 
@@ -13292,6 +13355,7 @@ def main() -> int:
     bad_proposal_id_is_its_own_in_its_file = _proposal_id_is_its_own_in_its_file_unbound(root)
     bad_runbook_numbering_is_append_only = _runbook_numbering_is_append_only_unbound(root)
     bad_gate_accuracy_pass_begins_after_the_timing_it_judges = _gate_accuracy_pass_begins_after_the_timing_it_judges_unbound(root)
+    bad_gate_rounds_balance_the_position_they_run_in = _gate_rounds_balance_the_position_they_run_in_unbound(root)
     bad_version_bundle_lists_only_files_it_holds = _version_bundle_lists_only_files_it_holds_unbound(root)
     bad_version_baseline_ref_is_the_prerelease = _version_baseline_ref_is_the_prerelease_unbound(root)
     bad_version_snapshot_follows_the_release_it_records = _version_snapshot_follows_the_release_it_records_unbound(root)
@@ -13827,6 +13891,9 @@ def main() -> int:
         (not bad_gate_accuracy_pass_begins_after_the_timing_it_judges,
          "a gate's accuracy pass began before the timing it judges: "
          + "; ".join(bad_gate_accuracy_pass_begins_after_the_timing_it_judges)),
+        (not bad_gate_rounds_balance_the_position_they_run_in,
+         "a gate's rounds do not balance the position they run in: "
+         + "; ".join(bad_gate_rounds_balance_the_position_they_run_in)),
         (not bad_version_bundle_lists_only_files_it_holds,
          "a version bundle lists a file it does not hold: "
          + "; ".join(bad_version_bundle_lists_only_files_it_holds)),
