@@ -4,7 +4,7 @@
   "approved": {
     "id": "105424-reader-contract",
     "landed": {
-      "commit": null,
+      "commit": "f58bb807",
       "files": [
         "scripts/check_release_state.py",
         "tests/test_check_release_state_version_bundle_contract_is_the_one_its_round_ran.py"
