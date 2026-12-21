@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-22T05:06:18+0800",
+ "generated_at": "2026-12-22T05:23:05+0800",
  "git": {
-  "branch": "bench-dev-improved-050503-agent1",
-  "head_sha": "5c35e123",
-  "head_subject": "bench: file cycle 050503 reader arm and artifacts"
+  "branch": "bench-dev-improved-052143-agent1",
+  "head_sha": "8eef5755",
+  "head_subject": "bench: file cycle 052143 reader arm and artifacts"
  },
  "summary": {
-  "cycles": 1610,
+  "cycles": 1611,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 1.0995477010754384,
@@ -19331,6 +19331,18 @@
    "n": 1610,
    "run_id": "050503",
    "created_at": "2026-12-22T05:06:04+0800",
+   "decision": "rejected",
+   "perf_index": null,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 1611,
+   "run_id": "052143",
+   "created_at": "2026-12-22T05:22:52+0800",
    "decision": "rejected",
    "perf_index": null,
    "cumulative": 2.8371683108159402,

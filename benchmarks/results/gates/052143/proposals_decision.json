@@ -3,7 +3,7 @@
  "approved": {
   "id": "052143-reader-gate-round-measurement",
   "landed": {
-   "commit": null,
+   "commit": "8eef5755",
    "files": [
     "scripts/check_release_state.py",
     "tests/test_check_release_state_gate_round_files_the_measurement_it_judged.py"
