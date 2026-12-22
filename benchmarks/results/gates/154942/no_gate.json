@@ -28,7 +28,7 @@
       "154942-p2",
       "154942-p3"
     ],
-    "record": "benchmarks/ledger/154942.json"
+    "record": "benchmarks/results/gates/154942/proposals_decision.json"
   },
   "main_touched": false,
   "passed": false,
