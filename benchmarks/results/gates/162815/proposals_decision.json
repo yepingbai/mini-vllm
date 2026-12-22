@@ -13,7 +13,7 @@
     "id": "162815-p1",
     "title": "Every ref a publish receipt names must contain its head",
     "landed": {
-      "commit": null,
+      "commit": "096d8032",
       "files": [
         "scripts/check_release_state.py",
         "tests/test_check_release_state_published_refs_contain_the_head_they_name.py"
