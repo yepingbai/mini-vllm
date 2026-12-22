@@ -55860,3 +55860,18 @@ Lane: correctness。分支 `bench-dev-improved-170442-agent1`，base `43dfc49b`�
 产物：`benchmarks/results/gates/170442/`（`proposals.json`、`proposals_decision.json`、
 `no_gate.json`、`pytest.json`）与 `benchmarks/ledger/170442.json`，decision
 `rejected`，`failure_reasons` `["no_perf_claim"]`。
+
+## 8.003 第 170442 轮：收敛结果与发布
+
+Cherry-pick `c4383f20`（新臂 + 测试模块 + 产物 + 账本行 + 8.002）与决策记录
+（`landed.commit` 已固定）到 `prerelease`，head `eac4b115`。首次发布把看板戳在账本行
+之前（看板 17:06:09 早于行 `created_at` 17:06:22），被「看板戳不能早于它汇总的行」判为
+问题；重跑 `prelease_publish.py --run-id 170442` 令看板与回执按当前 head 重写，以
+`ddf7e043` 提交（同一 commit 也 cherry-pick 回 lane 分支）。
+`check_release_state.py --ref HEAD` 输出 `problems: []`；
+`check_evidence.py benchmarks/results/gates/170442 benchmarks/ledger/170442.json`
+输出 `RESULT: PASS`，`ERRORS: 0`，WARNINGS 891（常驻 A185 raw-trace、A273、A306、
+A321 等告警不变）。
+
+全量切片 295 文件报告 4644 passed（433.42s），与 `pytest.json.passed` 一致。结论保持
+`rejected`：`no_perf_claim`，只读读取臂无法推动性能指标。
