@@ -1,6 +1,6 @@
 {
   "run_id": "032156",
-  "cycle": "032156",
+  "cycle": "034305",
   "kind": "no_gate",
   "decision": "rejected",
   "perf_index": null,
@@ -43,7 +43,7 @@
     "approved_by": "tl",
     "approval": "APPROVED:032156-p1",
     "one_variable": true,
-    "at": "2026-06-10T03:44:40+08:00"
+    "at": "2026-12-23T03:44:40+08:00"
   },
   "regenerated_artifacts_by_publish": [
     "benchmarks/results/GATE_REGISTRY.md",

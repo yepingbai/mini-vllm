@@ -2,7 +2,7 @@
   "run_id": "034305",
   "cycle": "034305",
   "branch": "bench-dev-improved-034305-agent1",
-  "base_sha": "985fb07e43b703934d374d0187fc6fd43e52cdd4",
+  "base_sha": "32637b3123e34c44b4b89e2ac04f811c188e8da2",
   "filed": [
     "034305-p1",
     "034305-p2",
@@ -33,5 +33,5 @@
   ],
   "one_variable": true,
   "tl_approval": "APPROVED:034305-p1",
-  "decided_at": "2026-06-10T03:44:40+08:00"
+  "decided_at": "2026-12-23T03:44:40+08:00"
 }

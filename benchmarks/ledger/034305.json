@@ -2,7 +2,7 @@
   "schema_version": 1,
   "run_id": "034305",
   "cycle": "034305",
-  "created_at": "2026-06-10T03:45:10+08:00",
+  "created_at": "2026-12-23T03:45:10+08:00",
   "branch": "bench-dev-improved-034305-agent1",
   "proposal_id": "034305-p1",
   "agent": "agent1",
@@ -19,7 +19,7 @@
     "path": null,
     "sha256": null
   },
-  "gate_artifact": "benchmarks/results/gates/034305",
+  "gate_artifact": "benchmarks/results/gates/034305/no_gate.json",
   "perf_index": null,
   "candidate": null,
   "baseline": null,
