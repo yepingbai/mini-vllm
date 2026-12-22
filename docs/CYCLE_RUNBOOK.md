@@ -55649,3 +55649,23 @@ A321 等告警不变）。
 
 全量切片 289 文件报告 4558 passed，与 `pytest.json.passed` 一致。结论保持
 `rejected`：`no_perf_claim`，只读读取臂无法推动性能指标。
+
+## 7.991 第 151306 轮：新臂 —— 判据里的 filed id 也不能重复
+
+Lane: correctness。分支 `bench-dev-improved-151306-agent1`，base `47b46883`。
+批准 1 条（`151306-p1`），两条性能提案按 measured-exhausted 的计时路径驳回，仍是
+`no_gate` 工具轮，不提交性能声称。
+
+新臂 `_artifact_filed_ids_are_unique_unbound`：`no_gate.json`/`gate.json` 的
+`proposals.filed` 里同一个提案 id 不能出现两次。filed 集合每轮写三遍——提案文件、
+决策、判据产物；已有臂把提案文件那份和决策那份当集合读，唯独判据这份没人读，于是判据
+可以把一 id 写两遍，数这条列表或顺着它找提案的读者会看到比 lane 实际提交更多的提案，
+而所有臂依旧全绿。实测 525 份判据带非空 `proposals.filed`，没有一份重复。
+
+测试模块 `tests/test_check_release_state_artifact_filed_ids_are_unique.py`，16 例；
+与 `tests/test_release_state.py` 一起 41 passed。切片 289 → 290 文件，
+4558 → 4574 passed。
+
+产物：`benchmarks/results/gates/151306/`（`proposals.json`、`proposals_decision.json`、
+`no_gate.json`、`pytest.json`）与 `benchmarks/ledger/151306.json`，decision
+`rejected`，`failure_reasons` `["no_perf_claim"]`。

@@ -12730,6 +12730,58 @@ def _pytest_command_runs_pytest_or_says_it_did_not_unbound(root) -> list[str]:
     return bad
 
 
+def _artifact_filed_ids_are_unique_unbound(root) -> list[str]:
+    """A verdict's ``proposals.filed`` list must not name the same id twice.
+
+    The filed set is written three times for a modern round: the filing itself,
+    the decision that approves one of them, and the verdict artifact that reports
+    the outcome.  An arm reads the filing's ids as a set and another reads the
+    decision's copy; nothing read the verdict's copy, so a verdict can file one id
+    twice -- and a reader who counts the list, or who follows it to the filing,
+    sees a round with one more proposal than the lanes submitted while every arm
+    stays green.
+
+    Read one relation per verdict: no id appears twice in ``proposals.filed``.
+    Ids are compared as written.
+
+    Measured: 525 archived verdicts carry a non-empty ``proposals.filed``, and
+    none of them repeats an id.
+
+    Not judged: a verdict with no ``proposals`` block or one that is not a
+    mapping, a ``filed`` that is not a list or is empty, entries that are not
+    strings, blank entries, and a verdict whose shape is not an object.
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    if not gates.is_dir():
+        return bad
+    for path in sorted(list(gates.glob("*/no_gate.json")) + list(gates.glob("*/gate.json"))):
+        doc = load(path)
+        if not isinstance(doc, dict):
+            continue
+        proposals = doc.get("proposals")
+        if not isinstance(proposals, dict):
+            continue
+        filed = proposals.get("filed")
+        if not isinstance(filed, list):
+            continue
+        ids = [entry for entry in filed if isinstance(entry, str) and entry.strip()]
+        if len(set(ids)) == len(ids):
+            continue
+        seen: set[str] = set()
+        repeats: list[str] = []
+        for ident in ids:
+            if ident in seen and ident not in repeats:
+                repeats.append(ident)
+            seen.add(ident)
+        bad.append(
+            f"{path.parent.name}/{path.name}: proposals.filed names "
+            f"{', '.join(repeats)} more than once, so the verdict reports a "
+            f"proposal the filing files once"
+        )
+    return bad
+
+
 def _version_bundle_names_itself_unbound(root) -> list[str]:
     """A version bundle's manifest must name the version it is filed under.
 
@@ -15437,6 +15489,7 @@ def main() -> int:
     bad_runbook_section_carries_prose = _runbook_section_carries_prose_unbound(root)
     bad_pytest_file_names_its_own_round = _pytest_file_names_its_own_round_unbound(root)
     bad_pytest_command_runs_pytest_or_says_it_did_not = _pytest_command_runs_pytest_or_says_it_did_not_unbound(root)
+    bad_artifact_filed_ids_are_unique = _artifact_filed_ids_are_unique_unbound(root)
     bad_base_sha_is_a_commit_the_archive_holds = _base_sha_is_a_commit_the_archive_holds_unbound(root)
     bad_version_bundle_lists_only_files_it_holds = _version_bundle_lists_only_files_it_holds_unbound(root)
     bad_version_baseline_ref_is_the_prerelease = _version_baseline_ref_is_the_prerelease_unbound(root)
@@ -16087,6 +16140,9 @@ def main() -> int:
         (not bad_pytest_command_runs_pytest_or_says_it_did_not,
          "a gate receipt records a command that is neither a pytest run nor a not-run note: "
          + "; ".join(bad_pytest_command_runs_pytest_or_says_it_did_not)),
+        (not bad_artifact_filed_ids_are_unique,
+         "a verdict files the same proposal id more than once: "
+         + "; ".join(bad_artifact_filed_ids_are_unique)),
         (not bad_base_sha_is_a_commit_the_archive_holds,
          "a round's base_sha is not a commit the archive holds: "
          + "; ".join(bad_base_sha_is_a_commit_the_archive_holds)),
