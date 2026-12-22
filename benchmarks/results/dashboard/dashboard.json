@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-22T11:15:30+0800",
+ "generated_at": "2026-12-22T11:29:26+0800",
  "git": {
-  "branch": "bench-dev-improved-111432-agent1",
-  "head_sha": "3efba9e0",
-  "head_subject": "bench: arm the runbook slice size reader (cycle 111432)"
+  "branch": "bench-dev-improved-112830-agent1",
+  "head_sha": "2be7edff",
+  "head_subject": "bench: arm the artifact verdict agreement reader (cycle 112830)"
  },
  "summary": {
-  "cycles": 1628,
+  "cycles": 1629,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 1.0995477010754384,
@@ -19547,6 +19547,18 @@
    "n": 1628,
    "run_id": "111432",
    "created_at": "2026-12-22T11:15:24+08:00",
+   "decision": "rejected",
+   "perf_index": null,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 1629,
+   "run_id": "112830",
+   "created_at": "2026-12-22T11:29:20+08:00",
    "decision": "rejected",
    "perf_index": null,
    "cumulative": 2.8371683108159402,
