@@ -10,11 +10,11 @@
   "predicted": {
     "passed": 4590
   },
-  "passed": 4590,
+  "passed": 4589,
   "failed": 0,
   "errors": 0,
   "skipped": 0,
-  "note": "4574 + 16 = 4590; the new module is the 291st file",
+  "note": "4574 + 15 = 4589; the new module is the 291st file",
   "published": {
     "final_head": "7e1232e3f58a563c2ab8a97ebc8a57440985a4bb",
     "final_tree": "b6756870b9d69f7584eeadcbe9aa8e4af38aff56",

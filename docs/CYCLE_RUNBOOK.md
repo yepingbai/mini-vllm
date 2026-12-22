@@ -55697,7 +55697,7 @@ base 每轮写三遍——账本行、判据产物、决策记录；已有臂把
 
 测试模块 `tests/test_check_release_state_decision_base_sha_is_the_base_its_row_registers.py`，
 15 例；与 `tests/test_release_state.py` 一起 40 passed。切片 290 → 291 文件，
-4574 → 4590 passed。
+4574 → 4589 passed。
 
 产物：`benchmarks/results/gates/152745/`（`proposals.json`、`proposals_decision.json`、
 `no_gate.json`、`pytest.json`）与 `benchmarks/ledger/152745.json`，decision
@@ -55712,5 +55712,5 @@ Cherry-pick `7e1232e3`（新臂 + 测试模块 + 产物 + 账本行 + 7.993）�
 输出 `RESULT: PASS`，`ERRORS: 0`，WARNINGS 878（常驻 A185 raw-trace、A273、A306、
 A321 等告警不变）。
 
-全量切片 291 文件报告 4590 passed，与 `pytest.json.passed` 一致。结论保持
+全量切片 291 文件报告 4589 passed，与 `pytest.json.passed` 一致。结论保持
 `rejected`：`no_perf_claim`，只读读取臂无法推动性能指标。
