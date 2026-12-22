@@ -1,0 +1,39 @@
+{
+ "run_id": "202833",
+ "cycle": "202833",
+ "branch": "bench-dev-improved-202833-agent1",
+ "filed_at": "2026-12-22T20:30:24+08:00",
+ "proposals": [
+  {
+   "id": "202833-p1",
+   "lane": "correctness",
+   "title": "A file list is a set: no path twice",
+   "why": "four records answer which files a round touched and every arm reads them as collections, so a repeated path inflates what a round appears to have written and no comparison notices the repeat",
+   "files": [
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_file_lists_name_each_file_once.py"
+   ],
+   "timed_path_touched": false
+  },
+  {
+   "id": "202833-p2",
+   "lane": "performance",
+   "title": "Skip the sampler softmax when the top-1 gap is decisive",
+   "why": "one softmax per step avoided on confident steps",
+   "files": [
+    "mini_vllm/sampling.py"
+   ],
+   "timed_path_touched": true
+  },
+  {
+   "id": "202833-p3",
+   "lane": "correctness",
+   "title": "Require a proposal to name its lane in the decision",
+   "why": "a lane that is not restated cannot be audited",
+   "files": [
+    "scripts/check_release_state.py"
+   ],
+   "timed_path_touched": false
+  }
+ ]
+}

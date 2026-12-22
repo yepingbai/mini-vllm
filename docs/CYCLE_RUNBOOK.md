@@ -56046,3 +56046,10 @@ A321 等告警不变）。
 - `check_release_state.py --ref HEAD`：`problems: []`；`check_evidence.py`：`RESULT: PASS`，`ERRORS: 0`，`WARNINGS: 918`（+3 为本轮三条 advisory：A220、A317、A56）。
 - 裁决：`no_gate`（只读臂，无性能主张），`perf_index=null`，不新增版本号；`prerelease` 合入 `2221408b` + `5e59e8ab` + 决策记录 `5c8f8c71`。
 - 时间盒：施工 commit 于 T+2m51s（20:09:38）落地，未超时。
+
+## 8.022 第 202833 轮：新臂 —— 文件清单是集合，同一路径不许写两遍
+
+- 关系：四处"本轮改了哪些文件"的记录——账本行 `changed_files`、verdict `changed_files`、决策 `approved.landed.files`、每条提案 `files`——中，凡是字符串条目，同一字符串不得在同一清单里出现两次。
+- 动机：所有读取这些清单的臂都把它们当集合来比对或计数；一条重复路径会让人以为本轮写了三个文件而实际只有两个，而没有任何比对会察觉重复。
+- 度量：323 条账本行、1507 份 verdict、457 条提案、413 份决策都写了清单，只有 1 份重复了路径——`194332` 的批准把 `tests/test_release_state.py` 写了两遍（对已提交提案的手工编辑），按实测登记进 `DUPLICATE_FILE_LIST_GRANDFATHERED`。
+- 新臂：`_file_lists_name_each_file_once_unbound`，配 `tests/test_check_release_state_file_lists_name_each_file_once.py`（16 例，切片 304 → 305 文件）。
