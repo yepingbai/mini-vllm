@@ -1,0 +1,44 @@
+{
+  "run_id": "093033",
+  "cycle": "093033",
+  "branch": "bench-dev-improved-093033-agent1",
+  "kind": "no_gate",
+  "decision": "rejected",
+  "perf_index": null,
+  "base_sha": "6144b0428adfe99335942b0903f38ba5c327c717",
+  "changed_files": [
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_decision_does_not_both_approve_and_reject_a_proposal.py",
+    "benchmarks/results/gates/093033/proposals.json",
+    "benchmarks/results/gates/093033/proposals_decision.json",
+    "benchmarks/results/gates/093033/no_gate.json",
+    "benchmarks/results/gates/093033/pytest.json",
+    "benchmarks/ledger/093033.json",
+    "docs/CYCLE_RUNBOOK.md"
+  ],
+  "timed_path_untouched": true,
+  "one_variable": "one read-only arm in scripts/check_release_state.py plus its test module; no timed path touched",
+  "test_suite": {
+    "files": 269,
+    "passed": 4242,
+    "failed": 0
+  },
+  "failure_reasons": [
+    "no_perf_claim"
+  ],
+  "reason": "perf route measured exhausted: this round files a read-only reader (a decision cannot both approve and reject one proposal) instead of a timed-path change, so no gate is burned and no perf claim is made",
+  "proposals": {
+    "approved": "093033-p1",
+    "filed": [
+      "093033-p1",
+      "093033-p2",
+      "093033-p3"
+    ],
+    "record": "benchmarks/results/gates/093033/proposals_decision.json"
+  },
+  "main_touched": false,
+  "passed": false,
+  "schema_version": 1,
+  "regenerated_artifacts_by_publish": true,
+  "approval": "APPROVED:093033-p1"
+}

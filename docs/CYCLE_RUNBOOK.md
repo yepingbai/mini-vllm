@@ -55093,3 +55093,13 @@ lane1 提的第一百四十一号只读臂是「门禁内嵌的 `accuracy` 块�
 `check_release_state.py --ref HEAD` 报 `problems: []`，`check_evidence.py` 为 `RESULT: PASS`（ERRORS 0，仅剩既有 WARN）。
 
 全量切片 268 个文件，实测 **4226 passed / 0 failed**（483.06s），与 `pytest.json` 的预测一致（4210 + 16）。整轮约 15 分钟，符合时间盒。
+
+## 7.948 第 093033 轮：同一条提案不能既被批准又被驳回（新增只读臂，无性能主张）
+
+`gates/<run>/proposals_decision.json` 一边写着 TL 批准的那条提案（`approved`，或一个带 `id` 的记录），一边写着被驳回的那些（`rejected` 列表）。读这份文件的臂把它的成员与旁边 `proposals.json` 对齐、把它的批准与判词里的回执对齐，**没有一条臂把这两列并排读过**。于是一份裁决可以批准某个 id、又在同一份文件里把它列为被驳回，两列各自都读得通。
+
+判一条：被驳回的 id 里不能出现被批准的那个 id。只在批准侧是<b>非空字符串</b>、驳回侧是一组记录时判；带空格的同一个 id 算同一个 id。
+
+实测 **322 份裁决既写了批准 id 又写了驳回列表，其中三份驳回了自己批准的那条**：`004012`（`004012-p8`）、`013036`（`013036-r8`）、`023039`（`023039-r6`）。这三份按值豁免（`DECISION_CONTRADICTION_GRANDFATHERED`）——一份不能重写的记录，诚实读法就是“它批准了，随后又把它列进了丢掉的名单”。
+
+新增 `tests/test_check_release_state_decision_does_not_both_approve_and_reject_a_proposal.py`（16 个用例），先与 `tests/test_release_state.py` 一起跑（41 passed）再提交。切片 269 个文件，基线 4226 → 4242（+16）。

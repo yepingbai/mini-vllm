@@ -11595,6 +11595,72 @@ def _pytest_passed_is_not_below_its_own_baseline_unbound(root) -> list[str]:
     return bad
 
 
+DECISION_CONTRADICTION_GRANDFATHERED = {"004012", "013036", "023039"}
+
+
+def _decision_does_not_both_approve_and_reject_a_proposal_unbound(root) -> list[str]:
+    """One proposal cannot be the approved one and a rejected one at once.
+
+    ``gates/<run>/proposals_decision.json`` names the proposal the TL approved
+    (``approved``, an id or a record carrying one) and the proposals it refused
+    (``rejected``, a list of records).  The arms that read this file bind its
+    members to the proposals filed beside it and its approval to the receipt the
+    verdict repeats -- none read the two lists against each other, so a record
+    can approve one id and refuse the same id in the same breath, and each list
+    still reads correctly on its own.
+
+    Read one relation: no id refused is the id approved.  Only where the
+    approved side names a non-blank string and the rejected side is a list of
+    records; the same id spelled with surrounding space is the same id.
+
+    Measured: 322 archived decisions name an approved id beside a rejected list,
+    and three refuse the very id they approve -- ``004012`` (``004012-p8``),
+    ``013036`` (``013036-r8``) and ``023039`` (``023039-r6``).  Those three are
+    grandfathered by value, which is the honest reading of a record that cannot
+    be rewritten: the round approved a proposal and then listed it among the
+    ones it dropped.
+
+    Not judged: a decision that approves nobody, a rejected side that is not a
+    list, records in that list that carry no id, and an id that is not a string.
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    if not gates.is_dir():
+        return bad
+    for directory in sorted(p for p in gates.iterdir() if p.is_dir()):
+        artifact = directory / "proposals_decision.json"
+        if not artifact.is_file():
+            continue
+        payload = load(artifact)
+        if not isinstance(payload, dict):
+            continue
+        approved = payload.get("approved")
+        named = approved.get("id") if isinstance(approved, dict) else approved
+        if not isinstance(named, str) or not named.strip():
+            continue
+        rejected = payload.get("rejected")
+        if not isinstance(rejected, list):
+            continue
+        run = directory.name
+        if run in DECISION_CONTRADICTION_GRANDFATHERED:
+            continue
+        wanted = named.strip()
+        for entry in rejected:
+            if not isinstance(entry, dict):
+                continue
+            refusal = entry.get("id")
+            if not isinstance(refusal, str) or not refusal.strip():
+                continue
+            if refusal.strip() != wanted:
+                continue
+            bad.append(
+                f"gates/{run}/proposals_decision.json approves {wanted!r} and "
+                f"also lists it among the proposals it rejected"
+            )
+            break
+    return bad
+
+
 def _version_bundle_names_itself_unbound(root) -> list[str]:
     """A version bundle's manifest must name the version it is filed under.
 
@@ -14281,6 +14347,7 @@ def main() -> int:
     bad_pytest_scope_file_names_its_own_round = _pytest_scope_file_names_its_own_round_unbound(root)
     bad_row_base_sha_is_the_base_its_verdict_names = _row_base_sha_is_the_base_its_verdict_names_unbound(root)
     bad_pytest_passed_is_not_below_its_own_baseline = _pytest_passed_is_not_below_its_own_baseline_unbound(root)
+    bad_decision_does_not_both_approve_and_reject_a_proposal = _decision_does_not_both_approve_and_reject_a_proposal_unbound(root)
     bad_base_sha_is_a_commit_the_archive_holds = _base_sha_is_a_commit_the_archive_holds_unbound(root)
     bad_version_bundle_lists_only_files_it_holds = _version_bundle_lists_only_files_it_holds_unbound(root)
     bad_version_baseline_ref_is_the_prerelease = _version_baseline_ref_is_the_prerelease_unbound(root)
@@ -14868,6 +14935,9 @@ def main() -> int:
         (not bad_pytest_passed_is_not_below_its_own_baseline,
          "a pytest record passes fewer tests than its own baseline: "
          + "; ".join(bad_pytest_passed_is_not_below_its_own_baseline)),
+        (not bad_decision_does_not_both_approve_and_reject_a_proposal,
+         "a decision both approves and rejects one proposal: "
+         + "; ".join(bad_decision_does_not_both_approve_and_reject_a_proposal)),
         (not bad_base_sha_is_a_commit_the_archive_holds,
          "a round's base_sha is not a commit the archive holds: "
          + "; ".join(bad_base_sha_is_a_commit_the_archive_holds)),
