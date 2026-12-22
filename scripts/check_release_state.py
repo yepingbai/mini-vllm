@@ -11980,6 +11980,65 @@ def _ledger_row_suite_matches_the_record_beside_its_receipt_unbound(root) -> lis
     return bad
 
 
+def _runbook_section_names_the_suite_it_measured_unbound(root) -> list[str]:
+    """A section's slice size must be the file count its run recorded.
+
+    Closing sections state the suite they ran in Chinese prose -- "切片 N 个文件"
+    -- next to the round they close, and the same number is written down in
+    ``gates/<run>/pytest.json`` as ``files``.  The arm that reads the prose reads
+    only the English "N passed / M failed" pair, so the slice size was never
+    bound to anything: a section could claim a 274-file slice over a run that
+    measured 271, and the heading, the files and the pass count would all still
+    check out.
+
+    Read one relation per section: where the body names a six-digit round (a
+    retry section names its base round) and states a slice size, that size must
+    equal the ``files`` its ``pytest.json`` records.
+
+    Measured: 222 sections state a slice size beside a run that has a
+    ``pytest.json``, and every one of them matches the recorded file count.
+
+    Not judged: a section that states no slice size, one that names no round, a
+    run with no ``pytest.json``, and a record whose ``files`` is not an integer.
+    """
+    bad: list[str] = []
+    runbook = Path(root) / "docs" / "CYCLE_RUNBOOK.md"
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    if not runbook.is_file() or not gates.is_dir():
+        return bad
+    try:
+        text = runbook.read_text(encoding="utf-8")
+    except (OSError, UnicodeDecodeError):
+        return bad
+    sections = re.findall(r"^##\s+(\d+\.\d+)(.*?)$([\s\S]*?)(?=^##\s+\d+\.\d+|\Z)",
+                          text, re.M)
+    named = re.compile(r"第\s*(\d{6})(?:-r\d+)?\s*轮")
+    sliced = re.compile(r"切片\s*(\d+)\s*个文件")
+    for number, heading, body in sections:
+        stated = sliced.search(body)
+        if not stated:
+            continue
+        run_id = named.search(heading + body)
+        if not run_id:
+            continue
+        record = gates / run_id.group(1) / "pytest.json"
+        if not record.is_file():
+            continue
+        payload = load(record)
+        if not isinstance(payload, dict):
+            continue
+        files = payload.get("files")
+        if not isinstance(files, int) or isinstance(files, bool):
+            continue
+        claimed = int(stated.group(1))
+        if claimed != files:
+            bad.append(
+                f"runbook section {number} states a {claimed}-file slice for "
+                f"round {run_id.group(1)}, whose pytest.json records {files}"
+            )
+    return bad
+
+
 def _version_bundle_names_itself_unbound(root) -> list[str]:
     """A version bundle's manifest must name the version it is filed under.
 
@@ -14672,6 +14731,7 @@ def main() -> int:
     bad_ledger_created_at_falls_inside_its_round = _ledger_created_at_falls_inside_its_round_unbound(root)
     bad_ledger_row_cites_a_receipt_from_its_own_round = _ledger_row_cites_a_receipt_from_its_own_round_unbound(root)
     bad_ledger_row_suite_matches_the_record_beside_its_receipt = _ledger_row_suite_matches_the_record_beside_its_receipt_unbound(root)
+    bad_runbook_section_names_the_suite_it_measured = _runbook_section_names_the_suite_it_measured_unbound(root)
     bad_base_sha_is_a_commit_the_archive_holds = _base_sha_is_a_commit_the_archive_holds_unbound(root)
     bad_version_bundle_lists_only_files_it_holds = _version_bundle_lists_only_files_it_holds_unbound(root)
     bad_version_baseline_ref_is_the_prerelease = _version_baseline_ref_is_the_prerelease_unbound(root)
@@ -15277,6 +15337,9 @@ def main() -> int:
         (not bad_ledger_row_suite_matches_the_record_beside_its_receipt,
          "a ledger row's suite counts differ from the record beside its receipt: "
          + "; ".join(bad_ledger_row_suite_matches_the_record_beside_its_receipt)),
+        (not bad_runbook_section_names_the_suite_it_measured,
+         "a runbook section states a slice size its run did not measure: "
+         + "; ".join(bad_runbook_section_names_the_suite_it_measured)),
         (not bad_base_sha_is_a_commit_the_archive_holds,
          "a round's base_sha is not a commit the archive holds: "
          + "; ".join(bad_base_sha_is_a_commit_the_archive_holds)),

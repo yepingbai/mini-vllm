@@ -1,0 +1,36 @@
+{
+  "run_id": "111432",
+  "cycle": "111432",
+  "branch": "bench-dev-improved-111432-agent1",
+  "base_sha": "10f502761c53cac3673a23e3ae24746856bf950d",
+  "filed": [
+    "111432-p1",
+    "111432-p2",
+    "111432-p3"
+  ],
+  "lane_count": 3,
+  "approved": {
+    "id": "111432-p1",
+    "title": "A runbook section's slice size must be the file count its run recorded",
+    "landed": {
+      "commit": "PENDING",
+      "files": [
+        "scripts/check_release_state.py",
+        "tests/test_check_release_state_runbook_section_names_the_suite_it_measured.py"
+      ]
+    }
+  },
+  "rejected": [
+    {
+      "id": "111432-p2",
+      "reason": "timed path: the decode perf route is measured exhausted; a code change cannot be judged this round"
+    },
+    {
+      "id": "111432-p3",
+      "reason": "timed path and a second variable; keep one variable per round"
+    }
+  ],
+  "one_variable": true,
+  "tl_approval": "APPROVED:111432-p1",
+  "decided_at": "2026-12-22T11:11:24+08:00"
+}
