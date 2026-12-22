@@ -56099,3 +56099,18 @@ A321 等告警不变）。
   `check_evidence.py` → `RESULT: PASS`，`ERRORS: 0`，`WARNINGS: 927`（+3 条既有建议项）。
 - 无 perf 主张，`perf_index: null`，ledger `decision: rejected`，`tl_signoff: REJECTED`，版本链不推进（仍为 v011）。
 - 合入 `prerelease`：`792c85ef..9e74a50d`。
+
+## 8.028 第 213804 轮：退掉重复臂，补上「gate 目录必须被账本行归档」这一读向
+
+上一轮（211328）的臂 `_pytest_suite_names_files_the_archive_holds_unbound` 读的是
+`gates/<run>/pytest.json` 的 `files` 是否落在树上——同一份清单、同一个读法，脚本里
+早已有 `_gate_scope_files_exist_unbound`（1430 个门禁目录，0 缺失）。两条臂读同一个
+关系，属于重复读，本轮把它退掉，换成档案里唯一没人读的那个方向。
+
+关系：`benchmarks/results/gates/<run>/` 是证据落地的地方，`run` 一律是六位时钟戳
+（可带 `-rN` 重试后缀）。所有臂都是从账本行指向它自己的目录，没有一条反过来问
+「这个目录有没有行」——行被改名或丢掉时，走行的读者永远看不到那份证据。
+`aa_calibration` 这类非轮次的固定装置不算 run。
+
+实测：1626 个 run 形状目录，全部有账本行，breaks 0；1 个非轮次目录（`aa_calibration`）。
+新臂：`_gate_dirs_are_rows_the_ledger_files_unbound`，17 个用例。

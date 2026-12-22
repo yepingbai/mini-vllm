@@ -13843,39 +13843,31 @@ def _verdict_filed_ids_are_the_decisions_filed_ids_unbound(root) -> list[str]:
     return bad
 
 
-def _pytest_suite_names_files_the_archive_holds_unbound(root) -> list[str]:
-    """The suite a round says it ran must name files the archive still holds.
+def _gate_dirs_are_rows_the_ledger_files_unbound(root) -> list[str]:
+    """A gate directory named like a cycle must be a cycle the ledger files.
 
-    ``pytest.json`` beside a gate is the record of which test modules the timed
-    round executed: its ``files`` list is read as a path list, and a reader that
-    trusts the pass count assumes every path in it was a module that existed when
-    the round ran.  A path that no longer resolves names either a module that was
-    removed after the record was written or a record that was never true -- both
-    leave a count no reader can re-derive.  Measured: 32 records naming 4176 paths, and
-    all 4176 resolve in the tree that holds the record.
+    ``benchmarks/results/gates/<run>/`` is where a round's evidence lands, and every
+    cycle id in the archive is a six-digit clock stamp, optionally with a ``-rN``
+    retry suffix.  The rows point at their own directories, so a directory that
+    nothing points back from is evidence no row accounts for: a run whose ledger
+    row was lost or renamed, and every reader that walks the rows never sees it.
+    Directories that are not cycle ids (``aa_calibration``) are fixtures, not runs.
+    Measured: 1626 run-shaped directories, every one filed by a ledger row; the one
+    non-cycle directory is the calibration fixture.
     """
     bad: list[str] = []
     gates = Path(root) / "benchmarks" / "results" / "gates"
-    if not gates.is_dir():
+    ledger = Path(root) / "benchmarks" / "ledger"
+    if not gates.is_dir() or not ledger.is_dir():
         return bad
-    for record in sorted(gates.glob("*/pytest.json")):
-        data = load(record)
-        if not isinstance(data, dict):
+    pattern = re.compile(r"^\d{6}(?:-r\d+)?$")
+    for directory in sorted(p for p in gates.iterdir() if p.is_dir()):
+        run = directory.name
+        if not pattern.match(run):
             continue
-        files = data.get("files")
-        if not isinstance(files, list):
-            continue
-        run = record.parent.name
-        missing = [
-            name for name in files
-            if isinstance(name, str) and name.strip()
-            and not (Path(root) / name).is_file()
-        ]
-        if missing:
-            shown = ", ".join(repr(m) for m in sorted(set(missing))[:3])
+        if not (ledger / f"{run}.json").is_file():
             bad.append(
-                f"benchmarks/results/gates/{run}/pytest.json names "
-                f"{len(missing)} file(s) the tree does not hold: {shown}"
+                f"benchmarks/results/gates/{run}/ holds a run the ledger does not file"
             )
     return bad
 
@@ -16605,7 +16597,7 @@ def main() -> int:
     bad_verdict_suite_is_the_record_beside_it = _verdict_suite_is_the_record_beside_it_unbound(root)
     bad_file_lists_name_each_file_once = _file_lists_name_each_file_once_unbound(root)
     bad_verdict_filed_ids_are_the_decisions_filed_ids = _verdict_filed_ids_are_the_decisions_filed_ids_unbound(root)
-    bad_pytest_suite_names_files_the_archive_holds = _pytest_suite_names_files_the_archive_holds_unbound(root)
+    bad_gate_dirs_are_rows_the_ledger_files = _gate_dirs_are_rows_the_ledger_files_unbound(root)
     bad_version_bundle_lists_only_files_it_holds = _version_bundle_lists_only_files_it_holds_unbound(root)
     bad_version_baseline_ref_is_the_prerelease = _version_baseline_ref_is_the_prerelease_unbound(root)
     bad_version_snapshot_follows_the_release_it_records = _version_snapshot_follows_the_release_it_records_unbound(root)
@@ -17309,9 +17301,9 @@ def main() -> int:
         (not bad_verdict_filed_ids_are_the_decisions_filed_ids,
          "a verdict files ids its decision does not: "
          + "; ".join(bad_verdict_filed_ids_are_the_decisions_filed_ids)),
-        (not bad_pytest_suite_names_files_the_archive_holds,
-         "a round's recorded suite names a file the tree does not hold: "
-         + "; ".join(bad_pytest_suite_names_files_the_archive_holds)),
+        (not bad_gate_dirs_are_rows_the_ledger_files,
+         "a gate directory holds a run the ledger does not file: "
+         + "; ".join(bad_gate_dirs_are_rows_the_ledger_files)),
         (not bad_version_bundle_lists_only_files_it_holds,
          "a version bundle lists a file it does not hold: "
          + "; ".join(bad_version_bundle_lists_only_files_it_holds)),
