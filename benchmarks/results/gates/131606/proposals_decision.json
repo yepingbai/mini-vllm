@@ -13,7 +13,7 @@
   "id": "131606-p1",
   "title": "A gate receipt's changed_files must not name the same path twice",
   "landed": {
-   "commit": null,
+   "commit": "313c5f9d",
    "files": [
     "scripts/check_release_state.py",
     "tests/test_check_release_state_artifact_changed_files_are_unique.py"
