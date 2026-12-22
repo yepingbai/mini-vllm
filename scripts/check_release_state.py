@@ -14886,6 +14886,76 @@ def _landed_files_are_files_the_row_changed_unbound(root) -> list[str]:
     return bad
 
 
+PYTEST_BASELINE_FILES_GRANDFATHERED = frozenset({"213804"})
+
+
+def _pytest_baseline_files_are_the_previous_round_suite_unbound(root) -> list[str]:
+    """A round's ``baseline.files`` must be the scope size the round before ran.
+
+    ``pytest.json`` states the suite the round starts from in
+    ``baseline.files``, and the number is by construction the ``files`` count of
+    the round before it.  The arms read the baseline's ``passed`` count and the
+    round's own scope, but nothing carried the file count from one round to the
+    next -- so a round can claim a baseline of 306 files while the round it
+    claims to start from ran 307, and the scope drifts without a receipt saying
+    so.
+
+    Read one relation per gate directory, in the archive's own clock order: the
+    baseline's file count must be the ``files`` count of the round that finished
+    before it.  A round's own count becomes the expectation after its baseline is
+    read.
+
+    Measured: 68 rounds state both a baseline file count and an earlier round to
+    compare it to, and 67 name the earlier round's scope.  One (213804) names 306
+    where the round before it ran 307, and the archive only appends, so it is
+    grandfathered by id.
+
+    Not judged: a receipt with no ``baseline`` block, a baseline that states no
+    ``files``, a value that is not an integer, the first round in clock order, a
+    round whose predecessor states no ``files`` count, and a record that is not a
+    JSON object.
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    ledger = Path(root) / "benchmarks" / "ledger"
+    if not gates.is_dir():
+        return bad
+
+    def clock(run: str):
+        row = load(ledger / f"{run}.json")
+        if isinstance(row, dict):
+            at = row.get("created_at")
+            if isinstance(at, str) and at.strip():
+                return (0, at.strip(), run)
+        return (1, "", run)
+
+    runs = sorted(
+        (path.parent.name for path in gates.glob("*/pytest.json")), key=clock
+    )
+    earlier = None
+    for run in runs:
+        doc = load(gates / run / "pytest.json")
+        if not isinstance(doc, dict):
+            continue
+        floor = doc.get("baseline")
+        stated = floor.get("files") if isinstance(floor, dict) else None
+        if (
+            isinstance(stated, int)
+            and not isinstance(stated, bool)
+            and isinstance(earlier, int)
+            and stated != earlier
+            and run not in PYTEST_BASELINE_FILES_GRANDFATHERED
+        ):
+            bad.append(
+                f"{run}: its baseline names {stated} files where the round before "
+                f"it ran {earlier}"
+            )
+        measured = doc.get("files")
+        if isinstance(measured, int) and not isinstance(measured, bool):
+            earlier = measured
+    return bad
+
+
 def _version_bundle_names_itself_unbound(root) -> list[str]:
     """A version bundle's manifest must name the version it is filed under.
 
@@ -17631,6 +17701,7 @@ def main() -> int:
     bad_row_proposal_id_is_one_the_decision_filed = _row_proposal_id_is_one_the_decision_filed_unbound(root)
     bad_runbook_sections_are_numbered_once_and_in_order = _runbook_sections_are_numbered_once_and_in_order_unbound(root)
     bad_landed_files_are_files_the_row_changed = _landed_files_are_files_the_row_changed_unbound(root)
+    bad_pytest_baseline_files_are_the_previous_round_suite = _pytest_baseline_files_are_the_previous_round_suite_unbound(root)
     bad_version_bundle_lists_only_files_it_holds = _version_bundle_lists_only_files_it_holds_unbound(root)
     bad_version_baseline_ref_is_the_prerelease = _version_baseline_ref_is_the_prerelease_unbound(root)
     bad_version_snapshot_follows_the_release_it_records = _version_snapshot_follows_the_release_it_records_unbound(root)
@@ -18394,6 +18465,9 @@ def main() -> int:
         (not bad_landed_files_are_files_the_row_changed,
          "an approval credits a file its row does not change: "
          + "; ".join(bad_landed_files_are_files_the_row_changed)),
+        (not bad_pytest_baseline_files_are_the_previous_round_suite,
+         "a round starts from a scope size the round before it did not run: "
+         + "; ".join(bad_pytest_baseline_files_are_the_previous_round_suite)),
         (not bad_version_bundle_lists_only_files_it_holds,
          "a version bundle lists a file it does not hold: "
          + "; ".join(bad_version_bundle_lists_only_files_it_holds)),

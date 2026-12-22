@@ -56608,3 +56608,17 @@ diff（`changed_files`）。臂已经把行里的 diff 对过判定、把落地�
   其中 A220 是本轮自身的 filed-approval 建议项，历轮同形）。
 - 无 perf 主张，`perf_index: null`，ledger `decision: rejected`，`tl_signoff: REJECTED`，
   版本链不推进（仍为 v011）。
+
+## 8.068 第 054713 轮：这一轮的基线范围就是上一轮跑过的范围
+
+关系：`pytest.json` 用 `baseline.files` 说这一轮从多大的切片起步，而这个数按构造就是
+上一轮的 `files`。臂读过基线的 `passed`、也读过本轮自己的范围，却从没把文件数从一轮
+搬到下一轮。于是一轮可以声称基线是 306 个文件，而它声称起步的那一轮跑的是 307 个——
+切片悄悄漂移，而没有任何回执说出来。
+
+按 gate 目录、按档自己的时钟顺序读一条关系：基线的文件数必须是上一轮 `files` 的数；
+一轮读完自己的基线之后，它自己的数成为下一轮的期望值。
+
+实测：68 轮同时写了基线文件数和可比的上一轮，67 轮报的是上一轮的范围。一处（213804）
+报 306 而上一轮跑的是 307，档只追加，故按 id 豁免。新臂：
+`_pytest_baseline_files_are_the_previous_round_suite_unbound`，17 个用例。
