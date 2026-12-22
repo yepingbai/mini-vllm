@@ -55083,3 +55083,13 @@ lane1 提的第一百四十一号只读臂是「门禁内嵌的 `accuracy` 块�
 实测 **167 个门禁轮两个数都写了，167 个全部至少达到了自己声明的基线**。
 
 新增 `tests/test_check_release_state_pytest_passed_is_not_below_its_own_baseline.py`（16 个用例），先与 `tests/test_release_state.py` 一起跑（41 passed）再提交。切片 268 个文件，基线 4210 → 4226（+16）。
+
+## 7.947 第 091238 轮：收敛结果与发布
+
+裁决 rejected（新增只读臂，无性能主张），`perf_index` 记为 `-`，定时路径一字未动。
+
+施工 `d192a6af`、裁决 `b0807671`，以 `-x` 摘到 `prerelease`。施工在 T+1:46 就提交了；这一轮两道检查一次全绿，没有返工。
+
+`check_release_state.py --ref HEAD` 报 `problems: []`，`check_evidence.py` 为 `RESULT: PASS`（ERRORS 0，仅剩既有 WARN）。
+
+全量切片 268 个文件，实测 **4226 passed / 0 failed**（483.06s），与 `pytest.json` 的预测一致（4210 + 16）。整轮约 15 分钟，符合时间盒。
