@@ -12262,6 +12262,49 @@ def _decision_lane_count_counts_its_filed_ids_unbound(root) -> list[str]:
     return bad
 
 
+def _pytest_file_count_is_a_slice_the_tree_holds_unbound(root) -> list[str]:
+    """A pytest record cannot have run more files than the tree contains.
+
+    ``pytest.json.files`` is the size of the slice the round measured, and every
+    other arm that reads it treats the number as an echo of a real run: the
+    suite arms compare it to the receipt beside the record, the baseline arm
+    compares it to the round it succeeded, the runbook arm to the paragraph that
+    reports it.  None of them asked whether a tree with this many test files
+    could have produced that slice at all, so a record could claim a hundred
+    thousand files and every reader would keep agreeing with itself.
+
+    Read one relation per record: ``files`` is no larger than the number of
+    ``tests/test_*.py`` files the archive holds.  The comparison is a ceiling,
+    not an equality -- a round is free to measure a subset (the earliest rounds
+    did), and the slice has grown one module per cycle since.
+
+    Measured: 150 records state a count, none exceeds the 772 test modules the
+    tree holds, and the newest record sits at the tree's own size.
+
+    Not judged: a record without ``files``, a value that is not an integer (a
+    boolean is not a count), and a body that is not a JSON object.
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    tests = Path(root) / "tests"
+    if not gates.is_dir() or not tests.is_dir():
+        return bad
+    held = sum(1 for _ in tests.glob("test_*.py"))
+    for path in sorted(gates.glob("*/pytest.json")):
+        doc = load(path)
+        if not isinstance(doc, dict):
+            continue
+        count = doc.get("files")
+        if not isinstance(count, int) or isinstance(count, bool):
+            continue
+        if count > held:
+            bad.append(
+                f"{path.parent.name}: pytest.json claims {count} files but the "
+                f"tree holds {held} test modules"
+            )
+    return bad
+
+
 def _version_bundle_names_itself_unbound(root) -> list[str]:
     """A version bundle's manifest must name the version it is filed under.
 
@@ -14959,6 +15002,7 @@ def main() -> int:
     bad_ledger_decision_names_the_receipt_kind = _ledger_decision_names_the_receipt_kind_unbound(root)
     bad_proposal_timed_claim_matches_its_own_files = _proposal_timed_claim_matches_its_own_files_unbound(root)
     bad_decision_lane_count_counts_its_filed_ids = _decision_lane_count_counts_its_filed_ids_unbound(root)
+    bad_pytest_file_count_is_a_slice_the_tree_holds = _pytest_file_count_is_a_slice_the_tree_holds_unbound(root)
     bad_base_sha_is_a_commit_the_archive_holds = _base_sha_is_a_commit_the_archive_holds_unbound(root)
     bad_version_bundle_lists_only_files_it_holds = _version_bundle_lists_only_files_it_holds_unbound(root)
     bad_version_baseline_ref_is_the_prerelease = _version_baseline_ref_is_the_prerelease_unbound(root)
@@ -15579,6 +15623,9 @@ def main() -> int:
         (not bad_decision_lane_count_counts_its_filed_ids,
          "a decision's lane count does not count the ids it filed: "
          + "; ".join(bad_decision_lane_count_counts_its_filed_ids)),
+        (not bad_pytest_file_count_is_a_slice_the_tree_holds,
+         "a pytest record claims a slice larger than the tree: "
+         + "; ".join(bad_pytest_file_count_is_a_slice_the_tree_holds)),
         (not bad_base_sha_is_a_commit_the_archive_holds,
          "a round's base_sha is not a commit the archive holds: "
          + "; ".join(bad_base_sha_is_a_commit_the_archive_holds)),

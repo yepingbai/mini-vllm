@@ -1,0 +1,36 @@
+{
+ "run_id": "123201",
+ "cycle": "123201",
+ "branch": "bench-dev-improved-123201-agent1",
+ "base_sha": "cba966324cf8241a73fe9f834e089ec933d3be25",
+ "filed": [
+  "123201-p1",
+  "123201-p2",
+  "123201-p3"
+ ],
+ "lane_count": 3,
+ "approved": {
+  "id": "123201-p1",
+  "title": "A pytest record's file count must be a slice the tree can hold",
+  "landed": {
+   "commit": null,
+   "files": [
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_pytest_file_count_is_a_slice_the_tree_holds.py"
+   ]
+  }
+ },
+ "rejected": [
+  {
+   "id": "123201-p2",
+   "reason": "timed path: the decode perf route is measured exhausted; a code change cannot be judged this round"
+  },
+  {
+   "id": "123201-p3",
+   "reason": "timed path and a second variable; keep one variable per round"
+  }
+ ],
+ "one_variable": true,
+ "tl_approval": "APPROVED:123201-p1",
+ "decided_at": "2026-12-22T12:32:53+08:00"
+}
