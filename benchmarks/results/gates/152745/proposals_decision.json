@@ -13,7 +13,7 @@
     "id": "152745-p1",
     "title": "A decision's base must be the base its ledger row registers",
     "landed": {
-      "commit": null,
+      "commit": "7e1232e3",
       "files": [
         "scripts/check_release_state.py",
         "tests/test_check_release_state_decision_base_sha_is_the_base_its_row_registers.py"
