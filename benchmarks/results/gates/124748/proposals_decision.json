@@ -13,7 +13,7 @@
   "id": "124748-p1",
   "title": "A proposal's file list must not name the same path twice",
   "landed": {
-   "commit": null,
+   "commit": "07719933",
    "files": [
     "scripts/check_release_state.py",
     "tests/test_check_release_state_proposal_files_are_unique.py"

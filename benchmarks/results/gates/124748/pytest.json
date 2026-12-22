@@ -14,5 +14,13 @@
  "failed": 0,
  "errors": 0,
  "skipped": 0,
- "note": "4420 + 16 = 4436; the new module is the 281st file"
+ "note": "4420 + 16 = 4436; the new module is the 281st file",
+ "published": {
+  "final_head": "077199331f0017ad0ca759cf252317316831dd4e",
+  "final_tree": "b02264d6aa762c110b46f771d0611b32ba49e34d",
+  "refs_containing": [
+   "refs/heads/bench-dev-improved-124748-agent1"
+  ],
+  "contract": "run-tree-sha/1"
+ }
 }
