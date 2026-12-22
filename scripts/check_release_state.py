@@ -14956,6 +14956,87 @@ def _pytest_baseline_files_are_the_previous_round_suite_unbound(root) -> list[st
     return bad
 
 
+DECISION_FILING_GRANDFATHERED = frozenset({"134302", "145004"})
+
+
+def _decision_files_the_proposals_the_round_wrote_unbound(root) -> list[str]:
+    """A decision's ``filed`` list must be the ids the round's proposals carry.
+
+    Two files answer "what did this round file": ``proposals.json``, the lane
+    proposals as they were written, and ``proposals_decision.json``, whose
+    ``filed`` list registers the same filing for the reader who only opens the
+    decision.  The arms read the decision's branch, approve/reject membership and
+    lane tally, but nothing compared the registered ids with the ids the round
+    actually wrote -- so a decision can file a name no proposal carries, or drop
+    a proposal the round submitted, and its own filings read consistently.
+
+    Read one relation per round: where the decision's ``filed`` is a non-empty
+    list of strings and the round's ``proposals.json`` is a non-empty list of
+    objects that each carry a string ``id``, the two sets of ids must be equal.
+
+    Measured: 72 rounds state both, and 70 register exactly the ids their
+    proposals carry.  Two (134302, 145004) registered ``w1``..``w8`` handles over
+    proposals filed under descriptive ids, and the archive only appends, so they
+    are grandfathered by id.
+
+    Not judged: a round without a decision or a proposal file, either side absent
+    or empty, a proposal without a string id, a ``filed`` entry that is not a
+    string, and a record that is not a JSON object.
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    if not gates.is_dir():
+        return bad
+    for path in sorted(gates.glob("*/proposals_decision.json")):
+        run = path.parent.name
+        decision = load(path)
+        if not isinstance(decision, dict):
+            continue
+        filed = decision.get("filed")
+        if (
+            not isinstance(filed, list)
+            or not filed
+            or not all(isinstance(item, str) for item in filed)
+        ):
+            continue
+        written = load(path.parent / "proposals.json")
+        if not isinstance(written, dict):
+            continue
+        proposals = written.get("proposals")
+        if not isinstance(proposals, list) or not proposals:
+            continue
+        ids: list[str] = []
+        ok = True
+        for proposal in proposals:
+            if not isinstance(proposal, dict):
+                ok = False
+                break
+            pid = proposal.get("id")
+            if not isinstance(pid, str):
+                ok = False
+                break
+            ids.append(pid)
+        if not ok:
+            continue
+        if set(ids) == set(filed):
+            continue
+        if run in DECISION_FILING_GRANDFATHERED:
+            continue
+        unregistered = sorted(set(ids) - set(filed))
+        unmatched = sorted(set(filed) - set(ids))
+        if unregistered:
+            bad.append(
+                f"{run}: its decision does not register " + repr(unregistered[0])
+                + ", which its proposals file"
+            )
+        else:
+            bad.append(
+                f"{run}: its decision registers " + repr(unmatched[0])
+                + ", which no proposal carries"
+            )
+    return bad
+
+
 def _version_bundle_names_itself_unbound(root) -> list[str]:
     """A version bundle's manifest must name the version it is filed under.
 
@@ -17702,6 +17783,7 @@ def main() -> int:
     bad_runbook_sections_are_numbered_once_and_in_order = _runbook_sections_are_numbered_once_and_in_order_unbound(root)
     bad_landed_files_are_files_the_row_changed = _landed_files_are_files_the_row_changed_unbound(root)
     bad_pytest_baseline_files_are_the_previous_round_suite = _pytest_baseline_files_are_the_previous_round_suite_unbound(root)
+    bad_decision_files_the_proposals_the_round_wrote = _decision_files_the_proposals_the_round_wrote_unbound(root)
     bad_version_bundle_lists_only_files_it_holds = _version_bundle_lists_only_files_it_holds_unbound(root)
     bad_version_baseline_ref_is_the_prerelease = _version_baseline_ref_is_the_prerelease_unbound(root)
     bad_version_snapshot_follows_the_release_it_records = _version_snapshot_follows_the_release_it_records_unbound(root)
@@ -18468,6 +18550,9 @@ def main() -> int:
         (not bad_pytest_baseline_files_are_the_previous_round_suite,
          "a round starts from a scope size the round before it did not run: "
          + "; ".join(bad_pytest_baseline_files_are_the_previous_round_suite)),
+        (not bad_decision_files_the_proposals_the_round_wrote,
+         "a decision files proposals the round did not write: "
+         + "; ".join(bad_decision_files_the_proposals_the_round_wrote)),
         (not bad_version_bundle_lists_only_files_it_holds,
          "a version bundle lists a file it does not hold: "
          + "; ".join(bad_version_bundle_lists_only_files_it_holds)),

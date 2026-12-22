@@ -56634,3 +56634,18 @@ diff（`changed_files`）。臂已经把行里的 diff 对过判定、把落地�
   其中 A220 是本轮自身的 filed-approval 建议项，历轮同形）。
 - 无 perf 主张，`perf_index: null`，ledger `decision: rejected`，`tl_signoff: REJECTED`，
   版本链不推进（仍为 v011）。
+
+## 8.070 第 060929 轮：决策归档的提案就是这一轮写下的提案
+
+关系：两个文件回答"这一轮归档了什么"——`proposals.json` 是各车道写下的提案，
+`proposals_decision.json` 的 `filed` 是给只翻决策的读者登记的同一次归档。臂读过决策的
+分支、批准/拒绝归属和车道数，却从没把登记的 id 和这一轮真正写下的 id 对过。于是一份
+决策可以登记一个没有任何提案使用的名字，或漏掉一条这一轮提交过的提案，而它自己的
+归档读起来仍然自洽。
+
+按轮读一条关系：决策的 `filed` 是非空字符串清单、本轮的 `proposals.json` 是非空对象
+清单且每项都带字符串 `id` 时，两个 id 集合必须相等。
+
+实测：72 轮两处都写，70 轮登记的正是本轮提案写下的 id。两处（134302、145004）用
+`w1`..`w8` 句柄登记描述性 id 的提案，档只追加，故按 id 豁免。新臂：
+`_decision_files_the_proposals_the_round_wrote_unbound`，17 个用例。
