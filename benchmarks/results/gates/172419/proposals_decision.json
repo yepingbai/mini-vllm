@@ -1,0 +1,36 @@
+{
+  "run_id": "172419",
+  "cycle": "172419",
+  "branch": "bench-dev-improved-172419-agent1",
+  "base_sha": "1a0563df8ae53db0888a98d34bbbdacf104c3e3e",
+  "filed": [
+    "172419-p1",
+    "172419-p2",
+    "172419-p3"
+  ],
+  "lane_count": 3,
+  "approved": {
+    "id": "172419-p1",
+    "title": "A ledger row's run_id and cycle must be the same round",
+    "landed": {
+      "commit": null,
+      "files": [
+        "scripts/check_release_state.py",
+        "tests/test_check_release_state_row_names_its_round_the_same_way_twice.py"
+      ]
+    }
+  },
+  "rejected": [
+    {
+      "id": "172419-p2",
+      "reason": "timed path: the decode perf route is measured exhausted; a code change cannot be defended inside one cycle, so nothing on the timed path is touched"
+    },
+    {
+      "id": "172419-p3",
+      "reason": "the runbook's 480 headings already carry unique numbers and the ordering arms refuse a heading out of order; a repeat is not reachable while that holds"
+    }
+  ],
+  "one_variable": true,
+  "tl_approval": "APPROVED:172419-p1",
+  "decided_at": "2026-12-22T17:26:26+08:00"
+}

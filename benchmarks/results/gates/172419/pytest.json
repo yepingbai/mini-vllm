@@ -1,0 +1,28 @@
+{
+  "run_id": "172419",
+  "scope_file": "/tmp/scope172419.txt",
+  "files": 296,
+  "command": "python -m pytest -q -p no:cacheprovider $(cat /tmp/scope172419.txt)",
+  "baseline": {
+    "files": 295,
+    "passed": 4644
+  },
+  "predicted": {
+    "passed": 4658
+  },
+  "passed": 4658,
+  "failed": 0,
+  "errors": 0,
+  "skipped": 0,
+  "note": "4644 + 14 = 4658; the new module is the 296th file",
+  "published": {
+    "final_head": "1a0563df8ae53db0888a98d34bbbdacf104c3e3e",
+    "final_tree": "94032ced49f1edd14ba5e52b7a6ef460f2c797b4",
+    "refs_containing": [
+      "refs/heads/bench-dev-improved-172419-agent1",
+      "refs/heads/prerelease",
+      "refs/remotes/origin/prerelease"
+    ],
+    "contract": "run-tree-sha/1"
+  }
+}

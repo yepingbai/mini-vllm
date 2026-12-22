@@ -13093,6 +13093,48 @@ def _every_arm_is_computed_and_reported_unbound(root) -> list[str]:
     return bad
 
 
+def _row_names_its_round_the_same_way_twice_unbound(root) -> list[str]:
+    """A ledger row's ``run_id`` and ``cycle`` must be the same round.
+
+    A row carries the round's name twice: ``run_id`` is the directory and receipt
+    it files under, ``cycle`` is what the boards and the trend page group by.  The
+    arms that read a row's identity read one or the other -- the clock arm opens
+    ``run_id`` as a time, the board arms group by ``cycle`` -- and the receipts are
+    checked against each other by their own arm, so a row could carry two different
+    names and every reader would still see one consistent half of it: the round
+    would appear twice on one page and never on the other, and the receipt its
+    ``gate_artifact`` points at would be filed under the name the other field does
+    not use.
+
+    Read one relation per row: where both are strings, they are the same round.
+
+    Measured: 171 rows state both, and every pair agrees.
+
+    Not judged: a row that states only one of the two, a blank value, a value that
+    is not a string, and a ledger file whose shape is not an object.
+    """
+    bad: list[str] = []
+    ledger = Path(root) / "benchmarks" / "ledger"
+    if not ledger.is_dir():
+        return bad
+    for path in sorted(ledger.glob("*.json")):
+        doc = load(path)
+        if not isinstance(doc, dict):
+            continue
+        run_id = doc.get("run_id")
+        cycle = doc.get("cycle")
+        if not (isinstance(run_id, str) and run_id.strip()):
+            continue
+        if not (isinstance(cycle, str) and cycle.strip()):
+            continue
+        if run_id.strip() != cycle.strip():
+            bad.append(
+                f"{path.stem}: the row names run_id {run_id.strip()!r} but cycle "
+                f"{cycle.strip()!r}, so the round it files is two rounds to two readers"
+            )
+    return bad
+
+
 def _version_bundle_names_itself_unbound(root) -> list[str]:
     """A version bundle's manifest must name the version it is filed under.
 
@@ -15806,6 +15848,7 @@ def main() -> int:
     bad_published_tree_is_the_tree_of_its_head = _published_tree_is_the_tree_of_its_head_unbound(root)
     bad_published_refs_contain_the_head_they_name = _published_refs_contain_the_head_they_name_unbound(root)
     bad_every_arm_is_computed_and_reported = _every_arm_is_computed_and_reported_unbound(root)
+    bad_row_names_its_round_the_same_way_twice = _row_names_its_round_the_same_way_twice_unbound(root)
     bad_base_sha_is_a_commit_the_archive_holds = _base_sha_is_a_commit_the_archive_holds_unbound(root)
     bad_version_bundle_lists_only_files_it_holds = _version_bundle_lists_only_files_it_holds_unbound(root)
     bad_version_baseline_ref_is_the_prerelease = _version_baseline_ref_is_the_prerelease_unbound(root)
@@ -16474,6 +16517,9 @@ def main() -> int:
         (not bad_every_arm_is_computed_and_reported,
          "an arm is defined but not measured, or measured but not reported: "
          + "; ".join(bad_every_arm_is_computed_and_reported)),
+        (not bad_row_names_its_round_the_same_way_twice,
+         "a ledger row names two different rounds: "
+         + "; ".join(bad_row_names_its_round_the_same_way_twice)),
         (not bad_base_sha_is_a_commit_the_archive_holds,
          "a round's base_sha is not a commit the archive holds: "
          + "; ".join(bad_base_sha_is_a_commit_the_archive_holds)),

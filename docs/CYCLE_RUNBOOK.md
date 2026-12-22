@@ -55875,3 +55875,22 @@ A321 等告警不变）。
 
 全量切片 295 文件报告 4644 passed（433.42s），与 `pytest.json.passed` 一致。结论保持
 `rejected`：`no_perf_claim`，只读读取臂无法推动性能指标。
+
+## 8.004 第 172419 轮：新臂 —— 账本行的 run_id 与 cycle 必须是同一轮
+
+Lane: correctness。分支 `bench-dev-improved-172419-agent1`，base `1a0563df`。
+批准 1 条（`172419-p1`），两条性能提案按 measured-exhausted 的计时路径驳回，仍是
+`no_gate` 工具轮，不提交性能声称。
+
+新臂 `_row_names_its_round_the_same_way_twice_unbound`：账本行把这一轮的名字写了两遍——
+`run_id` 是它归档的目录与收据名，`cycle` 是看板与趋势页分组用的名字。读身份的臂各读一半
+（时钟臂按 `run_id` 开时间，看板臂按 `cycle` 分组），收据之间的名字另有臂对，唯独行里这两份
+没人比：一份写错，同一条账本就会在一页上出现两次、在另一页上从不出现，而 `gate_artifact`
+指向的收据还挂在另一个名字下面。实测 171 行同时写了两个值，全部一致。
+
+测试模块 `tests/test_check_release_state_row_names_its_round_the_same_way_twice.py`，14 例；
+与 `tests/test_release_state.py` 一起 39 passed。切片 295 → 296 文件，4644 → 4658 passed。
+
+产物：`benchmarks/results/gates/172419/`（`proposals.json`、`proposals_decision.json`、
+`no_gate.json`、`pytest.json`）与 `benchmarks/ledger/172419.json`，decision
+`rejected`，`failure_reasons` `["no_perf_claim"]`。
