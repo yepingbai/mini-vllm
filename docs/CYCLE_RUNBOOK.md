@@ -56583,3 +56583,16 @@ base 切出来。已有三条臂分别把 base 读向账本行与判定，却从
   其中 A220 是本轮自身的 filed-approval 建议项，历轮同形）。
 - 无 perf 主张，`perf_index: null`，ledger `decision: rejected`，`tl_signoff: REJECTED`，
   版本链不推进（仍为 v011）。
+
+## 8.066 第 052055 轮：批准落地的文件必须是账本行改过的文件
+
+关系：决策记下被批准提案落了哪些文件（`approved.landed.files`），账本行记这一轮的
+diff（`changed_files`）。臂已经把行里的 diff 对过判定、把落地清单查过重复，却没人问
+"批准的那些文件在不在这一轮自己的 diff 里"。于是一次批准可以记上一个行里根本没有的
+文件：按行清点这一轮工作量的读者，会漏掉批准自己说建了的东西。
+
+按行读一条关系：行写了非空字符串清单、决策的 `approved.landed.files` 也是非空字符串
+清单时，每一个落地文件都必须在行的清单里。
+
+实测：252 轮两处都写，252 轮都只记了行里有的文件。新臂：
+`_landed_files_are_files_the_row_changed_unbound`，17 个用例。

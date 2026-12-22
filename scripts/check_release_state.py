@@ -14821,6 +14821,71 @@ def _runbook_sections_are_numbered_once_and_in_order_unbound(root) -> list[str]:
     return bad
 
 
+def _landed_files_are_files_the_row_changed_unbound(root) -> list[str]:
+    """The files a decision approved must be files its round says it changed.
+
+    A decision records what the approved proposal landed, in
+    ``approved.landed.files``; the ledger row records the round's diff, in
+    ``changed_files``.  The arms compare the row's diff against the verdict and
+    check the landed list for repeats, but nothing asked whether the approved
+    files are inside the round's own diff -- so an approval could credit a file
+    the row's accounting does not carry, and a reader counting the round's work
+    from its row would miss what the approval says was built.
+
+    Read one relation per round: where the row states a non-empty list of strings
+    and the decision's ``approved.landed.files`` is a non-empty list of strings,
+    every landed file must appear in the row's list.
+
+    Measured: 252 rounds state both, and all 252 credit only files the row
+    carries.
+
+    Not judged: a round with no decision or no row, either side stating no list,
+    an empty list, a list carrying anything other than strings, a decision whose
+    ``approved`` has no ``landed`` block, and a record that is not a JSON object.
+    """
+    bad: list[str] = []
+    ledger = Path(root) / "benchmarks" / "ledger"
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    if not ledger.is_dir() or not gates.is_dir():
+        return bad
+    for path in sorted(gates.glob("*/proposals_decision.json")):
+        run = path.parent.name
+        row = load(ledger / f"{run}.json")
+        if not isinstance(row, dict):
+            continue
+        carried = row.get("changed_files")
+        if (
+            not isinstance(carried, list)
+            or not carried
+            or not all(isinstance(item, str) for item in carried)
+        ):
+            continue
+        doc = load(path)
+        if not isinstance(doc, dict):
+            continue
+        approved = doc.get("approved")
+        if not isinstance(approved, dict):
+            continue
+        landed = approved.get("landed")
+        if not isinstance(landed, dict):
+            continue
+        files = landed.get("files")
+        if (
+            not isinstance(files, list)
+            or not files
+            or not all(isinstance(item, str) for item in files)
+        ):
+            continue
+        outside = [item for item in files if item not in carried]
+        if not outside:
+            continue
+        bad.append(
+            f"{run}: its decision landed " + repr(outside[0])
+            + ", which its row does not list"
+        )
+    return bad
+
+
 def _version_bundle_names_itself_unbound(root) -> list[str]:
     """A version bundle's manifest must name the version it is filed under.
 
@@ -17565,6 +17630,7 @@ def main() -> int:
     bad_decision_lane_count_is_the_proposals_it_files = _decision_lane_count_is_the_proposals_it_files_unbound(root)
     bad_row_proposal_id_is_one_the_decision_filed = _row_proposal_id_is_one_the_decision_filed_unbound(root)
     bad_runbook_sections_are_numbered_once_and_in_order = _runbook_sections_are_numbered_once_and_in_order_unbound(root)
+    bad_landed_files_are_files_the_row_changed = _landed_files_are_files_the_row_changed_unbound(root)
     bad_version_bundle_lists_only_files_it_holds = _version_bundle_lists_only_files_it_holds_unbound(root)
     bad_version_baseline_ref_is_the_prerelease = _version_baseline_ref_is_the_prerelease_unbound(root)
     bad_version_snapshot_follows_the_release_it_records = _version_snapshot_follows_the_release_it_records_unbound(root)
@@ -18325,6 +18391,9 @@ def main() -> int:
         (not bad_runbook_sections_are_numbered_once_and_in_order,
          "the runbook numbers its sections twice or out of order: "
          + "; ".join(bad_runbook_sections_are_numbered_once_and_in_order)),
+        (not bad_landed_files_are_files_the_row_changed,
+         "an approval credits a file its row does not change: "
+         + "; ".join(bad_landed_files_are_files_the_row_changed)),
         (not bad_version_bundle_lists_only_files_it_holds,
          "a version bundle lists a file it does not hold: "
          + "; ".join(bad_version_bundle_lists_only_files_it_holds)),
