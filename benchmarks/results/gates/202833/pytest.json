@@ -14,5 +14,13 @@
  "failed": 0,
  "errors": 0,
  "skipped": 0,
- "note": "4781 + 16 = 4797; the new module is the 305th file"
+ "note": "4781 + 16 = 4797; the new module is the 305th file",
+ "published": {
+  "final_head": "970024500d08249e3d45c84bb33f137b6a6cdd6e",
+  "final_tree": "66de1766b9a459aa61b87a56a456c61d8b06b3b1",
+  "refs_containing": [
+   "refs/heads/bench-dev-improved-202833-agent1"
+  ],
+  "contract": "run-tree-sha/1"
+ }
 }
