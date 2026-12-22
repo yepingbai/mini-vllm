@@ -55907,3 +55907,24 @@ A321 等告警不变）。
 
 全量切片 296 文件报告 4658 passed（434.06s），与 `pytest.json.passed` 一致。结论保持
 `rejected`：`no_perf_claim`，只读读取臂无法推动性能指标。
+
+## 8.006 第 174156 轮：新臂 —— 裁决只能否决它立案过的提案，且每条只否一次
+
+Lane: correctness。分支 `bench-dev-improved-174156-agent1`，base `c326dbc9`。
+批准 1 条（`174156-p1`），两条性能提案按 measured-exhausted 的计时路径驳回，仍是
+`no_gate` 工具轮，不提交性能声称。
+
+新臂 `_decision_rejections_are_filings_of_its_round_unbound`：决策记录把本轮的提案写了三遍
+——`filed`（各线交上来的 id）、`approved`（落地的那条）、`rejected`（其余）。filed 当集合读
+的臂已有，approved 与 base、与账本行都有臂对，`rejected` 条目的*理由*当散文读——唯独
+`rejected` 的 *id* 没人回到立案去解析：裁决可以否决一条没有线交过的 id（打字错误，或从别轮
+抄来的一段），并把它算进本轮报出的拒绝数；同一条 id 还可以否两次，把一次拒绝数成两次。
+实测 80 份裁决同时写了立案与拒绝，每条被否 id 都在立案里，没有一条重复。
+
+测试模块
+`tests/test_check_release_state_decision_rejections_are_filings_of_its_round.py`，14 例；
+与 `tests/test_release_state.py` 一起 39 passed。切片 296 → 297 文件，4658 → 4672 passed。
+
+产物：`benchmarks/results/gates/174156/`（`proposals.json`、`proposals_decision.json`、
+`no_gate.json`、`pytest.json`）与 `benchmarks/ledger/174156.json`，decision
+`rejected`，`failure_reasons` `["no_perf_claim"]`。

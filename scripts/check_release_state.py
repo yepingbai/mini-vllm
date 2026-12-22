@@ -13135,6 +13135,70 @@ def _row_names_its_round_the_same_way_twice_unbound(root) -> list[str]:
     return bad
 
 
+def _decision_rejections_are_filings_of_its_round_unbound(root) -> list[str]:
+    """A decision may only reject proposals it filed, and must name each once.
+
+    The decision record writes the round's proposals three ways: ``filed`` (the ids
+    the lanes submitted), ``approved`` (the one that landed) and ``rejected`` (the
+    rest).  The filed list is read as a set by its own arm, the approved id is
+    compared to the base and to the row, and the rejected entries' *reasons* are
+    read as prose -- but nothing resolved the rejected *ids* against the filing, so
+    a decision could reject a proposal id no lane ever filed (a typo, or a stanza
+    copied from another round) and count it among the refusals the round reports;
+    and it could reject the same id twice, counting one refusal as two.
+
+    Read one relation per decision: where both lists are non-empty, every rejected
+    id appears in ``filed``, and no id is rejected twice.
+
+    Measured: 80 decisions carry both a filing and a rejected list, every rejected
+    id is one of the filed ids, and none repeats.
+
+    Not judged: a decision with no ``rejected`` list (a round that approved
+    everything, or the timeout shape), a decision with no ``filed`` list, an entry
+    that is not an object, an entry with no id, and a record whose shape is not an
+    object.
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    if not gates.is_dir():
+        return bad
+    for path in sorted(gates.glob("*/proposals_decision.json")):
+        doc = load(path)
+        if not isinstance(doc, dict):
+            continue
+        filed = doc.get("filed")
+        rejected = doc.get("rejected")
+        if not isinstance(filed, list) or not filed:
+            continue
+        if not isinstance(rejected, list) or not rejected:
+            continue
+        filed_ids = {str(x) for x in filed}
+        named: list[str] = []
+        for entry in rejected:
+            if not isinstance(entry, dict):
+                continue
+            pid = entry.get("id")
+            if isinstance(pid, str) and pid.strip():
+                named.append(pid.strip())
+        run = path.parent.name
+        for pid in named:
+            if pid not in filed_ids:
+                bad.append(
+                    f"{run}: the decision rejects {pid!r}, which the round never filed, "
+                    f"so the refusal is counted against a proposal no lane submitted"
+                )
+        seen: set[str] = set()
+        for pid in named:
+            if pid in seen:
+                bad.append(
+                    f"{run}: the decision rejects {pid!r} more than once, so one refusal "
+                    f"is counted as two"
+                )
+                break
+            seen.add(pid)
+    return bad
+
+
 def _version_bundle_names_itself_unbound(root) -> list[str]:
     """A version bundle's manifest must name the version it is filed under.
 
@@ -15849,6 +15913,7 @@ def main() -> int:
     bad_published_refs_contain_the_head_they_name = _published_refs_contain_the_head_they_name_unbound(root)
     bad_every_arm_is_computed_and_reported = _every_arm_is_computed_and_reported_unbound(root)
     bad_row_names_its_round_the_same_way_twice = _row_names_its_round_the_same_way_twice_unbound(root)
+    bad_decision_rejections_are_filings_of_its_round = _decision_rejections_are_filings_of_its_round_unbound(root)
     bad_base_sha_is_a_commit_the_archive_holds = _base_sha_is_a_commit_the_archive_holds_unbound(root)
     bad_version_bundle_lists_only_files_it_holds = _version_bundle_lists_only_files_it_holds_unbound(root)
     bad_version_baseline_ref_is_the_prerelease = _version_baseline_ref_is_the_prerelease_unbound(root)
@@ -16520,6 +16585,9 @@ def main() -> int:
         (not bad_row_names_its_round_the_same_way_twice,
          "a ledger row names two different rounds: "
          + "; ".join(bad_row_names_its_round_the_same_way_twice)),
+        (not bad_decision_rejections_are_filings_of_its_round,
+         "a decision rejects a proposal its round never filed: "
+         + "; ".join(bad_decision_rejections_are_filings_of_its_round)),
         (not bad_base_sha_is_a_commit_the_archive_holds,
          "a round's base_sha is not a commit the archive holds: "
          + "; ".join(bad_base_sha_is_a_commit_the_archive_holds)),
