@@ -1,0 +1,80 @@
+{
+  "schema_version": 1,
+  "run_id": "045943",
+  "cycle": "045943",
+  "created_at": "2026-12-23T04:59:50+08:00",
+  "branch": "bench-dev-improved-045943-agent1",
+  "proposal_id": "045943-p1",
+  "agent": "agent1",
+  "tl_approval": "APPROVED:045943-p1",
+  "tl_signoff": "REJECTED",
+  "decision": "rejected",
+  "reason": "read-only reporting surface only: one more reader arm on the archive (the runbook's section numbers must be unique and strictly rising); no runtime or scheduling change, so no perf claim and no version bump",
+  "notes": "arm `_runbook_sections_are_numbered_once_and_in_order_unbound`: 540 numbered sections, 540 distinct and strictly rising, none grandfathered; scope 324 -> 325 files; 5120 + 17 = 5137; runbook sections 8.064 (arm) and 8.065 (result) added this round",
+  "kind": "no_gate",
+  "config": null,
+  "provenance": null,
+  "rounds": null,
+  "model": {
+    "path": null,
+    "sha256": null
+  },
+  "gate_artifact": "benchmarks/results/gates/045943/no_gate.json",
+  "perf_index": null,
+  "candidate": null,
+  "baseline": null,
+  "metrics": null,
+  "accuracy": {
+    "passed": null,
+    "exact": null,
+    "total": null,
+    "token_agreement": null,
+    "mode": null,
+    "git_commit": null,
+    "model_sha256": null,
+    "golden_sha256": null,
+    "invalid_token_ids": null
+  },
+  "failure_reasons": [
+    "no_perf_claim"
+  ],
+  "gates": {
+    "G0_scope": true,
+    "G1_tests": true,
+    "G2_accuracy": false,
+    "G3_performance": false,
+    "G4_reproducibility": null,
+    "G5_review": false,
+    "G6_merge": false
+  },
+  "main_touched": false,
+  "gate_duration_s": null,
+  "base_sha": "4e093bf19718d5b3b6872cc612e03e45dabd1646",
+  "changed_files": [
+    "benchmarks/ledger/045943.json",
+    "benchmarks/results/gates/045943/no_gate.json",
+    "benchmarks/results/gates/045943/proposals.json",
+    "benchmarks/results/gates/045943/proposals_decision.json",
+    "benchmarks/results/gates/045943/pytest.json",
+    "docs/CYCLE_RUNBOOK.md",
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_runbook_numbering.py"
+  ],
+  "timed_path_untouched": true,
+  "one_variable": true,
+  "passed": false,
+  "proposals": {
+    "approved": "045943-p1",
+    "filed": [
+      "045943-p1",
+      "045943-p2",
+      "045943-p3"
+    ],
+    "record": "benchmarks/results/gates/045943/proposals_decision.json"
+  },
+  "test_suite": {
+    "files": 325,
+    "passed": 5137,
+    "failed": 0
+  }
+}
