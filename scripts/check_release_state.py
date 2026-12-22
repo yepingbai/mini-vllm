@@ -13658,6 +13658,126 @@ def _verdict_suite_is_the_record_beside_it_unbound(root) -> list[str]:
     return bad
 
 
+#: The one round whose approval lists the same file twice: the decision was
+#: hand-edited to repeat a path the proposal filed once, and the drift is
+#: recorded rather than rewritten.
+DUPLICATE_FILE_LIST_GRANDFATHERED = frozenset({"194332"})
+
+
+def _file_lists_name_each_file_once_unbound(root) -> list[str]:
+    """A list of files is a set: no path may appear in it twice.
+
+    Four records answer "which files did this round touch": the ledger row's
+    ``changed_files``, the verdict's ``changed_files``, the decision's
+    ``approved.landed.files`` and each proposal's ``files``.  Every arm that
+    reads them treats them as collections to compare or count, so a repeated
+    path inflates what a round appears to have written and makes a two-file
+    round read as three, while no comparison notices the repeat.
+
+    Read one relation per list: where an entry is a string, the same string must
+    not appear twice in that list.
+
+    Measured: 323 rows, 1507 verdicts, 457 proposals and 413 decisions state a
+    list, and exactly one repeats a path -- ``194332``'s approval names
+    ``tests/test_release_state.py`` twice, a hand edit of the filed proposal, so
+    it is registered in ``DUPLICATE_FILE_LIST_GRANDFATHERED``.
+
+    Not judged: a list that is absent or not a list, an entry that is not a
+    string, and the grandfathered round above.
+    """
+    bad: list[str] = []
+
+    def repeated(entries) -> list[str]:
+        seen: set[str] = set()
+        twice: list[str] = []
+        for entry in entries:
+            if not isinstance(entry, str):
+                continue
+            if entry in seen and entry not in twice:
+                twice.append(entry)
+            seen.add(entry)
+        return twice
+
+    ledger = Path(root) / "benchmarks" / "ledger"
+    if ledger.is_dir():
+        for path in sorted(ledger.glob("*.json")):
+            row = load(path)
+            if not isinstance(row, dict):
+                continue
+            entries = row.get("changed_files")
+            if not isinstance(entries, list):
+                continue
+            for entry in repeated(entries):
+                bad.append(
+                    f"{path.stem}: ledger changed_files names {entry!r} twice"
+                )
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    if gates.is_dir():
+        for path in sorted(gates.glob("*/no_gate.json")):
+            doc = load(path)
+            if not isinstance(doc, dict):
+                continue
+            entries = doc.get("changed_files")
+            if not isinstance(entries, list):
+                continue
+            for entry in repeated(entries):
+                bad.append(
+                    f"gates/{path.parent.name}/{path.name}: changed_files names "
+                    f"{entry!r} twice"
+                )
+        for path in sorted(gates.glob("*/gate.json")):
+            doc = load(path)
+            if not isinstance(doc, dict):
+                continue
+            entries = doc.get("changed_files")
+            if not isinstance(entries, list):
+                continue
+            for entry in repeated(entries):
+                bad.append(
+                    f"gates/{path.parent.name}/{path.name}: changed_files names "
+                    f"{entry!r} twice"
+                )
+        for path in sorted(gates.glob("*/proposals_decision.json")):
+            if path.parent.name in DUPLICATE_FILE_LIST_GRANDFATHERED:
+                continue
+            doc = load(path)
+            if not isinstance(doc, dict):
+                continue
+            approved = doc.get("approved")
+            if not isinstance(approved, dict):
+                continue
+            landed = approved.get("landed")
+            if not isinstance(landed, dict):
+                continue
+            entries = landed.get("files")
+            if not isinstance(entries, list):
+                continue
+            for entry in repeated(entries):
+                bad.append(
+                    f"gates/{path.parent.name}/proposals_decision.json: "
+                    f"approved.landed.files names {entry!r} twice"
+                )
+        for path in sorted(gates.glob("*/proposals.json")):
+            doc = load(path)
+            if not isinstance(doc, dict):
+                continue
+            proposals = doc.get("proposals")
+            if not isinstance(proposals, list):
+                continue
+            for proposal in proposals:
+                if not isinstance(proposal, dict):
+                    continue
+                entries = proposal.get("files")
+                if not isinstance(entries, list):
+                    continue
+                for entry in repeated(entries):
+                    bad.append(
+                        f"gates/{path.parent.name}/proposals.json: proposal "
+                        f"{proposal.get('id')!r} files names {entry!r} twice"
+                    )
+    return bad
+
+
 def _version_bundle_names_itself_unbound(root) -> list[str]:
     """A version bundle's manifest must name the version it is filed under.
 
@@ -16381,6 +16501,7 @@ def main() -> int:
     bad_accuracy_receipt_names_artifacts_the_archive_holds = _accuracy_receipt_names_artifacts_the_archive_holds_unbound(root)
     bad_decision_base_is_the_base_its_round_was_cut_from = _decision_base_is_the_base_its_round_was_cut_from_unbound(root)
     bad_verdict_suite_is_the_record_beside_it = _verdict_suite_is_the_record_beside_it_unbound(root)
+    bad_file_lists_name_each_file_once = _file_lists_name_each_file_once_unbound(root)
     bad_version_bundle_lists_only_files_it_holds = _version_bundle_lists_only_files_it_holds_unbound(root)
     bad_version_baseline_ref_is_the_prerelease = _version_baseline_ref_is_the_prerelease_unbound(root)
     bad_version_snapshot_follows_the_release_it_records = _version_snapshot_follows_the_release_it_records_unbound(root)
@@ -17078,6 +17199,9 @@ def main() -> int:
         (not bad_verdict_suite_is_the_record_beside_it,
          "a verdict's suite is not the report beside it: "
          + "; ".join(bad_verdict_suite_is_the_record_beside_it)),
+        (not bad_file_lists_name_each_file_once,
+         "a file list names the same file twice: "
+         + "; ".join(bad_file_lists_name_each_file_once)),
         (not bad_version_bundle_lists_only_files_it_holds,
          "a version bundle lists a file it does not hold: "
          + "; ".join(bad_version_bundle_lists_only_files_it_holds)),
