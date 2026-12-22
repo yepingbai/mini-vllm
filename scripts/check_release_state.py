@@ -14211,6 +14211,52 @@ def _verdict_base_sha_is_the_rows_unbound(root) -> list[str]:
     return bad
 
 
+def _pytest_command_reads_the_scope_it_cites_unbound(root) -> list[str]:
+    """The command a report files must be the line that read the scope it cites.
+
+    ``pytest.json`` states the slice it ran twice: ``scope_file``, the path, and
+    ``command``, the line a reader is meant to paste to reproduce it.  One arm
+    reads whether the path is this round's own slice; none read whether the two
+    agree, so a report could cite one scope and file a command that reads another
+    -- or a command that reads no file at all, the "not run" sentences -- and a
+    reader trying to reproduce the count would run a different suite than the one
+    whose size the report files.
+
+    Read one relation per report: the base name of the cited scope appears in the
+    command.  The two rounds that broke it (105130 and 112445) are the rounds
+    whose command says nothing ran while the scope field still cites an earlier
+    round's file -- the same pair the scope arms already grandfather, so the set is
+    shared rather than grown.
+
+    Measured: 216 reports state both and 214 name their scope in the command.  Not
+    judged: a report with no ``scope_file`` or no ``command``, an empty one, or one
+    that is not a string.
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    if not gates.is_dir():
+        return bad
+    for path in sorted(gates.glob("*/pytest.json")):
+        if path.parent.name in PYTEST_SCOPE_GRANDFATHERED:
+            continue
+        doc = load(path)
+        if not isinstance(doc, dict):
+            continue
+        scope = doc.get("scope_file")
+        command = doc.get("command")
+        if not isinstance(scope, str) or not scope.strip():
+            continue
+        if not isinstance(command, str) or not command.strip():
+            continue
+        name = Path(scope.strip()).name
+        if name not in command:
+            bad.append(
+                f"gates/{path.parent.name}/pytest.json cites the scope {name!r}, "
+                f"but its command does not read it"
+            )
+    return bad
+
+
 def _version_bundle_names_itself_unbound(root) -> list[str]:
     """A version bundle's manifest must name the version it is filed under.
 
@@ -16944,6 +16990,7 @@ def main() -> int:
     bad_verdict_changed_files_are_the_rows = _verdict_changed_files_are_the_rows_unbound(root)
     bad_pytest_scope_names_its_own_round = _pytest_scope_names_its_own_round_unbound(root)
     bad_verdict_base_sha_is_the_rows = _verdict_base_sha_is_the_rows_unbound(root)
+    bad_pytest_command_reads_the_scope_it_cites = _pytest_command_reads_the_scope_it_cites_unbound(root)
     bad_version_bundle_lists_only_files_it_holds = _version_bundle_lists_only_files_it_holds_unbound(root)
     bad_version_baseline_ref_is_the_prerelease = _version_baseline_ref_is_the_prerelease_unbound(root)
     bad_version_snapshot_follows_the_release_it_records = _version_snapshot_follows_the_release_it_records_unbound(root)
@@ -17671,6 +17718,9 @@ def main() -> int:
         (not bad_verdict_base_sha_is_the_rows,
          "a round states two base commits: "
          + "; ".join(bad_verdict_base_sha_is_the_rows)),
+        (not bad_pytest_command_reads_the_scope_it_cites,
+         "a pytest report's command does not read the scope it cites: "
+         + "; ".join(bad_pytest_command_reads_the_scope_it_cites)),
         (not bad_version_bundle_lists_only_files_it_holds,
          "a version bundle lists a file it does not hold: "
          + "; ".join(bad_version_bundle_lists_only_files_it_holds)),

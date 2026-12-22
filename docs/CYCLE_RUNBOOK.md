@@ -56300,3 +56300,18 @@ breaks 0。3 个既成行（160133/162206/163340 引的是外来回执，`passed
   `check_evidence.py` → `RESULT: PASS`，`ERRORS: 0`，`WARNINGS: 939`（全部为既有建议项）。
 - 无 perf 主张，`perf_index: null`，ledger `decision: rejected`，`tl_signoff: REJECTED`，版本链不推进（仍为 v011）。
 - 合入 `prerelease`：`5a882016..eb89a0ca`。
+
+## 8.044 第 005717 轮：新臂 —— pytest 报告里的 command 必须读它自己引的那个 scope
+
+本轮无 perf 主张（timed path 已测穷），按 no_gate 工具轮走：只给
+`scripts/check_release_state.py` 增加一条只读读取臂，一个变量。
+
+关系：`pytest.json` 把「跑的是哪一片」写两遍——`scope_file` 是那个路径，`command`
+是读者照着贴就能复现的那行字。上一条臂只问路径是不是本轮自己的切片，没问这两处
+是否互相一致：报告可以引一个 scope 却记一条读另一个文件的命令（甚至记「没东西可跑」
+的句子），读者照它复现出来的会是另一片，而报告的计数说的是这一片。
+
+按报告读一条关系：引到的 scope 基名要出现在 command 里。两个破例（105130、112445）
+就是写出「没东西可跑」却仍引着更早那轮 scope 的两轮，与 scope 臂同一对，故复用
+`PYTEST_SCOPE_GRANDFATHERED`。实测：216 份报告两侧都写，214 份的命令读到自己的
+scope，breaks 0。新臂：`_pytest_command_reads_the_scope_it_cites_unbound`，17 个用例。
