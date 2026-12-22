@@ -13,7 +13,7 @@
     "id": "172419-p1",
     "title": "A ledger row's run_id and cycle must be the same round",
     "landed": {
-      "commit": null,
+      "commit": "2f22e2fc",
       "files": [
         "scripts/check_release_state.py",
         "tests/test_check_release_state_row_names_its_round_the_same_way_twice.py"
