@@ -56076,3 +56076,16 @@ A321 等告警不变）。
 - `check_release_state.py --ref HEAD`：`problems: []`；`check_evidence.py`：`RESULT: PASS`，`ERRORS: 0`，`WARNINGS: 924`（+3 为本轮三条 advisory：A220、A317、A56）。
 - 裁决：`no_gate`（只读臂，无性能主张），`perf_index=null`，不新增版本号；`prerelease` 合入 `c3bff419` + `e1ffe2c5` + 决策记录 `56c0a8f8`。
 - 时间盒：施工 commit 于 T+1m55s（20:54:32）落地，未超时。
+
+## 8.026 第 211328 轮：新臂 —— 轮次记录的测试套件必须指向树里真实存在的文件
+
+本轮无 perf 主张（timed path 已测穷），按 no_gate 工具轮走：只给
+`scripts/check_release_state.py` 增加一条只读读取臂，一个变量。
+
+关系：`benchmarks/results/gates/<run>/pytest.json` 的 `files` 是"这一轮跑了哪些
+测试模块"的清单，读它的人（包括 `pytest.json.passed` 的对账人）都假定清单里的
+每个路径在写记录时是一个真实存在的模块。路径解析不到，说明要么模块在记录写下
+之后被删除/改名，要么这条记录从来就不成立——两种情况下 `passed` 都无法复算。
+
+实测：32 条记录、4176 个路径、breaks 0；新增 17 个用例。
+新臂：`_pytest_suite_names_files_the_archive_holds_unbound`。

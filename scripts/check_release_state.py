@@ -13843,6 +13843,43 @@ def _verdict_filed_ids_are_the_decisions_filed_ids_unbound(root) -> list[str]:
     return bad
 
 
+def _pytest_suite_names_files_the_archive_holds_unbound(root) -> list[str]:
+    """The suite a round says it ran must name files the archive still holds.
+
+    ``pytest.json`` beside a gate is the record of which test modules the timed
+    round executed: its ``files`` list is read as a path list, and a reader that
+    trusts the pass count assumes every path in it was a module that existed when
+    the round ran.  A path that no longer resolves names either a module that was
+    removed after the record was written or a record that was never true -- both
+    leave a count no reader can re-derive.  Measured: 32 records naming 4176 paths, and
+    all 4176 resolve in the tree that holds the record.
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    if not gates.is_dir():
+        return bad
+    for record in sorted(gates.glob("*/pytest.json")):
+        data = load(record)
+        if not isinstance(data, dict):
+            continue
+        files = data.get("files")
+        if not isinstance(files, list):
+            continue
+        run = record.parent.name
+        missing = [
+            name for name in files
+            if isinstance(name, str) and name.strip()
+            and not (Path(root) / name).is_file()
+        ]
+        if missing:
+            shown = ", ".join(repr(m) for m in sorted(set(missing))[:3])
+            bad.append(
+                f"benchmarks/results/gates/{run}/pytest.json names "
+                f"{len(missing)} file(s) the tree does not hold: {shown}"
+            )
+    return bad
+
+
 def _version_bundle_names_itself_unbound(root) -> list[str]:
     """A version bundle's manifest must name the version it is filed under.
 
@@ -16568,6 +16605,7 @@ def main() -> int:
     bad_verdict_suite_is_the_record_beside_it = _verdict_suite_is_the_record_beside_it_unbound(root)
     bad_file_lists_name_each_file_once = _file_lists_name_each_file_once_unbound(root)
     bad_verdict_filed_ids_are_the_decisions_filed_ids = _verdict_filed_ids_are_the_decisions_filed_ids_unbound(root)
+    bad_pytest_suite_names_files_the_archive_holds = _pytest_suite_names_files_the_archive_holds_unbound(root)
     bad_version_bundle_lists_only_files_it_holds = _version_bundle_lists_only_files_it_holds_unbound(root)
     bad_version_baseline_ref_is_the_prerelease = _version_baseline_ref_is_the_prerelease_unbound(root)
     bad_version_snapshot_follows_the_release_it_records = _version_snapshot_follows_the_release_it_records_unbound(root)
@@ -17271,6 +17309,9 @@ def main() -> int:
         (not bad_verdict_filed_ids_are_the_decisions_filed_ids,
          "a verdict files ids its decision does not: "
          + "; ".join(bad_verdict_filed_ids_are_the_decisions_filed_ids)),
+        (not bad_pytest_suite_names_files_the_archive_holds,
+         "a round's recorded suite names a file the tree does not hold: "
+         + "; ".join(bad_pytest_suite_names_files_the_archive_holds)),
         (not bad_version_bundle_lists_only_files_it_holds,
          "a version bundle lists a file it does not hold: "
          + "; ".join(bad_version_bundle_lists_only_files_it_holds)),
