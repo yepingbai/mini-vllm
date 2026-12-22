@@ -56212,3 +56212,15 @@ breaks 0。3 个既成行（160133/162206/163340 引的是外来回执，`passed
 对 3217 是转录和当时口径的差）列入
 `ROW_SUITE_ECHO_GRANDFATHERED = LEDGER_FOREIGN_RECEIPT_GRANDFATHERED`。
 新臂：`_row_suite_is_the_verdict_beside_its_receipt_unbound`，17 个用例。
+
+## 8.037 第 231113 轮：收敛结果与发布
+
+- 施工提交 `f2f7ae2f`（T+1m21s，在 T+6 盒内）；产物提交 `a5684098`；
+  决策提交 `9bcb579b`，随后 `e8c00e03` 修正 `proposals_decision.json` 的 `filed`
+  （原先记成时间戳、A18 要求是提案 id 列表）——录档后才发现的形状错，按只追加补一提交，不 amend。
+- 切片：310 → 311 个文件（新增 1 个测试模块），`4882 + 17 = 4899`；
+  实际全量切片 `4899 passed in 458.22s`，与预测一致。
+- `check_release_state.py --ref HEAD` → `problems: []`；
+  `check_evidence.py` → `RESULT: PASS`，`ERRORS: 0`，`WARNINGS: 939`（全部为既有建议项）。
+- 无 perf 主张，`perf_index: null`，ledger `decision: rejected`，`tl_signoff: REJECTED`，版本链不推进（仍为 v011）。
+- 合入 `prerelease`：`d3471fc3..ff27189c`。
