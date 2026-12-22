@@ -1,0 +1,39 @@
+{
+  "run_id": "141915",
+  "cycle": "141915",
+  "branch": "bench-dev-improved-141915-agent1",
+  "filed_at": "2026-12-22T14:19:20+08:00",
+  "proposals": [
+    {
+      "id": "141915-p1",
+      "lane": "correctness",
+      "title": "A numbered runbook section must carry prose under its heading",
+      "why": "the arms read a heading's number, order and cycle id but never what stands under it, so a section can count without narrating",
+      "files": [
+        "scripts/check_release_state.py",
+        "tests/test_check_release_state_runbook_section_carries_prose.py"
+      ],
+      "timed_path_touched": false
+    },
+    {
+      "id": "141915-p2",
+      "lane": "performance",
+      "title": "Raise decode attention block reuse in the paged kernel",
+      "why": "decode_b8 sits below the 1.03 bar and is the cheapest lever left",
+      "files": [
+        "mini_vllm/attention/paged.py"
+      ],
+      "timed_path_touched": true
+    },
+    {
+      "id": "141915-p3",
+      "lane": "performance",
+      "title": "Widen the prefill micro-batch to 8",
+      "why": "prefill_512 is the weakest case; batching may lift it",
+      "files": [
+        "mini_vllm/scheduler/core.py"
+      ],
+      "timed_path_touched": true
+    }
+  ]
+}

@@ -12603,6 +12603,47 @@ def _row_proposal_record_is_the_filing_of_its_own_round_unbound(root) -> list[st
     return bad
 
 
+def _runbook_section_carries_prose_unbound(root) -> list[str]:
+    """A numbered runbook section must carry prose under its heading.
+
+    ``docs/CYCLE_RUNBOOK.md`` numbers its sections ``## 7.NNN``.  The arms that
+    read this document follow a heading's number, its order and the cycle id in
+    its title; none reads what stands under it, so a section can be opened as a
+    heading and left empty -- and a reader who counts the sections, or who
+    follows a cycle id to the paragraph that is supposed to tell its story, lands
+    on a title with nothing after it while every reader stays green.
+
+    Read one relation per section: between its heading and the next numbered
+    heading there is at least one line that is not blank.
+
+    Measured: 461 numbered sections, every one of them carries prose.
+
+    Not judged: prose sections that carry no ``## 7.NNN`` number (the early
+    chapters are procedures, not cycles), and a tree with no runbook.
+    """
+    bad: list[str] = []
+    runbook = Path(root) / "docs" / "CYCLE_RUNBOOK.md"
+    if not runbook.is_file():
+        return bad
+    try:
+        lines = runbook.read_text(encoding="utf-8", errors="replace").splitlines()
+    except OSError:
+        return bad
+    heads: list[int] = []
+    for index, line in enumerate(lines):
+        if re.match(r"^##\s+7\.\d+", line):
+            heads.append(index)
+    for position, index in enumerate(heads):
+        end = heads[position + 1] if position + 1 < len(heads) else len(lines)
+        if any(lines[body].strip() for body in range(index + 1, end)):
+            continue
+        bad.append(
+            f"docs/CYCLE_RUNBOOK.md opens {lines[index].strip()[:40]!r} and writes "
+            f"nothing under it, so the section counts without narrating"
+        )
+    return bad
+
+
 def _version_bundle_names_itself_unbound(root) -> list[str]:
     """A version bundle's manifest must name the version it is filed under.
 
@@ -15307,6 +15348,7 @@ def main() -> int:
     bad_receipt_failure_reasons_are_unique = _receipt_failure_reasons_are_unique_unbound(root)
     bad_decision_filed_ids_are_unique = _decision_filed_ids_are_unique_unbound(root)
     bad_row_proposal_record_is_the_filing_of_its_own_round = _row_proposal_record_is_the_filing_of_its_own_round_unbound(root)
+    bad_runbook_section_carries_prose = _runbook_section_carries_prose_unbound(root)
     bad_base_sha_is_a_commit_the_archive_holds = _base_sha_is_a_commit_the_archive_holds_unbound(root)
     bad_version_bundle_lists_only_files_it_holds = _version_bundle_lists_only_files_it_holds_unbound(root)
     bad_version_baseline_ref_is_the_prerelease = _version_baseline_ref_is_the_prerelease_unbound(root)
@@ -15948,6 +15990,9 @@ def main() -> int:
         (not bad_row_proposal_record_is_the_filing_of_its_own_round,
          "a row's proposal record is not the filing of its own round: "
          + "; ".join(bad_row_proposal_record_is_the_filing_of_its_own_round)),
+        (not bad_runbook_section_carries_prose,
+         "a runbook section is opened with no prose under it: "
+         + "; ".join(bad_runbook_section_carries_prose)),
         (not bad_base_sha_is_a_commit_the_archive_holds,
          "a round's base_sha is not a commit the archive holds: "
          + "; ".join(bad_base_sha_is_a_commit_the_archive_holds)),

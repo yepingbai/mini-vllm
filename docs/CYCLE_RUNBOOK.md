@@ -55551,3 +55551,23 @@ A321 等常驻告警）。
 
 全量切片 286 文件报告 4515 passed，与 `pytest.json.passed` 一致。结论保持
 `rejected`：`no_perf_claim`，只读读取臂无法推动性能指标。
+
+## 7.985 第 141915 轮：新臂 —— 带编号的手册小节必须在标题下有正文
+
+Lane: correctness。分支 `bench-dev-improved-141915-agent1`，base `93766ed5`。
+批准 1 条（`141915-p1`），两条性能提案按 measured-exhausted 的计时路径驳回，仍是
+`no_gate` 工具轮，不提交性能声称。
+
+新臂 `_runbook_section_carries_prose_unbound`：`docs/CYCLE_RUNBOOK.md` 里每个
+`## 7.NNN` 小节，在它的标题和下一个小节标题之间至少要有一行非空正文。已有臂读这份
+文档的编号、顺序和标题里的轮次号，没有一条读标题下面写了什么，于是小节可以先开个
+标题空着——数小节的读者把它算进去，顺着轮次号找故事的读者则落在一个只有标题的地方，
+而所有读取器依旧全绿。实测 461 个带编号小节，每个都有正文。
+
+测试模块 `tests/test_check_release_state_runbook_section_carries_prose.py`，14 例；
+与 `tests/test_release_state.py` 一起 39 passed。切片 286 → 287 文件，
+4515 → 4529 passed。
+
+产物：`benchmarks/results/gates/141915/`（`proposals.json`、`proposals_decision.json`、
+`no_gate.json`、`pytest.json`）与 `benchmarks/ledger/141915.json`，decision
+`rejected`，`failure_reasons` `["no_perf_claim"]`。
