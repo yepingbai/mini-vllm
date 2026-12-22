@@ -14,10 +14,10 @@
   "skipped": 0,
   "note": "327 + 1 = 328 files; 5171 + 17 = 5188; the new module is the 328th file",
   "published": {
-    "final_head": "1548f7bf47fc4109ac27f3a6bddd86ab962334bf",
-    "final_tree": "bf843efae6ae20af153964af3119076efa561dc5",
+    "final_head": "b9720c3b4e155c1c1f9fc6e5edb125b902452e88",
+    "final_tree": "ca8fe022bfbcb7782e8b310826fb57022ec382f4",
     "refs_containing": [
-      "refs/heads/bench-dev-improved-054713-agent1"
+      "refs/heads/bench-dev-improved-060929-agent1"
     ],
     "contract": "run-tree-sha/1"
   }
