@@ -1,9 +1,9 @@
 {
- "generated_at": "2026-12-22T08:48:02+0800",
+ "generated_at": "2026-12-22T08:52:52+0800",
  "git": {
-  "branch": "bench-dev-improved-084630-agent1",
-  "head_sha": "c0cfca24",
-  "head_subject": "bench: add cycle 084630 read-only arm (row base_sha is the base its verdict names)"
+  "branch": "prerelease",
+  "head_sha": "a328bea7",
+  "head_subject": "bench: file cycle 084630 decision record"
  },
  "summary": {
   "cycles": 1620,
