@@ -12,5 +12,13 @@
   "failed": 0,
   "errors": 0,
   "skipped": 0,
-  "note": "5052 + 17 = 5069; the new module is the 321st file"
+  "note": "5052 + 17 = 5069; the new module is the 321st file",
+  "published": {
+    "final_head": "361dcaafc0276366e5d1c0913e6cb7f3fc858398",
+    "final_tree": "9d177a8f0cfe3670a10f639ca095a9909a321fd7",
+    "refs_containing": [
+      "refs/heads/bench-dev-improved-032156-agent1"
+    ],
+    "contract": "run-tree-sha/1"
+  }
 }
