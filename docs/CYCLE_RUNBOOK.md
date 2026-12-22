@@ -56016,3 +56016,10 @@ A321 等告警不变）。
 - `check_release_state.py --ref HEAD`：`problems: []`；`check_evidence.py`：`RESULT: PASS`，`ERRORS: 0`，`WARNINGS: 912`（+3 为本轮三条 advisory：A220、A317、A56）。
 - 裁决：`no_gate`（只读臂，无性能主张），`perf_index=null`，不新增版本号；`prerelease` 合入 `23772ac4` + `7f9872b7` + 决策记录 `17ec8566`。
 - 时间盒：施工 commit 于 T+2m35s（19:17:04）落地，未超时。
+
+## 8.018 第 193610 轮：新臂 —— 决策记录的 base 必须等于本轮切出的 base
+
+- 关系：`proposals_decision.json` 的 `base_sha` 必须与同目录 verdict（`no_gate.json`/`gate.json`）的 `base_sha` 以及 `benchmarks/ledger/<run>.json` 的 `base_sha` 指向同一个提交（短 sha 视作长 sha 的前缀，与归档其他臂一致）。
+- 动机：账本行与 verdict 的 base 已有一条臂对过，但"决定了什么被落地"的那份决策记录把同一个 base 写了第三遍，从来没有臂读过它——决策可以记一个行与 verdict 都不认的 base，其余读取臂仍然全绿。
+- 度量：189 份决策的 base 与其 verdict 相同，44 份与其账本行相同，全部一致；0 条漂移，未新增 grandfather 集合。
+- 新臂：`_decision_base_is_the_base_its_round_was_cut_from_unbound`，配 `tests/test_check_release_state_decision_base_is_the_base_its_round_was_cut_from.py`（16 例，切片 302 → 303 文件）。

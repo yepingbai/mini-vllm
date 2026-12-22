@@ -1,0 +1,39 @@
+{
+ "run_id": "193610",
+ "cycle": "193610",
+ "branch": "bench-dev-improved-193610-agent1",
+ "filed_at": "2026-12-22T19:38:02+08:00",
+ "proposals": [
+  {
+   "id": "193610-p1",
+   "lane": "correctness",
+   "title": "A decision's base is the base its round was cut from",
+   "why": "the row and its verdict are bound to each other by an arm, but the decision that says what landed stamps the same base a third time and nobody read it",
+   "files": [
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_decision_base_is_the_base_its_round_was_cut_from.py"
+   ],
+   "timed_path_touched": false
+  },
+  {
+   "id": "193610-p2",
+   "lane": "performance",
+   "title": "Hoist the logits transpose into the sampler",
+   "why": "one transpose per step instead of two",
+   "files": [
+    "mini_vllm/sampling.py"
+   ],
+   "timed_path_touched": true
+  },
+  {
+   "id": "193610-p3",
+   "lane": "correctness",
+   "title": "Require a decision to cite its proposal's lane",
+   "why": "a lane that is not cited cannot be followed",
+   "files": [
+    "scripts/check_release_state.py"
+   ],
+   "timed_path_touched": false
+  }
+ ]
+}
