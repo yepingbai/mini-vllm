@@ -14009,6 +14009,58 @@ def _receipt_failure_reasons_are_the_rows_unbound(root) -> list[str]:
     return bad
 
 
+ROW_SUITE_ECHO_GRANDFATHERED = LEDGER_FOREIGN_RECEIPT_GRANDFATHERED
+
+
+def _row_suite_is_the_verdict_beside_its_receipt_unbound(root) -> list[str]:
+    """A row's suite counts must be the counts its own verdict files.
+
+    Three records answer "how big was the slice this round ran": the ledger row,
+    the verdict beside the receipt it cites, and the ``pytest.json`` report in that
+    directory.  Two arms compare each of the first two with the report, but a round
+    whose report is missing -- the older rounds that only quoted a count -- has no
+    third leg, so the row and its verdict were never compared with each other.
+    Read one relation per row: open the verdict its ``gate_artifact`` points beside
+    and compare the counts both sides state as integers.  Measured: 236 rows state
+    ``passed`` on both sides and all 236 agree; the 69 that also state ``files``
+    agree too.
+    """
+    bad: list[str] = []
+    base = Path(root)
+    ledger = base / "benchmarks" / "ledger"
+    if not ledger.is_dir():
+        return bad
+    for path in sorted(ledger.glob("*.json")):
+        if path.stem in ROW_SUITE_ECHO_GRANDFATHERED:
+            continue
+        row = load(path)
+        if not isinstance(row, dict):
+            continue
+        suite = row.get("test_suite")
+        pointer = row.get("gate_artifact")
+        if not isinstance(suite, dict) or not isinstance(pointer, str) or not pointer.strip():
+            continue
+        verdict = load(base / pointer.strip())
+        if not isinstance(verdict, dict):
+            continue
+        filed = verdict.get("test_suite")
+        if not isinstance(filed, dict):
+            continue
+        for key in ("files", "passed", "failed"):
+            mine = suite.get(key)
+            theirs = filed.get(key)
+            if isinstance(mine, bool) or not isinstance(mine, int):
+                continue
+            if isinstance(theirs, bool) or not isinstance(theirs, int):
+                continue
+            if mine != theirs:
+                bad.append(
+                    f"{path.stem}: the row files test_suite.{key}={mine}, but the "
+                    f"verdict beside its receipt files {theirs}"
+                )
+    return bad
+
+
 def _version_bundle_names_itself_unbound(root) -> list[str]:
     """A version bundle's manifest must name the version it is filed under.
 
@@ -16738,6 +16790,7 @@ def main() -> int:
     bad_gate_receipts_parse_as_objects = _gate_receipts_parse_as_objects_unbound(root)
     bad_receipt_perf_index_is_the_rows = _receipt_perf_index_is_the_rows_unbound(root)
     bad_receipt_failure_reasons_are_the_rows = _receipt_failure_reasons_are_the_rows_unbound(root)
+    bad_row_suite_is_the_verdict_beside_its_receipt = _row_suite_is_the_verdict_beside_its_receipt_unbound(root)
     bad_version_bundle_lists_only_files_it_holds = _version_bundle_lists_only_files_it_holds_unbound(root)
     bad_version_baseline_ref_is_the_prerelease = _version_baseline_ref_is_the_prerelease_unbound(root)
     bad_version_snapshot_follows_the_release_it_records = _version_snapshot_follows_the_release_it_records_unbound(root)
@@ -17453,6 +17506,9 @@ def main() -> int:
         (not bad_receipt_failure_reasons_are_the_rows,
          "a receipt files failure reasons its row does not: "
          + "; ".join(bad_receipt_failure_reasons_are_the_rows)),
+        (not bad_row_suite_is_the_verdict_beside_its_receipt,
+         "a row files suite counts its verdict does not: "
+         + "; ".join(bad_row_suite_is_the_verdict_beside_its_receipt)),
         (not bad_version_bundle_lists_only_files_it_holds,
          "a version bundle lists a file it does not hold: "
          + "; ".join(bad_version_bundle_lists_only_files_it_holds)),

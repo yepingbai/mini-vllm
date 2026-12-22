@@ -56195,3 +56195,20 @@ breaks 0。新臂：`_gate_receipts_parse_as_objects_unbound`，17 个用例。
   `check_evidence.py` → `RESULT: PASS`，`ERRORS: 0`，`WARNINGS: 939`（全部为既有建议项）。
 - 无 perf 主张，`perf_index: null`，ledger `decision: rejected`，`tl_signoff: REJECTED`，版本链不推进（仍为 v011）。
 - 合入 `prerelease`：`9c7b796e..9a707c5b`。
+
+## 8.036 第 231113 轮：新臂 —— 账本行的 suite 计数必须就是它那份回执旁判定的计数
+
+本轮无 perf 主张（timed path 已测穷），按 no_gate 工具轮走：只给
+`scripts/check_release_state.py` 增加一条只读读取臂，一个变量。
+
+关系：「这轮跑了多大一片」有三个记录在答——账本行、它 `gate_artifact` 指到的那份
+判定文件、以及那个目录里的 `pytest.json` 报告。已有两条臂各把前两个和报告比了一遍，
+但老轮次常常只引一个计数、根本没留报告，这时第三条边不存在，行与它自己的判定就从
+来没被互相读过。按行读一条关系：打开它自己的回执旁那份判定，把两边都写成整数的
+计数逐项比对。
+
+实测：236 行两侧都写了 `passed`，全部一致；其中 69 行还写了 `files`，也全一致；
+breaks 0。3 个既成行（160133/162206/163340 引的是外来回执，`passed` 3235/3254/3273
+对 3217 是转录和当时口径的差）列入
+`ROW_SUITE_ECHO_GRANDFATHERED = LEDGER_FOREIGN_RECEIPT_GRANDFATHERED`。
+新臂：`_row_suite_is_the_verdict_beside_its_receipt_unbound`，17 个用例。
