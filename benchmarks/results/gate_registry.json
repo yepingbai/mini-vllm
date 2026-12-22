@@ -18512,7 +18512,7 @@
       "structural_g4": null
     },
     {
-      "created_at": "2026-12-23T04:37:40+08:00",
+      "created_at": "2026-12-23T04:36:50+08:00",
       "decision": "rejected",
       "evidence": "no_gate.json",
       "exempt": false,
@@ -18553,7 +18553,7 @@
     "rule": "no ledger entry recorded after 131730 may have G4_reproducibility=true with empty metrics",
     "violations": []
   },
-  "ledger_digest": "sha256:d9835f9bb0096a0a7dc36e642a4e554411305e507d71b302cb17a73f9731bab8",
+  "ledger_digest": "sha256:f345bc97fc1ffa1f5978fcd2f649178a79438afd2256b5c1b32ac8a465d327da",
   "rule": "scripts.record_ledger.reproducibility",
   "schema_version": 1,
   "source": "benchmarks/ledger/*.json",

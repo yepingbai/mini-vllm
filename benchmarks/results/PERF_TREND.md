@@ -1776,7 +1776,7 @@ TL 批的是 `lane7-030321-row-dependent-decode-panel-count`：把 `mini_vllm/la
 | 1677 | `032156` | 2026-12-23T03:23:07 | rejected | — | — → — | — → — | — → — | None/None | timed path 已测穷，本轮按 no_gate 工具轮只加一条只读读取臂，不做 perf 主张 |
 | 1678 | `034305` | 2026-12-23T03:45:10 | rejected | — | — → — | — → — | — → — | None/None | read-only reporting surface only: one more reader arm on the archive (a receipt's changed_files must name the row's changed_files); no runtime or scheduling change, so no perf claim and no version bump |
 | 1679 | `041321` | 2026-12-23T04:14:40 | rejected | — | — → — | — → — | — → — | None/None | read-only reporting surface only: one more reader arm on the archive (a decision's lane_count must be the length of the proposals it files); no runtime or scheduling change, so no perf claim and no version bump |
-| 1680 | `043634` | 2026-12-23T04:37:40 | rejected | — | — → — | — → — | — → — | None/None | read-only reporting surface only: one more reader arm on the archive (a row's proposal_id must be one of the proposals its decision filed); no runtime or scheduling change, so no perf claim and no version bump |
+| 1680 | `043634` | 2026-12-23T04:36:50 | rejected | — | — → — | — → — | — → — | None/None | read-only reporting surface only: one more reader arm on the archive (a row's proposal_id must be one of the proposals its decision filed); no runtime or scheduling change, so no perf claim and no version bump |
 
 ## 读图规则
 
