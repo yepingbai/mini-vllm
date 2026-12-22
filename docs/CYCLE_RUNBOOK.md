@@ -55993,3 +55993,11 @@ A321 等告警不变）。
 - 动机：`no_gate.json`/`gate.json` 的分支已经对过它们自己的目录，账本行重复同一个把手却没人读过——行可以记一条别的轮次的分支，顺着把手找证据的读取者会落到另一轮的工作线上。
 - 度量：1655 行有 `branch`，1642 行指认本轮或记 `prerelease`，4 行记了别的轮次（`102101`→`100430`，以及 `160133`/`162206`/`163340` 记在 `153703` 的分支下），按实测漂移登记进 `ROW_BRANCH_GRANDFATHERED`；顺带修正 `test_release_state.py` 夹具里那条把 `080007` 写成 `081008` 分支的账本行。
 - 新臂：`_row_branch_denotes_its_round_unbound`，配 `tests/test_check_release_state_row_branch_denotes_its_round.py`（15 例，切片 300 → 301 文件）。
+
+## 8.015 第 185840 轮：收敛结果与发布
+
+- 本轮施工：新增只读读取臂 `_row_branch_denotes_its_round_unbound`（1655 行绑定，4 条实测漂移登记进 `ROW_BRANCH_GRANDFATHERED`）+ 15 例测试模块，并修正 `tests/test_release_state.py` 夹具中把 `080007` 写成 `081008` 分支的账本行；切片 300 → 301 文件。
+- 全量切片：`4733 passed in 443.14s`（基线 4718 + 新增 15 = 4733，与 `pytest.json.predicted` 一致）。
+- `check_release_state.py --ref HEAD`：`problems: []`；`check_evidence.py`：`RESULT: PASS`，`ERRORS: 0`，`WARNINGS: 909`（+3 为本轮三条 advisory：A220、A317、A56）。
+- 裁决：`no_gate`（只读臂，无性能主张），`perf_index=null`，不新增版本号；`prerelease` 合入 `46f706ee` + 决策记录 `f314b2b1`。
+- 时间盒：施工 commit 于 T+3m09s（19:01:49）落地，未超时。
