@@ -55986,3 +55986,10 @@ A321 等告警不变）。
 - `check_release_state.py --ref HEAD`：`problems: []`；`check_evidence.py`：`RESULT: PASS`，`ERRORS: 0`，`WARNINGS: 906`（+3 为本轮三条 advisory：A220、A317、A56）。
 - 裁决：`no_gate`（只读臂，无性能主张），`perf_index=null`，不新增版本号；`prerelease` 合入 `d82f6196` + 决策记录 `7b8029ae`。
 - 时间盒：施工 commit 于 T+1m37s（18:46:17）落地，未超时。
+
+## 8.014 第 185840 轮：新臂 —— 账本行记的分支必须指认本轮
+
+- 关系：账本行的 `branch` 必须指认该行所属的轮次（复用 `_branch_names_own_run`，它认得 `-rN` 重试拼法），或等于早期轮次记录的合入目的地 `prerelease`。
+- 动机：`no_gate.json`/`gate.json` 的分支已经对过它们自己的目录，账本行重复同一个把手却没人读过——行可以记一条别的轮次的分支，顺着把手找证据的读取者会落到另一轮的工作线上。
+- 度量：1655 行有 `branch`，1642 行指认本轮或记 `prerelease`，4 行记了别的轮次（`102101`→`100430`，以及 `160133`/`162206`/`163340` 记在 `153703` 的分支下），按实测漂移登记进 `ROW_BRANCH_GRANDFATHERED`；顺带修正 `test_release_state.py` 夹具里那条把 `080007` 写成 `081008` 分支的账本行。
+- 新臂：`_row_branch_denotes_its_round_unbound`，配 `tests/test_check_release_state_row_branch_denotes_its_round.py`（15 例，切片 300 → 301 文件）。

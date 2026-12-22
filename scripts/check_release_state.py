@@ -13408,6 +13408,65 @@ def _landed_files_are_the_files_its_proposal_filed_unbound(root) -> list[str]:
     return bad
 
 
+ROW_BRANCH_GRANDFATHERED = frozenset({"102101", "160133", "162206", "163340"})
+
+
+def _row_branch_denotes_its_round_unbound(root) -> list[str]:
+    """A row's branch must denote the round the row is filed under.
+
+    ``branch`` in a ledger row is where the round's commits live; the row's file
+    name is the round it was filed as.  The artifacts beside the row have their
+    branch read against their own directory, and the row repeats the same value
+    for the same round -- but no arm ever read the row's branch, so a row could
+    record somebody else's line (or a blank) and every reader that followed the
+    handle would land in a round that never did this work.
+
+    Read one identity per row, through the helper the artifact arm uses (which
+    knows the ``-rN`` retry spelling): the branch denotes this row's round, or it
+    names the destination an early round merged into and recorded instead of its
+    working branch.
+
+    Measured: 1655 rows state a branch; 1642 either denote their own round or
+    name ``prerelease``, and four name another round's branch -- ``102101``
+    (``100430``) and the three rows ``160133``/``162206``/``163340`` filed under
+    ``153703``'s branch -- which are grandfathered as measured drift rather than
+    laundered.
+
+    Not judged: a row that states no branch at all, and a value that is not a
+    string -- absence is not a claim about which round this was.
+    """
+    bad: list[str] = []
+    ledger = Path(root) / "benchmarks" / "ledger"
+    if not ledger.is_dir():
+        return bad
+    for path in sorted(ledger.glob("*.json")):
+        run = path.stem
+        if run in ROW_BRANCH_GRANDFATHERED:
+            continue
+        row = load(path)
+        if not isinstance(row, dict):
+            continue
+        branch = row.get("branch")
+        if branch is None:
+            continue
+        if not isinstance(branch, str):
+            bad.append(
+                f"{run}: branch is not a branch name "
+                f"({type(branch).__name__}: {_text(branch)})"
+            )
+            continue
+        named = branch.strip()
+        if not named:
+            continue
+        if named == "prerelease" or _branch_names_own_run(run, named):
+            continue
+        bad.append(
+            f"{run}: the row records branch {named!r}, which denotes no commit of "
+            f"this round -- a reader following the handle lands in another round's line"
+        )
+    return bad
+
+
 def _version_bundle_names_itself_unbound(root) -> list[str]:
     """A version bundle's manifest must name the version it is filed under.
 
@@ -16126,6 +16185,7 @@ def main() -> int:
     bad_round_changes_only_the_files_its_proposal_declared = _round_changes_only_the_files_its_proposal_declared_unbound(root)
     bad_row_names_the_proposal_its_decision_approved = _row_names_the_proposal_its_decision_approved_unbound(root)
     bad_landed_files_are_the_files_its_proposal_filed = _landed_files_are_the_files_its_proposal_filed_unbound(root)
+    bad_row_branch_denotes_its_round = _row_branch_denotes_its_round_unbound(root)
     bad_base_sha_is_a_commit_the_archive_holds = _base_sha_is_a_commit_the_archive_holds_unbound(root)
     bad_version_bundle_lists_only_files_it_holds = _version_bundle_lists_only_files_it_holds_unbound(root)
     bad_version_baseline_ref_is_the_prerelease = _version_baseline_ref_is_the_prerelease_unbound(root)
@@ -16809,6 +16869,9 @@ def main() -> int:
         (not bad_landed_files_are_the_files_its_proposal_filed,
          "an approval lands files its proposal never filed: "
          + "; ".join(bad_landed_files_are_the_files_its_proposal_filed)),
+        (not bad_row_branch_denotes_its_round,
+         "a row's branch denotes no commit of its round: "
+         + "; ".join(bad_row_branch_denotes_its_round)),
         (not bad_base_sha_is_a_commit_the_archive_holds,
          "a round's base_sha is not a commit the archive holds: "
          + "; ".join(bad_base_sha_is_a_commit_the_archive_holds)),

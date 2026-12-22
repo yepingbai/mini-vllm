@@ -111,6 +111,7 @@ def make_repo(tmp_path: Path) -> Path:
     _git(repo, "config", "user.name", "bench")
 
     rejected = dict(ACCEPTED, run_id="080007", created_at="2026-11-30T08:00:07+0800",
+                    branch="bench-dev-improved-080007-agent1",
                     decision="rejected", perf_index=None, gates={})
     _write(repo / "benchmarks/ledger/080007.json", rejected)
     _git(repo, "add", "-A")

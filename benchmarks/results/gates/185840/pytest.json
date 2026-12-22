@@ -1,0 +1,26 @@
+{
+ "run_id": "185840",
+ "scope_file": "/tmp/scope185840.txt",
+ "files": 301,
+ "command": "python -m pytest -q -p no:cacheprovider $(cat /tmp/scope185840.txt)",
+ "baseline": {
+  "files": 300,
+  "passed": 4718
+ },
+ "predicted": {
+  "passed": 4733
+ },
+ "passed": 4733,
+ "failed": 0,
+ "errors": 0,
+ "skipped": 0,
+ "note": "4718 + 15 = 4733; the new module is the 301st file",
+ "published": {
+  "final_head": "d82f61964b213ae4270bc1c2330e432d17128c9b",
+  "final_tree": "0f1ef14dcc2f8970929a55ecdf6db85fa02418b7",
+  "refs_containing": [
+   "refs/heads/bench-dev-improved-184440-agent1"
+  ],
+  "contract": "run-tree-sha/1"
+ }
+}
