@@ -13958,6 +13958,57 @@ def _receipt_perf_index_is_the_rows_unbound(root) -> list[str]:
     return bad
 
 
+FAILURE_REASONS_ECHO_GRANDFATHERED = frozenset({
+    "000230", "001654", "010934", "160105", "223016",
+    "230430", "231859", "233326", "234759",
+})
+
+
+def _receipt_failure_reasons_are_the_rows_unbound(root) -> list[str]:
+    """A no_gate receipt must file the same failure reasons as the row beside it.
+
+    ``failure_reasons`` is the archive's own list of why a round did not land, and it
+    is written twice: into the receipt the round produced and into the ledger row that
+    files it.  A reader who filters the rows by reason and a reader who opens the
+    receipt must reach the same set, or the archive counts a round under one reason
+    while its evidence argues another.  Measured: 1036 rows file both sides, all agree
+    but nine grandfathered rows -- six file ``no_perf_claim`` against a later
+    ``no_unread_variable``, two reword the same timeout paragraph, and one files
+    ``no_perf_claim_tooling_round`` against a receipt's prose.  The archive is
+    append-only, so those are listed rather than rewritten.
+    """
+    bad: list[str] = []
+    ledger = Path(root) / "benchmarks" / "ledger"
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    if not ledger.is_dir() or not gates.is_dir():
+        return bad
+    for row_path in sorted(ledger.glob("*.json")):
+        run = row_path.stem
+        if run in FAILURE_REASONS_ECHO_GRANDFATHERED:
+            continue
+        row = load(row_path)
+        if not isinstance(row, dict):
+            continue
+        artifact = row.get("gate_artifact")
+        if not isinstance(artifact, str) or not artifact.endswith("no_gate.json"):
+            continue
+        receipt_path = gates / run / "no_gate.json"
+        if not receipt_path.is_file():
+            continue
+        receipt = load(receipt_path)
+        if not isinstance(receipt, dict):
+            continue
+        stated = receipt.get("failure_reasons")
+        filed = row.get("failure_reasons")
+        if not isinstance(stated, list) or not isinstance(filed, list):
+            continue
+        if stated != filed:
+            bad.append(
+                f"{run}: the receipt files reasons {stated!r} while the row files {filed!r}"
+            )
+    return bad
+
+
 def _version_bundle_names_itself_unbound(root) -> list[str]:
     """A version bundle's manifest must name the version it is filed under.
 
@@ -16686,6 +16737,7 @@ def main() -> int:
     bad_gate_dirs_are_rows_the_ledger_files = _gate_dirs_are_rows_the_ledger_files_unbound(root)
     bad_gate_receipts_parse_as_objects = _gate_receipts_parse_as_objects_unbound(root)
     bad_receipt_perf_index_is_the_rows = _receipt_perf_index_is_the_rows_unbound(root)
+    bad_receipt_failure_reasons_are_the_rows = _receipt_failure_reasons_are_the_rows_unbound(root)
     bad_version_bundle_lists_only_files_it_holds = _version_bundle_lists_only_files_it_holds_unbound(root)
     bad_version_baseline_ref_is_the_prerelease = _version_baseline_ref_is_the_prerelease_unbound(root)
     bad_version_snapshot_follows_the_release_it_records = _version_snapshot_follows_the_release_it_records_unbound(root)
@@ -17398,6 +17450,9 @@ def main() -> int:
         (not bad_receipt_perf_index_is_the_rows,
          "a receipt files a perf_index its row does not: "
          + "; ".join(bad_receipt_perf_index_is_the_rows)),
+        (not bad_receipt_failure_reasons_are_the_rows,
+         "a receipt files failure reasons its row does not: "
+         + "; ".join(bad_receipt_failure_reasons_are_the_rows)),
         (not bad_version_bundle_lists_only_files_it_holds,
          "a version bundle lists a file it does not hold: "
          + "; ".join(bad_version_bundle_lists_only_files_it_holds)),

@@ -56171,3 +56171,17 @@ breaks 0。新臂：`_gate_receipts_parse_as_objects_unbound`，17 个用例。
   `check_evidence.py` → `RESULT: PASS`，`ERRORS: 0`，`WARNINGS: 936`（全部为既有建议项）。
 - 无 perf 主张，`perf_index: null`，ledger `decision: rejected`，`tl_signoff: REJECTED`，版本链不推进（仍为 v011）。
 - 合入 `prerelease`：`9fcbe741..8c334c9f`。
+
+## 8.034 第 224657 轮：新臂 —— 回执里的 failure_reasons 必须就是账本行里的那一份
+
+本轮无 perf 主张（timed path 已测穷），按 no_gate 工具轮走：只给
+`scripts/check_release_state.py` 增加一条只读读取臂，一个变量。
+
+关系：`failure_reasons` 是档案自己记的「这轮为什么没落地」，它写两遍——写进这轮
+产出的回执，也写进归档它的账本行。按原因筛行的读者和打开回执的读者必须得到同一
+组理由，否则档案把一轮算在一个原因下、它的证据却在说另一个原因。
+
+实测：1036 行两侧都写了理由，除 9 个既成行（6 行写 `no_perf_claim`、后改
+`no_unread_variable`；2 行是同一段 timeout 说明的改写；1 行是 `no_perf_claim_tooling_round`
+对散文）外全部一致，breaks 0。档案只追加不改写，故这 9 个列入
+`FAILURE_REASONS_ECHO_GRANDFATHERED`。新臂：`_receipt_failure_reasons_are_the_rows_unbound`，17 个用例。
