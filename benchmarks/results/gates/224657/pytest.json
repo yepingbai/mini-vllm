@@ -14,5 +14,13 @@
  "failed": 0,
  "errors": 0,
  "skipped": 0,
- "note": "4865 + 17 = 4882; the new module is the 310th file"
+ "note": "4865 + 17 = 4882; the new module is the 310th file",
+ "published": {
+  "final_head": "da43d0ca1afefc50540998bd0010fd50538f95c7",
+  "final_tree": "91e7606ec356b77e7767c7d15ed50c889730d0e8",
+  "refs_containing": [
+   "refs/heads/bench-dev-improved-224657-agent1"
+  ],
+  "contract": "run-tree-sha/1"
+ }
 }
