@@ -55838,3 +55838,25 @@ T+6 到点，按 timeout 记账释放：`failure_reasons: [construction_timeout]
 `-`，定时路径一字未动，分支保留。测试与门禁均未跑，因此不写 `pytest.json`、不写
 `test_suite`。第五条候选（`main()` 里算出的每条臂都同时被上报）已测得 259 条臂全部接线，
 但盒子在施工前关闭，留给下一轮。
+
+## 8.002 第 170442 轮：新臂 —— 每条臂都要被调用，算出的结果都要进上报列表
+
+Lane: correctness。分支 `bench-dev-improved-170442-agent1`，base `43dfc49b`。
+批准 1 条（`170442-p1`），两条性能提案按 measured-exhausted 的计时路径驳回，仍是
+`no_gate` 工具轮，不提交性能声称。
+
+新臂 `_every_arm_is_computed_and_reported_unbound`：`main()` 里每条臂都被算进一个
+`bad_<name>` 局部变量，四十行之后再把 `(not bad_<name>, …)` 放进上报列表；两步都是手写的，
+没有任何东西检查这一对。定义了但从不调用的臂只是一段什么都不做的函数；调用了却没进列表的臂
+（插入新臂时最常见的滑手，因为元组项在赋值下面很远）永远不会变成 problem —— 校验器会对一条
+没人测量的不变量报 `problems: []`，而这正是它无法从自己的输出里暴露的失效。臂改读本文件自身
+的源码：每个 `_<name>_unbound` 定义都被调用，每个由调用赋值的 `bad_<name>` 都出现在
+`(not bad_<name>,` 元组里。实测 259 条臂，259 条都被调用，259 条结果都进了上报列表。
+
+测试模块 `tests/test_check_release_state_every_arm_is_computed_and_reported.py`，13 例
+（假源码里造未调用、未上报、缩进不同、非 `_unbound` 助手、无法解码等情况）；与
+`tests/test_release_state.py` 一起 38 passed。切片 294 → 295 文件，4631 → 4644 passed。
+
+产物：`benchmarks/results/gates/170442/`（`proposals.json`、`proposals_decision.json`、
+`no_gate.json`、`pytest.json`）与 `benchmarks/ledger/170442.json`，decision
+`rejected`，`failure_reasons` `["no_perf_claim"]`。

@@ -1,0 +1,36 @@
+{
+  "run_id": "170442",
+  "cycle": "170442",
+  "branch": "bench-dev-improved-170442-agent1",
+  "base_sha": "43dfc49b6a43bb1165fc00505c700b154171180d",
+  "filed": [
+    "170442-p1",
+    "170442-p2",
+    "170442-p3"
+  ],
+  "lane_count": 3,
+  "approved": {
+    "id": "170442-p1",
+    "title": "Every arm must be called, and its result must be reported",
+    "landed": {
+      "commit": null,
+      "files": [
+        "scripts/check_release_state.py",
+        "tests/test_check_release_state_every_arm_is_computed_and_reported.py"
+      ]
+    }
+  },
+  "rejected": [
+    {
+      "id": "170442-p2",
+      "reason": "timed path: the decode perf route is measured exhausted; a code change cannot be defended inside one cycle, so nothing on the timed path is touched"
+    },
+    {
+      "id": "170442-p3",
+      "reason": "the row stamp is written by record_ledger and the board arms already refuse a board stamped before its row; a second refusal in the writer would need a floor the standard does not set"
+    }
+  ],
+  "one_variable": true,
+  "tl_approval": "APPROVED:170442-p1",
+  "decided_at": "2026-12-22T17:06:16+08:00"
+}

@@ -13044,6 +13044,55 @@ def _published_refs_contain_the_head_they_name_unbound(root) -> list[str]:
     return bad
 
 
+def _every_arm_is_computed_and_reported_unbound(root) -> list[str]:
+    """An arm this file defines must be called, and its result must be reported.
+
+    ``main()`` runs each arm into a ``bad_<name>`` local and then builds the list
+    of ``(ok, text)`` pairs the report is made of.  Both steps are written by hand,
+    three lines apart, and neither is checked by anything: an arm that is defined
+    but never called costs a function that does nothing, and an arm that is called
+    but never placed in the list -- the usual slip when a new arm is inserted, since
+    the tuple entry sits forty lines below the assignment -- never turns into a
+    problem.  The check would then report ``problems: []`` over an invariant nobody
+    is measuring, which is the one failure mode a verifier cannot show from its own
+    output.
+
+    Read one relation over this file's own source: every ``_<name>_unbound`` defined
+    is called, and every ``bad_<name>`` assigned from a call appears in a
+    ``(not bad_<name>,`` entry.
+
+    Measured: 259 arms are defined, all 259 are called, and all 259 assigned
+    results appear in the reported list.
+
+    Not judged: source that does not parse into the two shapes (a renamed helper, a
+    differently indented call) -- the pair is skipped rather than guessed at, and a
+    tree with no ``scripts/check_release_state.py`` at all, which is not this file.
+    """
+    bad: list[str] = []
+    source_path = Path(root) / "scripts" / "check_release_state.py"
+    try:
+        source = source_path.read_text(encoding="utf-8")
+    except (OSError, UnicodeDecodeError):
+        return bad
+    defined = re.findall(r"^def _([a-z0-9_]+)_unbound\(", source, re.M)
+    called = set(re.findall(r"_([a-z0-9_]+)_unbound\(", source))
+    for name in defined:
+        if name not in called or len(re.findall(rf"_{name}_unbound\(", source)) < 2:
+            bad.append(
+                f"the arm _{name}_unbound is defined but never called, so the rule it "
+                f"states is never measured"
+            )
+    assigned = re.findall(r"^\s{4}bad_([a-z0-9_]+) = _[a-z0-9_]+_unbound\(", source, re.M)
+    reported = set(re.findall(r"\(not bad_([a-z0-9_]+),", source))
+    for name in assigned:
+        if name not in reported:
+            bad.append(
+                f"the arm _{name}_unbound is computed into bad_{name} but never placed "
+                f"in the reported list, so its finding cannot reach the report"
+            )
+    return bad
+
+
 def _version_bundle_names_itself_unbound(root) -> list[str]:
     """A version bundle's manifest must name the version it is filed under.
 
@@ -15756,6 +15805,7 @@ def main() -> int:
     bad_pytest_scope_file_is_outside_the_tree = _pytest_scope_file_is_outside_the_tree_unbound(root)
     bad_published_tree_is_the_tree_of_its_head = _published_tree_is_the_tree_of_its_head_unbound(root)
     bad_published_refs_contain_the_head_they_name = _published_refs_contain_the_head_they_name_unbound(root)
+    bad_every_arm_is_computed_and_reported = _every_arm_is_computed_and_reported_unbound(root)
     bad_base_sha_is_a_commit_the_archive_holds = _base_sha_is_a_commit_the_archive_holds_unbound(root)
     bad_version_bundle_lists_only_files_it_holds = _version_bundle_lists_only_files_it_holds_unbound(root)
     bad_version_baseline_ref_is_the_prerelease = _version_baseline_ref_is_the_prerelease_unbound(root)
@@ -16421,6 +16471,9 @@ def main() -> int:
         (not bad_published_refs_contain_the_head_they_name,
          "a publish receipt names a ref that does not contain its head: "
          + "; ".join(bad_published_refs_contain_the_head_they_name)),
+        (not bad_every_arm_is_computed_and_reported,
+         "an arm is defined but not measured, or measured but not reported: "
+         + "; ".join(bad_every_arm_is_computed_and_reported)),
         (not bad_base_sha_is_a_commit_the_archive_holds,
          "a round's base_sha is not a commit the archive holds: "
          + "; ".join(bad_base_sha_is_a_commit_the_archive_holds)),

@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-22T16:57:36+0800",
+ "generated_at": "2026-12-22T17:06:09+0800",
  "git": {
-  "branch": "prerelease",
-  "head_sha": "51ba9d41",
-  "head_subject": "bench: stamp cycle 164848's board after its row"
+  "branch": "bench-dev-improved-170442-agent1",
+  "head_sha": "43dfc49b",
+  "head_subject": "bench: rebuild cycle 164848's board from its corrected row"
  },
  "summary": {
-  "cycles": 1649,
+  "cycles": 1650,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 1.0995477010754384,
@@ -19800,6 +19800,18 @@
    "run_id": "164848",
    "created_at": "2026-12-22T16:52:40+08:00",
    "decision": "timeout",
+   "perf_index": null,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 1650,
+   "run_id": "170442",
+   "created_at": "2026-12-22T17:06:22+08:00",
+   "decision": "rejected",
    "perf_index": null,
    "cumulative": 2.8371683108159402,
    "b1": null,
