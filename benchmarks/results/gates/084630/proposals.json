@@ -1,0 +1,39 @@
+{
+  "run_id": "084630",
+  "cycle": "084630",
+  "branch": "bench-dev-improved-084630-agent1",
+  "filed_at": "2026-12-22T08:48:05+08:00",
+  "proposals": [
+    {
+      "id": "084630-p1",
+      "lane": "lane1-readonly",
+      "title": "Add a read-only arm: a ledger row's base_sha must be the base its verdict names",
+      "why": "the base is written twice per modern round (ledger row and no_gate/gate artifact); readers bind the row to the artifact on kind, perf index and suite, and the artifact's base to the measurement beside it, but never the two bases to each other. Measured: 130 rows state a base on both sides and all 130 agree; 1257 older rows never carried the field.",
+      "files": [
+        "scripts/check_release_state.py",
+        "tests/test_check_release_state_row_base_sha_is_the_base_its_verdict_names.py"
+      ],
+      "timed_path_touched": false
+    },
+    {
+      "id": "084630-p2",
+      "lane": "lane2-perf",
+      "title": "Widen the fused attention tile from 32 to 64 keys",
+      "why": "Halves per-tile loop overhead in the AVX2 decode attention inner loop; needs a gate to price it.",
+      "files": [
+        "mini_vllm/attention.py"
+      ],
+      "timed_path_touched": true
+    },
+    {
+      "id": "084630-p3",
+      "lane": "lane3-bench",
+      "title": "Carry the per-repetition first-token series in raw.json",
+      "why": "Lets the accuracy artefact and the latency spread be audited from one file.",
+      "files": [
+        "benchmarks/bench_serving.py"
+      ],
+      "timed_path_touched": true
+    }
+  ]
+}

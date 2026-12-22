@@ -55051,3 +55051,13 @@ lane1 提的第一百四十一号只读臂是「门禁内嵌的 `accuracy` 块�
 两道检查最终全绿：`check_release_state.py --ref HEAD` 报 `problems: []`，`check_evidence.py` 为 `RESULT: PASS`（ERRORS 0，仅剩既有 WARN）。
 
 全量切片 266 个文件，实测 **4194 passed / 0 failed**（473.34s），与 `pytest.json` 的预测一致（4178 + 16）。
+
+## 7.944 第 084630 轮：账本行盖的 base 必须是它自己那份判词盖的 base（新增只读臂，无性能主张）
+
+现代轮次的 base 写了两遍：一遍在登记它的账本行里，一遍在旁边的判词产物（`no_gate.json` 或 `gate.json`）里。读账本行的臂把它的 kind、perf_index、test_suite 与产物对齐，读产物的臂把它的 base 与旁边的测量对齐——**没有一条臂把这两个 base 并排放过**。于是行可以把这一轮登记成从某个提交切出，而它引用的产物记着另一个提交，上面那些读全部照绿。
+
+判一条：两侧都写着非空字符串时，必须指同一个提交（短 sha 互为前缀即可，与别处一致）。没有 `base_sha` 的老行（1257 条，这个字段是后来才有的）、没有判词产物、产物没写 base、以及任一侧不是字符串的都不判。
+
+实测 **130 条行两侧都盖着 base，130 条全部指同一个提交**。
+
+新增 `tests/test_check_release_state_row_base_sha_is_the_base_its_verdict_names.py`（16 个用例），先与 `tests/test_release_state.py` 一起跑（41 passed）再提交。切片 267 个文件，基线 4194 → 4210（+16）。

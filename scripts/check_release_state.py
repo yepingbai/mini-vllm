@@ -11485,6 +11485,64 @@ def _pytest_scope_file_names_its_own_round_unbound(root) -> list[str]:
     return bad
 
 
+def _row_base_sha_is_the_base_its_verdict_names_unbound(root) -> list[str]:
+    """A row's ``base_sha`` has to be the base its own verdict names.
+
+    The base is written twice for every modern round: once in the ledger row
+    that registers it and once in the verdict artifact beside it
+    (``no_gate.json`` or ``gate.json``).  The readers that open the row bind its
+    kind, its performance index and its suite to the artifact, and the readers
+    that open the artifact bind its base to the measurement next to it -- no arm
+    read the two bases against each other.  A row may then register a round as
+    branched from one commit while the artifact it cites records another, and
+    every one of those readers stays green.
+
+    Read one relation: where both sides state a non-blank string, the two must
+    name the same commit (a short sha is a prefix of the long one, as elsewhere
+    in this archive).
+
+    Measured: 130 rows state a base on both sides, and every one of them names
+    the base its verdict names.
+
+    Not judged: 1257 older rows that never carried ``base_sha`` (the field
+    arrives late in the schema), a row with no verdict artifact, a verdict that
+    states no base, and either side stating something that is not a string.
+    """
+    bad: list[str] = []
+    ledger = Path(root) / "benchmarks" / "ledger"
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    if not ledger.is_dir() or not gates.is_dir():
+        return bad
+    for path in sorted(ledger.glob("*.json")):
+        row = load(path)
+        if not isinstance(row, dict):
+            continue
+        stated = row.get("base_sha")
+        if not isinstance(stated, str) or not stated.strip():
+            continue
+        run = path.stem
+        artifact = None
+        for name in ("no_gate.json", "gate.json"):
+            candidate = gates / run / name
+            if candidate.is_file():
+                artifact = (name, load(candidate))
+                break
+        if artifact is None or not isinstance(artifact[1], dict):
+            continue
+        name, record = artifact
+        named = record.get("base_sha")
+        if not isinstance(named, str) or not named.strip():
+            continue
+        mine = stated.strip()
+        theirs = named.strip()
+        if mine.startswith(theirs) or theirs.startswith(mine):
+            continue
+        bad.append(
+            f"{run}: the row says base_sha {mine!r} but its {name} says {theirs!r}"
+        )
+    return bad
+
+
 def _version_bundle_names_itself_unbound(root) -> list[str]:
     """A version bundle's manifest must name the version it is filed under.
 
@@ -14169,6 +14227,7 @@ def main() -> int:
     bad_gate_round_accuracy_is_the_measurement_beside_it = _gate_round_accuracy_is_the_measurement_beside_it_unbound(root)
     bad_gate_round_measures_the_base_it_branched_from = _gate_round_measures_the_base_it_branched_from_unbound(root)
     bad_pytest_scope_file_names_its_own_round = _pytest_scope_file_names_its_own_round_unbound(root)
+    bad_row_base_sha_is_the_base_its_verdict_names = _row_base_sha_is_the_base_its_verdict_names_unbound(root)
     bad_base_sha_is_a_commit_the_archive_holds = _base_sha_is_a_commit_the_archive_holds_unbound(root)
     bad_version_bundle_lists_only_files_it_holds = _version_bundle_lists_only_files_it_holds_unbound(root)
     bad_version_baseline_ref_is_the_prerelease = _version_baseline_ref_is_the_prerelease_unbound(root)
@@ -14750,6 +14809,9 @@ def main() -> int:
         (not bad_pytest_scope_file_names_its_own_round,
          "a pytest scope file does not belong to the round that ran it: "
          + "; ".join(bad_pytest_scope_file_names_its_own_round)),
+        (not bad_row_base_sha_is_the_base_its_verdict_names,
+         "a row's base_sha is not the base its verdict names: "
+         + "; ".join(bad_row_base_sha_is_the_base_its_verdict_names)),
         (not bad_base_sha_is_a_commit_the_archive_holds,
          "a round's base_sha is not a commit the archive holds: "
          + "; ".join(bad_base_sha_is_a_commit_the_archive_holds)),

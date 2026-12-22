@@ -1,0 +1,44 @@
+{
+  "run_id": "084630",
+  "cycle": "084630",
+  "branch": "bench-dev-improved-084630-agent1",
+  "kind": "no_gate",
+  "decision": "rejected",
+  "perf_index": null,
+  "base_sha": "23a627c7236ec4f89779095b631003f2f9008a45",
+  "changed_files": [
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_row_base_sha_is_the_base_its_verdict_names.py",
+    "benchmarks/results/gates/084630/proposals.json",
+    "benchmarks/results/gates/084630/proposals_decision.json",
+    "benchmarks/results/gates/084630/no_gate.json",
+    "benchmarks/results/gates/084630/pytest.json",
+    "benchmarks/ledger/084630.json",
+    "docs/CYCLE_RUNBOOK.md"
+  ],
+  "timed_path_untouched": true,
+  "one_variable": "one read-only arm in scripts/check_release_state.py plus its test module; no timed path touched",
+  "test_suite": {
+    "files": 267,
+    "passed": 4210,
+    "failed": 0
+  },
+  "failure_reasons": [
+    "no_perf_claim"
+  ],
+  "reason": "perf route measured exhausted: this round files a read-only reader (a row's base_sha must be the base its verdict names) instead of a timed-path change, so no gate is burned and no perf claim is made",
+  "proposals": {
+    "approved": "084630-p1",
+    "filed": [
+      "084630-p1",
+      "084630-p2",
+      "084630-p3"
+    ],
+    "record": "benchmarks/results/gates/084630/proposals_decision.json"
+  },
+  "main_touched": false,
+  "passed": false,
+  "schema_version": 1,
+  "regenerated_artifacts_by_publish": true,
+  "approval": "APPROVED:084630-p1"
+}
