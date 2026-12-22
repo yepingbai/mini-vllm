@@ -12687,6 +12687,49 @@ def _pytest_file_names_its_own_round_unbound(root) -> list[str]:
     return bad
 
 
+def _pytest_command_runs_pytest_or_says_it_did_not_unbound(root) -> list[str]:
+    """A gate receipt's ``command`` must be a pytest run or say it did not run.
+
+    ``pytest.json`` records the line that produced its counts in ``command``.
+    Two arms read that line, and both of them skip a command that does not
+    mention pytest -- one to compare it with the scope file, one to compare the
+    recurring ``$(cat ...)`` expansion -- so a receipt may record a command that
+    ran something else entirely (a shell probe, an editor session, a hand-written
+    note) and both readers treat it as "the older shape" and stay green, while
+    the counts beside it claim a slice that was run.
+
+    Read one relation per receipt: where a command is recorded, it is one of the
+    two shapes this archive writes -- a line that invokes pytest, or an explicit
+    ``not run: ...`` note saying no slice was executed.
+
+    Measured: 1045 receipts record a command, 1043 of them invoke pytest and the
+    other two are the ``not run: ...`` notes the two no-change rounds wrote.
+
+    Not judged: a receipt with no ``command``, a blank one, a value that is not a
+    string, a directory with no receipt at all, and a receipt whose shape is not
+    an object.
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    if not gates.is_dir():
+        return bad
+    for path in sorted(gates.glob("*/pytest.json")):
+        doc = load(path)
+        if not isinstance(doc, dict):
+            continue
+        command = doc.get("command")
+        if not isinstance(command, str) or not command.strip():
+            continue
+        stated = command.strip()
+        if "pytest" in stated or stated.lower().startswith("not run"):
+            continue
+        bad.append(
+            f"{path.parent.name}: pytest.json records the command {stated[:60]!r}, "
+            f"which neither invokes pytest nor says the slice did not run"
+        )
+    return bad
+
+
 def _version_bundle_names_itself_unbound(root) -> list[str]:
     """A version bundle's manifest must name the version it is filed under.
 
@@ -15393,6 +15436,7 @@ def main() -> int:
     bad_row_proposal_record_is_the_filing_of_its_own_round = _row_proposal_record_is_the_filing_of_its_own_round_unbound(root)
     bad_runbook_section_carries_prose = _runbook_section_carries_prose_unbound(root)
     bad_pytest_file_names_its_own_round = _pytest_file_names_its_own_round_unbound(root)
+    bad_pytest_command_runs_pytest_or_says_it_did_not = _pytest_command_runs_pytest_or_says_it_did_not_unbound(root)
     bad_base_sha_is_a_commit_the_archive_holds = _base_sha_is_a_commit_the_archive_holds_unbound(root)
     bad_version_bundle_lists_only_files_it_holds = _version_bundle_lists_only_files_it_holds_unbound(root)
     bad_version_baseline_ref_is_the_prerelease = _version_baseline_ref_is_the_prerelease_unbound(root)
@@ -16040,6 +16084,9 @@ def main() -> int:
         (not bad_pytest_file_names_its_own_round,
          "a gate receipt names a round it does not sit in: "
          + "; ".join(bad_pytest_file_names_its_own_round)),
+        (not bad_pytest_command_runs_pytest_or_says_it_did_not,
+         "a gate receipt records a command that is neither a pytest run nor a not-run note: "
+         + "; ".join(bad_pytest_command_runs_pytest_or_says_it_did_not)),
         (not bad_base_sha_is_a_commit_the_archive_holds,
          "a round's base_sha is not a commit the archive holds: "
          + "; ".join(bad_base_sha_is_a_commit_the_archive_holds)),

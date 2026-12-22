@@ -1,0 +1,36 @@
+{
+  "run_id": "144814",
+  "cycle": "144814",
+  "branch": "bench-dev-improved-144814-agent1",
+  "base_sha": "eb3b5924f8808b7025d15680c7ade6328b08422e",
+  "filed": [
+    "144814-p1",
+    "144814-p2",
+    "144814-p3"
+  ],
+  "lane_count": 3,
+  "approved": {
+    "id": "144814-p1",
+    "title": "A gate receipt's command must be a pytest run or a not-run note",
+    "landed": {
+      "commit": null,
+      "files": [
+        "scripts/check_release_state.py",
+        "tests/test_check_release_state_pytest_command_runs_pytest_or_says_it_did_not.py"
+      ]
+    }
+  },
+  "rejected": [
+    {
+      "id": "144814-p2",
+      "reason": "timed path: the decode perf route is measured exhausted; a code change cannot be judged this round"
+    },
+    {
+      "id": "144814-p3",
+      "reason": "timed path and a second variable; keep one variable per round"
+    }
+  ],
+  "one_variable": true,
+  "tl_approval": "APPROVED:144814-p1",
+  "decided_at": "2026-12-22T14:48:30+08:00"
+}

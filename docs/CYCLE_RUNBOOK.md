@@ -55616,3 +55616,24 @@ A321 等告警不变）。
 
 全量切片 288 文件报告 4543 passed，与 `pytest.json.passed` 一致。结论保持
 `rejected`：`no_perf_claim`，只读读取臂无法推动性能指标。
+
+## 7.989 第 144814 轮：新臂 —— 回执记录的命令必须真跑 pytest，或明说没跑
+
+Lane: correctness。分支 `bench-dev-improved-144814-agent1`，base `eb3b5924`。
+批准 1 条（`144814-p1`），两条性能提案按 measured-exhausted 的计时路径驳回，仍是
+`no_gate` 工具轮，不提交性能声称。
+
+新臂 `_pytest_command_runs_pytest_or_says_it_did_not_unbound`：`pytest.json` 里
+记录的 `command` 只有两种合法形状——一行调用 pytest，或一句 `not run: ...` 说明这轮
+没有跑切片。读这一行的两条臂（一条比对 scope 文件、一条比对 `$(cat ...)` 展开）都在
+"命令里没有 pytest"时直接跳过，把跑别的东西的命令当成"早期形状"放行，于是回执可以
+记着一条 shell 探测或手写笔记，旁边的计数却声称跑过切片。实测 1045 条带 command 的
+回执，1043 条调用 pytest，另 2 条正是两个无改动轮写下的 `not run:` 说明。
+
+测试模块 `tests/test_check_release_state_pytest_command_runs_pytest_or_says_it_did_not.py`，
+15 例；与 `tests/test_release_state.py` 一起 40 passed。切片 288 → 289 文件，
+4543 → 4558 passed。
+
+产物：`benchmarks/results/gates/144814/`（`proposals.json`、`proposals_decision.json`、
+`no_gate.json`、`pytest.json`）与 `benchmarks/ledger/144814.json`，decision
+`rejected`，`failure_reasons` `["no_perf_claim"]`。
