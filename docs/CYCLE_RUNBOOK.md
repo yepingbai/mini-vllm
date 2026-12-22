@@ -56340,3 +56340,14 @@ scope，breaks 0。新臂：`_pytest_command_reads_the_scope_it_cites_unbound`�
 手写行、行还没机器化的年代），以及 023003 的判定名在转录时丢了时间戳、成了
 `bench-dev-improved--agent1`。档案只追加不改写，故这 12 个列入
 `VERDICT_BRANCH_ECHO_GRANDFATHERED`。新臂：`_verdict_branch_is_the_rows_unbound`，17 个用例。
+
+## 8.047 第 011737 轮：收敛结果与发布
+
+- 施工提交 `8f7a1acb`（T+41s，在 T+6 盒内）；产物提交 `912efcd6`；决策提交 `983eae0f`。
+- 切片：315 → 316 个文件（新增 1 个测试模块），`4967 + 17 = 4984`；
+  实际全量切片 `4984 passed in 468.96s`，与预测一致。
+- `check_release_state.py --ref HEAD` → `problems: []`；
+  `check_evidence.py` → `RESULT: PASS`，`ERRORS: 0`，`WARNINGS: 945`（全部为既有建议项，
+  其中 A220 是本轮自身的 filed-approval 建议项，历轮同形）。
+- 无 perf 主张，`perf_index: null`，ledger `decision: rejected`，`tl_signoff: REJECTED`，版本链不推进（仍为 v011）。
+- 合入 `prerelease`：`1c56e137..983eae0f`。
