@@ -1,9 +1,9 @@
 {
- "generated_at": "2026-12-22T16:49:43+0800",
+ "generated_at": "2026-12-22T16:53:14+0800",
  "git": {
-  "branch": "bench-dev-improved-164848-agent1",
-  "head_sha": "fc3cb54d",
-  "head_subject": "bench: close cycle 162815 (runbook post)"
+  "branch": "prerelease",
+  "head_sha": "b322f76b",
+  "head_subject": "bench: record cycle 164848 as a construction timeout"
  },
  "summary": {
   "cycles": 1649,
