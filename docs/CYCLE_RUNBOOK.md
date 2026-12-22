@@ -55781,3 +55781,24 @@ A321 等告警不变）。
 
 全量切片 293 文件报告 4617 passed（423.38s），与 `pytest.json.passed` 一致。结论保持
 `rejected`：`no_perf_claim`，只读读取臂无法推动性能指标。
+
+## 7.999 第 162815 轮：新臂 —— 发布戳点到的每个 ref 都必须含它那个 head
+
+Lane: correctness。分支 `bench-dev-improved-162815-agent1`，base `6bcdc9e4`。
+批准 1 条（`162815-p1`），两条性能提案按 measured-exhausted 的计时路径驳回，仍是
+`no_gate` 工具轮，不提交性能声称。
+
+新臂 `_published_refs_contain_the_head_they_name_unbound`：`pytest.json.published` 里
+`refs_containing` 列出的每个 ref 必须存在，且 `final_head` 是它的祖先；同一 ref 不能列两次。
+head 的树已由上一轮的臂对过，可达性这句声明却没人读：回执可以列一个从未推进到该提交的
+分支（提交后 push 失败，或整段抄自别轮），信这份清单的人 fetch 下来拿不到回执描述的这轮；
+清单还是集合，一个分支写两遍就是把一个分支数成两处可达。实测 465 份回执写了这对值，
+668 条 ref 条目，全部存在、全部含其 head，没有一份重复。
+
+测试模块 `tests/test_check_release_state_published_refs_contain_the_head_they_name.py`，
+14 例（临时 git 仓库造落后分支、缺失分支与重复条目）；与 `tests/test_release_state.py`
+一起 39 passed。切片 293 → 294 文件，4617 → 4631 passed。
+
+产物：`benchmarks/results/gates/162815/`（`proposals.json`、`proposals_decision.json`、
+`no_gate.json`、`pytest.json`）与 `benchmarks/ledger/162815.json`，decision
+`rejected`，`failure_reasons` `["no_perf_claim"]`。

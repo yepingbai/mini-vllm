@@ -12957,6 +12957,93 @@ def _published_tree_is_the_tree_of_its_head_unbound(root) -> list[str]:
     return bad
 
 
+def _published_refs_contain_the_head_they_name_unbound(root) -> list[str]:
+    """Every ref a publish receipt says contains its head must contain it.
+
+    ``pytest.json.published`` closes the receipt with the refs the publish step
+    left the commit reachable from -- ``refs_containing`` -- beside ``final_head``.
+    The tree of that head is compared by its own arm; the *reachability* claim was
+    read by nobody, so a receipt could list a ref that never advanced to the commit
+    (the publish failed after the commit, or the stanza was copied from another
+    round) and a reader who trusts the list would fetch a branch that does not hold
+    the round it says it holds.  The list is also a collection: the same ref named
+    twice counts two claims about one branch.
+
+    Read one relation per receipt: where the stanza states both the head and the
+    list, every ref listed opens and the head is an ancestor of it, and no ref is
+    named twice.
+
+    Measured: 465 receipts state the pair, 668 ref entries between them, every ref
+    opens, every head is reachable from every ref listed beside it, and no list
+    repeats a name.
+
+    Not judged: a receipt with no ``published`` stanza, a stanza that states only
+    one of the two, an empty list (a commit can be reachable from no ref while it is
+    still in flight), a value that is not a string, a blank value, a directory with
+    no receipt, and a receipt whose shape is not an object.
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    if not gates.is_dir():
+        return bad
+    try:
+        probe = subprocess.run(
+            ["git", "-C", str(root), "rev-parse", "--git-dir"],
+            capture_output=True,
+            text=True,
+        )
+    except (OSError, subprocess.SubprocessError):
+        return bad
+    if probe.returncode != 0:
+        return bad
+    resolved: dict[str, "str | None"] = {}
+    for path in sorted(gates.glob("*/pytest.json")):
+        doc = load(path)
+        if not isinstance(doc, dict):
+            continue
+        published = doc.get("published")
+        if not isinstance(published, dict):
+            continue
+        head = published.get("final_head")
+        refs = published.get("refs_containing")
+        if not (isinstance(head, str) and head.strip()):
+            continue
+        if not isinstance(refs, list) or not refs:
+            continue
+        head = head.strip()
+        run = path.parent.name
+        named: list[str] = []
+        for ref in refs:
+            if not (isinstance(ref, str) and ref.strip()):
+                continue
+            named.append(ref.strip())
+        if len(set(named)) != len(named):
+            seen_once: set[str] = set()
+            repeated = sorted({r for r in named if r in seen_once or seen_once.add(r)})
+            bad.append(
+                f"{run}: published refs_containing names {', '.join(repeated)} more than "
+                f"once, so one branch is counted as two places the head is reachable from"
+            )
+        for ref in named:
+            if ref not in resolved:
+                code, out = git(root, "rev-parse", "--verify", "--quiet", ref)
+                resolved[ref] = out if code == 0 and out else None
+            if resolved[ref] is None:
+                bad.append(
+                    f"{run}: published refs_containing names {ref!r}, which this clone "
+                    f"does not hold, so the receipt points at a branch that is not here"
+                )
+                continue
+            code, _ = git(root, "merge-base", "--is-ancestor", head, ref)
+            if code != 0:
+                bad.append(
+                    f"{run}: published says {head!r} is reachable from {ref!r}, but the "
+                    f"head is not an ancestor of that ref, so a reader who fetches it "
+                    f"does not get the round the receipt describes"
+                )
+    return bad
+
+
 def _version_bundle_names_itself_unbound(root) -> list[str]:
     """A version bundle's manifest must name the version it is filed under.
 
@@ -15668,6 +15755,7 @@ def main() -> int:
     bad_decision_base_sha_is_the_base_its_row_registers = _decision_base_sha_is_the_base_its_row_registers_unbound(root)
     bad_pytest_scope_file_is_outside_the_tree = _pytest_scope_file_is_outside_the_tree_unbound(root)
     bad_published_tree_is_the_tree_of_its_head = _published_tree_is_the_tree_of_its_head_unbound(root)
+    bad_published_refs_contain_the_head_they_name = _published_refs_contain_the_head_they_name_unbound(root)
     bad_base_sha_is_a_commit_the_archive_holds = _base_sha_is_a_commit_the_archive_holds_unbound(root)
     bad_version_bundle_lists_only_files_it_holds = _version_bundle_lists_only_files_it_holds_unbound(root)
     bad_version_baseline_ref_is_the_prerelease = _version_baseline_ref_is_the_prerelease_unbound(root)
@@ -16330,6 +16418,9 @@ def main() -> int:
         (not bad_published_tree_is_the_tree_of_its_head,
          "a publish receipt's tree is not the tree of its head: "
          + "; ".join(bad_published_tree_is_the_tree_of_its_head)),
+        (not bad_published_refs_contain_the_head_they_name,
+         "a publish receipt names a ref that does not contain its head: "
+         + "; ".join(bad_published_refs_contain_the_head_they_name)),
         (not bad_base_sha_is_a_commit_the_archive_holds,
          "a round's base_sha is not a commit the archive holds: "
          + "; ".join(bad_base_sha_is_a_commit_the_archive_holds)),
