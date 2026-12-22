@@ -55061,3 +55061,15 @@ lane1 提的第一百四十一号只读臂是「门禁内嵌的 `accuracy` 块�
 实测 **130 条行两侧都盖着 base，130 条全部指同一个提交**。
 
 新增 `tests/test_check_release_state_row_base_sha_is_the_base_its_verdict_names.py`（16 个用例），先与 `tests/test_release_state.py` 一起跑（41 passed）再提交。切片 267 个文件，基线 4194 → 4210（+16）。
+
+## 7.945 第 084630 轮：收敛结果与发布（附一次看板时间戳返工）
+
+裁决 rejected（新增只读臂，无性能主张），`perf_index` 记为 `-`，定时路径一字未动。
+
+施工 `c0cfca24`、裁决 `26813404`，以 `-x` 摘到 `prerelease`（`245a02af` / `a328bea7`）。施工在 T+1:32 就提交了；整轮约 21 分钟，多出来的时间是下面这次返工。
+
+**返工（记录在案）**：`prelease_publish.py` 先把看板按发布时刻盖了 `2026-12-22T08:48:02+0800`，而账本行的 `created_at` 是 `08:48:05+08:00`，于是“看板盖在它汇总的那条账本行之前”（`problems` 一条，两块看板各一处）。行的时刻已经进了 `gate_registry.json` 的摘要、也过了只追加闸门，所以修的是看板这一侧：重跑一次 `prelease_publish.py --run-id 084630`（3.6s）把看板重盖到当时，摘要随之一致。这也顺带证明发布工具是幂等的——重跑只重盖、不改行。
+
+两道检查最终全绿：`check_release_state.py --ref HEAD` 报 `problems: []`，`check_evidence.py` 为 `RESULT: PASS`（ERRORS 0，仅剩既有 WARN）。
+
+全量切片 267 个文件，实测 **4210 passed / 0 failed**（478.53s），与 `pytest.json` 的预测一致（4194 + 16）。
