@@ -18,7 +18,7 @@
     ],
     "timed_path_touched": false,
     "landed": {
-      "commit": null,
+      "commit": "20bc07d0",
       "files": [
         "scripts/check_release_state.py",
         "tests/test_check_release_state_pytest_run_id_is_the_round_its_verdict_names.py"
