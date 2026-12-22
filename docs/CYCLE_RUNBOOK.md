@@ -56277,3 +56277,16 @@ breaks 0。3 个既成行（160133/162206/163340 引的是外来回执，`passed
   `check_evidence.py` → `RESULT: PASS`，`ERRORS: 0`，`WARNINGS: 939`（全部为既有建议项）。
 - 无 perf 主张，`perf_index: null`，ledger `decision: rejected`，`tl_signoff: REJECTED`，版本链不推进（仍为 v011）。
 - 合入 `prerelease`：`095488a2..75d8af76`。
+
+## 8.042 第 003651 轮：新臂 —— 一轮的 base_sha 在判定和账本行里必须是同一个提交
+
+本轮无 perf 主张（timed path 已测穷），按 no_gate 工具轮走：只给
+`scripts/check_release_state.py` 增加一条只读读取臂，一个变量。
+
+关系：`base_sha` 是这轮从哪里起的那个提交，它写两遍——写进回执旁那份判定，也写进
+归档它的账本行。已有的臂一次只读一边（判定侧与提交、分支互相对），于是两份记录可以
+各指一个起点而所有臂都不响，读者问「这轮建在什么上」会拿到两个答案。
+
+按轮读一条关系：两边都写了 `base_sha` 时必须是同一个提交，按字面比（档案里一律是
+完整小写 sha）。实测：160 轮两侧都写，全部一致，breaks 0。新臂：
+`_verdict_base_sha_is_the_rows_unbound`，17 个用例。

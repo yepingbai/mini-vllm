@@ -14166,6 +14166,51 @@ def _pytest_scope_names_its_own_round_unbound(root) -> list[str]:
     return bad
 
 
+def _verdict_base_sha_is_the_rows_unbound(root) -> list[str]:
+    """The commit a round started from must be the one its row files too.
+
+    ``base_sha`` is the commit a round branched from, and it is written twice: on
+    the verdict beside the receipt, and on the ledger row that archives the round.
+    The arms that read ``base_sha`` read it on one side at a time -- a verdict's is
+    checked against the commits and the branches -- so the two records could name
+    different starting points and every arm would stay green, leaving a reader who
+    asks what the round built on with two answers.
+
+    Read one relation per round: where both records state a ``base_sha``, they are
+    the same commit, compared as written (the archive stores full lower-case shas
+    throughout).  Measured: 160 rounds state both and all 160 agree.  Not judged: a
+    round whose verdict pointer is missing, a verdict that is not an object, a
+    ``base_sha`` that is absent, empty or not a string on either side.
+    """
+    bad: list[str] = []
+    base = Path(root)
+    ledger = base / "benchmarks" / "ledger"
+    if not ledger.is_dir():
+        return bad
+    for path in sorted(ledger.glob("*.json")):
+        row = load(path)
+        if not isinstance(row, dict):
+            continue
+        pointer = row.get("gate_artifact")
+        mine = row.get("base_sha")
+        if not isinstance(pointer, str) or not pointer.strip():
+            continue
+        if not isinstance(mine, str) or not mine.strip():
+            continue
+        verdict = load(base / pointer.strip())
+        if not isinstance(verdict, dict):
+            continue
+        theirs = verdict.get("base_sha")
+        if not isinstance(theirs, str) or not theirs.strip():
+            continue
+        if mine.strip() != theirs.strip():
+            bad.append(
+                f"{path.stem}: the row files base_sha {mine.strip()[:12]}, but the "
+                f"verdict beside its receipt files {theirs.strip()[:12]}"
+            )
+    return bad
+
+
 def _version_bundle_names_itself_unbound(root) -> list[str]:
     """A version bundle's manifest must name the version it is filed under.
 
@@ -16898,6 +16943,7 @@ def main() -> int:
     bad_row_suite_is_the_verdict_beside_its_receipt = _row_suite_is_the_verdict_beside_its_receipt_unbound(root)
     bad_verdict_changed_files_are_the_rows = _verdict_changed_files_are_the_rows_unbound(root)
     bad_pytest_scope_names_its_own_round = _pytest_scope_names_its_own_round_unbound(root)
+    bad_verdict_base_sha_is_the_rows = _verdict_base_sha_is_the_rows_unbound(root)
     bad_version_bundle_lists_only_files_it_holds = _version_bundle_lists_only_files_it_holds_unbound(root)
     bad_version_baseline_ref_is_the_prerelease = _version_baseline_ref_is_the_prerelease_unbound(root)
     bad_version_snapshot_follows_the_release_it_records = _version_snapshot_follows_the_release_it_records_unbound(root)
@@ -17622,6 +17668,9 @@ def main() -> int:
         (not bad_pytest_scope_names_its_own_round,
          "a pytest report cites another round's scope: "
          + "; ".join(bad_pytest_scope_names_its_own_round)),
+        (not bad_verdict_base_sha_is_the_rows,
+         "a round states two base commits: "
+         + "; ".join(bad_verdict_base_sha_is_the_rows)),
         (not bad_version_bundle_lists_only_files_it_holds,
          "a version bundle lists a file it does not hold: "
          + "; ".join(bad_version_bundle_lists_only_files_it_holds)),
