@@ -1,0 +1,80 @@
+{
+  "schema_version": 1,
+  "run_id": "235418",
+  "cycle": "235418",
+  "created_at": "2026-12-22T23:55:55+08:00",
+  "branch": "bench-dev-improved-235418-agent1",
+  "proposal_id": "235418-p1",
+  "agent": "agent1",
+  "tl_approval": "APPROVED:235418-p1",
+  "tl_signoff": "REJECTED",
+  "decision": "rejected",
+  "reason": "timed path 已测穷，本轮按 no_gate 工具轮只加一条只读读取臂，不做 perf 主张",
+  "notes": "no_gate 工具轮。新臂 _verdict_changed_files_are_the_rows_unbound：判定里 changed_files 的每一项都必须在账本行里（269 轮绑定，4 个既成轮次列入 VERDICT_CHANGED_GRANDFATHERED，breaks 0）。切片 311 → 312 个文件，4899 + 17 = 4916。下一轮 runbook 后记见 ## 8.039。",
+  "kind": "no_gate",
+  "config": null,
+  "provenance": null,
+  "rounds": null,
+  "model": {
+    "path": null,
+    "sha256": null
+  },
+  "gate_artifact": "benchmarks/results/gates/235418/no_gate.json",
+  "perf_index": null,
+  "candidate": null,
+  "baseline": null,
+  "metrics": null,
+  "accuracy": {
+    "passed": null,
+    "exact": null,
+    "total": null,
+    "token_agreement": null,
+    "mode": null,
+    "git_commit": null,
+    "model_sha256": null,
+    "golden_sha256": null,
+    "invalid_token_ids": null
+  },
+  "failure_reasons": [
+    "no_perf_claim"
+  ],
+  "gates": {
+    "G0_scope": true,
+    "G1_tests": true,
+    "G2_accuracy": false,
+    "G3_performance": false,
+    "G4_reproducibility": null,
+    "G5_review": false,
+    "G6_merge": false
+  },
+  "main_touched": false,
+  "gate_duration_s": null,
+  "base_sha": "5f0ccd997c37cc2d50a6150b8ddceeb4f2bec8bc",
+  "changed_files": [
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_verdict_changed_files_are_the_rows.py",
+    "docs/CYCLE_RUNBOOK.md",
+    "benchmarks/results/gates/235418/proposals.json",
+    "benchmarks/results/gates/235418/proposals_decision.json",
+    "benchmarks/results/gates/235418/no_gate.json",
+    "benchmarks/results/gates/235418/pytest.json",
+    "benchmarks/ledger/235418.json"
+  ],
+  "timed_path_untouched": true,
+  "one_variable": true,
+  "passed": false,
+  "proposals": {
+    "approved": "235418-p1",
+    "filed": [
+      "235418-p1",
+      "235418-p2",
+      "235418-p3"
+    ],
+    "record": "benchmarks/results/gates/235418/proposals_decision.json"
+  },
+  "test_suite": {
+    "files": 312,
+    "passed": 4916,
+    "failed": 0
+  }
+}

@@ -1,0 +1,48 @@
+{
+  "run_id": "235418",
+  "cycle": "235418",
+  "branch": "bench-dev-improved-235418-agent1",
+  "filed_at": "2026-12-22T23:55:55+08:00",
+  "proposals": [
+    {
+      "id": "235418-p1",
+      "lane": "correctness",
+      "title": "判定里声明改过的文件必须在账本行的 changed_files 里",
+      "relation": "gates/<run>/<verdict>.changed_files ⊆ ledger/<run>.json.changed_files",
+      "measured": {
+        "binds": 269,
+        "breaks": 4,
+        "grandfathered": [
+          "160133",
+          "162206",
+          "163340",
+          "231113"
+        ]
+      },
+      "read_only": true,
+      "one_variable": true
+    },
+    {
+      "id": "235418-p2",
+      "lane": "correctness",
+      "title": "账本行 notes 里引的 runbook 小节号必须真有那一节",
+      "relation": "ledger/<run>.json.notes 里的 8.NNN 是 CYCLE_RUNBOOK.md 的标题",
+      "measured": {
+        "citing": 40,
+        "absent": 34
+      },
+      "read_only": true
+    },
+    {
+      "id": "235418-p3",
+      "lane": "tooling",
+      "title": "gate_registry 的 summary 计数必须就是 entries 的计数",
+      "relation": "gate_registry.json.summary.* == entries 上同名计数",
+      "measured": {
+        "binds": 9,
+        "breaks": 0
+      },
+      "read_only": true
+    }
+  ]
+}
