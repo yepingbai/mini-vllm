@@ -56089,3 +56089,13 @@ A321 等告警不变）。
 
 实测：32 条记录、4176 个路径、breaks 0；新增 17 个用例。
 新臂：`_pytest_suite_names_files_the_archive_holds_unbound`。
+
+## 8.027 第 211328 轮：收敛结果与发布
+
+- 施工提交 `008c1b65`（T+2m44s，在 T+6 盒内）；产物提交 `b7361f10`；决策提交 `637294f0`。
+- 切片：306 → 307 个文件（新增 1 个测试模块），`4814 + 17 = 4831`；
+  实际全量切片 `4831 passed in 452.04s`，与预测一致。
+- `check_release_state.py --ref HEAD` → `problems: []`；
+  `check_evidence.py` → `RESULT: PASS`，`ERRORS: 0`，`WARNINGS: 927`（+3 条既有建议项）。
+- 无 perf 主张，`perf_index: null`，ledger `decision: rejected`，`tl_signoff: REJECTED`，版本链不推进（仍为 v011）。
+- 合入 `prerelease`：`792c85ef..9e74a50d`。
