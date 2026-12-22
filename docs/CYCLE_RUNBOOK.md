@@ -55241,3 +55241,13 @@ lane1 提的第一百四十一号只读臂是「门禁内嵌的 `accuracy` 块�
 判定不看：没写切片大小的段落、没点名轮次的段落、轮次缺 `pytest.json`、记录里的 `files` 不是整数。
 
 测试模块 16 例（含两例接线），与 `tests/test_release_state.py` 合跑 41 passed。切片 275 个文件，预测 4339（4323 + 16）。
+
+## 7.961 第 111432 轮：收敛结果与发布
+
+裁决 rejected（新增只读臂，无性能主张），`perf_index` 记为 `-`，定时路径一字未动。
+
+施工 `3efba9e0` 于 T+1:01 提交，裁决紧随其后，两枚一起摘到 `prerelease`，两道检查首跑即绿。
+
+`check_release_state.py --ref HEAD` 报 `problems: []`，`check_evidence.py` 为 `RESULT: PASS`（ERRORS 0，WARNINGS 829；本轮新增同类顾问项：A220/A56/A317）。
+
+全量切片 275 个文件，实测 **4339 passed / 0 failed**（392.55s），与 `pytest.json` 的预测一致（4323 + 16）。整轮约 11 分钟。
