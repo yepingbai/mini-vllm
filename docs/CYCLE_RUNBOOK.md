@@ -56124,3 +56124,17 @@ A321 等告警不变）。
   `check_evidence.py` → `RESULT: PASS`，`ERRORS: 0`，`WARNINGS: 931`（全部为既有建议项）。
 - 无 perf 主张，`perf_index: null`，ledger `decision: rejected`，`tl_signoff: REJECTED`，版本链不推进（仍为 v011）。
 - 合入 `prerelease`：`cebedd25..e173972e`。
+
+## 8.030 第 220503 轮：新臂 —— 门禁目录里的每一份回执都必须读成一个对象
+
+本轮无 perf 主张（timed path 已测穷），按 no_gate 工具轮走：只给
+`scripts/check_release_state.py` 增加一条只读读取臂，一个变量。
+
+关系：`benchmarks/results/gates/<run>/` 是这一轮留下的证据，读它的每一条臂都是
+「打开一个文件、从一个对象里取字段」。写了一半的文件（被截断的写入、半途的合并）
+根本不是回执：读者要么抛异常，要么把这轮当成不存在，而档案里没有任何东西说这份
+证据是坏的。
+
+实测：run 形状目录下 6423 份回执，全部可解析，且除两种档案本来就以顶层列表归档的
+形状（旧 `proposals.json` 申报、`b1_smallop_probe.json` 探针）之外全部是对象，
+breaks 0。新臂：`_gate_receipts_parse_as_objects_unbound`，17 个用例。

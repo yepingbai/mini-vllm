@@ -13872,6 +13872,46 @@ def _gate_dirs_are_rows_the_ledger_files_unbound(root) -> list[str]:
     return bad
 
 
+RECEIPTS_FILED_AS_LISTS = frozenset({"proposals.json", "b1_smallop_probe.json"})
+
+
+def _gate_receipts_parse_as_objects_unbound(root) -> list[str]:
+    """Every receipt a run directory holds must parse as a JSON object.
+
+    A gate directory is the evidence a round leaves behind, and every reader of it
+    opens one file and reads named fields out of one object.  A file that does not
+    parse -- a write cut short, a half-flushed merge -- is not a receipt at all: the
+    reader either raises or treats the round as silent, and nothing in the archive
+    says the evidence is broken.  Measured: 6423 receipts across the run-shaped
+    directories, every one parses, and every one is an object except the two shapes
+    the archive files as top-level lists (the older ``proposals.json`` filings and
+    the b1 dispatch probe).
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    if not gates.is_dir():
+        return bad
+    pattern = re.compile(r"^\d{6}(?:-r\d+)?$")
+    for directory in sorted(p for p in gates.iterdir() if p.is_dir()):
+        run = directory.name
+        if not pattern.match(run):
+            continue
+        for receipt in sorted(directory.iterdir()):
+            if not receipt.is_file() or receipt.suffix != ".json":
+                continue
+            label = f"benchmarks/results/gates/{run}/{receipt.name}"
+            if receipt.name in RECEIPTS_FILED_AS_LISTS:
+                continue
+            try:
+                payload = json.loads(receipt.read_text(encoding="utf-8"))
+            except (OSError, ValueError) as exc:
+                bad.append(f"{label} does not parse as JSON ({type(exc).__name__})")
+                continue
+            if not isinstance(payload, dict):
+                bad.append(f"{label} parses as a {type(payload).__name__}, not a receipt object")
+    return bad
+
+
 def _version_bundle_names_itself_unbound(root) -> list[str]:
     """A version bundle's manifest must name the version it is filed under.
 
@@ -16598,6 +16638,7 @@ def main() -> int:
     bad_file_lists_name_each_file_once = _file_lists_name_each_file_once_unbound(root)
     bad_verdict_filed_ids_are_the_decisions_filed_ids = _verdict_filed_ids_are_the_decisions_filed_ids_unbound(root)
     bad_gate_dirs_are_rows_the_ledger_files = _gate_dirs_are_rows_the_ledger_files_unbound(root)
+    bad_gate_receipts_parse_as_objects = _gate_receipts_parse_as_objects_unbound(root)
     bad_version_bundle_lists_only_files_it_holds = _version_bundle_lists_only_files_it_holds_unbound(root)
     bad_version_baseline_ref_is_the_prerelease = _version_baseline_ref_is_the_prerelease_unbound(root)
     bad_version_snapshot_follows_the_release_it_records = _version_snapshot_follows_the_release_it_records_unbound(root)
@@ -17304,6 +17345,9 @@ def main() -> int:
         (not bad_gate_dirs_are_rows_the_ledger_files,
          "a gate directory holds a run the ledger does not file: "
          + "; ".join(bad_gate_dirs_are_rows_the_ledger_files)),
+        (not bad_gate_receipts_parse_as_objects,
+         "a gate receipt does not read as an object: "
+         + "; ".join(bad_gate_receipts_parse_as_objects)),
         (not bad_version_bundle_lists_only_files_it_holds,
          "a version bundle lists a file it does not hold: "
          + "; ".join(bad_version_bundle_lists_only_files_it_holds)),
