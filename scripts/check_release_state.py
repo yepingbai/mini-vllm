@@ -11916,6 +11916,70 @@ def _ledger_row_cites_a_receipt_from_its_own_round_unbound(root) -> list[str]:
     return bad
 
 
+LEDGER_SUITE_ECHO_GRANDFATHERED = LEDGER_FOREIGN_RECEIPT_GRANDFATHERED
+
+
+def _ledger_row_suite_matches_the_record_beside_its_receipt_unbound(root) -> list[str]:
+    """A row's suite counts must be the counts filed beside the receipt it cites.
+
+    One arm already compares a row's ``test_suite`` to an artifact -- but only
+    when the row carries an explicit ``test_suite.artifact`` pointer, which most
+    rows do not: they name the round through ``gate_artifact`` alone, and the
+    suite record sits in that same directory as ``pytest.json``.  So for the bulk
+    of the archive nothing tied the numbers a row reports to the record in its own
+    run directory, and a row could claim a green slice while the ``pytest.json``
+    beside its receipt reported failures.
+
+    Read one relation per row: take the parent directory of ``gate_artifact``,
+    open the ``pytest.json`` filed there, and compare the counts both sides state
+    as integers (``passed``, ``failed``, ``files``).  A count only one side states
+    is not a difference.
+
+    Measured: 255 rows resolve to a sibling ``pytest.json`` and state ``passed``
+    and ``failed``; 252 repeat both exactly, and the 31 that also state ``files``
+    repeat it too.  The three exceptions -- ``160133``, ``162206`` and ``163340``
+    -- are the batch-written rows that record the work of round ``153703`` and
+    cite its receipt, so their own suite counts legitimately describe a different
+    run; they are grandfathered under the same set as the receipt-ownership arm.
+
+    Not judged: a row without ``gate_artifact`` or ``test_suite``, a cited
+    directory with no ``pytest.json``, a record that will not parse or is not a
+    mapping, a count that is not an integer (booleans included), and a row that
+    is not a JSON object.
+    """
+    bad: list[str] = []
+    base = Path(root)
+    for path in sorted((base / "benchmarks" / "ledger").glob("*.json")):
+        row = load(path)
+        if not isinstance(row, dict):
+            continue
+        suite = row.get("test_suite")
+        pointer = row.get("gate_artifact")
+        if not isinstance(suite, dict) or not isinstance(pointer, str) or not pointer.strip():
+            continue
+        where = (base / pointer.strip()).parent / "pytest.json"
+        if not where.is_file():
+            continue
+        record = load(where)
+        if not isinstance(record, dict):
+            continue
+        if path.stem in LEDGER_SUITE_ECHO_GRANDFATHERED:
+            continue
+        for key in ("passed", "failed", "files"):
+            claimed = suite.get(key)
+            filed = record.get(key)
+            if not isinstance(claimed, int) or isinstance(claimed, bool):
+                continue
+            if not isinstance(filed, int) or isinstance(filed, bool):
+                continue
+            if claimed != filed:
+                bad.append(
+                    f"ledger/{path.stem}.json reports {key}={claimed} but the "
+                    f"pytest.json beside its receipt records {filed}"
+                )
+    return bad
+
+
 def _version_bundle_names_itself_unbound(root) -> list[str]:
     """A version bundle's manifest must name the version it is filed under.
 
@@ -14607,6 +14671,7 @@ def main() -> int:
     bad_artifact_cycle_and_run_id_name_the_same_round = _artifact_cycle_and_run_id_name_the_same_round_unbound(root)
     bad_ledger_created_at_falls_inside_its_round = _ledger_created_at_falls_inside_its_round_unbound(root)
     bad_ledger_row_cites_a_receipt_from_its_own_round = _ledger_row_cites_a_receipt_from_its_own_round_unbound(root)
+    bad_ledger_row_suite_matches_the_record_beside_its_receipt = _ledger_row_suite_matches_the_record_beside_its_receipt_unbound(root)
     bad_base_sha_is_a_commit_the_archive_holds = _base_sha_is_a_commit_the_archive_holds_unbound(root)
     bad_version_bundle_lists_only_files_it_holds = _version_bundle_lists_only_files_it_holds_unbound(root)
     bad_version_baseline_ref_is_the_prerelease = _version_baseline_ref_is_the_prerelease_unbound(root)
@@ -15209,6 +15274,9 @@ def main() -> int:
         (not bad_ledger_row_cites_a_receipt_from_its_own_round,
          "a ledger row cites another round's receipt: "
          + "; ".join(bad_ledger_row_cites_a_receipt_from_its_own_round)),
+        (not bad_ledger_row_suite_matches_the_record_beside_its_receipt,
+         "a ledger row's suite counts differ from the record beside its receipt: "
+         + "; ".join(bad_ledger_row_suite_matches_the_record_beside_its_receipt)),
         (not bad_base_sha_is_a_commit_the_archive_holds,
          "a round's base_sha is not a commit the archive holds: "
          + "; ".join(bad_base_sha_is_a_commit_the_archive_holds)),

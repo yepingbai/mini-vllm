@@ -55203,3 +55203,17 @@ lane1 提的第一百四十一号只读臂是「门禁内嵌的 `accuracy` 块�
 `check_release_state.py --ref HEAD` 报 `problems: []`，`check_evidence.py` 为 `RESULT: PASS`（ERRORS 0，WARNINGS 823；本轮新增同类顾问项：A220/A56/A317）。
 
 全量切片 273 个文件，实测 **4307 passed / 0 failed**（388.70s），与 `pytest.json` 的预测一致（4290 + 17）。整轮约 12 分钟。
+
+## 7.958 第 110048 轮：新臂 —— 账本行的套件数字必须等于自己收据旁的记录
+
+性能路线已测尽，本轮仍是 no_gate 工具轮：一条只读臂加一个测试模块，定时路径不动。
+
+动机：已有一条臂把行的 `test_suite` 和产物对比，但它只认行里显式的 `test_suite.artifact` 指针 —— 而绝大多数行根本没有这个字段，它们只通过 `gate_artifact` 指轮次，套件记录就躺在同一目录的 `pytest.json` 里。于是归档的主体部分，行报的数字和它自己运行目录里的记录之间没有任何约束：行可以声称切片全绿，而旁边的 `pytest.json` 记着失败。
+
+判据：取 `gate_artifact` 的父目录，打开其中的 `pytest.json`，比较双方都以整数写出的 `passed`/`failed`/`files`。只有一边写的数字不算差异。
+
+实测：255 行能解析到同目录的 `pytest.json`，且都写了 `passed` 和 `failed`；252 行两个数字完全一致，其中 31 行还写了 `files`，也一致。三个例外 `160133`/`162206`/`163340` 是那批记录 `153703` 工作的行、引的也是那一轮的收据，它们自己的套件数字理应描述另一轮，沿用收据归属臂的同一个豁免集。
+
+判定不看：没有 `gate_artifact` 或 `test_suite` 的行、被引目录里没有 `pytest.json`、读不出或非映射的记录、不是整数的计数（布尔也不算），以及非 JSON 对象的行。
+
+测试模块 16 例（含两例接线），与 `tests/test_release_state.py` 合跑 41 passed。切片 274 个文件，预测 4323（4307 + 16）。
