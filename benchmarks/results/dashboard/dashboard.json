@@ -1,9 +1,9 @@
 {
- "generated_at": "2026-12-22T16:29:57+0800",
+ "generated_at": "2026-12-22T16:33:31+0800",
  "git": {
-  "branch": "bench-dev-improved-162815-agent1",
-  "head_sha": "6bcdc9e4",
-  "head_subject": "bench: close cycle 161215 (runbook post)"
+  "branch": "prerelease",
+  "head_sha": "8596fa6d",
+  "head_subject": "bench: file cycle 162815 decision record"
  },
  "summary": {
   "cycles": 1648,

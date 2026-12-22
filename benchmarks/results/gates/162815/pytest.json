@@ -16,12 +16,10 @@
   "skipped": 0,
   "note": "4617 + 14 = 4631; the new module is the 294th file",
   "published": {
-    "final_head": "6bcdc9e492e13e573a4e9ebfb79d7208cb828466",
-    "final_tree": "408b503bf46de8918d5cab9ca6f6a270449981e9",
+    "final_head": "8596fa6d5922a86f3db83e075b6066f036ddebff",
+    "final_tree": "5bf9a0f226ceded4f32b6216498ecbb7f4f1a95b",
     "refs_containing": [
-      "refs/heads/bench-dev-improved-162815-agent1",
-      "refs/heads/prerelease",
-      "refs/remotes/origin/prerelease"
+      "refs/heads/prerelease"
     ],
     "contract": "run-tree-sha/1"
   }
