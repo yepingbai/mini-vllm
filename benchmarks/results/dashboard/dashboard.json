@@ -1,9 +1,9 @@
 {
- "generated_at": "2026-12-22T16:53:14+0800",
+ "generated_at": "2026-12-22T16:57:36+0800",
  "git": {
   "branch": "prerelease",
-  "head_sha": "b322f76b",
-  "head_subject": "bench: record cycle 164848 as a construction timeout"
+  "head_sha": "51ba9d41",
+  "head_subject": "bench: stamp cycle 164848's board after its row"
  },
  "summary": {
   "cycles": 1649,
@@ -19798,7 +19798,7 @@
   {
    "n": 1649,
    "run_id": "164848",
-   "created_at": "2026-12-22T16:55:10+08:00",
+   "created_at": "2026-12-22T16:52:40+08:00",
    "decision": "timeout",
    "perf_index": null,
    "cumulative": 2.8371683108159402,
