@@ -13467,6 +13467,66 @@ def _row_branch_denotes_its_round_unbound(root) -> list[str]:
     return bad
 
 
+def _accuracy_receipt_names_artifacts_the_archive_holds_unbound(root) -> list[str]:
+    """A round's accuracy receipt must name artifacts the archive still holds.
+
+    ``accuracy`` in a ledger row records the two things a 12/12 verdict was
+    scored against: ``git_commit``, the tree the model ran from, and
+    ``golden_sha256``, the digest of the expected outputs.  The arms that read a
+    ledger row's commits read ``base_sha`` and the commit a decision landed; the
+    arm that reads a golden digest reads it from ``comparison.json``.  Nothing
+    compared a row's own receipt with the tree itself, so a row can certify
+    output from a commit this archive cannot open, or against a golden set whose
+    bytes have since changed, and its 12/12 still reads as a certification of
+    what is here.
+
+    Measured: 84 rows record a hexadecimal ``git_commit`` and all 84 open in this
+    clone; 75 rows record a ``golden_sha256`` and all 75 are the bytes of
+    ``benchmarks/golden/golden.json`` (654aaf2a...).
+
+    Not judged: a row whose ``accuracy`` block is absent, and either field that
+    is absent, null or not a string -- silence is not disagreement.
+    """
+    bad: list[str] = []
+    ledger = Path(root) / "benchmarks" / "ledger"
+    if not ledger.is_dir():
+        return bad
+    golden = Path(root) / "benchmarks" / "golden" / "golden.json"
+    digest = hashlib.sha256(golden.read_bytes()).hexdigest() if golden.is_file() else None
+    hexish = re.compile(r"[0-9a-f]{7,40}")
+    seen: dict[str, bool] = {}
+    for path in sorted(ledger.glob("*.json")):
+        try:
+            doc = load(path)
+        except (OSError, ValueError):
+            continue
+        if not isinstance(doc, dict):
+            continue
+        accuracy = doc.get("accuracy")
+        if not isinstance(accuracy, dict):
+            continue
+        run = doc.get("run_id") or path.stem
+        commit = accuracy.get("git_commit")
+        if isinstance(commit, str) and hexish.fullmatch(commit.strip()):
+            commit = commit.strip()
+            if commit not in seen:
+                seen[commit] = _commit_object_exists_here(root, commit)
+            if not seen[commit]:
+                bad.append(
+                    f"{run}: ledger accuracy was measured at commit {commit!r}, "
+                    "which this clone cannot open: the 12/12 certifies a tree the "
+                    "archive does not hold"
+                )
+        certified = accuracy.get("golden_sha256")
+        if (digest is not None and isinstance(certified, str)
+                and certified.strip() and certified.strip() != digest):
+            bad.append(
+                f"{run}: ledger accuracy was scored against golden set "
+                f"{certified.strip()}, but benchmarks/golden/golden.json is {digest}"
+            )
+    return bad
+
+
 def _version_bundle_names_itself_unbound(root) -> list[str]:
     """A version bundle's manifest must name the version it is filed under.
 
@@ -16187,6 +16247,7 @@ def main() -> int:
     bad_landed_files_are_the_files_its_proposal_filed = _landed_files_are_the_files_its_proposal_filed_unbound(root)
     bad_row_branch_denotes_its_round = _row_branch_denotes_its_round_unbound(root)
     bad_base_sha_is_a_commit_the_archive_holds = _base_sha_is_a_commit_the_archive_holds_unbound(root)
+    bad_accuracy_receipt_names_artifacts_the_archive_holds = _accuracy_receipt_names_artifacts_the_archive_holds_unbound(root)
     bad_version_bundle_lists_only_files_it_holds = _version_bundle_lists_only_files_it_holds_unbound(root)
     bad_version_baseline_ref_is_the_prerelease = _version_baseline_ref_is_the_prerelease_unbound(root)
     bad_version_snapshot_follows_the_release_it_records = _version_snapshot_follows_the_release_it_records_unbound(root)
@@ -16875,6 +16936,9 @@ def main() -> int:
         (not bad_base_sha_is_a_commit_the_archive_holds,
          "a round's base_sha is not a commit the archive holds: "
          + "; ".join(bad_base_sha_is_a_commit_the_archive_holds)),
+        (not bad_accuracy_receipt_names_artifacts_the_archive_holds,
+         "a round's accuracy receipt names an artifact the archive does not hold: "
+         + "; ".join(bad_accuracy_receipt_names_artifacts_the_archive_holds)),
         (not bad_version_bundle_lists_only_files_it_holds,
          "a version bundle lists a file it does not hold: "
          + "; ".join(bad_version_bundle_lists_only_files_it_holds)),
