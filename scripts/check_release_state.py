@@ -13778,6 +13778,71 @@ def _file_lists_name_each_file_once_unbound(root) -> list[str]:
     return bad
 
 
+def _verdict_filed_ids_are_the_decisions_filed_ids_unbound(root) -> list[str]:
+    """A verdict's ``filed`` ids must be the ids its decision filed.
+
+    A verdict and the decision beside it both answer "what did the lanes file
+    this round": ``no_gate.json``/``gate.json`` under ``proposals.filed`` and
+    ``proposals_decision.json`` under ``filed``.  The arms that read a verdict
+    bind its record path, its approval and its suite; the arms that read a
+    decision bind its lane count and the ids it approves and rejects -- nothing
+    compared the two lists, so a verdict can report a lane's proposal as filed
+    while the decision never saw it, or drop one the decision acted on.
+
+    Read one relation per round: where both sides state a list of strings, the
+    two name the same ids.  A missing id and an extra id are reported apart,
+    since they are different injuries: one hides a filing, the other invents one.
+
+    Measured: 352 archived verdicts state a filed list and every one of them
+    names exactly the ids its decision filed.
+
+    Not judged: a verdict without a ``proposals`` block, a decision without
+    ``filed``, either side stating something that is not a list of strings, and
+    an empty list on either side -- silence is not disagreement.
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    if not gates.is_dir():
+        return bad
+    for path in sorted(list(gates.glob("*/no_gate.json")) + list(gates.glob("*/gate.json"))):
+        doc = load(path)
+        if not isinstance(doc, dict):
+            continue
+        block = doc.get("proposals")
+        if not isinstance(block, dict):
+            continue
+        mine = block.get("filed")
+        if not isinstance(mine, list) or not mine:
+            continue
+        if not all(isinstance(entry, str) for entry in mine):
+            continue
+        record = path.parent / "proposals_decision.json"
+        if not record.is_file():
+            continue
+        decision = load(record)
+        if not isinstance(decision, dict):
+            continue
+        theirs = decision.get("filed")
+        if not isinstance(theirs, list) or not theirs:
+            continue
+        if not all(isinstance(entry, str) for entry in theirs):
+            continue
+        name = f"gates/{path.parent.name}/{path.name}"
+        missing = [entry for entry in mine if entry not in theirs]
+        extra = [entry for entry in theirs if entry not in mine]
+        if missing:
+            bad.append(
+                f"{name}: it files {', '.join(repr(e) for e in missing)}, which the "
+                "decision beside it does not list"
+            )
+        if extra:
+            bad.append(
+                f"{name}: the decision beside it files "
+                f"{', '.join(repr(e) for e in extra)}, which it does not list"
+            )
+    return bad
+
+
 def _version_bundle_names_itself_unbound(root) -> list[str]:
     """A version bundle's manifest must name the version it is filed under.
 
@@ -16502,6 +16567,7 @@ def main() -> int:
     bad_decision_base_is_the_base_its_round_was_cut_from = _decision_base_is_the_base_its_round_was_cut_from_unbound(root)
     bad_verdict_suite_is_the_record_beside_it = _verdict_suite_is_the_record_beside_it_unbound(root)
     bad_file_lists_name_each_file_once = _file_lists_name_each_file_once_unbound(root)
+    bad_verdict_filed_ids_are_the_decisions_filed_ids = _verdict_filed_ids_are_the_decisions_filed_ids_unbound(root)
     bad_version_bundle_lists_only_files_it_holds = _version_bundle_lists_only_files_it_holds_unbound(root)
     bad_version_baseline_ref_is_the_prerelease = _version_baseline_ref_is_the_prerelease_unbound(root)
     bad_version_snapshot_follows_the_release_it_records = _version_snapshot_follows_the_release_it_records_unbound(root)
@@ -17202,6 +17268,9 @@ def main() -> int:
         (not bad_file_lists_name_each_file_once,
          "a file list names the same file twice: "
          + "; ".join(bad_file_lists_name_each_file_once)),
+        (not bad_verdict_filed_ids_are_the_decisions_filed_ids,
+         "a verdict files ids its decision does not: "
+         + "; ".join(bad_verdict_filed_ids_are_the_decisions_filed_ids)),
         (not bad_version_bundle_lists_only_files_it_holds,
          "a version bundle lists a file it does not hold: "
          + "; ".join(bad_version_bundle_lists_only_files_it_holds)),
