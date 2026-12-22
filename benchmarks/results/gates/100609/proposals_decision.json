@@ -18,7 +18,7 @@
     ],
     "timed_path_touched": false,
     "landed": {
-      "commit": null,
+      "commit": "496e5f50",
       "files": [
         "scripts/check_release_state.py",
         "tests/test_check_release_state_artifact_cycle_and_run_id_name_the_same_round.py"

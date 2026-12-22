@@ -14,5 +14,13 @@
   "failed": 0,
   "errors": 0,
   "skipped": 0,
-  "note": "4258 + 16 = 4274; the new module is the 271st file"
+  "note": "4258 + 16 = 4274; the new module is the 271st file",
+  "published": {
+    "final_head": "496e5f50885ad6baa960deb7569873b4a3e58f68",
+    "final_tree": "1bbd79a10cdaabaaf83696c2f05be9d485296632",
+    "refs_containing": [
+      "refs/heads/bench-dev-improved-100609-agent1"
+    ],
+    "contract": "run-tree-sha/1"
+  }
 }
