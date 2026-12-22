@@ -12407,6 +12407,56 @@ def _ledger_changed_files_are_unique_unbound(root) -> list[str]:
     return bad
 
 
+def _artifact_changed_files_are_unique_unbound(root) -> list[str]:
+    """A gate receipt's ``changed_files`` must not name a path twice.
+
+    Both receipts -- ``gate.json`` for a round that ran the gate and
+    ``no_gate.json`` for one that made no performance claim -- list the files the
+    round wrote, and every reader of that list treats it as the round's account:
+    the arms resolve each entry, hash what it names, compare it to the landed
+    commit and to the ledger row.  No arm asked whether it is a set, so a
+    receipt can name ``scripts/check_release_state.py`` twice and the account
+    reads as two changed files where the round changed one, with every other arm
+    agreeing because they all read the list as written.
+
+    Read one relation per receipt: no entry appears twice.  The comparison is on
+    the entries verbatim -- how a path is written belongs to the shape arm,
+    repetition belongs here.
+
+    Measured: 1797 receipts carry a non-empty ``changed_files`` across both
+    kinds, and none of them repeats an entry.
+
+    Not judged: a receipt without ``changed_files``, an empty list, entries that
+    are not strings, and a body that is not a JSON object.
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    if not gates.is_dir():
+        return bad
+    for name in ("gate.json", "no_gate.json"):
+        for path in sorted(gates.glob(f"*/{name}")):
+            doc = load(path)
+            if not isinstance(doc, dict):
+                continue
+            listed = doc.get("changed_files")
+            if not isinstance(listed, list):
+                continue
+            names = [f for f in listed if isinstance(f, str) and f.strip()]
+            if len(set(names)) == len(names):
+                continue
+            seen: set[str] = set()
+            repeats: list[str] = []
+            for entry in names:
+                if entry in seen and entry not in repeats:
+                    repeats.append(entry)
+                seen.add(entry)
+            bad.append(
+                f"{path.parent.name}/{name} lists {', '.join(repeats)} more than "
+                f"once, so its account of what the round wrote counts a path twice"
+            )
+    return bad
+
+
 def _version_bundle_names_itself_unbound(root) -> list[str]:
     """A version bundle's manifest must name the version it is filed under.
 
@@ -15107,6 +15157,7 @@ def main() -> int:
     bad_pytest_file_count_is_a_slice_the_tree_holds = _pytest_file_count_is_a_slice_the_tree_holds_unbound(root)
     bad_proposal_files_are_unique = _proposal_files_are_unique_unbound(root)
     bad_ledger_changed_files_are_unique = _ledger_changed_files_are_unique_unbound(root)
+    bad_artifact_changed_files_are_unique = _artifact_changed_files_are_unique_unbound(root)
     bad_base_sha_is_a_commit_the_archive_holds = _base_sha_is_a_commit_the_archive_holds_unbound(root)
     bad_version_bundle_lists_only_files_it_holds = _version_bundle_lists_only_files_it_holds_unbound(root)
     bad_version_baseline_ref_is_the_prerelease = _version_baseline_ref_is_the_prerelease_unbound(root)
@@ -15736,6 +15787,9 @@ def main() -> int:
         (not bad_ledger_changed_files_are_unique,
          "a ledger row lists the same changed file more than once: "
          + "; ".join(bad_ledger_changed_files_are_unique)),
+        (not bad_artifact_changed_files_are_unique,
+         "a gate receipt lists the same changed file more than once: "
+         + "; ".join(bad_artifact_changed_files_are_unique)),
         (not bad_base_sha_is_a_commit_the_archive_holds,
          "a round's base_sha is not a commit the archive holds: "
          + "; ".join(bad_base_sha_is_a_commit_the_archive_holds)),
