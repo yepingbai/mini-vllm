@@ -13,7 +13,7 @@
   "id": "182854-p1",
   "title": "A row names the proposal its decision approved",
   "landed": {
-   "commit": null,
+   "commit": "1de01407",
    "files": [
     "scripts/check_release_state.py",
     "tests/test_check_release_state_row_names_the_proposal_its_decision_approved.py"

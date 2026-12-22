@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-22T18:05:19+0800",
+ "generated_at": "2026-12-22T18:31:24+0800",
  "git": {
-  "branch": "bench-dev-improved-175904-agent1",
-  "head_sha": "5365359f",
-  "head_subject": "bench: arm round 175904 -- a round changes only the files its proposal declared"
+  "branch": "bench-dev-improved-182854-agent1",
+  "head_sha": "1de01407",
+  "head_subject": "bench: arm round 182854 -- a row names the proposal its decision approved"
  },
  "summary": {
-  "cycles": 1653,
+  "cycles": 1654,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 1.0995477010754384,
@@ -19847,6 +19847,18 @@
    "n": 1653,
    "run_id": "175904",
    "created_at": "2026-12-22T18:01:20+08:00",
+   "decision": "rejected",
+   "perf_index": null,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 1654,
+   "run_id": "182854",
+   "created_at": "2026-12-22T18:31:10+08:00",
    "decision": "rejected",
    "perf_index": null,
    "cumulative": 2.8371683108159402,
