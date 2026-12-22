@@ -1,0 +1,36 @@
+{
+ "run_id": "191429",
+ "cycle": "191429",
+ "branch": "bench-dev-improved-191429-agent1",
+ "base_sha": "379b509a68b1d4faf17c125cb8a2c58c19eda9c9",
+ "filed": [
+  "191429-p1",
+  "191429-p2",
+  "191429-p3"
+ ],
+ "lane_count": 3,
+ "approved": {
+  "id": "191429-p1",
+  "title": "A round's accuracy receipt names artifacts the archive holds",
+  "landed": {
+   "commit": "23772ac4",
+   "files": [
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_accuracy_receipt_names_artifacts_the_archive_holds.py"
+   ]
+  }
+ },
+ "rejected": [
+  {
+   "id": "191429-p2",
+   "reason": "timed path: the decode perf route is measured exhausted; a code change cannot be defended inside one cycle, so nothing on the timed path is touched"
+  },
+  {
+   "id": "191429-p3",
+   "reason": "the notes are prose and the arm a round armed is already bound by the entry-tuple arms; requiring prose to name it is a style rule"
+  }
+ ],
+ "one_variable": true,
+ "tl_approval": "APPROVED:191429-p1",
+ "decided_at": "2026-12-22T19:17:20+08:00"
+}
