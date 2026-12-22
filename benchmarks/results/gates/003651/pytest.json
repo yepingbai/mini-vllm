@@ -12,5 +12,13 @@
   "failed": 0,
   "errors": 0,
   "skipped": 0,
-  "note": "4933 + 17 = 4950; the new module is the 314th file"
+  "note": "4933 + 17 = 4950; the new module is the 314th file",
+  "published": {
+    "final_head": "b60ad9be9246171c479bc9aa27215113b35a84ff",
+    "final_tree": "67c010b1da6ef7e2151a5f3130d2b44adee66541",
+    "refs_containing": [
+      "refs/heads/bench-dev-improved-003651-agent1"
+    ],
+    "contract": "run-tree-sha/1"
+  }
 }
