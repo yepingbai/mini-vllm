@@ -13,7 +13,7 @@
     "id": "110048-p1",
     "title": "A ledger row's suite counts must match the pytest record beside its own receipt",
     "landed": {
-      "commit": "PENDING",
+      "commit": "52211efe",
       "files": [
         "scripts/check_release_state.py",
         "tests/test_check_release_state_ledger_row_suite_matches_the_record_beside_its_receipt.py"
