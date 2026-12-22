@@ -13,7 +13,7 @@
   "id": "175904-p1",
   "title": "A round may change only the files its approved proposal declared",
   "landed": {
-   "commit": null,
+   "commit": "5365359f",
    "files": [
     "scripts/check_release_state.py",
     "tests/test_check_release_state_round_changes_only_the_files_its_proposal_declared.py"
