@@ -55481,3 +55481,28 @@ lane1 提的第一百四十一号只读臂是「门禁内嵌的 `accuracy` 块�
 第三条，要求每条立案提案写明所属只读线、且两条不共用一个标签：316 份提案文件里 72 份有提案不带 `lane`；而在 245 份全带的里，61 份重复同一个标签 —— 多条只读线本来就共用 `read-only` 这个名字。
 
 T+6 到点，按 timeout 记账释放：`failure_reasons: [construction_timeout]`，`perf_index` 记 `-`，定时路径一字未动，分支保留。测试与门禁均未跑，因此不写 `pytest.json`、不写 `test_suite`。
+
+## 7.981 Cycle 135001-r5 — the decision's filed ids are a set
+
+Lane: correctness. Build: `bench-dev-improved-135001-r5-agent1`, base `cbc63692`.
+
+Approved one proposal (`135001-r5-p1`); the two performance proposals were rejected
+on the timed path, which is measured exhausted, so this is again a `no_gate` tooling
+round with no performance claim.
+
+New arm `_decision_filed_ids_are_unique_unbound` in `scripts/check_release_state.py`:
+a `proposals_decision.json`'s `filed` list must not name the same proposal id twice.
+The decision's copy of the list is read three ways -- `lane_count` counts it, the
+membership arms hold the approved and rejected ids to it, and the ledger row repeats
+it -- but nothing held it to be a set, so a decision could file one id twice and the
+count, the membership arms and the row would all agree with a list that claims one
+more proposal than the round filed. Arm binds 398 decisions and finds none repeating.
+
+Test module `tests/test_check_release_state_decision_filed_ids_are_unique.py`, 16
+cases; with `tests/test_release_state.py` it reports 41 passed. Slice 284 -> 285
+files, 4484 -> 4500 passed.
+
+Artifacts: `benchmarks/results/gates/135001-r5/` (`proposals.json`,
+`proposals_decision.json`, `no_gate.json`, `pytest.json`) and
+`benchmarks/ledger/135001-r5.json`, decision `rejected`, `failure_reasons`
+`["no_perf_claim"]`.

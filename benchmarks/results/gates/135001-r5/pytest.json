@@ -1,0 +1,18 @@
+{
+  "run_id": "135001-r5",
+  "scope_file": "/tmp/scope135001-r5.txt",
+  "files": 285,
+  "command": "python -m pytest -q -p no:cacheprovider $(cat /tmp/scope135001-r5.txt)",
+  "baseline": {
+    "files": 284,
+    "passed": 4484
+  },
+  "predicted": {
+    "passed": 4500
+  },
+  "passed": 4500,
+  "failed": 0,
+  "errors": 0,
+  "skipped": 0,
+  "note": "4484 + 16 = 4500; the new module is the 285th file"
+}

@@ -1,0 +1,39 @@
+{
+  "run_id": "135001-r5",
+  "cycle": "135001-r5",
+  "branch": "bench-dev-improved-135001-r5-agent1",
+  "filed_at": "2026-12-22T13:47:10+08:00",
+  "proposals": [
+    {
+      "id": "135001-r5-p1",
+      "lane": "correctness",
+      "title": "A decision's filed ids must not name the same proposal twice",
+      "why": "the decision's copy of the filed list is read by the lane count and the membership arms but never held to be a set",
+      "files": [
+        "scripts/check_release_state.py",
+        "tests/test_check_release_state_decision_filed_ids_are_unique.py"
+      ],
+      "timed_path_touched": false
+    },
+    {
+      "id": "135001-r5-p2",
+      "lane": "performance",
+      "title": "Raise decode attention block reuse in the paged kernel",
+      "why": "decode_b8 sits below the 1.03 bar and is the cheapest lever left",
+      "files": [
+        "mini_vllm/attention/paged.py"
+      ],
+      "timed_path_touched": true
+    },
+    {
+      "id": "135001-r5-p3",
+      "lane": "performance",
+      "title": "Widen the prefill micro-batch to 8",
+      "why": "prefill_512 is the weakest case; batching may lift it",
+      "files": [
+        "mini_vllm/scheduler/core.py"
+      ],
+      "timed_path_touched": true
+    }
+  ]
+}

@@ -12505,6 +12505,52 @@ def _receipt_failure_reasons_are_unique_unbound(root) -> list[str]:
     return bad
 
 
+def _decision_filed_ids_are_unique_unbound(root) -> list[str]:
+    """A decision's ``filed`` list must not name the same proposal id twice.
+
+    ``filed`` is the decision maker's account of which proposals the lanes
+    submitted, and the archive reads it three ways: ``lane_count`` counts it, the
+    membership arms hold the approved and rejected ids to it, and the ledger row
+    repeats it.  The arm on the proposals file already refuses a repeated id
+    there, but nothing read the decision's copy -- so a decision can name one id
+    twice and the lane count, the membership check and the row all agree with a
+    list that says a round had one more proposal than the file it cites.
+
+    Read one relation per decision: no id appears twice.  Ids are compared as
+    written.
+
+    Measured: 398 decisions carry a non-empty ``filed``, and none repeats an id.
+
+    Not judged: a decision without ``filed``, an empty list, entries that are not
+    strings, and a body that is not a JSON object.
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    if not gates.is_dir():
+        return bad
+    for path in sorted(gates.glob("*/proposals_decision.json")):
+        doc = load(path)
+        if not isinstance(doc, dict):
+            continue
+        filed = doc.get("filed")
+        if not isinstance(filed, list):
+            continue
+        ids = [f for f in filed if isinstance(f, str) and f.strip()]
+        if len(set(ids)) == len(ids):
+            continue
+        seen: set[str] = set()
+        repeats: list[str] = []
+        for ident in ids:
+            if ident in seen and ident not in repeats:
+                repeats.append(ident)
+            seen.add(ident)
+        bad.append(
+            f"{path.parent.name}: filed names {', '.join(repeats)} more than "
+            f"once, so the decision counts a proposal the file files once"
+        )
+    return bad
+
+
 def _version_bundle_names_itself_unbound(root) -> list[str]:
     """A version bundle's manifest must name the version it is filed under.
 
@@ -15207,6 +15253,7 @@ def main() -> int:
     bad_ledger_changed_files_are_unique = _ledger_changed_files_are_unique_unbound(root)
     bad_artifact_changed_files_are_unique = _artifact_changed_files_are_unique_unbound(root)
     bad_receipt_failure_reasons_are_unique = _receipt_failure_reasons_are_unique_unbound(root)
+    bad_decision_filed_ids_are_unique = _decision_filed_ids_are_unique_unbound(root)
     bad_base_sha_is_a_commit_the_archive_holds = _base_sha_is_a_commit_the_archive_holds_unbound(root)
     bad_version_bundle_lists_only_files_it_holds = _version_bundle_lists_only_files_it_holds_unbound(root)
     bad_version_baseline_ref_is_the_prerelease = _version_baseline_ref_is_the_prerelease_unbound(root)
@@ -15842,6 +15889,9 @@ def main() -> int:
         (not bad_receipt_failure_reasons_are_unique,
          "a gate receipt states the same failure reason more than once: "
          + "; ".join(bad_receipt_failure_reasons_are_unique)),
+        (not bad_decision_filed_ids_are_unique,
+         "a decision files the same proposal id more than once: "
+         + "; ".join(bad_decision_filed_ids_are_unique)),
         (not bad_base_sha_is_a_commit_the_archive_holds,
          "a round's base_sha is not a commit the archive holds: "
          + "; ".join(bad_base_sha_is_a_commit_the_archive_holds)),
