@@ -13912,6 +13912,52 @@ def _gate_receipts_parse_as_objects_unbound(root) -> list[str]:
     return bad
 
 
+PERF_INDEX_ECHO_GRANDFATHERED = frozenset({"234625"})
+
+
+def _receipt_perf_index_is_the_rows_unbound(root) -> list[str]:
+    """The perf_index a no_gate receipt files must be the number its row files.
+
+    ``gate_artifact`` is the row's pointer at the receipt it was written from, so the
+    two answers to "what did this round measure" have to be the same answer: the row
+    is what every trend page and registry tally counts, and the receipt is what a
+    reviewer opens when they doubt the row.  A receipt that files 1.0 while the row
+    files null reads as a measured round that the archive never counted.  Measured:
+    1456 rows file both sides, every one agrees but 234625, whose receipt files 1.0
+    from a superseded shape while its row files null -- grandfathered rather than
+    rewritten, because the archive is append-only.
+    """
+    bad: list[str] = []
+    ledger = Path(root) / "benchmarks" / "ledger"
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    if not ledger.is_dir() or not gates.is_dir():
+        return bad
+    for row_path in sorted(ledger.glob("*.json")):
+        run = row_path.stem
+        if run in PERF_INDEX_ECHO_GRANDFATHERED:
+            continue
+        row = load(row_path)
+        if not isinstance(row, dict):
+            continue
+        artifact = row.get("gate_artifact")
+        if not isinstance(artifact, str) or not artifact.endswith("no_gate.json"):
+            continue
+        receipt_path = gates / run / "no_gate.json"
+        if not receipt_path.is_file():
+            continue
+        receipt = load(receipt_path)
+        if not isinstance(receipt, dict):
+            continue
+        if "perf_index" not in row or "perf_index" not in receipt:
+            continue
+        if receipt.get("perf_index") != row.get("perf_index"):
+            bad.append(
+                f"{run}: the receipt files perf_index {receipt.get('perf_index')!r} "
+                f"while the row files {row.get('perf_index')!r}"
+            )
+    return bad
+
+
 def _version_bundle_names_itself_unbound(root) -> list[str]:
     """A version bundle's manifest must name the version it is filed under.
 
@@ -16639,6 +16685,7 @@ def main() -> int:
     bad_verdict_filed_ids_are_the_decisions_filed_ids = _verdict_filed_ids_are_the_decisions_filed_ids_unbound(root)
     bad_gate_dirs_are_rows_the_ledger_files = _gate_dirs_are_rows_the_ledger_files_unbound(root)
     bad_gate_receipts_parse_as_objects = _gate_receipts_parse_as_objects_unbound(root)
+    bad_receipt_perf_index_is_the_rows = _receipt_perf_index_is_the_rows_unbound(root)
     bad_version_bundle_lists_only_files_it_holds = _version_bundle_lists_only_files_it_holds_unbound(root)
     bad_version_baseline_ref_is_the_prerelease = _version_baseline_ref_is_the_prerelease_unbound(root)
     bad_version_snapshot_follows_the_release_it_records = _version_snapshot_follows_the_release_it_records_unbound(root)
@@ -17348,6 +17395,9 @@ def main() -> int:
         (not bad_gate_receipts_parse_as_objects,
          "a gate receipt does not read as an object: "
          + "; ".join(bad_gate_receipts_parse_as_objects)),
+        (not bad_receipt_perf_index_is_the_rows,
+         "a receipt files a perf_index its row does not: "
+         + "; ".join(bad_receipt_perf_index_is_the_rows)),
         (not bad_version_bundle_lists_only_files_it_holds,
          "a version bundle lists a file it does not hold: "
          + "; ".join(bad_version_bundle_lists_only_files_it_holds)),

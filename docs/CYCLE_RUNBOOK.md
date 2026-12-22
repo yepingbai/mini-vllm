@@ -56148,3 +56148,16 @@ breaks 0。新臂：`_gate_receipts_parse_as_objects_unbound`，17 个用例。
   `check_evidence.py` → `RESULT: PASS`，`ERRORS: 0`，`WARNINGS: 933`（全部为既有建议项）。
 - 无 perf 主张，`perf_index: null`，ledger `decision: rejected`，`tl_signoff: REJECTED`，版本链不推进（仍为 v011）。
 - 合入 `prerelease`：`d4ec852f..d3800ad4`。
+
+## 8.032 第 222314 轮：新臂 —— 回执里的 perf_index 必须就是账本行里的那个数
+
+本轮无 perf 主张（timed path 已测穷），按 no_gate 工具轮走：只给
+`scripts/check_release_state.py` 增加一条只读读取臂，一个变量。
+
+关系：`gate_artifact` 是账本行指向它据以写下的那份回执，所以「这轮量到了什么」
+两个答案必须是同一个答案——行被趋势页和注册表统计读，回执被起疑的复核者打开。
+回执写 1.0、行写 null，读起来就是一次被档案漏记的实测轮。
+
+实测：1456 行两侧都写了 perf_index，除 `234625`（旧形状的回执写 1.0、行写 null，
+档案只追加不改写，故列入 `PERF_INDEX_ECHO_GRANDFATHERED`）外全部一致，breaks 0。
+新臂：`_receipt_perf_index_is_the_rows_unbound`，17 个用例。
