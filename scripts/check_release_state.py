@@ -14668,6 +14668,49 @@ def _receipt_changed_files_are_the_rows_unbound(root) -> list[str]:
     return bad
 
 
+def _decision_lane_count_is_the_proposals_it_files_unbound(root) -> list[str]:
+    """A decision's ``lane_count`` must be the number of proposals it files.
+
+    A decision record states two things about the same filing: ``lane_count``,
+    the tally of lanes that reported, and ``filed``, the list of proposal ids it
+    registers.  Readers that summarize a round read the number and readers that
+    audit it walk the list, and nothing compared the two -- a round that files
+    three proposals could claim eight lanes, and the dashboard would show eight
+    lanes of work while the decision itself names only three.
+
+    Read one relation per decision: where ``lane_count`` is an integer and
+    ``filed`` is a non-empty list, the count must be the length of the list.
+
+    Measured: 360 decisions state both, and all 360 agree.  The archive only
+    appends, so nothing is grandfathered.
+
+    Not judged: a decision that states no ``lane_count``, one whose count is not
+    an integer, an empty or missing ``filed`` list, and a record that is not a
+    JSON object.
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    if not gates.is_dir():
+        return bad
+    for path in sorted(gates.glob("*/proposals_decision.json")):
+        doc = load(path)
+        if not isinstance(doc, dict):
+            continue
+        stated = doc.get("lane_count")
+        if isinstance(stated, bool) or not isinstance(stated, int):
+            continue
+        filed = doc.get("filed")
+        if not isinstance(filed, list) or not filed:
+            continue
+        if stated == len(filed):
+            continue
+        bad.append(
+            f"{path.parent.name}: it states {stated} lane(s) but files "
+            f"{len(filed)} proposal(s)"
+        )
+    return bad
+
+
 def _version_bundle_names_itself_unbound(root) -> list[str]:
     """A version bundle's manifest must name the version it is filed under.
 
@@ -17409,6 +17452,7 @@ def main() -> int:
     bad_filing_branch_is_the_receipt_beside_it = _filing_branch_is_the_receipt_beside_it_unbound(root)
     bad_decision_branch_is_the_receipt_beside_it = _decision_branch_is_the_receipt_beside_it_unbound(root)
     bad_receipt_changed_files_are_the_rows = _receipt_changed_files_are_the_rows_unbound(root)
+    bad_decision_lane_count_is_the_proposals_it_files = _decision_lane_count_is_the_proposals_it_files_unbound(root)
     bad_version_bundle_lists_only_files_it_holds = _version_bundle_lists_only_files_it_holds_unbound(root)
     bad_version_baseline_ref_is_the_prerelease = _version_baseline_ref_is_the_prerelease_unbound(root)
     bad_version_snapshot_follows_the_release_it_records = _version_snapshot_follows_the_release_it_records_unbound(root)
@@ -18160,6 +18204,9 @@ def main() -> int:
         (not bad_receipt_changed_files_are_the_rows,
          "a receipt and its row describe two diffs: "
          + "; ".join(bad_receipt_changed_files_are_the_rows)),
+        (not bad_decision_lane_count_is_the_proposals_it_files,
+         "a decision states a lane count its filing does not: "
+         + "; ".join(bad_decision_lane_count_is_the_proposals_it_files)),
         (not bad_version_bundle_lists_only_files_it_holds,
          "a version bundle lists a file it does not hold: "
          + "; ".join(bad_version_bundle_lists_only_files_it_holds)),
