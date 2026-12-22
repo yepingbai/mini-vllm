@@ -18,7 +18,7 @@
     ],
     "timed_path_touched": false,
     "landed": {
-      "commit": null,
+      "commit": "29a0fb44",
       "files": [
         "scripts/check_release_state.py",
         "tests/test_check_release_state_decision_does_not_both_approve_and_reject_a_proposal.py"
