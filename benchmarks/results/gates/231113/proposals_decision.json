@@ -1,0 +1,33 @@
+{
+  "run_id": "231113",
+  "cycle": "231113",
+  "branch": "bench-dev-improved-231113-agent1",
+  "base_sha": "f2f7ae2fcba5ae8e3bff42a15126657ca5136a8b",
+  "filed": "2026-12-22T23:12:40+08:00",
+  "lane_count": 3,
+  "approved": {
+    "id": "231113-p1",
+    "title": "账本行的 test_suite 计数与它回执旁判定的 test_suite 计数互相核对",
+    "landed": {
+      "commit": "f2f7ae2fcba5ae8e3bff42a15126657ca5136a8b",
+      "files": [
+        "scripts/check_release_state.py",
+        "tests/test_check_release_state_row_suite_is_the_verdict.py",
+        "docs/CYCLE_RUNBOOK.md"
+      ]
+    }
+  },
+  "rejected": [
+    {
+      "id": "231113-p2",
+      "reason": "6 处不可解都是 runbook 记的是未推送前后的短 sha 语境差，非读数错误，收益低于口径风险"
+    },
+    {
+      "id": "231113-p3",
+      "reason": "41 处不可解集中在早期的外来回执，需再造一个 grandfather 集合，本轮只做一个变量"
+    }
+  ],
+  "one_variable": true,
+  "tl_approval": "APPROVED:231113-p1",
+  "decided_at": "2026-12-22T23:12:40+08:00"
+}

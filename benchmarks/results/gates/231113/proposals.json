@@ -1,0 +1,47 @@
+{
+  "run_id": "231113",
+  "cycle": "231113",
+  "branch": "bench-dev-improved-231113-agent1",
+  "filed_at": "2026-12-22T23:12:40+08:00",
+  "proposals": [
+    {
+      "id": "231113-p1",
+      "lane": "correctness",
+      "title": "账本行的 test_suite 计数与它回执旁判定的 test_suite 计数互相核对",
+      "relation": "ledger/<run>.json test_suite.{files,passed,failed} == gates/<run>/<verdict>.test_suite.{files,passed,failed}",
+      "measured": {
+        "binds": 236,
+        "breaks": 3,
+        "grandfathered": [
+          "160133",
+          "162206",
+          "163340"
+        ]
+      },
+      "read_only": true,
+      "one_variable": true
+    },
+    {
+      "id": "231113-p2",
+      "lane": "correctness",
+      "title": "runbook 的发布段落里记的合入区间必须能在 prerelease 历史里找到",
+      "relation": "\"合入 prerelease：<a>..<b>\" 区间两端都是 prerelease 上的提交",
+      "measured": {
+        "checked": 22,
+        "unresolvable": 6
+      },
+      "read_only": true
+    },
+    {
+      "id": "231113-p3",
+      "lane": "tooling",
+      "title": "gate 目录里的 receipt 所记 candidate_sha 必须在仓库历史里可解",
+      "relation": "gate.json/no_gate.json candidate_sha 可被 git cat-file 解开",
+      "measured": {
+        "checked": 312,
+        "unresolvable": 41
+      },
+      "read_only": true
+    }
+  ]
+}
