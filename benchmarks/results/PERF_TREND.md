@@ -7,7 +7,7 @@
 
 - 最近 accepted：`033005`，perf_index **1.100**
 - 累计 accepted 倍数（几何链乘，非端到端）：**2.837×**——11 版逐轮同轮 ABBA 比值连乘，非端到端 A/B；端点实测 2.01×（95% CI 1.90–2.11，gates/204001）
-- accepted / 总轮次：**11 / 1648**
+- accepted / 总轮次：**11 / 1649**
 - 最新 B1：**15.94 tok/s**；B8：**78.76 tok/s**；prefill512 TTFT：**902 ms**（最后一条 accepted：`033005` · 2026-12-03）
 
 ## perf_index 曲线
@@ -1745,6 +1745,7 @@ TL 批的是 `lane7-030321-row-dependent-decode-panel-count`：把 `mini_vllm/la
 | 1646 | `154942` | 2026-12-22T15:50:44 | rejected | — | — → — | — → — | — → — | None/None | read-only reader arm only; no performance claim is made this round |
 | 1647 | `161215` | 2026-12-22T16:13:22 | rejected | — | — → — | — → — | — → — | None/None | read-only reader arm only; no performance claim is made this round |
 | 1648 | `162815` | 2026-12-22T16:30:06 | rejected | — | — → — | — → — | — → — | None/None | read-only reader arm only; no performance claim is made this round |
+| 1649 | `164848` | 2026-12-22T16:55:10 | timeout | — | — → — | — → — | — → — | None/None | construction timeout: the window closed with nothing built. The perf route stays measured exhausted, so the window went to read-only readers; four candidate relations were measured and every one was refused or held. A decision's approved id inside its filed list: 400 decisions carry both and 4 approve an id the list never carried. A receipt's passed count above its baseline: 194 receipts state both and 3 report no growth. Notes that write their arithmetic ('a + b = c'): 42 of them, all reproducing their own passed count, but too few to arm. File counts above baseline: 35, all growing, also too few. A fifth candidate -- every arm computed in main() is also reported -- measured 259 arms with none unwired, but the box closed before it could be built. |
 
 ## 读图规则
 

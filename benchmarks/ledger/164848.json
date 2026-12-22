@@ -1,0 +1,67 @@
+{
+ "schema_version": 1,
+ "run_id": "164848",
+ "cycle": "164848",
+ "created_at": "2026-12-22T16:55:10+08:00",
+ "branch": "bench-dev-improved-164848-agent1",
+ "proposal_id": null,
+ "agent": "agent1",
+ "tl_approval": "NO_LANE_APPROVED_TIMEOUT",
+ "tl_signoff": "",
+ "decision": "timeout",
+ "reason": "construction timeout: the window closed with nothing built. The perf route stays measured exhausted, so the window went to read-only readers; four candidate relations were measured and every one was refused or held. A decision's approved id inside its filed list: 400 decisions carry both and 4 approve an id the list never carried. A receipt's passed count above its baseline: 194 receipts state both and 3 report no growth. Notes that write their arithmetic ('a + b = c'): 42 of them, all reproducing their own passed count, but too few to arm. File counts above baseline: 35, all growing, also too few. A fifth candidate -- every arm computed in main() is also reported -- measured 259 arms with none unwired, but the box closed before it could be built.",
+ "notes": "Filed in the 011019 timeout shape: ledger decision=timeout, failure_reasons=[construction_timeout], artifact decision=rejected, schema_version 1, no test_suite key, because no gate and no full-suite run were performed this window.",
+ "kind": "no_gate",
+ "config": null,
+ "provenance": null,
+ "rounds": null,
+ "model": {
+  "path": null,
+  "sha256": null
+ },
+ "gate_artifact": "benchmarks/results/gates/164848/no_gate.json",
+ "perf_index": null,
+ "candidate": null,
+ "baseline": null,
+ "metrics": null,
+ "accuracy": {
+  "passed": null,
+  "exact": null,
+  "total": null,
+  "token_agreement": null,
+  "mode": null,
+  "git_commit": null,
+  "model_sha256": null,
+  "golden_sha256": null,
+  "invalid_token_ids": null
+ },
+ "failure_reasons": [
+  "construction_timeout"
+ ],
+ "gates": {
+  "G0_scope": true,
+  "G1_tests": true,
+  "G2_accuracy": false,
+  "G3_performance": false,
+  "G4_reproducibility": null,
+  "G5_review": false,
+  "G6_merge": false
+ },
+ "main_touched": false,
+ "gate_duration_s": null,
+ "base_sha": "fc3cb54d0677607df29a1dc97f6a1ef3c3369f34",
+ "changed_files": [
+  "benchmarks/results/gates/164848/proposals.json",
+  "benchmarks/results/gates/164848/no_gate.json",
+  "benchmarks/ledger/164848.json",
+  "docs/CYCLE_RUNBOOK.md"
+ ],
+ "timed_path_untouched": true,
+ "one_variable": "none: the round closed as a construction timeout after every candidate arm was refused or held by measurement.",
+ "passed": false,
+ "proposals": {
+  "approved": 0,
+  "filed": 4,
+  "record": "benchmarks/results/gates/164848/proposals.json"
+ }
+}

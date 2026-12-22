@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-22T16:33:31+0800",
+ "generated_at": "2026-12-22T16:49:43+0800",
  "git": {
-  "branch": "prerelease",
-  "head_sha": "8596fa6d",
-  "head_subject": "bench: file cycle 162815 decision record"
+  "branch": "bench-dev-improved-164848-agent1",
+  "head_sha": "fc3cb54d",
+  "head_subject": "bench: close cycle 162815 (runbook post)"
  },
  "summary": {
-  "cycles": 1648,
+  "cycles": 1649,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 1.0995477010754384,
@@ -19788,6 +19788,18 @@
    "run_id": "162815",
    "created_at": "2026-12-22T16:30:06+08:00",
    "decision": "rejected",
+   "perf_index": null,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 1649,
+   "run_id": "164848",
+   "created_at": "2026-12-22T16:55:10+08:00",
+   "decision": "timeout",
    "perf_index": null,
    "cumulative": 2.8371683108159402,
    "b1": null,
