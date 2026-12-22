@@ -30,7 +30,7 @@
   "proposals": {
     "approved": "231113-p1",
     "filed": 3,
-    "record": "proposals_decision.json"
+    "record": "benchmarks/results/gates/231113/proposals_decision.json"
   },
   "main_touched": false,
   "passed": false,
@@ -42,13 +42,13 @@
     "at": "2026-12-22T23:12:40+08:00"
   },
   "regenerated_artifacts_by_publish": [
-    "benchmarks/results/gate_registry.json",
-    "benchmarks/results/versions/index.json",
-    "benchmarks/results/versions/README.md",
-    "benchmarks/results/release_state.json",
-    "benchmarks/results/release_state.md",
-    "benchmarks/results/evidence.json",
-    "benchmarks/results/ledger_index.json",
-    "benchmarks/results/versions/v011.json"
+    "benchmarks/results/GATE_REGISTRY.md",
+    "benchmarks/results/PERF_TREND.md",
+    "benchmarks/results/dashboard/dashboard.json",
+    "benchmarks/results/dashboard/index.html",
+    "benchmarks/results/dashboard/ledger-index.json",
+    "benchmarks/results/dashboard/live-cycles-data.js",
+    "benchmarks/results/dashboard/live.html",
+    "benchmarks/results/gate_registry.json"
   ]
 }

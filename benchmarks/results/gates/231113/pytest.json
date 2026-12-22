@@ -12,5 +12,13 @@
   "failed": 0,
   "errors": 0,
   "skipped": 0,
-  "note": "4882 + 17 = 4899; the new module is the 311th file"
+  "note": "4882 + 17 = 4899; the new module is the 311th file",
+  "published": {
+    "final_head": "a5684098719a46ae26aea5bb90823732506b0701",
+    "final_tree": "75b2117ef78a93af16c4d6f6efd69a92ba95b08c",
+    "refs_containing": [
+      "refs/heads/bench-dev-improved-231113-agent1"
+    ],
+    "contract": "run-tree-sha/1"
+  }
 }
