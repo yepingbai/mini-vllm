@@ -56038,3 +56038,11 @@ A321 等告警不变）。
 - 动机：一条臂把账本行与 `pytest.json` 对过，另一条臂把账本行与它的 verdict 对过，但 verdict 与它自己目录里那份报告从未被放在一起比过——verdict 可以在记录了失败的 `pytest.json` 旁边申报一片绿，其余读取臂仍然全绿。
 - 度量：61 份 verdict 都能在同目录解出 `pytest.json` 并写了计数；`files` 全部一致，`passed`/`failed` 有 5 份描述的是另一趟切片（`001511`、`010139`、`024007`、`065557`、`214206`，其中三份已在 suite-count 臂下漂移），按实测登记进 `VERDICT_SUITE_GRANDFATHERED`。
 - 新臂：`_verdict_suite_is_the_record_beside_it_unbound`，配 `tests/test_check_release_state_verdict_suite_is_the_record_beside_it.py`（16 例，切片 303 → 304 文件）。
+
+## 8.021 第 200647 轮：收敛结果与发布
+
+- 本轮施工：新增只读读取臂 `_verdict_suite_is_the_record_beside_it_unbound`（61 份 verdict 的 `files` 全部与同目录 `pytest.json` 一致；`passed`/`failed` 的 5 份实测漂移登记进 `VERDICT_SUITE_GRANDFATHERED`）+ 16 例测试模块；切片 303 → 304 文件。
+- 全量切片：`4781 passed in 450.12s`（基线 4765 + 新增 16 = 4781，与 `pytest.json.predicted` 一致）。
+- `check_release_state.py --ref HEAD`：`problems: []`；`check_evidence.py`：`RESULT: PASS`，`ERRORS: 0`，`WARNINGS: 918`（+3 为本轮三条 advisory：A220、A317、A56）。
+- 裁决：`no_gate`（只读臂，无性能主张），`perf_index=null`，不新增版本号；`prerelease` 合入 `2221408b` + `5e59e8ab` + 决策记录 `5c8f8c71`。
+- 时间盒：施工 commit 于 T+2m51s（20:09:38）落地，未超时。
