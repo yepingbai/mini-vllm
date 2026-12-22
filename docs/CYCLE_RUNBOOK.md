@@ -56138,3 +56138,13 @@ A321 等告警不变）。
 实测：run 形状目录下 6423 份回执，全部可解析，且除两种档案本来就以顶层列表归档的
 形状（旧 `proposals.json` 申报、`b1_smallop_probe.json` 探针）之外全部是对象，
 breaks 0。新臂：`_gate_receipts_parse_as_objects_unbound`，17 个用例。
+
+## 8.031 第 220503 轮：收敛结果与发布
+
+- 施工提交 `ac9a84ec`（T+1m48s，在 T+6 盒内）；产物提交 `5ac296ae`；决策提交 `286e0692`。
+- 切片：307 → 308 个文件（新增 1 个测试模块），`4831 + 17 = 4848`；
+  实际全量切片 `4848 passed in 450.49s`，与预测一致。
+- `check_release_state.py --ref HEAD` → `problems: []`；
+  `check_evidence.py` → `RESULT: PASS`，`ERRORS: 0`，`WARNINGS: 933`（全部为既有建议项）。
+- 无 perf 主张，`perf_index: null`，ledger `decision: rejected`，`tl_signoff: REJECTED`，版本链不推进（仍为 v011）。
+- 合入 `prerelease`：`d4ec852f..d3800ad4`。
