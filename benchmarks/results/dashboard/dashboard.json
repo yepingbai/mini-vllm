@@ -1,9 +1,9 @@
 {
- "generated_at": "2026-12-22T07:38:10+0800",
+ "generated_at": "2026-12-22T08:00:54+0800",
  "git": {
-  "branch": "bench-dev-improved-073615-agent1",
-  "head_sha": "b7f230a2",
-  "head_subject": "bench: add cycle 073615 read-only arm (gate round measures the base it branched from)"
+  "branch": "prerelease",
+  "head_sha": "3bd6f279",
+  "head_subject": "fix: correct cycle 073615 suite counts to the measured 4178"
  },
  "summary": {
   "cycles": 1618,

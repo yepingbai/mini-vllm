@@ -55015,3 +55015,17 @@ lane1 提的第一百四十一号只读臂是「门禁内嵌的 `accuracy` 块�
 实测 **34 个门禁轮都盖了 `base_sha`，34 个都恰好写着它测量的那个 baseline；这些测量两侧一共引用了 132 个不同提交，全部能在本克隆里打开**。
 
 新增 `tests/test_check_release_state_gate_round_measures_the_base_it_branched_from.py`（17 个用例）。首版里“base 与 baseline 矛盾”那个用例只期望 1 条，实测同时报 2 条（矛盾那条 + 那个不存在的提交本身没有读者能打开），改成期望 2 条后归零。切片 265 个文件，基线 4162 → 4179（+17）。
+
+## 7.941 第 073615 轮：收敛结果与发布（附勘误）
+
+裁决 rejected（新增只读臂，无性能主张），`perf_index` 记为 `-`，定时路径一字未动。
+
+施工 `b7f230a2`、裁决 `e8edd1b0`，以 `-x` 摘到 `prerelease`。产物沿用既有形状（`no_gate.json` 带 `cycle`/`test_suite`、不写裸 `tl_signoff`），两道检查一次全绿。
+
+`check_release_state.py --ref HEAD` 报 `problems: []`，`check_evidence.py` 为 `RESULT: PASS`（仅剩既有 WARN）。
+
+全量切片 265 个文件，实测 **4178 passed / 0 failed**。施工在 T+6 前（07:42:11 vs 07:42:15）已提交，整轮实际耗时约 37 分钟——T+6 之后的全部时间花在两处（见下面两段），不再属于施工。
+
+**勘误一（用例数）**：`7.940` 写的“17 个用例”是错的，实测是 **16 个**；`pytest.json`/`no_gate.json` 里一度按 17 预测（4179），已按实测改成 4178（4162 + 16）。那条“base 与 baseline 矛盾”的用例首版只期望 1 条，实测同时报 2 条（矛盾 + 那个不存在的提交本身打不开），改期望后模块落在 16 个用例上，不是我原先估的 17。
+
+**勘误二（账本行）**：改这三份计数时先动了已提交的 `benchmarks/ledger/073615.json` 工作树副本，`prelease_publish.py` 的只追加闸门当场拒绝（“1 tracked row(s) modified/deleted”）。正确处理是**先把修正提交上去、再发布**：提交 `3bd6f279` 之后重跑 `prelease_publish.py --run-id 073615`（3.6s）重建 `gate_registry.json` 摘要，`A44-registry-digest-drift` 随之消失。教训记在这里：账本行一旦发布就不再手改；确需改正计数，要先 commit 再 publish，并且必须在本节里留下勘误。

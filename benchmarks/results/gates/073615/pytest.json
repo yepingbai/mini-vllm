@@ -16,10 +16,10 @@
  "skipped": 0,
  "note": "264 files carried by cycle 071859 plus the new arm's module (16 cases): 4162 + 16 = 4178",
  "published": {
-  "final_head": "b7f230a2d55af8c86b7ae5903ea44f464245b7c1",
-  "final_tree": "e769233e48273f0f5dbb842d214b83c092c11fec",
+  "final_head": "3bd6f279883064b9354d7ebbcff05c9fcac13979",
+  "final_tree": "8388c44ae57897f573480edaa5ab6d5d7d0fb3b8",
   "refs_containing": [
-   "refs/heads/bench-dev-improved-073615-agent1"
+   "refs/heads/prerelease"
   ],
   "contract": "run-tree-sha/1"
  }
