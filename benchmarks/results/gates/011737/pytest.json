@@ -12,5 +12,13 @@
   "failed": 0,
   "errors": 0,
   "skipped": 0,
-  "note": "4967 + 17 = 4984; the new module is the 316th file"
+  "note": "4967 + 17 = 4984; the new module is the 316th file",
+  "published": {
+    "final_head": "d473882fa951f904c4db12c551fde475245b3c26",
+    "final_tree": "ed72ebb660db26105cb878b8f669863ff994491c",
+    "refs_containing": [
+      "refs/heads/bench-dev-improved-011737-agent1"
+    ],
+    "contract": "run-tree-sha/1"
+  }
 }
