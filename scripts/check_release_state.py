@@ -14590,6 +14590,84 @@ def _decision_branch_is_the_receipt_beside_it_unbound(root) -> list[str]:
     return bad
 
 
+RECEIPT_CHANGED_FILES_GRANDFATHERED = frozenset(
+    {"130444", "181245", "183513", "231113", "233002"}
+)
+
+
+def _receipt_changed_files_are_the_rows_unbound(root) -> list[str]:
+    """The files a receipt says the round changed must be the row's list.
+
+    A round's diff is written twice: in the receipt that files what it built
+    (``no_gate.json`` or ``gate.json``) and in the ledger row that registers it.
+    The arms read the row's list for uniqueness and hold the decision's landed
+    files and the verdict's copy against it, but the receipt's own copy was never
+    read against the row -- so the two records can describe two different diffs
+    while every reader stays green, and the receipt a reader opens first names
+    files the round's own row does not.
+
+    Read one relation per round: where both the row and its receipt state a
+    non-empty list of strings, the two lists must name the same files in any
+    order.
+
+    Measured: 296 rows state a file list on both sides, and 291 of them name the
+    same files.  The five that differ (130444, 181245, 183513, 231113, 233002) are
+    transcription differences -- a receipt that lists its own artifacts where the
+    row trims them, or a row that later grew the ledger file -- and the archive
+    only appends, so they are grandfathered by id.
+
+    Not judged: a row with no receipt, either side stating no list, an empty list,
+    a list that carries anything other than strings, and a receipt whose shape is
+    not a JSON object.
+    """
+    bad: list[str] = []
+    ledger = Path(root) / "benchmarks" / "ledger"
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    if not ledger.is_dir() or not gates.is_dir():
+        return bad
+    for path in sorted(ledger.glob("*.json")):
+        row = load(path)
+        if not isinstance(row, dict):
+            continue
+        stated = row.get("changed_files")
+        if (
+            not isinstance(stated, list)
+            or not stated
+            or not all(isinstance(item, str) for item in stated)
+        ):
+            continue
+        run = path.stem
+        receipt = None
+        for name in ("no_gate.json", "gate.json"):
+            candidate = gates / run / name
+            if candidate.is_file():
+                receipt = (name, load(candidate))
+                break
+        if receipt is None or not isinstance(receipt[1], dict):
+            continue
+        name, record = receipt
+        claimed = record.get("changed_files")
+        if (
+            not isinstance(claimed, list)
+            or not claimed
+            or not all(isinstance(item, str) for item in claimed)
+        ):
+            continue
+        if sorted(claimed) == sorted(stated):
+            continue
+        if run in RECEIPT_CHANGED_FILES_GRANDFATHERED:
+            continue
+        only_receipt = sorted(set(claimed) - set(stated))
+        only_row = sorted(set(stated) - set(claimed))
+        parts = []
+        if only_receipt:
+            parts.append("its " + name + " lists " + repr(only_receipt[0]) + " only")
+        if only_row:
+            parts.append("the row lists " + repr(only_row[0]) + " only")
+        bad.append(f"{run}: the two diffs differ -- " + "; ".join(parts))
+    return bad
+
+
 def _version_bundle_names_itself_unbound(root) -> list[str]:
     """A version bundle's manifest must name the version it is filed under.
 
@@ -17330,6 +17408,7 @@ def main() -> int:
     bad_pytest_baseline_is_a_suite_the_archive_recorded = _pytest_baseline_is_a_suite_the_archive_recorded_unbound(root)
     bad_filing_branch_is_the_receipt_beside_it = _filing_branch_is_the_receipt_beside_it_unbound(root)
     bad_decision_branch_is_the_receipt_beside_it = _decision_branch_is_the_receipt_beside_it_unbound(root)
+    bad_receipt_changed_files_are_the_rows = _receipt_changed_files_are_the_rows_unbound(root)
     bad_version_bundle_lists_only_files_it_holds = _version_bundle_lists_only_files_it_holds_unbound(root)
     bad_version_baseline_ref_is_the_prerelease = _version_baseline_ref_is_the_prerelease_unbound(root)
     bad_version_snapshot_follows_the_release_it_records = _version_snapshot_follows_the_release_it_records_unbound(root)
@@ -18078,6 +18157,9 @@ def main() -> int:
         (not bad_decision_branch_is_the_receipt_beside_it,
          "a decision names a branch its receipt does not: "
          + "; ".join(bad_decision_branch_is_the_receipt_beside_it)),
+        (not bad_receipt_changed_files_are_the_rows,
+         "a receipt and its row describe two diffs: "
+         + "; ".join(bad_receipt_changed_files_are_the_rows)),
         (not bad_version_bundle_lists_only_files_it_holds,
          "a version bundle lists a file it does not hold: "
          + "; ".join(bad_version_bundle_lists_only_files_it_holds)),
