@@ -1,0 +1,18 @@
+{
+ "run_id": "213804",
+ "scope_file": "/tmp/scope213804.txt",
+ "files": 307,
+ "command": "python -m pytest -q -p no:cacheprovider $(cat /tmp/scope213804.txt)",
+ "baseline": {
+  "files": 306,
+  "passed": 4814
+ },
+ "predicted": {
+  "passed": 4831
+ },
+ "passed": 4831,
+ "failed": 0,
+ "errors": 0,
+ "skipped": 0,
+ "note": "4814 + 17 = 4831; the duplicate reader's module is replaced in place by the gate-directory module, so the file count is unchanged"
+}
