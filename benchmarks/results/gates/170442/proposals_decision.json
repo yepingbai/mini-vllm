@@ -13,7 +13,7 @@
     "id": "170442-p1",
     "title": "Every arm must be called, and its result must be reported",
     "landed": {
-      "commit": null,
+      "commit": "c4383f20",
       "files": [
         "scripts/check_release_state.py",
         "tests/test_check_release_state_every_arm_is_computed_and_reported.py"
