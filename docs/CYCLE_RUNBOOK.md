@@ -55681,3 +55681,24 @@ A321 等告警不变）。
 
 全量切片 290 文件报告 4574 passed，与 `pytest.json.passed` 一致。结论保持
 `rejected`：`no_perf_claim`，只读读取臂无法推动性能指标。
+
+## 7.993 第 152745 轮：新臂 —— 决策里的 base 必须是账本行登记的 base
+
+Lane: correctness。分支 `bench-dev-improved-152745-agent1`，base `beae1d96`。
+批准 1 条（`152745-p1`），两条性能提案按 measured-exhausted 的计时路径驳回，仍是
+`no_gate` 工具轮，不提交性能声称。
+
+新臂 `_decision_base_sha_is_the_base_its_row_registers_unbound`：决策记录的
+`base_sha` 必须和本轮账本行登记的 base 是同一个提交（短 sha 视作长 sha 的前缀）。
+base 每轮写三遍——账本行、判据产物、决策记录；已有臂把行与判据对起来、把判据的 base
+与它名字里的测量对起来，唯独决策这份没人读，于是决策可以在一个行从未登记过的 base
+上批准提案，把决策当作本轮起点的读者就从一个档案没绑到这一轮的提交出发。实测 32 份
+决策两处都写了 base，全部与行一致。
+
+测试模块 `tests/test_check_release_state_decision_base_sha_is_the_base_its_row_registers.py`，
+15 例；与 `tests/test_release_state.py` 一起 40 passed。切片 290 → 291 文件，
+4574 → 4590 passed。
+
+产物：`benchmarks/results/gates/152745/`（`proposals.json`、`proposals_decision.json`、
+`no_gate.json`、`pytest.json`）与 `benchmarks/ledger/152745.json`，decision
+`rejected`，`failure_reasons` `["no_perf_claim"]`。

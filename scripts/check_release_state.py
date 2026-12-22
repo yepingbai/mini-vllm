@@ -12782,6 +12782,58 @@ def _artifact_filed_ids_are_unique_unbound(root) -> list[str]:
     return bad
 
 
+def _decision_base_sha_is_the_base_its_row_registers_unbound(root) -> list[str]:
+    """A decision's ``base_sha`` must be the base its ledger row registers.
+
+    The base a round branched from is written three times: the ledger row that
+    registers the round, the verdict artifact beside it, and the decision record
+    that approves one proposal.  One arm holds the row against the verdict and
+    another holds the verdict's base to the measurement it names -- nothing read
+    the decision's copy, so a decision can approve a proposal against a base the
+    row never registered, and a reader who takes the decision as the round's
+    starting point starts from a commit the archive does not tie to that round.
+
+    Read one relation per decision: where both the decision and the row state a
+    non-blank string, the two must name the same commit (a short sha is a prefix
+    of the long one, as elsewhere in this archive).
+
+    Measured: 32 decisions state a base on both sides, and every one of them
+    names the base its row registers.
+
+    Not judged: a decision or a row that states no ``base_sha``, either side
+    stating something that is not a string, a decision whose round has no ledger
+    row, and a body that is not a JSON object.
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    ledger = Path(root) / "benchmarks" / "ledger"
+    if not gates.is_dir() or not ledger.is_dir():
+        return bad
+    for path in sorted(gates.glob("*/proposals_decision.json")):
+        doc = load(path)
+        if not isinstance(doc, dict):
+            continue
+        named = doc.get("base_sha")
+        if not isinstance(named, str) or not named.strip():
+            continue
+        run = path.parent.name
+        row = load(ledger / f"{run}.json")
+        if not isinstance(row, dict):
+            continue
+        stated = row.get("base_sha")
+        if not isinstance(stated, str) or not stated.strip():
+            continue
+        mine = named.strip()
+        theirs = stated.strip()
+        if mine.startswith(theirs) or theirs.startswith(mine):
+            continue
+        bad.append(
+            f"{run}: the decision approves against base_sha {mine!r} but the row "
+            f"registers {theirs!r}"
+        )
+    return bad
+
+
 def _version_bundle_names_itself_unbound(root) -> list[str]:
     """A version bundle's manifest must name the version it is filed under.
 
@@ -15490,6 +15542,7 @@ def main() -> int:
     bad_pytest_file_names_its_own_round = _pytest_file_names_its_own_round_unbound(root)
     bad_pytest_command_runs_pytest_or_says_it_did_not = _pytest_command_runs_pytest_or_says_it_did_not_unbound(root)
     bad_artifact_filed_ids_are_unique = _artifact_filed_ids_are_unique_unbound(root)
+    bad_decision_base_sha_is_the_base_its_row_registers = _decision_base_sha_is_the_base_its_row_registers_unbound(root)
     bad_base_sha_is_a_commit_the_archive_holds = _base_sha_is_a_commit_the_archive_holds_unbound(root)
     bad_version_bundle_lists_only_files_it_holds = _version_bundle_lists_only_files_it_holds_unbound(root)
     bad_version_baseline_ref_is_the_prerelease = _version_baseline_ref_is_the_prerelease_unbound(root)
@@ -16143,6 +16196,9 @@ def main() -> int:
         (not bad_artifact_filed_ids_are_unique,
          "a verdict files the same proposal id more than once: "
          + "; ".join(bad_artifact_filed_ids_are_unique)),
+        (not bad_decision_base_sha_is_the_base_its_row_registers,
+         "a decision names a base its ledger row does not register: "
+         + "; ".join(bad_decision_base_sha_is_the_base_its_row_registers)),
         (not bad_base_sha_is_a_commit_the_archive_holds,
          "a round's base_sha is not a commit the archive holds: "
          + "; ".join(bad_base_sha_is_a_commit_the_archive_holds)),
