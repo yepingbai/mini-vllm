@@ -13,7 +13,7 @@
     "id": "174156-p1",
     "title": "A decision may only reject proposals it filed, each once",
     "landed": {
-      "commit": null,
+      "commit": "1507310a",
       "files": [
         "scripts/check_release_state.py",
         "tests/test_check_release_state_decision_rejections_are_filings_of_its_round.py"
