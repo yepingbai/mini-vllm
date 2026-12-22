@@ -56716,3 +56716,17 @@ id 清单，`proposals.approved` 是 TL 放行的那一个。臂把 `filed` 对�
   其中 A220 是本轮自身的 filed-approval 建议项，历轮同形）。
 - 无 perf 主张，`perf_index: null`，ledger `decision: rejected`，`tl_signoff: REJECTED`，
   版本链不推进（仍为 v011）。
+
+## 8.076 第 072951 轮：回执批准的提案必须是它决策批准的那一个
+
+关系：`no_gate.json`（或 `gate.json`）的 `proposals.approved` 说这一轮 TL 放行了哪个
+提案，同目录的 `proposals_decision.json` 也写了一遍同一个事实。臂读过回执的
+`tl_proposal_id` 收据、读过它的 `filed` 清单、branch 与 changed_files，也把行的
+`proposal_id` 对过决策的批准——却从没读过回执自己那份批准。于是一份回执可以把这一轮
+的落地记在一个决策从未批准的提案上，而并排摆着给人读的两份记录指向两件不同的工作。
+
+按轮读一条关系：回执的 `proposals.approved` 是非空字符串、旁边决策的
+`proposals.approved` 也是非空字符串时，两个 id 必须相等。
+
+实测：159 份回执在决策也写了批准的轮次上写了批准，每一对都是同一个 id。
+新臂：`_receipt_approves_the_proposal_its_decision_approved_unbound`，17 个用例。

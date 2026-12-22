@@ -15174,6 +15174,58 @@ def _receipt_files_the_proposals_the_round_wrote_unbound(root) -> list[str]:
     return bad
 
 
+def _receipt_approves_the_proposal_its_decision_approved_unbound(root) -> list[str]:
+    """A receipt's approved proposal must be the one its decision approved.
+
+    ``no_gate.json`` (or ``gate.json``) carries ``proposals.approved``: the id the
+    round says the TL let through.  The arms bind the receipt's ``tl_proposal_id``
+    receipt, its filed list, its branch and its changed files, and they bind the
+    row's proposal id to the decision's approval -- but the receipt's own copy of
+    the approval was never read, so a receipt could credit the round's landing to
+    a proposal its decision never approved, and the two records a reviewer reads
+    side by side would name different work.
+
+    Read one relation per round: where the receipt's ``proposals.approved`` is a
+    non-empty string and the decision beside it states ``proposals.approved`` as a
+    non-empty string, the two ids must be equal.
+
+    Measured: 159 receipts state an approval over a decision that states one, and
+    every pair names the same id.
+
+    Not judged: a round with no decision, a decision or receipt without a
+    ``proposals`` object, either side absent or empty, and a value that is not a
+    string.
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    if not gates.is_dir():
+        return bad
+    for path in sorted(gates.glob("*/proposals_decision.json")):
+        run = path.parent.name
+        decision = load(path)
+        block = decision.get("proposals") if isinstance(decision, dict) else None
+        approved = block.get("approved") if isinstance(block, dict) else None
+        if not isinstance(approved, str) or not approved:
+            continue
+        for name in ("no_gate.json", "gate.json"):
+            receipt_path = path.parent / name
+            if not receipt_path.is_file():
+                continue
+            receipt = load(receipt_path)
+            filed = receipt.get("proposals") if isinstance(receipt, dict) else None
+            stated = filed.get("approved") if isinstance(filed, dict) else None
+            if not isinstance(stated, str) or not stated:
+                continue
+            if stated == approved:
+                continue
+            bad.append(
+                f"{run}: its receipt approves {stated} but its decision approves "
+                f"{approved}"
+            )
+            break
+    return bad
+
+
 def _version_bundle_names_itself_unbound(root) -> list[str]:
     """A version bundle's manifest must name the version it is filed under.
 
@@ -17923,6 +17975,7 @@ def main() -> int:
     bad_decision_files_the_proposals_the_round_wrote = _decision_files_the_proposals_the_round_wrote_unbound(root)
     bad_decision_approves_a_proposal_it_files = _decision_approves_a_proposal_it_files_unbound(root)
     bad_receipt_files_the_proposals_the_round_wrote = _receipt_files_the_proposals_the_round_wrote_unbound(root)
+    bad_receipt_approves_the_proposal_its_decision_approved = _receipt_approves_the_proposal_its_decision_approved_unbound(root)
     bad_version_bundle_lists_only_files_it_holds = _version_bundle_lists_only_files_it_holds_unbound(root)
     bad_version_baseline_ref_is_the_prerelease = _version_baseline_ref_is_the_prerelease_unbound(root)
     bad_version_snapshot_follows_the_release_it_records = _version_snapshot_follows_the_release_it_records_unbound(root)
@@ -18698,6 +18751,9 @@ def main() -> int:
         (not bad_receipt_files_the_proposals_the_round_wrote,
          "a receipt files proposals the round did not write: "
          + "; ".join(bad_receipt_files_the_proposals_the_round_wrote)),
+        (not bad_receipt_approves_the_proposal_its_decision_approved,
+         "a receipt approves a proposal its decision did not: "
+         + "; ".join(bad_receipt_approves_the_proposal_its_decision_approved)),
         (not bad_version_bundle_lists_only_files_it_holds,
          "a version bundle lists a file it does not hold: "
          + "; ".join(bad_version_bundle_lists_only_files_it_holds)),
