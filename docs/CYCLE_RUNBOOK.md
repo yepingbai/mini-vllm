@@ -56114,3 +56114,13 @@ A321 等告警不变）。
 
 实测：1626 个 run 形状目录，全部有账本行，breaks 0；1 个非轮次目录（`aa_calibration`）。
 新臂：`_gate_dirs_are_rows_the_ledger_files_unbound`，17 个用例。
+
+## 8.029 第 213804 轮：收敛结果与发布
+
+- 施工提交 `57f3592f`（T+2m31s，在 T+6 盒内）；产物提交 `1c085946`；决策提交 `915f38d7`。
+- 切片：307 个文件不变（退掉重复模块、换入新模块各 17 例），`4814 + 17 = 4831`；
+  实际全量切片 `4831 passed in 452.49s`，与预测一致。
+- `check_release_state.py --ref HEAD` → `problems: []`；
+  `check_evidence.py` → `RESULT: PASS`，`ERRORS: 0`，`WARNINGS: 931`（全部为既有建议项）。
+- 无 perf 主张，`perf_index: null`，ledger `decision: rejected`，`tl_signoff: REJECTED`，版本链不推进（仍为 v011）。
+- 合入 `prerelease`：`cebedd25..e173972e`。
