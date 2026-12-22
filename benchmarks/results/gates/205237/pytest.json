@@ -14,5 +14,13 @@
  "failed": 0,
  "errors": 0,
  "skipped": 0,
- "note": "4797 + 17 = 4814; the new module is the 306th file"
+ "note": "4797 + 17 = 4814; the new module is the 306th file",
+ "published": {
+  "final_head": "e1ffe2c5575df95f3e14770a67213317228ced03",
+  "final_tree": "786ab8c4862fcfdb5d6fc18050ade0a2ca15972f",
+  "refs_containing": [
+   "refs/heads/bench-dev-improved-205237-agent1"
+  ],
+  "contract": "run-tree-sha/1"
+ }
 }
