@@ -1,9 +1,9 @@
 {
- "generated_at": "2026-12-22T15:28:40+0800",
+ "generated_at": "2026-12-22T15:42:43+0800",
  "git": {
-  "branch": "bench-dev-improved-152745-agent1",
-  "head_sha": "7e1232e3",
-  "head_subject": "bench: arm decision base sha agreement (152745)"
+  "branch": "prerelease",
+  "head_sha": "444be816",
+  "head_subject": "bench: correct 152745 slice count to the measured 4589"
  },
  "summary": {
   "cycles": 1645,
