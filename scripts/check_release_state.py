@@ -11543,6 +11543,58 @@ def _row_base_sha_is_the_base_its_verdict_names_unbound(root) -> list[str]:
     return bad
 
 
+def _pytest_passed_is_not_below_its_own_baseline_unbound(root) -> list[str]:
+    """A round's suite cannot pass fewer tests than the baseline it declares.
+
+    ``gates/<run>/pytest.json`` states two counts: the suite the round measured
+    (``passed``) and the number it treats as the line it must not cross
+    (``baseline.passed``).  The readers that open it bind its counts to the
+    ledger row, to the verdict and to the files it lists -- none reads the two
+    counts inside one record.  A round can then delete tests, measure a smaller
+    suite and still file a record whose own numbers say it went backwards, and
+    every count-vs-row reader stays green because both counts are reported
+    faithfully.
+
+    Read one relation: where both are integers, ``passed`` may not be smaller
+    than ``baseline.passed``.  Equal is fine -- a no-gate round adds one module
+    and measures the same suite size class, and a retry may legitimately land on
+    the number it started from.
+
+    Measured: 167 archived rounds state both counts, and every one of them
+    measured at least the baseline it declares.
+
+    Not judged: a record with no ``pytest.json``, either count missing, not an
+    integer, or a boolean (``True`` is 1 in Python and would make a nonsense
+    pair compare equal).
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    if not gates.is_dir():
+        return bad
+    for directory in sorted(p for p in gates.iterdir() if p.is_dir()):
+        artifact = directory / "pytest.json"
+        if not artifact.is_file():
+            continue
+        payload = load(artifact)
+        if not isinstance(payload, dict):
+            continue
+        passed = payload.get("passed")
+        baseline = payload.get("baseline")
+        if isinstance(passed, bool) or not isinstance(passed, int):
+            continue
+        if not isinstance(baseline, dict):
+            continue
+        floor = baseline.get("passed")
+        if isinstance(floor, bool) or not isinstance(floor, int):
+            continue
+        if passed < floor:
+            bad.append(
+                f"gates/{directory.name}/pytest.json passed {passed} test(s) after "
+                f"declaring a baseline of {floor}"
+            )
+    return bad
+
+
 def _version_bundle_names_itself_unbound(root) -> list[str]:
     """A version bundle's manifest must name the version it is filed under.
 
@@ -14228,6 +14280,7 @@ def main() -> int:
     bad_gate_round_measures_the_base_it_branched_from = _gate_round_measures_the_base_it_branched_from_unbound(root)
     bad_pytest_scope_file_names_its_own_round = _pytest_scope_file_names_its_own_round_unbound(root)
     bad_row_base_sha_is_the_base_its_verdict_names = _row_base_sha_is_the_base_its_verdict_names_unbound(root)
+    bad_pytest_passed_is_not_below_its_own_baseline = _pytest_passed_is_not_below_its_own_baseline_unbound(root)
     bad_base_sha_is_a_commit_the_archive_holds = _base_sha_is_a_commit_the_archive_holds_unbound(root)
     bad_version_bundle_lists_only_files_it_holds = _version_bundle_lists_only_files_it_holds_unbound(root)
     bad_version_baseline_ref_is_the_prerelease = _version_baseline_ref_is_the_prerelease_unbound(root)
@@ -14812,6 +14865,9 @@ def main() -> int:
         (not bad_row_base_sha_is_the_base_its_verdict_names,
          "a row's base_sha is not the base its verdict names: "
          + "; ".join(bad_row_base_sha_is_the_base_its_verdict_names)),
+        (not bad_pytest_passed_is_not_below_its_own_baseline,
+         "a pytest record passes fewer tests than its own baseline: "
+         + "; ".join(bad_pytest_passed_is_not_below_its_own_baseline)),
         (not bad_base_sha_is_a_commit_the_archive_holds,
          "a round's base_sha is not a commit the archive holds: "
          + "; ".join(bad_base_sha_is_a_commit_the_archive_holds)),

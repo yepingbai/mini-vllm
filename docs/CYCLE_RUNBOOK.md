@@ -55073,3 +55073,13 @@ lane1 提的第一百四十一号只读臂是「门禁内嵌的 `accuracy` 块�
 两道检查最终全绿：`check_release_state.py --ref HEAD` 报 `problems: []`，`check_evidence.py` 为 `RESULT: PASS`（ERRORS 0，仅剩既有 WARN）。
 
 全量切片 267 个文件，实测 **4210 passed / 0 failed**（478.53s），与 `pytest.json` 的预测一致（4194 + 16）。
+
+## 7.946 第 091238 轮：一轮跑过的测试数不许低于它自己声明的基线（新增只读臂，无性能主张）
+
+`gates/<run>/pytest.json` 里并排放着两个数：这一轮实测通过的 `passed`，和它自己设的不可退底线 `baseline.passed`。读这份记录的臂把它的计数与账本行、与判词对齐，也读它列出的文件，**没有一条臂读同一份记录里的这两个数**。于是轮次可以删掉测试、量出一个更小的切片，然后照实把两个数都写进去——每一个“计数对得上行”的读都还是绿的。
+
+判一条：两侧都是整数时，`passed` 不得小于 `baseline.passed`。相等是可以的（只读臂轮就是同一个量级，重试轮也可能正落在起点上）。
+
+实测 **167 个门禁轮两个数都写了，167 个全部至少达到了自己声明的基线**。
+
+新增 `tests/test_check_release_state_pytest_passed_is_not_below_its_own_baseline.py`（16 个用例），先与 `tests/test_release_state.py` 一起跑（41 passed）再提交。切片 268 个文件，基线 4210 → 4226（+16）。
