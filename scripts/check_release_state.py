@@ -14369,6 +14369,55 @@ def _receipt_base_sha_is_the_decision_beside_it_unbound(root) -> list[str]:
     return bad
 
 
+def _decision_branch_is_the_proposals_it_files_unbound(root) -> list[str]:
+    """A decision's ``branch`` must be the branch its own proposals were filed on.
+
+    ``gates/<run>/proposals.json`` files the round's proposals and names the
+    branch they were filed against; ``proposals_decision.json`` beside it approves
+    one of them and names the same branch again.  The arms that read a branch bind
+    the verdict to the ledger row, and the ones that read a filing bind the ids --
+    nothing read the branch of the filing itself, so the two records a round files
+    first can name two branches while every reader stays green, and a reader
+    asking which branch the proposal was filed on gets two answers.
+
+    Read one relation per decision: where both the decision and the filing beside
+    it state a non-blank string, the two must name the same branch.
+
+    Measured: 121 decisions state a branch on both sides, and every one of them
+    names the branch its own filing names.
+
+    Not judged: a decision with no filing beside it, a filing that is not a JSON
+    object, either record stating no ``branch``, a blank value, and a value that
+    is not a string.
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    if not gates.is_dir():
+        return bad
+    for path in sorted(gates.glob("*/proposals_decision.json")):
+        doc = load(path)
+        if not isinstance(doc, dict):
+            continue
+        decided = doc.get("branch")
+        if not isinstance(decided, str) or not decided.strip():
+            continue
+        filed = load(path.parent / "proposals.json")
+        if not isinstance(filed, dict):
+            continue
+        stated = filed.get("branch")
+        if not isinstance(stated, str) or not stated.strip():
+            continue
+        mine = decided.strip()
+        theirs = stated.strip()
+        if mine == theirs:
+            continue
+        bad.append(
+            f"{path.parent.name}: the decision names branch {mine!r} but the "
+            f"proposals it files were filed on {theirs!r}"
+        )
+    return bad
+
+
 def _version_bundle_names_itself_unbound(root) -> list[str]:
     """A version bundle's manifest must name the version it is filed under.
 
@@ -17105,6 +17154,7 @@ def main() -> int:
     bad_pytest_command_reads_the_scope_it_cites = _pytest_command_reads_the_scope_it_cites_unbound(root)
     bad_verdict_branch_is_the_rows = _verdict_branch_is_the_rows_unbound(root)
     bad_receipt_base_sha_is_the_decision_beside_it = _receipt_base_sha_is_the_decision_beside_it_unbound(root)
+    bad_decision_branch_is_the_proposals_it_files = _decision_branch_is_the_proposals_it_files_unbound(root)
     bad_version_bundle_lists_only_files_it_holds = _version_bundle_lists_only_files_it_holds_unbound(root)
     bad_version_baseline_ref_is_the_prerelease = _version_baseline_ref_is_the_prerelease_unbound(root)
     bad_version_snapshot_follows_the_release_it_records = _version_snapshot_follows_the_release_it_records_unbound(root)
@@ -17841,6 +17891,9 @@ def main() -> int:
         (not bad_receipt_base_sha_is_the_decision_beside_it,
          "a receipt and the decision beside it start from two bases: "
          + "; ".join(bad_receipt_base_sha_is_the_decision_beside_it)),
+        (not bad_decision_branch_is_the_proposals_it_files,
+         "a decision names a branch its own filing does not: "
+         + "; ".join(bad_decision_branch_is_the_proposals_it_files)),
         (not bad_version_bundle_lists_only_files_it_holds,
          "a version bundle lists a file it does not hold: "
          + "; ".join(bad_version_bundle_lists_only_files_it_holds)),

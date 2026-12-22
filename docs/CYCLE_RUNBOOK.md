@@ -56378,3 +56378,18 @@ base 切出来。已有三条臂分别把 base 读向账本行与判定，却从
   其中 A220 是本轮自身的 filed-approval 建议项，历轮同形）。
 - 无 perf 主张，`perf_index: null`，ledger `decision: rejected`，`tl_signoff: REJECTED`，版本链不推进（仍为 v011）。
 - 合入 `prerelease`：`08767da0..222c5f59`。
+
+## 8.050 第 020722 轮：新臂 —— 决策必须写在它自己那份提案所写的分支上
+
+本轮无 perf 主张（timed path 已测穷），按 no_gate 工具轮走：只给
+`scripts/check_release_state.py` 增加一条只读读取臂，一个变量。
+
+关系：一轮最早归档的是两份并排的文件——`proposals.json` 记下提案是在哪个分支上
+交的，`proposals_decision.json` 批准其中一条、又写一遍同一个分支。已有的分支臂
+让判定对账本行、最新的 base 臂让回执对决策，但没人读「提案自己的那份记录」上的
+分支：这两份最早落地的文件可以各指一个分支，全部读取臂仍然绿，而读者问「这些
+提案是在哪个分支上提的」会拿到两个答案。
+
+按决策读一条关系：两侧都写了非空字符串时，分支名必须逐字相同。实测：121 份决策
+两侧都写，全部与自己那份提案一致，breaks 0。新臂：
+`_decision_branch_is_the_proposals_it_files_unbound`，17 个用例。
