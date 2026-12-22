@@ -56649,3 +56649,15 @@ diff（`changed_files`）。臂已经把行里的 diff 对过判定、把落地�
 实测：72 轮两处都写，70 轮登记的正是本轮提案写下的 id。两处（134302、145004）用
 `w1`..`w8` 句柄登记描述性 id 的提案，档只追加，故按 id 豁免。新臂：
 `_decision_files_the_proposals_the_round_wrote_unbound`，17 个用例。
+
+## 8.071 第 060929 轮：收敛结果与发布
+
+- 施工提交 `cf4a85e4`（T+36s，在 T+6 盒内）；产物提交 `48942ae1`；决策提交 `b6df8c68`
+  （`prerelease` 上顺次为 `027511f4`、`48942ae1`、`b6df8c68`）。
+- 切片：327 → 328 个文件（新增 1 个测试模块），`5171 + 17 = 5188`；
+  实际全量切片 `5188 passed in 486.65s`，与预测一致。
+- `check_release_state.py --ref HEAD` → `problems: []`；
+  `check_evidence.py` → `RESULT: PASS`，`ERRORS: 0`，`WARNINGS: 964`（全部为既有建议项，
+  其中 A220 是本轮自身的 filed-approval 建议项，历轮同形）。
+- 无 perf 主张，`perf_index: null`，ledger `decision: rejected`，`tl_signoff: REJECTED`，
+  版本链不推进（仍为 v011）。
