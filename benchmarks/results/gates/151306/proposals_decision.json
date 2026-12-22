@@ -13,7 +13,7 @@
     "id": "151306-p1",
     "title": "A verdict's filed ids must not name the same proposal twice",
     "landed": {
-      "commit": null,
+      "commit": "4cc7fe1b",
       "files": [
         "scripts/check_release_state.py",
         "tests/test_check_release_state_artifact_filed_ids_are_unique.py"
