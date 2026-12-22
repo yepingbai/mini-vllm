@@ -56290,3 +56290,13 @@ breaks 0。3 个既成行（160133/162206/163340 引的是外来回执，`passed
 按轮读一条关系：两边都写了 `base_sha` 时必须是同一个提交，按字面比（档案里一律是
 完整小写 sha）。实测：160 轮两侧都写，全部一致，breaks 0。新臂：
 `_verdict_base_sha_is_the_rows_unbound`，17 个用例。
+
+## 8.043 第 003651 轮：收敛结果与发布
+
+- 施工提交 `838c2a58`（T+50s，在 T+6 盒内）；产物提交 `b60ad9be`；决策提交 `e4fffcb7`。
+- 切片：313 → 314 个文件（新增 1 个测试模块），`4933 + 17 = 4950`；
+  实际全量切片 `4950 passed in 465.87s`，与预测一致。
+- `check_release_state.py --ref HEAD` → `problems: []`；
+  `check_evidence.py` → `RESULT: PASS`，`ERRORS: 0`，`WARNINGS: 939`（全部为既有建议项）。
+- 无 perf 主张，`perf_index: null`，ledger `decision: rejected`，`tl_signoff: REJECTED`，版本链不推进（仍为 v011）。
+- 合入 `prerelease`：`5a882016..eb89a0ca`。
