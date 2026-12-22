@@ -56596,3 +56596,15 @@ diff（`changed_files`）。臂已经把行里的 diff 对过判定、把落地�
 
 实测：252 轮两处都写，252 轮都只记了行里有的文件。新臂：
 `_landed_files_are_files_the_row_changed_unbound`，17 个用例。
+
+## 8.067 第 052055 轮：收敛结果与发布
+
+- 施工提交 `e2355296`（T+38s，在 T+6 盒内）；产物提交 `6d22038c`；决策提交 `084dc4e6`
+  （`prerelease` 上顺次为 `…`、`9e0ef9de`）。
+- 切片：325 → 326 个文件（新增 1 个测试模块），`5137 + 17 = 5154`；
+  实际全量切片 `5154 passed in 481.20s`，与预测一致。
+- `check_release_state.py --ref HEAD` → `problems: []`；
+  `check_evidence.py` → `RESULT: PASS`，`ERRORS: 0`，`WARNINGS: 960`（全部为既有建议项，
+  其中 A220 是本轮自身的 filed-approval 建议项，历轮同形）。
+- 无 perf 主张，`perf_index: null`，ledger `decision: rejected`，`tl_signoff: REJECTED`，
+  版本链不推进（仍为 v011）。
