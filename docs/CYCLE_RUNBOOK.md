@@ -55956,3 +55956,10 @@ A321 等告警不变）。
 - `check_release_state.py --ref HEAD`：`problems: []`；`check_evidence.py`：`RESULT: PASS`，`ERRORS: 0`，`WARNINGS: 900`（+3 为本轮新增的三条 advisory：A220 提案标题回读、A317 changed_files 覆盖、A56 landed.commit 缩写）。
 - 裁决：`no_gate`（只读臂，无性能主张），`perf_index=null`，不新增版本号；`prerelease` 合入 `5365359f` + 决策记录 `f8532750`。
 - 时间盒：施工 commit 于 T+5m16s（18:04:20）落地，未超时。
+
+## 8.010 第 182854 轮：新臂 —— 账本行说的提案必须是裁决批准的那一个
+
+- 关系：账本行的 `proposal_id` 必须指认其裁决 `approved.id`：要么逐字相同，要么是裁决用本轮名做过作用域的 `<run>-<id>`（lane 提交的是全局 id，裁决按轮加前缀立案）。
+- 动机：行与裁决同时回答「哪个提案落地」，但没有任何读取者把这两个 id 解到一起；行内 `tl_proposal_id` 对 `proposal_id`、回执 `tl_approval` 对裁决都比较过，唯独两个记录各自指认的提案从未对照，于是行可以引用一个被拒的提案而两份文件都读得通。
+- 度量：888 轮同时具备获批 id 与行 `proposal_id`，其中 887 逐字相同，1 轮（`151003`）lane 提交全局 id `profile-attribution`、裁决立案为 `151003-profile-attribution`，0 反例。
+- 新臂：`_row_names_the_proposal_its_decision_approved_unbound`，配 `tests/test_check_release_state_row_names_the_proposal_its_decision_approved.py`（15 例，切片 298 → 299 文件）。

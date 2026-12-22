@@ -13278,6 +13278,64 @@ def _round_changes_only_the_files_its_proposal_declared_unbound(root) -> list[st
     return bad
 
 
+def _row_names_the_proposal_its_decision_approved_unbound(root) -> list[str]:
+    """A row's ``proposal_id`` must denote the proposal its decision approved.
+
+    The row answers "which proposal landed" with ``proposal_id``; the decision
+    beside it answers the same question with ``approved.id``.  Both are written
+    by the same round, so a reader that resolves one against the other is
+    entitled to find the same proposal -- but no arm ever did.  The row's own
+    ``tl_proposal_id`` is compared with its ``proposal_id``, and the verdict's
+    ``tl_approval`` string is compared with the decision's, yet the ids the two
+    records *name* were never resolved against each other, so a row could cite a
+    proposal the decision refused (or a stanza copied from another round) and
+    both files would keep reading as an account of the one that landed.
+
+    Read one relation per round: the approved id is the row's id, or it is that
+    id scoped by the round's own name -- ``<run>-<id>`` -- which is how the
+    decisions file the global ids the lanes submit.
+
+    Measured: 888 rounds state both an approved id and a row ``proposal_id``, and
+    every approval names the row's proposal -- 887 verbatim, and one (``151003``)
+    where the lane filed the global id ``profile-attribution`` and the decision
+    approves its scoped form ``151003-profile-attribution``.
+
+    Not judged: a round with no decision, a decision with no ``approved`` object
+    or no id, a row with no ``proposal_id``, and an id that is blank or not a
+    string on either side.  Absence is not a claim.
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    if not gates.is_dir():
+        return bad
+    for path in sorted(gates.glob("*/proposals_decision.json")):
+        doc = load(path)
+        if not isinstance(doc, dict):
+            continue
+        approved = doc.get("approved")
+        if not isinstance(approved, dict):
+            continue
+        approved_id = approved.get("id")
+        if not isinstance(approved_id, str) or not approved_id.strip():
+            continue
+        run = path.parent.name
+        row = load(Path(root) / "benchmarks" / "ledger" / f"{run}.json")
+        if not isinstance(row, dict):
+            continue
+        filed_id = row.get("proposal_id")
+        if not isinstance(filed_id, str) or not filed_id.strip():
+            continue
+        named = filed_id.strip()
+        if approved_id.strip() == named or approved_id.strip() == f"{run}-{named}":
+            continue
+        bad.append(
+            f"{run}: the row files proposal_id {named!r} but its decision approves "
+            f"{approved_id.strip()!r}, so the row accounts for a proposal the round "
+            f"did not land"
+        )
+    return bad
+
+
 def _version_bundle_names_itself_unbound(root) -> list[str]:
     """A version bundle's manifest must name the version it is filed under.
 
@@ -15994,6 +16052,7 @@ def main() -> int:
     bad_row_names_its_round_the_same_way_twice = _row_names_its_round_the_same_way_twice_unbound(root)
     bad_decision_rejections_are_filings_of_its_round = _decision_rejections_are_filings_of_its_round_unbound(root)
     bad_round_changes_only_the_files_its_proposal_declared = _round_changes_only_the_files_its_proposal_declared_unbound(root)
+    bad_row_names_the_proposal_its_decision_approved = _row_names_the_proposal_its_decision_approved_unbound(root)
     bad_base_sha_is_a_commit_the_archive_holds = _base_sha_is_a_commit_the_archive_holds_unbound(root)
     bad_version_bundle_lists_only_files_it_holds = _version_bundle_lists_only_files_it_holds_unbound(root)
     bad_version_baseline_ref_is_the_prerelease = _version_baseline_ref_is_the_prerelease_unbound(root)
@@ -16671,6 +16730,9 @@ def main() -> int:
         (not bad_round_changes_only_the_files_its_proposal_declared,
          "a round changed a file its approved proposal never declared: "
          + "; ".join(bad_round_changes_only_the_files_its_proposal_declared)),
+        (not bad_row_names_the_proposal_its_decision_approved,
+         "a row names a proposal its decision did not approve: "
+         + "; ".join(bad_row_names_the_proposal_its_decision_approved)),
         (not bad_base_sha_is_a_commit_the_archive_holds,
          "a round's base_sha is not a commit the archive holds: "
          + "; ".join(bad_base_sha_is_a_commit_the_archive_holds)),
