@@ -56519,3 +56519,15 @@ base 切出来。已有三条臂分别把 base 读向账本行与判定，却从
 
 实测：360 份决策两处都写，360 份全部一致，无豁免（档只追加，无需豁免）。新臂：
 `_decision_lane_count_is_the_proposals_it_files_unbound`，17 个用例。
+
+## 8.061 第 041321 轮：收敛结果与发布
+
+- 施工提交 `c16896b0`（T+43s，在 T+6 盒内）；产物提交 `d0d9f4ff`；决策提交 `0ef2c397`
+  （`prerelease` 上顺次为 `…`、`35b73fae`）。
+- 切片：322 → 323 个文件（新增 1 个测试模块），`5086 + 17 = 5103`；
+  实际全量切片 `5103 passed in 474.59s`，与预测一致。
+- `check_release_state.py --ref HEAD` → `problems: []`；
+  `check_evidence.py` → `RESULT: PASS`，`ERRORS: 0`，`WARNINGS: 954`（全部为既有建议项，
+  其中 A220 是本轮自身的 filed-approval 建议项，历轮同形）。
+- 无 perf 主张，`perf_index: null`，ledger `decision: rejected`，`tl_signoff: REJECTED`，
+  版本链不推进（仍为 v011）。
