@@ -55802,3 +55802,18 @@ head 的树已由上一轮的臂对过，可达性这句声明却没人读：回
 产物：`benchmarks/results/gates/162815/`（`proposals.json`、`proposals_decision.json`、
 `no_gate.json`、`pytest.json`）与 `benchmarks/ledger/162815.json`，decision
 `rejected`，`failure_reasons` `["no_perf_claim"]`。
+
+## 8.000 第 162815 轮：收敛结果与发布
+
+Cherry-pick `096d8032`（新臂 + 测试模块 + 产物 + 账本行 + 7.999）与决策记录
+（`landed.commit` 已固定）到 `prerelease`，head `8596fa6d`。首次发布把看板戳在账本行
+之前（看板 16:29:57 早于行 `created_at` 16:30:06），被「看板戳不能早于它汇总的行」
+判为问题；重跑 `prelease_publish.py --run-id 162815` 令看板与回执的 `published` 段落
+按当前 head 重写，以 `472d8c8e` 提交（同一 commit 也 cherry-pick 回 lane 分支）。
+`check_release_state.py --ref HEAD` 输出 `problems: []`；
+`check_evidence.py benchmarks/results/gates/162815 benchmarks/ledger/162815.json`
+输出 `RESULT: PASS`，`ERRORS: 0`，WARNINGS 887（常驻 A185 raw-trace、A273、A306、
+A321 等告警不变）。
+
+全量切片 294 文件报告 4631 passed（428.74s），与 `pytest.json.passed` 一致。结论保持
+`rejected`：`no_perf_claim`，只读读取臂无法推动性能指标。
