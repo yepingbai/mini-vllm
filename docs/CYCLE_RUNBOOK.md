@@ -56315,3 +56315,13 @@ breaks 0。3 个既成行（160133/162206/163340 引的是外来回执，`passed
 就是写出「没东西可跑」却仍引着更早那轮 scope 的两轮，与 scope 臂同一对，故复用
 `PYTEST_SCOPE_GRANDFATHERED`。实测：216 份报告两侧都写，214 份的命令读到自己的
 scope，breaks 0。新臂：`_pytest_command_reads_the_scope_it_cites_unbound`，17 个用例。
+
+## 8.045 第 005717 轮：收敛结果与发布
+
+- 施工提交 `2fd5ac33`（T+40s，在 T+6 盒内）；产物提交 `e4b5d6bf`；决策提交 `bd4a42ec`。
+- 切片：314 → 315 个文件（新增 1 个测试模块），`4950 + 17 = 4967`；
+  实际全量切片 `4967 passed in 464.30s`，与预测一致。
+- `check_release_state.py --ref HEAD` → `problems: []`；
+  `check_evidence.py` → `RESULT: PASS`，`ERRORS: 0`，`WARNINGS: 939`（全部为既有建议项）。
+- 无 perf 主张，`perf_index: null`，ledger `decision: rejected`，`tl_signoff: REJECTED`，版本链不推进（仍为 v011）。
+- 合入 `prerelease`：`601aa328..6883570d`。
