@@ -55518,3 +55518,24 @@ standing advisory set unchanged (A185 raw-trace, A273, A306, A321).
 
 Full slice at 285 files reports 4500 passed, matching `pytest.json.passed`.
 Decision stays `rejected`: `no_perf_claim`, the reader arm cannot move the index.
+
+## 7.983 第 140439 轮：新臂 —— 账本的提案记录必须是本轮的归档
+
+Lane: correctness。分支 `bench-dev-improved-140439-agent1`，base `c3b74700`。
+批准 1 条（`140439-p1`），两条性能提案按 measured-exhausted 的计时路径驳回，仍是
+`no_gate` 工具轮，不提交性能声称。
+
+新臂 `_row_proposal_record_is_the_filing_of_its_own_round_unbound`：
+账本行的 `proposals.record` 必须存在，且所在目录名就是本行自己的 run。这个指针
+每轮写两遍 —— 判据产物里一遍、登记该轮的账本行里一遍；已有臂只读产物那遍（存在性
+和是否属于本 run），账本行那遍从没人读，于是行可以指向别的轮的归档或一个不存在的
+路径，而身旁的产物指对了，所有读取器依旧全绿。实测 52 行带 record，全部存在且都
+属于本轮。
+
+测试模块 `tests/test_check_release_state_row_proposal_record_is_the_filing_of_its_own_round.py`，
+15 例；与 `tests/test_release_state.py` 一起 40 passed。切片 285 → 286 文件，
+4500 → 4515 passed。
+
+产物：`benchmarks/results/gates/140439/`（`proposals.json`、`proposals_decision.json`、
+`no_gate.json`、`pytest.json`）与 `benchmarks/ledger/140439.json`，decision
+`rejected`，`failure_reasons` `["no_perf_claim"]`。

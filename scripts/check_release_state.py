@@ -12551,6 +12551,58 @@ def _decision_filed_ids_are_unique_unbound(root) -> list[str]:
     return bad
 
 
+def _row_proposal_record_is_the_filing_of_its_own_round_unbound(root) -> list[str]:
+    """A row's ``proposals.record`` must be the filing of the row's own round.
+
+    The record pointer is written twice for every modern round: the verdict
+    artifact names it under ``proposals.record`` and the ledger row that registers
+    the round repeats it.  An arm already reads the artifact's copy and holds it
+    to exist and to be filed for the verdict's own run -- nothing ever read the
+    row's copy, so a row can point at another round's filing, or at a path that
+    does not exist, while the artifact beside it names the right one and every
+    reader stays green.
+
+    Read one relation per row: the record it names exists, and the directory
+    holding it is named after the row's own run.
+
+    Measured: 52 rows state a record, every one of them exists and every one is
+    filed for its own round.
+
+    Not judged: a row with no ``proposals`` block or one that is not a mapping, a
+    ``record`` that is empty or not a string, and a ledger file whose shape is not
+    an object at all.
+    """
+    bad: list[str] = []
+    ledger = Path(root) / "benchmarks" / "ledger"
+    if not ledger.is_dir():
+        return bad
+    for path in sorted(ledger.glob("*.json")):
+        row = load(path)
+        if not isinstance(row, dict):
+            continue
+        proposals = row.get("proposals")
+        if not isinstance(proposals, dict):
+            continue
+        record = proposals.get("record")
+        if not isinstance(record, str) or not record.strip():
+            continue
+        run = path.stem
+        target = Path(root) / record.strip()
+        if not target.is_file():
+            bad.append(
+                f"{run}: the row names its proposal record {record!r}, which does "
+                f"not exist, so the counts it repeats count a file nobody can open"
+            )
+            continue
+        if target.parent.name != run:
+            bad.append(
+                f"{run}: the row names its proposal record {record!r}, which is "
+                f"filed under {target.parent.name!r} rather than the row's own "
+                f"round, so it repeats somebody else's filing"
+            )
+    return bad
+
+
 def _version_bundle_names_itself_unbound(root) -> list[str]:
     """A version bundle's manifest must name the version it is filed under.
 
@@ -15254,6 +15306,7 @@ def main() -> int:
     bad_artifact_changed_files_are_unique = _artifact_changed_files_are_unique_unbound(root)
     bad_receipt_failure_reasons_are_unique = _receipt_failure_reasons_are_unique_unbound(root)
     bad_decision_filed_ids_are_unique = _decision_filed_ids_are_unique_unbound(root)
+    bad_row_proposal_record_is_the_filing_of_its_own_round = _row_proposal_record_is_the_filing_of_its_own_round_unbound(root)
     bad_base_sha_is_a_commit_the_archive_holds = _base_sha_is_a_commit_the_archive_holds_unbound(root)
     bad_version_bundle_lists_only_files_it_holds = _version_bundle_lists_only_files_it_holds_unbound(root)
     bad_version_baseline_ref_is_the_prerelease = _version_baseline_ref_is_the_prerelease_unbound(root)
@@ -15892,6 +15945,9 @@ def main() -> int:
         (not bad_decision_filed_ids_are_unique,
          "a decision files the same proposal id more than once: "
          + "; ".join(bad_decision_filed_ids_are_unique)),
+        (not bad_row_proposal_record_is_the_filing_of_its_own_round,
+         "a row's proposal record is not the filing of its own round: "
+         + "; ".join(bad_row_proposal_record_is_the_filing_of_its_own_round)),
         (not bad_base_sha_is_a_commit_the_archive_holds,
          "a round's base_sha is not a commit the archive holds: "
          + "; ".join(bad_base_sha_is_a_commit_the_archive_holds)),

@@ -1,0 +1,36 @@
+{
+  "run_id": "140439",
+  "cycle": "140439",
+  "branch": "bench-dev-improved-140439-agent1",
+  "base_sha": "c3b74700d2d07157240e04f40a056801c0ec636d",
+  "filed": [
+    "140439-p1",
+    "140439-p2",
+    "140439-p3"
+  ],
+  "lane_count": 3,
+  "approved": {
+    "id": "140439-p1",
+    "title": "A ledger row's proposal record must be the filing of its own round",
+    "landed": {
+      "commit": null,
+      "files": [
+        "scripts/check_release_state.py",
+        "tests/test_check_release_state_row_proposal_record_is_the_filing_of_its_own_round.py"
+      ]
+    }
+  },
+  "rejected": [
+    {
+      "id": "140439-p2",
+      "reason": "timed path: the decode perf route is measured exhausted; a code change cannot be judged this round"
+    },
+    {
+      "id": "140439-p3",
+      "reason": "timed path and a second variable; keep one variable per round"
+    }
+  ],
+  "one_variable": true,
+  "tl_approval": "APPROVED:140439-p1",
+  "decided_at": "2026-12-22T14:05:10+08:00"
+}
