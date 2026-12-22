@@ -56161,3 +56161,13 @@ breaks 0。新臂：`_gate_receipts_parse_as_objects_unbound`，17 个用例。
 实测：1456 行两侧都写了 perf_index，除 `234625`（旧形状的回执写 1.0、行写 null，
 档案只追加不改写，故列入 `PERF_INDEX_ECHO_GRANDFATHERED`）外全部一致，breaks 0。
 新臂：`_receipt_perf_index_is_the_rows_unbound`，17 个用例。
+
+## 8.033 第 222314 轮：收敛结果与发布
+
+- 施工提交 `96c708d1`（T+47s，在 T+6 盒内）；产物提交 `5a3be243`；决策提交 `24f96401`。
+- 切片：308 → 309 个文件（新增 1 个测试模块），`4848 + 17 = 4865`；
+  实际全量切片 `4865 passed in 449.80s`，与预测一致。
+- `check_release_state.py --ref HEAD` → `problems: []`；
+  `check_evidence.py` → `RESULT: PASS`，`ERRORS: 0`，`WARNINGS: 936`（全部为既有建议项）。
+- 无 perf 主张，`perf_index: null`，ledger `decision: rejected`，`tl_signoff: REJECTED`，版本链不推进（仍为 v011）。
+- 合入 `prerelease`：`9fcbe741..8c334c9f`。
