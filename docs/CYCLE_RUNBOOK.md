@@ -56224,3 +56224,19 @@ breaks 0。3 个既成行（160133/162206/163340 引的是外来回执，`passed
   `check_evidence.py` → `RESULT: PASS`，`ERRORS: 0`，`WARNINGS: 939`（全部为既有建议项）。
 - 无 perf 主张，`perf_index: null`，ledger `decision: rejected`，`tl_signoff: REJECTED`，版本链不推进（仍为 v011）。
 - 合入 `prerelease`：`d3471fc3..ff27189c`。
+
+## 8.038 第 235418 轮：新臂 —— 判定声明改过的文件，账本行也必须声明
+
+本轮无 perf 主张（timed path 已测穷），按 no_gate 工具轮走：只给
+`scripts/check_release_state.py` 增加一条只读读取臂，一个变量。
+
+关系：一轮改了什么写两遍——写进回执旁那份判定的 `changed_files`，也写进归档它
+的账本行的 `changed_files`。两边各有读者（判定侧数这轮发运了什么，账本侧答这轮
+动了什么），但从来没互相读过，于是行可以把这一轮说小，而读者恰好漏掉判定已经
+写明的那个文件。
+
+实测：269 轮两侧都写了列表，判定里的每一项都在行里，除 4 个既成轮次外 breaks 0：
+160133/162206/163340 引的是外来回执（判定列的是兄弟轮的文件），231113 的行只写了
+3 个源文件、判定还列了 gate 目录下 4 个产物。档案只追加不改写，故这 4 个列入
+`VERDICT_CHANGED_GRANDFATHERED`。反向不要求：行可以声明 publish 重写的派生产物。
+新臂：`_verdict_changed_files_are_the_rows_unbound`，17 个用例。

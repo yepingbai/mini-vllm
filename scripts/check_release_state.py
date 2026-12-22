@@ -14061,6 +14061,66 @@ def _row_suite_is_the_verdict_beside_its_receipt_unbound(root) -> list[str]:
     return bad
 
 
+VERDICT_CHANGED_GRANDFATHERED = frozenset({"160133", "162206", "163340", "231113"})
+
+
+def _verdict_changed_files_are_the_rows_unbound(root) -> list[str]:
+    """Every file a verdict declares changed must be one its row declares too.
+
+    The round states what it changed twice: ``changed_files`` on the verdict beside
+    its receipt, and ``changed_files`` on the ledger row that archives the round.
+    Both are read -- the verdict by the arms that count what a round shipped, the
+    row by the ledger readers -- but they were never compared with each other, so a
+    row could understate the round it archives while every arm stayed green and the
+    file a reader would miss is exactly the one the verdict already names.
+
+    Read one relation per round: each entry of the verdict's list appears in the
+    row's list.  The reverse is not required -- a row may declare the derived
+    artifacts its publish rewrote, which no verdict names.
+
+    Measured: 269 rounds state both lists and every entry of the verdict's list is
+    on the row's, with four exceptions: the three rounds that cite a foreign
+    receipt (160133, 162206, 163340, whose verdicts list a sibling round's files)
+    and 231113, whose row was published with the three source files only while its
+    verdict also listed the four artifacts below the gate directory.  The archive
+    is append-only, so the four are listed here rather than corrected.
+
+    Not judged: a round with no verdict pointer, a verdict that is not an object,
+    and a list that is absent, empty or not a list on either side.
+    """
+    bad: list[str] = []
+    base = Path(root)
+    ledger = base / "benchmarks" / "ledger"
+    if not ledger.is_dir():
+        return bad
+    for path in sorted(ledger.glob("*.json")):
+        if path.stem in VERDICT_CHANGED_GRANDFATHERED:
+            continue
+        row = load(path)
+        if not isinstance(row, dict):
+            continue
+        pointer = row.get("gate_artifact")
+        mine = row.get("changed_files")
+        if not isinstance(pointer, str) or not pointer.strip():
+            continue
+        if not isinstance(mine, list) or not mine:
+            continue
+        verdict = load(base / pointer.strip())
+        if not isinstance(verdict, dict):
+            continue
+        theirs = verdict.get("changed_files")
+        if not isinstance(theirs, list) or not theirs:
+            continue
+        declared = {entry for entry in mine if isinstance(entry, str)}
+        missing = [entry for entry in theirs if isinstance(entry, str) and entry not in declared]
+        if missing:
+            bad.append(
+                f"{path.stem}: the verdict beside its receipt declares "
+                f"{len(missing)} changed file(s) the row does not: {missing[:3]}"
+            )
+    return bad
+
+
 def _version_bundle_names_itself_unbound(root) -> list[str]:
     """A version bundle's manifest must name the version it is filed under.
 
@@ -16791,6 +16851,7 @@ def main() -> int:
     bad_receipt_perf_index_is_the_rows = _receipt_perf_index_is_the_rows_unbound(root)
     bad_receipt_failure_reasons_are_the_rows = _receipt_failure_reasons_are_the_rows_unbound(root)
     bad_row_suite_is_the_verdict_beside_its_receipt = _row_suite_is_the_verdict_beside_its_receipt_unbound(root)
+    bad_verdict_changed_files_are_the_rows = _verdict_changed_files_are_the_rows_unbound(root)
     bad_version_bundle_lists_only_files_it_holds = _version_bundle_lists_only_files_it_holds_unbound(root)
     bad_version_baseline_ref_is_the_prerelease = _version_baseline_ref_is_the_prerelease_unbound(root)
     bad_version_snapshot_follows_the_release_it_records = _version_snapshot_follows_the_release_it_records_unbound(root)
@@ -17509,6 +17570,9 @@ def main() -> int:
         (not bad_row_suite_is_the_verdict_beside_its_receipt,
          "a row files suite counts its verdict does not: "
          + "; ".join(bad_row_suite_is_the_verdict_beside_its_receipt)),
+        (not bad_verdict_changed_files_are_the_rows,
+         "a verdict declares changed files its row does not: "
+         + "; ".join(bad_verdict_changed_files_are_the_rows)),
         (not bad_version_bundle_lists_only_files_it_holds,
          "a version bundle lists a file it does not hold: "
          + "; ".join(bad_version_bundle_lists_only_files_it_holds)),
