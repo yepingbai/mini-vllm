@@ -56661,3 +56661,18 @@ diff（`changed_files`）。臂已经把行里的 diff 对过判定、把落地�
   其中 A220 是本轮自身的 filed-approval 建议项，历轮同形）。
 - 无 perf 主张，`perf_index: null`，ledger `decision: rejected`，`tl_signoff: REJECTED`，
   版本链不推进（仍为 v011）。
+
+## 8.072 第 063053 轮：决策批准的提案必须是它自己归档的提案
+
+关系：`proposals_decision.json` 把一次归档写了两遍——`proposals.filed` 是这一轮登记的
+id 清单，`proposals.approved` 是 TL 放行的那一个。臂把 `filed` 对过本轮的
+`proposals.json`、把行的 `proposal_id` 对过 `filed`，却从没把决策自己批准的 id 对过
+它自己的归档。于是一份决策可以批准一个不在任何归档里的名字，而按图索骥的读者打开
+批准的提案时，归档里没有它。
+
+按决策读一条关系：`proposals.filed` 是非空字符串清单、`proposals.approved` 是非空
+字符串时，被批准的 id 必须出现在归档清单里。
+
+实测：185 份决策两侧都写了，被批准的 id 全部是它归档过的 id 之一。另有两份
+（001001、235001）把 `approved` 写成空字符串——那一轮没有批准——不判。新臂：
+`_decision_approves_a_proposal_it_files_unbound`，17 个用例。

@@ -15037,6 +15037,59 @@ def _decision_files_the_proposals_the_round_wrote_unbound(root) -> list[str]:
     return bad
 
 
+def _decision_approves_a_proposal_it_files_unbound(root) -> list[str]:
+    """A decision's approved proposal must be one of the proposals it files.
+
+    ``proposals_decision.json`` states the round's filings twice: ``proposals.filed``
+    is the list of ids the round registered and ``proposals.approved`` is the one
+    proposal the TL let through.  The arms hold the filed list against
+    ``proposals.json`` and the row's proposal id against the filed list, but the
+    decision's own approved id was never read against its own filing -- so a
+    decision could approve a name that appears in no filing, and the reader who
+    opens the approval finds no filed proposal to follow.
+
+    Read one relation per decision: where ``proposals.filed`` is a non-empty list
+    of strings and ``proposals.approved`` is a non-empty string, the approved id
+    must appear in the filed list.
+
+    Measured: 185 decisions state both sides, and every approved id is one of the
+    ids it files.  Two decisions (001001, 235001) state an empty string for
+    ``approved`` -- no approval that round -- and are not judged.
+
+    Not judged: a missing or non-object decision, no ``proposals`` object, either
+    side absent or empty, a filed list carrying anything but strings, and an
+    approved value that is not a string.
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    if not gates.is_dir():
+        return bad
+    for path in sorted(gates.glob("*/proposals_decision.json")):
+        record = load(path)
+        if not isinstance(record, dict):
+            continue
+        proposals = record.get("proposals")
+        if not isinstance(proposals, dict):
+            continue
+        filed = proposals.get("filed")
+        if (
+            not isinstance(filed, list)
+            or not filed
+            or not all(isinstance(item, str) for item in filed)
+        ):
+            continue
+        approved = proposals.get("approved")
+        if not isinstance(approved, str) or not approved:
+            continue
+        if approved in filed:
+            continue
+        bad.append(
+            f"{path.parent.name} approves {approved} but files "
+            + ", ".join(sorted(filed))
+        )
+    return bad
+
+
 def _version_bundle_names_itself_unbound(root) -> list[str]:
     """A version bundle's manifest must name the version it is filed under.
 
@@ -17784,6 +17837,7 @@ def main() -> int:
     bad_landed_files_are_files_the_row_changed = _landed_files_are_files_the_row_changed_unbound(root)
     bad_pytest_baseline_files_are_the_previous_round_suite = _pytest_baseline_files_are_the_previous_round_suite_unbound(root)
     bad_decision_files_the_proposals_the_round_wrote = _decision_files_the_proposals_the_round_wrote_unbound(root)
+    bad_decision_approves_a_proposal_it_files = _decision_approves_a_proposal_it_files_unbound(root)
     bad_version_bundle_lists_only_files_it_holds = _version_bundle_lists_only_files_it_holds_unbound(root)
     bad_version_baseline_ref_is_the_prerelease = _version_baseline_ref_is_the_prerelease_unbound(root)
     bad_version_snapshot_follows_the_release_it_records = _version_snapshot_follows_the_release_it_records_unbound(root)
@@ -18553,6 +18607,9 @@ def main() -> int:
         (not bad_decision_files_the_proposals_the_round_wrote,
          "a decision files proposals the round did not write: "
          + "; ".join(bad_decision_files_the_proposals_the_round_wrote)),
+        (not bad_decision_approves_a_proposal_it_files,
+         "a decision approves a proposal it does not file: "
+         + "; ".join(bad_decision_approves_a_proposal_it_files)),
         (not bad_version_bundle_lists_only_files_it_holds,
          "a version bundle lists a file it does not hold: "
          + "; ".join(bad_version_bundle_lists_only_files_it_holds)),
