@@ -56008,3 +56008,11 @@ A321 等告警不变）。
 - 动机：现有读提交的臂只读 `base_sha` 和决策里的落地提交，读 golden 摘要的臂只读 `comparison.json`；账本行自己那张精度回执从未与树对照——行可以为一个本归档打不开的提交背书，或为一份字节已经变过的 golden 集背书，12/12 仍然读作对当下这棵树的认证。
 - 度量：84 行记了十六进制 `git_commit`，84 行全部可在本克隆打开；75 行记了 `golden_sha256`，75 行全部等于 `benchmarks/golden/golden.json` 的字节（654aaf2a...）；0 条漂移，无需登记 grandfather 集合。
 - 新臂：`_accuracy_receipt_names_artifacts_the_archive_holds_unbound`，配 `tests/test_check_release_state_accuracy_receipt_names_artifacts_the_archive_holds.py`（16 例，切片 301 → 302 文件）。
+
+## 8.017 第 191429 轮：收敛结果与发布
+
+- 本轮施工：新增只读读取臂 `_accuracy_receipt_names_artifacts_the_archive_holds_unbound`（84 行 `accuracy.git_commit` 全部可在本克隆打开，75 行 `accuracy.golden_sha256` 全部等于 `benchmarks/golden/golden.json` 的字节，0 条漂移，未新增 grandfather 集合）+ 16 例测试模块；切片 301 → 302 文件。
+- 全量切片：`4749 passed in 438.05s`（基线 4733 + 新增 16 = 4749，与 `pytest.json.predicted` 一致）。
+- `check_release_state.py --ref HEAD`：`problems: []`；`check_evidence.py`：`RESULT: PASS`，`ERRORS: 0`，`WARNINGS: 912`（+3 为本轮三条 advisory：A220、A317、A56）。
+- 裁决：`no_gate`（只读臂，无性能主张），`perf_index=null`，不新增版本号；`prerelease` 合入 `23772ac4` + `7f9872b7` + 决策记录 `17ec8566`。
+- 时间盒：施工 commit 于 T+2m35s（19:17:04）落地，未超时。
