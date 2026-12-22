@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-22T13:45:02+0800",
+ "generated_at": "2026-12-22T13:51:02+0800",
  "git": {
-  "branch": "bench-dev-improved-134433-agent1",
-  "head_sha": "858869fa",
-  "head_subject": "bench: publish cycle 134433 timeout record"
+  "branch": "bench-dev-improved-135001-r5-agent1",
+  "head_sha": "0dae263f",
+  "head_subject": "bench: arm decision filed ids uniqueness (135001-r5)"
  },
  "summary": {
-  "cycles": 1638,
+  "cycles": 1639,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 1.0995477010754384,
@@ -19668,6 +19668,18 @@
    "run_id": "134433",
    "created_at": "2026-12-22T13:44:48+08:00",
    "decision": "timeout",
+   "perf_index": null,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 1639,
+   "run_id": "135001-r5",
+   "created_at": "2026-12-22T13:49:40+08:00",
+   "decision": "rejected",
    "perf_index": null,
    "cumulative": 2.8371683108159402,
    "b1": null,
