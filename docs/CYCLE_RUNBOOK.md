@@ -56250,3 +56250,20 @@ breaks 0。3 个既成行（160133/162206/163340 引的是外来回执，`passed
   `check_evidence.py` → `RESULT: PASS`，`ERRORS: 0`，`WARNINGS: 939`（全部为既有建议项）。
 - 无 perf 主张，`perf_index: null`，ledger `decision: rejected`，`tl_signoff: REJECTED`，版本链不推进（仍为 v011）。
 - 合入 `prerelease`：`cabbf842..5334f652`。
+
+## 8.040 第 001629 轮：新臂 —— pytest 报告引的 scope 必须是它自己那轮的切片
+
+本轮无 perf 主张（timed path 已测穷），按 no_gate 工具轮走：只给
+`scripts/check_release_state.py` 增加一条只读读取臂，一个变量。
+
+关系：`pytest.json` 把「这次跑的是哪一片」写两遍——写进 `scope_file`（命令读的
+那个路径），也写进 `command`（读它的那行字）。已有臂把引到的文件与 `files` 逐项
+对齐，但没有一条问过这个路径是不是本轮自己的切片：报告可以引别轮的 scope，于是
+它记下的计数属于本轮根本没跑过的一片，而所有臂都不响。
+
+按报告读一条关系：它引的 scope 的文件名要带本轮自己的 `run_id`。两个破例
+（105130、112445，报告写着「没东西可跑」而引了更早那轮的 scope）正是 scope 文件臂
+已为同一原因 grandfather 掉的两个，故复用 `PYTEST_SCOPE_GRANDFATHERED` 而不新造集合。
+
+实测：216 份报告写了 scope，214 份的文件名带本轮 id，breaks 0。新臂：
+`_pytest_scope_names_its_own_round_unbound`，17 个用例。

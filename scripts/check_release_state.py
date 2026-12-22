@@ -14121,6 +14121,51 @@ def _verdict_changed_files_are_the_rows_unbound(root) -> list[str]:
     return bad
 
 
+def _pytest_scope_names_its_own_round_unbound(root) -> list[str]:
+    """The scope a pytest report cites must be the slice its own round ran.
+
+    ``pytest.json`` names the scope it ran under twice: ``scope_file``, the path the
+    command read, and ``command``, the line that read it.  The arms that read the
+    scope resolve the file beside the report and compare it to ``files``, but none
+    asked whether the path is that round's own slice -- a report could cite the
+    scope of another round, and the count it files would then be the count of a
+    suite this round never ran, while every arm stayed green.
+
+    Read one relation per report: the base name of the scope it cites carries the
+    report's own ``run_id``.  The two rounds that broke this (105130 and 112445,
+    whose reports say nothing ran and cite an earlier round's scope) are the same
+    two the scope-file arm already grandfathers for the same reason, so the set is
+    shared rather than grown.
+
+    Measured: 216 reports cite a scope and 214 carry their own round's id in its
+    name.  Not judged: a report with no ``scope_file``, an empty one, one that is
+    not a string, and a report whose ``run_id`` is absent.
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    if not gates.is_dir():
+        return bad
+    for path in sorted(gates.glob("*/pytest.json")):
+        if path.parent.name in PYTEST_SCOPE_GRANDFATHERED:
+            continue
+        doc = load(path)
+        if not isinstance(doc, dict):
+            continue
+        scope = doc.get("scope_file")
+        run = doc.get("run_id")
+        if not isinstance(scope, str) or not scope.strip():
+            continue
+        if not isinstance(run, str) or not run.strip():
+            continue
+        if run.strip() not in Path(scope.strip()).name:
+            bad.append(
+                f"gates/{path.parent.name}/pytest.json cites the scope "
+                f"{Path(scope.strip()).name!r}, which is not this round's slice: "
+                f"its name carries no {run.strip()}"
+            )
+    return bad
+
+
 def _version_bundle_names_itself_unbound(root) -> list[str]:
     """A version bundle's manifest must name the version it is filed under.
 
@@ -16852,6 +16897,7 @@ def main() -> int:
     bad_receipt_failure_reasons_are_the_rows = _receipt_failure_reasons_are_the_rows_unbound(root)
     bad_row_suite_is_the_verdict_beside_its_receipt = _row_suite_is_the_verdict_beside_its_receipt_unbound(root)
     bad_verdict_changed_files_are_the_rows = _verdict_changed_files_are_the_rows_unbound(root)
+    bad_pytest_scope_names_its_own_round = _pytest_scope_names_its_own_round_unbound(root)
     bad_version_bundle_lists_only_files_it_holds = _version_bundle_lists_only_files_it_holds_unbound(root)
     bad_version_baseline_ref_is_the_prerelease = _version_baseline_ref_is_the_prerelease_unbound(root)
     bad_version_snapshot_follows_the_release_it_records = _version_snapshot_follows_the_release_it_records_unbound(root)
@@ -17573,6 +17619,9 @@ def main() -> int:
         (not bad_verdict_changed_files_are_the_rows,
          "a verdict declares changed files its row does not: "
          + "; ".join(bad_verdict_changed_files_are_the_rows)),
+        (not bad_pytest_scope_names_its_own_round,
+         "a pytest report cites another round's scope: "
+         + "; ".join(bad_pytest_scope_names_its_own_round)),
         (not bad_version_bundle_lists_only_files_it_holds,
          "a version bundle lists a file it does not hold: "
          + "; ".join(bad_version_bundle_lists_only_files_it_holds)),
