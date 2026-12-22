@@ -1,48 +1,48 @@
 {
-  "run_id": "073615",
-  "cycle": "073615",
-  "branch": "bench-dev-improved-073615-agent1",
-  "kind": "no_gate",
-  "decision": "rejected",
-  "perf_index": null,
-  "base_sha": "f2f932ec57039b47025bddef704f5c5db44c0043",
-  "changed_files": [
-    "scripts/check_release_state.py",
-    "tests/test_check_release_state_gate_round_measures_the_base_it_branched_from.py",
-    "benchmarks/results/gates/073615/proposals.json",
-    "benchmarks/results/gates/073615/proposals_decision.json",
-    "benchmarks/results/gates/073615/no_gate.json",
-    "benchmarks/results/gates/073615/pytest.json",
-    "benchmarks/ledger/073615.json",
-    "docs/CYCLE_RUNBOOK.md"
-  ],
-  "timed_path_untouched": true,
-  "one_variable": "one read-only arm in scripts/check_release_state.py plus its test module; no timed path touched",
-  "test_suite": {
-    "files": 265,
-    "passed": 4179,
-    "failed": 0
-  },
-  "failure_reasons": [
-    "no_perf_claim"
-  ],
-  "reason": "perf route measured exhausted: this round files one read-only verifier arm (a gate round must measure the base it branched from) and makes no performance claim",
-  "proposals": {
-    "approved": 1,
-    "filed": 3,
-    "record": "benchmarks/results/gates/073615/proposals.json"
-  },
-  "main_touched": false,
-  "passed": false,
-  "schema_version": 1,
-  "regenerated_artifacts_by_publish": [
-    "benchmarks/results/GATE_REGISTRY.md",
-    "benchmarks/results/PERF_TREND.md",
-    "benchmarks/results/dashboard/dashboard.json",
-    "benchmarks/results/dashboard/index.html",
-    "benchmarks/results/dashboard/ledger-index.json",
-    "benchmarks/results/dashboard/live-cycles-data.js",
-    "benchmarks/results/dashboard/live.html",
-    "benchmarks/results/gate_registry.json"
-  ]
+ "run_id": "073615",
+ "cycle": "073615",
+ "branch": "bench-dev-improved-073615-agent1",
+ "kind": "no_gate",
+ "decision": "rejected",
+ "perf_index": null,
+ "base_sha": "f2f932ec57039b47025bddef704f5c5db44c0043",
+ "changed_files": [
+  "scripts/check_release_state.py",
+  "tests/test_check_release_state_gate_round_measures_the_base_it_branched_from.py",
+  "benchmarks/results/gates/073615/proposals.json",
+  "benchmarks/results/gates/073615/proposals_decision.json",
+  "benchmarks/results/gates/073615/no_gate.json",
+  "benchmarks/results/gates/073615/pytest.json",
+  "benchmarks/ledger/073615.json",
+  "docs/CYCLE_RUNBOOK.md"
+ ],
+ "timed_path_untouched": true,
+ "one_variable": "one read-only arm in scripts/check_release_state.py plus its test module; no timed path touched",
+ "test_suite": {
+  "files": 265,
+  "passed": 4178,
+  "failed": 0
+ },
+ "failure_reasons": [
+  "no_perf_claim"
+ ],
+ "reason": "perf route measured exhausted: this round files one read-only verifier arm (a gate round must measure the base it branched from) and makes no performance claim",
+ "proposals": {
+  "approved": 1,
+  "filed": 3,
+  "record": "benchmarks/results/gates/073615/proposals.json"
+ },
+ "main_touched": false,
+ "passed": false,
+ "schema_version": 1,
+ "regenerated_artifacts_by_publish": [
+  "benchmarks/results/GATE_REGISTRY.md",
+  "benchmarks/results/PERF_TREND.md",
+  "benchmarks/results/dashboard/dashboard.json",
+  "benchmarks/results/dashboard/index.html",
+  "benchmarks/results/dashboard/ledger-index.json",
+  "benchmarks/results/dashboard/live-cycles-data.js",
+  "benchmarks/results/dashboard/live.html",
+  "benchmarks/results/gate_registry.json"
+ ]
 }

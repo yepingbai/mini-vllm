@@ -64,7 +64,7 @@
  "one_variable": "one read-only arm in scripts/check_release_state.py plus its test module; no timed path touched",
  "test_suite": {
   "files": 265,
-  "passed": 4179,
+  "passed": 4178,
   "failed": 0
  },
  "passed": false,
