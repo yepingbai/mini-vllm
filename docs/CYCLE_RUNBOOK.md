@@ -55506,3 +55506,15 @@ Artifacts: `benchmarks/results/gates/135001-r5/` (`proposals.json`,
 `proposals_decision.json`, `no_gate.json`, `pytest.json`) and
 `benchmarks/ledger/135001-r5.json`, decision `rejected`, `failure_reasons`
 `["no_perf_claim"]`.
+
+## 7.982 Cycle 135001-r5 — post-merge checks
+
+Cherry-picked `0dae263f` (arm + module + artifacts + ledger row + 7.981) and
+`decb7c2e` (decision record, `landed.commit` pinned) onto `prerelease`; head
+`d3dbe48b`. `check_release_state.py --ref HEAD` reports `problems: []`,
+`check_evidence.py benchmarks/results/gates/135001-r5
+benchmarks/ledger/135001-r5.json` reports `RESULT: PASS` with `ERRORS: 0` and the
+standing advisory set unchanged (A185 raw-trace, A273, A306, A321).
+
+Full slice at 285 files reports 4500 passed, matching `pytest.json.passed`.
+Decision stays `rejected`: `no_perf_claim`, the reader arm cannot move the index.
