@@ -12,5 +12,13 @@
   "failed": 0,
   "errors": 0,
   "skipped": 0,
-  "note": "5001 + 17 = 5018; the new module is the 318th file"
+  "note": "5001 + 17 = 5018; the new module is the 318th file",
+  "published": {
+    "final_head": "8d4e7c26d5280ee9aea662aa0134e46fe6b9b381",
+    "final_tree": "f73dda1609cdbbbdf170c2cf7e5cd66f27b9d0fb",
+    "refs_containing": [
+      "refs/heads/bench-dev-improved-020722-agent1"
+    ],
+    "contract": "run-tree-sha/1"
+  }
 }
