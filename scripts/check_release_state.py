@@ -13336,6 +13336,78 @@ def _row_names_the_proposal_its_decision_approved_unbound(root) -> list[str]:
     return bad
 
 
+def _landed_files_are_the_files_its_proposal_filed_unbound(root) -> list[str]:
+    """The files an approval lands must be the files its proposal filed.
+
+    A lane submits ``proposals.json`` with the ``files`` it means to change; the
+    TL's decision approves one of those ids and states, under
+    ``approved.landed.files``, what actually landed.  Both lists describe the same
+    proposal's scope.  The row is checked against the landed list and the landed
+    list against the changed files, but nothing resolved the landed list against
+    the filing it comes from -- so an approval could land a different file than
+    the proposal it approved declared (a lane quietly widening its own scope, or
+    a stanza copied from another round) and every reader, asked separately,
+    would still answer consistently.
+
+    Read one relation per round: where a decision lands a non-empty file list and
+    its filing states the files of the approved proposal, the two name the same
+    set of paths.  Ordering is not judged; a set of files is not a sequence.
+
+    Measured: 200 rounds state both and every approval lands exactly the set its
+    proposal filed (0 extra, 0 missing).
+
+    Not judged: a round with no ``proposals.json``, no ``approved`` object, no
+    landed file list, no filing for the approved id, or a filing whose ``files``
+    is not a list.  Entries that are not strings, and blank ones, are skipped
+    rather than compared -- they name no path.
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    if not gates.is_dir():
+        return bad
+    for path in sorted(gates.glob("*/proposals_decision.json")):
+        doc = load(path)
+        if not isinstance(doc, dict):
+            continue
+        approved = doc.get("approved")
+        if not isinstance(approved, dict):
+            continue
+        landed = approved.get("landed")
+        landed_files = landed.get("files") if isinstance(landed, dict) else None
+        if not isinstance(landed_files, list) or not landed_files:
+            continue
+        filing = load(path.parent / "proposals.json")
+        if not isinstance(filing, dict):
+            continue
+        proposals = filing.get("proposals")
+        if not isinstance(proposals, list):
+            continue
+        approved_id = approved.get("id")
+        filed: list | None = None
+        for entry in proposals:
+            if isinstance(entry, dict) and entry.get("id") == approved_id:
+                filed = entry.get("files")
+                break
+        if not isinstance(filed, list):
+            continue
+        run = path.parent.name
+        wanted = {one.strip() for one in filed if isinstance(one, str) and one.strip()}
+        got = {one.strip() for one in landed_files if isinstance(one, str) and one.strip()}
+        missing = sorted(wanted - got)
+        extra = sorted(got - wanted)
+        if missing:
+            bad.append(
+                f"{run}: the approval lands {len(got)} file(s) but the proposal it "
+                f"approved filed {len(wanted)}: {', '.join(missing[:3])} never landed"
+            )
+        if extra:
+            bad.append(
+                f"{run}: the approval lands {len(got)} file(s) but the proposal it "
+                f"approved filed {len(wanted)}: {', '.join(extra[:3])} was never filed"
+            )
+    return bad
+
+
 def _version_bundle_names_itself_unbound(root) -> list[str]:
     """A version bundle's manifest must name the version it is filed under.
 
@@ -16053,6 +16125,7 @@ def main() -> int:
     bad_decision_rejections_are_filings_of_its_round = _decision_rejections_are_filings_of_its_round_unbound(root)
     bad_round_changes_only_the_files_its_proposal_declared = _round_changes_only_the_files_its_proposal_declared_unbound(root)
     bad_row_names_the_proposal_its_decision_approved = _row_names_the_proposal_its_decision_approved_unbound(root)
+    bad_landed_files_are_the_files_its_proposal_filed = _landed_files_are_the_files_its_proposal_filed_unbound(root)
     bad_base_sha_is_a_commit_the_archive_holds = _base_sha_is_a_commit_the_archive_holds_unbound(root)
     bad_version_bundle_lists_only_files_it_holds = _version_bundle_lists_only_files_it_holds_unbound(root)
     bad_version_baseline_ref_is_the_prerelease = _version_baseline_ref_is_the_prerelease_unbound(root)
@@ -16733,6 +16806,9 @@ def main() -> int:
         (not bad_row_names_the_proposal_its_decision_approved,
          "a row names a proposal its decision did not approve: "
          + "; ".join(bad_row_names_the_proposal_its_decision_approved)),
+        (not bad_landed_files_are_the_files_its_proposal_filed,
+         "an approval lands files its proposal never filed: "
+         + "; ".join(bad_landed_files_are_the_files_its_proposal_filed)),
         (not bad_base_sha_is_a_commit_the_archive_holds,
          "a round's base_sha is not a commit the archive holds: "
          + "; ".join(bad_base_sha_is_a_commit_the_archive_holds)),

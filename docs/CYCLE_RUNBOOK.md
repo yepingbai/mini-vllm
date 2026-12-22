@@ -55971,3 +55971,10 @@ A321 等告警不变）。
 - `check_release_state.py --ref HEAD`：`problems: []`；`check_evidence.py`：`RESULT: PASS`，`ERRORS: 0`，`WARNINGS: 903`（+3 为本轮三条 advisory：A220、A317、A56）。
 - 裁决：`no_gate`（只读臂，无性能主张），`perf_index=null`，不新增版本号；`prerelease` 合入 `1de01407` + 决策记录 `1f47aab4`。
 - 时间盒：施工 commit 于 T+2m24s（18:31:18）落地，未超时。
+
+## 8.012 第 184440 轮：新臂 —— 批准落地的文件必须是提案立案的文件
+
+- 关系：裁决的 `approved.landed.files` 与 `proposals.json` 里该获批提案的 `files` 必须指同一个文件集合（顺序不计，集合不是序列）。
+- 动机：lane 立案时声明要改哪些文件，TL 批准后裁决再写「实际落地」的清单；行的 `changed_files` 对过落地清单、落地清单对过行，唯独落地清单没有对过它所来自的立案，于是批准可以落地一个它从未立案的文件而三份文件各自自洽。
+- 度量：200 轮同时具备落地清单与获批提案的 `files`，全部集合相同（0 多、0 少，0 反例）。
+- 新臂：`_landed_files_are_the_files_its_proposal_filed_unbound`，配 `tests/test_check_release_state_landed_files_are_the_files_its_proposal_filed.py`（16 例，切片 299 → 300 文件）。
