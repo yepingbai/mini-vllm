@@ -55748,3 +55748,24 @@ A321 等告警不变）。
 
 全量切片 292 文件报告 4603 passed（421.01s），与 `pytest.json.passed` 一致。结论保持
 `rejected`：`no_perf_claim`，只读读取臂无法推动性能指标。
+
+## 7.997 第 161215 轮：新臂 —— 发布戳的树必须是它名字里那个 head 的树
+
+Lane: correctness。分支 `bench-dev-improved-161215-agent1`，base `ba8f754a`。
+批准 1 条（`161215-p1`），两条性能提案按 measured-exhausted 的计时路径驳回，仍是
+`no_gate` 工具轮，不提交性能声称。
+
+新臂 `_published_tree_is_the_tree_of_its_head_unbound`：`pytest.json.published` 同时写下
+`final_head` 与 `final_tree`，两者必须一致——head 能被 git 打开，取出的树就是回执认证的树。
+这对值写了两遍：一遍是提交，一遍是树；版本 bundle 的臂读 bundle，回执的臂读计数、名字和
+指针，唯独没人把这对值拿回 git 对一次。于是回执可以写一个树不属于该提交的 head（rebase、
+重提交、从别轮抄来的段落），按 `final_head` 复现一轮的人拿到的内容与行里报的不同。
+实测 464 份回执写了这对值，所有 head 都能在本 clone 打开，全部一致。
+
+测试模块 `tests/test_check_release_state_published_tree_is_the_tree_of_its_head.py`，
+14 例（临时 git 仓库里造两个提交，取旧树配新 head）；与 `tests/test_release_state.py`
+一起 39 passed。切片 292 → 293 文件，4603 → 4617 passed。
+
+产物：`benchmarks/results/gates/161215/`（`proposals.json`、`proposals_decision.json`、
+`no_gate.json`、`pytest.json`）与 `benchmarks/ledger/161215.json`，decision
+`rejected`，`failure_reasons` `["no_perf_claim"]`。

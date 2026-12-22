@@ -12887,6 +12887,76 @@ def _pytest_scope_file_is_outside_the_tree_unbound(root) -> list[str]:
     return bad
 
 
+def _published_tree_is_the_tree_of_its_head_unbound(root) -> list[str]:
+    """A publish receipt's tree must be the tree of the head it names.
+
+    ``pytest.json.published`` records what the publish step left behind:
+    ``final_head`` (the commit it committed to) and ``final_tree`` (the tree it
+    certified).  The pair is the archive's own statement that the commit and the
+    content are the same thing, and it is written twice -- the head can be opened
+    for its tree, the tree is stated beside it -- yet no arm ever compared the two
+    copies: the bundle arms read the *version* bundles, and the receipt arms read
+    counts, names and pointers.  A receipt could name a head whose tree is not the
+    one it certified (a rebase, a re-commit, a copied stanza from another round)
+    and a reader that reproduces the run from ``final_head`` would get different
+    content than the row says the run produced.
+
+    Read one relation per receipt: where ``published`` states both values, the
+    tree of ``final_head`` is ``final_tree``.
+
+    Measured: 464 receipts state the pair, every head opens in this clone and
+    every pair agrees.
+
+    Not judged: a receipt with no ``published`` stanza, a stanza that states only
+    one of the two, a value that is not a string, a blank value, a directory with
+    no receipt, and a receipt whose shape is not an object.
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    if not gates.is_dir():
+        return bad
+    try:
+        probe = subprocess.run(
+            ["git", "-C", str(root), "rev-parse", "--git-dir"],
+            capture_output=True,
+            text=True,
+        )
+    except (OSError, subprocess.SubprocessError):
+        return bad
+    if probe.returncode != 0:
+        return bad
+    seen: dict[str, "str | None"] = {}
+    for path in sorted(gates.glob("*/pytest.json")):
+        doc = load(path)
+        if not isinstance(doc, dict):
+            continue
+        published = doc.get("published")
+        if not isinstance(published, dict):
+            continue
+        head = published.get("final_head")
+        tree = published.get("final_tree")
+        if not (isinstance(head, str) and head.strip() and isinstance(tree, str) and tree.strip()):
+            continue
+        head, tree = head.strip(), tree.strip()
+        if head not in seen:
+            code, out = git(root, "rev-parse", "--verify", "--quiet", head + "^{tree}")
+            seen[head] = out if code == 0 and out else None
+        resolved = seen[head]
+        if resolved is None:
+            bad.append(
+                f"{path.parent.name}: published final_head {head!r} is not a commit this "
+                f"clone can open, so the tree it certified {tree!r} has no commit behind it"
+            )
+            continue
+        if resolved != tree:
+            bad.append(
+                f"{path.parent.name}: published final_head {head!r} carries tree "
+                f"{resolved!r} but the receipt certifies {tree!r}, so reproducing the "
+                f"run from the commit gives other content than the row reports"
+            )
+    return bad
+
+
 def _version_bundle_names_itself_unbound(root) -> list[str]:
     """A version bundle's manifest must name the version it is filed under.
 
@@ -15597,6 +15667,7 @@ def main() -> int:
     bad_artifact_filed_ids_are_unique = _artifact_filed_ids_are_unique_unbound(root)
     bad_decision_base_sha_is_the_base_its_row_registers = _decision_base_sha_is_the_base_its_row_registers_unbound(root)
     bad_pytest_scope_file_is_outside_the_tree = _pytest_scope_file_is_outside_the_tree_unbound(root)
+    bad_published_tree_is_the_tree_of_its_head = _published_tree_is_the_tree_of_its_head_unbound(root)
     bad_base_sha_is_a_commit_the_archive_holds = _base_sha_is_a_commit_the_archive_holds_unbound(root)
     bad_version_bundle_lists_only_files_it_holds = _version_bundle_lists_only_files_it_holds_unbound(root)
     bad_version_baseline_ref_is_the_prerelease = _version_baseline_ref_is_the_prerelease_unbound(root)
@@ -16256,6 +16327,9 @@ def main() -> int:
         (not bad_pytest_scope_file_is_outside_the_tree,
          "a gate receipt's scope list lives inside the tree: "
          + "; ".join(bad_pytest_scope_file_is_outside_the_tree)),
+        (not bad_published_tree_is_the_tree_of_its_head,
+         "a publish receipt's tree is not the tree of its head: "
+         + "; ".join(bad_published_tree_is_the_tree_of_its_head)),
         (not bad_base_sha_is_a_commit_the_archive_holds,
          "a round's base_sha is not a commit the archive holds: "
          + "; ".join(bad_base_sha_is_a_commit_the_archive_holds)),
