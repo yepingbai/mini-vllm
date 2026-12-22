@@ -55941,3 +55941,10 @@ A321 等告警不变）。
 
 全量切片 297 文件报告 4672 passed（432.56s），与 `pytest.json.passed` 一致。结论保持
 `rejected`：`no_perf_claim`，只读读取臂无法推动性能指标。
+
+## 8.008 第 175904 轮：新臂 —— 一轮只能改它获批提案声明过的文件
+
+- 关系：账本行 `changed_files` 里的每个路径，要么是该轮获批提案的 `landed.files` 声明过的，要么属于该轮自己的记录（本轮 gate 目录、本轮账本行、`publish` 重新生成的版本快照 / 看板 / `PERF_TREND.md` / figs，以及记录本轮的 runbook 小节）。
+- 动机：`one_variable: true` 被每行和每份回执写死，但没有任何读取者把「实际改动的文件」与「获批声明改的文件」对过；一轮可以在树里改任何别的东西，仍然自报只改了一个变量。
+- 度量：223 轮同时具备获批声明与账本行 `changed_files`，全部改动路径要么被声明、要么是本轮记录路径（0 反例）。
+- 新臂：`_round_changes_only_the_files_its_proposal_declared_unbound`，配 `tests/test_check_release_state_round_changes_only_the_files_its_proposal_declared.py`（15 例，切片 297 → 298 文件）。

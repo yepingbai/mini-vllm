@@ -13199,6 +13199,85 @@ def _decision_rejections_are_filings_of_its_round_unbound(root) -> list[str]:
     return bad
 
 
+ROUND_RECORD_FILES = ("docs/CYCLE_RUNBOOK.md", "benchmarks/results/PERF_TREND.md")
+ROUND_RECORD_DIRS = (
+    "benchmarks/results/versions/",
+    "benchmarks/results/dashboard/",
+    "benchmarks/results/figs/",
+    "benchmarks/figs/",
+)
+
+
+def _round_changes_only_the_files_its_proposal_declared_unbound(root) -> list[str]:
+    """A round changes only the files its approved proposal said it would.
+
+    A round is one variable because the decision says so: ``approved.landed.files``
+    is the list the approved lane declared, and the reviewer reads it as the scope
+    the construction was allowed to take.  ``one_variable: true`` is then written
+    into the row and the receipt, but nothing compared the *files the round
+    actually changed* with the files it declared, so a round could edit anything
+    else in the tree -- another reader, a config, a test it never announced -- and
+    still report one variable.
+
+    Read one relation per round: every path in the row's ``changed_files`` is
+    either a file the approval declared, or a file of the round's own record --
+    its gate directory, its ledger row, the version bundle and the dashboard,
+    trend page and figures the publish step regenerates, and the runbook section
+    that records the round.  The record of a round is not a variable it changed.
+
+    Measured: 223 rounds carry both an approval's declared files and a row's
+    changed_files, and every changed path is either declared or a record path.
+
+    Not judged: a decision with no ``approved`` object, an approval with no
+    ``landed.files`` (the timeout shape), an empty declaration, a row that is
+    absent or is not an object, and a ``changed_files`` that is not a list.
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    if not gates.is_dir():
+        return bad
+    for path in sorted(gates.glob("*/proposals_decision.json")):
+        doc = load(path)
+        if not isinstance(doc, dict):
+            continue
+        approved = doc.get("approved")
+        if not isinstance(approved, dict):
+            continue
+        landed = approved.get("landed")
+        declared = landed.get("files") if isinstance(landed, dict) else None
+        if not isinstance(declared, list) or not declared:
+            continue
+        run = path.parent.name
+        row = load(Path(root) / "benchmarks" / "ledger" / f"{run}.json")
+        if not isinstance(row, dict):
+            continue
+        changed = row.get("changed_files")
+        if not isinstance(changed, list):
+            continue
+        declared_files = {str(one) for one in declared}
+        own_gate = f"benchmarks/results/gates/{run}/"
+        own_row = f"benchmarks/ledger/{run}.json"
+        extra: list[str] = []
+        for entry in changed:
+            if not isinstance(entry, str):
+                continue
+            name = entry.strip()
+            if not name or name in declared_files:
+                continue
+            if name == own_row or name.startswith(own_gate):
+                continue
+            if name in ROUND_RECORD_FILES or name.startswith(ROUND_RECORD_DIRS):
+                continue
+            extra.append(name)
+        if extra:
+            bad.append(
+                f"{run}: the round changed {len(extra)} file(s) its approved proposal "
+                f"never declared ({', '.join(extra[:3])}), so the round moved more "
+                f"than the one variable it reports"
+            )
+    return bad
+
+
 def _version_bundle_names_itself_unbound(root) -> list[str]:
     """A version bundle's manifest must name the version it is filed under.
 
@@ -15914,6 +15993,7 @@ def main() -> int:
     bad_every_arm_is_computed_and_reported = _every_arm_is_computed_and_reported_unbound(root)
     bad_row_names_its_round_the_same_way_twice = _row_names_its_round_the_same_way_twice_unbound(root)
     bad_decision_rejections_are_filings_of_its_round = _decision_rejections_are_filings_of_its_round_unbound(root)
+    bad_round_changes_only_the_files_its_proposal_declared = _round_changes_only_the_files_its_proposal_declared_unbound(root)
     bad_base_sha_is_a_commit_the_archive_holds = _base_sha_is_a_commit_the_archive_holds_unbound(root)
     bad_version_bundle_lists_only_files_it_holds = _version_bundle_lists_only_files_it_holds_unbound(root)
     bad_version_baseline_ref_is_the_prerelease = _version_baseline_ref_is_the_prerelease_unbound(root)
@@ -16588,6 +16668,9 @@ def main() -> int:
         (not bad_decision_rejections_are_filings_of_its_round,
          "a decision rejects a proposal its round never filed: "
          + "; ".join(bad_decision_rejections_are_filings_of_its_round)),
+        (not bad_round_changes_only_the_files_its_proposal_declared,
+         "a round changed a file its approved proposal never declared: "
+         + "; ".join(bad_round_changes_only_the_files_its_proposal_declared)),
         (not bad_base_sha_is_a_commit_the_archive_holds,
          "a round's base_sha is not a commit the archive holds: "
          + "; ".join(bad_base_sha_is_a_commit_the_archive_holds)),
