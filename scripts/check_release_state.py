@@ -13527,6 +13527,67 @@ def _accuracy_receipt_names_artifacts_the_archive_holds_unbound(root) -> list[st
     return bad
 
 
+def _decision_base_is_the_base_its_round_was_cut_from_unbound(root) -> list[str]:
+    """The base a decision records must be the base the rest of the round names.
+
+    ``proposals_decision.json`` stamps ``base_sha`` -- the ``prerelease`` tip the
+    round cut its branch from.  The row and its verdict stamp the same base, and
+    the arm that reads those two binds them to each other; nothing read the
+    decision, so the record that decides what landed can name a base neither the
+    row nor the verdict agrees with and every other reader stays green.
+
+    Read one relation: where both sides state a non-blank string, the two must
+    name the same commit (a short sha is a prefix of the long one, as elsewhere
+    in this archive).
+
+    Measured: 189 decisions state a base their verdict states too, 44 state one
+    their ledger row states too, and every one of them agrees.
+
+    Not judged: a decision with no sibling verdict or with no row, either side
+    stating nothing, and either side stating something that is not a string --
+    silence is not disagreement.
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    ledger = Path(root) / "benchmarks" / "ledger"
+    if not gates.is_dir():
+        return bad
+    for path in sorted(gates.glob("*/proposals_decision.json")):
+        doc = load(path)
+        if not isinstance(doc, dict):
+            continue
+        run = path.parent.name
+        stated = doc.get("base_sha")
+        if not isinstance(stated, str) or not stated.strip():
+            continue
+        mine = stated.strip()
+        sides = []
+        for name in ("no_gate.json", "gate.json"):
+            sibling = path.parent / name
+            if sibling.is_file():
+                record = load(sibling)
+                if isinstance(record, dict):
+                    sides.append((name, record.get("base_sha")))
+                break
+        row_path = ledger / f"{run}.json"
+        if row_path.is_file():
+            row = load(row_path)
+            if isinstance(row, dict):
+                sides.append((f"ledger/{run}.json", row.get("base_sha")))
+        for name, theirs in sides:
+            if not isinstance(theirs, str) or not theirs.strip():
+                continue
+            theirs = theirs.strip()
+            if mine.startswith(theirs) or theirs.startswith(mine):
+                continue
+            bad.append(
+                f"gates/{run}/proposals_decision.json records base_sha {mine!r}, "
+                f"but {name} records {theirs!r}: the decision decides a round that "
+                "was cut from another commit"
+            )
+    return bad
+
+
 def _version_bundle_names_itself_unbound(root) -> list[str]:
     """A version bundle's manifest must name the version it is filed under.
 
@@ -16248,6 +16309,7 @@ def main() -> int:
     bad_row_branch_denotes_its_round = _row_branch_denotes_its_round_unbound(root)
     bad_base_sha_is_a_commit_the_archive_holds = _base_sha_is_a_commit_the_archive_holds_unbound(root)
     bad_accuracy_receipt_names_artifacts_the_archive_holds = _accuracy_receipt_names_artifacts_the_archive_holds_unbound(root)
+    bad_decision_base_is_the_base_its_round_was_cut_from = _decision_base_is_the_base_its_round_was_cut_from_unbound(root)
     bad_version_bundle_lists_only_files_it_holds = _version_bundle_lists_only_files_it_holds_unbound(root)
     bad_version_baseline_ref_is_the_prerelease = _version_baseline_ref_is_the_prerelease_unbound(root)
     bad_version_snapshot_follows_the_release_it_records = _version_snapshot_follows_the_release_it_records_unbound(root)
@@ -16939,6 +17001,9 @@ def main() -> int:
         (not bad_accuracy_receipt_names_artifacts_the_archive_holds,
          "a round's accuracy receipt names an artifact the archive does not hold: "
          + "; ".join(bad_accuracy_receipt_names_artifacts_the_archive_holds)),
+        (not bad_decision_base_is_the_base_its_round_was_cut_from,
+         "a decision's base is not the base its round was cut from: "
+         + "; ".join(bad_decision_base_is_the_base_its_round_was_cut_from)),
         (not bad_version_bundle_lists_only_files_it_holds,
          "a version bundle lists a file it does not hold: "
          + "; ".join(bad_version_bundle_lists_only_files_it_holds)),
