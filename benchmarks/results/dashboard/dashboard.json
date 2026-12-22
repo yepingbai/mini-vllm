@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-22T10:25:57+0800",
+ "generated_at": "2026-12-22T10:47:54+0800",
  "git": {
-  "branch": "bench-dev-improved-102419-agent1",
-  "head_sha": "cda7dfbe",
-  "head_subject": "bench: arm the ledger clock window reader (cycle 102419)"
+  "branch": "bench-dev-improved-104629-agent1",
+  "head_sha": "1bea98a7",
+  "head_subject": "bench: arm the ledger receipt ownership reader (cycle 104629)"
  },
  "summary": {
-  "cycles": 1625,
+  "cycles": 1626,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 1.0995477010754384,
@@ -19511,6 +19511,18 @@
    "n": 1625,
    "run_id": "102419",
    "created_at": "2026-12-22T10:25:45+08:00",
+   "decision": "rejected",
+   "perf_index": null,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 1626,
+   "run_id": "104629",
+   "created_at": "2026-12-22T10:47:42+08:00",
    "decision": "rejected",
    "perf_index": null,
    "cumulative": 2.8371683108159402,

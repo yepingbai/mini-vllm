@@ -14,5 +14,13 @@
   "failed": 0,
   "errors": 0,
   "skipped": 0,
-  "note": "4290 + 17 = 4307; the new module is the 273rd file"
+  "note": "4290 + 17 = 4307; the new module is the 273rd file",
+  "published": {
+    "final_head": "1bea98a7e16268fd8276273b85aebe290ec58eda",
+    "final_tree": "7e9a0d45650a283651623eb963feb64695ee35f8",
+    "refs_containing": [
+      "refs/heads/bench-dev-improved-104629-agent1"
+    ],
+    "contract": "run-tree-sha/1"
+  }
 }

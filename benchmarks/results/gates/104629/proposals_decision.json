@@ -13,7 +13,7 @@
     "id": "104629-p1",
     "title": "A ledger row must cite the receipt filed for its own round",
     "landed": {
-      "commit": "PENDING",
+      "commit": "1bea98a7",
       "files": [
         "scripts/check_release_state.py",
         "tests/test_check_release_state_ledger_row_cites_a_receipt_from_its_own_round.py"
