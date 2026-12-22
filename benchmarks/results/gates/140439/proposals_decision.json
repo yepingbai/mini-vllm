@@ -13,7 +13,7 @@
     "id": "140439-p1",
     "title": "A ledger row's proposal record must be the filing of its own round",
     "landed": {
-      "commit": null,
+      "commit": "7e55f832",
       "files": [
         "scripts/check_release_state.py",
         "tests/test_check_release_state_row_proposal_record_is_the_filing_of_its_own_round.py"

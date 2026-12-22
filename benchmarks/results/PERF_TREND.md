@@ -7,7 +7,7 @@
 
 - 最近 accepted：`033005`，perf_index **1.100**
 - 累计 accepted 倍数（几何链乘，非端到端）：**2.837×**——11 版逐轮同轮 ABBA 比值连乘，非端到端 A/B；端点实测 2.01×（95% CI 1.90–2.11，gates/204001）
-- accepted / 总轮次：**11 / 1639**
+- accepted / 总轮次：**11 / 1640**
 - 最新 B1：**15.94 tok/s**；B8：**78.76 tok/s**；prefill512 TTFT：**902 ms**（最后一条 accepted：`033005` · 2026-12-03）
 
 ## perf_index 曲线
@@ -1736,6 +1736,7 @@ TL 批的是 `lane7-030321-row-dependent-decode-panel-count`：把 `mini_vllm/la
 | 1637 | `133017` | 2026-12-22T13:30:52 | rejected | — | — → — | — → — | — → — | None/None | read-only reader arm only; no performance claim is made this round |
 | 1638 | `134433` | 2026-12-22T13:44:48 | timeout | — | — → — | — → — | — → — | None/None | construction timeout: the window closed with nothing built, because every candidate arm was refused by the archive after measurement. Rejected proposals that carry a written reason: 816 rejected entries across 346 decisions have no reason field, the early rounds recording the refusal in prose instead. changed_files written in sorted order: 1598 of 1799 receipts and 263 of 300 rows break, because the list follows the order the round touched files. Lane coverage: 72 proposal files hold a proposal with no lane, and of the 245 that name every lane, 61 repeat a label because several read-only lanes share one. A fourth candidate was still being probed when the box closed; nothing was built. |
 | 1639 | `135001-r5` | 2026-12-22T13:49:40 | rejected | — | — → — | — → — | — → — | None/None | read-only reader arm only; no performance claim is made this round |
+| 1640 | `140439` | 2026-12-22T14:05:20 | rejected | — | — → — | — → — | — → — | None/None | read-only reader arm only; no performance claim is made this round |
 
 ## 读图规则
 
