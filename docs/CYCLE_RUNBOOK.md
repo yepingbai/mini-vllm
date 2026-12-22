@@ -55123,3 +55123,13 @@ lane1 提的第一百四十一号只读臂是「门禁内嵌的 `accuracy` 块�
 实测 **257 个门禁目录两侧都写了 run_id，257 对全部指同一轮**。
 
 新增 `tests/test_check_release_state_pytest_run_id_is_the_round_its_verdict_names.py`（16 个用例），先与 `tests/test_release_state.py` 一起跑（41 passed）再提交。切片 270 个文件，基线 4242 → 4258（+16）。
+
+## 7.951 第 094814 轮：收敛结果与发布
+
+裁决 rejected（新增只读臂，无性能主张），`perf_index` 记为 `-`，定时路径一字未动。
+
+施工 `20bc07d0`、裁决紧随其后，以 `-x` 摘到 `prerelease`。施工在 T+1:33 就提交了；两道检查一次全绿，没有返工。
+
+`check_release_state.py --ref HEAD` 报 `problems: []`，`check_evidence.py` 为 `RESULT: PASS`（ERRORS 0，仅剩既有 WARN）。
+
+全量切片 270 个文件，实测 **4258 passed / 0 failed**（489.06s），与 `pytest.json` 的预测一致（4242 + 16）。整轮约 18 分钟。
