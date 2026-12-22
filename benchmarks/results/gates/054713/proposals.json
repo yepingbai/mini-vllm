@@ -1,0 +1,45 @@
+{
+  "run_id": "054713",
+  "cycle": "054713",
+  "branch": "bench-dev-improved-054713-agent1",
+  "filed_at": "2026-12-23T05:48:45+08:00",
+  "proposals": [
+    {
+      "id": "054713-p1",
+      "lane": "correctness",
+      "title": "决策的 branch 必须与同目录回执的 branch 一致",
+      "relation": "gates/<run>/proposals_decision.json.branch == gates/<run>/{no_gate,gate}.json.branch",
+      "measured": {
+        "binds": 750,
+        "breaks": 0
+      },
+      "read_only": true,
+      "one_variable": true,
+      "filed_at": "2026-12-23T05:48:45+08:00"
+    },
+    {
+      "id": "054713-p2",
+      "lane": "correctness",
+      "title": "一轮的 baseline.passed 必须等于上一轮的 passed",
+      "relation": "pytest.json.baseline.passed == 上一轮 clock 的 pytest.json.passed",
+      "measured": {
+        "binds": 224,
+        "breaks": 7
+      },
+      "read_only": true,
+      "filed_at": "2026-12-23T05:48:45+08:00"
+    },
+    {
+      "id": "054713-p3",
+      "lane": "tooling",
+      "title": "回执必须列在自己的 changed_files 里",
+      "relation": "row.gate_artifact ∈ row.changed_files",
+      "measured": {
+        "binds": 321,
+        "breaks": 48
+      },
+      "read_only": true,
+      "filed_at": "2026-12-23T05:48:45+08:00"
+    }
+  ]
+}
