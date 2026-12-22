@@ -11759,6 +11759,91 @@ def _artifact_cycle_and_run_id_name_the_same_round_unbound(root) -> list[str]:
     return bad
 
 
+_ARCHIVE_CLOCK = timezone(timedelta(hours=8))
+LEDGER_CLOCK_GRANDFATHERED = {"160133", "162206", "163340"}
+LEDGER_CLOCK_EARLY_SLACK_S = 120
+LEDGER_CLOCK_LATE_SLACK_S = 3 * 3600
+
+
+def _ledger_created_at_falls_inside_its_round_unbound(root) -> list[str]:
+    """A round's row may not be dated outside the window its own id opens.
+
+    ``benchmarks/ledger/<run>.json`` carries two spellings of when the round
+    happened: ``run_id`` is the clock time the guard handed out (``HHMMSS``) and
+    ``created_at`` is the stamp the row was written with.  The row-level arms
+    read ``created_at`` for ordering against boards and versions, and the run-id
+    arms read ``run_id`` for identity, so nothing compared the two to each other:
+    a row could claim round ``093000`` while being stamped hours earlier or a
+    whole day later, and every reader that trusted one field would still agree
+    with itself.
+
+    Read one relation per row: ``created_at`` must fall in
+    ``[run start - 2 min, run start + 3 h]``.  The window is deliberately wide --
+    a row is filed after the gate, the suite slice and the publish, and slow
+    rounds legitimately land hours after the guard opens them.  Midnight is
+    handled by comparing the two clock times modulo a day.
+
+    Measured: 1420 rows carry both a six-digit ``run_id`` and a parseable
+    ``created_at``; 1417 fall inside the window and three are backfilled under a
+    single later stamp (``160133``, ``162206``, ``163340`` -- all written at
+    ``2026-12-21T15:37:10`` with their work already merged by other rounds),
+    which is how they are grandfathered.
+
+    Not judged: a row without ``created_at``, a ``run_id`` that is not six digits
+    (retry ids such as ``012003-r2`` carry the base id and are matched by it), a
+    stamp that will not parse, and a file that is not a JSON object.  Stamps are
+    compared on the archive's ``+08:00`` clock, so a ``Z`` stamp and a naive
+    legacy stamp are read on the same clock as the run id.
+    """
+    bad: list[str] = []
+    ledger = Path(root) / "benchmarks" / "ledger"
+    if not ledger.is_dir():
+        return bad
+    for row in sorted(ledger.glob("*.json")):
+        payload = load(row)
+        if not isinstance(payload, dict):
+            continue
+        run_id = payload.get("run_id")
+        if not isinstance(run_id, str):
+            run_id = row.stem
+        run_id = run_id.strip().split("-")[0]
+        if len(run_id) != 6 or not run_id.isdigit():
+            continue
+        stamp = payload.get("created_at")
+        if not isinstance(stamp, str) or not stamp.strip():
+            continue
+        text = stamp.strip()
+        if text.endswith("Z"):
+            text = text[:-1] + "+00:00"
+        elif len(text) >= 5 and text[-5] in "+-" and text[-3] != ":":
+            text = text[:-2] + ":" + text[-2:]
+        try:
+            created = datetime.fromisoformat(text)
+        except ValueError:
+            continue
+        if created.tzinfo is None:
+            created = created.replace(tzinfo=_ARCHIVE_CLOCK)
+        else:
+            created = created.astimezone(_ARCHIVE_CLOCK)
+        start = created.replace(
+            hour=int(run_id[:2]), minute=int(run_id[2:4]), second=int(run_id[4:])
+        )
+        lag = (created - start).total_seconds()
+        if lag < -12 * 3600:
+            lag += 24 * 3600
+        elif lag > 12 * 3600:
+            lag -= 24 * 3600
+        if -LEDGER_CLOCK_EARLY_SLACK_S <= lag <= LEDGER_CLOCK_LATE_SLACK_S:
+            continue
+        if row.stem in LEDGER_CLOCK_GRANDFATHERED:
+            continue
+        bad.append(
+            f"ledger/{row.stem}.json is stamped {stamp.strip()!r}, "
+            f"{int(lag)}s from the {run_id} round its run_id opens"
+        )
+    return bad
+
+
 def _version_bundle_names_itself_unbound(root) -> list[str]:
     """A version bundle's manifest must name the version it is filed under.
 
@@ -14448,6 +14533,7 @@ def main() -> int:
     bad_decision_does_not_both_approve_and_reject_a_proposal = _decision_does_not_both_approve_and_reject_a_proposal_unbound(root)
     bad_pytest_run_id_is_the_round_its_verdict_names = _pytest_run_id_is_the_round_its_verdict_names_unbound(root)
     bad_artifact_cycle_and_run_id_name_the_same_round = _artifact_cycle_and_run_id_name_the_same_round_unbound(root)
+    bad_ledger_created_at_falls_inside_its_round = _ledger_created_at_falls_inside_its_round_unbound(root)
     bad_base_sha_is_a_commit_the_archive_holds = _base_sha_is_a_commit_the_archive_holds_unbound(root)
     bad_version_bundle_lists_only_files_it_holds = _version_bundle_lists_only_files_it_holds_unbound(root)
     bad_version_baseline_ref_is_the_prerelease = _version_baseline_ref_is_the_prerelease_unbound(root)
@@ -15044,6 +15130,9 @@ def main() -> int:
         (not bad_artifact_cycle_and_run_id_name_the_same_round,
          "an artifact names itself as two different rounds: "
          + "; ".join(bad_artifact_cycle_and_run_id_name_the_same_round)),
+        (not bad_ledger_created_at_falls_inside_its_round,
+         "a ledger row is stamped outside the window its round id opens: "
+         + "; ".join(bad_ledger_created_at_falls_inside_its_round)),
         (not bad_base_sha_is_a_commit_the_archive_holds,
          "a round's base_sha is not a commit the archive holds: "
          + "; ".join(bad_base_sha_is_a_commit_the_archive_holds)),
