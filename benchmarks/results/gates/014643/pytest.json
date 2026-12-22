@@ -12,5 +12,13 @@
   "failed": 0,
   "errors": 0,
   "skipped": 0,
-  "note": "4984 + 17 = 5001; the new module is the 317th file"
+  "note": "4984 + 17 = 5001; the new module is the 317th file",
+  "published": {
+    "final_head": "91577aae7cc4e79e10fb5f464a7919793aa1d949",
+    "final_tree": "c0ff58d0d0ac6214c81a427cda8c646c8d7ff085",
+    "refs_containing": [
+      "refs/heads/bench-dev-improved-014643-agent1"
+    ],
+    "contract": "run-tree-sha/1"
+  }
 }
