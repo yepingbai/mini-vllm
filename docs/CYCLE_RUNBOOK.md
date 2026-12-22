@@ -55507,7 +55507,7 @@ Artifacts: `benchmarks/results/gates/135001-r5/` (`proposals.json`,
 `benchmarks/ledger/135001-r5.json`, decision `rejected`, `failure_reasons`
 `["no_perf_claim"]`.
 
-## 7.982 Cycle 135001-r5 — post-merge checks
+## 7.982 第 135001-r5 轮：收敛结果与发布
 
 Cherry-picked `0dae263f` (arm + module + artifacts + ledger row + 7.981) and
 `decb7c2e` (decision record, `landed.commit` pinned) onto `prerelease`; head
