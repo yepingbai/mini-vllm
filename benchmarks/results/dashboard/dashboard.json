@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-22T19:38:08+0800",
+ "generated_at": "2026-12-22T20:09:50+0800",
  "git": {
-  "branch": "bench-dev-improved-193610-agent1",
-  "head_sha": "e7923620",
-  "head_subject": "bench: file cycle 193610 artifacts and the arm account"
+  "branch": "bench-dev-improved-200647-agent1",
+  "head_sha": "5e59e8ab",
+  "head_subject": "bench: file cycle 200647 artifacts and the arm account"
  },
  "summary": {
-  "cycles": 1658,
+  "cycles": 1659,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 1.0995477010754384,
@@ -19907,6 +19907,18 @@
    "n": 1658,
    "run_id": "193610",
    "created_at": "2026-12-22T19:38:02+08:00",
+   "decision": "rejected",
+   "perf_index": null,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 1659,
+   "run_id": "200647",
+   "created_at": "2026-12-22T20:09:43+08:00",
    "decision": "rejected",
    "perf_index": null,
    "cumulative": 2.8371683108159402,
