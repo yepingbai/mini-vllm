@@ -56742,3 +56742,17 @@ id 清单，`proposals.approved` 是 TL 放行的那一个。臂把 `filed` 对�
   其中 A220 是本轮自身的 filed-approval 建议项，历轮同形）。
 - 无 perf 主张，`perf_index: null`，ledger `decision: rejected`，`tl_signoff: REJECTED`，
   版本链不推进（仍为 v011）。
+
+## 8.078 第 075122 轮：行的测试方格就是它自己那套测试的判词
+
+关系：一行把同一个判词写了两遍——`gates.G1_tests` 说测试门过了没有，`test_suite.failed`
+说这一轮跑出几个失败。既有的臂只问**已接受**的行是否写了 `True`，以及把 `True` 的方格
+拿去看它引用的回执；反方向没人读。于是一行可以在自己的记录里写零失败、却挂着一个
+`G1_tests: false` 的红方格，读行的人看到红门配干净测试，不知道该信哪一份。
+
+按行读一条关系：`test_suite.failed` 是整数、`gates.G1_tests` 是布尔时，方格必须恰好
+在失败数为零时为真。
+
+实测：309 行两侧都写了，其中 308 行一致。一处（110539）在假方格下记了零失败；档只
+追加，故按 id 豁免。新臂：`_test_flag_is_the_verdict_its_own_suite_records_unbound`，
+17 个用例。

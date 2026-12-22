@@ -15226,6 +15226,58 @@ def _receipt_approves_the_proposal_its_decision_approved_unbound(root) -> list[s
     return bad
 
 
+TEST_FLAG_GRANDFATHERED = frozenset({"110539"})
+
+
+def _test_flag_is_the_verdict_its_own_suite_records_unbound(root) -> list[str]:
+    """A row's ``G1_tests`` square must be the verdict its suite records.
+
+    ``_accepted_without_test_evidence`` asks only whether an *accepted* row says
+    True, and ``_test_anchor`` re-derives a True square from the cited artifact;
+    nothing reads the reverse direction, so a row can record zero failures in its
+    own ``test_suite`` and still carry ``G1_tests: false``.  The gate square and
+    the suite count are two records of one verdict -- a reader who opens the row
+    sees a red test gate over a clean suite and cannot tell which record to trust.
+
+    Read one relation per row: where ``test_suite.failed`` is an integer and
+    ``gates.G1_tests`` is a boolean, the square must be true exactly when the
+    failure count is zero.
+
+    Measured: 309 rows state both, and 308 of them agree.  One (110539) records
+    zero failures under a false square; the archive only appends, so it is
+    grandfathered by id.
+
+    Not judged: a row with no ``test_suite`` or no ``gates`` object, a failure
+    count that is not an integer, and a square that is neither true nor false.
+    """
+    bad: list[str] = []
+    ledger = Path(root) / "benchmarks" / "ledger"
+    if not ledger.is_dir():
+        return bad
+    for path in sorted(ledger.glob("*.json")):
+        row = load(path)
+        if not isinstance(row, dict):
+            continue
+        suite = row.get("test_suite")
+        gates = row.get("gates")
+        if not isinstance(suite, dict) or not isinstance(gates, dict):
+            continue
+        failed = suite.get("failed")
+        if not isinstance(failed, int) or isinstance(failed, bool):
+            continue
+        square = gates.get("G1_tests")
+        if not isinstance(square, bool):
+            continue
+        if square == (failed == 0):
+            continue
+        if path.stem in TEST_FLAG_GRANDFATHERED:
+            continue
+        bad.append(
+            f"{path.stem}: G1_tests={square!r} but its suite records {failed} failed"
+        )
+    return bad
+
+
 def _version_bundle_names_itself_unbound(root) -> list[str]:
     """A version bundle's manifest must name the version it is filed under.
 
@@ -17976,6 +18028,7 @@ def main() -> int:
     bad_decision_approves_a_proposal_it_files = _decision_approves_a_proposal_it_files_unbound(root)
     bad_receipt_files_the_proposals_the_round_wrote = _receipt_files_the_proposals_the_round_wrote_unbound(root)
     bad_receipt_approves_the_proposal_its_decision_approved = _receipt_approves_the_proposal_its_decision_approved_unbound(root)
+    bad_test_flag_is_the_verdict_its_own_suite_records = _test_flag_is_the_verdict_its_own_suite_records_unbound(root)
     bad_version_bundle_lists_only_files_it_holds = _version_bundle_lists_only_files_it_holds_unbound(root)
     bad_version_baseline_ref_is_the_prerelease = _version_baseline_ref_is_the_prerelease_unbound(root)
     bad_version_snapshot_follows_the_release_it_records = _version_snapshot_follows_the_release_it_records_unbound(root)
@@ -18754,6 +18807,9 @@ def main() -> int:
         (not bad_receipt_approves_the_proposal_its_decision_approved,
          "a receipt approves a proposal its decision did not: "
          + "; ".join(bad_receipt_approves_the_proposal_its_decision_approved)),
+        (not bad_test_flag_is_the_verdict_its_own_suite_records,
+         "a row's test square is not the verdict its suite records: "
+         + "; ".join(bad_test_flag_is_the_verdict_its_own_suite_records)),
         (not bad_version_bundle_lists_only_files_it_holds,
          "a version bundle lists a file it does not hold: "
          + "; ".join(bad_version_bundle_lists_only_files_it_holds)),
