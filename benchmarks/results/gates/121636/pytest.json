@@ -14,5 +14,13 @@
  "failed": 0,
  "errors": 0,
  "skipped": 0,
- "note": "4388 + 16 = 4404; the new module is the 279th file"
+ "note": "4388 + 16 = 4404; the new module is the 279th file",
+ "published": {
+  "final_head": "a185f2e8910ce1336447c6573b80dbf86ef75228",
+  "final_tree": "d0d0e8472bd52d367810572fedc5f53a1f33becf",
+  "refs_containing": [
+   "refs/heads/bench-dev-improved-121636-agent1"
+  ],
+  "contract": "run-tree-sha/1"
+ }
 }
