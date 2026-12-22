@@ -13588,6 +13588,76 @@ def _decision_base_is_the_base_its_round_was_cut_from_unbound(root) -> list[str]
     return bad
 
 
+#: Rounds whose verdict states suite counts the report beside it no longer
+#: repeats: the verdict was filed before the report it cites was rerun, so the
+#: two describe different slices of the same round.
+VERDICT_SUITE_GRANDFATHERED = frozenset({"001511", "010139", "024007", "065557", "214206"})
+
+
+def _verdict_suite_is_the_record_beside_it_unbound(root) -> list[str]:
+    """A verdict's suite counts must be the counts of the pytest report beside it.
+
+    ``no_gate.json`` and ``gate.json`` each carry a ``test_suite`` block, and the
+    same run directory holds ``pytest.json`` -- the report the block summarizes.
+    One arm compares a ledger row with that report, another compares a row with
+    its verdict; nothing compared the verdict with the report in its own
+    directory, so a verdict can file a green suite beside a report that records
+    failures and every reader stays green.
+
+    Read one relation per verdict: compare the counts both sides state as
+    integers (``files``, ``passed``, ``failed``).  A count only one side states
+    is not a difference.
+
+    Measured: 61 verdicts resolve to a sibling ``pytest.json`` and state counts;
+    all 61 repeat the report's ``files`` exactly, and all but five repeat
+    ``passed``/``failed`` as well.  The five -- ``001511``, ``010139``,
+    ``024007``, ``065557``, ``214206`` -- are the rounds whose verdict was
+    written before the report it cites (three of them already drift under the
+    suite-count arm), so their counts legitimately describe a different run;
+    they are registered in ``VERDICT_SUITE_GRANDFATHERED``.
+
+    Not judged: a verdict whose ``test_suite`` is a prose string or absent, a
+    run directory without ``pytest.json``, a count on either side that is not an
+    integer, and the grandfathered rounds above -- silence is not disagreement.
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    if not gates.is_dir():
+        return bad
+    for path in sorted(gates.glob("*/*.json")):
+        if path.name not in ("no_gate.json", "gate.json"):
+            continue
+        if path.parent.name in VERDICT_SUITE_GRANDFATHERED:
+            continue
+        doc = load(path)
+        if not isinstance(doc, dict):
+            continue
+        suite = doc.get("test_suite")
+        if not isinstance(suite, dict):
+            continue
+        report = path.parent / "pytest.json"
+        if not report.is_file():
+            continue
+        measured = load(report)
+        if not isinstance(measured, dict):
+            continue
+        name = f"gates/{path.parent.name}/{path.name}"
+        for field in ("files", "passed", "failed"):
+            mine = suite.get(field)
+            theirs = measured.get(field)
+            if not isinstance(mine, int) or isinstance(mine, bool):
+                continue
+            if not isinstance(theirs, int) or isinstance(theirs, bool):
+                continue
+            if mine == theirs:
+                continue
+            bad.append(
+                f"{name}: its test_suite records {field}={mine}, but the "
+                f"pytest.json beside it records {field}={theirs}"
+            )
+    return bad
+
+
 def _version_bundle_names_itself_unbound(root) -> list[str]:
     """A version bundle's manifest must name the version it is filed under.
 
@@ -16310,6 +16380,7 @@ def main() -> int:
     bad_base_sha_is_a_commit_the_archive_holds = _base_sha_is_a_commit_the_archive_holds_unbound(root)
     bad_accuracy_receipt_names_artifacts_the_archive_holds = _accuracy_receipt_names_artifacts_the_archive_holds_unbound(root)
     bad_decision_base_is_the_base_its_round_was_cut_from = _decision_base_is_the_base_its_round_was_cut_from_unbound(root)
+    bad_verdict_suite_is_the_record_beside_it = _verdict_suite_is_the_record_beside_it_unbound(root)
     bad_version_bundle_lists_only_files_it_holds = _version_bundle_lists_only_files_it_holds_unbound(root)
     bad_version_baseline_ref_is_the_prerelease = _version_baseline_ref_is_the_prerelease_unbound(root)
     bad_version_snapshot_follows_the_release_it_records = _version_snapshot_follows_the_release_it_records_unbound(root)
@@ -17004,6 +17075,9 @@ def main() -> int:
         (not bad_decision_base_is_the_base_its_round_was_cut_from,
          "a decision's base is not the base its round was cut from: "
          + "; ".join(bad_decision_base_is_the_base_its_round_was_cut_from)),
+        (not bad_verdict_suite_is_the_record_beside_it,
+         "a verdict's suite is not the report beside it: "
+         + "; ".join(bad_verdict_suite_is_the_record_beside_it)),
         (not bad_version_bundle_lists_only_files_it_holds,
          "a version bundle lists a file it does not hold: "
          + "; ".join(bad_version_bundle_lists_only_files_it_holds)),
