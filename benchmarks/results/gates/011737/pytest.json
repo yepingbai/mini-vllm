@@ -1,0 +1,16 @@
+{
+  "run_id": "011737",
+  "scope_file": "/tmp/scope011737.txt",
+  "files": 316,
+  "command": "python -m pytest -q -p no:cacheprovider $(cat /tmp/scope011737.txt)",
+  "baseline": {
+    "files": 315,
+    "passed": 4967
+  },
+  "predicted": 4984,
+  "passed": 4984,
+  "failed": 0,
+  "errors": 0,
+  "skipped": 0,
+  "note": "4967 + 17 = 4984; the new module is the 316th file"
+}
