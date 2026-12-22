@@ -1,0 +1,39 @@
+{
+  "run_id": "143340",
+  "cycle": "143340",
+  "branch": "bench-dev-improved-143340-agent1",
+  "filed_at": "2026-12-22T14:33:44+08:00",
+  "proposals": [
+    {
+      "id": "143340-p1",
+      "lane": "correctness",
+      "title": "A gate receipt must name the round it sits in",
+      "why": "its counters are bound to the tree but its own run id is only used as a fallback, so another round's receipt can be filed here",
+      "files": [
+        "scripts/check_release_state.py",
+        "tests/test_check_release_state_pytest_file_names_its_own_round.py"
+      ],
+      "timed_path_touched": false
+    },
+    {
+      "id": "143340-p2",
+      "lane": "performance",
+      "title": "Raise decode attention block reuse in the paged kernel",
+      "why": "decode_b8 sits below the 1.03 bar and is the cheapest lever left",
+      "files": [
+        "mini_vllm/attention/paged.py"
+      ],
+      "timed_path_touched": true
+    },
+    {
+      "id": "143340-p3",
+      "lane": "performance",
+      "title": "Widen the prefill micro-batch to 8",
+      "why": "prefill_512 is the weakest case; batching may lift it",
+      "files": [
+        "mini_vllm/scheduler/core.py"
+      ],
+      "timed_path_touched": true
+    }
+  ]
+}

@@ -1,0 +1,36 @@
+{
+  "run_id": "143340",
+  "cycle": "143340",
+  "branch": "bench-dev-improved-143340-agent1",
+  "base_sha": "904223a31d670ce84f847e48b2f74539ed3d13c9",
+  "filed": [
+    "143340-p1",
+    "143340-p2",
+    "143340-p3"
+  ],
+  "lane_count": 3,
+  "approved": {
+    "id": "143340-p1",
+    "title": "A gate receipt must name the round it sits in",
+    "landed": {
+      "commit": null,
+      "files": [
+        "scripts/check_release_state.py",
+        "tests/test_check_release_state_pytest_file_names_its_own_round.py"
+      ]
+    }
+  },
+  "rejected": [
+    {
+      "id": "143340-p2",
+      "reason": "timed path: the decode perf route is measured exhausted; a code change cannot be judged this round"
+    },
+    {
+      "id": "143340-p3",
+      "reason": "timed path and a second variable; keep one variable per round"
+    }
+  ],
+  "one_variable": true,
+  "tl_approval": "APPROVED:143340-p1",
+  "decided_at": "2026-12-22T14:33:58+08:00"
+}

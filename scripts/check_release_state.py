@@ -12644,6 +12644,49 @@ def _runbook_section_carries_prose_unbound(root) -> list[str]:
     return bad
 
 
+def _pytest_file_names_its_own_round_unbound(root) -> list[str]:
+    """A gate directory's ``pytest.json`` must name the round it sits in.
+
+    Every gate directory carries ``pytest.json``: the slice that was run, how many
+    files and cases it bound, and -- in ``run_id`` -- the round it ran for.  The
+    arms that read this file bind its counts to the tree, its scope file to the
+    command and its pass count to the slice; the one reader that touches
+    ``run_id`` at all falls back to the directory name when it is missing, so a
+    file that names a different round is accepted as long as some run id is there.
+    A copy of another round's receipt can then be filed beside a round's verdict
+    and every reader stays green.
+
+    Read one relation per directory: where the receipt states a non-blank string,
+    it must name the directory it sits in.
+
+    Measured: 1556 gate directories carry a receipt that states a run id as a
+    string, and every one of them names its own directory.
+
+    Not judged: a receipt that states no ``run_id`` (the earlier shape), a value
+    that is not a string (a bare number, as the first rounds wrote), a directory
+    with no receipt at all, and a receipt whose shape is not an object.
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    if not gates.is_dir():
+        return bad
+    for path in sorted(gates.glob("*/pytest.json")):
+        doc = load(path)
+        if not isinstance(doc, dict):
+            continue
+        stated = doc.get("run_id")
+        if not isinstance(stated, str) or not stated.strip():
+            continue
+        run = path.parent.name
+        if stated.strip() == run:
+            continue
+        bad.append(
+            f"{run}: pytest.json states run_id {stated.strip()!r}, which is not "
+            f"the round the receipt sits in"
+        )
+    return bad
+
+
 def _version_bundle_names_itself_unbound(root) -> list[str]:
     """A version bundle's manifest must name the version it is filed under.
 
@@ -15349,6 +15392,7 @@ def main() -> int:
     bad_decision_filed_ids_are_unique = _decision_filed_ids_are_unique_unbound(root)
     bad_row_proposal_record_is_the_filing_of_its_own_round = _row_proposal_record_is_the_filing_of_its_own_round_unbound(root)
     bad_runbook_section_carries_prose = _runbook_section_carries_prose_unbound(root)
+    bad_pytest_file_names_its_own_round = _pytest_file_names_its_own_round_unbound(root)
     bad_base_sha_is_a_commit_the_archive_holds = _base_sha_is_a_commit_the_archive_holds_unbound(root)
     bad_version_bundle_lists_only_files_it_holds = _version_bundle_lists_only_files_it_holds_unbound(root)
     bad_version_baseline_ref_is_the_prerelease = _version_baseline_ref_is_the_prerelease_unbound(root)
@@ -15993,6 +16037,9 @@ def main() -> int:
         (not bad_runbook_section_carries_prose,
          "a runbook section is opened with no prose under it: "
          + "; ".join(bad_runbook_section_carries_prose)),
+        (not bad_pytest_file_names_its_own_round,
+         "a gate receipt names a round it does not sit in: "
+         + "; ".join(bad_pytest_file_names_its_own_round)),
         (not bad_base_sha_is_a_commit_the_archive_holds,
          "a round's base_sha is not a commit the archive holds: "
          + "; ".join(bad_base_sha_is_a_commit_the_archive_holds)),

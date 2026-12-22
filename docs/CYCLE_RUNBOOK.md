@@ -55583,3 +55583,24 @@ A321 等告警不变）。
 
 全量切片 287 文件报告 4529 passed，与 `pytest.json.passed` 一致。结论保持
 `rejected`：`no_perf_claim`，只读读取臂无法推动性能指标。
+
+## 7.987 第 143340 轮：新臂 —— 门禁回执必须写着自己所在的轮次
+
+Lane: correctness。分支 `bench-dev-improved-143340-agent1`，base `904223a3`。
+批准 1 条（`143340-p1`），两条性能提案按 measured-exhausted 的计时路径驳回，仍是
+`no_gate` 工具轮，不提交性能声称。
+
+新臂 `_pytest_file_names_its_own_round_unbound`：每个门禁目录里的 `pytest.json`
+如果写了字符串形式的 `run_id`，就必须写它所在目录的那个轮次。已有臂把这份回执的
+文件数、用例数和通过数与树、命令、切片绑在一起，唯一碰 `run_id` 的读取器在字段缺失时
+还回退到目录名，于是"写着别人的轮次"和"什么都没写"一样被放行——一份别轮的切片回执
+可以被摆在某一轮的判据旁边，而所有读取器依旧全绿。实测 1556 个回执写成字符串，
+全部写的都是自己所在目录。数字形式的极早期回执不作判断。
+
+测试模块 `tests/test_check_release_state_pytest_file_names_its_own_round.py`，14 例；
+与 `tests/test_release_state.py` 一起 39 passed。切片 287 → 288 文件，
+4529 → 4543 passed。
+
+产物：`benchmarks/results/gates/143340/`（`proposals.json`、`proposals_decision.json`、
+`no_gate.json`、`pytest.json`）与 `benchmarks/ledger/143340.json`，decision
+`rejected`，`failure_reasons` `["no_perf_claim"]`。
