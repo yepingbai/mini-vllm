@@ -55948,3 +55948,11 @@ A321 等告警不变）。
 - 动机：`one_variable: true` 被每行和每份回执写死，但没有任何读取者把「实际改动的文件」与「获批声明改的文件」对过；一轮可以在树里改任何别的东西，仍然自报只改了一个变量。
 - 度量：223 轮同时具备获批声明与账本行 `changed_files`，全部改动路径要么被声明、要么是本轮记录路径（0 反例）。
 - 新臂：`_round_changes_only_the_files_its_proposal_declared_unbound`，配 `tests/test_check_release_state_round_changes_only_the_files_its_proposal_declared.py`（15 例，切片 297 → 298 文件）。
+
+## 8.009 第 175904 轮：收敛结果与发布
+
+- 本轮施工：新增只读读取臂 `_round_changes_only_the_files_its_proposal_declared_unbound`（223 轮绑定，0 反例）+ 15 例测试模块，切片 297 → 298 文件。
+- 全量切片：`4687 passed in 440.02s`（基线 4672 + 新增 15 = 4687，与 `pytest.json.predicted` 一致）。
+- `check_release_state.py --ref HEAD`：`problems: []`；`check_evidence.py`：`RESULT: PASS`，`ERRORS: 0`，`WARNINGS: 900`（+3 为本轮新增的三条 advisory：A220 提案标题回读、A317 changed_files 覆盖、A56 landed.commit 缩写）。
+- 裁决：`no_gate`（只读臂，无性能主张），`perf_index=null`，不新增版本号；`prerelease` 合入 `5365359f` + 决策记录 `f8532750`。
+- 时间盒：施工 commit 于 T+5m16s（18:04:20）落地，未超时。
