@@ -13,7 +13,7 @@
     "id": "102419-p1",
     "title": "A ledger row may not be stamped outside the window its round id opens",
     "landed": {
-      "commit": "PENDING",
+      "commit": "cda7dfbe",
       "files": [
         "scripts/check_release_state.py",
         "tests/test_check_release_state_ledger_created_at_falls_inside_its_round.py"

@@ -7,7 +7,7 @@
 
 - 最近 accepted：`033005`，perf_index **1.100**
 - 累计 accepted 倍数（几何链乘，非端到端）：**2.837×**——11 版逐轮同轮 ABBA 比值连乘，非端到端 A/B；端点实测 2.01×（95% CI 1.90–2.11，gates/204001）
-- accepted / 总轮次：**11 / 1624**
+- accepted / 总轮次：**11 / 1625**
 - 最新 B1：**15.94 tok/s**；B8：**78.76 tok/s**；prefill512 TTFT：**902 ms**（最后一条 accepted：`033005` · 2026-12-03）
 
 ## perf_index 曲线
@@ -1721,6 +1721,7 @@ TL 批的是 `lane7-030321-row-dependent-decode-panel-count`：把 `mini_vllm/la
 | 1622 | `093033` | 2026-12-22T09:31:55 | rejected | — | — → — | — → — | — → — | None/None | perf route measured exhausted: this round files a read-only reader (a decision cannot both approve and reject one proposal) instead of a timed-path change, so no gate is burned and no perf claim is made |
 | 1623 | `094814` | 2026-12-22T09:49:45 | rejected | — | — → — | — → — | — → — | None/None | perf route measured exhausted: this round files a read-only reader (the pytest record and the verdict in one directory must name one round) instead of a timed-path change, so no gate is burned and no perf claim is made |
 | 1624 | `100609` | 2026-12-22T10:07:30 | rejected | — | — → — | — → — | — → — | None/None | perf route measured exhausted: this round files a read-only reader (one artifact may not name itself as two different rounds) instead of a timed-path change, so no gate is burned and no perf claim is made |
+| 1625 | `102419` | 2026-12-22T10:25:45 | rejected | — | — → — | — → — | — → — | None/None | read-only reader arm only; no performance claim is made this round |
 
 ## 读图规则
 
