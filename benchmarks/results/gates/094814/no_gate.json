@@ -1,0 +1,44 @@
+{
+  "run_id": "094814",
+  "cycle": "094814",
+  "branch": "bench-dev-improved-094814-agent1",
+  "kind": "no_gate",
+  "decision": "rejected",
+  "perf_index": null,
+  "base_sha": "92b46a9a89d22296cb7bf5aba0499c0afc0fddd9",
+  "changed_files": [
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_pytest_run_id_is_the_round_its_verdict_names.py",
+    "benchmarks/results/gates/094814/proposals.json",
+    "benchmarks/results/gates/094814/proposals_decision.json",
+    "benchmarks/results/gates/094814/no_gate.json",
+    "benchmarks/results/gates/094814/pytest.json",
+    "benchmarks/ledger/094814.json",
+    "docs/CYCLE_RUNBOOK.md"
+  ],
+  "timed_path_untouched": true,
+  "one_variable": "one read-only arm in scripts/check_release_state.py plus its test module; no timed path touched",
+  "test_suite": {
+    "files": 270,
+    "passed": 4258,
+    "failed": 0
+  },
+  "failure_reasons": [
+    "no_perf_claim"
+  ],
+  "reason": "perf route measured exhausted: this round files a read-only reader (the pytest record and the verdict in one directory must name one round) instead of a timed-path change, so no gate is burned and no perf claim is made",
+  "proposals": {
+    "approved": "094814-p1",
+    "filed": [
+      "094814-p1",
+      "094814-p2",
+      "094814-p3"
+    ],
+    "record": "benchmarks/results/gates/094814/proposals_decision.json"
+  },
+  "main_touched": false,
+  "passed": false,
+  "schema_version": 1,
+  "regenerated_artifacts_by_publish": true,
+  "approval": "APPROVED:094814-p1"
+}

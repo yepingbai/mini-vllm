@@ -11661,6 +11661,60 @@ def _decision_does_not_both_approve_and_reject_a_proposal_unbound(root) -> list[
     return bad
 
 
+def _pytest_run_id_is_the_round_its_verdict_names_unbound(root) -> list[str]:
+    """The pytest record and the verdict in one directory must name one round.
+
+    ``gates/<run>/`` holds two records that each stamp ``run_id``: the pytest
+    record of what the round ran and the verdict (``no_gate.json`` or
+    ``gate.json``) registering what it decided.  The arms that open either file
+    bind its own ``run_id`` to the directory name -- each half is checked
+    against the folder, never against the sibling -- so a directory can hold a
+    pytest record for this round and a verdict copied from the round before,
+    and both keep reading correctly.
+
+    Read one relation: where both files state a non-blank string, the two must
+    name the same id.  Surrounding space is not a difference.
+
+    Measured: 257 gate directories state a run id on both sides, and every pair
+    names the same round.
+
+    Not judged: a directory that holds only one of the two files, either side
+    missing the field or writing something that is not a string, and a blank id
+    (``""`` would make a blank verdict and a missing field compare equal).
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    if not gates.is_dir():
+        return bad
+    for directory in sorted(p for p in gates.iterdir() if p.is_dir()):
+        pytest_path = directory / "pytest.json"
+        if not pytest_path.is_file():
+            continue
+        record = load(pytest_path)
+        if not isinstance(record, dict):
+            continue
+        stated = record.get("run_id")
+        if not isinstance(stated, str) or not stated.strip():
+            continue
+        for name in ("no_gate.json", "gate.json"):
+            verdict_path = directory / name
+            if not verdict_path.is_file():
+                continue
+            verdict = load(verdict_path)
+            if not isinstance(verdict, dict):
+                break
+            named = verdict.get("run_id")
+            if not isinstance(named, str) or not named.strip():
+                break
+            if named.strip() != stated.strip():
+                bad.append(
+                    f"gates/{directory.name}/pytest.json names {stated.strip()!r} "
+                    f"but its {name} names {named.strip()!r}"
+                )
+            break
+    return bad
+
+
 def _version_bundle_names_itself_unbound(root) -> list[str]:
     """A version bundle's manifest must name the version it is filed under.
 
@@ -14348,6 +14402,7 @@ def main() -> int:
     bad_row_base_sha_is_the_base_its_verdict_names = _row_base_sha_is_the_base_its_verdict_names_unbound(root)
     bad_pytest_passed_is_not_below_its_own_baseline = _pytest_passed_is_not_below_its_own_baseline_unbound(root)
     bad_decision_does_not_both_approve_and_reject_a_proposal = _decision_does_not_both_approve_and_reject_a_proposal_unbound(root)
+    bad_pytest_run_id_is_the_round_its_verdict_names = _pytest_run_id_is_the_round_its_verdict_names_unbound(root)
     bad_base_sha_is_a_commit_the_archive_holds = _base_sha_is_a_commit_the_archive_holds_unbound(root)
     bad_version_bundle_lists_only_files_it_holds = _version_bundle_lists_only_files_it_holds_unbound(root)
     bad_version_baseline_ref_is_the_prerelease = _version_baseline_ref_is_the_prerelease_unbound(root)
@@ -14938,6 +14993,9 @@ def main() -> int:
         (not bad_decision_does_not_both_approve_and_reject_a_proposal,
          "a decision both approves and rejects one proposal: "
          + "; ".join(bad_decision_does_not_both_approve_and_reject_a_proposal)),
+        (not bad_pytest_run_id_is_the_round_its_verdict_names,
+         "a pytest record names a different round than its verdict: "
+         + "; ".join(bad_pytest_run_id_is_the_round_its_verdict_names)),
         (not bad_base_sha_is_a_commit_the_archive_holds,
          "a round's base_sha is not a commit the archive holds: "
          + "; ".join(bad_base_sha_is_a_commit_the_archive_holds)),

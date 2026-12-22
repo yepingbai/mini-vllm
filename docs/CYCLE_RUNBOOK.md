@@ -55113,3 +55113,13 @@ lane1 提的第一百四十一号只读臂是「门禁内嵌的 `accuracy` 块�
 `check_release_state.py --ref HEAD` 报 `problems: []`，`check_evidence.py` 为 `RESULT: PASS`（ERRORS 0，仅剩既有 WARN）。
 
 全量切片 269 个文件，实测 **4242 passed / 0 failed**（484.19s），与 `pytest.json` 的预测一致（4226 + 16）。整轮约 17 分钟。
+
+## 7.950 第 094814 轮：同一个目录里的精度记录和判词必须指同一轮（新增只读臂，无性能主张）
+
+`gates/<run>/` 里两份记录都盖着 `run_id`：`pytest.json` 记这一轮跑了什么，`no_gate.json`/`gate.json` 记它判了什么。读这两份文件的臂各自只把 `run_id` 与目录名对——**从来没把两份记录彼此对过**。于是目录里可以放这一轮的精度记录和上一轮的判词，两份各自读都正确。
+
+判一条：两份都写着非空字符串时，必须是同一个 id；首尾空格不算差异。只有一份文件、任一侧没写或不是字符串、以及空串都不判。
+
+实测 **257 个门禁目录两侧都写了 run_id，257 对全部指同一轮**。
+
+新增 `tests/test_check_release_state_pytest_run_id_is_the_round_its_verdict_names.py`（16 个用例），先与 `tests/test_release_state.py` 一起跑（41 passed）再提交。切片 270 个文件，基线 4242 → 4258（+16）。
