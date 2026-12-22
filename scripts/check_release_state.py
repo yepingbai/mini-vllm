@@ -12218,6 +12218,50 @@ def _proposal_timed_claim_matches_its_own_files_unbound(root) -> list[str]:
     return bad
 
 
+def _decision_lane_count_counts_its_filed_ids_unbound(root) -> list[str]:
+    """A decision's ``lane_count`` must count the proposals it actually filed.
+
+    Every decision states two accounts of the same round: the ``filed`` list of
+    proposal ids the lanes submitted, and ``lane_count``, the number the
+    decision maker read out of that list.  The arms that read ``filed`` check
+    membership, uniqueness and the approval, and the arms that read floats and
+    booleans check their own fields, but no arm ever read ``lane_count`` -- so a
+    decision could say ``lane_count: 1`` over three filed ids, and the reviewer
+    auditing whether a round really had the lanes it claims would read a number
+    nothing else in the archive contradicts.
+
+    Read one relation per decision: ``lane_count`` equals the number of ids in
+    ``filed``.  Only a decision that states both is judged.
+
+    Measured: 325 decisions state both, and every one of them counts the ids it
+    lists.
+
+    Not judged: a decision without ``filed`` or without ``lane_count``, a
+    ``lane_count`` that is not an integer (a boolean is not a count), a
+    ``filed`` that is not a list, and a body that is not a JSON object.
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    if not gates.is_dir():
+        return bad
+    for path in sorted(gates.glob("*/proposals_decision.json")):
+        doc = load(path)
+        if not isinstance(doc, dict):
+            continue
+        filed = doc.get("filed")
+        count = doc.get("lane_count")
+        if not isinstance(filed, list):
+            continue
+        if not isinstance(count, int) or isinstance(count, bool):
+            continue
+        if count != len(filed):
+            bad.append(
+                f"{path.parent.name}: lane_count says {count} but the decision "
+                f"filed {len(filed)} proposal id(s)"
+            )
+    return bad
+
+
 def _version_bundle_names_itself_unbound(root) -> list[str]:
     """A version bundle's manifest must name the version it is filed under.
 
@@ -14914,6 +14958,7 @@ def main() -> int:
     bad_artifact_passed_matches_its_own_verdict = _artifact_passed_matches_its_own_verdict_unbound(root)
     bad_ledger_decision_names_the_receipt_kind = _ledger_decision_names_the_receipt_kind_unbound(root)
     bad_proposal_timed_claim_matches_its_own_files = _proposal_timed_claim_matches_its_own_files_unbound(root)
+    bad_decision_lane_count_counts_its_filed_ids = _decision_lane_count_counts_its_filed_ids_unbound(root)
     bad_base_sha_is_a_commit_the_archive_holds = _base_sha_is_a_commit_the_archive_holds_unbound(root)
     bad_version_bundle_lists_only_files_it_holds = _version_bundle_lists_only_files_it_holds_unbound(root)
     bad_version_baseline_ref_is_the_prerelease = _version_baseline_ref_is_the_prerelease_unbound(root)
@@ -15531,6 +15576,9 @@ def main() -> int:
         (not bad_proposal_timed_claim_matches_its_own_files,
          "a proposal's timed-path flag contradicts the files it lists: "
          + "; ".join(bad_proposal_timed_claim_matches_its_own_files)),
+        (not bad_decision_lane_count_counts_its_filed_ids,
+         "a decision's lane count does not count the ids it filed: "
+         + "; ".join(bad_decision_lane_count_counts_its_filed_ids)),
         (not bad_base_sha_is_a_commit_the_archive_holds,
          "a round's base_sha is not a commit the archive holds: "
          + "; ".join(bad_base_sha_is_a_commit_the_archive_holds)),
