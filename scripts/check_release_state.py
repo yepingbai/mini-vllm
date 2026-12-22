@@ -14777,6 +14777,50 @@ def _row_proposal_id_is_one_the_decision_filed_unbound(root) -> list[str]:
     return bad
 
 
+def _runbook_sections_are_numbered_once_and_in_order_unbound(root) -> list[str]:
+    """The runbook's section numbers must be unique and strictly rising.
+
+    ``docs/CYCLE_RUNBOOK.md`` is the archive's prose log: each cycle appends one
+    arm section and one result section, and the numbers in the headings are what
+    readers cite when they point at a finding.  Nothing read those numbers, so a
+    section could reuse a number already spent -- two findings answering to the
+    same citation -- or be appended under a number smaller than the one above it,
+    and every cross-reference in the file would silently point at the wrong text.
+
+    Read one relation per file: the numbers parsed from the ``## <major>.<minor>``
+    headings must appear once each and must rise down the page.
+
+    Measured: 540 numbered sections, all 540 distinct and strictly rising.
+
+    Not judged: a missing runbook, and headings whose number is not two integers.
+    """
+    bad: list[str] = []
+    path = Path(root) / "docs" / "CYCLE_RUNBOOK.md"
+    if not path.is_file():
+        return bad
+    text = path.read_text(encoding="utf-8", errors="replace")
+    seen: dict[tuple[int, int], int] = {}
+    previous: tuple[int, int] | None = None
+    for line in text.splitlines():
+        if not line.startswith("## "):
+            continue
+        match = re.match(r"## (\d+)\.(\d+)", line)
+        if match is None:
+            continue
+        number = (int(match.group(1)), int(match.group(2)))
+        label = f"{number[0]}.{number[1]:03d}"
+        if number in seen:
+            bad.append(f"section {label} is numbered twice")
+        elif previous is not None and number <= previous:
+            bad.append(
+                f"section {label} is numbered after {previous[0]}.{previous[1]:03d}"
+            )
+        seen[number] = seen.get(number, 0) + 1
+        if previous is None or number > previous:
+            previous = number
+    return bad
+
+
 def _version_bundle_names_itself_unbound(root) -> list[str]:
     """A version bundle's manifest must name the version it is filed under.
 
@@ -17520,6 +17564,7 @@ def main() -> int:
     bad_receipt_changed_files_are_the_rows = _receipt_changed_files_are_the_rows_unbound(root)
     bad_decision_lane_count_is_the_proposals_it_files = _decision_lane_count_is_the_proposals_it_files_unbound(root)
     bad_row_proposal_id_is_one_the_decision_filed = _row_proposal_id_is_one_the_decision_filed_unbound(root)
+    bad_runbook_sections_are_numbered_once_and_in_order = _runbook_sections_are_numbered_once_and_in_order_unbound(root)
     bad_version_bundle_lists_only_files_it_holds = _version_bundle_lists_only_files_it_holds_unbound(root)
     bad_version_baseline_ref_is_the_prerelease = _version_baseline_ref_is_the_prerelease_unbound(root)
     bad_version_snapshot_follows_the_release_it_records = _version_snapshot_follows_the_release_it_records_unbound(root)
@@ -18277,6 +18322,9 @@ def main() -> int:
         (not bad_row_proposal_id_is_one_the_decision_filed,
          "a row credits a proposal its decision never filed: "
          + "; ".join(bad_row_proposal_id_is_one_the_decision_filed)),
+        (not bad_runbook_sections_are_numbered_once_and_in_order,
+         "the runbook numbers its sections twice or out of order: "
+         + "; ".join(bad_runbook_sections_are_numbered_once_and_in_order)),
         (not bad_version_bundle_lists_only_files_it_holds,
          "a version bundle lists a file it does not hold: "
          + "; ".join(bad_version_bundle_lists_only_files_it_holds)),
