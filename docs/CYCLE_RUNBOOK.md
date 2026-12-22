@@ -56061,3 +56061,10 @@ A321 等告警不变）。
 - `check_release_state.py --ref HEAD`：`problems: []`；`check_evidence.py`：`RESULT: PASS`，`ERRORS: 0`，`WARNINGS: 921`（+3 为本轮三条 advisory：A220、A317、A56）。
 - 裁决：`no_gate`（只读臂，无性能主张），`perf_index=null`，不新增版本号；`prerelease` 合入 `8a47bc8f` + `97002450` + 决策记录 `7222e90c`。
 - 时间盒：施工 commit 于 T+1m46s（20:30:19）落地，未超时。
+
+## 8.024 第 205237 轮：新臂 —— verdict 记的 filed id 必须就是决策记的那批
+
+- 关系：`no_gate.json`/`gate.json` 的 `proposals.filed` 与同目录 `proposals_decision.json` 的 `filed`，两边都是字符串清单时必须指同一批 id；少一条与多一条分开报，因为它们是不同的伤。
+- 动机：读取臂分别把 verdict 的记录路径、批准项与切片绑住了，也把决策的 lane 数与批准/拒绝项绑住了，唯独两份 filed 清单从未互相校对——verdict 可以把一条决策没见过的提案记成已提交，也可以漏掉决策实际处置的那条。
+- 度量：352 份 verdict 写了 filed 清单，全部与决策的 `filed` 完全一致；0 条漂移，未新增 grandfather 集合。
+- 新臂：`_verdict_filed_ids_are_the_decisions_filed_ids_unbound`，配 `tests/test_check_release_state_verdict_filed_ids_are_the_decisions_filed_ids.py`（17 例，切片 305 → 306 文件）。
