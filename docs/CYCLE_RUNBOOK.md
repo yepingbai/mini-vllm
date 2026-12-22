@@ -55191,3 +55191,15 @@ lane1 提的第一百四十一号只读臂是「门禁内嵌的 `accuracy` 块�
 判定不看：没有 `gate_artifact` 的行、指针不经 `gates/`、路径在该处截断、被引文件缺失或读不出、非 JSON 对象的行。
 
 测试模块 17 例（含"被引收据自报本轮"与两例接线），与 `tests/test_release_state.py` 合跑 42 passed。切片 273 个文件，预测 4307（4290 + 17）。
+
+## 7.957 第 104629 轮：收敛结果与发布
+
+裁决 rejected（新增只读臂，无性能主张），`perf_index` 记为 `-`，定时路径一字未动。
+
+施工 `1bea98a7` 于 T+1:20 提交，裁决紧随其后，以 `-x` 摘到 `prerelease`。这回段落编号一次取对（`7.956`/`7.957`），两道检查首跑即绿。
+
+臂初稿只按目录名判定，结果撞上既有测试 `test_stamp_beside_the_cited_artifact_wins_over_the_convention` —— 那条测试故意让行指向 `gates/bundle/`，考察的是时间戳回放而非目录命名。据此补上"被引收据自报本轮则放行"的逃逸：先读被引文件的 `run_id`/`cycle`，只要写的正是行自己的轮次就通过。臂从 16 例长到 17 例，预测随之改成 4307。
+
+`check_release_state.py --ref HEAD` 报 `problems: []`，`check_evidence.py` 为 `RESULT: PASS`（ERRORS 0，WARNINGS 823；本轮新增同类顾问项：A220/A56/A317）。
+
+全量切片 273 个文件，实测 **4307 passed / 0 failed**（388.70s），与 `pytest.json` 的预测一致（4290 + 17）。整轮约 12 分钟。
