@@ -56704,3 +56704,15 @@ id 清单，`proposals.approved` 是 TL 放行的那一个。臂把 `filed` 对�
 另两份（134302、145004）用 `w1`..`w8` 句柄登记描述性 id，与决策侧同一对，故沿用
 既有的按 id 豁免而非扩大豁免表。新臂：`_receipt_files_the_proposals_the_round_wrote_unbound`，
 17 个用例。
+
+## 8.075 第 070315 轮：收敛结果与发布
+
+- 施工提交 `ee1569cb`（T+55s，在 T+6 盒内）；产物提交 `d3f896db`；决策提交 `ba77b96a`
+  （`prerelease` 上顺次为 `5497e147`、`d3f896db`、`ba77b96a`）。
+- 切片：329 → 330 个文件（新增 1 个测试模块），`5205 + 17 = 5222`；
+  实际全量切片 `5222 passed in 486.25s`，与预测一致。
+- `check_release_state.py --ref HEAD` → `problems: []`；
+  `check_evidence.py` → `RESULT: PASS`，`ERRORS: 0`，`WARNINGS: 968`（全部为既有建议项，
+  其中 A220 是本轮自身的 filed-approval 建议项，历轮同形）。
+- 无 perf 主张，`perf_index: null`，ledger `decision: rejected`，`tl_signoff: REJECTED`，
+  版本链不推进（仍为 v011）。
