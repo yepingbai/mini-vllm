@@ -1,0 +1,38 @@
+{
+  "run_id": "112830",
+  "cycle": "112830",
+  "branch": "bench-dev-improved-112830-agent1",
+  "kind": "no_gate",
+  "decision": "rejected",
+  "perf_index": null,
+  "base_sha": "576d3d9081c88333d08d5825f795525f766bc097",
+  "changed_files": [
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_artifact_passed_matches_its_own_verdict.py"
+  ],
+  "timed_path_untouched": true,
+  "one_variable": true,
+  "test_suite": {
+    "files": 276,
+    "passed": 4355,
+    "failed": 0
+  },
+  "failure_reasons": [
+    "no_perf_claim"
+  ],
+  "reason": "read-only reader arm only; no performance claim is made this round",
+  "proposals": {
+    "approved": "112830-p1",
+    "filed": [
+      "112830-p1",
+      "112830-p2",
+      "112830-p3"
+    ],
+    "record": "benchmarks/results/gates/112830/proposals_decision.json"
+  },
+  "main_touched": false,
+  "passed": false,
+  "schema_version": 1,
+  "regenerated_artifacts_by_publish": true,
+  "approval": "APPROVED:112830-p1"
+}

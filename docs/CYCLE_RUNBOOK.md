@@ -55251,3 +55251,17 @@ lane1 提的第一百四十一号只读臂是「门禁内嵌的 `accuracy` 块�
 `check_release_state.py --ref HEAD` 报 `problems: []`，`check_evidence.py` 为 `RESULT: PASS`（ERRORS 0，WARNINGS 829；本轮新增同类顾问项：A220/A56/A317）。
 
 全量切片 275 个文件，实测 **4339 passed / 0 failed**（392.55s），与 `pytest.json` 的预测一致（4323 + 16）。整轮约 11 分钟。
+
+## 7.962 第 112830 轮：新臂 —— 产物的 passed 布尔必须与它自己写的裁决一致
+
+性能路线已测尽，本轮仍是 no_gate 工具轮：一条只读臂加一个测试模块，定时路径不动。
+
+动机：`no_gate.json`/`gate.json` 把一轮的结局写了两遍 —— `passed` 是布尔，`decision` 是词（`accepted`/`rejected`/`timeout`…）。已有臂把词绑到账本行、别的臂读门禁的测量值，但没有一条把布尔和词**在同一个文件里**对起来；于是收据可以一边 `"passed": true` 一边 `"decision": "rejected"`，而各自信一半的读者都看不出矛盾。
+
+判据：`true` 需要接受类首词，`false` 不得带接受类首词。接受类收两个词 —— 现行的 `accepted`，以及两份旧收据（`082254`、`091641`）把同一结局写成的 `passed`；只读首词，另有十六份在首词后接了说明性文字。
+
+实测：1352 份产物同时写了两者，全部一致。
+
+判定不看：没有 `decision` 的产物、`passed` 不是布尔的（部分旧收据把裁决写成字符串）、`decision` 为空白、非 JSON 对象的文件。
+
+测试模块 16 例（含两例接线），与 `tests/test_release_state.py` 合跑 41 passed。切片 276 个文件，预测 4355（4339 + 16）。

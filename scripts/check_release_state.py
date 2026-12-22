@@ -12039,6 +12039,56 @@ def _runbook_section_names_the_suite_it_measured_unbound(root) -> list[str]:
     return bad
 
 
+ARTIFACT_PASSED_VERBS = {"accepted", "passed"}
+
+
+def _artifact_passed_matches_its_own_verdict_unbound(root) -> list[str]:
+    """An artifact's ``passed`` flag must agree with the verdict it states.
+
+    ``gates/<run>/no_gate.json`` and ``gate.json`` say how the round ended twice:
+    ``passed`` is a boolean and ``decision`` is the word (``accepted``,
+    ``rejected``, ``timeout``...).  One arm binds the word to the ledger row and
+    another reads the gate's own measurements, but nothing compared the boolean
+    to the word *inside the same file*, so a receipt could state
+    ``"passed": true`` beside ``"decision": "rejected"`` and each half would
+    still be believed by the readers that follow it.
+
+    Read one relation per artifact: a ``true`` flag needs an accepting head word
+    and a ``false`` flag may not carry one.  Two words accept -- ``accepted`` is
+    the current spelling and ``passed`` is how two older receipts (082254,
+    091641) wrote the same outcome -- and only the head word is read, since
+    sixteen artifacts append prose after it.
+
+    Measured: 1352 artifacts state both fields and every one of them agrees.
+
+    Not judged: an artifact with no ``decision``, a ``passed`` that is not a
+    boolean (some older receipts write the verdict as a string), a blank
+    decision, and a file that is not a JSON object.
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    if not gates.is_dir():
+        return bad
+    for artifact in sorted(list(gates.glob("*/no_gate.json")) + list(gates.glob("*/gate.json"))):
+        payload = load(artifact)
+        if not isinstance(payload, dict):
+            continue
+        passed = payload.get("passed")
+        verdict = payload.get("decision")
+        if not isinstance(passed, bool):
+            continue
+        if not isinstance(verdict, str) or not verdict.strip():
+            continue
+        head = re.split(r"[\s(:\-\u2014,;]", verdict.strip(), maxsplit=1)[0].strip().lower()
+        accepts = head in ARTIFACT_PASSED_VERBS
+        if passed != accepts:
+            bad.append(
+                f"gates/{artifact.parent.name}/{artifact.name} states passed={passed} "
+                f"beside decision {verdict.strip()!r}"
+            )
+    return bad
+
+
 def _version_bundle_names_itself_unbound(root) -> list[str]:
     """A version bundle's manifest must name the version it is filed under.
 
@@ -14732,6 +14782,7 @@ def main() -> int:
     bad_ledger_row_cites_a_receipt_from_its_own_round = _ledger_row_cites_a_receipt_from_its_own_round_unbound(root)
     bad_ledger_row_suite_matches_the_record_beside_its_receipt = _ledger_row_suite_matches_the_record_beside_its_receipt_unbound(root)
     bad_runbook_section_names_the_suite_it_measured = _runbook_section_names_the_suite_it_measured_unbound(root)
+    bad_artifact_passed_matches_its_own_verdict = _artifact_passed_matches_its_own_verdict_unbound(root)
     bad_base_sha_is_a_commit_the_archive_holds = _base_sha_is_a_commit_the_archive_holds_unbound(root)
     bad_version_bundle_lists_only_files_it_holds = _version_bundle_lists_only_files_it_holds_unbound(root)
     bad_version_baseline_ref_is_the_prerelease = _version_baseline_ref_is_the_prerelease_unbound(root)
@@ -15340,6 +15391,9 @@ def main() -> int:
         (not bad_runbook_section_names_the_suite_it_measured,
          "a runbook section states a slice size its run did not measure: "
          + "; ".join(bad_runbook_section_names_the_suite_it_measured)),
+        (not bad_artifact_passed_matches_its_own_verdict,
+         "an artifact's passed flag contradicts its own verdict: "
+         + "; ".join(bad_artifact_passed_matches_its_own_verdict)),
         (not bad_base_sha_is_a_commit_the_archive_holds,
          "a round's base_sha is not a commit the archive holds: "
          + "; ".join(bad_base_sha_is_a_commit_the_archive_holds)),
