@@ -56730,3 +56730,15 @@ id 清单，`proposals.approved` 是 TL 放行的那一个。臂把 `filed` 对�
 
 实测：159 份回执在决策也写了批准的轮次上写了批准，每一对都是同一个 id。
 新臂：`_receipt_approves_the_proposal_its_decision_approved_unbound`，17 个用例。
+
+## 8.077 第 072951 轮：收敛结果与发布
+
+- 施工提交 `b2fe2de6`（T+42s，在 T+6 盒内）；产物提交 `902b6df7`；决策提交 `6a73b28d`
+  （`prerelease` 上顺次为 `b9f987c7`、`902b6df7`、`6a73b28d`）。
+- 切片：330 → 331 个文件（新增 1 个测试模块），`5222 + 17 = 5239`；
+  实际全量切片 `5239 passed in 492.32s`，与预测一致。
+- `check_release_state.py --ref HEAD` → `problems: []`；
+  `check_evidence.py` → `RESULT: PASS`，`ERRORS: 0`，`WARNINGS: 970`（全部为既有建议项，
+  其中 A220 是本轮自身的 filed-approval 建议项，历轮同形）。
+- 无 perf 主张，`perf_index: null`，ledger `decision: rejected`，`tl_signoff: REJECTED`，
+  版本链不推进（仍为 v011）。
