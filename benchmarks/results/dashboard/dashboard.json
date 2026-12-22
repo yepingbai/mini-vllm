@@ -1,9 +1,9 @@
 {
- "generated_at": "2026-12-22T17:06:09+0800",
+ "generated_at": "2026-12-22T17:09:46+0800",
  "git": {
-  "branch": "bench-dev-improved-170442-agent1",
-  "head_sha": "43dfc49b",
-  "head_subject": "bench: rebuild cycle 164848's board from its corrected row"
+  "branch": "prerelease",
+  "head_sha": "eac4b115",
+  "head_subject": "bench: file cycle 170442 decision record"
  },
  "summary": {
   "cycles": 1650,
