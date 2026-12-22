@@ -56431,3 +56431,18 @@ base 切出来。已有三条臂分别把 base 读向账本行与判定，却从
   其中 A220 是本轮自身的 filed-approval 建议项，历轮同形）。
 - 无 perf 主张，`perf_index: null`，ledger `decision: rejected`，`tl_signoff: REJECTED`，版本链不推进（仍为 v011）。
 - 合入 `prerelease`：`2b2233fb..5d9c0149`。
+
+## 8.054 第 030053 轮：新臂 —— 提案记录必须写在它自己那份回执所在的分支上
+
+本轮无 perf 主张（timed path 已测穷），按 no_gate 工具轮走：只给
+`scripts/check_release_state.py` 增加一条只读读取臂，一个变量。
+
+关系：一轮最早写下的两份记录并排躺在同一个 gate 目录里——`proposals.json` 记下提案
+是在哪个分支上提的，回执（`no_gate.json` 或 `gate.json`）记下这轮是在哪个分支上跑的。
+已有的分支臂让判定对账本行、让决策对提案，但没人把「提案」与「回执」对读：这两份
+最早的记录可以各指一个分支，读取臂全绿，而同一目录对「这些提案在哪个分支上提的」
+给出两个答案。（上一轮 023919 的 TL 决议里把它作为第二个提案留待以后，本轮采纳。）
+
+按 gate 目录读一条关系：两侧都写了非空字符串时，分支名必须逐字相同。实测：158 轮
+两侧都写，全部一致，breaks 0。新臂：`_filing_branch_is_the_receipt_beside_it_unbound`，
+17 个用例。

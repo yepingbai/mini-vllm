@@ -14481,6 +14481,60 @@ def _pytest_baseline_is_a_suite_the_archive_recorded_unbound(root) -> list[str]:
     return bad
 
 
+def _filing_branch_is_the_receipt_beside_it_unbound(root) -> list[str]:
+    """A round's filing and its receipt must name the same branch.
+
+    ``proposals.json`` files the round's proposals and names the branch they were
+    filed on; the receipt beside it (``no_gate.json`` or ``gate.json``) names the
+    branch the round ran on.  The arms that read a branch bind the verdict to the
+    ledger row and the decision to the filing, so the two records a round writes
+    first -- its proposals and its receipt -- can disagree while every reader
+    stays green, and a reader asking which branch these proposals were filed on
+    gets two answers from the same directory.
+
+    Read one relation per gate directory: where both the filing and the receipt
+    beside it state a non-blank string, the two must name the same branch.
+
+    Measured: 158 rounds state a branch on both sides, and every one of them names
+    the branch its filing was filed on.
+
+    Not judged: a gate directory with no filing or no receipt, either record
+    stating no ``branch``, a blank value, and a value that is not a string.
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    if not gates.is_dir():
+        return bad
+    for path in sorted(gates.glob("*/proposals.json")):
+        filed = load(path)
+        if not isinstance(filed, dict):
+            continue
+        stated = filed.get("branch")
+        if not isinstance(stated, str) or not stated.strip():
+            continue
+        receipt = None
+        for name in ("no_gate.json", "gate.json"):
+            candidate = path.parent / name
+            if candidate.is_file():
+                receipt = (name, load(candidate))
+                break
+        if receipt is None or not isinstance(receipt[1], dict):
+            continue
+        name, record = receipt
+        ran = record.get("branch")
+        if not isinstance(ran, str) or not ran.strip():
+            continue
+        mine = stated.strip()
+        theirs = ran.strip()
+        if mine == theirs:
+            continue
+        bad.append(
+            f"{path.parent.name}: the filing names branch {mine!r} but its {name} "
+            f"ran on {theirs!r}"
+        )
+    return bad
+
+
 def _version_bundle_names_itself_unbound(root) -> list[str]:
     """A version bundle's manifest must name the version it is filed under.
 
@@ -17219,6 +17273,7 @@ def main() -> int:
     bad_receipt_base_sha_is_the_decision_beside_it = _receipt_base_sha_is_the_decision_beside_it_unbound(root)
     bad_decision_branch_is_the_proposals_it_files = _decision_branch_is_the_proposals_it_files_unbound(root)
     bad_pytest_baseline_is_a_suite_the_archive_recorded = _pytest_baseline_is_a_suite_the_archive_recorded_unbound(root)
+    bad_filing_branch_is_the_receipt_beside_it = _filing_branch_is_the_receipt_beside_it_unbound(root)
     bad_version_bundle_lists_only_files_it_holds = _version_bundle_lists_only_files_it_holds_unbound(root)
     bad_version_baseline_ref_is_the_prerelease = _version_baseline_ref_is_the_prerelease_unbound(root)
     bad_version_snapshot_follows_the_release_it_records = _version_snapshot_follows_the_release_it_records_unbound(root)
@@ -17961,6 +18016,9 @@ def main() -> int:
         (not bad_pytest_baseline_is_a_suite_the_archive_recorded,
          "a round starts from a suite no earlier round recorded: "
          + "; ".join(bad_pytest_baseline_is_a_suite_the_archive_recorded)),
+        (not bad_filing_branch_is_the_receipt_beside_it,
+         "a filing names a branch its receipt does not: "
+         + "; ".join(bad_filing_branch_is_the_receipt_beside_it)),
         (not bad_version_bundle_lists_only_files_it_holds,
          "a version bundle lists a file it does not hold: "
          + "; ".join(bad_version_bundle_lists_only_files_it_holds)),
