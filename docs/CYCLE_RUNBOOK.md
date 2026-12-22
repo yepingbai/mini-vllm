@@ -55769,3 +55769,15 @@ Lane: correctness。分支 `bench-dev-improved-161215-agent1`，base `ba8f754a`�
 产物：`benchmarks/results/gates/161215/`（`proposals.json`、`proposals_decision.json`、
 `no_gate.json`、`pytest.json`）与 `benchmarks/ledger/161215.json`，decision
 `rejected`，`failure_reasons` `["no_perf_claim"]`。
+
+## 7.998 第 161215 轮：收敛结果与发布
+
+Cherry-pick `e80e1f3b`（新臂 + 测试模块 + 产物 + 账本行 + 7.997）与决策记录
+（`landed.commit` 已固定）到 `prerelease`，head `d3e4e4ea`。
+`check_release_state.py --ref HEAD` 输出 `problems: []`；
+`check_evidence.py benchmarks/results/gates/161215 benchmarks/ledger/161215.json`
+输出 `RESULT: PASS`，`ERRORS: 0`，WARNINGS 884（常驻 A185 raw-trace、A273、A306、
+A321 等告警不变）。
+
+全量切片 293 文件报告 4617 passed（423.38s），与 `pytest.json.passed` 一致。结论保持
+`rejected`：`no_perf_claim`，只读读取臂无法推动性能指标。
