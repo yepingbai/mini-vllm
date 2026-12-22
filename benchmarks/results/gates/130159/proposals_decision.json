@@ -1,0 +1,36 @@
+{
+ "run_id": "130159",
+ "cycle": "130159",
+ "branch": "bench-dev-improved-130159-agent1",
+ "base_sha": "496d6f3a52698d01e19cda755b777cdbb84a81e2",
+ "filed": [
+  "130159-p1",
+  "130159-p2",
+  "130159-p3"
+ ],
+ "lane_count": 3,
+ "approved": {
+  "id": "130159-p1",
+  "title": "A ledger row's changed_files must not name the same path twice",
+  "landed": {
+   "commit": null,
+   "files": [
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_ledger_changed_files_are_unique.py"
+   ]
+  }
+ },
+ "rejected": [
+  {
+   "id": "130159-p2",
+   "reason": "timed path: the decode perf route is measured exhausted; a code change cannot be judged this round"
+  },
+  {
+   "id": "130159-p3",
+   "reason": "timed path and a second variable; keep one variable per round"
+  }
+ ],
+ "one_variable": true,
+ "tl_approval": "APPROVED:130159-p1",
+ "decided_at": "2026-12-22T13:01:28+08:00"
+}

@@ -12359,6 +12359,54 @@ def _proposal_files_are_unique_unbound(root) -> list[str]:
     return bad
 
 
+def _ledger_changed_files_are_unique_unbound(root) -> list[str]:
+    """A ledger row's ``changed_files`` must not name the same path twice.
+
+    ``changed_files`` is the row's own account of what the round wrote, and every
+    later reader treats it as that list: the arms resolve each entry in the tree,
+    check the timed-path claim against it, and match it to the landed commit's
+    files.  None of them asked whether the list is a set, so a row can name
+    ``scripts/check_release_state.py`` twice and the account reads as two files
+    where the round touched one -- an overstatement no other arm can see,
+    because they all agree with the list as written.
+
+    Read one relation per row: no entry appears twice.  Entries are compared
+    verbatim; how a path is written belongs to the shape arm, repetition belongs
+    here.
+
+    Measured: 296 rows carry a non-empty ``changed_files``, and none of them
+    repeats an entry.
+
+    Not judged: a row without ``changed_files``, an empty list, entries that are
+    not strings, and a row whose body is not a JSON object.
+    """
+    bad: list[str] = []
+    ledger = Path(root) / "benchmarks" / "ledger"
+    if not ledger.is_dir():
+        return bad
+    for path in sorted(ledger.glob("*.json")):
+        row = load(path)
+        if not isinstance(row, dict):
+            continue
+        listed = row.get("changed_files")
+        if not isinstance(listed, list):
+            continue
+        names = [f for f in listed if isinstance(f, str) and f.strip()]
+        if len(set(names)) == len(names):
+            continue
+        seen: set[str] = set()
+        repeats: list[str] = []
+        for name in names:
+            if name in seen and name not in repeats:
+                repeats.append(name)
+            seen.add(name)
+        bad.append(
+            f"ledger/{path.stem}.json lists {', '.join(repeats)} more than once, "
+            f"so its account of what the round wrote counts a path twice"
+        )
+    return bad
+
+
 def _version_bundle_names_itself_unbound(root) -> list[str]:
     """A version bundle's manifest must name the version it is filed under.
 
@@ -15058,6 +15106,7 @@ def main() -> int:
     bad_decision_lane_count_counts_its_filed_ids = _decision_lane_count_counts_its_filed_ids_unbound(root)
     bad_pytest_file_count_is_a_slice_the_tree_holds = _pytest_file_count_is_a_slice_the_tree_holds_unbound(root)
     bad_proposal_files_are_unique = _proposal_files_are_unique_unbound(root)
+    bad_ledger_changed_files_are_unique = _ledger_changed_files_are_unique_unbound(root)
     bad_base_sha_is_a_commit_the_archive_holds = _base_sha_is_a_commit_the_archive_holds_unbound(root)
     bad_version_bundle_lists_only_files_it_holds = _version_bundle_lists_only_files_it_holds_unbound(root)
     bad_version_baseline_ref_is_the_prerelease = _version_baseline_ref_is_the_prerelease_unbound(root)
@@ -15684,6 +15733,9 @@ def main() -> int:
         (not bad_proposal_files_are_unique,
          "a proposal lists the same file more than once: "
          + "; ".join(bad_proposal_files_are_unique)),
+        (not bad_ledger_changed_files_are_unique,
+         "a ledger row lists the same changed file more than once: "
+         + "; ".join(bad_ledger_changed_files_are_unique)),
         (not bad_base_sha_is_a_commit_the_archive_holds,
          "a round's base_sha is not a commit the archive holds: "
          + "; ".join(bad_base_sha_is_a_commit_the_archive_holds)),
