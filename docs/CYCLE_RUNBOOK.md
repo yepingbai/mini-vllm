@@ -56393,3 +56393,14 @@ base 切出来。已有三条臂分别把 base 读向账本行与判定，却从
 按决策读一条关系：两侧都写了非空字符串时，分支名必须逐字相同。实测：121 份决策
 两侧都写，全部与自己那份提案一致，breaks 0。新臂：
 `_decision_branch_is_the_proposals_it_files_unbound`，17 个用例。
+
+## 8.051 第 020722 轮：收敛结果与发布
+
+- 施工提交 `50ea697e`（T+52s，在 T+6 盒内）；产物提交 `97354369`；决策提交 `025118a2`。
+- 切片：317 → 318 个文件（新增 1 个测试模块），`5001 + 17 = 5018`；
+  实际全量切片 `5018 passed in 468.70s`，与预测一致。
+- `check_release_state.py --ref HEAD` → `problems: []`；
+  `check_evidence.py` → `RESULT: PASS`，`ERRORS: 0`，`WARNINGS: 947`（全部为既有建议项，
+  其中 A220 是本轮自身的 filed-approval 建议项，历轮同形）。
+- 无 perf 主张，`perf_index: null`，ledger `decision: rejected`，`tl_signoff: REJECTED`，版本链不推进（仍为 v011）。
+- 合入 `prerelease`：`eaa26fa2..025118a2`。
