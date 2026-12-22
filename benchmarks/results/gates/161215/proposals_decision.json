@@ -13,7 +13,7 @@
     "id": "161215-p1",
     "title": "A publish receipt's tree must be the tree of the head it names",
     "landed": {
-      "commit": null,
+      "commit": "e80e1f3b",
       "files": [
         "scripts/check_release_state.py",
         "tests/test_check_release_state_published_tree_is_the_tree_of_its_head.py"
