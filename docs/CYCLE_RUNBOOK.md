@@ -55928,3 +55928,16 @@ Lane: correctness。分支 `bench-dev-improved-174156-agent1`，base `c326dbc9`�
 产物：`benchmarks/results/gates/174156/`（`proposals.json`、`proposals_decision.json`、
 `no_gate.json`、`pytest.json`）与 `benchmarks/ledger/174156.json`，decision
 `rejected`，`failure_reasons` `["no_perf_claim"]`。
+
+## 8.007 第 174156 轮：收敛结果与发布
+
+Cherry-pick `1507310a`（新臂 + 测试模块 + 产物 + 账本行 + 8.006）与决策记录
+（`landed.commit` 已固定）到 `prerelease`，head `07dbd770`。本轮发布一次即中：看板戳晚于
+账本行的 `created_at`，无需重跑。
+`check_release_state.py --ref HEAD` 输出 `problems: []`；
+`check_evidence.py benchmarks/results/gates/174156 benchmarks/ledger/174156.json`
+输出 `RESULT: PASS`，`ERRORS: 0`，WARNINGS 897（常驻 A185 raw-trace、A273、A306、
+A321 等告警不变）。
+
+全量切片 297 文件报告 4672 passed（432.56s），与 `pytest.json.passed` 一致。结论保持
+`rejected`：`no_perf_claim`，只读读取臂无法推动性能指标。
