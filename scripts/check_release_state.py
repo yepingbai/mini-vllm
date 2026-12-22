@@ -14418,6 +14418,69 @@ def _decision_branch_is_the_proposals_it_files_unbound(root) -> list[str]:
     return bad
 
 
+PYTEST_BASELINE_GRANDFATHERED = frozenset({"065835", "071611", "115511"})
+
+
+def _pytest_baseline_is_a_suite_the_archive_recorded_unbound(root) -> list[str]:
+    """A round's ``baseline.passed`` must be a count an earlier round recorded.
+
+    ``pytest.json`` states the suite the round starts from in ``baseline``.  By
+    construction that is the suite the round before it measured, so the number
+    must be one the archive already carries as somebody's ``passed``.  The arms
+    that read the baseline compare it to the round's own counts (not below it,
+    plus-one arithmetic), and none asks whether the number was ever measured:
+    a fabricated baseline -- a round that claims to start from a suite no round
+    ever ran -- reads as a legitimate floor and lowers the bar it is compared to.
+
+    Read one relation per gate directory, in the archive's own clock order: the
+    baseline count has to appear as the ``passed`` count of a round that finished
+    earlier.  A round's own count joins the set after its baseline is read.
+
+    Measured: 222 receipts state a baseline count, and 219 of them name a suite
+    the archive recorded earlier.  Three (065835, 071611, 115511) name counts no
+    round ever recorded; the archive only appends, so they are grandfathered by
+    id rather than rewritten.
+
+    Not judged: a receipt with no ``baseline`` block, a baseline that states no
+    ``passed``, a value that is not an integer, and a receipt that is not a JSON
+    object.
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    ledger = Path(root) / "benchmarks" / "ledger"
+    if not gates.is_dir():
+        return bad
+
+    def clock(run: str):
+        row = load(ledger / f"{run}.json")
+        if isinstance(row, dict):
+            at = row.get("created_at")
+            if isinstance(at, str) and at.strip():
+                return (0, at.strip(), run)
+        return (1, "", run)
+
+    runs = sorted(
+        (path.parent.name for path in gates.glob("*/pytest.json")), key=clock
+    )
+    recorded: set[int] = set()
+    for run in runs:
+        doc = load(gates / run / "pytest.json")
+        if not isinstance(doc, dict):
+            continue
+        floor = doc.get("baseline")
+        stated = floor.get("passed") if isinstance(floor, dict) else None
+        if isinstance(stated, int) and not isinstance(stated, bool):
+            if stated not in recorded and run not in PYTEST_BASELINE_GRANDFATHERED:
+                bad.append(
+                    f"{run}: its baseline names {stated} passed, a suite no earlier "
+                    f"round recorded"
+                )
+        measured = doc.get("passed")
+        if isinstance(measured, int) and not isinstance(measured, bool):
+            recorded.add(measured)
+    return bad
+
+
 def _version_bundle_names_itself_unbound(root) -> list[str]:
     """A version bundle's manifest must name the version it is filed under.
 
@@ -17155,6 +17218,7 @@ def main() -> int:
     bad_verdict_branch_is_the_rows = _verdict_branch_is_the_rows_unbound(root)
     bad_receipt_base_sha_is_the_decision_beside_it = _receipt_base_sha_is_the_decision_beside_it_unbound(root)
     bad_decision_branch_is_the_proposals_it_files = _decision_branch_is_the_proposals_it_files_unbound(root)
+    bad_pytest_baseline_is_a_suite_the_archive_recorded = _pytest_baseline_is_a_suite_the_archive_recorded_unbound(root)
     bad_version_bundle_lists_only_files_it_holds = _version_bundle_lists_only_files_it_holds_unbound(root)
     bad_version_baseline_ref_is_the_prerelease = _version_baseline_ref_is_the_prerelease_unbound(root)
     bad_version_snapshot_follows_the_release_it_records = _version_snapshot_follows_the_release_it_records_unbound(root)
@@ -17894,6 +17958,9 @@ def main() -> int:
         (not bad_decision_branch_is_the_proposals_it_files,
          "a decision names a branch its own filing does not: "
          + "; ".join(bad_decision_branch_is_the_proposals_it_files)),
+        (not bad_pytest_baseline_is_a_suite_the_archive_recorded,
+         "a round starts from a suite no earlier round recorded: "
+         + "; ".join(bad_pytest_baseline_is_a_suite_the_archive_recorded)),
         (not bad_version_bundle_lists_only_files_it_holds,
          "a version bundle lists a file it does not hold: "
          + "; ".join(bad_version_bundle_lists_only_files_it_holds)),

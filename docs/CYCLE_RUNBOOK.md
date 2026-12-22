@@ -56404,3 +56404,19 @@ base 切出来。已有三条臂分别把 base 读向账本行与判定，却从
   其中 A220 是本轮自身的 filed-approval 建议项，历轮同形）。
 - 无 perf 主张，`perf_index: null`，ledger `decision: rejected`，`tl_signoff: REJECTED`，版本链不推进（仍为 v011）。
 - 合入 `prerelease`：`eaa26fa2..025118a2`。
+
+## 8.052 第 023919 轮：新臂 —— 一轮声明的基线必须是档案里真跑出过的切片
+
+本轮无 perf 主张（timed path 已测穷），按 no_gate 工具轮走：只给
+`scripts/check_release_state.py` 增加一条只读读取臂，一个变量。
+
+关系：`pytest.json` 的 `baseline.passed` 是这轮「起步时」的切片规模——按惯例它必然
+是上一轮实测出来的 `passed` 之一。现有基线臂只把它与**本轮自己的**计数相比（不得
+更低、加一算术），没人问这个数字是否真被测过：一轮可以声明一个从没跑过的基线，
+读取臂仍绿，而被它压低的那道门槛就成了假的。
+
+按轮读一条关系，用档案自己的时钟排序：基线计数必须出现在更早完成的那轮的
+`passed` 里；本轮自己的计数在读完基线之后才入集合。实测：222 份回执写了基线计数，
+219 份指向档案里确实记过的切片；065835、071611、115511 三轮写的是没人跑过的数，
+档案只追加不改写，故按 id 列入 `PYTEST_BASELINE_GRANDFATHERED`。新臂：
+`_pytest_baseline_is_a_suite_the_archive_recorded_unbound`，17 个用例。
