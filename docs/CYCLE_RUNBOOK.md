@@ -56351,3 +56351,19 @@ scope，breaks 0。新臂：`_pytest_command_reads_the_scope_it_cites_unbound`�
   其中 A220 是本轮自身的 filed-approval 建议项，历轮同形）。
 - 无 perf 主张，`perf_index: null`，ledger `decision: rejected`，`tl_signoff: REJECTED`，版本链不推进（仍为 v011）。
 - 合入 `prerelease`：`1c56e137..983eae0f`。
+
+## 8.048 第 014643 轮：新臂 —— 回执与它旁边那份决策必须从同一个 base 出发
+
+本轮无 perf 主张（timed path 已测穷），按 no_gate 工具轮走：只给
+`scripts/check_release_state.py` 增加一条只读读取臂，一个变量。
+
+关系：一个轮次的 gate 目录里并排归档两份记录——记下这轮测了什么的回执
+（`no_gate.json` 或 `gate.json`）和批准某个提案的决策。两份都写着这轮从哪个
+base 切出来。已有三条臂分别把 base 读向账本行与判定，却从没让回执和自己旁边
+那份决策对读：于是回执可以指一个 base、决策指另一个，而所有臂都绿——账本行
+仲裁不了，因为「回执与行不一致」本身是另一条发现。
+
+按 gate 目录读一条关系：两侧都写了非空字符串时，名字必须是同一个提交（短 sha
+是长 sha 的前缀，与本档其他臂同例）。实测：217 个 gate 目录两侧都写，全部指
+同一个 base，breaks 0。新臂：`_receipt_base_sha_is_the_decision_beside_it_unbound`，
+17 个用例。

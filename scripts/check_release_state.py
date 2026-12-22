@@ -14313,6 +14313,62 @@ def _verdict_branch_is_the_rows_unbound(root) -> list[str]:
     return bad
 
 
+def _receipt_base_sha_is_the_decision_beside_it_unbound(root) -> list[str]:
+    """A receipt's ``base_sha`` must be the base the decision beside it approves against.
+
+    Two records land in the same gate directory for a round: the receipt that
+    files what the round measured (``no_gate.json`` or ``gate.json``) and the
+    decision that approves one proposal.  Both state the base the round branched
+    from.  Every arm reads one of them against the ledger row, so a reader asks
+    the round's starting point twice and gets two answers whenever the receipt
+    and its own decision disagree -- the row cannot arbitrate, because a receipt
+    that drifts from the row is a different finding.
+
+    Read one relation per gate directory: where both the receipt and the decision
+    beside it state a non-blank string, the two must name the same commit (a short
+    sha is a prefix of the long one, as elsewhere in this archive).
+
+    Measured: 217 gate directories state a base on both sides, and every one of
+    them names the base its own decision approves against.
+
+    Not judged: a gate directory with no receipt or no decision, either record
+    stating no ``base_sha``, a blank value, a value that is not a string, and a
+    record whose shape is not a JSON object.
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    if not gates.is_dir():
+        return bad
+    for path in sorted(gates.glob("*/proposals_decision.json")):
+        doc = load(path)
+        if not isinstance(doc, dict):
+            continue
+        approved = doc.get("base_sha")
+        if not isinstance(approved, str) or not approved.strip():
+            continue
+        receipt = None
+        for name in ("no_gate.json", "gate.json"):
+            candidate = path.parent / name
+            if candidate.is_file():
+                receipt = (name, load(candidate))
+                break
+        if receipt is None or not isinstance(receipt[1], dict):
+            continue
+        name, record = receipt
+        stated = record.get("base_sha")
+        if not isinstance(stated, str) or not stated.strip():
+            continue
+        mine = stated.strip()
+        theirs = approved.strip()
+        if mine.startswith(theirs) or theirs.startswith(mine):
+            continue
+        bad.append(
+            f"{path.parent.name}: its {name} files base_sha {mine!r} but the "
+            f"decision beside it approves against {theirs!r}"
+        )
+    return bad
+
+
 def _version_bundle_names_itself_unbound(root) -> list[str]:
     """A version bundle's manifest must name the version it is filed under.
 
@@ -17048,6 +17104,7 @@ def main() -> int:
     bad_verdict_base_sha_is_the_rows = _verdict_base_sha_is_the_rows_unbound(root)
     bad_pytest_command_reads_the_scope_it_cites = _pytest_command_reads_the_scope_it_cites_unbound(root)
     bad_verdict_branch_is_the_rows = _verdict_branch_is_the_rows_unbound(root)
+    bad_receipt_base_sha_is_the_decision_beside_it = _receipt_base_sha_is_the_decision_beside_it_unbound(root)
     bad_version_bundle_lists_only_files_it_holds = _version_bundle_lists_only_files_it_holds_unbound(root)
     bad_version_baseline_ref_is_the_prerelease = _version_baseline_ref_is_the_prerelease_unbound(root)
     bad_version_snapshot_follows_the_release_it_records = _version_snapshot_follows_the_release_it_records_unbound(root)
@@ -17781,6 +17838,9 @@ def main() -> int:
         (not bad_verdict_branch_is_the_rows,
          "a round states two branches: "
          + "; ".join(bad_verdict_branch_is_the_rows)),
+        (not bad_receipt_base_sha_is_the_decision_beside_it,
+         "a receipt and the decision beside it start from two bases: "
+         + "; ".join(bad_receipt_base_sha_is_the_decision_beside_it)),
         (not bad_version_bundle_lists_only_files_it_holds,
          "a version bundle lists a file it does not hold: "
          + "; ".join(bad_version_bundle_lists_only_files_it_holds)),
