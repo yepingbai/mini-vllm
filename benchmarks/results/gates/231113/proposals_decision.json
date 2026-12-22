@@ -3,7 +3,6 @@
   "cycle": "231113",
   "branch": "bench-dev-improved-231113-agent1",
   "base_sha": "f2f7ae2fcba5ae8e3bff42a15126657ca5136a8b",
-  "filed": "2026-12-22T23:12:40+08:00",
   "lane_count": 3,
   "approved": {
     "id": "231113-p1",
@@ -29,5 +28,11 @@
   ],
   "one_variable": true,
   "tl_approval": "APPROVED:231113-p1",
-  "decided_at": "2026-12-22T23:12:40+08:00"
+  "decided_at": "2026-12-22T23:12:40+08:00",
+  "filed_at": "2026-12-22T23:12:40+08:00",
+  "filed": [
+    "231113-p1",
+    "231113-p2",
+    "231113-p3"
+  ]
 }

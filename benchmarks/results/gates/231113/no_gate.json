@@ -29,7 +29,11 @@
   "reason": "timed path 已测穷，本轮按 no_gate 工具轮只加一条只读读取臂，不做 perf 主张",
   "proposals": {
     "approved": "231113-p1",
-    "filed": 3,
+    "filed": [
+      "231113-p1",
+      "231113-p2",
+      "231113-p3"
+    ],
     "record": "benchmarks/results/gates/231113/proposals_decision.json"
   },
   "main_touched": false,
@@ -42,13 +46,10 @@
     "at": "2026-12-22T23:12:40+08:00"
   },
   "regenerated_artifacts_by_publish": [
-    "benchmarks/results/GATE_REGISTRY.md",
-    "benchmarks/results/PERF_TREND.md",
     "benchmarks/results/dashboard/dashboard.json",
     "benchmarks/results/dashboard/index.html",
     "benchmarks/results/dashboard/ledger-index.json",
     "benchmarks/results/dashboard/live-cycles-data.js",
-    "benchmarks/results/dashboard/live.html",
-    "benchmarks/results/gate_registry.json"
+    "benchmarks/results/dashboard/live.html"
   ]
 }
