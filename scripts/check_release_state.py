@@ -12834,6 +12834,59 @@ def _decision_base_sha_is_the_base_its_row_registers_unbound(root) -> list[str]:
     return bad
 
 
+def _pytest_scope_file_is_outside_the_tree_unbound(root) -> list[str]:
+    """A receipt's scope list must not live inside the repository tree.
+
+    ``pytest.json`` names the file the round ran over in ``scope_file``.  The
+    convention is a scratch list outside the clone (``/tmp/scope<run>.txt``), and
+    the arms that read it bind its stem to the run and its name to the command --
+    none asks where the file lives.  A round can write its scope list into the
+    tree instead and still pass every reader: the list is then a file the round
+    touched that never appears in ``changed_files``, so the published diff and the
+    slice it certifies disagree about what the round wrote.
+
+    Read one relation per receipt: where the scope list is stated, its resolved
+    path is not inside the repository root.
+
+    Measured: 194 receipts state a scope file, and every one of them points
+    outside the tree.
+
+    Not judged: a receipt that states no scope file (the earlier shape), a blank
+    value, a value that is not a string, a directory with no receipt, and a
+    receipt whose shape is not an object.
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    if not gates.is_dir():
+        return bad
+    try:
+        base = Path(root).resolve()
+    except OSError:
+        return bad
+    for path in sorted(gates.glob("*/pytest.json")):
+        doc = load(path)
+        if not isinstance(doc, dict):
+            continue
+        stated = doc.get("scope_file")
+        if not isinstance(stated, str) or not stated.strip():
+            continue
+        target = Path(stated.strip())
+        if not target.is_absolute():
+            target = base / target
+        try:
+            resolved = target.resolve()
+        except OSError:
+            continue
+        if base != resolved and base not in resolved.parents:
+            continue
+        bad.append(
+            f"{path.parent.name}: pytest.json runs over {stated.strip()!r}, which "
+            f"lives inside the tree, so the round wrote a file its changed_files "
+            f"never names"
+        )
+    return bad
+
+
 def _version_bundle_names_itself_unbound(root) -> list[str]:
     """A version bundle's manifest must name the version it is filed under.
 
@@ -15543,6 +15596,7 @@ def main() -> int:
     bad_pytest_command_runs_pytest_or_says_it_did_not = _pytest_command_runs_pytest_or_says_it_did_not_unbound(root)
     bad_artifact_filed_ids_are_unique = _artifact_filed_ids_are_unique_unbound(root)
     bad_decision_base_sha_is_the_base_its_row_registers = _decision_base_sha_is_the_base_its_row_registers_unbound(root)
+    bad_pytest_scope_file_is_outside_the_tree = _pytest_scope_file_is_outside_the_tree_unbound(root)
     bad_base_sha_is_a_commit_the_archive_holds = _base_sha_is_a_commit_the_archive_holds_unbound(root)
     bad_version_bundle_lists_only_files_it_holds = _version_bundle_lists_only_files_it_holds_unbound(root)
     bad_version_baseline_ref_is_the_prerelease = _version_baseline_ref_is_the_prerelease_unbound(root)
@@ -16199,6 +16253,9 @@ def main() -> int:
         (not bad_decision_base_sha_is_the_base_its_row_registers,
          "a decision names a base its ledger row does not register: "
          + "; ".join(bad_decision_base_sha_is_the_base_its_row_registers)),
+        (not bad_pytest_scope_file_is_outside_the_tree,
+         "a gate receipt's scope list lives inside the tree: "
+         + "; ".join(bad_pytest_scope_file_is_outside_the_tree)),
         (not bad_base_sha_is_a_commit_the_archive_holds,
          "a round's base_sha is not a commit the archive holds: "
          + "; ".join(bad_base_sha_is_a_commit_the_archive_holds)),

@@ -55714,3 +55714,23 @@ A321 等告警不变）。
 
 全量切片 291 文件报告 4589 passed，与 `pytest.json.passed` 一致。结论保持
 `rejected`：`no_perf_claim`，只读读取臂无法推动性能指标。
+
+## 7.995 第 154942 轮：新臂 —— 判据的 scope 清单不能写在仓库树里
+
+Lane: correctness。分支 `bench-dev-improved-154942-agent1`，base `768c0518`。
+批准 1 条（`154942-p1`），两条性能提案按 measured-exhausted 的计时路径驳回，仍是
+`no_gate` 工具轮，不提交性能声称。
+
+新臂 `_pytest_scope_file_is_outside_the_tree_unbound`：`pytest.json` 写出的
+`scope_file`，解析后的路径不能落在仓库根之内。scope 清单同样是写了两遍的值——回执写
+一遍、命令里 `$(cat …)` 读一遍；已有臂把它的文件名与本轮、与命令里的路径对起来，
+唯独没人问这个文件写在哪。把清单写进树里，这一轮就动了一个 `changed_files` 从未列出的
+文件：公布的 diff 与它认证的切片对不上。实测 194 份回执写了 scope 清单，全部指向树外。
+
+测试模块 `tests/test_check_release_state_pytest_scope_file_is_outside_the_tree.py`，
+14 例；与 `tests/test_release_state.py` 一起 39 passed。切片 291 → 292 文件，
+4589 → 4603 passed。
+
+产物：`benchmarks/results/gates/154942/`（`proposals.json`、`proposals_decision.json`、
+`no_gate.json`、`pytest.json`）与 `benchmarks/ledger/154942.json`，decision
+`rejected`，`failure_reasons` `["no_perf_claim"]`。
