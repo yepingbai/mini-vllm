@@ -1,0 +1,37 @@
+{
+  "run_id": "072951",
+  "cycle": "072951",
+  "branch": "bench-dev-improved-072951-agent1",
+  "base_sha": "1299a976c536a7a2fccbf43771e61aaadc7bae2d",
+  "filed": [
+    "072951-p1",
+    "072951-p2",
+    "072951-p3"
+  ],
+  "lane_count": 3,
+  "approved": {
+    "id": "072951-p1",
+    "title": "回执批准的提案必须是决策批准的那一个",
+    "landed": {
+      "commit": "b2fe2de6",
+      "files": [
+        "scripts/check_release_state.py",
+        "tests/test_check_release_state_receipt_approval.py",
+        "docs/CYCLE_RUNBOOK.md"
+      ]
+    }
+  },
+  "rejected": [
+    {
+      "id": "072951-p2",
+      "reason": "7 处是中间插了几轮、上一行 clock 那轮并非真正基线（065835/071611/073234 等都停在 1404），关系方向对但取数口径不对"
+    },
+    {
+      "id": "072951-p3",
+      "reason": "48 处早期轮次把回执写在别的批次里、changed_files 里不列自己那份回执，历史形状缺口太大"
+    }
+  ],
+  "one_variable": true,
+  "tl_approval": "APPROVED:072951-p1",
+  "decided_at": "2026-12-23T07:30:39+08:00"
+}
