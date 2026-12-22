@@ -13,7 +13,7 @@
     "id": "141915-p1",
     "title": "A numbered runbook section must carry prose under its heading",
     "landed": {
-      "commit": null,
+      "commit": "06b785c2",
       "files": [
         "scripts/check_release_state.py",
         "tests/test_check_release_state_runbook_section_carries_prose.py"

@@ -14,5 +14,13 @@
   "failed": 0,
   "errors": 0,
   "skipped": 0,
-  "note": "4515 + 14 = 4529; the new module is the 287th file"
+  "note": "4515 + 14 = 4529; the new module is the 287th file",
+  "published": {
+    "final_head": "06b785c2aaa1ad8b7f939deefb5f2b72f7b35210",
+    "final_tree": "4908feed3b7e0f0715e464bf787a0fbc0284a8f6",
+    "refs_containing": [
+      "refs/heads/bench-dev-improved-141915-agent1"
+    ],
+    "contract": "run-tree-sha/1"
+  }
 }
