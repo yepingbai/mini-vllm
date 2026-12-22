@@ -13,7 +13,7 @@
   "id": "185840-p1",
   "title": "A row records the branch its round was cut from",
   "landed": {
-   "commit": null,
+   "commit": "46f706ee",
    "files": [
     "scripts/check_release_state.py",
     "tests/test_check_release_state_row_branch_denotes_its_round.py",
