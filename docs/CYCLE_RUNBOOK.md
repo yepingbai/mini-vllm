@@ -56457,3 +56457,16 @@ base 切出来。已有三条臂分别把 base 读向账本行与判定，却从
   其中 A220 是本轮自身的 filed-approval 建议项，历轮同形）。
 - 无 perf 主张，`perf_index: null`，ledger `decision: rejected`，`tl_signoff: REJECTED`，版本链不推进（仍为 v011）。
 - 合入 `prerelease`：`eb31d1e1..87122af9`。
+
+## 8.056 第 032156 轮：新臂 —— 决策必须写在它自己那份回执所跑的分支上
+
+本轮无 perf 主张（timed path 已测穷），按 no_gate 工具轮走：只给
+`scripts/check_release_state.py` 增加一条只读读取臂，一个变量。
+
+关系：分支这条链已经被读了三条边——判定对账本行、决策对提案、提案对回执——唯独
+读者最可能一起打开的那一对没读：同一个 gate 目录里的回执与决策。它们可以各指一个
+分支，而链上其余每条边都绿（因为这两份都不是账本行）。
+
+按决策读一条关系：两侧都写了非空字符串时，分支名必须逐字相同。实测：750 份决策
+两侧都写，全部与自己那份回执一致，breaks 0。新臂：
+`_decision_branch_is_the_receipt_beside_it_unbound`，17 个用例。

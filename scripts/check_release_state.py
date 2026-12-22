@@ -14535,6 +14535,61 @@ def _filing_branch_is_the_receipt_beside_it_unbound(root) -> list[str]:
     return bad
 
 
+def _decision_branch_is_the_receipt_beside_it_unbound(root) -> list[str]:
+    """A decision's ``branch`` must be the branch the receipt beside it ran on.
+
+    A gate directory holds the receipt of the round and, for a round that filed a
+    decision, the decision record.  Both name the branch the round ran on.  The
+    arms that read a branch bind the verdict to the ledger row, the decision to
+    its filing and the filing to the receipt, so the pair a reader is most likely
+    to open together -- the receipt and the decision in the same directory -- was
+    the one pair nothing read: they can name two branches while every other edge
+    of that chain stays green, because neither of them is the row.
+
+    Read one relation per decision: where both the decision and the receipt beside
+    it state a non-blank string, the two must name the same branch.
+
+    Measured: 750 decisions state a branch on both sides, and every one of them
+    names the branch its receipt ran on.
+
+    Not judged: a decision with no receipt beside it, a receipt that is not a JSON
+    object, either record stating no ``branch``, a blank value, and a value that
+    is not a string.
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    if not gates.is_dir():
+        return bad
+    for path in sorted(gates.glob("*/proposals_decision.json")):
+        doc = load(path)
+        if not isinstance(doc, dict):
+            continue
+        decided = doc.get("branch")
+        if not isinstance(decided, str) or not decided.strip():
+            continue
+        receipt = None
+        for name in ("no_gate.json", "gate.json"):
+            candidate = path.parent / name
+            if candidate.is_file():
+                receipt = (name, load(candidate))
+                break
+        if receipt is None or not isinstance(receipt[1], dict):
+            continue
+        name, record = receipt
+        ran = record.get("branch")
+        if not isinstance(ran, str) or not ran.strip():
+            continue
+        mine = decided.strip()
+        theirs = ran.strip()
+        if mine == theirs:
+            continue
+        bad.append(
+            f"{path.parent.name}: the decision names branch {mine!r} but its "
+            f"{name} ran on {theirs!r}"
+        )
+    return bad
+
+
 def _version_bundle_names_itself_unbound(root) -> list[str]:
     """A version bundle's manifest must name the version it is filed under.
 
@@ -17274,6 +17329,7 @@ def main() -> int:
     bad_decision_branch_is_the_proposals_it_files = _decision_branch_is_the_proposals_it_files_unbound(root)
     bad_pytest_baseline_is_a_suite_the_archive_recorded = _pytest_baseline_is_a_suite_the_archive_recorded_unbound(root)
     bad_filing_branch_is_the_receipt_beside_it = _filing_branch_is_the_receipt_beside_it_unbound(root)
+    bad_decision_branch_is_the_receipt_beside_it = _decision_branch_is_the_receipt_beside_it_unbound(root)
     bad_version_bundle_lists_only_files_it_holds = _version_bundle_lists_only_files_it_holds_unbound(root)
     bad_version_baseline_ref_is_the_prerelease = _version_baseline_ref_is_the_prerelease_unbound(root)
     bad_version_snapshot_follows_the_release_it_records = _version_snapshot_follows_the_release_it_records_unbound(root)
@@ -18019,6 +18075,9 @@ def main() -> int:
         (not bad_filing_branch_is_the_receipt_beside_it,
          "a filing names a branch its receipt does not: "
          + "; ".join(bad_filing_branch_is_the_receipt_beside_it)),
+        (not bad_decision_branch_is_the_receipt_beside_it,
+         "a decision names a branch its receipt does not: "
+         + "; ".join(bad_decision_branch_is_the_receipt_beside_it)),
         (not bad_version_bundle_lists_only_files_it_holds,
          "a version bundle lists a file it does not hold: "
          + "; ".join(bad_version_bundle_lists_only_files_it_holds)),
