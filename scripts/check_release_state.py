@@ -12457,6 +12457,54 @@ def _artifact_changed_files_are_unique_unbound(root) -> list[str]:
     return bad
 
 
+def _receipt_failure_reasons_are_unique_unbound(root) -> list[str]:
+    """A receipt's ``failure_reasons`` must not state the same reason twice.
+
+    Both receipts name why the round did not land: ``failure_reasons`` is the
+    list the dashboard counts, the ledger row repeats, and the runbook paragraph
+    explains.  The arms that read row and receipt compare the verdict, the kind,
+    the counts and the suite, but none asked whether a receipt repeats itself, so
+    a receipt can cite ``no_perf_claim`` twice and a census of why rounds fail
+    reads two failures where the round had one -- with every other arm agreeing,
+    because they never look inside the list.
+
+    Read one relation per receipt: no reason appears twice.  Entries are
+    compared verbatim.
+
+    Measured: 445 receipts carry a non-empty ``failure_reasons`` across both
+    kinds, and none of them repeats an entry.
+
+    Not judged: a receipt without the field, an empty list, entries that are not
+    strings, and a body that is not a JSON object.
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    if not gates.is_dir():
+        return bad
+    for name in ("gate.json", "no_gate.json"):
+        for path in sorted(gates.glob(f"*/{name}")):
+            doc = load(path)
+            if not isinstance(doc, dict):
+                continue
+            listed = doc.get("failure_reasons")
+            if not isinstance(listed, list):
+                continue
+            reasons = [f for f in listed if isinstance(f, str) and f.strip()]
+            if len(set(reasons)) == len(reasons):
+                continue
+            seen: set[str] = set()
+            repeats: list[str] = []
+            for reason in reasons:
+                if reason in seen and reason not in repeats:
+                    repeats.append(reason)
+                seen.add(reason)
+            bad.append(
+                f"{path.parent.name}/{name} states {', '.join(repeats)} more than "
+                f"once, so its account of why the round failed counts a reason twice"
+            )
+    return bad
+
+
 def _version_bundle_names_itself_unbound(root) -> list[str]:
     """A version bundle's manifest must name the version it is filed under.
 
@@ -15158,6 +15206,7 @@ def main() -> int:
     bad_proposal_files_are_unique = _proposal_files_are_unique_unbound(root)
     bad_ledger_changed_files_are_unique = _ledger_changed_files_are_unique_unbound(root)
     bad_artifact_changed_files_are_unique = _artifact_changed_files_are_unique_unbound(root)
+    bad_receipt_failure_reasons_are_unique = _receipt_failure_reasons_are_unique_unbound(root)
     bad_base_sha_is_a_commit_the_archive_holds = _base_sha_is_a_commit_the_archive_holds_unbound(root)
     bad_version_bundle_lists_only_files_it_holds = _version_bundle_lists_only_files_it_holds_unbound(root)
     bad_version_baseline_ref_is_the_prerelease = _version_baseline_ref_is_the_prerelease_unbound(root)
@@ -15790,6 +15839,9 @@ def main() -> int:
         (not bad_artifact_changed_files_are_unique,
          "a gate receipt lists the same changed file more than once: "
          + "; ".join(bad_artifact_changed_files_are_unique)),
+        (not bad_receipt_failure_reasons_are_unique,
+         "a gate receipt states the same failure reason more than once: "
+         + "; ".join(bad_receipt_failure_reasons_are_unique)),
         (not bad_base_sha_is_a_commit_the_archive_holds,
          "a round's base_sha is not a commit the archive holds: "
          + "; ".join(bad_base_sha_is_a_commit_the_archive_holds)),

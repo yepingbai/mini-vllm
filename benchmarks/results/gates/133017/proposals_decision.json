@@ -1,0 +1,36 @@
+{
+ "run_id": "133017",
+ "cycle": "133017",
+ "branch": "bench-dev-improved-133017-agent1",
+ "base_sha": "7538a12f2ea15eecee32e652ebee30174303eb4f",
+ "filed": [
+  "133017-p1",
+  "133017-p2",
+  "133017-p3"
+ ],
+ "lane_count": 3,
+ "approved": {
+  "id": "133017-p1",
+  "title": "A gate receipt's failure_reasons must not state the same reason twice",
+  "landed": {
+   "commit": null,
+   "files": [
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_receipt_failure_reasons_are_unique.py"
+   ]
+  }
+ },
+ "rejected": [
+  {
+   "id": "133017-p2",
+   "reason": "timed path: the decode perf route is measured exhausted; a code change cannot be judged this round"
+  },
+  {
+   "id": "133017-p3",
+   "reason": "timed path and a second variable; keep one variable per round"
+  }
+ ],
+ "one_variable": true,
+ "tl_approval": "APPROVED:133017-p1",
+ "decided_at": "2026-12-22T13:29:52+08:00"
+}
