@@ -1,0 +1,80 @@
+{
+  "schema_version": 1,
+  "run_id": "063053",
+  "cycle": "063053",
+  "created_at": "2026-12-23T06:32:34+08:00",
+  "branch": "bench-dev-improved-063053-agent1",
+  "proposal_id": "063053-p1",
+  "agent": "agent1",
+  "tl_approval": "APPROVED:063053-p1",
+  "tl_signoff": "REJECTED",
+  "decision": "rejected",
+  "reason": "read-only reporting surface only: one more reader arm on the archive (a decision's approved id must be one of the ids it files); no runtime or scheduling change, so no perf claim and no version bump",
+  "notes": "arm `_decision_approves_a_proposal_it_files_unbound`: 185 decisions state both sides, every approved id is one they file, 001001 and 235001 state an empty approval; scope 328 -> 329 files; 5188 + 17 = 5205; runbook sections 8.072 (arm) and 8.073 (result) added this round",
+  "kind": "no_gate",
+  "config": null,
+  "provenance": null,
+  "rounds": null,
+  "model": {
+    "path": null,
+    "sha256": null
+  },
+  "gate_artifact": "benchmarks/results/gates/063053/no_gate.json",
+  "perf_index": null,
+  "candidate": null,
+  "baseline": null,
+  "metrics": null,
+  "accuracy": {
+    "passed": null,
+    "exact": null,
+    "total": null,
+    "token_agreement": null,
+    "mode": null,
+    "git_commit": null,
+    "model_sha256": null,
+    "golden_sha256": null,
+    "invalid_token_ids": null
+  },
+  "failure_reasons": [
+    "no_perf_claim"
+  ],
+  "gates": {
+    "G0_scope": true,
+    "G1_tests": true,
+    "G2_accuracy": false,
+    "G3_performance": false,
+    "G4_reproducibility": null,
+    "G5_review": false,
+    "G6_merge": false
+  },
+  "main_touched": false,
+  "gate_duration_s": null,
+  "base_sha": "50a6a5d6629bcf734bf0ae0d3236a4f021b8cddb",
+  "changed_files": [
+    "benchmarks/ledger/063053.json",
+    "benchmarks/results/gates/063053/no_gate.json",
+    "benchmarks/results/gates/063053/proposals.json",
+    "benchmarks/results/gates/063053/proposals_decision.json",
+    "benchmarks/results/gates/063053/pytest.json",
+    "docs/CYCLE_RUNBOOK.md",
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_decision_approval.py"
+  ],
+  "timed_path_untouched": true,
+  "one_variable": true,
+  "passed": false,
+  "proposals": {
+    "approved": "063053-p1",
+    "filed": [
+      "063053-p1",
+      "063053-p2",
+      "063053-p3"
+    ],
+    "record": "benchmarks/results/gates/063053/proposals_decision.json"
+  },
+  "test_suite": {
+    "files": 329,
+    "passed": 5205,
+    "failed": 0
+  }
+}
