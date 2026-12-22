@@ -56185,3 +56185,13 @@ breaks 0。新臂：`_gate_receipts_parse_as_objects_unbound`，17 个用例。
 `no_unread_variable`；2 行是同一段 timeout 说明的改写；1 行是 `no_perf_claim_tooling_round`
 对散文）外全部一致，breaks 0。档案只追加不改写，故这 9 个列入
 `FAILURE_REASONS_ECHO_GRANDFATHERED`。新臂：`_receipt_failure_reasons_are_the_rows_unbound`，17 个用例。
+
+## 8.035 第 224657 轮：收敛结果与发布
+
+- 施工提交 `0ac11b59`（T+49s，在 T+6 盒内）；产物提交 `da43d0ca`；决策提交 `3e9ecbf3`。
+- 切片：309 → 310 个文件（新增 1 个测试模块），`4865 + 17 = 4882`；
+  实际全量切片 `4882 passed in 454.47s`，与预测一致。
+- `check_release_state.py --ref HEAD` → `problems: []`；
+  `check_evidence.py` → `RESULT: PASS`，`ERRORS: 0`，`WARNINGS: 939`（全部为既有建议项）。
+- 无 perf 主张，`perf_index: null`，ledger `decision: rejected`，`tl_signoff: REJECTED`，版本链不推进（仍为 v011）。
+- 合入 `prerelease`：`9c7b796e..9a707c5b`。
