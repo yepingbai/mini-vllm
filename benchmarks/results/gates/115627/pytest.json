@@ -14,5 +14,13 @@
  "failed": 0,
  "errors": 0,
  "skipped": 0,
- "note": "4371 + 17 = 4388; the new module is the 278th file"
+ "note": "4371 + 17 = 4388; the new module is the 278th file",
+ "published": {
+  "final_head": "a9c4a9bf51a699c40dc8ef756a7d07ac80043968",
+  "final_tree": "ed155b8af977bb315d6cb525b7a4fc511a72539e",
+  "refs_containing": [
+   "refs/heads/bench-dev-improved-115627-agent1"
+  ],
+  "contract": "run-tree-sha/1"
+ }
 }

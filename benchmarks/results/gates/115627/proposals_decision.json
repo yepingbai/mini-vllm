@@ -13,7 +13,7 @@
   "id": "115627-p1",
   "title": "A proposal's timed-path flag must agree with the files it lists",
   "landed": {
-   "commit": null,
+   "commit": "a9c4a9bf",
    "files": [
     "scripts/check_release_state.py",
     "tests/test_check_release_state_proposal_timed_claim_matches_its_own_files.py"
