@@ -55167,3 +55167,13 @@ lane1 提的第一百四十一号只读臂是「门禁内嵌的 `accuracy` 块�
 判定不看：没有 `created_at` 的行、非六位 `run_id`（重试号 `012003-r2` 按基号匹配）、解析不了的戳、非 JSON 对象的行。
 
 测试模块 16 例（含"已接线且归档全绿"与"接线文案"两例），与 `tests/test_release_state.py` 合跑 41 passed。切片 272 个文件，预测 4290（4274 + 16）。
+
+## 7.955 第 102419 轮：收敛结果与发布
+
+裁决 rejected（新增只读臂，无性能主张），`perf_index` 记为 `-`，定时路径一字未动。
+
+施工 `cda7dfbe` 于 T+1:33 提交，裁决紧随其后，以 `-x` 摘到 `prerelease`。摘入后发现新臂的 runbook 段落与 100609 的收尾段撞号（两者都写 `7.953`），臂按顺序号报错；已把本轮段落改为 `7.954` 并在 `prerelease` 上单独提交，两道检查随即全绿。
+
+`check_release_state.py --ref HEAD` 报 `problems: []`，`check_evidence.py` 为 `RESULT: PASS`（ERRORS 0，WARNINGS 820；本轮新增 3 条既有类别的顾问项：A220 批准文案按标题引用、A56 落地 commit 用了缩写、A317 `changed_files` 未覆盖本轮产物，均与前几轮同形）。
+
+全量切片 272 个文件，实测 **4290 passed / 0 failed**（491.78s），与 `pytest.json` 的预测一致（4274 + 16）。整轮约 18 分钟。
