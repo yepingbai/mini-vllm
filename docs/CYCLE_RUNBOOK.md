@@ -55963,3 +55963,11 @@ A321 等告警不变）。
 - 动机：行与裁决同时回答「哪个提案落地」，但没有任何读取者把这两个 id 解到一起；行内 `tl_proposal_id` 对 `proposal_id`、回执 `tl_approval` 对裁决都比较过，唯独两个记录各自指认的提案从未对照，于是行可以引用一个被拒的提案而两份文件都读得通。
 - 度量：888 轮同时具备获批 id 与行 `proposal_id`，其中 887 逐字相同，1 轮（`151003`）lane 提交全局 id `profile-attribution`、裁决立案为 `151003-profile-attribution`，0 反例。
 - 新臂：`_row_names_the_proposal_its_decision_approved_unbound`，配 `tests/test_check_release_state_row_names_the_proposal_its_decision_approved.py`（15 例，切片 298 → 299 文件）。
+
+## 8.011 第 182854 轮：收敛结果与发布
+
+- 本轮施工：新增只读读取臂 `_row_names_the_proposal_its_decision_approved_unbound`（888 轮绑定，0 反例）+ 15 例测试模块，切片 298 → 299 文件。
+- 全量切片：`4702 passed in 442.71s`（基线 4687 + 新增 15 = 4702，与 `pytest.json.predicted` 一致）。
+- `check_release_state.py --ref HEAD`：`problems: []`；`check_evidence.py`：`RESULT: PASS`，`ERRORS: 0`，`WARNINGS: 903`（+3 为本轮三条 advisory：A220、A317、A56）。
+- 裁决：`no_gate`（只读臂，无性能主张），`perf_index=null`，不新增版本号；`prerelease` 合入 `1de01407` + 决策记录 `1f47aab4`。
+- 时间盒：施工 commit 于 T+2m24s（18:31:18）落地，未超时。
