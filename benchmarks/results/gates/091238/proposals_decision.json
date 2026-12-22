@@ -18,7 +18,7 @@
     ],
     "timed_path_touched": false,
     "landed": {
-      "commit": null,
+      "commit": "d192a6af",
       "files": [
         "scripts/check_release_state.py",
         "tests/test_check_release_state_pytest_passed_is_not_below_its_own_baseline.py"

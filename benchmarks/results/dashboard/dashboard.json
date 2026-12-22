@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-22T08:52:52+0800",
+ "generated_at": "2026-12-22T09:14:24+0800",
  "git": {
-  "branch": "prerelease",
-  "head_sha": "a328bea7",
-  "head_subject": "bench: file cycle 084630 decision record"
+  "branch": "bench-dev-improved-091238-agent1",
+  "head_sha": "d192a6af",
+  "head_subject": "bench: add cycle 091238 read-only arm (pytest passed is not below its own baseline)"
  },
  "summary": {
-  "cycles": 1620,
+  "cycles": 1621,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 1.0995477010754384,
@@ -19451,6 +19451,18 @@
    "n": 1620,
    "run_id": "084630",
    "created_at": "2026-12-22T08:48:05+08:00",
+   "decision": "rejected",
+   "perf_index": null,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 1621,
+   "run_id": "091238",
+   "created_at": "2026-12-22T09:14:20+08:00",
    "decision": "rejected",
    "perf_index": null,
    "cumulative": 2.8371683108159402,

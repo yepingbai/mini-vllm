@@ -7,7 +7,7 @@
 
 - 最近 accepted：`033005`，perf_index **1.100**
 - 累计 accepted 倍数（几何链乘，非端到端）：**2.837×**——11 版逐轮同轮 ABBA 比值连乘，非端到端 A/B；端点实测 2.01×（95% CI 1.90–2.11，gates/204001）
-- accepted / 总轮次：**11 / 1620**
+- accepted / 总轮次：**11 / 1621**
 - 最新 B1：**15.94 tok/s**；B8：**78.76 tok/s**；prefill512 TTFT：**902 ms**（最后一条 accepted：`033005` · 2026-12-03）
 
 ## perf_index 曲线
@@ -1717,6 +1717,7 @@ TL 批的是 `lane7-030321-row-dependent-decode-panel-count`：把 `mini_vllm/la
 | 1618 | `073615` | 2026-12-22T07:37:55 | rejected | — | — → — | — → — | — → — | None/None | perf route measured exhausted: this round files one read-only verifier arm (a gate round must measure the base it branched from) and makes no performance claim |
 | 1619 | `080902` | 2026-12-22T08:11:40 | rejected | — | — → — | — → — | — → — | None/None | perf route measured exhausted: this round files a read-only reader (a gate round's pytest scope file must name that round) instead of a timed-path change, so no gate is burned and no perf claim is made |
 | 1620 | `084630` | 2026-12-22T08:48:05 | rejected | — | — → — | — → — | — → — | None/None | perf route measured exhausted: this round files a read-only reader (a row's base_sha must be the base its verdict names) instead of a timed-path change, so no gate is burned and no perf claim is made |
+| 1621 | `091238` | 2026-12-22T09:14:20 | rejected | — | — → — | — → — | — → — | None/None | perf route measured exhausted: this round files a read-only reader (a pytest record cannot pass fewer tests than its own baseline) instead of a timed-path change, so no gate is burned and no perf claim is made |
 
 ## 读图规则
 
