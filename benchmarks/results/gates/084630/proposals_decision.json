@@ -18,7 +18,7 @@
     ],
     "timed_path_touched": false,
     "landed": {
-      "commit": null,
+      "commit": "c0cfca24",
       "files": [
         "scripts/check_release_state.py",
         "tests/test_check_release_state_row_base_sha_is_the_base_its_verdict_names.py"
