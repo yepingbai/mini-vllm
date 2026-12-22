@@ -1,0 +1,36 @@
+{
+ "run_id": "224657",
+ "cycle": "224657",
+ "branch": "bench-dev-improved-224657-agent1",
+ "base_sha": "9c7b796e7c2db66158148b0f760e27748fb303ba",
+ "filed": [
+  "224657-p1",
+  "224657-p2",
+  "224657-p3"
+ ],
+ "lane_count": 3,
+ "approved": {
+  "id": "224657-p1",
+  "title": "The failure reasons a receipt files must be the list its row files",
+  "landed": {
+   "commit": "0ac11b59",
+   "files": [
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_receipt_failure_reasons_are_the_rows.py"
+   ]
+  }
+ },
+ "rejected": [
+  {
+   "id": "224657-p2",
+   "reason": "timed path: the decode perf route is measured exhausted; a code change cannot be defended inside one cycle, so nothing on the timed path is touched"
+  },
+  {
+   "id": "224657-p3",
+   "reason": "the lane verdicts already carry their proposal id and the verdict-filed-id arms read that field; requiring a second restatement is a style rule"
+  }
+ ],
+ "one_variable": true,
+ "tl_approval": "APPROVED:224657-p1",
+ "decided_at": "2026-12-22T22:47:51+08:00"
+}

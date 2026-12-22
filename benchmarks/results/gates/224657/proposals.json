@@ -1,0 +1,39 @@
+{
+ "run_id": "224657",
+ "cycle": "224657",
+ "branch": "bench-dev-improved-224657-agent1",
+ "filed_at": "2026-12-22T22:47:51+08:00",
+ "proposals": [
+  {
+   "id": "224657-p1",
+   "lane": "correctness",
+   "title": "The failure reasons a receipt files must be the list its row files",
+   "why": "the reasons are written twice -- into the receipt and into the row -- and every reader that filters rows by reason assumes the two agree; nothing compared them",
+   "files": [
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_receipt_failure_reasons_are_the_rows.py"
+   ],
+   "timed_path_touched": false
+  },
+  {
+   "id": "224657-p2",
+   "lane": "performance",
+   "title": "Batch the attention scores in the prefill path",
+   "why": "one fewer pass over the K cache per layer",
+   "files": [
+    "mini_vllm/layers/attention.py"
+   ],
+   "timed_path_touched": true
+  },
+  {
+   "id": "224657-p3",
+   "lane": "correctness",
+   "title": "Require every lane verdict to restate its proposal id",
+   "why": "a verdict whose id is implicit cannot be audited",
+   "files": [
+    "scripts/check_release_state.py"
+   ],
+   "timed_path_touched": false
+  }
+ ]
+}
