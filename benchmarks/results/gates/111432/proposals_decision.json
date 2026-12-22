@@ -13,7 +13,7 @@
     "id": "111432-p1",
     "title": "A runbook section's slice size must be the file count its run recorded",
     "landed": {
-      "commit": "PENDING",
+      "commit": "3efba9e0",
       "files": [
         "scripts/check_release_state.py",
         "tests/test_check_release_state_runbook_section_names_the_suite_it_measured.py"

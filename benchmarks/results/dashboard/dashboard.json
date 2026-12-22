@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-22T11:01:38+0800",
+ "generated_at": "2026-12-22T11:15:30+0800",
  "git": {
-  "branch": "bench-dev-improved-110048-agent1",
-  "head_sha": "52211efe",
-  "head_subject": "bench: arm the ledger suite echo reader (cycle 110048)"
+  "branch": "bench-dev-improved-111432-agent1",
+  "head_sha": "3efba9e0",
+  "head_subject": "bench: arm the runbook slice size reader (cycle 111432)"
  },
  "summary": {
-  "cycles": 1627,
+  "cycles": 1628,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 1.0995477010754384,
@@ -19535,6 +19535,18 @@
    "n": 1627,
    "run_id": "110048",
    "created_at": "2026-12-22T11:01:30+08:00",
+   "decision": "rejected",
+   "perf_index": null,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 1628,
+   "run_id": "111432",
+   "created_at": "2026-12-22T11:15:24+08:00",
    "decision": "rejected",
    "perf_index": null,
    "cumulative": 2.8371683108159402,
