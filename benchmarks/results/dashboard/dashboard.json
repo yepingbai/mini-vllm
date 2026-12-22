@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-22T12:17:58+0800",
+ "generated_at": "2026-12-22T12:33:59+0800",
  "git": {
-  "branch": "bench-dev-improved-121636-agent1",
-  "head_sha": "a185f2e8",
-  "head_subject": "check: read a decision's lane_count against the ids it filed (cycle 121636)"
+  "branch": "bench-dev-improved-123201-agent1",
+  "head_sha": "e2726102",
+  "head_subject": "check: read a pytest file count against the tests tree it claims (cycle 123201)"
  },
  "summary": {
-  "cycles": 1632,
+  "cycles": 1633,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 1.0995477010754384,
@@ -19595,6 +19595,18 @@
    "n": 1632,
    "run_id": "121636",
    "created_at": "2026-12-22T12:17:53+08:00",
+   "decision": "rejected",
+   "perf_index": null,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 1633,
+   "run_id": "123201",
+   "created_at": "2026-12-22T12:33:53+08:00",
    "decision": "rejected",
    "perf_index": null,
    "cumulative": 2.8371683108159402,

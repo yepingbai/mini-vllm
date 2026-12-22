@@ -13,7 +13,7 @@
   "id": "123201-p1",
   "title": "A pytest record's file count must be a slice the tree can hold",
   "landed": {
-   "commit": null,
+   "commit": "e2726102",
    "files": [
     "scripts/check_release_state.py",
     "tests/test_check_release_state_pytest_file_count_is_a_slice_the_tree_holds.py"

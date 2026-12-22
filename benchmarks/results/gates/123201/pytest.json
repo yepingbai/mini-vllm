@@ -14,5 +14,13 @@
  "failed": 0,
  "errors": 0,
  "skipped": 0,
- "note": "4404 + 16 = 4420; the new module is the 280th file"
+ "note": "4404 + 16 = 4420; the new module is the 280th file",
+ "published": {
+  "final_head": "e27261025516316ad8617fa12dd8e2c74f3d4357",
+  "final_tree": "4268463cac70b6daeb1dba6d0582438f71027a1c",
+  "refs_containing": [
+   "refs/heads/bench-dev-improved-123201-agent1"
+  ],
+  "contract": "run-tree-sha/1"
+ }
 }
