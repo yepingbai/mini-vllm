@@ -56267,3 +56267,13 @@ breaks 0。3 个既成行（160133/162206/163340 引的是外来回执，`passed
 
 实测：216 份报告写了 scope，214 份的文件名带本轮 id，breaks 0。新臂：
 `_pytest_scope_names_its_own_round_unbound`，17 个用例。
+
+## 8.041 第 001629 轮：收敛结果与发布
+
+- 施工提交 `3fefa5f6`（T+56s，在 T+6 盒内）；产物提交 `de4efc22`；决策提交 `23a04891`。
+- 切片：312 → 313 个文件（新增 1 个测试模块），`4916 + 17 = 4933`；
+  实际全量切片 `4933 passed in 459.73s`，与预测一致。
+- `check_release_state.py --ref HEAD` → `problems: []`；
+  `check_evidence.py` → `RESULT: PASS`，`ERRORS: 0`，`WARNINGS: 939`（全部为既有建议项）。
+- 无 perf 主张，`perf_index: null`，ledger `decision: rejected`，`tl_signoff: REJECTED`，版本链不推进（仍为 v011）。
+- 合入 `prerelease`：`095488a2..75d8af76`。
