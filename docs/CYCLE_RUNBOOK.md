@@ -56068,3 +56068,11 @@ A321 等告警不变）。
 - 动机：读取臂分别把 verdict 的记录路径、批准项与切片绑住了，也把决策的 lane 数与批准/拒绝项绑住了，唯独两份 filed 清单从未互相校对——verdict 可以把一条决策没见过的提案记成已提交，也可以漏掉决策实际处置的那条。
 - 度量：352 份 verdict 写了 filed 清单，全部与决策的 `filed` 完全一致；0 条漂移，未新增 grandfather 集合。
 - 新臂：`_verdict_filed_ids_are_the_decisions_filed_ids_unbound`，配 `tests/test_check_release_state_verdict_filed_ids_are_the_decisions_filed_ids.py`（17 例，切片 305 → 306 文件）。
+
+## 8.025 第 205237 轮：收敛结果与发布
+
+- 本轮施工：新增只读读取臂 `_verdict_filed_ids_are_the_decisions_filed_ids_unbound`（352 份 verdict 的 `proposals.filed` 与决策的 `filed` 完全一致，少一条/多一条分开报，0 条漂移）+ 17 例测试模块；切片 305 → 306 文件。
+- 全量切片：`4814 passed in 449.97s`（基线 4797 + 新增 17 = 4814，与 `pytest.json.predicted` 一致）。
+- `check_release_state.py --ref HEAD`：`problems: []`；`check_evidence.py`：`RESULT: PASS`，`ERRORS: 0`，`WARNINGS: 924`（+3 为本轮三条 advisory：A220、A317、A56）。
+- 裁决：`no_gate`（只读臂，无性能主张），`perf_index=null`，不新增版本号；`prerelease` 合入 `c3bff419` + `e1ffe2c5` + 决策记录 `56c0a8f8`。
+- 时间盒：施工 commit 于 T+1m55s（20:54:32）落地，未超时。
