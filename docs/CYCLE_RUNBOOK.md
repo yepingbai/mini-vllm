@@ -56688,3 +56688,19 @@ id 清单，`proposals.approved` 是 TL 放行的那一个。臂把 `filed` 对�
   其中 A220 是本轮自身的 filed-approval 建议项，历轮同形）。
 - 无 perf 主张，`perf_index: null`，ledger `decision: rejected`，`tl_signoff: REJECTED`，
   版本链不推进（仍为 v011）。
+
+## 8.074 第 070315 轮：回执归档的提案就是这一轮写下的提案
+
+关系：一轮的归档有三份副本——`no_gate.json`（或 `gate.json`）的 `proposals.filed`、
+`proposals_decision.json` 的 `proposals.filed`、以及 `proposals.json` 里逐条写下的 id。
+臂读过回执那份的唯一性、读过它与决策那份是否一致、也读过**决策**与提案文件是否一致，
+却从没把**回执**自己那份对过提案文件。于是一份回执可以登记一个这一轮没写下的 id、
+或漏掉一条真正写过的，而决策那份仍然正确，先被翻开的回执就这样和归档对不上。
+
+按轮读一条关系：回执的 `proposals.filed` 是非空字符串清单、本轮的 `proposals.json`
+是非空对象清单且每项都带字符串 `id` 时，两个 id 集合必须相等。
+
+实测：82 份回执在写了提案的轮次上登记过 id，其中 80 份登记的正是提案写下的 id。
+另两份（134302、145004）用 `w1`..`w8` 句柄登记描述性 id，与决策侧同一对，故沿用
+既有的按 id 豁免而非扩大豁免表。新臂：`_receipt_files_the_proposals_the_round_wrote_unbound`，
+17 个用例。

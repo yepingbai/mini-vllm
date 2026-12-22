@@ -15090,6 +15090,90 @@ def _decision_approves_a_proposal_it_files_unbound(root) -> list[str]:
     return bad
 
 
+def _receipt_files_the_proposals_the_round_wrote_unbound(root) -> list[str]:
+    """A receipt's filed ids must be the ids the round's proposals carry.
+
+    ``no_gate.json`` (or ``gate.json``) states ``proposals.filed``: the ids the
+    round registered.  The arms hold that list for uniqueness and against the
+    decision beside it, and they hold the *decision's* copy against
+    ``proposals.json``; the receipt's own copy was never read against the round's
+    proposals -- so a receipt could register an id the round never wrote, or drop
+    one the round did write, while the decision's list stayed correct and no
+    reader noticed the receipt a reviewer opens first disagreeing with the filing.
+
+    Read one relation per round: where ``proposals.filed`` on the receipt is a
+    non-empty list of strings, the round's ``proposals.json`` is a non-empty list
+    whose every item is an object carrying a string ``id``, the two id sets must
+    be equal.
+
+    Measured: 82 receipts state a filed list over a round that wrote proposals,
+    and 80 of them register exactly the ids those proposals carry.  Two (134302,
+    145004) register the ``w1``..``w8`` handles of descriptive proposal ids and
+    are the pair the decision side already exempts, so the archive's existing
+    exemption is reused rather than widened.
+
+    Not judged: a round with no receipt, a receipt with no ``proposals`` object,
+    either side absent or empty, a filed list carrying anything but strings, a
+    proposal that is not an object or carries no string ``id``.
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    if not gates.is_dir():
+        return bad
+    for path in sorted(gates.glob("*/proposals.json")):
+        run = path.parent.name
+        written = load(path)
+        if not isinstance(written, dict):
+            continue
+        proposals = written.get("proposals")
+        if not isinstance(proposals, list) or not proposals:
+            continue
+        ids: list[str] = []
+        ok = True
+        for proposal in proposals:
+            if not isinstance(proposal, dict):
+                ok = False
+                break
+            pid = proposal.get("id")
+            if not isinstance(pid, str):
+                ok = False
+                break
+            ids.append(pid)
+        if not ok:
+            continue
+        for name in ("no_gate.json", "gate.json"):
+            receipt_path = path.parent / name
+            if not receipt_path.is_file():
+                continue
+            receipt = load(receipt_path)
+            block = receipt.get("proposals") if isinstance(receipt, dict) else None
+            filed = block.get("filed") if isinstance(block, dict) else None
+            if (
+                not isinstance(filed, list)
+                or not filed
+                or not all(isinstance(item, str) for item in filed)
+            ):
+                continue
+            if set(filed) == set(ids):
+                continue
+            if run in DECISION_FILING_GRANDFATHERED:
+                continue
+            unregistered = sorted(set(ids) - set(filed))
+            unmatched = sorted(set(filed) - set(ids))
+            if unregistered:
+                bad.append(
+                    f"{run}: its receipt does not register " + repr(unregistered[0])
+                    + ", which its proposals file carry"
+                )
+            else:
+                bad.append(
+                    f"{run}: its receipt registers " + repr(unmatched[0])
+                    + ", which no proposal carries"
+                )
+            break
+    return bad
+
+
 def _version_bundle_names_itself_unbound(root) -> list[str]:
     """A version bundle's manifest must name the version it is filed under.
 
@@ -17838,6 +17922,7 @@ def main() -> int:
     bad_pytest_baseline_files_are_the_previous_round_suite = _pytest_baseline_files_are_the_previous_round_suite_unbound(root)
     bad_decision_files_the_proposals_the_round_wrote = _decision_files_the_proposals_the_round_wrote_unbound(root)
     bad_decision_approves_a_proposal_it_files = _decision_approves_a_proposal_it_files_unbound(root)
+    bad_receipt_files_the_proposals_the_round_wrote = _receipt_files_the_proposals_the_round_wrote_unbound(root)
     bad_version_bundle_lists_only_files_it_holds = _version_bundle_lists_only_files_it_holds_unbound(root)
     bad_version_baseline_ref_is_the_prerelease = _version_baseline_ref_is_the_prerelease_unbound(root)
     bad_version_snapshot_follows_the_release_it_records = _version_snapshot_follows_the_release_it_records_unbound(root)
@@ -18610,6 +18695,9 @@ def main() -> int:
         (not bad_decision_approves_a_proposal_it_files,
          "a decision approves a proposal it does not file: "
          + "; ".join(bad_decision_approves_a_proposal_it_files)),
+        (not bad_receipt_files_the_proposals_the_round_wrote,
+         "a receipt files proposals the round did not write: "
+         + "; ".join(bad_receipt_files_the_proposals_the_round_wrote)),
         (not bad_version_bundle_lists_only_files_it_holds,
          "a version bundle lists a file it does not hold: "
          + "; ".join(bad_version_bundle_lists_only_files_it_holds)),
