@@ -1,0 +1,39 @@
+{
+  "run_id": "114225",
+  "cycle": "114225",
+  "branch": "bench-dev-improved-114225-agent1",
+  "filed_at": "2026-12-22T11:41:06+08:00",
+  "proposals": [
+    {
+      "id": "114225-p1",
+      "lane": "correctness",
+      "title": "A ledger row's outcome must match the receipt file it cites",
+      "why": "decision and gate_artifact were read by different arms; nothing tied an accepted row to gate.json",
+      "files": [
+        "scripts/check_release_state.py",
+        "tests/test_check_release_state_ledger_decision_names_the_receipt_kind.py"
+      ],
+      "timed_path_touched": false
+    },
+    {
+      "id": "114225-p2",
+      "lane": "performance",
+      "title": "Raise decode attention block reuse in the paged kernel",
+      "why": "decode_b8 sits below the 1.03 bar and is the cheapest lever left",
+      "files": [
+        "mini_vllm/attention/paged.py"
+      ],
+      "timed_path_touched": true
+    },
+    {
+      "id": "114225-p3",
+      "lane": "performance",
+      "title": "Widen the prefill micro-batch to 8",
+      "why": "prefill_512 is the weakest case; batching may lift it",
+      "files": [
+        "mini_vllm/scheduler/core.py"
+      ],
+      "timed_path_touched": true
+    }
+  ]
+}

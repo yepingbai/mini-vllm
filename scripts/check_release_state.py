@@ -12089,6 +12089,64 @@ def _artifact_passed_matches_its_own_verdict_unbound(root) -> list[str]:
     return bad
 
 
+def _ledger_decision_names_the_receipt_kind_unbound(root) -> list[str]:
+    """An accepted row must cite the gate receipt, a rejected one the tooling one.
+
+    A round that runs the gate writes ``gate.json``; a round that makes no
+    performance claim writes ``no_gate.json``.  The row states the outcome in
+    ``decision`` and points at the receipt in ``gate_artifact``, and the arms
+    that read either one stop there -- the kind arms read the row's ``kind``
+    field against the directory, the verdict arm reads the row's word against
+    the artifact's word.  Nothing tied the row's outcome to which of the two
+    receipts it names, so a rejected round could cite ``gate.json`` -- evidence
+    of a gate that ran and passed -- while every reader stayed green on its own
+    half.
+
+    Read one relation per row: ``accepted`` cites ``gate.json``; any other
+    outcome (``rejected``, ``timeout``, ``inconclusive``) cites
+    ``no_gate.json``.  Only a receipt with one of those two names is judged --
+    the row's pointer is allowed to name another file entirely, and older rows
+    that kept no receipt are not a claim about the gate.
+
+    Measured: 1459 rows cite one of the two receipts and every one of them
+    cites the receipt its outcome calls for.
+
+    Not judged: a row without ``decision`` or ``gate_artifact``, a pointer that
+    names neither receipt, a decision that is not a string, and a row whose
+    body is not a JSON object.
+    """
+    bad: list[str] = []
+    ledger = Path(root) / "benchmarks" / "ledger"
+    if not ledger.is_dir():
+        return bad
+    for path in sorted(ledger.glob("*.json")):
+        row = load(path)
+        if not isinstance(row, dict):
+            continue
+        verdict = row.get("decision")
+        pointer = row.get("gate_artifact")
+        if not isinstance(verdict, str) or not verdict.strip():
+            continue
+        if not isinstance(pointer, str) or not pointer.strip():
+            continue
+        receipt = pointer.strip().rstrip("/").rsplit("/", 1)[-1]
+        if receipt not in ("gate.json", "no_gate.json"):
+            continue
+        head = re.split(r"[\s(:\-\u2014,;]", verdict.strip(), maxsplit=1)[0].strip().lower()
+        if head == "accepted":
+            if receipt != "gate.json":
+                bad.append(
+                    f"ledger/{path.stem}.json is accepted but cites {receipt}, "
+                    f"which records a round that made no gate claim"
+                )
+        elif receipt != "no_gate.json":
+            bad.append(
+                f"ledger/{path.stem}.json ended {head or verdict.strip()!r} but cites "
+                f"gate.json, which records a gate that passed"
+            )
+    return bad
+
+
 def _version_bundle_names_itself_unbound(root) -> list[str]:
     """A version bundle's manifest must name the version it is filed under.
 
@@ -14783,6 +14841,7 @@ def main() -> int:
     bad_ledger_row_suite_matches_the_record_beside_its_receipt = _ledger_row_suite_matches_the_record_beside_its_receipt_unbound(root)
     bad_runbook_section_names_the_suite_it_measured = _runbook_section_names_the_suite_it_measured_unbound(root)
     bad_artifact_passed_matches_its_own_verdict = _artifact_passed_matches_its_own_verdict_unbound(root)
+    bad_ledger_decision_names_the_receipt_kind = _ledger_decision_names_the_receipt_kind_unbound(root)
     bad_base_sha_is_a_commit_the_archive_holds = _base_sha_is_a_commit_the_archive_holds_unbound(root)
     bad_version_bundle_lists_only_files_it_holds = _version_bundle_lists_only_files_it_holds_unbound(root)
     bad_version_baseline_ref_is_the_prerelease = _version_baseline_ref_is_the_prerelease_unbound(root)
@@ -15394,6 +15453,9 @@ def main() -> int:
         (not bad_artifact_passed_matches_its_own_verdict,
          "an artifact's passed flag contradicts its own verdict: "
          + "; ".join(bad_artifact_passed_matches_its_own_verdict)),
+        (not bad_ledger_decision_names_the_receipt_kind,
+         "a ledger row's outcome does not match the receipt it cites: "
+         + "; ".join(bad_ledger_decision_names_the_receipt_kind)),
         (not bad_base_sha_is_a_commit_the_archive_holds,
          "a round's base_sha is not a commit the archive holds: "
          + "; ".join(bad_base_sha_is_a_commit_the_archive_holds)),

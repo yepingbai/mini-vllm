@@ -55275,3 +55275,17 @@ lane1 提的第一百四十一号只读臂是「门禁内嵌的 `accuracy` 块�
 `check_release_state.py --ref HEAD` 报 `problems: []`，`check_evidence.py` 为 `RESULT: PASS`（ERRORS 0，WARNINGS 832；本轮新增同类顾问项：A220/A56/A317）。
 
 全量切片 276 个文件，实测 **4355 passed / 0 failed**（391.58s），与 `pytest.json` 的预测一致（4339 + 16）。整轮约 11 分钟。
+
+## 7.964 第 114225 轮：新臂 —— 账本行的结局必须对上它引的收据种类
+
+性能路线已测尽，本轮仍是 no_gate 工具轮：一条只读臂加一个测试模块，定时路径不动。
+
+动机：跑门禁的一轮写 `gate.json`，不作性能主张的一轮写 `no_gate.json`。行把结局写在 `decision`，把收据写在 `gate_artifact`。读 `kind` 的臂把行的 `kind` 字段对到目录，读裁决的臂把行的词对到产物里的词 —— 没有一条把"行的结局"绑到"它引的是哪一种收据"上：被拒的一轮可以引 `gate.json`（一次跑过且通过的门禁的证据），而每个只读一半的读者都自洽。
+
+判据：`accepted` 必须引 `gate.json`；其余结局（`rejected`/`timeout`/`inconclusive`）必须引 `no_gate.json`。只有这两种文件名的收据受判 —— 指针指别处不算主张，旧行没留收据也不算。
+
+实测：1459 行引了这两种收据之一，全部引的是自己结局该引的那一种。
+
+判定不看：没有 `decision` 或 `gate_artifact` 的行、指针不指这两种收据、`decision` 不是字符串、非 JSON 对象的行。
+
+测试模块 16 例（含两例接线），与 `tests/test_release_state.py` 合跑 41 passed。切片 277 个文件，预测 4371（4355 + 16）。
