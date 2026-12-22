@@ -11844,6 +11844,78 @@ def _ledger_created_at_falls_inside_its_round_unbound(root) -> list[str]:
     return bad
 
 
+LEDGER_FOREIGN_RECEIPT_GRANDFATHERED = {"160133", "162206", "163340"}
+
+
+def _ledger_row_cites_a_receipt_from_its_own_round_unbound(root) -> list[str]:
+    """A row must point at the receipt filed for the round it records.
+
+    ``benchmarks/ledger/<run>.json`` states where the round's evidence lives in
+    ``gate_artifact``, a path of the shape
+    ``benchmarks/results/gates/<run>/no_gate.json``.  The artifact arms start
+    from the directory and read outwards (does the dir name a round, does the
+    verdict beside it agree with the row); the row arms read the row's own
+    fields and never follow the pointer.  So a row could cite a neighbouring
+    round's receipt -- the work of another cycle -- and every reader that opens
+    the cited file, or the row, would find a consistent story on its own.
+
+    Read one relation per row: the directory the pointer names must be the
+    round id in the row's file name (a retry keeps its base id, so
+    ``012003-r2.json`` may cite ``gates/012003-r2/`` or ``gates/012003/``).
+    A pointer into a differently named directory is still honest when the cited
+    document states the row's own round in ``run_id`` or ``cycle`` -- the receipt
+    names itself, so the reader can follow it back; the arm reads that field
+    before reporting.
+
+    Measured: 1528 rows point into a ``gates/<dir>/`` path, and 1525 point at
+    their own round.  The three that do not -- ``160133``, ``162206`` and
+    ``163340`` -- are rows written in one batch that all cite ``gates/153703``,
+    the round whose merged work they record; they are grandfathered here and in
+    the clock-window arm that found the same three.
+
+    Not judged: a row without a ``gate_artifact``, a pointer that does not go
+    through ``gates/``, one whose target directory is absent from the path, a
+    path with no directory at all, a cited file that is missing or unreadable,
+    and a row that is not a JSON object.
+    """
+    bad: list[str] = []
+    ledger = Path(root) / "benchmarks" / "ledger"
+    if not ledger.is_dir():
+        return bad
+    for row in sorted(ledger.glob("*.json")):
+        payload = load(row)
+        if not isinstance(payload, dict):
+            continue
+        pointer = payload.get("gate_artifact")
+        if not isinstance(pointer, str) or not pointer.strip():
+            continue
+        parts = [part for part in pointer.strip().split("/") if part]
+        if "gates" not in parts:
+            continue
+        where = parts.index("gates")
+        if where + 1 >= len(parts):
+            continue
+        cited = parts[where + 1]
+        own = row.stem
+        base = own.split("-")[0]
+        if cited in (own, base):
+            continue
+        receipt = load(Path(root) / pointer.strip())
+        if isinstance(receipt, dict):
+            names = receipt.get("run_id")
+            if not isinstance(names, str) or not names.strip():
+                names = receipt.get("cycle")
+            if isinstance(names, str) and names.strip() in (own, base):
+                continue
+        if own in LEDGER_FOREIGN_RECEIPT_GRANDFATHERED:
+            continue
+        bad.append(
+            f"ledger/{own}.json cites gates/{cited}/ for its evidence, "
+            f"which is another round's receipt"
+        )
+    return bad
+
+
 def _version_bundle_names_itself_unbound(root) -> list[str]:
     """A version bundle's manifest must name the version it is filed under.
 
@@ -14534,6 +14606,7 @@ def main() -> int:
     bad_pytest_run_id_is_the_round_its_verdict_names = _pytest_run_id_is_the_round_its_verdict_names_unbound(root)
     bad_artifact_cycle_and_run_id_name_the_same_round = _artifact_cycle_and_run_id_name_the_same_round_unbound(root)
     bad_ledger_created_at_falls_inside_its_round = _ledger_created_at_falls_inside_its_round_unbound(root)
+    bad_ledger_row_cites_a_receipt_from_its_own_round = _ledger_row_cites_a_receipt_from_its_own_round_unbound(root)
     bad_base_sha_is_a_commit_the_archive_holds = _base_sha_is_a_commit_the_archive_holds_unbound(root)
     bad_version_bundle_lists_only_files_it_holds = _version_bundle_lists_only_files_it_holds_unbound(root)
     bad_version_baseline_ref_is_the_prerelease = _version_baseline_ref_is_the_prerelease_unbound(root)
@@ -15133,6 +15206,9 @@ def main() -> int:
         (not bad_ledger_created_at_falls_inside_its_round,
          "a ledger row is stamped outside the window its round id opens: "
          + "; ".join(bad_ledger_created_at_falls_inside_its_round)),
+        (not bad_ledger_row_cites_a_receipt_from_its_own_round,
+         "a ledger row cites another round's receipt: "
+         + "; ".join(bad_ledger_row_cites_a_receipt_from_its_own_round)),
         (not bad_base_sha_is_a_commit_the_archive_holds,
          "a round's base_sha is not a commit the archive holds: "
          + "; ".join(bad_base_sha_is_a_commit_the_archive_holds)),
