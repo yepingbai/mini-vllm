@@ -13,7 +13,7 @@
     "id": "154942-p1",
     "title": "A gate receipt's scope list must live outside the tree",
     "landed": {
-      "commit": null,
+      "commit": "b3c7bf5c",
       "files": [
         "scripts/check_release_state.py",
         "tests/test_check_release_state_pytest_scope_file_is_outside_the_tree.py"
