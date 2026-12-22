@@ -55978,3 +55978,11 @@ A321 等告警不变）。
 - 动机：lane 立案时声明要改哪些文件，TL 批准后裁决再写「实际落地」的清单；行的 `changed_files` 对过落地清单、落地清单对过行，唯独落地清单没有对过它所来自的立案，于是批准可以落地一个它从未立案的文件而三份文件各自自洽。
 - 度量：200 轮同时具备落地清单与获批提案的 `files`，全部集合相同（0 多、0 少，0 反例）。
 - 新臂：`_landed_files_are_the_files_its_proposal_filed_unbound`，配 `tests/test_check_release_state_landed_files_are_the_files_its_proposal_filed.py`（16 例，切片 299 → 300 文件）。
+
+## 8.013 第 184440 轮：收敛结果与发布
+
+- 本轮施工：新增只读读取臂 `_landed_files_are_the_files_its_proposal_filed_unbound`（200 轮绑定，0 反例）+ 16 例测试模块，切片 299 → 300 文件。
+- 全量切片：`4718 passed in 438.17s`（基线 4702 + 新增 16 = 4718，与 `pytest.json.predicted` 一致）。
+- `check_release_state.py --ref HEAD`：`problems: []`；`check_evidence.py`：`RESULT: PASS`，`ERRORS: 0`，`WARNINGS: 906`（+3 为本轮三条 advisory：A220、A317、A56）。
+- 裁决：`no_gate`（只读臂，无性能主张），`perf_index=null`，不新增版本号；`prerelease` 合入 `d82f6196` + 决策记录 `7b8029ae`。
+- 时间盒：施工 commit 于 T+1m37s（18:46:17）落地，未超时。
