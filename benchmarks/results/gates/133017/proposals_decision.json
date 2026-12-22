@@ -13,7 +13,7 @@
   "id": "133017-p1",
   "title": "A gate receipt's failure_reasons must not state the same reason twice",
   "landed": {
-   "commit": null,
+   "commit": "5c4b7618",
    "files": [
     "scripts/check_release_state.py",
     "tests/test_check_release_state_receipt_failure_reasons_are_unique.py"
