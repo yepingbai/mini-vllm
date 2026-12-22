@@ -1,0 +1,46 @@
+{
+  "run_id": "005717",
+  "cycle": "005717",
+  "branch": "bench-dev-improved-005717-agent1",
+  "filed_at": "2026-12-23T00:58:02+08:00",
+  "proposals": [
+    {
+      "id": "005717-p1",
+      "lane": "correctness",
+      "title": "pytest 报告的 command 必须读它引的 scope 文件",
+      "relation": "gates/<run>/pytest.json.scope_file 的基名出现在 pytest.json.command 里",
+      "measured": {
+        "binds": 216,
+        "breaks": 2,
+        "grandfathered": [
+          "105130",
+          "112445"
+        ]
+      },
+      "read_only": true,
+      "one_variable": true
+    },
+    {
+      "id": "005717-p2",
+      "lane": "correctness",
+      "title": "账本行的 proposal_id 与 tl_approval 必须指同一个提案",
+      "relation": "ledger/<run>.tl_approval == 'APPROVED:' + ledger/<run>.proposal_id",
+      "measured": {
+        "binds": 1536,
+        "breaks": 228
+      },
+      "read_only": true
+    },
+    {
+      "id": "005717-p3",
+      "lane": "tooling",
+      "title": "判定的 branch 必须就是账本行的 branch",
+      "relation": "gates/<run>/<verdict>.branch == ledger/<run>.json.branch",
+      "measured": {
+        "binds": 1357,
+        "breaks": 12
+      },
+      "read_only": true
+    }
+  ]
+}
