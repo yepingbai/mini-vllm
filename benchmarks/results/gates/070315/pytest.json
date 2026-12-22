@@ -12,5 +12,13 @@
   "failed": 0,
   "errors": 0,
   "skipped": 0,
-  "note": "329 + 1 = 330 files; 5205 + 17 = 5222; the new module is the 330th file"
+  "note": "329 + 1 = 330 files; 5205 + 17 = 5222; the new module is the 330th file",
+  "published": {
+    "final_head": "aa7830f3fc99ae66305b2b2473497368b97653f0",
+    "final_tree": "74bfb8a075f75a7404ef8d9c1facbc7f46f86677",
+    "refs_containing": [
+      "refs/heads/bench-dev-improved-070315-agent1"
+    ],
+    "contract": "run-tree-sha/1"
+  }
 }
