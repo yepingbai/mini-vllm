@@ -13,7 +13,7 @@
     "id": "143340-p1",
     "title": "A gate receipt must name the round it sits in",
     "landed": {
-      "commit": null,
+      "commit": "c8fc2b2d",
       "files": [
         "scripts/check_release_state.py",
         "tests/test_check_release_state_pytest_file_names_its_own_round.py"
