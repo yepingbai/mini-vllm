@@ -13,7 +13,7 @@
     "id": "144814-p1",
     "title": "A gate receipt's command must be a pytest run or a not-run note",
     "landed": {
-      "commit": null,
+      "commit": "a7d83aa8",
       "files": [
         "scripts/check_release_state.py",
         "tests/test_check_release_state_pytest_command_runs_pytest_or_says_it_did_not.py"
