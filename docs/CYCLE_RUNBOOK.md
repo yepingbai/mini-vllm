@@ -55039,3 +55039,15 @@ lane1 提的第一百四十一号只读臂是「门禁内嵌的 `accuracy` 块�
 实测 **168 个门禁轮盖了 `scope_file`，166 个写着自己的 id，两个跑了邻居的切片**：`105130` 跑的是 `scope103158.txt`，`112445` 跑的是 `scope110539.txt`。这两个按值豁免（`PYTEST_SCOPE_GRANDFATHERED`），规则今天不动它们。
 
 新增 `tests/test_check_release_state_pytest_scope_file_names_its_own_round.py`（16 个用例），先与 `tests/test_release_state.py` 一起跑（41 passed）再提交。切片 266 个文件，基线 4178 → 4194（+16）。
+
+## 7.943 第 080902 轮：收敛结果与发布（附一次 schema 返工）
+
+裁决 rejected（新增只读臂，无性能主张），`perf_index` 记为 `-`，定时路径一字未动。
+
+施工 `f4f359cf`、裁决 `cc427f11`、发布产物 `2236d60c`，以 `-x` 摘到 `prerelease`。施工在 T+2:39 就提交了；整轮却拖到约 28 分钟，时间全花在下面这段返工上。
+
+**返工（记录在案）**：裁决文件我按新 schema 写——`filed` 写成数字 3、`no_gate.proposals.approved` 写成计数 1、`proposals.record` 指向 `proposals.json`。`check_evidence.py` 的 `A18-gate-approval-drift` 立刻报 4 处不一致：这一族读的是 `decision.filed` 的**id 列表**、`decision.lane_count`、`decision.base_sha`/`branch` 与裁决文件相同，以及 `no_gate.proposals.record` 必须指向 `proposals_decision.json`、`proposals.approved` 必须是那个 id 而不是计数。改成 `filed=['080902-p1','080902-p2','080902-p3']`、`lane_count=3`、`proposals.approved='080902-p1'`、`record=.../proposals_decision.json` 之后归零（提交 `fix: conform ...`）。上一轮 `073615` 的裁决没有 `filed` 键，被 A18 当作“早于该 schema”直接跳过——所以这个坑上一轮没踩到，这一轮踩到了。
+
+两道检查最终全绿：`check_release_state.py --ref HEAD` 报 `problems: []`，`check_evidence.py` 为 `RESULT: PASS`（ERRORS 0，仅剩既有 WARN）。
+
+全量切片 266 个文件，实测 **4194 passed / 0 failed**（473.34s），与 `pytest.json` 的预测一致（4178 + 16）。
