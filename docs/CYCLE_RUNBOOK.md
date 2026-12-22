@@ -55133,3 +55133,13 @@ lane1 提的第一百四十一号只读臂是「门禁内嵌的 `accuracy` 块�
 `check_release_state.py --ref HEAD` 报 `problems: []`，`check_evidence.py` 为 `RESULT: PASS`（ERRORS 0，仅剩既有 WARN）。
 
 全量切片 270 个文件，实测 **4258 passed / 0 failed**（489.06s），与 `pytest.json` 的预测一致（4242 + 16）。整轮约 18 分钟。
+
+## 7.952 第 100609 轮：一份产物不能把自己写成两轮（新增只读臂，无性能主张）
+
+`gates/<run>/` 下的现代产物都盖了两个字段指同一轮：`run_id` 与 `cycle`（`no_gate.json`、`gate.json`、`pytest.json` 三份都有）。读这些文件的臂把每个字段与目录名对、与旁边的兄弟记录对，**同一份文件里的两个拼法从来没对过**。于是一份记录可以在一个字段里写自己这一轮、在另一个字段里写隔壁轮次，而只看单个字段的读全都绿。
+
+判一条：两份字段都是非空字符串时，必须指同一个 id；首尾空格不算差异。只有其中一个拼法（老记录只写 `run_id`）、空串、非字符串、以及不是 JSON 对象的文件都不判。
+
+实测 **336 份产物两个字段都写了，336 份全部一致**。
+
+新增 `tests/test_check_release_state_artifact_cycle_and_run_id_name_the_same_round.py`（16 个用例），先与 `tests/test_release_state.py` 一起跑（41 passed）再提交。切片 271 个文件，基线 4258 → 4274（+16）。

@@ -11715,6 +11715,50 @@ def _pytest_run_id_is_the_round_its_verdict_names_unbound(root) -> list[str]:
     return bad
 
 
+def _artifact_cycle_and_run_id_name_the_same_round_unbound(root) -> list[str]:
+    """One record may not call itself two different rounds.
+
+    Every modern artifact under ``gates/<run>/`` stamps the round twice:
+    ``run_id`` names it and ``cycle`` repeats it (``no_gate.json``,
+    ``gate.json`` and ``pytest.json`` all carry both).  The arms that open these
+    files bind each field to the directory name and to the sibling record --
+    within one file the two spellings are never compared, so a record can name
+    the round it belongs to in one field and a neighbouring cycle in the other
+    and still pass every reader that looks at either field alone.
+
+    Read one relation per file: where both are non-blank strings, they must name
+    the same id.  Surrounding space is not a difference.
+
+    Measured: 336 archived artifacts carry both fields, and every one of them
+    names the same round with both.
+
+    Not judged: an artifact carrying only one of the two spellings (older
+    records write ``run_id`` alone), either field blank or not a string, and a
+    file that is not a JSON object.
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    if not gates.is_dir():
+        return bad
+    for name in ("no_gate.json", "gate.json", "pytest.json"):
+        for artifact in sorted(gates.glob(f"*/{name}")):
+            payload = load(artifact)
+            if not isinstance(payload, dict):
+                continue
+            run_id = payload.get("run_id")
+            cycle = payload.get("cycle")
+            if not isinstance(run_id, str) or not run_id.strip():
+                continue
+            if not isinstance(cycle, str) or not cycle.strip():
+                continue
+            if run_id.strip() != cycle.strip():
+                bad.append(
+                    f"gates/{artifact.parent.name}/{name} names run_id "
+                    f"{run_id.strip()!r} but cycle {cycle.strip()!r}"
+                )
+    return bad
+
+
 def _version_bundle_names_itself_unbound(root) -> list[str]:
     """A version bundle's manifest must name the version it is filed under.
 
@@ -14403,6 +14447,7 @@ def main() -> int:
     bad_pytest_passed_is_not_below_its_own_baseline = _pytest_passed_is_not_below_its_own_baseline_unbound(root)
     bad_decision_does_not_both_approve_and_reject_a_proposal = _decision_does_not_both_approve_and_reject_a_proposal_unbound(root)
     bad_pytest_run_id_is_the_round_its_verdict_names = _pytest_run_id_is_the_round_its_verdict_names_unbound(root)
+    bad_artifact_cycle_and_run_id_name_the_same_round = _artifact_cycle_and_run_id_name_the_same_round_unbound(root)
     bad_base_sha_is_a_commit_the_archive_holds = _base_sha_is_a_commit_the_archive_holds_unbound(root)
     bad_version_bundle_lists_only_files_it_holds = _version_bundle_lists_only_files_it_holds_unbound(root)
     bad_version_baseline_ref_is_the_prerelease = _version_baseline_ref_is_the_prerelease_unbound(root)
@@ -14996,6 +15041,9 @@ def main() -> int:
         (not bad_pytest_run_id_is_the_round_its_verdict_names,
          "a pytest record names a different round than its verdict: "
          + "; ".join(bad_pytest_run_id_is_the_round_its_verdict_names)),
+        (not bad_artifact_cycle_and_run_id_name_the_same_round,
+         "an artifact names itself as two different rounds: "
+         + "; ".join(bad_artifact_cycle_and_run_id_name_the_same_round)),
         (not bad_base_sha_is_a_commit_the_archive_holds,
          "a round's base_sha is not a commit the archive holds: "
          + "; ".join(bad_base_sha_is_a_commit_the_archive_holds)),

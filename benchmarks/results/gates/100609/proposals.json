@@ -1,0 +1,39 @@
+{
+  "run_id": "100609",
+  "cycle": "100609",
+  "branch": "bench-dev-improved-100609-agent1",
+  "filed_at": "2026-12-22T10:07:30+08:00",
+  "proposals": [
+    {
+      "id": "100609-p1",
+      "lane": "lane1-readonly",
+      "title": "Add a read-only arm: one artifact may not name itself as two different rounds",
+      "why": "no_gate.json, gate.json and pytest.json each stamp run_id and cycle; readers bind each field to the directory and to the sibling file, never to each other, so one record can name its round in one field and a neighbouring cycle in the other. Measured: 336 artifacts carry both fields and all 336 agree.",
+      "files": [
+        "scripts/check_release_state.py",
+        "tests/test_check_release_state_artifact_cycle_and_run_id_name_the_same_round.py"
+      ],
+      "timed_path_touched": false
+    },
+    {
+      "id": "100609-p2",
+      "lane": "lane2-perf",
+      "title": "Widen the fused attention tile from 32 to 64 keys",
+      "why": "Halves per-tile loop overhead in the AVX2 decode attention inner loop; needs a gate to price it.",
+      "files": [
+        "mini_vllm/attention.py"
+      ],
+      "timed_path_touched": true
+    },
+    {
+      "id": "100609-p3",
+      "lane": "lane3-bench",
+      "title": "Carry the per-repetition first-token series in raw.json",
+      "why": "Lets the accuracy artefact and the latency spread be audited from one file.",
+      "files": [
+        "benchmarks/bench_serving.py"
+      ],
+      "timed_path_touched": true
+    }
+  ]
+}
