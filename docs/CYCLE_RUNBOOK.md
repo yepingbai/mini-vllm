@@ -55299,3 +55299,17 @@ lane1 提的第一百四十一号只读臂是「门禁内嵌的 `accuracy` 块�
 `check_release_state.py --ref HEAD` 报 `problems: []`，`check_evidence.py` 为 `RESULT: PASS`（ERRORS 0，WARNINGS 835；本轮新增同类顾问项：A220/A56/A317）。
 
 全量切片 277 个文件，实测 **4371 passed / 0 failed**（395.79s），与 `pytest.json` 的预测一致（4355 + 16）。整轮约 11 分钟。
+
+## 7.966 第 115627 轮：新臂 —— 提案的定时路径声明必须对上它自己列的文件
+
+性能路线已测尽，本轮仍是 no_gate 工具轮：一条只读臂加一个测试模块，定时路径不动。
+
+动机：每条立案的提案都说两件事 —— 它打算写哪些文件（`files`），以及其中是否有文件落在定时路径上（`timed_path_touched`）。读这个标志的臂把跨裁决与收据对一遍，读 `files` 的臂只查形状与归属，没有一条把同一条提案的两半拼在一起：提案可以写 `timed_path_touched: false` 却列出 `mini_vllm/model.py`，每个只读一半的读者都自洽，而这一轮"只读"的承诺就悄悄压在一个没人读过的字段上。
+
+判据：标志为真时，所列文件里至少要有一个落在定时路径上；标志为假时，一个都不能有。定时路径按 runbook 的口径：`mini_vllm/`、`scripts/run_gate*`、`scripts/bench*`、`benchmarks/bench_*`。
+
+实测：108 条提案同时给出该标志与非空文件表，全部对自己的文件说了真话。
+
+判定不看：没有该标志或没有文件表的提案、标志不是布尔、文件表为空、条目不是路径、以及 `proposals.json` 本体不是对象（共享读取器已拒这种形状）。
+
+测试模块 17 例（含两例接线），与 `tests/test_release_state.py` 合跑 42 passed。切片 278 个文件，预测 4388（4371 + 17）。

@@ -12147,6 +12147,77 @@ def _ledger_decision_names_the_receipt_kind_unbound(root) -> list[str]:
     return bad
 
 
+def _is_timed_path(entry: str) -> bool:
+    """True when a repo-relative path sits under the timed path."""
+    clean = entry.strip().lstrip("./")
+    return clean.startswith(("mini_vllm/", "scripts/run_gate", "scripts/bench", "benchmarks/bench_"))
+
+
+def _proposal_timed_claim_matches_its_own_files_unbound(root) -> list[str]:
+    """A proposal's timed-path flag must agree with the files it lists.
+
+    Every filed proposal states two things a reader trusts downstream: the
+    ``files`` it means to write and whether any of them sits under the timed
+    path (``timed_path_touched``).  The arms that read the flag compare it
+    across the decision and the receipt, and the arms that read ``files`` check
+    shape and membership, but nothing ever put the two halves of one proposal
+    together -- so a proposal could declare ``timed_path_touched: false`` while
+    listing ``mini_vllm/model.py``, and every reader stayed green on its own
+    half while the round's read-only promise quietly rested on an unread field.
+
+    Read one relation per proposal: when the flag is true at least one listed
+    file must sit under the timed path, and when it is false none may.  The
+    timed path is the one the runbook names: ``mini_vllm/``, ``scripts/run_gate*``,
+    ``scripts/bench*`` and ``benchmarks/bench_*``.
+
+    Measured: 108 proposals state the flag and a non-empty file list, and every
+    one of them tells the truth about its own files.
+
+    Not judged: a proposal without the flag or without a file list, a flag that
+    is not a boolean, an empty file list, entries that are not paths, and a
+    ``proposals.json`` whose body is not an object (the shared reader already
+    refuses that shape).
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    if not gates.is_dir():
+        return bad
+    for path in sorted(gates.glob("*/proposals.json")):
+        doc = load(path)
+        if not isinstance(doc, dict):
+            continue
+        filed = doc.get("proposals")
+        if not isinstance(filed, (list, dict)):
+            filed = doc.get("filed")
+        if isinstance(filed, dict):
+            filed = list(filed.values())
+        if not isinstance(filed, list):
+            continue
+        for proposal in filed:
+            if not isinstance(proposal, dict):
+                continue
+            claim = proposal.get("timed_path_touched")
+            listed = proposal.get("files")
+            if not isinstance(claim, bool) or not isinstance(listed, list):
+                continue
+            names = [f for f in listed if isinstance(f, str) and f.strip()]
+            if not names:
+                continue
+            hits = [f for f in names if _is_timed_path(f)]
+            who = proposal.get("id") or path.parent.name
+            if claim and not hits:
+                bad.append(
+                    f"{path.parent.name}: {who} declares timed_path_touched=true "
+                    f"but none of its files sits under the timed path"
+                )
+            elif not claim and hits:
+                bad.append(
+                    f"{path.parent.name}: {who} declares timed_path_touched=false "
+                    f"but lists a timed file ({hits[0]})"
+                )
+    return bad
+
+
 def _version_bundle_names_itself_unbound(root) -> list[str]:
     """A version bundle's manifest must name the version it is filed under.
 
@@ -14842,6 +14913,7 @@ def main() -> int:
     bad_runbook_section_names_the_suite_it_measured = _runbook_section_names_the_suite_it_measured_unbound(root)
     bad_artifact_passed_matches_its_own_verdict = _artifact_passed_matches_its_own_verdict_unbound(root)
     bad_ledger_decision_names_the_receipt_kind = _ledger_decision_names_the_receipt_kind_unbound(root)
+    bad_proposal_timed_claim_matches_its_own_files = _proposal_timed_claim_matches_its_own_files_unbound(root)
     bad_base_sha_is_a_commit_the_archive_holds = _base_sha_is_a_commit_the_archive_holds_unbound(root)
     bad_version_bundle_lists_only_files_it_holds = _version_bundle_lists_only_files_it_holds_unbound(root)
     bad_version_baseline_ref_is_the_prerelease = _version_baseline_ref_is_the_prerelease_unbound(root)
@@ -15456,6 +15528,9 @@ def main() -> int:
         (not bad_ledger_decision_names_the_receipt_kind,
          "a ledger row's outcome does not match the receipt it cites: "
          + "; ".join(bad_ledger_decision_names_the_receipt_kind)),
+        (not bad_proposal_timed_claim_matches_its_own_files,
+         "a proposal's timed-path flag contradicts the files it lists: "
+         + "; ".join(bad_proposal_timed_claim_matches_its_own_files)),
         (not bad_base_sha_is_a_commit_the_archive_holds,
          "a round's base_sha is not a commit the archive holds: "
          + "; ".join(bad_base_sha_is_a_commit_the_archive_holds)),
