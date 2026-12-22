@@ -55029,3 +55029,13 @@ lane1 提的第一百四十一号只读臂是「门禁内嵌的 `accuracy` 块�
 **勘误一（用例数）**：`7.940` 写的“17 个用例”是错的，实测是 **16 个**；`pytest.json`/`no_gate.json` 里一度按 17 预测（4179），已按实测改成 4178（4162 + 16）。那条“base 与 baseline 矛盾”的用例首版只期望 1 条，实测同时报 2 条（矛盾 + 那个不存在的提交本身打不开），改期望后模块落在 16 个用例上，不是我原先估的 17。
 
 **勘误二（账本行）**：改这三份计数时先动了已提交的 `benchmarks/ledger/073615.json` 工作树副本，`prelease_publish.py` 的只追加闸门当场拒绝（“1 tracked row(s) modified/deleted”）。正确处理是**先把修正提交上去、再发布**：提交 `3bd6f279` 之后重跑 `prelease_publish.py --run-id 073615`（3.6s）重建 `gate_registry.json` 摘要，`A44-registry-digest-drift` 随之消失。教训记在这里：账本行一旦发布就不再手改；确需改正计数，要先 commit 再 publish，并且必须在本节里留下勘误。
+
+## 7.942 第 080902 轮：跑精度的那个 scope 文件必须是这一轮自己的（新增只读臂，无性能主张）
+
+`gates/<run>/pytest.json` 里盖着 `scope_file`——这一轮真正交给 pytest 的那份文件清单。读它的臂读计数、读命令、读它列出的文件是否还在树上，**没有一条臂把这份路径和这一轮自己的 id 对一下**。于是轮次可以拿上一轮的 scope 文件跑一遍，把自己 id 底下记成别人的切片计数，而比对计数的每一道读都全绿。
+
+判一条：`scope_file` 里必须出现这一轮的 id；重试轮 `NNNNNN-rN` 可以用它重试的那个 id 命名的文件。没有 `pytest.json`、`scope_file` 不是字符串或是空串、以及只记文件数不记路径的老记录都不判。
+
+实测 **168 个门禁轮盖了 `scope_file`，166 个写着自己的 id，两个跑了邻居的切片**：`105130` 跑的是 `scope103158.txt`，`112445` 跑的是 `scope110539.txt`。这两个按值豁免（`PYTEST_SCOPE_GRANDFATHERED`），规则今天不动它们。
+
+新增 `tests/test_check_release_state_pytest_scope_file_names_its_own_round.py`（16 个用例），先与 `tests/test_release_state.py` 一起跑（41 passed）再提交。切片 266 个文件，基线 4178 → 4194（+16）。

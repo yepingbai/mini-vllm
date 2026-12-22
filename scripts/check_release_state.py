@@ -11433,6 +11433,58 @@ def _gate_round_measures_the_base_it_branched_from_unbound(root) -> list[str]:
     return bad
 
 
+PYTEST_SCOPE_GRANDFATHERED = {"105130", "112445"}
+
+
+def _pytest_scope_file_names_its_own_round_unbound(root) -> list[str]:
+    """The scope file a round ran has to be that round's own scope file.
+
+    ``gates/<run>/pytest.json`` records ``scope_file`` -- the path the round
+    handed to pytest -- and the readers that open it bind its counts, its
+    command and the files it lists, never the path against the round's own
+    name.  A round that re-runs the previous cycle's scope file reports a count
+    for somebody else's slice under its own id, and every reader that compares
+    a count to the artifact still agrees.
+
+    Read one relation: the scope file's basename must carry the round's id, and
+    a retry ``NNNNNN-rN`` may use the file named for the id it retries.
+
+    Measured: 168 archived rounds name a scope file, 166 carry their own id, and
+    two re-ran another cycle's slice -- ``105130`` ran ``scope103158.txt`` and
+    ``112445`` ran ``scope110539.txt``.  Those two are grandfathered by value.
+
+    Not judged: a directory with no ``pytest.json``, a ``scope_file`` that is
+    not a string or is blank, and the older records that count files without
+    naming a scope file at all.
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    if not gates.is_dir():
+        return bad
+    for directory in sorted(p for p in gates.iterdir() if p.is_dir()):
+        artifact = directory / "pytest.json"
+        if not artifact.is_file():
+            continue
+        payload = load(artifact)
+        if not isinstance(payload, dict):
+            continue
+        stated = payload.get("scope_file")
+        if not isinstance(stated, str) or not stated.strip():
+            continue
+        run = directory.name
+        if run in PYTEST_SCOPE_GRANDFATHERED:
+            continue
+        base = run.split("-r")[0]
+        stated = stated.strip()
+        if run in stated or (base and base in stated):
+            continue
+        bad.append(
+            f"gates/{run}/pytest.json ran {stated.strip()!r}, which is not this "
+            f"round's scope file"
+        )
+    return bad
+
+
 def _version_bundle_names_itself_unbound(root) -> list[str]:
     """A version bundle's manifest must name the version it is filed under.
 
@@ -14116,6 +14168,7 @@ def main() -> int:
     bad_gate_round_verdict_is_the_measurement_beside_it = _gate_round_verdict_is_the_measurement_beside_it_unbound(root)
     bad_gate_round_accuracy_is_the_measurement_beside_it = _gate_round_accuracy_is_the_measurement_beside_it_unbound(root)
     bad_gate_round_measures_the_base_it_branched_from = _gate_round_measures_the_base_it_branched_from_unbound(root)
+    bad_pytest_scope_file_names_its_own_round = _pytest_scope_file_names_its_own_round_unbound(root)
     bad_base_sha_is_a_commit_the_archive_holds = _base_sha_is_a_commit_the_archive_holds_unbound(root)
     bad_version_bundle_lists_only_files_it_holds = _version_bundle_lists_only_files_it_holds_unbound(root)
     bad_version_baseline_ref_is_the_prerelease = _version_baseline_ref_is_the_prerelease_unbound(root)
@@ -14694,6 +14747,9 @@ def main() -> int:
         (not bad_gate_round_measures_the_base_it_branched_from,
          "a gate round does not measure the base it branched from: "
          + "; ".join(bad_gate_round_measures_the_base_it_branched_from)),
+        (not bad_pytest_scope_file_names_its_own_round,
+         "a pytest scope file does not belong to the round that ran it: "
+         + "; ".join(bad_pytest_scope_file_names_its_own_round)),
         (not bad_base_sha_is_a_commit_the_archive_holds,
          "a round's base_sha is not a commit the archive holds: "
          + "; ".join(bad_base_sha_is_a_commit_the_archive_holds)),

@@ -1,0 +1,39 @@
+{
+  "run_id": "080902",
+  "cycle": "080902",
+  "branch": "bench-dev-improved-080902-agent1",
+  "filed_at": "2026-12-22T08:11:40+08:00",
+  "proposals": [
+    {
+      "id": "scope-file-owns-its-round",
+      "lane": "lane1-readonly",
+      "title": "Add a read-only arm: a gate round's pytest.json scope_file must name that round",
+      "why": "gates/<run>/pytest.json records the scope file a round ran; every reader binds its counts, command and file list, none binds the path to the round's own id, so a round can report a count for another cycle's slice under its own id and stay green. Measured: 168 rounds name a scope file, 166 carry their own id, two re-ran a neighbour's slice (105130 ran scope103158.txt, 112445 ran scope110539.txt); those two are grandfathered by value.",
+      "files": [
+        "scripts/check_release_state.py",
+        "tests/test_check_release_state_pytest_scope_file_names_its_own_round.py"
+      ],
+      "timed_path_touched": false
+    },
+    {
+      "id": "fused-attention-tile-64",
+      "lane": "lane2-perf",
+      "title": "Widen the fused attention tile from 32 to 64 keys",
+      "why": "Halves the per-tile loop overhead in the decode attention inner loop on AVX2; expected B8 gain, needs a gate to price it.",
+      "files": [
+        "mini_vllm/attention.py"
+      ],
+      "timed_path_touched": true
+    },
+    {
+      "id": "raw-first-token-series",
+      "lane": "lane3-bench",
+      "title": "Carry the per-repetition first-token series in raw.json",
+      "why": "Lets the accuracy artefact and the latency spread be audited from one file instead of two.",
+      "files": [
+        "benchmarks/bench_serving.py"
+      ],
+      "timed_path_touched": true
+    }
+  ]
+}
