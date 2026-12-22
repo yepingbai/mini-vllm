@@ -12,5 +12,13 @@
   "failed": 0,
   "errors": 0,
   "skipped": 0,
-  "note": "4899 + 17 = 4916; the new module is the 312th file"
+  "note": "4899 + 17 = 4916; the new module is the 312th file",
+  "published": {
+    "final_head": "37b661d1f5eb10de53d96df503a5cb7ddcf9ecc8",
+    "final_tree": "3c74a5043444d38ff605e89ba980809e58382c8b",
+    "refs_containing": [
+      "refs/heads/bench-dev-improved-235418-agent1"
+    ],
+    "contract": "run-tree-sha/1"
+  }
 }
