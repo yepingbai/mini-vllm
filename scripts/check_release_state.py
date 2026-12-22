@@ -12305,6 +12305,60 @@ def _pytest_file_count_is_a_slice_the_tree_holds_unbound(root) -> list[str]:
     return bad
 
 
+def _proposal_files_are_unique_unbound(root) -> list[str]:
+    """A proposal's file list must not name the same path twice.
+
+    ``files`` is the proposal's claim about what it would touch, and the
+    decision maker reads that claim to check the round keeps one variable: the
+    arms that read the list check its shape, that each entry exists, and that
+    the landed commit declares the same paths -- but none asked whether the list
+    is a set.  A proposal can name ``scripts/check_release_state.py`` twice and
+    every reader counts two files, so an audit of "how much does this unit
+    touch" reads a number the tree cannot produce.
+
+    Read one relation per proposal: no path appears twice.  The comparison is on
+    the entries verbatim, so a path written two different ways is not caught
+    here -- the shape arm owns how a path is written, this one owns repetition.
+
+    Measured: 332 proposals carry a non-empty file list, and none of them
+    repeats a path.
+
+    Not judged: a proposal without ``files``, an empty list, entries that are
+    not strings, and a ``proposals.json`` whose body is not an object.
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    if not gates.is_dir():
+        return bad
+    for path in sorted(gates.glob("*/proposals.json")):
+        doc = load(path)
+        if not isinstance(doc, dict):
+            continue
+        filed = doc.get("proposals")
+        if not isinstance(filed, list):
+            continue
+        for proposal in filed:
+            if not isinstance(proposal, dict):
+                continue
+            listed = proposal.get("files")
+            if not isinstance(listed, list):
+                continue
+            names = [f for f in listed if isinstance(f, str) and f.strip()]
+            if len(set(names)) != len(names):
+                seen: set[str] = set()
+                repeats: list[str] = []
+                for name in names:
+                    if name in seen and name not in repeats:
+                        repeats.append(name)
+                    seen.add(name)
+                who = proposal.get("id") or path.parent.name
+                bad.append(
+                    f"{path.parent.name}: {who} lists {', '.join(repeats)} more "
+                    f"than once, so its file account counts a path twice"
+                )
+    return bad
+
+
 def _version_bundle_names_itself_unbound(root) -> list[str]:
     """A version bundle's manifest must name the version it is filed under.
 
@@ -15003,6 +15057,7 @@ def main() -> int:
     bad_proposal_timed_claim_matches_its_own_files = _proposal_timed_claim_matches_its_own_files_unbound(root)
     bad_decision_lane_count_counts_its_filed_ids = _decision_lane_count_counts_its_filed_ids_unbound(root)
     bad_pytest_file_count_is_a_slice_the_tree_holds = _pytest_file_count_is_a_slice_the_tree_holds_unbound(root)
+    bad_proposal_files_are_unique = _proposal_files_are_unique_unbound(root)
     bad_base_sha_is_a_commit_the_archive_holds = _base_sha_is_a_commit_the_archive_holds_unbound(root)
     bad_version_bundle_lists_only_files_it_holds = _version_bundle_lists_only_files_it_holds_unbound(root)
     bad_version_baseline_ref_is_the_prerelease = _version_baseline_ref_is_the_prerelease_unbound(root)
@@ -15626,6 +15681,9 @@ def main() -> int:
         (not bad_pytest_file_count_is_a_slice_the_tree_holds,
          "a pytest record claims a slice larger than the tree: "
          + "; ".join(bad_pytest_file_count_is_a_slice_the_tree_holds)),
+        (not bad_proposal_files_are_unique,
+         "a proposal lists the same file more than once: "
+         + "; ".join(bad_proposal_files_are_unique)),
         (not bad_base_sha_is_a_commit_the_archive_holds,
          "a round's base_sha is not a commit the archive holds: "
          + "; ".join(bad_base_sha_is_a_commit_the_archive_holds)),
