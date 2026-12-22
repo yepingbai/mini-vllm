@@ -56600,7 +56600,7 @@ diff（`changed_files`）。臂已经把行里的 diff 对过判定、把落地�
 ## 8.067 第 052055 轮：收敛结果与发布
 
 - 施工提交 `e2355296`（T+38s，在 T+6 盒内）；产物提交 `6d22038c`；决策提交 `084dc4e6`
-  （`prerelease` 上顺次为 `…`、`9e0ef9de`）。
+  （`prerelease` 上顺次为 `14f90279`、`0a8eca16`、`9e0ef9de`）。
 - 切片：325 → 326 个文件（新增 1 个测试模块），`5137 + 17 = 5154`；
   实际全量切片 `5154 passed in 481.20s`，与预测一致。
 - `check_release_state.py --ref HEAD` → `problems: []`；
