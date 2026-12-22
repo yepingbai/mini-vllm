@@ -56546,3 +56546,15 @@ base 切出来。已有三条臂分别把 base 读向账本行与判定，却从
 134302、145004、151003、152040）是更早的轮次——行记的是车道标签或别轮 id，而决策
 归档的是 `wN`/`laneN` 句柄——档只追加，故按 id 豁免。新臂：
 `_row_proposal_id_is_one_the_decision_filed_unbound`，17 个用例。
+
+## 8.063 第 043634 轮：收敛结果与发布
+
+- 施工提交 `111aca29`（T+34s，在 T+6 盒内）；产物提交 `a30685d4`；决策提交 `447bb9a4`
+  （`prerelease` 上顺次为 `32bb5c8e`、`a30685d4`、`365e2d11`、`07b1d32e`）。
+- 切片：323 → 324 个文件（新增 1 个测试模块），`5103 + 17 = 5120`；
+  实际全量切片 `5120 passed in 480.48s`，与预测一致。
+- `check_release_state.py --ref HEAD` → `problems: []`；
+  `check_evidence.py` → `RESULT: PASS`，`ERRORS: 0`，`WARNINGS: 956`（全部为既有建议项，
+  其中 A220 是本轮自身的 filed-approval 建议项，历轮同形）。
+- 无 perf 主张，`perf_index: null`，ledger `decision: rejected`，`tl_signoff: REJECTED`，
+  版本链不推进（仍为 v011）。
