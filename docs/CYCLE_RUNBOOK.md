@@ -55702,3 +55702,15 @@ base 每轮写三遍——账本行、判据产物、决策记录；已有臂把
 产物：`benchmarks/results/gates/152745/`（`proposals.json`、`proposals_decision.json`、
 `no_gate.json`、`pytest.json`）与 `benchmarks/ledger/152745.json`，decision
 `rejected`，`failure_reasons` `["no_perf_claim"]`。
+
+## 7.994 第 152745 轮：收敛结果与发布
+
+Cherry-pick `7e1232e3`（新臂 + 测试模块 + 产物 + 账本行 + 7.993）与决策记录
+（`landed.commit` 已固定）到 `prerelease`，head `498a52b0`。
+`check_release_state.py --ref HEAD` 输出 `problems: []`；
+`check_evidence.py benchmarks/results/gates/152745 benchmarks/ledger/152745.json`
+输出 `RESULT: PASS`，`ERRORS: 0`，WARNINGS 878（常驻 A185 raw-trace、A273、A306、
+A321 等告警不变）。
+
+全量切片 291 文件报告 4590 passed，与 `pytest.json.passed` 一致。结论保持
+`rejected`：`no_perf_claim`，只读读取臂无法推动性能指标。
