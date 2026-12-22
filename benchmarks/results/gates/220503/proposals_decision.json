@@ -1,0 +1,36 @@
+{
+ "run_id": "220503",
+ "cycle": "220503",
+ "branch": "bench-dev-improved-220503-agent1",
+ "base_sha": "d4ec852fdf37b11c252caf75f71b9788465d5a24",
+ "filed": [
+  "220503-p1",
+  "220503-p2",
+  "220503-p3"
+ ],
+ "lane_count": 3,
+ "approved": {
+  "id": "220503-p1",
+  "title": "Every gate receipt must read as one JSON object",
+  "landed": {
+   "commit": "ac9a84ec",
+   "files": [
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_gate_receipts_parse_as_objects.py"
+   ]
+  }
+ },
+ "rejected": [
+  {
+   "id": "220503-p2",
+   "reason": "timed path: the decode perf route is measured exhausted; a code change cannot be defended inside one cycle, so nothing on the timed path is touched"
+  },
+  {
+   "id": "220503-p3",
+   "reason": "the board's run count is already recomputed from the rows and the registry tally arm reads those counts; restating the count inside the tile is a style rule"
+  }
+ ],
+ "one_variable": true,
+ "tl_approval": "APPROVED:220503-p1",
+ "decided_at": "2026-12-22T22:06:57+08:00"
+}
