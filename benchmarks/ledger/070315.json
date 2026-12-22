@@ -1,0 +1,80 @@
+{
+  "schema_version": 1,
+  "run_id": "070315",
+  "cycle": "070315",
+  "created_at": "2026-12-23T07:04:16+08:00",
+  "branch": "bench-dev-improved-070315-agent1",
+  "proposal_id": "070315-p1",
+  "agent": "agent1",
+  "tl_approval": "APPROVED:070315-p1",
+  "tl_signoff": "REJECTED",
+  "decision": "rejected",
+  "reason": "read-only reporting surface only: one more reader arm on the archive (a receipt's filed ids must be the ids its round's proposals carry); no runtime or scheduling change, so no perf claim and no version bump",
+  "notes": "arm `_receipt_files_the_proposals_the_round_wrote_unbound`: 82 receipts state both, 80 register exactly the ids their proposals carry, 134302 and 145004 grandfathered with the decision-side exemption; scope 329 -> 330 files; 5205 + 17 = 5222; runbook sections 8.074 (arm) and 8.075 (result) added this round",
+  "kind": "no_gate",
+  "config": null,
+  "provenance": null,
+  "rounds": null,
+  "model": {
+    "path": null,
+    "sha256": null
+  },
+  "gate_artifact": "benchmarks/results/gates/070315/no_gate.json",
+  "perf_index": null,
+  "candidate": null,
+  "baseline": null,
+  "metrics": null,
+  "accuracy": {
+    "passed": null,
+    "exact": null,
+    "total": null,
+    "token_agreement": null,
+    "mode": null,
+    "git_commit": null,
+    "model_sha256": null,
+    "golden_sha256": null,
+    "invalid_token_ids": null
+  },
+  "failure_reasons": [
+    "no_perf_claim"
+  ],
+  "gates": {
+    "G0_scope": true,
+    "G1_tests": true,
+    "G2_accuracy": false,
+    "G3_performance": false,
+    "G4_reproducibility": null,
+    "G5_review": false,
+    "G6_merge": false
+  },
+  "main_touched": false,
+  "gate_duration_s": null,
+  "base_sha": "d72d2b9231c83e73c71eb84b9eaea5fbdb189839",
+  "changed_files": [
+    "benchmarks/ledger/070315.json",
+    "benchmarks/results/gates/070315/no_gate.json",
+    "benchmarks/results/gates/070315/proposals.json",
+    "benchmarks/results/gates/070315/proposals_decision.json",
+    "benchmarks/results/gates/070315/pytest.json",
+    "docs/CYCLE_RUNBOOK.md",
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_receipt_filing.py"
+  ],
+  "timed_path_untouched": true,
+  "one_variable": true,
+  "passed": false,
+  "proposals": {
+    "approved": "070315-p1",
+    "filed": [
+      "070315-p1",
+      "070315-p2",
+      "070315-p3"
+    ],
+    "record": "benchmarks/results/gates/070315/proposals_decision.json"
+  },
+  "test_suite": {
+    "files": 330,
+    "passed": 5222,
+    "failed": 0
+  }
+}
