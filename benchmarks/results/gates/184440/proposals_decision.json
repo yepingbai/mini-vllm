@@ -13,7 +13,7 @@
   "id": "184440-p1",
   "title": "An approval lands the files its proposal filed",
   "landed": {
-   "commit": null,
+   "commit": "d82f6196",
    "files": [
     "scripts/check_release_state.py",
     "tests/test_check_release_state_landed_files_are_the_files_its_proposal_filed.py"
