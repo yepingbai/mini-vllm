@@ -1,0 +1,39 @@
+{
+ "run_id": "200647",
+ "cycle": "200647",
+ "branch": "bench-dev-improved-200647-agent1",
+ "filed_at": "2026-12-22T20:09:43+08:00",
+ "proposals": [
+  {
+   "id": "200647-p1",
+   "lane": "correctness",
+   "title": "A verdict's suite is the report beside it",
+   "why": "a row is bound to its pytest.json by one arm and to its verdict by another, but nothing compared the verdict with the report filed in its own directory",
+   "files": [
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_verdict_suite_is_the_record_beside_it.py"
+   ],
+   "timed_path_touched": false
+  },
+  {
+   "id": "200647-p2",
+   "lane": "performance",
+   "title": "Reuse the key/value cache buffers across steps",
+   "why": "one allocation per step instead of one per layer",
+   "files": [
+    "mini_vllm/cache.py"
+   ],
+   "timed_path_touched": true
+  },
+  {
+   "id": "200647-p3",
+   "lane": "correctness",
+   "title": "Require a verdict to restate its pytest command",
+   "why": "a command that is not restated cannot be reproduced",
+   "files": [
+    "scripts/check_release_state.py"
+   ],
+   "timed_path_touched": false
+  }
+ ]
+}

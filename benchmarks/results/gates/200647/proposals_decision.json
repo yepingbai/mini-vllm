@@ -1,0 +1,36 @@
+{
+ "run_id": "200647",
+ "cycle": "200647",
+ "branch": "bench-dev-improved-200647-agent1",
+ "base_sha": "3b4d8738c73a6071daea8f30183f8a45701bd227",
+ "filed": [
+  "200647-p1",
+  "200647-p2",
+  "200647-p3"
+ ],
+ "lane_count": 3,
+ "approved": {
+  "id": "200647-p1",
+  "title": "A verdict's suite is the report beside it",
+  "landed": {
+   "commit": "2221408b",
+   "files": [
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_verdict_suite_is_the_record_beside_it.py"
+   ]
+  }
+ },
+ "rejected": [
+  {
+   "id": "200647-p2",
+   "reason": "timed path: the decode perf route is measured exhausted; a code change cannot be defended inside one cycle, so nothing on the timed path is touched"
+  },
+  {
+   "id": "200647-p3",
+   "reason": "the command is already recorded once in pytest.json and the arm that reads the report binds the run to it; requiring the verdict to restate it is a style rule"
+  }
+ ],
+ "one_variable": true,
+ "tl_approval": "APPROVED:200647-p1",
+ "decided_at": "2026-12-22T20:09:43+08:00"
+}
