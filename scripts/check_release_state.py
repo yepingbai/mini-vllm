@@ -14711,6 +14711,72 @@ def _decision_lane_count_is_the_proposals_it_files_unbound(root) -> list[str]:
     return bad
 
 
+ROW_PROPOSAL_ID_GRANDFATHERED = frozenset(
+    {"001801", "055236", "134302", "145004", "151003", "152040"}
+)
+
+
+def _row_proposal_id_is_one_the_decision_filed_unbound(root) -> list[str]:
+    """A row's ``proposal_id`` must be one of the proposals its decision filed.
+
+    The ledger row credits the proposal the round built, in ``proposal_id``; the
+    decision beside it registers what was actually filed, in ``filed``.  The arms
+    read the decision's approval and the row's own signoff, but nothing tied the
+    credited proposal back to the filing -- so a row can credit a proposal no
+    lane ever filed, and the record that answers "what was built this round"
+    points at a proposal the round's own decision does not know.
+
+    Read one relation per round: where the row states a non-blank proposal id and
+    the decision states a non-empty ``filed`` list of strings, the credited id
+    must appear in that list.
+
+    Measured: 431 rows state both, and 425 credit a filed proposal.  The six that
+    differ (001801, 055236, 134302, 145004, 151003, 152040) are older rounds whose
+    rows credited a lane label or a foreign round's id where the decision filed
+    ``wN``/``laneN`` handles, and the archive only appends, so they are
+    grandfathered by id.
+
+    Not judged: a row with no ``proposal_id``, a blank value, a value that is not
+    a string, a round with no decision, an empty or missing ``filed`` list, and a
+    decision that is not a JSON object.
+    """
+    bad: list[str] = []
+    ledger = Path(root) / "benchmarks" / "ledger"
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    if not ledger.is_dir() or not gates.is_dir():
+        return bad
+    for path in sorted(ledger.glob("*.json")):
+        row = load(path)
+        if not isinstance(row, dict):
+            continue
+        credited = row.get("proposal_id")
+        if not isinstance(credited, str) or not credited.strip():
+            continue
+        run = path.stem
+        decision = gates / run / "proposals_decision.json"
+        if not decision.is_file():
+            continue
+        doc = load(decision)
+        if not isinstance(doc, dict):
+            continue
+        filed = doc.get("filed")
+        if (
+            not isinstance(filed, list)
+            or not filed
+            or not all(isinstance(item, str) for item in filed)
+        ):
+            continue
+        if credited in filed:
+            continue
+        if run in ROW_PROPOSAL_ID_GRANDFATHERED:
+            continue
+        bad.append(
+            f"{run}: it credits {credited!r} but its decision filed "
+            + ", ".join(repr(item) for item in filed)
+        )
+    return bad
+
+
 def _version_bundle_names_itself_unbound(root) -> list[str]:
     """A version bundle's manifest must name the version it is filed under.
 
@@ -17453,6 +17519,7 @@ def main() -> int:
     bad_decision_branch_is_the_receipt_beside_it = _decision_branch_is_the_receipt_beside_it_unbound(root)
     bad_receipt_changed_files_are_the_rows = _receipt_changed_files_are_the_rows_unbound(root)
     bad_decision_lane_count_is_the_proposals_it_files = _decision_lane_count_is_the_proposals_it_files_unbound(root)
+    bad_row_proposal_id_is_one_the_decision_filed = _row_proposal_id_is_one_the_decision_filed_unbound(root)
     bad_version_bundle_lists_only_files_it_holds = _version_bundle_lists_only_files_it_holds_unbound(root)
     bad_version_baseline_ref_is_the_prerelease = _version_baseline_ref_is_the_prerelease_unbound(root)
     bad_version_snapshot_follows_the_release_it_records = _version_snapshot_follows_the_release_it_records_unbound(root)
@@ -18207,6 +18274,9 @@ def main() -> int:
         (not bad_decision_lane_count_is_the_proposals_it_files,
          "a decision states a lane count its filing does not: "
          + "; ".join(bad_decision_lane_count_is_the_proposals_it_files)),
+        (not bad_row_proposal_id_is_one_the_decision_filed,
+         "a row credits a proposal its decision never filed: "
+         + "; ".join(bad_row_proposal_id_is_one_the_decision_filed)),
         (not bad_version_bundle_lists_only_files_it_holds,
          "a version bundle lists a file it does not hold: "
          + "; ".join(bad_version_bundle_lists_only_files_it_holds)),
