@@ -56325,3 +56325,18 @@ scope，breaks 0。新臂：`_pytest_command_reads_the_scope_it_cites_unbound`�
   `check_evidence.py` → `RESULT: PASS`，`ERRORS: 0`，`WARNINGS: 939`（全部为既有建议项）。
 - 无 perf 主张，`perf_index: null`，ledger `decision: rejected`，`tl_signoff: REJECTED`，版本链不推进（仍为 v011）。
 - 合入 `prerelease`：`601aa328..6883570d`。
+
+## 8.046 第 011737 轮：新臂 —— 一轮的 branch 在判定和账本行里必须是同一个分支
+
+本轮无 perf 主张（timed path 已测穷），按 no_gate 工具轮走：只给
+`scripts/check_release_state.py` 增加一条只读读取臂，一个变量。
+
+关系：`branch` 说这轮在哪个分支上跑，它写两遍——写进回执旁那份判定，也写进归档
+它的账本行。已有臂一次只读一边（名字是否指这轮、是否是这轮被切出来的分支），于是
+两份记录可以各指一个分支而所有臂都不响，读者问「这轮建在什么上」会拿到两个答案。
+
+按轮读一条关系：两边都写了分支时名字必须逐字相同。实测：1357 轮两侧都写，1345 轮
+一致。12 处不一致是档案里两种漂移：11 轮的行写 `prerelease`、判定写工作分支（合并后
+手写行、行还没机器化的年代），以及 023003 的判定名在转录时丢了时间戳、成了
+`bench-dev-improved--agent1`。档案只追加不改写，故这 12 个列入
+`VERDICT_BRANCH_ECHO_GRANDFATHERED`。新臂：`_verdict_branch_is_the_rows_unbound`，17 个用例。

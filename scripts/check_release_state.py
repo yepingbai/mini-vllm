@@ -14257,6 +14257,62 @@ def _pytest_command_reads_the_scope_it_cites_unbound(root) -> list[str]:
     return bad
 
 
+VERDICT_BRANCH_ECHO_GRANDFATHERED = frozenset({"023003", "052241", "053951", "055436", "060611", "062055", "063237", "064602", "070003", "071002", "072002", "073003"})
+
+
+def _verdict_branch_is_the_rows_unbound(root) -> list[str]:
+    """The branch a verdict was written on must be the branch its row names.
+
+    ``branch`` says which branch the round ran on, and it is written twice: on the
+    verdict beside the receipt, and on the ledger row that archives the round.  The
+    arms that read a branch read one side at a time -- whether the name denotes the
+    round, whether it is the branch the round was cut from -- so the two records
+    could name different branches and every arm would stay green, leaving the
+    archive with two answers to "what was this round built on".
+
+    Read one relation per round: where both records state a branch, the names are
+    equal as written.  Measured: 1357 rounds state both and 1345 agree.  The twelve
+    that do not are the archive's two shapes of drift: eleven rounds whose row
+    files ``prerelease`` while the verdict files the working branch (the row was
+    written after the merge, by hand, in the era before the row was machine-filed),
+    and 023003, whose verdict name lost its timestamp in transcription and reads
+    ``bench-dev-improved--agent1``.  The archive is append-only, so they are listed
+    here rather than corrected.
+
+    Not judged: a round with no verdict pointer, a verdict that is not an object,
+    and a ``branch`` that is absent, empty or not a string on either side.
+    """
+    bad: list[str] = []
+    base = Path(root)
+    ledger = base / "benchmarks" / "ledger"
+    if not ledger.is_dir():
+        return bad
+    for path in sorted(ledger.glob("*.json")):
+        if path.stem in VERDICT_BRANCH_ECHO_GRANDFATHERED:
+            continue
+        row = load(path)
+        if not isinstance(row, dict):
+            continue
+        pointer = row.get("gate_artifact")
+        mine = row.get("branch")
+        if not isinstance(pointer, str) or not pointer.strip():
+            continue
+        if not isinstance(mine, str) or not mine.strip():
+            continue
+        verdict = load(base / pointer.strip())
+        if not isinstance(verdict, dict):
+            continue
+        theirs = verdict.get("branch")
+        if not isinstance(theirs, str) or not theirs.strip():
+            continue
+        if mine.strip() != theirs.strip():
+            bad.append(
+                f"{path.stem}: the row files branch {mine.strip()!r}, but the verdict "
+                f"beside its receipt files {theirs.strip()!r}"
+            )
+    return bad
+
+
 def _version_bundle_names_itself_unbound(root) -> list[str]:
     """A version bundle's manifest must name the version it is filed under.
 
@@ -16991,6 +17047,7 @@ def main() -> int:
     bad_pytest_scope_names_its_own_round = _pytest_scope_names_its_own_round_unbound(root)
     bad_verdict_base_sha_is_the_rows = _verdict_base_sha_is_the_rows_unbound(root)
     bad_pytest_command_reads_the_scope_it_cites = _pytest_command_reads_the_scope_it_cites_unbound(root)
+    bad_verdict_branch_is_the_rows = _verdict_branch_is_the_rows_unbound(root)
     bad_version_bundle_lists_only_files_it_holds = _version_bundle_lists_only_files_it_holds_unbound(root)
     bad_version_baseline_ref_is_the_prerelease = _version_baseline_ref_is_the_prerelease_unbound(root)
     bad_version_snapshot_follows_the_release_it_records = _version_snapshot_follows_the_release_it_records_unbound(root)
@@ -17721,6 +17778,9 @@ def main() -> int:
         (not bad_pytest_command_reads_the_scope_it_cites,
          "a pytest report's command does not read the scope it cites: "
          + "; ".join(bad_pytest_command_reads_the_scope_it_cites)),
+        (not bad_verdict_branch_is_the_rows,
+         "a round states two branches: "
+         + "; ".join(bad_verdict_branch_is_the_rows)),
         (not bad_version_bundle_lists_only_files_it_holds,
          "a version bundle lists a file it does not hold: "
          + "; ".join(bad_version_bundle_lists_only_files_it_holds)),
