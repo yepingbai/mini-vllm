@@ -56873,3 +56873,17 @@ id 清单，`proposals.approved` 是 TL 放行的那一个。臂把 `filed` 对�
   其中 A220 是本轮自身的 filed-approval 建议项，历轮同形）。
 - 无 perf 主张，`perf_index: null`，ledger `decision: rejected`，`tl_signoff: REJECTED`，
   版本链不推进（仍为 v011）。
+
+## 8.088 第 094718 轮：回执自己的套件大小就是它自己数出来的件数
+
+关系：上一轮把「大小必须是件数之和」读到了轮次自己那份 `pytest.json` 上；这一轮读它旁边的回执。
+一轮在 `no_gate.json` / `gate.json` / `proposals_decision.json` 里各自复述同一个 `test_suite` 块：
+`suite_size` 说切片里有多少用例，`passed`/`failed`/`errors`/`skipped` 说回来了什么。读大小的臂
+只开 `pytest.json` 这一个文件，于是回执可以在一个不是它自己块里件数的数字上复述切片：看板从
+回执取大小、从记录取件数，同一轮对两个读者是两个大小。
+
+按块读一条关系：`suite_size` 等于块里写下的那几项件数之和。块没写的件数不当作它声明的零
+——旧回执只留 `passed` 与 `failed`——每块只按它写下的那几项判。
+
+实测：272 个回执块写了 `suite_size`，每一处都正好是它自己块里那些件数之和。
+新臂：`_receipt_suite_size_is_the_counts_it_reports_unbound`，17 个用例。

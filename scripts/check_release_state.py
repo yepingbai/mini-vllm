@@ -15500,6 +15500,77 @@ def _quoted_result_line_is_the_passed_count_beside_it_unbound(root) -> list[str]
     return bad
 
 
+def _receipt_suite_size_is_the_counts_it_reports_unbound(root) -> list[str]:
+    """A receipt's suite block must state its size as the counts it reports.
+
+    The receipts a round files beside its run -- ``no_gate.json``, ``gate.json``
+    and ``proposals_decision.json`` -- each restate the suite in a ``test_suite``
+    block: ``suite_size`` is how many tests the slice held and ``passed`` /
+    ``failed`` / ``errors`` / ``skipped`` are what came back from it.  The arm
+    that reads the size reads the round's own ``pytest.json`` and only that file,
+    so a receipt can restate a slice size that is not the counts in the block it
+    writes: the board quotes the size from the receipt and the counts from the
+    record, and one round is two sizes to two readers.
+
+    Read one relation per block: ``suite_size`` equals the sum of the counts the
+    block states.  A count the block does not state is not read as a zero it
+    declared -- the older receipts keep only ``passed`` and ``failed`` -- so each
+    block is judged against the parts it writes and no other.
+
+    Measured: 272 receipt blocks state ``suite_size``, and every size is the sum
+    of the parts its own block writes.
+
+    Not judged: a block without ``suite_size``, a size that is not an integer
+    (``true`` is an integer in Python and is not a count), a block that states no
+    count at all, the round's own ``pytest.json`` (its own arm reads it), and a
+    file whose shape is not an object.
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    if not gates.is_dir():
+        return bad
+    parts = ("passed", "failed", "errors", "skipped")
+    receipts = ("no_gate.json", "gate.json", "proposals_decision.json")
+
+    def blocks(doc):
+        stack = [doc]
+        while stack:
+            node = stack.pop()
+            if isinstance(node, dict):
+                yield node
+                stack.extend(node.values())
+            elif isinstance(node, list):
+                stack.extend(node)
+
+    for path in sorted(gates.glob("*/*.json")):
+        if path.name not in receipts:
+            continue
+        doc = load(path)
+        if not isinstance(doc, dict):
+            continue
+        for block in blocks(doc):
+            size = block.get("suite_size")
+            if not isinstance(size, int) or isinstance(size, bool):
+                continue
+            stated = [
+                (name, block.get(name))
+                for name in parts
+                if isinstance(block.get(name), int)
+                and not isinstance(block.get(name), bool)
+            ]
+            if not stated:
+                continue
+            total = sum(value for _, value in stated)
+            if size != total:
+                breakdown = " + ".join(f"{name} {value}" for name, value in stated)
+                bad.append(
+                    f"{path.parent.name}: {path.name} says the suite holds {size} tests "
+                    f"but its own block counts {total} ({breakdown}), so the size the "
+                    "receipt restates is not the run it restates"
+                )
+    return bad
+
+
 def _version_bundle_names_itself_unbound(root) -> list[str]:
     """A version bundle's manifest must name the version it is filed under.
 
@@ -18255,6 +18326,7 @@ def main() -> int:
     bad_pytest_suite_size_is_the_counts_it_reports = _pytest_suite_size_is_the_counts_it_reports_unbound(root)
     bad_pytest_new_tests_are_the_growth_it_reports = _pytest_new_tests_are_the_growth_it_reports_unbound(root)
     bad_quoted_result_line_is_the_passed_count_beside_it = _quoted_result_line_is_the_passed_count_beside_it_unbound(root)
+    bad_receipt_suite_size_is_the_counts_it_reports = _receipt_suite_size_is_the_counts_it_reports_unbound(root)
     bad_version_bundle_lists_only_files_it_holds = _version_bundle_lists_only_files_it_holds_unbound(root)
     bad_version_baseline_ref_is_the_prerelease = _version_baseline_ref_is_the_prerelease_unbound(root)
     bad_version_snapshot_follows_the_release_it_records = _version_snapshot_follows_the_release_it_records_unbound(root)
@@ -19048,6 +19120,9 @@ def main() -> int:
         (not bad_quoted_result_line_is_the_passed_count_beside_it,
          "a receipt's quoted result line is not the passed count it files: "
          + "; ".join(bad_quoted_result_line_is_the_passed_count_beside_it)),
+        (not bad_receipt_suite_size_is_the_counts_it_reports,
+         "a receipt's suite size is not the counts its own block reports: "
+         + "; ".join(bad_receipt_suite_size_is_the_counts_it_reports)),
         (not bad_version_bundle_lists_only_files_it_holds,
          "a version bundle lists a file it does not hold: "
          + "; ".join(bad_version_bundle_lists_only_files_it_holds)),
