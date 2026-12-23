@@ -58126,3 +58126,30 @@ archive 里每条带数值 `itl_p99_ms` 的 trace 都必须 > 预算。
   + 本轮自身两条同形建议项：A220 filed-approval 与 A56 landed-commit 缩写，历轮同形）。
 - 无 perf 主张，`perf_index: null`，ledger `decision: rejected`，`tl_signoff: REJECTED`，
   版本链不推进（仍为 v011），B8 仍为 v011 冻结的 `78.76`。
+
+## 8.162 第 023240 轮：施工撤销，按 timeout 记录
+
+性能路线仍是测尽的，本轮去量 runbook 自己的编号：`## <major>.<minor>` 的编号必须逐节递增，
+重复或倒退就意味着某一节被改名、合并或插到了已有节之上，所有按节号写的引用都会指向另一段文字。
+实测 `{7: 476, 8: 162}` 共 638 节，0 处倒退、0 处重号，§8 最大 8.161，与刚落的 8.160/8.161 对得上。
+
+于是写了 `_runbook_sections_are_numbered_in_the_order_they_climb_unbound`（按 major 分块、
+每块内严格递增）与 19 个用例，`19 + 25 = 44 passed` 与 `tests/test_release_state.py` 一起全绿，
+并在 02:35:35 落了施工提交 `eb7b0ad4`。
+
+落完自查才发现同一条关系**已经被绑过两次**：`_runbook_sections_are_numbered_once_and_in_order_unbound`
+读的正是同一批 `## <major>.<minor>` 编号（唯一 + 全页严格递增），
+`_runbook_headings_are_distinct_and_in_order_unbound` 又把 §7 那一块按同样读法读了一遍。
+同一条关系上的第三个读取臂不是一条新臂；把它留在档案里只会让"新增一条只读臂"这句话变成
+同义反复。于是撤销：分支 reset 回 base `060481f2`、删掉测试模块，施工提交不进 `prerelease`。
+
+本轮另外两条也没占名额：
+1) BENCHMARK.md 声明的并发扫描轴与档案不符——S9 写 `C ∈ {1,4,16,32}`，档案只有 `S9_C1` 与 `S9_C8`，
+   声明的 4/16/32 从未跑过、跑过的 8 从未声明，1 处破例，太薄；
+2) `env.json.extra.scenarios` 声明的 `S0` 在档案里没有对应 trace——S0 探针把数字写进 `hw.json`，
+   破例本身是标准自己的设计，不是缺跑。
+
+T+6 已用尽且无可落地施工，按 timeout 记账释放：`failure_reasons: [construction_timeout]`，
+`perf_index` 记 `-`，定时路径一字未动，分支保留。测试与门禁均未跑，因此不写 `pytest.json`、
+不写 `test_suite`；切片仍是上一轮的 373 个文件、5975 项（本轮 reset 回 base，源码与测试一字未改）。
+版本链不推进（仍为 v011），B8 仍为 v011 冻结的 `78.76`。
