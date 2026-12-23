@@ -19065,6 +19065,87 @@ def _prompt_path_citations_resolve_in_the_tree_unbound(root) -> list[str]:
     return bad
 
 
+def _standard_clause_numbers_run_without_a_gap_unbound(root) -> list[str]:
+    """The release standard's clause numbers must run without a gap or a misfile.
+
+    ``docs/RELEASE_STANDARD.md`` is the page every round is judged against, and
+    it is cited **by clause number**: ``RELEASE_STANDARD.md:361`` names the
+    timeout close-out row, ``§4.2`` names the paired-comparison rule, and the
+    ledger's ``failure_reasons`` words come from the table under ``4.4``.  The
+    numbering is therefore a citation surface, not decoration: insert a ``##
+    5.`` without renumbering and every ``§6`` in the repo silently points one
+    section early; file a ``### 4.7`` under section 6 and the clause advertises
+    a parent it does not sit in.  Nothing read this page's numbering, so the
+    clauses were free to drift one at a time while each heading still looked
+    fine on its own.
+
+    Read: the top-level ``## <n>.`` headings must start at 0 and each next one
+    must be exactly one more than the last; every ``### <n>.<m>`` must sit under
+    the section ``n`` that is open at that point, open at ``1``, and each next
+    clause of that section must be exactly one more than the last.
+
+    Measured: 11 sections numbered 0..10, 17 clauses across 6 sections, 0 gaps,
+    0 clauses filed under a section that is not their parent.
+
+    Not judged: no ``docs/RELEASE_STANDARD.md``; a heading without a leading
+    number (``## G1：...`` style titles, ``### 必跑``); the clause titles and the
+    prose under them.
+    """
+    bad: list[str] = []
+    page = Path(root) / "docs" / "RELEASE_STANDARD.md"
+    if not page.is_file():
+        return bad
+    try:
+        lines = page.read_text(encoding="utf-8", errors="replace").splitlines()
+    except OSError:
+        return bad
+    section: int | None = None
+    seen: list[int] = []
+    clauses: dict[int, list[int]] = {}
+    for line in lines:
+        top = re.match(r"^## (\d+)\.\s", line)
+        if top:
+            number = int(top.group(1))
+            if not seen:
+                if number != 0:
+                    bad.append("the standard's first section is %d, not 0" % number)
+            elif number != seen[-1] + 1:
+                bad.append(
+                    "the standard skips from section %d to %d" % (seen[-1], number)
+                )
+            seen.append(number)
+            section = number
+            clauses.setdefault(number, [])
+            continue
+        sub = re.match(r"^### (\d+)\.(\d+)\s", line)
+        if not sub:
+            continue
+        parent, number = int(sub.group(1)), int(sub.group(2))
+        if section is None or parent != section:
+            bad.append(
+                "clause %d.%d is filed under section %s, not its own parent"
+                % (
+                    parent,
+                    number,
+                    "none" if section is None else str(section),
+                )
+            )
+            continue
+        held = clauses.setdefault(section, [])
+        if not held:
+            if number != 1:
+                bad.append(
+                    "section %d opens at clause %d, not 1" % (section, number)
+                )
+        elif number != held[-1] + 1:
+            bad.append(
+                "section %d jumps from clause %d to %d"
+                % (section, held[-1], number)
+            )
+        held.append(number)
+    return bad
+
+
 def _version_bundle_names_itself_unbound(root) -> list[str]:
     """A version bundle's manifest must name the version it is filed under.
 
@@ -21862,6 +21943,7 @@ def main() -> int:
     bad_prompt_steps = _prompt_steps_are_numbered_without_a_gap_unbound(root)
     bad_closed_door_citations = _closed_door_citations_name_a_door_the_table_holds_unbound(root)
     bad_prompt_path_citations = _prompt_path_citations_resolve_in_the_tree_unbound(root)
+    bad_standard_clauses = _standard_clause_numbers_run_without_a_gap_unbound(root)
     bad_version_bundle_lists_only_files_it_holds = _version_bundle_lists_only_files_it_holds_unbound(root)
     bad_version_baseline_ref_is_the_prerelease = _version_baseline_ref_is_the_prerelease_unbound(root)
     bad_version_snapshot_follows_the_release_it_records = _version_snapshot_follows_the_release_it_records_unbound(root)
@@ -22781,6 +22863,9 @@ def main() -> int:
         (not bad_prompt_path_citations,
          "the cycle prompt cites a path the tree cannot answer: "
          + "; ".join(bad_prompt_path_citations)),
+        (not bad_standard_clauses,
+         "the release standard's clause numbers no longer run without a gap: "
+         + "; ".join(bad_standard_clauses)),
         (not bad_version_bundle_lists_only_files_it_holds,
          "a version bundle lists a file it does not hold: "
          + "; ".join(bad_version_bundle_lists_only_files_it_holds)),
