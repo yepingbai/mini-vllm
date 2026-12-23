@@ -57494,3 +57494,25 @@ prefill 与 decode 两列的占比和毫秒数，表尾还印着"合计（N / M 
   其中 A220 是本轮自身的 filed-approval 建议项，历轮同形）。
 - 无 perf 主张，`perf_index: null`，ledger `decision: rejected`，`tl_signoff: REJECTED`，
   版本链不推进（仍为 v011），B8 仍为 v011 冻结的 `78.76`。
+## 8.128 第 191214 轮：页面说重复几次，归档里就得躺着几份
+
+关系：前几轮读的是页面上的数与图，这一轮读"一个点测了几次"。
+`RESULTS.md` 第 13 节写着「每点重复次数见 `env.json` 的 `extra.reps`（core 档 2 次，取中位数）；
+S6/S7 是 1 次」——这句话决定了读者怎么理解每个数的稳定性，而 raw 归档里
+`<scenario>_B<>_L<>_out<>_T<>_r<N>.jsonl` 的份数就是实际的重复次数。此前没有臂把这两件事对上：
+统计类臂数的是"表里有几行"（`summary.entries == len(entries)`），不是"同一个点被跑了几份"，
+于是归档少了或多了几次，页面的"取中位数"照样写着。
+
+读一条关系（每个点一条）：页面给这个场景写的重复次数，必须等于 raw 目录里同 stem 的文件份数，
+且份数编号为 r0…r(N-1)；页面写的 core 次数，必须等于 `env.json` 的 `extra.reps`。
+
+实测：17 条关系——1 条 core 次数 vs 探针的 `reps=2`，16 个点（S1 六个、S2 五个、S3 三个各 2 份，
+S6on/S6off 各 1 份）——全部对上，0 处不符。
+新臂：`_repeat_counts_are_the_runs_the_archive_holds_unbound`，17 个用例。
+
+不判：页面没写次数的场景（如 S8，页面未给它的重复次数）、名字里没有 `_rN` 后缀的 run（如 `S9_C1.jsonl`）、
+没有页面 / 没有 `env.json` / 没有 raw 目录的 archive，以及一个被点名的点都没有的归档。
+
+## 8.129 第 191214 轮：收敛结果与发布
+
+- 施工提交 `ae6d4800`（T+2m21s，在 T+6 盒内）。
