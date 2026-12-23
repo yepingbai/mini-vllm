@@ -7,7 +7,7 @@
 
 - 最近 accepted：`033005`，perf_index **1.100**
 - 累计 accepted 倍数（几何链乘，非端到端）：**2.837×**——11 版逐轮同轮 ABBA 比值连乘，非端到端 A/B；端点实测 2.01×（95% CI 1.90–2.11，gates/204001）
-- accepted / 总轮次：**11 / 1728**
+- accepted / 总轮次：**11 / 1729**
 - 最新 B1：**15.94 tok/s**；B8：**78.76 tok/s**；prefill512 TTFT：**902 ms**（最后一条 accepted：`033005` · 2026-12-03）
 
 ## perf_index 曲线
@@ -1825,6 +1825,7 @@ TL 批的是 `lane7-030321-row-dependent-decode-panel-count`：把 `mini_vllm/la
 | 1726 | `002402` | 2026-12-24T00:26:21 | rejected | — | — → — | — → — | — → — | None/None | read-only reporting surface only: one more reader arm reading the capacity section's own arithmetic back against the run's filed kvcache config; no runtime or scheduling change, so no perf claim and no version bump |
 | 1727 | `004636` | 2026-12-24T00:47:41 | rejected | — | — → — | — → — | — → — | None/None | read-only reporting surface only: one more reader arm reading the run's filed ceilings back against the traces it served; no runtime or scheduling change, so no perf claim and no version bump |
 | 1728 | `010843` | 2026-12-24T01:11:51 | rejected | — | — → — | — → — | — → — | None/None | read-only reporting surface only: one more reader arm reading the published processor share back against the denominator the page names; no runtime or scheduling change, so no perf claim and no version bump |
+| 1729 | `014845` | 2026-12-24T01:52:47 | rejected | — | — → — | — → — | — → — | None/None | read-only reporting surface only: one more reader arm resolving the closed-doors table's citations the way the page's own legend reads them; no runtime or scheduling change, so no perf claim and no version bump |
 
 ## 读图规则
 

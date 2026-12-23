@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-24T01:34:20+0800",
+ "generated_at": "2026-12-24T01:52:55+0800",
  "git": {
-  "branch": "prerelease",
-  "head_sha": "f70188c9",
-  "head_subject": "bench: re-stamp cycle 010843 boards after the ledger row"
+  "branch": "bench-dev-improved-014845-agent1",
+  "head_sha": "a0796c91",
+  "head_subject": "bench: file cycle 014845 decision record and arm section"
  },
  "summary": {
-  "cycles": 1728,
+  "cycles": 1729,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 1.0995477010754384,
@@ -20747,6 +20747,18 @@
    "n": 1728,
    "run_id": "010843",
    "created_at": "2026-12-24T01:11:51+08:00",
+   "decision": "rejected",
+   "perf_index": null,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 1729,
+   "run_id": "014845",
+   "created_at": "2026-12-24T01:52:47",
    "decision": "rejected",
    "perf_index": null,
    "cumulative": 2.8371683108159402,
