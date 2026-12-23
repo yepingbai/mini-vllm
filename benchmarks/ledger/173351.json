@@ -64,13 +64,13 @@
  "one_variable": true,
  "passed": false,
  "proposals": {
-  "approved": "170603-p1",
+  "approved": "173351-p1",
   "filed": [
-   "170603-p1",
-   "170603-p2",
-   "170603-p3"
+   "173351-p1",
+   "173351-p2",
+   "173351-p3"
   ],
-  "record": "benchmarks/results/gates/170603/proposals_decision.json"
+  "record": "benchmarks/results/gates/173351/proposals_decision.json"
  },
  "test_suite": {
   "files": 354,
