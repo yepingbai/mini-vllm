@@ -1,9 +1,9 @@
 {
- "generated_at": "2026-12-24T01:52:55+0800",
+ "generated_at": "2026-12-24T02:06:00+0800",
  "git": {
-  "branch": "bench-dev-improved-014845-agent1",
-  "head_sha": "a0796c91",
-  "head_subject": "bench: file cycle 014845 decision record and arm section"
+  "branch": "prerelease",
+  "head_sha": "439a0f78",
+  "head_subject": "bench: publish cycle 014845 artifacts"
  },
  "summary": {
   "cycles": 1729,
@@ -20758,7 +20758,7 @@
   {
    "n": 1729,
    "run_id": "014845",
-   "created_at": "2026-12-24T01:52:47",
+   "created_at": "2026-12-24T01:52:47+08:00",
    "decision": "rejected",
    "perf_index": null,
    "cumulative": 2.8371683108159402,

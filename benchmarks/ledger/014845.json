@@ -2,7 +2,7 @@
  "schema_version": 1,
  "run_id": "014845",
  "cycle": "014845",
- "created_at": "2026-12-24T01:52:47",
+ "created_at": "2026-12-24T01:52:47+08:00",
  "branch": "bench-dev-improved-014845-agent1",
  "proposal_id": "014845-p1",
  "agent": "agent1",
