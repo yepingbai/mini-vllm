@@ -57190,3 +57190,15 @@ KV 峰值取了另一次运行的——四个数字各自看都合理，横向�
 
 不判：没有 registry 或没有账本条目的树、解析不出或不是对象的 registry、
 不是字符串的摘要——那是 registry 形状臂的问题，缺摘要不是错的摘要。
+
+## 8.109 第 140355 轮：收敛结果与发布
+
+- 施工提交 `287fd2ad`（T+2m20s，在 T+6 盒内）；产物提交 `c97a7a56`；决策提交 `d64f01f8`
+  （`prerelease` 上顺次为 `ce5a5610`、`af2f654b`、`83b632d8`）。
+- 切片：346 → 347 个文件（新增 1 个测试模块），`5494 + 17 = 5511`；
+  实际全量切片 `5511 passed in 527.22s`，与预测一致。
+- `check_release_state.py --ref HEAD` → `problems: []`；
+  `check_evidence.py` → `RESULT: PASS`，`ERRORS: 0`，`WARNINGS: 1002`（全部为既有建议项，
+  其中 A220 是本轮自身的 filed-approval 建议项，历轮同形）。
+- 无 perf 主张，`perf_index: null`，ledger `decision: rejected`，`tl_signoff: REJECTED`，
+  版本链不推进（仍为 v011）。
