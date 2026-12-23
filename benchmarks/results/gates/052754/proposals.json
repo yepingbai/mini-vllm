@@ -1,0 +1,50 @@
+{
+ "run_id": "052754",
+ "cycle": "052754",
+ "branch": "bench-dev-improved-052754-agent1",
+ "filed_at": "2026-12-24T05:29:10+08:00",
+ "proposals": [
+  {
+   "id": "052754-p1",
+   "lane": "release",
+   "title": "发布标准的条款号必须连续且归位",
+   "relation": "docs/RELEASE_STANDARD.md 的 `## n.` / `### n.m` -> 0..N 与父节内 1..M 连续",
+   "measured": {
+    "binds": 17,
+    "breaks": 0,
+    "detail": "11 个顶层节 0..10、6 个节下 17 条子条款，0 断号、0 记错父节"
+   },
+   "read_only": true,
+   "one_variable": true,
+   "filed_at": "2026-12-24T05:29:10+08:00"
+  },
+  {
+   "id": "052754-p2",
+   "lane": "release",
+   "title": "docs/*.md 引的 `scripts/*.py` 必须在树里存在",
+   "relation": "docs 里的 scripts 路径引用 -> 树内文件",
+   "measured": {
+    "binds": 16,
+    "breaks": 5,
+    "detail": "16 个被引脚本里 5 个不在树上：`scripts/x.py`、`scripts/../scripts/x.py` 是示例占位，`atomic_io.py`/`land_verified.py`/`make_ledger_row.py` 是旧名"
+   },
+   "read_only": true,
+   "one_variable": true,
+   "filed_at": "2026-12-24T05:29:10+08:00"
+  },
+  {
+   "id": "052754-p3",
+   "lane": "methodology",
+   "title": "`§N.M` 小节引用必须解析到某一页的标题",
+   "relation": "`§N.M` -> 某页 `## N.` / `### N.M` 标题",
+   "measured": {
+    "binds": 2104,
+    "breaks": 0,
+    "detail": "2104 处 `§` 引用散在 16 页，各自指自己正文里别的页面的小节（如 ANALYSIS_ROUNDS_VS_REPEATS 引 §7.26/§7.53 指向别的分析页），没有可判定的解析基准"
+   },
+   "read_only": true,
+   "one_variable": true,
+   "filed_at": "2026-12-24T05:29:10+08:00"
+  }
+ ]
+}
