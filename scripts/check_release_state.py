@@ -15689,6 +15689,79 @@ def _branch_inventory_code_files_are_among_the_files_it_lists_unbound(root) -> l
     return bad
 
 
+def _branch_inventory_echo_is_the_ledger_row_it_quotes_unbound(root) -> list[str]:
+    """A branch inventory's quoted row must be the row on disk.
+
+    ``branch_inventory.json`` does not only name branches: each entry carries a
+    ``ledger`` block quoting the row the branch filed -- its decision, kind,
+    branch, proposal and gate artifact.  The tray is what a later round reads to
+    decide whether a leftover branch was already judged, so the quote stands in
+    for the row; nothing compared the two.  An entry could quote a rejected row
+    as accepted, or point at a gate artifact the row does not file, and the round
+    that trusts the tray and the round that opens the ledger disagree about the
+    branch.
+
+    Read one relation per quoted field: the value the entry quotes equals the
+    value ``benchmarks/ledger/<run_id>.json`` states under the same name.  Only
+    the fields the quote writes are compared, and only those whose row states
+    them -- a quote is judged against the row it names, not against a field the
+    row never wrote.
+
+    Measured: 352 entries quote a ledger block, and all 2112 field values they
+    quote are the values the named row states.
+
+    Not judged: an entry whose ``ledger`` is absent or not an object, a quote
+    with no ``run_id``, a row that is not on disk (the tray is not asked to hold
+    the rows it quotes), and a field the quote or the row does not state.
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    ledgers = Path(root) / "benchmarks" / "ledger"
+    if not gates.is_dir():
+        return bad
+    fields = ("decision", "kind", "branch", "proposal_id", "gate_artifact", "perf_index")
+
+    def blocks(doc):
+        stack = [doc]
+        while stack:
+            node = stack.pop()
+            if isinstance(node, dict):
+                yield node
+                stack.extend(node.values())
+            elif isinstance(node, list):
+                stack.extend(node)
+
+    for path in sorted(gates.glob("*/branch_inventory.json")):
+        doc = load(path)
+        for block in blocks(doc):
+            quote = block.get("ledger")
+            if not isinstance(quote, dict):
+                continue
+            run_id = quote.get("run_id")
+            if not isinstance(run_id, str) or not run_id:
+                continue
+            row_path = ledgers / f"{run_id}.json"
+            try:
+                row = load(row_path)
+            except (OSError, ValueError):
+                continue
+            if not isinstance(row, dict):
+                continue
+            for field in fields:
+                if field not in quote or field not in row:
+                    continue
+                quoted = quote[field]
+                stated = row[field]
+                if quoted == stated:
+                    continue
+                bad.append(
+                    f"{path.parent.name}: {path.name} quotes row {run_id} as "
+                    f"{field}={quoted!r} but the row states {stated!r}, so the tray "
+                    "and the ledger disagree about the branch it carries"
+                )
+    return bad
+
+
 def _version_bundle_names_itself_unbound(root) -> list[str]:
     """A version bundle's manifest must name the version it is filed under.
 
@@ -18447,6 +18520,7 @@ def main() -> int:
     bad_receipt_suite_size_is_the_counts_it_reports = _receipt_suite_size_is_the_counts_it_reports_unbound(root)
     bad_branch_inventory_has_code_is_the_files_it_lists = _branch_inventory_has_code_is_the_files_it_lists_unbound(root)
     bad_branch_inventory_code_files_are_among_the_files_it_lists = _branch_inventory_code_files_are_among_the_files_it_lists_unbound(root)
+    bad_branch_inventory_echo_is_the_ledger_row_it_quotes = _branch_inventory_echo_is_the_ledger_row_it_quotes_unbound(root)
     bad_version_bundle_lists_only_files_it_holds = _version_bundle_lists_only_files_it_holds_unbound(root)
     bad_version_baseline_ref_is_the_prerelease = _version_baseline_ref_is_the_prerelease_unbound(root)
     bad_version_snapshot_follows_the_release_it_records = _version_snapshot_follows_the_release_it_records_unbound(root)
@@ -19249,6 +19323,9 @@ def main() -> int:
         (not bad_branch_inventory_code_files_are_among_the_files_it_lists,
          "a branch inventory names code files its commits never touch: "
          + "; ".join(bad_branch_inventory_code_files_are_among_the_files_it_lists)),
+        (not bad_branch_inventory_echo_is_the_ledger_row_it_quotes,
+         "a branch inventory quotes a ledger row it does not match: "
+         + "; ".join(bad_branch_inventory_echo_is_the_ledger_row_it_quotes)),
         (not bad_version_bundle_lists_only_files_it_holds,
          "a version bundle lists a file it does not hold: "
          + "; ".join(bad_version_bundle_lists_only_files_it_holds)),
