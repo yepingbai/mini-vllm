@@ -18421,6 +18421,83 @@ def _scan_rows_average_the_traces_they_stand_for_unbound(root) -> list[str]:
     return bad
 
 
+def _slo_verdict_is_the_p99_column_unbound(root) -> list[str]:
+    """A page's "no configuration meets this" must be its own p99 column.
+
+    ``RESULTS.md`` §11 states the interactive budget in its heading (``ITL p99 ≤
+    50 ms``) and then closes the section with a universal negative: no
+    configuration reaches it.  That sentence is a scan of the ``itl_p99_ms``
+    column of every archived trace, so the column has to be on the same side of
+    the budget the verdict claims -- otherwise the page tells a reader that CPU
+    serving cannot hit a latency target it in fact hit, and the next round starts
+    from a ceiling that was never there.
+    """
+    page = root / "benchmarks" / "results" / "RESULTS.md"
+    if not page.exists():
+        return []
+    try:
+        text = page.read_text(encoding="utf-8", errors="replace")
+    except OSError:
+        return []
+    heading = re.search(r"(?m)^##\s+11\.\s*[^\n]*SLO[^\n]*$", text)
+    if not heading:
+        return []
+    budget = re.search(r"ITL p99\s*[≤<=]+\s*([0-9.]+)\s*ms", heading.group(0))
+    if not budget:
+        return []
+    stated = None
+    for line in text[heading.end():].splitlines():
+        if line.startswith("## "):
+            break
+        match = re.search(
+            r"没有任何配置\**\s*达到\s*ITL p99\s*[≤<=]+\s*([0-9.]+)\s*ms", line
+        )
+        if match:
+            stated = float(match.group(1))
+            break
+    if stated is None:
+        return []
+    threshold = float(budget.group(1))
+    bad: list[str] = []
+    if abs(stated - threshold) > 1e-9:
+        bad.append(
+            "a results page sets the interactive budget at %s ms in its heading, "
+            "but the verdict beneath it claims the budget is %s ms"
+            % (budget.group(1), match.group(1))
+        )
+    raw = root / "benchmarks" / "results" / "raw"
+    if not raw.is_dir():
+        return bad
+    for path in sorted(raw.glob("*.jsonl")):
+        record = None
+        try:
+            with path.open(encoding="utf-8", errors="replace") as handle:
+                for line in handle:
+                    line = line.strip()
+                    if not line:
+                        continue
+                    try:
+                        entry = json.loads(line)
+                    except ValueError:
+                        continue
+                    if isinstance(entry, dict) and entry.get("type") == "summary":
+                        record = entry
+                        break
+        except OSError:
+            continue
+        if record is None:
+            continue
+        value = record.get("itl_p99_ms")
+        if isinstance(value, bool) or not isinstance(value, (int, float)):
+            continue
+        if value <= threshold:
+            bad.append(
+                "a results page says no configuration meets ITL p99 <= %s ms, but %s "
+                "files %s ms" % (budget.group(1), path.name, value)
+            )
+    return bad
+
+
 def _version_bundle_names_itself_unbound(root) -> list[str]:
     """A version bundle's manifest must name the version it is filed under.
 
@@ -21208,6 +21285,7 @@ def main() -> int:
     bad_trace_wall_is_its_slowest_request = _trace_wall_is_the_slowest_request_it_ran_unbound(root)
     bad_cache_occupancy_is_per_request = _cache_occupancy_is_per_request_under_one_shape_unbound(root)
     bad_scan_rows_average_their_traces = _scan_rows_average_the_traces_they_stand_for_unbound(root)
+    bad_slo_verdict_is_the_p99_column = _slo_verdict_is_the_p99_column_unbound(root)
     bad_version_bundle_lists_only_files_it_holds = _version_bundle_lists_only_files_it_holds_unbound(root)
     bad_version_baseline_ref_is_the_prerelease = _version_baseline_ref_is_the_prerelease_unbound(root)
     bad_version_snapshot_follows_the_release_it_records = _version_snapshot_follows_the_release_it_records_unbound(root)
@@ -22097,6 +22175,9 @@ def main() -> int:
         (not bad_scan_rows_average_their_traces,
          "a published thread-scan row is not the average of the traces it stands for: "
          + "; ".join(bad_scan_rows_average_their_traces)),
+        (not bad_slo_verdict_is_the_p99_column,
+         "a published SLO verdict is not the archive's own p99 column: "
+         + "; ".join(bad_slo_verdict_is_the_p99_column)),
         (not bad_version_bundle_lists_only_files_it_holds,
          "a version bundle lists a file it does not hold: "
          + "; ".join(bad_version_bundle_lists_only_files_it_holds)),
