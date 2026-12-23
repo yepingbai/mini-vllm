@@ -1,0 +1,47 @@
+{
+ "run_id": "180619",
+ "cycle": "180619",
+ "branch": "bench-dev-improved-180619-agent1",
+ "filed_at": "2026-12-23T18:09:57+08:00",
+ "proposals": [
+  {
+   "id": "180619-p1",
+   "lane": "tooling",
+   "title": "figs/s1_threads.svg 上每个画出来的点，必须是 summary.csv 里那一行记的 tok/s",
+   "relation": "plotted vertex -> (threads, tok/s) through the figure's own tick labels == summary.csv S1 row",
+   "measured": {
+    "binds": 6,
+    "breaks": 0
+   },
+   "read_only": true,
+   "one_variable": true,
+   "filed_at": "2026-12-23T18:09:57+08:00"
+  },
+  {
+   "id": "180619-p2",
+   "lane": "tooling",
+   "title": "figs/s3_prompt.svg 的折点必须重画 summary.csv 里同名 prompt 长度那一行",
+   "relation": "plotted vertex -> TTFT == summary.csv S3 row",
+   "measured": {
+    "binds": 3,
+    "breaks": 0
+   },
+   "read_only": true,
+   "one_variable": true,
+   "filed_at": "2026-12-23T18:09:57+08:00"
+  },
+  {
+   "id": "180619-p3",
+   "lane": "tooling",
+   "title": "figs/s2_batch.svg 两条线必须重画 summary.csv 里 S2 两列",
+   "relation": "plotted vertex -> tok/s and ITL == summary.csv S2 row",
+   "measured": {
+    "binds": 10,
+    "breaks": 0
+   },
+   "read_only": true,
+   "one_variable": true,
+   "filed_at": "2026-12-23T18:09:57+08:00"
+  }
+ ]
+}
