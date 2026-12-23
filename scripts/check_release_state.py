@@ -18839,6 +18839,61 @@ def _closed_door_rows_are_numbered_without_a_gap_unbound(root) -> list[str]:
     return bad
 
 
+def _retraction_citations_name_a_registered_withdrawal_unbound(root) -> list[str]:
+    """A ``DD<n>-E<m>`` citation must name a withdrawal the closed-doors page filed.
+
+    ``docs/CLOSED_DOORS.md`` shuts routes by measurement, and when one of its own
+    numbers is later retracted the page files a ``DD<n>-E<m>`` 作废登记 entry
+    (``DD1-E1`` retracts #1's ``1.0397*`` ceiling and the conclusion drawn from
+    it).  The runbook and this prompt then cite that id by name as the reason a
+    route stays closed even though its arithmetic was withdrawn -- so an id is a
+    pointer into the registry, not decoration.  Nothing tied the two halves: a
+    citation to ``DD9-E1`` (a typo, or an entry deleted while its citations
+    stayed) would read as "the withdrawal is on file" while the registry holds
+    nothing under that id, and the round reading it cannot tell whether the door
+    is retired or merely misquoted.
+
+    Read: the registered ids are the bold lead-ins of the page's registration
+    entries (``**DD1-E1：...``); every ``DD<n>-E<m>`` token in any
+    ``docs/*.md`` page must be one of them.
+
+    Measured: 1 registered id (``DD1-E1``), 3 pages citing it
+    (``CLOSED_DOORS.md``, ``CYCLE_RUNBOOK.md``, ``SCHEDULED_CYCLE_PROMPT.md``),
+    0 citations left dangling.
+
+    Not judged: no ``docs/CLOSED_DOORS.md`` (the registry is then absent and no
+    page is read against it); a page that does not exist; and prose that spells
+    the register without the ``DD<n>-E<m>`` shape.
+    """
+    bad: list[str] = []
+    page = Path(root) / "docs" / "CLOSED_DOORS.md"
+    if not page.is_file():
+        return bad
+    try:
+        registry = page.read_text(encoding="utf-8", errors="replace")
+    except OSError:
+        return bad
+    filed = set(re.findall(r"^\s*[-*]?\s*\*\*(DD\d+-E\d+)", registry, re.M))
+    for other in sorted((Path(root) / "docs").glob("*.md")):
+        if other == page or not other.is_file():
+            continue
+        try:
+            text = other.read_text(encoding="utf-8", errors="replace")
+        except OSError:
+            continue
+        seen: set[str] = set()
+        for ident in re.findall(r"\b(DD\d+-E\d+)\b", text):
+            if ident in filed or ident in seen:
+                continue
+            seen.add(ident)
+            bad.append(
+                "docs/%s cites %s, but docs/CLOSED_DOORS.md registers no such "
+                "withdrawal, so the sentence points at a retraction that is not "
+                "on file" % (other.name, ident)
+            )
+    return bad
+
+
 def _version_bundle_names_itself_unbound(root) -> list[str]:
     """A version bundle's manifest must name the version it is filed under.
 
@@ -21632,6 +21687,7 @@ def main() -> int:
     bad_published_cpu_share = _published_cpu_share_stays_under_its_denominator_unbound(root)
     bad_closed_door_evidence = _closed_door_evidence_resolves_as_its_legend_reads_unbound(root)
     bad_closed_door_rows = _closed_door_rows_are_numbered_without_a_gap_unbound(root)
+    bad_retraction_citations = _retraction_citations_name_a_registered_withdrawal_unbound(root)
     bad_version_bundle_lists_only_files_it_holds = _version_bundle_lists_only_files_it_holds_unbound(root)
     bad_version_baseline_ref_is_the_prerelease = _version_baseline_ref_is_the_prerelease_unbound(root)
     bad_version_snapshot_follows_the_release_it_records = _version_snapshot_follows_the_release_it_records_unbound(root)
@@ -22539,6 +22595,9 @@ def main() -> int:
         (not bad_closed_door_rows,
          "the closed-door table's row numbers no longer run 1..N: "
          + "; ".join(bad_closed_door_rows)),
+        (not bad_retraction_citations,
+         "a citation names a withdrawal the closed-doors page never filed: "
+         + "; ".join(bad_retraction_citations)),
         (not bad_version_bundle_lists_only_files_it_holds,
          "a version bundle lists a file it does not hold: "
          + "; ".join(bad_version_bundle_lists_only_files_it_holds)),
