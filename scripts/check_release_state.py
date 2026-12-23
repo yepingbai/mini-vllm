@@ -16379,6 +16379,94 @@ def _registry_digest_is_the_archive_it_pins_unbound(root) -> list[str]:
     return bad
 
 
+def _dashboard_delta_is_the_ratio_of_the_numbers_beside_it_unbound(root) -> list[str]:
+    """A percentage the board prints beside two numbers must be their ratio.
+
+    ``dashboard.json``'s summary states, for each of the three series it plots
+    (``b1``, ``b8``, ``prefill_ms``), a delta string such as ``+106.1% vs #1``.
+    The string is what a reader quotes when asked how far the project has come:
+    it names a percentage and the cycle it is measured from.  Nothing recomputed
+    it, so a summary could keep ``+106.1%`` beside numbers that moved, and the
+    headline would still read as a measurement of the series it sits in.
+
+    Read one relation per series: the percentage in ``<key>_delta`` equals the
+    change from the cycle the string names to the value the summary states,
+    rounded the way the writer rounds it (one decimal, explicit sign), and the
+    cycle the string names is one the board plots.
+
+    Measured: 3 series, all 3 percentages equal the ratio of the two numbers
+    beside them and all 3 name cycle #1.
+
+    Not judged: a board without a summary or without plotted cycles, a series
+    either side of which is not a number, a delta that is not a string, and a
+    delta without the ``% vs #N`` shape -- the dashboard shape arms report a
+    board that will not parse, and a missing delta is not a wrong one.
+    """
+    bad: list[str] = []
+    results = Path(root) / "benchmarks" / "results"
+    path = results / "dashboard" / "dashboard.json"
+    if not path.is_file():
+        return bad
+    try:
+        with path.open(encoding="utf-8") as handle:
+            board = json.load(handle)
+    except (OSError, ValueError):
+        return bad
+    if not isinstance(board, dict):
+        return bad
+    summary = board.get("summary")
+    cycles = board.get("cycles")
+    if not isinstance(summary, dict) or not isinstance(cycles, list):
+        return bad
+    numbered: dict[int, dict] = {}
+    for point in cycles:
+        if not isinstance(point, dict):
+            continue
+        number = point.get("n")
+        if isinstance(number, bool) or not isinstance(number, int):
+            continue
+        numbered[number] = point
+    if not numbered:
+        return bad
+    pattern = re.compile(r"^([+-]\d+(?:\.\d+)?)% vs #(\d+)$")
+
+    def number(value):
+        if isinstance(value, bool) or not isinstance(value, (int, float)):
+            return None
+        return float(value)
+
+    for value_key in ("b1", "b8", "prefill_ms"):
+        stated = summary.get(value_key + "_delta")
+        if not isinstance(stated, str):
+            continue
+        match = pattern.match(stated.strip())
+        if match is None:
+            continue
+        reported = float(match.group(1))
+        ordinal = int(match.group(2))
+        base = numbered.get(ordinal)
+        if base is None:
+            bad.append(
+                f"dashboard.json states {value_key}_delta={stated!r}, but the board "
+                f"plots no cycle #{ordinal}, so the percentage names a baseline "
+                "the page does not hold"
+            )
+            continue
+        start = number(base.get(value_key))
+        end = number(summary.get(value_key))
+        if start is None or end is None or start == 0.0:
+            continue
+        computed = round((end / start - 1.0) * 100.0, 1)
+        if abs(computed - reported) > 0.05:
+            bad.append(
+                f"dashboard.json states {value_key}_delta={stated!r}, but its own "
+                f"numbers give {value_key} {start!r} at cycle #{ordinal} and "
+                f"{end!r} at the latest cycle, a change of {computed:+.1f}%, so the "
+                "headline quotes a movement the series it sits beside does not show"
+            )
+    return bad
+
+
 def _version_bundle_names_itself_unbound(root) -> list[str]:
     """A version bundle's manifest must name the version it is filed under.
 
@@ -19145,6 +19233,7 @@ def main() -> int:
     bad_results_row_identity_is_the_run_it_summarizes = _results_row_identity_is_the_run_it_summarizes_unbound(root)
     bad_results_row_counts_are_the_numbers_its_traces_state = _results_row_counts_are_the_numbers_its_traces_state_unbound(root)
     bad_registry_digest_is_the_archive_it_pins = _registry_digest_is_the_archive_it_pins_unbound(root)
+    bad_dashboard_delta_is_the_ratio_beside_it = _dashboard_delta_is_the_ratio_of_the_numbers_beside_it_unbound(root)
     bad_version_bundle_lists_only_files_it_holds = _version_bundle_lists_only_files_it_holds_unbound(root)
     bad_version_baseline_ref_is_the_prerelease = _version_baseline_ref_is_the_prerelease_unbound(root)
     bad_version_snapshot_follows_the_release_it_records = _version_snapshot_follows_the_release_it_records_unbound(root)
@@ -19971,6 +20060,9 @@ def main() -> int:
         (not bad_registry_digest_is_the_archive_it_pins,
          "a registry pins a ledger digest its own archive does not hash to: "
          + "; ".join(bad_registry_digest_is_the_archive_it_pins)),
+        (not bad_dashboard_delta_is_the_ratio_beside_it,
+         "a dashboard quotes a delta its own series does not show: "
+         + "; ".join(bad_dashboard_delta_is_the_ratio_beside_it)),
         (not bad_version_bundle_lists_only_files_it_holds,
          "a version bundle lists a file it does not hold: "
          + "; ".join(bad_version_bundle_lists_only_files_it_holds)),
