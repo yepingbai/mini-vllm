@@ -1,0 +1,38 @@
+{
+ "run_id": "002402",
+ "cycle": "002402",
+ "branch": "bench-dev-improved-002402-agent1",
+ "base_sha": "a841430a144a4593e62c106d8a144c0722b6a527",
+ "filed": [
+  "002402-p1",
+  "002402-p2",
+  "002402-p3"
+ ],
+ "lane_count": 3,
+ "approved": {
+  "id": "002402-p1",
+  "title": "页面解释容量曲线时乘出来的池子，必须是 env.json 记录的那两个因子之积",
+  "landed": {
+   "commit": "57fa8097",
+   "files": [
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_capacity_budget.py",
+    "docs/CYCLE_RUNBOOK.md"
+   ]
+  }
+ },
+ "rejected": [
+  {
+   "id": "002402-p2",
+   "reason": "读得通（2 行与 raw/S9_C1、S9_C8 的 e2e_p50/e2e_p99/out_tok_s 完全一致，0 处不符），但读法同族：页面上的一行就是它背后那条 trace 的原样读数，这正是 232143 落的「行 = 它代表的 trace 的聚合」在这张表上的退化情形（rep 数为 1，聚合即恒等），不重复占名额"
+  },
+  {
+   "id": "002402-p3",
+   "reason": "读法被自己的测量否掉一半：C=8 的 51.65/52.033=0.9926 确实写成 0.99，但 C=1 的 12.34/12.785=0.9647 被写成 0.97（差 0.0053，超出两位取整），说明页面那个比值的参照不是 S2 的均值；且它属已落地的「速率/占比可重算」族，不占名额。该偏差已记入 runbook"
+  }
+ ],
+ "one_variable": true,
+ "tl_approval": "APPROVED:002402-p1",
+ "tl_signoff": "APPROVED",
+ "decided_at": "2026-12-24T00:26:20+08:00"
+}
