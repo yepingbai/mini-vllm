@@ -1,0 +1,38 @@
+{
+ "run_id": "050601",
+ "cycle": "050601",
+ "branch": "bench-dev-improved-050601-agent1",
+ "base_sha": "2268fd7246737f906bc78aec4f39d0e9b9a7d6c0",
+ "filed": [
+  "050601-p1",
+  "050601-p2",
+  "050601-p3"
+ ],
+ "lane_count": 3,
+ "approved": {
+  "id": "050601-p1",
+  "title": "Prompt 引的 `路径:行号` 必须在树里还答得上",
+  "landed": {
+   "commit": "5194d69a",
+   "files": [
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_prompt_path_citations.py",
+    "docs/CYCLE_RUNBOOK.md"
+   ]
+  }
+ },
+ "rejected": [
+  {
+   "id": "050601-p2",
+   "reason": "读法被自己的测量否掉（已被覆盖）：16 行全部带反引号证据，而「证据列必须有反引号 token」正是 014845 的证据解析臂已经绑定的关系的一半——空格子在那条臂里同样会报错，本轮再提就是同一关系的子集，不占名额"
+  },
+  {
+   "id": "050601-p3",
+   "reason": "读法被自己的测量否掉：Prompt 128 个反引号 token 里 74 个是命令片段、字段名与判决词（`--rounds`、`APPROVED:<id>`、`timeout`），不是路径；把它们都当路径会误判 74 处，关系不成立，不占名额"
+  }
+ ],
+ "one_variable": true,
+ "tl_approval": "APPROVED:050601-p1",
+ "tl_signoff": "APPROVED",
+ "decided_at": "2026-12-24T05:06:40+08:00"
+}
