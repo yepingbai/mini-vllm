@@ -18498,6 +18498,95 @@ def _slo_verdict_is_the_p99_column_unbound(root) -> list[str]:
     return bad
 
 
+def _capacity_budget_is_the_config_it_multiplies_unbound(root) -> list[str]:
+    """A page's pool size must be the product of the factors the run filed.
+
+    ``RESULTS.md`` §7 explains its capacity curve by multiplying the pool: "本次
+    固定 ``num_kvcache_blocks=128`` × ``block_size=32`` = **4096 token** 的池子，
+    而 B=8 × L_in=512 就要 4096 token".  Every one of those numbers is recorded
+    once, in ``env.json``'s ``extra.kvcache``, and the section's argument (this
+    curve measures memory, not compute) is exactly the arithmetic of those four
+    numbers.  Reading the page's arithmetic back against the run's own config is
+    what keeps a section from explaining a curve with a pool the run never had.
+    """
+    page = root / "benchmarks" / "results" / "RESULTS.md"
+    env = root / "benchmarks" / "results" / "env.json"
+    if not page.exists() or not env.exists():
+        return []
+    try:
+        text = page.read_text(encoding="utf-8", errors="replace")
+        probe = json.loads(env.read_text(encoding="utf-8", errors="replace"))
+    except (OSError, ValueError):
+        return []
+    section = ""
+    for block in re.split(r"(?m)^##\s+", text):
+        lines = block.splitlines()
+        if lines and "容量上限" in lines[0]:
+            section = block
+            break
+    if not section:
+        return []
+    fixed = re.search(
+        r"num_kvcache_blocks[`\s]*=[`\s]*(\d+)[`\s]*[×x][`\s]*"
+        r"(?:block_size[`\s]*=[`\s]*)?(\d+)[`\s]*=[`\s]*\**_?[`\s]*([\d,]+)[`\s]*token",
+        section,
+    )
+    need = re.search(
+        r"B[`\s]*=[`\s]*(\d+)[`\s]*[×x][`\s]*L_in[`\s]*=[`\s]*(\d+)[`\s]*就要[`\s]*"
+        r"([\d,]+)[`\s]*token",
+        section,
+    )
+    if not fixed and not need:
+        return []
+    extra = probe.get("extra") if isinstance(probe, dict) else None
+    kvcache = extra.get("kvcache") if isinstance(extra, dict) else None
+    if not isinstance(kvcache, dict):
+        kvcache = {}
+    number = lambda value: int(str(value).replace(",", ""))  # noqa: E731
+    bad: list[str] = []
+    pool = None
+    if fixed is not None:
+        blocks, size, stated = number(fixed.group(1)), number(fixed.group(2)), number(fixed.group(3))
+        filed_blocks = kvcache.get("num_blocks")
+        filed_size = kvcache.get("block_size")
+        if isinstance(filed_blocks, int) and filed_blocks != blocks:
+            bad.append(
+                "a results page fixes num_kvcache_blocks=%d, but the run's env files "
+                "num_blocks=%d" % (blocks, filed_blocks)
+            )
+        if isinstance(filed_size, int) and filed_size != size:
+            bad.append(
+                "a results page fixes block_size=%d, but the run's env files "
+                "block_size=%d" % (size, filed_size)
+            )
+        if blocks * size != stated:
+            bad.append(
+                "a results page multiplies %d x %d into %d tokens, but that product "
+                "is %d" % (blocks, size, stated, blocks * size)
+            )
+        capacity = kvcache.get("tokens_capacity")
+        if isinstance(capacity, int) and capacity != stated:
+            bad.append(
+                "a results page states a %d-token pool, but the run's env files a "
+                "%d-token capacity" % (stated, capacity)
+            )
+        pool = stated
+    if need is not None:
+        batch, prompt, stated = number(need.group(1)), number(need.group(2)), number(need.group(3))
+        if batch * prompt != stated:
+            bad.append(
+                "a results page says B=%d x L_in=%d needs %d tokens, but that product "
+                "is %d" % (batch, prompt, stated, batch * prompt)
+            )
+        elif pool is not None and stated != pool:
+            bad.append(
+                "a results page says B=%d x L_in=%d needs %d tokens out of a %d-token "
+                "pool, so its own arithmetic does not fill the pool it describes"
+                % (batch, prompt, stated, pool)
+            )
+    return bad
+
+
 def _version_bundle_names_itself_unbound(root) -> list[str]:
     """A version bundle's manifest must name the version it is filed under.
 
@@ -21286,6 +21375,7 @@ def main() -> int:
     bad_cache_occupancy_is_per_request = _cache_occupancy_is_per_request_under_one_shape_unbound(root)
     bad_scan_rows_average_their_traces = _scan_rows_average_the_traces_they_stand_for_unbound(root)
     bad_slo_verdict_is_the_p99_column = _slo_verdict_is_the_p99_column_unbound(root)
+    bad_capacity_budget_is_its_config = _capacity_budget_is_the_config_it_multiplies_unbound(root)
     bad_version_bundle_lists_only_files_it_holds = _version_bundle_lists_only_files_it_holds_unbound(root)
     bad_version_baseline_ref_is_the_prerelease = _version_baseline_ref_is_the_prerelease_unbound(root)
     bad_version_snapshot_follows_the_release_it_records = _version_snapshot_follows_the_release_it_records_unbound(root)
@@ -22178,6 +22268,9 @@ def main() -> int:
         (not bad_slo_verdict_is_the_p99_column,
          "a published SLO verdict is not the archive's own p99 column: "
          + "; ".join(bad_slo_verdict_is_the_p99_column)),
+        (not bad_capacity_budget_is_its_config,
+         "a published capacity budget is not the config it multiplies: "
+         + "; ".join(bad_capacity_budget_is_its_config)),
         (not bad_version_bundle_lists_only_files_it_holds,
          "a version bundle lists a file it does not hold: "
          + "; ".join(bad_version_bundle_lists_only_files_it_holds)),
