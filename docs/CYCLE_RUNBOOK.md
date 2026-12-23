@@ -56780,3 +56780,15 @@ id 清单，`proposals.approved` 是 TL 放行的那一个。臂把 `filed` 对�
 
 实测：130 行两侧都写了——124 行是勾配全中、6 行是空配未过——每一对都一致。
 新臂：`_accuracy_flag_is_the_verdict_its_own_block_records_unbound`，17 个用例。
+
+## 8.081 第 081305 轮：收敛结果与发布
+
+- 施工提交 `31b3c759`（T+39s，在 T+6 盒内）；产物提交 `4d6b11a5`；决策提交 `e776cd2c`
+  （`prerelease` 上顺次为 `55876dc3`、`4d6b11a5`、`e776cd2c`）。
+- 切片：332 → 333 个文件（新增 1 个测试模块），`5256 + 17 = 5273`；
+  实际全量切片 `5273 passed in 492.33s`，与预测一致。
+- `check_release_state.py --ref HEAD` → `problems: []`；
+  `check_evidence.py` → `RESULT: PASS`，`ERRORS: 0`，`WARNINGS: 974`（全部为既有建议项，
+  其中 A220 是本轮自身的 filed-approval 建议项，历轮同形）。
+- 无 perf 主张，`perf_index: null`，ledger `decision: rejected`，`tl_signoff: REJECTED`，
+  版本链不推进（仍为 v011）。
