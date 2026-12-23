@@ -1,0 +1,47 @@
+{
+  "run_id": "104153",
+  "cycle": "104153",
+  "branch": "bench-dev-improved-104153-agent1",
+  "filed_at": "2026-12-23T10:43:45+08:00",
+  "proposals": [
+    {
+      "id": "104153-p1",
+      "lane": "correctness",
+      "title": "分支清单的 code_files 必须是它 touched 文件里的一部分",
+      "relation": "set(entry.code_files) <= set(entry.unlanded_files)",
+      "measured": {
+        "binds": 355,
+        "breaks": 0
+      },
+      "read_only": true,
+      "one_variable": true,
+      "filed_at": "2026-12-23T10:43:45+08:00"
+    },
+    {
+      "id": "104153-p2",
+      "lane": "correctness",
+      "title": "分支清单的 unlanded_commits 必须是 unlanded_files 的件数",
+      "relation": "entry.unlanded_commits == len(entry.unlanded_files)",
+      "measured": {
+        "binds": 355,
+        "breaks": 98
+      },
+      "read_only": true,
+      "one_variable": true,
+      "filed_at": "2026-12-23T10:43:45+08:00"
+    },
+    {
+      "id": "104153-p3",
+      "lane": "tooling",
+      "title": "triage 的三张计数表各自必须是它列出的分支数",
+      "relation": "sum(kind_counts) == sum(decision_counts) == sum(gate_counts) == len(branches)",
+      "measured": {
+        "binds": 4,
+        "breaks": 0
+      },
+      "read_only": true,
+      "one_variable": true,
+      "filed_at": "2026-12-23T10:43:45+08:00"
+    }
+  ]
+}

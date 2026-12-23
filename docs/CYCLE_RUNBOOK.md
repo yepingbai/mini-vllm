@@ -56925,3 +56925,18 @@ id 清单，`proposals.approved` 是 TL 放行的那一个。臂把 `filed` 对�
   其中 A220 是本轮自身的 filed-approval 建议项，历轮同形）。
 - 无 perf 主张，`perf_index: null`，ledger `decision: rejected`，`tl_signoff: REJECTED`，
   版本链不推进（仍为 v011）。
+
+## 8.092 第 104153 轮：分支清单说这些是代码文件，就得是它自己列出的 touched 文件里的
+
+关系：前两轮读的是回执与盘存的计数，这一轮读盘存里两个列表之间的包含关系。
+`branch_inventory.json` 每个条目把同一个分支写两遍：`unlanded_files` 是它未落地提交碰到的
+全部文件，`code_files` 是其中的代码——一轮决定哪些分支值得留时，按的就是这份窄列表。
+没有一条臂把两个列表对齐，于是一个条目可以点出一个它根本没列在 touched 里的代码文件：
+数代码文件的读者和打开 touched 文件的读者拿到两个不同的分支，一个文件出现在一个从未碰过它的
+分支名下。
+
+按条目读一条关系：`code_files` 里的每个路径也在该条目自己的 `unlanded_files` 里。
+宽列表是窄列表必须坐进去的claim，臂不问两个列表相等——一个分支可以同时动测试和文档。
+
+实测：355 个盘存条目两个键都写了，每一处代码文件都在条目说提交碰过的那些文件里。
+新臂：`_branch_inventory_code_files_are_among_the_files_it_lists_unbound`，17 个用例。
