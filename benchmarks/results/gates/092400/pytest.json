@@ -14,5 +14,13 @@
   "skipped": 0,
   "suite_size": 5324,
   "new_tests": 17,
-  "note": "335 + 1 = 336 files; 5307 + 17 = 5324; the new module is the 336th file"
+  "note": "335 + 1 = 336 files; 5307 + 17 = 5324; the new module is the 336th file",
+  "published": {
+    "final_head": "17b6aed6b5e26fab90a8fc009421cb3f80b54c97",
+    "final_tree": "d57747bfcca7d42e02607205222553df36f2d0d5",
+    "refs_containing": [
+      "refs/heads/bench-dev-improved-092400-agent1"
+    ],
+    "contract": "run-tree-sha/1"
+  }
 }
