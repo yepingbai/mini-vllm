@@ -7,7 +7,7 @@
 
 - 最近 accepted：`033005`，perf_index **1.100**
 - 累计 accepted 倍数（几何链乘，非端到端）：**2.837×**——11 版逐轮同轮 ABBA 比值连乘，非端到端 A/B；端点实测 2.01×（95% CI 1.90–2.11，gates/204001）
-- accepted / 总轮次：**11 / 1719**
+- accepted / 总轮次：**11 / 1720**
 - 最新 B1：**15.94 tok/s**；B8：**78.76 tok/s**；prefill512 TTFT：**902 ms**（最后一条 accepted：`033005` · 2026-12-03）
 
 ## perf_index 曲线
@@ -1816,6 +1816,7 @@ TL 批的是 `lane7-030321-row-dependent-decode-panel-count`：把 `mini_vllm/la
 | 1717 | `204040` | 2026-12-23T20:43:03 | rejected | — | — → — | — → — | — → — | None/None | read-only reporting surface only: one more reader arm on the measurement protocol the report defers to (its repeat counts and cache requirement must be the parameters the run recorded); no runtime or scheduling change, so no perf claim and no version bump |
 | 1718 | `210152` | 2026-12-23T21:03:59 | rejected | — | — → — | — → — | — → — | None/None | read-only reporting surface only: one more reader arm on the raw traces' own names (a trace named by its coordinates must hold that point's record); no runtime or scheduling change, so no perf claim and no version bump |
 | 1719 | `212248` | 2026-12-23T21:24:52 | rejected | — | — → — | — → — | — → — | None/None | read-only reporting surface only: one more reader arm on each request record's stated stop reason (it must be the reason its own token count shows); no runtime or scheduling change, so no perf claim and no version bump |
+| 1720 | `214411` | 2026-12-23T21:46:57 | rejected | — | — → — | — → — | — → — | None/None | read-only reporting surface only: one more reader arm on each request record's own timings (first token plus the gaps it files must reach its stated end, and there is one gap per token after the first); no runtime or scheduling change, so no perf claim and no version bump |
 
 ## 读图规则
 

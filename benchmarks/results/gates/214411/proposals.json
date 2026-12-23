@@ -1,0 +1,48 @@
+{
+ "run_id": "214411",
+ "cycle": "214411",
+ "branch": "bench-dev-improved-214411-agent1",
+ "filed_at": "2026-12-23T21:46:43+08:00",
+ "proposals": [
+  {
+   "id": "214411-p1",
+   "lane": "tooling",
+   "title": "一条请求的分段计时，必须加得出它自己记录的端到端",
+   "relation": "request record's ttft_ms + sum(itl_ms) -> its e2e_ms, and len(itl_ms) -> out_tokens-1",
+   "measured": {
+    "binds": 340,
+    "breaks": 0,
+    "records": 170
+   },
+   "read_only": true,
+   "one_variable": true,
+   "filed_at": "2026-12-23T21:46:43+08:00"
+  },
+  {
+   "id": "214411-p2",
+   "lane": "tooling",
+   "title": "KV 峰值占比必须落在 [0,1]，且只有打满/发生抢占的轨迹才报抢占",
+   "relation": "summary kv_usage_peak -> preemptions it files",
+   "measured": {
+    "binds": 34,
+    "breaks": 0
+   },
+   "read_only": true,
+   "one_variable": true,
+   "filed_at": "2026-12-23T21:46:43+08:00"
+  },
+  {
+   "id": "214411-p3",
+   "lane": "tooling",
+   "title": "summary 的 batch 必须是它实际跑的请求数",
+   "relation": "summary batch -> summary n_requests",
+   "measured": {
+    "binds": 34,
+    "breaks": 0
+   },
+   "read_only": true,
+   "one_variable": true,
+   "filed_at": "2026-12-23T21:46:43+08:00"
+  }
+ ]
+}

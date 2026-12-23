@@ -57728,3 +57728,25 @@ raw 的 `request` 记录同时写着它输出了多少 token（`out_tokens`）�
   其中 A220 是本轮自身的 filed-approval 建议项，历轮同形）。
 - 无 perf 主张，`perf_index: null`，ledger `decision: rejected`，`tl_signoff: REJECTED`，
   版本链不推进（仍为 v011），B8 仍为 v011 冻结的 `78.76`。
+
+## 8.142 第 214411 轮：一条请求的分段计时，必须加得出它自己记录的端到端
+
+关系：前两轮读 trace 的"名字"（210152）和"停止原因"（212248），这一轮读**计时列之间的
+算术**。raw 的 `request` 记录同时写着等到第一个 token 的时间（`ttft_ms`）、其后每个 token
+之间的间隔（`itl_ms` 列表）与端到端时间（`e2e_ms`）。这三者不独立：端到端就是首 token
+等待加上其后所有间隔之和，而间隔的个数正好是"首 token 之外的 token 数"，即 `out_tokens-1`。
+此前没有臂读过这对关系——读 raw 的臂数的是份数、文件名坐标与停止原因，
+于是一条把 ms 列搬错、或漏写/多写一个间隔的记录照样通过，
+而由它算出的 ITL/TPOT 分位数会整体偏掉一个间隔的量级。
+
+读两条关系（每条带计时的请求记录各两条，共 340 处）：
+`len(itl_ms) == out_tokens - 1`；`|ttft_ms + sum(itl_ms) - e2e_ms| <= 1e-4 * max(|e2e_ms|, 1e-9)`。
+容差取 0.01%：实测最大相对偏差 1.55e-6（`S2_B1_L128_out32_T16_r0.jsonl` 的 req 58，四舍五入），
+真写错一处都是 ms 量级，不会被容差放过。
+
+实测：34 份 trace 里 170 条带计时的请求记录（`out_tokens=32`、31 个间隔），340 处全部对上，0 处不符。
+新臂：`_request_spans_add_up_to_their_total_unbound`，17 个用例。
+
+不判：没有 raw 目录的 archive；`ttft_ms` 或 `e2e_ms` 为 `null` 的记录（S9 的 9 条边流式边记，
+没有首 token 时间也没有逐 token 间隔，故无分段可加）；`itl_ms` 不是列表；`out_tokens` 缺失/非正；
+间隔里有非数值元素（跳过求和，但个数仍要对）。
