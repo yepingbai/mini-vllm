@@ -57750,3 +57750,16 @@ raw 的 `request` 记录同时写着它输出了多少 token（`out_tokens`）�
 不判：没有 raw 目录的 archive；`ttft_ms` 或 `e2e_ms` 为 `null` 的记录（S9 的 9 条边流式边记，
 没有首 token 时间也没有逐 token 间隔，故无分段可加）；`itl_ms` 不是列表；`out_tokens` 缺失/非正；
 间隔里有非数值元素（跳过求和，但个数仍要对）。
+
+## 8.143 第 214411 轮：收敛结果与发布
+
+- 施工提交 `213393d1`（读臂 + 17 个用例），T+2m25s，在 T+6 盒内；产物提交 `d26e594a`；
+  `prerelease` 上顺次为 `213393d1`、`3147ea8e`（cherry-pick -x）。
+- 首次重建即 `problems: []`（`benchmarks/ledger/214411.json` 与 `gates/214411/` 就位后）。
+- 切片：363 → 364 个文件（新增 1 个测试模块），`5783 + 17 = 5800`；
+  实际全量切片 `5800 passed in 556.54s`，与预测一致。
+- `check_release_state.py --ref HEAD` → `problems: []`；
+  `check_evidence.py` → `RESULT: PASS`，`ERRORS: 0`，`WARNINGS: 1038`（全部为既有建议项，
+  其中 A220 是本轮自身的 filed-approval 建议项，历轮同形）。
+- 无 perf 主张，`perf_index: null`，ledger `decision: rejected`，`tl_signoff: REJECTED`，
+  版本链不推进（仍为 v011），B8 仍为 v011 冻结的 `78.76`。
