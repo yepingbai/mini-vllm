@@ -57667,3 +57667,22 @@ intra-op=16、inter-op=1、模型 `/data/home/lucasbai/models/Qwen3-0.6B`）。
   并已记入 `proposals_decision.json`，留待以后单独一轮处理。
 - 无 perf 主张，`perf_index: null`，ledger `decision: rejected`，`tl_signoff: REJECTED`，
   版本链不推进（仍为 v011），B8 仍为 v011 冻结的 `78.76`。
+## 8.138 第 210152 轮：raw 文件名写的坐标，必须是文件里那条记录测的那个点
+
+关系：前几轮读页面读文档，这一轮读"名字"。
+`benchmarks/results/raw/` 里每个 trace 的文件名就是它的坐标
+（`S1_B1_L128_out32_T16_r0.jsonl` = 场景 / 批 / prompt 长 / 输出长 / 线程 / 第几次），
+而文件里第一条 `summary` 记录又把同样五个坐标复述一遍。下游每一张表、每一张图
+都是按这些坐标做 join 建起来的；此前没有臂读过"名字"这一侧——
+raw 侧的臂数的是份数（191214）、读的是页面写的数（184351），
+于是一个名字和记录不一致的文件会把 A 点的数字登记成 B 点，join 照样成功，错的那行悄悄移动。
+
+读一条关系（每个可解析的 trace 一条，逐坐标比对）：文件名里的 scenario / batch /
+prompt_len / output_len / threads 必须等于文件内 `summary` 记录的同名字段。
+
+实测：32 个可解析的 trace（`S9_C1.jsonl`、`S9_C8.jsonl` 名字里没有坐标，跳过）
+× 5 个坐标全部对上，0 处不符。
+新臂：`_raw_files_hold_the_coordinates_they_are_named_by_unbound`，17 个用例。
+
+不判：没有 raw 目录的 archive；名字里没有完整坐标的文件（如 `S6on_...`、`S9_C1.jsonl`）；
+没有 `summary` 记录的文件；记录里缺某个坐标字段（不替它补）。
