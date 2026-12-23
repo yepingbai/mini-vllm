@@ -1,0 +1,38 @@
+{
+ "approved": {
+  "id": "070901-p1",
+  "landed": {
+   "commit": "PENDING",
+   "files": [
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_standard_run_citations.py",
+    "docs/CYCLE_RUNBOOK.md"
+   ]
+  },
+  "title": "发布标准引的每个 run 都必须是档案里存着的 run"
+ },
+ "base_sha": "aa05009b71800076b8fe3df6c40b06125dd57410",
+ "branch": "bench-dev-improved-070901-agent1",
+ "cycle": "070901",
+ "decided_at": "2026-12-24T07:12:59+08:00",
+ "filed": [
+  "070901-p1",
+  "070901-p2",
+  "070901-p3"
+ ],
+ "lane_count": 3,
+ "one_variable": true,
+ "rejected": [
+  {
+   "id": "070901-p2",
+   "reason": "关系成立但已被 `_gate_config_bar_unbound` 覆盖，同一变量重复立臂没有增量"
+  },
+  {
+   "id": "070901-p3",
+   "reason": "178 条小节 0 反例，绑定面虽宽但 runbook 追加式不可改，立臂只是把历史钉死；p1 把「页面引的 run」与「档案存的 run」绑得更实，本轮只批 p1"
+  }
+ ],
+ "run_id": "070901",
+ "tl_approval": "APPROVED:070901-p1",
+ "tl_signoff": "APPROVED"
+}

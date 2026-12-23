@@ -58421,3 +58421,21 @@ Lane: release。分支 `bench-dev-improved-025224-agent1`，base `ef68ac1b`。
   A220 filed-approval 与 A56 landed-commit 缩写，历轮同形）。
 - 无 perf 主张，`perf_index: null`，ledger `decision: rejected`，`tl_signoff: APPROVED`（提案批准，
   裁决为 rejected），版本链不推进（仍为 v011），B8 仍为 v011 冻结的 `78.76`；`prerelease` 推进到本轮产物提交。
+
+## 8.181 第 070901 轮：新臂 —— 发布标准引的每个 run 都必须是档案里存着的 run
+
+性能路线仍是测尽的，本轮量 **发布标准正文里的 run id 引用与 `benchmarks/ledger` / `benchmarks/results/gates` 之间的一致性**。
+
+`docs/RELEASE_STANDARD.md` 用具体轮次论证它的门槛：哪个门禁的 4 轮中位数推动了某条阈值、哪一轮的样本 sd
+改了某段措辞、哪一轮按 timeout 记录。这些句子里的六位数字就是 run id，而一轮真正落地的证据是
+`benchmarks/ledger/<id>.json` 那一行和 `benchmarks/results/gates/<id>/` 那个包。既有的臂把门禁绑到它量的用例、
+把台账绑到它记的门禁，但**没有任何臂把「页面引的 run」与「档案里存着的 run」比过**：一轮被重编号、被丢掉、
+或者从来没落地，正文里那个裸 id 读起来和真的一模一样，那一页自己还是读得通的。
+
+读法：正文里作为整 token 出现的六位 id（小数 `0.017459`/`0.016332`、日期戳 `20261130-004831`、
+分支戳 `attn-kv-20261130-113000` 都不是 run id，跳过）必须被 ledger 行或 gate 包解释。
+
+实测：页面 53 处引用共 43 个不同 run id，43 个都能被 ledger 行或 gate 包解释，0 处缺失。
+新臂 `_standard_cites_runs_the_archive_files_unbound`，17 个用例
+（某轮只有 ledger 行、某轮只有 gate 包、两边都没有、小数/日期戳/分支戳不许被当 run id、
+ledger 里同名 `.txt`、gate 下同名普通文件都不算数，都会立刻被判出）。

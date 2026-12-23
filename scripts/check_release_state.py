@@ -19406,6 +19406,57 @@ def _standard_states_the_golden_set_the_tree_holds_unbound(root) -> list[str]:
     return bad
 
 
+def _standard_cites_runs_the_archive_files_unbound(root) -> list[str]:
+    """Every run the standard cites must be a run the archive holds.
+
+    ``docs/RELEASE_STANDARD.md`` argues its thresholds from concrete rounds: it
+    names the six-digit run id of the gate that motivated a bar, the round whose
+    sample sd moved a clause, the round that timed out.  ``benchmarks/ledger/
+    <id>.json`` is the row such a round files and ``benchmarks/results/gates/
+    <id>/`` is its bundle, so a cited id that resolves to neither is a citation
+    of a round the archive never filed -- a bare id in prose reads exactly like a
+    real one, so a page can keep citing a round that was renumbered, dropped, or
+    never landed and still read fine.
+
+    Read: the six-digit ids cited as whole tokens (a fraction such as
+    ``0.017459``, a date-stamped ``20261130-004831`` and a branch-stamped
+    ``attn-kv-20261130-113000`` are not run ids and are skipped), each resolved
+    against the ledger rows and the gate bundles.
+
+    Measured: the page cites 43 distinct runs in 53 citations, 43 ledger rows and
+    gate bundles resolve them, 0 unfiled.
+
+    Not judged: no ``docs/RELEASE_STANDARD.md``; neither the ledger nor the gate
+    archive present at all (an unpublished tree cannot be checked); whether a
+    cited run is the *right* run for the sentence around it, or whether its
+    verdict supports the claim, which the gate arms bind when they read it.
+    """
+    bad: list[str] = []
+    page = Path(root) / "docs" / "RELEASE_STANDARD.md"
+    ledger = Path(root) / "benchmarks" / "ledger"
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    if not page.is_file():
+        return bad
+    if not ledger.is_dir() and not gates.is_dir():
+        return bad
+    try:
+        text = page.read_text(encoding="utf-8", errors="replace")
+    except (OSError, UnicodeDecodeError):
+        return bad
+    cited = sorted(set(re.findall(r"(?<![\d.\-])(\d{6})(?![\d.\-])", text)))
+    for run in cited:
+        if (ledger / (run + ".json")).is_file():
+            continue
+        if (gates / run).is_dir():
+            continue
+        bad.append(
+            "docs/RELEASE_STANDARD.md cites run %s, but neither "
+            "benchmarks/ledger/%s.json nor benchmarks/results/gates/%s/ is filed"
+            % (run, run, run)
+        )
+    return bad
+
+
 def _version_bundle_names_itself_unbound(root) -> list[str]:
     """A version bundle's manifest must name the version it is filed under.
 
@@ -22207,6 +22258,7 @@ def main() -> int:
     bad_agent_table = _agent_table_files_the_count_the_page_claims_unbound(root)
     bad_gate_vocabulary = _ledger_gate_keys_name_a_gate_the_standard_files_unbound(root)
     bad_standard_golden = _standard_states_the_golden_set_the_tree_holds_unbound(root)
+    bad_standard_runs = _standard_cites_runs_the_archive_files_unbound(root)
     bad_version_bundle_lists_only_files_it_holds = _version_bundle_lists_only_files_it_holds_unbound(root)
     bad_version_baseline_ref_is_the_prerelease = _version_baseline_ref_is_the_prerelease_unbound(root)
     bad_version_snapshot_follows_the_release_it_records = _version_snapshot_follows_the_release_it_records_unbound(root)
@@ -23138,6 +23190,9 @@ def main() -> int:
         (not bad_standard_golden,
          "the standard's accuracy bar is not the frozen set's own numbers: "
          + "; ".join(bad_standard_golden)),
+        (not bad_standard_runs,
+         "the standard cites a run the archive never filed: "
+         + "; ".join(bad_standard_runs)),
         (not bad_version_bundle_lists_only_files_it_holds,
          "a version bundle lists a file it does not hold: "
          + "; ".join(bad_version_bundle_lists_only_files_it_holds)),
