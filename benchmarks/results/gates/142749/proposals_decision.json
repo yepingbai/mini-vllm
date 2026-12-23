@@ -1,0 +1,38 @@
+{
+ "run_id": "142749",
+ "cycle": "142749",
+ "branch": "bench-dev-improved-142749-agent1",
+ "base_sha": "8d6eae4058a7ed2fb3df150202d33859b62cff2f",
+ "filed": [
+  "142749-p1",
+  "142749-p2",
+  "142749-p3"
+ ],
+ "lane_count": 3,
+ "approved": {
+  "id": "142749-p1",
+  "title": "dashboard 的 <series>_delta 百分比，必须是它所点的那一轮到最新值的比值",
+  "landed": {
+   "commit": "915e0415",
+   "files": [
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_dashboard_delta.py",
+    "docs/CYCLE_RUNBOOK.md"
+   ]
+  }
+ },
+ "rejected": [
+  {
+   "id": "142749-p2",
+   "reason": "1703 个名字里有 25 处相邻逆序，顺序跟着账本写入次序走，排序不是不变式，按它立臂会红"
+  },
+  {
+   "id": "142749-p3",
+   "reason": "实测 1 对 1 成立、0 破例，但它只是同一个列表的两处副本，和已批的比值臂不是同一类关系，一轮只做一个变量，留作后续候选"
+  }
+ ],
+ "one_variable": true,
+ "tl_approval": "APPROVED:142749-p1",
+ "tl_signoff": "APPROVED",
+ "decided_at": "2026-12-23T14:30:20+08:00"
+}

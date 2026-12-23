@@ -57202,3 +57202,23 @@ KV 峰值取了另一次运行的——四个数字各自看都合理，横向�
   其中 A220 是本轮自身的 filed-approval 建议项，历轮同形）。
 - 无 perf 主张，`perf_index: null`，ledger `decision: rejected`，`tl_signoff: REJECTED`，
   版本链不推进（仍为 v011）。
+
+## 8.110 第 142749 轮：看板上的百分比，必须是它旁边那两个数的比值
+
+关系：上一轮读的是摘要对账本，这一轮读的是看板自己印出来的一句话。
+`dashboard.json` 的 summary 里，三条曲线（`b1`、`b8`、`prefill_ms`）各带着一个
+delta 字符串，形如 `+106.1% vs #1`：一个百分比加它测量的起点那一轮。
+被问到"涨了多少"时，读者引的就是这句话。它由 `make_dashboard.py` 一次写成，
+之后没有被重算过，所以 summary 里的数字动了而句子没跟上时，
+标题仍在描述一条它旁边已经不存在的曲线。
+
+读一条关系（每条曲线一条）：`<key>_delta` 里的百分比，等于该字符串点名的那一轮的值
+到 summary 当前值的变化，按写入方的取整（一位小数、带正负号）；
+字符串点名的轮次必须是看板真的画出来的那一轮。
+
+实测：3 条曲线，3 个百分比都等于旁边两个数的比值，且都点名 #1，0 处不符。
+新臂：`_dashboard_delta_is_the_ratio_of_the_numbers_beside_it_unbound`，17 个用例。
+
+不判：没有 summary 或没有 cycles 的看板、任一侧不是数字的曲线、
+不是字符串的 delta、以及不带 `% vs #N` 形状的 delta——
+看板形状臂负责解析不了的看板，缺 delta 不是错的 delta。
