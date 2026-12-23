@@ -17892,6 +17892,67 @@ def _environment_claims_are_the_probe_record_unbound(root) -> list[str]:
     return bad
 
 
+def _protocol_is_the_parameters_the_run_recorded_unbound(root) -> list[str]:
+    """The measurement protocol must be the parameters the run recorded.
+
+    ``benchmarks/BENCHMARK.md`` §6 is the document the report points at for its
+    numbers' 口径: it states how many repeats each tier uses and that the prefix
+    cache has to be off or the repeats are not independent measurements.  Those
+    are not prose promises -- the run writes its tier, its repeat count and its
+    cache flag into ``env.json``, so the document's protocol and the recorded
+    parameters must be the same policy, otherwise the page cites a protocol the
+    archive was not measured under.
+    """
+    doc = root / "benchmarks" / "BENCHMARK.md"
+    env_path = root / "benchmarks" / "results" / "env.json"
+    for needed in (doc, env_path):
+        if not needed.exists():
+            return []
+    try:
+        text = doc.read_text(encoding="utf-8", errors="replace")
+        env = json.loads(env_path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return []
+    extra = env.get("extra") or {}
+    if "重复" not in text or "预热" not in text:
+        return []
+    counts: dict[str, int] = {}
+    for match in re.finditer(r"`(core|full)`\s*档用\s*`R=(\d+)`", text):
+        counts[match.group(1)] = int(match.group(2))
+    bad: list[str] = []
+    for tier in ("core", "full"):
+        if tier not in counts:
+            bad.append(
+                "a protocol document no longer states its repeat count for the %s tier" % tier
+            )
+    tier = extra.get("tier")
+    reps = extra.get("reps")
+    if counts and tier is not None and tier not in counts:
+        bad.append(
+            "a protocol document states repeat counts for %s but the run recorded tier %r"
+            % (", ".join(sorted(counts)), tier)
+        )
+    if tier in counts and reps is not None and int(reps) != counts[tier]:
+        bad.append(
+            "a protocol document promises R=%d for %s but the run recorded reps=%s"
+            % (counts[tier], tier, reps)
+        )
+    if "前缀缓存必须关" in text and reps is not None and int(reps) > 1:
+        flag = extra.get("enable_prefix_caching", "missing")
+        if flag == "missing":
+            bad.append(
+                "a protocol document requires the prefix cache off for repeated measurement, "
+                "but the run records no enable_prefix_caching flag"
+            )
+        elif flag:
+            bad.append(
+                "a protocol document requires the prefix cache off for repeated measurement, "
+                "but the run that recorded reps=%s records enable_prefix_caching=%s"
+                % (reps, json.dumps(flag))
+            )
+    return bad
+
+
 def _version_bundle_names_itself_unbound(root) -> list[str]:
     """A version bundle's manifest must name the version it is filed under.
 
@@ -20671,6 +20732,7 @@ def main() -> int:
     bad_published_standard_is_the_gate = _published_standard_is_the_gate_it_enforces_unbound(root)
     bad_superlatives_are_the_extremum = _superlatives_are_the_extremum_they_name_unbound(root)
     bad_environment_claims_are_the_probe_record = _environment_claims_are_the_probe_record_unbound(root)
+    bad_protocol_is_the_run_parameters = _protocol_is_the_parameters_the_run_recorded_unbound(root)
     bad_version_bundle_lists_only_files_it_holds = _version_bundle_lists_only_files_it_holds_unbound(root)
     bad_version_baseline_ref_is_the_prerelease = _version_baseline_ref_is_the_prerelease_unbound(root)
     bad_version_snapshot_follows_the_release_it_records = _version_snapshot_follows_the_release_it_records_unbound(root)
@@ -21536,6 +21598,9 @@ def main() -> int:
         (not bad_environment_claims_are_the_probe_record,
          "an environment claim is not the probe record: "
          + "; ".join(bad_environment_claims_are_the_probe_record)),
+        (not bad_protocol_is_the_run_parameters,
+         "the measurement protocol is not the parameters the run recorded: "
+         + "; ".join(bad_protocol_is_the_run_parameters)),
         (not bad_version_bundle_lists_only_files_it_holds,
          "a version bundle lists a file it does not hold: "
          + "; ".join(bad_version_bundle_lists_only_files_it_holds)),
