@@ -58284,3 +58284,15 @@ Lane: release。分支 `bench-dev-improved-025224-agent1`，base `ef68ac1b`。
 
 实测：Prompt 里 36 处带路径的引用，0 处缺失、0 处引到文件末尾之外。
 新臂 `_prompt_path_citations_resolve_in_the_tree_unbound`，16 个用例（改名脚本、把文件缩到 1 行，都会立刻被判出）。
+## 8.172 第 050601 轮：收敛结果与发布
+
+- 施工提交 `5194d69a`（Prompt 路径引用臂 + 16 个用例 + 8.171 节），T+37s，在 T+6 盒内；
+  产物提交随后记作本轮产物（提案、裁决、`no_gate.json`、`pytest.json`、台账行、8.171 节）。
+- 切片：377 → 378 个文件（新增 1 个测试模块），`6039 + 16 = 6055`；
+  实际全量切片 `6055 passed in 580.95s`，与 `pytest.json` 的预测一致。
+- `check_release_state.py --ref HEAD` → `problems: []`；
+  `check_evidence.py benchmarks/results/gates/050601 benchmarks/ledger/050601.json`
+  → `RESULT: PASS`，`ERRORS: 0`，`WARNINGS: 1070`（既有建议项 + 本轮自身两条同形建议项：
+  A220 filed-approval 与 A56 landed-commit 缩写，历轮同形）。
+- 无 perf 主张，`perf_index: null`，ledger `decision: rejected`，`tl_signoff: APPROVED`（提案批准，
+  裁决为 rejected），版本链不推进（仍为 v011），B8 仍为 v011 冻结的 `78.76`；`prerelease` 推进到本轮产物提交。
