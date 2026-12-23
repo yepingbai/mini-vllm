@@ -56768,3 +56768,15 @@ id 清单，`proposals.approved` 是 TL 放行的那一个。臂把 `filed` 对�
   其中 A220 是本轮自身的 filed-approval 建议项，历轮同形）。
 - 无 perf 主张，`perf_index: null`，ledger `decision: rejected`，`tl_signoff: REJECTED`，
   版本链不推进（仍为 v011）。
+
+## 8.080 第 081305 轮：行的精度方格就是它自己那块精度记录的判词
+
+关系：上一轮的测试方格有了一对读取，精度这一格是它的镜像。行里的 `gates.G2_accuracy`
+说精度门过了没有，`accuracy.passed` 说十二个黄金用例是否全中；既有的臂只读
+"方格打了勾、背后的记录必须完整"这一个方向，反方向没人读。于是一行可以在自己的记录里
+写 `passed: true`、却挂着 `G2_accuracy: false` 的红方格，读行的人看到红门配全中。
+
+按行读一条关系：`gates.G2_accuracy` 与 `accuracy.passed` 都是布尔时，两者必须相等。
+
+实测：130 行两侧都写了——124 行是勾配全中、6 行是空配未过——每一对都一致。
+新臂：`_accuracy_flag_is_the_verdict_its_own_block_records_unbound`，17 个用例。

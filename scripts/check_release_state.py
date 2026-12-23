@@ -15278,6 +15278,50 @@ def _test_flag_is_the_verdict_its_own_suite_records_unbound(root) -> list[str]:
     return bad
 
 
+def _accuracy_flag_is_the_verdict_its_own_block_records_unbound(root) -> list[str]:
+    """A row's ``G2_accuracy`` square must be the verdict its accuracy block records.
+
+    ``_accepted_accuracy_evidence`` reads a ticked square and requires the block
+    behind it to be full; the reverse direction was never read, so a row can
+    record ``accuracy.passed: true`` beside a false ``G2_accuracy`` -- the exact
+    mirror of the test-flag arm, one gate over -- and a reader who opens the row
+    sees a red accuracy gate over an accuracy block that says the golden cases
+    all matched.
+
+    Read one relation per row: where ``gates.G2_accuracy`` is a boolean and
+    ``accuracy.passed`` is a boolean, the two must be equal.
+
+    Measured: 130 rows state both -- 124 ticked squares over passed blocks and 6
+    unticked squares over failed ones -- and every pair agrees.
+
+    Not judged: a row with no ``gates`` or no ``accuracy`` object, and either
+    side stated as something other than a boolean.
+    """
+    bad: list[str] = []
+    ledger = Path(root) / "benchmarks" / "ledger"
+    if not ledger.is_dir():
+        return bad
+    for path in sorted(ledger.glob("*.json")):
+        row = load(path)
+        if not isinstance(row, dict):
+            continue
+        gates = row.get("gates")
+        block = row.get("accuracy")
+        if not isinstance(gates, dict) or not isinstance(block, dict):
+            continue
+        square = gates.get("G2_accuracy")
+        passed = block.get("passed")
+        if not isinstance(square, bool) or not isinstance(passed, bool):
+            continue
+        if square == passed:
+            continue
+        bad.append(
+            f"{path.stem}: G2_accuracy={square!r} but its accuracy block records "
+            f"passed={passed!r}"
+        )
+    return bad
+
+
 def _version_bundle_names_itself_unbound(root) -> list[str]:
     """A version bundle's manifest must name the version it is filed under.
 
@@ -18029,6 +18073,7 @@ def main() -> int:
     bad_receipt_files_the_proposals_the_round_wrote = _receipt_files_the_proposals_the_round_wrote_unbound(root)
     bad_receipt_approves_the_proposal_its_decision_approved = _receipt_approves_the_proposal_its_decision_approved_unbound(root)
     bad_test_flag_is_the_verdict_its_own_suite_records = _test_flag_is_the_verdict_its_own_suite_records_unbound(root)
+    bad_accuracy_flag_is_the_verdict_its_own_block_records = _accuracy_flag_is_the_verdict_its_own_block_records_unbound(root)
     bad_version_bundle_lists_only_files_it_holds = _version_bundle_lists_only_files_it_holds_unbound(root)
     bad_version_baseline_ref_is_the_prerelease = _version_baseline_ref_is_the_prerelease_unbound(root)
     bad_version_snapshot_follows_the_release_it_records = _version_snapshot_follows_the_release_it_records_unbound(root)
@@ -18810,6 +18855,9 @@ def main() -> int:
         (not bad_test_flag_is_the_verdict_its_own_suite_records,
          "a row's test square is not the verdict its suite records: "
          + "; ".join(bad_test_flag_is_the_verdict_its_own_suite_records)),
+        (not bad_accuracy_flag_is_the_verdict_its_own_block_records,
+         "a row's accuracy square is not the verdict its block records: "
+         + "; ".join(bad_accuracy_flag_is_the_verdict_its_own_block_records)),
         (not bad_version_bundle_lists_only_files_it_holds,
          "a version bundle lists a file it does not hold: "
          + "; ".join(bad_version_bundle_lists_only_files_it_holds)),
