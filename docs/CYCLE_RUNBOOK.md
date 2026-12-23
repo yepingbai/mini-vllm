@@ -57873,3 +57873,30 @@ raw 的 summary 写着这次运行的墙钟（`wall_s`），请求记录写着�
   其中 A220 是本轮自身的 filed-approval 建议项，历轮同形）。
 - 无 perf 主张，`perf_index: null`，ledger `decision: rejected`，`tl_signoff: REJECTED`，
   版本链不推进（仍为 v011），B8 仍为 v011 冻结的 `78.76`。
+
+## 8.150 第 232143 轮：页面上的一行必须是它代表的那几条 trace 的平均
+
+关系：前几轮读的是「一份 trace 内部」（请求分段、分位数、墙钟）、「同形状跨 trace」（KV 占比），
+这一轮读**页面与它背后的 archive 之间**：`RESULTS.md` §4 只发布 6 行（线程×批），
+而扫描每格跑了 `reps=2`，所以每个发布的数都是那一格两条 trace 的平均；
+吞吐列则是这一格的总 token 除以总秒数，不是两条 trace 速率的平均。
+此前没有臂把「发布出去的表」当成「archive 的聚合」来读——读页面的臂都拿页面跟页面对比
+（最优值、超lative、页内自洽），于是页面把某一 rep 的数写成整格读数也不会被发现，
+而读者正是拿这一行决定用几个线程。
+
+读四列（每行一条）：`ttft_p50_ms`、`itl_p50_ms`、`cpu_util` 必须等于该格全部 trace 的算术平均；
+`out_tok_s` 必须等于 `Σ(n_requests*output_len) / Σ(wall_s)`。容差 `5e-3 + 2e-3*|期望|`（显示两位小数的取整）。
+不足两条 trace 的格子（没有东西可平均）跳过。
+
+实测：6 行、12 条 trace 全部对上，最大偏差 0.008（51.85 tok/s 处，取整范围之内）。
+有区分度的是 `(32,1)` 这一格：两 rep 分别 1.17 与 13.43 tok/s，速率平均 7.30，
+而页面写 2.15 —— 64 token / 29.697 s，即页面按总量算，不按速率平均。
+若把每行当成「其中一条 rep 的列」来读，6 行全不符；
+若把 CPU 列当成「线程数/逻辑核数」来读，6 行里 4 行不符（8 线程实测 0.290、0.343，而 8/32 = 0.25）。
+这两种读法本轮都提了、都被自己的测量否掉（见 proposals_decision.json 的 p2/p3）。
+
+新臂：`_scan_rows_average_the_traces_they_stand_for_unbound`，22 个用例。
+
+不判：没有 `RESULTS.md` 的 archive；没有「线程数扫描」小节的页面；表里没有可解析的行；
+没有 raw 目录；某格 trace 少于 2 条；没有 `summary` 的 trace；`wall_s <= 0` 的 trace；
+列字段缺失或非数值。
