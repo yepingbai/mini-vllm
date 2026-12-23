@@ -18068,6 +18068,67 @@ def _finish_reasons_are_the_counts_they_describe_unbound(root) -> list[str]:
     return bad
 
 
+def _request_spans_add_up_to_their_total_unbound(root) -> list[str]:
+    """A request's end-to-end time must be the pieces it files for it.
+
+    Every ``request`` record in a raw trace that times its first token also
+    files the gaps between the tokens that follow.  Those readings are not
+    independent: the end-to-end time is the wait for the first token plus the
+    sum of the gaps after it, and there is one gap per token after the first.
+    A record whose total does not add up -- or that files a different number of
+    gaps than the tokens it emitted implies -- has a timing that was written,
+    not measured, and every percentile the page quotes from it is off by the
+    discrepancy.
+    """
+    raw = root / "benchmarks" / "results" / "raw"
+    if not raw.is_dir():
+        return []
+    bad: list[str] = []
+    for path in sorted(raw.glob("*.jsonl")):
+        entries = []
+        try:
+            with path.open(encoding="utf-8", errors="replace") as handle:
+                for line in handle:
+                    line = line.strip()
+                    if not line:
+                        continue
+                    try:
+                        entry = json.loads(line)
+                    except ValueError:
+                        continue
+                    if isinstance(entry, dict) and entry.get("type") == "request":
+                        entries.append(entry)
+        except OSError:
+            continue
+        for entry in entries:
+            gaps = entry.get("itl_ms")
+            emitted = entry.get("out_tokens")
+            first = entry.get("ttft_ms")
+            total = entry.get("e2e_ms")
+            if first is None or total is None or not isinstance(gaps, list):
+                # A record that never timed a first token files no gaps, so
+                # there is no decomposition to add up (S9 always streams).
+                continue
+            if not isinstance(emitted, int) or emitted <= 0:
+                continue
+            if len(gaps) != emitted - 1:
+                bad.append(
+                    "a raw trace %s files %d inter-token gaps for a request of %d tokens"
+                    % (path.name, len(gaps), emitted)
+                )
+                continue
+            if not all(isinstance(gap, (int, float)) for gap in gaps):
+                continue
+            summed = first + sum(gaps)
+            if abs(summed - total) > 1e-4 * max(abs(total), 1e-9):
+                bad.append(
+                    "a raw trace %s ends a request at %.3f ms, but its first token "
+                    "and its gaps come to %.3f ms"
+                    % (path.name, total, summed)
+                )
+    return bad
+
+
 def _version_bundle_names_itself_unbound(root) -> list[str]:
     """A version bundle's manifest must name the version it is filed under.
 
@@ -20850,6 +20911,7 @@ def main() -> int:
     bad_protocol_is_the_run_parameters = _protocol_is_the_parameters_the_run_recorded_unbound(root)
     bad_raw_files_hold_their_coordinates = _raw_files_hold_the_coordinates_they_are_named_by_unbound(root)
     bad_finish_reasons_are_the_counts = _finish_reasons_are_the_counts_they_describe_unbound(root)
+    bad_request_spans_add_up = _request_spans_add_up_to_their_total_unbound(root)
     bad_version_bundle_lists_only_files_it_holds = _version_bundle_lists_only_files_it_holds_unbound(root)
     bad_version_baseline_ref_is_the_prerelease = _version_baseline_ref_is_the_prerelease_unbound(root)
     bad_version_snapshot_follows_the_release_it_records = _version_snapshot_follows_the_release_it_records_unbound(root)
@@ -21724,6 +21786,9 @@ def main() -> int:
         (not bad_finish_reasons_are_the_counts,
          "a finish reason is not the count it describes: "
          + "; ".join(bad_finish_reasons_are_the_counts)),
+        (not bad_request_spans_add_up,
+         "a request's timings do not add up to the span it files: "
+         + "; ".join(bad_request_spans_add_up)),
         (not bad_version_bundle_lists_only_files_it_holds,
          "a version bundle lists a file it does not hold: "
          + "; ".join(bad_version_bundle_lists_only_files_it_holds)),
