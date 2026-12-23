@@ -18196,6 +18196,66 @@ def _summary_quantiles_are_the_sample_they_summarize_unbound(root) -> list[str]:
     return bad
 
 
+def _trace_wall_is_the_slowest_request_it_ran_unbound(root) -> list[str]:
+    """A trace's wall clock must be the span of its slowest request.
+
+    A raw trace runs its requests as one closed batch: they are all issued
+    together and the run ends when the last one does.  So the ``wall_s`` the
+    summary files and the largest ``e2e_ms`` among the request records below it
+    are two readings of the same span, and the throughput the page quotes is
+    that span as a divisor.  A summary whose wall clock is not the slowest
+    request's end has had its ``wall_s`` copied from another run (or scaled),
+    and every tok/s computed from it is a reading of a run that was never made.
+    """
+    raw = root / "benchmarks" / "results" / "raw"
+    if not raw.is_dir():
+        return []
+    bad: list[str] = []
+    for path in sorted(raw.glob("*.jsonl")):
+        summary = None
+        requests = []
+        try:
+            with path.open(encoding="utf-8", errors="replace") as handle:
+                for line in handle:
+                    line = line.strip()
+                    if not line:
+                        continue
+                    try:
+                        entry = json.loads(line)
+                    except ValueError:
+                        continue
+                    if not isinstance(entry, dict):
+                        continue
+                    if entry.get("type") == "summary" and summary is None:
+                        summary = entry
+                    elif entry.get("type") == "request":
+                        requests.append(entry)
+        except OSError:
+            continue
+        if summary is None or not requests:
+            continue
+        wall = summary.get("wall_s")
+        if isinstance(wall, bool) or not isinstance(wall, (int, float)) or wall <= 0:
+            continue
+        ends = [
+            entry.get("e2e_ms")
+            for entry in requests
+            if isinstance(entry.get("e2e_ms"), (int, float))
+            and not isinstance(entry.get("e2e_ms"), bool)
+        ]
+        if not ends:
+            continue
+        slowest = max(ends)
+        wall_ms = wall * 1000.0
+        if abs(wall_ms - slowest) > max(2.0, 1e-3 * slowest):
+            bad.append(
+                "a raw trace %s reports a wall clock of %.1f ms, but its slowest "
+                "request ended at %.3f ms"
+                % (path.name, wall_ms, slowest)
+            )
+    return bad
+
+
 def _version_bundle_names_itself_unbound(root) -> list[str]:
     """A version bundle's manifest must name the version it is filed under.
 
@@ -20980,6 +21040,7 @@ def main() -> int:
     bad_finish_reasons_are_the_counts = _finish_reasons_are_the_counts_they_describe_unbound(root)
     bad_request_spans_add_up = _request_spans_add_up_to_their_total_unbound(root)
     bad_summary_quantiles_match_sample = _summary_quantiles_are_the_sample_they_summarize_unbound(root)
+    bad_trace_wall_is_its_slowest_request = _trace_wall_is_the_slowest_request_it_ran_unbound(root)
     bad_version_bundle_lists_only_files_it_holds = _version_bundle_lists_only_files_it_holds_unbound(root)
     bad_version_baseline_ref_is_the_prerelease = _version_baseline_ref_is_the_prerelease_unbound(root)
     bad_version_snapshot_follows_the_release_it_records = _version_snapshot_follows_the_release_it_records_unbound(root)
@@ -21860,6 +21921,9 @@ def main() -> int:
         (not bad_summary_quantiles_match_sample,
          "a summary percentile is not that percentile of its own requests: "
          + "; ".join(bad_summary_quantiles_match_sample)),
+        (not bad_trace_wall_is_its_slowest_request,
+         "a trace's wall clock is not the span of its slowest request: "
+         + "; ".join(bad_trace_wall_is_its_slowest_request)),
         (not bad_version_bundle_lists_only_files_it_holds,
          "a version bundle lists a file it does not hold: "
          + "; ".join(bad_version_bundle_lists_only_files_it_holds)),
