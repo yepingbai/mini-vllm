@@ -17953,6 +17953,63 @@ def _protocol_is_the_parameters_the_run_recorded_unbound(root) -> list[str]:
     return bad
 
 
+def _raw_files_hold_the_coordinates_they_are_named_by_unbound(root) -> list[str]:
+    """A raw trace is named by its coordinates, so it must hold that point.
+
+    ``benchmarks/results/raw/S1_B1_L128_out32_T16_r0.jsonl`` encodes scenario,
+    batch, prompt length, output length and thread count in its name; the
+    summary record inside repeats them.  Every table and figure downstream is
+    built by joining on those coordinates, so a file whose name and whose record
+    disagree files one point's numbers under another point's name -- the join
+    silently succeeds and the wrong row moves.
+    """
+    raw = root / "benchmarks" / "results" / "raw"
+    if not raw.is_dir():
+        return []
+    pattern = re.compile(
+        r"^(?P<scenario>S\d+[a-z]*)_B(?P<batch>\d+)_L(?P<prompt>\d+)"
+        r"_out(?P<output>\d+)_T(?P<threads>\d+)_r(?P<rep>\d+)$"
+    )
+    bad: list[str] = []
+    for path in sorted(raw.glob("*.jsonl")):
+        match = pattern.match(path.stem)
+        if not match:
+            continue
+        record = None
+        try:
+            with path.open(encoding="utf-8", errors="replace") as handle:
+                for line in handle:
+                    line = line.strip()
+                    if not line:
+                        continue
+                    try:
+                        entry = json.loads(line)
+                    except ValueError:
+                        continue
+                    if isinstance(entry, dict) and entry.get("type") == "summary":
+                        record = entry
+                        break
+        except OSError:
+            continue
+        if record is None:
+            continue
+        for field, written, label in (
+            ("scenario", match.group("scenario"), "scenario"),
+            ("batch", int(match.group("batch")), "batch"),
+            ("prompt_len", int(match.group("prompt")), "prompt length"),
+            ("output_len", int(match.group("output")), "output length"),
+            ("threads", int(match.group("threads")), "thread count"),
+        ):
+            if field not in record:
+                continue
+            if record.get(field) != written:
+                bad.append(
+                    "a raw trace named %s is filed as %s %s but its record measures %s"
+                    % (path.name, label, written, record.get(field))
+                )
+    return bad
+
+
 def _version_bundle_names_itself_unbound(root) -> list[str]:
     """A version bundle's manifest must name the version it is filed under.
 
@@ -20733,6 +20790,7 @@ def main() -> int:
     bad_superlatives_are_the_extremum = _superlatives_are_the_extremum_they_name_unbound(root)
     bad_environment_claims_are_the_probe_record = _environment_claims_are_the_probe_record_unbound(root)
     bad_protocol_is_the_run_parameters = _protocol_is_the_parameters_the_run_recorded_unbound(root)
+    bad_raw_files_hold_their_coordinates = _raw_files_hold_the_coordinates_they_are_named_by_unbound(root)
     bad_version_bundle_lists_only_files_it_holds = _version_bundle_lists_only_files_it_holds_unbound(root)
     bad_version_baseline_ref_is_the_prerelease = _version_baseline_ref_is_the_prerelease_unbound(root)
     bad_version_snapshot_follows_the_release_it_records = _version_snapshot_follows_the_release_it_records_unbound(root)
@@ -21601,6 +21659,9 @@ def main() -> int:
         (not bad_protocol_is_the_run_parameters,
          "the measurement protocol is not the parameters the run recorded: "
          + "; ".join(bad_protocol_is_the_run_parameters)),
+        (not bad_raw_files_hold_their_coordinates,
+         "a raw trace does not hold the coordinates it is named by: "
+         + "; ".join(bad_raw_files_hold_their_coordinates)),
         (not bad_version_bundle_lists_only_files_it_holds,
          "a version bundle lists a file it does not hold: "
          + "; ".join(bad_version_bundle_lists_only_files_it_holds)),
