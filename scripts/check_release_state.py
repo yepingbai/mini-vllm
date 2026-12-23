@@ -16840,6 +16840,111 @@ def _probe_numbers_on_the_page_are_the_probe_it_ran_unbound(root) -> list[str]:
     return bad
 
 
+def _results_page_environment_is_the_probe_it_ran_unbound(root) -> list[str]:
+    """The page's environment section must state the machine that ran the probe.
+
+    ``benchmarks/results/env.json`` is what ``probe_hw.py`` recorded about the box
+    it measured on: the CPU model, how many physical and logical cores it has, the
+    library versions, the kernel, and the thread settings.  ``make_report.py``
+    copies those facts into the environment section of
+    ``benchmarks/results/RESULTS.md``, and every reader who tries to reproduce a
+    number starts there.  Nothing re-read the section, so a page written on one
+    machine -- or edited by hand -- keeps naming a CPU, a thread count or a torch
+    build the probe never saw, and a reproduction attempt starts from the wrong
+    machine while ``env.json`` states the right one.
+
+    Read one relation per printed fact: the CPU model, the physical and logical
+    core counts, the torch/transformers/Python versions, the kernel string and the
+    torch intra-op and inter-op thread counts printed on the page equal the fields
+    ``env.json`` records; ``OMP=未设置`` is true exactly when the file records no
+    ``OMP_NUM_THREADS``, and a printed OMP count is the recorded one.
+
+    Measured: 10 facts on one page, all 10 the ones ``env.json`` records.
+
+    Not judged: a page without the environment section, an ``env.json`` that will
+    not parse or is not an object, a line the page does not print, and a field the
+    file states as null that is not a thread setting.
+    """
+    bad: list[str] = []
+    results = Path(root) / "benchmarks" / "results"
+    page = results / "RESULTS.md"
+    probe = results / "env.json"
+    if not page.is_file() or not probe.is_file():
+        return bad
+    try:
+        text = page.read_text(encoding="utf-8")
+        env = json.loads(probe.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return bad
+    if not isinstance(env, dict):
+        return bad
+    if "## 2." not in text:
+        return bad
+    section = text.split("## 2.", 1)[1].split("## 3.", 1)[0]
+    cpus = env.get("cpus") if isinstance(env.get("cpus"), dict) else {}
+    threads = env.get("threads") if isinstance(env.get("threads"), dict) else {}
+
+    def as_int(value):
+        if isinstance(value, bool):
+            return None
+        if isinstance(value, int):
+            return value
+        if isinstance(value, str) and value.strip().isdigit():
+            return int(value.strip())
+        return None
+
+    def compare(label, stated, recorded, where):
+        if stated is None or recorded is None:
+            return
+        if stated != recorded:
+            bad.append(
+                f"RESULTS.md states {label}={stated!r}, but env.json records "
+                f"{where}={recorded!r}, so the page describes a machine the probe "
+                "did not run on"
+            )
+
+    cpu = re.search(
+        r"CPU[：:]\s*([^/\n]+?)\s*/\s*(\d+)\s*物理核（(\d+)\s*逻辑核）", section
+    )
+    if cpu is not None:
+        compare("CPU", cpu.group(1).strip(), env.get("cpu_model"), "cpu_model")
+        compare("physical cores", as_int(cpu.group(2)), as_int(cpus.get("physical")),
+                "cpus.physical")
+        compare("logical cores", as_int(cpu.group(3)), as_int(cpus.get("logical")),
+                "cpus.logical")
+    stack = re.search(
+        r"torch\s+(\S+)\s*/\s*transformers\s+(\S+)\s*/\s*Python\s+(\S+)\s*/\s*"
+        r"kernel\s+(\S+)",
+        section,
+    )
+    if stack is not None:
+        compare("torch", stack.group(1), env.get("torch"), "torch")
+        compare("transformers", stack.group(2), env.get("transformers"), "transformers")
+        compare("Python", stack.group(3), env.get("python"), "python")
+        compare("kernel", stack.group(4), env.get("kernel"), "kernel")
+    threads_line = re.search(
+        r"torch intra-op=(\d+)，inter-op=(\d+),\s*OMP=(未设置|未设|\d+)", section
+    )
+    if threads_line is not None:
+        compare("torch intra-op", as_int(threads_line.group(1)), as_int(threads.get("torch")),
+                "threads.torch")
+        compare("torch inter-op", as_int(threads_line.group(2)),
+                as_int(threads.get("interop")), "threads.interop")
+        stated_omp = threads_line.group(3)
+        recorded_omp = threads.get("OMP_NUM_THREADS")
+        if stated_omp in ("未设置", "未设"):
+            if recorded_omp is not None and recorded_omp != "":
+                bad.append(
+                    f"RESULTS.md states OMP=未设置, but env.json records "
+                    f"threads.OMP_NUM_THREADS={recorded_omp!r}, so the page hides a "
+                    "thread setting the probe saw"
+                )
+        else:
+            compare("OMP_NUM_THREADS", as_int(stated_omp), as_int(recorded_omp),
+                    "threads.OMP_NUM_THREADS")
+    return bad
+
+
 def _version_bundle_names_itself_unbound(root) -> list[str]:
     """A version bundle's manifest must name the version it is filed under.
 
@@ -19610,6 +19715,7 @@ def main() -> int:
     bad_results_page_table_is_the_row_it_prints = _results_page_table_is_the_row_it_prints_unbound(root)
     bad_results_page_headline_is_the_row_it_names = _results_page_headline_is_the_row_it_names_unbound(root)
     bad_probe_numbers_on_the_page = _probe_numbers_on_the_page_are_the_probe_it_ran_unbound(root)
+    bad_results_page_environment = _results_page_environment_is_the_probe_it_ran_unbound(root)
     bad_version_bundle_lists_only_files_it_holds = _version_bundle_lists_only_files_it_holds_unbound(root)
     bad_version_baseline_ref_is_the_prerelease = _version_baseline_ref_is_the_prerelease_unbound(root)
     bad_version_snapshot_follows_the_release_it_records = _version_snapshot_follows_the_release_it_records_unbound(root)
@@ -20448,6 +20554,9 @@ def main() -> int:
         (not bad_probe_numbers_on_the_page,
          "a results page quotes a hardware probe the probe file does not report: "
          + "; ".join(bad_probe_numbers_on_the_page)),
+        (not bad_results_page_environment,
+         "a results page describes a machine the environment file does not: "
+         + "; ".join(bad_results_page_environment)),
         (not bad_version_bundle_lists_only_files_it_holds,
          "a version bundle lists a file it does not hold: "
          + "; ".join(bad_version_bundle_lists_only_files_it_holds)),
