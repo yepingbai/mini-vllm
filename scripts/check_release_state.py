@@ -16314,6 +16314,71 @@ def _results_row_counts_are_the_numbers_its_traces_state_unbound(root) -> list[s
     return bad
 
 
+def _registry_digest_is_the_archive_it_pins_unbound(root) -> list[str]:
+    """A registry's ledger digest must be the digest of the ledger it names.
+
+    ``benchmarks/results/gate_registry.json`` states ``ledger_digest``, a
+    ``sha256:`` value over every ``benchmarks/ledger/*.json`` entry, and every
+    reader that wants to know whether the registry still describes the archive
+    on disk -- the dashboard, the trend page, a reviewer comparing two runs --
+    compares that one string instead of walking 1700 files.  The digest is
+    written by ``scripts/gate_registry.py`` and nothing re-derived it afterwards,
+    so a row filed without regenerating the registry leaves a digest that pins an
+    archive the tree no longer holds, and the comparison answers "unchanged" for
+    a ledger that changed.
+
+    Read one relation: the stored digest equals the SHA-256 over the
+    (filename, NUL, bytes, NUL) of every ledger entry, sorted by filename --
+    the same construction ``gate_registry.py`` writes.
+
+    Measured: 1702 ledger entries hash to the digest the registry stores.
+
+    Not judged: a tree without a registry or without ledger entries, a registry
+    that will not parse or is not an object, and a digest that is not a string --
+    the registry shape arms report those, and a missing digest is not a wrong one.
+    """
+    bad: list[str] = []
+    results = Path(root) / "benchmarks" / "results"
+    ledger = Path(root) / "benchmarks" / "ledger"
+    registry = results / "gate_registry.json"
+    if not registry.is_file() or not ledger.is_dir():
+        return bad
+    try:
+        with registry.open(encoding="utf-8") as handle:
+            document = json.load(handle)
+    except (OSError, ValueError):
+        return bad
+    if not isinstance(document, dict):
+        return bad
+    stored = document.get("ledger_digest")
+    if not isinstance(stored, str) or not stored:
+        return bad
+    try:
+        entries = sorted(ledger.glob("*.json"))
+    except OSError:
+        return bad
+    if not entries:
+        return bad
+    digest = hashlib.sha256()
+    try:
+        for path in entries:
+            digest.update(path.name.encode("utf-8"))
+            digest.update(b"\0")
+            digest.update(path.read_bytes())
+            digest.update(b"\0")
+    except OSError:
+        return bad
+    computed = "sha256:" + digest.hexdigest()
+    if computed != stored:
+        bad.append(
+            f"gate_registry.json pins the archive with ledger_digest={stored!r}, "
+            f"but the {len(entries)} ledger entries it summarizes hash to "
+            f"{computed!r}, so the registry describes a ledger the tree no longer "
+            "holds and a reader that trusts the digest reads a stale archive"
+        )
+    return bad
+
+
 def _version_bundle_names_itself_unbound(root) -> list[str]:
     """A version bundle's manifest must name the version it is filed under.
 
@@ -19079,6 +19144,7 @@ def main() -> int:
     bad_rejection_names_a_proposal_the_round_filed = _rejection_names_a_proposal_the_round_filed_unbound(root)
     bad_results_row_identity_is_the_run_it_summarizes = _results_row_identity_is_the_run_it_summarizes_unbound(root)
     bad_results_row_counts_are_the_numbers_its_traces_state = _results_row_counts_are_the_numbers_its_traces_state_unbound(root)
+    bad_registry_digest_is_the_archive_it_pins = _registry_digest_is_the_archive_it_pins_unbound(root)
     bad_version_bundle_lists_only_files_it_holds = _version_bundle_lists_only_files_it_holds_unbound(root)
     bad_version_baseline_ref_is_the_prerelease = _version_baseline_ref_is_the_prerelease_unbound(root)
     bad_version_snapshot_follows_the_release_it_records = _version_snapshot_follows_the_release_it_records_unbound(root)
@@ -19902,6 +19968,9 @@ def main() -> int:
         (not bad_results_row_counts_are_the_numbers_its_traces_state,
          "a results row reports a count its own trace does not record: "
          + "; ".join(bad_results_row_counts_are_the_numbers_its_traces_state)),
+        (not bad_registry_digest_is_the_archive_it_pins,
+         "a registry pins a ledger digest its own archive does not hash to: "
+         + "; ".join(bad_registry_digest_is_the_archive_it_pins)),
         (not bad_version_bundle_lists_only_files_it_holds,
          "a version bundle lists a file it does not hold: "
          + "; ".join(bad_version_bundle_lists_only_files_it_holds)),
