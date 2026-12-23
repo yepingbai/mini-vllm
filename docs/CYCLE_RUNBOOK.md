@@ -56940,3 +56940,15 @@ id 清单，`proposals.approved` 是 TL 放行的那一个。臂把 `filed` 对�
 
 实测：355 个盘存条目两个键都写了，每一处代码文件都在条目说提交碰过的那些文件里。
 新臂：`_branch_inventory_code_files_are_among_the_files_it_lists_unbound`，17 个用例。
+
+## 8.093 第 104153 轮：收敛结果与发布
+
+- 施工提交 `1c637288`（T+1m45s，在 T+6 盒内）；产物提交 `c8e91bd6`；决策提交 `486ced24`
+  （`prerelease` 上顺次为 `c2553f30`、`4bacc108`、`142d9348`）。
+- 切片：338 → 339 个文件（新增 1 个测试模块），`5358 + 17 = 5375`；
+  实际全量切片 `5375 passed in 505.67s`，与预测一致。
+- `check_release_state.py --ref HEAD` → `problems: []`；
+  `check_evidence.py` → `RESULT: PASS`，`ERRORS: 0`，`WARNINGS: 986`（全部为既有建议项，
+  其中 A220 是本轮自身的 filed-approval 建议项，历轮同形）。
+- 无 perf 主张，`perf_index: null`，ledger `decision: rejected`，`tl_signoff: REJECTED`，
+  版本链不推进（仍为 v011）。
