@@ -1,0 +1,38 @@
+{
+ "run_id": "195856",
+ "cycle": "195856",
+ "branch": "bench-dev-improved-195856-agent1",
+ "base_sha": "1ddbf1e1908c5146db03924186ae7a25bb6a90dd",
+ "filed": [
+  "195856-p1",
+  "195856-p2",
+  "195856-p3"
+ ],
+ "lane_count": 3,
+ "approved": {
+  "id": "195856-p1",
+  "title": "页面说「最优是 16 线程」，那它必须真是那张线程扫描表的最优",
+  "landed": {
+   "commit": "9ddf40cd",
+   "files": [
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_superlatives.py",
+    "docs/CYCLE_RUNBOOK.md"
+   ]
+  }
+ },
+ "rejected": [
+  {
+   "id": "195856-p2",
+   "reason": "3 个上界确实能重算，但与既有「一个数必须能从它概括的输入重算」同一读法（MFU 列、利用率百分比各有臂）；一轮只做一个变量，留作后续候选"
+  },
+  {
+   "id": "195856-p3",
+   "reason": "9 个点都对，但与已落地的 s1 图读取臂是同一读法（按刻度把顶点读回 CSV），只是换了一张图；同类第三种画法不占名额"
+  }
+ ],
+ "one_variable": true,
+ "tl_approval": "APPROVED:195856-p1",
+ "tl_signoff": "APPROVED",
+ "decided_at": "2026-12-23T20:01:32+08:00"
+}
