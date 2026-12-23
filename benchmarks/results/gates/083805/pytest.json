@@ -13,5 +13,13 @@
   "errors": 0,
   "skipped": 0,
   "suite_size": 5290,
-  "note": "333 + 1 = 334 files; 5273 + 17 = 5290; the new module is the 334th file"
+  "note": "333 + 1 = 334 files; 5273 + 17 = 5290; the new module is the 334th file",
+  "published": {
+    "final_head": "5d9837a5fa8d4e0262b7f8bdcd684f7d42c808b7",
+    "final_tree": "0500dab2e9f6a1d13b5abe10d5647dbd3aaa6931",
+    "refs_containing": [
+      "refs/heads/bench-dev-improved-083805-agent1"
+    ],
+    "contract": "run-tree-sha/1"
+  }
 }
