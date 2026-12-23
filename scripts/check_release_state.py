@@ -17172,6 +17172,131 @@ def _results_page_stage_breakdown_is_the_steps_it_summed_unbound(root) -> list[s
     return bad
 
 
+def _threads_figure_plots_the_rows_it_plots_unbound(root) -> list[str]:
+    """The threads figure must plot the throughput ``summary.csv`` records.
+
+    ``figs/s1_threads.svg`` is the picture a reader takes away from the S1 scan:
+    two lines (B=1 and B=8) over torch thread counts, each point a decode
+    throughput in tokens per second.  The numbers behind it are the S1 rows of
+    ``benchmarks/results/summary.csv``.  Every other reporting surface has an arm;
+    the figures were read by none, so a regenerated summary could move while the
+    picture kept drawing the old points, and the picture is what a reviewer
+    compares across versions.
+
+    Read one relation per plotted point: invert the figure's own axes (its tick
+    labels fix a linear map for x and for y), turn each vertex back into
+    (threads, tok/s), and hold it to the ``summary.csv`` row with that batch and
+    thread count.
+
+    Measured: 6 points (3 thread counts x 2 batches) re-derive from the CSV.
+
+    Not judged: no figure, a figure without two labelled axes or without a
+    legend, a vertex whose thread count rounds to no CSV row, and a CSV without
+    S1 rows.
+    """
+    import csv as _csv
+
+    bad: list[str] = []
+    svg_path = Path(root) / "benchmarks" / "results" / "figs" / "s1_threads.svg"
+    csv_path = Path(root) / "benchmarks" / "results" / "summary.csv"
+    if not svg_path.is_file() or not csv_path.is_file():
+        return bad
+    try:
+        svg = svg_path.read_text(encoding="utf-8")
+    except OSError:
+        return bad
+    rows: dict = {}
+    try:
+        with csv_path.open(encoding="utf-8", newline="") as handle:
+            for row in _csv.DictReader(handle):
+                if row.get("scenario") != "S1":
+                    continue
+                try:
+                    key = (int(row["batch"]), int(row["threads"]))
+                    rows[key] = float(row["out_tok_s"])
+                except (KeyError, TypeError, ValueError):
+                    continue
+    except OSError:
+        return bad
+    if not rows:
+        return bad
+
+    def _floats(pattern):
+        found = []
+        for match in re.finditer(pattern, svg):
+            try:
+                found.append(float(match.group(1)))
+            except (TypeError, ValueError):
+                continue
+        return found
+
+    y_ticks = []
+    for match in re.finditer(
+        r'<line x1="([\d.]+)" y1="([\d.]+)" x2="([\d.]+)" y2="\2" stroke="#e5e7eb"', svg
+    ):
+        y = float(match.group(2))
+        label = re.search(
+            r'<text x="[\d.]+" y="%s"[^>]*>(-?[\d.]+)</text>' % re.escape("%.1f" % (y + 4.0)), svg
+        )
+        if label:
+            y_ticks.append((y, float(label.group(1))))
+    x_ticks = []
+    for match in re.finditer(r'<text x="([\d.]+)" y="314"[^>]*>(\d+)</text>', svg):
+        x_ticks.append((float(match.group(1)), float(match.group(2))))
+    legend = {}
+    for match in re.finditer(
+        r'<line x1="508"[^>]*stroke="(#[0-9a-fA-F]+)"[^>]*/>\s*'
+        r'<text x="534"[^>]*>([^<]+)</text>',
+        svg,
+    ):
+        legend[match.group(1).lower()] = match.group(2).strip()
+    lines = []
+    for match in re.finditer(r'<polyline points="([^"]+)"[^>]*stroke="(#[0-9a-fA-F]+)"', svg):
+        lines.append((match.group(2).lower(), match.group(1)))
+    if len(y_ticks) < 2 or len(x_ticks) < 2 or not lines:
+        return bad
+    y_ticks.sort()
+    x_ticks.sort()
+    (y0, v0), (y1, v1) = y_ticks[0], y_ticks[-1]
+    (x0, t0), (x1, t1) = x_ticks[0], x_ticks[-1]
+    if y0 == y1 or x0 == x1:
+        return bad
+
+    def value_at(y):
+        return v0 + (y - y0) * (v1 - v0) / (y1 - y0)
+
+    def threads_at(x):
+        return t0 + (x - x0) * (t1 - t0) / (x1 - x0)
+
+    for colour, points in lines:
+        label = legend.get(colour)
+        if not label:
+            continue
+        batch_text = re.search(r"\d+", label)
+        if not batch_text:
+            continue
+        batch = int(batch_text.group())
+        for pair in points.split():
+            if "," not in pair:
+                continue
+            try:
+                x_text, y_text = pair.split(",", 1)
+                x, y = float(x_text), float(y_text)
+            except ValueError:
+                continue
+            threads = int(round(threads_at(x)))
+            expected = rows.get((batch, threads))
+            if expected is None:
+                continue
+            plotted = value_at(y)
+            if abs(plotted - expected) > 0.06:
+                bad.append(
+                    "the threads figure plots %s at %d threads as %.2f tok/s, "
+                    "but summary.csv records %.3f" % (label, threads, plotted, expected)
+                )
+    return bad
+
+
 def _version_bundle_names_itself_unbound(root) -> list[str]:
     """A version bundle's manifest must name the version it is filed under.
 
@@ -19945,6 +20070,7 @@ def main() -> int:
     bad_results_page_environment = _results_page_environment_is_the_probe_it_ran_unbound(root)
     bad_registry_page_summary = _registry_page_summary_is_the_census_it_reports_unbound(root)
     bad_results_page_stage_breakdown = _results_page_stage_breakdown_is_the_steps_it_summed_unbound(root)
+    bad_threads_figure_plots_its_rows = _threads_figure_plots_the_rows_it_plots_unbound(root)
     bad_version_bundle_lists_only_files_it_holds = _version_bundle_lists_only_files_it_holds_unbound(root)
     bad_version_baseline_ref_is_the_prerelease = _version_baseline_ref_is_the_prerelease_unbound(root)
     bad_version_snapshot_follows_the_release_it_records = _version_snapshot_follows_the_release_it_records_unbound(root)
@@ -20792,6 +20918,9 @@ def main() -> int:
         (not bad_results_page_stage_breakdown,
          "a results page decomposes a run into stages its own steps do not: "
          + "; ".join(bad_results_page_stage_breakdown)),
+        (not bad_threads_figure_plots_its_rows,
+         "a figure plots a number its own table does not: "
+         + "; ".join(bad_threads_figure_plots_its_rows)),
         (not bad_version_bundle_lists_only_files_it_holds,
          "a version bundle lists a file it does not hold: "
          + "; ".join(bad_version_bundle_lists_only_files_it_holds)),
