@@ -57282,3 +57282,21 @@ decode 上限连同它的扫描配置、单流 ITL、最长 prompt 的 TTFT，�
 不判：没有摘要段的页面、句子里没有反引号数字的主张、账本里没有的配置、
 操作数没有同时印在同一句里的比例、以及除数为零的比例——
 页面形状臂负责解析不了的页面，缺数不是错的数。
+
+## 8.115 第 152638 轮：收敛结果与发布
+
+- 施工提交 `07bbc460`（T+4m41s，在 T+6 盒内）；产物提交 `271c261e`；决策提交 `bdaa059d`；
+  记账纠错 `285b5ab4`（`changed_files` 里账本路径被拼成 `f152638.json`）；
+  派生重生成 `d8f7de7d`（`gate_registry.py` 重算账本摘要）。
+  `prerelease` 上顺次为 `43cbb149`、`271c261e`、`bdaa059d`、`285b5ab4`、`d8f7de7d`。
+- 切片：349 → 350 个文件（新增 1 个测试模块），`5545 + 17 = 5562`；
+  实际全量切片 `5562 passed in 533.81s`，与预测一致。
+- 纠错过程如实记在这里：第一次 `check_evidence.py` 因 `changed_files` 拼错报 `A6` ERROR 1 条；
+  改成正确路径后又暴露出 registry 的账本摘要是旧树算的（`_registry_digest_is_the_archive_it_pins_unbound` 命中），
+  用 `gate_registry.py` 重算后才回到 `RESULT: PASS`。两次都不是读数关系不成立，
+  而是本轮产物自身的记账笔误与派生文件滞后，修完两处检查才放行。
+- `check_release_state.py --ref HEAD` → `problems: []`；
+  `check_evidence.py` → `RESULT: PASS`，`ERRORS: 0`，`WARNINGS: 1008`（全部为既有建议项，
+  其中 A220 是本轮自身的 filed-approval 建议项，历轮同形）。
+- 无 perf 主张，`perf_index: null`，ledger `decision: rejected`，`tl_signoff: REJECTED`，
+  版本链不推进（仍为 v011），B8 仍为 v011 冻结的 `78.76`。
