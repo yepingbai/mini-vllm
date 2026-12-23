@@ -58269,3 +58269,18 @@ Lane: release。分支 `bench-dev-improved-025224-agent1`，base `ef68ac1b`。
   A220 filed-approval 与 A56 landed-commit 缩写，历轮同形）。
 - 无 perf 主张，`perf_index: null`，ledger `decision: rejected`，`tl_signoff: APPROVED`（提案批准，
   裁决为 rejected），版本链不推进（仍为 v011），B8 仍为 v011 冻结的 `78.76`；`prerelease` 推进到本轮产物提交。
+## 8.171 第 050601 轮：新臂 —— Prompt 引的 `路径:行号` 必须在树里还答得上
+
+性能路线仍是测尽的，本轮量 **调度 Prompt 自己引的锚点**。
+
+`docs/SCHEDULED_CYCLE_PROMPT.md` 是每轮照着执行的那一页，它按**路径 + 行号**引树里的东西：
+`scripts/cycle_guard.py:310` 是建工作分支的那行、`scripts/record_ledger.py:326` 是判决词表、
+`docs/RELEASE_STANDARD.md:361` 是收尾对照表。锚点是这一轮拿规则去核对「谁在执行它」的方式，
+所以脚本被改名、或文件缩到引用行以下，锚点就变成死指针：读者要么猜第 3 步原本指什么，
+要么相信一个现在写着别的东西的行号。此前没有任何读取臂读过这一页的路径引用。
+
+读法：反引号里 `<路径>:<行号>` 或 `<路径>:<行号>-<行号>` 形式的 token，路径必须是树里存在的文件，
+被引的最大行号不得超过该文件的行数。
+
+实测：Prompt 里 36 处带路径的引用，0 处缺失、0 处引到文件末尾之外。
+新臂 `_prompt_path_citations_resolve_in_the_tree_unbound`，16 个用例（改名脚本、把文件缩到 1 行，都会立刻被判出）。

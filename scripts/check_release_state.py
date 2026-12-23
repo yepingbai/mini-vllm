@@ -18996,6 +18996,75 @@ def _closed_door_citations_name_a_door_the_table_holds_unbound(root) -> list[str
     return bad
 
 
+def _prompt_path_citations_resolve_in_the_tree_unbound(root) -> list[str]:
+    """Every path the cycle prompt cites must exist, with the cited line in it.
+
+    ``docs/SCHEDULED_CYCLE_PROMPT.md`` is the page each round executes, and it
+    cites the tree **by path and line**: ``scripts/cycle_guard.py:310`` builds
+    the work branch, ``scripts/record_ledger.py:326`` lists the verdict words,
+    ``docs/RELEASE_STANDARD.md:361`` holds the close-out table.  Those anchors are
+    how the round checks a rule against the code that enforces it, so a renamed
+    script -- or a file that shrank below the cited line -- turns the anchor into
+    a dead pointer: the reader either guesses what step 3 meant or trusts a line
+    number that now holds something else.  No arm read this page's citations at
+    all (the page was not read at all before 8.167), so nothing kept them honest.
+
+    Read: every backticked token of the form ``<path>:<line>`` or
+    ``<path>:<line>-<line>`` must name a file the tree holds, and the highest
+    cited line must be within that file's length.
+
+    Measured: 36 cited paths in the prompt, 0 missing, 0 cited past the end.
+
+    Not judged: no ``docs/SCHEDULED_CYCLE_PROMPT.md``; a token whose path has no
+    file extension (a directory or a bare module name); a path cited without a
+    line, and a token that is not a path at all.
+    """
+    bad: list[str] = []
+    page = Path(root) / "docs" / "SCHEDULED_CYCLE_PROMPT.md"
+    if not page.is_file():
+        return bad
+    try:
+        text = page.read_text(encoding="utf-8", errors="replace")
+    except OSError:
+        return bad
+    shape = re.compile(
+        r"((?:docs|scripts|benchmarks|tests|mini_vllm)/[A-Za-z0-9_./-]+"
+        r"\.[A-Za-z0-9]+)(?::(\d+)(?:-(\d+))?)?"
+    )
+    seen: set[tuple[str, int]] = set()
+    for token in re.findall(r"`([^`\n]+)`", text):
+        for match in shape.finditer(token):
+            rel = match.group(1)
+            if not match.group(2):
+                continue
+            cited = int(match.group(3) or match.group(2))
+            key = (rel, cited)
+            if key in seen:
+                continue
+            seen.add(key)
+            target = Path(root) / rel
+            if not target.is_file():
+                bad.append(
+                    "docs/SCHEDULED_CYCLE_PROMPT.md cites `%s:%d`, but the tree "
+                    "holds no such file, so the instruction points at nothing"
+                    % (rel, cited)
+                )
+                continue
+            try:
+                lines = len(
+                    target.read_text(encoding="utf-8", errors="replace").splitlines()
+                )
+            except OSError:
+                continue
+            if cited > lines:
+                bad.append(
+                    "docs/SCHEDULED_CYCLE_PROMPT.md cites `%s:%d`, but that file "
+                    "ends at %d lines, so the anchor now points past its own text"
+                    % (rel, cited, lines)
+                )
+    return bad
+
+
 def _version_bundle_names_itself_unbound(root) -> list[str]:
     """A version bundle's manifest must name the version it is filed under.
 
@@ -21792,6 +21861,7 @@ def main() -> int:
     bad_retraction_citations = _retraction_citations_name_a_registered_withdrawal_unbound(root)
     bad_prompt_steps = _prompt_steps_are_numbered_without_a_gap_unbound(root)
     bad_closed_door_citations = _closed_door_citations_name_a_door_the_table_holds_unbound(root)
+    bad_prompt_path_citations = _prompt_path_citations_resolve_in_the_tree_unbound(root)
     bad_version_bundle_lists_only_files_it_holds = _version_bundle_lists_only_files_it_holds_unbound(root)
     bad_version_baseline_ref_is_the_prerelease = _version_baseline_ref_is_the_prerelease_unbound(root)
     bad_version_snapshot_follows_the_release_it_records = _version_snapshot_follows_the_release_it_records_unbound(root)
@@ -22708,6 +22778,9 @@ def main() -> int:
         (not bad_closed_door_citations,
          "a prose citation names a closed door the table no longer holds: "
          + "; ".join(bad_closed_door_citations)),
+        (not bad_prompt_path_citations,
+         "the cycle prompt cites a path the tree cannot answer: "
+         + "; ".join(bad_prompt_path_citations)),
         (not bad_version_bundle_lists_only_files_it_holds,
          "a version bundle lists a file it does not hold: "
          + "; ".join(bad_version_bundle_lists_only_files_it_holds)),
