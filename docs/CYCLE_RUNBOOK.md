@@ -57900,3 +57900,16 @@ raw 的 summary 写着这次运行的墙钟（`wall_s`），请求记录写着�
 不判：没有 `RESULTS.md` 的 archive；没有「线程数扫描」小节的页面；表里没有可解析的行；
 没有 raw 目录；某格 trace 少于 2 条；没有 `summary` 的 trace；`wall_s <= 0` 的 trace；
 列字段缺失或非数值。
+
+## 8.151 第 232143 轮：收敛结果与发布
+
+- 施工提交 `b31499de`（读臂 + 22 个用例），T+3m40s，在 T+6 盒内；产物提交 `b0197ea1`，
+  发布提交 `4723a580`；`prerelease` 上顺次为 `9bec5c67`、`0ab3af3b`、`2f7bb6a7`（cherry-pick -x）。
+- 首次重建即 `problems: []`。
+- 切片：367 → 368 个文件（新增 1 个测试模块），`5859 + 22 = 5881`；
+  实际全量切片 `5881 passed in 565.94s`，与预测一致。
+- `check_release_state.py --ref HEAD` → `problems: []`；
+  `check_evidence.py` → `RESULT: PASS`，`ERRORS: 0`，`WARNINGS: 1046`（1044 条既有建议项
+  + 本轮自身两条同形建议项：A220 filed-approval 与 A56 landed-commit 缩写，历轮同形）。
+- 无 perf 主张，`perf_index: null`，ledger `decision: rejected`，`tl_signoff: REJECTED`，
+  版本链不推进（仍为 v011），B8 仍为 v011 冻结的 `78.76`。
