@@ -57043,3 +57043,23 @@ archive 的每个读者都按文件名挑文件——`make_report.py` 拿这些 
   其中 A220 是本轮自身的 filed-approval 建议项，历轮同形）。
 - 无 perf 主张，`perf_index: null`，ledger `decision: rejected`，`tl_signoff: REJECTED`，
   版本链不推进（仍为 v011）。
+
+## 8.100 第 122532 轮：results 表的一行，必须是 raw 归档里确实跑过的那次配置
+
+关系：前两轮分别读 raw 记录与文件名的对应、表内一行的自洽，这一轮读两半之间的对应。
+`benchmarks/results/summary.csv` 是所有人引用的表，`benchmarks/results/raw/` 是它的来源：
+每个 raw 文件第一行是 `summary`，用 scenario / batch / prompt_len / output_len / threads 复述这次运行，
+`make_report.py` 把这些行汇总成每个配置一行。两个文件之间没有任何字段把行指回文件，
+于是一次重跑后 raw 被清掉、表里却留着那一行，或者某个配置跑过却没进表，
+读起来都仍是完整的测量，只是另一半在 archive 里找不到——表和 trace 对"跑了哪些"各说一套。
+
+两个方向各读一条关系，都只比配置本身：
+
+- 表里一行写的配置，归档里必须有同一配置的 summary；
+- 归档里一条 summary 的配置，表里必须有它的一行。
+
+实测：20 行与 20 个归档配置，20 行全部能在归档里找到，20 个归档配置全部在表里有行
+（34 个 raw 文件因为重复只剩 20 个配置）。新臂：`_results_row_is_a_run_the_raw_archive_holds_unbound`，17 个用例。
+
+不判：配置列解析不出整数的行、首行不是 `summary` 或缺配置字段的 raw 文件，以及数字本身——
+它们是重复运行的平均，会漂。
