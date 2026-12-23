@@ -16711,6 +16711,135 @@ def _results_page_headline_is_the_row_it_names_unbound(root) -> list[str]:
     return bad
 
 
+def _probe_numbers_on_the_page_are_the_probe_it_ran_unbound(root) -> list[str]:
+    """A page that quotes the hardware probe must quote the probe's own numbers.
+
+    ``benchmarks/results/hw.json`` is what ``benchmarks/probe_hw.py`` measured on
+    the box: copy and read bandwidth, the two GEMM rates, and the noise ratio
+    between the strongest and weakest sample.  ``make_report.py`` copies those
+    readings onto ``benchmarks/results/RESULTS.md`` -- into the probe table, into
+    the note beneath it, and into the roofline sentence, which divides the read
+    bandwidth by the bytes one decode step touches.  Nothing re-read the page, so
+    a page written before a re-probe keeps quoting the old machine while
+    ``hw.json`` states the new one, and every downstream percentage inherits a
+    bandwidth the probe no longer reports.
+
+    Read one relation per printed reading: each probe row on the page equals the
+    field it names in ``hw.json``, to the precision the page prints it; the
+    bandwidth repeated in the roofline sentence is the same read bandwidth; the
+    noise ratio is ``gemm_noise``; and the bf16-vs-fp32 percentage is the ratio of
+    the two rates ``hw.json`` records.
+
+    Measured: 7 readings (4 probe rows, 1 noise ratio, 1 repeated bandwidth, 1
+    bf16 share), all 7 round-trip to the probe's own numbers.
+
+    Not judged: a page without the probe section, a probe file that will not
+    parse, a row the page does not print, a cell holding no number, a file that
+    states no bf16 rate, and a zero fp32 rate.
+    """
+    bad: list[str] = []
+    results = Path(root) / "benchmarks" / "results"
+    page = results / "RESULTS.md"
+    probe = results / "hw.json"
+    if not page.is_file() or not probe.is_file():
+        return bad
+    try:
+        text = page.read_text(encoding="utf-8")
+        hw = json.loads(probe.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return bad
+    if not isinstance(hw, dict):
+        return bad
+    rows = {
+        "内存拷贝带宽": "memcpy_gbs",
+        "内存读带宽": "read_gbs",
+        "fp32 GEMM": "matmul_gflops_fp32",
+        "bf16 GEMM": "matmul_gflops_bf16",
+    }
+
+    def number(value):
+        if isinstance(value, bool):
+            return None
+        if isinstance(value, (int, float)):
+            return float(value)
+        return None
+
+    def printed(cell):
+        if not isinstance(cell, str):
+            return None
+        match = re.search(r"-?[\d,]+(?:\.[\d]+)?", cell)
+        if match is None:
+            return None
+        try:
+            return float(match.group(0).replace(",", ""))
+        except ValueError:
+            return None
+
+    def decimals(cell):
+        match = re.search(r"-?[\d,]+(?:\.([\d]+))?", cell or "")
+        return len(match.group(1)) if match is not None and match.group(1) else 0
+
+    if "## 3." in text:
+        section = text.split("## 3.", 1)[1].split("## 4.", 1)[0]
+        for line in section.splitlines():
+            stripped = line.strip()
+            if not stripped.startswith("|"):
+                continue
+            cells = [cell.strip() for cell in stripped.strip("|").split("|")]
+            if len(cells) < 2:
+                continue
+            field = rows.get(cells[0])
+            if field is None:
+                continue
+            stated = printed(cells[1])
+            traced = number(hw.get(field))
+            if stated is None or traced is None:
+                continue
+            if abs(stated - traced) > 0.5 * 10 ** -decimals(cells[1]) + 1e-9:
+                bad.append(
+                    f"RESULTS.md prints {cells[0]}={cells[1]!r}, but hw.json records "
+                    f"{field}={traced!r}, so the page quotes a probe this box did "
+                    "not run"
+                )
+        noise = re.search(r"max/min 为 \**([\d.]+)×", section)
+        if noise is not None:
+            stated = printed(noise.group(1))
+            traced = number(hw.get("gemm_noise"))
+            if stated is not None and traced is not None:
+                if abs(stated - traced) > 0.5 * 10 ** -decimals(noise.group(1)) + 1e-9:
+                    bad.append(
+                        f"RESULTS.md says the fp32 GEMM max/min is {noise.group(1)}x, "
+                        f"but hw.json records gemm_noise={traced!r}, so the page "
+                        "describes a spread the probe did not measure"
+                    )
+        repeated = re.search(r"([\d,]+(?:\.[\d]+)?)\s*GB/s 读带宽", section)
+        if repeated is not None:
+            stated = printed(repeated.group(1))
+            traced = number(hw.get("read_gbs"))
+            if stated is not None and traced is not None:
+                if abs(stated - traced) > 0.5 * 10 ** -decimals(repeated.group(1)) + 1e-9:
+                    bad.append(
+                        f"RESULTS.md estimates the roofline from {repeated.group(1)} "
+                        f"GB/s, but hw.json records read_gbs={traced!r}, so the "
+                        "estimate divides by a bandwidth the probe does not report"
+                    )
+        share = re.search(r"bf16 GEMM 只有 fp32 的 ([\d.]+)%", section)
+        if share is not None:
+            stated = printed(share.group(1))
+            fast = number(hw.get("matmul_gflops_fp32"))
+            slow = number(hw.get("matmul_gflops_bf16"))
+            if stated is not None and fast and slow is not None:
+                computed = round(slow / fast * 100.0, 2)
+                if abs(computed - stated) > 0.005:
+                    bad.append(
+                        f"RESULTS.md says bf16 GEMM is {share.group(1)}% of fp32, but "
+                        f"the two rates hw.json records ({slow!r} of {fast!r}) give "
+                        f"{computed:g}%, so the page states a ratio its own probe "
+                        "does not"
+                    )
+    return bad
+
+
 def _version_bundle_names_itself_unbound(root) -> list[str]:
     """A version bundle's manifest must name the version it is filed under.
 
@@ -19480,6 +19609,7 @@ def main() -> int:
     bad_dashboard_delta_is_the_ratio_beside_it = _dashboard_delta_is_the_ratio_of_the_numbers_beside_it_unbound(root)
     bad_results_page_table_is_the_row_it_prints = _results_page_table_is_the_row_it_prints_unbound(root)
     bad_results_page_headline_is_the_row_it_names = _results_page_headline_is_the_row_it_names_unbound(root)
+    bad_probe_numbers_on_the_page = _probe_numbers_on_the_page_are_the_probe_it_ran_unbound(root)
     bad_version_bundle_lists_only_files_it_holds = _version_bundle_lists_only_files_it_holds_unbound(root)
     bad_version_baseline_ref_is_the_prerelease = _version_baseline_ref_is_the_prerelease_unbound(root)
     bad_version_snapshot_follows_the_release_it_records = _version_snapshot_follows_the_release_it_records_unbound(root)
@@ -20315,6 +20445,9 @@ def main() -> int:
         (not bad_results_page_headline_is_the_row_it_names,
          "a results page's headline quotes a number its own archive does not hold: "
          + "; ".join(bad_results_page_headline_is_the_row_it_names)),
+        (not bad_probe_numbers_on_the_page,
+         "a results page quotes a hardware probe the probe file does not report: "
+         + "; ".join(bad_probe_numbers_on_the_page)),
         (not bad_version_bundle_lists_only_files_it_holds,
          "a version bundle lists a file it does not hold: "
          + "; ".join(bad_version_bundle_lists_only_files_it_holds)),
