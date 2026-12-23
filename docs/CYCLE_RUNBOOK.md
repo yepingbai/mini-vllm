@@ -58035,3 +58035,29 @@ archive 里每条带数值 `itl_p99_ms` 的 trace 都必须 > 预算。
   + 本轮自身两条同形建议项：A220 filed-approval 与 A56 landed-commit 缩写，历轮同形）。
 - 无 perf 主张，`perf_index: null`，ledger `decision: rejected`，`tl_signoff: REJECTED`，
   版本链不推进（仍为 v011），B8 仍为 v011 冻结的 `78.76`。
+
+## 8.158 第 010843 轮：页面给 cpu_util 定了分母，archive 的每个点就得留在这个分母划出的范围里
+
+关系：前几轮读「页面的一行 ↔ archive 的若干 trace」「页面的算术 ↔ 运行登记」，
+这一轮读**页面对口径的自述 ↔ archive 里那一列的取值**：`RESULTS.md` §13 写
+「CPU 利用率以「占满全部逻辑核 = 1.0」为口径，32 线程超订时会 >1.0 的瞬时值不会出现，因为分母是逻辑核数」。
+分母就是 `hw.json` 的 `logical_cpus`（32）。这份自述此前没有任何臂去核：已有的一条资源域臂
+（`_raw_sample_resource_readings_are_in_their_domain_unbound`）只读门禁的 `gates/*/raw.json`，
+而 archive 自己发布的 `raw/*.jsonl` 与 `summary.csv` 里的 `cpu_util` 列没人读，
+于是一份写着 `cpu_util=1.38` 的发布记录照样通过，而所有以它为分母的吞吐/利用率结论都继承了这个不可能的分子。
+
+读两个面（每个一条）：`raw/*.jsonl` 的每一条请求记录、`summary.csv` 的每一行，
+其 `cpu_util` 必须落在 `(0, 1]`——页面说这个数是「占整机的份额」，份额出界就不是这台机器的读数。
+
+实测：32 条请求记录 + 20 行汇总，52 处比较 0 处不符；最忙的一点是 `0.995`
+（`S1_B1_L128_out32_T32_r1`，正是 §13 点名的 32 线程超订格）。
+
+本轮另外量了两条、都没占名额（见 proposals_decision.json 的 p2/p3）：
+1) `benchmarks/BENCHMARK.md` 场景表的扫描轴包不住 archive：S9 行声明 `C ∈ {1,4,16,32}`，
+   而 archive 有 `S9_C8`（页面 §8 自己也是按 C=1/C=8 讲 L2/L1 的）——1 处不符。
+   文档里的枚举是**计划**，archive 是**运行记录**，把计划当记录读会读错，故不落地；
+2) `env.json.extra.scenarios` 含 `S0`，archive 没有 S0 的 trace——因为 S0 是硬件探针，
+   产物按 BENCHMARK.md 第 181/184 行落进 `hw.json`（多次取最优）而不是 `raw/`；
+   「声明的场景集合 = 持有的场景集合」把两种不同产物的场景混成一个集合，不成立。
+
+新臂：`_published_cpu_share_stays_under_its_denominator_unbound`，21 个用例。
