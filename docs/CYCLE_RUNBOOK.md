@@ -57139,3 +57139,31 @@ archive 的每个读者都按文件名挑文件——`make_report.py` 拿这些 
   其中 A220 是本轮自身的 filed-approval 建议项，历轮同形）。
 - 无 perf 主张，`perf_index: null`，ledger `decision: rejected`，`tl_signoff: REJECTED`，
   版本链不推进（仍为 v011）。
+
+## 8.106 第 132504 轮：results 表一行的计数，必须是它那次运行 trace 里记的数
+
+关系：上一轮读一行"说的是谁"，这一轮读一行"做了多少"。
+`summary.csv` 每行带着 `n_requests`、`preemptions`、`kv_usage_peak`、`peak_rss_mb` 四列，
+读它们的人用 `n_requests` 算吞吐分母、用 `preemptions` 判调度是否被打断、
+用 `kv_usage_peak` 判显存水位、用 `peak_rss_mb` 判驻留。
+归档里同一配置的 `summary` 行把这四个数也写了一遍（同一配置可能有多次重复）。
+一行的计数和它自己的 trace 漂开了——请求数少记一个、抢占数写成上一轮的、
+KV 峰值取了另一次运行的——四个数字各自看都合理，横向对比也不报错，
+只是这一行不再描述它归档的那次运行。
+
+每个格子读一条关系：配置能在归档里找到的行，计数列等于该配置任意一次归档 summary 说的值。
+`cpu_util` 不读——那一列在归档里是重算/取整过的，会因舍入而漂。
+写空的格子、不是数字的格子、归档没写该字段的格子都不判。
+
+实测：20 行对上归档，136 个计数格子全部等于归档说的值，0 处不一致。
+新臂：`_results_row_counts_are_the_numbers_its_traces_state_unbound`，17 个用例。
+
+不判：配置列解析不出整数的行、归档里找不到该配置的行（那是另一条对应臂的问题）。
+
+## 8.107 第 132504 轮：收敛结果与发布
+
+- 施工提交 `dd4aeb45`（T+2m03s，在 T+6 盒内）；产物提交待补；决策提交待补。
+- 切片：345 → 346 个文件（新增 1 个测试模块），`5477 + 17 = 5494`；实际全量切片结果待补。
+- `check_release_state.py --ref HEAD` → `problems: []`。
+- 无 perf 主张，`perf_index: null`，ledger `decision: rejected`，`tl_signoff: REJECTED`，
+  版本链不推进（仍为 v011）。

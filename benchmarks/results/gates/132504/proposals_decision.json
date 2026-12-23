@@ -1,0 +1,38 @@
+{
+ "run_id": "132504",
+ "cycle": "132504",
+ "branch": "bench-dev-improved-132504-agent1",
+ "base_sha": "8c27f8849d804514b928208adcce64face611828",
+ "filed": [
+  "132504-p1",
+  "132504-p2",
+  "132504-p3"
+ ],
+ "lane_count": 3,
+ "approved": {
+  "id": "132504-p1",
+  "title": "results 表一行的计数列（n_requests/preemptions/kv_usage_peak/peak_rss_mb）必须是它那次运行 trace 里记的数",
+  "landed": {
+   "commit": "dd4aeb45",
+   "files": [
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_results_row_counts.py",
+    "docs/CYCLE_RUNBOOK.md"
+   ]
+  }
+ },
+ "rejected": [
+  {
+   "id": "132504-p2",
+   "reason": "452 条里有 4 条 approved 的 id 不在 filed 里（134302/145004/151003/152040），要立臂就得再开 grandfather 集，本轮只做一个变量，留作后续候选"
+  },
+  {
+   "id": "132504-p3",
+   "reason": "24 条里 24 条 lane_count 与记录里出现过的 lane 个数不等，字段语义是申报 lane 数而非去重计数，按它立臂会全红"
+  }
+ ],
+ "one_variable": true,
+ "tl_approval": "APPROVED:132504-p1",
+ "tl_signoff": "APPROVED",
+ "decided_at": "2026-12-23T13:27:20+08:00"
+}

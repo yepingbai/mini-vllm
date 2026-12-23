@@ -1,0 +1,47 @@
+{
+ "run_id": "132504",
+ "cycle": "132504",
+ "branch": "bench-dev-improved-132504-agent1",
+ "filed_at": "2026-12-23T13:27:20+08:00",
+ "proposals": [
+  {
+   "id": "132504-p1",
+   "lane": "correctness",
+   "title": "results 表一行的计数列（n_requests/preemptions/kv_usage_peak/peak_rss_mb）必须是它那次运行 trace 里记的数",
+   "relation": "summary.csv(count columns) == raw/*.jsonl first-line summary(count columns)",
+   "measured": {
+    "binds": 136,
+    "breaks": 0
+   },
+   "read_only": true,
+   "one_variable": true,
+   "filed_at": "2026-12-23T13:27:20+08:00"
+  },
+  {
+   "id": "132504-p2",
+   "lane": "tooling",
+   "title": "approved 的提案 id 必须出现在同一份记录的 filed 列表里",
+   "relation": "decision.approved.id in decision.filed",
+   "measured": {
+    "binds": 452,
+    "breaks": 4
+   },
+   "read_only": true,
+   "one_variable": true,
+   "filed_at": "2026-12-23T13:27:20+08:00"
+  },
+  {
+   "id": "132504-p3",
+   "lane": "tooling",
+   "title": "lane_count 必须等于决策记录里出现过的 lane 个数",
+   "relation": "decision.lane_count == len({p.lane for p in approved+rejected})",
+   "measured": {
+    "binds": 24,
+    "breaks": 24
+   },
+   "read_only": true,
+   "one_variable": true,
+   "filed_at": "2026-12-23T13:27:20+08:00"
+  }
+ ]
+}
