@@ -15823,6 +15823,96 @@ def _raw_record_is_the_run_its_filename_names_unbound(root) -> list[str]:
     return bad
 
 
+def _summary_row_is_one_run_its_columns_describe_unbound(root) -> list[str]:
+    """A results row's columns must describe one run, not two spliced together.
+
+    ``benchmarks/results/summary.csv`` carries one row per measured run, and
+    every report, comparison table and release note reads those rows column by
+    column: a percentile beside its own p50, the request count beside the batch
+    it was issued at, the per-token latency beside the whole-request latency.
+    Nothing about the file makes the columns agree, so a row edited in place --
+    a p99 lifted from another run, a count left over from a wider batch, a
+    per-token figure that is really a whole-request figure -- reads as a run
+    that never happened while every column remains a plausible number.
+
+    Read three relations per row, each between columns of the same row:
+
+    * a p99 is an upper order statistic of the same samples as its p50, so it
+      cannot sit below the p50 beside it (``ttft``, ``itl`` and ``e2e``);
+    * ``tpot_p50_ms`` times the output length is roughly the whole-request
+      latency, so the per-token p50 cannot exceed the ``e2e_p50_ms`` it was
+      measured inside;
+    * ``n_requests`` counts the requests the run issued and ``batch`` is the
+      batch they were issued at, so a run that states a batch states it as its
+      request count.
+
+    Measured: 20 rows carry the full column set, 56 percentile pairs bracket
+    their p50, 18 per-token latencies sit inside their request latency, and 20
+    request counts equal their batch.
+
+    Not judged: a row whose columns do not parse as numbers, a cell the writer
+    left empty (``S6on``/``S6off`` keep no ``itl`` percentile), and the
+    throughput columns, which are quotients of rounded columns and drift.
+    """
+    bad: list[str] = []
+    table = Path(root) / "benchmarks" / "results" / "summary.csv"
+    if not table.is_file():
+        return bad
+
+    def number(row: dict, column: str):
+        value = row.get(column)
+        if value is None or value == "":
+            return None
+        try:
+            return float(value)
+        except (TypeError, ValueError):
+            return None
+
+    pairs = (
+        ("ttft_p50_ms", "ttft_p99_ms"),
+        ("itl_p50_ms", "itl_p99_ms"),
+        ("e2e_p50_ms", "e2e_p99_ms"),
+    )
+    try:
+        with table.open(encoding="utf-8", newline="") as handle:
+            rows = list(csv.DictReader(handle))
+    except (OSError, csv.Error):
+        return bad
+    for row in rows:
+        if not isinstance(row, dict):
+            continue
+        label = "{} B{}".format(row.get("scenario"), row.get("batch"))
+        for low, high in pairs:
+            floor = number(row, low)
+            ceiling = number(row, high)
+            if floor is None or ceiling is None:
+                continue
+            if ceiling >= floor:
+                continue
+            bad.append(
+                f"{label}: the row states {high}={ceiling!r} below its own "
+                f"{low}={floor!r}, so the percentile and the p50 beside it "
+                "were not measured on the same samples"
+            )
+        per_token = number(row, "tpot_p50_ms")
+        whole = number(row, "e2e_p50_ms")
+        if per_token is not None and whole is not None and per_token > whole:
+            bad.append(
+                f"{label}: the row states tpot_p50_ms={per_token!r} above its "
+                f"own e2e_p50_ms={whole!r}, so a per-token latency is longer "
+                "than the request it was measured inside"
+            )
+        count = number(row, "n_requests")
+        batch = number(row, "batch")
+        if count is not None and batch is not None and count != batch:
+            bad.append(
+                f"{label}: the row states n_requests={count!r} for batch "
+                f"{batch!r}, so the count of requests is not the batch that "
+                "issued them"
+            )
+    return bad
+
+
 def _version_bundle_names_itself_unbound(root) -> list[str]:
     """A version bundle's manifest must name the version it is filed under.
 
@@ -18583,6 +18673,7 @@ def main() -> int:
     bad_branch_inventory_code_files_are_among_the_files_it_lists = _branch_inventory_code_files_are_among_the_files_it_lists_unbound(root)
     bad_branch_inventory_echo_is_the_ledger_row_it_quotes = _branch_inventory_echo_is_the_ledger_row_it_quotes_unbound(root)
     bad_raw_record_is_the_run_its_filename_names = _raw_record_is_the_run_its_filename_names_unbound(root)
+    bad_summary_row_is_one_run_its_columns_describe = _summary_row_is_one_run_its_columns_describe_unbound(root)
     bad_version_bundle_lists_only_files_it_holds = _version_bundle_lists_only_files_it_holds_unbound(root)
     bad_version_baseline_ref_is_the_prerelease = _version_baseline_ref_is_the_prerelease_unbound(root)
     bad_version_snapshot_follows_the_release_it_records = _version_snapshot_follows_the_release_it_records_unbound(root)
@@ -19391,6 +19482,9 @@ def main() -> int:
         (not bad_raw_record_is_the_run_its_filename_names,
          "a raw record is not the run its filename names: "
          + "; ".join(bad_raw_record_is_the_run_its_filename_names)),
+        (not bad_summary_row_is_one_run_its_columns_describe,
+         "a summary row does not describe one run: "
+         + "; ".join(bad_summary_row_is_one_run_its_columns_describe)),
         (not bad_version_bundle_lists_only_files_it_holds,
          "a version bundle lists a file it does not hold: "
          + "; ".join(bad_version_bundle_lists_only_files_it_holds)),
