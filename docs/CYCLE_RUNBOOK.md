@@ -56952,3 +56952,18 @@ id 清单，`proposals.approved` 是 TL 放行的那一个。臂把 `filed` 对�
   其中 A220 是本轮自身的 filed-approval 建议项，历轮同形）。
 - 无 perf 主张，`perf_index: null`，ledger `decision: rejected`，`tl_signoff: REJECTED`，
   版本链不推进（仍为 v011）。
+
+## 8.094 第 110859 轮：分支清单引用的行，必须是它点名的那份账本行
+
+关系：前几轮读的是盘存自己的计数与列表，这一轮读盘存替账本做的复述。
+`branch_inventory.json` 的条目不只是点分支，它还夹着一段 `ledger`，把该分支落下的那行账
+（decision、kind、branch、proposal_id、gate_artifact、perf_index）抄了一遍。托盘正是后一轮
+判断遗留分支是否已被判过的依据，这段抄写就顶替了那行账本身，而没有一条臂把两者对齐：
+一个条目可以把被拒的行抄成 accepted，也可以指向该行根本不归档的门禁产物，
+信托盘的轮次和开账本的轮次于是对同一个分支各执一词。
+
+按被抄字段读一条关系：条目抄下的值，等于 `benchmarks/ledger/<run_id>.json` 同名下的值。
+只比抄写写了的字段，也只比行里写了的那几个——抄写是对着它点名的行判的，不是对着行从未写过的字段。
+
+实测：352 个条目抄了账本块，它们抄下的 2112 个字段值全是所点名行里的值。
+新臂：`_branch_inventory_echo_is_the_ledger_row_it_quotes_unbound`，17 个用例。

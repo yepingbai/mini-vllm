@@ -1,0 +1,37 @@
+{
+  "run_id": "110859",
+  "cycle": "110859",
+  "branch": "bench-dev-improved-110859-agent1",
+  "base_sha": "4ad9db0e03c297db09d478ca139b7ded1f6557be",
+  "filed": [
+    "110859-p1",
+    "110859-p2",
+    "110859-p3"
+  ],
+  "lane_count": 3,
+  "approved": {
+    "id": "110859-p1",
+    "title": "分支清单引用的行必须是它点名的账本行",
+    "landed": {
+      "commit": "b6294064",
+      "files": [
+        "scripts/check_release_state.py",
+        "tests/test_check_release_state_branch_inventory_echo.py",
+        "docs/CYCLE_RUNBOOK.md"
+      ]
+    }
+  },
+  "rejected": [
+    {
+      "id": "110859-p2",
+      "reason": "total 恒为 12、pass 时 exact 必须等于 total，这条不等式已被两条精度臂夹住，绑定量虽够但增量只有 13 这种不可能的越界"
+    },
+    {
+      "id": "110859-p3",
+      "reason": "79 个目录合法地既没有 gate 也没有 no_gate（早期只留日志与补丁），共存关系在历史上不成立"
+    }
+  ],
+  "one_variable": true,
+  "tl_approval": "APPROVED:110859-p1",
+  "decided_at": "2026-12-23T11:11:07+08:00"
+}
