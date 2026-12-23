@@ -58408,3 +58408,16 @@ Lane: release。分支 `bench-dev-improved-025224-agent1`，base `ef68ac1b`。
 每条用例的 `expected_token_ids` 都是 16 个 token，0 处不一致。
 新臂 `_standard_states_the_golden_set_the_tree_holds_unbound`，18 个用例
 （集扩到 13 条、缩到 11 条、生成长度改 8、某条用例只存 8 个 token、门槛写成 13/13 或 11/12，都会立刻被判出）。
+
+## 8.180 第 064641 轮：收敛结果与发布
+
+- 施工提交 `8ca3ecd5`（发布门槛↔冻结集臂 + 18 个用例 + 8.179 节），T+56s，在 T+6 盒内；
+  产物提交随后记作本轮产物（提案、裁决、`no_gate.json`、`pytest.json`、台账行、8.179 节）。
+- 切片：381 → 382 个文件（新增 1 个测试模块），`6109 + 18 = 6127`；
+  实际全量切片 `6127 passed in 585.37s`，与 `pytest.json` 的预测一致。
+- `check_release_state.py --ref HEAD` → `problems: []`；
+  `check_evidence.py benchmarks/results/gates/064641 benchmarks/ledger/064641.json`
+  → `RESULT: PASS`，`ERRORS: 0`，`WARNINGS: 1078`（既有建议项 + 本轮自身两条同形建议项：
+  A220 filed-approval 与 A56 landed-commit 缩写，历轮同形）。
+- 无 perf 主张，`perf_index: null`，ledger `decision: rejected`，`tl_signoff: APPROVED`（提案批准，
+  裁决为 rejected），版本链不推进（仍为 v011），B8 仍为 v011 冻结的 `78.76`；`prerelease` 推进到本轮产物提交。
