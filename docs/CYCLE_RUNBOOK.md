@@ -57386,3 +57386,16 @@ torch/transformers/Python 版本、kernel 串、torch intra-op 与 inter-op 线�
 
 不判：没有汇总块的页面、解析不了或不带条目列表的登记册、页面不印的那一行、
 以及格子里没有数字的行。
+
+## 8.121 第 170603 轮：收敛结果与发布
+
+- 施工提交 `ed8fc4be`（T+3m07s，在 T+6 盒内）；产物提交 `9c46cd1a`；决策提交 `47aff643`
+  （`prerelease` 上顺次为 `838e8077`、`da08b7ca`、`d39ff7cf`）。
+- 切片：352 → 353 个文件（新增 1 个测试模块），`5596 + 17 = 5613`；
+  实际全量切片 `5613 passed in 539.86s`，与预测一致。
+- `check_release_state.py --ref HEAD` → `problems: []`；
+  `check_evidence.py` → `RESULT: PASS`，`ERRORS: 0`，`WARNINGS: 1014`（全部为既有建议项，
+  其中 A220 是本轮自身的 filed-approval 建议项，历轮同形）。
+- 无 perf 主张，`perf_index: null`，ledger `decision: rejected`，`tl_signoff: REJECTED`，
+  版本链不推进（仍为 v011），B8 仍为 v011 冻结的 `78.76`。
+
