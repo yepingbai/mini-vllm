@@ -7,7 +7,7 @@
 
 - 最近 accepted：`033005`，perf_index **1.100**
 - 累计 accepted 倍数（几何链乘，非端到端）：**2.837×**——11 版逐轮同轮 ABBA 比值连乘，非端到端 A/B；端点实测 2.01×（95% CI 1.90–2.11，gates/204001）
-- accepted / 总轮次：**11 / 1741**
+- accepted / 总轮次：**11 / 1742**
 - 最新 B1：**15.94 tok/s**；B8：**78.76 tok/s**；prefill512 TTFT：**902 ms**（最后一条 accepted：`033005` · 2026-12-03）
 
 ## perf_index 曲线
@@ -1838,6 +1838,7 @@ TL 批的是 `lane7-030321-row-dependent-decode-panel-count`：把 `mini_vllm/la
 | 1739 | `064641` | 2026-12-24T06:47:43 | rejected | — | — → — | — → — | — → — | None/None | 只读工具轮：新增发布门槛↔冻结集读取臂，无 perf 主张（timed path 已测穷） |
 | 1740 | `070901` | 2026-12-24T07:13:12 | rejected | — | — → — | — → — | — → — | None/None | no_gate 工具轮：只加只读读取臂，不做 perf 主张 |
 | 1741 | `073121` | 2026-12-24T07:33:27 | rejected | — | — → — | — → — | — → — | None/None | no_gate 工具轮：只加只读读取臂，不做 perf 主张 |
+| 1742 | `075411` | 2026-12-24T07:59:08 | rejected | — | — → — | — → — | — → — | None/None | no_gate 工具轮：只加只读读取臂，不做 perf 主张 |
 
 ## 读图规则
 

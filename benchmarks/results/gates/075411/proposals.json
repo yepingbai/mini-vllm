@@ -1,0 +1,50 @@
+{
+ "branch": "bench-dev-improved-075411-agent1",
+ "cycle": "075411",
+ "filed_at": "2026-12-24T07:59:08+08:00",
+ "proposals": [
+  {
+   "filed_at": "2026-12-24T07:59:08+08:00",
+   "id": "075411-p1",
+   "lane": "release",
+   "measured": {
+    "binds": 19,
+    "breaks": 0,
+    "detail": "7 条命令共 19 个旗标（16 个不同），全部是该脚本声明的 add_argument，0 不被认得"
+   },
+   "one_variable": true,
+   "read_only": true,
+   "relation": "SCHEDULED_CYCLE_PROMPT.md 里 `python scripts/<x>.py` 后的 `--旗标` -> 该脚本源码的 add_argument 字面量",
+   "title": "循环指令交给脚本的旗标必须是脚本认得的旗标"
+  },
+  {
+   "filed_at": "2026-12-24T07:59:08+08:00",
+   "id": "075411-p2",
+   "lane": "release",
+   "measured": {
+    "binds": 6,
+    "breaks": 0,
+    "detail": "6 行阈值对应的 config 键都在归档里，绑得到但已被 `_gate_config_bar_unbound` 覆盖"
+   },
+   "one_variable": true,
+   "read_only": true,
+   "relation": "STANDARD §4.4 表行名 -> 归档 comparison.json 的 config 键",
+   "title": "标准 §4.4 阈值表每行必须能在 comparison.json 的 config 块里找到同名字段"
+  },
+  {
+   "filed_at": "2026-12-24T07:59:08+08:00",
+   "id": "075411-p3",
+   "lane": "methodology",
+   "measured": {
+    "binds": 180,
+    "breaks": 0,
+    "detail": "180 条小节数字与 ledger 一致，0 反例；但 runbook 追加式、历史小节不可改，立臂只是把历史钉死"
+   },
+   "one_variable": true,
+   "read_only": true,
+   "relation": "runbook 结果小节的数字 -> ledger 行字段",
+   "title": "runbook 结果小节的 4 轮中位数必须与 ledger 的 perf_index 一致"
+  }
+ ],
+ "run_id": "075411"
+}
