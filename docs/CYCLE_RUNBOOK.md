@@ -57630,3 +57630,25 @@ intra-op=16、inter-op=1、模型 `/data/home/lucasbai/models/Qwen3-0.6B`）。
   其中 A220 是本轮自身的 filed-approval 建议项，历轮同形）。
 - 无 perf 主张，`perf_index: null`，ledger `decision: rejected`，`tl_signoff: REJECTED`，
   版本链不推进（仍为 v011），B8 仍为 v011 冻结的 `78.76`。
+## 8.136 第 204040 轮：页面把口径推给 BENCHMARK.md，那份文档就得是这次跑的参数
+
+关系：上一轮读页面复述的环境，这一轮读页面**指向的方法文档**。
+`RESULTS.md` 开头写着「数字口径、预热与重复次数都以 [BENCHMARK.md] 为准」，
+那份文档第 6 节则写死了协议：`core` 档 `R=2`、`full` 档 `R=3`、相关场景（S5/S6/S7）`R=1`，
+并且因为「R 次重复共用同一个 engine、同一批 prompt」，所以**前缀缓存必须关**。
+这些不是散文承诺——`env.json` 的 `extra.tier` / `extra.reps` / `extra.enable_prefix_caching`
+就是这次跑记录的参数。此前没有任何一条臂读过 `BENCHMARK.md`（全文 0 处引用），
+于是一份把 `core` 的重复次数改掉、或跑的时候把缓存打开的归档，页面上引的口径照样成立。
+
+读一条关系（每个被声明的参数一条）：文档为某个档声明的 `R` 必须是那次跑记录的 `reps`
+（档由 `extra.tier` 指认，文档必须给这个档一个数）；文档要求「重复测量时前缀缓存必须关」，
+那么任何 `reps>1` 的运行都必须记录 `enable_prefix_caching=false`（且这个字段必须存在）。
+
+实测：5 条关系全部对上，0 处不符（`core`=2 与 `reps=2` 一致、`full`=3 仍在、档名被文档指认、
+`reps=2` 与 `enable_prefix_caching=false` 一致、字段存在）。
+新臂：`_protocol_is_the_parameters_the_run_recorded_unbound`，17 个用例。
+
+不判：没有 `BENCHMARK.md` / 没有 `env.json` 的 archive；文档里没有"预热""重复"两节；
+`reps=1` 的运行（缓存开不开都不违反独立性前提）；文档去掉缓存要求后不再判缓存；
+没记录 `reps` 或 `tier` 的运行；文档里 `R=1` 的场景例外清单（那条与已落地的"页面说重复几次、
+归档就得有几份"是同一读法，不重复占名额）。

@@ -1,0 +1,47 @@
+{
+ "run_id": "204040",
+ "cycle": "204040",
+ "branch": "bench-dev-improved-204040-agent1",
+ "filed_at": "2026-12-23T20:43:03+08:00",
+ "proposals": [
+  {
+   "id": "204040-p1",
+   "lane": "tooling",
+   "title": "页面把口径推给 BENCHMARK.md，那份文档写的重复次数与缓存要求就得是这次跑记录下的参数",
+   "relation": "BENCHMARK.md §6's stated repeat count per tier and its cache-off requirement -> env.json extra.tier / extra.reps / extra.enable_prefix_caching",
+   "measured": {
+    "binds": 5,
+    "breaks": 0
+   },
+   "read_only": true,
+   "one_variable": true,
+   "filed_at": "2026-12-23T20:43:03+08:00"
+  },
+  {
+   "id": "204040-p2",
+   "lane": "tooling",
+   "title": "文档里 R=1 的场景例外清单必须与归档里只跑一次的点的集合相同",
+   "relation": "stated single-repeat scenario list -> scenarios whose raw archive holds exactly one run",
+   "measured": {
+    "binds": 2,
+    "breaks": 1
+   },
+   "read_only": true,
+   "one_variable": true,
+   "filed_at": "2026-12-23T20:43:03+08:00"
+  },
+  {
+   "id": "204040-p3",
+   "lane": "tooling",
+   "title": "页面第 3 节的 roofline 上界必须能由读带宽与每步字节数重算",
+   "relation": "stated single-stream upper bound -> read_gbs / per-step bytes",
+   "measured": {
+    "binds": 3,
+    "breaks": 0
+   },
+   "read_only": true,
+   "one_variable": true,
+   "filed_at": "2026-12-23T20:43:03+08:00"
+  }
+ ]
+}
