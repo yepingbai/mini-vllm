@@ -57997,3 +57997,28 @@ archive 里每条带数值 `itl_p99_ms` 的 trace 都必须 > 预算。
   + 本轮自身两条同形建议项：A220 filed-approval 与 A56 landed-commit 缩写，历轮同形）。
 - 无 perf 主张，`perf_index: null`，ledger `decision: rejected`，`tl_signoff: REJECTED`，
   版本链不推进（仍为 v011），B8 仍为 v011 冻结的 `78.76`。
+
+## 8.156 第 004636 轮：运行登记的上限，必须容得下它自己跑过的那批 trace
+
+关系：上一轮读「页面的算术 ↔ 运行登记」（池子乘出来的 token 数），这一轮把同一份登记的另一半读回去：
+`env.json` 的 `extra.max_model_len`（2304）与 `extra.max_num_seqs`（32）是这份 archive 声称它运行时用的天花板，
+而每一条 `raw/*.jsonl` 的 summary 都自带 `prompt_len` / `output_len` / `batch`。这两个登记项此前没有任何臂读过——
+环境臂比对的是 §2 的机型/版本表，容量臂读的是 KV 池与 batch 上限的乘积，于是一份「登记 2304、却跑了 4096 token 的
+请求」的 archive 照样通过，而所有用它算出来的 tok/s、KV 占比、容量结论都会继承这个不可能的输入。
+
+读两个量（每个一条）：对每一条 raw summary，
+`prompt_len + output_len <= max_model_len`；`batch <= max_num_seqs`。
+登记缺失或为布尔值时跳过该量（不算通过也不算失败），summary 缺 `prompt_len`/`batch` 时跳过该条 trace。
+
+实测：32 条 trace 全部落在两个上限内，64 处比较（32 × 2）0 处不符；
+最紧的一条是 `prompt_len+output_len = 2080`（< 2304）与 `batch = 32`（= 32，恰好贴顶）。
+
+本轮另外量了两条、都没占名额（见 proposals_decision.json 的 p2/p3）：
+1) `max_num_batched_tokens = 4096` 也当作天花板来读会**破**：`S8_B8_L512_out32` 的 8 × (512+32) = 4352、
+   `S8_B32_L512_out32` 的 32 × (512+32) = 17408，都超过 4096，因为那个登记项是**每个调度 step** 的预算，
+   不是「一个批的 prompt+output 总量」——两个量不同名不同义，把它当上限读是读错，故不落地；
+2) `extra.reps = 2` 不是每格的 trace 条数：按 (scenario,batch,prompt,output,threads) 分组后 8 个格子里
+   只有 1 个是 2 条（4 个 1 条、1 个 6 条、1 个 10 条、1 个 12 条），因为 S1 的扫描格共享 (batch,prompt,output)、
+   不同线程数各自成文件，S8/S9 只跑一遍；且「每格跑了几遍」已被 191214 那条读法占着名额。
+
+新臂：`_filed_limits_cover_every_trace_unbound`，19 个用例。
