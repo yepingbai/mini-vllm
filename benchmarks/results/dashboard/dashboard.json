@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-23T10:16:48+0800",
+ "generated_at": "2026-12-23T10:43:51+0800",
  "git": {
-  "branch": "bench-dev-improved-101424-agent1",
-  "head_sha": "e5cec0f7",
-  "head_subject": "bench: file cycle 101424 artifacts"
+  "branch": "bench-dev-improved-104153-agent1",
+  "head_sha": "c8e91bd6",
+  "head_subject": "bench: file cycle 104153 artifacts"
  },
  "summary": {
-  "cycles": 1694,
+  "cycles": 1695,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 1.0995477010754384,
@@ -20339,6 +20339,18 @@
    "n": 1694,
    "run_id": "101424",
    "created_at": "2026-12-23T10:16:43+08:00",
+   "decision": "rejected",
+   "perf_index": null,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 1695,
+   "run_id": "104153",
+   "created_at": "2026-12-23T10:43:45+08:00",
    "decision": "rejected",
    "perf_index": null,
    "cumulative": 2.8371683108159402,

@@ -7,7 +7,7 @@
 
 - 最近 accepted：`033005`，perf_index **1.100**
 - 累计 accepted 倍数（几何链乘，非端到端）：**2.837×**——11 版逐轮同轮 ABBA 比值连乘，非端到端 A/B；端点实测 2.01×（95% CI 1.90–2.11，gates/204001）
-- accepted / 总轮次：**11 / 1694**
+- accepted / 总轮次：**11 / 1695**
 - 最新 B1：**15.94 tok/s**；B8：**78.76 tok/s**；prefill512 TTFT：**902 ms**（最后一条 accepted：`033005` · 2026-12-03）
 
 ## perf_index 曲线
@@ -1791,6 +1791,7 @@ TL 批的是 `lane7-030321-row-dependent-decode-panel-count`：把 `mini_vllm/la
 | 1692 | `092400` | 2026-12-23T09:26:13 | rejected | — | — → — | — → — | — → — | None/None | read-only reporting surface only: one more reader arm on the archive (a receipt's quoted result line must carry the passed count it files beside it); no runtime or scheduling change, so no perf claim and no version bump |
 | 1693 | `094718` | 2026-12-23T09:50:03 | rejected | — | — → — | — → — | — → — | None/None | read-only reporting surface only: one more reader arm on the archive (a receipt's suite block must state its size as the counts it reports); no runtime or scheduling change, so no perf claim and no version bump |
 | 1694 | `101424` | 2026-12-23T10:16:43 | rejected | — | — → — | — → — | — → — | None/None | read-only reporting surface only: one more reader arm on the archive (a branch inventory's has-code flag must be the code files it lists); no runtime or scheduling change, so no perf claim and no version bump |
+| 1695 | `104153` | 2026-12-23T10:43:45 | rejected | — | — → — | — → — | — → — | None/None | read-only reporting surface only: one more reader arm on the archive (a branch inventory's code files must be among the files it lists as touched); no runtime or scheduling change, so no perf claim and no version bump |
 
 ## 读图规则
 
