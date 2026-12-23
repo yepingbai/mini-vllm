@@ -1,0 +1,47 @@
+{
+ "run_id": "223132",
+ "cycle": "223132",
+ "branch": "bench-dev-improved-223132-agent1",
+ "filed_at": "2026-12-23T22:33:35+08:00",
+ "proposals": [
+  {
+   "id": "223132-p1",
+   "lane": "tooling",
+   "title": "trace 的墙钟，必须是它最慢那条请求的跨度",
+   "relation": "summary wall_s -> max e2e_ms over the trace's own request records",
+   "measured": {
+    "binds": 34,
+    "breaks": 0
+   },
+   "read_only": true,
+   "one_variable": true,
+   "filed_at": "2026-12-23T22:33:35+08:00"
+  },
+  {
+   "id": "223132-p2",
+   "lane": "tooling",
+   "title": "summary 的 out_tok_s，必须是它自己那些请求的输出 token 数除以墙钟",
+   "relation": "summary out_tok_s -> sum(request out_tokens)/wall_s",
+   "measured": {
+    "binds": 34,
+    "breaks": 0
+   },
+   "read_only": true,
+   "one_variable": true,
+   "filed_at": "2026-12-23T22:33:35+08:00"
+  },
+  {
+   "id": "223132-p3",
+   "lane": "tooling",
+   "title": "summary 的 total_tok_s，必须是（prompt+output）token 数除以墙钟",
+   "relation": "summary total_tok_s -> sum(prompt_len+out_tokens)/wall_s",
+   "measured": {
+    "binds": 34,
+    "breaks": 0
+   },
+   "read_only": true,
+   "one_variable": true,
+   "filed_at": "2026-12-23T22:33:35+08:00"
+  }
+ ]
+}

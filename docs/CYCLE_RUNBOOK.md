@@ -57798,3 +57798,25 @@ summary 缺该字段或值不是有限数值的（`None`/字符串）；该列�
   其中 A220 是本轮自身的 filed-approval 建议项，历轮同形）。
 - 无 perf 主张，`perf_index: null`，ledger `decision: rejected`，`tl_signoff: REJECTED`，
   版本链不推进（仍为 v011），B8 仍为 v011 冻结的 `78.76`。
+
+## 8.146 第 223132 轮：一份 trace 的墙钟，必须是它最慢那条请求的跨度
+
+关系：前两轮读同一份 trace 里"请求内部"（`ttft + Σitl = e2e`）与"汇总行 vs 样本分布"
+（分位数）的算术，这一轮读**汇总行的时间跨度 vs 样本的时间跨度**。
+raw 的 summary 写着这次运行的墙钟（`wall_s`），请求记录写着每条请求的端到端（`e2e_ms`）。
+一次 trace 是**一个闭合批次**：所有请求一起发出去，最后一条结束运行就结束。
+所以 `wall_s` 与 `max(e2e_ms)` 是同一次跨度的两个读数，而页面引用的 tok/s 正是拿它做除数。
+此前没有臂读过这条关系——速率重算臂读的是分子分母的商，分位数臂读的是同列百分位，
+一条把 `wall_s` 抄成别次运行（或按比例缩放）的 summary 照样通过，
+而由它算出的吞吐全部是一次没发生过的运行的读数。
+
+读一条关系（每份 trace 一条）：`|wall_s*1000 - max(e2e_ms)| <= max(2 ms, 0.1% * max(e2e_ms))`。
+2 ms 的下限是收尾开销 / 墙钟只记到毫秒；0.1% 让长 trace（S8/B32）不被毫秒量化卡住。
+
+实测：34 份 trace 全部对上，0 处不符；最大绝对偏差 1.258 ms（`S9_C8`），
+最大相对偏差 2.54e-4（同一条），都远在容差内。
+新臂：`_trace_wall_is_the_slowest_request_it_ran_unbound`，20 个用例。
+
+不判：没有 raw 目录的 archive；没有 `summary` 或没有 `request` 记录的 trace；
+`wall_s` 缺失、非数值或 ≤0；请求记录里没有一条带数值型 `e2e_ms` 的
+（S9 的 9 条 `ttft_ms` 为 `null` 但 `e2e_ms` 在，仍参与取最大）。

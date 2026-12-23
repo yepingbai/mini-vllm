@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-23T22:12:16+0800",
+ "generated_at": "2026-12-23T22:33:43+0800",
  "git": {
-  "branch": "bench-dev-improved-220939-agent1",
-  "head_sha": "ea4a1235",
-  "head_subject": "tooling(reader): a trace's percentiles must be its own requests' percentiles"
+  "branch": "bench-dev-improved-223132-agent1",
+  "head_sha": "3a7246df",
+  "head_subject": "tooling(reader): a trace's wall clock must be its slowest request's span"
  },
  "summary": {
-  "cycles": 1721,
+  "cycles": 1722,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 1.0995477010754384,
@@ -20663,6 +20663,18 @@
    "n": 1721,
    "run_id": "220939",
    "created_at": "2026-12-23T22:12:13+08:00",
+   "decision": "rejected",
+   "perf_index": null,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 1722,
+   "run_id": "223132",
+   "created_at": "2026-12-23T22:33:40+08:00",
    "decision": "rejected",
    "perf_index": null,
    "cumulative": 2.8371683108159402,
