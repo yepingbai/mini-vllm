@@ -1,0 +1,47 @@
+{
+ "run_id": "184351",
+ "cycle": "184351",
+ "branch": "bench-dev-improved-184351-agent1",
+ "filed_at": "2026-12-23T18:49:53+08:00",
+ "proposals": [
+  {
+   "id": "184351-p1",
+   "lane": "tooling",
+   "title": "RESULTS.md §12.3 建议表每条「现象」里引用的实测数字，必须是它引用的那张 summary.csv 行",
+   "relation": "recommendation evidence cell -> the measurement row it cites (summary.csv / hw.json / the page's own parameter estimate) == the figure the cell prints",
+   "measured": {
+    "binds": 13,
+    "breaks": 0
+   },
+   "read_only": true,
+   "one_variable": true,
+   "filed_at": "2026-12-23T18:49:53+08:00"
+  },
+  {
+   "id": "184351-p2",
+   "lane": "tooling",
+   "title": "RESULTS.md §12.2 的 E_T 列必须能由同表的 tok/s 列按公式重算",
+   "relation": "thread-scaling efficiency -> tok/s column of the same table through E_T = T/(T_min) normalisation",
+   "measured": {
+    "binds": 6,
+    "breaks": 0
+   },
+   "read_only": true,
+   "one_variable": true,
+   "filed_at": "2026-12-23T18:49:53+08:00"
+  },
+  {
+   "id": "184351-p3",
+   "lane": "tooling",
+   "title": "RESULTS.md §12.1 的 MFU 列必须能由 tok/s 列按 2·params·tok/s ÷ 峰值 GEMM 重算",
+   "relation": "MFU percentage -> out_tok_s column, parameter count and probed peak GEMM",
+   "measured": {
+    "binds": 6,
+    "breaks": 0
+   },
+   "read_only": true,
+   "one_variable": true,
+   "filed_at": "2026-12-23T18:49:53+08:00"
+  }
+ ]
+}

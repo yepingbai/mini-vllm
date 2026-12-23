@@ -1,0 +1,38 @@
+{
+ "run_id": "184351",
+ "cycle": "184351",
+ "branch": "bench-dev-improved-184351-agent1",
+ "base_sha": "757c1c9951e66b71ce6e8ff31199270fa0e9bf46",
+ "filed": [
+  "184351-p1",
+  "184351-p2",
+  "184351-p3"
+ ],
+ "lane_count": 3,
+ "approved": {
+  "id": "184351-p1",
+  "title": "RESULTS.md §12.3 建议表每条「现象」里引用的实测数字，必须是它引用的那张 summary.csv 行",
+  "landed": {
+   "commit": "26e5d0ba",
+   "files": [
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_recommendations.py",
+    "docs/CYCLE_RUNBOOK.md"
+   ]
+  }
+ },
+ "rejected": [
+  {
+   "id": "184351-p2",
+   "reason": "6 个 E_T 都能由同表 tok/s 重算，但它与本轮批准的 p1 之外的既有读法同属「百分比必须能从它概括的数重算」（S9 吞吐比、§10 分层占比已各有臂），一轮只做一个变量，这条留作后续候选"
+  },
+  {
+   "id": "184351-p3",
+   "reason": "6 个 MFU 都能重算，同样属于「派生百分比重算」的既有读法；而且它的参数数、峰值 GEMM 两项输入已被本轮 p1 的 MFU 上限那条读过，重复占名额。留作后续候选"
+  }
+ ],
+ "one_variable": true,
+ "tl_approval": "APPROVED:184351-p1",
+ "tl_signoff": "APPROVED",
+ "decided_at": "2026-12-23T18:49:53+08:00"
+}
