@@ -57063,3 +57063,17 @@ archive 的每个读者都按文件名挑文件——`make_report.py` 拿这些 
 
 不判：配置列解析不出整数的行、首行不是 `summary` 或缺配置字段的 raw 文件，以及数字本身——
 它们是重复运行的平均，会漂。
+
+## 8.101 第 122532 轮：收敛结果与发布
+
+- 施工提交 `1285e8ea`（T+2m51s，在 T+6 盒内）；产物提交 `a0e31374`；决策提交 `1c6fac22`
+  （`prerelease` 上顺次为 `7b92ce1d`、`b858c47b`、`084f4187`）。
+- 切片：342 → 343 个文件（新增 1 个测试模块），`5426 + 17 = 5443`；
+  实际全量切片 `5443 passed in 516.81s`，与预测一致。
+- `check_release_state.py --ref HEAD` → `problems: []`；
+  `check_evidence.py` → `RESULT: PASS`，`ERRORS: 0`，`WARNINGS: 994`（全部为既有建议项，
+  其中 A220 是本轮自身的 filed-approval 建议项，历轮同形）。
+- 无 perf 主张，`perf_index: null`，ledger `decision: rejected`，`tl_signoff: REJECTED`，
+  版本链不推进（仍为 v011）。
+- 本轮未批准的 p2 记下一处登记表自身的不一致：`by_status.measured_clean=61`，而
+  `by_decision` 四项合计 60，留待后续轮次单独处理。
