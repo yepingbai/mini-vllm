@@ -57763,3 +57763,25 @@ raw 的 `request` 记录同时写着它输出了多少 token（`out_tokens`）�
   其中 A220 是本轮自身的 filed-approval 建议项，历轮同形）。
 - 无 perf 主张，`perf_index: null`，ledger `decision: rejected`，`tl_signoff: REJECTED`，
   版本链不推进（仍为 v011），B8 仍为 v011 冻结的 `78.76`。
+
+## 8.144 第 220939 轮：summary 记录的分位数，必须是它自己那些请求记录的分位数
+
+关系：上一轮读的是同一条请求内部计时列之间的算术（`ttft + Σitl = e2e`），这一轮读
+**汇总行与它所概括的样本之间的算术**。raw 的每份 trace 有一行 `summary` 和若干
+`request` 记录；summary 里的 `ttft_p50_ms`/`ttft_p99_ms`/`e2e_p50_ms`/`e2e_p99_ms`
+不是独立读数，它们就是这些请求记录同一列的第 50/99 百分位。
+此前读 raw 的臂数份数、文件名坐标、停止原因、单条请求的分段计时，**没有一条重算过分位数**，
+于是一行手抄错的分位数照样通过，而页面引用的尾部延迟整体偏掉。
+
+读一条关系（每份 trace 四条：ttft 与 e2e 各 p50/p99）：summary 声明的百分位，必须等于
+按**最近秩**（`sorted[max(1, ceil(p·n/100)) - 1]`）从该 trace 的 `request` 记录重算的值。
+容差 `6e-3 ms`：归档把毫秒记到两位小数，舍入上界就是 5e-3。
+
+实测：34 份 trace、132 处可重算的百分位（单请求 trace 的 4 条也计入）全部对上，0 处不符。
+线性插值（`statistics.quantiles(method='inclusive')`）会与归档相左 3 处
+（`S8_B8` 的 e2e_p99、`S9_C8` 的 e2e p50/p99），所以归档用的是最近秩，本轮据此定口径。
+新臂：`_summary_quantiles_are_the_sample_they_summarize_unbound`，19 个用例。
+
+不判：没有 raw 目录的 archive；没有 `summary` 或没有 `request` 记录的 trace；
+summary 缺该字段或值不是有限数值的（`None`/字符串）；该列在请求记录里根本没有样本的
+（S9 的 9 条边流式边记，`ttft_ms` 为 `null`，故 ttft 四项无样本可重算）。

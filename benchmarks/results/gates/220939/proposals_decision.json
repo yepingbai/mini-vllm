@@ -1,0 +1,38 @@
+{
+ "run_id": "220939",
+ "cycle": "220939",
+ "branch": "bench-dev-improved-220939-agent1",
+ "base_sha": "d04b20ab706588a71fff09fd7736d032b4892291",
+ "filed": [
+  "220939-p1",
+  "220939-p2",
+  "220939-p3"
+ ],
+ "lane_count": 3,
+ "approved": {
+  "id": "220939-p1",
+  "title": "summary 记录的分位数，必须是它自己那些请求记录的分位数",
+  "landed": {
+   "commit": "ea4a1235",
+   "files": [
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_summary_quantiles.py",
+    "docs/CYCLE_RUNBOOK.md"
+   ]
+  }
+ },
+ "rejected": [
+  {
+   "id": "220939-p2",
+   "reason": "64/64 满足，但它与 p1 是同一读法（同一份 summary 的分位数必须能从它概括的样本重算），只是把样本从 ttft/e2e 列换成间隔列；一轮只批准一条臂，扩张留给后续轮"
+  },
+  {
+   "id": "220939-p3",
+   "reason": "32 个里有 1 处不符（S8_B32_L512_out32_T16_r0：页面 160.47，按 (e2e-ttft)/(out_tokens-1) 算是 165.38）——S8 有抢占，tpot 的定义显然不是「每条请求自己的均值再取中位数」，这是个定义未定的读法，本轮不拿它当臂，也不据此指控归档"
+  }
+ ],
+ "one_variable": true,
+ "tl_approval": "APPROVED:220939-p1",
+ "tl_signoff": "APPROVED",
+ "decided_at": "2026-12-23T22:12:07+08:00"
+}
