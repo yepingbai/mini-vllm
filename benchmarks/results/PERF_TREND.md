@@ -7,7 +7,7 @@
 
 - 最近 accepted：`033005`，perf_index **1.100**
 - 累计 accepted 倍数（几何链乘，非端到端）：**2.837×**——11 版逐轮同轮 ABBA 比值连乘，非端到端 A/B；端点实测 2.01×（95% CI 1.90–2.11，gates/204001）
-- accepted / 总轮次：**11 / 1723**
+- accepted / 总轮次：**11 / 1724**
 - 最新 B1：**15.94 tok/s**；B8：**78.76 tok/s**；prefill512 TTFT：**902 ms**（最后一条 accepted：`033005` · 2026-12-03）
 
 ## perf_index 曲线
@@ -1820,6 +1820,7 @@ TL 批的是 `lane7-030321-row-dependent-decode-panel-count`：把 `mini_vllm/la
 | 1721 | `220939` | 2026-12-23T22:12:13 | rejected | — | — → — | — → — | — → — | None/None | read-only reporting surface only: one more reader arm recomputing each raw summary's ttft/e2e median and tail from the request records the same trace files; no runtime or scheduling change, so no perf claim and no version bump |
 | 1722 | `223132` | 2026-12-23T22:33:40 | rejected | — | — → — | — → — | — → — | None/None | read-only reporting surface only: one more reader arm on the span a raw trace files (its wall clock must be the slowest request's end, since the batch is closed); no runtime or scheduling change, so no perf claim and no version bump |
 | 1723 | `230004` | 2026-12-23T23:02:32 | rejected | — | — → — | — → — | — → — | None/None | read-only reporting surface only: one more reader arm comparing the KV cache share across traces of one scenario+prompt+output shape (peak divided by request count must be one number); no runtime or scheduling change, so no perf claim and no version bump |
+| 1724 | `232143` | 2026-12-23T23:24:32 | rejected | — | — → — | — → — | — → — | None/None | read-only reporting surface only: one more reader arm joining the published thread-scan row to the archived traces it averages (per-column mean, throughput as tokens over seconds); no runtime or scheduling change, so no perf claim and no version bump |
 
 ## 读图规则
 
