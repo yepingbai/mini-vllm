@@ -57321,3 +57321,15 @@ bf16 占 fp32 的百分比就是 `hw.json` 记的那两个速率的比值。
 
 不判：没有探针段的页面、解析不了的探针文件、页面不印的行、格子里没有数字、
 文件里没有 bf16 速率、以及 fp32 速率为零。
+
+## 8.117 第 160722 轮：收敛结果与发布
+
+- 施工提交 `6d1bf516`（T+2m22s，在 T+6 盒内）；产物提交 `c454102d`；决策提交 `e81cf569`
+  （`prerelease` 上顺次为 `197b2ea8`、`106146ef`、`54ea0336`）。
+- 切片：350 → 351 个文件（新增 1 个测试模块），`5562 + 17 = 5579`；
+  实际全量切片 `5579 passed in 531.12s`，与预测一致。
+- `check_release_state.py --ref HEAD` → `problems: []`；
+  `check_evidence.py` → `RESULT: PASS`，`ERRORS: 0`，`WARNINGS: 1010`（全部为既有建议项，
+  其中 A220 是本轮自身的 filed-approval 建议项，历轮同形）。
+- 无 perf 主张，`perf_index: null`，ledger `decision: rejected`，`tl_signoff: REJECTED`，
+  版本链不推进（仍为 v011），B8 仍为 v011 冻结的 `78.76`。
