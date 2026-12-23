@@ -57419,3 +57419,16 @@ prefill 与 decode 两列的占比和毫秒数，表尾还印着"合计（N / M 
 不判：没有第 10 节或没有"分层耗时"字样的页面、页面不印的那一段、没有数字的格子、
 以及一份 step 记录都没有的 archive。
 
+## 8.123 第 173351 轮：收敛结果与发布
+
+- 施工提交 `2fc3fd84`（T+4m44s，在 T+6 盒内）；产物提交 `6bb8a76c`；决策提交 `ae19ced6`；
+  记账修正 `c3603828`（把本轮 ledger 行的 proposal 记录指回本轮目录，并重建 registry）
+  （`prerelease` 上顺次为 `ee511123`、`1ed28e05`、`b44d3af0`、`1c7c0db3`）。
+- 切片：353 → 354 个文件（新增 1 个测试模块），`5613 + 17 = 5630`；
+  实际全量切片 `5630 passed in 541.97s`，与预测一致。
+- `check_release_state.py --ref HEAD` → `problems: []`；
+  `check_evidence.py` → `RESULT: PASS`，`ERRORS: 0`，`WARNINGS: 1016`（全部为既有建议项，
+  其中 A220 是本轮自身的 filed-approval 建议项，历轮同形）。
+- 无 perf 主张，`perf_index: null`，ledger `decision: rejected`，`tl_signoff: REJECTED`，
+  版本链不推进（仍为 v011），B8 仍为 v011 冻结的 `78.76`。
+
