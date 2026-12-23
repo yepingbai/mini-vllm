@@ -57222,3 +57222,15 @@ delta 字符串，形如 `+106.1% vs #1`：一个百分比加它测量的起点�
 不判：没有 summary 或没有 cycles 的看板、任一侧不是数字的曲线、
 不是字符串的 delta、以及不带 `% vs #N` 形状的 delta——
 看板形状臂负责解析不了的看板，缺 delta 不是错的 delta。
+
+## 8.111 第 142749 轮：收敛结果与发布
+
+- 施工提交 `915e0415`（T+2m25s，在 T+6 盒内）；产物提交 `d7b0befc`；决策提交 `1bb86077`
+  （`prerelease` 上顺次为 `52136e23`、`d7b0befc`、`1137f34c`）。
+- 切片：347 → 348 个文件（新增 1 个测试模块），`5511 + 17 = 5528`；
+  实际全量切片 `5528 passed in 527.08s`，与预测一致。
+- `check_release_state.py --ref HEAD` → `problems: []`；
+  `check_evidence.py` → `RESULT: PASS`，`ERRORS: 0`，`WARNINGS: 1004`（全部为既有建议项，
+  其中 A220 是本轮自身的 filed-approval 建议项，历轮同形）。
+- 无 perf 主张，`perf_index: null`，ledger `decision: rejected`，`tl_signoff: REJECTED`，
+  版本链不推进（仍为 v011）。
