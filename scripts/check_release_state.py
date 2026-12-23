@@ -17793,6 +17793,105 @@ def _superlatives_are_the_extremum_they_name_unbound(root) -> list[str]:
     return bad
 
 
+def _environment_claims_are_the_probe_record_unbound(root) -> list[str]:
+    """The page's environment section must be the run's recorded environment.
+
+    ``RESULTS.md`` §2 tells a reader what machine and stack produced every
+    number below it (CPU model, core counts, torch/transformers/Python/kernel
+    versions, thread policy, model path).  Each of those is a fact the run
+    wrote down in ``env.json`` and ``hw.json``; restating them on the page is a
+    claim that the archive was produced by that stack, so a page that drifts
+    from the recorded environment describes a run nobody has.
+    """
+    page = root / "benchmarks" / "results" / "RESULTS.md"
+    env_path = root / "benchmarks" / "results" / "env.json"
+    hw_path = root / "benchmarks" / "results" / "hw.json"
+    for needed in (page, env_path, hw_path):
+        if not needed.exists():
+            return []
+    try:
+        text = page.read_text(encoding="utf-8", errors="replace")
+        env = json.loads(env_path.read_text(encoding="utf-8"))
+        hw = json.loads(hw_path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return []
+    section = ""
+    for block in re.split(r"(?m)^##\s+", text):
+        lines = block.splitlines()
+        if lines and "环境与复现" in lines[0]:
+            section = "\n".join(lines[1:])
+            break
+    if not section:
+        return []
+    bad: list[str] = []
+    said = section
+
+    def claim(pattern: str, label: str):
+        match = re.search(pattern, said)
+        if not match:
+            bad.append("a results page no longer states %s" % label)
+        return match
+
+    cpus = env.get("cpus") or {}
+    threads = env.get("threads") or {}
+    model = env.get("model") or {}
+    cpu = claim(r"CPU：([^/\n]+?)\s*/\s*(\d+)\s*物理核[（(](\d+)\s*逻辑核", "the machine it ran on")
+    if cpu is not None:
+        if cpu.group(1).strip() != str(env.get("cpu_model", "")).strip():
+            bad.append(
+                "a results page states the CPU is %s but the run recorded %s"
+                % (cpu.group(1).strip(), env.get("cpu_model"))
+            )
+        for stated, recorded, label in (
+            (int(cpu.group(2)), cpus.get("physical"), "physical cores"),
+            (int(cpu.group(3)), hw.get("logical_cpus"), "logical cores"),
+        ):
+            if recorded is not None and stated != recorded:
+                bad.append(
+                    "a results page states %d %s but the probe recorded %s"
+                    % (stated, label, recorded)
+                )
+    stack = claim(
+        r"torch ([^\s/]+) / transformers ([^\s/]+) / Python ([^\s/]+) / kernel ([^\s\n]+)",
+        "the stack it ran on",
+    )
+    if stack is not None:
+        for stated, recorded, label in (
+            (stack.group(1), env.get("torch"), "torch"),
+            (stack.group(2), env.get("transformers"), "transformers"),
+            (stack.group(3), env.get("python"), "Python"),
+            (stack.group(4), env.get("kernel"), "kernel"),
+        ):
+            if recorded is not None and stated != str(recorded):
+                bad.append(
+                    "a results page states %s %s but the run recorded %s"
+                    % (label, stated, recorded)
+                )
+    policy = claim(r"torch intra-op=(\d+)，inter-op=(\d+)", "the thread policy it ran under")
+    if policy is not None:
+        for stated, recorded, label in (
+            (int(policy.group(1)), threads.get("torch"), "torch intra-op threads"),
+            (int(policy.group(2)), threads.get("interop"), "torch inter-op threads"),
+        ):
+            if recorded is not None and stated != recorded:
+                bad.append(
+                    "a results page states %d %s but the run recorded %s"
+                    % (stated, label, recorded)
+                )
+        if hw.get("torch_threads") is not None and int(policy.group(1)) != hw["torch_threads"]:
+            bad.append(
+                "a results page states %d torch threads but the probe measured with %s"
+                % (int(policy.group(1)), hw["torch_threads"])
+            )
+    path = claim(r"模型：([^\s（(]+)", "the model it ran")
+    if path is not None and model.get("path") and path.group(1) != model["path"]:
+        bad.append(
+            "a results page states the model at %s but the run recorded %s"
+            % (path.group(1), model["path"])
+        )
+    return bad
+
+
 def _version_bundle_names_itself_unbound(root) -> list[str]:
     """A version bundle's manifest must name the version it is filed under.
 
@@ -20571,6 +20670,7 @@ def main() -> int:
     bad_repeat_counts_are_the_runs_the_archive_holds = _repeat_counts_are_the_runs_the_archive_holds_unbound(root)
     bad_published_standard_is_the_gate = _published_standard_is_the_gate_it_enforces_unbound(root)
     bad_superlatives_are_the_extremum = _superlatives_are_the_extremum_they_name_unbound(root)
+    bad_environment_claims_are_the_probe_record = _environment_claims_are_the_probe_record_unbound(root)
     bad_version_bundle_lists_only_files_it_holds = _version_bundle_lists_only_files_it_holds_unbound(root)
     bad_version_baseline_ref_is_the_prerelease = _version_baseline_ref_is_the_prerelease_unbound(root)
     bad_version_snapshot_follows_the_release_it_records = _version_snapshot_follows_the_release_it_records_unbound(root)
@@ -21433,6 +21533,9 @@ def main() -> int:
         (not bad_superlatives_are_the_extremum,
          "a superlative is not the extremum it names: "
          + "; ".join(bad_superlatives_are_the_extremum)),
+        (not bad_environment_claims_are_the_probe_record,
+         "an environment claim is not the probe record: "
+         + "; ".join(bad_environment_claims_are_the_probe_record)),
         (not bad_version_bundle_lists_only_files_it_holds,
          "a version bundle lists a file it does not hold: "
          + "; ".join(bad_version_bundle_lists_only_files_it_holds)),
