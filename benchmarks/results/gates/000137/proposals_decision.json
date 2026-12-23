@@ -1,0 +1,38 @@
+{
+ "run_id": "000137",
+ "cycle": "000137",
+ "branch": "bench-dev-improved-000137-agent1",
+ "base_sha": "a1ee8af6bc99070d127cb23aac7fb66e74579006",
+ "filed": [
+  "000137-p1",
+  "000137-p2",
+  "000137-p3"
+ ],
+ "lane_count": 3,
+ "approved": {
+  "id": "000137-p1",
+  "title": "页面「没有任何配置达到 ITL p99 ≤ 50 ms」必须与 archive 的 itl_p99 列同侧",
+  "landed": {
+   "commit": "00e78581",
+   "files": [
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_slo_verdict.py",
+    "docs/CYCLE_RUNBOOK.md"
+   ]
+  }
+ },
+ "rejected": [
+  {
+   "id": "000137-p2",
+   "reason": "读法被自己的测量否掉：20 行里 14 行对不上任何一条 raw trace，因为 summary.csv 的行是各 rep 的平均（例如 S1/T8/B1 的 ttft 376.19 是 412.99 与 339.39 的均值、(32,1) 的 wall 14.849 是 27.315 与 2.382 的均值），不是某一条 trace 的原样读数；而且「一行是它代表的那几条 trace 的平均」正是上一轮 232143 刚落的那条读法，换成 summary.csv 只是换文件，同族不重复占名额"
+  },
+  {
+   "id": "000137-p3",
+   "reason": "60 处引用里 1 处解析不到（`_pytest_suite_names_files_the_archive_holds_unbound`，历史上写进 runbook 却从未落地的臂名），要成立就得开一个 grandfather 名单；且这条读的是文档里的符号名而不是测量值，信息增量低，不占名额。该失效引用已写进 runbook 备注"
+  }
+ ],
+ "one_variable": true,
+ "tl_approval": "APPROVED:000137-p1",
+ "tl_signoff": "APPROVED",
+ "decided_at": "2026-12-24T00:03:40+08:00"
+}
