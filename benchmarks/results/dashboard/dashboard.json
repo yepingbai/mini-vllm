@@ -1,9 +1,9 @@
 {
- "generated_at": "2026-12-23T19:14:48+0800",
+ "generated_at": "2026-12-23T19:17:35+0800",
  "git": {
-  "branch": "bench-dev-improved-191214-agent1",
-  "head_sha": "fd11a1f8",
-  "head_subject": "bench: file cycle 191214 proposals, no-gate record and ledger row"
+  "branch": "prerelease",
+  "head_sha": "865845cb",
+  "head_subject": "bench: correct cycle 191214 predicted suite count"
  },
  "summary": {
   "cycles": 1713,
