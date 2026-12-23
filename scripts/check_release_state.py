@@ -18796,6 +18796,49 @@ def _closed_door_evidence_resolves_as_its_legend_reads_unbound(root) -> list[str
     return bad
 
 
+def _closed_door_rows_are_numbered_without_a_gap_unbound(root) -> list[str]:
+    """The veto table's rows are numbered 1..N so the prose can cite them by number.
+
+    ``docs/CLOSED_DOORS.md`` holds the routes a round is forbidden to re-propose,
+    one numbered row per door, and the runbook cites those rows by number (its
+    own text says "第 6 行「无 index 价值」").  A reader who follows such a
+    citation lands on whatever row now carries that number, so deleting a door,
+    repeating a number or reordering the rows re-points every citation in the
+    prose at a different door -- a veto disappears and the sentence that named it
+    still reads as if it were there.
+
+    Read: the numbered rows, in file order, must be exactly ``1, 2, 3, ...`` up
+    to the row count -- no gap, no repeat, nothing out of order.
+
+    Measured: 16 numbered rows, 1..16, no gap.
+
+    Not judged: no ``docs/CLOSED_DOORS.md``; the header and separator rows, and
+    any row whose first cell is not a number.
+    """
+    bad: list[str] = []
+    page = Path(root) / "docs" / "CLOSED_DOORS.md"
+    if not page.is_file():
+        return bad
+    try:
+        text = page.read_text(encoding="utf-8", errors="replace")
+    except OSError:
+        return bad
+    expected = 1
+    for line in text.splitlines():
+        match = re.match(r"^\|\s*(\d+)\s*\|", line)
+        if not match:
+            continue
+        number = int(match.group(1))
+        if number != expected:
+            bad.append(
+                "docs/CLOSED_DOORS.md numbers a row %d where the table's own count "
+                "makes it %d, so the prose that cites a row by number now cites "
+                "another door" % (number, expected)
+            )
+        expected += 1
+    return bad
+
+
 def _version_bundle_names_itself_unbound(root) -> list[str]:
     """A version bundle's manifest must name the version it is filed under.
 
@@ -21588,6 +21631,7 @@ def main() -> int:
     bad_filed_limits_cover_every_trace = _filed_limits_cover_every_trace_unbound(root)
     bad_published_cpu_share = _published_cpu_share_stays_under_its_denominator_unbound(root)
     bad_closed_door_evidence = _closed_door_evidence_resolves_as_its_legend_reads_unbound(root)
+    bad_closed_door_rows = _closed_door_rows_are_numbered_without_a_gap_unbound(root)
     bad_version_bundle_lists_only_files_it_holds = _version_bundle_lists_only_files_it_holds_unbound(root)
     bad_version_baseline_ref_is_the_prerelease = _version_baseline_ref_is_the_prerelease_unbound(root)
     bad_version_snapshot_follows_the_release_it_records = _version_snapshot_follows_the_release_it_records_unbound(root)
@@ -22492,6 +22536,9 @@ def main() -> int:
         (not bad_closed_door_evidence,
          "a closed-door row cites evidence the archive does not hold: "
          + "; ".join(bad_closed_door_evidence)),
+        (not bad_closed_door_rows,
+         "the closed-door table's row numbers no longer run 1..N: "
+         + "; ".join(bad_closed_door_rows)),
         (not bad_version_bundle_lists_only_files_it_holds,
          "a version bundle lists a file it does not hold: "
          + "; ".join(bad_version_bundle_lists_only_files_it_holds)),
