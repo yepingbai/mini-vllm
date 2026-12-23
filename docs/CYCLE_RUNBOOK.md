@@ -58315,3 +58315,16 @@ Lane: release。分支 `bench-dev-improved-025224-agent1`，base `ef68ac1b`。
 实测：11 个顶层节，编号 0..10；6 个节下共 17 条子条款；0 处断号，0 处条款记错了父节。
 新臂 `_standard_clause_numbers_run_without_a_gap_unbound`，17 个用例
 （把首节改成 1、跳过一节、重复一节、把条款挪到别的节下、子条款从 2 起步，都会立刻被判出）。
+
+## 8.174 第 052754 轮：收敛结果与发布
+
+- 施工提交 `113e236d`（发布标准条款号臂 + 17 个用例 + 8.173 节），T+64s，在 T+6 盒内；
+  产物提交随后记作本轮产物（提案、裁决、`no_gate.json`、`pytest.json`、台账行、8.173 节）。
+- 切片：378 → 379 个文件（新增 1 个测试模块），`6055 + 17 = 6072`；
+  实际全量切片 `6072 passed in 581.77s`，与 `pytest.json` 的预测一致。
+- `check_release_state.py --ref HEAD` → `problems: []`；
+  `check_evidence.py benchmarks/results/gates/052754 benchmarks/ledger/052754.json`
+  → `RESULT: PASS`，`ERRORS: 0`，`WARNINGS: 1072`（既有建议项 + 本轮自身两条同形建议项：
+  A220 filed-approval 与 A56 landed-commit 缩写，历轮同形）。
+- 无 perf 主张，`perf_index: null`，ledger `decision: rejected`，`tl_signoff: APPROVED`（提案批准，
+  裁决为 rejected），版本链不推进（仍为 v011），B8 仍为 v011 冻结的 `78.76`；`prerelease` 推进到本轮产物提交。
