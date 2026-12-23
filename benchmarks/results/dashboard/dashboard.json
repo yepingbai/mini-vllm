@@ -1,9 +1,9 @@
 {
- "generated_at": "2026-12-23T11:57:39+0800",
+ "generated_at": "2026-12-23T12:06:31+0800",
  "git": {
   "branch": "bench-dev-improved-115429-agent1",
-  "head_sha": "df3cf257",
-  "head_subject": "bench: file cycle 115429 artifacts"
+  "head_sha": "0556e12f",
+  "head_subject": "bench: file cycle 115429 decision record"
  },
  "summary": {
   "cycles": 1698,
