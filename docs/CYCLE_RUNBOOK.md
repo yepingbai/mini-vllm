@@ -57698,3 +57698,21 @@ prompt_len / output_len / threads 必须等于文件内 `summary` 记录的同�
   其中 A220 是本轮自身的 filed-approval 建议项，历轮同形）。
 - 无 perf 主张，`perf_index: null`，ledger `decision: rejected`，`tl_signoff: REJECTED`，
   版本链不推进（仍为 v011），B8 仍为 v011 冻结的 `78.76`。
+## 8.140 第 212248 轮：每条请求记录的停止原因，必须是它自己的 token 数说的那个
+
+关系：上一轮读 trace 的"名字"，这一轮读 trace 里**每条请求记录的两个字段**。
+raw 的 `request` 记录同时写着它输出了多少 token（`out_tokens`）和为什么会停（`finish_reason`）。
+两者并不独立：跑满 `output_len` 是"撞到长度上限"，提前结束是模型自己吐了结束符。
+此前没有臂读过这对字段——读 raw 的臂数的是份数（191214）、比对的是文件名坐标（210152），
+于是一条把 `stop` 与 `length` 写反（或把两列搬错位置）的记录照样通过，
+而由它汇总出来的表会把"被截断"报成"自然结束"，或反过来。
+
+读一条关系（每条带计数的请求记录一条）：记录声明的停止原因，必须是它的 `out_tokens`
+与该 trace 的 `output_len` 所蕴含的那个——等于 `output_len` 蕴含 `length`，小于则蕴含 `stop`；
+`out_tokens` 超过 `output_len` 本身也是错。
+
+实测：170 条请求记录（全部撞在上限，`out_tokens=32`、`output_len=32`）全部对上，0 处不符。
+新臂：`_finish_reasons_are_the_counts_they_describe_unbound`，17 个用例。
+
+不判：没有 raw 目录的 archive；没有 `summary`（拿不到 `output_len`）或 `output_len≤0` 的 trace；
+`finish_reason` 缺失或不是 `stop`/`length` 的记录（如尚未标注的 9 条）；`out_tokens` 缺失或不是整数的记录。
