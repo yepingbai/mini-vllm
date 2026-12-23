@@ -7,7 +7,7 @@
 
 - 最近 accepted：`033005`，perf_index **1.100**
 - 累计 accepted 倍数（几何链乘，非端到端）：**2.837×**——11 版逐轮同轮 ABBA 比值连乘，非端到端 A/B；端点实测 2.01×（95% CI 1.90–2.11，gates/204001）
-- accepted / 总轮次：**11 / 1730**
+- accepted / 总轮次：**11 / 1731**
 - 最新 B1：**15.94 tok/s**；B8：**78.76 tok/s**；prefill512 TTFT：**902 ms**（最后一条 accepted：`033005` · 2026-12-03）
 
 ## perf_index 曲线
@@ -1827,6 +1827,7 @@ TL 批的是 `lane7-030321-row-dependent-decode-panel-count`：把 `mini_vllm/la
 | 1728 | `010843` | 2026-12-24T01:11:51 | rejected | — | — → — | — → — | — → — | None/None | read-only reporting surface only: one more reader arm reading the published processor share back against the denominator the page names; no runtime or scheduling change, so no perf claim and no version bump |
 | 1729 | `014845` | 2026-12-24T01:52:47 | rejected | — | — → — | — → — | — → — | None/None | read-only reporting surface only: one more reader arm resolving the closed-doors table's citations the way the page's own legend reads them; no runtime or scheduling change, so no perf claim and no version bump |
 | 1730 | `023240` | 2026-12-24T02:36:31 | timeout | — | — → — | — → — | — → — | None/None | construction timeout: the box closed with nothing landable. The perf route is measured exhausted, so the window went to the runbook's own numbering, and the reader that was built there turned out to bind a relation the archive already binds. A duplicate was written, tested and then withdrawn rather than filed: see the runbook section for the measurement. |
+| 1731 | `025224` | 2026-12-24T02:55:07 | rejected | — | — → — | — → — | — → — | None/None | 只读工具轮：新增关闭表行号读取臂，无 perf 主张（timed path 已测穷） |
 
 ## 读图规则
 

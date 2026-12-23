@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-24T02:38:00+0800",
+ "generated_at": "2026-12-24T02:55:29+0800",
  "git": {
-  "branch": "bench-dev-improved-023240-agent1",
-  "head_sha": "060481f2",
-  "head_subject": "docs: record cycle 014845 result"
+  "branch": "bench-dev-improved-025224-agent1",
+  "head_sha": "7d5de129",
+  "head_subject": "bench: check the closed-door table numbers its rows without a gap"
  },
  "summary": {
-  "cycles": 1730,
+  "cycles": 1731,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 1.0995477010754384,
@@ -20772,6 +20772,18 @@
    "run_id": "023240",
    "created_at": "2026-12-24T02:36:31+08:00",
    "decision": "timeout",
+   "perf_index": null,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 1731,
+   "run_id": "025224",
+   "created_at": "2026-12-24T02:55:07+08:00",
+   "decision": "rejected",
    "perf_index": null,
    "cumulative": 2.8371683108159402,
    "b1": null,
