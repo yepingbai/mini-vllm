@@ -15571,6 +15571,61 @@ def _receipt_suite_size_is_the_counts_it_reports_unbound(root) -> list[str]:
     return bad
 
 
+def _branch_inventory_has_code_is_the_files_it_lists_unbound(root) -> list[str]:
+    """A branch's has-code flag must be the code files it lists beside it.
+
+    ``branch_inventory.json`` is the tray a round files when it takes stock of the
+    branches the bench left behind: each entry names a branch, the files its
+    unlanded commits touch (``code_files``) and a ``has_code`` flag saying whether
+    any of them is code.  Nothing compared the flag to the list it stands for, so
+    an entry could say a branch carries code while listing no code file -- or say
+    it carries none while listing three -- and the reader that sorts the tray on
+    the flag and the reader that opens the files get two different branches.
+
+    Read one relation per entry: ``has_code`` is true exactly when the entry's own
+    ``code_files`` list is not empty.  The flag is what the entry declares about
+    its own list, not a claim about the branch on disk.
+
+    Measured: 355 inventory entries state ``has_code`` and ``code_files``, and
+    every flag agrees with the list it stands for.
+
+    Not judged: an entry without both keys, a flag that is not a boolean (``0``
+    and ``1`` are integers and are not a declared yes or no), a ``code_files``
+    that is not a list (a bare count is not the files), and a file whose shape is
+    not an object.
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    if not gates.is_dir():
+        return bad
+
+    def blocks(doc):
+        stack = [doc]
+        while stack:
+            node = stack.pop()
+            if isinstance(node, dict):
+                yield node
+                stack.extend(node.values())
+            elif isinstance(node, list):
+                stack.extend(node)
+
+    for path in sorted(gates.glob("*/branch_inventory.json")):
+        doc = load(path)
+        for block in blocks(doc):
+            flag = block.get("has_code")
+            files = block.get("code_files")
+            if not isinstance(flag, bool) or not isinstance(files, list):
+                continue
+            if flag != bool(files):
+                name = block.get("name") or block.get("branch") or "(unnamed branch)"
+                bad.append(
+                    f"{path.parent.name}: {path.name} says {name} has_code="
+                    f"{'true' if flag else 'false'} but lists {len(files)} code "
+                    f"file(s), so the flag a reader sorts on is not the list it sorts"
+                )
+    return bad
+
+
 def _version_bundle_names_itself_unbound(root) -> list[str]:
     """A version bundle's manifest must name the version it is filed under.
 
@@ -18327,6 +18382,7 @@ def main() -> int:
     bad_pytest_new_tests_are_the_growth_it_reports = _pytest_new_tests_are_the_growth_it_reports_unbound(root)
     bad_quoted_result_line_is_the_passed_count_beside_it = _quoted_result_line_is_the_passed_count_beside_it_unbound(root)
     bad_receipt_suite_size_is_the_counts_it_reports = _receipt_suite_size_is_the_counts_it_reports_unbound(root)
+    bad_branch_inventory_has_code_is_the_files_it_lists = _branch_inventory_has_code_is_the_files_it_lists_unbound(root)
     bad_version_bundle_lists_only_files_it_holds = _version_bundle_lists_only_files_it_holds_unbound(root)
     bad_version_baseline_ref_is_the_prerelease = _version_baseline_ref_is_the_prerelease_unbound(root)
     bad_version_snapshot_follows_the_release_it_records = _version_snapshot_follows_the_release_it_records_unbound(root)
@@ -19123,6 +19179,9 @@ def main() -> int:
         (not bad_receipt_suite_size_is_the_counts_it_reports,
          "a receipt's suite size is not the counts its own block reports: "
          + "; ".join(bad_receipt_suite_size_is_the_counts_it_reports)),
+        (not bad_branch_inventory_has_code_is_the_files_it_lists,
+         "a branch inventory's has-code flag is not the code files it lists: "
+         + "; ".join(bad_branch_inventory_has_code_is_the_files_it_lists)),
         (not bad_version_bundle_lists_only_files_it_holds,
          "a version bundle lists a file it does not hold: "
          + "; ".join(bad_version_bundle_lists_only_files_it_holds)),
