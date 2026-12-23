@@ -58243,3 +58243,17 @@ Lane: release。分支 `bench-dev-improved-025224-agent1`，base `ef68ac1b`。
   A220 filed-approval 与 A56 landed-commit 缩写，历轮同形）。
 - 无 perf 主张，`perf_index: null`，ledger `decision: rejected`，`tl_signoff: APPROVED`（提案批准，
   裁决为 rejected），版本链不推进（仍为 v011），B8 仍为 v011 冻结的 `78.76`；`prerelease` 推进到本轮产物提交。
+## 8.169 第 044340 轮：新臂 —— 正文里的「门 #N」必须指向表里还在的那一行
+
+性能路线仍是测尽的，本轮量关闭表的**正文引用**。
+
+`docs/CLOSED_DOORS.md` 是按**行号**被别的页面引用的：runbook 与 Prompt 里写「门 #3 的 1.019」、
+「`CLOSED_DOORS.md` #5」，因为那些测量只登记在这张表里。行号本身已经有臂守着（1..N 不留空号），
+但**引用**没有人守：删掉一扇门、或者表里只剩 16 行而正文还写着 #17，那句话仍然读作「我刚引的那扇门」，
+读者顺着号找过去却扑空，只能选择相信句子或者放弃这一页。
+
+读法：编号行给出表自己的行数；`docs/*.md` 里每个门域引用（`门 #N`、`door #N`、`CLOSED_DOORS.md #N`）
+都必须落在 `1..行数` 内。
+
+实测：16 行，19 处门域引用，全部在范围内，0 处越界。新臂
+`_closed_door_citations_name_a_door_the_table_holds_unbound`，15 个用例（删掉第 3 行后同一处引用立刻被判出）。

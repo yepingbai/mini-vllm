@@ -18940,6 +18940,62 @@ def _prompt_steps_are_numbered_without_a_gap_unbound(root) -> list[str]:
     return bad
 
 
+def _closed_door_citations_name_a_door_the_table_holds_unbound(root) -> list[str]:
+    """A prose citation like "门 #3" must name a row the veto table still holds.
+
+    ``docs/CLOSED_DOORS.md`` is cited by **number** from the pages a round
+    executes: the runbook and this prompt write "门 #3 的 1.019",
+    "CLOSED_DOORS.md #5" and so on, because the table is the only place those
+    measurements are filed.  The row numbers themselves are guarded (1..N with no
+    gap), but nothing guarded the **citations**: delete the door, or file fewer
+    rows, and a citation to ``#17`` still reads as "the door whose evidence I
+    just quoted" while the table holds sixteen -- the reader follows it to a row
+    that is not there and either trusts the sentence or gives up on the page.
+
+    Read: the numbered rows give the table's own count; every door-scoped
+    citation in ``docs/*.md`` (``门 #N``, ``door #N``, ``CLOSED_DOORS.md #N``)
+    must name a row in ``1..count``.
+
+    Measured: 16 rows, 19 door-scoped citations, all in range.
+
+    Not judged: no ``docs/CLOSED_DOORS.md``; a table with no numbered rows (a
+    count of 0 is not a citation bound); a bare ``#N`` elsewhere in prose (issue
+    and PR numbers use the same spelling, and they are not door citations);
+    and the word 门 separated from its number by more than a few characters.
+    """
+    bad: list[str] = []
+    page = Path(root) / "docs" / "CLOSED_DOORS.md"
+    if not page.is_file():
+        return bad
+    try:
+        text = page.read_text(encoding="utf-8", errors="replace")
+    except OSError:
+        return bad
+    rows = 0
+    for line in text.splitlines():
+        if re.match(r"^\|\s*\d+\s*\|", line):
+            rows += 1
+    if rows <= 0:
+        return bad
+    cite = re.compile(r"(?:CLOSED_DOORS\.md[^#\n]{0,12}|门\s*|door\s*)#(\d+)")
+    for other in sorted((Path(root) / "docs").glob("*.md")):
+        if not other.is_file():
+            continue
+        try:
+            body = other.read_text(encoding="utf-8", errors="replace")
+        except OSError:
+            continue
+        for match in cite.finditer(body):
+            number = int(match.group(1))
+            if not 1 <= number <= rows:
+                bad.append(
+                    "docs/%s cites 门 #%d, but docs/CLOSED_DOORS.md holds only %d "
+                    "numbered rows, so the sentence points at a door the table no "
+                    "longer files" % (other.name, number, rows)
+                )
+    return bad
+
+
 def _version_bundle_names_itself_unbound(root) -> list[str]:
     """A version bundle's manifest must name the version it is filed under.
 
@@ -21735,6 +21791,7 @@ def main() -> int:
     bad_closed_door_rows = _closed_door_rows_are_numbered_without_a_gap_unbound(root)
     bad_retraction_citations = _retraction_citations_name_a_registered_withdrawal_unbound(root)
     bad_prompt_steps = _prompt_steps_are_numbered_without_a_gap_unbound(root)
+    bad_closed_door_citations = _closed_door_citations_name_a_door_the_table_holds_unbound(root)
     bad_version_bundle_lists_only_files_it_holds = _version_bundle_lists_only_files_it_holds_unbound(root)
     bad_version_baseline_ref_is_the_prerelease = _version_baseline_ref_is_the_prerelease_unbound(root)
     bad_version_snapshot_follows_the_release_it_records = _version_snapshot_follows_the_release_it_records_unbound(root)
@@ -22648,6 +22705,9 @@ def main() -> int:
         (not bad_prompt_steps,
          "the cycle prompt's step numbers no longer run 1..N: "
          + "; ".join(bad_prompt_steps)),
+        (not bad_closed_door_citations,
+         "a prose citation names a closed door the table no longer holds: "
+         + "; ".join(bad_closed_door_citations)),
         (not bad_version_bundle_lists_only_files_it_holds,
          "a version bundle lists a file it does not hold: "
          + "; ".join(bad_version_bundle_lists_only_files_it_holds)),
