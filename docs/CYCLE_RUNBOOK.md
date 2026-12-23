@@ -57162,8 +57162,12 @@ KV 峰值取了另一次运行的——四个数字各自看都合理，横向�
 
 ## 8.107 第 132504 轮：收敛结果与发布
 
-- 施工提交 `dd4aeb45`（T+2m03s，在 T+6 盒内）；产物提交待补；决策提交待补。
-- 切片：345 → 346 个文件（新增 1 个测试模块），`5477 + 17 = 5494`；实际全量切片结果待补。
-- `check_release_state.py --ref HEAD` → `problems: []`。
+- 施工提交 `dd4aeb45`（T+2m03s，在 T+6 盒内）；产物提交 `3e14333c`；决策提交 `6e90b87d`
+  （`prerelease` 上顺次为 `7042b98a`、`be970c53`、`6a9e65c2`）。
+- 切片：345 → 346 个文件（新增 1 个测试模块），`5477 + 17 = 5494`；
+  实际全量切片 `5494 passed in 523.20s`，与预测一致。
+- `check_release_state.py --ref HEAD` → `problems: []`；
+  `check_evidence.py` → `RESULT: PASS`，`ERRORS: 0`，`WARNINGS: 1000`（全部为既有建议项，
+  其中 A220 是本轮自身的 filed-approval 建议项，历轮同形）。
 - 无 perf 主张，`perf_index: null`，ledger `decision: rejected`，`tl_signoff: REJECTED`，
   版本链不推进（仍为 v011）。
