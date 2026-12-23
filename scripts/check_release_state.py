@@ -17586,6 +17586,140 @@ def _repeat_counts_are_the_runs_the_archive_holds_unbound(root) -> list[str]:
     return bad
 
 
+def _published_standard_is_the_gate_it_enforces_unbound(root) -> list[str]:
+    bad: list[str] = []
+    page = root / "docs/RELEASE_STANDARD.md"
+    code = root / "scripts/run_gate.py"
+    if not page.is_file() or not code.is_file():
+        return []
+    text = page.read_text(encoding="utf-8")
+    source = code.read_text(encoding="utf-8")
+    accuracy_row = None
+    performance_row = None
+    for line in text.splitlines():
+        if line.startswith("| G2 |"):
+            accuracy_row = line
+        elif line.startswith("| G3 |"):
+            performance_row = line
+    if performance_row is None:
+        return ["a published standard no longer states its performance gate"]
+    if accuracy_row is None:
+        return ["a published standard no longer states its accuracy gate"]
+
+    floor = re.search(r'--min-perf-index",\s*type=float,\s*default=([\d.]+)', source)
+    if floor is None:
+        return ["the gate no longer declares the performance index it enforces by default"]
+    published_floor = re.search(r"perf_index\s*≥\s*([\d.]+)", performance_row)
+    if published_floor is None:
+        bad.append("a published standard no longer states the performance index the gate enforces")
+    elif abs(float(published_floor.group(1)) - float(floor.group(1))) > 5e-10:
+        bad.append(
+            "a published standard promises perf_index >= %s but the gate enforces %s"
+            % (published_floor.group(1), floor.group(1))
+        )
+
+    table = re.search(r"CASE_FLOORS\s*=\s*\{([^}]*)\}", source)
+    if table is None:
+        return bad + ["the gate no longer declares the per-case floors it enforces"]
+    floors = {
+        name: float(value)
+        for name, value in re.findall(r'"(\w+)":\s*([\d.]+)', table.group(1))
+    }
+    for case, label in (("decode_b1", "B1/B8"), ("decode_b8", "B1/B8")):
+        stated = re.search(r"B1/B8\s*≥\s*([\d.]+)×", performance_row) if case == "decode_b1" else None
+        if case == "decode_b1":
+            if stated is None:
+                bad.append("a published standard no longer states the per-case throughput floor")
+                continue
+            for other in ("decode_b1", "decode_b8"):
+                if other not in floors:
+                    bad.append("the gate no longer declares a floor for " + other)
+                elif abs(float(stated.group(1)) - floors[other]) > 5e-10:
+                    bad.append(
+                        "a published standard promises %s >= %sx but the gate enforces %s for %s"
+                        % (label, stated.group(1), floors[other], other)
+                    )
+    prefill = re.search(r"prefill\s*≤\s*([\d.]+)×", performance_row)
+    aside = re.search(r"（`1/([\d.]+)`）", performance_row)
+    if "prefill_512" not in floors:
+        bad.append("the gate no longer declares a floor for prefill_512")
+    else:
+        if prefill is None:
+            bad.append("a published standard no longer states the prefill multiple the gate enforces")
+        elif abs(float(prefill.group(1)) - round(1.0 / floors["prefill_512"], 4)) > 5e-10:
+            bad.append(
+                "a published standard promises prefill <= %sx but the gate's floor of %s allows %s"
+                % (prefill.group(1), floors["prefill_512"], round(1.0 / floors["prefill_512"], 4))
+            )
+        if aside is None:
+            bad.append("a published standard no longer states the prefill floor the multiple inverts")
+        elif abs(float(aside.group(1)) - floors["prefill_512"]) > 5e-10:
+            bad.append(
+                "a published standard states a prefill floor of 1/%s but the gate enforces %s"
+                % (aside.group(1), floors["prefill_512"])
+            )
+
+    golden = root / "benchmarks/golden/golden.json"
+    cases = None
+    if golden.is_file():
+        try:
+            cases = json.loads(golden.read_text(encoding="utf-8"))
+        except ValueError:
+            cases = None
+    if not isinstance(cases, dict):
+        cases = None
+    stated_cases = re.search(r"golden\s*(\d+)/(\d+)", accuracy_row)
+    if stated_cases is None:
+        bad.append("a published standard no longer states how many golden cases must match")
+    elif cases is not None:
+        accuracy = cases.get("accuracy_cases")
+        if isinstance(accuracy, bool) or not isinstance(accuracy, (int, list)):
+            bad.append("the golden archive states its accuracy case count as something other than a count")
+            accuracy = None
+        elif isinstance(accuracy, list):
+            accuracy = len(accuracy)
+        if accuracy is None:
+            pass
+        elif int(stated_cases.group(1)) != accuracy or int(stated_cases.group(2)) != accuracy:
+            bad.append(
+                "a published standard promises golden %s/%s but the archive holds %d accuracy cases"
+                % (stated_cases.group(1), stated_cases.group(2), accuracy)
+            )
+
+    counted = re.search(r"CASE_FLOORS\s*=", source)
+    enumerated = re.search(r'\bCASES = \(([^)]*)\)', source)
+    if counted is not None and enumerated is not None and cases is not None:
+        named = [piece.strip().strip('"') for piece in enumerated.group(1).split(",") if piece.strip()]
+        perf = cases.get("perf_cases")
+        recorded = None
+        if isinstance(perf, dict):
+            recorded = sorted(perf)
+            perf = len(perf)
+        elif isinstance(perf, list):
+            perf = len(perf)
+        elif isinstance(perf, bool) or not isinstance(perf, int):
+            bad.append("the golden archive states its performance case count as something other than a count")
+            perf = None
+        if perf is None:
+            pass
+        elif len(named) != perf:
+            bad.append(
+                "the gate measures %d performance cases but the golden archive records %d"
+                % (len(named), perf)
+            )
+        elif sorted(named) != sorted(floors):
+            bad.append(
+                "the gate measures %s but only %s have a published floor"
+                % (", ".join(sorted(named)), ", ".join(sorted(floors)))
+            )
+        elif recorded is not None and sorted(named) != recorded:
+            bad.append(
+                "the gate measures %s but the golden archive records %s"
+                % (", ".join(sorted(named)), ", ".join(recorded))
+            )
+    return bad
+
+
 def _version_bundle_names_itself_unbound(root) -> list[str]:
     """A version bundle's manifest must name the version it is filed under.
 
@@ -20362,6 +20496,7 @@ def main() -> int:
     bad_threads_figure_plots_its_rows = _threads_figure_plots_the_rows_it_plots_unbound(root)
     bad_recommendations_cite_their_measurement = _results_recommendations_cite_the_measurement_unbound(root)
     bad_repeat_counts_are_the_runs_the_archive_holds = _repeat_counts_are_the_runs_the_archive_holds_unbound(root)
+    bad_published_standard_is_the_gate = _published_standard_is_the_gate_it_enforces_unbound(root)
     bad_version_bundle_lists_only_files_it_holds = _version_bundle_lists_only_files_it_holds_unbound(root)
     bad_version_baseline_ref_is_the_prerelease = _version_baseline_ref_is_the_prerelease_unbound(root)
     bad_version_snapshot_follows_the_release_it_records = _version_snapshot_follows_the_release_it_records_unbound(root)
@@ -21218,6 +21353,9 @@ def main() -> int:
         (not bad_repeat_counts_are_the_runs_the_archive_holds,
          "a repeat count is not the run of repeats the archive holds: "
          + "; ".join(bad_repeat_counts_are_the_runs_the_archive_holds)),
+        (not bad_published_standard_is_the_gate,
+         "a published standard is not the gate it enforces: "
+         + "; ".join(bad_published_standard_is_the_gate)),
         (not bad_version_bundle_lists_only_files_it_holds,
          "a version bundle lists a file it does not hold: "
          + "; ".join(bad_version_bundle_lists_only_files_it_holds)),
