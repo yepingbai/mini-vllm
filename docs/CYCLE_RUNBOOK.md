@@ -57584,3 +57584,15 @@ B=8 的最优也是 16 线程 51.84 tok/s，与页面写的 14.7 / 51.8 在印�
 不判：没有页面 / 页面上没有线程扫描小节 / 小节里没有表或没有"最优"句子的 archive；
 扫描小节之外的表格与句子（第 5 节的表、附录里的同类句子）；
 页面没写某个批的最优（不替它推一个该写什么）。
+## 8.133 第 195856 轮：收敛结果与发布
+
+- 施工提交 `9ddf40cd`（读臂 + 17 个用例），T+2m28s，在 T+6 盒内；产物提交 `b2884eb9`；
+  `prerelease` 上顺次为 `0d1741a9`、`cc96a488`。
+- 首次重建即 `problems: []`（ledger 行的 `gate_artifact` 本轮直接写成自己的收据，不再从上一轮抄）。
+- 切片：358 → 359 个文件（新增 1 个测试模块），`5698 + 17 = 5715`；
+  实际全量切片 `5715 passed in 552.52s`，与预测一致。
+- `check_release_state.py --ref HEAD` → `problems: []`；
+  `check_evidence.py` → `RESULT: PASS`，`ERRORS: 0`，`WARNINGS: 1028`（全部为既有建议项，
+  其中 A220 是本轮自身的 filed-approval 建议项，历轮同形）。
+- 无 perf 主张，`perf_index: null`，ledger `decision: rejected`，`tl_signoff: REJECTED`，
+  版本链不推进（仍为 v011），B8 仍为 v011 冻结的 `78.76`。
