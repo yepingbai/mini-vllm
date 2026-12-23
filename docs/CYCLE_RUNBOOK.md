@@ -56994,3 +56994,15 @@ archive 的每个读者都按文件名挑文件——`make_report.py` 拿这些 
 
 实测：32 个 raw 文件带完整名字模式且首行是 summary，它们点出的 160 个配置与它们写下的配置全一致。
 新臂：`_raw_record_is_the_run_its_filename_names_unbound`，17 个用例。
+
+## 8.097 第 113139 轮：收敛结果与发布
+
+- 施工提交 `d72d581f`（T+2m08s，在 T+6 盒内）；产物提交 `a64b6e22`；决策提交 `d4cf6d55`
+  （`prerelease` 上顺次为 `faa692b5`、`1e6ca454`、`055c1774`）。
+- 切片：340 → 341 个文件（新增 1 个测试模块），`5392 + 17 = 5409`；
+  实际全量切片 `5409 passed in 510.31s`，与预测一致。
+- `check_release_state.py --ref HEAD` → `problems: []`；
+  `check_evidence.py` → `RESULT: PASS`，`ERRORS: 0`，`WARNINGS: 990`（全部为既有建议项，
+  其中 A220 是本轮自身的 filed-approval 建议项，历轮同形）。
+- 无 perf 主张，`perf_index: null`，ledger `decision: rejected`，`tl_signoff: REJECTED`，
+  版本链不推进（仍为 v011）。
