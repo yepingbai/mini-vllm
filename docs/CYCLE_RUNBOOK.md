@@ -57596,3 +57596,25 @@ B=8 的最优也是 16 线程 51.84 tok/s，与页面写的 14.7 / 51.8 在印�
   其中 A220 是本轮自身的 filed-approval 建议项，历轮同形）。
 - 无 perf 主张，`perf_index: null`，ledger `decision: rejected`，`tl_signoff: REJECTED`，
   版本链不推进（仍为 v011），B8 仍为 v011 冻结的 `78.76`。
+## 8.134 第 202024 轮：页面第 2 节写的机器与栈，必须是这次跑记录下的那台
+
+关系：前几轮读的是结果数、图、标准与"最优"的选择，这一轮读"页面自我介绍的那段环境"。
+`RESULTS.md` 第 2 节把 CPU 型号与物理/逻辑核数、torch/transformers/Python/kernel 版本、
+线程策略、模型路径都写死了；这些事实本来就是这次跑自己写进 `env.json` 与 `hw.json` 的。
+页面复述它们，等于声明"下面所有数字都出自这台机器这套栈"，而此前没有臂把这段复述与探针记录对上：
+版本类臂查的是发布元数据，环境类臂只读过 `extra.reps`，于是一页写着 torch 2.14 而归档跑的是 2.15，
+读者照旧被它带着理解所有吞吐。
+
+读一条关系（每个被复述的事实各一条）：页面的 CPU 型号 = `env.json` 的 `cpu_model`；
+物理核 = `cpus.physical`；逻辑核 = `hw.json` 的 `logical_cpus`；
+torch / transformers / Python / kernel 四个版本 = `env.json` 同名字段；
+`intra-op` / `inter-op` = `threads.torch` / `threads.interop`，且 `intra-op` 还要等于探针的
+`torch_threads`；模型路径 = `model.path`。
+
+实测：11 条关系全部对上，0 处不符（AMD EPYC 7K62 / 16 物理核 / 32 逻辑核、
+torch 2.15.0+cpu、transformers 5.17.0、Python 3.11.6、kernel 6.6.119-49.27.tl4.x86_64、
+intra-op=16、inter-op=1、模型 `/data/home/lucasbai/models/Qwen3-0.6B`）。
+新臂：`_environment_claims_are_the_probe_record_unbound`，17 个用例。
+
+不判：没有页面 / 没有 `env.json` / 没有 `hw.json` 的 archive；页面没有第 2 节；
+探针没记录某个字段（不替它补一个该写什么）；页面缺某一句时只报"不再声明"，不逐项展开。
