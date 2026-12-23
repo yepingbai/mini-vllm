@@ -18659,6 +18659,77 @@ def _filed_limits_cover_every_trace_unbound(root) -> list[str]:
     return bad
 
 
+def _published_cpu_share_stays_under_its_denominator_unbound(root) -> list[str]:
+    """A published processor share must stay under the denominator the page names.
+
+    ``RESULTS.md`` §13 states the calibration behind the ``cpu_util`` column:
+    "CPU 利用率以「占满全部逻辑核 = 1.0」为口径，32 线程超订时会 >1.0 的瞬时值不会出现，
+    因为分母是逻辑核数".  The denominator is therefore ``hw.json``'s
+    ``logical_cpus``, and no published point -- neither a per-request record in
+    ``raw/*.jsonl`` nor a row of ``summary.csv`` -- may report a share above it,
+    because the busy machine the share is divided by is the whole set of cores.
+    ``_raw_sample_resource_readings_are_in_their_domain_unbound`` reads the same
+    figure inside gate ``raw.json``; nothing read the published archive's own
+    column against the denominator §13 names, so a record claiming more processor
+    time than the machine has would still pass while every ratio built on it
+    inherits the impossible numerator.
+
+    Measured: 32 request records and 20 summary rows state a share, every one
+    inside ``(0, 1]``, the busiest being 0.995 (``S1_B1_L128_out32_T32_r1``, the
+    32-thread point §13 calls out as the oversubscribed case).
+
+    Not judged: no ``hw.json``, no ``logical_cpus`` (the ceiling is then unknown,
+    not invented), and any share that is absent or not a number -- silence is not
+    a reading.
+    """
+    bad: list[str] = []
+    results = Path(root) / "benchmarks" / "results"
+    hw = load(results / "hw.json")
+    if not isinstance(hw, dict):
+        return bad
+    cores = hw.get("logical_cpus")
+    if not isinstance(cores, int) or isinstance(cores, bool) or cores <= 0:
+        return bad
+    raw = results / "raw"
+    if raw.is_dir():
+        for path in sorted(raw.glob("*.jsonl")):
+            for index, line in enumerate(path.read_text(encoding="utf-8").splitlines()):
+                if not line.strip():
+                    continue
+                try:
+                    record = json.loads(line)
+                except ValueError:
+                    continue
+                if not isinstance(record, dict):
+                    continue
+                share = record.get("cpu_util")
+                if (isinstance(share, (int, float)) and not isinstance(share, bool)
+                        and not 0.0 < share <= 1.0):
+                    bad.append(
+                        "raw/%s[%d] reports cpu_util=%r, but the page divides the "
+                        "share by %d logical cores, so it cannot leave (0, 1]"
+                        % (path.name, index, share, cores)
+                    )
+    summary = results / "summary.csv"
+    if summary.is_file():
+        rows = list(csv.DictReader(summary.read_text(encoding="utf-8").splitlines()))
+        for index, row in enumerate(rows):
+            cell = (row.get("cpu_util") or "").strip()
+            if not cell:
+                continue
+            try:
+                share = float(cell)
+            except ValueError:
+                continue
+            if not 0.0 < share <= 1.0:
+                bad.append(
+                    "summary.csv row %d (%s) reports cpu_util=%s, but the page "
+                    "divides the share by %d logical cores, so it cannot leave (0, 1]"
+                    % (index + 2, row.get("scenario") or "?", cell, cores)
+                )
+    return bad
+
+
 def _version_bundle_names_itself_unbound(root) -> list[str]:
     """A version bundle's manifest must name the version it is filed under.
 
@@ -21449,6 +21520,7 @@ def main() -> int:
     bad_slo_verdict_is_the_p99_column = _slo_verdict_is_the_p99_column_unbound(root)
     bad_capacity_budget_is_its_config = _capacity_budget_is_the_config_it_multiplies_unbound(root)
     bad_filed_limits_cover_every_trace = _filed_limits_cover_every_trace_unbound(root)
+    bad_published_cpu_share = _published_cpu_share_stays_under_its_denominator_unbound(root)
     bad_version_bundle_lists_only_files_it_holds = _version_bundle_lists_only_files_it_holds_unbound(root)
     bad_version_baseline_ref_is_the_prerelease = _version_baseline_ref_is_the_prerelease_unbound(root)
     bad_version_snapshot_follows_the_release_it_records = _version_snapshot_follows_the_release_it_records_unbound(root)
@@ -22347,6 +22419,9 @@ def main() -> int:
         (not bad_filed_limits_cover_every_trace,
          "a run's filed limits do not cover the traces it ran: "
          + "; ".join(bad_filed_limits_cover_every_trace)),
+        (not bad_published_cpu_share,
+         "a published processor share leaves the range its denominator allows: "
+         + "; ".join(bad_published_cpu_share)),
         (not bad_version_bundle_lists_only_files_it_holds,
          "a version bundle lists a file it does not hold: "
          + "; ".join(bad_version_bundle_lists_only_files_it_holds)),
