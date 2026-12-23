@@ -56967,3 +56967,15 @@ id 清单，`proposals.approved` 是 TL 放行的那一个。臂把 `filed` 对�
 
 实测：352 个条目抄了账本块，它们抄下的 2112 个字段值全是所点名行里的值。
 新臂：`_branch_inventory_echo_is_the_ledger_row_it_quotes_unbound`，17 个用例。
+
+## 8.095 第 110859 轮：收敛结果与发布
+
+- 施工提交 `b6294064`（T+2m01s，在 T+6 盒内）；产物提交 `d6c11f67`；决策提交 `bfc4a474`
+  （`prerelease` 上顺次为 `1bdcc840`、`8bff9479`、`6599a933`）。
+- 切片：339 → 340 个文件（新增 1 个测试模块），`5375 + 17 = 5392`；
+  实际全量切片 `5392 passed in 511.91s`，与预测一致。
+- `check_release_state.py --ref HEAD` → `problems: []`；
+  `check_evidence.py` → `RESULT: PASS`，`ERRORS: 0`，`WARNINGS: 988`（全部为既有建议项，
+  其中 A220 是本轮自身的 filed-approval 建议项，历轮同形）。
+- 无 perf 主张，`perf_index: null`，ledger `decision: rejected`，`tl_signoff: REJECTED`，
+  版本链不推进（仍为 v011）。
