@@ -57095,3 +57095,17 @@ archive 的每个读者都按文件名挑文件——`make_report.py` 拿这些 
 
 不判：缺任一半的目录、不是对象或列表形状不对的那一半、没有字符串 id 的提案、
 不是对象或没写字符串 id 的驳回条目。
+
+## 8.103 第 124601 轮：收敛结果与发布
+
+- 施工提交 `7d541613`（T+2m00s，在 T+6 盒内）；产物提交 `b9f68edd`；决策提交 `6448ab40`
+  （`prerelease` 上顺次为 `c08ac02e`、`4ce878cf`、`54daf41d`）。
+- 切片：343 → 344 个文件（新增 1 个测试模块），`5443 + 17 = 5460`；
+  实际全量切片 `5460 passed in 520.60s`，与预测一致。
+- `check_release_state.py --ref HEAD` → `problems: []`；
+  `check_evidence.py` → `RESULT: PASS`，`ERRORS: 0`，`WARNINGS: 996`（全部为既有建议项，
+  其中 A220 是本轮自身的 filed-approval 建议项，历轮同形）。
+- 无 perf 主张，`perf_index: null`，ledger `decision: rejected`，`tl_signoff: REJECTED`，
+  版本链不推进（仍为 v011）。
+- 未批准的 p2 记下 4 处既有数据瑕疵（批准 id 不在自己的 `filed` 里：134302、145004、151003、152040），
+  留待后续轮次单独处理。
