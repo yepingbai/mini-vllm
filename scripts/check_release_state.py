@@ -15626,6 +15626,69 @@ def _branch_inventory_has_code_is_the_files_it_lists_unbound(root) -> list[str]:
     return bad
 
 
+def _branch_inventory_code_files_are_among_the_files_it_lists_unbound(root) -> list[str]:
+    """A branch's code files must be among the files its commits touch.
+
+    ``branch_inventory.json`` files each branch twice: ``unlanded_files`` is every
+    file its unlanded commits change, and ``code_files`` is the code among them --
+    the list the round sorts on when it decides which branches are worth carrying.
+    Nothing compared the two, so an entry could name a code file it does not list
+    as touched: the reader that counts code files and the reader that opens the
+    touched files get two different branches, and a file appears in the tray under
+    a branch whose commits never touched it.
+
+    Read one relation per entry: every path in ``code_files`` is also in the
+    entry's own ``unlanded_files``.  The list of touched files is the wider claim
+    the narrower one has to sit inside; the arm does not ask the two lists to be
+    equal, because a branch may touch tests and docs beside its code.
+
+    Measured: 355 inventory entries list both keys, and every code file is among
+    the files the entry says its commits touch.
+
+    Not judged: an entry missing either key, a value that is not a list of
+    strings, and a file whose shape is not an object.
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    if not gates.is_dir():
+        return bad
+
+    def blocks(doc):
+        stack = [doc]
+        while stack:
+            node = stack.pop()
+            if isinstance(node, dict):
+                yield node
+                stack.extend(node.values())
+            elif isinstance(node, list):
+                stack.extend(node)
+
+    def paths(value):
+        if not isinstance(value, list):
+            return None
+        if not all(isinstance(item, str) for item in value):
+            return None
+        return value
+
+    for path in sorted(gates.glob("*/branch_inventory.json")):
+        doc = load(path)
+        for block in blocks(doc):
+            code = paths(block.get("code_files"))
+            touched = paths(block.get("unlanded_files"))
+            if code is None or touched is None:
+                continue
+            touched_set = set(touched)
+            stray = [item for item in code if item not in touched_set]
+            if stray:
+                name = block.get("name") or block.get("branch") or "(unnamed branch)"
+                bad.append(
+                    f"{path.parent.name}: {path.name} lists {name} with code file "
+                    f"{stray[0]!r} that its {len(touched)} touched file(s) never "
+                    "include, so the code the tray sorts on is not the branch it sorts"
+                )
+    return bad
+
+
 def _version_bundle_names_itself_unbound(root) -> list[str]:
     """A version bundle's manifest must name the version it is filed under.
 
@@ -18383,6 +18446,7 @@ def main() -> int:
     bad_quoted_result_line_is_the_passed_count_beside_it = _quoted_result_line_is_the_passed_count_beside_it_unbound(root)
     bad_receipt_suite_size_is_the_counts_it_reports = _receipt_suite_size_is_the_counts_it_reports_unbound(root)
     bad_branch_inventory_has_code_is_the_files_it_lists = _branch_inventory_has_code_is_the_files_it_lists_unbound(root)
+    bad_branch_inventory_code_files_are_among_the_files_it_lists = _branch_inventory_code_files_are_among_the_files_it_lists_unbound(root)
     bad_version_bundle_lists_only_files_it_holds = _version_bundle_lists_only_files_it_holds_unbound(root)
     bad_version_baseline_ref_is_the_prerelease = _version_baseline_ref_is_the_prerelease_unbound(root)
     bad_version_snapshot_follows_the_release_it_records = _version_snapshot_follows_the_release_it_records_unbound(root)
@@ -19182,6 +19246,9 @@ def main() -> int:
         (not bad_branch_inventory_has_code_is_the_files_it_lists,
          "a branch inventory's has-code flag is not the code files it lists: "
          + "; ".join(bad_branch_inventory_has_code_is_the_files_it_lists)),
+        (not bad_branch_inventory_code_files_are_among_the_files_it_lists,
+         "a branch inventory names code files its commits never touch: "
+         + "; ".join(bad_branch_inventory_code_files_are_among_the_files_it_lists)),
         (not bad_version_bundle_lists_only_files_it_holds,
          "a version bundle lists a file it does not hold: "
          + "; ".join(bad_version_bundle_lists_only_files_it_holds)),
