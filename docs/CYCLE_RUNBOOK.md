@@ -58174,3 +58174,16 @@ Lane: release。分支 `bench-dev-improved-025224-agent1`，base `ef68ac1b`。
    「标题顺序 = 轮次顺序」这条关系本身不成立；
 2) 要求 `proposal_id` 为空当且仅当 `decision == timeout` 会破 79 行（有 timeout 行写了 id，也有 rejected 行留空），
    等价关系不成立。
+
+## 8.164 第 025224 轮：收敛结果与发布
+
+- 施工提交 `7d5de129`（编号臂 + 17 个用例），T+2m33s，在 T+6 盒内；产物提交 `74def9f4`
+  （提案、裁决、`no_gate.json`、`pytest.json`、台账行、8.163 节）。
+- 切片：373 → 374 个文件（新增 1 个测试模块），`5975 + 17 = 5992`；
+  实际全量切片 `5992 passed in 573.84s`，与 `pytest.json` 的预测一致。
+- `check_release_state.py --ref HEAD` → `problems: []`；
+  `check_evidence.py benchmarks/results/gates/025224 benchmarks/ledger/025224.json`
+  → `RESULT: PASS`，`ERRORS: 0`，`WARNINGS: 1062`（1060 条既有建议项 + 本轮自身两条同形建议项：
+  A220 filed-approval 与 A56 landed-commit 缩写，历轮同形）。
+- 无 perf 主张，`perf_index: null`，ledger `decision: rejected`，`tl_signoff: REJECTED`，
+  版本链不推进（仍为 v011），B8 仍为 v011 冻结的 `78.76`；`prerelease` 推进到本轮产物提交。
