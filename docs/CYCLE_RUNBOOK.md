@@ -57450,3 +57450,15 @@ prefill 与 decode 两列的占比和毫秒数，表尾还印着"合计（N / M 
 不判：没有这张图、没有两条轴刻度或没有图例的图、顶点解出的线程数对不上任何一行、
 以及没有 S1 行的 CSV。
 
+## 8.125 第 180619 轮：收敛结果与发布
+
+- 施工提交 `5af699b2`（T+3m30s，在 T+6 盒内）；产物提交 `63ae9f2b`；决策提交 `2d920a7e`
+  （`prerelease` 上顺次为 `74632b7c`、`c8b6b952`、`a4e87425`）。
+- 切片：354 → 355 个文件（新增 1 个测试模块），`5630 + 17 = 5647`；
+  实际全量切片 `5647 passed in 541.80s`，与预测一致。
+- `check_release_state.py --ref HEAD` → `problems: []`；
+  `check_evidence.py` → `RESULT: PASS`，`ERRORS: 0`，`WARNINGS: 1018`（全部为既有建议项，
+  其中 A220 是本轮自身的 filed-approval 建议项，历轮同形）。
+- 无 perf 主张，`perf_index: null`，ledger `decision: rejected`，`tl_signoff: REJECTED`，
+  版本链不推进（仍为 v011），B8 仍为 v011 冻结的 `78.76`。
+
