@@ -16580,6 +16580,137 @@ def _results_page_table_is_the_row_it_prints_unbound(root) -> list[str]:
     return bad
 
 
+def _results_page_headline_is_the_row_it_names_unbound(root) -> list[str]:
+    """The results page's headline must print the row it names.
+
+    ``benchmarks/results/RESULTS.md`` opens with the numbers the project quotes
+    when it is asked how fast it is: the decode ceiling with the sweep
+    configuration it came from, the single-stream latency, the longest prompt's
+    TTFT, and the ratios derived from them.  ``make_report.py`` writes those
+    sentences from ``summary.csv``, and nothing re-read them afterwards, so a
+    page generated before a re-run -- or a sentence edited by hand -- keeps
+    quoting a number for a configuration the archive has since measured
+    differently, while every cell in ``summary.csv`` stays true.
+
+    Read one relation per printed claim: a sentence that names a configuration
+    prints that configuration's archived value, to the precision the sentence
+    prints it; a sentence that states a percentage or a multiple prints the
+    ratio of the two numbers it prints beside it.
+
+    Measured: 3 configuration claims and 3 ratios, all 6 re-derive from the
+    archive and from the numbers the sentences themselves print.
+
+    Not judged: a page without the headline section, a sentence carrying no
+    backticked number, a named configuration the archive does not hold, a ratio
+    whose operands are not both printed in the same sentence, and a ratio of
+    zero.
+    """
+    bad: list[str] = []
+    results = Path(root) / "benchmarks" / "results"
+    page = results / "RESULTS.md"
+    table_path = results / "summary.csv"
+    if not page.is_file() or not table_path.is_file():
+        return bad
+    try:
+        text = page.read_text(encoding="utf-8")
+    except OSError:
+        return bad
+    head = text.split("## 2.", 1)[0]
+    bullets = [line.strip() for line in head.splitlines() if line.strip().startswith("- ")]
+    if not bullets:
+        return bad
+    try:
+        with table_path.open(encoding="utf-8", newline="") as handle:
+            rows = list(csv.DictReader(handle))
+    except (OSError, csv.Error):
+        return bad
+    archived: dict[tuple[str, int, int, int], dict] = {}
+    for row in rows:
+        try:
+            key = (
+                str(row.get("scenario", "")),
+                int(row.get("batch", "")),
+                int(row.get("prompt_len", "")),
+                int(row.get("threads", "")),
+            )
+        except (TypeError, ValueError):
+            continue
+        archived[key] = row
+
+    def number(text_cell):
+        if not isinstance(text_cell, str):
+            return None
+        try:
+            return float(text_cell.replace(",", "").strip())
+        except ValueError:
+            return None
+
+    def decimals(text_cell):
+        body = text_cell.replace(",", "").strip()
+        return len(body.split(".", 1)[1]) if "." in body else 0
+
+    named = {
+        "decode 吞吐上限": (("S2", 8, 128, 16), "out_tok_s"),
+        "单流 ITL p50": (("S3", 1, 128, 16), "itl_p50_ms"),
+        "最长 prompt 的 TTFT": (("S3", 1, 2048, 16), "ttft_p50_ms"),
+    }
+    for bullet in bullets:
+        for name, (config, field) in named.items():
+            if name not in bullet:
+                continue
+            match = re.search(r"`\s*(-?[\d,]+(?:\.[\d]+)?)[^`]*`", bullet)
+            if match is None:
+                continue
+            stated_text = match.group(1)
+            stated = number(stated_text)
+            row = archived.get(config)
+            traced = number(row.get(field)) if row is not None else None
+            if stated is None or traced is None:
+                continue
+            tolerance = 0.5 * 10 ** -decimals(stated_text) + 1e-6
+            if abs(stated - traced) > tolerance:
+                bad.append(
+                    f"RESULTS.md headline says {name} {stated_text}, but summary.csv "
+                    f"holds {field}={traced!r} for that configuration, so the page "
+                    "quotes a measurement the archive does not carry"
+                )
+        percent = re.search(r"\*\*([\d.]+)%\*\*", bullet)
+        pair = re.search(r"`\s*(-?[\d,]+(?:\.[\d]+)?)[^`]*`\s*/\s*`\s*(-?[\d,]+(?:\.[\d]+)?)", bullet)
+        if percent is not None and pair is not None:
+            left = number(pair.group(1))
+            right = number(pair.group(2))
+            stated_pct = number(percent.group(1))
+            if left is not None and right and stated_pct is not None:
+                computed = round(left / right * 100.0, 0)
+                if abs(computed - stated_pct) > 0.5:
+                    bad.append(
+                        f"RESULTS.md headline says {left!r} of {right!r} is "
+                        f"{stated_pct:g}%, but the two numbers it prints beside it "
+                        f"give {computed:g}%, so the page states a ratio its own "
+                        "operands do not"
+                    )
+        multiple = re.search(r"([\d]+(?:\.[\d]+)?)\s*×", bullet)
+        arrowed = re.search(
+            r"`\s*(-?[\d,]+(?:\.[\d]+)?)[^`]*`\s*(?:→|->)\s*"
+            r"`\s*(-?[\d,]+(?:\.[\d]+)?)",
+            bullet,
+        )
+        if multiple is not None and arrowed is not None:
+            start = number(arrowed.group(1))
+            end = number(arrowed.group(2))
+            stated_multiple = number(multiple.group(1))
+            if start is not None and end and stated_multiple is not None:
+                computed = round(start / end, 1)
+                if abs(computed - stated_multiple) > 0.05:
+                    bad.append(
+                        f"RESULTS.md headline says {start!r} falls to {end!r}, a "
+                        f"{stated_multiple:g}x gain, but the two numbers it prints "
+                        f"beside it give {computed:g}x, so the multiple the page "
+                        "quotes is not the one its own operands show"
+                    )
+    return bad
+
+
 def _version_bundle_names_itself_unbound(root) -> list[str]:
     """A version bundle's manifest must name the version it is filed under.
 
@@ -19348,6 +19479,7 @@ def main() -> int:
     bad_registry_digest_is_the_archive_it_pins = _registry_digest_is_the_archive_it_pins_unbound(root)
     bad_dashboard_delta_is_the_ratio_beside_it = _dashboard_delta_is_the_ratio_of_the_numbers_beside_it_unbound(root)
     bad_results_page_table_is_the_row_it_prints = _results_page_table_is_the_row_it_prints_unbound(root)
+    bad_results_page_headline_is_the_row_it_names = _results_page_headline_is_the_row_it_names_unbound(root)
     bad_version_bundle_lists_only_files_it_holds = _version_bundle_lists_only_files_it_holds_unbound(root)
     bad_version_baseline_ref_is_the_prerelease = _version_baseline_ref_is_the_prerelease_unbound(root)
     bad_version_snapshot_follows_the_release_it_records = _version_snapshot_follows_the_release_it_records_unbound(root)
@@ -20180,6 +20312,9 @@ def main() -> int:
         (not bad_results_page_table_is_the_row_it_prints,
          "a results page prints a number its own table does not hold: "
          + "; ".join(bad_results_page_table_is_the_row_it_prints)),
+        (not bad_results_page_headline_is_the_row_it_names,
+         "a results page's headline quotes a number its own archive does not hold: "
+         + "; ".join(bad_results_page_headline_is_the_row_it_names)),
         (not bad_version_bundle_lists_only_files_it_holds,
          "a version bundle lists a file it does not hold: "
          + "; ".join(bad_version_bundle_lists_only_files_it_holds)),
