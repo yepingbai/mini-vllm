@@ -58376,3 +58376,16 @@ Lane: release。分支 `bench-dev-improved-025224-agent1`，base `ef68ac1b`。
 0 处越过表外。
 新臂 `_ledger_gate_keys_name_a_gate_the_standard_files_unbound`，19 个用例
 （表行改号、区间写到 G9、区间不从首行起、行勾一个表里没有的 G9、把中间一行删掉，都会立刻被判出）。
+
+## 8.178 第 062415 轮：收敛结果与发布
+
+- 施工提交 `2dca3946`（台账门禁词表臂 + 19 个用例 + 8.177 节），T+63s，在 T+6 盒内；
+  产物提交随后记作本轮产物（提案、裁决、`no_gate.json`、`pytest.json`、台账行、8.177 节）。
+- 切片：380 → 381 个文件（新增 1 个测试模块），`6090 + 19 = 6109`；
+  实际全量切片 `6109 passed in 588.75s`，与 `pytest.json` 的预测一致。
+- `check_release_state.py --ref HEAD` → `problems: []`；
+  `check_evidence.py benchmarks/results/gates/062415 benchmarks/ledger/062415.json`
+  → `RESULT: PASS`，`ERRORS: 0`，`WARNINGS: 1076`（既有建议项 + 本轮自身两条同形建议项：
+  A220 filed-approval 与 A56 landed-commit 缩写，历轮同形）。
+- 无 perf 主张，`perf_index: null`，ledger `decision: rejected`，`tl_signoff: APPROVED`（提案批准，
+  裁决为 rejected），版本链不推进（仍为 v011），B8 仍为 v011 冻结的 `78.76`；`prerelease` 推进到本轮产物提交。
