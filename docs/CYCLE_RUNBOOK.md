@@ -58187,3 +58187,22 @@ Lane: release。分支 `bench-dev-improved-025224-agent1`，base `ef68ac1b`。
   A220 filed-approval 与 A56 landed-commit 缩写，历轮同形）。
 - 无 perf 主张，`perf_index: null`，ledger `decision: rejected`，`tl_signoff: REJECTED`，
   版本链不推进（仍为 v011），B8 仍为 v011 冻结的 `78.76`；`prerelease` 推进到本轮产物提交。
+## 8.165 第 031759 轮：新臂 —— 作废登记号必须真的登记过
+
+性能路线仍是测尽的，本轮量关闭表的**作废登记号**。
+
+`docs/CLOSED_DOORS.md` 用测量关闭路线，当它自己的某句话被推翻时，就补一条 `DD<n>-E<m>` 的作废登记
+（现存唯一一条 `DD1-E1` 推翻 #1 的 `1.0397*` 上界与由它推出的「结构上永远过不了线」）。
+而 `docs/CYCLE_RUNBOOK.md` 与 `docs/SCHEDULED_CYCLE_PROMPT.md` 都按**这个号**引用它，说「按 DD1-E1 的教训」——
+号是登记表的指针，不是装饰。此前没有任何读取臂把两半连起来：一个打错的号（或登记条目被删而引用还在）
+读起来就像「作废是登记过的」，而登记表里根本没有这个号，读者无法判断那扇门是作废了还是抄错了。
+
+读法：登记表里以 `**DD<n>-E<m>` 加粗起头的条目才算登记过；`docs/*.md` 里出现的每个 `DD<n>-E<m>`
+都必须等于其中一条（同一页同一号只报一次，按文件名顺序）。
+
+实测：1 条登记（`DD1-E1`），3 个页面引用它（`CLOSED_DOORS.md`、`CYCLE_RUNBOOK.md`、
+`SCHEDULED_CYCLE_PROMPT.md`），0 处悬空。新臂 `_retraction_citations_name_a_registered_withdrawal_unbound`，17 个用例。
+
+本轮另量了一条、没占名额（见 `proposals_decision.json` 的 p2）：
+把 `docs/*.md` 里 `CLOSED_DOORS.md:<行号>` 形式的 53 处引用绑到「行号在页内」只能绑到 415 行的范围上，
+等于没有约束；要绑到内容就得给 53 个锚点定语义，一对多、误报面远大于收益，不占名额。
