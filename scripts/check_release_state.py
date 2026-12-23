@@ -18010,6 +18010,64 @@ def _raw_files_hold_the_coordinates_they_are_named_by_unbound(root) -> list[str]
     return bad
 
 
+def _finish_reasons_are_the_counts_they_describe_unbound(root) -> list[str]:
+    """A request's stated stop reason must be the one its own counts show.
+
+    Each ``request`` record in a raw trace carries the number of tokens it
+    emitted and why generation ended.  Those two are not independent: running
+    into the ``output_len`` cap is a length stop, ending before it is the model
+    emitting its own end token.  A record that files one reason while its count
+    shows the other has swapped a label with a measurement -- the summary built
+    from it then reports a truncation as a natural stop, or the reverse.
+    """
+    raw = root / "benchmarks" / "results" / "raw"
+    if not raw.is_dir():
+        return []
+    bad: list[str] = []
+    for path in sorted(raw.glob("*.jsonl")):
+        output_len = None
+        entries = []
+        try:
+            with path.open(encoding="utf-8", errors="replace") as handle:
+                for line in handle:
+                    line = line.strip()
+                    if not line:
+                        continue
+                    try:
+                        entry = json.loads(line)
+                    except ValueError:
+                        continue
+                    if not isinstance(entry, dict):
+                        continue
+                    if entry.get("type") == "summary" and output_len is None:
+                        output_len = entry.get("output_len")
+                    elif entry.get("type") == "request":
+                        entries.append(entry)
+        except OSError:
+            continue
+        if not isinstance(output_len, int) or output_len <= 0:
+            continue
+        for entry in entries:
+            emitted = entry.get("out_tokens")
+            reason = entry.get("finish_reason")
+            if not isinstance(emitted, int) or reason not in ("stop", "length"):
+                continue
+            if emitted > output_len:
+                bad.append(
+                    "a raw trace %s emitted %d tokens against an output_len of %d"
+                    % (path.name, emitted, output_len)
+                )
+                continue
+            implied = "length" if emitted == output_len else "stop"
+            if reason != implied:
+                bad.append(
+                    "a raw trace %s records %d tokens against an output_len of %d "
+                    "(a %s stop) but files finish_reason %r"
+                    % (path.name, emitted, output_len, implied, reason)
+                )
+    return bad
+
+
 def _version_bundle_names_itself_unbound(root) -> list[str]:
     """A version bundle's manifest must name the version it is filed under.
 
@@ -20791,6 +20849,7 @@ def main() -> int:
     bad_environment_claims_are_the_probe_record = _environment_claims_are_the_probe_record_unbound(root)
     bad_protocol_is_the_run_parameters = _protocol_is_the_parameters_the_run_recorded_unbound(root)
     bad_raw_files_hold_their_coordinates = _raw_files_hold_the_coordinates_they_are_named_by_unbound(root)
+    bad_finish_reasons_are_the_counts = _finish_reasons_are_the_counts_they_describe_unbound(root)
     bad_version_bundle_lists_only_files_it_holds = _version_bundle_lists_only_files_it_holds_unbound(root)
     bad_version_baseline_ref_is_the_prerelease = _version_baseline_ref_is_the_prerelease_unbound(root)
     bad_version_snapshot_follows_the_release_it_records = _version_snapshot_follows_the_release_it_records_unbound(root)
@@ -21662,6 +21721,9 @@ def main() -> int:
         (not bad_raw_files_hold_their_coordinates,
          "a raw trace does not hold the coordinates it is named by: "
          + "; ".join(bad_raw_files_hold_their_coordinates)),
+        (not bad_finish_reasons_are_the_counts,
+         "a finish reason is not the count it describes: "
+         + "; ".join(bad_finish_reasons_are_the_counts)),
         (not bad_version_bundle_lists_only_files_it_holds,
          "a version bundle lists a file it does not hold: "
          + "; ".join(bad_version_bundle_lists_only_files_it_holds)),
