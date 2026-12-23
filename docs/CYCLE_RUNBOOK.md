@@ -57333,3 +57333,24 @@ bf16 占 fp32 的百分比就是 `hw.json` 记的那两个速率的比值。
   其中 A220 是本轮自身的 filed-approval 建议项，历轮同形）。
 - 无 perf 主张，`perf_index: null`，ledger `decision: rejected`，`tl_signoff: REJECTED`，
   版本链不推进（仍为 v011），B8 仍为 v011 冻结的 `78.76`。
+
+## 8.118 第 163226 轮：页面上的环境段，必须是探针那次跑的那台机器
+
+关系：上一轮读的是"这台机器多快"，这一轮读它旁边的"这台机器是什么"。
+`benchmarks/results/env.json` 是探针跑之前记下的环境：CPU 型号、物理/逻辑核数、
+torch / transformers / Python / kernel 版本、以及线程设置。
+`make_report.py` 把这些抄进 `RESULTS.md` 的环境段，而每个想复现一个数的人都是从这段开始读的。
+之后没有人回头核过，所以页面在另一台机器上生成、或者被手改过时，
+它继续写着一个探针没见过的主频、线程数或 torch 版本，复现就从错误的机器开始，
+而 `env.json` 里记的是对的。
+
+读一条关系（每个印出来的事实一条）：页面环境段里的 CPU 型号、物理核数、逻辑核数、
+torch/transformers/Python 版本、kernel 串、torch intra-op 与 inter-op 线程数，
+等于 `env.json` 记的对应字段；`OMP=未设置` 恰好当文件里没有记 `OMP_NUM_THREADS` 时为真，
+页面印了 OMP 数量时就是文件记的那个数。
+
+实测：一页 10 条事实，10 条都是 `env.json` 记的那一份。
+新臂：`_results_page_environment_is_the_probe_it_ran_unbound`，17 个用例。
+
+不判：没有环境段的页面、解析不了或不是对象的 `env.json`、页面不印的那一行、
+以及文件里除了线程设置之外记成 null 的字段。

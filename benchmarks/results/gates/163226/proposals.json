@@ -1,0 +1,47 @@
+{
+ "run_id": "163226",
+ "cycle": "163226",
+ "branch": "bench-dev-improved-163226-agent1",
+ "filed_at": "2026-12-23T16:34:23+08:00",
+ "proposals": [
+  {
+   "id": "163226-p1",
+   "lane": "correctness",
+   "title": "RESULTS.md 环境段印的每个事实，必须是 env.json 记的那一项",
+   "relation": "RESULTS.md section-2 facts (cpu model, physical/logical cores, torch/transformers/python/kernel, intra-op/inter-op/OMP) == env.json fields",
+   "measured": {
+    "binds": 10,
+    "breaks": 0
+   },
+   "read_only": true,
+   "one_variable": true,
+   "filed_at": "2026-12-23T16:34:23+08:00"
+  },
+  {
+   "id": "163226-p2",
+   "lane": "tooling",
+   "title": "RESULTS.md 的 S1/S3 两张表，每个格子必须是 summary.csv 里那一行印的数",
+   "relation": "S1/S3 table cell == summary.csv row at printed precision",
+   "measured": {
+    "binds": 48,
+    "breaks": 0
+   },
+   "read_only": true,
+   "one_variable": true,
+   "filed_at": "2026-12-23T16:34:23+08:00"
+  },
+  {
+   "id": "163226-p3",
+   "lane": "tooling",
+   "title": "summary.csv 每一行的 n_requests 必须等于同名 raw trace 里记的请求数",
+   "relation": "row n_requests == count(request records in raw/<same config>_r*.jsonl)",
+   "measured": {
+    "binds": 32,
+    "breaks": 0
+   },
+   "read_only": true,
+   "one_variable": true,
+   "filed_at": "2026-12-23T16:34:23+08:00"
+  }
+ ]
+}

@@ -1,0 +1,80 @@
+{
+ "schema_version": 1,
+ "run_id": "163226",
+ "cycle": "163226",
+ "created_at": "2026-12-23T16:34:23+08:00",
+ "branch": "bench-dev-improved-163226-agent1",
+ "proposal_id": "163226-p1",
+ "agent": "agent1",
+ "tl_approval": "APPROVED:163226-p1",
+ "tl_signoff": "REJECTED",
+ "decision": "rejected",
+ "reason": "read-only reporting surface only: one more reader arm on the results page (its environment section must be the environment probe's facts); no runtime or scheduling change, so no perf claim and no version bump",
+ "notes": "arm `_results_page_environment_is_the_probe_it_ran_unbound`: benchmarks/results/env.json (previously unread by the checker) is held to the CPU model, physical/logical core counts, torch/transformers/Python/kernel versions and the intra-op/inter-op/OMP settings printed in RESULTS.md section 2 -- 10 facts, 0 breaks; scope 351 -> 352 files; 5579 + 17 = 5596; runbook sections 8.118 (arm) and 8.119 (result) added this round",
+ "kind": "no_gate",
+ "config": null,
+ "provenance": null,
+ "rounds": null,
+ "model": {
+  "path": null,
+  "sha256": null
+ },
+ "gate_artifact": "benchmarks/results/gates/163226/no_gate.json",
+ "perf_index": null,
+ "candidate": null,
+ "baseline": null,
+ "metrics": null,
+ "accuracy": {
+  "passed": null,
+  "exact": null,
+  "total": null,
+  "token_agreement": null,
+  "mode": null,
+  "git_commit": null,
+  "model_sha256": null,
+  "golden_sha256": null,
+  "invalid_token_ids": null
+ },
+ "failure_reasons": [
+  "no_perf_claim"
+ ],
+ "gates": {
+  "G0_scope": true,
+  "G1_tests": true,
+  "G2_accuracy": false,
+  "G3_performance": false,
+  "G4_reproducibility": null,
+  "G5_review": false,
+  "G6_merge": false
+ },
+ "main_touched": false,
+ "gate_duration_s": null,
+ "base_sha": "a6b16f7f22009582ff2c903393520087f80e95fe",
+ "changed_files": [
+  "benchmarks/ledger/163226.json",
+  "benchmarks/results/gates/163226/no_gate.json",
+  "benchmarks/results/gates/163226/proposals.json",
+  "benchmarks/results/gates/163226/proposals_decision.json",
+  "benchmarks/results/gates/163226/pytest.json",
+  "docs/CYCLE_RUNBOOK.md",
+  "scripts/check_release_state.py",
+  "tests/test_check_release_state_results_environment.py"
+ ],
+ "timed_path_untouched": true,
+ "one_variable": true,
+ "passed": false,
+ "proposals": {
+  "approved": "163226-p1",
+  "filed": [
+   "163226-p1",
+   "163226-p2",
+   "163226-p3"
+  ],
+  "record": "benchmarks/results/gates/163226/proposals_decision.json"
+ },
+ "test_suite": {
+  "files": 352,
+  "passed": 5596,
+  "failed": 0
+ }
+}
