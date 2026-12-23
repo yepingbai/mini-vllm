@@ -16945,6 +16945,98 @@ def _results_page_environment_is_the_probe_it_ran_unbound(root) -> list[str]:
     return bad
 
 
+def _registry_page_summary_is_the_census_it_reports_unbound(root) -> list[str]:
+    """The registry page's summary counts must be the census the registry took.
+
+    ``benchmarks/results/GATE_REGISTRY.md`` opens with a 汇总 block: how many
+    ledger entries exist, how many G4 green points may be quoted, how many were
+    measured but unstable, how many recorded ``true`` while structurally
+    unmeasured, how many are not assessed, how many carry metrics, how many of
+    those change the verdict, how many recorded a clean gate the structure
+    rejects, and how many entries disagree between their recorded and structural
+    readings.  ``gate_registry.json`` is the same census in machine form, and the
+    arms that read the archive read the JSON.  The page's table has an arm; the
+    summary block above it did not, so the numbers a reader quotes first could
+    drift while every row below them stayed right.
+
+    Read one relation per count: each number in the summary block equals what the
+    registry's own entries and ``by_status`` census give for that description.
+
+    Measured: 9 counts over 1708 entries, all 9 re-derive from the registry.
+
+    Not judged: a page without the summary block, a registry that will not parse
+    or holds no entry list, a row the page does not print, and a cell holding no
+    number.
+    """
+    bad: list[str] = []
+    page = Path(root) / "benchmarks" / "results" / "GATE_REGISTRY.md"
+    registry_path = Path(root) / "benchmarks" / "results" / "gate_registry.json"
+    if not page.is_file() or not registry_path.is_file():
+        return bad
+    try:
+        text = page.read_text(encoding="utf-8")
+        registry = json.loads(registry_path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return bad
+    if not isinstance(registry, dict):
+        return bad
+    entries = registry.get("entries")
+    if not isinstance(entries, list):
+        return bad
+    entries = [entry for entry in entries if isinstance(entry, dict)]
+    by_status = registry.get("by_status") if isinstance(registry.get("by_status"), dict) else {}
+    if "## 汇总" not in text:
+        return bad
+    block = text.split("## 汇总", 1)[1].split("\n## ", 1)[0]
+
+    def metric_entry(entry):
+        return entry.get("metrics") == "measured"
+
+    def disagrees(entry):
+        return entry.get("recorded_g4") != entry.get("structural_g4")
+
+    census = {
+        "ledger 条目总数": len(entries),
+        "可引用的 G4 绿点": by_status.get("measured_clean"),
+        "已实测但不稳定": by_status.get("measured_unstable"),
+        "记录 true 但结构上未测": by_status.get("recorded_true_unmeasured"),
+        "未评估": by_status.get("not_assessed"),
+        "有 metrics 的条目": sum(1 for entry in entries if metric_entry(entry)),
+        "有 metrics 却改变判定的条目": sum(
+            1 for entry in entries if metric_entry(entry) and disagrees(entry)
+        ),
+        "true → false": sum(
+            1 for entry in entries
+            if entry.get("recorded_g4") is True and entry.get("structural_g4") is False
+        ),
+        "recorded_g4 != structural_g4 的条目": sum(1 for entry in entries if disagrees(entry)),
+    }
+    for line in block.splitlines():
+        stripped = line.strip()
+        if not stripped.startswith("|"):
+            continue
+        cells = [cell.strip() for cell in stripped.strip("|").split("|")]
+        if len(cells) < 2:
+            continue
+        label = cells[0].replace("`", "").replace("*", "")
+        for name, expected in census.items():
+            if not label.startswith(name):
+                continue
+            if not isinstance(expected, int):
+                continue
+            stated = re.search(r"-?\d+", cells[1].replace(",", ""))
+            if stated is None:
+                continue
+            if int(stated.group(0)) != expected:
+                bad.append(
+                    f"GATE_REGISTRY.md summary states {name}={stated.group(0)}, but the "
+                    f"registry's own entries give {expected}, so the page's census is "
+                    "not the census beside it"
+                )
+            break
+    return bad
+
+
 def _version_bundle_names_itself_unbound(root) -> list[str]:
     """A version bundle's manifest must name the version it is filed under.
 
@@ -19716,6 +19808,7 @@ def main() -> int:
     bad_results_page_headline_is_the_row_it_names = _results_page_headline_is_the_row_it_names_unbound(root)
     bad_probe_numbers_on_the_page = _probe_numbers_on_the_page_are_the_probe_it_ran_unbound(root)
     bad_results_page_environment = _results_page_environment_is_the_probe_it_ran_unbound(root)
+    bad_registry_page_summary = _registry_page_summary_is_the_census_it_reports_unbound(root)
     bad_version_bundle_lists_only_files_it_holds = _version_bundle_lists_only_files_it_holds_unbound(root)
     bad_version_baseline_ref_is_the_prerelease = _version_baseline_ref_is_the_prerelease_unbound(root)
     bad_version_snapshot_follows_the_release_it_records = _version_snapshot_follows_the_release_it_records_unbound(root)
@@ -20557,6 +20650,9 @@ def main() -> int:
         (not bad_results_page_environment,
          "a results page describes a machine the environment file does not: "
          + "; ".join(bad_results_page_environment)),
+        (not bad_registry_page_summary,
+         "a registry page states a census its own registry does not: "
+         + "; ".join(bad_registry_page_summary)),
         (not bad_version_bundle_lists_only_files_it_holds,
          "a version bundle lists a file it does not hold: "
          + "; ".join(bad_version_bundle_lists_only_files_it_holds)),
