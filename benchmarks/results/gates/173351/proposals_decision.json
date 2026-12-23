@@ -1,0 +1,38 @@
+{
+ "run_id": "173351",
+ "cycle": "173351",
+ "branch": "bench-dev-improved-173351-agent1",
+ "base_sha": "89f378df4468deacd87d8ccf866c05a23ed25e57",
+ "filed": [
+  "173351-p1",
+  "173351-p2",
+  "173351-p3"
+ ],
+ "lane_count": 3,
+ "approved": {
+  "id": "173351-p1",
+  "title": "RESULTS.md §10 分层耗时的每个数，必须能从 raw/ 里那批 step 记录加起来",
+  "landed": {
+   "commit": "2fc3fd84",
+   "files": [
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_stage_breakdown.py",
+    "docs/CYCLE_RUNBOOK.md"
+   ]
+  }
+ },
+ "rejected": [
+  {
+   "id": "173351-p2",
+   "reason": "5 根柱子都能重算出来，但图只是 summary.csv 的另一种画法，而 summary.csv → 表/开场数已经有臂；同一份数据的第二种渲染不占本轮名额"
+  },
+  {
+   "id": "173351-p3",
+   "reason": "4 个折点都对，但与 p2 是同一类（CSV 行的图形重画），且折线图还要自己解出坐标轴的刻度映射，读法比数据本身更不确定，留作候选"
+  }
+ ],
+ "one_variable": true,
+ "tl_approval": "APPROVED:173351-p1",
+ "tl_signoff": "APPROVED",
+ "decided_at": "2026-12-23T17:38:44+08:00"
+}

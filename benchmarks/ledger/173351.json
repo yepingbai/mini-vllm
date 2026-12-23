@@ -1,0 +1,80 @@
+{
+ "schema_version": 1,
+ "run_id": "173351",
+ "cycle": "173351",
+ "created_at": "2026-12-23T17:38:44+08:00",
+ "branch": "bench-dev-improved-173351-agent1",
+ "proposal_id": "173351-p1",
+ "agent": "agent1",
+ "tl_approval": "APPROVED:173351-p1",
+ "tl_signoff": "REJECTED",
+ "decision": "rejected",
+ "reason": "read-only reporting surface only: one more reader arm on the results page (its per-stage breakdown must be the step records it says it summed); no runtime or scheduling change, so no perf claim and no version bump",
+ "notes": "arm `_results_page_stage_breakdown_is_the_steps_it_summed_unbound`: RESULTS.md section 10 is held to the `steps` records under benchmarks/results/raw/ (previously unread -- the raw arms read the per-run summary and request lines only): each stage's prefill/decode milliseconds, its share of that column, the footer totals and the two step counts re-derive from 1186 steps over 34 traces -- 18 figures, 0 breaks; page milliseconds compare against round-half-to-even, shares to 0.1pt; scope 353 -> 354 files; 5613 + 17 = 5630; runbook sections 8.122 (arm) and 8.123 (result) added this round",
+ "kind": "no_gate",
+ "config": null,
+ "provenance": null,
+ "rounds": null,
+ "model": {
+  "path": null,
+  "sha256": null
+ },
+ "gate_artifact": "benchmarks/results/gates/173351/no_gate.json",
+ "perf_index": null,
+ "candidate": null,
+ "baseline": null,
+ "metrics": null,
+ "accuracy": {
+  "passed": null,
+  "exact": null,
+  "total": null,
+  "token_agreement": null,
+  "mode": null,
+  "git_commit": null,
+  "model_sha256": null,
+  "golden_sha256": null,
+  "invalid_token_ids": null
+ },
+ "failure_reasons": [
+  "no_perf_claim"
+ ],
+ "gates": {
+  "G0_scope": true,
+  "G1_tests": true,
+  "G2_accuracy": false,
+  "G3_performance": false,
+  "G4_reproducibility": null,
+  "G5_review": false,
+  "G6_merge": false
+ },
+ "main_touched": false,
+ "gate_duration_s": null,
+ "base_sha": "89f378df4468deacd87d8ccf866c05a23ed25e57",
+ "changed_files": [
+  "benchmarks/ledger/173351.json",
+  "benchmarks/results/gates/173351/no_gate.json",
+  "benchmarks/results/gates/173351/proposals.json",
+  "benchmarks/results/gates/173351/proposals_decision.json",
+  "benchmarks/results/gates/173351/pytest.json",
+  "docs/CYCLE_RUNBOOK.md",
+  "scripts/check_release_state.py",
+  "tests/test_check_release_state_stage_breakdown.py"
+ ],
+ "timed_path_untouched": true,
+ "one_variable": true,
+ "passed": false,
+ "proposals": {
+  "approved": "170603-p1",
+  "filed": [
+   "170603-p1",
+   "170603-p2",
+   "170603-p3"
+  ],
+  "record": "benchmarks/results/gates/170603/proposals_decision.json"
+ },
+ "test_suite": {
+  "files": 354,
+  "passed": 5630,
+  "failed": 0
+ }
+}

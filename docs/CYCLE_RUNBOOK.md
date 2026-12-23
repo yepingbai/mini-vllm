@@ -57399,3 +57399,23 @@ torch/transformers/Python 版本、kernel 串、torch intra-op 与 inter-op 线�
 - 无 perf 主张，`perf_index: null`，ledger `decision: rejected`，`tl_signoff: REJECTED`，
   版本链不推进（仍为 v011），B8 仍为 v011 冻结的 `78.76`。
 
+## 8.122 第 173351 轮：页面上的分层耗时，必须是它自己加过的那批 step 记录
+
+关系：上一轮读的是登记页的汇总，这一轮回到结果页，读它的最后一张明细表。
+`RESULTS.md` 第 10 节把一次跑的耗时拆成调度 / 前向 / 后处理三段，分别给出
+prefill 与 decode 两列的占比和毫秒数，表尾还印着"合计（N / M 步）"。
+这些数来自 `raw/*.jsonl` 里每条 `steps` 记录的 `schedule_ms`、`forward_ms`、
+`postprocess_ms` 和 `is_prefill`。而 `steps` 记录此前没有任何臂读过——raw 上的臂
+读的是每次跑的 `summary` 与 `request` 行——所以每次跑的数都对、第 10 节整张分解表
+却可以各走各的，读的人据它判断瓶颈在哪一段。
+
+读一条关系（每个印出来的数一条）：某一段的毫秒数是该列所有同类 step 记录上这个字段之和，
+它的占比是这个和除以该列自己的合计，表尾合计是三段之和，表尾标签里的两个步数是数出来的步数。
+
+实测：34 份 raw、1186 个 step 上 18 个数（8 个毫秒格、8 个占比、2 个步数），18 个都能重算。
+毫秒按四舍六入五成双对齐页面，占比到 0.1 个百分点。
+新臂：`_results_page_stage_breakdown_is_the_steps_it_summed_unbound`，17 个用例。
+
+不判：没有第 10 节或没有"分层耗时"字样的页面、页面不印的那一段、没有数字的格子、
+以及一份 step 记录都没有的 archive。
+

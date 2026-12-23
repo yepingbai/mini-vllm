@@ -1,0 +1,47 @@
+{
+ "run_id": "173351",
+ "cycle": "173351",
+ "branch": "bench-dev-improved-173351-agent1",
+ "filed_at": "2026-12-23T17:38:44+08:00",
+ "proposals": [
+  {
+   "id": "173351-p1",
+   "lane": "tooling",
+   "title": "RESULTS.md §10 分层耗时的每个数，必须能从 raw/ 里那批 step 记录加起来",
+   "relation": "stage ms/share/total/step counts in section 10 == sums over raw/*.jsonl steps records",
+   "measured": {
+    "binds": 18,
+    "breaks": 0
+   },
+   "read_only": true,
+   "one_variable": true,
+   "filed_at": "2026-12-23T17:38:44+08:00"
+  },
+  {
+   "id": "173351-p2",
+   "lane": "tooling",
+   "title": "figs/s2_batch.svg 每根柱子的高度必须重画 summary.csv 那一行的 out_tok_s",
+   "relation": "svg bar height == summary.csv row out_tok_s under the drawn axis",
+   "measured": {
+    "binds": 5,
+    "breaks": 0
+   },
+   "read_only": true,
+   "one_variable": true,
+   "filed_at": "2026-12-23T17:38:44+08:00"
+  },
+  {
+   "id": "173351-p3",
+   "lane": "tooling",
+   "title": "figs/s1_threads.svg 的折线点必须重画 summary.csv 里同名线程数那一行",
+   "relation": "svg polyline point == summary.csv row out_tok_s for the same threads",
+   "measured": {
+    "binds": 4,
+    "breaks": 0
+   },
+   "read_only": true,
+   "one_variable": true,
+   "filed_at": "2026-12-23T17:38:44+08:00"
+  }
+ ]
+}
