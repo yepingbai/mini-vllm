@@ -57652,3 +57652,18 @@ intra-op=16、inter-op=1、模型 `/data/home/lucasbai/models/Qwen3-0.6B`）。
 `reps=1` 的运行（缓存开不开都不违反独立性前提）；文档去掉缓存要求后不再判缓存；
 没记录 `reps` 或 `tier` 的运行；文档里 `R=1` 的场景例外清单（那条与已落地的"页面说重复几次、
 归档就得有几份"是同一读法，不重复占名额）。
+## 8.137 第 204040 轮：收敛结果与发布
+
+- 施工提交 `63709831`（读臂 + 17 个用例），T+2m14s，在 T+6 盒内；产物提交 `7c540fa9`；
+  `prerelease` 上顺次为 `71697536`、`2f7b836f`。
+- 首次重建即 `problems: []`。
+- 切片：360 → 361 个文件（新增 1 个测试模块），`5732 + 17 = 5749`；
+  实际全量切片 `5749 passed in 551.39s`，与预测一致。
+- `check_release_state.py --ref HEAD` → `problems: []`；
+  `check_evidence.py` → `RESULT: PASS`，`ERRORS: 0`，`WARNINGS: 1032`（全部为既有建议项，
+  其中 A220 是本轮自身的 filed-approval 建议项，历轮同形）。
+- 本轮 p2 提案实测有 1 处不符（S8 只跑一次却不在文档的 `R=1` 例外清单里），
+  但读法与已落地的 191214 臂相同（页面说重复几次、归档就得有几份），按"同一读法不重复占名额"拒绝，
+  并已记入 `proposals_decision.json`，留待以后单独一轮处理。
+- 无 perf 主张，`perf_index: null`，ledger `decision: rejected`，`tl_signoff: REJECTED`，
+  版本链不推进（仍为 v011），B8 仍为 v011 冻结的 `78.76`。
