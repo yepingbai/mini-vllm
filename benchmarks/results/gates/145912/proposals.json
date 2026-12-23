@@ -1,0 +1,47 @@
+{
+ "run_id": "145912",
+ "cycle": "145912",
+ "branch": "bench-dev-improved-145912-agent1",
+ "filed_at": "2026-12-23T15:01:30+08:00",
+ "proposals": [
+  {
+   "id": "145912-p1",
+   "lane": "correctness",
+   "title": "RESULTS.md 的 S2 批大小表，每个格子必须是 summary.csv 里那一行印的数",
+   "relation": "RESULTS.md S2 table cell == summary.csv[S2,B,L128,out32,T16][field] at printed precision",
+   "measured": {
+    "binds": 40,
+    "breaks": 0
+   },
+   "read_only": true,
+   "one_variable": true,
+   "filed_at": "2026-12-23T15:01:30+08:00"
+  },
+  {
+   "id": "145912-p2",
+   "lane": "tooling",
+   "title": "RESULTS.md 里“最优线程数”的结论必须是该表里的最大值",
+   "relation": "statement argmax over table rows == table argmax",
+   "measured": {
+    "binds": 2,
+    "breaks": 0
+   },
+   "read_only": true,
+   "one_variable": true,
+   "filed_at": "2026-12-23T15:01:30+08:00"
+  },
+  {
+   "id": "145912-p3",
+   "lane": "tooling",
+   "title": "结论摘要里的 decode 上限必须是 S2 表里的最大值",
+   "relation": "summary ceiling == max(out_tok_s of S2 table rows)",
+   "measured": {
+    "binds": 1,
+    "breaks": 0
+   },
+   "read_only": true,
+   "one_variable": true,
+   "filed_at": "2026-12-23T15:01:30+08:00"
+  }
+ ]
+}

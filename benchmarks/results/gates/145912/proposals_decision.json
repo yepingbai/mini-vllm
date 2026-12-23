@@ -1,0 +1,38 @@
+{
+ "run_id": "145912",
+ "cycle": "145912",
+ "branch": "bench-dev-improved-145912-agent1",
+ "base_sha": "37ed9d385f9d7da0daa6a442a85d9438b21e6a71",
+ "filed": [
+  "145912-p1",
+  "145912-p2",
+  "145912-p3"
+ ],
+ "lane_count": 3,
+ "approved": {
+  "id": "145912-p1",
+  "title": "RESULTS.md 的 S2 批大小表，每个格子必须是 summary.csv 里那一行印的数",
+  "landed": {
+   "commit": "9928382b",
+   "files": [
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_results_page_table.py",
+    "docs/CYCLE_RUNBOOK.md"
+   ]
+  }
+ },
+ "rejected": [
+  {
+   "id": "145912-p2",
+   "reason": "2 处结论都对，0 破例，但它要同时解析散文和表格，和本轮批准的格子臂是同一张表的两个读法，一轮只做一个变量，留作后续候选"
+  },
+  {
+   "id": "145912-p3",
+   "reason": "1 处成立、0 破例，样本只有一条，单独立臂守不住回归，先不占用本轮的唯一变量"
+  }
+ ],
+ "one_variable": true,
+ "tl_approval": "APPROVED:145912-p1",
+ "tl_signoff": "APPROVED",
+ "decided_at": "2026-12-23T15:01:30+08:00"
+}
