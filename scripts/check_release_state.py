@@ -18587,6 +18587,78 @@ def _capacity_budget_is_the_config_it_multiplies_unbound(root) -> list[str]:
     return bad
 
 
+def _filed_limits_cover_every_trace_unbound(root) -> list[str]:
+    """A run's filed limits must admit every trace the run filed.
+
+    ``env.json`` records the engine's ceilings (``max_model_len``,
+    ``max_num_seqs``) while ``raw/*.jsonl`` records what was actually served.  A
+    trace whose prompt plus output exceeds the filed context limit, or whose
+    batch exceeds the filed sequence limit, could not have run under the config
+    the archive says it ran under -- so one of the two records is about a
+    different run, and every ratio computed from the pair (including the
+    per-request cache share) inherits the mismatch.
+    """
+    probe = root / "benchmarks" / "results" / "env.json"
+    raw = root / "benchmarks" / "results" / "raw"
+    if not probe.exists() or not raw.is_dir():
+        return []
+    try:
+        record = json.loads(probe.read_text(encoding="utf-8", errors="replace"))
+    except (OSError, ValueError):
+        return []
+    extra = record.get("extra") if isinstance(record, dict) else None
+    if not isinstance(extra, dict):
+        return []
+    context = extra.get("max_model_len")
+    seqs = extra.get("max_num_seqs")
+    limits = []
+    if isinstance(context, int) and not isinstance(context, bool):
+        limits.append(("max_model_len", context, "prompt plus output"))
+    if isinstance(seqs, int) and not isinstance(seqs, bool):
+        limits.append(("max_num_seqs", seqs, "batch"))
+    if not limits:
+        return []
+    bad: list[str] = []
+    for path in sorted(raw.glob("*.jsonl")):
+        summary = None
+        try:
+            with path.open(encoding="utf-8", errors="replace") as handle:
+                for line in handle:
+                    line = line.strip()
+                    if not line:
+                        continue
+                    try:
+                        entry = json.loads(line)
+                    except ValueError:
+                        continue
+                    if isinstance(entry, dict) and entry.get("type") == "summary":
+                        summary = entry
+                        break
+        except OSError:
+            continue
+        if summary is None:
+            continue
+        prompt = summary.get("prompt_len")
+        output = summary.get("output_len")
+        batch = summary.get("batch")
+        for field, limit, label in limits:
+            if field == "max_model_len":
+                if not all(isinstance(value, int) and not isinstance(value, bool)
+                           for value in (prompt, output)):
+                    continue
+                needs = prompt + output
+            else:
+                if not isinstance(batch, int) or isinstance(batch, bool):
+                    continue
+                needs = batch
+            if needs > limit:
+                bad.append(
+                    "a run files %s=%d, but %s ran %s of %d"
+                    % (field, limit, path.name, label, needs)
+                )
+    return bad
+
+
 def _version_bundle_names_itself_unbound(root) -> list[str]:
     """A version bundle's manifest must name the version it is filed under.
 
@@ -21376,6 +21448,7 @@ def main() -> int:
     bad_scan_rows_average_their_traces = _scan_rows_average_the_traces_they_stand_for_unbound(root)
     bad_slo_verdict_is_the_p99_column = _slo_verdict_is_the_p99_column_unbound(root)
     bad_capacity_budget_is_its_config = _capacity_budget_is_the_config_it_multiplies_unbound(root)
+    bad_filed_limits_cover_every_trace = _filed_limits_cover_every_trace_unbound(root)
     bad_version_bundle_lists_only_files_it_holds = _version_bundle_lists_only_files_it_holds_unbound(root)
     bad_version_baseline_ref_is_the_prerelease = _version_baseline_ref_is_the_prerelease_unbound(root)
     bad_version_snapshot_follows_the_release_it_records = _version_snapshot_follows_the_release_it_records_unbound(root)
@@ -22271,6 +22344,9 @@ def main() -> int:
         (not bad_capacity_budget_is_its_config,
          "a published capacity budget is not the config it multiplies: "
          + "; ".join(bad_capacity_budget_is_its_config)),
+        (not bad_filed_limits_cover_every_trace,
+         "a run's filed limits do not cover the traces it ran: "
+         + "; ".join(bad_filed_limits_cover_every_trace)),
         (not bad_version_bundle_lists_only_files_it_holds,
          "a version bundle lists a file it does not hold: "
          + "; ".join(bad_version_bundle_lists_only_files_it_holds)),
