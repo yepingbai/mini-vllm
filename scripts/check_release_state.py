@@ -18730,6 +18730,72 @@ def _published_cpu_share_stays_under_its_denominator_unbound(root) -> list[str]:
     return bad
 
 
+def _closed_door_evidence_resolves_as_its_legend_reads_unbound(root) -> list[str]:
+    """Every run the closed-doors table cites must resolve the way its legend says.
+
+    ``docs/CLOSED_DOORS.md`` is the page a round must read before proposing a
+    route: it lists the doors measurement has shut, and each row's last column
+    cites the artifact that shut it.  The page defines how to read those ids --
+    "``115006`` 指 ``benchmarks/results/gates/115006/no_gate.json``，其余
+    ``NNNNNN`` 指 ``benchmarks/ledger/NNNNNN.json``" -- and its rows use three
+    spellings: a bare id, ``gates/<id>``, and ``<id>.json``.  No arm read this
+    page, so a row could cite a ledger row that was never written (or a gate
+    directory that does not exist) and still veto a route: the caller cannot
+    check the measurement, and the closed door rests on nothing.
+
+    Read: the legend line is parsed for its own overrides, then for every row
+    whose first cell is a number, every backticked citation in the evidence
+    column must resolve -- a ``gates/<id>`` citation to that gate directory, an
+    id named by the legend to the path the legend gives it, and any other id to
+    ``benchmarks/ledger/<id>.json``.
+
+    Measured: 24 citations over the 16 numbered rows, all resolving (1 legend
+    override, 4 ``gates/<id>`` spellings, 19 ledger rows).
+
+    Not judged: no ``docs/CLOSED_DOORS.md``; a row whose first cell is not a
+    number (the header and the prose sections); a row with no backticked
+    citation; and the legend itself being absent (bare ids then read as ledger
+    rows, which is what the page says they are).
+    """
+    bad: list[str] = []
+    page = Path(root) / "docs" / "CLOSED_DOORS.md"
+    if not page.is_file():
+        return bad
+    text = page.read_text(encoding="utf-8")
+    legend: dict[str, str] = {}
+    for match in re.finditer(r"`(\d{6})`\s*指\s*`([^`]+)`", text):
+        legend[match.group(1)] = match.group(2)
+    for line in text.splitlines():
+        if not line.startswith("|"):
+            continue
+        cells = [cell.strip() for cell in line.strip().strip("|").split("|")]
+        if len(cells) < 3 or not cells[0].isdigit():
+            continue
+        row = cells[0]
+        for token in re.findall(r"`([^`]+)`", cells[-1]):
+            gate = re.fullmatch(r"gates/(\d{6})", token)
+            if gate:
+                if not (Path(root) / "benchmarks" / "results" / "gates" / gate.group(1)).is_dir():
+                    bad.append(
+                        "row %s cites %s, but that gate run is not in the archive"
+                        % (row, token)
+                    )
+                continue
+            for ident in re.findall(r"\b(\d{6})\b", token):
+                if ident in legend:
+                    if not (Path(root) / legend[ident]).is_file():
+                        bad.append(
+                            "row %s cites %s, but the legend files that run at %s, which is absent"
+                            % (row, token, legend[ident])
+                        )
+                elif not (Path(root) / "benchmarks" / "ledger" / (ident + ".json")).is_file():
+                    bad.append(
+                        "row %s cites %s, but the archive holds no ledger/%s.json"
+                        % (row, token, ident)
+                    )
+    return bad
+
+
 def _version_bundle_names_itself_unbound(root) -> list[str]:
     """A version bundle's manifest must name the version it is filed under.
 
@@ -21521,6 +21587,7 @@ def main() -> int:
     bad_capacity_budget_is_its_config = _capacity_budget_is_the_config_it_multiplies_unbound(root)
     bad_filed_limits_cover_every_trace = _filed_limits_cover_every_trace_unbound(root)
     bad_published_cpu_share = _published_cpu_share_stays_under_its_denominator_unbound(root)
+    bad_closed_door_evidence = _closed_door_evidence_resolves_as_its_legend_reads_unbound(root)
     bad_version_bundle_lists_only_files_it_holds = _version_bundle_lists_only_files_it_holds_unbound(root)
     bad_version_baseline_ref_is_the_prerelease = _version_baseline_ref_is_the_prerelease_unbound(root)
     bad_version_snapshot_follows_the_release_it_records = _version_snapshot_follows_the_release_it_records_unbound(root)
@@ -22422,6 +22489,9 @@ def main() -> int:
         (not bad_published_cpu_share,
          "a published processor share leaves the range its denominator allows: "
          + "; ".join(bad_published_cpu_share)),
+        (not bad_closed_door_evidence,
+         "a closed-door row cites evidence the archive does not hold: "
+         + "; ".join(bad_closed_door_evidence)),
         (not bad_version_bundle_lists_only_files_it_holds,
          "a version bundle lists a file it does not hold: "
          + "; ".join(bad_version_bundle_lists_only_files_it_holds)),
