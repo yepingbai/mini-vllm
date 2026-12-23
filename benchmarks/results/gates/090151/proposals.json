@@ -1,0 +1,47 @@
+{
+  "run_id": "090151",
+  "cycle": "090151",
+  "branch": "bench-dev-improved-090151-agent1",
+  "filed_at": "2026-12-23T09:03:00+08:00",
+  "proposals": [
+    {
+      "id": "090151-p1",
+      "lane": "correctness",
+      "title": "pytest 记录的 new_tests 必须是它自己报出来的增量",
+      "relation": "pytest.json.new_tests == passed - baseline",
+      "measured": {
+        "binds": 242,
+        "breaks": 0
+      },
+      "read_only": true,
+      "one_variable": true,
+      "filed_at": "2026-12-23T09:03:00+08:00"
+    },
+    {
+      "id": "090151-p2",
+      "lane": "tooling",
+      "title": "回执里的 duration_s 必须就是原始摘要里那次跑出来的秒数",
+      "relation": "pytest.json.duration_s == raw 里 'in X.XXs' 的 X",
+      "measured": {
+        "binds": 40,
+        "breaks": 1
+      },
+      "read_only": true,
+      "one_variable": true,
+      "filed_at": "2026-12-23T09:03:00+08:00"
+    },
+    {
+      "id": "090151-p3",
+      "lane": "correctness",
+      "title": "提案的 lane 必须出自协议定义的通道词表",
+      "relation": "proposals[].lane ∈ 协议通道名",
+      "measured": {
+        "binds": 588,
+        "breaks": 268
+      },
+      "read_only": true,
+      "one_variable": true,
+      "filed_at": "2026-12-23T09:03:00+08:00"
+    }
+  ]
+}
