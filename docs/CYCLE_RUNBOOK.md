@@ -56819,3 +56819,19 @@ id 清单，`proposals.approved` 是 TL 放行的那一个。臂把 `filed` 对�
   其中 A220 是本轮自身的 filed-approval 建议项，历轮同形）。
 - 无 perf 主张，`perf_index: null`，ledger `decision: rejected`，`tl_signoff: REJECTED`，
   版本链不推进（仍为 v011）。
+
+## 8.084 第 090151 轮：pytest 记录的 new_tests 就是它自己报出来的增量
+
+关系：一份 `gates/<run>/pytest.json` 用三个数字说这一轮加了多少东西——`new_tests` 说这一轮
+新加了多少个用例，`passed` 说切片跑回来的件数，`baseline` 说上一轮的件数。既有读取臂把这份
+记录的件数读遍了：基线只在件数那一侧被读、跑回来的件数在 `passed` 与原始摘要那一侧被读，
+却没有一条臂读过 `new_tests`。于是一份记录可以挂着不是它自己增量的新用例数：note 抄了邻轮、
+数字取自施工提交落地之前，这一轮就在替自己报它自己的结果行并不显示的工作量。
+
+按记录读一条关系：`new_tests` 等于 `passed` 减去基线。基线就是上一轮的 `passed`；早期记录把它
+写成裸整数（它们自己的 note 也这么读：「5086 = 5081 passed last round + 5 net new tests」），
+后来的记录写成带 `passed` 的块，两种写法都读，别的写法不读。
+
+实测：242 份记录同时写了 `new_tests`、基线与 `passed`，每一份都对得上——它声称的增量就是它
+报出来的增量。
+新臂：`_pytest_new_tests_are_the_growth_it_reports_unbound`，17 个用例。

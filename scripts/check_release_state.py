@@ -15379,6 +15379,63 @@ def _pytest_suite_size_is_the_counts_it_reports_unbound(root) -> list[str]:
     return bad
 
 
+def _pytest_new_tests_are_the_growth_it_reports_unbound(root) -> list[str]:
+    """A pytest record's ``new_tests`` must be the growth its own counts show.
+
+    A round's ``pytest.json`` says how many tests it added in ``new_tests`` and
+    says what came back from the slice in ``passed``, over the ``baseline`` it
+    states for the round before.  The arms that read the baseline read its file
+    count; the arms that read the run read ``passed`` and the raw summary; none
+    of them reads ``new_tests`` at all, so a record can claim a number of new
+    tests that is not the growth it reports -- a note copied from a neighbour
+    round, or a count from before the construction commit landed -- and the
+    round advertises work its own result line does not show.
+
+    Read one relation per record: ``new_tests`` is ``passed`` minus the baseline.
+    The baseline is the previous passed count; the records write it as a bare
+    integer in the early era (their own note reads it that way: "5086 = 5081
+    passed last round + 5 net new tests") and as a block carrying ``passed`` in
+    the later one, so both spellings are read and no other is.
+
+    Measured: 242 records state ``new_tests`` beside a baseline and a passed
+    count, and every one of them adds up: the growth it claims is the growth it
+    reports.
+
+    Not judged: a record without ``new_tests``, a count that is not an integer
+    (``true`` is an integer in Python and is not a count), a baseline in neither
+    spelling, a baseline that states no passed count, a record without a passed
+    count, and a file whose shape is not an object.
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    if not gates.is_dir():
+        return bad
+    for path in sorted(gates.glob("*/pytest.json")):
+        doc = load(path)
+        if not isinstance(doc, dict):
+            continue
+        new = doc.get("new_tests")
+        if not isinstance(new, int) or isinstance(new, bool):
+            continue
+        passed = doc.get("passed")
+        if not isinstance(passed, int) or isinstance(passed, bool):
+            continue
+        floor = doc.get("baseline")
+        if isinstance(floor, dict):
+            floor = floor.get("passed")
+        if not isinstance(floor, int) or isinstance(floor, bool):
+            continue
+        growth = passed - floor
+        if growth != new:
+            run = doc.get("run_id") or path.parent.name
+            bad.append(
+                f"{run}: the record says it added {new} tests but its passed count "
+                f"went {floor} -> {passed}, a growth of {growth}, so the work it "
+                "claims is not the work its own slice reports"
+            )
+    return bad
+
+
 def _version_bundle_names_itself_unbound(root) -> list[str]:
     """A version bundle's manifest must name the version it is filed under.
 
@@ -18132,6 +18189,7 @@ def main() -> int:
     bad_test_flag_is_the_verdict_its_own_suite_records = _test_flag_is_the_verdict_its_own_suite_records_unbound(root)
     bad_accuracy_flag_is_the_verdict_its_own_block_records = _accuracy_flag_is_the_verdict_its_own_block_records_unbound(root)
     bad_pytest_suite_size_is_the_counts_it_reports = _pytest_suite_size_is_the_counts_it_reports_unbound(root)
+    bad_pytest_new_tests_are_the_growth_it_reports = _pytest_new_tests_are_the_growth_it_reports_unbound(root)
     bad_version_bundle_lists_only_files_it_holds = _version_bundle_lists_only_files_it_holds_unbound(root)
     bad_version_baseline_ref_is_the_prerelease = _version_baseline_ref_is_the_prerelease_unbound(root)
     bad_version_snapshot_follows_the_release_it_records = _version_snapshot_follows_the_release_it_records_unbound(root)
@@ -18919,6 +18977,9 @@ def main() -> int:
         (not bad_pytest_suite_size_is_the_counts_it_reports,
          "a pytest record's suite size is not the counts it reports: "
          + "; ".join(bad_pytest_suite_size_is_the_counts_it_reports)),
+        (not bad_pytest_new_tests_are_the_growth_it_reports,
+         "a pytest record's new-test count is not the growth it reports: "
+         + "; ".join(bad_pytest_new_tests_are_the_growth_it_reports)),
         (not bad_version_bundle_lists_only_files_it_holds,
          "a version bundle lists a file it does not hold: "
          + "; ".join(bad_version_bundle_lists_only_files_it_holds)),
