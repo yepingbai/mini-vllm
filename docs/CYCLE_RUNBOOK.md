@@ -58231,3 +58231,15 @@ Lane: release。分支 `bench-dev-improved-025224-agent1`，base `ef68ac1b`。
 
 实测：11 步，1..11，无空号，页内「第 7 步」引用落在第 7 步上。
 新臂 `_prompt_steps_are_numbered_without_a_gap_unbound`，15 个用例。
+## 8.168 第 041554-r2 轮：收敛结果与发布
+
+- 施工提交 `c7305213`（Prompt 步骤号臂 + 15 个用例 + 8.167 节），T+2m35s，在 T+6 盒内；
+  产物提交 `c0cc5094`（提案、裁决、`no_gate.json`、`pytest.json`、台账行、8.167 节）。
+- 切片：375 → 376 个文件（新增 1 个测试模块），`6009 + 15 = 6024`；
+  实际全量切片 `6024 passed in 579.07s`，与 `pytest.json` 的预测一致。
+- `check_release_state.py --ref HEAD` → `problems: []`；
+  `check_evidence.py benchmarks/results/gates/041554-r2 benchmarks/ledger/041554-r2.json`
+  → `RESULT: PASS`，`ERRORS: 0`，`WARNINGS: 1066`（既有建议项 + 本轮自身两条同形建议项：
+  A220 filed-approval 与 A56 landed-commit 缩写，历轮同形）。
+- 无 perf 主张，`perf_index: null`，ledger `decision: rejected`，`tl_signoff: APPROVED`（提案批准，
+  裁决为 rejected），版本链不推进（仍为 v011），B8 仍为 v011 冻结的 `78.76`；`prerelease` 推进到本轮产物提交。
