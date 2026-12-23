@@ -57860,3 +57860,16 @@ raw 的 summary 写着这次运行的墙钟（`wall_s`），请求记录写着�
 
 不判：没有 raw 目录的 archive；没有 `summary` 的 trace；`kv_usage_peak` 缺失/非数值；
 `n_requests` 缺失/非正整数；峰值不在 `(0, 0.999)` 的开区间内（见上）。
+
+## 8.149 第 230004 轮：收敛结果与发布
+
+- 施工提交 `a30331c0`（读臂 + 20 个用例），T+2m13s，在 T+6 盒内；产物提交 `abed378f`；
+  `prerelease` 上顺次为 `a30331c0`、`27328401`（cherry-pick -x）。
+- 首次重建即 `problems: []`。
+- 切片：366 → 367 个文件（新增 1 个测试模块），`5839 + 20 = 5859`；
+  实际全量切片 `5859 passed in 560.27s`，与预测一致。
+- `check_release_state.py --ref HEAD` → `problems: []`；
+  `check_evidence.py` → `RESULT: PASS`，`ERRORS: 0`，`WARNINGS: 1044`（全部为既有建议项，
+  其中 A220 是本轮自身的 filed-approval 建议项，历轮同形）。
+- 无 perf 主张，`perf_index: null`，ledger `decision: rejected`，`tl_signoff: REJECTED`，
+  版本链不推进（仍为 v011），B8 仍为 v011 冻结的 `78.76`。
