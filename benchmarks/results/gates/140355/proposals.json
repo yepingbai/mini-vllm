@@ -1,0 +1,47 @@
+{
+ "run_id": "140355",
+ "cycle": "140355",
+ "branch": "bench-dev-improved-140355-agent1",
+ "filed_at": "2026-12-23T14:06:20+08:00",
+ "proposals": [
+  {
+   "id": "140355-p1",
+   "lane": "correctness",
+   "title": "gate_registry.json 的 ledger_digest 必须是它所钉的那份账本重新算出来的摘要",
+   "relation": "gate_registry.ledger_digest == sha256 over (name,NUL,bytes,NUL) of benchmarks/ledger/*.json",
+   "measured": {
+    "binds": 1702,
+    "breaks": 0
+   },
+   "read_only": true,
+   "one_variable": true,
+   "filed_at": "2026-12-23T14:06:20+08:00"
+  },
+  {
+   "id": "140355-p2",
+   "lane": "tooling",
+   "title": "registry 每条 entry 的时间戳必须是账本行自己的 created_at",
+   "relation": "registry.entries[i].created_at == ledger[row.run_id].created_at",
+   "measured": {
+    "binds": 1702,
+    "breaks": 0
+   },
+   "read_only": true,
+   "one_variable": true,
+   "filed_at": "2026-12-23T14:06:20+08:00"
+  },
+  {
+   "id": "140355-p3",
+   "lane": "tooling",
+   "title": "registry 的 rule 字段必须指出真正写出它的模块",
+   "relation": "registry.rule names scripts/gate_registry.py",
+   "measured": {
+    "binds": 1,
+    "breaks": 1
+   },
+   "read_only": true,
+   "one_variable": true,
+   "filed_at": "2026-12-23T14:06:20+08:00"
+  }
+ ]
+}

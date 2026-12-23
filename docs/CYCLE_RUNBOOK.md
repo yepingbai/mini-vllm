@@ -57171,3 +57171,22 @@ KV 峰值取了另一次运行的——四个数字各自看都合理，横向�
   其中 A220 是本轮自身的 filed-approval 建议项，历轮同形）。
 - 无 perf 主张，`perf_index: null`，ledger `decision: rejected`，`tl_signoff: REJECTED`，
   版本链不推进（仍为 v011）。
+
+## 8.108 第 140355 轮：registry 钉账本的那个摘要，必须是账本重新算出来的
+
+关系：前几轮读的是表与行内部的自洽，这一轮读一份摘要对它所概括的东西。
+`benchmarks/results/gate_registry.json` 里写着 `ledger_digest`——一个 `sha256:` 值，
+按文件名排序、逐条对 `benchmarks/ledger/*.json` 取 (文件名, NUL, 字节, NUL) 拼起来算出来的。
+想知道"这份 registry 还描不描述盘上这份账本"的读者——看板、趋势页、比对两次运行的复核者——
+不逐条翻 1700 个文件，只比这一个字符串。它由 `scripts/gate_registry.py` 写出，之后没有任何东西再算一遍，
+所以一条没重算 registry 就归档的账本行，会让摘要继续钉住一个树上已经不存在的账本，
+比对答"没变"，而账本变了。
+
+读一条关系：存的摘要等于按同样构造重新算出来的值。
+同一份账本，文件名、字节、顺序任何一处变了，摘要就该变。
+
+实测：1702 条账本条目算出的摘要与 registry 存的那一个相等，0 处不符。
+新臂：`_registry_digest_is_the_archive_it_pins_unbound`，17 个用例。
+
+不判：没有 registry 或没有账本条目的树、解析不出或不是对象的 registry、
+不是字符串的摘要——那是 registry 形状臂的问题，缺摘要不是错的摘要。
