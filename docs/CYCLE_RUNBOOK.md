@@ -57251,3 +57251,15 @@ delta 字符串，形如 `+106.1% vs #1`：一个百分比加它测量的起点�
 
 不判：没有这张表、页面不印的列、批列解析不出的行、账本里没有的配置、
 以及填了文字而不是数字的格子。
+
+## 8.113 第 145912 轮：收敛结果与发布
+
+- 施工提交 `9928382b`（T+2m07s，在 T+6 盒内）；产物提交 `a9bc0b4f`；决策提交 `8c203298`
+  （`prerelease` 上顺次为 `ef154fdc`、`f7eabc21`、`1369fd35`）。
+- 切片：348 → 349 个文件（新增 1 个测试模块），`5528 + 17 = 5545`；
+  实际全量切片 `5545 passed in 526.72s`，与预测一致。
+- `check_release_state.py --ref HEAD` → `problems: []`；
+  `check_evidence.py` → `RESULT: PASS`，`ERRORS: 0`，`WARNINGS: 1006`（全部为既有建议项，
+  其中 A220 是本轮自身的 filed-approval 建议项，历轮同形）。
+- 无 perf 主张，`perf_index: null`，ledger `decision: rejected`，`tl_signoff: REJECTED`，
+  版本链不推进（仍为 v011），B8 仍为 v011 冻结的 `78.76`。
