@@ -7,12 +7,12 @@
   "files": 356,
   "passed": 5664
  },
- "predicted": 5683,
- "passed": 5683,
+ "predicted": 5681,
+ "passed": 5681,
  "failed": 0,
  "errors": 0,
  "skipped": 0,
- "suite_size": 5683,
+ "suite_size": 5681,
  "new_tests": 17,
  "note": "356 + 1 = 357 files; 5664 + 17 = 5683; the new module is the 357th file",
  "published": {

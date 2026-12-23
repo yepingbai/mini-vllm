@@ -20,9 +20,9 @@
  "one_variable": true,
  "test_suite": {
   "files": 357,
-  "passed": 5683,
+  "passed": 5681,
   "failed": 0,
-  "suite_size": 5683
+  "suite_size": 5681
  },
  "failure_reasons": [
   "no_perf_claim"

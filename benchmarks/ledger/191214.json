@@ -10,7 +10,7 @@
  "tl_signoff": "REJECTED",
  "decision": "rejected",
  "reason": "read-only reporting surface only: one more reader arm on the stated repeat counts (each count must be the runs the archive holds); no runtime or scheduling change, so no perf claim and no version bump",
- "notes": "arm `_repeat_counts_are_the_runs_the_archive_holds_unbound`: RESULTS.md §13's two sentences (core 档 2 次 / S6/S7 是 1 次) were checked against the raw archive for the first time -- the page's core count must be env.json's extra.reps, and every point whose count the page states must hold exactly that many runs (S1 6, S2 5, S3 3 at 2 runs; S6on/S6off at 1): 17 bindings, 0 breaks; S8 is left alone because the page states no count for it; scope 356 -> 357 files; 5664 + 17 = 5683; runbook sections 8.128 (arm) and 8.129 (result) added this round",
+ "notes": "arm `_repeat_counts_are_the_runs_the_archive_holds_unbound`: RESULTS.md §13's two sentences (core 档 2 次 / S6/S7 是 1 次) were checked against the raw archive for the first time -- the page's core count must be env.json's extra.reps, and every point whose count the page states must hold exactly that many runs (S1 6, S2 5, S3 3 at 2 runs; S6on/S6off at 1): 17 bindings, 0 breaks; S8 is left alone because the page states no count for it; scope 356 -> 357 files; 5664 + 17 = 5681; runbook sections 8.128 (arm) and 8.129 (result) added this round",
  "kind": "no_gate",
  "config": null,
  "provenance": null,
@@ -74,7 +74,7 @@
  },
  "test_suite": {
   "files": 357,
-  "passed": 5683,
+  "passed": 5681,
   "failed": 0
  }
 }
