@@ -57026,3 +57026,20 @@ archive 的每个读者都按文件名挑文件——`make_report.py` 拿这些 
 
 不判：列解析不出数字的行、写空了的格子（`S6on`/`S6off` 没有 `itl` 百分位），以及吞吐列——
 它们是四舍五入后列的商，会漂。
+
+## 8.099 第 115429 轮：收敛结果与发布
+
+- 施工提交 `8836bc19`（T+2m39s，在 T+6 盒内）；产物提交 `df3cf257`；看板重生成 `b41f48cf`；
+  决策提交 `0556e12f`（`prerelease` 上顺次为 `e6747a3b`、`4cbfc668`、`363b3836`、`4622876f`）。
+- 切片：341 → 342 个文件（新增 1 个测试模块），`5409 + 17 = 5426`。
+- 本轮切片抓到自己的一处时序错：账本行 `created_at` 写成 `11:57:56`，晚于 `prelease_publish` 看板的
+  `11:57:39` 时间戳，`regenerated boards are stamped after the rows they summarize` 这条既有臂因此报出
+  两块看板早于它们汇总的行（首次全量切片 `1 failed, 5425 passed`）。
+  修法不是改账本（`published.final_tree` 已绑定 `df3cf257` 的树），而是把派生看板重新生成一次：
+  `gate_registry.py`、`make_trend.py`、`make_dashboard.py`、`make_live_dashboard.py`、`make_live_cycles.py`，
+  看板时间戳落到行之后（提交 `b41f48cf`）。重跑全量切片 `5426 passed in 514.23s`，与预测一致。
+- `check_release_state.py --ref HEAD` → `problems: []`；
+  `check_evidence.py` → `RESULT: PASS`，`ERRORS: 0`，`WARNINGS: 992`（全部为既有建议项，
+  其中 A220 是本轮自身的 filed-approval 建议项，历轮同形）。
+- 无 perf 主张，`perf_index: null`，ledger `decision: rejected`，`tl_signoff: REJECTED`，
+  版本链不推进（仍为 v011）。
