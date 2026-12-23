@@ -7,7 +7,7 @@
 
 - 最近 accepted：`033005`，perf_index **1.100**
 - 累计 accepted 倍数（几何链乘，非端到端）：**2.837×**——11 版逐轮同轮 ABBA 比值连乘，非端到端 A/B；端点实测 2.01×（95% CI 1.90–2.11，gates/204001）
-- accepted / 总轮次：**11 / 1702**
+- accepted / 总轮次：**11 / 1703**
 - 最新 B1：**15.94 tok/s**；B8：**78.76 tok/s**；prefill512 TTFT：**902 ms**（最后一条 accepted：`033005` · 2026-12-03）
 
 ## perf_index 曲线
@@ -1799,6 +1799,7 @@ TL 批的是 `lane7-030321-row-dependent-decode-panel-count`：把 `mini_vllm/la
 | 1700 | `124601` | 2026-12-23T12:48:10 | rejected | — | — → — | — → — | — → — | None/None | read-only reporting surface only: one more reader arm on the gate archive (a decision may only reject a proposal its round filed); no runtime or scheduling change, so no perf claim and no version bump |
 | 1701 | `130537` | 2026-12-23T13:07:30 | rejected | — | — → — | — → — | — → — | None/None | read-only reporting surface only: one more reader arm on the archive (a results row must carry the identity of the run it summarizes); no runtime or scheduling change, so no perf claim and no version bump |
 | 1702 | `132504` | 2026-12-23T13:27:20 | rejected | — | — → — | — → — | — → — | None/None | read-only reporting surface only: one more reader arm on the archive (a results row's counts must be the numbers its own trace records); no runtime or scheduling change, so no perf claim and no version bump |
+| 1703 | `140355` | 2026-12-23T14:06:20 | rejected | — | — → — | — → — | — → — | None/None | read-only reporting surface only: one more reader arm on the registry (its ledger digest must be the digest of the ledger it summarizes); no runtime or scheduling change, so no perf claim and no version bump |
 
 ## 读图规则
 
