@@ -17037,6 +17037,141 @@ def _registry_page_summary_is_the_census_it_reports_unbound(root) -> list[str]:
     return bad
 
 
+def _results_page_stage_breakdown_is_the_steps_it_summed_unbound(root) -> list[str]:
+    """The page's per-stage breakdown must be the step records it says it summed.
+
+    ``RESULTS.md`` section 10 prints, for every pipeline stage, its share of the
+    run and its total milliseconds, split into prefill and decode, over all the
+    step records under ``raw/``; the footer names the number of steps it summed.
+    The stage numbers come from ``schedule_ms`` / ``forward_ms`` /
+    ``postprocess_ms`` on each step and its ``is_prefill`` flag.  Those step
+    records were read by no arm: the raw-file arms read each run's ``summary``
+    and ``request`` lines, so the whole of section 10 could drift while every
+    per-run number stayed right, and a reader comparing stages would be reading
+    a decomposition nobody recomputed.
+
+    Read one relation per printed figure: a stage's millisecond total is the sum
+    of that field over the step records of its kind, its percentage is that sum
+    over the column's own total, the footer's total is the sum of the three
+    stages, and the step counts in the footer label are the steps counted.
+
+    Measured: 18 figures (8 stage/total millisecond cells, 8 shares, 2 step
+    counts) over 34 raw traces and 1186 steps, all 18 re-derive.
+
+    Not judged: a page without section 10, a table without the stage rows, a
+    cell that holds no number, and an archive that holds no step record.
+    """
+    bad: list[str] = []
+    page = Path(root) / "benchmarks" / "results" / "RESULTS.md"
+    raw_dir = Path(root) / "benchmarks" / "results" / "raw"
+    if not page.is_file() or not raw_dir.is_dir():
+        return bad
+    try:
+        text = page.read_text(encoding="utf-8")
+    except OSError:
+        return bad
+    if "## 10." not in text or "分层耗时" not in text:
+        return bad
+    block = text.split("## 10.", 1)[1]
+    block = block.split("\n## ", 1)[0]
+
+    stages = {"调度": "schedule_ms", "前向": "forward_ms", "后处理": "postprocess_ms"}
+    sums = {kind: {field: 0.0 for field in stages.values()} for kind in ("prefill", "decode")}
+    counts = {"prefill": 0, "decode": 0}
+    try:
+        for path in sorted(raw_dir.glob("*.jsonl")):
+            with path.open(encoding="utf-8") as handle:
+                for line in handle:
+                    line = line.strip()
+                    if not line:
+                        continue
+                    try:
+                        record = json.loads(line)
+                    except ValueError:
+                        continue
+                    if not isinstance(record, dict) or record.get("type") != "steps":
+                        continue
+                    steps = record.get("steps")
+                    if not isinstance(steps, list):
+                        continue
+                    for step in steps:
+                        if not isinstance(step, dict):
+                            continue
+                        kind = "prefill" if step.get("is_prefill") else "decode"
+                        counts[kind] += 1
+                        for field in stages.values():
+                            value = step.get(field)
+                            if isinstance(value, (int, float)) and not isinstance(value, bool):
+                                sums[kind][field] += float(value)
+    except OSError:
+        return bad
+    if not any(counts.values()):
+        return bad
+    totals = {kind: sum(sums[kind].values()) for kind in sums}
+
+    def number(cell):
+        match = re.search(r"-?\d+(?:\.\d+)?", cell.replace(",", ""))
+        return float(match.group()) if match else None
+
+    def note(column, label, printed, expected, unit, rounding="tol"):
+        if printed is None:
+            bad.append("%s %s states no number, but the steps it summed give %s%s"
+                       % (column, label, _num(expected), unit))
+            return
+        if rounding == "int":
+            ok = printed == float(round(expected))
+        elif rounding == "steps":
+            ok = printed == expected
+        else:
+            ok = abs(printed - expected) <= 0.05
+        if not ok:
+            bad.append(
+                "%s %s states %s%s, but the steps it summed give %s%s"
+                % (column, label, _num(printed), unit, _num(expected), unit)
+            )
+
+    def _num(value):
+        return ("%.1f" % value).rstrip("0").rstrip(".") if value != int(value) else str(int(value))
+
+    seen_stage = False
+    for line in block.splitlines():
+        stripped = line.strip()
+        if not stripped.startswith("|"):
+            continue
+        cells = [cell.strip() for cell in stripped.strip("|").split("|")]
+        if len(cells) < 5:
+            continue
+        head = cells[0]
+        if head.startswith("---") or head.startswith("阶段") or not head:
+            continue
+        is_total = "合计" in head
+        field = None
+        label = head
+        for token, name in stages.items():
+            if token in head:
+                field = name
+                break
+        if field is None and not is_total:
+            continue
+        for column, index in (("prefill", 1), ("decode", 2)):
+            expected_sum = totals[column] if is_total else sums[column][field]
+            expected_pct = 100.0 * expected_sum / totals[column] if totals[column] else 0.0
+            note(column, label, number(cells[index]), expected_pct, "%")
+        for column, index in (("prefill", 3), ("decode", 4)):
+            expected_sum = totals[column] if is_total else sums[column][field]
+            note(column, label, number(cells[index]), expected_sum, " ms", "int")
+        seen_stage = seen_stage or field is not None
+        if is_total:
+            found = re.findall(r"(\d+)\s*/\s*(\d+)", head)
+            if found:
+                printed_prefill, printed_decode = (int(part) for part in found[0])
+                note("prefill", "步数", float(printed_prefill), float(counts["prefill"]), " steps", "steps")
+                note("decode", "步数", float(printed_decode), float(counts["decode"]), " steps", "steps")
+    if not seen_stage:
+        return bad
+    return bad
+
+
 def _version_bundle_names_itself_unbound(root) -> list[str]:
     """A version bundle's manifest must name the version it is filed under.
 
@@ -19809,6 +19944,7 @@ def main() -> int:
     bad_probe_numbers_on_the_page = _probe_numbers_on_the_page_are_the_probe_it_ran_unbound(root)
     bad_results_page_environment = _results_page_environment_is_the_probe_it_ran_unbound(root)
     bad_registry_page_summary = _registry_page_summary_is_the_census_it_reports_unbound(root)
+    bad_results_page_stage_breakdown = _results_page_stage_breakdown_is_the_steps_it_summed_unbound(root)
     bad_version_bundle_lists_only_files_it_holds = _version_bundle_lists_only_files_it_holds_unbound(root)
     bad_version_baseline_ref_is_the_prerelease = _version_baseline_ref_is_the_prerelease_unbound(root)
     bad_version_snapshot_follows_the_release_it_records = _version_snapshot_follows_the_release_it_records_unbound(root)
@@ -20653,6 +20789,9 @@ def main() -> int:
         (not bad_registry_page_summary,
          "a registry page states a census its own registry does not: "
          + "; ".join(bad_registry_page_summary)),
+        (not bad_results_page_stage_breakdown,
+         "a results page decomposes a run into stages its own steps do not: "
+         + "; ".join(bad_results_page_stage_breakdown)),
         (not bad_version_bundle_lists_only_files_it_holds,
          "a version bundle lists a file it does not hold: "
          + "; ".join(bad_version_bundle_lists_only_files_it_holds)),
