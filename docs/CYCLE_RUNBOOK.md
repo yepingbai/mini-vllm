@@ -58389,3 +58389,22 @@ Lane: release。分支 `bench-dev-improved-025224-agent1`，base `ef68ac1b`。
   A220 filed-approval 与 A56 landed-commit 缩写，历轮同形）。
 - 无 perf 主张，`perf_index: null`，ledger `decision: rejected`，`tl_signoff: APPROVED`（提案批准，
   裁决为 rejected），版本链不推进（仍为 v011），B8 仍为 v011 冻结的 `78.76`；`prerelease` 推进到本轮产物提交。
+
+## 8.179 第 064641 轮：新臂 —— 发布标准的精度门槛必须是冻结集自己的数字
+
+性能路线仍是测尽的，本轮量 **发布标准 §3 的精度陈述与 `benchmarks/golden/golden.json` 之间的一致性**。
+
+`docs/RELEASE_STANDARD.md` §3.1 说冻结数据是 `12 条固定 prompt`、每条 greedy 生成 `16 tokens`，
+§3.2 把通过门槛钉成 `exact_match 12/12`。这两句话描述的就是 `benchmarks/golden/golden.json`
+——那套干活 agent 不许改的 TL 保护区。既有的臂把门禁的精度绑到它量过的用例、把版本包绑到它记的用例，
+但**没有任何臂把「发布出去的门槛」与「盘上的那套集」比过**：按专门提案把集扩到 13 条、或者改掉生成长度，
+标准会继续发布一个门禁再也够不到（或者轻易就够到）的门槛，而那一页自己读起来还是对的。
+
+读法：`<n> 条固定` 的条数、`<n> tokens` 的长度、阈值表里 `<n>/<m>` 的门槛，
+必须分别等于 `len(accuracy_cases)`、`generation.max_new_tokens`、同一个用例数；
+并且每条用例的 `expected_token_ids` 必须正好这么长。
+
+实测：页面写 12 条、16 tokens、12/12 门槛；golden 文件 12 条精度用例、`max_new_tokens` 16、
+每条用例的 `expected_token_ids` 都是 16 个 token，0 处不一致。
+新臂 `_standard_states_the_golden_set_the_tree_holds_unbound`，18 个用例
+（集扩到 13 条、缩到 11 条、生成长度改 8、某条用例只存 8 个 token、门槛写成 13/13 或 11/12，都会立刻被判出）。

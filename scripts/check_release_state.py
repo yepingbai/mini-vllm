@@ -19321,6 +19321,91 @@ def _ledger_gate_keys_name_a_gate_the_standard_files_unbound(root) -> list[str]:
     return bad
 
 
+def _standard_states_the_golden_set_the_tree_holds_unbound(root) -> list[str]:
+    """The published accuracy bar must be the frozen set's own numbers.
+
+    ``docs/RELEASE_STANDARD.md`` §3.1 describes the frozen data as ``12 条固定
+    prompt``, each generating ``16 tokens`` greedily, and §3.2 sets the pass bar
+    to ``exact_match 12/12``.  ``benchmarks/golden/golden.json`` is the file both
+    sentences describe -- and it is the TL protected set no worker may edit.  The
+    arms that read a gate bind its accuracy to the cases it measured and to the
+    cases the bundle states, but nothing compared the **published bar** to the
+    set on disk: grow the set to 13 cases in a dedicated proposal, or change the
+    generation length, and the standard keeps advertising a bar the gate can no
+    longer reach (or now reaches too easily), while the page still reads fine.
+
+    Read: the count in ``<n> 条固定``, the length in ``<n> tokens``, and the
+    ``<n>/<m>`` bar in the threshold table must match ``len(accuracy_cases)``,
+    ``generation.max_new_tokens``, and the same case count; and every case's
+    ``expected_token_ids`` must be that many tokens long.
+
+    Measured: the page states 12 cases, 16 tokens and a 12/12 bar; the golden
+    file holds 12 accuracy cases, ``max_new_tokens`` 16, and every case's
+    ``expected_token_ids`` is 16 long, 0 disagreements.
+
+    Not judged: no ``docs/RELEASE_STANDARD.md`` or no ``benchmarks/golden/
+    golden.json``; a page that states no count, no length or no bar; the perf
+    cases (3), the prompts and the ids themselves, which the accuracy arms bind
+    when a round measures them.
+    """
+    bad: list[str] = []
+    page = Path(root) / "docs" / "RELEASE_STANDARD.md"
+    golden = Path(root) / "benchmarks" / "golden" / "golden.json"
+    if not page.is_file() or not golden.is_file():
+        return bad
+    try:
+        text = page.read_text(encoding="utf-8", errors="replace")
+        frozen = json.loads(golden.read_text(encoding="utf-8"))
+    except (OSError, UnicodeDecodeError, ValueError):
+        return bad
+    if not isinstance(frozen, dict):
+        return bad
+    cases = frozen.get("accuracy_cases")
+    if not isinstance(cases, list) or not cases:
+        return bad
+    generation = frozen.get("generation")
+    length = None
+    if isinstance(generation, dict):
+        length = generation.get("max_new_tokens")
+    stated_count = re.search(r"(\d+)\s*条固定", text)
+    if stated_count and int(stated_count.group(1)) != len(cases):
+        bad.append(
+            "docs/RELEASE_STANDARD.md describes %s 条固定 prompt, but "
+            "benchmarks/golden/golden.json holds %d accuracy cases"
+            % (stated_count.group(1), len(cases))
+        )
+    stated_length = re.search(r"(\d+)\s*tokens", text)
+    if stated_length and isinstance(length, int):
+        if int(stated_length.group(1)) != length:
+            bad.append(
+                "docs/RELEASE_STANDARD.md says each prompt generates %s tokens, "
+                "but the golden file's generation.max_new_tokens is %d"
+                % (stated_length.group(1), length)
+            )
+    for place, case in enumerate(cases, start=1):
+        if not isinstance(case, dict):
+            continue
+        ids = case.get("expected_token_ids")
+        if not isinstance(ids, list) or not isinstance(length, int):
+            continue
+        if len(ids) != length:
+            bad.append(
+                "case %s in benchmarks/golden/golden.json holds %d expected "
+                "tokens, but its generation.max_new_tokens is %d"
+                % (case.get("id", place), len(ids), length)
+            )
+    bar = re.search(r"(\d+)\s*/\s*(\d+)\s*=\s*100%", text)
+    if bar:
+        exact, total = int(bar.group(1)), int(bar.group(2))
+        if exact != len(cases) or total != len(cases):
+            bad.append(
+                "docs/RELEASE_STANDARD.md sets the exact_match bar to %d/%d, but "
+                "the golden file holds %d accuracy cases"
+                % (exact, total, len(cases))
+            )
+    return bad
+
+
 def _version_bundle_names_itself_unbound(root) -> list[str]:
     """A version bundle's manifest must name the version it is filed under.
 
@@ -22121,6 +22206,7 @@ def main() -> int:
     bad_standard_clauses = _standard_clause_numbers_run_without_a_gap_unbound(root)
     bad_agent_table = _agent_table_files_the_count_the_page_claims_unbound(root)
     bad_gate_vocabulary = _ledger_gate_keys_name_a_gate_the_standard_files_unbound(root)
+    bad_standard_golden = _standard_states_the_golden_set_the_tree_holds_unbound(root)
     bad_version_bundle_lists_only_files_it_holds = _version_bundle_lists_only_files_it_holds_unbound(root)
     bad_version_baseline_ref_is_the_prerelease = _version_baseline_ref_is_the_prerelease_unbound(root)
     bad_version_snapshot_follows_the_release_it_records = _version_snapshot_follows_the_release_it_records_unbound(root)
@@ -23049,6 +23135,9 @@ def main() -> int:
         (not bad_gate_vocabulary,
          "a ledger row ticks a gate the standard's table does not file: "
          + "; ".join(bad_gate_vocabulary)),
+        (not bad_standard_golden,
+         "the standard's accuracy bar is not the frozen set's own numbers: "
+         + "; ".join(bad_standard_golden)),
         (not bad_version_bundle_lists_only_files_it_holds,
          "a version bundle lists a file it does not hold: "
          + "; ".join(bad_version_bundle_lists_only_files_it_holds)),
