@@ -15762,6 +15762,67 @@ def _branch_inventory_echo_is_the_ledger_row_it_quotes_unbound(root) -> list[str
     return bad
 
 
+def _raw_record_is_the_run_its_filename_names_unbound(root) -> list[str]:
+    """A raw record's stated configuration must be the one its name encodes.
+
+    ``benchmarks/results/raw/`` files each run as ``S<scenario>_B<batch>_L<prompt>_out<output>_T<threads>_r<rep>.jsonl``,
+    and the first line of the file restates the same run: scenario, batch,
+    prompt length, output length, threads.  Every reader of the archive picks a
+    file by its name -- ``make_report.py`` builds ``summary.csv`` from the
+    summaries, the compare tables pair runs across thread counts -- so a record
+    filed as ``T8`` that states ``threads: 16`` is two runs at once: the table
+    quotes it under the name it was found by and reports the numbers of a run
+    nobody asked for.
+
+    Read one relation per named field: the value the summary line states equals
+    the value its own filename encodes.  Only the fields the filename encodes and
+    the line states are compared; the repetition index is not read, because it
+    numbers repeats and the line keeps no such count.
+
+    Measured: 32 raw files carry the full name pattern and a summary first line,
+    and all 160 configurations they name match the configuration they state.
+
+    Not judged: a file whose name does not fit the pattern (``S9_C1.jsonl`` and
+    its kin file smoke runs with no configuration in the name), a first line that
+    is not a ``summary`` record, and a field the line does not state.
+    """
+    bad: list[str] = []
+    raw = Path(root) / "benchmarks" / "results" / "raw"
+    if not raw.is_dir():
+        return bad
+    pattern = re.compile(
+        r"^(S[0-9A-Za-z]+)_B(\d+)_L(\d+)_out(\d+)_T(\d+)_r\d+\.jsonl$"
+    )
+    numeric = (("batch", 2), ("prompt_len", 3), ("output_len", 4), ("threads", 5))
+
+    for path in sorted(raw.glob("*.jsonl")):
+        match = pattern.match(path.name)
+        if match is None:
+            continue
+        try:
+            with path.open(encoding="utf-8") as handle:
+                first = json.loads(handle.readline())
+        except (OSError, ValueError):
+            continue
+        if not isinstance(first, dict) or first.get("type") != "summary":
+            continue
+        stated = [("scenario", first.get("scenario"), match.group(1))]
+        for field, group in numeric:
+            value = first.get(field)
+            if isinstance(value, bool) or not isinstance(value, int):
+                continue
+            stated.append((field, value, int(match.group(group))))
+        for field, value, named in stated:
+            if value == named:
+                continue
+            bad.append(
+                f"{path.name}: the record states {field}={value!r} but its own "
+                f"filename names {named!r}, so the run a reader picks by name is "
+                "not the run the file reports"
+            )
+    return bad
+
+
 def _version_bundle_names_itself_unbound(root) -> list[str]:
     """A version bundle's manifest must name the version it is filed under.
 
@@ -18521,6 +18582,7 @@ def main() -> int:
     bad_branch_inventory_has_code_is_the_files_it_lists = _branch_inventory_has_code_is_the_files_it_lists_unbound(root)
     bad_branch_inventory_code_files_are_among_the_files_it_lists = _branch_inventory_code_files_are_among_the_files_it_lists_unbound(root)
     bad_branch_inventory_echo_is_the_ledger_row_it_quotes = _branch_inventory_echo_is_the_ledger_row_it_quotes_unbound(root)
+    bad_raw_record_is_the_run_its_filename_names = _raw_record_is_the_run_its_filename_names_unbound(root)
     bad_version_bundle_lists_only_files_it_holds = _version_bundle_lists_only_files_it_holds_unbound(root)
     bad_version_baseline_ref_is_the_prerelease = _version_baseline_ref_is_the_prerelease_unbound(root)
     bad_version_snapshot_follows_the_release_it_records = _version_snapshot_follows_the_release_it_records_unbound(root)
@@ -19326,6 +19388,9 @@ def main() -> int:
         (not bad_branch_inventory_echo_is_the_ledger_row_it_quotes,
          "a branch inventory quotes a ledger row it does not match: "
          + "; ".join(bad_branch_inventory_echo_is_the_ledger_row_it_quotes)),
+        (not bad_raw_record_is_the_run_its_filename_names,
+         "a raw record is not the run its filename names: "
+         + "; ".join(bad_raw_record_is_the_run_its_filename_names)),
         (not bad_version_bundle_lists_only_files_it_holds,
          "a version bundle lists a file it does not hold: "
          + "; ".join(bad_version_bundle_lists_only_files_it_holds)),
