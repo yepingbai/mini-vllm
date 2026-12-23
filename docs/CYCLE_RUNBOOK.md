@@ -58473,7 +58473,7 @@ ledger 里同名 `.txt`、gate 下同名普通文件都不算数，都会立刻�
 ## 8.184 第 073121 轮：收敛结果与发布
 
 - 施工提交 `843fb689`（`路径:行号` 引用↔树 臂 + 16 个用例 + 8.183 节），T+1m58s，在 T+6 盒内；
-  产物提交随后记作 `HEAD`（提案、裁决、`no_gate.json`、`pytest.json`、台账行、发布投影）。
+  产物提交为 `fad39fc3`（提案、裁决、`no_gate.json`、`pytest.json`、台账行、发布投影）。
 - 切片：383 → 384 个文件（新增 1 个测试模块），`6144 + 16 = 6160`；
   实际全量切片 `6160 passed in 597.57s`，与 `pytest.json` 的预测一致。
 - `check_release_state.py --ref HEAD` → `problems: []`；
