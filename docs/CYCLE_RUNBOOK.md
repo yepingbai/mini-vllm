@@ -57820,3 +57820,16 @@ raw 的 summary 写着这次运行的墙钟（`wall_s`），请求记录写着�
 不判：没有 raw 目录的 archive；没有 `summary` 或没有 `request` 记录的 trace；
 `wall_s` 缺失、非数值或 ≤0；请求记录里没有一条带数值型 `e2e_ms` 的
 （S9 的 9 条 `ttft_ms` 为 `null` 但 `e2e_ms` 在，仍参与取最大）。
+
+## 8.147 第 223132 轮：收敛结果与发布
+
+- 施工提交 `3a7246df`（读臂 + 20 个用例），T+1m56s，在 T+6 盒内；产物提交 `530c10ab`；
+  `prerelease` 上顺次为 `3a7246df`、`557ea352`（cherry-pick -x）。
+- 首次重建即 `problems: []`。
+- 切片：365 → 366 个文件（新增 1 个测试模块），`5819 + 20 = 5839`；
+  实际全量切片 `5839 passed in 554.13s`，与预测一致。
+- `check_release_state.py --ref HEAD` → `problems: []`；
+  `check_evidence.py` → `RESULT: PASS`，`ERRORS: 0`，`WARNINGS: 1042`（全部为既有建议项，
+  其中 A220 是本轮自身的 filed-approval 建议项，历轮同形）。
+- 无 perf 主张，`perf_index: null`，ledger `decision: rejected`，`tl_signoff: REJECTED`，
+  版本链不推进（仍为 v011），B8 仍为 v011 冻结的 `78.76`。
