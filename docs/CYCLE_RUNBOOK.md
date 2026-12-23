@@ -57686,3 +57686,15 @@ prompt_len / output_len / threads 必须等于文件内 `summary` 记录的同�
 
 不判：没有 raw 目录的 archive；名字里没有完整坐标的文件（如 `S6on_...`、`S9_C1.jsonl`）；
 没有 `summary` 记录的文件；记录里缺某个坐标字段（不替它补）。
+## 8.139 第 210152 轮：收敛结果与发布
+
+- 施工提交 `f60c76c3`（读臂 + 17 个用例），T+1m58s，在 T+6 盒内；产物提交 `6a83613d`；
+  `prerelease` 上顺次为 `82b8819a`、`d6693b51`。
+- 首次重建即 `problems: []`。
+- 切片：361 → 362 个文件（新增 1 个测试模块），`5749 + 17 = 5766`；
+  实际全量切片 `5766 passed in 552.80s`，与预测一致。
+- `check_release_state.py --ref HEAD` → `problems: []`；
+  `check_evidence.py` → `RESULT: PASS`，`ERRORS: 0`，`WARNINGS: 1034`（全部为既有建议项，
+  其中 A220 是本轮自身的 filed-approval 建议项，历轮同形）。
+- 无 perf 主张，`perf_index: null`，ledger `decision: rejected`，`tl_signoff: REJECTED`，
+  版本链不推进（仍为 v011），B8 仍为 v011 冻结的 `78.76`。
