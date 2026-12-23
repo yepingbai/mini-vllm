@@ -1,0 +1,52 @@
+{
+ "run_id": "041554-r2",
+ "cycle": "041554-r2",
+ "branch": "bench-dev-improved-041554-r2-agent1",
+ "filed_at": "2026-12-24T04:18:35+08:00",
+ "proposals": [
+  {
+   "id": "041554-r2-p1",
+   "lane": "release",
+   "title": "循环 Prompt 的步骤号必须 1..N 不留空号，正文才能按号引用",
+   "relation": "docs/SCHEDULED_CYCLE_PROMPT.md 的 <n>) 步骤 -> 1..N 连续",
+   "measured": {
+    "binds": 11,
+    "breaks": 0,
+    "steps": 11,
+    "detail": "11 步 1..11 无空号；页内「第 7 步」引用落在第 7 步上"
+   },
+   "read_only": true,
+   "one_variable": true,
+   "filed_at": "2026-12-24T04:18:35+08:00"
+  },
+  {
+   "id": "041554-r2-p2",
+   "lane": "methodology",
+   "title": "提案的 lane 必须是 TEAM_PROTOCOL 里的角色名",
+   "relation": "gates/*/proposals.json 的 lane -> docs/TEAM_PROTOCOL.md 的角色集合",
+   "measured": {
+    "binds": 1052,
+    "breaks": 1052,
+    "distinct": 152,
+    "detail": "档案里 lane 是自由文本，152 种取值（lane1…lane8、w1…w8、整句中文描述），与角色名不是一一对应"
+   },
+   "read_only": true,
+   "one_variable": true,
+   "filed_at": "2026-12-24T04:18:35+08:00"
+  },
+  {
+   "id": "041554-r2-p3",
+   "lane": "release",
+   "title": "docs/*.md 的「第 N 步」引用必须落在 Prompt 的步数内",
+   "relation": "docs/*.md 的 第 N 步 -> 1..Prompt 步数",
+   "measured": {
+    "binds": 96,
+    "breaks": 36,
+    "detail": "runbook 94 处「第 N 步」最大到 123，指的是别的页面的步骤（门禁流程、复盘步骤），不是 Prompt 的步"
+   },
+   "read_only": true,
+   "one_variable": true,
+   "filed_at": "2026-12-24T04:18:35+08:00"
+  }
+ ]
+}

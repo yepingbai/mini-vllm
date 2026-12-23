@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-24T03:45:31+0800",
+ "generated_at": "2026-12-24T04:18:44+0800",
  "git": {
-  "branch": "bench-dev-improved-031759-agent1",
-  "head_sha": "c1c69967",
-  "head_subject": "wip(check_release_state): record the retraction-citation arm in the runbook"
+  "branch": "bench-dev-improved-041554-r2-agent1",
+  "head_sha": "c7305213",
+  "head_subject": "wip(check_release_state): bind the cycle prompt's step numbers to 1..N"
  },
  "summary": {
-  "cycles": 1732,
+  "cycles": 1733,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 1.0995477010754384,
@@ -20795,6 +20795,18 @@
    "n": 1732,
    "run_id": "031759",
    "created_at": "2026-12-24T03:34:27+0800",
+   "decision": "rejected",
+   "perf_index": null,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 1733,
+   "run_id": "041554-r2",
+   "created_at": "2026-12-24T04:18:41+0800",
    "decision": "rejected",
    "perf_index": null,
    "cumulative": 2.8371683108159402,
