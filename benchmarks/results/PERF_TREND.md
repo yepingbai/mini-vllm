@@ -7,7 +7,7 @@
 
 - 最近 accepted：`033005`，perf_index **1.100**
 - 累计 accepted 倍数（几何链乘，非端到端）：**2.837×**——11 版逐轮同轮 ABBA 比值连乘，非端到端 A/B；端点实测 2.01×（95% CI 1.90–2.11，gates/204001）
-- accepted / 总轮次：**11 / 1733**
+- accepted / 总轮次：**11 / 1734**
 - 最新 B1：**15.94 tok/s**；B8：**78.76 tok/s**；prefill512 TTFT：**902 ms**（最后一条 accepted：`033005` · 2026-12-03）
 
 ## perf_index 曲线
@@ -1830,6 +1830,7 @@ TL 批的是 `lane7-030321-row-dependent-decode-panel-count`：把 `mini_vllm/la
 | 1731 | `025224` | 2026-12-24T02:55:07 | rejected | — | — → — | — → — | — → — | None/None | 只读工具轮：新增关闭表行号读取臂，无 perf 主张（timed path 已测穷） |
 | 1732 | `031759` | 2026-12-24T03:34:27 | rejected | — | — → — | — → — | — → — | None/None | 只读工具轮：新增作废登记引用读取臂，无 perf 主张（timed path 已测穷） |
 | 1733 | `041554-r2` | 2026-12-24T04:18:41 | rejected | — | — → — | — → — | — → — | None/None | 只读工具轮：新增 Prompt 步骤号读取臂，无 perf 主张（timed path 已测穷） |
+| 1734 | `044340` | 2026-12-24T04:45:44 | rejected | — | — → — | — → — | — → — | None/None | 只读工具轮：新增关闭表正文引用读取臂，无 perf 主张（timed path 已测穷） |
 
 ## 读图规则
 

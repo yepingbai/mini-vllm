@@ -1,0 +1,50 @@
+{
+ "run_id": "044340",
+ "cycle": "044340",
+ "branch": "bench-dev-improved-044340-agent1",
+ "filed_at": "2026-12-24T04:45:40+08:00",
+ "proposals": [
+  {
+   "id": "044340-p1",
+   "lane": "release",
+   "title": "正文里的「门 #N」必须指向表里还在的那一行",
+   "relation": "docs/*.md 的门域引用（门 #N / door #N / CLOSED_DOORS.md #N）-> 1..编号行数",
+   "measured": {
+    "binds": 19,
+    "breaks": 0,
+    "rows": 16
+   },
+   "read_only": true,
+   "one_variable": true,
+   "filed_at": "2026-12-24T04:45:40+08:00"
+  },
+  {
+   "id": "044340-p2",
+   "lane": "methodology",
+   "title": "作废登记的 DD<n> 必须指向它声称推翻的那一行",
+   "relation": "DD<n>-E<m> 的 n -> 编号行存在",
+   "measured": {
+    "binds": 1,
+    "breaks": 0,
+    "detail": "全站只有 1 条登记（DD1-E1 → 第 1 行），N=1 时恒真，没有可绑的量"
+   },
+   "read_only": true,
+   "one_variable": true,
+   "filed_at": "2026-12-24T04:45:40+08:00"
+  },
+  {
+   "id": "044340-p3",
+   "lane": "release",
+   "title": "任何 #N 都必须落在关闭表行数内",
+   "relation": "docs/*.md 的 #N -> 1..16",
+   "measured": {
+    "binds": 495,
+    "breaks": 58,
+    "detail": "58 处越界（runbook #1160…#1239），#N 同时被 PR/issue 号使用，不是门引用"
+   },
+   "read_only": true,
+   "one_variable": true,
+   "filed_at": "2026-12-24T04:45:40+08:00"
+  }
+ ]
+}
