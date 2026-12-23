@@ -56861,3 +56861,15 @@ id 清单，`proposals.approved` 是 TL 放行的那一个。臂把 `filed` 对�
 
 实测：回执里共 192 个块引用这样的行并记着 `passed`，每一处的引用都带着旁边那个数字。
 新臂：`_quoted_result_line_is_the_passed_count_beside_it_unbound`，17 个用例。
+
+## 8.087 第 092400 轮：收敛结果与发布
+
+- 施工提交 `52633dfa`（T+2m07s，在 T+6 盒内）；产物提交 `fdd1d953`；决策提交 `f6d4b6c7`
+  （`prerelease` 上顺次为 `a041917a`、`fdd1d953`、`f6d4b6c7`）。
+- 切片：335 → 336 个文件（新增 1 个测试模块），`5307 + 17 = 5324`；
+  实际全量切片 `5324 passed in 500.82s`，与预测一致。
+- `check_release_state.py --ref HEAD` → `problems: []`；
+  `check_evidence.py` → `RESULT: PASS`，`ERRORS: 0`，`WARNINGS: 980`（全部为既有建议项，
+  其中 A220 是本轮自身的 filed-approval 建议项，历轮同形）。
+- 无 perf 主张，`perf_index: null`，ledger `decision: rejected`，`tl_signoff: REJECTED`，
+  版本链不推进（仍为 v011）。
