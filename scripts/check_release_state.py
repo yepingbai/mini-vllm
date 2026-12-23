@@ -17297,6 +17297,233 @@ def _threads_figure_plots_the_rows_it_plots_unbound(root) -> list[str]:
     return bad
 
 
+def _results_recommendations_cite_the_measurement_unbound(root) -> list[str]:
+    bad: list[str] = []
+    page = root / "benchmarks/results/RESULTS.md"
+    if not page.is_file():
+        return []
+    text = page.read_text(encoding="utf-8")
+    said: dict[str, str] = {}
+    for line in text.splitlines():
+        hit = re.match(r"\|\s*(R\d+)\s*\|([^|]*)\|", line)
+        if hit:
+            said[hit.group(1)] = hit.group(2)
+    if not said:
+        return ["a results page states no recommendation its measurements could back"]
+    absent = [rid for rid in ("R1", "R2", "R3", "R4", "R5") if rid not in said]
+    if absent:
+        return ["a results page no longer carries recommendation " + rid for rid in absent]
+
+    table = root / "benchmarks/results/summary.csv"
+    if not table.is_file():
+        return []
+    measured: dict[tuple[str, int, int, int], dict[str, str]] = {}
+    with table.open(encoding="utf-8", newline="") as fh:
+        for row in csv.DictReader(fh):
+            try:
+                key = (
+                    str(row["scenario"]),
+                    int(row["threads"]),
+                    int(row["batch"]),
+                    int(row["prompt_len"]),
+                )
+            except (KeyError, TypeError, ValueError):
+                continue
+            measured[key] = row
+    if not measured:
+        return ["a recommendations section cites a measurement table with no rows"]
+
+    def point(scenario, threads, batch, prompt_len, field):
+        row = measured.get((scenario, threads, batch, prompt_len))
+        if row is None:
+            bad.append(
+                "a recommendation cites %s / T=%d / B=%d / L=%d, which the measurement table does not hold"
+                % (scenario, threads, batch, prompt_len)
+            )
+            return None
+        try:
+            return float(row[field])
+        except (KeyError, TypeError, ValueError):
+            bad.append(
+                "the measurement row for %s / T=%d / B=%d / L=%d states no %s"
+                % (scenario, threads, batch, prompt_len, field)
+            )
+            return None
+
+    def graph(rid, pattern, label, places):
+        cell = said.get(rid, "")
+        hit = re.search(pattern, cell)
+        if not hit:
+            bad.append("recommendation " + rid + " no longer states " + label)
+            return None
+        try:
+            return float(hit.group(1).replace(",", ""))
+        except (TypeError, ValueError):
+            bad.append("recommendation " + rid + " states " + label + " as something other than a number")
+            return None
+
+    def agrees(rid, printed, label, expected, places):
+        if printed is None or expected is None:
+            return
+        want = round(expected, places)
+        if abs(printed - want) > 5e-10:
+            bad.append(
+                "recommendation %s states %s = %s but the measurement it cites is %s"
+                % (rid, label, ("%%.%df" % places) % printed, ("%%.%df" % places) % want)
+            )
+
+    params = re.search(r"(\d+)M 参数估算", text)
+    probe = root / "benchmarks/results/hw.json"
+    peak = None
+    if probe.is_file():
+        try:
+            peak = float(json.loads(probe.read_text(encoding="utf-8"))["matmul_gflops_fp32"])
+        except (KeyError, TypeError, ValueError):
+            peak = None
+    busiest = point("S2", 16, 8, 128, "out_tok_s")
+    if params is None:
+        bad.append("a results page no longer estimates the parameter count its MFU rests on")
+    elif peak is None:
+        bad.append("a results page states an MFU whose peak GEMM the probe does not measure")
+    elif busiest is not None:
+        agrees(
+            "R1",
+            graph("R1", r"MFU 只有\s*\**\s*([\d.]+)\s*%", "an MFU ceiling", 0),
+            "the busiest MFU",
+            2.0 * int(params.group(1)) * 1e6 * busiest / (peak * 1e9) * 100.0,
+            1,
+        )
+    shortest_itl = None
+    for (scenario, _threads, _batch, _prompt), row in measured.items():
+        if scenario != "S3":
+            continue
+        try:
+            value = float(row["itl_p50_ms"])
+        except (KeyError, TypeError, ValueError):
+            bad.append("the measurement row for S3 states no itl_p50_ms")
+            return bad
+        if shortest_itl is None or value < shortest_itl:
+            shortest_itl = value
+    agrees(
+        "R1",
+        graph("R1", r"ITL p50 为\s*\**\s*([\d.]+)\s*ms", "a single-stream ITL", 0),
+        "the fastest single-stream ITL",
+        shortest_itl,
+        0,
+    )
+
+    slow = [
+        point("S1", threads, 1, 128, "out_tok_s") for threads in (8, 16)
+    ]
+    fastest_of_small = None
+    for value in slow:
+        if value is None:
+            continue
+        if fastest_of_small is None or value > fastest_of_small:
+            fastest_of_small = value
+    worst = point("S1", 32, 1, 128, "out_tok_s")
+    if fastest_of_small is not None and worst is not None:
+        agrees(
+            "R2",
+            graph("R2", r"慢\s*\**\s*([\d.]+)\s*%", "a slowdown", 0),
+            "the slowdown of the oversubscribed run",
+            (fastest_of_small - worst) / fastest_of_small * 100.0,
+            0,
+        )
+    busiest_cpu = None
+    for (scenario, _threads, _batch, _prompt), row in measured.items():
+        if scenario != "S1":
+            continue
+        try:
+            value = float(row["cpu_util"])
+        except (KeyError, TypeError, ValueError):
+            bad.append("the measurement row for S1 states no cpu_util")
+            return bad
+        if busiest_cpu is None or value > busiest_cpu:
+            busiest_cpu = value
+    agrees(
+        "R2",
+        graph("R2", r"CPU 利用率最高\s*([\d.]+)", "a CPU utilisation", 2),
+        "the busiest CPU utilisation",
+        busiest_cpu,
+        2,
+    )
+
+    agrees(
+        "R3",
+        graph("R3", r"kv_usage=([\d.]+)", "a KV occupancy", 1),
+        "the KV occupancy at concurrency 8",
+        point("S8", 16, 8, 512, "kv_usage_peak"),
+        1,
+    )
+    stalled = point("S8", 16, 32, 512, "ttft_p50_ms")
+    agrees(
+        "R3",
+        graph("R3", r"TTFT 涨到\s*([\d.]+)\s*s", "a stalled TTFT", 1),
+        "the stalled TTFT in seconds",
+        None if stalled is None else stalled / 1000.0,
+        1,
+    )
+
+    cold = point("S6off", 16, 4, 512, "ttft_p50_ms")
+    warm = point("S6on", 16, 4, 512, "ttft_p50_ms")
+    agrees(
+        "R4",
+        graph("R4", r"TTFT\s+([\d,]+)\s*→", "a cold TTFT", 0),
+        "the cold TTFT",
+        cold,
+        0,
+    )
+    agrees(
+        "R4",
+        graph("R4", r"TTFT\s+[\d,]+\s*→\s*([\d,]+)\s*ms", "a warm TTFT", 0),
+        "the warm TTFT",
+        warm,
+        0,
+    )
+    if cold is not None and warm:
+        agrees(
+            "R4",
+            graph("R4", r"ms\s*[（(]\s*([\d.]+)\s*[×x]", "a prefix-cache gain", 1),
+            "the prefix-cache gain",
+            cold / warm,
+            1,
+        )
+    agrees(
+        "R4",
+        graph("R4", r"KV 占用\s*([\d.]+)\s*→", "a cold KV occupancy", 2),
+        "the cold KV occupancy",
+        point("S6off", 16, 4, 512, "kv_usage_peak"),
+        2,
+    )
+    agrees(
+        "R4",
+        graph("R4", r"KV 占用\s*[\d.]+\s*→\s*([\d.]+)", "a warm KV occupancy", 2),
+        "the warm KV occupancy",
+        point("S6on", 16, 4, 512, "kv_usage_peak"),
+        2,
+    )
+
+    shortest = point("S3", 16, 1, 128, "ttft_p50_ms")
+    longest = point("S3", 16, 1, 2048, "ttft_p50_ms")
+    agrees(
+        "R5",
+        graph("R5", r"L_in=128\s*→\s*([\d.]+)\s*s", "a short-prompt TTFT", 2),
+        "the short-prompt TTFT in seconds",
+        None if shortest is None else shortest / 1000.0,
+        2,
+    )
+    agrees(
+        "R5",
+        graph("R5", r"L_in=2048\s*→\s*([\d.]+)\s*s", "a long-prompt TTFT", 2),
+        "the long-prompt TTFT in seconds",
+        None if longest is None else longest / 1000.0,
+        2,
+    )
+
+    return bad
+
+
 def _version_bundle_names_itself_unbound(root) -> list[str]:
     """A version bundle's manifest must name the version it is filed under.
 
@@ -20071,6 +20298,7 @@ def main() -> int:
     bad_registry_page_summary = _registry_page_summary_is_the_census_it_reports_unbound(root)
     bad_results_page_stage_breakdown = _results_page_stage_breakdown_is_the_steps_it_summed_unbound(root)
     bad_threads_figure_plots_its_rows = _threads_figure_plots_the_rows_it_plots_unbound(root)
+    bad_recommendations_cite_their_measurement = _results_recommendations_cite_the_measurement_unbound(root)
     bad_version_bundle_lists_only_files_it_holds = _version_bundle_lists_only_files_it_holds_unbound(root)
     bad_version_baseline_ref_is_the_prerelease = _version_baseline_ref_is_the_prerelease_unbound(root)
     bad_version_snapshot_follows_the_release_it_records = _version_snapshot_follows_the_release_it_records_unbound(root)
@@ -20921,6 +21149,9 @@ def main() -> int:
         (not bad_threads_figure_plots_its_rows,
          "a figure plots a number its own table does not: "
          + "; ".join(bad_threads_figure_plots_its_rows)),
+        (not bad_recommendations_cite_their_measurement,
+         "a recommendation cites a measurement its own table does not hold: "
+         + "; ".join(bad_recommendations_cite_their_measurement)),
         (not bad_version_bundle_lists_only_files_it_holds,
          "a version bundle lists a file it does not hold: "
          + "; ".join(bad_version_bundle_lists_only_files_it_holds)),
