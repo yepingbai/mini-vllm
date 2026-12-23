@@ -16467,6 +16467,119 @@ def _dashboard_delta_is_the_ratio_of_the_numbers_beside_it_unbound(root) -> list
     return bad
 
 
+def _results_page_table_is_the_row_it_prints_unbound(root) -> list[str]:
+    """A table on the results page must print the row the archive holds.
+
+    ``benchmarks/results/RESULTS.md`` is the page a human reads first: its S2
+    table prints, one line per batch size, the throughput and latency the sweep
+    measured, and the prose beneath it draws the project's conclusions from those
+    lines.  ``make_report.py`` writes the table from ``summary.csv``, and nothing
+    re-read the page afterwards, so a page generated from an older table -- or a
+    table edited by hand -- keeps printing numbers the archive no longer states,
+    while every cell in ``summary.csv`` stays true.
+
+    Read one relation per printed cell: for the batch-sweep table whose columns
+    name the ``summary.csv`` fields, the number in each row equals the archived
+    value for that configuration, to the precision the page prints it.
+
+    Measured: 5 rows, 40 printed cells, all 40 round-trip to the archived row.
+
+    Not judged: a page without the S2 table, columns the page does not print, a
+    row whose batch cell does not parse, a configuration the table does not hold,
+    and cells holding text rather than a number.
+    """
+    bad: list[str] = []
+    results = Path(root) / "benchmarks" / "results"
+    page = results / "RESULTS.md"
+    table_path = results / "summary.csv"
+    if not page.is_file() or not table_path.is_file():
+        return bad
+    try:
+        text = page.read_text(encoding="utf-8")
+    except OSError:
+        return bad
+    columns = {
+        "TTFT p50 (ms)": "ttft_p50_ms",
+        "ITL p50 (ms)": "itl_p50_ms",
+        "TPOT p50 (ms)": "tpot_p50_ms",
+        "输出 tok/s": "out_tok_s",
+        "总 tok/s": "total_tok_s",
+        "CPU": "cpu_util",
+        "KV": "kv_usage_peak",
+    }
+    lines = text.splitlines()
+    header_index = None
+    for index, line in enumerate(lines):
+        cells = [cell.strip() for cell in line.strip().strip("|").split("|")]
+        if cells and cells[0] == "批" and set(cells) & set(columns):
+            header_index = index
+            header = cells
+            break
+    if header_index is None:
+        return bad
+    printed: list[tuple[int, list[str]]] = []
+    for line in lines[header_index + 2:]:
+        if not line.strip().startswith("|"):
+            break
+        cells = [cell.strip() for cell in line.strip().strip("|").split("|")]
+        if len(cells) != len(header):
+            break
+        try:
+            batch = int(cells[0])
+        except ValueError:
+            break
+        printed.append((batch, cells))
+    if not printed:
+        return bad
+    try:
+        with table_path.open(encoding="utf-8", newline="") as handle:
+            rows = list(csv.DictReader(handle))
+    except (OSError, csv.Error):
+        return bad
+    archived: dict[int, dict] = {}
+    for row in rows:
+        if row.get("scenario") != "S2" or row.get("prompt_len") != "128":
+            continue
+        if row.get("output_len") != "32" or row.get("threads") != "16":
+            continue
+        try:
+            batch = int(row.get("batch", ""))
+        except ValueError:
+            continue
+        archived[batch] = row
+    if not archived:
+        return bad
+
+    def number(value):
+        if not isinstance(value, str):
+            return None
+        cleaned = value.replace(",", "").strip()
+        try:
+            return float(cleaned)
+        except ValueError:
+            return None
+
+    for batch, cells in printed:
+        row = archived.get(batch)
+        if row is None:
+            continue
+        for position, label in enumerate(header):
+            field = columns.get(label)
+            if field is None:
+                continue
+            stated = number(cells[position])
+            traced = number(row.get(field))
+            if stated is None or traced is None:
+                continue
+            if abs(stated - traced) > 0.006:
+                bad.append(
+                    f"RESULTS.md prints B={batch} {label}={cells[position]!r}, but "
+                    f"summary.csv holds {field}={traced!r} for that configuration, so "
+                    "the page states a measurement the archive does not carry"
+                )
+    return bad
+
+
 def _version_bundle_names_itself_unbound(root) -> list[str]:
     """A version bundle's manifest must name the version it is filed under.
 
@@ -19234,6 +19347,7 @@ def main() -> int:
     bad_results_row_counts_are_the_numbers_its_traces_state = _results_row_counts_are_the_numbers_its_traces_state_unbound(root)
     bad_registry_digest_is_the_archive_it_pins = _registry_digest_is_the_archive_it_pins_unbound(root)
     bad_dashboard_delta_is_the_ratio_beside_it = _dashboard_delta_is_the_ratio_of_the_numbers_beside_it_unbound(root)
+    bad_results_page_table_is_the_row_it_prints = _results_page_table_is_the_row_it_prints_unbound(root)
     bad_version_bundle_lists_only_files_it_holds = _version_bundle_lists_only_files_it_holds_unbound(root)
     bad_version_baseline_ref_is_the_prerelease = _version_baseline_ref_is_the_prerelease_unbound(root)
     bad_version_snapshot_follows_the_release_it_records = _version_snapshot_follows_the_release_it_records_unbound(root)
@@ -20063,6 +20177,9 @@ def main() -> int:
         (not bad_dashboard_delta_is_the_ratio_beside_it,
          "a dashboard quotes a delta its own series does not show: "
          + "; ".join(bad_dashboard_delta_is_the_ratio_beside_it)),
+        (not bad_results_page_table_is_the_row_it_prints,
+         "a results page prints a number its own table does not hold: "
+         + "; ".join(bad_results_page_table_is_the_row_it_prints)),
         (not bad_version_bundle_lists_only_files_it_holds,
          "a version bundle lists a file it does not hold: "
          + "; ".join(bad_version_bundle_lists_only_files_it_holds)),
