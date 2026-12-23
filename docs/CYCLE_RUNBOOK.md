@@ -57943,3 +57943,16 @@ archive 里每条带数值 `itl_p99_ms` 的 trace 都必须 > 预算。
 
 不判：没有 `RESULTS.md`；没有 `## 11.`/标题里没有预算；正文没有那句全否定（页面可以只陈述事实）；
 `itl_p99_ms` 缺失/非数值/布尔；没有 `summary` 的 trace；没有 raw 目录。
+
+## 8.153 第 000137 轮：收敛结果与发布
+
+- 施工提交 `00e78581`（读臂 + 19 个用例），T+2m50s，在 T+6 盒内；产物提交 `dbe6a047`，
+  发布提交 `6d175318`；`prerelease` 上顺次为 `0612d6b6`、`ddb01098`、`4f373174`（cherry-pick -x）。
+- 首次重建即 `problems: []`。
+- 切片：368 → 369 个文件（新增 1 个测试模块），`5881 + 19 = 5900`；
+  实际全量切片 `5900 passed in 565.59s`，与预测一致。
+- `check_release_state.py --ref HEAD` → `problems: []`；
+  `check_evidence.py` → `RESULT: PASS`，`ERRORS: 0`，`WARNINGS: 1048`（1046 条既有建议项
+  + 本轮自身两条同形建议项：A220 filed-approval 与 A56 landed-commit 缩写，历轮同形）。
+- 无 perf 主张，`perf_index: null`，ledger `decision: rejected`，`tl_signoff: REJECTED`，
+  版本链不推进（仍为 v011），B8 仍为 v011 冻结的 `78.76`。
