@@ -58104,3 +58104,25 @@ archive 里每条带数值 `itl_p99_ms` 的 trace 都必须 > 预算。
    表头明说这一列混着「该 case 比值 / 折算 index」，强加单一单位是读错。
 
 新臂：`_closed_door_evidence_resolves_as_its_legend_reads_unbound`，17 个用例。
+
+## 8.161 第 014845 轮：收敛结果与发布
+
+- 施工提交 `13258f8c`（读臂 + 17 个用例），T+3m45s，在 T+6 盒内；产物提交 `a0796c91`，
+  发布提交 `439a0f78`，另有一笔 `8af1a994` 给台账行补上时区偏移（见下）；
+  `prerelease` 上顺次为 `13258f8c`、`a0796c91`、`439a0f78`、`8af1a994`（cherry-pick -x）。
+- 本轮踩到一个自己造的顺序错：台账行的 `created_at` 用了不带偏移的本地时间，`A306` 报「无法与其它时区的行排序」；
+  改台账会让 publish 拒绝（digest 已跟踪），于是按固化路径用 `scripts/gate_registry.py` +
+  `benchmarks/make_trend/dashboard/live_dashboard/live_cycles.py` 重建派生页（第一次把生成脚本的路径写错、
+  跑到 `benchmarks/gate_registry.py`，导致 `gate_registry.json` 仍指向旧 digest、`check_evidence` 报 2 个新错误；
+  按正确路径重跑后 `problems: []`、`RESULT: PASS`）。
+- 第一次全量切片是在这次改台账**期间**跑的，5 个读 digest / 台账完整性的用例因此读到半改状态而红
+  （`test_gate_registry`、`test_ledger_integrity`、`check_release_state_registry_digest`、
+  `check_evidence_scan_scope`）；改完重建后单跑这 4 个文件 68 项全绿，再整轮重跑切片即全绿。
+  教训：切片跑起来之后不要再动台账与派生页。
+- 切片：372 → 373 个文件（新增 1 个测试模块），`5958 + 17 = 5975`；
+  实际全量切片 `5975 passed in 572.14s`，与预测一致。
+- `check_release_state.py --ref HEAD` → `problems: []`；
+  `check_evidence.py` → `RESULT: PASS`，`ERRORS: 0`，`WARNINGS: 1058`（1056 条既有建议项
+  + 本轮自身两条同形建议项：A220 filed-approval 与 A56 landed-commit 缩写，历轮同形）。
+- 无 perf 主张，`perf_index: null`，ledger `decision: rejected`，`tl_signoff: REJECTED`，
+  版本链不推进（仍为 v011），B8 仍为 v011 冻结的 `78.76`。
