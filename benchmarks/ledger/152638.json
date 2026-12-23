@@ -51,7 +51,7 @@
  "gate_duration_s": null,
  "base_sha": "0f97dffc07203bb6c2a862b8da929c1e0bcee3ba",
  "changed_files": [
-  "benchmarks/ledger/f152638.json",
+  "benchmarks/ledger/152638.json",
   "benchmarks/results/gates/152638/no_gate.json",
   "benchmarks/results/gates/152638/proposals.json",
   "benchmarks/results/gates/152638/proposals_decision.json",
