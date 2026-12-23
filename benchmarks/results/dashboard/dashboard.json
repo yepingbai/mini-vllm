@@ -1,9 +1,9 @@
 {
- "generated_at": "2026-12-23T19:38:29+0800",
+ "generated_at": "2026-12-23T19:43:17+0800",
  "git": {
-  "branch": "bench-dev-improved-193300-agent1",
-  "head_sha": "3866ff1a",
-  "head_subject": "bench: check the published release standard is the gate it enforces"
+  "branch": "prerelease",
+  "head_sha": "8e07764a",
+  "head_subject": "bench: point cycle 193300's ledger row at its own receipt"
  },
  "summary": {
   "cycles": 1714,
