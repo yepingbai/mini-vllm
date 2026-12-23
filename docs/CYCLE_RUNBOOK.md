@@ -57515,4 +57515,16 @@ S6on/S6off 各 1 份）——全部对上，0 处不符。
 
 ## 8.129 第 191214 轮：收敛结果与发布
 
-- 施工提交 `ae6d4800`（T+2m21s，在 T+6 盒内）。
+- 施工提交 `ae6d4800`（T+2m21s，在 T+6 盒内）；产物提交 `fd11a1f8`；决策提交 `5fce687a`
+  （`prerelease` 上顺次为 `6dd4209d`、`e3760ebc`、`467587ee`）。
+- 预测切片时把 `5664 + 17` 写成了 `5683`：合入后 `check_release_state` 立刻以
+  「new-test count 不是它报告的增量（5664 → 5683 是 19）」打回。改成正确的 `5681` 后重发布
+  （`865845cb` 修数、`041357ea` 重建 registry；第一次重发布曾被"ledger 只追加"挡住，
+  因为改的是已跟踪行——把修正先提交成一行历史，再发布才通过）。
+- 切片：356 → 357 个文件（新增 1 个测试模块），`5664 + 17 = 5681`；
+  实际全量切片 `5681 passed in 551.35s`，与修正后的预测一致。
+- `check_release_state.py --ref HEAD` → `problems: []`；
+  `check_evidence.py` → `RESULT: PASS`，`ERRORS: 0`，`WARNINGS: 1023`（全部为既有建议项，
+  其中 A220 是本轮自身的 filed-approval 建议项，历轮同形）。
+- 无 perf 主张，`perf_index: null`，ledger `decision: rejected`，`tl_signoff: REJECTED`，
+  版本链不推进（仍为 v011），B8 仍为 v011 冻结的 `78.76`。
