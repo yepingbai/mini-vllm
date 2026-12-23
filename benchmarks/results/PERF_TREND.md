@@ -7,7 +7,7 @@
 
 - 最近 accepted：`033005`，perf_index **1.100**
 - 累计 accepted 倍数（几何链乘，非端到端）：**2.837×**——11 版逐轮同轮 ABBA 比值连乘，非端到端 A/B；端点实测 2.01×（95% CI 1.90–2.11，gates/204001）
-- accepted / 总轮次：**11 / 1711**
+- accepted / 总轮次：**11 / 1712**
 - 最新 B1：**15.94 tok/s**；B8：**78.76 tok/s**；prefill512 TTFT：**902 ms**（最后一条 accepted：`033005` · 2026-12-03）
 
 ## perf_index 曲线
@@ -1808,6 +1808,7 @@ TL 批的是 `lane7-030321-row-dependent-decode-panel-count`：把 `mini_vllm/la
 | 1709 | `170603` | 2026-12-23T17:09:33 | rejected | — | — → — | — → — | — → — | None/None | read-only reporting surface only: one more reader arm on the registry page (its summary block must be the census gate_registry.json records); no runtime or scheduling change, so no perf claim and no version bump |
 | 1710 | `173351` | 2026-12-23T17:38:44 | rejected | — | — → — | — → — | — → — | None/None | read-only reporting surface only: one more reader arm on the results page (its per-stage breakdown must be the step records it says it summed); no runtime or scheduling change, so no perf claim and no version bump |
 | 1711 | `180619` | 2026-12-23T18:09:57 | rejected | — | — → — | — → — | — → — | None/None | read-only reporting surface only: one more reader arm on a figure (its plotted points must be the summary.csv rows it plots); no runtime or scheduling change, so no perf claim and no version bump |
+| 1712 | `184351` | 2026-12-23T18:49:53 | rejected | — | — → — | — → — | — → — | None/None | read-only reporting surface only: one more reader arm on the recommendations table (each cited figure must be the measurement row it cites); no runtime or scheduling change, so no perf claim and no version bump |
 
 ## 读图规则
 
