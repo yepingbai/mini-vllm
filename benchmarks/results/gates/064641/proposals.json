@@ -1,0 +1,50 @@
+{
+ "run_id": "064641",
+ "cycle": "064641",
+ "branch": "bench-dev-improved-064641-agent1",
+ "filed_at": "2026-12-24T06:47:43+08:00",
+ "proposals": [
+  {
+   "id": "064641-p1",
+   "lane": "release",
+   "title": "发布标准的精度门槛必须是冻结集自己的数字",
+   "relation": "RELEASE_STANDARD §3 `12 条`/`16 tokens`/`12/12` -> golden.json 的用例数、max_new_tokens、每条 token 数",
+   "measured": {
+    "binds": 14,
+    "breaks": 0,
+    "detail": "页面 12 条/16 tokens/12/12；golden 12 用例、max_new_tokens 16、每条 expected_token_ids 16，0 不一致"
+   },
+   "read_only": true,
+   "one_variable": true,
+   "filed_at": "2026-12-24T06:47:43+08:00"
+  },
+  {
+   "id": "064641-p2",
+   "lane": "release",
+   "title": "Runbook 新臂小节引的臂名与测试模块必须存在",
+   "relation": "CYCLE_RUNBOOK 里 `_..._unbound` 与 `tests/test_*.py` 引用 -> 脚本里的 def / 树里的模块",
+   "measured": {
+    "binds": 154,
+    "breaks": 3,
+    "detail": "154 个不同臂名里 3 个已被改名（`_gate_rounds_balance_the_position_unbound` 等）；348 个不同测试模块里 20 个不在树上（`tests/test_sampler.py` 等旧名），runbook 追加式不可改"
+   },
+   "read_only": true,
+   "one_variable": true,
+   "filed_at": "2026-12-24T06:47:43+08:00"
+  },
+  {
+   "id": "064641-p3",
+   "lane": "methodology",
+   "title": "读取臂的 findings 文案必须全局唯一",
+   "relation": "每条 `(not bad_X, \"...\": )` 的文案 -> 全脚本只出现一次",
+   "measured": {
+    "binds": 351,
+    "breaks": 1,
+    "detail": "351 条文案里只有 1 条重复（`a decision rejects a proposal its round never filed: ` 出现两次），绑定面太薄且要先开一个祖父项"
+   },
+   "read_only": true,
+   "one_variable": true,
+   "filed_at": "2026-12-24T06:47:43+08:00"
+  }
+ ]
+}

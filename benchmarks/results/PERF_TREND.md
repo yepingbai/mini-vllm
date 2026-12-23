@@ -7,7 +7,7 @@
 
 - 最近 accepted：`033005`，perf_index **1.100**
 - 累计 accepted 倍数（几何链乘，非端到端）：**2.837×**——11 版逐轮同轮 ABBA 比值连乘，非端到端 A/B；端点实测 2.01×（95% CI 1.90–2.11，gates/204001）
-- accepted / 总轮次：**11 / 1738**
+- accepted / 总轮次：**11 / 1739**
 - 最新 B1：**15.94 tok/s**；B8：**78.76 tok/s**；prefill512 TTFT：**902 ms**（最后一条 accepted：`033005` · 2026-12-03）
 
 ## perf_index 曲线
@@ -1835,6 +1835,7 @@ TL 批的是 `lane7-030321-row-dependent-decode-panel-count`：把 `mini_vllm/la
 | 1736 | `052754` | 2026-12-24T05:29:12 | rejected | — | — → — | — → — | — → — | None/None | 只读工具轮：新增发布标准条款号读取臂，无 perf 主张（timed path 已测穷） |
 | 1737 | `060202` | 2026-12-24T06:02:59 | rejected | — | — → — | — → — | — → — | None/None | 只读工具轮：新增干活 Agent 名册数量读取臂，无 perf 主张（timed path 已测穷） |
 | 1738 | `062415` | 2026-12-24T06:25:24 | rejected | — | — → — | — → — | — → — | None/None | 只读工具轮：新增台账门禁词表读取臂，无 perf 主张（timed path 已测穷） |
+| 1739 | `064641` | 2026-12-24T06:47:43 | rejected | — | — → — | — → — | — → — | None/None | 只读工具轮：新增发布门槛↔冻结集读取臂，无 perf 主张（timed path 已测穷） |
 
 ## 读图规则
 

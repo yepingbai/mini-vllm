@@ -1,0 +1,38 @@
+{
+ "run_id": "064641",
+ "cycle": "064641",
+ "branch": "bench-dev-improved-064641-agent1",
+ "base_sha": "cee9df00654e23d4c5a0044485b3ee5886c0c028",
+ "filed": [
+  "064641-p1",
+  "064641-p2",
+  "064641-p3"
+ ],
+ "lane_count": 3,
+ "approved": {
+  "id": "064641-p1",
+  "title": "发布标准的精度门槛必须是冻结集自己的数字",
+  "landed": {
+   "commit": "8ca3ecd5",
+   "files": [
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_standard_golden_bar.py",
+    "docs/CYCLE_RUNBOOK.md"
+   ]
+  }
+ },
+ "rejected": [
+  {
+   "id": "064641-p2",
+   "reason": "读法被自己的测量否掉：154 个臂名里 3 个是改名前的旧名、348 个测试模块里 20 个不在树上，而 runbook 追加式不能就地改；立臂即背 23 个祖父项，不占名额"
+  },
+  {
+   "id": "064641-p3",
+   "reason": "关系成立但绑定面太薄：351 条文案只 1 条重复，为它单开一个祖父项不划算；p1 把「发布出去的门槛」与「TL 保护区的集」绑在一起，绑得更实，本轮只批 p1"
+  }
+ ],
+ "one_variable": true,
+ "tl_approval": "APPROVED:064641-p1",
+ "tl_signoff": "APPROVED",
+ "decided_at": "2026-12-24T06:47:43+08:00"
+}
