@@ -58469,3 +58469,16 @@ ledger 里同名 `.txt`、gate 下同名普通文件都不算数，都会立刻�
 实测：页面 16 处引用、12 个不同文件，文件都在树上，行号都在文件内，0 处悬空。
 新臂 `_standard_file_line_citations_resolve_unbound`，16 个用例
 （文件不在树上、行号越过末行、行号写 0、两个悬空引用、没有行号的引用、反引号里的普通词，都会立刻被判出）。
+
+## 8.184 第 073121 轮：收敛结果与发布
+
+- 施工提交 `843fb689`（`路径:行号` 引用↔树 臂 + 16 个用例 + 8.183 节），T+1m58s，在 T+6 盒内；
+  产物提交随后记作 `HEAD`（提案、裁决、`no_gate.json`、`pytest.json`、台账行、发布投影）。
+- 切片：383 → 384 个文件（新增 1 个测试模块），`6144 + 16 = 6160`；
+  实际全量切片 `6160 passed in 597.57s`，与 `pytest.json` 的预测一致。
+- `check_release_state.py --ref HEAD` → `problems: []`；
+  `check_evidence.py benchmarks/results/gates/073121 benchmarks/ledger/073121.json`
+  → `RESULT: PASS`，`ERRORS: 0`，`WARNINGS: 1082`（既有建议项 + 本轮自身两条同形建议项：
+  A220 filed-approval 与 A56 landed-commit 缩写，历轮同形）。
+- 无 perf 主张，`perf_index: null`，ledger `decision: rejected`，`tl_signoff: APPROVED`（提案批准，
+  裁决为 rejected），版本链不推进（仍为 v011），B8 仍为 v011 冻结的 `78.76`；`prerelease` 推进到本轮产物提交。
