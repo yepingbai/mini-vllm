@@ -1,0 +1,80 @@
+{
+  "schema_version": 1,
+  "run_id": "113139",
+  "cycle": "113139",
+  "created_at": "2026-12-23T11:33:56+08:00",
+  "branch": "bench-dev-improved-113139-agent1",
+  "proposal_id": "113139-p1",
+  "agent": "agent1",
+  "tl_approval": "APPROVED:113139-p1",
+  "tl_signoff": "REJECTED",
+  "decision": "rejected",
+  "reason": "read-only reporting surface only: one more reader arm on the archive (a raw record's stated configuration must be the one its filename encodes); no runtime or scheduling change, so no perf claim and no version bump",
+  "notes": "arm `_raw_record_is_the_run_its_filename_names_unbound`: 32 raw files carry the full name pattern and a summary first line, all 160 named configurations match the configuration they state; scope 340 -> 341 files; 5392 + 17 = 5409; runbook sections 8.096 (arm) and 8.097 (result) added this round",
+  "kind": "no_gate",
+  "config": null,
+  "provenance": null,
+  "rounds": null,
+  "model": {
+    "path": null,
+    "sha256": null
+  },
+  "gate_artifact": "benchmarks/results/gates/113139/no_gate.json",
+  "perf_index": null,
+  "candidate": null,
+  "baseline": null,
+  "metrics": null,
+  "accuracy": {
+    "passed": null,
+    "exact": null,
+    "total": null,
+    "token_agreement": null,
+    "mode": null,
+    "git_commit": null,
+    "model_sha256": null,
+    "golden_sha256": null,
+    "invalid_token_ids": null
+  },
+  "failure_reasons": [
+    "no_perf_claim"
+  ],
+  "gates": {
+    "G0_scope": true,
+    "G1_tests": true,
+    "G2_accuracy": false,
+    "G3_performance": false,
+    "G4_reproducibility": null,
+    "G5_review": false,
+    "G6_merge": false
+  },
+  "main_touched": false,
+  "gate_duration_s": null,
+  "base_sha": "10afc24a580ef83f0e4e1e5afbf572e8595334d4",
+  "changed_files": [
+    "benchmarks/ledger/113139.json",
+    "benchmarks/results/gates/113139/no_gate.json",
+    "benchmarks/results/gates/113139/proposals.json",
+    "benchmarks/results/gates/113139/proposals_decision.json",
+    "benchmarks/results/gates/113139/pytest.json",
+    "docs/CYCLE_RUNBOOK.md",
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_raw_filename.py"
+  ],
+  "timed_path_untouched": true,
+  "one_variable": true,
+  "passed": false,
+  "proposals": {
+    "approved": "113139-p1",
+    "filed": [
+      "113139-p1",
+      "113139-p2",
+      "113139-p3"
+    ],
+    "record": "benchmarks/results/gates/113139/proposals_decision.json"
+  },
+  "test_suite": {
+    "files": 341,
+    "passed": 5409,
+    "failed": 0
+  }
+}

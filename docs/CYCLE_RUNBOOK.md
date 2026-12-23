@@ -56979,3 +56979,18 @@ id 清单，`proposals.approved` 是 TL 放行的那一个。臂把 `filed` 对�
   其中 A220 是本轮自身的 filed-approval 建议项，历轮同形）。
 - 无 perf 主张，`perf_index: null`，ledger `decision: rejected`，`tl_signoff: REJECTED`，
   版本链不推进（仍为 v011）。
+
+## 8.096 第 113139 轮：raw 记录写的配置，必须是它文件名编码的那次运行
+
+关系：前几轮读的是账本、回执与盘存，这一轮读最底层的素材本身。
+`benchmarks/results/raw/` 把每次运行存成 `S<场景>_B<批>_L<提示长>_out<输出长>_T<线程>_r<重复>.jsonl`，
+文件第一行又用 scenario / batch / prompt_len / output_len / threads 把同一次运行复述一遍。
+archive 的每个读者都按文件名挑文件——`make_report.py` 拿这些 summary 造 `summary.csv`，
+对比表按线程数给运行配对——于是一份名为 `T8` 却写着 `threads: 16` 的记录是两次运行：
+表格按找到它的名字引用，报出的却是没人点过的另一次运行的数。
+
+按文件名字段读一条关系：summary 行写的值，等于它自己文件名编码的值。
+只比文件名编码了、行也写了的字段；重复序号不读，因为它数的重复，行里没有对应的数。
+
+实测：32 个 raw 文件带完整名字模式且首行是 summary，它们点出的 160 个配置与它们写下的配置全一致。
+新臂：`_raw_record_is_the_run_its_filename_names_unbound`，17 个用例。
