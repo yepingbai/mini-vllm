@@ -1,0 +1,47 @@
+{
+ "run_id": "152638",
+ "cycle": "152638",
+ "branch": "bench-dev-improved-152638-agent1",
+ "filed_at": "2026-12-23T15:31:31+08:00",
+ "proposals": [
+  {
+   "id": "152638-p1",
+   "lane": "correctness",
+   "title": "RESULTS.md 结论摘要里的数，必须是它点名的那一行印的数",
+   "relation": "RESULTS.md section-1 claim value == summary.csv[named config][field] at printed precision; stated percentage/multiple == ratio of the two numbers printed in the same sentence",
+   "measured": {
+    "binds": 6,
+    "breaks": 0
+   },
+   "read_only": true,
+   "one_variable": true,
+   "filed_at": "2026-12-23T15:31:31+08:00"
+  },
+  {
+   "id": "152638-p2",
+   "lane": "tooling",
+   "title": "S9 段落里的 L2/L1 吞吐比，必须是它括号里那两个数的比值",
+   "relation": "section-8 ratio == out_tok_s(L2)/out_tok_s(L1)",
+   "measured": {
+    "binds": 2,
+    "breaks": 1
+   },
+   "read_only": true,
+   "one_variable": true,
+   "filed_at": "2026-12-23T15:31:31+08:00"
+  },
+  {
+   "id": "152638-p3",
+   "lane": "tooling",
+   "title": "摘要里的 roofline 上界 28.1 必须等于读带宽除以每步读取字节",
+   "relation": "stated roofline == 68.1 GB/s / 2.42 GB",
+   "measured": {
+    "binds": 2,
+    "breaks": 0
+   },
+   "read_only": true,
+   "one_variable": true,
+   "filed_at": "2026-12-23T15:31:31+08:00"
+  }
+ ]
+}

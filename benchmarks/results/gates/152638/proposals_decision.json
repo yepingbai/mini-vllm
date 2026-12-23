@@ -1,0 +1,38 @@
+{
+ "run_id": "152638",
+ "cycle": "152638",
+ "branch": "bench-dev-improved-152638-agent1",
+ "base_sha": "0f97dffc07203bb6c2a862b8da929c1e0bcee3ba",
+ "filed": [
+  "152638-p1",
+  "152638-p2",
+  "152638-p3"
+ ],
+ "lane_count": 3,
+ "approved": {
+  "id": "152638-p1",
+  "title": "RESULTS.md 结论摘要里的数，必须是它点名的那一行印的数",
+  "landed": {
+   "commit": "07bbc460",
+   "files": [
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_results_headline.py",
+    "docs/CYCLE_RUNBOOK.md"
+   ]
+  }
+ },
+ "rejected": [
+  {
+   "id": "152638-p2",
+   "reason": "2 处里有 1 处不符（页面印 0.97，而 12.34/12.79=0.965），且句子里的 12.3/12.8 是四舍五入后的值，比的底数到底是表里那两格还是句子里那两个数说不清，口径不明不能立臂"
+  },
+  {
+   "id": "152638-p3",
+   "reason": "2 处都成立、0 破例，但它读的是本轮批准臂点名的同一批句子里紧邻的那个数，同一张页面的同一个读法，一轮只做一个变量，留作后续候选"
+  }
+ ],
+ "one_variable": true,
+ "tl_approval": "APPROVED:152638-p1",
+ "tl_signoff": "APPROVED",
+ "decided_at": "2026-12-23T15:31:31+08:00"
+}
