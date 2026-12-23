@@ -57366,3 +57366,23 @@ torch/transformers/Python 版本、kernel 串、torch intra-op 与 inter-op 线�
   其中 A220 是本轮自身的 filed-approval 建议项，历轮同形）。
 - 无 perf 主张，`perf_index: null`，ledger `decision: rejected`，`tl_signoff: REJECTED`，
   版本链不推进（仍为 v011），B8 仍为 v011 冻结的 `78.76`。
+
+## 8.120 第 170603 轮：登记页的汇总块，必须是它自己那张表数出来的普查
+
+关系：上一轮读的是"这台机器是什么"，这一轮回到登记页，读它开头的汇总块。
+`benchmarks/results/GATE_REGISTRY.md` 第一屏是一张汇总表：有多少条 ledger 条目、
+多少条 G4 绿点可以引用、多少条实测但不稳定、多少条记录了 true 却在结构上没测、
+多少条未评估、多少条带 metrics、其中多少条改变了判定、多少条把实测干净误判成失败、
+以及多少条 `recorded_g4` 与 `structural_g4` 不一致。
+这些数字是读者最先引用的一屏，而 `gate_registry.json` 是同一份普查的机器形态，
+所有下游读档的臂读的都是 JSON。表下面的全表有臂，汇总块没有，
+于是全表每一行都对、开头那九个数字却可以各走各的。
+
+读一条关系（每个计数一条）：汇总块里的每个数字等于 `gate_registry.json`
+用 `len(entries)`、`by_status` 和条目自身派生出来的那个计数。
+
+实测：1708 条条目上 9 个计数，9 个都能从登记册重算出来。
+新臂：`_registry_page_summary_is_the_census_it_reports_unbound`，17 个用例。
+
+不判：没有汇总块的页面、解析不了或不带条目列表的登记册、页面不印的那一行、
+以及格子里没有数字的行。
