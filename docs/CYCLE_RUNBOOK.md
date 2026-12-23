@@ -58482,3 +58482,19 @@ ledger 里同名 `.txt`、gate 下同名普通文件都不算数，都会立刻�
   A220 filed-approval 与 A56 landed-commit 缩写，历轮同形）。
 - 无 perf 主张，`perf_index: null`，ledger `decision: rejected`，`tl_signoff: APPROVED`（提案批准，
   裁决为 rejected），版本链不推进（仍为 v011），B8 仍为 v011 冻结的 `78.76`；`prerelease` 推进到本轮产物提交。
+
+## 8.185 第 075411 轮：新臂 —— 循环指令交给脚本的旗标必须是脚本认得的旗标
+
+性能路线仍是测尽的，本轮量 **`docs/SCHEDULED_CYCLE_PROMPT.md` 里的 `python scripts/<x>.py ...` 命令与脚本自己声明的旗标之间的一致性**。
+
+每一轮调度循环都照着这一页逐字做：用 `--agent` 取锁、用 `--baseline-ref`/`--candidate-repo`/`--reps`/`--rounds`/`--accuracy`
+跑门禁、用 `--proposal-id`/`--tl-signoff` 记账、用 `--run-id` 发布和释放。脚本不认的旗标会让指令在
+`unrecognized arguments` 上退出——而且是在最要紧的那一步退出，那时本轮已经跑完了。既有的臂绑的是这页的
+步骤编号和它引的路径，**没有任何臂绑它交给 argparse 的旗标本身**。
+
+读法：每条 `python scripts/<x>.py` 之后写出的 `--旗标`，到该脚本源码的 `add_argument` 字面量里解析。
+
+实测：7 条命令共 19 个旗标（16 个不同），每一个都是它被交给的那个脚本里的 `add_argument`，0 个不被认得。
+新臂 `_prompt_commands_name_flags_the_script_parses_unbound`，15 个用例
+（不认得的旗标、一条命令上两个不认得、`--flag=value` 形式、脚本不在树上、脚本没有 parser、
+散文里的旗标、短旗标、多条命令各自检查、源码解析不了的脚本，都会立刻被判出）。

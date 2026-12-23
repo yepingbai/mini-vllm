@@ -29,7 +29,7 @@ silently multiplying the chain.
 
 from __future__ import annotations
 
-import argparse, csv, hashlib, json, math, os, re, subprocess, sys
+import argparse, ast, csv, hashlib, json, math, os, re, subprocess, sys
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
@@ -19522,6 +19522,68 @@ def _standard_file_line_citations_resolve_unbound(root) -> list[str]:
     return bad
 
 
+def _prompt_commands_name_flags_the_script_parses_unbound(root) -> list[str]:
+    """A command the cycle prompt hands the operator must be a command that runs.
+
+    ``docs/SCHEDULED_CYCLE_PROMPT.md`` is the page every scheduled cycle follows
+    literally: it hands the operator seven ``python scripts/<x>.py ...`` lines --
+    take the lock with ``--agent``, gate with ``--baseline-ref``/``--candidate-repo``
+    /``--reps``/``--rounds``/``--accuracy``, file the row with ``--proposal-id``
+    /``--tl-signoff``, publish with ``--run-id``, release with ``--run-id``.  A flag
+    the named script's parser does not accept makes the instruction exit on
+    ``unrecognized arguments`` -- and it does so at the step that matters, after
+    the round already ran.  The arms that read the prompt bind its step numbering
+    and the paths it cites; nothing bound the **flags** it hands over to argparse.
+
+    Read: every ``--flag`` written after a ``python scripts/<x>.py`` invocation,
+    resolved against the ``add_argument`` literals in that script's own source.
+
+    Measured: seven invocations name 19 flags (16 distinct), every one of them is
+    an ``add_argument`` in the script it is handed to, 0 unparsed.
+
+    Not judged: no ``docs/SCHEDULED_CYCLE_PROMPT.md``; an invocation whose script
+    is not in the tree (the prompt-path arm binds that); whether a flag's *value*
+    is legal, and flags in prose outside a ``python scripts/<x>.py`` command line,
+    which the runbook bind when it quotes them.
+    """
+    bad: list[str] = []
+    page = Path(root) / "docs" / "SCHEDULED_CYCLE_PROMPT.md"
+    if not page.is_file():
+        return bad
+    try:
+        text = page.read_text(encoding="utf-8", errors="replace")
+    except (OSError, UnicodeDecodeError):
+        return bad
+    for script, rest in re.findall(
+        r"python\s+(scripts/[A-Za-z0-9_]+\.py)([^`\n]*)", text
+    ):
+        path = Path(root) / script
+        if not path.is_file():
+            continue
+        try:
+            tree = ast.parse(path.read_text(encoding="utf-8", errors="replace"))
+        except (OSError, SyntaxError, UnicodeDecodeError, ValueError):
+            continue
+        parsed: set[str] = set()
+        for node in ast.walk(tree):
+            if not isinstance(node, ast.Call):
+                continue
+            func = node.func
+            if not isinstance(func, ast.Attribute) or func.attr != "add_argument":
+                continue
+            for arg in node.args:
+                value = getattr(arg, "value", None)
+                if isinstance(value, str) and value.startswith("-"):
+                    parsed.add(value.split("=", 1)[0])
+        for flag in re.findall(r"(--[A-Za-z0-9_-]+)", rest):
+            if flag not in parsed:
+                bad.append(
+                    "docs/SCHEDULED_CYCLE_PROMPT.md hands %s the flag %s, but %s "
+                    "declares no such add_argument" % (script, flag, script)
+                )
+    return bad
+
+
 def _version_bundle_names_itself_unbound(root) -> list[str]:
     """A version bundle's manifest must name the version it is filed under.
 
@@ -22325,6 +22387,7 @@ def main() -> int:
     bad_standard_golden = _standard_states_the_golden_set_the_tree_holds_unbound(root)
     bad_standard_runs = _standard_cites_runs_the_archive_files_unbound(root)
     bad_standard_citations = _standard_file_line_citations_resolve_unbound(root)
+    bad_prompt_flags = _prompt_commands_name_flags_the_script_parses_unbound(root)
     bad_version_bundle_lists_only_files_it_holds = _version_bundle_lists_only_files_it_holds_unbound(root)
     bad_version_baseline_ref_is_the_prerelease = _version_baseline_ref_is_the_prerelease_unbound(root)
     bad_version_snapshot_follows_the_release_it_records = _version_snapshot_follows_the_release_it_records_unbound(root)
@@ -23262,6 +23325,9 @@ def main() -> int:
         (not bad_standard_citations,
          "the standard cites a line the tree does not hold: "
          + "; ".join(bad_standard_citations)),
+        (not bad_prompt_flags,
+         "the cycle prompt names a flag its script does not parse: "
+         + "; ".join(bad_prompt_flags)),
         (not bad_version_bundle_lists_only_files_it_holds,
          "a version bundle lists a file it does not hold: "
          + "; ".join(bad_version_bundle_lists_only_files_it_holds)),
