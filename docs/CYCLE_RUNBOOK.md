@@ -56847,3 +56847,17 @@ id 清单，`proposals.approved` 是 TL 放行的那一个。臂把 `filed` 对�
   其中 A220 是本轮自身的 filed-approval 建议项，历轮同形）。
 - 无 perf 主张，`perf_index: null`，ledger `decision: rejected`，`tl_signoff: REJECTED`，
   版本链不推进（仍为 v011）。
+
+## 8.086 第 092400 轮：回执引用的结果行就是它旁边那个 passed 计数
+
+关系：`gates/<run>/` 里的回执把这一轮跑出来的结果说了两遍——`result` 是 pytest 打出来的那一行
+（`994 passed, 1 warning in 36.10s`），`passed` 是同一件事作为数字记在旁边。读引用行的臂只读
+轮次自己那份 `pytest.json` 的 `raw`，没有一条臂读过块里的 `result`。于是一份回执可以在一个
+不是那一行的数字上引用一行绿色：看板印数字、正文引那一行，同一份回执的两半对这一轮的绿各说
+各的。
+
+按块读一条关系：块里写了 `result`（以通过件数开头的那一行）又写了 `passed`（整数件数）时，
+这一行带的件数就是记在它旁边的那个数字。
+
+实测：回执里共 192 个块引用这样的行并记着 `passed`，每一处的引用都带着旁边那个数字。
+新臂：`_quoted_result_line_is_the_passed_count_beside_it_unbound`，17 个用例。

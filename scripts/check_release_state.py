@@ -15436,6 +15436,70 @@ def _pytest_new_tests_are_the_growth_it_reports_unbound(root) -> list[str]:
     return bad
 
 
+def _quoted_result_line_is_the_passed_count_beside_it_unbound(root) -> list[str]:
+    """A suite block's quoted result line must carry the passed count it files.
+
+    The receipts in ``gates/<run>/`` quote the run twice: ``result`` is the line
+    pytest printed -- ``994 passed, 1 warning in 36.10s`` -- and ``passed`` is the
+    same outcome filed as a number beside it.  The arm that reads quoted lines
+    reads ``raw`` on the round's own ``pytest.json``; no arm reads a block's
+    ``result`` at all, so a receipt can quote a green line over a number that is
+    not that line's: the board prints the number, the prose quotes the run, and
+    the two halves of one receipt disagree about how much green the round had.
+
+    Read one relation per block: where a block states ``result`` (a line led by
+    a count of passed tests) and ``passed`` (an integer count), the line's count
+    is the number filed beside it.
+
+    Measured: 192 blocks across the receipts quote such a line beside a passed
+    count, and every quote carries the number beside it.
+
+    Not judged: a block without ``result``, a line that does not open with a
+    passed-test count, a ``passed`` that is not an integer (``true`` is an
+    integer in Python and is not a count), a block reached through a value that
+    is not a mapping or a list, and a file whose shape is not an object.
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    if not gates.is_dir():
+        return bad
+    quoted_re = re.compile(r"\s*(\d+)\s+passed\b")
+
+    def blocks(doc):
+        stack = [doc]
+        while stack:
+            node = stack.pop()
+            if isinstance(node, dict):
+                if "result" in node:
+                    yield node
+                stack.extend(node.values())
+            elif isinstance(node, list):
+                stack.extend(node)
+
+    for path in sorted(gates.glob("*/*.json")):
+        doc = load(path)
+        if not isinstance(doc, dict):
+            continue
+        for block in blocks(doc):
+            line = block.get("result")
+            if not isinstance(line, str):
+                continue
+            found = quoted_re.match(line)
+            if not found:
+                continue
+            passed = block.get("passed")
+            if not isinstance(passed, int) or isinstance(passed, bool):
+                continue
+            quoted = int(found.group(1))
+            if quoted != passed:
+                bad.append(
+                    f"{path.parent.name}: {path.name} quotes {quoted} passed but files "
+                    f"{passed} beside it, so the receipt's own line and its own count "
+                    "are two different runs"
+                )
+    return bad
+
+
 def _version_bundle_names_itself_unbound(root) -> list[str]:
     """A version bundle's manifest must name the version it is filed under.
 
@@ -18190,6 +18254,7 @@ def main() -> int:
     bad_accuracy_flag_is_the_verdict_its_own_block_records = _accuracy_flag_is_the_verdict_its_own_block_records_unbound(root)
     bad_pytest_suite_size_is_the_counts_it_reports = _pytest_suite_size_is_the_counts_it_reports_unbound(root)
     bad_pytest_new_tests_are_the_growth_it_reports = _pytest_new_tests_are_the_growth_it_reports_unbound(root)
+    bad_quoted_result_line_is_the_passed_count_beside_it = _quoted_result_line_is_the_passed_count_beside_it_unbound(root)
     bad_version_bundle_lists_only_files_it_holds = _version_bundle_lists_only_files_it_holds_unbound(root)
     bad_version_baseline_ref_is_the_prerelease = _version_baseline_ref_is_the_prerelease_unbound(root)
     bad_version_snapshot_follows_the_release_it_records = _version_snapshot_follows_the_release_it_records_unbound(root)
@@ -18980,6 +19045,9 @@ def main() -> int:
         (not bad_pytest_new_tests_are_the_growth_it_reports,
          "a pytest record's new-test count is not the growth it reports: "
          + "; ".join(bad_pytest_new_tests_are_the_growth_it_reports)),
+        (not bad_quoted_result_line_is_the_passed_count_beside_it,
+         "a receipt's quoted result line is not the passed count it files: "
+         + "; ".join(bad_quoted_result_line_is_the_passed_count_beside_it)),
         (not bad_version_bundle_lists_only_files_it_holds,
          "a version bundle lists a file it does not hold: "
          + "; ".join(bad_version_bundle_lists_only_files_it_holds)),
