@@ -19234,6 +19234,93 @@ def _agent_table_files_the_count_the_page_claims_unbound(root) -> list[str]:
     return bad
 
 
+def _ledger_gate_keys_name_a_gate_the_standard_files_unbound(root) -> list[str]:
+    """Every gate a ledger row ticks must be a gate the standard's table files.
+
+    ``docs/RELEASE_STANDARD.md`` §1 lists the gates as ``G0``..``G7``, and the
+    prose under the table says ``G0–G6`` is what merging to ``prerelease``
+    requires while ``G7`` is release-to-main.  The ledger writes its square as
+    ``G0_scope``.. ``G6_merge``, so each key's prefix is a citation of that
+    table.  ``_gate_flags_name_the_standard_checks_unbound`` compares the keys
+    to a **literal** seven-name list inside the verifier; nothing read the page
+    those names were copied from.  Insert a gate into the table, drop one, or
+    renumber the range in the prose, and the archive keeps ticking a vocabulary
+    the standard no longer publishes -- both sides still parse, and the row's
+    square still adds up.
+
+    Read: the ``| G<n> |`` rows of the standard's table must run G0..GN; the
+    prose range ``G<a>–G<b>`` must name rows the table files and must be the
+    block that starts at its first row; and every ledger row's ``gates`` key
+    prefix must be one of those rows.
+
+    Measured: the table files 8 rows G0..G7, the prose range is G0–G6, and the
+    1578 rows carrying a square use 7 distinct prefixes (G0..G6), 0 of them a
+    gate the table does not name.
+
+    Not judged: no ``docs/RELEASE_STANDARD.md``; a page whose table files no
+    numbered gate; a prose sentence with no range; a row without a ``gates``
+    block; the check names after the prefix (``_scope``, ``_tests``), which the
+    literal-list arm above owns.
+    """
+    bad: list[str] = []
+    page = Path(root) / "docs" / "RELEASE_STANDARD.md"
+    if not page.is_file():
+        return bad
+    try:
+        text = page.read_text(encoding="utf-8", errors="replace")
+    except OSError:
+        return bad
+    filed = [int(m.group(1)) for m in re.finditer(r"^\|\s*G(\d+)\s*\|", text, re.M)]
+    if not filed:
+        return bad
+    for place, number in enumerate(filed):
+        if number != place:
+            bad.append(
+                "the standard's gate table files G%d where G%d belongs"
+                % (number, place)
+            )
+    span = None
+    for match in re.finditer(r"G(\d+)\s*[–—-]\s*G(\d+)", text):
+        span = (int(match.group(1)), int(match.group(2)))
+        break
+    if span is not None:
+        low, high = span
+        if low not in filed or high not in filed:
+            bad.append(
+                "the standard's merge range names G%d–G%d, but the table files "
+                "only G%d..G%d" % (low, high, filed[0], filed[-1])
+            )
+        elif filed[: high - low + 1] != list(range(low, high + 1)):
+            bad.append(
+                "the standard's merge range names G%d–G%d, but the table opens "
+                "at G%d" % (low, high, filed[0])
+            )
+    ledger = Path(root) / "benchmarks" / "ledger"
+    if not ledger.is_dir():
+        return bad
+    for path in sorted(ledger.glob("*.json")):
+        try:
+            row = json.loads(path.read_text(encoding="utf-8"))
+        except (OSError, UnicodeDecodeError, ValueError):
+            continue
+        if not isinstance(row, dict):
+            continue
+        square = row.get("gates")
+        if not isinstance(square, dict):
+            continue
+        for key in square:
+            head = re.match(r"^G(\d+)", str(key))
+            if not head:
+                continue
+            number = int(head.group(1))
+            if number not in filed:
+                bad.append(
+                    "benchmarks/ledger/%s files gate %s, but the standard's table "
+                    "names only G%d..G%d" % (path.name, key, filed[0], filed[-1])
+                )
+    return bad
+
+
 def _version_bundle_names_itself_unbound(root) -> list[str]:
     """A version bundle's manifest must name the version it is filed under.
 
@@ -22033,6 +22120,7 @@ def main() -> int:
     bad_prompt_path_citations = _prompt_path_citations_resolve_in_the_tree_unbound(root)
     bad_standard_clauses = _standard_clause_numbers_run_without_a_gap_unbound(root)
     bad_agent_table = _agent_table_files_the_count_the_page_claims_unbound(root)
+    bad_gate_vocabulary = _ledger_gate_keys_name_a_gate_the_standard_files_unbound(root)
     bad_version_bundle_lists_only_files_it_holds = _version_bundle_lists_only_files_it_holds_unbound(root)
     bad_version_baseline_ref_is_the_prerelease = _version_baseline_ref_is_the_prerelease_unbound(root)
     bad_version_snapshot_follows_the_release_it_records = _version_snapshot_follows_the_release_it_records_unbound(root)
@@ -22958,6 +23046,9 @@ def main() -> int:
         (not bad_agent_table,
          "the protocol's agent table no longer files the count its prose claims: "
          + "; ".join(bad_agent_table)),
+        (not bad_gate_vocabulary,
+         "a ledger row ticks a gate the standard's table does not file: "
+         + "; ".join(bad_gate_vocabulary)),
         (not bad_version_bundle_lists_only_files_it_holds,
          "a version bundle lists a file it does not hold: "
          + "; ".join(bad_version_bundle_lists_only_files_it_holds)),

@@ -58357,3 +58357,22 @@ Lane: release。分支 `bench-dev-improved-025224-agent1`，base `ef68ac1b`。
   A220 filed-approval 与 A56 landed-commit 缩写，历轮同形）。
 - 无 perf 主张，`perf_index: null`，ledger `decision: rejected`，`tl_signoff: APPROVED`（提案批准，
   裁决为 rejected），版本链不推进（仍为 v011），B8 仍为 v011 冻结的 `78.76`；`prerelease` 推进到本轮产物提交。
+
+## 8.177 第 062415 轮：新臂 —— 台账勾的门禁必须是发布标准表里那一行
+
+性能路线仍是测尽的，本轮量 **台账的 `gates` 键与标准 §1 门禁表之间的词表绑定**。
+
+`docs/RELEASE_STANDARD.md` §1 把门禁列成 `G0`..`G7`，表下那句散文说 `G0–G6` 是合入
+`prerelease` 的门禁、`G7` 是发布到 main 的门禁。台账把那张方阵写成
+`G0_scope`..`G6_merge`，每个键的前缀就是对那张表的引用。既有的
+`_gate_flags_name_the_standard_checks_unbound` 比的是**写在校验器里的七个字面名**，
+没有任何臂去读这些名字被抄走的那一页：表里插一个门禁、删一个、或者把散文的区间改掉，
+归档会继续勾一套标准已经不再发布的词表，两边都还能解析、每行的方阵也都还加得起来。
+
+读法：标准表里 `| G<n> |` 的行必须跑 G0..GN；散文区间 `G<a>–G<b>` 的两端必须是表里的行，
+且必须是表里从首行开始的那一段；每条台账行 `gates` 键的前缀必须是表里的一行。
+
+实测：表里 8 行 G0..G7，散文区间 G0–G6；1578 条带方阵的行共用 7 个不同前缀（G0..G6），
+0 处越过表外。
+新臂 `_ledger_gate_keys_name_a_gate_the_standard_files_unbound`，19 个用例
+（表行改号、区间写到 G9、区间不从首行起、行勾一个表里没有的 G9、把中间一行删掉，都会立刻被判出）。
