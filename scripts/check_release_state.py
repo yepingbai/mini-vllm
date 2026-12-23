@@ -18129,6 +18129,73 @@ def _request_spans_add_up_to_their_total_unbound(root) -> list[str]:
     return bad
 
 
+def _summary_quantiles_are_the_sample_they_summarize_unbound(root) -> list[str]:
+    """A trace's percentile must be that percentile of its own requests.
+
+    A raw trace files one summary line beside the per-request records it
+    summarizes.  The summary quotes a median and a tail for time-to-first-token
+    and for end-to-end latency; those four numbers are not readings of their own
+    -- each is the nearest-rank percentile of the very column the request
+    records below it file.  A summary that states one value while its own sample
+    puts the percentile elsewhere has a table that was copied or retyped rather
+    than computed, and every page that quotes it inherits the wrong tail.
+    """
+    raw = root / "benchmarks" / "results" / "raw"
+    if not raw.is_dir():
+        return []
+    pairs = (
+        ("ttft_ms", "ttft_p50_ms", 50),
+        ("ttft_ms", "ttft_p99_ms", 99),
+        ("e2e_ms", "e2e_p50_ms", 50),
+        ("e2e_ms", "e2e_p99_ms", 99),
+    )
+    bad: list[str] = []
+    for path in sorted(raw.glob("*.jsonl")):
+        summary = None
+        requests = []
+        try:
+            with path.open(encoding="utf-8", errors="replace") as handle:
+                for line in handle:
+                    line = line.strip()
+                    if not line:
+                        continue
+                    try:
+                        entry = json.loads(line)
+                    except ValueError:
+                        continue
+                    if not isinstance(entry, dict):
+                        continue
+                    if entry.get("type") == "summary" and summary is None:
+                        summary = entry
+                    elif entry.get("type") == "request":
+                        requests.append(entry)
+        except OSError:
+            continue
+        if summary is None or not requests:
+            continue
+        for column, stated_key, percentile in pairs:
+            stated = summary.get(stated_key)
+            if isinstance(stated, bool) or not isinstance(stated, (int, float)):
+                continue
+            sample = [
+                entry.get(column)
+                for entry in requests
+                if isinstance(entry.get(column), (int, float))
+                and not isinstance(entry.get(column), bool)
+            ]
+            if not sample:
+                continue
+            ranked = sorted(sample)
+            wanted = ranked[max(1, -(-percentile * len(ranked) // 100)) - 1]
+            if abs(stated - wanted) > 6e-3:
+                bad.append(
+                    "a raw trace %s states %s=%s ms, but the %d requests it "
+                    "summarizes put that percentile at %s ms"
+                    % (path.name, stated_key, stated, len(ranked), round(wanted, 3))
+                )
+    return bad
+
+
 def _version_bundle_names_itself_unbound(root) -> list[str]:
     """A version bundle's manifest must name the version it is filed under.
 
@@ -20912,6 +20979,7 @@ def main() -> int:
     bad_raw_files_hold_their_coordinates = _raw_files_hold_the_coordinates_they_are_named_by_unbound(root)
     bad_finish_reasons_are_the_counts = _finish_reasons_are_the_counts_they_describe_unbound(root)
     bad_request_spans_add_up = _request_spans_add_up_to_their_total_unbound(root)
+    bad_summary_quantiles_match_sample = _summary_quantiles_are_the_sample_they_summarize_unbound(root)
     bad_version_bundle_lists_only_files_it_holds = _version_bundle_lists_only_files_it_holds_unbound(root)
     bad_version_baseline_ref_is_the_prerelease = _version_baseline_ref_is_the_prerelease_unbound(root)
     bad_version_snapshot_follows_the_release_it_records = _version_snapshot_follows_the_release_it_records_unbound(root)
@@ -21789,6 +21857,9 @@ def main() -> int:
         (not bad_request_spans_add_up,
          "a request's timings do not add up to the span it files: "
          + "; ".join(bad_request_spans_add_up)),
+        (not bad_summary_quantiles_match_sample,
+         "a summary percentile is not that percentile of its own requests: "
+         + "; ".join(bad_summary_quantiles_match_sample)),
         (not bad_version_bundle_lists_only_files_it_holds,
          "a version bundle lists a file it does not hold: "
          + "; ".join(bad_version_bundle_lists_only_files_it_holds)),
