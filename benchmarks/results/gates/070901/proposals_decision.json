@@ -2,7 +2,7 @@
  "approved": {
   "id": "070901-p1",
   "landed": {
-   "commit": "PENDING",
+   "commit": "d7faca52",
    "files": [
     "scripts/check_release_state.py",
     "tests/test_check_release_state_standard_run_citations.py",
