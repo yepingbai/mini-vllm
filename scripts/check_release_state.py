@@ -17524,6 +17524,68 @@ def _results_recommendations_cite_the_measurement_unbound(root) -> list[str]:
     return bad
 
 
+def _repeat_counts_are_the_runs_the_archive_holds_unbound(root) -> list[str]:
+    bad: list[str] = []
+    page = root / "benchmarks/results/RESULTS.md"
+    if not page.is_file():
+        return []
+    text = page.read_text(encoding="utf-8")
+    core = re.search(r"core 档 (\d+) 次", text)
+    exception = re.search(r"S6/S7 是 (\d+) 次", text)
+    if core is None:
+        return ["a results page no longer states how often a core point is repeated"]
+    if exception is None:
+        return ["a results page no longer states how often the S6/S7 points are repeated"]
+    probe = root / "benchmarks/results/env.json"
+    if not probe.is_file():
+        return []
+    try:
+        declared = json.loads(probe.read_text(encoding="utf-8"))["extra"]["reps"]
+    except (KeyError, TypeError, ValueError):
+        return ["the environment probe states no repeat count for the core tier"]
+    if isinstance(declared, bool) or not isinstance(declared, int):
+        return ["the environment probe states its repeat count as something other than a whole number"]
+    if int(core.group(1)) != declared:
+        bad.append(
+            "a results page says a core point is repeated %s times but the probe it cites declares reps=%d"
+            % (core.group(1), declared)
+        )
+
+    raw = root / "benchmarks/results/raw"
+    if not raw.is_dir():
+        return bad
+    runs: dict[str, list[int]] = {}
+    for path in sorted(raw.glob("*.jsonl")):
+        hit = re.match(r"(.+)_r(\d+)\.jsonl$", path.name)
+        if hit is None:
+            continue
+        runs.setdefault(hit.group(1), []).append(int(hit.group(2)))
+    if not runs:
+        return bad
+
+    want = {"S1": declared, "S2": declared, "S3": declared,
+            "S6on": int(exception.group(1)), "S6off": int(exception.group(1))}
+    counted = 0
+    for stem, indices in sorted(runs.items()):
+        scenario = stem.split("_", 1)[0]
+        if scenario not in want:
+            continue
+        counted += 1
+        if len(indices) != want[scenario]:
+            bad.append(
+                "the archive holds %d runs of %s but the report says that point is repeated %d times"
+                % (len(indices), stem, want[scenario])
+            )
+        elif sorted(indices) != list(range(want[scenario])):
+            bad.append(
+                "the runs of %s are numbered %s, which is not the run of repeats it claims"
+                % (stem, ", ".join("r%d" % index for index in sorted(indices)))
+            )
+    if counted == 0:
+        bad.append("the archive holds no run of a point whose repeat count the page states")
+    return bad
+
+
 def _version_bundle_names_itself_unbound(root) -> list[str]:
     """A version bundle's manifest must name the version it is filed under.
 
@@ -20299,6 +20361,7 @@ def main() -> int:
     bad_results_page_stage_breakdown = _results_page_stage_breakdown_is_the_steps_it_summed_unbound(root)
     bad_threads_figure_plots_its_rows = _threads_figure_plots_the_rows_it_plots_unbound(root)
     bad_recommendations_cite_their_measurement = _results_recommendations_cite_the_measurement_unbound(root)
+    bad_repeat_counts_are_the_runs_the_archive_holds = _repeat_counts_are_the_runs_the_archive_holds_unbound(root)
     bad_version_bundle_lists_only_files_it_holds = _version_bundle_lists_only_files_it_holds_unbound(root)
     bad_version_baseline_ref_is_the_prerelease = _version_baseline_ref_is_the_prerelease_unbound(root)
     bad_version_snapshot_follows_the_release_it_records = _version_snapshot_follows_the_release_it_records_unbound(root)
@@ -21152,6 +21215,9 @@ def main() -> int:
         (not bad_recommendations_cite_their_measurement,
          "a recommendation cites a measurement its own table does not hold: "
          + "; ".join(bad_recommendations_cite_their_measurement)),
+        (not bad_repeat_counts_are_the_runs_the_archive_holds,
+         "a repeat count is not the run of repeats the archive holds: "
+         + "; ".join(bad_repeat_counts_are_the_runs_the_archive_holds)),
         (not bad_version_bundle_lists_only_files_it_holds,
          "a version bundle lists a file it does not hold: "
          + "; ".join(bad_version_bundle_lists_only_files_it_holds)),
