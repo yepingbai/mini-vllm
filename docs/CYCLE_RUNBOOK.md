@@ -57550,3 +57550,18 @@ S6on/S6off 各 1 份）——全部对上，0 处不符。
 
 不判：没有页面 / 没有 `run_gate.py` / 没有 `golden.json` 的 archive（脚手架仓库）；
 `CASES` 或 `CASE_FLOORS` 缺失时只报缺表，不逐 case 展开。
+## 8.131 第 193300 轮：收敛结果与发布
+
+- 施工提交 `3398c426`（读臂）+ `59f9c73e`（17 个用例），T+5m13s 内落盘；产物提交 `3eb73a51`；
+  `prerelease` 上顺次为 `3398c426`、`59f9c73e`、`3eb73a51`、`8e07764a`、`f0f9da31`。
+- 首次重建后被 `check_release_state` 打回：ledger 行是从 191214 抄来的，`gate_artifact` 还指着
+  `gates/191214/no_gate.json`，于是每一项交叉核对都在拿上一轮的 verdict 比这一轮的计数
+  （7 条问题全出自这一个字段）。改指自己这一轮的收据后先提交（`8e07764a`）再重建 registry，
+  `problems: []`。
+- 切片：357 → 358 个文件（新增 1 个测试模块），`5681 + 17 = 5698`；
+  实际全量切片 `5698 passed in 556.78s`，与预测一致。
+- `check_release_state.py --ref HEAD` → `problems: []`；
+  `check_evidence.py` → `RESULT: PASS`，`ERRORS: 0`，`WARNINGS: 1026`（全部为既有建议项，
+  其中 A220 是本轮自身的 filed-approval 建议项，历轮同形）。
+- 无 perf 主张，`perf_index: null`，ledger `decision: rejected`，`tl_signoff: REJECTED`，
+  版本链不推进（仍为 v011），B8 仍为 v011 冻结的 `78.76`。
