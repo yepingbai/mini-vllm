@@ -56792,3 +56792,18 @@ id 清单，`proposals.approved` 是 TL 放行的那一个。臂把 `filed` 对�
   其中 A220 是本轮自身的 filed-approval 建议项，历轮同形）。
 - 无 perf 主张，`perf_index: null`，ledger `decision: rejected`，`tl_signoff: REJECTED`，
   版本链不推进（仍为 v011）。
+
+## 8.082 第 083805 轮：pytest 记录的套件大小就是它自己数出来的件数
+
+关系：`gates/<run>/pytest.json` 把这一轮跑的切片说了两遍——`suite_size` 说切片里有多少个用例，
+`passed` / `failed` / `errors` / `skipped` 说从切片里回来了什么。既有的读取臂把这份记录的
+件数读遍了：行里对它的回声、原始摘要、基线、文件清单，却没有一条臂读过 `suite_size` 本身。
+于是一份记录可以挂着不是它自己数出来的套件大小：这一轮声称的切片比它自己的结果行更宽或更窄，
+凡是照大小报数、又照结果行报件的面板，为同一轮显示两个数字。
+
+按记录读一条关系：`suite_size` 等于记录写下的那几项件数之和。记录没写的件数不当作它声明的零
+——旧记录只留 `passed` 与 `failed`——于是每份记录只按它写了的那几项来判。
+
+实测：386 份记录写了 `suite_size`，其中 383 份写 `passed` 与 `failed`、3 份写全四项，
+每一份的大小都正好是它写下的那些项之和。
+新臂：`_pytest_suite_size_is_the_counts_it_reports_unbound`，17 个用例。

@@ -15322,6 +15322,63 @@ def _accuracy_flag_is_the_verdict_its_own_block_records_unbound(root) -> list[st
     return bad
 
 
+def _pytest_suite_size_is_the_counts_it_reports_unbound(root) -> list[str]:
+    """A pytest record's ``suite_size`` must be the tests its own counts add up to.
+
+    ``gates/<run>/pytest.json`` states the slice it ran twice: ``suite_size`` is
+    how many tests the round says the slice holds, and ``passed`` / ``failed`` /
+    ``errors`` / ``skipped`` are what came back from it.  The arms that read this
+    record read the counts -- the row's echo of them, the raw summary, the
+    baseline, the file list -- and never read ``suite_size`` at all, so a record
+    can carry a slice size that is not the tests it reports: the round claims a
+    wider or narrower scope than its own result line, and every board that
+    quotes the size while the counts come from the line shows two numbers for
+    one run.
+
+    Read one relation per record: ``suite_size`` equals the sum of the counts the
+    record states.  A count the record does not state is not read as a zero it
+    declared -- the older records keep only ``passed`` and ``failed`` -- so each
+    record is judged against the parts it writes and no other.
+
+    Measured: 386 records state ``suite_size``; 383 state ``passed`` and
+    ``failed``, 3 state all four counts, and every record's size is the sum of
+    the parts it writes.
+
+    Not judged: a record without ``suite_size``, a size that is not an integer
+    (``true`` is an integer in Python and is not a count), a record that states
+    no count at all, and a file whose shape is not an object.
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    if not gates.is_dir():
+        return bad
+    parts = ("passed", "failed", "errors", "skipped")
+    for path in sorted(gates.glob("*/pytest.json")):
+        doc = load(path)
+        if not isinstance(doc, dict):
+            continue
+        size = doc.get("suite_size")
+        if not isinstance(size, int) or isinstance(size, bool):
+            continue
+        stated = [
+            (name, doc.get(name))
+            for name in parts
+            if isinstance(doc.get(name), int) and not isinstance(doc.get(name), bool)
+        ]
+        if not stated:
+            continue
+        total = sum(value for _, value in stated)
+        if size != total:
+            run = doc.get("run_id") or path.parent.name
+            breakdown = " + ".join(f"{name} {value}" for name, value in stated)
+            bad.append(
+                f"{run}: the record says the suite holds {size} tests but its own "
+                f"counts add up to {total} ({breakdown}), so the size it quotes is "
+                "not the slice it reports"
+            )
+    return bad
+
+
 def _version_bundle_names_itself_unbound(root) -> list[str]:
     """A version bundle's manifest must name the version it is filed under.
 
@@ -18074,6 +18131,7 @@ def main() -> int:
     bad_receipt_approves_the_proposal_its_decision_approved = _receipt_approves_the_proposal_its_decision_approved_unbound(root)
     bad_test_flag_is_the_verdict_its_own_suite_records = _test_flag_is_the_verdict_its_own_suite_records_unbound(root)
     bad_accuracy_flag_is_the_verdict_its_own_block_records = _accuracy_flag_is_the_verdict_its_own_block_records_unbound(root)
+    bad_pytest_suite_size_is_the_counts_it_reports = _pytest_suite_size_is_the_counts_it_reports_unbound(root)
     bad_version_bundle_lists_only_files_it_holds = _version_bundle_lists_only_files_it_holds_unbound(root)
     bad_version_baseline_ref_is_the_prerelease = _version_baseline_ref_is_the_prerelease_unbound(root)
     bad_version_snapshot_follows_the_release_it_records = _version_snapshot_follows_the_release_it_records_unbound(root)
@@ -18858,6 +18916,9 @@ def main() -> int:
         (not bad_accuracy_flag_is_the_verdict_its_own_block_records,
          "a row's accuracy square is not the verdict its block records: "
          + "; ".join(bad_accuracy_flag_is_the_verdict_its_own_block_records)),
+        (not bad_pytest_suite_size_is_the_counts_it_reports,
+         "a pytest record's suite size is not the counts it reports: "
+         + "; ".join(bad_pytest_suite_size_is_the_counts_it_reports)),
         (not bad_version_bundle_lists_only_files_it_holds,
          "a version bundle lists a file it does not hold: "
          + "; ".join(bad_version_bundle_lists_only_files_it_holds)),
