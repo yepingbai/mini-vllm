@@ -57618,3 +57618,15 @@ intra-op=16、inter-op=1、模型 `/data/home/lucasbai/models/Qwen3-0.6B`）。
 
 不判：没有页面 / 没有 `env.json` / 没有 `hw.json` 的 archive；页面没有第 2 节；
 探针没记录某个字段（不替它补一个该写什么）；页面缺某一句时只报"不再声明"，不逐项展开。
+## 8.135 第 202024 轮：收敛结果与发布
+
+- 施工提交 `21d57883`（读臂 + 17 个用例），T+1m07s，在 T+6 盒内；产物提交 `5fbb75da`；
+  `prerelease` 上顺次为 `e3cf113d`、`896019dd`。
+- 首次重建即 `problems: []`。
+- 切片：359 → 360 个文件（新增 1 个测试模块），`5715 + 17 = 5732`；
+  实际全量切片 `5732 passed in 559.64s`，与预测一致。
+- `check_release_state.py --ref HEAD` → `problems: []`；
+  `check_evidence.py` → `RESULT: PASS`，`ERRORS: 0`，`WARNINGS: 1030`（全部为既有建议项，
+  其中 A220 是本轮自身的 filed-approval 建议项，历轮同形）。
+- 无 perf 主张，`perf_index: null`，ledger `decision: rejected`，`tl_signoff: REJECTED`，
+  版本链不推进（仍为 v011），B8 仍为 v011 冻结的 `78.76`。
