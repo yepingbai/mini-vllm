@@ -56899,3 +56899,17 @@ id 清单，`proposals.approved` 是 TL 放行的那一个。臂把 `filed` 对�
   其中 A220 是本轮自身的 filed-approval 建议项，历轮同形）。
 - 无 perf 主张，`perf_index: null`，ledger `decision: rejected`，`tl_signoff: REJECTED`，
   版本链不推进（仍为 v011）。
+
+## 8.090 第 101424 轮：分支清单说它有代码，就要是它自己列出的那些文件
+
+关系：上一轮读的是回执自己块里的件数，这一轮读回执旁边那份盘存。
+`branch_inventory.json` 是一轮清点遗留分支时留下的托盘，每个条目写一个分支、
+它未落地提交碰到的文件（`code_files`），以及一个 `has_code` 旗子说这些文件里有没有代码。
+没有一条臂把旗子和它代表的列表对齐，于是一个条目可以一边说有代码一边一个代码文件都不列
+——按旗子排序的读者和打开文件的读者拿到的是两个不同的分支。
+
+按条目读一条关系：`has_code` 为真，当且仅当该条目自己的 `code_files` 非空。
+旗子是条目对自己那份列表的声明，不是对磁盘上分支的主张。
+
+实测：355 个盘存条目同时写了 `has_code` 与 `code_files`，每一处旗子都与它代表的列表一致。
+新臂：`_branch_inventory_has_code_is_the_files_it_lists_unbound`，17 个用例。
