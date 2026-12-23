@@ -56887,3 +56887,15 @@ id 清单，`proposals.approved` 是 TL 放行的那一个。臂把 `filed` 对�
 
 实测：272 个回执块写了 `suite_size`，每一处都正好是它自己块里那些件数之和。
 新臂：`_receipt_suite_size_is_the_counts_it_reports_unbound`，17 个用例。
+
+## 8.089 第 094718 轮：收敛结果与发布
+
+- 施工提交 `dddf9a60`（T+2m39s，在 T+6 盒内）；产物提交 `d4a26f7f`；决策提交 `61e3532f`
+  （`prerelease` 上顺次为 `a54f7f63`、`d4a26f7f`、`61e3532f`）。
+- 切片：336 → 337 个文件（新增 1 个测试模块），`5324 + 17 = 5341`；
+  实际全量切片 `5341 passed in 506.18s`，与预测一致。
+- `check_release_state.py --ref HEAD` → `problems: []`；
+  `check_evidence.py` → `RESULT: PASS`，`ERRORS: 0`，`WARNINGS: 982`（全部为既有建议项，
+  其中 A220 是本轮自身的 filed-approval 建议项，历轮同形）。
+- 无 perf 主张，`perf_index: null`，ledger `decision: rejected`，`tl_signoff: REJECTED`，
+  版本链不推进（仍为 v011）。
