@@ -17720,6 +17720,79 @@ def _published_standard_is_the_gate_it_enforces_unbound(root) -> list[str]:
     return bad
 
 
+def _superlatives_are_the_extremum_they_name_unbound(root) -> list[str]:
+    """A page's "best" pick must be the extremum of the column it names.
+
+    ``RESULTS.md`` closes the thread scan with "B=1：最优线程数 **16**（14.7 tok/s）".
+    That sentence is a selection over the table above it: a reader takes the
+    thread count to use from it, so the count must be the argmax of the scan's
+    own output tok/s column for that batch, and the number in parentheses must
+    be that row's throughput.  Reading the pick back against the column is what
+    keeps a page from naming a thread count the scan no longer supports.
+    """
+    page = root / "benchmarks" / "results" / "RESULTS.md"
+    if not page.exists():
+        return []
+    try:
+        text = page.read_text(encoding="utf-8", errors="replace")
+    except OSError:
+        return []
+    section = ""
+    for block in re.split(r"(?m)^##\s+", text):
+        lines = block.splitlines()
+        if lines and "线程数扫描" in lines[0]:
+            section = block
+            break
+    if not section:
+        return []
+    scan: dict[int, list[tuple[int, float]]] = {}
+    for match in re.finditer(
+        r"(?m)^\|\s*(\d+)\s*\|\s*(\d+)\s*\|[^|\n]*\|[^|\n]*\|\s*([0-9.]+)\s*\|",
+        section,
+    ):
+        threads, batch, through = int(match.group(1)), int(match.group(2)), float(match.group(3))
+        scan.setdefault(batch, []).append((threads, through))
+    picks = [
+        (int(match.group(1)), int(match.group(2)), match.group(3), float(match.group(3)))
+        for match in re.finditer(
+            r"(?m)^-\s*B=(\d+)\s*[：:]\s*最优线程数\s*\*\*(\d+)\*\*\s*[（(]\s*([0-9.]+)\s*tok/s\s*[）)]",
+            section,
+        )
+    ]
+    if not picks or not scan:
+        return []
+    bad: list[str] = []
+    for batch, threads, written, stated in picks:
+        rows = scan.get(batch, [])
+        if not rows:
+            bad.append(
+                "a results page names a best thread count for B=%d but its thread scan "
+                "holds no row for that batch" % batch
+            )
+            continue
+        best = max(through for _threads, through in rows)
+        winners = sorted(t for t, through in rows if through == best)
+        if threads not in [t for t, _through in rows]:
+            bad.append(
+                "a results page names thread count %d as the best for B=%d, but its scan "
+                "never measures %d threads" % (threads, batch, threads)
+            )
+            continue
+        if threads not in winners:
+            bad.append(
+                "a results page names thread count %d as the best for B=%d, but the scan "
+                "puts its best at %.2f tok/s on %s"
+                % (threads, batch, best, "/".join(str(w) for w in winners))
+            )
+        measured = dict(rows)[threads]
+        if abs(measured - stated) > 0.05 + 1e-9:
+            bad.append(
+                "a results page states %s tok/s at the best thread count for B=%d, but "
+                "that row reads %.2f" % (written, batch, measured)
+            )
+    return bad
+
+
 def _version_bundle_names_itself_unbound(root) -> list[str]:
     """A version bundle's manifest must name the version it is filed under.
 
@@ -20497,6 +20570,7 @@ def main() -> int:
     bad_recommendations_cite_their_measurement = _results_recommendations_cite_the_measurement_unbound(root)
     bad_repeat_counts_are_the_runs_the_archive_holds = _repeat_counts_are_the_runs_the_archive_holds_unbound(root)
     bad_published_standard_is_the_gate = _published_standard_is_the_gate_it_enforces_unbound(root)
+    bad_superlatives_are_the_extremum = _superlatives_are_the_extremum_they_name_unbound(root)
     bad_version_bundle_lists_only_files_it_holds = _version_bundle_lists_only_files_it_holds_unbound(root)
     bad_version_baseline_ref_is_the_prerelease = _version_baseline_ref_is_the_prerelease_unbound(root)
     bad_version_snapshot_follows_the_release_it_records = _version_snapshot_follows_the_release_it_records_unbound(root)
@@ -21356,6 +21430,9 @@ def main() -> int:
         (not bad_published_standard_is_the_gate,
          "a published standard is not the gate it enforces: "
          + "; ".join(bad_published_standard_is_the_gate)),
+        (not bad_superlatives_are_the_extremum,
+         "a superlative is not the extremum it names: "
+         + "; ".join(bad_superlatives_are_the_extremum)),
         (not bad_version_bundle_lists_only_files_it_holds,
          "a version bundle lists a file it does not hold: "
          + "; ".join(bad_version_bundle_lists_only_files_it_holds)),
