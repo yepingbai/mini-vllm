@@ -57528,3 +57528,25 @@ S6on/S6off 各 1 份）——全部对上，0 处不符。
   其中 A220 是本轮自身的 filed-approval 建议项，历轮同形）。
 - 无 perf 主张，`perf_index: null`，ledger `decision: rejected`，`tl_signoff: REJECTED`，
   版本链不推进（仍为 v011），B8 仍为 v011 冻结的 `78.76`。
+## 8.130 第 193300 轮：发布标准里写的门槛，必须是 gate 真正在用的门槛
+
+关系：前几轮读的是结果页、图、探针、账本，这一轮读"发布标准本身"。
+`docs/RELEASE_STANDARD.md` 的 G2/G3 两行把门槛公开写死了——`perf_index ≥ 1.03`、
+`B1/B8 ≥0.98×`、`prefill ≤1.0526×（1/0.95）`、`golden 12/12`。读者按这页判断"多快算过"，
+而真正判分的是 `scripts/run_gate.py`（`--min-perf-index` 默认值、`CASE_FLOORS`、`CASES`）
+与 `benchmarks/golden/golden.json`（`accuracy_cases`、`perf_cases`）。
+此前没有臂把这两侧对上：门槛校验类臂查的是"这一轮用的阈值在不在允许集合里"，
+查的是同轮自己的 gate 参数，不是"页面承诺的阈值和代码默认值是不是同一个数"，
+于是页面把 1.03 写成 1.04、或把某个 case 的地板悄悄放松，公开标准照样自洽。
+
+读一条关系（每个公开数字一条）：页面上承诺的每个门槛，必须等于 gate 代码实际读取的那个数——
+性能指数默认地板 1.03、`decode_b1` / `decode_b8` 各自的 0.98、`prefill_512` 的地板 0.95
+及其倒数上界 `1.0526×`（= `round(1/0.95, 4)`）、括注里的 `1/0.95`、G2 的 `golden 12/12`
+对应归档里 12 个 accuracy case；再加上 gate 的 `CASES` 个数与名字必须等于
+`CASE_FLOORS` 的键与 golden 的 `perf_cases` 的键（gate 量的、标准定地板的、归档记的是同一组 case）。
+
+实测：7 条关系在真实仓库上全部对上，0 处不符。
+新臂：`_published_standard_is_the_gate_it_enforces_unbound`，17 个用例。
+
+不判：没有页面 / 没有 `run_gate.py` / 没有 `golden.json` 的 archive（脚手架仓库）；
+`CASES` 或 `CASE_FLOORS` 缺失时只报缺表，不逐 case 展开。
