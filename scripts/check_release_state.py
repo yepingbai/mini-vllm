@@ -19146,6 +19146,94 @@ def _standard_clause_numbers_run_without_a_gap_unbound(root) -> list[str]:
     return bad
 
 
+def _agent_table_files_the_count_the_page_claims_unbound(root) -> list[str]:
+    """The worker-agent table must file as many agents as the page claims.
+
+    ``docs/TEAM_PROTOCOL.md`` states its roster three times over: the page title
+    says ``Tech Leader + 8 个干活 Agent``, the ``### 1.3`` heading says ``八个干活
+    Agent``, and the table under it numbers the roles 1..8.  Every round reads
+    that table to decide which lane a proposal may come from, and the count is
+    what tells a reader the team is whole -- but nothing bound the three
+    statements to each other, so a role could be dropped from the table while
+    both sentences still advertised eight, or a ninth role added while the page
+    still said eight, and each of the three read fine on its own.
+
+    Read: the Arabic count in the title's ``<n> 个干活``, the Chinese count in
+    the ``### ... <汉数字>个干活`` heading, and the numbered rows ``| <n> |`` of
+    the table that heading opens.  The rows must run 1..N, and N must equal both
+    stated counts.
+
+    Measured: title says 8, heading says 八, the table files 8 rows numbered
+    1..8, 0 gaps, 0 disagreements.
+
+    Not judged: no ``docs/TEAM_PROTOCOL.md``; a title or heading that states no
+    count; a page whose §1.3 heading opens no numbered table; the role names,
+    lane directions and file hints in the cells.
+    """
+    bad: list[str] = []
+    page = Path(root) / "docs" / "TEAM_PROTOCOL.md"
+    if not page.is_file():
+        return bad
+    try:
+        lines = page.read_text(encoding="utf-8", errors="replace").splitlines()
+    except OSError:
+        return bad
+    digits = {
+        "一": 1,
+        "二": 2,
+        "三": 3,
+        "四": 4,
+        "五": 5,
+        "六": 6,
+        "七": 7,
+        "八": 8,
+        "九": 9,
+        "十": 10,
+    }
+    claimed_title: int | None = None
+    claimed_heading: int | None = None
+    claimed_heading_text = ""
+    rows: list[int] = []
+    in_table = False
+    for line in lines:
+        if not in_table:
+            if claimed_title is None:
+                top = re.search(r"(\d+)\s*个干活", line)
+                if top:
+                    claimed_title = int(top.group(1))
+            head = re.match(r"^#{2,4}\s*[\d.]*\s*([一二三四五六七八九十]+)\s*个干活", line)
+            if head:
+                claimed_heading_text = head.group(1)
+                claimed_heading = digits.get(claimed_heading_text)
+                in_table = True
+            continue
+        if re.match(r"^#{1,4}\s", line) or line.startswith("---"):
+            in_table = False
+            continue
+        row = re.match(r"^\|\s*(\d+)\s*\|", line)
+        if row:
+            rows.append(int(row.group(1)))
+    if not rows:
+        return bad
+    for place, number in enumerate(rows, start=1):
+        if number != place:
+            bad.append(
+                "the agent table's row numbers no longer run 1..%d: %d is filed "
+                "where %d belongs" % (len(rows), number, place)
+            )
+    if claimed_title is not None and claimed_title != len(rows):
+        bad.append(
+            "the protocol's title claims %d worker agents, but its table files "
+            "%d" % (claimed_title, len(rows))
+        )
+    if claimed_heading is not None and claimed_heading != len(rows):
+        bad.append(
+            "§1.3 claims %s 个 worker agents, but its table files %d"
+            % (claimed_heading_text, len(rows))
+        )
+    return bad
+
+
 def _version_bundle_names_itself_unbound(root) -> list[str]:
     """A version bundle's manifest must name the version it is filed under.
 
@@ -21944,6 +22032,7 @@ def main() -> int:
     bad_closed_door_citations = _closed_door_citations_name_a_door_the_table_holds_unbound(root)
     bad_prompt_path_citations = _prompt_path_citations_resolve_in_the_tree_unbound(root)
     bad_standard_clauses = _standard_clause_numbers_run_without_a_gap_unbound(root)
+    bad_agent_table = _agent_table_files_the_count_the_page_claims_unbound(root)
     bad_version_bundle_lists_only_files_it_holds = _version_bundle_lists_only_files_it_holds_unbound(root)
     bad_version_baseline_ref_is_the_prerelease = _version_baseline_ref_is_the_prerelease_unbound(root)
     bad_version_snapshot_follows_the_release_it_records = _version_snapshot_follows_the_release_it_records_unbound(root)
@@ -22866,6 +22955,9 @@ def main() -> int:
         (not bad_standard_clauses,
          "the release standard's clause numbers no longer run without a gap: "
          + "; ".join(bad_standard_clauses)),
+        (not bad_agent_table,
+         "the protocol's agent table no longer files the count its prose claims: "
+         + "; ".join(bad_agent_table)),
         (not bad_version_bundle_lists_only_files_it_holds,
          "a version bundle lists a file it does not hold: "
          + "; ".join(bad_version_bundle_lists_only_files_it_holds)),
