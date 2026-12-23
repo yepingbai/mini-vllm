@@ -18894,6 +18894,52 @@ def _retraction_citations_name_a_registered_withdrawal_unbound(root) -> list[str
     return bad
 
 
+def _prompt_steps_are_numbered_without_a_gap_unbound(root) -> list[str]:
+    """The cycle prompt's steps are numbered 1..N so prose can cite them by step.
+
+    ``docs/SCHEDULED_CYCLE_PROMPT.md`` is the page every round executes, and it
+    writes its steps as ``1) … 11)``.  Other pages cite those steps **by number**
+    (this prompt's own step 9 says "``timeout`` 就是**第 7 步**时间盒用尽的那种
+    收尾", the runbook names 第 5/7/8/9 步), so a step number is a pointer, not a
+    label: delete a step, insert an unnumbered one, or renumber, and every
+    citation lands one step off -- the timebox is read as the gate step, the
+    release step as bookkeeping -- while each sentence still reads correctly.
+    No arm read this page at all, so nothing kept its numbering stable.
+
+    Read: the lines that open with ``<n>) `` are the steps; in file order they
+    must be exactly ``1, 2, 3, ...`` up to their own count -- no gap, no repeat,
+    nothing out of order.
+
+    Measured: 11 steps, 1..11, no gap.
+
+    Not judged: no ``docs/SCHEDULED_CYCLE_PROMPT.md``; prose lines and numbered
+    list items that do not open with ``<n>) `` (the prompt also uses ``-`` and
+    ``|`` blocks); a step reworded without changing its number.
+    """
+    bad: list[str] = []
+    page = Path(root) / "docs" / "SCHEDULED_CYCLE_PROMPT.md"
+    if not page.is_file():
+        return bad
+    try:
+        text = page.read_text(encoding="utf-8", errors="replace")
+    except OSError:
+        return bad
+    expected = 1
+    for line in text.splitlines():
+        match = re.match(r"^(\d+)\) ", line)
+        if not match:
+            continue
+        number = int(match.group(1))
+        if number != expected:
+            bad.append(
+                "docs/SCHEDULED_CYCLE_PROMPT.md numbers a step %d where the "
+                "prompt's own count makes it %d, so every page citing 第 %d 步 "
+                "now executes another step" % (number, expected, number)
+            )
+        expected += 1
+    return bad
+
+
 def _version_bundle_names_itself_unbound(root) -> list[str]:
     """A version bundle's manifest must name the version it is filed under.
 
@@ -21688,6 +21734,7 @@ def main() -> int:
     bad_closed_door_evidence = _closed_door_evidence_resolves_as_its_legend_reads_unbound(root)
     bad_closed_door_rows = _closed_door_rows_are_numbered_without_a_gap_unbound(root)
     bad_retraction_citations = _retraction_citations_name_a_registered_withdrawal_unbound(root)
+    bad_prompt_steps = _prompt_steps_are_numbered_without_a_gap_unbound(root)
     bad_version_bundle_lists_only_files_it_holds = _version_bundle_lists_only_files_it_holds_unbound(root)
     bad_version_baseline_ref_is_the_prerelease = _version_baseline_ref_is_the_prerelease_unbound(root)
     bad_version_snapshot_follows_the_release_it_records = _version_snapshot_follows_the_release_it_records_unbound(root)
@@ -22598,6 +22645,9 @@ def main() -> int:
         (not bad_retraction_citations,
          "a citation names a withdrawal the closed-doors page never filed: "
          + "; ".join(bad_retraction_citations)),
+        (not bad_prompt_steps,
+         "the cycle prompt's step numbers no longer run 1..N: "
+         + "; ".join(bad_prompt_steps)),
         (not bad_version_bundle_lists_only_files_it_holds,
          "a version bundle lists a file it does not hold: "
          + "; ".join(bad_version_bundle_lists_only_files_it_holds)),

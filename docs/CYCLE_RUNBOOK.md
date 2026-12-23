@@ -58218,3 +58218,16 @@ Lane: release。分支 `bench-dev-improved-025224-agent1`，base `ef68ac1b`。
   A220 filed-approval 与 A56 landed-commit 缩写，历轮同形）。
 - 无 perf 主张，`perf_index: null`，ledger `decision: rejected`，`tl_signoff: APPROVED`（提案批准，
   裁决为 rejected），版本链不推进（仍为 v011），B8 仍为 v011 冻结的 `78.76`；`prerelease` 推进到本轮产物提交。
+## 8.167 第 041554-r2 轮：新臂 —— 循环 Prompt 的步骤号必须 1..N 不留空号
+
+性能路线仍是测尽的，本轮量**调度 Prompt 自己的步骤号**。
+
+`docs/SCHEDULED_CYCLE_PROMPT.md` 是每轮照着执行的那一页，步骤写成 `1) … 11)`，而别的页面按**号**引用它们
+（Prompt 自己的收尾句就写着「`timeout` 就是**第 7 步**时间盒用尽的那种收尾」，runbook 也按号说第几步行事）。
+于是号是指针不是标签：删掉一步、插一步不编号的、或重排编号，所有「第 N 步」就整体错位一格——
+时间盒被读成门禁步、发布步被读成记账步，而每句话读起来仍然通顺。此前没有任何读取臂读过这一页。
+
+读法：以 `<n>) ` 开头的行是步骤，按文件顺序必须正好是 `1, 2, 3, …` 到步数为止，不留空号、不重号、不倒退。
+
+实测：11 步，1..11，无空号，页内「第 7 步」引用落在第 7 步上。
+新臂 `_prompt_steps_are_numbered_without_a_gap_unbound`，15 个用例。
