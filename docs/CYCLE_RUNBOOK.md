@@ -58206,3 +58206,15 @@ Lane: release。分支 `bench-dev-improved-025224-agent1`，base `ef68ac1b`。
 本轮另量了一条、没占名额（见 `proposals_decision.json` 的 p2）：
 把 `docs/*.md` 里 `CLOSED_DOORS.md:<行号>` 形式的 53 处引用绑到「行号在页内」只能绑到 415 行的范围上，
 等于没有约束；要绑到内容就得给 53 个锚点定语义，一对多、误报面远大于收益，不占名额。
+## 8.166 第 031759 轮：收敛结果与发布
+
+- 施工提交 `3c2deb12`（作废登记引用臂 + 17 个用例）与 `c1c69967`（8.165 节），T+4m12s，在 T+6 盒内；
+  产物提交 `84f4272c`（提案、裁决、`no_gate.json`、`pytest.json`、台账行、8.165 节）。
+- 切片：374 → 375 个文件（新增 1 个测试模块），`5992 + 17 = 6009`；
+  实际全量切片 `6009 passed in 580.21s`，与 `pytest.json` 的预测一致。
+- `check_release_state.py --ref HEAD` → `problems: []`；
+  `check_evidence.py benchmarks/results/gates/031759 benchmarks/ledger/031759.json`
+  → `RESULT: PASS`，`ERRORS: 0`，`WARNINGS: 1064`（既有建议项 + 本轮自身两条同形建议项：
+  A220 filed-approval 与 A56 landed-commit 缩写，历轮同形）。
+- 无 perf 主张，`perf_index: null`，ledger `decision: rejected`，`tl_signoff: APPROVED`（提案批准，
+  裁决为 rejected），版本链不推进（仍为 v011），B8 仍为 v011 冻结的 `78.76`；`prerelease` 推进到本轮产物提交。
