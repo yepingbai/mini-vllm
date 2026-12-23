@@ -57984,3 +57984,16 @@ archive 里每条带数值 `itl_p99_ms` 的 trace 都必须 > 预算。
 
 不判：没有 `RESULTS.md` 或没有 `env.json`；页面没有「容量上限」小节；小节里既没有池子那句也没有填满那句；
 `env.json` 不可解析；`extra.kvcache` 缺失（此时只查算术，不查登记）；数字缺字段。
+
+## 8.155 第 002402 轮：收敛结果与发布
+
+- 施工提交 `57fa8097`（读臂 + 19 个用例），T+3m01s，在 T+6 盒内；产物提交 `918767b0`，
+  发布提交 `2088fe7c`；`prerelease` 上顺次为 `34e34924`、`918767b0`、`f554b4ec`（cherry-pick -x）。
+- 首次重建即 `problems: []`。
+- 切片：369 → 370 个文件（新增 1 个测试模块），`5900 + 19 = 5919`；
+  实际全量切片 `5919 passed in 563.14s`，与预测一致。
+- `check_release_state.py --ref HEAD` → `problems: []`；
+  `check_evidence.py` → `RESULT: PASS`，`ERRORS: 0`，`WARNINGS: 1050`（1048 条既有建议项
+  + 本轮自身两条同形建议项：A220 filed-approval 与 A56 landed-commit 缩写，历轮同形）。
+- 无 perf 主张，`perf_index: null`，ledger `decision: rejected`，`tl_signoff: REJECTED`，
+  版本链不推进（仍为 v011），B8 仍为 v011 冻结的 `78.76`。
