@@ -1,0 +1,80 @@
+{
+ "schema_version": 1,
+ "run_id": "014845",
+ "cycle": "014845",
+ "created_at": "2026-12-24T01:52:47",
+ "branch": "bench-dev-improved-014845-agent1",
+ "proposal_id": "014845-p1",
+ "agent": "agent1",
+ "tl_approval": "APPROVED:014845-p1",
+ "tl_signoff": "REJECTED",
+ "decision": "rejected",
+ "reason": "read-only reporting surface only: one more reader arm resolving the closed-doors table's citations the way the page's own legend reads them; no runtime or scheduling change, so no perf claim and no version bump",
+ "notes": "arm `_closed_door_evidence_resolves_as_its_legend_reads_unbound`: docs/CLOSED_DOORS.md is the page a round must read before proposing a route, and no arm read it -- the arm parses the page's legend (`115006` -> gates/115006/no_gate.json, other ids -> ledger/<id>.json) and resolves every backticked citation in the evidence column of the 16 numbered rows: 24 citations, all resolving (1 legend override, 4 gates/<id> spellings, 19 ledger rows). Two alternatives measured and rejected this round: scanning every 6-digit run in the whole page reads the decimal ceilings 1.004306 and 1.008059 as run ids (2 false breaks; the legend governs citations, not numbers), and requiring every ceiling cell to be an index <= 1.03 breaks on 5 of 16 rows because the page says the column holds case ratios, index bounds and absolute ms. scope 372 -> 373 files; 5958 + 17 = 5975; runbook sections 8.160 (arm) and 8.161 (result) added this round",
+ "kind": "no_gate",
+ "config": null,
+ "provenance": null,
+ "rounds": null,
+ "model": {
+  "path": null,
+  "sha256": null
+ },
+ "gate_artifact": "benchmarks/results/gates/014845/no_gate.json",
+ "perf_index": null,
+ "candidate": null,
+ "baseline": null,
+ "metrics": null,
+ "accuracy": {
+  "passed": null,
+  "exact": null,
+  "total": null,
+  "token_agreement": null,
+  "mode": null,
+  "git_commit": null,
+  "model_sha256": null,
+  "golden_sha256": null,
+  "invalid_token_ids": null
+ },
+ "failure_reasons": [
+  "no_perf_claim"
+ ],
+ "gates": {
+  "G0_scope": true,
+  "G1_tests": true,
+  "G2_accuracy": false,
+  "G3_performance": false,
+  "G4_reproducibility": null,
+  "G5_review": false,
+  "G6_merge": false
+ },
+ "main_touched": false,
+ "gate_duration_s": null,
+ "base_sha": "ddaea3db4ad90e39d26f890d3b504f665df0cf66",
+ "changed_files": [
+  "benchmarks/ledger/014845.json",
+  "benchmarks/results/gates/014845/no_gate.json",
+  "benchmarks/results/gates/014845/proposals.json",
+  "benchmarks/results/gates/014845/proposals_decision.json",
+  "benchmarks/results/gates/014845/pytest.json",
+  "docs/CYCLE_RUNBOOK.md",
+  "scripts/check_release_state.py",
+  "tests/test_check_release_state_closed_doors.py"
+ ],
+ "timed_path_untouched": true,
+ "one_variable": true,
+ "passed": false,
+ "proposals": {
+  "approved": "014845-p1",
+  "filed": [
+   "014845-p1",
+   "014845-p2",
+   "014845-p3"
+  ],
+  "record": "benchmarks/results/gates/014845/proposals_decision.json"
+ },
+ "test_suite": {
+  "files": 373,
+  "passed": 5975,
+  "failed": 0
+ }
+}
