@@ -57785,3 +57785,16 @@ raw 的 `request` 记录同时写着它输出了多少 token（`out_tokens`）�
 不判：没有 raw 目录的 archive；没有 `summary` 或没有 `request` 记录的 trace；
 summary 缺该字段或值不是有限数值的（`None`/字符串）；该列在请求记录里根本没有样本的
 （S9 的 9 条边流式边记，`ttft_ms` 为 `null`，故 ttft 四项无样本可重算）。
+
+## 8.145 第 220939 轮：收敛结果与发布
+
+- 施工提交 `ea4a1235`（读臂 + 19 个用例），T+2m18s，在 T+6 盒内；产物提交 `6ba8391d`；
+  `prerelease` 上顺次为 `ea4a1235`、`977b1ebd`（cherry-pick -x）。
+- 首次重建即 `problems: []`。
+- 切片：364 → 365 个文件（新增 1 个测试模块），`5800 + 19 = 5819`；
+  实际全量切片 `5819 passed in 562.57s`，与预测一致。
+- `check_release_state.py --ref HEAD` → `problems: []`；
+  `check_evidence.py` → `RESULT: PASS`，`ERRORS: 0`，`WARNINGS: 1040`（全部为既有建议项，
+  其中 A220 是本轮自身的 filed-approval 建议项，历轮同形）。
+- 无 perf 主张，`perf_index: null`，ledger `decision: rejected`，`tl_signoff: REJECTED`，
+  版本链不推进（仍为 v011），B8 仍为 v011 冻结的 `78.76`。
