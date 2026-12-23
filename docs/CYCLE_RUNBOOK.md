@@ -58060,4 +58060,22 @@ archive 里每条带数值 `itl_p99_ms` 的 trace 都必须 > 预算。
    产物按 BENCHMARK.md 第 181/184 行落进 `hw.json`（多次取最优）而不是 `raw/`；
    「声明的场景集合 = 持有的场景集合」把两种不同产物的场景混成一个集合，不成立。
 
-新臂：`_published_cpu_share_stays_under_its_denominator_unbound`，21 个用例。
+新臂：`_published_cpu_share_stays_under_its_denominator_unbound`，20 个用例。
+
+## 8.159 第 010843 轮：收敛结果与发布
+
+- 施工提交 `69a9591f`（读臂 + 20 个用例），T+2m48s，在 T+6 盒内；产物提交 `025d0877`，
+  发布提交 `7948519d`，另有一笔 `f70188c9` 把看板重新盖章（见下）；`prerelease` 上顺次为
+  `69a9591f`、`025d0877`、`7948519d`、`f70188c9`（cherry-pick -x）。
+- 本轮先出过一个自查项：产物里的台账行 `created_at` 写得比 publish 盖在看板上的时间晚 5 秒，
+  于是 `check_release_state.py` 报「看板早于它所汇总的台账行」。台账是只追加的，
+  改台账会让 publish 拒绝发布（digest 已跟踪），所以按固化路径恢复原值、用
+  `gate_registry.py` + `make_trend/dashboard/live_dashboard/live_cycles` 重建派生页，
+  重盖章后 `problems: []`。
+- 切片：371 → 372 个文件（新增 1 个测试模块），`5938 + 20 = 5958`（先按 21 个用例预测、
+  实跑 20 个，已按实跑值改回预测/`suite_size`/台账）；实际全量切片 `5958 passed in 575.08s`。
+- `check_release_state.py --ref HEAD` → `problems: []`；
+  `check_evidence.py` → `RESULT: PASS`，`ERRORS: 0`，`WARNINGS: 1054`（1052 条既有建议项
+  + 本轮自身两条同形建议项：A220 filed-approval 与 A56 landed-commit 缩写，历轮同形）。
+- 无 perf 主张，`perf_index: null`，ledger `decision: rejected`，`tl_signoff: REJECTED`，
+  版本链不推进（仍为 v011），B8 仍为 v011 冻结的 `78.76`。

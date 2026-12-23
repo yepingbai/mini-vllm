@@ -1,9 +1,9 @@
 {
- "generated_at": "2026-12-24T01:19:15+0800",
+ "generated_at": "2026-12-24T01:34:20+0800",
  "git": {
   "branch": "prerelease",
-  "head_sha": "7948519d",
-  "head_subject": "bench: publish cycle 010843 artifacts"
+  "head_sha": "f70188c9",
+  "head_subject": "bench: re-stamp cycle 010843 boards after the ledger row"
  },
  "summary": {
   "cycles": 1728,
