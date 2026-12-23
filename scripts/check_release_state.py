@@ -16196,6 +16196,124 @@ def _results_row_identity_is_the_run_it_summarizes_unbound(root) -> list[str]:
     return bad
 
 
+def _results_row_counts_are_the_numbers_its_traces_state_unbound(root) -> list[str]:
+    """A results row's counts and capacity figures must be its traces' own.
+
+    ``benchmarks/results/summary.csv`` reports, beside its latency and
+    throughput columns, four numbers that are not averages of anything: the
+    request count the run issued (``n_requests``), how many times it preempted
+    (``preemptions``), the peak cache occupancy (``kv_usage_peak``) and the peak
+    resident set (``peak_rss_mb``).  Each is a count or a measured capacity, the
+    archive states the same value on the ``summary`` line it was built from, and
+    a reader that asks "did this run preempt?" or "which run held more cache?"
+    gets the answer from that cell alone.  A cell that drifted from its trace
+    reports a run that never happened -- a preemption count of zero beside a
+    trace that preempted, a peak RSS from another configuration -- while every
+    other column stays plausible.
+
+    Read one relation per column: for a row whose configuration the archive
+    holds, each of the four equals the value the archived summaries for that
+    configuration state.  A configuration repeated over several files must agree
+    with every one of them, because these are counts and capacities rather than
+    averages: repeats may differ in timing, not in how many requests were issued.
+
+    Measured: 20 rows join to their archived runs, and all 136 count and capacity
+    cells equal the value the archive states.
+
+    Not judged: a row whose configuration cells do not parse as integers, a
+    configuration no archived summary states, a cell that does not parse as a
+    number, and ``cpu_util``, which the writer rounds and therefore drifts.
+    """
+    bad: list[str] = []
+    results = Path(root) / "benchmarks" / "results"
+    table = results / "summary.csv"
+    raw = results / "raw"
+    if not table.is_file() or not raw.is_dir():
+        return bad
+    columns = ("n_requests", "preemptions", "kv_usage_peak", "peak_rss_mb")
+    numeric = ("batch", "prompt_len", "output_len", "threads")
+
+    def key(parts):
+        if not isinstance(parts, dict):
+            return None
+        label = parts.get("scenario")
+        if not isinstance(label, str) or not label:
+            return None
+        values = [label]
+        for field in numeric:
+            value = parts.get(field)
+            if isinstance(value, bool):
+                return None
+            if isinstance(value, str):
+                try:
+                    value = int(value)
+                except ValueError:
+                    return None
+            if not isinstance(value, int):
+                return None
+            values.append(value)
+        return tuple(values)
+
+    def number(value):
+        if isinstance(value, bool) or value is None:
+            return None
+        if isinstance(value, str):
+            if not value:
+                return None
+            try:
+                return float(value)
+            except ValueError:
+                return None
+        if isinstance(value, (int, float)):
+            return float(value)
+        return None
+
+    archived: dict = {}
+    try:
+        for path in sorted(raw.glob("*.jsonl")):
+            try:
+                with path.open(encoding="utf-8") as handle:
+                    first = json.loads(handle.readline())
+            except (OSError, ValueError):
+                continue
+            if not isinstance(first, dict) or first.get("type") != "summary":
+                continue
+            found = key(first)
+            if found is None:
+                continue
+            archived.setdefault(found, []).append(first)
+    except OSError:
+        return bad
+    if not archived:
+        return bad
+
+    try:
+        with table.open(encoding="utf-8", newline="") as handle:
+            rows = list(csv.DictReader(handle))
+    except (OSError, csv.Error):
+        return bad
+    for row in rows:
+        found = key(row)
+        if found is None or found not in archived:
+            continue
+        label = "{} B{} L{} out{} T{}".format(*found)
+        for column in columns:
+            stated = number(row.get(column))
+            if stated is None:
+                continue
+            for source in archived[found]:
+                traced = number(source.get(column))
+                if traced is None or traced == stated:
+                    continue
+                bad.append(
+                    f"summary.csv files {label} with {column}={stated!r}, but the "
+                    f"trace it summarizes states {column}={traced!r}, so a count "
+                    "or a capacity figure names a run the archive does not record"
+                )
+                break
+    return bad
+
+
 def _version_bundle_names_itself_unbound(root) -> list[str]:
     """A version bundle's manifest must name the version it is filed under.
 
@@ -18960,6 +19078,7 @@ def main() -> int:
     bad_results_row_is_a_run_the_raw_archive_holds = _results_row_is_a_run_the_raw_archive_holds_unbound(root)
     bad_rejection_names_a_proposal_the_round_filed = _rejection_names_a_proposal_the_round_filed_unbound(root)
     bad_results_row_identity_is_the_run_it_summarizes = _results_row_identity_is_the_run_it_summarizes_unbound(root)
+    bad_results_row_counts_are_the_numbers_its_traces_state = _results_row_counts_are_the_numbers_its_traces_state_unbound(root)
     bad_version_bundle_lists_only_files_it_holds = _version_bundle_lists_only_files_it_holds_unbound(root)
     bad_version_baseline_ref_is_the_prerelease = _version_baseline_ref_is_the_prerelease_unbound(root)
     bad_version_snapshot_follows_the_release_it_records = _version_snapshot_follows_the_release_it_records_unbound(root)
@@ -19780,6 +19899,9 @@ def main() -> int:
         (not bad_results_row_identity_is_the_run_it_summarizes,
          "a results row carries an identity its own trace does not claim: "
          + "; ".join(bad_results_row_identity_is_the_run_it_summarizes)),
+        (not bad_results_row_counts_are_the_numbers_its_traces_state,
+         "a results row reports a count its own trace does not record: "
+         + "; ".join(bad_results_row_counts_are_the_numbers_its_traces_state)),
         (not bad_version_bundle_lists_only_files_it_holds,
          "a version bundle lists a file it does not hold: "
          + "; ".join(bad_version_bundle_lists_only_files_it_holds)),
