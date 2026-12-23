@@ -1,0 +1,50 @@
+{
+ "run_id": "062415",
+ "cycle": "062415",
+ "branch": "bench-dev-improved-062415-agent1",
+ "filed_at": "2026-12-24T06:25:24+08:00",
+ "proposals": [
+  {
+   "id": "062415-p1",
+   "lane": "release",
+   "title": "台账勾的门禁必须是发布标准表里那一行",
+   "relation": "标准 §1 `| G<n> |` 表 + `G<a>–G<b>` 区间 -> 台账 `gates` 键前缀",
+   "measured": {
+    "binds": 1578,
+    "breaks": 0,
+    "detail": "表 8 行 G0..G7、区间 G0–G6；1578 条带方阵的行 7 个前缀全在表内"
+   },
+   "read_only": true,
+   "one_variable": true,
+   "filed_at": "2026-12-24T06:25:24+08:00"
+  },
+  {
+   "id": "062415-p2",
+   "lane": "release",
+   "title": "Runbook 的 `路径:行号` 引用必须在树里还答得上",
+   "relation": "CYCLE_RUNBOOK 里 `路径:行号` -> 文件存在且行号在文件内",
+   "measured": {
+    "binds": 870,
+    "breaks": 6,
+    "detail": "870 处不同引用里 6 处不落地（`mini_vllm/sampling/sampler.py:146`、`benchmarks/gate_registry.py:45` 等旧路径），runbook 追加式不可改"
+   },
+   "read_only": true,
+   "one_variable": true,
+   "filed_at": "2026-12-24T06:25:24+08:00"
+  },
+  {
+   "id": "062415-p3",
+   "lane": "methodology",
+   "title": "每个读取臂的 docstring 都必须写 Measured 与 Not judged",
+   "relation": "臂 docstring -> 含 `Measured:` 与 `Not judged:`",
+   "measured": {
+    "binds": 345,
+    "breaks": 100,
+    "detail": "345 个臂里 100 个缺其中一项（3 个无 docstring），关系虽真但一旦立臂就得先背 100 个祖父项"
+   },
+   "read_only": true,
+   "one_variable": true,
+   "filed_at": "2026-12-24T06:25:24+08:00"
+  }
+ ]
+}
