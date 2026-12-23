@@ -1,0 +1,59 @@
+{
+  "run_id": "230004",
+  "cycle": "230004",
+  "kind": "no_gate",
+  "decision": "rejected",
+  "perf_index": null,
+  "base_sha": "958b4da53911ca5b38330de29b86eb4851662f26",
+  "branch": "bench-dev-improved-230004-agent1",
+  "changed_files": [
+    "benchmarks/ledger/230004.json",
+    "benchmarks/results/gates/230004/no_gate.json",
+    "benchmarks/results/gates/230004/proposals.json",
+    "benchmarks/results/gates/230004/proposals_decision.json",
+    "benchmarks/results/gates/230004/pytest.json",
+    "docs/CYCLE_RUNBOOK.md",
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_cache_share.py"
+  ],
+  "timed_path_untouched": true,
+  "one_variable": true,
+  "test_suite": {
+    "files": 367,
+    "passed": 5859,
+    "failed": 0,
+    "suite_size": 5859
+  },
+  "failure_reasons": [
+    "no_perf_claim"
+  ],
+  "reason": "timed path 已测穷，本轮按 no_gate 工具轮只加一条只读读取臂，不做 perf 主张",
+  "proposals": {
+    "approved": "230004-p1",
+    "filed": [
+      "230004-p1",
+      "230004-p2",
+      "230004-p3"
+    ],
+    "record": "benchmarks/results/gates/230004/proposals_decision.json"
+  },
+  "main_touched": false,
+  "passed": false,
+  "schema_version": 1,
+  "approval": {
+    "approved_by": "tl",
+    "approval": "APPROVED:230004-p1",
+    "one_variable": true,
+    "at": "2026-12-23T23:02:26+08:00"
+  },
+  "regenerated_artifacts_by_publish": [
+    "benchmarks/results/GATE_REGISTRY.md",
+    "benchmarks/results/PERF_TREND.md",
+    "benchmarks/results/dashboard/dashboard.json",
+    "benchmarks/results/dashboard/index.html",
+    "benchmarks/results/dashboard/ledger-index.json",
+    "benchmarks/results/dashboard/live-cycles-data.js",
+    "benchmarks/results/dashboard/live.html",
+    "benchmarks/results/gate_registry.json"
+  ]
+}

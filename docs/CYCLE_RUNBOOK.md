@@ -57833,3 +57833,30 @@ raw 的 summary 写着这次运行的墙钟（`wall_s`），请求记录写着�
   其中 A220 是本轮自身的 filed-approval 建议项，历轮同形）。
 - 无 perf 主张，`perf_index: null`，ledger `decision: rejected`，`tl_signoff: REJECTED`，
   版本链不推进（仍为 v011），B8 仍为 v011 冻结的 `78.76`。
+
+## 8.148 第 230004 轮：同一形状下，KV 缓存占比按请求数分摊后必须是同一个数
+
+关系：前三轮读的都是一份 trace 内部（请求分段、分位数、墙钟 vs 最慢请求），这一轮读
+**跨 trace 的不变量**：同一场景、同一 prompt/output 形状下，KV 缓存是同一块容量，每条请求
+占同样的页数，所以 `kv_usage_peak / n_requests` 对该形状只有一个数。
+此前没有臂把不同 trace 的同一列放在一起比过——读 raw 的臂都是逐文件读自身的自洽性，
+于是一份把峰值按 batch 缩放（或把 trace 归错形状）的记录照样通过，
+而页面据此算出的显存余量是一次没发生过的运行的读数。
+
+读一条关系（每个"非首条"的同形状 trace 一条）：`kv_usage_peak / n_requests` 必须与同
+`(scenario, prompt_len, output_len)` 的首条 trace 相等，容差 2%。
+跳过两类：`kv_usage_peak == 1.0`（打满时是天花板，不是这份 trace 的分摊读数，S8 的 2 条）、
+`kv_usage_peak == 0.0`（S9 的 2 条不用缓存）。
+
+实测：7 个形状组、30 条参与比较的 trace 全部对上，0 处不符
+（S1/128/32 的 B1 与 B8 都是 0.039；S2 组 10 条 0.039–0.03906；S3 的 128/512/2048 各 0.039/0.133/0.508）。
+
+附带发现（只记录，本轮不改文档）：由占比反推的容量在没开前缀缓存的 29 条 trace 上是
+4090–4103（即 4096 token），唯 `S6on_B4` 是 12089（前缀缓存共享页）。
+其中 `S3_B1_L2048_*_r0` 反推 4094.5 ⇒ 每条请求 2080 token = 2048+32，
+与 `benchmarks/BENCHMARK.md:152-157` 记的"实际只 prefill 了 1536"不符；该说法此前被当作
+"不可机检"（raw 记录里没有 `n_tokens` 字段），而 KV 占比给了它一个可机检的旁证。
+新臂：`_cache_occupancy_is_per_request_under_one_shape_unbound`，20 个用例。
+
+不判：没有 raw 目录的 archive；没有 `summary` 的 trace；`kv_usage_peak` 缺失/非数值；
+`n_requests` 缺失/非正整数；峰值不在 `(0, 0.999)` 的开区间内（见上）。
