@@ -1,0 +1,47 @@
+{
+ "run_id": "124601",
+ "cycle": "124601",
+ "branch": "bench-dev-improved-124601-agent1",
+ "filed_at": "2026-12-23T12:48:10+08:00",
+ "proposals": [
+  {
+   "id": "124601-p1",
+   "lane": "correctness",
+   "title": "决策里被拒绝的提案 id，必须是本轮 proposals.json 真的提交过的提案",
+   "relation": "decision.rejected[].id in proposals.proposals[].id",
+   "measured": {
+    "binds": 687,
+    "breaks": 0
+   },
+   "read_only": true,
+   "one_variable": true,
+   "filed_at": "2026-12-23T12:48:10+08:00"
+  },
+  {
+   "id": "124601-p2",
+   "lane": "tooling",
+   "title": "决策批准的那个提案 id 必须出现在它自己的 filed 列表里",
+   "relation": "decision.approved.id in decision.filed",
+   "measured": {
+    "binds": 119,
+    "breaks": 4
+   },
+   "read_only": true,
+   "one_variable": true,
+   "filed_at": "2026-12-23T12:48:10+08:00"
+  },
+  {
+   "id": "124601-p3",
+   "lane": "tooling",
+   "title": "决策的 lane_count 必须是本轮提案里 lane 的种数",
+   "relation": "decision.lane_count == len({proposal.lane})",
+   "measured": {
+    "binds": 93,
+    "breaks": 78
+   },
+   "read_only": true,
+   "one_variable": true,
+   "filed_at": "2026-12-23T12:48:10+08:00"
+  }
+ ]
+}

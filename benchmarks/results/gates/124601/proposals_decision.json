@@ -1,0 +1,38 @@
+{
+ "run_id": "124601",
+ "cycle": "124601",
+ "branch": "bench-dev-improved-124601-agent1",
+ "base_sha": "c3b2c1c653c5e3ac3383ce5241f9215342282946",
+ "filed": [
+  "124601-p1",
+  "124601-p2",
+  "124601-p3"
+ ],
+ "lane_count": 3,
+ "approved": {
+  "id": "124601-p1",
+  "title": "决策里被拒绝的提案 id，必须是本轮 proposals.json 真的提交过的提案",
+  "landed": {
+   "commit": "7d541613",
+   "files": [
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_rejection_reference.py",
+    "docs/CYCLE_RUNBOOK.md"
+   ]
+  }
+ },
+ "rejected": [
+  {
+   "id": "124601-p2",
+   "reason": "4 个历轮目录（134302、145004、151003、152040）的批准 id 不在自己的 filed 里，要再挂一条就会红；这 4 处是既有的数据瑕疵，另案处理"
+  },
+  {
+   "id": "124601-p3",
+   "reason": "lane_count 数的是本轮判过的 lane 数，不是提案里 lane 的种数（多条提案可以同 lane），93 个目录里 78 个按定义就不符，关系错了"
+  }
+ ],
+ "one_variable": true,
+ "tl_approval": "APPROVED:124601-p1",
+ "tl_signoff": "APPROVED",
+ "decided_at": "2026-12-23T12:48:10+08:00"
+}
