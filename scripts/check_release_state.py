@@ -19457,6 +19457,71 @@ def _standard_cites_runs_the_archive_files_unbound(root) -> list[str]:
     return bad
 
 
+def _standard_file_line_citations_resolve_unbound(root) -> list[str]:
+    """A line the standard points at must be a line the tree still holds.
+
+    ``docs/RELEASE_STANDARD.md`` argues from code, not only from prose: it points
+    a reader at ``tests/test_gate_min_samples.py:1`` for the sampling floor, at
+    ``check_release_state.py:42`` for the decision vocabulary, at
+    ``CYCLE_RUNBOOK.md:33`` for what a busy lock does.  A citation of the form
+    ``<path>:<line>`` is a promise that the file is in the tree and that the line
+    is inside it; a file that was renamed, a module that was split, or a page that
+    shrank all leave the promise dangling while the sentence around it still
+    reads fine.  The arms that read the runbook's own citations bind that page;
+    nothing bound the standard's, which is the page a release is argued from.
+
+    Read: every ```path:line``` citation, resolved against the tree root and the
+    ``scripts``/``docs``/``tests``/``benchmarks`` directories the page names files
+    from, with the line checked against the file's length.
+
+    Measured: the page cites 16 lines across 12 files, every file is in the tree
+    and every cited line is inside its file, 0 dangling.
+
+    Not judged: no ``docs/RELEASE_STANDARD.md``; a citation that names a file in
+    none of those roots only if the page also does not say where it lives; what
+    the cited line *says* (text drift inside a resolvable line is not judged), and
+    citations without a line number, which the run-id and path arms bind.
+    """
+    bad: list[str] = []
+    page = Path(root) / "docs" / "RELEASE_STANDARD.md"
+    if not page.is_file():
+        return bad
+    try:
+        text = page.read_text(encoding="utf-8", errors="replace")
+    except (OSError, UnicodeDecodeError):
+        return bad
+    pattern = re.compile(
+        r"`([A-Za-z0-9_][A-Za-z0-9_./-]*\.(?:py|md|json|html|js|sh)):(\d+)`"
+    )
+    bases = (Path(root), Path(root) / "scripts", Path(root) / "docs",
+             Path(root) / "tests", Path(root) / "benchmarks")
+    for cited, line in pattern.findall(text):
+        target = None
+        for base in bases:
+            candidate = base / cited
+            if candidate.is_file():
+                target = candidate
+                break
+        if target is None:
+            bad.append(
+                "docs/RELEASE_STANDARD.md cites %s:%s, but no %s is in the tree"
+                % (cited, line, cited)
+            )
+            continue
+        try:
+            length = sum(
+                1 for _ in target.open(encoding="utf-8", errors="replace")
+            )
+        except OSError:
+            continue
+        if int(line) < 1 or int(line) > length:
+            bad.append(
+                "docs/RELEASE_STANDARD.md cites %s:%s, but %s holds %d lines"
+                % (cited, line, cited, length)
+            )
+    return bad
+
+
 def _version_bundle_names_itself_unbound(root) -> list[str]:
     """A version bundle's manifest must name the version it is filed under.
 
@@ -22259,6 +22324,7 @@ def main() -> int:
     bad_gate_vocabulary = _ledger_gate_keys_name_a_gate_the_standard_files_unbound(root)
     bad_standard_golden = _standard_states_the_golden_set_the_tree_holds_unbound(root)
     bad_standard_runs = _standard_cites_runs_the_archive_files_unbound(root)
+    bad_standard_citations = _standard_file_line_citations_resolve_unbound(root)
     bad_version_bundle_lists_only_files_it_holds = _version_bundle_lists_only_files_it_holds_unbound(root)
     bad_version_baseline_ref_is_the_prerelease = _version_baseline_ref_is_the_prerelease_unbound(root)
     bad_version_snapshot_follows_the_release_it_records = _version_snapshot_follows_the_release_it_records_unbound(root)
@@ -23193,6 +23259,9 @@ def main() -> int:
         (not bad_standard_runs,
          "the standard cites a run the archive never filed: "
          + "; ".join(bad_standard_runs)),
+        (not bad_standard_citations,
+         "the standard cites a line the tree does not hold: "
+         + "; ".join(bad_standard_citations)),
         (not bad_version_bundle_lists_only_files_it_holds,
          "a version bundle lists a file it does not hold: "
          + "; ".join(bad_version_bundle_lists_only_files_it_holds)),

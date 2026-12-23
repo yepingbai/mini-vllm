@@ -58452,3 +58452,20 @@ ledger 里同名 `.txt`、gate 下同名普通文件都不算数，都会立刻�
   A220 filed-approval 与 A56 landed-commit 缩写，历轮同形）。
 - 无 perf 主张，`perf_index: null`，ledger `decision: rejected`，`tl_signoff: APPROVED`（提案批准，
   裁决为 rejected），版本链不推进（仍为 v011），B8 仍为 v011 冻结的 `78.76`；`prerelease` 推进到本轮产物提交。
+
+## 8.183 第 073121 轮：新臂 —— 发布标准点到的行必须还在树上
+
+性能路线仍是测尽的，本轮量 **发布标准正文里的 `路径:行号` 引用与树之间的一致性**。
+
+`docs/RELEASE_STANDARD.md` 不只靠散文论证，它还把人指到代码上：采样下限指 `tests/test_gate_min_samples.py:1`、
+决策词表指 `check_release_state.py:42`、忙锁语义指 `CYCLE_RUNBOOK.md:33`。一条 `路径:行号` 是一个承诺
+——文件在树上、这一行在文件里；文件被改名、模块被拆开、页面被缩短，都会让这个承诺悬空，而它周围那句话
+读起来还是对的。既有的臂绑的是 runbook 自己引的路径，**没有任何臂绑过发布标准这页**，而发布标准正是
+一轮发布据以论证的那一页。
+
+读法：每一条 ```路径:行号``` 引用，按仓库根与 `scripts`/`docs`/`tests`/`benchmarks` 这几个页面点名的目录解析，
+再把行号与该文件的行数比对。
+
+实测：页面 16 处引用、12 个不同文件，文件都在树上，行号都在文件内，0 处悬空。
+新臂 `_standard_file_line_citations_resolve_unbound`，16 个用例
+（文件不在树上、行号越过末行、行号写 0、两个悬空引用、没有行号的引用、反引号里的普通词，都会立刻被判出）。
