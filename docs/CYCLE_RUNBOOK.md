@@ -58022,3 +58022,16 @@ archive 里每条带数值 `itl_p99_ms` 的 trace 都必须 > 预算。
    不同线程数各自成文件，S8/S9 只跑一遍；且「每格跑了几遍」已被 191214 那条读法占着名额。
 
 新臂：`_filed_limits_cover_every_trace_unbound`，19 个用例。
+
+## 8.157 第 004636 轮：收敛结果与发布
+
+- 施工提交 `de4feca4`（读臂 + 19 个用例），T+1m55s，在 T+6 盒内；产物提交 `671476a0`，
+  发布提交 `f5ba597e`；`prerelease` 上顺次为 `de4feca4`、`671476a0`、`f5ba597e`（cherry-pick -x）。
+- 首次重建即 `problems: []`。
+- 切片：370 → 371 个文件（新增 1 个测试模块），`5919 + 19 = 5938`；
+  实际全量切片 `5938 passed in 568.87s`，与预测一致。
+- `check_release_state.py --ref HEAD` → `problems: []`；
+  `check_evidence.py` → `RESULT: PASS`，`ERRORS: 0`，`WARNINGS: 1052`（1050 条既有建议项
+  + 本轮自身两条同形建议项：A220 filed-approval 与 A56 landed-commit 缩写，历轮同形）。
+- 无 perf 主张，`perf_index: null`，ledger `decision: rejected`，`tl_signoff: REJECTED`，
+  版本链不推进（仍为 v011），B8 仍为 v011 冻结的 `78.76`。
