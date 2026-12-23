@@ -16090,6 +16090,112 @@ def _rejection_names_a_proposal_the_round_filed_unbound(root) -> list[str]:
     return bad
 
 
+def _results_row_identity_is_the_run_it_summarizes_unbound(root) -> list[str]:
+    """A results row must carry the identity of the run it summarizes.
+
+    Each row of ``benchmarks/results/summary.csv`` names what was measured --
+    ``tier``, ``model``, ``dtype``, ``device`` and ``status`` -- beside the
+    numbers it reports, and every reader that groups or filters the table
+    (tier splits in the trend, the CPU-only claims in the release notes) trusts
+    those columns to say which run the numbers belong to.  The archive states
+    the same five fields on the ``summary`` line each row was built from.  A row
+    whose identity drifted from its own trace -- a ``float32`` row carrying a
+    ``bfloat16`` label, a failed run filed as ``ok`` -- keeps plausible numbers
+    under the wrong name, so a comparison puts it in the wrong group and no
+    column of the row disagrees.
+
+    Read one relation per field: for a row whose configuration the archive
+    holds, each identity column equals the value the archived summaries for that
+    configuration state.  A configuration repeated over several files may state
+    the value once, so the row matches if any of its summaries agrees.
+
+    Measured: 20 rows join to their archived runs and all 100 identity cells
+    equal the value the archive states.
+
+    Not judged: a row whose configuration cells do not parse as integers, a
+    configuration no archived summary states (that is the archive-correspondence
+    arm's question), a cell the row leaves empty, and a field the archived line
+    does not state.
+    """
+    bad: list[str] = []
+    results = Path(root) / "benchmarks" / "results"
+    table = results / "summary.csv"
+    raw = results / "raw"
+    if not table.is_file() or not raw.is_dir():
+        return bad
+    fields = ("tier", "model", "dtype", "device", "status")
+    numeric = ("batch", "prompt_len", "output_len", "threads")
+
+    def key(parts):
+        if not isinstance(parts, dict):
+            return None
+        label = parts.get("scenario")
+        if not isinstance(label, str) or not label:
+            return None
+        values = [label]
+        for field in numeric:
+            value = parts.get(field)
+            if isinstance(value, bool):
+                return None
+            if isinstance(value, str):
+                try:
+                    value = int(value)
+                except ValueError:
+                    return None
+            if not isinstance(value, int):
+                return None
+            values.append(value)
+        return tuple(values)
+
+    archived: dict = {}
+    try:
+        for path in sorted(raw.glob("*.jsonl")):
+            try:
+                with path.open(encoding="utf-8") as handle:
+                    first = json.loads(handle.readline())
+            except (OSError, ValueError):
+                continue
+            if not isinstance(first, dict) or first.get("type") != "summary":
+                continue
+            found = key(first)
+            if found is None:
+                continue
+            archived.setdefault(found, []).append(first)
+    except OSError:
+        return bad
+    if not archived:
+        return bad
+
+    try:
+        with table.open(encoding="utf-8", newline="") as handle:
+            rows = list(csv.DictReader(handle))
+    except (OSError, csv.Error):
+        return bad
+    for row in rows:
+        found = key(row)
+        if found is None or found not in archived:
+            continue
+        sources = archived[found]
+        label = "{} B{} L{} out{} T{}".format(*found)
+        for field in fields:
+            stated = row.get(field)
+            if not isinstance(stated, str) or not stated:
+                continue
+            values = {
+                source.get(field)
+                for source in sources
+                if isinstance(source.get(field), str)
+            }
+            if not values or stated in values:
+                continue
+            bad.append(
+                f"summary.csv files {label} as {field}={stated!r}, but the run it "
+                f"summarizes states {field}={sorted(values)[0]!r}, so the row "
+                "carries the numbers under an identity its own trace does not claim"
+            )
+    return bad
+
+
 def _version_bundle_names_itself_unbound(root) -> list[str]:
     """A version bundle's manifest must name the version it is filed under.
 
@@ -18853,6 +18959,7 @@ def main() -> int:
     bad_summary_row_is_one_run_its_columns_describe = _summary_row_is_one_run_its_columns_describe_unbound(root)
     bad_results_row_is_a_run_the_raw_archive_holds = _results_row_is_a_run_the_raw_archive_holds_unbound(root)
     bad_rejection_names_a_proposal_the_round_filed = _rejection_names_a_proposal_the_round_filed_unbound(root)
+    bad_results_row_identity_is_the_run_it_summarizes = _results_row_identity_is_the_run_it_summarizes_unbound(root)
     bad_version_bundle_lists_only_files_it_holds = _version_bundle_lists_only_files_it_holds_unbound(root)
     bad_version_baseline_ref_is_the_prerelease = _version_baseline_ref_is_the_prerelease_unbound(root)
     bad_version_snapshot_follows_the_release_it_records = _version_snapshot_follows_the_release_it_records_unbound(root)
@@ -19670,6 +19777,9 @@ def main() -> int:
         (not bad_rejection_names_a_proposal_the_round_filed,
          "a decision rejects a proposal its round never filed: "
          + "; ".join(bad_rejection_names_a_proposal_the_round_filed)),
+        (not bad_results_row_identity_is_the_run_it_summarizes,
+         "a results row carries an identity its own trace does not claim: "
+         + "; ".join(bad_results_row_identity_is_the_run_it_summarizes)),
         (not bad_version_bundle_lists_only_files_it_holds,
          "a version bundle lists a file it does not hold: "
          + "; ".join(bad_version_bundle_lists_only_files_it_holds)),
