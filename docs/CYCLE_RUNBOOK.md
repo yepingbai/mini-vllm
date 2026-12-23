@@ -56835,3 +56835,15 @@ id 清单，`proposals.approved` 是 TL 放行的那一个。臂把 `filed` 对�
 实测：242 份记录同时写了 `new_tests`、基线与 `passed`，每一份都对得上——它声称的增量就是它
 报出来的增量。
 新臂：`_pytest_new_tests_are_the_growth_it_reports_unbound`，17 个用例。
+
+## 8.085 第 090151 轮：收敛结果与发布
+
+- 施工提交 `fa2ea572`（T+3m03s，在 T+6 盒内）；产物提交 `8fcf055a`；决策提交 `2728f8af`
+  （`prerelease` 上顺次为 `3f9fa8a5`、`8fcf055a`、`2728f8af`）。
+- 切片：334 → 335 个文件（新增 1 个测试模块），`5290 + 17 = 5307`；
+  实际全量切片 `5307 passed in 500.05s`，与预测一致。
+- `check_release_state.py --ref HEAD` → `problems: []`；
+  `check_evidence.py` → `RESULT: PASS`，`ERRORS: 0`，`WARNINGS: 978`（全部为既有建议项，
+  其中 A220 是本轮自身的 filed-approval 建议项，历轮同形）。
+- 无 perf 主张，`perf_index: null`，ledger `decision: rejected`，`tl_signoff: REJECTED`，
+  版本链不推进（仍为 v011）。
