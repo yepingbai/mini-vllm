@@ -1,9 +1,9 @@
 {
- "generated_at": "2026-12-24T01:11:46+0800",
+ "generated_at": "2026-12-24T01:19:15+0800",
  "git": {
-  "branch": "bench-dev-improved-010843-agent1",
-  "head_sha": "ed6586d9",
-  "head_subject": "bench: file cycle 010843 decision record and arm section"
+  "branch": "prerelease",
+  "head_sha": "7948519d",
+  "head_subject": "bench: publish cycle 010843 artifacts"
  },
  "summary": {
   "cycles": 1728,
