@@ -16021,6 +16021,75 @@ def _results_row_is_a_run_the_raw_archive_holds_unbound(root) -> list[str]:
     return bad
 
 
+def _rejection_names_a_proposal_the_round_filed_unbound(root) -> list[str]:
+    """A decision may only reject a proposal the round actually filed.
+
+    A gate directory keeps two halves of one round: ``proposals.json`` lists what
+    the lanes filed, and ``proposals_decision.json`` records what the team lead
+    did with them -- one ``approved`` and a ``rejected`` list of ``{id, reason}``
+    pairs.  The reason is the useful part of a rejection and survives on its own;
+    the id is the only thing tying it back to the proposal it answers.  A
+    rejection that names no filed proposal is a decision about a proposal nobody
+    made -- a stale id left after a re-filing, an id copied from another round --
+    so the reader who follows it lands on nothing while the round's real
+    rejections stay unrecorded.
+
+    Read one relation: every id in ``rejected`` is one of the ids
+    ``proposals.json`` files.  The reference set is the proposals file's own ids,
+    not the decision's ``filed`` list, because the proposals file is the half
+    that was written before the decision was made.
+
+    Measured: 93 gate directories carry both halves as objects with a proposal
+    list and a rejection list, and all 687 rejected ids are ids those rounds
+    filed.
+
+    Not judged: a directory missing either half, a half that is not an object or
+    whose list is the wrong shape, a proposal without a string id, and a
+    rejection entry that is not an object or states no string id.
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    if not gates.is_dir():
+        return bad
+    for directory in sorted(gates.iterdir()):
+        if not directory.is_dir():
+            continue
+        filed_path = directory / "proposals.json"
+        decision_path = directory / "proposals_decision.json"
+        try:
+            filed = load(filed_path)
+            decision = load(decision_path)
+        except (OSError, ValueError):
+            continue
+        if not isinstance(filed, dict) or not isinstance(decision, dict):
+            continue
+        proposals = filed.get("proposals")
+        rejected = decision.get("rejected")
+        if not isinstance(proposals, list) or not isinstance(rejected, list):
+            continue
+        ids = {
+            proposal.get("id")
+            for proposal in proposals
+            if isinstance(proposal, dict) and isinstance(proposal.get("id"), str)
+        }
+        if not ids:
+            continue
+        for entry in rejected:
+            if not isinstance(entry, dict):
+                continue
+            named = entry.get("id")
+            if not isinstance(named, str):
+                continue
+            if named in ids:
+                continue
+            bad.append(
+                f"gates/{directory.name}: the decision rejects {named!r}, but the "
+                "round's proposals.json files no proposal by that id, so the "
+                "rejection answers a proposal nobody made"
+            )
+    return bad
+
+
 def _version_bundle_names_itself_unbound(root) -> list[str]:
     """A version bundle's manifest must name the version it is filed under.
 
@@ -18783,6 +18852,7 @@ def main() -> int:
     bad_raw_record_is_the_run_its_filename_names = _raw_record_is_the_run_its_filename_names_unbound(root)
     bad_summary_row_is_one_run_its_columns_describe = _summary_row_is_one_run_its_columns_describe_unbound(root)
     bad_results_row_is_a_run_the_raw_archive_holds = _results_row_is_a_run_the_raw_archive_holds_unbound(root)
+    bad_rejection_names_a_proposal_the_round_filed = _rejection_names_a_proposal_the_round_filed_unbound(root)
     bad_version_bundle_lists_only_files_it_holds = _version_bundle_lists_only_files_it_holds_unbound(root)
     bad_version_baseline_ref_is_the_prerelease = _version_baseline_ref_is_the_prerelease_unbound(root)
     bad_version_snapshot_follows_the_release_it_records = _version_snapshot_follows_the_release_it_records_unbound(root)
@@ -19597,6 +19667,9 @@ def main() -> int:
         (not bad_results_row_is_a_run_the_raw_archive_holds,
          "the results table and the raw archive file different runs: "
          + "; ".join(bad_results_row_is_a_run_the_raw_archive_holds)),
+        (not bad_rejection_names_a_proposal_the_round_filed,
+         "a decision rejects a proposal its round never filed: "
+         + "; ".join(bad_rejection_names_a_proposal_the_round_filed)),
         (not bad_version_bundle_lists_only_files_it_holds,
          "a version bundle lists a file it does not hold: "
          + "; ".join(bad_version_bundle_lists_only_files_it_holds)),
