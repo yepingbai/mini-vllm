@@ -57716,3 +57716,15 @@ raw 的 `request` 记录同时写着它输出了多少 token（`out_tokens`）�
 
 不判：没有 raw 目录的 archive；没有 `summary`（拿不到 `output_len`）或 `output_len≤0` 的 trace；
 `finish_reason` 缺失或不是 `stop`/`length` 的记录（如尚未标注的 9 条）；`out_tokens` 缺失或不是整数的记录。
+## 8.141 第 212248 轮：收敛结果与发布
+
+- 施工提交 `a2026f18`（读臂 + 17 个用例），T+1m55s，在 T+6 盒内；产物提交 `f460e59b`；
+  `prerelease` 上顺次为 `c7aedbf0`、`8c712a52`。
+- 首次重建即 `problems: []`。
+- 切片：362 → 363 个文件（新增 1 个测试模块），`5766 + 17 = 5783`；
+  实际全量切片 `5783 passed in 556.30s`，与预测一致。
+- `check_release_state.py --ref HEAD` → `problems: []`；
+  `check_evidence.py` → `RESULT: PASS`，`ERRORS: 0`，`WARNINGS: 1036`（全部为既有建议项，
+  其中 A220 是本轮自身的 filed-approval 建议项，历轮同形）。
+- 无 perf 主张，`perf_index: null`，ledger `decision: rejected`，`tl_signoff: REJECTED`，
+  版本链不推进（仍为 v011），B8 仍为 v011 冻结的 `78.76`。
