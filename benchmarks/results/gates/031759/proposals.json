@@ -1,0 +1,51 @@
+{
+ "run_id": "031759",
+ "cycle": "031759",
+ "branch": "bench-dev-improved-031759-agent1",
+ "filed_at": "2026-12-24T03:34:00+08:00",
+ "proposals": [
+  {
+   "id": "031759-p1",
+   "lane": "release",
+   "title": "作废登记号 DD<n>-E<m> 必须真的登记过，正文才能按号引用",
+   "relation": "docs/*.md 里每个 DD<n>-E<m> 引用 -> docs/CLOSED_DOORS.md 的加粗登记条目",
+   "measured": {
+    "binds": 3,
+    "breaks": 0,
+    "registered": 1,
+    "detail": "1 条登记（DD1-E1），3 个页面引用，0 处悬空"
+   },
+   "read_only": true,
+   "one_variable": true,
+   "filed_at": "2026-12-24T03:34:00+08:00"
+  },
+  {
+   "id": "031759-p2",
+   "lane": "methodology",
+   "title": "runbook 里 CLOSED_DOORS.md:<行号> 形式的引用必须落在页内",
+   "relation": "docs/*.md 的 CLOSED_DOORS.md:<行号> -> 1..page 行数",
+   "measured": {
+    "binds": 53,
+    "breaks": 0,
+    "detail": "53 处引用全在 415 行以内；只绑「在页内」等于没有约束，绑内容要 53 个锚点，误报面大于收益"
+   },
+   "read_only": true,
+   "one_variable": true,
+   "filed_at": "2026-12-24T03:34:00+08:00"
+  },
+  {
+   "id": "031759-p3",
+   "lane": "release",
+   "title": "作废登记的 DD 序号必须从 1 连续",
+   "relation": "DD<n> 的 n -> 1..N 连续",
+   "measured": {
+    "binds": 1,
+    "breaks": 0,
+    "detail": "全站只有 1 条登记，1..1 恒真，无可绑的量"
+   },
+   "read_only": true,
+   "one_variable": true,
+   "filed_at": "2026-12-24T03:34:00+08:00"
+  }
+ ]
+}
