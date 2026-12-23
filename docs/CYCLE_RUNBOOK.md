@@ -57485,4 +57485,12 @@ prefill 与 decode 两列的占比和毫秒数，表尾还印着"合计（N / M 
 
 ## 8.127 第 184351 轮：收敛结果与发布
 
-- 施工提交 `26e5d0ba`（T+4m30s，在 T+6 盒内）。
+- 施工提交 `26e5d0ba`（T+4m30s，在 T+6 盒内）；产物提交 `368aba7f`；决策提交 `d5f36574`
+  （`prerelease` 上顺次为 `662699fd`、`b8fd144b`、`ad5b9413`）。
+- 切片：355 → 356 个文件（新增 1 个测试模块），`5647 + 17 = 5664`；
+  实际全量切片 `5664 passed in 545.06s`，与预测一致。
+- `check_release_state.py --ref HEAD` → `problems: []`；
+  `check_evidence.py` → `RESULT: PASS`，`ERRORS: 0`，`WARNINGS: 1020`（全部为既有建议项，
+  其中 A220 是本轮自身的 filed-approval 建议项，历轮同形）。
+- 无 perf 主张，`perf_index: null`，ledger `decision: rejected`，`tl_signoff: REJECTED`，
+  版本链不推进（仍为 v011），B8 仍为 v011 冻结的 `78.76`。
