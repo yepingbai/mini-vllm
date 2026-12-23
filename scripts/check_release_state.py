@@ -18321,6 +18321,106 @@ def _cache_occupancy_is_per_request_under_one_shape_unbound(root) -> list[str]:
     return bad
 
 
+def _scan_rows_average_the_traces_they_stand_for_unbound(root) -> list[str]:
+    """A published scan row is the average of the traces it stands for.
+
+    ``RESULTS.md`` prints one row per (threads, batch) of the S1 thread scan, but
+    the scan ran ``reps=2``: each published cell averages the archived traces for
+    that cell, and throughput is the scan's tokens over its seconds rather than
+    the mean of per-trace rates (the two disagree exactly where one rep stalled).
+    Joining the page back to the archive is what keeps a page from quoting one
+    lucky rep as the measurement a reader will size their thread count from.
+    """
+    page = root / "benchmarks" / "results" / "RESULTS.md"
+    if not page.exists():
+        return []
+    try:
+        text = page.read_text(encoding="utf-8", errors="replace")
+    except OSError:
+        return []
+    section = ""
+    for block in re.split(r"(?m)^##\s+", text):
+        lines = block.splitlines()
+        if lines and "线程数扫描" in lines[0]:
+            section = block
+            break
+    if not section:
+        return []
+    rows: dict[tuple[int, int], tuple[float, float, float, float]] = {}
+    for match in re.finditer(
+        r"(?m)^\|\s*(\d+)\s*\|\s*(\d+)\s*\|\s*([0-9.]+)\s*\|\s*([0-9.]+)\s*\|"
+        r"\s*([0-9.]+)\s*\|\s*([0-9.]+)\s*\|",
+        section,
+    ):
+        rows[(int(match.group(1)), int(match.group(2)))] = (
+            float(match.group(3)),
+            float(match.group(4)),
+            float(match.group(5)),
+            float(match.group(6)),
+        )
+    if not rows:
+        return []
+    raw = root / "benchmarks" / "results" / "raw"
+    if not raw.is_dir():
+        return []
+    pattern = re.compile(r"^S1_B(?P<batch>\d+)_L\d+_out(?P<output>\d+)_T(?P<threads>\d+)_r\d+$")
+    traces: dict[tuple[int, int], list[dict]] = {}
+    for path in sorted(raw.glob("S1_*.jsonl")):
+        match = pattern.match(path.stem)
+        if not match:
+            continue
+        record = None
+        try:
+            with path.open(encoding="utf-8", errors="replace") as handle:
+                for line in handle:
+                    line = line.strip()
+                    if not line:
+                        continue
+                    try:
+                        entry = json.loads(line)
+                    except ValueError:
+                        continue
+                    if isinstance(entry, dict) and entry.get("type") == "summary":
+                        record = entry
+                        break
+        except OSError:
+            continue
+        if record is not None:
+            traces.setdefault(
+                (int(match.group("threads")), int(match.group("batch"))), []
+            ).append(record)
+    bad: list[str] = []
+    for (threads, batch), (ttft, itl, through, cpu) in sorted(rows.items()):
+        group = traces.get((threads, batch), [])
+        if len(group) < 2:
+            continue
+        try:
+            mean_ttft = sum(float(r["ttft_p50_ms"]) for r in group) / len(group)
+            mean_itl = sum(float(r["itl_p50_ms"]) for r in group) / len(group)
+            mean_cpu = sum(float(r["cpu_util"]) for r in group) / len(group)
+            tokens = sum(int(r["n_requests"]) * int(r["output_len"]) for r in group)
+            seconds = sum(float(r["wall_s"]) for r in group)
+        except (KeyError, TypeError, ValueError):
+            continue
+        if seconds <= 0:
+            continue
+        rate = tokens / seconds
+        for written, expected, label in (
+            (ttft, mean_ttft, "TTFT p50 %.2f ms"),
+            (itl, mean_itl, "ITL p50 %.2f ms"),
+            (through, rate, "%.2f tok/s"),
+            (cpu, mean_cpu, "CPU %.2f"),
+        ):
+            tolerance = 5e-3 + 2e-3 * abs(expected)
+            if abs(written - expected) > tolerance:
+                bad.append(
+                    "a results page prints %s at %d threads and B=%d, but the %d traces "
+                    "it stands for average %s"
+                    % (label % written, threads, batch, len(group), label % expected)
+                )
+    return bad
+
+
 def _version_bundle_names_itself_unbound(root) -> list[str]:
     """A version bundle's manifest must name the version it is filed under.
 
@@ -21107,6 +21207,7 @@ def main() -> int:
     bad_summary_quantiles_match_sample = _summary_quantiles_are_the_sample_they_summarize_unbound(root)
     bad_trace_wall_is_its_slowest_request = _trace_wall_is_the_slowest_request_it_ran_unbound(root)
     bad_cache_occupancy_is_per_request = _cache_occupancy_is_per_request_under_one_shape_unbound(root)
+    bad_scan_rows_average_their_traces = _scan_rows_average_the_traces_they_stand_for_unbound(root)
     bad_version_bundle_lists_only_files_it_holds = _version_bundle_lists_only_files_it_holds_unbound(root)
     bad_version_baseline_ref_is_the_prerelease = _version_baseline_ref_is_the_prerelease_unbound(root)
     bad_version_snapshot_follows_the_release_it_records = _version_snapshot_follows_the_release_it_records_unbound(root)
@@ -21993,6 +22094,9 @@ def main() -> int:
         (not bad_cache_occupancy_is_per_request,
          "a trace's cache share is not its siblings' share under one shape: "
          + "; ".join(bad_cache_occupancy_is_per_request)),
+        (not bad_scan_rows_average_their_traces,
+         "a published thread-scan row is not the average of the traces it stands for: "
+         + "; ".join(bad_scan_rows_average_their_traces)),
         (not bad_version_bundle_lists_only_files_it_holds,
          "a version bundle lists a file it does not hold: "
          + "; ".join(bad_version_bundle_lists_only_files_it_holds)),
