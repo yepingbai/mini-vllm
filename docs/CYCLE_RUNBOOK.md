@@ -57006,3 +57006,23 @@ archive 的每个读者都按文件名挑文件——`make_report.py` 拿这些 
   其中 A220 是本轮自身的 filed-approval 建议项，历轮同形）。
 - 无 perf 主张，`perf_index: null`，ledger `decision: rejected`，`tl_signoff: REJECTED`，
   版本链不推进（仍为 v011）。
+
+## 8.098 第 115429 轮：results 表的一行，必须描述同一次运行
+
+关系：前一轮读 raw 记录与它文件名的对应，这一轮读由它汇总出来的那张表。
+`benchmarks/results/summary.csv` 一次运行一行，报告、对比表、发布说明都按列读它：
+一个百分位与它自己的 p50、请求数与发请求时的 batch、单 token 延迟与整请求延迟。
+文件本身不保证这些列互相同意，于是一行被就地改过——p99 取自另一次运行、计数留在更宽的 batch 上、
+单 token 的数其实是整请求的数——读起来仍是一次运行，只是那次运行没发生过。
+
+按行读三条关系，都只在本行的列之间：
+
+- p99 与 p50 是同批样本上的次序统计量，因此不得低于身边的 p50（`ttft`、`itl`、`e2e` 三组）；
+- `tpot_p50_ms` 乘输出长近似整请求延迟，因此单 token 的 p50 不得高于它所在请求的 `e2e_p50_ms`；
+- `n_requests` 数这次运行发出的请求，`batch` 是发出它们时的批，因此写了 batch 的行就以它为请求数。
+
+实测：20 行带完整列集，56 组百分位对不低于各自的 p50，18 个单 token 延迟落在自己的请求延迟之内，
+20 个请求数等于各自的 batch。新臂：`_summary_row_is_one_run_its_columns_describe_unbound`，17 个用例。
+
+不判：列解析不出数字的行、写空了的格子（`S6on`/`S6off` 没有 `itl` 百分位），以及吞吐列——
+它们是四舍五入后列的商，会漂。
