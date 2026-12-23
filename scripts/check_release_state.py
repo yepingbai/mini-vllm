@@ -18256,6 +18256,71 @@ def _trace_wall_is_the_slowest_request_it_ran_unbound(root) -> list[str]:
     return bad
 
 
+def _cache_occupancy_is_per_request_under_one_shape_unbound(root) -> list[str]:
+    """Cache occupancy is a property of the shape, not of how many ran at once.
+
+    A trace reports the peak fraction of the key-value cache it held.  Under one
+    scenario and prompt/output shape the cache is sized the same and every
+    request occupies the same pages, so occupancy divided by the number of
+    requests is one number -- the per-request share.  A trace whose share does
+    not match its siblings' has either a peak that was not measured (scaled to
+    the batch, say) or a trace filed under the wrong shape, and the memory
+    headroom the page derives from it is then a figure no run produced.
+    """
+    raw = root / "benchmarks" / "results" / "raw"
+    if not raw.is_dir():
+        return []
+    shapes: dict[tuple, tuple[str, float]] = {}
+    bad: list[str] = []
+    for path in sorted(raw.glob("*.jsonl")):
+        summary = None
+        try:
+            with path.open(encoding="utf-8", errors="replace") as handle:
+                for line in handle:
+                    line = line.strip()
+                    if not line:
+                        continue
+                    try:
+                        entry = json.loads(line)
+                    except ValueError:
+                        continue
+                    if isinstance(entry, dict) and entry.get("type") == "summary":
+                        summary = entry
+                        break
+        except OSError:
+            continue
+        if summary is None:
+            continue
+        peak = summary.get("kv_usage_peak")
+        count = summary.get("n_requests")
+        if isinstance(peak, bool) or not isinstance(peak, (int, float)):
+            continue
+        if isinstance(count, bool) or not isinstance(count, int) or count <= 0:
+            continue
+        # A full cache is a ceiling, not a reading of this trace's share, and a
+        # zero peak means the trace never opened a cache (S9 runs uncached).
+        if not 0.0 < peak < 0.999:
+            continue
+        key = (
+            summary.get("scenario"),
+            summary.get("prompt_len"),
+            summary.get("output_len"),
+        )
+        share = peak / count
+        first = shapes.get(key)
+        if first is None:
+            shapes[key] = (path.name, share)
+            continue
+        name, canonical = first
+        if abs(share - canonical) > 0.02 * abs(canonical):
+            bad.append(
+                "a raw trace %s holds %.4f of the cache per request under %s, "
+                "but %s under the same shape holds %.4f"
+                % (path.name, share, "/".join(str(part) for part in key), name, canonical)
+            )
+    return bad
+
+
 def _version_bundle_names_itself_unbound(root) -> list[str]:
     """A version bundle's manifest must name the version it is filed under.
 
@@ -21041,6 +21106,7 @@ def main() -> int:
     bad_request_spans_add_up = _request_spans_add_up_to_their_total_unbound(root)
     bad_summary_quantiles_match_sample = _summary_quantiles_are_the_sample_they_summarize_unbound(root)
     bad_trace_wall_is_its_slowest_request = _trace_wall_is_the_slowest_request_it_ran_unbound(root)
+    bad_cache_occupancy_is_per_request = _cache_occupancy_is_per_request_under_one_shape_unbound(root)
     bad_version_bundle_lists_only_files_it_holds = _version_bundle_lists_only_files_it_holds_unbound(root)
     bad_version_baseline_ref_is_the_prerelease = _version_baseline_ref_is_the_prerelease_unbound(root)
     bad_version_snapshot_follows_the_release_it_records = _version_snapshot_follows_the_release_it_records_unbound(root)
@@ -21924,6 +21990,9 @@ def main() -> int:
         (not bad_trace_wall_is_its_slowest_request,
          "a trace's wall clock is not the span of its slowest request: "
          + "; ".join(bad_trace_wall_is_its_slowest_request)),
+        (not bad_cache_occupancy_is_per_request,
+         "a trace's cache share is not its siblings' share under one shape: "
+         + "; ".join(bad_cache_occupancy_is_per_request)),
         (not bad_version_bundle_lists_only_files_it_holds,
          "a version bundle lists a file it does not hold: "
          + "; ".join(bad_version_bundle_lists_only_files_it_holds)),
