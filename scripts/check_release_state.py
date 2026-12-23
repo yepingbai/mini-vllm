@@ -15913,6 +15913,114 @@ def _summary_row_is_one_run_its_columns_describe_unbound(root) -> list[str]:
     return bad
 
 
+def _results_row_is_a_run_the_raw_archive_holds_unbound(root) -> list[str]:
+    """Every results row must be an archived run, and every archived run rowed.
+
+    ``benchmarks/results/summary.csv`` is the table readers quote, and
+    ``benchmarks/results/raw/`` is the archive it is built from: each raw file
+    opens with a ``summary`` line that states the configuration it ran
+    (``scenario``, ``batch``, ``prompt_len``, ``output_len``, ``threads``), and
+    ``make_report.py`` turns those lines into one table row per configuration.
+    Nothing in either file ties a row back to its file, so a row left behind by
+    a re-run whose raw file was pruned -- or a configuration benchmarked but
+    never rowed -- reads as the whole measurement while the other half is
+    missing from the archive, and the table and the trace disagree about which
+    runs exist.
+
+    Read the correspondence in both directions on the configuration alone:
+
+    * a row's stated configuration must be one the archive holds a summary for;
+    * an archived summary's configuration must be one the table carries a row
+      for.
+
+    Measured: 20 rows and 20 archived configurations, all 20 rows found in the
+    archive and all 20 archived configurations found in the table (the 34 raw
+    files collapse to 20 configurations because each is repeated).
+
+    Not judged: a row whose configuration cells do not parse as integers, a raw
+    first line that is not a ``summary`` or lacks a configuration field, and the
+    numbers themselves, which are averaged over repeats and drift.
+    """
+    bad: list[str] = []
+    results = Path(root) / "benchmarks" / "results"
+    table = results / "summary.csv"
+    raw = results / "raw"
+    if not table.is_file() or not raw.is_dir():
+        return bad
+    fields = ("scenario", "batch", "prompt_len", "output_len", "threads")
+    numeric = ("batch", "prompt_len", "output_len", "threads")
+
+    def key(parts):
+        if not isinstance(parts, dict):
+            return None
+        label = parts.get("scenario")
+        if not isinstance(label, str) or not label:
+            return None
+        values = [label]
+        for field in numeric:
+            value = parts.get(field)
+            if isinstance(value, bool):
+                return None
+            if isinstance(value, str):
+                try:
+                    value = int(value)
+                except ValueError:
+                    return None
+            if not isinstance(value, int):
+                return None
+            values.append(value)
+        return tuple(values)
+
+    def describe(found):
+        return "{} B{} L{} out{} T{}".format(*found)
+
+    archived: dict = {}
+    try:
+        for path in sorted(raw.glob("*.jsonl")):
+            try:
+                with path.open(encoding="utf-8") as handle:
+                    first = json.loads(handle.readline())
+            except (OSError, ValueError):
+                continue
+            if not isinstance(first, dict) or first.get("type") != "summary":
+                continue
+            found = key(first)
+            if found is None:
+                continue
+            archived.setdefault(found, path.name)
+    except OSError:
+        return bad
+
+    rowed: dict = {}
+    try:
+        with table.open(encoding="utf-8", newline="") as handle:
+            for row in csv.DictReader(handle):
+                found = key(row)
+                if found is not None:
+                    rowed.setdefault(found, True)
+    except (OSError, csv.Error):
+        return bad
+
+    for found in sorted(set(rowed) | set(archived)):
+        rowed_here = found in rowed
+        name = archived.get(found)
+        if rowed_here and name is not None:
+            continue
+        if rowed_here:
+            bad.append(
+                f"summary.csv files a row for {describe(found)}, but no raw file in "
+                "benchmarks/results/raw/ opens with a summary for that configuration, "
+                "so the table quotes a run the archive does not hold"
+            )
+        else:
+            bad.append(
+                f"benchmarks/results/raw/{name} ran {describe(found)}, but summary.csv "
+                "carries no row for that configuration, so a measured run never reaches "
+                "the table every report reads"
+            )
+    return bad
+
+
 def _version_bundle_names_itself_unbound(root) -> list[str]:
     """A version bundle's manifest must name the version it is filed under.
 
@@ -18674,6 +18782,7 @@ def main() -> int:
     bad_branch_inventory_echo_is_the_ledger_row_it_quotes = _branch_inventory_echo_is_the_ledger_row_it_quotes_unbound(root)
     bad_raw_record_is_the_run_its_filename_names = _raw_record_is_the_run_its_filename_names_unbound(root)
     bad_summary_row_is_one_run_its_columns_describe = _summary_row_is_one_run_its_columns_describe_unbound(root)
+    bad_results_row_is_a_run_the_raw_archive_holds = _results_row_is_a_run_the_raw_archive_holds_unbound(root)
     bad_version_bundle_lists_only_files_it_holds = _version_bundle_lists_only_files_it_holds_unbound(root)
     bad_version_baseline_ref_is_the_prerelease = _version_baseline_ref_is_the_prerelease_unbound(root)
     bad_version_snapshot_follows_the_release_it_records = _version_snapshot_follows_the_release_it_records_unbound(root)
@@ -19485,6 +19594,9 @@ def main() -> int:
         (not bad_summary_row_is_one_run_its_columns_describe,
          "a summary row does not describe one run: "
          + "; ".join(bad_summary_row_is_one_run_its_columns_describe)),
+        (not bad_results_row_is_a_run_the_raw_archive_holds,
+         "the results table and the raw archive file different runs: "
+         + "; ".join(bad_results_row_is_a_run_the_raw_archive_holds)),
         (not bad_version_bundle_lists_only_files_it_holds,
          "a version bundle lists a file it does not hold: "
          + "; ".join(bad_version_bundle_lists_only_files_it_holds)),
