@@ -59015,3 +59015,16 @@ ledger 里同名 `.txt`、gate 下同名普通文件都不算数，都会立刻�
   `metrics` 下键名含 `b8` 或 `tok_s` 的数值；`measured` 为真/缺失/非 `false`、数字缺失或非数字、
   行无 `metrics` 都不判。
 - 新增用例 `tests/test_check_release_state_unmeasured_proof_b8.py`（13 个），全绿。
+
+## 8.224 第 160027 轮：收敛结果与发布
+
+- 施工提交 `16c83e326`（未计时轮次引用量过 B8 的臂 + 13 个用例 + 8.223 节），T+0m56s，在 T+6 盒内；
+  产物提交 `4489a9784`（提案、裁决、`no_gate.json`、`pytest.json`、台账行、发布投影）。
+- 切片：400 → 401 个文件（新增 1 个测试模块），`6377 + 13 = 6390`；
+  实际全量切片 `6390 passed in 521.58s`，与 `pytest.json` 的 `passed/predicted` 6390 一致。
+- `check_release_state.py --ref HEAD` → `problems: []`；
+  `check_evidence.py benchmarks/results/gates/160027 benchmarks/ledger/160027.json`
+  → `RESULT: PASS`，`ERRORS: 0`，`WARNINGS: 1122`（既有建议项 + 本轮自身两条同形建议项
+  A220 filed-approval 与 A56 landed-commit 缩写）。
+- 无 perf 主张，`perf_index: null`，ledger `decision: rejected`，`tl_signoff: APPROVED`；
+  版本链不推进（仍 v011），B8 仍为 v011 冻结的 `78.76`；`prerelease` 推进到本轮产物提交。
