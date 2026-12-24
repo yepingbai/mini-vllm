@@ -1,0 +1,38 @@
+{
+  "approved": {
+    "id": "160027-p1",
+    "title": "没计时的轮次只能引用台账真的量过的 B8",
+    "landed": {
+      "commit": "16c83e326",
+      "files": [
+        "scripts/check_release_state.py",
+        "tests/test_check_release_state_unmeasured_proof_b8.py",
+        "docs/CYCLE_RUNBOOK.md"
+      ]
+    }
+  },
+  "base_sha": "28e37a52d8dce5b27bb9db4e28500bd615ebb788",
+  "branch": "bench-dev-improved-160027-agent1",
+  "cycle": "160027",
+  "decided_at": "2026-12-24T16:01:40+08:00",
+  "filed": [
+    "160027-p1",
+    "160027-p2",
+    "160027-p3"
+  ],
+  "lane_count": 3,
+  "one_variable": true,
+  "rejected": [
+    {
+      "id": "160027-p2",
+      "reason": "passed 侧 106/1450 不一致，属已知历史写法，A59 建议项已在看"
+    },
+    {
+      "id": "160027-p3",
+      "reason": "第 145645 轮已立同形臂"
+    }
+  ],
+  "run_id": "160027",
+  "tl_approval": "APPROVED:160027-p1",
+  "tl_signoff": "APPROVED"
+}
