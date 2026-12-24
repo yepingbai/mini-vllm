@@ -59994,3 +59994,24 @@ ledger 里同名 `.txt`、gate 下同名普通文件都不算数，都会立刻�
   其中 A220 是本轮自身的 filed-approval 建议项，历轮同形）。
 - 无 perf 主张，`perf_index: null`，ledger `decision: rejected`，`tl_signoff: REJECTED`，
   版本链不推进（仍为 v011），B8 仍为 v011 冻结的 `78.76`。
+
+## 8.272 第 034807 轮：看板每轮的 perf_ok 必须就是它自己那个 index 越没越门槛
+
+- 探测（取锁后，只读）：`benchmarks/results/dashboard/dashboard.json` 的每个
+  `cycles[]` 都带一个 `perf_ok` 布尔——看板自己回答"这轮有没有越过 1.03"，
+  卡片就是按它上色的。绑定周期的那条臂显式把这个布尔留给"门禁条款那一侧"，
+  而门禁条款读的是候选的 `perf_index`，不是看板的旗标，于是 **0 处**重算它：
+  一轮可以在自己 index 只有 1.01 时被画成已越线，卡片发绿而数字说的相反。
+- 新臂 `_dashboard_perf_ok_is_its_own_index_unbound`
+  （`scripts/check_release_state.py`，插在 `_dashboard_delta_strings_are_their_own_pair_unbound` 之前，
+  接线紧随 `bad_dashboard_deltas`，消息紧随头牌 delta 那条；门槛直接取
+  `benchmarks.make_dashboard.GATE`，不另写常量）。
+- 判读口径：`perf_ok` 必须是 `perf_index 是数字且 >= GATE(1.03)` 的布尔结果；
+  旗标不是布尔的条目视为无主张不判；`perf_index` 不是数字按缺失读（缺失不是读数，
+  此时若旗标为真才判矛盾）；缺 `dashboard.json`、缺 `cycles` 列表都不判。
+- 实测：1797 轮全部成立——11 个 accepted 轮的 index 都在门槛之上且旗标为真，
+  1786 个没有 index 的轮旗标为假，0 破。
+- 新增用例 14 个全绿（`tests/test_check_release_state_dashboard_perf_ok.py`，
+  最后一个用例跑真实档案）。
+- 同轮被否的提案：`versions[].candidate_sha` 是 8 位短 sha（11/0，属 sha 格式约定，
+  无可判读信息）；`cycles[].n` 连号（1797/0，与既有连号臂同族）。
