@@ -1191,6 +1191,49 @@ def _row_kind_agreement_unbound(root) -> list[str]:
 PERF_INDEX_AGREEMENT_TOL = 1e-6
 
 
+VERDICT_ECHO_ARTIFACTS = ("no_gate.json", "gate.json")
+
+
+def _artifact_verdict_repeats_its_decision_unbound(root) -> list[str]:
+    """A verdict artifact's ``verdict`` must repeat the ``decision`` beside it.
+
+    The round states its outcome twice in one file: ``decision`` is the word the
+    ledger and the dashboards count, ``verdict`` the word the prose and the
+    reports quote.  The vocabulary arm at 1577 only asks that ``decision`` be a
+    word the archive uses, and the readers that follow ``verdict`` never open
+    ``decision``, so a file can file one round under ``rejected`` and quote the
+    other as accepted and both words check out on their own.
+
+    Measured: 22 archived verdict artifacts state both words and every one
+    repeats itself (all 22 are ``rejected``); the other 1683 state ``decision``
+    alone, which is the schema before ``verdict`` was written down.
+
+    Not judged: an artifact that states one word but not the other, and either
+    word when it is not a string.
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    if not gates.is_dir():
+        return bad
+    for name in VERDICT_ECHO_ARTIFACTS:
+        for path in sorted(gates.glob(f"*/{name}")):
+            doc = load(path)
+            if not isinstance(doc, dict):
+                continue
+            decision = doc.get("decision")
+            verdict = doc.get("verdict")
+            if not isinstance(decision, str) or not isinstance(verdict, str):
+                continue
+            if decision.strip() == verdict.strip():
+                continue
+            bad.append(
+                f"gates/{path.parent.name}/{name} files decision "
+                f"{decision.strip()!r} but quotes verdict {verdict.strip()!r}: the "
+                f"two words describe one round"
+            )
+    return bad
+
+
 def _perf_index_row_agreement_unbound(root) -> list[str]:
     """A row and the artifact it was recorded from must state the same perf index.
 
@@ -24070,6 +24113,7 @@ def main() -> int:
     bad_perf_agreement = _perf_index_row_agreement_unbound(root)
     bad_row_kind = _row_kind_agreement_unbound(root)
     bad_row_identity = _row_run_id_names_its_file_unbound(root)
+    bad_verdict_echo = _artifact_verdict_repeats_its_decision_unbound(root)
     bad_pass_agreement = _accuracy_pass_token_agreement_unbound(root)
     bad_document_cycle = _gate_document_cycle_unbound(root)
     bad_case_list = _accuracy_case_list_unbound(root)
@@ -24498,6 +24542,8 @@ def main() -> int:
                             "than its artifact: " + "; ".join(bad_row_kind)),
         (not bad_row_identity, "a ledger row's run_id is not the file it lives "
                                "in: " + "; ".join(bad_row_identity)),
+        (not bad_verdict_echo, "a verdict artifact quotes a decision other than "
+                               "the one it files: " + "; ".join(bad_verdict_echo)),
         (not bad_pass_agreement, "an accuracy block passes beside less than "
                                   "unanimous token agreement: "
                                   + "; ".join(bad_pass_agreement)),
