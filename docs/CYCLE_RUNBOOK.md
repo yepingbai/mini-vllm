@@ -58896,3 +58896,15 @@ ledger 里同名 `.txt`、gate 下同名普通文件都不算数，都会立刻�
   A220 filed-approval 与 A56 landed-commit 缩写，历轮同形）。
 - 无 perf 主张，`perf_index: null`，ledger `decision: rejected`，`tl_signoff: APPROVED`（提案批准，
   裁决为 rejected），版本链不推进（仍为 v011），B8 仍为 v011 冻结的 `78.76`；`prerelease` 推进到本轮产物提交。
+
+## 8.215 第 141002 轮：裁决引的章节必须是本页真有的那一节
+
+`scripts/check_release_state.py` 新增 `_verdict_cites_a_runbook_section_the_page_carries_unbound`。
+裁决会告诉读者去哪读它的故事：`no_gate.json` / `gate.json` 的 `runbook_section` 记下本页的章节号。
+读本页的既有臂走的是标题与标题点名的轮次，却没有任何臂顺着产物自己的引用回到页面——于是裁决可以
+指向一个本页从未有过的章节，引用成了死指针，而这正是唯一告诉读者「该读哪一节」的字段。
+本臂对每份裁决读一条关系：引用里的点号章节号（带不带 `§`、`8.NNN` 或旧章 `7.NNN` 都算）必须是本页
+标题里真有的那一节。
+
+实测 **169 份裁决引了章节**，169 份都引到了本页真有的那一节。
+新增 `tests/test_check_release_state_runbook_section_citation.py`（13 个用例）。

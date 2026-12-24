@@ -20299,6 +20299,58 @@ def _verdict_probe_dir_is_filed_under_its_own_round_unbound(root) -> list[str]:
     return bad
 
 
+def _verdict_cites_a_runbook_section_the_page_carries_unbound(root) -> list[str]:
+    """A verdict's ``runbook_section`` must be a section the runbook carries.
+
+    A verdict points the reader at the narrative that explains it: the field
+    ``runbook_section`` names the numbered section of ``docs/CYCLE_RUNBOOK.md``
+    the round is written up in.  The arms that read the runbook walk its
+    headings and the rounds they name, but none ever follows an artifact's own
+    citation back into the page, so a verdict can point at a section that the
+    page never carried -- a dead pointer in the one field that tells a reader
+    where to read.
+
+    Read one relation per verdict: the section number its citation names (with
+    or without the ``§`` marker, and for either the ``8.NNN`` or the older
+    ``7.NNN`` chapter) is a heading the runbook actually carries.
+
+    Measured: 169 archived verdicts cite a section, and all 169 cite one the
+    page carries.
+
+    Not judged: a verdict with no ``runbook_section``, a value that is not a
+    string, a blank one, and a citation with no dotted number in it.
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    page = Path(root) / "docs" / "CYCLE_RUNBOOK.md"
+    if not gates.is_dir() or not page.is_file():
+        return bad
+    try:
+        text = page.read_text(encoding="utf-8")
+    except (OSError, UnicodeDecodeError):
+        return bad
+    carried = set(re.findall(r"^#{2,4}\s+(?:§\s*)?(\d+(?:\.\d+)+)", text, re.M))
+    for path in sorted(list(gates.glob("*/no_gate.json")) + list(gates.glob("*/gate.json"))):
+        doc = load(path)
+        if not isinstance(doc, dict):
+            continue
+        cited = doc.get("runbook_section")
+        if not isinstance(cited, str) or not cited.strip():
+            continue
+        match = re.search(r"(\d+\.\d+)", cited.replace("§", ""))
+        if not match:
+            continue
+        number = match.group(1)
+        if number not in carried:
+            bad.append(
+                f"gates/{path.parent.name}/{path.name}: its runbook_section "
+                f"{cited.strip()!r} names section {number}, which docs/CYCLE_RUNBOOK.md "
+                f"does not carry, so the pointer tells a reader to open a section "
+                f"that was never written"
+            )
+    return bad
+
+
 def _version_bundle_names_itself_unbound(root) -> list[str]:
     """A version bundle's manifest must name the version it is filed under.
 
@@ -23002,6 +23054,7 @@ def main() -> int:
     bad_approved_proposal_in_aggregate = _approved_proposal_is_one_the_aggregate_filed_unbound(root)
     bad_row_proposal_approval = _row_names_the_proposal_the_round_approved_unbound(root)
     bad_verdict_probe_dir_round = _verdict_probe_dir_is_filed_under_its_own_round_unbound(root)
+    bad_verdict_runbook_section = _verdict_cites_a_runbook_section_the_page_carries_unbound(root)
     bad_artifact_passed_matches_its_own_verdict = _artifact_passed_matches_its_own_verdict_unbound(root)
     bad_ledger_decision_names_the_receipt_kind = _ledger_decision_names_the_receipt_kind_unbound(root)
     bad_proposal_timed_claim_matches_its_own_files = _proposal_timed_claim_matches_its_own_files_unbound(root)
@@ -23745,6 +23798,9 @@ def main() -> int:
         (not bad_approved_proposal_in_aggregate,
          "a decision approves a proposal its aggregate never files: "
          + "; ".join(bad_approved_proposal_in_aggregate)),
+        (not bad_verdict_runbook_section,
+         "a verdict cites a runbook section the page does not carry: "
+         + "; ".join(bad_verdict_runbook_section)),
         (not bad_verdict_probe_dir_round,
          "a verdict names a probe dir filed outside its own round: "
          + "; ".join(bad_verdict_probe_dir_round)),
