@@ -59813,3 +59813,23 @@ ledger 里同名 `.txt`、gate 下同名普通文件都不算数，都会立刻�
   其中 A220 是本轮自身的 filed-approval 建议项，历轮同形）。
 - 无 perf 主张，`perf_index: null`，ledger `decision: rejected`，`tl_signoff: REJECTED`，
   版本链不推进（仍为 v011），B8 仍为 v011 冻结的 `78.76`。
+
+## 8.266 第 013400 轮：看板每个 case 的 ratio 必须能从它自己的两个读数重算出来
+
+- 探测（取锁后，只读）：`dashboard/live-cycles-data.js` 每个 case 画成 baseline ->
+  candidate，旁边一个 `ratio`，live 页按这个比值排序。既有 live 臂只在**台账行里
+  记了** `ratio_tok_s`/`ratio_ttft_base_over_candidate` 时才比对（93 条有 metrics 的
+  行），行里没记比值的轮可以印任意比值。于是页面能画出两个数字并不支持的加速比。
+- 新臂 `_live_case_ratio_is_recomputable_from_its_own_readings_unbound`
+  （`scripts/check_release_state.py`，插在 `_live_cycles_entry_unbound` 之前，
+  接线紧随 `bad_live_cycles`，消息紧随 stamp 那条）。
+- 判读口径：`kind == "tok_s"` 时 `ratio` 必须是 `candidate / baseline`；
+  `kind == "ttft"` 时必须是 `baseline / candidate`（1e-9 容差）；
+  `candidate <= 0`、三读数缺失/非数值、`kind` 不是这两种之一，都不判。
+- 实测：5373 个带三读数与 kind 的 case（3582 `tok_s` + 1791 `ttft`）全部逐位可重算，
+  0 破。
+- 新增用例 13 个全绿（`tests/test_check_release_state_live_ratio.py`，
+  最后一个用例跑真实档案）。
+- 同轮被否的提案：`accuracy` 块里 `exact == total` 必须是 `passed`（93/0，
+  同一块三字段的同义反复）；`ledger-index.json` 的 `generated_at` 必须晚于最后一轮
+  的 `created_at`（只有 1 个样本且时间口径混杂，无法构成关系）。
