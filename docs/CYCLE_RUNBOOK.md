@@ -59059,3 +59059,17 @@ ledger 里同名 `.txt`、gate 下同名普通文件都不算数，都会立刻�
   A220 filed-approval 与 A56 landed-commit 缩写）。
 - 无 perf 主张，`perf_index: null`，ledger `decision: rejected`，`tl_signoff: APPROVED`；
   版本链不推进（仍 v011），B8 仍为 v011 冻结的 `78.76`；`prerelease` 推进到本轮产物提交。
+
+## 8.227 第 164541 轮：裁决不许驳回自己没有立案的提案
+
+- 探测（先于取锁，只读）：529 份 `proposals_decision.json` 同时带 `filed` 与 `rejected`；
+  已有臂把 `approved.id` 读回 `filed`、把 `filed` 读回 `proposals.json`，没人把 `rejected`
+  的 id 读回 `filed`。全档只有 `073020` 十处不符——那轮用话题名命名车道
+  （`m2bytes:head-blocking`）、却按轮内 id 立案，属于命名约定差异。
+- 新臂 `_decision_rejects_only_ids_it_filed_unbound`（`scripts/check_release_state.py`，
+  插在 `_decision_files_the_proposals_the_round_wrote_unbound` 之前）：既有臂读批核与立案，
+  驳回名一路没人回读，于是裁决可以驳掉本轮从未立案的提案，而两张表各自自洽。
+  一个变量：只读驳回名与立案表的关系。
+- 判读口径：`rejected[].id` 必须是 `filed` 里的一项；没有 `rejected`/没有 `filed`、
+  条目无字符串 `id`、文件不可解析都不判；`073020` 进 `DECISION_REJECTION_GRANDFATHERED`。
+- 新增用例 `tests/test_check_release_state_rejected_id_filed.py`（13 个），全绿。

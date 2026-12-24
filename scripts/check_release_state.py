@@ -15032,6 +15032,62 @@ def _pytest_baseline_files_are_the_previous_round_suite_unbound(root) -> list[st
 
 DECISION_FILING_GRANDFATHERED = frozenset({"134302", "145004"})
 
+# 073020 named its lanes by topic ("m2bytes:head-blocking") and rejected those
+# names while filing round-scoped ids; the ids it rejects are not the ids it
+# files, so the round is read by the arm below only as itself.
+DECISION_REJECTION_GRANDFATHERED = frozenset({"073020"})
+
+
+def _decision_rejects_only_ids_it_filed_unbound(root) -> list[str]:
+    """A decision may only reject a proposal id it also files.
+
+    Every ``proposals_decision.json`` carries a ``filed`` list -- the proposals
+    the round registered -- and a ``rejected`` list naming the ones the TL
+    turned down.  One arm reads the approved id against ``filed``; nothing read
+    the rejected names back against it, so a decision can turn down a proposal
+    that this round never filed: the reader sees a rejection with no filing
+    behind it, and both lists still read consistently on their own.
+
+    Read one fact per decision: each ``rejected[].id`` must be one of ``filed``.
+    Measured: 529 decisions carry both lists, and 073020 rejects ten ids it
+    never files -- that round registers round-scoped ids and rejects the topic
+    names its lanes were written under (``m2bytes:head-blocking``), so it is
+    grandfathered and read as itself.
+
+    Not judged: a decision without a ``rejected`` list or without ``filed``, and
+    entries whose ``id`` is not a string.
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    if not gates.is_dir():
+        return bad
+    for path in sorted(gates.glob("*/proposals_decision.json")):
+        run = path.parent.name
+        if run in DECISION_REJECTION_GRANDFATHERED:
+            continue
+        try:
+            doc = json.loads(path.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            continue
+        if not isinstance(doc, dict):
+            continue
+        filed = doc.get("filed")
+        rejected = doc.get("rejected")
+        if not isinstance(filed, list) or not isinstance(rejected, list):
+            continue
+        known = {item for item in filed if isinstance(item, str)}
+        for entry in rejected:
+            if not isinstance(entry, dict):
+                continue
+            name = entry.get("id")
+            if not isinstance(name, str) or name in known:
+                continue
+            bad.append(
+                f"gates/{run}/proposals_decision.json rejects `{name}`, which its "
+                "filed list never registers"
+            )
+    return bad
+
 
 def _decision_files_the_proposals_the_round_wrote_unbound(root) -> list[str]:
     """A decision's ``filed`` list must be the ids the round's proposals carry.
@@ -23421,6 +23477,7 @@ def main() -> int:
     bad_landed_files_are_files_the_row_changed = _landed_files_are_files_the_row_changed_unbound(root)
     bad_pytest_baseline_files_are_the_previous_round_suite = _pytest_baseline_files_are_the_previous_round_suite_unbound(root)
     bad_decision_files_the_proposals_the_round_wrote = _decision_files_the_proposals_the_round_wrote_unbound(root)
+    bad_decision_rejects_an_unknown_id = _decision_rejects_only_ids_it_filed_unbound(root)
     bad_decision_approves_a_proposal_it_files = _decision_approves_a_proposal_it_files_unbound(root)
     bad_receipt_files_the_proposals_the_round_wrote = _receipt_files_the_proposals_the_round_wrote_unbound(root)
     bad_receipt_approves_the_proposal_its_decision_approved = _receipt_approves_the_proposal_its_decision_approved_unbound(root)
@@ -24294,6 +24351,9 @@ def main() -> int:
         (not bad_decision_files_the_proposals_the_round_wrote,
          "a decision files proposals the round did not write: "
          + "; ".join(bad_decision_files_the_proposals_the_round_wrote)),
+        (not bad_decision_rejects_an_unknown_id,
+         "a decision rejects a proposal it never files: "
+         + "; ".join(bad_decision_rejects_an_unknown_id)),
         (not bad_decision_approves_a_proposal_it_files,
          "a decision approves a proposal it does not file: "
          + "; ".join(bad_decision_approves_a_proposal_it_files)),
