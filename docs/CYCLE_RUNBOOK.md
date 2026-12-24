@@ -60015,3 +60015,13 @@ ledger 里同名 `.txt`、gate 下同名普通文件都不算数，都会立刻�
   最后一个用例跑真实档案）。
 - 同轮被否的提案：`versions[].candidate_sha` 是 8 位短 sha（11/0，属 sha 格式约定，
   无可判读信息）；`cycles[].n` 连号（1797/0，与既有连号臂同族）。
+
+- 施工提交 `0681d7b1c`（T+5m25s，在 T+6 盒内）；产物提交 `8e85595ff`；文档提交 `c607dfbd2`、
+  `docs(034807): runbook 8.272 result`（`prerelease` 上顺次 cherry-pick -x）。
+- 切片：434 → 435 个文件（新增 1 个测试模块），`6821 + 14 = 6835`；
+  实际全量切片 `6835 passed in 582.27s`，与预测一致。
+- `check_release_state.py --ref HEAD` → `problems: []`；
+  `check_evidence.py` → `RESULT: PASS`，`ERRORS: 0`，`WARNINGS: 1187`（全部为既有建议项，
+  其中 A220 是本轮自身的 filed-approval 建议项，历轮同形）。
+- 无 perf 主张，`perf_index: null`，ledger `decision: rejected`，`tl_signoff: REJECTED`，
+  版本链不推进（仍为 v011），B8 仍为 v011 冻结的 `78.76`。
