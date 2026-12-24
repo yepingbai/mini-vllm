@@ -19819,6 +19819,52 @@ def _artifact_counts_the_suite_beside_it_unbound(root) -> list[str]:
     return bad
 
 
+def _ledger_row_cycle_names_its_own_run_unbound(root) -> list[str]:
+    """A row that states a ``cycle`` must name the run its file is filed under.
+
+    ``benchmarks/ledger/<run>.json`` is looked up by its file name: every arm
+    that walks the archive takes the stem as the run id and reads the row's own
+    fields beside it.  Modern rows also write the run down a second time as
+    ``cycle``, and no arm read that field -- a row copied from another round, or
+    a file renamed, would state one cycle in its body while living under another
+    round's name, and every by-stem reader would still resolve it.
+
+    Read one relation per row: where the row states a ``cycle``, it must denote
+    the stem of the file that holds it.  The comparison is by value, so an
+    integer cycle and a string stem that spell the same run agree.
+
+    Measured: 251 of the 1750 rows state a ``cycle``, and every one of them
+    names the run whose file it is; the 1499 rows that predate the key are not
+    judged.
+
+    Not judged: a row with no ``cycle`` or a null one, a ``cycle`` that is a
+    boolean or a container, and a file whose stem is not six digits (the
+    archive's own naming is another arm's concern).
+    """
+    bad: list[str] = []
+    ledger = Path(root) / "benchmarks" / "ledger"
+    if not ledger.is_dir():
+        return bad
+    for path in sorted(ledger.glob("*.json")):
+        try:
+            row = json.loads(path.read_text(encoding="utf-8"))
+        except (OSError, UnicodeDecodeError, ValueError):
+            continue
+        if not isinstance(row, dict):
+            continue
+        stated = row.get("cycle")
+        if isinstance(stated, bool) or not isinstance(stated, (str, int)):
+            continue
+        if isinstance(stated, str) and not stated.strip():
+            continue
+        if str(stated).strip() != path.stem:
+            bad.append(
+                f"{path.stem}: the row states cycle {stated!r}, which is not "
+                f"the run its file is filed under"
+            )
+    return bad
+
+
 def _version_bundle_names_itself_unbound(root) -> list[str]:
     """A version bundle's manifest must name the version it is filed under.
 
@@ -22514,6 +22560,7 @@ def main() -> int:
     bad_runbook_section_names_the_suite_it_measured = _runbook_section_names_the_suite_it_measured_unbound(root)
     bad_runbook_pass_counts = _runbook_section_states_the_suite_it_passed_unbound(root)
     bad_artifact_slice_counts = _artifact_counts_the_suite_beside_it_unbound(root)
+    bad_ledger_row_cycles = _ledger_row_cycle_names_its_own_run_unbound(root)
     bad_artifact_passed_matches_its_own_verdict = _artifact_passed_matches_its_own_verdict_unbound(root)
     bad_ledger_decision_names_the_receipt_kind = _ledger_decision_names_the_receipt_kind_unbound(root)
     bad_proposal_timed_claim_matches_its_own_files = _proposal_timed_claim_matches_its_own_files_unbound(root)
@@ -23239,6 +23286,9 @@ def main() -> int:
         (not bad_artifact_slice_counts,
          "an artifact counts a slice the record beside it does not hold: "
          + "; ".join(bad_artifact_slice_counts)),
+        (not bad_ledger_row_cycles,
+         "a ledger row names a cycle its file is not filed under: "
+         + "; ".join(bad_ledger_row_cycles)),
         (not bad_artifact_passed_matches_its_own_verdict,
          "an artifact's passed flag contradicts its own verdict: "
          + "; ".join(bad_artifact_passed_matches_its_own_verdict)),

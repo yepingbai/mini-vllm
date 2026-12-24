@@ -58689,3 +58689,15 @@ ledger 里同名 `.txt`、gate 下同名普通文件都不算数，都会立刻�
   A220 filed-approval 与 A56 landed-commit 缩写，历轮同形）。
 - 无 perf 主张，`perf_index: null`，ledger `decision: rejected`，`tl_signoff: APPROVED`（提案批准，
   裁决为 rejected），版本链不推进（仍为 v011），B8 仍为 v011 冻结的 `78.76`；`prerelease` 推进到本轮产物提交。
+
+## 8.199 第 113136 轮：台账行写下的 cycle 必须是它文件名指的那一轮（新增只读臂，无性能主张）
+
+`scripts/check_release_state.py` 新增 `_ledger_row_cycle_names_its_own_run_unbound`。
+`benchmarks/ledger/<run>.json` 是按文件名被查的：所有按 id 走的读取臂都把文件名当轮次、
+在旁边读行里的字段。现代行又把轮次写了一遍（`cycle`），而没有任何臂读过这个字段——
+一行从别的轮次复制过来、或文件被改名，正文写着一轮、躺在另一轮名下，按文件名读的臂仍然全绿。
+本臂对每行读一条关系：行里写了 `cycle` 时，它必须指文件名那六个数字；按值比较，
+整数与字符串拼出同一轮即算一致。
+
+实测 **1750 行里 251 行**写了 `cycle`，全部指向自己所在的那个文件；另 1499 行早于这个键，
+不判。新增 `tests/test_check_release_state_ledger_row_cycle.py`（13 个用例）。
