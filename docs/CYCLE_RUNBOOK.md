@@ -60111,3 +60111,24 @@ ledger 里同名 `.txt`、gate 下同名普通文件都不算数，都会立刻�
   其中 A220 是本轮自身的 filed-approval 建议项，历轮同形）。
 - 无 perf 主张，`perf_index: null`，ledger `decision: rejected`，`tl_signoff: REJECTED`，
   版本链不推进（仍为 v011），B8 仍为 v011 冻结的 `78.76`。
+
+## 8.276 第 051334 轮：summary 每行的 total_tok_s 同时计入 prompt 与 output 两段
+
+- 探测（取锁后，只读）：`benchmarks/results/summary.csv` 每行同时印 `out_tok_s`
+  （扫描图画的那条 decode 速率）与 `total_tok_s`（这一行搬动的全部 token：
+  吃进去的 prompt 加上吐出来的 output，除以它自己的墙钟）。两者恰好差一个 prefill 份额，
+  所以一行可以把 prompt 的 token 整段丢掉、把"总量"报成纯 decode 速率，
+  而旁边的 decode 列和每一张图照旧正确——总量会把这一行干的活少报掉整个 prefill。
+- 新臂 `_summary_total_throughput_counts_both_phases_unbound`
+  （`scripts/check_release_state.py`，插在 `_summary_percentiles_never_cross_unbound` 之前，
+  接线紧随 `bad_summary_percentiles`，消息紧随分位数那条）。
+- 判读口径：`total_tok_s` 必须等于 `n_requests * (prompt_len + output_len) / wall_s`
+  （容差 `max(0.05, |want| * 1e-3)`）；任一项缺失或非数字（含 nan/inf）则该行不判，
+  墙钟为零不判，缺表即不判。
+- 实测：20 行全部成立，0 破。
+- 新增用例 14 个全绿（`tests/test_check_release_state_summary_total_throughput.py`，
+  最后一个用例跑真实档案）。
+- 同轮被否的提案：`out_tok_s = n_requests * output_len / wall_s`
+  （20/0，与批准关系同族，都是速率由自己那几个计数算出）；
+  `RESULTS.md` 的 S8 小节文字与表格（含 `抢占`/`状态` 两列）已被现有图形臂
+  `point("S8", 16, 8, 512, "kv_usage_peak")` 覆盖读取，不是无主产物。
