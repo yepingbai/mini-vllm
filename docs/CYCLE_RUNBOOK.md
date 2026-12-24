@@ -60208,3 +60208,25 @@ ledger 里同名 `.txt`、gate 下同名普通文件都不算数，都会立刻�
   `changed_files`，故没有上轮那条 A317）。
 - 无 perf 主张，`perf_index: null`，ledger `decision: rejected`，`tl_signoff: REJECTED`，
   版本链不推进（仍为 v011），B8 仍为 v011 冻结的 `78.76`。
+
+## 8.279 第 071520 轮：发布出来的登记表仍钉住它身边那本账
+
+- 探测（取锁后，只读）：`benchmarks/results/gate_registry.json` 用 `ledger_digest` 钉住
+  它构建时那本账——对 `benchmarks/ledger/*.json` 每个文件名与正文（名 + `\0` + 正文 + `\0`）
+  做 SHA-256；`GATE_REGISTRY.md` 又在正文里把同一串印出来。这串是读者判断"表是不是这本账的表"
+  的唯一凭据，而 `check_release_state.py` 里 `by_decision`/`by_status` 的十字表有臂读、
+  `ledger_digest` **一个读取端都没有**：表和页面可以同时带着一本已经长出新行的旧账的摘要，
+  却继续声称自己概括的是身边这本账。
+- 新臂 `_registry_pins_the_ledger_it_was_built_from_unbound`
+  （插在 `_summary_p99_fits_inside_the_clock_it_ran_in_unbound` 之前，接线紧随
+  `bad_summary_p99_fits`，消息紧随 p99 那条）。
+- 判读口径：重算 `benchmarks/ledger/*.json` 的摘要，须等于 registry 的 `ledger_digest`；
+  页面若印了 `sha256:<64 hex>`，须与 registry 那串一致。摘要缺失或不成 `sha256:` 形状不判，
+  缺 registry / 缺 ledger 目录不判，页面没印摘要不判。
+- 实测：registry 与页面同串，且等于树里 1804 个 ledger 文件的摘要，0 破
+  （加完本轮这一行后账本变 1805 个文件，publish 重算后仍然 0 破）。
+- 新增用例 14 个全绿（`tests/test_check_release_state_registry_digest.py`，
+  最后一个用例跑真实档案）。
+- 同轮被否的提案：`ttft_p99_ms <= e2e_p99_ms`（20/0，同行分位数族已被
+  `_summary_row_is_one_run_its_columns_describe_unbound` 覆盖）；
+  `summary.csv` 的 `status` 与同行 `preemptions` 一致（2 行 `ok` 却 `preemptions>0`）。

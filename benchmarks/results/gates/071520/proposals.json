@@ -1,0 +1,50 @@
+{
+ "branch": "bench-dev-improved-071520-agent1",
+ "cycle": "071520",
+ "filed_at": "2026-12-25T07:17:26+08:00",
+ "proposals": [
+  {
+   "filed_at": "2026-12-25T07:17:26+08:00",
+   "id": "071520-p1",
+   "lane": "release",
+   "measured": {
+    "binds": 1,
+    "breaks": 0,
+    "detail": "gate_registry.json 的 ledger_digest 与 GATE_REGISTRY.md 印的那串，在 check_release_state.py 里都没有任何读取端；重算 1804 个 ledger 文件得到同一串"
+   },
+   "one_variable": true,
+   "read_only": true,
+   "relation": "gate_registry.json ledger_digest -> 重算 benchmarks/ledger/*.json 与 GATE_REGISTRY.md 的同串",
+   "title": "发布出来的登记表仍钉住它身边那本账"
+  },
+  {
+   "filed_at": "2026-12-25T07:17:26+08:00",
+   "id": "071520-p2",
+   "lane": "verification",
+   "measured": {
+    "binds": 20,
+    "breaks": 0,
+    "detail": "ttft_p99_ms <= e2e_p99_ms 20 行全符，但已被 _summary_row_is_one_run_its_columns_describe_unbound 的同行关系族覆盖，故否"
+   },
+   "one_variable": true,
+   "read_only": true,
+   "relation": "summary.csv ttft_p99_ms -> <= e2e_p99_ms",
+   "title": "首 token 的 p99 不晚于整请求的 p99"
+  },
+  {
+   "filed_at": "2026-12-25T07:17:26+08:00",
+   "id": "071520-p3",
+   "lane": "evidence",
+   "measured": {
+    "binds": 20,
+    "breaks": 2,
+    "detail": "status=ok 却有 preemptions>0 的 2 行（沿用上轮探测），不成不变式，故否"
+   },
+   "one_variable": true,
+   "read_only": true,
+   "relation": "summary.csv status -> 与 preemptions 一致",
+   "title": "summary 的 status 与抢占次数一致"
+  }
+ ],
+ "run_id": "071520"
+}
