@@ -1,0 +1,49 @@
+{
+ "branch": "bench-dev-improved-212350-agent1",
+ "cycle": "212350",
+ "filed_at": "2026-12-24T21:24:53+08:00",
+ "proposals": [
+  {
+   "filed_at": "2026-12-24T21:24:53+08:00",
+   "id": "212350-p1",
+   "lane": "verification",
+   "one_variable": true,
+   "read_only": true,
+   "relation": "versions/v*/manifest.json files -> 版本目录里真的存在",
+   "title": "版本快照列出的文件必须真的在快照里",
+   "measured": {
+    "binds": 11,
+    "breaks": 0,
+    "detail": "11 份快照 0 破，但既有臂 _version_bundle_lists_only_files_it_holds_unbound 已经在读同一关系"
+   }
+  },
+  {
+   "filed_at": "2026-12-24T21:24:53+08:00",
+   "id": "212350-p2",
+   "lane": "evidence",
+   "one_variable": true,
+   "read_only": true,
+   "relation": "dashboard/ledger-index.json count/runs -> 台账行数",
+   "title": "看板索引必须覆盖台账每一行",
+   "measured": {
+    "binds": 1,
+    "breaks": 0,
+    "detail": "1779 == 1779 == 1779，关系已被 _ledger_index_covers_the_ledger_unbound 覆盖"
+   }
+  },
+  {
+   "filed_at": "2026-12-24T21:24:53+08:00",
+   "id": "212350-p3",
+   "lane": "release",
+   "one_variable": true,
+   "read_only": true,
+   "relation": "gate_registry.json by_decision/by_status -> entries 重算",
+   "title": "登记表的分类计数必须等于它数的那批条目",
+   "measured": {
+    "binds": 1,
+    "breaks": 0,
+    "detail": "计数自洽，但既有臂 2837 行已经在重算这两个十字表"
+   }
+  }
+ ]
+}

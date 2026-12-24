@@ -59457,3 +59457,22 @@ ledger 里同名 `.txt`、gate 下同名普通文件都不算数，都会立刻�
   A220 filed-approval 与 A56 landed-commit 缩写）。
 - 无 perf 主张，`perf_index: null`，ledger `decision: rejected`，`tl_signoff: APPROVED`；
   版本链不推进（仍 v011），B8 仍为 v011 冻结的 `78.76`；`prerelease` 推进到本轮产物提交。
+
+## 8.254 第 212350 轮：无新关系可施工，按时间盒记 timeout
+
+- 本轮只读探测（先于取锁与取锁后，均只读）覆盖了六类候选关系，全部已被既有只读臂覆盖或
+  本身不是约定：
+  - 版本快照 `versions/v*/manifest.json` 的 `files` 真的存在：11/11 相符，但
+    `_version_bundle_lists_only_files_it_holds_unbound` 已在读同一关系。
+  - `dashboard/ledger-index.json` 的 `count`/`runs` 覆盖台账：1779 == 1779，已有
+    `_ledger_index_covers_the_ledger_unbound`。
+  - `gate_registry.json` 的 `by_decision`/`by_status` 十字表：计数自洽，已有臂在重算。
+  - 回执 `approval.at` 与台账 `created_at` 的先后：106 份里 13 破，且破的是同一批
+    “章与时间都从别轮抄来”的行，不是可立的新约定。
+  - 提案 id 位置化（`<目录名>-pN`）：442 份里 284 份是自由命名，不是约定。
+  - 回执 `changed_files` 与台账行 `changed_files` 一致：351 份里 5 份不同，不是同一份清单。
+- 到 T+6min 没有任何可通过探测的新只读关系，按时间盒停止，未开始施工、未跑门禁、
+  未开 perf 主张；台账行 `decision: timeout`，`tl_approval` 与 `tl_signoff` 都记 NONE。
+- 产物：`benchmarks/results/gates/212350/{proposals.json,proposals_decision.json,no_gate.json}`
+  与台账行 `benchmarks/ledger/212350.json`；分支 `bench-dev-improved-212350-agent1` 保留。
+- 版本链不推进（仍 v011），B8 仍为 v011 冻结的 `78.76`。

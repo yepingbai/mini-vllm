@@ -1,0 +1,53 @@
+{
+ "approval": {
+  "approval": "NONE (timeout: nothing built, no gate)",
+  "approved_by": "tl",
+  "at": "2026-12-24T21:24:53+08:00",
+  "one_variable": true
+ },
+ "base_sha": "f08d6c2b9866fb9bea5c9ee201985a4753785bb4",
+ "branch": "bench-dev-improved-212350-agent1",
+ "changed_files": [
+  "benchmarks/ledger/212350.json",
+  "benchmarks/results/gates/212350/no_gate.json",
+  "benchmarks/results/gates/212350/proposals.json",
+  "benchmarks/results/gates/212350/proposals_decision.json",
+  "docs/CYCLE_RUNBOOK.md"
+ ],
+ "cycle": "212350",
+ "decision": "rejected",
+ "failure_reasons": [
+  "timeout"
+ ],
+ "kind": "no_gate",
+ "main_touched": false,
+ "one_variable": true,
+ "passed": false,
+ "perf_index": null,
+ "proposals": {
+  "approved": null,
+  "filed": [],
+  "record": "benchmarks/results/gates/212350/proposals_decision.json"
+ },
+ "reason": "cycle timeout: 只读探测把 T+6min 施工窗口用完，所有候选关系都已被既有只读臂覆盖（版本快照文件存在性、看板索引覆盖、登记表分类计数、回执 approval 与台账时间先后、提案 id 位置化、回执与台账改动清单一致），到 T+6 没有任何可施工的新关系，因此不开始施工、不花门禁，按 timeout 记账",
+ "regenerated_artifacts_by_publish": [
+  "benchmarks/results/GATE_REGISTRY.md",
+  "benchmarks/results/PERF_TREND.md",
+  "benchmarks/results/dashboard/dashboard.json",
+  "benchmarks/results/dashboard/index.html",
+  "benchmarks/results/dashboard/ledger-index.json",
+  "benchmarks/results/dashboard/live-cycles-data.js",
+  "benchmarks/results/dashboard/live.html",
+  "benchmarks/results/gate_registry.json"
+ ],
+ "schema_version": 1,
+ "test_suite": {
+  "failed": 0,
+  "files": 0,
+  "passed": 0,
+  "suite_size": 0
+ },
+ "timed_path_untouched": true,
+ "verdict": "rejected",
+ "decision_note": "artifact 层 decision 写 rejected（B1-verdict 只解析 passed|rejected），台账行按 runbook 时间盒记 decision=timeout；本轮没有施工、没有跑门禁。"
+}

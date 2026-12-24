@@ -1,0 +1,27 @@
+{
+ "approved": null,
+ "approved_proposal": "",
+ "base_sha": "f08d6c2b9866fb9bea5c9ee201985a4753785bb4",
+ "branch": "bench-dev-improved-212350-agent1",
+ "cycle": "212350",
+ "decided_at": "2026-12-24T21:24:53+08:00",
+ "filed": [],
+ "lane_count": 0,
+ "rejected": [
+  {
+   "id": "212350-p1",
+   "reason": "已被 _version_bundle_lists_only_files_it_holds_unbound 覆盖"
+  },
+  {
+   "id": "212350-p2",
+   "reason": "已被 _ledger_index_covers_the_ledger_unbound 覆盖"
+  },
+  {
+   "id": "212350-p3",
+   "reason": "已被 2837 行的分类计数臂覆盖"
+  }
+ ],
+ "run_id": "212350",
+ "tl_approval": "NONE (timeout: nothing built, no gate)",
+ "tl_signoff": "NONE (perf_index never measured)"
+}
