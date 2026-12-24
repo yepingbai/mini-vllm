@@ -59044,3 +59044,18 @@ ledger 里同名 `.txt`、gate 下同名普通文件都不算数，都会立刻�
   以及用话题标记命名车道的轮次（`lane_l3diff.json`、`lane_c1state.json`、
   `lane_p1insitu.json` 等，其中 080544 命名 c1..c8 缺 3、4）都不判。
 - 新增用例 `tests/test_check_release_state_lane_numbering.py`（13 个），全绿。
+
+## 8.226 第 161833 轮：收敛结果与发布
+
+- 施工提交 `dc64f9703`（车道编号连号臂 + 13 个用例 + 8.225 节），T+2m19s，在 T+6 盒内；
+  产物提交 `2a0657f07`（提案、裁决、`no_gate.json`、`pytest.json`、台账行、发布投影）。
+- 切片：401 → 402 个文件（新增 1 个测试模块），`6390 + 13 = 6403`。
+  首次切片 `4 failed, 6399 passed in 345.85s`：四条「真实档案仍然全绿」用例在本轮台账行
+  落库之前先读了 gate 目录与 8.225 节（行还没写），落行后全量重跑
+  `6403 passed in 523.32s`，与 `pytest.json` 的 `passed/predicted` 6403 一致。
+- `check_release_state.py --ref HEAD` → `problems: []`；
+  `check_evidence.py benchmarks/results/gates/161833 benchmarks/ledger/161833.json`
+  → `RESULT: PASS`，`ERRORS: 0`，`WARNINGS: 1124`（既有建议项 + 本轮自身两条同形建议项
+  A220 filed-approval 与 A56 landed-commit 缩写）。
+- 无 perf 主张，`perf_index: null`，ledger `decision: rejected`，`tl_signoff: APPROVED`；
+  版本链不推进（仍 v011），B8 仍为 v011 冻结的 `78.76`；`prerelease` 推进到本轮产物提交。
