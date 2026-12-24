@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-24T16:28:13+0800",
+ "generated_at": "2026-12-24T16:46:39+0800",
  "git": {
-  "branch": "bench-dev-improved-161833-agent1",
-  "head_sha": "dc64f970",
-  "head_subject": "wip(lane-numbering): 车道文件编号连号臂 + 13 个用例 + 8.225 节"
+  "branch": "bench-dev-improved-164541-agent1",
+  "head_sha": "6dc580ba",
+  "head_subject": "wip(rejected-id): 驳回名读回立案表臂 + 13 个用例 + 8.227 节"
  },
  "summary": {
-  "cycles": 1764,
+  "cycles": 1765,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 1.0995477010754384,
@@ -21179,6 +21179,18 @@
    "n": 1764,
    "run_id": "161833",
    "created_at": "2026-12-24T16:28:01+0800",
+   "decision": "rejected",
+   "perf_index": null,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 1765,
+   "run_id": "164541",
+   "created_at": "2026-12-24T16:46:34+0800",
    "decision": "rejected",
    "perf_index": null,
    "cumulative": 2.8371683108159402,

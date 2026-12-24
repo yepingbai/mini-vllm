@@ -1,0 +1,49 @@
+{
+  "branch": "bench-dev-improved-164541-agent1",
+  "cycle": "164541",
+  "filed_at": "2026-12-24T16:46:30+08:00",
+  "proposals": [
+    {
+      "filed_at": "2026-12-24T16:46:30+08:00",
+      "id": "164541-p1",
+      "lane": "verification",
+      "measured": {
+        "binds": 529,
+        "breaks": 10,
+        "detail": "529 份同时带 filed 与 rejected；仅 073020 十处不符（该轮用话题名命名车道、按轮内 id 立案），已入 DECISION_REJECTION_GRANDFATHERED"
+      },
+      "one_variable": true,
+      "read_only": true,
+      "relation": "gates/*/proposals_decision.json rejected[].id -> filed 列表",
+      "title": "裁决不许驳回自己没有立案的提案"
+    },
+    {
+      "filed_at": "2026-12-24T16:46:30+08:00",
+      "id": "164541-p2",
+      "lane": "evidence",
+      "measured": {
+        "binds": 311,
+        "breaks": 6,
+        "detail": "6 处不符，其中 105130/112445 已在 PYTEST_SCOPE_GRANDFATHERED，其余为 -r2/-r5 后缀写法，既有臂已覆盖，不重提"
+      },
+      "one_variable": true,
+      "read_only": true,
+      "relation": "gates/*/pytest.json scope_file -> run 名",
+      "title": "pytest.json 的 scope 文件必须指本轮自己的切片"
+    },
+    {
+      "filed_at": "2026-12-24T16:46:30+08:00",
+      "id": "164541-p3",
+      "lane": "release",
+      "measured": {
+        "binds": 264,
+        "breaks": 1,
+        "detail": "仅 050019 为空串，check_release_state.py 第 602-625 行既有臂已在读同一关系，不重提"
+      },
+      "one_variable": true,
+      "read_only": true,
+      "relation": "gates/*/proposals_decision.json tl_approval -> approved.id",
+      "title": "裁决的 tl_approval 必须点名它批准的提案 id"
+    }
+  ]
+}
