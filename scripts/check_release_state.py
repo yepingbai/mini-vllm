@@ -20343,6 +20343,69 @@ def _runbook_sha_citations_name_objects_the_clone_holds_unbound(root) -> list[st
     return bad
 
 
+def _proposal_measurement_counts_its_own_binding_unbound(root) -> list[str]:
+    """A proposal that files a measurement must have bound something to break.
+
+    Each ``proposals.json`` entry can carry a ``measured`` block: ``binds`` is how many
+    records put the two things it names side by side, ``breaks`` is how many of those
+    disagreed.  Arms read the ids, the filed times and the approval that cites the
+    entries, but nothing read the counts inside the measurement -- so a proposal can
+    file ``binds: 0`` (it looked at nothing) or ``breaks`` larger than ``binds`` (it
+    broke more records than it laid side by side), and the argument still reads as a
+    measured relation.
+
+    Read one relation per proposal entry: where ``measured`` is an object whose
+    ``binds`` and ``breaks`` are integers, ``binds`` must be positive and ``breaks``
+    must lie between zero and ``binds``.
+
+    Measured: 298 proposal entries state both counts, and every one binds at least one
+    record with no more breaks than binds.
+
+    Not judged: an entry without ``measured``, a ``measured`` that is not an object, a
+    count that is not an integer (the older records write prose there), and a record
+    that is not a JSON object.
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    if not gates.is_dir():
+        return bad
+    for path in sorted(gates.glob("*/proposals.json")):
+        try:
+            doc = load(path)
+        except (OSError, ValueError):
+            continue
+        if not isinstance(doc, dict):
+            continue
+        entries = doc.get("proposals")
+        if not isinstance(entries, list):
+            continue
+        for entry in entries:
+            if not isinstance(entry, dict):
+                continue
+            measured = entry.get("measured")
+            if not isinstance(measured, dict):
+                continue
+            binds = measured.get("binds")
+            breaks = measured.get("breaks")
+            if not isinstance(binds, int) or isinstance(binds, bool):
+                continue
+            if not isinstance(breaks, int) or isinstance(breaks, bool):
+                continue
+            label = f"{path.parent.name}/{path.name}: {entry.get('id')!r}"
+            if binds <= 0:
+                bad.append(
+                    f"{label} files a measurement that binds no record "
+                    f"(binds: {binds}, breaks: {breaks})"
+                )
+                continue
+            if breaks < 0 or breaks > binds:
+                bad.append(
+                    f"{label} files a measurement that breaks more than it binds "
+                    f"(binds: {binds}, breaks: {breaks})"
+                )
+    return bad
+
+
 def _proposed_lane_names_the_files_it_would_touch_unbound(root) -> list[str]:
     """A lane file that files a proposal must name the files it would change.
 
@@ -23787,6 +23850,7 @@ def main() -> int:
     bad_lane_file_ids = _lane_file_id_names_the_lane_it_is_filed_under_unbound(root)
     bad_lane_file_numbers = _lane_files_are_numbered_without_a_gap_unbound(root)
     bad_proposed_lane_files_touched = _proposed_lane_names_the_files_it_would_touch_unbound(root)
+    bad_proposal_measured_counts = _proposal_measurement_counts_its_own_binding_unbound(root)
     bad_lane_file_citations = _aggregate_cites_the_lane_files_filed_beside_it_unbound(root)
     bad_proposal_read_only_claims = _proposal_declares_the_lane_is_read_only_unbound(root)
     bad_slice_record_skips_no_test = _slice_record_skips_no_test_unbound(root)
@@ -24555,6 +24619,9 @@ def main() -> int:
         (not bad_proposed_lane_files_touched,
          "a lane files a proposal that names no file it would touch: "
          + "; ".join(bad_proposed_lane_files_touched)),
+        (not bad_proposal_measured_counts,
+         "a proposal files a measurement its own counts contradict: "
+         + "; ".join(bad_proposal_measured_counts)),
         (not bad_lane_file_citations,
          "a lane file is one the aggregate beside it never cites: "
          + "; ".join(bad_lane_file_citations)),

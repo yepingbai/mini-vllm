@@ -59303,3 +59303,17 @@ ledger 里同名 `.txt`、gate 下同名普通文件都不算数，都会立刻�
   A220 filed-approval 与 A56 landed-commit 缩写）。
 - 无 perf 主张，`perf_index: null`，ledger `decision: rejected`，`tl_signoff: APPROVED`；
   版本链不推进（仍 v011），B8 仍为 v011 冻结的 `78.76`；`prerelease` 推进到本轮产物提交。
+
+## 8.245 第 193045 轮：提案自报的度量必须真的绑到了记录
+
+- 探测（先于取锁，只读）：298 个提案条目同时给出 `measured.binds` 与 `measured.breaks`。
+  已有臂读提案的 id、登记时间、只读声明、批准与被批准的一致性，
+  但没有一个读提案自己那枚度量里的两个计数。
+- 新臂 `_proposal_measurement_counts_its_own_binding_unbound`
+  （`scripts/check_release_state.py`，插在 `_proposed_lane_names_the_files_it_would_touch_unbound`
+  之前，接线紧随 `bad_proposed_lane_files_touched`）：`binds` 为 0 表示它什么都没并排看过，
+  `breaks` 大于 `binds` 表示它打破的记录比它并排的还多，两种写法都让一条关系读起来像量过。
+- 判读口径：只在 `measured` 是对象且两个计数都是整数（布尔不算）时判；
+  `binds` 必须为正，`breaks` 必须落在 0 与 `binds` 之间。缺块、非对象、散文计数都不判。
+- 实测：298 条绑定，0 破——每条都至少并排看过一条记录，且没打破的比看过的多。
+- 新增用例 `tests/test_check_release_state_proposal_measurement.py`（14 个），全绿。
