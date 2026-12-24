@@ -58602,3 +58602,17 @@ ledger 里同名 `.txt`、gate 下同名普通文件都不算数，都会立刻�
   台账与产物的 `decision` 不同形是 §6.1 的既定契约，`check_evidence` 会以
   A52-ledger-artifact-decision 建议项报告。
 - 无 perf 主张，`perf_index: null`，版本链不推进（仍为 v011），B8 仍为 v011 冻结的 `78.76`。
+
+## 8.193 第 100640 轮：timebox 收尾
+
+- 锁 `10:06:39`，分支 `bench-dev-improved-100640-agent1`，基线 `a680b2de`；
+  T+6 盒内没有 commit 施工结果，按 timeout 记录并保留分支。
+- 候选关系在本轮测量阶段全部被否：
+  ① 目录无台账行——1711 个 gate 目录里只有 `aa_calibration` 不在台账，它是标定目录不是轮次，
+  判据不成立；② 产物与台账行的 `base_sha` 同侧——已由
+  `_row_base_sha_is_the_base_its_verdict_names_unbound` 覆盖（130 行，0 例不一致）；
+  ③ `no_gate` 行不得带 `metrics`/`perf_index`——1236 个历史 `no_gate` 行都带，判据不成立。
+- 产物：`no_gate.json`（`decision: rejected`、`failure_reasons: ["construction_timeout"]`）、
+  `pytest.json`（切片 386 个文件、无新增模块、`6191` 为全绿计数）与 `decision: timeout` 的台账行；
+  台账与产物的 `decision` 不同形是 §6.1 既定契约，`check_evidence` 以 A52 建议项报告。
+- 无 perf 主张，`perf_index: null`，版本链不推进（仍为 v011），B8 仍为 v011 冻结的 `78.76`。

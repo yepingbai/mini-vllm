@@ -1,0 +1,28 @@
+{
+ "baseline": {
+  "files": 386,
+  "passed": 6191
+ },
+ "command": "python -m pytest -q -p no:cacheprovider $(cat /tmp/scope100640.txt)",
+ "errors": 0,
+ "failed": 0,
+ "files": 386,
+ "new_tests": 0,
+ "note": "没有新增模块：切片与上一轮同为 386 个文件，6191 即全部通过时的计数",
+ "passed": 6191,
+ "predicted": 6191,
+ "run_id": "100640",
+ "scope_file": "/tmp/scope100640.txt",
+ "skipped": 0,
+ "suite_size": 6191,
+ "published": {
+  "final_head": "a680b2de067c56ad3fddcb40fc4cb54f8c4b33ab",
+  "final_tree": "18771657f8ccf88d8df367a27ecac1b2b389fe4f",
+  "refs_containing": [
+   "refs/heads/bench-dev-improved-100640-agent1",
+   "refs/heads/prerelease",
+   "refs/remotes/origin/prerelease"
+  ],
+  "contract": "run-tree-sha/1"
+ }
+}
