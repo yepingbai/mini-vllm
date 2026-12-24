@@ -58714,3 +58714,16 @@ ledger 里同名 `.txt`、gate 下同名普通文件都不算数，都会立刻�
   A220 filed-approval 与 A56 landed-commit 缩写，历轮同形）。
 - 无 perf 主张，`perf_index: null`，ledger `decision: rejected`，`tl_signoff: APPROVED`（提案批准，
   裁决为 rejected），版本链不推进（仍为 v011），B8 仍为 v011 冻结的 `78.76`；`prerelease` 推进到本轮产物提交。
+
+## 8.201 第 120043 轮：臂算出的发现必须是本轮会报出来的发现（新增只读臂，无性能主张）
+
+`scripts/check_release_state.py` 新增 `_arm_findings_are_reported_by_the_run_unbound`。
+`main()` 里每个臂都是两半：先把返回列表赋给一个 `bad_*` 局部量，再在
+`(not bad_*, "...")` 这一对里把同一个局部量读进报告。没有任何臂把这两半绑在一起——
+臂被调用了、列表却被丢掉，或某一对读了一个没有臂去填的局部量，`--ref HEAD` 仍然会
+打印 `problems: []`，而那条检查根本没人读。
+
+实测 **354 个局部量由臂调用填充**（加本臂后 **355**），全部 355 个都被报告读取；
+报告另外读的 5 个（`bad_accuracy`、`bad_gates`、`bad_index`、`bad_test_evidence`、
+`bad_timed`）由读单个门禁的 helper 自己构造，不是臂。新增
+`tests/test_check_release_state_arm_findings_reported.py`（13 个用例）。

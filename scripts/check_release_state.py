@@ -19865,6 +19865,46 @@ def _ledger_row_cycle_names_its_own_run_unbound(root) -> list[str]:
     return bad
 
 
+def _arm_findings_are_reported_by_the_run_unbound(root) -> list[str]:
+    """An arm's findings must be findings the run reports.
+
+    ``main()`` runs each arm and then states what it found: the returned list is
+    assigned to a ``bad_*`` local, and that same local is read again in the
+    ``(not bad_*, "...")`` pair the report is built from.  Nothing tied the two
+    halves together, so an arm could be called and its list dropped -- or the
+    pair could name a local no arm assigns -- and the run would print
+    ``problems: []`` over a check nobody read.  Read one relation per local a
+    ``_unbound`` arm fills: that local is also read by the report.
+
+    Measured: 355 locals are filled by an arm call and all 355 are read by the
+    report; the five further locals the report reads (``bad_accuracy``,
+    ``bad_gates``, ``bad_index``, ``bad_test_evidence``, ``bad_timed``) are built
+    by the helper that reads a single gate, not by an arm.
+
+    Not judged: a definition without the ``_unbound`` suffix, which is a helper
+    rather than an arm, and a local named by neither pattern.
+    """
+    bad: list[str] = []
+    source = Path(root) / "scripts" / "check_release_state.py"
+    if not source.is_file():
+        return bad
+    text = source.read_text(encoding="utf-8")
+    filled = set(
+        re.findall(
+            r"^\s*(bad_[A-Za-z0-9_]+)\s*=\s*_[A-Za-z0-9_]+_unbound\(",
+            text,
+            re.M,
+        )
+    )
+    reported = set(re.findall(r"\(\s*not\s+(bad_[A-Za-z0-9_]+)", text))
+    for name in sorted(filled - reported):
+        bad.append(
+            f"{name}: an arm fills this local and the report never reads it, "
+            "so the run states no finding for that check"
+        )
+    return bad
+
+
 def _version_bundle_names_itself_unbound(root) -> list[str]:
     """A version bundle's manifest must name the version it is filed under.
 
@@ -22561,6 +22601,7 @@ def main() -> int:
     bad_runbook_pass_counts = _runbook_section_states_the_suite_it_passed_unbound(root)
     bad_artifact_slice_counts = _artifact_counts_the_suite_beside_it_unbound(root)
     bad_ledger_row_cycles = _ledger_row_cycle_names_its_own_run_unbound(root)
+    bad_arm_findings_reported = _arm_findings_are_reported_by_the_run_unbound(root)
     bad_artifact_passed_matches_its_own_verdict = _artifact_passed_matches_its_own_verdict_unbound(root)
     bad_ledger_decision_names_the_receipt_kind = _ledger_decision_names_the_receipt_kind_unbound(root)
     bad_proposal_timed_claim_matches_its_own_files = _proposal_timed_claim_matches_its_own_files_unbound(root)
@@ -23289,6 +23330,9 @@ def main() -> int:
         (not bad_ledger_row_cycles,
          "a ledger row names a cycle its file is not filed under: "
          + "; ".join(bad_ledger_row_cycles)),
+        (not bad_arm_findings_reported,
+         "an arm's findings never reach the report: "
+         + "; ".join(bad_arm_findings_reported)),
         (not bad_artifact_passed_matches_its_own_verdict,
          "an artifact's passed flag contradicts its own verdict: "
          + "; ".join(bad_artifact_passed_matches_its_own_verdict)),
