@@ -20121,6 +20121,74 @@ def _aggregate_cites_the_lane_files_filed_beside_it_unbound(root) -> list[str]:
     return bad
 
 
+def _approved_proposal_is_one_the_aggregate_filed_unbound(root) -> list[str]:
+    """A decision must approve a proposal the aggregate beside it filed.
+
+    A round files its proposals twice: ``proposals.json`` is the aggregate a
+    reader opens, and ``proposals_decision.json`` records which of them the TL
+    took.  The arm that reads the decision holds its approved and rejected ids to
+    the decision's own ``filed`` list, so the two records can disagree: the
+    decision would approve a proposal the aggregate never carried, and every
+    reader of the round would open the aggregate and find the approved work
+    missing from it.  Read one relation per decision that names an approved id:
+    the aggregate beside it lists that id, under any of the lists it has used for
+    its filed set.
+
+    Measured: 733 gate directories file both records with a named approval, and
+    all 733 approvals appear in the aggregate beside them.
+
+    Not judged: a decision with no approved id (a timeout, or a round that
+    approved nothing), an aggregate that carries no ids at all, and either file
+    failing to parse -- a record that says nothing is not a record that
+    contradicts.
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    if not gates.is_dir():
+        return bad
+    lists = ("proposals", "lanes", "filed", "proposed", "filed_lanes", "admitted")
+    for decision_path in sorted(gates.glob("*/proposals_decision.json")):
+        aggregate_path = decision_path.parent / "proposals.json"
+        if not aggregate_path.exists():
+            continue
+        try:
+            decision = load(decision_path)
+            aggregate = load(aggregate_path)
+        except (OSError, ValueError):
+            continue
+        if not isinstance(decision, dict):
+            continue
+        approved = decision.get("approved")
+        approved_id = approved.get("id") if isinstance(approved, dict) else approved
+        if not isinstance(approved_id, str) or not approved_id.strip():
+            continue
+        filed: set[str] = set()
+        if isinstance(aggregate, dict):
+            for key in lists:
+                listed = aggregate.get(key)
+                if not isinstance(listed, list):
+                    continue
+                for entry in listed:
+                    if isinstance(entry, dict) and isinstance(entry.get("id"), str):
+                        filed.add(entry["id"])
+                    elif isinstance(entry, str):
+                        filed.add(entry)
+        elif isinstance(aggregate, list):
+            for entry in aggregate:
+                if isinstance(entry, dict) and isinstance(entry.get("id"), str):
+                    filed.add(entry["id"])
+        if not filed:
+            continue
+        if approved_id in filed:
+            continue
+        bad.append(
+            f"gates/{decision_path.parent.name}/proposals_decision.json approves "
+            f"{approved_id!r}, which the proposals.json beside it never files: the "
+            "round took a proposal its own aggregate does not carry"
+        )
+    return bad
+
+
 def _version_bundle_names_itself_unbound(root) -> list[str]:
     """A version bundle's manifest must name the version it is filed under.
 
@@ -22821,6 +22889,7 @@ def main() -> int:
     bad_runbook_sha_citations = _runbook_sha_citations_name_objects_the_clone_holds_unbound(root)
     bad_lane_file_ids = _lane_file_id_names_the_lane_it_is_filed_under_unbound(root)
     bad_lane_file_citations = _aggregate_cites_the_lane_files_filed_beside_it_unbound(root)
+    bad_approved_proposal_in_aggregate = _approved_proposal_is_one_the_aggregate_filed_unbound(root)
     bad_artifact_passed_matches_its_own_verdict = _artifact_passed_matches_its_own_verdict_unbound(root)
     bad_ledger_decision_names_the_receipt_kind = _ledger_decision_names_the_receipt_kind_unbound(root)
     bad_proposal_timed_claim_matches_its_own_files = _proposal_timed_claim_matches_its_own_files_unbound(root)
@@ -23561,6 +23630,9 @@ def main() -> int:
         (not bad_lane_file_citations,
          "a lane file is one the aggregate beside it never cites: "
          + "; ".join(bad_lane_file_citations)),
+        (not bad_approved_proposal_in_aggregate,
+         "a decision approves a proposal its aggregate never files: "
+         + "; ".join(bad_approved_proposal_in_aggregate)),
         (not bad_artifact_passed_matches_its_own_verdict,
          "an artifact's passed flag contradicts its own verdict: "
          + "; ".join(bad_artifact_passed_matches_its_own_verdict)),

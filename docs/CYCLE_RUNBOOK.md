@@ -58820,3 +58820,15 @@ ledger 里同名 `.txt`、gate 下同名普通文件都不算数，都会立刻�
   A220 filed-approval 与 A56 landed-commit 缩写，历轮同形）。
 - 无 perf 主张，`perf_index: null`，ledger `decision: rejected`，`tl_signoff: APPROVED`（提案批准，
   裁决为 rejected），版本链不推进（仍为 v011），B8 仍为 v011 冻结的 `78.76`；`prerelease` 推进到本轮产物提交。
+
+## 8.209 第 130139 轮：裁决批准的那份提案必须是聚合文件收下的那一份（新增只读臂，无性能主张）
+
+`scripts/check_release_state.py` 新增 `_approved_proposal_is_one_the_aggregate_filed_unbound`。
+一轮会把提案记两遍：`proposals.json` 是读者打开的聚合，`proposals_decision.json` 记 TL 取了哪一份。
+读裁决的既有臂把批准的 id 对到裁决自己那份 `filed` 列表上，于是两份记录可以互相矛盾——
+裁决批准了聚合从未收下的提案，而读这轮的每个人都打开聚合，看不到被批准的那份工作。
+本臂对每份写了批准 id 的裁决读一条关系：旁边的聚合收下了这个 id，聚合用过的几种列表
+（`proposals`/`lanes`/`filed`/`proposed`/`filed_lanes`/`admitted`）都算。
+
+实测 **733 个门禁目录同时有两份记录且裁决写了批准 id**，733 个批准全部出现在旁边的聚合里。
+新增 `tests/test_check_release_state_approved_in_aggregate.py`（13 个用例）。
