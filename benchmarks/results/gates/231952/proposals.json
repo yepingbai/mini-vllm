@@ -1,0 +1,49 @@
+{
+ "branch": "bench-dev-improved-231952-agent1",
+ "cycle": "231952",
+ "filed_at": "2026-12-24T23:21:40+08:00",
+ "proposals": [
+  {
+   "id": "231952-p1",
+   "lane": "verification",
+   "one_variable": true,
+   "read_only": true,
+   "title": "同一轮的两份记录写的 run_head 必须是同一个 commit",
+   "relation": "gates/<run>/no_gate.json run_head -> gates/<run>/pytest.json run_head",
+   "measured": {
+    "binds": 20,
+    "breaks": 0,
+    "detail": "19 个归档两份记录都写 run_head（20 对），6 对一长一短；`run_head` 在 check_release_state.py 里零命中，此前没有任何臂读过它"
+   },
+   "filed_at": "2026-12-24T23:21:40+08:00"
+  },
+  {
+   "id": "231952-p2",
+   "lane": "evidence",
+   "one_variable": true,
+   "read_only": true,
+   "title": "pytest.json 的 raw 摘要计数必须等于它旁边记录的计数",
+   "relation": "pytest.json raw -> {passed,failed,errors,skipped}",
+   "measured": {
+    "binds": 1049,
+    "breaks": 0,
+    "detail": "1049 条记录的 raw 与字段全部一致；但 check_release_state.py:8225 的 _pytest_raw_summary_is_the_counts_it_records_unbound 已经在读这一对，重复，否"
+   },
+   "filed_at": "2026-12-24T23:21:40+08:00"
+  },
+  {
+   "id": "231952-p3",
+   "lane": "release",
+   "one_variable": true,
+   "read_only": true,
+   "title": "pytest.json 的 elapsed_s 必须是它 raw 摘要里写的那秒数",
+   "relation": "pytest.json elapsed_s -> raw \"in <x>s\"",
+   "measured": {
+    "binds": 3,
+    "breaks": 0,
+    "detail": "只有 3 条记录同时写 elapsed_s 和 in Xs 摘要，样本太薄，留作后续"
+   },
+   "filed_at": "2026-12-24T23:21:40+08:00"
+  }
+ ]
+}
