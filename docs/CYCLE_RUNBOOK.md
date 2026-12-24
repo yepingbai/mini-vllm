@@ -59899,3 +59899,25 @@ ledger 里同名 `.txt`、gate 下同名普通文件都不算数，都会立刻�
   其中 A220 是本轮自身的 filed-approval 建议项，历轮同形）。
 - 无 perf 主张，`perf_index: null`，ledger `decision: rejected`，`tl_signoff: REJECTED`，
   版本链不推进（仍为 v011），B8 仍为 v011 冻结的 `78.76`。
+
+## 8.269 第 023409 轮：绝对吞吐图的每个点必须是它画的那一行吞吐量
+
+- 探测（取锁后，只读）：`benchmarks/results/figs/perf_abs.svg` 是 `PERF_TREND.md`
+  旁边那张「Absolute decode throughput (B=1 / B=8)」，四条序列（B1/B8 × candidate/baseline）
+  每色 93 个点，而 `scripts/check_release_state.py` 里 `perf_abs` 出现 **0 次**——
+  邻图 `perf_trend.svg` 有 `_perf_trend_figure_unbound` 回读，这张图没有任何臂解码，
+  于是它可以画任意曲线而表格照旧正确。
+- 新臂 `_perf_abs_figure_points_unbound`
+  （`scripts/check_release_state.py`，插在 `_perf_trend_figure_unbound` 之前，
+  接线紧随 `bad_trend_figure`，消息紧随趋势图那条）。
+- 判读口径：颜色→(case, side) 固定绑定；y 轴刻度标签给出每单位像素数（`sy = label_y - 4`），
+  x 轴轴线给出左右边界与基线，点的 `cx` 反解出行号、`cy` 反解出 tok/s；
+  每个 case/side 的绘制点数必须等于台账里记录该侧吞吐的行数，且逐点与行值、
+  行号列位吻合（值容差 0.1 tok/s、列容差 0.2 px）；
+  吞吐取 `decode_tok_s`，仅当它缺失时退回 `out_tok_s`；缺刻度、缺轴线、无点列都跳过不判。
+- 实测：4 条序列各 93 点，正好对上 93 条同时记录两侧吞吐的台账行；
+  最差点偏离行值 0.033 tok/s、偏离列位 0.05 px，0 破。
+- 新增用例 13 个全绿（`tests/test_check_release_state_abs_figure.py`，
+  最后一个用例跑真实档案）。
+- 同轮被否的提案：`perf_index > 0`（1328/0，但只是列值符号约定，无可判读新信息）；
+  ledger 文件名等于 `run_id`（1794/0，属目录命名约定，不是数据关系）。
