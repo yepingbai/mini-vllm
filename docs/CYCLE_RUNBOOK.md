@@ -59202,3 +59202,17 @@ ledger 里同名 `.txt`、gate 下同名普通文件都不算数，都会立刻�
   `timeout`、其余）且 `gates.G6_merge` 为真值（含字符串）即报；缺失、`null`、无 `gates`
   块、非对象、解析失败都不判。
 - 新增用例 `tests/test_check_release_state_unmerged_merge_clause.py`（13 个），全绿。
+
+## 8.238 第 180923 轮：收敛结果与发布
+
+- 施工提交 `8fc207de2`（未合轮次合并标记读取臂 + 13 个用例 + 8.237 节），T+2m11s，在 T+6 盒内；
+  产物提交 `57d0c0926`（提案、裁决、`no_gate.json`、`pytest.json`、台账行、发布投影）。
+- 全量切片（408 文件）：`6481 passed in 527.82s (0:08:47)`，`scope_file /tmp/scope180923.txt`
+  （407 文件基线 6468 + 新模块 13 = 6481），predicted 6481 与实际相符，跳过 0、失败 0。
+- `check_release_state.py --ref HEAD` → `problems: []`（`ledger_cycles: 1770`，
+  `ahead_of_main: 4096`，`versions: 11`）。
+- `check_evidence.py benchmarks/results/gates/180923 benchmarks/ledger/180923.json`
+  → `RESULT: PASS`，`ERRORS: 0`，`WARNINGS: 1136`（既有建议项 + 本轮自身两条同形建议项
+  A220 filed-approval 与 A56 landed-commit 缩写）。
+- 无 perf 主张，`perf_index: null`，ledger `decision: rejected`，`tl_signoff: APPROVED`；
+  版本链不推进（仍 v011），B8 仍为 v011 冻结的 `78.76`；`prerelease` 推进到本轮产物提交。
