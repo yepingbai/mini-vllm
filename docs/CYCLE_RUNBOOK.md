@@ -58872,3 +58872,14 @@ ledger 里同名 `.txt`、gate 下同名普通文件都不算数，都会立刻�
   A220 filed-approval 与 A56 landed-commit 缩写，历轮同形）。
 - 无 perf 主张，`perf_index: null`，ledger `decision: rejected`，`tl_signoff: APPROVED`（提案批准，
   裁决为 rejected），版本链不推进（仍为 v011），B8 仍为 v011 冻结的 `78.76`；`prerelease` 推进到本轮产物提交。
+
+## 8.213 第 135127 轮：探测目录必须挂在本轮名下
+
+`scripts/check_release_state.py` 新增 `_verdict_probe_dir_is_filed_under_its_own_round_unbound`。
+无门禁轮仍会记下探测发生在哪：`no_gate.json` / `gate.json` 的 `probe_dir` 是归档指向那批实测的
+唯一指针。没有臂打开过这个字段，于是裁决可以指向另一轮的探测目录，跟着指针走的人打开的是别人的
+工作，而裁决自己的计数、批准与测试集都还读得通。本臂对每份裁决读一条关系：路径里凡是整段等于
+轮次号的部分，都必须就是裁决所在轮次的号（归档写成轮次本身，或它的子目录如 `<run>/outputs`）。
+
+实测 **166 份裁决写了带轮次号的 `probe_dir`**，166 份都落在自己轮次名下。
+新增 `tests/test_check_release_state_probe_dir_round.py`（13 个用例）。

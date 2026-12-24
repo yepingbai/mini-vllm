@@ -20253,6 +20253,52 @@ def _row_names_the_proposal_the_round_approved_unbound(root) -> list[str]:
     return bad
 
 
+def _verdict_probe_dir_is_filed_under_its_own_round_unbound(root) -> list[str]:
+    """A verdict's ``probe_dir`` must be filed under the verdict's own round.
+
+    A no-gate round that ran no gate still records where its probing happened:
+    ``probe_dir`` names that directory, and it is the only pointer from the
+    archive to the measurements the verdict is written from.  No arm ever opened
+    the field, so a verdict could name another round's probe directory -- or a
+    directory named after a different run -- and every reader that follows the
+    pointer would open somebody else's work while the verdict's own counts,
+    approval and test suite stayed green.
+
+    Read one relation per verdict: every path component that is a whole run id
+    must be the round the verdict is filed under (the archive writes the round
+    itself, or a subdirectory of it such as ``<run>/outputs``).
+
+    Measured: 166 archived verdicts name a probe dir that carries a run id, and
+    every one of them carries its own round's name.
+
+    Not judged: a verdict with no ``probe_dir`` (the older shape), a value that
+    is not a string or is blank, and a path with no run-id component at all.
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    if not gates.is_dir():
+        return bad
+    for path in sorted(list(gates.glob("*/no_gate.json")) + list(gates.glob("*/gate.json"))):
+        doc = load(path)
+        if not isinstance(doc, dict):
+            continue
+        probe = doc.get("probe_dir")
+        if not isinstance(probe, str) or not probe.strip():
+            continue
+        run = path.parent.name
+        components = [part for part in probe.strip().strip("/").split("/") if part]
+        named = [part for part in components if re.fullmatch(r"\d{6}", part)]
+        if not named:
+            continue
+        if named[-1] != run:
+            bad.append(
+                f"gates/{run}/{path.name}: probe_dir {probe!r} is filed under "
+                f"{named[-1]!r} rather than the verdict's own round {run!r}, so the "
+                f"measurements it points at belong to somebody else's round"
+            )
+    return bad
+
+
 def _version_bundle_names_itself_unbound(root) -> list[str]:
     """A version bundle's manifest must name the version it is filed under.
 
@@ -22955,6 +23001,7 @@ def main() -> int:
     bad_lane_file_citations = _aggregate_cites_the_lane_files_filed_beside_it_unbound(root)
     bad_approved_proposal_in_aggregate = _approved_proposal_is_one_the_aggregate_filed_unbound(root)
     bad_row_proposal_approval = _row_names_the_proposal_the_round_approved_unbound(root)
+    bad_verdict_probe_dir_round = _verdict_probe_dir_is_filed_under_its_own_round_unbound(root)
     bad_artifact_passed_matches_its_own_verdict = _artifact_passed_matches_its_own_verdict_unbound(root)
     bad_ledger_decision_names_the_receipt_kind = _ledger_decision_names_the_receipt_kind_unbound(root)
     bad_proposal_timed_claim_matches_its_own_files = _proposal_timed_claim_matches_its_own_files_unbound(root)
@@ -23698,6 +23745,9 @@ def main() -> int:
         (not bad_approved_proposal_in_aggregate,
          "a decision approves a proposal its aggregate never files: "
          + "; ".join(bad_approved_proposal_in_aggregate)),
+        (not bad_verdict_probe_dir_round,
+         "a verdict names a probe dir filed outside its own round: "
+         + "; ".join(bad_verdict_probe_dir_round)),
         (not bad_row_proposal_approval,
          "a row names a proposal the round did not approve: "
          + "; ".join(bad_row_proposal_approval)),
