@@ -59432,3 +59432,17 @@ ledger 里同名 `.txt`、gate 下同名普通文件都不算数，都会立刻�
   A220 filed-approval 与 A56 landed-commit 缩写）。
 - 无 perf 主张，`perf_index: null`，ledger `decision: rejected`，`tl_signoff: APPROVED`；
   版本链不推进（仍 v011），B8 仍为 v011 冻结的 `78.76`；`prerelease` 推进到本轮产物提交。
+
+## 8.253 第 205838 轮：批准章不能早于它批准的提案落纸
+
+- 探测（先于取锁，只读）：106 份回执同时写出 `proposals.json` 的 `filed_at` 与
+  自己的 `approval.at`。已有臂读裁决的时间（晚于登记）、也读批准章与裁决的先后，
+  但没有一个把“签名时刻”与“它签的那批提案落纸的时刻”放在一起比。
+- 新臂 `_approval_follows_the_proposals_it_signed_unbound`
+  （`scripts/check_release_state.py`，插在 `_approval_repeats_the_one_variable_claim_unbound`
+  之前，接线紧随 `bad_approval_one_variable`）：签名从别轮抄过来时，回执仍然
+  “有章可查”，只是这枚章盖在了文件落纸之前。
+- 判读口径：两侧都能解析出带时区的时间才比，且批准不早于登记；`proposals.json`
+  缺席、`approval` 缺席、`at`/`filed_at` 缺席、时间不可解析或缺时区都不判。
+- 实测：106 份里 106 份批准晚于登记，0 破，无需豁免名单。
+- 新增用例 `tests/test_check_release_state_approval_filing_order.py`（13 个），全绿。

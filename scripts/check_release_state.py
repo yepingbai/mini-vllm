@@ -13638,6 +13638,71 @@ APPROVAL_STAMP_GRANDFATHERED = frozenset(
 )
 
 
+def _approval_follows_the_proposals_it_signed_unbound(root) -> list[str]:
+    """A receipt's approval cannot predate the proposals it signed.
+
+    A round files its proposals first, and the TL signs them afterwards, so the
+    receipt carries two clocks in that order: ``proposals.json`` ``filed_at`` and
+    its own ``approval.at``.  Arms that read the approval read the stamp, and
+    arms that read the filing read the proposals, so a receipt whose approval
+    was copied in from an earlier round still reads as signed after the fact --
+    the signature stands before the papers it signs.
+
+    Read one relation per receipt: the approval is not earlier than the filing.
+
+    Measured: 106 receipts state both clocks, and every approval follows its
+    filing.
+
+    Not judged: a receipt with no ``proposals.json`` beside it, an approval with
+    no ``at``, a filing with no ``filed_at``, a value that does not parse as a
+    time, and a record that is not a JSON object.
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    if not gates.is_dir():
+        return bad
+    for name in ("no_gate.json", "gate.json"):
+        for path in sorted(gates.glob(f"*/{name}")):
+            try:
+                doc = load(path)
+            except (OSError, ValueError):
+                continue
+            if not isinstance(doc, dict):
+                continue
+            approval = doc.get("approval")
+            if not isinstance(approval, dict):
+                continue
+            signed_at = approval.get("at")
+            if not isinstance(signed_at, str):
+                continue
+            filing_path = path.parent / "proposals.json"
+            if not filing_path.is_file():
+                continue
+            try:
+                filing = load(filing_path)
+            except (OSError, ValueError):
+                continue
+            if not isinstance(filing, dict):
+                continue
+            filed_at = filing.get("filed_at")
+            if not isinstance(filed_at, str):
+                continue
+            try:
+                signed = datetime.fromisoformat(signed_at)
+                filed = datetime.fromisoformat(filed_at)
+            except ValueError:
+                continue
+            if signed.tzinfo is None or filed.tzinfo is None:
+                continue
+            if signed >= filed:
+                continue
+            bad.append(
+                f"gates/{path.parent.name}/{name}: the approval is signed at {signed_at}, "
+                f"before the proposals it signs were filed at {filed_at}"
+            )
+    return bad
+
+
 def _approval_repeats_the_one_variable_claim_unbound(root) -> list[str]:
     """A receipt's approval block must repeat the round's one-variable claim.
 
@@ -24120,6 +24185,7 @@ def main() -> int:
     bad_landed_files_are_files_the_tree_holds = _landed_files_are_files_the_tree_holds_unbound(root)
     bad_approval_stamp_names_approved = _approval_stamp_names_the_proposal_it_approved_unbound(root)
     bad_approval_one_variable = _approval_repeats_the_one_variable_claim_unbound(root)
+    bad_approval_follows_filing = _approval_follows_the_proposals_it_signed_unbound(root)
     bad_row_branch_denotes_its_round = _row_branch_denotes_its_round_unbound(root)
     bad_base_sha_is_a_commit_the_archive_holds = _base_sha_is_a_commit_the_archive_holds_unbound(root)
     bad_accuracy_receipt_names_artifacts_the_archive_holds = _accuracy_receipt_names_artifacts_the_archive_holds_unbound(root)
@@ -24970,6 +25036,9 @@ def main() -> int:
         (not bad_approval_one_variable,
          "an approval block repeats a one-variable claim its record contradicts: "
          + "; ".join(bad_approval_one_variable)),
+        (not bad_approval_follows_filing,
+         "an approval is signed before the proposals it signs were filed: "
+         + "; ".join(bad_approval_follows_filing)),
         (not bad_row_branch_denotes_its_round,
          "a row's branch denotes no commit of its round: "
          + "; ".join(bad_row_branch_denotes_its_round)),
