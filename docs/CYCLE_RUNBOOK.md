@@ -59661,3 +59661,25 @@ ledger 里同名 `.txt`、gate 下同名普通文件都不算数，都会立刻�
   其中 A220 是本轮自身的 filed-approval 建议项，历轮同形）。
 - 无 perf 主张，`perf_index: null`，ledger `decision: rejected`，`tl_signoff: REJECTED`，
   版本链不推进（仍为 v011），B8 仍为 v011 冻结的 `78.76`。
+
+## 8.261 第 235558 轮：门禁内嵌的 accuracy 块必须能从它自己的 token 列表重算出来
+
+- 探测（取锁后，只读）：`comparison.json` 里那份内嵌 `accuracy` 块——逐例
+  `exact`/`first_mismatch`，加上 `total`/`exact`/`token_agreement`/`passed`——
+  是看板和台账里 `12/12` 引用的那一份；而既有的重算臂
+  `_gate_accuracy_verdict_is_recomputable_from_its_own_tokens_unbound`
+  只 glob `gates/*/accuracy.json`，内嵌的这份从没被重算过。
+  于是一个门可以内嵌 12 个“一致”的用例，而它自己带的 token 列表其实不同。
+- 新臂 `_gate_embedded_accuracy_is_recomputable_from_its_own_tokens_unbound`
+  （`scripts/check_release_state.py`，插在
+  `_gate_accuracy_verdict_is_recomputable_from_its_own_tokens_unbound` 之前，
+  接线紧随 `bad_gate_accuracy_verdict_is_recomputable_from_its_own_tokens`）。
+- 判读口径：逐例标记 = 两个 token 列表是否相等，`first_mismatch` = 第一个不同的下标
+  （长度不同且前缀相同则取较短长度），`total` = 用例数，`exact` = 一致用例数，
+  `token_agreement` = 同位置相同数 / 期望 token 总数，`passed` = 全一致。
+- 实测：72 个内嵌 `mode: exact` 的 12 例 accuracy 块，全部重算一致，0 破。
+- 新增用例 13 个全绿（`tests/test_check_release_state_embedded_accuracy.py`，
+  最后一个用例跑真实档案）。
+- 同轮被否的提案：`perf_index` 必须是三个 case 比值的几何平均（296/0，但
+  1954/2450/23485 行已有臂在重算）；`accuracy.git_commit/git_branch` 必须等于
+  `candidate` 的树（72/0，但 `_gate_commit_identity_unbound` 已读同一对）。
