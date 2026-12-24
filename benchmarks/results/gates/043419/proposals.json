@@ -1,0 +1,49 @@
+{
+ "branch": "bench-dev-improved-043419-agent1",
+ "cycle": "043419",
+ "filed_at": "2026-12-25T04:36:25+08:00",
+ "proposals": [
+  {
+   "filed_at": "2026-12-25T04:36:25+08:00",
+   "id": "043419-p1",
+   "lane": "verification",
+   "measured": {
+    "binds": 20,
+    "breaks": 0,
+    "detail": "summary.csv 的 req_s 在 check_release_state.py 里 0 次被读；每行都等于 n_requests/wall_s，20 行全部成立"
+   },
+   "one_variable": true,
+   "read_only": true,
+   "relation": "summary.csv req_s -> n_requests / wall_s",
+   "title": "summary 每行的 req/s 必须是它自己的请求数除以自己的墙钟"
+  },
+  {
+   "filed_at": "2026-12-25T04:36:25+08:00",
+   "id": "043419-p2",
+   "lane": "evidence",
+   "measured": {
+    "binds": 20,
+    "breaks": 0,
+    "detail": "total_tok_s 也等于 n_requests*(prompt_len+output_len)/wall_s，但与本轮批准的关系同族（同一行的速率），故否"
+   },
+   "one_variable": true,
+   "read_only": true,
+   "relation": "total_tok_s -> n_requests*(prompt_len+output_len)/wall_s",
+   "title": "summary 每行的 total_tok_s 是它自己那四个数算出来的"
+  },
+  {
+   "filed_at": "2026-12-25T04:36:25+08:00",
+   "id": "043419-p3",
+   "lane": "release",
+   "measured": {
+    "binds": 20,
+    "breaks": 0,
+    "detail": "status 恒为 ok，是常量回显，无可判读信息，故否"
+   },
+   "one_variable": true,
+   "read_only": true,
+   "relation": "summary.csv status -> ok",
+   "title": "summary 每行状态都是 ok"
+  }
+ ]
+}
