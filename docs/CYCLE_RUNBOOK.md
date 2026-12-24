@@ -59395,3 +59395,14 @@ ledger 里同名 `.txt`、gate 下同名普通文件都不算数，都会立刻�
   缺字段、空值、非字符串都不判——缺席不是对本轮的声明。
 - 实测：255 份全部指向自己的轮，0 破。
 - 新增用例 `tests/test_check_release_state_filing_branch.py`（13 个），全绿。
+
+- 施工提交 `9b9a92ee2`（`bench(202533): filings name their own round`）。
+- 产物提交 `e5e9abc5b`（提案、裁决、`no_gate.json`、`pytest.json`、台账行、发布投影）。
+- 全量切片（415 文件）：`6573 passed in 542.47s (0:09:02)`，`scope_file /tmp/scope202533.txt`
+  （414 文件基线 6560 + 新模块 13 = 6573），predicted 6573 与实际相符，跳过 0、失败 0。
+- `check_release_state.py --ref HEAD` → `problems: []`。
+- `check_evidence.py benchmarks/results/gates/202533 benchmarks/ledger/202533.json`
+  → `RESULT: PASS`，`ERRORS: 0`，`WARNINGS: 1150`（既有建议项 + 本轮自身两条同形建议项
+  A220 filed-approval 与 A56 landed-commit 缩写）。
+- 无 perf 主张，`perf_index: null`，ledger `decision: rejected`，`tl_signoff: APPROVED`；
+  版本链不推进（仍 v011），B8 仍为 v011 冻结的 `78.76`；`prerelease` 推进到本轮产物提交。
