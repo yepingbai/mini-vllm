@@ -59774,3 +59774,13 @@ ledger 里同名 `.txt`、gate 下同名普通文件都不算数，都会立刻�
 - 同轮被否的提案：`cv_max` 必须等于台账行的 `cv_max`（页面写分数、台账口径是
   百分比，93/93 全不同名，度量不同）；`proposals_decision.json` 的
   `approved.title` 必须是提案标题（184/677 历史不一致，噪声过大）。
+
+- 施工提交 `9be923d75`（T+0m51s，在 T+6 盒内）；产物提交 `ef8117c17`；文档提交 `d35640cd3`、
+  `docs(005401): runbook 8.264 result`（`prerelease` 上顺次 cherry-pick -x）。
+- 切片：426 → 427 个文件（新增 1 个测试模块），`6716 + 13 = 6729`；
+  实际全量切片 `6729 passed in 558.55s`，与预测一致。
+- `check_release_state.py --ref HEAD` → `problems: []`；
+  `check_evidence.py` → `RESULT: PASS`，`ERRORS: 0`，`WARNINGS: 1175`（全部为既有建议项，
+  其中 A220 是本轮自身的 filed-approval 建议项，历轮同形）。
+- 无 perf 主张，`perf_index: null`，ledger `decision: rejected`，`tl_signoff: REJECTED`，
+  版本链不推进（仍为 v011），B8 仍为 v011 冻结的 `78.76`。
