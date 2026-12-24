@@ -4168,6 +4168,54 @@ def _dashboard_delta_strings_are_their_own_pair_unbound(root) -> list[str]:
     return bad
 
 
+def _summary_total_throughput_counts_both_phases_unbound(root) -> list[str]:
+    """A summary row's total_tok_s must count the prompt tokens it served too.
+
+    ``benchmarks/results/summary.csv`` prints ``out_tok_s`` -- the decode rate the
+    sweep figures plot -- and ``total_tok_s``, which is meant to be every token the
+    row moved: the prompts it ingested plus the tokens it emitted, over its own
+    wall clock.  The two differ exactly by the prefill share, so a row can report a
+    "total" that silently dropped the prompts (or double-counted the outputs) while
+    the decode column and every figure beside it stay right, and the row would
+    understate the work it did by the whole prefill.
+    Measured: all 20 rows print their own requests times prompt-plus-output lengths
+    over their own wall clock, 0 breaks.
+
+    Not judged: a row that leaves one of ``n_requests``, ``wall_s``, ``prompt_len``,
+    ``output_len`` or ``total_tok_s`` out or states a non-number (an absence states
+    no reading), a clock of zero, and a tree with no ``summary.csv``.
+    """
+    path = Path(root) / "benchmarks" / "results" / "summary.csv"
+    if not path.is_file():
+        return []
+    try:
+        with path.open(newline="", encoding="utf-8") as handle:
+            rows = list(csv.DictReader(handle))
+    except (OSError, ValueError, csv.Error):
+        return []
+    bad = []
+    for index, row in enumerate(rows, start=1):
+        if not isinstance(row, dict):
+            continue
+        readings = {}
+        for key in ("n_requests", "wall_s", "prompt_len", "output_len", "total_tok_s"):
+            try:
+                parsed = float(row.get(key))
+            except (TypeError, ValueError):
+                parsed = None
+            readings[key] = parsed if parsed is not None and math.isfinite(parsed) else None
+        if any(value is None for value in readings.values()) or readings["wall_s"] <= 0:
+            continue
+        want = (readings["n_requests"] * (readings["prompt_len"] + readings["output_len"])
+                / readings["wall_s"])
+        stated = readings["total_tok_s"]
+        if abs(want - stated) <= max(0.05, abs(want) * 1e-3):
+            continue
+        bad.append(f"summary.csv row {index} prints total_tok_s={stated!r} over its own "
+                   f"requests, token counts and clock, which is {want:.3f}")
+    return bad
+
+
 def _summary_percentiles_never_cross_unbound(root) -> list[str]:
     """A summary row's p99 latency can never sit below its own p50.
 
@@ -25388,6 +25436,7 @@ def main() -> int:
     bad_sweep_figures = _sweep_figures_are_the_summary_rows_unbound(root)
     bad_summary_req_rate = _summary_request_rate_is_its_own_count_over_its_clock_unbound(root)
     bad_summary_percentiles = _summary_percentiles_never_cross_unbound(root)
+    bad_summary_total_throughput = _summary_total_throughput_counts_both_phases_unbound(root)
     bad_dashboard_deltas = _dashboard_delta_strings_are_their_own_pair_unbound(root)
     bad_dashboard_provenance = _dashboard_provenance_names_the_round_that_wrote_it_unbound(root)
     bad_dashboard_perf_ok = _dashboard_perf_ok_is_its_own_index_unbound(root)
@@ -25891,6 +25940,9 @@ def main() -> int:
                                      "own clock: " + "; ".join(bad_summary_req_rate)),
         (not bad_summary_percentiles, "a summary row's p99 latency sits below its own p50: "
                                         + "; ".join(bad_summary_percentiles)),
+        (not bad_summary_total_throughput, "a summary row's total_tok_s does not count "
+                                              "the prompt tokens it served: "
+                                              + "; ".join(bad_summary_total_throughput)),
         (not bad_dashboard_deltas, "a dashboard headline delta is not the percentage its "
                                    "own pair makes: " + "; ".join(bad_dashboard_deltas)),
         (not bad_dashboard_perf_ok, "a dashboard perf_ok flag is not the index it "
