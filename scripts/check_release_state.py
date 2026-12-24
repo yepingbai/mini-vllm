@@ -20400,6 +20400,61 @@ def _filing_files_no_proposal_id_twice_unbound(root) -> list[str]:
     return bad
 
 
+def _version_bundle_lists_every_file_it_holds_unbound(root) -> list[str]:
+    """A bundle must list every file it holds, not only files that exist.
+
+    One arm reads the manifest's ``files`` list forward: every path it promises is
+    present in the bundle directory.  Nothing read it backward, so a snapshot can
+    hold a file the manifest never names -- and a reader who takes the manifest as
+    the bundle's table of contents would never open it.  The two directions are not
+    the same relation: a missing file is a broken promise, an unlisted file is a
+    file the bundle ships without saying so.
+
+    Read one relation per bundle: where ``versions/vNNN/manifest.json`` states
+    ``files`` as a list of strings, every regular file the bundle directory holds
+    must appear in that list, compared by the relative path the manifest uses.
+    Measured: 11 bundles hold 66 files between them, and all 66 are listed by the
+    manifest they sit beside.
+
+    Not judged: a bundle without a ``manifest.json`` or with one that will not
+    parse, a manifest whose ``files`` is absent or not a list of strings, a
+    directory entry that is not a regular file, and a listed path that points into
+    a subdirectory (the forward arm reports paths the bundle does not hold).
+    """
+    bad: list[str] = []
+    versions = Path(root) / "benchmarks" / "results" / "versions"
+    if not versions.is_dir():
+        return bad
+    for path in sorted(versions.glob("v*")):
+        if not path.is_dir():
+            continue
+        manifest = path / "manifest.json"
+        if not manifest.is_file():
+            continue
+        try:
+            doc = load(manifest)
+        except (OSError, ValueError):
+            continue
+        if not isinstance(doc, dict):
+            continue
+        listed = doc.get("files")
+        if not isinstance(listed, list) or not all(
+            isinstance(item, str) for item in listed
+        ):
+            continue
+        names = {item.strip() for item in listed}
+        for held in sorted(path.iterdir()):
+            if not held.is_file():
+                continue
+            if held.name in names:
+                continue
+            bad.append(
+                f"versions/{path.name}/ holds {held.name!r}, which its manifest "
+                f"never lists"
+            )
+    return bad
+
+
 def _version_bundle_names_itself_unbound(root) -> list[str]:
     """A version bundle's manifest must name the version it is filed under.
 
@@ -22979,6 +23034,7 @@ def main() -> int:
     bad_no_gate_verdict_excludes_acceptance = _no_gate_verdict_excludes_acceptance_unbound(root)
     bad_one_verdict_per_run = _one_verdict_per_run_unbound(root)
     bad_version_bundle_names_itself = _version_bundle_names_itself_unbound(root)
+    bad_version_bundle_lists_every_file_it_holds = _version_bundle_lists_every_file_it_holds_unbound(root)
     bad_no_empty_round_directory = _no_empty_round_directory_unbound(root)
     bad_version_index_names_live_bundles = _version_index_names_live_bundles_unbound(root)
     bad_version_index_echoes_manifest_run = _version_index_echoes_manifest_run_unbound(root)
@@ -23481,6 +23537,9 @@ def main() -> int:
         (not bad_version_bundle_names_itself,
          "a version snapshot states a version other than its own: "
          + "; ".join(bad_version_bundle_names_itself)),
+        (not bad_version_bundle_lists_every_file_it_holds,
+         "a version bundle holds a file its manifest never lists: "
+         + "; ".join(bad_version_bundle_lists_every_file_it_holds)),
         (not bad_no_empty_round_directory,
          "a round directory the archive names holds no record: "
          + "; ".join(bad_no_empty_round_directory)),

@@ -58945,3 +58945,15 @@ ledger 里同名 `.txt`、gate 下同名普通文件都不算数，都会立刻�
   A220 filed-approval 与 A56 landed-commit 缩写，历轮同形）。
 - 无 perf 主张，`perf_index: null`，ledger `decision: rejected`，`tl_signoff: APPROVED`（提案批准，
   裁决为 rejected），版本链不推进（仍为 v011），B8 仍为 v011 冻结的 `78.76`；`prerelease` 推进到本轮产物提交。
+
+## 8.219 第 145645 轮：母版必须列全自己真正持有的文件
+
+- 只读探针（锁前）：11 个版本快照共持有 66 个文件，逐个都在自己 `manifest.json` 的
+  `files` 里，0 处不符、0 处重复登记。
+- 新臂 `_version_bundle_lists_every_file_it_holds_unbound`（`scripts/check_release_state.py`，
+  插在 `_version_bundle_names_itself_unbound` 之前）：既有臂只读 `files` 的正向关系
+  （承诺的路径必须真的在目录里），反向关系没人读——快照可以持有母版从没列过的文件，
+  而拿母版当目录的读者永远不会打开它。一个变量：只读这一条反向关系。
+- 判读口径：`files` 是字符串列表时，目录里每个普通文件都要以母版用的相对路径出现；
+  目录项、无母版/解析失败、`files` 缺失或非字符串列表、指向子目录的条目都不判。
+- 新增用例 `tests/test_check_release_state_bundle_file_listing.py`（13 个），全绿。
