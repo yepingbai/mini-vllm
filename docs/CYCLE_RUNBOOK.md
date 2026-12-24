@@ -58973,3 +58973,5 @@ ledger 里同名 `.txt`、gate 下同名普通文件都不算数，都会立刻�
   A220 filed-approval 与 A56 landed-commit 缩写）。
 - 无 perf 主张，`perf_index: null`，ledger `decision: rejected`，`tl_signoff: APPROVED`；
   版本链不推进（仍 v011），B8 仍为 v011 冻结的 `78.76`。
+- 整片修复后重跑：`6364 passed in 517.20s`，与 `pytest.json` 的 `passed/predicted` 6364 一致，
+  上述唯一失败确认是修复前快照的读法问题，不是用例或臂的缺陷。
