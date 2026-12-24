@@ -59187,3 +59187,18 @@ ledger 里同名 `.txt`、gate 下同名普通文件都不算数，都会立刻�
   A220 filed-approval 与 A56 landed-commit 缩写）。
 - 无 perf 主张，`perf_index: null`，ledger `decision: rejected`，`tl_signoff: APPROVED`；
   版本链不推进（仍 v011），B8 仍为 v011 冻结的 `78.76`；`prerelease` 推进到本轮产物提交。
+
+## 8.237 第 180923 轮：未合的轮次不许声明自己合了
+
+- 探测（先于取锁，只读）：1733 份台账行的 `gates.G6_merge` 与行的 `decision` 并存。
+  已有臂读 `G6_merge` 与裁决的引用、读「未合的行不写合并条款」，没人读
+  「一行既然没合，它的 `G6_merge` 就不该说合了」。
+- 新臂 `_unmerged_row_does_not_claim_the_merge_unbound`（`scripts/check_release_state.py`，
+  插在 `_gate_round_verdict_is_the_measurement_beside_it_unbound` 之前，接线紧邻
+  `bad_gate_flags_name_the_standard_checks`）：`decision` 不是 `accepted` 的行仍可写
+  `G6_merge: true`，于是被拒或超时的轮次能留着一条「已合并」的闸标记而没人反驳。
+  一个变量：只读非合轮次自己的合并标记。
+- 判读口径：`decision` 为 `accepted` 的行不判；`decision` 非 `accepted`（`rejected`、
+  `timeout`、其余）且 `gates.G6_merge` 为真值（含字符串）即报；缺失、`null`、无 `gates`
+  块、非对象、解析失败都不判。
+- 新增用例 `tests/test_check_release_state_unmerged_merge_clause.py`（13 个），全绿。

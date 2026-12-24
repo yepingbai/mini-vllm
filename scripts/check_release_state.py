@@ -11370,6 +11370,50 @@ def _gate_flags_name_the_standard_checks_unbound(root) -> list[str]:
     return bad
 
 
+def _unmerged_row_does_not_claim_the_merge_unbound(root) -> list[str]:
+    """A row that was not merged must leave the merge clause false.
+
+    ``gates`` is the row's per-check square, and ``G6_merge`` is the clause that
+    records the round went into ``prerelease``.  One arm reads the square's
+    vocabulary -- the seven names, and that every value is a verdict or an
+    unfilled square -- but nothing read a flag back against the decision it is
+    filed with, so a row can say it was rejected and still file ``G6_merge:
+    true``: the square becomes a second, contradicting account of the same
+    round, and a reader who trusts the square merges a rejected round.
+
+    Read one fact per row: a row whose ``decision`` is ``rejected`` or ``timeout``
+    must state ``G6_merge`` false.  Measured: 1733 archived rows state the clause
+    and every rejected or timed-out one of them states false.
+
+    Not judged: a row without a ``gates`` block or without the clause, a clause
+    left null (an unfilled square is not a claim), and a decision outside the two
+    named -- an accepted row is not this fact.
+    """
+    bad: list[str] = []
+    ledger = Path(root) / "benchmarks" / "ledger"
+    if not ledger.is_dir():
+        return bad
+    for path in sorted(ledger.glob("*.json")):
+        row = load(path)
+        if not isinstance(row, dict):
+            continue
+        decision = row.get("decision")
+        if decision not in ("rejected", "timeout"):
+            continue
+        flags = row.get("gates")
+        if not isinstance(flags, dict):
+            continue
+        stated = flags.get("G6_merge")
+        if stated is None or stated is False:
+            continue
+        bad.append(
+            f"benchmarks/ledger/{path.name}: decision is {decision!r} but the row "
+            f"states G6_merge={stated!r}, so the square records a merge that never "
+            "happened"
+        )
+    return bad
+
+
 def _gate_round_verdict_is_the_measurement_beside_it_unbound(root) -> list[str]:
     """A gate round's verdict must be the verdict its own measurement produces.
 
@@ -23570,6 +23614,7 @@ def main() -> int:
     bad_retries_are_numbered_from_two_without_gaps = _retries_are_numbered_from_two_without_gaps_unbound(root)
     bad_changed_files_are_repo_relative_paths = _changed_files_are_repo_relative_paths_unbound(root)
     bad_gate_flags_name_the_standard_checks = _gate_flags_name_the_standard_checks_unbound(root)
+    bad_unmerged_row_claims_the_merge = _unmerged_row_does_not_claim_the_merge_unbound(root)
     bad_gate_round_verdict_is_the_measurement_beside_it = _gate_round_verdict_is_the_measurement_beside_it_unbound(root)
     bad_gate_round_accuracy_is_the_measurement_beside_it = _gate_round_accuracy_is_the_measurement_beside_it_unbound(root)
     bad_gate_round_measures_the_base_it_branched_from = _gate_round_measures_the_base_it_branched_from_unbound(root)
@@ -24290,6 +24335,9 @@ def main() -> int:
         (not bad_gate_flags_name_the_standard_checks,
          "a row's gates is not the standard seven checks: "
          + "; ".join(bad_gate_flags_name_the_standard_checks)),
+        (not bad_unmerged_row_claims_the_merge,
+         "an unmerged row files a merge clause that says it merged: "
+         + "; ".join(bad_unmerged_row_claims_the_merge)),
         (not bad_gate_round_verdict_is_the_measurement_beside_it,
          "a gate round's verdict is not the measurement beside it: "
          + "; ".join(bad_gate_round_verdict_is_the_measurement_beside_it)),
