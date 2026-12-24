@@ -20305,6 +20305,43 @@ def _lane_file_id_names_the_lane_it_is_filed_under_unbound(root) -> list[str]:
     return bad
 
 
+def _slice_record_skips_no_test_unbound(root) -> list[str]:
+    """A round's pytest record must not report a skipped test.
+
+    ``gates/<run>/pytest.json`` is the slice a round ran: the counts its receipt
+    repeats, the command that produced them and the number it predicted before
+    running.  The arms read those counts against the receipt beside them and
+    against the decision's quote of them; nothing read the record's own
+    ``skipped``, so a round can file a slice that left a test unrun and still
+    report the suite green -- a skip is not a pass, and the receipt's
+    ``failed: 0`` says nothing about the test nobody ran.
+
+    Read one fact per record: ``skipped`` must be zero.  Measured: 1045 archived
+    slice records state the count and every one of them states zero.
+
+    Not judged: a record that does not state ``skipped``, a value that is absent,
+    boolean or not a number, and a file that will not parse.
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    if not gates.is_dir():
+        return bad
+    for path in sorted(gates.glob("*/pytest.json")):
+        record = load(path)
+        if not isinstance(record, dict):
+            continue
+        skipped = record.get("skipped")
+        if isinstance(skipped, bool) or not isinstance(skipped, (int, float)):
+            continue
+        if skipped == 0:
+            continue
+        bad.append(
+            f"gates/{path.parent.name}/pytest.json reports {skipped} skipped "
+            "test(s) in the slice it calls green"
+        )
+    return bad
+
+
 def _proposal_declares_the_lane_is_read_only_unbound(root) -> list[str]:
     """A filed proposal must not declare that its lane changed code.
 
@@ -23555,6 +23592,7 @@ def main() -> int:
     bad_lane_file_numbers = _lane_files_are_numbered_without_a_gap_unbound(root)
     bad_lane_file_citations = _aggregate_cites_the_lane_files_filed_beside_it_unbound(root)
     bad_proposal_read_only_claims = _proposal_declares_the_lane_is_read_only_unbound(root)
+    bad_slice_record_skips_no_test = _slice_record_skips_no_test_unbound(root)
     bad_approved_proposal_in_aggregate = _approved_proposal_is_one_the_aggregate_filed_unbound(root)
     bad_row_proposal_approval = _row_names_the_proposal_the_round_approved_unbound(root)
     bad_verdict_probe_dir_round = _verdict_probe_dir_is_filed_under_its_own_round_unbound(root)
@@ -24318,6 +24356,9 @@ def main() -> int:
         (not bad_proposal_read_only_claims,
          "a proposal declares its lane is not read-only: "
          + "; ".join(bad_proposal_read_only_claims)),
+        (not bad_slice_record_skips_no_test,
+         "a slice record reports tests it skipped: "
+         + "; ".join(bad_slice_record_skips_no_test)),
         (not bad_approved_proposal_in_aggregate,
          "a decision approves a proposal its aggregate never files: "
          + "; ".join(bad_approved_proposal_in_aggregate)),

@@ -59163,3 +59163,14 @@ ledger 里同名 `.txt`、gate 下同名普通文件都不算数，都会立刻�
   A220 filed-approval 与 A56 landed-commit 缩写）。
 - 无 perf 主张，`perf_index: null`，ledger `decision: rejected`，`tl_signoff: APPROVED`；
   版本链不推进（仍 v011），B8 仍为 v011 冻结的 `78.76`；`prerelease` 推进到本轮产物提交。
+
+## 8.235 第 175429 轮：绿切片不许带跳过的用例
+
+- 探测（先于取锁，只读）：1045 份 `gates/*/pytest.json` 声明了 `skipped`，全部为 0。
+  已有臂把这份记录与收据、裁决的引用互相读，没人读它自己的 `skipped`。
+- 新臂 `_slice_record_skips_no_test_unbound`（`scripts/check_release_state.py`，
+  插在 `_proposal_declares_the_lane_is_read_only_unbound` 之前）：收据的 `failed: 0`
+  对没人跑的用例什么也没说，于是轮次可以交一份带跳过的切片而照样报「全绿」。
+  一个变量：只读切片记录自己的跳过数。
+- 判读口径：`skipped` 恰为 0 才绿；缺失、布尔、非数字都不判（负数为非零，判）。
+- 新增用例 `tests/test_check_release_state_slice_skips.py`（13 个），全绿。
