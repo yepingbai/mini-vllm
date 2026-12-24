@@ -55,8 +55,8 @@ def test_all_three_columns_equal_agree(tmp_path):
     assert arm(write(tmp_path, [row(("5", "5"), ("5", "5"), ("5", "5"))])) == []
 
 
-def test_the_rounding_slack_is_tolerated(tmp_path):
-    assert arm(write(tmp_path, [row(ttft=("100.000", "99.9999"))])) == []
+def test_a_float_tie_is_not_a_crossing(tmp_path):
+    assert arm(write(tmp_path, [row(ttft=("100.0", "99.9999999995"))])) == []
 
 
 def test_one_row_can_break_one_column_and_one_break(tmp_path):
