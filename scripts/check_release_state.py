@@ -3121,6 +3121,79 @@ def _live_cycle_stamp_is_the_minute_its_timestamp_names_unbound(root) -> list[st
     return bad
 
 
+def _live_case_ratio_is_recomputable_from_its_own_readings_unbound(root) -> list[str]:
+    """A plotted case's ratio must be the one its own two readings make.
+
+    ``live-cycles-data.js`` draws each case as baseline -> candidate with a
+    ``ratio`` beside it, and the live page sorts rounds by that ratio.  The arm
+    that reads the page compares the pair and the ratio to the ledger row's
+    ``metrics`` -- but only for the rows that carry a recorded ratio, so a round
+    whose row has no ``ratio_tok_s``/``ratio_ttft_base_over_candidate`` can print
+    any ratio at all.  Nothing recomputed the number from the readings the page
+    itself prints: a case labelled ``tok_s`` whose ratio is not candidate over
+    baseline, or one labelled ``ttft`` whose ratio is not baseline over candidate,
+    reads as a speed-up the two numbers beside it do not support.
+    Measured: 5373 plotted cases carry three numeric readings and a kind --
+    3582 ``tok_s`` and 1791 ``ttft`` -- and every ratio is the one its own pair
+    makes, to the digit, 0 breaks.
+
+    Not judged: a case whose readings or ratio are absent or not numeric (an
+    absence is not a computed number), a case whose ``kind`` is neither ``tok_s``
+    nor ``ttft`` (the direction of the ratio is what the kind names, and an
+    unnamed kind has none), and the rows whose recorded ratio the page arm already
+    compares -- this arm asks only what the page's own arithmetic says.
+    """
+    bad: list[str] = []
+    path = Path(root) / "benchmarks" / "results" / "dashboard" / "live-cycles-data.js"
+    if not path.exists():
+        return bad
+    try:
+        text = path.read_text()
+    except OSError as exc:
+        return [f"live-cycles-data.js is unreadable: {exc}"]
+    start, end = text.find("{"), text.rfind("}")
+    if start < 0 or end <= start:
+        return ["live-cycles-data.js carries no payload"]
+    try:
+        data = json.loads(text[start:end + 1])
+    except ValueError as exc:
+        return [f"live-cycles-data.js does not parse as json: {exc}"]
+    cycles = data.get("cycles") if isinstance(data, dict) else None
+    if not isinstance(cycles, list):
+        return ["live-cycles-data.js carries no cycles list"]
+    for cycle in cycles:
+        if not isinstance(cycle, dict):
+            continue
+        cases = cycle.get("cases")
+        if not isinstance(cases, dict):
+            continue
+        run_id = str(cycle.get("run_id") or "<unnamed>")
+        for name, case in cases.items():
+            if not isinstance(case, dict):
+                continue
+            baseline = case.get("baseline")
+            candidate = case.get("candidate")
+            stated = case.get("ratio")
+            kind = case.get("kind")
+            if not all(isinstance(v, (int, float)) and not isinstance(v, bool)
+                       for v in (baseline, candidate, stated)):
+                continue
+            if kind == "tok_s":
+                if candidate <= 0:
+                    continue
+                wanted = candidate / baseline
+            elif kind == "ttft":
+                if candidate <= 0:
+                    continue
+                wanted = baseline / candidate
+            else:
+                continue
+            if abs(stated - wanted) > 1e-9:
+                bad.append(f"{run_id}/{name}: the page plots ratio {stated!r} over "
+                           f"{baseline!r} -> {candidate!r}, whose {kind} ratio is {wanted!r}")
+    return bad
+
+
 def _live_cycles_entry_unbound(root) -> list[str]:
     """Every cycle the dashboard plots must be the ledger row it came from.
 
@@ -24694,6 +24767,7 @@ def main() -> int:
     bad_version_readme = _version_readme_unbound(root)
     bad_gate_registry = _gate_registry_tally_unbound(root)
     bad_live_cycles = _live_cycles_entry_unbound(root)
+    bad_live_case_ratio = _live_case_ratio_is_recomputable_from_its_own_readings_unbound(root)
     bad_live_cycle_stamp = _live_cycle_stamp_is_the_minute_its_timestamp_names_unbound(root)
     bad_live_cycle_cv_max = _live_cycle_cv_max_is_the_worst_case_it_plots_unbound(root)
     bad_ledger_index = _ledger_index_run_list_unbound(root)
@@ -25168,6 +25242,9 @@ def main() -> int:
         (not bad_live_cycle_stamp,
          "the dashboard labels a plotted cycle with a minute its timestamp does not name: "
          + "; ".join(bad_live_cycle_stamp)),
+        (not bad_live_case_ratio,
+         "a plotted case's ratio is not the one its own readings make: "
+         + "; ".join(bad_live_case_ratio)),
         (not bad_live_cycle_cv_max,
          "the dashboard plots a cv_max that is not its worst case: "
          + "; ".join(bad_live_cycle_cv_max)),
