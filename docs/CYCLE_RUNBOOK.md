@@ -60197,3 +60197,14 @@ ledger 里同名 `.txt`、gate 下同名普通文件都不算数，都会立刻�
 - 同轮被否的提案：同一条关系去掉 1 ms 余量（9/20 误报，是舍入不是违规）；
   `summary.csv` 的 `status` 与同行 `preemptions` 一致（20 行 status 全是 `ok`，
   其中 2 行 `preemptions > 0`，不成不变式）。
+- 施工提交 `769e7ccda`（T+2m15s，在 T+6 盒内）；产物+文档提交 `b07d03d8c`（含手写台账行）；
+  publish 在**工作分支**上跑（跑在 `prerelease` 上会把看板的 `git.branch` 记成 `prerelease` 自己），
+  `prerelease` 上 cherry-pick -x 得 `719502248`、`9717aefab`。
+- 切片：440 → 441 个文件（新增 1 个测试模块），`6905 + 14 = 6919`；
+  在产物已归档的树上实际全量切片 `6919 passed in 597.41s`，与预测一致。
+- `check_release_state.py --ref HEAD` → `problems: []`；
+  `check_evidence.py` → `RESULT: PASS`，`ERRORS: 0`，`WARNINGS: 1273`（基线 `b2d0551cb` 实测 `1272`，
+  +1 即本轮自身的 A220 filed-approval 建议项；本轮 publish 会重写的三份登记表已预先登记进
+  `changed_files`，故没有上轮那条 A317）。
+- 无 perf 主张，`perf_index: null`，ledger `decision: rejected`，`tl_signoff: REJECTED`，
+  版本链不推进（仍为 v011），B8 仍为 v011 冻结的 `78.76`。
