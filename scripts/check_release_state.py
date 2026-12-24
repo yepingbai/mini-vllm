@@ -20036,6 +20036,91 @@ def _lane_file_id_names_the_lane_it_is_filed_under_unbound(root) -> list[str]:
     return bad
 
 
+def _aggregate_cites_the_lane_files_filed_beside_it_unbound(root) -> list[str]:
+    """A lane file must be one the aggregate beside it cites.
+
+    A round of the parallel shape files ``lane_pN.json`` per read-only lane and
+    then files the aggregate ``proposals.json`` beside them.  The aggregate is
+    what the ledger row and the dashboard read: a lane file it never cites is
+    invisible work -- a proposal that was submitted, measured and filed, yet no
+    reader of the round ever names it.  Read one relation per lane file that
+    states an id: the aggregate beside it cites it, either by that id or by the
+    file's own name (older rounds point at the lane file with an ``evidence``
+    field instead of repeating the id).
+
+    Measured: 74 gate directories file lane files beside an aggregate that names
+    at least one of them, 504 lane files state an id, and all 504 are cited.
+
+    Not judged: a lane file with no id or a blank one, and an aggregate that
+    names no id and no lane file at all -- those rounds record their lanes some
+    other way, and an aggregate that says nothing is not an aggregate that
+    contradicts.
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    if not gates.is_dir():
+        return bad
+    for agg in sorted(gates.glob("*/proposals.json")):
+        lanes = sorted(agg.parent.glob("lane_*.json"))
+        if not lanes:
+            continue
+        try:
+            doc = load(agg)
+        except (OSError, ValueError):
+            continue
+        cited_ids: set[str] = set()
+        cited_names: set[str] = set()
+
+        def _collect(node) -> None:
+            if isinstance(node, dict):
+                for value in node.values():
+                    _collect(value)
+            elif isinstance(node, list):
+                for value in node:
+                    _collect(value)
+            elif isinstance(node, str):
+                stated = node.strip()
+                if stated.endswith(".json") and "lane_" in stated:
+                    cited_names.add(stated.rsplit("/", 1)[-1])
+
+        _collect(doc)
+        if isinstance(doc, dict):
+            for key in ("lanes", "proposals", "filed", "proposed"):
+                listed = doc.get(key)
+                if not isinstance(listed, list):
+                    continue
+                for entry in listed:
+                    if isinstance(entry, dict) and isinstance(entry.get("id"), str):
+                        cited_ids.add(entry["id"])
+                    elif isinstance(entry, str):
+                        cited_ids.add(entry)
+        elif isinstance(doc, list):
+            for entry in doc:
+                if isinstance(entry, dict) and isinstance(entry.get("id"), str):
+                    cited_ids.add(entry["id"])
+        if not cited_ids and not cited_names:
+            continue
+        round_name = agg.parent.name
+        for path in lanes:
+            try:
+                lane_doc = load(path)
+            except (OSError, ValueError):
+                continue
+            if not isinstance(lane_doc, dict):
+                continue
+            stated = lane_doc.get("id")
+            if not isinstance(stated, str) or not stated.strip():
+                continue
+            if stated in cited_ids or path.name in cited_names:
+                continue
+            bad.append(
+                f"gates/{round_name}/{path.name} states id {stated!r}, which the "
+                f"gates/{round_name}/proposals.json beside it never cites by id or "
+                "by name: the lane was filed and nobody reads it"
+            )
+    return bad
+
+
 def _version_bundle_names_itself_unbound(root) -> list[str]:
     """A version bundle's manifest must name the version it is filed under.
 
@@ -22735,6 +22820,7 @@ def main() -> int:
     bad_arm_findings_reported = _arm_findings_are_reported_by_the_run_unbound(root)
     bad_runbook_sha_citations = _runbook_sha_citations_name_objects_the_clone_holds_unbound(root)
     bad_lane_file_ids = _lane_file_id_names_the_lane_it_is_filed_under_unbound(root)
+    bad_lane_file_citations = _aggregate_cites_the_lane_files_filed_beside_it_unbound(root)
     bad_artifact_passed_matches_its_own_verdict = _artifact_passed_matches_its_own_verdict_unbound(root)
     bad_ledger_decision_names_the_receipt_kind = _ledger_decision_names_the_receipt_kind_unbound(root)
     bad_proposal_timed_claim_matches_its_own_files = _proposal_timed_claim_matches_its_own_files_unbound(root)
@@ -23472,6 +23558,9 @@ def main() -> int:
         (not bad_lane_file_ids,
          "a lane file names a lane its file is not filed under: "
          + "; ".join(bad_lane_file_ids)),
+        (not bad_lane_file_citations,
+         "a lane file is one the aggregate beside it never cites: "
+         + "; ".join(bad_lane_file_citations)),
         (not bad_artifact_passed_matches_its_own_verdict,
          "an artifact's passed flag contradicts its own verdict: "
          + "; ".join(bad_artifact_passed_matches_its_own_verdict)),

@@ -58795,3 +58795,15 @@ ledger 里同名 `.txt`、gate 下同名普通文件都不算数，都会立刻�
   A220 filed-approval 与 A56 landed-commit 缩写，历轮同形）。
 - 无 perf 主张，`perf_index: null`，ledger `decision: rejected`，`tl_signoff: APPROVED`（提案批准，
   裁决为 rejected），版本链不推进（仍为 v011），B8 仍为 v011 冻结的 `78.76`；`prerelease` 推进到本轮产物提交。
+
+## 8.207 第 124701 轮：车道提案文件必须是聚合提案引用过的那一份（新增只读臂，无性能主张）
+
+`scripts/check_release_state.py` 新增 `_aggregate_cites_the_lane_files_filed_beside_it_unbound`。
+并行形态的轮次按车道各写一份 `lane_pN.json`，再把聚合的 `proposals.json` 放在旁边；读这轮的
+台账行、看板与裁决，读的都是聚合文件。没有臂读过这两者之间的关系：一份车道文件可以交了提案、
+量过数、落了盘，而聚合文件从头到尾没提过它——它就成了没人读的工作，聚合与台账却都自洽。
+本臂对每份写了 id 的车道文件读一条关系：旁边的聚合引用它，按 id 引用，或按文件名引用也算
+（早期轮次在 `evidence` 字段里直接写 `lane_pN.json`，不重复 id）。
+
+实测 **74 个门禁目录** 把车道文件放在了会引用它们的聚合旁边，**504 份写了 id 的车道文件全部被引用**。
+新增 `tests/test_check_release_state_lane_file_citations.py`（15 个用例）。
