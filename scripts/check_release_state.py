@@ -3998,6 +3998,65 @@ def _gate_dir_run_identity_unbound(root) -> list[str]:
     return bad
 
 
+def _dashboard_delta_strings_are_their_own_pair_unbound(root) -> list[str]:
+    """The dashboard's headline deltas must be the pair they sit between.
+
+    ``benchmarks/results/dashboard/dashboard.json`` prints each headline card's
+    change as a string -- ``"+189.7% vs #1"`` -- built from the released level in
+    ``summary`` and the same case's reading on the first plotted cycle.  No arm
+    read those three strings: the page could show ``+189.7%`` over two numbers
+    that make ``+12.0%`` while every other card stayed correct, and the value is
+    the one a reader quotes from the dashboard.  The pair is on the page itself,
+    so the string is recomputable without re-deriving which cycle was released.
+    Measured: B1, B8 and prefill each print the percentage their own two readings
+    make (``+189.7%``, ``+106.1%``, ``-35.0%``), 0 breaks.
+
+    Not judged: a card whose delta is not a string, a summary value that is
+    absent or not a number (an absence is not a percentage), an archive with no
+    plotted cycle to compare against, and which cycle the headline speaks about
+    -- that choice has its own arm.
+    """
+    path = root / "benchmarks/results/dashboard/dashboard.json"
+    if not path.is_file():
+        return []
+    try:
+        page = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError) as exc:
+        return [f"dashboard.json does not parse as json: {exc}"]
+    if not isinstance(page, dict):
+        return ["dashboard.json carries no object"]
+    summary = page.get("summary")
+    cycles = page.get("cycles")
+    if not isinstance(summary, dict) or not isinstance(cycles, list) or not cycles:
+        return []
+    first = cycles[0]
+    if not isinstance(first, dict):
+        return []
+    pairs = (("b1_delta", "b1"), ("b8_delta", "b8"), ("prefill_delta", "prefill_ms"))
+    bad = []
+    for delta_key, value_key in pairs:
+        if delta_key not in summary:
+            continue
+        stated = summary.get(delta_key)
+        if not isinstance(stated, str):
+            continue
+        now = summary.get(value_key)
+        before = first.get(value_key)
+        numbers = [v for v in (now, before)
+                   if isinstance(v, (int, float)) and not isinstance(v, bool)]
+        if len(numbers) != 2 or not before:
+            if stated:
+                bad.append(f"dashboard.json: {delta_key} says {stated!r} over a reading "
+                           f"that is missing")
+            continue
+        change = now / before - 1.0
+        wanted = f"{change * 100:+.1f}% vs #1"
+        if stated != wanted:
+            bad.append(f"dashboard.json: {delta_key} says {stated!r}, but its own "
+                       f"{now!r} over the first cycle's {before!r} make {wanted!r}")
+    return bad
+
+
 def _sweep_figures_are_the_summary_rows_unbound(root) -> list[str]:
     """The sweep figures must plot the rows ``summary.csv`` tabulates.
 
@@ -25116,6 +25175,7 @@ def main() -> int:
     bad_trend_figure = _perf_trend_figure_unbound(root)
     bad_abs_figure = _perf_abs_figure_points_unbound(root)
     bad_sweep_figures = _sweep_figures_are_the_summary_rows_unbound(root)
+    bad_dashboard_deltas = _dashboard_delta_strings_are_their_own_pair_unbound(root)
     bad_registry_reading = _registry_entry_reading_unbound(root)
     bad_registry_table = _gate_registry_md_table_unbound(root)
     bad_runbook_sequence = _runbook_heading_sequence_unbound(root)
@@ -25612,6 +25672,8 @@ def main() -> int:
                               "draws: " + "; ".join(bad_abs_figure)),
         (not bad_sweep_figures, "a sweep figure does not decode to the summary rows it "
                                  "tabulates: " + "; ".join(bad_sweep_figures)),
+        (not bad_dashboard_deltas, "a dashboard headline delta is not the percentage its "
+                                   "own pair makes: " + "; ".join(bad_dashboard_deltas)),
         (not bad_registry_reading, "a registry entry's own reading is not its row's: "
                                     + "; ".join(bad_registry_reading)),
         (not bad_registry_table, "the registry page's table is not the registry's "
