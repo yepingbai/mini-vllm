@@ -19584,6 +19584,105 @@ def _prompt_commands_name_flags_the_script_parses_unbound(root) -> list[str]:
     return bad
 
 
+def _decision_is_stamped_after_what_it_decides_unbound(root) -> list[str]:
+    """A round's decision must be stamped after the things it decides.
+
+    Every bundle runs the same clock forward: proposals are filed (``filed_at``),
+    the TL decides (``proposals_decision.json`` ``decided_at``), and the artifact
+    records the approval (``no_gate.json``/``gate.json`` ``approval.at``).  The
+    arms that read a bundle bind the *ids* and the *verbs* of that chain but never
+    read ``decided_at`` at all -- grep the script and the field appears nowhere --
+    so a bundle can decide a proposal before it was filed, or approve a decision
+    before it was taken, and every arm still passes.  The clock is the one field a
+    hand-edited or copied bundle gets wrong first.
+
+    Read: for each bundle holding a decision record, ``decided_at`` must not be
+    earlier than any ``filed_at`` in the ``proposals.json`` beside it, and the
+    artifact's ``approval.at`` must not be earlier than ``decided_at``.
+
+    Measured: 64 bundles pair a decision with filed proposals and 75 pair one with
+    an approval stamp; every stamp runs forward, 0 inversions.
+
+    Not judged: a bundle without a decision record, a stamp that is missing,
+    empty or unparseable (the clock-format arms bind those), and two stamps in
+    different timezones, which cannot be ordered as naive times.
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    if not gates.is_dir():
+        return bad
+    for decision_path in sorted(gates.glob("*/proposals_decision.json")):
+        try:
+            record = json.loads(decision_path.read_text(encoding="utf-8"))
+        except (OSError, UnicodeDecodeError, ValueError):
+            continue
+        if not isinstance(record, dict):
+            continue
+        decided = _stamp(record.get("decided_at"))
+        if decided is None:
+            continue
+        run = decision_path.parent.name
+        proposals_path = decision_path.parent / "proposals.json"
+        try:
+            filed = json.loads(proposals_path.read_text(encoding="utf-8"))
+        except (OSError, UnicodeDecodeError, ValueError):
+            filed = None
+        if isinstance(filed, dict):
+            for item in filed.get("proposals") or []:
+                if not isinstance(item, dict):
+                    continue
+                stamped = _stamp(item.get("filed_at"))
+                if stamped is None:
+                    continue
+                if _later(decided, stamped):
+                    bad.append(
+                        "benchmarks/results/gates/%s/proposals_decision.json is "
+                        "decided at %s, before the proposal %s it decides was "
+                        "filed at %s"
+                        % (run, record.get("decided_at"), item.get("id"),
+                           item.get("filed_at"))
+                    )
+        for name in ("no_gate.json", "gate.json"):
+            artifact_path = decision_path.parent / name
+            try:
+                artifact = json.loads(artifact_path.read_text(encoding="utf-8"))
+            except (OSError, UnicodeDecodeError, ValueError):
+                continue
+            if not isinstance(artifact, dict):
+                continue
+            approval = artifact.get("approval")
+            if not isinstance(approval, dict):
+                continue
+            stamped = _stamp(approval.get("at"))
+            if stamped is None:
+                continue
+            if _later(stamped, decided):
+                bad.append(
+                    "benchmarks/results/gates/%s/%s is approved at %s, before the "
+                    "decision it records was taken at %s"
+                    % (run, name, approval.get("at"), record.get("decided_at"))
+                )
+    return bad
+
+
+def _stamp(value):
+    """Parse an ISO timestamp, or None when it is absent or unreadable."""
+    if not isinstance(value, str) or not value.strip():
+        return None
+    try:
+        return datetime.fromisoformat(value.strip())
+    except ValueError:
+        return None
+
+
+def _later(left, right) -> bool:
+    """True when ``left`` is strictly earlier than ``right``; naive/aware is unorderable."""
+    try:
+        return left < right
+    except TypeError:
+        return False
+
+
 def _version_bundle_names_itself_unbound(root) -> list[str]:
     """A version bundle's manifest must name the version it is filed under.
 
@@ -22388,6 +22487,7 @@ def main() -> int:
     bad_standard_runs = _standard_cites_runs_the_archive_files_unbound(root)
     bad_standard_citations = _standard_file_line_citations_resolve_unbound(root)
     bad_prompt_flags = _prompt_commands_name_flags_the_script_parses_unbound(root)
+    bad_decision_chronology = _decision_is_stamped_after_what_it_decides_unbound(root)
     bad_version_bundle_lists_only_files_it_holds = _version_bundle_lists_only_files_it_holds_unbound(root)
     bad_version_baseline_ref_is_the_prerelease = _version_baseline_ref_is_the_prerelease_unbound(root)
     bad_version_snapshot_follows_the_release_it_records = _version_snapshot_follows_the_release_it_records_unbound(root)
@@ -23328,6 +23428,9 @@ def main() -> int:
         (not bad_prompt_flags,
          "the cycle prompt names a flag its script does not parse: "
          + "; ".join(bad_prompt_flags)),
+        (not bad_decision_chronology,
+         "a decision is stamped before what it decides: "
+         + "; ".join(bad_decision_chronology)),
         (not bad_version_bundle_lists_only_files_it_holds,
          "a version bundle lists a file it does not hold: "
          + "; ".join(bad_version_bundle_lists_only_files_it_holds)),

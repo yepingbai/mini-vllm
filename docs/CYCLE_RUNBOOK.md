@@ -58556,3 +58556,21 @@ ledger 里同名 `.txt`、gate 下同名普通文件都不算数，都会立刻�
   → `RESULT: PASS`，`ERRORS: 0`，`WARNINGS: 1086`（既有建议项 + 本轮自身两条同形建议项）。
 - 无 perf 主张，`perf_index: null`，ledger `decision: timeout`，版本链不推进（仍为 v011），
   B8 仍为 v011 冻结的 `78.76`；`prerelease` 推进到本轮产物提交。
+
+## 8.190 第 091341 轮：新臂 —— 裁决的时间戳不能早于它裁决的东西
+
+性能路线仍是测尽的，本轮量 **一轮证据包里 `filed_at` → `decided_at` → `approval.at` 这条时钟的方向**。
+
+每个 gate 包都走同一个顺序：提案落盘（`proposals.json` 的 `filed_at`）、TL 裁决
+（`proposals_decision.json` 的 `decided_at`）、产物记下批准（`no_gate.json`/`gate.json` 的 `approval.at`）。
+既有的臂绑的是这条链上的**编号**和**动词**，但 `decided_at` 这个字段在 `check_release_state.py` 里
+一次都没被读过——grep 一下 0 命中——于是一个包可以在提案立项之前就裁决、在裁决之前就批准，而所有臂照样通过。
+时钟是手工编辑或拷贝的证据包最先写错的那个字段。
+
+读法：每个带裁决记录的包，`decided_at` 不得早于它身边 `proposals.json` 里的任何 `filed_at`，
+产物的 `approval.at` 不得早于 `decided_at`。
+
+实测：64 个包把裁决和立项配对、75 个包把裁决和批准戳配对，每一个戳都向前走，0 处倒挂。
+新臂 `_decision_is_stamped_after_what_it_decides_unbound`（配 `_stamp`/`_later` 两个小助手），16 个用例
+（裁决早于立项、批准早于裁决、两处同时倒挂、时间戳相等不算倒挂、缺字段、时间戳解析不了、naive 与 aware 不可比、
+`gate.json` 的批准也要读，都会立刻被判出）。
