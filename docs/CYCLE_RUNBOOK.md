@@ -59421,3 +59421,14 @@ ledger 里同名 `.txt`、gate 下同名普通文件都不算数，都会立刻�
   回执不是 JSON 对象都不判——缺席不是对单变量的声明。
 - 实测：125 份里 125 份两侧相符，0 破，无需豁免名单。
 - 新增用例 `tests/test_check_release_state_approval_one_variable.py`（13 个），全绿。
+
+- 施工提交 `f080de2e5`（`bench(204307): approvals repeat the one-variable claim`）。
+- 产物提交 `5dd860836`（提案、裁决、`no_gate.json`、`pytest.json`、台账行、发布投影）。
+- 全量切片（416 文件）：`6586 passed in 545.00s (0:09:04)`，`scope_file /tmp/scope204307.txt`
+  （415 文件基线 6573 + 新模块 13 = 6586），predicted 6586 与实际相符，跳过 0、失败 0。
+- `check_release_state.py --ref HEAD` → `problems: []`。
+- `check_evidence.py benchmarks/results/gates/204307 benchmarks/ledger/204307.json`
+  → `RESULT: PASS`，`ERRORS: 0`，`WARNINGS: 1152`（既有建议项 + 本轮自身两条同形建议项
+  A220 filed-approval 与 A56 landed-commit 缩写）。
+- 无 perf 主张，`perf_index: null`，ledger `decision: rejected`，`tl_signoff: APPROVED`；
+  版本链不推进（仍 v011），B8 仍为 v011 冻结的 `78.76`；`prerelease` 推进到本轮产物提交。
