@@ -59723,3 +59723,24 @@ ledger 里同名 `.txt`、gate 下同名普通文件都不算数，都会立刻�
   其中 A220 是本轮自身的 filed-approval 建议项，历轮同形）。
 - 无 perf 主张，`perf_index: null`，ledger `decision: rejected`，`tl_signoff: REJECTED`，
   版本链不推进（仍为 v011），B8 仍为 v011 冻结的 `78.76`。
+
+## 8.263 第 003310 轮：说发布重生成过产物的记录必须点名看板那一页
+
+- 探测（取锁后，只读）：每轮 `no_gate.json`/`gate.json` 都带
+  `regenerated_artifacts_by_publish`，说明发布步骤重写了哪些产物。既有臂
+  `_regenerated_artifacts_unbound` 只解析清单里**写出**的路径（存在性、去重、
+  不出树），从不读清单**漏掉了什么**；而 `prelease_publish.py` 无论
+  accepted 还是 rejected 都重建看板，所以一份漏掉看板的清单会让读者以为那一页
+  不必重看，而页上的计数、趋势与台账索引仍停在上一轮。
+- 新臂 `_regenerated_artifacts_include_the_dashboard_bundle_unbound`
+  （`scripts/check_release_state.py`，插在 `_regenerated_artifacts_unbound` 之前，
+  接线紧随 `bad_regenerated_artifacts`）。
+- 判读口径：清单归一化（`normpath` + 正斜杠）后必须含 5 个看板文件
+  `dashboard.json`、`index.html`、`ledger-index.json`、`live-cycles-data.js`、
+  `live.html`；缺任一个记一破，并报缺了几个。
+- 实测：552 份带非空清单的记录，全部含五件套，0 破。
+- 新增用例 13 个全绿（`tests/test_check_release_state_regenerated_dashboard.py`，
+  最后一个用例跑真实档案）。
+- 同轮被否的提案：清单必须等于发布真正重写的固定集合（实测有 58 种清单，
+  5/7/8/9/10/11/15/16 项，是发布脚本随年代变化的历史差异，固定集合会误伤旧轮）；
+  清单里必须出现本轮门禁目录（发布并不重写门禁目录，属同义反复）。
