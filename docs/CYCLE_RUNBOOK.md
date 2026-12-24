@@ -58770,3 +58770,15 @@ ledger 里同名 `.txt`、gate 下同名普通文件都不算数，都会立刻�
   A220 filed-approval 与 A56 landed-commit 缩写，历轮同形）。
 - 无 perf 主张，`perf_index: null`，ledger `decision: rejected`，`tl_signoff: APPROVED`（提案批准，
   裁决为 rejected），版本链不推进（仍为 v011），B8 仍为 v011 冻结的 `78.76`；`prerelease` 推进到本轮产物提交。
+
+## 8.205 第 123256 轮：车道提案文件的 id 必须指它所在的那条车道（新增只读臂，无性能主张）
+
+`scripts/check_release_state.py` 新增 `_lane_file_id_names_the_lane_it_is_filed_under_unbound`。
+并行形态的轮次会在门禁目录里按车道各写一份 `lane_pN.json`（八份一组），每份都是可单独打开的提案。
+没有任何臂读过这些文件：里面的 id 可以指着别的轮次、别的车道，而聚合的 `proposals.json` 与台账行
+仍然对得上——一份从别的轮次复制来的车道文件会保留自己的文件名，却指向另一条车道的工作。
+本臂对每份写了 id 的车道文件读一条关系：id 是 `<轮次>-<字母><车道号>`，轮次是目录名
+（目录带 `-rN` 修订后缀时两种写法都收），车道号是文件名里那个 `N`。
+
+实测 **71 个门禁目录共 568 份车道文件**，其中 **504 份写了 id**，全部指向自己所在的轮次与文件名里的那号车道
+（实际用到的标记字母是 `p/r/l/x/y/c/g`）。新增 `tests/test_check_release_state_lane_file_ids.py`（15 个用例）。

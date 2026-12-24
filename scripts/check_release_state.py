@@ -19975,6 +19975,67 @@ def _runbook_sha_citations_name_objects_the_clone_holds_unbound(root) -> list[st
     return bad
 
 
+def _lane_file_id_names_the_lane_it_is_filed_under_unbound(root) -> list[str]:
+    """A lane proposal's id must name the round and the lane it is filed in.
+
+    Rounds of the parallel shape file one ``lane_pN.json`` per read-only lane
+    beside their other artifacts: eight files per gate directory, each a
+    proposal a reader can open without the aggregate ``proposals.json``.  No arm
+    reads them, so the id inside could name another round, or another lane, and
+    the aggregate would still agree with the ledger: a lane file copied out of
+    the round it describes would keep its own filed-by name while pointing at a
+    different lane's work.  Read one relation per lane file that states an id:
+    the id is ``<round>-<letters><lane>`` -- the round the directory is filed
+    under, and the lane number the file name carries.
+
+    Measured: 71 gate directories file 568 lane files, 504 of them state an id,
+    and all 504 name their own round and the lane in their name (the marker
+    letters in use are p/r/l/x/y/c/g).
+
+    Not judged: a lane file with no id, a blank id, an id under another round's
+    name that is not this directory's (older rounds wrote their own markers),
+    and a file whose name is not ``lane_p<N>.json``.
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    if not gates.is_dir():
+        return bad
+    for path in sorted(gates.glob("*/lane_p*.json")):
+        named = re.fullmatch(r"lane_p(\d+)\.json", path.name)
+        if named is None:
+            continue
+        lane = named.group(1)
+        try:
+            doc = load(path)
+        except (OSError, ValueError):
+            continue
+        if not isinstance(doc, dict):
+            continue
+        stated = doc.get("id")
+        if not isinstance(stated, str) or not stated.strip():
+            continue
+        round_name = path.parent.name
+        prefixes = [round_name]
+        if "-r" in round_name:
+            prefixes.append(round_name.rsplit("-r", 1)[0])
+        rest = None
+        for prefix in prefixes:
+            if stated.startswith(prefix + "-"):
+                rest = stated[len(prefix) + 1 :]
+                break
+        if rest is None:
+            continue
+        marker = re.match(r"([a-z]+)(\d+)", rest)
+        if marker is None:
+            continue
+        if marker.group(2) != lane:
+            bad.append(
+                f"gates/{round_name}/{path.name} states id {stated!r}, which numbers a "
+                f"different lane than the lane_{lane} file it is filed in"
+            )
+    return bad
+
+
 def _version_bundle_names_itself_unbound(root) -> list[str]:
     """A version bundle's manifest must name the version it is filed under.
 
@@ -22673,6 +22734,7 @@ def main() -> int:
     bad_ledger_row_cycles = _ledger_row_cycle_names_its_own_run_unbound(root)
     bad_arm_findings_reported = _arm_findings_are_reported_by_the_run_unbound(root)
     bad_runbook_sha_citations = _runbook_sha_citations_name_objects_the_clone_holds_unbound(root)
+    bad_lane_file_ids = _lane_file_id_names_the_lane_it_is_filed_under_unbound(root)
     bad_artifact_passed_matches_its_own_verdict = _artifact_passed_matches_its_own_verdict_unbound(root)
     bad_ledger_decision_names_the_receipt_kind = _ledger_decision_names_the_receipt_kind_unbound(root)
     bad_proposal_timed_claim_matches_its_own_files = _proposal_timed_claim_matches_its_own_files_unbound(root)
@@ -23407,6 +23469,9 @@ def main() -> int:
         (not bad_runbook_sha_citations,
          "a runbook section cites a commit this clone cannot open: "
          + "; ".join(bad_runbook_sha_citations)),
+        (not bad_lane_file_ids,
+         "a lane file names a lane its file is not filed under: "
+         + "; ".join(bad_lane_file_ids)),
         (not bad_artifact_passed_matches_its_own_verdict,
          "an artifact's passed flag contradicts its own verdict: "
          + "; ".join(bad_artifact_passed_matches_its_own_verdict)),
