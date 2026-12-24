@@ -60081,3 +60081,23 @@ ledger 里同名 `.txt`、gate 下同名普通文件都不算数，都会立刻�
   其中 A220 是本轮自身的 filed-approval 建议项，历轮同形）。
 - 无 perf 主张，`perf_index: null`，ledger `decision: rejected`，`tl_signoff: REJECTED`，
   版本链不推进（仍为 v011），B8 仍为 v011 冻结的 `78.76`。
+
+## 8.275 第 045124 轮：summary 每行的 p99 延迟不可能低于它自己的 p50
+
+- 探测（取锁后，只读）：`benchmarks/results/summary.csv` 每个延迟列都印两次——
+  中位数与 99 分位。两者取自同一批样本，所以 `p99 < p50` 不是"这轮慢"，
+  而是一对不可能同时成立、等于把尾巴报得比自己的中间还快的数。
+  p99 三列基本没人读（读这张表的臂画的是 p50，扫描图也用 p50），
+  于是表格可以把尾巴与自己的中位数对倒而旁边的图照旧正确。
+- 新臂 `_summary_percentiles_never_cross_unbound`
+  （`scripts/check_release_state.py`，插在 `_summary_request_rate_is_its_own_count_over_its_clock_unbound` 之前，
+  接线紧随 `bad_summary_req_rate`，消息紧随 req_s 那条）。
+- 判读口径：`ttft`/`itl`/`e2e` 三列的 `_p99_ms` 必须 >= 同行 `_p50_ms`（容差 1e-9，
+  吸收浮点相等）；任一读数缺失或非数字（含 nan/inf）则该对不判；缺表即不判。
+- 实测：三列 × 20 行共 58 对全部成立，0 破。
+- 新增用例 14 个全绿（`tests/test_check_release_state_summary_percentiles.py`，
+  最后一个用例跑真实档案；施工中一次把浮点相等写成 1e-4 差值导致一个用例先红，
+  随后改为 5e-10 的相等用例，臂的容差不动）。
+- 同轮被否的提案：`tpot_p50_ms = (e2e_p50_ms - ttft_p50_ms)/(output_len-1)`
+  （18 行里 **1 行不符**，第 18 行 171.448 对 160.47——不成不变式，故否）；
+  `e2e_p50_ms >= ttft_p50_ms`（20/0，与批准的分位数序关系同族）。
