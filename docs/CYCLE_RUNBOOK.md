@@ -58587,3 +58587,18 @@ ledger 里同名 `.txt`、gate 下同名普通文件都不算数，都会立刻�
   A220 filed-approval 与 A56 landed-commit 缩写，历轮同形）。
 - 无 perf 主张，`perf_index: null`，ledger `decision: rejected`，`tl_signoff: APPROVED`（提案批准，
   裁决为 rejected），版本链不推进（仍为 v011），B8 仍为 v011 冻结的 `78.76`；`prerelease` 推进到本轮产物提交。
+
+## 8.192 第 093318 轮：timebox 收尾
+
+- 锁 `09:33:18`，分支 `bench-dev-improved-093318-agent1`，基线 `133ae310`；
+  T+6 盒内没有 commit 施工结果，按 timeout 记录并保留分支。
+- 施工前读完的三条候选关系都被自己的测量否掉或已被既有臂覆盖：
+  ① `proposals.json` 的 `run_id` 与目录同名——163 个历史目录的该字段根本不存在，
+  不是可比的关系；② `approved.proposal_id` 落在同目录 `proposals.json` 的 id 集合里——
+  只有 4 个目录能被此判据判定，样本不成立；③ `gate_artifact` 归属本目录——
+  已由 `_gate_artifact_names_the_rows_own_round_unbound` 覆盖（3 行在册）。
+- 产物：`no_gate.json`（`decision: rejected`、`failure_reasons: ["construction_timeout"]`）
+  与 `pytest.json`（切片 386 个文件、无新增模块、`6191` 即全绿计数），ledger 行为 `decision: timeout`；
+  台账与产物的 `decision` 不同形是 §6.1 的既定契约，`check_evidence` 会以
+  A52-ledger-artifact-decision 建议项报告。
+- 无 perf 主张，`perf_index: null`，版本链不推进（仍为 v011），B8 仍为 v011 冻结的 `78.76`。
