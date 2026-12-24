@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-24T10:07:02+0800",
+ "generated_at": "2026-12-24T10:22:00+0800",
  "git": {
-  "branch": "bench-dev-improved-100640-agent1",
-  "head_sha": "a680b2de",
-  "head_subject": "chore(093318): file the timebox round's ledger row, artifact and projection"
+  "branch": "bench-dev-improved-102132-agent1",
+  "head_sha": "7b8d33f2",
+  "head_subject": "chore(100640): file the timebox round's ledger row, artifact and projection"
  },
  "summary": {
-  "cycles": 1747,
+  "cycles": 1748,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 1.0995477010754384,
@@ -20975,6 +20975,18 @@
    "n": 1747,
    "run_id": "100640",
    "created_at": "2026-12-24T10:06:57+0800",
+   "decision": "timeout",
+   "perf_index": null,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 1748,
+   "run_id": "102132",
+   "created_at": "2026-12-24T10:21:54+0800",
    "decision": "timeout",
    "perf_index": null,
    "cumulative": 2.8371683108159402,

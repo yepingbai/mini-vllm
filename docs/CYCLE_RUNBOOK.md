@@ -58616,3 +58616,22 @@ ledger 里同名 `.txt`、gate 下同名普通文件都不算数，都会立刻�
   `pytest.json`（切片 386 个文件、无新增模块、`6191` 为全绿计数）与 `decision: timeout` 的台账行；
   台账与产物的 `decision` 不同形是 §6.1 既定契约，`check_evidence` 以 A52 建议项报告。
 - 无 perf 主张，`perf_index: null`，版本链不推进（仍为 v011），B8 仍为 v011 冻结的 `78.76`。
+
+## 8.194 第 102132 轮：timebox 收尾与下一轮候选交接
+
+- 锁 `10:21:32`，分支 `bench-dev-improved-102132-agent1`，基线 `7b8d33f2`；
+  T+6 盒内没有 commit 施工结果，按 timeout 记录并保留分支。
+- 本轮两次探针都被既有臂否掉：① 台账 `agent` 取值范围——除 `agent1` 外还有
+  `verification`/`tl`/`release-engineering` 等 8 个取值与 93 行空白，词表判据不成立；
+  ② 段落「切片 N 个文件」——已由 `_runbook_section_names_the_suite_it_measured_unbound`
+  覆盖（222 段全对）。
+- 找到一条未被覆盖、可在下一轮直接施工的关系：`docs/CYCLE_RUNBOOK.md` 每个 8.x 收尾段
+  里最后出现的英文「N passed」必须等于该轮 `gates/<run>/pytest.json` 的 `passed`
+  （既有臂只读段内的「切片 N 个文件」，脚本里 `passed in` 零命中）。实测 100 段可比对，
+  3 段不一致：`041554`（段内 6024，产物 19）、`090151`（5081 对 5307）、
+  `092400`（994 对 5324）；这三段纳入祖父集，下一轮按此实现读取臂。
+- 产物：`no_gate.json`（`decision: rejected`、`failure_reasons: ["construction_timeout"]`）、
+  `pytest.json`（切片 386 个文件、无新增模块、`6191` 为全绿计数）与 `decision: timeout` 的台账行。
+- 无 perf 主张，`perf_index: null`，版本链不推进（仍为 v011），B8 仍为 v011 冻结的 `78.76`。
+- 流程改进（写入本节以便后续遵循）：只读探针不需要 `.orchestrator` 锁，候选关系应在取锁
+  之前测完，取锁后直接施工；本轮与前三轮的等待都花在锁内探索上。
