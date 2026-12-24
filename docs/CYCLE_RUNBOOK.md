@@ -58527,3 +58527,20 @@ ledger 里同名 `.txt`、gate 下同名普通文件都不算数，都会立刻�
 按协议停手，不硬造一条臂来凑。
 
 分支 `bench-dev-improved-081552-agent1` 保留（无改动，等于基线），锁已释放；版本链不推进。
+
+## 8.188 第 085243 轮：时间盒用尽，按 timeout 记录
+
+本轮取了锁（`085243`，基线 `f1e10f1a`），但在 T+6 盒内没有 commit 施工结果，按
+`docs/RELEASE_STANDARD.md` §6.1 第三种收尾记录：ledger `decision: timeout`，产物
+`no_gate.json` 写 `decision: rejected` + `failure_reasons: ["construction_timeout"]`。
+
+原因：本轮四个候选关系在落地前被自己的测量或既有臂否掉——
+「决策里 `approved.landed.files` 必须出现在产物 `changed_files` 里」在 453 对里 0 反例，
+但已被 `_landed_files_are_the_files_its_proposal_filed_unbound` 覆盖；
+「提案 `id` 必须以其所在 gate 目录的 run id 开头」在 422 个 `proposals.json` 里有 129 个反例
+（`lane2-205219`、`pytest-suite-shrink-192142` 等历史命名），立臂即背 129 个祖父项；
+「`pytest.json` 的 `suite_size` / `new_tests` 内部算术」两年前就已有臂；
+「`scope_file` 必须存在」不成立（它就是 `/tmp` 里的临时清单）。
+没有找到既成立、又没被既有臂覆盖的关系，按协议停手。
+
+分支 `bench-dev-improved-085243-agent1` 保留（无改动，等于基线），锁已释放；版本链不推进。
