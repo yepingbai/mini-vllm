@@ -20351,6 +20351,55 @@ def _verdict_cites_a_runbook_section_the_page_carries_unbound(root) -> list[str]
     return bad
 
 
+def _filing_files_no_proposal_id_twice_unbound(root) -> list[str]:
+    """A round's filing must not file the same proposal id twice.
+
+    ``gates/<run>/proposals.json`` is the aggregate a reviewer opens: it lists
+    the lanes' proposals by id, and every reader that follows a filing -- the
+    approved-id arms, the lane-citation arms, the row that names the approved
+    proposal -- works on the set of ids it names.  Because they all read a set, a
+    filing can carry two entries under one id and every one of those readers
+    still reads correctly, while the aggregate beside them shows one name for two
+    lanes' work and the reviewer cannot tell which entry the approval meant.
+
+    Read one relation per filing: the ids the aggregate lists are distinct.
+
+    Measured: 434 archived filings list proposal ids, and none lists an id twice.
+
+    Not judged: a filing with no ``proposals`` list, entries that are not
+    mappings, an id that is missing, not a string, or blank -- a filing that
+    never names a proposal has no id to repeat.
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    if not gates.is_dir():
+        return bad
+    for path in sorted(gates.glob("*/proposals.json")):
+        doc = load(path)
+        if not isinstance(doc, dict):
+            continue
+        filed = doc.get("proposals")
+        if not isinstance(filed, list):
+            continue
+        seen: dict[str, int] = {}
+        for entry in filed:
+            if not isinstance(entry, dict):
+                continue
+            named = entry.get("id")
+            if not isinstance(named, str) or not named.strip():
+                continue
+            seen[named.strip()] = seen.get(named.strip(), 0) + 1
+        for named in sorted(seen):
+            if seen[named] > 1:
+                bad.append(
+                    f"gates/{path.parent.name}/proposals.json: it files proposal "
+                    f"{named!r} {seen[named]} times, so the aggregate the reviewer "
+                    f"opens shows one name for {seen[named]} entries and the approval "
+                    f"beside it cannot say which entry it meant"
+                )
+    return bad
+
+
 def _version_bundle_names_itself_unbound(root) -> list[str]:
     """A version bundle's manifest must name the version it is filed under.
 
@@ -23055,6 +23104,7 @@ def main() -> int:
     bad_row_proposal_approval = _row_names_the_proposal_the_round_approved_unbound(root)
     bad_verdict_probe_dir_round = _verdict_probe_dir_is_filed_under_its_own_round_unbound(root)
     bad_verdict_runbook_section = _verdict_cites_a_runbook_section_the_page_carries_unbound(root)
+    bad_filing_duplicate_id = _filing_files_no_proposal_id_twice_unbound(root)
     bad_artifact_passed_matches_its_own_verdict = _artifact_passed_matches_its_own_verdict_unbound(root)
     bad_ledger_decision_names_the_receipt_kind = _ledger_decision_names_the_receipt_kind_unbound(root)
     bad_proposal_timed_claim_matches_its_own_files = _proposal_timed_claim_matches_its_own_files_unbound(root)
@@ -23798,6 +23848,9 @@ def main() -> int:
         (not bad_approved_proposal_in_aggregate,
          "a decision approves a proposal its aggregate never files: "
          + "; ".join(bad_approved_proposal_in_aggregate)),
+        (not bad_filing_duplicate_id,
+         "a filing files one proposal id twice: "
+         + "; ".join(bad_filing_duplicate_id)),
         (not bad_verdict_runbook_section,
          "a verdict cites a runbook section the page does not carry: "
          + "; ".join(bad_verdict_runbook_section)),

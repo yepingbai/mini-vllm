@@ -58921,3 +58921,14 @@ ledger 里同名 `.txt`、gate 下同名普通文件都不算数，都会立刻�
   A220 filed-approval 与 A56 landed-commit 缩写，历轮同形）。
 - 无 perf 主张，`perf_index: null`，ledger `decision: rejected`，`tl_signoff: APPROVED`（提案批准，
   裁决为 rejected），版本链不推进（仍为 v011），B8 仍为 v011 冻结的 `78.76`；`prerelease` 推进到本轮产物提交。
+
+## 8.217 第 143737 轮：一份提案册不能把同一个 id 收两次
+
+`scripts/check_release_state.py` 新增 `_filing_files_no_proposal_id_twice_unbound`。
+`gates/<run>/proposals.json` 是评审打开的那份册子：它按 id 列出各车道的提案，而顺着册子读的每条臂
+（批准的 id、车道引用、台账行点名的提案）都在一个 **id 集合**上工作。正因为都读集合，一份册子可以把
+两条不同车道的提案记在同一个 id 下，这些臂全都照旧读得通，而评审打开册子只看到一个名字、看不到批准
+指的是哪一条。本臂对每份册子读一条关系：它列出的 id 两两不同。
+
+实测 **434 份册子列了提案 id**，没有一份把同一个 id 列两次。
+新增 `tests/test_check_release_state_filing_duplicate_id.py`（13 个用例）。
