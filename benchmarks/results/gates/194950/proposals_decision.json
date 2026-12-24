@@ -1,0 +1,38 @@
+{
+ "approved": {
+  "id": "194950-p1",
+  "landed": {
+   "commit": "de5117a15",
+   "files": [
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_landed_files_in_tree.py",
+    "docs/CYCLE_RUNBOOK.md"
+   ]
+  },
+  "title": "裁决说落到哪的文件必须真的在树里"
+ },
+ "base_sha": "c6922ca7e349e3c749a1c359882d7798d275ab86",
+ "branch": "bench-dev-improved-194950-agent1",
+ "cycle": "194950",
+ "decided_at": "2026-12-24T19:50:46+08:00",
+ "filed": [
+  "194950-p1",
+  "194950-p2",
+  "194950-p3"
+ ],
+ "lane_count": 3,
+ "one_variable": true,
+ "rejected": [
+  {
+   "id": "194950-p2",
+   "reason": "565 条旧提案不写 title，字段不是全程约定"
+  },
+  {
+   "id": "194950-p3",
+   "reason": "238 条旧裁决只记 id 不写理由"
+  }
+ ],
+ "run_id": "194950",
+ "tl_approval": "APPROVED:194950-p1",
+ "tl_signoff": "APPROVED"
+}
