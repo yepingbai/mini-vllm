@@ -1,14 +1,14 @@
 {
   "schema_version": 1,
   "run_id": "185206",
-  "created_at": "2026-12-24T18:52:26+0800",
+  "created_at": "2026-12-24T18:55:49+0800",
   "branch": "bench-dev-improved-185206-agent1",
   "proposal_id": "185206-p1",
   "agent": "agent1",
-  "tl_approval": "REJECTED",
-  "tl_signoff": "REJECTED",
-  "decision": "timeout",
-  "reason": "construction timeout: probing refuted every filed candidate inside the six-minute box",
+  "tl_approval": "APPROVED:185206-p1",
+  "tl_signoff": "APPROVED",
+  "decision": "rejected",
+  "reason": "no_gate 工具轮：只加只读读取臂，不做 perf 主张",
   "notes": "",
   "kind": "no_gate",
   "config": null,
@@ -35,11 +35,11 @@
     "invalid_token_ids": null
   },
   "failure_reasons": [
-    "construction_timeout"
+    "no_perf_claim"
   ],
   "gates": {
     "G0_scope": true,
-    "G1_tests": null,
+    "G1_tests": true,
     "G2_accuracy": false,
     "G3_performance": false,
     "G4_reproducibility": null,
