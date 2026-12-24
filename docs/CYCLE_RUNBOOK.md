@@ -60230,3 +60230,17 @@ ledger 里同名 `.txt`、gate 下同名普通文件都不算数，都会立刻�
 - 同轮被否的提案：`ttft_p99_ms <= e2e_p99_ms`（20/0，同行分位数族已被
   `_summary_row_is_one_run_its_columns_describe_unbound` 覆盖）；
   `summary.csv` 的 `status` 与同行 `preemptions` 一致（2 行 `ok` 却 `preemptions>0`）。
+- 施工提交 `67ac97a32`（T+2m02s，在 T+6 盒内）。随后发现：本轮把新用例写进
+  `tests/test_check_release_state_registry_digest.py` 时覆盖了同名既有模块，连带盖掉
+  `_registry_digest_is_the_archive_it_pins_unbound` 的 17 个用例（臂和接线都还在，只是
+  没有一个用例再读它）。修正提交 `956726a1e` 还原那 17 个用例，把本轮 14 个新用例移到
+  `tests/test_check_release_state_registry_ledger_pin.py`（上文"新增用例"那句里的文件名
+  以本条为准）；产物+文档提交 `83459ac3e`（含手写台账行）；publish 在**工作分支**上跑，
+  `prerelease` 上 cherry-pick -x 得 `d6b7e5999`、`5e20d3a0c`、`0647b99bf`。
+- 切片：441 → 443 个文件（恢复 17 个既有用例，新增 1 个测试模块 14 个用例），
+  `6919 + 14 = 6933`；在产物已归档的树上实际全量切片 `6933 passed in 595.47s`，与预测一致。
+- `check_release_state.py --ref HEAD` → `problems: []`；
+  `check_evidence.py` → `RESULT: PASS`，`ERRORS: 0`，`WARNINGS: 1274`（基线 `35a188f5e` 实测 `1273`，
+  +1 即本轮自身的 A220 filed-approval 建议项）。
+- 无 perf 主张，`perf_index: null`，ledger `decision: rejected`，`tl_signoff: REJECTED`，
+  版本链不推进（仍为 v011），B8 仍为 v011 冻结的 `78.76`。
