@@ -1,0 +1,49 @@
+{
+ "branch": "bench-dev-improved-193045-agent1",
+ "cycle": "193045",
+ "filed_at": "2026-12-24T19:33:01+08:00",
+ "proposals": [
+  {
+   "filed_at": "2026-12-24T19:33:01+08:00",
+   "id": "193045-p1",
+   "lane": "verification",
+   "one_variable": true,
+   "read_only": true,
+   "relation": "gates/*/proposals.json proposals[].measured.binds -> breaks",
+   "title": "提案自报的度量必须真的绑到了记录",
+   "measured": {
+    "binds": 298,
+    "breaks": 0,
+    "detail": "298 条提案同时给出两个计数，全部 binds>0 且 breaks<=binds；无现存臂读这枚度量"
+   }
+  },
+  {
+   "filed_at": "2026-12-24T19:33:01+08:00",
+   "id": "193045-p2",
+   "lane": "evidence",
+   "one_variable": true,
+   "read_only": true,
+   "relation": "gates/*/pytest.json command -> 必须带 -p no:cacheprovider",
+   "title": "pytest 命令必须关掉缓存插件",
+   "measured": {
+    "binds": 1174,
+    "breaks": 840,
+    "detail": "840 条早期命令只写 `python -m pytest -q`，缓存插件开关不是全程约定，不足以立臂"
+   }
+  },
+  {
+   "filed_at": "2026-12-24T19:33:01+08:00",
+   "id": "193045-p3",
+   "lane": "release",
+   "one_variable": true,
+   "read_only": true,
+   "relation": "ledger/*.json one_variable -> 必须是布尔",
+   "title": "一轮只改一个变量必须是真假值",
+   "measured": {
+    "binds": 376,
+    "breaks": 272,
+    "detail": "272 行把该字段写成一句话（`one variable: ...`），词汇从未统一，判不出来"
+   }
+  }
+ ]
+}
