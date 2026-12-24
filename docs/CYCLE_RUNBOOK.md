@@ -59964,3 +59964,23 @@ ledger 里同名 `.txt`、gate 下同名普通文件都不算数，都会立刻�
   其中 A220 是本轮自身的 filed-approval 建议项，历轮同形）。
 - 无 perf 主张，`perf_index: null`，ledger `decision: rejected`，`tl_signoff: REJECTED`，
   版本链不推进（仍为 v011），B8 仍为 v011 冻结的 `78.76`。
+
+## 8.271 第 031952 轮：看板头牌 delta 必须就是它自己那一对读数算出的百分比
+
+- 探测（取锁后，只读）：`benchmarks/results/dashboard/dashboard.json` 的 `summary` 里
+  印着三张头牌卡的同比字符串——`b1_delta`、`b8_delta`、`prefill_delta`（`+189.7% vs #1` 等），
+  它由发布值 `summary[k]` 与首页那轮同列读数算出，是读者会直接引用看板的那句话；
+  这三条在 `scripts/check_release_state.py` 里出现 **0 次**——页面可以在两张互相矛盾的
+  读数上印 `+189.7%` 而其余卡片照旧正确。
+- 新臂 `_dashboard_delta_strings_are_their_own_pair_unbound`
+  （`scripts/check_release_state.py`，插在 `_sweep_figures_are_the_summary_rows_unbound` 之前，
+  接线紧随 `bad_sweep_figures`，消息紧随 S2/S3 扫描图那条）。
+- 判读口径：`("b1_delta","b1")`、`("b8_delta","b8")`、`("prefill_delta","prefill_ms")` 三对里，
+  字符串必须是 `f"{change*100:+.1f}% vs #1"`，其中 `change = summary[k]/cycles[0][k] - 1`；
+  delta 不是字符串视为无主张不判；读数缺失时空字符串放过、非空字符串算矛盾；
+  头牌说的是哪一轮由已有臂负责，不在本臂内。
+- 实测：`+189.7%`、`+106.1%`、`-35.0%` 三条全部由各自那一对读数重算命中，0 破。
+- 新增用例 14 个全绿（`tests/test_check_release_state_dashboard_deltas.py`，
+  最后一个用例跑真实档案）。
+- 同轮被否的提案：`ledger` 文件名等于 `run_id`（1796/0，与上一轮被否的目录命名约定同族）；
+  `accepted` 行的 `accuracy.total` 为 12（11/0，是金标集常量回显，无可判读信息）。
