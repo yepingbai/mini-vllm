@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-24T10:22:00+0800",
+ "generated_at": "2026-12-24T10:33:42+0800",
  "git": {
-  "branch": "bench-dev-improved-102132-agent1",
-  "head_sha": "7b8d33f2",
-  "head_subject": "chore(100640): file the timebox round's ledger row, artifact and projection"
+  "branch": "bench-dev-improved-103224-agent1",
+  "head_sha": "af80c4ce",
+  "head_subject": "feat(103224): bind a runbook section's pass count to its run's record"
  },
  "summary": {
-  "cycles": 1748,
+  "cycles": 1749,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 1.0995477010754384,
@@ -20988,6 +20988,18 @@
    "run_id": "102132",
    "created_at": "2026-12-24T10:21:54+0800",
    "decision": "timeout",
+   "perf_index": null,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 1749,
+   "run_id": "103224",
+   "created_at": "2026-12-24T10:33:38+0800",
+   "decision": "rejected",
    "perf_index": null,
    "cumulative": 2.8371683108159402,
    "b1": null,

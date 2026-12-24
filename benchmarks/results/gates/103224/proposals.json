@@ -1,0 +1,49 @@
+{
+ "branch": "bench-dev-improved-103224-agent1",
+ "cycle": "103224",
+ "filed_at": "2026-12-24T10:34:10+08:00",
+ "proposals": [
+  {
+   "filed_at": "2026-12-24T10:34:10+08:00",
+   "id": "103224-p1",
+   "lane": "methodology",
+   "measured": {
+    "binds": 102,
+    "breaks": 5,
+    "detail": "102 段同时具备轮次、通过数与 pytest.json；97 段与记录一致，5 段在结论处引用重跑切片，按不可改写的既成事实列入祖父集；脚本里 `passed in` 此前 0 命中，完全未绑"
+   },
+   "one_variable": true,
+   "read_only": true,
+   "relation": "runbook 收尾段的 `N passed` -> gates/<run>/pytest.json.passed",
+   "title": "收尾段引用的通过数必须是那一轮记录的数"
+  },
+  {
+   "filed_at": "2026-12-24T10:34:10+08:00",
+   "id": "103224-p2",
+   "lane": "runtime",
+   "measured": {
+    "binds": 1740,
+    "breaks": 117,
+    "detail": "除 agent1(1613) 还有 verification/tl/release-engineering 等 8 个取值，另有 93 行空白与 16 行 null；词表判据不成立，立臂即背 117 个祖父项"
+   },
+   "one_variable": true,
+   "read_only": true,
+   "relation": "benchmarks/ledger/*.json agent -> docs/TEAM_PROTOCOL.md §1.3 角色表",
+   "title": "台账 agent 字段必须是 TEAM_PROTOCOL 登记的角色之一"
+  },
+  {
+   "filed_at": "2026-12-24T10:34:10+08:00",
+   "id": "103224-p3",
+   "lane": "release",
+   "measured": {
+    "binds": 1711,
+    "breaks": 1,
+    "detail": "1711 个 gate 目录里只有 aa_calibration 无台账行，而它是校准目录不是轮次，判据不成立"
+   },
+   "one_variable": true,
+   "read_only": true,
+   "relation": "benchmarks/results/gates/<run>/ -> benchmarks/ledger/<run>.json",
+   "title": "每个 gate 目录都要有一行台账"
+  }
+ ]
+}
