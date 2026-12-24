@@ -58511,3 +58511,19 @@ ledger 里同名 `.txt`、gate 下同名普通文件都不算数，都会立刻�
   A220 filed-approval 与 A56 landed-commit 缩写，历轮同形）。
 - 无 perf 主张，`perf_index: null`，ledger `decision: rejected`，`tl_signoff: APPROVED`（提案批准，
   裁决为 rejected），版本链不推进（仍为 v011），B8 仍为 v011 冻结的 `78.76`；`prerelease` 推进到本轮产物提交。
+
+## 8.187 第 081552 轮：时间盒用尽，按 timeout 记录
+
+本轮取了锁（`081552`，基线 `6976deb4`），但在 T+6 盒内没有 commit 施工结果，按
+`docs/RELEASE_STANDARD.md` §6.1 第三种收尾记录：ledger `decision: timeout`，产物
+`no_gate.json` 写 `decision: rejected` + `failure_reasons: ["construction_timeout"]`。
+
+原因：本轮三个候选臂在落地前被自己的测量否掉——
+「§6.1 的 timeout 行清单必须等于归档里的 timeout 行」在归档里已有 40 行 `timeout`、
+页面只列 16 行（页面自己说明这份清单是当时的快照，多出来的行是之后新增的 timebox 轮），立臂即 25 个反例；
+「`pytest.json` 的 `suite_size` 等于四个计数之和」与「`baseline.passed + new_tests = passed`」
+分别已被 `_pytest_suite_size_is_the_counts_it_reports_unbound` 与
+`_pytest_new_tests_are_the_growth_it_reports_unbound` 覆盖。没有找到既成立、又没被既有臂覆盖的关系，
+按协议停手，不硬造一条臂来凑。
+
+分支 `bench-dev-improved-081552-agent1` 保留（无改动，等于基线），锁已释放；版本链不推进。

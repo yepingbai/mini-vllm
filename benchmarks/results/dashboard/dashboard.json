@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-24T07:59:11+0800",
+ "generated_at": "2026-12-24T08:20:09+0800",
  "git": {
-  "branch": "bench-dev-improved-075411-agent1",
-  "head_sha": "24b033d5",
-  "head_subject": "feat(075411): bind the cycle prompt's CLI flags to the scripts' parsers"
+  "branch": "bench-dev-improved-081552-agent1",
+  "head_sha": "6976deb4",
+  "head_subject": "docs(075411): file the round's result section"
  },
  "summary": {
-  "cycles": 1742,
+  "cycles": 1743,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 1.0995477010754384,
@@ -20916,6 +20916,18 @@
    "run_id": "075411",
    "created_at": "2026-12-24T07:59:08+0800",
    "decision": "rejected",
+   "perf_index": null,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 1743,
+   "run_id": "081552",
+   "created_at": "2026-12-24T08:20:04+0800",
+   "decision": "timeout",
    "perf_index": null,
    "cumulative": 2.8371683108159402,
    "b1": null,
