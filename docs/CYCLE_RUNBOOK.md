@@ -60071,3 +60071,13 @@ ledger 里同名 `.txt`、gate 下同名普通文件都不算数，都会立刻�
   最后一个用例跑真实档案）。
 - 同轮被否的提案：`total_tok_s` 等于 `n_requests*(prompt_len+output_len)/wall_s`（20/0，
   与批准的关系同族——同一行的速率读数）；`status` 恒为 `ok`（20/0，常量回显）。
+
+- 施工提交 `6dbd05f7a`（T+1m53s，在 T+6 盒内）；产物提交 `f5c4dae35`；文档提交 `c43100786`、
+  `docs(043419): runbook 8.274 result`（`prerelease` 上顺次 cherry-pick -x）。
+- 切片：436 → 437 个文件（新增 1 个测试模块），`6849 + 14 = 6863`；
+  实际全量切片 `6863 passed in 588.20s`，与预测一致。
+- `check_release_state.py --ref HEAD` → `problems: []`；
+  `check_evidence.py` → `RESULT: PASS`，`ERRORS: 0`，`WARNINGS: 1189`（全部为既有建议项，
+  其中 A220 是本轮自身的 filed-approval 建议项，历轮同形）。
+- 无 perf 主张，`perf_index: null`，ledger `decision: rejected`，`tl_signoff: REJECTED`，
+  版本链不推进（仍为 v011），B8 仍为 v011 冻结的 `78.76`。
