@@ -60101,3 +60101,13 @@ ledger 里同名 `.txt`、gate 下同名普通文件都不算数，都会立刻�
 - 同轮被否的提案：`tpot_p50_ms = (e2e_p50_ms - ttft_p50_ms)/(output_len-1)`
   （18 行里 **1 行不符**，第 18 行 171.448 对 160.47——不成不变式，故否）；
   `e2e_p50_ms >= ttft_p50_ms`（20/0，与批准的分位数序关系同族）。
+
+- 施工提交 `9270ddbb7`（T+3m27s，在 T+6 盒内，含一条 `test:` 修正）；产物提交 `beb019827`；
+  文档提交 `3294bbc87`、`docs(045124): runbook 8.275 result`（`prerelease` 上顺次 cherry-pick -x）。
+- 切片：437 → 438 个文件（新增 1 个测试模块），`6863 + 14 = 6877`；
+  实际全量切片 `6877 passed in 592.23s`，与预测一致。
+- `check_release_state.py --ref HEAD` → `problems: []`；
+  `check_evidence.py` → `RESULT: PASS`，`ERRORS: 0`，`WARNINGS: 1190`（全部为既有建议项，
+  其中 A220 是本轮自身的 filed-approval 建议项，历轮同形）。
+- 无 perf 主张，`perf_index: null`，ledger `decision: rejected`，`tl_signoff: REJECTED`，
+  版本链不推进（仍为 v011），B8 仍为 v011 冻结的 `78.76`。
