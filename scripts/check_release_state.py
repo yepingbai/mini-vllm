@@ -4168,6 +4168,54 @@ def _dashboard_delta_strings_are_their_own_pair_unbound(root) -> list[str]:
     return bad
 
 
+def _summary_decode_rate_never_exceeds_its_total_unbound(root) -> list[str]:
+    """A summary row's decode rate cannot be larger than the total it is part of.
+
+    ``benchmarks/results/summary.csv`` prints two rates for every row: ``out_tok_s``,
+    the tokens it emitted per second -- the column the sweep figures plot -- and
+    ``total_tok_s``, every token it moved per second, which is the same clock with
+    the prompt tokens added on top.  The total therefore contains the decode rate,
+    so a decode rate above its own total says the two columns were measured over
+    different clocks or one of them was pasted from another row.  Nothing in the
+    checker compares the pair: the figures read ``out_tok_s`` as a point and drop
+    the total beside it.
+    Measured: all 20 rows print a decode rate at or below their own total, 0 breaks.
+
+    Not judged: a row that leaves either rate out or states a non-number (an
+    absence states no reading), a negative rate and a tree with no ``summary.csv``.
+    """
+    path = Path(root) / "benchmarks" / "results" / "summary.csv"
+    if not path.is_file():
+        return []
+    try:
+        with path.open(newline="", encoding="utf-8") as handle:
+            rows = list(csv.DictReader(handle))
+    except (OSError, ValueError, csv.Error):
+        return []
+    bad = []
+    for index, row in enumerate(rows, start=1):
+        if not isinstance(row, dict):
+            continue
+        readings = {}
+        for key in ("out_tok_s", "total_tok_s"):
+            try:
+                parsed = float(row.get(key))
+            except (TypeError, ValueError):
+                parsed = None
+            readings[key] = parsed if parsed is not None and math.isfinite(parsed) else None
+        if any(value is None for value in readings.values()):
+            continue
+        decode = readings["out_tok_s"]
+        total = readings["total_tok_s"]
+        if decode < 0 or total < 0:
+            continue
+        if decode <= total + max(1e-9, abs(total) * 1e-9):
+            continue
+        bad.append(f"summary.csv row {index} prints a decode rate of {decode!r} tokens/s "
+                   f"above the {total!r} tokens/s it says it moved in total")
+    return bad
+
+
 def _summary_total_throughput_counts_both_phases_unbound(root) -> list[str]:
     """A summary row's total_tok_s must count the prompt tokens it served too.
 
@@ -25437,6 +25485,7 @@ def main() -> int:
     bad_summary_req_rate = _summary_request_rate_is_its_own_count_over_its_clock_unbound(root)
     bad_summary_percentiles = _summary_percentiles_never_cross_unbound(root)
     bad_summary_total_throughput = _summary_total_throughput_counts_both_phases_unbound(root)
+    bad_summary_decode_rate = _summary_decode_rate_never_exceeds_its_total_unbound(root)
     bad_dashboard_deltas = _dashboard_delta_strings_are_their_own_pair_unbound(root)
     bad_dashboard_provenance = _dashboard_provenance_names_the_round_that_wrote_it_unbound(root)
     bad_dashboard_perf_ok = _dashboard_perf_ok_is_its_own_index_unbound(root)
@@ -25943,6 +25992,9 @@ def main() -> int:
         (not bad_summary_total_throughput, "a summary row's total_tok_s does not count "
                                               "the prompt tokens it served: "
                                               + "; ".join(bad_summary_total_throughput)),
+        (not bad_summary_decode_rate, "a summary row's decode rate is above the total "
+                                        "it says it moved: "
+                                        + "; ".join(bad_summary_decode_rate)),
         (not bad_dashboard_deltas, "a dashboard headline delta is not the percentage its "
                                    "own pair makes: " + "; ".join(bad_dashboard_deltas)),
         (not bad_dashboard_perf_ok, "a dashboard perf_ok flag is not the index it "
