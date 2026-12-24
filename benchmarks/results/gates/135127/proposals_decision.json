@@ -1,0 +1,38 @@
+{
+ "approved": {
+  "id": "135127-p1",
+  "title": "探测目录必须挂在本轮名下",
+  "landed": {
+   "commit": "950528316",
+   "files": [
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_probe_dir_round.py",
+    "docs/CYCLE_RUNBOOK.md"
+   ]
+  }
+ },
+ "base_sha": "c97028397cdfdb4bc10e24df592f24173eefad8d",
+ "branch": "bench-dev-improved-135127-agent1",
+ "cycle": "135127",
+ "decided_at": "2026-12-24T13:52:20+08:00",
+ "filed": [
+  "135127-p1",
+  "135127-p2",
+  "135127-p3"
+ ],
+ "lane_count": 3,
+ "one_variable": true,
+ "rejected": [
+  {
+   "id": "135127-p2",
+   "reason": "800/1209 条驳回没有 reason，早期轮次写裸 id，关系立不住"
+  },
+  {
+   "id": "135127-p3",
+   "reason": "566/1612 个提案 id 不带轮次前缀，规则立不住"
+  }
+ ],
+ "run_id": "135127",
+ "tl_approval": "APPROVED:135127-p1",
+ "tl_signoff": "APPROVED"
+}
