@@ -1,0 +1,49 @@
+{
+ "branch": "bench-dev-improved-224613-agent1",
+ "cycle": "224613",
+ "filed_at": "2026-12-24T22:49:10+08:00",
+ "proposals": [
+  {
+   "id": "224613-p1",
+   "lane": "verification",
+   "one_variable": true,
+   "read_only": true,
+   "title": "pytest 记录的 exit_code 必须等于它自己数出来的成败",
+   "relation": "gates/*/pytest.json exit_code -> failed/errors（退出码与计数同一轮）",
+   "measured": {
+    "binds": 61,
+    "breaks": 0,
+    "detail": "62 份记录写出 exit_code 且全是 0，61 份同时写出 failed/errors，没有一份在红灯旁写 0 退出；archive 里没有红切片，所以这对字段从未被比过"
+   },
+   "filed_at": "2026-12-24T22:49:10+08:00"
+  },
+  {
+   "id": "224613-p2",
+   "lane": "evidence",
+   "one_variable": true,
+   "read_only": true,
+   "title": "pytest 记录的 elapsed_s 必须为正",
+   "relation": "gates/*/pytest.json elapsed_s -> >0",
+   "measured": {
+    "binds": 81,
+    "breaks": 0,
+    "detail": "81 份记录写出数值耗时，全部为正；但正数没有任何对角可比，只是自明，不足以做一条关系"
+   },
+   "filed_at": "2026-12-24T22:49:10+08:00"
+  },
+  {
+   "id": "224613-p3",
+   "lane": "release",
+   "one_variable": true,
+   "read_only": true,
+   "title": "pytest 的 command 必须点名自己的 scope_file",
+   "relation": "gates/*/pytest.json command -> scope_file",
+   "measured": {
+    "binds": 329,
+    "breaks": 2,
+    "detail": "329 份可判、2 份没跑（105130/112445 写的是 'not run'），这两份正是既有臂的 PYTEST_SCOPE_GRANDFATHERED 集合，关系已被读过"
+   },
+   "filed_at": "2026-12-24T22:49:10+08:00"
+  }
+ ]
+}
