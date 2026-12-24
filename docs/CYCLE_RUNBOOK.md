@@ -59565,3 +59565,33 @@ ledger 里同名 `.txt`、gate 下同名普通文件都不算数，都会立刻�
   A220 filed-approval 与 A56 landed-commit 缩写）。
 - 无 perf 主张，`perf_index: null`，ledger `decision: rejected`，`tl_signoff: APPROVED`；
   版本链不推进（仍 v011），B8 仍为 v011 冻结的 `78.76`；`prerelease` 推进到本轮产物提交。
+
+## 8.258 第 224613 轮：pytest 记录的 exit_code 必须等于它自己数出来的成败
+
+- 探测（取锁后，只读）：`pytest.json` 的 `exit_code` 在全仓 1696 份记录里出现 62 份，
+  值全是 0；其中 61 份同时写出 `failed`/`errors`，没有一份在红灯旁写 0 退出。
+  `grep -n exit_code scripts/check_release_state.py` 无命中——这个字段此前没有任何臂读过，
+  而读计数的臂有很多：一份记录可以把红灯数写在 `failed` 里、把 0 写在 `exit_code` 里，
+  用 `exit_code` 复核的人看到的是一轮干净的运行。
+- 新臂 `_pytest_exit_code_is_the_verdict_its_counts_state_unbound`
+  （`scripts/check_release_state.py`，插在 `_pytest_suite_size_is_the_counts_it_reports_unbound`
+  之前，接线紧随 `bad_pytest_suite_size_is_the_counts_it_reports`）。
+- 判读口径：`exit_code`、`failed`、`errors` 三个都是整数（非 bool）才判，
+  `exit_code == 0` 与 `failed == 0 and errors == 0` 必须同真同假；缺任一侧都不判。
+- 实测：61 份可判，0 破（archive 里没有红切片，所以这对字段从未被迫对上过）。
+- 新增用例 13 个全绿（`tests/test_check_release_state_pytest_exit_code.py`，
+  最后一个用例跑真实档案）。
+- 同轮被否的提案：`elapsed_s` 为正（81 份 0 破，但正数没有对角可比，自明不构成关系）；
+  `command` 必须点名 `scope_file`（329 份可判、2 份例外正是既有
+  `PYTEST_SCOPE_GRANDFATHERED` 的 105130/112445，已被读过）。
+
+- 施工提交 `66a0db232`（`check_release_state: a pytest record's exit code is the verdict it counts`）。
+- 产物提交 `e09c46208`（提案、裁决、`no_gate.json`、`pytest.json`、台账行、发布投影）。
+- 全量切片（421 文件）：`6651 passed in 560.87s (0:09:20)`，`scope_file /tmp/scope224613.txt`
+  （420 文件基线 6638 + 新模块 13 = 6651），predicted 6651 与实际相符，跳过 0、失败 0。
+- `check_release_state.py --ref HEAD` → `problems: []`。
+- `check_evidence.py benchmarks/results/gates/224613 benchmarks/ledger/224613.json`
+  → `RESULT: PASS`，`ERRORS: 0`，`WARNINGS: 1163`（既有建议项 + 本轮自身两条同形建议项
+  A220 filed-approval 与 A56 landed-commit 缩写）。
+- 无 perf 主张，`perf_index: null`，ledger `decision: rejected`，`tl_signoff: APPROVED`；
+  版本链不推进（仍 v011），B8 仍为 v011 冻结的 `78.76`；`prerelease` 推进到本轮产物提交。
