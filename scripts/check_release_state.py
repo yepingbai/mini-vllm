@@ -20305,6 +20305,54 @@ def _lane_file_id_names_the_lane_it_is_filed_under_unbound(root) -> list[str]:
     return bad
 
 
+def _proposal_declares_the_lane_is_read_only_unbound(root) -> list[str]:
+    """A filed proposal must not declare that its lane changed code.
+
+    The parallel rounds run read-only lanes: each lane opens the archive, reads
+    one relation and files a proposal in ``gates/<run>/proposals.json``, whose
+    entries state ``read_only``.  The arms read the proposal's id, its lane and
+    its measured counts; nothing read that flag, so a proposal can declare its
+    lane wrote code while the round approved it as one variable inspected by a
+    reader -- the field is the lane's own statement that it changed nothing, and
+    no reader looks at it.
+
+    Read one fact per proposal: a proposal that states ``read_only`` must state
+    ``true``.  Measured: 285 archived proposals state the flag and every one of
+    them states true.
+
+    Not judged: a proposal that does not state the flag (older rounds wrote
+    proposals before the field existed), an entry that is not an object, and a
+    file that will not parse.
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    if not gates.is_dir():
+        return bad
+    for path in sorted(gates.glob("*/proposals.json")):
+        try:
+            doc = load(path)
+        except (OSError, ValueError):
+            continue
+        if not isinstance(doc, dict):
+            continue
+        proposals = doc.get("proposals")
+        if not isinstance(proposals, list):
+            continue
+        run = path.parent.name
+        for entry in proposals:
+            if not isinstance(entry, dict) or "read_only" not in entry:
+                continue
+            if entry["read_only"] is True:
+                continue
+            name = entry.get("id")
+            named = name if isinstance(name, str) and name.strip() else "<unnamed>"
+            bad.append(
+                f"gates/{run}/proposals.json: proposal {named} states "
+                f"read_only={entry['read_only']!r}, so its lane is not read-only"
+            )
+    return bad
+
+
 def _aggregate_cites_the_lane_files_filed_beside_it_unbound(root) -> list[str]:
     """A lane file must be one the aggregate beside it cites.
 
@@ -23506,6 +23554,7 @@ def main() -> int:
     bad_lane_file_ids = _lane_file_id_names_the_lane_it_is_filed_under_unbound(root)
     bad_lane_file_numbers = _lane_files_are_numbered_without_a_gap_unbound(root)
     bad_lane_file_citations = _aggregate_cites_the_lane_files_filed_beside_it_unbound(root)
+    bad_proposal_read_only_claims = _proposal_declares_the_lane_is_read_only_unbound(root)
     bad_approved_proposal_in_aggregate = _approved_proposal_is_one_the_aggregate_filed_unbound(root)
     bad_row_proposal_approval = _row_names_the_proposal_the_round_approved_unbound(root)
     bad_verdict_probe_dir_round = _verdict_probe_dir_is_filed_under_its_own_round_unbound(root)
@@ -24266,6 +24315,9 @@ def main() -> int:
         (not bad_lane_file_citations,
          "a lane file is one the aggregate beside it never cites: "
          + "; ".join(bad_lane_file_citations)),
+        (not bad_proposal_read_only_claims,
+         "a proposal declares its lane is not read-only: "
+         + "; ".join(bad_proposal_read_only_claims)),
         (not bad_approved_proposal_in_aggregate,
          "a decision approves a proposal its aggregate never files: "
          + "; ".join(bad_approved_proposal_in_aggregate)),

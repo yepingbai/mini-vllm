@@ -59138,3 +59138,15 @@ ledger 里同名 `.txt`、gate 下同名普通文件都不算数，都会立刻�
   A220 filed-approval 与 A56 landed-commit 缩写）。
 - 无 perf 主张，`perf_index: null`，ledger `decision: rejected`，`tl_signoff: APPROVED`；
   版本链不推进（仍 v011），B8 仍为 v011 冻结的 `78.76`；`prerelease` 推进到本轮产物提交。
+
+## 8.233 第 173943 轮：只读车道的提案不许自陈改了代码
+
+- 探测（先于取锁，只读）：`scripts/check_release_state.py` 里 `read_only` 一次都没被读过；
+  285 份提案声明了该字段，全部为 `true`。
+- 新臂 `_proposal_declares_the_lane_is_read_only_unbound`（`scripts/check_release_state.py`，
+  插在 `_aggregate_cites_the_lane_files_filed_beside_it_unbound` 之前）：既有臂读提案的 id、
+  车道名与测量计数，没人读这条车道自陈「没改代码」的旗标，于是提案可以一边声明本车道写了代码、
+  一边被当作只读提案批准，而所有下游记录都照旧自洽。一个变量：只读该旗标。
+- 判读口径：提案里出现 `read_only` 就必须恰为 `true`（`false`/`"yes"`/`null` 都判）；
+  没有该字段（早期轮次写在字段出现之前）、条目不是对象、文件不可解析都不判。
+- 新增用例 `tests/test_check_release_state_proposal_read_only.py`（13 个），全绿。
