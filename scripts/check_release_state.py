@@ -37,7 +37,7 @@ ROOT = Path(__file__).resolve().parent.parent
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from benchmarks.make_dashboard import CASES, load_cycles  # noqa: E402
+from benchmarks.make_dashboard import CASES, GATE, load_cycles  # noqa: E402
 from scripts.ledger_integrity import LedgerIntegrityError  # noqa: E402
 
 DECISIONS = {"accepted", "rejected", "inconclusive", "timeout", "skipped"}
@@ -3995,6 +3995,51 @@ def _gate_dir_run_identity_unbound(root) -> list[str]:
         if len(set(stated.values())) > 1:
             bad.append(f"gates/{gate.name}: its own artifacts name {len(set(stated.values()))} "
                        f"different runs ({', '.join(f'{n}={v}' for n, v in sorted(stated.items()))})")
+    return bad
+
+
+def _dashboard_perf_ok_is_its_own_index_unbound(root) -> list[str]:
+    """The board's per-cycle perf_ok flag must be the reading it stands for.
+
+    Each plotted cycle carries ``perf_ok``: the board's own answer to whether the
+    round cleared the 1.03 bar, and the class each card is drawn with.  The arm
+    that binds the plotted cycles judges the ordinal, the row and the readings and
+    leaves this boolean to "where the gate clause is read" -- but the gate clause
+    reads a candidate's ``perf_index``, not the board's flag, so nothing
+    recomputes it: a cycle can be drawn as cleared while its own index sits below
+    the bar, and the card reads green over a number that says otherwise.
+    Measured: 1797 cycles -- the accepted ones sit at or above the 1.03 bar and
+    are flagged, the 1786 without an index are not, 0 breaks.
+
+    Not judged: a cycle whose ``perf_ok`` is not a boolean (an absence states no
+    claim), a ``perf_index`` that is not a number (an absence is not a reading),
+    and a tree with no ``dashboard.json`` or no plotted cycles.
+    """
+    path = Path(root) / "benchmarks" / "results" / "dashboard" / "dashboard.json"
+    if not path.is_file():
+        return []
+    try:
+        board = json.loads(path.read_text())
+    except (OSError, ValueError):
+        return []
+    entries = board.get("cycles") if isinstance(board, dict) else None
+    if not isinstance(entries, list):
+        return []
+    bad = []
+    for entry in entries:
+        if not isinstance(entry, dict):
+            continue
+        flag = entry.get("perf_ok")
+        if not isinstance(flag, bool):
+            continue
+        index = entry.get("perf_index")
+        if isinstance(index, bool) or not isinstance(index, (int, float)):
+            index = None
+        cleared = index is not None and float(index) >= GATE
+        if cleared == flag:
+            continue
+        bad.append(f"dashboard.json plots {entry.get('run_id')!r} with perf_ok={flag!r} "
+                   f"over perf_index={index!r} against the {GATE} bar")
     return bad
 
 
@@ -25176,6 +25221,7 @@ def main() -> int:
     bad_abs_figure = _perf_abs_figure_points_unbound(root)
     bad_sweep_figures = _sweep_figures_are_the_summary_rows_unbound(root)
     bad_dashboard_deltas = _dashboard_delta_strings_are_their_own_pair_unbound(root)
+    bad_dashboard_perf_ok = _dashboard_perf_ok_is_its_own_index_unbound(root)
     bad_registry_reading = _registry_entry_reading_unbound(root)
     bad_registry_table = _gate_registry_md_table_unbound(root)
     bad_runbook_sequence = _runbook_heading_sequence_unbound(root)
@@ -25674,6 +25720,8 @@ def main() -> int:
                                  "tabulates: " + "; ".join(bad_sweep_figures)),
         (not bad_dashboard_deltas, "a dashboard headline delta is not the percentage its "
                                    "own pair makes: " + "; ".join(bad_dashboard_deltas)),
+        (not bad_dashboard_perf_ok, "a dashboard perf_ok flag is not the index it "
+                                    "stands over: " + "; ".join(bad_dashboard_perf_ok)),
         (not bad_registry_reading, "a registry entry's own reading is not its row's: "
                                     + "; ".join(bad_registry_reading)),
         (not bad_registry_table, "the registry page's table is not the registry's "
