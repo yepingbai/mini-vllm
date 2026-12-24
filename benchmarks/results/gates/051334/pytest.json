@@ -14,8 +14,8 @@
  "predicted": 6891,
  "published": {
   "contract": "run-tree-sha/1",
-  "final_head": "ee49fde99c19c4e25d5d57ee31687c386f6a00b9",
-  "final_tree": "fad876219a7467aecdab449dc449c1a58a59a379",
+  "final_head": "8bd992dcddba7cc92dd64027c52a9f10ff562789",
+  "final_tree": "fae49a374e64848ab739e76244f541e8de864a42",
   "refs_containing": [
    "refs/heads/bench-dev-improved-051334-agent1"
   ]
