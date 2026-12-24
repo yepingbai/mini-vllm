@@ -8023,6 +8023,78 @@ def _gate_accuracy_verdict_is_recomputable_from_its_own_tokens_unbound(root) -> 
     return bad
 
 
+def _gate_embedded_accuracy_cases_are_the_golden_sets_own_unbound(root) -> list[str]:
+    """A gate's embedded accuracy cases must be the golden set's own questions.
+
+    ``gates/<run>/comparison.json`` embeds the accuracy block, and now that the
+    block is recomputed from its own token lists those lists are the ground truth
+    of the run.  The arm that ties accuracy cases to ``benchmarks/golden/golden.json``
+    reads ``gates/<run>/accuracy.json`` only; the embedded copy is the one the
+    gate board and the ledger quote, so a gate can rewrite a case's prompt or the
+    expected tokens to what its engine produced and every recompute still passes:
+    twelve of twelve over answers it wrote itself.
+
+    Read one relation per gate: every case the block embeds must be the golden
+    case of the same id -- the same prompt and the same expected token list.
+
+    Measured: 72 archived gates embed twelve cases each, and every id, prompt and
+    expected token list is the golden set's own.
+
+    Not judged: a gate with no embedded block, a block with no cases, a case that
+    is not a mapping, a case with no string id, and a case naming an id the
+    golden set does not hold -- the archive's own vocabulary is not something
+    this arm can judge.
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    golden = Path(root) / "benchmarks" / "golden" / "golden.json"
+    if not gates.is_dir() or not golden.is_file():
+        return bad
+    try:
+        archive = load(golden)
+    except (OSError, ValueError):
+        return bad
+    wanted = archive.get("accuracy_cases") if isinstance(archive, dict) else None
+    if not isinstance(wanted, list) or not wanted:
+        return bad
+    by_id = {}
+    for entry in wanted:
+        if isinstance(entry, dict) and isinstance(entry.get("id"), str):
+            by_id[entry["id"]] = entry
+    if not by_id:
+        return bad
+    for path in sorted(gates.glob("*/comparison.json")):
+        doc = load(path)
+        if not isinstance(doc, dict):
+            continue
+        block = doc.get("accuracy")
+        if not isinstance(block, dict):
+            continue
+        cases = block.get("cases")
+        if not isinstance(cases, list) or not cases:
+            continue
+        name = f"gates/{path.parent.name}/comparison.json"
+        rows: list[str] = []
+        for case in cases:
+            if not isinstance(case, dict):
+                rows = []
+                break
+            cid = case.get("id")
+            entry = by_id.get(cid) if isinstance(cid, str) else None
+            if not isinstance(entry, dict):
+                rows = []
+                break
+            if case.get("prompt") != entry.get("prompt"):
+                rows.append(f"case {cid!r} carries a prompt the golden set does not")
+            if case.get("expected_token_ids") != entry.get("expected_token_ids"):
+                rows.append(
+                    f"case {cid!r} carries expected tokens the golden set does not"
+                )
+        if rows:
+            bad.append(f"{name}: " + "; ".join(rows))
+    return bad
+
+
 def _gate_accuracy_cases_are_the_golden_sets_own_unbound(root) -> list[str]:
     """An accuracy run must score the questions the golden set holds.
 
@@ -24521,6 +24593,7 @@ def main() -> int:
     bad_gate_accuracy_verdict_is_recomputable_from_its_own_tokens = _gate_accuracy_verdict_is_recomputable_from_its_own_tokens_unbound(root)
     bad_gate_embedded_accuracy_is_recomputable_from_its_own_tokens = _gate_embedded_accuracy_is_recomputable_from_its_own_tokens_unbound(root)
     bad_gate_accuracy_cases_are_the_golden_sets_own = _gate_accuracy_cases_are_the_golden_sets_own_unbound(root)
+    bad_gate_embedded_accuracy_cases_are_the_golden_sets_own = _gate_embedded_accuracy_cases_are_the_golden_sets_own_unbound(root)
     bad_gate_embedded_accuracy_cases_are_the_archived_ones = _gate_embedded_accuracy_cases_are_the_archived_ones_unbound(root)
     bad_gate_case_ratio_is_the_quotient_beside_it = _gate_case_ratio_is_the_quotient_beside_it_unbound(root)
     bad_gate_accuracy_sidecar_names_its_own_candidate = _gate_accuracy_sidecar_names_its_own_candidate_unbound(root)
@@ -25919,6 +25992,9 @@ def main() -> int:
         (not bad_gate_embedded_accuracy_is_recomputable_from_its_own_tokens,
          "a gate's embedded accuracy block is not what its own tokens produce: "
          + "; ".join(bad_gate_embedded_accuracy_is_recomputable_from_its_own_tokens)),
+        (not bad_gate_embedded_accuracy_cases_are_the_golden_sets_own,
+         "a gate's embedded accuracy cases are not the golden set's own: "
+         + "; ".join(bad_gate_embedded_accuracy_cases_are_the_golden_sets_own)),
 
     bad = [msg for ok, msg in checks if not ok]
     report = {"ok": not bad, "run_id": run_id,
