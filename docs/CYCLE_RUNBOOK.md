@@ -59292,3 +59292,14 @@ ledger 里同名 `.txt`、gate 下同名普通文件都不算数，都会立刻�
 - 实测：146 轮中 140 轮晚于登记；2026-12-22 的 6 轮（102419/104629/110048/111432/112830/114225）
   恰好早 2 分钟，是同一写入者的偏移错误，按 id 记入 `DECISION_TIME_GRANDFATHERED`。
 - 新增用例 `tests/test_check_release_state_decision_time.py`（13 个），全绿。
+
+- 施工提交 `949152f47`（`bench(191016): decision after the filing it rules on`）。
+- 产物提交 `42d96c1c7`（提案、裁决、`no_gate.json`、`pytest.json`、台账行、发布投影）。
+- 全量切片（411 文件）：`6520 passed in 542.18s (0:09:02)`，`scope_file /tmp/scope191016.txt`
+  （410 文件基线 6507 + 新模块 13 = 6520），predicted 6520 与实际相符，跳过 0、失败 0。
+- `check_release_state.py --ref HEAD` → `problems: []`。
+- `check_evidence.py benchmarks/results/gates/191016 benchmarks/ledger/191016.json`
+  → `RESULT: PASS`，`ERRORS: 0`，`WARNINGS: 1142`（既有建议项 + 本轮自身两条同形建议项
+  A220 filed-approval 与 A56 landed-commit 缩写）。
+- 无 perf 主张，`perf_index: null`，ledger `decision: rejected`，`tl_signoff: APPROVED`；
+  版本链不推进（仍 v011），B8 仍为 v011 冻结的 `78.76`；`prerelease` 推进到本轮产物提交。
