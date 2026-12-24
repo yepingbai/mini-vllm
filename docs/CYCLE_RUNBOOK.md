@@ -59683,3 +59683,13 @@ ledger 里同名 `.txt`、gate 下同名普通文件都不算数，都会立刻�
 - 同轮被否的提案：`perf_index` 必须是三个 case 比值的几何平均（296/0，但
   1954/2450/23485 行已有臂在重算）；`accuracy.git_commit/git_branch` 必须等于
   `candidate` 的树（72/0，但 `_gate_commit_identity_unbound` 已读同一对）。
+
+- 施工提交 `a96eed66e`（T+1m26s，在 T+6 盒内）；产物提交 `139ce3370`；文档提交 `03d21efb8`、
+  `docs(235558): runbook 8.261 result`（`prerelease` 上顺次 cherry-pick -x）。
+- 切片：423 → 424 个文件（新增 1 个测试模块），`6677 + 13 = 6690`；
+  实际全量切片 `6690 passed in 562.48s`，与预测一致。
+- `check_release_state.py --ref HEAD` → `problems: []`；
+  `check_evidence.py` → `RESULT: PASS`，`ERRORS: 0`，`WARNINGS: 1169`（全部为既有建议项，
+  其中 A220 是本轮自身的 filed-approval 建议项，历轮同形）。
+- 无 perf 主张，`perf_index: null`，ledger `decision: rejected`，`tl_signoff: REJECTED`，
+  版本链不推进（仍为 v011），B8 仍为 v011 冻结的 `78.76`。
