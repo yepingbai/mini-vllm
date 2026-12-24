@@ -59649,3 +59649,15 @@ ledger 里同名 `.txt`、gate 下同名普通文件都不算数，都会立刻�
 - 同轮被否的提案：`pytest.json` 的 `raw` 摘要计数与字段一致（1049/0，但
   `_pytest_raw_summary_is_the_counts_it_records_unbound` 已在读同一对）；
   `elapsed_s` 必须等于 `raw` 里的 `in Xs`（仅 3 条记录可判，样本太薄）。
+
+- 施工提交 `a0a07efaf`（T+1m23s，在 T+6 盒内）；产物提交 `1f5471044`；文档提交 `b0aefb15a`、
+  `docs(231952): runbook 8.260 result`（`prerelease` 上顺次 cherry-pick -x）。
+- 切片：422 → 423 个文件（新增 1 个测试模块），`6664 + 13 = 6677`；
+  实际全量切片 `6677 passed in 559.60s`，与预测一致。
+  （首次切片在产物落盘前跑，2 个归档自检因 `gates/231952/` 还没有 ledger 行而红；
+  落盘后重跑全绿，两次数目相加同为 6677。）
+- `check_release_state.py --ref HEAD` → `problems: []`；
+  `check_evidence.py` → `RESULT: PASS`，`ERRORS: 0`，`WARNINGS: 1167`（全部为既有建议项，
+  其中 A220 是本轮自身的 filed-approval 建议项，历轮同形）。
+- 无 perf 主张，`perf_index: null`，ledger `decision: rejected`，`tl_signoff: REJECTED`，
+  版本链不推进（仍为 v011），B8 仍为 v011 冻结的 `78.76`。
