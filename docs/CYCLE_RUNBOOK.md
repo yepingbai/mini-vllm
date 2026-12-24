@@ -59174,3 +59174,16 @@ ledger 里同名 `.txt`、gate 下同名普通文件都不算数，都会立刻�
   一个变量：只读切片记录自己的跳过数。
 - 判读口径：`skipped` 恰为 0 才绿；缺失、布尔、非数字都不判（负数为非零，判）。
 - 新增用例 `tests/test_check_release_state_slice_skips.py`（13 个），全绿。
+
+## 8.236 第 175429 轮：收敛结果与发布
+
+- 施工提交 `c96e010bd`（切片跳过数读取臂 + 13 个用例 + 8.235 节），T+0m22s，在 T+6 盒内；
+  产物提交 `e7d02b0b0`（提案、裁决、`no_gate.json`、`pytest.json`、台账行、发布投影）。
+- 切片：406 → 407 个文件（新增 1 个测试模块），`6455 + 13 = 6468`；
+  实际全量切片 `6468 passed in 525.35s`，与 `pytest.json` 的 `passed/predicted` 6468 一致。
+- `check_release_state.py --ref HEAD` → `problems: []`；
+  `check_evidence.py benchmarks/results/gates/175429 benchmarks/ledger/175429.json`
+  → `RESULT: PASS`，`ERRORS: 0`，`WARNINGS: 1134`（既有建议项 + 本轮自身两条同形建议项
+  A220 filed-approval 与 A56 landed-commit 缩写）。
+- 无 perf 主张，`perf_index: null`，ledger `decision: rejected`，`tl_signoff: APPROVED`；
+  版本链不推进（仍 v011），B8 仍为 v011 冻结的 `78.76`；`prerelease` 推进到本轮产物提交。
