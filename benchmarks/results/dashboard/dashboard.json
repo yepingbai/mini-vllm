@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-25T04:36:22+0800",
+ "generated_at": "2026-12-25T04:55:01+0800",
  "git": {
-  "branch": "bench-dev-improved-043419-agent1",
-  "head_sha": "6dbd05f7",
-  "head_subject": "check: a summary row's req_s is its own count over its own clock"
+  "branch": "bench-dev-improved-045124-agent1",
+  "head_sha": "9270ddbb",
+  "head_subject": "test: percentile arm tolerates a float tie"
  },
  "summary": {
-  "cycles": 1800,
+  "cycles": 1801,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 1.0995477010754384,
@@ -21611,6 +21611,18 @@
    "n": 1800,
    "run_id": "043419",
    "created_at": "2026-12-25T04:36:19+0800",
+   "decision": "rejected",
+   "perf_index": null,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 1801,
+   "run_id": "045124",
+   "created_at": "2026-12-25T04:54:58+0800",
    "decision": "rejected",
    "perf_index": null,
    "cumulative": 2.8371683108159402,
