@@ -1,0 +1,49 @@
+{
+ "branch": "bench-dev-improved-130139-agent1",
+ "cycle": "130139",
+ "filed_at": "2026-12-24T13:02:11+08:00",
+ "proposals": [
+  {
+   "id": "130139-p1",
+   "lane": "verification",
+   "one_variable": true,
+   "read_only": true,
+   "title": "裁决批准的那份提案必须是聚合文件收下的那一份",
+   "relation": "gates/*/proposals_decision.json approved.id -> 旁边 proposals.json 的提案集合",
+   "measured": {
+    "binds": 733,
+    "breaks": 0,
+    "detail": "733 个门禁目录同时有裁决与聚合且裁决写了批准 id，733 个批准全部出现在聚合里"
+   },
+   "filed_at": "2026-12-24T13:02:11+08:00"
+  },
+  {
+   "id": "130139-p2",
+   "lane": "release",
+   "one_variable": true,
+   "read_only": true,
+   "title": "提案量到破例时必须报出它放行了哪几条",
+   "relation": "proposals.json proposals[].measured.breaks -> measured.grandfathered",
+   "measured": {
+    "binds": 112,
+    "breaks": 106,
+    "detail": "112 份提案量到 breaks>0，其中 106 份没有 grandfathered 字段——早期轮次的 breaks 指的是『这个改动会打破几条既有用例』，语义与后来的『既有违规』不同，同一条关系立不住"
+   },
+   "filed_at": "2026-12-24T13:02:11+08:00"
+  },
+  {
+   "id": "130139-p3",
+   "lane": "methodology",
+   "one_variable": true,
+   "read_only": true,
+   "title": "车道文件必须声明自己是只读车道",
+   "relation": "gates/*/lane_*.json read_only",
+   "measured": {
+    "binds": 58,
+    "breaks": 0,
+    "detail": "568 份车道文件里只有 58 份写了 read_only 且全为 true，覆盖面太小，不足以立一条臂"
+   },
+   "filed_at": "2026-12-24T13:02:11+08:00"
+  }
+ ]
+}
