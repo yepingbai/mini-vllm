@@ -1,0 +1,38 @@
+{
+  "approved": {
+    "id": "145645-p1",
+    "title": "母版必须列全自己真正持有的文件",
+    "landed": {
+      "commit": "2e61e5b62",
+      "files": [
+        "scripts/check_release_state.py",
+        "tests/test_check_release_state_bundle_file_listing.py",
+        "docs/CYCLE_RUNBOOK.md"
+      ]
+    }
+  },
+  "base_sha": "aa83f231982e1c9328f902f7fd524c08c45132fa",
+  "branch": "bench-dev-improved-145645-agent1",
+  "cycle": "145645",
+  "decided_at": "2026-12-24T14:58:30+08:00",
+  "filed": [
+    "145645-p1",
+    "145645-p2",
+    "145645-p3"
+  ],
+  "lane_count": 3,
+  "one_variable": true,
+  "rejected": [
+    {
+      "id": "145645-p2",
+      "reason": "既有臂 _version_bundle_is_an_accepted_round_unbound 已读这条关系，重提无新意"
+    },
+    {
+      "id": "145645-p3",
+      "reason": "1629 份里 1089 份没有 failure_reasons，早期轮次不写，关系立不住"
+    }
+  ],
+  "run_id": "145645",
+  "tl_approval": "APPROVED:145645-p1",
+  "tl_signoff": "APPROVED"
+}

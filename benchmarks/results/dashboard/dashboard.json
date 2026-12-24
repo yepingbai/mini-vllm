@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-24T14:38:11+0800",
+ "generated_at": "2026-12-24T14:58:15+0800",
  "git": {
-  "branch": "bench-dev-improved-143737-agent1",
-  "head_sha": "4bd73349",
-  "head_subject": "feat(check): filing files no proposal id twice + tests + 8.217"
+  "branch": "bench-dev-improved-145645-agent1",
+  "head_sha": "2e61e5b6",
+  "head_subject": "wip(bundle-listing): 母版必须列全自己真正持有的文件"
  },
  "summary": {
-  "cycles": 1760,
+  "cycles": 1761,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 1.0995477010754384,
@@ -21131,6 +21131,18 @@
    "n": 1760,
    "run_id": "143737",
    "created_at": "2026-12-24T14:38:04+0800",
+   "decision": "rejected",
+   "perf_index": null,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 1761,
+   "run_id": "145645",
+   "created_at": "2026-12-24T14:58:11+0800",
    "decision": "rejected",
    "perf_index": null,
    "cumulative": 2.8371683108159402,
