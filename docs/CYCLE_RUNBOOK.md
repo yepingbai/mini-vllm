@@ -59504,3 +59504,35 @@ ledger 里同名 `.txt`、gate 下同名普通文件都不算数，都会立刻�
   A220 filed-approval 与 A56 landed-commit 缩写）。
 - 无 perf 主张，`perf_index: null`，ledger `decision: rejected`，`tl_signoff: APPROVED`；
   版本链不推进（仍 v011），B8 仍为 v011 冻结的 `78.76`；`prerelease` 推进到本轮产物提交。
+
+## 8.256 第 221114 轮：没烧门禁的轮次不能声称测过的比值
+
+- 探测（先于取锁，只读）：1650 份 `no_gate.json` 中 1256 份带数值 `perf_index`，
+  1254 份正好是 `1.0`——没跑计时路径的轮次，索引就该停在原地。两处例外
+  `163446`（0.999997235957）与 `172746`（0.9999946680136543）是 AA 校准参考轮，
+  它们把校准比值记在未变的档案旁边，登记为豁免、不扩展。
+- 既有臂只读 `comparison.json`／台账行的 `perf_index`（1194/1853/14448/23205），
+  没有一个读“no-gate 记录声称的索引必须是 1.0”这件事——而一份 0.999997 的
+  no-gate 记录会让读者以为这轮测过、只是略慢，实际它连门禁都没烧。
+- 新臂 `_no_gate_claim_keeps_the_unmeasured_index_flat_unbound`
+  （`scripts/check_release_state.py`，插在 `_gate_round_records_unbound` 之前，
+  接线紧随 `bad_gate_round_index`；豁免集 `NO_GATE_INDEX_GRANDFATHERED` 只放
+  上面两轮）。
+- 判读口径：`perf_index` 是数值（非 bool）才判，`|v-1| <= 1e-12` 通过；
+  缺字段、`null`、字符串都当沉默不判。
+- 实测：1256 份可判，0 破（两处校准轮已豁免）；新增用例 13 个全绿
+  （`tests/test_check_release_state_no_gate_flat_index.py`，最后一个用例跑真实档案）。
+- 同轮被否的提案：四轮顺序 ABBA/BAAB 镜像对（74 份 0 破，但既有臂 10874/21939
+  已读同一平衡关系）；同一轮内 lane 唯一性（390 份可判、167 份同 lane 重复，
+  关系被档案否证）。
+
+- 施工提交 `45260d6b7`（`check_release_state: a no-gate round keeps the index at 1.0`）。
+- 产物提交 `be9f16487`（提案、裁决、`no_gate.json`、`pytest.json`、台账行、发布投影）。
+- 全量切片（419 文件）：`6625 passed in 554.69s (0:09:14)`，`scope_file /tmp/scope221114.txt`
+  （418 文件基线 6612 + 新模块 13 = 6625），predicted 6625 与实际相符，跳过 0、失败 0。
+- `check_release_state.py --ref HEAD` → `problems: []`。
+- `check_evidence.py benchmarks/results/gates/221114 benchmarks/ledger/221114.json`
+  → `RESULT: PASS`，`ERRORS: 0`，`WARNINGS: 1159`（既有建议项 + 本轮自身两条同形建议项
+  A220 filed-approval 与 A56 landed-commit 缩写）。
+- 无 perf 主张，`perf_index: null`，ledger `decision: rejected`，`tl_signoff: APPROVED`；
+  版本链不推进（仍 v011），B8 仍为 v011 冻结的 `78.76`；`prerelease` 推进到本轮产物提交。
