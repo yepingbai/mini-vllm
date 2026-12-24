@@ -60144,3 +60144,23 @@ ledger 里同名 `.txt`、gate 下同名普通文件都不算数，都会立刻�
   历轮写下的 `1190` 是在更小的可达提交集合上取的数，不能与今日的 1271 直接相减。
 - 无 perf 主张，`perf_index: null`，ledger `decision: rejected`，`tl_signoff: REJECTED`，
   版本链不推进（仍为 v011），B8 仍为 v011 冻结的 `78.76`。
+
+## 8.277 第 060442 轮：summary 每行的 decode 速率不可能大过它自己那个总量
+
+- 探测（取锁后，只读）：`benchmarks/results/summary.csv` 每行印两个速率——`out_tok_s`
+  （吐出的 token 每秒，扫描图画的就是它）与 `total_tok_s`（同一口钟再加上吃进去的 prompt）。
+  总量因此**包含** decode 速率，所以 decode 速率高过自己的总量只有两种来路：
+  两列用了两口不同的钟，或者其中一列是从别的行贴过来的。
+  `scripts/check_release_state.py` 读 `out_tok_s` 只当图形点（`s2_batch.svg` 的列），
+  从不与同行那个总量比较。
+- 新臂 `_summary_decode_rate_never_exceeds_its_total_unbound`
+  （插在 `_summary_total_throughput_counts_both_phases_unbound` 之前，接线紧随
+  `bad_summary_total_throughput`，消息紧随 total_tok_s 那条）。
+- 判读口径：`out_tok_s <= total_tok_s`（相对容差 `max(1e-9, |total| * 1e-9)`，吸收浮点相等）；
+  任一侧缺失或非数字则该行不判，负值不判，缺表即不判。
+- 实测：20 行全部成立，0 破。
+- 新增用例 14 个全绿（`tests/test_check_release_state_summary_decode_rate.py`，
+  最后一个用例跑真实档案）。
+- 同轮被否的提案：`req_s <= out_tok_s`（20/0，两个速率之间的序，与批准关系同族且更弱）；
+  `summary.csv` 的 `status` 与同行 `preemptions` 一致（20 行 status 全是 `ok`，
+  其中 **2 行** `preemptions > 0`，不成不变式）。
