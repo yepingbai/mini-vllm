@@ -60177,3 +60177,23 @@ ledger 里同名 `.txt`、gate 下同名普通文件都不算数，都会立刻�
   `no_gate.changed_files` 后消失）。
 - 无 perf 主张，`perf_index: null`，ledger `decision: rejected`，`tl_signoff: REJECTED`，
   版本链不推进（仍为 v011），B8 仍为 v011 冻结的 `78.76`。
+
+## 8.278 第 064759 轮：summary 每行的 p99 端到端延迟不会比它自己那口钟还长
+
+- 探测（取锁后，只读）：`benchmarks/results/summary.csv` 一行一口 `wall_s`，同行的
+  `e2e_p50_ms`/`e2e_p99_ms` 就是在这口钟里跑出来的那批请求的延迟。分位数是某个请求
+  真达到过的值，因此不可能大过把它们全部框住的这口钟；p99 超过自己的墙钟，说明延迟列
+  和时钟不是同一次运行取的。读 `e2e_p99_ms` 的臂只把它与自己的 p50 比（分位数序），
+  真拿钟去比最慢请求的那条臂读的是 `*.jsonl` 原始迹，不是这张表。
+- 新臂 `_summary_p99_fits_inside_the_clock_it_ran_in_unbound`
+  （插在 `_summary_decode_rate_never_exceeds_its_total_unbound` 之前，接线紧随
+  `bad_summary_decode_rate`，消息紧随 decode 速率那条）。
+- 判读口径：`e2e_p99_ms <= wall_s * 1000 + 1.0`——`wall_s` 只打印到毫秒，1 ms 的余量
+  吸收这个舍入；任一读数缺失或非数字则该行不判，墙钟为零不判，缺表即不判。
+- 实测：20 行全部成立，0 破（零容差时 9 行"超"最多 0.405 ms，全是这个舍入）。
+- 新增用例 14 个全绿（`tests/test_check_release_state_summary_p99_clock.py`，
+  最后一个用例跑真实档案；施工中边界用例先写成 10001 ms 对 10000 ms 钟，落在 1 ms 余量内
+  于是先红，随后改为 10002 ms，臂的余量不动）。
+- 同轮被否的提案：同一条关系去掉 1 ms 余量（9/20 误报，是舍入不是违规）；
+  `summary.csv` 的 `status` 与同行 `preemptions` 一致（20 行 status 全是 `ok`，
+  其中 2 行 `preemptions > 0`，不成不变式）。
