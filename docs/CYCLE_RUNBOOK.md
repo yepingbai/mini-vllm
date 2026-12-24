@@ -58883,3 +58883,16 @@ ledger 里同名 `.txt`、gate 下同名普通文件都不算数，都会立刻�
 
 实测 **166 份裁决写了带轮次号的 `probe_dir`**，166 份都落在自己轮次名下。
 新增 `tests/test_check_release_state_probe_dir_round.py`（13 个用例）。
+
+## 8.214 第 135127 轮：收敛结果与发布
+
+- 施工提交 `950528316`（探测目录挂本轮名下臂 + 13 个用例 + 8.213 节），T+0m47s，在 T+6 盒内；
+  产物提交 `9ccb23211` 随后提交（提案、裁决、`no_gate.json`、`pytest.json`、台账行、发布投影）。
+- 切片：395 → 396 个文件（新增 1 个测试模块），`6312 + 13 = 6325`；
+  实际全量切片 `6325 passed in 517.99s`，与 `pytest.json` 的预测一致。
+- `check_release_state.py --ref HEAD` → `problems: []`；
+  `check_evidence.py benchmarks/results/gates/135127 benchmarks/ledger/135127.json`
+  → `RESULT: PASS`，`ERRORS: 0`，`WARNINGS: 1111`（既有建议项 + 本轮自身两条同形建议项：
+  A220 filed-approval 与 A56 landed-commit 缩写，历轮同形）。
+- 无 perf 主张，`perf_index: null`，ledger `decision: rejected`，`tl_signoff: APPROVED`（提案批准，
+  裁决为 rejected），版本链不推进（仍为 v011），B8 仍为 v011 冻结的 `78.76`；`prerelease` 推进到本轮产物提交。
