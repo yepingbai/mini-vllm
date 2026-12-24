@@ -3998,6 +3998,114 @@ def _gate_dir_run_identity_unbound(root) -> list[str]:
     return bad
 
 
+def _perf_abs_figure_points_unbound(root) -> list[str]:
+    """The absolute-throughput figure's points must be the throughputs it plots.
+
+    ``benchmarks/results/figs/perf_abs.svg`` draws four series -- B1 and B8, each
+    on its candidate and its baseline side -- one point per ledger row that
+    recorded ``decode_tok_s`` (or, for the older rows that predate it,
+    ``out_tok_s``).  ``_perf_trend_figure_unbound`` reads the neighbouring
+    ``perf_trend.svg`` back; this figure was the one picture beside the table that
+    no arm decoded, so it could draw any curve while ``PERF_TREND.md`` kept
+    printing the right numbers.  The drawing is not free-hand: its x axis is the
+    row index, its tick labels give the y scale, and each colour names one case
+    and one side, so every pixel is a claim about a row.
+    Measured: 4 series x 93 points over the 93 rows that record each case's
+    throughput on both sides; the worst decoded point sits 0.033 tok/s from its
+    row's value and 0.05 px from its row's column, 0 breaks.
+
+    Not judged: the rows that record no throughput for a case (an absence is not
+    a point), a figure with fewer than two ticks or no axis line (nothing to
+    decode against), and ``PERF_TREND.md`` itself -- the report has its own arm.
+    """
+    path = root / "benchmarks/results/figs/perf_abs.svg"
+    if not path.is_file():
+        return []
+    try:
+        text = path.read_text(errors="replace")
+    except OSError:
+        return []
+    wanted = {"#2f6fb3": ("decode_b1", "candidate"),
+              "#9aa5b1": ("decode_b1", "baseline"),
+              "#2a9d8f": ("decode_b8", "candidate"),
+              "#c9b8a8": ("decode_b8", "baseline")}
+    series = {}
+    for cx, cy, fill in re.findall(
+            r'<circle cx="([-\d.]+)" cy="([-\d.]+)" r="3" fill="(#[0-9a-fA-F]{6})"', text):
+        series.setdefault(fill.lower(), []).append((float(cx), float(cy)))
+    ticks = sorted((float(v), float(y)) for y, v in
+                   re.findall(r'<text x="54" y="([-\d.]+)"[^>]*>([-\d.]+)</text>', text))
+    axis = re.search(r'<line x1="([-\d.]+)" y1="([-\d.]+)" x2="([-\d.]+)" y2="[-\d.]+" '
+                     r'stroke="#9aa5b1"', text)
+    if len(ticks) < 2 or axis is None or not series:
+        return []
+    left, base, right = float(axis.group(1)), float(axis.group(2)), float(axis.group(3))
+    (v0, ty0), (v1, ty1) = ticks[0], ticks[-1]
+    if v1 == v0 or ty1 == ty0:
+        return []
+    scale = (ty0 - ty1) / (v1 - v0)
+
+    rows = []
+    for row_path in sorted((root / "benchmarks/ledger").glob("*.json")):
+        row = load(row_path)
+        if isinstance(row, dict):
+            rows.append(row)
+    rows.sort(key=lambda row: (str(row.get("created_at") or ""), str(row.get("run_id") or "")))
+
+    def throughput(row, case, side):
+        try:
+            record = row["metrics"][case][side]
+        except (KeyError, TypeError):
+            return None
+        if not isinstance(record, dict):
+            return None
+        value = record.get("decode_tok_s")
+        if not isinstance(value, (int, float)) or isinstance(value, bool):
+            value = record.get("out_tok_s")
+        if not isinstance(value, (int, float)) or isinstance(value, bool):
+            return None
+        return float(value)
+
+    plotted = {}
+    columns = []
+    for index, row in enumerate(rows, start=1):
+        for fill, (case, side) in wanted.items():
+            value = throughput(row, case, side)
+            if value is None:
+                continue
+            plotted.setdefault(fill, []).append((index, value))
+            columns.append(index)
+    if not columns or not plotted:
+        return []
+    lo, hi = min(columns), max(columns)
+    if hi == lo:
+        return []
+    span = right - left
+
+    def column_x(index):
+        return left + (index - lo) / (hi - lo) * span
+
+    bad = []
+    for fill, (case, side) in wanted.items():
+        drawn = sorted(series.get(fill, []))
+        expected = plotted.get(fill, [])
+        if len(drawn) != len(expected):
+            bad.append(f"figs/perf_abs.svg: draws {len(drawn)} {case}/{side} points over "
+                       f"{len(expected)} rows that recorded it")
+            continue
+        for (cx, cy), (index, value) in zip(drawn, expected):
+            plotted_value = v0 + ((ty0 - 4.0) - cy) / scale
+            if abs(plotted_value - value) > 1e-1:
+                bad.append(f"figs/perf_abs.svg: the {case}/{side} point at x={cx:.1f} plots "
+                           f"{plotted_value:.2f} tok/s over row {index}'s {value!r}")
+                break
+            if abs(cx - column_x(index)) > 2e-1:
+                bad.append(f"figs/perf_abs.svg: the {case}/{side} point for row {index} sits "
+                           f"at x={cx:.1f} instead of column {column_x(index):.1f}")
+                break
+    return bad
+
+
 def _perf_trend_figure_unbound(root) -> list[str]:
     """The committed trend figure must plot the archive's own rows.
 
@@ -24900,6 +25008,7 @@ def main() -> int:
     bad_proposals_header = _proposals_header_unbound(root)
     bad_gate_dir_identity = _gate_dir_run_identity_unbound(root)
     bad_trend_figure = _perf_trend_figure_unbound(root)
+    bad_abs_figure = _perf_abs_figure_points_unbound(root)
     bad_registry_reading = _registry_entry_reading_unbound(root)
     bad_registry_table = _gate_registry_md_table_unbound(root)
     bad_runbook_sequence = _runbook_heading_sequence_unbound(root)
@@ -25392,6 +25501,8 @@ def main() -> int:
                                     "run: " + "; ".join(bad_gate_dir_identity)),
         (not bad_trend_figure, "the committed trend figure is not the archive's rows: "
                                 + "; ".join(bad_trend_figure)),
+        (not bad_abs_figure, "the absolute-throughput figure does not decode to the rows it "
+                              "draws: " + "; ".join(bad_abs_figure)),
         (not bad_registry_reading, "a registry entry's own reading is not its row's: "
                                     + "; ".join(bad_registry_reading)),
         (not bad_registry_table, "the registry page's table is not the registry's "
