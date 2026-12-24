@@ -13633,6 +13633,66 @@ def _landed_files_are_files_the_tree_holds_unbound(root) -> list[str]:
     return bad
 
 
+APPROVAL_STAMP_GRANDFATHERED = frozenset(
+    {"034305", "041321", "043634", "045943", "052055", "054713", "060929"}
+)
+
+
+def _approval_stamp_names_the_proposal_it_approved_unbound(root) -> list[str]:
+    """A record's approval stamp must name the proposal the record approved.
+
+    A receipt (``no_gate.json`` / ``gate.json``) states twice what the TL approved:
+    ``approval.approval`` carries the stamped string (``APPROVED:<id>``) and
+    ``proposals.approved`` names the id the round says it approved.  The arms read
+    the stamp's timestamp, the filed ids and the row's echo of the pair, but nothing
+    resolved the id inside the stamp against the id beside it -- so a stanza copied
+    from another round can carry that round's approval and still read as this
+    round's approval.
+
+    Read one relation per receipt: where both are non-blank strings, the approved
+    id must appear in the stamped string.
+
+    Measured: 103 receipts state both; 96 agree, and the 7 that do not carry a
+    stamped approval copied from round ``032156`` -- frozen in
+    ``APPROVAL_STAMP_GRANDFATHERED``.
+
+    Not judged: a receipt with no ``approval`` or no ``proposals`` block, either
+    value absent, blank or not a string, and a record that is not a JSON object.
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    if not gates.is_dir():
+        return bad
+    for name in ("no_gate.json", "gate.json"):
+        for path in sorted(gates.glob(f"*/{name}")):
+            run = path.parent.name
+            if run in APPROVAL_STAMP_GRANDFATHERED:
+                continue
+            try:
+                doc = load(path)
+            except (OSError, ValueError):
+                continue
+            if not isinstance(doc, dict):
+                continue
+            approval = doc.get("approval")
+            proposals = doc.get("proposals")
+            if not isinstance(approval, dict) or not isinstance(proposals, dict):
+                continue
+            stamp = approval.get("approval")
+            approved = proposals.get("approved")
+            if not isinstance(stamp, str) or not stamp.strip():
+                continue
+            if not isinstance(approved, str) or not approved.strip():
+                continue
+            if approved.strip() in stamp:
+                continue
+            bad.append(
+                f"gates/{run}/{name}: the approval stamp {stamp.strip()!r} does "
+                f"not name the proposal the record says it approved ({approved.strip()!r})"
+            )
+    return bad
+
+
 def _landed_files_are_the_files_its_proposal_filed_unbound(root) -> list[str]:
     """The files an approval lands must be the files its proposal filed.
 
@@ -23966,6 +24026,7 @@ def main() -> int:
     bad_row_names_the_proposal_its_decision_approved = _row_names_the_proposal_its_decision_approved_unbound(root)
     bad_landed_files_are_the_files_its_proposal_filed = _landed_files_are_the_files_its_proposal_filed_unbound(root)
     bad_landed_files_are_files_the_tree_holds = _landed_files_are_files_the_tree_holds_unbound(root)
+    bad_approval_stamp_names_approved = _approval_stamp_names_the_proposal_it_approved_unbound(root)
     bad_row_branch_denotes_its_round = _row_branch_denotes_its_round_unbound(root)
     bad_base_sha_is_a_commit_the_archive_holds = _base_sha_is_a_commit_the_archive_holds_unbound(root)
     bad_accuracy_receipt_names_artifacts_the_archive_holds = _accuracy_receipt_names_artifacts_the_archive_holds_unbound(root)
@@ -24808,6 +24869,9 @@ def main() -> int:
         (not bad_landed_files_are_files_the_tree_holds,
          "a decision lands a file the tree does not hold: "
          + "; ".join(bad_landed_files_are_files_the_tree_holds)),
+        (not bad_approval_stamp_names_approved,
+         "an approval stamp names a proposal the record did not approve: "
+         + "; ".join(bad_approval_stamp_names_approved)),
         (not bad_row_branch_denotes_its_round,
          "a row's branch denotes no commit of its round: "
          + "; ".join(bad_row_branch_denotes_its_round)),

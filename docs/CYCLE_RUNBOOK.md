@@ -59355,3 +59355,18 @@ ledger 里同名 `.txt`、gate 下同名普通文件都不算数，都会立刻�
   A220 filed-approval 与 A56 landed-commit 缩写）。
 - 无 perf 主张，`perf_index: null`，ledger `decision: rejected`，`tl_signoff: APPROVED`；
   版本链不推进（仍 v011），B8 仍为 v011 冻结的 `78.76`；`prerelease` 推进到本轮产物提交。
+
+## 8.249 第 200750 轮：批准章必须点名它批准的那个提案
+
+- 探测（先于取锁，只读）：103 份回执同时给出 `approval.approval`（盖章字符串）与
+  `proposals.approved`（它说批准的那个 id）。已有臂读这枚章的时间戳、被登记的 id
+  与台账行的回声，但没有一个把章里的 id 与旁边那个 id 对起来。
+- 新臂 `_approval_stamp_names_the_proposal_it_approved_unbound`
+  （`scripts/check_release_state.py`，插在 `_landed_files_are_the_files_its_proposal_filed_unbound`
+  之前，接线紧随 `bad_landed_files_are_files_the_tree_holds`）：从别轮抄来的段落会带着别轮的章，
+  而这份回执仍读起来像本轮自己的批准。
+- 判读口径：两侧都是非空字符串时，`proposals.approved` 必须出现在盖章字符串里；
+  缺块、空值、非字符串都不判。`no_gate.json` 与 `gate.json` 都读。
+- 实测：103 份里 96 份相符；7 份盖的是第 `032156` 轮的章（034305/041321/043634/045943/
+  052055/054713/060929），按 id 记入 `APPROVAL_STAMP_GRANDFATHERED`。
+- 新增用例 `tests/test_check_release_state_approval_stamp.py`（13 个），全绿。
