@@ -4484,6 +4484,52 @@ def _landed_commit_builds_on_the_base_the_round_claims_unbound(root) -> list[str
     return bad
 
 
+NO_GATE_INDEX_GRANDFATHERED = {"163446", "172746"}
+
+
+def _no_gate_claim_keeps_the_unmeasured_index_flat_unbound(root) -> list[str]:
+    """A round that never burned the timed path must not claim a measured ratio.
+
+    ``no_gate.json`` is the record of a round that filed no timed variable, so
+    its ``perf_index`` is the unchanged index ``1.0``: the speed of the archive
+    is exactly what it was because nothing on the measured path moved.  A
+    no-gate record that carries a ratio off unity -- 0.999997, say -- is a row
+    whose reader would take a measurement where the round only ever claimed a
+    landing was gate-inert; the round either measured (and owed a gate) or it
+    did not (and owes the flat index).  A record without a numeric
+    ``perf_index`` is not judged: silence is not a claim.
+
+    Measured: 1256 archived no-gate records carry a numeric index; 1254 of them
+    are exactly 1.0, and the two that are not are the AA-calibration reference
+    rounds 163446 and 172746, which recorded the calibration ratio beside an
+    unchanged archive (grandfathered, not extended).
+
+    Not judged: a record without ``perf_index``, a non-numeric or boolean index,
+    and a record whose decision states the round measured nothing.
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    if not gates.is_dir():
+        return bad
+    for path in sorted(gates.glob("*/no_gate.json")):
+        if path.parent.name in NO_GATE_INDEX_GRANDFATHERED:
+            continue
+        doc = load(path)
+        if not isinstance(doc, dict):
+            continue
+        index = doc.get("perf_index")
+        if isinstance(index, bool) or not isinstance(index, (int, float)):
+            continue
+        if abs(float(index) - 1.0) <= 1e-12:
+            continue
+        bad.append(
+            f"gates/{path.parent.name}/no_gate.json records perf_index "
+            f"{index!r} for a round that burned no gate: a no-gate claim keeps "
+            f"the index at 1.0"
+        )
+    return bad
+
+
 def _gate_round_records_unbound(root) -> list[str]:
     """A gate's recorded rounds must be the rounds it configured.
 
@@ -24073,6 +24119,7 @@ def main() -> int:
     bad_gate_config_bar = _gate_config_bar_unbound(root)
     bad_gate_round_records = _gate_round_records_unbound(root)
     bad_gate_round_index = _gate_round_index_arithmetic_unbound(root)
+    bad_no_gate_flat_index = _no_gate_claim_keeps_the_unmeasured_index_flat_unbound(root)
     bad_gate_verdict_reason = _gate_verdict_reason_unbound(root)
     bad_pytest_command_scope = _pytest_command_scope_unbound(root)
     bad_gate_config_rounds = _gate_config_rounds_unbound(root)
@@ -24556,6 +24603,9 @@ def main() -> int:
         (not bad_gate_round_index,
          "a gate round states an index its own ratios do not produce: "
          + "; ".join(bad_gate_round_index)),
+        (not bad_no_gate_flat_index,
+         "a no-gate round claims an index it never measured: "
+         + "; ".join(bad_no_gate_flat_index)),
         (not bad_gate_verdict_reason,
          "a gate directory's verdict disagrees with its own failure reasons: "
          + "; ".join(bad_gate_verdict_reason)),
