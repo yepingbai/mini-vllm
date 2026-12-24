@@ -48,6 +48,12 @@
   "benchmarks/results/gate_registry.json"
  ],
  "run_id": "131513",
- "schema_version": "no_gate/1",
- "tl_signoff": "APPROVED"
+ "schema_version": 1,
+ "test_suite": {
+  "failed": 0,
+  "files": 395,
+  "passed": 6312,
+  "suite_size": 6312
+ },
+ "timed_path_untouched": true
 }
