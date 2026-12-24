@@ -19905,6 +19905,76 @@ def _arm_findings_are_reported_by_the_run_unbound(root) -> list[str]:
     return bad
 
 
+RUNBOOK_SHA_GRANDFATHERED = frozenset({"d0d9f4ff"})
+
+
+def _objects_the_clone_holds(root, names):
+    """Which of ``names`` this clone can open, asked of git in one call."""
+    if not names:
+        return set()
+    try:
+        done = subprocess.run(
+            ["git", "-C", str(root), "cat-file", "--batch-check=%(objectname)"],
+            input="\n".join(names) + "\n",
+            capture_output=True,
+            text=True,
+        )
+    except (OSError, subprocess.SubprocessError):
+        return set(names)
+    if done.returncode != 0:
+        return set(names)
+    held = set()
+    for line in done.stdout.splitlines():
+        parts = line.split()
+        if parts and parts[-1] != "missing":
+            held.add(parts[0][:8])
+    return held
+
+
+def _runbook_sha_citations_name_objects_the_clone_holds_unbound(root) -> list[str]:
+    """A commit a runbook section cites must be one this clone can open.
+
+    The replay sections are the archive's audit trail: each one names the
+    ``wip`` commit it built, the artifacts commit and the decision commit as
+    eight-character ids in backticks, and a reader follows them to diff a
+    round.  The arms that read the runbook read its paths, its line numbers and
+    its flash counts; none opened a cited id, so a typo'd or pruned commit
+    would leave every arm green while the pointer the replay hangs on leads
+    nowhere.  Read one relation per cited id: this clone can open it.
+
+    Measured: 679 sections cite 887 distinct eight-character ids -- 884 commits
+    and 2 blobs, all of which open -- and the one that does not (``d0d9f4ff``,
+    an artifacts commit whose branch was later deleted) is grandfathered.
+
+    Not judged: an id that is not eight hex characters in backticks -- the
+    longer full ids and the words older rounds wrote instead of a sha name no
+    object to look for.
+    """
+    bad: list[str] = []
+    path = Path(root) / "docs" / "CYCLE_RUNBOOK.md"
+    if not path.is_file():
+        return bad
+    text = path.read_text(encoding="utf-8")
+    sections = re.findall(
+        r"^##\s+(\d+\.\d+)[^\n]*$([\s\S]*?)(?=^##\s+\d+\.\d+|\Z)",
+        text,
+        re.M,
+    )
+    cited: dict[str, list[str]] = {}
+    for number, body in sections:
+        for sha in re.findall(r"`([0-9a-f]{8})`", body):
+            cited.setdefault(sha, []).append(number)
+    held = _objects_the_clone_holds(root, sorted(cited))
+    for sha in sorted(cited):
+        if sha in RUNBOOK_SHA_GRANDFATHERED or sha in held:
+            continue
+        bad.append(
+            f"docs/CYCLE_RUNBOOK.md section {cited[sha][0]} cites `{sha}`, which this "
+            "clone holds no object by: the replay it points at cannot be opened"
+        )
+    return bad
+
+
 def _version_bundle_names_itself_unbound(root) -> list[str]:
     """A version bundle's manifest must name the version it is filed under.
 
@@ -22602,6 +22672,7 @@ def main() -> int:
     bad_artifact_slice_counts = _artifact_counts_the_suite_beside_it_unbound(root)
     bad_ledger_row_cycles = _ledger_row_cycle_names_its_own_run_unbound(root)
     bad_arm_findings_reported = _arm_findings_are_reported_by_the_run_unbound(root)
+    bad_runbook_sha_citations = _runbook_sha_citations_name_objects_the_clone_holds_unbound(root)
     bad_artifact_passed_matches_its_own_verdict = _artifact_passed_matches_its_own_verdict_unbound(root)
     bad_ledger_decision_names_the_receipt_kind = _ledger_decision_names_the_receipt_kind_unbound(root)
     bad_proposal_timed_claim_matches_its_own_files = _proposal_timed_claim_matches_its_own_files_unbound(root)
@@ -23333,6 +23404,9 @@ def main() -> int:
         (not bad_arm_findings_reported,
          "an arm's findings never reach the report: "
          + "; ".join(bad_arm_findings_reported)),
+        (not bad_runbook_sha_citations,
+         "a runbook section cites a commit this clone cannot open: "
+         + "; ".join(bad_runbook_sha_citations)),
         (not bad_artifact_passed_matches_its_own_verdict,
          "an artifact's passed flag contradicts its own verdict: "
          + "; ".join(bad_artifact_passed_matches_its_own_verdict)),

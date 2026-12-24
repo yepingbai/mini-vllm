@@ -58744,3 +58744,16 @@ ledger 里同名 `.txt`、gate 下同名普通文件都不算数，都会立刻�
   push 到远端（`453e3bdf..ca779f3e`）再重跑，远端与本地一致。
 - 无 perf 主张，`perf_index: null`，ledger `decision: rejected`，`tl_signoff: APPROVED`（提案批准，
   裁决为 rejected），版本链不推进（仍为 v011），B8 仍为 v011 冻结的 `78.76`；`prerelease` 推进到本轮产物提交。
+
+## 8.203 第 121853 轮：回放章节引到的提交必须是本仓能打开的对象（新增只读臂，无性能主张）
+
+`scripts/check_release_state.py` 新增 `_runbook_sha_citations_name_objects_the_clone_holds_unbound`。
+§8 的回放章节是这台归档的审计线索：每节用反引号里的八位 id 写下它建的 `wip` 提交、产物提交与
+决策提交，读者靠这些指针去 diff 一轮。读回放章节的臂只看路径、行号与闪存计数，没有一条去打开
+被引的 id——一个打错的、或因分支删除被 gc 掉的提交，会让所有臂继续全绿，而回放挂着的指针指不到
+任何东西。本臂对每个被引的八位 id 读一条关系：这个克隆能打开它（`git cat-file --batch-check`
+一次问完，提交与 blob 都算）。
+
+实测 **679 个章节引了 887 个不同的八位 id**（884 个提交 + 2 个 blob，886 个都能打开），
+唯一打不开的是 `d0d9f4ff`（分支后来被删的产物提交，已列入
+`RUNBOOK_SHA_GRANDFATHERED`）。新增 `tests/test_check_release_state_runbook_sha_citations.py`（13 个用例）。
