@@ -7808,6 +7808,114 @@ def _gate_round_count_is_its_own_round_records_unbound(root) -> list[str]:
     return bad
 
 
+def _gate_embedded_accuracy_is_recomputable_from_its_own_tokens_unbound(root) -> list[str]:
+    """A gate's embedded accuracy block must recompute from its own token lists.
+
+    ``gates/<run>/comparison.json`` carries an ``accuracy`` block -- the whole
+    run summary, per-case ``exact`` / ``first_mismatch`` and the aggregate
+    ``total`` / ``exact`` / ``token_agreement`` / ``passed`` -- beside the two
+    token lists every case was decided from.  The arm that recomputes the verdict
+    from those lists reads ``gates/<run>/accuracy.json`` only; the embedded copy
+    is what the gate board and the ledger's ``12/12`` quote, and nothing
+    recomputed it, so a gate can embed twelve matching cases over token lists
+    that differ while its own sidecar, if any, says otherwise.
+
+    Read one relation per gate: every number the block states is the number its
+    own token lists produce -- each case's flag is list equality, each
+    ``first_mismatch`` the first differing index, ``total`` the case count,
+    ``exact`` the matching cases, ``token_agreement`` the same-position matches
+    over the expected tokens, and ``passed`` full agreement.
+
+    Measured: 72 archived gates embed an accuracy block in ``mode: exact`` with
+    twelve cases each, and all 72 recompute exactly.
+
+    Not judged: a gate with no embedded block, a block that is not a mapping, a
+    mode other than ``exact``, no cases, a case that is not a mapping, token
+    lists that are not lists of integers, and aggregates that are absent or not
+    numeric -- silence, not disagreement.
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    if not gates.is_dir():
+        return bad
+    for path in sorted(gates.glob("*/comparison.json")):
+        doc = load(path)
+        if not isinstance(doc, dict):
+            continue
+        block = doc.get("accuracy")
+        if not isinstance(block, dict) or block.get("mode") != "exact":
+            continue
+        cases = block.get("cases")
+        if not isinstance(cases, list) or not cases:
+            continue
+        name = f"gates/{path.parent.name}/comparison.json"
+        scoped = True
+        matches = 0
+        expected_total = 0
+        agreed = 0
+        rows: list[str] = []
+        for case in cases:
+            if not isinstance(case, dict):
+                scoped = False
+                break
+            expected = case.get("expected_token_ids")
+            actual = case.get("actual_token_ids")
+            if not isinstance(expected, list) or not isinstance(actual, list):
+                scoped = False
+                break
+            if not all(isinstance(t, int) and not isinstance(t, bool)
+                       for t in expected + actual):
+                scoped = False
+                break
+            equal = expected == actual
+            if equal:
+                matches += 1
+            expected_total += len(expected)
+            agreed += sum(1 for a, b in zip(expected, actual) if a == b)
+            first: int | None = None
+            for index in range(min(len(expected), len(actual))):
+                if expected[index] != actual[index]:
+                    first = index
+                    break
+            if first is None and len(expected) != len(actual):
+                first = min(len(expected), len(actual))
+            if case.get("exact") is not equal:
+                rows.append(
+                    f"case {case.get('id')!r} is marked exact={case.get('exact')!r} "
+                    f"but its token lists {'agree' if equal else 'differ'}"
+                )
+            if case.get("first_mismatch") != first:
+                rows.append(
+                    f"case {case.get('id')!r} states first_mismatch="
+                    f"{case.get('first_mismatch')!r} but its tokens first differ "
+                    f"at {first!r}"
+                )
+        if not scoped:
+            continue
+        total = block.get("total")
+        exact = block.get("exact")
+        agreement = block.get("token_agreement")
+        passed = block.get("passed")
+        if isinstance(total, int) and not isinstance(total, bool) and total != len(cases):
+            rows.append(f"total is {total} for {len(cases)} cases")
+        if isinstance(exact, int) and not isinstance(exact, bool) and exact != matches:
+            rows.append(f"exact is {exact} for {matches} matching cases")
+        if isinstance(agreement, (int, float)) and not isinstance(agreement, bool):
+            computed = agreed / expected_total if expected_total else None
+            if computed is None or abs(float(agreement) - computed) > 1e-9:
+                rows.append(
+                    f"token_agreement is {float(agreement):.6f} for {agreed}/"
+                    f"{expected_total} agreeing tokens"
+                )
+        if isinstance(passed, bool) and passed is not (matches == len(cases)):
+            rows.append(
+                f"passed is {passed} for {matches} of {len(cases)} matching cases"
+            )
+        if rows:
+            bad.append(f"{name}: " + "; ".join(rows))
+    return bad
+
+
 def _gate_accuracy_verdict_is_recomputable_from_its_own_tokens_unbound(root) -> list[str]:
     """An accuracy artifact's verdict must be what its own token lists produce.
 
@@ -24411,6 +24519,7 @@ def main() -> int:
     bad_version_baseline_is_the_sha_its_gate_measured = _version_baseline_is_the_sha_its_gate_measured_unbound(root)
     bad_gate_round_count_is_its_own_round_records = _gate_round_count_is_its_own_round_records_unbound(root)
     bad_gate_accuracy_verdict_is_recomputable_from_its_own_tokens = _gate_accuracy_verdict_is_recomputable_from_its_own_tokens_unbound(root)
+    bad_gate_embedded_accuracy_is_recomputable_from_its_own_tokens = _gate_embedded_accuracy_is_recomputable_from_its_own_tokens_unbound(root)
     bad_gate_accuracy_cases_are_the_golden_sets_own = _gate_accuracy_cases_are_the_golden_sets_own_unbound(root)
     bad_gate_embedded_accuracy_cases_are_the_archived_ones = _gate_embedded_accuracy_cases_are_the_archived_ones_unbound(root)
     bad_gate_case_ratio_is_the_quotient_beside_it = _gate_case_ratio_is_the_quotient_beside_it_unbound(root)
@@ -25807,6 +25916,9 @@ def main() -> int:
     for run in accepted_ids:
         if run not in seen:
             checks.append((False, f"versions: no manifest for accepted cycle {run}"))
+        (not bad_gate_embedded_accuracy_is_recomputable_from_its_own_tokens,
+         "a gate's embedded accuracy block is not what its own tokens produce: "
+         + "; ".join(bad_gate_embedded_accuracy_is_recomputable_from_its_own_tokens)),
 
     bad = [msg for ok, msg in checks if not ok]
     report = {"ok": not bad, "run_id": run_id,
