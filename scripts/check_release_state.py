@@ -13638,6 +13638,51 @@ APPROVAL_STAMP_GRANDFATHERED = frozenset(
 )
 
 
+def _approval_repeats_the_one_variable_claim_unbound(root) -> list[str]:
+    """A receipt's approval block must repeat the round's one-variable claim.
+
+    A receipt states the round's discipline twice: ``one_variable`` at the top is
+    the round's own claim that it changed one thing, and ``approval.one_variable``
+    is the same claim as the TL signed it.  Every arm that reads the discipline
+    reads one of the two, so a stanza edited on one side only still reads as a
+    disciplined round -- the approval says the TL blessed one variable while the
+    record beside it says the round was not bound that way.
+
+    Read one relation per receipt: where both values are booleans, they agree.
+
+    Measured: 125 receipts state both, and every pair agrees.
+
+    Not judged: a receipt with no ``approval`` block, either value absent or not
+    a boolean, and a record that is not a JSON object.
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    if not gates.is_dir():
+        return bad
+    for name in ("no_gate.json", "gate.json"):
+        for path in sorted(gates.glob(f"*/{name}")):
+            try:
+                doc = load(path)
+            except (OSError, ValueError):
+                continue
+            if not isinstance(doc, dict):
+                continue
+            approval = doc.get("approval")
+            if not isinstance(approval, dict):
+                continue
+            stated = doc.get("one_variable")
+            signed = approval.get("one_variable")
+            if not isinstance(stated, bool) or not isinstance(signed, bool):
+                continue
+            if stated == signed:
+                continue
+            bad.append(
+                f"gates/{path.parent.name}/{name}: the record says one_variable="
+                f"{stated} but the approval it carries signed one_variable={signed}"
+            )
+    return bad
+
+
 def _approval_stamp_names_the_proposal_it_approved_unbound(root) -> list[str]:
     """A record's approval stamp must name the proposal the record approved.
 
@@ -24074,6 +24119,7 @@ def main() -> int:
     bad_landed_files_are_the_files_its_proposal_filed = _landed_files_are_the_files_its_proposal_filed_unbound(root)
     bad_landed_files_are_files_the_tree_holds = _landed_files_are_files_the_tree_holds_unbound(root)
     bad_approval_stamp_names_approved = _approval_stamp_names_the_proposal_it_approved_unbound(root)
+    bad_approval_one_variable = _approval_repeats_the_one_variable_claim_unbound(root)
     bad_row_branch_denotes_its_round = _row_branch_denotes_its_round_unbound(root)
     bad_base_sha_is_a_commit_the_archive_holds = _base_sha_is_a_commit_the_archive_holds_unbound(root)
     bad_accuracy_receipt_names_artifacts_the_archive_holds = _accuracy_receipt_names_artifacts_the_archive_holds_unbound(root)
@@ -24921,6 +24967,9 @@ def main() -> int:
         (not bad_approval_stamp_names_approved,
          "an approval stamp names a proposal the record did not approve: "
          + "; ".join(bad_approval_stamp_names_approved)),
+        (not bad_approval_one_variable,
+         "an approval block repeats a one-variable claim its record contradicts: "
+         + "; ".join(bad_approval_one_variable)),
         (not bad_row_branch_denotes_its_round,
          "a row's branch denotes no commit of its round: "
          + "; ".join(bad_row_branch_denotes_its_round)),

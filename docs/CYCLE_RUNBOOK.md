@@ -59406,3 +59406,18 @@ ledger 里同名 `.txt`、gate 下同名普通文件都不算数，都会立刻�
   A220 filed-approval 与 A56 landed-commit 缩写）。
 - 无 perf 主张，`perf_index: null`，ledger `decision: rejected`，`tl_signoff: APPROVED`；
   版本链不推进（仍 v011），B8 仍为 v011 冻结的 `78.76`；`prerelease` 推进到本轮产物提交。
+
+## 8.252 第 204307 轮：批准块必须重复本轮的“单变量”主张
+
+- 探测（先于取锁，只读）：125 份回执同时写出 `one_variable` 与
+  `approval.one_variable`。已有臂各自读其中一侧（有的读裁决、有的读提案），
+  但没有一个把“轮自己的主张”与“TL 签下的主张”放在一起比。
+- 新臂 `_approval_repeats_the_one_variable_claim_unbound`
+  （`scripts/check_release_state.py`，插在 `_approval_stamp_names_the_proposal_it_approved_unbound`
+  之前，接线紧随 `bad_approval_stamp_names_approved`）：两侧都写成布尔时，
+  若只在一边改成“否”，读那一边的臂全都自洽通过，而回执其实已经在说
+  “TL 批的是一件事、记录写的是另一件事”。
+- 判读口径：两侧都是布尔才比；`approval` 缺席或不是对象、任一侧缺席或不是布尔、
+  回执不是 JSON 对象都不判——缺席不是对单变量的声明。
+- 实测：125 份里 125 份两侧相符，0 破，无需豁免名单。
+- 新增用例 `tests/test_check_release_state_approval_one_variable.py`（13 个），全绿。
