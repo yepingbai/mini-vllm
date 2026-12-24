@@ -6035,6 +6035,80 @@ def _version_snapshot_follows_the_release_it_records_unbound(root) -> list[str]:
     return bad
 
 
+def _version_snapshot_follows_the_ledger_row_it_bundles_unbound(root) -> list[str]:
+    """A bundle's snapshot stamp must not precede the ledger row it freezes.
+
+    ``versions/vNNN/manifest.json`` names the ``run_id`` it bundles and stamps
+    ``snapshot_at``; ``benchmarks/ledger/<run_id>.json`` stamps ``created_at`` when
+    its row was written.  One arm compares the manifest's two stamps with each
+    other and another compares the version index with the row's timestamp, but
+    nothing read the bundle against its own row: a snapshot stamped before the row
+    it bundles claims to freeze a record that did not exist yet.
+
+    Measured: 11 bundles, every ``snapshot_at`` at or after the ``created_at`` of
+    the row its ``run_id`` names.
+
+    Not judged: a bundle without a readable ``manifest.json``, a manifest whose
+    ``run_id``/``snapshot_at`` is absent or not a parseable instant, a row that is
+    missing or will not parse, and a row whose ``created_at`` is itself unusable --
+    the arms that report a bundle's shape and its row ownership read those.
+    """
+    bad: list[str] = []
+    versions = Path(root) / "benchmarks" / "results" / "versions"
+    if not versions.is_dir():
+        return bad
+
+    def instant(value):
+        if not isinstance(value, str):
+            return None
+        text = value.strip()
+        if not text:
+            return None
+        try:
+            stamp = datetime.fromisoformat(text.replace("Z", "+00:00"))
+        except ValueError:
+            return None
+        if stamp.tzinfo is None:
+            return None
+        return stamp
+
+    for path in sorted(versions.glob("v*/manifest.json")):
+        try:
+            manifest = load(path)
+        except (OSError, ValueError):
+            continue
+        if not isinstance(manifest, dict):
+            continue
+        run = manifest.get("run_id")
+        if not isinstance(run, str) or not run.strip():
+            continue
+        snapshot = instant(manifest.get("snapshot_at"))
+        if snapshot is None:
+            continue
+        row_path = Path(root) / "benchmarks" / "ledger" / f"{run.strip()}.json"
+        if not row_path.is_file():
+            continue
+        try:
+            row = load(row_path)
+        except (OSError, ValueError):
+            continue
+        if not isinstance(row, dict):
+            continue
+        written = instant(row.get("created_at"))
+        if written is None:
+            continue
+        if snapshot < written:
+            name = manifest.get("version")
+            if not isinstance(name, str) or not name:
+                name = path.parent.name
+            bad.append(
+                f"versions/{name}/manifest.json is snapshotted at "
+                f"{manifest.get('snapshot_at')}, before the ledger row it bundles "
+                f"({row.get('created_at')})"
+            )
+    return bad
+
+
 def _landed_files_are_declared_by_the_round_unbound(root) -> list[str]:
     """A decision's landed files must be the ones the round declares it shipped.
 
@@ -23276,6 +23350,7 @@ def main() -> int:
     bad_version_bundle_lists_only_files_it_holds = _version_bundle_lists_only_files_it_holds_unbound(root)
     bad_version_baseline_ref_is_the_prerelease = _version_baseline_ref_is_the_prerelease_unbound(root)
     bad_version_snapshot_follows_the_release_it_records = _version_snapshot_follows_the_release_it_records_unbound(root)
+    bad_version_snapshot_follows_the_ledger_row_it_bundles = _version_snapshot_follows_the_ledger_row_it_bundles_unbound(root)
     bad_landed_files_are_declared_by_the_round = _landed_files_are_declared_by_the_round_unbound(root)
     bad_version_index_is_stamped_after_its_entries = _version_index_is_stamped_after_its_entries_unbound(root)
     bad_version_index_chain_is_dated_in_rank_order = _version_index_chain_is_dated_in_rank_order_unbound(root)
@@ -24264,6 +24339,9 @@ def main() -> int:
         (not bad_version_snapshot_follows_the_release_it_records,
          "a version bundle is snapshotted before the release it records: "
          + "; ".join(bad_version_snapshot_follows_the_release_it_records)),
+        (not bad_version_snapshot_follows_the_ledger_row_it_bundles,
+         "a version bundle is snapshotted before the ledger row it bundles: "
+         + "; ".join(bad_version_snapshot_follows_the_ledger_row_it_bundles)),
         (not bad_landed_files_are_declared_by_the_round,
          "a decision lands a file the round's changed_files does not declare: "
          + "; ".join(bad_landed_files_are_declared_by_the_round)),

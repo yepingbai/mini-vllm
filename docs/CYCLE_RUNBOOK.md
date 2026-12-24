@@ -58975,3 +58975,16 @@ ledger 里同名 `.txt`、gate 下同名普通文件都不算数，都会立刻�
   版本链不推进（仍 v011），B8 仍为 v011 冻结的 `78.76`。
 - 整片修复后重跑：`6364 passed in 517.20s`，与 `pytest.json` 的 `passed/predicted` 6364 一致，
   上述唯一失败确认是修复前快照的读法问题，不是用例或臂的缺陷。
+
+## 8.221 第 153432 轮：快照不能早于它冻结的那行台账
+
+- 只读探针（锁前）：11 个版本快照的 `snapshot_at` 都不早于其 `run_id` 所指台账行的
+  `created_at`，0 处倒置。
+- 新臂 `_version_snapshot_follows_the_ledger_row_it_bundles_unbound`（`scripts/check_release_state.py`，
+  插在 `_landed_files_are_declared_by_the_round_unbound` 之前）：既有臂只比母版自己的两个时间戳
+  （`created_at` 与 `snapshot_at`），版本索引那侧只比索引与台账行时间戳；没人把「快照」和
+  「它冻结的那行台账」放在一起——快照可以早于它要冻结的记录而两边各自读得通。一个变量：只读这条关系。
+- 判读口径：母版 `run_id` 为字符串、`snapshot_at` 可解析且带时区、对应台账行存在且 `created_at`
+  同样可用时，`snapshot_at` 必须不早于该行的 `created_at`；缺母版、缺 run_id、行缺失、
+  时间戳缺失/不可解析/无时区都不判。
+- 新增用例 `tests/test_check_release_state_bundle_snapshot_row.py`（13 个），全绿。
