@@ -3998,6 +3998,112 @@ def _gate_dir_run_identity_unbound(root) -> list[str]:
     return bad
 
 
+def _sweep_figures_are_the_summary_rows_unbound(root) -> list[str]:
+    """The sweep figures must plot the rows ``summary.csv`` tabulates.
+
+    ``benchmarks/results/figs/s2_batch.svg`` and ``s3_prompt.svg`` sit beside the
+    S2/S3 tables in ``RESULTS.md``: the first draws output tok/s and ITL p50
+    against batch, the second prefill TTFT against the prompt length.  Both are
+    generated from ``summary.csv`` by ``make_report.build_figures``, and no arm
+    read either picture back -- ``perf_trend.svg`` and ``perf_abs.svg`` have
+    their own readers, so these two could draw any curve while the table they
+    illustrate kept printing the measured numbers.  The drawing is not
+    free-hand: the x axis is the row's own batch or prompt length, the tick
+    labels give the y scale, and each colour is one column of the table.
+    Measured: S2 draws 5 output-tok/s and 5 ITL points over its 5 rows, S3 draws
+    3 TTFT points over its 3 rows, and every point decodes to its row's cell.
+
+    Not judged: a scenario with no rows (an empty table has no picture), a cell
+    that is absent or not a number (an absence is not a point), and the figures'
+    own styling -- this arm asks what the pixels say, not how they look.
+    """
+    figures = {
+        "s2_batch.svg": ("S2", "batch", (("out_tok_s", "#2f6fb3"),
+                                         ("itl_p50_ms", "#c8553d"))),
+        "s3_prompt.svg": ("S3", "prompt_len", (("ttft_p50_ms", "#2f6fb3"),)),
+    }
+    csv_path = root / "benchmarks/results/summary.csv"
+    if not csv_path.is_file():
+        return []
+    try:
+        rows = list(csv.DictReader(csv_path.read_text(encoding="utf-8").splitlines()))
+    except (OSError, csv.Error):
+        return []
+
+    def number(row, key):
+        try:
+            return float(str(row.get(key) or "").strip())
+        except (TypeError, ValueError):
+            return None
+
+    bad = []
+    for name, (scenario, xkey, spec) in figures.items():
+        path = root / "benchmarks/results/figs" / name
+        if not path.is_file():
+            continue
+        try:
+            text = path.read_text(errors="replace")
+        except OSError:
+            continue
+        ticks = sorted(((1000.0 if mult else 1.0) * float(value), float(y)) for y, value, mult in
+                       re.findall(r'<text x="54" y="([-\d.]+)"[^>]*>([-\d.]+)(k?)</text>', text))
+        axis = re.search(r'<line x1="([-\d.]+)" y1="([-\d.]+)" x2="([-\d.]+)" y2="[-\d.]+" '
+                         r'stroke="#9aa5b1"', text)
+        if len(ticks) < 2 or axis is None:
+            continue
+        left, base, right = float(axis.group(1)), float(axis.group(2)), float(axis.group(3))
+        (v0, ty0), (v1, ty1) = ticks[0], ticks[-1]
+        if v1 == v0 or ty0 == ty1:
+            continue
+        scale = (ty0 - ty1) / (v1 - v0)
+        drawn = {}
+        for cx, cy, fill in re.findall(
+                r'<circle cx="([-\d.]+)" cy="([-\d.]+)" r="3" fill="(#[0-9a-fA-F]{6})"', text):
+            drawn.setdefault(fill.lower(), []).append((float(cx), float(cy)))
+        wanted = []
+        for key, colour in spec:
+            points = []
+            for row in rows:
+                if str(row.get("scenario") or "").strip() != scenario:
+                    continue
+                x = number(row, xkey)
+                value = number(row, key)
+                if x is None or value is None:
+                    continue
+                points.append((x, value))
+            points.sort()
+            wanted.append((key, colour, points))
+        columns = [x for _, _, points in wanted for x, _ in points]
+        if not columns:
+            continue
+        lo, hi = min(columns), max(columns)
+        if hi == lo:
+            continue
+        span = right - left
+
+        def column_x(x):
+            return left + (x - lo) / (hi - lo) * span
+
+        for key, colour, points in wanted:
+            series = sorted(drawn.get(colour, []))
+            if len(series) != len(points):
+                bad.append(f"figs/{name}: draws {len(series)} {key} points over "
+                           f"{len(points)} {scenario} rows that recorded it")
+                continue
+            for (cx, cy), (x, value) in zip(series, points):
+                plotted = v0 + ((ty0 - 4.0) - cy) / scale
+                tolerance = max(0.5, abs(value) * 5e-3)
+                if abs(plotted - value) > tolerance:
+                    bad.append(f"figs/{name}: the {key} point at x={cx:.1f} plots "
+                               f"{plotted:.3f} over {scenario} {xkey}={x:g}'s {value!r}")
+                    break
+                if abs(cx - column_x(x)) > 2e-1:
+                    bad.append(f"figs/{name}: the {key} point for {xkey}={x:g} sits at "
+                               f"x={cx:.1f} instead of column {column_x(x):.1f}")
+                    break
+    return bad
+
+
 def _perf_abs_figure_points_unbound(root) -> list[str]:
     """The absolute-throughput figure's points must be the throughputs it plots.
 
@@ -25009,6 +25115,7 @@ def main() -> int:
     bad_gate_dir_identity = _gate_dir_run_identity_unbound(root)
     bad_trend_figure = _perf_trend_figure_unbound(root)
     bad_abs_figure = _perf_abs_figure_points_unbound(root)
+    bad_sweep_figures = _sweep_figures_are_the_summary_rows_unbound(root)
     bad_registry_reading = _registry_entry_reading_unbound(root)
     bad_registry_table = _gate_registry_md_table_unbound(root)
     bad_runbook_sequence = _runbook_heading_sequence_unbound(root)
@@ -25503,6 +25610,8 @@ def main() -> int:
                                 + "; ".join(bad_trend_figure)),
         (not bad_abs_figure, "the absolute-throughput figure does not decode to the rows it "
                               "draws: " + "; ".join(bad_abs_figure)),
+        (not bad_sweep_figures, "a sweep figure does not decode to the summary rows it "
+                                 "tabulates: " + "; ".join(bad_sweep_figures)),
         (not bad_registry_reading, "a registry entry's own reading is not its row's: "
                                     + "; ".join(bad_registry_reading)),
         (not bad_registry_table, "the registry page's table is not the registry's "
