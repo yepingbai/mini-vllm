@@ -6109,6 +6109,57 @@ def _version_snapshot_follows_the_ledger_row_it_bundles_unbound(root) -> list[st
     return bad
 
 
+def _digest_row_names_a_file_it_changed_unbound(root) -> list[str]:
+    """A row's recorded digests must be digests of files the row says it changed.
+
+    Some rows carry ``changed_file_sha256``, a per-file digest map the round writes so
+    a reader can tell one revision of a file from another.  The changed-files reader
+    binds the list to the tree, the landed files to the round, and the coverage of the
+    list to an advisory, but nothing read the keys of this map -- so a row can stamp a
+    digest for a file it never lists among the files it changed, and the map reads as
+    evidence of a change the row itself denies.
+
+    Read one relation per row: where a row's ``changed_file_sha256`` is a non-empty
+    mapping and its ``changed_files`` is a non-empty list of strings, every path the
+    digest map keys on must appear in that list.
+
+    Measured: 19 rows state both, and all 40 digests they record name a file the same
+    row lists as changed.
+
+    Not judged: a row without the digest map, a row without a ``changed_files`` list of
+    strings, an empty map or list on either side, a ``changed_files`` that is not a list,
+    and a ledger record that is not a JSON object.
+    """
+    bad: list[str] = []
+    ledger = Path(root) / "benchmarks" / "ledger"
+    if not ledger.is_dir():
+        return bad
+    for path in sorted(ledger.glob("*.json")):
+        try:
+            row = load(path)
+        except (OSError, ValueError):
+            continue
+        if not isinstance(row, dict):
+            continue
+        digests = row.get("changed_file_sha256")
+        changed = row.get("changed_files")
+        if not isinstance(digests, dict) or not digests:
+            continue
+        if (
+            not isinstance(changed, list)
+            or not changed
+            or not all(isinstance(item, str) for item in changed)
+        ):
+            continue
+        for name in digests:
+            if name not in changed:
+                bad.append(
+                    f"{path.stem}: the row stamps a digest for {name!r}, "
+                    "which its changed_files does not list"
+                )
+    return bad
+
+
 def _landed_files_are_declared_by_the_round_unbound(root) -> list[str]:
     """A decision's landed files must be the ones the round declares it shipped.
 
@@ -23762,6 +23813,7 @@ def main() -> int:
     bad_version_snapshot_follows_the_release_it_records = _version_snapshot_follows_the_release_it_records_unbound(root)
     bad_version_snapshot_follows_the_ledger_row_it_bundles = _version_snapshot_follows_the_ledger_row_it_bundles_unbound(root)
     bad_landed_files_are_declared_by_the_round = _landed_files_are_declared_by_the_round_unbound(root)
+    bad_digest_row_names_a_file_it_changed = _digest_row_names_a_file_it_changed_unbound(root)
     bad_version_index_is_stamped_after_its_entries = _version_index_is_stamped_after_its_entries_unbound(root)
     bad_version_index_chain_is_dated_in_rank_order = _version_index_chain_is_dated_in_rank_order_unbound(root)
     bad_version_index_label_is_its_rank = _version_index_label_is_its_rank_unbound(root)
@@ -24779,6 +24831,9 @@ def main() -> int:
         (not bad_landed_files_are_declared_by_the_round,
          "a decision lands a file the round's changed_files does not declare: "
          + "; ".join(bad_landed_files_are_declared_by_the_round)),
+        (not bad_digest_row_names_a_file_it_changed,
+         "a row stamps a digest for a file it does not say it changed: "
+         + "; ".join(bad_digest_row_names_a_file_it_changed)),
         (not bad_version_index_is_stamped_after_its_entries,
          "the version index is stamped before the newest release it lists: "
          + "; ".join(bad_version_index_is_stamped_after_its_entries)),

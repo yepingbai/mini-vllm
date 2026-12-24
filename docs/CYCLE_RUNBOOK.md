@@ -59216,3 +59216,19 @@ ledger 里同名 `.txt`、gate 下同名普通文件都不算数，都会立刻�
   A220 filed-approval 与 A56 landed-commit 缩写）。
 - 无 perf 主张，`perf_index: null`，ledger `decision: rejected`，`tl_signoff: APPROVED`；
   版本链不推进（仍 v011），B8 仍为 v011 冻结的 `78.76`；`prerelease` 推进到本轮产物提交。
+
+## 8.239 第 183620 轮：写下摘要的文件必须是这轮说它改过的文件
+
+- 探测（先于取锁，只读）：部分台账行带 `changed_file_sha256`——一张逐文件摘要表，
+  写给需要区分文件两个版本的人。已有臂把 `changed_files` 绑到树上、把 `landed.files`
+  绑到轮次、把清单覆盖度留成建议项，但没有一个读这张表的键。
+- 新臂 `_digest_row_names_a_file_it_changed_unbound`（`scripts/check_release_state.py`，
+  插在 `_landed_files_are_declared_by_the_round_unbound` 之前，接线紧随
+  `bad_landed_files_are_declared_by_the_round`）：一行可以为一个它从未列入
+  `changed_files` 的文件写下摘要，于是这张表看上去像「某项改动的证据」，
+  而行自己否认改过它。一个变量：只读行自己摘要表的键。
+- 判读口径：`changed_file_sha256` 为非空映射、且 `changed_files` 为非空字符串列表时，
+  映射的每个键都必须在清单里；缺映射、空映射、缺清单、空清单、清单不是列表、
+  清单含非字符串、映射不是映射、解析失败都不判。
+- 实测：19 行两侧俱全，40 条摘要全部指向该行自己列出的文件。
+- 新增用例 `tests/test_check_release_state_changed_file_digests.py`（13 个），全绿。
