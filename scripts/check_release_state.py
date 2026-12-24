@@ -3257,6 +3257,63 @@ def _live_cycle_accuracy_total_is_the_golden_sweep_unbound(root) -> list[str]:
     return bad
 
 
+def _live_accuracy_passed_is_its_own_fraction_unbound(root) -> list[str]:
+    """A plotted accuracy's ``passed`` must be the one its own fraction makes.
+
+    ``live-cycles-data.js`` prints each round's accuracy as ``exact`` over
+    ``total`` with a boolean ``passed``, and the live page colours the round by
+    that boolean.  The arm that reads the page compares the triple to the ledger
+    row's, so a row that prints 11/12 as ``passed: true`` -- and records the same
+    triple -- stays green: nothing recomputed the flag from the two numbers the
+    page itself publishes.  A round marked passed over a fraction that is not
+    whole reads as a clean precision run it did not have.
+    Measured: 124 plotted cycles carry two integer counts and a boolean flag, and
+    every flag is ``exact == total``, 0 breaks.
+
+    Not judged: the cycles whose counts or flag are absent or not integers/booleans
+    (an absence is not a fraction, and this arm reads only the page's own
+    arithmetic), and the rows the page arm already binds -- this arm asks what the
+    numbers say, not what the row says.
+    """
+    bad: list[str] = []
+    path = Path(root) / "benchmarks" / "results" / "dashboard" / "live-cycles-data.js"
+    if not path.exists():
+        return bad
+    try:
+        text = path.read_text()
+    except OSError as exc:
+        return [f"live-cycles-data.js is unreadable: {exc}"]
+    start, end = text.find("{"), text.rfind("}")
+    if start < 0 or end <= start:
+        return ["live-cycles-data.js carries no payload"]
+    try:
+        data = json.loads(text[start:end + 1])
+    except ValueError as exc:
+        return [f"live-cycles-data.js does not parse as json: {exc}"]
+    cycles = data.get("cycles") if isinstance(data, dict) else None
+    if not isinstance(cycles, list):
+        return ["live-cycles-data.js carries no cycles list"]
+    for cycle in cycles:
+        if not isinstance(cycle, dict):
+            continue
+        block = cycle.get("accuracy")
+        if not isinstance(block, dict):
+            continue
+        exact = block.get("exact")
+        total = block.get("total")
+        passed = block.get("passed")
+        if not isinstance(exact, int) or isinstance(exact, bool):
+            continue
+        if not isinstance(total, int) or isinstance(total, bool):
+            continue
+        if not isinstance(passed, bool):
+            continue
+        if passed != (exact == total):
+            bad.append(f"{cycle.get('run_id') or '<unnamed>'}: the page marks the round "
+                       f"passed={passed} over {exact}/{total}")
+    return bad
+
+
 def _live_cycles_entry_unbound(root) -> list[str]:
     """Every cycle the dashboard plots must be the ledger row it came from.
 
@@ -24830,6 +24887,7 @@ def main() -> int:
     bad_version_readme = _version_readme_unbound(root)
     bad_gate_registry = _gate_registry_tally_unbound(root)
     bad_live_cycles = _live_cycles_entry_unbound(root)
+    bad_live_accuracy_passed = _live_accuracy_passed_is_its_own_fraction_unbound(root)
     bad_live_accuracy_total = _live_cycle_accuracy_total_is_the_golden_sweep_unbound(root)
     bad_live_case_ratio = _live_case_ratio_is_recomputable_from_its_own_readings_unbound(root)
     bad_live_cycle_stamp = _live_cycle_stamp_is_the_minute_its_timestamp_names_unbound(root)
@@ -25312,6 +25370,9 @@ def main() -> int:
         (not bad_live_accuracy_total,
          "the dashboard divides a plotted accuracy by a sweep the golden set does not hold: "
          + "; ".join(bad_live_accuracy_total)),
+        (not bad_live_accuracy_passed,
+         "a plotted accuracy's passed flag is not the one its own fraction makes: "
+         + "; ".join(bad_live_accuracy_passed)),
         (not bad_live_cycle_cv_max,
          "the dashboard plots a cv_max that is not its worst case: "
          + "; ".join(bad_live_cycle_cv_max)),
