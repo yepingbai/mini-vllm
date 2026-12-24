@@ -59693,3 +59693,23 @@ ledger 里同名 `.txt`、gate 下同名普通文件都不算数，都会立刻�
   其中 A220 是本轮自身的 filed-approval 建议项，历轮同形）。
 - 无 perf 主张，`perf_index: null`，ledger `decision: rejected`，`tl_signoff: REJECTED`，
   版本链不推进（仍为 v011），B8 仍为 v011 冻结的 `78.76`。
+
+## 8.262 第 001208 轮：门禁内嵌的 accuracy 用例必须是 golden 集自己的题
+
+- 探测（取锁后，只读）：`comparison.json` 内嵌的 `accuracy` 块自 235558 起已被
+  逐 token 重算，但那块里的用例**题面**从没被核对过——既有的
+  `_gate_accuracy_cases_are_the_golden_sets_own_unbound` 只 glob `*/accuracy.json`
+  sidecar。于是一个门可以内嵌 12 个“一致”的用例，而题目本身与
+  `benchmarks/golden/golden.json` 的 `accuracy_cases` 不是同一批。
+- 新臂 `_gate_embedded_accuracy_cases_are_the_golden_sets_own_unbound`
+  （`scripts/check_release_state.py`，插在
+  `_gate_accuracy_cases_are_the_golden_sets_own_unbound` 之前，
+  接线紧随 `bad_gate_accuracy_cases_are_the_golden_sets_own`）。
+- 判读口径：逐例比对 `id` / `prompt` / `expected_token_ids` 三件套与 golden 集
+  同 id 用例是否一致；golden 集缺该 id、或三件套任一不等，即记一破。
+- 实测：72 个内嵌 `mode: exact` 的 12 例 accuracy 块，逐例三件套全部对得上，0 破。
+- 新增用例 13 个全绿（`tests/test_check_release_state_embedded_golden_cases.py`，
+  最后一个用例跑真实档案）。
+- 同轮被否的提案：`base_sha` 必须是台账行与决策文件共同的 base（72/0，但
+  13219 行与 14217 行的臂已读同一对）；`approval.approved_by` 必须是 `tl`
+  （常量关系，多行同形，不具备判读价值）。
