@@ -16092,6 +16092,56 @@ def _accuracy_flag_is_the_verdict_its_own_block_records_unbound(root) -> list[st
     return bad
 
 
+def _pytest_exit_code_is_the_verdict_its_counts_state_unbound(root) -> list[str]:
+    """A suite record's exit code must be the verdict its own counts state.
+
+    ``gates/<run>/pytest.json`` records the process exit as ``exit_code`` beside
+    the counts it read out of the run (``passed``, ``failed``, ``errors``).  The
+    counts are read by every arm that judges a slice, and the exit code was read
+    by nothing at all, so a record can report a red suite while claiming the
+    command exited 0 -- or a green one that exited non-zero -- and the reviewer
+    who greps the exit code sees a clean run over a suite that failed.
+
+    Read one relation per record: ``exit_code == 0`` exactly when the record
+    reports no failure and no error.  A record that states some of the three but
+    not all is not judged, since a missing count is not a claim of zero.
+
+    Measured: 62 archived records state ``exit_code`` and every one of them is 0;
+    61 also state ``failed`` and ``errors``, and no record reports a failure
+    beside a clean exit.  The archive holds no red slice, so the reader has never
+    had to fire, which is exactly why the pair was never compared.
+
+    Not judged: a record without ``exit_code``, a non-integer exit code (a
+    boolean is not an exit status), and a record missing either count.
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    if not gates.is_dir():
+        return bad
+    for path in sorted(gates.glob("*/pytest.json")):
+        doc = load(path)
+        if not isinstance(doc, dict):
+            continue
+        code = doc.get("exit_code")
+        if isinstance(code, bool) or not isinstance(code, int):
+            continue
+        failed = doc.get("failed")
+        errors = doc.get("errors")
+        if isinstance(failed, bool) or not isinstance(failed, int):
+            continue
+        if isinstance(errors, bool) or not isinstance(errors, int):
+            continue
+        clean = failed == 0 and errors == 0
+        if (code == 0) == clean:
+            continue
+        bad.append(
+            f"gates/{path.parent.name}/pytest.json states exit_code {code} "
+            f"beside failed={failed} and errors={errors}: the exit status and "
+            f"the counts describe different runs"
+        )
+    return bad
+
+
 def _pytest_suite_size_is_the_counts_it_reports_unbound(root) -> list[str]:
     """A pytest record's ``suite_size`` must be the tests its own counts add up to.
 
@@ -24378,6 +24428,7 @@ def main() -> int:
     bad_test_flag_is_the_verdict_its_own_suite_records = _test_flag_is_the_verdict_its_own_suite_records_unbound(root)
     bad_accuracy_flag_is_the_verdict_its_own_block_records = _accuracy_flag_is_the_verdict_its_own_block_records_unbound(root)
     bad_pytest_suite_size_is_the_counts_it_reports = _pytest_suite_size_is_the_counts_it_reports_unbound(root)
+    bad_pytest_exit_code = _pytest_exit_code_is_the_verdict_its_counts_state_unbound(root)
     bad_pytest_new_tests_are_the_growth_it_reports = _pytest_new_tests_are_the_growth_it_reports_unbound(root)
     bad_quoted_result_line_is_the_passed_count_beside_it = _quoted_result_line_is_the_passed_count_beside_it_unbound(root)
     bad_receipt_suite_size_is_the_counts_it_reports = _receipt_suite_size_is_the_counts_it_reports_unbound(root)
@@ -25313,6 +25364,9 @@ def main() -> int:
         (not bad_pytest_suite_size_is_the_counts_it_reports,
          "a pytest record's suite size is not the counts it reports: "
          + "; ".join(bad_pytest_suite_size_is_the_counts_it_reports)),
+        (not bad_pytest_exit_code,
+         "a pytest record's exit code is not the verdict its counts state: "
+         + "; ".join(bad_pytest_exit_code)),
         (not bad_pytest_new_tests_are_the_growth_it_reports,
          "a pytest record's new-test count is not the growth it reports: "
          + "; ".join(bad_pytest_new_tests_are_the_growth_it_reports)),
