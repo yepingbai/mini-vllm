@@ -1,0 +1,49 @@
+{
+ "branch": "bench-dev-improved-005401-agent1",
+ "cycle": "005401",
+ "filed_at": "2026-12-25T00:55:10+08:00",
+ "proposals": [
+  {
+   "filed_at": "2026-12-25T00:55:10+08:00",
+   "id": "005401-p1",
+   "lane": "verification",
+   "measured": {
+    "binds": 93,
+    "breaks": 0,
+    "detail": "93 条带数值 cv_max 的 cycle 全部逐位等于自身 cases 里最大的 cv；既有臂只把 cycle 绑到台账行，从不读 cv_max"
+   },
+   "one_variable": true,
+   "read_only": true,
+   "relation": "dashboard/live-cycles-data.js cycles[].cv_max -> max(cycles[].cases[].cv)",
+   "title": "看板 live 数据里每条 cycle 的 cv_max 必须是它自己最坏的那一例"
+  },
+  {
+   "filed_at": "2026-12-25T00:55:10+08:00",
+   "id": "005401-p2",
+   "lane": "evidence",
+   "measured": {
+    "binds": 93,
+    "breaks": 93,
+    "detail": "页面写的是分数，台账多数行根本没有 cv_max，口径不同，否"
+   },
+   "one_variable": true,
+   "read_only": true,
+   "relation": "live cycles[].cv_max -> ledger row cv_max",
+   "title": "cv_max 必须是台账行里的百分比口径"
+  },
+  {
+   "filed_at": "2026-12-25T00:55:10+08:00",
+   "id": "005401-p3",
+   "lane": "release",
+   "measured": {
+    "binds": 677,
+    "breaks": 184,
+    "detail": "184 份不一致（历史记录只留 id + landed，标题留空或改写），噪声过大，否"
+   },
+   "one_variable": true,
+   "read_only": true,
+   "relation": "proposals_decision.json approved.title -> proposals.json [id].title",
+   "title": "proposals_decision 的 approved.title 必须是提案的标题"
+  }
+ ]
+}
