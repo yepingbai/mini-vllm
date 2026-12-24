@@ -58650,3 +58650,16 @@ ledger 里同名 `.txt`、gate 下同名普通文件都不算数，都会立刻�
 其记录不是该轮 `pytest.json`，按不可改写的既成事实列入
 `RUNBOOK_PASS_COUNT_GRANDFATHERED`。新增 `tests/test_check_release_state_runbook_pass_counts.py`
 （13 个用例）。
+
+## 8.196 第 103224 轮：收敛结果与发布
+
+- 施工提交 `af80c4ce`（收尾段通过数臂 + 13 个用例 + 8.195 节），T+0m48s，显著在 T+6 盒内；
+  产物提交为 `35999d37`（提案、裁决、`no_gate.json`、`pytest.json`、台账行、发布投影）。
+- 切片：386 → 387 个文件（新增 1 个测试模块），`6191 + 13 = 6204`；
+  实际全量切片 `6204 passed in 611.67s`，与 `pytest.json` 的预测一致。
+- `check_release_state.py --ref HEAD` → `problems: []`；
+  `check_evidence.py benchmarks/results/gates/103224 benchmarks/ledger/103224.json`
+  → `RESULT: PASS`，`ERRORS: 0`，`WARNINGS: 1093`（既有建议项 + 本轮自身两条同形建议项：
+  A220 filed-approval 与 A56 landed-commit 缩写，历轮同形）。
+- 无 perf 主张，`perf_index: null`，ledger `decision: rejected`，`tl_signoff: APPROVED`（提案批准，
+  裁决为 rejected），版本链不推进（仍为 v011），B8 仍为 v011 冻结的 `78.76`；`prerelease` 推进到本轮产物提交。
