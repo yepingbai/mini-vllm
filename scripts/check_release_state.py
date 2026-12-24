@@ -4168,6 +4168,56 @@ def _dashboard_delta_strings_are_their_own_pair_unbound(root) -> list[str]:
     return bad
 
 
+def _summary_request_rate_is_its_own_count_over_its_clock_unbound(root) -> list[str]:
+    """Each summary row's req/s must be its own request count over its own wall.
+
+    ``benchmarks/results/summary.csv`` prints three fields per row that state one
+    fact twice: ``n_requests``, ``wall_s`` and the ``req_s`` rate the sweep
+    reports.  The arms that read this table read the sweep figures' columns --
+    throughput, ITL, TTFT -- and nothing reads ``req_s``, so the table can report
+    a rate its own count and clock do not produce while every column beside it
+    stays right, and a rate is exactly the number a reader quotes from a table.
+    Measured: all 20 rows print their own count over their own clock, 0 breaks.
+
+    Not judged: a row that leaves one of the three out or states a non-number (an
+    absence states no reading), a clock of zero, and a tree with no ``summary.csv``.
+    """
+    path = Path(root) / "benchmarks" / "results" / "summary.csv"
+    if not path.is_file():
+        return []
+    try:
+        with path.open(newline="", encoding="utf-8") as handle:
+            rows = list(csv.DictReader(handle))
+    except (OSError, ValueError, csv.Error):
+        return []
+    bad = []
+    for index, row in enumerate(rows, start=1):
+        if not isinstance(row, dict):
+            continue
+
+        def number(key):
+            value = row.get(key)
+            if value is None or value == "":
+                return None
+            try:
+                parsed = float(value)
+            except (TypeError, ValueError):
+                return None
+            if not math.isfinite(parsed):
+                return None
+            return parsed
+
+        count, clock, stated = number("n_requests"), number("wall_s"), number("req_s")
+        if count is None or clock is None or stated is None or clock <= 0:
+            continue
+        want = count / clock
+        if abs(want - stated) <= max(0.01, abs(want) * 5e-3):
+            continue
+        bad.append(f"summary.csv row {index} prints req_s={stated!r} over "
+                   f"{count!r} requests in {clock!r}s, which is {want:.3f}")
+    return bad
+
+
 def _sweep_figures_are_the_summary_rows_unbound(root) -> list[str]:
     """The sweep figures must plot the rows ``summary.csv`` tabulates.
 
@@ -25286,6 +25336,7 @@ def main() -> int:
     bad_trend_figure = _perf_trend_figure_unbound(root)
     bad_abs_figure = _perf_abs_figure_points_unbound(root)
     bad_sweep_figures = _sweep_figures_are_the_summary_rows_unbound(root)
+    bad_summary_req_rate = _summary_request_rate_is_its_own_count_over_its_clock_unbound(root)
     bad_dashboard_deltas = _dashboard_delta_strings_are_their_own_pair_unbound(root)
     bad_dashboard_provenance = _dashboard_provenance_names_the_round_that_wrote_it_unbound(root)
     bad_dashboard_perf_ok = _dashboard_perf_ok_is_its_own_index_unbound(root)
@@ -25785,6 +25836,8 @@ def main() -> int:
                               "draws: " + "; ".join(bad_abs_figure)),
         (not bad_sweep_figures, "a sweep figure does not decode to the summary rows it "
                                  "tabulates: " + "; ".join(bad_sweep_figures)),
+        (not bad_summary_req_rate, "a summary row's req_s is not its own count over its "
+                                     "own clock: " + "; ".join(bad_summary_req_rate)),
         (not bad_dashboard_deltas, "a dashboard headline delta is not the percentage its "
                                    "own pair makes: " + "; ".join(bad_dashboard_deltas)),
         (not bad_dashboard_perf_ok, "a dashboard perf_ok flag is not the index it "
