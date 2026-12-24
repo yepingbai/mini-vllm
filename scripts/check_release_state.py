@@ -4168,6 +4168,61 @@ def _dashboard_delta_strings_are_their_own_pair_unbound(root) -> list[str]:
     return bad
 
 
+def _registry_pins_the_ledger_it_was_built_from_unbound(root) -> list[str]:
+    """A published registry's ledger digest must still name the ledger it sits beside.
+
+    ``benchmarks/results/gate_registry.json`` pins the archive it was built from
+    in ``ledger_digest`` -- a SHA-256 over every ``benchmarks/ledger/*.json`` file
+    name and body -- and ``GATE_REGISTRY.md`` prints the same string in its prose.
+    The digest is what lets a reader tell whether the table beside the ledger is
+    the table of *that* ledger; nothing in the checker reads it, so a table and a
+    page can both carry a digest of a ledger that has since gained rows, and the
+    published pair would keep claiming it summarizes the archive it no longer does.
+    Measured: the registry and its page state the same digest, and it is the
+    digest of the 1804 ledger files in the tree, 0 breaks.
+
+    Not judged: a tree without the registry or without its page, a digest that is
+    absent or not of the ``sha256:`` form, and a tree with no ledger directory.
+    """
+    ledger = Path(root) / "benchmarks" / "ledger"
+    registry = Path(root) / "benchmarks" / "results" / "gate_registry.json"
+    page = Path(root) / "benchmarks" / "results" / "GATE_REGISTRY.md"
+    if not ledger.is_dir() or not registry.is_file():
+        return []
+    doc = load(registry)
+    if not isinstance(doc, dict):
+        return []
+    stated = doc.get("ledger_digest")
+    if not isinstance(stated, str) or not re.fullmatch(r"sha256:[0-9a-f]{64}", stated.strip()):
+        return []
+    stated = stated.strip()
+    try:
+        names = sorted(ledger.glob("*.json"))
+        sha = hashlib.sha256()
+        for path in names:
+            sha.update(path.name.encode("utf-8"))
+            sha.update(b"\0")
+            sha.update(path.read_bytes())
+            sha.update(b"\0")
+    except OSError:
+        return []
+    bad = []
+    fresh = "sha256:" + sha.hexdigest()
+    if fresh != stated:
+        bad.append(f"gate_registry.json pins the ledger as {stated}, but the {len(names)} "
+                   f"files beside it digest to {fresh}")
+    if page.is_file():
+        try:
+            text = page.read_text(encoding="utf-8")
+        except OSError:
+            text = ""
+        printed = re.findall(r"sha256:[0-9a-f]{64}", text)
+        if printed and stated not in printed:
+            bad.append(f"GATE_REGISTRY.md prints {printed[0]} while the registry beside it "
+                       f"states {stated}")
+    return bad
+
+
 def _summary_p99_fits_inside_the_clock_it_ran_in_unbound(root) -> list[str]:
     """A summary row's p99 end-to-end latency cannot outlast the clock it ran in.
 
@@ -25534,6 +25589,7 @@ def main() -> int:
     bad_summary_total_throughput = _summary_total_throughput_counts_both_phases_unbound(root)
     bad_summary_decode_rate = _summary_decode_rate_never_exceeds_its_total_unbound(root)
     bad_summary_p99_fits = _summary_p99_fits_inside_the_clock_it_ran_in_unbound(root)
+    bad_registry_pins = _registry_pins_the_ledger_it_was_built_from_unbound(root)
     bad_dashboard_deltas = _dashboard_delta_strings_are_their_own_pair_unbound(root)
     bad_dashboard_provenance = _dashboard_provenance_names_the_round_that_wrote_it_unbound(root)
     bad_dashboard_perf_ok = _dashboard_perf_ok_is_its_own_index_unbound(root)
@@ -26046,6 +26102,9 @@ def main() -> int:
         (not bad_summary_p99_fits, "a summary row's p99 end-to-end latency outlasts "
                                       "the wall clock it ran in: "
                                       + "; ".join(bad_summary_p99_fits)),
+        (not bad_registry_pins, "a published registry does not pin the ledger it sits "
+                                  "beside: "
+                                  + "; ".join(bad_registry_pins)),
         (not bad_dashboard_deltas, "a dashboard headline delta is not the percentage its "
                                    "own pair makes: " + "; ".join(bad_dashboard_deltas)),
         (not bad_dashboard_perf_ok, "a dashboard perf_ok flag is not the index it "
