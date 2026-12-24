@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-25T01:54:28+0800",
+ "generated_at": "2026-12-25T02:14:23+0800",
  "git": {
-  "branch": "bench-dev-improved-015356-agent1",
-  "head_sha": "eb6894d8",
-  "head_subject": "check_release_state: a plotted accuracy divides by the golden sweep"
+  "branch": "bench-dev-improved-021353-agent1",
+  "head_sha": "268daee2",
+  "head_subject": "check_release_state: a plotted accuracy's passed flag is its own fraction"
  },
  "summary": {
-  "cycles": 1793,
+  "cycles": 1794,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 1.0995477010754384,
@@ -21527,6 +21527,18 @@
    "n": 1793,
    "run_id": "015356",
    "created_at": "2026-12-25T01:54:24+0800",
+   "decision": "rejected",
+   "perf_index": null,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 1794,
+   "run_id": "021353",
+   "created_at": "2026-12-25T02:14:20+0800",
    "decision": "rejected",
    "perf_index": null,
    "cumulative": 2.8371683108159402,
