@@ -59113,3 +59113,15 @@ ledger 里同名 `.txt`、gate 下同名普通文件都不算数，都会立刻�
   A220 filed-approval 与 A56 landed-commit 缩写）。
 - 无 perf 主张，`perf_index: null`，ledger `decision: rejected`，`tl_signoff: APPROVED`；
   版本链不推进（仍 v011），B8 仍为 v011 冻结的 `78.76`；`prerelease` 推进到本轮产物提交。
+
+## 8.231 第 172458 轮：no_gate 台账行不许带测量块
+
+- 探测（先于取锁，只读）：1621 行台账 `kind` 为 `no_gate`，其中 0 行携带非空 `metrics`。
+  已有臂把 `metrics` 与收据、精度、B8 来历互相读，没人把 `metrics` 读回该行自己的 `kind`。
+- 新臂 `_no_gate_row_carries_no_measurement_unbound`（`scripts/check_release_state.py`，
+  插在 `_decision_rejects_only_ids_it_filed_unbound` 之后）：行上同时有 `kind`（跑没跑计时门禁）
+  与 `metrics`（趋势页读的测量块），二者互不校验，于是没跑门禁的轮次可以带一份测量，
+  趋势页便会计入一个该行自陈并未产生的数字，而行本身读得通。一个变量：只读 `kind` 与 `metrics` 的关系。
+- 判读口径：`kind` 恰为 `no_gate` 且 `metrics` 是非空对象才判；无 `kind`、其它 `kind`、
+  `metrics` 缺失/null/空/非对象都不判。
+- 新增用例 `tests/test_check_release_state_no_gate_metrics.py`（13 个），全绿。

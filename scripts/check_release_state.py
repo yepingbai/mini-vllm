@@ -15085,6 +15085,45 @@ DECISION_FILING_GRANDFATHERED = frozenset({"134302", "145004"})
 # files, so the round is read by the arm below only as itself.
 DECISION_REJECTION_GRANDFATHERED = frozenset({"073020"})
 
+def _no_gate_row_carries_no_measurement_unbound(root) -> list[str]:
+    """A row filed as ``no_gate`` may not carry a ``metrics`` block.
+
+    ``benchmarks/ledger/<run>.json`` stamps both ``kind`` -- ``gate`` when the
+    round ran the timing gate, ``no_gate`` when it did not -- and ``metrics``,
+    the measurement block the trend pages read.  The arms read the metrics
+    against the receipt, the accuracy and the B8 provenance, but nothing read
+    them back against the row's own ``kind``, so a round that never ran the gate
+    can file a measurement: the trend page then counts a figure whose round
+    states it produced none, and the row reads fine on its own terms.
+
+    Read one fact per row: a row whose ``kind`` is ``no_gate`` must not carry a
+    non-empty ``metrics`` object.  Measured: 1621 rows are filed as ``no_gate``
+    and not one of them carries a measurement.
+
+    Not judged: a row without ``kind``, a row of another kind, and a ``metrics``
+    value that is absent, null, empty or not an object.
+    """
+    bad: list[str] = []
+    ledger = Path(root) / "benchmarks" / "ledger"
+    if not ledger.is_dir():
+        return bad
+    for path in sorted(ledger.glob("*.json")):
+        row = load(path)
+        if not isinstance(row, dict):
+            continue
+        if row.get("kind") != "no_gate":
+            continue
+        metrics = row.get("metrics")
+        if not isinstance(metrics, dict) or not metrics:
+            continue
+        bad.append(
+            f"benchmarks/ledger/{path.name} is filed as kind=no_gate but carries "
+            f"metrics for {len(metrics)} case(s)"
+        )
+    return bad
+
+
+
 
 def _decision_rejects_only_ids_it_filed_unbound(root) -> list[str]:
     """A decision may only reject a proposal id it also files.
@@ -23527,6 +23566,7 @@ def main() -> int:
     bad_pytest_baseline_files_are_the_previous_round_suite = _pytest_baseline_files_are_the_previous_round_suite_unbound(root)
     bad_decision_files_the_proposals_the_round_wrote = _decision_files_the_proposals_the_round_wrote_unbound(root)
     bad_decision_rejects_an_unknown_id = _decision_rejects_only_ids_it_filed_unbound(root)
+    bad_no_gate_row_carries_no_measurement = _no_gate_row_carries_no_measurement_unbound(root)
     bad_decision_approves_a_proposal_it_files = _decision_approves_a_proposal_it_files_unbound(root)
     bad_receipt_files_the_proposals_the_round_wrote = _receipt_files_the_proposals_the_round_wrote_unbound(root)
     bad_receipt_approves_the_proposal_its_decision_approved = _receipt_approves_the_proposal_its_decision_approved_unbound(root)
@@ -24406,6 +24446,9 @@ def main() -> int:
         (not bad_decision_rejects_an_unknown_id,
          "a decision rejects a proposal it never files: "
          + "; ".join(bad_decision_rejects_an_unknown_id)),
+        (not bad_no_gate_row_carries_no_measurement,
+         "a no_gate row carries a measurement it never took: "
+         + "; ".join(bad_no_gate_row_carries_no_measurement)),
         (not bad_decision_approves_a_proposal_it_files,
          "a decision approves a proposal it does not file: "
          + "; ".join(bad_decision_approves_a_proposal_it_files)),
