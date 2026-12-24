@@ -1,0 +1,43 @@
+{
+ "approved": {
+  "id": "003310-p1",
+  "landed": {
+   "commit": "f8be6d607",
+   "files": [
+    "benchmarks/ledger/003310.json",
+    "benchmarks/results/gates/003310/no_gate.json",
+    "benchmarks/results/gates/003310/proposals.json",
+    "benchmarks/results/gates/003310/proposals_decision.json",
+    "benchmarks/results/gates/003310/pytest.json",
+    "docs/CYCLE_RUNBOOK.md",
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_regenerated_dashboard.py"
+   ]
+  },
+  "title": "说发布重生成过产物的记录必须点名看板那一页"
+ },
+ "base_sha": "046cbbb60e7883a5bac982cb6384ec79d4d8c9f7",
+ "branch": "bench-dev-improved-003310-agent1",
+ "cycle": "003310",
+ "decided_at": "2026-12-25T00:34:40+08:00",
+ "filed": [
+  "003310-p1",
+  "003310-p2",
+  "003310-p3"
+ ],
+ "lane_count": 3,
+ "one_variable": true,
+ "rejected": [
+  {
+   "id": "003310-p2",
+   "reason": "清单集合随发布年代变化，非固定关系，易误伤旧轮"
+  },
+  {
+   "id": "003310-p3",
+   "reason": "门禁目录从不在清单里，属同义反复"
+  }
+ ],
+ "run_id": "003310",
+ "tl_approval": "APPROVED:003310-p1",
+ "tl_signoff": "APPROVED"
+}
