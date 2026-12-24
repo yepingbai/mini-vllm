@@ -20189,6 +20189,70 @@ def _approved_proposal_is_one_the_aggregate_filed_unbound(root) -> list[str]:
     return bad
 
 
+def _row_names_the_proposal_the_round_approved_unbound(root) -> list[str]:
+    """A ledger row's ``proposal_id`` must name the proposal the round approved.
+
+    The row is the receipt: it says which proposal the round took, and every later
+    reader -- the boards, the trend page, the round's own runbook section -- quotes
+    the row rather than reopening the decision.  The arms that read the id compare
+    it to the round's name and to the legacy ``tl_proposal_id`` spelling, so the
+    two records can name different proposals and each still read correctly on its
+    own: the decision would approve one lane's work while the row attributes the
+    merge to another.  Read one relation per row: the ``proposals_decision.json``
+    filed in the row's own gate directory approves the proposal the row names
+    (equal ids, or the decision's longer spelling of the same name -- 151003
+    files the qualified ``151003-profile-attribution`` where its row states the
+    bare ``profile-attribution``).
+
+    Measured: 985 rows name an approval and file a decision that names one, and
+    all 985 name the same proposal.
+
+    Not judged: a row with no id, a blank one, the ``none`` sentinel older rows
+    write when they approved nothing, a row whose directory files no decision, and
+    a decision with no approved id.
+    """
+    bad: list[str] = []
+    ledger = Path(root) / "benchmarks" / "ledger"
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    if not ledger.is_dir() or not gates.is_dir():
+        return bad
+    for path in sorted(ledger.glob("*.json")):
+        try:
+            row = load(path)
+        except (OSError, ValueError):
+            continue
+        if not isinstance(row, dict):
+            continue
+        named = row.get("proposal_id")
+        if not isinstance(named, str):
+            continue
+        named = named.strip()
+        if not named or named.lower() in ("none", "null"):
+            continue
+        decision_path = gates / path.stem / "proposals_decision.json"
+        if not decision_path.exists():
+            continue
+        try:
+            decision = load(decision_path)
+        except (OSError, ValueError):
+            continue
+        if not isinstance(decision, dict):
+            continue
+        approved = decision.get("approved")
+        approved_id = approved.get("id") if isinstance(approved, dict) else approved
+        if not isinstance(approved_id, str) or not approved_id.strip():
+            continue
+        approved_id = approved_id.strip()
+        if approved_id == named or approved_id.endswith("-" + named):
+            continue
+        bad.append(
+            f"{path.stem}: the row names proposal {named!r}, but the decision filed "
+            f"in gates/{path.stem}/ approves {approved_id!r}: the receipt and the "
+            "record disagree about what the round took"
+        )
+    return bad
+
+
 def _version_bundle_names_itself_unbound(root) -> list[str]:
     """A version bundle's manifest must name the version it is filed under.
 
@@ -22890,6 +22954,7 @@ def main() -> int:
     bad_lane_file_ids = _lane_file_id_names_the_lane_it_is_filed_under_unbound(root)
     bad_lane_file_citations = _aggregate_cites_the_lane_files_filed_beside_it_unbound(root)
     bad_approved_proposal_in_aggregate = _approved_proposal_is_one_the_aggregate_filed_unbound(root)
+    bad_row_proposal_approval = _row_names_the_proposal_the_round_approved_unbound(root)
     bad_artifact_passed_matches_its_own_verdict = _artifact_passed_matches_its_own_verdict_unbound(root)
     bad_ledger_decision_names_the_receipt_kind = _ledger_decision_names_the_receipt_kind_unbound(root)
     bad_proposal_timed_claim_matches_its_own_files = _proposal_timed_claim_matches_its_own_files_unbound(root)
@@ -23633,6 +23698,9 @@ def main() -> int:
         (not bad_approved_proposal_in_aggregate,
          "a decision approves a proposal its aggregate never files: "
          + "; ".join(bad_approved_proposal_in_aggregate)),
+        (not bad_row_proposal_approval,
+         "a row names a proposal the round did not approve: "
+         + "; ".join(bad_row_proposal_approval)),
         (not bad_artifact_passed_matches_its_own_verdict,
          "an artifact's passed flag contradicts its own verdict: "
          + "; ".join(bad_artifact_passed_matches_its_own_verdict)),

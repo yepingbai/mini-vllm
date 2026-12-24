@@ -58845,3 +58845,16 @@ ledger 里同名 `.txt`、gate 下同名普通文件都不算数，都会立刻�
   A220 filed-approval 与 A56 landed-commit 缩写，历轮同形）。
 - 无 perf 主张，`perf_index: null`，ledger `decision: rejected`，`tl_signoff: APPROVED`（提案批准，
   裁决为 rejected），版本链不推进（仍为 v011），B8 仍为 v011 冻结的 `78.76`；`prerelease` 推进到本轮产物提交。
+
+## 8.211 第 131513 轮：台账行必须点名本轮批准的提案
+
+`scripts/check_release_state.py` 新增 `_row_names_the_proposal_the_round_approved_unbound`。
+一轮的收尾会把批准的那份提案写进台账行（`proposal_id` 字段），另写进裁决的 `approved`。
+读裁决的既有臂把批准 id 对到裁决自己的 `filed` 列表，却没有人回头核对台账行点的是不是同一个名字——
+行可以点名一份本轮从未批准的工作，而按行读历史的人会以为那份工作被批准过。
+本臂对每行读一条关系：`proposal_id` 必须是 `gates/<run>/proposals_decision.json` 里
+`approved` 的 id，或是该 id 去掉轮次前缀后的后缀写法（旧轮次只写短名，如 `151003` 行写
+`profile-attribution`，裁决写 `151003-profile-attribution`）。空串、`none`/`null` 与无裁决的轮次不判。
+
+实测 **985 行有裁决且写了 `proposal_id`**，984 行直接同名或后缀绑定，1 条旧轮次短名按后缀规则绑定。
+新增 `tests/test_check_release_state_row_proposal_approval.py`（13 个用例）。
