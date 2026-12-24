@@ -59317,3 +59317,14 @@ ledger 里同名 `.txt`、gate 下同名普通文件都不算数，都会立刻�
   `binds` 必须为正，`breaks` 必须落在 0 与 `binds` 之间。缺块、非对象、散文计数都不判。
 - 实测：298 条绑定，0 破——每条都至少并排看过一条记录，且没打破的比看过的多。
 - 新增用例 `tests/test_check_release_state_proposal_measurement.py`（14 个），全绿。
+
+- 施工提交 `4044c4739`（`bench(193045): proposals bound what they measured`）。
+- 产物提交 `61b8d4f34`（提案、裁决、`no_gate.json`、`pytest.json`、台账行、发布投影）。
+- 全量切片（412 文件）：`6534 passed in 542.15s (0:09:02)`，`scope_file /tmp/scope193045.txt`
+  （411 文件基线 6520 + 新模块 14 = 6534），predicted 6534 与实际相符，跳过 0、失败 0。
+- `check_release_state.py --ref HEAD` → `problems: []`。
+- `check_evidence.py benchmarks/results/gates/193045 benchmarks/ledger/193045.json`
+  → `RESULT: PASS`，`ERRORS: 0`，`WARNINGS: 1144`（既有建议项 + 本轮自身两条同形建议项
+  A220 filed-approval 与 A56 landed-commit 缩写）。
+- 无 perf 主张，`perf_index: null`，ledger `decision: rejected`，`tl_signoff: APPROVED`；
+  版本链不推进（仍 v011），B8 仍为 v011 冻结的 `78.76`；`prerelease` 推进到本轮产物提交。
