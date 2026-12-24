@@ -59954,3 +59954,13 @@ ledger 里同名 `.txt`、gate 下同名普通文件都不算数，都会立刻�
 - 同轮被否的提案：`created_at` 必须可被 datetime 解析（1794/0，属时间戳格式约定，
   与已绑定的行序臂同族）；`no_gate.regenerated_artifacts_by_publish` 里的文件必须存在
   （8/0，属清单自我声明，无可判读新信息）。
+
+- 施工提交 `2b13105f8`（T+2m11s，在 T+6 盒内）；产物提交 `3c66b4499`；文档提交 `b76aa20ac`、
+  `docs(030152): runbook 8.270 result`（`prerelease` 上顺次 cherry-pick -x）。
+- 切片：432 → 433 个文件（新增 1 个测试模块），`6794 + 13 = 6807`；
+  实际全量切片 `6807 passed in 575.55s`，与预测一致。
+- `check_release_state.py --ref HEAD` → `problems: []`；
+  `check_evidence.py` → `RESULT: PASS`，`ERRORS: 0`，`WARNINGS: 1185`（全部为既有建议项，
+  其中 A220 是本轮自身的 filed-approval 建议项，历轮同形）。
+- 无 perf 主张，`perf_index: null`，ledger `decision: rejected`，`tl_signoff: REJECTED`，
+  版本链不推进（仍为 v011），B8 仍为 v011 冻结的 `78.76`。
