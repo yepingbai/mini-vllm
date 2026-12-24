@@ -19683,6 +19683,83 @@ def _later(left, right) -> bool:
         return False
 
 
+def _runbook_section_states_the_suite_it_passed_unbound(root) -> list[str]:
+    """A section's pass count must be the count its own run recorded.
+
+    Closing sections quote the suite in English -- "6191 passed in 612.75s"
+    -- beside the round they close, and the same number is written down in
+    ``gates/<run>/pytest.json`` as ``passed``.  The arm that reads this prose
+    reads the slice size stated in Chinese ("切片 N 个文件") and the arm beside it
+    only asks that a section is not empty, so the English pass count was never
+    bound to anything: a section could quote a green suite over a run that
+    passed a different number of tests, and the heading, the slice and the
+    record would all still check out.
+
+    Read one relation per section: where the body names a six-digit round (a
+    retry section names its base round) and states a pass count, the last count
+    it states must equal the ``passed`` its ``pytest.json`` records.  The last
+    count is the one the section closes on; an earlier count in the same
+    section quotes a partial slice that the section goes on to replace.
+
+    Measured: 102 sections state a pass count beside a run that has a
+    ``pytest.json``; 97 of them quote the count the record holds, and the five
+    that do not are filed in ``RUNBOOK_PASS_COUNT_GRANDFATHERED`` (each closes
+    on the count of a re-run whose record is not that round's ``pytest.json``).
+
+    Not judged: a section that states no pass count, one that names no round, a
+    run with no ``pytest.json``, and a record whose ``passed`` is not an
+    integer.
+    """
+    bad: list[str] = []
+    runbook = Path(root) / "docs" / "CYCLE_RUNBOOK.md"
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    if not runbook.is_file() or not gates.is_dir():
+        return bad
+    try:
+        text = runbook.read_text(encoding="utf-8")
+    except (OSError, UnicodeDecodeError):
+        return bad
+    sections = re.findall(
+        r"^##\s+\d+\.\d+.*?$([\s\S]*?)(?=^##\s+\d+\.\d+|\Z)",
+        text,
+        re.MULTILINE,
+    )
+    for body in sections:
+        named = re.search("\u7b2c\\s*(\\d{6})(?:-r\\d+)?\\s*\u8f6e", body)
+        if named is None:
+            continue
+        run = named.group(1)
+        quoted = re.findall(r"(\d[\d,]*) passed", body)
+        if not quoted:
+            continue
+        record = gates / run / "pytest.json"
+        if not record.is_file():
+            continue
+        try:
+            payload = json.loads(record.read_text(encoding="utf-8"))
+        except (OSError, UnicodeDecodeError, ValueError):
+            continue
+        if not isinstance(payload, dict):
+            continue
+        passed = payload.get("passed")
+        if not isinstance(passed, int) or isinstance(passed, bool):
+            continue
+        if run in RUNBOOK_PASS_COUNT_GRANDFATHERED:
+            continue
+        last = int(quoted[-1].replace(",", ""))
+        if last != passed:
+            bad.append(
+                f"{run}: the section states {last} passed, but its pytest "
+                f"record holds {passed}"
+            )
+    return bad
+
+
+RUNBOOK_PASS_COUNT_GRANDFATHERED = frozenset(
+    {"000708", "041554", "044443", "090151", "092400"}
+)
+
+
 def _version_bundle_names_itself_unbound(root) -> list[str]:
     """A version bundle's manifest must name the version it is filed under.
 
@@ -22376,6 +22453,7 @@ def main() -> int:
     bad_ledger_row_cites_a_receipt_from_its_own_round = _ledger_row_cites_a_receipt_from_its_own_round_unbound(root)
     bad_ledger_row_suite_matches_the_record_beside_its_receipt = _ledger_row_suite_matches_the_record_beside_its_receipt_unbound(root)
     bad_runbook_section_names_the_suite_it_measured = _runbook_section_names_the_suite_it_measured_unbound(root)
+    bad_runbook_pass_counts = _runbook_section_states_the_suite_it_passed_unbound(root)
     bad_artifact_passed_matches_its_own_verdict = _artifact_passed_matches_its_own_verdict_unbound(root)
     bad_ledger_decision_names_the_receipt_kind = _ledger_decision_names_the_receipt_kind_unbound(root)
     bad_proposal_timed_claim_matches_its_own_files = _proposal_timed_claim_matches_its_own_files_unbound(root)
@@ -23095,6 +23173,9 @@ def main() -> int:
         (not bad_runbook_section_names_the_suite_it_measured,
          "a runbook section states a slice size its run did not measure: "
          + "; ".join(bad_runbook_section_names_the_suite_it_measured)),
+        (not bad_runbook_pass_counts,
+         "a runbook section states a pass count its run did not record: "
+         + "; ".join(bad_runbook_pass_counts)),
         (not bad_artifact_passed_matches_its_own_verdict,
          "an artifact's passed flag contradicts its own verdict: "
          + "; ".join(bad_artifact_passed_matches_its_own_verdict)),

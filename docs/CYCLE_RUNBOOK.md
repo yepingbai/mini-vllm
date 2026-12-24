@@ -58635,3 +58635,18 @@ ledger 里同名 `.txt`、gate 下同名普通文件都不算数，都会立刻�
 - 无 perf 主张，`perf_index: null`，版本链不推进（仍为 v011），B8 仍为 v011 冻结的 `78.76`。
 - 流程改进（写入本节以便后续遵循）：只读探针不需要 `.orchestrator` 锁，候选关系应在取锁
   之前测完，取锁后直接施工；本轮与前三轮的等待都花在锁内探索上。
+
+## 8.195 第 103224 轮：收尾段引用的通过数必须是那一轮记录的数（新增只读臂，无性能主张）
+
+`scripts/check_release_state.py` 新增 `_runbook_section_states_the_suite_it_passed_unbound`。
+收尾段用中文写「切片 N 个文件」，也用英文写「`6191 passed in 612.75s`」；前者已有臂读，
+后者从未被读过——段里可以引用一个全绿的数，而那一轮的 `gates/<run>/pytest.json` 记的是另一个数，
+标题、切片、记录全都还绿。本臂对每段读一条关系：段内点名的六位轮次与它「最后」一次写下的
+`N passed`，必须等于该轮 `pytest.json` 的 `passed`（最后一次是这一段结论落地的数，早先的数
+是它随后替换掉的局部切片）。
+
+实测 **102 段**同时具备轮次、通过数与 `pytest.json`；其中 **97** 段与记录一致，
+另 5 段（`000708`、`041554`、`044443`、`090151`、`092400`）在结论处引用的是重跑切片、
+其记录不是该轮 `pytest.json`，按不可改写的既成事实列入
+`RUNBOOK_PASS_COUNT_GRANDFATHERED`。新增 `tests/test_check_release_state_runbook_pass_counts.py`
+（13 个用例）。
