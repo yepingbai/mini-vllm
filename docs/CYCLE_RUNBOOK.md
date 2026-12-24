@@ -59028,3 +59028,19 @@ ledger 里同名 `.txt`、gate 下同名普通文件都不算数，都会立刻�
   A220 filed-approval 与 A56 landed-commit 缩写）。
 - 无 perf 主张，`perf_index: null`，ledger `decision: rejected`，`tl_signoff: APPROVED`；
   版本链不推进（仍 v011），B8 仍为 v011 冻结的 `78.76`；`prerelease` 推进到本轮产物提交。
+
+## 8.225 第 161833 轮：车道文件编号不许跳号
+
+- 探测（先于取锁，只读）：`benchmarks/results/gates/*/lane_p<N>.json` 的后缀在 71 个目录里
+  共 568 个文件，每个目录都是 1..8 的连号，0 处跳号、0 处不从 1 起。
+  已有两条臂分别读「文件里写的车道 id 是否与文件名一致」和「聚合是否引用了它们」，
+  没人读编号本身。
+- 新臂 `_lane_files_are_numbered_without_a_gap_unbound`（`scripts/check_release_state.py`，
+  插在 `_lane_file_id_names_the_lane_it_is_filed_under_unbound` 之前）：既有臂只读文件里
+  写了什么、聚合引了什么，中间掉一个车道文件时其余记录仍然自洽——聚合只引存在的、
+  裁决只数存在的，唯独那个没落地的车道没有任何文件提到。一个变量：只读编号序列。
+- 判读口径：一个 gate 目录里 `lane_p<N>.json` 的编号去重排序后必须恰为 `1..N`；
+  没有 `lane_p<N>.json` 的目录、提前收尾的轮次（轮内没有文件声明自己跑了几个车道）、
+  以及用话题标记命名车道的轮次（`lane_l3diff.json`、`lane_c1state.json`、
+  `lane_p1insitu.json` 等，其中 080544 命名 c1..c8 缺 3、4）都不判。
+- 新增用例 `tests/test_check_release_state_lane_numbering.py`（13 个），全绿。

@@ -20049,6 +20049,58 @@ def _runbook_sha_citations_name_objects_the_clone_holds_unbound(root) -> list[st
     return bad
 
 
+def _lane_files_are_numbered_without_a_gap_unbound(root) -> list[str]:
+    """A round's ``lane_pN.json`` files must be numbered one to N without a gap.
+
+    Rounds of the parallel shape file one proposal per read-only lane as
+    ``lane_p1.json`` .. ``lane_p8.json``.  One arm reads the id inside those
+    files and another reads that the aggregate cites them; neither reads the
+    numbering, so a lane file can drop out of the middle of the sequence and
+    every remaining record still reads consistently -- the aggregate cites what
+    exists, the decision counts what exists, and the lane whose proposal never
+    landed is the one thing no file mentions.
+
+    Read one fact per gate directory: the numbers in its ``lane_p<N>.json``
+    names must be exactly 1..N.  Measured: 71 gate directories file 568 such
+    files, and every directory's numbers run 1..8 without a gap.
+
+    Not judged: a directory that files no ``lane_p<N>.json``; a round that stops
+    early, since no file in the round declares how many lanes it ran (the
+    decision's ``lane_count`` counts the ids it filed, a different claim); and
+    the rounds that name their lanes by a topic marker instead
+    (``lane_l3diff.json``, ``lane_c1state.json``, ``lane_p1insitu.json`` and the
+    like) -- those carry a description rather than a bare sequence, and one of
+    them (080544) names lanes c1..c8 minus 3 and 4, so reading them as a
+    sequence is a different claim.
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    if not gates.is_dir():
+        return bad
+    per_round: dict[str, list[int]] = {}
+    for path in sorted(gates.glob("*/lane_p*.json")):
+        named = re.fullmatch(r"lane_p([0-9]+)\.json", path.name)
+        if named is None:
+            continue
+        per_round.setdefault(path.parent.name, []).append(int(named.group(1)))
+    for run in sorted(per_round):
+        numbers = sorted(set(per_round[run]))
+        expected = list(range(1, len(numbers) + 1))
+        if numbers == expected:
+            continue
+        missing = sorted(set(expected) - set(numbers))
+        if missing:
+            bad.append(
+                f"gates/{run}/ files {len(numbers)} lane_pN.json but files no "
+                f"lane_p{missing[0]}.json"
+            )
+        else:
+            bad.append(
+                f"gates/{run}/ files lane_pN.json out of sequence: {numbers}"
+            )
+    return bad
+
+
 def _lane_file_id_names_the_lane_it_is_filed_under_unbound(root) -> list[str]:
     """A lane proposal's id must name the round and the lane it is filed in.
 
@@ -23308,6 +23360,7 @@ def main() -> int:
     bad_arm_findings_reported = _arm_findings_are_reported_by_the_run_unbound(root)
     bad_runbook_sha_citations = _runbook_sha_citations_name_objects_the_clone_holds_unbound(root)
     bad_lane_file_ids = _lane_file_id_names_the_lane_it_is_filed_under_unbound(root)
+    bad_lane_file_numbers = _lane_files_are_numbered_without_a_gap_unbound(root)
     bad_lane_file_citations = _aggregate_cites_the_lane_files_filed_beside_it_unbound(root)
     bad_approved_proposal_in_aggregate = _approved_proposal_is_one_the_aggregate_filed_unbound(root)
     bad_row_proposal_approval = _row_names_the_proposal_the_round_approved_unbound(root)
@@ -24058,6 +24111,9 @@ def main() -> int:
         (not bad_lane_file_ids,
          "a lane file names a lane its file is not filed under: "
          + "; ".join(bad_lane_file_ids)),
+        (not bad_lane_file_numbers,
+         "a round files a lane number it skips: "
+         + "; ".join(bad_lane_file_numbers)),
         (not bad_lane_file_citations,
          "a lane file is one the aggregate beside it never cites: "
          + "; ".join(bad_lane_file_citations)),
