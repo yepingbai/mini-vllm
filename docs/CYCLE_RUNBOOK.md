@@ -59446,3 +59446,14 @@ ledger 里同名 `.txt`、gate 下同名普通文件都不算数，都会立刻�
   缺席、`approval` 缺席、`at`/`filed_at` 缺席、时间不可解析或缺时区都不判。
 - 实测：106 份里 106 份批准晚于登记，0 破，无需豁免名单。
 - 新增用例 `tests/test_check_release_state_approval_filing_order.py`（13 个），全绿。
+
+- 施工提交 `21c14fbdb`（`bench(205838): approvals follow the filings they sign`）。
+- 产物提交 `ce7940aa0`（提案、裁决、`no_gate.json`、`pytest.json`、台账行、发布投影）。
+- 全量切片（417 文件）：`6599 passed in 545.75s (0:09:05)`，`scope_file /tmp/scope205838.txt`
+  （416 文件基线 6586 + 新模块 13 = 6599），predicted 6599 与实际相符，跳过 0、失败 0。
+- `check_release_state.py --ref HEAD` → `problems: []`。
+- `check_evidence.py benchmarks/results/gates/205838 benchmarks/ledger/205838.json`
+  → `RESULT: PASS`，`ERRORS: 0`，`WARNINGS: 1154`（既有建议项 + 本轮自身两条同形建议项
+  A220 filed-approval 与 A56 landed-commit 缩写）。
+- 无 perf 主张，`perf_index: null`，ledger `decision: rejected`，`tl_signoff: APPROVED`；
+  版本链不推进（仍 v011），B8 仍为 v011 冻结的 `78.76`；`prerelease` 推进到本轮产物提交。
