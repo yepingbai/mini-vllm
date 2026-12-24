@@ -3194,6 +3194,69 @@ def _live_case_ratio_is_recomputable_from_its_own_readings_unbound(root) -> list
     return bad
 
 
+def _live_cycle_accuracy_total_is_the_golden_sweep_unbound(root) -> list[str]:
+    """A plotted cycle's accuracy denominator must be the golden sweep's length.
+
+    ``live-cycles-data.js`` prints each round's accuracy as ``exact`` over
+    ``total``, and the live page shows that fraction as the round's precision.
+    The arm that reads the page compares the pair to the ledger row's, so a row
+    that records the same wrong denominator twice stays green -- nothing tied the
+    denominator to the sweep the archive actually runs.  ``benchmarks/golden/
+    golden.json`` holds the ``accuracy_cases`` the gate runs, so a page that
+    divides by any other number reports a fraction of a sweep nobody ran: 12/12
+    and 12/14 look alike in ``exact`` and differ in what they claim.
+    Measured: 129 plotted cycles carry a numeric ``total``, and every one is the
+    golden set's 12 cases, 0 breaks.
+
+    Not judged: the 1663 cycles that carry no accuracy block or no numeric
+    ``total`` (an absence is not a denominator), a boolean ``total``, and
+    ``exact`` -- the row arm already binds it, and this arm asks only what the
+    page divides by.
+    """
+    bad: list[str] = []
+    golden_path = Path(root) / "benchmarks" / "golden" / "golden.json"
+    if not golden_path.is_file():
+        return bad
+    try:
+        golden = json.loads(golden_path.read_text())
+    except (OSError, ValueError):
+        return bad
+    cases = golden.get("accuracy_cases") if isinstance(golden, dict) else None
+    if not isinstance(cases, list) or not cases:
+        return bad
+    sweep = len(cases)
+    path = Path(root) / "benchmarks" / "results" / "dashboard" / "live-cycles-data.js"
+    if not path.exists():
+        return bad
+    try:
+        text = path.read_text()
+    except OSError as exc:
+        return [f"live-cycles-data.js is unreadable: {exc}"]
+    start, end = text.find("{"), text.rfind("}")
+    if start < 0 or end <= start:
+        return ["live-cycles-data.js carries no payload"]
+    try:
+        data = json.loads(text[start:end + 1])
+    except ValueError as exc:
+        return [f"live-cycles-data.js does not parse as json: {exc}"]
+    cycles = data.get("cycles") if isinstance(data, dict) else None
+    if not isinstance(cycles, list):
+        return ["live-cycles-data.js carries no cycles list"]
+    for cycle in cycles:
+        if not isinstance(cycle, dict):
+            continue
+        block = cycle.get("accuracy")
+        if not isinstance(block, dict):
+            continue
+        total = block.get("total")
+        if not isinstance(total, int) or isinstance(total, bool):
+            continue
+        if total != sweep:
+            bad.append(f"{cycle.get('run_id') or '<unnamed>'}: the page divides its "
+                       f"accuracy by {total} while the golden set holds {sweep} cases")
+    return bad
+
+
 def _live_cycles_entry_unbound(root) -> list[str]:
     """Every cycle the dashboard plots must be the ledger row it came from.
 
@@ -24767,6 +24830,7 @@ def main() -> int:
     bad_version_readme = _version_readme_unbound(root)
     bad_gate_registry = _gate_registry_tally_unbound(root)
     bad_live_cycles = _live_cycles_entry_unbound(root)
+    bad_live_accuracy_total = _live_cycle_accuracy_total_is_the_golden_sweep_unbound(root)
     bad_live_case_ratio = _live_case_ratio_is_recomputable_from_its_own_readings_unbound(root)
     bad_live_cycle_stamp = _live_cycle_stamp_is_the_minute_its_timestamp_names_unbound(root)
     bad_live_cycle_cv_max = _live_cycle_cv_max_is_the_worst_case_it_plots_unbound(root)
@@ -25245,6 +25309,9 @@ def main() -> int:
         (not bad_live_case_ratio,
          "a plotted case's ratio is not the one its own readings make: "
          + "; ".join(bad_live_case_ratio)),
+        (not bad_live_accuracy_total,
+         "the dashboard divides a plotted accuracy by a sweep the golden set does not hold: "
+         + "; ".join(bad_live_accuracy_total)),
         (not bad_live_cycle_cv_max,
          "the dashboard plots a cv_max that is not its worst case: "
          + "; ".join(bad_live_cycle_cv_max)),
