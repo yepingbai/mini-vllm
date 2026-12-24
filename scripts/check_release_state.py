@@ -13553,6 +13553,86 @@ def _row_names_the_proposal_its_decision_approved_unbound(root) -> list[str]:
     return bad
 
 
+LANDED_FILE_GRANDFATHERED = frozenset(
+    {
+        "013036",
+        "023039",
+        "083307",
+        "101334",
+        "123951",
+        "202905",
+        "211328",
+        "213804",
+        "233808",
+    }
+)
+
+
+def _landed_files_are_files_the_tree_holds_unbound(root) -> list[str]:
+    """A decision that says where the work landed must name files the tree has.
+
+    ``proposals_decision.json`` records, under ``approved.landed.files``, the files
+    the approved proposal put into the round.  The arms compare that list against
+    the proposal it comes from and against the row's own diff; none of them opened
+    the paths, so the list can name a file that was later renamed or deleted and
+    the decision still reads as the record of where the work landed.
+
+    Read one relation per round: every entry of a non-empty landed file list
+    resolves to a file the tree holds.
+
+    Measured: 521 rounds state a landed file list; 512 hold every file, and the 9
+    that do not named a file their own round later removed or renamed, frozen in
+    ``LANDED_FILE_GRANDFATHERED``.
+
+    Not judged: a round with no decision, no ``approved`` object, no ``landed``
+    block or an empty file list, a list whose entries are not strings, and a
+    record that is not a JSON object.  Blank entries are skipped -- they name no
+    path -- and an absolute or ascending entry is reported as outside the tree
+    rather than skipped, since the decision is still naming a file.
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    if not gates.is_dir():
+        return bad
+    base = Path(root)
+    for path in sorted(gates.glob("*/proposals_decision.json")):
+        run = path.parent.name
+        if run in LANDED_FILE_GRANDFATHERED:
+            continue
+        try:
+            doc = load(path)
+        except (OSError, ValueError):
+            continue
+        if not isinstance(doc, dict):
+            continue
+        approved = doc.get("approved")
+        if not isinstance(approved, dict):
+            continue
+        landed = approved.get("landed")
+        if not isinstance(landed, dict):
+            continue
+        files = landed.get("files")
+        if not isinstance(files, list) or not files:
+            continue
+        for entry in files:
+            if not isinstance(entry, str) or not entry.strip():
+                continue
+            raw = entry.strip()
+            norm = os.path.normpath(raw).replace(os.sep, "/")
+            if os.path.isabs(raw) or norm.startswith("../"):
+                bad.append(
+                    f"gates/{run}/proposals_decision.json: the decision lands "
+                    f"{norm!r}, which is outside the tree"
+                )
+                continue
+            if not (base / norm).is_file():
+                bad.append(
+                    f"gates/{run}/proposals_decision.json: the decision lands "
+                    f"{norm!r}, which is not a file in the tree"
+                )
+    return bad
+
+
 def _landed_files_are_the_files_its_proposal_filed_unbound(root) -> list[str]:
     """The files an approval lands must be the files its proposal filed.
 
@@ -23885,6 +23965,7 @@ def main() -> int:
     bad_round_changes_only_the_files_its_proposal_declared = _round_changes_only_the_files_its_proposal_declared_unbound(root)
     bad_row_names_the_proposal_its_decision_approved = _row_names_the_proposal_its_decision_approved_unbound(root)
     bad_landed_files_are_the_files_its_proposal_filed = _landed_files_are_the_files_its_proposal_filed_unbound(root)
+    bad_landed_files_are_files_the_tree_holds = _landed_files_are_files_the_tree_holds_unbound(root)
     bad_row_branch_denotes_its_round = _row_branch_denotes_its_round_unbound(root)
     bad_base_sha_is_a_commit_the_archive_holds = _base_sha_is_a_commit_the_archive_holds_unbound(root)
     bad_accuracy_receipt_names_artifacts_the_archive_holds = _accuracy_receipt_names_artifacts_the_archive_holds_unbound(root)
@@ -24724,6 +24805,9 @@ def main() -> int:
         (not bad_landed_files_are_the_files_its_proposal_filed,
          "an approval lands files its proposal never filed: "
          + "; ".join(bad_landed_files_are_the_files_its_proposal_filed)),
+        (not bad_landed_files_are_files_the_tree_holds,
+         "a decision lands a file the tree does not hold: "
+         + "; ".join(bad_landed_files_are_files_the_tree_holds)),
         (not bad_row_branch_denotes_its_round,
          "a row's branch denotes no commit of its round: "
          + "; ".join(bad_row_branch_denotes_its_round)),

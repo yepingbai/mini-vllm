@@ -59328,3 +59328,19 @@ ledger 里同名 `.txt`、gate 下同名普通文件都不算数，都会立刻�
   A220 filed-approval 与 A56 landed-commit 缩写）。
 - 无 perf 主张，`perf_index: null`，ledger `decision: rejected`，`tl_signoff: APPROVED`；
   版本链不推进（仍 v011），B8 仍为 v011 冻结的 `78.76`；`prerelease` 推进到本轮产物提交。
+
+## 8.247 第 194950 轮：裁决说落到哪的文件必须真的在树里
+
+- 探测（先于取锁，只读）：521 轮在 `proposals_decision.json` 的
+  `approved.landed.files` 里给出非空落地清单。已有臂把这份清单与提案的 `files` 比、
+  与台账行的 `changed_files` 比，但没有一个真的去打开这些路径。
+- 新臂 `_landed_files_are_files_the_tree_holds_unbound`
+  （`scripts/check_release_state.py`，插在 `_landed_files_are_the_files_its_proposal_filed_unbound`
+  之前，接线紧随 `bad_landed_files_are_the_files_its_proposal_filed`）：文件后来被改名或删除时，
+  清单仍读起来像“这轮把活落到了这里”。
+- 判读口径：非空清单里每个字符串条目都必须在树里是一个文件；
+  绝对路径与上跳路径按“树外”报出（不跳过），空白条目跳过，非字符串条目不判。
+- 实测：521 轮里 512 轮全部命中；9 轮点名的是自己那轮后来删掉或改名的文件
+  （013036/023039/083307/101334/123951/202905/211328/213804/233808），按 id 记入
+  `LANDED_FILE_GRANDFATHERED`。
+- 新增用例 `tests/test_check_release_state_landed_files_in_tree.py`（13 个），全绿。
