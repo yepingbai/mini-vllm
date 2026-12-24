@@ -23157,6 +23157,52 @@ def _branch_names_own_run(run: str, branch: str) -> bool:
     return False
 
 
+def _filing_branch_names_the_round_that_filed_it_unbound(root) -> list[str]:
+    """A filing's branch must denote the round the filing sits under.
+
+    ``proposals.json`` states the branch the lanes filed on.  The branch arms
+    compare that value against the decision and the receipt beside it, and the
+    artifact arm reads the receipt's own branch against its directory -- but
+    nothing read the filing's branch against the round it is filed under, so a
+    filing can name somebody else's line and every later comparison still answers
+    yes, because both sides of it quote the same wrong handle.
+
+    Read one identity per filing, through the helper the row and artifact arms
+    use (which knows the ``-rN`` retry spelling): the branch denotes this round.
+
+    Measured: 255 filings state a branch, and every one of them names the round
+    whose lanes filed it.
+
+    Not judged: a filing that states no branch, a blank value, and a value that
+    is not a string -- absence is not a claim about which round this was.
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    if not gates.is_dir():
+        return bad
+    for path in sorted(gates.glob("*/proposals.json")):
+        run = path.parent.name
+        try:
+            doc = load(path)
+        except (OSError, ValueError):
+            continue
+        if not isinstance(doc, dict):
+            continue
+        branch = doc.get("branch")
+        if branch is None or not isinstance(branch, str):
+            continue
+        named = branch.strip()
+        if not named:
+            continue
+        if _branch_names_own_run(run, named):
+            continue
+        bad.append(
+            f"gates/{run}/proposals.json: the filing names branch {named!r}, which "
+            "denotes no commit of this round"
+        )
+    return bad
+
+
 def _artifact_branch_unbound(root) -> list[str]:
     """An artifact's branch must be the branch its own run was cut from.
 
@@ -23781,6 +23827,7 @@ def main() -> int:
     bad_artifact_id = _artifact_identifier_unbound(root)
     bad_suite_citation = _artifact_suite_citation_unbound(root)
     bad_branch = _artifact_branch_unbound(root)
+    bad_filing_branch = _filing_branch_names_the_round_that_filed_it_unbound(root)
     bad_suite_counts = _artifact_suite_counts_unbound(root)
     bad_record_id = _record_identifier_unbound(root)
     bad_membership = _decision_membership_unbound(root)
@@ -24193,6 +24240,8 @@ def main() -> int:
                                  "run directory: " + "; ".join(bad_suite_citation)),
         (not bad_branch, "gate artifact records a branch that is not its own "
                          "run's: " + "; ".join(bad_branch)),
+        (not bad_filing_branch, "a filing records a branch that is not its own "
+                               "run's: " + "; ".join(bad_filing_branch)),
         (not bad_suite_counts, "gate artifact quotes suite numbers its own cited "
                                "pytest.json does not hold: "
                                + "; ".join(bad_suite_counts)),

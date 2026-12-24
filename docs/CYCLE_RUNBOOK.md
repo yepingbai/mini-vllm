@@ -59381,3 +59381,17 @@ ledger 里同名 `.txt`、gate 下同名普通文件都不算数，都会立刻�
   A220 filed-approval 与 A56 landed-commit 缩写）。
 - 无 perf 主张，`perf_index: null`，ledger `decision: rejected`，`tl_signoff: APPROVED`；
   版本链不推进（仍 v011），B8 仍为 v011 冻结的 `78.76`；`prerelease` 推进到本轮产物提交。
+
+## 8.251 第 202533 轮：登记用的分支必须落在本轮名下
+
+- 探测（先于取锁，只读）：255 份 `proposals.json` 写出 `branch`。已有臂把这个值
+  与同目录的裁决、回执相比，也有臂读回执自己的 `branch` 与目录相比，
+  但没有一个读登记文件自己的 `branch` 与它所在的轮相比。
+- 新臂 `_filing_branch_names_the_round_that_filed_it_unbound`
+  （`scripts/check_release_state.py`，插在 `_artifact_branch_unbound` 之前，
+  接线紧随 `bad_branch`，复用 `_branch_names_own_run`）：登记可以写着别人的线，
+  而后面每个“两侧一致”的比较都答对，因为两侧引的是同一个错的把手。
+- 判读口径：非空字符串时，分支必须指向本轮（`-rN` 重试拼写按其记录形式认）；
+  缺字段、空值、非字符串都不判——缺席不是对本轮的声明。
+- 实测：255 份全部指向自己的轮，0 破。
+- 新增用例 `tests/test_check_release_state_filing_branch.py`（13 个），全绿。
