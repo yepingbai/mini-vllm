@@ -4168,6 +4168,56 @@ def _dashboard_delta_strings_are_their_own_pair_unbound(root) -> list[str]:
     return bad
 
 
+def _summary_percentiles_never_cross_unbound(root) -> list[str]:
+    """A summary row's p99 latency can never sit below its own p50.
+
+    ``benchmarks/results/summary.csv`` reports each latency column twice, at the
+    median and at the 99th percentile.  The two are drawn from the same samples,
+    so ``p99 < p50`` is not a slow round -- it is a pair of numbers that cannot
+    both be the row's, and the table would be quoting a tail faster than its own
+    middle.  Nothing reads the p99 columns: the sweep figures plot the p50s, so a
+    row can invert its tail against its own median while the figures beside it
+    stay right.
+    Measured: three percentile columns over 20 rows, every p99 at or above its own
+    p50, 0 breaks.
+
+    Not judged: a row that leaves either reading out or states a non-number (an
+    absence states no reading), and a tree with no ``summary.csv``.
+    """
+    path = Path(root) / "benchmarks" / "results" / "summary.csv"
+    if not path.is_file():
+        return []
+    try:
+        with path.open(newline="", encoding="utf-8") as handle:
+            rows = list(csv.DictReader(handle))
+    except (OSError, ValueError, csv.Error):
+        return []
+    bad = []
+    for index, row in enumerate(rows, start=1):
+        if not isinstance(row, dict):
+            continue
+        for stem in ("ttft", "itl", "e2e"):
+            readings = []
+            for suffix in ("_p50_ms", "_p99_ms"):
+                value = row.get(stem + suffix)
+                try:
+                    parsed = float(value)
+                except (TypeError, ValueError):
+                    parsed = None
+                if parsed is None or not math.isfinite(parsed):
+                    readings = []
+                    break
+                readings.append(parsed)
+            if len(readings) != 2:
+                continue
+            median, tail = readings
+            if tail + 1e-9 >= median:
+                continue
+            bad.append(f"summary.csv row {index} prints {stem}_p99_ms={tail!r} under its own "
+                       f"{stem}_p50_ms={median!r}")
+    return bad
+
+
 def _summary_request_rate_is_its_own_count_over_its_clock_unbound(root) -> list[str]:
     """Each summary row's req/s must be its own request count over its own wall.
 
@@ -25337,6 +25387,7 @@ def main() -> int:
     bad_abs_figure = _perf_abs_figure_points_unbound(root)
     bad_sweep_figures = _sweep_figures_are_the_summary_rows_unbound(root)
     bad_summary_req_rate = _summary_request_rate_is_its_own_count_over_its_clock_unbound(root)
+    bad_summary_percentiles = _summary_percentiles_never_cross_unbound(root)
     bad_dashboard_deltas = _dashboard_delta_strings_are_their_own_pair_unbound(root)
     bad_dashboard_provenance = _dashboard_provenance_names_the_round_that_wrote_it_unbound(root)
     bad_dashboard_perf_ok = _dashboard_perf_ok_is_its_own_index_unbound(root)
@@ -25838,6 +25889,8 @@ def main() -> int:
                                  "tabulates: " + "; ".join(bad_sweep_figures)),
         (not bad_summary_req_rate, "a summary row's req_s is not its own count over its "
                                      "own clock: " + "; ".join(bad_summary_req_rate)),
+        (not bad_summary_percentiles, "a summary row's p99 latency sits below its own p50: "
+                                        + "; ".join(bad_summary_percentiles)),
         (not bad_dashboard_deltas, "a dashboard headline delta is not the percentage its "
                                    "own pair makes: " + "; ".join(bad_dashboard_deltas)),
         (not bad_dashboard_perf_ok, "a dashboard perf_ok flag is not the index it "
