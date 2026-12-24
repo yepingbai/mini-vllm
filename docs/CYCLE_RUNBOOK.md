@@ -59344,3 +59344,14 @@ ledger 里同名 `.txt`、gate 下同名普通文件都不算数，都会立刻�
   （013036/023039/083307/101334/123951/202905/211328/213804/233808），按 id 记入
   `LANDED_FILE_GRANDFATHERED`。
 - 新增用例 `tests/test_check_release_state_landed_files_in_tree.py`（13 个），全绿。
+
+- 施工提交 `de5117a15`（`bench(194950): decisions land files the tree holds`）。
+- 产物提交 `fb8f131c3`（提案、裁决、`no_gate.json`、`pytest.json`、台账行、发布投影）。
+- 全量切片（413 文件）：`6547 passed in 541.00s (0:09:01)`，`scope_file /tmp/scope194950.txt`
+  （412 文件基线 6534 + 新模块 13 = 6547），predicted 6547 与实际相符，跳过 0、失败 0。
+- `check_release_state.py --ref HEAD` → `problems: []`。
+- `check_evidence.py benchmarks/results/gates/194950 benchmarks/ledger/194950.json`
+  → `RESULT: PASS`，`ERRORS: 0`，`WARNINGS: 1146`（既有建议项 + 本轮自身两条同形建议项
+  A220 filed-approval 与 A56 landed-commit 缩写）。
+- 无 perf 主张，`perf_index: null`，ledger `decision: rejected`，`tl_signoff: APPROVED`；
+  版本链不推进（仍 v011），B8 仍为 v011 冻结的 `78.76`；`prerelease` 推进到本轮产物提交。
