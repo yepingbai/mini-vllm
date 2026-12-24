@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-24T16:46:39+0800",
+ "generated_at": "2026-12-24T17:11:03+0800",
  "git": {
-  "branch": "bench-dev-improved-164541-agent1",
-  "head_sha": "6dc580ba",
-  "head_subject": "wip(rejected-id): 驳回名读回立案表臂 + 13 个用例 + 8.227 节"
+  "branch": "bench-dev-improved-171030-agent1",
+  "head_sha": "b5bb2c37",
+  "head_subject": "wip(untouched-path): 未触碰声明与测量旗标互读臂 + 13 个用例 + 8.229 节"
  },
  "summary": {
-  "cycles": 1765,
+  "cycles": 1766,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 1.0995477010754384,
@@ -21191,6 +21191,18 @@
    "n": 1765,
    "run_id": "164541",
    "created_at": "2026-12-24T16:46:34+0800",
+   "decision": "rejected",
+   "perf_index": null,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 1766,
+   "run_id": "171030",
+   "created_at": "2026-12-24T17:11:00+0800",
    "decision": "rejected",
    "perf_index": null,
    "cumulative": 2.8371683108159402,

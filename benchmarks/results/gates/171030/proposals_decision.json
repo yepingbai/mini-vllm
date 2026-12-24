@@ -1,0 +1,38 @@
+{
+  "approved": {
+    "id": "171030-p1",
+    "landed": {
+      "commit": "b5bb2c37f",
+      "files": [
+        "scripts/check_release_state.py",
+        "tests/test_check_release_state_untouched_timed_path.py",
+        "docs/CYCLE_RUNBOOK.md"
+      ]
+    },
+    "title": "声明没碰计时路径就不许文件里写量过"
+  },
+  "base_sha": "3cd34a6fe38b524781669a7d3fda3b8bb43db39f",
+  "branch": "bench-dev-improved-171030-agent1",
+  "cycle": "171030",
+  "decided_at": "2026-12-24T17:10:58+08:00",
+  "filed": [
+    "171030-p1",
+    "171030-p2",
+    "171030-p3"
+  ],
+  "lane_count": 3,
+  "one_variable": true,
+  "rejected": [
+    {
+      "id": "171030-p2",
+      "reason": "既有臂 _landed_files_are_declared_by_the_round_unbound 已在读同一关系"
+    },
+    {
+      "id": "171030-p3",
+      "reason": "45 次超时里仅 015003 一处无理由，单例历史写法"
+    }
+  ],
+  "run_id": "171030",
+  "tl_approval": "APPROVED:171030-p1",
+  "tl_signoff": "APPROVED"
+}
