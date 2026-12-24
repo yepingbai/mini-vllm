@@ -59370,3 +59370,14 @@ ledger 里同名 `.txt`、gate 下同名普通文件都不算数，都会立刻�
 - 实测：103 份里 96 份相符；7 份盖的是第 `032156` 轮的章（034305/041321/043634/045943/
   052055/054713/060929），按 id 记入 `APPROVAL_STAMP_GRANDFATHERED`。
 - 新增用例 `tests/test_check_release_state_approval_stamp.py`（13 个），全绿。
+
+- 施工提交 `cd804748a`（`bench(200750): approval stamps name their own proposal`）。
+- 产物提交 `1b674c418`（提案、裁决、`no_gate.json`、`pytest.json`、台账行、发布投影）。
+- 全量切片（414 文件）：`6560 passed in 545.26s (0:09:05)`，`scope_file /tmp/scope200750.txt`
+  （413 文件基线 6547 + 新模块 13 = 6560），predicted 6560 与实际相符，跳过 0、失败 0。
+- `check_release_state.py --ref HEAD` → `problems: []`。
+- `check_evidence.py benchmarks/results/gates/200750 benchmarks/ledger/200750.json`
+  → `RESULT: PASS`，`ERRORS: 0`，`WARNINGS: 1148`（既有建议项 + 本轮自身两条同形建议项
+  A220 filed-approval 与 A56 landed-commit 缩写）。
+- 无 perf 主张，`perf_index: null`，ledger `decision: rejected`，`tl_signoff: APPROVED`；
+  版本链不推进（仍 v011），B8 仍为 v011 冻结的 `78.76`；`prerelease` 推进到本轮产物提交。
