@@ -1,9 +1,9 @@
 {
- "generated_at": "2026-12-25T06:07:04+0800",
+ "generated_at": "2026-12-25T06:10:17+0800",
  "git": {
   "branch": "bench-dev-improved-060442-agent1",
-  "head_sha": "3f026fc3",
-  "head_subject": "test: bind a summary row's decode rate under its own total"
+  "head_sha": "b2dc848f",
+  "head_subject": "docs(060442): file the round artifacts + runbook 8.277 arm"
  },
  "summary": {
   "cycles": 1803,
