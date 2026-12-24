@@ -60054,3 +60054,20 @@ ledger 里同名 `.txt`、gate 下同名普通文件都不算数，都会立刻�
   其中 A220 是本轮自身的 filed-approval 建议项，历轮同形）。
 - 无 perf 主张，`perf_index: null`，ledger `decision: rejected`，`tl_signoff: REJECTED`，
   版本链不推进（仍为 v011），B8 仍为 v011 冻结的 `78.76`。
+
+## 8.274 第 043419 轮：summary 每行的 req/s 必须是它自己的请求数除以自己的墙钟
+
+- 探测（取锁后，只读）：`benchmarks/results/summary.csv` 每行有三个字段在说同一件事——
+  `n_requests`、`wall_s`，以及扫描报出的 `req_s` 速率。读这张表的臂读的是扫描图那几列
+  （吞吐、ITL、TTFT），`req_s` 出现 **0 次**，于是表可以报一个自己那对数生不出来的速率，
+  而旁边每一列都正确——而速率恰恰是读者从表里直接引用的那个数。
+- 新臂 `_summary_request_rate_is_its_own_count_over_its_clock_unbound`
+  （`scripts/check_release_state.py`，插在 `_sweep_figures_are_the_summary_rows_unbound` 之前，
+  接线紧随 `bad_sweep_figures`，消息紧随扫描图那条）。
+- 判读口径：`req_s` 必须等于 `n_requests / wall_s`，容差 max(0.01, 0.5%|期望值|)；
+  三个字段缺一、非数字（含 nan/inf）、或 `wall_s <= 0` 的行不判；缺表即不判。
+- 实测：20 行全部由各自的那一对读数算出，0 破。
+- 新增用例 14 个全绿（`tests/test_check_release_state_summary_req_rate.py`，
+  最后一个用例跑真实档案）。
+- 同轮被否的提案：`total_tok_s` 等于 `n_requests*(prompt_len+output_len)/wall_s`（20/0，
+  与批准的关系同族——同一行的速率读数）；`status` 恒为 `ok`（20/0，常量回显）。
