@@ -60132,3 +60132,15 @@ ledger 里同名 `.txt`、gate 下同名普通文件都不算数，都会立刻�
   （20/0，与批准关系同族，都是速率由自己那几个计数算出）；
   `RESULTS.md` 的 S8 小节文字与表格（含 `抢占`/`状态` 两列）已被现有图形臂
   `point("S8", 16, 8, 512, "kv_usage_peak")` 覆盖读取，不是无主产物。
+- 施工提交 `8a044a9b0`（T+3m53s，在 T+6 盒内）；产物提交 `1cbe7d593`（含手写台账行，`--comparison` 只服务有门禁的轮）；
+  文档提交 `05609797a`、`e474198f0`，`prerelease` 上顺次 cherry-pick -x 得 `8a044a9b0`…`cea6ffd91`。
+- 切片：438 → 439 个文件（新增 1 个测试模块），`6877 + 14 = 6891`；
+  在**产物已归档**的树上实际全量切片 `6891 passed in 593.85s`，与预测一致。
+  （顺序上先跑过一次未归档的树，`gate_dirs`/`landed_files`/`runbook_sections`/`artifact_approval`/`scan_scope`
+  五个用例因"这一轮还没落地"而红；归档后同一批用例转绿，故以归档后的那次为记账口径。）
+- `check_release_state.py --ref HEAD` → `problems: []`；
+  `check_evidence.py` → `RESULT: PASS`，`ERRORS: 0`，`WARNINGS: 1271`。
+  同日同档案基线（`aab4ad0a0` 就地实测）为 `1270`，本轮 +1，正是本轮自身的 A220 filed-approval 建议项；
+  历轮写下的 `1190` 是在更小的可达提交集合上取的数，不能与今日的 1271 直接相减。
+- 无 perf 主张，`perf_index: null`，ledger `decision: rejected`，`tl_signoff: REJECTED`，
+  版本链不推进（仍为 v011），B8 仍为 v011 冻结的 `78.76`。
