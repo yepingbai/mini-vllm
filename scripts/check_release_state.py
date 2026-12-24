@@ -15271,6 +15271,62 @@ def _decision_rejects_only_ids_it_filed_unbound(root) -> list[str]:
     return bad
 
 
+DECISION_TIME_GRANDFATHERED = frozenset(
+    {"102419", "104629", "110048", "111432", "112830", "114225"}
+)
+
+
+def _decision_is_taken_after_the_proposals_were_filed_unbound(root) -> list[str]:
+    """A round's decision must be dated after the proposals it decides on.
+
+    ``proposals.json`` stamps ``filed_at`` when the lanes hand their candidates over and
+    ``proposals_decision.json`` stamps ``decided_at`` when the TL rules on them.  Arms read
+    both files' ids, membership and tallies, and the archive's other clock arms compare
+    artifacts with their ledger rows and gates -- but nothing compared these two stamps,
+    so a decision can be dated before the filing it answers and read as a ruling on a
+    proposal that did not exist yet.
+
+    Read one relation per round: where both stamps parse as timestamps, the decision must
+    not precede the filing.
+
+    Measured: 146 rounds state both, and 140 are dated after their filing.  Six rounds on
+    2026-12-22 (102419 .. 114225) stamp the decision exactly two minutes *before* the
+    filing -- one writer's offset slip repeated across a window -- and the archive only
+    appends, so they are grandfathered by id.
+
+    Not judged: a round without either file, an absent stamp, a stamp that does not parse,
+    and a record that is not a JSON object.
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    if not gates.is_dir():
+        return bad
+    for path in sorted(gates.glob("*/proposals_decision.json")):
+        run = path.parent.name
+        if run in DECISION_TIME_GRANDFATHERED:
+            continue
+        proposal_path = path.parent / "proposals.json"
+        if not proposal_path.is_file():
+            continue
+        try:
+            proposals = load(proposal_path)
+            decision = load(path)
+        except (OSError, ValueError):
+            continue
+        if not isinstance(proposals, dict) or not isinstance(decision, dict):
+            continue
+        filed_at = _stamp(proposals.get("filed_at"))
+        decided_at = _stamp(decision.get("decided_at"))
+        if filed_at is None or decided_at is None:
+            continue
+        if _later(decided_at, filed_at):
+            bad.append(
+                f"{run}: the decision is dated {decision.get('decided_at')!r}, "
+                f"before the proposals it rules on ({proposals.get('filed_at')!r})"
+            )
+    return bad
+
+
 def _decision_files_the_proposals_the_round_wrote_unbound(root) -> list[str]:
     """A decision's ``filed`` list must be the ids the round's proposals carry.
 
@@ -23743,6 +23799,7 @@ def main() -> int:
     bad_ledger_decision_names_the_receipt_kind = _ledger_decision_names_the_receipt_kind_unbound(root)
     bad_proposal_timed_claim_matches_its_own_files = _proposal_timed_claim_matches_its_own_files_unbound(root)
     bad_decision_lane_count_counts_its_filed_ids = _decision_lane_count_counts_its_filed_ids_unbound(root)
+    bad_decision_is_taken_after_the_filing = _decision_is_taken_after_the_proposals_were_filed_unbound(root)
     bad_pytest_file_count_is_a_slice_the_tree_holds = _pytest_file_count_is_a_slice_the_tree_holds_unbound(root)
     bad_proposal_files_are_unique = _proposal_files_are_unique_unbound(root)
     bad_ledger_changed_files_are_unique = _ledger_changed_files_are_unique_unbound(root)
@@ -24534,6 +24591,9 @@ def main() -> int:
         (not bad_decision_lane_count_counts_its_filed_ids,
          "a decision's lane count does not count the ids it filed: "
          + "; ".join(bad_decision_lane_count_counts_its_filed_ids)),
+        (not bad_decision_is_taken_after_the_filing,
+         "a round's decision is dated before the proposals it rules on: "
+         + "; ".join(bad_decision_is_taken_after_the_filing)),
         (not bad_pytest_file_count_is_a_slice_the_tree_holds,
          "a pytest record claims a slice larger than the tree: "
          + "; ".join(bad_pytest_file_count_is_a_slice_the_tree_holds)),

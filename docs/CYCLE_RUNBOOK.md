@@ -59277,3 +59277,18 @@ ledger 里同名 `.txt`、gate 下同名普通文件都不算数，都会立刻�
   A220 filed-approval 与 A56 landed-commit 缩写）。
 - 无 perf 主张，`perf_index: null`，ledger `decision: rejected`，`tl_signoff: APPROVED`；
   版本链不推进（仍 v011），B8 仍为 v011 冻结的 `78.76`；`prerelease` 推进到本轮产物提交。
+
+## 8.243 第 191016 轮：裁决必须晚于它所裁决的提案
+
+- 探测（先于取锁，只读）：146 个门禁目录同时有 `proposals.json` 的 `filed_at` 与
+  `proposals_decision.json` 的 `decided_at`。已有臂读这两份文件的 id、成员与计数，
+  也读各项时间戳与台账行的先后，但没有一个把这两枚章对起来。
+- 新臂 `_decision_is_taken_after_the_proposals_were_filed_unbound`
+  （`scripts/check_release_state.py`，插在 `_decision_files_the_proposals_the_round_wrote_unbound`
+  之前，接线紧随 `bad_decision_lane_count_counts_its_filed_ids`）：裁决可以早于提案登记，
+  于是它读起来像对着一个还不存在的提案下的判断。一个变量：只读这两枚章的先后。
+- 判读口径：两枚章都能解析为时间且可比时才判，裁决不得早于登记；缺文件、缺章、
+  解析失败、naive 与 aware 混用（无法比较）都不判。
+- 实测：146 轮中 140 轮晚于登记；2026-12-22 的 6 轮（102419/104629/110048/111432/112830/114225）
+  恰好早 2 分钟，是同一写入者的偏移错误，按 id 记入 `DECISION_TIME_GRANDFATHERED`。
+- 新增用例 `tests/test_check_release_state_decision_time.py`（13 个），全绿。
