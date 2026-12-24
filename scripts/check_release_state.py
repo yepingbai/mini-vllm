@@ -4421,6 +4421,69 @@ def _gate_baseline_is_a_commit_its_candidate_builds_on_unbound(root) -> list[str
     return bad
 
 
+def _landed_commit_builds_on_the_base_the_round_claims_unbound(root) -> list[str]:
+    """A decision's landed commit must descend from the base the round began on.
+
+    ``proposals_decision.json`` records two shas about the same round: ``base_sha``
+    is where the round started, and ``approved.landed.commit`` is what it built.
+    Every reader of the round treats the landed commit as the base plus this
+    round's change, so a landed sha taken from another line of history still
+    reads as a construction on that base -- the round names a parentage it does
+    not have, and the diff a reader would reconstruct is some other round's.
+
+    Read one relation per decision: the landed commit descends from the base.
+
+    Measured: 240 archived decisions name both shas, and every landed commit
+    descends from the base its round claims.
+
+    Not judged: a decision with no ``approved`` block, no ``landed`` record, no
+    commit, no ``base_sha``, or a sha git cannot resolve to a commit -- a sha the
+    tree cannot resolve makes no claim this archive can check.
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    if not gates.is_dir():
+        return bad
+    for path in sorted(gates.glob("*/proposals_decision.json")):
+        try:
+            doc = load(path)
+        except (OSError, ValueError):
+            continue
+        if not isinstance(doc, dict):
+            continue
+        approved = doc.get("approved")
+        if not isinstance(approved, dict):
+            continue
+        landed = approved.get("landed")
+        if not isinstance(landed, dict):
+            continue
+        commit = landed.get("commit")
+        base = doc.get("base_sha")
+        if not isinstance(commit, str) or not commit:
+            continue
+        if not isinstance(base, str) or not base:
+            continue
+        resolved: dict[str, str] = {}
+        for label, sha in (("base", base), ("landed", commit)):
+            code, out = git(Path(root), "rev-parse", "--verify", "--quiet",
+                            f"{sha}^{{commit}}")
+            if code != 0 or not out:
+                break
+            resolved[label] = out.strip()
+        if len(resolved) != 2:
+            continue
+        code, _ = git(Path(root), "merge-base", "--is-ancestor",
+                      resolved["base"], resolved["landed"])
+        if code != 1:
+            continue
+        bad.append(
+            f"gates/{path.parent.name}/proposals_decision.json lands a commit "
+            f"its base does not build on: {commit!r} does not descend from "
+            f"base_sha {base!r}"
+        )
+    return bad
+
+
 def _gate_round_records_unbound(root) -> list[str]:
     """A gate's recorded rounds must be the rounds it configured.
 
@@ -24186,6 +24249,7 @@ def main() -> int:
     bad_approval_stamp_names_approved = _approval_stamp_names_the_proposal_it_approved_unbound(root)
     bad_approval_one_variable = _approval_repeats_the_one_variable_claim_unbound(root)
     bad_approval_follows_filing = _approval_follows_the_proposals_it_signed_unbound(root)
+    bad_landed_commit_builds_on_base = _landed_commit_builds_on_the_base_the_round_claims_unbound(root)
     bad_row_branch_denotes_its_round = _row_branch_denotes_its_round_unbound(root)
     bad_base_sha_is_a_commit_the_archive_holds = _base_sha_is_a_commit_the_archive_holds_unbound(root)
     bad_accuracy_receipt_names_artifacts_the_archive_holds = _accuracy_receipt_names_artifacts_the_archive_holds_unbound(root)
@@ -25039,6 +25103,9 @@ def main() -> int:
         (not bad_approval_follows_filing,
          "an approval is signed before the proposals it signs were filed: "
          + "; ".join(bad_approval_follows_filing)),
+        (not bad_landed_commit_builds_on_base,
+         "a decision lands a commit its claimed base does not build on: "
+         + "; ".join(bad_landed_commit_builds_on_base)),
         (not bad_row_branch_denotes_its_round,
          "a row's branch denotes no commit of its round: "
          + "; ".join(bad_row_branch_denotes_its_round)),

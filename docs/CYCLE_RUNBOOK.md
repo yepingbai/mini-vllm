@@ -59476,3 +59476,19 @@ ledger 里同名 `.txt`、gate 下同名普通文件都不算数，都会立刻�
 - 产物：`benchmarks/results/gates/212350/{proposals.json,proposals_decision.json,no_gate.json}`
   与台账行 `benchmarks/ledger/212350.json`；分支 `bench-dev-improved-212350-agent1` 保留。
 - 版本链不推进（仍 v011），B8 仍为 v011 冻结的 `78.76`。
+
+## 8.255 第 215600 轮：裁决落地的提交必须建在它声称的 base 上
+
+- 探测（先于取锁，只读）：240 份 `proposals_decision.json` 同时写出 `base_sha` 与
+  `approved.landed.commit`，且两者都解析成提交。已有臂只对 `comparison.json` 的
+  baseline/candidate 做祖先判定（74 份门禁），没有一个读“裁决说我建在这个 base 上”
+  这件事——而裁决里落地的 sha 若取自别条历史，读它的人重建出的 diff 是别轮的。
+- 新臂 `_landed_commit_builds_on_the_base_the_round_claims_unbound`
+  （`scripts/check_release_state.py`，插在 `_gate_round_records_unbound` 之前，
+  接线紧随 `bad_approval_follows_filing`：`git merge-base --is-ancestor`，
+  两侧都先用 `rev-parse --verify` 解析）。
+- 判读口径：两侧 sha 都能解析成提交才判，且落地提交必须是 base 的后代（等于 base 也算）；
+  没有 `approved`／`landed`／`commit`／`base_sha`，或任一 sha 在树里解析不出来，都不判。
+- 实测：240 份里 240 份落地提交都在自己的 base 之后，0 破；演进实测约 4.0s，可接受。
+- 新增用例 `tests/test_check_release_state_landed_commit_base.py`（13 个），全绿
+  （用替身 `git` 判祖先，最后一个用例跑真实档案）。
