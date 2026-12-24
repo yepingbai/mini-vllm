@@ -4411,6 +4411,71 @@ def _gate_round_factor_is_the_product_of_its_case_ratios_unbound(root) -> list[s
     return bad
 
 
+def _row_baseline_ref_is_the_one_its_comparison_names_unbound(root) -> list[str]:
+    """A row's ``baseline.ref`` must be the ref its own comparison measured.
+
+    The round says which line it measured against twice: ``baseline.ref`` on the
+    ledger row, and ``baseline.ref`` in the ``comparison.json`` beside the receipt
+    the row points at.  The arms that judge a baseline read the *sha* (ancestry,
+    the bar, the candidate's descent), and no arm in the archive ever read
+    ``"ref"`` at all, so a row can file the round against ``prerelease`` while the
+    comparison beside it measured a pinned sha -- two different baselines, each
+    word true in the file it sits in.
+
+    Read one relation per row: the ref on the row is the ref the comparison in
+    the same gate directory states.  A row whose baseline states no ref, or
+    whose gate directory carries no comparison with one, is not judged -- the
+    no-gate rounds have no comparison to disagree with.
+
+    Measured: 72 archived rows state a ref beside a comparison that states one,
+    and all 72 agree; the other 35 rows that state a ref point at a directory
+    with no comparison (the no-gate rounds).
+
+    Not judged: a row without ``baseline.ref``, a ref that is not a string, a
+    comparison without ``baseline.ref``, and a row whose gate directory is gone.
+    """
+    bad: list[str] = []
+    base = Path(root)
+    ledger = base / "benchmarks" / "ledger"
+    if not ledger.is_dir():
+        return bad
+    for path in sorted(ledger.glob("*.json")):
+        row = load(path)
+        if not isinstance(row, dict):
+            continue
+        mine = row.get("baseline")
+        if not isinstance(mine, dict):
+            continue
+        stated = mine.get("ref")
+        if not isinstance(stated, str):
+            continue
+        pointer = row.get("gate_artifact")
+        if isinstance(pointer, str) and pointer.strip():
+            directory = (base / pointer.strip()).parent
+        else:
+            directory = base / "benchmarks" / "results" / "gates" / path.stem
+        comparison = directory / "comparison.json"
+        if not comparison.is_file():
+            continue
+        doc = load(comparison)
+        if not isinstance(doc, dict):
+            continue
+        theirs = doc.get("baseline")
+        if not isinstance(theirs, dict):
+            continue
+        measured = theirs.get("ref")
+        if not isinstance(measured, str):
+            continue
+        if stated.strip() == measured.strip():
+            continue
+        bad.append(
+            f"{path.stem}: the row files baseline.ref {stated.strip()!r}, but the "
+            f"comparison in {directory.name}/ measured {measured.strip()!r}: the "
+            f"round was filed against a different line than it measured"
+        )
+    return bad
+
+
 def _gate_baseline_is_a_commit_its_candidate_builds_on_unbound(root) -> list[str]:
     """A gate must divide a candidate by a baseline that candidate contains.
 
@@ -24221,6 +24286,7 @@ def main() -> int:
     bad_gate_accuracy_is_the_artifact_it_carries = _gate_accuracy_is_the_artifact_it_carries_unbound(root)
     bad_gate_round_factor_is_the_product_of_its_case_ratios = _gate_round_factor_is_the_product_of_its_case_ratios_unbound(root)
     bad_gate_baseline_is_a_commit_its_candidate_builds_on = _gate_baseline_is_a_commit_its_candidate_builds_on_unbound(root)
+    bad_row_baseline_ref = _row_baseline_ref_is_the_one_its_comparison_names_unbound(root)
     bad_gate_warmup_fields = _gate_warmup_fields_unbound(root)
     bad_gate_run_id_matches_cycle = _gate_run_id_matches_cycle_unbound(root)
     bad_no_gate_verdict_excludes_acceptance = _no_gate_verdict_excludes_acceptance_unbound(root)
@@ -24724,6 +24790,9 @@ def main() -> int:
         (not bad_gate_baseline_is_a_commit_its_candidate_builds_on,
          "a gate divides a candidate by a baseline it does not build on: "
          + "; ".join(bad_gate_baseline_is_a_commit_its_candidate_builds_on)),
+        (not bad_row_baseline_ref,
+         "a row's baseline ref is not the one its comparison measured: "
+         + "; ".join(bad_row_baseline_ref)),
         (not bad_gate_warmup_fields,
          "a gate declares only part of its warm-up contract: "
          + "; ".join(bad_gate_warmup_fields)),
