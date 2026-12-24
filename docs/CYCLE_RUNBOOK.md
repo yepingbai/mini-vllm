@@ -58832,3 +58832,16 @@ ledger 里同名 `.txt`、gate 下同名普通文件都不算数，都会立刻�
 
 实测 **733 个门禁目录同时有两份记录且裁决写了批准 id**，733 个批准全部出现在旁边的聚合里。
 新增 `tests/test_check_release_state_approved_in_aggregate.py`（13 个用例）。
+
+## 8.210 第 130139 轮：收敛结果与发布
+
+- 施工提交 `9370edac`（批准必须落在聚合里臂 + 13 个用例 + 8.209 节），T+0m24s，在 T+6 盒内；
+  产物提交随后提交（提案、裁决、`no_gate.json`、`pytest.json`、台账行、发布投影）。
+- 切片：393 → 394 个文件（新增 1 个测试模块），`6286 + 13 = 6299`；
+  实际全量切片 `6299 passed in 503.72s`，与 `pytest.json` 的预测一致。
+- `check_release_state.py --ref HEAD` → `problems: []`；
+  `check_evidence.py benchmarks/results/gates/130139 benchmarks/ledger/130139.json`
+  → `RESULT: PASS`，`ERRORS: 0`，`WARNINGS: 1107`（既有建议项 + 本轮自身两条同形建议项：
+  A220 filed-approval 与 A56 landed-commit 缩写，历轮同形）。
+- 无 perf 主张，`perf_index: null`，ledger `decision: rejected`，`tl_signoff: APPROVED`（提案批准，
+  裁决为 rejected），版本链不推进（仍为 v011），B8 仍为 v011 冻结的 `78.76`；`prerelease` 推进到本轮产物提交。
