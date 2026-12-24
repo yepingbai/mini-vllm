@@ -59784,3 +59784,22 @@ ledger 里同名 `.txt`、gate 下同名普通文件都不算数，都会立刻�
   其中 A220 是本轮自身的 filed-approval 建议项，历轮同形）。
 - 无 perf 主张，`perf_index: null`，ledger `decision: rejected`，`tl_signoff: REJECTED`，
   版本链不推进（仍为 v011），B8 仍为 v011 冻结的 `78.76`。
+
+## 8.265 第 011410 轮：看板每条 cycle 的 stamp 必须是它自己 created_at 的那一分钟
+
+- 探测（取锁后，只读）：`dashboard/live-cycles-data.js` 每条 cycle 同时带完整 ISO
+  `created_at` 和页面打印用的短标签 `stamp`（`11-30 00:55`）。live 臂把 cycle 绑到
+  台账行、把数字绑到行里的值，但**从不读 `stamp`**（live 函数体内 0 次出现，
+  全文其余 `stamp` 都在台账时间戳上下文）。于是一页可以给某一轮贴上与它自己发布的
+  时间戳不同的分钟，按那一列对比两轮的人就在比档案里没有的时刻。
+- 新臂 `_live_cycle_stamp_is_the_minute_its_timestamp_names_unbound`
+  （`scripts/check_release_state.py`，插在 `_live_cycles_entry_unbound` 之前，
+  接线紧随 `bad_live_cycles`，消息紧随 live 那条）。
+- 判读口径：`stamp` 必须是 `created_at[:19]` 按 `%m-%d %H:%M` 的渲染（去空白比较）；
+  时间戳读不出记一破；任一字段缺失或非字符串不判。
+- 实测：1790 条 cycle 全部逐条吻合，0 破。
+- 新增用例 13 个全绿（`tests/test_check_release_state_live_stamp.py`，
+  最后一个用例跑真实档案）。
+- 同轮被否的提案：`accepted` 必须是 `decision == "accepted"` 的布尔投影（1790/0，
+  但全档案同形，判读价值不足）；cycle 的 `n` 必须等于按 `created_at` 排序的名次
+  （与既有 `_dashboard_point_sequence_is_numbered_and_unique_unbound` 同族，重复）。
