@@ -1,0 +1,49 @@
+{
+ "branch": "bench-dev-improved-143737-agent1",
+ "cycle": "143737",
+ "filed_at": "2026-12-24T14:38:05+08:00",
+ "proposals": [
+  {
+   "id": "143737-p1",
+   "lane": "verification",
+   "one_variable": true,
+   "read_only": true,
+   "title": "一份提案册不能把同一个 id 收两次",
+   "relation": "gates/*/proposals.json proposals[].id 目录内两两不同",
+   "measured": {
+    "binds": 434,
+    "breaks": 0,
+    "detail": "434 份册子列了提案 id，没有一份把同一个 id 列两次"
+   },
+   "filed_at": "2026-12-24T14:38:05+08:00"
+  },
+  {
+   "id": "143737-p2",
+   "lane": "release",
+   "one_variable": true,
+   "read_only": true,
+   "title": "产物必须把本轮台账行列进 changed_files",
+   "relation": "gates/*/no_gate.json changed_files -> benchmarks/ledger/<run>.json",
+   "measured": {
+    "binds": 1573,
+    "breaks": 322,
+    "detail": "1573 份产物里有 322 份没列自己的台账行：早期轮次只列源码与文档，这条关系立不住"
+   },
+   "filed_at": "2026-12-24T14:38:05+08:00"
+  },
+  {
+   "id": "143737-p3",
+   "lane": "methodology",
+   "one_variable": true,
+   "read_only": true,
+   "title": "声明未触碰计时路径的轮次不能改计时路径文件",
+   "relation": "no_gate.json timed_path_untouched=true -> changed_files 不含 mini_vllm/ 等",
+   "measured": {
+    "binds": 1910,
+    "breaks": 127,
+    "detail": "1910 份声明未触碰计时路径的产物里有 127 份改了 mini_vllm/ 下的服务或采样文件（不属于计时路径），该字段指的是计时路径而非整个引擎，关系立不住"
+   },
+   "filed_at": "2026-12-24T14:38:05+08:00"
+  }
+ ]
+}

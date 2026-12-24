@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-24T14:10:34+0800",
+ "generated_at": "2026-12-24T14:38:11+0800",
  "git": {
-  "branch": "bench-dev-improved-141002-agent1",
-  "head_sha": "777a2285",
-  "head_subject": "feat(check): verdict cites a runbook section the page carries + tests + 8.215"
+  "branch": "bench-dev-improved-143737-agent1",
+  "head_sha": "4bd73349",
+  "head_subject": "feat(check): filing files no proposal id twice + tests + 8.217"
  },
  "summary": {
-  "cycles": 1759,
+  "cycles": 1760,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 1.0995477010754384,
@@ -21119,6 +21119,18 @@
    "n": 1759,
    "run_id": "141002",
    "created_at": "2026-12-24T14:10:29+0800",
+   "decision": "rejected",
+   "perf_index": null,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 1760,
+   "run_id": "143737",
+   "created_at": "2026-12-24T14:38:04+0800",
    "decision": "rejected",
    "perf_index": null,
    "cumulative": 2.8371683108159402,
