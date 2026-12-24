@@ -1,0 +1,38 @@
+{
+ "approved": {
+  "id": "183620-p1",
+  "landed": {
+   "commit": "db44a75ba",
+   "files": [
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_changed_file_digests.py",
+    "docs/CYCLE_RUNBOOK.md"
+   ]
+  },
+  "title": "写下摘要的文件必须是这轮说它改过的文件"
+ },
+ "base_sha": "e832246fb8c6ae59beb9f06e9a772b0887fa8b3e",
+ "branch": "bench-dev-improved-183620-agent1",
+ "cycle": "183620",
+ "decided_at": "2026-12-24T18:38:07+08:00",
+ "filed": [
+  "183620-p1",
+  "183620-p2",
+  "183620-p3"
+ ],
+ "lane_count": 3,
+ "one_variable": true,
+ "rejected": [
+  {
+   "id": "183620-p2",
+   "reason": "18 处历史分支写法各异，grandfather 集合不成形，不足以立臂"
+  },
+  {
+   "id": "183620-p3",
+   "reason": "74 份全部不等，关系本身不成立"
+  }
+ ],
+ "run_id": "183620",
+ "tl_approval": "APPROVED:183620-p1",
+ "tl_signoff": "APPROVED"
+}

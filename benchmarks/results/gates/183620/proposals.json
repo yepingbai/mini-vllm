@@ -1,0 +1,49 @@
+{
+ "branch": "bench-dev-improved-183620-agent1",
+ "cycle": "183620",
+ "filed_at": "2026-12-24T18:38:07+08:00",
+ "proposals": [
+  {
+   "filed_at": "2026-12-24T18:38:07+08:00",
+   "id": "183620-p1",
+   "lane": "verification",
+   "one_variable": true,
+   "read_only": true,
+   "relation": "ledger/*.json changed_file_sha256 的键 -> changed_files",
+   "title": "写下摘要的文件必须是这轮说它改过的文件",
+   "measured": {
+    "binds": 40,
+    "breaks": 0,
+    "detail": "19 行同时有摘要表与非空 changed_files，40 条摘要全部在清单内；既有臂不读摘要表的键"
+   }
+  },
+  {
+   "filed_at": "2026-12-24T18:38:07+08:00",
+   "id": "183620-p2",
+   "lane": "evidence",
+   "one_variable": true,
+   "read_only": true,
+   "relation": "ledger/*.json branch -> 含 run_id",
+   "title": "行的分支名必须点出这轮的 run id",
+   "measured": {
+    "binds": 1770,
+    "breaks": 18,
+    "detail": "18 处不合（早期行填 prerelease、143001-r2 后缀、160133 写 153703 等），模式互不相同，需一张不成形的 grandfather 集合"
+   }
+  },
+  {
+   "filed_at": "2026-12-24T18:38:07+08:00",
+   "id": "183620-p3",
+   "lane": "release",
+   "one_variable": true,
+   "read_only": true,
+   "relation": "gates/*/comparison.json perf_index -> rounds[].perf_index 的中位数",
+   "title": "门禁的总指数必须是各轮指数的中位数",
+   "measured": {
+    "binds": 74,
+    "breaks": 74,
+    "detail": "74 份全部不等，说明总指数不是逐轮指数的中位数（逐轮里还有三例比值），关系本身不成立"
+   }
+  }
+ ]
+}

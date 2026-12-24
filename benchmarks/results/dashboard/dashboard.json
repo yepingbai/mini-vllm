@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-24T18:11:51+0800",
+ "generated_at": "2026-12-24T18:38:13+0800",
  "git": {
-  "branch": "bench-dev-improved-180923-agent1",
-  "head_sha": "8fc207de",
-  "head_subject": "bench(180923): unmerged row must not claim the merge"
+  "branch": "bench-dev-improved-183620-agent1",
+  "head_sha": "db44a75b",
+  "head_subject": "bench(183620): digest row names a changed file"
  },
  "summary": {
-  "cycles": 1770,
+  "cycles": 1771,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 1.0995477010754384,
@@ -21251,6 +21251,18 @@
    "n": 1770,
    "run_id": "180923",
    "created_at": "2026-12-24T18:11:47+0800",
+   "decision": "rejected",
+   "perf_index": null,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 1771,
+   "run_id": "183620",
+   "created_at": "2026-12-24T18:38:10+0800",
    "decision": "rejected",
    "perf_index": null,
    "cumulative": 2.8371683108159402,
