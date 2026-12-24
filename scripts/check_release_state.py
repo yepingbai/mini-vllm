@@ -2999,6 +2999,70 @@ def _gate_registry_tally_unbound(root) -> list[str]:
     return bad
 
 
+def _live_cycle_cv_max_is_the_worst_case_it_plots_unbound(root) -> list[str]:
+    """A plotted cycle's cv_max must be the largest cv among its own cases.
+
+    ``live-cycles-data.js`` gives each cycle one headline ``cv_max`` beside the
+    three cases it plots, and the live page prints that number as the round's
+    noise.  The arm that reads the page binds the cycles to their ledger rows and
+    the cases to the row's timings, but no arm read ``cv_max`` itself, so the
+    page could publish a noise figure smaller than every case it draws -- a round
+    that looks steadier than the sweep behind it.
+    Measured: 93 plotted cycles carry a numeric ``cv_max``, and all 93 are the
+    largest ``cv`` among that cycle's own ``cases``, to the digit, 0 breaks.
+
+    Not judged: the 1696 cycles that plot no ``cv_max`` (a round without a
+    measured sweep has no noise to state), and a case whose ``cv`` is absent or
+    not numeric -- such a case is not part of the maximum the page can claim.
+    """
+    bad: list[str] = []
+    path = Path(root) / "benchmarks" / "results" / "dashboard" / "live-cycles-data.js"
+    if not path.exists():
+        return bad
+    try:
+        text = path.read_text()
+    except OSError as exc:
+        return [f"live-cycles-data.js is unreadable: {exc}"]
+    start, end = text.find("{"), text.rfind("}")
+    if start < 0 or end <= start:
+        return ["live-cycles-data.js carries no payload"]
+    try:
+        data = json.loads(text[start:end + 1])
+    except ValueError as exc:
+        return [f"live-cycles-data.js does not parse as json: {exc}"]
+    cycles = data.get("cycles") if isinstance(data, dict) else None
+    if not isinstance(cycles, list):
+        return ["live-cycles-data.js carries no cycles list"]
+    for cycle in cycles:
+        if not isinstance(cycle, dict):
+            continue
+        stated = cycle.get("cv_max")
+        if not isinstance(stated, (int, float)) or isinstance(stated, bool):
+            continue
+        run_id = str(cycle.get("run_id") or "<unnamed>")
+        cases = cycle.get("cases")
+        if not isinstance(cases, dict):
+            bad.append(f"{run_id}: the page states cv_max {stated!r} over no cases")
+            continue
+        worst = None
+        for name, case in cases.items():
+            if not isinstance(case, dict):
+                continue
+            cv = case.get("cv")
+            if not isinstance(cv, (int, float)) or isinstance(cv, bool):
+                continue
+            if worst is None or cv > worst[1]:
+                worst = (str(name), cv)
+        if worst is None:
+            bad.append(f"{run_id}: the page states cv_max {stated!r} but none of its "
+                       f"{len(cases)} cases carries a cv")
+            continue
+        if abs(stated - worst[1]) > 1e-9:
+            bad.append(f"{run_id}: the page states cv_max {stated!r} over its worst case "
+                       f"{worst[0]} at {worst[1]!r}")
+    return bad
+
+
 def _live_cycles_entry_unbound(root) -> list[str]:
     """Every cycle the dashboard plots must be the ledger row it came from.
 
@@ -24572,6 +24636,7 @@ def main() -> int:
     bad_version_readme = _version_readme_unbound(root)
     bad_gate_registry = _gate_registry_tally_unbound(root)
     bad_live_cycles = _live_cycles_entry_unbound(root)
+    bad_live_cycle_cv_max = _live_cycle_cv_max_is_the_worst_case_it_plots_unbound(root)
     bad_ledger_index = _ledger_index_run_list_unbound(root)
     bad_version_snapshot = _version_ledger_snapshot_unbound(root)
     bad_page_census = _dashboard_page_census_unbound(root)
@@ -25041,6 +25106,9 @@ def main() -> int:
                                 "lists: " + "; ".join(bad_gate_registry)),
         (not bad_live_cycles, "the dashboard's live data is not the ledger row it plots: "
                                + "; ".join(bad_live_cycles)),
+        (not bad_live_cycle_cv_max,
+         "the dashboard plots a cv_max that is not its worst case: "
+         + "; ".join(bad_live_cycle_cv_max)),
         (not bad_ledger_index, "the run index does not list the archive's rows in its "
                                 "own order: " + "; ".join(bad_ledger_index)),
         (not bad_version_snapshot, "a version bundle does not freeze its own row: "
