@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-24T20:08:31+0800",
+ "generated_at": "2026-12-24T20:26:12+0800",
  "git": {
-  "branch": "bench-dev-improved-200750-agent1",
-  "head_sha": "cd804748",
-  "head_subject": "bench(200750): approval stamps name their own proposal"
+  "branch": "bench-dev-improved-202533-agent1",
+  "head_sha": "9b9a92ee",
+  "head_subject": "bench(202533): filings name their own round"
  },
  "summary": {
-  "cycles": 1776,
+  "cycles": 1777,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 1.0995477010754384,
@@ -21323,6 +21323,18 @@
    "n": 1776,
    "run_id": "200750",
    "created_at": "2026-12-24T20:08:28+0800",
+   "decision": "rejected",
+   "perf_index": null,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 1777,
+   "run_id": "202533",
+   "created_at": "2026-12-24T20:26:08+0800",
    "decision": "rejected",
    "perf_index": null,
    "cumulative": 2.8371683108159402,

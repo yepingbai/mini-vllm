@@ -1,0 +1,49 @@
+{
+ "branch": "bench-dev-improved-202533-agent1",
+ "cycle": "202533",
+ "filed_at": "2026-12-24T20:26:08+08:00",
+ "proposals": [
+  {
+   "filed_at": "2026-12-24T20:26:08+08:00",
+   "id": "202533-p1",
+   "lane": "verification",
+   "one_variable": true,
+   "read_only": true,
+   "relation": "gates/*/proposals.json branch -> 本轮 run id",
+   "title": "登记用的分支必须落在本轮名下",
+   "measured": {
+    "binds": 255,
+    "breaks": 0,
+    "detail": "255 份登记都写着本轮的分支；已有臂只做同目录间的相等比较与回执自己的比对"
+   }
+  },
+  {
+   "filed_at": "2026-12-24T20:26:08+08:00",
+   "id": "202533-p2",
+   "lane": "evidence",
+   "one_variable": true,
+   "read_only": true,
+   "relation": "gates/*/no_gate.json cycle -> 目录名",
+   "title": "回执的 cycle 必须等于目录名",
+   "measured": {
+    "binds": 1541,
+    "breaks": 0,
+    "detail": "1541 份全部相符，但这正是既有 run_id/cycle 回声臂的同形关系，重复"
+   }
+  },
+  {
+   "filed_at": "2026-12-24T20:26:08+08:00",
+   "id": "202533-p3",
+   "lane": "release",
+   "one_variable": true,
+   "read_only": true,
+   "relation": "gates/*/proposals.json proposals[].filed_at -> 顶层 filed_at",
+   "title": "每份提案的登记时间必须等于这一轮的登记时间",
+   "measured": {
+    "binds": 93,
+    "breaks": 1,
+    "detail": "034305 的七份提案时间各不相同（从别轮抄来），不是约定"
+   }
+  }
+ ]
+}
