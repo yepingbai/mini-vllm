@@ -58663,3 +58663,16 @@ ledger 里同名 `.txt`、gate 下同名普通文件都不算数，都会立刻�
   A220 filed-approval 与 A56 landed-commit 缩写，历轮同形）。
 - 无 perf 主张，`perf_index: null`，ledger `decision: rejected`，`tl_signoff: APPROVED`（提案批准，
   裁决为 rejected），版本链不推进（仍为 v011），B8 仍为 v011 冻结的 `78.76`；`prerelease` 推进到本轮产物提交。
+
+## 8.197 第 110607 轮：产物引用的切片规模必须是它旁边那份记录的数（新增只读臂，无性能主张）
+
+`scripts/check_release_state.py` 新增 `_artifact_counts_the_suite_beside_it_unbound`。
+裁决产物的 `test_suite` 块写着这一片的规模——`files`（几个测试模块）与 `suite_size`（几个用例），
+同一个目录里的 `pytest.json` 也写着这两个数。既有臂只在产物用 `test_suite.artifact` 指向别处时
+读四种结果计数与 `baseline`，`files` 与 `suite_size` 从未和「旁边那份记录」对过：产物可以声称
+跑的是 387 个文件的一片，而同目录的记录写 386，所有读取臂仍然全绿。本臂对每个产物读一条关系：
+目录里有 `pytest.json`、且两侧都是整数时，`files` 与 `suite_size` 必须相等；一侧是布尔（回答的
+是另一个问题）时不折算成数字。
+
+实测 **322 组产物/记录**中共比对 **473 个计数**（151 组写了 `files`、322 组写了 `suite_size`），
+全部与旁边的记录一致。新增 `tests/test_check_release_state_artifact_slice_counts.py`（13 个用例）。

@@ -19760,6 +19760,65 @@ RUNBOOK_PASS_COUNT_GRANDFATHERED = frozenset(
 )
 
 
+def _artifact_counts_the_suite_beside_it_unbound(root) -> list[str]:
+    """A verdict's suite size must be the size the record beside it holds.
+
+    Each verdict artifact quotes the slice it ran in ``test_suite`` -- ``files``
+    (how many test modules the slice held) and ``suite_size`` (how many cases it
+    collected) -- and the same two numbers are written down in the
+    ``pytest.json`` filed in the same directory.  The arm that reads the quoted
+    counts reads them only where the artifact points at its suite through
+    ``test_suite.artifact`` and only for the four outcome counts plus
+    ``baseline``; ``files`` and ``suite_size`` were never compared with the
+    record standing beside them, so an artifact could claim a 387-file slice
+    over a run whose own record says 386 and every reader would stay green.
+
+    Read one relation per artifact: where the directory holds a ``pytest.json``
+    and both sides state an integer for ``files`` or ``suite_size``, the two
+    must agree.  A boolean where the other side keeps a count answers a
+    different question and is not coerced into a number.
+
+    Measured: 473 counts over 322 artifact/suite pairs (151 pairs state a
+    ``files`` count, 322 a ``suite_size``), and every one of them matches the
+    record beside it.
+
+    Not judged: an artifact with no ``test_suite`` block, a directory with no
+    ``pytest.json``, a count stated on only one side, and a non-integer where
+    the other side keeps an integer.
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    if not gates.is_dir():
+        return bad
+    for artifact in sorted(list(gates.glob("*/no_gate.json")) + list(gates.glob("*/gate.json"))):
+        run = artifact.parent.name
+        record = artifact.parent / "pytest.json"
+        if not record.is_file():
+            continue
+        try:
+            payload = json.loads(artifact.read_text(encoding="utf-8"))
+            held = json.loads(record.read_text(encoding="utf-8"))
+        except (OSError, UnicodeDecodeError, ValueError):
+            continue
+        if not isinstance(payload, dict) or not isinstance(held, dict):
+            continue
+        suite = payload.get("test_suite")
+        if not isinstance(suite, dict):
+            continue
+        for key in ("files", "suite_size"):
+            quoted, actual = suite.get(key), held.get(key)
+            if isinstance(quoted, bool) or isinstance(actual, bool):
+                continue
+            if not isinstance(quoted, int) or not isinstance(actual, int):
+                continue
+            if quoted != actual:
+                bad.append(
+                    f"{run}: {artifact.name} quotes {key}={quoted}, but the "
+                    f"pytest record beside it holds {key}={actual}"
+                )
+    return bad
+
+
 def _version_bundle_names_itself_unbound(root) -> list[str]:
     """A version bundle's manifest must name the version it is filed under.
 
@@ -22454,6 +22513,7 @@ def main() -> int:
     bad_ledger_row_suite_matches_the_record_beside_its_receipt = _ledger_row_suite_matches_the_record_beside_its_receipt_unbound(root)
     bad_runbook_section_names_the_suite_it_measured = _runbook_section_names_the_suite_it_measured_unbound(root)
     bad_runbook_pass_counts = _runbook_section_states_the_suite_it_passed_unbound(root)
+    bad_artifact_slice_counts = _artifact_counts_the_suite_beside_it_unbound(root)
     bad_artifact_passed_matches_its_own_verdict = _artifact_passed_matches_its_own_verdict_unbound(root)
     bad_ledger_decision_names_the_receipt_kind = _ledger_decision_names_the_receipt_kind_unbound(root)
     bad_proposal_timed_claim_matches_its_own_files = _proposal_timed_claim_matches_its_own_files_unbound(root)
@@ -23176,6 +23236,9 @@ def main() -> int:
         (not bad_runbook_pass_counts,
          "a runbook section states a pass count its run did not record: "
          + "; ".join(bad_runbook_pass_counts)),
+        (not bad_artifact_slice_counts,
+         "an artifact counts a slice the record beside it does not hold: "
+         + "; ".join(bad_artifact_slice_counts)),
         (not bad_artifact_passed_matches_its_own_verdict,
          "an artifact's passed flag contradicts its own verdict: "
          + "; ".join(bad_artifact_passed_matches_its_own_verdict)),
