@@ -58574,3 +58574,16 @@ ledger 里同名 `.txt`、gate 下同名普通文件都不算数，都会立刻�
 新臂 `_decision_is_stamped_after_what_it_decides_unbound`（配 `_stamp`/`_later` 两个小助手），16 个用例
 （裁决早于立项、批准早于裁决、两处同时倒挂、时间戳相等不算倒挂、缺字段、时间戳解析不了、naive 与 aware 不可比、
 `gate.json` 的批准也要读，都会立刻被判出）。
+
+## 8.191 第 091341 轮：收敛结果与发布
+
+- 施工提交 `9e96351b`（裁决时钟臂 + 16 个用例 + 8.190 节），T+2m05s，在 T+6 盒内；
+  产物提交为 `9070d5f6`（提案、裁决、`no_gate.json`、`pytest.json`、台账行、发布投影）。
+- 切片：385 → 386 个文件（新增 1 个测试模块），`6175 + 16 = 6191`；
+  实际全量切片 `6191 passed in 612.75s`，与 `pytest.json` 的预测一致。
+- `check_release_state.py --ref HEAD` → `problems: []`；
+  `check_evidence.py benchmarks/results/gates/091341 benchmarks/ledger/091341.json`
+  → `RESULT: PASS`，`ERRORS: 0`，`WARNINGS: 1088`（既有建议项 + 本轮自身两条同形建议项：
+  A220 filed-approval 与 A56 landed-commit 缩写，历轮同形）。
+- 无 perf 主张，`perf_index: null`，ledger `decision: rejected`，`tl_signoff: APPROVED`（提案批准，
+  裁决为 rejected），版本链不推进（仍为 v011），B8 仍为 v011 冻结的 `78.76`；`prerelease` 推进到本轮产物提交。
