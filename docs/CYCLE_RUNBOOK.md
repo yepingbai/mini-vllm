@@ -58858,3 +58858,17 @@ ledger 里同名 `.txt`、gate 下同名普通文件都不算数，都会立刻�
 
 实测 **985 行有裁决且写了 `proposal_id`**，984 行直接同名或后缀绑定，1 条旧轮次短名按后缀规则绑定。
 新增 `tests/test_check_release_state_row_proposal_approval.py`（13 个用例）。
+
+## 8.212 第 131513 轮：收敛结果与发布
+
+- 施工提交 `caed44738`（台账行点名批准提案臂 + 13 个用例 + 8.211 节），T+0m40s，在 T+6 盒内；
+  产物提交 `cd7d1b621` 随后提交，另有 `6ee291bc5` 补齐 `no_gate.json` 的 `test_suite`
+  与 `timed_path_untouched`（首版漏了字段，`check_evidence.py` 报 A3/A5 两条错误，补后归零）。
+- 切片：394 → 395 个文件（新增 1 个测试模块），`6299 + 13 = 6312`；
+  实际全量切片 `6312 passed in 506.58s`，与 `pytest.json` 的预测一致。
+- `check_release_state.py --ref HEAD` → `problems: []`；
+  `check_evidence.py benchmarks/results/gates/131513 benchmarks/ledger/131513.json`
+  → `RESULT: PASS`，`ERRORS: 0`，`WARNINGS: 1109`（既有建议项 + 本轮自身两条同形建议项：
+  A220 filed-approval 与 A56 landed-commit 缩写，历轮同形）。
+- 无 perf 主张，`perf_index: null`，ledger `decision: rejected`，`tl_signoff: APPROVED`（提案批准，
+  裁决为 rejected），版本链不推进（仍为 v011），B8 仍为 v011 冻结的 `78.76`；`prerelease` 推进到本轮产物提交。
