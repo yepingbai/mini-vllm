@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-25T01:14:41+0800",
+ "generated_at": "2026-12-25T01:34:35+0800",
  "git": {
-  "branch": "bench-dev-improved-011410-agent1",
-  "head_sha": "b2190ba5",
-  "head_subject": "check_release_state: a plotted cycle's stamp is the minute its timestamp names"
+  "branch": "bench-dev-improved-013400-agent1",
+  "head_sha": "69561b1b",
+  "head_subject": "check_release_state: a plotted case's ratio is the one its readings make"
  },
  "summary": {
-  "cycles": 1791,
+  "cycles": 1792,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 1.0995477010754384,
@@ -21503,6 +21503,18 @@
    "n": 1791,
    "run_id": "011410",
    "created_at": "2026-12-25T01:14:38+0800",
+   "decision": "rejected",
+   "perf_index": null,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 1792,
+   "run_id": "013400",
+   "created_at": "2026-12-25T01:34:31+0800",
    "decision": "rejected",
    "perf_index": null,
    "cumulative": 2.8371683108159402,
