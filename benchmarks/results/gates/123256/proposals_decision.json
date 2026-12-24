@@ -1,0 +1,38 @@
+{
+ "approved": {
+  "id": "123256-p1",
+  "title": "车道提案文件的 id 必须指它所在的那条车道",
+  "landed": {
+   "commit": "bcb44808",
+   "files": [
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_lane_file_ids.py",
+    "docs/CYCLE_RUNBOOK.md"
+   ]
+  }
+ },
+ "base_sha": "b29716c45273ebff101f13432339fa6cd5ad870d",
+ "branch": "bench-dev-improved-123256-agent1",
+ "cycle": "123256",
+ "decided_at": "2026-12-24T12:33:50+08:00",
+ "filed": [
+  "123256-p1",
+  "123256-p2",
+  "123256-p3"
+ ],
+ "lane_count": 3,
+ "one_variable": true,
+ "rejected": [
+  {
+   "id": "123256-p2",
+   "reason": "gate_artifact 落位已由既有路径臂覆盖，重复立臂"
+  },
+  {
+   "id": "123256-p3",
+   "reason": "已由 `_approved_proposal_is_one_it_filed_unbound` 覆盖，重复立臂"
+  }
+ ],
+ "run_id": "123256",
+ "tl_approval": "APPROVED:123256-p1",
+ "tl_signoff": "APPROVED"
+}
