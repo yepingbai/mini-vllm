@@ -1,0 +1,38 @@
+{
+ "approved": {
+  "id": "110607-p1",
+  "landed": {
+   "commit": "baf609cd",
+   "files": [
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_artifact_slice_counts.py",
+    "docs/CYCLE_RUNBOOK.md"
+   ]
+  },
+  "title": "产物引用的切片规模必须是它旁边那份记录的数"
+ },
+ "base_sha": "9e391bfe432b80f326083a609c371b2481ba2a7b",
+ "branch": "bench-dev-improved-110607-agent1",
+ "cycle": "110607",
+ "decided_at": "2026-12-24T11:06:40+08:00",
+ "filed": [
+  "110607-p1",
+  "110607-p2",
+  "110607-p3"
+ ],
+ "lane_count": 3,
+ "one_variable": true,
+ "rejected": [
+  {
+   "id": "110607-p2",
+   "reason": "769 行两侧本就写不同的话，立臂即背 769 个祖父项"
+  },
+  {
+   "id": "110607-p3",
+   "reason": "11 行 accepted 的 gates 有 false 是早期记账方式，11 例即 11 个祖父项"
+  }
+ ],
+ "run_id": "110607",
+ "tl_approval": "APPROVED:110607-p1",
+ "tl_signoff": "APPROVED"
+}
