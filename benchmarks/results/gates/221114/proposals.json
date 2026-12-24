@@ -1,0 +1,49 @@
+{
+ "branch": "bench-dev-improved-221114-agent1",
+ "cycle": "221114",
+ "filed_at": "2026-12-24T22:14:30+08:00",
+ "proposals": [
+  {
+   "id": "221114-p1",
+   "lane": "verification",
+   "one_variable": true,
+   "read_only": true,
+   "title": "没烧门禁的轮次不能声称测过的比值",
+   "relation": "gates/*/no_gate.json perf_index -> 1.0（未跑计时路径的轮次索引不变）",
+   "measured": {
+    "binds": 1256,
+    "breaks": 2,
+    "detail": "1256 份 no_gate 记录带数值索引，1254 份正好 1.0；两处 0.999997 来自 AA 校准参考轮 163446/172746，登记为豁免不扩展"
+   },
+   "filed_at": "2026-12-24T22:14:30+08:00"
+  },
+  {
+   "id": "221114-p2",
+   "lane": "evidence",
+   "one_variable": true,
+   "read_only": true,
+   "title": "四轮顺序必须是 ABBA/BAAB 的镜像对",
+   "relation": "comparison.json rounds[].order 序列与 start_order 成对性",
+   "measured": {
+    "binds": 74,
+    "breaks": 0,
+    "detail": "74 份全部满足 order[2]==order[0]、order[i]==mirror(order[i-1])、start_order 两两成对；但既有臂 10874/21939 已读同一平衡关系"
+   },
+   "filed_at": "2026-12-24T22:14:30+08:00"
+  },
+  {
+   "id": "221114-p3",
+   "lane": "release",
+   "one_variable": true,
+   "read_only": true,
+   "title": "同一轮里一条 lane 只能提一份提案",
+   "relation": "gates/*/proposals.json 内 lane 唯一性",
+   "measured": {
+    "binds": 390,
+    "breaks": 167,
+    "detail": "390 份可判，167 份同一 lane 重复（如 000137 三份 tooling）；lane 是标签不是席位，关系不成立"
+   },
+   "filed_at": "2026-12-24T22:14:30+08:00"
+  }
+ ]
+}

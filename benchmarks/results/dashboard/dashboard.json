@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-24T21:56:50+0800",
+ "generated_at": "2026-12-24T22:13:06+0800",
  "git": {
-  "branch": "bench-dev-improved-215600-agent1",
-  "head_sha": "79ddb809",
-  "head_subject": "bench(215600): landed commits build on their base"
+  "branch": "bench-dev-improved-221114-agent1",
+  "head_sha": "45260d6b",
+  "head_subject": "check_release_state: a no-gate round keeps the index at 1.0"
  },
  "summary": {
-  "cycles": 1781,
+  "cycles": 1782,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 1.0995477010754384,
@@ -21383,6 +21383,18 @@
    "n": 1781,
    "run_id": "215600",
    "created_at": "2026-12-24T21:56:46+0800",
+   "decision": "rejected",
+   "perf_index": null,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 1782,
+   "run_id": "221114",
+   "created_at": "2026-12-24T22:13:02+0800",
    "decision": "rejected",
    "perf_index": null,
    "cumulative": 2.8371683108159402,
