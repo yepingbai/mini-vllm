@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-24T12:34:00+0800",
+ "generated_at": "2026-12-24T12:47:57+0800",
  "git": {
-  "branch": "bench-dev-improved-123256-agent1",
-  "head_sha": "bcb44808",
-  "head_subject": "wip(release-state): bind lane files to the lane they file"
+  "branch": "bench-dev-improved-124701-agent1",
+  "head_sha": "3db1ca06",
+  "head_subject": "wip(release-state): cite the lane files filed beside the aggregate"
  },
  "summary": {
-  "cycles": 1754,
+  "cycles": 1755,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 1.0995477010754384,
@@ -21059,6 +21059,18 @@
    "n": 1754,
    "run_id": "123256",
    "created_at": "2026-12-24T12:33:56+0800",
+   "decision": "rejected",
+   "perf_index": null,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 1755,
+   "run_id": "124701",
+   "created_at": "2026-12-24T12:47:53+0800",
    "decision": "rejected",
    "perf_index": null,
    "cumulative": 2.8371683108159402,

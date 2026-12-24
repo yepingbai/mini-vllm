@@ -1,0 +1,38 @@
+{
+ "approved": {
+  "id": "124701-p1",
+  "title": "车道提案文件必须是聚合提案引用过的那一份",
+  "landed": {
+   "commit": "3db1ca06",
+   "files": [
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_lane_file_citations.py",
+    "docs/CYCLE_RUNBOOK.md"
+   ]
+  }
+ },
+ "base_sha": "d5d3b5668d177ba070d62e5a9a335f6dfb804d57",
+ "branch": "bench-dev-improved-124701-agent1",
+ "cycle": "124701",
+ "decided_at": "2026-12-24T12:47:52+08:00",
+ "filed": [
+  "124701-p1",
+  "124701-p2",
+  "124701-p3"
+ ],
+ "lane_count": 3,
+ "one_variable": true,
+ "rejected": [
+  {
+   "id": "124701-p2",
+   "reason": "42 个早期目录两者皆无，豁免集过大，噪声盖过信号"
+  },
+  {
+   "id": "124701-p3",
+   "reason": "已由 3773 行的既有臂读同一关系，重复立臂"
+  }
+ ],
+ "run_id": "124701",
+ "tl_approval": "APPROVED:124701-p1",
+ "tl_signoff": "APPROVED"
+}
