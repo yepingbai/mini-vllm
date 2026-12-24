@@ -36,8 +36,8 @@
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | accepted | 11 | 0 | 0 | 0 | 0 | 0 | 11 |
 | inconclusive | 1 | 5 | 0 | 0 | 3 | 0 | 9 |
-| rejected | 49 | 27 | 23 | 0 | 1607 | 0 | 1706 |
-| timeout | 0 | 0 | 0 | 0 | 46 | 0 | 46 |
+| rejected | 49 | 27 | 23 | 0 | 1608 | 0 | 1707 |
+| timeout | 0 | 0 | 0 | 0 | 45 | 0 | 45 |
 
 ### 不变量（历史条目豁免，之后一条都不许再犯）
 
@@ -1821,6 +1821,6 @@
 | 175429 | rejected | — | — | null | 未评估 | no_gate.json |
 | 180923 | rejected | — | — | null | 未评估 | no_gate.json |
 | 183620 | rejected | — | — | null | 未评估 | no_gate.json |
-| 185206 | timeout | — | — | null | 未评估 | no_gate.json |
+| 185206 | rejected | — | — | null | 未评估 | no_gate.json |
 
-ledger digest: `sha256:d07db5cda990509ffc158e8eec9e40f75efe5c61f481de91a06447641c2e79dc`
+ledger digest: `sha256:d95f0d4de63d85ee3278ac36eb5b3e30d2b902e444b97df83d7af2ece3270544`
