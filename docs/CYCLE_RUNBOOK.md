@@ -60025,3 +60025,22 @@ ledger 里同名 `.txt`、gate 下同名普通文件都不算数，都会立刻�
   其中 A220 是本轮自身的 filed-approval 建议项，历轮同形）。
 - 无 perf 主张，`perf_index: null`，ledger `decision: rejected`，`tl_signoff: REJECTED`，
   版本链不推进（仍为 v011），B8 仍为 v011 冻结的 `78.76`。
+
+## 8.273 第 040835 轮：看板出处块必须写的是写它的那一轮
+
+- 探测（取锁后，只读）：`benchmarks/results/dashboard/dashboard.json` 顶部有个 `git` 块
+  （`branch`、`head_sha`、`head_subject`），是发布步骤重建页面时脚底下的那个提交，
+  页面把它印成"built from"；`check_release_state.py` 里 `get("git")` 出现 **0 次**——
+  页面可以把出处记到另一轮的提交与分支上，而旁边的数字全部正确，
+  读者用来判断"这页是哪棵树产出的"的那一行恰好没人重算。
+- 新臂 `_dashboard_provenance_names_the_round_that_wrote_it_unbound`
+  （`scripts/check_release_state.py`，插在 `_dashboard_perf_ok_is_its_own_index_unbound` 之前，
+  接线紧随 `bad_dashboard_deltas`，消息紧随 perf_ok 那条）。
+- 判读口径：按 `(created_at, run_id)` 取最新一条账本行，`git.branch` 必须等于该行的
+  `branch`，`git.head_sha` 必须是该轮 `pytest.json` 里 `published.final_head` 的前缀；
+  `head_subject` 不判（提交信息不在本树上）；块里缺 branch/sha 视为无主张。
+- 实测：最新一轮的 branch 与发布头都对上，2 处绑定、0 破。
+- 新增用例 14 个全绿（`tests/test_check_release_state_dashboard_provenance.py`，
+  最后一个用例跑真实档案）。
+- 同轮被否的提案：`published.final_head` 是 40 位小写十六进制（612/0，属格式约定）；
+  `versions[].cumulative` 单调不减（11/0，与既有版本链臂同族）。
