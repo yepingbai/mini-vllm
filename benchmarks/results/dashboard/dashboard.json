@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-24T17:11:03+0800",
+ "generated_at": "2026-12-24T17:25:29+0800",
  "git": {
-  "branch": "bench-dev-improved-171030-agent1",
-  "head_sha": "b5bb2c37",
-  "head_subject": "wip(untouched-path): 未触碰声明与测量旗标互读臂 + 13 个用例 + 8.229 节"
+  "branch": "bench-dev-improved-172458-agent1",
+  "head_sha": "44360db4",
+  "head_subject": "wip(no-gate-metrics): no_gate 行测量块读取臂 + 13 个用例 + 8.231 节"
  },
  "summary": {
-  "cycles": 1766,
+  "cycles": 1767,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 1.0995477010754384,
@@ -21203,6 +21203,18 @@
    "n": 1766,
    "run_id": "171030",
    "created_at": "2026-12-24T17:11:00+0800",
+   "decision": "rejected",
+   "perf_index": null,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 1767,
+   "run_id": "172458",
+   "created_at": "2026-12-24T17:25:26+0800",
    "decision": "rejected",
    "perf_index": null,
    "cumulative": 2.8371683108159402,
