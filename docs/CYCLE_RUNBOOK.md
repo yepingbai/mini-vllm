@@ -59931,3 +59931,26 @@ ledger 里同名 `.txt`、gate 下同名普通文件都不算数，都会立刻�
   其中 A220 是本轮自身的 filed-approval 建议项，历轮同形）。
 - 无 perf 主张，`perf_index: null`，ledger `decision: rejected`，`tl_signoff: REJECTED`，
   版本链不推进（仍为 v011），B8 仍为 v011 冻结的 `78.76`。
+
+## 8.270 第 030152 轮：S2/S3 扫描图必须画的就是 summary.csv 里那几行
+
+- 探测（取锁后，只读）：`benchmarks/results/figs/` 里 `perf_trend.svg` 有
+  `_perf_trend_figure_unbound`、`perf_abs.svg` 有 `_perf_abs_figure_points_unbound`，
+  而 `s2_batch.svg`（批大小 vs 吞吐与 ITL）和 `s3_prompt.svg`（输入长度 vs 首 token 延迟）
+  在 `scripts/check_release_state.py` 里出现 **0 次**——它们是 `RESULTS.md`
+  里 S2/S3 表格旁边那张图，由 `make_report.build_figures` 从 `summary.csv` 生成，
+  没有任何臂回读，于是可以画任意曲线而表格照旧正确。
+- 新臂 `_sweep_figures_are_the_summary_rows_unbound`
+  （`scripts/check_release_state.py`，插在 `_perf_abs_figure_points_unbound` 之前，
+  接线紧随 `bad_abs_figure`，消息紧随绝对吞吐图那条）。
+- 判读口径：两张图共用一套解码——y 轴刻度标签（支持 `2k` 后缀）给出每单位像素数，
+  轴线给出左右边界与基线，`cx` 反解出 `batch`/`prompt_len`、`cy` 反解出该列的值；
+  每色点数必须等于该 scenario 里记录该列的行数，逐点与行值、列位吻合
+  （值容差 max(0.5, 0.5%|v|)，列容差 0.2 px）；缺刻度、缺轴线、缺行都跳过不判。
+- 实测：S2 的 5 个 out_tok_s 点与 5 个 ITL 点对上它的 5 行，S3 的 3 个 TTFT 点对上
+  它的 3 行，13 点全部解码命中，0 破。
+- 新增用例 13 个全绿（`tests/test_check_release_state_sweep_figures.py`，
+  最后一个用例跑真实档案）。
+- 同轮被否的提案：`created_at` 必须可被 datetime 解析（1794/0，属时间戳格式约定，
+  与已绑定的行序臂同族）；`no_gate.regenerated_artifacts_by_publish` 里的文件必须存在
+  （8/0，属清单自我声明，无可判读新信息）。
