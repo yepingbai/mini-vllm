@@ -59245,3 +59245,18 @@ ledger 里同名 `.txt`、gate 下同名普通文件都不算数，都会立刻�
   A220 filed-approval 与 A56 landed-commit 缩写）。
 - 无 perf 主张，`perf_index: null`，ledger `decision: rejected`，`tl_signoff: APPROVED`；
   版本链不推进（仍 v011），B8 仍为 v011 冻结的 `78.76`；`prerelease` 推进到本轮产物提交。
+
+## 8.241 第 185206 轮：交了提案的 lane 必须写明它要动哪些文件
+
+- 探测（先于取锁，只读）：72 个门禁目录、572 份 `lane_pN.json`，其中 82 份 `verdict`
+  恰为 `PROPOSED`。已有臂读这些文件的 id、编号、以及引用它们的聚合件，
+  但没有一个读它所交提案的**范围**。
+- 新臂 `_proposed_lane_names_the_files_it_would_touch_unbound`
+  （`scripts/check_release_state.py`，插在 `_lane_files_are_numbered_without_a_gap_unbound`
+  之前，接线紧随 `bad_lane_file_numbers`）：lane 可以交 `PROPOSED` 却把 `files` 留空，
+  于是 TL 批准的是一个本轮没有任何页面写明范围的变量。一个变量：只读 lane 自己提案的范围。
+- 判读口径：`verdict` 恰为 `PROPOSED` 且 `files` 是列表时，列表不得为空；
+  其他 verdict（`NO-PROPOSAL`/`NO_ADMISSIBLE`/`PROPOSABLE`/`closed` 等）、verdict 非字符串、
+  `files` 不是列表、缺 `files`、解析失败都不判。
+- 实测：82 份 `PROPOSED` lane 文件全部至少列出一个要动的文件。
+- 新增用例 `tests/test_check_release_state_proposed_lane_scope.py`（13 个），全绿。

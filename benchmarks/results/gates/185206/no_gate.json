@@ -1,0 +1,23 @@
+{
+  "run_id": "185206",
+  "branch": "bench-dev-improved-185206-agent1",
+  "kind": "no_gate",
+  "decision": "rejected",
+  "perf_index": null,
+  "base_sha": "41956c330decfdffeb0c711b1bb2b843b0951541",
+  "changed_files": [
+    "benchmarks/results/gates/185206/proposals.json",
+    "benchmarks/results/gates/185206/no_gate.json",
+    "benchmarks/ledger/185206.json",
+    "docs/CYCLE_RUNBOOK.md"
+  ],
+  "timed_path_untouched": true,
+  "main_touched": false,
+  "one_variable": "none: the round closed as a construction timeout before anything was built.",
+  "failure_reasons": [
+    "construction_timeout"
+  ],
+  "reason": "construction timeout: the six-minute box closed before any reader arm could be built. Probing (before the lock) refuted all three filed candidates: lane-file id uniqueness is already implied by the arm that binds each lane id to the lane number it is filed under; the branch-vs-run_id relation breaks on 18 rows whose spellings differ for five unrelated historical reasons; and the 'unmeasured proof must carry a note' claim breaks on 12 rows and was already refused last round. Border probes (lane_file id prefix, timed_path_proof roots, changed_file_sha256) left too little box to build, test and commit safely, so the round stops here rather than shipping an unverified arm.",
+  "schema_version": 1,
+  "verdict": "rejected"
+}

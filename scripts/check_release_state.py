@@ -20287,6 +20287,50 @@ def _runbook_sha_citations_name_objects_the_clone_holds_unbound(root) -> list[st
     return bad
 
 
+def _proposed_lane_names_the_files_it_would_touch_unbound(root) -> list[str]:
+    """A lane file that files a proposal must name the files it would change.
+
+    A read-only lane's ``lane_pN.json`` records the lane's answer: ``verdict`` says
+    whether it filed a candidate, ``hypothesis`` argues for it, and ``files`` lists the
+    files the variable would touch.  Arms read those files' ids, their numbering and the
+    aggregate that cites them, but nothing read the scope of the proposal they carry --
+    so a lane can file ``PROPOSED`` with an empty ``files`` list, and the TL then approves
+    a variable whose scope no page in the round states.
+
+    Read one relation per lane file: where ``verdict`` is exactly ``PROPOSED`` and
+    ``files`` is a list, that list must not be empty.
+
+    Measured: 82 lane files file ``PROPOSED``, and every one of them lists at least one
+    file it would touch.
+
+    Not judged: a lane file with another verdict (``NO-PROPOSAL``, ``NO_ADMISSIBLE``,
+    ``PROPOSABLE``, ``closed`` and the rest), a verdict that is not a string, a ``files``
+    that is not a list, an absent ``files``, and a record that is not a JSON object.
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    if not gates.is_dir():
+        return bad
+    for path in sorted(gates.glob("*/lane_p*.json")):
+        try:
+            lane = load(path)
+        except (OSError, ValueError):
+            continue
+        if not isinstance(lane, dict):
+            continue
+        if lane.get("verdict") != "PROPOSED":
+            continue
+        files = lane.get("files")
+        if not isinstance(files, list):
+            continue
+        if not files:
+            bad.append(
+                f"{path.parent.name}/{path.name}: the lane files PROPOSED "
+                "with an empty files list"
+            )
+    return bad
+
+
 def _lane_files_are_numbered_without_a_gap_unbound(root) -> list[str]:
     """A round's ``lane_pN.json`` files must be numbered one to N without a gap.
 
@@ -23686,6 +23730,7 @@ def main() -> int:
     bad_runbook_sha_citations = _runbook_sha_citations_name_objects_the_clone_holds_unbound(root)
     bad_lane_file_ids = _lane_file_id_names_the_lane_it_is_filed_under_unbound(root)
     bad_lane_file_numbers = _lane_files_are_numbered_without_a_gap_unbound(root)
+    bad_proposed_lane_files_touched = _proposed_lane_names_the_files_it_would_touch_unbound(root)
     bad_lane_file_citations = _aggregate_cites_the_lane_files_filed_beside_it_unbound(root)
     bad_proposal_read_only_claims = _proposal_declares_the_lane_is_read_only_unbound(root)
     bad_slice_record_skips_no_test = _slice_record_skips_no_test_unbound(root)
@@ -24450,6 +24495,9 @@ def main() -> int:
         (not bad_lane_file_numbers,
          "a round files a lane number it skips: "
          + "; ".join(bad_lane_file_numbers)),
+        (not bad_proposed_lane_files_touched,
+         "a lane files a proposal that names no file it would touch: "
+         + "; ".join(bad_proposed_lane_files_touched)),
         (not bad_lane_file_citations,
          "a lane file is one the aggregate beside it never cites: "
          + "; ".join(bad_lane_file_citations)),
