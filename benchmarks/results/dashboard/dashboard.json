@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-24T12:01:55+0800",
+ "generated_at": "2026-12-24T12:19:41+0800",
  "git": {
-  "branch": "bench-dev-improved-120043-agent1",
-  "head_sha": "93efbe34",
-  "head_subject": "wip(release-state): report every arm's findings"
+  "branch": "bench-dev-improved-121853-agent1",
+  "head_sha": "b0b82940",
+  "head_subject": "wip(release-state): open the commits the runbook cites"
  },
  "summary": {
-  "cycles": 1752,
+  "cycles": 1753,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 1.0995477010754384,
@@ -21035,6 +21035,18 @@
    "n": 1752,
    "run_id": "120043",
    "created_at": "2026-12-24T12:01:50+0800",
+   "decision": "rejected",
+   "perf_index": null,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 1753,
+   "run_id": "121853",
+   "created_at": "2026-12-24T12:19:38+0800",
    "decision": "rejected",
    "perf_index": null,
    "cumulative": 2.8371683108159402,
