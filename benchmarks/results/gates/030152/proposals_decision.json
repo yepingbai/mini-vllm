@@ -1,0 +1,43 @@
+{
+ "approved": {
+  "id": "030152-p1",
+  "landed": {
+   "commit": "2b13105f89ff6447b86e4d6512806ff799a5b8c7",
+   "files": [
+    "benchmarks/ledger/030152.json",
+    "benchmarks/results/gates/030152/no_gate.json",
+    "benchmarks/results/gates/030152/proposals.json",
+    "benchmarks/results/gates/030152/proposals_decision.json",
+    "benchmarks/results/gates/030152/pytest.json",
+    "docs/CYCLE_RUNBOOK.md",
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_sweep_figures.py"
+   ]
+  },
+  "title": "S2/S3 扫描图必须画的就是 summary.csv 里那几行"
+ },
+ "base_sha": "4eab8b5c6af69fae7500b9000d4d5bbcaae2dd45",
+ "branch": "bench-dev-improved-030152-agent1",
+ "cycle": "030152",
+ "decided_at": "2026-12-25T03:04:10+08:00",
+ "filed": [
+  "030152-p1",
+  "030152-p2",
+  "030152-p3"
+ ],
+ "lane_count": 3,
+ "one_variable": true,
+ "rejected": [
+  {
+   "id": "030152-p2",
+   "reason": "时间戳格式约定，与行序臂同族"
+  },
+  {
+   "id": "030152-p3",
+   "reason": "清单自我声明，无可判读新信息"
+  }
+ ],
+ "run_id": "030152",
+ "tl_approval": "APPROVED:030152-p1",
+ "tl_signoff": "APPROVED"
+}

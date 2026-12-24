@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-25T02:38:32+0800",
+ "generated_at": "2026-12-25T03:04:14+0800",
  "git": {
-  "branch": "bench-dev-improved-023409-agent1",
-  "head_sha": "68805691",
-  "head_subject": "check: decode the absolute-throughput figure to the rows it draws"
+  "branch": "bench-dev-improved-030152-agent1",
+  "head_sha": "2b13105f",
+  "head_subject": "check: the sweep figures decode to the summary rows they tabulate"
  },
  "summary": {
-  "cycles": 1795,
+  "cycles": 1796,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 1.0995477010754384,
@@ -21551,6 +21551,18 @@
    "n": 1795,
    "run_id": "023409",
    "created_at": "2026-12-25T02:38:28+0800",
+   "decision": "rejected",
+   "perf_index": null,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 1796,
+   "run_id": "030152",
+   "created_at": "2026-12-25T03:04:11+0800",
    "decision": "rejected",
    "perf_index": null,
    "cumulative": 2.8371683108159402,
