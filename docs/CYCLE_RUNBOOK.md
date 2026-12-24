@@ -59536,3 +59536,32 @@ ledger 里同名 `.txt`、gate 下同名普通文件都不算数，都会立刻�
   A220 filed-approval 与 A56 landed-commit 缩写）。
 - 无 perf 主张，`perf_index: null`，ledger `decision: rejected`，`tl_signoff: APPROVED`；
   版本链不推进（仍 v011），B8 仍为 v011 冻结的 `78.76`；`prerelease` 推进到本轮产物提交。
+
+## 8.257 第 222720 轮：裁决产物引用的 verdict 必须重复它自己文件的 decision
+
+- 探测（取锁后，只读）：1705 份裁决产物里 22 份同时写出 `decision` 与 `verdict`
+  （全在早期 schema），22 份自我重复（全是 `rejected`）；其余 1683 份只写 `decision`。
+  既有臂只查 `decision` 是否是档案用过的词（1577 行），而读 `verdict` 的读者
+  从不打开 `decision`——同一份记录可以把一轮记成 `rejected`、把引文写成 accepted
+  而两个词各自都过检。
+- 新臂 `_artifact_verdict_repeats_its_decision_unbound`
+  （`scripts/check_release_state.py`，插在 `_perf_index_row_agreement_unbound` 之前，
+  接线紧随 `bad_row_identity`，两份文件名由 `VERDICT_ECHO_ARTIFACTS` 固定）。
+- 判读口径：`no_gate.json`／`gate.json` 里两个词都是字符串才判，去首尾空白后相等即通过；
+  缺一侧或任一侧不是字符串都不判（旧 schema 只写 `decision`）。
+- 实测：22 份可判，0 破；新增用例 13 个全绿
+  （`tests/test_check_release_state_verdict_echo.py`，最后一个用例跑真实档案）。
+- 同轮被否的提案：`runbook_heading` 必须是节标题原文（168 份可判、137 份是压缩改写，
+  标题原文关系被否证）；台账行同日内 id 顺序与 `created_at` 顺序（1550 对里 7 对倒序，
+  全是 `+0800` 无冒号时区串被当 UTC 的跨日假象，与既有 A306 建议项同源）。
+
+- 施工提交 `426bd583f`（`check_release_state: a verdict artifact quotes the decision it files`）。
+- 产物提交 `912b168fe`（提案、裁决、`no_gate.json`、`pytest.json`、台账行、发布投影）。
+- 全量切片（420 文件）：`6638 passed in 555.99s (0:09:15)`，`scope_file /tmp/scope222720.txt`
+  （419 文件基线 6625 + 新模块 13 = 6638），predicted 6638 与实际相符，跳过 0、失败 0。
+- `check_release_state.py --ref HEAD` → `problems: []`。
+- `check_evidence.py benchmarks/results/gates/222720 benchmarks/ledger/222720.json`
+  → `RESULT: PASS`，`ERRORS: 0`，`WARNINGS: 1161`（既有建议项 + 本轮自身两条同形建议项
+  A220 filed-approval 与 A56 landed-commit 缩写）。
+- 无 perf 主张，`perf_index: null`，ledger `decision: rejected`，`tl_signoff: APPROVED`；
+  版本链不推进（仍 v011），B8 仍为 v011 冻结的 `78.76`；`prerelease` 推进到本轮产物提交。
