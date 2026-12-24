@@ -58988,3 +58988,16 @@ ledger 里同名 `.txt`、gate 下同名普通文件都不算数，都会立刻�
   同样可用时，`snapshot_at` 必须不早于该行的 `created_at`；缺母版、缺 run_id、行缺失、
   时间戳缺失/不可解析/无时区都不判。
 - 新增用例 `tests/test_check_release_state_bundle_snapshot_row.py`（13 个），全绿。
+
+## 8.222 第 153432 轮：收敛结果与发布
+
+- 施工提交 `9ab1ad8f2`（快照不早于台账行臂 + 13 个用例 + 8.221 节），T+0m27s，在 T+6 盒内；
+  产物提交 `ad02ccafe`（提案、裁决、`no_gate.json`、`pytest.json`、台账行、发布投影）。
+- 切片：399 → 400 个文件（新增 1 个测试模块），`6364 + 13 = 6377`；
+  实际全量切片 `6377 passed in 521.10s`，与 `pytest.json` 的 `passed/predicted` 6377 一致。
+- `check_release_state.py --ref HEAD` → `problems: []`；
+  `check_evidence.py benchmarks/results/gates/153432 benchmarks/ledger/153432.json`
+  → `RESULT: PASS`，`ERRORS: 0`，`WARNINGS: 1120`（既有建议项 + 本轮自身两条同形建议项
+  A220 filed-approval 与 A56 landed-commit 缩写）。
+- 无 perf 主张，`perf_index: null`，ledger `decision: rejected`，`tl_signoff: APPROVED`；
+  版本链不推进（仍 v011），B8 仍为 v011 冻结的 `78.76`；`prerelease` 推进到本轮产物提交。
