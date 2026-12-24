@@ -1,0 +1,38 @@
+{
+  "approved": {
+    "id": "153432-p1",
+    "title": "快照不能早于它冻结的那行台账",
+    "landed": {
+      "commit": "9ab1ad8f2",
+      "files": [
+        "scripts/check_release_state.py",
+        "tests/test_check_release_state_bundle_snapshot_row.py",
+        "docs/CYCLE_RUNBOOK.md"
+      ]
+    }
+  },
+  "base_sha": "60f5758f9aab83dceec6c7e1e1c5daeae06edbbe",
+  "branch": "bench-dev-improved-153432-agent1",
+  "cycle": "153432",
+  "decided_at": "2026-12-24T15:35:30+08:00",
+  "filed": [
+    "153432-p1",
+    "153432-p2",
+    "153432-p3"
+  ],
+  "lane_count": 3,
+  "one_variable": true,
+  "rejected": [
+    {
+      "id": "153432-p2",
+      "reason": "既有臂 _receipt_suite_size_is_the_counts_it_reports_unbound 已读同一批字段"
+    },
+    {
+      "id": "153432-p3",
+      "reason": "只有 70 份同时给出两侧，覆盖面太窄"
+    }
+  ],
+  "run_id": "153432",
+  "tl_approval": "APPROVED:153432-p1",
+  "tl_signoff": "APPROVED"
+}
