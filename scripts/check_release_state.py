@@ -22296,6 +22296,63 @@ def _pytest_scope_file_agreement_unbound(root) -> list[str]:
     return bad
 
 
+def _regenerated_artifacts_include_the_dashboard_bundle_unbound(root) -> list[str]:
+    """A record that says publish regenerated files must name the dashboard page.
+
+    ``regenerated_artifacts_by_publish`` tells a reader which artifacts the
+    publish step made fresh.  The arm that reads the list resolves every entry it
+    names, but nothing reads what the list leaves out: ``prelease_publish.py``
+    rebuilds the dashboard on every run, accepted or rejected, so a list that
+    omits the page claims a freshness the reader will not find there -- the
+    count, the trend and the ledger index on that page can stay stale while the
+    record says the run rewrote what it watched.
+    Measured: 552 records cite a list, and all 552 name the five files the
+    dashboard bundle is built from -- ``dashboard.json``, ``index.html``,
+    ``ledger-index.json``, ``live-cycles-data.js`` and ``live.html`` -- under
+    ``benchmarks/results/dashboard/``, 0 breaks.
+
+    Not judged: the 1159 records that carry no list (an absence is not a claim),
+    the other entries each list names (they differ by publish vintage, so their
+    set is not the relation), and an entry outside the tree -- the arm that
+    resolves the list reports it, and this arm only asks whether the dashboard
+    files are among the named ones.
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    if not gates.is_dir():
+        return bad
+    wanted = tuple(
+        "benchmarks/results/dashboard/" + name
+        for name in (
+            "dashboard.json",
+            "index.html",
+            "ledger-index.json",
+            "live-cycles-data.js",
+            "live.html",
+        )
+    )
+    for path in sorted(list(gates.glob("*/no_gate.json")) + list(gates.glob("*/gate.json"))):
+        doc = load(path)
+        if not isinstance(doc, dict):
+            continue
+        named = doc.get("regenerated_artifacts_by_publish")
+        if not isinstance(named, list) or not named:
+            continue
+        seen = {
+            os.path.normpath(entry.strip()).replace(os.sep, "/")
+            for entry in named
+            if isinstance(entry, str) and entry.strip()
+        }
+        missing = [name for name in wanted if name not in seen]
+        if missing:
+            bad.append(
+                f"gates/{path.parent.name}/{path.name} says publish regenerated "
+                f"{len(seen)} artifacts but names {len(missing)} fewer dashboard files "
+                f"than the bundle holds: {', '.join(m.split('/')[-1] for m in missing)}"
+            )
+    return bad
+
+
 def _regenerated_artifacts_unbound(root) -> list[str]:
     """A record that says publish regenerates files must name files the tree has.
 
@@ -24822,6 +24879,7 @@ def main() -> int:
     bad_pytest_suite_shrink = _pytest_suite_shrink_unbound(root)
     bad_pytest_scope_file_agreement = _pytest_scope_file_agreement_unbound(root)
     bad_regenerated_artifacts = _regenerated_artifacts_unbound(root)
+    bad_regenerated_artifacts_include_the_dashboard_bundle = _regenerated_artifacts_include_the_dashboard_bundle_unbound(root)
     bad_pytest_scope_files = _pytest_scope_files_unbound(root)
     bad_gate_round_design = _gate_round_design_unbound(root)
     bad_row_after_gate_completion = _row_after_gate_completion_unbound(root)
@@ -25904,6 +25962,9 @@ def main() -> int:
         (not bad_regenerated_artifacts,
          "a record names a publish-regenerated artifact the tree does not have: "
          + "; ".join(bad_regenerated_artifacts)),
+        (not bad_regenerated_artifacts_include_the_dashboard_bundle,
+         "a record says publish regenerated files but omits the dashboard bundle: "
+         + "; ".join(bad_regenerated_artifacts_include_the_dashboard_bundle)),
         (not bad_pytest_scope_files,
          "a cited pytest scope names files the tree does not have: "
          + "; ".join(bad_pytest_scope_files)),
