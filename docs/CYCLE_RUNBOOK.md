@@ -59232,3 +59232,16 @@ ledger 里同名 `.txt`、gate 下同名普通文件都不算数，都会立刻�
   清单含非字符串、映射不是映射、解析失败都不判。
 - 实测：19 行两侧俱全，40 条摘要全部指向该行自己列出的文件。
 - 新增用例 `tests/test_check_release_state_changed_file_digests.py`（13 个），全绿。
+
+## 8.240 第 183620 轮：收敛结果与发布
+
+- 施工提交 `db44a75ba`（摘要键读取臂 + 13 个用例 + 8.239 节），T+1m43s，在 T+6 盒内；
+  产物提交 `4a5cc6879`（提案、裁决、`no_gate.json`、`pytest.json`、台账行、发布投影）。
+- 全量切片（409 文件）：`6494 passed in 534.78s (0:08:54)`，`scope_file /tmp/scope183620.txt`
+  （408 文件基线 6481 + 新模块 13 = 6494），predicted 6494 与实际相符，跳过 0、失败 0。
+- `check_release_state.py --ref HEAD` → `problems: []`。
+- `check_evidence.py benchmarks/results/gates/183620 benchmarks/ledger/183620.json`
+  → `RESULT: PASS`，`ERRORS: 0`，`WARNINGS: 1138`（既有建议项 + 本轮自身两条同形建议项
+  A220 filed-approval 与 A56 landed-commit 缩写）。
+- 无 perf 主张，`perf_index: null`，ledger `decision: rejected`，`tl_signoff: APPROVED`；
+  版本链不推进（仍 v011），B8 仍为 v011 冻结的 `78.76`；`prerelease` 推进到本轮产物提交。
