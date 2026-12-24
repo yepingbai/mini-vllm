@@ -3063,6 +3063,64 @@ def _live_cycle_cv_max_is_the_worst_case_it_plots_unbound(root) -> list[str]:
     return bad
 
 
+def _live_cycle_stamp_is_the_minute_its_timestamp_names_unbound(root) -> list[str]:
+    """A plotted cycle's stamp must be the minute its own timestamp names.
+
+    ``live-cycles-data.js`` gives every cycle a short ``stamp`` -- ``11-30 00:55``
+    -- that the live page prints as the round's clock time beside a full ISO
+    ``created_at``.  The arm that reads the page binds the cycle to its ledger row
+    and its numbers to the row's, but no arm read the stamp, so the page could
+    label a round with a different minute than the timestamp it publishes, and a
+    reader comparing two rounds on that column would compare clock times that the
+    archive does not hold.
+    Measured: 1790 plotted cycles carry both fields, and every stamp is the
+    ``%m-%d %H:%M`` rendering of that cycle's own ``created_at``, to the minute,
+    0 breaks.
+
+    Not judged: a cycle whose ``created_at`` or ``stamp`` is missing or not a
+    string (an absence is not a labelled minute), and the timezone the timestamp
+    carries -- the stamp is read from the wall clock the ISO text prints, which is
+    the clock the page shows.
+    """
+    bad: list[str] = []
+    path = Path(root) / "benchmarks" / "results" / "dashboard" / "live-cycles-data.js"
+    if not path.exists():
+        return bad
+    try:
+        text = path.read_text()
+    except OSError as exc:
+        return [f"live-cycles-data.js is unreadable: {exc}"]
+    start, end = text.find("{"), text.rfind("}")
+    if start < 0 or end <= start:
+        return ["live-cycles-data.js carries no payload"]
+    try:
+        data = json.loads(text[start:end + 1])
+    except ValueError as exc:
+        return [f"live-cycles-data.js does not parse as json: {exc}"]
+    cycles = data.get("cycles") if isinstance(data, dict) else None
+    if not isinstance(cycles, list):
+        return ["live-cycles-data.js carries no cycles list"]
+    for cycle in cycles:
+        if not isinstance(cycle, dict):
+            continue
+        created = cycle.get("created_at")
+        stamp = cycle.get("stamp")
+        if not isinstance(created, str) or not isinstance(stamp, str):
+            continue
+        run_id = str(cycle.get("run_id") or "<unnamed>")
+        try:
+            moment = datetime.strptime(created[:19], "%Y-%m-%dT%H:%M:%S")
+        except ValueError:
+            bad.append(f"{run_id}: the page plots created_at {created!r}, which is not "
+                       f"a timestamp this arm can read")
+            continue
+        wanted = moment.strftime("%m-%d %H:%M")
+        if stamp.strip() != wanted:
+            bad.append(f"{run_id}: the page labels the round {stamp!r} over the "
+                       f"timestamp {created!r}, whose minute is {wanted!r}")
+    return bad
+
+
 def _live_cycles_entry_unbound(root) -> list[str]:
     """Every cycle the dashboard plots must be the ledger row it came from.
 
@@ -24636,6 +24694,7 @@ def main() -> int:
     bad_version_readme = _version_readme_unbound(root)
     bad_gate_registry = _gate_registry_tally_unbound(root)
     bad_live_cycles = _live_cycles_entry_unbound(root)
+    bad_live_cycle_stamp = _live_cycle_stamp_is_the_minute_its_timestamp_names_unbound(root)
     bad_live_cycle_cv_max = _live_cycle_cv_max_is_the_worst_case_it_plots_unbound(root)
     bad_ledger_index = _ledger_index_run_list_unbound(root)
     bad_version_snapshot = _version_ledger_snapshot_unbound(root)
@@ -25106,6 +25165,9 @@ def main() -> int:
                                 "lists: " + "; ".join(bad_gate_registry)),
         (not bad_live_cycles, "the dashboard's live data is not the ledger row it plots: "
                                + "; ".join(bad_live_cycles)),
+        (not bad_live_cycle_stamp,
+         "the dashboard labels a plotted cycle with a minute its timestamp does not name: "
+         + "; ".join(bad_live_cycle_stamp)),
         (not bad_live_cycle_cv_max,
          "the dashboard plots a cv_max that is not its worst case: "
          + "; ".join(bad_live_cycle_cv_max)),
