@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-25T03:04:14+0800",
+ "generated_at": "2026-12-25T03:23:16+0800",
  "git": {
-  "branch": "bench-dev-improved-030152-agent1",
-  "head_sha": "2b13105f",
-  "head_subject": "check: the sweep figures decode to the summary rows they tabulate"
+  "branch": "bench-dev-improved-031952-agent1",
+  "head_sha": "6f58200b",
+  "head_subject": "check: dashboard headline deltas are the percentage their own pair makes"
  },
  "summary": {
-  "cycles": 1796,
+  "cycles": 1797,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 1.0995477010754384,
@@ -21563,6 +21563,18 @@
    "n": 1796,
    "run_id": "030152",
    "created_at": "2026-12-25T03:04:11+0800",
+   "decision": "rejected",
+   "perf_index": null,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 1797,
+   "run_id": "031952",
+   "created_at": "2026-12-25T03:23:13+0800",
    "decision": "rejected",
    "perf_index": null,
    "cumulative": 2.8371683108159402,
