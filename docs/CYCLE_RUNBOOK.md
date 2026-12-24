@@ -59595,3 +59595,35 @@ ledger 里同名 `.txt`、gate 下同名普通文件都不算数，都会立刻�
   A220 filed-approval 与 A56 landed-commit 缩写）。
 - 无 perf 主张，`perf_index: null`，ledger `decision: rejected`，`tl_signoff: APPROVED`；
   版本链不推进（仍 v011），B8 仍为 v011 冻结的 `78.76`；`prerelease` 推进到本轮产物提交。
+
+## 8.259 第 230304 轮：台账行写的 baseline.ref 必须是它自己那份 comparison 量的那条线
+
+- 探测（取锁后，只读）：`baseline.ref` 在 `benchmarks/ledger/*.json` 出现 107 行
+  （105 行 `prerelease`、1 行钉住的 sha、1 行 `prerelease~1`），在 74 份
+  `comparison.json` 出现 74 份；`grep -n '"ref"' scripts/check_release_state.py` 零命中——
+  判基线的臂只读 sha（祖先、门槛、candidate 下降），从没读过 ref 这个词。
+  于是一行可以把本轮记成对 `prerelease` 量的，而它旁边那份 comparison 量的是钉住的 sha，
+  两个词各自在各自文件里都成立。
+- 新臂 `_row_baseline_ref_is_the_one_its_comparison_names_unbound`
+  （`scripts/check_release_state.py`，插在
+  `_gate_baseline_is_a_commit_its_candidate_builds_on_unbound` 之前，
+  接线紧随 `bad_gate_baseline_is_a_commit_its_candidate_builds_on`）。
+- 判读口径：行与 comparison 两侧的 `baseline.ref` 都是字符串才判，去首尾空白后相等即通过；
+  行侧取 `gate_artifact` 所在目录里的 `comparison.json`，没有指针时退化到
+  `gates/<run_id>/comparison.json`；没有 comparison（no-gate 轮）不判。
+- 实测：72 行可判，0 破；其余 35 行写明 ref 但目录里没有 comparison。
+- 新增用例 13 个全绿（`tests/test_check_release_state_baseline_ref.py`，
+  最后一个用例跑真实档案）。
+- 同轮被否的提案：`baseline.ref` 必须是 `prerelease` 常量（107 行里 2 行有意钉住
+  sha/前一轮，常量关系被否证）；`proposals_record`/`tl_record` 指针必须解析
+  （42 个指针 0 悬空，但只是存在性检查，与既有 changed_files 存在性臂同形）。
+
+- 施工提交 `0107dc5cc`（T+2m00s，在 T+6 盒内）；产物提交 `e56cae7ac`；
+  `prerelease` 上顺次为 `0107dc5cc`、`e56cae7ac`。
+- 切片：422 → 423 个文件（新增 1 个测试模块），`6651 + 13 = 6664`；
+  实际全量切片 `6664 passed in 561.48s`，与预测一致。
+- `check_release_state.py --ref HEAD` → `problems: []`；
+  `check_evidence.py` → `RESULT: PASS`，`ERRORS: 0`，`WARNINGS: 1165`（全部为既有建议项，
+  其中 A220 是本轮自身的 filed-approval 建议项，历轮同形）。
+- 无 perf 主张，`perf_index: null`，ledger `decision: rejected`，`tl_signoff: REJECTED`，
+  版本链不推进（仍为 v011），B8 仍为 v011 冻结的 `78.76`。
