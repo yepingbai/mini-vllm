@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-24T18:55:57+0800",
+ "generated_at": "2026-12-24T19:15:08+0800",
  "git": {
-  "branch": "bench-dev-improved-185206-agent1",
-  "head_sha": "c5d2c66c",
-  "head_subject": "bench(185206): re-record the ledger row as rejected (timeout draft withdrawn before publish)"
+  "branch": "bench-dev-improved-191016-agent1",
+  "head_sha": "949152f4",
+  "head_subject": "bench(191016): decision after the filing it rules on"
  },
  "summary": {
-  "cycles": 1772,
+  "cycles": 1773,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 1.0995477010754384,
@@ -21275,6 +21275,18 @@
    "n": 1772,
    "run_id": "185206",
    "created_at": "2026-12-24T18:55:49+0800",
+   "decision": "rejected",
+   "perf_index": null,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 1773,
+   "run_id": "191016",
+   "created_at": "2026-12-24T19:15:05+0800",
    "decision": "rejected",
    "perf_index": null,
    "cumulative": 2.8371683108159402,
