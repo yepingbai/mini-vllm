@@ -5,8 +5,12 @@
  "branch": "bench-dev-improved-212350-agent1",
  "cycle": "212350",
  "decided_at": "2026-12-24T21:24:53+08:00",
- "filed": [],
- "lane_count": 0,
+ "filed": [
+  "212350-p1",
+  "212350-p2",
+  "212350-p3"
+ ],
+ "lane_count": 3,
  "rejected": [
   {
    "id": "212350-p1",
