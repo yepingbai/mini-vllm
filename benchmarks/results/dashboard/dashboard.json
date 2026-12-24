@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-24T16:01:31+0800",
+ "generated_at": "2026-12-24T16:28:13+0800",
  "git": {
-  "branch": "bench-dev-improved-160027-agent1",
-  "head_sha": "16c83e32",
-  "head_subject": "wip(unmeasured-proof-b8): 没计时的轮次只能引用量过的 B8"
+  "branch": "bench-dev-improved-161833-agent1",
+  "head_sha": "dc64f970",
+  "head_subject": "wip(lane-numbering): 车道文件编号连号臂 + 13 个用例 + 8.225 节"
  },
  "summary": {
-  "cycles": 1763,
+  "cycles": 1764,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 1.0995477010754384,
@@ -21167,6 +21167,18 @@
    "n": 1763,
    "run_id": "160027",
    "created_at": "2026-12-24T16:01:28+0800",
+   "decision": "rejected",
+   "perf_index": null,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 1764,
+   "run_id": "161833",
+   "created_at": "2026-12-24T16:28:01+0800",
    "decision": "rejected",
    "perf_index": null,
    "cumulative": 2.8371683108159402,

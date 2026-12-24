@@ -1,0 +1,38 @@
+{
+  "approved": {
+    "id": "161833-p1",
+    "landed": {
+      "commit": "dc64f9703",
+      "files": [
+        "scripts/check_release_state.py",
+        "tests/test_check_release_state_lane_numbering.py",
+        "docs/CYCLE_RUNBOOK.md"
+      ]
+    },
+    "title": "车道文件必须一号一号连到 N，不许跳号"
+  },
+  "base_sha": "9a6c26cfec9d8fccbd1e46c68cd9d15a9147358e",
+  "branch": "bench-dev-improved-161833-agent1",
+  "cycle": "161833",
+  "decided_at": "2026-12-24T16:21:10+08:00",
+  "filed": [
+    "161833-p1",
+    "161833-p2",
+    "161833-p3"
+  ],
+  "lane_count": 3,
+  "one_variable": true,
+  "rejected": [
+    {
+      "id": "161833-p2",
+      "reason": "passed 侧 106/1450 不一致，属已知历史写法，A59 建议项已在看"
+    },
+    {
+      "id": "161833-p3",
+      "reason": "第 145645 轮已立同形臂"
+    }
+  ],
+  "run_id": "161833",
+  "tl_approval": "APPROVED:161833-p1",
+  "tl_signoff": "APPROVED"
+}
