@@ -58727,3 +58727,20 @@ ledger 里同名 `.txt`、gate 下同名普通文件都不算数，都会立刻�
 报告另外读的 5 个（`bad_accuracy`、`bad_gates`、`bad_index`、`bad_test_evidence`、
 `bad_timed`）由读单个门禁的 helper 自己构造，不是臂。新增
 `tests/test_check_release_state_arm_findings_reported.py`（13 个用例）。
+
+## 8.202 第 120043 轮：收敛结果与发布
+
+- 施工提交 `93efbe34`（报告覆盖臂 + 13 个用例 + 8.201 节），T+0m34s，在 T+6 盒内；
+  产物提交为 `ebe9f9d4`（提案、裁决、`no_gate.json`、`pytest.json`、台账行、发布投影）。
+- 切片：389 → 390 个文件（新增 1 个测试模块），`6230 + 13 = 6243`；
+  实际全量切片 `6243 passed in 614.97s`，与 `pytest.json` 的预测一致。
+- `check_release_state.py --ref HEAD` → `problems: []`；
+  `check_evidence.py benchmarks/results/gates/120043 benchmarks/ledger/120043.json`
+  → `RESULT: PASS`，`ERRORS: 0`，`WARNINGS: 1099`（既有建议项 + 本轮自身两条同形建议项：
+  A220 filed-approval 与 A56 landed-commit 缩写，历轮同形）。
+- 开工前 `cycle_guard.py start` 报了 `prerelease_stale`：本地 `prerelease` 比 `origin` 多 3 个提交
+  （113136 那次 push 实际没落到远端，`origin/prerelease` 仍停在 `453e3bdf`）。按 payload 提示
+  对齐后重跑一次 `start` 拿到 `120043`，`base_sha` = `ca779f3e`；先把本地 `prerelease`
+  push 到远端（`453e3bdf..ca779f3e`）再重跑，远端与本地一致。
+- 无 perf 主张，`perf_index: null`，ledger `decision: rejected`，`tl_signoff: APPROVED`（提案批准，
+  裁决为 rejected），版本链不推进（仍为 v011），B8 仍为 v011 冻结的 `78.76`；`prerelease` 推进到本轮产物提交。
