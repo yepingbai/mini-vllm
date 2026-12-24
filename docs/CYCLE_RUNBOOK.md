@@ -58957,3 +58957,19 @@ ledger 里同名 `.txt`、gate 下同名普通文件都不算数，都会立刻�
 - 判读口径：`files` 是字符串列表时，目录里每个普通文件都要以母版用的相对路径出现；
   目录项、无母版/解析失败、`files` 缺失或非字符串列表、指向子目录的条目都不判。
 - 新增用例 `tests/test_check_release_state_bundle_file_listing.py`（13 个），全绿。
+
+## 8.220 第 145645 轮：收敛结果与发布
+
+- 施工提交 `2e61e5b62`（母版列全持有文件臂 + 13 个用例 + 8.219 节），T+0m~1m，在 T+6 盒内；
+  产物提交 `238874979`，随后 `648702848` 补收据的 `reason` 与 `proposals.record` 指针
+  （首轮 `check_evidence.py` 报 A3/A4/A18 三条，补齐后 `RESULT: PASS`）。
+- 切片：398 → 399 个文件（新增 1 个测试模块），`6351 + 13 = 6364`；
+  切片实测 6363 passed + 1 failed，唯一失败是 `test_check_evidence_scan_scope.py::
+  test_the_real_archive_still_passes_by_default_discovery`——它读的是修复前的收据；
+  修复后该模块单跑 `16 passed`，整片重跑复核。
+- `check_release_state.py --ref HEAD` → `problems: []`；
+  `check_evidence.py benchmarks/results/gates/145645 benchmarks/ledger/145645.json`
+  → `RESULT: PASS`，`ERRORS: 0`，`WARNINGS: 1118`（既有建议项 + 本轮自身两条同形建议项
+  A220 filed-approval 与 A56 landed-commit 缩写）。
+- 无 perf 主张，`perf_index: null`，ledger `decision: rejected`，`tl_signoff: APPROVED`；
+  版本链不推进（仍 v011），B8 仍为 v011 冻结的 `78.76`。
