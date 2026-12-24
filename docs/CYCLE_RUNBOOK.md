@@ -59713,3 +59713,13 @@ ledger 里同名 `.txt`、gate 下同名普通文件都不算数，都会立刻�
 - 同轮被否的提案：`base_sha` 必须是台账行与决策文件共同的 base（72/0，但
   13219 行与 14217 行的臂已读同一对）；`approval.approved_by` 必须是 `tl`
   （常量关系，多行同形，不具备判读价值）。
+
+- 施工提交 `07233de86`（T+0m22s，在 T+6 盒内）；产物提交 `6fc243902`；文档提交 `6c5efa5b3`、
+  `docs(001208): runbook 8.262 result`（`prerelease` 上顺次 cherry-pick -x）。
+- 切片：424 → 425 个文件（新增 1 个测试模块），`6690 + 13 = 6703`；
+  实际全量切片 `6703 passed in 560.07s`，与预测一致。
+- `check_release_state.py --ref HEAD` → `problems: []`；
+  `check_evidence.py` → `RESULT: PASS`，`ERRORS: 0`，`WARNINGS: 1171`（全部为既有建议项，
+  其中 A220 是本轮自身的 filed-approval 建议项，历轮同形）。
+- 无 perf 主张，`perf_index: null`，ledger `decision: rejected`，`tl_signoff: REJECTED`，
+  版本链不推进（仍为 v011），B8 仍为 v011 冻结的 `78.76`。
