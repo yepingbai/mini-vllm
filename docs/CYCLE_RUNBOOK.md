@@ -59872,3 +59872,20 @@ ledger 里同名 `.txt`、gate 下同名普通文件都不算数，都会立刻�
   其中 A220 是本轮自身的 filed-approval 建议项，历轮同形）。
 - 无 perf 主张，`perf_index: null`，ledger `decision: rejected`，`tl_signoff: REJECTED`，
   版本链不推进（仍为 v011），B8 仍为 v011 冻结的 `78.76`。
+
+## 8.268 第 021353 轮：看板每轮 accuracy 的 passed 必须是它自己那个分数的结论
+
+- 探测（取锁后，只读）：`dashboard/live-cycles-data.js` 每轮印 `accuracy.{exact,total}`
+  和一个布尔 `passed`，live 页按这个布尔给轮次上色。既有 live 臂把三元组与台账行比，
+  于是**行里把 11/12 连同 `passed: true` 记两遍**照样绿——没有臂从页面自己发布的两个
+  数字重算这个 flag。一个被标成 passed 的残缺分数，读起来像一次干净的精度运行。
+- 新臂 `_live_accuracy_passed_is_its_own_fraction_unbound`
+  （`scripts/check_release_state.py`，插在 `_live_cycles_entry_unbound` 之前，
+  接线紧随 `bad_live_cycles`，消息紧随 accuracy 分母那条）。
+- 判读口径：`exact`/`total` 都是 int（非 bool）且 `passed` 是 bool 时，
+  `passed` 必须等于 `exact == total`；任一缺失或类型不符都不判。
+- 实测：124 条带两个整数计数与布尔 flag 的 cycle 全部吻合，0 破。
+- 新增用例 13 个全绿（`tests/test_check_release_state_live_passed.py`，
+  最后一个用例跑真实档案）。
+- 同轮被否的提案：`exact <= total`（129/0，但是 passed 关系的必然推论，同一变量族）；
+  `reason` 必须含 `perf_index`/`no_gate` 关键字（1793/0，属文案约定，不是可判读关系）。
