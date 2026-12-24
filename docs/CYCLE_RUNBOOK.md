@@ -59627,3 +59627,25 @@ ledger 里同名 `.txt`、gate 下同名普通文件都不算数，都会立刻�
   其中 A220 是本轮自身的 filed-approval 建议项，历轮同形）。
 - 无 perf 主张，`perf_index: null`，ledger `decision: rejected`，`tl_signoff: REJECTED`，
   版本链不推进（仍为 v011），B8 仍为 v011 冻结的 `78.76`。
+
+## 8.260 第 231952 轮：同一轮归档里两份记录写的 run_head 必须是同一个 commit
+
+- 探测（取锁后，只读）：对 1743 个归档统计 artifact 里未被
+  `scripts/check_release_state.py` 读过的键——`run_head` 在 checker 里零命中，
+  而 19 个归档的 `no_gate.json` 与 `pytest.json` 两边都写它（共 20 对），
+  其中 6 对一边是 40 位 sha、一边是 Git 的短写（短写有时嵌在
+  `no_gate.test_suite` / `pytest.published` 下面）。
+  读这两份的臂只判计数、切片大小、exit code 和 verdict，从没判过 head，
+  于是一轮的两个记录可以指向两个不同的提交而所有看板仍显示同一轮。
+- 新臂 `_run_head_is_the_same_head_in_the_runs_two_records_unbound`
+  （`scripts/check_release_state.py`，插在
+  `_pytest_suite_size_is_the_counts_it_reports_unbound` 之前，
+  接线紧随 `bad_pytest_suite_size_is_the_counts_it_reports`）。
+- 判读口径：只读 Git 自己会做的那一种缩写——短串必须是长串的前缀；
+  两侧都取 `run_head` 字符串、去首尾空白、短于 7 个字符不判（无法唯一指向提交）。
+- 实测：19 个归档 20 对，全部同一个提交，0 破。
+- 新增用例 13 个全绿（`tests/test_check_release_state_run_head.py`，
+  最后一个用例跑真实档案）。
+- 同轮被否的提案：`pytest.json` 的 `raw` 摘要计数与字段一致（1049/0，但
+  `_pytest_raw_summary_is_the_counts_it_records_unbound` 已在读同一对）；
+  `elapsed_s` 必须等于 `raw` 里的 `in Xs`（仅 3 条记录可判，样本太薄）。
