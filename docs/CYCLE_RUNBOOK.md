@@ -59754,3 +59754,23 @@ ledger 里同名 `.txt`、gate 下同名普通文件都不算数，都会立刻�
   其中 A220 是本轮自身的 filed-approval 建议项，历轮同形）。
 - 无 perf 主张，`perf_index: null`，ledger `decision: rejected`，`tl_signoff: REJECTED`，
   版本链不推进（仍为 v011），B8 仍为 v011 冻结的 `78.76`。
+
+## 8.264 第 005401 轮：看板每条 cycle 的 cv_max 必须是它自己最坏的那一例
+
+- 探测（取锁后，只读）：`dashboard/live-cycles-data.js` 给每条 cycle 一个头条
+  `cv_max`，旁边是它画的三例（每例各带一个 `cv`）。既有臂
+  `_live_cycles_entry_unbound` 把 cycle 绑到台账行、把 cases 绑到行的计时，
+  但**没有臂读 `cv_max` 本身**（源码里只出现 2 次，都是别的上下文）。于是一页
+  可以发布一个比它画的每一例都更小的噪声数，让这一轮看起来比背后的扫点更稳。
+- 新臂 `_live_cycle_cv_max_is_the_worst_case_it_plots_unbound`
+  （`scripts/check_release_state.py`，插在 `_live_cycles_entry_unbound` 之前，
+  接线紧随 `bad_live_cycles`）。
+- 判读口径：`cv_max` 是数值（且非 bool）时，必须等于该 cycle 自己 `cases` 里
+  最大的数值 `cv`（1e-9 容差）；缺 cases、或 cases 里没有任何数值 `cv` 记一破；
+  `cv_max` 缺失/为 null/为 bool 不判。
+- 实测：93 条带数值 `cv_max` 的 cycle 全部逐位等于自身最坏一例的 `cv`，0 破。
+- 新增用例 13 个全绿（`tests/test_check_release_state_live_cv_max.py`，
+  最后一个用例跑真实档案）。
+- 同轮被否的提案：`cv_max` 必须等于台账行的 `cv_max`（页面写分数、台账口径是
+  百分比，93/93 全不同名，度量不同）；`proposals_decision.json` 的
+  `approved.title` 必须是提案标题（184/677 历史不一致，噪声过大）。
