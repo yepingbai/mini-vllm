@@ -3,19 +3,19 @@
   "files": 441,
   "passed": 6919
  },
- "command": "python -m pytest -q -p no:cacheprovider $(cat /tmp/scope071520.txt)",
+ "command": "python -m pytest -q -p no:cacheprovider $(cat /tmp/scope071520.txt) tests/test_check_release_state_registry_ledger_pin.py",
  "errors": 0,
  "exit_code": 0,
  "failed": 0,
- "files": 442,
+ "files": 443,
  "new_tests": 14,
- "note": "新增 1 个模块 14 个用例：文件数 441 -> 442，用例 6919 + 14 = 6933",
+ "note": "新增 1 个模块 14 个用例，并恢复被其覆盖的既有 17 个用例：文件数 441 -> 443，用例 6919 + 14 = 6933（17 个既有用例本就在 6919 里）",
  "passed": 6933,
  "predicted": 6933,
  "published": {
   "contract": "run-tree-sha/1",
-  "final_head": "67ac97a32afdac6acaaa01578a1e20e16168bd9b",
-  "final_tree": "1ba3e5a7ada83c15e7b353ae689bf3cacf1ef044",
+  "final_head": "956726a1e2cf43691f4997c9be6d03ef307e91ff",
+  "final_tree": "a57499ee499e3dc6015fc3e9168c0c04de779623",
   "refs_containing": [
    "refs/heads/bench-dev-improved-071520-agent1"
   ]

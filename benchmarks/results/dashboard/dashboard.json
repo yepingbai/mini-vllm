@@ -1,9 +1,9 @@
 {
- "generated_at": "2026-12-25T07:17:35+0800",
+ "generated_at": "2026-12-25T07:50:33+0800",
  "git": {
   "branch": "bench-dev-improved-071520-agent1",
-  "head_sha": "67ac97a3",
-  "head_subject": "test: bind the registry's ledger digest to the ledger beside it"
+  "head_sha": "956726a1",
+  "head_subject": "test(071520): keep the earlier registry arm's tests beside the new ones"
  },
  "summary": {
   "cycles": 1805,
