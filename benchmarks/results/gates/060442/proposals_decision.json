@@ -5,6 +5,9 @@
    "commit": "3f026fc3c7e0bd2935c39c0cb3f90add7347bb4c",
    "files": [
     "benchmarks/ledger/060442.json",
+    "benchmarks/results/GATE_REGISTRY.md",
+    "benchmarks/results/PERF_TREND.md",
+    "benchmarks/results/gate_registry.json",
     "benchmarks/results/gates/060442/no_gate.json",
     "benchmarks/results/gates/060442/proposals.json",
     "benchmarks/results/gates/060442/proposals_decision.json",

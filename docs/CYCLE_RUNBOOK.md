@@ -60164,3 +60164,16 @@ ledger 里同名 `.txt`、gate 下同名普通文件都不算数，都会立刻�
 - 同轮被否的提案：`req_s <= out_tok_s`（20/0，两个速率之间的序，与批准关系同族且更弱）；
   `summary.csv` 的 `status` 与同行 `preemptions` 一致（20 行 status 全是 `ok`，
   其中 **2 行** `preemptions > 0`，不成不变式）。
+- 施工提交 `3f026fc3c`（T+2m09s，在 T+6 盒内）；产物+文档提交 `b2dc848f3`（含手写台账行）；
+  发布提交 `11b3862ab`（在**工作分支**上跑 `prelease_publish.py`——在 `prerelease` 上跑会把看板的
+  `git.branch`/`git.head_sha` 记成 `prerelease` 自己，`check_release_state.py` 随即以
+  "dashboard credits a branch or head that is not its own round's" 打回），`prerelease` 上 cherry-pick -x 得 `89fb93d47`、`388189933`。
+- 切片：439 → 440 个文件（新增 1 个测试模块），`6891 + 14 = 6905`；
+  在产物已归档的树上实际全量切片 `6905 passed in 594.76s`，与预测一致。
+- `check_release_state.py --ref HEAD` → `problems: []`；
+  `check_evidence.py` → `RESULT: PASS`，`ERRORS: 0`，`WARNINGS: 1272`（基线 `bd85fd03e` 就地实测 `1271`，
+  +1 即本轮自身的 A220 filed-approval 建议项；中间曾多出 1 条 A317，指 `changed_files` 没覆盖本轮
+  发布顺手重写的 `GATE_REGISTRY.md`/`PERF_TREND.md`/`gate_registry.json`，把这三条登记进
+  `no_gate.changed_files` 后消失）。
+- 无 perf 主张，`perf_index: null`，ledger `decision: rejected`，`tl_signoff: REJECTED`，
+  版本链不推进（仍为 v011），B8 仍为 v011 冻结的 `78.76`。
