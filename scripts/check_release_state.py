@@ -8064,6 +8064,54 @@ def _timing_proof_is_filed_under_the_round_it_names_unbound(root) -> list[str]:
     return bad
 
 
+def _untouched_timed_path_carries_no_measurement_unbound(root) -> list[str]:
+    """A round that left the timed path untouched cannot file a measurement of it.
+
+    ``timed_path_proof.json`` is the record a reader opens to learn whether the
+    round moved the timed roots, and it stamps ``measured`` -- whether the figure
+    it stands on was taken that round or reused.  The receipt beside it states
+    the same fact from the other side: ``no_gate.json`` claims
+    ``timed_path_untouched: true``.  The arms read the proof's ``run_id``, its
+    ``b8_tok_s`` and the note behind an unmeasured figure; none read the flag
+    back against the receipt, so a round can declare the path untouched and file
+    a proof saying it measured that path, and each document reads fine alone.
+
+    Read one fact per directory: a receipt claiming ``timed_path_untouched`` is
+    true cannot sit beside a proof stating ``measured`` is true.  Measured: 224
+    gate directories file both, every proof beside an untouched claim says it
+    measured nothing, and the archive's single measured proof is filed under a
+    round that does not claim the path was left alone.
+
+    Not judged: a directory with no receipt or no proof, a receipt without the
+    flag, and a proof whose ``measured`` is absent or not a boolean.
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    if not gates.is_dir():
+        return bad
+    for path in sorted(gates.glob("*/timed_path_proof.json")):
+        proof = load(path)
+        if not isinstance(proof, dict):
+            continue
+        if proof.get("measured") is not True:
+            continue
+        run = path.parent.name
+        for name in ("no_gate.json", "gate.json"):
+            receipt_path = path.parent / name
+            if not receipt_path.exists():
+                continue
+            receipt = load(receipt_path)
+            if not isinstance(receipt, dict):
+                continue
+            if receipt.get("timed_path_untouched") is not True:
+                continue
+            bad.append(
+                f"gates/{run}/{name} claims timed_path_untouched=true, but the "
+                "timed_path_proof.json beside it says it measured that path"
+            )
+    return bad
+
+
 def _verdict_pytest_pointer_is_the_record_beside_it_unbound(root) -> list[str]:
     """The pytest evidence a verdict points at must be the record beside it.
 
@@ -23346,6 +23394,7 @@ def main() -> int:
     bad_pytest_raw_summary_is_the_counts_it_records = _pytest_raw_summary_is_the_counts_it_records_unbound(root)
     bad_timing_proof_is_filed_under_the_round_it_names = _timing_proof_is_filed_under_the_round_it_names_unbound(root)
     bad_verdict_pytest_pointer_is_the_record_beside_it = _verdict_pytest_pointer_is_the_record_beside_it_unbound(root)
+    bad_untouched_timed_path_carries_no_measurement = _untouched_timed_path_carries_no_measurement_unbound(root)
     bad_raw_sample_throughput_is_its_own_tokens_over_wall = _raw_sample_throughput_is_its_own_tokens_over_wall_unbound(root)
     bad_gate_ttft_is_the_middle_of_the_archived_samples = _gate_ttft_is_the_middle_of_the_archived_samples_unbound(root)
     bad_gate_out_tok_s_is_the_middle_of_the_archived_samples = _gate_out_tok_s_is_the_middle_of_the_archived_samples_unbound(root)
@@ -23957,6 +24006,9 @@ def main() -> int:
         (not bad_verdict_pytest_pointer_is_the_record_beside_it,
          "a verdict points at pytest evidence that is not the record beside it: "
          + "; ".join(bad_verdict_pytest_pointer_is_the_record_beside_it)),
+        (not bad_untouched_timed_path_carries_no_measurement,
+         "a round claims it left the timed path alone and files a measurement of it: "
+         + "; ".join(bad_untouched_timed_path_carries_no_measurement)),
         (not bad_raw_sample_throughput_is_its_own_tokens_over_wall,
          "a raw sample states a throughput or latency its own fields do not produce: "
          + "; ".join(bad_raw_sample_throughput_is_its_own_tokens_over_wall)),

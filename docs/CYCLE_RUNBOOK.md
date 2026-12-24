@@ -59086,3 +59086,17 @@ ledger 里同名 `.txt`、gate 下同名普通文件都不算数，都会立刻�
   A220 filed-approval 与 A56 landed-commit 缩写）。
 - 无 perf 主张，`perf_index: null`，ledger `decision: rejected`，`tl_signoff: APPROVED`；
   版本链不推进（仍 v011），B8 仍为 v011 冻结的 `78.76`；`prerelease` 推进到本轮产物提交。
+
+## 8.229 第 171030 轮：声明没碰计时路径就不许文件里写量过
+
+- 探测（先于取锁，只读）：224 个 gate 目录同时有收据（`no_gate.json`/`gate.json`）与
+  `timed_path_proof.json`，其中贴着 `timed_path_untouched: true` 的证明全部写着
+  `measured: false`；全档唯一一份 `measured: true` 的证明所在的轮次并不声明路径未被触碰。
+- 新臂 `_untouched_timed_path_carries_no_measurement_unbound`（`scripts/check_release_state.py`，
+  插在 `_verdict_pytest_pointer_is_the_record_beside_it_unbound` 之前）：既有臂读证明的
+  `run_id`、`b8_tok_s` 与未计时图的来历，没人把 `measured` 读回收据的旗标，于是同一目录
+  里可以一边声明计时路径原封不动、一边文件里写「本轮量过」，两份文件各自都读得通。
+  一个变量：只读这条正反关系。
+- 判读口径：收据 `timed_path_untouched` 恰为 `true` 且证明 `measured` 恰为 `true` 才判；
+  缺收据/缺证明、旗标缺失、`measured` 非布尔都不判。
+- 新增用例 `tests/test_check_release_state_untouched_timed_path.py`（13 个），全绿。
