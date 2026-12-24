@@ -21927,6 +21927,84 @@ def _timed_path_proof_b8_unbound(root) -> list[str]:
     return bad
 
 
+def _unmeasured_proof_quotes_a_b8_the_archive_measured_unbound(root) -> list[str]:
+    """A proof that measured nothing may only quote a B8 the archive measured.
+
+    ``timed_path_proof.json`` states ``measured: false`` when the round did not
+    touch the timed roots, and then quotes ``b8_tok_s`` "reused from the last
+    public median".  The arms that read the file compare that figure with the
+    gate artifact beside it and with the round's directory name; nothing checked
+    the provenance it claims -- that the number was measured somewhere in the
+    first place.  A reused figure no row ever recorded is a number invented by
+    the round that reused it, and it reads exactly like a borrowed one.
+
+    Read one relation per proof: where ``measured`` is literally ``false`` and
+    ``b8_tok_s`` is a number, that number (to a hundredth) must be one the
+    ledger records under ``metrics`` as a decode rate -- the tokens-per-second
+    figures named ``*b8*`` or ``*tok_s*`` in any row.  Measured: 215 proofs reuse
+    a figure and all 215 are numbers the archive holds.
+
+    Not judged: a proof whose ``measured`` is true, absent or not ``false``, a
+    figure that is absent or not a number, and a ledger row with no ``metrics``.
+    A ledger that will not parse stops the archive from being read at all, which
+    the loading arms report.
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    if not gates.is_dir():
+        return bad
+    measured: set[float] = set()
+
+    def collect(node) -> None:
+        if isinstance(node, dict):
+            for key, value in node.items():
+                if (
+                    isinstance(value, (int, float))
+                    and not isinstance(value, bool)
+                    and isinstance(key, str)
+                    and ("b8" in key.lower() or "tok_s" in key.lower())
+                ):
+                    measured.add(round(float(value), 2))
+                collect(value)
+        elif isinstance(node, list):
+            for value in node:
+                collect(value)
+
+    ledger = Path(root) / "benchmarks" / "ledger"
+    for row_path in sorted(ledger.glob("*.json")):
+        try:
+            row = load(row_path)
+        except (OSError, ValueError):
+            continue
+        if not isinstance(row, dict):
+            continue
+        metrics = row.get("metrics")
+        if isinstance(metrics, dict):
+            collect(metrics)
+    if not measured:
+        return bad
+    for proof_path in sorted(gates.glob("*/timed_path_proof.json")):
+        try:
+            proof = load(proof_path)
+        except (OSError, ValueError):
+            continue
+        if not isinstance(proof, dict):
+            continue
+        if proof.get("measured") is not False:
+            continue
+        quoted = proof.get("b8_tok_s")
+        if isinstance(quoted, bool) or not isinstance(quoted, (int, float)):
+            continue
+        if round(float(quoted), 2) in measured:
+            continue
+        bad.append(
+            f"gates/{proof_path.parent.name}/timed_path_proof.json reuses "
+            f"b8_tok_s={quoted:g}, which no ledger row records as a measured "
+            f"decode rate"
+        )
+    return bad
+
+
 def _approval_agreement_unbound(root) -> list[str]:
     """A verdict and the decision it executes must record the same approval.
 
@@ -23053,6 +23131,7 @@ def main() -> int:
     bad_case_list = _accuracy_case_list_unbound(root)
     bad_suite_quote = _suite_quote_agreement_unbound(root)
     bad_proof_b8 = _timed_path_proof_b8_unbound(root)
+    bad_unmeasured_proof_b8_is_an_archived_measurement = _unmeasured_proof_quotes_a_b8_the_archive_measured_unbound(root)
     bad_branch_agreement = _record_branch_agreement_unbound(root)
     bad_row_agent = _row_agent_agreement_unbound(root)
     bad_citation_scope = _artifact_suite_citation_scope_unbound(root)
@@ -23467,6 +23546,9 @@ def main() -> int:
                               "cites does not report: " + "; ".join(bad_suite_quote)),
         (not bad_proof_b8, "a round quotes a B8 its own timing proof does not "
                             "hold: " + "; ".join(bad_proof_b8)),
+        (not bad_unmeasured_proof_b8_is_an_archived_measurement,
+         "a timing proof reuses a B8 the archive never measured: "
+         + "; ".join(bad_unmeasured_proof_b8_is_an_archived_measurement)),
         (not bad_branch_agreement, "a round's records name different branches: "
                                     + "; ".join(bad_branch_agreement)),
         (not bad_row_agent, "a row names a different agent than its artifact: "

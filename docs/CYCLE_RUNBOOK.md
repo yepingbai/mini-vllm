@@ -59001,3 +59001,17 @@ ledger 里同名 `.txt`、gate 下同名普通文件都不算数，都会立刻�
   A220 filed-approval 与 A56 landed-commit 缩写）。
 - 无 perf 主张，`perf_index: null`，ledger `decision: rejected`，`tl_signoff: APPROVED`；
   版本链不推进（仍 v011），B8 仍为 v011 冻结的 `78.76`；`prerelease` 推进到本轮产物提交。
+
+## 8.223 第 160027 轮：没计时的轮次只能引用台账真的量过的 B8
+
+- 只读探针（锁前）：215 份 `measured: false` 的 `timed_path_proof.json` 都引用了数字；
+  其 `b8_tok_s`（取到百分位）全部能在台账 `metrics` 的 `*b8*` / `*tok_s*` 数值里找到，
+  0 处凭空出现。
+- 新臂 `_unmeasured_proof_quotes_a_b8_the_archive_measured_unbound`（`scripts/check_release_state.py`，
+  插在 `_approval_agreement_unbound` 之前）：既有臂只把证明里的 B8 与同目录收据比、与其
+  `run_id`/`cycle` 比，没人读它声称的来历——「沿用上次公开中位数」这句话要求那个数真的
+  被量过。一个变量：只读这条来历关系。
+- 判读口径：`measured` 恰为 `false` 且 `b8_tok_s` 是数字时，该数（百分位取整）必须是某行台账
+  `metrics` 下键名含 `b8` 或 `tok_s` 的数值；`measured` 为真/缺失/非 `false`、数字缺失或非数字、
+  行无 `metrics` 都不判。
+- 新增用例 `tests/test_check_release_state_unmeasured_proof_b8.py`（13 个），全绿。
