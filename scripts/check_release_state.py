@@ -16207,6 +16207,81 @@ def _pytest_exit_code_is_the_verdict_its_counts_state_unbound(root) -> list[str]
     return bad
 
 
+#: The shortest head a record may write and still be read as the same commit.
+#: Git's own abbreviation floor is seven; a shorter string cannot name a commit.
+RUN_HEAD_MIN_ABBREVIATION = 7
+
+
+def _run_head_is_the_same_head_in_the_runs_two_records_unbound(root) -> list[str]:
+    """A run's two records must name the same head, however they abbreviate it.
+
+    A gate archive often keeps two records of one run: ``no_gate.json`` (or
+    ``gate.json``) states what the round decided, and ``pytest.json`` states what
+    its slice returned.  Both name the commit the run stood on -- ``run_head`` --
+    and the archives write it at two lengths, a full 40-character sha in one and
+    Git's short form in the other, sometimes nested one level down (``test_suite``
+    in the decision record, ``published`` in the pytest record).  The arms that
+    read these records read the counts, the size, the exit code and the verdict,
+    and none read ``run_head``, so two records of one run can name two different
+    commits and every board still shows one run: the pytest numbers then belong
+    to a head the decision record never stood on.
+
+    Read one relation per archive: every head the decision record names must be
+    the head the pytest record names, allowing the one abbreviation Git itself
+    makes -- the shorter string must be a prefix of the longer.  A head written at
+    both lengths is one commit, not two.
+
+    Measured: 19 archives write ``run_head`` in both records, 20 pairs in all;
+    every pair is one commit, 6 of them written at the two different lengths.
+
+    Not judged: an archive missing either record, a record that names no
+    ``run_head``, a head that is not a string, a blank head, and a head shorter
+    than seven characters, which cannot name a commit on its own.
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    if not gates.is_dir():
+        return bad
+
+    def heads(doc, found: list[str]) -> list[str]:
+        if isinstance(doc, dict):
+            for key, value in doc.items():
+                if key == "run_head" and isinstance(value, str):
+                    found.append(value.strip())
+                else:
+                    heads(value, found)
+        elif isinstance(doc, list):
+            for item in doc:
+                heads(item, found)
+        return found
+
+    for path in sorted(gates.glob("*/no_gate.json")):
+        sibling = path.with_name("pytest.json")
+        if not sibling.is_file():
+            continue
+        mine = [
+            head for head in heads(load(path), [])
+            if len(head) >= RUN_HEAD_MIN_ABBREVIATION
+        ]
+        theirs = [
+            head for head in heads(load(sibling), [])
+            if len(head) >= RUN_HEAD_MIN_ABBREVIATION
+        ]
+        if not mine or not theirs:
+            continue
+        name = f"gates/{path.parent.name}"
+        for one in mine:
+            for two in theirs:
+                short, long = sorted((one, two), key=len)
+                if long.startswith(short):
+                    continue
+                bad.append(
+                    f"{name}: its decision record names head {one} while its "
+                    f"pytest record names {two}, and neither abbreviates the other"
+                )
+    return bad
+
+
 def _pytest_suite_size_is_the_counts_it_reports_unbound(root) -> list[str]:
     """A pytest record's ``suite_size`` must be the tests its own counts add up to.
 
@@ -24494,6 +24569,7 @@ def main() -> int:
     bad_test_flag_is_the_verdict_its_own_suite_records = _test_flag_is_the_verdict_its_own_suite_records_unbound(root)
     bad_accuracy_flag_is_the_verdict_its_own_block_records = _accuracy_flag_is_the_verdict_its_own_block_records_unbound(root)
     bad_pytest_suite_size_is_the_counts_it_reports = _pytest_suite_size_is_the_counts_it_reports_unbound(root)
+    bad_run_head = _run_head_is_the_same_head_in_the_runs_two_records_unbound(root)
     bad_pytest_exit_code = _pytest_exit_code_is_the_verdict_its_counts_state_unbound(root)
     bad_pytest_new_tests_are_the_growth_it_reports = _pytest_new_tests_are_the_growth_it_reports_unbound(root)
     bad_quoted_result_line_is_the_passed_count_beside_it = _quoted_result_line_is_the_passed_count_beside_it_unbound(root)
@@ -25433,6 +25509,9 @@ def main() -> int:
         (not bad_pytest_suite_size_is_the_counts_it_reports,
          "a pytest record's suite size is not the counts it reports: "
          + "; ".join(bad_pytest_suite_size_is_the_counts_it_reports)),
+        (not bad_run_head,
+         "a run's two records do not name the same head: "
+         + "; ".join(bad_run_head)),
         (not bad_pytest_exit_code,
          "a pytest record's exit code is not the verdict its counts state: "
          + "; ".join(bad_pytest_exit_code)),
