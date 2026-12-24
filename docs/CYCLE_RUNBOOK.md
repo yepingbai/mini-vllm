@@ -59492,3 +59492,15 @@ ledger 里同名 `.txt`、gate 下同名普通文件都不算数，都会立刻�
 - 实测：240 份里 240 份落地提交都在自己的 base 之后，0 破；演进实测约 4.0s，可接受。
 - 新增用例 `tests/test_check_release_state_landed_commit_base.py`（13 个），全绿
   （用替身 `git` 判祖先，最后一个用例跑真实档案）。
+
+- 施工提交 `79ddb8094`（`bench(215600): landed commits build on their base`）。
+- 产物提交 `e68c1b9bf`（提案、裁决、`no_gate.json`、`pytest.json`、台账行、发布投影）。
+- 全量切片（418 文件）：`6612 passed in 551.74s (0:09:11)`，`scope_file /tmp/scope215600.txt`
+  （417 文件基线 6599 + 新模块 13 = 6612），predicted 6612 与实际相符，跳过 0、失败 0
+  （新增臂跑真实档案要判 240 份裁决的祖先，切片因此比上轮多约 6s）。
+- `check_release_state.py --ref HEAD` → `problems: []`。
+- `check_evidence.py benchmarks/results/gates/215600 benchmarks/ledger/215600.json`
+  → `RESULT: PASS`，`ERRORS: 0`，`WARNINGS: 1157`（既有建议项 + 本轮自身两条同形建议项
+  A220 filed-approval 与 A56 landed-commit 缩写）。
+- 无 perf 主张，`perf_index: null`，ledger `decision: rejected`，`tl_signoff: APPROVED`；
+  版本链不推进（仍 v011），B8 仍为 v011 冻结的 `78.76`；`prerelease` 推进到本轮产物提交。
