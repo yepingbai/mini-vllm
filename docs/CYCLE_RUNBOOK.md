@@ -59744,3 +59744,13 @@ ledger 里同名 `.txt`、gate 下同名普通文件都不算数，都会立刻�
 - 同轮被否的提案：清单必须等于发布真正重写的固定集合（实测有 58 种清单，
   5/7/8/9/10/11/15/16 项，是发布脚本随年代变化的历史差异，固定集合会误伤旧轮）；
   清单里必须出现本轮门禁目录（发布并不重写门禁目录，属同义反复）。
+
+- 施工提交 `f8be6d607`（T+1m08s，在 T+6 盒内）；产物提交 `092b20142`；文档提交 `29b0e756f`、
+  `docs(003310): runbook 8.263 result`（`prerelease` 上顺次 cherry-pick -x）。
+- 切片：425 → 426 个文件（新增 1 个测试模块），`6703 + 13 = 6716`；
+  实际全量切片 `6716 passed in 562.96s`，与预测一致。
+- `check_release_state.py --ref HEAD` → `problems: []`；
+  `check_evidence.py` → `RESULT: PASS`，`ERRORS: 0`，`WARNINGS: 1173`（全部为既有建议项，
+  其中 A220 是本轮自身的 filed-approval 建议项，历轮同形）。
+- 无 perf 主张，`perf_index: null`，ledger `decision: rejected`，`tl_signoff: REJECTED`，
+  版本链不推进（仍为 v011），B8 仍为 v011 冻结的 `78.76`。
