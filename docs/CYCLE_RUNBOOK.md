@@ -59073,3 +59073,16 @@ ledger 里同名 `.txt`、gate 下同名普通文件都不算数，都会立刻�
 - 判读口径：`rejected[].id` 必须是 `filed` 里的一项；没有 `rejected`/没有 `filed`、
   条目无字符串 `id`、文件不可解析都不判；`073020` 进 `DECISION_REJECTION_GRANDFATHERED`。
 - 新增用例 `tests/test_check_release_state_rejected_id_filed.py`（13 个），全绿。
+
+## 8.228 第 164541 轮：收敛结果与发布
+
+- 施工提交 `6dc580ba0`（驳回名读回立案表臂 + 13 个用例 + 8.227 节），T+0m44s，在 T+6 盒内；
+  产物提交 `e273472e4`（提案、裁决、`no_gate.json`、`pytest.json`、台账行、发布投影）。
+- 切片：402 → 403 个文件（新增 1 个测试模块），`6403 + 13 = 6416`；
+  实际全量切片 `6416 passed in 517.98s`，与 `pytest.json` 的 `passed/predicted` 6416 一致。
+- `check_release_state.py --ref HEAD` → `problems: []`；
+  `check_evidence.py benchmarks/results/gates/164541 benchmarks/ledger/164541.json`
+  → `RESULT: PASS`，`ERRORS: 0`，`WARNINGS: 1126`（既有建议项 + 本轮自身两条同形建议项
+  A220 filed-approval 与 A56 landed-commit 缩写）。
+- 无 perf 主张，`perf_index: null`，ledger `decision: rejected`，`tl_signoff: APPROVED`；
+  版本链不推进（仍 v011），B8 仍为 v011 冻结的 `78.76`；`prerelease` 推进到本轮产物提交。
