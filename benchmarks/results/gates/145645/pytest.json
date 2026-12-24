@@ -16,8 +16,8 @@
   "skipped": 0,
   "suite_size": 6364,
   "published": {
-    "final_head": "2e61e5b6271d12abb0f98cd4bbb3f904fe6b1805",
-    "final_tree": "4db84f608f0b2fd6348cd6046bbd4fa8261b31be",
+    "final_head": "238874979ad78da066dd4da59c37bdb02f6991a2",
+    "final_tree": "4999f6d56e2bd638968c4708c866e5170ec7eda8",
     "refs_containing": [
       "refs/heads/bench-dev-improved-145645-agent1"
     ],

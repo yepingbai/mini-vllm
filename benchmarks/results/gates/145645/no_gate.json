@@ -34,7 +34,7 @@
       "145645-p2",
       "145645-p3"
     ],
-    "record": "benchmarks/results/gates/145645/proposals.json"
+    "record": "benchmarks/results/gates/145645/proposals_decision.json"
   },
   "schema_version": 1,
   "test_suite": {
@@ -46,13 +46,11 @@
   "timed_path_untouched": true,
   "verdict": "rejected",
   "regenerated_artifacts_by_publish": [
-    "benchmarks/results/GATE_REGISTRY.md",
-    "benchmarks/results/PERF_TREND.md",
     "benchmarks/results/dashboard/dashboard.json",
     "benchmarks/results/dashboard/index.html",
     "benchmarks/results/dashboard/ledger-index.json",
     "benchmarks/results/dashboard/live-cycles-data.js",
-    "benchmarks/results/dashboard/live.html",
-    "benchmarks/results/gate_registry.json"
-  ]
+    "benchmarks/results/dashboard/live.html"
+  ],
+  "reason": "no_gate 工具轮：只加只读读取臂，不做 perf 主张"
 }
