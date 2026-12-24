@@ -1,24 +1,24 @@
 {
  "branch": "bench-dev-improved-185206-agent1",
  "cycle": "185206",
- "filed_at": "2026-12-24T18:52:26+08:00",
+ "filed_at": "2026-12-24T18:55:39+08:00",
  "proposals": [
   {
-   "filed_at": "2026-12-24T18:52:26+08:00",
+   "filed_at": "2026-12-24T18:55:39+08:00",
    "id": "185206-p1",
    "lane": "verification",
    "one_variable": true,
    "read_only": true,
-   "relation": "gates/*/lane_p*.json id -> 同一轮内不得重复",
-   "title": "两条 lane 不许交同一个提案号",
+   "relation": "gates/*/lane_p*.json verdict==PROPOSED -> files 非空",
+   "title": "交了提案的 lane 必须写明它要动哪些文件",
    "measured": {
-    "binds": 504,
+    "binds": 82,
     "breaks": 0,
-    "detail": "72 个门禁目录、572 份 lane 文件，504 个字符串 id，同轮内 0 重复；但既有「id 必须点出它被归档的 lane 号」臂已隐含此约束，重复即有一侧不合"
+    "detail": "82 份 PROPOSED lane 文件全部至少列出一个文件；已有臂只读其 id、编号与聚合引用"
    }
   },
   {
-   "filed_at": "2026-12-24T18:52:26+08:00",
+   "filed_at": "2026-12-24T18:55:39+08:00",
    "id": "185206-p2",
    "lane": "evidence",
    "one_variable": true,
@@ -28,21 +28,21 @@
    "measured": {
     "binds": 1770,
     "breaks": 18,
-    "detail": "18 处不合（早期行填 prerelease、143001-r2 后缀、160133 写 153703），模式各异，grandfather 集合不成形"
+    "detail": "18 处不合（早期行填 prerelease、143001-r2 后缀、160133 写 153703），模式各异"
    }
   },
   {
-   "filed_at": "2026-12-24T18:52:26+08:00",
+   "filed_at": "2026-12-24T18:55:39+08:00",
    "id": "185206-p3",
    "lane": "release",
    "one_variable": true,
    "read_only": true,
-   "relation": "gates/*/timed_path_proof.json measured:false -> 必须带 note",
-   "title": "未测量的时间路径证明必须写明理由",
+   "relation": "gates/*/lane_p*.json id -> 同轮内不重复",
+   "title": "两条 lane 不许交同一个提案号",
    "measured": {
-    "binds": 225,
-    "breaks": 12,
-    "detail": "12 处 measured:false 无 note，属历史写法，需另立 grandfather 集合；同一主张上一轮已被拒"
+    "binds": 504,
+    "breaks": 0,
+    "detail": "同轮 0 重复，但既有「id 必须点出它被归档的 lane 号」臂已隐含此约束，重复必有一侧不合"
    }
   }
  ]

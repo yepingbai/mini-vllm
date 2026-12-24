@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-24T18:38:13+0800",
+ "generated_at": "2026-12-24T18:55:42+0800",
  "git": {
-  "branch": "bench-dev-improved-183620-agent1",
-  "head_sha": "db44a75b",
-  "head_subject": "bench(183620): digest row names a changed file"
+  "branch": "bench-dev-improved-185206-agent1",
+  "head_sha": "f4e0ecf5",
+  "head_subject": "bench(185206): proposed lane names its scope"
  },
  "summary": {
-  "cycles": 1771,
+  "cycles": 1772,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 1.0995477010754384,
@@ -21264,6 +21264,18 @@
    "run_id": "183620",
    "created_at": "2026-12-24T18:38:10+0800",
    "decision": "rejected",
+   "perf_index": null,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 1772,
+   "run_id": "185206",
+   "created_at": "2026-12-24T18:52:26+0800",
+   "decision": "timeout",
    "perf_index": null,
    "cumulative": 2.8371683108159402,
    "b1": null,

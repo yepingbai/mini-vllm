@@ -7,7 +7,7 @@
 
 - 最近 accepted：`033005`，perf_index **1.100**
 - 累计 accepted 倍数（几何链乘，非端到端）：**2.837×**——11 版逐轮同轮 ABBA 比值连乘，非端到端 A/B；端点实测 2.01×（95% CI 1.90–2.11，gates/204001）
-- accepted / 总轮次：**11 / 1771**
+- accepted / 总轮次：**11 / 1772**
 - 最新 B1：**15.94 tok/s**；B8：**78.76 tok/s**；prefill512 TTFT：**902 ms**（最后一条 accepted：`033005` · 2026-12-03）
 
 ## perf_index 曲线
@@ -1868,6 +1868,7 @@ TL 批的是 `lane7-030321-row-dependent-decode-panel-count`：把 `mini_vllm/la
 | 1769 | `175429` | 2026-12-24T17:54:56 | rejected | — | — → — | — → — | — → — | None/None | no_gate 工具轮：只加只读切片跳过数读取臂，不做 perf 主张 |
 | 1770 | `180923` | 2026-12-24T18:11:47 | rejected | — | — → — | — → — | — → — | None/None | no_gate 工具轮：只加只读读取臂，不做 perf 主张 |
 | 1771 | `183620` | 2026-12-24T18:38:10 | rejected | — | — → — | — → — | — → — | None/None | no_gate 工具轮：只加只读读取臂，不做 perf 主张 |
+| 1772 | `185206` | 2026-12-24T18:52:26 | timeout | — | — → — | — → — | — → — | None/None | construction timeout: probing refuted every filed candidate inside the six-minute box |
 
 ## 读图规则
 
