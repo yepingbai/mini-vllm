@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-24T23:57:38+0800",
+ "generated_at": "2026-12-25T00:12:44+0800",
  "git": {
-  "branch": "bench-dev-improved-235558-agent1",
-  "head_sha": "a96eed66",
-  "head_subject": "check_release_state: recompute a gate's embedded accuracy block"
+  "branch": "bench-dev-improved-001208-agent1",
+  "head_sha": "07233de8",
+  "head_subject": "check_release_state: a gate's embedded cases are the golden set's questions"
  },
  "summary": {
-  "cycles": 1787,
+  "cycles": 1788,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 1.0995477010754384,
@@ -21455,6 +21455,18 @@
    "n": 1787,
    "run_id": "235558",
    "created_at": "2026-12-24T23:57:35+0800",
+   "decision": "rejected",
+   "perf_index": null,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 1788,
+   "run_id": "001208",
+   "created_at": "2026-12-25T00:12:40+0800",
    "decision": "rejected",
    "perf_index": null,
    "cumulative": 2.8371683108159402,
