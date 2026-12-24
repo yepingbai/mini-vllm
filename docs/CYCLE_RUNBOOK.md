@@ -59260,3 +59260,20 @@ ledger 里同名 `.txt`、gate 下同名普通文件都不算数，都会立刻�
   `files` 不是列表、缺 `files`、解析失败都不判。
 - 实测：82 份 `PROPOSED` lane 文件全部至少列出一个要动的文件。
 - 新增用例 `tests/test_check_release_state_proposed_lane_scope.py`（13 个），全绿。
+
+## 8.242 第 185206 轮：收敛结果与发布
+
+- 施工提交 `f4e0ecf58`（lane 提案范围读取臂 + 13 个用例 + 8.241 节），T+3m27s，在 T+6 盒内。
+- 记账更正：取锁后 T+0m20s 先落了一稿 `decision: timeout`/`construction_timeout` 的台账行
+  （当时误判已过盒），施工随即在同一盒内完成，故在发布前撤回该稿、按实际结局重写为
+  `rejected`/`no_perf_claim`；更正提交 `6d65c6d68`（`bench(185206): re-record the ledger row as rejected`），
+  两次写入都留在分支历史上，`prelease_publish.py` 在改正后通过。
+- 产物提交 `e9502609e`（提案、裁决、`no_gate.json`、`pytest.json`、台账行、发布投影）。
+- 全量切片（410 文件）：`6507 passed in 540.75s (0:09:00)`，`scope_file /tmp/scope185206.txt`
+  （409 文件基线 6494 + 新模块 13 = 6507），predicted 6507 与实际相符，跳过 0、失败 0。
+- `check_release_state.py --ref HEAD` → `problems: []`。
+- `check_evidence.py benchmarks/results/gates/185206 benchmarks/ledger/185206.json`
+  → `RESULT: PASS`，`ERRORS: 0`，`WARNINGS: 1140`（既有建议项 + 本轮自身两条同形建议项
+  A220 filed-approval 与 A56 landed-commit 缩写）。
+- 无 perf 主张，`perf_index: null`，ledger `decision: rejected`，`tl_signoff: APPROVED`；
+  版本链不推进（仍 v011），B8 仍为 v011 冻结的 `78.76`；`prerelease` 推进到本轮产物提交。
