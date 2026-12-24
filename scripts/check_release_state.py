@@ -4168,6 +4168,53 @@ def _dashboard_delta_strings_are_their_own_pair_unbound(root) -> list[str]:
     return bad
 
 
+def _summary_p99_fits_inside_the_clock_it_ran_in_unbound(root) -> list[str]:
+    """A summary row's p99 end-to-end latency cannot outlast the clock it ran in.
+
+    ``benchmarks/results/summary.csv`` prints one ``wall_s`` per row -- the clock
+    every request in that row ran inside -- beside the ``e2e_p50_ms`` and
+    ``e2e_p99_ms`` of those same requests.  A percentile is a value some request
+    actually reached, so it cannot be larger than the clock that bounds them all;
+    a p99 above its own wall says the latency column and the clock were taken
+    from different runs.  The only arm that reads ``e2e_p99_ms`` compares it to
+    its own p50, and the raw-trace arm that does read the clock against the
+    slowest request reads ``*.jsonl``, not this table.
+    Measured: all 20 rows keep their p99 inside their own clock (the clock is
+    printed to the millisecond, so 1 ms of slack covers the rounding), 0 breaks.
+
+    Not judged: a row that leaves either reading out or states a non-number (an
+    absence states no reading), a clock of zero, and a tree with no ``summary.csv``.
+    """
+    path = Path(root) / "benchmarks" / "results" / "summary.csv"
+    if not path.is_file():
+        return []
+    try:
+        with path.open(newline="", encoding="utf-8") as handle:
+            rows = list(csv.DictReader(handle))
+    except (OSError, ValueError, csv.Error):
+        return []
+    bad = []
+    for index, row in enumerate(rows, start=1):
+        if not isinstance(row, dict):
+            continue
+        readings = {}
+        for key in ("wall_s", "e2e_p99_ms"):
+            try:
+                parsed = float(row.get(key))
+            except (TypeError, ValueError):
+                parsed = None
+            readings[key] = parsed if parsed is not None and math.isfinite(parsed) else None
+        if any(value is None for value in readings.values()) or readings["wall_s"] <= 0:
+            continue
+        clock_ms = readings["wall_s"] * 1000.0
+        tail = readings["e2e_p99_ms"]
+        if tail <= clock_ms + 1.0:
+            continue
+        bad.append(f"summary.csv row {index} reports a p99 end-to-end latency of "
+                   f"{tail!r} ms over a wall clock of {clock_ms:.1f} ms")
+    return bad
+
+
 def _summary_decode_rate_never_exceeds_its_total_unbound(root) -> list[str]:
     """A summary row's decode rate cannot be larger than the total it is part of.
 
@@ -25486,6 +25533,7 @@ def main() -> int:
     bad_summary_percentiles = _summary_percentiles_never_cross_unbound(root)
     bad_summary_total_throughput = _summary_total_throughput_counts_both_phases_unbound(root)
     bad_summary_decode_rate = _summary_decode_rate_never_exceeds_its_total_unbound(root)
+    bad_summary_p99_fits = _summary_p99_fits_inside_the_clock_it_ran_in_unbound(root)
     bad_dashboard_deltas = _dashboard_delta_strings_are_their_own_pair_unbound(root)
     bad_dashboard_provenance = _dashboard_provenance_names_the_round_that_wrote_it_unbound(root)
     bad_dashboard_perf_ok = _dashboard_perf_ok_is_its_own_index_unbound(root)
@@ -25995,6 +26043,9 @@ def main() -> int:
         (not bad_summary_decode_rate, "a summary row's decode rate is above the total "
                                         "it says it moved: "
                                         + "; ".join(bad_summary_decode_rate)),
+        (not bad_summary_p99_fits, "a summary row's p99 end-to-end latency outlasts "
+                                      "the wall clock it ran in: "
+                                      + "; ".join(bad_summary_p99_fits)),
         (not bad_dashboard_deltas, "a dashboard headline delta is not the percentage its "
                                    "own pair makes: " + "; ".join(bad_dashboard_deltas)),
         (not bad_dashboard_perf_ok, "a dashboard perf_ok flag is not the index it "
