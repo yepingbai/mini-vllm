@@ -60044,3 +60044,13 @@ ledger 里同名 `.txt`、gate 下同名普通文件都不算数，都会立刻�
   最后一个用例跑真实档案）。
 - 同轮被否的提案：`published.final_head` 是 40 位小写十六进制（612/0，属格式约定）；
   `versions[].cumulative` 单调不减（11/0，与既有版本链臂同族）。
+
+- 施工提交 `1adc18bca`（T+1m56s，在 T+6 盒内）；产物提交 `9567a3153`；文档提交 `292d4dfd8`、
+  `docs(040835): runbook 8.273 result`（`prerelease` 上顺次 cherry-pick -x）。
+- 切片：435 → 436 个文件（新增 1 个测试模块），`6835 + 14 = 6849`；
+  实际全量切片 `6849 passed in 583.67s`，与预测一致。
+- `check_release_state.py --ref HEAD` → `problems: []`；
+  `check_evidence.py` → `RESULT: PASS`，`ERRORS: 0`，`WARNINGS: 1188`（全部为既有建议项，
+  其中 A220 是本轮自身的 filed-approval 建议项，历轮同形）。
+- 无 perf 主张，`perf_index: null`，ledger `decision: rejected`，`tl_signoff: REJECTED`，
+  版本链不推进（仍为 v011），B8 仍为 v011 冻结的 `78.76`。
