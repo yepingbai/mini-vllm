@@ -58782,3 +58782,16 @@ ledger 里同名 `.txt`、gate 下同名普通文件都不算数，都会立刻�
 
 实测 **71 个门禁目录共 568 份车道文件**，其中 **504 份写了 id**，全部指向自己所在的轮次与文件名里的那号车道
 （实际用到的标记字母是 `p/r/l/x/y/c/g`）。新增 `tests/test_check_release_state_lane_file_ids.py`（15 个用例）。
+
+## 8.206 第 123256 轮：收敛结果与发布
+
+- 施工提交 `bcb44808`（车道归属臂 + 15 个用例 + 8.205 节），T+0m23s，在 T+6 盒内；
+  产物提交随后提交（提案、裁决、`no_gate.json`、`pytest.json`、台账行、发布投影）。
+- 切片：391 → 392 个文件（新增 1 个测试模块），`6256 + 15 = 6271`；
+  实际全量切片 `6271 passed in 498.84s`，与 `pytest.json` 的预测一致。
+- `check_release_state.py --ref HEAD` → `problems: []`；
+  `check_evidence.py benchmarks/results/gates/123256 benchmarks/ledger/123256.json`
+  → `RESULT: PASS`，`ERRORS: 0`，`WARNINGS: 1103`（既有建议项 + 本轮自身两条同形建议项：
+  A220 filed-approval 与 A56 landed-commit 缩写，历轮同形）。
+- 无 perf 主张，`perf_index: null`，ledger `decision: rejected`，`tl_signoff: APPROVED`（提案批准，
+  裁决为 rejected），版本链不推进（仍为 v011），B8 仍为 v011 冻结的 `78.76`；`prerelease` 推进到本轮产物提交。
