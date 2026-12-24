@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-24T13:02:17+0800",
+ "generated_at": "2026-12-24T13:17:26+0800",
  "git": {
-  "branch": "bench-dev-improved-130139-agent1",
-  "head_sha": "9370edac",
-  "head_subject": "wip(release-state): approve only what the aggregate filed"
+  "branch": "bench-dev-improved-131513-agent1",
+  "head_sha": "caed4473",
+  "head_subject": "feat(check): row names the proposal the round approved + tests + 8.211"
  },
  "summary": {
-  "cycles": 1756,
+  "cycles": 1757,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 1.0995477010754384,
@@ -21083,6 +21083,18 @@
    "n": 1756,
    "run_id": "130139",
    "created_at": "2026-12-24T13:02:13+0800",
+   "decision": "rejected",
+   "perf_index": null,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 1757,
+   "run_id": "131513",
+   "created_at": "2026-12-24T13:17:22+0800",
    "decision": "rejected",
    "perf_index": null,
    "cumulative": 2.8371683108159402,
