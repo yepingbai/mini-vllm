@@ -3998,6 +3998,72 @@ def _gate_dir_run_identity_unbound(root) -> list[str]:
     return bad
 
 
+def _dashboard_provenance_names_the_round_that_wrote_it_unbound(root) -> list[str]:
+    """The page's provenance block must name the round whose publish wrote it.
+
+    ``dashboard.json`` carries a ``git`` block -- the branch, short sha and subject
+    the publish step was standing on when it rebuilt the page -- and the page prints
+    it as "built from".  No arm reads that block, so the dashboard can credit one
+    round's commit and branch while every number beside it belongs to another, and
+    the provenance a reader trusts to know which tree produced the page is the one
+    field nobody recomputes.
+    Measured: the newest ledger row's branch and its published head -- the block
+    names that branch and its sha is that head's prefix, 0 breaks.
+
+    Not judged: the ``head_subject`` line (a commit message is not on this tree),
+    a block that states no branch or no sha (an absence states no claim), a newest
+    row whose pytest artifact states no published head, and a tree with no
+    ``dashboard.json`` or no ledger rows.
+    """
+    board_path = Path(root) / "benchmarks" / "results" / "dashboard" / "dashboard.json"
+    ledger_dir = Path(root) / "benchmarks" / "ledger"
+    if not board_path.is_file() or not ledger_dir.is_dir():
+        return []
+    try:
+        board = json.loads(board_path.read_text())
+    except (OSError, ValueError):
+        return []
+    git_block = board.get("git") if isinstance(board, dict) else None
+    if not isinstance(git_block, dict):
+        return []
+    rows = []
+    for row_path in ledger_dir.glob("*.json"):
+        try:
+            row = json.loads(row_path.read_text())
+        except (OSError, ValueError):
+            continue
+        if not isinstance(row, dict):
+            continue
+        run_id, created = row.get("run_id"), row.get("created_at")
+        if isinstance(run_id, str) and run_id and isinstance(created, str) and created:
+            rows.append((created, run_id, row))
+    if not rows:
+        return []
+    rows.sort(key=lambda item: (item[0], item[1]))
+    created, run_id, row = rows[-1]
+    bad = []
+    branch = git_block.get("branch")
+    row_branch = row.get("branch")
+    if (isinstance(branch, str) and branch and isinstance(row_branch, str) and row_branch
+            and branch != row_branch):
+        bad.append(f"dashboard.json credits branch {branch!r} over {run_id}'s {row_branch!r}")
+    sha = git_block.get("head_sha")
+    if isinstance(sha, str) and sha:
+        artifact = Path(root) / "benchmarks" / "results" / "gates" / run_id / "pytest.json"
+        head = None
+        if artifact.is_file():
+            try:
+                receipt = json.loads(artifact.read_text())
+            except (OSError, ValueError):
+                receipt = None
+            published = receipt.get("published") if isinstance(receipt, dict) else None
+            if isinstance(published, dict):
+                head = published.get("final_head")
+        if isinstance(head, str) and head and not head.startswith(sha):
+            bad.append(f"dashboard.json credits head {sha!r} over {run_id}'s published {head!r}")
+    return bad
+
+
 def _dashboard_perf_ok_is_its_own_index_unbound(root) -> list[str]:
     """The board's per-cycle perf_ok flag must be the reading it stands for.
 
@@ -25221,6 +25287,7 @@ def main() -> int:
     bad_abs_figure = _perf_abs_figure_points_unbound(root)
     bad_sweep_figures = _sweep_figures_are_the_summary_rows_unbound(root)
     bad_dashboard_deltas = _dashboard_delta_strings_are_their_own_pair_unbound(root)
+    bad_dashboard_provenance = _dashboard_provenance_names_the_round_that_wrote_it_unbound(root)
     bad_dashboard_perf_ok = _dashboard_perf_ok_is_its_own_index_unbound(root)
     bad_registry_reading = _registry_entry_reading_unbound(root)
     bad_registry_table = _gate_registry_md_table_unbound(root)
@@ -25722,6 +25789,8 @@ def main() -> int:
                                    "own pair makes: " + "; ".join(bad_dashboard_deltas)),
         (not bad_dashboard_perf_ok, "a dashboard perf_ok flag is not the index it "
                                     "stands over: " + "; ".join(bad_dashboard_perf_ok)),
+        (not bad_dashboard_provenance, "the dashboard credits a branch or head that is "
+                                         "not its own round's: " + "; ".join(bad_dashboard_provenance)),
         (not bad_registry_reading, "a registry entry's own reading is not its row's: "
                                     + "; ".join(bad_registry_reading)),
         (not bad_registry_table, "the registry page's table is not the registry's "
