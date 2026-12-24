@@ -59843,3 +59843,22 @@ ledger 里同名 `.txt`、gate 下同名普通文件都不算数，都会立刻�
   其中 A220 是本轮自身的 filed-approval 建议项，历轮同形）。
 - 无 perf 主张，`perf_index: null`，ledger `decision: rejected`，`tl_signoff: REJECTED`，
   版本链不推进（仍为 v011），B8 仍为 v011 冻结的 `78.76`。
+
+## 8.267 第 015356 轮：看板每轮 accuracy 的分母必须是 golden 集自己的题数
+
+- 探测（取锁后，只读）：`dashboard/live-cycles-data.js` 每轮印一个
+  `accuracy.{exact,total}` 分数，live 页拿它当这一轮的精度。既有 live 臂把三元组与
+  台账行比，所以**行里把同一个错分母记两遍**照样绿——没有任何臂把分母绑到档案真正
+  跑的题集上。`benchmarks/golden/golden.json` 的 `accuracy_cases` 就是门禁跑的题，
+  除以别的数字等于报一个没人跑过的扫点：`12/12` 与 `12/14` 的 `exact` 相同，
+  声称的东西不同。
+- 新臂 `_live_cycle_accuracy_total_is_the_golden_sweep_unbound`
+  （`scripts/check_release_state.py`，插在 `_live_cycles_entry_unbound` 之前，
+  接线紧随 `bad_live_cycles`，消息紧随 case-ratio 那条）。
+- 判读口径：`accuracy.total` 是 int（非 bool）时必须等于 golden `accuracy_cases`
+  的长度；非 int、缺失、golden 集缺失或为空，都不判。
+- 实测：129 条带数值分母的 cycle 全部等于 golden 的 12 题，0 破。
+- 新增用例 13 个全绿（`tests/test_check_release_state_live_accuracy_total.py`，
+  最后一个用例跑真实档案）。
+- 同轮被否的提案：case 名到 `kind` 的映射恒定（1792/0，常量映射）；
+  case 的 `label` 恒定（1792/0，固定文案）。
