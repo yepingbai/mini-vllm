@@ -4168,6 +4168,76 @@ def _dashboard_delta_strings_are_their_own_pair_unbound(root) -> list[str]:
     return bad
 
 
+def _live_cycles_page_carries_no_numbers_of_its_own_unbound(root) -> list[str]:
+    """The static cycles page must ship a shell, not a frozen board.
+
+    ``benchmarks/results/dashboard/live-cycles.html`` is the static twin of the
+    live page, and nothing read it at all -- so nothing noticed that its contract
+    is the opposite of a snapshot's: it tells the reader it carries no numbers and
+    loads ``live-cycles-data.js`` on every open.  A template that inlined the rows
+    would keep the page looking live while it showed the afternoon it was built,
+    and the only honest witness is the markup itself -- the containers the script
+    fills must still be empty, the status pills must still say "not loaded", and
+    the data file it names must be the one beside it.
+    Measured: the page names ``live-cycles-data.js`` (1807 cycles beside it), its
+    six filled containers are empty, its four status pills are unloaded, 0 breaks.
+
+    Not judged: a container or pill the template does not carry (the ids are the
+    template's, not the contract's), and an absent page.
+    """
+    bad: list[str] = []
+    path = Path(root) / "benchmarks" / "results" / "dashboard" / "live-cycles.html"
+    if not path.exists():
+        return bad
+    try:
+        page = path.read_text()
+    except OSError as exc:
+        return [f"live-cycles.html is unreadable: {exc}"]
+    named = re.search(r'DATA_FILE\s*=\s*"([^"]+)"', page)
+    if named is None:
+        bad.append("live-cycles.html names no data file, so nothing it draws has a "
+                   "source beside it")
+    else:
+        data = path.parent / named.group(1)
+        if not data.exists():
+            bad.append(f"live-cycles.html reads {named.group(1)!r}, which is not "
+                       f"beside it")
+        else:
+            try:
+                text = data.read_text()
+            except OSError as exc:
+                bad.append(f"{named.group(1)} is unreadable: {exc}")
+            else:
+                start, end = text.find("{"), text.rfind("}")
+                payload = None
+                if start >= 0 and end > start:
+                    try:
+                        payload = json.loads(text[start:end + 1])
+                    except ValueError:
+                        payload = None
+                if (not isinstance(payload, dict)
+                        or not isinstance(payload.get("cycles"), list)):
+                    bad.append(f"{named.group(1)} carries no cycles for the page to draw")
+    for name in ("kpis", "perf", "cum", "abs", "decisions", "cycles"):
+        found = re.search(r'<div[^>]*id="' + re.escape(name) + r'"[^>]*>(.*?)</div>',
+                          page, re.S)
+        if found is None:
+            continue
+        if found.group(1).strip():
+            bad.append(f"live-cycles.html ships #{name} already filled, so the page "
+                       f"shows the moment it was built over the ledger beside it")
+    for name, expected in (("count", "—"), ("loaded", "—"), ("built", "—"),
+                           ("source", "未加载")):
+        found = re.search(r'<b id="' + re.escape(name) + r'">(.*?)</b>', page, re.S)
+        if found is None:
+            continue
+        if found.group(1).strip() != expected:
+            bad.append(f"live-cycles.html ships {name} as "
+                       f"{found.group(1).strip()!r} over the unloaded {expected!r}, so a "
+                       f"stale figure reads as the current one")
+    return bad
+
+
 def _registry_pins_the_ledger_it_was_built_from_unbound(root) -> list[str]:
     """A published registry's ledger digest must still name the ledger it sits beside.
 
@@ -25590,6 +25660,7 @@ def main() -> int:
     bad_summary_decode_rate = _summary_decode_rate_never_exceeds_its_total_unbound(root)
     bad_summary_p99_fits = _summary_p99_fits_inside_the_clock_it_ran_in_unbound(root)
     bad_registry_pins = _registry_pins_the_ledger_it_was_built_from_unbound(root)
+    bad_live_cycles_page = _live_cycles_page_carries_no_numbers_of_its_own_unbound(root)
     bad_dashboard_deltas = _dashboard_delta_strings_are_their_own_pair_unbound(root)
     bad_dashboard_provenance = _dashboard_provenance_names_the_round_that_wrote_it_unbound(root)
     bad_dashboard_perf_ok = _dashboard_perf_ok_is_its_own_index_unbound(root)
@@ -26105,6 +26176,8 @@ def main() -> int:
         (not bad_registry_pins, "a published registry does not pin the ledger it sits "
                                   "beside: "
                                   + "; ".join(bad_registry_pins)),
+        (not bad_live_cycles_page, "a static cycles page ships numbers of its own: "
+                                   + "; ".join(bad_live_cycles_page)),
         (not bad_dashboard_deltas, "a dashboard headline delta is not the percentage its "
                                    "own pair makes: " + "; ".join(bad_dashboard_deltas)),
         (not bad_dashboard_perf_ok, "a dashboard perf_ok flag is not the index it "
