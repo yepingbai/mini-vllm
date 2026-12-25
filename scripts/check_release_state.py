@@ -14006,6 +14006,42 @@ def _is_timed_path(entry: str) -> bool:
     return clean.startswith(("mini_vllm/", "scripts/run_gate", "scripts/bench", "benchmarks/bench_"))
 
 
+def _receipt_gist_is_a_stated_line_unbound(root) -> list[str]:
+    """A receipt that states ``gist`` must state it as a non-empty line.
+
+    ``gist`` is the one line a round's receipt gives the reader who does not
+    open the whole record: what this cycle was about.  The dashboard and the
+    runbook prose quote it, and nothing validated it -- the arms that read a
+    receipt check its ids, counts, verdict, files and regenerated artifacts --
+    so a receipt could write ``"gist": ""`` or ``null`` and the round would
+    reach the board with a blank headline while the archive kept the claim.
+
+    Read one line per receipt: where ``gist`` is present it is a string that
+    says something after stripping.  A receipt that states no ``gist`` is not
+    judged -- older rounds filed receipts without the key.
+
+    Measured: 807 receipts state ``gist`` (799 ``no_gate.json``, 8 ``gate.json``)
+    and all of them are non-empty strings.
+    """
+    bad = []
+    gates = root / "benchmarks" / "results" / "gates"
+    for name in ("no_gate.json", "gate.json"):
+        for path in sorted(gates.glob(f"*/{name}")):
+            doc = load(path)
+            if not isinstance(doc, dict):
+                continue
+            if "gist" not in doc:
+                continue
+            value = doc["gist"]
+            if isinstance(value, str) and value.strip():
+                continue
+            bad.append(
+                f"gates/{path.parent.name}/{path.name} states gist={value!r}, "
+                "which is no line a reader can quote"
+            )
+    return bad
+
+
 def _proposal_relation_is_stated_unbound(root) -> list[str]:
     """A proposal that states ``relation`` must state a non-empty string.
 
@@ -26255,6 +26291,7 @@ def main() -> int:
     bad_proposal_timed_claim_matches_its_own_files = _proposal_timed_claim_matches_its_own_files_unbound(root)
     bad_transcribed_is_a_boolean = _transcribed_is_a_boolean_unbound(root)
     bad_proposal_relation_is_stated = _proposal_relation_is_stated_unbound(root)
+    bad_receipt_gist_is_a_stated_line = _receipt_gist_is_a_stated_line_unbound(root)
     bad_decision_refutes_only_what_it_filed = _decision_refutes_only_what_it_filed_unbound(root)
     bad_decision_lane_count_counts_its_filed_ids = _decision_lane_count_counts_its_filed_ids_unbound(root)
     bad_decision_is_taken_after_the_filing = _decision_is_taken_after_the_proposals_were_filed_unbound(root)
@@ -27118,6 +27155,9 @@ def main() -> int:
         (not bad_transcribed_is_a_boolean,
          "a record states a transcribed flag that is not a boolean: "
          + "; ".join(bad_transcribed_is_a_boolean)),
+        (not bad_receipt_gist_is_a_stated_line,
+         "a receipt states a gist that says nothing: "
+         + "; ".join(bad_receipt_gist_is_a_stated_line)),
         (not bad_proposal_relation_is_stated,
          "a proposal states a relation that names nothing: "
          + "; ".join(bad_proposal_relation_is_stated)),

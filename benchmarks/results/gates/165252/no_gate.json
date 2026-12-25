@@ -1,0 +1,56 @@
+{
+  "base_sha": "837d4fabed21eb518570da9efaf9911c7758bce8",
+  "branch": "bench-dev-improved-165252-agent1",
+  "changed_files": [
+    "benchmarks/ledger/165252.json",
+    "benchmarks/results/GATE_REGISTRY.md",
+    "benchmarks/results/PERF_TREND.md",
+    "benchmarks/results/gate_registry.json",
+    "benchmarks/results/gates/165252/no_gate.json",
+    "benchmarks/results/gates/165252/proposals.json",
+    "benchmarks/results/gates/165252/proposals_decision.json",
+    "benchmarks/results/gates/165252/pytest.json",
+    "docs/CYCLE_RUNBOOK.md",
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_receipt_gist.py"
+  ],
+  "cycle": "165252",
+  "decision": "rejected",
+  "failure_reasons": [
+    "no_perf_claim"
+  ],
+  "kind": "no_gate",
+  "main_touched": false,
+  "one_variable": "gist: every receipt that states a gist states a non-empty line",
+  "passed": false,
+  "perf_index": null,
+  "proposals": {
+    "approved": "165252-p5",
+    "filed": [
+      "165252-p1",
+      "165252-p2",
+      "165252-p3",
+      "165252-p4",
+      "165252-p5"
+    ],
+    "record": "benchmarks/results/gates/165252/proposals_decision.json"
+  },
+  "reason": "no perf claim: this cycle armed one read-only relation (a receipt that states gist must state a non-empty line; 807 receipts, 0 breaks) and the timed path is untouched -- no gate was run, so there is no perf_index to judge",
+  "regenerated_artifacts_by_publish": [
+    "benchmarks/results/dashboard/dashboard.json",
+    "benchmarks/results/dashboard/index.html",
+    "benchmarks/results/dashboard/ledger-index.json",
+    "benchmarks/results/dashboard/live-cycles-data.js",
+    "benchmarks/results/dashboard/live.html"
+  ],
+  "schema_version": 1,
+  "test_suite": {
+    "artifact": "benchmarks/results/gates/165252/pytest.json",
+    "failed": 0,
+    "files": 452,
+    "passed": 7062
+  },
+  "timed_path_untouched": true,
+  "verdict": "rejected",
+  "gist": "gist 非空字符串只读臂：收据若写了 gist 就必须写一句非空的话"
+}

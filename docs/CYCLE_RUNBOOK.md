@@ -60625,3 +60625,25 @@ ledger 里同名 `.txt`、gate 下同名普通文件都不算数，都会立刻�
 - 同轮被否的提案见 `proposals_decision.json`：箭头（145/451）、连接符（20/451）、每份都写（3217/3668）。
 - 无 perf 主张，`perf_index: null`，ledger `decision: rejected`，`tl_signoff: REJECTED`，
   版本链不推进（仍 v011），B8 仍为 v011 冻结的 `78.76`。
+
+## 8.295 165252 —— 写了 gist 的收据必须写一句非空的话
+
+- 取锁 16:52:52，分支 `bench-dev-improved-165252-agent1`，基线 `837d4fabe`。
+- 探测（只读）：`gist` 是收据给不看整份记录的人的那一行——这一轮到底在做什么；看板和 runbook 的散文
+  引的就是它。而 `scripts/check_release_state.py` 里**没有任何臂读它**（既有臂读收据的 id、计数、
+  verdict、文件与 regenerated 产物），于是收据可以写 `"gist": ""` 或 `null`，轮次照样上板、标题却是空白，
+  档案仍把这句话留着。
+- 先否掉四条更宽的口径：`note` 4429 处里 **2 处空串、1 处数字**（自由散文，早期轮次留过空行）；
+  `variable` 1769 处里 **21 处空串、16 处 null**；`delta` 930 处里 **1 处字符串、1 处对象**；
+  `expected_effect` 520 处里 **29 处对象、2 处 null、1 处数字**（形状本就多样）。
+- 剩下的 `gist`：807 份收据写了它（**799 份 `no_gate.json`、8 份 `gate.json`**），全部非空字符串，**0 破**。
+- 新臂 `_receipt_gist_is_a_stated_line_unbound`（插在 `_proposal_relation_is_stated_unbound` 之前，
+  接线紧随 `bad_proposal_relation_is_stated`，消息紧随其元组之前）。
+- 判读口径：只读 `gates/*/no_gate.json` 与 `gates/*/gate.json`；写了 `gist` 的，值必须是 `strip()`
+  后非空的字符串；空串、纯空白、`null`、列表都不行；没写这个键的收据不判，同目录其它文件不判。
+- 实测：807 处 0 破，publish 之后重跑仍 0 破。
+- 新增用例 12 个全绿（`tests/test_check_release_state_receipt_gist.py`）。
+- 施工提交 `1606cee0b`（T+2m06s，在 T+6 盒内）。
+- 同轮被否的提案见 `proposals_decision.json`：`note`、`variable`、`delta`、`expected_effect`。
+- 无 perf 主张，`perf_index: null`，ledger `decision: rejected`，`tl_signoff: REJECTED`，
+  版本链不推进（仍 v011），B8 仍为 v011 冻结的 `78.76`。

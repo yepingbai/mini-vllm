@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-25T16:43:57+0800",
+ "generated_at": "2026-12-25T17:10:21+0800",
  "git": {
-  "branch": "bench-dev-improved-160655-agent1",
-  "head_sha": "bca264a6",
-  "head_subject": "bench(160655): name the slice size the round before it ran in the pytest baseline"
+  "branch": "bench-dev-improved-165252-agent1",
+  "head_sha": "d0fe9a04",
+  "head_subject": "bench(165252): publish the gist arm's evidence and rows"
  },
  "summary": {
-  "cycles": 1820,
+  "cycles": 1821,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 1.0995477010754384,
@@ -21851,6 +21851,18 @@
    "n": 1820,
    "run_id": "160655",
    "created_at": "2026-12-25T16:09:00+08:00",
+   "decision": "rejected",
+   "perf_index": null,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 1821,
+   "run_id": "165252",
+   "created_at": "2026-12-25T16:54:00+08:00",
    "decision": "rejected",
    "perf_index": null,
    "cumulative": 2.8371683108159402,
