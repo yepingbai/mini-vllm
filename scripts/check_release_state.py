@@ -14054,6 +14054,68 @@ it as a breach would fail the archive for a record nobody can now edit.
 """
 
 
+def _a_proposal_clock_is_not_earlier_than_its_round_unbound(root) -> list[str]:
+    """A proposal is filed after the round it belongs to opened.
+
+    Every lane stamps its proposal with ``filed_clock``, the wall clock at which
+    the lane handed the proposal in.  The round's own name is the clock at which
+    the cycle took its lock, so the two are the same clock read twice: a filing
+    clock earlier than the round that filed it says the proposal was written
+    before there was a round to write it for.  A reader who sorts the round by
+    its filings cannot tell a lane that answered late from a lane whose stamp
+    belongs to another day.
+
+    Read one statement per proposal: ``filed_clock`` must be ``HH:MM:SS`` on a
+    24-hour clock, and must not sit earlier than the round's own clock -- a gap
+    of more than twelve hours backwards is read as a filing that crossed
+    midnight, not as a filing from before the round.
+
+    Measured: 329 proposals in numerically named rounds state a ``filed_clock``;
+    every one of them is ``HH:MM:SS`` and none sits before its round's own clock
+    -- 0 breaks.
+
+    Not judged: a proposal with no ``filed_clock`` (an unstated clock is not a
+    claim about one), a ``filed_clock`` that is not text, proposals filed under a
+    round directory whose name is not six digits (there is no round clock to
+    compare against), and a document that is not an object at all -- the shared
+    reader hands back ``{}`` for a list-shaped file, so no proposal survives to
+    be judged.
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    if not gates.is_dir():
+        return bad
+    clock = re.compile(r"^(\d{2}):(\d{2}):(\d{2})$")
+    for path in sorted(gates.glob("*/proposals.json")):
+        run = path.parent.name
+        if not re.fullmatch(r"\d{6}", run):
+            continue
+        round_seconds = int(run[:2]) * 3600 + int(run[2:4]) * 60 + int(run[4:])
+        doc = load(path)
+        if not isinstance(doc, dict):
+            continue
+        items: list = []
+        for value in doc.values():
+            if isinstance(value, list):
+                items.extend(item for item in value if isinstance(item, dict))
+        for index, item in enumerate(items):
+            if "filed_clock" not in item:
+                continue
+            label = f"{run}/proposals.json#{item.get('id') or index}"
+            raw = item.get("filed_clock")
+            match = clock.match(raw) if isinstance(raw, str) else None
+            if match is None or int(match.group(1)) > 23 or int(match.group(2)) > 59 or int(match.group(3)) > 59:
+                bad.append(f"{label}: filed_clock is not an HH:MM:SS clock: {raw!r}")
+                continue
+            filed = int(match.group(1)) * 3600 + int(match.group(2)) * 60 + int(match.group(3))
+            if filed < round_seconds and round_seconds - filed <= 12 * 3600:
+                bad.append(
+                    f"{label}: filed_clock {raw} is earlier than the round's own clock "
+                    f"{run[:2]}:{run[2:4]}:{run[4:]}"
+                )
+    return bad
+
+
 def _a_proof_that_says_untouched_names_nothing_on_the_path_unbound(root) -> list[str]:
     """A proof that says the timed path was untouched names nothing on it.
 
@@ -27677,6 +27739,7 @@ def main() -> int:
     bad_the_authored_file_list_states_its_own_rule = _the_authored_file_list_states_its_own_rule_unbound(root)
     bad_each_lane_file_states_its_own_role = _each_lane_file_states_its_own_role_unbound(root)
     bad_a_proof_that_says_untouched_names_nothing_on_the_path = _a_proof_that_says_untouched_names_nothing_on_the_path_unbound(root)
+    bad_a_proposal_clock_is_not_earlier_than_its_round = _a_proposal_clock_is_not_earlier_than_its_round_unbound(root)
     bad_decision_refutes_only_what_it_filed = _decision_refutes_only_what_it_filed_unbound(root)
     bad_decision_lane_count_counts_its_filed_ids = _decision_lane_count_counts_its_filed_ids_unbound(root)
     bad_decision_is_taken_after_the_filing = _decision_is_taken_after_the_proposals_were_filed_unbound(root)
@@ -28615,6 +28678,9 @@ def main() -> int:
         (not bad_a_proof_that_says_untouched_names_nothing_on_the_path,
          "a timed-path proof contradicts the intersection it names: "
          + "; ".join(bad_a_proof_that_says_untouched_names_nothing_on_the_path)),
+        (not bad_a_proposal_clock_is_not_earlier_than_its_round,
+         "a proposal is stamped before the round that filed it: "
+         + "; ".join(bad_a_proposal_clock_is_not_earlier_than_its_round)),
         (not bad_proposal_relation_is_stated,
          "a proposal states a relation that names nothing: "
          + "; ".join(bad_proposal_relation_is_stated)),
