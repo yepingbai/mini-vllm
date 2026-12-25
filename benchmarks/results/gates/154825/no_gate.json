@@ -1,0 +1,57 @@
+{
+  "base_sha": "9e05750a42eec15cbbd77ff31d989d8c376a6867",
+  "branch": "bench-dev-improved-154825-agent1",
+  "changed_files": [
+    "benchmarks/ledger/154825.json",
+    "benchmarks/results/GATE_REGISTRY.md",
+    "benchmarks/results/PERF_TREND.md",
+    "benchmarks/results/gate_registry.json",
+    "benchmarks/results/gates/154825/no_gate.json",
+    "benchmarks/results/gates/154825/proposals.json",
+    "benchmarks/results/gates/154825/proposals_decision.json",
+    "benchmarks/results/gates/154825/pytest.json",
+    "docs/CYCLE_RUNBOOK.md",
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_transcribed_flag.py"
+  ],
+  "cycle": "154825",
+  "decision": "rejected",
+  "failure_reasons": [
+    "no_perf_claim"
+  ],
+  "kind": "no_gate",
+  "main_touched": false,
+  "one_variable": "transcribed: every record that states the flag states it as a JSON boolean",
+  "passed": false,
+  "perf_index": null,
+  "proposals": {
+    "approved": "154825-p1",
+    "filed": [
+      "154825-p1",
+      "154825-p2",
+      "154825-p3",
+      "154825-p4"
+    ],
+    "record": "benchmarks/results/gates/154825/proposals_decision.json"
+  },
+  "reason": "no perf claim: this cycle armed one read-only relation (every record's transcribed flag must be a JSON boolean; 446 records, 0 breaks) and the timed path is untouched -- no gate was run, so there is no perf_index to judge",
+  "regenerated_artifacts_by_publish": [
+    "benchmarks/results/GATE_REGISTRY.md",
+    "benchmarks/results/PERF_TREND.md",
+    "benchmarks/results/dashboard/dashboard.json",
+    "benchmarks/results/dashboard/index.html",
+    "benchmarks/results/dashboard/ledger-index.json",
+    "benchmarks/results/dashboard/live-cycles-data.js",
+    "benchmarks/results/dashboard/live.html",
+    "benchmarks/results/gate_registry.json"
+  ],
+  "schema_version": 1,
+  "test_suite": {
+    "artifact": "benchmarks/results/gates/154825/pytest.json",
+    "failed": 0,
+    "files": 451,
+    "passed": 7038
+  },
+  "timed_path_untouched": true,
+  "verdict": "rejected"
+}

@@ -14006,6 +14006,40 @@ def _is_timed_path(entry: str) -> bool:
     return clean.startswith(("mini_vllm/", "scripts/run_gate", "scripts/bench", "benchmarks/bench_"))
 
 
+def _transcribed_is_a_boolean_unbound(root) -> list[str]:
+    """Every record's ``transcribed`` flag must be a JSON boolean.
+
+    A lane record states ``transcribed`` to say whether the finding it files was
+    copied from a source rather than derived here: true means it was handed
+    down, false means the lane worked it out.  Nothing read the field -- the arms
+    that read a record check its ids, counts and files -- so a record could
+    write ``"transcribed": "yes"`` or ``"transcribed": null`` and every reader
+    that branches on the flag would take the wrong side of it (a non-empty
+    string is truthy, ``null`` is not), while the archive kept the claim.
+
+    Read one relation per record: where ``transcribed`` is present it is a
+    boolean.  A record that does not state the flag is not judged.
+
+    Measured: 446 records state ``transcribed`` and all of them are booleans.
+    """
+    bad = []
+    gates = root / "benchmarks" / "results" / "gates"
+    for path in sorted(gates.glob("*/*.json")):
+        doc = load(path)
+        if not isinstance(doc, dict):
+            continue
+        if "transcribed" not in doc:
+            continue
+        value = doc["transcribed"]
+        if isinstance(value, bool):
+            continue
+        bad.append(
+            f"gates/{path.parent.name}/{path.name} states transcribed={value!r}, "
+            "which is not a boolean a reader can branch on"
+        )
+    return bad
+
+
 def _proposal_timed_claim_matches_its_own_files_unbound(root) -> list[str]:
     """A proposal's timed-path flag must agree with the files it lists.
 
@@ -26177,6 +26211,7 @@ def main() -> int:
     bad_artifact_passed_matches_its_own_verdict = _artifact_passed_matches_its_own_verdict_unbound(root)
     bad_ledger_decision_names_the_receipt_kind = _ledger_decision_names_the_receipt_kind_unbound(root)
     bad_proposal_timed_claim_matches_its_own_files = _proposal_timed_claim_matches_its_own_files_unbound(root)
+    bad_transcribed_is_a_boolean = _transcribed_is_a_boolean_unbound(root)
     bad_decision_refutes_only_what_it_filed = _decision_refutes_only_what_it_filed_unbound(root)
     bad_decision_lane_count_counts_its_filed_ids = _decision_lane_count_counts_its_filed_ids_unbound(root)
     bad_decision_is_taken_after_the_filing = _decision_is_taken_after_the_proposals_were_filed_unbound(root)
@@ -27037,6 +27072,9 @@ def main() -> int:
         (not bad_ledger_decision_names_the_receipt_kind,
          "a ledger row's outcome does not match the receipt it cites: "
          + "; ".join(bad_ledger_decision_names_the_receipt_kind)),
+        (not bad_transcribed_is_a_boolean,
+         "a record states a transcribed flag that is not a boolean: "
+         + "; ".join(bad_transcribed_is_a_boolean)),
         (not bad_proposal_timed_claim_matches_its_own_files,
          "a proposal's timed-path flag contradicts the files it lists: "
          + "; ".join(bad_proposal_timed_claim_matches_its_own_files)),

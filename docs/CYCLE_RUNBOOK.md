@@ -60580,3 +60580,25 @@ ledger 里同名 `.txt`、gate 下同名普通文件都不算数，都会立刻�
   条目为字符串且轮次号存在（424 项非字符串、24 处轮次号无对应 ledger 行）；`ceiling_estimate`
   字符串（319 处里 6 处非字符串）。
 - 切片无代码变化：450 个文件、7027 个用例全绿。版本链不推进（仍 v011），B8 仍为 `78.76`。
+
+## 8.293 154825 —— 记录里的 transcribed 必须是布尔值
+
+- 取锁 15:48:25，分支 `bench-dev-improved-154825-agent1`，基线 `9e05750a4`。
+- 探测（只读）：lane 记录用 `transcribed` 说明它交上来的发现是「从别处抄来的」还是「自己推出来的」。
+  扫 446 处 `transcribed`：**全是 JSON 布尔值，0 破**。而这个键在 `scripts/check_release_state.py` 里
+  **从未被读过**——既有臂只读记录里的 id、计数与文件——于是记录可以写 `"yes"`、`1` 或 `null`，而任何
+  按这个标志分支的读者都会站错边（非空字符串为真、`null` 为假），档案却把这句话原样留着。
+- 新臂 `_transcribed_is_a_boolean_unbound`（插在 `_proposal_timed_claim_matches_its_own_files_unbound`
+  之前，接线紧随 `bad_proposal_timed_claim_matches_its_own_files`，消息紧随其元组之前）。
+- 判读口径：只判写了 `transcribed` 的记录；值是 `true`/`false` 才算布尔；没写这个键的记录、以及
+  不是对象的记录都不判。
+- 实测：446 处 0 破，publish 之后重跑仍 0 破。
+- 新增用例 11 个全绿（`tests/test_check_release_state_transcribed_flag.py`）。
+- 同轮被否的提案：分诊摘要 `n_clusters` 数自己的 `clusters`（档案里只有 1 份 `branch_triage.json`，
+  只绑 1 条，撑不起臂）；分诊摘要各类计数合计成 `n_branches`（`kind_counts` 只数带未落地代码的分支，
+  82 vs 356，口径不同）；`branches[].unlanded_commits` 与分支上未落地提交数相符（要对 520 条分支
+  逐条跑 `git rev-list`，成本超出时间盒）。
+- 施工提交 `b092d59e5`（T+0m49s，在 T+6 盒内）。
+- 切片：450 个文件、7038 个用例（7027 + 11）全绿。
+- 无 perf 主张，`perf_index: null`，ledger `decision: rejected`，`tl_signoff: REJECTED`，
+  版本链不推进（仍 v011），B8 仍为 v011 冻结的 `78.76`。
