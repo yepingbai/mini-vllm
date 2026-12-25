@@ -14054,6 +14054,51 @@ it as a breach would fail the archive for a record nobody can now edit.
 """
 
 
+def _the_authored_file_list_states_its_own_rule_unbound(root) -> list[str]:
+    """A round that lists its authored files states the rule that built the list.
+
+    A no-gate round writes ``authored_files`` -- the paths this round wrote by
+    hand -- beside ``changed_files``, which also holds the boards the publisher
+    regenerates.  A reader who cannot see how the hand-written list was cut
+    cannot tell a path that was left out on purpose from one that was forgotten,
+    so the record states ``changed_files_rule``: the rule the two lists were
+    built by.
+
+    Read one relation per receipt: every ``no_gate.json`` that files a
+    non-empty ``authored_files`` list must state ``changed_files_rule`` in a
+    form a reader can follow -- a non-empty string, or a structure with at least
+    one entry.
+
+    Measured: 69 receipts file a non-empty ``authored_files`` list, and every
+    one of them states a non-empty rule -- 0 breaks.
+
+    Not judged: the 1 receipt that states the rule without listing authored
+    files, and the 71 that list neither -- a rule on its own is not a list, and
+    silence about both is not a claim.
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    if not gates.is_dir():
+        return bad
+    for path in sorted(gates.glob("*/no_gate.json")):
+        doc = load(path)
+        if not isinstance(doc, dict):
+            continue
+        authored = doc.get("authored_files")
+        if not isinstance(authored, list) or not authored:
+            continue
+        rule = doc.get("changed_files_rule")
+        stated = (isinstance(rule, str) and bool(rule.strip())) or (
+            isinstance(rule, (dict, list)) and bool(rule)
+        )
+        if not stated:
+            bad.append(
+                f"{path.parent.name}/{path.name}: files {len(authored)} authored paths without "
+                "saying what rule built the list"
+            )
+    return bad
+
+
 def _flake_record_says_how_many_runs_it_spent_unbound(root) -> list[str]:
     """A pytest record that reports a flake says how many runs it spent.
 
@@ -27530,6 +27575,7 @@ def main() -> int:
     bad_each_verdict_says_why = _each_verdict_says_why_unbound(root)
     bad_defect_provenance_says_where_it_came_from = _defect_provenance_says_where_it_came_from_unbound(root)
     bad_flake_record_says_how_many_runs_it_spent = _flake_record_says_how_many_runs_it_spent_unbound(root)
+    bad_the_authored_file_list_states_its_own_rule = _the_authored_file_list_states_its_own_rule_unbound(root)
     bad_decision_refutes_only_what_it_filed = _decision_refutes_only_what_it_filed_unbound(root)
     bad_decision_lane_count_counts_its_filed_ids = _decision_lane_count_counts_its_filed_ids_unbound(root)
     bad_decision_is_taken_after_the_filing = _decision_is_taken_after_the_proposals_were_filed_unbound(root)
@@ -28459,6 +28505,9 @@ def main() -> int:
         (not bad_flake_record_says_how_many_runs_it_spent,
          "a pytest record reports a flake without saying how many runs it spent: "
          + "; ".join(bad_flake_record_says_how_many_runs_it_spent)),
+        (not bad_the_authored_file_list_states_its_own_rule,
+         "a receipt files authored paths without saying what rule built the list: "
+         + "; ".join(bad_the_authored_file_list_states_its_own_rule)),
         (not bad_proposal_relation_is_stated,
          "a proposal states a relation that names nothing: "
          + "; ".join(bad_proposal_relation_is_stated)),
