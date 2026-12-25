@@ -14006,6 +14006,67 @@ def _is_timed_path(entry: str) -> bool:
     return clean.startswith(("mini_vllm/", "scripts/run_gate", "scripts/bench", "benchmarks/bench_"))
 
 
+def _expected_effect_is_its_own_statement_unbound(root) -> list[str]:
+    """A proposal's ``expected_effect`` must be what it predicts, once.
+
+    A lane states an ``expected_effect``: what it expects the variable to buy,
+    in its own words.  An effect that is empty, padded with whitespace or
+    wrapped onto a second line states nothing; and one that repeats the
+    proposal's own title, ``why``, ``hypothesis`` or ``risk`` is that sentence
+    read twice, not a statement of what should change.
+
+    Read one relation per proposal: where ``expected_effect`` is a string it
+    must be single-line text with nothing to trim, and it must differ from the
+    title, the why, the hypothesis and the risk of the same proposal.
+
+    Measured: 83 proposals state the effect as a string, every one of them
+    non-empty single-line text with no leading or trailing whitespace, and none
+    of them repeats the proposal's own title, why, hypothesis or risk.
+
+    Not judged: a proposal without the key, an effect stated as a mapping or a
+    number (25 of them), and one stated as a float -- a key holding a structure
+    is read by other arms, while an absent key is silence.
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    if not gates.is_dir():
+        return bad
+    for path in sorted(gates.glob("*/proposals.json")):
+        doc = load(path)
+        if not isinstance(doc, dict):
+            continue
+        proposals = doc.get("proposals")
+        if not isinstance(proposals, list):
+            continue
+        label = f"gates/{path.parent.name}/proposals.json"
+        for proposal in proposals:
+            if not isinstance(proposal, dict):
+                continue
+            effect = proposal.get("expected_effect")
+            if not isinstance(effect, str):
+                continue
+            ident = proposal.get("id")
+            ident = ident if isinstance(ident, str) and ident.strip() else "an unnamed proposal"
+            stated = effect.strip()
+            if not stated:
+                bad.append(f"{label}: {ident} states an expected_effect that says nothing")
+                continue
+            if stated != effect:
+                bad.append(f"{label}: {ident} states an expected_effect with whitespace to trim")
+                continue
+            if "\n" in effect:
+                bad.append(f"{label}: {ident} states an expected_effect that wraps onto a second line")
+                continue
+            for field in ("title", "why", "hypothesis", "risk"):
+                other = proposal.get(field)
+                if isinstance(other, str) and other.strip() and other.strip() == stated:
+                    bad.append(
+                        f"{label}: {ident} states an expected_effect that only restates its own {field}"
+                    )
+                    break
+    return bad
+
+
 def _scope_sentence_cites_files_the_tree_holds_unbound(root) -> list[str]:
     """A pytest record's ``scope`` must name the files it says it ran.
 
@@ -26932,6 +26993,7 @@ def main() -> int:
     bad_runbook_heading_names_its_own_section = _runbook_heading_names_its_own_section_unbound(root)
     bad_risk_is_its_own_statement = _risk_is_its_own_statement_unbound(root)
     bad_scope_sentence_cites_files_the_tree_holds = _scope_sentence_cites_files_the_tree_holds_unbound(root)
+    bad_expected_effect_is_its_own_statement = _expected_effect_is_its_own_statement_unbound(root)
     bad_decision_refutes_only_what_it_filed = _decision_refutes_only_what_it_filed_unbound(root)
     bad_decision_lane_count_counts_its_filed_ids = _decision_lane_count_counts_its_filed_ids_unbound(root)
     bad_decision_is_taken_after_the_filing = _decision_is_taken_after_the_proposals_were_filed_unbound(root)
@@ -27834,6 +27896,9 @@ def main() -> int:
         (not bad_scope_sentence_cites_files_the_tree_holds,
          "a pytest record states a scope that cites files the tree does not hold: "
          + "; ".join(bad_scope_sentence_cites_files_the_tree_holds)),
+        (not bad_expected_effect_is_its_own_statement,
+         "a proposal states an expected effect that is not its own statement: "
+         + "; ".join(bad_expected_effect_is_its_own_statement)),
         (not bad_proposal_relation_is_stated,
          "a proposal states a relation that names nothing: "
          + "; ".join(bad_proposal_relation_is_stated)),
