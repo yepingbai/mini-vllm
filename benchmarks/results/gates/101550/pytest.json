@@ -1,29 +1,29 @@
 {
   "base_sha": "52aa924aa7738d79dca9e40f9c073a32beab7531",
   "baseline": {
-    "files": 446,
+    "files": 447,
     "passed": 6988
   },
   "branch": "bench-dev-improved-101550-agent1",
-  "command": "python -m pytest -q -p no:cacheprovider $(cat /tmp/scope095849.txt)",
+  "command": "python -m pytest -q -p no:cacheprovider $(cat /tmp/scope101550.txt)",
   "errors": 0,
   "exit_code": 0,
   "failed": 0,
-  "files": 446,
+  "files": 447,
   "new_tests": 0,
-  "note": "本轮无代码落地（提案撤回）：文件数与用例数与本基线相同，446 个文件、6988 个用例",
+  "note": "本轮无代码落地（提案撤回）：沿用上一轮同一条切片路径，447 个文件、6988 个用例，无新增",
   "passed": 6988,
   "predicted": 6988,
   "published": {
     "contract": "run-tree-sha/1",
-    "final_head": "bbe8ed56a6449292b3ff1781698923151b5bad19",
-    "final_tree": "7f4706f58d03cc995682b04e1a9a21372025f05d",
+    "final_head": "8677129a90a40df4decca26cd86d50d3c2f95251",
+    "final_tree": "2c0afdd7a3a7ac1d8ac75ff32d0f8974946ddcf6",
     "refs_containing": [
       "refs/heads/bench-dev-improved-101550-agent1"
     ]
   },
   "run_id": "101550",
-  "scope_file": "/tmp/scope095849.txt",
+  "scope_file": "/tmp/scope101550.txt",
   "skipped": 0,
   "suite_size": 6988
 }

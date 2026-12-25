@@ -1,9 +1,9 @@
 {
- "generated_at": "2026-12-25T11:54:52+0800",
+ "generated_at": "2026-12-25T11:55:22+0800",
  "git": {
   "branch": "bench-dev-improved-101550-agent1",
-  "head_sha": "bbe8ed56",
-  "head_subject": "revert: the regenerated-artifact arm duplicates _regenerated_artifacts_unbound; restore the module it overwrote"
+  "head_sha": "8677129a",
+  "head_subject": "docs(101550): file the withdrawn round + runbook 8.286"
  },
  "summary": {
   "cycles": 1812,

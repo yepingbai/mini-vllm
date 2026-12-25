@@ -40,19 +40,16 @@
   },
   "reason": "rejected: the one probe with a clean read (_regenerated_artifacts_by_publish 的每条路径都能在树里解析) turned out to be bound already -- _regenerated_artifacts_unbound (check_release_state.py:23643) requires each entry to be a string, to resolve in the tree and to appear once, which is the same invariant; the new arm, its wiring and the test module it overwrote were withdrawn and the existing module restored, so no code change landed",
   "regenerated_artifacts_by_publish": [
-    "benchmarks/results/GATE_REGISTRY.md",
-    "benchmarks/results/PERF_TREND.md",
     "benchmarks/results/dashboard/dashboard.json",
     "benchmarks/results/dashboard/index.html",
     "benchmarks/results/dashboard/ledger-index.json",
     "benchmarks/results/dashboard/live-cycles-data.js",
-    "benchmarks/results/dashboard/live.html",
-    "benchmarks/results/gate_registry.json"
+    "benchmarks/results/dashboard/live.html"
   ],
   "schema_version": 1,
   "test_suite": {
     "failed": 0,
-    "files": 446,
+    "files": 447,
     "passed": 6988,
     "artifact": "benchmarks/results/gates/101550/pytest.json"
   },
