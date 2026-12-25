@@ -14006,6 +14006,63 @@ def _is_timed_path(entry: str) -> bool:
     return clean.startswith(("mini_vllm/", "scripts/run_gate", "scripts/bench", "benchmarks/bench_"))
 
 
+def _scope_sentence_cites_files_the_tree_holds_unbound(root) -> list[str]:
+    """A pytest record's ``scope`` must name the files it says it ran.
+
+    ``scope`` is the sentence that says which slice of the suite the round ran.
+    A sentence that is empty, padded with whitespace or wrapped onto a second
+    line says nothing; one that names no ``tests/`` module names no slice at
+    all; and one that cites a module the tree does not hold cites a file that
+    cannot have been ran, so the sentence and the slice it describes part ways.
+
+    Read one relation per record: where ``scope`` is present it must be
+    single-line text with nothing to trim, it must cite at least one module
+    under ``tests/``, and every module it cites must be a file the tree holds.
+
+    Measured: 8 records state a scope sentence, every one of them non-empty
+    single-line text with nothing to trim, every one of them naming a
+    ``tests/`` module, and all 8 of the modules they cite are files the tree
+    holds.
+
+    Not judged: a record without the key (it is newer than most of the
+    archive) -- an absent key is silence, while a key holding nothing is a
+    statement that says nothing.
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    if not gates.is_dir():
+        return bad
+    counter = re.compile(r"tests/[A-Za-z0-9_./-]+\.py")
+    for path in sorted(gates.glob("*/pytest.json")):
+        doc = load(path)
+        if not isinstance(doc, dict):
+            continue
+        if "scope" not in doc:
+            continue
+        label = f"gates/{path.parent.name}/pytest.json"
+        scope = doc.get("scope")
+        if not isinstance(scope, str):
+            bad.append(f"{label}: states a scope that is not text")
+            continue
+        stated = scope.strip()
+        if not stated:
+            bad.append(f"{label}: states a scope that says nothing")
+            continue
+        if stated != scope:
+            bad.append(f"{label}: states a scope with whitespace to trim")
+            continue
+        if "\n" in scope:
+            bad.append(f"{label}: states a scope that wraps onto a second line")
+            continue
+        if "tests/" not in scope or ".py" not in scope:
+            bad.append(f"{label}: states a scope that names no test module")
+            continue
+        for cited in counter.findall(scope):
+            if not (Path(root) / cited).is_file():
+                bad.append(f"{label}: states a scope citing {cited}, which the tree does not hold")
+    return bad
+
+
 def _risk_is_its_own_statement_unbound(root) -> list[str]:
     """A proposal's ``risk`` must be the risk it states, not the claim again.
 
@@ -26874,6 +26931,7 @@ def main() -> int:
     bad_test_plan_says_how_it_would_be_tested = _test_plan_says_how_it_would_be_tested_unbound(root)
     bad_runbook_heading_names_its_own_section = _runbook_heading_names_its_own_section_unbound(root)
     bad_risk_is_its_own_statement = _risk_is_its_own_statement_unbound(root)
+    bad_scope_sentence_cites_files_the_tree_holds = _scope_sentence_cites_files_the_tree_holds_unbound(root)
     bad_decision_refutes_only_what_it_filed = _decision_refutes_only_what_it_filed_unbound(root)
     bad_decision_lane_count_counts_its_filed_ids = _decision_lane_count_counts_its_filed_ids_unbound(root)
     bad_decision_is_taken_after_the_filing = _decision_is_taken_after_the_proposals_were_filed_unbound(root)
@@ -27773,6 +27831,9 @@ def main() -> int:
         (not bad_risk_is_its_own_statement,
          "a proposal states a risk that is not its own statement: "
          + "; ".join(bad_risk_is_its_own_statement)),
+        (not bad_scope_sentence_cites_files_the_tree_holds,
+         "a pytest record states a scope that cites files the tree does not hold: "
+         + "; ".join(bad_scope_sentence_cites_files_the_tree_holds)),
         (not bad_proposal_relation_is_stated,
          "a proposal states a relation that names nothing: "
          + "; ".join(bad_proposal_relation_is_stated)),
