@@ -61270,3 +61270,30 @@ ledger 里同名 `.txt`、gate 下同名普通文件都不算数，都会立刻�
 - 同轮被否的提案见 `proposals_decision.json`。
 - 无 perf 主张，`perf_index: null`，ledger `decision: rejected`，`tl_signoff: REJECTED`，
   版本链不推进（仍 v011），B8 仍为 v011 冻结的 `78.76`。
+
+## 8.321 062953 —— 迟滞相关就是相关系数，不能跑出 [-1, 1]
+
+- 取锁 06:29:53，分支 `bench-dev-improved-062953-agent1`，基线 `78a05e76e`。
+- 探测（只读）：好几个轮次在吞吐旁边记下 `lag1` 与 `lag2`——这一轮的采样和往前一两步的同一批采样之间的相关系数。
+  相关系数按定义是有界的，一个落在 `[-1, 1]` 之外的值不是一次意外的测量，而是另一个数顶着这个名字；把它和
+  perf index 画在一张图上的人，读到的强度根本不可能被测量出来。**此前没有任何臂读过这两个键**
+  （先 `grep '"lag1"'` 确认 0 引用）。
+- 先否掉四条同轮提案（**本轮重新实测**）：`below_bar == (perf_index_max < 1.03)`（222 组里 **44 组**对不上，
+  1.03 却写 `true`、1.0 却写 `false`，各 lane 的 bar 口径不统一）；`no_gate.proposals.record` 指向同目录决策单
+  （922 份里 **210 份**指着 `.orchestrator/proposals/...`）；`branch_triage.json` 里 cluster 的 `n_branches`
+  等于它自己列的 `subjects` 条数（54 个里 **34 个**对不上，三份名单补齐过）；收据 `proposals.filed` 与决策单
+  `filed` 相同（532 份里 **4 份**老记录不一致）。
+- 剩下这一条：**三份轮次文档里的 701 个数值 lag 全部落在 `[-1, 1]` 之内**，最远的一个是 `-0.83`，
+  0 破、**不需要任何例外集合**。不是数值的 `lag1`/`lag2` 不判（其中六格是对象、按 per-case 分组，
+  臂只读名为 `lag1`/`lag2` 的键、不打开它们）；没有这两个键的文档不判。
+- 新臂 `_a_lag_correlation_stays_within_one_unbound`（插在
+  `_a_proposal_clock_is_not_earlier_than_its_round_unbound` 之前，接线紧随
+  `bad_a_proposal_clock_is_not_earlier_than_its_round`，消息紧随其元组之后）。
+- 判读口径：逐个文档深度遍历——每一格名为 `lag1`/`lag2` 的数值都必须 `≥ -1` 且 `≤ 1`（否则按“越界”报
+  `键 is 值`）；布尔与文本按“不是数值”跳过；文档不是对象（共享 reader 对 list-shaped 文件回 `{}`）时没有值可判。
+- 实测：701 个值 0 破，publish 之后重跑仍 0 破。
+- 新增用例 13 个全绿（`tests/test_check_release_state_lag_bound.py`；先确认该路径不存在）。
+- 施工提交 `196332426`（T+2m35s，在 T+6 盒内）。
+- 同轮被否的提案见 `proposals_decision.json`。
+- 无 perf 主张，`perf_index: null`，ledger `decision: rejected`，`tl_signoff: REJECTED`，
+  版本链不推进（仍 v011），B8 仍为 v011 冻结的 `78.76`。

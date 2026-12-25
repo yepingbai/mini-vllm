@@ -1,0 +1,88 @@
+{
+  "branch": "bench-dev-improved-062953-agent1",
+  "cycle": "062953",
+  "filed_at": "2026-12-26T06:32:41+08:00",
+  "proposals": [
+    {
+      "filed_at": "2026-12-26T06:32:41+08:00",
+      "filed_clock": "06:32:41",
+      "id": "062953-p1",
+      "lane": "probe",
+      "measured": {
+        "binds": 222,
+        "breaks": 44,
+        "detail": "本轮重测 222 组 below_bar / perf_index_max：44 组对不上（1.03 却写 true、1.0 却写 false），各 lane 的 bar 口径不统一，不成不变式"
+      },
+      "one_variable": true,
+      "read_only": true,
+      "relation": "gates/<run>/no_gate.json 的 proposals.filed -> proposals_decision.json 的 filed",
+      "title": "no_gate 的 proposals.filed 与决策单的 filed 相同",
+      "why": "同一轮的收据和决策单各写一份 filed，两份名单不一致，读者就不知道到底登记了哪几条。"
+    },
+    {
+      "filed_at": "2026-12-26T06:32:41+08:00",
+      "filed_clock": "06:32:41",
+      "id": "062953-p2",
+      "lane": "probe",
+      "measured": {
+        "binds": 922,
+        "breaks": 210,
+        "detail": "本轮重测 922 份：210 份指向 .orchestrator/proposals/...，收录时改过路径，不成不变式"
+      },
+      "one_variable": true,
+      "read_only": true,
+      "relation": "gates/<run>/no_gate.json 的 proposals.approved -> proposals_decision.json 的 approved.id",
+      "title": "no_gate 的 proposals.approved 与决策单批准的 id 相同",
+      "why": "收据里那一格批准的是哪一条，必须就是决策单批准的那一条。"
+    },
+    {
+      "filed_at": "2026-12-26T06:32:41+08:00",
+      "filed_clock": "06:32:41",
+      "id": "062953-p3",
+      "lane": "probe",
+      "measured": {
+        "binds": 54,
+        "breaks": 34,
+        "detail": "本轮实测 54 个 cluster：34 个的 n_branches 与它自己列的 subjects 条数不同，三份名单补齐过，不成不变式"
+      },
+      "one_variable": true,
+      "read_only": true,
+      "relation": "gates/<run>/no_gate.json 的 proposals.record -> gates/<run>/proposals_decision.json",
+      "title": "no_gate 的 proposals.record 指向同目录的决策单",
+      "why": "收据指的那份提案记录，本该就是同一目录里的那份。"
+    },
+    {
+      "filed_at": "2026-12-26T06:32:41+08:00",
+      "filed_clock": "06:32:41",
+      "id": "062953-p4",
+      "lane": "probe",
+      "measured": {
+        "binds": 532,
+        "breaks": 4,
+        "detail": "本轮重测 532 份：4 份老记录的 filed 与决策单不一致（早期只写 lane 名或顺序不同），有例外就不成不变式"
+      },
+      "one_variable": true,
+      "read_only": true,
+      "relation": "proposals_decision.json 的 approved.id -> rejected[].id",
+      "title": "批准的 id 不出现在 rejected 里",
+      "why": "同一条提案不可能既被批准又被否掉。"
+    },
+    {
+      "expected_effect": "这一臂立起来之后，往后记 lag 的轮次写出的相关系数必须落在 [-1, 1]，越界的会在提交前被拦下来。",
+      "filed_at": "2026-12-26T06:32:41+08:00",
+      "filed_clock": "06:32:41",
+      "id": "062953-p5",
+      "lane": "probe",
+      "measured": {
+        "binds": 701,
+        "breaks": 0,
+        "detail": "三份轮次文档里的 701 个数值 lag 全部落在 [-1, 1] 之内，最远的一个是 -0.83，0 破、不需要任何例外；不是数值的 lag1/lag2 不判（其中六格是对象，按 per-case 分组，臂只读名为 lag1/lag2 的键、不打开它们）；没有这两个键的文档不判"
+      },
+      "one_variable": true,
+      "read_only": true,
+      "relation": "gates/<run>/*.json 里每一格数值 lag1 / lag2 -> 落在 [-1, 1] 之内",
+      "title": "迟滞相关就是相关系数，不能跑出 [-1, 1]",
+      "why": "好几个轮次在吞吐旁边记下 lag1 与 lag2：这一轮的采样和往前一两步的同一批采样之间的相关系数。相关系数按定义是有界的，一个落在 [-1, 1] 之外的值不是一次意外的测量，而是另一个数顶着这个名字——把它和 perf index 画在一张图上的人，读到的强度根本不可能被测量出来。"
+    }
+  ]
+}
