@@ -60398,3 +60398,29 @@ ledger 里同名 `.txt`、gate 下同名普通文件都不算数，都会立刻�
   `check_release_state.py --ref HEAD` → `problems: []`；
   `check_evidence.py` → `RESULT: PASS`，`ERRORS: 0`，`WARNINGS: 1279`（基线 `09e814cb7`
   实测 `1278`，+1 即本轮自身的 A220 filed-approval 建议项）。
+
+## 8.285 第 095849 轮：两份探针表必须描述同一台机器
+
+- 探测（取锁后，只读）：`benchmarks/results/hw.json`（`probe_hw.py` 实测：核数、跑探针时的
+  torch 线程数）与 `benchmarks/results/env.json`（记的栈：`cpus.logical`、`threads.torch`）
+  是同一台机器的两份独立记录。既有臂只把两份表**各自**对着 `RESULTS.md` 读
+  （19225 行、20181 行两处），从没有把两份表互相对过——换机重探时可能一份写着另一份没有的核。
+- 新臂 `_the_two_probe_sheets_describe_the_same_machine_unbound`（插在
+  `_approval_follows_the_proposals_it_signed_unbound` 之前，接线紧随
+  `bad_approval_follows_filing`，消息紧随其元组）。
+- 判读口径：`hw.logical_cpus == env.cpus.logical`、`hw.torch_threads == env.threads.torch`
+  两个计数必须一致；`hw.torch_threads` 不得超过 `env.cpus.logical`。任一份表缺失/读不动不判，
+  某一侧没写的计数不判，非对象形状不判。
+- 实测：`32 / 32`、`16 / 16`，线程数未超核数，0 破；publish 之后重跑仍 0 破。
+- 新增用例 12 个全绿（`tests/test_check_release_state_probe_sheets.py`，最后两个用例分别验
+  接线与跑真实归档）。第一版两处自造错误：接线元组的锚文本写成"approval is stamped before…"
+  （实际是"an approval is signed before the proposals it signs were filed"）导致写入整体被断言挡住；
+  又用脚本里的 `load()` 读表，而它把坏 JSON 吞成 `{}`，于是"读不动的表要报"那条测不出来——
+  改成直接 `json.loads(read_text())` 后两条都绿。
+- 同轮被否的提案：审批戳不早于决定戳（`_decision_is_stamped_after_what_it_decides` 已覆盖）；
+  审批戳与决定戳同刻（138 例里 2 例差 4–11 秒，不成不变式）；
+  `figs/perf_trend.svg` 两条折线的点数（逐点对台账的臂已覆盖）。
+- 施工提交 `e39c3d673`（T+1m0s，在 T+6 盒内）。
+- 切片：446 → 447 个文件（新增 1 个测试模块 12 个用例），`6976 + 12 = 6988`。
+- 无 perf 主张，`perf_index: null`，ledger `decision: rejected`，`tl_signoff: REJECTED`，
+  版本链不推进（仍为 v011），B8 仍为 v011 冻结的 `78.76`。

@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-25T09:26:51+0800",
+ "generated_at": "2026-12-25T10:00:00+0800",
  "git": {
-  "branch": "bench-dev-improved-092516-agent1",
-  "head_sha": "0b619998",
-  "head_subject": "bench: a page that ships its own snapshot must be stamped after the rows in it"
+  "branch": "bench-dev-improved-095849-agent1",
+  "head_sha": "e39c3d67",
+  "head_subject": "bench: the hardware sheet and the environment sheet must name one box"
  },
  "summary": {
-  "cycles": 1810,
+  "cycles": 1811,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 1.0995477010754384,
@@ -21731,6 +21731,18 @@
    "n": 1810,
    "run_id": "092516",
    "created_at": "2026-12-25T09:26:45+08:00",
+   "decision": "rejected",
+   "perf_index": null,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 1811,
+   "run_id": "095849",
+   "created_at": "2026-12-25T09:59:57+08:00",
    "decision": "rejected",
    "perf_index": null,
    "cumulative": 2.8371683108159402,
