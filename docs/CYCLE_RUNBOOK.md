@@ -61006,3 +61006,27 @@ ledger 里同名 `.txt`、gate 下同名普通文件都不算数，都会立刻�
 - 同轮被否的提案见 `proposals_decision.json`。
 - 无 perf 主张，`perf_index: null`，ledger `decision: rejected`，`tl_signoff: REJECTED`，
   版本链不推进（仍 v011），B8 仍为 v011 冻结的 `78.76`。
+
+## 8.311 004631 —— 提案的 correctness_evidence 说的是真的咬了哪一口
+
+- 取锁 00:46:30，分支 `bench-dev-improved-004631-agent1`，基线 `d4c05e8e8`。
+- 探测（只读）：`correctness_evidence` 记的是让新检查先红的那次观测。空串、带首尾空白要裁、折成两行，都说不清
+  咬到的是什么；同一份里把同一条观测写两遍，是一次观测被读成两次。**此前没有任何臂读过这个键。**
+- 先否掉四条同轮提案（同一轮内两份记录之间的回声）：收据 `proposals.filed` 与决策单 `filed` 相同（522 份里
+  **4 份**老记录连顺序都不同）；收据 `proposals.approved` 与决策单的 `approved.id` 相同（628 份里 **33 份**
+  一边写 `1` 或 `lane8`）；`proposals.record` 指向同目录的决策单（901 份里 **199 份**指着
+  `.orchestrator/proposals/...`）；批准的 id 不出现在 `rejected` 里（302 份里 **3 份**同一条既批准又否掉）。
+- 剩下的 `correctness_evidence`：**287 份写成字符串、语句清单或命名语句映射，每一条语句都是非空单行、无首尾
+  空白，同一份里没有重复**。唯一一处重复是 `124249` 把 `not applicable` 写了两遍——已收进
+  `CORRECTNESS_EVIDENCE_GRANDFATHERED` 作例外，档案 0 破。另有 67 份把某个值写成结构化条目，本轮不判。
+- 新臂 `_correctness_evidence_says_what_bit_unbound`（插在
+  `_measurement_names_say_what_was_measured_unbound` 之前，接线紧随
+  `bad_measurement_names_say_what_was_measured`，消息紧随其元组之后）。
+- 判读口径：只判字符串 / 字符串清单 / 命名映射三种写法——键不在不判；结构化值不判；空语句要判；首尾空白按
+  “有空白要裁”报；折行按“折成第二行”报；同一份内重复按“写了两遍”报；映射的键名同样按空名/裁白/折行报。
+- 实测：287 份 0 破（例外只有 124249），publish 之后重跑仍 0 破。
+- 新增用例 13 个全绿（`tests/test_check_release_state_correctness_evidence.py`）。
+- 施工提交 `927929930`（T+0m41s，在 T+6 盒内）。
+- 同轮被否的提案见 `proposals_decision.json`。
+- 无 perf 主张，`perf_index: null`，ledger `decision: rejected`，`tl_signoff: REJECTED`，
+  版本链不推进（仍 v011），B8 仍为 v011 冻结的 `78.76`。
