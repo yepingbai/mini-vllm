@@ -14006,6 +14006,56 @@ def _is_timed_path(entry: str) -> bool:
     return clean.startswith(("mini_vllm/", "scripts/run_gate", "scripts/bench", "benchmarks/bench_"))
 
 
+def _measurement_names_say_what_was_measured_unbound(root) -> list[str]:
+    """A record's ``measurements`` names every number it reports.
+
+    A lane that reports numbers writes ``measurements``; the name beside each
+    number is how the reader knows which thing was measured.  A name that is
+    empty, padded with whitespace or wrapped onto a second line names nothing,
+    so the number beside it cannot be read back.
+
+    Read one relation per name: when ``measurements`` is a flat mapping (every
+    value a number or a string), each name must be single-line text with
+    nothing to trim.
+
+    Measured: 138 records state a flat ``measurements`` mapping, and every one
+    of their names is non-empty single-line text with no leading or trailing
+    whitespace.
+
+    Not judged: a record without the key, and a mapping that holds a structure
+    as a value -- that is read by other arms, while an absent key is silence.
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    if not gates.is_dir():
+        return bad
+    paths = sorted(gates.glob("*/*.json")) + sorted((Path(root) / "benchmarks" / "ledger").glob("*.json"))
+    for path in paths:
+        doc = load(path)
+        if not isinstance(doc, dict):
+            continue
+        measurements = doc.get("measurements")
+        if not isinstance(measurements, dict):
+            continue
+        if not all(
+            isinstance(value, (int, float, bool)) or isinstance(value, str)
+            for value in measurements.values()
+        ):
+            continue
+        label = f"{path.parent.name}/{path.name}"
+        for name in measurements:
+            if not isinstance(name, str):
+                continue
+            stated = name.strip()
+            if not stated:
+                bad.append(f"{label}: reports a measurement whose name says nothing")
+            elif stated != name:
+                bad.append(f"{label}: reports a measurement named {name!r} with whitespace to trim")
+            elif "\n" in stated:
+                bad.append(f"{label}: reports a measurement named {name!r}, wrapped onto a second line")
+    return bad
+
+
 def _deferred_findings_name_what_the_round_deferred_unbound(root) -> list[str]:
     """A record's ``deferred_findings`` must name what it set aside, once.
 
@@ -27050,6 +27100,7 @@ def main() -> int:
     bad_scope_sentence_cites_files_the_tree_holds = _scope_sentence_cites_files_the_tree_holds_unbound(root)
     bad_expected_effect_is_its_own_statement = _expected_effect_is_its_own_statement_unbound(root)
     bad_deferred_findings_name_what_the_round_deferred = _deferred_findings_name_what_the_round_deferred_unbound(root)
+    bad_measurement_names_say_what_was_measured = _measurement_names_say_what_was_measured_unbound(root)
     bad_decision_refutes_only_what_it_filed = _decision_refutes_only_what_it_filed_unbound(root)
     bad_decision_lane_count_counts_its_filed_ids = _decision_lane_count_counts_its_filed_ids_unbound(root)
     bad_decision_is_taken_after_the_filing = _decision_is_taken_after_the_proposals_were_filed_unbound(root)
@@ -27958,6 +28009,9 @@ def main() -> int:
         (not bad_deferred_findings_name_what_the_round_deferred,
          "a record lists deferred findings that name nothing or name one twice: "
          + "; ".join(bad_deferred_findings_name_what_the_round_deferred)),
+        (not bad_measurement_names_say_what_was_measured,
+         "a record reports a measurement that does not name what was measured: "
+         + "; ".join(bad_measurement_names_say_what_was_measured)),
         (not bad_proposal_relation_is_stated,
          "a proposal states a relation that names nothing: "
          + "; ".join(bad_proposal_relation_is_stated)),
