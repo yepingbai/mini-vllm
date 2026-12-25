@@ -60783,3 +60783,26 @@ ledger 里同名 `.txt`、gate 下同名普通文件都不算数，都会立刻�
 - 同轮被否的提案见 `proposals_decision.json`。
 - 无 perf 主张，`perf_index: null`，ledger `decision: rejected`，`tl_signoff: REJECTED`，
   版本链不推进（仍 v011），B8 仍为 v011 冻结的 `78.76`。
+
+## 8.302 202428 —— not_filed 必须写清楚这一轮放弃了什么
+
+- 取锁 20:24:28，分支 `bench-dev-improved-202428-agent1`，基线 `67f38cb31`。
+- 探测（只读）：`not_filed` 是一轮说它看过、却没有登记的东西——量过又放下的候选、别人名下的发现。这张
+  表是手打的 id：同一项列两次，读起来就是两个候选；而同一项又出现在 `filed`（或这份记录自己登记的
+  proposals 里），则等于说同一件东西既登记了又没登记。**此前没有任何臂读过 `not_filed`。**
+- 先否掉四条同轮提案：`not_filed` 至少写一条（174 份里 **145 份是模板带出来的空表**，空表不等于
+  “整轮没有取舍”）；`change_scope` 条目非空（44 份 0 破但太薄）；`ceiling_basis` 非空一句（88 份 0
+  破但太薄，`ceiling_*` 一族形状还不统一）；`patch_sketch` 非空（266 份里 **13 份是空草图**）。
+- 剩下的 `not_filed`：**174 份没有一份在同一张表里重复条目**；其中同时登记了 id 的 **136 份与
+  `not_filed` 没有任何交集**，0 破。
+- 新臂 `_not_filed_names_what_the_round_left_out_unbound`（插在
+  `_hypothesis_is_the_lane_s_own_claim_unbound` 之前，接线紧随
+  `bad_hypothesis_is_the_lane_s_own_claim`，消息紧随其元组之后）。
+- 判读口径：只判写了 `not_filed` 且它是列表的记录（`gates/*/*.json` 与 `ledger/*.json` 都读）；空表
+  不判，非字符串条目与空串条目不判；重复按先出现的那条报后一条。
+- 实测：174 份 0 破，publish 之后重跑仍 0 破。
+- 新增用例 13 个全绿（`tests/test_check_release_state_not_filed.py`）。
+- 施工提交 `d0c6ed815`（T+2m10s，在 T+6 盒内）。
+- 同轮被否的提案见 `proposals_decision.json`。
+- 无 perf 主张，`perf_index: null`，ledger `decision: rejected`，`tl_signoff: REJECTED`，
+  版本链不推进（仍 v011），B8 仍为 v011 冻结的 `78.76`。

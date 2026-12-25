@@ -1,0 +1,51 @@
+{
+  "accuracy": {
+    "exact": null,
+    "git_commit": null,
+    "golden_sha256": null,
+    "invalid_token_ids": null,
+    "mode": null,
+    "model_sha256": null,
+    "passed": null,
+    "token_agreement": null,
+    "total": null
+  },
+  "agent": "agent1",
+  "baseline": null,
+  "branch": "bench-dev-improved-202428-agent1",
+  "candidate": null,
+  "config": null,
+  "created_at": "2026-12-25T20:26:45+08:00",
+  "decision": "rejected",
+  "failure_reasons": [
+    "no_perf_claim"
+  ],
+  "gate_artifact": "benchmarks/results/gates/202428/no_gate.json",
+  "gate_duration_s": null,
+  "gates": {
+    "G0_scope": true,
+    "G1_tests": true,
+    "G2_accuracy": false,
+    "G3_performance": false,
+    "G4_reproducibility": null,
+    "G5_review": false,
+    "G6_merge": false
+  },
+  "kind": "no_gate",
+  "main_touched": false,
+  "metrics": null,
+  "model": {
+    "path": null,
+    "sha256": null
+  },
+  "notes": "not_filed 只读臂：174 份写 not_filed 的记录无一份在同一张表里重复条目，其中同时登记 id 的 136 份与 not_filed 无交集（此前无任何臂读过这个键）；同轮否掉 not_filed 非空（145 份是模板空表）、change_scope 条目非空（44 份太薄）、ceiling_basis 非空（88 份太薄）、patch_sketch 非空（13 份空草图）；只读工具轮，无 perf 主张；新增 13 用例",
+  "perf_index": null,
+  "proposal_id": "202428-p5",
+  "provenance": null,
+  "reason": "no_perf_claim",
+  "rounds": null,
+  "run_id": "202428",
+  "schema_version": 1,
+  "tl_approval": "APPROVED:202428-p5",
+  "tl_signoff": "REJECTED"
+}
