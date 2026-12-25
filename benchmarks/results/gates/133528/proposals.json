@@ -1,0 +1,63 @@
+{
+  "branch": "bench-dev-improved-133528-agent1",
+  "cycle": "133528",
+  "filed_at": "2026-12-25T13:38:30+08:00",
+  "proposals": [
+    {
+      "filed_at": "2026-12-25T13:38:30+08:00",
+      "id": "133528-p1",
+      "lane": "probe",
+      "measured": {
+        "binds": 188,
+        "breaks": 6,
+        "detail": "188 对可解析的 filed_at / decided_at 里有 6 处决定比提案早整整 2 分钟（104629、114225、110048、111432、102419 及另 1 轮），是早期写盘时的时间戳口径错误、不可追改，故『决定不早于提案』不成不变式"
+      },
+      "one_variable": true,
+      "read_only": true,
+      "relation": "proposals_decision.json 的 decided_at -> proposals.json 的 filed_at",
+      "title": "决定时间不得早于提案时间"
+    },
+    {
+      "filed_at": "2026-12-25T13:38:30+08:00",
+      "id": "133528-p2",
+      "lane": "probe",
+      "measured": {
+        "binds": 3258,
+        "breaks": 0,
+        "detail": "3258 处写了 cycle 的产物全部等于所在目录名，0 破——但这条已由 _gate_document_cycle_unbound（1384 行）读着，不能再 arm"
+      },
+      "one_variable": true,
+      "read_only": true,
+      "relation": "gates/<id>/*.json 的 cycle -> 目录名",
+      "title": "产物里的 cycle 必须就是它所在目录的那一轮"
+    },
+    {
+      "filed_at": "2026-12-25T13:38:30+08:00",
+      "id": "133528-p3",
+      "lane": "probe",
+      "measured": {
+        "binds": 1868,
+        "breaks": 1848,
+        "detail": "1868 条提案里只有 20 条写了 hypothesis、20 条写了 single_variable，1848 条是早期格式没有这两个键，键存在性不成不变式"
+      },
+      "one_variable": true,
+      "read_only": true,
+      "relation": "gates/<id>/proposals.json 的 proposals[].single_variable / hypothesis 是否存在",
+      "title": "提案必须写明单变量与假设"
+    },
+    {
+      "filed_at": "2026-12-25T13:38:30+08:00",
+      "id": "133528-p4",
+      "lane": "readonly",
+      "measured": {
+        "binds": 11,
+        "breaks": 11,
+        "detail": "只有 11 个轮次在产物里写了 timed_path_proof，且形状互相不一致（有的是对象、有的是清单），而独立文件那份已由 9718 行附近的臂读着，故不 arm"
+      },
+      "one_variable": true,
+      "read_only": true,
+      "relation": "gates/<id>/*.json 的 timed_path_proof -> 是否有独立臂读它",
+      "title": "产物里的计时路径证明必须与 standalone 那份同形"
+    }
+  ]
+}

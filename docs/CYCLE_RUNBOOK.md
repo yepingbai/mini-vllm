@@ -60501,3 +60501,21 @@ ledger 里同名 `.txt`、gate 下同名普通文件都不算数，都会立刻�
 - 切片：447 → 448 个文件（新增 1 个测试模块 15 个用例），`6988 + 15 = 7003`。
 - 无 perf 主张，`perf_index: null`，ledger `decision: rejected`，`tl_signoff: REJECTED`，
   版本链不推进（仍 v011），B8 仍为 v011 冻结的 `78.76`。
+
+## 8.289 133528 —— T+6 盒内没有剩余可变变量（timeout）
+
+- 取锁 13:35:28，分支 `bench-dev-improved-133528-agent1`，基线 `e0b5bb37a`。
+- 本轮只读探测四条关系，全部被历史或既有臂否掉，故 T+6（13:41:28）时按 timeout 收尾，
+  `scripts/`、`tests/` 未改一行，timed path 未动。
+- 否决明细：
+  - `gates/<id>/*.json` 的 `cycle` 必须等于目录名：3258 处 0 破，但已由
+    `_gate_document_cycle_unbound`（1384 行）读着，不能再 arm。
+  - `proposals_decision.decided_at` 不早于 `proposals.filed_at`：188 对里 **6 对早 2 分钟**
+    （104629、114225、110048、111432、102419 及另 1 轮），早期写盘时钟口径错，排序不成不变式。
+  - `proposals[].single_variable` / `hypothesis` 必须存在：1868 条提案里只有 20 条写了，
+    1848 条是早期格式没有这两个键，键存在性不成不变式。
+  - 产物里的 `timed_path_proof` 与独立那份同形：只有 11 轮在产物里写了，形状互不一致，
+    独立文件那份已由 9718 行附近的臂读着。
+- 无 perf 主张，`perf_index: null`；ledger `decision: timeout`，`tl_approval` / `tl_signoff` 均为 `NONE`，
+  `proposals_decision.approved: null`。版本链不推进（仍 v011），B8 仍为 v011 冻结的 `78.76`。
+- 切片无代码变化：448 个文件、7003 个用例全绿。
