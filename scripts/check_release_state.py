@@ -14034,6 +14034,88 @@ reading it as a breach would fail the archive for a record nobody can now edit.
 """
 
 
+DEFECT_PROVENANCE_GRANDFATHERED = {"001801", "003052", "010934", "013815", "022954", "101450"}
+"""Six legacy rounds filed a provenance block with nothing in it.
+
+Each of these rounds wrote ``defect_provenance`` but left it empty, so the
+record names a defect without saying where it came from.  The finding is real
+and stays advisory: the rounds are already published, so reading them as a
+breach would fail the archive for records nobody can now edit.
+"""
+
+
+def _defect_provenance_says_where_it_came_from_unbound(root) -> list[str]:
+    """A round's ``defect_provenance`` says where the defect came from.
+
+    A round that reports a defect writes ``defect_provenance``: the chain the
+    defect was traced back along, so the next reader can re-walk it instead of
+    trusting the conclusion.  A statement that is empty, padded with whitespace
+    or wrapped onto a second line names no chain at all.
+
+    Read one relation per statement: every string statement -- whether the
+    block is written as a string, as a list of statements, or as a mapping of
+    named ones -- must be single-line text with nothing to trim.
+
+    Measured: 187 records file defect provenance, and every statement they hold
+    is non-empty single-line text with no leading or trailing whitespace.
+
+    Not judged: a record without the key, and a statement filed as a structure
+    -- a structure is read by other arms, while an absent key is silence.  The
+    six rounds that filed the block empty are published and stay advisory.
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    if not gates.is_dir():
+        return bad
+    paths = sorted(gates.glob("*/*.json")) + sorted((Path(root) / "benchmarks" / "ledger").glob("*.json"))
+    for path in paths:
+        if path.parent.name in DEFECT_PROVENANCE_GRANDFATHERED:
+            continue
+        doc = load(path)
+        if not isinstance(doc, dict):
+            continue
+        if "defect_provenance" not in doc:
+            continue
+        provenance = doc.get("defect_provenance")
+        label = f"{path.parent.name}/{path.name}"
+        statements: list[str] = []
+        names: list[str] = []
+        if isinstance(provenance, str):
+            statements.append(provenance)
+        elif isinstance(provenance, list):
+            statements.extend(entry for entry in provenance if isinstance(entry, str))
+        elif isinstance(provenance, dict):
+            for name, value in provenance.items():
+                if isinstance(name, str):
+                    names.append(name)
+                if isinstance(value, str):
+                    statements.append(value)
+        else:
+            continue
+        for name in names:
+            stated = name.strip()
+            if not stated:
+                bad.append(f"{label}: traces a defect under a name that says nothing")
+                break
+            if stated != name:
+                bad.append(f"{label}: traces a defect under the name {name!r} with whitespace to trim")
+                break
+            if "\n" in stated:
+                bad.append(f"{label}: traces a defect under the name {name!r}, wrapped onto a second line")
+                break
+        for entry in statements:
+            stated = entry.strip()
+            if not stated:
+                bad.append(f"{label}: states a defect provenance that says nothing")
+                continue
+            if stated != entry:
+                bad.append(f"{label}: states a defect provenance {entry!r} with whitespace to trim")
+                continue
+            if "\n" in stated:
+                bad.append(f"{label}: states a defect provenance {entry!r}, wrapped onto a second line")
+    return bad
+
+
 def _each_verdict_says_why_unbound(root) -> list[str]:
     """Every lane verdict says why that lane ended where it did.
 
@@ -27392,6 +27474,7 @@ def main() -> int:
     bad_approval_note_says_why_this_one = _approval_note_says_why_this_one_unbound(root)
     bad_ceiling_estimate_states_how_far_it_could_go = _ceiling_estimate_states_how_far_it_could_go_unbound(root)
     bad_each_verdict_says_why = _each_verdict_says_why_unbound(root)
+    bad_defect_provenance_says_where_it_came_from = _defect_provenance_says_where_it_came_from_unbound(root)
     bad_decision_refutes_only_what_it_filed = _decision_refutes_only_what_it_filed_unbound(root)
     bad_decision_lane_count_counts_its_filed_ids = _decision_lane_count_counts_its_filed_ids_unbound(root)
     bad_decision_is_taken_after_the_filing = _decision_is_taken_after_the_proposals_were_filed_unbound(root)
@@ -28315,6 +28398,9 @@ def main() -> int:
         (not bad_each_verdict_says_why,
          "a record states a lane verdict without a reason or with a reason to trim: "
          + "; ".join(bad_each_verdict_says_why)),
+        (not bad_defect_provenance_says_where_it_came_from,
+         "a record states a defect provenance that says nothing: "
+         + "; ".join(bad_defect_provenance_says_where_it_came_from)),
         (not bad_proposal_relation_is_stated,
          "a proposal states a relation that names nothing: "
          + "; ".join(bad_proposal_relation_is_stated)),
