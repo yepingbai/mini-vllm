@@ -1,0 +1,49 @@
+{
+ "branch": "bench-dev-improved-082527-agent1",
+ "cycle": "082527",
+ "filed_at": "2026-12-25T08:39:03+08:00",
+ "proposals": [
+  {
+   "filed_at": "2026-12-25T08:39:03+08:00",
+   "id": "082527-p1",
+   "lane": "release",
+   "measured": {
+    "binds": 1,
+    "breaks": 0,
+    "detail": "两个检查脚本里 live-cycles.html 的读取端为 0；页面 DATA_FILE 指向 live-cycles-data.js（旁边 1807 轮），6 个容器全空、4 个状态药丸全为未加载态，0 破"
+   },
+   "one_variable": true,
+   "read_only": true,
+   "relation": "dashboard/live-cycles.html 静态页 -> 同目录 live-cycles-data.js 的载荷",
+   "title": "静态轮次页必须是空壳，数字全部来自旁边的数据文件"
+  },
+  {
+   "filed_at": "2026-12-25T08:39:03+08:00",
+   "id": "082527-p2",
+   "lane": "evidence",
+   "measured": {
+    "binds": 3,
+    "breaks": 0,
+    "detail": "三张图各已有 1 条臂 + 1 处接线读，s1/s2/s3 的面已经覆盖，没有缺口"
+   },
+   "one_variable": true,
+   "read_only": true,
+   "relation": "figs/s1_threads.svg · s2_batch.svg · s3_prompt.svg -> 它们画的分项数据",
+   "title": "三张分项图必须画归档里的数"
+  },
+  {
+   "filed_at": "2026-12-25T08:39:03+08:00",
+   "id": "082527-p3",
+   "lane": "verification",
+   "measured": {
+    "binds": 407,
+    "breaks": 8,
+    "detail": "399 条有专门模块，剩 8 条无独立模块但被相邻模块间接覆盖，写成不变式会 8 处误报"
+   },
+   "one_variable": true,
+   "read_only": true,
+   "relation": "407 条 _..._unbound 臂 -> tests/ 里的用例",
+   "title": "每条只读臂都至少有一个用例"
+  }
+ ]
+}

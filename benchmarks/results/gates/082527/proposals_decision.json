@@ -1,0 +1,46 @@
+{
+ "approved": {
+  "id": "082527-p1",
+  "landed": {
+   "commit": "",
+   "files": [
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_live_cycles_shell.py",
+    "docs/CYCLE_RUNBOOK.md",
+    "benchmarks/ledger/082527.json",
+    "benchmarks/results/gates/082527/no_gate.json",
+    "benchmarks/results/gates/082527/proposals.json",
+    "benchmarks/results/gates/082527/proposals_decision.json",
+    "benchmarks/results/gates/082527/pytest.json",
+    "benchmarks/results/GATE_REGISTRY.md",
+    "benchmarks/results/PERF_TREND.md",
+    "benchmarks/results/gate_registry.json"
+   ]
+  },
+  "title": "静态轮次页必须是空壳，数字全部来自旁边的数据文件"
+ },
+ "approved_proposal": "082527-p1",
+ "base_sha": "1c2c5f22d6b298746a980778993a5952c54301e9",
+ "branch": "bench-dev-improved-082527-agent1",
+ "cycle": "082527",
+ "decided_at": "2026-12-25T08:39:03+08:00",
+ "filed": [
+  "082527-p1",
+  "082527-p2",
+  "082527-p3"
+ ],
+ "lane_count": 3,
+ "rejected": [
+  {
+   "id": "082527-p2",
+   "reason": "三张分项图各已有臂读，无缺口"
+  },
+  {
+   "id": "082527-p3",
+   "reason": "8 处误报，不成不变式"
+  }
+ ],
+ "run_id": "082527",
+ "tl_approval": "APPROVED:082527-p1",
+ "tl_signoff": "REJECTED"
+}

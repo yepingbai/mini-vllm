@@ -60292,3 +60292,25 @@ ledger 里同名 `.txt`、gate 下同名普通文件都不算数，都会立刻�
   `failure_reasons: ["timeout"]`，台账行写 `decision: timeout`、`tl_approval` 与
   `tl_signoff` 都记 `NONE`（`RELEASE_STANDARD.md` §6.1 的第三种收尾）。
 - 无 perf 主张，`perf_index: null`，版本链不推进（仍为 v011），B8 仍为 v011 冻结的 `78.76`。
+
+## 8.282 第 082527 轮：静态轮次页必须是空壳，不是冻住的看板
+
+- 探测（取锁后，只读）：`benchmarks/results/dashboard/live-cycles.html` 是 live 页的静态孪生，
+  页脚自己写着"静态页，不含任何数字：打开或刷新时读同目录的 `live-cycles-data.js`"。
+  两份检查脚本里 `live-cycles.html` 的读取端是 **0**（`dashboard.json` 60 处、
+  `live-cycles-data.js` 39 处、`index.html` 6 处、`live.html` 2 处），所以没人发现这条契约：
+  模板一旦把当天的行内联进来，页面会继续"看起来是实况"，实际停在构建那一刻。
+- 新臂 `_live_cycles_page_carries_no_numbers_of_its_own_unbound`
+  （插在 `_registry_pins_the_ledger_it_was_built_from_unbound` 之前，接线紧随
+  `bad_registry_pins`，消息紧随 registry 那条）。
+- 判读口径：页脚容器 `#kpis`/`#perf`/`#cum`/`#abs`/`#decisions`/`#cycles` 在静态文件里必须为空；
+  状态药丸 `count`/`loaded`/`built` 必须是 `—`、`source` 必须是 `未加载`；页面 `DATA_FILE`
+  必须指向同目录的 `live-cycles-data.js`，且该文件里真有一份带 `cycles` 列表的载荷。
+  模板里没有的容器/药丸不判，页面缺失不判。
+- 实测：页面指向 `live-cycles-data.js`（旁边 1807 轮），6 个容器全空、4 个药丸全是未加载态，0 破。
+- 新增用例 15 个全绿（`tests/test_check_release_state_live_cycles_shell.py`，
+  最后一个用例跑真实看板）。
+- 同轮被否的提案：`benchmarks/results/figs/s1_threads.svg`/`s2_batch.svg`/`s3_prompt.svg`
+  三张图的关系（每张都已有臂读，2 处/张，无缺口）；
+  407 条 `_..._unbound` 臂里 8 条没有专门测试模块（都被相邻模块间接覆盖，写成"每条臂都有用例"
+  会 8 处误报，不成不变式）。
