@@ -61152,3 +61152,37 @@ ledger 里同名 `.txt`、gate 下同名普通文件都不算数，都会立刻�
 - 同轮被否的提案见 `proposals_decision.json`。
 - 无 perf 主张，`perf_index: null`，ledger `decision: rejected`，`tl_signoff: REJECTED`，
   版本链不推进（仍 v011），B8 仍为 v011 冻结的 `78.76`。
+
+## 8.317 034928 —— 提案列了 authored_files，就得说明这份名单是照哪条规矩裁出来的
+
+- 取锁 03:49:28，分支 `bench-dev-improved-034928-agent1`，基线 `9b6b3ff01`。
+- 探测（只读）：`no_gate` 轮把这一轮手写的路径写进 `authored_files`，而 `changed_files` 里还并着发布器重生成的
+  看板。读者看不到手写名单是按什么裁的，就分不清一个路径是被故意留下还是被漏掉，所以记录要写明改变集合的规矩。
+  **此前没有任何臂读过 `authored_files` / `changed_files_rule` 这一对键。**
+- 先否掉四条同轮提案（同一轮内两份记录之间的回声）：收据 `proposals.filed` 与决策单 `filed` 相同（950 份里
+  **417 份**老记录不一致，早期只写 lane 名或顺序不同）；收据 `proposals.approved` 与决策单的 `approved.id`
+  相同（634 份里 **33 份**一边写 `1` 或 `lane8`）；`proposals.record` 指向同目录的决策单（920 份里
+  **212 份**指着 `.orchestrator/proposals/...`）；批准的 id 不出现在 `rejected` 里（1064 份里 **3 份**
+  同一条既批准又否掉）。
+- 剩下的这一对：**69 份收据列了非空 `authored_files`，每一份都写了非空的 `changed_files_rule`**，0 破、
+  不需要任何例外集合。只写规矩不列名单的 1 份不判，两者都不写的 71 份也不判。
+- 本轮撤回过的候选（记在这里以免下次再走一遍）：先试的是 `suite_size == passed + failed`（535 份 0 破），
+  施工提交后才发现这条关系早已被 `_pytest_suite_size_is_the_counts_it_reports_unbound`
+  （`5f8f3de2a`）读过，而且它的用例文件正好叫 `tests/test_check_release_state_suite_size.py`，
+  与本轮新写的同名文件撞车，把那份 17 个用例的老模块覆盖掉了。**处理**：撤回重复臂、用
+  `git checkout 9b6b3ff01 -- tests/test_check_release_state_suite_size.py` 恢复老模块（恢复后 17 passed），
+  本轮改落另一条关系。教训：新臂前先 `grep` 一遍键名，不要只靠“键没被引用”的清单；新用例文件先确认
+  路径不存在。
+- 新臂 `_the_authored_file_list_states_its_own_rule_unbound`（插在
+  `_flake_record_says_how_many_runs_it_spent_unbound` 之前，接线紧随
+  `bad_flake_record_says_how_many_runs_it_spent`，消息紧随其元组之后）。
+- 判读口径：只判列了非空 `authored_files` 的 `no_gate.json`——键不在不判；空名单不判（等于没列）；
+  `changed_files_rule` 必须是非空文本或非空结构（非空映射/清单），空串、纯空白、空映射、空清单、`None`
+  都按“没说规矩”报。
+- 实测：69 份 0 破，publish 之后重跑仍 0 破。
+- 新增用例 14 个全绿（`tests/test_check_release_state_authored_files_rule.py`），被恢复的老模块 17 个仍全绿。
+- 施工提交 `ab8066804`（T+2m08s 的首个施工提交 `f687cb351` 含撤回的重复臂，故施工按撤回后重记为
+  `ab8066804`；两次都在施工窗口内完成，撤回与重记的经过如上写明）。
+- 同轮被否的提案见 `proposals_decision.json`。
+- 无 perf 主张，`perf_index: null`，ledger `decision: rejected`，`tl_signoff: REJECTED`，
+  版本链不推进（仍 v011），B8 仍为 v011 冻结的 `78.76`。
