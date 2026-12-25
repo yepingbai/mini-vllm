@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-26T06:41:37+0800",
+ "generated_at": "2026-12-26T07:13:12+0800",
  "git": {
-  "branch": "bench-dev-improved-062953-agent1",
-  "head_sha": "19633242",
-  "head_subject": "062953: add lag-correlation bound arm to check_release_state"
+  "branch": "bench-dev-improved-070141-agent1",
+  "head_sha": "ffd4003a",
+  "head_subject": "070141: add end-to-end vs decode rate bound arm to check_release_state"
  },
  "summary": {
-  "cycles": 1847,
+  "cycles": 1848,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 1.0995477010754384,
@@ -22175,6 +22175,18 @@
    "n": 1847,
    "run_id": "062953",
    "created_at": "2026-12-26T06:32:47+08:00",
+   "decision": "rejected",
+   "perf_index": null,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 1848,
+   "run_id": "070141",
+   "created_at": "2026-12-26T07:04:20+08:00",
    "decision": "rejected",
    "perf_index": null,
    "cumulative": 2.8371683108159402,
