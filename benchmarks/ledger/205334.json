@@ -1,0 +1,52 @@
+{
+  "accuracy": {
+    "exact": null,
+    "git_commit": null,
+    "golden_sha256": null,
+    "invalid_token_ids": null,
+    "mode": null,
+    "model_sha256": null,
+    "passed": null,
+    "token_agreement": null,
+    "total": null
+  },
+  "agent": "agent1",
+  "baseline": null,
+  "branch": "bench-dev-improved-205334-agent1",
+  "candidate": null,
+  "config": null,
+  "created_at": "2026-12-25T20:56:00+08:00",
+  "decision": "rejected",
+  "failure_reasons": [
+    "no_perf_claim"
+  ],
+  "gate_artifact": "benchmarks/results/gates/205334/no_gate.json",
+  "gate_duration_s": null,
+  "gates": {
+    "G0_scope": true,
+    "G1_tests": true,
+    "G2_accuracy": false,
+    "G3_performance": false,
+    "G4_reproducibility": null,
+    "G5_review": false,
+    "G6_merge": false
+  },
+  "kind": "no_gate",
+  "main_touched": false,
+  "metrics": null,
+  "model": {
+    "path": null,
+    "sha256": null
+  },
+  "notes": "timed_path_proof 只读臂：1275 份字符串证据全部非空，275 份列表证据每一条非空，其中两条以上的 263 张列表无一重复（此前无任何臂读过这个键）；同轮否掉 timed_path_untouched 为真必须有证据（942 份没有这个字段）、red_first 非空（1 份空白 + dict/null/布尔混写）、ceiling_estimate 非空（同族 dict/float/int，只判一半）、note 非空（2812 份里 2 份空串）；只读工具轮，无 perf 主张；新增 13 用例",
+  "perf_index": null,
+  "proposal_id": "205334-p5",
+  "provenance": null,
+  "reason": "no_perf_claim",
+  "rounds": null,
+  "run_id": "205334",
+  "schema_version": 1,
+  "tl_approval": "APPROVED:205334-p5",
+  "tl_signoff": "REJECTED",
+  "timed_path_proof": "`git diff --stat` over mini_vllm/ and benchmarks/ shows only the checker, one new test module and the round's own artifacts."
+}

@@ -1,0 +1,56 @@
+{
+  "approved": {
+    "id": "205334-p5",
+    "landed": {
+      "commit": "2c92f0c73",
+      "files": [
+        "benchmarks/ledger/205334.json",
+        "benchmarks/results/GATE_REGISTRY.md",
+        "benchmarks/results/PERF_TREND.md",
+        "benchmarks/results/gate_registry.json",
+        "benchmarks/results/gates/205334/no_gate.json",
+        "benchmarks/results/gates/205334/proposals.json",
+        "benchmarks/results/gates/205334/proposals_decision.json",
+        "benchmarks/results/gates/205334/pytest.json",
+        "docs/CYCLE_RUNBOOK.md",
+        "scripts/check_release_state.py",
+        "tests/test_check_release_state_timed_path_proof.py"
+      ]
+    },
+    "title": "timed_path_proof 写的是它自己声称的那几行证据"
+  },
+  "approved_proposal": "205334-p5",
+  "base_sha": "c89f650b7df33a8da3c5f3dbf103b4360a28d72b",
+  "branch": "bench-dev-improved-205334-agent1",
+  "cycle": "205334",
+  "decided_at": "2026-12-25T20:56:05+08:00",
+  "filed": [
+    "205334-p1",
+    "205334-p2",
+    "205334-p3",
+    "205334-p4",
+    "205334-p5"
+  ],
+  "lane_count": 5,
+  "rejected": [
+    {
+      "id": "205334-p1",
+      "reason": "942 份说没碰计时路径却没有证据字段，这个字段比档案新"
+    },
+    {
+      "id": "205334-p2",
+      "reason": "1 份纯空白；另有 dict/null/布尔三种写法"
+    },
+    {
+      "id": "205334-p3",
+      "reason": "同族还有 dict/float/int，只判字符串等于只判一半"
+    },
+    {
+      "id": "205334-p4",
+      "reason": "2 份空串，要进 grandfather 集，不扩集"
+    }
+  ],
+  "run_id": "205334",
+  "tl_approval": "APPROVED:205334-p5",
+  "tl_signoff": "REJECTED"
+}
