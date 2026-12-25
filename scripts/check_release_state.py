@@ -14006,6 +14006,68 @@ def _is_timed_path(entry: str) -> bool:
     return clean.startswith(("mini_vllm/", "scripts/run_gate", "scripts/bench", "benchmarks/bench_"))
 
 
+def _risk_is_its_own_statement_unbound(root) -> list[str]:
+    """A proposal's ``risk`` must be the risk it states, not the claim again.
+
+    A lane names its ``risk``: what could go wrong with the variable it wants to
+    spend the round on.  A risk that is empty, padded with whitespace or wrapped
+    onto a second line is not a risk; and a risk that repeats the proposal's own
+    title, ``why`` or ``hypothesis`` is that sentence read twice, not a second
+    thought about what could break.
+
+    Read one relation per proposal: where ``risk`` is present it must be
+    single-line text with nothing to trim, and it must differ from the title,
+    the why and the hypothesis of the same proposal.
+
+    Measured: 57 proposals state a risk, every one of them non-empty single-line
+    text with no leading or trailing whitespace, and none of them repeats the
+    proposal's own title, why or hypothesis.
+
+    Not judged: a proposal without the key (it is newer than most of the
+    archive) -- an absent key is silence, while a key holding nothing is a
+    statement that says nothing.
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    if not gates.is_dir():
+        return bad
+    for path in sorted(gates.glob("*/proposals.json")):
+        doc = load(path)
+        if not isinstance(doc, dict):
+            continue
+        proposals = doc.get("proposals")
+        if not isinstance(proposals, list):
+            continue
+        label = f"gates/{path.parent.name}/proposals.json"
+        for proposal in proposals:
+            if not isinstance(proposal, dict):
+                continue
+            if "risk" not in proposal:
+                continue
+            ident = proposal.get("id")
+            ident = ident if isinstance(ident, str) and ident.strip() else "an unnamed proposal"
+            risk = proposal.get("risk")
+            if not isinstance(risk, str):
+                bad.append(f"{label}: {ident} states a risk that is not text")
+                continue
+            stated = risk.strip()
+            if not stated:
+                bad.append(f"{label}: {ident} states a risk that says nothing")
+                continue
+            if stated != risk:
+                bad.append(f"{label}: {ident} states a risk with whitespace to trim")
+                continue
+            if "\n" in risk:
+                bad.append(f"{label}: {ident} states a risk that wraps onto a second line")
+                continue
+            for field in ("title", "why", "hypothesis"):
+                other = proposal.get(field)
+                if isinstance(other, str) and other.strip() and other.strip() == stated:
+                    bad.append(f"{label}: {ident} states a risk that only restates its own {field}")
+                    break
+    return bad
+
+
 def _runbook_heading_names_its_own_section_unbound(root) -> list[str]:
     """A record's ``runbook_heading`` must be the heading it wrote, once.
 
@@ -26811,6 +26873,7 @@ def main() -> int:
     bad_timed_path_proof_says_what_it_checked = _timed_path_proof_says_what_it_checked_unbound(root)
     bad_test_plan_says_how_it_would_be_tested = _test_plan_says_how_it_would_be_tested_unbound(root)
     bad_runbook_heading_names_its_own_section = _runbook_heading_names_its_own_section_unbound(root)
+    bad_risk_is_its_own_statement = _risk_is_its_own_statement_unbound(root)
     bad_decision_refutes_only_what_it_filed = _decision_refutes_only_what_it_filed_unbound(root)
     bad_decision_lane_count_counts_its_filed_ids = _decision_lane_count_counts_its_filed_ids_unbound(root)
     bad_decision_is_taken_after_the_filing = _decision_is_taken_after_the_proposals_were_filed_unbound(root)
@@ -27707,6 +27770,9 @@ def main() -> int:
         (not bad_runbook_heading_names_its_own_section,
          "a record states a runbook heading that names no section of its own: "
          + "; ".join(bad_runbook_heading_names_its_own_section)),
+        (not bad_risk_is_its_own_statement,
+         "a proposal states a risk that is not its own statement: "
+         + "; ".join(bad_risk_is_its_own_statement)),
         (not bad_proposal_relation_is_stated,
          "a proposal states a relation that names nothing: "
          + "; ".join(bad_proposal_relation_is_stated)),
