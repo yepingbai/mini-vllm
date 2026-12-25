@@ -14006,6 +14006,52 @@ def _is_timed_path(entry: str) -> bool:
     return clean.startswith(("mini_vllm/", "scripts/run_gate", "scripts/bench", "benchmarks/bench_"))
 
 
+def _new_tests_counts_the_growth_over_its_own_baseline_unbound(root) -> list[str]:
+    """A record's integer ``new_tests`` must be the growth over its baseline.
+
+    ``new_tests`` is how a round says what it added to the suite; the round
+    template one edits by hand.  The patch is small and the number is
+    arithmetic over two fields the record already holds -- its own ``passed``
+    and its ``baseline.passed`` -- so a hand edit that adds cases but leaves the
+    count at 0 claims the suite did not grow while the same record's counts say
+    it did.  No arm did the subtraction: the arms that read these records check
+    the suite size against its parts, the baseline shape and the citation.
+
+    Read one count per record: where ``new_tests`` is an integer, ``passed`` is
+    an integer and ``baseline.passed`` is an integer, the count equals
+    ``passed - baseline.passed``.  Rows that state ``new_tests`` as the list of
+    new test ids, and rows whose baseline is absent, are not judged.
+
+    Measured: 130 records bind this way and all of them agree exactly.
+    """
+    bad = []
+    gates = root / "benchmarks" / "results" / "gates"
+    for path in sorted(gates.glob("*/pytest.json")):
+        doc = load(path)
+        if not isinstance(doc, dict):
+            continue
+        new_tests = doc.get("new_tests")
+        passed = doc.get("passed")
+        baseline = doc.get("baseline")
+        if not isinstance(baseline, dict):
+            continue
+        base_passed = baseline.get("passed")
+        if not (isinstance(new_tests, int) and not isinstance(new_tests, bool)):
+            continue
+        if not (isinstance(passed, int) and not isinstance(passed, bool)):
+            continue
+        if not (isinstance(base_passed, int) and not isinstance(base_passed, bool)):
+            continue
+        if new_tests == passed - base_passed:
+            continue
+        bad.append(
+            f"gates/{path.parent.name}/pytest.json states new_tests={new_tests}, "
+            f"but passed={passed} over baseline.passed={base_passed} grows by "
+            f"{passed - base_passed}"
+        )
+    return bad
+
+
 def _claim_is_a_stated_sentence_unbound(root) -> list[str]:
     """A record that states ``claim`` must state it as a non-empty line.
 
@@ -26420,6 +26466,7 @@ def main() -> int:
     bad_proposal_lane_is_a_stated_name = _proposal_lane_is_a_stated_name_unbound(root)
     bad_ledger_schema_version_is_the_known_one = _ledger_schema_version_is_the_known_one_unbound(root)
     bad_claim_is_a_stated_sentence = _claim_is_a_stated_sentence_unbound(root)
+    bad_new_tests_counts_the_growth_over_its_own_baseline = _new_tests_counts_the_growth_over_its_own_baseline_unbound(root)
     bad_decision_refutes_only_what_it_filed = _decision_refutes_only_what_it_filed_unbound(root)
     bad_decision_lane_count_counts_its_filed_ids = _decision_lane_count_counts_its_filed_ids_unbound(root)
     bad_decision_is_taken_after_the_filing = _decision_is_taken_after_the_proposals_were_filed_unbound(root)
@@ -27295,6 +27342,9 @@ def main() -> int:
         (not bad_claim_is_a_stated_sentence,
          "a record states a claim that asserts nothing: "
          + "; ".join(bad_claim_is_a_stated_sentence)),
+        (not bad_new_tests_counts_the_growth_over_its_own_baseline,
+         "a record's new tests do not count the growth its own counts show: "
+         + "; ".join(bad_new_tests_counts_the_growth_over_its_own_baseline)),
         (not bad_proposal_relation_is_stated,
          "a proposal states a relation that names nothing: "
          + "; ".join(bad_proposal_relation_is_stated)),
