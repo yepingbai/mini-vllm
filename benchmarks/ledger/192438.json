@@ -1,0 +1,51 @@
+{
+  "accuracy": {
+    "exact": null,
+    "git_commit": null,
+    "golden_sha256": null,
+    "invalid_token_ids": null,
+    "mode": null,
+    "model_sha256": null,
+    "passed": null,
+    "token_agreement": null,
+    "total": null
+  },
+  "agent": "agent1",
+  "baseline": null,
+  "branch": "bench-dev-improved-192438-agent1",
+  "candidate": null,
+  "config": null,
+  "created_at": "2026-12-25T19:27:50+08:00",
+  "decision": "rejected",
+  "failure_reasons": [
+    "no_perf_claim"
+  ],
+  "gate_artifact": "benchmarks/results/gates/192438/no_gate.json",
+  "gate_duration_s": null,
+  "gates": {
+    "G0_scope": true,
+    "G1_tests": true,
+    "G2_accuracy": false,
+    "G3_performance": false,
+    "G4_reproducibility": null,
+    "G5_review": false,
+    "G6_merge": false
+  },
+  "kind": "no_gate",
+  "main_touched": false,
+  "metrics": null,
+  "model": {
+    "path": null,
+    "sha256": null
+  },
+  "notes": "提案 why 只读臂：555 份写 why 的全是非空一句，其中同时写 title 的 501 份无一抄标题，同轮登记两条以上理由的 186 轮无一重复（此前无任何臂读过 why）；同轮否掉 new_tests 与 files 同步（1 份例外）、failure_reasons 受限集合（389 份自由文本）、approved.id 属于 filed（488 份老记录噪音）、expected_effect/finding/risk/note 非空（304 份 0 破但每族太薄）；只读工具轮，无 perf 主张；新增 13 用例",
+  "perf_index": null,
+  "proposal_id": "192438-p5",
+  "provenance": null,
+  "reason": "no_perf_claim",
+  "rounds": null,
+  "run_id": "192438",
+  "schema_version": 1,
+  "tl_approval": "APPROVED:192438-p5",
+  "tl_signoff": "REJECTED"
+}

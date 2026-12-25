@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-25T19:11:49+0800",
+ "generated_at": "2026-12-25T19:27:52+0800",
  "git": {
-  "branch": "bench-dev-improved-190209-agent1",
-  "head_sha": "91372b36",
-  "head_subject": "190209: record the slice (456 files, 7108 passed, 12 new)"
+  "branch": "bench-dev-improved-192438-agent1",
+  "head_sha": "ebee4d7b",
+  "head_subject": "bench(192438): arm a proposal's why against its own title and its round"
  },
  "summary": {
-  "cycles": 1825,
+  "cycles": 1826,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 1.0995477010754384,
@@ -21911,6 +21911,18 @@
    "n": 1825,
    "run_id": "190209",
    "created_at": "2026-12-25T19:04:00+08:00",
+   "decision": "rejected",
+   "perf_index": null,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 1826,
+   "run_id": "192438",
+   "created_at": "2026-12-25T19:27:50+08:00",
    "decision": "rejected",
    "perf_index": null,
    "cumulative": 2.8371683108159402,

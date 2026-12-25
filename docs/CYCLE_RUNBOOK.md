@@ -60736,3 +60736,27 @@ ledger 里同名 `.txt`、gate 下同名普通文件都不算数，都会立刻�
 - 同轮被否的提案见 `proposals_decision.json`：`command` 含 pytest、`passed` 不低于 baseline。
 - 无 perf 主张，`perf_index: null`，ledger `decision: rejected`，`tl_signoff: REJECTED`，
   版本链不推进（仍 v011），B8 仍为 v011 冻结的 `78.76`。
+
+## 8.300 192438 —— 提案的 why 必须是自己的一句理由
+
+- 取锁 19:24:38，分支 `bench-dev-improved-192438-agent1`，基线 `48f9be016`。
+- 探测（只读）：提案有两个句子——`title` 说它要改什么，`why` 说这一轮为什么值得把唯一一个变量花在它
+  身上。把标题抄进 `why`，记录就只给了读者一个断言而没有理由；同一轮两条 lane 写同一句 `why`，登记
+  就不是两个发现而是模板填空。**此前没有任何臂读过 `why` 这个键。**
+- 先否掉四条同轮提案：`new_tests` 为正当且仅当 `files` 超过 `baseline.files`（131 份里 **1 份例外**，
+  有例外就不成不变式）；`failure_reasons` 只用已知分类（1252 份里 **389 份**写的是自由文本解释）；
+  `approved.id` 属于本轮 `filed`（1047 份里 **488 份**老记录两处各写一套）；`expected_effect` /
+  `finding` / `risk` / `note` 非空一句（合计 304 份 0 破，但每族只有几十份，太薄）。
+- 剩下的 `why`：**555 份全部是非空一句**；其中同时写了 `title` 的 **501 份没有一份把标题抄进去**；
+  同轮登记两条以上理由的 **186 轮没有一轮重复同一句**，0 破。
+- 新臂 `_proposal_why_is_its_own_sentence_unbound`（插在
+  `_new_tests_counts_the_growth_over_its_own_baseline_unbound` 之前，接线紧随
+  `bad_new_tests_counts_the_growth_over_its_own_baseline`，消息紧随其元组之后）。
+- 判读口径：只判写了 `why` 这个键的提案——键不在（这个键比档案新）不判；键在却不是非空字符串要判
+  （键在而值为空，是一句说了等于没说的话）；同轮重复时按先出现的那条报后一条。
+- 实测：555 份 0 破，publish 之后重跑仍 0 破。
+- 新增用例 13 个全绿（`tests/test_check_release_state_proposal_why.py`）。
+- 施工提交 `ebee4d7bb`（T+2m49s，在 T+6 盒内）。
+- 同轮被否的提案见 `proposals_decision.json`。
+- 无 perf 主张，`perf_index: null`，ledger `decision: rejected`，`tl_signoff: REJECTED`，
+  版本链不推进（仍 v011），B8 仍为 v011 冻结的 `78.76`。
