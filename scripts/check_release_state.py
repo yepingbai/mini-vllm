@@ -4238,6 +4238,85 @@ def _live_cycles_page_carries_no_numbers_of_its_own_unbound(root) -> list[str]:
     return bad
 
 
+def _live_page_seed_is_the_versions_tree_beside_it_unbound(root) -> list[str]:
+    """The live page's offline fallback must be the published tree, not a memory of it.
+
+    ``benchmarks/results/dashboard/live.html`` says of itself that it hardcodes no
+    figures and fetches ``index.json`` plus every ``vNNN/manifest.json`` on open --
+    but a browser on ``file:`` cannot fetch, so the page also ships a seed snapshot
+    of exactly that tree and labels it ``seed``.  That label is the whole reason the
+    fallback is safe: a reader who is shown the seed knows the numbers came out of
+    the file.  The seed is only worth having while it is still a copy, so the page's
+    own snapshot is compared to the ``versions`` directory beside it, version by
+    version, and the page must still say which of the two it is showing.
+    Measured: the seed's ``index`` equals ``versions/index.json``, its eleven
+    ``manifests`` equal the eleven on disk, its ``versions_dir`` is the tree it sits
+    beside, and both seed labels are in the markup, 0 breaks.
+
+    Not judged: an absent page, a page whose seed is not JSON (there is nothing to
+    compare), and a published tree that is not beside the page at all.
+    """
+    bad: list[str] = []
+    path = Path(root) / "benchmarks" / "results" / "dashboard" / "live.html"
+    if not path.exists():
+        return bad
+    try:
+        page = path.read_text()
+    except OSError as exc:
+        return [f"live.html is unreadable: {exc}"]
+    found = re.search(r'<script id="seed" type="application/json">(.*?)</script>',
+                      page, re.S)
+    if found is None:
+        return [f"live.html ships no readable seed, so the page has nothing to show "
+                f"where fetch() is unavailable"]
+    try:
+        seed = json.loads(found.group(1))
+    except ValueError:
+        return bad
+    if not isinstance(seed, dict):
+        return bad
+    versions = Path(root) / "benchmarks" / "results" / "versions"
+    named = seed.get("versions_dir")
+    if named != "benchmarks/results/versions":
+        bad.append(f"live.html seeds from {named!r} over the "
+                   f"\'benchmarks/results/versions\' it sits beside")
+    index_path = versions / "index.json"
+    if index_path.exists():
+        try:
+            index = json.loads(index_path.read_text())
+        except (OSError, ValueError) as exc:
+            bad.append(f"versions/index.json is unreadable: {exc}")
+        else:
+            if seed.get("index") != index:
+                bad.append("live.html's seed index is not the versions/index.json "
+                           "beside it, so the offline fallback shows a tree that was "
+                           "never published")
+    manifests = seed.get("manifests")
+    if not isinstance(manifests, dict):
+        bad.append("live.html's seed carries no manifests for the versions it lists")
+    else:
+        for version in sorted(manifests):
+            manifest_path = versions / version / "manifest.json"
+            if not manifest_path.exists():
+                bad.append(f"live.html seeds {version}, which has no manifest beside "
+                           f"the page")
+                continue
+            try:
+                on_disk = json.loads(manifest_path.read_text())
+            except (OSError, ValueError) as exc:
+                bad.append(f"{version}/manifest.json is unreadable: {exc}")
+                continue
+            if manifests[version] != on_disk:
+                bad.append(f"live.html seeds a {version} manifest that is not the "
+                           f"published one, so the fallback quotes a round that did "
+                           f"not happen")
+    for label in ("seed · 内嵌快照", "seed · 目录不可读"):
+        if label not in page:
+            bad.append(f"live.html never tells the reader it is showing {label!r}, so "
+                       f"seeded figures read as fetched ones")
+    return bad
+
+
 def _registry_pins_the_ledger_it_was_built_from_unbound(root) -> list[str]:
     """A published registry's ledger digest must still name the ledger it sits beside.
 
@@ -25661,6 +25740,7 @@ def main() -> int:
     bad_summary_p99_fits = _summary_p99_fits_inside_the_clock_it_ran_in_unbound(root)
     bad_registry_pins = _registry_pins_the_ledger_it_was_built_from_unbound(root)
     bad_live_cycles_page = _live_cycles_page_carries_no_numbers_of_its_own_unbound(root)
+    bad_live_page_seed = _live_page_seed_is_the_versions_tree_beside_it_unbound(root)
     bad_dashboard_deltas = _dashboard_delta_strings_are_their_own_pair_unbound(root)
     bad_dashboard_provenance = _dashboard_provenance_names_the_round_that_wrote_it_unbound(root)
     bad_dashboard_perf_ok = _dashboard_perf_ok_is_its_own_index_unbound(root)
@@ -26178,6 +26258,8 @@ def main() -> int:
                                   + "; ".join(bad_registry_pins)),
         (not bad_live_cycles_page, "a static cycles page ships numbers of its own: "
                                    + "; ".join(bad_live_cycles_page)),
+        (not bad_live_page_seed, "a live page seeds a versions tree that is not the one beside it: "
+                                 + "; ".join(bad_live_page_seed)),
         (not bad_dashboard_deltas, "a dashboard headline delta is not the percentage its "
                                    "own pair makes: " + "; ".join(bad_dashboard_deltas)),
         (not bad_dashboard_perf_ok, "a dashboard perf_ok flag is not the index it "
