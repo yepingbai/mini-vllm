@@ -60806,3 +60806,27 @@ ledger 里同名 `.txt`、gate 下同名普通文件都不算数，都会立刻�
 - 同轮被否的提案见 `proposals_decision.json`。
 - 无 perf 主张，`perf_index: null`，ledger `decision: rejected`，`tl_signoff: REJECTED`，
   版本链不推进（仍 v011），B8 仍为 v011 冻结的 `78.76`。
+
+## 8.303 205334 —— timed_path_proof 必须写的是它声称的那几行证据
+
+- 取锁 20:53:34，分支 `bench-dev-improved-205334-agent1`，基线 `c89f650b7`。
+- 探测（只读）：`timed_path_proof` 是这一轮用来证明“没有碰计时路径”的那几行字——读过的 `git diff`、
+  追过的 import。写成空串、或列表里夹一个空行，就是拿一句没有内容的话当证据；同一行写两次，则是把一
+  次检查读成两次。**此前没有任何臂读过这个键**（它是全档案第三大的未读键）。
+- 先否掉四条同轮提案：`timed_path_untouched` 为真就必须有证据（1527 份里 **942 份没有这个字段**，它比
+  档案的大部分记录都新）；`red_first` 非空（287 份里 **1 份纯空白**，另有 dict/null/布尔三种写法）；
+  `ceiling_estimate` 非空（313 份 0 破，但同族还有 dict、float、int，只判字符串等于只判一半）；
+  `note` 非空（2812 份里 **2 份空串**，只有两处也得进 grandfather 集，不扩集）。
+- 剩下的 `timed_path_proof`：**1275 份字符串全部非空**；**275 份列表的每一条都是非空字符串**；其中
+  两条以上的 **263 张列表没有一张重复同一行**，0 破。
+- 新臂 `_timed_path_proof_says_what_it_checked_unbound`（插在
+  `_not_filed_names_what_the_round_left_out_unbound` 之前，接线紧随
+  `bad_not_filed_names_what_the_round_left_out`，消息紧随其元组之后）。
+- 判读口径：只判写了这个键的记录——键不在不判；键在而不是字符串/列表（11 份是带自己键的结构化证据）
+  不判；空串、列表里的空行与非字符串条目要判；列表重复按先出现的那条报。
+- 实测：1550 份 0 破，publish 之后重跑仍 0 破。
+- 新增用例 13 个全绿（`tests/test_check_release_state_timed_path_proof.py`）。
+- 施工提交 `2c92f0c73`（T+2m14s，在 T+6 盒内）。
+- 同轮被否的提案见 `proposals_decision.json`。
+- 无 perf 主张，`perf_index: null`，ledger `decision: rejected`，`tl_signoff: REJECTED`，
+  版本链不推进（仍 v011），B8 仍为 v011 冻结的 `78.76`。
