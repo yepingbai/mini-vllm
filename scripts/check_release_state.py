@@ -14015,6 +14015,86 @@ breach would fail the archive for a record nobody can now edit.
 """
 
 
+CEILING_ESTIMATE_GRANDFATHERED = {"054855"}
+"""One legacy lane wrote its ceiling estimate as a paragraph.
+
+``054855/lane_p6.json`` states what its patch proves across several wrapped
+lines.  The finding is real and stays advisory: the round is already published,
+so reading a wrapped paragraph as a breach would fail the archive for a record
+nobody can now edit.
+"""
+
+
+def _ceiling_estimate_states_how_far_it_could_go_unbound(root) -> list[str]:
+    """A lane's ``ceiling_estimate`` says how far the variable could go.
+
+    A lane that wants its variable taken writes a ``ceiling_estimate``: the
+    share of the wall it believes is reachable even before the measurement.  An
+    estimate that is empty, padded with whitespace or wrapped onto a second line
+    is not an estimate the TL can weigh against the others.
+
+    Read one relation per estimate: every string estimate -- whether the block
+    is written as a string or as a mapping of named estimates -- must be
+    single-line text with nothing to trim.
+
+    Measured: 316 records file a ceiling estimate, every string one of them
+    non-empty single-line text with no leading or trailing whitespace.
+
+    Not judged: a record without the key, an estimate filed as a number, and
+    ``054855``'s paragraph -- an absent key is silence, a number is read by the
+    arithmetic, and the one legacy paragraph is already published.
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    if not gates.is_dir():
+        return bad
+    paths = sorted(gates.glob("*/*.json")) + sorted((Path(root) / "benchmarks" / "ledger").glob("*.json"))
+    for path in paths:
+        if path.parent.name in CEILING_ESTIMATE_GRANDFATHERED:
+            continue
+        doc = load(path)
+        if not isinstance(doc, dict):
+            continue
+        if "ceiling_estimate" not in doc:
+            continue
+        estimate = doc.get("ceiling_estimate")
+        label = f"{path.parent.name}/{path.name}"
+        statements: list[str] = []
+        names: list[str] = []
+        if isinstance(estimate, str):
+            statements.append(estimate)
+        elif isinstance(estimate, dict):
+            for name, value in estimate.items():
+                if isinstance(name, str):
+                    names.append(name)
+                if isinstance(value, str):
+                    statements.append(value)
+        else:
+            continue
+        for name in names:
+            stated = name.strip()
+            if not stated:
+                bad.append(f"{label}: estimates a ceiling under a name that says nothing")
+                break
+            if stated != name:
+                bad.append(f"{label}: estimates a ceiling under the name {name!r} with whitespace to trim")
+                break
+            if "\n" in stated:
+                bad.append(f"{label}: estimates a ceiling under the name {name!r}, wrapped onto a second line")
+                break
+        for entry in statements:
+            stated = entry.strip()
+            if not stated:
+                bad.append(f"{label}: estimates a ceiling that says nothing")
+                continue
+            if stated != entry:
+                bad.append(f"{label}: estimates a ceiling as {entry!r} with whitespace to trim")
+                continue
+            if "\n" in stated:
+                bad.append(f"{label}: estimates a ceiling as {entry!r}, wrapped onto a second line")
+    return bad
+
+
 def _approval_note_says_why_this_one_unbound(root) -> list[str]:
     """An approval's ``note`` says why this one variable was taken.
 
@@ -27245,6 +27325,7 @@ def main() -> int:
     bad_measurement_names_say_what_was_measured = _measurement_names_say_what_was_measured_unbound(root)
     bad_correctness_evidence_says_what_bit = _correctness_evidence_says_what_bit_unbound(root)
     bad_approval_note_says_why_this_one = _approval_note_says_why_this_one_unbound(root)
+    bad_ceiling_estimate_states_how_far_it_could_go = _ceiling_estimate_states_how_far_it_could_go_unbound(root)
     bad_decision_refutes_only_what_it_filed = _decision_refutes_only_what_it_filed_unbound(root)
     bad_decision_lane_count_counts_its_filed_ids = _decision_lane_count_counts_its_filed_ids_unbound(root)
     bad_decision_is_taken_after_the_filing = _decision_is_taken_after_the_proposals_were_filed_unbound(root)
@@ -28162,6 +28243,9 @@ def main() -> int:
         (not bad_approval_note_says_why_this_one,
          "an approval states a note that says nothing or copies its own title back: "
          + "; ".join(bad_approval_note_says_why_this_one)),
+        (not bad_ceiling_estimate_states_how_far_it_could_go,
+         "a lane states a ceiling estimate that says nothing: "
+         + "; ".join(bad_ceiling_estimate_states_how_far_it_could_go)),
         (not bad_proposal_relation_is_stated,
          "a proposal states a relation that names nothing: "
          + "; ".join(bad_proposal_relation_is_stated)),

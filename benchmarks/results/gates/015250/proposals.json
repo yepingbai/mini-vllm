@@ -1,0 +1,83 @@
+{
+  "branch": "bench-dev-improved-015250-agent1",
+  "cycle": "015250",
+  "filed_at": "2026-12-26T01:53:17+08:00",
+  "proposals": [
+    {
+      "filed_at": "2026-12-26T01:53:17+08:00",
+      "id": "015250-p1",
+      "lane": "probe",
+      "measured": {
+        "binds": 524,
+        "breaks": 4,
+        "detail": "4 份老记录两份名单连顺序都不同（152040/154001/153003 等），有例外就不成不变式"
+      },
+      "one_variable": true,
+      "read_only": true,
+      "relation": "gates/<run>/no_gate.json 的 proposals.filed -> proposals_decision.json 的 filed",
+      "title": "no_gate 的 proposals.filed 与决策单的 filed 相同",
+      "why": "同一轮的收据和决策单各写一份 filed，两份名单不一致，读者就不知道到底登记了哪几条。"
+    },
+    {
+      "filed_at": "2026-12-26T01:53:17+08:00",
+      "id": "015250-p2",
+      "lane": "probe",
+      "measured": {
+        "binds": 630,
+        "breaks": 33,
+        "detail": "33 份老记录一边写 1 或 lane8、另一边写完整 id，口径不统一，不成不变式"
+      },
+      "one_variable": true,
+      "read_only": true,
+      "relation": "gates/<run>/no_gate.json 的 proposals.approved -> proposals_decision.json 的 approved.id",
+      "title": "no_gate 的 proposals.approved 与决策单批准的 id 相同",
+      "why": "收据里那一格批准的是哪一条，必须就是决策单批准的那一条。"
+    },
+    {
+      "filed_at": "2026-12-26T01:53:17+08:00",
+      "id": "015250-p3",
+      "lane": "probe",
+      "measured": {
+        "binds": 903,
+        "breaks": 199,
+        "detail": "199 份老记录指向 .orchestrator/proposals/...，收录时改过路径，不成不变式"
+      },
+      "one_variable": true,
+      "read_only": true,
+      "relation": "gates/<run>/no_gate.json 的 proposals.record -> gates/<run>/proposals_decision.json",
+      "title": "no_gate 的 proposals.record 指向同目录的决策单",
+      "why": "收据指的那份提案记录，本该就是同一目录里的那份。"
+    },
+    {
+      "filed_at": "2026-12-26T01:53:17+08:00",
+      "id": "015250-p4",
+      "lane": "probe",
+      "measured": {
+        "binds": 304,
+        "breaks": 3,
+        "detail": "3 份老记录（004012/013036/023039）同一条既批准又列进 rejected，有例外就不成不变式"
+      },
+      "one_variable": true,
+      "read_only": true,
+      "relation": "proposals_decision.json 的 approved.id -> rejected[].id",
+      "title": "批准的 id 不出现在 rejected 里",
+      "why": "同一条提案不可能既被批准又被否掉。"
+    },
+    {
+      "expected_effect": "这一臂立起来之后，往后每个 lane 押上限都必须落成一句能被逐字引用的话，空着、带空白、折行的会在提交前被拦下来。",
+      "filed_at": "2026-12-26T01:53:17+08:00",
+      "id": "015250-p5",
+      "lane": "probe",
+      "measured": {
+        "binds": 316,
+        "breaks": 0,
+        "detail": "316 份记录把 ceiling_estimate 写成字符串或命名映射，每一条都是非空单行、无首尾空白，0 破（054855/lane_p6 把上限写成多段散文，已收进 CEILING_ESTIMATE_GRANDFATHERED；另有 3 份写成数字不判；这个键此前没有任何臂读过）"
+      },
+      "one_variable": true,
+      "read_only": true,
+      "relation": "gates/*/*.json 的 ceiling_estimate（字符串 / 命名上限映射）-> 每一条非空单行、无首尾空白",
+      "title": "提案的 ceiling_estimate 说的是这条变量最多能走到哪",
+      "why": "ceiling_estimate 是 lane 在测量之前就押下的上限：这条变量就算全拿到，也只值这么多墙。写成空串、带首尾空白要裁、折成两行，TL 就无法拿它和同轮其余几条比。"
+    }
+  ]
+}
