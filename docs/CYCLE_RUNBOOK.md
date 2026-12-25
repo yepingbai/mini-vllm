@@ -60424,3 +60424,9 @@ ledger 里同名 `.txt`、gate 下同名普通文件都不算数，都会立刻�
 - 切片：446 → 447 个文件（新增 1 个测试模块 12 个用例），`6976 + 12 = 6988`。
 - 无 perf 主张，`perf_index: null`，ledger `decision: rejected`，`tl_signoff: REJECTED`，
   版本链不推进（仍为 v011），B8 仍为 v011 冻结的 `78.76`。
+- 收尾：`prelease_publish.py --run-id 095849` 在轮次分支上重登记；归档提交 `138029e26`；
+  两条 cherry-pick -x 到 `prerelease` 得 `ff90b71b4`、`bd9a572f3`。
+  在产物归档后的树上全量切片 `6988 passed in 625.06s`，与预测 `6976 + 12 = 6988` 一致。
+  `check_release_state.py --ref HEAD` → `problems: []`；
+  `check_evidence.py` → `RESULT: PASS`，`ERRORS: 0`，`WARNINGS: 1280`（基线 `ccfd07216`
+  实测 `1279`，+1 即本轮自身的 A220 filed-approval 建议项）。
