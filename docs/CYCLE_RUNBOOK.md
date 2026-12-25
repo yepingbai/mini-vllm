@@ -61030,3 +61030,27 @@ ledger 里同名 `.txt`、gate 下同名普通文件都不算数，都会立刻�
 - 同轮被否的提案见 `proposals_decision.json`。
 - 无 perf 主张，`perf_index: null`，ledger `decision: rejected`，`tl_signoff: REJECTED`，
   版本链不推进（仍 v011），B8 仍为 v011 冻结的 `78.76`。
+
+## 8.312 012447 —— 提案的批准 note 说的是为什么只取这一条
+
+- 取锁 01:24:47，分支 `bench-dev-improved-012447-agent1`，基线 `8ca877c71`。
+- 探测（只读）：`approved.note` 是 TL 自己写的一句话——为什么取这一条、不取同轮其余几条。空串、带首尾空白要裁、
+  折成两行，都看不出凭什么取它；把被批准那条的标题原样抄回来，是把标题读第二遍，不是理由。**此前没有任何臂读过
+  这个键。**
+- 先否掉四条同轮提案（同一轮内两份记录之间的回声）：收据 `proposals.filed` 与决策单 `filed` 相同（523 份里
+  **4 份**老记录连顺序都不同）；收据 `proposals.approved` 与决策单的 `approved.id` 相同（629 份里 **33 份**
+  一边写 `1` 或 `lane8`）；`proposals.record` 指向同目录的决策单（902 份里 **199 份**指着
+  `.orchestrator/proposals/...`）；批准的 id 不出现在 `rejected` 里（303 份里 **3 份**同一条既批准又否掉）。
+- 剩下的 `approved.note`：**352 份写成字符串，全部非空单行、无首尾空白**，**没有一份等于自己被批准那条的
+  标题**，0 破。写成结构化条目的 note 本轮不判。
+- 新臂 `_approval_note_says_why_this_one_unbound`（插在
+  `_correctness_evidence_says_what_bit_unbound` 之前，接线紧随
+  `bad_correctness_evidence_says_what_bit`，消息紧随其元组之后；`approved` 缺席时退到 `approval`）。
+- 判读口径：只判写成字符串的 note——没有批准块、没有 note、note 是结构，都不判；空 note 按“没说为什么”报；
+  首尾空白按“有空白要裁”报；折行按“折成第二行”报；抄标题按“把标题抄回来”报（先裁白再比）。
+- 实测：352 份 0 破，publish 之后重跑仍 0 破。
+- 新增用例 13 个全绿（`tests/test_check_release_state_approval_note.py`）。
+- 施工提交 `cd0ff85f8`（T+0m25s，在 T+6 盒内）。
+- 同轮被否的提案见 `proposals_decision.json`。
+- 无 perf 主张，`perf_index: null`，ledger `decision: rejected`，`tl_signoff: REJECTED`，
+  版本链不推进（仍 v011），B8 仍为 v011 冻结的 `78.76`。

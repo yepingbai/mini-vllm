@@ -14015,6 +14015,60 @@ breach would fail the archive for a record nobody can now edit.
 """
 
 
+def _approval_note_says_why_this_one_unbound(root) -> list[str]:
+    """An approval's ``note`` says why this one variable was taken.
+
+    When a round approves a proposal it writes a ``note`` beside the decision:
+    the TL's own sentence on why this lane and not the others.  A note that is
+    empty, padded with whitespace or wrapped onto a second line says nothing
+    about the choice; and a note that is the approved title copied back is the
+    title read twice, not a reason.
+
+    Read one relation per note: every string note must be single-line text with
+    nothing to trim, and must not repeat the title of the proposal it approves.
+
+    Measured: 352 records file an approval note as a string, every one of them
+    non-empty single-line text with no leading or trailing whitespace, and none
+    of them repeating its own approved title.
+
+    Not judged: a record whose approval carries no note, and a note filed as a
+    structure -- a structure is read by other arms, while an absent key is
+    silence.
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    if not gates.is_dir():
+        return bad
+    paths = sorted(gates.glob("*/*.json")) + sorted((Path(root) / "benchmarks" / "ledger").glob("*.json"))
+    for path in paths:
+        doc = load(path)
+        if not isinstance(doc, dict):
+            continue
+        approval = doc.get("approved")
+        if not isinstance(approval, dict):
+            approval = doc.get("approval")
+        if not isinstance(approval, dict):
+            continue
+        if "note" not in approval:
+            continue
+        note = approval.get("note")
+        if not isinstance(note, str):
+            continue
+        label = f"{path.parent.name}/{path.name}"
+        stated = note.strip()
+        if not stated:
+            bad.append(f"{label}: approves a proposal without saying why")
+        elif stated != note:
+            bad.append(f"{label}: approves a proposal with a note carrying whitespace to trim")
+        elif "\n" in stated:
+            bad.append(f"{label}: approves a proposal with a note wrapped onto a second line")
+        else:
+            title = approval.get("title")
+            if isinstance(title, str) and stated == title.strip():
+                bad.append(f"{label}: approves a proposal by copying its title back as the note")
+    return bad
+
+
 def _correctness_evidence_says_what_bit_unbound(root) -> list[str]:
     """A record's ``correctness_evidence`` says what actually bit.
 
@@ -27190,6 +27244,7 @@ def main() -> int:
     bad_deferred_findings_name_what_the_round_deferred = _deferred_findings_name_what_the_round_deferred_unbound(root)
     bad_measurement_names_say_what_was_measured = _measurement_names_say_what_was_measured_unbound(root)
     bad_correctness_evidence_says_what_bit = _correctness_evidence_says_what_bit_unbound(root)
+    bad_approval_note_says_why_this_one = _approval_note_says_why_this_one_unbound(root)
     bad_decision_refutes_only_what_it_filed = _decision_refutes_only_what_it_filed_unbound(root)
     bad_decision_lane_count_counts_its_filed_ids = _decision_lane_count_counts_its_filed_ids_unbound(root)
     bad_decision_is_taken_after_the_filing = _decision_is_taken_after_the_proposals_were_filed_unbound(root)
@@ -28104,6 +28159,9 @@ def main() -> int:
         (not bad_correctness_evidence_says_what_bit,
          "a record states correctness evidence that says nothing or says one thing twice: "
          + "; ".join(bad_correctness_evidence_says_what_bit)),
+        (not bad_approval_note_says_why_this_one,
+         "an approval states a note that says nothing or copies its own title back: "
+         + "; ".join(bad_approval_note_says_why_this_one)),
         (not bad_proposal_relation_is_stated,
          "a proposal states a relation that names nothing: "
          + "; ".join(bad_proposal_relation_is_stated)),
