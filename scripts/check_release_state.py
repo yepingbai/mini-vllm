@@ -15274,6 +15274,54 @@ APPROVAL_STAMP_GRANDFATHERED = frozenset(
 )
 
 
+def _the_two_probe_sheets_describe_the_same_machine_unbound(root) -> list[str]:
+    """The hardware sheet and the environment sheet must name one box.
+
+    Two generated records describe the machine every number came from:
+    ``benchmarks/results/hw.json`` (what ``probe_hw.py`` measured: core count, the
+    thread count the probe ran at) and ``benchmarks/results/env.json`` (the stack
+    it recorded: ``cpus.logical``, ``threads.torch``).  The arms that read them
+    read each file against ``RESULTS.md``, so nothing compared the two sheets with
+    each other -- a re-probe on a different box could leave one sheet describing
+    the cores the other one never had, and every downstream per-core figure would
+    inherit the disagreement.
+    Measured: ``hw.json`` states 32 logical cpus and 16 torch threads, and
+    ``env.json`` records the same two counts, 0 breaks.
+
+    Not judged: either sheet absent or unreadable, and a count one sheet does not
+    state.
+    """
+    bad: list[str] = []
+    results = Path(root) / "benchmarks" / "results"
+    hw_path, env_path = results / "hw.json", results / "env.json"
+    if not hw_path.is_file() or not env_path.is_file():
+        return bad
+    try:
+        hw = json.loads(hw_path.read_text(encoding="utf-8"))
+        env = json.loads(env_path.read_text(encoding="utf-8"))
+    except (OSError, ValueError) as exc:
+        return [f"a probe sheet is unreadable: {exc}"]
+    if not isinstance(hw, dict) or not isinstance(env, dict):
+        return bad
+    cpus = env.get("cpus") if isinstance(env.get("cpus"), dict) else {}
+    threads = env.get("threads") if isinstance(env.get("threads"), dict) else {}
+    pairs = (("logical_cpus", hw.get("logical_cpus"), cpus.get("logical")),
+             ("torch_threads", hw.get("torch_threads"), threads.get("torch")))
+    for name, measured, recorded in pairs:
+        if not isinstance(measured, int) or not isinstance(recorded, int):
+            continue
+        if measured != recorded:
+            bad.append(f"hw.json states {name}={measured}, but env.json records "
+                       f"{recorded}, so the two sheets describe different boxes")
+    measured_threads, recorded_threads = hw.get("torch_threads"), threads.get("torch")
+    logical = cpus.get("logical")
+    if (isinstance(measured_threads, int) and isinstance(logical, int)
+            and measured_threads > logical):
+        bad.append(f"hw.json states torch_threads={measured_threads} over the "
+                   f"{logical} logical cpus env.json records")
+    return bad
+
+
 def _approval_follows_the_proposals_it_signed_unbound(root) -> list[str]:
     """A receipt's approval cannot predate the proposals it signed.
 
@@ -26028,6 +26076,7 @@ def main() -> int:
     bad_approval_stamp_names_approved = _approval_stamp_names_the_proposal_it_approved_unbound(root)
     bad_approval_one_variable = _approval_repeats_the_one_variable_claim_unbound(root)
     bad_approval_follows_filing = _approval_follows_the_proposals_it_signed_unbound(root)
+    bad_probe_sheets_agree = _the_two_probe_sheets_describe_the_same_machine_unbound(root)
     bad_landed_commit_builds_on_base = _landed_commit_builds_on_the_base_the_round_claims_unbound(root)
     bad_row_branch_denotes_its_round = _row_branch_denotes_its_round_unbound(root)
     bad_base_sha_is_a_commit_the_archive_holds = _base_sha_is_a_commit_the_archive_holds_unbound(root)
@@ -26941,6 +26990,9 @@ def main() -> int:
         (not bad_approval_follows_filing,
          "an approval is signed before the proposals it signs were filed: "
          + "; ".join(bad_approval_follows_filing)),
+        (not bad_probe_sheets_agree,
+         "the hardware sheet and the environment sheet describe different boxes: "
+         + "; ".join(bad_probe_sheets_agree)),
         (not bad_landed_commit_builds_on_base,
          "a decision lands a commit its claimed base does not build on: "
          + "; ".join(bad_landed_commit_builds_on_base)),
