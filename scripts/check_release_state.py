@@ -14006,6 +14006,64 @@ def _is_timed_path(entry: str) -> bool:
     return clean.startswith(("mini_vllm/", "scripts/run_gate", "scripts/bench", "benchmarks/bench_"))
 
 
+def _timed_path_proof_says_what_it_checked_unbound(root) -> list[str]:
+    """A record's ``timed_path_proof`` must be the lines of proof it claims.
+
+    The oldest rule of the cycle protocol is that the timed path is not touched,
+    and ``timed_path_proof`` is where a round writes down what it checked to
+    show that -- the ``git diff`` it read, the imports it followed.  A proof
+    field holding an empty string, or a list with an empty line in it, is a
+    claim with nothing behind it; a list that states the same line twice is one
+    check listed twice, which reads as two.
+
+    Read one relation per record: where ``timed_path_proof`` is a string it must
+    say something; where it is a list every entry must be a non-empty string and
+    no entry may repeat.
+
+    Measured: 1275 records state the proof as a string and every one of them
+    says something; 275 state it as a list and every entry in every one of them
+    is a non-empty string; the 263 lists with two or more entries repeat none.
+
+    Not judged: a record without the key, a proof that is not a string or a
+    list, and a single-entry list -- a key holding nothing is a statement that
+    says nothing, while a key that is absent is silence.
+    """
+    bad: list[str] = []
+    docs: list[tuple[str, Path]] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    if gates.is_dir():
+        for path in sorted(gates.glob("*/*.json")):
+            docs.append((f"gates/{path.parent.name}/{path.name}", path))
+    ledger = Path(root) / "benchmarks" / "ledger"
+    if ledger.is_dir():
+        for path in sorted(ledger.glob("*.json")):
+            docs.append((f"ledger/{path.name}", path))
+    for name, path in docs:
+        doc = load(path)
+        if not isinstance(doc, dict):
+            continue
+        if "timed_path_proof" not in doc:
+            continue
+        proof = doc.get("timed_path_proof")
+        if isinstance(proof, str):
+            if not proof.strip():
+                bad.append(f"{name}: its timed_path_proof says nothing")
+            continue
+        if not isinstance(proof, list):
+            continue
+        seen: list[str] = []
+        for entry in proof:
+            if not isinstance(entry, str) or not entry.strip():
+                bad.append(f"{name}: a timed_path_proof entry says nothing")
+                continue
+            stated = entry.strip()
+            if stated in seen:
+                bad.append(f"{name}: it states the same proof line twice")
+            else:
+                seen.append(stated)
+    return bad
+
+
 def _not_filed_names_what_the_round_left_out_unbound(root) -> list[str]:
     """A round's ``not_filed`` list must name distinct things it did not file.
 
@@ -26638,6 +26696,7 @@ def main() -> int:
     bad_proposal_why_is_its_own_sentence = _proposal_why_is_its_own_sentence_unbound(root)
     bad_hypothesis_is_the_lane_s_own_claim = _hypothesis_is_the_lane_s_own_claim_unbound(root)
     bad_not_filed_names_what_the_round_left_out = _not_filed_names_what_the_round_left_out_unbound(root)
+    bad_timed_path_proof_says_what_it_checked = _timed_path_proof_says_what_it_checked_unbound(root)
     bad_decision_refutes_only_what_it_filed = _decision_refutes_only_what_it_filed_unbound(root)
     bad_decision_lane_count_counts_its_filed_ids = _decision_lane_count_counts_its_filed_ids_unbound(root)
     bad_decision_is_taken_after_the_filing = _decision_is_taken_after_the_proposals_were_filed_unbound(root)
@@ -27525,6 +27584,9 @@ def main() -> int:
         (not bad_not_filed_names_what_the_round_left_out,
          "a record lists what it left out in a way its own filing contradicts: "
          + "; ".join(bad_not_filed_names_what_the_round_left_out)),
+        (not bad_timed_path_proof_says_what_it_checked,
+         "a record claims a proof of the timed path that proves nothing: "
+         + "; ".join(bad_timed_path_proof_says_what_it_checked)),
         (not bad_proposal_relation_is_stated,
          "a proposal states a relation that names nothing: "
          + "; ".join(bad_proposal_relation_is_stated)),
