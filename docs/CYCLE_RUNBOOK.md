@@ -60855,3 +60855,28 @@ ledger 里同名 `.txt`、gate 下同名普通文件都不算数，都会立刻�
 - 同轮被否的提案见 `proposals_decision.json`。
 - 无 perf 主张，`perf_index: null`，ledger `decision: rejected`，`tl_signoff: REJECTED`，
   版本链不推进（仍 v011），B8 仍为 v011 冻结的 `78.76`。
+
+## 8.305 215215 —— 收据的 runbook_heading 写的是它自己那一段标题
+
+- 取锁 21:52:15，分支 `bench-dev-improved-215215-agent1`，基线 `8a1a5ee8a`。
+- 探测（只读）：`runbook_heading` 是收据里写下的、这一轮往 runbook 追加的那一段的标题。runbook 只追加，
+  所以标题是空串、带首尾空白要裁、或者折成两行，都不是标题；两轮写同一个标题，就是把一段读成两段。**此前
+  没有任何臂读过这个键。**
+- 先否掉四条同轮提案（都是同一轮内两份记录之间的回声）：收据 `proposals.filed` 与决策单 `filed` 相同
+  （516 份里 **4 份**老记录连顺序都不同）；收据 `proposals.approved` 与决策单的 `approved.id` 相同
+  （622 份里 **33 份**一边写 `1` 或 `lane8`）；`proposals.record` 指向同目录的决策单（906 份里 **210
+  份**指着 `.orchestrator/proposals/...`）；批准的 id 不出现在 `rejected` 里（296 份里 **3 份**同一条既
+  批准又否掉）。
+- 剩下的 `runbook_heading`：**168 份写了这个键，全部是非空单行文本**，**没有一份带首尾空白**，**168 个
+  标题互不重复**，0 破。有 1719 份 `no_gate.json`，这个键只出现在较新的 168 份里。
+- 新臂 `_runbook_heading_names_its_own_section_unbound`（插在
+  `_test_plan_says_how_it_would_be_tested_unbound` 之前，接线紧随
+  `bad_test_plan_says_how_it_would_be_tested`，消息紧随其元组之后）。
+- 判读口径：只判写了这个键的收据——键不在不判；键在而不是字符串（`null`/数字）要判；空串与纯空白要判；
+  首尾空白按“有空白要裁”报；折行按“折成第二行”报；重复按先出现的那一条报出它写在哪一轮。
+- 实测：168 份 0 破，publish 之后重跑仍 0 破。
+- 新增用例 13 个全绿（`tests/test_check_release_state_runbook_heading.py`）。
+- 施工提交 `2cbddeeb8`（T+1m20s，在 T+6 盒内）。
+- 同轮被否的提案见 `proposals_decision.json`。
+- 无 perf 主张，`perf_index: null`，ledger `decision: rejected`，`tl_signoff: REJECTED`，
+  版本链不推进（仍 v011），B8 仍为 v011 冻结的 `78.76`。

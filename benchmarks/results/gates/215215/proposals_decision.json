@@ -1,0 +1,56 @@
+{
+  "approved": {
+    "id": "215215-p5",
+    "landed": {
+      "commit": "2cbddeeb8",
+      "files": [
+        "benchmarks/ledger/215215.json",
+        "benchmarks/results/GATE_REGISTRY.md",
+        "benchmarks/results/PERF_TREND.md",
+        "benchmarks/results/gate_registry.json",
+        "benchmarks/results/gates/215215/no_gate.json",
+        "benchmarks/results/gates/215215/proposals.json",
+        "benchmarks/results/gates/215215/proposals_decision.json",
+        "benchmarks/results/gates/215215/pytest.json",
+        "docs/CYCLE_RUNBOOK.md",
+        "scripts/check_release_state.py",
+        "tests/test_check_release_state_runbook_heading.py"
+      ]
+    },
+    "title": "收据的 runbook_heading 写的是它自己那一段标题"
+  },
+  "approved_proposal": "215215-p5",
+  "base_sha": "8a1a5ee8aa3f70a44b35584b688726b2d79b816a",
+  "branch": "bench-dev-improved-215215-agent1",
+  "cycle": "215215",
+  "decided_at": "2026-12-25T21:53:47+08:00",
+  "filed": [
+    "215215-p1",
+    "215215-p2",
+    "215215-p3",
+    "215215-p4",
+    "215215-p5"
+  ],
+  "lane_count": 5,
+  "rejected": [
+    {
+      "id": "215215-p1",
+      "reason": "4 份老记录两份名单连顺序都不同（152040/154001/153003 等）"
+    },
+    {
+      "id": "215215-p2",
+      "reason": "33 份老记录一边写 1 或 lane8、另一边写完整 id"
+    },
+    {
+      "id": "215215-p3",
+      "reason": "210 份老记录指向 .orchestrator/proposals/..."
+    },
+    {
+      "id": "215215-p4",
+      "reason": "3 份老记录（004012/013036/023039）同一条既批准又列进 rejected"
+    }
+  ],
+  "run_id": "215215",
+  "tl_approval": "APPROVED:215215-p5",
+  "tl_signoff": "REJECTED"
+}
