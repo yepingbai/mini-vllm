@@ -1,0 +1,15 @@
+{
+  "baseline": {
+    "files": 455,
+    "passed": 7096
+  },
+  "command": "python -m pytest -q -p no:cacheprovider $(cat /tmp/scope190209.txt)",
+  "cycle": "190209",
+  "failed": 0,
+  "files": 456,
+  "new_tests": 12,
+  "passed": 7108,
+  "scope": "the 456 files the previous round ran plus tests/test_check_release_state_new_tests_growth.py",
+  "suite_size": 7108,
+  "recorded_at": "2026-12-25T19:12:30+08:00"
+}
