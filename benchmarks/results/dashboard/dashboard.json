@@ -1,9 +1,9 @@
 {
- "generated_at": "2026-12-25T11:55:22+0800",
+ "generated_at": "2026-12-25T11:57:02+0800",
  "git": {
   "branch": "bench-dev-improved-101550-agent1",
-  "head_sha": "8677129a",
-  "head_subject": "docs(101550): file the withdrawn round + runbook 8.286"
+  "head_sha": "44dbec20",
+  "head_subject": "docs(101550): run this round's own scope file"
  },
  "summary": {
   "cycles": 1812,
