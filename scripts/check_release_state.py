@@ -14006,6 +14006,54 @@ def _is_timed_path(entry: str) -> bool:
     return clean.startswith(("mini_vllm/", "scripts/run_gate", "scripts/bench", "benchmarks/bench_"))
 
 
+def _hypothesis_is_the_lane_s_own_claim_unbound(root) -> list[str]:
+    """A lane's ``hypothesis`` must be its own claim, stated once per round.
+
+    The older lane records -- eight per round, one per worker -- open with
+    ``hypothesis``: the falsifiable sentence the worker proposed to test.  The
+    key is newer than most of the archive, so it is easy to leave empty when a
+    template is copied; and eight lanes that all state the same claim are one
+    finding filed eight times, not eight lanes.
+
+    Read one relation per record: a record that states ``hypothesis`` must state
+    a non-empty string, and within one round no two records may state the same
+    sentence.
+
+    Measured: 529 records state one and every one of them says something; the 66
+    rounds that file two or more hypotheses state no sentence twice.
+
+    Not judged: a record without the key (it is newer than most of the archive),
+    a round with fewer than two hypotheses, and a hypothesis that is not a
+    string -- a key holding nothing is a statement that says nothing.
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    if not gates.is_dir():
+        return bad
+    for run_dir in sorted(path for path in gates.iterdir() if path.is_dir()):
+        seen: dict[str, str] = {}
+        for path in sorted(run_dir.glob("*.json")):
+            doc = load(path)
+            if not isinstance(doc, dict):
+                continue
+            if "hypothesis" not in doc:
+                continue
+            name = f"gates/{run_dir.name}/{path.name}"
+            claim = doc.get("hypothesis")
+            if not isinstance(claim, str) or not claim.strip():
+                bad.append(f"{name}: its hypothesis says nothing")
+                continue
+            stated = claim.strip()
+            other = seen.get(stated)
+            if other is not None:
+                bad.append(
+                    f"{name}: it states the same hypothesis as {other}"
+                )
+            else:
+                seen[stated] = path.name
+    return bad
+
+
 def _proposal_why_is_its_own_sentence_unbound(root) -> list[str]:
     """A proposal's ``why`` must be a sentence of its own, not its title again.
 
@@ -26527,6 +26575,7 @@ def main() -> int:
     bad_claim_is_a_stated_sentence = _claim_is_a_stated_sentence_unbound(root)
     bad_new_tests_counts_the_growth_over_its_own_baseline = _new_tests_counts_the_growth_over_its_own_baseline_unbound(root)
     bad_proposal_why_is_its_own_sentence = _proposal_why_is_its_own_sentence_unbound(root)
+    bad_hypothesis_is_the_lane_s_own_claim = _hypothesis_is_the_lane_s_own_claim_unbound(root)
     bad_decision_refutes_only_what_it_filed = _decision_refutes_only_what_it_filed_unbound(root)
     bad_decision_lane_count_counts_its_filed_ids = _decision_lane_count_counts_its_filed_ids_unbound(root)
     bad_decision_is_taken_after_the_filing = _decision_is_taken_after_the_proposals_were_filed_unbound(root)
@@ -27408,6 +27457,9 @@ def main() -> int:
         (not bad_proposal_why_is_its_own_sentence,
          "a proposal gives a reason that is not its own: "
          + "; ".join(bad_proposal_why_is_its_own_sentence)),
+        (not bad_hypothesis_is_the_lane_s_own_claim,
+         "a lane states a hypothesis that is not its own claim: "
+         + "; ".join(bad_hypothesis_is_the_lane_s_own_claim)),
         (not bad_proposal_relation_is_stated,
          "a proposal states a relation that names nothing: "
          + "; ".join(bad_proposal_relation_is_stated)),
