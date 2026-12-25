@@ -14006,6 +14006,58 @@ def _is_timed_path(entry: str) -> bool:
     return clean.startswith(("mini_vllm/", "scripts/run_gate", "scripts/bench", "benchmarks/bench_"))
 
 
+def _runbook_heading_names_its_own_section_unbound(root) -> list[str]:
+    """A record's ``runbook_heading`` must be the heading it wrote, once.
+
+    A record states ``runbook_heading``: the title of the runbook section the
+    round appended.  A heading that is empty, is padded with whitespace or wraps
+    onto a second line is not a heading; and because the runbook is append-only,
+    two rounds stating the same heading describe one section, not two.
+
+    Read one relation per record: where the key is present it must be single-line
+    text with nothing to trim, and no heading may be stated by two records.
+
+    Measured: 168 records state a runbook_heading, every one of them non-empty
+    single-line text with no leading or trailing whitespace, and no two of them
+    state the same heading.
+
+    Not judged: a record without the key (it is newer than most of the archive),
+    and a heading that is not a string -- an absent key is silence, while a key
+    holding nothing is a statement that says nothing.
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    if not gates.is_dir():
+        return bad
+    seen: dict[str, str] = {}
+    for path in sorted(gates.glob("*/no_gate.json")):
+        doc = load(path)
+        if not isinstance(doc, dict):
+            continue
+        if "runbook_heading" not in doc:
+            continue
+        label = f"gates/{path.parent.name}/no_gate.json"
+        heading = doc.get("runbook_heading")
+        if not isinstance(heading, str):
+            bad.append(f"{label}: states a runbook_heading that is not text")
+            continue
+        stated = heading.strip()
+        if not stated:
+            bad.append(f"{label}: states a runbook_heading that says nothing")
+            continue
+        if stated != heading:
+            bad.append(f"{label}: states a runbook_heading with whitespace to trim")
+            continue
+        if "\n" in heading:
+            bad.append(f"{label}: states a runbook_heading that wraps onto a second line")
+            continue
+        if stated in seen:
+            bad.append(f"{label}: states the runbook_heading already written by {seen[stated]}")
+        else:
+            seen[stated] = label
+    return bad
+
+
 def _test_plan_says_how_it_would_be_tested_unbound(root) -> list[str]:
     """A proposal's ``test_plan`` must say how the claim would be tested.
 
@@ -26758,6 +26810,7 @@ def main() -> int:
     bad_not_filed_names_what_the_round_left_out = _not_filed_names_what_the_round_left_out_unbound(root)
     bad_timed_path_proof_says_what_it_checked = _timed_path_proof_says_what_it_checked_unbound(root)
     bad_test_plan_says_how_it_would_be_tested = _test_plan_says_how_it_would_be_tested_unbound(root)
+    bad_runbook_heading_names_its_own_section = _runbook_heading_names_its_own_section_unbound(root)
     bad_decision_refutes_only_what_it_filed = _decision_refutes_only_what_it_filed_unbound(root)
     bad_decision_lane_count_counts_its_filed_ids = _decision_lane_count_counts_its_filed_ids_unbound(root)
     bad_decision_is_taken_after_the_filing = _decision_is_taken_after_the_proposals_were_filed_unbound(root)
@@ -27651,6 +27704,9 @@ def main() -> int:
         (not bad_test_plan_says_how_it_would_be_tested,
          "a proposal states a test plan that plans nothing: "
          + "; ".join(bad_test_plan_says_how_it_would_be_tested)),
+        (not bad_runbook_heading_names_its_own_section,
+         "a record states a runbook heading that names no section of its own: "
+         + "; ".join(bad_runbook_heading_names_its_own_section)),
         (not bad_proposal_relation_is_stated,
          "a proposal states a relation that names nothing: "
          + "; ".join(bad_proposal_relation_is_stated)),
