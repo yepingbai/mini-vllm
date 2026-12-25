@@ -61054,3 +61054,27 @@ ledger 里同名 `.txt`、gate 下同名普通文件都不算数，都会立刻�
 - 同轮被否的提案见 `proposals_decision.json`。
 - 无 perf 主张，`perf_index: null`，ledger `decision: rejected`，`tl_signoff: REJECTED`，
   版本链不推进（仍 v011），B8 仍为 v011 冻结的 `78.76`。
+
+## 8.313 015250 —— 提案的 ceiling_estimate 说的是这条变量最多能走到哪
+
+- 取锁 01:52:50，分支 `bench-dev-improved-015250-agent1`，基线 `395906385`。
+- 探测（只读）：`ceiling_estimate` 是 lane 在测量之前押下的上限——这条变量就算全拿到也只值这么多墙。空串、带首尾
+  空白要裁、折成两行，TL 就无法拿它和同轮其余几条比。**此前没有任何臂读过这个键。**
+- 先否掉四条同轮提案（同一轮内两份记录之间的回声）：收据 `proposals.filed` 与决策单 `filed` 相同（524 份里
+  **4 份**老记录连顺序都不同）；收据 `proposals.approved` 与决策单的 `approved.id` 相同（630 份里 **33 份**
+  一边写 `1` 或 `lane8`）；`proposals.record` 指向同目录的决策单（903 份里 **199 份**指着
+  `.orchestrator/proposals/...`）；批准的 id 不出现在 `rejected` 里（304 份里 **3 份**同一条既批准又否掉）。
+- 剩下的 `ceiling_estimate`：**316 份写成字符串或命名上限映射，每一条都是非空单行、无首尾空白**，0 破。唯一一处
+  折行是 `054855/lane_p6` 把上限写成多段散文——已收进 `CEILING_ESTIMATE_GRANDFATHERED` 作例外。另有 3 份把上限
+  写成数字，本轮不判。
+- 新臂 `_ceiling_estimate_states_how_far_it_could_go_unbound`（插在
+  `_approval_note_says_why_this_one_unbound` 之前，接线紧随
+  `bad_approval_note_says_why_this_one`，消息紧随其元组之后）。
+- 判读口径：只判字符串 / 命名映射两种写法——键不在不判；数字不判；空串按“说不清”报；首尾空白按“有空白要裁”报；
+  折行按“折成第二行”报；映射的键名同样按空名/裁白/折行报。
+- 实测：316 份 0 破（例外只有 054855），publish 之后重跑仍 0 破。
+- 新增用例 13 个全绿（`tests/test_check_release_state_ceiling_estimate.py`）。
+- 施工提交 `5dc13d302`（T+0m24s，在 T+6 盒内）。
+- 同轮被否的提案见 `proposals_decision.json`。
+- 无 perf 主张，`perf_index: null`，ledger `decision: rejected`，`tl_signoff: REJECTED`，
+  版本链不推进（仍 v011），B8 仍为 v011 冻结的 `78.76`。
