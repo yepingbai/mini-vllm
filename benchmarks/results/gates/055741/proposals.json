@@ -1,0 +1,88 @@
+{
+  "branch": "bench-dev-improved-055741-agent1",
+  "cycle": "055741",
+  "filed_at": "2026-12-26T06:01:03+08:00",
+  "proposals": [
+    {
+      "filed_at": "2026-12-26T06:01:03+08:00",
+      "filed_clock": "06:01:03",
+      "id": "055741-p1",
+      "lane": "probe",
+      "measured": {
+        "binds": 531,
+        "breaks": 4,
+        "detail": "本轮重测 531 份：4 份老记录的 filed 与决策单不一致（早期只写 lane 名或顺序不同），有例外就不成不变式"
+      },
+      "one_variable": true,
+      "read_only": true,
+      "relation": "gates/<run>/no_gate.json 的 proposals.filed -> proposals_decision.json 的 filed",
+      "title": "no_gate 的 proposals.filed 与决策单的 filed 相同",
+      "why": "同一轮的收据和决策单各写一份 filed，两份名单不一致，读者就不知道到底登记了哪几条。"
+    },
+    {
+      "filed_at": "2026-12-26T06:01:03+08:00",
+      "filed_clock": "06:01:03",
+      "id": "055741-p2",
+      "lane": "probe",
+      "measured": {
+        "binds": 637,
+        "breaks": 33,
+        "detail": "本轮重测 637 份：33 份一边写 1 或 lane8、另一边写完整 id，口径不统一，不成不变式"
+      },
+      "one_variable": true,
+      "read_only": true,
+      "relation": "gates/<run>/no_gate.json 的 proposals.approved -> proposals_decision.json 的 approved.id",
+      "title": "no_gate 的 proposals.approved 与决策单批准的 id 相同",
+      "why": "收据里那一格批准的是哪一条，必须就是决策单批准的那一条。"
+    },
+    {
+      "filed_at": "2026-12-26T06:01:03+08:00",
+      "filed_clock": "06:01:03",
+      "id": "055741-p3",
+      "lane": "probe",
+      "measured": {
+        "binds": 910,
+        "breaks": 199,
+        "detail": "本轮重测 910 份：199 份指向 .orchestrator/proposals/...，收录时改过路径，不成不变式"
+      },
+      "one_variable": true,
+      "read_only": true,
+      "relation": "gates/<run>/no_gate.json 的 proposals.record -> gates/<run>/proposals_decision.json",
+      "title": "no_gate 的 proposals.record 指向同目录的决策单",
+      "why": "收据指的那份提案记录，本该就是同一目录里的那份。"
+    },
+    {
+      "filed_at": "2026-12-26T06:01:03+08:00",
+      "filed_clock": "06:01:03",
+      "id": "055741-p4",
+      "lane": "probe",
+      "measured": {
+        "binds": 504,
+        "breaks": 3,
+        "detail": "本轮重测 504 份：3 份（004012/013036/023039）同一条既批准又列进 rejected，有例外就不成不变式"
+      },
+      "one_variable": true,
+      "read_only": true,
+      "relation": "proposals_decision.json 的 approved.id -> rejected[].id",
+      "title": "批准的 id 不出现在 rejected 里",
+      "why": "同一条提案不可能既被批准又被否掉。"
+    },
+    {
+      "expected_effect": "这一臂立起来之后，往后交提案必须带一个不早于本轮取锁时刻的时钟，拿别的轮次或前一天的时间戳充数的会在提交前被拦下来。",
+      "filed_at": "2026-12-26T06:01:03+08:00",
+      "filed_clock": "06:01:03",
+      "id": "055741-p5",
+      "lane": "probe",
+      "measured": {
+        "binds": 329,
+        "breaks": 0,
+        "detail": "329 份提案写了 filed_clock：每一份都是 HH:MM:SS、都在 24 小时制的合法范围内，没有一份早于它所属轮次的时钟，0 破、不需要任何例外；往回超过 12 小时的按跨午夜读，不算早于本轮；没有这个键的提案、不是文本的时钟、以及轮目录不是六位数字（没有轮次时钟可比）的都不判"
+      },
+      "one_variable": true,
+      "read_only": true,
+      "relation": "gates/<六位数字轮次>/proposals.json 的 filed_clock（HH:MM:SS）-> 不早于轮次目录名自己的时钟",
+      "title": "提案交上来的时钟，不能早于它所属那一轮自己的时钟",
+      "why": "每条 lane 的提案都写了 filed_clock：把提案交上来那一刻的墙上时钟。轮次自己的名字就是取锁那一刻的同一个时钟，所以这两格是同一个钟读了两次——一份提案的 filing 时钟早于它所属的那一轮，等于说它在还没有这一轮的时候就写好了；读者按 filings 排这一轮，分不清哪条 lane 是迟交、哪条的时间戳根本属于另一天。"
+    }
+  ]
+}

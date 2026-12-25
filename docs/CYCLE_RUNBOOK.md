@@ -61241,3 +61241,32 @@ ledger 里同名 `.txt`、gate 下同名普通文件都不算数，都会立刻�
 - 同轮被否的提案见 `proposals_decision.json`。
 - 无 perf 主张，`perf_index: null`，ledger `decision: rejected`，`tl_signoff: REJECTED`，
   版本链不推进（仍 v011），B8 仍为 v011 冻结的 `78.76`。
+
+## 8.320 055741 —— 提案交上来的时钟，不能早于它所属那一轮自己的时钟
+
+- 取锁 05:57:41，分支 `bench-dev-improved-055741-agent1`，基线 `8ca976129`。
+- 探测（只读）：每条 lane 的提案都写了 `filed_clock`——把提案交上来那一刻的墙上时钟；轮次自己的名字就是取锁那一刻
+  的同一个时钟。两格是同一个钟读了两次，一份提案的 filing 时钟早于它所属的那一轮，等于说它在还没有这一轮的时候就
+  写好了；读者按 filings 排这一轮，分不清哪条 lane 是迟交、哪条的时间戳根本属于另一天。
+  **此前没有任何臂读过这个键**（先 `grep '"filed_clock"'` 确认 0 引用）。
+- 先否掉四条同轮提案（同一轮内两份记录之间的回声，**本轮重新实测**）：收据 `proposals.filed` 与决策单 `filed`
+  相同（531 份里 **4 份**老记录不一致，早期只写 lane 名或顺序不同）；收据 `proposals.approved` 与决策单的
+  `approved.id` 相同（637 份里 **33 份**一边写 `1` 或 `lane8`）；`proposals.record` 指向同目录的决策单
+  （910 份里 **199 份**指着 `.orchestrator/proposals/...`）；批准的 id 不出现在 `rejected` 里
+  （504 份里 **3 份**同一条既批准又否掉）。
+- 剩下这一条：**329 份提案写了 `filed_clock`**——每一份都是 `HH:MM:SS`、都在 24 小时制合法范围内，
+  **没有一份早于它所属轮次的时钟**，0 破、**不需要任何例外集合**。往回超过 12 小时的按跨午夜读、不算早于本轮；
+  没有这个键的提案、不是文本的时钟、轮目录不是六位数字（没有轮次时钟可比）的都不判。
+- 新臂 `_a_proposal_clock_is_not_earlier_than_its_round_unbound`（插在
+  `_a_proof_that_says_untouched_names_nothing_on_the_path_unbound` 之前，接线紧随
+  `bad_a_proof_that_says_untouched_names_nothing_on_the_path`，消息紧随其元组之后）。
+- 判读口径：只判 `gates/<六位数字>/proposals.json` 里带 `filed_clock` 的提案——格式必须是 `HH:MM:SS` 且各段在范围内
+  （否则按“不是时钟”报）；时钟早于轮次时钟且往回不超过 12 小时按“早于本轮”报；文档不是对象（共享 reader 对
+  list-shaped 文件回 `{}`）时没有提案留下来可判。
+- 本轮自己的五条提案也都带上了 `filed_clock`（`06:01:03`，晚于取锁 `05:57:41`），下一轮这条臂会把它们一起读进来。
+- 实测：329 份 0 破，publish 之后重跑仍 0 破。
+- 新增用例 13 个全绿（`tests/test_check_release_state_proposal_clock.py`；先确认该路径不存在）。
+- 施工提交 `e1cf065d4`（T+2m58s，在 T+6 盒内）。
+- 同轮被否的提案见 `proposals_decision.json`。
+- 无 perf 主张，`perf_index: null`，ledger `decision: rejected`，`tl_signoff: REJECTED`，
+  版本链不推进（仍 v011），B8 仍为 v011 冻结的 `78.76`。
