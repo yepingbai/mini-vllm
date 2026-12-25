@@ -14006,6 +14006,66 @@ def _is_timed_path(entry: str) -> bool:
     return clean.startswith(("mini_vllm/", "scripts/run_gate", "scripts/bench", "benchmarks/bench_"))
 
 
+def _test_plan_says_how_it_would_be_tested_unbound(root) -> list[str]:
+    """A proposal's ``test_plan`` must say how the claim would be tested.
+
+    A lane proposes a hypothesis and then a ``test_plan``: the steps that would
+    show it true or false before anybody spends the round's one variable.  A
+    plan that is an empty string, or a list with an empty step, is no plan at
+    all; a list that states the same step twice is one step read as two.
+
+    Read one relation per proposal: where ``test_plan`` is a string it must say
+    something; where it is a list every entry must be a non-empty string and no
+    entry may repeat.
+
+    Measured: 477 proposals state the plan as a string and every one of them
+    says something; 15 state it as a list and every entry in every one of them
+    is a non-empty string, with no list of two or more repeating a step.
+
+    Not judged: a proposal without the key (it is newer than much of the
+    archive), a plan that is not a string or a list, and a single-step list --
+    a key holding nothing is a statement that says nothing, while an absent key
+    is silence.
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    if not gates.is_dir():
+        return bad
+    for path in sorted(gates.glob("*/proposals.json")):
+        doc = load(path)
+        if not isinstance(doc, dict):
+            continue
+        proposals = doc.get("proposals")
+        if not isinstance(proposals, list):
+            continue
+        label = f"gates/{path.parent.name}/proposals.json"
+        for proposal in proposals:
+            if not isinstance(proposal, dict):
+                continue
+            if "test_plan" not in proposal:
+                continue
+            ident = proposal.get("id")
+            ident = ident if isinstance(ident, str) and ident.strip() else "an unnamed proposal"
+            plan = proposal.get("test_plan")
+            if isinstance(plan, str):
+                if not plan.strip():
+                    bad.append(f"{label}: {ident} states a test_plan that says nothing")
+                continue
+            if not isinstance(plan, list):
+                continue
+            seen: list[str] = []
+            for entry in plan:
+                if not isinstance(entry, str) or not entry.strip():
+                    bad.append(f"{label}: {ident} states a test_plan step that says nothing")
+                    continue
+                stated = entry.strip()
+                if stated in seen:
+                    bad.append(f"{label}: {ident} states the same test_plan step twice")
+                else:
+                    seen.append(stated)
+    return bad
+
+
 def _timed_path_proof_says_what_it_checked_unbound(root) -> list[str]:
     """A record's ``timed_path_proof`` must be the lines of proof it claims.
 
@@ -26697,6 +26757,7 @@ def main() -> int:
     bad_hypothesis_is_the_lane_s_own_claim = _hypothesis_is_the_lane_s_own_claim_unbound(root)
     bad_not_filed_names_what_the_round_left_out = _not_filed_names_what_the_round_left_out_unbound(root)
     bad_timed_path_proof_says_what_it_checked = _timed_path_proof_says_what_it_checked_unbound(root)
+    bad_test_plan_says_how_it_would_be_tested = _test_plan_says_how_it_would_be_tested_unbound(root)
     bad_decision_refutes_only_what_it_filed = _decision_refutes_only_what_it_filed_unbound(root)
     bad_decision_lane_count_counts_its_filed_ids = _decision_lane_count_counts_its_filed_ids_unbound(root)
     bad_decision_is_taken_after_the_filing = _decision_is_taken_after_the_proposals_were_filed_unbound(root)
@@ -27587,6 +27648,9 @@ def main() -> int:
         (not bad_timed_path_proof_says_what_it_checked,
          "a record claims a proof of the timed path that proves nothing: "
          + "; ".join(bad_timed_path_proof_says_what_it_checked)),
+        (not bad_test_plan_says_how_it_would_be_tested,
+         "a proposal states a test plan that plans nothing: "
+         + "; ".join(bad_test_plan_says_how_it_would_be_tested)),
         (not bad_proposal_relation_is_stated,
          "a proposal states a relation that names nothing: "
          + "; ".join(bad_proposal_relation_is_stated)),
