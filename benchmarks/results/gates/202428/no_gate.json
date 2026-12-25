@@ -1,0 +1,59 @@
+{
+  "base_sha": "67f38cb31518352afdf86040de1d0ff86b9aa5ef",
+  "branch": "bench-dev-improved-202428-agent1",
+  "changed_files": [
+    "benchmarks/ledger/202428.json",
+    "benchmarks/results/GATE_REGISTRY.md",
+    "benchmarks/results/PERF_TREND.md",
+    "benchmarks/results/gate_registry.json",
+    "benchmarks/results/gates/202428/no_gate.json",
+    "benchmarks/results/gates/202428/proposals.json",
+    "benchmarks/results/gates/202428/proposals_decision.json",
+    "benchmarks/results/gates/202428/pytest.json",
+    "docs/CYCLE_RUNBOOK.md",
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_not_filed.py"
+  ],
+  "cycle": "202428",
+  "decision": "rejected",
+  "failure_reasons": [
+    "no_perf_claim"
+  ],
+  "kind": "no_gate",
+  "main_touched": false,
+  "one_variable": "not_filed: a round's not_filed list repeats no entry and shares no id with what the same record files",
+  "passed": false,
+  "perf_index": null,
+  "proposals": {
+    "approved": "202428-p5",
+    "filed": [
+      "202428-p1",
+      "202428-p2",
+      "202428-p3",
+      "202428-p4",
+      "202428-p5"
+    ],
+    "record": "benchmarks/results/gates/202428/proposals_decision.json"
+  },
+  "reason": "no perf claim: this cycle armed one read-only relation (a round's not_filed list must name distinct things it did not file -- 174 records file one and none repeats an entry, and the 136 that also name ids they filed share none) and the timed path is untouched -- no gate was run, so there is no perf_index to judge",
+  "regenerated_artifacts_by_publish": [
+    "benchmarks/results/GATE_REGISTRY.md",
+    "benchmarks/results/PERF_TREND.md",
+    "benchmarks/results/dashboard/dashboard.json",
+    "benchmarks/results/dashboard/index.html",
+    "benchmarks/results/dashboard/ledger-index.json",
+    "benchmarks/results/dashboard/live-cycles-data.js",
+    "benchmarks/results/dashboard/live.html",
+    "benchmarks/results/gate_registry.json"
+  ],
+  "schema_version": 1,
+  "test_suite": {
+    "artifact": "benchmarks/results/gates/202428/pytest.json",
+    "failed": 0,
+    "files": 459,
+    "passed": 7147
+  },
+  "timed_path_untouched": true,
+  "verdict": "rejected",
+  "gist": "not_filed 只读臂：条目互不重复，也不与同文档登记过的 id 重叠"
+}
