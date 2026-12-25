@@ -22,9 +22,9 @@
    "id": "081120-p2",
    "lane": "verification",
    "measured": {
-    "binds": 0,
+    "binds": 1,
     "breaks": 0,
-    "detail": "README 里的 42.3/5.5/25.9 tok/s 是另一台机器、另一套口径的探测，归档里没有对应条目；2.837× 与 versions/index.json 的 cumulative 一致（3 位小数），但版本 README 的倍数已有臂读 manifest"
+    "detail": "核到 1 条：README 的 2.837× 与 versions/index.json 的 cumulative 2.8371683108159402 在 3 位小数上一致，0 破；正文里的 42.3/5.5/25.9 tok/s 是另一台机器、另一套口径的探测，归档里没有对应条目，不作判读"
    },
    "one_variable": true,
    "read_only": true,
