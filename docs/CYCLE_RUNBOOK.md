@@ -60314,3 +60314,16 @@ ledger 里同名 `.txt`、gate 下同名普通文件都不算数，都会立刻�
   三张图的关系（每张都已有臂读，2 处/张，无缺口）；
   407 条 `_..._unbound` 臂里 8 条没有专门测试模块（都被相邻模块间接覆盖，写成"每条臂都有用例"
   会 8 处误报，不成不变式）。
+- 施工提交 `884bb8867`（T+2m14s，在 T+6 盒内）；产物+文档提交 `684af6406`；`prerelease` 上
+  cherry-pick -x 得 `3fa7a3044`、`684af6406`、`ae9becf8a`。第一遍切片先在
+  `test_check_release_state_runbook_sections_name_a_filed_cycle` 上红了一次——原因不是臂错，
+  而是我把 8.282 的结果段写在台账行之前，那条臂看到的正是"有小节、没归档的行"，补上
+  `benchmarks/ledger/082527.json` 后即绿（这也顺带证明它真的在跑）。
+- 切片：443 → 444 个文件（新增 1 个测试模块 15 个用例），`6933 + 15 = 6948`；
+  在产物已归档的树上实际全量切片 `6948 passed in 611.95s`，与预测一致。
+- `check_release_state.py --ref HEAD` → `problems: []`；
+  `check_evidence.py` → `RESULT: PASS`，`ERRORS: 0`，`WARNINGS: 1277`（基线 `1c2c5f22d` 实测 `1276`，
+  +1 即本轮自身的 A220 filed-approval 建议项；本轮 publish 会重写的三份登记表已预先登记进
+  `changed_files`，故没有上上轮那条 A317）。
+- 无 perf 主张，`perf_index: null`，ledger `decision: rejected`，`tl_signoff: REJECTED`，
+  版本链不推进（仍为 v011），B8 仍为 v011 冻结的 `78.76`。
