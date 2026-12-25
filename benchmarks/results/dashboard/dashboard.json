@@ -1,9 +1,9 @@
 {
- "generated_at": "2026-12-25T19:04:22+0800",
+ "generated_at": "2026-12-25T19:11:49+0800",
  "git": {
   "branch": "bench-dev-improved-190209-agent1",
-  "head_sha": "6827a1c6",
-  "head_subject": "bench(190209): arm the new_tests count against its own baseline"
+  "head_sha": "91372b36",
+  "head_subject": "190209: record the slice (456 files, 7108 passed, 12 new)"
  },
  "summary": {
   "cycles": 1825,

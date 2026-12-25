@@ -35,14 +35,11 @@
   },
   "reason": "no perf claim: this cycle armed one read-only relation (a record's integer new_tests must equal passed minus baseline.passed; 130 records, 0 breaks) and the timed path is untouched -- no gate was run, so there is no perf_index to judge",
   "regenerated_artifacts_by_publish": [
-    "benchmarks/results/GATE_REGISTRY.md",
-    "benchmarks/results/PERF_TREND.md",
     "benchmarks/results/dashboard/dashboard.json",
     "benchmarks/results/dashboard/index.html",
     "benchmarks/results/dashboard/ledger-index.json",
     "benchmarks/results/dashboard/live-cycles-data.js",
-    "benchmarks/results/dashboard/live.html",
-    "benchmarks/results/gate_registry.json"
+    "benchmarks/results/dashboard/live.html"
   ],
   "schema_version": 1,
   "test_suite": {

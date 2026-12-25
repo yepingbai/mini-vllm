@@ -11,5 +11,13 @@
   "passed": 7108,
   "scope": "the 456 files the previous round ran plus tests/test_check_release_state_new_tests_growth.py",
   "suite_size": 7108,
-  "recorded_at": "2026-12-25T19:12:30+08:00"
+  "recorded_at": "2026-12-25T19:12:30+08:00",
+  "published": {
+    "final_head": "91372b36aa7411962437384218320ff13d9d606b",
+    "final_tree": "81bf65c6028bfff1198cd0587560fe03e4a16af7",
+    "refs_containing": [
+      "refs/heads/bench-dev-improved-190209-agent1"
+    ],
+    "contract": "run-tree-sha/1"
+  }
 }
