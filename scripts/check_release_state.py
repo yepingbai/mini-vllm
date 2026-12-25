@@ -14006,6 +14006,47 @@ def _is_timed_path(entry: str) -> bool:
     return clean.startswith(("mini_vllm/", "scripts/run_gate", "scripts/bench", "benchmarks/bench_"))
 
 
+def _proposal_lane_is_a_stated_name_unbound(root) -> list[str]:
+    """A proposal that states ``lane`` must state it as a non-empty name.
+
+    ``lane`` is how a proposal says which of the round's read-only workers filed
+    it -- the one field that ties a filing to a seat at the table.  No arm read
+    it: the arms that walk proposals check ids, titles, relations, files,
+    counts and timed claims, so a proposal could file ``"lane": ""`` or
+    ``null`` and the round's record would show a filing with no author while
+    the archive kept the claim.  The lane vocabulary itself is free text (206
+    spellings across the archive), so this arm judges only that the name is
+    stated, not which name it is.
+
+    A proposal that states no ``lane`` at all is not judged -- 268 of the
+    archive's filings predate the key.
+
+    Measured: 1629 proposals state ``lane`` and all of them are non-empty
+    strings; 268 state none and are left alone.
+    """
+    bad = []
+    gates = root / "benchmarks" / "results" / "gates"
+    for path in sorted(gates.glob("*/proposals.json")):
+        doc = load(path)
+        proposals = doc.get("proposals") if isinstance(doc, dict) else doc
+        if not isinstance(proposals, list):
+            continue
+        for proposal in proposals:
+            if not isinstance(proposal, dict):
+                continue
+            if "lane" not in proposal:
+                continue
+            value = proposal["lane"]
+            if isinstance(value, str) and value.strip():
+                continue
+            bad.append(
+                f"gates/{path.parent.name}/proposals.json proposal "
+                f"{proposal.get('id')!r} states lane={value!r}, "
+                "which names no seat that filed it"
+            )
+    return bad
+
+
 def _receipt_gist_is_a_stated_line_unbound(root) -> list[str]:
     """A receipt that states ``gist`` must state it as a non-empty line.
 
@@ -26292,6 +26333,7 @@ def main() -> int:
     bad_transcribed_is_a_boolean = _transcribed_is_a_boolean_unbound(root)
     bad_proposal_relation_is_stated = _proposal_relation_is_stated_unbound(root)
     bad_receipt_gist_is_a_stated_line = _receipt_gist_is_a_stated_line_unbound(root)
+    bad_proposal_lane_is_a_stated_name = _proposal_lane_is_a_stated_name_unbound(root)
     bad_decision_refutes_only_what_it_filed = _decision_refutes_only_what_it_filed_unbound(root)
     bad_decision_lane_count_counts_its_filed_ids = _decision_lane_count_counts_its_filed_ids_unbound(root)
     bad_decision_is_taken_after_the_filing = _decision_is_taken_after_the_proposals_were_filed_unbound(root)
@@ -27158,6 +27200,9 @@ def main() -> int:
         (not bad_receipt_gist_is_a_stated_line,
          "a receipt states a gist that says nothing: "
          + "; ".join(bad_receipt_gist_is_a_stated_line)),
+        (not bad_proposal_lane_is_a_stated_name,
+         "a proposal states a lane that names no seat: "
+         + "; ".join(bad_proposal_lane_is_a_stated_name)),
         (not bad_proposal_relation_is_stated,
          "a proposal states a relation that names nothing: "
          + "; ".join(bad_proposal_relation_is_stated)),

@@ -60647,3 +60647,24 @@ ledger 里同名 `.txt`、gate 下同名普通文件都不算数，都会立刻�
 - 同轮被否的提案见 `proposals_decision.json`：`note`、`variable`、`delta`、`expected_effect`。
 - 无 perf 主张，`perf_index: null`，ledger `decision: rejected`，`tl_signoff: REJECTED`，
   版本链不推进（仍 v011），B8 仍为 v011 冻结的 `78.76`。
+
+## 8.296 172259 —— 写了 lane 的提案必须写一个非空的车道名
+
+- 取锁 17:22:59，分支 `bench-dev-improved-172259-agent1`，基线 `0ad9621bb`。
+- 探测（只读）：`lane` 是提案说明「我是哪个只读 worker 交的」的那个字段，也是把一份提案系到一个座位上的
+  唯一线索。而 `scripts/check_release_state.py` 里**没有任何臂读它**（既有臂读提案的 id、标题、relation、
+  文件、计数与 timed 主张），于是提案可以写 `"lane": ""` 或 `null`，这轮记录里就出现一份没有作者的提案，
+  档案仍把这句话留着。车道词表本身是自由文本（206 种拼法），所以本臂只判写没写一个车道，不判是哪个。
+- 先否掉三条更宽的口径：**268/1897 份提案根本没有 `lane` 键**（早期轮次按提案名分车道），
+  「每份都写」是历史格式差异；收据里的 `what` 只有 45 处、`finding` 只有 66 处可判，样本太薄撑不起臂。
+- 剩下的 `lane`：1629 处写了它，全部非空字符串，**0 破**。
+- 新臂 `_proposal_lane_is_a_stated_name_unbound`（插在 `_receipt_gist_is_a_stated_line_unbound` 之前，
+  接线紧随 `bad_receipt_gist_is_a_stated_line`，消息紧随其元组之后）。
+- 判读口径：只判写了 `lane` 的提案；值是 `strip()` 后非空的字符串才算车道名；空串、纯空白、`null`、
+  列表都不行；没写这个键的提案、不是对象的提案都不判。
+- 实测：1629 处 0 破，publish 之后重跑仍 0 破。
+- 新增用例 12 个全绿（`tests/test_check_release_state_proposal_lane.py`）。
+- 施工提交 `5131c7c53`（T+2m02s，在 T+6 盒内）。
+- 同轮被否的提案见 `proposals_decision.json`：`lane` 全写（268/1897 无键）、`what`（45 处）、`finding`（66 处）。
+- 无 perf 主张，`perf_index: null`，ledger `decision: rejected`，`tl_signoff: REJECTED`，
+  版本链不推进（仍 v011），B8 仍为 v011 冻结的 `78.76`。
