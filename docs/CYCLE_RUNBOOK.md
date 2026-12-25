@@ -61186,3 +61186,31 @@ ledger 里同名 `.txt`、gate 下同名普通文件都不算数，都会立刻�
 - 同轮被否的提案见 `proposals_decision.json`。
 - 无 perf 主张，`perf_index: null`，ledger `decision: rejected`，`tl_signoff: REJECTED`，
   版本链不推进（仍 v011），B8 仍为 v011 冻结的 `78.76`。
+
+## 8.318 043901 —— 提案的 lane 文件说的是它在替哪条 lane 说话
+
+- 取锁 04:39:01，分支 `bench-dev-improved-043901-agent1`，基线 `122b544a9`。
+- 探测（只读）：只读 lane 把自己的提案写成 `lane_<name>.json`，并写 `role`：这条 lane 被派去看引擎的哪一块。
+  八条 lane 交的是同一个形状，光看文件名看不出 `p3` 读的是线性算子还是分配器——`role` 空着、带空白要裁、
+  折成两行，就没人能把这条提案放回它的 lane 上。**此前没有任何臂读过这个键**（先 `grep '"role"'` 确认 0 引用）。
+- 先否掉四条同轮提案（同一轮内两份记录之间的回声）：收据 `proposals.filed` 与决策单 `filed` 相同（951 份里
+  **417 份**老记录不一致，早期只写 lane 名或顺序不同）；收据 `proposals.approved` 与决策单的 `approved.id`
+  相同（635 份里 **33 份**一边写 `1` 或 `lane8`）；`proposals.record` 指向同目录的决策单（921 份里
+  **212 份**指着 `.orchestrator/proposals/...`）；批准的 id 不出现在 `rejected` 里（1065 份里 **3 份**
+  同一条既批准又否掉）。
+- 剩下这一条：**88 份 lane 文件写了 `role`，每一份都是非空单行、无首尾空白**，0 破、**不需要任何例外集合**。
+  没有这个键的收据 / 账本 / 决策单不判；`confidence` / `below_bar` 本轮不读。
+- 另记一条本轮否掉的候选：`below_bar == (perf_index_max < 1.03)`（88 份有这两个字段）——**20 份**对不上
+  （`025057/p2` 写 1.04507 却 `below_bar: true`，`035303/p6..p8` 写 1.0 却 `false`），说明各 lane 的 bar 口径
+  不统一，这条关系不成不变式，不立臂。
+- 新臂 `_each_lane_file_states_its_own_role_unbound`（插在
+  `_the_authored_file_list_states_its_own_rule_unbound` 之前，接线紧随
+  `bad_the_authored_file_list_states_its_own_rule`，消息紧随其元组之后）。
+- 判读口径：只判带 `role` 的 `gates/<run>/*.json`——键不在不判；非文本按“不是文本”报；纯空白按“说不清”报；
+  首尾空白按“有空白要裁”报；折行按“折成第二行”报。
+- 实测：88 份 0 破，publish 之后重跑仍 0 破。
+- 新增用例 13 个全绿（`tests/test_check_release_state_lane_role.py`；先确认该路径不存在，避免上轮那样的撞名）。
+- 施工提交 `a0240d346`（T+2m12s，在 T+6 盒内）。
+- 同轮被否的提案见 `proposals_decision.json`。
+- 无 perf 主张，`perf_index: null`，ledger `decision: rejected`，`tl_signoff: REJECTED`，
+  版本链不推进（仍 v011），B8 仍为 v011 冻结的 `78.76`。
