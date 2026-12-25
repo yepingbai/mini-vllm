@@ -14006,6 +14006,67 @@ def _is_timed_path(entry: str) -> bool:
     return clean.startswith(("mini_vllm/", "scripts/run_gate", "scripts/bench", "benchmarks/bench_"))
 
 
+def _not_filed_names_what_the_round_left_out_unbound(root) -> list[str]:
+    """A round's ``not_filed`` list must name distinct things it did not file.
+
+    ``not_filed`` is how a round says what it looked at and passed over: the
+    candidate a lane measured and dropped, the finding somebody else owns.  The
+    list is prose ids typed by hand, so the same entry twice reads as two
+    candidates; and an entry that also appears in ``filed`` -- or among the
+    proposals the same document registers -- says the round both filed it and
+    left it out, which cannot be true of one thing.
+
+    Read one relation per document: the string entries of ``not_filed`` must
+    not repeat, and none of them may be an id the same document files.
+
+    Measured: 174 records file a ``not_filed`` list and not one of them repeats
+    an entry; the 136 that also name ids they filed share no id with it.
+
+    Not judged: a document without ``not_filed``, a ``not_filed`` that is not a
+    list, an empty list, and an entry that is not a non-empty string -- silence
+    is not disagreement.
+    """
+    bad: list[str] = []
+    docs: list[tuple[str, Path]] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    if gates.is_dir():
+        for path in sorted(gates.glob("*/*.json")):
+            docs.append((f"gates/{path.parent.name}/{path.name}", path))
+    ledger = Path(root) / "benchmarks" / "ledger"
+    if ledger.is_dir():
+        for path in sorted(ledger.glob("*.json")):
+            docs.append((f"ledger/{path.name}", path))
+    for name, path in docs:
+        doc = load(path)
+        if not isinstance(doc, dict):
+            continue
+        left = doc.get("not_filed")
+        if not isinstance(left, list):
+            continue
+        seen: list[str] = []
+        for entry in left:
+            if not isinstance(entry, str) or not entry.strip():
+                continue
+            stated = entry.strip()
+            if stated in seen:
+                bad.append(f"{name}: it lists {stated} as not filed twice")
+            else:
+                seen.append(stated)
+        filed = doc.get("filed")
+        filed_ids = {x.strip() for x in filed if isinstance(x, str)} if isinstance(filed, list) else set()
+        proposals = doc.get("proposals")
+        if isinstance(proposals, list):
+            filed_ids |= {
+                proposal.get("id").strip()
+                for proposal in proposals
+                if isinstance(proposal, dict) and isinstance(proposal.get("id"), str)
+            }
+        for stated in seen:
+            if stated in filed_ids:
+                bad.append(f"{name}: it lists {stated} as not filed and files it as well")
+    return bad
+
+
 def _hypothesis_is_the_lane_s_own_claim_unbound(root) -> list[str]:
     """A lane's ``hypothesis`` must be its own claim, stated once per round.
 
@@ -26576,6 +26637,7 @@ def main() -> int:
     bad_new_tests_counts_the_growth_over_its_own_baseline = _new_tests_counts_the_growth_over_its_own_baseline_unbound(root)
     bad_proposal_why_is_its_own_sentence = _proposal_why_is_its_own_sentence_unbound(root)
     bad_hypothesis_is_the_lane_s_own_claim = _hypothesis_is_the_lane_s_own_claim_unbound(root)
+    bad_not_filed_names_what_the_round_left_out = _not_filed_names_what_the_round_left_out_unbound(root)
     bad_decision_refutes_only_what_it_filed = _decision_refutes_only_what_it_filed_unbound(root)
     bad_decision_lane_count_counts_its_filed_ids = _decision_lane_count_counts_its_filed_ids_unbound(root)
     bad_decision_is_taken_after_the_filing = _decision_is_taken_after_the_proposals_were_filed_unbound(root)
@@ -27460,6 +27522,9 @@ def main() -> int:
         (not bad_hypothesis_is_the_lane_s_own_claim,
          "a lane states a hypothesis that is not its own claim: "
          + "; ".join(bad_hypothesis_is_the_lane_s_own_claim)),
+        (not bad_not_filed_names_what_the_round_left_out,
+         "a record lists what it left out in a way its own filing contradicts: "
+         + "; ".join(bad_not_filed_names_what_the_round_left_out)),
         (not bad_proposal_relation_is_stated,
          "a proposal states a relation that names nothing: "
          + "; ".join(bad_proposal_relation_is_stated)),
