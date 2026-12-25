@@ -14044,6 +14044,60 @@ breach would fail the archive for records nobody can now edit.
 """
 
 
+FLAKE_RUN_COUNT_GRANDFATHERED = {"105523"}
+"""One legacy record files a ``flake`` block without a run count.
+
+``105523/pytest.json`` reports its flake as a ``result`` string -- a red run and
+a rerun, both quoted -- but never states how many runs the cycle spent.  The
+finding is real and stays advisory: the round is already published, so reading
+it as a breach would fail the archive for a record nobody can now edit.
+"""
+
+
+def _flake_record_says_how_many_runs_it_spent_unbound(root) -> list[str]:
+    """A pytest record that reports a flake says how many runs it spent.
+
+    A record that carries a ``flake`` block says what the cycle did about a
+    flaky node: the result, and how many full runs this cycle was willing to
+    spend on it.  Without the run count a green earned on one run reads exactly
+    like a green earned on two, which is the one thing the block exists to keep
+    apart.
+
+    Read one relation per record: ``runs_this_cycle`` must be a positive whole
+    number -- ``True`` is not a count, ``0`` runs is not a count, and prose is
+    not a count.
+
+    Measured: 65 pytest records carry a ``flake`` block; 64 state
+    ``runs_this_cycle`` as a positive int (59 spend one run, 5 spend two), and
+    ``105523`` reports its flake as a result string with no run count.
+
+    Not judged: a pytest record with no ``flake`` block -- 1689 of the 1754
+    records are in that position, and silence about a flake is not a claim
+    about one -- nor the wording of ``result``, which other arms read.  The one
+    round that filed a flake without a count is published and stays advisory.
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    if not gates.is_dir():
+        return bad
+    for path in sorted(gates.glob("*/pytest.json")):
+        if path.parent.name in FLAKE_RUN_COUNT_GRANDFATHERED:
+            continue
+        doc = load(path)
+        if not isinstance(doc, dict):
+            continue
+        if "flake" not in doc:
+            continue
+        flake = doc.get("flake")
+        if not isinstance(flake, dict):
+            continue
+        label = f"{path.parent.name}/{path.name}"
+        runs = flake.get("runs_this_cycle")
+        if isinstance(runs, bool) or not isinstance(runs, int) or runs < 1:
+            bad.append(f"{label}: reports a flake without saying how many runs it spent")
+    return bad
+
+
 def _defect_provenance_says_where_it_came_from_unbound(root) -> list[str]:
     """A round's ``defect_provenance`` says where the defect came from.
 
@@ -27475,6 +27529,7 @@ def main() -> int:
     bad_ceiling_estimate_states_how_far_it_could_go = _ceiling_estimate_states_how_far_it_could_go_unbound(root)
     bad_each_verdict_says_why = _each_verdict_says_why_unbound(root)
     bad_defect_provenance_says_where_it_came_from = _defect_provenance_says_where_it_came_from_unbound(root)
+    bad_flake_record_says_how_many_runs_it_spent = _flake_record_says_how_many_runs_it_spent_unbound(root)
     bad_decision_refutes_only_what_it_filed = _decision_refutes_only_what_it_filed_unbound(root)
     bad_decision_lane_count_counts_its_filed_ids = _decision_lane_count_counts_its_filed_ids_unbound(root)
     bad_decision_is_taken_after_the_filing = _decision_is_taken_after_the_proposals_were_filed_unbound(root)
@@ -28401,6 +28456,9 @@ def main() -> int:
         (not bad_defect_provenance_says_where_it_came_from,
          "a record states a defect provenance that says nothing: "
          + "; ".join(bad_defect_provenance_says_where_it_came_from)),
+        (not bad_flake_record_says_how_many_runs_it_spent,
+         "a pytest record reports a flake without saying how many runs it spent: "
+         + "; ".join(bad_flake_record_says_how_many_runs_it_spent)),
         (not bad_proposal_relation_is_stated,
          "a proposal states a relation that names nothing: "
          + "; ".join(bad_proposal_relation_is_stated)),
