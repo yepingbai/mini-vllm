@@ -61078,3 +61078,29 @@ ledger 里同名 `.txt`、gate 下同名普通文件都不算数，都会立刻�
 - 同轮被否的提案见 `proposals_decision.json`。
 - 无 perf 主张，`perf_index: null`，ledger `decision: rejected`，`tl_signoff: REJECTED`，
   版本链不推进（仍 v011），B8 仍为 v011 冻结的 `78.76`。
+
+## 8.314 022051 —— 提案的 verdicts 每一条判词都说清了为什么
+
+- 取锁 02:20:51，分支 `bench-dev-improved-022051-agent1`，基线 `20b816568`。
+- 探测（只读）：`verdicts` 是这一轮对自己排出去的 lane 下的判词——只有判词没有理由，读者就不知道它凭什么结束在
+  那里。理由写成空串、带首尾空白要裁、折成两行，都立不住这条判词；连判词都没有的条目就更不是判词。
+  **此前没有任何臂读过这个键。**
+- 先否掉四条同轮提案（同一轮内两份记录之间的回声）：收据 `proposals.filed` 与决策单 `filed` 相同（525 份里
+  **4 份**老记录连顺序都不同）；收据 `proposals.approved` 与决策单的 `approved.id` 相同（631 份里 **33 份**
+  一边写 `1` 或 `lane8`）；`proposals.record` 指向同目录的决策单（904 份里 **199 份**指着
+  `.orchestrator/proposals/...`）；批准的 id 不出现在 `rejected` 里（305 份里 **3 份**同一条既批准又否掉）。
+- 剩下的 `verdicts`：**32 份写成条目清单，236 条理由全部非空单行、无首尾空白**，0 破。唯一一处缺理由的是
+  `124836` 的一条条目——已收进 `VERDICT_REASON_GRANDFATHERED` 作例外。另有 28 份把 `verdicts` 写成映射，
+  本轮不判。
+- 新臂 `_each_verdict_says_why_unbound`（插在
+  `_ceiling_estimate_states_how_far_it_could_go_unbound` 之前，接线紧随
+  `bad_ceiling_estimate_states_how_far_it_could_go`，消息紧随其元组之后）。
+- 判读口径：只判条目清单写法——键不在不判；映射写法不判；条目不是 dict 不判；缺 `reason` 键不判（另有 arm 管
+  键名）；理由不是字符串不判；缺 `verdict` 按“没说判词”报；空理由按“没说为什么”报；首尾空白按“有空白要裁”报；
+  折行按“折成第二行”报。
+- 实测：236 条 0 破（例外只有 124836），publish 之后重跑仍 0 破。
+- 新增用例 13 个全绿（`tests/test_check_release_state_verdict_reason.py`）。
+- 施工提交 `1546f3e58`（T+0m28s，在 T+6 盒内）。
+- 同轮被否的提案见 `proposals_decision.json`。
+- 无 perf 主张，`perf_index: null`，ledger `decision: rejected`，`tl_signoff: REJECTED`，
+  版本链不推进（仍 v011），B8 仍为 v011 冻结的 `78.76`。
