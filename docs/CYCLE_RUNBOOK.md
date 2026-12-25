@@ -60830,3 +60830,28 @@ ledger 里同名 `.txt`、gate 下同名普通文件都不算数，都会立刻�
 - 同轮被否的提案见 `proposals_decision.json`。
 - 无 perf 主张，`perf_index: null`，ledger `decision: rejected`，`tl_signoff: REJECTED`，
   版本链不推进（仍 v011），B8 仍为 v011 冻结的 `78.76`。
+
+## 8.304 212302 —— test_plan 写的是它自己那几步
+
+- 取锁 21:23:02，分支 `bench-dev-improved-212302-agent1`，基线 `385f66b5e`。
+- 探测（只读）：`test_plan` 是 lane 在花掉这一轮唯一的变量之前，先写下“怎么证明这条断言真假”的那几
+  步。写成空串、或列表里夹一个空行，等于没有计划；同一行写两次，是把一步读成两步。**此前没有任何臂
+  读过这个键。**
+- 先否掉四条同轮提案（都是同一轮内两份记录之间的回声）：收据 `proposals.filed` 与决策单 `filed` 相同
+  （511 份里 **4 份**老记录连顺序都不同）；收据 `proposals.approved` 与决策单的 `approved.id` 相同
+  （588 份里 **33 份**一边写 `1` 或 `lane8`）；`proposals.record` 指向同目录的决策单（695 份里 **210
+  份**指着 `.orchestrator/proposals/...`）；批准的 id 不出现在 `rejected` 里（512 份里 **3 份**同一条既
+  批准又否掉）。四条都栽在收录时改过路径、老记录口径不统一上。
+- 剩下的 `test_plan`：**477 份字符串全部非空**；**15 份列表的每一条都是非空字符串**；其中两步以上的
+  **14 张列表没有一张重复同一步**，0 破。
+- 新臂 `_test_plan_says_how_it_would_be_tested_unbound`（插在
+  `_timed_path_proof_says_what_it_checked_unbound` 之前，接线紧随
+  `bad_timed_path_proof_says_what_it_checked`，消息紧随其元组之后）。
+- 判读口径：只判写了这个键的提案——键不在不判；键在而不是字符串/列表（7 份是 dict）不判；空串、列表
+  里的空行与非字符串条目要判；列表重复按先出现的那条报。
+- 实测：492 份 0 破，publish 之后重跑仍 0 破。
+- 新增用例 13 个全绿（`tests/test_check_release_state_test_plan.py`）。
+- 施工提交 `8c5f24124`（T+2m11s，在 T+6 盒内）。
+- 同轮被否的提案见 `proposals_decision.json`。
+- 无 perf 主张，`perf_index: null`，ledger `decision: rejected`，`tl_signoff: REJECTED`，
+  版本链不推进（仍 v011），B8 仍为 v011 冻结的 `78.76`。

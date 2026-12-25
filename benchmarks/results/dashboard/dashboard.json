@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-25T21:03:35+0800",
+ "generated_at": "2026-12-25T21:32:57+0800",
  "git": {
-  "branch": "bench-dev-improved-205334-agent1",
-  "head_sha": "2c92f0c7",
-  "head_subject": "bench(205334): arm the timed-path proof against its own lines"
+  "branch": "bench-dev-improved-212302-agent1",
+  "head_sha": "8c5f2412",
+  "head_subject": "bench(212302): arm a proposal's test_plan against its own steps"
  },
  "summary": {
-  "cycles": 1829,
+  "cycles": 1830,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 1.0995477010754384,
@@ -21959,6 +21959,18 @@
    "n": 1829,
    "run_id": "205334",
    "created_at": "2026-12-25T20:56:00+08:00",
+   "decision": "rejected",
+   "perf_index": null,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 1830,
+   "run_id": "212302",
+   "created_at": "2026-12-25T21:25:25+08:00",
    "decision": "rejected",
    "perf_index": null,
    "cumulative": 2.8371683108159402,

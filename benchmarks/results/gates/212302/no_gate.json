@@ -1,0 +1,60 @@
+{
+  "base_sha": "385f66b5e533f732f7f75ae96a3e79e7ff7aee65",
+  "branch": "bench-dev-improved-212302-agent1",
+  "changed_files": [
+    "benchmarks/ledger/212302.json",
+    "benchmarks/results/GATE_REGISTRY.md",
+    "benchmarks/results/PERF_TREND.md",
+    "benchmarks/results/gate_registry.json",
+    "benchmarks/results/gates/212302/no_gate.json",
+    "benchmarks/results/gates/212302/proposals.json",
+    "benchmarks/results/gates/212302/proposals_decision.json",
+    "benchmarks/results/gates/212302/pytest.json",
+    "docs/CYCLE_RUNBOOK.md",
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_test_plan.py"
+  ],
+  "cycle": "212302",
+  "decision": "rejected",
+  "failure_reasons": [
+    "no_perf_claim"
+  ],
+  "kind": "no_gate",
+  "main_touched": false,
+  "one_variable": "test_plan: a proposal's test_plan states non-empty steps and never the same step twice",
+  "passed": false,
+  "perf_index": null,
+  "proposals": {
+    "approved": "212302-p5",
+    "filed": [
+      "212302-p1",
+      "212302-p2",
+      "212302-p3",
+      "212302-p4",
+      "212302-p5"
+    ],
+    "record": "benchmarks/results/gates/212302/proposals_decision.json"
+  },
+  "reason": "no perf claim: this cycle armed one read-only relation (a proposal's test_plan must say how the claim would be tested -- 477 string plans all say something, 15 list plans hold only non-empty steps and repeat none) and the timed path is untouched -- no gate was run, so there is no perf_index to judge",
+  "regenerated_artifacts_by_publish": [
+    "benchmarks/results/GATE_REGISTRY.md",
+    "benchmarks/results/PERF_TREND.md",
+    "benchmarks/results/dashboard/dashboard.json",
+    "benchmarks/results/dashboard/index.html",
+    "benchmarks/results/dashboard/ledger-index.json",
+    "benchmarks/results/dashboard/live-cycles-data.js",
+    "benchmarks/results/dashboard/live.html",
+    "benchmarks/results/gate_registry.json"
+  ],
+  "schema_version": 1,
+  "test_suite": {
+    "artifact": "benchmarks/results/gates/212302/pytest.json",
+    "failed": 0,
+    "files": 461,
+    "passed": 7173
+  },
+  "timed_path_untouched": true,
+  "verdict": "rejected",
+  "gist": "test_plan 只读臂：计划步骤必须非空，同一步不得写两次",
+  "timed_path_proof": "`git diff --stat` over mini_vllm/ and benchmarks/ shows only the checker, one new test module and the round's own artifacts; scripts/check_release_state.py gained one read-only arm and its wiring."
+}
