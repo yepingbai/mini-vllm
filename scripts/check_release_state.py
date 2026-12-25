@@ -14006,6 +14006,65 @@ def _is_timed_path(entry: str) -> bool:
     return clean.startswith(("mini_vllm/", "scripts/run_gate", "scripts/bench", "benchmarks/bench_"))
 
 
+def _proposal_why_is_its_own_sentence_unbound(root) -> list[str]:
+    """A proposal's ``why`` must be a sentence of its own, not its title again.
+
+    Each proposal states a ``title`` -- what it would change -- and a ``why``:
+    the reason the round should spend its one variable on it.  When the reason
+    is the title copied across, the record gives a reader no reason at all; and
+    when two lanes in one round state the same sentence, the filing is
+    template boilerplate rather than two findings.
+
+    Read one relation per proposal: where ``why`` is present it must be a
+    non-empty string; where a ``title`` is present as well the two sentences
+    must differ; and within one round no two proposals may state the same
+    ``why``.
+
+    Measured: 555 proposals state ``why`` and all of them say something; the
+    501 that also state a title all say something other than it, and the 186
+    rounds that file two or more reasons repeat none of them.
+
+    Not judged: a proposal that does not state a ``why`` at all (the key is
+    newer than the archive) and a round with fewer than two reasons -- the
+    absence of a key is silence, while a key holding nothing is a statement
+    that says nothing.
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    if not gates.is_dir():
+        return bad
+    for path in sorted(gates.glob("*/proposals.json")):
+        doc = load(path)
+        if not isinstance(doc, dict):
+            continue
+        proposals = doc.get("proposals")
+        if not isinstance(proposals, list):
+            continue
+        label = f"gates/{path.parent.name}/proposals.json"
+        seen: dict[str, str] = {}
+        for proposal in proposals:
+            if not isinstance(proposal, dict):
+                continue
+            if "why" not in proposal:
+                continue
+            why = proposal.get("why")
+            ident = proposal.get("id")
+            ident = ident if isinstance(ident, str) and ident.strip() else "an unnamed proposal"
+            if not isinstance(why, str) or not why.strip():
+                bad.append(f"{label}: {ident} states a why that says nothing")
+                continue
+            stated = why.strip()
+            title = proposal.get("title")
+            if isinstance(title, str) and title.strip() and stated == title.strip():
+                bad.append(f"{label}: {ident} gives its title as the reason to do it")
+            other = seen.get(stated)
+            if other is not None:
+                bad.append(f"{label}: {ident} states the same reason as {other}")
+            else:
+                seen[stated] = ident
+    return bad
+
+
 def _new_tests_counts_the_growth_over_its_own_baseline_unbound(root) -> list[str]:
     """A record's integer ``new_tests`` must be the growth over its baseline.
 
@@ -26467,6 +26526,7 @@ def main() -> int:
     bad_ledger_schema_version_is_the_known_one = _ledger_schema_version_is_the_known_one_unbound(root)
     bad_claim_is_a_stated_sentence = _claim_is_a_stated_sentence_unbound(root)
     bad_new_tests_counts_the_growth_over_its_own_baseline = _new_tests_counts_the_growth_over_its_own_baseline_unbound(root)
+    bad_proposal_why_is_its_own_sentence = _proposal_why_is_its_own_sentence_unbound(root)
     bad_decision_refutes_only_what_it_filed = _decision_refutes_only_what_it_filed_unbound(root)
     bad_decision_lane_count_counts_its_filed_ids = _decision_lane_count_counts_its_filed_ids_unbound(root)
     bad_decision_is_taken_after_the_filing = _decision_is_taken_after_the_proposals_were_filed_unbound(root)
@@ -27345,6 +27405,9 @@ def main() -> int:
         (not bad_new_tests_counts_the_growth_over_its_own_baseline,
          "a record's new tests do not count the growth its own counts show: "
          + "; ".join(bad_new_tests_counts_the_growth_over_its_own_baseline)),
+        (not bad_proposal_why_is_its_own_sentence,
+         "a proposal gives a reason that is not its own: "
+         + "; ".join(bad_proposal_why_is_its_own_sentence)),
         (not bad_proposal_relation_is_stated,
          "a proposal states a relation that names nothing: "
          + "; ".join(bad_proposal_relation_is_stated)),

@@ -1,0 +1,56 @@
+{
+  "base_sha": "48f9be016f3cff8e549aab731fbe493547652fd7",
+  "branch": "bench-dev-improved-192438-agent1",
+  "changed_files": [
+    "benchmarks/ledger/192438.json",
+    "benchmarks/results/GATE_REGISTRY.md",
+    "benchmarks/results/PERF_TREND.md",
+    "benchmarks/results/gate_registry.json",
+    "benchmarks/results/gates/192438/no_gate.json",
+    "benchmarks/results/gates/192438/proposals.json",
+    "benchmarks/results/gates/192438/proposals_decision.json",
+    "benchmarks/results/gates/192438/pytest.json",
+    "docs/CYCLE_RUNBOOK.md",
+    "scripts/check_release_state.py",
+    "tests/test_check_release_state_proposal_why.py"
+  ],
+  "cycle": "192438",
+  "decision": "rejected",
+  "failure_reasons": [
+    "no_perf_claim"
+  ],
+  "kind": "no_gate",
+  "main_touched": false,
+  "one_variable": "proposal why: a proposal's why is its own sentence, not its title repeated and not another lane's line",
+  "passed": false,
+  "perf_index": null,
+  "proposals": {
+    "approved": "192438-p5",
+    "filed": [
+      "192438-p1",
+      "192438-p2",
+      "192438-p3",
+      "192438-p4",
+      "192438-p5"
+    ],
+    "record": "benchmarks/results/gates/192438/proposals_decision.json"
+  },
+  "reason": "no perf claim: this cycle armed one read-only relation (a proposal's why must be a sentence of its own -- 555 state one, the 501 with a title none of them copy it, and the 186 rounds filing two or more reasons repeat none) and the timed path is untouched -- no gate was run, so there is no perf_index to judge",
+  "regenerated_artifacts_by_publish": [
+    "benchmarks/results/dashboard/dashboard.json",
+    "benchmarks/results/dashboard/index.html",
+    "benchmarks/results/dashboard/ledger-index.json",
+    "benchmarks/results/dashboard/live-cycles-data.js",
+    "benchmarks/results/dashboard/live.html"
+  ],
+  "schema_version": 1,
+  "test_suite": {
+    "artifact": "benchmarks/results/gates/192438/pytest.json",
+    "failed": 0,
+    "files": 457,
+    "passed": 7121
+  },
+  "timed_path_untouched": true,
+  "verdict": "rejected",
+  "gist": "提案 why 只读臂：why 必须是自己的一句理由，既不抄标题也不与同轮重复"
+}
