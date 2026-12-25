@@ -1,0 +1,63 @@
+{
+  "branch": "bench-dev-improved-092516-agent1",
+  "cycle": "092516",
+  "filed_at": "2026-12-25T09:26:45+08:00",
+  "proposals": [
+    {
+      "filed_at": "2026-12-25T09:26:45+08:00",
+      "id": "092516-p1",
+      "lane": "release",
+      "measured": {
+        "binds": 2,
+        "breaks": 0,
+        "detail": "live-cycles-data.js 的 built_at=2026-12-25T09:07:31+0800、live.html seed 的 built_at 同刻，都晚于最新台账行 2026-12-25T09:00:46+0800；而既有的 _regenerated_boards_are_stamped_after_the_rows_they_summarize 只读 dashboard.json / ledger-index.json / gate_registry.json 三块板，这两处重生成的页不在其中"
+      },
+      "one_variable": true,
+      "read_only": true,
+      "relation": "dashboard/live-cycles-data.js 与 live.html 内嵌 seed 的 built_at -> benchmarks/ledger 最新行的 created_at",
+      "title": "自带快照的页必须在它所汇总的行之后打戳"
+    },
+    {
+      "filed_at": "2026-12-25T09:26:45+08:00",
+      "id": "092516-p2",
+      "lane": "roster",
+      "measured": {
+        "binds": 4,
+        "breaks": 4,
+        "detail": "72 个轮次目录里 lane_pN 编号无缺口（0 缺），但已有臂 _..._lane_numbers... 在读同一事实；lane 文件 id 出现在同目录 proposals.json 的只有 40/572，另 4 个文件名后缀不是纯数字（064226 的 p1insitu/p2bodysweep/p3spec/p4bar）"
+      },
+      "one_variable": true,
+      "read_only": true,
+      "relation": "gates/<run>/lane_pN.json 的编号与 id -> 同目录 proposals.json",
+      "title": "八道读取通道的花名册必须无缺口"
+    },
+    {
+      "filed_at": "2026-12-25T09:26:45+08:00",
+      "id": "092516-p3",
+      "lane": "tests",
+      "measured": {
+        "binds": 190,
+        "breaks": 0,
+        "detail": "1722 行里 190 处 baseline.files 不等于上一轮 files（并行分支各自从不同基线起跑），这条『基线文件数是单链』命题被否，190 条差异即为绑定记录，故不作为不变式提交"
+      },
+      "one_variable": true,
+      "read_only": true,
+      "relation": "gates/*/pytest.json 的 baseline.files -> 更早一轮的 files",
+      "title": "切片基线文件数是否成链"
+    },
+    {
+      "filed_at": "2026-12-25T09:26:45+08:00",
+      "id": "092516-p4",
+      "lane": "provenance",
+      "measured": {
+        "binds": 2168,
+        "breaks": 0,
+        "detail": "1698 个 no_gate 目录里 2168 处三份兄弟产物互相不齐（历史轮次未写 test_suite 或写法不同），『同轮三份产物互洽』命题被否，2168 条差异即为绑定记录"
+      },
+      "one_variable": true,
+      "read_only": true,
+      "relation": "no_gate.json / pytest.json / proposals_decision.json 三份兄弟文件的 base_sha 与切片计数",
+      "title": "同轮三份产物是否互相自洽"
+    }
+  ]
+}

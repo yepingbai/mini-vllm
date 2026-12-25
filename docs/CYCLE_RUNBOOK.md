@@ -60366,3 +60366,29 @@ ledger 里同名 `.txt`、gate 下同名普通文件都不算数，都会立刻�
   `check_release_state.py --ref HEAD` → `problems: []`；
   `check_evidence.py` → `RESULT: PASS`，`ERRORS: 0`，`WARNINGS: 1278`（基线 `8915677ac`
   实测 `1277`，+1 即本轮自身的 A220 filed-approval 建议项）。
+
+## 8.284 第 092516 轮：自带快照的自生成页，戳必须晚于它所汇总的行
+
+- 探测（取锁后，只读）：`dashboard/live-cycles-data.js` 与 `dashboard/live.html` 内嵌 seed 都自带
+  `built_at`（两者 `2026-12-25T09:07:31+0800`），是 publish 每次重生成的页；而既有的戳序臂
+  `_regenerated_boards_are_stamped_after_the_rows_they_summarize_unbound` 只读
+  `dashboard.json` / `ledger-index.json` / `gate_registry.json` 三块 json 板——这两处重生成的页
+  是唯一没人对过戳的重生成产物，页面可以停在上一次的账上却看着像当前。
+- 新臂 `_seeded_pages_are_stamped_after_the_rows_they_summarize_unbound`（插在戳序臂之前，
+  接线紧随 `bad_regenerated_boards_are_stamped_after_the_rows_they_summarize`，消息紧随其元组）。
+- 判读口径：两页的 `built_at` 必须不早于 `benchmarks/ledger` 里最新一行的 `created_at`；
+  戳必须带偏移（不带偏移无法与台账排序）；页面缺失、戳缺失不判。
+- 实测：两页戳 `09:07:31` 都晚于最新行 `09:00:46`，偏移齐备，0 破；publish 之后重跑仍 0 破。
+- 新增用例 13 个全绿（`tests/test_check_release_state_seeded_page_stamps.py`，
+  最后两个用例分别验接线与跑真实归档）。
+- 同轮被否的提案：八道通道花名册的编号与 id 对齐（编号无缺口那条已有臂在读；id 对齐 532/572
+  不成立，另 4 个文件名后缀不是纯数字）；切片基线文件数成链（1722 行里 190 处不符）；
+  同轮三份产物互洽（2168 处不符）。后两条按"命题被否、差异即绑定"记 `binds` 不记 `breaks`
+  ——`_proposal_measurement_counts_its_own_binding_unbound` 只允许 `breaks <= binds`，
+  第一版把它们写成 `breaks: 190/2168` 时切片红了一条，改成绑定数后即绿。
+- 施工提交 `0b6199986`（T+1m21s，在 T+6 盒内）。第一遍切片 3 红
+  （`test_check_evidence_scan_scope` / `..._landed_files_in_tree` / `..._proposal_measurement`）
+  都在产物一侧，补齐 `pytest.json` 与提案计数后只剩提案计数那一条，改完即绿。
+- 切片：445 → 446 个文件（新增 1 个测试模块 13 个用例），`6963 + 13 = 6976`。
+- 无 perf 主张，`perf_index: null`，ledger `decision: rejected`，`tl_signoff: REJECTED`，
+  版本链不推进（仍为 v011），B8 仍为 v011 冻结的 `78.76`。

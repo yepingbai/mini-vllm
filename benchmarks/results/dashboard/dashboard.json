@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-25T09:07:31+0800",
+ "generated_at": "2026-12-25T09:26:51+0800",
  "git": {
-  "branch": "bench-dev-improved-085939-agent1",
-  "head_sha": "9f5d6fab",
-  "head_subject": "bench: a live page's offline seed must be the versions tree it ships beside"
+  "branch": "bench-dev-improved-092516-agent1",
+  "head_sha": "0b619998",
+  "head_subject": "bench: a page that ships its own snapshot must be stamped after the rows in it"
  },
  "summary": {
-  "cycles": 1809,
+  "cycles": 1810,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 1.0995477010754384,
@@ -21719,6 +21719,18 @@
    "n": 1809,
    "run_id": "085939",
    "created_at": "2026-12-25T09:00:46+0800",
+   "decision": "rejected",
+   "perf_index": null,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 1810,
+   "run_id": "092516",
+   "created_at": "2026-12-25T09:26:45+08:00",
    "decision": "rejected",
    "perf_index": null,
    "cumulative": 2.8371683108159402,
