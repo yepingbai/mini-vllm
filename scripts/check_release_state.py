@@ -14054,6 +14054,58 @@ it as a breach would fail the archive for a record nobody can now edit.
 """
 
 
+def _an_end_to_end_rate_does_not_beat_the_decode_rate_unbound(root) -> list[str]:
+    """An end-to-end rate cannot exceed the decode rate it contains.
+
+    Probe rounds record two rates for the same rows: ``decode_tok_s``, measured
+    over the decode phase, and ``out_tok_s``, measured over the whole request.
+    The whole request contains the decode phase plus the prefill that preceded
+    it, so the rate taken over the whole can never be the larger of the two.  A
+    row where it is the larger says the two numbers were not taken from the same
+    run -- and a reader who quotes the bigger one as the engine's throughput is
+    quoting a rate its own decode phase did not reach.
+
+    Read one statement per row: ``out_tok_s`` must not exceed ``decode_tok_s``.
+
+    Measured: 2688 rows across 156 of the rounds' documents state both rates,
+    and not one of them has the end-to-end rate above the decode rate -- 0
+    breaks.
+
+    Not judged: a row that states one rate without the other (a rate with
+    nothing to hold it beside), either rate that is not a number, and every
+    other field in the same rows.
+    """
+    bad: list[str] = []
+    gates = Path(root) / "benchmarks" / "results" / "gates"
+    if not gates.is_dir():
+        return bad
+    for path in sorted(gates.glob("*/*.json")):
+        doc = load(path)
+        if not isinstance(doc, dict):
+            continue
+        label = f"{path.parent.name}/{path.name}"
+        stack: list = [doc]
+        while stack:
+            current = stack.pop()
+            if isinstance(current, dict):
+                decode = current.get("decode_tok_s")
+                end_to_end = current.get("out_tok_s")
+                if (
+                    isinstance(decode, (int, float))
+                    and not isinstance(decode, bool)
+                    and isinstance(end_to_end, (int, float))
+                    and not isinstance(end_to_end, bool)
+                ):
+                    if end_to_end > decode + 1e-9:
+                        bad.append(
+                            f"{label}: out_tok_s {end_to_end!r} is above decode_tok_s {decode!r}"
+                        )
+                stack.extend(current.values())
+            elif isinstance(current, list):
+                stack.extend(current)
+    return bad
+
+
 def _a_lag_correlation_stays_within_one_unbound(root) -> list[str]:
     """A lag correlation is a correlation: it cannot leave [-1, 1].
 
@@ -27787,6 +27839,7 @@ def main() -> int:
     bad_a_proof_that_says_untouched_names_nothing_on_the_path = _a_proof_that_says_untouched_names_nothing_on_the_path_unbound(root)
     bad_a_proposal_clock_is_not_earlier_than_its_round = _a_proposal_clock_is_not_earlier_than_its_round_unbound(root)
     bad_a_lag_correlation_stays_within_one = _a_lag_correlation_stays_within_one_unbound(root)
+    bad_an_end_to_end_rate_does_not_beat_the_decode_rate = _an_end_to_end_rate_does_not_beat_the_decode_rate_unbound(root)
     bad_decision_refutes_only_what_it_filed = _decision_refutes_only_what_it_filed_unbound(root)
     bad_decision_lane_count_counts_its_filed_ids = _decision_lane_count_counts_its_filed_ids_unbound(root)
     bad_decision_is_taken_after_the_filing = _decision_is_taken_after_the_proposals_were_filed_unbound(root)
@@ -28731,6 +28784,9 @@ def main() -> int:
         (not bad_a_lag_correlation_stays_within_one,
          "a lag correlation sits outside [-1, 1]: "
          + "; ".join(bad_a_lag_correlation_stays_within_one)),
+        (not bad_an_end_to_end_rate_does_not_beat_the_decode_rate,
+         "an end-to-end rate is above the decode rate it contains: "
+         + "; ".join(bad_an_end_to_end_rate_does_not_beat_the_decode_rate)),
         (not bad_proposal_relation_is_stated,
          "a proposal states a relation that names nothing: "
          + "; ".join(bad_proposal_relation_is_stated)),
