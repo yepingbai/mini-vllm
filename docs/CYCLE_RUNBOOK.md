@@ -60958,3 +60958,27 @@ ledger 里同名 `.txt`、gate 下同名普通文件都不算数，都会立刻�
 - 同轮被否的提案见 `proposals_decision.json`。
 - 无 perf 主张，`perf_index: null`，ledger `decision: rejected`，`tl_signoff: REJECTED`，
   版本链不推进（仍 v011），B8 仍为 v011 冻结的 `78.76`。
+
+## 8.309 234822 —— 提案的 deferred_findings 点名的是本轮真的推迟掉的那几件事
+
+- 取锁 23:48:21，分支 `bench-dev-improved-234822-agent1`，基线 `e09989881`。
+- 探测（只读）：`deferred_findings` 记的是这一轮明确看到、但留到后面再做的那几件事。空串、带首尾空白要裁、
+  折成两行的都不是点名；同一份清单里把同一条写两遍，是同一件事被记了两次。**此前没有任何臂读过这个键。**
+- 先否掉四条同轮提案（都是同一轮内两份记录之间的回声）：收据 `proposals.filed` 与决策单 `filed` 相同
+  （520 份里 **4 份**老记录连顺序都不同）；收据 `proposals.approved` 与决策单的 `approved.id` 相同
+  （626 份里 **33 份**一边写 `1` 或 `lane8`）；`proposals.record` 指向同目录的决策单（899 份里 **199
+  份**指着 `.orchestrator/proposals/...`）；批准的 id 不出现在 `rejected` 里（300 份里 **3 份**同一条既
+  批准又否掉）。
+- 剩下的 `deferred_findings`：**239 份列成清单，1939 条字符串条目全部非空单行、无首尾空白**，**同一份里
+  没有重名**，0 破。另有 424 份写成结构化条目——结构不是句子，本轮不判。
+- 新臂 `_deferred_findings_name_what_the_round_deferred_unbound`（插在
+  `_expected_effect_is_its_own_statement_unbound` 之前，接线紧随
+  `bad_expected_effect_is_its_own_statement`，消息紧随其元组之后）。
+- 判读口径：只判把 `deferred_findings` 列成字符串清单的记录——键不在不判；结构化条目不判；空串与纯空白要判；
+  首尾空白按“有空白要裁”报；折行按“折成第二行”报；同一份内重复按“记了两遍”报。
+- 实测：239 份 0 破，publish 之后重跑仍 0 破。
+- 新增用例 13 个全绿（`tests/test_check_release_state_deferred_findings.py`）。
+- 施工提交 `7aaf6ca26`（T+0m38s，在 T+6 盒内）。
+- 同轮被否的提案见 `proposals_decision.json`。
+- 无 perf 主张，`perf_index: null`，ledger `decision: rejected`，`tl_signoff: REJECTED`，
+  版本链不推进（仍 v011），B8 仍为 v011 冻结的 `78.76`。
