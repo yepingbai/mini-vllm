@@ -60906,3 +60906,30 @@ ledger 里同名 `.txt`、gate 下同名普通文件都不算数，都会立刻�
 - 同轮被否的提案见 `proposals_decision.json`。
 - 无 perf 主张，`perf_index: null`，ledger `decision: rejected`，`tl_signoff: REJECTED`，
   版本链不推进（仍 v011），B8 仍为 v011 冻结的 `78.76`。
+
+## 8.307 225209 —— pytest 收据的 scope 只引树里真有的测试模块
+
+- 取锁 22:52:09，分支 `bench-dev-improved-225209-agent1`，基线 `81ea4ce6b`。
+- 探测（只读）：`scope` 是 pytest 收据里那句话，说的是这一轮跑了哪一片测试。空串、带首尾空白要裁、折成
+  两行的都不是一句有效的交代；点到 `tests/` 下的模块却点了树里没有的文件，句子和它描述的那一片就跑散
+  了。**此前没有任何臂读过这个键。**
+- 先否掉四条同轮提案（都是同一轮内两份记录之间的回声）：收据 `proposals.filed` 与决策单 `filed` 相同
+  （518 份里 **4 份**老记录连顺序都不同）；收据 `proposals.approved` 与决策单的 `approved.id` 相同
+  （624 份里 **33 份**一边写 `1` 或 `lane8`）；`proposals.record` 指向同目录的决策单（897 份里 **199
+  份**指着 `.orchestrator/proposals/...`）；批准的 id 不出现在 `rejected` 里（298 份里 **3 份**同一条既
+  批准又否掉）。
+- 剩下的 `scope`：**8 份写了这个键，全部非空单行、无首尾空白**，每份都点到 `tests/` 模块，**8 份点到的
+  模块全部是树里真有的文件**，0 破。探测时另发现一件不判的事：这 8 份里对文件数的说法有两种口径（有的
+  写 `files`，有的写上一轮的片大小），计数本身本轮不判，只判引用。
+- 新臂 `_scope_sentence_cites_files_the_tree_holds_unbound`（插在
+  `_risk_is_its_own_statement_unbound` 之前，接线紧随 `bad_risk_is_its_own_statement`，消息紧随其元组
+  之后）。
+- 判读口径：只判写了这个键的收据——键不在不判；键在而不是字符串要判；空串与纯空白要判；首尾空白按“有
+  空白要裁”报；折行按“折成第二行”报；一个 `tests/` 模块都没点名按“没点出任何一片”报；点到的模块树里
+  没有按“树里没有这个文件”报，并报出是哪一个。
+- 实测：8 份 0 破，publish 之后重跑仍 0 破。
+- 新增用例 13 个全绿（`tests/test_check_release_state_scope.py`）。
+- 施工提交 `c24bbe9b1`（T+1m14s，在 T+6 盒内）。
+- 同轮被否的提案见 `proposals_decision.json`。
+- 无 perf 主张，`perf_index: null`，ledger `decision: rejected`，`tl_signoff: REJECTED`，
+  版本链不推进（仍 v011），B8 仍为 v011 冻结的 `78.76`。
