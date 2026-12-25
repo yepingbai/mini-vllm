@@ -60327,3 +60327,34 @@ ledger 里同名 `.txt`、gate 下同名普通文件都不算数，都会立刻�
   `changed_files`，故没有上上轮那条 A317）。
 - 无 perf 主张，`perf_index: null`，ledger `decision: rejected`，`tl_signoff: REJECTED`，
   版本链不推进（仍为 v011），B8 仍为 v011 冻结的 `78.76`。
+
+## 8.283 第 085939 轮：live 页的离线 seed 必须仍是它身旁那棵版本树
+
+- 探测（取锁后，只读）：`benchmarks/results/dashboard/live.html`（50 KB）开头自己写着
+  "本页不含任何写死的性能数字：打开时 fetch `index.json` 与每个 `vNNN/manifest.json`"，
+  但同一文件里嵌着一段 `<script id="seed" type="application/json">`，装着 11 个版本的全部
+  perf_index/cumulative/cases 与 11 份 manifest。这是给 `file:` 打开时 fetch 不可用的兜底，
+  页面用 `seed · 内嵌快照` / `seed · 目录不可读` 两个标签说明当前看的是兜底——所以兜底
+  必须仍是那棵树的副本，否则"读文件得来的数"会变成"上一次构建时的数"。
+  读取端盘点：`live.html` 在 `check_evidence.py` 里 **0** 处、在 `check_release_state.py` 里
+  只有 2 处（文件清单与 docstring），没人对过这个账。
+- 新臂 `_live_page_seed_is_the_versions_tree_beside_it_unbound`（插在
+  `_registry_pins_the_ledger_it_was_built_from_unbound` 之前，接线紧随 `bad_live_cycles_page`，
+  消息紧随静态页那条）。
+- 判读口径：seed 的 `index` 必须逐字段等于 `versions/index.json`；seed 里每个版本必须在
+  `versions/vNNN/manifest.json` 处有文件且逐字段相等；`versions_dir` 必须是页面身旁那棵树；
+  两个 seed 标签都必须在 markup 里。页面缺失不判，seed 缺失/不是 JSON 分别按"没有兜底"和
+  "无从比较"处理。
+- 实测：seed 的 index 与磁盘 index 相等，11 份 manifest 与磁盘 11 份相等，`versions_dir`
+  正指向身旁目录，两个标签都在，0 破。
+- 新增用例 15 个全绿（`tests/test_check_release_state_live_page_seed.py`，最后两个用例分别
+  验接线与跑真实页面）。
+- 同轮被否的提案：`live.html` 的读取端盘点（与 p1 同 surface，不独立）；
+  `dashboard/` 目录读取端普查（结论已被上轮 dashboard 系列覆盖）。
+- 施工提交 `9f5d6fab1`（T+0m55s，在 T+6 盒内）。第一遍切片 10 红全在登记表一侧
+  （`test_gate_registry.py` / `test_ledger_integrity.py` / `..._registry_ledger_pin.py`），
+  因为 publish 还没重登记；publish 之后这 10 条与原 81 条一起全绿，与"切片必须在产物
+  归档后的树上跑"一致。
+- 切片：444 → 445 个文件（新增 1 个测试模块 15 个用例），`6948 + 15 = 6963`。
+- 无 perf 主张，`perf_index: null`，ledger `decision: rejected`，`tl_signoff: REJECTED`，
+  版本链不推进（仍为 v011），B8 仍为 v011 冻结的 `78.76`。
