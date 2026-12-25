@@ -61127,3 +61127,28 @@ ledger 里同名 `.txt`、gate 下同名普通文件都不算数，都会立刻�
 - 同轮被否的提案见 `proposals_decision.json`。
 - 无 perf 主张，`perf_index: null`，ledger `decision: rejected`，`tl_signoff: REJECTED`，
   版本链不推进（仍 v011），B8 仍为 v011 冻结的 `78.76`。
+
+## 8.316 031743 —— 提案的 flake 记录说的是这一轮花了几个整跑来判它
+
+- 取锁 03:17:43，分支 `bench-dev-improved-031743-agent1`，基线 `edc036df8`。
+- 探测（只读）：`flake` 这一格记的是这一轮拿一个 flaky 节点怎么办——结果，以及这一轮愿意在它身上花几个整跑。
+  没有跑数，一次跑出来的绿和两次跑出来的绿读起来一模一样，而这正是这格存在的意义。**此前没有任何臂读过这个键。**
+- 先否掉四条同轮提案（同一轮内两份记录之间的回声）：收据 `proposals.filed` 与决策单 `filed` 相同（949 份里
+  **417 份**老记录不一致，早期只写 lane 名或顺序不同）；收据 `proposals.approved` 与决策单的 `approved.id`
+  相同（633 份里 **33 份**一边写 `1` 或 `lane8`）；`proposals.record` 指向同目录的决策单（919 份里
+  **212 份**指着 `.orchestrator/proposals/...`）；批准的 id 不出现在 `rejected` 里（1063 份里 **3 份**
+  同一条既批准又否掉）。
+- 剩下的 `flake`：**65 份 pytest 记录写了这一格，其中 64 份把 `runs_this_cycle` 写成正整数**
+  （59 份花一次跑、5 份花两次跑）。唯一一类例外是 `105523` 把这一格写成结果串、没有跑数——已收进
+  `FLAKE_RUN_COUNT_GRANDFATHERED`，档案 0 破。`flake` 不是映射的条目不判。
+- 新臂 `_flake_record_says_how_many_runs_it_spent_unbound`（插在
+  `_defect_provenance_says_where_it_came_from_unbound` 之前，接线紧随
+  `bad_defect_provenance_says_where_it_came_from`，消息紧随其元组之后）。
+- 判读口径：只判带 `flake` 映射的 pytest 记录——键不在不判（1754 份里 1689 份本来就不提 flake，沉默不是主张）；
+  `runs_this_cycle` 必须是正整数，`True` 不算计数、`0` 不算计数、散文不算计数；`result` 的措辞由别的臂读，本轮不判。
+- 实测：65 份 0 破（例外只有 `105523`），publish 之后重跑仍 0 破。
+- 新增用例 13 个全绿（`tests/test_check_release_state_flake_run_count.py`）。
+- 施工提交 `586c5ae58`（T+2m45s，在 T+6 盒内）。
+- 同轮被否的提案见 `proposals_decision.json`。
+- 无 perf 主张，`perf_index: null`，ledger `decision: rejected`，`tl_signoff: REJECTED`，
+  版本链不推进（仍 v011），B8 仍为 v011 冻结的 `78.76`。
