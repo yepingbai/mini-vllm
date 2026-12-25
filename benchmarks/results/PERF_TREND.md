@@ -7,7 +7,7 @@
 
 - 最近 accepted：`033005`，perf_index **1.100**
 - 累计 accepted 倍数（几何链乘，非端到端）：**2.837×**——11 版逐轮同轮 ABBA 比值连乘，非端到端 A/B；端点实测 2.01×（95% CI 1.90–2.11，gates/204001）
-- accepted / 总轮次：**11 / 1805**
+- accepted / 总轮次：**11 / 1806**
 - 最新 B1：**15.94 tok/s**；B8：**78.76 tok/s**；prefill512 TTFT：**902 ms**（最后一条 accepted：`033005` · 2026-12-03）
 
 ## perf_index 曲线
@@ -1902,6 +1902,7 @@ TL 批的是 `lane7-030321-row-dependent-decode-panel-count`：把 `mini_vllm/la
 | 1803 | `060442` | 2026-12-25T06:07:05 | rejected | — | — → — | — → — | — → — | None/None | no_perf_claim |
 | 1804 | `064759` | 2026-12-25T06:50:25 | rejected | — | — → — | — → — | — → — | None/None | no_perf_claim |
 | 1805 | `071520` | 2026-12-25T07:17:30 | rejected | — | — → — | — → — | — → — | None/None | no_perf_claim |
+| 1806 | `075924` | 2026-12-25T08:00:35 | timeout | — | — → — | — → — | — → — | None/None | cycle timeout: T+6min 内没有可施工的新只读关系（台账 26 键里 25 个有臂、剩 notes 是自由文本；summary 两个 move 计数归 check_evidence 的 A47；十字表逐格已被 tally 臂重扫），未施工、未跑门禁 |
 
 ## 读图规则
 

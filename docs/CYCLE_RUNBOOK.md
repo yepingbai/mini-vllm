@@ -60244,3 +60244,25 @@ ledger 里同名 `.txt`、gate 下同名普通文件都不算数，都会立刻�
   +1 即本轮自身的 A220 filed-approval 建议项）。
 - 无 perf 主张，`perf_index: null`，ledger `decision: rejected`，`tl_signoff: REJECTED`，
   版本链不推进（仍为 v011），B8 仍为 v011 冻结的 `78.76`。
+
+## 8.280 第 075924 轮：没有可施工的新关系，按时间盒记 timeout
+
+- 基线 `ddf901bb8`（含 8.279 那条测试覆盖修正），取锁 `075924`，分支
+  `bench-dev-improved-075924-agent1`。
+- 探测（只读）：把归档 1805 行台账的 26 个键、`summary.csv` 的 19 列、`versions/` 的
+  `manifest.json`/`trend.json`、各轮 `comparison.json`、`raw/*.jsonl` 记录、
+  `pytest.json`/`proposals.json`/`proposals_decision.json`、`gate_registry.json`
+  （`summary`、`by_decision`、`by_status`）与 `dashboard/` 逐叶扫过，比对
+  `check_release_state.py` 与 `check_evidence.py` 里有没有读取端。
+- 结果：未被 `check_release_state.py` 读到的叶只剩自由文本（`notes`、`title`、`relation`、
+  `detail`、`evidence`、`head_subject`）与两个已被别处重算的计数，没有一条能立成新的不变式：
+  - `summary.measured_entries_that_move` / `true_to_false`（93 个 measured 条目上 0 / 0）——
+    `scripts/check_evidence.py:30671` 的 A47 台账计数臂已逐条目重算同一对数字；
+  - `by_decision`（4）×`by_status`（6）十字表的列和等于边际（61/32/0/1689/0/23）——
+    `_gate_registry_tally_unbound` 已逐格重扫 entries；
+  - 台账行 26 个键里 25 个有臂读，只剩 `notes`，而它是自由文本，没有可判读的口径。
+- 因此 T+6min 窗口内没有可落地的施工：`pytest.json` 记 `passed: 0`、`completed: false`
+  （没有候选切片可跑，不虚构一次套件运行），`no_gate.json` 仍写 `decision: rejected` +
+  `failure_reasons: ["timeout"]`，台账行写 `decision: timeout`、`tl_approval` 与
+  `tl_signoff` 都记 `NONE`（`RELEASE_STANDARD.md` §6.1 的第三种收尾）。
+- 无 perf 主张，`perf_index: null`，版本链不推进（仍为 v011），B8 仍为 v011 冻结的 `78.76`。
